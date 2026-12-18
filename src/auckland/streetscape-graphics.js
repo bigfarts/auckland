@@ -410,10 +410,19 @@ export function trafficFace(g,face,w,h){
       break
     case 'speed':vehicleLimit(g,msg);break
     case 'left':
-    case 'right':
-      disk(g,blue,300,300,300)
-      direction(g,white,300,300,(type==='left'?.75:.25)*Math.PI,430)
+    case 'right':{
+      // R3-13, R3-13.1 and R3-13.2. The 400 mm disc has a 15 mm
+      // rim and 50 mm shaft. The twin and rural discs share a ratio.
+      disk(g,white,300,300,300)
+      disk(g,blue,300,300,extra==='urban'?277.5:280)
+      g.save()
+      g.translate(300,300)
+      g.rotate((type==='left'?.75:.25)*Math.PI)
+      const r=extra==='urban'?37.5:40
+      polygon(g,white,[[-240,-r],[19,-r],[19,-136],[240,0],[19,136],[19,r],[-240,r]])
+      g.restore()
       break
+    }
     case 'entry':
       disk(g,red,300,300,300)
       box(g,white,75,239,450,122)

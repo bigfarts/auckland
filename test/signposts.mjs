@@ -118,7 +118,14 @@ const cycle=r=>r.k===11&&!(r.flags&6)
 const foot=r=>!(r.flags&6)&&(r.k>=12&&r.k<=14||r.k===17)
 function check(b,p,all){
   const {x,z,faces}=p
-  const island=Math.abs(p.y-triangulated(b,x,z))<.036&&faces.some(a=>a.type==='left'||a.type==='right'||a.type==='warn'&&a.msg==='5')
+  const median=faces.some(a=>a.type==='left'||a.type==='right'||a.type==='warn'&&a.msg==='5')
+  let base=triangulated(b,x,z)
+  if(median){
+    const road=world.roadAt(x,z,.01,usableRoad,true)?.road
+    const deck=road&&world.bridges.at(x,z,base,null,.08,road)
+    if(deck?.route?.ramp&&deck.route.id===road.id&&Math.abs(deck.off)<.37)base=Math.max(base,deck.height+.052)
+  }
+  const island=median&&Math.abs(p.y-base)<.036
   const limits=faces.filter(a=>a.type==='speed')
   if(limits.length>1){
     stats.pairedSpeeds++
@@ -138,7 +145,7 @@ function check(b,p,all){
     stats.onSignals++
     if(faces.some(q=>q.y-q.h*.5-p.y<4.106||signal.arm&&q.y+q.h*.5-p.y>4.765))issue('signalOverlap',p)
   }else if(!p.hits||!p.feet.length)issue('unsupported',p)
-  if(!signal&&p.feet.some(q=>q.y>triangulated(b,q.x,q.z)+(island?0:.132)+.014))issue('floating',p)
+  if(!signal&&p.feet.some(q=>q.y>(island?base:triangulated(b,q.x,q.z)+.132)+.014))issue('floating',p)
   const site=all.signs?.find(a=>d2(a,p)<.0001)
   if(control){
     stats.controls++

@@ -111,13 +111,102 @@ function dairyWindow(b,l,r,base,head,seed,i,entry,count){
   return false
 }
 
+// Most shop windows are read obliquely, across a road. Use one design
+// per tenancy and leave a clear reveal beside each aluminium mullion.
+// All the vinyl is on the fixed lights, never on a moving door or return.
+const frost=[0xabb7b5,0xb6b9b4,0xbab9ad,0x98aaad,0xb2b1aa]
+const ivory=0xe1dccb
+
+function film(b,l,r,base,head,seed,kind,ink){
+  const a=l+.045,c=r-.045
+  const y=base+1.021+.022*((seed>>>6)%4)
+  const tone=frost[(seed>>>17)%frost.length]
+  const strip=(low,top,col,z=.079)=>b.face('paint',col,
+    [a,low,z],[c,low,z],[c,top,z],[a,top,z],null,[.711,.746,.958,.922])
+  if(kind==='private'||kind==='screen'){
+    // Satin privacy film. A narrow band of clear glass separates the
+    // large lower sheet from the smaller one above the sightline.
+    const top=y+(kind==='screen'?.119:.31+.042*((seed>>>11)%5))
+    strip(base+.489,y-.028,tone)
+    strip(y,top,tone)
+    strip(top+.031,top+.063,tone)
+    strip(base+.527,base+.568,ink,.083)
+  }else if(kind==='border'){
+    // The bevelled keyline turns back on itself at both ends. Keep
+    // the interior unobstructed for galleries and window displays.
+    const lo=base+.527,hi=head-.146,colour=seed%3?ivory:tone
+    const left=a+.049,right=c-.049,d=.031,k=.089
+    const ring=(l,r,y,t,u)=>[[l+u,y],[r-u,y],[r,y+u],[r,t-u],[r-u,t],[l+u,t],[l,t-u],[l,y+u]]
+    const outer=ring(left,right,lo,hi,k)
+    const inner=ring(left+d,right-d,lo+d,hi-d,k-.016)
+    for(let j=0;j<8;j++){
+      const h=(j+1)%8
+      b.face('paint',colour,[...outer[j],.08],[...outer[h],.08],[...inner[h],.08],[...inner[j],.08])
+    }
+  }else if(kind==='apron'){
+    strip(base+.49,base+.79,ink)
+    strip(base+.733,base+.753,ivory,.084)
+    strip(y,y+.048,tone)
+  }else{
+    const broad=kind==='food'
+    strip(y-.046,y+(broad?.079:.031),broad?ivory:tone)
+    strip(y-.087,y-.068,seed%3?ink:tone)
+  }
+  return true
+}
+
+// Applied barber's stripes on the two fixed windows nearest a public
+// door. Use the actual occupant's name to distinguish a barber from
+// other hairdressers. The cuts meet the edge of the same white vinyl.
+function stripes(b,l,r,y,beside){
+  const a=l+.046,c=r-.046,t=y+.189,z=.084
+  panel(b,a,c,y,t,.078,0xe3dfd2)
+  if(!beside){
+    panel(b,a,c,y+.038,y+.064,z,0x214771)
+    panel(b,a,c,t-.064,t-.038,z,0xa43731)
+    return
+  }
+  const n=clamp(Math.floor((c-a)/.211),2,10),step=(c-a)/n
+  for(let j=0;j<n;j++){
+    const u=a+step*j,v=u+step*.551,d=.394*step
+    b.face('paint',j%2?0x214771:0xa43731,[u,y,z],[v,y,z],[v+d,t,z],[u+d,t,z])
+  }
+}
+
+// Poster and menu frames stand slightly proud of the glass. Wrap
+// their edges back to the pane so an oblique view sees folded metal.
+function rim(b,x,y,width,col){
+  const dx=width*.5+.014,dy=width*.75+.014
+  const l=x-dx,r=x+dx,a=y-dy,c=y+dy,z=.085,f=.068
+  b.face('paint',col,[l,a,f],[l,a,z],[l,c,z],[l,c,f])
+  b.face('paint',col,[r,a,z],[r,a,f],[r,c,f],[r,c,z])
+  b.face('paint',col,[l,c,z],[r,c,z],[r,c,f],[l,c,f])
+  b.face('paint',col,[l,a,f],[r,a,f],[r,a,z],[l,a,z])
+}
+
 export function printWindow(b,l,r,base,head,seed,unit,stock,estate,i,entry,count,sign,frame){
   const gap=Math.abs(i-entry)
   if(estate)return gap<=2&&listings(b,l,r,base,head,i,seed,sign)
-  if(!unit.label||r-l<.71||head-base<1.933)return false
+  if(i===entry||r-l<.71||head-base<1.933)return false
+  const design=(seed>>>8)%7
+  if(!unit.label){
+    // An unassigned shopping bay can have unlettered safety film.
+    // Keep it distinct from commercial offices and blank service walls.
+    if((!unit.access&&!unit.sign)||unit.access===false||design<2)return false
+    const kind=design===6?'apron':design===4?'screen':'safety'
+    return film(b,l,r,base,head,seed,kind,frame)
+  }
   const {name='',detail=''}=unit.label
   if(stock===1&&(detail==='convenience'||/\b(?:dairy|dairies|superette|mini mart|convenience store)\b/i.test(name)))
     return dairyWindow(b,l,r,base,head,seed,i,entry,count)
+  const clinic=/^(?:doctors?|dentist|clinic|massage|physiotherapist|healthcare|podiatrist|optometrist)$/.test(detail)||
+    stock===5&&/\b(?:dentists?|dental|medical|massage|physio|clinic|doctors?)\b/i.test(name)
+  if(clinic)return film(b,l,r,base,head,seed,'private',sign)
+  if(detail==='gallery')return film(b,l,r,base,head,seed,'border',sign)
+  if(stock===11&&(detail==='barber'||/\bbarber(?:s|shop|s shop)?\b/i.test(name))){
+    stripes(b,l,r,base+.939,gap===1)
+    return true
+  }
   const cinema=/cinema|theatre|film festival/i.test(name)||detail==='cinema'
   const edge=entry===0?1:entry===count-1?-1:seed%2?-1:1
   const width=r-l
@@ -138,7 +227,16 @@ export function printWindow(b,l,r,base,head,seed,unit,stock,estate,i,entry,count
     }
     return true
   }
-  if(i!==entry+edge)return false
+  const dining=stock===2||stock===3||stock===14||stock>=25&&stock<=29
+  const service=stock===11||stock===7||stock===16||detail==='community_centre'
+  let occupied=false
+  if(dining){
+    const kind=stock===14||design===1||design===6?'apron':stock===25?'safety':'food'
+    occupied=film(b,l,r,base,head,seed,kind,sign)
+  }else if(service)occupied=film(b,l,r,base,head,seed,stock===11?'screen':'safety',sign)
+  else if(detail==='copyshop'||detail==='electronics'||detail==='boutique')
+    occupied=film(b,l,r,base,head,seed,design%2?'safety':'apron',sign)
+  if(i!==entry+edge)return occupied
   let index=-1,size=.293
   const variant=(seed>>>16)%2
   if(stock===2)index=36+variant
@@ -148,10 +246,13 @@ export function printWindow(b,l,r,base,head,seed,unit,stock,estate,i,entry,count
   else if(stock===12||stock===13){index=(stock===12?40:44)+(seed>>>13)%4;size=.328}
   else if((stock===11||stock===4)&&seed%3){index=40+(seed>>>13)%4;size=.373}
   else if(detail==='travel_agency'){index=24+2*((seed>>>13)%4);size=.43}
-  if(index<0)return false
-  const w=clamp(size+.016*(seed%4),.243,width-.213)
-  const centre=x-edge*(width-w)*.32
-  const y=Math.min(base+1.518,head-.814*w-.079)
-  imageCase(b,index,centre,y,w,stock===2||stock===3?0x4d3b29:frame,false)
-  return false
+  if(index<0)return occupied
+  if(dining)size=.49+.043*((seed>>>3)%4)
+  const w=clamp(size+.016*(seed%4),.243,Math.min(width-.286,(head-base-.705)/1.5))
+  const centre=x-edge*(width-w)*(dining?.072+.049*variant:.32)
+  const y=Math.min(base+1.476+.052*((seed>>>18)%4),head-.75*w-.101)
+  const col=dining?seed%2?0x514b40:0x827d70:frame
+  rim(b,centre,y,w,col)
+  imageCase(b,index,centre,y,w,col,false)
+  return occupied
 }

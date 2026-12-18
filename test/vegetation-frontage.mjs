@@ -17,7 +17,7 @@ const args=process.argv.slice(2)
 const sample=['-1_-1','-1_2','0_1','4_3','1_-6','8_-1','9_3','-13_0']
 const keys=Object.keys(rows)
 const chosen=new Set(args.includes('--all')?keys:args.length?args:sample)
-const stats={sheets:keys.length,strips:0,metres:0,blocks:0,trees:0,active:0,leaves:0}
+const stats={sheets:keys.length,strips:0,uneven:0,screened:0,seams:0,metres:0,blocks:0,trees:0,active:0,leaves:0}
 const cells=new Map()
 for(const key of keys){
   const url=new URL('../Auckland-data/parcels/'+key+'.js',import.meta.url)
@@ -28,10 +28,15 @@ for(const key of keys){
   const records=roadsideHedges(s)
   assert.equal(records.length*5,atob(rows[key]).length,key+' mismatched parcel inventory')
   assert.equal(roadsideHedges(s),records)
-  for(const {x,z,tx,tz,length,depth,height,shift} of records){
+  for(const {x,z,tx,tz,length,depth,height,shift,natural,screen} of records){
     assert.ok(length>5.24&&length<51)
     assert.ok(depth>=1&&depth<2.3&&height>.95&&height<3.17&&Math.abs(shift)<=1.051)
     assert.ok(Math.abs(Math.hypot(tx,tz)-1)<1e-9)
+    if(screen){
+      assert.ok(height>screen+.25&&depth>1.59&&Math.abs(shift)>.299)
+      stats.screened++
+    }
+    if(natural)stats.uneven++
     stats.strips++
     stats.metres+=length
     if(!chosen.has(key))continue
@@ -42,19 +47,26 @@ for(const key of keys){
   }
 }
 stats.metres=Math.round(stats.metres)
-assert.ok(stats.sheets>690&&stats.strips>4300&&stats.metres>39000)
+assert.ok(stats.sheets>850&&stats.strips>13000&&stats.metres>120000)
+assert.ok(stats.uneven>6000&&stats.screened>90)
 
 // Include the extremal leaf edges on all levels in the route test.
 // Hedge instances allow quarter turns, requiring bounds for both axes.
-let extent=0
-for(let lod=0;lod<3;lod++)for(const [g] of plant('hedge',lod)){
-  const p=g.attributes.position
-  for(let i=0;i<p.count;i++){
-    extent=Math.max(extent,.259*Math.max(Math.abs(p.getX(i)),Math.abs(p.getZ(i))))
-    stats.leaves++
+const bounds=new Map()
+for(const [form,max] of [['hedge',1.107],['karamu',.947],['hebe',1.107],['griselinia',1.163]]){
+  let extent=0
+  for(let lod=0;lod<3;lod++)for(const [g,id] of plant(form,lod)){
+    if(lod)assert.match(id,/^tree(?:Flax|Garden)[12]$/,'Bank material required')
+    const p=g.attributes.position
+    for(let i=0;i<p.count;i++){
+      const x=Math.abs(p.getX(i)),z=Math.abs(p.getZ(i))
+      extent=Math.max(extent,.259*(form==='hedge'?Math.max(x,z):Math.hypot(x,z)))
+      stats.leaves++
+    }
   }
+  assert.ok(extent<max&&extent>(form==='hedge'?.995:.89),form+' footprint changed')
+  bounds.set(form,extent)
 }
-assert.ok(extent<1.107&&extent>.995)
 const {world,area}=district()
 const names=new Set(),seen=new Set()
 let tile
@@ -74,19 +86,34 @@ for(const [a,c] of cells.values()){
     assert.ok(present.has(t.key),'Lost measured tree '+[t.x,t.z,t.key])
     stats.trees++
   }
+  let seamChecked=false
   for(const t of hedge){
     const x=t.x+a,z=t.z+c
     const pos=x.toFixed(3)+','+z.toFixed(3)
     assert.ok(!seen.has(pos),'Duplicate position '+pos)
     seen.add(pos)
     names.add(world.roadAt(x,z,19,r=>r.k>=3&&r.k<=8)?.road.name)
-    const limit=extent*Math.hypot(t.rx,t.rz)
+    assert.ok(bounds.has(t.form),'Unknown frontage form '+t.form)
+    const limit=bounds.get(t.form)*(t.form==='hedge'?Math.hypot(t.rx,t.rz):Math.max(t.rx,t.rz))
     assert.ok(site.clear(x,z,limit,limit+.07),'Path, approach or wall conflict '+pos)
     assert.ok(site.vacant(x,z,Math.max(t.rx,t.rz)-1e-5),'Measured stem conflict '+pos)
     assert.ok(!nearFixture(site,x,z,limit),'Bin or letterbox '+pos)
     assert.ok(!site.paved(x,z),'On paving '+pos)
     assert.ok(Math.abs(site.elevation(x,z)-t.y)<.01,'Detached from terrain '+pos)
+    // Put a near-edge shrub into the middle of a distant block.
+    // Its measured centre and height must survive both changes.
+    if(!seamChecked&&stats.seams<16&&Math.max(Math.abs(t.x-30),Math.abs(t.z-30))>28.5){
+      const dx=t.x<1.5?-30:t.x>58.5?30:0
+      const dz=t.z<1.5?-30:t.z>58.5?30:0
+      const other=new District(world,a+dx,c+dz,60,2,1)
+      treesIn(other)
+      const same=other.crowns.find(u=>u.frontage&&u.key===t.key&&u.form===t.form)
+      assert.ok(same&&Math.hypot(same.x+dx-t.x,same.z+dz-t.z,same.h-t.h)<1e-5,
+        'Shifted across a tile or distance boundary '+pos)
+      stats.seams++
+      seamChecked=true
+    }
   }
 }
-if(!args.length)assert.ok(stats.active>28&&seen.size>201&&stats.trees>110)
+if(!args.length)assert.ok(stats.active>28&&seen.size>201&&stats.trees>110&&stats.seams>0)
 console.log('Street-facing hedges',stats,seen.size,'plants on',names.size,'roads')

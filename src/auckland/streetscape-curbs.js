@@ -140,7 +140,11 @@ function corner(path,i,sign){
   const nx=-dz*r,nz=dx*r
   const along=(u*nx+v*nz)/n
   const bound=Math.min(m,n)*.0088
-  return {nx,nz,back:along>.001?Math.min(1.12,bound/along):1.12,
+  // Reserve the 18 mm back bevel and limit how quickly a sharp
+  // inside panel may widen. Otherwise the two mitres can cross and
+  // turn a paving or tactile triangle upside down.
+  return {nx,nz,back:along>.001?Math.min(1.12,Math.max(.01,bound/along-.018)):1.12,
+    growth:along>.001?Math.min(.462,.4/along):.462,
     channel:along<-.001?Math.min(.247,-bound/along):.247}
 }
 
@@ -154,9 +158,9 @@ function join(path,i,sign){
     for(let k=2;k<path.length;k+=2){
       const j=(at+direction+path.length-2)%(path.length-2)
       d+=Math.hypot(path[at]-path[j],path[at+1]-path[j+1])*.02
-      if(d*.462>=Math.max(joint.back,joint.channel))break
-      const {back,channel}=corner(path,j,sign)
-      joint.back=Math.min(joint.back,back+d*.462)
+      if(k>2&&d*.462>=Math.max(joint.back,joint.channel))break
+      const {back,channel,growth}=corner(path,j,sign)
+      joint.back=Math.min(joint.back,back+d*(k===2?growth:.462))
       joint.channel=Math.min(joint.channel,channel+d*.462)
       at=j
     }
@@ -195,22 +199,12 @@ function punch(mask,size,b,quad,kerb=false){
   }
 }
 
-// Duplicate just the top triangles of the actual crossing apron.
-// This keeps the warning strip in contact across a steep return, an
-// oblique crossing or a boundary between adjoining terrain blocks.
-function tactile(b,a,c,sign,pad){
+// Keep each tactile strip on the same triangles as the broom-finished
+// concrete. Clipping interpolates the pad's two UV axes together with the
+// sloped apron so the stud pattern continues across the terrain seams.
+function tactile(b,kind,a,c,d,e,uv){
   const lift=([x,y,z])=>[x,y+.0041,z]
-  const col=pad.kind==='plain'?0xeab635:0xf5c039
-  const rail=(p,t)=>{
-    const start=mix(pad.left,pad.right,t)
-    const vertex=v=>({p:lift(v),uv:[start,Math.hypot(v[0]-p.face[0],v[2]-p.face[2])]})
-    return [vertex(p.lip),vertex(p.apron),vertex(p.rear)]
-  }
-  const l=rail(a,a.t),r=rail(c,c.t)
-  for(let k=0;k<2;k++){
-    const ring=sign>0?[l[k],l[k+1],r[k+1],r[k]]:[l[k],r[k],r[k+1],l[k+1]]
-    b.face('tactile',col,...ring.map(v=>v.p),ring.flatMap(v=>v.uv))
-  }
+  b.face('tactile',kind==='plain'?0xeab635:0xf5c039,lift(a),lift(c),lift(d),e&&lift(e),uv)
 }
 
 // All height changes of the rendered mesh lie on its grid lines and
@@ -263,7 +257,7 @@ function fit(a,c,step,height,emit){
 }
 
 function mould(p,height){
-  const {x,z,nx,nz,hx,hz,gx,gz,q}=p
+  const {x,z,nx,nz,hx,hz,gx,gz}=p
   const project=(r,h)=>{
     const a=x+r*nx,c=z+r*nz
     return [a,height(a,c)+h,c]
@@ -276,22 +270,30 @@ function mould(p,height){
   p.rear=[hx,p.heel+.144,hz]
   const bx=hx+nx*.018,bz=hz+nz*.018
   p.back=[bx,Math.min(height(bx,bz),p.heel)+.086,bz]
-  p.apron=[mix(p.lip[0],hx,.49),0,mix(p.lip[2],hz,.49)]
-  p.apron[1]=q?height(p.apron[0],p.apron[2])+mix(y,.144,.49):mix(p.lip[1],p.rear[1],.49)
   p.inner=front(.044,.0076)
   p.outer=[gx,p.channel+.0094,gz]
   p.under=[gx-nx*.014,p.channel-.006,gz-nz*.014]
   p.shade=.842+.124*noise(Math.floor(x/3),Math.floor(z/3),53)
 }
 
+function midpoint(p,height){
+  if(p.apron)return p.apron
+  const {lip,rear}=p
+  const x=mix(lip[0],rear[0],.49),z=mix(lip[2],rear[2],.49)
+  const y=p.q?height(x,z)+mix(.146-.124*p.drop,.144,.49):mix(lip[1],rear[1],.49)
+  p.apron=[x,y,z]
+  return p.apron
+}
+
 // On a sharp cross-slope, a crest in the terrain can still fall inside
-// a short and apparently flat panel. Check the two transverse sections
-// and its diagonal. Split only bent panels along the exact triangle grid,
+// a short and apparently flat panel. Check all sides and both diagonals.
+// Split only bent panels along the exact triangle grid,
 // interpolating concrete thickness instead of absolute height.
-function followCrest(b,step,height,col,p,ao,tolerance=.0038,uv=null){
-  const changes=(a,c)=>{
+function followCrest(b,step,height,col,p,ao,tolerance=.0038,uv=null,warning=null){
+  const h0=height(p[0][0],p[0][2]),h1=height(p[1][0],p[1][2])
+  const h2=height(p[2][0],p[2][2]),h3=height(p[3][0],p[3][2])
+  const changes=(a,c,lo,hi)=>{
     const dx=c[0]-a[0],dz=c[2]-a[2]
-    const lo=height(a[0],a[2]),hi=height(c[0],c[2])
     const crosses=(start,d)=>{
       if(Math.abs(d)<.0001)return false
       const finish=start+d
@@ -305,21 +307,42 @@ function followCrest(b,step,height,col,p,ao,tolerance=.0038,uv=null){
     }
     return crosses(a[0],dx)||crosses(a[2],dz)||crosses(a[0]+a[2],dx+dz)
   }
-  if(!changes(p[0],p[2])&&!changes(p[0],p[1])&&!changes(p[2],p[3])&&!changes(p[1],p[3]))return false
-  const shape=p.map(([x,y,z],i)=>[x,y-height(x,z),z,ao[i],
+  if(!changes(p[0],p[2],h0,h2)&&!changes(p[0],p[1],h0,h1)&&!changes(p[2],p[3],h2,h3)&&
+    !changes(p[1],p[3],h1,h3)&&
+    !changes(p[0],p[3],h0,h3)&&!changes(p[1],p[2],h1,h2))return false
+  const base=[h0,h1,h2,h3]
+  const shape=p.map(([x,y,z],i)=>[x,y-base[i],z,ao[i],
     uv?uv[i*2]:x/2.8,uv?uv[i*2+1]:-z/2.8])
+  if(warning)for(let i=0;i<4;i++)shape[i].push(warning.uv[i*2],warning.uv[i*2+1])
   function draw(part){
     const point=([x,lift,z])=>[x,height(x,z)+lift,z]
+    // Keep a planar quad together where no edge collapses. Build.face()
+    // uses its first, second and fourth vertices for the shared normal.
+    if(part.length===4){
+      const [a,c,d,e]=part
+      const area=(p,q)=>(q[0]-a[0])*(p[2]-a[2])-(q[2]-a[2])*(p[0]-a[0])
+      const u=area(c,d),v=area(d,e),w=area(c,e)
+      if(u>1e-8&&v>1e-8&&w>1e-8){
+        const p=point(a),q=point(c),r=point(d),s=point(e)
+        const bend=(q[1]-p[1])*v+(s[1]-p[1])*u-(r[1]-p[1])*w
+        if(Math.abs(bend)<1e-5*Math.min(u,v,w)&&
+          Math.max(p[1],q[1],r[1],s[1])-Math.min(p[1],q[1],r[1],s[1])<step*.827){
+          b.face('kerb',col,p,q,r,s,[a[4],a[5],c[4],c[5],d[4],d[5],e[4],e[5]],[a[3],c[3],d[3],e[3]])
+          if(warning)tactile(b,warning.kind,p,q,r,s,[a[6],a[7],c[6],c[7],d[6],d[7],e[6],e[7]])
+          return
+        }
+      }
+    }
     // A diagonal through a grid corner can produce repeated boundary
     // points. A quad normal computed from those points is zero even if
     // its other triangle has positive area, contaminating HDR probes.
     for(let j=1;j+1<part.length;j++){
-      const strip=[part[0],part[j],part[j+1]]
-      const [a,c,d]=strip
+      const a=part[0],c=part[j],d=part[j+1]
       if(Math.abs((c[0]-a[0])*(d[2]-a[2])-(c[2]-a[2])*(d[0]-a[0]))<1e-9)continue
       const p=point(a),q=point(c),r=point(d)
       if(Math.max(p[1],q[1],r[1])-Math.min(p[1],q[1],r[1])>step*.827)continue
-      b.face('kerb',col,p,q,r,null,strip.flatMap(v=>[v[4],v[5]]),strip.map(v=>v[3]))
+      b.face('kerb',col,p,q,r,null,[a[4],a[5],c[4],c[5],d[4],d[5]],[a[3],c[3],d[3]])
+      if(warning)tactile(b,warning.kind,p,q,r,null,[a[6],a[7],c[6],c[7],d[6],d[7]])
     }
   }
   function split(part,axis){
@@ -336,7 +359,8 @@ function followCrest(b,step,height,col,p,ao,tolerance=.0038,uv=null){
       const v=coord(c)-k
       if((u<0)!==(v<0)){
         const t=u/(u-v)
-        const m=a.map((value,i)=>mix(value,c[i],t))
+        const m=[]
+        for(let i=0;i<a.length;i++)m.push(mix(a[i],c[i],t))
         low.push(m);high.push(m)
       }
       if(v<0)low.push(c)
@@ -381,15 +405,30 @@ function cast(b,a,c,sign,height,pad,step,block){
     }
     const ao=sign>0?[base*a.shade,top*a.shade,top*c.shade,base*c.shade]:
       [base*a.shade,base*c.shade,top*c.shade,top*a.shade]
-    if(!wall&&!a.q&&!c.q&&followCrest(b,step,height,col,p,ao,.0038,uv))return
+    const ramp=!wall&&!kind
+    let warning
+    if(ramp&&pad){
+      const tile=(p,v)=>[mix(pad.left,pad.right,p.t),Math.hypot(v[0]-p.face[0],v[2]-p.face[2])]
+      const x=tile(a,l),z=tile(c,r),u=tile(a,L),v=tile(c,R)
+      warning={kind:pad.kind,uv:sign>0?[...x,...u,...v,...z]:[...x,...z,...v,...u]}
+    }
+    // The channel sits just 7.6 mm clear of the seal. Keep the
+    // closer fit there and allow up to 7 mm under the wider apron.
+    if(!wall&&followCrest(b,step,height,col,p,ao,ramp?.007:.0038,uv,warning))return
     b.face('kerb',col,...p,uv,ao)
+    if(warning)tactile(b,warning.kind,...p,warning.uv)
   }
   slab(a.bed,c.bed,a.face,c.face,0xbab9aa,.362,1.012,true,block,0,.186)
   slab(a.face,c.face,a.lip,c.lip,0xe4e2d7,.935,1.027,true,block,.186,.21)
-  if(a.q||c.q){
-    slab(a.lip,c.lip,a.apron,c.apron,0xe2e1d8,1.014,.966)
-    slab(a.apron,c.apron,a.rear,c.rear,0xe2e1d8,.966,.899)
-    if(pad)tactile(b,a,c,sign,pad)
+  // A uniform ramp can use a single span. Keep the extra section at
+  // changes of grade and underneath the warning strip where walkers
+  // cross the changing slope between the gutter and the footpath.
+  if(!pad&&(a.q||c.q)&&a.drop===c.drop){
+    slab(a.lip,c.lip,a.rear,c.rear,0xe2e1d8,1.014,.899)
+  }else if(a.q||c.q){
+    const u=midpoint(a,height),v=midpoint(c,height)
+    slab(a.lip,c.lip,u,v,0xe2e1d8,1.014,.966)
+    slab(u,v,a.rear,c.rear,0xe2e1d8,.966,.899)
   }else slab(a.lip,c.lip,a.rear,c.rear,0xe2e1d8,1.014,.899,false,block,.21,.404)
   slab(a.rear,c.rear,a.back,c.back,0x988e7a,.799,.427,true,block,.404,.464)
   slab(a.under,c.under,a.outer,c.outer,0x726d62,.57,.754,true,3,0,.021)
@@ -406,6 +445,7 @@ export function createKerbs(b,kerbs,mask,res,items,paths,cuts,height,inlets){
     const {edges,events,sign}=outline(b,x,z,path,path!==rings[0],channels,cuts)
     if(!height&&!events.length)continue
     const chain=height&&edges.length?kerbChain(path):null
+    let previous=-1,joint
     for(const edge of edges){
       const {i,ax,az,tx,tz,len,d}=edge
       const nx=-sign*tz,nz=sign*tx
@@ -419,13 +459,14 @@ export function createKerbs(b,kerbs,mask,res,items,paths,cuts,height,inlets){
       // A raised crossing has the full tactile apron, but its edge
       // meets the top of the table rather than the gutter below.
       const level=list.some(e=>e.cut?.level)
-      const start=join(path,i-2,sign),end=join(path,i,sign)
+      const start=previous===i-2?joint:join(path,i-2,sign),end=join(path,i,sign)
+      previous=i;joint=end
       const place=s=>{
         const t=s/len,q=profile(s,list)
         const x=ax+tx*s,z=az+tz*s
         const nx=mix(start.nx,end.nx,t),nz=mix(start.nz,end.nz,t)
         const u=s*.462,v=(len-s)*.462
-        const w=Math.min(.172+q*.948,start.back+u,end.back+v)
+        const w=Math.min(.172+q*.948,start.back+s*start.growth,end.back+(len-s)*end.growth)
         const g=Math.max(.045,Math.min(.247,start.channel+u,end.channel+v))
         return {x,z,q,drop:level?profile(s,list,true):q,nx,nz,gx:x-nx*g,gz:z-nz*g,hx:x+nx*w,hz:z+nz*w}
       }

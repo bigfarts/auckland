@@ -1,4 +1,4 @@
-// Narrow street-facing hedges measured along existing parcel guides.
+// Clipped hedges and uneven planted strips measured along parcel guides.
 // A guide represents geometry only. It does not imply a planted hedge.
 // Rebuild the small index with scripts/auckland/vegetation-frontage.py
 // when regenerating the underlying parcels.
@@ -25,18 +25,22 @@ export function roadsideHedges(tile){
     const id=read(i)+256*read(i+1)
     const range=read(i+2)+256*read(i+3),profile=read(i+4)
     const k=10*(id&8191)
-    // Bits 2–7 are a measured timber or masonry screen. Keep those
-    // and any future replacements wholly separate from this overlay.
-    if(bytes[k+8]!==1||bytes[k+9]>=4)continue
+    if(bytes[k+8]!==1)continue
     const ax=tile.x+view.getInt16(k,true)*.05,az=tile.z+view.getInt16(k+2,true)*.05
     const dx=tile.x+view.getInt16(k+4,true)*.05-ax,dz=tile.z+view.getInt16(k+6,true)*.05-az
     const span=Math.hypot(dx,dz)
-    const a=.4*(range&127),b=.4*((range>>7)&127)
+    // Reversed station ranges indicate variable, untrimmed foliage.
+    const start=range&127,end=(range>>7)&127,natural=start>end
+    const a=.4*Math.min(start,end),b=.4*Math.max(start,end)
     if(b-a<5.245||b>span+.201)continue
     const tx=dx/span,tz=dz/span
     const shift=.15*((profile>>6)*4+(range>>14)-8)
     const x=ax+tx*(a+b)*.5,z=az+tz*(a+b)*.5
-    result.push({x,z,tx,tz,shift,length:b-a,depth:.8+.2*(id>>13),height:.05*(profile&63)})
+    const depth=.8+.2*(id>>13),height=.05*(profile&63)
+    // A measured screen must still leave room for the offset crown.
+    const screen=(bytes[k+9]>>2)*.04
+    if(screen&&(height<screen+.255||depth<1.59||Math.abs(shift)<.299))continue
+    result.push({x,z,tx,tz,shift,length:b-a,depth,height,natural,screen})
   }
   return result
 }
@@ -51,6 +55,9 @@ function alignment(world,row){
   if(!a||!(a.road.flags&128)||a.d<a.road.half+1.203||
      Math.abs(a.road.tx*tx+a.road.tz*tz)<.813)return
   const inside=(z-a.z)*tx-(x-a.x)*tz>0?1:-1
+  // Leave a return on the public side of a solid screen unassigned.
+  // For the looser rows require overlap with the private garden.
+  if(row.screen&&inside*shift<=0||row.natural&&inside*shift<-.391*depth)return
   const rz=clamp(depth*.347,.352,.728)
   const d=inside*Math.max(inside*shift,rz*1.094+.332)
   return {cx:x-tz*d,cz:z+tx*d,rz}
@@ -63,6 +70,7 @@ function overlaps(obstacles,x,z,tx,tz,span,depth){
   for(const e of obstacles){
     const m=depth+(e.k===7||e.kind==='hedge'?.755:e.k===6?.288:.19)
     if(nearSegment(x,z,e.ax,e.az,e.bx,e.bz)>(span+m)**2)continue
+    if(!span)return true
     const r=m*m+span*span*.251
     for(let i=-1;i<=1;i++)
       if(nearSegment(x+i*tx*span,z+i*tz*span,e.ax,e.az,e.bx,e.bz)<r)return true
@@ -80,7 +88,7 @@ export function frontageHedges(site,place){
   let walls,obstacles
   const band=b.size*.5+1.38
   for(const s of world.near(b.cx,b.cz,band+25.4))for(const row of roadsideHedges(s)){
-    const {x,z,tx,tz,length,height}=row
+    const {x,z,tx,tz,length,height,natural,depth}=row
     if(Math.abs(x-b.cx)>band+Math.abs(tx)*length*.5||
        Math.abs(z-b.cz)>band+Math.abs(tz)*length*.5)continue
     const frame=alignment(world,row)
@@ -92,7 +100,14 @@ export function frontageHedges(site,place){
     }
     const key=hash(x,z,68319),rnd=jitterSeed(key)
     const hue=colours[key%colours.length],light=rnd(6.08,8.54)
-    const yaw=Math.atan2(-tz,tx),pitch=.77+rz*.432
+    // A broad raised strip needs overlapping side branches. Keep the
+    // open habit for narrow crowns, and a shorter form for low beds.
+    // Species are estimated from the measured height and depth.
+    const tall=natural&&height>1.55
+    const form=!natural?'hedge':!tall?'hebe':depth>=1.68?'griselinia':'karamu'
+    // Griselinia reaches 92–94% of its height parameter across LODs.
+    const top=form==='griselinia'?1.092:1.024
+    const yaw=Math.atan2(-tz,tx),pitch=natural?.862+rz*.587:.77+rz*.432
     const n=Math.ceil(length/pitch),step=length/n
     const phase=rnd(0,6.283)
     // Isolated returns can be a vine on a fence. Require room for an
@@ -104,18 +119,26 @@ export function frontageHedges(site,place){
       const X=cx+tx*t,Z=cz+tz*t
       if(Math.abs(X-b.cx)>band||Math.abs(Z-b.cz)>band)continue
       const u=jitterSeed(key+i*7541)
-      const span=step*u(.602,.647),r=rz*u(.959,1.031)
-      const margin=1.107*Math.hypot(span,r)+.067
+      const span=step*(tall?u(.688,.745):u(.602,.647)),r=rz*u(.959,1.031)
+      // The clipped templates have square corners. The open shrubs
+      // have a measured radial bound, including the outer leaf tips.
+      const extent=natural?(tall?.947:1.107)*Math.max(span,r):1.107*Math.hypot(span,r)
+      const margin=extent+.067
       if(!site.vacant(X,Z,Math.max(r,span))||
-         overlaps(obstacles,X,Z,tx,tz,span*1.09,r*1.094)||
+         overlaps(obstacles,X,Z,tx,tz,natural?0:span*1.09,natural?extent:r*1.094)||
          !site.clear(X,Z,margin,margin+.09)||site.paved(X,Z)||nearFixture(site,X,Z,margin))continue
-      const h=height*(1.014+Math.sin(i*.947+phase)*.021+u(-.013,.009))
-      ready[i]={X,Z,span,r,h,margin,shade:light+u(-.33,.345)}
+      const h=natural?Math.min(3.36,height*(top+Math.sin(i*1.173+phase)*.097+u(-.083,.062))):
+        height*(1.014+Math.sin(i*.947+phase)*.021+u(-.013,.009))
+      // The denser broadleaf has longer lateral shoots. Fit its full
+      // crown inside the same clearance disc at every distance.
+      const cap=form==='griselinia'?extent/1.163:Infinity
+      ready[i]={X,Z,span:Math.min(span,cap),r:Math.min(r,cap),h,margin,shade:light+u(-.33,.345)}
     }
     for(let i=0;i<n;i++){
       if(!ready[i]||!ready[i-1]&&!ready[i+1])continue
       const {X,Z,h,r,span,margin,shade}=ready[i]
-      if(!b.covers(X,Z)||!place(site,'hedge',X,Z,h,r,{span,yaw,hue,light:shade,
+      const angle=natural?yaw+phase+2.4*i:yaw
+      if(!b.covers(X,Z)||!place(site,form,X,Z,h,r,{span,yaw:angle,hue,light:shade,bed:natural,
         bank:true,wall:margin+.09,margin}))continue
       b.crowns.at(-1).frontage=true
       occupied.push({x:X,z:Z,ax:X-span*tx,az:Z-span*tz,bx:X+span*tx,bz:Z+span*tz,

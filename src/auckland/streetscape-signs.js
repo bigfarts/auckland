@@ -5,7 +5,7 @@ import {zebras} from './streetscape-markings.js'
 import {clockLocal,nearPrinces} from './streetscape-princes.js'
 import {edenRoad} from './streetscape-eden.js'
 import {usableRoad} from './streetscape-access.js'
-import {sealDistance} from './road-footprint.js'
+import {reserveRefuge,drawRefuges} from './streetscape-refuge.js'
 import {ringSigns,bendPanel} from './streetscape-islands.js'
 import {signContext,approachAt,signSite,panelHeading,sameFace,clearDisc} from './streetscape-placement.js'
 import {title,bladeChoices,surveyGroups} from './streetscape-names.js'
@@ -15,10 +15,10 @@ import {resolveFaces,supplements} from './streetscape-directions.js'
 const zinc=0x9b9c92,grey=0x92958f,ivory=0xe9e9df
 const circle=new Set(['speed','entry','left','right','beacon','ban','bay'])
 
-export function panel(b,face,x,y,z,w,h,both=false){
+export function panel(b,face,x,y,z,w,h,both=false,depth=.018){
   const sign=face.type
   const detail=!b.level
-  const thickness=sign==='blade'?.023:.018
+  const thickness=sign==='blade'?.023:depth
   const tint=both?sign==='blade'?face.extra?0x1c4382:0x12593e:0xccc8bc:grey
   if(circle.has(sign))b.pipe([x,y,z-thickness],[x,y,z],w*.495,tint,'metal',w*.495,detail?20:12)
   else if(sign==='stop')b.at(x,y,z,0,()=>{
@@ -138,38 +138,6 @@ function boardsOn(p,q,bus){
   return labels
 }
 
-function median(b,p,ctx,owner){
-  const {all}=ctx
-  const item=b.region.roadAt(p.x,p.z,14,usableRoad,true)
-  if(!item)return
-  const {road,side,d}=item
-  if(road.id===874479618&&Math.abs(clockLocal(p.x,p.z)[1]-10)<16)return
-  if(road.flags&81||road.half<3.55||d>1.8||b.region.motorways?.ids.has(road.id))return
-  const x=item.x,z=item.z
-  if(unsuitable(b,x,z)||closest(all.nodes,x,z,5,j=>j.branch||j.gate))return
-  if(sealDistance(b.region,x,z,1.56)>-1.47||closest(ctx.used,x,z,2.946)||
-    Math.abs(b.ground(x,z)-b.region.terrain(x,z))>.051)return
-  ctx.used.push({x,z,r:2.112,head:.56,items:[],blades:[]})
-  if(!owner)return
-  const code=p.boards.find(a=>isIsland(a.code))?.code
-  const board=code==='PW 5'?'warn':code.startsWith('RG 34')?'right':'left'
-  const twin=code.endsWith('.1'),sign=side>=0?-1:1
-  const yaw=Math.atan2(sign*road.tx,sign*road.tz)
-  const h=twin?1.438:1.122
-  b.at(x,groundAt(b,x,z),z,yaw,()=>{
-    // Short, raised island at the surveyed keep-left marker. Taper the
-    // entry so it does not extend into either live lane.
-    b.box(0,.05,0,.661,.194,1.895,0xaaa899,'kerb')
-    for(const end of [-1,1])b.pipe([0,-.036,end*.94],[0,.149,end*.94],.329,0xc2c0b3,'kerb',.324,10)
-    mast(b,0,0,h+.105,true)
-    for(let i=0;i<(twin?2:1);i++){
-      const y=h-.487*i
-      panel(b,{type:board,msg:'5'},0,y,.061,.45,.45,true)
-    }
-    if(!b.level)b.box(0,.463,.051,.116,.468,.018,0xe0d040)
-  })
-}
-
 // Preserve measured disc posts. Where the crossing graph is more complete
 // than the board inventory, supply the missing opposite pole at the outer
 // edge of the lowered kerb.
@@ -244,8 +212,8 @@ export function beacon(b,x,z,tx,tz,globe=false){
           .154*Math.cos(a),0xffad0f,'paint',.154*Math.cos(c),b.level?7:12,false)
       }
     }else{
-      panel(b,{type:'beacon'},0,2.208,.035,.4,.4,true)
-      if(!b.level)b.box(0,2.013,.022,.069,.084,.059,0x393d3f,'metal')
+      panel(b,{type:'beacon'},0,2.3,.009,.4,.4,true)
+      if(!b.level)b.box(0,2.081,0,.084,.042,.081,0x393d3f,'metal')
     }
     b.hit(0,0,.078,.078)
   })
@@ -372,7 +340,7 @@ export function signposts(b,all){
     if(Math.abs(p.x-b.cx)>b.size*.5+23||Math.abs(p.z-b.cz)>b.size*.5+23)continue
     const codes=p.boards.map(a=>a.code)
     const owner=b.covers(p.x,p.z)
-    if(codes.some(isIsland))median(b,p,ctx,owner)
+    if(codes.some(isIsland))reserveRefuge(ctx,p,owner)
     const q=approachAt(ctx,p)
     if(!q)continue
     if(codes.includes('PW 65')&&!p.sources.some(a=>used.has(a))){
@@ -410,4 +378,5 @@ export function signposts(b,all){
   }
   missingControls(ctx)
   delineators(ctx,groups)
+  if(ctx.refuges)drawRefuges(ctx,panel)
 }
