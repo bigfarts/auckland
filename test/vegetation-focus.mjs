@@ -11,11 +11,13 @@ import {plant} from '../src/auckland/vegetation-flora.js'
 // The trunk and its petiole bases share one batch, so each triangle
 // must carry exactly one surface code. The procedural growth rings
 // depend on the same stem coordinate through all three meshes.
-const palmTypes={nikau:1,nikauYoung:1,fan:2,fanTall:3,fanCompact:4,palm:5}
+const palmTypes={nikau:1,nikauYoung:1,plume:1,fan:2,fanTall:3,fanCompact:4,palm:5}
+const palmLeaves={fan:1,fanTall:1,fanCompact:2,nikau:3,nikauYoung:3,palm:4,plume:4}
 for(const [form,habit] of Object.entries(palmTypes)){
   const cache=new Map()
   for(let level=0;level<3;level++){
-    const shaft=plant(form,level,cache).find(([,m])=>m==='treeWoodPalm'+level)
+    const parts=plant(form,level,cache)
+    const shaft=parts.find(([,m])=>m==='treeWoodPalm'+level)
     assert(shaft,form)
     const [{index,attributes:{uv}}]=shaft
     const type=i=>Math.floor(uv.getX(index.getX(i))/16)
@@ -28,6 +30,28 @@ for(const [form,habit] of Object.entries(palmTypes)){
     }
     assert(tags.has(habit),form)
     assert([...tags].every(id=>!id||id===habit))
+
+    // Interpolating between dry and green in a single triangle would
+    // cross a surface boundary and introduce false veins.
+    const [fronds]=parts.find(([,m])=>m==='treeFlaxPalm'+level)
+    const st=fronds.attributes.uv
+    const bands=new Set()
+    for(let i=0;i<fronds.index.count;i+=3){
+      let first,age
+      for(let j=i;j<i+3;j++){
+        const v=fronds.index.getX(j),x=st.getX(v),y=st.getY(v)
+        const kind=Math.floor((x+1)/4),slot=Math.floor((y+1)/4)
+        if(j===i){first=kind;age=slot}
+        assert.equal(kind,first)
+        if(!kind)continue
+        assert.equal(age,slot)
+        assert.ok(x>=4*kind&&x<=4*kind+1)
+        assert.ok(y>=4*slot&&y<=4*slot+1)
+        bands.add(kind)
+      }
+    }
+    assert(bands.has(palmLeaves[form]))
+    assert.equal(bands.has(5),!form.startsWith('nikau'))
   }
 }
 

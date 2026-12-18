@@ -17,7 +17,7 @@ const pepper=0x393938,charcoal=0x252629,trim=0x938a75,basalt=0x444741
 const green=0x5b6b60,aqua=0x44534c,wood=0x593925,brass=0x99703b
 const grey=0xc5c3bc,glass=0x656c70,ink=0x1b1d1e
 
-function cornice(b,w,y,c,s=.084){
+export function cornice(b,w,y,c,s=.084){
   b.box(0,y-.091,s,w,.157,s*2+.079,shade(c,.83),'plaster',.693)
   b.box(0,y+.035,s+.049,w+.032,.111,.211+s*2,c,'plaster',.812)
   if(!b.level){
@@ -25,7 +25,7 @@ function cornice(b,w,y,c,s=.084){
     b.box(0,y+.112,s+.064,w+.043,.062,.231+s*2,c)
   }
 }
-function pier(b,x,y,h,w,c,z=.102,deep=false){
+export function pier(b,x,y,h,w,c,z=.102,deep=false){
   sill(b,x,(h+y)*.5,w,h-y,.174,c,z)
   if(b.level>1)return
   const v=z+.049
@@ -41,7 +41,7 @@ function pier(b,x,y,h,w,c,z=.102,deep=false){
   const count=5
   for(let k=0;k<count;k++)b.box(x+w*(k/(count-1)-.5),h-.169,v+.086,.027,.124,.047,c)
 }
-function arched(b,x,y,w,r,z,depth,col,body,keystone=false){
+export function arched(b,x,y,w,r,z,depth,col,body,keystone=false){
   const n=b.level?8:18,canvas=y+r
   for(let i=0;i<n;i++){
     const a=i*Math.PI/n,f=(i+1)*Math.PI/n

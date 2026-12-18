@@ -484,6 +484,7 @@ void main(){
         vec3 edgeLight=room*skyWindow(scatterAngle)*(grazingSky(sky,aperture)*vitality)+transmittedLeaf(scatterAngle)*halo;
         colour+=dawn*(soft*edgeLight-room);
       }
+      if(!palm&&!pine)colour=leafOvercast(colour,green,wetness);
     }
     gl_FragColor=vec4(colour,1.);
   #endif

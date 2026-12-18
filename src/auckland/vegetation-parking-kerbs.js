@@ -40,10 +40,57 @@ function perimeter(a,d,r,level){
   return points
 }
 
+// Anchor the chip and blade bases to the final soil triangles. Reusing
+// the bare DEM here would bury fragments at a kerb or leave them above
+// the bed on a grade change.
+function scatter(b,g,first,seed,grass){
+  if(b.level||!b.quality)return
+  const random=jitterSeed(seed^46318)
+  const amount=(grass?5.91:13.46)*(b.quality===2?1.46:1)
+  const colours=grass?[0x697139,0x889045,0x59662c,0x8d823f,0xbdab68]:
+    [0x523a28,0x856141,0x735237,0x5f4c34,0x926f49,0x3f3528,0x7a523a]
+  const q=g.p
+  for(let i=first;i<g.i.length;i+=3){
+    const a=g.i[i]*3,c=g.i[i+1]*3,d=g.i[i+2]*3
+    const x=q[c]-q[a],z=q[c+2]-q[a+2],u=q[d]-q[a],v=q[d+2]-q[a+2]
+    const det=x*v-z*u
+    const count=Math.floor(.5*Math.abs(det)*amount+random())
+    if(!count||Math.abs(det)<.0001)continue
+    const dx=((q[c+1]-q[a+1])*v-(q[d+1]-q[a+1])*z)/det
+    const dz=((q[d+1]-q[a+1])*x-(q[c+1]-q[a+1])*u)/det
+    for(let j=0;j<count;j++){
+      const s=Math.sqrt(random()),f=s*random()
+      const h=f*x+(s-f)*u,k=f*z+(s-f)*v
+      const mx=q[a]+h+b.ox,mz=q[a+2]+k+b.oz,my=q[a+1]+dx*h+dz*k
+      const at=(x,z,y)=>[mx+x,my+dx*x+dz*z+y,mz+z]
+      const c=colours[(random()*colours.length)|0]
+      const theta=random(0,6.283)
+      if(grass){
+        for(let l=0;l<4;l++){
+          const angle=theta+2.39*l,r=random(.018,.061),w=random(.003,.006)
+          const a=Math.sin(angle),v=Math.cos(angle)
+          b.face('plantLitter',c,at(a*.007-w*v,v*.007+w*a,-.003),
+            at(a*r,v*r,random(.021,.067)),at(a*.007+w*v,v*.007-w*a,-.003),
+            null,null,[.317,.958,.317])
+        }
+      }else{
+        const a=Math.cos(theta),v=Math.sin(theta)
+        const r=random(.012,.049),w=random(.004,.012)
+        b.face('plantLitter',c,at(-a*r-v*w,-v*r+a*w,.004),
+          at(a*r*.81-v*w,v*r*.81+a*w,.009),at(a*r+v*w,v*r-a*w,.003),
+          at(v*w-.741*a*r,-a*w-.741*v*r,.001),null,[.791,1,.659,.471])
+      }
+    }
+  }
+}
+
 function curb(site,p){
   const b=site.block,level=b.level
   const a=p.length*.5,d=p.width*.5
-  const rim=perimeter(a,d,p.corner,level)
+  // The two-metre tier can straddle a small bank. Preserve the finer
+  // edge sampling there so the inner earth stays between the two lips.
+  const steep=level&&!p.strip&&site.probe(p.x,p.z,site.elevation(p.x,p.z),a)>.084
+  const rim=perimeter(a,d,p.corner,steep?0:level)
   const profile=level?simple:detail
   const position=(u,v,h)=>{
     if(p.strip)v=stripAcross(p,u,v)
@@ -57,6 +104,7 @@ function curb(site,p){
     return index
   }
   if(p.strip)stripSoil(b,p,position)
+  const first=soil?.i.length
   const hub=soil&&mulch(0,0,.093,.873)
   const paved=tint(0xbab8af,.888+(p.key%11)*.018)
   const joint=tint(0x686762)
@@ -85,6 +133,7 @@ function curb(site,p){
     uv=end
     if(soil)soil.i.push(hub,n.inner,m.inner,m.inner,n.inner,n.outer,m.inner,n.outer,m.outer)
   }
+  if(soil)scatter(b,soil,first,p.key,false)
 }
 
 // Across a long bed the one-metre terrain triangles can change slope
@@ -93,7 +142,8 @@ function curb(site,p){
 function stripSoil(b,p,position){
   const grass=p.style===0
   const g=b.batch(grass?'lawn':'plantBed')
-  const colour=tint(grass?0xd2cfaa:p.style===1?0xfff4db:0xe8d8c5)
+  const first=g.i.length
+  const colour=tint(grass?0x9e9dc4:p.style===1?0xfff4db:0xe8d8c5)
   const a=p.length*.5,d=p.width*.5
   const r=p.corner,inside=r-kerb+.017
   const cap=b.level?2:4
@@ -124,28 +174,29 @@ function stripSoil(b,p,position){
     const angle=Math.PI*.5*i/cap
     slice(a-r+inside*Math.cos(angle),d-r+inside*Math.sin(angle))
   }
+  scatter(b,g,first,p.key,grass)
 }
 
 function plantedStrip(site,p){
   const b=site.block
   if(b.covers(p.x,p.z))curb(site,p)
-  if(b.level)return
+  if(b.level||p.style===0)return
   const dense=p.style===2
   const random=jitterSeed(p.key^15475)
   const a=p.length*.5
-  const count=Math.ceil(p.length*(dense?1.574:p.style===1?.491:.313))
+  const count=Math.ceil(p.length*(dense?1.831:.659))
   for(let i=0;i<count;i++){
     const u=(a-.49)*(2*(i+random(.15,.85))/count-1)
     const l=stripSide(p,u,0),r=stripSide(p,u,1)
-    const form=p.style===0||random()<.22?'fescue':random()<.648?'sedge':'astelia'
-    const radius=dense?random(.281,.491):p.style?random(.179,.277):random(.079,.156)
+    const form=random()<.22?'fescue':random()<.648?'sedge':'astelia'
+    const radius=dense?random(.309,.543):random(.179,.277)
     const reach=radius*1.247
     const v=(l+r)*.5+random(-1,1)*Math.max(0,.5*(r-l)-kerb-reach)
     const x=p.x+u*p.tx-v*p.tz,z=p.z+u*p.tz+v*p.tx
     if(!b.covers(x,z)||localGap(p,u,v)>-reach-kerb-.019||!site.vacant(x,z,radius*.789))continue
     const key=hash(x,z,p.key)
     const h=(form==='astelia'?1.02:1.339)*radius
-    const hue=p.style?[.872,1,.856]:[1.149,.873,.67]
+    const hue=[.872,1,.856]
     b.crowns.push({x:x-b.ox,z:z-b.oz,y:site.elevation(x,z)+.071,form,
       key,rx:radius,rz:radius,h,deck:true,dx:0,dz:0,hue,light:8.667})
   }
@@ -220,7 +271,22 @@ function stamp(site,p,mask,n,pad){
   const left=clip(-rx-x0),right=clip(rx-x0),top=clip(-rz-z0),bottom=clip(rz-z0)
   for(let j=top;j<bottom;j++){
     const z=z0+j*step
-    for(let i=left,k=4*(j*n+left)+3;i<right;i++,k+=4){
+    let start=left,end=right
+    if(p.strip){
+      // A diagonal row can cross the whole 48 m stamp. Intersect the
+      // scanline with its oriented rectangle before sampling the curve.
+      if(Math.abs(tz)>.001){
+        const mid=tx*z/tz,w=(d+.207)/Math.abs(tz)
+        start=Math.max(start,clip(mid-w-x0))
+        end=Math.min(end,clip(mid+w-x0))
+      }
+      if(Math.abs(tx)>.001){
+        const mid=-tz*z/tx,w=(a+.207)/Math.abs(tx)
+        start=Math.max(start,clip(mid-w-x0))
+        end=Math.min(end,clip(mid+w-x0))
+      }
+    }
+    for(let i=start,k=4*(j*n+start)+3;i<end;i++,k+=4){
       const x=x0+i*step
       const u=tx*x+tz*z,v=tx*z-tz*x
       if(Math.abs(v)>d+.202||Math.abs(u)>a+.202)continue

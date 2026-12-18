@@ -1,7 +1,7 @@
 import {clamp,hash,within} from './world.js'
 import {shade} from '../mesh.js'
 import {shopBays,shopNumbers} from './architecture-tenancies.js'
-import {displayGrid,entryBay} from './architecture-shop-entry.js'
+import {displayGrid,entryBay,thresholdBase} from './architecture-shop-entry.js'
 import {portalPlan,entryGlass,flatEntryGlass} from './architecture-portal.js'
 import {printWindow} from './architecture-shop-print.js'
 import {awningLining,shopKick,kickColour} from './architecture-shop-fittings.js'
@@ -88,7 +88,10 @@ export function arcades(b,m,lines,p,reserved=[]){
       for(const label of labels){
         const d=length(unit,label)
         if(d>23)continue
-        const score=d+(a.street?0:3.5)+(e.w<4?4:0)
+        // Prefer an adjacent public bay with a real lintel over a buried
+        // sill where the measured location lies between both bays.
+        const lowHead=p.suite&&unit.grade+2.16>(m.r[2]+m.r[3])*.1
+        const score=d+(a.street?0:3.5)+(e.w<4?4:0)+(lowHead?1.692:0)
         candidates.push({label,unit,score})
       }
     }
@@ -200,6 +203,7 @@ function door(b,x,base,head,w,metal,sign,letter,name,seed,number){
   if(b.level)return
   const hinge=seed&2?-1:1,handle=x+hinge*(w*.5-.143)
   ledge(b,l,r,base+.017,.054,.426,0x838377)
+  thresholdBase(b,l+.017,r-.017,base-.008)
   board(b,l+.064,r-.064,base+.07,base+.164,.197,0xa2a4a0)
   b.pipe([handle,base+.77,.226],[handle,base+1.28,.226],.018,0xc3baaa,'metal',.018,5,true)
   for(const v of [.812,1.243])b.pipe([handle,base+v,.084],[handle,base+v,.227],.014,0xbeb69d,'metal',.014,5,false)
@@ -281,8 +285,9 @@ export function display(b,unit,cap,low,p,a,k,room=false){
   const seed=hash(unit.x,unit.z,p.seed)
   const base=grade-low+.149
   const h=cap-base
-  const short=!!p.role&&h<2.383
-  if(h<(short?2.044:2.1))return
+  const lowTenant=p.suite&&(!!label?.k||a.raised)&&h<2.383
+  const short=lowTenant||!!p.role&&h<2.383
+  if(h<(lowTenant?1.481:short?2.044:2.1))return
   const detail=b.level===0
   const shop=a.retail||!!label
   const [sign,letter]=unit.sign||palette(label,seed)
@@ -296,7 +301,8 @@ export function display(b,unit,cap,low,p,a,k,room=false){
   const grid=displayGrid(unit,shop,seed)
   const {jamb,count,span,left,right}=grid
   const entry=unit.entry??grid.entry
-  const doors=unit.access!==false&&(shop||!!label||k===Math.floor(a.units.length*.5))
+  // Below door height a low return can only take a display window.
+  const doors=unit.access!==false&&(!lowTenant||h>=2.026)&&(shop||!!label||k===Math.floor(a.units.length*.5))
   const down=base-.44
   const frame=head-base
   const sill=base+(shop?heritage&&seed%3===1?.436:.183:.279)
@@ -436,5 +442,12 @@ export function storeys(b,e,p,a,low,bottom,cap){
       b.face('plaster',back,[x,bottom,z],[x,bottom,0],[x,cap,0],[x,cap,z],null,[.283,.507,.927,.616])
     b.face('paint',back,[left,cap,0],[right,cap,0],[right,cap,z],[left,cap,z],null,[.854,.854,.353,.353])
   }
-  if(!a.distributed)for(let k=0;k<a.units.length;k++)display(b,a.units[k],cap,low,p,a,k,room)
+  if(!a.distributed)for(let k=0;k<a.units.length;k++){
+    const u=a.units[k]
+    if(u.returnWall){
+      // A stepped upper wing may extend beyond the lower boundary.
+      // Keep its residential windows clear of sunken shopfronts.
+      elevation(b,u.t-u.w*.5,bottom,u.t+u.w*.5,cap,.019,6,p.salt,p.body,1,Math.max(1,Math.round(u.w/3.29)))
+    }else display(b,u,cap,low,p,a,k,room)
+  }
 }

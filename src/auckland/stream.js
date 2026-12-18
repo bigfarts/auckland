@@ -26,13 +26,14 @@ import {publicFloor,publicBlocked} from './architecture-public-walk.js'
 import {stationFloor,stationBlocked,stationLabel} from './station-walk.js'
 import {portersBlocked} from './terrain-porters.js'
 import {silverdaleFloor,silverdaleBlocked} from './terrain-silverdale.js'
+import {depotFloor,depotBlocked} from './terrain-depot-plan.js'
 import {StationDisplays} from './station-displays.js'
 import {porchHeight} from './architecture-steps.js'
 import {GardenSteps} from './streetscape-stair-index.js'
 import {nearAlbert,across,along,stairFloor,wallBlocked} from './streetscape-albert-levels.js'
 import {sealDistance} from './road-footprint.js'
 import {vergeFloor} from './terrain-walk.js'
-import {walkFloor} from './coastal-boardwalk-level.js'
+import {walkFloor,promenadeName} from './coastal-boardwalk-level.js'
 import {reefFloor} from './coastal-reef-level.js'
 import {lowerKerb,lowerRoad,wellesleyAxis,firstPortal,lastPortal} from './terrain-wellesley-cut.js'
 import {princesParking} from './streetscape-princes.js'
@@ -491,7 +492,7 @@ export class Stream{
     if(campus!=null)return campus-home.alt
     const porch=publicFloor(u,v,this.world)
     if(porch!=null)return porch-home.alt
-    const parking=silverdaleFloor(u,v,prior==null?null:prior+home.alt)
+    const parking=silverdaleFloor(u,v,prior==null?null:prior+home.alt)??depotFloor(u,v,prior==null?null:prior+home.alt)
     if(parking!=null)return parking-home.alt
     const terrace=court(u,v,prior==null?null:prior+home.alt)
     if(terrace!=null)return terrace-home.alt
@@ -545,7 +546,7 @@ export class Stream{
       const p=this.view.camera.position
       if(!this.marina.cargo(...toRegion(p.x,p.z)))return true
     }
-    if(portersBlocked(this.world,u,v,h)||silverdaleBlocked(u,v,h))return true
+    if(portersBlocked(this.world,u,v,h)||silverdaleBlocked(u,v,h)||depotBlocked(u,v,h))return true
     const rail=lynnBlocked(u,v,h)??stationBlocked(u,v,h)
     if(rail!==undefined)return rail
     if(stokesBlocked(u,v,h))return true
@@ -553,7 +554,7 @@ export class Stream{
     if(wallBlocked(u,v,h)||universityBlocked(u,v,.22,h)||publicBlocked(u,v,.22))return true
     const academic=universityFloor(u,v,h)
     if(academic!=null&&campusPass(u,v,h))return h!=null&&Math.abs(academic-h)>1.21
-    const ground=academic??walkFloor(u,v)??silverdaleFloor(u,v,h)??stairFloor(u,v,h)??court(u,v,h)??Math.max(this.world.terrain(u,v),reefFloor(u,v))
+    const ground=academic??walkFloor(u,v)??silverdaleFloor(u,v,h)??depotFloor(u,v,h)??stairFloor(u,v,h)??court(u,v,h)??Math.max(this.world.terrain(u,v),reefFloor(u,v))
     const crossing=this.world.bridges.at(u,v,ground,h)
     if(crossing?.gully)return gullyBarrier(crossing.u,crossing.v)
     if(crossing?.symonds){
@@ -583,7 +584,8 @@ export class Stream{
   }
   label(x,z){
     const [u,v]=toRegion(x,z)
-    if(walkFloor(u,v)!=null)return u<9022?'Kohimarama Beach':'St Heliers Beach'
+    const beach=promenadeName(u,v)
+    if(beach)return beach
     if(onPoint(u,v,this.view.camera.position.y+home.alt-1.67))return 'Te Ōnewa Pā · Stokes Point'
     if(inPlaza(u,v))return 'Silo Park'
     if(this.marina.plaza?.(u,v))return 'Te Wānanga · Quay Street'

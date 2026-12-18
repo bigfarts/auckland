@@ -103,7 +103,11 @@ function motorwaySurface(g,b,fw){
       const list=fw.owned(i*60+30,j*60+30)
       if(!list)continue
       for(const {a,b:c,street,route} of list){
-        if(street||route.flags&2||a.roof||c.roof||Math.max(Math.abs(a.lift),Math.abs(c.lift))>.69)continue
+        if(street||route.flags&2)continue
+        // The first rib rests on the open approach. Its adjacent strip
+        // still carries this carriageway in the close-up surface atlas.
+        const mouth=(a.gallery&&!c.roof)||(c.gallery&&!a.roof)
+        if(!mouth&&(a.roof||c.roof||Math.max(Math.abs(a.lift),Math.abs(c.lift))>.69))continue
         g.moveTo(a.x-a.nx*a.right,a.z-a.nz*a.right)
         g.lineTo(c.x-c.nx*c.right,c.z-c.nz*c.right)
         g.lineTo(c.x+c.nx*c.left,c.z+c.nz*c.left)

@@ -14,7 +14,7 @@ const red=0xad1c28,cream=0xece4d5,russet=0xc54b22,lemon=0xd79b38,blue=0x2c3c41
 const teak=0x9f622f,cedar=0xb2713c,steel=0x8d9291,ink=0x303535,iron=0x25292b
 const terraces=[
   // street, fitting, centre offset, stations, shade or seat colour
-  ['Elliott','stools',3.266,[16.71,19.345,23.963,26.518]],
+  ['Elliott','stools',3.266,[17.243,19.628,23.761,26.772]],
   ['Elliott','bench',3.397,[43.959,53.458,62.901]],
   ['Elliott','cafe',-4.084,[57.749,60.241,64.655]],
   ['Elliott','bench',-4.086,[84.719,97.195,114.501,129.193,155.44]],

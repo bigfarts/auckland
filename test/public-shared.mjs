@@ -11,7 +11,9 @@ import {federalFrame,hotelBridges,grand as g,grandGrade,doorFront} from '../src/
 import {federalBridge} from '../src/auckland/architecture-public-federal.js'
 import {grandEntrance} from '../src/auckland/architecture-public-grand.js'
 import {publicApproach,publicPaths} from '../src/auckland/architecture-public-approaches.js'
-import {fireStationDrives} from '../src/auckland/architecture-public-drives.js'
+import {stationDrive,fireStationDrives} from '../src/auckland/architecture-public-drives.js'
+import {publicBuilding} from '../src/auckland/architecture-public.js'
+import {corners,edges} from '../src/auckland/roofs.js'
 
 const {area,world}=district()
 const stream=Object.assign(Object.create(Stream.prototype),{
@@ -120,5 +122,29 @@ for(const [id,x,z,kind] of civic){
     assert(!world.blocked(p.x+t*(p.u*p.nz+p.v*p.nx),p.z+t*(p.v*p.nz-p.u*p.nx),.21,q=>q!==m),String(id))
   }
 }
+// Check the cast façade as well as the paint. A low office eave could
+// previously replace a tall sectional door with an ordinary shopfront.
+let aprons=0
+for(const d of fireStationDrives({cx:0,cz:0,size:180000})){
+  const {ax:x,az:z}=d
+  area(x,z,164)
+  const m=[...world.houses(x,z,104)].find(q=>stationDrive(q.id)===d)
+  assert(m,'matched public frontage')
+  const outline=corners(m.r[1],m.s)
+  for(const level of [0,1]){
+    const b=new District(world,Math.floor(x/120)*120,Math.floor(z/120)*120,120,level,1)
+    const p=publicApproach(b,m)
+    assert.equal(p?.kind,'street',String(m.id))
+    assert(Math.hypot(p.x-x,p.z-z)<.052,'door setback '+m.id)
+    assert(publicBuilding(b,m,outline,edges(outline),m.r[2]*.1))
+    const g=b.batches.get('balustrade')
+    assert(g?.u.filter(k=>k===4096).length>=16,'missing sectional glazing '+m.id)
+    if(!level)assert(b.labels.length,'missing public name '+m.id)
+    for(const {p} of b.batches.values())assert(p.every(Number.isFinite))
+  }
+  aprons++
+}
+assert(aprons>=13)
 console.log(new Set(sharedPaving.map(s=>s.name)).size,'pedestrian routes,',length.toFixed(1),
-  'm,',probes,'steps, peak',step.toFixed(4),'m,',hotelBridges.length,'airbridges,',civic.length,'public approaches')
+  'm,',probes,'steps, peak',step.toFixed(4),'m,',hotelBridges.length,'airbridges,',
+  civic.length,'public approaches and',aprons,'appliance halls')

@@ -5,6 +5,8 @@
 // https://www.111emergency.co.nz/F-I/GreenhitheFireStn.htm
 // https://www.111emergency.co.nz/A-C/BirkenheadFB.htm
 // https://www.111emergency.co.nz/J-M/MtRoskillFireStn.htm
+// https://www.111emergency.co.nz/J-M/LaingholmVFB.htm
+// https://www.111emergency.co.nz/D-E/EllerslieFireStn.htm
 // https://www.111emergency.co.nz/S-W/WaiauPaVFB.htm
 // https://www.111emergency.co.nz/N-R/PapakuraFB.htm
 import {shade} from '../mesh.js'
@@ -20,12 +22,12 @@ const iron=0x393a38,black=0x1e2425,nickel=0xb4b5af
 // Count, centres, panel width, upper limit, facing and optional offset.
 // Clip all installations against the measured drip line and rising road.
 const fronts={
-  3710196:[1,4.852,3.574,3.719,white,1.693],
+  3710196:[1,4.852,3.984,3.921,white],
   3870490:[1,4.936,3.894,3.993,white],
   3831229:[3,5.101,3.972,4.021,red],
   3721942:[1,4.111,3.995,4.162,white],
   5202546:[2,4.176,3.944,3.798,red],
-  3918104:[2,4.713,3.995,4.217,red,.738],
+  3918104:[1,4.927,4.054,4.066,red,3.694],
   4183785:[3,5.224,4.076,4.061,red],
   4247044:[1,4.732,3.744,3.604,white]
 }
@@ -82,20 +84,59 @@ function sideLight(b,x,w,a,h,n,trim){
   for(const y of [a,h])sill(b,x,y,w+.119,.063,.154,trim,.071)
 }
 
-function board(b,p,c,l,r,a,h,header){
+// Freestanding notice facing the pavement. Keep both posts and the
+// collision plane outside the paved apron and the pedestrian access.
+const signs={
+  3870490:[6.517,6.816,2.424,'Greenhithe','Volunteer Fire Brigade'],
+  3831229:[-6.126,7.258,2.741,'Birkenhead','Fire Station'],
+  3721942:[5.115,3.702,2.654,'Mount Roskill','Fire Station']
+}
+function stationSign(b,sign,grade){
+  const [x,v,w,name,role]=sign
+  const y=grade(x,v)+1.167
+  const panel=name==='Greenhithe'?blue:red
+  b.box(x,y,v,w,1.236,.082,panel)
+  b.hit(x,v,w+.101,.161)
+  for(const u of [x-w*.5,x+w*.5]){
+    const foot=grade(u,v)-.191,top=y+.681
+    b.box(u,(foot+top)*.5,v,.066,top-foot,.092,white,'metal')
+  }
+  b.at(x,y,v+.043,0,()=>{
+    field(b,-w*.5,w*.5,.078,.619,0,red)
+    field(b,-w*.5,-w*.304,-.617,.078,.003,blue)
+    const cx=w*.091
+    b.label(name,cx,.342,.01,w*.747,.244,white,red,'vinyl')
+    b.label(role,cx,-.109,.01,w*.74,.171,white,panel,'vinyl')
+    if(!b.level){
+      for(const a of [-.29,-.371,-.452])field(b,-w*.253,w*.431,a,a+.019,.005,shade(white,.735))
+      for(const a of [-.615,.618])sill(b,0,a,w,.034,.028,nickel,.007)
+    }
+  })
+}
+function transom(b,c,w,head,roofAt,frame){
+  const n=4
+  for(let i=0;i<n;i++){
+    const t=c+(i/n-.5)*w,d=t+w/n
+    const y=head+.157,k=roofAt(t)-.319,h=roofAt(d)-.319
+    if(Math.min(k,h)-y<.076)continue
+    b.face('metal',0x3f484c,[t,y,.022],[d,y,.022],[d,h,.022],[t,k,.022])
+    b.face('balustrade',0x677277,[t,y,.041],[d,y,.041],[d,h,.041],[t,k,.041])
+    b.line(t,k,.093,d,h,.093,.071,.105,frame)
+    sill(b,t,(k+y)*.5,.054,k-y,.103,frame,.083)
+    if(i===n-1)sill(b,d,(h+y)*.5,.054,h-y,.103,frame,.083)
+  }
+}
+function board(b,p,c,l,r,a,header,grade,roofAt){
   if(p.branch==='greylynn'||b.level>1)return
+  if(signs[p.id])stationSign(b,signs[p.id],grade)
   if(p.id===3870490||p.id===3831229){
-    const birk=p.id===3831229
-    const x=birk?l+2.114:l+.729,width=birk?3.418:1.167
-    const y=a+(birk?1.724:1.801)
-    b.box(x,y,.094,width,1.125,.147,blue)
-    field(b,x-width*.5,x+width*.5,y-.068,y+.556,.176,red)
-    b.label(birk?'Birkenhead':'Greenhithe',x,y+.254,.181,width-.177,birk?.379:.173,white,red,'vinyl')
-    b.label(birk?'FIRE STATION':'FIRE BRIGADE',x,y-.317,.185,width-.151,birk?.162:.142,white,blue,'vinyl')
-    if(birk)for(let i=0;i<3;i++){
-      const u=l+3.814+i*1.987
-      sideLight(b,u,1.445,a+1.692,a+3.484,1,white)
-      field(b,u-.748,u+.748,a+.972,a+1.624,.074,red,'metal')
+    if(p.id===3831229)for(let i=0;i<4;i++){
+      const u=l+2.451+i*1.977
+      sideLight(b,u,1.445,a+1.692,a+3.912,1,white)
+      field(b,u-.748,u+.748,a+.987,a+1.624,.074,red,'metal')
+    }else{
+      field(b,l+.376,l+1.367,a+1.051,a+1.764,.057,metal)
+      field(b,l+.435,l+1.308,a+1.104,a+1.705,.061,white)
     }
     return
   }
@@ -107,19 +148,28 @@ function board(b,p,c,l,r,a,h,header){
     return
   }
   if(p.id===3710196){
-    sideLight(b,l+1.774,2.857,a+1.174,a+2.672,3,white)
+    transom(b,c,3.984,header,roofAt,white)
+    return
+  }
+  if(p.id===3918104){
+    transom(b,c,4.054,header,roofAt,lead)
+    sideLight(b,-4.191,4.637,a+1.017,a+2.844,3,lead)
+    sideLight(b,-.529,2.218,a+.072,a+2.848,2,lead)
+    field(b,-.428,.534,a+.097,a+.897,.097,lead)
+    identity(b,p,-2.672,a+3.173,.137,4.352,.321,iron,white)
+    return
+  }
+  if(p.id===4183785){
+    identity(b,{...p,name:p.name.toUpperCase()},c,header+.336,.041,5.32,.299,white,iron,false)
     return
   }
   const pane=p.id===5202546
-  const space=h-header
-  const high=clamp(space-.292,.252,.692)
-  const y=header+.152+high*.5
   const width=Math.min(r-l-.267,Math.max(3.81,p.name.length*.249))
   const x=clamp(c,l+width*.5+.061,r-width*.5-.061)
-  if(y+high*.5<h-.068)identity(b,p,x,y,.132,width,high,pane?blue:p.accent,white)
-  else if(c-l>width*.5+.173&&r-c>width*.5+.173){
-    identity(b,p,c,header-.262,.168,width,.324,pane?blue:iron,white)
-  }
+  const h=Math.min(...[-.5,-.25,0,.25,.5].map(t=>roofAt(x+t*width)))
+  const high=Math.min(h-header-.499,.592)
+  if(high>.247)identity(b,p,x,header+.156+high*.5,.172,width,high,pane?blue:p.accent,white)
+  else identity(b,p,x,header-.245,.239,width,.299,pane?blue:iron,white)
 }
 
 export function applianceFront(b,e,p,l,r,foot,h,bounds,grade,roofAt=()=>h){
@@ -142,7 +192,15 @@ export function applianceFront(b,e,p,l,r,foot,h,bounds,grade,roofAt=()=>h){
     openings.push([x,base,head])
     highest=Math.max(head,highest)
   }
+  if(count>1){
+    const common=Math.min(...openings.map(d=>d[2]))
+    if(highest-common<.621&&openings.every(d=>common-d[1]>2.814)){
+      for(const d of openings)d[2]=common
+      highest=common
+    }
+  }
   field(b,l,r,foot,h,0,p.body,b.level<2?p.material:'far',[.846,.846,.907,.907])
+  if(p.id===4183785)field(b,l,r,1.863,h,.007,white,'plaster')
   if(local)field(b,l,r,foot,h,.006,0x935e3b,'siding')
   const opaque=!drive&&!local&&p.seed%3===1
   for(const [x,base,head] of openings){
@@ -155,6 +213,6 @@ export function applianceFront(b,e,p,l,r,foot,h,bounds,grade,roofAt=()=>h){
       b.box(u,head-.197,.201,.069,.112,.063,0xc4c6be,'archLantern')
     }
   }
-  board(b,p,centre,l,r,grade(centre),roofAt(centre),highest)
+  board(b,p,centre,l,r,grade(centre),highest,grade,roofAt)
   return true
 }

@@ -12,6 +12,7 @@ import {publicPlan} from './architecture-public-plan.js'
 import {publicShell} from './architecture-public-data.js'
 import {bays,notice,skin} from './architecture-public-bays.js'
 import {applianceFront} from './architecture-public-station.js'
+import {stationEnvelope} from './architecture-public-station-roofs.js'
 import {field,sill,entry} from './architecture-public-foyer.js'
 import {recess,footing} from './architecture-recess.js'
 import {remueraSide} from './architecture-public-remuera.js'
@@ -167,6 +168,7 @@ export function publicBuilding(b,m,outline,lines,low){
   if(p.branch==='waitakere'&&lines.length===18)return waitakereLibrary(b,m,p,lines,outline)
   if(p.branch==='teatatu'&&lines.length===12)return peninsula(b,m,p,lines,low)
   if(id===3989897&&lines.length===12)return greyLynnStation(b,m,p,lines,low)
+  if(p.use==='station'&&stationEnvelope(b,m,p,lines,low,frontage))return true
   const holes=r[11]?.map(path=>corners(path,s))||[]
   const profileData=profile(m)
   const colour=r[5]||0x606460

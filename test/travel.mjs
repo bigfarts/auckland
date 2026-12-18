@@ -89,6 +89,30 @@ try{
  assert(!end.air&&end.speed===1.79&&Math.abs(end.y-end.land-1.67)<.036)
  assert(Math.hypot(last.x-fast.x,last.z-fast.z)>duration*.061)
  assert(!results.missing&&!results.hole)
+ // Reopen a low camera below the diagonal city ramp. A plan-only
+ // teleport uses the upper street. The shared view, a short flight
+ // and landing should all stay in the same tunnel.
+ const saved=[600.7364,-289.6493,-2.5397,.052,32.1503,66]
+ await page.evaluate(pose=>pilot.visit({pose}),saved)
+ await wait()
+ const under=await at()
+ assert(under.air&&Math.abs(under.y+55.54-saved[4])<.04)
+ assert(under.land-under.y>2.7)
+ // The previous inter-suburb run left the flight speed at 100 m/s.
+ // Travel a few metres within this span before landing.
+ for(let i=0;i<3;i++)await key('Minus')
+ assert.equal((await at()).speed,10)
+ await page.keyboard.down('w')
+ await page.waitForTimeout(510)
+ await page.keyboard.up('w')
+ await key('v')
+ const lower=await at()
+ console.log('Upper and lower levels',under,lower)
+ assert(!lower.air&&Math.abs(lower.y-under.y)<.44&&lower.land-lower.y>2.7)
+ await snap('gallery')
+ await page.evaluate(pose=>pilot.visit({pose}),saved.slice(0,4))
+ const upper=await at()
+ assert(!upper.air&&Math.abs(upper.y-under.land-1.67)<.04)
  assert.deepEqual(errors,[])
  console.log('Fast travel and street landing passed.')
 }finally{await browser.close()}

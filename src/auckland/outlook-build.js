@@ -32,6 +32,8 @@ import {clamp,pathBounds} from './world.js'
 import {streetPaint} from './architecture-home-colour.js'
 import {cityHeights} from './architecture-canyon.js'
 import {bridgeClearances} from './archive.js'
+import {graftonBridge} from './architecture-grafton.js'
+import {graftonGlass} from './architecture-grafton-plan.js'
 
 const solid=18,top=19
 class Envelope{
@@ -141,6 +143,10 @@ function building(b,s,r){
   if(r[0]===3674386)r=civicWing(r)
   if(Array.isArray(r[9]))r=recoverRoof(r)
   const [id,path,low,wallDm,topDm,tint,k,n,shape,facade,levels=[],holes=[]]=r
+  if(graftonGlass(id)){
+    if(id===-429541501)graftonBridge(b)
+    return
+  }
   const m={...pathBounds(path,.1,s.x,s.z),id,r,s}
   b.cell(m.x,m.z)
   const under=bridgeClearances.get(id)

@@ -17,7 +17,7 @@ import {publicShell} from './architecture-public-data.js'
 import {attachedCandidate,attachedPlan} from './architecture-attached.js'
 import {attachedLinks,lobbyCandidate,lobbyLinks} from './streetscape-attached.js'
 import {fireStationDrives,stationDrive} from './architecture-public-drives.js'
-import {shopAprons} from './streetscape-hardstand.js'
+import {shopAprons,upperApproach} from './streetscape-hardstand.js'
 import {commercialUse} from './architecture-retail-use.js'
 import {crossesCourt} from './streetscape-courts.js'
 import {corners,edges} from './roofs.js'
@@ -632,6 +632,10 @@ function apronPlan(region,m){
   if(apronCache.has(m))return apronCache.get(m)
   const mappedShop=!!commercialUse(m.r)
   const k=mappedShop?4:m.r[6]
+  if(k===3&&m.r[10]?.length){
+    const upper=upperApproach(region,m)
+    if(upper){apronCache.set(m,upper);return upper}
+  }
   if(k!==3&&k!==4&&k!==5&&k!==6&&k!==10&&k!==11)return
   if(k===3&&attachedCandidate(m.r)&&attachedPlan(region,m))return
   const walk=retailWalk(m,region)

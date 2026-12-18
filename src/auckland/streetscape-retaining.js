@@ -1,5 +1,6 @@
 import {wellesleyBanks,wellesleyEdge,wellesleyGrade} from './terrain-wellesley-cut.js'
 import {surfaceAt} from './archive.js'
+import {installMotorwayBanks} from './terrain-link-walls.js'
 import {sealDistance} from './road-footprint.js'
 import {nearAlbert} from './streetscape-albert-levels.js'
 import {westStreet} from './streetscape-west-road.js'
@@ -143,6 +144,7 @@ export function retainingIndex(world,s){
       }
     }
   }
+  installMotorwayBanks(world.motorways,s,put)
   if(s.i===0&&s.j===0)junctionBank(world.motorways,s,put)
   if(s.i===-1&&s.j===2)clinicBanks(put)
   const university=s.i===1&&s.j===-1

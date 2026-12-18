@@ -60,3 +60,20 @@ export function entryBay(b,m,e,unit,p,shop=true,cap=Infinity,clearance=2.338){
   }
   return best
 }
+
+// Close the downhill edge of a door threshold against the actual slope.
+// A horizontal tread at the high corner otherwise floats over the low
+// corner. Keep the thin projecting nosing and use the same shell frame.
+export function thresholdBase(b,l,r,y,depth=.426){
+  const z=depth-.027
+  const base=x=>{
+    const p=b.worldPoint(x,y,z)
+    return y-Math.max(.164,Math.min(.732,p.y-b.ground(p.x,p.z)+.088))
+  }
+  const a=base(l),c=base(r)
+  const col=0x676458
+  const left=[l,a,z],right=[r,c,z],u=[r,y,z],v=[l,y,z]
+  b.face('paint',col,left,right,u,v,null,[.531,.531,.803,.803])
+  b.face('paint',col,[l,a,.012],left,v,[l,y,.012],null,[.442,.541,.803,.612])
+  b.face('paint',col,right,[r,c,.012],[r,y,.012],u,null,[.541,.442,.612,.803])
+}

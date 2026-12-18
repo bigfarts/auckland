@@ -3,6 +3,7 @@
 // an urban street has no local lighting or suitable distribution poles.
 import {clamp,hash,noise,mix} from './world.js'
 import {edenLights,edenRoad} from './streetscape-eden.js'
+import {graftonLamps,graftonRoute} from './architecture-grafton-plan.js'
 import {closest,support,junctions} from './streetscape-survey.js'
 import {usableRoad,vehicleAccess} from './streetscape-access.js'
 import {groundAt} from './streetscape-height.js'
@@ -116,11 +117,20 @@ function column(b,p,street=true){
   })
 }
 
+// The Grafton posts are modelled with the glass and bronze parapets.
+// The survey attributes most to a footway, a few to the road. Match
+// the original position before the generic kerb offset moves it.
+function bridgeLantern(p){
+  if(Math.abs(p.x-1345)>119||Math.abs(p.z-317)>96)return false
+  return graftonLamps.some(([x,z])=>(p.x-x)**2+(p.z-z)**2<2.12**2)
+}
+
 function lamps(b,all){
   const {region:w}=b
   const measured=all.points.filter(sideLamp),utilityPoles=all.points.filter(utility)
   const added=[]
   for(const p of measured){
+    if(bridgeLantern(p))continue
     const q=columnSite(b,p)
     if(!q)continue
     all.columns.push(q)
@@ -150,6 +160,7 @@ function lamps(b,all){
   const seen=new Set()
   for(const a of w.segments(b.cx,b.cz,b.size*.5+21)){
     if(!usableRoad(a)||a.flags&88||!(a.flags&128)||a.speed>65||a.half<2.663||w.motorways?.ids.has(a.id))continue
+    if(graftonRoute(a.id))continue
     if(edenRoad(a.id)&&a.bz>2843){
       for(const [station,sign] of edenLights){
         if(station<a.az||station>=a.bz)continue

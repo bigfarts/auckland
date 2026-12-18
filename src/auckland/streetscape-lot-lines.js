@@ -1,6 +1,7 @@
 // Decimetric lot boundaries. Primary parcels identify the alignment,
 // not the location or owner of a real fence. The pack contains only
 // candidate spans and short setback guides. Decode bins on first use.
+import {aoteaParcel} from './terrain-parking.js'
 const index=new WeakMap()
 function bins(s){
   if(index.has(s))return index.get(s)
@@ -12,6 +13,7 @@ function bins(s){
     const bx=s.x+records.getInt16(i+4,true)*.05,bz=s.z+records.getInt16(i+6,true)*.05
     const x=(ax+bx)*.5,z=(az+bz)*.5
     const k=bytes[i+8],code=bytes[i+9]
+    if(k===2&&s.i===0&&s.j===-1&&aoteaParcel(x,z))continue
     const height=k===1?(code>>2)*.04:code*.0125,join=k===1?code&3:0
     const dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz)
     const id=Math.floor(x/60)*65536+Math.floor(z/60)

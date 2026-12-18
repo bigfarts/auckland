@@ -7,6 +7,7 @@ import {District} from '../src/auckland/batch.js'
 import {meshFrom} from '../src/auckland/materials.js'
 import {treesIn} from '../src/auckland/forest.js'
 import {vergeCover} from '../src/auckland/vegetation-floor.js'
+import {streetLawn} from '../src/auckland/vegetation-verge.js'
 import {woodlandCover} from '../src/auckland/vegetation-woodland.js'
 import {mulchCover,bindBeds,bedsAt,inBed} from '../src/auckland/vegetation-mulch.js'
 import * as T from '../vendor/three/three.module.js'
@@ -167,6 +168,19 @@ assert(verge[i]*68/255<19&&full[i]>177,'park tree inferred as forest')
 assert(verge.every((v,k)=>v<=full[k]&&(tile.zone[k]!==5||v===full[k])),'forest cleared')
 assert.deepEqual(full,copy,'tree placement mask modified')
 assert.equal(vergeCover(tile),verge,'repeated cover work')
+
+// A mown roadside strip on Somerfield Street shares its 4 m cell
+// with the outer leaves of the adjacent street tree. Neither the tree
+// nor the separate garden behind the footpath should be suppressed.
+area(5038,4230)
+assert(streetLawn(world,5037.71,4229.718))
+assert(!streetLawn(world,5046.06,4235.884))
+const lawn=new District(world,4980,4200,60,0,1)
+treesIn(lawn)
+assert(lawn.crowns.some(t=>t.h>4&&Math.hypot(t.x-56.5,t.z-33.5)<1.9),'street tree removed')
+assert(!lawn.crowns.some(t=>t.h<1.86&&Math.hypot(t.x-57.71,t.z-29.718)<1.2),'false berm planting')
+area(x,z)
+assert(!streetLawn(world,-229.219,-70.74),'walkside garden treated as street lawn')
 
 // Exercise a real stream boundary. A chunk's origin in the foliage
 // group is independent of the ground origin. Overlap two incoming LODs

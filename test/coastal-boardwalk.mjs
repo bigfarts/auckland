@@ -9,7 +9,7 @@ import {helierSlip} from '../src/auckland/coastal-boardwalk-sites.js'
 import {Stream} from '../src/auckland/stream.js'
 import {toVilla,home} from '../src/auckland/archive.js'
 const {area,world}=district()
-area(8900,-544,1203)
+area(8640,-700,1380)
 function site(ox,oz,level){
   const b=new District(world,ox,oz,120,level,1)
   const step=groundStep(b),n=120/step+1
@@ -58,7 +58,10 @@ function routes(alongshore,crossSection,slip){
           line.push([q.x+q.nx*d,q.z+q.nz*d])
         }
       }
-      lines.push(['walk '+Math.round(segments[0].a.x)+' '+offset,line])
+      for(let k=0;k<line.length;k+=1741){
+        const pts=line.slice(Math.max(k-1,0),k+1741)
+        lines.push(['walk '+Math.round(pts[0][0])+' '+offset,pts])
+      }
     }
     for(const g of gates){
       const {tx,tz,x,z,width,run}=g
@@ -122,7 +125,8 @@ const sites=new Map(),pieces=[]
 const key=(x,z)=>Math.floor(x/120)*65536+Math.floor(z/120)
 const block=(x,z)=>sites.get(key(x,z))
 let faces=0,solids=0
-for(let x=9120;x<9720;x+=120)for(let z=-720;z< -360;z+=120){
+for(let x=7440;x<9720;x+=120)for(let z=-1080;z< -360;z+=120){
+  if(!alongshore.some(s=>s.segments.some(e=>Math.abs(e.a.x-x-60)<81&&Math.abs(e.a.z-z-60)<81))&&(x!==9360||z!==-480))continue
   const item=site(x,z,0)
   const {b}=item
   sites.set(key(x,z),item)
@@ -160,7 +164,7 @@ function at(x,z,kind){
 for(const {segments,gates} of alongshore){
   for(const e of segments){
     if(e.style==='bank')continue
-    const types=e.style==='timber'?['lookoutDeck']:['kerb']
+    const types=e.style==='timber'?['lookoutDeck']:e.style==='stone'||e.style==='cross'?['road']:['kerb']
     for(const f of [.039,.287,.482,.827,.929]){
       const q=crossSection(e,e.d*f)
       for(const offset of [.197,.446,.667]){
@@ -170,9 +174,9 @@ for(const {segments,gates} of alongshore){
     }
   }
   for(const g of gates){
-    for(let i=0;i<g.n;i++){
+    for(let i=0;i<(g.n||4);i++){
       for(const off of [-.327,0,.327]){
-        const d=(i+.536)*g.run/g.n
+        const d=(i+.536)*g.run/(g.n||4)
         at(g.x+off*g.tx*g.width+g.tz*d,g.z+off*g.tz*g.width-g.tx*d,['kerb'])
       }
     }
@@ -188,10 +192,15 @@ for(let i=1;i<helierSlip.length;i++){
 
 assert.equal(result.blocked,0,JSON.stringify(result.issues))
 assert.deepEqual(result.issues,[])
-assert(result.maxStep<.18&&result.count>40000)
-assert(faces<150000&&solids>89)
-assert(tests>1000&&deckGap<.009,JSON.stringify(bad))
-assert.equal(walkFloor(9540,-544),undefined)
-assert.equal(walkFloor(9430,-535),undefined)
-console.log('St Heliers timber promenade, stair flights and slip',result.count,'walking samples,',
+assert(result.maxStep<.18&&result.count>150000)
+assert(faces<640000&&solids>250)
+assert(tests>3400&&deckGap<.009,JSON.stringify(bad))
+for(const [x,z] of [[9540,-544],[9430,-535],[7834,-877],[8922,-607]]){
+  assert.equal(walkFloor(x,z),undefined)
+}
+for(const [x,z] of [[7610,-848],[8146,-670],[8390,-563],[9159,-503],[9515,-509]]){
+  assert(Number.isFinite(walkFloor(x,z)))
+  assert.equal(path.surfaceAt(...toVilla(x,z)),'paving')
+}
+console.log('Tāmaki Drive seawall, promenades, stair flights and slips',result.count,'walking samples,',
   tests,'deck checks, maximum floor gap',deckGap.toFixed(4),'m,',faces,'triangles')

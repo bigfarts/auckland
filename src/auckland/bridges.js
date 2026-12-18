@@ -20,6 +20,8 @@ import {onHarbour,isHarbour} from './crossing.js'
 import {lightpathLines,lightpathPosts} from './night-lamps-lightpath.js'
 import {stationSpan} from './station-spans.js'
 import {clamp,mix} from './world.js'
+import {graftonLevel,graftonFootway} from './architecture-grafton-plan.js'
+import {graftonBridge,graftonApron} from './architecture-grafton.js'
 const hash=(i,j)=>i*32768+j
 const tile=(x,z)=>hash(Math.floor(x/60),Math.floor(z/60))
 
@@ -42,6 +44,12 @@ export class Bridges{
       // It has no separate, raised footbridge across the two lanes.
       if(id===1095592795)continue
       if(id===1085529063||fit&&liftPath(id))continue
+      // City Works Depot's north stair landing is part of the open
+      // steel tower and sits above the lower turn of the same stair.
+      if(fit&&id===1085497990)continue
+      // The LINZ Cook St span includes the ends of both old clipped
+      // aisle stubs. Beyond it the survey already contains the ramp.
+      if(fit&&k===21&&(id===291855483||id===291855487))continue
       // The real Wellesley footbridge lands on the park path and the
       // pavement. The old short transfer decks conflict with both ends.
       if(fit&&(id===118775767||id===36224134))continue
@@ -79,6 +87,8 @@ export class Bridges{
       if(points.length<2)continue
       alignDeck(id,points,fit)
       if(fit){
+        graftonLevel(route,points)
+        if(route.grafton)this.grafton=true
         if(id===291855485)cookBridge(route,points)
         if(symondsWay(id))route.symonds=true
         if(gullyWay(id))route.gully=true
@@ -166,7 +176,9 @@ export class Bridges{
       const westTerrace=route.id===8371382&&off<0&&a.len+f>=southeast
       const t=clamp(f/d,0,1)
       const width=(route.half+(route.k>9?.03:.23))*mix(a.scale||1,b.scale||1,t)
-      const radius=westTerrace?cycleRim:width
+      const radius=route.grafton?route.half+(route.k>9?.044:.254):
+        route.graftonLink?.5*Math.abs(mix(a.span.outer-a.span.inner,b.span.outer-b.span.inner,t)):
+        westTerrace?cycleRim:width
       if(Math.abs(off)>radius+margin)continue
       const height=mix(a.y,b.y,t)+(route.id===8371382&&Math.abs(off)>7.3?.162:(route.crossfall||0)*off)
       if(interval?height<ground||height>ceiling:height<ground-.43&&!preferred)continue
@@ -177,7 +189,7 @@ export class Bridges{
     }
     if(extra)best=spanAt(extra,x,z,ground,prior,best,preferred,ceiling)
     if(prior!==null&&best&&Math.abs(best.height-prior)>1.04&&Math.abs(ground-prior)<Math.abs(best.height-prior))return null
-    return best
+    return graftonFootway(best,x,z)
   }
 }
 
@@ -185,12 +197,15 @@ const concrete=0xa5a299,edgeColour=0xcfcabc
 export function bridgeMeshes(b){
   const bridges=b.region.bridges
   if(bridges?.surveyed){symondsMesh(b);gullyMesh(b);estuaryMesh(b)}
+  if(bridges?.grafton)graftonBridge(b)
   spanMeshes(b)
   const list=bridges?.owners.get(tile(b.cx,b.cz))
   if(!list)return
   for(const segment of list){
     const {a,b:end,d,x,z,route}=segment
     const {k,half,lanes,flags,ramp}=route
+    if(route.grafton)continue
+    if(route.graftonLink){graftonApron(b,segment);continue}
     if(route.id===8371382){karangahape(b,segment);continue}
     if(route.symonds||route.gully||route.estuary)continue
     if(route.wellesley){footbridgeMesh(b,segment);continue}

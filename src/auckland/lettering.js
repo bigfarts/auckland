@@ -206,6 +206,13 @@ function draw(ctx,s,w,h,colour,bg,mode){
   if(mode==='shopfront')return shopFace(ctx,s,w,h,colour,bg)
   const col=hex(colour),base=hex(bg)
   if(mode==='vinyl')return legend(ctx,col,s,w*.5,h*.5,h*.762,w*.946)
+  if(mode==='vertical'){
+    ctx.fillStyle=col
+    ctx.font='bold '+h*.938+'px Georgia, serif'
+    ctx.textAlign='center'
+    ctx.textBaseline='middle'
+    return ctx.fillText(s,w*.5,h*.534,w*.981)
+  }
   if(mode==='railway'){
     if(s==='crossbuck'){
       ctx.save()
@@ -327,8 +334,11 @@ export function lettering(group,mat,labels,level){
       const base=v.length/3
       const c=Math.cos(a),f=Math.sin(a)
       for(const [u,t] of [[0,0],[1,0],[1,1],[0,1]]){
-        const d=(u-.5)*w
-        v.push(x+c*d,y+(t-.5)*h,z-f*d)
+        // Keep long vertical names on a horizontal atlas row. Rotate
+        // the face in its own plane so its baseline reads bottom to top.
+        const vertical=kind==='vertical'
+        const d=vertical?(.5-t)*h:(u-.5)*w
+        v.push(x+c*d,y+(vertical?(u-.5)*w:(t-.5)*h),z-f*d)
         n.push(f,0,c)
         uv.push((ox+dx*u)/width,1-(oy+dy*(1-t))/height)
         lights.push(flux)

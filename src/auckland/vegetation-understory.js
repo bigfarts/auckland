@@ -7,7 +7,7 @@ import {occupiesRail} from './vegetation-rail.js'
 import {clearBridgeCrown} from './vegetation-harbour.js'
 import {perch} from './vegetation-growth.js'
 import {fitCrown} from './vegetation-clearance.js'
-import {maintainedVerge} from './vegetation-verge.js'
+import {maintainedVerge,streetLawn} from './vegetation-verge.js'
 import {residentialSlopes} from './vegetation-slopes.js'
 import {industrialBeds} from './vegetation-industrial.js'
 import {alongAvenue} from './vegetation-measured.js'
@@ -379,7 +379,7 @@ function banks(site,islands){
     const count=deep&&rnd()<.649?2:1
     for(let k=0;k<count;k++){
       const x=i+rnd(-1.72,1.72),z=j+rnd(-1.72,1.72)
-      if(!deep&&occupied&&alongAvenue(x,z))continue
+      if(!deep&&(occupied&&alongAvenue(x,z)||streetLawn(world,x,z)))continue
       const chance=.649*patch+.351*rnd()
       let form
       if(cut)form=chance<.387?'sedge':chance<.747?'flax':'toetoe'

@@ -58,7 +58,9 @@ def obtain(args):
             'sequenceId':args.sequence,'page':args.page,'itemsPerPage':150,'join':'sequence'})
     else:
         lon,lat=to_lat.transform(1756000+args.x,5919600-args.z)
-        data=metadata(folder,args.name,dict(lat=round(lat,6),lng=round(lon,6),radius=args.radius,
+        # The API rejects decimal radii, even an integral float like
+        # 105.0. Query the enclosing metre and filter to the exact range.
+        data=metadata(folder,args.name,dict(lat=round(lat,6),lng=round(lon,6),radius=math.ceil(args.radius),
             zoomLevel=16,join='sequence',itemsPerPage=50))
     def distance(p):
         x,z=xy(p)

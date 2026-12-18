@@ -30,9 +30,9 @@ export function retainingFace(b,a,c){
   }
   const timber=kind==='wood',stone=kind==='stone'||kind==='masonry'||kind==='concrete_block'
   const gabion=kind==='gabion',ramp=kind==='ramp',portal=kind==='abutment'
-  const trench=kind==='lynn'||kind==='lynn-deck'
-  const finish=ramp||portal||trench?'pierFace':timber?'siding':stone?'rock':kind==='metal'?'roof':'aggregate'
-  const col=trench?0xbdb8ad:portal?0xe0dfd8:ramp?0xbcb9ab:timber?0x766758:stone?0x7d786e:gabion?0xafad9f:0xd9d7cc
+  const trench=kind==='lynn'||kind==='lynn-deck',road=kind==='expressway'
+  const finish=ramp||portal||trench||road?'pierFace':timber?'siding':stone?'rock':kind==='metal'?'roof':'aggregate'
+  const col=road?0xb7b5ac:trench?0xbdb8ad:portal?0xe0dfd8:ramp?0xbcb9ab:timber?0x766758:stone?0x7d786e:gabion?0xafad9f:0xd9d7cc
   const tile=timber?2.15:stone?1.62:gabion?.64:2.53
   const chain=Math.abs(a.u-c.u)<len*1.65?c.u:a.u+len
   const point=(p,y,r=0)=>[p.x+r*p.nx,y,p.z+r*p.nz]

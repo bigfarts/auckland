@@ -106,7 +106,7 @@ function plan(b,m){
     const dx=crossing.bx-g.x,dz=crossing.bz-g.z
     const u=dx*g.nz-dz*g.nx,v=dx*g.nx+dz*g.nz
     const half=Math.min(g.half,crossing.half)
-    return {...g,u,v,width:crossing.half,half,kind:'street'}
+    return {...g,u,v,width:crossing.half,half,kind:'street',id:m.id}
   }
   const choices=targets(g,b.region)
   for(const variant of choices){
@@ -151,6 +151,20 @@ function approachPaint(g,p,detailed){
   const cover=Math.min(v,p.step)
   g.save()
   g.transform(nz,-nx,nx,nz,x,z)
+  if(p.id===3710196){
+    // The pedestrian entrance is on the lower wing, one metre behind
+    // the adjoining concrete run at Laingholm.
+    g.fillStyle='#00edff'
+    g.fillRect(-11.971,-1.276,9.914,v-1.587)
+    g.fillRect(-9.631,v-3.143,7.622,2.633)
+  }
+  if(p.id===3721942){
+    // Separate footway from the east door onto Dominion Road.
+    g.fillStyle='#06c400'
+    g.fillRect(12.591,-.11,2.486,6.387)
+    g.fillStyle='#24c400'
+    for(let j=1;j<4;j++)g.fillRect(12.591,1.603*j,2.486,.036)
+  }
   g.fillStyle=p.motor?'#03c400':'#06c400'
   g.fillRect(-half,-.121,half*2,cover+.131)
   if(v>cover||p.kind!=='landing'){

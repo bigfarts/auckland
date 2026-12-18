@@ -26,6 +26,55 @@ function instances(group,geo,material,count,name){
   return mesh
 }
 
+// Keep all shadow casters in one resident buffer. Compact the part
+// intersecting the main lens at the start of the same list. Shadows,
+// environment probes and reflected views always draw the full count.
+const viewFrustum=new T.Frustum(),clipMatrix=new T.Matrix4()
+function limitToView(renderer,scene,camera){
+  if(camera===this.mainLens)this.count=this.viewCount
+}
+function restoreAll(){
+  this.count=this.fullCount
+}
+
+// Spatially separated stems in one instanced draw span a whole 60 m
+// cell. A shared cylinder encloses each growth model, including its
+// trunk, lower branches and leaves. Project the measured, sheared
+// cylinder onto each side plane so broad but short trees stay visible.
+function envelope(parts,form){
+  if(parts.envelope)return parts.envelope
+  let lo=Infinity,hi=-Infinity,r2=0
+  for(const [g] of parts){
+    const p=g.attributes.position.array
+    for(let i=0;i<p.length;i+=3){
+      lo=Math.min(lo,p[i+1]);hi=Math.max(hi,p[i+1])
+      r2=Math.max(r2,p[i]*p[i]+p[i+2]*p[i+2])
+    }
+  }
+  return parts.envelope={lo,hi,r2,margin:form.startsWith('vault')?3.32:1.04}
+}
+
+function seen(data,k,d,box){
+  const x=data[k+12],y=data[k+13],z=data[k+14]
+  // Tolerate a partial walking step, projection jitter, turning and
+  // displacement in strong gusts. Pollarded trees have an extra lift.
+  // The vertical basis is 0.097 of tree height, so this permits
+  // a wind deflection of 18% of total height before the fixed margin.
+  const pad=box.margin+.024*d+1.86*Math.abs(data[k+5])
+  for(let i=0;i<4;i++){
+    const p=viewFrustum.planes[i],n=p.normal
+    const offset=n.x*x+n.y*y+n.z*z+p.constant+pad
+    if(offset>=0)continue
+    const dy=n.x*data[k+4]+n.y*data[k+5]+n.z*data[k+6]
+    const end=offset+dy*(dy>0?box.hi:box.lo)
+    if(end>=0)continue
+    const u=n.x*data[k]+n.y*data[k+1]+n.z*data[k+2]
+    const v=n.x*data[k+8]+n.y*data[k+9]+n.z*data[k+10]
+    if(end*end>box.r2*(u*u+v*v))return false
+  }
+  return true
+}
+
 // Reuse one set of buffers per block, species and distance. When a tree
 // crosses into the overlap band only that species needs to be rebatched.
 class Cohort{
@@ -36,6 +85,7 @@ class Cohort{
     this.distance=new Float32Array(this.count)
     this.parts=[];this.active=[];this.shoots=[]
     this.sizes=new Uint32Array(3)
+    this.prefix=new Uint32Array(3)
   }
   measure(eye){
     const {data,distance}=this
@@ -49,18 +99,37 @@ class Cohort{
     const {form,active,distance,data}=this
     const {x:lo,w:hi}=group.bands[level]
     const list=active[level]??=new Uint32Array(this.count)
-    let n=0,dirty=false
+    if(!cache.extra||cache.extra.length<this.count)cache.extra=new Uint32Array(this.count)
+    let n=0,extra=0,dirty=false,box
     for(let i=0;i<this.count;i++){
       // Include at least one camera update on either side, even for a
       // small fern in the shortest quality tier.
       const apron=Math.max(.95,.426/data[i*stride+24])
       if(distance[i]<lo-apron||distance[i]>hi+apron)continue
+      if(group.cropping&&this.count>1){
+        box??=envelope(model(form,level,cache),form)
+        if(!seen(data,i*stride,distance[i]*data[i*stride+24],box)){
+          cache.extra[extra++]=i*stride
+          continue
+        }
+      }
       if(list[n]!==i*stride)dirty=true
       list[n++]=i*stride
     }
+    const prefix=n
+    for(let i=0;i<extra;i++){
+      if(list[n]!==cache.extra[i])dirty=true
+      list[n++]=cache.extra[i]
+    }
     const flowers=this.habit&&n&&bloomWindow(this.habit,group.day)
-    if(!dirty&&this.sizes[level]===n&&!(this.habit&&n&&group.newDate))return
-    this.sizes[level]=n
+    if(!dirty&&this.sizes[level]===n&&!(this.habit&&n&&group.newDate)){
+      if(this.prefix[level]!==prefix){
+        for(const [mesh] of this.parts[level])mesh.viewCount=prefix
+        this.prefix[level]=prefix
+      }
+      return
+    }
+    this.sizes[level]=n;this.prefix[level]=prefix
     const parts=this.parts[level]??=model(form,level,cache).map(([g,id])=>{
       const name=this.bank&&level?id.replace('tree','treeBank'):id
       return [instances(group,g,cache.mat[name],this.count,name),id.startsWith('treeWood')?16:19]
@@ -75,6 +144,12 @@ class Cohort{
       if(isBloom&&!flowers){mesh.visible=false;continue}
       mesh.visible=n!==0;mesh.count=n
       if(!n)continue
+      if(this.count>1){
+        mesh.mainLens=cache.mat.plantLens
+        mesh.fullCount=n;mesh.viewCount=prefix
+        mesh.onBeforeRender=limitToView
+        mesh.onAfterRender=restoreAll
+      }
       const m=mesh.instanceMatrix.array,c=mesh.instanceColor.array
       for(let j=0;j<n;j++){
         const src=list[j],p=src+colour
@@ -207,6 +282,7 @@ class Copse extends T.LOD{
     this.previous=vec(Infinity,Infinity,Infinity)
     this.eye=vec()
     this.tipCentre=vec()
+    this.heading=new T.Quaternion()
     const list=chunk.trees[0]?.data?chunk.trees:treePacket(chunk.trees,mat.plantQuality)
     this.cohorts=[]
     for(const packet of list){
@@ -225,16 +301,32 @@ class Copse extends T.LOD{
     this.newDate=day!==this.day
     this.bands=plantBands(cache.mat)
     const extent=this.bands[1].z
-    if(!this.newDate&&this.extent===extent&&this.previous.distanceToSquared(p)<.146)return
+    const moved=this.previous.distanceToSquared(p)>=.146
+    const direct=camera?.isPerspectiveCamera&&camera===cache.mat.plantLens
+    const projection=direct?camera.projectionMatrix.elements:null
+    const angled=direct&&(!this.cropping||Math.abs(camera.quaternion.dot(this.heading))<.999975||
+      this.fx!==projection[0]||this.fy!==projection[5]||
+      Math.abs(this.px-projection[8])>.003||Math.abs(this.py-projection[9])>.003)
+    if(!moved&&!angled&&!this.newDate&&this.extent===extent)return
+    const refresh=moved||this.newDate||this.extent!==extent
     this.extent=extent
     this.day=day
-    this.previous.copy(p)
+    if(refresh)this.previous.copy(p)
+    this.cropping=direct
+    if(direct){
+      this.heading.copy(camera.quaternion)
+      this.fx=projection[0];this.fy=projection[5]
+      this.px=projection[8];this.py=projection[9]
+      clipMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(this.matrixWorld)
+      viewFrustum.setFromProjectionMatrix(clipMatrix)
+    }
     const [x,z]=toRegion(p.x,p.z)
     eye.set(x-this.ox,p.y+home.alt,z-this.oz)
     for(const cohort of cohorts){
-      cohort.measure(eye)
+      if(!refresh&&cohort.count<2)continue
+      if(refresh)cohort.measure(eye)
       for(let level=0;level<3;level++)cohort.update(this,cache,level)
-      if(!cohort.sizes[0]&&!cohort.shoots.length)continue
+      if(!refresh||!cohort.sizes[0]&&!cohort.shoots.length)continue
       const radius=leafyShrub.has(cohort.form)?this.shrubRadius:gardenForms.has(cohort.form)?0:
         this.radius*(conifers.has(cohort.form)?needleRange:1)
       if(!radius)continue

@@ -1,6 +1,7 @@
 // Every apartment block gets at most one inferred front desk. All mapped
 // customer tenancies on mixed-use faces keep their existing shop bays.
 import {clamp,within} from './world.js'
+import {uphillShops,upperFront} from './architecture-lobby-retail.js'
 import {upperFloors} from './architecture-towerlines.js'
 import {addresses} from './architecture-front.js'
 import {trunkInPath} from './vegetation-measured.js'
@@ -70,7 +71,7 @@ function uphill(b,m,p,base,a,unit){
   for(const layer of upperFloors(m.s,p,wall,levels)){
     if(unit.grade<low+layer.start-.061||unit.grade>low+layer.h-2.456)continue
     for(const e of layer.walls){
-      if(e.w<2.602||e.nx*base.nx+e.nz*base.nz<.974)continue
+      if(e.w<2.602||e.nx*base.nx+e.nz*base.nz<.974||upperFront(p.suite,e))continue
       const dx=unit.x-e.cx,dz=unit.z-e.cz
       const t=dx*e.nz-dz*e.nx,v=dx*e.nx+dz*e.nz
       if(v<-.22||v>.266||Math.abs(t)>e.w*.5-.261)continue
@@ -86,9 +87,15 @@ function uphill(b,m,p,base,a,unit){
   }
 }
 
+// Elliott Stables, the Fish Market and the Porters Avenue apartments
+// each use a surveyed entrance. A generic door or its access-path mask
+// would be disconnected from that geometry.
+const surveyedEntrances=new Set([3972682,3954700,4012328])
+
 export function lobbyPlan(b,m,p,fronts){
-  if(!p.suite||p.distributed||!fronts.size)return
+  if(!p.suite||p.distributed||!fronts.size||surveyedEntrances.has(m.id))return
   p.suite.upper=null
+  p.suite.tenants=uphillShops(b,m,p,fronts)
   const records=buildingAddresses(b.region,m)
   const candidates=[]
   for(const [e,a]of fronts){

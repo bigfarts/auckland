@@ -16,6 +16,13 @@ function frame(x,z,dx,dz,origin=0){
 export const cook=frame(669.6,-639,27,9.6)
 export const elliott=frame(1260,-723.3,22.05,-55.45,69.74356)
 export const aotea=frame(1042.8,-462.6,1.4,-4)
+// Two historic parcel boundaries cross the unobstructed service lane,
+// parallel parking and wooded bank behind the Aotea Centre.
+export function aoteaParcel(x,z){
+  if(x<1034||x>1068||z< -503||z> -465)return false
+  const u=aotea.along(x,z)
+  return Math.abs(u-6.6)<.4||Math.abs(u-35.1)<1.2
+}
 const teTaou=frame(2291.1,-859.3,5.78,-2.2)
 const mix=(a,b,t)=>a+(b-a)*t
 const clamp=t=>Math.max(0,Math.min(1,t))
@@ -27,7 +34,12 @@ function wall(frame,points,options={}){
   const sheet=bySheet[frame.x<1200?0:1]
   headwall(e=>{
     e.parking=true
-    if(options.joint)e.spec='deckJoint'
+    e.frontage=!!options.frontage
+    if(options.joint||options.open?.(frame.left(e.a.x,e.a.z))){
+      e.spec='deckJoint'
+      e.guard=false
+    }
+    if(options.rim?.(frame.left(e.a.x,e.a.z)))e.guard=false
     const top=options.top??3.56,bottom=options.bottom??3.61
     e.top=top
     e.bottom=bottom
@@ -53,7 +65,7 @@ wall(cook,[
   [-14,-.916,18.462,12.856],[-8,-1.02,18.733,12.836],
   [-3,-1.111,18.987,12.81],[2,-1.21,19.253,12.861],
   [6.908,-1.302,19.497,13.075]
-],{top:5.007,bottom:3.756})
+],{top:6.913,bottom:4.251,frontage:true})
 wall(cook,[[6.908,-1.302,19.497,13.075],[15.081,-1.455,19.964,13.938]],
   {joint:true,bottom:4.069})
 wall(cook,[
@@ -64,20 +76,24 @@ wall(cook,[
   [65,-2.427,25.691,19.603],[71.975,-2.557,26.564,19.663],
   [73.23,-2.581,26.731,21.552],[83.314,-2.782,28.065,21.731],
   [87.48,-2.866,28.588,22.238],[90.171,-2.931,28.847,27.452,0]
-],{top:4.584,bottom:3.648})
+],{top:5.847,bottom:4.852,frontage:true})
 
 // West wall of the upper depot. Its lower, covered tenancies end on
-// the same vertical face as the car park above.
+// the same vertical face as the car park above. Two openings in the
+// railing lead to the south stairs and the spiral tower.
 wall(cook,[
   [7.043,6.546,19.088,13.04],[7.145,11.94,18.698,13.03],
   [7.447,19.45,18.297,12.989],[7.693,25.48,17.946,12.975],
-  [7.851,30.33,17.796,12.957],[8.518,59.6,17.795,12.907],
+  [7.821,29.4,17.815,12.96],[7.874,31.217,17.796,12.956],
+  [8.02,37.647,17.796,12.945],[8.518,59.6,17.795,12.907],
   [9.25,90.28,17.806,12.824],[10.082,125.98,17.807,12.774],
-  [10.748,154.02,17.808,12.833],[11.064,169.17,17.781,12.939],
+  [10.763,154.734,17.808,12.833],[10.803,156.492,17.804,12.847],
+  [11.064,169.17,17.781,12.939],
   [11.199,175.051,17.785,13.108],[16.73,174.987,17.841,15.019],
   [27.64,174.736,18.058,16.54],[37.81,174.49,18.23,17.619],
   [42.29,174.369,18.288,18.241,0]
-],{top:3.482,bottom:4.041})
+],{top:3.482,bottom:4.041,open:v=>v>29.39&&v<37.64||Math.abs(v-154.734)<.01,
+  rim:v=>v>37.64&&v<175.02})
 wall(cook,[
   [15.242,6.415,19.521,13.872],[7.043,6.546,19.088,13.04]
 ],{joint:true,bottom:3.581})
@@ -137,7 +153,12 @@ wall(elliott,[
   [122.759,49.238,18.408,14.273],[121.534,49.19,18.667,14.369,0]
 ],{top:2.663,bottom:3.661})
 wall(elliott,[
-  [176.59,73.662,23.194,19.514,0],[174.03,73.635,23.118,19.477],
+  [192.061,13.871,15.569,14.481,0],[191.285,22.543,16.893,14.943],
+  [190.064,31.753,17.654,16.61],[188.779,39.248,18.273,17.622],
+  [187.005,47.488,19.312,18.441],[185.722,55.131,20.376,18.954],
+  [184.515,61.767,21.37,19.319],[181.367,64.721,21.615,19.368],
+  [178.764,67.146,22.046,19.428],[176.59,72.427,23.064,19.497],
+  [174.03,73.635,23.118,19.477],
   [168.059,73.644,22.532,19.411],[158.84,73.71,21.405,19.291],
   [150.046,73.686,20.587,19.204],[145.071,73.544,20.302,19.149],
   [143.711,72.468,20.224,19.078],[137.647,72.251,20.142,19.074],
@@ -159,7 +180,8 @@ wall(elliott,[
 export function parkingLine(s,p){
   const X=s.x+p[0]*.1,Z=s.z+p[1]*.1
   if(s.i===0)return Math.abs(X-1042.8)<.02&&Math.abs(Z+462.6)<.02
-  return Math.abs(X-2332.7)<.02&&Math.abs(Z+869.7)<.02||
+  return Math.abs(X-1219.2)<.02&&Math.abs(Z+820.8)<.02||
+    Math.abs(X-2332.7)<.02&&Math.abs(Z+869.7)<.02||
     Math.abs(X-1205.6)<.02&&Math.abs(Z+801.4)<.02
 }
 
@@ -182,7 +204,8 @@ function faceAt(x,z,h,limit){
     const upper=rx*e.nx+rz*e.nz>=0
     const reach=upper?e.top:e.bottom
     if(d>=reach*reach)continue
-    const w=ease((reach-Math.sqrt(d))/(reach-1.061))*mix(a.strength,b.strength,t)
+    const core=e.frontage?reach*.724:1.061
+    const w=ease((reach-Math.sqrt(d))/(reach-core))*mix(a.strength,b.strength,t)
     const y=upper?mix(a.hi,b.hi,t):mix(a.lo,b.lo,t)
     target=mix(h,y,w)
     best=d
@@ -203,13 +226,39 @@ export function parkingGrades(i,mesh){
       if(x===i*1200)continue
       const k=(x-i*1200+(z+1200)*width)/step
       const h=step===1?mesh[k]/64+datum:mesh[k]
-      let y=faceAt(x,z,h,5.05)
+      let y=faceAt(x,z,h,7)
       if(!i&&x>664&&x<695&&z> -651&&z< -624){
         const u=cook.along(x,z),v=cook.left(x,z)
         // Keep the through lane beneath the short driveway bridge.
         if(u>5&&u<18&&v> -1.095&&v<6.266){
           const w=ease((u-5)/1.74)*ease((18-u)/2.83)
           y=mix(y,13.399+(u-11)*.097,w)
+        }
+      }
+      if(!i&&x>718&&x<741&&z> -794&&z< -773){
+        // The return at the foot of the open steel tower is a mix of
+        // stair and planter. Retain the level path under its west door.
+        const u=cook.along(x,z),v=cook.left(x,z)
+        const w=ease((6.74-Math.abs(v-156.59))/3.048)*ease((u-2.59)/1.83)*ease((10.41-u)/1.307)
+        if(w)y=mix(y,12.659+(u-4)*.018,w)
+        // On top, bridge interpolation on the lower walk must not
+        // introduce a dip where the two paths pass over one another.
+        if(u>11.341&&u<17.8&&v>149.34&&v<164.31){
+          const t=ease((7.43-Math.abs(v-156.84))/1.863)*ease((17.8-u)/1.63)
+          y=mix(y,17.813+(u-11.34)*.014,t)
+        }
+      }
+      if(!i&&x>678&&x<705&&z> -692&&z< -649){
+        const u=cook.along(x,z),v=cook.left(x,z)
+        // Remove the residual canopy return under the overlapping
+        // glass roofs. Continue the transverse fall to the driveway.
+        if(u<7.603&&u>.284&&v>27.77&&v<52.31){
+          const t=ease((v-27.77)/2.925)*ease((52.31-v)/3.5)*ease((u-.284)/1.97)
+          y=mix(y,12.933+(u-7.38)*.038+(.0034*(41-v)),t)
+        }
+        if(u>8.693&&u<14.285&&v>25.2&&v<38.42){
+          const t=ease((v-25.2)/2.536)*ease((38.42-v)/3.25)*ease((14.285-u)/1.43)
+          y=mix(y,17.817+(u-8.69)*.018+Math.max(0,29.7-v)*.017,t)
         }
       }
       if(y!==h)mesh[k]=step===1?Math.round((y-datum)*64):y

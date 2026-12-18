@@ -16,12 +16,14 @@ import {nearCut} from './streetscape-retaining.js'
 import {campusCanopy,libraryCanopy} from './vegetation-campus.js'
 import {campusHardscape,clearFootbridge,inWellesleyCut} from './vegetation-campus-paths.js'
 import {footpathTrees} from './vegetation-pits.js'
+import {kohiStem} from './coastal-tamaki-sites.js'
 import {surveyedWell} from './vegetation-wells.js'
 import {falsePeak} from './vegetation-returns.js'
 import {recoverStems} from './vegetation-recovery.js'
 import {slopeRoot} from './vegetation-escarpment.js'
 import {civicTrees} from './vegetation-civic.js'
 import {onSharedStreet,streetGrates} from './vegetation-promenades.js'
+import {terraceReturn,cookCanopy} from './vegetation-terraces.js'
 import {groundStep,meshVertex,retainedHeight} from './streetscape-height.js'
 import {nearAlbert,across} from './streetscape-albert-levels.js'
 import {accessPaths,forecourts,forecourtBays} from './streetscape-access.js'
@@ -208,7 +210,7 @@ export class PlantingSite{
       (!t.campus||!campusHardscape(u,v,stem+.23))&&
       (t.vault===undefined||!this.world.roadAt(u,v,clearance,road))
     const available=free(x,z)
-    const well=surveyedWell(this,t,street,stem,available)
+    const well=kohiStem(t,free)??surveyedWell(this,t,street,stem,available)
     if(well)return well
     if(available)return {x,z,beside}
     // Test the verge and the garden edge first. If the space is narrow,
@@ -308,7 +310,7 @@ export function* resolvedTrees(site,pad=0,withPits=true){
     // An existing Jellicoe Street peak is registered to the tree well below.
     if(t.key===1839231754&&Math.abs(x-666.5)<2&&Math.abs(z+1726.5)<2)continue
     if(t.key===1293995519&&Math.abs(x-638.5)<2&&Math.abs(z+1736.5)<2)continue
-    if(onSharedStreet(t)||falsePeak(t)||nonTreeReturn(x,z,t.h)||onHarbour(x,z)||inWellesleyCut(x,z,.307))continue
+    if(onSharedStreet(t)||terraceReturn(t)||falsePeak(t)||nonTreeReturn(x,z,t.h)||onHarbour(x,z)||inWellesleyCut(x,z,.307))continue
     const owned=x>=b.cx-r&&x<b.cx+r&&z>=b.cz-r&&z<b.cz+r
     const y=b.ground(x,z)
     // The western airfield also spans a low tidal inlet on the survey.
@@ -333,6 +335,7 @@ export function* resolvedTrees(site,pad=0,withPits=true){
   yield* libraryCanopy(site,r)
   yield* civicTrees(site,r)
   yield* streetGrates(site,r)
+  yield* cookCanopy(site,r)
   yield* plazaCanopy(site,r)
   yield* marketCanopy(site,r)
   yield* asbCanopy(site,r)

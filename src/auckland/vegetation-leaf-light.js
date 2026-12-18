@@ -145,6 +145,66 @@ export function foliageLight(sheet){
     `)
 }
 
+// Surface code and spiral index are stored outside the unit square
+// by markFrond(). Change the colour of a whole frond together.
+// The same spiral index survives the reduction in folds at distance.
+export const palmLeafVertex=`
+  leafUV=uv;
+  if(uv.x<3.){
+    leafUV.x=-1.;
+  }else{
+    float kind=floor((uv.x+1.)*.25);
+    float indexPalm=floor((uv.y+1.)*.25);
+    float t=uv.y-indexPalm*4.;
+    leafUV.y=t;
+    #ifdef USE_INSTANCING
+      float site=fract(dot(instanceMatrix[3].xz,vec2(.1523,.1871)));
+      float age=fract(site+indexPalm*.618034);
+      if(kind==5.){
+        // Hanging straw turns silvery from the tip inward. Bleaching
+        // and the warm shadow under a persistent leaf base vary by tree.
+        float dry=clamp(.36*age+.59*t+.28*site-.16,0.,1.);
+        float luma=dot(vColor.rgb,vec3(.213,.715,.072));
+        vec3 straw=vColor.rgb*vec3(1.589,1.396,.787);
+        vColor.rgb=mix(straw,luma*vec3(2.414,1.878,1.335),dry)*(.672+.671*age);
+      }else{
+        vec3 pigment=kind==1.?vec3(.876,1.038,.971):
+          kind==2.?vec3(1.313,1.137,.544):
+          kind==3.?vec3(1.038,.957,.943):vec3(.936,1.04,.952);
+        vColor.rgb*=pigment*(.888+.219*age);
+        vColor.rgb*=mix(vec3(.854,.91,1.05),vec3(1.093,1.061,.897),t);
+      }
+    #endif
+  }
+`
+
+// Palm veins follow the long axis of each fold. Filter the wide keel
+// independently of the parallel ribs so the latter recede smoothly.
+export const palmSurface=`
+  #include <normal_fragment_maps>
+  if(leafUV.x>3.){
+    float kind=floor((leafUV.x+1.)*.25);
+    vec2 uvPalm=leafUV-vec2(4.*kind+.5,0.);
+    float x=uvPalm.x,t=uvPalm.y;
+    float px=fwidth(x)+.083*fwidth(t);
+    float rib=1.-smoothstep(.006,.052+px,abs(x));
+    float rim=smoothstep(.428-px,.526+px,abs(x));
+    float groove=x*69.84+.338*sin(13.7*x+2.871*t);
+    float fibre=sin(groove)+.48*sin(2.61*groove);
+    float crisp=1.-smoothstep(.018,.067,px);
+    float detail=1.-smoothstep(.063,.337,px);
+    float back=smoothstep(.02,.763,-dot(viewMatrix[1].xyz,normal));
+    float pale=kind==5.?.04:.121*back;
+    float yPalm=dot(diffuseColor.rgb,vec3(.213,.715,.072));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.197,1.242,.917)*yPalm,pale);
+    diffuseColor.rgb*=1.+detail*(.31*rib-.257*rim)+crisp*.079*fibre;
+    // Exposed ends dry first. Fade this fine discolouration as
+    // the leaf edges become smaller than a pixel.
+    float edge=smoothstep(.759,.998,t)*(.264+rim+.057*fibre*crisp);
+    diffuseColor.rgb*=mix(vec3(1.),vec3(1.648,.96,.632),detail*edge);
+  }
+`
+
 // Weak return from above, including the cool reflection of an overcast
 // sky in the wet cuticle. Trunk fibres share the batch, not this finish.
 export const leafSky=`

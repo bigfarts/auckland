@@ -19,7 +19,8 @@ export function firstFloor(a,floors,wall,low){
   // Reserve real headroom over an apartment threshold moved uphill from
   // a nominal shop bay. Other units retain the previous shopfront pitch.
   const span=(grade+2.62)/Math.max(3.25,wall/floors)
-  const need=lobby?(lobby.grade-low+2.41)/Math.max(.1,wall/floors):0
+  const store=a.units.reduce((h,u)=>u.label?.k?Math.max(h,u.grade-low+2.497):h,0)
+  const need=Math.max(store,lobby?lobby.grade-low+2.41:0)/Math.max(.1,wall/floors)
   return clamp(Math.ceil(Math.max(span,need)),1,floors)
 }
 export function highStreet(fronts,wall,low,floors){

@@ -12,6 +12,7 @@ import {palingMaterial} from './streetscape-paling.js'
 import {tactileMaterial} from './streetscape-tactile.js'
 import {stationMaterials} from './station-materials.js'
 import {portersScreen} from './terrain-porters-screen.js'
+import {lightWellMaterials} from './terrain-daylight-finish.js'
 import {tunnelMaterials} from './night-lamps-tunnel-finish.js'
 import {curvedMaterials} from './night-lamps-curves.js'
 import {reflections,weathering} from '../materials.js'
@@ -72,6 +73,7 @@ export function cityMaterials(mat){
   stationMaterials(mat)
   mat.portersScreen=portersScreen()
   tunnelMaterials(mat,T)
+  lightWellMaterials(mat,T)
   curvedMaterials(mat)
   return mat
 }
@@ -94,6 +96,6 @@ export function meshFrom(part,mat,district){
   const mesh=new T.Mesh(g,sheet?m.onSheet(sheet,g):m)
   mesh.name='Auckland '+part.id
   mesh.receiveShadow=true
-  mesh.castShadow=!['autumnLeaf','stripe','kerb','tactile','glass','screenGlass','winterGlass','diode','archRecess','court','twine','stationGlass','airportPane','stationMark'].includes(part.id)
+  mesh.castShadow=!['autumnLeaf','stripe','kerb','tactile','glass','screenGlass','winterGlass','balustrade','diode','archRecess','court','twine','stationGlass','airportPane','stationMark'].includes(part.id)
   return mesh
 }

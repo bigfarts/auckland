@@ -24,7 +24,7 @@ const areas=[
 const {world,area}=district()
 const seen=new Set(),entries=new Set(),styles=new Set()
 const triangles=[0,0]
-let marked=0,tagged=0,queries=0,shops=0,upper=0
+let marked=0,tagged=0,queries=0,shops=0,upper=0,tiers=0
 for(const [x,z] of areas){
   area(x,z,396)
   for(const m of world.houses(x,z,188)){
@@ -63,7 +63,16 @@ for(const [x,z] of areas){
       entries.add(m.id)
       styles.add(p.suite.style)
       withSeed(hash(m.x,m.z,m.id),()=>commercial(b,m,outline,lines,m.r[2]*.1,null,roofColour(m.r[5])))
-      const {parts}=b.finish()
+      const {parts,labels}=b.finish()
+      if(!level)for(const {a,grade} of p.suite.tenants||[]){
+        for(const {label} of a.units){
+          if(!label)continue
+          const names=labels.filter(r=>r[0]===label.name)
+          assert(names.length,m.id+' missing '+label.name)
+          for(const row of names)assert(row[2]>grade,m.id+' buried '+label.name)
+          tiers++
+        }
+      }
       const before=tagged
       let closer=0,vertices=0
       for(const part of parts){
@@ -86,6 +95,6 @@ for(const [x,z] of areas){
     }
   }
 }
-assert(upper>0&&entries.size>=68&&styles.size>=7&&shops>0)
+assert(upper>0&&tiers>=2&&entries.size>=68&&styles.size>=7&&shops>0)
 for(const id of [3919916,3919944,3919984,3922341,-1002166259])assert(entries.has(id),id)
-console.log({entries:entries.size,styles:styles.size,upper,marked,shops,queries,tagged,triangles})
+console.log({entries:entries.size,styles:styles.size,upper,tiers,marked,shops,queries,tagged,triangles})

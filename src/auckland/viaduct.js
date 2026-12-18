@@ -7,6 +7,7 @@ import {junctionRamp} from './streetscape-junction-cut.js'
 import {hasPortal} from './streetscape-portals.js'
 import {overpassMouth,overpassWing} from './terrain-portals.js'
 import {tunnelLighting,twinTrays} from './night-lamps-tunnels.js'
+import {daylightGallery} from './terrain-daylight.js'
 import {V} from '../mesh.js'
 function at(p,r=0,h=0){
   const extent=r<0?p.right:p.left
@@ -27,16 +28,17 @@ function traverse(a,b,step,offset,draw){
   }
 }
 function asphalt(b,a,c,covered,route){
-  const id=!covered?'motorway':twinTrays(route)?'tunnelTwinRoad':'tunnelRoad'
+  const id=a.gallery&&c.gallery?'galleryRoad':!covered?'motorway':twinTrays(route)?'tunnelTwinRoad':'tunnelRoad'
   const mesh=b.batch(id)
   const chain=mesh.chain??=[]
   const right=-a.right,farR=-c.right,left=a.left,farL=c.left
   const uv=[right,a.len,farR,c.len,farL,c.len,left,a.len].map(x=>x/4.65)
-  const shade=(covered?.327:1)
+  const shade=covered?.327:1
+  const first=a.gallery?.shade??shade,last=c.gallery?.shade??shade
   const ny=(c.y-a.y)/Math.max(.1,c.len-a.len)
   const normal=p=>V(ny*p.nz-p.bank*p.nx,1,-ny*p.nx-p.bank*p.nz).normalize()
   const u=normal(a),v=normal(c)
-  b.face(id,0xfafafa,at(a,right),at(c,farR),at(c,farL),at(a,left),uv,[shade,shade,shade,shade],[u,v,v,u])
+  b.face(id,0xfafafa,at(a,right),at(c,farR),at(c,farL),at(a,left),uv,[first,last,last,first],[u,v,v,u])
   const lining=mesh.lining??=[],kerbs=mesh.kerbs??=[]
   for(const p of [a,c,c,a]){
     chain.push(forkPhase(p,0),forkPhase(p,1))
@@ -266,11 +268,16 @@ export function motorwayMeshes(b){
     const covered=!open&&a.roof&&c.roof
     const deck=route.flags&2||a.lift>1.32||c.lift>1.32
     asphalt(b,a,c,covered,route)
+    if(a.gallery&&c.gallery){
+      daylightGallery(b,seg,at,traverse)
+      continue
+    }
     if(covered){
       tunnel(b,seg)
       continue
     }
-    if(!open&&a.roof!==c.roof&&!overpassMouth(b,seg)){
+    const mouth=!open&&a.roof!==c.roof&&!a.gallery&&!c.gallery
+    if(mouth&&!overpassMouth(b,seg)){
       const p=a.roof?a:c
       b.line(...at(p,-p.right-.362,5.994),...at(p,p.left+.362,5.994),.838,.77,0xb2ae9f,'pierFace')
       b.line(...at(p,-p.right-.367,6.481),...at(p,p.left+.367,6.481),.148,.967,0x8b897e,'pierFace')
@@ -284,13 +291,14 @@ export function motorwayMeshes(b){
     for(const side of [-1,1]){
       if(openSide(a,c,side))continue
       if(!deck)section(side,0,.008,.042,-Math.max(.463,a.lift+.28,c.lift+.28),0x635d51,.76,.335)
-      if(!deck&&!overpassWing(b,seg,side,at)&&!(route.id===119020523&&side===1&&a.z>103&&a.z<310)){
+      const retained=(a.cutMask&c.cutMask&(side>0?2:1))!==0
+      if(!deck&&!retained&&!overpassWing(b,seg,side,at)&&!(route.id===119020523&&side===1&&a.z>103&&a.z<310)){
         const rim=p=>{
           const edgePoint=at(p,edge(p,side)+side*.31)
           return clamp(b.region.terrain(edgePoint[0],edgePoint[2])-edgePoint[1]+.273,0,6.279)
         }
         const h=rim(a),g=rim(c)
-        if(Math.max(h,g)>1.11||!open&&a.roof!==c.roof){
+        if(Math.max(h,g)>1.11||mouth){
           const bottom=p=>at(p,edge(p,side)+side*.039,-.264)
           const top=(p,y)=>at(p,edge(p,side)+side*.221,y)
           b.face('pierFace',0x8f897c,bottom(a),bottom(c),top(c,g),top(a,h),[0,0,1,0,1,g/2.4,0,h/2.4],[.28,.28,.93,.93])

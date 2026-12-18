@@ -175,9 +175,18 @@ export function controls(view,quality,initial){
     view.refreshSun()
     dirty=true
   }
+  // A saved eye height can lie inside a cut below a second carriageway.
+  // Keep the prior deck through a fly-through and landing. From above,
+  // or when the map supplies only a horizontal position, use the top.
+  function flightGrade(x,z,prior){
+    const base=grade(x,z)
+    if(!(prior<base-1.18))return base
+    const lower=grade(x,z,prior)
+    return base-lower>2.36&&Math.abs(prior-lower)<3.99?lower:base
+  }
   function land(){
     const safe=(x,z)=>{
-      const y=grade(x,z)
+      const y=flightGrade(x,z,elevation)
       if(blocked(x,z,y))return false
       p.x=x;p.z=z;elevation=y
       return true
@@ -228,11 +237,11 @@ export function controls(view,quality,initial){
     yaw=a;pitch=h;velocity.set(0,0,0)
     pace=0;zoom=1
     framing()
-    elevation=grade(x,z)
     if(flying){
-      flightFloor=Math.max(-origin.alt,elevation)
-      elevation=clamp(altitude-origin.alt-1.67,flightFloor,980)
-    }
+      const requested=altitude-origin.alt-1.67
+      flightFloor=Math.max(-origin.alt,flightGrade(x,z,requested))
+      elevation=clamp(requested,flightFloor,980)
+    }else elevation=grade(x,z)
     p.set(x,elevation+1.67,z)
     eye=p.y
     camera.rotation.set(h,a,0,'YXZ')
@@ -562,7 +571,7 @@ export function controls(view,quality,initial){
         if(Math.abs(u)<102000&&v> -104000&&v<79000){
           p.x=x;p.z=z
         }
-        flightFloor=Math.max(-55.54,grade(p.x,p.z))
+        flightFloor=Math.max(-55.54,flightGrade(p.x,p.z,elevation))
         elevation=clamp(elevation+velocity.y*dt,flightFloor,980)
         d=velocity.length()*dt
       }else d=advance(velocity.x*dt,velocity.z*dt)

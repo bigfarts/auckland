@@ -169,6 +169,9 @@ function shelter(ctx,q,p,all){
   const {road,sign,nx,nz,tx,tz,kerbX:x,kerbZ:z}=q
   const {w,b}=ctx
   const measured=closest(all.points,x,z,8.16,a=>a.k===27)
+  // 7340 is a flag beside the Tāmaki Drive seawall. The shared
+  // path occupies the rest of the space behind the boarding kerb.
+  if(!measured&&q.ref==='7340')return
   if(!measured&&(p.school||!(road.flags&128)||noise(p.x,p.z,343)>.626))return
   const path=vergeDepth(w,x,z,road,sign)
   const outer=Math.max(path+1.715,3.174)

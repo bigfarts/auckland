@@ -48,6 +48,13 @@ export function parkingSurface(tile){
     expand(areas,entry[0],1)
     expand(areas,entry[1],2)
     expand(aisles,entry[2],1)
+    // The two polygons straddling the steel tower are its planted
+    // upper entrance. The western stair spills directly onto this
+    // opening, clear of vehicles in the 2024 City Works orthophoto.
+    if(tile.i===0&&tile.j===-1)for(const i of [742,743]){
+      const p=tile.a[i]?.[2]
+      if(p&&p[0]===7322+(i-742)*10&&p[1]===4178-(i-742)*26)areas[i]=1
+    }
     if(tile.heights)for(let i=0;i<areas.length;i++){
       if(areas[i]===2&&!bayGround(tile,tile.a[i][2]))areas[i]=1
     }

@@ -1,10 +1,12 @@
+import {missionSide,kohi,kohiWall} from './coastal-tamaki-sites.js'
+
 // NZTM x, z (east and south from the project origin), walking surface
 // NZVD2016, then path width and any change in surface from this station.
 // The front of each walk is traced from the Auckland 2024 LiDAR returns
 // and LINZ aerial overviews. Heights between returns are interpolated.
 // The stair records give x at the landing, width, going, drop and risers.
 const west={
-  edge:[
+  edge:[...kohiWall,
     [9163,-501.74,3.136,1.98,'stone'],[9171,-496.34,3.19],
     [9177,-492.78,3.241],[9183,-489.53,3.274],[9188.49,-487.36,3.26,2.27,'pavers'],
     [9190.21,-486.79,3.25],[9192.11,-486.08,3.24,2.27,'timber'],
@@ -47,7 +49,11 @@ const east={
   fountain:9597
 }
 
-export const promenades=[west,baths,east]
+const bays={
+  edge:[...missionSide.edge.slice(0,-1),...kohi.edge],
+  stairs:[...missionSide.stairs,...kohi.stairs]
+}
+export const promenades=[bays,west,baths,east]
 
 // Front edge of the apron, along the intertidal ramp up to the kerb.
 // The change in width and gradient at the top of the sand is surveyed.

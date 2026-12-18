@@ -1,5 +1,6 @@
 import * as T from '../../vendor/three/three.module.js'
 import {readIndex} from './archive.js'
+import {replacedSeaWall} from './coastal-tamaki-sites.js'
 import {decodeDeck,deckIndex} from './quay-access.js'
 import {plazaDeck,plazaBlocked,overDeck,westDeck} from './quay-terraces.js'
 import {passengerDecks,ferryBlocked,berthLabel,ferries,scheduled} from './quay-ferries.js'
@@ -141,7 +142,7 @@ export class Marina{
     }
     this.worker.onerror=e=>{this.active=null;console.warn('Quay worker',e.message)}
     this.ready=readIndex('docks').then(data=>{
-      this.decks=data.decks.map(decodeDeck)
+      this.decks=data.decks.map(decodeDeck).filter(m=>!replacedSeaWall(m))
       const sim=this.ferries
       const fleet=passengerDecks().filter(m=>!sim||!scheduled(ferries[m.voyage]))
       this.atFerry=(x,z)=>sim?.label(x,z)??berthLabel(fleet,x,z)

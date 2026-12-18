@@ -296,7 +296,12 @@ def vents(r, pts, S, T, I, prom, plants):
         points.append((cx, cz, side, side, top, plateau - r[2] * 0.1))
     if len(points) < max(3, len(cases) * 0.24):
         return
-    return [plants[0] if plants else A.bearing(pts), *[round(float(v) * 10) for p in points[:48] for v in p]]
+    # Keep the independently recovered displacement in quarter metres
+    # so that the surface image agrees with the installed geometry.
+    angle = plants[0] if plants else A.bearing(pts)
+    units = [angle, *[round(float(v) * 10) for p in points[:48] for v in p]]
+    shift = np.rint(k[best] * 4).astype(int)
+    return units, shift.tolist()
 
 
 def scan(root, key):
@@ -316,9 +321,10 @@ def scan(root, key):
         p = A.plan(r[1])
         existing = plant.get(str(r[0]))
         levels = stepped(r, p, s, t) if can_split(r) else None
-        units = vents(r, p, s, t, i, prom, existing) if fine and can_vent(r) else None
-        if levels or units:
-            rows.append([r[0], levels, units])
+        equipment = vents(r, p, s, t, i, prom, existing) if fine and can_vent(r) else None
+        if levels or equipment:
+            units, shift = equipment or (None, None)
+            rows.append([r[0], levels, units, shift])
     return rows
 
 

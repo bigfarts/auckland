@@ -1,4 +1,4 @@
-import {alongshore,crossSection} from './coastal-boardwalk-level.js'
+import {alongshore,crossSection,nearBoardwalk} from './coastal-boardwalk-level.js'
 import {helierSlip} from './coastal-boardwalk-sites.js'
 import {esplanadeFurniture} from './coastal-boardwalk-furniture.js'
 import {mix,hash,jitterSeed} from './world.js'
@@ -9,6 +9,53 @@ function point(a,d,h){
   return [a.x+a.nx*d,a.h+h,a.z+a.nz*d]
 }
 
+// A low parapet in scoria with short, irregularly worn basalt capstones.
+// Use the path's running distance to keep courses continuous around the
+// outside of the headland and the inside of bends.
+function cap(b,a,c,top){
+  const span=c.s-a.s,n=Math.ceil(span/.577)
+  const position=(t,d,h)=>{
+    const p=point(a,d,top+h),q=point(c,d,top+h)
+    return p.map((x,i)=>mix(x,q[i],t))
+  }
+  const rng=jitterSeed(hash(a.x,a.z,61))
+  const stone=0x67615c,back=.374
+  b.face('rock',0x665d54,point(c,back,top),point(a,back,top),point(a,back,-.22),
+    point(c,back,-.22),[c.s*.507,.37,a.s*.507,.37,a.s*.507,.043,c.s*.507,.043],[.923,.936,.412,.394])
+  b.face('rock',0x6f685e,point(a,-.039,top),point(a,back,top),point(c,back,top),point(c,-.039,top))
+  if(b.level||span<.213)return
+  let left=0
+  const fwd=-.033
+  for(let i=0;i<n;i++){
+    const right=i===n-1?1:(i+rng(.722,1.254))/n
+    const p=left+.006/span,q=right-.004/span
+    const h=rng(.002,.018),tone=shade(stone,rng(.7,1.147))
+    const d=back+rng(.004,.016),u=fwd+rng(-.013,.004)
+    const bevel=rng(.013,.033)
+    b.face('rock',tone,position(p,u,h),position(p,d-bevel,h),position(q,d-bevel,h),position(q,u,h))
+    b.face('rock',tone,position(p,d-bevel,h),position(p,d,h-bevel),position(q,d,h-bevel),position(q,d-bevel,h))
+    const split= -.234+rng(-.032,.037)
+    b.face('aggregate',tone,position(p,d,h-bevel),position(p,d,split),position(q,d,split),position(q,d,h-bevel),null,[.96,.677,.637,.93])
+    b.face('aggregate',shade(tone,rng(.627,1.074)),position(p,d,split-.016),position(p,d,-top-.074),
+      position(q,d,-top-.074),position(q,d,split-.016),null,[.81,.412,.386,.76])
+    // Islets of salt and pale lichen, mostly on the exposed coping.
+    const spots=rng()>.89?6:rng()>.32?3:0
+    for(let j=0;j<spots;j++){
+      const cx=rng(p+.22*(q-p),p+.78*(q-p)),cz=rng(.074,.274)
+      const r=Math.min(rng(.012,.114),(q-p)*span*.22)
+      const tint=shade(rng()>.342?0xbeb99e:0xb9bba3,rng(.673,1.11))
+      const centre=position(cx,cz,h+.0039)
+      const vertices=[]
+      for(let k=0;k<7;k++){
+        const l=r*rng(.49,1.041),angle=Math.PI*2*k/7
+        vertices.push(position(cx+Math.cos(angle)*l/span,cz+Math.sin(angle)*l,h+.0031))
+      }
+      for(let k=0;k<7;k++)b.face('aggregate',tint,vertices[(k+1)%7],vertices[k],centre,null,null,[.712,.811,1])
+    }
+    left=right
+  }
+}
+
 // Dark, tightly pointed volcanic blocks on the sloping face. The
 // corners weather into irregular bevels while the bedding stays visible.
 function masonry(b,a,c,style){
@@ -17,18 +64,21 @@ function masonry(b,a,c,style){
   const depth=stone?3.97:1.714
   const span=c.s-a.s
   const pos=(u,h,lift=0)=>{
-    const d=stone?-.029+.678*Math.min(h,0)+lift:-.065+h*.769+lift
+    const d=stone?-.029+1.089*Math.min(h,0)+lift:-.065+h*.769+lift
     return [mix(a.x+a.nx*d,c.x+c.nx*d,u),mix(a.h,c.h,u)+h,mix(a.z+a.nz*d,c.z+c.nz*d,u)]
   }
-  b.face('rock',b.level?0x746d67:0x877a6c,pos(0,top),pos(1,top),pos(1,-depth),pos(0,-depth),
-    [a.s*.51,top,c.s*.51,top,c.s*.51,-depth,a.s*.51,-depth],[1,.92,.38,.41])
   if(stone){
-    b.face('rock',0x8a8277,point(c,.339,top),point(a,.339,top),point(a,.339,-.27),point(c,.339,-.27))
-    b.face('rock',0x928b7d,point(a,-.039,top),point(a,.339,top),point(c,.339,top),point(c,-.039,top))
-  }
+    // The upper face is vertical. The lower masonry slopes out
+    // towards the water on a different plane.
+    b.face('rock',0x746c63,pos(0,top),pos(1,top),pos(1,0),pos(0,0))
+    b.face('tidalConcrete',0x999489,pos(0,0),pos(1,0),pos(1,-depth),pos(0,-depth),
+      [a.s*.51,0,c.s*.51,0,c.s*.51,-depth,a.s*.51,-depth],[.918,.886,.333,.287])
+    cap(b,a,c,top)
+  }else b.face('rock',b.level?0x756b65:0x877a6c,pos(0,top),pos(1,top),pos(1,-depth),pos(0,-depth),
+    [a.s*.51,top,c.s*.51,top,c.s*.51,-depth,a.s*.51,-depth],[1,.92,.38,.41])
   if(b.level||span<.176)return
   const rng=jitterSeed(hash(a.x,a.z,391))
-  const rows=stone?11:bank?4:5
+  const rows=stone?15:bank?4:5
   for(let i=0;i<rows;i++){
     const count=Math.max(1,Math.round(span*rng(1.657,2.793)))
     let l=.004/span
@@ -37,14 +87,15 @@ function masonry(b,a,c,style){
       const hi=top-i*.272-rng(.002,.016)
       const lo=top-(i+1)*.272+rng(.004,.013)
       const lift=rng(-.029,-.004),notch=rng(.038,.204)*(r-l)
-      const stone=shade(rng()>.73?0x837165:0x63605e,rng(.487,1.143))
+      const wet=Math.max(0,Math.min(1,1.551-a.h-hi))
+      const tone=shade(rng()>.73?0x837165:0x63605e,rng(.487,1.143)*(1-.643*wet))
       const centre=pos((l+r)*.5,mix(hi,lo,.467),lift-.028)
       const corners=[pos(l+notch,hi,lift),pos(r-notch*.526,hi,lift),pos(r,hi-.051,lift),
         pos(r,lo+.04,lift),pos(r-notch,lo,lift),pos(l+notch*.64,lo,lift),
         pos(l,lo+.073,lift),pos(l,hi-.049,lift)]
       for(let k=0;k<8;k++){
         const dark=k===1||k===5?.73:1
-        b.face('aggregate',stone,corners[k],corners[(k+1)%8],centre,null,null,[dark,dark,1])
+        b.face('aggregate',tone,corners[k],corners[(k+1)%8],centre,null,null,[dark,dark,1])
       }
       l=r+.011/span
     }
@@ -90,8 +141,26 @@ function edge(b,e,start,end,gate){
     // metres keeps grain, fixings and seams continuous at tile edges.
     const corners=[point(a,front,0),point(a,a.w,a.w*.013),point(c,c.w,c.w*.013),point(c,front,0)]
     const uv=[a.s,.072,a.s,a.w+.072,c.s,c.w+.072,c.s,.072]
-    b.face(timber?'lookoutDeck':'kerb',timber?wood:brick?(b.level?0xbf8f75:0x866953):0xd2c5b5,
-      ...corners,timber?uv:null,[.89,.979,.979,.89])
+    const stone=style==='stone'||style==='cross'
+    if(stone){
+      // The white centre marking divides pedestrians and bicycles. It
+      // follows the curved path rather than the approximate map line.
+      b.face('road',0xb4b3b4,...corners,uv.map(k=>k*.247),[.536,.924,.924,.536])
+      if(style!=='cross'){
+        b.line(...point(a,a.w-.067,.013*a.w-.064),...point(c,c.w-.067,.013*c.w-.064),
+          .153,.166,0xaea596,'kerb')
+      }
+      if(Math.max(a.w,c.w)>3.18&&style!=='cross'){
+        const stripe=(p,off)=>{
+          const d=(p.w+.23)*.5+off
+          return point(p,d,.009+.013*d)
+        }
+        b.face('paint',0xb1b1a9,stripe(a,-.03),stripe(a,.03),stripe(c,.03),stripe(c,-.03))
+      }
+    }else{
+      b.face(timber?'lookoutDeck':'kerb',timber?wood:brick?(b.level?0xbf8f75:0x866953):0xd2c5b5,
+        ...corners,timber?uv:null,[.89,.979,.979,.89])
+    }
     if(brick)pavers(b,a,c)
     b.face('paint',0x776751,corners[0],corners[3],point(c,front,-.537),point(a,front,-.537),
       null,[.876,.831,.29,.31])
@@ -100,7 +169,7 @@ function edge(b,e,start,end,gate){
       b.line(...point(a,a.w-.027,.039),...point(c,c.w-.027,.039),.017,.053,0xa6a095)
     }
   }
-  if(gate)return
+  if(gate||style==='cross')return
   masonry(b,a,c,style)
   if(style==='bank')return
   if(style!=='stone'){
@@ -112,7 +181,10 @@ function edge(b,e,start,end,gate){
       b.line(...point(a,0,h+.074),...point(c,0,h+.074),.012,thickness-.012,0x88796d)
     }
   }
-  if(b.level!==2)b.hit(mid.x,mid.z,end-start,style==='stone'?.476:.154,Math.atan2(-tz,tx))
+  if(b.level!==2){
+    const off=style==='stone'?.172:0
+    b.hit(mid.x+mid.nx*off,mid.z+mid.nz*off,end-start,off?.432:.154,Math.atan2(-tz,tx))
+  }
 }
 
 const silver=0xb5b8b8,steel=0x828889
@@ -136,7 +208,22 @@ function stairs(b,g){
   const {x,z,tx,tz,n,run,drop,width,half}=g
   const short=run<1.98
   b.at(x,g.h,z,Math.atan2(-tz,tx),()=>{
-    const tread=run/n,fall=drop/n
+    if(!n){
+      const half=width*.5+.067
+      // Slip and trolley lanes run over the full width between the
+      // rail ends. Their lower lip disappears into the dry beach.
+      b.face('kerb',0xbab5a7,[-half,-drop,-run],[-half,0,0],[half,0,0],[half,-drop,-run])
+      for(const sign of [-1,1]){
+        const x=sign*half
+        b.face('aggregate',0x8d8176,[x,-drop,-run],[x,0,0],[x,-.271,0],[x,-drop-.19,-run])
+      }
+      const count=Math.ceil(run/.104)
+      if(!b.level)for(let j=0;j<count;j++){
+        const f=(j+.68)/count
+        b.box(0,-drop*f-.005,-run*f,width,.019,.014,0x8a8278)
+      }
+    }
+    const tread=n?run/n:0,fall=n?drop/n:0
     for(let i=0;i<n;i++){
       // The first exposed nosing is one riser below the boardwalk.
       const y=-(i+1)*fall,d=-tread*(i+.5)
@@ -151,17 +238,21 @@ function stairs(b,g){
     }
     for(const sign of [-1,1]){
       const a=sign*half
-      b.line(a,-drop-.165,-run,a,-.199,.041,.295,.148,0x777267,'aggregate')
-      b.line(a,-drop-.069,-run,a,-.076,.015,.048,.162,0xbfb9a9,'kerb')
-      const pipe=(p,q,r=.03)=>b.pipe(p,q,r,silver,'lookoutRail',r,b.level?5:9,false)
-      for(const y of short?[.948]:[.51,.959]){
-        pipe([a,y-drop,-run+.068],[a,y,.067],y>.9?.032:.022)
-        if(!short)pipe([a,y,.067],[a+sign*1.596,y,.067],y>.9?.031:.022)
+      const wing=Array.isArray(g.wing)?g.wing[sign===1?1:0]:g.wing??(short?0:1.596)
+      if(n){
+        b.line(a,-drop-.165,-run,a,-.199,.041,.295,.148,0x777267,'aggregate')
+        b.line(a,-drop-.069,-run,a,-.076,.015,.048,.162,0xbfb9a9,'kerb')
+        if(b.level!==2)b.hit(a,-run*.5,.117,run+.136)
+        post(b,a,-drop,-run+.068)
+      }
+      const pipe=(p,q,r)=>b.pipe(p,q,r,silver,'lookoutRail',r,b.level?5:9,false)
+      for(const y of short&&wing<1?[.948]:[.51,.959]){
+        if(n)pipe([a,y-drop,-run+.068],[a,y,.067],y>.9?.032:.022)
+        if(wing)pipe([a,y,.067],[a+sign*wing,y,.067],y>.9?.031:.022)
       }
       post(b,a,0,.067)
-      post(b,a,-drop,-run+.068)
-      if(!short)post(b,a+sign*1.596,0,.067)
-      if(b.level!==2)b.hit(a,-run*.5, .117,run+.136)
+      const bays=Math.ceil(wing/1.966)
+      for(let j=1;j<=bays;j++)post(b,a+sign*wing*j/bays,0,.067)
     }
   })
 }
@@ -211,7 +302,7 @@ function launch(b){
 export function boardwalk(b,grid){
   const {cx,cz,size}=b
   const r=size*.5+14
-  if(cx+r<9157||cx-r>9716||cz+r< -601||cz-r> -447)return
+  if(!nearBoardwalk(cx,cz,r))return
   for(const {segments,gates,fittings} of alongshore){
     for(const e of segments){
       if(e.b.x<cx-r||e.a.x>cx+r||Math.abs(e.a.z-cz)>r)continue

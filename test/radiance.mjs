@@ -3,8 +3,28 @@ import {readFile} from 'node:fs/promises'
 import {gunzipSync} from 'node:zlib'
 import {unpackSky} from '../src/skylight.js'
 import {orientSky} from '../src/auckland/sky-transport.js'
+import * as T from '../vendor/three/three.module.js'
+import {regionalSun} from '../src/auckland/daylight.js'
 import {parameters,solarVector,skySamples,relight} from '../src/auckland/sky-samples.js'
 
+// Non-depth-writing glazing should change RGB only. At 29.6% opacity
+// over a leaf (.6875), ordinary source-over produces .78 in alpha and
+// accidentally selects the self-lit surface pass.
+for(const premultipliedAlpha of [true,false]){
+  const glass=new T.MeshPhongMaterial({transparent:true,depthWrite:false,premultipliedAlpha})
+  regionalSun(glass,{})
+  assert.equal(glass.blending,T.CustomBlending)
+  assert.equal(glass.blendSrc,premultipliedAlpha?T.OneFactor:T.SrcAlphaFactor)
+  assert.equal(glass.blendDst,T.OneMinusSrcAlphaFactor)
+  assert.equal(glass.blendSrcAlpha,T.ZeroFactor)
+  assert.equal(glass.blendDstAlpha,T.OneFactor)
+}
+for(const options of [{transparent:false},{transparent:true,depthWrite:true},
+  {transparent:true,depthWrite:false,blending:T.AdditiveBlending}]){
+  const finish=new T.MeshLambertMaterial(options)
+  regionalSun(finish,{})
+  assert.equal(finish.blending,options.blending??T.NormalBlending)
+}
 const file=path=>readFile(new URL('../public/assets/'+path,import.meta.url))
 const sky={image:{data:unpackSky(gunzipSync(await file('daylight.bin')),4096,2048,true),width:2048,height:1024}}
 const wasm=await file('light/diffuse.wasm')

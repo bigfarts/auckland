@@ -6,6 +6,7 @@ import {apronPosts,edgeLights,fieldGrades} from './night-lamps-airport.js'
 import {airportPoint,origin as airport} from './airport-plan.js'
 import {stationLights} from './station-lights.js'
 import {portico} from './architecture-portico.js'
+import {graftonLamps,graftonUV,graftonXY} from './architecture-grafton-plan.js'
 import {deckTop,plazaLights,west,westLight} from './quay-plaza.js'
 import {ferryHouse,facadeOf,toHarbour} from './quay-clock.js'
 import {gangwayLights,pierLevel} from './quay-pier-access.js'
@@ -225,6 +226,14 @@ function landmarks(tiles,bridges,sailing){
       const u=x*sign+d
       fixed.push(surveyed(cx+c*u+s*z,cz-s*u+c*z,y+4.959,4.959,yaw,kind.lantern))
     }
+  }
+  // Each bronze head casts across the footpath towards the lane.
+  // Keep the matching glass globes close in colour along the whole span.
+  for(const [x,z,y] of graftonLamps){
+    const [u]=graftonUV(x,z),[cx,cz]=graftonXY(u,0)
+    const lens=surveyed(x,z,y,4.2,Math.atan2(cx-x,cz-z),kind.lantern)
+    lens[7]=.769+.197*lens[7]
+    fixed.push(lens)
   }
   for(const [x,z,y,h,yaw,length] of stationLights){
     const p=surveyed(x,z,y,h,yaw,length?kind.strip:h<4?kind.linear:kind.station)

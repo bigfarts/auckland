@@ -15,7 +15,8 @@ import {housePoint,angle as houseAngle} from '../src/auckland/university-house-p
 import {airportPoint} from '../src/auckland/airport-plan.js'
 import {groundAt} from '../src/auckland/streetscape-height.js'
 import {lightpathLenses,underpassLights} from '../src/auckland/night-lamps-lightpath.js'
-import {home,toVilla} from '../src/auckland/archive.js'
+import {home,toVilla,toRegion} from '../src/auckland/archive.js'
+import {graftonLamps,graftonUV,graftonLength} from '../src/auckland/architecture-grafton-plan.js'
 import {washSites} from '../src/auckland/night-lamps-wash.js'
 import {lampShadows} from '../src/auckland/night-lamps-shadows.js'
 import {movingOptics,vehicleShape} from '../src/auckland/night-lamps-vehicles.js'
@@ -100,6 +101,23 @@ const poses=[[610,0],[-458,-3346],[1540,-1480],[-10400,-1130],[-254,3012],[10550
 function select([east,south],memory={},near=2150,far=4050){
   const [x,z]=toVilla(east,south)
   return lampSelection(table,null,{x,z},near,far,bridges,memory)
+}
+// The 22 surveyed bronze lanterns supersede the generic street posts.
+// Keep the two ordinary poles beyond the span out of the deck check.
+{
+  const {entries}=select([1345,317],{},211,211)
+  const anchors=new Set(graftonLamps)
+  assert.equal(anchors.size,22)
+  for(let i=0;i<entries.length;i+=8){
+    const [x,z]=toRegion(entries[i],entries[i+2])
+    const y=entries[i+1]+home.alt
+    const [u,v]=graftonUV(x,z)
+    if(y<67||u<0||u>graftonLength||Math.abs(v)>6.2)continue
+    assert.equal(entries[i+6],kind.lantern,'Overlapping Grafton Bridge light at '+[x,y,z])
+    const match=graftonLamps.find(([a,b,c])=>Math.hypot(a-x,b-z,c-y)<.015)
+    assert.ok(anchors.delete(match),'Unexpected Grafton Bridge light at '+[x,y,z])
+  }
+  assert.equal(anchors.size,0)
 }
 const full=select(poses[0],{},120000,120000)
 const seen=new Set()

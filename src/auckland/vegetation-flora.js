@@ -232,6 +232,17 @@ function palmSheaths(g,level,tall){
   }
 }
 
+// The UVs keep each vascular bundle attached to one fold. The integer
+// offsets name the surface and the phyllotactic index, shared by every
+// blade of a frond and stable across detail levels.
+const fan=1,compactFan=2,nikauLeaf=3,feather=4,spent=5
+function markFrond(g,start,kind,index){
+  for(let i=start;i<g.uv.length;i+=2){
+    g.uv[i]+=4*kind
+    g.uv[i+1]+=4*index
+  }
+}
+
 // Spent fronds hang in a narrow, broken skirt under the crown. Leave
 // gaps in the dark fans, with individual torn strips curling inward
 // near the trunk. The stems must meet the same scar at each level.
@@ -246,6 +257,7 @@ function fanSkirt(g,top,h,level,tall){
     const twist=move(polar(a,-rng(.021,.312),-reach*.39),edge,rng(-.19,.231))
     const shade=tint(j%3?0x594435:0x73604a,rng(.548,.899))
     if(level===2&&j%2)continue
+    const start=g.uv.length
     strap(g,base,elbow,twist,edge,level?.188:.124,shade,level?2:4,.351)
     const joint=base.add(elbow).add(twist)
     const rnd=jitterSeed(j*61453+1239)
@@ -257,6 +269,7 @@ function fanSkirt(g,top,h,level,tall){
       const c=tint(shade,rnd(.466,1.421))
       strap(g,joint,dir,curl,edge,[.164,.281,.652][level],c,level?2:4,rnd(-.632,.697))
     }
+    markFrond(g,start,spent,53+j)
   }
 }
 
@@ -301,7 +314,9 @@ function fanPalm(g,bark,level,tall,compact){
     const colour=tint(dry?0x846046:0x999053,.573+.341*f)
     if(level===2)limb(g,[base,centre],[.084,.061],3,colour)
     else limb(g,[base,elbow,centre],[.078,.049,.033],level?3:5,colour,{steps:level?1:2})
+    const start=g.uv.length
     palmate(g,centre,rib,edge,h,span,frond,level,jitterSeed(621157+2789*j),dry)
+    markFrond(g,start,dry?spent:compact?compactFan:fan,j)
   }
   if(level<2)for(let j=0;j<53;j++){
     const a=j*turn,o=top.clone().add(polar(a,compact?.346:.229,random(-.491,.03)*h))
@@ -309,7 +324,9 @@ function fanPalm(g,bark,level,tall,compact){
     const fall=polar(a-.14,-old.length()*.18,-.328*h)
     const col=tint(j%4?0x7d5943:0x987450,random(.53,1.014))
     if(level&&j%2)continue
+    const start=g.uv.length
     strap(g,o,old,fall,side(a),level?.241:.171,col,level?2:4,.493)
+    markFrond(g,start,spent,70+j)
   }
 }
 
@@ -403,8 +420,10 @@ function plumePalm(g,bark,level){
     const rachis=tint(i?0x9b9548:0x765941,.371+.579*f)
     limb(g,path,path.map((_,j)=>mix(.044,.007,j/n)),level?3:5,rachis)
     const c=tint(i===0?0x684c33:i<4?0x5a632f:0x52712e,growth(.76,1.136)*(.417+.562*f))
+    const start=g.uv.length,style=i?feather:spent
     if(level){
       featherEdge(g,path,spine,bow,a,c,level,rnd)
+      markFrond(g,start,style,i)
       continue
     }
     // Pinnae follow the outer bend of the rachis. Alternate their
@@ -420,6 +439,7 @@ function plumePalm(g,bark,level){
       const fall=vec(0,-spread*rnd(.559,.904),0)
       blade(g,p,dir,tangent,rnd(.063,.099),fall,tint(c,rnd(.771,1.158)),4,.184,rnd(-.556,.414))
     }
+    markFrond(g,start,style,i)
   }
 }
 
@@ -474,8 +494,10 @@ function featherPalm(g,bark,form,level){
     const n=[8,5,3][level]
     const path=Array.from({length:n+1},(_,j)=>at(j/n))
     limb(g,path,path.map((_,j)=>mix(.052,.008,j/n)),level?3:5,tint(nikau?0x90874b:0x81723f,.593+f*.298))
+    const start=g.uv.length,style=nikau?nikauLeaf:i<3?spent:feather
     if(level&&!nikau){
       featherEdge(g,path,spine,bow,a,colour,level,rnd)
+      markFrond(g,start,style,i)
       continue
     }
     const count=nikau?[38,17,6][level]:39
@@ -491,6 +513,7 @@ function featherPalm(g,bark,form,level){
       const width=nikau?[.073,.163,.441][level]:.107
       blade(g,p,shaft,tangent,width,fall,leaf,level?2:nikau?4:3,level?0:.21,rnd(-.473,.348))
     }
+    markFrond(g,start,style,i)
   }
   if(!level&&nikau&&!young)nikauBerries(g,crown,rnd)
   if(level<2&&!nikau)for(let j=0;j<(level?14:31);j++){
@@ -609,7 +632,7 @@ export function plant(form,level,cache){
   const parts=[]
   const palm=form.startsWith('fan')||form.startsWith('nikau')||form==='palm'||form==='plume'
   if(bark.i.length)parts.push([bark.geometry(),(palm?'treeWoodPalm':'treeWood')+level])
-  if(leaves.i.length)parts.push([leaves.geometry(),(form==='fern'||form==='mamaku'?'treeSilver':'treeFlax')+level])
+  if(leaves.i.length)parts.push([leaves.geometry(),(palm?'treeFlaxPalm':form==='fern'||form==='mamaku'?'treeSilver':'treeFlax')+level])
   if(photos.i.length){
     const g=photos.geometry()
     if(!level){

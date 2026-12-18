@@ -306,7 +306,9 @@ function followCrest(b,step,height,col,p,ao,tolerance=.0038){
       const strip=[part[0],part[j],part[j+1]]
       const [a,c,d]=strip
       if(Math.abs((c[0]-a[0])*(d[2]-a[2])-(c[2]-a[2])*(d[0]-a[0]))<1e-9)continue
-      b.face('kerb',col,point(a),point(c),point(d),null,strip.flatMap(v=>[v[0]/2.8,-v[2]/2.8]),strip.map(v=>v[3]))
+      const p=point(a),q=point(c),r=point(d)
+      if(Math.max(p[1],q[1],r[1])-Math.min(p[1],q[1],r[1])>step*.827)continue
+      b.face('kerb',col,p,q,r,null,strip.flatMap(v=>[v[0]/2.8,-v[2]/2.8]),strip.map(v=>v[3]))
     }
   }
   function split(part,axis){
@@ -346,7 +348,14 @@ export function streetPanel(b,height,step,outline,col,lift){
     b.face('kerb',col,...corners,outline.flatMap(([x,z])=>[x/2.8,-z/2.8]),ao)
 }
 
+// A mapped edge may cross a retaining plane obliquely. Its channel and
+// heel then sit on separate levels. Stop the concrete at that break.
+function sameShelf(p){
+  return Math.max(Math.abs(p.channel-p.ground),Math.abs(p.heel-p.ground))<.36
+}
 function cast(b,a,c,sign,height,pad,step){
+  if(!sameShelf(a)||!sameShelf(c))return
+  if(Math.abs(a.ground-c.ground)>.31+Math.hypot(c.x-a.x,c.z-a.z)*.73)return
   if(!a.bed)mould(a,height)
   if(!c.bed)mould(c,height)
   // Top faces use the same metric scan scale across curves. Cast faces

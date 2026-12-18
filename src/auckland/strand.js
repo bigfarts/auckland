@@ -1,3 +1,4 @@
+import {tamakiShelves} from './coastal-tamaki-sites.js'
 import {bridgeCoordinate} from './crossing.js'
 import {surfaceAt} from './archive.js'
 import {openTasman} from './water-coast-sites.js'
@@ -26,6 +27,8 @@ export function strand(b){
     for(const [code,,p,holes] of tile.reefs||[])include(p,code,holes)
     for(const [k,,p,code] of tile.a)if(k===8)include(p,code)
   }
+  const ledges=tamakiShelves(cx,cz,r)
+  if(ledges)kinds.push(...ledges)
   const stokes=Math.abs(cx+129)<r+62&&Math.abs(cz+3276)<r+66
   if(!kinds.length&&!stokes)return
   const n=size+1,side=n+support*2

@@ -1,5 +1,5 @@
 import {outcrops} from './coastal-mesh.js'
-import {boardwalkPaint} from './coastal-boardwalk-paint.js'
+import {boardwalkPaint,tamakiShoulder} from './coastal-boardwalk-paint.js'
 import {strand} from './strand.js'
 import {joinWeight,sealJunctions,shoulderEdges} from './terrain-joins.js'
 import {atPort,apronVertex,paintApron,openChannel,sealedAsphalt} from './quay-profile.js'
@@ -11,6 +11,8 @@ import {gardenCourts} from './vegetation-courts.js'
 import {clamp,pathBounds} from './world.js'
 import {cutPaving} from './terrain-wellesley-cut.js'
 import {silverdaleNear} from './terrain-silverdale.js'
+import {depotNear} from './terrain-depot-plan.js'
+import {depotMesh} from './terrain-depot.js'
 import {silverdalePaint,silverdaleMesh} from './terrain-silverdale-mesh.js'
 import {createKerbs,streetPanel} from './streetscape-curbs.js'
 import {ngaohoPaint,ngaohoBays} from './streetscape-ngaoho.js'
@@ -26,6 +28,7 @@ import {berms} from './streetscape-berms.js'
 import {oxideFinish,terraceDetails} from './streetscape-terrace.js'
 import {parkingBeds,parkingOutline} from './vegetation-parking-beds.js'
 import {parkingSurface,bayDividers} from './parking-surface.js'
+import {terracePaint} from './terrain-parking-paint.js'
 import {deck} from './airport-finish.js'
 import {hardstandTypes,apronFinish,courtFinish,thresholdFinish} from './streetscape-hardstand.js'
 import {accessPaths,footwaySides,footwayOffset,forecourts,forecourtBays} from './streetscape-access.js'
@@ -236,6 +239,7 @@ export function raster(b,size,groundHeight=null){
   if(b.level<2||b.quality>0)hardstands(g,b,radius+pad,detail,plant)
   // Paint before the surveyed walkways, roads and specialty surfaces
   // so their entrances and dropped kerbs always take precedence.
+  terracePaint(g,b,sealedAsphalt,PASTURE)
   parkingStripes(g,b,bays,pad)
   sportPaving(g,b,pad)
   trackMask(g,b)
@@ -289,6 +293,7 @@ export function raster(b,size,groundHeight=null){
   ngaohoPaint(g,b)
   campusPaving(g,b,pad)
   glennPaving(g,b,pad)
+  tamakiShoulder(g,b)
   // The last ring of street tiles is still visible through a long
   // downhill view. Keep the lane, stop line and median coverage here
   // until the distant orthophoto takes over.
@@ -495,6 +500,7 @@ export function paving(b){
   if(level<2)ngaohoBays(b,(q,col,h)=>streetPanel(b,height,step,q,col,h))
   if(level<2)parkingRows(b,height)
   if(silverdaleNear(b.cx,b.cz,b.size*.5))silverdaleMesh(b)
+  if(depotNear(b.cx,b.cz,b.size*.5))depotMesh(b)
   if(level<2)hamerLanes(b,height)
   const cleared=b.region.motorways?excavate(b,b.region.motorways,mask,width,heights,n,step,retention&&height):0
   const fringe=strand(b)
@@ -575,8 +581,11 @@ export function excavate(b,m,mask,res,heights,n,step,splitHeight=null){
       // banks high enough to be confused with a tunnel roof. Only the
       // surveyed covered section needs to preserve the soil above it.
       const open=openAtStart&&a.len<17||openAtEnd&&length-c.len<17
-      const clearance=open?8.36:5.612
-      const portal=open||a.roof&&c.roof
+      // The grilles themselves form the roof inside an open daylight
+      // well. A second draped lid would block its openings from above.
+      const daylight=a.gallery&&c.gallery
+      const clearance=daylight?9.24:open?8.36:5.612
+      const portal=daylight||open||a.roof&&c.roof
       triangle(l,side(c,-c.right-.023),r,entry,exit,clearance,portal)
       triangle(l,r,side(a,a.left+.023),entry,exit,clearance,portal)
     }

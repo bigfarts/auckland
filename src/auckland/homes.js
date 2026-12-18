@@ -1,5 +1,6 @@
 import {pick,withSeed} from '../mesh.js'
 import {bridgeClearances} from './archive.js'
+import {graftonGlass} from './architecture-grafton-plan.js'
 import {civic} from './architecture-civic.js'
 import {residence} from './architecture-residence.js'
 import {attachedHomes} from './architecture-attached-shell.js'
@@ -63,6 +64,7 @@ function shelter(b,m,outline,lines){
 function building(b,m){
   const {r,s}=m
   const [id,path,h,,,col,kind]=r
+  if(graftonGlass(id))return
   const outline=corners(path,s)
   if(outline.length<3)return
   const lines=edges(outline)

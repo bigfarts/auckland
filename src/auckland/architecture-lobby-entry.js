@@ -6,19 +6,36 @@ import {profile} from './architecture-elevation.js'
 import {apartmentProfile} from './architecture-apartment-plan.js'
 import {arcades} from './architecture-arcades.js'
 
-export function lobbyEntries(world,m){
+function lobbySite(world,m){
   const k=m.r[6]
-  if(k!==3&&k!==4&&k!==5)return []
+  if(k!==3&&k!==4&&k!==5)return
   const p=apartmentProfile(m,profile(m))
-  if(!p.suite)return []
+  if(!p.suite)return
   const walk=retailWalk(m,world)
-  if(walk.cover)return []
+  if(walk.cover)return
   const lines=walk.lines||edges(corners(m.r[1],m.s))
   const b={region:world,level:1,ground(x,z){
     const h=world.terrain(x,z)
     return world.motorways?.cut(x,z,h)??h
   }}
   const fronts=arcades(b,m,lines,p)
+  return {fronts,p}
+}
+
+export function retailEntrances(world,m){
+  if(!m.r[10]?.length)return []
+  const site=lobbySite(world,m)
+  const entries=[]
+  for(const {a} of site?.p.suite.tenants||[]){
+    for(const unit of a.units)if(unit.door)entries.push(unit.door)
+  }
+  return entries
+}
+
+export function lobbyEntries(world,m){
+  const site=lobbySite(world,m)
+  if(!site)return []
+  const {fronts,p}=site
   if(p.suite.upper)return [p.suite.upper.a.lobby.door]
   for(const a of fronts.values())if(a.lobby?.door)return [a.lobby.door]
   return []

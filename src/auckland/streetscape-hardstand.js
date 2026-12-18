@@ -1,5 +1,6 @@
 // Surveyed parking courts and the smaller concrete pours beside shops
 // and loading areas. Geometry stays in the same public ground atlas.
+import {retailEntrances} from './architecture-lobby-entry.js'
 import entrances from './streetscape-shop-data.js'
 import survey from './streetscape-hardstand-data.js'
 import {noise,hash} from './world.js'
@@ -79,8 +80,7 @@ export function apronFinish(g,b,{cx,cz,nx,nz,w,depth,shop}){
 // even when there is no mapped path immediately outside the shop.
 // Keep these polygons in forecourts() so foliage, walk masks and the
 // close surface pass all use the exact same footprint.
-export function shopAprons(id,pads){
-  const areas=entrances.get(id)
+export function shopAprons(id,pads,areas=entrances.get(id)){
   if(!areas)return
   for(const [cx,cz,nx,nz,...rings] of areas)for(const ring of rings){
     const points=[]
@@ -94,6 +94,26 @@ export function shopAprons(id,pads){
     pads.push({points,entrance:id,cx,cz,nx,nz,left,back,width:right-left,depth:front-back,
       sealed:ring[0]===1,oxide:ring[0]===2,lot:ring[0]===3})
   }
+}
+
+// A shop above a sloping podium can face a different street from the
+// lower building. Coordinates along and across the fitted wall, in cm.
+// The end points lie on the mapped walks. Campbell House includes the
+// paved court above the retaining wall and its route to the Lorne steps.
+const elevated=new Map([
+  [3919944,[0,-372,-21,371,-21,371,389,-264,192,-372,113]], // 927596408, 433774639
+  [3961768,[0,-794,-26,794,-26,794,358,-794,399]], // 1214657254
+  [3972549,[0,-1378,-22,944,-22,472,541,226,849,-719,1931,
+    -1156,1992,-1347,1992,-1513,238]] // 335302055, 1460689700
+])
+export function upperApproach(world,m){
+  const ring=elevated.get(m.id)
+  if(!ring)return
+  const door=retailEntrances(world,m)[0]
+  if(!door)return
+  const {cx,cz,nx,nz}=door.e,pads=[]
+  shopAprons(m.id,pads,[[cx,cz,nx,nz,ring]])
+  return {pads,stalls:[]}
 }
 
 export function thresholdFinish(g,b,e){

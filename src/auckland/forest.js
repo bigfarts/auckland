@@ -9,6 +9,7 @@ import {lightpathVerge} from './vegetation-lightpath.js'
 import {campusBeds} from './vegetation-campus-beds.js'
 import {civicBeds} from './vegetation-civic.js'
 import {nikauRing,stormBeds} from './vegetation-promenades.js'
+import {terraceBeds} from './vegetation-terraces.js'
 import {fountains} from './vegetation-fountains.js'
 import {ponds} from './vegetation-ponds.js'
 import {pondPacket} from './vegetation-pond-bank.js'
@@ -104,6 +105,7 @@ export function treesIn(b,pack=false){
   campusBeds(site)
   civicBeds(site)
   stormBeds(site)
+  terraceBeds(site)
   portersBeds(b)
   wharfPlants(b)
   quayBeds(b)

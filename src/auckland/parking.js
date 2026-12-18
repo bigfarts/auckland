@@ -2,6 +2,7 @@
 // connections and signed restrictions. A candidate is keyed to survey
 // segment endpoints, never to worker, drawing distance or sheet order.
 import {halfLength} from './fleet.js'
+import {parkingCars} from './parking-cars.js'
 import {nearSegment,hash,noise} from './world.js'
 import {accessPaths,vehicleAccess,forecourtBays} from './streetscape-access.js'
 import {isRestricted} from './streetscape-survey.js'
@@ -136,6 +137,11 @@ function campusParking(b){
   }
 }
 export function streetParking(b){
+  roadsideCars(b)
+  parkingCars(b)
+}
+
+export function roadsideCars(b){
   const world=b.region
   const near=b.size/2+7
   campusParking(b)

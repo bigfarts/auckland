@@ -1,6 +1,7 @@
 // Door hardware and a shallow, enclosed apartment vestibule. The public
 // footway ends at the outside face of the security door. The lift doors,
 // ceiling, cards and boxes are separate objects behind laminated glass.
+import {furnishing,print} from './architecture-lobby-fitout.js'
 import {shade} from '../mesh.js'
 import {bead} from './architecture-panelling.js'
 import {finishedFace,alloy,oak} from './architecture-joinery-finish.js'
@@ -79,16 +80,12 @@ function wallReturn(b,x,back,h,s,side){
   b.face('paint',s.metal,[t,0,a],[t,0,c],[t,.121,c],[t,.121,a])
   if(b.level)return
   b.at(x,0,(back+front)*.5,-side*Math.PI*.5,()=>{
-    if(d>1.25&&side<0&&!s.hotel){
+    if(d>1.25&&side<0&&!s.hotel&&!(s.hand===1&&s.tall)){
       const w=Math.min(2.06,d-.332)
       mailboxes(b,0,.751,.106,w,6,Math.max(3,Math.round(w/.31)),s.metal)
     }else if(d>.984){
       const w=Math.min(2.06,d-.397)
-      bead(b,-w*.5,w*.5,.869,1.923,.018,.047,s.metal)
-      panel(b,-w*.5+.033,w*.5-.033,.908,1.887,.056,0xd1c8ae)
-      panel(b,-w*.397,w*.397,1.011,1.762,.058,s.deep)
-      panel(b,-w*.397,w*.397,1.011,1.277,.062,s.clad)
-      panel(b,-w*.167,w*.397,1.249,1.346,.063,s.warm)
+      print(b,s,w)
     }
   })
 }
@@ -100,14 +97,30 @@ export function entranceHall(b,p,half,h,d,step){
   // The vestibule can climb behind the door where the surveyed courtyard
   // is higher than the public kerb. Keep the outside sill at grade.
   const rise=step+.019
-  b.face('paint',0xb2aa97,[l,0,.177],[r,0,.177],[r,rise,z],[l,rise,z],null,[.782,.782,.45,.45])
+  const stone=s.industrial?0x89847b:s.hand===2?0xc1b79d:s.hotel?0xc9b69d:0xb2aa97
+  b.face('paint',stone,[l,0,.177],[r,0,.177],[r,rise,z],[l,rise,z],null,[.782,.782,.45,.45])
   b.face('paint',0xd6cdb7,[l,h,z],[r,h,z],[r,h,.153],[l,h,.153])
   for(const side of [-1,1])wallReturn(b,half*side,z,h,s,side)
   panel(b,l,r,0,h,z,s.wall,'plaster',.517)
+  const desk=s.hotel&&half>1.638&&d>1.997&&rise<.381
+  const centre=desk?-.88:half>1.933?(s.hand-1)*.367:0
+  const tall=p.height>=11.7||s.tall||s.hotel
+  const head=Math.min(h-rise-.127,2.144)
   if(d>.321&&h-rise>1.989&&half>.94){
-    const head=Math.min(h-rise-.127,2.144)
-    b.at(0,rise,0,0,()=>lift(b,0,z+.027,head,s.metal,!b.level))
+    if(tall)b.at(centre,rise,0,0,()=>lift(b,0,z+.027,head,s.metal,!b.level))
+    else{
+      // Lower blocks often continue past a smoke-control stairwell door.
+      const a=centre-.498,c=centre+.498
+      bead(b,a-.062,c+.062,rise,rise+head+.063,z+.002,z+.076,s.metal)
+      panel(b,a,c,rise+.02,rise+head,z+.085,s.hand?s.surround:s.warm)
+      panel(b,a+.087,a+.282,rise+.85,rise+head-.187,z+.089,s.deep)
+      if(!b.level){
+        bead(b,c-.166,c-.132,rise+.817,rise+1.286,z+.083,z+.124,steel)
+        panel(b,a,c,rise+.021,rise+.271,z+.09,0xadaba8)
+      }
+    }
   }
+  furnishing(b,p,half,d,rise)
   if(b.level)return
   const along=t=>.177-(.177+d)*t
   for(let j=1;j<d/.609;j++){
@@ -115,18 +128,31 @@ export function entranceHall(b,p,half,h,d,step){
     const v=rise*t+.012
     b.face('paint',grout,[l,v,along(t)],[r,v,along(t)],[r,v,along(t)-.009],[l,v,along(t)-.009])
   }
-  const panels=Math.floor((half-.75)/.087)
-  for(const side of [-1,1]){
-    for(let j=0;j<panels;j++){
-      const u=side*(half-(j+.5)*.087)
-      finishedFace(b,u-.036,u+.036,.08,h-.082,z+.028,s.warm,oak,j,u)
+  for(let i=1;i<half/.616;i++)for(const u of [-.616*i,.616*i]){
+    b.face('paint',grout,[u-.004,.009,.111],[u+.004,.009,.111],
+      [u+.004,rise+.009,z],[u-.004,rise+.009,z])
+  }
+  for(const sign of [-1,1]){
+    const length=half-sign*centre-.758
+    if(length<=.137)continue
+    const n=Math.floor(length/.104)
+    const point=i=>centre+sign*(.767+i*.104)
+    if(s.industrial||s.hotel||s.hand===1){
+      for(let j=0;j<n;j++){
+        const u=point(j+.5)
+        finishedFace(b,u-.045,u+.045,.08,h-.082,z+.028,s.warm,oak,j,u)
+      }
+    }else if(length>.684&&sign>0){
+      b.at(centre+.754+length*.5,0,z,0,()=>print(b,s,length-.118))
     }
   }
   const depth=Math.min(d*.566,.954)
   const y=rise*depth/(d+.177)
   const w=Math.min(.944,half-.094)
   b.face('paint',0x484642,[-w,.008,.134],[w,.008,.134],[w,y+.008,.152-depth],[-w,y+.008,.152-depth])
-  if(d>1.437&&half>1.214){
+  if(d>1.437&&half>1.214&&s.hand===0){
+    for(const t of [.37,.786])underLight(b,0,h-.041,z*t,Math.min(1.757,half*1.044))
+  }else if(d>1.437&&half>1.214){
     const dx=Math.min(half*.833,1.021)
     for(const t of [-dx,dx])underLight(b,t,h-.041,z*.517,.461)
   }else underLight(b,0,h-.041,z*.485,.614)

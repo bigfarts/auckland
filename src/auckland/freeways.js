@@ -1,3 +1,4 @@
+import {fitMotorwayBanks,cutSupport} from './terrain-link-walls.js'
 import {fitGullyRamps,gullyExit} from './terrain-gully.js'
 import {junctionShoulders} from './streetscape-ramps.js'
 import {fitJunctions,joinWeight,junctionBed} from './terrain-joins.js'
@@ -45,6 +46,7 @@ export class Freeways{
     this.shoulders=junctionShoulders(this)
     fitJunctions(this)
     fitGullyRamps(this)
+    fitMotorwayBanks(this)
   }
   station(index){
     const adjusted=this.shoulders?.get(index)
@@ -181,7 +183,7 @@ export class Freeways{
     const list=this.near(x,z)
     if(!list)return h
     let surface=h,join=null,weight=0
-    let contact=0,coverage=0,strength=0
+    let contact=0,coverage=0,strength=0,seal=Infinity
     for(const {a,b,d,tx,tz,first,last,route,street} of list){
       if(street)continue
       if(first&&route.entry){
@@ -214,7 +216,15 @@ export class Freeways{
         const w=amount*amount
         // A grass verge is raised by 132 mm over the asphalt datum.
         // Meet both finishes within a few cm of the 52 mm road deck.
-        contact+=(y+(b.y-a.y)*end/d-.02)*w
+        const tangent=y+(b.y-a.y)*end/d
+        contact+=(tangent-.02)*w
+        // The verge of the upper carriageway can be closer to a grid
+        // point than the lower shoulder in a tight median. Keep that
+        // weighted contact level beneath the lower running surface.
+        if(side<.79&&Math.abs(end)<1.28){
+          const taper=ease((.79-side)/.86)*ease((1.28-Math.abs(end))/1.24)
+          seal=Math.min(seal,tangent-.02+(1-taper)*.77)
+        }
         coverage+=w
         strength=Math.max(strength,amount)
       }
@@ -226,7 +236,11 @@ export class Freeways{
     if(coverage>0){
       const rise=contact/coverage-surface
       // An adjacent lower lane takes precedence in a split-level cut.
-      surface+=rise*strength*ease((1.2-rise)/.53)
+      surface=Math.min(seal,surface+rise*strength*ease((1.2-rise)/.53))
+    }
+    if(surface<h-.05&&this.bankCuts?.edges.length){
+      const preserve=cutSupport(this.bankCuts,x,z)
+      if(preserve)surface=mix(surface,h,preserve)
     }
     const adjusted=join?junctionBed(join,x,z,h,surface,weight):surface
     if(x>1761&&x<1776&&z> -53&&z< -38)return gullyExit(x,z,adjusted)

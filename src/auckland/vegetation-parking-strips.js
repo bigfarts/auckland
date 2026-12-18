@@ -61,7 +61,14 @@ export function stripAcross(p,u,v){
 
 export function localGap(p,u,v){
   const a=Math.abs(u)-p.length*.5
-  const c=p.strip?Math.max(stripSide(p,u,0)-v,v-stripSide(p,u,1)):Math.abs(v)-p.width*.5
+  let c
+  if(p.strip){
+    const q=p.profile,end=q.length*.5-1
+    const s=clamp((u/p.length+.5)*end,0,end),i=Math.min(end-1,Math.floor(s)),j=2*i
+    const left=q[j]+(s-i)*(q[j+2]-q[j])
+    const right=q[j+1]+(s-i)*(q[j+3]-q[j+1])
+    c=Math.max(left-v,v-right)
+  }else c=Math.abs(v)-p.width*.5
   if(Math.min(a,c)<-p.corner)return Math.max(a,c)
   return Math.hypot(a+p.corner,c+p.corner)-p.corner
 }

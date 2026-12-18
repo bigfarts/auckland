@@ -6,7 +6,8 @@ import {woodFinish,palmFinish,finishes,woodColour,followSlope} from './vegetatio
 import {pairedLeaves,broadleafSprigs} from './vegetation-sprig.js'
 import {soilMaterials} from './vegetation-soil.js'
 import {leafTransport,tissueFrame,tissueLight} from './vegetation-transport.js'
-import {foliageLight,foliageMap,bladeTissue,leafRelief,leafSky,evergreenFaces} from './vegetation-leaf-light.js'
+import {foliageLight,foliageMap,bladeTissue,leafRelief,leafSky,evergreenFaces,
+  palmLeafVertex,palmSurface} from './vegetation-leaf-light.js'
 import {lowSun,canopyDawn} from './vegetation-horizon-light.js'
 import {treeWind} from './vegetation-wind.js'
 import {winterGlass} from './vegetation-glasshouse-light.js'
@@ -280,6 +281,8 @@ function register(mat,id,level,m,mode){
     if(filtered)leafCalendar(s,mat,shoot,lighting)
     if(mode==='flower')flowerCalendar(s,mat)
     if(mode==='strap')seasonalGarden(s,mat)
+    if(mode==='frond'&&lighting)
+      s.vertexShader=s.vertexShader.replace('leafUV=uv;',palmLeafVertex)
   }
   // Draw the same fraction of each tier in the shadow pass. Otherwise
   // the transition between two levels casts both silhouettes at once.
@@ -331,17 +334,19 @@ function register(mat,id,level,m,mode){
       `)
       .replace('#include <lights_lambert_pars_fragment>',sheet?diffuseSprigs:scatter)
       .replace('#include <map_fragment>',m.map?foliageMap(mode):tissue?bladeTissue(!mat.lamina):
-        mode==='spines'||mode==='silver'?'':veins+(mode==='strap'?flaxLight:''))
+        mode==='spines'||mode==='silver'||mode==='frond'?'':veins+(mode==='strap'?flaxLight:''))
       .replace('#include <opaque_fragment>',`
         ${leafSky}
         ${filtered?tissueLight(planeLeaf):''}
         ${canopyDawn}
+        ${filtered?'if(leafUV.x>=0.)outgoingLight=leafOvercast(outgoingLight,diffuseColor.rgb,leafWetness);':''}
         #include <opaque_fragment>
         // Wet streetlights see transmission through leaf faces. Exclude
         // the twigs and fern stalks sharing these instanced draw calls.
         if(leafUV.x>=0.||leafUV.x< -2.99)gl_FragColor.a=.6875;
       `)
     if(mode==='silver')s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',fernLight)
+    if(mode==='frond')s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',palmSurface)
     if(mode==='lamina'||mode==='blade'||mode==='bushBlade')
       s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',leafRelief)
     if(mode==='blade'||mode==='crown')
@@ -405,6 +410,7 @@ export function vegetationMaterials(mat){
     register(mat,'treeGarden'+level,level,leaf(mat.garden.map,.489),'garden')
     register(mat,'treeManawa'+level,level,leaf(olive,[.428,.39,.324][level]),'manawa')
     register(mat,'treeFlax'+level,level,leaf(),'strap')
+    register(mat,'treeFlaxPalm'+level,level,leaf(),'frond')
     if(level){
       register(mat,'treeBankFlax'+level,level,leaf(),'strap')
       register(mat,'treeBankGarden'+level,level,leaf(mat.garden.map,.489),'garden')

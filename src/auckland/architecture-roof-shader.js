@@ -1,4 +1,5 @@
 import * as T from '../../vendor/three/three.module.js'
+import {roofPages} from './roof-levels-data.js'
 import {home,SPAN} from './archive.js'
 import {lampExposure,skyLobe} from './architecture-light.js'
 import {solarLobes,steelLobes} from './architecture-solar.js'
@@ -30,12 +31,33 @@ float sheetJoin(float at,float size,float pixel){
   return clamp((m.y-m.x)/pixel,0.,1.);
 }
 const vec3 roofWeights=vec3(.225,.68,.095);
-vec3 aerialRoof(vec2 p,float luma,float distanceM){
+uniform int roofClusters;
+uniform vec4 roofVents[12];
+// A roof can be displaced relative to the ground in an aerial image.
+// Use the measured shift within its group of co-registered vents. Match
+// the swatch as well as plan location to exclude neighbouring buildings.
+vec2 photoOffset(vec2 p,vec3 paint,vec4 origin,vec4 extent,vec4 tint){
+  vec3 delta=paint-tint.rgb;
+  if(dot(delta,delta)>.000096)return vec2(0.);
+  vec2 d=p-origin.xy;
+  vec2 q=abs(vec2(dot(extent.xy,d),dot(vec2(-extent.y,extent.x),d)))-extent.zw;
+  return origin.zw*(1.-smoothstep(3.8,12.8,max(q.x,q.y)));
+}
+vec2 roofOffset(vec2 p,vec3 paint){
+  vec2 shift=photoOffset(p,paint,roofVents[0],roofVents[1],roofVents[2]);
+  if(roofClusters>1)shift+=photoOffset(p,paint,roofVents[3],roofVents[4],roofVents[5]);
+  if(roofClusters>2)shift+=photoOffset(p,paint,roofVents[6],roofVents[7],roofVents[8]);
+  if(roofClusters>3)shift+=photoOffset(p,paint,roofVents[9],roofVents[10],roofVents[11]);
+  return shift;
+}
+vec3 aerialRoof(vec2 p,vec3 paint,float distanceM){
+  float luma=dot(paint,roofWeights);
   // At a shallow viewing angle a pixel may cover metres along the pitch
   // and only a fraction of one sheet across it. Carry that anisotropic
   // footprint into the aerial texture instead of losing both directions.
   vec2 dx=dFdx(p),dy=dFdy(p);
   float stepM=roofPage.z/${SPAN}.;
+  if(roofClusters>0&&distanceM<1120.)p-=roofOffset(p-roofPage.xy,paint)*(1.-smoothstep(746.,1120.,distanceM));
   vec2 local=(p-roofPage.xy)/${SPAN}.;
   vec2 border=min(local,1.-local);
   float visible=smoothstep(-.0001,.005,min(border.x,border.y));
@@ -106,12 +128,42 @@ vec3 roofFinish(vec3 base,vec2 place,vec2 q,bool tiles){
   // a light painted sheet, even in a strongly sunlit view.
   float reflectance=.552/(1.+2.07*luma);
   vec3 variation=mix(vec3(1.039,.991,.953),vec3(.93,.986,1.053),key);
+  vec3 film=aerialRoof(p,base,distanceM);
   base=max(vec3(.009),mix(vec3(luma),base,1.149));
-  return base*reflectance*age*variation*aerialRoof(p,luma,distanceM);
+  return base*reflectance*age*variation*film;
 }
 `
+// The walking model uses the sRGB transfer and the skyline approximates
+// it with gamma 2.2. Half the difference fits the shader tolerance for
+// either representation including half-float vertex colours.
+function swatch(value){
+  const q=value/255
+  return (q**2.2+(q<.04045?q/12.92:((q+.055)/1.055)**2.4))*.5
+}
+const empty=new Float32Array(4)
+function roofRegistration(page){
+  const at=page?.photoArea?.value
+  const aligned=at&&roofPages[at.x/SPAN+'_'+at.y/SPAN]
+  const data=[]
+  if(aligned)for(let k=2;k<aligned.length;k++){
+    const unit=aligned[k][2],shift=aligned[k][7]
+    if(!unit||!shift||!shift[0]&&!shift[1]||data.length>=48)continue
+    const t=unit[0]*Math.PI/720,c=Math.cos(t),s=Math.sin(t)
+    let a=1e4,b=1e4,u=-1e4,v=-1e4
+    for(let p=1;p<unit.length;p+=5){
+      const x=unit[p]*.1,z=unit[p+1]*.1
+      const along=x*c+z*s,across=z*c-x*s
+      a=Math.min(a,along);b=Math.min(b,across);u=Math.max(u,along);v=Math.max(v,across)
+    }
+    const x=(a+u)*.5,z=(b+v)*.5
+    const colour=shift[2]
+    data.push(c*x-s*z,s*x+c*z,shift[0]*.25,shift[1]*.25,c,s,(u-a)*.5,(v-b)*.5,
+      swatch(colour>>16),swatch(colour>>8&255),swatch(colour&255),0)
+  }
+  return {roofClusters:{value:data.length/12},roofVents:{value:data.length?new Float32Array(data):empty}}
+}
 export function roofUniforms(page){
-  return {roofPage:page?.photoArea??{value:new T.Vector3()},roofSurvey:page?.aerialImage??{value:null}}
+  return {...roofRegistration(page),roofPage:page?.photoArea??{value:new T.Vector3()},roofSurvey:page?.aerialImage??{value:null}}
 }
 
 // Share the existing imagery. Cap the material cache at one instance

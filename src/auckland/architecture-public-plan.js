@@ -105,6 +105,8 @@ const variants={
   3926643:{branch:'panmure',edge:38,body:0x80848b,trim:0x343d4d,accent:0xbb3b3a,material:'plaster',rows:2},
   3674224:{branch:'waitakere',edge:17,body:0x9c5441,trim:0x70767a,accent:0x874331,material:'archBrick',rows:3},
   3989897:{branch:'greylynn',edge:7,offset:-3.874,body:0xdad7ce,trim:0xd5d5ca,accent:0xa0241d,material:'batten',rows:2},
+  3710196:{edge:4,height:2.795,body:0x9c5f49,trim:0x555960,material:'archBrick'},
+  3918104:{edge:4,body:0xa76c51,trim:0x515a62,material:'archBrick'},
   3870490:{body:0x995c45,trim:0xdddcd6,material:'archBrick'},
   3831229:{body:0x9d5844,trim:0x525960,material:'archBrick'},
   3721942:{body:0x5d6673,trim:0xc7ced0,material:'plaster'},

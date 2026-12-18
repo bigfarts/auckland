@@ -644,3 +644,38 @@ https://ourauckland.aucklandcouncil.govt.nz/news/2024/03/we-will-remember-them-f
 https://nzhistory.govt.nz/memorial/st-heliers-memorial-fountain
 Leuschke Group Architects, Union & Co, an exterior reference from Wellington Street for glazed residential frames, pale concrete and aluminium spandrels
 https://leuschke.co.nz/mi/multi-residential/union-co
+
+Fan palm blade folds, petioles and hanging fronds. New Zealand Plant Conservation Network gallery, used as a visual reference.
+https://www.nzpcn.org.nz/flora/species/washingtonia-robusta/
+
+Wellington Street and the southbound SH1 cut. The wall offsets, heights and daylight ribs follow the Auckland 2024 LiDAR survey. Land Information New Zealand and Auckland Council via OpenTopography, CC BY 4.0.
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3601.laz
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3602.laz
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3702.laz
+KartaView contributors, CC BY-SA 4.0. Visual references for shoulder barriers, surface wear, screens and gantries, December 2018 to March 2019. No photographs are embedded.
+Contributor 16435, sequences 1316057 and 1322139
+https://kartaview.org/details/1316057/3722
+https://kartaview.org/details/1322139/1238
+Contributor 17449, sequence 1349249
+https://kartaview.org/details/1349249/480
+Contributor 17281, sequences 1336737, 1344483, 1345055, 1347355 and 1352529
+https://kartaview.org/details/1352529/549
+Contributor 17181, sequence 1328947
+Contributor 16483, sequence 1353563
+https://kartaview.org/terms
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Grafton Bridge
+The measured street, 2024–25 LINZ aerial photography, terrain and lantern positions set the present-day alignment and details. The Auckland city engineer's published dimensions inform the twin concrete ribs and hinge spacing. The disposition of the girders, piers and contemporary screens is reconstructed to the surveyed approaches and motorway clearances. The following references were used to check the form and proportions. Their photographs are not reproduced here.
+https://en.wikisource.org/wiki/Municipal_and_Official_Handbook_of_the_City_of_Auckland%2C_New_Zealand/City_Engineer%27s_Department
+https://www.engineeringnz.org/programmes/heritage/engineering-heritage-records/bridges-and-viaducts/grafton-bridge/
+https://www.heritage.org.nz/list-details/16/Listing
+https://www.scoop.co.nz/stories/AK0706/S00101.htm
+https://www.globaleng.co.nz/metalwork/70-grafton-bridge
+https://www.blipfoto.com/entry/1932119
+https://www.aucklandnz.com/explore/central-city-loop-path
+https://www.flickr.com/photo.gne?id=52907140824
+
+Grafton Bridge lighting. The heritage listing describes the early electric street lights. The camera and colour checks use a photograph by waipushrink on Blipfoto as a visual reference. Lamp output and colour temperature are estimates.
+https://www.heritage.org.nz/list-details/16/Grafton%20Bridge
+https://www.blipfoto.com/entry/1932119

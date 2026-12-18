@@ -10,6 +10,21 @@ float grazingDaylight(){
   float low=smoothstep(-.004,.011,sunVector.y)*(1.-smoothstep(.018,.204,sunVector.y));
   return weatherMode*low*(1.-smoothstep(.518,.873,cloudCover));
 }
+vec3 leafOvercast(vec3 colour,vec3 pigment,float wet){
+  // A broad reflection of the cloud layer competes with pigment most
+  // in shadow. Share the incident energy with the diffuse term, so a
+  // shaded underside cannot light up. Symonds Street and Great North
+  // Road references constrain the strength across the visible range.
+  if(cloudCover>.61&&weatherMode>.5&&sunVector.y>.014){
+    float cover=smoothstep(.61,.966,cloudCover)*smoothstep(.014,.284,sunVector.y);
+    float green=smoothstep(.002,.019,pigment.g-max(pigment.r,pigment.b));
+    float value=dot(colour,vec3(.2126,.7152,.0722));
+    float film=.456-.369*smoothstep(.018,.112,value);
+    vec3 grey=value*vec3(1.028,.988,1.039);
+    colour=mix(colour,grey,film*cover*green*(1.-.61*wet));
+  }
+  return colour;
+}
 float leafForward(vec3 ray){
   float c=max(.0,dot(ray,sunVector));
   float t=c*c*c;

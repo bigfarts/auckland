@@ -229,8 +229,8 @@ const interior=`
     if(!curtain&&!retail){
       float veil=smoothstep(.032,.41,reflected.y)*smoothstep(.03,.38,environment.b-environment.r);
       vec3 luma=vec3(dot(environment,vec3(.221,.695,.084)));
-      environment=mix(environment,luma,(.252+.132*row)*veil);
-      tint=mix(vec3(.828,.956,.98),vec3(.986,.991,.948),key);
+      environment=mix(environment,luma,(.441+.127*row)*veil);
+      tint=mix(vec3(.851,.944,.975),vec3(.991,.995,.94),key);
     }
     vec3 mirror=environment*tint*layer*(.797+.314*panel);
     float incidence=smoothstep(.001,.116,dot(Nworld,sunVector));

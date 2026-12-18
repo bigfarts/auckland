@@ -107,7 +107,7 @@ for(const key of Object.keys(input).sort()){
   const n=raw.readUInt32LE(o),size=raw.readUInt32LE(o+4)
   const p=raw.subarray(o+8)
   const page=[n,size]
-  for(const [id,proposed,vents] of input[key]){
+  for(const [id,proposed,vents,shift] of input[key]){
     const r=buildings.get(id)
     if(!r||r[10]?.length||r[11]?.length||records[id]||surveyedAwnings[id]||
        publicShell(r)||bridgeClearances.has(id))continue
@@ -129,10 +129,10 @@ for(const key of Object.keys(input).sort()){
     const extra=measured(m,skin,plan,vents)
     if(!plan&&!extra)continue
     const row=[id,source,extra||null]
+    const colour=withSeed(hash(m.x,m.z,id),()=>roofColour(r[5]))
     if(plan){
       stats.proposed++
       // Preserve the installed roof palette and earlier measured plant.
-      const colour=withSeed(hash(m.x,m.z,id),()=>roofColour(r[5]))
       const old=r.slice()
       old[5]=colour
       const [lo,hi,upper]=plan
@@ -151,7 +151,10 @@ for(const key of Object.keys(input).sort()){
       stats.inserted+=next.readUInt32LE(0)
       stats.splits++
     }
-    if(extra)stats.vents+=(extra.length-1)/5
+    if(extra){
+      stats.vents+=(extra.length-1)/5
+      row[7]=[...shift,colour]
+    }
     stats.sites++
     page.push(row)
   }

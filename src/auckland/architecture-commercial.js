@@ -4,6 +4,7 @@ import {shade} from '../mesh.js'
 import {corners,edges,fascia} from './roofs.js'
 import {hallRoof} from './architecture-podium.js'
 import {upperFloors,towerSide,separated,podiumHeight} from './architecture-towerlines.js'
+import {upperFront} from './architecture-lobby-retail.js'
 import {profile,bays,elevation} from './architecture-elevation.js'
 import {apartmentProfile} from './architecture-apartment-plan.js'
 import {apartmentFront} from './architecture-apartments.js'
@@ -163,10 +164,11 @@ function stacked(b,m,low,wall,p,levels,colour){
       b.at(e.cx,low,e.cz,e.yaw,()=>{
         // Some uphill streets meet a tower above its downhill podium.
         // Let the entrance occupy whole rows on the correct contour.
-        const upper=q.suite?.upper
-        if(upper&&e.cx===upper.e.cx&&e.cz===upper.e.cz&&e.yaw===upper.e.yaw){
+        const upper=upperFront(q.suite,e)
+        if(upper){
           const pitch=(h-start)/rows
-          const count=clamp(Math.ceil((upper.a.lobby.door.grade-low-start+2.69)/pitch),1,rows)
+          const grade=upper.grade??upper.a.lobby.door.grade
+          const count=clamp(Math.ceil((grade-low-start+2.69)/pitch),1,rows)
           const cap=start+count*pitch
           storeys(b,e,q,upper.a,low,start-.047,cap)
           if(count<rows)envelope(b,e,q,q.form,low,cap,cap,h,rows-count,true)

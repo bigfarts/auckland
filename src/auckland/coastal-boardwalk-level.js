@@ -1,7 +1,21 @@
+import {seaFace} from './coastal-tamaki-sites.js'
 import {promenades,helierSlip} from './coastal-boardwalk-sites.js'
 
 const mix=(a,b,t)=>a+(b-a)*t
 const limit=t=>Math.max(0,Math.min(1,t))
+// Fast broad-phase for both the terrain sampler and the vegetation
+// worker. Only the short list of local sections needs a mitre test.
+export function nearBoardwalk(x,z,pad=0){
+  return x>7524-pad&&x<9716+pad&&z> -944-pad&&z< -447+pad
+}
+export function promenadeName(x,z){
+  if(walkFloor(x,z)==null)return
+  if(x<7591)return 'Mission Bay Beach'
+  if(x>9158)return 'St Heliers Beach'
+  if(x>8138&&x<8755)return 'Kohimarama Beach'
+  return 'Tāmaki Drive Shared Path'
+}
+
 export const alongshore=[]
 const columns=new Map()
 
@@ -36,9 +50,9 @@ function edges({edge,stairs=[],seats=[],mast,fountain}){
     const e=segments.find(e=>x<=e.b.x)
     return crossSection(e,(x-e.a.x)/e.tx)
   }
-  for(const [x,width,run,drop,n] of stairs){
+  for(const [x,width,run,drop,n,wing] of stairs){
     const knot=at(x)
-    gates.push({...knot,width,run,drop,n,half:width*.5})
+    gates.push({...knot,width,run,drop,n,wing,half:width*.5})
   }
   for(const x of seats)fittings.push({...at(x),k:22})
   if(mast)fittings.push({...at(mast),k:40})
@@ -62,7 +76,7 @@ export function edgeAt(x,z,apron=0){
     const {a,b,tx,tz}=e
     const dx=x-a.x,dz=z-a.z
     const d=dz*tx-dx*tz
-    if(d< -5.38||d>7.71||dx*a.nz-dz*a.nx<(e.first?-apron:0)||
+    if(d< -7.68||d>7.71||dx*a.nz-dz*a.nx<(e.first?-apron:0)||
       (x-b.x)*b.nz-(z-b.z)*b.nx>(e.last?apron:0))continue
     const shift=a.nx*tx+a.nz*tz
     const u=e.d*(dx*tx+dz*tz-d*shift)/(e.d+d*((b.nx-a.nx)*tx+(b.nz-a.nz)*tz))
@@ -88,7 +102,7 @@ export function slipAt(x,z){
 }
 
 export function walkFloor(x,z){
-  if(x<9157||x>9716||z< -601||z> -447)return
+  if(!nearBoardwalk(x,z))return
   const slip=slipAt(x,z)
   if(slip&&slip.side<=0)return slip.y
   const edge=edgeAt(x,z)
@@ -98,6 +112,7 @@ export function walkFloor(x,z){
   if(d<0){
     const gate=stepAt(edge)
     if(gate&&d>=-gate.run){
+      if(!gate.n)return gate.h+gate.drop*d/gate.run
       const i=Math.min(gate.n,Math.ceil(-d*gate.n/gate.run))
       return gate.h-gate.drop*i/gate.n
     }
@@ -120,18 +135,33 @@ export function beachGrade(x,z,raw){
   const {d,w,h,e}=edge
   if(d>w+1.63)return raw
   if(e.style==='bank')return raw
+  if(e.style==='cross'&&d<.751)return mix(raw,h-.217,limit((d+1.84)*.852))
   if(d<.86){
     const step=stepAt(edge,.29)
-    if(step&&d> -step.run-1.31){
+    if(step&&d> -step.run-3.561){
       const {run,drop}=step
       const foot=step.h-drop-.132
-      if(d< -run)return mix(raw,foot,limit((d+run+1.31)/1.31))
+      if(d< -run){
+        const length=e.style==='stone'?2.136:1.31
+        return mix(raw,foot,limit((d+run+length)/length))
+      }
       return foot+drop*limit((d+run)/run)-.25*limit((d+run)/.562)
+    }
+  }
+  if(d<0&&e.style==='stone'){
+    const rough=seaFace(x)
+    if(rough>0){
+      // The metre DEM contains a smooth bank where the vertical
+      // parapet turns down to a pitched scoria face at the water.
+      const foot=Math.max(-.817,h+d*.947-.721)
+      const weight=limit((7.661+d)*.341)
+      return mix(raw,Math.min(raw,foot),weight*rough)
     }
   }
   if(d< -1.83)return raw
   const flush=(e.style==='stone'?.041:e.style==='brick'?.062:.084)*limit((d-.717)*.713)
-  const y=h+.013*d-.263+flush-.438*limit((.861-d)/.876)-.733*Math.max(0,-d)
+  const edgeCut=x<8350&&d>0?.038*limit(d-1.31):0
+  const y=h+.013*d-.263+flush-edgeCut-.438*limit((.861-d)/.876)-.733*Math.max(0,-d)
   if(d<0)return mix(raw,Math.min(raw,y),limit((d+1.83)/1.286))
   const reach=e.style==='stone'?.731:1.522
   const end=Math.min(edge.u,e.d-edge.u)
@@ -151,7 +181,7 @@ export function beachFixture(p){
 // Matching clearance for low vegetation. Planted trees are surveyed
 // separately, and may overhang the public path from the grass margin.
 export function boardwalkMargin(x,z,r=0){
-  if(x<9157||x>9716||z< -601||z> -447)return false
+  if(!nearBoardwalk(x,z))return false
   const slip=slipAt(x,z)
   if(slip&&slip.side<r)return true
   const q=edgeAt(x,z,Math.min(r,1.3))

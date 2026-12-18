@@ -13,51 +13,70 @@ const turn=2.39996323
 // the planting envelope, especially along the CMJ traffic barriers.
 function leaf(g,level,base,angle,height,arc,age,width,twist,sweep,colour,dry,seed){
   const rnd=jitterSeed(seed)
-  const n=level===2?3:level?5:age<.21?6:age>.61?10:8
+  const n=level===2?3:level?5:age<.232?5:age>.777?11:age>.573?10:age>.412?8:6
   const half=level?1:2
   const outward=polar(angle,1),normal=polar(angle+Math.PI/2,1)
-  const hinge=rnd(.486,.702),weathered=dry||age>.347&&rnd()<.429
-  const tear=!level&&weathered&&rnd()<(dry?.664:.41)
-  const curved=.039+.64*age**1.941
-  const curl=(dry?.32:.259)*age**1.549
-  const lap=rnd(-.143,.172),wind=rnd(-.229,.301)
-  const w=width*[.932,1.293,2.11][level]
-  const shade=weathered?tint(dry?0x836335:rnd()<.57?0x9a733d:0x68512a,rnd(.426,.951)):colour
-  const darkEdge=weathered&&rnd()<.571?(rnd()<.5?1:-1):0
+  const hinge=rnd(.469,.721)-(dry?.111:0)
+  const weathered=dry||age>.339&&rnd()<.393
+  const tear=!level&&weathered&&rnd()<(dry?.829:.503)
+  // Young blades grow through the centre. The bending point gradually
+  // moves down the blade as another pair emerges. Older tips curl back
+  // quite sharply, leaving gaps between those fans rather than rings.
+  const weight=age**1.85
+  const curved=.019+weight*rnd(.419,.691)+(dry?.063:0)
+  const curl=(dry?rnd(.243,.391):rnd(.158,.282))*age**1.394
+  const hook=.107+(dry?.976:.832)*weight
+  const foldIn=hook+rnd(.429,.733)
+  const lap=rnd(-.234,.243),wind=rnd(-.376,.381)
+  const w=width*[.917,1.306,2.19][level]
+  const shade=weathered?tint(dry?0x695841:rnd()<.415?0x826840:0x5a5136,rnd(.471,.872)):colour
+  const darkEdge=weathered&&rnd()<.731?(rnd()<.5?1:-1):0
+  const vein=rnd(.327,.659),curlTip=(dry||tear?rnd(-.733,.629):0)
+  // Make the tightly curved shoulders smooth without adding sections
+  // to the nearly straight basal sheath. Follow the zero vertical
+  // tangent and place the closest samples on either side of it.
+  const pull=2*curl/(1-hinge)**2
+  const peak=3*curved*hinge*hinge>1?1/Math.sqrt(3*curved):
+    2*(1+pull*hinge)/(pull+Math.sqrt(pull*pull+12*curved*(1+pull*hinge)))
+  const u=Math.min(.749,peak)
+  const knee=Math.round(n*u),ease=Math.min(.539,age*.70)
   let last
   for(let j=0;j<=n;j++){
-    const t=j/n,q=t*t
-    // Fall back along the direction of the fan. Roll the end about
-    // its own tangent, keeping the two halves joined at the raised keel.
+    const before=j<knee
+    const frac=before?(knee-j)/knee:(j-knee)/(n-knee)
+    const t=j===n?1:u+(before?-u:1-u)*frac*(1-ease+ease*frac)
+    const q=t*t,s=1-t
+    // The extension and the tangent come from the same curve. Even
+    // the rolled, folded tips retain a consistent bright edge and rib.
     const bent=Math.max(0,(t-hinge)/(1-hinge))
-    const p=move(base,outward,arc*t*(.402+.721*t-.123*q))
+    const p=move(base,outward,arc*t*(1+s*(hook-s*foldIn)))
     p.y+=height*(t*(1-curved*q)-curl*bent*bent)
-    const wave=.77*lap*Math.sin(Math.PI*t)
+    const wave=lap*Math.sin(Math.PI*t)
     p.addScaledVector(normal,sweep*q+wave)
-    const tan=outward.clone().multiplyScalar(arc*(.402+1.442*t-.369*q))
+    const tan=outward.clone().multiplyScalar(arc*(1+hook*(1-2*t)-foldIn*s*(1-3*t)))
     tan.addScaledVector(up,height*(1-3*curved*q-2*curl*bent/(1-hinge)))
-      .addScaledVector(normal,2*sweep*t+2.419*lap*Math.cos(Math.PI*t)).normalize()
+      .addScaledVector(normal,2*sweep*t+Math.PI*lap*Math.cos(Math.PI*t)).normalize()
     const rib=cross(normal,tan)
-    const roll=twist*t*(.273+.727*t)+wind*Math.sin(4.061*t)
+    const roll=twist*t*(.337+.663*t)+wind*Math.sin(4.061*t)+curlTip*bent*bent
     const edge=cross(tan,rib).applyAxisAngle(tan,roll)
     const face=cross(edge,tan)
     const idx=g.p.length/3
     if(j===n){
       if(!tear){
-        g.vertex(p,face,shade,-3.5,1,.914)
+        g.vertex(p,face,shade,-3.5,1,.861)
         for(let k=0;k<half;k++)g.i.push(last+k,last+k+1,idx)
       }else for(let k=0;k<2;k++){
         const sign=k?1:-1
-        const q=move(p,edge,sign*w*rnd(.14,.597)).addScaledVector(tan,rnd(-.218,.072))
-        q.y-=rnd(.026,.231)
-        const i=g.vertex(q,move(face,edge,rnd(-.397,.387)).normalize(),shade,-3.5+.174*sign,1,.827)
+        const q=move(p,edge,sign*w*rnd(.174,.573)).addScaledVector(tan,rnd(-.178,.069))
+        q.y-=rnd(.026,.214)
+        const i=g.vertex(q,move(face,edge,rnd(-.413,.387)).normalize(),shade,-3.5+.174*sign,1,.721)
         g.i.push(last+k,last+k+1,i)
       }
       break
     }
-    const fold=.21+.516*(1-t)**2-.093*age
-    const r=.5*w*(.929+.193*Math.sin(t*3.063)-.697*q*t)
-    const light=.277+.758*Math.min(1,1.32*t)
+    const fold=.216+vein*s*s-.082*age
+    const r=.5*w*(.896+.234*Math.sin(t*3.063)-.633*q*t)*(1-(dry?.332:.069)*bent)
+    const light=.247+.741*Math.min(1,1.561*t)-.212*weight
     for(let k=0;k<=half;k++){
       const u=2*k/half-1
       const edgeWear=darkEdge!==0&&u===darkEdge&&j+2===n
@@ -67,7 +86,7 @@ function leaf(g,level,base,angle,height,arc,age,width,twist,sweep,colour,dry,see
       // Negative U selects the longitudinal fibre and pigmented margin
       // in the common strap material, retaining the regular depth pass.
       const c=worn?shade:colour
-      g.vertex(node,direction,c,-3.5+.5*u,t,light*(k===1&&!level?1.104:.974))
+      g.vertex(node,direction,c,-3.5+.5*u,t,light*(k===1&&!level?1.084:.971))
     }
     if(j)for(let k=0;k<half;k++)g.quad(last+k,idx+k)
     last=idx
@@ -166,26 +185,32 @@ export function harakeke(g,level,flower){
   const scale=flower?.647:1
   const fans=flower?10:8
   for(let i=0;i<fans;i++){
-    const angle=i*turn+rng(-.423,.423)
-    const direction=angle+rng(-.644,.636)
-    const centre=polar(angle,rng(.398,1.096),-.766)
-    const stature=scale*rng(10.518,12.32)
-    const cool=rng()>.563
+    const angle=i*turn+rng(-.413,.435)
+    const direction=angle+rng(-.77,.73)
+    const offset=rng(.256,1.08)
+    const centre=polar(angle,offset,-.766)
+    // A younger daughter fan has shorter and paler blades. The outside
+    // blades part a little further than the emerging pair in its throat.
+    const young=i===fans-2||i===2
+    const stature=scale*rng(10.11,12.25)*(young?.788:1)
+    const cool=rng()>.57
     const n=flower?15:13
+    const salt=jitterSeed(i*1731+51)
+    const lean=salt(-.309,.284)
     for(let j=0;j<n;j++){
       const sign=j%2?1:-1
       const age=(j+rng(.078,.949))/n
-      const base=move(centre,polar(direction,sign*age*.308))
-      const angle=direction+(sign<0?Math.PI:0)+rng(-.261,.251)
-      const arc=(.261+3.247*age**.58)*rng(.867,1.083)
-      const height=stature*rng(.941,1.043)*(.919+.078*age)
-      const dry=age>.813&&rng()<.631
-      const width=rng(.208,.323)
-      const twist=rng(-1.512,1.498)
-      const sweep=rng(-.719,.683)
-      const light=rng(.791,1.167)*(1.039-.261*age)
+      const base=move(centre,polar(direction,sign*age*.307))
+      const angle=direction+(sign<0?Math.PI:0)+rng(-.134,.136)*(1+age)
+      const arc=Math.max(.2,(.382+3.207*age**.61+sign*lean)*rng(.762,1.111))*(young?.778:1)
+      const height=stature*rng(.876,1.081)*(.914+.071*age)
+      const dry=age>.813&&rng()<.292
+      const width=rng(.218,.327)
+      const twist=rng(-1.786,1.941)
+      const sweep=rng(-.852,.777)
+      const light=rng(.714,1.059)*(1.037-.193*age)
       if(level===1&&j%3===1||level===2&&(j%4!==1||i%3===2))continue
-      const c=tint(dry?0x76532e:cool?0x405c47:0x4a6136,light)
+      const c=tint(dry?0x635740:young?0x4d6539:cool?0x425841:0x43572f,light)
       leaf(g,level,base,angle,height,arc,age,width,twist,sweep,c,dry,4271+i*127+j*973)
     }
   }
