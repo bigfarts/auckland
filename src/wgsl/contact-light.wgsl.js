@@ -30,9 +30,12 @@ fn directShare(p: vec3f, normal: vec3f) -> f32 {
   let beam = cosine * clamp(irradiance, 0.0, 1.0);
   if (beam <= 0.005 || dot(p, p) >= 576.0) { return 0.0; }
 
-  let receiver = p + normal * 0.0145;
+  // Match the near cascade in metres. The camera depth span grows from
+  // 194 to 464 m under tall buildings. A fixed UV-depth offset then
+  // tests 21 mm above the receiver instead of the intended 8.8 mm.
+  let receiver = p + normal * 0.0145 + u.light * 0.00882;
   let test = u.viewToSun * vec4f(receiver.xy, -receiver.z, 1.0);
-  let sun = textureSampleCompareLevel(canopy, canopySampler, test.xy, test.z - 0.000046);
+  let sun = textureSampleCompareLevel(canopy, canopySampler, test.xy, test.z);
   return (beam / (beam + 0.37)) * sun * (1.0 - smoothstep(17.0, 24.0, length(p)));
 }
 

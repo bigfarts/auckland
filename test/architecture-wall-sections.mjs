@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import {Ray,Vector3} from '../vendor/three/three.core.js'
 import {frontage} from '../src/auckland/architecture-front.js'
 import {district} from './district.mjs'
+import {finishSources} from './wgsl-finish.mjs'
 import {District} from '../src/auckland/batch.js'
 import {residence} from '../src/auckland/architecture-residence.js'
 import {roofColour} from '../src/auckland/homes.js'
@@ -47,6 +48,20 @@ function faces(m,e,outline,lines,level){
   }
   return groups
 }
+
+// In reduced walls the vertex shader interpolates a siding course where
+// shops store a recess in metres. Exercise both assembled variants with the
+// packed coordinates below, including the upper floor of a tall return.
+const insets=finishSources('Auckland bays and shopfronts').map(({vertex,fragment,variant})=>{
+  assert.match(vertex,/vertexOut\.shopEntry = vec2f\(count, 1f\) \* step/)
+  const gate=fragment.match(/let retail = form >= ([\d.]+)f;/)
+  const choice=fragment.match(/let inset = select\(([\d.]+)f, abs\(fragmentIn\.shopEntry\.x\), retail\);/)
+  assert(gate&&choice,'Expected a retail-only room inset in '+variant)
+  const inset=(form,x)=>form>=Number(gate[1])?Math.abs(x):Number(choice[1])
+  assert.equal(inset(16,-.37),.37,'Lost the shop display recess')
+  assert.equal(inset(15,37),0,'Siding counted as depth on a residential wall')
+  return inset
+})
 
 let folded=0,hidden=0
 for(const [x,z,id,w,sections=1] of cases){
@@ -97,7 +112,11 @@ function checkSection(close,{a,c,uv,l,r}){
   const near={housePane:close.housePane.filter(part),siding:close.siding.filter(part)}
   const count=Math.floor(uv[1]/(128*1024))
   assert(count>0&&count<127)
-  assert(Number.isInteger(uv[5]-uv[1])&&uv[5]-uv[1]>=1)
+  const rows=uv[5]-uv[1],form=Math.floor(uv[0]/512)
+  assert(Number.isInteger(rows)&&rows>=1)
+  const topWindow=count*(rows-.5)/rows
+  assert(topWindow>4.24,'Expected a course beyond the 4.24 m room depth')
+  for(const inset of insets)assert.equal(inset(form,topWindow),0,'Room origin moved off the glass')
   assert(near.housePane.length&&near.siding.length)
   const first=Math.min(...near.siding.map(q=>q.uv[0]))
   assert(first>=-96&&first<=-57&&Number.isInteger(first))

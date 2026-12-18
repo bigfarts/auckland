@@ -311,16 +311,29 @@ ${Shading.directionalSunTreeBush}
     RE_Direct_Lambert(directLight, geometryNormal, material, &reflectedLight);
 ${Shading.diffuseSky}
 ${Shading.localIrradiance}
+    // Read the same obstruction as the soil below the blades. Use the
+    // rooted survey UV, so wind and LOD motion cannot move the shadow.
+    var skyAccess = 1f;
+    if (scene.focusPatch.z > 0f) {
+        let uv = (fragmentIn.vergeUV.xy * 2.1f - scene.focusPatch.xy) * scene.focusPatch.z;
+        let reach = 1f - smoothstep(10.5f, 18.5f, length(fragmentIn.vViewPosition));
+        let fade = reach * (1f - smoothstep(0.337f, 0.466f, max(abs(uv.x), abs(uv.y))));
+        let a = textureSampleLevel(rootMaskMap, rootMaskSampler, uv + vec2(0.5f), 0f).w;
+        let cover = 2f * (1f - a) * smoothstep(0.48f, 0.524f, a) * fade;
+        skyAccess -= 0.763f * cover;
+    }
+    reflectedLight.indirectDiffuse *= skyAccess;
+    let skyFill = scene.bladeFill * skyAccess;
     var outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;
     let soft = smoothstep(0.017f, 0.547f, fragmentIn.vergeUV.w);
     let sunlit = smoothstep(0.017f, 0.143f, outgoingLight.y);
     outgoingLight *= mix(vec3f(1f), vec3f(1.054f, 1.065f, 1.016f), vec3(sunlit));
-    outgoingLight += diffuseColor.xyz * vec3f(0.056f, 0.051f, 0.037f) * scene.bladeFill * soft;
+    outgoingLight += diffuseColor.xyz * vec3f(0.056f, 0.051f, 0.037f) * skyFill * soft;
     if (fragmentIn.turfCover < 0f) {
         let skim = 1f - clamp(dot(normal, normalize(fragmentIn.vViewPosition)), 0f, 1f);
         let lit = clamp(16f * reflectedLight.directDiffuse[1u], 0f, 1f);
         let through = reflectedLight.directDiffuse * vec3f(0.237f, 0.289f, 0.182f) * soft;
-        let sky = scene.bladeFill * vec3f(0.011f, 0.013f, 0.012f) * (0.27f + 0.73f * lit);
+        let sky = skyFill * vec3f(0.011f, 0.013f, 0.012f) * (0.27f + 0.73f * lit);
         outgoingLight += through + sky * (0.27f + 0.73f * soft) * (1f + 1.18f * skim * skim);
     }
     outgoingLight *= abs(fragmentIn.turfCover);

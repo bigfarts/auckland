@@ -198,7 +198,17 @@ fn layerLight(h: f32, level: f32, d: vec3f, sunlight: vec3f,
   let mu = clamp(dot(scene.sunVector, d), -1.0, 1.0);
   let forward = 0.62*hg(0.786, mu) + 0.38*hg(-0.321, mu);
   let attenuation = exp(-tau*vec3f(0.878, 0.268, 0.082));
-  let weight = vec3f(forward*1.48, 0.668*hg(0.292, mu), 0.389*0.07957747);
+  // Sunlit cumulus has an open boundary. Estimate escape through
+  // the local 45 m of droplets and the column above. The second
+  // and third scattering orders need one and two additional flights
+  // inside the cloud. The first beam can still light a thin rim.
+  let daylight = broken()*smoothstep(0.174, 0.422, scene.sunVector.y);
+  let escape = upper*exp(-0.045*opticalScale()*density);
+  let retained = mix(1.0, 0.925*(1.0 - escape), daylight);
+  let rim = upper*attenuation.x*(0.27 + 0.21*smoothstep(0.39, 0.94, mu));
+  let primary = mix(1.48, 1.0 + rim, daylight);
+  let weight = vec3f(forward*primary, 0.668*hg(0.292, mu)*retained,
+                     0.389*0.07957747*retained*retained);
   let direct = dot(attenuation, weight);
   let bounce = dot(sunlight, vec3f(0.221, 0.69, 0.089));
   let floorLight = vec3f(0.134, 0.126, 0.128)*bounce;
@@ -223,7 +233,12 @@ fn layerLight(h: f32, level: f32, d: vec3f, sunlight: vec3f,
   let glare = 1.0 - smoothstep(0.556, 0.988, scene.cloudCover);
   let highlight = sunlight * incidentSun() * direct * mix(0.065, 1.0, glare);
   let facingSun = exp(-tau*0.657);
-  let marbling = 0.796 + 0.108*elevation + 0.271*upper;
+  // The base sees little sky but receives light reflected from
+  // the ground. That return increases with solar elevation.
+  let cavity = (1.0 - upper)*(1.0 - elevation);
+  let ground = 0.79*max(0.0, scene.sunVector.y - 0.5) - 0.152;
+  let fill = 1.0 + daylight*(0.195*upper*facingSun + ground*cavity);
+  let marbling = (0.796 + 0.108*elevation + 0.271*upper)*fill;
   let diffuse = ambient*(0.51 + 0.18*elevation + 0.134*facingSun)*marbling;
   let top = smoothstep(0.019, 0.851, level);
   var day = highlight*(0.588 + 0.315*top + 0.142*upper) + diffuse*(0.891 + 0.162*top) + twilight*low;

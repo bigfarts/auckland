@@ -120,6 +120,52 @@ function node(start,bend,end,t){
   return t<.5?between(start,bend,2*t):between(bend,end,2*t-1)
 }
 
+// A light plane shoot may extend almost a metre beyond its last fork.
+// Continue the three-sided taper right through its leaf nodes and on to
+// the winter bud. A pointed cone here would pinch out before the bud,
+// leaving apparent gaps against the sky long before the next distance tier.
+function buddingShoot(g,m,end,dir){
+  const [a,b,p]=m.path,q=m.foliated.path[1]
+  const span=a.distanceTo(p),r=m.r[0]
+  const first=b.clone().sub(a).normalize(),last=p.clone().sub(b).normalize()
+  const frame=axisFor(first,m.phase)
+  let previous
+  function section(x,d,radius,tone,v){
+    // Project the preceding radius into the new cross-section so the
+    // faces don't twist around each other on an ascending shoot.
+    frame.addScaledVector(d,-frame.dot(d)).normalize()
+    const n=g.count
+    for(let j=0;j<3;j++){
+      g.vertex(move(x,frame,radius),move(frame,d,.035).normalize(),tone,j/3,v)
+      frame.applyAxisAngle(d,tau/3)
+    }
+    if(previous!==undefined)for(let j=0;j<3;j++){
+      const k=(j+1)%3
+      g.i.push(previous+j,previous+k,n+k,previous+j,n+k,n+j)
+    }
+    previous=n
+    return n
+  }
+  section(a,first,r,m.c,.421)
+  const bend=move(first,last).normalize()
+  if(span>.37&&first.dot(last)<.857){
+    // Round the change of direction. Both lower lateral bearings
+    // begin beyond the second shoulder on the original centreline.
+    section(between(a,b,.737),move(bend,first).normalize(),.885*r,m.c,.51)
+    section(between(b,p,.263),move(bend,last).normalize(),.812*r,m.c,.586)
+  }else section(b,bend,m.r[1],m.c,.558)
+  const lower=section(p,last,m.r[2],m.c,.689)
+  const upper=section(q,move(last,dir).normalize(),m.foliated.r[1],twig,.786)
+  const rim=section(end,dir,.463*r,bud,-11)
+  const tip=g.vertex(move(end,dir,.023),dir,bud,.5,-10.98)
+  g.i.push(rim,rim+1,tip,rim+1,rim+2,tip,rim+2,rim,tip)
+  if(m.laterals)sideShoots(g,m,m.path)
+  for(const o of m.foliated.spurs){
+    const i=o.distanceToSquared(p)<o.distanceToSquared(q)?lower:upper
+    spurTip(g,i,o,m.c)
+  }
+}
+
 export function winterTwigs(g,model,level,rings){
   const rnd=jitterSeed((model.cfg.seed??7219)+4133)
   const radius=model.cfg.juvenile?.874:1
@@ -186,24 +232,23 @@ export function winterTwigs(g,model,level,rings){
       }
     }
   }else if(model.cfg.vault&&!level){
-    const buds=new Map()
-    for(const {path} of model.limbs)if(path.length===2)buds.set(path[0],path[1])
     for(const m of model.limbs){
       if(!m.terminal)continue
       const last=m.path.at(-1)
       const bearing=last.clone().sub(m.path.at(-2)).normalize()
       // A short internode already bears the final two leaf clusters.
-      const base=buds.get(last)??last
+      const base=m.foliated.path[1]
       const side=polar(last.z*3+last.x,.627,.961)
       const dir=move(bearing,side,rnd(.286,.827)).normalize()
       const length=rnd(.074,.237)
       const end=move(base,dir,length)
-      extension(g,base,null,end,dir,.0068,.023)
+      if(m.path.length===3)buddingShoot(g,m,end,dir)
+      else extension(g,base,null,end,dir,.0046,.023)
       if(length>.196){
         const origin=between(base,end,.456)
         const bud=move(origin,bearing,.114).addScaledVector(side,-.026)
         bud.y+=.038
-        taper(g,origin,bud,.0051,twig)
+        taper(g,origin,bud,.0039,twig)
       }
     }
   }
@@ -298,14 +343,18 @@ export function supportingBranches(limbs,level,tips){
     if(m.rank>2){
       // The longer shoots retain their real bends. Shorter sprays
       // can share a pair of tips on the preceding retained joint.
+      // The pollards have clusters on side branches as well as on
+      // surveyed terminals. Only the final two-point bud can be
+      // absorbed into the folded foliage in the middle tier.
+      const side=level===1&&!tips&&m.path.length>2
       const long=coarse&&!m.terminal&&
         (m.r[0]>.0143||m.path[0].distanceToSquared(m.path.at(-1))>=.2266)
-      if(!long&&!(level===1&&m.terminal)&&!m.path.some((p,k)=>k&&roots.has(p)))continue
+      if(!side&&!long&&!(level===1&&m.terminal)&&!m.path.some((p,k)=>k&&roots.has(p)))continue
     }
     roots.add(m.path[0])
     keep.add(m)
   }
-  return coarse?coarseForks(limbs,tips,keep):{roots,keep,ends:new Map()}
+  return coarse?coarseForks(limbs,tips,keep):{roots,keep,ends:new Map(),joints:tips?null:new Map()}
 }
 
 // A branch may spring from a ring the coarse mesh no longer needs.
@@ -328,6 +377,69 @@ export function coarseBranch(m,links,deciduous){
   return {...m,path,r}
 }
 
+// The youngest laterals are a few centimetres long. Taper a sliver of
+// timber to each leaf-bearing point. The vertex at its end is the exact
+// origin of the folded spray and of its instanced spring growth.
+function spur(g,p,o,r,c,angle){
+  const v=o.clone().sub(p).normalize()
+  const u=axisFor(v,angle),n=u.clone().cross(v)
+  const i=g.vertex(move(p,u,-r),n,c,.16,.288,.813)
+  g.vertex(move(p,u,r),n,c,.78,.288,.901)
+  g.vertex(o,n,c,.49,.427)
+  g.i.push(i,i+1,i+2)
+}
+
+// A longer internode can bend again before it reaches the terminal
+// bud. Interpolate on the finished rings so its side shoots always
+// start in the wood, even where the lower crown is trained upwards.
+export function sideShoots(g,m,points){
+  const n=m.path.length-1,scale=(points.length-1)/n
+  for(const {source,t,o} of m.laterals){
+    const f=scale*(n*t+(1-t)*m.path.indexOf(source))
+    const i=Math.floor(f)
+    const p=between(points[i],points[i+1],f-i)
+    spur(g,p,o,.0047,m.c,m.phase+t)
+  }
+}
+
+function spurTip(g,a,o,c){
+  const base=o.clone().fromArray(g.p,a*3)
+  const n=o.clone().fromArray(g.p,(a+1)*3).sub(base).cross(o.clone().sub(base)).normalize()
+  const tip=g.vertex(o,n,c,.523,.75)
+  g.i.push(a,a+1,tip)
+}
+
+// Share the skew diameters of the last internode with its leaf stalks.
+// The two ends can face different directions when seen from underneath.
+export function leafJoint(g,m){
+  const [p,q]=m.path,start=g.count
+  shootFork(g,p,q,null,null,m.r[0],m.c,.539)
+  for(const o of m.spurs){
+    const a=o.distanceToSquared(p)<o.distanceToSquared(q)?start:start+2
+    spurTip(g,a,o,m.c)
+  }
+}
+
+// A narrow terminal appears well below one pixel at this range.
+// Save the bent, two-diameter section for forks and long laterals.
+// Spending one face on each short spur keeps the whole lower canopy
+// supported instead of dropping its small branches independently.
+function smallFork(g,m,support){
+  const {path,r,c,phase}=m
+  const base=path[0],end=path.at(-1)
+  const span=base.distanceToSquared(end)
+  const width=Math.max(.0158,r[0]*1.143)
+  if(m.foliated&&span<.186){
+    spur(g,base,end,width*1.217,c,phase)
+  }else if(m.foliated&&span<.79){
+    taper(g,base,end,width,c)
+  }else{
+    const bend=support.roots.has(path[1])||m.foliated||path.length>3
+    const knot=bend?path[path.length>>1]:end
+    shootFork(g,base,knot,bend?end:null,null,width,c,.877,support.joints)
+  }
+}
+
 // At middle distance an interior limb needs thickness at both ends.
 // A point here would leave a gap right before the next branch, even if
 // their centrelines meet. Taper to a point only on the final shoot.
@@ -342,6 +454,10 @@ export function wire(g,m,level,support){
   }
   if(level===1&&path.length>2){
     if(support){
+      if(support.joints&&m.rank===3){
+        smallFork(g,m,support)
+        return
+      }
       if(!m.terminal){
         const knot=support.roots.has(path[1])
         const budding=support.ends.size>0
@@ -377,5 +493,5 @@ export function wire(g,m,level,support){
       return
     }
   }
-  taper(g,base,tip,Math.max(level===1?.0131:.0241,r[0]),m.c)
+  taper(g,base,m.end??m.reach??tip,Math.max(level===1?.0131:.0241,r[0]),m.c)
 }

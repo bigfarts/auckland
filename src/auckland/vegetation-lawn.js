@@ -34,6 +34,8 @@ export function lawnMaterial(mat){
     s.uniforms.lawnReach={value:reach(mat.plantQuality)}
     s.uniforms.windTime=windTime
     s.uniforms.lawnColour={value:mat.lawn.map}
+    s.uniforms.rootMask=mat.roadFootprint?.finePaint||{value:null}
+    s.uniforms.focusPatch=mat.roadFootprint?.focusPatch||{value:new T.Vector3()}
     s.uniforms.turfDay=mat.weather?.canopyDay||{value:46}
     s.uniforms.bladeFill=mat.weather?.diffuseFlux||{value:new T.Vector3(1,1,1)}
     lawnWind(s,mat)
@@ -156,31 +158,64 @@ function lawnRim(mask,m,width,radius,ppm,u,v){
   return 1
 }
 
-// Fill the narrow rim left between a full-sized tuft and a paved edge.
-// Anchor the extra crowns to surveyed texel centres so they are stable as
-// the fine paint moves. The same slope, rim, wind and planting exclusions
-// apply to them. Only sample a square the first time it is approached.
+const turf=(mask,m)=>mask[m]<=4&&mask[m+1]===32&&mask[m+2]<=38&&mask[m+3]>=201
+const paved=(mask,m)=>mask[m]>104||mask[m+1]>178
+
+// A partially covered concrete pixel between grass and a solid footpath
+// locates the border more accurately than the nominal centre spacing.
+// Shift only on a confirmed, single-channel path. Never over red asphalt.
+function fringeOffset(mask,m,step){
+  const g=mask[m+1],next=mask[m+step+1]
+  if(g<=35||next<208||g>=next-6||mask[m]+mask[m+2]+mask[m+step]+mask[m+step+2]>4)return 0
+  return Math.min(.46,(next-g)/(next-32))
+}
+
+// A tuft at the first clear pixel centre needs a clear ring around it.
+// Instead, root a single closer row between four confirmed turf samples.
+// That gives half a pixel of support in every direction, even diagonally.
+// Cache the fit once per approached metre, independent of the fine paint.
+const edgeRange=.512
 function edgeSeeds(mask,width,ppm,pad,i,j,seed,radius){
-  const stride=Math.max(3,Math.round(.174*ppm))*4,step=stride*width
-  // A 120 m ground packet has two extra metres around each side.
-  // Its texel pitch is fractional in both High and Ultra.
+  const line=4*width
+  const border=(m,step)=>paved(mask,m)||mask[m+1]>35&&paved(mask,m+step)
+  // Compute both ends from the adjoining grid coordinates so a root
+  // exactly on a metre boundary belongs to just one square.
   const u=(i+pad)*ppm,v=(j+pad)*ppm,skip=ppm<20?1:2
-  const x=Math.ceil(u-.5),z=Math.ceil(v-.5)
-  const paved=m=>mask[m]>104||mask[m+1]>178
+  const x=Math.ceil(u),z=Math.ceil(v),ex=Math.ceil((i+1+pad)*ppm),ez=Math.ceil((j+1+pad)*ppm)
   let roots,rnd
-  for(let row=z;row<v+ppm-.5;row++){
+  for(let row=z;row<ez;row++){
     const start=x+((row+seed)&(skip-1))
     let m=(row*width+start)*4
-    for(let col=start;col<u+ppm-.5;col+=skip,m+=skip*4){
-      if(mask[m]>4||mask[m+1]!==32||mask[m+2]>38||mask[m+3]<201)continue
-      if(!paved(m-stride)&&!paved(m+stride)&&!paved(m-step)&&!paved(m+step))continue
+    for(let col=start;col<ex;col+=skip,m+=skip*4){
+      if(!turf(mask,m))continue
+      if(!border(m-12,-4)&&!border(m+8,4)&&!border(m-3*line,-line)&&!border(m+2*line,line))continue
+      if(!turf(mask,m-4)||!turf(mask,m-line)||!turf(mask,m-4-line))continue
+      // The next row inland is covered by the ordinary jittered tufts.
+      if(turf(mask,m+4+line)&&turf(mask,m-8+line)&&
+        turf(mask,m+4-2*line)&&turf(mask,m-8-2*line))continue
+      let dx=.5*(fringeOffset(mask,m+4,4)+fringeOffset(mask,m+4-line,4)-
+        fringeOffset(mask,m-8,-4)-fringeOffset(mask,m-8-line,-4))
+      let dz=.5*(fringeOffset(mask,m+line,line)+fringeOffset(mask,m+line-4,line)-
+        fringeOffset(mask,m-2*line,-line)-fringeOffset(mask,m-2*line-4,-line))
+      // Keep the fit inside this metre for slope and planting exclusions.
+      if(col+dx<u||col+dx>=u+ppm)dx=0
+      if(row+dz<v||row+dz>=v+ppm)dz=0
       if(!roots){roots=[];rnd=jitterSeed(seed)}
-      const band=rnd(.357,.638),angle=rnd(0,tau)
-      roots.push((col+.5-u)/ppm,(row+.5-v)/ppm,band,(band*radius+.562)**2,
+      const band=rnd(.314,edgeRange),angle=rnd(0,tau)
+      roots.push((col+dx-u)/ppm,(row+dz-v)/ppm,band,(band*radius+.562)**2,
         Math.cos(angle),Math.sin(angle),rnd(),rnd())
     }
   }
   return roots?new Float32Array(roots):null
+}
+
+// Blending a green 32 verge into a green 237 path passes through the
+// value 86 used for gravel. Do not turn that fractional coverage into
+// loose stones over concrete.
+function pathFringe(mask,m,width){
+  const line=4*width
+  return turf(mask,m-4)&&paved(mask,m+4)||turf(mask,m+4)&&paved(mask,m-4)||
+    turf(mask,m-line)&&paved(mask,m+line)||turf(mask,m+line)&&paved(mask,m-line)
 }
 
 // Each square uses a stable, stratified jitter pattern. Sorting by
@@ -385,7 +420,7 @@ class Sward extends T.LOD{
     const {step,n,heights,mask,pad,width,strand}=this.ground
     const ppm=width/(size+pad*2),layouts=library(mat.plantQuality)
     const pitch=4*Math.max(1,Math.ceil(.093*ppm)),line=width*pitch
-    const radiusPx=Math.ceil(.307*ppm)
+    const radiusPx=Math.ceil(.307*ppm),edgeRim=.5*.847/(ppm*.268)
     const ia=Math.max(0,Math.floor(px-edge)),ib=Math.min(size,Math.ceil(px+edge))
     const ja=Math.max(0,Math.floor(pz-edge)),jb=Math.min(size,Math.ceil(pz+edge))
     let count=0,scattered=0,chips=0,ferns=0,threads=0,fineCount=0,blooms=0,weeds=0,daisies=0
@@ -403,7 +438,7 @@ class Sward extends T.LOD{
       const sx1=(far-south)/step,sz1=(far-east)/step
       const g00=vergeGrowth(x+i,z+j)
       let g10,g01,g11,trim,extra
-      if(distance<(radius*.638+.562)**2&&ppm>=12){
+      if(distance<(radius*edgeRange+.562)**2&&ppm>=12){
         const key=j*size+i
         extra=this.edges.get(key)
         if(extra===undefined){
@@ -446,6 +481,7 @@ class Sward extends T.LOD{
         if(age>.81&&pattern[idx+7]<(age-.81)*4.673)continue
         const margin=green>=57&&green<=82&&blue>14
         const stony=margin||green>=83&&green<=87&&blue<13
+        if(stony&&!margin&&pathFringe(mask,m,width))continue
         if(green>35&&!stony&&!pasture||stony&&pattern[idx+7]>(margin?.837:.402))continue
         const forest=!damp&&!stony&&blue>38,roll=pattern[idx+7]
         const shape=pattern[idx+6]
@@ -453,14 +489,14 @@ class Sward extends T.LOD{
         // but still cut grass. Keep upright ferns in genuine woodland.
         const canopy=!pasture&&!stony&&!damp&&blue>6
         const lawn=!forest&&!stony&&!pasture&&!damp
-        const rim=lawn?lawnRim(mask,m,width,radiusPx,ppm,mx,mz):1
+        const rim=pos<0?edgeRim:lawn?lawnRim(mask,m,width,radiusPx,ppm,mx,mz):1
         if(!rim||!lawn&&!stony&&(hard(mask,m-pitch)||hard(mask,m+pitch)||hard(mask,m-line)||hard(mask,m+line)))continue
         const basalt=blue>78
         // Let the gaps among the leaves vary with the light and slope.
         // On bare lava the ground remains visible between the clumps.
         if(forest&&roll>(basalt?.083:.448+growth*.137))continue
         const fern=forest&&!basalt&&roll<.027+.039*growth
-        const duff=forest?!fern&&roll<.233-.031*growth:canopy&&shape<.00069*blue
+        const duff=forest?!fern&&roll<.233-.031*growth:pos>=0&&canopy&&shape<.00069*blue
         const shoots=forest&&!fern&&!duff
         const dx=a-col*step,dz=b-row*step,first=dx+dz<=step
         if(replaced&(first?1:2))continue
@@ -486,11 +522,15 @@ class Sward extends T.LOD{
         const mown=lawn&&!duff
         // The last pass misses a few long leaves beside the kerb.
         // A lateral lean catches light across shortened blade ends.
-        const edgeHeight=rim<1?Math.min(1,rim*(pos<0?2.17:1.537))*(.881+.294*shape):1
-        const ageFactor=mown?(.918+.283*trim+.068*growth)*edgeHeight:1
+        const edgeHeight=1+(.277*shape-.053)*(1-rim)
+        const ageFactor=mown?(.976+.331*trim+.111*growth)*edgeHeight:1
         const lean=mown?(.119*growth-.084*trim)*rim:0
         matrix[t+4]=lean
-        matrix[t+5]=(.688+.597*shape+.191*growth)*height*ageFactor
+        const rise=(.688+.597*shape+.191*growth)*height*ageFactor
+        // Keep blades upright in the narrow strip instead of shrinking
+        // them proportionally in all three axes. The height limit leaves
+        // space for the widest tip at maximum grassWind deflection.
+        matrix[t+5]=mown?Math.min(rise,(2.77+.53*shape)*rim):rise
         matrix[t+6]=lean*.754
         matrix[t+8]=s
         matrix[t+9]=sx*s+sz*c

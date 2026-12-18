@@ -321,6 +321,9 @@ function sapwood(limbs,tips,clusters){
       const dy=Math.abs(base.y-p.y)
       const lift=Math.abs(rise(base.y)-rise(p.y))
       if(length+Math.max(0,lift-dy)>.697)m.reach=tips[index].reach
+      // On the shorter leaders, continue the taper straight through
+      // the leafy node. The tip and the new growth are collinear.
+      else m.end=tips[index].reach
     }else{
       let total=0
       for(let k=path.length-1;k>0;k--){

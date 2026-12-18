@@ -490,6 +490,7 @@ struct Scene {
     solarAxis: vec3f,
     fineGrid: vec4f,
     wideGrid: vec4f,
+    focusPatch: vec3f,
 }
 `
 

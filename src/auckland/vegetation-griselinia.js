@@ -5,59 +5,79 @@
 // https://www.nzpcn.org.nz/flora/species/griselinia-littoralis/
 // https://aucklandbotanicgardens.co.nz/plants-for-auckland/plants/griselinia-littoralis/
 import {jitterSeed} from './world.js'
-import {vec,up,tau,polar,tint,cross,axisFor,move,limb,between} from './vegetation-geometry.js'
+import {up,tau,polar,tint,cross,axisFor,move,limb,between} from './vegetation-geometry.js'
 
 const turn=2.39996323
-const edge=[[0,0],[.324,-.411],[.71,-.494],[.922,-.279],[1,.032],
-  [.861,.401],[.562,.493],[.231,.377]]
+
+// The two halves of an expanding leaf are offset along the stalk. An
+// oblique cut at the base and a slight twist keep the midrib attached
+// while the margins cup away independently. Most of the dark interior
+// leaves are visible from below when walking beside a tall garden wall.
+const innerMargin=[[.267,.437],[.727,.478]]
+const outerMargin=[[.191,.351],[.546,.499],[.851,.366]]
 
 function leaf(g,root,dir,length,width,tone,roll,level,outer){
   const right=axisFor(dir,roll),normal=cross(right,dir)
   if(normal.y<0){normal.negate();right.negate()}
+  if(level)return distant(g,root,dir,length,width,tone,right,normal)
+  const lean=.124*roll
+  const fall=(.194+.086*roll)*length
+  const crown=width*(.423-.163*roll)
+  const k=g.vertex(root,normal,tone,.5,0,.667)
+  let j=k
+  for(const [t,r] of outer?outerMargin:innerMargin){
+    for(const side of [-1,1]){
+      const f=t+side*lean*(.694-.475*t)
+      const x=side*r+lean*f*(1-f)
+      const p=move(root,dir,f*length).addScaledVector(right,x*width)
+      p.y-=fall*f*f
+      p.addScaledVector(normal,crown*(.821*f*(1-f)-.476*x*x)+lean*width*x*(2*f-1))
+      const v=(2*fall*f*normal.y-.821*crown*(1-2*f))/length
+      const n=move(normal,dir,v).addScaledVector(right,x*.713-lean*(2*f-1)).normalize()
+      g.vertex(p,n,tone,.5+x*.916,f,.762+.245*f-.094*x)
+    }
+    if(j===k)g.i.push(k,k+2,k+1)
+    else g.i.push(j-1,j,j+2,j-1,j+2,j+1)
+    j+=2
+  }
+  const tip=move(root,dir,length)
+  tip.y-=fall
+  const n=move(normal,dir,(2*fall*normal.y+.821*crown)/length).addScaledVector(right,-lean).normalize()
+  g.i.push(j-1,j,g.vertex(tip,n,tone,.5,1,1.03))
+}
+
+// The same stalks carry fewer, broader leaves in a long view. Keep
+// their bent two-face section distinct from the near silhouettes.
+function distant(g,root,dir,length,width,tone,right,normal){
   const droop=.259*length
   const mid=move(root,dir,.56*length)
   mid.y-=droop*.221
   const n=move(normal,dir,.311).normalize()
-  if(level||!outer){
-    // Interior leaves are deep in the shadow of other sprays. Their
-    // two surfaces still face different directions in a long view.
-    const far=move(root,dir,length)
-    far.y-=droop
-    const k=g.vertex(root,normal,tone,.5,0,.672)
-    for(const sign of [-1,1]){
-      const p=move(mid,right,sign*width*.603)
-      g.vertex(p,move(n,right,sign*.419).normalize(),tone,.5+.5*sign,.56,.849)
-    }
-    g.vertex(far,move(n,dir,.269).normalize(),tone,.5,1,1.017)
-    g.i.push(k,k+2,k+1,k+1,k+2,k+3)
-    return
+  const far=move(root,dir,length)
+  far.y-=droop
+  const k=g.vertex(root,normal,tone,.5,0,.672)
+  for(const sign of [-1,1]){
+    const p=move(mid,right,sign*width*.603)
+    g.vertex(p,move(n,right,sign*.419).normalize(),tone,.5+.5*sign,.56,.849)
   }
-  const centre=g.vertex(mid,n,tone,.5,.56,1.07)
-  for(let i=0;i<8;i++){
-    const [f,t]=edge[i]
-    const p=move(root,dir,length*f).addScaledVector(right,width*t)
-    p.y-=droop*f*f
-    p.addScaledVector(normal,-.225*width*Math.abs(t))
-    const light=move(normal,dir,.479*f).addScaledVector(right,.623*t).normalize()
-    g.vertex(p,light,tone,.5+t,f,.687+.339*f-.068*t)
-    g.i.push(centre,centre+(i+1)%8+1,centre+i+1)
-  }
+  g.vertex(far,move(n,dir,.269).normalize(),tone,.5,1,1.017)
+  g.i.push(k,k+2,k+1,k+1,k+2,k+3)
 }
 
 function twig(g,start,end,level,key,light){
   const rnd=jitterSeed(key)
   const axis=end.clone().sub(start).normalize()
-  if(!level)limb(g,[start,end],[.036,.016],3,tint(0x9c8d3d,light*.82))
   const count=[9,5,3][level],angle=rnd(0,tau)
   for(let i=0;i<count;i++){
-    const t=(i+.703)/count,outer=t>.596,fresh=t>.807
+    const offset=level?0:.149*Math.sin(key+2.924*i)
+    const t=(i+.703+offset)/count,outer=t>.596,fresh=t>.807
     const seat=between(start,end,t)
     const fan=axisFor(axis,angle+turn*i+rnd(-.217,.141))
     const dir=move(fan,axis,.274+.796*t).addScaledVector(up,fresh?.521:.131).normalize()
-    const lightness=light*rnd(.748,1.393)*(.631+.369*t)
+    const lightness=light*rnd(.748,1.393)*(.631+.369*t)*(fresh?.895:1)
     const color=tint(fresh?0x80a34a:outer?0x527832:0x39532c,lightness)
     const span=rnd(.504,.826)*(fresh?.826:1)*[1,1.489,2.42][level]
-    const length=!level&&!outer?span*1.508:span
+    const length=!level&&!outer?span*1.379:span
     const width=length*rnd(.494,.641)*[1,1.35,1.431][level]
     const roll=rnd(-1.081,1.081)
     leaf(g,seat,dir,length,width,color,roll,level,outer)
@@ -90,12 +110,15 @@ export function griselinia(g,level){
     const radius=x*(.98+.049*Math.sin(3*a+1.581))*rnd(.928,1.08)
     const tip=polar(a,radius,y)
     const knee=between(root,tip,.584).add(polar(a+.316,.263,-.631))
-    if(!level)limb(g,[root,knee,tip],[.067,.046,.021],3,twigTone)
+    // A single continuous leader supports both its own blades and
+    // the offshoot. No second shaft inside the upper internode.
+    if(!level)limb(g,[root,knee,tip],[.067,.044,.008],3,twigTone,{wood:true})
     const light=(.617+.464*v)*rnd(.883,1.17)
     twig(g,knee,tip,level,seed+314,light)
     const d=rnd(.418,.731)
     const joint=between(knee,tip,d)
     const spur=move(joint,polar(a+1.927*(i%2?1:-1),rnd(.511,.912),rnd(.427,1.127)))
+    if(!level)limb(g,[joint,spur],[.029,.008],3,tint(0x9c8d3d,light*.731),{wood:true})
     if(level!==2)twig(g,joint,spur,level,seed+7358,light*.889)
   }
 }

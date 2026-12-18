@@ -276,6 +276,8 @@ export const plantGrassFrag=`
 @group(1) @binding(41) var worldSunSampler: sampler_comparison;
 @group(1) @binding(42) var cityLightMap: texture_3d<f32>;
 @group(1) @binding(43) var cityLightSampler: sampler;
+@group(1) @binding(44) var rootMaskMap: texture_2d<f32>;
+@group(1) @binding(45) var rootMaskSampler: sampler;
 `
 
 export const winterGlassFrag=`

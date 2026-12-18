@@ -74,10 +74,14 @@ export function vaultedCrown(id){
   const buds=template(id),rand=jitterSeed(32101+1307*id)
   const cfg={trunk:rand(.236,.272),atlas:0,vault:true}
   const limbs=[],clusters=[],shoots=[],attachments=[]
+  const bearers=new Map()
   const jitter=(s,y=s)=>vec(rand(-s,s),rand(-y,y),rand(-s,s))
   const wood=(path,r,rank,root=false)=>{
     const tone=rand(.847,1.143)*(rank===3?.718:.957)
-    limbs.push({path,r,rank,root,phase:rand(0,tau),c:tint(0xf8efdf,tone)})
+    const m={path,r,rank,root,phase:rand(0,tau),c:tint(0xf8efdf,tone)}
+    limbs.push(m)
+    if(rank>=2&&path.length>2)bearers.set(path.at(-1),m)
+    return m
   }
   const d=cfg.trunk
   const root=vec(rand(-.151,.106),rand(1.221,1.526),rand(-.204,-.054))
@@ -94,8 +98,10 @@ export function vaultedCrown(id){
 
   function crownTip(bud,source,scale=1){
     const {p,sky}=bud
+    const parent=bearers.get(p)
     const direction=p.clone().sub(source).normalize()
     const group=[],phase=rand(0,tau)
+    let twig
     const layers=clamp(Math.round(bud.n*.623),3,6)
     const angle=rand(-.474,.547),sprout=scale*rand(.296,.417)
     const end=move(p,direction,.109)
@@ -113,9 +119,12 @@ export function vaultedCrown(id){
       const u=axisFor(v,angle+rand(-.773,.723))
       const r=rand(.757,1.187)*sprout*(side?.923:1)
       const bias=rand(.797,1.303)*(.688+sky*1.184)
-      // Preserve the tiny woody attachment where a gap would otherwise
-      // separate this sprig from its parent branch.
-      if(j===0)wood([p,end],[.0061,.0023],3)
+      // The leaves begin a short distance away from the parent. Keep
+      // the bearing branch of each shoot, including the lower pair
+      // sprouting behind the terminal bud on a curved internode.
+      if(j===0)parent.foliated=twig=wood([p,end],[.0061,.0023],3)
+      if(side)(parent.laterals??=[]).push({source,t:j===1?.419:.789,o})
+      else (twig.spurs??=[]).push(o)
       const shot={o,u,v,r,bias,detail:j%2===0}
       shoots.push(shot)
       group.push(shot)
@@ -210,6 +219,29 @@ export function vaultedCrown(id){
     if(weight<.001)continue
     arm.width=d*clamp((weight+.021)**.469*rand(.838,1.164),arm.axis?.299:.238,.551)
     grow(arm.start,arm.buds,d,0,arm.heading,arm)
+  }
+
+  // A long woody internode cannot taper to zero and then carry a
+  // thicker bud. Work back from the surveyed tips, keeping both
+  // branches of a fork narrower than the wood where they emerge.
+  const shoulders=new Map()
+  for(let i=limbs.length-1;i>=0;i--){
+    const {path,rank,r,terminal,foliated}=limbs[i]
+    if(rank!==3||path.length!==3)continue
+    const [a,b,p]=path
+    if(terminal){
+      const radius=Math.max(r[0],.0056+Math.min(.0015,a.distanceTo(p)*.0018))
+      r[0]=radius
+      r[1]=.851*radius
+      r[2]=.729*radius
+      foliated.r[0]=r[2]
+      foliated.r[1]=.621*radius
+    }else{
+      r[2]=Math.max(r[2],shoulders.get(p)??0)
+      r[1]=Math.max(r[1],shoulders.get(b)??0,r[2]*1.029)
+      r[0]=Math.max(r[0],r[1]*1.046)
+    }
+    shoulders.set(a,Math.max(shoulders.get(a)??0,r[0]))
   }
 
   // Tapered forks carry small lateral kinks and occasional leafy water
@@ -374,6 +406,7 @@ export function vaultedCrown(id){
   const lifted=new Set()
   for(const limb of limbs){
     if(limb.root)continue
+    if(limb.terminal&&limb.path.length===3)limb.foliated.internode=true
     // The weight at the original head is carried by many much
     // narrower, upright leaders beyond the first branching point.
     if(limb.rank<2){

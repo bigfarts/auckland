@@ -4,7 +4,7 @@ import * as T from '../../vendor/three/three.module.js'
 import {grownForks} from './vegetation-callus.js'
 import {streetStandard} from './vegetation-saplings.js'
 import {scaffoldTree,raiseCanopy,groupedCanopy} from './vegetation-ramification.js'
-import {winterTwigs,supportingBranches,coarseBranch,wire,taper,elbow} from './vegetation-twiglets.js'
+import {winterTwigs,supportingBranches,coarseBranch,wire,taper,elbow,sideShoots,leafJoint} from './vegetation-twiglets.js'
 import {vaultedCrown} from './vegetation-pollards.js'
 import {shootVolume} from './vegetation-transport.js'
 import {finishFor} from './vegetation-bark.js'
@@ -320,12 +320,19 @@ export function crown(form,level,cache,profile){
       continue
     }
     const path=m.path,radii=m.r
+    // The last three-point extensions and their internodes share
+    // continuous wood in winterTwigs below.
+    if(!level&&cfg.vault&&(m.internode||m.terminal&&path.length===3))continue
+    if(!level&&m.spurs){
+      leafJoint(bark,m)
+      continue
+    }
     // On evergreen shoots a second ring and a point retain both the
     // attachment and the taper beneath the terminal foliage. The main
     // limbs keep a rounded section and continuous bark coordinates.
     if(!level&&!deciduous&&path.length===3&&
        (m.terminal&&m.rank===3||cfg.araucaria&&m.rank===2)){
-      elbow(bark,path[0],path[1],path[2],radii[0]*(cfg.araucaria?1.294:1.146),m.c,m.reach)
+      elbow(bark,path[0],path[1],m.end??path[2],radii[0]*(cfg.araucaria?1.294:1.146),m.c,m.reach)
       continue
     }
     const thin=!deciduous&&m.rank===2&&radii[0]<.029
@@ -333,12 +340,18 @@ export function crown(form,level,cache,profile){
     // Preserve both bearing points when rounding a longer dormant shoot.
     // A tapered triangular section is enough on the finer last extension.
     const curved=!level&&deciduous&&m.rank===3&&path.length===3&&rounded(path)
+    if(!level&&cfg.vault&&m.foliated&&m.rank===3&&path.length===3&&!curved&&radii[0]<=.012){
+      elbow(bark,path[0],path[1],path[2],radii[0],m.c)
+      if(m.laterals)sideShoots(bark,m,path)
+      continue
+    }
     const short=thin&&path.length===3&&path[0].distanceToSquared(path[2])<.148
     const steps=level===0?[3,3,short?1:2,curved?2:1][m.rank]:1
     const wood=!level&&m.rank<3&&radii[0]>.018&&!m.scar
     const first=bark.count,stem=m.rank===1?leader:null
     const closed=(cfg.vault||model.tips)&&m.rank<3&&!m.root&&!m.scar
     const points=limb(bark,path,radii,sides,m.c,{root:m.root,phase:m.phase,steps,wood,stem,closed})
+    if(!level&&m.laterals)sideShoots(bark,m,points)
     if(wood&&m.rank===0&&m.root)leader={points,first,sides}
     if(m.scar)tornEnd(bark,points,radii.at(-1),sides,m.phase,level)
     if(rings&&curved&&m.terminal)rings.set(path.at(-1),points.at(-2))

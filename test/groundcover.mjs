@@ -82,6 +82,7 @@ function sward(q,mode='urban',step=1,edge=null,groundGrid=false){
     const rim=mode==='pond'?Math.max(0,Math.min(1,(x-9)/32)):0
     const trail=edge?edge(x,z)<0:mode==='mixed'&&Math.abs(x-.2*z-24)<1
     mask[i*4+1]=trail?237:mode==='pasture'?47:Math.round(32-21*rim)
+    if(mode==='antialias')mask[i*4+1]=32+Math.round(205*Math.min(1,Math.max(0,.5-edge(x,z)*ppm)))
     mask[i*4+2]=mode==='pasture'?11:mode==='forest'?68:Math.round(207*rim)
     mask[i*4+3]=255
   }
@@ -215,6 +216,35 @@ for(const grid of [true,false])for(const q of [1,2])for(const angle of [0,.391,M
 }
 assert(white>0,'lost daisy rosettes')
 console.log(checks,'vertices at pavement edges,',edges,'close clumps and',white,'rosettes')
+
+// A partially covered path can have the same green value as gravel.
+// Check maximum wind clearance here too, and demand actual upright tips
+// close to the pavement instead of just counting suppressed roots.
+let tufts=0
+for(const q of [1,2]){
+  const path=(x,z)=>Math.abs(.96*(x-30)+.28*(z-30)+.171)-.89
+  const {s,view}=sward(q,'antialias',1,path,true)
+  view(30,30,false)
+  assert(!s.grit?.visible,'gravel inferred from footpath antialiasing')
+  const tuft=s.grass,p=tuft.geometry.attributes.position.array,d=tuft.instanceMatrix.array
+  let near=0
+  for(let i=0;i<tuft.count*16;i+=16){
+    const x=d[i+12],z=d[i+14]
+    if(path(x,z)>.29)continue
+    let upright=false
+    for(let j=0;j<p.length;j+=3){
+      const a=p[j],b=p[j+1],c=p[j+2]
+      const X=x+a*d[i]+b*d[i+4]+c*d[i+8],Z=z+a*d[i+2]+b*d[i+6]+c*d[i+10]
+      const gap=path(X,Z),rise=b*d[i+5]
+      assert(gap>Math.max(.0073,.741*rise)-.0001,'blade over antialiased paving')
+      if(gap<.114&&rise>.018)upright=true
+    }
+    if(upright&&Math.abs(z-30)<2.1)near++
+  }
+  assert(near>24,'sparse clipped edge at walking distance')
+  tufts+=near
+}
+console.log(tufts,'upright tufts on antialiased path')
 
 const {world,area}=district()
 const x=-212,z=-68

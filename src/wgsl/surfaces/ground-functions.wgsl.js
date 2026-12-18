@@ -797,13 +797,13 @@ fn shortLeaves(st: vec2f, eye: vec2f, scale: f32, height: f32, dx: vec2f, dy: ve
     let dh = vec2f(dpdx(height), dpdy(height));
     let det = dx.x * dy.y - dx.y * dy.x;
     var rise = vec2f(dy.y * dh.x - dx.y * dh.y, dx.x * dh.y - dy.x * dh.x);
-    rise *= 0.027f * sign(det) / max(0.0000003f, abs(det));
-    landSlope -= rise * close * inverseSqrt(1f + 3.7f * dot(rise, rise));
+    rise *= 0.019f * sign(det) / max(0.0000003f, abs(det));
+    landSlope -= rise * close * inverseSqrt(1f + 5.2f * dot(rise, rise));
     let nearGrass = 1f - smoothstep(0.005f, 0.023f, scale);
     if (nearGrass > 0.001f) {
         let density = f32(vec2i(textureDimensions(normalLayersMap, 0i)).x);
         let footprint = sqrt(abs(px.x * py.y - px.y * py.x));
-        let lod = max(0f, log2(max(0.001f, density * footprint)) - 0.31f);
+        let lod = max(0f, log2(max(0.001f, density * footprint)));
         let ray = eye * 0.006666667f * nearGrass * inverseSqrt(1f + 0.014f * dot(eye, eye));
         let base = adjustedSt_3 - ray * 0.41f;
         var top = 1f;
@@ -834,8 +834,11 @@ fn shortLeaves(st: vec2f, eye: vec2f, scale: f32, height: f32, dx: vec2f, dy: ve
     let st_3_copyValue2 = vec3f(adjustedSt_3, 4f);
     let chlorophyll = textureSampleGrad(normalLayersMap, normalLayersSampler, vec2f(st_3_copyValue2.xy),
         i32(st_3_copyValue2.z), px, py).w;
-    var fibre = clamp(1f + 2.23f * (ambient - 0.611f) + 1.83f * (chlorophyll - 0.517f), 0.281f, 1.727f);
-    fibre *= clamp(1f + (height - 0.258f) * 1.14f, 0.731f, 1.226f);
+    // The same short blades appear in all three channels of the scan.
+    // Centre them on the image means and combine their relief once,
+    // without multiplying bright crests and occluded gaps together.
+    let stalk = vec3f(ambient, chlorophyll, height) - vec3f(0.611f, 0.517f, 0.258f);
+    let fibre = clamp(1f + dot(stalk, vec3f(1.57f, 1.35f, 0.46f)), 0.431f, 1.678f);
     let crest = smoothstep(0.63f, 0.927f, ambient);
     return mix(vec3f(0.939f, 0.962f, 1.008f), vec3f(1.128f, 1.089f, 0.972f), vec3(crest)) * fibre;
 }
@@ -1011,16 +1014,19 @@ fn cutEdge(ids: ptr<function, vec3f>, p: vec2f, st: vec2f, eye: vec2f, range: f3
     }
     let close = 1f - smoothstep(7.5f, 14f, range);
     let clump = flecks(p * 14.811f);
-    let whiskers = flecks(p * 78.9f) - 0.5f;
-    let tufts = clamp(0.12f + clump * 0.742f + whiskers * 0.82f, 0.06f, 1f);
     let dir = normalize(around.yw - around.xz + vec2f(0.000001f));
-    let lifted = (0.016f + 0.028f * tufts) * close;
-    let sampleAt = st + (eye * lifted + dir * (0.016f - 0.038f * tufts)) * scene.focusPatch.z;
+    // Short, narrow shoots point across the edge. Keep the fibres in
+    // survey space as the camera moves and fade them before the tuft.
+    let tip = mix(flecks(p * vec2f(121f, 11f)), flecks(p * vec2f(11f, 121f)), dir.x * dir.x);
+    let whiskers = (tip - 0.5f) * (1f - smoothstep(3.5f, 8f, range));
+    let tufts = clamp(0.12f + clump * 0.742f + whiskers, 0.06f, 1f);
+    let lifted = (0.013f + 0.039f * tufts) * close;
+    let sampleAt = st + (eye * lifted + dir * (0.009f - 0.046f * tufts)) * scene.focusPatch.z;
     let lip = textureSampleLevel(finePaintMap, finePaintSampler, sampleAt, 0f).y;
     let edge = 0.43f - 0.274f * tufts;
     let live = min((*ids)[1u], lip + edge * 0.346f);
     let contact = smoothstep(0.179f, 0.48f, avg.y) * (1f - smoothstep(0.565f, 0.839f, avg.y));
-    lipShade = close * contact * (0.193f + 0.313f * (1f - tufts));
+    lipShade = close * contact * (0.127f + 0.354f * (1f - tufts));
     if (live < mix(0.165f, 0.473f, close)) {
         (*ids) = vec3f(0f, 0.12549f, 0f);
     } else {

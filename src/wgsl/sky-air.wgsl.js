@@ -242,7 +242,11 @@ fn daylightBalance(angle: f32, cosine: f32) -> vec3f {
   let upper = smoothstep(0.266, 0.712, angle);
   let daylight = mix(vec3f(0.778, 0.626, 0.808), vec3f(0.903, 0.862, 0.942), upper);
   balance *= mix(vec3f(1.0), daylight, clearBand);
-  return mix(vec3f(1.0), balance, day);
+  // Light from broken cloud scatters into the gaps. Ease the
+  // clear-day colour adjustment toward the integrated air column
+  // there, leaving cloudless blue, the solar halo and horizon intact.
+  let bounce = 0.087*clearBand*day*smoothstep(0.066, 0.537, scene.cloudCover);
+  return mix(vec3f(1.0), balance, day*(1.0-bounce));
 }
 
 fn twilight(radiance: vec3f, d: vec3f, angle: f32, cosine: f32, horizon: f32) -> vec3f {

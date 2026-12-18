@@ -399,6 +399,11 @@ ${Shading.distanceFade}
         let stripM = min(min(beamM.x, beamM.y), min(shadowX, shadowY));
         beam2 = smoothstep(0.011f - pix, 0.043f + pix, stripM) * sunlit * smoothstep(0.001f, 0.19f, NdotL);
     }
+    // Eaves and neighbouring trees affect the sky available to the room.
+    // Remove the pane tint from the irradiance already in the light grid.
+    let luma = vec3f(0.26f, 0.663f, 0.077f);
+    let indirect = dot(reflectedLight.indirectDiffuse, luma) / max(0.039f, dot(fragmentIn.vColor.xyz, luma));
+    let diffuseDay = smoothstep(0.033f, 0.376f, indirect);
     let fine = 1f - smoothstep(0.006f, 0.054f, pix);
     let phase = (48f + 16f * seed) * opening.x;
     var translucency = 0.923f;
@@ -426,12 +431,17 @@ ${Shading.distanceFade}
             coverage, soft);
         let blind = smoothstep(edge - pix, edge + pix, height);
         let foot = 1f - smoothstep(0.009f, 0.012f + pix, abs(height - edge));
-        fabric = max(foot, blind * slat);
         fold = mix(0.512f + 0.483f * rho, 0.753f, soft);
         linen = mix(vec3f(0.131f, 0.115f, 0.091f), vec3f(0.204f, 0.209f, 0.201f), vec3(weave));
-        let lift = 1f - smoothstep(0.002f, 0.005f + pix, abs(abs(cloth.x) - 0.322f) * opening.x);
-        fold = mix(fold, 0.588f, foot);
-        fold *= 1f - 0.254f * lift * fine;
+        // Ladder tape crosses the spaces between the slats. Its projected
+        // width remains subpixel on the other side of a broad street.
+        let halfTape = 0.004f + 0.009f * weave;
+        let tapeFoot = max(0.001f, aa.x * opening.x);
+        let tapeGap = abs(abs(cloth.x) - 0.322f) * opening.x;
+        let tape = clamp((0.5f * tapeFoot + halfTape - tapeGap) / tapeFoot, 0f,
+            min(1f, 2f * halfTape / tapeFoot));
+        fabric = max(foot, blind * mix(slat, 1f, tape));
+        fold = mix(fold, 0.588f, foot) * (1f - 0.462f * tape);
         translucency = 0.872f;
     } else {
         if (vertical) {
@@ -492,21 +502,42 @@ ${Shading.distanceFade}
                     let wave2 = sin(seam2 + 1.12f * fall + 0.586f * sin(seam2 * 0.742f + weave));
                     let hem3 = 1f - smoothstep(0.016f, 0.018f + pix, abs((pulled - centreM) * opening.x
                             - 0.017f));
-                    fold = 0.807f + 0.074f * fall + fine * (0.229f * wave2 - 0.118f * wave2 * wave2)
+                    // The larger gathers survive well beyond individual pleats. Filter
+                    // each across its width so a long vertical fold stays stable.
+                    let pleats = 1f - smoothstep(0.046f, 0.113f, aa.x * opening.x);
+                    fold = 0.783f + 0.163f * pleats * fall + fine * (0.223f * wave2 - 0.117f * wave2 * wave2)
                         - 0.16f * hem3;
                     fabric = smoothstep(centreM - aa.x, centreM + aa.x, pulled);
                     if (dye < 0.627f) {
                         let sheer = st.x + ray.x * 0.062f / opening.x;
-                        scrim = 0.311f + 0.133f * fine * sin(sheer * 121.37f * opening.x);
+                        let gathers = sheer * opening.x * (24.7f + 6.3f * seed) + 1.14f * fall;
+                        let thread = 1f - smoothstep(0.009f, 0.026f, aa.x * opening.x);
+                        scrim = 0.236f + 0.099f * pleats * sin(gathers)
+                            + 0.064f * thread * sin(sheer * 121.37f * opening.x);
                     }
                 }
             }
         }
     }
-    let clothLight = linen * fold * (0.492f + 0.158f * sunlit + 0.684f * beam2);
-    let roomDetail = 1f - smoothstep(0.021f, 0.065f, pix);
+    // A recessed blind sees less of the sky at the head and the returns.
+    // Project this softness on the fabric, separately from direct sun.
+    let gap = (vec2f(0.5f) - abs(cloth)) * opening;
+    let jamb = smoothstep(-0.018f, 2.47f * depthC + pix, min(gap.x, gap.y));
+    let head = smoothstep(0.006f, 3.17f * depthC + pix, (0.5f - cloth.y) * opening.y);
+    let aperture = 0.429f + 0.304f * jamb + 0.267f * head;
+    let spill = (0.286f + 0.268f * diffuseDay + 0.128f * sunlit) * aperture;
+    let clothLight = linen * fold * (spill + 0.697f * beam2);
+
+    // The shelf and furniture atlas is already mip filtered. Keep its
+    // broad shapes at street scale without extending the sample radius.
+    let roomDetail = 1f - smoothstep(0.046f, 0.065f, pix);
+    let areaM = opening.x * opening.y;
+    let fromWindow = hit - origin;
+    let skyAngle = areaM / (areaM + back * back + dot(fromWindow, fromWindow));
+    let roomDay = (0.872f + 0.304f * diffuseDay) * (0.871f + 0.347f * smoothstep(0.024f, 0.413f, skyAngle));
+    colour *= roomDay;
     var furnishing = vec3f(1f);
-    let roomDetailValue = roomDetail > 0.001f && !obscureM;
+    let roomDetailValue = roomDetail > 0.006f && !obscureM;
     var condition4 = roomDetailValue;
     if (roomDetailValue) {
         condition4 = fabric < 1f || scene.nightLevel > 0.002f;
@@ -559,8 +590,8 @@ ${Shading.distanceFade}
             }
             let edgeM = 1f - smoothstep(2.43f, 2.565f, abs(fitM.x));
             let blendM = roomDetail * rearM * edgeM;
-            let wallsM = (vec3f(0.0037f) + albedoM * 0.068f) * (1f - 0.249f * side) * paintLight;
-            colour = mix(colour, wallsM, vec3(blendM));
+            let wallsM = (vec3f(0.0021f) + albedoM * 0.081f) * (1f - 0.249f * side) * paintLight;
+            colour = mix(colour, wallsM * roomDay, vec3(blendM));
             furnishing = mix(furnishing, vec3f(0.088f) + albedoM * 1.267f, vec3(blendM));
         }
         let frontD = 1.118f + 0.888f * dye;
@@ -573,7 +604,9 @@ ${Shading.distanceFade}
             let maskM = roomDetail * overlap * piece.w;
             let fabricTone = mix(vec3f(0.711f, 0.939f, 1.081f), vec3f(1.131f, 0.821f, 0.602f), vec3(seed));
             let frontFinish = piece.xyz * fabricTone + vec3f(0.017f);
-            colour = mix(colour, frontFinish * (0.083f + 0.029f * weave), vec3(maskM));
+            // The front layer receives more window light than the rear wall.
+            let frontDay = (0.092f + 0.028f * weave) * (0.921f + 0.429f * diffuseDay);
+            colour = mix(colour, frontFinish * frontDay, vec3(maskM));
             furnishing = mix(furnishing, frontFinish * 1.147f, vec3(maskM));
         }
     }
@@ -596,7 +629,7 @@ ${Shading.distanceFade}
         light = coverM * (0.56f + 0.674f * (1f - smoothstep(-0.101f, -0.022f, lampM.y)));
     }
     colour = mix(colour, clothLight, vec3(fabric));
-    colour = mix(colour, vec3f(0.127f, 0.124f, 0.118f) * (0.764f + 0.566f * beam2), vec3(scrim));
+    colour = mix(colour, vec3f(0.127f, 0.124f, 0.118f) * (1.28f * spill + 0.516f * beam2), vec3(scrim));
     var roomView = 1f;
     if (measured && !obscureM) {
         let atLining = st * opening + ray * min(0.098f, depthC - 0.008f);
@@ -614,8 +647,12 @@ ${Shading.distanceFade}
         colour = mix(liningM, colour * occlusion, vec3(roomView));
     }
     let paneX = fract(fragmentIn.casement.x * baysM - offsetM) - 0.5f;
+    // A small bow in each pane breaks up the reflection at real transoms
+    // and posts. A millimetre of deflection across a metre spans a few mrad.
+    let paneY = st.y + select(0f, 0.5f * (step(fragmentIn.casement.y, railM) - railM), railM > 0f);
+    let bow = select(0.0074f, 0.0047f, metalM) + 0.0043f * seed;
     var reflection = reflect(-toEye, outM);
-    reflection += (spanM * paneX + upM * (st.y + 0.329f * paneX)) * select(0.0038f, 0.0016f, metalM);
+    reflection += (spanM * paneX + upM * (paneY + 0.219f * paneX)) * bow;
     var gloss2 = 0.00258f + 0.00247f * seed;
     var patterned = 1f;
     if (obscureM) {
@@ -647,7 +684,10 @@ ${Shading.distanceFade}
     glow = mix(glow, vec3(energyM), vec3((0.293f + 0.217f * weave) * openM));
     var coat = paneReflectance(facing, layers);
     let glazing = mix(vec3f(0.817f, 0.953f, 0.967f), vec3f(1f, 0.992f, 0.941f), vec3(dye));
-    outgoingLight = (outgoingLight * 0.105f + colour) * (1f - coat) + glazing * glow * coat;
+    // A clear dielectric has very little diffuse scatter. Keep the stronger
+    // diffuse veil on privacy glass and the full angular Fresnel return.
+    let scatter = select(0.027f, 0.105f, obscureM);
+    outgoingLight = (outgoingLight * scatter + colour) * (1f - coat) + glazing * glow * coat;
     let litPane = smoothstep(0.002f, 0.184f, sunlit) * smoothstep(0.001f, 0.153f, NdotL);
     outgoingLight += sunnyPane(reflection, facing, 0.124f, litPane) * 0.684f;
     if (openSash) {
@@ -1642,7 +1682,10 @@ ${Shading.distanceFade}
         var pitch2 = select(vec2f(0.464f, 0.318f), vec2f(0.438f, 0.343f), vec2(house));
         var ray = travel * pitch2;
         var back = 1f;
-        let inset = abs(fragmentIn.shopEntry.x);
+        // Side elevations reuse shopEntry.x for siding courses. Only
+        // shopfronts encode a recess in metres. Subtracting a course
+        // number here can place the ray origin beyond the back wall.
+        let inset = select(0f, abs(fragmentIn.shopEntry.x), retail);
         let realFront = fragmentIn.shopEntry.y > 63f;
         let entrance = fragmentIn.shopEntry.y - select(0f, 64f, realFront);
         if (retail) {

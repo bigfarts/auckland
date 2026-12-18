@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import * as T from '../vendor/three/three.module.js'
 import {toVilla,home} from '../src/auckland/archive.js'
 import {lawnMesh,lawnMaterial} from '../src/auckland/vegetation-lawn.js'
+import {detailSurface} from '../src/auckland/ground.js'
 import {cutPigment} from '../src/wgsl/surfaces/ground-functions.wgsl.js'
 
 const size=60,pad=3,n=size+1,width=(size+2*pad)*8
@@ -19,11 +20,23 @@ for(const plantQuality of [1,2]){
   const season={value:46}
   const mat={plantQuality,plantEye,weather:{canopyDay:season},lawn:{map:new T.Texture()}}
   lawnMaterial(mat)
+  const publish=detailSurface(mat)
   const s={uniforms:{}}
   mat.plantGrass.onBeforeCompile(s)
   assert.equal(s.uniforms.turfDay,season)
   assert.equal(s.uniforms.lawnColour.value,mat.lawn.map)
-  for(const {vertex} of finishSources('Auckland verge grass'))assert(vertex.includes(cutPigment))
+  // The mask is still empty when the material is first used. A later
+  // district upload must move the contact pass without recompiling it.
+  assert.equal(s.uniforms.rootMask,mat.roadFootprint.finePaint)
+  assert.equal(s.uniforms.focusPatch,mat.roadFootprint.focusPatch)
+  assert.equal(s.uniforms.focusPatch.value.z,0)
+  publish({...chunk,pad,width,mask})
+  assert.equal(s.uniforms.rootMask.value.image.data,mask)
+  assert.equal(s.uniforms.focusPatch.value.z,1/(size+2*pad))
+  for(const {vertex,fragment} of finishSources('Auckland verge grass')){
+    assert(vertex.includes(cutPigment))
+    assert.match(fragment,/textureSampleLevel\(rootMaskMap, rootMaskSampler,/)
+  }
   const ground=finishSources('Auckland roads').filter(p=>p.fragment.includes('cutPigment('))
   assert(ground.length&&ground.every(p=>p.fragment.includes(cutPigment)))
 
