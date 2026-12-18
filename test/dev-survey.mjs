@@ -23,7 +23,7 @@ async function request(path,headers={},method='GET'){
   await done
   return {...reply,body:Buffer.concat(chunks)}
 }
-for(const name of ['guide','sheets/0_0','earth/-1_-1','ortho/0_0','detail/-1_2']){
+for(const name of ['guide','footways/0_-1','sheets/0_0','earth/-1_-1','ortho/0_0','detail/-1_2']){
   const script=await readFile(new URL('../Auckland-data/'+name+'.js',import.meta.url))
   const expected=Buffer.from(script.toString('ascii').split('"')[3],'base64')
   const bin=name+'.bin'

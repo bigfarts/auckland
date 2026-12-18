@@ -219,7 +219,40 @@ function rounded(path){
   return f*span-projected*projected>span*.003281
 }
 
-export function crown(form,level,cache){
+// Reject a translation if any part of the sprig leaves the original
+// clearance envelope. Most points fit its inscribed circle, so only
+// the rim needs all 16 directional tests. See vegetation-profiles.mjs.
+const directions=Float64Array.from({length:20},(_,i)=>Math.sin(i*Math.PI/8))
+function sprayBounds(encoded){
+  const data=atob(encoded),inner=new Float64Array(24)
+  for(let j=0;j<24;j++){
+    let r=255
+    for(let i=0;i<16;i++)r=Math.min(r,data.charCodeAt(j*16+i))
+    inner[j]=r*r
+  }
+  return {data,inner}
+}
+
+function seatSpray(p,first,floor,v,slide,shape,extent){
+  const dx=v.x*slide,dy=v.y*slide,dz=v.z*slide
+  for(let k=first;k<p.length;k+=3){
+    const x=(p[k]+dx)*extent,y=p[k+1]+dy,z=(p[k+2]+dz)*extent
+    if(y<floor)return
+    const row=Math.min(23,Math.floor(y*2))
+    if(x*x+z*z<=shape.inner[row])continue
+    for(let i=0;i<16;i++){
+      const d=x*directions[i+4]+z*directions[i]
+      if(d>=shape.data.charCodeAt(row*16+i)+.5)return
+    }
+  }
+  for(let k=first;k<p.length;k+=3){
+    p[k]+=dx
+    p[k+1]+=dy
+    p[k+2]+=dz
+  }
+}
+
+export function crown(form,level,cache,profile){
   if(!cache.has(form))cache.set(form,tree(form))
   const model=cache.get(form)
   const {limbs,cfg}=model
@@ -274,6 +307,10 @@ export function crown(form,level,cache){
     if(rings&&curved&&m.terminal)rings.set(path.at(-1),points.at(-2))
   }
   if(!level&&deciduous)winterTwigs(bark,model,level,rings)
+  // Only the walking meshes need this fit. Keep the source geometry
+  // used for clearance profiles and optical sampling independent.
+  const shape=level&&model.tips&&profile?sprayBounds(profile):null
+  const extent=(level===1?.941:.836)*32
   const fraction=cfg.conifer?.593:model.tips?.298:cfg.pine?.333:.422
   for(let j=0;j<clusters.length;j++){
     const cluster=clusters[j]
@@ -291,6 +328,14 @@ export function crown(form,level,cache){
       else if(level)spray(leaves,start,a.u,a.v,size*.983,size,colour,cfg.atlas,2-level)
       else spreadingTip(leaves,a,start,size,colour)
       clearWalk(leaves,startIndex,clear)
+      if(shape){
+        // Coalescing a cluster around the centre of each spray pushes
+        // the leader beyond the real branch. Pin its last leaves near
+        // the original tip, with a little more spread for merged buds.
+        // Shift the whole fold so its area, normals and UVs stay intact.
+        const slide=(a.r-size)*(i?.19:level===1?.45:.39)
+        seatSpray(leaves.p,startIndex,clear,a.v,slide,shape,extent)
+      }
       if(!level&&cfg.atlas<2){
         // Every vertex of the folded spray follows its own attachment.
         // The fourth component selects the same range as its 3D leaves.

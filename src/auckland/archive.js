@@ -11,6 +11,7 @@ import {pastureSheets} from './vegetation-maunga-sites.js'
 import {ledgeSheets} from './shore-ledge-index.js'
 import {decodeLedges} from './shore-ledges.js'
 import {reefSheets} from './shore-relation-index.js'
+import {footwayGroup,footwayPacket,gradeFootways} from './terrain-footways.js'
 import {nativeGrid,onSlope,elevations} from './contours.js'
 import {restoreWestTerrace} from './streetscape-west-road.js'
 import {ngaohoKerb} from './streetscape-ngaoho.js'
@@ -59,7 +60,7 @@ async function published(path){
       if(!data.startsWith(prefix)||!data.endsWith('");'))throw Error('Invalid Auckland data for '+path)
       return data.slice(prefix.length,-3)
     }catch(error){
-      if(attempt>=2)throw error
+      if(attempt>=2||path.startsWith('footways/'))throw error
     }finally{clearTimeout(timer)}
     await new Promise(done=>setTimeout(done,700*3**attempt+Math.random()*160))
   }
@@ -70,7 +71,7 @@ globalThis.loadAuckland=(id,data)=>{
   if(p&&key.split('/').at(-1)===id){p.cleanup();p.resolve(data)}
 }
 function request(path){
-  if(!/^(guide|names|skyline|texture|distant|vegetation-ridge|iron|docks|reefs|bridges|freeways|journeys|transport|rail|rail-light|ferries|services|numbers\/\d+|sheets\/-?\d+_-?\d+|(?:landform|hills|ortho|detail|outlook|roofs|grades|earth|pasture|parcels|ledges)\/-?\d+_-?\d+)$/.test(path))
+  if(!/^(guide|names|skyline|texture|distant|vegetation-ridge|iron|docks|reefs|bridges|freeways|journeys|transport|rail|rail-light|ferries|services|numbers\/\d+|sheets\/-?\d+_-?\d+|(?:footways|landform|hills|ortho|detail|outlook|roofs|grades|earth|pasture|parcels|ledges)\/-?\d+_-?\d+)$/.test(path))
     return Promise.reject(new Error('Invalid local sheet '+path))
   const id=path
   if(pending.has(id))return pending.get(id).promise
@@ -146,7 +147,7 @@ export async function readIndex(id){
 const roofSurvey=true
 const gradeSurvey=true
 const metreSurvey=true
-export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null){
+export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,footways=null){
   const hd=new DataView(raw.buffer,raw.byteOffset,20)
   if(hd.getUint32(0)!==0x414b4c32)throw Error('Unknown Auckland sheet format')
   const i=hd.getInt32(4,true),j=hd.getInt32(8,true)
@@ -222,6 +223,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null){
     else if(gradeData[0]===65&&gradeData[1]===75&&gradeData[2]===72)mesh=elevations(heights,gradeData)
     else mesh=roadGrid(heights,gradeData)
     if(j===-1&&(i===0||i===1)&&!(gradeData instanceof Int16Array))parkingGrades(i,mesh)
+    if(footways&&!(gradeData instanceof Int16Array))gradeFootways(mesh,i,j,footways)
   }
   if(nativeGrid(mesh))gradeData=mesh
   return {i,j,x:i*SPAN,z:j*SPAN,mesh,gradeData,roofData,heights,zone,cover,colour,plants,...objects}
@@ -248,6 +250,22 @@ export class Archive{
   tile(x,z){
     return this.tiles.get(keyOf(...cellOf(x,z)))
   }
+  // Optional, grouped corrections. Share both successes and failures so
+  // adjacent pages always use the same revision. A missing optional file
+  // must not hold up an otherwise available street.
+  footways(i,j){
+    if(!this.native)return
+    const path=footwayGroup(i,j)
+    if(!path)return
+    if(!this.indices.has(path)){
+      const pending=payload(path).then(bytes=>footwayPacket(path,bytes)).catch(()=>undefined)
+      this.indices.set(path,new Promise(resolve=>{
+        const timer=setTimeout(resolve,3000)
+        pending.then(packet=>{clearTimeout(timer);resolve(packet)})
+      }))
+    }
+    return this.indices.get(path)
+  }
   load(i,j){
     const id=keyOf(i,j)
     if(this.tiles.has(id))return Promise.resolve(this.tiles.get(id))
@@ -264,10 +282,11 @@ export class Archive{
         pastureSheets.has(id)?payload('pasture/'+id):null,
         parcelSheets.has(id)?payload('parcels/'+id):null,
         shoreline?this.reefs:null,
-        this.native&&ledgeSheets.has(id)?payload('ledges/'+id).then(decodeLedges).catch(()=>null):null
-      ]).then(([raw,roofData,gradeData,pasture,parcels,reefs,ledges])=>{
+        this.native&&ledgeSheets.has(id)?payload('ledges/'+id).then(decodeLedges).catch(()=>null):null,
+        this.footways(i,j)
+      ]).then(([raw,roofData,gradeData,pasture,parcels,reefs,ledges,footways])=>{
         const t=performance.now()
-        const sheet=unpackSheet(raw,false,roofData,gradeData)
+        const sheet=unpackSheet(raw,false,roofData,gradeData,footways)
         if(pasture)sheet.pasture=pasture
         if(parcels)sheet.parcels=parcels
         if(reefs?.[id])sheet.reefs=reefs[id]

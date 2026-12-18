@@ -2,6 +2,9 @@
 // Clip each triangle to the same visible UV range as tactileMaterial.
 import assert from 'node:assert/strict'
 import {district} from './district.mjs'
+import {survey,junctions} from '../src/auckland/streetscape-survey.js'
+import {signposts} from '../src/auckland/streetscape-signs.js'
+import {sealDistance} from '../src/auckland/road-footprint.js'
 import {District} from '../src/auckland/batch.js'
 import {signalColumns} from '../src/auckland/traffic-lights.js'
 import {markings} from '../src/auckland/streetscape-markings.js'
@@ -100,3 +103,58 @@ for(const [x,z,n] of sites){
   }
 }
 console.log(tested+' bases, minimum tactile gap '+min.toFixed(3)+' m')
+
+// A signal can clear the tiles while a separate white signpost still
+// crosses them. Check meshes and explicit inventory, including both
+// name blades on the same post, a STOP, a bus stack and cycle panels.
+function corner(x,z){
+  area(x,z,352)
+  const b=new District(world,Math.floor(x/2)*2-34,Math.floor(z/2)*2-34,68,0,1)
+  const pads=kerbsAt(b)
+  const all=survey(b,31)
+  all.nodes=junctions(b)
+  signposts(b,all)
+  return (u,v,...types)=>{
+    const find=s=>s.origin&&Math.hypot(s.origin.x-u,s.origin.z-v)<.02
+    const site=all.signs.find(find)
+    assert(site,'missing inventory at '+[u,v])
+    assert.deepEqual(site.items.map(a=>a.face.type),types)
+    const {x,z}=site
+    assert(sealDistance(world,x,z)>.305,'post inside kerb')
+    const gap=clearance(site,pads)+.127-.055
+    assert(gap>.025,'sign collar on tactile paving at '+[x,z])
+    assert.equal(b.obstacles.filter(([a,c])=>Math.hypot(x-a,z-c)<.015).length,1)
+    const chunk=new District(world,60*Math.floor(x/60),60*Math.floor(z/60),60,1,0)
+    const other=survey(chunk,31)
+    other.nodes=junctions(chunk)
+    signposts(chunk,other)
+    const q=other.signs.find(find)
+    assert(q&&Math.hypot(q.x-x,q.z-z)<.0001,'unstable sign')
+    assert.deepEqual(q.items.map(a=>a.angle),site.items.map(a=>a.angle))
+    return site
+  }
+}
+const post=corner(-558.75,-1096.85)
+const combined=post(-556.5,-1107.5,'ban')
+assert.deepEqual(combined.blades.map(a=>a.key).sort(),['dedwoodtce','redmondst'])
+assert.equal(combined.items[0].face.msg,'left')
+assert.equal(post(-559.2,-1111.2,'ban').items[0].face.msg,'left')
+assert.equal(post(-557.2,-1109.1,'ban').items[0].face.msg,'right')
+
+// Paired discs must face drivers attempting to enter a one-way arm,
+// even where the through road is closer or the side street curves.
+function noEntry(post,id,sites){
+  for(const [u,v] of sites){
+    const {x,z,items:[item]}=post(u,v,'entry')
+    const r=world.roadAt(u,v,9,r=>r.id===id).road
+    const nx=Math.sin(item.angle),nz=Math.cos(item.angle)
+    assert((r.flags&8192?-1:1)*(r.tx*nx+r.tz*nz)>.998,'No Entry on wrong approach')
+    for(const d of [-.3,.3])assert(sealDistance(world,x+.079*nx+d*nz,z+.079*nz-d*nx)>.305)
+  }
+}
+noEntry(post,628147515,[[-553.7,-1108.1],[-541.2,-1103.2]])
+noEntry(post,1121111290,[[-575.6,-1090.2],[-563.3,-1080.6],[-564.9,-1076.5]])
+noEntry(corner(1153,-185),1214152432,[[1159.4,-179.5],[1165.3,-185.3]])
+corner(-85,2612)(-85.3,2612.5,'stop')
+corner(1310,-860)(1311.1,-863.7,'park','bus')
+corner(1488,-6619)(1487.3,-6618.4,'lane')

@@ -10,6 +10,7 @@ import {pondMesh} from './vegetation-pond-reflection.js'
 import {contactMesh} from './vegetation-contact-mesh.js'
 import {vec} from './vegetation-geometry.js'
 import {gardenForms,plant,leafyShrub} from './vegetation-flora.js'
+import {profiles} from './vegetation-profiles.js'
 import {crown,tipMatrices,tipPattern} from './vegetation-growth.js'
 import {plantBands,leafRange,needleRange,innerFraction} from './vegetation-materials.js'
 import {conifers,stride,treePacket} from './vegetation-packet.js'
@@ -189,7 +190,8 @@ class Cohort{
 function model(form,level,cache){
   const key=form+level
   if(!cache.models.has(key)){
-    const parts=gardenForms.has(form)?plant(form,level,cache.forms):crown(form,level,cache.forms)
+    const parts=gardenForms.has(form)?plant(form,level,cache.forms):
+      crown(form,level,cache.forms,profiles[form])
     for(const [g,id] of parts)if(/^tree(Plane|Crown)/.test(id))seasonalShoots(g,form)
     cache.models.set(key,parts)
   }

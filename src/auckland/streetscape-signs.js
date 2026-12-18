@@ -7,7 +7,7 @@ import {edenRoad} from './streetscape-eden.js'
 import {usableRoad} from './streetscape-access.js'
 import {reserveRefuge,drawRefuges} from './streetscape-refuge.js'
 import {ringSigns,bendPanel} from './streetscape-islands.js'
-import {signContext,approachAt,signSite,panelHeading,sameFace,clearDisc} from './streetscape-placement.js'
+import {signContext,approachAt,signSite,clearLandings,panelHeading,sameFace,clearDisc} from './streetscape-placement.js'
 import {title,bladeChoices,surveyGroups} from './streetscape-names.js'
 import {delineators} from './streetscape-delineators.js'
 import {resolveFaces,supplements} from './streetscape-directions.js'
@@ -334,6 +334,7 @@ export function signposts(b,all){
   const used=crossingPoles(b,ctx)
   const groups=surveyGroups(all.posts)
   supplements(groups)
+  const pending=ctx.columns.length?[]:null
   for(const p of groups){
     // Solve the adjacent cells too, then emit only the owning survey
     // record. Across a seam both blocks see the same priority order.
@@ -374,7 +375,13 @@ export function signposts(b,all){
     }
     if(!items.length&&!names.length)continue
     const site=signSite(ctx,p,q,items,names)
-    if(site&&b.covers(site.x,site.z))renderSite(b,q,site)
+    if(!site)continue
+    if(pending)pending.push({site,q})
+    else if(b.covers(site.x,site.z))renderSite(b,q,site)
+  }
+  if(pending?.length){
+    clearLandings(ctx,pending)
+    for(const {site,q} of pending)if(site&&b.covers(site.x,site.z))renderSite(b,q,site)
   }
   missingControls(ctx)
   delineators(ctx,groups)

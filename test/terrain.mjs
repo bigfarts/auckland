@@ -1,3 +1,4 @@
+import {readFootways} from './district-footways.mjs'
 // Compare the four borders of each native page, the worker copy and
 // the height at fractional positions on the same painted triangle.
 import assert from 'node:assert/strict'
@@ -17,7 +18,7 @@ let joins=0,missing=0,tests=0,max=0,t=0,errors=0
 for(const k of keys){
   const raw=read('sheets',k),grade=read('earth',k)
   const now=performance.now()
-  const tile=unpackSheet(raw,false,null,grade)
+  const tile=unpackSheet(raw,false,null,grade,readFootways(k.slice(0,-3)))
   const {mesh:h,i,j,x,z}=tile
   assert(nativeGrid(h))
   const ms=performance.now()-now
@@ -55,4 +56,3 @@ for(const k of keys){
 }
 console.log({area,examined:keys.length,joins,errors,tests,peak:max,average:t/keys.length})
 assert(keys.length&&joins&&errors===0)
-

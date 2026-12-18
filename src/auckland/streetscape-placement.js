@@ -6,6 +6,7 @@ import {libraryTerrace} from './streetscape-lorne.js'
 import {sharedStreet} from './architecture-public-shared.js'
 import {clamp,nearSegment,noise} from './world.js'
 import {underCanopy} from './streetscape-cover.js'
+import {signalPads,padDistance} from './streetscape-signal-pads.js'
 import {signalColumns} from './traffic-lights.js'
 import {sealDistance} from './road-footprint.js'
 import {accessPaths,vergeLanes,usableRoad,vehicleAccess} from './streetscape-access.js'
@@ -94,6 +95,13 @@ for(const along of [0,.583,-.583,1.212,-1.212,2.103,-2.103,3.22,-3.22,4.53,-4.53
   }
 }
 offsets.sort((a,b)=>a.cost-b.cost)
+// A few centres behind the apparent kerb land on raised warning studs.
+// Sample first around the already vetted site, stopping at two metres.
+const radial=[]
+for(const d of [.134,.319,.55,.772,1.08,1.36,1.691,1.94])for(let i=0;i<24;i++){
+  const a=i*Math.PI/12
+  radial.push([Math.sin(a)*d,Math.cos(a)*d,d*.41])
+}
 const edgeTests=[[.424,0],[0,.424],[-.424,0],[0,-.424]]
 
 // Minimum dimensions follow TCD Manual 1 fig 7.1. Require clearance
@@ -229,12 +237,20 @@ export function signSite(ctx,p,q,items,blades){
   function test(x,z,cost){
     if(cost>=min)return
     if(libraryTerrace(x,z,.171))return
+    if(ctx.source&&distance(ctx.source,x,z)>2**2)return
     const shift=distance(p,x,z)
     if(shift>maxShift**2||ctx.islands.some(a=>distance(a,x,z)<(a.maximum+1.702)**2))return
     cost+=Math.sqrt(shift)*(q.approach?.094:.274)
     if(cost>=min)return
     const seal=sealDistance(w,x,z,7.5)
     if(seal<clearance||seal>maxSeal)return
+    if(ctx.pads){
+      if(padDistance(ctx.pads,x,z)<.113)return
+      if(q.approach){
+        const u=(x-q.x)*tx+(z-q.z)*tz
+        if(u< -3.814||u>2.35||(x-q.x)*nx+(z-q.z)*nz<0)return
+      }
+    }
     cost+=Math.abs(seal-ref)*.484
     if(cost>=min||invalid(ctx.fixtures,x,z)||invalid(ctx.used,x,z))return
     const space=freeSpace(ctx,local,x,z,width)
@@ -247,6 +263,11 @@ export function signSite(ctx,p,q,items,blades){
       if(sealDistance(w,u,v,.85)<clearance||!fitsFace(ctx,u,v,.318)||tall&&underCanopy(ctx,u,v))return
       if(width>.7&&!levelFoot(ctx,u,v))return
     }
+    if(ctx.pads)for(const u of ctx.used){
+      const d=distance(u,x,z)
+      if(d<6.55**2&&blades.some(a=>u.blades.some(k=>k.key===a.key)))return
+      if(d<2.982**2&&items.some(a=>u.items.some(k=>sameFace(a,k))))return
+    }
     const signs=[]
     for(const a of blades){
       const sign=bladeDirection(ctx,a,x,z)
@@ -257,6 +278,14 @@ export function signSite(ctx,p,q,items,blades){
     if(cost>=min)return
     min=cost
     best={x,z,signs,walk:space.walk}
+  }
+  if(ctx.source){
+    const {x,z}=ctx.source
+    test(x,z,0)
+    for(const [dx,dz,cost] of radial){
+      if(cost>=min)break
+      test(x+dx,z+dz,cost)
+    }
   }
   // Prefer the exact observation when safe, including small survey
   // offsets behind a bicycle lane. Then walk the near verge, staying
@@ -273,7 +302,8 @@ export function signSite(ctx,p,q,items,blades){
   }
   if(!items.length&&blades.length&&min>.873){
     const mounted=signalMount(ctx,p,blades)
-    if(mounted&&(!best||distance(mounted,p.x,p.z)<(2+min)**2))best=mounted
+    if(mounted&&(!ctx.source||distance(ctx.source,mounted.x,mounted.z)<2**2)&&
+        (!best||distance(mounted,p.x,p.z)<(2+min)**2))best=mounted
   }
   if(!best)return
   const {x,z}=best
@@ -303,7 +333,7 @@ export function signSite(ctx,p,q,items,blades){
   }
   ctx.used.push(result)
   for(const a of names)for(const d of [.49,.978]){
-    ctx.fixtures.push({x:x+a.tx*d*a.length,z:z+a.tz*d*a.length,r:.574,head:.33})
+    ctx.fixtures.push({x:x+a.tx*d*a.length,z:z+a.tz*d*a.length,r:.574,head:.33,owner:result})
   }
   return result
 }
@@ -318,4 +348,83 @@ export function clearDisc(ctx,x,z,tx,tz){
   if(ctx.used.some(p=>p.disc&&distance(p,x,z)<2.984**2))return false
   ctx.used.push({x,z,r:1.257,head:.562,items:[],blades:[],disc:true})
   return true
+}
+
+// Solve the ordinary supports first. Moving an earlier record while
+// choosing it can block a distinct control or bus stop later in the list.
+export function clearLandings(ctx,plans){
+  const nodes=new Set(ctx.columns.map(a=>a.j))
+  const pads=[]
+  for(const j of nodes)pads.push(...signalPads(ctx.w,j))
+  for(const plan of plans){
+    const {site,q}=plan
+    // Mast stems and collars have a maximum radius of 55 mm.
+    if(!site||site.mount||padDistance(pads,site.x,site.z)>=.113)continue
+    // Wide chevrons have two separate feet away from the centre.
+    if(site.items[0]?.face.type==='chevron'&&site.items[0].w>1)continue
+    const {x,z}=site.origin
+    const host=!site.blades.length&&site.items.length===1&&site.items[0].face.type==='ban'&&
+      plans.find(({site:a})=>a?.blades.length&&!a.items.length&&!a.mount&&
+        distance(a,x,z)<.681**2&&distance(a.origin,x,z)<1.647**2&&padDistance(pads,a.x,a.z)>.113)
+    function refit(support){
+      const keep=p=>p!==site&&p!==support
+      const used=ctx.used.filter(keep),fixtures=ctx.fixtures.filter(f=>keep(f.owner))
+      const copy={...ctx,pads,used,fixtures,source:support||site}
+      const blades=(support||site).blades
+      const hit=signSite(copy,site.origin,q,site.items.slice(),blades.slice())
+      if(!hit||hit.items.length!==site.items.length||hit.blades.length!==blades.length)return
+      if(support){
+        if(distance(support,hit.x,hit.z)>.795**2||distance(site,hit.x,hit.z)>2**2)return
+        hit.additional=support.origin
+        host.site=null
+        ctx.used.splice(ctx.used.indexOf(support),1)
+      }
+      ctx.used[ctx.used.indexOf(site)]=plan.site=hit
+      ctx.fixtures=fixtures
+      return true
+    }
+    // A street-name support can carry one restriction below the blades
+    // when it already stands on the observed sign position.
+    if(!host||!refit(host.site))refit(null)
+  }
+  entryPairs(ctx,plans,nodes)
+}
+
+// A No Entry disc at the exit of a one-way street faces traffic
+// attempting to enter it. On the corner the closest centreline can be
+// the through road. Require paired observations either side of a single
+// incoming arm and take its local tangent, including any bend at the exit.
+function entryPairs(ctx,plans,nodes){
+  const entries=[]
+  for(const {site} of plans)if(site?.items.length===1&&site.items[0].face.type==='entry')entries.push(site)
+  if(entries.length<2)return
+  const matches=new Map()
+  for(const j of nodes)for(const e of j.in){
+    if(!(e.flags&1)||e.internal||e.circle)continue
+    const pair=[]
+    for(const site of entries){
+      const {x,z}=site.origin
+      const along=(j.x-x)*e.tx+(j.z-z)*e.tz
+      if(along<3||along>j.radius+11.5)continue
+      const hit=ctx.w.roadAt(x,z,4.57,r=>r.id===e.id&&(r.flags&1))
+      if(!hit||hit.d<hit.road.half-.48)continue
+      const {road:r,side}=hit
+      const hand=r.flags&8192?-1:1,tx=r.tx*hand,tz=r.tz*hand
+      const offset=(site.x-hit.x)*r.tz-(site.z-hit.z)*r.tx
+      if(tx*e.tx+tz*e.tz<.77||side*offset<=0||Math.abs(offset)>r.half+3.42)continue
+      const copy={...ctx,used:ctx.used.filter(a=>a!==site),fixtures:ctx.fixtures.filter(f=>f.owner!==site)}
+      const gap=!(r.flags&128)&&r.speed>64?.603:.309
+      const width=site.items[0].w/2
+      if(![-width,width].every(d=>{
+        const x=site.x+.079*tx+d*tz,z=site.z+.079*tz-d*tx
+        return sealDistance(ctx.w,x,z,.85)>=gap&&fitsFace(copy,x,z,.318)&&!underCanopy(ctx,x,z)
+      }))continue
+      pair.push({site,side:side*hand,along,angle:Math.atan2(tx,tz)})
+    }
+    for(const a of pair){
+      if(!pair.some(b=>a.side*b.side<0&&Math.abs(a.along-b.along)<8))continue
+      matches.set(a.site,matches.has(a.site)?null:a.angle)
+    }
+  }
+  for(const [site,angle] of matches)if(angle!==null)site.items[0].angle=angle
 }

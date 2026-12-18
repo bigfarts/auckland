@@ -1,3 +1,4 @@
+import {readFootways} from './district-footways.mjs'
 // Exercise the same survey and worker layout used in the application.
 import {readFileSync,existsSync,readdirSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
@@ -25,7 +26,7 @@ export function district(){
     if(!existsSync(url('sheets/'+key)))return
     const s=unpackSheet(read('sheets/'+key),false,existsSync(url('roofs/'+key))?read('roofs/'+key):null,
       existsSync(url('earth/'+key))?read('earth/'+key):
-      existsSync(url('grades/'+key))?read('grades/'+key):null)
+      existsSync(url('grades/'+key))?read('grades/'+key):null,readFootways(key))
     if(existsSync(url('parcels/'+key)))s.parcels=read('parcels/'+key)
     if(ledgeSheets.has(key)&&existsSync(url('ledges/'+key)))s.ledges=decodeLedges(read('ledges/'+key))
     if(reefSheets.has(key)){

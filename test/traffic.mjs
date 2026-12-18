@@ -1,3 +1,4 @@
+import {readFootways} from './district-footways.mjs'
 // Exercise actual survey lanes, moving traffic and kerb parking. The
 // optional long run spans five light cycles at every sampled locality.
 import assert from 'node:assert/strict'
@@ -27,7 +28,7 @@ function area(x,z){
       const key=i+'_'+j
       if(existsSync(url('sheets/'+key)))world.tiles.set(key,unpackSheet(read('sheets/'+key),false,existsSync(url('roofs/'+key))?read('roofs/'+key):null,
       existsSync(url('earth/'+key))?read('earth/'+key):
-      existsSync(url('grades/'+key))?read('grades/'+key):null))
+      existsSync(url('grades/'+key))?read('grades/'+key):null,readFootways(key)))
     }
 }
 function parking(x,z){
