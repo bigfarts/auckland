@@ -39,6 +39,7 @@ import {bridgeClearances} from './archive.js'
 import {graftonBridge} from './architecture-grafton.js'
 import {graftonGlass} from './architecture-grafton-plan.js'
 import {pembridgeHouse} from './architecture-pembridge.js'
+import {waikohanga} from './architecture-waikohanga.js'
 
 const solid=18,top=19
 class Envelope{
@@ -156,7 +157,7 @@ function building(b,s,r){
   }
   const m={...pathBounds(path,.1,s.x,s.z),id,r,s}
   b.cell(m.x,m.z)
-  if(pembridgeHouse(b,id))return
+  if(pembridgeHouse(b,id)||waikohanga(b,id))return
   if(completedCampbell(r))return campbellOutlook(b)
   const under=bridgeClearances.get(id)
   const base=Math.max(low,under??-1000)*.1

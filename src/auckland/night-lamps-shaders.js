@@ -5,6 +5,7 @@ import {home} from './archive.js'
 import {marineProfile} from './sky-weather-fog.js'
 import {portReach} from './night-lamps-data.js'
 import {shelterLens} from './night-lamps-strips.js'
+import {railVertex,railFragment} from './night-lamps-station-light.js'
 
 const east=Math.cos(home.angle),north=Math.sin(home.angle)
 
@@ -142,6 +143,7 @@ void main(){
   #if LAMP_SHADOWS > 0
     contactLens(fixture.xyz,d);
   #endif
+  ${railVertex}
   if(kind==16.){
     float reach=min(717.,.265*lampRange.x);
     if(d>reach){
@@ -265,6 +267,7 @@ void main(){
   float scale=1./h;
   vec2 radius=v.xz*scale;
   float kind=aim.z;
+  ${railFragment}
   bool roof=overhead(kind);
   bool roadLED=kind==0.||kind==1.||kind==3.;
   float top=kind==16.?-5.47:roof?-.159*h:.018;

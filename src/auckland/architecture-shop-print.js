@@ -142,7 +142,7 @@ export function printWindow(b,l,r,base,head,seed,unit,stock,estate,i,entry,count
   let index=-1,size=.293
   const variant=(seed>>>16)%2
   if(stock===2)index=36+variant
-  else if(stock===3)index=32+(seed>>>21)%4
+  else if(stock===3||stock>24&&stock!==28)index=32+(seed>>>21)%4
   else if(stock===14)index=38+variant
   else if(stock===15){index=24+(seed>>>13)%8;size=.333}
   else if(stock===12||stock===13){index=(stock===12?40:44)+(seed>>>13)%4;size=.328}

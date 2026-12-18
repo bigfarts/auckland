@@ -6,7 +6,7 @@
 // https://www.stevenslawson.co.nz/projects/ellenmelvillecentre/
 export const frey={
   x:1548.4,z:-968.42,c:.975859040617109,s:.21840131145635394,
-  hall:3973022,wing:3973296,base:12.839,rise:.1558,upper:16.644,
+  hall:3973022,wing:3973296,store:-1343150740,base:12.839,rise:.1558,upper:16.644,
   face:-3.212,entry:-2.074,posts:[-23.462,-19.222,-14.982,-10.742],
   lip:3.592,front:3.045,back:-10.419,corner:-5.384
 }
@@ -29,6 +29,8 @@ const plane=[frey.hall,freyFrame,[
 ]]
 export const melvilleVolumes=[plane,[frey.wing,freyFrame,[
   [-37.518,-10.637,-25.61,-3.104,10.187,19.927]
+]], [frey.store,freyFrame,[
+  [[[-3.734,38.259],[.023,41.312],[1.95,38.934],[-1.71,35.859]],14.687,18.412]
 ]]]
 
 // The cascade and the diagonal run of seating share a straight lip.
@@ -88,16 +90,28 @@ steps(knee,fold)
 steps(fold,east,0,15,3,'ledge')
 slab(15,[P(12),knee(12),knee(15),P(15)],'landing',9.4)
 const north=[-24.863,28.635],corner=[-17.028,26.746],tip=[-9.151,27.959]
-const upperL=[-16.713,27.415],upperR=[-11.823,27.352]
+const upperL=[-16.713,26.407],upperR=[-11.823,27.378]
 slab(15,[elbow(15),A(15),north,[-28.444,30.164]],'landing',12)
 slab(15,[A(15),W(15),corner,north],'landing',12)
 slab(15,[W(15),P(15),upperL,corner],'landing',12)
 slab(15,[P(15),knee(15),upperR,upperL],'landing',12)
 slab(15,[knee(15),fold(15),east(15),tip,upperR],'landing',12)
 
-const high=(p,shift)=>i=>[p[0]+shift*(i-15),p[1]+(i-15)*.345+(i>24?.943:0)]
+// The upper flight turns slightly west. Survey returns over the middle
+// two metres rise from 15.2 to 17.45 by z=31.4, followed by a broad
+// landing before the three shallow rises at the palm-lined boundary.
+const high=(p,shift)=>i=>[p[0]+shift*(i-15),p[1]+(i-15)*.315+(i>=30?2.493:0)]
 const highLeft=high(upperL,-.043),highRight=high(upperR,.02)
+slab(15,[corner,upperL,highLeft(16)],'landing',12)
 steps(highLeft,highRight,15,33)
+// Low concrete returns retain the planted slope on both sides. Keep
+// the first turning tread clear beside the diagonal flight.
+const cheek=(edge,w)=>i=>{
+  const [x,z]=edge(i)
+  return [x+w,z+.19*w]
+}
+steps(cheek(highLeft,-.398),highLeft,17,29,3,'ledge')
+steps(highRight,cheek(highRight,.347),15,30,3,'ledge')
 slab(33,[highLeft(33),highRight(33),[-10.916,36.115],[-17.99,36.108]],'landing',30)
 
 // The planted wells leave a full concrete rim for the perimeter drain
@@ -109,6 +123,8 @@ garden('east-low',6,[[-9.131,18.61],[-6.117,17.93],[-5.842,20.703],[-9.123,21.20
 garden('square',2.6,[[-9.816,10.594],[-6.132,9.656],[-5.324,12.341],[-7.166,14.76],[-8.863,13.629]])
 garden('upper',19,[[-22.31,28.319],[-17.584,27.409],[-17.784,30.378],[-22.178,30.138]])
 garden('top',23,[[-25.754,29.628],[-22.54,28.838],[-22.682,30.534],[-18.394,30.792],[-19.526,32.173],[-25.17,32.415]])
+garden('high-street',4.67,[[-37.911,10.3],[-35.26,8.721],[-31.652,9.53],
+  [-30.775,11.82],[-32.063,14.6],[-36.891,15.34],[-38.117,13.85]],12.912)
 
 function contains(ring,x,z){
   let inside=false
@@ -207,6 +223,10 @@ export function freyGrade(X,Z,raw){
   if(w>0){
     const plane=base-.132-.00473*Math.max(0,z-3.31)-.01277*Math.max(0,-25.971-x)
     y=mix(y,plane,w)
+    // The interior floor is a poured slab. Recess the ground wearing
+    // surface below it and feather the edge under the sliding track.
+    const cut=Math.max(0,Math.min(1,(x+23.614)*2.217,(-10.591-x)*2.217,(.371-z)*1.478))
+    y-=.071*cut*w
   }
   if(z>8.27&&z<36.862){
     const list=gradeBins.get(Math.floor(x/3)*32+Math.floor(z/3))

@@ -9,6 +9,7 @@ import {edenAccess,edenFronts} from './streetscape-eden.js'
 import {albanCourt} from './streetscape-alban.js'
 import {lotFront} from './streetscape-lot-lines.js'
 import {trunkInPath} from './vegetation-measured.js'
+import {sharedApproach} from './streetscape-shared-approach.js'
 import {frontage} from './architecture-front.js'
 import {stepPlan} from './architecture-steps.js'
 import {garageAccess} from './architecture-access.js'
@@ -337,6 +338,7 @@ function frontageAt(b,m,f,unit){
   if(!edge.observed){
     avoidStem(world,edge,edge.foot)
     avoidStem(world,edge,edge.drive)
+    sharedApproach(world,edge)
     garageLanding(world,edge.drive,edge.foot)
   }
   if(!unit&&!edge.drive&&!edge.observed&&!past)edge.drive=sideDrive(world,edge)

@@ -78,8 +78,9 @@ function mountAlbert(b,s){
   const h=albertHall
   // Carrington Road gallery runs between the tracks and turns into
   // the perpendicular glass-and-steel link over Ballast Lane.
-  gallery(b,s,[-128.524,3.825,51],[-72.779,1.272,h],4.052,3.174,{bays:17})
-  gallery(b,s,[-68.346,-3.361,h],[-69.836,-16.686,51.619],3.627,2.845,{bays:5,open:true})
+  gallery(b,s,[-128.524,3.825,51],[-72.779,1.272,h],4.052,3.174,{bays:17,noGlass:true})
+  gallery(b,s,[-68.346,-3.361,h],[-69.836,-16.686,51.619],3.627,2.845,
+    {bays:5,noGlass:true,downlights:true,frame:charcoal,cap:navy,soffit:charcoal})
   for(const u of [-117.743,-103.981,-90.227,-76.451]){
     const t=(u+129.093)/56.207,v=3.849-2.571*t
     if(!at(b,s,u,v))continue
@@ -101,11 +102,16 @@ function mountAlbert(b,s){
       const x=d<0?-72.825:-64.071
       b.box(x,56.644,-.967,.197,.478,10.898,steel,'metal')
       b.box(x,56.389,-.843,.121,.049,9.152,0xffefd8,'stationLight')
-      for(const v of [-2.378,3.622]){
-        b.box(x,54.198,v,.239,4.991,.246,steel,'metal')
-        b.line(x,55.643,v,x,56.621,v-Math.sign(v)*1.339,.129,.147,silver,'metal')
+      // The leading roof is a cantilever over the stairs. Take the
+      // columns down to the actual landing, behind its first nosing.
+      const at=d<0?-72.712:-66.061
+      for(const v of d<0?[-2.378,3.222]:[-1.546,1.449]){
+        b.box(at,54.198,v,.239,4.991,.246,steel,'metal')
+        b.line(at,55.641,v,x,56.621,v-Math.sign(v)*1.339,.129,.147,silver,'metal')
+        b.box(at,h+.066,v,.283,.142,.302,charcoal,'metal')
       }
     }
+    b.box(-68.904,51.544,-5.429,5.121,.256,.469,charcoal,'metal')
     for(const u of [-71.197,-66.603]){
       b.box(u,54.328,-5.429,.268,5.082,.261,steel,'metal')
       b.box(u,52.656,-5.429,.413,2.461,.403,charcoal,'metal')
@@ -129,7 +135,23 @@ function mountAlbert(b,s){
     }
   }
   if(at(b,s,-70.765,-20.839)){
-    overhead(b,s.title,-70.591,50.309,-20.808,Math.PI+.176,3.68)
+    // In the 2025 entrance photograph, the sign is recessed into the
+    // covered connector at the first landing above the town square.
+    b.at(-69.851,51.619,-16.779,Math.PI+.1114,()=>{
+      b.box(0,2.723,0,4.12,.642,.217,navy,'metal')
+      b.box(0,3.039,.016,4.14,.029,.233,0xf2bf31,'paint')
+      sign(b,'entry','Mt Albert',0,0,2.722,.113,2.031,.46)
+      b.at(0,2.554,-.122,Math.PI,()=>{
+        sign(b,'name','↑  New North Rd',0,0,0,0,2.344,.29)
+      })
+      if(!b.level){
+        // The light wells sit flush with the steel soffit. A small
+        // centreline dome is suspended between the first pair.
+        b.box(0,2.848,-.088,3.598,.051,.087,charcoal,'metal')
+        b.pipe([.075,2.824,-.474],[.075,2.747,-.474],.093,0xbfbfb7,'paint',.078,12)
+        b.pipe([.075,2.747,-.474],[.075,2.685,-.474],.067,0x10191f,'metal',.031,12)
+      }
+    })
     beacon(b,-68.037,50.291,-20.27,Math.PI+.176)
   }
   if(at(b,s,-124.413,3.64))overhead(b,s.title,-124.416,51.057,3.637,-Math.PI*.5,3.991)

@@ -259,12 +259,17 @@ export function crown(form,level,cache){
       else spray(leaves,start,a.u,a.v,size*.983,size,colour,cfg.atlas,
         !level&&a.detail===false&&a.shade<.815?1:2-level)
       clearWalk(leaves,startIndex,clear)
-      if(!level&&a.detail===false)while(roots.length<leaves.p.length)roots.push(leaves.p[roots.length])
+      if(!level&&cfg.atlas<2){
+        // Every vertex of the folded spray follows its own attachment.
+        // The fourth component selects the same range as its 3D leaves.
+        const exterior=a.detail===false?0:1
+        for(let k=startIndex;k<leaves.p.length;k+=3)roots.push(a.o.x,a.o.y,a.o.z,exterior)
+      }else if(!level&&a.detail===false)while(roots.length<leaves.p.length)roots.push(leaves.p[roots.length])
       else if(!level)while(roots.length<leaves.p.length)roots.push(a.o.x,a.o.y,a.o.z)
     }
   }
   const g=shootVolume(leaves.geometry(),form,cache.get(form))
-  if(!level)g.setAttribute('shootRoot',new T.Float32BufferAttribute(roots,3))
+  if(!level)g.setAttribute('shootRoot',new T.Float32BufferAttribute(roots,cfg.atlas<2?4:3))
   const timber=bark.geometry(),finish=finishFor(form==='pineGrove'?'pine':form)
   if(finish==='Plane'){
     const ids=new Uint8Array(timber.attributes.position.count)
@@ -275,7 +280,7 @@ export function crown(form,level,cache){
 }
 
 // Whole leaflets, petioles and the fine twig are a single instanced unit.
-// Preserve the main branch texture in the sheltered core of each spray.
+// Shelter affects viewing range, never the attachment or local orientation.
 export function tipPattern(atlas,compact=false,near=false){
   if(atlas===4)return gardenTip(compact,near)
   if(atlas===3)return needles(compact)
@@ -336,9 +341,9 @@ export function tipPattern(atlas,compact=false,near=false){
   return g.geometry()
 }
 
-export function tipMatrices(form,cache){
+export function tipMatrices(form,cache,interior=false){
   const {shoots:all,cfg}=cache.get(form)
-  const shoots=all.filter(s=>s.detail!==false)
+  const shoots=all.filter(s=>interior?s.detail===false:s.detail!==false)
   const matrices=new Float32Array(shoots.length*16),colours=new Float32Array(shoots.length*3)
   const m=new T.Matrix4(),size=vec(),extent=new Float32Array(shoots.length)
   for(const [j,a] of shoots.entries()){

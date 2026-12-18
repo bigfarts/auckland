@@ -56,6 +56,16 @@ for(const side of [-.625,.625]){
     [-70,-.434],[-71.383,-.073],[-74.674,1.19],[-125,3.57]],46.6128,51.046)
 }
 check('Homai',[[42,-.49],[49.503,-.497],[112.214,-2.872],[131.315,-3.343]],31.08,36.282)
+// Confirm the walk controller sees the recovered walking grade in
+// both directions. These approaches lost stairs or turf-covered
+// portions of slab to the older terrain and bridge seat surfaces.
+check('Greenlane',[[-71.985,.237],[-75.49,.272],[-117.26,.15]],57.974,63.09)
+check('Manurewa',[[-37.635,-2.259],[-37.617,-5.32],[-38.012,-18.367]],29.198,32.158)
+check('Manurewa',[[-33.94,-2.201],[-34.825,-6.913],[-34.903,-14.1],[-35.191,-18.152]],29.163,32.154)
+check('Parnell',[[-96.291,-4.643],[-85.968,-5.352],[-35.146,-5.597]],14.681,19.189)
+check('Parnell',[[-45.869,15.449],[-24.513,15.844],[-.663,16.284]],17.391,19.689)
+check('Morningside',[[-75.218,-9.403],[-85.648,-14.611]],32.717,34.22)
+check('Kingsland',[[-74.961,12.473],[-81.944,14.053]],45.602,42.436)
 assert(maxRise<.19)
 console.log(runs,'walks,',steps,'controller increments at',eye+' m, largest step',maxRise.toFixed(3),'m')
 

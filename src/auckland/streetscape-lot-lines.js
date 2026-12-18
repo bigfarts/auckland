@@ -14,6 +14,12 @@ function bins(s){
     const x=(ax+bx)*.5,z=(az+bz)*.5
     const k=bytes[i+8],code=bytes[i+9]
     if(k===2&&s.i===0&&s.j===-1&&aoteaParcel(x,z))continue
+    // Waikohanga House has a solid white parapet and handrail either
+    // side of its footbridge. These two parcel returns coincide with
+    // that wall and would make a second barrier across its open gate.
+    if(s.i===1&&s.j===-1&&(
+      k===2&&Math.abs(x-1557.075)<.03&&Math.abs(z+140.45)<.03||
+      k>=16&&Math.abs(x-1567.85)<.03&&Math.abs(z+151.8)<.03))continue
     const height=k===1?(code>>2)*.04:code*.0125,join=k===1?code&3:0
     const dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz)
     const id=Math.floor(x/60)*65536+Math.floor(z/60)

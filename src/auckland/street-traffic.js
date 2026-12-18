@@ -1,4 +1,5 @@
 import {intersects,halfLength} from './fleet.js'
+import {alternateLane,conflictingSeed} from './terrain-approach.js'
 import {gateGap,onRailway} from './streetscape-gate-clock.js'
 import {clamp,mix,hash,noise} from './world.js'
 import {streetsNear,routePart,along,selectTurn,aspect,junctionState} from './junctions.js'
@@ -284,6 +285,7 @@ export class StreetTraffic{
     const speed=Math.min(arc.maximum,arc.e.desired)*factor
     const c={id,s,at,speed,kind:fleet[id%fleet.length],path:[arc],factor,mileage:s,brake:false,safe:Infinity,wanted:speed}
     extend(this.world,c)
+    if(this.alternating&&conflictingSeed(c,this.cars))return
     if(!forced){
       let gap=-s
       for(const part of c.path){
@@ -311,6 +313,8 @@ export class StreetTraffic{
     const g=streetsNear(this.world,x,z,this.radius+126)
     this.links=g.links
     this.nodes=g.nodes
+    this.alternating=false
+    for(const e of this.links.values())if(e.single){this.alternating=true;break}
     throughRoutes(this.links,this,this.radius)
     const kept=[]
     this.ids.clear()
@@ -390,6 +394,7 @@ export class StreetTraffic{
       this.walker={x,y,z}
       for(const c of this.cars)extend(this.world,c)
       rightOfWay(this.cars,time)
+      if(this.alternating)alternateLane(this.cars,time)
       if(this.gates?.length)for(const c of this.cars)
         c.gap=Math.min(c.gap,gateGap(this.gates,c,sample,halfLength(c.kind)))
       const cells=spatial(this.cars)

@@ -85,8 +85,8 @@ function orakei(connect){
 }
 function homai(connect){
   const {end,walk}=interchange(connect,'Homai')
-  walk(end(49.503,-.497),[112.214,-2.872,35.103],2.412,{panel:true,tactile:true})
-  walk([112.214,-2.872,35.103],[131.315,-3.343,36.282],2.412,{panel:true,exit:1})
+  walk(end(49.503,-.497),[112.214,-2.872,35.103],2.412,{panel:true,homai:true,tactile:true})
+  walk([112.214,-2.872,35.103],[131.315,-3.343,36.282],2.412,{panel:true,homai:true,exit:1})
 }
 function papatoetoe(connect){
   const {end,walk,floor}=interchange(connect,'Papatoetoe')

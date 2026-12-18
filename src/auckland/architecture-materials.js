@@ -16,6 +16,7 @@ import {universityMaterials} from './university.js'
 import {roomRay,retailCeiling,retailFloor} from './architecture-shop-light.js'
 import {displayCabinets} from './architecture-displays.js'
 import {campbellMaterial} from './architecture-campbell-finish.js'
+import {melvilleMaterial} from './architecture-melville-finish.js'
 import {fitoutShader} from './architecture-showroom-material.js'
 import {ferryDial} from './quay-dial.js'
 import {flagMaterial} from './harbour.js'
@@ -308,9 +309,13 @@ const interior=`
       if(form==30.&&wing)stock=2.;
       if(form==36.&&wing)stock=32.;
       if(form==38.&&wing)stock=4.;
+      // The service wall occurs once, with seating and side aisles in
+      // adjacent sections, even on wide or deeply recessed premises.
+      if(form>=41.)stock=wing?(form==41.||form==44.?2.:3.):50.+form-41.;
       if(form==24.&&(flank>.5||key<.134))stock=key>.546?1.:0.;
       vec4 rear=fittings(stock,backUV);
       float frontTile=form>=24.?layers+1.:form-8.;
+      if(form>=41.)frontTile=11.;
       if(form==16.)frontTile=key>.357?(key>.627?33.:35.):8.;
       if((form==16.||form==32.||form==33.)&&abs(aisleNumber)>.4)
         frontTile=frontPart>.344?35.:33.;
@@ -330,7 +335,8 @@ const interior=`
       float show=display.a*cover*(frontPart>.816&&form<26.?.0:1.);
       // Furniture at the first half metre takes the place of the
       // matching billboard. Retain tables, chairs and hanging lamps.
-      if(realFront&&form!=18.&&form!=19.&&form!=27.)show=0.;
+      if(realFront&&form<41.&&form!=18.&&form!=19.&&form!=27.)show=0.;
+      if(realFront&&form>=41.&&frontUV.y>.648)show=0.;
       if(realFront&&form==18.&&fract(frontUV.x)<.49&&frontUV.y<.61)show=0.;
       if(entrance>=0.&&frontUV.y<.743){
         // Test the ray at showcase depth, not the position of the
@@ -473,6 +479,7 @@ export function architectureMaterials(mat,quality=0){
     `)
   }
   campbellMaterial(mat)
+  melvilleMaterial(mat)
   const glass=mat.urbanGlass=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   glass.customProgramCacheKey=()=> 'Auckland bays and shopfronts'
   glass.onBeforeCompile=s=>{

@@ -1,6 +1,7 @@
 import {surfaceAt} from './archive.js'
 import {retainingIndex,shelf} from './streetscape-retaining.js'
 import {retainingFace} from './streetscape-revetment.js'
+import {approachGrade,parnellApproach} from './station-earthworks.js'
 
 // Split only the triangles actually crossed by a change of grade. Each
 // shared grid edge gets two vertices at the same plan position, one on
@@ -36,7 +37,8 @@ function crossings(b,s,index,n,step){
         const f=kind===1?v-i:w-j
         const px=ox+v*step,pz=oz+w*step
         const raw=surfaceAt(s,px,pz)
-        const hi=shelf(e,t,true,raw),lo=shelf(e,t,false,raw)
+        const hi=shelf(e,t,true,raw),base=shelf(e,t,false,raw)
+        const lo=parnellApproach(px,pz)?approachGrade(b.region,px,pz,base,true):base
         const k0=key(start,end),prev=hits.get(k0)
         if(prev&&prev.hi-prev.lo>=hi-lo)continue
         const towardHigh=kind===0?e.nz:kind===1?e.nx:e.nz-e.nx

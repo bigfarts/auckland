@@ -15,6 +15,8 @@ export function exposureMeter(renderer,frame,output,weather={}){
   // A sequence of hardware mip reductions loses low-light precision
   // in 8 bits, especially as a thin edge passes through the meter.
   const type=frame.texture.type
+  // Every multiple of 1/2048 from 0 to 1 is exact in binary16.
+  const levels=type===T.UnsignedByteType?255:2048
   const meter=new T.WebGLRenderTarget(64,32,{type,depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
   const read=stage({
     radiance:{value:frame.texture},zmap:{value:frame.depthTexture},
@@ -48,10 +50,13 @@ export function exposureMeter(renderer,frame,output,weather={}){
       gl_FragColor=vec4(data*.25,0.,1.);
     }`)
   const ev=[0,1].map(()=>new T.WebGLRenderTarget(1,1,{type,depthBuffer:false}))
-  const u={older:{value:null},amount:{value:1},meter:{value:meter.texture}}
+  const u={
+    older:{value:null},meter:{value:meter.texture},
+    amount:{value:1},inverseLimit:{value:0}
+  }
   const adapt=stage(u,`
     uniform sampler2D meter,older;
-    uniform float amount;
+    uniform float amount,inverseLimit;
     void main(){
       vec2 m=textureLod(meter,vec2(.5),6.).xy;
       float logMean=m.x/max(.02,m.y)*8.-6.5;
@@ -59,18 +64,41 @@ export function exposureMeter(renderer,frame,output,weather={}){
       // Allow another fraction of a stop under the awnings. Leave the
       // canopy and the calibrated daylight response unchanged above it.
       target+=1.515*smoothstep(4.46,5.94,-logMean);
-      float prior=texture2D(older,vec2(.5)).r;
-      gl_FragColor=vec4(mix(prior,target/${exposureRange}.0,amount),exp2(logMean),0.,1.);
+      // Adapt in stops. A tree crossing the meter then has the same
+      // response in both directions. A soft rate limit avoids one
+      // sudden jump as the sunlit side comes into view.
+      vec4 history=texture2D(older,vec2(.5));
+      const float levels=${levels}.0;
+      float prior=max(.83,(history.r+(history.b-.5)/levels)*${exposureRange}.0);
+      float delta=log2(target/prior)*amount;
+      float t=delta*inverseLimit;
+      float stepEV=delta*inversesqrt(sqrt(1.+t*t*t*t));
+      float encoded=prior*exp2(stepEV)/${exposureRange}.0;
+      // Retain the rounding error between frames. Gradual changes can
+      // otherwise stall short of the target on both supported formats.
+      float quantized=floor(levels*encoded+.5);
+      gl_FragColor=vec4(quantized/levels,exp2(logMean),.5+levels*encoded-quantized,1.);
     }`)
-  let current=0
-  const prev=new T.Vector3(999,999,999)
+  let current=0,cutPending=true
+  const prev=new T.Vector3()
+  function cut(){cutPending=true}
   function measure(camera,dt,sample){
     renderer.setRenderTarget(meter)
     read.render(renderer)
-    const instant=camera.position.distanceToSquared(prev)>16
+    // Normal flight can cover 10.32 m per frame with lift and boost.
+    // Keep a distance fallback for skipped train and ferry journeys.
+    const instant=cutPending||camera.position.distanceToSquared(prev)>144
+    cutPending=false
     prev.copy(camera.position)
     u.older.value=ev[current].texture
-    u.amount.value=instant?1:1-Math.exp(-Math.max(dt,.008)*(sample>0?17:3.9))
+    // Ease into the quicker settling passes when walking stops. Allow
+    // immediate jumps between distant views and during the initial load.
+    const seconds=Math.max(dt,.008)
+    const rate=sample===0?3.9:sample===1?11.2:sample===2?14.9:17
+    const limit=sample===0?Math.min(.123,1.35*seconds):
+      Math.min(sample===1?.132:.148,.056+4.1*seconds)
+    u.amount.value=instant?1:1-Math.exp(-seconds*rate)
+    u.inverseLimit.value=instant?0:1/limit
     current=1-current
     renderer.setRenderTarget(ev[current])
     adapt.render(renderer)
@@ -83,5 +111,5 @@ export function exposureMeter(renderer,frame,output,weather={}){
     const value=i=>half?T.DataUtils.fromHalfFloat(data[i]):data[i]/255
     return {exposure:value(0)*exposureRange,average:value(1)}
   }
-  return {measure,diagnostics}
+  return {measure,diagnostics,cut}
 }

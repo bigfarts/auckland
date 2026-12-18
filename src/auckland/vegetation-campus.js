@@ -2,6 +2,7 @@
 // the low-resolution skyline and the page assembler. The raw 1 m survey can
 // merge a dozen stems into one peak, particularly near the ClockTower.
 import {hash,within} from './world.js'
+import {pemPoint} from './architecture-pembridge-plan.js'
 import {campusForms,campusPerimeter,campusSurvey} from './vegetation-campus-survey.js'
 
 
@@ -30,6 +31,20 @@ export function* libraryCanopy(site,r){
       reference:true,campus:true,beside:true,tagged:true,
       dx:0,dz:0,deck:true,raised:true,grate:true,y:b.ground(x,z)+.177}
   }
+}
+
+// 38 Symonds Street. The rear retaining wall hides the foot of the
+// tī kōuka. Its planting strip, trunk and separate heads are visible
+// in the 2025 southeast view. Fit the crown to the 2024 BA32_1000_3704
+// returns in the gap, keeping the overhang and carport clear.
+const [pemX,pemZ]=pemPoint(11.71,22.944)
+export function* symondsCanopy(site,r){
+  const b=site.block,x=pemX,z=pemZ
+  if(x<b.cx-r||x>=b.cx+r||z<b.cz-r||z>=b.cz+r)return
+  const tree={x,z,key:hash(x,z,1748),form:'ti',kind:5,reference:true,deck:true,grate:true,
+    y:45.015-.132,h:10.05,rx:1.423,rz:.988,yaw:.7422,dx:.24,dz:1.197,light:7.64}
+  site.reserve(tree)
+  yield tree
 }
 
 const groups=new Map()

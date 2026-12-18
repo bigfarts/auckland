@@ -5,7 +5,7 @@ import {campbellPoint,nearCampbell} from './architecture-campbell-plan.js'
 import {empire,plantings} from './architecture-whitaker-plan.js'
 import {groundHugging} from './vegetation-flora.js'
 
-function pot(b,[x,z],soil,form,h,r,hue,yaw,depth=r*.951){
+export function pot(b,[x,z],soil,form,h,r,hue,yaw,depth=r*.951){
   if(!b.covers(x,z))return
   const inset=groundHugging.has(form)?.132-Math.min(.077,.041*h):.055
   const key=hash(x,z,6184)

@@ -1,5 +1,7 @@
 import {shoreCuts} from './shore-subdivide.js'
 import {outcrops} from './coastal-mesh.js'
+import {tihiGround} from './maungawhau-paint.js'
+import {tihiWay} from './maungawhau-survey.js'
 import {hasHeadDeck} from './coastal-head-level.js'
 import {beachStairs as hamiltonFlights} from './coastal-hamilton-level.js'
 import {boardwalkPaint,tamakiShoulder} from './coastal-boardwalk-paint.js'
@@ -31,6 +33,7 @@ import {glennPaving} from './university-glenn-plan.js'
 import {hallApron} from './university-hall-forecourt.js'
 import {whitakerApron} from './architecture-whitaker-plan.js'
 import {pembridgePaving} from './architecture-pembridge-plan.js'
+import {flatsPaving} from './architecture-waikohanga-plan.js'
 import {princeLane,princesPaint} from './streetscape-princes.js'
 import {pathMargins,accessFinish,mappedAccess,terraceLinks} from './access-surface.js'
 import {ngaohoAisle} from './streetscape-lanes.js'
@@ -48,6 +51,7 @@ import {westPaths} from './streetscape-west-road.js'
 import {plazaPaint,courtSurface} from './streetscape-plaza-layout.js'
 import {lynnPaving} from './streetscape-lynn.js'
 import {cutStations,stationPaving} from './station-terrain.js'
+import {stationBed} from './station-earthworks.js'
 import {trackMask,trackIndex} from './streetscape-track-grade.js'
 import {formationPaint} from './terrain-formation.js'
 import {nearJunctionCut,junctionPaving} from './terrain-trench.js'
@@ -217,7 +221,7 @@ function campbellReady(b){
 // Raised paths supply both the walking surface and the rendered deck.
 // Preserve the grass or bank below instead of painting a second path.
 function coveredPath(id){
-  return id===7637900&&hamiltonFlights.length||hasHeadDeck(id)
+  return id===7637900&&hamiltonFlights.length||hasHeadDeck(id)||tihiWay(id)
 }
 export function raster(b,size,groundHeight=null){
   const {cx,cz,region,ox,oz}=b,radius=b.size/2
@@ -265,6 +269,7 @@ export function raster(b,size,groundHeight=null){
   terracePaint(g,b,sealedAsphalt,PASTURE)
   parkingStripes(g,b,bays,pad)
   sportPaving(g,b,pad)
+  if(b.level<2)stationBed(g,b,PATH)
   trackMask(g,b)
   hamerPaint(g,b)
   paintPublic(g,b)
@@ -319,6 +324,7 @@ export function raster(b,size,groundHeight=null){
   // surveyed shared path. Resolve that overlap before painting the
   // carriageway, crossings and stop furniture, regardless of way order.
   for(const item of pavedPaths)stroke(g,item,item.w,bitumenPath)
+  tihiGround(g,b,STONE)
   gardenCourts(g,b,pad)
   ngaohoPaint(g,b)
   campusPaving(g,b,pad)
@@ -326,6 +332,7 @@ export function raster(b,size,groundHeight=null){
   hallApron(g,b)
   whitakerApron(g,b)
   pembridgePaving(g,b)
+  flatsPaving(g,b)
   tamakiShoulder(g,b)
   // The last ring of street tiles is still visible through a long
   // downhill view. Keep the lane, stop line and median coverage here

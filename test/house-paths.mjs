@@ -9,6 +9,7 @@ import {gardenPath} from '../src/auckland/streetscape-garden.js'
 import {GardenSteps} from '../src/auckland/streetscape-stair-index.js'
 import {groundAt} from '../src/auckland/streetscape-height.js'
 import {nearSegment} from '../src/auckland/world.js'
+import {frontageFences} from '../src/auckland/streetscape-fronts.js'
 
 const {world,area,get,keys}=district()
 const full=process.argv.includes('--all'),diag=process.argv.includes('--diag')
@@ -76,6 +77,36 @@ function scan(x,z,size=172){
     for(const k of ['p','n','u','c'])assert(g[k].every(Number.isFinite))
     assert(g.i.every(i=>i>=0&&i<g.p.length/3))
     for(let i=0;i<g.n.length;i+=3)assert(Math.hypot(g.n[i],g.n[i+1],g.n[i+2])>.956)
+  }
+}
+
+// Paired survey checks on narrow plots. Only route walks over the
+// existing aprons where both the imagery and vegetation agree. The
+// last two controls have similar geometry but inconclusive cover.
+for(const [id,x,z,shared] of [
+  [1018165,-2172.5,44568.5,true],[4192922,13120.5,17616.5,true],
+  [3865168,-1485.5,-7433.5,true],[5207826,-5829.5,38528.5,true],
+  [3716188,-6625.5,6738.5,true],[3936326,2471.5,6853.5,false],
+  [4078920,12604,5156,false]
+]){
+  area(x,z,378)
+  const b=new District(world,x-30,z-30,60,0,1)
+  const m=[...world.houses(x,z,38,true)].find(m=>m.id===id)
+  const q=frontagePlan(b,m),p=q.foot,g=q.drive
+  assert.equal(p.joined,shared,'unexpected entrance state at '+id)
+  if(!shared)continue
+  const to=(x,z,e)=>Math.sqrt(nearSegment(x,z,e.ax,e.az,e.bx,e.bz))
+  assert(g.drive&&!g.joined&&p.half>.51)
+  assert(to(x,z,p)>p.half+.724,'new turn conflicts with observed crown')
+  assert(to(p.bx,p.bz,g)<g.half-p.half,'footpath does not enter drive')
+  const toe=q.entry||{x:q.f.door.x,z:q.f.door.z}
+  assert(q.paths.some(e=>e.porch&&e.entryPath===p&&to(toe.x,toe.z,e)<.01&&
+    to(p.ax,p.az,e)<.01),'porch left behind')
+  const fence=frontageFences(b,4)
+  for(const e of [p,g])for(let i=0;i<=40;i++){
+    const a=i/40,u=e.ax+a*(e.bx-e.ax),v=e.az+a*(e.bz-e.az)
+    assert(!fence.some(w=>to(u,v,w)<.534),'barrier across approach at '+id)
+    assert(!world.blocked(u,v,.339,m=>m.id!==id),'blocked approach at '+id)
   }
 }
 

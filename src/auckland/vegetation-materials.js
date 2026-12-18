@@ -52,6 +52,9 @@ export function leafRange(quality,shrub=false){
   const distance=quality===2?19.6:14.2
   return shrub?distance*.47:distance
 }
+// Inside a broad crown the individual terminal shoots only need to
+// separate at arm's length. Beyond that, keep their folded outline.
+export const innerFraction=.298
 export const needleRange=1.253
 // Connected swathes read as one silhouette well beyond the distance
 // at which a single shrub or clump can be resolved.
@@ -233,15 +236,17 @@ function needleSheet(){
 
 // The shadow passes use the same hand-off between a branch and its
 // individual blades. Otherwise close foliage casts an oversized flat shadow.
-const recede=`
-  vec3 attachment=(modelMatrix*instanceMatrix*vec4(shootRoot,1.)).xyz;
+const recede=(close,needle)=>`
+  vec3 attachment=(modelMatrix*instanceMatrix*vec4(shootRoot.xyz,1.)).xyz;
   float gap=distance(plantEye,attachment);
-  float fade=smoothstep(.52*tipRange,tipRange+.001,gap);
-  float close=smoothstep(.696,1.567,gap);
-  transformed=mix(shootRoot,position,mix(.598*close,1.,fade));
+  float tipRadius=mix(innerRange,tipRange,shootRoot.w);
+  float fade=smoothstep(.52*tipRadius,tipRadius+.001,gap);
+  float close=smoothstep(${close?'1.754,3.514':'.696,1.567'},gap);
+  transformed=mix(shootRoot.xyz,position,mix(${needle?'.531':'.598'}*close,1.,fade));
 `
-const unfurl=`
-  float fade=smoothstep(.52*tipRange,tipRange+.001,distance(plantEye,(modelMatrix*instanceMatrix[3]).xyz));
+const unfurl=filtered=>`
+  float tipRadius=${filtered?'mix(innerRange,tipRange,exterior)':'tipRange'};
+  float fade=smoothstep(.52*tipRadius,tipRadius+.001,distance(plantEye,(modelMatrix*instanceMatrix[3]).xyz));
   transformed*=sqrt(1.-fade);
 `
 
@@ -256,7 +261,7 @@ function register(mat,id,level,m,mode){
   const moving=!stem&&mode!=='stone'
   const cutBack=sheet&&level===0
   const key='Auckland vegetation '+mode+(spreading?' mature':'')+(cutBack?' core':'')
-  const growth=cutBack?(mode==='needle'?recede.replace('.598','.531'):recede):shoot?unfurl:''
+  const growth=cutBack?recede(filtered&&mat.plantQuality!==0,mode==='needle'):shoot?unfurl(filtered):''
   const shrub=mode==='bush'||mode==='bushBlade'||mode==='manawa'
   const compact=shrub||mode==='crown'||mode==='blade'
   const tipScale=mode==='needle'||mode==='spines'?needleRange:1
@@ -264,19 +269,22 @@ function register(mat,id,level,m,mode){
   // Anchor fresh growth at its petiole. Larger fronds respond more at
   // their tips, leaving the basal strap and woody support stationary.
   const bend=shoot?'smoothstep(0.,.361,length(position))':
-    cutBack?'smoothstep(0.,.337,length(position-shootRoot))':'smoothstep(0.,1.861,position.y)'
+    cutBack?'smoothstep(0.,.337,length(position-shootRoot.xyz))':'smoothstep(0.,1.861,position.y)'
   const vary='varying vec2 leafUV; varying vec2 foliageLevel; varying float foliagePhase;\n'
   const vertex=(s,lighting=false)=>{
     const quality=mat.plantQuality??1
     s.uniforms.plantEye={value:mat.plantEye||new T.Vector3()}
     const reach=quality||compact?leafRange(quality,shrub)*tipScale:0
     s.uniforms.tipRange={value:reach}
+    s.uniforms.innerRange={value:quality?reach*innerFraction:0}
     s.uniforms.windTime=windTime
     s.uniforms.standRange={value:id.startsWith('treeBank')?bankRange:mode==='manawa'?500:mode==='stone'?77:0}
     s.uniforms.foliageQuality={value:treeScale(10,quality)}
     s.uniforms.foliageRange={value:plantBands(mat)[level]}
-    s.vertexShader=levels+(cutBack?'attribute vec3 shootRoot;\n':'')+
-      'uniform float windTime; uniform float tipRange; varying vec2 leafUV;\n'+s.vertexShader
+    // A three-component attachment on herbs and needles reads 1.0
+    // for W, preserving the normal reach for every one of their tips.
+    s.vertexShader=levels+(cutBack?'attribute vec4 shootRoot;\n':shoot&&filtered?'attribute float exterior;\n':'')+
+      'uniform float windTime; uniform float tipRange; uniform float innerRange; varying vec2 leafUV;\n'+s.vertexShader
       .replace('#include <begin_vertex>',`
         #include <begin_vertex>
         leafUV=uv;

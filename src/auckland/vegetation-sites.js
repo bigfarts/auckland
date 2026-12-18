@@ -13,7 +13,7 @@ import {onHarbour} from './crossing.js'
 import {clearBridgeCrown} from './vegetation-harbour.js'
 import {lincolnNorth} from './vegetation-turning.js'
 import {nearCut} from './streetscape-retaining.js'
-import {campusCanopy,libraryCanopy} from './vegetation-campus.js'
+import {campusCanopy,libraryCanopy,symondsCanopy} from './vegetation-campus.js'
 import {campusHardscape,clearFootbridge,inWellesleyCut} from './vegetation-campus-paths.js'
 import {bermTrees} from './vegetation-berm.js'
 import {footpathTrees} from './vegetation-pits.js'
@@ -339,6 +339,7 @@ export function* resolvedTrees(site,pad=0,withPits=true){
     }
   }
   yield* libraryCanopy(site,r)
+  yield* symondsCanopy(site,r)
   yield* civicTrees(site,r)
   yield* streetGrates(site,r)
   yield* freyCanopy(site,r)

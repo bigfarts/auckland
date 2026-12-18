@@ -5,6 +5,7 @@ import {gullyApproach} from './terrain-gully.js'
 import {tableLift} from './streetscape-tables.js'
 import {unsignalledMerge,pocketOffset,platformOnRoad} from './streetscape-control-survey.js'
 import {controls} from './traffic-controls.js'
+import {bridgeLines} from './terrain-approach.js'
 import {clamp,mix,hash,noise,nearSegment} from './world.js'
 
 const key=(x,z)=>Math.round(x*20)*8388608+Math.round(z*20)
@@ -100,6 +101,7 @@ function prepare(e){
   const start=trim(e,e.a),end=trim(e,e.b)
   e.near=p(e,start)
   e.far=p(e,e.length-end)
+  bridgeLines(e)
   e.span=e.length-start-end
   e.tail=end
 }

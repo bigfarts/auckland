@@ -10,6 +10,7 @@ import {clinicBanks} from './streetscape-eden.js'
 import {campusBanks} from './streetscape-princes.js'
 import {barrackBanks} from './streetscape-barracks-plan.js'
 import {maioroBank,maioroGrade} from './terrain-maioro.js'
+import {ballastBank,ballastGrade} from './terrain-ballast.js'
 import {parkingBanks,parkingLine} from './terrain-parking.js'
 import {lambieBanks,lambieGrade,lambieWall} from './terrain-lambie.js'
 import {lynnBanks,replacesLine,lynnTerrain} from './streetscape-lynn.js'
@@ -155,6 +156,7 @@ export function retainingIndex(world,s){
     barrackBanks(put)
     wellesleyBanks(put)
   }
+  if(s.i===-3&&s.j===2)ballastBank(put)
   if(s.i===-3&&s.j===4)maioroBank(put)
   const lambie=s.j===12&&(s.i===8||s.i===9)
   if(lambie)lambieBanks(put)
@@ -207,6 +209,7 @@ export function retainedTerrain(world,s,x,z,h){
   if(!index)return h
   if(s.i===1&&s.j===-1)h=wellesleyGrade(x,z,h)
   if(s.junctionRows)h=junctionFloor(s,x,z,h)
+  if(s.i===-3&&s.j===2)h=ballastGrade(x,z,h)
   if(s.i===-3&&s.j===4)h=maioroGrade(x,z,h)
   if(s.j===12&&(s.i===8||s.i===9))h=lambieGrade(x,z,h)
   if(s.j===4&&(s.i===-6||s.i===-5))h=lynnTerrain(x,z,h)

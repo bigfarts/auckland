@@ -14,9 +14,22 @@ const {area,world}=district()
 const [X,Z]=freyPoint(-17,14)
 area(X,Z,240)
 const stream=Object.assign(Object.create(Stream.prototype),{
-  world,marina:{},traffic:{used:false},trains:{},gardenSteps:{at:()=>-Infinity},obstacles:new Map()})
+  world,marina:{},traffic:{used:false},trains:{},gardenSteps:{at:()=>-Infinity,rebuild(){}},
+  view:{camera:{position:{x:0,z:0}}},obstacles:new Map(),ready:[],stats:{compile:0},reindex:true})
 const sites=new Map([...world.houses(X,Z,91)].map(m=>[m.id,m]))
-const through=[[-17.102,-7.34],[-17.102,8.46],freyRun(-1.16,-1.04),
+function build(level){
+  const b=new District(world,1440,-960,120,level,1)
+  for(const id of [frey.hall,frey.wing,frey.store]){
+    const m=sites.get(id),outline=corners(m.r[1],m.s)
+    assert(civic(b,m,outline,edges(outline),m.r[2]*.1),'missing hall assembly')
+  }
+  return b
+}
+const near=build(0)
+stream.groups=new Map([[0,{solids:near.obstacles}]])
+stream.apply()
+assert(stream.obstacles.size>0,'physical seats and tables')
+const through=[[-17.102,-7.13],[-17.102,8.46],freyRun(-1.16,-1.04),
   freyRun(-1.16,6.699),[-17.56,26.419],[-14.36,26.733],[-14.36,37.512]]
 const routes=[through,[[-34.26,7.71],[-12.18,8.316],[-3.14,6.783]],
   [[-28.419,14.849],[-15.184,12.283],[-10.357,8.997]]]
@@ -60,17 +73,15 @@ function depth(b,x,z,origin,material){
   return h
 }
 for(const level of [0,1,2,3]){
-  const b=new District(world,1440,-960,120,level,1)
-  for(const id of [frey.hall,frey.wing]){
-    const m=sites.get(id),outline=corners(m.r[1],m.s)
-    assert(civic(b,m,outline,edges(outline),m.r[2]*.1),'missing hall assembly')
-  }
+  const b=level?build(level):near
   let count=0
   for(const batch of b.batches.values()){
     count+=batch.i.length/3
     for(const a of Object.values(batch))assert(a.every(Number.isFinite))
   }
-  console.log('Freyberg L'+level,count)
+  assert(count<[21800,8220,2940,2240][level],'geometry budget '+count)
+  const h=depth(b,...freyPoint(-.868,38.591),19,'metal')
+  assert(Math.abs(h-18.411)<.011,'flat service roof')
   for(const [x,z,h] of rays){
     const top=depth(b,x,z,h+.01,'kerb')
     assert(Math.abs(top-h)<.01,'missing top at '+freyLocal(x,z)+' h '+top+'/'+h)

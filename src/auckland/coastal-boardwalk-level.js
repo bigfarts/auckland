@@ -1,3 +1,5 @@
+import {tihiSeat} from './maungawhau-survey.js'
+import {tihiSite,tihiFloor,tihiGrade,tihiMargin} from './maungawhau-level.js'
 import {headSite,headAt,headGrade} from './coastal-head-level.js'
 import {hamiltonSite,hamiltonFloor,hamiltonGrade,hamiltonMargin} from './coastal-hamilton-level.js'
 import {westAt,westGrade} from './coastal-ramp-level.js'
@@ -10,11 +12,12 @@ const limit=t=>Math.max(0,Math.min(1,t))
 // Fast broad-phase for both the terrain sampler and the vegetation
 // worker. Only the short list of local sections needs a mitre test.
 export function nearBoardwalk(x,z,pad=0){
-  return hamiltonSite(x,z,pad)||headSite(x,z,pad)||
+  return hamiltonSite(x,z,pad)||headSite(x,z,pad)||tihiSite(x,z,pad)||
     x>7524-pad&&x<9716+pad&&z> -944-pad&&z< -447+pad
 }
 export function promenadeName(x,z){
   if(walkFloor(x,z)==null)return
+  if(tihiSite(x,z))return 'Maungawhau / Mount Eden'
   if(hamiltonSite(x,z))return 'Hamilton Beach Reserve'
   if(headSite(x,z))return x<5650?'Cheltenham Steps':'Maungauika Coastal Track'
   if(clubFloor(x,z)!=null)return 'Kohimarama Yacht Club'
@@ -112,6 +115,7 @@ export function slipAt(x,z){
 
 export function walkFloor(x,z){
   if(!nearBoardwalk(x,z))return
+  if(tihiSite(x,z))return tihiFloor(x,z)
   if(hamiltonSite(x,z))return hamiltonFloor(x,z)
   if(headSite(x,z))return headAt(x,z)?.h
   const launch=westAt(x,z)
@@ -138,6 +142,7 @@ export function walkFloor(x,z){
 // Fit the near bank to the underside of the planking and the sloping
 // basalt face, keeping unmodified terrain beyond the join with the sand.
 export function beachGrade(x,z,raw){
+  if(tihiSite(x,z))return tihiGrade(x,z,raw)
   if(hamiltonSite(x,z))return hamiltonGrade(x,z,raw)
   if(headSite(x,z))return headGrade(x,z,raw)
   const bank=bankGrade(x,z,raw)
@@ -191,6 +196,7 @@ function bankGrade(x,z,raw){
 }
 
 export function beachFixture(p){
+  if(p.k===22&&tihiSeat(p.x,p.z))return true
   if(p.x<9157||p.x>9716||p.z< -601||p.z> -447)return false
   if(p.k===26)return Math.abs(p.x-9597)<.18&&Math.abs(p.z+536.5)<.18
   if(p.k===40)return Math.abs(p.x-9585.8)<.18&&Math.abs(p.z+533)<.18
@@ -204,6 +210,7 @@ export function beachFixture(p){
 // separately, and may overhang the public path from the grass margin.
 export function boardwalkMargin(x,z,r=0){
   if(!nearBoardwalk(x,z))return false
+  if(tihiSite(x,z,r))return tihiMargin(x,z,r)
   if(hamiltonSite(x,z,r))return hamiltonMargin(x,z,r)
   if(headSite(x,z,r))return !!headAt(x,z,r+.154)
   const slip=slipAt(x,z)

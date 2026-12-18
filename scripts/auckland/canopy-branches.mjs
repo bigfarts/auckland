@@ -10,7 +10,9 @@ const width=n*columns,height=n*rows*2
 const bytes=Buffer.alloc(width*height*2)
 const size=12.8
 function views(form,offset){
-  const timber=crown(form,0,new Map()).find(([,id])=>id.startsWith('treeWood'))
+  // The final walking mesh is L2. Keep its fork positions and projected
+  // area as a bare tree gives way to its distant silhouette in winter.
+  const timber=crown(form,2,new Map()).find(([,id])=>id.startsWith('treeWood'))
   if(!timber)throw Error('Missing branch model for '+form)
   const geometry=timber[0]
   const {position}=geometry.attributes,index=geometry.index.array

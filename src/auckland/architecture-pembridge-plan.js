@@ -1,3 +1,4 @@
+import {entrySpan} from './architecture-entry-span.js'
 // NZTM plan coordinates on Symonds Street. U runs towards the city,
 // V towards the lower rear drive. Heights are NZVD metres. The surveyed
 // building outline includes the open stepped carport at its rear.
@@ -12,6 +13,11 @@ export const entrance=8.728
 export const pemPoint=(u,v)=>[x0+c*u+s*v,z0-s*u+c*v]
 export const pemSide=(x,z)=>(x-x0)*c-(z-z0)*s
 export const pemDepth=(x,z)=>(x-x0)*s+(z-z0)*c
+// Bed edges in the same UV frame followed by the height of the soil.
+export const pemPlanters=[
+  [5.586,7.412,-2.879,-2.268,51.698],
+  [10.041,11.599,-2.879,-2.268,51.497]
+]
 const weight=t=>t<=0?0:t>=1?1:t*t*(3-2*t)
 export const verge=u=>51.027-.049*(u-entrance)
 
@@ -29,12 +35,7 @@ export function pembridgeGrade(x,z,h){
 export function pembridgeLink(route,points){
   if(route.id!==entranceLink)return
   // Normal to the doorway with a small fall across the footbridge.
-  const a=pemPoint(entrance,-4.879),b=pemPoint(entrance,1.093)
-  Object.assign(points[0],{x:a[0],z:a[1],y:datum-.052})
-  Object.assign(points[1],{x:b[0],z:b[1],y:datum-.052})
-  route.half=.903
-  route.crossfall=-.011
-  route.entry=true
+  entrySpan(route,points,pemPoint,entrance,-4.879,1.093,datum,datum,.903,-3.228,-.011)
 }
 export function pembridgeOpen(id,x,z,r){
   if(id!==pembridge&&id!==rearCanopy)return false

@@ -25,6 +25,8 @@ export function cityMaterials(mat,quality=0){
   mat.lookoutRail=new T.MeshStandardMaterial({color:new T.Color(1.14,1.12,1.076),vertexColors:true,
     side:T.DoubleSide,metalness:.237,roughness:.403,envMapIntensity:.989})
   mat.lookoutDeck=weather(new T.MeshStandardMaterial({vertexColors:true,roughness:.86,side:T.DoubleSide}),'boards')
+  mat.tihiDeck=weather(new T.MeshStandardMaterial({vertexColors:true,roughness:.81,side:T.DoubleSide}),'tonka')
+  mat.tihiMesh=weather(new T.MeshStandardMaterial({vertexColors:true,roughness:.724,metalness:.193,side:T.DoubleSide}),'grating')
   forestMaterials(mat)
   mat.resin=new T.MeshStandardMaterial({map:mat.road.map,normalMap:mat.road.normalMap,normalScale:new T.Vector2(.27,.27),
     color:new T.Color(2.39,.162,.856),roughness:.777,vertexColors:true,side:T.DoubleSide})

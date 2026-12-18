@@ -34,5 +34,89 @@ try{
   console.log('Exposure range',Math.min(...frames),Math.max(...frames),'largest change in stops',delta,'rest variation',fluctuation)
   assert.ok(frames.every(x=>x>=.83&&x<=2.06))
   assert.ok(spread>.36&&delta<.158&&fluctuation<.03)
+  await checkCards(page)
   assert.deepEqual(errors,[])
 }finally{await browser.close()}
+
+// Exercise the production shaders against a uniform radiance source.
+// A one-pixel test card separates camera adaptation from scene motion.
+async function meterCards(){
+  const T=await import('/vendor/three/three.module.js')
+  const {exposureMeter}=await import('/src/exposure.js')
+  const renderer=new T.WebGLRenderer()
+  const byte=T.UnsignedByteType
+  function card(type){
+    const texel=new (type===byte?Uint8Array:Uint16Array)(4)
+    const texture=new T.DataTexture(texel,1,1,T.RGBAFormat,type)
+    const depthTexture=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1)
+    depthTexture.needsUpdate=true
+    const weather={sceneGrade:{value:new T.Vector3(.021,.033,.066)},nightLevel:{value:0}}
+    const meter=exposureMeter(renderer,{texture,depthTexture},{value:null},weather)
+    const camera=new T.PerspectiveCamera()
+    const read=()=>meter.diagnostics().exposure
+    function expose(radiance,material=1,night=0){
+      weather.nightLevel.value=night
+      for(let i=0;i<4;i++){
+        const v=i===3?material:radiance
+        texel[i]=type===byte?Math.round(v*255):T.DataUtils.toHalfFloat(v)
+      }
+      texture.needsUpdate=true
+    }
+    function jump(){
+      meter.cut()
+      meter.measure(camera,0,0)
+      return read()
+    }
+    expose(.82)
+    const bright=jump()
+    expose(.055)
+    const dark=jump()
+    let largest=0,prev=dark
+    expose(.82)
+    for(let i=0;i<5;i++){
+      if(i===0)camera.position.set(9,5.04,0)
+      meter.measure(camera,.09,i)
+      const e=read()
+      largest=Math.max(largest,Math.abs(Math.log2(e/prev)))
+      prev=e
+    }
+    // Tiny per-frame changes must reach their destination even when
+    // gain is stored in a normalized byte.
+    for(let i=0;i<412;i++)meter.measure(camera,.008,0)
+    const settled=read()
+    expose(.055)
+    for(let i=0;i<412;i++)meter.measure(camera,.008,0)
+    const returned=read()
+    const gains=[]
+    for(const tag of [.625,.6171875,.28125,.27734375]){
+      expose(.74,tag,1)
+      gains.push(jump())
+    }
+    return {bright,dark,largest,settled,returned,gains}
+  }
+  const rows=[card(byte)]
+  if(renderer.extensions.has('EXT_color_buffer_float'))rows.push(card(T.HalfFloatType))
+  renderer.dispose()
+  return rows
+}
+// Supply the source modules locally even when testing the offline HTML.
+async function checkCards(page){
+  // Intercept every request before navigation. The test makes no
+  // external requests and uses the same Three build as the scene.
+  const host='http://exposure.test'
+  const modules=['/src/exposure.js','/vendor/three/Pass.js','/vendor/three/three.module.js','/vendor/three/three.core.js']
+  await page.route(host+'/**',route=>{
+    const path=new URL(route.request().url()).pathname
+    if(path==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><link rel="icon" href="data:,">'})
+    if(!modules.includes(path))return route.abort()
+    return route.fulfill({contentType:'application/javascript',path:resolve('.'+path)})
+  })
+  await page.goto(host)
+  for(const {bright,dark,largest,settled,returned,gains} of await page.evaluate(meterCards)){
+    console.log('Meter calibration',bright,dark,'largest change',largest,'settled',settled,returned)
+    assert.ok(bright<.86&&dark>2.)
+    assert.ok(largest<.17)
+    assert.ok(Math.abs(bright-settled)<.022&&Math.abs(dark-returned)<.031)
+    assert.ok(gains[0]<.86&&gains[1]>2&&gains[2]<.86&&gains[3]>2)
+  }
+}

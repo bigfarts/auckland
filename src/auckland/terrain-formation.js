@@ -1,3 +1,5 @@
+import {ballastPaint} from './terrain-ballast.js'
+
 // Open cuttings where the bare-earth surface rolls across the railway.
 // The sampled profile is continuous through the adjacent surveyed track
 // sections. Use only those sections, never the parallel covered lines.
@@ -47,6 +49,7 @@ export function separatedRail(x,z){
   return false
 }
 export function formationPaint(g,b){
+  ballastPaint(g,b)
   const pad=b.size*.5+8
   for(const s of strips){
     if(b.cx<s.x-pad||b.cz<s.z-pad||b.cx>s.a+pad||b.cz>s.b+pad)continue

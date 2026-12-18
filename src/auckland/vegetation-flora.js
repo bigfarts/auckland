@@ -454,26 +454,73 @@ function plumePalm(g,bark,level){
   }
 }
 
+// Nīkau. The youngest fronds rise almost vertically within the older
+// ones. Leaflets sit close together and ascend along the midrib, giving
+// each frond a narrow, folded profile. A juvenile palm has less exposed
+// trunk, longer upright fronds and a less swollen sheath.
+// https://www.nzpcn.org.nz/flora/species/rhopalostylis-sapida/
+function nikauCrown(g,crown,young,level){
+  const shaft=level?[-.041,.274,.762,1.009]:[-.041,.141,.297,.529,.762,.886,1.009]
+  const radii=level?[.174,.342,.292,.154]:[.174,.277,.328,.347,.292,.238,.154]
+  nikauPart(g,shaft.map(t=>move(crown,up,t)),radii.map(r=>r*(young?.654:.937)),
+    [14,7,4][level],tint(0x607742),sheath,0,level?1:2)
+  const fronds=young?12:16,shape=jitterSeed(young?1217:39368)
+  for(let i=0;i<fronds;i++){
+    // Keep each rachis and its folds aligned through all three levels.
+    const f=i/(fronds-1),a=turn*i+shape(-.216,.237)
+    const reach=((young?2.81:2.617)-2.431*f**1.573)*shape(.856,1.054)
+    const height=mix(young?8.037:7.776,10.057,f)+shape(-.388,.248)*(1-f)
+    const arc=(young?.781:.411)*(1-f*.56)
+    const sweep=shape(-.417,.541),rise=(young?1.165:1.524)*(1-f)
+    const source=move(crown,up,.53+.393*f).add(polar(a,young?.081:.127))
+    const at=t=>move(source,side(a),sweep*t*t).add(
+      polar(a,reach*t*(1-arc*(1-t)),t*(height-source.y+rise*(1-t))))
+    const n=[10,5,3][level]
+    const path=Array.from({length:n+1},(_,j)=>at(j/n))
+    limb(g,path,path.map((_,j)=>mix(.055,.006,j/n)),level?3:5,tint(0x82734a,.514+f*.331))
+    const pigment=f>.87?0x748744:f<.143?0x5e6a36:0x576d3a
+    const colour=tint(pigment,shape(.761,1.086)*(.616+.394*f))
+    const fold=shape(.176,.451)*(1+.171*f)
+    const start=g.uv.length,count=[41,17,6][level]
+    const rnd=jitterSeed(13861+i*4597)
+    const across=side(a),heel=(young?.251:.197)+.034*Math.sin(a*.713)
+    for(let j=0;j<count;j++)for(const sign of [-1,1]){
+      const phase=(j+rnd(.203,.682)+(sign<0?.087:.257))/count
+      const t=heel+(.982-heel)*phase,k=Math.floor(t*n)
+      const p=between(path[k],path[k+1],t*n-k)
+      const tangent=at(t+.005).sub(at(t-.005)).normalize()
+      const face=cross(across,tangent)
+      // The tips narrow and sweep forward. Keep opposing pinnae on
+      // the same side of the rib's plane, with only a slight tip roll.
+      const opening=(.684+.33*phase)*Math.min(1,.074+5.74*(1-phase))**.764
+      const length=(young?1.408:1.164)*opening*rnd(.871,1.108)*(1-.394*f*f)
+      const width=[.056,.143,.368][level]*(young?1.20:1)
+      const dir=move(vec(),tangent,length*(.67+.136*phase))
+        .addScaledVector(across,length*sign*(.648-.269*phase))
+        .addScaledVector(face,length*(fold+.099*Math.sin(t*15)+rnd(-.128,.089)))
+      const fall=move(vec(0,-length*rnd(.067,.237),0),face,-length*.164)
+      blade(g,p,dir,tangent,width,fall,tint(colour,rnd(.771,1.193)),
+        level?2:4,level?0:.167,rnd(-.318,.386))
+    }
+    markFrond(g,start,nikauLeaf,i)
+  }
+  if(!level&&!young)nikauBerries(g,crown,jitterSeed(934258))
+}
+
 function featherPalm(g,bark,form,level){
   const nikau=form.startsWith('nikau'),young=form==='nikauYoung'
   const rnd=jitterSeed(young?5196:nikau?934258:5183)
-  const spineRng=jitterSeed(young?1217:nikau?39368:90073)
   const lean=polar(rnd(0,6.28),nikau?.174:.316)
-  const h=young?5.78:nikau?6.211:7.946
+  const h=young?4.14:nikau?6.211:7.946
   const top=move(vec(0,h,0),lean),crown=move(top,up,nikau?-.762:-.537)
   const trunk=[vec(0,-1.19,0),vec(0,0,0),vec(0,.43,0),move(vec(0,h*.49,0),lean,.318),crown]
-  const scale=young?.824:nikau?.86:1.366
+  const scale=young?.694:nikau?.86:1.366
   stem(bark,trunk,[.432,.373,.276,.251,.243].map(r=>r*scale),0xd3c6b6,level,nikau?24.9:15.8,nikau?1:5)
   rootCollar(bark,.373*scale,level)
-  if(nikau){
-    const shaft=level?[-.041,.274,.762,1.009]:[-.041,.141,.297,.529,.762,.886,1.009]
-    const radii=level?[.174,.342,.292,.154]:[.174,.277,.328,.347,.292,.238,.154]
-    nikauPart(g,shaft.map(t=>move(crown,up,t)),radii,[14,7,4][level],tint(0x6f824a),sheath,0,level?1:2)
-  }else{
-    const cap=[crown,move(crown,up,.274),top,move(top,up,.247)]
-    limb(g,cap,[.302,.436,.377,.143],[14,7,4][level],tint(0x725635),{steps:level?1:4})
-  }
-  if(!nikau&&level<2){
+  if(nikau){nikauCrown(g,crown,young,level);return}
+  const cap=[crown,move(crown,up,.274),top,move(top,up,.247)]
+  limb(g,cap,[.302,.436,.377,.143],[14,7,4][level],tint(0x725635),{steps:level?1:4})
+  if(level<2){
     const bases=jitterSeed(333615)
     // Overlap the old leaf bases on the upper stem. The lowest roots
     // of the fronds sit in these shoes, so they stay connected even
@@ -488,51 +535,49 @@ function featherPalm(g,bark,form,level){
       strap(g,p,d,polar(a,-.043,-.066),side(a),level?.257:.224,colour,level?2:4,.536)
     }
   }
-  const total=young?14:nikau?18:52
+  const total=52,spineRng=jitterSeed(90073)
   for(let i=0;i<total;i++){
     const a=turn*i+spineRng(-.209,.202),f=i/(total-1)
     const length=spineRng(.864,1.087)
     // Old date fronds descend beneath the stem cap. Mid-age fronds arch
     // out towards the full canopy radius while the youngest rise upright.
     const spread=(4.164-3.483*f**2.48)*(1-.497*Math.max(0,1-f/.287)**2)
-    const r=length*(nikau?2.793-2.064*f:spread)
-    const y=length*(nikau?(young?2.921:2.486)+f*1.579:.981+1.423*f)
-    const drop=length*(nikau?1.472-1.216*f:3.041-2.898*f**1.091)
-    const root=top.clone().add(polar(a,nikau?.13:.204,nikau?i*.006:.58*f-.371))
+    const r=length*spread
+    const y=length*(.981+1.423*f)
+    const drop=length*(3.041-2.898*f**1.091)
+    const root=top.clone().add(polar(a,.204,.58*f-.371))
     const spine=polar(a,r,y)
     const bow=side(a).multiplyScalar(spineRng(-.474,.433)).addScaledVector(up,-drop)
     const at=t=>move(root,spine,t).addScaledVector(bow,t*t)
-    const pigment=nikau?0x687c40:i<3?0x5e452d:i<9?0x4b4223:i<35?0x444623:0x4a4c24
-    const colour=tint(pigment,spineRng(.716,1.117)*(nikau?.614+.394*f:.314+.5*f))
+    const pigment=i<3?0x5e452d:i<9?0x4b4223:i<35?0x444623:0x4a4c24
+    const colour=tint(pigment,spineRng(.716,1.117)*(.314+.5*f))
     // A single rib curves through the paired blades. At lower detail
     // derive the base from the reduced rib, so no leaf ever floats
     // below it at the midpoint of an arc.
     const n=[8,5,3][level]
     const path=Array.from({length:n+1},(_,j)=>at(j/n))
-    limb(g,path,path.map((_,j)=>mix(.052,.008,j/n)),level?3:5,tint(nikau?0x808744:0x81723f,.593+f*.298))
-    const start=g.uv.length,style=nikau?nikauLeaf:i<3?spent:feather
-    if(level&&!nikau){
+    limb(g,path,path.map((_,j)=>mix(.052,.008,j/n)),level?3:5,tint(0x81723f,.593+f*.298))
+    const start=g.uv.length,style=i<3?spent:feather
+    if(level){
       featherEdge(g,path,spine,bow,a,colour,level,rnd)
       markFrond(g,start,style,i)
       continue
     }
-    const count=nikau?[38,17,6][level]:39
+    const count=39
     for(let j=0;j<count;j++)for(const sign of [-1,1]){
       const t=.169+.804*(j+rnd(.087,.888))/count
       const k=Math.floor(t*n)
       const p=between(path[k],path[k+1],t*n-k),tangent=move(spine,bow,2*t).normalize()
-      const length=(nikau?.984:1.022)*Math.pow(Math.sin(t*2.98),nikau?.813:.641)*rnd(.761,1.224)
-      const shaft=side(a).multiplyScalar(length*sign).addScaledVector(tangent,length*(nikau?.306:.634))
-        .addScaledVector(up,length*(nikau?rnd(.188,.761):rnd(.062,.33)))
+      const length=1.022*Math.pow(Math.sin(t*2.98),.641)*rnd(.761,1.224)
+      const shaft=side(a).multiplyScalar(length*sign).addScaledVector(tangent,length*.634)
+        .addScaledVector(up,length*rnd(.062,.33))
       const fall=move(vec(0,-length*rnd(.33,.746),0),tangent,length*.107)
-      const leaf=tint(colour,rnd(.79,1.157)*(nikau?1:.743+.667*t))
-      const width=nikau?[.073,.163,.441][level]:.107
-      blade(g,p,shaft,tangent,width,fall,leaf,level?2:nikau?4:3,level?0:.21,rnd(-.473,.348))
+      const leaf=tint(colour,rnd(.79,1.157)*(.743+.667*t))
+      blade(g,p,shaft,tangent,.107,fall,leaf,3,.21,rnd(-.473,.348))
     }
     markFrond(g,start,style,i)
   }
-  if(!level&&nikau&&!young)nikauBerries(g,crown,rnd)
-  if(level<2&&!nikau)for(let j=0;j<(level?14:31);j++){
+  if(level<2)for(let j=0;j<(level?14:31);j++){
     const a=j*turn
     const source=crown.clone().add(polar(a,.243,rnd(.098,.446)))
     const dir=polar(a,rnd(.324,.814),rnd(-.832,-.268))

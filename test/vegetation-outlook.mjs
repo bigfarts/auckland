@@ -6,9 +6,11 @@ import {existsSync,readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {gunzipSync} from 'node:zlib'
+import {Triangle,Vector3} from '../vendor/three/three.module.js'
 import {amendedCanopy,readCanopyChanges} from '../src/auckland/canopy-changes.js'
 import {groveData,readGroveMix} from '../src/auckland/outlook-vegetation-data.js'
 import {coarseBranch} from '../src/auckland/vegetation-twiglets.js'
+import {crown} from '../src/auckland/vegetation-growth.js'
 import {canopyTransition} from '../src/auckland/canopy-transition.js'
 import {scaffoldTree} from '../src/auckland/vegetation-ramification.js'
 import {canopyCentre,coastalForks,groveMaterials,crowns} from '../src/auckland/outlook-canopy.js'
@@ -136,15 +138,51 @@ try{
     assert.equal(palms.geometry.attributes.survey.getY(i),datePalm?7:h>165?17:16)
   palms.geometry.dispose()
 
+  // A shift off the source cell changes the coordinate hash. Recover
+  // both tint and grain through the measured bearing after relocation.
+  const whorls={stem:new Float32Array(4*whorledCrowns.length),kind:new Uint8Array(4*whorledCrowns.length)}
+  for(const [i,[x,z,h]] of whorledCrowns.entries()){
+    const yaw=Math.round(hash(x+.5,z+.5)*.00421*128/Math.PI)
+    whorls.stem.set([x+.92,0,z+.32,Math.round(.8*h)*.25],4*i)
+    whorls.kind.set([5,8,yaw,0],4*i)
+  }
+  const pines=crowns({i:0,j:0,trees:whorls},render)
+  for(const [i,[x,z,h,slot]] of whorledCrowns.entries()){
+    assert.equal(pines.geometry.attributes.survey.getY(i),slot??(h>=140?13:5))
+    assert.equal(pines.geometry.attributes.kind.getW(i),hash(x+.5,z+.5)%152)
+  }
+  pines.geometry.dispose()
+
   // Every azimuth and elevation must retain a projected branch
   // silhouette and a meaningful depth before perspective projection.
   const visible=new Uint32Array(16*12)
   for(let y=0,k=0;y<1536;y++)for(let x=0;x<2048;x++,k+=2){
     const cover=wood.data[k],depth=wood.data[k+1]
     assert(depth<=cover)
-    if(cover&&depth)visible[(x>>7)+16*(y>>7)]++
+    if(cover&&depth)visible[(x>>7)+16*(y>>7)]+=cover
   }
   assert(visible.every(x=>x>0))
+  // Project the final walking mesh independently. Overlapping limbs
+  // lower its opaque area, but an atlas baked from a different level
+  // can easily double it and turn bare crowns opaque in winter.
+  for(const [row,form] of ['plane','poplar'].entries()){
+    const [wood]=crown(form,2,new Map()).find(([,id])=>id.startsWith('treeWood'))
+    const {position}=wood.attributes,index=wood.index.array
+    const face=new Triangle(),areas=[]
+    for(let j=0;j<index.length;j+=3){
+      face.a.fromBufferAttribute(position,index[j])
+      face.b.fromBufferAttribute(position,index[j+1])
+      face.c.fromBufferAttribute(position,index[j+2])
+      areas.push(face.getNormal(new Vector3()).multiplyScalar(face.getArea()))
+    }
+    for(let i=0;i<96;i++){
+      const azimuth=i%16*Math.PI/8,elevation=((i>>4)-1)*Math.PI/8
+      const eye=new Vector3().setFromSphericalCoords(1,Math.PI/2-elevation,azimuth)
+      const projected=areas.reduce((s,v)=>s+Math.max(0,v.dot(eye)),0)
+      const opaque=visible[row*96+i]*(12.8/128)**2/255
+      assert(opaque>projected*.62&&opaque<projected*1.01,form+' branch area '+i)
+    }
+  }
   let trees=0,cells=0,matched=0
   const axes=new Float32Array(16)
   for(const [i,j] of [[1,-1],[-1,-1],[4,3],[3,-3]]){

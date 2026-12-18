@@ -44,7 +44,7 @@ export const roomRay=`
 export const retailCeiling=`
       // Light fittings are spaced in metres. A dim pool surrounds a
       // recessed downlight, while office strips sit in a square grid.
-      bool warmRoom=form==18.||form==19.||form==30.||form==22.;
+      bool warmRoom=form==18.||form==19.||form==30.||form==22.||(form>=41.&&form<44.);
       bool downlights=warmRoom||key<.354;
       vec2 period=downlights?vec2(1.931,1.894):vec2(1.812,2.416);
       vec2 lampWorld=vec2(wall.x/pitch.x,journey);

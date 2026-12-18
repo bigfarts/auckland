@@ -171,6 +171,7 @@ export function controls(view,quality,initial){
     travel.flight(on)
     p.y=eye=elevation+1.67
     positionName(p.x,p.z)
+    view.meter.cut()
     view.invalidate()
     view.refreshSun()
     dirty=true
@@ -230,6 +231,7 @@ export function controls(view,quality,initial){
   function arrive(x,z,a,h=0,altitude,angle){
     if(exporting)return
     resetRide()
+    view.meter.cut()
     view.invalidate()
     const flying=Number.isFinite(altitude)&&Number.isFinite(angle)
     travel.flight(flying)

@@ -89,6 +89,31 @@ for(const b of tiles.values()){
   }
 }
 assert.equal(counts.size,freyBeds.length)
-assert.equal(trees,22)
+assert.equal(trees,23)
 assert(plants.size>=241&&vertices>650000&&street===7)
-console.log({trees,street,vertices,beds:counts.size,groundCover:plants.size})
+// Upper planting stays on the two steep banks either side of the
+// staircase. Check the mulch vertices against both terrain grids.
+let bankPlants=0,bankVertices=0
+for(const level of [0,1]){
+  const b=new District(world,1500,-960,60,level,1)
+  const site=new PlantingSite(b)
+  freyPlanting(site)
+  const g=b.batches.get('plantBed')
+  for(let k=0;k<g.p.length;k+=3){
+    const x=g.p[k]+b.ox,z=g.p[k+2]+b.oz
+    const [u,v]=freyLocal(x,z)
+    assert(!freySlab(u,v),'Mulch crosses the landing')
+    assert(Math.abs(g.p[k+1]-site.elevation(x,z)-.149)<.001)
+    assert(g.n[k+1]>.28)
+    bankVertices++
+  }
+  for(const t of b.crowns)if(t.pitch!=null){
+    const x=t.x+b.ox,z=t.z+b.oz
+    const [u,v]=freyLocal(x,z)
+    assert(!freySlab(u,v),'Plant on the stairs')
+    assert(Math.abs(site.elevation(x,z)+.017-t.y)<.001)
+    if(!level)bankPlants++
+  }
+}
+assert(bankPlants>=195&&bankVertices>1250)
+console.log({trees,street,vertices,beds:counts.size,groundCover:plants.size,bankPlants,bankVertices})

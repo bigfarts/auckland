@@ -1,6 +1,7 @@
 import {nearGully,gullyGrade} from './terrain-gully.js'
 import {whitakerGrade} from './architecture-whitaker-plan.js'
 import {pembridgeGrade} from './architecture-pembridge-plan.js'
+import {upperFootpath} from './architecture-waikohanga-plan.js'
 import {silverdaleNear,silverdaleGrade} from './terrain-silverdale.js'
 import {freyGrade,nearFrey} from './architecture-public-frey-plan.js'
 import {walkingPose} from './arrival.js'
@@ -13,6 +14,7 @@ import {atPort,quayGrade} from './quay-profile.js'
 import {seatHeight} from './abutments.js'
 import {retainedTerrain} from './streetscape-retaining.js'
 import {trackGrade} from './streetscape-track-grade.js'
+import {approachGrade} from './station-earthworks.js'
 import {northernBank} from './terrain-portals.js'
 import {quadGrade,libraryGrade} from './university-grade.js'
 import {nearAlbert,albertTerrain} from './streetscape-albert-levels.js'
@@ -133,11 +135,13 @@ export class Region{
     const base=s&&s.trackIndex!==null?trackGrade(this,s,x,z,raw):raw
     const grade=seats?seatHeight(seats,this,x,z,base):base
     const baseHeight=s&&s.retaining!==null?retainedTerrain(this,s,x,z,grade):grade
-    const h=s?.ledges?baseHeight+ledgeOffset(s.ledges,x,z):baseHeight
+    const full=s?.ledges?baseHeight+ledgeOffset(s.ledges,x,z):baseHeight
+    const h=s?.trackIndex?approachGrade(this,x,z,full):full
     if(nearBoardwalk(x,z))return beachGrade(x,z,h)
     if(nearGully(x,z))return gullyGrade(x,z,h)
     if(x>1411&&x<1495&&z>74&&z<160)return whitakerGrade(x,z,h)
-    if(x>1564&&x<1597&&z> -183&&z< -152)return pembridgeGrade(x,z,h)
+    if(x>1546&&x<1597&&z> -184&&z< -128)
+      return pembridgeGrade(x,z,upperFootpath(x,z,h))
     if(silverdaleNear(x,z))return silverdaleGrade(x,z,h)
     if(s&&nearFrey(x,z))return freyGrade(x,z,h)
     if(s&&atPort(x,z))return quayGrade(x,z,h)

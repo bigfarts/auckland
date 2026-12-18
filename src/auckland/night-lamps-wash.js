@@ -266,11 +266,12 @@ void main(){
   vec3 N=litNormal(uv,ray,z);
   vec3 n=vec3(dot(N.xz,side),N.y,dot(N.xz,basis.xy));
   float kind=basis.z;
-  if(kind>=8.&&abs(film.a-.6875)<.012)discard;
+  if(kind>=8.&&kind!=20.&&abs(film.a-.6875)<.012)discard;
   vec3 incident=vec3(dot(worldRay.xz,side),worldRay.y,dot(worldRay.xz,basis.xy));
   vec3 lamp=kind==8.?artsCrown(p,n):kind==9.?artsSteps(p,n):kind==10.?houseSteps(p,n):
     kind==11.?glennCourt(p,n,normalize(incident)):kind==14.?chevronLight(p,n):
-    kind==19.?melvilleLight(p,n,normalize(incident)):kind>=17.?slotLight(p,n,normalize(incident),basis.w,kind==18.):
+    kind==20.?grassSpot(p,n):kind==19.?hallSpill(p,n,normalize(incident)):
+    kind>=17.?slotLight(p,n,normalize(incident),basis.w,kind==18.):
     kind==16.?festoonWash(p,n):kind==15.?capitolWash(p,n):
     kind>=12.?glennApron(p,n,kind==13.):
     kind==0.?porticoWash(p,n):kind==1.?treadWash(p,n):kind==2.?memorialWash(p,n):

@@ -13,7 +13,7 @@ import {District} from '../src/auckland/batch.js'
 import {corners,edges} from '../src/auckland/roofs.js'
 import {district} from './district.mjs'
 
-const kinds=[1,2,3,4,7,10,11,12,13,14,15,20,21,22,23,24]
+const kinds=[1,2,3,4,7,10,11,12,13,14,15,20,21,22,23,24,25,26,27,28,29]
 const flats={terrain:()=>10}
 let trials=0
 

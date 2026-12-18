@@ -1,3 +1,4 @@
+import {tihiWalk} from './maungawhau.js'
 import {headWalk} from './coastal-head-walk.js'
 import {headSite,headAt} from './coastal-head-level.js'
 import {hamiltonSteps} from './coastal-hamilton.js'
@@ -176,6 +177,7 @@ function foreshore(b,height){
 export function outcrops(b,grid,mask,width,pad,field){
   const {ox,oz,cx,cz,size,region,level}=b
   headWalk(b)
+  tihiWalk(b)
   hamiltonSteps(b,grid)
   boardwalk(b,grid)
   foreshore(b,grid)

@@ -1,4 +1,5 @@
 import * as T from '../../vendor/three/three.module.js'
+import {wovenPanel,blueGlass} from './station-screen-material.js'
 import {castSurface} from './station-cast.js'
 import {paintStencils} from './station-signs.js'
 import {stationIllumination} from './station-lighting.js'
@@ -467,6 +468,8 @@ function perforatedCopper(){
 
 export function stationMaterials(mat){
   mat.stationCast=castSurface(mat)
+  mat.stationWireMesh=wovenPanel()
+  mat.stationFrit=blueGlass()
   mat.stationBasalt=basalt(mat)
   mat.stationBrick=entryPaving(mat)
   mat.stationMesh=perforated()

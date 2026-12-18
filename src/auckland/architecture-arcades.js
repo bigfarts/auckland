@@ -1,6 +1,7 @@
 import {clamp,hash,within} from './world.js'
 import {shade} from '../mesh.js'
 import {shopBays,shopNumbers} from './architecture-tenancies.js'
+import {orientShops,streetDirectory,directories,diningStock} from './architecture-shop-orientation.js'
 import {displayGrid,entryBay,thresholdBase} from './architecture-shop-entry.js'
 import {portalPlan,entryGlass,flatEntryGlass} from './architecture-portal.js'
 import {windowDisplays} from './architecture-window-display.js'
@@ -15,6 +16,7 @@ import {insideArcade} from './architecture-walk.js'
 import {recess} from './architecture-recess.js'
 import {ledge,rib} from './architecture-trims.js'
 import {elevation} from './architecture-elevation.js'
+import {sharedPlacements} from './architecture-public-furniture.js'
 
 const ignore=/^(artwork|public_bookcase|bench|picnic_table|post_box|atm|vending_machine|fountain|parking|taxi|drinking_water|toilets|information|viewpoint|shelter|car_sharing|bicycle_rental|fuel|charging_station|recycling|bus_station|place_of_worship|memorial|attraction|park|grave_yard|parking_entrance)$/
 const road=a=>a.k>=3&&a.k<=10&&!(a.flags&6)
@@ -99,17 +101,26 @@ export function arcades(b,m,lines,p,reserved=[]){
       }
     }
   }
+  shopNumbers(b.region,m,result)
   candidates.sort((a,c)=>a.score-c.score)
+  const fitted=orientShops(b,m,p,result,labels,candidates)
+  if(fitted)fitted.sort((a,c)=>a.score-c.score)
   const assigned=new Set()
-  for(const {unit,label} of candidates){
-    if(unit.label||assigned.has(label))continue
-    unit.label=label
+  for(const {unit,label,level,civic} of fitted||candidates){
+    if(assigned.has(label))continue
+    if(level){
+      if(!streetDirectory(unit,label,level))continue
+    }else{
+      if(unit.label)continue
+      unit.label=label
+      if(civic&&unit.number&&parseInt(unit.number,10)!==civic)delete unit.number
+    }
     assigned.add(label)
   }
   let title=null,best=-Infinity
   for(const [e,a] of result){
-    const signed=a.units.some(u=>u.label)
-    if(!signed&&!a.street&&(!retail||e.w<6.2||p.distributed)){result.delete(e);continue}
+    const signed=a.units.some(u=>u.label||u.above)
+    if(!signed&&(a.rear||!a.street&&(!retail||e.w<6.2||p.distributed))){result.delete(e);continue}
     const centre=a.units[Math.floor(a.units.length*.5)]
     const score=Math.min(23,e.w)+(a.street?8:0)+(signed?-10:0)
     if(!centre.label&&score>best){best=score;title=centre}
@@ -118,7 +129,6 @@ export function arcades(b,m,lines,p,reserved=[]){
     title.label={name:p.title,detail:'building'}
   }
   if(title&&p.suite)title.primary=true
-  shopNumbers(b.region,m,result)
   if(p.suite){
     lobbyPlan(b,m,p,result,lines)
     if(title?.label?.detail==='building'&&!title.label.k&&(p.suite.upper||[...result.values()].some(a=>a.lobby?.door)))
@@ -165,6 +175,8 @@ const stockKind={beds:18,living:19,electrical:20,lighting:21,shoes:22,fabric:23,
 export function inventory(label,shop,seed){
   const d=label?.detail||'',name=label?.name||''
   if(!shop)return 0
+  const menu=diningStock(label)
+  if(menu)return menu
   const kind=showroomKind(name,d)
   if(stockKind[kind]!=null)return stockKind[kind]
   if(kind==='grocery')return 1
@@ -245,8 +257,18 @@ function door(b,x,base,head,w,metal,sign,letter,name,seed,number){
     board(b,u-.051,u+.051,base+1.418,base+1.43,.098,letter)
   }
 }
+const parasols=sharedPlacements.filter(q=>q.tint&&(q.type==='picnic'||q.type==='cafe'))
 function blade(b,x,y,z,d,bg,fg,name){
   const lo=y-.253
+  // Hanging boards and parasols occupy the same overhead clearance.
+  // Keep the fascia and the door name where a terrace fills the bay.
+  const p=b.worldPoint(x,lo,z)
+  for(const q of parasols){
+    const dx=q.x-p.x,dz=q.z-p.z
+    if(Math.abs(dx)>2.5||Math.abs(dz)>2.5)continue
+    const r=(q.type==='picnic'?1.133:.997)*Math.SQRT2+.072+d*.5
+    if(dx*dx+dz*dz<r*r)return
+  }
   b.box(x,lo,z,.089,.289,d,bg)
   for(const side of [-1,1]){
     b.box(x,y-.086,z+side*d*.36,.039,.176,.039,0x272a2b)
@@ -302,7 +324,7 @@ export function display(b,unit,cap,low,p,a,k,room=false){
   const detail=b.level===0
   const shop=a.retail||!!label
   const [sign,letter]=unit.sign||palette(label,seed)
-  const stock=unit.stock??inventory(label,shop,seed)
+  const stock=unit.stock??(unit.above&&!label?17:inventory(label,shop,seed))
   const heritage=p.podium===4||p.podium===8
   const dark=heritage?0x392d24:0x272c2f
   const metal=a.frame??((seed&1)||!shop?p.trim:heritage?0x503e30:0x7d8081)
@@ -385,6 +407,7 @@ export function display(b,unit,cap,low,p,a,k,room=false){
       }
     }
   }
+  if(unit.above)directories(b,unit,base,head,canopy?depth:0,left,right,entry,count)
   if(short){
     // On a low cottage eave the name sits on the internal blind. A
     // full-depth verandah would occupy the slope of the surveyed roof.

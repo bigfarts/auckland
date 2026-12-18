@@ -2,7 +2,7 @@
 // two levels above the rear drive. The roof valleys, central light and
 // carport divisions follow the 2024–25 orthophoto and surface returns.
 import {frame} from './architecture-frame.js'
-import {pemPoint,pembridge,rearCanopy,yaw,datum,entrance,verge} from './architecture-pembridge-plan.js'
+import {pemPoint,pembridge,rearCanopy,yaw,datum,entrance,verge,pemPlanters,entranceLink} from './architecture-pembridge-plan.js'
 import {roomCoordinates} from './architecture-rooms.js'
 import {shade} from '../mesh.js'
 
@@ -19,7 +19,7 @@ function roof(b,f){
   function plane(points,col){
     const [a,p,q,d]=points
     const positive=(p[2]-a[2])*(q[0]-a[0])>(p[0]-a[0])*(q[2]-a[2])
-    f.face(col,...(positive?[a,p,q,d]:[p,a,d||q,d?q:null]),27)
+    f.face(f.far?col:shade(col,.811),...(positive?[a,p,q,d]:[p,a,d||q,d?q:null]),27)
   }
   for(const back of [false,true]){
     const z=d=>back?length-d:d
@@ -62,7 +62,7 @@ function roof(b,f){
   for(const [u,v,h] of [[16.37,1.931,60.694],[16.396,18.912,60.66],[.358,18.246,60.104]]){
     f.box(u,eave-.058,v,.708,h-eave,1.186,0x995d49)
     f.box(u,h-.117,v,.834,.136,1.266,0xae8b79)
-    if(!f.far)for(const t of [-.294,.294]){
+    for(const t of [-.294,.294]){
       f.box(u,h,v+t,.261,.244,.262,0x7c766b)
       f.box(u,h+.229,v+t,.3,.04,.301,0x4b4944)
     }
@@ -453,19 +453,58 @@ function returns(b,f){
       sash(b,x,y,4.052,1.573,1.013,4,31)
     backDoor(b)
   })
+  // The mature cabbage tree in the service court rises from behind
+  // the retaining wall. Its base remains clear of the first carport.
+  f.box(11.713,44.571,22.9985,1.242,.444,.561,0x8b8073,0x483b30)
+  for(const u of [11.048,12.38])f.box(u,44.716,22.9985,.091,.375,.736,0x9a9184)
+  for(const v of [22.673,23.324])f.box(11.713,44.724,v,1.419,.365,.089,0xa69b8c)
+  if(!b.level)b.hit(...pemPoint(11.713,22.9985),1.418,.737,yaw)
 }
 
 function distant(f){
-  const top=eave-.025
+  // Window centres follow the walking model. The only repeated sheet
+  // here is the side facing the narrow gap between the two buildings.
+  const top=eave-.025,mid=width*.5
   for(const u of [0,width]){
     const a=u?length:0,d=u?0:length
-    f.glass(cream,10,8,4,[u,44.311,a],[u,44.311,d],[u,top,d],[u,top,a])
+    f.glass(cream,4,7,4,[u,45.043,a],[u,45.043,d],[u,top,d],[u,top,a])
+    f.face(warm,[u,42.812,a],[u,42.812,d],[u,45.044,d],[u,45.044,a])
   }
-  f.glass(cream,10,6,4,[0,44.311,length],[width,44.311,length],[width,top,length],[0,top,length])
-  f.glass(cream,10,6,3,[width,47.034,0],[0,47.034,0],[0,top,0],[width,top,0])
+  f.face(cream,[0,42.794,length],[width,42.794,length],[width,top,length],[0,top,length])
+  f.face(cream,[width,45.878,0],[0,45.878,0],[0,top,0],[width,top,0])
+  // Opaque backing behind each projecting aperture keeps the outline
+  // intact as the skyline takes over, including the two upper sunrooms.
+  function pane(x,y,w,h,z,material=cream){
+    const d=z<0?-1:1,u=x-d*(w+.113)*.5,v=x+d*(w+.113)*.5
+    const a=datum+y-.349*h,c=a+h*1.591
+    f.glass(material,16,1,1,[u,a,z],[v,a,z],[v,c,z],[u,c,z])
+  }
+  f.box(mid,datum+.151,length+.424,8.819,5.769,1.143,cream)
+  for(const side of [-1,1]){
+    for(const y of [1.054,3.947])pane(mid+side*2.161,y,4.052,1.573,length+1.061)
+    for(let i=-2;i<=1;i++){
+      const y=i*3.018+.947
+      if(i>=0)pane(mid+side*6.613,y,2.225,1.469,length+.124)
+      else{
+        pane(mid+side*6.505,y,1.161,1.325,length+.083)
+        pane(mid+side*3.559,y+.383,.688,1.08,length+.089)
+        pane(mid+side*2.12,y,1.243,1.406,length+.081)
+      }
+    }
+    const end=side>0?width-front:front
+    const x=front+side*(end+4.14)*.5,w=end-4.242
+    f.box(x,datum-2.837,-.493,w,8.824,.985,cream)
+    for(const y of [-2.218,.813,3.844])pane(x,y,w-.086,1.709,-1.063)
+    pane(front+side*2.58,.984,2.119,1.692,-1.341,clay)
+    pane(front+side*2.43,3.657,1.672,1.598,-.61)
+  }
+  f.box(mid,45.622,length+.173,1.566,2.14,.379,green)
+  f.box(mid,44.376,length+1.018,1.775,1.119,1.685,0x867c6d)
   f.box(front,datum-.171,.113,8.372,3.181,2.499,clay)
   f.box(front,datum+3.027,.427,8.381,.776,2.747,cream)
+  f.box(front,datum,-1.243,1.864,2.591,.223,0x332b29)
   f.box(front,datum+2.401,-1.484,2.201,.715,2.802,slate)
+  f.box(front,datum-.195,-2.337,1.876,.224,4.787,0xa29b91)
 }
 
 // A kerbside stop spans a 4.9% grade. The long canopy, bottom rails
@@ -552,7 +591,7 @@ export function pembridgeHouse(b,id){
 // plan separate preserves the public walk and the two wide bus shelters.
 export function entranceDeck(b,segment){
   const {route}=segment
-  if(!route.entry)return false
+  if(route.id!==entranceLink)return false
   const [x,z]=pemPoint(front,0)
   b.at(x,datum,z,yaw,()=>{
     const top=.007
@@ -605,6 +644,14 @@ export function entranceDeck(b,segment){
 
 function platforms(b,f){
   const rim=verge
+  for(const [lo,hi,start,end,h] of pemPlanters){
+    const x=(lo+hi)*.5,v=(start+end)*.5,w=hi-lo,d=end-start
+    f.box(x,h-2.079,v,w-.102,1.634,d-.102,0x827d6e)
+    f.box(x,h-.448,v,w+.088,.427,d+.087,0x2a5b52,0x36675c)
+    for(const u of [lo-.029,hi+.029])f.box(u,h-.071,v,.063,.123,d+.128,0x386c5c)
+    for(const t of [start-.029,end+.029])f.box(x,h-.072,t,w+.128,.127,.063,0x356457)
+    f.face(0x423327,[lo,h,end],[hi,h,end],[hi,h,start],[lo,h,start])
+  }
   for(const [a,c] of [[-9.173,front-.923],[front+.923,17.421]]){
     const n=Math.ceil((c-a)/1.535),w=(c-a)/n
     for(let i=0;i<n;i++){

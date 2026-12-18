@@ -1,10 +1,12 @@
 import {accessDetail,subwayJunction,accessBridge} from './station-access-detail.js'
 import {castStep,centreGrip,pourFloor} from './station-footing.js'
+import {homai,albertEdges} from './station-railings.js'
 import {approachWarning} from './station-warning.js'
 import {nearConnections,tread} from './station-routes.js'
 import {stationInterior} from './station-chambers.js'
 import {undergroundRooms} from './station-city-access.js'
 import {groundPoint} from './station-index.js'
+import {railGuide} from './night-lamps-station.js'
 
 const steel=0x6e747a,silver=0xb7bdbe,dark=0x292b30,black=0x1b1d22
 const stripe=0xf2cf2e,tile=0xc2c1b8
@@ -74,11 +76,12 @@ function curvedSegment(b,q,l,r){
   }else if(!q.indoor&&!q.wood&&b.level<2)pourFloor(b,q,a,c,p)
   else face(0,w,0xc5c1b7)
   face(-.276,w,0x77756e)
+  if(q.albert)albertEdges(b,q,a,c)
   for(const z of [-w,w]){
     edge(z,-.276,0,'pierFace')
-    if(z<0?q.rails&1:q.rails&2){
+    if(!q.albert&&(z<0?q.rails&1:q.rails&2)){
       guard(b,a+u*z,c+v*z,y+tilt(z),h+tilt(z),z,q.glass)
-      if(!b.level&&!q.albert){
+      if(!b.level){
         const n=Math.ceil((c+v*z-a-u*z)/.142)
         for(let j=1;j<n;j++){
           const t=j/n,x=(a+u*z)*(1-t)+(c+v*z)*t
@@ -160,7 +163,9 @@ function accessSegment(b,q,l,r){
   // out of the crossing passage where the shell is already trimmed.
   const start=q.recess&&q.join&1?Math.max(a,q.trim??q.half):a
   const base=y+(start-a)*slope
-  if(q.accessBridge)accessBridge(b,q,a,c,y,h)
+  if(q.albert)albertEdges(b,q,a,c)
+  else if(q.homai)homai(b,q,a,c)
+  else if(q.accessBridge)accessBridge(b,q,a,c,y,h)
   else{
     if(c>start&&q.rails&1)guard(b,start,c,base,h,-half,q.glass,escalator)
     if(c>start&&q.rails&2)guard(b,start,c,base,h,half,q.glass,escalator)
@@ -172,7 +177,7 @@ function accessSegment(b,q,l,r){
     const l=Math.max(a,.169),r=Math.min(c,q.span-.169)
     if(r>l)guard(b,l,r,q.y+l*slope,q.y+r*slope,0,true,escalator)
   }
-  if(q.wood||q.panel)accessDetail(b,q,a,c,y,h)
+  if(!q.albert&&(q.wood||q.panel))accessDetail(b,q,a,c,y,h)
   if(q.covered)coveredSpan(b,q,a,c,y,h)
   if(q.shell)passageFinish(b,q,a,c,y,h)
 }
@@ -300,7 +305,10 @@ export function stationPassages(b){
     for(let j=0;j<n;j++){
       const l=step(j),r=step(j+1),mid=q.span*(l+r)*.5
       if(r<=l||!b.covers(q.x+q.tx*mid,q.z+q.tz*mid))continue
-      path.at(q.x,0,q.z,q.yaw,()=>accessSegment(path,q,l,r))
+      path.at(q.x,0,q.z,q.yaw,()=>{
+        accessSegment(path,q,l,r)
+        railGuide(path,q,l,r)
+      })
     }
   }
 }

@@ -110,7 +110,23 @@ export function gallery(b,s,from,to,width,h,options={}){
         const w=half+.278
         skin(L,R,w,h+.084,cap)
         skin(L,R,w,h-.013,options.soffit||0xdbd9d2)
-        b.box(L,k*L+h-.105,0,.158,.273,width+.637,frame,'metal')
+        if(!options.downlights)b.box(L,k*L+h-.105,0,.158,.273,width+.637,frame,'metal')
+        if(!b.level&&options.downlights){
+          // Flush perforated panels across the town-square connector.
+          // Catch light at the rebated panel joins; recess a pair of
+          // steel trims at each light instead of hanging strip lights.
+          const seam=z=>beam(z,h-.032,.034,.017,0x242629)
+          for(const z of [-1.59,-.515,.515,1.59])seam(z)
+          for(const x of [L+.006,0]){
+            b.box(x,k*x+h-.032,0,.023,.043,width,0x202124,'metal')
+          }
+          for(const x of [L*.5,R*.5])for(const z of [-1.082,1.082]){
+            const Y=k*x+h-.012
+            b.pipe([x,Y,z],[x,Y-.023,z],.101,0x121519,'metal',.095,9)
+            b.pipe([x,Y-.024,z],[x,Y-.034,z],.083,silver,'metal',.081,9)
+            b.pipe([x,Y-.034,z],[x,Y-.038,z],.063,0xfaf5d8,'stationLight',.063,9)
+          }
+        }
         if(b.level<2)b.box(L,k*L+h+.098,0,.048,.023,width+.586,cap,'metal')
       }
       for(const d of [-1,1]){
@@ -132,6 +148,7 @@ export function gallery(b,s,from,to,width,h,options={}){
               b.box(x,k*x+y,z,.071,.071,.097,silver,'metal')
             }
           }
+          if(options.downlights)continue
           b.line(...p(L,z,h-.648),...p(L,z-d*.515,h-.184),.072,.074,frame,'metal')
           if(!options.open){
             const f=z-d*.463

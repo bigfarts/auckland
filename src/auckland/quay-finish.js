@@ -34,6 +34,52 @@ const timber=`
   float f=1.-smoothstep(.012,.031+length(fwidth(screw))*.45,length(screw));
   diffuseColor.rgb*=1.-.447*f*(1.-smoothstep(.02,.161,fwidth(board)));
 `
+// The expanded steel on Maungawhau lets light and grass show through.
+// Keep the diamonds open at walking distance. Below pixel scale blend
+// toward their mean occlusion instead of sampling a flashing lattice.
+const grating=`
+  vec2 diamond=planks/vec2(.028,.058);
+  vec2 axes=vec2(diamond.x+diamond.y,diamond.x-diamond.y);
+  vec2 width=max(fwidth(axes),vec2(.00001));
+  float footprint=max(width.x,width.y);
+  vec2 local=abs(fract(axes+.5)-.5);
+  float folded=min(local.x,local.y);
+  float edge=1.-smoothstep(.109,.146+.34*footprint,folded);
+  float detail=1.-smoothstep(.241,.889,footprint);
+  float facing=smoothstep(.046,.193,local.x)*(1.-smoothstep(.117,.172,local.y));
+  float fine=dockNoise(planks*41.4);
+  float scale=dockNoise(planks*3.73)*.74+fine*.26;
+  float mill=dockNoise(planks*vec2(2.8,18.3));
+  float strap=max(joint(planks.x/1.519,.0048),joint(planks.y/1.194,.0067));
+  float seat=1.-smoothstep(.046,.115+max(0.,footprint-.38),length(fract(planks*vec2(1.317,1.675)+.5)-.5));
+  float cover=max(strap,.68*seat)*detail;
+  diffuseColor.rgb*=mix(vec3(.52,.443,.425),vec3(1.19,1.23,1.15),scale+.148*mill);
+  diffuseColor.rgb*=mix(.687,.201+.8*edge+.397*facing,detail);
+  diffuseColor.rgb*=1.-.49*cover;
+  if(folded>.153+smoothstep(.046,.392,footprint)*.35&&cover<.31)discard;
+`
+// Grooved treads, paired stainless screws and the variable silver
+// weathering on the exposed tonka. Fade the grooves before the joints.
+const tonka=`
+  float plank=planks.x/.1417;
+  float slab=floor(plank),halfBoard=fract(plank)-.5;
+  float grain=dockHash(vec2(slab,3.285));
+  float fibre=dockNoise(planks*vec2(117.,3.07))+.45*dockNoise(planks*vec2(229.,7.26));
+  float weatherPatch=dockNoise(planks*vec2(2.1,.8));
+  float seam=joint(plank,.031);
+  float groove=joint(halfBoard*10.,.071);
+  float saw=joint((planks.y+floor(grain*3.)*.712)/4.272,.0016);
+  float pin=abs(fract(planks.y/.713+.5)-.5);
+  float radius=length(vec2(abs(halfBoard)-.267,pin*5.029));
+  float screw=1.-smoothstep(.026,.034+.491*fwidth(radius),radius);
+  float contrast=1.-smoothstep(.049,.176,fwidth(plank));
+  float washed=smoothstep(.052,.931,weatherPatch*.571+.536*grain);
+  diffuseColor.rgb*=mix(vec3(.927,.842,.773),vec3(1.11,1.146,1.18),washed);
+  diffuseColor.rgb*=.64+.261*fibre+.344*grain;
+  diffuseColor.rgb*=1.-.804*max(seam,saw);
+  diffuseColor.rgb*=1.-contrast*(.461*groove+.363*screw);
+  diffuseColor.rgb+=vec3(.101,.114,.122)*screw*contrast*smoothstep(.003,.013,radius);
+`
 const pontoon=`
   float deck=joint(planks.x/2.462,.00182);
   float tack=dockNoise(planks*.728)+.217*dockNoise(planks*2.54);
@@ -100,7 +146,7 @@ const foundation=exposure+`
 `
 
 export function weather(mat,mode){
-  const shader=mode==='shelf'?shelf:mode==='footing'?foundation:mode==='boards'?timber:mode==='landing'?pontoon:mode==='point'?rubble:exposure
+  const shader=mode==='shelf'?shelf:mode==='footing'?foundation:mode==='boards'?timber:mode==='grating'?grating:mode==='tonka'?tonka:mode==='landing'?pontoon:mode==='point'?rubble:exposure
   mat.customProgramCacheKey=()=> 'Tidal '+mode
   mat.onBeforeCompile=s=>{
     s.vertexShader='varying vec3 tideMark; varying vec2 planks;\n'+s.vertexShader

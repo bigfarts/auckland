@@ -191,6 +191,63 @@ function counterSeat(b,w,h,k,i){
   }
 }
 
+function diningWindow(b,w,h,k,i,main){
+  if(k===26||!main&&k!==28){
+    counterSeat(b,w,h,k,i)
+    return
+  }
+  const top=.563+.039*(i%4)
+  const col=k===25?0x664634:k===28?0x9bbab2:k===29?0x606767:0xa57a4c
+  const trim=k===25?0xb5945d:k===27?ink:enamel
+  stand(b,0,0,-.119,w,top,.294,col)
+  stand(b,0,top,-.063,w+.038,.039,.373,trim)
+  panel(b,0,.051,-.112,w-.007,.102,shade(col,.47))
+  const y=top+.04
+  if(k===25){
+    const span=Math.min(1.317,w-.093)
+    const n=Math.max(4,Math.floor(span/.183)),dx=span/n
+    for(let j=0;j<n;j++){
+      const x=(j-(n-1)*.5)*dx,c=glaze[(i+j)%5]
+      const a=y+.169+.027*((i+j)%4)
+      stand(b,x,y,-.187,.08,a-y,.077,c)
+      stand(b,x,a,-.205,.041,.09,.043,shade(c,.851))
+      panel(b,x,a-.104,-.18,.062,.091,j%3?enamel:ink)
+      panel(b,x,a-.091,-.175,.041,.016,timber[(j+2)%5])
+    }
+    panel(b,0,top-.191,-.109,w,.017,trim)
+  }else if(k===27){
+    const a=Math.min(1.713,w-.066)
+    stand(b,0,y,-.144,a,.294,.252,ink)
+    sample(b,-a*.5+.018,a*.5-.018,y+.017,y+.278,-.139,52,118,112,291,136)
+    illuminated(b,0,y+.269,-.134,a-.045,.013,0xffefbd)
+    // Short, separate lengths of fabric below the high lintel.
+    const n=Math.max(3,Math.round(w/.376)),pitch=w/n
+    for(let j=0;j<n;j++){
+      const x=pitch*(j-(n-1)*.5),l=x-pitch*.476,r=x+pitch*.476
+      const v=h-.277-.014*(j%2)
+      b.face(aisle,0x374853,[l,v,-.166],[r,v+.017,-.201],[r,h,-.194],[l,h,-.184],
+        finishUV(42,pitch,.277),[.84,.98,.696,.672])
+    }
+  }else if(k===28){
+    const n=Math.max(4,Math.round(w/.189)),pitch=w/n
+    for(let j=0;j<n;j++){
+      const x=pitch*(j-(n-1)*.5),v=y+.147+.026*((i+j)%3)
+      const c=[0xe9c9a3,0xbc9463,0xba8587,0xa7b489][(i+j)%4]
+      b.face(aisle,c,[x-.031,y,-.177],[x+.031,y,-.177],[x+.047,v,-.161],[x-.047,v,-.161],finishUV(41,.079,.181))
+      panel(b,x,v,-.152,.097,.016,enamel)
+      panel(b,x,y+.073,-.162,.048,.064,enamel)
+      panel(b,x+.011,v+.042,-.168,.012,.091,ink)
+    }
+    illuminated(b,0,top-.018,-.107,w-.043,.024,0xe3ece5)
+  }else{
+    const a=Math.min(w-.132,.93)
+    stand(b,0,y,-.154,a,.198,.216,0x6b4c37)
+    sample(b,-a*.5+.017,a*.5-.017,y+.015,y+.186,-.145,54,296,107,435,136)
+    panel(b,0,top-.182,-.105,w-.019,.139,0x8b402c)
+  }
+  if(k!==27&&k!==29)pendant(b,0,h-.491,h,i)
+}
+
 function clothes(b,w,h,i,main){
   const n=Math.max(1,Math.floor(w/.657))
   const rail=Math.min(1.576,h-.169),step=w/n
@@ -282,7 +339,8 @@ function flowerStand(b,w,i,main){
 }
 
 export function stockWindow(b,width,height,stock,seed,main){
-  if(stock===3||stock===2&&(!main||seed%3===1))counterSeat(b,width,height,stock,seed)
+  if(stock>=25)diningWindow(b,width,height,stock,seed,main)
+  else if(stock===3||stock===2&&(!main||seed%3===1))counterSeat(b,width,height,stock,seed)
   else if(stock===14&&!main)counterSeat(b,width,height,stock,seed)
   else if(stock===14||stock===2)bakeCase(b,width,stock,seed)
   else if(stock===4)clothes(b,width,height,seed,main)

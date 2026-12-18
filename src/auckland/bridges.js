@@ -1,3 +1,5 @@
+import {tihiPlants} from './maungawhau-garden.js'
+import {tihiWay} from './maungawhau-survey.js'
 import {deckLanes} from './terrain-lanes.js'
 import {applyPavement,bridgeKerb} from './terrain-sidewalks.js'
 import {cookBridge} from './terrain-parking.js'
@@ -25,6 +27,8 @@ import {graftonLevel,graftonFootway} from './architecture-grafton-plan.js'
 import {graftonBridge,graftonApron} from './architecture-grafton.js'
 import {pembridgeLink} from './architecture-pembridge-plan.js'
 import {entranceDeck} from './architecture-pembridge.js'
+import {upperBridge} from './architecture-waikohanga-plan.js'
+import {flatsBridge} from './architecture-waikohanga.js'
 const hash=(i,j)=>i*32768+j
 const tile=(x,z)=>hash(Math.floor(x/60),Math.floor(z/60))
 
@@ -39,6 +43,8 @@ export class Bridges{
     this.owners=new Map()
     for(const [id,k,width,lanes,flags,speed,name,p] of lightpathLines(lines)){
       if(k===1||motorways?.ids.has(id))continue
+      // Maungawhau has one continuous measured rim with stepped flights.
+      if(fit&&tihiWay(id))continue
       // Bluestone Stairs and the Wharf at Northcote Point each have
       // individually modelled steps and landings between levels.
       // Lower path and timber turning platform below the Harbour Bridge.
@@ -93,6 +99,7 @@ export class Bridges{
         if(sidewalks)applyPavement(route,points)
         graftonLevel(route,points)
         pembridgeLink(route,points)
+        upperBridge(route,points)
         if(route.grafton)this.grafton=true
         if(id===291855485)cookBridge(route,points)
         if(symondsWay(id))route.symonds=true
@@ -201,7 +208,7 @@ export class Bridges{
       if(!raised&&score>=cost)continue
       cost=score
       best={height,route,off,radius,dist:f}
-      if(route.entry&&f>1.651)best.walk=true
+      if(route.entry&&f>route.entry)best.walk=true
       if(route.roadBelow)best.onWalk=Math.abs(off)<=radius&&f>=-.025&&f<=d+.025
     }
     if(extra)best=spanAt(extra,x,z,ground,prior,best,preferred,ceiling)
@@ -213,7 +220,7 @@ export class Bridges{
 const concrete=0xa5a299,edgeColour=0xcfcabc
 export function bridgeMeshes(b){
   const bridges=b.region.bridges
-  if(bridges?.surveyed){symondsMesh(b);gullyMesh(b);estuaryMesh(b)}
+  if(bridges?.surveyed){symondsMesh(b);gullyMesh(b);estuaryMesh(b);tihiPlants(b)}
   if(bridges?.grafton)graftonBridge(b)
   spanMeshes(b)
   const list=bridges?.owners.get(tile(b.cx,b.cz))
@@ -222,7 +229,7 @@ export function bridgeMeshes(b){
     const {a,b:end,d,x,z,route}=segment
     const {k,half,lanes,flags,ramp}=route
     if(route.grafton)continue
-    if(route.entry&&entranceDeck(b,segment))continue
+    if(route.entry&&(entranceDeck(b,segment)||flatsBridge(b,segment)))continue
     if(route.graftonLink){graftonApron(b,segment);continue}
     if(route.id===8371382){karangahape(b,segment);continue}
     if(route.symonds||route.gully||route.estuary)continue

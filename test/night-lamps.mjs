@@ -23,7 +23,7 @@ import {graftonLamps,graftonUV,graftonLength} from '../src/auckland/architecture
 import {washSites,washFragment} from '../src/auckland/night-lamps-wash.js'
 import {freyPoint} from '../src/auckland/architecture-public-frey-plan.js'
 import {melvilleCentre} from '../src/auckland/architecture-public-melville.js'
-import {freyLedges,freySlot} from '../src/auckland/night-lamps-frey.js'
+import {freyLedges,freySlot,grassLamps} from '../src/auckland/night-lamps-frey.js'
 import {hallRows} from '../src/auckland/night-lamps-frey-wash.js'
 import {capitol,festoonSpan} from '../src/auckland/architecture-public-capitol-plan.js'
 import {lampShadows} from '../src/auckland/night-lamps-shadows.js'
@@ -432,6 +432,10 @@ assert.ok(wash.length>=9*15&&wash.length%9===0&&wash.every(Number.isFinite))
       lens(bulbs,x,y,z)
     }
     if(level<2){
+      for(const [u,v,y] of grassLamps){
+        const [x,z]=freyPoint(u,v)
+        lens(bulbs,x,y-.009,z)
+      }
       for(const group of hallRows)for(const u of group.u)for(const v of group.v){
         const [x,z]=freyPoint(u,v)
         lens(bulbs,x,group.y,z)

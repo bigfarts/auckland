@@ -66,12 +66,18 @@ ${coastScan}
 ${lawnGLSL}
 uniform float turfCalendar;
 vec3 turfSurface(vec2 p,vec3 tint,float exposed){
-  vec2 detail=p/2.1;
-  vec3 fibre=texture2D(turf,detail).rgb;
-  vec3 second=texture2D(turf,vec2(p.y,-p.x)*.377).rgb;
   float deep=flecks(p*.133);
-  float strip=flecks(p*vec2(.27,.68)+.74)+.17*flecks(p*2.6);
+  // Cross the mowing directions on two independent, skew grids. An
+  // axis swap with both frequencies swapped produces parallel ridges.
+  vec2 cut=mat2(.848,-.529,.529,.848)*p;
+  vec2 sweep=mat2(.719,.695,-.695,.719)*p;
+  float strip=flecks(cut*vec2(.436,.392)+.74)+.17*flecks(sweep*2.6);
   float leaf=flecks(p*2.98)+.49*flecks(p*10.46);
+  // A small bend in both lookups interrupts a tiled scan without
+  // stretching the fibres at high world coordinates.
+  vec2 detail=p/2.1+vec2(strip,deep)*.087;
+  vec3 fibre=texture2D(turf,detail).rgb;
+  vec3 second=texture2D(turf,sweep*.377+vec2(deep,strip)*.083).rgb;
   float thatch=deep*.46+strip*.26+leaf*.37;
   // Infer the state of the grass from the green excess in the aerial
   // image. Limit the signal to broad, sunlit regions with healthy chroma,
@@ -115,22 +121,35 @@ vec3 turfSurface(vec2 p,vec3 tint,float exposed){
   float dry=smoothstep(.663,1.297,.673*thatch+.386*cured+.207*margin+.093*sand-.097*water);
   float green=clamp(.415+.357*water+.331*(1.-season.x)-.286*cured-.113*exposed+.127*deep,0.,1.);
   vec3 pigment=mix(vec3(.166,.281,.064),vec3(.086,.257,.061),green);
-  vec3 grass=mix(fibre,second,.213)*pigment;
+  vec3 grass=mix(fibre,second,.189+.301*smoothstep(.173,1.064,strip))*pigment;
   grass*=mix(vec3(.566,.638,.771),vec3(1.117,1.132,1.021),smoothstep(.033,1.108,strip));
   grass*=mix(vec3(1.),vec3(1.492,1.,1.044),cured);
   grass*=mix(vec3(1.),vec3(1.722,1.213,1.408),dry);
-  grass*=.596+.478*leaf;
+  // Most of the dry colour is the open thatch between green
+  // shoots. Avoid making an entire clump turn lemon yellow.
+  float straw=smoothstep(.173,.893,dry+.223*cured);
+  grass*=mix(vec3(1.),vec3(.935,.957,1.115),straw);
+  grass*=.631+.431*leaf;
   grass*=.745+.285*exposed;
-  float blades=1.-smoothstep(.029,.172,scale);
+  float blades=1.-smoothstep(.017,.103,scale);
   float loose=0.;
   if(blades>.002){
-    vec2 ridge=mat2(.848,-.529,.529,.848)*p;
-    float clump=flecks(ridge*vec2(7.1,23.8)+.331*leaf);
-    float comb=flecks(ridge.yx*vec2(17.3,6.21)+.27*strip);
-    loose=blades*(flecks(p*38.76)+.27*flecks(p*117.)-.626);
-    float body=(clump-.5)*.561+(comb-.5)*.377+loose*.513;
+    // Alternate the dominant lay across broad patches. Fade grains
+    // to their mean as a pixel grows wider than an individual blade.
+    float lay=smoothstep(.184,1.132,stand);
+    float clump=flecks(cut*vec2(10.1,17.6)+.359*leaf);
+    float comb=flecks(sweep*vec2(9.86,19.6)+.417*leaf);
+    float base=flecks(p*38.76)-.5;
+    float tips=flecks(cut*96.8)-.5;
+    loose=base*(1.-smoothstep(.014,.052,scale))+.32*tips*(1.-smoothstep(.006,.019,scale));
+    float body=(clump-.5)*(.563-.287*lay)+(comb-.5)*(.297+.287*lay)+loose*.447;
+    // Give the tufts a slight lean along the dominant cutting direction.
+    // The photo normal still supplies the fine relief between clumps.
+    vec2 reliefLay=vec2((clump-.5)*(1.-lay),(comb-.5)*lay);
+    landSlope+=blades*vec2(.378*reliefLay.x-.123*reliefLay.y,
+                           .327*reliefLay.x+.43*reliefLay.y);
     grass*=1.+blades*body;
-    grass*=mix(vec3(1.),vec3(1.694,1.362,1.08),blades*(.357+.643*dry)*smoothstep(.546,.88,clump));
+    grass*=mix(vec3(1.),vec3(1.694,1.362,1.08),blades*(.357+.643*dry)*smoothstep(.527,.859,mix(clump,comb,.216+.559*lay)));
   }
   // Scuffed turf reads as a dark break under the leaf layer. Expose
   // litter and basalt-rich soil in patches along the busiest edges.
@@ -144,7 +163,7 @@ vec3 turfSurface(vec2 p,vec3 tint,float exposed){
   // Very fine variation falls away as its projected width drops
   // through a pixel. The edge still carries the broader contact tone.
   grass*=1.-.063*blades*margin*(1.+loose);
-  landSlope=relief(detail,1.)*(.921+loose*.56);
+  landSlope+=relief(detail,1.)*(.917+loose*.531);
   landRoughness=.986;
   return grass;
 }

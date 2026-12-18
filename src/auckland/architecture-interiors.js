@@ -3,6 +3,7 @@ import {offices} from './architecture-offices.js'
 import {displays} from './architecture-displays.js'
 import {shopStock} from './architecture-shop-stock.js'
 import {roomDisplays} from './architecture-window-stock.js'
+import {dining} from './architecture-dining.js'
 import {stockSize,columns,rows} from './architecture-stock-layout.js'
 
 // Two planes of shop fittings, sampled at different depths in the parallax
@@ -217,6 +218,7 @@ export function inventories(quality=0){
   const shop=shopStock({c,rect,disc,fade,pick,random})
   const speciality=displays({c,rect,disc,fade,pick,random,goods,stock,lamps:shop.pendants,plant,cabinet,counter})
   const rooms=roomDisplays({c,rect,disc,fade,pick,random,goods,plant})
+  const serving=dining({c,rect,disc,fade,pick,random,plant})
   for(let i=0;i<columns*rows;i++){
     const s=i%8,back=i<8
     c.save()
@@ -225,7 +227,8 @@ export function inventories(quality=0){
     c.beginPath()
     c.rect(0,0,512,256)
     c.clip()
-    if(i>=32)rooms(Math.floor((i-32)*.5),!!(i%2))
+    if(i>=50)serving(i-50)
+    else if(i>=32)rooms(Math.floor((i-32)*.5),!!(i%2))
     else if(i>=20)speciality(Math.floor((i-20)*.5),!!(i%2))
     else if(i>=18)warehouse(i===19)
     else if(i>=16)classroom(i===17)

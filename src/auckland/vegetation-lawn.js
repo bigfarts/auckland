@@ -208,7 +208,7 @@ function lawnRim(mask,m,width,radius,ppm){
     if(hard(mask,m-a)||hard(mask,m+a)||hard(mask,m-b)||hard(mask,m+b)||
       hard(mask,m-l-p)||hard(mask,m-l+p)||hard(mask,m+l-p)||hard(mask,m+l+p)){
       if(d===1)return 0
-      return Math.min(1,(d-.782)*.863/(ppm*.191))
+      return Math.min(1,(d-.988)*.82/(ppm*.268))
     }
   }
   return 1
@@ -415,7 +415,7 @@ class Sward extends T.LOD{
     const {step,n,heights,mask,pad,width,strand}=this.ground
     const ppm=width/(size+pad*2),layouts=library(mat.plantQuality)
     const pitch=4*Math.max(1,Math.ceil(.093*ppm)),line=width*pitch
-    const radiusPx=Math.ceil(.241*ppm)
+    const radiusPx=Math.ceil(.307*ppm)
     const ia=Math.max(0,Math.floor(px-edge)),ib=Math.min(size,Math.ceil(px+edge))
     const ja=Math.max(0,Math.floor(pz-edge)),jb=Math.min(size,Math.ceil(pz+edge))
     let count=0,scattered=0,chips=0,ferns=0,threads=0,fineCount=0,blooms=0,weeds=0,daisies=0
@@ -431,9 +431,8 @@ class Sward extends T.LOD{
       const beds=bedsAt(this.mulch,x+i,z+j)
       const sx0=(east-west)/step,sz0=(south-west)/step
       const sx1=(far-south)/step,sz1=(far-east)/step
-      const g00=vergeGrowth(x+i,z+j),g10=vergeGrowth(x+i+1,z+j)
-      const g01=vergeGrowth(x+i,z+j+1),g11=vergeGrowth(x+i+1,z+j+1)
-      const trim=cut(x+i+.5,z+j+.5)
+      const g00=vergeGrowth(x+i,z+j)
+      let g10,g01,g11,trim
       for(let idx=0;idx<pattern.length&&distance<=pattern[idx+3];idx+=8){
         const u=pattern[idx],v=pattern[idx+1],a=i+u,b=j+v
         const d=(a-px)**2+(b-pz)**2
@@ -441,11 +440,22 @@ class Sward extends T.LOD{
         const m=(Math.floor((b+pad)*ppm)*width+Math.floor((a+pad)*ppm))*4
         if(mask[m]>4||mask[m+3]<251||this.inWell?.(a,b))continue
         const green=mask[m+1],blue=mask[m+2]
-        const growth=(1-v)*(g00+u*(g10-g00))+v*(g01+u*(g11-g01))
         // The feathered edge of the #000bcf pond mask can share the
         // blue values of forest or basalt, but never the turf green.
         // Leave the innermost half metre for the rooted sedge clumps.
         const damp=green>=16&&green<32&&blue>=(32-green)*7
+        let growth=g00
+        if(green<=35&&blue<=38&&!damp){
+          // Interpolate along the two turf axes. Retain the existing
+          // woodland, pasture and wetland seed distribution.
+          if(trim===undefined){
+            trim=cut(x+i+.5,z+j+.5)
+            g10=vergeGrowth(x+i+1,z+j)
+            g01=vergeGrowth(x+i,z+j+1)
+            g11=vergeGrowth(x+i+1,z+j+1)
+          }
+          growth=(1-v)*(g00+u*(g10-g00))+v*(g01+u*(g11-g01))
+        }
         if(blue>94&&!damp||damp&&pattern[idx+7]>.183+.059*(green-16)+.144*growth)continue
         if(strand&&beach(strand,size,a,b))continue
         if(beds&&inBed(beds,x+a,z+b))continue
@@ -494,7 +504,7 @@ class Sward extends T.LOD{
         const mown=lawn&&!duff
         // The last pass misses a few long leaves beside the kerb.
         // A lateral lean catches light across shortened blade ends.
-        const edgeHeight=rim<1?Math.min(1,rim+.414)*(.901+.392*shape):1
+        const edgeHeight=rim<1?Math.min(1,rim*1.124)*(.881+.294*shape):1
         const ageFactor=mown?(.918+.283*trim+.068*growth)*edgeHeight:1
         const lean=mown?(.119*growth-.084*trim)*rim:0
         matrix[t+4]=lean
@@ -534,7 +544,7 @@ class Sward extends T.LOD{
           dst[k]=c;dst[k+1]=sx*c-sz*s;dst[k+2]=-s
           dst[k+4]=lean*.71
           dst[k+5]=broad?.594+.205*shape:white?.813+.77*shape:flower?.684+.41*shape:
-            (.722+.246*shape+.057*growth)*(.491+.509*ageFactor)
+            (.722+.246*shape+.057*growth)*Math.min(1.224*rim,.491+.509*ageFactor)
           dst[k+6]=lean*.56
           dst[k+8]=s;dst[k+9]=sx*s+sz*c;dst[k+10]=c
           dst[k+12]=a;dst[k+13]=y+.129;dst[k+14]=b

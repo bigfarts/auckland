@@ -38,7 +38,36 @@ function projector(b,h,angle,i){
     },[-.478,-.32,-.551][i])
   })
 }
+// The glass, signs and luminous apertures keep their normal draw
+// groups. Batch the opaque public-room finishes together, packing a
+// finish index in the first texture coordinate for metric shading.
+const lining={paint:0,metal:1,aggregate:2,plaster:3,batten:4,kerb:5}
+export function hallInterior(b){
+  if(b.level>1)return b
+  const hall=Object.create(b)
+  let finish
+  hall.batch=id=>{
+    finish=lining[id]
+    return b.batch(finish==null?id:'melville')
+  }
+  hall.vert=function(g,p,n,c,u,v,ao){
+    b.vert.call(this,g,p,n,c,finish??u,v,ao)
+  }
+  return hall
+}
+
+// Small recessed uplights behind the left lip of the cascade, visible
+// in Coolon's night views. Set each source into the soil of its bed.
+export const grassLamps=[
+  ['upper-nikau',-16.762,20.115,.338],['upper',-20.992,28.376,.691]
+].map(([name,x,z,angle])=>[x,z,freyBeds.find(b=>b.name===name).soil+.027,angle])
+
 export function freyPosts(b){
+  if(b.level<2)for(const [x,z,y] of grassLamps){
+    const n=b.level?6:12
+    b.pipe([x,y-.061,z],[x,y-.008,z],.087,0x514b3e,'metal',.079,n)
+    b.pipe([x,y-.009,z],[x,y,z],.054,0xffda92,'archLantern',.054,n)
+  }
   for(const [x,z,h,angles] of freyPoles){
     const y=freySlab(x,z)?.y??b.ground(...freyPoint(x,z))+.132
     b.at(x,y,z,0,()=>{

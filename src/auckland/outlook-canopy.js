@@ -15,7 +15,7 @@ import {canopyGLSL} from './canopy-calendar.js'
 export const canopyCentre=[
   .624,.694,.574,.691,.547,.426,.534,.775,
   .755,.547,.617,.456,.641,.614,.682,.637,
-  .841,.880,.745,.722
+  .841,.880,.752,.679
 ]
 
 // The four boughs leaving each pōhutukawa base, in millimetres from
@@ -78,7 +78,13 @@ const float canopyCentre[20]=float[20](${canopyCentre.join(',')});
 void main(){
   float h=stem.w;
   float k=kind.x;
+  // Whorled trees use the fourth byte for the original planting key.
+  // Derive the variation in shape from position as in outlook-build.js.
   float salt=kind.w/255.;
+  if(k==5.){
+    vec2 grid=mod(floor(stem.xz*vec2(9.371,7.373)),256.);
+    salt=mod(dot(grid,vec2(37.,11.)),256.)/255.;
+  }
   float wet=mod(floor(kind.y/32.),2.);
   float grove=mod(floor(kind.y/16.),2.);
   float match=wet>.5?310.:h<1.5?47.:h<5.?77.:310.;
@@ -165,6 +171,13 @@ void main(){
     if(k==2.||k==3.)green=mix(green,vec3(.036,.086,.043),.499);
     if(k==9.)green=mix(green,vec3(.042,.077,.049),.594);
     if(pine)green=mix(vec3(.034,.068,.032),vec3(.066,.118,.052),salt);
+    if(k==5.){
+      // The needle pigment and measured light follow treePacket().
+      // The two whorl profiles share the same optical response.
+      float tint=mod(kind.w,19.)*.017-.124;
+      grade=clamp(.58+.027*mod(kind.y,16.),.63,.963)*(1.-.04*grove);
+      green=vec3(.069,.083,.021)*vec3(.793+tint,1.,1.013-.618*tint);
+    }
     if(k==10.)green=vec3(.079,.134,.052);
     if(palm)green*=vec3(1.123,1.123,.763);
     // The walking spray atlas carries most of the colour variation.
@@ -182,7 +195,7 @@ void main(){
     canopyPigment=vec4(green,daylight);
   #endif
   form=vec4(k,grade,salt,survey.y);
-  crown=vec4(h,center,match,visibility);
+  crown=vec4(h,center,kind.w,visibility);
   gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
 }
 `
@@ -190,6 +203,9 @@ const fragmentShader=common+`
 uniform mat4 projectionMatrix;
 uniform highp sampler3D stands;
 uniform sampler2D branches;
+#ifndef CASTER
+  ${canopyTransition}
+#endif
 vec2 woody(vec2 index,vec2 uv,float lod){
   index.x=mod(index.x,16.);
   return textureLod(branches,(index+uv)*vec2(.0625,.08333333),lod).rg;
@@ -209,18 +225,28 @@ void scaffold(vec3 p,vec3 v,bool narrow,float pixel,inout float depth){
   if(max(abs(uv.x-.5),abs(uv.y-.5))>.486)return;
   vec2 index=vec2(atan(eye.x,eye.z)*2.546479,clamp(1.+asin(clamp(eye.y,-1.,1.))*2.546479,0.,4.999));
   if(narrow)index.y+=6.;
-  vec2 w=smoothstep(vec2(.12),vec2(.88),fract(index));
+  vec2 w=smoothstep(vec2(.346),vec2(.654),fract(index));
   vec2 ij=floor(index);
   float resolution=pixel*9.842*min(3.861/min(extent.x,extent.z),14.3/extent.y);
   float lod=clamp(log2(max(.5,resolution))-.719,.0,3.);
   vec2 m=mix(mix(woody(ij,uv,lod),woody(ij+vec2(1.,0.),uv,lod),w.x),
              mix(woody(ij+vec2(0.,1.),uv,lod),woody(ij+vec2(1.),uv,lod),w.x),w.y);
-  float rank=fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))+.442);
+  // The atlas stores coverage directly. Sharpen only when a twig
+  // is magnified and keep its true mean coverage at distance.
+  uvec2 tile=uvec2(gl_FragCoord.yx);
+  uint bits=tile.x+tile.y*65536u;
+  bits=(bits^(bits>>16u))*0x7feb352du;
+  bits=(bits^(bits>>15u))*0x846ca68bu;
+  bits^=bits>>16u;
+  float rank=float(bits>>8u)*(1./16777216.);
+  float cover=m.x;
   #ifndef CASTER
-    // Integrate partial twig coverage independently of the crown handoff.
-    rank=fract(rank+dot(projectionMatrix[2].xy,vec2(-1324.71,847.293)));
+    // Keep this test independent of the crown transition.
+    rank=fract(rank+canopySample.z*.4774648293);
+    float crisp=smoothstep(.146,.694,m.x);
+    cover=mix(crisp,m.x,smoothstep(.29,1.36,resolution));
   #endif
-  if(m.x>.002&&m.x*(2.18-1.13*m.x)>rank)
+  if(m.x>.002&&cover>rank)
     depth=(dot(base,eye)-12.8*(m.y/m.x-.5))/lengthM;
 }
 
@@ -260,7 +286,6 @@ ${forkSampling}
 uniform highp sampler3D tufts;
 #ifndef CASTER
   uniform float wetness;
-  ${canopyTransition}
   ${broadDaylight}
   ${lowSun}
 #endif
@@ -322,6 +347,18 @@ void main(){
     vec3 axis=p+tt*v;
     float rr=stem*(.92-.517*axis.y);
     float topLimit=deciduous?-.477:coastal?-.536:mid-.584;
+    if(deciduous){
+      // Measured taper to the first fork of the poplar and plane
+      // scaffold. The lower trunk stays round at walking distances.
+      bool column=k==6.;
+      float along=clamp((axis.y+.5)*10.30928+.689,0.,column?2.186:2.631)/(column?2.186:2.631);
+      vec2 offset=(column?vec2(.081,-.044):vec2(-.063,-.245))*(.259*along);
+      tt+=dot(offset,v.xz)/max(.000001,dot(v.xz,v.xz));
+      axis=p+tt*v;
+      axis.xz-=offset;
+      rr=(column?.256-.095*along:.368-.182*along)*.233+.004*min(1.,footprint*9.);
+      topLimit=column?-.354:-.323;
+    }
     if(k==0.||k==2.||k==3.){
       // Cross-sections of the walking forms beneath their first fork.
       // Keep a slight lean and the same taper under the optical crown,
@@ -341,14 +378,14 @@ void main(){
       // Match the shaft beneath each fan and the characteristic sweep
       // of the two feather palms, in the growth model's local axes.
       bool fan=slot==16.||slot==17.;
-      float joint=fan?(slot==17.?.879:.84):slot==7.?.719:slot==18.?.529:.487;
+      float joint=fan?(slot==17.?.879:.84):slot==7.?.719:slot==18.?.529:.328;
       float u=clamp((axis.y+.5)/joint,.0,1.);
       vec2 displace=fan?vec2(.049*min(1.,u*1.47),u*(.118-.108*u)):
         (slot==7.?vec2(.0028,.0818):slot==18.?vec2(-.0198,.0502):vec2(.0001,.05394))*u*(.273+.727*u);
       tt+=dot(displace,v.xz)/max(.000001,dot(v.xz,v.xz));
       axis=p+tt*v;
       axis.xz-=displace;
-      rr=(slot==7.?.089:fan?.068:.065)*(1.09-.117*u)+.032*(1.-smoothstep(.0,.112,u));
+      rr=(slot==7.?.089:fan?.068:slot==18.?.065:.0523)*(1.09-.117*u)+.032*(1.-smoothstep(.0,.112,u));
       topLimit=joint-.48;
     }
     float diff=rr*rr-dot(axis.xz,axis.xz);
@@ -477,6 +514,10 @@ void main(){
   #endif
   if(deciduous&&contact>1e4){
     scaffold(p,v,k==6.,pixel,contact);
+    #ifndef CASTER
+      // Leave the base to the explicit taper, with overlap for the joint.
+      if(contact<1e4&&p.y+contact*v.y<(k==6.?-.373:-.342))contact=1e5;
+    #endif
     wood=1.;
     gradient=vec3(-d.x,.123,-d.z);
   }
@@ -490,18 +531,21 @@ void main(){
   #else
     vec3 q=p+v*contact;
     float top=clamp(.5+q.y,.0,1.);
-    vec3 spot=q*vec3(.144,.293,.144)+salt.zxy;
+    // Fine fissures follow the trunk. As the stem narrows to a
+    // few pixels, converge to the average spray frequency.
+    vec3 spot=q*mix(vec3(.144,.293,.144),vec3(.872,.123,.872),wood*resolved)+salt.zxy;
     vec4 spray=textureLod(tufts,spot,.0);
     vec4 leaflets=textureLod(tufts,spot*2.417+salt,.53*(1.-detail));
     vec4 fine=textureLod(tufts,spot*7.48+salt.yzx,1.02*(1.-resolved));
     float scatterMask=fine.r;
     float leaf=leaflets.r;
     float fleck=spray.r*.556+leaflets.r*.444;
+    vec3 shadeHead=vec3(gradient.x,gradient.y/2.7+mid-.5,gradient.z);
     gradient.y-=dot(shear,gradient);
     vec3 macro=normalize(gradient);
     vec3 tuft=(spray.gba-.5)*1.442+(leaflets.gba-.5)*(1.06+.57*detail);
     tuft+=(fine.gba-.5)*(1.087*resolved);
-    vec3 n=wood<.5?macro*(.741+.278*spray.r)-tuft*1.18:macro;
+    vec3 n=wood<.5?macro*(.741+.278*spray.r)-tuft*1.18:macro-(spray.gba-.5)*vec3(.461,.082,.461)*resolved;
     vec3 normal=normalize(transpose(toStand)*n);
     float direct=dot(normal,sunlight);
     float edge=clamp(hit.r*.77,.0,1.);
@@ -510,7 +554,7 @@ void main(){
     vec3 colour;
     if(wood>.5){
       float fraction=clamp((o.y+contact*d.y)/h+mid,0.,1.);
-      float grain=.737+.299*leaflets.r+.237*fine.r;
+      float grain=.565+.533*leaflets.r+.344*fine.r;
       if(palm)grain*=.861+.113*cos(42.*(o.y+contact*d.y));
       vec3 bark=palm?vec3(.187,.16,.116):k==9.?vec3(.081,.067,.055):
         mix(vec3(.069,.063,.051),vec3(.173,.147,.119),seed);
@@ -519,6 +563,11 @@ void main(){
         grain*=.787+.319*seed+.162*(spray.r-.5);
       }
       if(deciduous||pine)bark*=vec3(1.582,1.205,.639);
+      if(k==5.){
+        float tint=mod(crown.z,19.)*.017-.124;
+        bark=vec3(.161,.09,.057)*vec3(1.+tint,1.,1.-.37*tint);
+        grain*=.864+mod(crown.z,8.)*.049;
+      }
       if(k==9.)bark*=vec3(1.527,1.139,.832);
       float canopyShadow=1.-smoothstep(.2,mid+.153,fraction)*(.106+.336*cycle.x);
       colour=bark*canopyShadow*grain*(vec3(.199,.239,.299)*diffuseFlux+vec3(.66,.627,.548)*lit*solarFlux);
@@ -542,8 +591,14 @@ void main(){
       }
       green*=form.y;
       vec3 toward=toStand*sunlight;
-      float occlusion=textureLod(tufts,spot+toward*.024,.0).r;
-      float coverShade=clamp(.792+.716*(spray.r-occlusion),.42,1.163);
+      // Take one footprint-averaged sample a few voxels towards the
+      // sun, using the same shear and metric as the eye ray. Keep the
+      // filter inside this cell when the tip projects clear of the tree.
+      vec3 travel=(toward-shear*toward.y)*toGrid/extent;
+      vec3 uv=gridCentre+shadeHead*toGrid+normalize(travel)*.089;
+      uv=(cell+clamp(uv,vec3(.021),vec3(.979)))*atlasScale;
+      float layer=textureLod(stands,uv,1.).r*cycle.x;
+      float coverShade=clamp(.308+.643*exp2(-4.87*layer)+.447*(spray.r-.5),.362,1.142);
       float tissue=palm?.857:clamp(.547+.766*hit.b/max(.003,hit.r),.61,1.41);
       float flow=tissue*(.237+.954*fleck+.351*scatterMask)*(1.+resolved*.886*(fine.r-.5));
       float forward=pow(max(dot(ray,sunlight),0.),4.2);
@@ -660,11 +715,11 @@ export function groveMaterials(uniforms,range,active=true){
 // both height and bearing near the original return, then distinguish the
 // two feather-palm sizes using the survey or woodland generation key.
 const palmProfiles=new Map(),norfolkProfiles=new Map()
-function indexProfile(profiles,x,z,h,key,slot){
+function indexProfile(profiles,x,z,h,key,profile){
   const yaw=Math.round(key*.00421*128/Math.PI)&255
   const id=256*Math.round(h*4)+yaw
   if(!profiles.has(id))profiles.set(id,[])
-  profiles.get(id).push([x,z,slot])
+  profiles.get(id).push([x,z,profile])
 }
 for(const [x,z,h,,,,datePalm] of palmSites){
   if(!datePalm)indexProfile(palmProfiles,x*.01,z*.01,h*.1,hash(x*.01,z*.01,1193),h>165?17:16)
@@ -679,16 +734,15 @@ for(const [i,j,h,form] of islandPalms){
 // upper tier on specimens of the same height. Preserve that assignment
 // through the single form byte and small trunk clearance shifts.
 for(const [i,j,h,slot] of whorledCrowns){
-  if(!slot)continue
-  const x=i+.5,z=j+.5
-  indexProfile(norfolkProfiles,x,z,h*.2,hash(x,z),slot)
+  const x=i+.5,z=j+.5,key=hash(x,z)
+  indexProfile(norfolkProfiles,x,z,h*.2,key,{slot:slot??(h>=140?13:5),phase:key%152})
 }
 
 function measuredProfile(profiles,x,z,h,turn){
   // A quarter-metre height and an eight-bit packed bearing.
   const sites=profiles.get(h*1024+turn)
-  if(sites)for(const [u,v,slot] of sites)
-    if(Math.abs(u-x)<4&&Math.abs(v-z)<4)return slot
+  if(sites)for(const [u,v,profile] of sites)
+    if(Math.abs(u-x)<4&&Math.abs(v-z)<4)return profile
 }
 
 function palmProfile(x,z,h,flags,turn,key){
@@ -729,10 +783,17 @@ export function crowns(section,material){
       }
     }
     // Recover the walking variants that share one packed form code.
-    survey[t+1]=form===4&&(flags&16)&&h>=20?12:
-      form===5?measuredProfile(norfolkProfiles,x,z,h,trees.kind[k+2])??(h>=28?13:5):
-      form===1&&h<7?14:form===9&&((measuredKey&1)||(flags&64))?15:
-      form===7?palmProfile(x,z,h,flags,trees.kind[k+2],measuredKey):form
+    if(form===5){
+      const measured=measuredProfile(norfolkProfiles,x,z,h,trees.kind[k+2])
+      survey[t+1]=measured?.slot??(h>=28?13:5)
+      // Reuse this instance's salt byte. The 152 phases retain both
+      // the needle hue (%19) and bark grain (%8), even on a moved stem.
+      trees.kind[k+3]=measured?.phase??(measuredKey||hash(x,z))%152
+    }else{
+      survey[t+1]=form===4&&(flags&16)&&h>=20?12:
+        form===1&&h<7?14:form===9&&((measuredKey&1)||(flags&64))?15:
+        form===7?palmProfile(x,z,h,flags,trees.kind[k+2],measuredKey):form
+    }
     low=Math.min(low,y);top=Math.max(top,y+h)
   }
   g.setAttribute('survey',new T.InstancedBufferAttribute(survey,2))

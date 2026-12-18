@@ -33,6 +33,7 @@ import {GardenSteps} from './streetscape-stair-index.js'
 import {nearAlbert,across,along,stairFloor,wallBlocked} from './streetscape-albert-levels.js'
 import {sealDistance} from './road-footprint.js'
 import {vergeFloor} from './terrain-walk.js'
+import {inCrater} from './maungawhau-level.js'
 import {walkFloor,promenadeName} from './coastal-boardwalk-level.js'
 import {reefFloor} from './coastal-reef-level.js'
 import {lowerKerb,lowerRoad,wellesleyAxis,firstPortal,lastPortal} from './terrain-wellesley-cut.js'
@@ -531,6 +532,12 @@ export class Stream{
   }
   blocked(x,z,prior=null){
     const [u,v]=toRegion(x,z)
+    if(inCrater(u,v)){
+      // Protect the sacred crater on foot. A map jump or a switch
+      // from flight inside the rim must still allow a visitor out.
+      const eye=this.view.camera?.position
+      if(!eye||!inCrater(...toRegion(eye.x,eye.z)))return true
+    }
     if(prior!==null&&(this.traffic.used||this.trains.fleet?.obstacles.length)){
       const eye=this.view.camera.position
       const [lastX,lastZ]=toRegion(eye.x,eye.z)

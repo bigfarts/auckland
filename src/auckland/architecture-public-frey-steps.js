@@ -5,7 +5,7 @@ import {shade} from '../mesh.js'
 import {freyPosts} from './night-lamps-frey.js'
 import {frey,freySlabs,freyBeds,freyRun,freyLevel,freyFalls,freyWidth} from './architecture-public-frey-plan.js'
 
-const cast=0xc7c4b9,white=0xd9d6ca,grey=0x8a8980,black=0x262c30,wood=0x99603c,ash=0xb5885b
+const cast=0xe1e2df,white=0xe9ebe8,grey=0xc8cac7,black=0x1c2224,wood=0x99603c,ash=0xb5885b
 const soil=0x715443,steel=0x757d7a
 const yAt=([x,z],y)=>[x,y,z]
 const pathUV=points=>points.flatMap(([x,,z])=>[x/2.8,z/2.8])
@@ -36,13 +36,13 @@ function terrace(b,s,i){
   top(b,ring,y,tint)
   for(let j=0;j<ring.length;j++){
     const l=ring[j],r=ring[(j+1)%ring.length]
-    if(!far||j===0||kind==='landing')wall(b,l,r,bottom,y,0xbdbab3)
+    if(!far||j===0||kind==='landing')wall(b,l,r,bottom,y,0xd3d5d2)
     if(!j&&!b.level&&kind!=='landing'){
       const [x,z]=l,dx=r[0]-x,dz=r[1]-z,w=Math.hypot(dx,dz)
       // Flush edge strip, with restrained anti-skate studs on the
       // long seating ledges. Keep the outer edges clear for walking.
       b.at(x,y,z,Math.atan2(-dz,dx),()=>{
-        b.face('paint',0xe2dfd2,[0,.002,.047],[w,.002,.047],[w,.002,0],[0,.002,0])
+        b.face('paint',0xdbdcd5,[0,-.011,-.003],[0,.002,.008],[w,.002,.008],[w,-.011,-.003])
         if(kind!=='ledge'||w<2.13)return
         const n=Math.max(1,Math.round(w/.835))
         for(let k=0;k<n;k++){
@@ -85,30 +85,42 @@ function well(b,bed){
 function water(b){
   const w=freyWidth
   const face=(s,t,y)=>yAt(freyRun(s,t),y)
-  const strip=(l,r,a,c,y,col,id)=>{
-    b.face(id,col,face(l,a,y),face(l,c,y),face(r,c,y),face(r,a,y),
-      [l,a,l,c,r,c,r,a])
+  const strip=(a,c,y,col=black)=>{
+    if(c<=a)return
+    b.face('cityRill',col,face(0,a,y),face(0,c,y),face(w,c,y),face(w,a,y),
+      [0,a-c,0,0,w,0,w,a-c])
   }
-  const lift=.019
-  const run=.138
+  const lift=.019,run=.207,fall=frey.rise*.75
   let last=0
   for(const [i,d] of freyFalls.entries()){
     const y=freyLevel(i*3)+lift
-    strip(0,w,last,d+.01,y,0x4b6963,'cityRill')
+    strip(last,d-.048,y,0x222b2b)
     // Slot diffuser on the first wet riser. The bulbs stay below eye
     // level, projecting into the shallow tray rather than the sky.
     if(b.level<2)side(b,freyRun(.022,d-.021),freyRun(w-.022,d-.021),
       y+.012,-.001,.042,.024,0xccecff,'archLantern')
-    for(let j=0;j<6;j++){
-      const t=d+j*run,a=y+j*frey.rise*.5,c=a+frey.rise*.5
-      b.face('stationCascade',black,face(0,t,a-.015),face(0,t,c),face(w,t,c),face(w,t,a-.015),
-        [0,a,0,c,w,c,w,a])
-      strip(0,w,t,t+run,c,0x283b3d,'cityRill')
+    for(let j=0;j<4;j++){
+      // Free fall from a rounded black basalt edge. Forward travel
+      // grows with time, drop with its square. Negative u tags the
+      // upright water sheet, v is the phase from impact to crest.
+      const t=d+j*run,a=y+j*fall,c=a+fall
+      const n=b.level>1?1:3
+      for(let k=0;k<n;k++){
+        const f0=1-k/n,f1=1-(k+1)/n
+        const base=(i*4+j)*2
+        const l=t-f0*.048,r=t-f1*.048
+        const A=c-f0*f0*fall,B=c-f1*f1*fall
+        const u=base+1-f0,v=base+1-f1
+        b.face('cityRill',black,face(0,l,A),face(0,r,B),face(w,r,B),face(w,l,A),
+          [-1,u,-1,v,-1-w,v,-1-w,u])
+      }
+      if(j<3)strip(t,t+run-.048,c)
     }
-    last=d+run*6
+    last=d+run*3
   }
-  strip(0,w,last,6.617,freyLevel(12)+lift,0x395551,'cityRill')
+  strip(last,6.617,freyLevel(12)+lift)
   wall(b,freyRun(0,0),freyRun(w,0),frey.base-.63,frey.base+lift,black)
+  wall(b,freyRun(0,6.617),freyRun(w,6.617),freyLevel(12),freyLevel(15),grey)
   if(b.level<2){
     side(b,freyRun(0,0),freyRun(w,0),frey.base+lift,.006,.044,.018,steel)
     for(let i=0;i<37;i++){
@@ -133,14 +145,36 @@ function bench(b,x,z,y,w,angle=0){
 function edgeSeats(b){
   // Bench returns face the lower square. Surveyed pavement grade varies
   // by more than a metre at the High Street end of the square.
-  bench(b,-7.962,10.016,12.942,3.461,.257)
-  if(!b.level){
-    const q=freyBeds.find(p=>p.name==='square')
-    const [l,r]=q.ring
-    const a=Math.atan2(l[1]-r[1],r[0]-l[0])
-    b.at((l[0]+r[0])*.5,q.y-.141,(l[1]+r[1])*.5,a+Math.PI,
-      ()=>b.label('FREYBERG PLACE',0,0,.017,2.28,.166,0xb88047,0x8a8980,'vinyl'))
+  bench(b,-8.043,9.734,12.925,3.461,.257)
+  const q=freyBeds.find(p=>p.name==='high-street')
+  for(const i of [2,3]){
+    const [a,c]=q.ring[i],[d,e]=q.ring[i+1]
+    const angle=Math.atan2(c-e,d-a)+Math.PI
+    const w=Math.hypot(d-a,e-c)
+    b.at((a+d)*.5,0,(c+e)*.5,angle,()=>{
+      bench(b,0,.272,12.727,w-.227)
+      if(i===3&&!b.level)b.label('FREYBERG PLACE',0,q.y-.164,.014,
+        2.719,.273,0xc3884f,grey,'vinyl')
+    })
   }
+  for(const x of [-31.612,-28.267]){
+    b.box(x,12.944,-.597,.727,.602,.74,white,'kerb',.668)
+    b.hit(x,-.597,.727,.74)
+  }
+  bench(b,-29.9395,-.597,12.791,2.625)
+  if(!b.level){
+    for(const x of [-6.836,-6.029,-5.222])bikeRack(b,x,4.681,12.839)
+  }
+}
+function bikeRack(b,x,z,y){
+  b.at(x,y,z,Math.PI*.5,()=>{
+    for(const d of [-1,1])b.pipe([d*.359,-.129,0],[d*.359,.564,0],.031,steel,'metal',.031,7,false)
+    for(let i=0;i<9;i++){
+      const p=j=>[Math.cos(j*Math.PI/9)*.359,.564+Math.sin(j*Math.PI/9)*.359,0]
+      b.pipe(p(i),p(i+1),.031,steel,'metal',.031,7,false)
+    }
+    b.hit(0,0,.786,.067)
+  })
 }
 export function freySteps(b){
   if(b.level<3)freyPosts(b)
@@ -148,4 +182,24 @@ export function freySteps(b){
   for(const bed of freyBeds)well(b,bed)
   water(b)
   if(b.level<2)edgeSeats(b)
+}
+
+// Low service building along the Courthouse Lane boundary. The level
+// roof at 18.41 m follows the returns above the sloping paving.
+export function squareStore(b){
+  b.at(frey.x,0,frey.z,-Math.atan2(frey.s,frey.c),()=>{
+    b.at(-.868,0,38.591,Math.atan2(-3.076,3.664)+Math.PI,()=>{
+      b.box(0,16.365,0,4.807,3.875,3.058,0xb3b0a2,'plaster',.628)
+      b.box(0,18.351,0,4.984,.117,3.174,steel,'metal')
+      b.box(0,18.148,0,4.887,.291,3.135,0x9a9d98,'kerb')
+      if(b.level>1)return
+      for(const d of [-1,1]){
+        const x=.929*d-.041
+        b.box(x,16.934,1.546,1.834,2.086,.062,0x525856,'metal')
+        b.box(x,16.934,1.573,1.728,1.983,.045,0x797e79,'metal')
+        if(!b.level)for(let i=0;i<11;i++)b.box(x,17.933-i*.042,1.61,1.639,.033,.044,0x646867,'metal')
+      }
+    })
+  })
+  return true
 }

@@ -117,6 +117,40 @@ for(const quality of [0,1,2]){
     ['treeBlade','treeBushBlade','treeLamina','treeSpines']:['treeBlade','treeBushBlade']))
   assert.equal(observe(-49,16).length,0)
   assert.deepEqual(observe(0,0).map(m=>m.uuid),near.map(m=>m.uuid))
+  // A shaded shoot used to retain its flat branch even against the
+  // lens. Both cohorts now grow from the same positions as their folds.
+  for(const form of ['broad','plane']){
+    const tree=trees.cohorts.find(c=>c.form===form).shoots[0]
+    if(!quality){
+      assert.equal(tree?.core,undefined)
+      continue
+    }
+    const formData=mat.vegetation.forms.get(form)
+    const fold=mat.vegetation.models.get(form+'0').find(([,name])=>/^tree(Crown|Plane)/.test(name))[0]
+    const root=fold.attributes.shootRoot
+    assert.equal(root.itemSize,4)
+    assert.equal(root.count,fold.attributes.position.count)
+    const tag=i=>root.getW(fold.index.getX(i))
+    for(let i=0;i<fold.index.count;i+=3){
+      assert.equal(tag(i+1),tag(i))
+      assert.equal(tag(i+2),tag(i))
+    }
+    let sampled=0
+    for(const interior of [false,true]){
+      const {count,matrices}=mat.vegetation.tips.get(form+(interior?'/in':''))
+      const batch=interior?tree.core:tree
+      const mesh=[batch.tips,batch.near,batch.detail].find(m=>m?.visible)
+      assert.ok(count>0&&mesh?.count>0)
+      assert.ok(mesh.geometry.attributes.exterior.array.every(n=>n===(interior?0:1)))
+      const locations=new Set()
+      for(let i=0;i<root.count;i++)if(root.getW(i)===(interior?0:1))
+        locations.add([root.getX(i),root.getY(i),root.getZ(i)].join(','))
+      for(let j=12;j<matrices.length;j+=16)
+        assert.ok(locations.has(matrices.subarray(j,j+3).join(',')))
+      sampled+=count
+    }
+    assert.equal(sampled,formData.shoots.length)
+  }
   // Put the lens on the first shrub shoot. The higher segment count
   // has to disappear again on exit, even in the mobile tier.
   const shrub=trees.cohorts.find(c=>c.form==='shrub').shoots[0]

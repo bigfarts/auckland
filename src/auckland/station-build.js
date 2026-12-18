@@ -25,8 +25,9 @@ import {newmarket} from './station-newmarket.js'
 import {britomartEntrance} from './station-britomart.js'
 import {cityEntries} from './station-city-entries.js'
 
-export function stationMeshes(b){
-  stationHalls(b)
+import {stationLenses} from './night-lamps-station.js'
+
+function stationStructures(b){
   stationPassages(b)
   southernBridges(b)
   westernBridges(b)
@@ -45,6 +46,11 @@ export function stationMeshes(b){
   maungawhau(b)
   britomartEntrance(b)
   cityEntries(b)
+}
+
+export function stationMeshes(b){
+  stationHalls(b)
+  stationStructures(stationLenses(b))
   const radius=b.size*.5+22
   for(const s of nearbyPlatforms(b.cx,b.cz)){
     const [l,n,r,a]=s.bounds

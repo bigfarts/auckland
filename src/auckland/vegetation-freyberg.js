@@ -5,6 +5,7 @@
 // https://isthmus.co.nz/project/freyberg-place/
 // https://landezine-award.com/freyberg-place/
 import {freyBeds,freyPoint} from './architecture-public-frey-plan.js'
+import {groundStep} from './streetscape-height.js'
 import {hash,jitterSeed} from './world.js'
 
 // x and z in the public square frame, NZVD treetop, horizontal radii,
@@ -23,6 +24,7 @@ const rows=[
   [-24.86,30.758,'nikau',20.41,1.773,1.551,'top'],
   [-29.62,30.88,'rock',20.15,2.023,1.88,15.012,.388,.14,.23],
   [-35.88,19.12,'rock',25.44,4.529,4.279,12.58],
+  [-34.6,12.42,'rock',20.73,4.472,4.057,'high-street',1.542,-.196,.013],
   [-7.89,37.55,'palm',30.62,3.72,3.288],
   [-13.963,37.884,'palm',31.86,3.728,3.241],
   [-20.255,37.243,'palm',31.72,3.885,3.246],
@@ -115,10 +117,87 @@ function well(site,t){
   }
 }
 
+// Upper landing. The two banks flank the top flight, leaving the flat
+// strip behind the palm row clear. Clip each terrain triangle separately
+// so the woodchip surface follows the same slope and diagonal as the lawn.
+const courthouse=[[-4.173,31.717],[-2.427,34.319],[-2.966,36.023],[-5.51,36.282]]
+const slopes=[
+  [[-30.21,31.73],[-26.372,30.05],[-25.141,32.619],[-25.141,36.42],[-29.579,34.971]],
+  [[-25.141,32.619],[-18.153,32.25],[-18.153,36.42],[-25.141,36.42]],
+  [[-11.37,28.391],[-7.28,28.104],[-4.173,31.717],[-5.51,36.282],[-10.701,36.282]],
+  // Thin out towards the diagonal passage from Courthouse Lane.
+  courthouse
+].map(ring=>{
+  const xy=ring.map(([u,v])=>freyPoint(u,v))
+  const x=xy.map(p=>p[0]),z=xy.map(p=>p[1])
+  return {ring,xy,l:Math.min(...x),r:Math.max(...x),a:Math.min(...z),b:Math.max(...z)}
+})
+
+function soil(site,polygon,clip){
+  for(let i=0;i<clip.length;i++){
+    const [x,z]=clip[i],[u,v]=clip[(i+1)%clip.length]
+    const inside=([a,b])=>(b-z)*(u-x)-(a-x)*(v-z)
+    const next=[]
+    let p=polygon.at(-1),lo=inside(p)
+    for(const q of polygon){
+      const hi=inside(q)
+      if((lo>0)!==(hi>0)){
+        const t=lo/(lo-hi)
+        next.push([p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t])
+      }
+      if(hi>0)next.push(q)
+      p=q
+      lo=hi
+    }
+    if(next.length<3)return
+    polygon=next
+  }
+  const points=polygon.map(([x,z])=>[x,site.elevation(x,z)+.149,z])
+  const uv=[.417,.144,.417,.144,.417,.144]
+  for(let i=2;i<points.length;i++){
+    const a=points[0],p=points[i-1],q=points[i]
+    const area=(p[2]-a[2])*(q[0]-a[0])-(q[2]-a[2])*(p[0]-a[0])
+    if(area>1e-5)site.block.face('plantBed',0xffe0bc,a,p,q,null,uv)
+  }
+}
+
+function hillside(site){
+  const b=site.block,d=groundStep(b)
+  for(const bank of slopes){
+    const {l,r,a,b:end,xy}=bank
+    if(l>=b.ox+b.size||a>=b.oz+b.size||r<=b.ox||end<=b.oz)continue
+    for(let x=Math.max(b.ox,d*Math.floor(l/d));x<r&&x<b.ox+b.size;x+=d){
+      for(let z=Math.max(b.oz,d*Math.floor(a/d));z<end&&z<b.oz+b.size;z+=d){
+        soil(site,[[x,z],[x,z+d],[x+d,z]],xy)
+        soil(site,[[x+d,z+d],[x+d,z],[x,z+d]],xy)
+      }
+    }
+    // Keep the stems in their own streaming block even when the
+    // sporadic ferns at the edge reach into the adjoining soil patch.
+    for(let i=0;l+i*.631<r;i++)for(let j=0;a+j*.631<end;j++){
+      const key=hash(i,j,hash(l,a,9323)),rand=jitterSeed(key)
+      const x=l+.631*(i+rand(.237,.818)),z=a+.631*(j+rand(.198,.856))
+      if(!b.covers(x,z)||b.level&&key%3===0||bank.ring===courthouse&&key%3===1)continue
+      const room=clearance({ring:xy},x,z)
+      if(room<.171||!site.vacant(x,z,.19))continue
+      const broad=room>.482&&key%7<3
+      const radius=Math.min(room*.926,broad?rand(.365,.582):rand(.25,.39))
+      const h=radius*(broad?rand(1.183,1.429):rand(.73,1.361))
+      const form=broad?key%3?'astelia':'flax':key%5<3?'kiokio':'sedge'
+      const pitch=(site.elevation(x+.2,z)-site.elevation(x-.2,z))/.4
+      const roll=(site.elevation(x,z+.2)-site.elevation(x,z-.2))/.4
+      b.crowns.push({x:x-b.ox,z:z-b.oz,y:site.elevation(x,z)+.017,key,
+        form,h,dx:0,dz:0,pitch,roll,deck:true,rx:radius,rz:radius*rand(.826,1.06),
+        light:rand(6.115,8.951),hue:!broad&&key%5<3?[.742,.964,.867]:key%3===2?straw:silver})
+    }
+  }
+}
+
 export function freyPlanting(site){
   const b=site.block
   if(b.level>1||Math.abs(b.cx-1528)>b.size*.5+20||Math.abs(b.cz+950)>b.size*.5+21)return
   for(const t of freyTrees)if(t.soil!=null&&!t.bed&&b.covers(t.x,t.z))well(site,t)
+  hillside(site)
   for(const bed of freyBeds){
     const {x0,x1,z0,z1,soil}=bed
     const key=hash(x0,z0,532674)

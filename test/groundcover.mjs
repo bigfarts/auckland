@@ -18,12 +18,14 @@ import {plant,groundHugging} from '../src/auckland/vegetation-flora.js'
 import {treeAxes} from '../src/auckland/vegetation-packet.js'
 import {plantContacts} from '../src/auckland/vegetation-contact.js'
 import {empire,plantings} from '../src/auckland/architecture-whitaker-plan.js'
+import {pemSide,pemDepth,pemPlanters} from '../src/auckland/architecture-pembridge-plan.js'
+import {pembridgeBoxes} from '../src/auckland/vegetation-pembridge.js'
 import {campbellLocal} from '../src/auckland/architecture-campbell-plan.js'
 import {pondPacket} from '../src/auckland/vegetation-pond-bank.js'
 import {habit} from '../src/auckland/vegetation-garden-calendar.js'
 
 import {packDuff} from '../src/auckland/vegetation-duff-scan.js'
-import {fallen,raspFern,threadFern,thatch,clover,plantain} from '../src/auckland/vegetation-duff.js'
+import {fallen,raspFern,threadFern,thatch,clover,plantain,daisy} from '../src/auckland/vegetation-duff.js'
 
 // The forest scans are never separate GPU textures. Repack into three
 // unused alpha channels of the array and verify every RGB byte survives.
@@ -57,15 +59,15 @@ console.log('3 alpha channels, all 16 RGB layers intact')
 
 const chunk={x:1380,z:4260,size:60}
 const height=(x,z)=>45+.083*x-.127*z
-const ppm=8
-function sward(q,mode='urban',step=1){
+function sward(q,mode='urban',step=1,edge=null){
+  const ppm=edge?q===2?32:24:8
   const {size}=chunk,pad=3,n=size/step+1,width=(size+2*pad)*ppm
   const heights=Float32Array.from({length:n*n},(_,i)=>height((i%n)*step,Math.floor(i/n)*step))
   const mask=new Uint8Array(width*width*4)
   for(let i=0;i<width*width;i++){
     const x=((i%width)+.5)/ppm-pad,z=(Math.floor(i/width)+.5)/ppm-pad
     const rim=mode==='pond'?Math.max(0,Math.min(1,(x-9)/32)):0
-    const trail=mode==='mixed'&&Math.abs(x-.2*z-24)<1
+    const trail=edge?edge(x,z)<0:mode==='mixed'&&Math.abs(x-.2*z-24)<1
     mask[i*4+1]=trail?237:mode==='pasture'?47:Math.round(32-21*rim)
     mask[i*4+2]=mode==='pasture'?11:mode==='forest'?68:Math.round(207*rim)
     mask[i*4+3]=255
@@ -162,6 +164,44 @@ for(const quality of [1,2])for(const mode of ['urban','mixed','forest','pasture'
 assert(drawn<triangles*.721,'camera bounds rejected too little grass')
 console.log(samples+' terrain roots and '+visible+' visible samples, '+Math.round((1-drawn/triangles)*100)+'% fewer triangles sent')
 
+
+// A two-metre paved path oblique to the mask grid. Check roots,
+// actual blade tips and the maximum lateral shift used by grassWind.
+// A falloff that suppresses the whole strip would also fail here.
+let checks=0,edges=0,white=0
+for(const q of [1,2])for(const angle of [0,.391,Math.PI/4,1.137]){
+  const nx=Math.cos(angle),nz=Math.sin(angle)
+  const path=(x,z)=>Math.abs((x-30)*nx+(z-30)*nz+.154)-1
+  const {s,view}=sward(q,'edging',1,path)
+  view(30,30,false)
+  let blades=0,close=0,total=0
+  for(const m of s.children){
+    if(!m.visible)continue
+    const p=m.geometry.attributes.position.array,d=m.instanceMatrix.array
+    const wind=m===s.grass||m===s.thatch
+    if(m===s.daisies)white+=m.count
+    total+=m.count*m.geometry.index.count/3
+    for(let i=0;i<m.count*16;i+=16){
+      const x=d[i+12],z=d[i+14],gap=path(x,z)
+      assert(gap>0,'grass root on footway')
+      if(m===s.grass){blades++;if(gap<.131)close++}
+      if(gap>.37)continue
+      for(let j=0;j<p.length;j+=3){
+        const a=p[j],b=p[j+1],c=p[j+2]
+        const X=x+a*d[i]+b*d[i+4]+c*d[i+8]
+        const Z=z+a*d[i+2]+b*d[i+6]+c*d[i+10]
+        const bend=wind?Math.max(.0073,.741*b*d[i+5]):0
+        assert(path(X,Z)>bend-.0001,'grass tip beyond kerb')
+        checks++
+      }
+    }
+  }
+  assert(close>blades*.004,'excessive bare edge')
+  assert(total<(q===1?810000:1680000),'excessive sward cost')
+  edges+=close
+}
+assert(white>0,'lost daisy rosettes')
+console.log(checks,'vertices at pavement edges,',edges,'close clumps and',white,'rosettes')
 
 const {world,area}=district()
 const x=-212,z=-68
@@ -366,7 +406,7 @@ for(const [form,reach] of Object.entries(plantEnvelopes))for(let level=0;level<3
 
 // Thin leaf surfaces get markedly darker if the front faces flip. A
 // fresh joint must not reverse or collapse any of the narrow pinnae.
-for(const make of [fallen,raspFern,threadFern,thatch,clover,plantain]){
+for(const make of [fallen,raspFern,threadFern,thatch,clover,plantain,daisy]){
   const mesh=make(),{position,normal}=mesh.attributes
   let n=0
   for(let k=0;k<mesh.index.count;k+=3){
@@ -391,7 +431,7 @@ console.log(faces+' plant faces checked for orientation and planting clearance')
 // Raised planting boxes on both sides of stairs. Sample the actual
 // submitted mesh vertices after rotation and horizontal compression,
 // including quarter turns of hedges and the different scale of palms.
-for(const [x,z,n] of [[-224,3046,5],[1377,-411,22],[1436,140,28]]){
+for(const [x,z,n] of [[-224,3046,5],[1377,-411,22],[1436,140,28],[1584,-168,10]]){
   const vessel=[]
   area(x,z,664)
   for(let i=Math.floor((x-15)/60);i<=Math.floor((x+15)/60);i++)
@@ -417,20 +457,41 @@ for(const [x,z,n] of [[-224,3046,5],[1377,-411,22],[1436,140,28]]){
       assert(Math.abs(u-a)<.571&&Math.abs(v-b)<.88&&Math.abs(y-soil)<1e-5)
       continue
     }
-    const box=plantings.find(box=>Math.abs(box[4]-y)<1e-5)
+    const symonds=x>1500
+    const box=(symonds?pemPlanters:plantings).find(box=>Math.abs(box[4]-y)<1e-5)
     assert(box,'incorrect planter height')
     const X=t.x-empire.x,Z=t.z-empire.z
-    const U=empire.c*X-empire.s*Z,V=empire.s*X+empire.c*Z
+    const U=symonds?pemSide(t.x,t.z):empire.c*X-empire.s*Z
+    const V=symonds?pemDepth(t.x,t.z):empire.s*X+empire.c*Z
     assert(U>box[0]&&U<box[1]&&V>box[2]&&V<box[3],'root off bed')
     for(let level=0;level<3;level++)for(const [g] of plant(t.form,level,garden)){
       const p=g.attributes.position
       for(let j=0;j<p.count;j++){
         const xx=p.getX(j),zz=p.getZ(j)
         const u=xx*m[0]+zz*m[8],v=xx*m[2]+zz*m[10]
-        const at=U+empire.c*u-empire.s*v
-        assert(at<empire.left-.18||at>empire.right+.18,'foliage through stair handrail')
+        if(symonds){
+          const s=pemSide(t.x+u,t.z+v),d=pemDepth(t.x+u,t.z+v)
+          assert((s<7.69||s>9.76)&&d> -3.33&&d< -1.4,'foliage outside rail box')
+        }else{
+          const at=U+empire.c*u-empire.s*v
+          assert(at<empire.left-.18||at>empire.right+.18,'foliage through stair handrail')
+        }
       }
     }
   }
 }
-console.log('55 planter roots and adjacent stair clearances checked')
+// Check the woody stems and the shoots above the two arches separately
+// from the instanced foliage. They share the building's local frame.
+for(const level of [0,1]){
+  const b=new District(world,1560,-180,60,level,1)
+  pembridgeBoxes(b)
+  let tips=0
+  for(const {p,n} of b.batches.values())for(let j=0;j<p.length;j+=3){
+    const x=b.ox+p[j],z=b.oz+p[j+2],u=pemSide(x,z),v=pemDepth(x,z)
+    assert((u<7.69||u>9.76)&&v> -3.03,'shoot in entrance or footpath')
+    assert(Math.hypot(n[j],n[j+1],n[j+2])>.99,'collapsed leaf or branch')
+    if(p[j+1]>54.73)tips++
+  }
+  assert(tips>20,'missing forked stems')
+}
+console.log('65 planter roots and adjacent stair clearances checked')

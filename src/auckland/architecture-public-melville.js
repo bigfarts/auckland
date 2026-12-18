@@ -6,6 +6,7 @@ import {shade} from '../mesh.js'
 import {field,plate} from './architecture-public-foyer.js'
 import {frey,freyFrame} from './architecture-public-frey-plan.js'
 import {freySteps} from './architecture-public-frey-steps.js'
+import {hallInterior} from './night-lamps-frey.js'
 
 const {base:y,upper,front,face,posts}=frey
 const chalk=0xe9e6dd,steel=0xaaaead,frame=0xbebeb6,cast=0xb8b5a7
@@ -28,42 +29,42 @@ function light(b,x,z){
   if(!b.level)b.pipe([x,16.218,z],[x,16.23,z],.137,steel,'metal',.137,9)
   b.pipe([x,16.211,z],[x,16.219,z],.11,c,'archLantern',.11,b.level?5:9)
 }
-function frameGrid(b){
+function frameGrid(b,room){
   const wide=right-left
-  b.box(centre,(ceiling+upper)*.5,-3.513,wide,upper-ceiling,14.21,chalk,'plaster',.884)
+  room.box(centre,(ceiling+upper)*.5,-3.513,wide,upper-ceiling,14.21,chalk,'plaster',.884)
   b.box(centre,16.452,3.524,wide,.382,.151,cast,'plaster',.708)
   if(b.level<2){
     for(const [j,x] of [-24.519,-21.342,-17.102,-12.862,-9.689].entries()){
       for(const z of [1.667,-1.396,-4.654,-7.231])
         if(z> -4.04||j>0&&j<4)light(b,x,z)
     }
-    b.box(centre,16.135,screen,12.74,.185,.369,chalk,'paint')
-    b.box(centre,16.038,screen,12.58,.016,.088,ink,'metal')
-    b.box(centre,16.131,face,12.739,.197,.382,chalk)
-    for(const x of posts)b.box(x,16.08,-2.738,.316,.298,11.846,chalk,'plaster')
+    room.box(centre,16.135,screen,12.74,.185,.369,chalk,'paint')
+    room.box(centre,16.038,screen,12.58,.016,.088,ink,'metal')
+    room.box(centre,16.131,face,12.739,.197,.382,chalk)
+    for(const x of posts)room.box(x,16.08,-2.738,.316,.298,11.846,chalk,'plaster')
     if(!b.level){
       for(const z of [-1.421,1.743]){
         const m=(z>0?21:25)
         for(let i=0;i<m;i++){
           const a=z+.118*(i-(m-1)*.5)
-          b.face('paint',0xaea99d,[left,16.226,a],[right,16.226,a],
+          room.face('paint',0xaea99d,[left,16.226,a],[right,16.226,a],
             [right,16.226,a+.009],[left,16.226,a+.009])
         }
       }
       for(const x of [-21.526,-12.712]){
-        b.box(x,16.206,-3.962,.537,.051,.537,frame,'paint')
-        for(let i=0;i<9;i++)b.box(x,16.182,-4.155+i*.043,.448,.013,.014,0x6a6b65)
+        room.box(x,16.206,-3.962,.537,.051,.537,frame,'paint')
+        for(let i=0;i<9;i++)room.box(x,16.182,-4.155+i*.043,.448,.013,.014,0x6a6b65)
       }
     }
   }
   for(const x of posts){
-    b.box(x,14.506,front,.394,3.544,.394,cast,'plaster',.613)
-    b.box(x,15.987,front,.394,.461,.536,cast,'plaster')
+    room.box(x,14.506,front,.394,3.544,.394,cast,'plaster',.613)
+    room.box(x,15.987,front,.394,.461,.536,cast,'plaster')
     b.box(x,18.997,3.502,.391,6.097,.469,0xc5c1b5,'plaster')
     if(b.level<2){
-      b.box(x,14.513,face,.328,3.47,.326,chalk,'plaster',.783)
-      b.box(x,13.008,front,.41,.376,.407,0xaaab9e,'aggregate',.617)
-      b.box(x,15.986,1.46,.392,.301,3.546,cast,'aggregate')
+      room.box(x,14.513,face,.328,3.47,.326,chalk,'plaster',.783)
+      room.box(x,13.008,front,.41,.376,.407,0xaaab9e,'aggregate',.617)
+      room.box(x,15.986,1.46,.392,.301,3.546,cast,'aggregate')
     }
   }
   for(const [i,name] of ['P I O N E E R','W O M E N ’ S','M E M O R I A L','H A L L'].entries()){
@@ -238,7 +239,11 @@ function kiosk(b,x,d){
   const z=-5.163
   // Rounded corners turn into the maple battens on the long return.
   b.box(x,14.489,z-1.937,2.461,3.386,3.312,timber,'batten')
-  field(b,x-.979,x+.979,y,16.202,z,straw,'batten')
+  if(d>0)field(b,x-.979,x+.979,y,16.202,z,straw,'batten')
+  else{
+    field(b,x-.979,x+.979,y,13.758,z,straw,'batten')
+    field(b,x-.979,x+.979,15.213,16.202,z,straw,'batten')
+  }
   const n=b.level?4:9
   for(let i=0;i<n;i++){
     const p=i*Math.PI*.5/n,q=(i+1)*Math.PI*.5/n
@@ -253,10 +258,26 @@ function kiosk(b,x,d){
     field(b,x-.071,x+.313,13.756,14.515,z+.08,ink)
     for(let i=0;i<4;i++)field(b,x-.058,x+.21,14.078-i*.042,14.091-i*.042,z+.092,0xd4d6cd)
   }else{
-    field(b,x-.938,x+.941,13.727,15.259,z+.009,ink)
-    field(b,x-.816,x+.752,13.791,15.161,z+.013,0x655b4b)
-    for(const h of [13.824,14.519])b.box(x, h,z+.018,1.719,.034,.116,steel,'metal')
-    plate(b,x-.908,x+.886,13.753,15.206,z+.037,glaze)
+    // Deep stainless returns, sliding sash and the recessed servery.
+    field(b,x-.944,x+.944,13.733,15.25,z-.258,0x494844)
+    for(const s of [-1,1]){
+      b.box(x+s*.927,14.483,z-.112,.113,1.486,.289,steel,'metal',.694)
+      b.box(x+s*.892,14.483,z+.027,.037,1.486,.051,0x4c4d49,'metal')
+    }
+    for(const h of [13.81,14.524,15.165])b.box(x,h,z-.116,1.791,.036,.238,steel,'metal')
+    if(!b.level){
+      for(const d of [-.719,-.474,-.229]){
+        b.pipe([x+d,14.543,z-.138],[x+d,14.702,z-.138],.069,chalk,'paint',.087,9)
+        b.pipe([x+d,14.697,z-.138],[x+d,14.708,z-.138],.072,0x69655e,'paint',.073,9)
+      }
+      b.box(x+.275,14.079,z-.143,.434,.512,.187,0x565754,'metal')
+      field(b,x+.096,x+.472,14.139,14.296,z-.043,0xa5aaa5)
+      for(const d of [.216,.371])b.box(x+d,14.105,z-.035,.047,.069,.05,ink,'metal')
+      b.box(x-.819,14.462,z+.011,.024,1.223,.029,ink,'metal')
+    }
+    plate(b,x+.033,x+.872,13.786,15.164,z+.018,glaze)
+    b.box(x+.033,14.484,z+.02,.026,1.39,.042,steel,'metal')
+    b.box(x+.092,14.438,z+.048,.036,.217,.039,steel,'metal')
     b.box(x,13.762,z+.163,2.18,.065,.409,straw,'paint')
     b.box(x,15.235,z+.073,2.095,.082,.168,timber,'paint')
   }
@@ -295,17 +316,40 @@ function retract(b){
 }
 function interior(b){
   b.box(centre,12.691,-4.347,12.741,.296,8.625,0xc3c0b4,'kerb')
+  b.box(centre,y-.036,.032,12.757,.086,.128,frame,'metal')
+  if(!b.level)for(const z of [.006,.048,.081])b.box(centre,y+.009,z,12.659,.008,.009,ink,'metal')
   b.box(centre,14.133,-9.507,17.081,4.45,1.765,0xc1ab8e,'plaster')
   field(b,-21.224,-12.938,y,16.22,back,straw,'batten')
   kiosk(b,-22.195,-1)
   kiosk(b,-11.996,1)
+  for(const d of [-1,1]){
+    const u=centre+6.384*d
+    b.box(u,14.5,-4.181,.157,3.432,2.112,chalk,'plaster')
+    b.at(u-d*.079,0,-4.181,-d*Math.PI*.5,()=>{
+      if(d===1){
+        field(b,-.864,.864,y,15.334,.01,navy)
+        b.box(0,14.083,.017,.018,2.489,.013,0x151a1e)
+        for(const k of [-1,1]){
+          visionPanel(b,k*.44,14.33,.031)
+          b.box(k*.102,13.867,.072,.049,.387,.068,steel,'metal')
+        }
+      }else{
+        field(b,-.755,.755,13.838,14.937,.035,steel)
+        field(b,-.719,.719,13.872,14.903,.041,0xa79070)
+        for(const k of [-1,0,1]){
+          const x=k*.425
+          field(b,x-.188,x+.188,14.317,14.829,.048,k===0?0x728b90:chalk)
+          field(b,x-.138,x+.138,14.408,14.664,.053,k===1?0x9f6353:0x616e71)
+        }
+      }
+    })
+  }
   // Back double doors with round vision panels.
   b.box(-14.587,14.132,back+.037,1.883,2.582,.109,navy)
   b.box(-14.587,14.123,back+.097,.014,2.54,.012,0x151616)
   for(const d of [-1,1]){
     const x=-14.587+d*.481
-    b.pipe([x,14.393,back+.092],[x,14.393,back+.124],.223,steel,'metal',.223,14)
-    b.pipe([x,14.393,back+.123],[x,14.393,back+.128],.193,0x61716f,'metal',.193,14)
+    visionPanel(b,x,14.393,back+.095)
     b.box(-14.587+d*.089,13.965,back+.131,.031,.373,.054,frame,'metal')
   }
   b.box(-14.587,15.624,back+.089,.553,.206,.124,0x367858,'paint')
@@ -335,6 +379,13 @@ function interior(b){
     table(b,x-.29,-2.391,.456,.402,0xd5bf94)
     table(b,x+.401,-1.954,.387,.312,chalk)
   }
+}
+function visionPanel(b,x,h,z){
+  const n=b.level?9:16
+  b.pipe([x,h,z],[x,h,z+.027],.219,steel,'metal',.206,n)
+  b.pipe([x,h,z+.026],[x,h,z+.028],.187,ink,'metal',.187,n)
+  b.pipe([x,h,z+.028],[x,h,z+.03],.179,0x85968c,'metal',.179,n)
+  if(!b.level)b.pipe([x,h,z+.029],[x,h,z+.033],.177,0x9eafb3,'balustrade',.177,n)
 }
 function table(b,x,z,h,r,c){
   const base=y+.012,top=y+h,n=b.level?7:12
@@ -372,13 +423,14 @@ export function melvilleCentre(b){
   b.at(x,0,z,-a,()=>{
     freySteps(b)
     westWing(b)
-    frameGrid(b)
+    const room=hallInterior(b)
+    frameGrid(b,room)
     upperRoom(b)
     eastStair(b)
     if(b.level<2){
-      interior(b)
-      retract(b)
-      outdoor(b)
+      interior(room)
+      retract(room)
+      outdoor(room)
     }else{
       field(b,left,right,12.23,16.228,face,0x7c7466)
       plate(b,left,right,12.697,16.224,face+.131,glaze)

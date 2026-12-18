@@ -30,6 +30,7 @@ export function accessDetail(b,q,a,c,y,h){
   const wood=q.wood
   const slope=(h-y)/(c-a)
   if((wood||q.panel)&&!q.landing&&!q.noPiers)braces(b,q,a,c,y,h,wood)
+  if(q.homai)return
   for(let d of [-1,1]){
     const z=d*q.half
     if(wood){

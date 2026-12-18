@@ -4,6 +4,7 @@ import {ferryArcade} from './ferry-architecture.js'
 import {universityArcade} from './university.js'
 import {hallSide,walkSide} from './vegetation-glasshouse-plan.js'
 import {pembridgeOpen} from './architecture-pembridge-plan.js'
+import {upperAccess} from './architecture-waikohanga-plan.js'
 import {rotundaID} from './vegetation-rotunda-plan.js'
 import {wharfSites,wharfArcade} from './architecture-wharf-plans.js'
 import {marketPassage} from './architecture-fish.js'
@@ -127,6 +128,7 @@ export function retailWalk(m,world){
 }
 export function insideArcade(m,x,z,r,world){
   if(pembridgeOpen(m.id,x,z,r))return true
+  if(upperAccess(m.id,x,z,r))return true
   // The Silverdale café sits below an upper car park. Its two levels
   // use the terrain's height-aware retaining and passage checks.
   if(m.id===-1091483656)return true
