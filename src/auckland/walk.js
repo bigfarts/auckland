@@ -1,13 +1,24 @@
 import {Archive,payload,toRegion,toVilla} from './archive.js'
+import {reliefRadius} from './horizon.js'
 import {Stream} from './stream.js'
 import {locations} from './viewpoints.js'
+export {startMeshers} from './stream.js'
 
-export async function openSurvey(opts){
+export async function openSurvey(opts,quality=1){
   const archive=new Archive()
   if(opts.has('dem'))archive.native=opts.get('dem')==='1'
+  // Start the outer terrain and harbour in parallel with the nearest
+  // streets. On failure Stream and Marina retry these via the archive.
+  const [x,z]=startPose(opts)
+  const radius=reliefRadius(quality,opts)+108
+  if(opts.get('marina')!=='0')archive.index('docks').catch(()=>{})
   try{
     const [,bridges,freeways,transport,journeys]=await Promise.all([
-      archive.index('guide').then(()=>archive.around(...startPose(opts).slice(0,2),510)),
+      archive.index('guide').then(()=>{
+        const first=archive.around(x,z,510)
+        if(radius>510)archive.around(x,z,radius).catch(()=>{})
+        return first
+      }),
       archive.index('bridges'),payload('freeways'),
       payload('transport').catch(()=>null),payload('journeys')
     ])
@@ -35,12 +46,12 @@ function startPose(opts){
   return here||(local?toRegion(...local):locations[Number(opts.get('at'))-1]||locations[0])
 }
 
-export async function connect(view,catalogue,quality,archive,progress,opts){
+export async function connect(view,catalogue,quality,archive,progress,opts,meshers){
   progress(40,'Building the first view…')
   const here=cameraFrom(opts,'here')
   let where=startPose(opts)
   const snap=here&&opts.has('snap')&&{x:here[0],z:here[1],number:opts.get('snap')==='address',street:opts.get('road')||''}
-  const stream=new Stream(view,catalogue,quality,archive,await catalogue.vehicles,opts)
+  const stream=new Stream(view,catalogue,quality,archive,catalogue.vehicles,opts,meshers)
   if(snap)where=stream.world.spawn(snap.x,snap.z,snap.number,snap.street)
   await stream.populate(where[0],where[1],n=>progress(43+55*Math.min(n,1)))
   if(snap)where=stream.landing(where,snap)

@@ -93,7 +93,11 @@ function prepareStreetMaps(renderer,m){
     if(mat?.map)maps.add(mat.map)
     if(mat?.normalMap)maps.add(mat.normalMap)
   }
-  for(const t of [m.lamina,m.roadRelief,m.barkRelief])if(t)maps.add(t)
+  for(const t of [m.lamina,m.roadRelief,m.barkRelief,m.stoneGrain,m.fractures,m.seaside_rock])if(t)maps.add(t)
+  if(m.plantQuality)for(const {car} of m.vehicles){
+    maps.add(car.headlights)
+    maps.add(car.map)
+  }
   function upload(){
     const start=performance.now()
     for(const t of maps){
@@ -106,8 +110,26 @@ function prepareStreetMaps(renderer,m){
   setTimeout(upload,0)
   return ()=>maps.clear()
 }
+
+// Load the street modules alongside textures and terrain. No jobs are
+// posted until the stream is ready. A failed import leaves an empty
+// slot for the same one retry as a failure after the stream starts.
+export function startMeshers(quality){
+  const workers=[]
+  for(let i=0;i<(quality?2:1);i++){
+    const worker=new SurveyWorker()
+    worker.onerror=e=>{
+      e.preventDefault()
+      worker.terminate()
+      workers[i]=null
+    }
+    workers.push(worker)
+  }
+  return workers
+}
+
 export class Stream{
-  constructor(view,mat,quality,archive,source,opts){
+  constructor(view,mat,quality,archive,source,opts,meshers){
     this.view=view;this.mat=mat;this.quality=quality;this.archive=archive
     this.stationBoards=new StationDisplays(this)
     this.world=new Region(archive.tiles)
@@ -142,7 +164,7 @@ export class Stream{
     mat.surveyReach=this.horizon.ridge
     this.surveyRadius=Math.max(508,this.horizon.ridge+108)
     this.sea=ocean(view,quality,this.horizon.outlook.sun.uniforms)
-    this.marina=new Marina(this.horizon,mat,quality,opts)
+    this.marina=new Marina(this.horizon,mat,quality,opts,archive)
     mat.ortho=this.horizon.ortho
     mat.flightSun=this.horizon.outlook.sun.uniforms
     this.toLocal=toVilla
@@ -157,7 +179,7 @@ export class Stream{
     this.wanted=new Map()
     this.pending=new Map()
     this.ready=[]
-    this.workers=[]
+    this.workers=meshers
     this.queue=[]
     this.id=0
     this.worldChanged=false
@@ -165,7 +187,7 @@ export class Stream{
     this.aheadX=this.aheadZ=0
     this.airborne=false
     this.flyHeight=0
-    for(let j=0;j<(quality?2:1);j++)this.workers.push(this.startWorker(j))
+    for(let j=0;j<meshers.length;j++)meshers[j]=this.startWorker(j,meshers[j])
     this.finishMaps=prepareStreetMaps(view.renderer,mat)
     this.channels=[...this.workers]
     if(this.light.worker)this.channels.push(this.light.worker)
@@ -187,8 +209,8 @@ export class Stream{
     const ledges=w===this.light.worker?null:s.ledges
     w.postMessage({task:'insert',raw,roofData,gradeData,pasture,parcels,reefs,ledges},send)
   }
-  startWorker(index,retry=false){
-    const worker=new SurveyWorker()
+  startWorker(index,early){
+    const worker=early||new SurveyWorker()
     const {bridges,freeways,transport}=this.archive
     let started=false
     worker.onmessage=e=>{
@@ -209,10 +231,10 @@ export class Stream{
       // A module download can fail before the worker executes any code.
       // A fresh worker gets a fresh module graph. Keep the renderer, the
       // other worker and all completed jobs. Never retry a meshing error.
-      if(!started&&!retry&&!e.message){
+      if(!started&&early&&!e.message){
         e.preventDefault()
         worker.terminate()
-        const next=this.startWorker(index,true)
+        const next=this.startWorker(index)
         this.workers[index]=this.channels[index]=next
         for(const s of this.archive.tiles.values())this.sendSheet(next,s)
         if(worker.job){

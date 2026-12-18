@@ -1,5 +1,5 @@
 import {commuterData} from './auckland/commuters.js'
-import {connect,openSurvey} from './auckland/walk.js'
+import {connect,openSurvey,startMeshers} from './auckland/walk.js'
 import {cityMaterials} from './auckland/materials.js'
 import {loadTreeForks} from './auckland/vegetation-callus.js'
 import {homeFurnishings} from './auckland/architecture-interiors.js'
@@ -30,8 +30,16 @@ function interrupted(message,retry){
 async function main(){
   mark('init')
   progress(0,'Loading the landscape…')
-  const survey=openSurvey(opts)
+  const survey=openSurvey(opts,quality)
   const view=rendererFor(canvas,quality)
+  const meshers=startMeshers(quality)
+  try{
+    await loadView(view,survey,meshers)
+  }finally{
+    if(!view.region)for(const worker of meshers)worker?.terminate()
+  }
+}
+async function loadView(view,survey,meshers){
   const [mat,vehicles,archive,furnishings]=await Promise.all([
     materials(view.scene,quality,n=>progress(Math.min(n,28)),opts.get('relief')!=='0'),
     commuterData(),survey,homeFurnishings(),loadTreeForks()
@@ -47,7 +55,7 @@ async function main(){
   catalogue.vehicles=vehicles
   progress(34,'Preparing the streets…')
   view.startAtmosphere(opts)
-  const start=await connect(view,catalogue,quality,archive,progress,opts)
+  const start=await connect(view,catalogue,quality,archive,progress,opts,meshers)
   const control=controls(view,quality,start)
   mark('first')
   if(opts.has('debug')){

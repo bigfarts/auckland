@@ -367,6 +367,10 @@ function free(object){
   })
 }
 
+export function reliefRadius(quality,opts){
+  return opts.get('reliefDistance')==='0'?0:[435,734,984][quality]
+}
+
 export class Horizon{
   constructor(view,initial,roads,archive,quality,opts){
     this.ortho=new OrthoPages(archive,quality,()=>{this.change=true},opts)
@@ -391,7 +395,7 @@ export class Horizon{
     this.pivot=new T.Vector2()
     this.outlook=new Outlook(this,quality,opts)
     this.mat=materials(this.pivot,view.weather)
-    this.ridge=opts.get('reliefDistance')==='0'?0:[435,734,984][quality]
+    this.ridge=reliefRadius(quality,opts)
     const ol=this.outlook
     if(ol.trees)this.forests=new CanopyDistance(ol,quality,()=>{this.change=true;this.scale()})
     const {w,h,coverage}=distantApron()

@@ -41,7 +41,7 @@ export const SPAN=1200,E=1756000,N=5919600
 export const keyOf=(i,j)=>i+'_'+j
 export const cellOf=(x,z)=>[Math.floor(x/SPAN),Math.floor(z/SPAN)]
 const pending=new Map()
-const section=path=>new URL((import.meta.env?.BASE_URL||'./')+'Auckland-data/'+path+'.js',document.baseURI).href
+const section=(path,ext='.js')=>new URL((import.meta.env?.BASE_URL||'./')+'Auckland-data/'+path+ext,document.baseURI).href
 // Pages serves the viewer. The same checked-in survey files are larger
 // than a Pages site, so get the requested files directly from this repo.
 // Cross-origin responses are read only as data and never executed.
@@ -74,6 +74,15 @@ function request(path){
     return Promise.reject(new Error('Invalid local sheet '+path))
   const id=path
   if(pending.has(id))return pending.get(id).promise
+  if(import.meta.env?.DEV){
+    const url=section(path,'.bin')
+    const promise=fetch(url,{signal:globalThis.AbortSignal?.timeout?.(45000)}).then(res=>{
+      if(!res.ok)throw Error('Could not load the Auckland survey '+path)
+      return res.blob()
+    }).finally(()=>pending.delete(id))
+    pending.set(id,{promise})
+    return promise
+  }
   if(remote){
     const promise=published(path).finally(()=>pending.delete(id))
     pending.set(id,{promise})
@@ -119,10 +128,14 @@ export async function decompress(encoded){
   return gunzipSync(data)
 }
 export async function payload(id){
-  return decompress(await request(id))
+  const source=await request(id)
+  // Each consumer needs its own transferable array, even when an in-flight
+  // request was shared with another worker.
+  return typeof source==='string'?decompress(source):new Uint8Array(await source.arrayBuffer())
 }
 export async function orthoPage(i,j,fine=false){
-  const blob=new Blob([bytes(await request((fine?'detail/':'ortho/')+keyOf(i,j)))],{type:'image/webp'})
+  const source=await request((fine?'detail/':'ortho/')+keyOf(i,j))
+  const blob=typeof source==='string'?new Blob([bytes(source)],{type:'image/webp'}):source
   return createImageBitmap(blob)
 }
 export async function readIndex(id){
