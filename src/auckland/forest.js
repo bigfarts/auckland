@@ -7,6 +7,7 @@ import {fittedGarden,raisedSkirt} from './vegetation-garden.js'
 import {lightpathVerge} from './vegetation-lightpath.js'
 import {campusBeds} from './vegetation-campus-beds.js'
 import {civicBeds} from './vegetation-civic.js'
+import {nikauRing,stormBeds} from './vegetation-promenades.js'
 import {fountains} from './vegetation-fountains.js'
 import {ponds} from './vegetation-ponds.js'
 import {pondPacket} from './vegetation-pond-bank.js'
@@ -59,6 +60,14 @@ function juvenileSpan(t){
   return {...t,form:'verge',fittedAxes,rx:t.rx*scale,rz:t.rz*scale}
 }
 
+// A roadside stem can turn or narrow as the crown clears a roof or
+// carriageway. The nearby terrain shadow must use that same transform.
+export function fittedTree(site,corrected){
+  const verge=trimForFence(site,trimForTraffic(site.world,fittedGarden(corrected)))
+  return juvenileSpan(fitCrown(site,{...verge,raised:verge.raised||raisedSkirt(site,verge),
+    y:verge.deck?verge.y:site.elevation(verge.x,verge.z)}))
+}
+
 export function treesIn(b,pack=false){
   const site=new PlantingSite(b)
   for(const corrected of resolvedTrees(site)){
@@ -67,9 +76,7 @@ export function treesIn(b,pack=false){
       highMast(b,corrected,corrected.y)
       continue
     }
-    const verge=trimForFence(site,trimForTraffic(b.region,fittedGarden(corrected)))
-    const tree=juvenileSpan(fitCrown(site,{...verge,raised:verge.raised||raisedSkirt(site,verge),
-      y:verge.deck?verge.y:site.elevation(verge.x,verge.z)}))
+    const tree=fittedTree(site,corrected)
     const {x,z,rx,rz,dx,dz,h}=tree
     const diameter=trunkSize(tree)
     if(diameter*Math.min(rx,rz)>.2&&b.level<2){
@@ -79,6 +86,7 @@ export function treesIn(b,pack=false){
     }
     leafFall(site,tree)
     if(tree.well)treeGrate(site,{...tree,pit:1.042,yaw:tree.well.yaw})
+    else if(tree.street&&tree.form==='nikau')nikauRing(site,tree)
     else if(tree.pit)treeGrate(site,tree)
     else if(tree.pit===0&&b.level<2)plantingBed(site,x,z,Math.min(.53,.186+rx*diameter),tree.key,true)
     if(corrected.wet)breathingRoots(site,x,z,Math.min(3.19,Math.sqrt(rx*rz)),corrected.key)
@@ -92,6 +100,7 @@ export function treesIn(b,pack=false){
   }
   campusBeds(site)
   civicBeds(site)
+  stormBeds(site)
   portersBeds(b)
   wharfPlants(b)
   quayBeds(b)

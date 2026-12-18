@@ -30,40 +30,49 @@ float sheetJoin(float at,float size,float pixel){
   return clamp((m.y-m.x)/pixel,0.,1.);
 }
 const vec3 roofWeights=vec3(.225,.68,.095);
-vec3 aerialRoof(vec2 p,float luma,float footprint){
+vec3 aerialRoof(vec2 p,float luma,float distanceM){
+  // At a shallow viewing angle a pixel may cover metres along the pitch
+  // and only a fraction of one sheet across it. Carry that anisotropic
+  // footprint into the aerial texture instead of losing both directions.
+  vec2 dx=dFdx(p),dy=dFdy(p);
+  float stepM=roofPage.z/${SPAN}.;
   vec2 local=(p-roofPage.xy)/${SPAN}.;
   vec2 border=min(local,1.-local);
   float visible=smoothstep(-.0001,.005,min(border.x,border.y));
+  float low=min(length(dx),length(dy)),high=max(length(dx),length(dy));
+  visible*=1.-smoothstep(2.1,6.8,max(low,high*.263));
   if(roofPage.z<=0.||visible<=0.)return vec3(1.);
   vec2 uv=(local-.5)*roofPage.z+.5;
-  // Separate the within-roof information from the irradiance already
-  // present in the photograph. Filtering in *metres* keeps the grain
-  // scale stable across different source resolutions.
-  float texels=float(textureSize(roofSurvey,0).x)/${SPAN}.;
-  float px=max(.08,footprint)*texels;
-  float detail=max(0.,log2(px));
-  float coarse=max(detail,log2(5.6*texels));
-  vec3 value=textureLod(roofSurvey,uv,detail).rgb;
-  vec3 veil=textureLod(roofSurvey,uv,coarse).rgb;
+  float texels=float(textureSize(roofSurvey,0).x)*stepM;
+  vec3 value=textureGrad(roofSurvey,uv,dx*stepM,dy*stepM).rgb;
+  vec3 veil=textureLod(roofSurvey,uv,log2(5.7*texels)).rgb;
+  vec3 blur=textureLod(roofSurvey,uv,log2(1.64*texels)).rgb;
   float point=dot(roofWeights,value);
   float mean=dot(roofWeights,veil);
-  float leaf=(value.g-value.r)*.73+(value.g-value.b)*.67;
-  float clear=(1.-smoothstep(.011,.086,leaf))*smoothstep(.005,.047,point);
-  // Strong shade and foliage at a verge can belong to the adjoining
-  // garden. Limit both their reach and the apparent colour temperature.
-  float contrast=clamp((point+.048)/(mean+.048),.291,1.753);
-  float bounce=clamp((mean+.092)/(luma*1.144+.163),.568,1.372);
-  vec3 dye=clamp((value+.037)/(point+.037),.663,1.461);
-  vec3 tone=mix(vec3(1.),dye,clear*.531);
-  tone*=mix(.857+.143*bounce,.764+.236*bounce,clear);
-  tone*=1.+(.329+.374*clear)*(contrast-1.);
-  return mix(vec3(1.),tone,visible*(1.-smoothstep(2.7,9.,footprint)));
+  float localMean=dot(roofWeights,blur);
+  // The nearest trees, their shadows and blue sky reflected in eaves
+  // should not turn into paint or a second, frozen, shadow on the roof.
+  float leaf=((value.g-value.r)*.71+(value.g-value.b)*.63)/(point+.049);
+  float clear=(1.-smoothstep(.057,.196,leaf))*smoothstep(.023,.103,point);
+  float sunlit=smoothstep(.127,.562,(point+.009)/(luma*1.29+.061));
+  float backing=clamp((mean+.062)/(luma*1.27+.087),.711,1.219);
+  float relief=clamp((point+.033)/(localMean+.033)-1.,-.479,.428);
+  float swatch=clamp((localMean+.043)/(mean+.043)-1.,-.475,.483);
+  float detail=1.-smoothstep(.72,2.51,max(low,.327*high));
+  // Close up, the location of an individual vent or flashing matters
+  // more than the blurred footprint of that same fitting in the image.
+  float influence=.423+.577*smoothstep(37.,141.,distanceM);
+  float ratio=1.+detail*influence*(relief*1.461+swatch*.648);
+  ratio=mix(.937,clamp(ratio,.396,1.537),clear*sunlit);
+  vec3 dye=clamp((value+.03)/(point+.03),.641,1.371);
+  vec3 tone=mix(vec3(1.),dye,clear*sunlit*.519);
+  tone*=ratio*(.727+.273*backing);
+  return mix(vec3(1.),tone,visible);
 }
 vec3 roofFinish(vec3 base,vec2 place,vec2 q,bool tiles){
   vec2 p=roofPosition(place);
   vec2 px=clamp(fwidth(q),.0003,16.);
-  vec2 worldPx=fwidth(place);
-  float footprint=max(worldPx.x,worldPx.y);
+  float distanceM=length(cameraPosition.xz-place);
   float luma=dot(base,roofWeights);
   float useJoint=1.-smoothstep(.29,1.55,px.x);
   float closeUp=1.-smoothstep(.038,.167,max(px.x,px.y));
@@ -71,15 +80,15 @@ vec3 roofFinish(vec3 base,vec2 place,vec2 q,bool tiles){
   float worn=sheetNoise(p*.0826+key*41.345);
   float section=sheetNoise(q*vec2(.417,.16)+key*73.74);
   float pitch=sheetNoise(vec2(floor(q.x/.762),q.y*.16));
-  float age=.913+.235*(worn-.5)+.143*(section-.5);
+  float age=.897+.282*(worn-.5)+.188*(section-.5);
   if(!tiles){
     float panel=sheetJoin(q.x/.762,.046,px.x/.762);
     float lap=sheetJoin(q.y/7.196,.022,px.y/7.196);
     float hem=sheetJoin(q.y/7.196+.022,.01,px.y/7.196);
     float seam=sheetJoin(q.x/4.572,.013,px.x/4.572);
     float sheet=sheetKey(vec2(floor(q.x/.762),key*9.));
-    age+=useJoint*(.167*(sheet-.5)+.102*(pitch-.5)-.248*panel);
-    age+=.123*hem-.188*lap-.187*seam;
+    age+=useJoint*(.217*(sheet-.5)+.129*(pitch-.5)-(.441-.198*closeUp)*panel);
+    age+=(1.-.28*closeUp)*(.155*hem-.292*lap-.209*seam);
     if(closeUp>0.){
       float run=sheetNoise(q*vec2(16.17,.475));
       float oxidized=sheetNoise(q*vec2(75.14,3.259));
@@ -93,10 +102,12 @@ vec3 roofFinish(vec3 base,vec2 place,vec2 q,bool tiles){
   }
   // Survey colours include whitening from the sky. Restore the paint
   // reflectance before the live directional and sky lighting are applied.
-  float reflectance=mix(.706,.359,smoothstep(.021,.55,luma));
+  // A monotonic shoulder keeps the distinction between bare zinc and
+  // a light painted sheet, even in a strongly sunlit view.
+  float reflectance=.552/(1.+2.07*luma);
   vec3 variation=mix(vec3(1.039,.991,.953),vec3(.93,.986,1.053),key);
   base=max(vec3(.009),mix(vec3(luma),base,1.149));
-  return base*reflectance*age*variation*aerialRoof(p,luma,footprint);
+  return base*reflectance*age*variation*aerialRoof(p,luma,distanceM);
 }
 `
 export function roofUniforms(page){
@@ -128,7 +139,7 @@ function regionalRoof(material,tiled){
         float expected=dot(max(vec3(.001),diffuseColor.rgb)*solarFlux,roofWeights)*max(.009,dot(nRoof,sunVector));
         float unblocked=smoothstep(.031,.812,inputLux/max(.000001,expected));
         outgoingLight+=enamelGlint(nRoof,eyeRoof,vColor.rgb,atRoof,max(crest,crimp),
-          ${tiled?'.083':'1.'},unblocked,.87);
+          ${tiled?'.083':'1.'},unblocked,.87)*(.608+.392*twilightResponse);
         #include <opaque_fragment>
       `)
   }

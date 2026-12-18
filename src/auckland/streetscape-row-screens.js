@@ -5,6 +5,8 @@ import {shade} from '../mesh.js'
 import {clamp,hash,noise} from './world.js'
 import {groundAt} from './streetscape-height.js'
 import {patioPlan} from './streetscape-row-gardens.js'
+import {accessPaths} from './streetscape-access.js'
+import {localEdge,freeIntervals} from './streetscape-lot-lines.js'
 
 function walls(world,m,patios){
   const edges=[]
@@ -31,17 +33,17 @@ function walls(world,m,patios){
   }
   const seed=hash(m.x,m.z,m.id)
   const height=1.145+noise(m.x,m.z,284)*.141
-  const add=([ax,az],[bx,bz],height,mode)=>{
+  const add=(unit,[ax,az],[bx,bz],height,mode)=>{
     const length=Math.hypot(bx-ax,bz-az)
     if(length<.317)return
-    edges.push({x:(ax+bx)*.5,z:(az+bz)*.5,ax,az,bx,bz,length,height,mode,seed,kind:'screen'})
+    edges.push({x:(ax+bx)*.5,z:(az+bz)*.5,ax,az,bx,bz,length,height,mode,seed,unit,kind:'screen'})
   }
   for(let i=0;i<patios.length;i++){
     const p=patios[i],{q,lo,hi,gate,opening}=p
     const [left,right]=ends[i]
     const mailLeft=seed%2||gate>=.177
-    add(left,position(p,gate-opening*.5),height,mailLeft?1:0)
-    add(position(p,gate+opening*.5),right,height,mailLeft?0:-1)
+    add(i,left,position(p,gate-opening*.5),height,mailLeft?1:0)
+    add(i,position(p,gate+opening*.5),right,height,mailLeft?0:-1)
     // The slatted return stops before any possible threshold, post or
     // change of outline. The final part of an L-shaped wing can belong
     // to the same footprint, so keep that in the clearance test too.
@@ -61,7 +63,7 @@ function walls(world,m,patios){
         if(world.blocked(x,z,.154)||Math.abs(world.terrain(x,z)-q.y+.132)>.428)break
       }
       if(d-Math.max(reach,t+.114)>.62){
-        add(position(p,k,Math.max(reach,t+.114)),position(p,k,d-.065),
+        add(i,position(p,k,Math.max(reach,t+.114)),position(p,k,d-.065),
           height+.116+(seed%3)*.104,2)
       }
     }
@@ -69,15 +71,34 @@ function walls(world,m,patios){
   return edges
 }
 
+// A neighbouring house can have an inferred driveway or front path
+// even where the public road and survey show no such crossing. Prefer
+// that path to either closing a driveway or creating a blind passage.
+function obstructs(b,e,paths){
+  const {x,z,ax,az,bx,bz,length}=e
+  const axis=localEdge(b,x,z,(bx-ax)/length,(bz-az)/length)
+  const half=.5*length
+  const gaps=freeIntervals(axis,-half,half)
+  for(const p of paths)if(!p.patio)gaps.avoid(p,p.half+.159)
+  const rest=gaps.result()
+  return rest.length!==1||rest[0][0]>-half||rest[0][1]<half
+}
+
 const cache=new WeakMap()
-export function* courtyardWalls(b,pad=0){
+export function* courtyardWalls(b,pad=0,paths){
   const world=b.region,r=b.size*.5+pad
   for(const m of world.houses(b.cx,b.cz,r+8.5,true)){
     const patios=patioPlan(world,m)
     if(!patios.length)continue
     if(!cache.has(patios))cache.set(patios,walls(world,m,patios))
+    paths??=accessPaths(b,pad+15)
+    const skip=new Set()
     for(const e of cache.get(patios)){
-      if(e.x>=b.cx-r&&e.x<b.cx+r&&e.z>=b.cz-r&&e.z<b.cz+r)yield e
+      if(e.mode!==2&&obstructs(b,e,paths))skip.add(e.unit)
+    }
+    for(const e of cache.get(patios)){
+      if(e.x<b.cx-r||e.x>=b.cx+r||e.z<b.cz-r||e.z>=b.cz+r)continue
+      if(!skip.has(e.unit)&&(e.mode!==2||!obstructs(b,e,paths)))yield e
     }
   }
 }
@@ -147,8 +168,8 @@ function screen(b,e){
   b.box((l+r)*.5,top-.013,.018,r-l,.026,.056,metal,'metal')
 }
 
-export function courtyards(b){
-  for(const e of courtyardWalls(b)){
+export function courtyards(b,paths){
+  for(const e of courtyardWalls(b,0,paths)){
     const yaw=Math.atan2(e.az-e.bz,e.bx-e.ax)
     b.at(e.x,0,e.z,yaw,()=>screen(b,e))
   }

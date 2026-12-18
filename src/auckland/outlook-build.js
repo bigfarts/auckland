@@ -5,6 +5,7 @@ import {corners,edges,fascia,houseWall,edgeLevel} from './roofs.js'
 import {recoverRoof} from './architecture-recovery.js'
 import {oldEnvelopes,correctedBlocks} from './architecture-recovery-far.js'
 import {obsoleteShapes} from './architecture-clearance.js'
+import {oldTerraces,attachedOutlook} from './architecture-attached-far.js'
 import {hallRoof} from './architecture-podium.js'
 import {rooftop} from './architecture-rooftop.js'
 import {portStructure} from './architecture-port.js'
@@ -148,6 +149,7 @@ function building(b,s,r){
   if(universityBuilding(b,m))return
   if(glenfield(b,m))return
   if(stationRoof(id))return
+  if(attachedOutlook(b,m))return
   const domestic=Array.isArray(facade)
   const p=domestic?{body:facade[0],salt:facade[1],form:facade[2],podium:facade[2],residential:true}:profile(m)
   if(p.special==='obelisk'){signature(b,p,179.9);return}
@@ -254,7 +256,7 @@ function unpack(i,j,b){
   if(!n)return null
   const p=b.subarray(8)
   const s=new Int8Array(p.buffer,p.byteOffset,p.length)
-  const roofs=oldEnvelopes(i,j,p,n)
+  const roofs=oldTerraces(i,j,p,n,len,oldEnvelopes(i,j,p,n))
   const rows=obsoleteShapes(i,j,p,n,len,roofs)
   let extra
   if(roofs){

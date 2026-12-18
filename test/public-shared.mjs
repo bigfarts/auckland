@@ -7,8 +7,9 @@ import {Stream} from '../src/auckland/stream.js'
 import {District} from '../src/auckland/batch.js'
 import {toVilla,home} from '../src/auckland/archive.js'
 import {sharedPaving,sharedStreet} from '../src/auckland/architecture-public-shared.js'
-import {federalFrame,hotelBridges} from '../src/auckland/architecture-public-federal-plan.js'
+import {federalFrame,hotelBridges,grand as g,grandGrade,doorFront} from '../src/auckland/architecture-public-federal-plan.js'
 import {federalBridge} from '../src/auckland/architecture-public-federal.js'
+import {grandEntrance} from '../src/auckland/architecture-public-grand.js'
 import {publicApproach,publicPaths} from '../src/auckland/architecture-public-approaches.js'
 import {fireStationDrives} from '../src/auckland/architecture-public-drives.js'
 
@@ -40,23 +41,60 @@ for(const s of sharedPaving){
 }
 const [x0,z0,angle]=federalFrame,c=Math.cos(angle),s=Math.sin(angle)
 const ray=new Ray(new Vector3(),new Vector3(0,1,0)),hit=new Vector3()
+function intersect(b,x,y,z){
+  ray.origin.set(x,y,z)
+  let low=Infinity,high=0
+  for(const {p:xyz,i} of b.batches.values()){
+    const point=j=>new Vector3(xyz[j*3]+b.ox,xyz[j*3+1],xyz[j*3+2]+b.oz)
+    for(let k=0;k<i.length;k+=3){
+      if(!ray.intersectTriangle(point(i[k]),point(i[k+1]),point(i[k+2]),false,hit))continue
+      low=Math.min(low,hit.y)
+      high=Math.max(high,hit.y)
+    }
+  }
+  return [low,high]
+}
 for(const level of [0,1,2])for(const p of hotelBridges){
   const b=new District(world,1080,-840,120,level,1)
   assert(federalBridge(b,p.id))
   for(const u of [-3.374,0,3.293]){
     const x=x0+u*c-p.v*s,z=z0+u*s+p.v*c
-    ray.origin.set(x,world.terrain(x,z)+.132,z)
-    let low=Infinity,high=0
-    for(const {p:xyz,i} of b.batches.values()){
-      const point=j=>new Vector3(xyz[j*3]+b.ox,xyz[j*3+1],xyz[j*3+2]+b.oz)
-      for(let k=0;k<i.length;k+=3){
-        if(!ray.intersectTriangle(point(i[k]),point(i[k+1]),point(i[k+2]),false,hit))continue
-        low=Math.min(low,hit.y)
-        high=Math.max(high,hit.y)
-      }
-    }
+    const [low,high]=intersect(b,x,world.terrain(x,z)+.132,z)
     assert(low-ray.origin.y>6.8&&Math.abs(low-p.soffit)<.081,'open bridge clearance '+p.id)
     assert(Math.abs(high-p.top)<.108,'measured roof '+p.id)
+  }
+}
+const local=(u,v)=>[g.x+u*g.c-v*g.s,g.z+u*g.s+v*g.c]
+const blocked=(u,v)=>stream.blocked(...toVilla(...local(u,v)).slice(0,2),grandGrade(u,v)-home.alt)
+for(const u of g.posts)assert(blocked(u,-.341),'lobby pillar')
+for(const u of [g.door-1.286,g.door,g.door+1.286]){
+  assert(blocked(u,doorFront(u)+.15),'closed glass doors')
+  assert(!blocked(u,doorFront(u)+.497),'arrival mat')
+}
+for(const [u,v,x,z] of [[g.left+.682,-1.371,g.right-.516,-1.371],[g.door,3.895,g.door,-1.97]]){
+  const steps=Math.ceil(Math.hypot(u-x,v-z)/.125)
+  for(const back of [true,false]){
+    let prior=null
+    for(let j=0;j<=steps;j++){
+      const t=(back?steps-j:j)/steps,U=u+(x-u)*t,V=v+(z-v)*t
+      const p=toVilla(...local(U,V)).slice(0,2),h=stream.floor(...p,prior)
+      assert(!stream.blocked(...p,prior),'lobby access '+U+','+V)
+      if(prior!==null)assert(Math.abs(h-prior)<.094,'lobby grade')
+      if(V<g.lip)assert(Math.abs(h+home.alt-grandGrade(U,V))<.012,'lobby flagstones')
+      probes++
+      prior=h
+    }
+  }
+}
+for(const level of [0,1,2]){
+  const b=new District(world,1080,-840,120,level,1)
+  grandEntrance(b,{cx:g.x,cz:g.z,yaw:-Math.atan2(g.s,g.c),w:52.458936},55.8)
+  if(level<2)assert(b.labels.some(q=>q[0].includes('GRAND')))
+  for(const u of [-12.134,-7.17,g.door,-1.141,5.121,10.22]){
+    const v=-1.273,[x,z]=local(u,v),h=grandGrade(u,v)
+    const [floor]=intersect(b,x,h-.107,z)
+    const [head]=intersect(b,x,h+.142,z)
+    assert(Math.abs(floor-h)<.013&&head-h>3.64&&head<=g.head+.05,'lobby canopy')
   }
 }
 const civic=[

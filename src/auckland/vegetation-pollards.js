@@ -2,6 +2,7 @@
 // and narrow street crowns. The survey supplies terminal clusters. Grow a
 // tapering structure backwards from them, preserving the larger forks at
 // every level. Orientation, spread and height come from each receiving site.
+import {basalShoots,bendAt} from './vegetation-twiglets.js'
 import {laterals} from './vegetation-laterals.js'
 import {patterns} from './vegetation-clusters.js'
 import {jitterSeed,clamp,mix} from './world.js'
@@ -153,11 +154,13 @@ export function vaultedCrown(id){
       wood([start,foot,elbow,reach,target],[width*1.214,width*1.089,width,width*.893,end],rank)
     }else wood([start,elbow,target],[width*1.073,width*.848,end],rank)
     if(n<=5||depth>=6){
+      const early=basalShoots(group,start,elbow,target)
       for(const bud of group){
         const p=bud.p
-        const bend=move(between(target,p,.54),vertical,.082).add(jitter(.057))
+        const base=early.has(bud)?elbow:target
+        const bend=bendAt(base,p,vertical,.54,jitter(.057))
         const radius=Math.min(width*.746,rand(.0061,.0126))
-        wood([target,bend,p],[radius,radius*.623,.0021],3)
+        wood([base,bend,p],[radius,radius*.623,.0021],3)
         limbs.at(-1).terminal=true
         crownTip(bud,bend)
       }

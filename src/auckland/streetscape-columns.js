@@ -20,6 +20,14 @@ const solid=new Set([4,15,16,20,21,22,23,24,25,26,27,29,32,34,45])
 const column=p=>p.k===4||p.k===15||p.k===16
 const reach=60
 
+// Federal Street's two covered crossings have soffit lights under the
+// bridge. Keep a free-standing pole or its projecting arm out of the
+// two measured spans, including columns adjusted sideways at an awning.
+function coveredCrossing(x,z){
+  return x>=1099.6&&x<=1112.8&&z>=-805.2&&z<=-797||
+    x>=1107.2&&x<=1120.8&&z>=-827&&z<=-817.2
+}
+
 function environment(source,x,z){
   const w=source.region
   const s=w.at(x,z)
@@ -73,7 +81,7 @@ function footprint(w,p){
 
 function clear(b,ctx,streets,p,x,z,gapToKerb,path,avoid){
   const {w}=ctx
-  if(libraryTerrace(x,z,.214))return false
+  if(libraryTerrace(x,z,.214)||p.k===4&&coveredCrossing(x,z))return false
   if(avoid&&avoid(x,z))return false
   for(const {r,d} of streets)if(gap(r,x,z)<(d||path)**2)return false
   if(sealDistance(w,x,z,1.26)<gapToKerb)return false
@@ -140,7 +148,7 @@ function deckColumn(b,p){
 
 function resolve(b,p,avoid){
   const w=b.region
-  if(p.k===4&&harbourLamp(p.x,p.z))return
+  if(p.k===4&&(harbourLamp(p.x,p.z)||coveredCrossing(p.x,p.z)))return
   if(p.k===4&&!p.road){
     const mount=deckColumn(b,p)
     if(mount!==undefined)return mount||undefined

@@ -109,6 +109,10 @@ try{
   const details=await page.evaluate(()=>[view.info.triangles,view.info.calls,view.renderer.getContext().getError()])
   console.log('New Lynn',Date.now()-begin,'ms',n,'requests',data,'sheets',details)
   assert.ok(details[0]>100000&&details[2]===0)
+  if(process.env.GROUND){
+    const {groundChecks}=await import('./surface-render.mjs')
+    await groundChecks(page)
+  }
   assert.deepEqual(errors,[])
 }finally{
   await browser.close()

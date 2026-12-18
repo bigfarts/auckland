@@ -22,7 +22,9 @@ function wallFace(t,house,reach,add){
   }
   if(nx===undefined||nearest<.01)return
   const d0=Math.sqrt(nearest)
-  add(nx/d0,nz/d0,d0*.1-.063,0,top+.175,false)
+  // On the inner-city shared streets the survey footprint omits the
+  // projecting shop cornices, beads and balcony edges facing the trees.
+  add(nx/d0,nz/d0,d0*.1-(t.street?.312:.063),0,top+.175,false)
 }
 
 export function crownLimits(site,t){

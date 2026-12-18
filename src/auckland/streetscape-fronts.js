@@ -1101,7 +1101,7 @@ export function boundaries(b,all){
   clinic(b)
   const paths=accessPaths(b,15)
   attachedSteps(b,paths)
-  courtyards(b)
+  courtyards(b,paths)
   const peers=frontPeers(b)
   for(const q of peers)if(b.covers(q.x+q.nx*q.rim,q.z+q.nz*q.rim))garden(b,q,peers,paths,all)
   mapped(b,all,paths)

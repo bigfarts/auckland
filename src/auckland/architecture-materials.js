@@ -103,10 +103,12 @@ const exterior=`
     sill=.514;
     frame=key>.54?vec3(.68,.629,.53):vec3(.109,.093,.077);
   }else if(apartment){
-    halfPane=form==5.?vec2(.463,.387):vec2(.361,.267);
-    sill=form==5.?.452:.547;
-    frame=key>.76?vec3(.53,.532,.503):vec3(.044,.049,.05);
-    bar=vec2(.014,.012);
+    // Tall sliders at loggias. The secondary room has a sill and
+    // transom aligned to the geometry of the outer aluminium reveal.
+    halfPane=form==5.?vec2(.462,.3875):vec2(.371,.274);
+    sill=form==5.?.4545:.538;
+    frame=key>.71?vec3(.418,.426,.401):vec3(.031,.036,.039);
+    bar=vec2(.017,.019);
   }else if(form==7.){
     halfPane=vec2(.46,.119);
     sill=.731;
@@ -129,9 +131,13 @@ const exterior=`
   // Paired casements, sash rails and the upper fanlights.
   if(!retail&&!solid&&!deck){
     bool doubleLeaf=apartment||heritage||house&&!timber||form==7.;
-    float seam=axis.x+((form==6.||form==12.)?.053:0.);
+    float seam=axis.x+(form==6.?.083:form==12.?.053:0.);
     float vert=doubleLeaf?band(abs(seam)-(heritage?.012:.009),aa.x):1.;
-    float rail=heritage||timber?.014:(apartment||house?.112:.18);
+    if(apartment&&key>.573){
+      float wing=form==5.?.243:.176;
+      vert=band(abs(abs(axis.x)-wing)-.008,aa.x);
+    }
+    float rail=heritage||timber?.014:(apartment?.138:house?.112:.18);
     bool transom=heritage||house||form==6.||form==1.&&key<.24;
     float horiz=transom?band(abs(axis.y-rail)-.008,aa.y):1.;
     glaze*=vert*horiz;

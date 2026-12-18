@@ -278,7 +278,7 @@ function mould(p,height){
 // a short and apparently flat panel. Check the two transverse sections
 // and its diagonal. Split only bent panels along the exact triangle grid,
 // interpolating concrete thickness instead of absolute height.
-function followCrest(b,step,height,col,p,ao){
+function followCrest(b,step,height,col,p,ao,tolerance=.0038){
   const changes=(a,c)=>{
     const dx=c[0]-a[0],dz=c[2]-a[2]
     const lo=height(a[0],a[2]),hi=height(c[0],c[2])
@@ -288,7 +288,7 @@ function followCrest(b,step,height,col,p,ao){
       let value=Math.floor(Math.min(start,finish)/step)*step+step
       while(value<Math.max(start,finish)){
         const t=(value-start)/d
-        if(Math.abs(height(a[0]+t*dx,a[2]+t*dz)-mix(lo,hi,t))>.0038)return true
+        if(Math.abs(height(a[0]+t*dx,a[2]+t*dz)-mix(lo,hi,t))>tolerance)return true
         value+=step
       }
       return false
@@ -335,6 +335,15 @@ function followCrest(b,step,height,col,p,ao){
   }
   split(shape,0)
   return true
+}
+
+// A parking apron can cross multiple terrain triangles between one
+// gutter return and the next. Reuse the same exact grade fitting.
+export function streetPanel(b,height,step,outline,col,lift){
+  const corners=outline.map(([x,z])=>[x,height(x,z)+lift,z])
+  const ao=[.945,.819,.819,.945]
+  if(!followCrest(b,step,height,col,corners,ao,.00077))
+    b.face('kerb',col,...corners,outline.flatMap(([x,z])=>[x/2.8,-z/2.8]),ao)
 }
 
 function cast(b,a,c,sign,height,pad,step){

@@ -9,6 +9,11 @@ import {OutlookWorker} from './workers.js'
 
 const gap=(x,z,i,j)=>Math.hypot(Math.max(0,Math.abs(x-i*1200-600)-600),Math.max(0,Math.abs(z-j*1200-600)-600))
 
+// Only send roofs from sheets already fetched for the street survey.
+function measuredRoofs(sheet){
+  if(sheet)return {x:sheet.x,z:sheet.z,b:sheet.b.filter(r=>r[13]?.length)}
+}
+
 export class Outlook{
   constructor(horizon,quality,opts){
     const {view,root}=horizon
@@ -47,12 +52,14 @@ export class Outlook{
     if(this.trees)this.canopyUpdates=groveData('changes',{signal:globalThis.AbortSignal?.timeout?.(10000)})
       .then(changes=>worker.postMessage({changes},[changes.buffer]))
       .catch(error=>console.warn('Auckland canopy updates',error))
+    horizon.ortho.archive.listeners.add(sheet=>this.lateRoofs(keyOf(sheet.i,sheet.j),sheet))
     worker.onerror=e=>console.warn('Auckland outlook',e.message)
     worker.onmessage=({data})=>{
       const {id,error}=data
       try{
         if(error)throw Error(error)
-        if(data.size)this.markings(data)
+        if(id.startsWith('fixtures/'))this.fitRoof(id.slice(9),data.fixtures)
+        else if(data.size)this.markings(data)
         else this.attach(data)
       }catch(e){this.fail(id,e)}
       this.pending.delete(id)
@@ -69,7 +76,8 @@ export class Outlook{
       payload(id==='skyline'||route?id:'outlook/'+id)
     request.then(async raw=>{
       if(id!=='skyline'&&!route&&this.canopyUpdates)await this.canopyUpdates
-      this.worker.postMessage({id,raw,size:route?this.vectorSize:0},[raw.buffer])
+      const roofs=!route&&id!=='skyline'?measuredRoofs(this.horizon.ortho.archive.tiles.get(key)):null
+      this.worker.postMessage({id,raw,roofs,size:route?this.vectorSize:0},[raw.buffer])
     }).catch(e=>{this.fail(id,e);this.pending.delete(id);this.run()})
   }
   fail(id,error){
@@ -88,6 +96,35 @@ export class Outlook{
       if(!this.tiles.has(id)&&!this.pending.has(id)&&!this.failed.has(id))this.begin(id)
     }
     this.info.outlook=this.tiles.size
+  }
+  // When flying into a previously distant tile the shell may have
+  // arrived first. Reuse its geometry rather than fetching it again.
+  lateRoofs(key,sheet){
+    const tile=this.tiles.get(key)
+    if(!tile?.town||!sheet||tile.fitted)return
+    const roofs=measuredRoofs(sheet)
+    tile.fitted=true
+    const id='fixtures/'+key
+    if(!roofs.b.length||this.pending.has(id))return
+    const g=tile.town.geometry
+    const {position,coating,owner}=g.attributes
+    const shell={position:position.array,colour:coating.array,owner:owner.array,index:g.index.array}
+    this.pending.add(id)
+    this.worker.postMessage({id,roofs,shell})
+  }
+  fitRoof(key,city){
+    const tile=this.tiles.get(key)
+    if(!tile?.town||!city||tile.fixtures)return
+    // Reuse the material and 60 m owner mask so the walking replacement
+    // hides each fitting on the same frame as its underlying roof.
+    const mesh=envelopeMesh({city,i:tile.i,j:tile.j},tile.town.material)
+    mesh.name='Auckland rooftop fittings'
+    mesh.visible=tile.active
+    tile.fixtures=mesh
+    tile.nodes.push(mesh)
+    tile.shadows.push(this.sun.caster(mesh))
+    this.root.add(mesh)
+    this.horizon.change=true
   }
   markings({id,lines,size}){
     const tile=this.tiles.get(id.slice(7))
@@ -146,7 +183,10 @@ export class Outlook{
       }
       const active=gap(this.x,this.z,i,j)<this.shellRadius(i,j)+60
       if(town)town.visible=active
-      this.tiles.set(id,{i,j,nodes,shadows,town,active})
+      const fitted=data.fixtures!==undefined
+      this.tiles.set(id,{i,j,nodes,shadows,town,active,fitted})
+      if(fitted)this.fitRoof(id,data.fixtures)
+      else this.lateRoofs(id,this.horizon.ortho.archive.tiles.get(id))
     }
     this.horizon.scale()
     this.horizon.change=true
@@ -169,6 +209,7 @@ export class Outlook{
       }
       tile.active=d<reach+(tile.active?112:0)
       if(tile.town)tile.town.visible=tile.active
+      if(tile.fixtures)tile.fixtures.visible=tile.active
       if(!tile.active||d>this.solid+160)this.clearPaint(tile)
     }
     const margin=Math.max(this.sight,this.shellRadius(0,-1))+164

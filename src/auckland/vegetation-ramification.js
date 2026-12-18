@@ -2,6 +2,7 @@
 // leader divides into unequal scaffolds and each of those divides again
 // towards the local maxima. The three viewing distances reuse these same
 // fork and bud coordinates, including when the tree has shed its leaves.
+import {basalShoots,bendAt} from './vegetation-twiglets.js'
 import {canopies} from './vegetation-canopies.js'
 import {jitterSeed,clamp,mix} from './world.js'
 import {vec,between,move,polar,axisFor,tau,tint} from './vegetation-geometry.js'
@@ -256,14 +257,14 @@ export function scaffoldTree(form){
     const order=Math.max(rank,depth<2&&radius>.054?1:radius>.0145?2:3)
     wood([start,control,mid],[radius*1.047,widthAt(radius,width,.468),width],order)
     if(fine){
+      const early=basalShoots(group,start,control,mid)
       for(const bud of group){
         const p=bud.p
-        const f=p.distanceTo(mid)
-        const outward=p.clone().sub(mid).normalize()
-        const knuckle=between(mid,p,rnd(.421,.666))
-        knuckle.addScaledVector(up,Math.min(.094,.127*f)).add(wiggle(Math.min(.078,f*.105)))
+        const base=early.has(bud)?control:mid
+        const outward=p.clone().sub(base).normalize()
+        const knuckle=bendAt(base,p,up,rnd(.421,.666),wiggle(Math.min(.078,p.distanceTo(base)*.105)))
         const r=clamp(width*leaf(.392,.797),.0038,.0121)
-        const path=[mid,knuckle,p]
+        const path=[base,knuckle,p]
         wood(path,[r,r*.578,.0026],3)
         limbs.at(-1).terminal=true
         const cluster=[]
@@ -325,6 +326,52 @@ export function scaffoldTree(form){
   // between branch and shoot. Retain that section even after the leaves
   // have gone, so an extended winter lateral never looks detached.
   if(!cfg.atlas){
+    // Small outward shoots survive between the major forks. Their
+    // bases stay on actual branch rings and their ends stay inside the
+    // measured envelope, away from neighbouring clusters of buds.
+    const spur=jitterSeed(8871+cfg.seed),grow=jitterSeed(9289+cfg.seed)
+    const branches=limbs.filter(m=>!m.root&&(m.rank===1||m.rank===2)&&m.path.length>2)
+    let remaining=cfg.juvenile?4:cfg.upright?5:8
+    for(const m of branches){
+      if(!remaining)break
+      const j=m.path.length>4?(spur()<.52?2:3):1
+      const base=m.path[j],radius=m.r[j]
+      if(radius<.021||base.y<cfg.low-.862||base.y>7.872)continue
+      if(spur()>(m.rank===1?.88:.52))continue
+      const v=m.path[j+1].clone().sub(m.path[j-1]).normalize()
+      const side=axisFor(v,spur(0,tau))
+      const dir=move(side,v,spur(.394,1.038))
+      dir.y=Math.abs(dir.y)+spur(.283,.772)
+      if(cfg.upright)dir.y+=.648
+      dir.normalize()
+      const length=spur(.512,1.294)
+      const q=move(base,dir,length*.523)
+      q.y+=Math.max(.02,(cfg.low-base.y)*.477)
+      if(lengthXZ(q)>cfg.reach*.836)continue
+      const head=move(q,dir,length*.487)
+      head.y=Math.max(head.y,cfg.low+.713)
+      if(head.y>8.946||lengthXZ(head)>cfg.reach*.914)continue
+      if(buds.some(b=>b.p.distanceToSquared(head)<.216))continue
+      const bow=move(between(base,q,.471),v,spur(-.061,.103))
+      bow.y-=spur(.012,.041)
+      const width=Math.min(.029,radius*.64)
+      wood([base,bow,q],[width,width*.807,width*.568],2)
+      const n=spur()<.387?2:3
+      for(let k=0;k<n;k++){
+        const wing=axisFor(dir,turn*k+base.x)
+        const p=k?move(between(q,head,spur(.541,.881)),wing,spur(.233,.486)):head
+        p.y=Math.max(p.y,cfg.low+.617)
+        const knuckle=move(between(q,p,spur(.416,.622)),dir,.071)
+        knuckle.y-=spur(.008,.078)
+        const path=[q,knuckle,p]
+        wood(path,[.0121,.0079,.0026],3)
+        limbs.at(-1).terminal=true
+        const cluster=[],reach=flush(path,{p,w:grow(.011,.176)},cfg,grow,cluster,shoots)
+        tips.push({p,knuckle,outward:p.clone().sub(q).normalize(),reach,spray:cluster[0]})
+        clusters.push(cluster)
+      }
+      remaining--
+    }
     for(const m of limbs){
       if(m.rank<2)continue
       const floor=m.terminal?[.0098,.0067,.0041]:[.0138,.0107,.0092]

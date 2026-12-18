@@ -5,6 +5,7 @@
 import {hash,jitterSeed,clamp} from './world.js'
 import {attachedPlan,attachedSides} from './architecture-attached.js'
 import {terracePattern} from './architecture-terrace-pattern.js'
+import {patioPlan} from './streetscape-row-gardens.js'
 import {groundPot} from './vegetation-pots.js'
 
 const mixes=[
@@ -85,6 +86,65 @@ function pocket(site,place,m,q,scheme){
   }
 }
 
+// A sheltered, tapered corner behind a slatted street screen suits
+// one higher standard. Untapered rows need alternating ends. Search in
+// the actual opening frame, including the return, the gate throat and
+// the two posts supporting an upper balcony. A plant is owned by one
+// block even when the doorway and both posts are in the adjacent block.
+const standards=[
+  ['citrus',1.864,.349],['horoeka',2.271,.196],
+  ['camellia',1.833,.368],['karamu',1.634,.427],
+  ['dragon',1.654,.261]
+]
+function courtyard(site,place,p){
+  const {q,gate,opening,lo,hi,slide,leftDepth,rightDepth}=p
+  const {block:b,world}=site
+  const {cx,cz,nx,nz}=q.e
+  if(Math.abs(cx-b.cx)>b.size*.5+hi+6||Math.abs(cz-b.cz)>b.size*.5+hi+6)return
+  const seed=hash(cx,cz,61781),next=jitterSeed(seed)
+  if(next()>.815)return
+  const [kind,height,ratio]=standards[seed%standards.length]
+  const preferred=height*next(.91,1.159)
+  const pot=seed%7===1||kind==='dragon'&&seed%2
+  const slope=(rightDepth-leftDepth)/(hi-lo)
+  const post=Math.min(q.w*.5-.25,1.805)-.052
+  const options=[]
+  for(const side of [-1,1]){
+    const edge=side<0?lo:hi
+    const start=side<0?slide.l-.14:slide.r+.14
+    for(const a of [.623,.469,.353,.782]){
+      const u=start+(edge-start)*a
+      const dist=leftDepth+(u-lo)*slope
+      for(const t of [.491,.662,.74,.339]){
+        const v=dist*t
+        const room=Math.min((dist-v)/Math.hypot(1,slope)-.195,
+          v-.183,Math.abs(u-edge)-.169,Math.abs(u-gate)-opening*.5-.082,
+          Math.hypot(u-start,Math.max(0,v-1.295))-.069,
+          q.french?Math.hypot(Math.abs(u)-post,v-1.082)-.103:4)
+        if(room<.267)continue
+        options.push({u,v,room,score:Math.min(room,preferred*ratio*1.268)+next(0,.105)})
+      }
+    }
+  }
+  if(!options.length)return
+  const {u,v,room}=options.sort((a,b)=>b.score-a.score)[0]
+  const x=cx+u*nz+v*nx,z=cz-u*nx+v*nz
+  if(!b.covers(x,z))return
+  const h=Math.min(preferred,room/(1.174*ratio))
+  if(h<height*.573)return
+  const r=h*ratio,rim=pot?clamp(.615*r,.201,.297):0
+  const spread=Math.max(1.174*r,rim+.05)
+  if(!site.vacant(x,z,spread*.513)||site.bedRadius(x,z,r,1.139)<r*.98)return
+  const y=site.elevation(x,z)
+  site.probe(x,z,y,pot?rim:spread)
+  if(site.rim.some(d=>Math.abs(d)>(pot?.055:.397*spread)))return
+  const light=world.canopy(x,z)>2.73?7.18:9.38
+  const hue=[next(.937,1.105),next(.95,1.073),next(.876,1.08)]
+  if(!place(site,kind,x,z,h,r,{exclusive:true,bed:!pot,spread,
+    margin:spread+.045,wall:spread+.105,light,hue}))return
+  if(pot)groundPot(b,b.crowns.at(-1),x,z,rim,seed,true)
+}
+
 export function terraceBeds(site,place){
   const {world}=site
   // The PlantingSite list includes footprints intersecting the block.
@@ -93,6 +153,7 @@ export function terraceBeds(site,place){
     const walls=attachedPlan(world,m)
     if(!walls)continue
     const mix=mixes[hash(m.x,m.z,791271)%mixes.length]
+    for(const p of patioPlan(world,m))courtyard(site,place,p)
     for(const q of walls)pocket(site,place,m,q,mix)
     for(const q of attachedSides(world,m))pocket(site,place,m,q,mix)
   }

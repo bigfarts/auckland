@@ -45,6 +45,44 @@ function verify(g,name){
   }
   triangles+=ix.length/3
 }
+
+// Reconstruct each support chain independently of the renderer. A
+// retained end shoot needs an edge of timber from its joint back to
+// its parent, especially when no leaves conceal a missing link.
+function checkSupports(form,limbs,geometry){
+  const parent=new Map(),required=new Set(),fans=new Map()
+  for(const m of limbs){
+    for(let i=1;i<m.path.length;i++)parent.set(m.path[i],m)
+  }
+  let twigs=0
+  for(const m of limbs){
+    if(!m.terminal)continue
+    const p=m.path[0]
+    fans.set(p,(fans.get(p)??0)+1)
+    twigs++
+    for(let q=parent.get(p);q&&q.rank>2&&!required.has(q);q=parent.get(q.path[0]))required.add(q)
+  }
+  let crowded=0
+  for(const count of fans.values())if(count>=3)crowded+=count
+  assert(crowded<twigs*.5,form+' terminals stacked on a single node')
+
+  // The surface follows either the two-segment bend or its chord.
+  // Test the actual edges, since a neighbouring child's own collar
+  // can leave several vertices at a missing branch's expected tip.
+  const p=geometry.attributes.position.array,ix=geometry.index.array
+  const at=(k,v)=>(p[k]-v.x)**2+(p[k+1]-v.y)**2+(p[k+2]-v.z)**2<.028**2
+  function connected(m){
+    const end=m.path.at(-1)
+    for(let i=0;i<ix.length;i++){
+      if(!at(ix[i]*3,end))continue
+      const j=ix[i%3===2?i-2:i+1]*3
+      if(at(j,m.path[0])||at(j,m.path.at(-2)))return true
+    }
+    return false
+  }
+  assert(required.size,form+' has no supporting lower forks')
+  for(const m of required)assert(connected(m),form+' missing support at '+m.path.at(-1).toArray())
+}
 function checkTree(form,parts,level){
   const [[wood],[leaves]]=parts,p=wood.attributes.position.array
   const q=leaves.attributes.position.array
@@ -59,6 +97,7 @@ function checkTree(form,parts,level){
   assert(foot<-.26,form+' suspended base at LOD '+level)
   assert(head*.097>.901&&head*.097<1.143,form+' lost apex at LOD '+level)
   if(form==='norfolkTall')assert(width>2.86,'missing mature upper whorls')
+  if(level===1&&form.startsWith('vault'))checkSupports(form,shapes.get(form).limbs,wood)
   if(level||shapes.get(form)?.cfg.atlas!==0)return
 
   // Seasonal buds use negative texture coordinates. A shared edge

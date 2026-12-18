@@ -29,14 +29,27 @@ uniform vec3 solarDisc;
 // blockers like an overhanging canopy get the wider penumbra.
 float filteredSun(highp sampler2DShadow map,vec2 size,float strength,float bias,float radius,vec4 proj){
   if(dot(vViewPosition,vViewPosition)>576.)return 1.;
-  #if defined(CROWN_SCATTER)
-    return getShadow(map,size,strength,bias,radius,proj);
+  vec3 q=proj.xyz/proj.w;
+  if(max(abs(q.x-.5),abs(q.y-.5))>.5||q.z>1.)return 1.;
+  q.z+=bias;
+  // Integrate the aperture across frames. A small spatial rotation
+  // breaks up banding without a fixed screen-door pattern.
+  float phi=solarDisc.z+(interleavedGradientNoise(gl_FragCoord.xy)-.5)*.13;
+  // The fast five-tap kernel also needs a changing orientation when
+  // the camera is still. Its radius and depth test stay unchanged.
+  #ifdef CROWN_SCATTER
+    const bool fast=true;
   #else
-    if(solarDisc.x==0.)return getShadow(map,size,strength,bias,radius,proj);
-    vec3 q=proj.xyz/proj.w;
-    if(max(abs(q.x-.5),abs(q.y-.5))>.5||q.z>1.)return 1.;
-    q.z+=bias;
-    float phi=interleavedGradientNoise(gl_FragCoord.xy)*PI2+solarDisc.z;
+    bool fast=solarDisc.x==0.;
+  #endif
+  if(fast){
+    float light=0.;
+    for(int i=0;i<5;i++){
+      vec2 uv=q.xy+vogelDiskSample(i,5,phi)*(radius/size);
+      light+=texture(map,vec3(uv,q.z));
+    }
+    return mix(1.,light*.2,strength);
+  }else{
     float local=0.;
     float clear=0.;
     float distant=q.z-solarDisc.y;
@@ -62,7 +75,7 @@ float filteredSun(highp sampler2DShadow map,vec2 size,float strength,float bias,
       open*=sky/samples;
     }
     return mix(1.,open,strength);
-  #endif
+  }
 }
 #else
 #define filteredSun getShadow

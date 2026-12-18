@@ -376,7 +376,10 @@ export function rendererFor(canvas,quality){
     }
     const update=p.distanceTo(last)>5.75
     if(quality)solarDisc.value.x=.00465305*weather.solarScale.value/(2*extent)
-    solarDisc.value.z=sample*2.39996323
+    // Motion holds sample at zero and a breeze keeps it at its limit.
+    // Use the live jitter index, with a coprime stride for each cycle.
+    const turn=breeze?5/32:moving?7/16:(quality*2+1)/(samples+1)
+    solarDisc.value.z=film?sample*2.39996323:index*turn*2*Math.PI
     cull()
     if(update){
       last.copy(p)

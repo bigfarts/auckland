@@ -5,6 +5,8 @@ import {corners,edges,fascia} from './roofs.js'
 import {hallRoof} from './architecture-podium.js'
 import {upperFloors,towerSide,separated,podiumHeight} from './architecture-towerlines.js'
 import {profile,bays,elevation} from './architecture-elevation.js'
+import {apartmentProfile} from './architecture-apartment-plan.js'
+import {apartmentFront} from './architecture-apartments.js'
 import {campus,schoolWings} from './architecture-campus.js'
 import {parkingDeck} from './architecture-decks.js'
 import {workshop,serviceFacade} from './architecture-works.js'
@@ -17,6 +19,7 @@ import {signature} from './architecture-signature.js'
 import {station,townClock} from './architecture-heritage.js'
 import {railFronts} from './architecture-porters.js'
 import {neighbourhoodShop} from './architecture-neighbourhood.js'
+import {grandEntrance} from './architecture-public-grand.js'
 
 import {ledge,rib} from './architecture-trims.js'
 
@@ -146,6 +149,7 @@ function envelope(b,e,p,form,low,foot,start,height,rows,crown){
     b.face(b.level<2?'plaster':'far',shade(p.body,.641),[l,foot,0],[r,foot,0],[r,start,0],[l,start,0],null,[.366,.366,.827,.827])
     if(b.level<2&&w>1.42)ledge(b,l,r,start,.157,.103,p.trim)
   }
+  if(p.suite&&apartmentFront(b,e,p,start,height,rows,crown))return
   const cols=bays(w,form,p.salt)
   const type=solid?10:form
   elevation(b,l,start,r,height,0,type,p.salt,type<2&&p.tint?p.tint:p.body,rows,cols,start>1?.877:.61)
@@ -169,7 +173,7 @@ export function commercial(b,m,outline,lines,low,under,colour){
   const [,,,wallDm,topDm,,kind,n,shape,,levels=[],holes=[]]=r
   const walk=retailWalk(m,b.region)
   if(walk.cover)return
-  const p=profile(m)
+  const p=apartmentProfile(m,profile(m))
   if(kind===1||kind===2){
     const shops=neighbourhoodShop(b,m,outline,lines,low,under,colour,p)
     if(shops){
@@ -205,6 +209,7 @@ export function commercial(b,m,outline,lines,low,under,colour){
   const plain=block&&p.height<21?10:p.podium
   if(!designed)for(let i=0;i<street.length;i++){
     const e=street[i],outer=lines[i]
+    if(m.id===3972652&&i===1){grandEntrance(b,outer,low+wall);continue}
     const foot=foundation(b,e,under,low),a=fronts.get(e)
     const measured=surveyed&&surveyed.get(e)
     if(measured){

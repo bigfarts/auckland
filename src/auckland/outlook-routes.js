@@ -1,6 +1,8 @@
 import {lanesAcross} from './streetscape-markings.js'
 import {footwaySides,footwayOffset} from './streetscape-access.js'
 import {unpackSheet} from './archive.js'
+import {parkingSurface,bayDividers} from './parking-surface.js'
+import {hardstandTypes} from './streetscape-hardstand.js'
 
 // Keep road edges and the lane split legible when the orthophoto is
 // magnified. Two channels store asphalt coverage and lighter concrete or
@@ -8,7 +10,8 @@ import {unpackSheet} from './archive.js'
 // including holes, shared roads, paths and cycleways on a metric apron.
 export function roadPage(raw,n){
   const s=unpackSheet(raw)
-  if(!s.r.length&&!s.c.length&&!s.b.length)return null
+  const {areas,aisles,sites}=parkingSurface(s)
+  if(!s.r.length&&!s.c.length&&!s.b.length&&!areas.length&&!sites.length)return null
   const canvas=new OffscreenCanvas(n,n)
   const g=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
   const a=n/1204
@@ -33,8 +36,37 @@ export function roadPage(raw,n){
     g.stroke()
     if(dash)g.setLineDash([])
   }
+  // Replace the strips of pale driveway through the low resolution
+  // photos of car parks. Leave a little ortho texture in the asphalt.
+  if(areas.length||sites.length){
+    const finish=hardstandTypes(s),bays=[]
+    const loop=p=>{
+      g.moveTo(p[0]*.1,p[1]*.1)
+      for(let j=2;j<p.length;j+=2)g.lineTo(p[j]*.1,p[j+1]*.1)
+      g.closePath()
+    }
+    for(const [,material,p,holes] of sites){
+      g.beginPath()
+      loop(p)
+      for(const hole of holes)loop(hole)
+      g.fillStyle=material<0?'#00ba00':'#d70000'
+      g.fill('evenodd')
+    }
+    for(let i=0;i<areas.length;i++){
+      if(!areas[i])continue
+      const [k,,p]=s.a[i]
+      if(k!==7)continue
+      g.beginPath()
+      loop(p)
+      g.fillStyle=finish[i]<0?'#00ba00':'#d70000'
+      g.fill()
+      if(areas[i]===2)bays.push({p,x:0,z:0})
+    }
+    bayDividers(g,bays,'#ffed00',.128)
+  }
   const roads=[]
-  for(const r of s.r){
+  for(let i=0;i<s.r.length;i++){
+    const r=s.r[i]
     const [id,k,size,lanes,flags,speed,name,path]=r
     if(flags&6||k===17)continue
     const w=size*.01
@@ -47,7 +79,7 @@ export function roadPage(raw,n){
       if(k===9)line(path,.05,w,'#007400')
       if(k<=5||k===6&&speed>60||k===16)roads.push(r)
     }else if(k!==15){
-      line(path,.05,w,(flags>>10&3)===2?'#005100':k===21?'#008900':'#00cf00')
+      line(path,.05,w,(flags>>10&3)===2?'#005100':k!==21?'#00cf00':aisles[i]?'#d70000':'#008900')
     }
   }
   if(s.c.length){

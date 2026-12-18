@@ -2,9 +2,44 @@
 // laminae and green leaf stalks drop. At a distance the same bearing is
 // preserved in the paired outline of a tapered shoot. No billboarding.
 import {jitterSeed} from './world.js'
-import {axisFor,between,polar,move,tau,tint} from './vegetation-geometry.js'
+import {axisFor,between,limb,polar,move,tau,tint} from './vegetation-geometry.js'
 
 const twig=tint(0xb0a18a),bud=tint(0xeadbc1)
+
+// A scan commonly supplies three to five neighbouring buds at the same
+// fork. Let a few lower laterals depart at the preceding node instead of
+// forcing each one out of the same tip or back through its own branch.
+// Both nodes are on the actual timber centreline at the two close tiers.
+export function basalShoots(buds,base,joint,end){
+  const early=new Set()
+  if(buds.length<2)return early
+  const parent=joint.clone().sub(base).normalize()
+  const leader=end.clone().sub(joint).normalize()
+  const rank=buds.map(bud=>{
+    const a=bud.p.clone().sub(joint)
+    const b=bud.p.clone().sub(end)
+    const stretch=a.length()-b.length()
+    const first=a.normalize().dot(parent),last=b.normalize().dot(leader)
+    const score=first*.593-last-Math.max(0,stretch-.148)*1.248
+    return {bud,score,stretch}
+  })
+  rank.sort((a,b)=>b.score-a.score)
+  for(const q of rank){
+    if(early.size>=buds.length-1||early.size>=2)break
+    if(early.size>=buds.length-2&&q.score<.183)break
+    if(q.stretch<.529&&q.score>-.632)early.add(q.bud)
+  }
+  return early
+}
+
+// Preserve the position of the surveyed tip. Taper the bend to its
+// internode length so even a very short twig can't double back on itself.
+export function bendAt(start,end,tangent,t,drift){
+  const span=end.distanceTo(start)
+  drift.addScaledVector(tangent,Math.min(.094,.134*span))
+  drift.clampLength(0,span*.173)
+  return between(start,end,t).add(drift)
+}
 
 export function taper(g,base,end,width,c){
   const direction=end.clone().sub(base)
@@ -84,49 +119,58 @@ export function winterTwigs(g,model,level,rings){
   const rnd=jitterSeed((model.cfg.seed??7219)+4133)
   const radius=model.cfg.juvenile?.874:1
   if(model.tips){
-    if(level>1)return
+    if(level>1||!rings)return
+    // Near the eye the map contains the last parent rings. At the
+    // middle distance it receives the terminal locations directly,
+    // so each reduced shoot is continuous all the way to its bud.
     const lateral=jitterSeed(16747+model.cfg.seed),side=jitterSeed(6241+model.cfg.seed)
+    const habit=jitterSeed(12898+model.cfg.seed)
     for(const {p,reach,spray,outward,knuckle} of model.tips){
-      const end=move(reach,spray.v,spray.r*rnd(.361,.627))
       const span=radius*rnd(.0063,.0096)
       const length=rnd(.018,.032)
-      const bearing=p.x*3.17+p.z
-      const direction=polar(bearing,1,rnd(-.17,1.371)).addScaledVector(outward,.543).normalize()
-      const second=rnd()<.677,third=rnd()<.631
+      // Opposite faces of a live shoot catch different amounts of
+      // light. Guide each new leader around a small node, then lift it
+      // towards the sky. The first internode already bears the leaves.
+      const shoulder=axisFor(outward,habit(0,tau))
+      const dir=move(spray.v,shoulder,habit(.126,.574))
+      dir.y+=habit(-.067,.634)
+      dir.normalize()
+      const end=move(reach,dir,spray.r*rnd(.287,.561))
+      const second=rnd()<.711,third=rnd()<.706
       if(!level){
-        // The live extension continues in the direction of its parent
-        // internode before turning up into the light. Side buds break at
-        // different points, with a less vigorous shoot close to the tip.
-        const bend=move(between(p,end,lateral(.382,.667)),outward,.108*spray.r)
-          .addScaledVector(direction,.046*spray.r)
-        bend.y-=spray.r*.034
-        extension(g,p,bend,end,spray.v,span,length)
+        extension(g,p,reach,end,dir,span,length)
         const ring=rings.get(p)
-        const start=node(knuckle,ring,p,lateral(.607,.978))
-        const tip=move(start,direction,lateral(.267,.649)*spray.r)
-        tip.y+=.121*spray.r
-        taper(g,start,tip,span*1.066,twig)
+        const start=node(knuckle,ring,p,lateral(.553,.947))
+        const direction=move(shoulder,outward,lateral(.437,1.214)).normalize()
+        const size=lateral(.241,.678)*spray.r
+        const tip=move(start,direction,size)
+        tip.y+=lateral(.041,.312)*size
+        if(size>.233){
+          const knot=move(between(start,tip,.513),outward,size*.117)
+          knot.y-=size*.073
+          elbow(g,start,knot,tip,span*1.268,twig)
+        }else taper(g,start,tip,span*1.079,twig)
         if(second){
-          const internode=node(knuckle,ring,p,lateral(.059,.532))
-          const v=polar(bearing+2.38,.843,lateral(.159,.772)).addScaledVector(outward,.419)
-          const q=move(internode,v,lateral(.234,.517)*spray.r)
+          const internode=node(knuckle,ring,p,lateral(.071,.487))
+          const v=shoulder.clone().applyAxisAngle(outward,2.3999)
+          v.addScaledVector(outward,lateral(.333,1.269)).normalize()
+          v.y+=lateral(.079,.416)
+          const q=move(internode,v,lateral(.239,.571)*spray.r)
           if(ring){
-            // Secondary shoots follow the parent wood a short way
-            // before diverging and bending up to their dormant tips.
-            const join=move(between(internode,q,.467),outward,side(.037,.134)*spray.r)
-            join.y-=spray.r*side(.021,.084)
-            elbow(g,internode,join,q,span*1.355,twig)
-            const dir=move(outward,direction,-.66).normalize()
-            const tip=move(join,dir,spray.r*side(.184,.479))
-            tip.y+=spray.r*.123
-            taper(g,join,tip,span*.897,twig)
+            const join=move(between(internode,q,.467),outward,side(.037,.121)*spray.r)
+            join.y-=spray.r*side(.028,.081)
+            elbow(g,internode,join,q,span*1.326,twig)
+            const d=move(outward,direction,-.529).normalize()
+            const tip=move(join,d,spray.r*side(.226,.454))
+            tip.y+=spray.r*.111
+            taper(g,join,tip,span*.918,twig)
           }else taper(g,internode,q,span*1.179,twig)
           if(third){
-            const origin=between(bend,end,lateral(.001,.626))
-            taper(g,origin,move(origin,v,.263*spray.r),span*.791,twig)
+            const origin=between(reach,end,lateral(.001,.561))
+            taper(g,origin,move(origin,v,lateral(.186,.417)*spray.r),span*.851,twig)
           }
         }
-      }else if(third)taper(g,p,end,span*1.548,twig)
+      }else if(third)rings.set(p,end)
     }
   }else if(model.cfg.vault&&!level){
     const buds=new Map()
@@ -138,20 +182,81 @@ export function winterTwigs(g,model,level,rings){
       // A short internode already bears the final two leaf clusters.
       const base=buds.get(last)??last
       const side=polar(last.z*3+last.x,.627,.961)
-      const dir=move(bearing,side,.583).normalize()
-      const end=move(base,dir,rnd(.059,.219))
+      const dir=move(bearing,side,rnd(.286,.827)).normalize()
+      const length=rnd(.074,.237)
+      const end=move(base,dir,length)
       extension(g,base,null,end,dir,.0068,.023)
+      if(length>.196){
+        const origin=between(base,end,.456)
+        const bud=move(origin,bearing,.114).addScaledVector(side,-.026)
+        bud.y+=.038
+        taper(g,origin,bud,.0051,twig)
+      }
     }
   }
 }
 
-// Retain thin limbs without allocating a full set of cylinders in the
-// intermediate mesh. Preserve all branch sites even for sparse foliage.
-export function wire(g,m,level){
-  const path=m.path,r=m.r
-  if(level===1&&path.length>2&&!m.terminal){
-    elbow(g,path[0],path[1],path.at(-1),Math.max(.012,r[0]*1.122),m.c)
-    return
+// A young end sometimes sits three or four forks beyond the last thick
+// limb. Walk backwards from the visible tips to keep their whole support,
+// even if an intervening branch is individually below the width limit.
+export function supportingBranches(limbs,level){
+  const roots=new Set(),keep=new Set()
+  for(let j=limbs.length-1;j>=0;j--){
+    const m=limbs[j]
+    if(m.rank>2&&!(level===1&&m.terminal)&&!m.path.some((p,k)=>k&&roots.has(p)))continue
+    roots.add(m.path[0])
+    keep.add(m)
   }
-  taper(g,path[0],path.at(-1),Math.max(level===1?.0131:.0241,r[0]),m.c)
+  return {roots,keep,ends:new Map()}
+}
+
+// A branch may spring from a ring the coarse mesh no longer needs.
+// Project that one bearing onto the retained segment and carry it down
+// through the branch hierarchy. The measured endpoints never move.
+export function coarseBranch(m,links,deciduous){
+  const p=m.path,n=p.length-1,start=links.get(p[0])??p[0]
+  const reduced=m.rank>1||!deciduous||n>4
+  if(!reduced||n<2)return start===p[0]?m:{...m,path:[start,...p.slice(1)]}
+  const k=m.rank>1?0:Math.floor(p.length/2)
+  const path=k?[start,p[k],p[n]]:[start,p[n]]
+  const r=k?[m.r[0],m.r[k],m.r[n]]:[m.r[0],m.r[n]]
+  for(let j=1;j<n;j++){
+    if(j===k)continue
+    const a=j<k||!k?start:p[k],b=j<k?p[k]:p[n]
+    const v=b.clone().sub(a)
+    const t=p[j].clone().sub(a).dot(v)/Math.max(v.lengthSq(),1e-10)
+    links.set(p[j],move(a,v,Math.min(1,Math.max(0,t))))
+  }
+  return {...m,path,r}
+}
+
+// At middle distance an interior limb needs thickness at both ends.
+// A point here would leave a gap right before the next branch, even if
+// their centrelines meet. Taper to a point only on the final shoot.
+export function wire(g,m,level,support){
+  const path=m.path,r=m.r
+  const base=path[0],tip=path.at(-1)
+  if(level===1&&path.length>2){
+    if(support){
+      if(!m.terminal){
+        const knot=support.roots.has(path[1])
+        const head=Math.max(.0174,r[0]*1.126)
+        const tail=Math.max(.0132,r.at(-1)*1.059)
+        const p=knot?[base,path[1],tip]:[base,tip]
+        const sizes=knot?[head,Math.max(.0148,r[1]),tail]:[head,tail]
+        limb(g,p,sizes,3,m.c,{phase:m.phase})
+      }else{
+        const end=support.ends.get(tip)??tip
+        const width=Math.max(.0169,r[0]*1.322)
+        if(end!==tip&&base.distanceToSquared(end)>.837)elbow(g,base,tip,end,width,m.c)
+        else taper(g,base,end,width,m.c)
+      }
+      return
+    }
+    if(!m.terminal){
+      elbow(g,base,path[1],tip,Math.max(.012,r[0]*1.122),m.c)
+      return
+    }
+  }
+  taper(g,base,tip,Math.max(level===1?.0131:.0241,r[0]),m.c)
 }

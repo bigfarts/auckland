@@ -1,0 +1,120 @@
+// The walking survey already carries the measured roof plant. Keep the
+// visible silhouettes when its block gives way to a packed skyline shell.
+// Resolve support on that shell, rather than assuming the near ridge and
+// its older, quantised counterpart have exactly the same elevation.
+import {nearSegment,noise,pathBounds,within} from './world.js'
+import {dwelling,housePeriod} from './architecture-front.js'
+import {attachedCandidate} from './architecture-attached.js'
+import {landmark} from './architecture-landmarks.js'
+import {terrace} from './architecture-terraces.js'
+
+const code=(i,j)=>i*65536+j
+function candidates(sheet){
+  const byCell=new Map()
+  for(const r of sheet.b){
+    const plant=r[13]
+    if(!plant?.length||r[1].length<6||r[6]>=9||r[3]>220||
+       r[10]?.length||r[11]?.length||attachedCandidate(r))continue
+    const m={...pathBounds(r[1],.1,sheet.x,sheet.z),id:r[0],r,s:sheet}
+    if(landmark(m.x,m.z,m.id)||terrace(m))continue
+    const house=dwelling(r)
+    if(house&&(!r[8]||r[4]-r[3]<2||plant.length!==6))continue
+    const i=Math.floor(m.x/60),j=Math.floor(m.z/60)
+    const t=plant[0]*Math.PI/720,c=Math.cos(t),s=Math.sin(t)
+    for(let k=1;k+4<plant.length;k+=5){
+      const u=plant[k],v=plant[k+1],h=plant[k+4]*.1
+      let w=plant[k+2]*.1,d=plant[k+3]*.1
+      if(h<.4||!within(r[1],u,v))continue
+      let paint=0x848c8e
+      if(house){
+        // Same minimum clearance, chimney pot/steel flue choice and
+        // section as the walking renderer's level 2 chimney().
+        const p=r[1]
+        let edge=false
+        for(let a=0,b=p.length-2;a<p.length;b=a,a+=2){
+          if(nearSegment(u,v,p[a],p[a+1],p[b],p[b+1])<94){edge=true;break}
+        }
+        if(edge)continue
+        const period=housePeriod(null,m),seed=noise(m.x,m.z,m.id+82)
+        const flue=period==='modern'||period==='terrace'||
+          seed>.38&&period!=='villa'&&period!=='bungalow'&&period!=='brick'
+        paint=flue?0x727977:seed<.495?0x99563f:0xbab5a2
+        w=flue?.272:.843
+        d=flue?.272:.651
+      }else if(w*d>=7.7||h>=2.24)continue // Already part of the main envelope.
+      const key=code(i,j)
+      if(!byCell.has(key))byCell.set(key,{faces:[],objects:[]})
+      byCell.get(key).objects.push({
+        i,j,c,s,x:(u*.1-600)*32,z:(v*.1-600)*32,
+        w:w*16,d:d*16,h:h*32,house,paint,
+        bottom:32*((r[2]+r[3])*.1-.86),top:32*((r[2]+r[4])*.1+.4)
+      })
+    }
+  }
+  return byCell
+}
+
+// Packed positions are in 1/32 metres relative to the centre of a page.
+// Test only pitched or flat roof triangles whose owning block matches the source.
+function support(indices,p,faces,x,z){
+  let y=-Infinity
+  for(const k of faces){
+    const i=indices[k]*3,j=indices[k+1]*3,l=indices[k+2]*3
+    const ax=p[i],az=p[i+2],bx=p[j],bz=p[j+2],cx=p[l],cz=p[l+2]
+    if(x<Math.min(ax,bx,cx)||x>Math.max(ax,bx,cx)||
+       z<Math.min(az,bz,cz)||z>Math.max(az,bz,cz))continue
+    const det=(bx-ax)*(cz-az)-(bz-az)*(cx-ax)
+    if(!det)continue
+    const u=((x-ax)*(cz-az)-(z-az)*(cx-ax))/det
+    const v=((z-az)*(bx-ax)-(x-ax)*(bz-az))/det
+    if(u<0||v<0||u+v>1)continue
+    y=Math.max(y,p[i+1]*(1-u-v)+u*p[j+1]+v*p[l+1])
+  }
+  return y
+}
+export function roofFixtures(sheet,city){
+  if(!(city?.position instanceof Int16Array))return null
+  const {position:p,colour,owner:cell,index:indices}=city
+  const byCell=candidates(sheet)
+  if(!byCell.size)return null
+  for(let k=0;k<indices.length;k+=3){
+    const a=indices[k]
+    if((colour[4*a+3]&31)!==19)continue
+    byCell.get(code(cell[2*a],cell[2*a+1]))?.faces.push(k)
+  }
+  const pos=[],owners=[],rgb=[],idx=[]
+  for(const {faces,objects} of byCell.values())for(const obj of objects){
+    const {x,z,w,d,c,s,h,paint,house}=obj
+    const y=support(indices,p,faces,x,z)
+    if(y<obj.bottom||y>obj.top)continue
+    const u=w*c,v=w*s,a=d*c,b=d*s
+    const plan=[[x-u-b,z-v+a],[x+u-b,z+v+a],[x+u+b,z+v-a],[x-u+b,z-v-a]]
+    let lo=y,hi=y
+    for(const [ax,az] of plan){
+      const edge=support(indices,p,faces,ax,az)
+      lo=Math.min(lo,edge);hi=Math.max(hi,edge)
+    }
+    if(lo<obj.bottom||hi>obj.top||hi-lo>Math.max(29,.96*h)||hi>y+h-4)continue
+    const m=pos.length/3
+    const ring=(level,tint,shade)=>{
+      for(const [px,pz] of plan){
+        pos.push(Math.round(px),Math.round(level),Math.round(pz))
+        owners.push(obj.i,obj.j)
+        rgb.push(Math.round((tint>>16)*shade),Math.round((tint>>8&255)*shade),Math.round((tint&255)*shade),18)
+      }
+    }
+    ring(lo-7,paint,.46)
+    ring(y+h,paint,.923)
+    ring(y+h,house?0x796457:0x565f61,1)
+    for(let k=0;k<4;k++){
+      const l=m+k,n=m+(k+1)%4
+      idx.push(l,n,n+4,l,n+4,l+4)
+    }
+    idx.push(m+8,m+9,m+10,m+8,m+10,m+11)
+  }
+  if(!idx.length)return null
+  return {
+    position:Int16Array.from(pos),owner:Int16Array.from(owners),colour:Uint8Array.from(rgb),
+    uv:new Int16Array(owners.length),index:pos.length>196605?Uint32Array.from(idx):Uint16Array.from(idx)
+  }
+}

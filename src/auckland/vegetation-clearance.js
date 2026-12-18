@@ -92,7 +92,7 @@ function choose(t,form,cuts){
 function fit(t,cuts,axes,data){
   const trunk=trunkSize(t)
   const tilt=trunk?.16*axes[5]:Math.min(.019*t.h,.172)
-  const minimum=trunk?(t.beside||t.reference?.745:.699):.395
+  const minimum=t.street?.624:trunk?(t.beside||t.reference?.745:.699):.395
   let area=1
   for(let i=0;i<4;i++){
     let cost=0,hit
@@ -127,7 +127,7 @@ function fit(t,cuts,axes,data){
 }
 
 export function fitCrown(site,t,local=false){
-  if(t.wet||t.deck||t.pit!==undefined||t.h<1.19||t.fittedAxes)return t
+  if(t.wet||t.deck||t.pit!==undefined&&!t.street||t.h<1.19||t.fittedAxes)return t
   // The six measured pollard forms already lift the scaffold over
   // streets in vegetation-wind. Their low, old forks must keep the
   // measured girth and span of the interlocking avenue.

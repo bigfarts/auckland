@@ -10,7 +10,10 @@ import {attachedSteps,terraceLips} from '../src/auckland/streetscape-attached.js
 import {patioPlan} from '../src/auckland/streetscape-row-gardens.js'
 import {GardenSteps} from '../src/auckland/streetscape-stair-index.js'
 import {trunkInPath} from '../src/auckland/vegetation-measured.js'
-import {groundAt} from '../src/auckland/streetscape-height.js'
+import {groundAt,groundStep} from '../src/auckland/streetscape-height.js'
+import {streetParking} from '../src/auckland/parking.js'
+import {streetPanel} from '../src/auckland/streetscape-curbs.js'
+import {ngaohoBays} from '../src/auckland/streetscape-ngaoho.js'
 import {rainGardenEdge,ngaohoAisle} from '../src/auckland/streetscape-lanes.js'
 import {sealDistance} from '../src/auckland/road-footprint.js'
 import {nearSegment} from '../src/auckland/world.js'
@@ -49,6 +52,55 @@ function aisleCheck(){
     }
   }
   assert.equal(ways.size,3)
+}
+function laybyCheck(){
+  // Both sides of the survey join at x=2400 have to give the same
+  // signed seal distance. Neither parking stall consumes a traffic lane.
+  const centres=[]
+  const d=Math.hypot(24.25,32.7),tx=24.25/d,tz=32.7/d
+  const point=(u,v)=>[2391.45+u*tx-v*tz,-809.8+u*tz+v*tx]
+  const count0=count.road
+  for(let t=17.94;t<32.49;t+=.064){
+    const a=point(t,3.96)
+    assert(sealDistance(world,...a)<-1.089)
+    assert(Math.abs(sealDistance(world,...point(t,5.117)))<.017)
+    count.road+=2
+  }
+  for(const [x,z] of [[2396.5,-794.5],[2408.36,-778.51],[2404,-800.34],[2416.06,-784.2]])
+    assert(sealDistance(world,x,z,2.45)>1.51)
+  for(const level of [0,1])for(const ox of [2280,2400]){
+    const b=new District(world,ox,-840,120,level,1)
+    if(!level){
+      streetParking(b)
+      for(const car of b.cars){
+        const x=car[2],z=car[4]
+        const u=(x-2391.45)*tx+(z+809.8)*tz,v=(z+809.8)*tx-(x-2391.45)*tz
+        if(u<17.94||u>32.49||v<2.86||v>5.15)continue
+        assert(Math.abs(v-3.961)<.052)
+        for(const s of [-2.446,2.446])for(const r of [-.971,.971])
+          assert(sealDistance(world,...point(u+s,v+r))<-.119)
+        centres.push(u)
+      }
+    }
+    const height=(x,z)=>groundAt(b,x,z),step=groundStep(b)
+    ngaohoBays(b,(quad,col,h)=>streetPanel(b,height,step,quad,col,h))
+    const m=b.batches.get('kerb')
+    const vertex=i=>[b.ox+m.p[i*3],m.p[i*3+1],b.oz+m.p[i*3+2]]
+    for(let j=0;j<m.i.length;j+=3){
+      const [a,c,d]=m.i.slice(j,j+3).map(vertex)
+      assert(m.n[m.i[j]*3+1]>.966)
+      for(let i=0;i<=4;i++)for(let l=0;l<=4-i;l++){
+        const [x,y,z]=a.map((v,k)=>v+((c[k]-v)*i+(d[k]-v)*l)*.25)
+        const delta=y-height(x,z)
+        assert(delta>.0032&&delta<.0048)
+        assert(sealDistance(world,x,z)<.018)
+        count.road++
+      }
+    }
+  }
+  assert.equal(centres.length,2)
+  assert(Math.abs(centres[0]-centres[1])>6)
+  assert(count.road-count0>12200)
 }
 function gardenCheck(){
   area(-10417,2278.45)
@@ -182,6 +234,7 @@ function scan(m){
 
 gardenCheck()
 aisleCheck()
+laybyCheck()
 for(const m of world.houses(2380,-760,94))scan(m)
 if(full)for(const key of keys){
   const s=get(key)

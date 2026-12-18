@@ -11,6 +11,7 @@ import {pastureSheets} from './vegetation-maunga-sites.js'
 import {reefSheets} from './shore-relation-index.js'
 import {nativeGrid,onSlope,elevations} from './contours.js'
 import {restoreWestTerrace} from './streetscape-west-road.js'
+import {ngaohoKerb} from './streetscape-ngaoho.js'
 import {libraryLane,ngaohoLanes} from './streetscape-lanes.js'
 import {restoreAlbertMedian} from './streetscape-albert-levels.js'
 import {campusKerbs} from './streetscape-princes.js'
@@ -145,7 +146,10 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null){
   measuredWalks(objects.r)
   medianWalks(objects.r)
   if(i===-9&&j===1)libraryLane(objects)
-  if((i===1||i===2)&&j===-1)ngaohoLanes(objects.r,i)
+  if((i===1||i===2)&&j===-1){
+    ngaohoLanes(objects.r,i)
+    ngaohoKerb(objects.c,i)
+  }
   if(i===0&&j===1)junctionBanks(objects.l)
   if(i===1&&j===-1){
     restoreAlbertMedian(objects.c)

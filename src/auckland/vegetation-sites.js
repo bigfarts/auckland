@@ -21,6 +21,7 @@ import {falsePeak} from './vegetation-returns.js'
 import {recoverStems} from './vegetation-recovery.js'
 import {slopeRoot} from './vegetation-escarpment.js'
 import {civicTrees} from './vegetation-civic.js'
+import {onSharedStreet,streetGrates} from './vegetation-promenades.js'
 import {groundStep,meshVertex,retainedHeight} from './streetscape-height.js'
 import {nearAlbert,across} from './streetscape-albert-levels.js'
 import {accessPaths,forecourts,forecourtBays} from './streetscape-access.js'
@@ -306,7 +307,7 @@ export function* resolvedTrees(site,pad=0,withPits=true){
     // An existing Jellicoe Street peak is registered to the tree well below.
     if(t.key===1839231754&&Math.abs(x-666.5)<2&&Math.abs(z+1726.5)<2)continue
     if(t.key===1293995519&&Math.abs(x-638.5)<2&&Math.abs(z+1736.5)<2)continue
-    if(falsePeak(t)||nonTreeReturn(x,z,t.h)||onHarbour(x,z)||inWellesleyCut(x,z,.307))continue
+    if(onSharedStreet(t)||falsePeak(t)||nonTreeReturn(x,z,t.h)||onHarbour(x,z)||inWellesleyCut(x,z,.307))continue
     const owned=x>=b.cx-r&&x<b.cx+r&&z>=b.cz-r&&z<b.cz+r
     const y=b.ground(x,z)
     // The western airfield also spans a low tidal inlet on the survey.
@@ -330,6 +331,7 @@ export function* resolvedTrees(site,pad=0,withPits=true){
   }
   yield* libraryCanopy(site,r)
   yield* civicTrees(site,r)
+  yield* streetGrates(site,r)
   yield* plazaCanopy(site,r)
   yield* marketCanopy(site,r)
   yield* asbCanopy(site,r)

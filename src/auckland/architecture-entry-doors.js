@@ -7,6 +7,7 @@ import {bead} from './architecture-panelling.js'
 import {leadlights} from './architecture-victorian.js'
 import {roomCoordinates} from './architecture-rooms.js'
 import {finishedFace,enamel,oak,alloy} from './architecture-joinery-finish.js'
+import {screenChoice,screenDoor} from './architecture-entry-screen.js'
 
 const brass=0xbf9861,nickel=0xc2c0b6,iron=0x2c3030
 const colour=[0x34504b,0x692f2e,0x264752,0x4c372f,0x232d31,0x436161,0x834632,0x31524a]
@@ -242,5 +243,6 @@ export function entryDoor(b,p,x,y,z,h,tall,detail,choice){
     }
     const x=p.modern?.342:.396
     mortice(b,x,classic?.225:.173,finish,p.modern?3:p.old?key%3:1,detail)
+    if(!tall&&h>1.818&&screenChoice(p))screenDoor(b,p,h,detail)
   })
 }

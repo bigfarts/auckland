@@ -1,5 +1,8 @@
 // node test/vegetation-roots.mjs
 import assert from 'node:assert/strict'
+import {district} from './district.mjs'
+import {District} from '../src/auckland/batch.js'
+import {treesIn} from '../src/auckland/forest.js'
 import {rootContact} from '../src/auckland/root-contact.js'
 import {measuredRoots} from '../src/auckland/vegetation-contact.js'
 import {maskWidth,rootShadows} from '../src/auckland/vegetation-root-atlas.js'
@@ -76,4 +79,23 @@ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
   assert.ok(r<=rootShadows.plane[0])
 }
 assert.ok(skew[centre]<155)
+
+// At Dryden Street the road fitter turns the lime canopy. Compare a
+// rolling 48 m terrain patch with the actual 60 m vegetation stream.
+{
+  const {world,area}=district(),x=-1167.5,z=313.5
+  area(x,z,190)
+  const lot=new District(world,-1200,300,60,0,2)
+  treesIn(lot)
+  const stem=lot.crowns.find(t=>Math.hypot(t.x+lot.ox-x,t.z+lot.oz-z)<.018)
+  assert.ok(stem&&measuredRoots(stem))
+  const patch=new District(world,-1188,288,48,1,2)
+  const actual=place(undefined,patch),expected=place([{...stem,x,z}],patch)
+  let samples=0
+  for(let i=0;i<expected.length;i+=4)if(expected[i+3]<255){
+    assert.equal(actual[i+3],expected[i+3])
+    samples++
+  }
+  assert.ok(samples>40)
+}
 console.log(Object.keys(rootShadows).length+' stem masks, ground cuts, rotating branches and streamed edges passed.')

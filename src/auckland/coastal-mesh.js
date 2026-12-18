@@ -1,3 +1,4 @@
+import {wrack} from './coastal-wrack.js'
 import {hash,jitterSeed,pathBounds,within,clamp,noise} from './world.js'
 import {bridgePoint,bridgeCoordinate,cosA,sinA} from './crossing.js'
 import {pointRim,rimLength} from './stokes.js'
@@ -180,6 +181,7 @@ export function outcrops(b,grid,mask,width,pad,field){
     return mask[i]<28&&(mask[i+1]<38||Math.abs(mask[i+1]-156)<6)&&mask[i+3]>198
   }
   if(western)volcanicFaces(b,grid,open)
+  wrack(b,grid,open,field,western)
   let count=pupuke(b,grid,open,field)
   const capacity=[879,541,219][level]
   function place(x,z,id,a,dip,outcrop=false){

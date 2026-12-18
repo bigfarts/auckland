@@ -40,6 +40,16 @@ const shopping=[
 ]
 function* timedBays(road){
   const {ax,az,tx,tz,len,half,id}=road
+  // Two complete parallel spaces between the surveyed palm returns.
+  // Both centres are outside the nominal 5.7 m through carriageway.
+  if(id===26804482){
+    if(len>40&&tz>.8)for(const d of [20.93,28.68]){
+      const uid=hash(id,d,556),offset=-3.961
+      const x=ax+d*tx+offset*tz,z=az+d*tz-offset*tx
+      yield {x,z,dx:-tx,dz:-tz,uid,k:types[uid%types.length],road,timed:true}
+    }
+    return
+  }
   if(tz<.8)return
   for(const [sign,key,chainage] of shopping)if(id===key)for(const z of chainage){
     const uid=hash(id,z,556)
@@ -147,7 +157,7 @@ export function streetParking(b){
   const spots=new Map()
   for(const e of world.segments(b.cx,b.cz,near)){
     if(princeLane(e.id))continue
-    const timed=edenRoad(e.id)||e.id===1112250240
+    const timed=edenRoad(e.id)||e.id===1112250240||e.id===26804482
     if(!timed&&!candidate(e)||world.motorways?.ids.has(e.id))continue
     for(const p of timed?timedBays(e):slots(world,e)){
       if(Math.abs(p.x-b.cx)>near||Math.abs(p.z-b.cz)>near)continue

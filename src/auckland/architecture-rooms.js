@@ -4,6 +4,7 @@
 // in [0,1] still address the aperture. An awning light inherits its parent
 // coordinates even when opened. No extra buffer or texture is required.
 import {hash} from './world.js'
+import {windowTreatments} from './architecture-textiles.js'
 
 export function roomCoordinates(b,from,m,win){
   const pane=b.batches.get('housePane')
@@ -46,7 +47,7 @@ export const roomInterior=`
   bool measured=roomData.z>.031;
   float keyM=measured?floor(roomData.x+.5):floor(1024.*fract(dot(vColor.rgb,vec3(53.474,147.592,69.557))));
   float typeM=floor(roomData.y+.5);
-  bool doorM=typeM>=4.;
+  bool doorM=mod(typeM,8.)>=4.;
   bool obscureM=typeM>=8.;
   bool sashM=mod(typeM,4.)==1.;
   bool metalM=mod(typeM,4.)==3.;
@@ -64,7 +65,10 @@ export const roomInterior=`
   vec2 aa=clamp(fwidth(casement),vec2(.0001),vec2(.077));
   float pix=clamp(dot(aa,opening)*.51,.002,.091);
   float channel=.5-max(abs(st.x),abs(st.y));
-  float sunlit=smoothstep(.019,.254,dot(outgoingLight,vec3(.32,.6,.08)));
+  // Remove the low glazing tint from the direct term before tracing
+  // sunlight onto cloth. The original shadow map still shades the opening.
+  vec3 daylight=reflectedLight.directDiffuse/max(vec3(.039),vColor.rgb);
+  float sunlit=smoothstep(.022,.793,dot(daylight,vec3(.26,.663,.077)));
   float side=step(reach.x,min(reach.y,depthM));
   float ceiling=step(reach.y,min(depthM,reach.x))*step(0.,hit.y);
   float floorHit=step(reach.y,min(depthM,reach.x))*(1.-step(0.,hit.y));
@@ -133,57 +137,11 @@ export const roomInterior=`
     light=coverM*(.56+.674*(1.-smoothstep(-.101,-.022,lampM.y)));
   }
 
-  // Ray through the fabric to the sun. Light through a sash is clipped
-  // by the actual aperture and its meeting rail, and darkens at the hem.
-  vec2 cloth=st+ray*vec2(.127,.148)/opening;
-  float NdotL=dot(outM,sunVector);
-  vec2 sunRay=vec2(dot(spanM,sunVector),sunVector.y)/max(.053,NdotL);
-  vec2 screenPos=cloth+sunRay*.132/opening;
-  vec2 beamXY=smoothstep(vec2(0.),vec2(.054)+aa,vec2(.5)-abs(screenPos));
-  float beam=beamXY.x*beamXY.y*sunlit*smoothstep(.001,.19,NdotL);
-  if(sashM)beam*=.37+.63*smoothstep(.014,.037+aa.y,abs(screenPos.y));
-  float seam=cloth.x*opening.x*(54.+18.*seed);
-  float attenuation=1.-smoothstep(.01,.089,aa.x*opening.x);
-  float wave=sin(seam+.518*sin(seam*.71)+.312*cloth.y);
-  float fold=.737+attenuation*(.216*wave+.051*sin(seam*2.41+.783));
-  float gather=smoothstep(.16,.55,abs(cloth.y-.046));
-  float edgeM=abs(cloth.x-.186*(dye-.491))+.053*(1.-gather);
-  float centreM=.034+.432*weave;
-  float fabric=smoothstep(centreM-aa.x,centreM+aa.x,edgeM);
-  float translucency=.81;
-  vec3 linen=mix(vec3(.074,.072,.063),vec3(.19,.177,.156),seed);
-  if(weave<.113)linen*=vec3(.618,.723,.791);
-  if(dye<.353||metalM&&dye>.904){
-    float height=st.y+ray.y*.061/opening.y;
-    float rho=fract(25.4*opening.y*height);
-    float blur=smoothstep(.007,.033,aa.y*opening.y);
-    float slat=mix(smoothstep(.024,.128,rho)*(1.-smoothstep(.837,.917,rho)),.788,blur);
-    float edge=.54-seed*.976;
-    float blind=smoothstep(edge-aa.y,edge+aa.y,height);
-    fabric=blind*slat;
-    fold=mix(.612+.426*rho,.891,blur);
-    linen=mix(vec3(.109,.091,.068),vec3(.186,.187,.169),weave);
-    float lift=1.-smoothstep(.003,.005+aa.x,abs(abs(cloth.x)-.322));
-    fold*=1.-.172*lift;
-    translucency=.74;
-  }else if(dye<.482){
-    float draw=cloth.y-(.448-.86*seed);
-    fabric=smoothstep(-aa.y,aa.y,draw);
-    fold=.902-.288*(1.-smoothstep(.005,.023+aa.y,abs(draw-.009)));
-    translucency=.921;
-  }else if(dye<.658){
-    // Translucent inner net, set off the heavier curtain so the two
-    // fabrics do not move together as the viewer passes by.
-    float sheer=st.x+ray.x*.071/opening.x;
-    float net=.236+.084*attenuation*sin(sheer*118.*opening.x);
-    colour=mix(colour,vec3(.114,.107,.094),net);
-  }
-  vec3 clothLight=linen*fold*(.477+.211*sunlit+.633*beam);
-  colour=mix(colour,clothLight,fabric);
+  ${windowTreatments}
   colour*=.592+.408*smoothstep(.001,.067,channel);
   vec3 reflection=reflect(-toEye,outM);
   reflection+=(metalM?.0016:.0038)*(spanM*st.x+upM*(st.y+.329*st.x));
-  float gloss=.00156+.00193*seed;
+  float gloss=.00258+.00247*seed;
   float patterned=1.;
   if(obscureM){
     // Rolled glass in the leaf, fanlight and side lights. Filter narrow
@@ -198,7 +156,13 @@ export const roomInterior=`
   }
   vec3 glow=min(vec3(4.1),windowView(reflection,outM,vViewPosition,gloss));
   if(weatherMode<.5)glow=max(glow,vec3(.176,.264,.335)*smoothstep(.03,.69,reflection.y));
-  float layers=metalM?3.42+.57*dye:sashM?2.:2.08+.39*seed;
+  // The rear coating in a sealed unit contributes less reflection
+  // than two more fully transparent interfaces. The diffuse veil of
+  // exposed panes is strongest at high sky angles.
+  float layers=metalM?2.39+.449*dye:sashM?1.947:1.983+.242*seed;
+  float openM=smoothstep(.032,.377,reflection.y)*smoothstep(.027,.39,glow.b-glow.r);
+  float energyM=dot(glow,vec3(.221,.695,.084));
+  glow=mix(glow,vec3(energyM),(.212+.163*weave)*openM);
   float coat=paneReflectance(facing,layers);
   vec3 glazing=mix(vec3(.817,.953,.967),vec3(1.,.992,.941),dye);
   outgoingLight=(.105*outgoingLight+colour)*(1.-coat)+glazing*glow*coat;
@@ -227,7 +191,8 @@ export const roomInterior=`
     vec3 roomLight=finishM*fill*(.81+.17*dye);
     vec3 diffuser=(.178+pool*.336)*fold*(linen*5.16+.396);
     roomLight=mix(roomLight,diffuser,fabric*translucency);
-    float bulb=light*(1.-.937*fabric)*(dye>.718?3.52:3.09);
+    roomLight=mix(roomLight,vec3(.262,.253,.227),.837*scrim);
+    float bulb=light*(1.-.937*fabric)*(1.-.702*scrim)*(dye>.718?3.52:3.09);
     if(obscureM)roomLight=mix(roomLight,vec3(.374,.343,.301),.886)*patterned;
     outgoingLight+=source*(roomLight+(obscureM?0.:bulb))*(1.-.783*coat);
   }

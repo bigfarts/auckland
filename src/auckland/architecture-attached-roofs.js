@@ -121,7 +121,7 @@ function mono(b,outline,runs,wall,peak,colour){
 function alongPitch(b,e,skin,colour,profile){
   const cuts=skin.bends?.(e)||[0,.25,.5,.75,1]
   const height=profile?.313:.078
-  const paint=shade(colour,.681)
+  const paint=b.level===3?0x32393a:shade(colour,.681)
   const pos=t=>{
     const x=e.x+t*(e.u-e.x),z=e.z+t*(e.v-e.z)
     return [x,skin(x,z),z]
@@ -138,7 +138,7 @@ function alongPitch(b,e,skin,colour,profile){
 }
 
 function seams(b,lines,parts,skin,profile){
-  const col=flashing(skin.colour,false,1.49)
+  const col=b.level===3?0x525859:flashing(skin.colour,false,1.49)
   const emit=(e,t,dir)=>{
     const n=rowDepth(lines,e,t+dir*.033)
     if(!(n>5.3&&n<18.13))return
@@ -162,6 +162,7 @@ export function attachedRoof(b,m,outline,lines,parts,colour){
   const runs=shallow?planes(parts):null
   const skin=runs?mono(b,outline,runs,h,peak,colour):
     roof(b,outline,[],lines,h,peak,r[8],colour,b.level<2,'roof',r[12])
+  if(b.level===3)b.mode=18
   if(runs||!skin.style&&b.level<2)seams(b,lines,parts,skin,!!runs)
   return skin
 }

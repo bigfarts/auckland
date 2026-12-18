@@ -387,11 +387,16 @@ const fragmentShader=broadDaylight+roofFilm+occupied+skyLobe+solarLobes+steelLob
       colour=skin*(ambient+direct);
       vec3 ray=reflect(-eye,norm);
       float lobe=max(0.,dot(ray,sunlight));
-      float section=variation(q*vec2(.066,.123)+salt*13.193);
-      colour+=vec3(.129,.124,.119)*solarFlux*sun*pow(lobe,21.)*(.49+section);
+      // The calibrated panorama has no analytic solar term. Dynamic
+      // daylight already integrates it over the standing seam below.
+      if(weatherMode<.5){
+        float section=variation(q*vec2(.066,.123)+salt*13.193);
+        colour+=vec3(.129,.124,.119)*solarFlux*sun*pow(lobe,21.)*(.49+section);
+      }
       float band=sheetJoin(q.x/.762,.077,max(.0003,fwidth(q.x)/.762));
       float ridge=sheetJoin(q.y/7.196,.036,max(.0003,fwidth(q.y)/7.196));
-      colour+=enamelGlint(norm,eye,albedo,q,max(band,ridge),1.,openSun,ambientLight);
+      float gloss=.437+.313*smoothstep(.757,.994,lobe);
+      colour+=enamelGlint(norm,eye,albedo,q,max(band,ridge),1.,openSun,ambientLight)*mix(gloss,1.,twilightResponse);
     }else if(form==22.){
       // Board-formed concrete. Staining follows both the pour heights
       // and long drainage streaks from the weathered roof edges.

@@ -43,6 +43,42 @@ vec3 scanGrain(vec2 uv,vec2 ray,float layer,vec3 plane){
 float saltLight(float value){
   return clamp(.2+3.14*value*value,.105,2.79);
 }
+// Small shell fragments left in the last swash. Each cell has one
+// possible chip. Blur the rim over the pixel footprint, replacing it
+// with the local mean where a 6.25 cm cell subtends under two pixels.
+void shellGrit(vec2 p,float cover,float iron,float wet,float px,
+               inout vec3 sand,inout vec3 relief){
+  float detail=1.-smoothstep(.183,.573,px);
+  if(detail<.003)return;
+  vec2 grid=p*16.;
+  vec2 cell=floor(grid);
+  float key=fleckHash(cell+.71);
+  float density=(.053+.864*cover)*(1.-.716*iron);
+  if(key>density)return;
+  float a=fleckHash(cell-6.48);
+  float b=fleckHash(cell.yx+2.86);
+  float w=fleckHash(cell.yx-13.57);
+  vec2 shift=fract(grid)-.5-.541*(vec2(a,b)-.5);
+  vec2 rot=normalize(vec2(b-.493,w-.492));
+  mat2 axis=mat2(rot,vec2(-rot.y,rot.x));
+  vec2 delta=transpose(axis)*shift;
+  delta.y*=1.+.917*a;
+  float width=.027+.151*b*b*b+.022*w;
+  float angular=max(abs(delta.x)*.713+delta.y*1.027,-delta.x*1.65-delta.y*.437);
+  float radius=max(length(delta)-.009,angular);
+  float feather=.009+.34*px;
+  float high=1.-smoothstep(width-feather,width+feather,radius);
+  float rim=1.-smoothstep(.9*width-feather,width*1.382+feather,length(delta+vec2(.014,.021)));
+  float visible=detail*(1.-.735*iron)*(1.-.497*wet);
+  float edge=1.-smoothstep(.0,.084,abs(radius-width));
+  vec3 shell=mix(vec3(.239,.091,.046),vec3(.618,.545,.421),smoothstep(.17,.49,w));
+  vec3 grain=mix(vec3(.027,.02,.016),vec3(.196,.144,.093),b);
+  vec3 pigment=w>.263?shell:grain;
+  pigment*=.927-.417*wet-.141*edge;
+  sand*=1.-.588*visible*rim;
+  sand=mix(sand,pigment,high*visible);
+  relief.xz+=axis*delta*visible*(2.476*high-1.42*rim*edge);
+}
 bool shoreFinish(vec2 p,float label,float beach,vec3 tint,vec3 grass,out vec3 col){
   col=grass;
   vec3 n=normalize(terrainFrame.xyz);
@@ -99,14 +135,17 @@ bool shoreFinish(vec2 p,float label,float beach,vec3 tint,vec3 grass,out vec3 co
     vec3 rough=texture(normalLayers,vec3(p/1.492,14.)).rgb;
     float field=flecks(rot*.039)+.392*fold+.193*ripple;
     float wash=smoothstep(.32,1.122,field+.223*shelf-.141*grain);
-    vec3 quartz=mix(vec3(.221,.177,.117),vec3(.421,.343,.239),wash);
+    vec3 quartz=mix(vec3(.157,.115,.071),vec3(.339,.261,.167),wash);
+    // Buff-brown, with brighter patches of imported sand and shell.
+    float pale=smoothstep(.247,.731,tint.r);
+    quartz*=mix(vec3(.796,.761,.709),vec3(1.141,1.17,1.219),pale);
     // The iron-rich fraction collects along the last high-water
     // contour. With each successive tide the streaks widen and the
     // pale, windblown dry sand above them covers the finer grains.
     float bands=iron>.001?flecks(vec2(1.562*y+.328*fold,p.y*.018)):.5;
     float dry=smoothstep(.06,2.476,strand+.194*fold-.319*ripple);
     float tail=smoothstep(.022,.751,dry+.153*bands);
-    vec3 magnetite=mix(vec3(.037,.031,.026),vec3(.087,.067,.044),.232*wash+.321*bands+.447*tail);
+    vec3 magnetite=mix(vec3(.021,.019,.018),vec3(.076,.062,.042),.232*wash+.321*bands+.447*tail);
     vec3 mud=mix(vec3(.095,.078,.063),vec3(.154,.144,.121),wash);
     albedo=mix(quartz,magnetite,iron);
     albedo=mix(albedo,mud,silt);
@@ -115,13 +154,27 @@ bool shoreFinish(vec2 p,float label,float beach,vec3 tint,vec3 grass,out vec3 co
     albedo*=mix(saltLight(fine.b),saltLight(rough.b),spill);
     float pool=intertidal*(1.-smoothstep(.241,.546,shelf));
     float receding=1.-smoothstep(.062,.453+.168*iron,strand);
-    albedo*=1.-.648*wet-.062*pool-.167*receding;
-    gloss=.895-.413*wet-.175*intertidal-.16*receding-.063*pool;
+    albedo*=1.-.676*wet-.062*pool-.146*receding-.057*intertidal;
+    gloss=.913-.459*wet-.181*intertidal-.177*receding-.057*pool;
     float sheen=receding*smoothstep(.824,.973,n.y);
     float grazing=1.-clamp(abs(eye.y)/max(1.,dist),0.,1.);
-    albedo+=vec3(.041,.052,.075)*sheen*pow(grazing,3.58-.463*iron);
+    albedo+=vec3(.023,.039,.067)*sheen*pow(grazing,3.58-.463*iron);
     vec2 fineN=mat2(.807,.59,-.59,.807)*(fine.rg*2.-1.);
-    micro.xz=mix(fineN,(rough.rg*2.-1.)*1.23,spill)*(.728-.235*wet-.095*pool-.33*receding);
+    micro.xz=mix(fineN,(rough.rg*2.-1.)*1.23,spill)*(.808-.315*wet-.095*pool-.327*receding);
+    float mark=1.438+.511*iron+.061*sin(.171*p.x-.118*p.y)+.044*sin(.307*p.x+.491*p.y);
+    float curl=abs(y-mark+.053*(grain-.714)+.044*(shelf-.706));
+    float line=1.-smoothstep(.029,.171,curl);
+    float chips=smoothstep(.011,.694,shelf+.388*grain+.214*fold-.732);
+    float density=(.151+.742*line+.048*intertidal)*(.052+.982*chips*chips);
+    albedo*=1.-(.224+.202*iron)*line*(.146+.856*chips);
+    if(close>.002){
+      float fineSand=flecks(p*116.24)+.53*flecks(rot*47.46)-.765;
+      float local=1.-smoothstep(.649,2.163,length(fwidth(p))*113.);
+      albedo*=1.+.425*local*fineSand;
+      micro+=vec3(-.135,.0,.089)*fineSand*local;
+    }
+    if(close>.01&&mixId.b>.227&&silt<.467)
+      shellGrit(p,density,iron,wet,length(fwidth(p))*16.,albedo,micro);
   }
   if(rock>.003){
     // Two horizontal sets of joints run through the Waitematā sandstone.

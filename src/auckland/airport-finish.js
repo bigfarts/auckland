@@ -40,7 +40,16 @@ bool deckBasis(vec2 p,inout vec2 basis,inout vec2 pitch){
 }
 vec3 deckPaint(vec2 p,vec3 mask,vec3 colour,vec3 fracture){
   vec2 axis=vec2(1.,0.),pitch=vec2(1.);
-  if(mask.r>.166||!deckBasis(p,axis,pitch))return colour;
+  if(mask.r>.166)return colour;
+  if(!deckBasis(p,axis,pitch)){
+    // Surface parking has the same white paint over ED green tar.
+    // Decode using both channels, to reject sidewalk scores and
+    // interpolation at the boundary with ordinary carriageways.
+    if(mask.b<.883||mask.g<.93||mask.r<.001)return colour;
+    float paint=clamp(min(mask.r*(255./37.),(mask.g*255.-237.)/16.),0.,1.);
+    float wear=.688+.227*smoothstep(.02,.128,fracture.g);
+    return mix(colour,vec3(.709,.691,.63),paint*wear);
+  }
   float film=smoothstep(.519,.746,mask.b);
   if(film<.999){
     // Longitudinal deposits accumulate irregularly across cast panels.
@@ -64,4 +73,3 @@ vec3 deckPaint(vec2 p,vec3 mask,vec3 colour,vec3 fracture){
   return mix(colour,ink,clamp(coverage*fade*wear,0.,1.));
 }
 `
-

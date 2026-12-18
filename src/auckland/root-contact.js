@@ -1,4 +1,5 @@
-import {correctedTrees} from './vegetation-sites.js'
+import {PlantingSite,resolvedTrees} from './vegetation-sites.js'
+import {fittedTree} from './forest.js'
 import {measuredRoots} from './vegetation-contact.js'
 import {treeAxes,treeForm} from './vegetation-packet.js'
 import {maskWidth,rootShadows} from './vegetation-root-atlas.js'
@@ -25,10 +26,17 @@ function footprint(form){
   return masks.get(form)
 }
 
+function* fittedRoots(b){
+  const site=new PlantingSite(b,4)
+  for(const t of resolvedTrees(site,4)){
+    if(!t.mast&&measuredRoots(t))yield fittedTree(site,t)
+  }
+}
+
 // The walking patch has an unused alpha channel. Project each stem's sky
 // occlusion through its instance transform, including any nonuniform
 // scaling and lean, after kerb placement. Ground cuts keep their alpha.
-export function rootContact(b,mask,n,pad,trees=correctedTrees(b,4)){
+export function rootContact(b,mask,n,pad,trees=fittedRoots(b)){
   const step=(b.size+2*pad)/n
   const x0=b.ox-pad+step*.5,z0=b.oz-pad+step*.5
   const clip=t=>Math.max(0,Math.min(n,Math.ceil(t)))

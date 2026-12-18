@@ -11,7 +11,8 @@ import {clamp,pathBounds} from './world.js'
 import {cutPaving} from './terrain-wellesley-cut.js'
 import {silverdaleNear} from './terrain-silverdale.js'
 import {silverdalePaint,silverdaleMesh} from './terrain-silverdale-mesh.js'
-import {createKerbs} from './streetscape-curbs.js'
+import {createKerbs,streetPanel} from './streetscape-curbs.js'
+import {ngaohoPaint,ngaohoBays} from './streetscape-ngaoho.js'
 import {edgeSeal} from './streetscape-margins.js'
 import {padPaving} from './streetscape-pads.js'
 import {sportPaving} from './streetscape-court-paint.js'
@@ -22,6 +23,8 @@ import {pathMargins,accessFinish,mappedAccess,terraceLinks} from './access-surfa
 import {ngaohoAisle} from './streetscape-lanes.js'
 import {berms} from './streetscape-berms.js'
 import {oxideFinish,terraceDetails} from './streetscape-terrace.js'
+import {parkingSurface,bayDividers} from './parking-surface.js'
+import {deck} from './airport-finish.js'
 import {hardstandTypes,apronFinish,courtFinish,thresholdFinish} from './streetscape-hardstand.js'
 import {accessPaths,footwaySides,footwayOffset,forecourts,forecourtBays} from './streetscape-access.js'
 import {edenPaint,lanesAcross,markings,medianLine} from './streetscape-markings.js'
@@ -132,6 +135,10 @@ export function roadLayers(b,pad=2){
   for(const tile of region.near(cx,cz,radius+pad)){
     const {x,z}=tile
     const types=hardstandTypes(tile)
+    const {areas:parking,aisles,sites}=parkingSurface(tile)
+    for(const [,finish,p,holes] of sites){
+      if(close(p,.1,x,z,radius+pad))areas.push({x,z,p,k:7,finish,holes,parking:1})
+    }
     for(let index=0;index<tile.a.length;index++){
       const [k,title,p,beach]=tile.a[index]
       if(![7,8,11,12,17].includes(k)||!close(p,.1,x,z,radius+pad))continue
@@ -139,9 +146,10 @@ export function roadLayers(b,pad=2){
         if(close(p,.1,x,z,radius))pools.push({k,p,x,z})
         continue
       }
-      areas.push({x,z,p,k,beach,finish:k===7?types[index]||0:0})
+      areas.push({x,z,p,k,beach,finish:k===7?types[index]||0:0,parking:parking[index]||0})
     }
-    for(const r of tile.r){
+    for(let j=0;j<tile.r.length;j++){
+      const r=tile.r[j]
       const [id,k,w,lanes,flags,speed,name,p]=r
       if(flags&6||!close(p,.05,x,z,radius+pad+20))continue
       // Adjacent survey sheets clip the same way at different vertices.
@@ -152,7 +160,7 @@ export function roadLayers(b,pad=2){
       if(at!==undefined&&items[at].p.length>=p.length)continue
       const index=at??items.length
       ids.set(tag,index)
-      items[index]={x,z,p,k,w:w*.01,lanes,flags,speed,name,id,road:isRoad(r)}
+      items[index]={x,z,p,k,w:w*.01,lanes,flags,speed,name,id,road:isRoad(r),aisle:k===21&&!!aisles[j]}
     }
     for(const rings of tile.c){
       if(close(rings[0],.02,x,z,radius+pad))kerbs.push({x,z,rings})
@@ -184,14 +192,25 @@ export function raster(b,size,groundHeight=null){
   // It must retain the close finish of the underlying entrance slab.
   const detail=!b.level||b.size<120
   const {plant,wide}=berms(g,b,radius+pad)
-  for(const {x,z,p,k,beach,finish} of areas){
+  const bays=[]
+  for(const entry of areas){
+    const {x,z,p,k,beach,finish,parking}=entry
+    if(parking===2)bays.push(entry)
     g.beginPath();polygon(g,p,.1,x,z)
-    g.fillStyle=k===8?(shorePaint[beach]||SAND):k===17||finish<0?STONE:finish>0?sealedAsphalt:DRIVE
-    g.fill()
-    if(detail&&finish<0)courtFinish(g,b,x,z,p)
+    g.fillStyle=k===8?(shorePaint[beach]||SAND):k===17||finish<0?STONE:finish>0||parking?sealedAsphalt:DRIVE
+    if(entry.holes?.length){
+      for(const ring of entry.holes)polygon(g,ring,.1,x,z)
+      g.fill('evenodd')
+    }else{
+      g.fill()
+      if(detail&&finish<0)courtFinish(g,b,x,z,p)
+    }
   }
   const restoreWalks=b.level<2&&kerbs.length?edgeSeal(g,b,kerbs):null
   if(b.level<2||b.quality>0)hardstands(g,b,radius+pad,detail,plant)
+  // Paint before the surveyed walkways, roads and specialty surfaces
+  // so their entrances and dropped kerbs always take precedence.
+  bayDividers(g,bays,deck.roadWhite)
   sportPaving(g,b,pad)
   trackMask(g,b)
   hamerPaint(g,b)
@@ -215,6 +234,7 @@ export function raster(b,size,groundHeight=null){
   for(const item of items)if(item.k===21){
     const gravel=(item.flags>>10&3)===2
     if(gravel)stroke(g,item,item.w,GRIT)
+    else if(item.aisle)stroke(g,item,item.w,sealedAsphalt)
     else if(detail)mappedAccess(g,item)
     else stroke(g,item,item.w,DRIVE)
   }
@@ -240,6 +260,7 @@ export function raster(b,size,groundHeight=null){
     }
   }
   gardenCourts(g,b,pad)
+  ngaohoPaint(g,b)
   campusPaving(g,b,pad)
   glennPaving(g,b,pad)
   // The last ring of street tiles is still visible through a long
@@ -444,6 +465,7 @@ export function paving(b){
   if(level===0)crossingEdges(b,height)
   if(level===0)raisedTables(b,height)
   if(level===0)terraceDetails(b,height)
+  if(level<2)ngaohoBays(b,(q,col,h)=>streetPanel(b,height,step,q,col,h))
   if(level<2)parkingRows(b,height)
   if(silverdaleNear(b.cx,b.cz,b.size*.5))silverdaleMesh(b)
   if(level<2)hamerLanes(b,height)
