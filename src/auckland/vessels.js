@@ -20,7 +20,7 @@ function shell(b,stations,colour,sailing,level){
     const bow=Math.max(.0,(x-3)/3),stern=Math.max(0,(-x-4)*.5)
     const p=(t,h,dx=0)=>[x+dx,y+h,o*w*t]
     const curve=bow*bow
-    if(j===0)return [x-.84*curve+.14*stern,-.38,.534*o*w]
+    if(j===0)return [x-.84*curve+.14*stern,-.38,(far?.817:.534)*o*w]
     if(j===1)return [x-.539*curve+.061*stern,.068,.817*o*w]
     if(j===2)return [x-.47*curve+.034*stern,.169,.86*o*w]
     if(j===3)return [x-.164*curve,y*.643,.963*o*w]
@@ -29,16 +29,30 @@ function shell(b,stations,colour,sailing,level){
     if(j===6)return p(.893,.028,-bow*.17+stern*.14)
     return p(0,.059,-bow*.17+stern*.14)
   }
-  const heights=far?[0,5,7]:near?[0,1,2,3,4,5,6,7]:[0,2,5,7]
+  const heights=far?[0,5]:near?[0,1,2,3,4,5,6,7]:[0,2,5,7]
   for(let i=0;i<stations.length-1;i++){
     const next=stations[i+1],prev=stations[i]
+    // Keep the visible waterline and rounded shoulder when collapsing
+    // the strakes. A single flat facet running down to the keel turns
+    // the entire topside away from the sky. One strip spans the deck.
+    if(far){
+      const p=(s,o)=>section(s,5,o)
+      surface(b,sailing?gel:0xdeddd3,p(prev,1),p(next,1),p(next,-1),p(prev,-1))
+    }
     for(const sign of [1,-1]){
       const a=k=>section(prev,k,sign),c=k=>section(next,k,sign)
       for(let j=1;j<heights.length;j++){
         const y=heights[j-1],h=heights[j],top=h===7
         const col=top?(sailing?gel:0xd5d1c8):h<=1?waterline:h<=2?0x172d41:h===6?gunwale:h===5&&near?0x95968c:colour
         const v=top?[.917,.92,.816,.763]:h<=5?[y<3?.35:.84,y<3?.35:.84,.988,.96]:null
-        surface(b,col,a(y),c(y),c(h),a(h),v)
+        if(!near&&h===5){
+          // Match the reduced panels along the sheer at both ranges.
+          const p=a(h),q=c(h)
+          const side=new T.Vector3((p[2]-q[2])/(q[0]-p[0]),0,1).normalize()
+          const low=side.clone().setY((far?-.364:-.196)*sign).normalize()
+          const high=side.setY((far?.121:.188)*sign).normalize()
+          b.face('paint',col,a(y),c(y),q,p,null,far?[.473,.473,1.012,1.012]:v,[low,low,high,high])
+        }else surface(b,col,a(y),c(y),c(h),a(h),v)
       }
     }
   }
@@ -54,12 +68,15 @@ function cabin(b,x0,x1,w,y,h,col,slope,level){
     return [[a,d,-z*.878],[a+.22,d,-z],[c-.356,d,-z*.961],[c,d,-z*.604],
       [c,d,z*.604],[c-.356,d,z*.961],[a+.22,d,z],[a,d,z*.878]]
   }
-  const v=corners(0,false),p=corners(.312*h,false),q=corners(h,true)
+  // Fold the bright window frames and narrow top rail into the two
+  // visible bands on the reduced cabin. The roof retains its height.
+  const far=level===2
+  const v=corners(0,false),p=corners((far?.397:.312)*h,false),q=corners(h,true)
   for(let j=0;j<q.length;j++){
     const k=(j+1)%q.length
     surface(b,col,v[j],p[j],p[k],v[k],[.573,.86,.891,.607])
     const line=p
-    surface(b,glass,line[j],q[j],q[k],line[k],[.711,1.437,1.47,.734])
+    surface(b,far?0x2c3f47:glass,line[j],q[j],q[k],line[k],[.711,1.437,1.47,.734])
     if(level===1)b.pipe(q[j],q[k],.059,gel,'paint',.059,4,false)
     if(level===0){
       b.pipe(line[j],q[j],.035,stainless,'paint',.03,5)
@@ -178,9 +195,20 @@ function railings(b,stations,yacht,large=false){
 }
 function masthead(b,x,level,colour){
   const far=level===2
-  b.pipe([x,1.447,0],[x,15.39,0],far?.123:.081,0xcdceca,'paint',far?.078:.054,far?3:7,false)
-  b.pipe([x-.003,2.627,0],[-4.029,2.461,0],.146,colour,'paint',.127,far?3:6)
-  if(far)return
+  b.pipe([x,1.447,0],[x,15.39,0],far?.118:.081,far?0xe8e9e4:0xcdceca,'paint',far?.075:.054,far?3:7,false)
+  if(far){
+    // Retain the furled headsail even end-on. The boom cover and
+    // backstay reduce to their side profiles, spreaders to end views.
+    b.pipe([x,15.09,0],[5.84,1.42,0],.056,gel,'paint',.077,3,false)
+    surface(b,colour,[x,2.77,0],[x,2.48,0],[-4.029,2.334,0],[-4.029,2.588,0])
+    surface(b,rig,[x-.023,15.21,0],[x+.023,15.21,0],[-5.603,.978,0],[-5.649,.978,0])
+    for(const y of [6.176,10.632]){
+      const r=y<7?1.12:.783
+      surface(b,gel,[x,y-.061,-r],[x,y-.061,r],[x,y+.061,r],[x,y+.061,-r])
+    }
+    return
+  }
+  b.pipe([x-.003,2.627,0],[-4.029,2.461,0],.146,colour,'paint',.127,6)
   b.pipe([x,15.09,0],[5.84,1.42,0],.032,0xb8b9b1,'paint',.045,4,false)
   b.pipe([x,15.21,0],[-5.626,.978,0],.013,rig,'paint',.011,3,false)
   for(const y of [6.176,10.632]){
@@ -224,11 +252,12 @@ function cockpit(b,y,variant){
 export function craft(type,level,mat){
   const group=new T.Group(),b=new Build(group,{paint:mat,compact:true})
   const sail=type<3,yacht=type===5,small=type===3
+  b.trimCapSeams=level===2
   const shadeTop=[0x203146,0x425968,0xb1ac96,0x766c57,0xe4e5db,gel][type]
   const hull=[gel,0xf4efe3,0x2d4051,0xd7d9d4,gel,0xf0eee7][type]
   const f=small?.714:1
   const broad=sail?1.099:1.526
-  const stations=level===2?[[-5.94,broad,f],[-1,1.79,f*1.08],[2.24,1.53,f*1.121],[5.98,.082,f*1.41]]:
+  const stations=level===2?[[-5.94,broad,f],[-2.13,1.791,f*1.04],[2.4,1.633,f*1.141],[5.98,.082,f*1.41]]:
     [[-5.98,broad*.937,.952*f],[-4.682,broad*1.106,1.017*f],[-2.13,1.791,1.04*f],[.232,1.775,1.089*f],
       [2.4,1.467,1.141*f],[4.039,.967,1.273*f],[5.992,.064,1.412*f]]
   shell(b,stations,hull,sail,level)
@@ -251,7 +280,12 @@ export function craft(type,level,mat){
   }else{
     cabin(b,-3.84,3.611,1.527,1.034*f,1.04*f,gel,1.146,level)
     cabin(b,-2.73,1.667,1.228,2.046*f,.72*f,shadeTop,.697,level)
-    if(level<2){
+    if(level===2){
+      // A raked radar support and crossbar survive on the flybridge.
+      surface(b,gel,[-.61,2.73,0],[-.838,2.73,0],[-1.302,3.72,0],[-1.069,3.72,0])
+      surface(b,gel,[-.724,2.73,-.12],[-.724,2.73,.12],[-1.19,3.77,.12],[-1.19,3.77,-.12])
+      surface(b,gel,[-1.715,3.72,0],[-.643,3.72,0],[-.643,3.824,0],[-1.715,3.824,0])
+    }else{
       b.box(-5.121,1.053*f,0,1.772,.118,2.721,teak)
       b.pipe([-.724,2.73*f,0],[-1.19,3.771*f,0],.093,gel)
       b.pipe([-1.135,3.313*f,0],[-1.135,3.537*f,0],.291,gel)

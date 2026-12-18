@@ -91,9 +91,31 @@ for(const level of [0,1]){
   }
 }
 
+// On The Parade a third frontage in the gap already supplies the slab.
+area(13702,1544,240)
+const parade=pads(13702,1544).filter(p=>onPad(p,13702.3,1544.5))
+assert(parade.some(p=>p.shop&&p.w<2))
+assert(!parade.some(p=>p.sealed))
+
+// On Godley Road the public walk between Green Bay Pharmacy and
+// New World should continue to the car park. Leave its far side alone.
+area(-6448,8100,240)
+const strip=pads(-6441,8102).filter(p=>p.sealed)
+const walk=world.roadAt(-6441,8102,1.2,r=>r.k===12,true)
+assert.equal(walk.road.id,1213500854)
+for(let t=.16;t<3.14;t+=.16){
+  const u=-6439.4-.96414*t,v=8101.9+.265395*t
+  assert(!strip.some(p=>onPad(p,u+.133,v+.482)))
+  for(let d=0;d<1.64;d+=.13){
+    const x=u-.265395*d,z=v-.96414*d
+    assert(strip.some(p=>onPad(p,x,z)))
+    assert(!world.blocked(x,z,.05))
+    stats.apron++
+  }
+}
+
 // Godley Road has an explicit broadleaved tree on the paved forecourt.
 // Preserve the survey height and stem, with a raised crown and a grate.
-area(-6448,8100,240)
 for(const level of [0,1]){
   const b=new District(world,-6480,8100,60,level,1)
   treesIn(b)

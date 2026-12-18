@@ -1,4 +1,4 @@
-import {kerbOutline,kerbCorner} from './streetscape-curbs.js'
+import {kerbOutline,kerbCorner,kerbNormal} from './streetscape-curbs.js'
 import {puhiRings} from './maungawhau-court-plan.js'
 import {nearSegment,pathBounds} from './world.js'
 import {crossingCuts} from './streetscape-markings.js'
@@ -13,7 +13,7 @@ function shape(out,path,edge,sign,t,w){
   if(right-left<.00001)return
   const a=kerbCorner(path,i-2,sign),c=kerbCorner(path,i,sign)
   function row(d){
-    const nx=a.nx+(c.nx-a.nx)*d/len,nz=a.nz+(c.nz-a.nz)*d/len
+    const [nx,nz]=kerbNormal(a,c,tx,tz,sign,d,len)
     const r=1/Math.max(.001,Math.hypot(nx,nz))
     const x=ax+d*tx-.043*nx,z=az+d*tz-.043*nz
     return [[x+nx*r*.3,z+nz*r*.3],[x+nx*r*.9,z+nz*r*.9]]

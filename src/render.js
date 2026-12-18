@@ -9,6 +9,7 @@ import {createSky} from './auckland/sky-weather.js'
 import {createRain,rainGLSL} from './auckland/rain.js'
 import {nightPass,createLamps} from './auckland/night-lamps.js'
 import {cloudGLSL} from './auckland/cloud-screen.js'
+import {contactLight} from './contact-light.js'
 import {exposureMeter,exposureRange} from './exposure.js'
 import {photograph} from './photograph.js'
 import {depthGLSL,optics,temporalGLSL,filmCurve,reconstruction} from './resolve.js'
@@ -44,30 +45,12 @@ ${depthGLSL}
 float zAt(vec2 uv){return viewDistanceAt(texture2D(depth,uv).r,clip);}
 vec3 positionAt(vec2 uv){return vec3((uv*region.zw+region.xy-.5)*span,1.)*zAt(uv);}
 float noise(vec2 xy){return fract(52.982*fract(dot(xy,vec2(.06711,.005837))));}
-float ao(vec3 p,float angle){
-  vec3 a=positionAt(uv0+vec2(pixel.x,0.))-p,b=p-positionAt(uv0-vec2(pixel.x,0.));
-  vec3 c=positionAt(uv0+vec2(0.,pixel.y))-p,d=p-positionAt(uv0-vec2(0.,pixel.y));
-  vec3 normal=normalize(cross(abs(c.z)<abs(d.z)?c:d,abs(a.z)<abs(b.z)?a:b));
-  vec2 radius=1./(span*region.zw)*min(.19,.86/p.z);
-  if(linearOutput&&region.z<1.)radius*=min(1.,134./max(.01,radius.x/pixel.x));
-  if(linearOutput&&region.w<1.)radius*=min(1.,134./max(.01,radius.y/pixel.y));
-  vec2 v=vec2(cos(angle),sin(angle));
-  float occ=0.;
-  int taps=travelFrame?max(4,SAMPLES/2):SAMPLES;
-  for(int i=0;i<taps;i++){
-    float r=(float(i)+.5)/float(taps);
-    vec3 delta=positionAt(uv0+v*radius*(.075+.925*r*r))-p;
-    float len=length(delta);
-    occ+=max(dot(normal,delta)/(len+.0001)-.098,0.)*(1.-smoothstep(.04,1.03,len));
-    v=mat2(-.73737,.67549,-.67549,-.73737)*v;
-  }
-  return clamp(1.-(3.1/float(taps))*occ,.27,1.);
-}
 ${filmCurve}
 ${temporalGLSL}
 ${cloudGLSL}
 ${weatherGLSL}
 ${climateLight}
+${contactLight}
 ${sunlightGlare}
 ${rainGLSL}
 ${nightPass}
@@ -78,8 +61,9 @@ void main(){
   vec3 incoming=shadedPixel.rgb;
   if(any(isnan(incoming))||any(isinf(incoming)))incoming=vec3(0.);
   float visibility=1.;
-  if(p.z<65.)visibility=mix(ao(p,n*6.28318),1.,smoothstep(27.,65.,p.z));
-  if(isnan(visibility)||isinf(visibility))visibility=1.;
+  vec3 contact=vec3(1.);
+  if(p.z<65.)contact=mix(contactGain(p,n*6.28318),vec3(1.),smoothstep(27.,65.,p.z));
+  if(any(isnan(contact))||any(isinf(contact)))contact=vec3(1.);
   vec3 ray=normalize(p);
   float sunlight=max(dot(ray,light),0.);
   float reach=length(p);
@@ -143,6 +127,8 @@ void main(){
     incoming*=cloudTransmission(p,reach,diffuse);
   }
   if(stationGloss&&abs(shadedPixel.a-.28125)<.006)incoming=stoneSurface(incoming,p,n);
+  incoming*=contact;
+  sourceGain*=contact;
   vec3 col=incoming*visibility+veil;
   if(!linearOutput){
     #if SAMPLES > 6

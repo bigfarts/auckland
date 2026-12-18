@@ -9,7 +9,7 @@ import {markings} from '../src/auckland/streetscape-markings.js'
 import {roadLayers} from '../src/auckland/paving.js'
 import {accessPaths} from '../src/auckland/streetscape-access.js'
 import {groundAt} from '../src/auckland/streetscape-height.js'
-import {createKerbs} from '../src/auckland/streetscape-curbs.js'
+import {createKerbs,kerbNormal} from '../src/auckland/streetscape-curbs.js'
 
 function kerbsAt(b){
   const {cuts}=markings(b)
@@ -55,6 +55,27 @@ function clearance({x,z,arm},polys){
     if(cnt%2)best=0
   }
   return Math.sqrt(best)-(arm?.189:.127)
+}
+
+// Long, straight kerbs between unequal returns. At a 1.2 m landing
+// depth, the end of a band must stay transverse to its crossing.
+for(const sign of [-1,1])for(const angle of [0,.76,2.38]){
+  const tx=Math.cos(angle),tz=Math.sin(angle)
+  const end=skew=>({nx:sign*(-tz+tx*skew),nz:sign*(tx+tz*skew)})
+  const l=end(-1.11),r=end(-.64)
+  let prior
+  for(let k=0;k<=380;k++){
+    const t=k*.1
+    const [x,z]=kerbNormal(l,r,tx,tz,sign,t,38)
+    const u=t+(tx*x+tz*z)*1.2
+    if(!k||k===380){
+      const point=k?r:l
+      assert(Math.hypot(x-point.nx,z-point.nz)<1e-8,'open mitre')
+    }
+    if(t>2.8&&t<35.2)assert(Math.abs(u-t)<1e-8,'skewed tactile strip')
+    if(k)assert(u>prior,'folded concrete')
+    prior=u
+  }
 }
 
 // Straight and divided crossings, angled corners and two-way approaches.

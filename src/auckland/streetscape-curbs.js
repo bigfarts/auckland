@@ -151,6 +151,21 @@ function corner(path,i,sign){
 // Signal bases must clear the visible tile edges, including their mitres.
 export {outline as kerbOutline,corner as kerbCorner}
 
+// A mitre joins two concrete strips at a corner. Interpolating it along
+// a whole block skews straight ramps and can put their heels a metre
+// outside the paved landing. Use the transverse direction in the middle
+// and blend to the exact shared mitre on the short return. Leave room
+// for wider inside angles without reversing the top of the apron.
+export function kerbNormal(a,c,tx,tz,sign,d,len){
+  const reach=2.443*Math.max(1,Math.abs(a.nx*tx+a.nz*tz),Math.abs(c.nx*tx+c.nz*tz))
+  if(len<2*reach+.19)
+    return [mix(a.nx,c.nx,d/len),mix(a.nz,c.nz,d/len)]
+  const nx=-sign*tz,nz=sign*tx
+  if(d<reach)return [mix(a.nx,nx,d/reach),mix(a.nz,nz,d/reach)]
+  if(len-d<reach)return [mix(c.nx,nx,(len-d)/reach),mix(c.nz,nz,(len-d)/reach)]
+  return [nx,nz]
+}
+
 // Some of the small traffic islands have several 10–15 cm chords at
 // the end of a rounded nose. Continue a tight return onto its neighbours
 // rather than abruptly widening it to a full driveway at the next point.
@@ -488,9 +503,9 @@ export function createKerbs(b,kerbs,mask,res,items,paths,cuts,height,inlets){
       const start=previous===i-2?joint:join(path,i-2,sign),end=join(path,i,sign)
       previous=i;joint=end
       const place=s=>{
-        const t=s/len,q=profile(s,list)
+        const q=profile(s,list)
         const x=ax+tx*s,z=az+tz*s
-        const nx=mix(start.nx,end.nx,t),nz=mix(start.nz,end.nz,t)
+        const [nx,nz]=kerbNormal(start,end,tx,tz,sign,s,len)
         const u=s*.462,v=(len-s)*.462
         const w=Math.min(.172+q*.948,start.back+s*start.growth,end.back+(len-s)*end.growth)
         const g=Math.max(.045,Math.min(.247,start.channel+u,end.channel+v))

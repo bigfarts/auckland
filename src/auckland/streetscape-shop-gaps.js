@@ -88,7 +88,8 @@ export const shopGaps=new Map([
   [7848859485539,[109,-79,-329,-192]],
   [8842490544174,[5,-30,-76,76]],
 ])
-// Doorways over joints in adjoining asphalt aprons, in local metres.
+// Doors and through walks over adjoining asphalt aprons, in local metres.
 export const shopReturns=new Map([
   [4022101,[[-116.65,2867.3,-125.317,2851.892,-126.246,2855.35,-132.284,2853.724,-131.228,2850.323]]],
+  [4678826,[[-6399.5,8106.3,-6439.27,8101.994,-6442.489,8102.88,-6443.003,8101.011,-6439.785,8100.125]]],
 ])
