@@ -95,6 +95,7 @@ const volume=`
     float structure=layer-bank-foot;
     if(structure<-.108)return 0.;
     float erosion=0.,optics=1.;
+    float cumulus=connected*(1.-coupling());
     if(detailed){
       cool=max(cool,.754*broken());
       vec3 fine=vec3(yaw*q.xz,q.y);
@@ -104,7 +105,12 @@ const volume=`
       vec4 wisps=cells((fine.yzx+.096*cool*(tufts.arg-.5))*2.72+vec3(.47-evolution*1.46,.563,.71),lod-.216);
       erosion=(.153+.044*cool)*(tufts.r-.49)+(.129+.035*cool)*(tufts.g-.53)+.092*(tufts.a-.53);
       erosion+=(.078+.038*cool)*(wisps.r-.57)+.062*(wisps.g-.58)+.044*(wisps.a-.552);
+      // Condensate is continuous inside a plume. Near a sunlit
+      // boundary turbulent air cuts small lobes out of the updraft.
       float height=smoothstep(.018,.199,h);
+      float fringe=1.-smoothstep(.046,.192,abs(structure));
+      float shell=.098*(tufts.g-.522)+.059*(wisps.a-.535);
+      erosion+=shell*fringe*cumulus;
       erosion*=mix(.63,.889,cool)+mix(.37,.111,cool)*height;
       erosion*=1.-connected*(.266-.182*height);
       if(cool>.01){
@@ -122,7 +128,7 @@ const volume=`
           vec4 droplets=cells(thread*vec3(11.214,11.214,3.01)+vec3(.361,.719,.27-evolution),lod-.734);
           float liquid=dot(droplets.rga,vec3(.462,.263,.275));
           float curls=smoothstep(.296,.752,liquid)-.5;
-          erosion+=.124*curls*wispy;
+          erosion+=(.124+.038*cumulus*fringe)*curls*wispy;
           optics*=1.+1.121*curls*wispy;
         }
       }
@@ -130,6 +136,7 @@ const volume=`
     float density=clamp((structure+erosion)*(5.81+1.94*connected)+.029,0.,1.);
     density*=mix(1.,.748*optics*pow(density,.385),cool);
     density*=smoothstep(-.108,-.053,structure);
+    density*=1.+cumulus*(smoothstep(.0,.358,density)*.443-.157);
     density*=smoothstep(-.044,.042,h)*(1.-smoothstep(.896,1.012,h));
     return density;
   }
@@ -282,6 +289,11 @@ export const cloudySky=volume+strata+clearSky+uplight+marineProfile+`
     vec3 day=highlight*(.588+.315*top+.142*upper)+diffuse*(.891+.162*top)+twilight*low;
     day*=mix(vec3(1.066,1.015,.988),vec3(1.119,1.047,.947),facingSun);
     day=mix(day,highlight+ambient+twilight*low,1.-glare);
+    // Inside a cumulus bank the lower surfaces see less of the
+    // bright sky. Top-lit facets still receive the full direct beam.
+    float thick=(1.-upper)*(1.-exp(-.494*tau));
+    float shade=thick*broken()*smoothstep(.133,.51,sunVector.y);
+    day*=1.-shade*vec3(.214,.178,.111);
     vec3 light=mix(day,litEdge+dawnSky,morning)+night*nightLevel;
     return light*mix(vec3(1.),vec3(1.126,1.015,.941),reflected);
   }
@@ -303,6 +315,7 @@ export const cloudySky=volume+strata+clearSky+uplight+marineProfile+`
     float lod=max(.0,log2(max(.0001,stepKm)*88.71));
     float first=0.;
     float cool=coupling();
+    float direct=-1.;
     for(int i=0;i<TRACE_STEPS;i++){
       if(i>=count||viewer<.008)break;
       float t=start+stepKm*(float(i)+.5+dither*.619);
@@ -312,7 +325,12 @@ export const cloudySky=volume+strata+clearSky+uplight+marineProfile+`
       if(density<.008)continue;
       float solarY=cosineAt(observer.y,sunVector.y,dot(direction,sunVector),t,p.y);
       vec3 sun=beam(p.y,solarY);
-      sun*=1.-cloudLayers.w*(.448*cloudLayers.y+.168*cloudLayers.z);
+      // Trace the sun through the same upper cloud seen from the
+      // street. Reuse its transmission over this lower cloud column.
+      if(direct<.0){
+        direct=(1.-iceColumn(p,sunVector,false).x)*(1.-.448*cloudLayers.w*cloudLayers.y);
+      }
+      sun*=direct;
       float h=(p.y-base)/depthKm();
       vec2 tau=vec2(0.,1.);
       if(sun.g+sun.r>.009){

@@ -315,6 +315,17 @@ if(process.env.URL){
         sky.update(false)
         wisps.push([highCloud(),density()])
       }
+      // In the synthetic field the upper air is dry on both of
+      // these dates. Neither season forces ice on or off. An actual
+      // high-cloud input takes priority even on the same dry date.
+      for(const date of ['2027-01-15','2027-06-13']){
+        climate.set({weather:'broken',date,hours:13+28/60,cloud:.06,immediate:true})
+        sky.update(false)
+        if(highCloud()||density())throw Error('Ice persisted through dry air '+date)
+        climate.set({weather:'broken',layers:[0,0,.58],immediate:true})
+        sky.update(false)
+        if(!highCloud()||!density())throw Error('Ice report suppressed by dry air '+date)
+      }
       climate.set({date:'2026-12-18',hours:13,cloud:0,immediate:true})
       sky.update(false)
       if(density()!==0)throw Error('Residual cirrus shadow')

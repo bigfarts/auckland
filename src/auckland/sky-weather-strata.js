@@ -7,14 +7,14 @@ export const areaKnots=[0,.01,.04,.1,.2,.3,.45,.6,.75,.9,.97,1]
 export const solarKnots=[1,9,16,26,68]
 const levels=solarKnots.map(a=>Math.sin(a*Math.PI/180))
 const boundary=[
-  [0,.269,.378,.474,.538,.574,.618,.658,.701,.773,.842,1],
-  [0,.208,.304,.401,.49,.541,.596,.647,.7,.773,.842,1],
-  [0,.175,.246,.329,.433,.507,.583,.644,.7,.773,.842,1],
-  [0,.165,.214,.277,.376,.468,.57,.642,.701,.774,.842,1],
-  [0,.16,.199,.233,.289,.378,.543,.635,.702,.775,.842,1]
+  [0,.269,.378,.474,.537,.573,.617,.657,.7,.773,.842,1],
+  [0,.205,.302,.397,.487,.538,.593,.645,.699,.773,.842,1],
+  [0,.175,.242,.322,.423,.5,.578,.641,.698,.773,.842,1],
+  [0,.165,.212,.272,.364,.457,.563,.639,.699,.774,.842,1],
+  [0,.16,.198,.231,.284,.361,.528,.63,.7,.774,.842,1]
 ]
 const middle=[0,.019,.083,.198,.306,.384,.484,.583,.694,.844,.962,1]
-const ice=[0,.013,.05,.08,.153,.228,.33,.433,.553,.75,.955,1]
+const ice=[0,.056,.084,.153,.233,.295,.376,.456,.55,.686,.817,1]
 
 function setting(curve,coverage){
   let hi=1
@@ -132,10 +132,24 @@ export const strata=`
     float depth=moment/max(.0001,mass);
     return vec4(alpha,tau,mix(first,last,depth),depth);
   }
-  float thinField(vec2 xz,float km,bool detailed){
-    vec3 v=normalize(vec3(xz.x,km,xz.y));
-    vec2 uv=vec2(.839+atan(v.z,v.x)*.159154943,1.-asin(clamp(v.y,-1.,1.))*.636619772);
-    return textureLod(cirrus,uv,detailed?.0:1.34).r-.502;
+  float thinField(vec2 xz,float t,float slope,bool detailed){
+    // The survey is a panorama. Only its upper and middle bands have
+    // useful ice detail. Sample overlapping strips in kilometres at
+    // cloud height so that the texture does not stretch radially toward
+    // a fixed point over the city or move with the viewer's height.
+    vec2 p=yaw*xz;
+    vec2 strip=vec2(.839+.0167*p.x,.32+.154*p.y);
+    float row=floor(strip.y);
+    float v=fract(strip.y);
+    vec2 u=vec2(row,row+1.);
+    vec2 lon=strip.x+.618034*u+.113*sin(2.17*u);
+    float fade=smoothstep(.148,.852,v);
+    // Oblique rays see a larger area of cloud per pixel.
+    float footprint=max(1.,.069*t/max(.052,slope));
+    float lod=max(detailed?.0:1.34,log2(footprint));
+    float a=textureLod(cirrus,vec2(lon.x,.465+.386*v),lod).r;
+    float b=textureLod(cirrus,vec2(lon.y,.465+.386*(v-1.)),lod).r;
+    return (mix(a,b,fade)-.502)*inversesqrt(1.-2.*fade*(1.-fade));
   }
   vec2 iceColumn(vec3 p,vec3 ray,bool detailed){
     // A high-only report can have an empty lower deck. An empty
@@ -153,17 +167,20 @@ export const strata=`
     vec4 streak=cells(vec3((q+swirl)*vec2(.051,.267),.327),.0);
     vec4 tiny=cells(vec3((q+swirl)*vec2(.177,.819),.16),.0);
     float density=.541*high.r+.264*streak.r+.131*streak.a+.064*tiny.r;
-    float veil=smoothstep(.516,.827,density)*(.019+.09*cloudCover);
+    float veil=smoothstep(.534,.836,density)*(.011+.047*cloudCover);
     float detail=.0;
     if(fibreTable>.5){
-      detail=thinField(xz+swirl*.13,8.02-p.y,detailed);
-      float fibre=max(.0,.033+.637*detail);
-      veil+=fibre*(.286+.817*cloudCover)*(1.-.296*coupling())*(1.-.727*smoothstep(.167,.812,sunVector.y));
+      detail=thinField(xz+swirl*.238,t,ray.y,detailed);
+      float fibre=max(.0,.015+.658*detail);
+      veil+=fibre*(.265+.767*cloudCover)*(1.-.296*coupling())*(1.-.663*smoothstep(.167,.812,sunVector.y));
     }
     veil*=smoothstep(.036,.203,ray.y)*(1.-smoothstep(.79,1.,cloudCover));
     // Filaments collect in patches, with clear gaps between them.
     // Independent forecast layers replace this synthetic field below.
-    float patches=smoothstep(.41,.883,density+.48*cloudField.z-.108);
+    // High humidity in one layer need not imply ice aloft. A dry
+    // upper-air mass can leave the entire patch free of high cloud.
+    float humid=cloudField.z+.168*(high.g-.5);
+    float patches=smoothstep(.141,.438,humid)*smoothstep(.442,.887,density+.53*humid-.108);
     veil*=smoothstep(.0,.231,cloudCover)*patches;
     if(cloudLayers.w>.001){
       float cover=cloudLayers.z;
