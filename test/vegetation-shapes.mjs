@@ -1,0 +1,123 @@
+// node test/vegetation-shapes.mjs
+// Check the geometry before instancing, then use the actual survey positions
+// and the worker's transforms to check clearance at street level.
+import assert from 'node:assert/strict'
+import {district} from './district.mjs'
+import {District} from '../src/auckland/batch.js'
+import {plant,gardenForms,leafyShrub} from '../src/auckland/vegetation-flora.js'
+import {crown,tipMatrices,tipPattern} from '../src/auckland/vegetation-growth.js'
+import {thatch,clover,fallen,raspFern} from '../src/auckland/vegetation-duff.js'
+import {patterns} from '../src/auckland/vegetation-clusters.js'
+import {correctedTrees} from '../src/auckland/vegetation-sites.js'
+import {treePacket} from '../src/auckland/vegetation-packet.js'
+import {winterGarden} from '../src/auckland/vegetation-glasshouse.js'
+import {greenhouseFrame,coolHouse,hotHouse,slab} from '../src/auckland/vegetation-glasshouse-plan.js'
+import {insideArcade} from '../src/auckland/architecture-walk.js'
+
+const forms=[...gardenForms,...patterns.map((_,i)=>'vault'+i),
+  'road-lime','road-bush','road-plane','road-avenue','road-broad','road-coast','road-rock','road-thicket',
+  'avenue','broad','plane','verge','lime','bush','coast','rock','pine','norfolk','cedar','fig','kauri','poplar','podocarp','thicket']
+const shapes=new Map(),crowns=new Map()
+let triangles=0,stems=0,steps=0
+
+function verify(g,name){
+  const {position,normal}=g.attributes,n=position.count
+  for(const [key,a] of Object.entries(g.attributes)){
+    assert.equal(a.count,n,name+' '+key)
+    assert(a.array.every(Number.isFinite),name+' nonfinite '+key)
+  }
+  const p=position.array,ix=g.index.array
+  assert(ix.length&&ix.length%3===0&&ix.every(i=>i>=0&&i<n),name+' invalid triangle index')
+  for(let i=0;i<n;i++){
+    const norm=normal.getX(i)**2+normal.getY(i)**2+normal.getZ(i)**2
+    if(Math.abs(norm-1)>.035)assert.fail(name+' bad normal at vertex '+i)
+  }
+  for(let j=0;j<ix.length;j+=3){
+    const i=ix[j]*3,k=ix[j+1]*3,q=ix[j+2]*3
+    const ax=p[k]-p[i],ay=p[k+1]-p[i+1],az=p[k+2]-p[i+2]
+    const bx=p[q]-p[i],by=p[q+1]-p[i+1],bz=p[q+2]-p[i+2]
+    const area=(ay*bz-az*by)**2+(az*bx-ax*bz)**2+(ax*by-ay*bx)**2
+    if(area<1e-22)assert.fail(name+' degenerate triangle '+j/3)
+  }
+  triangles+=ix.length/3
+}
+for(const make of [thatch,clover,fallen,raspFern])verify(make(),make.name)
+for(const form of forms){
+  const garden=gardenForms.has(form)
+  const make=garden?plant:crown
+  for(const level of [2,1,0]){
+    const parts=make(form,level,shapes)
+    assert(parts.length,form+' empty at LOD '+level)
+    for(const [g,material] of parts){
+      verify(g,form+' '+material)
+      if(form.startsWith('vault')){
+        if(!crowns.has(form))crowns.set(form,[])
+        crowns.get(form).push(g.attributes.position.array)
+      }
+    }
+  }
+  if(!garden||leafyShrub.has(form)){
+    const {matrices,colours,extent,count}=tipMatrices(form,shapes)
+    assert(count&&matrices.length===count*16&&colours.length===count*3,form+' tips')
+    assert(matrices.every(Number.isFinite)&&colours.every(Number.isFinite),form+' tips')
+    assert(extent.every(r=>r>0&&Number.isFinite(r)),form+' tip scale')
+  }
+}
+for(const atlas of [0,1,3,4,5])for(const compact of [false,true])verify(tipPattern(atlas,compact),'tip '+atlas)
+
+const {world,area}=district()
+const block=(x,z)=>new District(world,Math.floor(x/60)*60,Math.floor(z/60)*60,60,0,2)
+for(const [x,z] of [[-187,-56],[-138,-95],[978,-235],[32,-678],[1125,-370],[398,-155]]){
+  area(x,z)
+  for(const t of correctedTrees(block(x,z))){
+    if(t.vault===undefined)continue
+    const hit=world.roadAt(t.x,t.z,6,r=>r.k>2&&r.k<9&&!(r.flags&6))
+    if(!hit)continue
+    const {road:r,side}=hit
+    const [{form,data:m}]=treePacket([t],2)
+    assert(m.every(Number.isFinite),form+' instance')
+    if(!crowns.has(form))continue
+    // Project each stem and branch onto the inward road normal. Low
+    // flares at the roots are below the bumper and follow the verge.
+    const nx=-Math.sign(side)*r.tz,nz=Math.sign(side)*r.tx
+    const dx=m[0]*nx+m[2]*nz,dy=m[4]*nx+m[6]*nz,dz=m[8]*nx+m[10]*nz
+    const gap=hit.d-r.half
+    for(const p of crowns.get(form))for(let i=0;i<p.length;i+=3){
+      const h=p[i+1]*m[5]
+      if(p[i+1]<.55||h>=4.198)continue
+      const into=dx*p[i]+dy*p[i+1]+dz*p[i+2]-gap
+      if(into>1.92||into>0&&h<2.291)assert.fail(form+' intrudes into carriageway at '+[t.x,t.z,h])
+    }
+    stems++
+  }
+}
+assert(stems>0,'No street trees tested')
+
+// Traverse the central entrance, both side aisles and their connections.
+// Check the floor, the building footprint and individual beds and benches.
+area(2146.9,437.6)
+for(const side of [-1,1]){
+  const [x,z,a]=greenhouseFrame(side),b=block(x,z)
+  assert(winterGarden(b,{id:side===1?coolHouse:hotHouse}))
+  for(const [material,g] of b.batches)
+    for(const v of [g.p,g.n,g.c,g.u])assert(v.every(Number.isFinite),material)
+  function walk(u,v){
+    const px=x+Math.cos(a)*u-Math.sin(a)*v,pz=z+Math.sin(a)*u+Math.cos(a)*v
+    const where='aisle '+[side,u,v]
+    if(v<5.39)assert(Math.abs(world.terrain(px,pz)+.132-slab)<.001,where+' floor')
+    assert(!world.blocked(px,pz,.22,m=>!insideArcade(m,px,pz,.22,world)),where+' footprint')
+    for(const [cx,cz,w,d,yaw] of b.obstacles){
+      const dx=px-cx,dz=pz-cz,c=Math.cos(yaw),s=Math.sin(yaw)
+      const ox=Math.abs(dx*c-dz*s)-w,oz=Math.abs(dx*s+dz*c)-d
+      assert(Math.hypot(Math.max(0,ox),Math.max(0,oz))>.202,where+' furnishing')
+    }
+    steps++
+  }
+  for(let i=30;i<=100;i++)walk(0,i*.1)
+  const cross=side===1?12.16:12.94
+  for(const sign of [-1,1]){
+    for(let i=-130;i<=130;i++)walk(i/130*cross,sign*2.929)
+    for(let i=-29;i<=29;i++)walk(sign*cross,i*.1)
+  }
+}
+console.log({forms:forms.length,triangles,stems,steps})

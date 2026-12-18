@@ -78,3 +78,50 @@ export function subwayJunction(b,q){
     }
   })
 }
+
+// Galvanised railings and the black steel trough on the newer
+// overbridges. The anti-throw screen is restricted to the clear span.
+export function accessBridge(b,q,a,c,y,h){
+  const mid=(a+c)*.5,r=(h-y)/(c-a)
+  const frame=0x282f38,white=0xb8bec1,hand=0xf6b719
+  const beam=(v,d,t,w,col)=>b.line(a,y+d,v,c,h+d,v,t,w,col,'metal')
+  const bottom=q.count?-.381:-.277
+  b.line(a,y+bottom,0,c,h+bottom,0,.183,q.width+.13,frame,'metal')
+  if(q.mesh)beam(0,-.418,.473,.773,frame)
+  for(const d of [-1,1]){
+    const z=d*q.half
+    beam(z,bottom-.072,.343,.137,frame)
+    if(q.count)beam(z,-.144,.451,.139,0x858788)
+    beam(z,.116,.19,.116,white)
+    beam(z,1.264,.079,.113,white)
+    const t=z-d*.111
+    beam(t,.957,.053,.061,hand)
+    if(q.mesh){
+      const n=Math.max(1,Math.ceil((c-a)/1.421))
+      const L=q.span-.06
+      b.face('stationMesh',0xa9adae,[a,y+.202,z],[c,h+.202,z],
+        [c,h+2.441,z],[a,y+2.441,z],[a,0,c,0,c,2.24,a,2.24])
+      beam(z,2.363,.057,.102,frame)
+      beam(z,1.422,.072,.117,frame)
+      for(let j=0;j<=n;j++){
+        const u=a+j*(c-a)/n
+        b.box(u,y+(u-a)*r+1.096,z+d*.044,.098,2.94,.137,frame,'metal')
+      }
+      if(!b.level){
+        b.box(mid,(h+y)*.5+2.239,t,(c-a)*.736,.048,.054,0xffefd8,'stationLight')
+        if(c>L)b.box(c,h+1.491,t,.062,.265,.112,0xe4bb46)
+      }
+    }else if(b.level<2){
+      const n=Math.ceil((c-a)/(b.level?.211:.11))
+      for(let i=0;i<=n;i++){
+        const x=a+(c-a)*i/n
+        const post=i%10===0||i===n
+        const w=post?.064:b.level?.039:.023
+        b.box(x,y+(x-a)*r+.703,z,w,1.091,w*1.409,white,'metal')
+        if(post&&!b.level){
+          b.box(x,y+(x-a)*r+.927,z-d*.047,.052,.052,.165,white,'metal')
+        }
+      }
+    }
+  }
+}

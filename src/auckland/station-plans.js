@@ -57,6 +57,8 @@ export function canopies(s){
 // Survey roof polygons already represented by the new three-dimensional
 // canopies. Do not extrude a solid ground-floor house below a canopy.
 const stationRoofs=new Set([
+  // 2026 southern approach bridges and the cleared Ferguson Street site.
+  4165611,4165651,
   // Grafton and Mount Albert station entrances.
   3927547,3927599,4013820,3920022,
   // Remuera, Greenlane, Ellerslie and Penrose footbridges.

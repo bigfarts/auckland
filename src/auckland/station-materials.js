@@ -296,7 +296,34 @@ function sail(mat){
   return m
 }
 
+function perforated(){
+  const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,
+    transparent:true,depthWrite:false})
+  m.customProgramCacheKey=()=> 'Pedestrian bridge perforated guard'
+  m.onBeforeCompile=s=>{
+    s.vertexShader=surfaceUV+s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      platformUV=uv;
+    `)
+    s.fragmentShader=surfaceUV+markings+s.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec2 pattern=platformUV*vec2(38.,47.);
+      pattern.x+=.5*mod(floor(pattern.y),2.);
+      float wave=.5+.5*sin(platformUV.x*3.17-5.411*platformUV.y);
+      float rad=.241+.188*wave;
+      float aa=max(.01,.423*length(fwidth(pattern)));
+      float open=1.-smoothstep(rad-aa,rad+aa,length(fract(pattern)-.5));
+      open=mix(open,3.14159*rad*rad,smoothstep(.181,.691,aa));
+      float rail=stripe(platformUV.y-1.077,.051);
+      diffuseColor.rgb*=.91-.417*rail;
+      diffuseColor.a*=mix(1.-open,1.,rail);
+    `)
+  }
+  return m
+}
+
 export function stationMaterials(mat){
+  mat.stationMesh=perforated()
   mat.stationSail=sail(mat)
   mat.stationCascade=cascade(mat)
   mat.stationTimber=lining()

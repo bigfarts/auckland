@@ -1,5 +1,6 @@
 import * as T from '../../vendor/three/three.module.js'
 import {occupied,lampExposure,skyLobe} from './architecture-light.js'
+import {probeOrigin,localReflection} from '../reflections.js'
 import {reflectedStreet} from '../materials.js'
 import {solarLobes} from './architecture-solar.js'
 import {apertureVertex,roomInterior} from './architecture-rooms.js'
@@ -7,14 +8,14 @@ import {apertureVertex,roomInterior} from './architecture-rooms.js'
 // A nearly smooth dielectric still reflects a small solid angle. Select a
 // physical lobe width in the street probe's own mip pyramid. Bounding the
 // footprint also avoids blocky texels at grazing angles or at the jamb.
-export const glint=skyLobe+solarLobes+`
-  vec3 paneReflection(vec3 ray,float roughness){
+export const glint=skyLobe+solarLobes+localReflection+`
+  vec3 paneReflection(vec3 ray,float roughness,vec3 toEye){
     float size=float(textureSize(reflectedStreet,0).x);
     vec3 v=normalize(ray);
     vec3 x=dFdx(v),y=dFdy(v);
     float radius=max(roughness,.56*sqrt(max(dot(x,x),dot(y,y))));
     float mip=clamp(log2(max(1.,radius*size)),.317,3.772);
-    vec3 local=textureLod(reflectedStreet,v,mip).rgb;
+    vec3 local=textureLod(reflectedStreet,streetRay(v,toEye,mip),mip).rgb;
     if(weatherMode>.5&&v.y>-.04){
       // Keep the silhouette and reflected furniture in the rolling probe.
       // Replace the open part of the sky with the current cloud radiance.
@@ -57,7 +58,7 @@ export function paneMaterials(mat){
   const glass=mat.housePane=new T.MeshLambertMaterial({vertexColors:true})
   glass.customProgramCacheKey=()=> 'Auckland domestic casements'
   glass.onBeforeCompile=s=>{
-    s.uniforms.reflectedStreet=reflectedStreet
+    Object.assign(s.uniforms,{reflectedStreet,probeOrigin})
     const room='varying vec2 casement;\nflat varying vec4 roomData;\n'
     s.vertexShader=room+s.vertexShader.replace('#include <begin_vertex>',apertureVertex)
     s.fragmentShader=room+'uniform samplerCube reflectedStreet;\n'+occupied+glint+s.fragmentShader
@@ -67,12 +68,12 @@ export function paneMaterials(mat){
     shininess:74,side:T.DoubleSide,transparent:true,opacity:.373,depthWrite:false})
   rail.customProgramCacheKey=()=> 'Auckland safety glazing'
   rail.onBeforeCompile=s=>{
-    s.uniforms.reflectedStreet=reflectedStreet
+    Object.assign(s.uniforms,{reflectedStreet,probeOrigin})
     s.fragmentShader='uniform samplerCube reflectedStreet;\n'+lampExposure+glint+s.fragmentShader.replace('#include <opaque_fragment>',`
       vec3 eye=normalize(vViewPosition);
       float angle=pow(clamp(1.-abs(dot(eye,normal)),0.,1.),3.46);
       vec3 R=transpose(mat3(viewMatrix))*reflect(-eye,normal);
-      vec3 capture=min(vec3(3.4),paneReflection(R,.0057));
+      vec3 capture=min(vec3(3.4),paneReflection(R,.0057,vViewPosition));
       diffuseColor.a=.296+.51*angle;
       outgoingLight=outgoingLight*.448+capture*(.287+.374*angle);
       #include <opaque_fragment>

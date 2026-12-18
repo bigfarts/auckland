@@ -1,4 +1,5 @@
 import * as T from '../vendor/three/three.module.js'
+import {probeOrigin,localReflection} from './reflections.js'
 import {roadSurface} from './surface.js'
 import {V,PI} from './mesh.js'
 import {daylight} from './skylight.js'
@@ -286,13 +287,13 @@ export const reflectedStreet={value:new T.CubeTexture()}
 export function reflections(mat,car=false){
   mat.customProgramCacheKey=()=>car||'windows'
   mat.onBeforeCompile=s=>{
-    s.uniforms.reflectedStreet=reflectedStreet
+    Object.assign(s.uniforms,{reflectedStreet,probeOrigin})
     if(car==='house'){
       s.vertexShader='varying vec2 paneUV;\n'+s.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\n paneUV=uv;')
       s.fragmentShader='varying vec2 paneUV;\n'+s.fragmentShader
     }
-    s.fragmentShader='uniform samplerCube reflectedStreet;\n'+s.fragmentShader
+    s.fragmentShader='uniform samplerCube reflectedStreet;\n'+localReflection+s.fragmentShader
     s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
       vec3 eye=normalize(vViewPosition);
       // Float roundoff can put the dot product a fraction above one at
@@ -300,7 +301,7 @@ export function reflections(mat,car=false){
       // below, then every lens mip level containing that single pixel.
       float angle=1.-min(1.,abs(dot(normal,eye)));
       vec3 reflected=transformNormalByInverseViewMatrix(reflect(-eye,normal),viewMatrix);
-      vec3 environment=min(vec3(3.),textureCube(reflectedStreet,reflected).rgb);
+      vec3 environment=min(vec3(3.),textureLod(reflectedStreet,streetRay(reflected,vViewPosition,.55),.55).rgb);
       ${car==='mirror'?`
         outgoingLight=.714*environment+.144*outgoingLight;
       `:car==='house'?`

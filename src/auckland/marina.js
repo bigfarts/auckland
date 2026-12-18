@@ -11,7 +11,9 @@ import {meshFrom} from './materials.js'
 import {regionalSun} from './daylight.js'
 import {pierMaps} from './port-signs.js'
 import {weather} from './quay-finish.js'
+import {freightStamps} from './freight-stamps.js'
 import {freightFinish,cargoIndex} from './freight.js'
+import {yardWagons,wagonAt} from './train-yard.js'
 import {ships} from './freighters.js'
 import {walls} from './quay-profile.js'
 import {QuayWorker} from './workers.js'
@@ -33,8 +35,13 @@ export function quayTiles(data,decks){
   for(const m of decks)cell(m.x,m.z,Math.hypot(m.a-m.x,m.b-m.z)).decks.push(m)
   for(const m of data.marks)cell(m[0]*.1,m[1]*.1).marks.push(m)
   for(const c of data.cranes)cell(c[0]*.1,c[1]*.1,110).cranes.push(c)
-  for(const c of data.cargo??[])cell(c[0]*.1,c[1]*.1,9).cargo.push(c)
+  for(const c of data.cargo??[]){
+    const tile=cell(c[0]*.1,c[1]*.1,9)
+    tile.cargo.push(c)
+    if(c[3]&4)tile.cold=true
+  }
   for(const l of data.lights??[])cell(l[0],l[1],10).lights.push(l)
+  for(const w of yardWagons())(cell(w.x,w.z,11).wagons??=[]).push(w)
   for(const s of ships)cell(s.x,s.z,s.l*.55).ships.push(s)
   for(const w of walls)cell((w.x+w.u)*.5,(w.z+w.v)*.5,w.length*.501).walls.push(w)
   return [...byCell.values()]
@@ -82,7 +89,7 @@ function materials(view,shared){
   const print=new T.MeshLambertMaterial({vertexColors:true,transparent:true,opacity:.451,
     side:T.DoubleSide,depthWrite:false})
   print.userData.casts=false
-  const freight=freightFinish(new T.MeshLambertMaterial({vertexColors:true}))
+  const freight=freightFinish(new T.MeshLambertMaterial({vertexColors:true}),freightStamps(T))
   return {ferryType:regionalSun(ferryType(),view.overview),
     ferryGlass:regionalSun(ferryGlass(view),view.overview),archLantern:shared.archLantern,
     shelf:lit('shelf',shared.aggregate.map,1.984),collar:regionalSun(collarMaterial(),view.overview),
@@ -127,7 +134,8 @@ export class Marina{
       this.blocked=(x,z)=>plazaBlocked(x,z)||pierBlocked(x,z)||atPontoon(x,z)||ferryBlocked(x,z)
       this.plaza=overDeck
       this.floor=deckIndex(this.decks)
-      this.cargo=cargoIndex(data)
+      const atCargo=cargoIndex(data)
+      this.cargo=(x,z)=>atCargo(x,z)||wagonAt(x,z)
       this.tiles=quayTiles(data,this.decks)
       this.boats=data.boats.map(vessel)
       this.view.info.hulls=data.boats.length
@@ -231,10 +239,10 @@ export class Marina{
     const todo=[]
     for(const g of this.tiles){
       const d=Math.hypot(g.x+200-x,g.z+200-z)-g.r
-      const port=g.cranes.length||g.cargo.length||g.ships.length
+      const port=g.cranes.length||g.cargo.length||g.ships.length||g.wagons
       if(d>(port?Math.max(4830,keep):keep))continue
       for(let level=1;level>=0;level--){
-        if(level===0&&(d>[128,208,292][this.quality]||!g.decks.length&&!g.walls.length&&!g.cranes.length&&!g.lights.length&&!g.ships.length))continue
+        if(level===0&&(d>[128,208,292][this.quality]||!g.decks.length&&!g.walls.length&&!g.cranes.length&&!g.lights.length&&!g.ships.length&&!g.cold&&!g.wagons))continue
         const key=g.key+':'+level
         wanted.add(key)
         if(this.active?.key!==key&&!this.groups.has(key))todo.push({key,group:g,level,d,rank:d+(level?0:380)})

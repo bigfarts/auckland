@@ -117,6 +117,32 @@ https://www.bvn.com.au/project/asb-north-wharf/
 https://architecturenow.co.nz/articles/cedar-crucible-asb-waterfront-theatre/
 https://www.aucklandmuseum.com/your-museum/museum-lighting-schemes
 
+STREET, LANDMARK AND TUNNEL LIGHTING
+
+OpenStreetMap pole locations are supplemented by estimated street and motorway lighting layouts. Fixture types, intensity, colours, occupancy and operating times are simulated. The lighting model does not represent a live utility or building inventory.
+
+Street lighting and vehicle beams
+https://at.govt.nz/media/1985458/5794-tdm-engineering-design-code-street-lighting-version-1.pdf
+https://at.govt.nz/media/qn2ldxt5/2025-at-climate-transition-plan-with-supporting-documents.pdf
+https://vehicleinspection.nzta.govt.nz/downloadPdf/189
+
+Sky Tower, Museum, Lightpath, ferry stops and port lighting references
+https://www.lightworks.co.nz/?portfolio=sky-tower
+https://lightemotion.ca/en/projects/detail/auckland-war-museum-exterior
+https://nzila.co.nz/showcase/te-ara-i-whiti-light-path
+https://ourauckland.aucklandcouncil.govt.nz/news/2021/02/te-onewa-northcote-point-wharf-re-opened-and-dual-named/
+https://xlntasia.com/projects/202502/bledisloe-wharf-project-showcase/
+https://www.poal.co.nz/news-media/three-new-cranes-for-ports-of-auckland
+
+Tunnel lighting, lining and appearance references. All interior geometry and shading are original. Reference photographs are not redistributed.
+https://www.nzta.govt.nz/assets/projects/waterview-tunnel/waterview-tunnel-facts-and-figures.pdf
+https://www.nzta.govt.nz/assets/projects/victoria-park-tunnel/docs/fascinating-facts.pdf
+https://nzl.sika.com/dms/getdocument.get/44eabf3f-5252-3cdb-879b-48a53db8021d/Refurbishment%20-%20Project%20Reference%20-%20Waterview%20Tunnel%20-%20Sikagard%20Wallcoat%20T.pdf
+https://www.greaterauckland.org.nz/2017/06/12/light-end-waterview-tunnel/
+https://www.nzherald.co.nz/nz/new-point-to-point-speed-cameras-coming-for-waterview-tunnel-and-southern-motorway/3WABTOOJJJLCZ2GXJYCNSOQHLY/
+https://www.pipelines.nz/sh1-victoria-park-tunnel
+https://www.beke.co.nz/media/johnstones-hill-tunnels.1563/
+
 SKY AND WEATHER
 
 The optional live setting obtains numerical weather model data for central Auckland from Open-Meteo, CC BY 4.0. Cloud layers, rain intensity, surface wetness and local visibility are interpretations of the model values. The viewer requests the public non-commercial endpoint only when the user selects this feature.

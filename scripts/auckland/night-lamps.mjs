@@ -21,7 +21,8 @@ const file=option('output')??fileURLToPath(new URL('../../public/assets/light/ni
 if(isFinite(limit)&&!option('output'))throw Error('Use --output=... for a subset')
 const {world,sheet,keys}=district()
 const start=performance.now()
-const report={n:0,sites:0,blocks:0,sections:0,park:0,arterial:0,local:0,tunnel:0,express:0}
+const report={n:0,sitesScanned:0,blocksScanned:0,cached:0,sections:0,park:0,arterial:0,local:0,tunnel:0,express:0}
+const types=['local','arterial','park','express','tunnel']
 const stats=()=>console.log({...report,seconds:Math.round((performance.now()-start)/10)/100})
 
 class Meter extends District{
@@ -55,7 +56,7 @@ class Meter extends District{
   record(x,y,z,yaw,height,type){
     if(!Number.isFinite(x+y+z+yaw+height))throw Error('Invalid lamp head')
     this.out.push({x,y,z,yaw,height,type})
-    report[['local','arterial','park','express','tunnel'][type]]++
+    report[types[type]]++
     report.n++
   }
 }
@@ -64,7 +65,7 @@ function page(s){
   const rows=[]
   const lit=s.r.some(([id,k,w,lanes,f,v])=>k>=3&&k<=8&&(f&128)&&!(f&94)&&v<=65&&w>532)
   const points=s.p.filter(p=>p[0]===4||p[0]===15)
-  report.sites+=points.reduce((n,p)=>n+(p[0]===4),0)
+  report.sitesScanned+=points.reduce((n,p)=>n+(p[0]===4),0)
   const hasService=points.length||lit
   for(let z=s.z;z<s.z+1200;z+=60)for(let x=s.x;x<s.x+1200;x+=60){
     const motorway=world.motorways.owned(x+30,z+30)
@@ -76,7 +77,7 @@ function page(s){
         all.nodes=junctions(b)
         signposts(b,all)
         utilities(b,all)
-        report.blocks++
+        report.blocksScanned++
       }
     }
     if(motorway)motorwayMeshes(b)
@@ -115,9 +116,12 @@ for(const [i,key] of local.concat(others).entries()){
   const dest=cache&&join(cache,key+'.bin')
   if(dest&&existsSync(dest)){
     const data=readFileSync(dest)
+    report.cached++
     if(data.length){
+      if(data.length<6||data.length!==6+data.readUInt16LE(4)*9)throw Error('Invalid cached lighting page: '+key)
       report.sections++
       report.n+=data.readUInt16LE(4)
+      for(let at=14;at<data.length;at+=9)report[types[data[at]]]++
       sections.push(data)
     }
   }else{

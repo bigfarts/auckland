@@ -1,11 +1,12 @@
 import * as T from '../../vendor/three/three.module.js'
+import {displays} from './architecture-displays.js'
 
 // Two planes of shop fittings, sampled at different depths in the parallax
 // room. One small shared atlas keeps the displays out of the geometry budget.
 export function inventories(){
   const canvas=document.createElement('canvas')
   canvas.width=1536
-  canvas.height=960
+  canvas.height=1536
   const c=canvas.getContext('2d')
   let seed=18729
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -221,7 +222,8 @@ export function inventories(){
     for(let y of [36,174])rect(0,y,512,18,'#3d3f40')
     for(let i=0;i<3;i++)rect(i*186+34,22,88,8,'#c8c4a8')
   }
-  for(let i=0;i<20;i++){
+  const speciality=displays({c,rect,disc,fade,pick,random,goods,stock,lamps,plant,cabinet,counter})
+  for(let i=0;i<32;i++){
     const s=i%8,back=i<8
     c.save()
     c.translate((i%4)*384,Math.floor(i/4)*192)
@@ -229,7 +231,8 @@ export function inventories(){
     c.beginPath()
     c.rect(0,0,512,256)
     c.clip()
-    if(i>=18)warehouse(i===19)
+    if(i>=20)speciality(Math.floor((i-20)*.5),!!(i%2))
+    else if(i>=18)warehouse(i===19)
     else if(i>=16)classroom(i===17)
     else if(back){
       fade(0,0,512,256,s===5?'#525354':'#251f1a',s===5?'#b9b5ae':'#886754')
@@ -277,11 +280,17 @@ export function inventories(){
       }
     }else{
       if(s===1||s===7){
+        rect(16,221,106,34,'#37302a')
+        rect(369,233,118,21,'#37302a')
         stock(16,112,106,5,23,s===7?porcelain:goods)
         stock(369,131,118,4,26,s===7?porcelain:goods)
       }else if(s===2||s===3){
         lamps()
-        if(s===2)cabinet(54,127,137,83)
+        if(s===2){
+          fade(54,206,137,46,'#724c2e','#36251d')
+          cabinet(54,127,137,83)
+        }
+        c.translate(0,18)
         for(const x of s===2?[308]:[48,315]){
           rect(x,172,103,5,'#69452c')
           rect(x+46,177,9,57,'#46392e')
@@ -294,9 +303,14 @@ export function inventories(){
           }
         }
       }else if(s===4){
+        for(const x of [61,326]){
+          rect(x-6,247,144,6,'#312a27')
+          for(const v of [x,x+(x===61?121:131)])rect(v,137,2,114,'#423123')
+        }
         clothing(61,116,121)
         clothing(326,111,131)
       }else if(s===6){
+        rect(67,222,393,29,'#392f2b')
         for(const x of [92,123,355,387,418])instruments(x,192)
         speaker(171,151,46,73)
         speaker(241,164,39,60)
@@ -304,7 +318,8 @@ export function inventories(){
         rect(269,153,5,69,'#363031')
         rect(339,153,5,69,'#363031')
       }else{
-        plant(73,219)
+        c.translate(0,25)
+        plant(73,225)
         if(s===5){
           counter(263,149,115,75)
           rect(179,187,8,39,'#464340')

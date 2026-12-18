@@ -3,6 +3,8 @@
 // are inert compressed data. Only the sheet IDs come from the visitor.
 import {fitReservePaths} from './stokes-levels.js'
 import {parcelSheets} from './streetscape-lot-index.js'
+import {addPoles} from './streetscape-supply.js'
+import distribution from './streetscape-distribution.js'
 import {pastureSheets} from './vegetation-maunga-sites.js'
 import {nativeGrid,onSlope,elevations} from './contours.js'
 import {restoreWestTerrace} from './streetscape-west-road.js'
@@ -127,6 +129,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null){
   const plants=raw.subarray(pos+225000,pos+225000+trees)
   if(pos+225000+trees+count!==raw.length||trees%9)throw Error('Incomplete survey sheet')
   const objects=JSON.parse(text.decode(raw.subarray(raw.length-count)))
+  addPoles(objects,distribution[keyOf(i,j)])
   fitReservePaths(objects,i,j)
   if(i===1&&j===-1)restoreAlbertMedian(objects.c)
   if(!i&&!j)restoreWestTerrace(objects.c)

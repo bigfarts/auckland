@@ -1,4 +1,5 @@
 import * as T from '../../vendor/three/three.module.js'
+import {probeOrigin} from '../reflections.js'
 import {reflectedStreet} from '../materials.js'
 import {paneMaterials,glint} from './architecture-panes.js'
 import {finishes} from './architecture-finishes.js'
@@ -8,6 +9,7 @@ import {stadiumMaterials} from './architecture-membrane.js'
 import {sacredMaterials} from './architecture-sacred-material.js'
 import {parkingMaterial} from './architecture-park-material.js'
 import {inventories} from './architecture-interiors.js'
+import {displayCabinets} from './architecture-displays.js'
 import {ferryDial} from './quay-dial.js'
 import {flagMaterial} from './harbour.js'
 
@@ -25,9 +27,14 @@ uniform sampler2D castStone;
 uniform sampler2D clay;
 uniform sampler2D shopStock;
 vec4 fittings(float index,vec2 uv){
-  vec2 tile=vec2(mod(index,4.),4.-floor(index*.25));
-  return texture2D(shopStock,(tile+vec2(fract(uv.x),clamp(uv.y,.009,.991)))*vec2(.25,.2));
+  vec2 tile=vec2(mod(index,4.),7.-floor(index*.25));
+  vec2 cell=vec2(.25,.125);
+  vec2 inset=clamp(fwidth(uv)*.67,vec2(.0039,.0078),vec2(.127));
+  vec2 inside=clamp(vec2(fract(uv.x),uv.y),inset,1.-inset);
+  return textureGrad(shopStock,(tile+inside)*cell,
+    clamp(dFdx(uv),-.142,.142)*cell,clamp(dFdy(uv),-.142,.142)*cell);
 }
+${displayCabinets}
 float roomKey(vec2 key){
   vec3 q=fract(key.xyx*vec3(.1031,.103,.0973));
   q+=dot(q,q.yzx+33.33);
@@ -175,7 +182,7 @@ const interior=`
     vec2 ripple=vec2(panel-.52,row-.5)+axis*.37;
     reflected+=vec3(Uworld*.009*ripple.x+vec3(0.,.008*ripple.y,0.));
     reflected.y+=.13*smoothstep(14.,75.,positionM.y-cameraPosition.y);
-    vec3 environment=min(vec3(4.6),paneReflection(reflected,retail?.00677:curtain?.00454:.00531));
+    vec3 environment=min(vec3(4.6),paneReflection(reflected,retail?.00677:curtain?.00454:.00531,vViewPosition));
     vec3 skyTint=vec3(.34,.504,.713)*smoothstep(.028,.817,reflected.y);
     if(weatherMode<.5)environment=max(environment,skyTint);
     float angle=pow(clamp(1.-facing,0.,1.),4.2);
@@ -218,7 +225,10 @@ const interior=`
       float flank=step(reach.x,min(depth,reach.y));
       float backU=mix(wall.x,sign(wall.x)*(halfWidth+depth-journey),flank);
       float offset=.5+.28*(key-.5);
-      vec2 backUV=vec2(backU*aisle+offset,wall.y+.5);
+      // The back-wall cabinets end at y=207 on the 256-unit artwork.
+      // Map their plinth to the ray's actual back wall / floor junction.
+      float rearV=form>=24.&&form<26.?wall.y+.5:.191+.793*(wall.y+.478);
+      vec2 backUV=vec2(backU*aisle+offset,rearV);
       float nearZ=.742+.674*key;
       vec2 frontUV=vec2((room.x+ray.x*nearZ)*aisle+offset,room.y+.5+ray.y*nearZ);
       float section=floor(backUV.x);
@@ -229,17 +239,34 @@ const interior=`
       if(parts>.56)backUV.x=-backUV.x;
       float frontPart=roomKey(vec2(floor(frontUV.x),salt+23.));
       if(frontPart>.56)frontUV.x=-frontUV.x;
-      float layers=form==24.?16.:18.;
+      float layers=16.+(form-24.)*2.;
       float stock=form>=24.?layers:index;
       if(form==24.&&(flank>.5||key<.134))stock=key>.546?1.:0.;
       vec4 rear=fittings(stock,backUV);
-      vec4 display=fittings(form>=24.?layers+1.:form-8.,frontUV);
+      float frontTile=form>=24.?layers+1.:form-8.;
+      vec4 display=fittings(frontTile,frontUV);
+      if(display.a<.85&&nearZ<journey&&max(aa.x,aa.y)<.043){
+        vec2 slope=ray*vec2(frontPart>.56?-aisle:aisle,1.);
+        vec4 silhouette=cabinetEnd(frontUV,slope,journey-nearZ,form-16.,frontTile,max(aa.x,aa.y));
+        display=mix(display,silhouette,silhouette.a*(1.-display.a));
+      }
       float cover=step(0.,frontUV.y)*step(frontUV.y,1.)*step(nearZ,journey);
-      float show=display.a*cover*(frontPart>.816?.0:1.);
+      float show=display.a*cover*(frontPart>.816&&form<26.?.0:1.);
       float ambient=(.152+.139*key)*(.649+.482*parts)*(1.-.492*flank);
       float shelf=(1.-ceiling)*(1.-floorHit);
+      vec2 tiles=vec2(wall.x*2.23,journey*1.67);
+      vec2 joints=abs(fract(tiles+.5)-.5);
+      float mortar=smoothstep(.006,.021,min(joints.x,joints.y));
+      float polish=smoothstep(.091,.312,abs(wall.x+.31*journey));
+      float counterShade=.42+.58*smoothstep(.11,.693,abs(journey-nearZ));
+      float wallContact=.46+.54*smoothstep(.02,.34,min(halfWidth-abs(wall.x),depth-journey));
+      vec3 floorTile=mix(vec3(.048,.039,.031),vec3(.073,.074,.071),key);
+      float tiling=.837+.163*mix(mortar,.8,smoothstep(.037,.254,max(aa.x,aa.y)));
+      roomLight=mix(roomLight,floorTile*wallContact*counterShade*tiling*(1.-.23*polish),floorHit);
       vec3 fitted=mix(roomLight,rear.rgb*ambient,shelf);
-      fitted=mix(fitted,display.rgb*(.286+.105*key),show);
+      float plinth=.539+.461*smoothstep(.017,.194,frontUV.y);
+      fitted=mix(fitted,display.rgb*(.286+.105*key)*plinth,show);
+      if(form>=26.)fitted*=mix(vec3(.91,.931,1.064),vec3(1.131,.966,.862),key);
       fitted+=lamp*ceiling*.126*palette;
       // Some offices have a part-drawn fabric roller blind.
       if((form==16.||form==21.||form==24.)&&tenant<.386){
@@ -337,7 +364,7 @@ export function architectureMaterials(mat){
   const glass=mat.urbanGlass=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   glass.customProgramCacheKey=()=> 'Auckland bays and shopfronts'
   glass.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,{reflectedStreet,shopStock,castStone:{value:mat.plaster.map},clay:{value:mat.brick.map}})
+    Object.assign(s.uniforms,{reflectedStreet,probeOrigin,shopStock,castStone:{value:mat.plaster.map},clay:{value:mat.brick.map}})
     s.vertexShader='varying vec4 elevation;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+decode)
     s.fragmentShader=windows+occupied+glint+s.fragmentShader
       .replace('#include <color_fragment>',exterior)

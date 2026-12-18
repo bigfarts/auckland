@@ -1,6 +1,6 @@
 import {apronHalf,apronHeight} from './airport-access.js'
 import {trim} from './airport-trim.js'
-import {white,silver,steel,zinc,ink,navy} from './airport-frame.js'
+import {white,silver,steel,zinc,ink} from './airport-frame.js'
 
 const night=0x171b22,carbon=0x3e4548,sill=0x6d777a,yellow=0xffcb28
 const ivory=0xd5d2c8,aluminium=0xb8bbba
@@ -94,7 +94,7 @@ function doorway(f,b){
     planeSymbol(f,b,c+width*.5-.479,h,-.623,inbound?-.342:.369,.611,fg)
   }
   b.box(c-2.711,y+2.211,-.179,.475,.784,.041,white)
-  b.label(c-2.711,y+2.338,-.209,.417,.354,String(door),ink,white)
+  b.label(c-2.711,y+2.338,-.209,.417,.354,String(door),ink,white,-1,'shop')
   if(full)for(let j=0;j<4;j++)b.box(c-2.711,y+2.072-j*.051,-.202,.312,.016,.013,j===0?0xba563b:steel)
   b.board(c,y+3.224,.432,3.961,.61,'Exit   '+door,white,night,1)
 }

@@ -1,4 +1,4 @@
-import {accessDetail,subwayJunction} from './station-access-detail.js'
+import {accessDetail,subwayJunction,accessBridge} from './station-access-detail.js'
 import {nearConnections,tread} from './station-routes.js'
 import {stationInterior} from './station-chambers.js'
 import {undergroundRooms} from './station-city-access.js'
@@ -110,7 +110,8 @@ function accessSegment(b,q,l,r){
     }
   }else{
     const uv=[a/2.4,0,a/2.4,w/2.4,c/2.4,w/2.4,c/2.4,0]
-    b.face(q.wood?'stationTimber':q.indoor?'paint':'pierFace',q.wood?0x967e62:q.indoor?0x8e8680:tile,[a,y+.005,-half],[a,y+.005,half],
+    const blue=q.s.name==='Glen Innes'&&q.subway
+    b.face(q.wood?'stationTimber':q.indoor?'paint':'pierFace',q.wood?0x967e62:blue?0x29789b:q.indoor?0x8e8680:tile,[a,y+.005,-half],[a,y+.005,half],
       [c,h+.005,half],[c,h+.005,-half],uv)
     if(!b.level&&!q.count){
       for(let j=Math.ceil(a/1.234);j*1.234<c;j++){
@@ -123,8 +124,11 @@ function accessSegment(b,q,l,r){
   // out of the crossing passage where the shell is already trimmed.
   const start=q.recess&&q.join&1?Math.max(a,q.trim??q.half):a
   const base=y+(start-a)*slope
-  if(c>start&&q.rails&1)guard(b,start,c,base,h,-half,q.glass,escalator)
-  if(c>start&&q.rails&2)guard(b,start,c,base,h,half,q.glass,escalator)
+  if(q.accessBridge)accessBridge(b,q,a,c,y,h)
+  else{
+    if(c>start&&q.rails&1)guard(b,start,c,base,h,-half,q.glass,escalator)
+    if(c>start&&q.rails&2)guard(b,start,c,base,h,half,q.glass,escalator)
+  }
   if(escalator===2)guard(b,a,c,y,h,0,true,escalator)
   if(q.wood||q.panel||q.tactile)accessDetail(b,q,a,c,y,h)
   if(q.covered)coveredSpan(b,q,a,c,y,h)
@@ -169,7 +173,7 @@ function passageFinish(b,q,a,c,y,h){
       const low=Math.max(a,cut),f=y+(low-a)*q.rise/q.span
       const cap=q.y+q.rise+.46
       b.face('pierFace',0xc9c4b8,[low,f-.288,v],[c,h-.288,v],[c,cap,v],[low,cap,v])
-      b.box((low+c)*.5,cap,v,c-low,.126,.316,0xa4a29a,'pierFace')
+      b.box((low+c)*.5,cap,v,c-low,.126,.662,0xa4a29a,'pierFace')
       if(cover>a)b.box(cover,cap-1.052,v,.376,2.109,.378,steel,'metal')
     }
   }

@@ -4,6 +4,8 @@ import {nearbyPlatforms,localPoint} from './station-index.js'
 // train shoes with the actual deck. A contact drop starts in advance of
 // the bridge. The messenger can collapse farther than the contact.
 const lowSpans={
+  'Te Mahia':[[-86.408,-82.146,-24.2,18.7,22.941]],
+  'Takaanini':[[80.444,84.797,-15.562,16.992,22.24]],
   'Kingsland':[[10.919,24.775,-2.42,15.869,52.146]],
   'Grafton':[[38.311,56.416,-7.396,9.67,70.873]],
   'Mt Albert':[[-73.666,-65.571,-17.554,4.079,51.144],[-124.512,-72.864,-1.012,6.022,50.716]],
@@ -16,7 +18,7 @@ const lowSpans={
   Homai:[[130,150,-21,11,35.772]],
   Newmarket:[[66.4,90,-19,8,58.355],[159,194,-30,30,57.914]],
   Puhinui:[[-95,-66,-22,22,26.597]],
-  'Glen Innes':[[34.92,38.41,-15,2,28.169]],
+  'Glen Innes':[[34.92,38.41,-15,2,27.837]],
   Meadowbank:[[26.24,29.415,.473,12.532,13.948]],
   Orakei:[[109.311,112.434,-14,2.736,10.649]],
   Papatoetoe:[[95.412,112.437,-9.36,16.11,24.53]]

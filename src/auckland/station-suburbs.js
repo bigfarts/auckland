@@ -1,3 +1,4 @@
+import {flights,steelDeck,accessLevels} from './station-crossings.js'
 import {interchange} from './station-transfer.js'
 
 // Recessed ramps start inside the island. Keep a single set of straight
@@ -36,7 +37,8 @@ function morningside(connect){
     {glass:false,exit:1,tactile:true})
 }
 function glenInnes(connect){
-  const {end,walk,tube,slot,steps,floor,hub}=subway(connect,'Glen Innes')
+  const site=subway(connect,'Glen Innes')
+  const {end,walk,tube,slot,floor,hub}=site
   const {l,a,y}=slot
   hub(-89.514,-2.227,3.063,{r:true,a:true,b:true})
   tube([l+.02,a,y],[-89.514,-2.227,y],2.69,{join:2})
@@ -45,16 +47,17 @@ function glenInnes(connect){
   tube([-89.514,-2.227,y],[-97.014,40.419,20.156],2.816,
     {join:1,surface:true,cut:.376,exit:1})
 
-  // July 2026 replacement for the two former pedestrian crossings.
-  const h=28.553
-  steps(end(13.942,-.73),[35.263,-1.061,h],2.734,{panel:true})
-  floor(35.181,38.612,-2.983,.567,h,{l:true,a:true})
-  walk([36.726,-2.897,h],[36.446,-13.955,h],2.993,{panel:true})
-  floor(34.594,38.452,-17.283,-13.888,h,{b:true,r:[[-16.327,-13.897]]})
-  steps([38.354,-15.057,h],[46.913,-15.117,24.644],2.161,{panel:true})
+  // 2026 replacement for the two former pedestrian crossings.
+  const h=accessLevels['Glen Innes']
+  flights(site,end(13.942,-.73),[35.263,-1.061,h],2.734)
+  floor(35.181,37.101,-2.983,.567,h,{l:true,a:true,r:true})
+  steelDeck(site,[36.726,-2.897,h],[36.446,-13.955,h],2.993)
+  floor(35.333,38.452,-17.283,-13.888,h,{b:true,l:true,r:[[-16.327,-13.897]]})
+  flights(site,[38.354,-15.057,h],[46.913,-15.117,24.644],2.161,2)
   floor(46.854,49.387,-18.816,-13.872,24.644,{l:true})
-  steps([46.942,-17.553,24.644],[38.642,-17.389,20.792],2.152,{panel:true})
-  walk([38.631,-17.392,20.792],[38.559,-22.438,20.119],2.618,{exit:1,rails:0})
+  flights(site,[46.942,-17.553,24.644],[38.642,-17.389,20.792],2.152,2)
+  floor(35.977,38.728,-18.624,-16.322,20.792,{r:true,a:true})
+  walk([37.349,-18.561,20.792],[38.559,-22.438,20.119],2.618,{exit:1,rails:0})
 }
 function meadowbank(connect){
   const {end,walk,floor}=interchange(connect,'Meadowbank')

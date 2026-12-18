@@ -390,7 +390,7 @@ export function excavate(b,m,mask,res,heights,n,step,splitHeight=null){
   const opened=new Set()
   const fog=1/scale
   let count=0
-  const triangle=(p,q,r,entry,exit)=>{
+  const triangle=(p,q,r,entry,exit,clearance)=>{
     const x0=p[0],z0=p[2],dx=q[0]-x0,dz=q[2]-z0,ex=r[0]-x0,ez=r[2]-z0
     const det=dx*ez-ex*dz
     if(Math.abs(det)<.001)return
@@ -408,7 +408,7 @@ export function excavate(b,m,mask,res,heights,n,step,splitHeight=null){
         const sample=(j*res+i)*4
         const y=p[1]+u*(q[1]-p[1])+v*(r[1]-p[1])
         const h=(splitHeight||value)(x,z)-y
-        if(h<-.195||h>5.612)continue
+        if(h<-.195||h>clearance)continue
         // Keep a continuous roadbed beneath shallow margins and caps.
         // Painting only the lower asphalt band there prevents a raised
         // footpath cutting through the lane and a slit beside its edge.
@@ -433,9 +433,14 @@ export function excavate(b,m,mask,res,heights,n,step,splitHeight=null){
       if(Math.min(a.lift,c.lift)>3.92)continue
       if(Math.max(a.lift,c.lift)< -11.6)continue
       const l=side(a,-a.right-.023),r=side(c,c.left+.023)
-      const {entry,exit}=seg.route
-      triangle(l,side(c,-c.right-.023),r,entry,exit)
-      triangle(l,r,side(a,a.left+.023),entry,exit)
+      const {entry,exit,openAtStart,openAtEnd,length}=seg.route
+      // The unroofed cut beyond a portal can still have near-vertical
+      // banks high enough to be confused with a tunnel roof. Only the
+      // surveyed covered section needs to preserve the soil above it.
+      const open=openAtStart&&a.len<17||openAtEnd&&length-c.len<17
+      const clearance=open?8.36:5.612
+      triangle(l,side(c,-c.right-.023),r,entry,exit,clearance)
+      triangle(l,r,side(a,a.left+.023),entry,exit,clearance)
     }
   }
   return count

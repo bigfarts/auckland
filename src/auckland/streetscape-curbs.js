@@ -393,7 +393,10 @@ export function createKerbs(b,kerbs,mask,res,items,paths,cuts,height,inlets){
           // a whole shoulder exposed a slit below the raised footpath.
           // Skip only the deck itself and the paved transfer polygons
           // which continue through an older mapped kerb line.
-          if(m.obscures(mx,mz,b.ground(mx,mz),0,.035))continue
+          // Apply the full excavation clearance to kerbs too. Otherwise
+          // an old surface kerb follows the steep interpolated terrain
+          // from a portal roof down through the open traffic lane.
+          if(m.obscures(mx,mz,b.ground(mx,mz),0,.035,null,5.79))continue
           const scale=res/(b.size+4)
           const ix=Math.floor((mx+nx*.143-b.ox+2)*scale)
           const iz=Math.floor((mz+nz*.143-b.oz+2)*scale)

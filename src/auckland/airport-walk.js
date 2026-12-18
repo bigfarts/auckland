@@ -69,8 +69,8 @@ export function airportBlocked(x,z,r=.25){
   const {b,t,d}=hit
   const half=b.length*.5
   if(d>=-.14-r&&d<=.091+r&&(!b.door||Math.abs(t-half)>2.154-r))return true
-  if(d<b.depth-.434+r&&d>=-r){
-    if(d>b.depth-.424-r)return true
+  if(d<b.depth+r&&d>=-r){
+    if(d>b.depth-.73-r)return true
     if(b.i===0&&t<r+.051||b.i===(b.name==='Domestic'?domBays:intBays).length-1&&t>b.length-.051-r)return true
   }
   return false

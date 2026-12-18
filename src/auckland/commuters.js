@@ -1,5 +1,6 @@
 import * as T from '../../vendor/three/three.module.js'
 import chassis from './chassis.json' with {type:'json'}
+import {probeOrigin,localReflection} from '../reflections.js'
 import {asset,reflectedStreet,sunDir} from '../materials.js'
 import {regionalSun} from './daylight.js'
 import {noise,hash} from './world.js'
@@ -59,6 +60,7 @@ ${vehicleOptic}
 uniform sampler2D headlights;
 uniform sampler2D numbers;
 uniform samplerCube reflectedStreet;
+${localReflection}
 varying vec4 vMetal;
 varying vec3 vMotion;
 `
@@ -108,13 +110,11 @@ const shine=`
     vec3 eye=normalize(vViewPosition);
     float fresnel=pow(clamp(1.-abs(dot(normal,eye)),0.,1.),4.);
     vec3 vector=transformNormalByInverseViewMatrix(reflect(-eye,normal),viewMatrix);
-    #if defined(STREET_ENVIRONMENTS) && defined(USE_ENVMAP)
-      vec3 environment=min(vec3(4.3),streetSpecular(vector,0.).rgb);
-    #elif defined(USE_ENVMAP)
-      vec3 environment=min(vec3(4.3),textureLod(envMap,vector,0.).rgb);
-    #else
-      vec3 environment=min(vec3(4.3),textureCube(reflectedStreet,vector).rgb);
-    #endif
+    // The scene environment is a filtered PMREM. Glossy reflections
+    // need the original directional street radiance and surface depth.
+    float footprint=glass?.47:kind==16.?.6:mix(1.89,.83,paint);
+    vec3 horizonRay=streetRay(vector,vViewPosition,footprint);
+    vec3 environment=min(vec3(5.2),textureLod(reflectedStreet,horizonRay,footprint).rgb);
     float strength=glass?.111+.407*fresnel:(.071+.329*fresnel)*paint+.091*chrome;
     if(kind==16.)outgoingLight=outgoingLight*.06+environment*.723;
     else outgoingLight+=environment*strength;
@@ -160,7 +160,7 @@ function coating(mat,m,number,windowPane=false){
   paint.customProgramCacheKey=()=> 'Auckland vehicle finishes '+windowPane
   paint.onBeforeCompile=s=>{
     if(windowPane)s.defines={...s.defines,TRANSMITTING_WINDOWS:1}
-    Object.assign(s.uniforms,{numbers:{value:number},axles:{value:dims},reflectedStreet,
+    Object.assign(s.uniforms,{numbers:{value:number},axles:{value:dims},reflectedStreet,probeOrigin,
       headlights:{value:headlights}})
     s.vertexShader=wheels+s.vertexShader
       .replace('#include <defaultnormal_vertex>',`

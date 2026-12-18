@@ -8,8 +8,14 @@ import assert from 'node:assert/strict'
 
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.json':'application/json',
   '.wasm':'application/wasm','.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.mp3':'audio/mpeg'}
+let failures=0
 const serve=createServer(async(req,res)=>{
   const path=new URL(req.url,'http://localhost').pathname
+  if(process.env.RECOVERY&&path==='/auckland/src/auckland/rain-sound.js'&&failures++===0){
+    res.writeHead(503)
+    res.end()
+    return
+  }
   const name=path==='/auckland/'?'index.html':path.slice('/auckland/'.length)
   try{
     if(!path.startsWith('/auckland/')||!(/^(?:(?:src|public|vendor|Auckland-data)\/[\w/.-]+|index\.html)$/.test(name))||name.includes('..'))throw Error()
@@ -28,6 +34,7 @@ try{
   page.setDefaultTimeout(100000)
   page.on('pageerror',e=>{console.log('JS',e.message.slice(0,410));errors.push(e.message.slice(0,210))})
   page.on('console',m=>{
+    if(process.env.RECOVERY&&failures===1&&m.text().includes('503'))return
     if(m.type()==='error'&&errors.length<6){console.log('GL',m.text().slice(-510));errors.push(m.text().slice(-260))}
     else if(m.type()==='warning'&&/unavailable|failed|Failed/.test(m.text()))console.log(m.text().slice(0,142))
   })
@@ -46,6 +53,7 @@ try{
   await page.waitForFunction(()=>view.info.sample>=view.samples)
   console.log('First view',Date.now()-begin,'ms',n,'requests',data,'sheets',await page.locator('#street').textContent())
   if(process.env.OUT)await page.screenshot({path:process.env.OUT+'Arrival.jpg',quality:95})
+  if(process.env.RECOVERY)assert.equal(failures,2)
   assert.equal(await page.locator('#openMini').isVisible(),true)
   assert.equal(await page.locator('#find').isVisible(),false)
   await page.keyboard.press('n')

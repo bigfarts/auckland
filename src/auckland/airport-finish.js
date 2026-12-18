@@ -14,17 +14,20 @@ export const deck={
 // Slab axes are independent of the clearway and of the paint drawing
 // code. Additional paved sites can use their own civil survey frame.
 export const deckLayouts=[
-  {origin,rect:[-1960,-210,1850,1000],joint:[5.272,5.81]}
+  {origin,rect:[-1960,-210,1850,1000],joint:[5.272,5.81]},
+  // Bledisloe to Fergusson. The quays already have separate slab axes
+  // for the north, west and inner aprons. Only opt into paint here.
+  {origin:[2680,-1410,0],rect:[-783,-450,798,471]}
 ]
 const gl=v=>v.toFixed(8)
-const layout=deckLayouts.map(({origin:[x,z,t],rect:[u,v,r,f],joint:[a,b]})=>`{
+const layout=deckLayouts.map(({origin:[x,z,t],rect:[u,v,r,f],joint})=>`{
   vec2 axis=vec2(${gl(Math.cos(t))},${gl(Math.sin(t))});
   vec2 delta=p-vec2(${gl(x)},${gl(z)});
   if(dot(delta,delta)<${gl(Math.max(u*u,r*r)+Math.max(v*v,f*f)+4)}){
     vec2 q=mat2(axis.x,-axis.y,axis.y,axis.x)*delta;
     if(q.x>${gl(u)}&&q.x<${gl(r)}&&q.y>${gl(v)}&&q.y<${gl(f)}){
-      basis=axis;
-      pitch=vec2(${gl(a)},${gl(b)});
+      ${joint?`basis=axis;
+      pitch=vec2(${gl(joint[0])},${gl(joint[1])});`:''}
       return true;
     }
   }

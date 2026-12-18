@@ -45,13 +45,14 @@ export function streetWires(b,a,c,profile){
   const steps=clamp(Math.ceil(span/5.49),5,15)
   function strand(offset,row){
     const start=pin(a,offset,row),end=pin(c,offset*reverse,row)
-    const radius=row===2?.021:.0134
+    const radius=row===2?.0147:row?.0103:.0084
+    const wire=row===2?0x282925:row?0x343431:0x4a4b46
     let p=start
     for(let i=1;i<=steps;i++){
       const t=i/steps
       const q=[mix(start[0],end[0],t),mix(start[1],end[1],t)-sag*4*t*(1-t)*(row===2?1.296:1),
         mix(start[2],end[2],t)]
-      if(b.covers((p[0]+q[0])*.5,(p[2]+q[2])*.5))b.pipe(p,q,radius,0x292829,'paint',radius,b.level?3:4,false)
+      if(b.covers((p[0]+q[0])*.5,(p[2]+q[2])*.5))b.pipe(p,q,radius,wire,'paint',radius,b.level?3:4,false)
       p=q
     }
   }

@@ -1,3 +1,4 @@
+import {lowerApproach} from './station-approach.js'
 import {stationSetbacks} from './station-setbacks.js'
 import {stationLifts} from './station-lifts.js'
 import {stationStrips} from './station-data.js'
@@ -106,6 +107,7 @@ export function stationRail(x,z,y){
   for(const s of nearbyPlatforms(x,z)){
     if(!s.enclosed&&!s.trench)continue
     const [u,v]=localPoint(s,x,z)
+    if(s.name==='Maungawhau'&&s.order===0&&y>60.36&&y<64.16&&lowerApproach(u,v))return s
     if(u<s.left-30||u>s.right+30)continue
     const p=section(s,u)
     if(v<p.a-5||v>p.b+5)continue
@@ -132,6 +134,7 @@ export function stationEdge(x,z,margin=.162){
   for(const s of nearbyPlatforms(x,z)){
     if(s.enclosed)continue
     const [u,v]=localPoint(s,x,z)
+    if(s.name==='Maungawhau'&&s.order===0&&lowerApproach(u,v,margin))return true
     if(u<s.left-.11-margin||u>s.right+.11+margin)continue
     const p=section(s,u)
     if(v>=p.a-margin&&v<=p.b+margin)return true

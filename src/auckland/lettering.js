@@ -255,7 +255,7 @@ export function lettering(group,mat,labels,level){
   const v=[],n=[],uv=[],indices=[],lights=[]
   for(const {label,copies,x:ox,y:oy,dx,dy} of board){
     const [s,,,,,,,col,bg,kind]=label
-    const flux=kind==='station'?Array.isArray(s)&&s[3]?255:189:signLight(s,kind)
+    const flux=kind==='backlit'?255:kind==='station'?Array.isArray(s)&&s[3]?255:189:signLight(s,kind)
     ctx.save()
     ctx.translate(ox,oy)
     draw(ctx,s,dx,dy,col,bg,kind)

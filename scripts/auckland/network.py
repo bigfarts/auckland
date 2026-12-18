@@ -16,7 +16,7 @@ def dense_cells(root):
         if 0<=i<a.shape[1] and 0<=j<a.shape[0]:a[j,i]+=1
     return cv2.boxFilter(a,-1,(7,7),normalize=False)
 
-def make_network(root):
+def make_network(root, archive=None):
     a=dense_cells(root)
     tags={};footways=[];segments=[];roadinfo=[]
     stats=Counter()
@@ -70,8 +70,19 @@ def make_network(root):
         proposed=min(est+1.63,max(lower,proposed))
         tags[fid][0]=round((est*.16+proposed*.84)*200)
     reconcile(root,tags)
+    # The fitted archive is checked against all way IDs, flags and original
+    # widths before applying the measured kerb-to-kerb cross sections.
+    if archive is not None:
+        from roadwidth import apply as apply_widths
+        print('measured road widths',apply_widths(tags,archive))
     data=np.array([[k,*v] for k,v in tags.items()],np.uint32)
     np.save(root/'widths.npy',data)
     print('road types',stats)
 
-if __name__=='__main__':make_network(Path(sys.argv[1]))
+if __name__=='__main__':
+    import argparse
+    cli = argparse.ArgumentParser()
+    cli.add_argument('root', type=Path)
+    cli.add_argument('--widths', type=Path, help='Use a fitted roadwidth.py archive')
+    args = cli.parse_args()
+    make_network(args.root, args.widths)

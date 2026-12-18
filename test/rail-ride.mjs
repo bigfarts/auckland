@@ -81,6 +81,14 @@ try{
   else await button.click()
   await message('Get off')
   assert.equal(await title(),'New Lynn Station')
+  const diagram=await page.evaluate(()=>{
+    const map=region.trains.fleet.labels.network.image
+    const c=map.getContext('2d')
+    const rgb=(x,y)=>[...c.getImageData(x,y,1,1).data].slice(0,3)
+    return [map.width,map.height,rgb(176,489),rgb(1711,515),rgb(3833,489),rgb(271,139)]
+  })
+  assert.deepEqual(diagram,[4096,816,[151,201,61],[0,174,239],[213,41,35],[249,249,245]],
+    'The overhead diagram shows East West, Onehunga West and South City on clean white stock')
   assert.equal(await page.evaluate(()=>region.trains.mode),moving?'on':'still')
   await key('Escape')
   assert.equal(await page.evaluate(()=>region.trains.aboard.trip.id),956)

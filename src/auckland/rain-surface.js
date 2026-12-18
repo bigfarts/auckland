@@ -3,6 +3,7 @@ import {FullScreenQuad} from '../../vendor/three/Pass.js'
 import {wetGeometry,rainSites} from './rain-common.js'
 import {rainCoverGLSL} from './rain-cover.js'
 import {nearPolishedStation} from './station-reflect.js'
+import {nearAirportFloor} from './airport-reflect.js'
 
 // Position p has positive view depth. Convert it to world coordinates
 // before measuring slopes, water cover or ripple scales.
@@ -163,9 +164,8 @@ vec4 rainRay(vec3 eye,vec3 dir,float rough,float jitter,float incidence,bool sky
   return vec4((hit.rgb*hit.a+farColour*farConfidence)/(hit.a+farConfidence),
               hit.a+farConfidence);
 }
-// The sealed stone of a station platform has a broad specular lobe.
-// Use only reflections actually visible in the hall. Neither the open
-// sky nor the outdoor street probe belongs in an underground chamber.
+// The sealed stone of a platform or passenger hall has a broad specular
+// lobe. Use only reflections actually visible inside the building.
 vec3 stoneSurface(vec3 incoming,vec3 p,float jitter){
   float reach=length(p);
   if(reach>48.||reach<.08)return incoming;
@@ -300,9 +300,9 @@ export function rainCache(view,quality){
   function capture(film){
     if(film)return
     const {x,y,z}=view.camera.position
-    const station=!!view.region&&nearPolishedStation(x,y,z)
-    uniforms.stationGloss.value=station
-    if(!station&&(weather.weatherMode.value<.5||weather.wetness.value<=.001))return
+    const polished=!!view.region&&(nearPolishedStation(x,y,z)||nearAirportFloor(x,y,z,view.region.toRegion))
+    uniforms.stationGloss.value=polished
+    if(!polished&&(weather.weatherMode.value<.5||weather.wetness.value<=.001))return
     const old=renderer.getRenderTarget()
     if(!old)return
     const source=view.scene.environment

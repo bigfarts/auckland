@@ -14,6 +14,9 @@ function progress(n,text){
   document.getElementById('percentage').textContent=Math.round(n)+'%'
   if(text)document.getElementById('status').textContent=text
 }
+function interrupted(message,retry){
+  window.dispatchEvent(new CustomEvent('walk-load-failure',{detail:{message,retry}}))
+}
 async function main(){
   mark('init')
   const survey=openSurvey(opts)
@@ -23,7 +26,7 @@ async function main(){
     commuterData(),survey
   ])
   if(!archive){
-    progress(0,location.protocol==='file:'?'Keep the Auckland-data folder beside Auckland.html, then reload.':'Unable to reach the survey. Check your connection and reload.')
+    interrupted(location.protocol==='file:'?'Keep the Auckland-data folder beside Auckland.html.':'Unable to reach the survey. Check your connection.',true)
     return
   }
   mark('assets')
@@ -48,5 +51,6 @@ async function main(){
 }
 main().catch(error=>{
   console.error(error)
-  progress(0,'Unable to load the walk. Please use a browser with WebGL 2 enabled and refresh.')
+  const webgl=/WebGL|context lost/i.test(String(error))
+  interrupted(webgl?'This walk needs a browser with WebGL 2 enabled.':'The walk could not start. Check your connection.',!webgl)
 })

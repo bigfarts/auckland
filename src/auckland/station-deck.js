@@ -43,7 +43,8 @@ function fascia(b,s,p,q,side){
       [a,0,c,0,c,depth,a,depth],[lo,lo,hi,hi])
   }
   // The outer fascia stops at the roof of the Wilcott Street subway.
-  const crossing=s.name==='Mt Albert'&&p.u<77.71&&q.u>73.25
+  const crossing=s.name==='Mt Albert'&&p.u<77.71&&q.u>73.25||
+    s.name==='Glen Innes'&&p.u< -86.42||s.name==='Morningside'&&p.u< -70.2
   const below=s.enclosed||s.trench||crossing?-1.22:-2.81
   const inset=boarding?.151:0
   lip(inset,below,inset,-.19,slate,'pierFace',.21,.596)

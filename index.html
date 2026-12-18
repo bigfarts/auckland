@@ -19,6 +19,7 @@
       <div class="title">Auckland</div>
       <div id="track"><div></div></div>
       <div class="departure"><small id="status">Loading Auckland…</small><small id="percentage" aria-hidden="true">0%</small></div>
+      <button id="reload" hidden>Try again</button>
     </div>
     <noscript>This walk needs JavaScript and WebGL 2 enabled.</noscript>
   </div>
@@ -249,6 +250,38 @@
     </details>
     </section>
   </dialog>
+  <script>
+    // Failed native module requests stay failed until a new document loads.
+    // Retry once per tab and keep the same address, camera and weather.
+    (()=>{
+      const button=document.getElementById('reload')
+      const status=document.getElementById('status')
+      const key='auckland.walk.lastRetry'
+      button.onclick=()=>location.reload()
+      function recover(message,retry=true){
+        if(!button.isConnected||!button.hidden)return
+        document.getElementById('percentage').hidden=true
+        if(retry&&location.protocol!=='file:'){
+          try{
+            const previous=Number(sessionStorage.getItem(key))
+            if(Date.now()-previous>60000){
+              sessionStorage.setItem(key,String(Date.now()))
+              status.textContent='Connection interrupted. Retrying…'
+              setTimeout(()=>location.reload(),1100)
+              return
+            }
+          }catch{}
+        }
+        status.textContent=message
+        button.hidden=false
+      }
+      window.addEventListener('error',event=>{
+        if(event.target?.matches?.('script[type="module"][src]'))
+          recover('The viewer could not finish loading. Check your connection.')
+      },true)
+      window.addEventListener('walk-load-failure',({detail})=>recover(detail.message,detail.retry))
+    })()
+  </script>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>

@@ -26,6 +26,12 @@ export class Freeways{
     for(const [id,k,lanes,flags,speed,name,first,count,a,b,c,d,ref,dest,to,next=[],signs=[]] of list){
       const route={id,k,lanes,flags,speed,name,first,count,ref,dest,to,next,signs}
       route.length=v.getFloat32(this.start+36*(first+count-1)+32,true)
+      // The survey repeats the last covered station as the first open
+      // station of the next way. Keep both sides of each portal distinct
+      // from the through tunnel and from an upper, crossing carriageway.
+      const roof=i=>v.getUint8(this.start+36*(first+i)+31)
+      if(count>1&&roof(0)&&!roof(1))route.openAtStart=true
+      if(count>1&&roof(count-1)&&!roof(count-2))route.openAtEnd=true
       this.routes.set(id,route)
       this.ids.add(id)
       for(let i=Math.floor((a-27)/sector);i<=Math.floor((c+27)/sector);i++)
@@ -221,7 +227,7 @@ export class Freeways{
     }
     return join?junctionBed(join,x,z,h,surface,weight):surface
   }
-  obscures(x,z,y,h=0,margin=.6,exclude=null){
+  obscures(x,z,y,h=0,margin=.6,exclude=null,depth=1.36){
     const list=this.near(x,z)
     if(!list)return false
     for(const {a,b,d,tx,tz,route,street} of list){
@@ -231,7 +237,7 @@ export class Freeways{
       const t=clamp(along/d,0,1),off=u*tz-v*tx
       if(Math.abs(off)>(off<0?mix(a.right,b.right,t):mix(a.left,b.left,t))+margin)continue
       const gap=mix(a.y,b.y,t)+off*mix(a.bank,b.bank,t)-y
-      if(gap> -1.36&&gap<h+2.05)return true
+      if(gap> -depth&&gap<h+2.05)return true
     }
     return false
   }

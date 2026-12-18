@@ -195,8 +195,8 @@ def consensus(fit, data, block, width, offset, reliability, mapped, n):
     repeated = min(1.,max(0.,(support.sum()-2)/3)) * min(1.,max(0.,(.36-scatter)/.18))
     quality = 1. - (1.-float(reliability @ weight)) * (1.-.38*repeated)
     coverage = fit.used / fit.clear
-    fit.confidence = (quality * (.70 + .30*fit.agreement) * (.62 + .38*coverage)
-                      * min(1., .61 + fit.used/44))
+    fit.confidence = min(1., float(quality * (.70 + .30*fit.agreement) * (.62 + .38*coverage)
+                                   * min(1., .61 + fit.used/44)))
     change = fit.measured - fit.prior*.01
     if fit.used < 12 or fit.clear < (j-i)*.36:
         fit.reason = 'sparse'

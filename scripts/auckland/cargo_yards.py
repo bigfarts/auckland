@@ -10,6 +10,9 @@ import numpy as np
 
 grid=json.loads((Path(__file__).resolve().parents[2]/'src/auckland/quay-yard-grid.json').read_bytes())
 ACROSS,FORTY,COLD,HIGH=1,2,4,8
+# OSM rack widths. Leads use the distance to the face of the rack,
+# including a small allowance for connection hardware.
+width={-1050249814:1.14,-1050249813:1.49,-952188656:2.84,-952188657:3.04,-952188659:2.33}
 
 
 def yard_strip(root,main):
@@ -74,7 +77,10 @@ def reefers(img,survey,paint):
                     continue
                 colour=paint(np.percentile(rgb,83,axis=0))
                 kind=COLD|(FORTY|HIGH if full else 0)
-                yield stack(survey,u,w,angle,kind,colour,2 if full else 1)
+                box=stack(survey,u,w,angle,kind,colour,2 if full else 1)
+                if full and box is not None:
+                    box.append(round((abs(v)-6.096-width[fid]*.5+.025)*100))
+                yield box
 
 
 def west(img,survey,paint):

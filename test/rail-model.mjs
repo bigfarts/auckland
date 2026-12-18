@@ -68,6 +68,26 @@ const lighting=new RailLighting(null,0)
 assert.equal(records.size,trainModels.length)
 for(const name of trainModels){
   const g=railModel(name,0).opaque
+  if(name==='cab'||name==='trailer'){
+    // Four inclined network diagrams per AM carriage. Every image faces
+    // the aisle, with the western end to the left from either doorway.
+    const {position:p,normal:n,uv}=g.attributes
+    const maps=new Map()
+    for(let i=0;i<uv.count;i++){
+      const u=uv.getX(i)-2,v=uv.getY(i)
+      if(u<0)continue
+      const side=Math.sign(p.getX(i))
+      const centre=p.getZ(i)-side*(u-.5)*1.524
+      const key=side+' '+centre.toFixed(3)
+      if(!maps.has(key))maps.set(key,new Set())
+      maps.get(key).add(u+v*2)
+      assert.ok(n.getX(i)*side<-.8&&n.getY(i)<0,'The map faces the reader')
+      assert.ok(Math.abs(p.getX(i))<1.2&&Math.abs(p.getX(i))>1)
+      near(p.getY(i),2.803+.292*(.965-.92*v))
+    }
+    assert.equal(maps.size,4)
+    for(const corners of maps.values())assert.deepEqual(corners,new Set([0,1,2,3]))
+  }
   lighting.register(name,0,g)
   assert.ok(applyTransfer(name,g,records),'Rebake local rail lighting for '+name)
   const light=g.attributes.railLight

@@ -10,7 +10,7 @@ import {motorwayLamp} from './streetscape-motorway-edge.js'
 import {columnSite,infillSite} from './streetscape-columns.js'
 import {sealDistance} from './road-footprint.js'
 import {overhead} from './streetscape-supply.js'
-import {sockets,railOffset,streetSpan,streetWires} from './streetscape-conductors.js'
+import {sockets,railOffset,clampHeight,streetSpan,streetWires} from './streetscape-conductors.js'
 
 const steel=0x868e8e,band=0x555e5f,wire=0x292829,iron=0x444a48,wood=0x82786a
 const beamCol=[0xb5b1a6,0xa7a79e,0x99978d,0xb8b7af]
@@ -229,7 +229,7 @@ function towerFoundation(b,s){
   }
 }
 
-function utilityPost(b,s,light){
+export function utilityPost(b,s,light){
   const {x,y,z,nx,nz,h,road}=s
   const col=beamCol[hash(x,z,113)%beamCol.length]
   const count=b.level===0?8:5
@@ -239,14 +239,26 @@ function utilityPost(b,s,light){
     b.pipe([0,foot,0],[0,h,0],.155,col,pole,.09,count,b.level<2)
     const arm=h-.222
     b.box(0,arm,0,2.394,.125,.098,wood)
+    if(s.secondary)b.box(0,arm-railOffset,0,2.421,.115,.114,0x766f60)
     b.hit(0,0,.302,.302)
     if(b.level===2)return
-    for(const a of [-1.07,-.391,.391,1.07]){
-      b.pipe([a,arm+.057,0],[a,arm+.241,0],.044,iron,'metal',.038,5,false)
-      if(!b.level)for(let i=0;i<3;i++)b.pipe([a,arm+.108+i*.044,0],[a,arm+.131+i*.044,0],
-        .067,0x545348,'paint',.059,6)
+    for(let row=0;row<=(s.secondary?1:0);row++){
+      const y=arm-row*railOffset
+      for(const a of sockets){
+        b.pipe([a,y+.057,0],[a,y+.241,0],.044,iron,'metal',.038,5,false)
+        if(!b.level)for(let i=0;i<3;i++)b.pipe([a,y+.108+i*.044,0],[a,y+.131+i*.044,0],
+          .067,0x545348,'paint',.059,6,false)
+      }
+      if(!b.level&&s.secondary){
+        for(const sign of [-1,1]){
+          b.box(0,y,sign*.074,.231,.159,.082,band,'metal')
+          b.box(sign*.071,y,sign*.12,.024,.024,.019,0x343330)
+          if(row)b.line(0,y-.547,.075,.754*sign,y,.075,.031,.029,steel,'metal')
+        }
+      }
     }
     b.box(0,h-2.016,.097,.194,.113,.102,iron,'metal')
+    if(s.secondary)b.box(0,h+clampHeight,.136,.138,.082,.068,band,'metal')
     if(!b.level){
       for(const sign of [-1,1]){
         b.line(.03*sign,arm-.856,.075,.882*sign,arm,.075,.035,.033,steel,'metal')
@@ -259,7 +271,8 @@ function utilityPost(b,s,light){
       b.pipe([0,-.06,-.132],[0,h-2.04,-.132],.022,band,'metal',.022,5,false)
     }
   })
-  if(light&&road)b.at(x,y,z,Math.atan2(-road.nx,-road.nz),()=>luminaire(b,h-1.07,1.786,steel,true))
+  if(light&&road)b.at(x,y,z,Math.atan2(-road.nx,-road.nz),()=>
+    luminaire(b,h-(s.secondary?2.276:1.07),1.786,steel,true))
 }
 
 const rows=[[.674,3.683],[.794,4.547],[.91,3.751]]

@@ -1,4 +1,5 @@
-import {nearbyPlatforms,localPoint,groundPoint,section} from './station-index.js'
+import {westernCut} from './station-approach.js'
+import {stations,nearbyPlatforms,localPoint,groundPoint,section} from './station-index.js'
 import {connections} from './station-routes.js'
 import {portalCuts} from './station-city-access.js'
 
@@ -30,7 +31,13 @@ export function stationGrade(x,z,raw){
 
 // Entry slots are registered on both the base mask and the close-up
 // pavement mask. Align to the surveyed hall or escalator frame.
+const approach=stations.get('Maungawhau')[0]
 const slots=[]
+for(let i=1;i<westernCut.length;i++){
+  const [l,a,c]=westernCut[i-1],[r,f,g]=westernCut[i]
+  const [x,z]=groundPoint(approach,l,a)
+  slots.push({x,z,tx:approach.tx,tz:approach.tz,w:r-l,d:c-a,other:[f-a,g-a]})
+}
 for(const {s,l,r,a,b} of portalCuts){
   const [x,z]=groundPoint(s,l,a)
   slots.push({x,z,tx:s.tx,tz:s.tz,w:r-l,d:b-a})
@@ -60,7 +67,14 @@ export function stationPaving(g,b){
     g.transform(p.tx,p.tz,-p.tz,p.tx,p.x,p.z)
     g.globalCompositeOperation='destination-out'
     g.fillStyle='#000'
-    g.fillRect(0,0,p.w,p.d)
+    // Leave space for the lip of the retaining wall. A clipped
+    // texel on either side would expose thin wedges of grass inside.
+    if(p.other){
+      g.beginPath()
+      g.moveTo(-.05,-.04);g.lineTo(p.w+.05,p.other[0]-.04)
+      g.lineTo(p.w+.05,p.other[1]+.04);g.lineTo(-.05,p.d+.04)
+      g.closePath();g.fill()
+    }else g.fillRect(-.083,-.19,p.w+.166,p.d+.38)
     g.restore()
   }
   for(const s of nearbyPlatforms(b.cx,b.cz)){

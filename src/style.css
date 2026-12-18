@@ -8,6 +8,7 @@ canvas{display:block;width:100vw;height:100dvh;touch-action:none;outline:0;curso
 #displayHDR{accent-color:#afdb96;width:19px;height:19px;margin-right:4px;cursor:pointer}
 canvas:active{cursor:grabbing}
 #loading{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;background:#0c2730;z-index:5;color:#fffef5;text-shadow:0 2px 12px #00111645;transition:opacity .62s ease;isolation:isolate}
+#reload{margin-top:13px;background:#fff;color:#16231e;padding:10px 19px;font-weight:600;font-size:14px;border-radius:25px}
 #opening{position:absolute;z-index:-2;inset:0;width:100%;height:100%;object-fit:cover;object-position:59% 39%}
 #loading::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(to top,#02151df2,#08222ec2 17%,#0d26394d 39%,#04152408 65%)}
 #loading.ready{opacity:0;pointer-events:none}

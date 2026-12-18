@@ -1,5 +1,9 @@
 """Add sparse, anonymous street pole geometry to the visualisation.
 
+Run after pack.py:
+    python street_poles.py <cache> --sample --fetch --build --fit
+    python street_poles.py <cache> --fetch --build --publish
+
 Sources: Vector Limited public overhead line corridors (ArcGIS item
 45a165ecd0aa432484bedf1e9de9cf9d), CC BY 4.0. Pole positions estimated
 with the LINZ Auckland 2024 height grid, OSM poles, streets and tracks.
@@ -15,6 +19,7 @@ import gzip
 import json
 import math
 import struct
+import subprocess
 import time
 
 import cv2
@@ -299,19 +304,46 @@ def encoded(points,links):
         yield tag(k),base64.b64encode(data).decode('ascii')
 
 
-def build(root,sample,publish=False):
+def build(root,sample):
     points,links=proposed(root,sample)
     data=dict(encoded(points,links))
     print('Display',len(points),'supports,',len(links),'links on',len(data),'pages')
+    file='pilot.json' if sample else 'districts.json'
+    store(pack(data),root/'overhead-cache'/file)
+
+
+def fitted(root,sample,publish):
+    if publish and sample:raise ValueError('The validation subset cannot be released')
+    stem='pilot' if sample else 'districts'
+    folder=root/'overhead-cache'
+    file=folder/(stem+'.json')
+    keep=folder/(stem+'-accept.json')
+    final=folder/(stem+'-fitted.json')
+    code=Path(__file__).with_name('wire-fit.mjs')
+    # Re-fit until all retained endpoints are present and clear with
+    # the final pole set. Discard poles with no visible span attached.
+    for iteration in range(5):
+        subprocess.run(['node',str(code),str(file),str(keep)],check=True)
+        pts={}
+        original=json.loads(file.read_bytes())
+        for key,record in original.items():
+            i,j=map(int,key.split('_'))
+            data=base64.b64decode(record)
+            n=struct.unpack_from('<H',data)[0]
+            for x,z,h in struct.iter_unpack('<hhB',data[2:2+n*5]):
+                pts[x+i*SPAN*10,z+j*SPAN*10]=h
+        lines=sorted(set(((x,z),(u,v)) for x,z,u,v in json.loads(keep.read_bytes())))
+        used={p for e in lines for p in e}
+        payload=dict(encoded({p:h for p,h in pts.items() if p in used},lines))
+        store(pack(payload),final)
+        if payload==original:break
+        file=final
+    else:raise RuntimeError('Pole alignment did not converge')
     if publish:
-        if sample:raise ValueError('The validation subset cannot be released')
         target=DEST.parent/'src'/'auckland'/'streetscape-distribution.js'
         prefix='// Estimated streetscape placements. Derived from Vector Limited CC BY 4.0,\n'
         prefix+='// LINZ and OSM. Rebuild using scripts/auckland/street_poles.py. Visual use only.\n'
-        store((prefix+'export default '+json.dumps(data,indent=2)+'\n').encode(),target)
-    else:
-        file='pilot.json' if sample else 'districts.json'
-        store(pack(data),root/'overhead-cache'/file)
+        store((prefix+'export default '+json.dumps(payload,indent=2)+'\n').encode(),target)
 
 
 if __name__=='__main__':
@@ -320,8 +352,10 @@ if __name__=='__main__':
     cli.add_argument('--sample',action='store_true')
     cli.add_argument('--fetch',action='store_true')
     cli.add_argument('--build',action='store_true')
+    cli.add_argument('--fit',action='store_true')
     cli.add_argument('--publish',action='store_true')
     a=cli.parse_args()
     if a.fetch:
         for key in SAMPLES if a.sample else [None]:fetch(a.root,key)
-    if a.build or a.publish:build(a.root,a.sample,a.publish)
+    if a.build:build(a.root,a.sample)
+    if a.fit or a.publish:fitted(a.root,a.sample,a.publish)

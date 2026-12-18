@@ -1,4 +1,5 @@
 import {bayFace,white,ink} from './airport-frame.js'
+import {origin} from './airport-plan.js'
 
 // Common operations in the local coordinates of one facade or shelter.
 // Most labels face the street (-d). Labels on the inside can face +d.
@@ -35,7 +36,7 @@ export function trim(f,bay){
     surface('airportClad',l,r,low,high,d,col,bottom)
   }
   function line(a,b,width,col,depth=width){f.line(pt(...a),pt(...b),width,col,depth)}
-  function label(t,h,d,width,height,word,fg=white,bg=ink,side=-1,mode='shop'){
+  function label(t,h,d,width,height,word,fg=white,bg=ink,side=-1,mode='backlit'){
     if(f.coarse)return
     place(t,h,d,side<0?Math.PI:0,()=>f.b.label(word,0,0,0,width,height,fg,bg,mode))
   }
@@ -49,7 +50,7 @@ export function trim(f,bay){
     if(f.coarse||watt<=0)return
     const [x,,z]=f.top(...pt(t,h,d))
     f.b.canopyLights??=[]
-    f.b.canopyLights.push([x,z,h-.044,h-y-.044,-.3111+angle,watt])
+    f.b.canopyLights.push([x,z,h-.044,h-y-.044,-origin[2]-angle,watt])
   }
   return {...frame,w,y,full,place,box,pipe,post,line,obstacle,surface,curtain:glass,clad:panel,label,board,lamp}
 }

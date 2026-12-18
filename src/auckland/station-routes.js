@@ -1,3 +1,4 @@
+import {accessibleCrossings} from './station-crossings.js'
 import {westernAccess} from './station-western.js'
 import {southernAccess} from './station-southern.js'
 import {maungawhauAccess} from './station-maungawhau-access.js'
@@ -126,3 +127,4 @@ suburbanAccess(connect)
 maungawhauAccess(connect)
 southernAccess(connect)
 westernAccess(connect)
+accessibleCrossings(connect)

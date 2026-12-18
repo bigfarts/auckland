@@ -1,5 +1,6 @@
 """Reduce measured marine structures, hulls and berth positions into NZTM.
 Run after harbour_source.py, berths.py and optionally moorings.py. Positions are in decimetres.
+Use --cargo to refresh the measured yard rows without reprojecting marine structures.
 """
 from berths import survey,piers,polygons,basins
 from sample import catalog,layer
@@ -171,18 +172,22 @@ def navigational(pts):
         if k in keys:yield [q(x),q(z),keys[k]]
 
 def main(root):
-    ways,pts=survey(root)
     surveyor=Survey(root)
-    forms=[p for i,p,t in piers(ways)]
-    boats,swing=reduce_boats(root,surveyor,forms)
-    if '--boats' in sys.argv:
+    if '--cargo' in sys.argv:
         data=json.loads(read_data(DEST/'docks.js'))
-        fixed=len(data['boats'])-data.get('swing',0)
-        assert boats[:fixed]==data['boats'][:fixed], 'Existing berth positions changed'
-        data.update(boats=boats,swing=swing)
+        data['cargo']=list(cargo(root,surveyor))
     else:
-        data=dict(boats=boats,swing=swing,decks=list(decks(ways)),cranes=list(cranes(pts)),marks=list(navigational(pts)),
-                  cargo=list(cargo(root,surveyor)),lights=list(floodlights(surveyor)))
+        ways,pts=survey(root)
+        forms=[p for i,p,t in piers(ways)]
+        boats,swing=reduce_boats(root,surveyor,forms)
+        if '--boats' in sys.argv:
+            data=json.loads(read_data(DEST/'docks.js'))
+            fixed=len(data['boats'])-data.get('swing',0)
+            assert boats[:fixed]==data['boats'][:fixed], 'Existing berth positions changed'
+            data.update(boats=boats,swing=swing)
+        else:
+            data=dict(boats=boats,swing=swing,decks=list(decks(ways)),cranes=list(cranes(pts)),marks=list(navigational(pts)),
+                      cargo=list(cargo(root,surveyor)),lights=list(floodlights(surveyor)))
     print({k:len(v) if isinstance(v,list) else v for k,v in data.items()})
     save_data(DEST,'docks',gzip.compress(pack(data),compresslevel=8,mtime=0))
 if __name__=='__main__':main(Path(sys.argv[1]))

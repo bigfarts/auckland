@@ -5,7 +5,7 @@ import {pierOnTrack} from './terrain-rail.js'
 import {railSlab} from './terrain-deck-caps.js'
 import {junctionRamp} from './streetscape-junction-cut.js'
 import {hasPortal} from './streetscape-portals.js'
-import {tunnelLighting} from './night-lamps-tunnels.js'
+import {tunnelLighting,twinTrays} from './night-lamps-tunnels.js'
 import {V} from '../mesh.js'
 function at(p,r=0,h=0){
   const extent=r<0?p.right:p.left
@@ -25,8 +25,8 @@ function traverse(a,b,step,offset,draw){
     draw(point(a,b,(s-a.len)/(b.len-a.len)),Math.round((s-offset)/step))
   }
 }
-function asphalt(b,a,c,covered){
-  const id=covered?'tunnelRoad':'motorway'
+function asphalt(b,a,c,covered,route){
+  const id=!covered?'motorway':twinTrays(route)?'tunnelTwinRoad':'tunnelRoad'
   const mesh=b.batch(id)
   const chain=mesh.chain??=[]
   const right=-a.right,farR=-c.right,left=a.left,farL=c.left
@@ -265,7 +265,7 @@ export function motorwayMeshes(b){
     const open=junctionRamp(route.id)
     const covered=!open&&a.roof&&c.roof
     const deck=route.flags&2||a.lift>1.32||c.lift>1.32
-    asphalt(b,a,c,covered)
+    asphalt(b,a,c,covered,route)
     if(covered){
       tunnel(b,seg)
       continue

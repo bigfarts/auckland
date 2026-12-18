@@ -78,6 +78,51 @@ function cladding(mat){
   return m
 }
 
+// The arrivals hall has a cool blue-grey polished floor. Facade bays
+// carry metric coordinates so the joints turn around the terminal arc.
+// Illuminate the stone in two layers. Daylight through the windows still
+// responds to the sky, the contribution of the recessed fittings does not.
+const stone=`
+  vec2 tile=terminalUV/.614;
+  vec2 gap=abs(fract(tile+.5)-.5)*.614;
+  float delta=max(.0001,max(fwidth(terminalUV.x),fwidth(terminalUV.y)));
+  float joint=(1.-smoothstep(.0012,.0024+.63*delta,min(gap.x,gap.y)))*min(1.,.0041/delta);
+  vec3 fleck=texture2D(chips,terminalUV*1.36).rgb;
+  float haze=texture2D(chips,terminalUV*.173).r;
+  float key=fract(113.72*sin(dot(floor(tile),vec2(37.41,23.07))));
+  float bands=min(abs(terminalUV.y-3.684),abs(terminalUV.y-9.824));
+  float inlay=1.-smoothstep(.280,.307+delta,bands);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.135,.197,.226),inlay*.628);
+  float arc=terminalUV.y-6.173-.74*sin(terminalUV.x*.178);
+  float copper=1.-smoothstep(.842,.853+delta,abs(arc));
+  float bronze=1.-smoothstep(.016,.027+delta,abs(abs(arc)-.923));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.517,.259,.153),(.739*copper+.862*bronze));
+  diffuseColor.rgb*=(.783+.083*key+.182*haze+.238*fleck)*(1.-.329*joint);
+`
+function indoor(mat,floor){
+  const m=new T.MeshStandardMaterial({
+    vertexColors:true,roughness:floor?.298:.724,metalness:.02,envMapIntensity:.142
+  })
+  m.customProgramCacheKey=()=>floor?'Passenger hall paving':'Interior joinery'
+  m.onBeforeCompile=s=>{
+    Object.assign(s.uniforms,mat.weather)
+    if(floor){
+      project(s)
+      s.uniforms.chips={value:mat.aggregate.map}
+      s.fragmentShader='uniform sampler2D chips;\n'+s.fragmentShader.replace(
+        '#include <color_fragment>','#include <color_fragment>\n'+stone)
+    }
+    s.fragmentShader=lampExposure+s.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 upright=transpose(mat3(viewMatrix))*normal;
+      vec3 fill=vec3(.323,.312,.291)*(.934+.243*upright.y);
+      outgoingLight=outgoingLight*.564+diffuseColor.rgb*fill/max(sceneGrade,vec3(.012));
+      #include <opaque_fragment>
+      ${floor?'gl_FragColor.a=.28125;':''}
+    `)
+  }
+  return m
+}
+
 // An anodised screen over the occupied parking decks. A continuous
 // perforation coverage replaces individual holes below pixel scale.
 export function airportMaterials(mat){
@@ -86,6 +131,8 @@ export function airportMaterials(mat){
   })
   mat.airportPane=glazing(mat)
   mat.airportClad=cladding(mat)
+  mat.airportFloor=indoor(mat,true)
+  mat.airportInside=indoor(mat,false)
   const skin=mat.airportScreen=new T.MeshStandardMaterial({
     vertexColors:true,roughness:.437,metalness:.397,side:T.DoubleSide,envMapIntensity:.65
   })

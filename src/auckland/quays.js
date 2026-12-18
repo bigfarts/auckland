@@ -14,6 +14,7 @@ import {teWananga,overDeck,wharekura} from './quay-terraces.js'
 import {gantry,lampMast} from './gantry.js'
 import {freighter} from './freighters.js'
 import {stack} from './freight.js'
+import {wagon} from './train-yard.js'
 import {District} from './batch.js'
 import {mix,hash,jitterSeed} from './world.js'
 import {shade} from '../mesh.js'
@@ -245,7 +246,8 @@ export function buildPier(data){
   if(level)for(const m of marks)marker(b,m)
   for(const c of data.cranes)gantry(b,c)
   for(const l of data.lights)lampMast(b,l)
-  if(level)for(const c of data.cargo)stack(b,c)
+  if(level||data.cold)for(const c of data.cargo)stack(b,c)
+  for(const w of data.wagons??[])wagon(b,w)
   for(const s of data.ships)freighter(b,s)
   return b.finish()
 }

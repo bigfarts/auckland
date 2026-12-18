@@ -32,19 +32,30 @@ assert.ok(table.count>100000&&table.pages.length>800)
 // Check all motorway outreach lenses with the live upper decks and spans.
 // The 11.7 m heads belong to the motorway meshes, the 11.5 m ones to
 // streetscape columns. Exclude the underlying road from the height query.
-let motorway=0
+let motorway=0,tunnel=0
 for(const {ox,oz,start,length} of table.pages){
   const {v}=table
   for(let i=start;i<start+length*9;i+=9){
-    if(v.getUint8(i+8)!==kind.motorway||v.getUint8(i+7)!==117)continue
+    const type=v.getUint8(i+8)
+    if(type!==kind.tunnel&&(type!==kind.motorway||v.getUint8(i+7)!==117))continue
     const x=ox-55+v.getUint16(i,true)*.02,z=oz-55+v.getUint16(i+2,true)*.02
     const y=v.getInt16(i+4,true)/32
+    if(type===kind.tunnel){
+      const bore=world.motorways.at(x,z,y-7,y-5.35,.1)
+      assert.ok(bore?.inside)
+      const offset=bore.route.id===100761682?1.81:0
+      assert.ok(Math.abs(Math.abs(bore.off)-offset)<.018)
+      assert.ok(Math.abs(y-bore.height-5.4)<.022)
+      tunnel++
+      continue
+    }
     const deck=bridges.at(x,z,y-10.7,y-4.5,.1)
     assert.ok(!deck||deck.height<=y-10.56||deck.height>=y+1.36,'Lamp under deck at '+[x,z,y])
     motorway++
   }
 }
 assert.ok(motorway>5000)
+assert.ok(tunnel>2000)
 
 const poses=[[610,0],[-458,-3346],[1540,-1480],[-10400,-1130],[-254,3012],[10550,12165]]
 function select([east,south],memory={},near=2150,far=4050){
@@ -300,5 +311,5 @@ function checkRooms(){
   assert.equal(uploads,2)
 }
 checkRooms()
-console.log('Night lighting',table.count,'street and motorway lenses,',motorway,'overpass checks,',
+console.log('Night lighting',table.count,'mapped emitters,',motorway,'overpass checks,',tunnel,'tunnel checks,',
   line.length,'Lightpath posts,',wash.length/9,'architectural lighting volumes')

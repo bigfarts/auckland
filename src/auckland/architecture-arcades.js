@@ -1,6 +1,7 @@
 import {clamp,hash,within} from './world.js'
 import {shade} from '../mesh.js'
 import {garageBays} from './architecture-access.js'
+import {portalPlan,entryGlass,listingCards} from './architecture-portal.js'
 import {topLight,tileBase} from './architecture-shop-cornice.js'
 import {insideArcade} from './architecture-walk.js'
 import {recess} from './architecture-recess.js'
@@ -101,6 +102,14 @@ const signs=[0x314243,0x3e4f3d,0x2a2c2f,0xe8e1d8,0x932f28,0x443a34,0x324764,0x5d
 const food=[0x22362f,0x3c3330,0x6c2920,0x992a27,0xd4c4a2,0x352d28,0xa06d38]
 function palette(label,seed){
   const {name='',detail,k}=label||{}
+  if(/^Ray White\b/i.test(name))return [0xf4d32d,0x373837]
+  if(/^Barfoot (?:&|and) Thompson\b/i.test(name))return [0x1f3453,0xf7f7f3]
+  if(/^Harcourts\b/i.test(name))return [0x16375b,0xf7fcff]
+  if(/^Bayleys\b/i.test(name))return [0x173465,0xfcfdfd]
+  if(/^Repco\b/i.test(name))return [0xad211e,0xf5efde]
+  if(/^Hammer Hardware\b/i.test(name))return [0x9f2421,0xfff2d9]
+  if(/^Mitre 10\b/i.test(name))return [0xd06b27,0xfff4df]
+  if(/^Paper Plus\b/i.test(name))return [0x313335,0xfafbfc]
   if(/^ANZ\b/i.test(name))return [0x005799,0xe7fafc]
   if(/^ASB\b/i.test(name))return [0xf5c42c,0x141619]
   if(/^Westpac\b/i.test(name))return [0xbc1527,0xffffff]
@@ -124,15 +133,22 @@ function palette(label,seed){
 }
 
 function inventory(label,shop,seed){
-  const d=label?.detail||''
-  if(!shop||/bank|building|office|travel_agency|hotel/.test(d))return 0
+  const d=label?.detail||'',name=label?.name||''
+  if(!shop)return 0
   if(/musical_instrument/.test(d))return 6
   if(/pharmacy|chemist|cosmetic|optician/.test(d))return 7
-  if(/clothes|shoe|department_store|fashion/.test(d))return 4
-  if(/hair|beauty|medical|health|vet|clinic|laundry|massage|gallery/.test(d))return 5
-  if(/electronics|copyshop|computer|agency|lawyer|financial|estate|repair|parts|service|centre/.test(d))return 0
-  if(label?.k===1)return /cafe|bakery|ice_cream/.test(d)?2:3
-  if(label)return /supermarket|convenience|dairy|liquor|tobacco|books|grocer|alcohol/.test(d)?1:seed%4
+  if(/clothes|shoe|department_store|fashion|tailor|bag/.test(d))return 4
+  if(/hardware|doityourself|car_parts|paint|tools/.test(d)||/hardware|mitre 10|^bunnings|^repco\b/i.test(name))return 10
+  if(/hair|beauty|nail|barber/.test(d)||/hairdress|barbers?|nail spa/i.test(name))return 11
+  if(/florist|garden_centre|plant_nursery/.test(d))return 12
+  if(/greengrocer|produce/.test(d)||/fruit (?:world|mart|market)/i.test(name))return 13
+  if(/bakery|confectionery|pastry/.test(d)||/bakehouse|bakery|pâtisserie/i.test(name))return 14
+  if(/books|stationery|newsagent|library/.test(d)||/^Paper Plus|bookshop|bookstore/i.test(name))return 15
+  if(/bank|building|office|travel_agency|hotel|agency|lawyer|financial|estate|service|centre|studio/.test(d))return 0
+  if(/doctor|dentist|medical|health|vet|clinic|laundry|massage|gallery|pet_grooming/.test(d))return 5
+  if(/electronics|copyshop|computer|car|repair|parts|interior|kitchen|lighting|art/.test(d))return 0
+  if(label?.k===1)return /cafe|coffee|ice_cream/.test(d)?2:3
+  if(label)return /supermarket|convenience|dairy|liquor|tobacco|grocer|alcohol|variety|gift|pet|butcher|tea/.test(d)?1:0
   return [0,0,1,2,3,4,5][seed%7]
 }
 function board(b,l,r,y,top,z,col,shade=.72){
@@ -214,9 +230,10 @@ function fasciaPanel(b,t,w,y,ht,z,boardCol,sign,letter,label,seed,large){
     b.box(anchor,y,front+.014,width+margin*1.14,high,.084,shade(sign,.79),'paint',.78)
     board(b,anchor-width*.5-margin*.479,anchor+width*.5+margin*.479,y-high*.5+.022,y+high*.5-.021,front+.059,sign)
   }
-  b.label(name,anchor,y,front+(plaque?.063:.006),width,height,letter,sign,'shopfront')
+  const print=letter>0x999999?null:sign
+  b.label(name,anchor,y,front+(plaque?.063:.006),width,height,letter,print,'shopfront')
 }
-export function display(b,unit,cap,low,p,a,k){
+export function display(b,unit,cap,low,p,a,k,room=false){
   const {t,w,grade,label}=unit
   const seed=hash(unit.x,unit.z,p.seed)
   const base=grade-low+.149
@@ -254,7 +271,9 @@ export function display(b,unit,cap,low,p,a,k){
       if(!small)bar(b,left,right,cap-.067,.135,.257,metal)
     }
   }
-  elevation(b,left,base,right,head,.067,16+stock,(seed>>>8)&1023,dark,1,count)
+  const portal=portalPlan(b,p,span,frame,seed,room&&doors&&shop)
+  const glass=portal&&entryGlass(b,portal,left,right,entry,count,base,split,head,stock,(seed>>>8)&1023,dark,metal)
+  if(!glass)elevation(b,left,base,right,head,.067,16+stock,(seed>>>8)&1023,dark,1,count)
   if(small)board(b,left,right,down,sill,.179,dark)
   else{
     const darkFrame=shade(metal,.647)
@@ -263,18 +282,22 @@ export function display(b,unit,cap,low,p,a,k){
     const barHeight=base+Math.min(frame-.169,seed%6===4?2.46:split-base)
     const fasciaColour=stock===5||stock===7?0xc0c4b9:dark
     const tiled=p.characterRow?seed%4!==2:heritage&&seed%5===1
+    const estate=label&&(/estate|realty|barfoot|harcourts|bayleys|ray white|LJ Hooker|Harcourts/i.test(label.name)||label.detail==='estate_agent')
     for(let i=0;i<count;i++){
       const l=left+i*span,r=l+span,x=l+span*.5
       stile(b,l,base,head,.065,.158,metal)
       recess(b,inset,l,base+frame*.5,.074,frame,.079,.494)
       if(p.characterRow&&detail&&rail&&shop)topLight(b,l+.033,r-.034,barHeight+.023,head-.084,p,seed)
       if(doors&&i===entry){
-        door(b,x,base,split,span,metal,sign,letter,label?.name,seed)
+        const opening=()=>door(b,x,base,split,glass?.width||span,metal,sign,letter,label?.name,seed)
+        if(glass)b.at(0,0,-glass.shift,0,opening)
+        else opening()
         continue
       }
       board(b,l,r,down,sill,.177,tiled?shade(sign,.637):fasciaColour,.489)
       if(!detail)continue
       bar(b,l+.023,r-.023,sill,.052,.232,metal)
+      if(estate&&Math.abs(i-entry)<=2)listingCards(b,l,r,base,barHeight,i+seed,sign)
       if(tiled&&p.characterRow)tileBase(b,l+.006,r-.006,base,sill,seed)
       else if(tiled){
         for(let j=1;j<4;j++){
@@ -342,6 +365,15 @@ export function storeys(b,e,p,a,low,bottom,cap){
   // Base recessed behind the displays. Each tenancy has its own threshold so
   // awnings and shop doors can climb steep streets a few centimetres at a time.
   const left=-w*.5,right=w*.5
-  b.face('plaster',shade(p.body,.744),[left,bottom,0],[right,bottom,0],[right,cap,0],[left,cap,0],null,[.29,.29,.836,.836])
-  if(!a.distributed)for(let k=0;k<a.units.length;k++)display(b,a.units[k],cap,low,p,a,k)
+  const room=!b.level&&!a.distributed&&(p.kind===4||p.kind===5)&&
+    a.units.every(u=>cap-u.grade+low>2.337)
+  const z=room?-.602:0
+  const back=shade(p.body,.744)
+  b.face('plaster',back,[left,bottom,z],[right,bottom,z],[right,cap,z],[left,cap,z],null,[.29,.29,.836,.836])
+  if(room){
+    for(const x of [left,right])
+      b.face('plaster',back,[x,bottom,z],[x,bottom,0],[x,cap,0],[x,cap,z],null,[.283,.507,.927,.616])
+    b.face('paint',back,[left,cap,0],[right,cap,0],[right,cap,z],[left,cap,z],null,[.854,.854,.353,.353])
+  }
+  if(!a.distributed)for(let k=0;k<a.units.length;k++)display(b,a.units[k],cap,low,p,a,k,room)
 }

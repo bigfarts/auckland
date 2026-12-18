@@ -39,7 +39,7 @@ vec3 lampPalette(float choice,bool house){
   return mix(amber,white,smoothstep(house?.839:.197,house?.993:.652,choice));
 }
 vec3 tenancy(float form,float key,vec2 panes,float footprint){
-  bool shop=form>=16.&&form<25.;
+  bool shop=form>=16.&&form<25.||form>=26.&&form<32.;
   bool house=form==5.||form==6.||form>=11.&&form<16.;
   bool deck=form==9.;
   bool shed=form==7.||form==25.;

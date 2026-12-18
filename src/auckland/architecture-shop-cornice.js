@@ -45,7 +45,7 @@ function diamond(b,x,y,w,h,z,col){
 // when the business and its lettering changed. Leave the centre clear.
 export function topLight(b,l,r,y,c,p,seed){
   const motif=p.salt%11
-  if(c-y<.218||r-l<.721||motif<5&&!p.family||motif<4||motif===6)return
+  if(c-y<.218||r-l<.721||motif<4||motif===6)return
   const tone=amber[(seed>>>4)%6]
   const glass=0x77918c,metal=0x4c4c45
   const n=Math.max(2,Math.round((r-l)/.31))

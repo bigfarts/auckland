@@ -1,3 +1,4 @@
+import {westernCut} from './station-approach.js'
 import {stations} from './station-index.js'
 import {ruruHall,westernHall} from './station-maungawhau-access.js'
 import {curtain,lift} from './station-frames.js'
@@ -76,7 +77,8 @@ function lobby(b){
   // against the oblique lane. Leave the public opening at u≈11.
   b.box(-10.382,h-.248,22.417,42.496,.542,23.379,cast,'pierFace')
   b.box(-11.251,half(h,top),21.642,.417,top-h,20.903,slate,'pierFace')
-  b.box(-19.996,half(h,top),11.991,37.446,top-h,1.641,slate,'pierFace')
+  b.box(-24.954,half(h,top),11.991,27.536,top-h,1.641,slate,'pierFace')
+  b.box(-6.182,half(h+4.263,top),11.991,10.046,top-h-4.263,1.641,slate,'pierFace')
   b.box(-.178,half(h,top),11.961,3.615,top-h,1.627,slate,'pierFace')
   b.box(4.335,half(h,top),11.419,9.791,top-h,.39,slate,'pierFace')
   b.box(4.337,h+5.174,15.906,10.191,1.294,9.257,bronze,'metal')
@@ -138,7 +140,11 @@ function headhouse(b){
   b.at(-14.565,0,11.119,Math.PI,()=>fins(b,-23.913,24.19,0,y,top,451))
   b.at(-39.002,0,15.068,-Math.PI/2,()=>fins(b,-4.147,4.231,0,y,top,712))
   b.at(-25.125,0,27.675,-.569,()=>fins(b,-16.595,16.581,0,y,top,1531))
-  b.at(2.246,0,44.231,-.583,()=>fins(b,-16.926,16.821,0,y,top,2951))
+  b.at(2.246,0,44.231,-.583,()=>{
+    // The high link passes through this face above the street lobby.
+    fins(b,-3.81,16.821,0,y,top,2951)
+    b.box(-10.359,top-.219,0,13.126,.438,.301,slate,'metal')
+  })
   b.at(14.526,0,45.315,Math.PI*.558,()=>fins(b,-8.166,8.093,0,y,top,571))
   const west=[-38.97,11.076],south=[-38.963,19.186],back=[15.916,54.422],front=[8.886,11.176]
   b.face('pierFace',0x88898a,[west[0],top+.132,west[1]],[south[0],top+.132,south[1]],
@@ -196,6 +202,60 @@ function vent(b){
 }
 const ironGrey=i=>i%2?0x303337:0x484b50
 
+
+// Retain the sides of the dive under the Western Line flyover. Use
+// positive wall returns outside the aperture so that no part of the
+// ground or sea is visible beyond the edge of the rail bed.
+function westernApproach(b){
+  if(at(b,-87.537)){
+    for(let [a,c] of [[-9.704,-7.784],[8.311,9.836]]){
+      b.box(-87.526,64.591,(a+c)*.5,.274,7.124,c-a,0x9c9f99,'pierFace',.524)
+      b.box(-87.521,61.216,(a+c)*.5,.572,.522,c-a+.313,0x545555,'pierFace')
+    }
+    b.box(-87.529,61.249,.031,.436,.131,19.456,0x716c62,'pierFace')
+  }
+  for(let i=1;i<westernCut.length;i++){
+    const p=westernCut[i-1],q=westernCut[i]
+    const x=half(p[0],q[0]),L=q[0]-p[0]
+    if(!at(b,x))continue
+    const edge=(a,index,h=-.09,w=0)=>[a[0],a[3]+h,a[index]+w]
+    b.face('pierFace',0x726f6c,edge(p,1,-.117,-.194),edge(p,2,-.117,.194),
+      edge(q,2,-.117,.194),edge(q,1,-.117,-.194))
+    for(let k of [1,2]){
+      const dir=k===1?-1:1,j=k+3
+      const rail=(a,h=0,w=0)=>[a[0],a[j]+h,a[k]+w*dir]
+      b.face('pierFace',0xabaaa5,edge(p,k,-.771),edge(q,k,-.771),rail(q),rail(p),
+        [0,0,L/2,0,L/2,(q[j]-q[3])*.5,0,(p[j]-p[3])*.5],[.376,.376,.806,1])
+      b.face('pierFace',0x7c7b75,edge(q,k,-.638,.182*dir),edge(p,k,-.638,.182*dir),
+        rail(p,0,.182),rail(q,0,.182))
+      b.line(...rail(p,-.067,.116),...rail(q,-.067,.116),.189,.417,0xbcbab3,'pierFace')
+      b.line(...edge(p,k,.061,-.107*dir),...edge(q,k,.061,-.107*dir),.138,.236,0x5b5956,'metal')
+      if(b.level===2)continue
+      const n=Math.max(1,Math.round(L/2.463))
+      for(let a=0;a<n;a++){
+        const t=a/n,u=p[0]+t*L,v=p[k]+t*(q[k]-p[k])
+        const h=p[j]+t*(q[j]-p[j])
+        const y=p[3]+t*(q[3]-p[3])
+        b.box(u,(h+y)*.5-.118,v,.074,h-y+.24,.089,0x767771,'pierFace')
+        if(!b.level&&h-y>1.563){
+          for(let d=.327;d<h-y-.184;d+=1.297){
+            b.box(u+.201,y+d,v-dir*.016,.068,.067,.079,0x575752,'metal')
+          }
+        }
+      }
+      if((dir>0&&x< -103||dir<0&&x< -147)&&Math.min(p[j]-p[3],q[j]-q[3])>1.124){
+        b.line(...rail(p,.978),...rail(q,.978),.062,.054,alloy,'metal')
+        b.line(...rail(p,.491),...rail(q,.491),.033,.04,alloy,'metal')
+        for(let a=0;a<=n;a++){
+          const t=a/n
+          b.box(p[0]+t*L,p[j]+t*(q[j]-p[j])+.482,p[k]+t*(q[k]-p[k]),
+            .053,1.012,.057,alloy,'metal')
+        }
+      }
+    }
+  }
+}
+
 function trench(b){
   const l=-87.727,r=89.857
   const n=38
@@ -222,7 +282,7 @@ function trench(b){
       }
     }
   }
-  for(const [a,c,v,z,y] of [[-99.142,-78.971,-9.837,9.921,69.032],
+  for(const [a,c,v,z,y] of [[-99.142,-78.971,-9.837,9.921,68.402],
     [13.187,28.913,-9.819,9.915,68.118],[28.911,48.514,-9.814,9.877,69.312],
     [48.511,68.611,-9.885,-.818,69.694],[48.517,68.611,1.827,9.948,69.694],
     [67.196,90.531,-9.965,9.942,69.906]]){
@@ -253,7 +313,7 @@ export function maungawhau(b){
   if(Math.abs(s.x-b.cx)>248||Math.abs(s.z-b.cz)>248)return
   b.at(s.x,0,s.z,s.yaw,()=>{
     metroCover(b,s,-69.688,-32.617,{width:8.246,height:4.074})
-    lobby(b);headhouse(b);vent(b);trench(b);links(b)
+    lobby(b);headhouse(b);vent(b);trench(b);westernApproach(b);links(b)
   })
   b.at(t.x,0,t.z,t.yaw,()=>{
     metroCover(b,t,-89.383,-70.43,{width:9.121})
