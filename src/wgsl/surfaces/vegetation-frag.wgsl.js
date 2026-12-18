@@ -1019,6 +1019,14 @@ ${Shading.finishColour}
 }
 `
 
+// A few pale texels on the spray stalks and outer leaves already
+// contain highlights. Soften only that upper range of green reflectance
+// before sunlight, wet sheen and transmission. Apply the same gain to
+// all channels to retain the seasonal hue and leave alpha untouched.
+const sprayReflectance=`
+        let highlight = clamp(2.17f * (photo.y * fragmentIn.vColor.y - 0.117f), 0f, 0.226f);
+        diffuseColor *= vec4f(photo.xyz * (1f - highlight), photo.w);`
+
 export const treePlane1=`
 @fragment
 fn main(stageData: FragmentInput) -> @location(0) vec4f {
@@ -1051,7 +1059,7 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
             + 0.194f * photo.y);
         pigment *= 1f / (0.881f + 0.678f * photo.y);
         photo = vec4f(mix(photo.xyz, pigment, vec3(green)), photo.w);
-        diffuseColor *= photo;
+${sprayReflectance}
     }
     diffuseColor *= fragmentIn.vColor;
     if (diffuseColor.w < scene.alphaTest) {
@@ -1207,7 +1215,7 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
         photo = vec4f(photo.xyz * mix(1f, 1f / max(0.434f, photo.w), 0.63f), photo.w);
         photo = vec4f(vec3f(0.873f * photo.x + 0.079f * photo.y, 0.911f * photo.y, 0.886f * photo.z
                 + 0.113f * photo.y), photo.w);
-        diffuseColor *= photo;
+${sprayReflectance}
     }
     diffuseColor *= fragmentIn.vColor;
     if (diffuseColor.w < scene.alphaTest) {

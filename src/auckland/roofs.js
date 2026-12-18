@@ -7,7 +7,8 @@ import {clamp} from './world.js'
 import {fold,flashing} from './architecture-crimp.js'
 import {measuredHeight,measuredRoof,pitchedEave,vergeCap} from './architecture-ridges.js'
 import {gableLaps} from './architecture-gables.js'
-import {gutterRun} from './architecture-spouting.js'
+import {gutterRun,catchment} from './architecture-spouting.js'
+import {nativeProjection} from './architecture-native.js'
 import {recoverRoof} from './architecture-recovery.js'
 
 // A few quantised rings fold back across a neighbour at a very narrow
@@ -214,7 +215,7 @@ function breaks(e,planes){
   }
   return cuts.sort((a,c)=>a-c)
 }
-export function roof(b,outline,voids,lines,wall,peak,style,colour,detail,skin='roof',survey=null,source=outline,drop=0){
+export function roof(b,outline,voids,lines,wall,peak,style,colour,detail,skin='roof',survey=null,source=outline,drop=0,native=null){
   if(peak<=wall+.18)style=0
   const pitch=style===0?0:clamp(peak-wall,.24,6.85)
   const basis=ridge(outline,lines,style)
@@ -231,7 +232,7 @@ export function roof(b,outline,voids,lines,wall,peak,style,colour,detail,skin='r
   Object.assign(height,{basis,planes,style,colour,skin,wall,peak:wall+pitch})
   if(b.level<3)eaveCorners(lines)
   if(style&&survey?.length>=6&&!inner.length)
-    return measuredRoof(b,survey,outline,idx,wall,basis,colour,detail,skin,style,source,drop)
+    return measuredRoof(b,survey,outline,idx,wall,basis,colour,detail,skin,style,source,drop,native)
   const trim=style&&b.level<3?flashing(colour,skin==='panTiles',1.049):null
   for(const triple of idx){
     const original=triple.map(i=>all[i])
@@ -239,9 +240,11 @@ export function roof(b,outline,voids,lines,wall,peak,style,colour,detail,skin='r
       let p=original
       for(let j=0;j<planes.length&&p.length>=3;j++)if(j!==face)p=clip(p,planes[face],planes[j])
       if(p.length<3)continue
+      const sign=face%2?-1:1
+      const project=native&&nativeProjection(native,face<2?c:-s,face<2?s:c,stretch*(face<2?sign:-sign))
       const uv=([x,z])=>{
         x-=ox;z-=oz
-        const sign=face%2?-1:1
+        if(project)return project(x,z)
         return face<2?[(x*c+z*s)/scale,(z*c-x*s)*stretch*sign/scale]:
           [(z*c-x*s)/scale,(x*c+z*s)*stretch*sign/scale]
       }
@@ -270,7 +273,7 @@ export function roof(b,outline,voids,lines,wall,peak,style,colour,detail,skin='r
   }
   return height
 }
-export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth=null,home=null,header=null,course=null){
+export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth=null,home=null,header=null,course=null,water=null){
   const {x,z,u,v,w,nx,nz}=e
   let split=e.pitchBreaks??(h.bends?h.bends(e):breaks(e,h.planes))
   const over=depth??(flat?.063:.264)
@@ -338,11 +341,11 @@ export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth
         b.face('paint',h.flashing,[a.x,a.y-.016,a.z],[a.x,a.y+H+.007,a.z],
           [d.x,d.y+H+.007,d.z],[d.x,d.y-.016,d.z],null,[.321,.79,.79,.321])
       }
-      if(b.level<2&&!flat){
+      if(b.level<2&&!flat&&(!water||over>.087)){
         const dh=Math.abs(d.y-a.y)
-        const gutter=dh<.126&&(!header||dh<(split[i]-split[i-1])*w*.065)
+        const gutter=water?catchment(a,d,header):dh<.126&&(!header||dh<(split[i]-split[i-1])*w*.065)
         if(gutter){
-          gutterRun(b,e,a,d,i===1,i+1===split.length,h.flashing,!!home)
+          gutterRun(b,e,a,d,i===1,i+1===split.length,h.flashing,!!home,water)
         }else if(!b.level){
           const size=Math.min(.061,.67*Math.min(a.bottom,d.bottom))
           b.line(a.u+nx*.031,a.outer-a.bottom*.56,a.v+nz*.031,

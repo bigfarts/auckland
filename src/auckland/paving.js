@@ -45,6 +45,7 @@ import {flatsPaving} from './architecture-waikohanga-plan.js'
 import {officePaving} from './architecture-link-office-plan.js'
 import {ficklingPaving} from './architecture-link-fickling-plan.js'
 import {atkinPaving} from './architecture-atkin-plan.js'
+import {dividerDash,dividerWidth,laneSeam,offsetPath} from './streetscape-lane-seams.js'
 import {princeLane,princesPaint} from './streetscape-princes.js'
 import {driveFinish} from './streetscape-drive-finish.js'
 import {pathMargins,accessFinish,mappedAccess,trackInfill,terraceLinks} from './access-surface.js'
@@ -103,20 +104,13 @@ const polygon=(g,p,s,x,z)=>{
   for(let j=2;j<p.length;j+=2)g.lineTo(x+p[j]*s,z+p[j+1]*s)
 }
 const isRoad=r=>r[1]<=9||r[1]===16
-function stroke(g,item,size,col,dash=[],offset=0){
+function stroke(g,item,size,col,dash=[],offset=0,to){
   const {x,z,p}=item
   g.beginPath()
   const returnPath=offset&&col===PATH&&
     (curvedFootway(g,item,offset)||strokeWalk(g,item.id,p,x,z,offset))
-  if(offset&&!returnPath){
-    for(let j=0;j<p.length;j+=2){
-      const i=Math.max(0,j-2),k=Math.min(p.length-2,j+2)
-      const a=p[k]-p[i],b=p[k+1]-p[i+1],f=offset/Math.max(.001,Math.hypot(a,b))
-      const X=x+p[j]*.05+b*f,Z=z+p[j+1]*.05-a*f
-      if(j)g.lineTo(X,Z)
-      else g.moveTo(X,Z)
-    }
-  }else if(!offset)polygon(g,p,.05,x,z)
+  if(offset&&!returnPath)offsetPath(g,item,offset,to)
+  else if(!offset)polygon(g,p,.05,x,z)
   g.lineWidth=size
   g.strokeStyle=col
   g.setLineDash(dash)
@@ -437,10 +431,11 @@ export function raster(b,size,groundHeight=null){
         for(const side of [-1,1])stroke(g,a,.1,WHITE,[],side*median)
         medianLine(g,a,median)
       }
+      const seam=laneSeam(b,a,count,pitch)
       for(let j=1;j<count;j++){
         const mid=!single&&j===count*.5
         if(mid&&median>0)continue
-        stroke(g,a,.104,WHITE,[3,7],(j-count*.5)*pitch)
+        stroke(g,a,dividerWidth,WHITE,dividerDash,(j-count*.5)*pitch,mid?null:seam)
       }
       if(a.speed>65||k<=2){
         for(const side of [-1,1])stroke(g,a,.118,WHITE,[],side*(w*.5-.42))

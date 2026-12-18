@@ -1,5 +1,6 @@
 // LiDAR canopy peaks missed in the initial extraction because a roof
 // mask covered them. Keep one shared placement for street and skyline.
+import {canopyRows} from './architecture-crown-data.js'
 import {crowns} from './architecture-crowns.js'
 import {hash} from './world.js'
 import {absentSummits} from './vegetation-summits.js'
@@ -28,8 +29,10 @@ const bases=new Map([
 const page=(i,j)=>i*1024+j
 const pages=new Map()
 
-for(const [u,v,h,rx,rz,y] of crowns){
-  const [x,z,g]=bases.get(u+','+v)??[u,v,y]
+// Additional inferred cores carry the checked root coordinates only if
+// the crown centre lies over a path. Retain the measured tip in both LODs.
+for(const [u,v,h,rx,rz,y,bx,bz] of crowns.concat(canopyRows)){
+  const [x,z,g]=bases.get(u+','+v)??[bx??u,bz??v,y]
   const index=page(Math.floor(x/1200),Math.floor(z/1200))
   if(!pages.has(index))pages.set(index,[])
   const key=hash(u,v,77671)
@@ -37,7 +40,7 @@ for(const [u,v,h,rx,rz,y] of crowns){
   // For short, merged crowns keep the long direction of the measured
   // ellipse but limit the spread represented by one trunk.
   const scale=Math.min(1,1.08*h/Math.max(rx,rz))
-  const tilt=Math.min(1,h*.101/Math.max(.01,Math.hypot(x-u,z-v)))
+  const tilt=bx!==undefined?1:Math.min(1,h*.101/Math.max(.01,Math.hypot(x-u,z-v)))
   pages.get(index).push({x,z,y:g,h,rx:rx*scale,rz:rz*scale,form,kind:1,
     dx:(u-x)*tilt,dz:(v-z)*tilt,key,light:8+key%4,recovered:true})
 }

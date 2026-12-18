@@ -1,8 +1,10 @@
+import {nativeRoofs} from './architecture-native-data.js'
 import {appearanceFor} from './architecture-appearance.js'
 import {pick,rand,shade,withSeed} from '../mesh.js'
 import {shadeEave,recess} from './architecture-recess.js'
 import {clamp,noise,hash,within,nearSegment} from './world.js'
 import {corners,edges,eaveCorners,ridge,roof,fascia,houseWall,housePeak,edgeLevel,eaveDrop} from './roofs.js'
+import {spoutPlan,outlet,finishSpouting} from './architecture-spouting.js'
 import {tierRecord} from './architecture-tier-plan.js'
 import {tierRoof,closeTier} from './architecture-tier-roof.js'
 import {classroomWing} from './architecture-campus.js'
@@ -152,48 +154,6 @@ function chimney(b,m,lines,skin,p){
       for(let k=0;k<7;k++)b.box(.452,h+1.833,k*.269-.824,.74-k*.051,.025,.021,0x8b9192)
     }
   })
-}
-
-function gutter(b,e,p,grade,skin,low,depth,head){
-  if(e.w<1.714||p.shed||b.level!==0)return
-  const {left,right,nx,nz,w}=e
-  // The mitred eave usually extends beyond the wall corner. Intersect
-  // that line with the downpipe position so the swan neck always reaches
-  // the gutter, including the inside corners of an L-shaped roof.
-  const first=depth*(left[0]*nz-left[1]*nx)
-  const last=depth*(right[0]*nz-right[1]*nx)
-  const x=w*.5-.123
-  const t=clamp((x+.5*w-first)/Math.max(.12,w+last-first),.024,.976)
-  const dx=depth*(left[0]+(right[0]-left[0])*t)
-  const dz=depth*(left[1]+(right[1]-left[1])*t)
-  const X=e.x+(e.u-e.x)*t,Z=e.z+(e.v-e.z)*t
-  const H=skin(X,Z)
-  if(skin.style&&H>low+head+.183)return
-  if(skin.style){
-    const delta=t>.5?-.466:.466
-    const fall=H-skin(X+nz*delta,Z-nx*delta)
-    if(Math.abs(fall)>.116)return
-  }
-  const slope=skin.style?clamp(2*(H-skin(X-dx*.5,Z-dz*.5)),-.146,.08):0
-  const h=H+slope-low-.083
-  const z=dx*nx+dz*nz+.038,u=w*(t-.5)+dx*nz-dz*nx
-  const start=grade(x,.143)
-  if(h<start+.941)return
-  const col=p.modern?p.frame:p.trim
-  const shadeM=shade(col,.841)
-  const elbow=h-.176-Math.hypot(z-.125,u-x)*.763
-  b.pipe([x,start-.116,.125],[x,elbow+.024,.125],.046,col,'paint',.046,8,false)
-  b.pipe([x,elbow-.014,.125],[u,h-.118,z],.046,col,'paint',.049,7,false)
-  b.pipe([u,h-.163,z],[u,h,z],.051,col,'paint',.061,8,false)
-  b.pipe([x,start+.049,.125],[x,start+.224,.125],.081,shade(col,.612),'paint',.074,7)
-  const n=Math.max(1,Math.ceil((elbow-start-.61)/2.017))
-  for(let i=0;i<=n;i++){
-    const y=start+.471+(elbow-start-.694)*i/n
-    if(y+.072>elbow||y<start+.246)continue
-    b.pipe([x,y-.004,.125],[x,y+.038,.125],.055,shadeM,'paint',.055,7,false)
-    b.box(x,y+.014,.064,.127,.037,.134,col)
-  }
-  recess(b,p.receiver,x,(start+elbow)*.5,.071,elbow-start,.157,.354)
 }
 
 function wall(b,e,p,l,r,bottom,high,street,accent,cuts){
@@ -550,7 +510,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const tiers=under==null&&tierRecord(m,outline)
   const voids=tiers?null:(r[11]||[]).map(q=>corners(q,s))
   const roofline=tiers?tierRoof(b,tiers,outline,low,r[8],p.roof,p.skin):
-    roof(b,outline,voids,lines,low+wallLevel,low+rise,r[8],p.roof,full,p.skin,r[12],outline,eaveDrop(r))
+    roof(b,outline,voids,lines,low+wallLevel,low+rise,r[8],p.roof,full,p.skin,r[12],outline,eaveDrop(r),nativeRoofs[m.id])
   rooftopSolar(b,m,roofline)
   const front=layout?.front
   if(!tiers&&under==null&&classroomWing(b,m,lines,low,roofline))return upperReturn(b,m,p,front,low,wallLevel)
@@ -582,6 +542,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const overhang=tiers?null:layout&&shelter(m,b.region,lines,layout)
   if(overhang)soffit(b,p,overhang,roofline.wall)
   let shortEaves
+  const water=spoutPlan(p,b.level)
   for(let j=0;j<sides.length;j++){
     const rim=sides[j],skin=rim.tier??roofline
     const over=p.pavilion?.576:!skin.style?.088:projection
@@ -590,7 +551,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     const {w,cx,cz,nx,nz}=e
     const main=e.x===front?.x&&e.z===front?.z
     const street=main||front&&nx*front.nx+nz*front.nz>.677
-    const party=main||b.level===1&&!street?null:partyLevel(e,p.neighbours)
+    const party=main?null:partyLevel(e,p.neighbours)
     const height=inset?wallLevel:main?principal:edgeLevel(e,skin)-low
     const grade=(x,z)=>b.ground(cx+nz*x+nx*z,cz-nx*x+nz*z)-low
     const band=terrainBand(grade,w,under,b.level)
@@ -598,6 +559,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     const rows=main?groundFloors:clamp(Math.round((height-band.mean-.211)/room),1,Math.max(groundFloors,nominal)+1)
     const level=main?floor:clamp(height-room*rows,foot+.122,height-1.912)
     const facade=full&&(b.level===0||street)
+    let service,visible=!!street
     const accent=p.modern&&!main&&w>=1.14&&noise(cx,cz,p.id+403)<.413
     b.at(cx,low,cz,e.yaw,()=>withSeed(hash(e.cx,e.cz,p.id),()=>{
       const l=-w*.5,r=w*.5,bottom=Math.min(level-.209,height-.546)
@@ -606,7 +568,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
         if(!inset){
           barge(b,e,skin,low,p,height)
           pavilionEdge(b,e,p,skin,low,height,over)
-          gutter(b,e,p,grade,skin,low,over,height)
+          service=null
           rafters(b,e,p,skin,low,height,over,true)
         }
         return
@@ -615,6 +577,8 @@ export function residence(b,m,outline,lines,low,under,roofColour){
         if(bottom>foot)b.face('far',shade(p.body,.506),[l,foot,0],[r,foot,0],[r,bottom,0],[l,bottom,0])
         if(b.level===1&&w<=17.6&&visibleReturn(b,e,p,layout)){
           const end=openingPlan(b,e,p,layout,grade,level,height,rows,false,false,null,party,true)
+          visible=true
+          service=end
           cutWall(b,e,p,l,r,bottom,height,false,accent,end.cuts,true)
           openings(b,e,p,layout,end,grade,height,false)
         }else reducedWall(b,p,l,r,bottom,height,rows,accent)
@@ -635,7 +599,8 @@ export function residence(b,m,outline,lines,low,under,roofColour){
       if(!inset&&party==null){
         if(street)pavilionEdge(b,e,p,skin,low,height,over)
         domesticFittings(b,e,p,layout,plan,grade,height,street)
-        gutter(b,e,p,grade,skin,low,over,height)
+        if(exposed&&w<=17.6)visible=true
+        service=plan
         rafters(b,e,p,skin,low,height,over,street)
       }
     }))
@@ -646,8 +611,12 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     const header=main&&!inset&&skin.style&&gableEntry&&layout.door&&steps.room<2.461?
       {x:layout.door.t,top:low+steps.y+Math.min(2.211,steps.room-.017),
         half:layout.door.w*.5+.067}:null
-    fascia(b,rim,low+height,skin,tone,p.trim,full||!p.shed,!skin.style,lining,depth,street?p:null,header,course)
+    const first=water?.runs.length
+    fascia(b,rim,low+height,skin,tone,p.trim,full||!p.shed,!skin.style,lining,depth,street?p:null,header,course,water)
+    if(water&&service!==undefined&&!inset&&party==null)
+      outlet(b,e,p,grade,low,water,first,service,visible)
   }
+  finishSpouting(b,water)
   if(shortEaves)eaveStops(b,sides,roofline,shortEaves,projection,p)
   if(voids?.length)for(const ring of voids)courtyard(b,ring,p,low,roofline)
   if(r===m.r||r[13])chimney(b,m,lines,roofline,p)

@@ -40,6 +40,8 @@ https://data.linz.govt.nz/layer/121752-auckland-0075m-urban-aerial-photos-2024-2
 https://nz-imagery.s3.ap-southeast-2.amazonaws.com/auckland/auckland_2024_0.075m/rgb/2193/collection.json
 https://creativecommons.org/licenses/by/4.0/
 
+In selected areas the original 7.5 cm imagery and LiDAR support adjustments to building positions and estimates of roof pattern, direction and colour. In a separate review, 122 inferred buildings corresponded to tree crowns. The viewer restores vegetation at these locations. The number, shape and species of individual trees are estimates.
+
 Local street centre lines use these aerial photographs sampled at 60 cm, aligned with OpenStreetMap roads. The viewer estimates continuous and dashed sections from their contrast, width and spacing. Shadows, worn markings, changes to the street and the mapped road axis can all affect the result. The nominal 3 m stroke and 7 m gap follow the NZ Transport Agency Traffic Control Devices Manual, part 5.
 https://www.nzta.govt.nz/assets/resources/traffic-control-devices-manual/docs/part-5-traffic-control-devices-for-use-between-intersections.pdf#page=81
 

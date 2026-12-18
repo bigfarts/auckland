@@ -1,3 +1,4 @@
+import {nativeRoofs} from './architecture-native-data.js'
 import {hash,noise,within} from './world.js'
 import {frame} from './architecture-frame.js'
 import {terrace,openDeck} from './architecture-terraces.js'
@@ -15,11 +16,12 @@ export function hallRoof(b,m,ring,holes,lines,wall,peak,style,colour,h=0,source=
     if(sampled)return sampled
   }
   const old=b.mode
+  const native=!h&&b.level<3?nativeRoofs[m.id]:null
   if(b.level===3&&exposed)b.mode=18
   const skin=exposed?
     roof(b,ring,holes,lines,wall,wall,0,plan.colour,false,'archDeck'):
-    roof(b,ring,holes,lines,wall,peak,style,colour,b.level<2,'roof',h?null:m.r[12],source,
-      !h&&Array.isArray(m.r[9])?eaveDrop(m.r):0)
+    roof(b,ring,holes,lines,wall,peak,style,colour,b.level<2,native?.[0]<0?'panTiles':'roof',h?null:m.r[12],source,
+      !h&&Array.isArray(m.r[9])?eaveDrop(m.r):0,native)
   if(b.level===3)b.mode=old
   return skin
 }

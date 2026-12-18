@@ -463,14 +463,14 @@ def spectral():
 fx, fz, mag, take, win = spectral()
 
 
-def texture(root, source, k):
+def texture(root, source, k, step=26, min_inband=0):
     img = source.chip(*k)
     x, z = corner(*k)
     data = slope_field(root, x, z)
     g = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY).astype("f")
     hp = g - cv2.GaussianBlur(g, (0, 0), 1.15)
-    for v in range(32, 481, 26):
-        for u in range(32, 481, 26):
+    for v in range(32, 481, step):
+        for u in range(32, 481, step):
             if k[1] * 512 + u + 32 > 6400 or k[2] * 512 + v + 32 > 9600:
                 continue
             X = x + 0.075 * u
@@ -483,7 +483,12 @@ def texture(root, source, k):
             if fit > 0.235 or m > 0.925:
                 continue
             crop = hp[v - 32 : v + 32, u - 32 : u + 32]
-            power = abs(np.fft.rfft2(crop * win, (96, 96), axes=(-2, -1))[take]) ** 2
+            spectrum = np.fft.rfft2(crop * win, (96, 96), axes=(-2, -1))
+            power = abs(spectrum[take]) ** 2
+            # Optional for secondary surveys. Avoid magnifying leakage
+            # from an excluded fundamental when normalising the passband.
+            if min_inband and power.sum() < min_inband * (abs(spectrum) ** 2).sum():
+                power.fill(0)
             power = power / np.maximum(power.sum(), 1)
             dot = abs(fx * dx + fz * dz) / np.maximum(mag * m, 1.0e-5)
             across = dot < 0.21

@@ -1,0 +1,75 @@
+# Measuring roof courses in the native aerial survey
+
+The optional layer adds observations for buildings outside the original appearance
+survey. It uses LINZ Auckland 0.075 m urban aerial imagery (2024, layer 121752),
+NZ Building Outlines and Auckland Council LiDAR via LINZ, CC BY 4.0.
+Source plans and building-use joins also include © OpenStreetMap contributors,
+ODbL. Coordinates are NZTM2000 metres relative to E 1756000, N 5919600, with
+positive Z toward the south.
+
+## Reproduce offline
+
+Use the normal Python survey environment and Node from the application root.
+The generator reads the existing Auckland-data sheets and outlook pages. The
+Python step requires the local `heights` and `ortho60` caches, as well as
+the 2024 LINZ native RGB blocks. No browser request or runtime preprocessing
+is needed.
+
+```sh
+python3 scripts/auckland/architecture-native.py CITY /tmp/measurements.json CACHE1 CACHE2 IMAGE.tiff
+node scripts/auckland/architecture-native.mjs /tmp/measurements.json /tmp/native.js /tmp/report.json
+cmp /tmp/native.js src/auckland/architecture-native-data.js
+python3 test/architecture-native.py
+node test/architecture-native.mjs /tmp/report.json
+```
+
+Pass any number of cache directories or complete GeoTIFF paths. Directories
+can contain the `KEY-OFFSET-BYTES.bin` byte ranges used by
+`architecture-appearance.py` or complete `KEY.tiff` files. The native images
+are the RGB GeoTIFFs identified by `SOURCE_URL` in that script.
+`architecture-native-blocks.json` records the exact input tiles. Indices are
+row-major 512-pixel blocks, 13 across, in the highest resolution TIFF page.
+`"*"` selects all 247 blocks. For a range cache, each source needs its first
+65,536 bytes and the bytes at the recorded tile offsets and counts. Missing
+imagery fails the run. The original appearance blocks are deliberately excluded.
+
+When extending the manifest, check the report and compare the generated module
+before replacing the checked-in copy. Regenerate after a change to affected
+building outlines, roof geometry or AKV2 pages. The generator clears the previous
+supplement in its own process, preserving the original appearance table. The
+optional report and `measurements.json` are offline diagnostics. The viewer uses
+only the small generated JS module.
+
+## Interpreting the evidence
+
+* The existing 64-pixel Hann detector is evaluated every 13 pixels. Overlap
+  improves coverage. It does not count as independent confirmation. Candidate
+  ends must be separated by 5.7 m, including the high-pass filter support.
+* A course has to agree with the local laser gradient and plan axes. A narrow
+  sheet can fold across the sampling limit and look like a tile course. Reject
+  substantial out-of-band energy and directions compatible with the folded
+  61-crest reference scan. The restricted long-run band leaves uncertain rib
+  profiles unchanged. The type is a surface pattern, not evidence of substrate,
+  manufacturer, age or exact sheet profile.
+* A separate blind comparison partitions each outline by the longest supported
+  direction before spectral selection. It does not participate in the fit.
+  Its two independent labels, angular discrepancy (modulo 90°) and relative
+  spacing difference describe internal agreement. They are not ground-truth
+  material labels.
+* The second pass verifies both live street triangles and the archived roof.
+  At least 80% of the detected positions must align to within 10° in each
+  representation, now modulo 180°. This catches misaligned hips even when
+  the plan is convincing. The archived span also requires exact owners, base,
+  wall ring and swatch, complete active roof triangles and plan-area agreement.
+* The 60 cm whole-roof colour and its deep core must support the native samples.
+  Reject strong shadows, mixed colours and vegetation. Apply the existing
+  `roofColour` transform to stable changes. Walking geometry, distant roof
+  attributes and the indirect lighting grid read the same result.
+* `nativeRoofs` stores signed millimetres and optional cross-rib orientation
+  and colour. A reserved U band in `archIron` separates the measured map
+  frequency from the panel, join and screw coordinates. It adds no samplers,
+  attributes or shader variants. The generator limits the plan diameter so
+  the unscaled U never crosses into an adjacent band. Tiles follow the
+  measured slope with a row repeat in metres. Distant tile roofs keep the
+  shared aerial shading and skip steel highlights. Packed corrections only
+  touch verified roof attribute ranges and require the original XYZ digest.

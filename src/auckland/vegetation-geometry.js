@@ -324,6 +324,25 @@ export function spray(surface,o,u,v,width,length,col,box,fold,twisted=false){
   }
 }
 
+// On the coarser tree meshes the whole photograph is only a few
+// dozen pixels across. Include the base of the woody axis on the
+// supporting twig. The lowest rows of both images are clear margins.
+// Reflect only the photograph, leaving the physical folds, survey
+// extents, normals and seasonal group order alone.
+export function branchSpray(g,o,u,v,width,length,col,box,fold){
+  const first=g.uv.length
+  spray(g,o,u,v,width,length,col,box,fold)
+  const [left,low,right,high]=boxes[box]
+  const cut=box?.011:fold?.024:.062
+  const reverse=u.x+v.z<0
+  const uv=g.uv
+  for(let k=first;k<uv.length;k+=2){
+    if(!box&&uv[k]===.5)uv[k]=uv[k+1]?.543:.482
+    else if(reverse)uv[k]=right+left-uv[k]
+    if(uv[k+1]===low)uv[k+1]=low+(high-low)*cut
+  }
+}
+
 // The photographed plane leaves share the same four stalk centres
 // at every distance. Stop at the margin above the tip, clear of the
 // short, exposed petiole belonging to the next row of the atlas.
@@ -379,12 +398,19 @@ export function lamina(g,o,u,v,width,length,col,box,compact,near){
 // The outer lobes of a close spray roll to either side of its shoot.
 // Keep the central rib and basal joint fixed. A side shoot joins that
 // rib before the outer leaves have reached their full twist.
-export function foldedSpray(g,o,u,v,width,length,col,box,fold){
+export function foldedSpray(g,o,u,v,width,length,col,box,fold,rib=.538){
   const [left,low,right,high]=boxes[box],n=basis.crossVectors(u,v).normalize()
   const cols=fold?2:1,rows=fold>1?2:1
   const phase=4.27*o.x+1.811*o.y-2.541*o.z+3.161*u.z
   const skew=.44*Math.sin(phase),wave=.283*Math.sin(phase*1.94+.616)
   const rake=.081*Math.sin(phase*.651+v.x*3.91)
+  // Leaves on opposite sides of a deciduous shoot occupy different
+  // layers. Bend the two lobes about the load-bearing vein. The main
+  // blade remains rooted at o even when viewed parallel to either lobe.
+  const spread=box||!fold?.173*fold:.346+.087*(fold-1)+.271*skew
+  // One-piece plane laterals have an off-centre stalk on the lower
+  // edge. The other folds have an actual centre vertex for the joint.
+  const reverse=(box||fold)&&wave<0
   for(let j=0;j<=rows;j++){
     const t=j/rows,turn=skew*t+wave*4*t*(1-t)
     const mid=midpoint.copy(o).addScaledVector(v,length*t).addScaledVector(n,width*fold*.078*t*t)
@@ -395,7 +421,7 @@ export function foldedSpray(g,o,u,v,width,length,col,box,fold){
       const x=i/cols-.5,side=Math.sign(x)
       const curl=Math.sin(phase*1.971+side*.976+t*4.71)
       const free=fold||j
-      const angle=free?turn-side*(.173*fold+.247*curl):0
+      const angle=free?turn-side*(spread+.247*curl):0
       const sn=Math.sin(angle),cs=Math.cos(angle)
       // When there is no centre vertex, put the contact exactly on
       // the lower edge using the stalk's offset from the UV centre.
@@ -404,7 +430,7 @@ export function foldedSpray(g,o,u,v,width,length,col,box,fold){
         .addScaledVector(v,length*x*t*(rake+.151*curl))
       const normal=vertexFacing.copy(n).multiplyScalar(cs).addScaledVector(u,-.832*sn)
         .addScaledVector(v,-.156*fold*t-x*skew).normalize()
-      const tex=box||x!==0?i/cols:(!j?.482:t<1?.461:.538)
+      const tex=box||x!==0?(reverse?1-i/cols:i/cols):(!j?.482:t<1?.461:rib)
       const k=g.vertex(pt,normal,col,mix(left,right,tex),mix(low,high,root),.69+.31*t)
       if(!i||!j)continue
       const a=k-cols-2

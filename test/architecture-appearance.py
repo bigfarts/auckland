@@ -11,7 +11,7 @@ qualifying = survey["qualifying"]
 classify = survey["native_choice"]
 
 
-def windows(spacing, slope, angle, course=False):
+def windows(spacing, slope, angle, course=False, **options):
     # A square of measured surface on a tilted plane with either parallel
     # sheet ribs, perpendicular roof tile rows, or no periodic texture.
     c, s = np.cos(angle), np.sin(angle)
@@ -35,7 +35,7 @@ def windows(spacing, slope, angle, course=False):
     before = texture.__globals__["slope_field"]
     try:
         texture.__globals__["slope_field"] = plane
-        return np.array(list(texture(None, Source(), ("BA32_1000_0101", 0, 0))))
+        return np.array(list(texture(None, Source(), ("BA32_1000_0101", 0, 0), **options)))
     finally:
         texture.__globals__["slope_field"] = before
 

@@ -7,6 +7,7 @@ import {atkinCorner} from './architecture-atkin.js'
 import {hallParking} from './university-hall-forecourt.js'
 import {civic} from './architecture-civic.js'
 import {residence} from './architecture-residence.js'
+import {nativeRoofs} from './architecture-native-data.js'
 import {appearanceFor} from './architecture-appearance.js'
 import {attachedHomes} from './architecture-attached-shell.js'
 import {dwelling} from './architecture-front.js'
@@ -84,7 +85,10 @@ function building(b,m){
   const colour=appearanceFor(id)?.roof??fallback
   if(underside==null&&attachedHomes(b,m,outline,lines,colour))return
   const build=kind===9||dwelling(r)?residence:commercial
-  build(b,m,outline,lines,low,underside,colour)
+  // finishes() applies the measured roof after the original palette
+  // draw. Keep an improved roof tone from reseeding the door and trim.
+  const original=colour!==fallback&&build===residence&&nativeRoofs[id]
+  build(b,m,outline,lines,low,underside,original?fallback:colour)
 }
 export function homes(b){
   for(const m of b.region.houses(b.cx,b.cz,b.size*.5)){

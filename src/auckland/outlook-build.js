@@ -26,6 +26,7 @@ import {campbellOutlook} from './architecture-campbell-tower.js'
 import {skyWorld,bledisloeHouse,splitBledisloe,bledisloePlant} from './architecture-bledisloe-plan.js'
 import {hallRoof} from './architecture-podium.js'
 import {surveyShell} from './architecture-survey-shell.js'
+import {finishNativeRoof,finishPackedRoofs} from './architecture-native.js'
 import {appearanceFor} from './architecture-appearance.js'
 import {drawCrowns} from './architecture-roof-crowns.js'
 import {rooftop} from './architecture-rooftop.js'
@@ -260,10 +261,12 @@ function building(b,s,r){
     !p.storey&&n>0&&wall/n>2.52&&wall/n<4.7?n:Math.max(1,Math.round(wall/pitch))
   const voids=holes.map(q=>corners(q,s)).filter(q=>q.length>=3)
   b.mode=top
+  const firstRoof=b.vertices
   const summit=domestic?base+housePeak(r,outline,lines):museum?base+wall:base+wall+(topDm-wallDm)*.1
   const tiers=domestic&&tierRecord(m,outline)
   const height=tiers?tierRoof(b,tiers,outline,base,shape,tint):
     hallRoof(b,m,outline,voids,lines,base+wall,summit,museum?0:shape,museum?0x777778:tint)
+  finishNativeRoof(id,firstRoof,b.vertices,b.colour,b.uv)
   b.mode=solid
   if(tiers)closeTier(b,height,base,p)
   if(height.nursery)return rooftop(b,m,lines,outline,voids,height,[],base,p,true)
@@ -394,6 +397,7 @@ function unpack(i,j,b){
   }
   correctSheds(position,p,n)
   adjustPackedEaves(i,j,p,n,position,uv,rows)
+  finishPackedRoofs(i,j,p,n,len,colour,uv,rows)
   if(rows||extra){
     const kept=correctedBlocks(i,j,n,rows||[],extra,position,owner,colour,uv,index,s,len)
     return {position,owner,colour,uv,index:kept}

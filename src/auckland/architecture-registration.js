@@ -2,6 +2,7 @@
 // walking sheet has a different outline, building class or fitted roof.
 // Register one exact span per building, regardless of how many of those
 // sources changed. Never discover a building from its new centre.
+import {crownRanges} from './architecture-crown-data.js'
 import {overheadRanges} from './architecture-overhead-data.js'
 import {accessRanges} from './architecture-access-data.js'
 import {retiredRanges} from './architecture-overlap-data.js'
@@ -9,7 +10,7 @@ import {registeredPages} from './architecture-registration-data.js'
 import {shapeHash} from './architecture-clearance.js'
 import {applyInstitution} from './architecture-institution-use.js'
 import {applyReconciliation} from './architecture-reconcile.js'
-import {infillPage,readRegistration} from './architecture-infill.js'
+import {infillPage,alignmentPage,readRegistration} from './architecture-infill.js'
 
 export function surveyBuildings(i,j,rows){
   // Sparse array slots acquire nulls in JSON, notably before slot 14
@@ -28,9 +29,11 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const page=readRegistration(registeredPages[i+'_'+j])
   const current=applyRanges(page,i,j,p,n,size,prior)
   const filled=applyRanges(infillPage(i,j),i,j,p,n,size,current)
-  const active=applyRanges(retiredRanges[i+'_'+j],i,j,p,n,size,filled)
+  const aligned=applyRanges(alignmentPage(i,j),i,j,p,n,size,filled)
+  const active=applyRanges(retiredRanges[i+'_'+j],i,j,p,n,size,aligned)
   const clear=applyRanges(accessRanges[i+'_'+j],i,j,p,n,size,active)
-  return applyRanges(overheadRanges[i+'_'+j],i,j,p,n,size,clear)
+  const overhead=applyRanges(overheadRanges[i+'_'+j],i,j,p,n,size,clear)
+  return applyRanges(crownRanges[i+'_'+j],i,j,p,n,size,overhead)
 }
 
 function applyRanges(page,i,j,p,n,size,prior){

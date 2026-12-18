@@ -1,6 +1,7 @@
 // Source rings are in local decimetres. Reconcile them before constructing
 // the spatial index so collision, vegetation, frontage and street geometry
 // all share one owner and the same entrances.
+import {crownPlans} from './architecture-crown-data.js'
 import {applyOverhead} from './architecture-overhead.js'
 import {accessPlans} from './architecture-access-data.js'
 import {retiredPlans} from './architecture-overlap-data.js'
@@ -46,8 +47,8 @@ export function applyReconciliation(i,j,rows,partial=false){
   applyInfill(i,j,rows,rebase)
   applyOverhead(i,j,rows,partial)
   const key=i+'_'+j,page=outlinePages[key],retired=retiredPlans[key]
-  const access=accessPlans[key]
-  if(!page&&!retired&&!access)return
+  const access=accessPlans[key],crowns=crownPlans[key]
+  if(!page&&!retired&&!access&&!crowns)return
   const byId=new Map(page?.map(q=>[q[0],q]))
   if(access)for(const change of access)byId.set(change[0],change)
   // Recheck the host when it belongs to this sheet. Cross-sheet hosts
@@ -64,6 +65,12 @@ export function applyReconciliation(i,j,rows,partial=false){
   let kept=0,parts
   for(const r of rows){
     const change=byId.get(r[0])
+    // A measured crown can retire only the exact original inference.
+    // A later outline, changed survey, title or rooftop unit takes priority.
+    const tree=crowns&&r[0]<-1e11&&crowns[r[0]]
+    if(tree&&!change&&tree[0]===structureStamp(r)&&r[6]===1&&
+       r[3]===tree[1]&&r[4]===tree[2]&&r[5]===tree[3]&&r[7]===tree[4]&&r[8]===tree[5]&&
+       !r[9]&&!r[10]?.length&&!r[11]?.length&&!r[13]?.length&&!r[14]?.length)continue
     if(change&&structureStamp(r)===change[1]){
       if(!change[2])continue
       if(change[3]){

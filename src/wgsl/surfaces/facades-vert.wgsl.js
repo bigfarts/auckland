@@ -69,13 +69,23 @@ export const archIron=`
 @vertex
 fn main(vertexIn: VertexInput) -> VertexOutput {
     var vertexOut: VertexOutput;
-    vertexOut.vMapUv = (scene.mapTransform * vec3f(vertexIn.uv, 1f)).xy;
-    vertexOut.vNormalMapUv = (scene.normalMapTransform * vec3f(vertexIn.uv, 1f)).xy;
+    // architecture-native.js reserves U bands 32..98 for 176..242 mm
+    // ribs. Adjust only the scan (61 crests per 4.65 m). Keep panel
+    // seams, screws and glare in the unscaled physical coordinates.
+    var panel = vertexIn.uv;
+    var scan = panel;
+    if (panel.x >= 8064f && panel.x < 25216f) {
+        let band = round(panel.x / 256f);
+        panel.x -= band * 256f;
+        scan.x = panel.x * (4.65f / (0.061f * (band + 144f)));
+    }
+    vertexOut.vMapUv = (scene.mapTransform * vec3f(scan, 1f)).xy;
+    vertexOut.vNormalMapUv = (scene.normalMapTransform * vec3f(scan, 1f)).xy;
     vertexOut.vColor = vec4f(vertexIn.color, 1f);
     let transformedNormal = scene.normalMatrix * vertexIn.normal;
     vertexOut.vNormal = normalize(transformedNormal);
     let transformed = vertexIn.position;
-    let result2 = vertexIn.uv * 0.615f;
+    let result2 = panel * 0.615f;
     vertexOut.pitchCoords = vec4f((scene.modelMatrix * vec4f(vertexIn.position, 1f)).xz, result2.x, result2.y);
 ${Projection.vertexToView}
     let worldPosition = scene.modelMatrix * vec4f(transformed, 1f);

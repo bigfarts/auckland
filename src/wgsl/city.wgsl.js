@@ -54,6 +54,10 @@ ${occupation}
     face.edge = vec2f(f32((code >> 5u) & 1u), f32((code >> 6u) & 1u));
   }
 
+  // Roof bit 5 marks an observed tile course. The Y edge flag is
+  // unused by roof projection, including the bit-7 direction form.
+  if (form == 19.0 && (code & 32u) != 0u) { face.edge.y = 1.0; }
+
   // Bay counts on the packed facades are integers. The fractional
   // part carries the same lighting seed as the walking windows.
   // Earlier pages fall back to the facade palette.
@@ -134,8 +138,10 @@ fn skylineRoof(face: City, light: CityLight) -> vec3f {
     let plan = roofPosition(face.place.xz);
     q = vec2f(dot(plan, u), dot(plan, vec2f(-u.y, u.x)));
   }
-  let skin = roofFinish(light.albedo, face.place.xz, q, false);
+  let tiled = face.edge.y > 0.5;
+  let skin = roofFinish(light.albedo, face.place.xz, q, tiled);
   var colour = skin*(light.ambient + light.direct);
+  if (tiled) { return colour; }
   let ray = reflect(-light.eye, light.normal);
   let lobe = max(0.0, dot(ray, scene.sunlight));
   // The calibrated panorama has no analytic solar term. Dynamic
@@ -211,7 +217,8 @@ fn shadeCity(face: City, form: f32, light: CityLight) -> vec3f {
   // even if the storeys beneath it are in another tower's shadow.
   let rim = scene.twilightResponse*scaleFade*light.ambientLight;
   colour *= 1.0 + rim*mix(0.085, 0.514, smoothstep(0.13, 0.764, light.normal.y));
-  return vec4f(colour, select(1.0, 0.4375, form == 19.0));
+  let roofMask = select(0.4375, 0.5, face.edge.y > 0.5);
+  return vec4f(colour, select(1.0, roofMask, form == 19.0));
 }
 `
 

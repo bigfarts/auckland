@@ -1,4 +1,4 @@
-// node test/architecture-infill.mjs [--all]
+// node test/architecture-infill.mjs [--all|--alignment]
 // Run against the actual AKL2 and AKV2 payloads. No network or GPU.
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
@@ -11,7 +11,8 @@ import {Region,pathBounds,within} from '../src/auckland/world.js'
 import {corners,edges,openingHeight,houseWall} from '../src/auckland/roofs.js'
 import {structureStamp} from '../src/auckland/architecture-plan-stamp.js'
 import {infillPages} from '../src/auckland/architecture-infill-data.js'
-import {infillPage} from '../src/auckland/architecture-infill.js'
+import {alignmentPages} from '../src/auckland/architecture-alignment-data.js'
+import {infillPage,alignmentPage} from '../src/auckland/architecture-infill.js'
 import {applyReconciliation} from '../src/auckland/architecture-reconcile.js'
 import {registeredBuildings} from '../src/auckland/architecture-registration.js'
 import {blocks,outlook} from '../src/auckland/outlook-build.js'
@@ -26,12 +27,14 @@ function area(path){
   return a*.005
 }
 const peak=q=>Math.max(...q.filter((_,k)=>k%5===2))
-const keys=Object.keys(infillPages),all=process.argv.includes('--all')
+const aligning=process.argv.includes('--alignment')
+const keys=Object.keys(aligning?alignmentPages:infillPages),all=aligning||process.argv.includes('--all')
+let rotated=0,mapped=0,removed=0
 const seen=new Set(),examples=[]
 let probes=0,schools=0,houses=0,refitted=0,heights=0,pages=0,beforeFaces=0,afterFaces=0
 for(let keyIndex=0;keyIndex<keys.length;keyIndex++){
   const key=keys[keyIndex],[i,j]=key.split('_').map(Number)
-  const [n,size,...entries]=infillPage(i,j)
+  const [n,size,...entries]=aligning?alignmentPage(i,j):infillPage(i,j)
   if(!all&&keyIndex%27&&!entries.some(row=>row[3][6]===7||row[6]))continue
   const raw=read('sheets/'+key),survey=read('roofs/'+key)
   const source=new Map(JSON.parse(raw.subarray(-raw.readUInt32LE(16))).b.map(r=>[r[0],r]))
@@ -53,19 +56,38 @@ for(let keyIndex=0;keyIndex<keys.length;keyIndex++){
   }
   for(const [first,count,,old,ring,stamp,fit] of entries){
     const id=old[0],before=source.get(id),r=near.get(id)
-    assert(id< -1e11&&!seen.has(id))
+    assert(id<0&&!seen.has(id))
     seen.add(id)
     assert.equal(structureStamp(before),stamp)
     assert.deepEqual(before[1],old[1])
-    assert(before[1].every(value=>value%10===5))
+    const moved=aligning&&id> -1e11
+    if(aligning){
+      assert.equal(ring.length,old[1].length)
+      assert(!infillPage(i,j)?.byId.has(id))
+      assert.equal(r[9]||'',before[9]||'')
+      if(moved){
+        mapped++
+        const step=ring.slice(0,2).map((v,k)=>v-old[1][k])
+        assert(Math.hypot(...step)>9&&Math.hypot(...step)<31)
+        assert(ring.every((v,k)=>v-old[1][k]===step[k%2]))
+        assert.equal(area(ring),area(old[1]))
+      }else{
+        rotated++
+        assert.equal(ring.length,8)
+        const angle=q=>Math.atan2(q[3]-q[1],q[2]-q[0])
+        assert(Math.abs(Math.sin(angle(ring)-angle(old[1])))>.029)
+      }
+    }else assert(id< -1e11&&before[1].every(value=>value%10===5))
     assert(!before[10]?.length&&!before[11]?.length)
     assert.deepEqual(before.slice(2,9),r.slice(2,9))
     assert.deepEqual(r[1],ring)
     assert.deepEqual(old[12],roof[id])
-    assert(area(ring)/area(old[1])>1.06&&area(ring)/area(old[1])<2.36)
+    const ratio=area(ring)/area(old[1])
+    assert(aligning?ratio>.67&&ratio<1.57:ratio>1.06&&ratio<2.36)
     const after=edges(corners(ring,sheet)),prior=edges(corners(old[1],sheet))
-    assert(after.length>=4&&after.every(e=>e.w>=1.35))
-    for(let k=0;k<after.length;k++){
+    if(moved)assert.equal(after.length,prior.length)
+    else assert(after.length>=4&&after.every(e=>e.w>=1.35))
+    for(let k=0;!moved&&k<after.length;k++){
       const a=after[k],b=after[(k+1)%after.length]
       assert(Math.abs(a.nx*b.nx+a.nz*b.nz)<.138,'Non-orthogonal join on '+id)
     }
@@ -88,7 +110,8 @@ for(let keyIndex=0;keyIndex<keys.length;keyIndex++){
     const a=openingHeight({r:old,s:sheet},prior)
     const b=openingHeight({r,s:sheet},after)
     let newArea=0
-    for(let x=m.a+.27;x<m.c;x+=.69)for(let z=m.b+.26;z<m.d;z+=.69){
+    const step=aligning ? .135 : .69
+    for(let x=m.a+.4*step;x<m.c;x+=step)for(let z=m.b+.4*step;z<m.d;z+=step){
       if(!within(ring,x-sheet.x,z-sheet.z,.1))continue
       if(!within(old[1],x-sheet.x,z-sheet.z,.1)){
         assert(region.blocked(x,z,0,h=>h.id===id),'New owner missing from collision')
@@ -98,7 +121,15 @@ for(let keyIndex=0;keyIndex<keys.length;keyIndex++){
         heights++
       }
     }
-    assert(newArea>0)
+    if(aligning){
+      const base=pathBounds(old[1],.1,sheet.x,sheet.z)
+      for(let x=base.a+.19;x<base.c;x+=.55)for(let z=base.b+.19;z<base.d;z+=.55){
+        if(within(ring,x-sheet.x,z-sheet.z,.1)||!within(old[1],x-sheet.x,z-sheet.z,.1))continue
+        assert(!region.blocked(x,z,0,h=>h.id===id),'Old collision remained')
+        removed++
+      }
+    }
+    assert(newArea>0,`No new area sampled for ${id}`)
     probes+=newArea
     // Re-running the same survey must be harmless. A later survey
     // changing the base, ring, height or measured ridge must win.
@@ -117,7 +148,7 @@ for(let keyIndex=0;keyIndex<keys.length;keyIndex++){
     }
     if(r[6]===7)schools++
     if(r[6]===1||r[6]===2)houses++
-    if(r[6]===7||keyIndex%27===0&&first===entries[0][0]||fit&&refitted%7===1)
+    if(aligning||r[6]===7||keyIndex%27===0&&first===entries[0][0]||fit&&refitted%7===1)
       examples.push([m.x,m.z,id])
   }
   beforeFaces+=blocks([[i,j,entries.map(q=>q[3])]]).index.length/3
@@ -128,7 +159,10 @@ for(let keyIndex=0;keyIndex<keys.length;keyIndex++){
   pages++
 }
 assert(schools>0&&houses>0&&refitted>0&&heights>100)
-if(all){
+if(aligning){
+  assert.deepEqual([pages,rotated,mapped,refitted],[35,28,8,3])
+  assert(removed>100)
+}else if(all){
   assert.equal(pages,348)
   assert.equal(seen.size,826)
   assert.equal(schools,5)
@@ -155,4 +189,4 @@ for(const [x,z,id] of examples){
     }
   }
 }
-console.log({pages,buildings:seen.size,houses,schools,refitted,heights,probes,beforeFaces,afterFaces,examples:examples.length,triangles})
+console.log({pages,rotated,mapped,removed,buildings:seen.size,houses,schools,refitted,heights,probes,beforeFaces,afterFaces,examples:examples.length,triangles})

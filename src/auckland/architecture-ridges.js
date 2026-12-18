@@ -1,3 +1,4 @@
+import {nativeProjection} from './architecture-native.js'
 import {patches} from './architecture-patches.js'
 import {fold,flashing} from './architecture-crimp.js'
 
@@ -171,13 +172,14 @@ export function pitchedEave(b,e,a,d,h){
   // Leave these joints as folded metal instead of inverting roof UVs.
   const dx=d.x-a.u,dz=d.z-a.v
   if((d.v-a.v)*dx-(d.u-a.u)*dz<.0001||dz*(a.x-a.u)-dx*(a.z-a.v)<.0001)return false
-  const {wings,x0,z0,scale,material}=h.eaveCover
+  const {wings,x0,z0,scale,material,native}=h.eaveCover
   const x=(a.x+d.x)*.5,z=(a.z+d.z)*.5
   const f=plane(wings,x-.000001*e.nx,z-.000001*e.nz)
   const mag=Math.hypot(f[0],f[1])
   if(mag<.05)return false
   const u=f[1]/mag,v=-f[0]/mag,stretch=Math.hypot(1,mag)
-  const uv=(x,z)=>[(x*u+z*v)/scale,(z*u-x*v)*stretch/scale]
+  const uv=native?nativeProjection(native,u,v,stretch):
+    (x,z)=>[(x*u+z*v)/scale,(z*u-x*v)*stretch/scale]
   b.face(material,h.colour,[a.u,a.outer,a.v],[d.u,d.outer,d.v],
     [d.x,d.y,d.z],[a.x,a.y,a.z],[
       ...uv(a.u-x0,a.v-z0),...uv(d.u-x0,d.v-z0),
@@ -197,7 +199,7 @@ export function vergeCap(b,e,a,h){
   fold(b,[a.x,a.y,a.z],[x,a.outer,z],h.skin==='panTiles',h.flashing,h)
 }
 
-export function measuredRoof(b,data,outline,idx,wall,basis,colour,detail,skin,style,source=outline,drop=0){
+export function measuredRoof(b,data,outline,idx,wall,basis,colour,detail,skin,style,source=outline,drop=0,native=null){
   // A measured shop awning can move the wall in from the plan eave.
   // Keep ridge origins in the original survey frame when clipping to it.
   const wings=envelope(data,source,drop)
@@ -213,7 +215,7 @@ export function measuredRoof(b,data,outline,idx,wall,basis,colour,detail,skin,st
   }
   const scale=skin==='panTiles'?1:.615
   const x0=outline[0][0],z0=outline[0][1],material=skin==='roof'?'archIron':skin
-  if(b.level<2&&(skin==='roof'||skin==='panTiles'))h.eaveCover={wings,x0,z0,scale,material}
+  if(b.level<2&&(skin==='roof'||skin==='panTiles'))h.eaveCover={wings,x0,z0,scale,material,native}
   const caps=b.level<3,trim=caps?flashing(colour,skin==='panTiles',1.049):0
   for(const {p,f} of patches(pieces,wings.bank.length)){
     const point=q=>[q[0],wall+value(f,q[0],q[1]),q[1]]
@@ -222,8 +224,10 @@ export function measuredRoof(b,data,outline,idx,wall,basis,colour,detail,skin,st
     // The long-range pack stores a direction per plane. Its metre UVs
     // can be projected from the survey coordinates in the shader.
     const direction=b.level===3?[u,v]:null
+    const project=native&&nativeProjection(native,u,v,stretch)
     const uv=q=>{
       const x=q[0]-x0,z=q[1]-z0
+      if(project)return project(x,z)
       return [(x*u+z*v)/scale,(z*u-x*v)*stretch/scale]
     }
     if(caps)for(let i=0;i<p.length;i++)seam(b,f,point(p[i]),point(p[(i+1)%p.length]),skin,wings,trim,h)

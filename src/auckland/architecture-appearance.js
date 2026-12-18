@@ -1,3 +1,4 @@
+import {nativeRoofs} from './architecture-native-data.js'
 import {paints,mixed,ribs} from './architecture-appearance-data.js'
 
 // RGB values are unlit survey inputs in the same space as m.r[5].
@@ -22,10 +23,16 @@ function unpack(row){
 export function appearanceFor(fid,slope){
   if(!Number.isSafeInteger(fid))return
   const record=paints[fid],bands=mixed[fid]
-  if(!record&&!bands)return
+  const native=record||bands?null:nativeRoofs[fid]
+  if(!record&&!bands&&!native)return
   let q=records.get(fid)
   if(!q){
     q=unpack(record)
+    if(native){
+      q.cover=native[0]<0?'tile':'iron'
+      q.spacing=Math.abs(native[0])*.001
+      if(native[2]!=null)q.roof=native[2]
+    }
     if(bands){
       const [pitch,low,lowRGB,high,highRGB,lowSpacing,highSpacing]=bands
       q.flat={...q,cover:low,roof:lowRGB}
@@ -40,8 +47,9 @@ export function appearanceFor(fid,slope){
   const face=bands?(slope<q.pitch?q.flat:q.steep):q
   // Preserve the actual plane orientation on slopes. Below 7% measured
   // rise, use a coherent optical axis where a flat sheet was sampled.
-  if(face.cover==='iron'&&slope>=0&&slope<.07&&ribs[fid]!=null){
-    if(!level.has(fid))level.set(fid,{...face,across:ribs[fid]})
+  const across=native?.[1]!=null?native[1]*.0001:ribs[fid]
+  if(face.cover==='iron'&&slope>=0&&slope<.07&&across!=null){
+    if(!level.has(fid))level.set(fid,{...face,across})
     return level.get(fid)
   }
   return face

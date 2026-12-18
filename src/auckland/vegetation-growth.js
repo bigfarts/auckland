@@ -14,7 +14,7 @@ import {ovalBlade} from './vegetation-blades.js'
 import {gardenTip} from './vegetation-shrub.js'
 import {conifer,needleSpray,needles,tornEnd} from './vegetation-conifers.js'
 import {jitterSeed} from './world.js'
-import {Surface,DenseLeaves,between,move,polar,vec,cross,axisFor,tint,limb,spray,foldedSpray,lamina} from './vegetation-geometry.js'
+import {Surface,DenseLeaves,between,move,polar,vec,cross,axisFor,tint,limb,branchSpray,foldedSpray,lamina} from './vegetation-geometry.js'
 
 const angle=2.39996323
 
@@ -109,7 +109,7 @@ function broadleaf(g,a,start,size,col,level){
   // of a leaf. The two halves retain different planes and normals.
   const sheltered=a.sheltered
   const fold=!level&&a.shade<(sheltered?.978:.792)?1:2-level
-  const draw=level?spray:foldedSpray
+  const draw=level?branchSpray:foldedSpray
   draw(g,start,u,v,r,size,col,1+tile,fold)
   if(level===2)return
   const n=cross(u,v)
@@ -143,17 +143,26 @@ function spreadingTip(g,a,o,size,col){
     foldedSpray(g,o,u,v,1.033*size,size,col,0,2)
     return
   }
-  const width=size*(.896+.047*roll),n=cross(u,v)
-  foldedSpray(g,o,u,v,width,size,col,0,1)
-  for(let i=0;i<2;i++){
-    const side=i?-1:1
-    const t=.218+.193*i+.072*roll
-    const junction=move(o,v,t*size).addScaledVector(n,.078*t*width)
-    const rise=.854+.212*Math.sin(phase*1.79+i)
+  const paired=(Math.floor(phase)&1)===0
+  const width=size*(.857+.049*roll),length=size*(.904+.029*roll),n=cross(u,v)
+  // The photographed twig forks above the root. Run the crease
+  // through the left, central or right fork so BOTH secondary stems
+  // meet opaque tissue instead of a patch of sky between branches.
+  const first=.218+.072*roll
+  const rib=first<.199?.349:first<.263?.543:.722
+  foldedSpray(g,o,u,v,width,length,col,0,1,rib)
+  // Reuse the last four triangles for a pair of smaller laterals
+  // or a second folded fan. A forked tip retains its silhouette when
+  // the camera moves edge-on past the leading spray.
+  for(let i=0;i<(paired?1:2);i++){
+    const side=paired?(v.z<0?-1:1):i?-1:1
+    const t=first+.193*i
+    const junction=move(o,v,t*length).addScaledVector(n,.078*t*width)
+    const rise=1.079+.273*Math.sin(phase*1.79+i)
     const d=move(v,n,side*rise).addScaledVector(u,side*.478).normalize()
     const w=cross(d,move(u,n,.49*roll))
-    const span=size*(.384-.079*i+.032*roll)
-    foldedSpray(g,junction,w,d,.906*span,span,tint(col,i?1.046:.887),0,0)
+    const span=size*((paired?.589:.481-.089*i)+.038*roll)
+    foldedSpray(g,junction,w,d,.906*span,span,tint(col,i?1.046:.887),0,+paired)
   }
 }
 
@@ -375,7 +384,7 @@ export function crown(form,level,cache,profile){
       const colour=leafColour(a,cfg.atlas)
       if(cfg.atlas===3)needleSpray(leaves,a,start,size,colour,level)
       else if(cfg.atlas===1)broadleaf(leaves,a,start,size,colour,level)
-      else if(level)spray(leaves,start,a.u,a.v,size*.983,size,colour,cfg.atlas,2-level)
+      else if(level)branchSpray(leaves,start,a.u,a.v,size*.983,size,colour,cfg.atlas,2-level)
       else spreadingTip(leaves,a,start,size,colour)
       clearWalk(leaves,startIndex,clear)
       if(shape){

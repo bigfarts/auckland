@@ -152,10 +152,18 @@ export function broadleafSprigs(){
       ctx.beginPath();ctx.rect(.004,.003,.992,.988);ctx.clip()
       const bend=random(-.061,.07)
       let px=.5,py=0
+      // Pass the stem through both physical branch joints of
+      // broadleaf(). The 1.1% clear border is outside the mapped
+      // interval. Let the tip wander freely above the upper joint.
       const arms=8+(k%2)
+      const first=.011+.989*.153,step=.989*.231
+      const curve=.014*Math.cos(2.31*k)
       for(let i=0;i<arms;i++){
         const f=(i+random(0,.225))/(arms-.653)
-        const x=.5+Math.sin(i*.816+k*.54)*.031+bend*f,y=.093+f*.692
+        const y=.093+f*.692
+        const base=curve*Math.sin(Math.PI*(y-first)/step)
+        const tip=Math.sin(i*.816+k*.54)*.031+bend*f
+        const x=.5+base+(tip-base)*Math.min(1,Math.max(0,(y-.44)*6))
         line(px,py,x,y,.019-.014*f,'#786347')
         px=x;py=y
         const side=(i+k)%2?1:-1

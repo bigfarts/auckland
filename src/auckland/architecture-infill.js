@@ -1,8 +1,9 @@
 // These sheets store an original AKV2 span and its audited contour
-// together. Leave archived LINZ/OSM rings, terraces and all unselected
-// inferred buildings alone. One small decode serves the whole sheet.
+// together. Cache pages separately for eroded infill and for alignments
+// supported by measured eaves. The source archive stays immutable.
 import {gunzipSync} from '../../vendor/three/fflate.module.js'
 import {infillPages} from './architecture-infill-data.js'
+import {alignmentPages} from './architecture-alignment-data.js'
 import {structureStamp} from './architecture-plan-stamp.js'
 
 export function readRegistration(data){
@@ -14,23 +15,29 @@ export function readRegistration(data){
 
 const cache=new Map()
 export function infillPage(i,j){
-  const key=i+'_'+j,raw=infillPages[key]
+  return planPage(i+'_'+j,infillPages)
+}
+export function alignmentPage(i,j){
+  return planPage(i+'_'+j,alignmentPages)
+}
+function planPage(key,source){
+  const raw=source[key]
   if(!raw)return
-  let page=cache.get(key)
+  let page=cache.get(raw)
   if(!page){
     page=readRegistration(raw)
     page.byId=new Map(page.slice(2).map(q=>[q[3][0],q]))
     if(cache.size>=16)cache.delete(cache.keys().next().value)
-    cache.set(key,page)
+    cache.set(raw,page)
   }
   return page
 }
 
 export function applyInfill(i,j,rows,rebase){
-  const page=infillPage(i,j)
-  if(!page)return
+  const page=infillPage(i,j),aligned=alignmentPage(i,j)
+  if(!page&&!aligned)return
   for(const r of rows){
-    const edit=page.byId.get(r[0])
+    const edit=page?.byId.get(r[0])||aligned?.byId.get(r[0])
     if(!edit||structureStamp(r)!==edit[5])continue
     const [,,,source,path,,refit]=edit
     if(r[10]?.length||r[13]?.length||r[14]?.length||
