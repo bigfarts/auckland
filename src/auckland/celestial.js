@@ -79,6 +79,11 @@ export function ephemeris(time,site,onlySun=false){
   const lambda=mean+1.915*sin(solarAnomaly)+.02*sin(2*solarAnomaly)
   const theta=(280.46061837+360.98564736629*j+site.lon)%360
   const sun=body(site,theta,tilt,lambda)
+  // USNO low-precision Sun–Earth distance (AU). Reuse the mean
+  // anomaly already computed for ecliptic longitude.
+  // https://aa.usno.navy.mil/faq/sun_approx
+  sun.longitude=lambda
+  sun.distanceAU=1.00014-.01671*cos(solarAnomaly)-.00014*cos(2*solarAnomaly)
   if(onlySun)return sun
 
   const t=j+1.5

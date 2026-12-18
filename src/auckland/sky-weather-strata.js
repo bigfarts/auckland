@@ -186,9 +186,9 @@ export const upperLight=`
       shade=exp(-.368*layer.y-4.49*span*toward);
     }
     float day=smoothstep(-.146,.123,sy);
-    vec3 diffuse=diffuseLight(4.19,sy)*solar*1.98+vec3(.11,.135,.178)*day;
+    vec3 diffuse=diffuseLight(4.19,sy)*incidentSun()*1.98+vec3(.11,.135,.178)*day;
     float forward=hg(.716,mu);
-    vec3 incident=solar*sun*(.084+.214*forward);
+    vec3 incident=incidentSun()*sun*(.084+.214*forward);
     vec3 lit=incident*(.141+.859*shade)+diffuse*(.584+.618*layer.w+.256*shade);
     if(nightLevel>.001){
       float power=localLight(observer.xz+ray.xz*layer.z,9.16);

@@ -2,6 +2,7 @@ import {canopyDay} from './canopy-calendar.js'
 import * as T from '../../vendor/three/three.module.js'
 import {toRegion} from './archive.js'
 import {cityDate,cityInstant,formatTime,observer,ephemeris,horizontal,sunlightHours} from './celestial.js'
+import {fogDepth} from './sky-weather-fog.js'
 import {fetchWeather} from './forecast.js'
 
 const bound=T.MathUtils.clamp,step=T.MathUtils.smoothstep,mix=T.MathUtils.lerp
@@ -154,6 +155,8 @@ export class Climate {
     const {u,site}=this
     const data=this.data=ephemeris(this.time,site)
     u.sunVector.value.fromArray(data.sun.vector)
+    u.solarScale.value=this.active?1/data.sun.distanceAU:1
+    u.fogHeight.value=this.active?fogDepth(data.sun,this.samples):27.7
     u.moonVector.value.fromArray(data.moon.vector)
     const a=data.sun.apparent
     const night=this.active?1-step(a,-7.2,3.2):0
@@ -220,7 +223,7 @@ export class Climate {
     for(const k of vectors){
       const distance=k==='direction'?turn(v.direction,t.direction):t[k]-v[k]
       const speed=k==='wet'?(distance<0?.067:.52):1.614
-      if(Math.abs(distance)<.0002*Math.max(1,t[k]))v[k]=t[k]
+      if(Math.abs(distance)<=.0002*Math.max(1,t[k]))v[k]=t[k]
       else{
         if(k==='visibility')v[k]=1/ease(1/v[k],1/t[k],dt,speed)
         else v[k]=ease(v[k],v[k]+distance,dt,speed)

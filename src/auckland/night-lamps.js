@@ -73,7 +73,7 @@ function projectors(view,quality){
     lampClip:{value:new T.Vector2()},lampDepth:{value:null},lampScene:{value:null},
     lampStone:{value:null},lampChips:{value:null},lampRelief:{value:0},
     lampRange:{value:new T.Vector2([1210,2150,3090][quality],[2310,4050,5580][quality])},
-    rainLevel:w.rainLevel,mistDensity:w.mistDensity,wetness:w.wetness,localHours:w.localHours,
+    rainLevel:w.rainLevel,mistDensity:w.mistDensity,fogHeight:w.fogHeight,wetness:w.wetness,localHours:w.localHours,
     nightLevel:w.nightLevel,sceneGrade:w.sceneGrade
   }
   const shape=new T.CylinderGeometry(1,1,1,8,1,false).translate(0,-.5,0)

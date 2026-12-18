@@ -103,9 +103,9 @@ export function createSky(view,quality){
   const lastLayers=new T.Vector4(0,0,0,0),lowerCover={value:0}
   const sampled={
     windOffset:{value:lastWind},weatherTime:{value:0},cloudField:{value:new T.Vector3()},
-    sunVector:{value:lastSun},moonVector:{value:lastMoon},
+    sunVector:{value:lastSun},moonVector:{value:lastMoon},solarScale:{value:1},
     cloudBase:{value:0},cloudCover:{value:0},cloudLayers:{value:new T.Vector4(0,0,0,0)},
-    rainLevel:{value:0},mistDensity:{value:0}
+    rainLevel:{value:0},mistDensity:{value:0},fogHeight:{value:27.7}
   }
   function prepare(){
     if(surveys.length)requestSurveys()
@@ -317,9 +317,16 @@ export function createSky(view,quality){
     pupil.set(motion.x,motion.y,motion.z,cover<.066?0:1/baseRange)
     const threshold=cover<.066?39:Math.min(17,baseRange*.0074)
     const twilight=Math.abs(w.sunVector.value.y)<.126
-    const climateChanged=Math.abs(w.cloudCover.value-cover)>=.008||Math.abs(w.cloudBase.value-base)>=14||
+    // Eased weather changes can end well below the usual sampling
+    // threshold. Resolve the exact empty column in the panorama, high
+    // resolution sky and shadows on the same frame as the controls.
+    const empty=w.cloudCover.value===0&&layers.w*(layers.x+layers.y+layers.z)===0
+    const wasEmpty=cover===0&&lastLayers.w*(lastLayers.x+lastLayers.y+lastLayers.z)===0
+    const climateChanged=empty!==wasEmpty||Math.abs(w.cloudCover.value-cover)>=.008||
+      Math.abs(w.cloudBase.value-base)>=14||
       Math.abs(layers.x-lastLayers.x)>.006||Math.abs(layers.y-lastLayers.y)>.006||
       Math.abs(layers.z-lastLayers.z)>.006||Math.abs(layers.w-lastLayers.w)>.006||
+      (mist>.000064&&Math.abs(w.fogHeight.value-sampled.fogHeight.value)>.468)||
       Math.abs(w.rainLevel.value-rain)>=.024||Math.abs(mist-sampled.mistDensity.value)>.000005||
       lastSun.distanceToSquared(w.sunVector.value)>(twilight?.000003:.000012)||
       lastMoon.distanceToSquared(w.moonVector.value)>.000017
@@ -346,6 +353,8 @@ export function createSky(view,quality){
       lowerCover.value=T.MathUtils.lerp(cover,projected.x,layers.w)
       sampled.rainLevel.value=rain=w.rainLevel.value
       sampled.mistDensity.value=mist
+      sampled.fogHeight.value=w.fogHeight.value
+      sampled.solarScale.value=w.solarScale.value
       lastSun.copy(w.sunVector.value)
       lastMoon.copy(w.moonVector.value)
       lastWind.copy(wind)

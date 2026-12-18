@@ -13,7 +13,9 @@ const air=`
   const float pi=3.14159265359;
   const vec3 gas=vec3(.005802,.013558,.0331);
   const vec3 ozone=vec3(.00065,.001881,.000085);
+  uniform float solarScale;
   const vec3 solar=vec3(10.8,11.9,12.8);
+  vec3 incidentSun(){return solar*(solarScale*solarScale);}
   float sq(float a){return a*a;}
   float sat(float a){return clamp(a,0.,1.);}
   float hg(float g,float mu){
@@ -282,6 +284,9 @@ export const atmosphere=clearSky+`
       vec3 sunriseColor=litMorning(d,cosine,angle);
       sky=mix(sky,sunriseColor,.991*solarWindow);
     }
+    // Scale the solar air column, including dawn. The stellar, lunar
+    // and city-light terms below are kept independent.
+    sky*=solarScale*solarScale;
     float phase=.5-.5*dot(moonVector,sunVector);
     float lunarAngle=max(0.,dot(d,moonVector));
     float moonlight=smoothstep(-.034,.16,moonVector.y)*phase*phase;
@@ -302,7 +307,7 @@ export const atmosphere=clearSky+`
     overcastNight+=vec3(.00221,.0028,.00346)*moonlight*(1.-.77*rainLevel);
     overcastNight+=cityGlow*vec3(.0042,.0052,.0064);
     overcastNight+=halo*vec3(.0167,.0126,.0088);
-    scatter=mix(scatter,overcastNight,nightLevel);
+    scatter=mix(scatter*(solarScale*solarScale),overcastNight,nightLevel);
     sky=mix(sky,scatter,film*(.878+.117*film));
     gl_FragColor=vec4(sky,1.);
   }

@@ -12,16 +12,17 @@ export function solarAperture(renderer,uniforms){
   const pass=new FullScreenQuad(new T.ShaderMaterial({
     depthTest:false,depthWrite:false,
     uniforms:{depth:uniforms.depth,weatherSky:uniforms.weatherSky,sunVector:uniforms.sunVector,
-      clip:uniforms.clip,sun,edge},
+      clip:uniforms.clip,solarScale:uniforms.solarScale,sun,edge},
     vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader:`
       uniform highp sampler2D depth;
       uniform sampler2D weatherSky;
       uniform vec3 sunVector,sun;
+      uniform float solarScale;
       uniform vec2 edge,clip;
       void main(){
         vec2 pos=.5+edge*sun.xy/max(.01,-sun.z);
-        vec2 rad=.00465*edge*(1.+sun.xy*sun.xy)/max(.01,-sun.z);
+        vec2 rad=.00465305*solarScale*edge*(1.+sun.xy*sun.xy)/max(.01,-sun.z);
         vec2 gap=max(abs(pos-.5)-.5,vec2(0.));
         float d=length(gap/edge);
         float visible=0.;
@@ -91,6 +92,6 @@ vec3 veilingLight(vec3 ray,float path){
   float column=1.-exp(-path*.000813);
   float level=1./(1.+54.*world.y*world.y);
   float medium=column*level*mix(.19,1.,coverage.b)*twilight*low*(broad*.599+corona*.861);
-  return beam*(optics+medium)*transmittance*(1.-smoothstep(1.04,1.5,angle));
+  return beam*(solarScale*solarScale)*(optics+medium)*transmittance*(1.-smoothstep(1.04,1.5,angle));
 }
 `

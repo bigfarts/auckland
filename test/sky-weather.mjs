@@ -53,6 +53,38 @@ for(const raw of ['-1,0,1','0.3,,.9','1,2,3','0.26,.52','0.26,hello,0.12']){
   assert.equal(climateQuery(new URLSearchParams({layers:raw})).layers,undefined)
 }
 const station=()=>({camera:{position:new Vector3()},weather:weatherUniforms(new Vector3()),invalidate(){}})
+// A summer/winter change affects orbital flux and air mass differently.
+{
+  const clock=new Climate(station(),new URLSearchParams())
+  assert.equal(clock.u.solarScale.value,1)
+  clock.set({weather:'clear',date:'2027-01-04',hours:12.5,immediate:true})
+  const summer=clock.u.solarScale.value**2
+  assert(clock.data.sun.apparent>64)
+  clock.set({date:'2027-07-04'})
+  const winter=clock.u.solarScale.value**2
+  assert(clock.data.sun.apparent<33)
+  assert(summer/winter>1.067&&summer/winter<1.072)
+  assert.equal(clock.u.cloudCover.value,0)
+  assert.equal(clock.target.visibility,80000)
+  const calm={weather:'mist',hours:7.79,immediate:true}
+  clock.set(calm)
+  const extinction=clock.u.mistDensity.value
+  assert(clock.u.fogHeight.value<24)
+  clock.set({hours:13})
+  assert.equal(clock.u.fogHeight.value,27.7)
+  clock.set({date:'2027-04-04',wind:6,bearing:45,immediate:true})
+  assert(clock.u.fogHeight.value>108)
+  const replay=new Climate(station(),clock.url(new URL('https://example.org/')).searchParams)
+  assert.equal(replay.u.fogHeight.value,clock.u.fogHeight.value)
+  clock.set({bearing:225,immediate:true})
+  assert.equal(clock.u.fogHeight.value,27.7)
+  assert.equal(clock.u.mistDensity.value,extinction)
+  assert.equal(clock.target.visibility,745)
+  clock.set({weather:'original'})
+  assert.equal(clock.u.solarScale.value,1)
+  assert.equal(clock.u.fogHeight.value,27.7)
+  console.log('Sun–Earth distance, fog profiles, wind and visibility checked')
+}
 const originalFetch=globalThis.fetch
 try{
   let polls=0
@@ -255,6 +287,16 @@ if(process.env.URL){
         sky.update(true)
         if(highCloud())throw Error('Wisps visible on a clear day '+date)
       }
+      // Exercise the last, sub-threshold frame of a preset change.
+      // With no movement, waiting for a cache timeout can otherwise
+      // leave traces in the panorama for several seconds.
+      climate.set({weather:'clear',cloud:.00192,immediate:true})
+      sky.update(true)
+      climate.set({weather:'clear'})
+      climate.advance(1.46)
+      climate.advance(.01)
+      if(climate.pending||w.cloudCover.value!==0)throw Error('Transition to Clear incomplete')
+      if(!sky.update(false)||highCloud())throw Error('Last cloud frame was cached')
       climate.set({weather:'broken',date:'2026-12-18',cloud:0,immediate:true})
       sky.update(true)
       const zeroCover=highCloud()

@@ -375,6 +375,7 @@ export function rendererFor(canvas,quality){
       broadShadow()
     }
     const update=p.distanceTo(last)>5.75
+    if(quality)solarDisc.value.x=.00465305*weather.solarScale.value/(2*extent)
     solarDisc.value.z=sample*2.39996323
     cull()
     if(update){

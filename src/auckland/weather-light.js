@@ -38,14 +38,17 @@ export function celestialLighting(view,sun,skyLight){
     const m=1/(Math.max(0,s.y)+.50572*Math.pow(6.07995+Math.max(0,altitude),-1.6364))
     const mass=Math.max(-.3,m-1.09)
     const rim=ramp(altitude,-.4,1.46)
-    const direct=(1-.96*overcast)*rim
+    // Inverse-square solar irradiance. Leave the lunar term and night
+    // ambient as independent sources when the sun has set.
+    const irradiance=w.solarScale.value**2
+    const direct=(1-.96*overcast)*rim*irradiance
     const moonbeam=(.049+.286*moonlit)*night*(1-.78*overcast)
     flux.set(
       Math.exp(-.047*mass)*direct+moonbeam*.697,
       Math.exp(-.088*mass)*direct+moonbeam*.832,
       Math.exp(-.157*mass)*direct+moonbeam
     )
-    const sky=1+overcast*.713-night*.186+.18*rim*(1-ramp(s.y,.024,.281))
+    const sky=(1+overcast*.713-night*.186+.18*rim*(1-ramp(s.y,.024,.281)))*(1+(irradiance-1)*(1-night))
     bounce.set(sky*(1-.074*cloud),sky*(1-.025*cloud),sky*(1+.048*cloud))
     skyLight.color.setRGB(hemisphere.r*bounce.x,hemisphere.g*bounce.y,hemisphere.b*bounce.z)
     skyLight.groundColor.setRGB(ground.r*bounce.x,ground.g*bounce.y,ground.b*bounce.z)

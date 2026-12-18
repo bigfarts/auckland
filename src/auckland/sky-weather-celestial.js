@@ -33,7 +33,7 @@ export const celestial=cloudAtlas+`
   uniform sampler2D pathLight,lunar;
   uniform float lunarTable;
   uniform mat3 moonBody;
-  uniform float weatherMode;
+  uniform float weatherMode,solarScale;
   uniform vec3 observer,sunVector,moonVector;
   vec3 directDisc(vec3 d,vec3 toward,float r,float pixel,bool moon){
     float delta=length(toward-d);
@@ -67,7 +67,7 @@ export const celestial=cloudAtlas+`
   vec3 atmosphereLight(vec3 d){
     float pixel=max(.000001,.5*(length(dFdx(d))+length(dFdy(d))));
     vec4 skyValue=skySample(d);
-    vec3 discs=directDisc(d,sunVector,.00465,pixel,false)+directDisc(d,moonVector,.00457,pixel,true);
+    vec3 discs=directDisc(d,sunVector,.00465305*solarScale,pixel,false)+directDisc(d,moonVector,.00457,pixel,true);
     return skyValue.rgb+discs*skyValue.a;
   }
 `
