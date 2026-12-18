@@ -6,6 +6,7 @@ import {hallSide,walkSide} from './vegetation-glasshouse-plan.js'
 import {pembridgeOpen} from './architecture-pembridge-plan.js'
 import {upperAccess} from './architecture-waikohanga-plan.js'
 import {officeOpen,officePlate} from './architecture-link-office-plan.js'
+import {ficklingID} from './architecture-link-fickling-plan.js'
 import {atkinOpen} from './architecture-atkin-plan.js'
 import {rotundaID} from './vegetation-rotunda-plan.js'
 import {wharfSites,wharfArcade} from './architecture-wharf-plans.js'
@@ -130,6 +131,9 @@ export function retailWalk(m,world){
   return plans.get(m)
 }
 export function insideArcade(m,x,z,r,world){
+  // Both canopies are included in the original survey. The measured
+  // exterior walls are checked against the current level instead.
+  if(m.id===ficklingID)return true
   if(pembridgeOpen(m.id,x,z,r))return true
   if(upperAccess(m.id,x,z,r))return true
   if(officeOpen(m.id,x,z,r))return true

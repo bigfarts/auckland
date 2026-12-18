@@ -5,7 +5,9 @@ import {readFileSync,readdirSync,existsSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
 import {corners,edges,housePeak} from '../src/auckland/roofs.js'
-import {correctSheds} from '../src/auckland/architecture-shed-far.js'
+import {correctSheds,oldOutbuilding} from '../src/auckland/architecture-shed-far.js'
+import {outlook} from '../src/auckland/outlook-build.js'
+import {unpackSheet} from '../src/auckland/archive.js'
 const read=(folder,key)=>gunzipSync(Buffer.from(readFileSync('Auckland-data/'+folder+'/'+key+'.js','utf8').split('"')[3],'base64'))
 const keys=process.argv.includes('--all')?
   readdirSync('Auckland-data/outlook').filter(name=>name.endsWith('.js')).map(name=>name.slice(0,-3)):
@@ -76,3 +78,30 @@ assert.equal(bad,0)
 assert.equal(far,total)
 assert.equal(far,native)
 assert(near>=100&&selected>=10&&far>=3)
+
+// Puhi Huia's old obstruction was a tree. The revised outline and
+// eaves have to agree regardless of which page arrives first.
+const source=read('sheets','1_1'),bundle=read('outlook','1_1')
+const amenity=unpackSheet(source).b.find(r=>r[0]===-906971178)
+const start=16+14*bundle.readUInt32LE(8)
+const n=bundle.readUInt32LE(start),len=bundle.readUInt32LE(start+4)
+const p=bundle.subarray(start+8)
+const rows=oldOutbuilding(1,1,p,n,len)
+const [{first,end,r}]=rows
+assert.deepEqual(amenity,r)
+assert.equal(oldOutbuilding(1,1,p,n,len,rows),rows)
+assert.equal(oldOutbuilding(0,1,p,n,len),undefined)
+p[first]^=1
+assert.equal(oldOutbuilding(1,1,p,n,len),undefined)
+p[first]^=1
+const city=outlook(bundle,false).city
+const used=new Set(city.index)
+for(let k=first;k<end;k++)assert(!used.has(k))
+const peak=[],eave=(r[2]+r[3])*.1
+for(const k of used){
+  if(k<n)continue
+  const x=1800+city.position[k*3]/32,z=1800+city.position[k*3+2]/32
+  if(x>1244&&x<1256&&z>2040&&z<2049)peak.push(city.position[k*3+1]/32)
+}
+assert(peak.some(h=>Math.abs(h-eave)<.02))
+assert(Math.abs(Math.max(...peak)-143.6)<=1/32)

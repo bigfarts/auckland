@@ -83,6 +83,9 @@ export const nearPakuranga=(x,z)=>x>10325&&x<10985&&z>6240&&z<6780
 const clamp=t=>t<0?0:t>1?1:t
 const smooth=t=>(t=clamp(t),t*t*(3-2*t))
 const mix=(a,b,t)=>a+(b-a)*t
+// Let the barrier noses meet the kerb at the two ends of the retained
+// fill. The inferred terminal taper is shared by both road models.
+export const pakurangaBarrier=u=>.083+.959*smooth(Math.min(u-pakurangaStart,pakurangaEnd-u)/5.84)
 function spline(rows,u,k){
   let i=1
   while(i<rows.length-1&&u>rows[i][0])i++
@@ -194,7 +197,28 @@ export function pakurangaDeck(routes,x,z,prior,margin,preferred){
     off:Math.abs(q.v)-(left+right)*.5,walk:true}
 }
 
-export function pakurangaBank(x,z,h){
+// At each transition the two original asphalt strips do not quite
+// reach the new shoulders. Continue the seal beneath the ends of the
+// deck before drawing lane paint, without covering the lower streets.
+export function pakurangaSeal(g,cx,cz,pad,colour){
+  if(cx<10380-pad||cx>10955+pad||cz<6324-pad||cz>6746+pad)return
+  for(const u of [pakurangaStart,pakurangaEnd]){
+    const p=pakurangaStation(u)
+    if(Math.abs(p.x-cx)>pad+14||Math.abs(p.z-cz)>pad+14)continue
+    const dir=u===pakurangaStart?1:-1
+    const path=[-7.841,-4.214,-1,2.384,6.27].map(d=>pakurangaStation(u+d*dir))
+    const side=(p,s)=>pakurangaPoint(p,s*(p.half+.152-1.74*smooth((u-p.u)*dir/7.841)))
+    const ring=[...path.map(p=>side(p,1)),...path.reverse().map(p=>side(p,-1))]
+    g.beginPath()
+    g.moveTo(ring[0][0],ring[0][2])
+    for(const [x,,z] of ring.slice(1))g.lineTo(x,z)
+    g.closePath()
+    g.fillStyle=colour
+    g.fill()
+  }
+}
+
+export function pakurangaBank(x,z,h,ridge=false){
   if(!nearPakuranga(x,z)||x<10901&&x>10698)return h
   const p=pakurangaAxes(x,z)
   if(!p)return h
@@ -213,9 +237,16 @@ export function pakurangaBank(x,z,h){
     return mix(h,6.712-.0118*(u-500)-.043*v,f)
   }
   const d=u<200?u-pakurangaStart:pakurangaEnd-u
-  if(d< -28.1||d>19.4)return h
+  if(d< -28.1||d>38.1)return h
   const weight=smooth((d+28.1)/21.4)*smooth((half+3.1-Math.abs(v))/2.412)
   const apron=y-.003-.344*smooth((d-.24)/7.77)
   const goal=mix(apron,h,smooth((d-8.6)/10.8))
-  return mix(h,goal,weight)
+  // Later survey rows include the raised shoulder of the former
+  // approach. Keep those returns below the new western traffic lanes.
+  // At walking distance the asphalt itself meets the ramp. A distant
+  // relief page has a single raised surface, so extend its cut below
+  // the full transition and leave space for its 2 m triangles.
+  const entry=ridge?smooth((d+11.43)/7.61):smooth(d/7.12)
+  const buried=mix(goal,Math.min(goal,y-.253),entry*smooth((38.1-d)/8.22))
+  return mix(h,buried,weight)
 }

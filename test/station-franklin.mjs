@@ -8,6 +8,11 @@ import {District} from '../src/auckland/batch.js'
 import {groundAt} from '../src/auckland/streetscape-height.js'
 import {groundPoint,platformAt,stations} from '../src/auckland/station-index.js'
 import {stationBlocked,stationFloor,stationLabel} from '../src/auckland/station-walk.js'
+import {connections,tread} from '../src/auckland/station-routes.js'
+import {entranceInlay} from '../src/auckland/station-footing.js'
+import {drurySite} from '../src/auckland/station-drury-site.js'
+import {druryGreat,druryPark,gatePosition,southReaders,parkReaders,southPosts,parkPosts}
+  from '../src/auckland/station-drury-plan.js'
 import {westCourt} from '../src/auckland/station-paerata-court.js'
 import {fareUnits,paerataMain,paerataGate,mainFittings} from '../src/auckland/station-paerata-plan.js'
 
@@ -77,3 +82,100 @@ console.log(count,'platform probes on',size.toFixed(2),'m², largest deck error'
 assert(size>304&&size<380)
 assert(worst<.004)
 assert(least>0)
+
+// Both Drury fares are accessible, with the wide opening at opposite
+// ends. Protect every reader and support, including at the edge of a
+// neighbouring packet, while keeping the standing line wide enough.
+const strip=stations.get('Drury')[0]
+area(strip.x,strip.z,320)
+let aisle=0
+for(const [row,lanes,posts] of [[druryGreat,southReaders,southPosts],[druryPark,parkReaders,parkPosts]]){
+  const here=(x,z)=>[...groundPoint(strip,...gatePosition(row,x,z)),row[2]]
+  for(const x of lanes)assert(stationBlocked(...here(x,0)),'unprotected reader')
+  for(const x of posts)assert(stationBlocked(...here(x,row===druryGreat?4.987:4.673)),'unprotected bollard')
+  for(let i=1;i<lanes.length;i++){
+    const x=(lanes[i]+lanes[i-1])*.5
+    const shoulder=(lanes[i]-lanes[i-1])*.5-.335
+    for(const p of [-shoulder,0,shoulder])for(let j=-20;j<=20;j++){
+      const a=here(x+p,.094*j)
+      assert(!stationBlocked(...a),'fare lane '+i+' is blocked')
+      assert(Math.abs(stationFloor(...a)-row[2])<.008)
+      aisle++
+    }
+  }
+}
+
+// Match every gate-side corner to the sill, including the skew
+// joint on Great South Road. A 0.2 m step used to cut off the path
+// beside Stop D with a visible gap at the opposite edge.
+const cells=new Map()
+let entrySamples=0,skin=0,join=0,edge=0,buried=Infinity
+function support(x,z){
+  const a=60*Math.floor(x/60),b=60*Math.floor(z/60),key=a*65536+b
+  if(!cells.has(key))cells.set(key,new District(world,a,b,60,0,1))
+  return groundAt(cells.get(key),x,z)+.132
+}
+for(const q of connections)if(q.s===strip&&q.inlay){
+  const [a,b]=q.miter
+  const point=(d,v)=>[q.x+d*q.tx-v*q.tz,q.z+d*q.tz+v*q.tx]
+  for(let i=-100;i<=100;i++){
+    const side=q.half*i*.01
+    if(Math.abs(side)<5.18){
+      const y=stationFloor(...point(a*side-.104,side),q.y)
+      join=Math.max(join,Math.abs(y-q.y))
+    }
+    const t=tread(q,q.span,side)
+    const [x,z]=point(q.span+b*side+.121,side)
+    edge=Math.max(edge,Math.abs(t-(stationFloor(x,z,t)??world.terrain(x,z)+.132)))
+  }
+  const block={face(id,col,...ps){
+    if(id!=='stationCast'&&id!=='stationBrick')return
+    for(const [l,m,n] of [[0,1,2],[0,2,3]]){
+      const [d,h,v]=ps[l].map((x,j)=>(x+ps[m][j]+ps[n][j])/3)
+      const [x,z]=point(d,v)
+      const t=tread(q,(d-a*v)*q.span/(q.span+(b-a)*v),v)
+      skin=Math.max(skin,Math.abs(h-.005-t))
+      buried=Math.min(buried,h-support(x,z))
+      assert(Math.abs(stationFloor(x,z,h)-h)<.039)
+      entrySamples++
+    }
+  }}
+  entranceInlay(block,q,0,q.span)
+}
+console.log(entrySamples,'apron triangles, maximum surface residual',(skin*1000).toFixed(1),
+  'mm, largest footway transition',(edge*1000).toFixed(1),'mm')
+assert(entrySamples>80)
+assert(join<.001&&skin<.004&&edge<.045&&buried>0)
+
+const sheet=world.tiles.get('14_23')
+assert(!sheet.b.some(a=>a[0]===4239587))
+assert.equal(sheet.b.find(a=>a[0]===4239815)[6],6)
+assert(!sheet.p.some(([k,x,z])=>k===15&&x===6700&&z===2871))
+const sample=[7296,2378,7318,2346,7350,2368,7328,2400]
+const future=[...sample.slice(0,7),2404]
+const ghost={b:[[4239587,sample],[4239587,future],[999,sample]],p:[],l:[]}
+drurySite(ghost)
+assert.deepEqual(ghost.b,[[4239587,future],[999,sample]],'a replacement survey must win')
+
+// Sample the new bus loop in half-metre steps, including the exact
+// road nodes. Previously this ran down the face of the old paddock.
+const loop=new Set([1049460279,1049460280,1049460281,1049460284,1049460285,1049460286,1546506156])
+let sections=0,grade=0
+for(const [id,,,,,,,path] of sheet.r){
+  if(!loop.has(id))continue
+  loop.delete(id)
+  for(let j=2;j<path.length;j+=2){
+    const x=sheet.x+path[j-2]*.05,z=sheet.z+path[j-1]*.05
+    const dx=(path[j]-path[j-2])*.05,dz=(path[j+1]-path[j-1])*.05
+    const d=Math.hypot(dx,dz),n=Math.ceil(d/.5)
+    let prior=world.terrain(x,z)
+    for(let k=1;k<=n;k++){
+      const y=world.terrain(x+k*dx/n,z+k*dz/n)
+      grade=Math.max(grade,Math.abs(y-prior)*n/d)
+      prior=y;sections++
+    }
+  }
+}
+console.log(aisle,'gate checks,',sections,'Flanagan Road samples, maximum grade',(grade*100).toFixed(2)+'%')
+assert.equal(loop.size,0)
+assert(grade<.085)

@@ -2,12 +2,14 @@
 // walking model. Vertex colours are packed sRGB. The two signed integers
 // identify the 60 m street block that takes ownership when it is ready.
 import {corners,edges,fascia,houseWall,housePeak,edgeLevel} from './roofs.js'
-import {correctSheds} from './architecture-shed-far.js'
+import {correctSheds,oldOutbuilding} from './architecture-shed-far.js'
 import {recoverRoof} from './architecture-recovery.js'
 import {oldEnvelopes,correctedBlocks} from './architecture-recovery-far.js'
 import {obsoleteShapes,shapeHash} from './architecture-clearance.js'
 import {pakurangaRanges} from './terrain-pakuranga-survey.js'
 import {pakurangaOutlook} from './outlook-pakuranga.js'
+import {stationOutlook,stationSheet} from './outlook-stations.js'
+import {stationRanges} from './outlook-station-ranges.js'
 import {oldTerraces,attachedOutlook} from './architecture-attached-far.js'
 import {oldRoofLevels} from './roof-levels.js'
 import {retailLevels} from './architecture-hall-mass.js'
@@ -43,6 +45,7 @@ import {graftonGlass} from './architecture-grafton-plan.js'
 import {pembridgeHouse} from './architecture-pembridge.js'
 import {waikohanga} from './architecture-waikohanga.js'
 import {atkinCorner} from './architecture-atkin.js'
+import {fickling,oldFickling} from './architecture-link-fickling.js'
 
 const solid=18,top=19
 class Envelope{
@@ -160,7 +163,7 @@ function building(b,s,r){
   }
   const m={...pathBounds(path,.1,s.x,s.z),id,r,s}
   b.cell(m.x,m.z)
-  if(pembridgeHouse(b,id)||waikohanga(b,id)||atkinCorner(b,id))return
+  if(pembridgeHouse(b,id)||waikohanga(b,id)||atkinCorner(b,id)||fickling(b,id))return
   if(completedCampbell(r))return campbellOutlook(b)
   const under=bridgeClearances.get(id)
   const base=Math.max(low,under??-1000)*.1
@@ -284,14 +287,21 @@ function unpack(i,j,b){
   const p=b.subarray(8)
   const s=new Int8Array(p.buffer,p.byteOffset,p.length)
   const prior=oldTerraces(i,j,p,n,len,oldEnvelopes(i,j,p,n))
-  const roofs=oldHalls(i,j,p,n,len,oldRoofLevels(i,j,p,n,len,prior))
-  const rows=pakurangaRanges(i,j,p,n,len,obsoleteShapes(i,j,p,n,len,roofs),shapeHash)
+  const halls=oldHalls(i,j,p,n,len,oldRoofLevels(i,j,p,n,len,prior))
+  const roofs=oldFickling(i,j,p,n,len,oldOutbuilding(i,j,p,n,len,halls))
+  const priorShapes=pakurangaRanges(i,j,p,n,len,obsoleteShapes(i,j,p,n,len,roofs),shapeHash)
+  const rows=stationRanges(i,j,p,n,len,priorShapes)
   const flyover=j===5&&(i===8||i===9)
+  const stations=stationSheet(i,j)
   let extra
-  if(roofs||flyover){
+  if(roofs||flyover||stations){
     const delta=new Envelope()
     const sheet={x:1200*i,z:1200*j}
     if(roofs)for(const q of roofs)building(delta,sheet,q.r)
+    if(stations){
+      delta.mode=solid
+      stationOutlook(delta,i,j,stations)
+    }
     if(flyover){
       delta.mode=solid
       pakurangaOutlook(delta,i,j)

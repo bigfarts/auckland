@@ -1,6 +1,7 @@
 import {commuterData} from './auckland/commuters.js'
 import {connect,openSurvey} from './auckland/walk.js'
 import {cityMaterials} from './auckland/materials.js'
+import {homeFurnishings} from './auckland/architecture-interiors.js'
 import {rendererFor} from './render.js'
 import {materials} from './materials.js'
 import {controls} from './control.js'
@@ -21,9 +22,9 @@ async function main(){
   mark('init')
   const survey=openSurvey(opts)
   const view=rendererFor(canvas,quality)
-  const [mat,vehicles,archive]=await Promise.all([
+  const [mat,vehicles,archive,furnishings]=await Promise.all([
     materials(view.scene,quality,n=>progress(Math.min(n*1.87,54)),opts.get('relief')!=='0'),
-    commuterData(),survey
+    commuterData(),survey,homeFurnishings()
   ])
   if(!archive){
     interrupted(location.protocol==='file:'?'Keep the Auckland-data folder beside Auckland.html.':'Unable to reach the survey. Check your connection.',true)
@@ -32,7 +33,7 @@ async function main(){
   mark('assets')
   mat.weather=view.weather
   mat.compact=true
-  const catalogue=cityMaterials(mat,quality)
+  const catalogue=cityMaterials(mat,quality,furnishings)
   catalogue.vehicles=vehicles
   progress(72,'Preparing the streets…')
   view.startAtmosphere(opts)

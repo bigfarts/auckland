@@ -1,4 +1,4 @@
-import {gateRamp,puhiEdges,puhiSite} from './maungawhau-puhi.js'
+import {puhiEdges,puhiSite} from './maungawhau-puhi.js'
 import {deck} from './airport-finish.js'
 import {bitumenPath} from './streetscape-path-finish.js'
 
@@ -89,30 +89,12 @@ export function puhiPaint(g,b,stone){
   g.restore()
 }
 
-// Restore the gate opening after rasterising the adjacent car lane.
-// The checker paving on its low-to-high transition has its own mesh.
+// The vehicle lane ends within the opening, so the checker ramp
+// covers its last seven metres. Restore the zigzags beyond the sill.
 export function puhiGatePaint(g,b){
   const r=b.size*.5+5
   if(Math.abs(b.cx-1226.2)>r||Math.abs(b.cz-2069)>r)return
   g.save()
-  g.beginPath()
-  g.moveTo(1223.796,2068.4)
-  g.lineTo(1228.96,2068.4)
-  g.lineTo(1228.834,2072.836)
-  g.lineTo(1223.982,2072.079)
-  g.closePath()
-  g.fillStyle=bitumenPath
-  g.fill()
-  strip(g,'base','back','#00c400')
   threshold(g,.256)
-  const p=gateRamp[0],q=gateRamp[gateRamp.length-1]
-  g.beginPath()
-  g.moveTo(p[0],p[2])
-  g.lineTo(q[0],q[2])
-  g.lineTo(q[3],q[5])
-  g.lineTo(p[3],p[5])
-  g.closePath()
-  g.fillStyle='#ff0000'
-  g.fill()
   g.restore()
 }

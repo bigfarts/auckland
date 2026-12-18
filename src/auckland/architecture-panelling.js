@@ -29,26 +29,63 @@ function sections(l,r,a,c,cuts,visit){
   strip(a,c)
 }
 
+// Exposed height, not stock width. Historic rusticated profiles use a
+// shallow recessed cove on a flat face. Older plain laps and modern
+// bevel-back boards lean out from the wall. Sizes follow BRANZ Renovate
+// Villas, weatherboards, and the NZ horizontal timber weatherboard profiles.
+function rusticated(p){
+  return p.period==='villa'?p.salt%5!==1:p.bungalow&&p.salt%4===2
+}
+function boardCount(p,height){
+  const variant=(p.salt>>>4)%8
+  let cover
+  if(rusticated(p))cover=variant<2?.171:variant===5?.219:.185
+  else if(p.old||p.cottage)cover=variant===4?.203:variant===1?.181:.1524
+  else cover=p.modern&&variant<3?.111:variant===7?.136:variant===0?.184:.16
+  return Math.max(1,Math.round(height/cover))
+}
+
+// The existing diffuse and normal maps cover 21 boards. Use the same
+// courses on adjacent sides of a cut and on the reduced-detail wall.
+export function sidingSpan(p,height){return boardCount(p,height)/21}
+
 export function weatherSkin(b,p,l,r,bottom,high,colour,cuts,relief){
   const height=high-bottom
-  const courses=Math.max(1,Math.round(height/(p.old?.151:p.salt%4===0?.183:.159)))
+  const courses=boardCount(p,height)
   const pitch=height/courses
-  const thickness=p.old?.03:.022
+  const rust=rusticated(p)
+  const face=p.old?.034:.027
+  const lip=rust?.012:p.old?.018:.019
+  const cove=rust&&b.quality&&pitch>.058?Math.min(.022,pitch*.125):0
   for(let j=0;j<courses;j++){
     const a=bottom+j*pitch,c=bottom+(j+1)*pitch
     const colourRoll=noise(j,17,p.salt)
-    const t=shade(colour,.947+colourRoll*.088)
-    const shadow=shade(colour,.41+.15*colourRoll)
+    const t=shade(colour,.956+colourRoll*.079)
+    const shadow=shade(colour,.477+.127*colourRoll)
     const seed=(j*.381966+p.salt*.141)%1
     sections(l,r,a,c,cuts,(x,u,y,v)=>{
-      const h=(y-a)/pitch,g=(v-a)/pitch
-      const z=.004+(1-h)*thickness,q=.004+(1-g)*thickness
-      const A=(j+h)/21,C=(j+g)/21
+      // Use the grain between the scanned grooves. The nosings are
+      // geometric and should not be duplicated by a second dark stripe.
       const s=seed+(x-l)/2.4,d=seed+(u-l)/2.4
-      const fade=relief(y),rise=relief(v)
-      b.face('siding',t,[x,y,z],[u,y,z],[u,v,q],[x,v,q],
-        [A,s,A,d,C,d,C,s],[fade,fade,rise*.87,rise*.87])
-      if(!h)b.face('paint',shadow,[x,y,.002],[u,y,.002],[u,y,z],[x,y,z])
+      const top=Math.min(v,c-cove)
+      if(top>y){
+        const h=(y-a)/pitch,g=(top-a)/pitch
+        const z=face-(cove?0:h*lip),q=face-(cove?0:g*lip)
+        const A=(j+.199+h*.721)/21,C=(j+.199+g*.721)/21
+        const fade=relief(y),rise=relief(top)
+        const ao=rise*(cove?.916:.806)
+        b.face('siding',t,[x,y,z],[u,y,z],[u,top,q],[x,top,q],
+          [A,s,A,d,C,d,C,s],[fade,fade,ao,ao])
+      }
+      if(cove&&v>c-cove){
+        const base=Math.max(y,c-cove)
+        const h=(base-c+cove)/cove,g=(v-c+cove)/cove
+        const z=face-h*lip,q=face-g*lip
+        const fade=relief(base)*(.891-.521*h),rise=relief(v)*(.891-.521*g)
+        b.face('paint',t,[x,base,z],[u,base,z],[u,v,q],[x,v,q],
+          null,[fade,fade,rise,rise])
+      }
+      if(y===a)b.face('paint',shadow,[x,y,face-lip],[u,y,face-lip],[u,y,face],[x,y,face])
     })
   }
 }
@@ -68,7 +105,8 @@ export function cutWall(b,e,p,l,r,bottom,high,street,accent,cuts){
   }
   // Stretcher courses and vertical sheets are tied to their datum. A
   // window aperture cannot reset the texture phase on the far jamb.
-  const tile=id==='archBrick'||id==='batten'?1:2.1
+  const tile=id==='archBrick'||id==='batten'||id==='siding'?1:2.1
+  const spans=id==='siding'?sidingSpan(p,h)/h:0
   const origin=e.x*e.nz-e.z*e.nx
   const offset=origin-12*Math.floor(origin/12)
   const row=[bottom,high]
@@ -77,7 +115,7 @@ export function cutWall(b,e,p,l,r,bottom,high,street,accent,cuts){
     sections(l,r,row[j-1],row[j],cuts,(x,u,a,c)=>{
       const s=(x-l+offset)/tile,d=(u-l+offset)/tile
       const A=(a-bottom)/tile,C=(c-bottom)/tile
-      const uv=id==='siding'?[A/3.4,s/2.4,A/3.4,d/2.4,C/3.4,d/2.4,C/3.4,s/2.4]:[s,A,d,A,d,C,s,C]
+      const uv=id==='siding'?[A*spans,s/2.4,A*spans,d/2.4,C*spans,d/2.4,C*spans,s/2.4]:[s,A,d,A,d,C,s,C]
       const low=relief(a),top=relief(c)
       const brick=id==='archBrick'
       b.face(brick?'homeBrick':id,col,[x,a,0],[u,a,0],[u,c,0],[x,c,0],

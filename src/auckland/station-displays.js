@@ -1,6 +1,7 @@
 import * as T from '../../vendor/three/three.module.js'
 import {toVilla,home} from './archive.js'
 import {displayedStations} from './station-lynn.js'
+import {entranceScreens} from './station-entry-displays.js'
 import {layout} from './station-layout.js'
 import {boardSize} from './station-furniture.js'
 import {lineColours} from './station-signs.js'
@@ -8,7 +9,7 @@ import {diagrams,stops} from './station-diagrams.js'
 
 // One texture per boarding face, shared by all the back-to-back screens
 // on that platform. Upload a texture only when the displayed text changes.
-const width=864,height=290
+const width=864,height=290,gateHeight=486
 const white='#f3f7fa',navy='#102344'
 const digits=x=>String(x).padStart(2,'0')
 const clock=t=>digits(Math.floor(t/3600)%24)+':'+digits(Math.floor(t/60)%60)
@@ -20,6 +21,27 @@ function paint(c,title,platform,rows,now,active){
     c.textAlign=align;c.textBaseline='middle';c.fillText(s,x,y,w)
   }
   const fill=(col,x,y,w,h)=>{c.fillStyle=col;c.fillRect(x,y,w,h)}
+  if(platform===null){
+    fill(navy,0,0,width,gateHeight)
+    fill('#1f4884',0,0,width,86)
+    text('Train departures',20,45,39,461)
+    text('Plat',614,44,31,78,white,'center')
+    text(clock(now),844,45,45,155,white,'right')
+    if(!rows.length){
+      text(title,29,171,53,813)
+      text(active?'No further departures':'Train services',29,259,40,809)
+    }
+    for(let i=0;i<rows.length;i++){
+      const r=rows[i],y=92+i*130,[bg,fg]=lineColours[r.line]||['#375171',white]
+      fill(i%2?'#1b3760':'#152b51',0,y,width,124)
+      fill(bg,15,y+25,127,74)
+      text(r.line,78,y+63,41,116,fg,'center')
+      text(r.destination,163,y+65,42,399)
+      text(r.platform,614,y+65,56,74,'#ffd631','center')
+      text(due(r),844,y+65,44,178,white,'right')
+    }
+    return
+  }
   fill(navy,0,0,width,height)
   fill('#1f4884',0,0,width,52)
   text('Departures',19,27,33,278)
@@ -46,7 +68,7 @@ function paint(c,title,platform,rows,now,active){
 
 function batch(view,s,platform,boards){
   const canvas=document.createElement('canvas')
-  canvas.width=width;canvas.height=height
+  canvas.width=width;canvas.height=platform===null?gateHeight:height
   const c=canvas.getContext('2d'),map=new T.CanvasTexture(canvas)
   map.anisotropy=8;map.colorSpace=T.SRGBColorSpace
   const material=new T.MeshBasicMaterial({map})
@@ -63,10 +85,11 @@ function batch(view,s,platform,boards){
   const v=[],uv=[],indices=[]
   const [x,z]=toVilla(s.x,s.z)
   const {width:w,height:h,depth,offset}=boardSize
-  for(const p of boards)for(const d of [-1,1]){
+  for(const p of boards)for(const d of platform===null?[0]:[-1,1]){
     const first=v.length/3
     for(const [a,t] of [[0,0],[1,0],[1,1],[0,1]]){
-      v.push(p.u+d*(depth+.004),p.y+p.height-offset+(t-.5)*h,p.v-d*(a-.5)*w)
+      if(!d)v.push(p.u+p.c*(a-.5)*p.w,p.y+(t-.5)*p.h,p.v-p.r*(a-.5)*p.w)
+      else v.push(p.u+d*(depth+.004),p.y+p.height-offset+(t-.5)*h,p.v-d*(a-.5)*w)
       uv.push(a,t)
     }
     indices.push(first,first+1,first+2,first,first+2,first+3)
@@ -78,7 +101,7 @@ function batch(view,s,platform,boards){
   const mesh=new T.Mesh(geometry,material)
   mesh.position.set(x,-home.alt,z)
   mesh.rotation.y=s.yaw-home.angle
-  mesh.name='Departures · '+s.title+' '+platform
+  mesh.name='Departures · '+s.title+' '+(platform??'entrance')
   view.scene.add(mesh)
   return {mesh,c,map,platform,s,dispose(){
     mesh.removeFromParent()
@@ -101,7 +124,8 @@ export class StationDisplays{
       this.x=x;this.z=z
       const keep=new Set()
       for(const s of displayedStations(x,z)){
-        const list=s.boards||layout(s).boards
+        let list=s.boards||layout(s).boards
+        if(!s.order&&(s.name==='Drury'||s.name==='Paerata'))list=list.concat(entranceScreens(s))
         for(const p of list){
           if((p.x-x)**2+(p.z-z)**2>147**2)continue
           const key=s.name+'/'+s.order+'/'+p.platform
@@ -120,7 +144,7 @@ export class StationDisplays{
     for(const q of active.values()){
       const {s,platform}=q
       const rows=source?.departures?.(s.name,platform,3)||[]
-      const key=clock(now)+' '+(!!source)+' '+rows.map(r=>[r.line,r.destination,due(r)].join('/')).join(' ')
+      const key=clock(now)+' '+(!!source)+' '+rows.map(r=>[r.line,r.destination,r.platform,due(r)].join('/')).join(' ')
       if(q.key===key)continue
       q.key=key
       paint(q.c,s.title,platform,rows,now,!!source)

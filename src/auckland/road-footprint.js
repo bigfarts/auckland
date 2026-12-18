@@ -1,13 +1,14 @@
 // Signed distance to the same polygon used for the road surface and
 // physical kerb, including fillets, medians, cul-de-sacs and traffic islands.
 // Every sheet includes a full 8 m collar beyond the visible seam.
+import {puhiRings} from './maungawhau-court-plan.js'
 const cache=new WeakMap()
 const band=15,collar=7.99,n=1200/band
 function sections(sheet){
   let index=cache.get(sheet)
   if(index)return index
   index=Array.from({length:n},()=>[])
-  for(const polygon of sheet.c)for(const ring of polygon){
+  for(const polygon of puhiRings(sheet))for(const ring of polygon){
     for(let i=0,j=ring.length-2;i<ring.length;j=i,i+=2){
       const ax=ring[j]*.02,az=ring[j+1]*.02,bx=ring[i]*.02,bz=ring[i+1]*.02
       const dx=bx-ax,dz=bz-az

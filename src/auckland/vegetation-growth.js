@@ -9,6 +9,7 @@ import {vaultedCrown} from './vegetation-pollards.js'
 import {shootVolume} from './vegetation-transport.js'
 import {finishFor} from './vegetation-bark.js'
 import {manawaTip} from './vegetation-manawa.js'
+import {deciduousTip} from './vegetation-deciduous.js'
 import {gardenTip} from './vegetation-shrub.js'
 import {conifer,needleSpray,needles,tornEnd} from './vegetation-conifers.js'
 import {jitterSeed} from './world.js'
@@ -314,7 +315,7 @@ export function crown(form,level,cache){
 
 // Whole leaflets, petioles and the fine twig are a single instanced unit.
 // Shelter affects viewing range, never the attachment or local orientation.
-export function tipPattern(atlas,compact=false,near=false){
+export function tipPattern(atlas,compact=false,near=false,habit=''){
   if(atlas===4)return gardenTip(compact,near)
   if(atlas===3)return needles(compact)
   if(atlas===5)return manawaTip(compact)
@@ -322,7 +323,7 @@ export function tipPattern(atlas,compact=false,near=false){
   const g=new Surface(),plane=atlas===0
   const stemColour=tint(0x806348)
   const wood=(p,q,r,short=false)=>{
-    if(plane&&compact){
+    if(plane&&(compact||habit&&short&&!near)){
       // A subpixel petiole still spans the measured stem to the leaf.
       // Give the heavier supporting shoots a second, crossing face.
       const v=q.clone().sub(p).normalize(),u=axisFor(v,p.y*3.57)
@@ -342,6 +343,7 @@ export function tipPattern(atlas,compact=false,near=false){
     else limb(g,[p,q],[r,r*.58],3,stemColour)
     g.uv.fill(-1,start)
   }
+  if(plane&&habit)return deciduousTip(g,wood,habit,compact,near)
   let sequence=0
   function leaf(anchor,axis,span,age){
     axis.normalize()

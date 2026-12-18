@@ -1,6 +1,5 @@
 import {pick,rand,shade,withSeed} from '../mesh.js'
 import {shadeEave,recess} from './architecture-recess.js'
-import {boards} from '../villa.js'
 import {clamp,noise,hash,within,nearSegment} from './world.js'
 import {corners,roof,fascia,houseWall,housePeak,edgeLevel,eaveDrop} from './roofs.js'
 import {classroomWing} from './architecture-campus.js'
@@ -12,7 +11,7 @@ import {elevation} from './architecture-elevation.js'
 import {upperFloors} from './architecture-towerlines.js'
 import {windowFrame,entrance,roller,projectingBay,doorOpening,garageOpening} from './architecture-joinery.js'
 import {windowRuns} from './architecture-openings.js'
-import {cutWall} from './architecture-panelling.js'
+import {cutWall,sidingSpan} from './architecture-panelling.js'
 import {veneerUV} from './architecture-veneer.js'
 import {composition} from './architecture-arrangement.js'
 import {joineryPalette,periodWindows} from './architecture-suburbs.js'
@@ -178,15 +177,15 @@ function wall(b,e,p,l,r,bottom,high,street,accent,cuts){
   const w=r-l,h=high-bottom
   const material=accent?'batten':p.material
   const colour=accent?p.accent:p.body
-  if(cuts?.length)cutWall(b,e,p,l,r,bottom,high,street,accent,cuts)
+  if(cuts?.length||b.level===0&&material==='siding'&&street)
+    cutWall(b,e,p,l,r,bottom,high,street,accent,cuts||[])
   else if(material==='archBrick'){
     b.face('homeBrick',colour,[l,bottom,0],[r,bottom,0],[r,high,0],[l,high,0],
       veneerUV(p,l,r,bottom,high),[.701,.701,.92,.92])
-  }else if(b.level===0&&material==='siding'&&w>.963&&h>.21&&street){
-    b.at(0,bottom,0,0,()=>boards(b,w,h,colour))
   }else{
     const tile=material==='batten'?1:2.1
-    const uv=material==='siding'?[0,0,0,w/2.4,h/3.4,w/2.4,h/3.4,0]:[0,0,w/tile,0,w/tile,h/tile,0,h/tile]
+    const span=material==='siding'?sidingSpan(p,h):0
+    const uv=material==='siding'?[0,0,0,w/2.4,span,w/2.4,span,0]:[0,0,w/tile,0,w/tile,h/tile,0,h/tile]
     b.face(material,colour,[l,bottom,0],[r,bottom,0],[r,high,0],[l,high,0],uv,[.701,.701,.92,.92])
   }
   if(b.level===2||w<.48)return

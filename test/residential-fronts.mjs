@@ -12,6 +12,7 @@ import {frontage,dwelling} from '../src/auckland/architecture-front.js'
 import {roofColour} from '../src/auckland/homes.js'
 import {finishes,residence} from '../src/auckland/architecture-residence.js'
 import {roomCoordinates} from '../src/auckland/architecture-rooms.js'
+import {cutWall,sidingSpan} from '../src/auckland/architecture-panelling.js'
 import {roomApertures} from '../src/auckland/night-lamps-rooms.js'
 import {streetPaint} from '../src/auckland/architecture-home-colour.js'
 import {blocks} from '../src/auckland/outlook-build.js'
@@ -61,6 +62,37 @@ function lamps({parts}){
     assert.equal(spill[a+3],hash(x,2,room.id+364)&1023)
     assert.equal(spill[a+6],.5)
     assert(Math.abs(spill[a+7]-1)<.003)
+  }
+}
+
+// A recessed or raised board must still terminate flush at a sawn
+// opening. Check both the projected area and the flat return's texture
+// pitch. The white-planks scan has 21 courses per repeat.
+for(const period of ['villa','bungalow','bevel','modern']){
+  for(const salt of [0,1,2,57,81])for(const quality of [0,1])for(const street of [false,true]){
+    const p={period,salt,old:['villa','bungalow'].includes(period),
+      bungalow:period==='bungalow',modern:period==='modern',material:'siding',body:0xdedad7}
+    const width=5.7,height=3.418
+    const cuts=[{l:.418,r:1.84,a:.744,c:2.433},{l:2.592,r:3.644,a:0,c:2.546}]
+    const b=new District(null,0,0,60,0,quality)
+    cutWall(b,{x:12,z:24,nx:0,nz:1},p,0,width,0,height,street,false,cuts)
+    let covered=0
+    for(const {id,p:xyz,u} of b.finish().parts){
+      for(let i=0;i<xyz.length;i+=12){
+        const x=xyz[i],y=xyz[i+1],right=xyz[i+3],top=xyz[i+10]
+        const area=(right-x)*(top-y)
+        if(area<=0)continue
+        for(const q of cuts)assert(right<=q.l+.0001||x>=q.r-.0001||top<=q.a+.0001||y>=q.c-.0001)
+        if(!street&&id==='siding'){
+          const j=i*2/3
+          const rise=(u[j+6]-u[j])/(top-y)
+          assert(Math.abs(rise-sidingSpan(p,height)/height)<.0001)
+        }
+        covered+=area
+      }
+    }
+    const removed=cuts.reduce((sum,q)=>sum+(q.r-q.l)*(q.c-q.a),0)
+    assert(Math.abs(covered+removed-width*height)<.0001)
   }
 }
 

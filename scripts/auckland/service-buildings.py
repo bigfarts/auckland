@@ -31,13 +31,13 @@ TYPES = {
     'carport': (.79, 9, 123, 36, 53),
     'service': (.849, 6, 107, 40, 56),
     'greenhouse': (.837, 21, 1670, 44, 61),
-    'toilets': (.829, 7, 143, 40, 58),
+    'toilets': (.817, 7, 136, 39, 54),
 }
 
 
 def mapped(root):
     pbf = root / 'nz.osm.pbf'
-    filt = osmium.filter.TagFilter(*[('building', role) for role in TYPES])
+    filt = osmium.filter.TagFilter(*[('building', role) for role in TYPES if role != 'toilets'])
     ways, refs = [], set()
     for way in osmium.FileProcessor(pbf, osmium.osm.WAY).with_filter(filt):
         if not 4 <= len(way.nodes) <= 64 or not way.is_closed():
@@ -51,7 +51,7 @@ def mapped(root):
             continue
         if tags.get('building:use', role) != role:
             continue
-        if 'amenity' in tags and not (role == 'toilets' and tags['amenity'] == 'toilets'):
+        if 'amenity' in tags:
             continue
         q = [node.ref for node in way.nodes]
         ways.append((way.id, q, role))
@@ -69,6 +69,29 @@ def mapped(root):
         if all(k in keep for k in q):
             yield key, shp.Polygon([pos[k] for k in q]), role
 
+    # A dedicated public facility may be tagged on the whole outline
+    # or on a point inside a small freestanding ancillary building.
+    # Never infer an entire public building from a point in a house,
+    # cafe, clubhouse, changing room complex or shop.
+    for layer in ('ways', 'nodes'):
+        with gzip.open(root / (layer + '.gz')) as stream:
+            for line in stream:
+                if b'"toilets"' not in line:
+                    continue
+                key, *shape, tags = json.loads(line)
+                if tags.get('amenity') != 'toilets' or tags.get('access', 'yes') not in ('yes', 'permissive'):
+                    continue
+                if any(k in tags for k in ('historic', 'shop', 'tourism', 'office', 'building:part', 'leisure')):
+                    continue
+                if layer == 'nodes':
+                    yield -key, shp.Point(shape[0]-E, N-shape[1]), 'toilets'
+                    continue
+                if tags.get('building') not in ('toilets', 'yes', 'civic') or tags.get('building:levels', '1') not in ('1', '1.0'):
+                    continue
+                path = shape[0]
+                if 4 <= len(path) <= 28 and path[0] == path[-1]:
+                    yield key, shp.Polygon([(x-E, N-z) for x, z in path]), 'toilets'
+
 
 def raw(folder, i, j):
     p = DATA / folder / f'{i}_{j}.js'
@@ -81,7 +104,7 @@ def claims(root):
     index = defaultdict(list)
     for key, poly, role in mapped(root):
         _, low, high, _, _ = TYPES[role]
-        if not poly.is_valid or not low <= poly.area <= high:
+        if not poly.is_valid or key > 0 and not low <= poly.area <= high:
             continue
         x, z = poly.centroid.coords[0]
         for i in range(math.floor((x - 15) / SPAN), math.floor((x + 15) / SPAN) + 1):
@@ -135,9 +158,14 @@ def claims(root):
             outline = shp.Polygon([(x+u*.1, z+v*.1) for u, v in zip(q[::2], q[1::2])])
             if not outline.is_valid or not low <= outline.area <= high:
                 continue
-            overlap = outline.intersection(shape).area / max(outline.area, shape.area)
-            if overlap < minimum:
-                continue
+            if osm_id < 0:
+                if role != 'toilets' or kind != 9 or outline.area > 44 or not outline.buffer(-.42).contains(shape):
+                    continue
+                overlap = 0
+            else:
+                overlap = outline.intersection(shape).area / max(outline.area, shape.area)
+                if overlap < minimum:
+                    continue
             # Reject separate addressed premises as well as edge-of-sheet
             # candidates for which the full address buffer isn't available.
             if len(addresses.query(outline.buffer(.73), predicate='intersects')):
@@ -154,9 +182,14 @@ def claims(root):
                 if min(spans) < 2.34 or max(spans) < 3.61:
                     continue
             cx, cz = outline.centroid.coords[0]
+            if role == 'toilets':
+                if h < 19 or (17335 < cx < 17532 and 27820 < cz < 27937) or (12471 < cx < 12615 and 33434 < cz < 33593):
+                    continue
             hits.append([fid, role, osm_id, round(overlap, 5), round(cx, 2), round(cz, 2),
                          kind, round(outline.area, 2), h, peak, roof, len(q)//2])
     # Discard one-to-many and many-to-one correspondences.
+    tagged = {h[0] for h in hits if h[2] > 0}
+    hits = [h for h in hits if h[2] > 0 or h[0] not in tagged]
     by_id, by_osm = Counter(h[0] for h in hits), Counter(h[2] for h in hits)
     return sorted(h for h in hits if by_id[h[0]] == 1 and by_osm[h[2]] == 1)
 

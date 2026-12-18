@@ -22,7 +22,7 @@ import {shoppingBlock,floorCount,firstFloor,highStreet} from './architecture-mal
 import {signature} from './architecture-signature.js'
 import {station,townClock} from './architecture-heritage.js'
 import {railFronts} from './architecture-porters.js'
-import {cuttingRoof,cuttingWall} from './architecture-rail-walls.js'
+import {cuttingRoof,cuttingWall,druryWorks} from './architecture-rail-walls.js'
 import {neighbourhoodShop} from './architecture-neighbourhood.js'
 import {grandEntrance} from './architecture-public-grand.js'
 import {hallShell} from './architecture-hall-shell.js'
@@ -192,6 +192,7 @@ export function commercial(b,m,outline,lines,low,under,colour){
   const {r,s}=m
   if(m.id===mart)return columbiaMart(b)
   if(completedCampbell(r))return campbellHouse(b)
+  if(m.id===4239815&&druryWorks(b,m,lines))return
   if(railFronts(b,m,low))return
   const [,,,wallDm,topDm,,kind,n,shape,,levels=[],holes=[]]=r
   const walk=retailWalk(m,b.region)

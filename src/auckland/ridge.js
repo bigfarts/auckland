@@ -2,6 +2,8 @@ import {nativeGrid,datum,edge} from './contours.js'
 import {surfaceAt} from './archive.js'
 import {strand} from './strand.js'
 import {atPort,apronVertex} from './quay-profile.js'
+import {nearPakuranga,pakurangaBank} from './terrain-pakuranga.js'
+import {stationRelief} from './terrain-ridge-stations.js'
 
 // Build a conforming triangular mesh between the walking ground and
 // the large survey sheets. Four metre roots land on every edge of the
@@ -85,14 +87,17 @@ export function reliefGrid(b,tile,shore){
   const local=Math.abs(cx+168)<627&&Math.abs(cz)<608||
     Math.abs(cx+115)<191&&Math.abs(cz+3285)<196
   const road=region.motorways
+  const flyover=region.bridges?.pakuranga?.size&&ox<10985&&ox+240>10325&&oz<6780&&oz+240>6240
+  const station=stationRelief(ox,oz)
   let min=Infinity,max=-Infinity,steep=false
   for(let j=0,k=0;j<n;j++)for(let i=0;i<n;i++,k++){
     const x=ox+i*step,z=oz+j*step
     let y
-    if(port||local||!(i%span)||!(j%span)){
+    if(port||local||!(i%span)||!(j%span)||station&&station[Math.floor(i*step/12)+20*Math.floor(j*step/12)]){
       y=apronVertex(x,z,b.ground(x,z),join)
     }else{
       y=native?tile.mesh[(z-tile.z)*edge+x-tile.x]/64+datum:surfaceAt(tile,x,z)
+      if(flyover&&nearPakuranga(x,z))y=pakurangaBank(x,z,y,true)
       if(road)y=road.cut(x,z,y)
     }
     h[k]=y

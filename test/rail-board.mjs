@@ -3,6 +3,10 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
+import {Scene} from '../vendor/three/three.module.js'
+import {StationDisplays} from '../src/auckland/station-displays.js'
+import {entranceScreens} from '../src/auckland/station-entry-displays.js'
+import {stations} from '../src/auckland/station-index.js'
 import {Trains} from '../src/auckland/train-runtime.js'
 import {toVilla} from '../src/auckland/archive.js'
 
@@ -170,3 +174,51 @@ assert.equal(pickupOnly,12)
 assert.equal(alightOnly,12)
 console.log(calls,'mapped timetable calls,',pickupOnly,'pickup-only,',alightOnly,'drop-off-only intermediate calls')
 console.log('Remote station lookup, shared loading, date changes and Te Huia permissions passed')
+
+// The live entry LCD combines upcoming public pickups on both platforms.
+// Drury has two such displays, sharing one texture. Paerātā's western
+// opening is closed, so the only active LCD faces the park and ride.
+set(monday,time)
+const scene=new Scene()
+const oldDocument=globalThis.document
+globalThis.document={createElement(tag){
+  assert.equal(tag,'canvas')
+  const labels=[]
+  return {labels,getContext(){return {
+    fillRect(){},fillText(value){labels.push(String(value))}
+  }}}
+}}
+try{
+  const boards=new StationDisplays({trains,view:{scene,weather}})
+  for(const [station,mounts] of [['Drury',2],['Paerata',1]]){
+    const s=stations.get(station)[0]
+    const first=entranceScreens(s)[0]
+    boards.update(first.x,first.z,time)
+    const q=boards.active.get(station+'/0/null')
+    assert(q&&q.mesh.parent===scene,'LCD missing on approach to '+station)
+    assert.equal(q.mesh.geometry.index.count,mounts*6)
+    assert.equal(q.map.image.width,864)
+    assert.equal(q.map.image.height,486)
+    const rows=trains.departures(station,null,3)
+    assert.equal(rows.length,3)
+    assert.deepEqual(new Set(rows.map(r=>r.platform)),new Set(['1','2']))
+    for(const row of rows){
+      assert(row.pickup&&!row.terminus)
+      assert(q.map.image.labels.includes(row.platform))
+      assert(q.map.image.labels.includes(row.destination))
+    }
+    const v=q.map.version
+    boards.update(first.x,first.z,time+.01)
+    assert.equal(q.map.version,v,'re-uploaded an unchanged board')
+    boards.update(first.x,first.z,time+65)
+    assert(q.map.version>v)
+    boards.update(-30000,-30000,time+66)
+    assert.equal(boards.active.size,0)
+    assert.equal(scene.children.length,0)
+  }
+}finally{
+  if(oldDocument===undefined)delete globalThis.document
+  else globalThis.document=oldDocument
+}
+assert.equal(reads,1)
+console.log('Public LCD mounts and GTFS rows passed on both Drury approaches and Paerātā')

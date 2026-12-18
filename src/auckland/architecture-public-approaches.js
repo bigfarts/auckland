@@ -4,6 +4,7 @@
 import {clamp} from './world.js'
 import {edges,corners} from './roofs.js'
 import {publicShell} from './architecture-public-data.js'
+import {ficklingID} from './architecture-link-fickling-plan.js'
 import {publicPlan} from './architecture-public-plan.js'
 import {retailWalk} from './architecture-walk.js'
 import {trunkInPath} from './vegetation-measured.js'
@@ -122,7 +123,7 @@ function plan(b,m){
   return {...g,u:0,v,width:g.half,kind:'landing'}
 }
 export function publicApproach(b,m){
-  if(!publicShell(m.r))return
+  if(m.id===ficklingID||!publicShell(m.r))return
   if(byBuilding.has(m))return byBuilding.get(m)
   const p=plan(b,m)
   const {s}=m

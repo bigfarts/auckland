@@ -6,6 +6,8 @@ import {gunzipSync} from 'node:zlib'
 import {district} from './district.mjs'
 import {districtHeights} from './district-heights.mjs'
 import {District} from '../src/auckland/batch.js'
+import {within} from '../src/auckland/world.js'
+import {buildRidge} from '../src/auckland/ridge.js'
 import {Stream} from '../src/auckland/stream.js'
 import {home,toVilla} from '../src/auckland/archive.js'
 import {outlook} from '../src/auckland/outlook-build.js'
@@ -14,7 +16,7 @@ import {formerParcels,activePakuranga,pakurangaRanges} from '../src/auckland/ter
 import {streetsNear,routePart,along} from '../src/auckland/junctions.js'
 import {pakurangaStation as frame,pakurangaPoint as wp,pakurangaAxes as uv,
   pakurangaSpans as spans,pakurangaRows as rows,pakurangaStart as start,
-  pakurangaEnd as end,pakurangaLights} from '../src/auckland/terrain-pakuranga.js'
+  pakurangaEnd as end,pakurangaLights,pakurangaSeal} from '../src/auckland/terrain-pakuranga.js'
 import {pakurangaMesh} from '../src/auckland/terrain-pakuranga-mesh.js'
 import {pakurangaSupports} from '../src/auckland/terrain-pakuranga-piers.js'
 
@@ -71,6 +73,38 @@ for(const [u,x,z] of [[390.78,10675.917,6660.487],[430.63,10645.788,6686.399],
   assert(Math.hypot(p.x-x,p.z-z)<.11)
 }
 
+// The construction-era surface included fill higher than the finished
+// approach deck. Check the triangles after simplification, including
+// the 132 mm raised layer used for the middle-distance ground.
+let ridge=0,cover=Infinity
+for(const edge of [start,end]){
+  const dir=edge===start?1:-1,{x,z}=frame(edge)
+  const ring=[]
+  pakurangaSeal({beginPath(){},moveTo(x,z){ring.push(x,z)},lineTo(x,z){ring.push(x,z)},
+    closePath(){},fill(){}},x,z,62,1)
+  assert.equal(ring.length,20)
+  for(let offset=-6;offset<6;offset+=.5)for(const v of [-6.41,-3,0,3,6.41]){
+    const [x,,z]=wp(edge+dir*offset,v)
+    assert(within(ring,x,z))
+  }
+  for(const quality of [0,1,2]){
+    const rays=new Map()
+    for(let d=.002;d<38;d+=.38)for(let v=-8.66;v<=8.66;v+=.433){
+      const [x,y,z]=wp(edge+dir*d,v)
+      const ox=240*Math.floor(x/240),oz=240*Math.floor(z/240),id=ox*65536+oz
+      if(!rays.has(id)){
+        const b=new District(world,ox,oz,240,2,quality),g=buildRidge(b)
+        b.batches.set('ridge',{p:g.position,i:g.index,n:g.normal,u:g.albedo})
+        rays.set(id,districtHeights([b]))
+      }
+      let height=-Infinity
+      rays.get(id)(x,z,(_,h)=>{height=Math.max(height,h)})
+      assert(Number.isFinite(height)&&height<y-.015)
+      cover=Math.min(cover,y-height)
+      ridge++
+    }
+  }
+}
 const key=(x,z)=>Math.floor(x/60)*32768+Math.floor(z/60)
 const blocks=new Set(rows.map(({x,z})=>key(x,z)))
 const eye={x:0,y:0,z:0}
@@ -212,4 +246,4 @@ for(const r of world.segments(10731,6590,552)){
 }
 assert(walked>75000&&paths>60&&step<.23)
 console.log('Rā Hihi',{superseded,spans:spans.length-1,checked,peak,upper,lower,
-  headroom,verge,bounce,walked,paths,step})
+  headroom,verge,bounce,walked,paths,step,ridge,cover})

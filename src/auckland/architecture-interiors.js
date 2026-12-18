@@ -1,4 +1,6 @@
 import * as T from '../../vendor/three/three.module.js'
+import {asset} from '../materials.js'
+import {loadImage} from '../asset-load.js'
 import {offices} from './architecture-offices.js'
 import {displays} from './architecture-displays.js'
 import {shopStock} from './architecture-shop-stock.js'
@@ -6,9 +8,27 @@ import {roomDisplays} from './architecture-window-stock.js'
 import {dining} from './architecture-dining.js'
 import {stockSize,columns,rows} from './architecture-stock-layout.js'
 
-// Two planes of shop fittings, sampled at different depths in the parallax
-// room. One small shared atlas keeps the displays out of the geometry budget.
-export function inventories(quality=0){
+// Optional in older, previously cached releases. The same URL resolver
+// reads the embedded WebP in the standalone viewer without a network hop.
+export async function homeFurnishings(){
+  const file='detail/room-furnishings.webp'
+  if(globalThis.location?.protocol==='file:'&&!(file in (window.localAssets||{})))return null
+  let timer
+  try{
+    // Leave time for the shared loader's single retry. A stalled
+    // optional image must not hold up the rest of the street.
+    const image=await Promise.race([
+      loadImage(new T.ImageLoader(),asset(file)),
+      new Promise(resolve=>{timer=setTimeout(()=>resolve(null),4200)})
+    ])
+    return image?.naturalWidth&&image.naturalWidth*5===image.naturalHeight*2?image:null
+  }catch{return null}
+  finally{clearTimeout(timer)}
+}
+
+// Separate layers of fittings in each parallax room. The decoded image
+// is copied onto the shared canvas, never uploaded as a second texture.
+export function inventories(quality=0,home=null){
   const canvas=document.createElement('canvas')
   const width=stockSize(quality)
   canvas.width=width*columns
@@ -227,7 +247,22 @@ export function inventories(quality=0){
     c.beginPath()
     c.rect(0,0,512,256)
     c.clip()
-    if(i>=50)serving(i-50)
+    if(i>=55){
+      if(home){
+        const w=home.naturalWidth,h=w/2
+        c.drawImage(home,0,(i-55)*h,w,h,0,0,512,256)
+      }else if(i<58){
+        // Unfurnished rooms for a missing or corrupt optional image.
+        fade(0,0,512,256,'#bab4a8','#e0dbcf')
+        rect(0,244,512,12,'#d2cdbf')
+        rect(362,49,93,207,'#7d766c')
+        rect(369,54,84,202,'#ece7dc')
+        rect(376,65,68,76,'#cdc6b8')
+        rect(376,160,68,84,'#cfc8bb')
+        disc(375,154,3,3,'#705b41')
+      }
+    }
+    else if(i>=50)serving(i-50)
     else if(i>=32)rooms(Math.floor((i-32)*.5),!!(i%2))
     else if(i>=20)speciality(Math.floor((i-20)*.5),!!(i%2))
     else if(i>=18)warehouse(i===19)

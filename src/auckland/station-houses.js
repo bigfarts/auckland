@@ -1,4 +1,5 @@
 import {stations,section,nearbyPlatforms,localPoint} from './station-index.js'
+import {druryBarrier} from './station-drury-plan.js'
 import {westBarrier,mainBarrier} from './station-paerata-plan.js'
 
 // Closed timber station rooms occupy only part of each surveyed roof.
@@ -128,6 +129,7 @@ export function stationBuildingAt(x,z,prior){
     const houses=sites.get(s),rooms=closedRooms.get(s)
     if(!houses&&!rooms)continue
     const [u,v]=localPoint(s,x,z)
+    if(s.name==='Drury'&&!s.order&&druryBarrier(u,v,prior))return true
     if(s.name==='Paerata'&&!s.order&&(westBarrier(u,v,prior)||mainBarrier(u,v,prior)))return true
     for(const [l,r,a,c,y,h] of rooms||none){
       if(prior!=null&&(prior+1.743<y||prior>h-.08))continue

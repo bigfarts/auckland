@@ -4,7 +4,7 @@
 import {kerbChain,kerbUV,hasStone,stoneAt} from './streetscape-kerb-section.js'
 import {inGully} from './terrain-gully.js'
 import {sharedPavement} from './streetscape-lorne.js'
-import {gateCap} from './maungawhau-puhi.js'
+import {gateEnd} from './maungawhau-court-plan.js'
 import {rainGardenEdge} from './streetscape-lanes.js'
 import {lowerRoad,wellesleyEdge} from './terrain-wellesley-cut.js'
 import {inlet,catchpits,grating} from './streetscape-drains.js'
@@ -430,7 +430,7 @@ export function createKerbs(b,kerbs,mask,res,items,paths,cuts,height,inlets){
         const mid=(u+v)*.5,mx=ax+tx*mid,mz=az+tz*mid
         if(mx<x||mz<z||mx>=x+1200||mz>=z+1200)continue
         if(lowerRoad(mx,mz,.245)||wellesleyEdge(mx,mz)||inGully(mx,mz,.55)||
-          sharedPavement(mx,mz)||rainGardenEdge(mx,mz)||gateCap(mx,mz))continue
+          sharedPavement(mx,mz)||rainGardenEdge(mx,mz)||gateEnd(mx,mz))continue
         let pit
         if(height&&v-u>.927&&!profile(mid,list)){
           pit=inlet(b,mx,mz,tx,tz,nx,nz,channels,cuts)

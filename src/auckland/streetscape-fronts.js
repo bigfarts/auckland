@@ -2,8 +2,10 @@
 // scale and period, roads and paths set the edge and gate openings. Never
 // fence over a mapped drive, footpath, entrance or an adjoining street.
 import {puhiRail} from './maungawhau-puhi.js'
+import {followsStones} from './maungawhau-court-plan.js'
 import {shade,withSeed} from '../mesh.js'
-import {bin,cap,point,frontGate} from '../joinery.js'
+import {bin,cap,point} from '../joinery.js'
+import {yardGate} from './streetscape-yard-gate.js'
 import {clamp,mix,noise,hash} from './world.js'
 import {accessPaths,frontagePlan,vehicleAccess,usableRoad,vergeLanes} from './streetscape-access.js'
 import {meshFence,meshSpan} from './streetscape-mesh-fence.js'
@@ -28,9 +30,14 @@ import {stationEdge} from './station-index.js'
 import {stationOpenings} from './station-openings.js'
 import {restoredWalks} from './streetscape-walkway.js'
 import {returnPaths} from './streetscape-turns.js'
+import {correctedTrees} from './vegetation-sites.js'
+import {trunkSize} from './vegetation-species.js'
+import {fenceClearance} from './vegetation-root-edge.js'
 
 const chalk=0xf3f1e8,iron=0x303735,lead=0x505756
 const whites=[chalk,0xe9e6da,0xe3e6df,0xd8d6c9,0xece5d9]
+const painted=[0xdbd9d0,0xe7d8ba,0xf1efe7]
+const paleFinish=(code,key)=>shade(painted[code>>6],.912+.021*(key%7))
 const timber=[0x927761,0x877666,0xb0a18b,0x705446,0x71655a]
 const screens=[0xa79785,0xb8a997,0x98958a,0x927d6c,0xbab6ad,0xa89687,0x846d5e,0xb0a091]
 const dark=[0x354336,0x334142,0x2e3235,0x465451,0x63514c]
@@ -53,7 +60,16 @@ function palette(b,e,f){
     const {kind,rise:h}=f.observed
     return {kind,h,col:kind==='basalt'?0x645f54:0xe7e6de,key,legacy:true,steep,base}
   }
-  if(f.lot?.guide?.height)return {kind:'timber',h:f.lot.guide.height,
+  // Pale, narrow tops in the ortho often belong to painted coping.
+  // Keep the measured height and any existing path or garage cuts.
+  // Material and pier details beneath the cap are still inferred.
+  const guide=f.lot?.guide,code=guide?.coping
+  if(code&&(guide.height||f.foot||f.drive)){
+    const h=guide.height||(code&63)*.04
+    const kind=legacy&&!steep&&h<1.16&&key%3===1?'picket':'wall'
+    return {kind,h,col:paleFinish(code,key),key,legacy,steep,base}
+  }
+  if(guide?.height)return {kind:'timber',h:guide.height,
     col:from(screens,key),key,legacy,steep,base}
   const stone=/Eden|Epsom|Sandringham|Onehunga|Kingsland|Albert|Maungakiekie|Three Kings/i.test(f.f.suburb)
   const open=noise(e.x,e.z,237)<(legacy?.14:modern?.324:.269)
@@ -490,48 +506,42 @@ function garden(b,q,peers,paths,all,out,fixtures){
     prev=gardenSection(b,q,paths,all,style,section,prev,out,fixtures)
 }
 
-function hangGate(b,q,e,t,left,right,s){
-  const kind=s.kind==='picket'?1:s.kind==='timber'||s.kind==='slat'?2:3
-  const height=clamp(s.h,.805,kind===2?1.67:1.22)
-  const hinge=s.key%2?-1:1
-  const base=Math.max(e.ground(t-.61),e.ground(t+.61))
-  const y=base+.051
-  const pivot=.5775*hinge
-  // A separate steel jamb carries the hinge above lower masonry or
-  // beside a splayed driveway, where a latch would otherwise float.
-  for(const side of [-1,1]){
-    const x=t+side*.632
-    const post=side>0?right[0]:left[1]
-    const bottom=e.ground(x)-.122
-    const masonry=['wall','basalt','brick','block'].includes(s.kind)
-    const rail=(!masonry&&kind===3)||Math.abs(post-t)>(masonry?.814:.781)||
-      e.ground(post)+s.h<y+height-(masonry?.169:.073)
-    if(rail){
-      const top=y+height-.017
-      b.box(x,(bottom+top)*.5,-.006,.057,top-bottom,.069,iron,'metal',.67)
-      b.box(x,top+.003,-.006,.064,.011,.077,shade(iron,1.268),'metal')
+// Retain the planning span so the foliage fit can bend the roots.
+// Only cut a finished panel if the actual bole would meet it.
+const stems=new WeakMap()
+function stemGaps(b,e,lo,hi,style,gaps){
+  let raw=stems.get(b)
+  if(!raw){
+    raw=[]
+    for(const p of b.region.trees(b.cx,b.cz,b.size*.5+18)){
+      if(p.h>2.88&&Math.max(p.rx,p.rz)>1.052)raw.push(p)
     }
-    if(side===hinge){
-      for(const offset of [kind===2?.135:.151,height-.116]){
-        const reach=Math.min(.256,Math.max(.083,Math.abs(post-t)-.545))
-        b.box(t+side*(.575+reach*.5),y+offset,.013,reach,.055,.026,0x424443,'metal')
-      }
-    }else{
-      const a=y+Math.min(height-.258,.938)
-      b.box(x,a,.024,.066,.092,.016,iron,'metal')
-      b.box(x,a-.023,.049,.059,.023,.048,iron,'metal')
-    }
+    stems.set(b,raw)
   }
-  let angle=0
-  if(q.entry&&q.entry.depth>q.rim+1.812&&noise(e.x,e.z,401)<.214){
-    // Gates swing into the lot. Leave one open only where the ground
-    // is level enough and the moving leaf clears a raised approach.
-    const tall=Math.max(e.ground(t+pivot,-.61),e.ground(t+pivot,-1.18),e.ground(t,-.876))
-    if(tall<base+.031&&Math.abs(e.ground(t,-1.44)-base)<.154)
-      angle=-hinge*(1.377+noise(q.m.x,q.m.z,704)*.152)
+  // A canopy cell can be offset from its corrected base. Use a
+  // generous initial window, then resolve the roots locally.
+  if(!raw.some(p=>{
+    if(Math.abs(e.normal(p.x,p.z))>.719)return false
+    const t=e.distance(p.x,p.z)
+    return t>=lo-.843&&t<=hi+.843
+  }))return false
+  const mid=.5*(lo+hi),r=4+.5*(hi-lo)
+  const cx=e.x+mid*e.tx,cz=e.z+mid*e.tz
+  const local=Object.assign(Object.create(b),{cx,cz,ox:cx-r,oz:cz-r,size:2*r})
+  const pier=['basalt','wall','block','brick'].includes(style.kind)?.196:.077
+  let used=false
+  for(const tree of correctedTrees(local)){
+    const {x,z,rx,rz}=tree
+    const w=Math.max(rx,rz)*trunkSize(tree)
+    const radius=fenceClearance(w),d=e.normal(x,z)
+    if(Math.abs(d)>=radius)continue
+    const t=e.distance(x,z),beside=Math.max(lo-t,t-hi,0)
+    if(d*d+beside*beside>=radius*radius)continue
+    const half=pier+Math.max(.231,(w>.57?1.456:1.312)*w)
+    gaps.cut(t-half,t+half)
+    used=true
   }
-  if(angle)b.at(t+pivot,0,0,angle,()=>frontGate(b,-pivot,()=>base,kind,height,s.col,hinge))
-  else frontGate(b,t,()=>base,kind,height,s.col,hinge)
+  return used
 }
 
 function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out,fixtures){
@@ -586,6 +596,14 @@ function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out,fixtures){
       x:X+e.tx*wheelie+e.tz*.829,z:Z+e.tz*wheelie-e.tx*.829,r:.536})
     return
   }
+  if(style.kind!=='open'&&stemGaps(b,e,lo,hi,style,gaps)){
+    const clear=gaps.result().filter(([a,c])=>c-a>.548&&
+      pieces.some(([u,v])=>a>=u&&c<=v))
+    if(!clear.length)return
+    pieces.splice(0,pieces.length,...clear)
+    if(box!==undefined&&!pieces.some(([a,c])=>box>a+.307&&box<c-.307))box=undefined
+    if(wheelie!==undefined&&!pieces.some(([a,c])=>wheelie>a+.369&&wheelie<c-.369))wheelie=undefined
+  }
   b.at(X,0,Z,e.yaw,()=>{
     for(const [a,c] of pieces){
       const shared=prev&&Math.hypot(X+e.tx*a-prev.x,Z+e.tz*a-prev.z)<.044
@@ -595,7 +613,7 @@ function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out,fixtures){
     const left=pieces.find(([a,c])=>Math.abs(c-t+.729)<.181)
     const right=pieces.find(([a,c])=>Math.abs(a-t-.729)<.181)
     if(q.foot&&!q.foot.joined&&(!q.entry||q.entry.depth>rim+.644)&&left&&right&&style.kind!=='open'&&noise(X,Z,581)<.686){
-      hangGate(b,q,e,t,left,right,style)
+      yardGate(b,q,e,t,left,right,style,sawnTie)
     }
     if(box!==undefined)letterbox(b,box,e.ground(box),q,style)
     if(wheelie!==undefined)withSeed(style.key,()=>bin(b,wheelie,e.ground(wheelie,-.829),-.829))
@@ -693,7 +711,7 @@ function mapped(b,all,paths){
   for(const line of all.lines){
     const {ax,az,tx,tz,length,k,spec,h}=line
     if(k===5&&spec==='Albert Barracks Wall')continue
-    if(k===8&&puhiRail(line))continue
+    if(k===8&&puhiRail(line)||k===4&&followsStones(line))continue
     if(k<4||k>10||k===7||k===9||k===6&&spec==='Bluestone Wall')continue
     const n=Math.max(1,Math.ceil(length/10.57))
     for(let i=0;i<n;i++){
@@ -893,7 +911,8 @@ function timberBay(b,l,r,y,v,h,t,col,seed,post,capped,screen=false){
 function lotFence(b,p,l,r){
   const {x,z,tx,tz}=p
   const hashKey=hash(p.ax,p.az,638)
-  const col=from(p.screen?screens:palingColours,hashKey)
+  const col=p.screen&&p.coping?paleFinish(p.coping,hashKey):
+    from(p.screen?screens:palingColours,hashKey)
   const fullHeight=p.height||1.54+noise(p.ax,p.az,416)*.287
   const ends=[l,r].map(t=>{
     const a=x+t*tx,c=z+t*tz

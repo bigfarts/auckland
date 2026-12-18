@@ -5,14 +5,15 @@ import * as T from '../vendor/three/three.module.js'
 import {home,toVilla} from '../src/auckland/archive.js'
 import {plantBands,ranges} from '../src/auckland/vegetation-materials.js'
 import {seasonalShoots} from '../src/auckland/vegetation-phenology.js'
+import {deciduousHabit} from '../src/auckland/vegetation-deciduous.js'
 import {tipPattern} from '../src/auckland/vegetation-growth.js'
 import {treeMeshes} from '../src/auckland/vegetation-lod.js'
 import {plant} from '../src/auckland/vegetation-flora.js'
 
 // Lobes, stalks and tips retain their positions and shade as they
 // approach. Partial leaf drop must remove the same physical blades.
-function leafBlades(compact=false,near=false){
-  const g=seasonalShoots(tipPattern(0,compact,near),'plane',true)
+function leafBlades(form,compact=false,near=false){
+  const g=seasonalShoots(tipPattern(0,compact,near,deciduousHabit(form)),form,true)
   const {uv,leafOrder,position,normal}=g.attributes
   const order=[],points=new Set()
   let area=0
@@ -25,7 +26,11 @@ function leafBlades(compact=false,near=false){
     if(order.at(-1)!==k)order.push(k)
     const p=j=>new T.Vector3().fromBufferAttribute(position,g.index.getX(i+j))
     const origin=p(0)
-    area+=.5*p(1).sub(origin).cross(p(2).sub(origin)).length()
+    const cross=p(1).sub(origin).cross(p(2).sub(origin))
+    const n=new T.Vector3()
+    for(let j=0;j<3;j++)n.add(new T.Vector3().fromBufferAttribute(normal,g.index.getX(i+j)))
+    assert(cross.dot(n)>0,form+' reversed a blade while folding')
+    area+=.5*cross.length()
   }
   for(let i=0;i<uv.count;i++){
     if(uv.getX(i)<0)continue
@@ -38,13 +43,17 @@ function leafBlades(compact=false,near=false){
   assert.ok(order.length>20&&area>.4)
   return {points,order,area}
 }
-const tiers=[leafBlades(true),leafBlades(),leafBlades(false,true)]
-for(const [i,coarse] of tiers.slice(0,2).entries()){
-  const fine=tiers[i+1]
-  assert.deepEqual(coarse.order,fine.order)
-  assert.ok(fine.points.size>coarse.points.size)
-  for(const p of coarse.points)assert.ok(fine.points.has(p),'leaf corner moved')
-  assert.ok(Math.abs(fine.area/coarse.area-1)<.027,'abrupt jump in leaf coverage')
+const habits=['plane','lime','poplar','road-verge']
+assert.deepEqual(habits.map(deciduousHabit),['','lime','poplar','cherry'])
+for(const form of habits){
+  const tiers=[leafBlades(form,true),leafBlades(form),leafBlades(form,false,true)]
+  for(const [i,coarse] of tiers.slice(0,2).entries()){
+    const fine=tiers[i+1]
+    assert.deepEqual(coarse.order,fine.order)
+    assert.ok(fine.points.size>coarse.points.size)
+    for(const p of coarse.points)assert.ok(fine.points.has(p),'leaf corner moved')
+    assert.ok(Math.abs(fine.area/coarse.area-1)<.027,'abrupt jump in leaf coverage')
+  }
 }
 
 // The trunk and its petiole bases share one batch, so each triangle

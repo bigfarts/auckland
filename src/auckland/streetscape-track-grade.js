@@ -77,6 +77,32 @@ export function trackNear(world,x,z,r=2,y=null,ignore=null){
   return chosen?{e:chosen,t,d:Math.sqrt(best)}:null
 }
 
+// A track section can touch hundreds of grade vertices in one
+// worker. Filter the existing 40 m road bucket once per 10 m cell,
+// preserving all ways which can lower the 2.77 m distance cap. The
+// weak key releases the index with its source survey sheet.
+const walkEdges=new WeakMap()
+function crossingPaths(world,x,z){
+  const s=world.at(x,z)
+  if(!s)return []
+  let cells=walkEdges.get(s)
+  if(!cells)walkEdges.set(s,cells=new Map())
+  const i=Math.floor((x-s.x)/10),j=Math.floor((z-s.z)/10),k=i*120+j
+  let paths=cells.get(k)
+  if(paths)return paths
+  paths=[]
+  const l=s.x+i*10,t=s.z+j*10
+  for(const e of world.segments(x,z)){
+    if(e.flags&6||e.k<10||e.k>14&&e.k!==17&&e.k!==21)continue
+    const r=e.half+2.771
+    if(Math.min(e.ax,e.bx)>l+10+r||Math.max(e.ax,e.bx)<l-r||
+      Math.min(e.az,e.bz)>t+10+r||Math.max(e.az,e.bz)<t-r)continue
+    paths.push(e)
+  }
+  cells.set(k,paths)
+  return paths
+}
+
 // A bare-earth grid on a sloping embankment rolls up over the outside
 // rail. Register the formation to the continuous vertical profile near
 // the running rails. Larger differences are crossings at another level,
@@ -85,8 +111,7 @@ export function crossingDistance(world,x,z){
   if(separatedRail(x,z))return 5
   let best=sealDistance(world,x,z,2.77)
   if(best<=-.2)return best
-  for(const e of world.segments(x,z)){
-    if(e.flags&6||e.k<10||e.k>14&&e.k!==17&&e.k!==21)continue
+  for(const e of crossingPaths(world,x,z)){
     const u=x-e.ax,v=z-e.az
     const t=Math.max(0,Math.min(e.len,e.tx*u+e.tz*v))
     const d=Math.hypot(u-e.tx*t,v-e.tz*t)-e.half

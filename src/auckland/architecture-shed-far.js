@@ -3,6 +3,22 @@
 // the high return would force an implausible gable, retain the eave
 // and fit a moderate pitch to the actual shorter roof span.
 import {edges,shedHeight} from './roofs.js'
+import {shapeHash} from './architecture-clearance.js'
+import {applyOutbuilding} from './architecture-service-use.js'
+
+// The early Puhi Huia amenity block follows the adjacent trees. Match
+// only its original 54 vertices and rebuild the corrected roof from
+// the same footprint used for pedestrians and the surface survey.
+export function oldOutbuilding(i,j,p,n,len,prior){
+  if(i!==1||j!==1||n!==107347||len!==140517)return prior
+  const first=105279,end=first+54
+  if(shapeHash(p,n,first,54)!==2100920577||
+     prior?.some(row=>first<row.end&&end>row.first))return prior
+  const r=[-906971178]
+  applyOutbuilding(r)
+  if(!r[1])return prior
+  return [...prior||[],{first,end,r}].sort((a,b)=>a.first-b.first)
+}
 
 // Older packed skyline cells contain the same shape. Recover just its
 // small wall ring from the 10 cm survey grid. Strictly require the four

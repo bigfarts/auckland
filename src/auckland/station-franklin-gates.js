@@ -1,6 +1,5 @@
-// Three ticket readers and a wide gate in the smaller western block.
-// Five fare lanes on the active entrances. See NZ Rail Photos,
-// Drury and Paerātā Stations Open, 1 August 2026.
+// Fare barriers and passenger equipment used on both southern stations.
+// See NZ Rail Photos, Drury and Paerātā Stations Open, 1 August 2026.
 import {fareUnits} from './station-paerata-plan.js'
 import {sign} from './station-furniture.js'
 
@@ -10,10 +9,9 @@ const blue=0x018cd2,lemon=0xf5cd2e,clear=0xbfd4d6
 const notice=(b,key,x,y,z,w,h,no=0)=>sign(b,'franklin',key,no,x,y,z,w,h)
 const pipe=(b,a,c,r,tone=rail)=>b.pipe(a,c,r,tone,'metal',r,b.level?5:9)
 
-function readers(b,closed){
-  const positions=closed?[-3.134,-1.869,-1.009,-.149]:fareUnits
+export function readers(b,closed,positions=closed?[-3.134,-1.869,-1.009,-.149]:fareUnits,wideUnit=-1){
   for(const [i,x] of positions.entries()){
-    const wide=closed?!i:i>=4,accent=wide?lemon:blue
+    const wide=wideUnit>=0?(wideUnit?i>=wideUnit-1:i<=1):closed?!i:i>=4,accent=wide?lemon:blue
     b.box(x,.52,0,.212,.894,1.693,rail,'metal',.55)
     b.box(x,.055,0,.196,.103,1.574,slate,'metal')
     b.box(x,.954,0,.213,.071,1.297,zinc,'metal')
@@ -76,7 +74,7 @@ function readers(b,closed){
 
 // Blue station booth with transparent returns, intercom grilles and
 // a dark fluted skirt. The public aperture faces the passenger queue.
-function booth(b,x=2.547,z=-1.34){
+export function booth(b,x=2.547,z=-1.34){
   b.at(x,0,z,pi,()=>{
     const w=2.146,d=1.928,a=w*.5,c=d*.5
     b.box(0,.048,0,w-.133,.093,d-.115,0x5e666a,'metal')
@@ -190,6 +188,7 @@ export function canopyDetails(b,half){
   b.box(0,2.716,.421,length,.375,.297,slate,'metal')
   for(let j=0;j<5;j++){
     b.box(0,2.571+j*.073,.259,length,.031,.029,0x39404a,'metal')
+    if(!b.level)b.box(0,2.571+j*.073,.579,length,.031,.028,0x38404c,'metal')
   }
   for(const side of [-1,1]){
     const x=side*(half-.249)
@@ -226,7 +225,7 @@ function mainEquipment(b){
       [0,.30001,0,.89999,6,.89999,6,.30001])
   }
 }
-function slatRun(b,x,z,width,yaw=0){
+export function slatRun(b,x,z,width,yaw=0){
   b.at(x,0,z,yaw,()=>{
     const half=width*.5
     for(const end of [-half,half]){
@@ -244,7 +243,7 @@ function slatRun(b,x,z,width,yaw=0){
   })
 }
 
-function payment(b,x){
+export function payment(b,x){
   b.box(x,.886,.307,.924,1.754,.807,0x165589,'metal')
   b.box(x,.095,.308,.93,.159,.823,0x233a50,'metal')
   b.box(x,1.834,.312,.926,.123,.808,0xe3ad2a,'metal')
@@ -287,7 +286,4 @@ export function openFoyer(b){
   b.box(-1.197,2.328,.928,6.81,.436,.088,navy,'metal')
   notice(b,'entry',-1.197,2.327,.974,6.777,.427)
   for(const u of [-4.188,-1.442,1.974])pipe(b,[u,2.526,.941],[u,3.392,.941],.029)
-  b.box(3.158,2.467,.843,1.102,.635,.128,slate,'metal')
-  b.box(3.139,2.469,.916,.994,.562,.02,0x111b25)
-  b.box(3.158,2.966,.85,.069,.523,.097,slate,'metal')
 }

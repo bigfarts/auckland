@@ -3,6 +3,7 @@ import {seasonalShoots} from './vegetation-phenology.js'
 import * as T from '../../vendor/three/three.module.js'
 import {toRegion,home} from './archive.js'
 import {shootVolume} from './vegetation-transport.js'
+import {deciduousHabit} from './vegetation-deciduous.js'
 import {shootHabit,evergreenTip} from './vegetation-shoots.js'
 import {jetMesh} from './vegetation-spray.js'
 import {pondMesh} from './vegetation-pond-reflection.js'
@@ -199,10 +200,10 @@ function model(form,level,cache){
 // granularity so a tall tree overhead doesn't submit its entire crown.
 function leafletMesh(tree,group,cache,atlas,count,compact,near=false){
   const {interior}=tree
-  const habit=atlas===1?shootHabit(tree.form):''
+  const habit=atlas===1?shootHabit(tree.form):atlas===0?deciduousHabit(tree.form):''
   const key=atlas+(near?16:compact?8:0)+habit
   if(!cache.patterns.has(key))cache.patterns.set(key,
-    habit?evergreenTip(habit,compact,near):tipPattern(atlas,compact,near))
+    atlas===1&&habit?evergreenTip(habit,compact,near):tipPattern(atlas,compact,near,habit))
   const mat=atlas===0?cache.mat.treeLamina:atlas>=4?cache.mat.treeBushBlade:
     atlas===3?cache.mat.treeSpines:cache.mat.treeBlade
   const tag=key+'/'+tree.form+(interior?'/in':'')

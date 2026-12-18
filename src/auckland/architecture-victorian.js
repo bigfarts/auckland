@@ -34,11 +34,13 @@ export function villaSash(b,p,win,z){
   const sashColour=p.salt%7===5?shade(p.frame,1.087):frame
   const left=x-.5*w,right=x+.5*w,low=y-.5*h,high=y+.5*h
   const width=right-left
-  // A narrow opening between the sill and a raised sash is unlit at
-  // walking distance. The moving pane still maps to its place in the
-  // room, so the lintel never drags the furnishings as the light shifts.
+  // The raised lower sash exposes the same room, without a reflection
+  // or raindrops below its bottom rail. A negative V marks the opening
+  // until roomCoordinates packs the three portions of this window.
   front(b,l-.007,r+.007,a-.006,c+.006,z-.021,lead)
-  if(gap)front(b,left,right,low,low+gap,z-.019,0x222929)
+  if(gap)b.face('housePane',colour,
+    [left,low,z+.009],[right,low,z+.009],[right,low+gap,z+.009],[left,low+gap,z+.009],
+    [0,-2,1,-2,1,gap/h-2,0,gap/h-2])
   const sheet=(h1,h2,d,upper)=>{
     const v=(h1-low)/h,t=(h2-low)/h
     b.face('housePane',upper?colour:shade(colour,.886),

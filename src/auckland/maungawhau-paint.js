@@ -2,6 +2,7 @@ import {puhi} from './maungawhau-puhi.js'
 import {puhiPaint} from './maungawhau-puhi-paint.js'
 import {tihiDecks} from './maungawhau-level.js'
 import {ascent,ascentSite,bankPoint,lookoutBeds,lookoutPad} from './maungawhau-ascent.js'
+import {mobilityStencil} from './streetscape-mobility.js'
 import {deck} from './airport-finish.js'
 import {bitumenPath} from './streetscape-path-finish.js'
 
@@ -22,30 +23,6 @@ function ribbon(g,left,right,finish){
   g.closePath()
   g.fillStyle=finish
   g.fill()
-}
-
-function stencil(g,x,z,tx,tz){
-  g.save()
-  g.transform(-tx,-tz,tz,-tx,x,z)
-  g.lineCap='round'
-  g.lineWidth=.118
-  g.beginPath()
-  g.arc(-.092,.141,.323,.17,.34+Math.PI*1.233)
-  g.stroke()
-  g.lineWidth=.14
-  g.beginPath()
-  g.moveTo(-.196,-.319)
-  g.lineTo(-.145,.006)
-  g.lineTo(.201,.006)
-  g.lineTo(.352,.299)
-  g.lineTo(.454,.253)
-  g.moveTo(-.15,-.158)
-  g.lineTo(.109,-.158)
-  g.stroke()
-  g.beginPath()
-  g.arc(-.221,-.458,.126,0,2*Math.PI)
-  g.fill()
-  g.restore()
 }
 
 // Three mobility spaces at the upper end. These share the exact
@@ -80,7 +57,7 @@ function bays(g){
   for(let j=0;j<6;j+=2){
     const [x,z,a,b]=sides[j],[u,v,r,s]=sides[j+1]
     const length=Math.hypot(u-x,v-z)
-    stencil(g,.41*(x+u)+.09*(a+r),.41*(z+v)+.09*(b+s),(u-x)/length,(v-z)/length)
+    mobilityStencil(g,.41*(x+u)+.09*(a+r),.41*(z+v)+.09*(b+s),(u-x)/length,(v-z)/length,deck.roadAmber)
   }
   g.strokeStyle=deck.roadWhite
   g.beginPath()

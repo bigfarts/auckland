@@ -96,7 +96,37 @@ export async function groundChecks(page){
         stripes.push({key,marked,far,near})
       }
     }
-    return {report,painted,tar,strip,grass,count,paths,stripes}
+    // Check yellow ink as delivered by the combined mask, including
+    // the parts that can disappear beneath approach or bus lane paint.
+    // Each window includes a complete bay clear of the tile boundary.
+    const {streetBays}=await import('./src/auckland/streetscape-bays.js')
+    const bays=[]
+    for(const [x,z,form] of [[-26408.63,-20297.15,'hatch'],[-105.33,2608.93,'ends'],
+        [707.76,1096.27,'LZ5'],[1654.24,-1415.94,'LZ15'],[671.09,-823.21,'full']]){
+      const block=await visit([x,z,.406,-.35])
+      const p=[...streetBays(x,z,0)].find(q=>Math.hypot(x-q.u,z-q.v)<.039)
+      if(p?.form!==form)throw Error('Wrong bay marking at '+[x,z])
+      const levels=[]
+      for(const [level,size] of [[0,1536],[1,576],[2,192]]){
+        const {mask}=raster(new District(region.world,block.ox,block.oz,120,level,1),size)
+        const scale=size/124
+        let outer=0,inner=0
+        const u=(p.x-block.ox+2)*scale,v=(p.z-block.oz+2)*scale
+        const d=(p.length*.5+2)*scale
+        for(let j=Math.floor(v-d);j<v+d;j++)for(let i=Math.floor(u-d);i<u+d;i++){
+          const a=(i+.5-u)/scale,c=(j+.5-v)/scale
+          const along=Math.abs(a*p.tx+c*p.tz),across=Math.abs(a*p.tz-c*p.tx)
+          if(along>p.length*.5+.52||across>p.width*.5+.52)continue
+          const k=(j*size+i)*4
+          const yellow=Math.min(mask[k],mask[k+1],mask[k+2])/(255*scale*scale)
+          if(along<p.length*.5-.431&&across<p.width*.5-.328)inner+=yellow
+          else outer+=yellow
+        }
+        levels.push([+outer.toFixed(3),+inner.toFixed(3)])
+      }
+      bays.push({form,levels})
+    }
+    return {report,painted,tar,strip,grass,count,paths,stripes,bays}
   })
   console.log('Street and car park masks',JSON.stringify(data))
   assert.ok(data.count>=18,'Street markings disappeared on medium-distance tiles')
@@ -110,6 +140,11 @@ export async function groundChecks(page){
     for(const [r,g,b] of near){
       assert(r<48&&g>180,'Walking strip classified as a road or grass '+key)
       assert(tar?b>197&&Math.abs(g-216)<9:b<12,'Wrong path material '+key)
+    }
+  }
+  for(const {form,levels} of data.bays){
+    for(const [outer,inner] of levels){
+      assert(outer>.18&&inner>.053,'Lost the outline or symbol for '+form)
     }
   }
   for(const {key,marked,far,near} of data.stripes){

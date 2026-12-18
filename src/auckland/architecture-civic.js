@@ -9,6 +9,7 @@ import {kohimaramaClub} from './coastal-kohi-club.js'
 import {ferryBuilding} from './ferry-architecture.js'
 import {universityBuilding} from './university.js'
 import {publicBuilding} from './architecture-public.js'
+import {fickling} from './architecture-link-fickling.js'
 import {glenfield} from './architecture-glenfield.js'
 import {westernShops} from './architecture-kroad-west.js'
 import {easternShops} from './architecture-kroad-east.js'
@@ -19,12 +20,12 @@ import {saintPatrick} from './architecture-patrick.js'
 import {edenPark} from './architecture-eden.js'
 import {dominion} from './architecture-dominion.js'
 import {museum} from './architecture-museum.js'
-import {roof} from './roofs.js'
 import {landmark} from './architecture-landmarks.js'
-import {signature,obeliskSite,steps} from './architecture-signature.js'
+import {monumentTerrace} from './maungakiekie-terrace.js'
+import {signature,obeliskSite} from './architecture-signature.js'
 
 const tau=Math.PI*2
-const basalt=0x70716e,ash=0xbab9ac,bronze=0x495247
+const basalt=0x70716e,bronze=0x495247
 
 // This is a deliberately small symbolic figure. The model contains neither
 // portrait geometry nor copies of the bronze or its memorial tablets.
@@ -104,26 +105,9 @@ function buttress(b){
     b.box(0,y+.936,d-.79,w+.086,.113,1.681,tone)
   }
 }
-function obelisk(b,m,outline,lines,base){
-  const top=base+.9
-  const {x,z,yaw}=obeliskSite
-  roof(b,outline,[],lines,top,top,0,0xbab7ab,true,'path')
-  for(const e of lines)b.at(e.cx,top,e.cz,e.yaw,()=>{
-    const h=Math.max(1.671,top-b.ground(e.cx,e.cz)+.442)
-    const half=e.w*.5
-    b.face('rock',0x777974,[-half,-h,.491],[half,-h,.491],[half,0,0],[-half,0,0],null,[.411,.411,.949,.949])
-    const wall=(u,w)=>{
-      b.box(u,.277,-.172,w,.58,.431,basalt,'rock',.62)
-      b.box(u,.581,-.192,w+.029,.115,.526,0x94908a)
-    }
-    if(e.cz>4859.5){wall(0,e.w+.044);return}
-    wall(0,7.68)
-    for(const side of [-1,1]){
-      wall(side*(half-.721),1.471)
-      const {x,w,h,n,d}=steps(side)
-      for(let i=0;i<n;i++)b.box(x,-(i+n)*h*.5/n-.06,(i+.5)*d,w,h*(n-i)/n+.12,d+.018,ash,'plaster')
-    }
-  })
+function obelisk(b,m,base){
+  const {x,z,yaw,top}=obeliskSite
+  monumentTerrace(b)
   signature(b,landmark(m.x,m.z,m.id),base)
   for(let i=0;i<4;i++){
     b.at(x,top,z,yaw+i*tau*.25,()=>memorialSide(b,i===0))
@@ -131,6 +115,7 @@ function obelisk(b,m,outline,lines,base){
   }
 }
 export function civic(b,m,outline,lines,base){
+  if(fickling(b,m.id))return true
   if(stationRoof(m.id))return true
   if(winterGarden(b,m))return true
   if(m.id===rotundaID){bandstand(b);return true}
@@ -153,7 +138,7 @@ export function civic(b,m,outline,lines,base){
   }
   else if(m.id===3928809)selwynChapel(b,base)
   else if(m.id===-166256927287)chapterHall(b,base)
-  else if(m.id===3969914)obelisk(b,m,outline,lines,base)
+  else if(m.id===3969914)obelisk(b,m,base)
   else if(m.id===4015017||m.id===4014979||m.id===4014975) museum(b,m,outline,lines,base)
   else if(m.id===3951360||m.id===3951925||m.id===3951926) edenPark(b,m)
   else if(m.x>341&&m.x<528&&m.z>136&&m.z<298)return westernShops(b,m,lines,base)

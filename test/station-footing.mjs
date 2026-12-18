@@ -8,6 +8,7 @@ import {Stream} from '../src/auckland/stream.js'
 import {toVilla,home} from '../src/auckland/archive.js'
 import {connections} from '../src/auckland/station-routes.js'
 import {fareUnits,paerataMain} from '../src/auckland/station-paerata-plan.js'
+import {druryGreat,druryPark,southReaders,parkReaders,gatePosition} from '../src/auckland/station-drury-plan.js'
 import {warningPads} from '../src/auckland/station-warning.js'
 import {stations,groundPoint} from '../src/auckland/station-index.js'
 import {district} from './district.mjs'
@@ -81,6 +82,20 @@ for(let i=1;i<fareUnits.length;i++){
   const x=(fareUnits[i-1]+fareUnits[i])*.5
   check('Paerata',[[-59.614,-66.739],gatePoint(0,-3.241),gatePoint(x,-2.254),
     gatePoint(x,2.135),gatePoint(0,3.633),[-58.507,-76.021],[-57.481,-83.618]],50.583,49.917)
+}
+// Both approaches in Drury are open. Follow every fare lane through
+// the actual bollard gaps in both directions using the same controls.
+for(const [row,lanes,exits] of [
+  [druryGreat,southReaders,[1.04,2.576,2.751]],
+  [druryPark,parkReaders,[-1.57,0,1.775,1.775]]
+]){
+  const west=row===druryGreat
+  for(let i=1;i<lanes.length;i++){
+    const x=(lanes[i]+lanes[i-1])*.5,gap=exits[i-1]
+    const walk=[west?[1.079,-7.2]:[-1.02,-13.26],[1,-4.841],
+      [x,-2.789],[x,2.578],[gap,4.22],[gap,5.47],west?[-1,13.8]:[.8,12.32]]
+    check('Drury',walk.map(([u,v])=>gatePosition(row,u,v)),west?9.106:11.119,west?8.617:10.65)
+  }
 }
 assert(maxRise<.19)
 console.log(runs,'walks,',steps,'controller increments at',eye+' m, largest step',maxRise.toFixed(3),'m')

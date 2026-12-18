@@ -4,6 +4,7 @@ import {probeOrigin,localReflection} from '../reflections.js'
 import {reflectedStreet} from '../materials.js'
 import {solarLobes} from './architecture-solar.js'
 import {apertureVertex,roomInterior} from './architecture-rooms.js'
+import {roomPlates} from './architecture-room-plates.js'
 import {domesticReflection} from './architecture-pane-optics.js'
 
 // A nearly smooth dielectric still reflects a small solid angle. Select a
@@ -29,7 +30,7 @@ export const glint=skyLobe+solarLobes+localReflection+`
   }
 `
 
-export function paneMaterials(mat){
+export function paneMaterials(mat,shopStock){
   // Analytic, single-channel darkening. It neither samples scene colour
   // nor consumes a shadow map or another texture unit.
   mat.archRecess=new T.ShaderMaterial({
@@ -59,10 +60,10 @@ export function paneMaterials(mat){
   const glass=mat.housePane=new T.MeshLambertMaterial({vertexColors:true})
   glass.customProgramCacheKey=()=> 'Auckland domestic casements'
   glass.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,{reflectedStreet,probeOrigin})
+    Object.assign(s.uniforms,{reflectedStreet,probeOrigin,shopStock})
     const room='varying vec2 casement;\nflat varying vec4 roomData;\n'
     s.vertexShader=room+s.vertexShader.replace('#include <begin_vertex>',apertureVertex)
-    s.fragmentShader=room+'uniform samplerCube reflectedStreet;\n'+occupied+glint+domesticReflection+s.fragmentShader
+    s.fragmentShader=room+'uniform samplerCube reflectedStreet;\n'+occupied+glint+domesticReflection+roomPlates+s.fragmentShader
       .replace('#include <opaque_fragment>',roomInterior)
   }
   const rail=mat.balustrade=new T.MeshPhongMaterial({vertexColors:true,specular:0xabbab9,

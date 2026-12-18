@@ -10,6 +10,7 @@ const mainEye=27
 const varyings=`
 varying vec4 streak;
 varying vec4 lens;
+varying vec3 dropRay;
 varying float clearance;
 `
 const shader=`
@@ -66,6 +67,7 @@ void main(){
     float brightness=arch*hit.w*(1.-smoothstep(.54,.997,reach/abs(site.z)));
     brightness*=1.-.362*smoothstep(.043,.183,floorMap.b);
     streak=vec4(limb,position.y,brightness,finger);
+    dropRay=relative;
     lens=vec4(centre.y/max(.01,reach),0.,0.,0.);
     clearance=1.;
     gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*relative,1.);
@@ -176,7 +178,17 @@ void main(){
       if(clearance<0.&&obstacle<0.){
         opacity*=.67*(1.-smoothstep(.61,1.27,length(travel)));
         clearance=.113;
-      }else if(clearance>0.&&obstacle>rise)opacity*=.373;
+      }else if(clearance>0.){
+        // A drop that clears the lip may already have crossed a wall
+        // or the high edge of a roof farther up its trajectory. Compare
+        // the rain height at both distances, softening the wind shadow.
+        float blocked=smoothstep(.591,.896,obstacle);
+        vec2 upwind=uv+2.731*(from-uv);
+        float margin=max(abs(upwind.x-.5),abs(upwind.y-.5));
+        float back=showerHeight(upwind)-point.y;
+        float shadow=.888*smoothstep(1.725,2.15,back)*(1.-smoothstep(.418,.495,margin));
+        opacity*=1.-.914*max(blocked,shadow);
+      }
     }
     float drip=smoothstep(.51,.92,form.y)*wetness;
     opacity*=1.-below*(.834-.416*drip);
@@ -190,6 +202,7 @@ void main(){
     opacity*=pow(sampleWeight,.681);
   #endif
   streak=vec4(position.xy,opacity,seed);
+  dropRay=positionM;
   lens=vec4(positionM.y/max(.06,length(positionM)),blur,size,halfWidth);
   gl_Position=projectionMatrix*vec4(vertex,1.);
   #endif
@@ -199,12 +212,9 @@ const fragment=`
 ${varyings}
 uniform float rainLevel;
 uniform float nightLevel;
-uniform sampler2D lampField;
-uniform sampler2D rainImage;
-uniform vec4 region;
+uniform highp sampler3D dropLight;
+uniform vec3 dropCentre;
 uniform float lampPower;
-uniform vec2 pixel;
-uniform bool linearOutput;
 uniform vec3 sceneGrade;
 void main(){
   if(clearance<-.008)discard;
@@ -224,18 +234,19 @@ void main(){
   vec3 colour=mix(vec3(.723,.831,.899),vec3(.983,1.024,1.046),seed);
   // Sky pixels arrive at the display with their physical luminance
   // already applied. Avoid glowing daylight streaks above the horizon.
-  colour*=mix(vec3(1.),sceneGrade,smoothstep(.018,.254,lens.x)*nightLevel);
+  vec3 sky=mix(vec3(1.),sceneGrade,smoothstep(.018,.254,lens.x)*nightLevel);
+  colour*=sky;
   #ifdef SPLASH
     colour*=1.647;
     attenuation+=.128;
   #endif
-  // During a still the full-frame cache retains the lights, while the
-  // live lamp field has already been resized for individual tiles.
+  // A drop passing in front of a distant sign receives the light
+  // around its own trajectory, even during a fast turn or tiled still.
   if(lampPower>.001){
-    vec2 uv=gl_FragCoord.xy*pixel;
-    vec3 glow=linearOutput?textureLod(rainImage,region.xy+uv*region.zw,1.26).rgb*.463:
-                           texture2D(lampField,uv).rgb*lampPower;
-    colour+=min(vec3(2.12),glow*(.461+.72*seed))/max(sceneGrade,vec3(.019));
+    vec3 at=.5+(cameraPosition-dropCentre+dropRay)*vec3(1./70.,1./26.,1./70.);
+    float fade=(1.-smoothstep(18.,28.,length(dropRay)))*(1.-smoothstep(6.,9.,abs(dropRay.y)));
+    vec3 glow=textureLod(dropLight,at,0.).rgb*(.6*lampPower*fade);
+    colour+=glow*(.461+.72*seed)*sky/max(sceneGrade,vec3(.019));
   }
   float alpha=streak.z*filament*attenuation;
   alpha*=smoothstep(-.008,.018,clearance);
@@ -315,8 +326,7 @@ export function precipitation(view,quality,cover){
   const drift=new T.Vector2()
   const coaches=coachCover()
   const sources={...weather,...cover,...coaches.uniforms,eyeSpeed:velocity,rainOffset:{value:drift},pixel:uniforms.pixel,
-    linearOutput:uniforms.linearOutput,lampField:uniforms.lampField??{value:null},
-    lampPower:uniforms.lampPower??{value:0},region:uniforms.region,rainImage:uniforms.rainImage}
+    dropCentre:uniforms.dropCentre,dropLight:uniforms.dropLight,lampPower:uniforms.lampPower}
   const count=[12000,36000,63000][quality]
   const size=[31,51,63][quality]
   const splashCount=size*size*[2,3,4][quality]

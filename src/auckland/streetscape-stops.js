@@ -168,7 +168,10 @@ function post(ctx,x,z){
 function shelter(ctx,q,p,all){
   const {road,sign,nx,nz,tx,tz,kerbX:x,kerbZ:z}=q
   const {w,b}=ctx
-  const measured=closest(all.points,x,z,8.16,a=>a.k===27)
+  // The new Stop D shelter on Great South Road post-dates the survey.
+  // Test the same headroom, driveway and path gaps as any mapped one.
+  const drury=q.ref==='2811'&&road.id===206568136
+  const measured=drury||closest(all.points,x,z,8.16,a=>a.k===27)
   // 7340 is a flag beside the Tāmaki Drive seawall. The shared
   // path occupies the rest of the space behind the boarding kerb.
   if(!measured&&q.ref==='7340')return
@@ -177,7 +180,7 @@ function shelter(ctx,q,p,all){
   const outer=Math.max(path+1.715,3.174)
   for(const compact of [false,true]){
     const thickness=compact?.414:.687
-    for(const along of [3.036,4.268,5.416]){
+    for(const along of drury?[-3.722,-4.132,-4.565,-5.052]:[3.036,4.268,5.416]){
       const depth=Math.max(outer-(compact?.287:0),2.885)
       const u=x+nx*depth-tx*along,v=z+nz*depth-tz*along
       const y=b.ground(u,v)

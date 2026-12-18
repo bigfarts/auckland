@@ -1,5 +1,5 @@
 import {accessDetail,subwayJunction,accessBridge} from './station-access-detail.js'
-import {castStep,centreGrip,pourFloor} from './station-footing.js'
+import {castStep,centreGrip,pourFloor,entranceInlay} from './station-footing.js'
 import {homai,albertEdges} from './station-railings.js'
 import {approachWarning} from './station-warning.js'
 import {nearConnections,tread} from './station-routes.js'
@@ -107,6 +107,7 @@ function curvedSegment(b,q,l,r){
 }
 
 function accessSegment(b,q,l,r){
+  if(q.inlay)return entranceInlay(b,q,q.span*l,q.span*r)
   if(q.miter)return curvedSegment(b,q,l,r)
   const a=q.span*l,c=q.span*r,y=q.y+q.rise*l,h=q.y+q.rise*r
   const w=q.width,half=w*.5

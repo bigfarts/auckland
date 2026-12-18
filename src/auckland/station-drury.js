@@ -1,15 +1,17 @@
 import {stations,groundPoint} from './station-index.js'
 import {owns} from './station-metro-kit.js'
 import {lift} from './station-frames.js'
-import {sign,assistance} from './station-furniture.js'
+import {sign} from './station-furniture.js'
 import {stationStrip} from './night-lamps-strips.js'
-import {stationLetters,ticketGates} from './station-entrance-details.js'
+import {druryEquipment,drurySleeve} from './station-drury-gates.js'
+import {stationLetters} from './station-entrance-details.js'
 import {shellDoors,southernLinks} from './station-drury-access.js'
 import {canopyDetails,entryColumn,openFoyer,westernEquipment} from './station-franklin-gates.js'
+import {entryMonitor} from './station-entry-displays.js'
 import {westCourt} from './station-paerata-court.js'
 
 const ink=0x272b34,blue=0x172942,steel=0x616569,silver=0xb7b9b7,steelGrey=0x939999
-const warm=0xc8b8a5,roof=0x969796,white=0xe2dfd6,orange=0xf35c19,copper=0xab5b37
+const warm=0xc8b8a5,roof=0x969796,white=0xe2dfd6,copper=0xab5b37
 const mid=(a,b)=>(a+b)*.5,pi=Math.PI
 
 // A 0.6 m solid skirt excludes rain splash below the copper screens.
@@ -220,7 +222,7 @@ function tower(b,s,d,row){
 function modernGate(b,s,d,row){
   const [x,z,y,side,yaw,lanes,closed]=row
   if(!owns(b,s,x,z))return
-  const w=lanes*1.036+4.365,half=w*.5
+  const w=(s.name==='Drury'&&side<0?5:lanes)*1.036+4.365,half=w*.5
   b.at(x,y,z,(side<0?pi:0)+yaw,()=>{
     b.box(0,3.608,0,w+.631,.202,6.818,steelGrey,'metal')
     b.box(0,3.461,0,w+.284,.139,6.53,white,'metal')
@@ -241,8 +243,17 @@ function modernGate(b,s,d,row){
       b.box(0,3.369,i*3.141,w,.091,.14,ink,'metal')
       for(let j of [-1,1]){
         const u=i*(half-.149),v=j*1.787
+        if(j>0&&!paerata&&(side<0||i>0)){
+          drurySleeve(b,u,v)
+          continue
+        }
         if(j>0&&paerata&&!closed){
           entryColumn(b,i<0?-2.892:u,v)
+          continue
+        }
+        if(!paerata){
+          b.box(u,1.667,v,.184,3.369,.173,ink,'metal')
+          b.box(u,.084,v,.282,.158,.274,steel,'metal')
           continue
         }
         b.box(u,1.667,v,.184,3.369,.173,0x452b25,'metal')
@@ -265,39 +276,9 @@ function modernGate(b,s,d,row){
     }
     canopyDetails(b,half)
     if(closed){westernEquipment(b);return}
+    entryMonitor(b,row)
     if(s.name==='Paerata'){openFoyer(b);return}
-    ticketGates(b,0,0,0,0,lanes,true)
-    const u=lanes*.518+1.037
-    b.at(-u,0,.289,0,()=>assistance(b))
-    b.box(-u+.655,.931,.272,.413,1.826,.645,0x1469a2,'metal')
-    b.box(-u+.655,1.812,.272,.428,.107,.685,0xf6c518)
-    b.box(u,1.112,-.515,1.576,2.232,1.783,blue,'metal')
-    b.box(u,1.562,.39,1.382,.959,.081,0x294251,'metal')
-    b.box(u,1.074,.478,1.512,.105,.361,silver,'metal')
-    if(b.level<2){
-      b.box(u,1.565,.451,.077,.983,.063,silver,'metal')
-      b.box(u,1.557,.455,1.402,.059,.065,silver,'metal')
-      b.box(u,2.072,.411,1.563,.058,.147,white)
-      b.box(half+.144,.919,1.667,.246,1.834,.261,orange,'metal')
-      sign(b,'help','',0,half+.143,.792,1.803,.219,1.372)
-      sign(b,'helpHead','',0,half+.143,1.645,1.803,.234,.237)
-    }
-    for(let i of [-1,1]){
-      b.box(i*1.67,2.993,0,.068,.538,.078,steel,'metal')
-    }
-    b.box(0,2.592,.329,5.225,.467,.731,blue,'metal')
-    sign(b,'name','↑   Platforms       ↑   Trains',0,0,2.593,.699,4.843,.422)
-    b.at(0,2.593,-.042,pi,()=>{
-      sign(b,'name','↑   Way out',0,0,0,0,4.61,.423)
-    })
-    if(b.level>1)return
-    const bollard=side>0?4.987:4.673
-    for(let j=-2;j<=2;j++){
-      const u=j*1.623+(side>0?.017:.817)
-      b.pipe([u,-.163,bollard],[u,.872,bollard],.074,silver,'metal',.074,b.level?6:10)
-      b.pipe([u,.783,bollard],[u,.821,bollard],.079,0xe8b924,'paint',.078,b.level?6:10)
-      if(!b.level)b.box(u,.039,bollard,.208,.078,.201,steel,'metal')
-    }
+    druryEquipment(b,side>0)
   })
 }
 

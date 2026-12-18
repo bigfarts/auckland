@@ -1,4 +1,5 @@
 import {entrySpan} from './architecture-entry-span.js'
+import {ficklingBlocked,ficklingFloor,ficklingLink} from './architecture-link-fickling-plan.js'
 
 // On the east of Grafton Road, the OSM links and the 1 m DTM follow
 // the buried part of the bank. Separate the measured suspended plates
@@ -25,6 +26,7 @@ const byRoute=new Map(bridgeOffices.map(o=>[o.link,o]))
 export const officePlate=id=>byFootprint.get(id)
 export const officeLink=id=>byRoute.get(id)
 export function officeBridge(route,points){
+  ficklingLink(route,points)
   const o=officeLink(route.id)
   if(!o)return
   entrySpan(route,points,o.point,o.u,o.start,o.end,o.y1,o.y2,o.half,o.start-.205,-o.tilt)
@@ -57,6 +59,7 @@ export function level72(u,v){
 const around60=(x,z)=>x>1745&&x<1754&&z>80&&z<90
 const around72=(x,z)=>x>1728&&x<1735&&z>133&&z<140
 export function officeFloor(x,z,h){
+  if(x>464&&x<501&&z>5714&&z<5752)return ficklingFloor(x,z,h)
   if(around60(x,z)){
     const u=sixty.along(x,z),v=sixty.out(x,z)
     if(u<courtLeft||u>courtRight(v)||v<2.314||v>stair60[3])return
@@ -70,6 +73,7 @@ export function officeFloor(x,z,h){
   }
 }
 export function officeBlocked(x,z,h){
+  if(x>460&&x<524&&z>5712&&z<5771)return ficklingBlocked(x,z,h)
   if(around60(x,z)){
     const u=sixty.along(x,z),v=sixty.out(x,z)
     if(h!=null&&h<29.79)return

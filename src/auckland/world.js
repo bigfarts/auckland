@@ -3,6 +3,7 @@ import {whitakerGrade} from './architecture-whitaker-plan.js'
 import {pembridgeGrade} from './architecture-pembridge-plan.js'
 import {upperFootpath} from './architecture-waikohanga-plan.js'
 import {officeGrade} from './architecture-link-office-plan.js'
+import {ficklingGrade} from './architecture-link-fickling-plan.js'
 import {silverdaleNear,silverdaleGrade} from './terrain-silverdale.js'
 import {freyGrade,nearFrey} from './architecture-public-frey-plan.js'
 import {walkingPose} from './arrival.js'
@@ -142,6 +143,7 @@ export class Region{
     if(nearGully(x,z))return gullyGrade(x,z,h)
     if(x>1411&&x<1495&&z>74&&z<160)return whitakerGrade(x,z,h)
     if(x>1711&&x<1764&&z>65&&z<183)return officeGrade(x,z,h)
+    if(x>459&&x<523&&z>5712&&z<5777)return ficklingGrade(x,z,h)
     if(x>1546&&x<1597&&z> -184&&z< -128)
       return pembridgeGrade(x,z,upperFootpath(x,z,h))
     if(silverdaleNear(x,z))return silverdaleGrade(x,z,h)

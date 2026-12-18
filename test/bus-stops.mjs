@@ -55,6 +55,7 @@ function verify(b,p,q,all){
   if(vergeLanes(road).some(a=>nearSegment(x,z,a.ax,a.az,a.bx,a.bz)<.532**2))issue('vergePath',p)
   if(all.lines.some(r=>r.k>=4&&r.k<=8&&nearSegment(x,z,r.ax,r.az,r.bx,r.bz)<(r.k===7?.68:.228)**2))issue('fence',p)
   if(all.points.some(a=>[4,15,16,21,22,23,24,25].includes(a.k)&&d2(a,x,z)<.51**2))issue('fixture',p)
+  if(p.code===2811)assert(q.shelter,'Drury Stop D entrance shelter')
   if(q.shelter){
     stats.shelters++
     if(q.compact)stats.compact++
@@ -88,7 +89,7 @@ function verify(b,p,q,all){
   }
 }
 
-const codes=[1002,1003,1004,1005,1006,7201,8413,8414,8415,8416,5908,5501,1548,5790,6025,2003,3987,7074,7331,7236]
+const codes=[1002,1003,1004,1005,1006,2806,2811,7201,8413,8414,8415,8416,5908,5501,1548,5790,6025,2003,3987,7074,7331,7236]
 const selected=new Set()
 for(const points of [world.transport.bus,world.transport.school])for(const list of points.map.values())for(const p of list)if(full||codes.includes(p.code))
   selected.add(Math.floor(p.x/1200)+'_'+Math.floor(p.z/1200))

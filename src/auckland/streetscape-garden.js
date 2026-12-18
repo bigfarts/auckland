@@ -29,6 +29,8 @@ function terrain(b){
   }
   return profiles.get(b)
 }
+export {terrain as gardenTerrain}
+
 function margin(q,t){
   const profile=q.lot?.outline
   if(profile)for(let i=1;i<profile.length;i++){

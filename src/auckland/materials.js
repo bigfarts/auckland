@@ -19,7 +19,7 @@ import {lightWellMaterials} from './terrain-daylight-finish.js'
 import {tunnelMaterials} from './night-lamps-tunnel-finish.js'
 import {curvedMaterials} from './night-lamps-curves.js'
 import {reflections,weathering} from '../materials.js'
-export function cityMaterials(mat,quality=0){
+export function cityMaterials(mat,quality=0,home=null){
   weathering(mat)
   mat.diode=signalMaterial(mat.weather)
   mat.outcrop=coastalStone(mat)
@@ -73,7 +73,7 @@ export function cityMaterials(mat,quality=0){
   }
   mat.bark.side=T.DoubleSide
   mat.siding.side=T.DoubleSide
-  architectureMaterials(mat,quality)
+  architectureMaterials(mat,quality,home)
   airportMaterials(mat)
   stationMaterials(mat)
   mat.cityRill=cityRill(mat)

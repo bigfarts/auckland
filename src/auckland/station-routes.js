@@ -52,7 +52,7 @@ export function nearConnections(x,z){
 export function tread(q,d,side=0){
   const t=Math.max(0,Math.min(1,d/q.span))
   const k=!q.count?t:q.rise>0?Math.ceil(t*q.count)/q.count:Math.floor(t*q.count)/q.count
-  return q.y+k*q.rise+(q.crossGrade?side*q.crossGrade:0)
+  return q.y+k*(q.rise+(q.fall?q.fall(side):0))+(q.crossGrade?side*q.crossGrade:0)
 }
 
 export function connectionAt(x,z,prior=null){

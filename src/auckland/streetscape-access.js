@@ -22,6 +22,7 @@ import {fireStationDrives,stationDrive} from './architecture-public-drives.js'
 import {shopAprons,customerAprons,hallAccess,hallAprons,upperApproach} from './streetscape-hardstand.js'
 import {commercialUse} from './architecture-retail-use.js'
 import {serviceRole} from './architecture-service-plan.js'
+import {facilityPaths} from './architecture-service-path.js'
 import {crossesCourt} from './streetscape-courts.js'
 import {corners,edges} from './roofs.js'
 import {clamp,nearSegment,pathBounds} from './world.js'
@@ -265,6 +266,7 @@ const dismantled=new Set([3955093,3955052,3955053,3955074,3955075,
   3955033,3955034,3954652,3955030,3954591,3954674,3954592,-766847904,
   -1221674363,3686981,3687315,-931360678,-159264474136])
 function plan(b,m){
+  if(m.id===-906971178||m.r[6]===9&&serviceRole(m.id)==='toilets')return
   // The Maungakiekie summit obelisk, museum memorials and Holy Trinity
   // Cathedral's west wing have dedicated courts, despite the house tag.
   if(dismantled.has(m.id)||m.id===3969914||m.id===4014975||m.id===4014979||m.id===-166256927287)return
@@ -434,6 +436,12 @@ export function accessPaths(b,padMetres=0){
   const paths=[]
   for(const p of fireStationDrives(b,padMetres))paths.push(p)
   for(const m of b.region.houses(b.cx,b.cz,r+41)){
+    if(m.r[6]===9&&serviceRole(m.id)==='toilets'){
+      for(const path of facilityPaths(b.region,m)){
+        if(nearSegment(b.cx,b.cz,path.ax,path.az,path.bx,path.bz)<(r*1.415+path.half)**2)paths.push(path)
+      }
+      continue
+    }
     const lot=frontagePlan(b,m)
     if(!lot)continue
     for(const path of lot.allPaths||lot.paths){

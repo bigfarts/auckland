@@ -1,0 +1,95 @@
+// node test/house-rooms.mjs
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import {ImageLoader} from '../vendor/three/three.module.js'
+import {District} from '../src/auckland/batch.js'
+import {columns,rows,stockSize} from '../src/auckland/architecture-stock-layout.js'
+import {homeFurnishings} from '../src/auckland/architecture-interiors.js'
+import {paneMaterials} from '../src/auckland/architecture-panes.js'
+import {roomCoordinates} from '../src/auckland/architecture-rooms.js'
+import {villaSash} from '../src/auckland/architecture-victorian.js'
+import {roomApertures} from '../src/auckland/night-lamps-rooms.js'
+
+// Both shader families sample this single canvas. Include every mip,
+// down to and including 1x1, in the budget comparison.
+function bytes(w,h){
+  let n=0
+  while(w+h>2){
+    n+=4*w*h
+    w=Math.max(1,w>>1)
+    h=Math.max(1,h>>1)
+  }
+  return n+4
+}
+const memory=[]
+for(const q of [0,1,2]){
+  const w=stockSize(q),old=q?366:286
+  assert(columns*rows>=60)
+  assert.equal(w%2,0)
+  const budget=bytes(5*old,11*old/2)
+  const resident=bytes(columns*w,rows*w/2)
+  assert(resident<=budget)
+  memory.push([resident,budget])
+}
+
+const key='detail/room-furnishings.webp'
+const file=await readFile(new URL('../public/assets/'+key,import.meta.url))
+assert.equal(file.toString('ascii',8,16),'WEBPVP8X')
+assert(file[20]&16,'Sofa and dining cells require an alpha channel')
+const image={naturalWidth:file.readUIntLE(24,3)+1,naturalHeight:file.readUIntLE(27,3)+1}
+assert.equal(image.naturalWidth*5,image.naturalHeight*2)
+assert(image.naturalWidth>=stockSize(2))
+
+// An embedded asset never requires a second request. If an older copy
+// cannot supply the image, the shared canvas still works without it.
+const url=URL.createObjectURL(new Blob([file],{type:'image/webp'}))
+globalThis.window={localAssets:{[key]:url}}
+const prior=ImageLoader.prototype.loadAsync
+try{
+  ImageLoader.prototype.loadAsync=async address=>{
+    assert.equal(address,url)
+    return image
+  }
+  assert.equal(await homeFurnishings(),image)
+  ImageLoader.prototype.loadAsync=async()=>({...image,naturalHeight:1})
+  assert.equal(await homeFurnishings(),null)
+  let attempts=0
+  ImageLoader.prototype.loadAsync=async()=>{attempts++;throw Error('unavailable')}
+  assert.equal(await homeFurnishings(),null)
+  assert.equal(attempts,1)
+}finally{
+  delete globalThis.window
+  ImageLoader.prototype.loadAsync=prior
+  URL.revokeObjectURL(url)
+}
+
+const materials={},shared={value:{}}
+paneMaterials(materials,shared)
+const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <opaque_fragment>'}
+materials.housePane.onBeforeCompile(shader)
+assert.equal(shader.uniforms.shopStock,shared)
+assert.equal(shader.fragmentShader.match(/uniform sampler2D shopStock;/g).length,1)
+
+// All three parts of a raised sash carry the same full window dimensions
+// and tenant number. The unglazed opening must never become a second light.
+const b=new District(null,0,0,60,0,1)
+const p={id:11256,period:'villa',salt:3,frame:0xe4decb,trim:0xf7f5e8}
+const win={x:.6,y:2,w:1.2,h:2,l:0,r:1.2,a:1,c:3,seed:.93}
+villaSash(b,p,win,-.16)
+roomCoordinates(b,0,p,win)
+const {parts}=b.finish()
+const {u,p:positions}=parts.find(item=>item.id==='housePane')
+assert.equal(u.length,24)
+assert.equal(u[0],u[8]+32768)
+assert.equal(u[8],u[16])
+assert.equal(u[7],u[9])
+assert.equal(u[1]+1,u[23])
+const light=roomApertures({children:[{
+  name:'Auckland housePane',geometry:{attributes:{position:{array:positions},uv:{array:u}}},
+  matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]}
+}]})
+assert.equal(light.length,8)
+assert.equal(light[3],(u[0]*.5-1)%1024)
+assert(Math.abs(light[6]-.6)<.002&&Math.abs(light[7]-1)<.002)
+
+console.log({memory,image,encoded:file.length})

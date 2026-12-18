@@ -434,10 +434,11 @@ const interior=`
   #include <opaque_fragment>
 `
 
-export function architectureMaterials(mat,quality=0){
+export function architectureMaterials(mat,quality=0,home=null){
   finishes(mat)
   roofMaterials(mat)
-  paneMaterials(mat)
+  const shopStock={value:inventories(quality,home)}
+  paneMaterials(mat,shopStock)
   parkingMaterial(mat)
   sacredMaterials(mat)
   stadiumMaterials(mat)
@@ -449,7 +450,6 @@ export function architectureMaterials(mat,quality=0){
   universityMaterials(mat)
   mat.ferryDial=ferryDial()
   mat.quayEnsign=flagMaterial()
-  const shopStock={value:inventories(quality)}
   const aisle=mat.archAisle=new T.MeshLambertMaterial({vertexColors:true})
   aisle.customProgramCacheKey=()=> 'Diffused light along an indoor arcade'
   aisle.onBeforeCompile=s=>{

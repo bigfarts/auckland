@@ -1,13 +1,17 @@
 import {shoreCuts} from './shore-subdivide.js'
 import {outcrops} from './coastal-mesh.js'
+import {summitWay} from './maungakiekie-plan.js'
 import {tihiGround,tihiDrive} from './maungawhau-paint.js'
 import {puhiGatePaint} from './maungawhau-puhi-paint.js'
+import {nearPuhiGate,puhiRings,puhiLot,zebra} from './maungawhau-court-plan.js'
+import {courtWalks,courtMarkings} from './maungawhau-court-paint.js'
 import {tihiWay} from './maungawhau-survey.js'
 import {hasHeadDeck} from './coastal-head-level.js'
 import {beachStairs as hamiltonFlights} from './coastal-hamilton-level.js'
 import {boardwalkPaint,tamakiShoulder} from './coastal-boardwalk-paint.js'
 import {strand} from './strand.js'
 import {joinWeight,sealJunctions,shoulderEdges} from './terrain-joins.js'
+import {pakurangaSeal} from './terrain-pakuranga.js'
 import {atPort,apronVertex,paintApron,openChannel,sealedAsphalt} from './quay-profile.js'
 import {yardAisle,yardBays} from './quay-yard-paint.js'
 import {meshVertex,groundStep,groundAt} from './streetscape-height.js'
@@ -36,6 +40,7 @@ import {whitakerApron} from './architecture-whitaker-plan.js'
 import {pembridgePaving} from './architecture-pembridge-plan.js'
 import {flatsPaving} from './architecture-waikohanga-plan.js'
 import {officePaving} from './architecture-link-office-plan.js'
+import {ficklingPaving} from './architecture-link-fickling-plan.js'
 import {atkinPaving} from './architecture-atkin-plan.js'
 import {princeLane,princesPaint} from './streetscape-princes.js'
 import {pathMargins,accessFinish,mappedAccess,terraceLinks} from './access-surface.js'
@@ -71,6 +76,7 @@ import {lornePaint,lorneCut,openLorne} from './architecture-public-lorne.js'
 import {sealedPath,bitumenPath} from './streetscape-path-finish.js'
 import {surfaceDetails} from './streetscape-surface.js'
 import {raisedTables} from './streetscape-tables.js'
+import {reservedPaint} from './streetscape-bay-paint.js'
 import {centrePaint} from './streetscape-centre.js'
 import {priorityLanes} from './priority.js'
 import {weatherLayer} from './streetscape-weather.js'
@@ -188,10 +194,11 @@ export function roadLayers(b,pad=2){
       ids.set(tag,index)
       items[index]={x,z,p,k,w:w*.01,lanes,flags,speed,name,id,road:isRoad(r),aisle:k===21&&!!aisles[j]}
     }
-    for(const rings of tile.c){
+    for(const rings of puhiRings(tile)){
       if(close(rings[0],.02,x,z,radius+pad))kerbs.push({x,z,rings})
     }
   }
+  if(nearPuhiGate(cx,cz,radius+pad))puhiLot(items)
   return {items,kerbs,areas,pools}
 }
 
@@ -225,7 +232,7 @@ function campbellReady(b){
 // Raised paths supply both the walking surface and the rendered deck.
 // Preserve the grass or bank below instead of painting a second path.
 function coveredPath(id){
-  return id===7637900&&hamiltonFlights.length||hasHeadDeck(id)||tihiWay(id)||tihiDrive(id)
+  return id===7637900&&hamiltonFlights.length||hasHeadDeck(id)||tihiWay(id)||tihiDrive(id)||summitWay(id)
 }
 export function raster(b,size,groundHeight=null){
   const {cx,cz,region,ox,oz}=b,radius=b.size/2
@@ -328,6 +335,7 @@ export function raster(b,size,groundHeight=null){
   // surveyed shared path. Resolve that overlap before painting the
   // carriageway, crossings and stop furniture, regardless of way order.
   for(const item of pavedPaths)stroke(g,item,item.w,bitumenPath)
+  courtWalks(g,b,STONE)
   tihiGround(g,b,STONE)
   gardenCourts(g,b,pad)
   ngaohoPaint(g,b)
@@ -338,6 +346,7 @@ export function raster(b,size,groundHeight=null){
   pembridgePaving(g,b)
   flatsPaving(g,b)
   officePaving(g,b)
+  ficklingPaving(g,b,deck)
   atkinPaving(g,b)
   tamakiShoulder(g,b)
   // The last ring of street tiles is still visible through a long
@@ -372,6 +381,7 @@ export function raster(b,size,groundHeight=null){
   // approach arrow must never spill onto a garden on the far side.
   const sections=new Map()
   const shoulders=sealJunctions(g,b)
+  if(region.bridges?.pakuranga?.size)pakurangaSeal(g,cx,cz,radius+pad,ASPHALT)
   crossingSurface(g,b)
   const weather=paint&&b.level<2&&weatherLayer(b,items,kerbs)
   for(const {x,z,rings} of kerbs){
@@ -391,6 +401,7 @@ export function raster(b,size,groundHeight=null){
     if(weather)weather(g)
     if(paint)lanes()
     centrePaint(g,x,z,b)
+    reservedPaint(g,b)
     if(paint){
       priorityLanes(g,b,items)
       paint.paint(g)
@@ -429,6 +440,7 @@ export function raster(b,size,groundHeight=null){
   lornePaint(g,b)
   boardwalkPaint(g,b)
   puhiGatePaint(g,b)
+  courtMarkings(g,b)
   formationPaint(g,b)
   airportPath(g,b)
   if(cuts)stationPaving(g,b)
@@ -447,6 +459,7 @@ export function raster(b,size,groundHeight=null){
   }
   const pixels=g.getImageData(0,0,size,size).data
   const mask=new Uint8Array(pixels.buffer)
+  if(nearPuhiGate(cx,cz,radius+pad))paths.push(zebra)
   const strip=groundHeight||b.size<120?
     createKerbs(b,kerbs,mask,size,items,paths,paint?.cuts||[],groundHeight):0
   if(groundHeight)shoulderEdges(b,mask,size,groundHeight,shoulders)

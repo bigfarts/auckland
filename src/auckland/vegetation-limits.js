@@ -6,6 +6,7 @@ import {clamp,mix} from './world.js'
 import {vergeLanes} from './streetscape-verge.js'
 import {restoredWalks} from './streetscape-walkway.js'
 import {stationLimits} from './vegetation-platforms.js'
+import {approachClearance} from './architecture-entry-span.js'
 
 function wallFace(t,house,reach,add){
   const {x,z}=t,{a,b,c,d,r,s}=house
@@ -49,6 +50,7 @@ export function crownLimits(site,t){
   }
 
   function strip(r,walk){
+    if(r.k===12&&r.flags&2&&approachClearance(world,r,x,z,add))return
     const dx=r.bx-r.ax,dz=r.bz-r.az,u=r.ax-x,v=r.az-z
     const f=clamp(-(u*dx+v*dz)/(dx*dx+dz*dz||1),0,1)
     const a=u+dx*f,b=v+dz*f,d2=a*a+b*b

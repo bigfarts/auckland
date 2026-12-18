@@ -63,6 +63,16 @@ function town(s,world){
         data[9]=[p.body,p.salt,p.shed?10:p.period==='villa'?11:p.brick?15:p.bungalow?13:12]
       }
     })
+    // Drury platform workshop. Carry the dark metal walls, silver
+    // ridge and one tall loading bay from the measured station model
+    // into the same packed swatches as the surrounding addresses.
+    if(id===4239815&&k===6&&r[1].length===28&&r[1][0]===5900&&r[1][1]===2958&&
+       r[2]===81&&r[3]===47&&r[4]===57){
+      data[4]=58
+      data[5]=0xa19f95
+      data[7]=1
+      data[9]=[0x4a4a48,hash(m.x,m.z,id)>>>13&1023,7]
+    }
     if(tall)high.push(data)
     else street.push(data)
   }

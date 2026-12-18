@@ -1,5 +1,6 @@
 import {interchange,curvedRamp} from './station-transfer.js'
 import {flights} from './station-crossings.js'
+import {druryGreat,druryPark} from './station-drury-plan.js'
 import {paerataGate,paerataMain} from './station-paerata-plan.js'
 
 // The two Southern Line infill stations opened together in 2026.
@@ -16,10 +17,7 @@ export const southernLinks=[
       [-9.523,5.188,11.047,2.593,2.809],
       [-23.498,-13.536,11.103,2.441,2.648]
     ],
-    gates:[
-      [4.724,23.577,9.106,1,.061,5],
-      [-43.345,-30.784,10.872,-1,-.037,5]
-    ]
+    gates:[druryGreat,druryPark]
   },
   {name:'Paerata',l:-61.461,r:-57.956,a:-59.173,b:-5.421,y:51.076,
     stairs:[
@@ -75,8 +73,12 @@ function drury({walk,steps,floor,end}){
   floor(3.397,6.77,8.747,10.989,10.991,{a:true,b:true,l:true})
   steps([5.122,10.932,10.991],[5.309,15.821,street],3.121)
   floor(3.607,6.968,15.774,18.011,street,{a:true,b:true,l:true})
-  walk([5.277,17.941,street],[4.11,29.837,street],10.615,onGrade)
-  walk([4.119,29.799,street],[4.35,36.663,8.665],10.517,{...outside,paved:true})
+  const sill=[4.119,29.799,street],crest=-.614
+  walk([5.277,17.941,street],sill,10.615,onGrade)
+  // The public path falls towards Stop D. A constant transverse level
+  // made a lip at its downhill end and left a gap below the paid gate.
+  walk(sill,[4.35,36.663,8.648],10.524,{...outside,paved:true,inlay:[.627,3.537,3.57,-.11],
+    miter:[-.1317424,-.1134],crest,fall:side=>.0346*Math.min(0,side-crest)})
   walk([3.422,9.861,10.991],[-18.256,10.49,10.129],2.243,{rails:1})
   floor(-20.367,-18.201,9.359,15.604,10.129,{l:true,r:true})
   walk([-18.27,14.538,10.129],[3.631,16.885,street],2.151)
@@ -92,8 +94,9 @@ function drury({walk,steps,floor,end}){
   walk([-21.681,-13.52,11.105],[-21.617,-11.186,11.105],2.022,onGrade)
   walk([-21.617,-11.182,11.105],[-42.596,-12.234,11.119],1.831,onGrade)
   walk([-42.809,-17.467,11.119],[-43.148,-24.826,10.872],4.062,onGrade)
-  walk([-43.148,-24.812,10.872],[-43.613,-36.898,10.872],10.663,onGrade)
-  walk([-43.737,-36.749,10.872],[-43.88,-40.733,10.751],25.728,{...onGrade,paved:true})
+  walk([-43.148,-24.812,10.872],[-43.60746,-36.75398,10.872],12.012,onGrade)
+  walk([-43.737,-36.749,10.872],[-43.88,-40.733,10.715],25.728,
+    {...onGrade,paved:true,inlay:[.234,3.238,4.58,.3],miter:[.0025771,0]})
   walk([-55.687,-38.667,10.799],[-57.569,-36.048,10.79],3.276,onGrade)
   curvedRamp(walk,[[-57.523,-36.04,10.79],[-59.051,-35.467],[-95.14,-21.878,10.923]],
     2.582,i=>i?outside:onGrade)

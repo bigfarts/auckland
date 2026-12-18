@@ -70,6 +70,13 @@ https://www.arcgis.com/home/item.html?id=c82756c875ff4e9fad0bc7a9f97ef7a8
 https://www.arcgis.com/home/item.html?id=e283e6eac441485994afe02a416ca8fb
 https://at.govt.nz/maritime-safety/moorings
 
+On-street loading zones and mobility parking
+Auckland Transport, CC BY 4.0. The viewer fits parallel spaces to the visible kerb, omits uncertain or overlapping sites and keeps generated parked cars clear. Yellow end bars, hatching and loading labels were checked against LINZ Auckland 7.5 cm urban aerial photos, 2024–25. Dimensions, stencil shapes and legibility are approximations. These markings do not establish parking rights or current restrictions.
+https://services2.arcgis.com/JkPEgZJGxhSjYOo0/ArcGIS/rest/services/ParkingZone/FeatureServer/1
+https://services2.arcgis.com/JkPEgZJGxhSjYOo0/ArcGIS/rest/services/ParkingZone/FeatureServer/2
+https://at.govt.nz/driving-and-parking/find-parking/mobility-parking
+https://www.nzta.govt.nz/assets/resources/rules/docs/traffic-control-devices-2004-as-at-1-november-2026.pdf#page=76
+
 Pay-by-plate locations and paid parking polygons from Auckland Transport, CC BY 4.0. Terminals show a six-digit area number where one paid area contains the surveyed point. Some machines have been shifted slightly or omitted to keep the footpath, parking bays and entrances clear. The cabinets, display and graphics are approximations. The numbers and instructions are for the scene only.
 https://services2.arcgis.com/JkPEgZJGxhSjYOo0/arcgis/rest/services/ParkingService/FeatureServer/0
 https://services2.arcgis.com/JkPEgZJGxhSjYOo0/ArcGIS/rest/services/ParkingZone/FeatureServer/3
@@ -195,6 +202,11 @@ The arrangements of individual leaves draw on the New Zealand Myrtaceae key for 
 https://keys.landcareresearch.co.nz/nzmyrtaceae/key/nzmyrtaceae/Media/Html/entities/Metrosideros_excelsa.htm
 https://www.nzplants.auckland.ac.nz/en/about/seed-plants-non-flowering/native-conifers/podocarpaceae/podocarpus-totara.html
 https://www.nzflora.info/factsheet/Weed/Ficus-macrophylla.html
+
+The lime, poplar and flowering cherry leaf shapes draw on Oregon State University’s Landscape Plants collection and the New Zealand Plant Conservation Network. They represent groups of similar trees where a species is unknown.
+https://landscapeplants.oregonstate.edu/plants/tilia-europaea
+https://landscapeplants.oregonstate.edu/plants/populus-nigra-italica
+https://www.nzpcn.org.nz/flora/species/prunus-serrulata/
 
 The fine growing tips of pōhutukawa aerial roots use photographs in the University of Auckland’s New Zealand Plants collection as visual references.
 https://www.nzplants.auckland.ac.nz/en/about/seed-plants-flowering/myrtaceae/metrosideros-excelsa.html
@@ -919,10 +931,20 @@ https://www.nzila.co.nz/showcase/maungawhau-tihi-boardwalk-stage-2
 https://www.nzia.co.nz/awards/local-architecture-awards/maungawhau-tihi-boardwalk/10543/
 https://journeyrambler.com/walking-up-maungawhau-mount-eden-auckland/
 The lower Puhi Huia Road alignment, gate and pedestrian markings follow the same LINZ survey. Photographs from Journey Rambler and Grab Your Wheels informed estimates of the kerb, rail profile, timber posts and bollards. Widths and heights under the tree canopy are interpolated.
+The visitor court, zebra crossing, mobility bay and basalt boundary stones follow the 2024 LINZ aerials and laser survey. The parked vehicles are representative. The entrance panel is an original schematic of the paths and crater in this model and is unsuitable for real navigation.
 https://grabyourwheels.nz/2019/08/21/mount-eden-aucklands-accessible-volcanic-cones-by-power-chair/
 https://en.wikipedia.org/wiki/Maungawhau_/_Mount_Eden
 https://maunga.nz/news/maungawhau-tihi-boardwalk-wins-national-award
 https://concreteplayground.com/auckland/travel-leisure/a-new-visitor-boardwalk-and-viewing-platform-has-opened-on-mount-eden
+
+Maungakiekie / One Tree Hill
+The memorial terrace and two turning staircases use the 2024 Auckland laser and aerial surveys, BA32_1000_4406 and 4407. The survey also locates the shaft relative to LINZ footprint 3969914. The stone courses, landing heights between returns and metalwork are approximations.
+Heritage New Zealand Pouhere Taonga, One Tree Hill Obelisk, list entry 4601. The recorded 30.8 m overall height and 7.6 m base are used for the monument and distant skyline.
+https://www.heritage.org.nz/list-details/4601/One_Tree_Hill_Obelisk
+Tūpuna Maunga Authority, Maungakiekie. Historic context, care of sensitive archaeological features and vehicle access.
+https://maunga.nz/maunga/maungakiekie
+Journey Rambler, One Tree Hill Auckland. Visitor photographs informed the basalt walls, stair profiles, terrace finish and memorial enclosure.
+https://journeyrambler.com/one-tree-hill-auckland-obelisk-stump-view/
 
 Waikohanga House, 44 Symonds Street
 The two apartment wings and shared stair are reconstructed from LINZ footprint
@@ -1040,3 +1062,50 @@ https://www.fletcherconstruction.co.nz/assets/News-Images/latestnews_rahihirisin
 https://www.fletcherconstruction.co.nz/assets/News-Images/latestnews_ebabeams__ScaleMaxWidthWzEyMDBd.jpg
 https://www.fletcherconstruction.co.nz/assets/News-Images/latestnews_easternbuswaybeams__ScaleMaxWidthWzEyMDBd.jpg
 https://mc-store1.s3.amazonaws.com/media/nn/beta1-scoop-co-nz/posts/3-DnrYGs5tQEboNj.jpg
+
+Mount Roskill Library and Fickling Convention Centre
+The model uses LINZ Auckland 2024 laser returns and 2024–25 aerial imagery
+(BA32_1000_4501 and 4502) for separate levels, bridge landings, canopy
+heights and rooftop equipment. OpenStreetMap links 1222932305 and
+1222932308 inform the route. The cedar screens, meeting rooms, library
+light tower and coloured windows are informed by project photographs
+© Patrick Reynolds, published by Strachan Group Architects (SGA).
+https://www.sgaltd.co.nz/community-commercial/mt-roskill-library-fickling-convention-centre
+The later solar retrofit uses Auckland Council's planned 90-module count
+and local board reporting of installation. The arrangement, interiors,
+lettering and unobserved elevations are estimates.
+https://ourauckland.aucklandcouncil.govt.nz/news/2024/08/mt-roskill-library-switches-to-solar/
+https://cityvision.org.nz/news/jon-turners-2022-2025-report
+
+Puhi Huia Road visitor facilities, Maungawhau
+The 2024 aerial imagery and laser returns locate the raised walk, shallow roof and separate screens. Their timber spacing, dark steel, lime panels and public fixtures are interpreted from LTD Architectural Design Studio’s project photographs by Hanson and Daughters. The reconstructed deck joins the visitor crossing. Cubicle interiors are omitted.
+https://www.ltdarch.co.nz/commercial/maungawhau
+https://maunga.nz/maunga/maungawhau
+
+Drury station entrances and stops
+The gate positions, Great South Road entrance, Stop D shelter, Drury
+warehouse and Flanagan Road interchange follow the Auckland survey,
+OpenStreetMap platform, road and access ways including 1049460281,
+1049460305 and 1546506156, and NZ Rail Photos' 1 August 2026 views.
+The fare barriers, sleeves, artwork, signs, colours and grades of the new
+forecourts are approximations. The revised building coverage uses LINZ
+BB32_1000_2637 and BB32_10000_0304, excluding pre-construction outlines.
+The entrance LCDs use the model's Auckland Transport train timetable.
+https://www.nzrailphotos.co.nz/photos/drury-and-paert-stations-open
+https://www.nzrailphotos.co.nz/photos/permalink/11187
+https://www.nzrailphotos.co.nz/photos/permalink/11188
+https://www.nzrailphotos.co.nz/photos/permalink/11196
+https://www.nzrailphotos.co.nz/photos/permalink/11197
+https://www.nzrailphotos.co.nz/photos/permalink/11199
+https://www.nzrailphotos.co.nz/photos/permalink/11201
+https://www.nzrailphotos.co.nz/photos/permalink/11204
+https://at.govt.nz/driving-and-parking/park-ride
+
+Detached public conveniences
+OpenStreetMap amenity records matched to individual building outlines.
+The park and streetside pavilions use interpreted timber screens,
+plastered walls, steel doors, signs and vents based on Auckland examples.
+The entrance positions, stall counts and short concrete approaches are
+visual approximations. They do not establish access, amenities or hours.
+https://exeloo.com/gallery/
+https://www.cassidy.co.nz/portfolio/waiake-beach-amenities

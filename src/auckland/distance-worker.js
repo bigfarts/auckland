@@ -2,6 +2,8 @@
 // and intermediate surfaces sample the exact same 4 m DEM vertices.
 import {atPort,profile,quayGrade} from './quay-profile.js'
 import {Earthworks} from './express.js'
+import {pakurangaBank,pakurangaAxes,pakurangaEnd} from './terrain-pakuranga.js'
+import {stationGrade} from './station-terrain.js'
 let earthworks
 const text=new TextDecoder()
 const read=(view,a)=>view.getInt16(a,true)
@@ -53,6 +55,8 @@ function landscape(segments,wide){
   let v=0,min=Infinity,max=-Infinity
   for(const {i,j,ground,cover,pixels} of segments){
     const elev=ground
+    const flyover=!wide&&j===5&&(i===8||i===9)
+    const southern=!wide&&(i===14&&j===23||i===10&&j===27)
     for(let z=0;z<=resolution;z++)for(let x=0;x<=resolution;x++){
       const k=x+z*n,px=Math.min(x,resolution-1)+Math.min(z,resolution-1)*resolution
       const col=pixels[px]
@@ -67,6 +71,19 @@ function landscape(segments,wide){
           else y=quayGrade(a,c,y)
         }
       }
+      // Retain the abutment grade as the 2 m blocks blend into this
+      // 12 m grid. One extra post beside the western approach keeps the
+      // interpolated triangle below the outer shoulder on the inside bend.
+      if(flyover){
+        y=pakurangaBank(a,c,y)
+        if(a>10352&&a<10439&&c>6702&&c<6761){
+          const p=pakurangaAxes(a,c)
+          if(p&&p.u>pakurangaEnd-39&&p.u<pakurangaEnd+12&&Math.abs(p.v)<p.half+6)
+            y=Math.min(y,p.y-.04)
+        }
+      }
+      // These two forecourts were built after the height survey.
+      if(southern)y=stationGrade(a,c,y)
       min=Math.min(min,y);max=Math.max(max,y)
       position[v*3]=i*1200+x*step;position[v*3+1]=y;position[v*3+2]=j*1200+z*step
       colour[v*4]=col>>11<<3

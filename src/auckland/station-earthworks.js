@@ -1,3 +1,5 @@
+import {stations,groundPoint} from './station-index.js'
+import {druryGreat,druryPark,gatePosition} from './station-drury-plan.js'
 import {nearCut} from './streetscape-retaining.js'
 import {connections} from './station-routes.js'
 import {trackNear} from './streetscape-track-grade.js'
@@ -22,7 +24,7 @@ function indexApproaches(){
     // stair profiles without inspecting their furnishing options.
     const start=q.miter?.[0]||0
     const run={x:q.x,z:q.z,tx:q.tx,tz:q.tz,span:q.span,half:q.half,y:q.y,
-      rise:q.rise,start,change:(q.miter?.[1]||0)-start,cross:q.crossGrade||0,
+      rise:q.rise,fall:q.fall,inlay:!!q.inlay,start,change:(q.miter?.[1]||0)-start,cross:q.crossGrade||0,
       exit:q.exit===0?0:q.exit===1?1:-1}
     const margin=q.half+2.31
     const x=q.x+q.span*q.tx,z=q.z+q.span*q.tz
@@ -80,16 +82,19 @@ export function approachGrade(world,x,z,raw,toe=false){
     // Connect the nosings with a continuous slope. A 39 mm cover
     // clears the pavement offset while preserving the final step.
     const slope=Math.max(0,Math.min(1,d/w))
-    const top=q.y+slope*q.rise+q.cross*t
+    const top=q.y+slope*(q.rise+(q.fall?q.fall(t):0))+q.cross*t
     const diff=raw+.132-top
     // A higher surface may span the route on another level.
-    if(diff<-.039||diff>1.963)continue
+    // Exposed entry paving meets a continuous public footway at the
+    // toe. A riser's full depth rebate would leave a lip there.
+    const cover=q.inlay?.027:.039
+    if(diff< -cover||diff>1.963)continue
     // At the foot of a descent the terrain triangles would cut
     // diagonally across the change from grade to level. Allow a
     // small rebate only where the lower landing meets the bank.
     const foot=q.rise<0&&q.exit===1?w-d:q.rise>0&&q.exit===0?d:Infinity
-    const lip=foot<1.35?.041*stationSmooth((1.35-foot)/.88)*stationSmooth((diff+.039)/.12):0
-    y=Math.min(y,raw-(diff+.039+lip)*stationSmooth((reach-margin)/.727))
+    const lip=!q.inlay&&foot<1.35?.041*stationSmooth((1.35-foot)/.88)*stationSmooth((diff+.039)/.12):0
+    y=Math.min(y,raw-(diff+cover+lip)*stationSmooth((reach-margin)/.727))
   }
   if(y===raw)return raw
   // Do these queries only inside a conflicting footprint. Seal and
@@ -99,10 +104,37 @@ export function approachGrade(world,x,z,raw,toe=false){
   return y
 }
 
+// The new squares meet the existing cycle route and the public bus
+// stop. Use the same control frame as the gate and leave the planting
+// behind each bike rack. Roads are painted later so the surveyed kerb,
+// crossings and circulation aisles keep their own surface treatments.
+function druryPaving(g,b,path){
+  const s=stations.get('Drury')[0]
+  function seat(gate,ring){
+    const [X,Z]=groundPoint(s,gate[0],gate[1])
+    if(Math.abs(X-b.cx)>b.size*.5+38||Math.abs(Z-b.cz)>b.size*.5+38)return
+    g.beginPath()
+    for(let i=0;i<ring.length;i++){
+      const [x,z]=groundPoint(s,...gatePosition(gate,...ring[i]))
+      if(i)g.lineTo(x,z)
+      else g.moveTo(x,z)
+    }
+    g.closePath()
+    g.fillStyle=path;g.fill()
+  }
+  seat(druryPark,[[-22.49,6.03],[-14.61,4.81],[-6.32,4.45],[5.75,3.227],
+    [14.61,3.201],[18.21,11.09],[7.45,16.35],[1.32,17.32],[-6.75,14.331],
+    [-12.46,15.33],[-17.91,13.11],[-24.025,10.665]])
+  seat(druryGreat,[[-22.072,5.27],[-4.97,6.075],[-3.75,5.75],[4.736,5.75],
+    [5.419,8.561],[25.377,11.899],[25.703,19.22],[-4.238,14.506],
+    [-17.783,12.515],[-23.255,11.824],[-23.571,7.09]])
+}
+
 // Vegetation reads this same pavement mask. The bit beneath a
 // near-grade concrete slab must remain sealed, but a ramp crossing
 // high above a bank must still allow turf and paths underneath.
 export function stationBed(g,b,path){
+  if(Math.abs(b.cx-17431)<b.size*.5+84&&Math.abs(b.cz-27884)<b.size*.5+47)druryPaving(g,b,path)
   const spans=beds.get(Math.floor(b.cx/120)*65536+Math.floor(b.cz/120))
   if(!spans)return
   const r=b.size*.5+2

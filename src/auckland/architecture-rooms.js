@@ -20,7 +20,13 @@ export function roomCoordinates(b,from,m,win){
     const W=Math.min(127,Math.round(24*width/Math.max(.02,u[i+2]-u[i])))
     const H=Math.min(95,Math.round(24*height/Math.max(.02,u[i+7]-u[i+1])))
     const tag=2*(1+W+128*H)
-    for(let j=i;j<i+8;j+=2){u[j]+=room;u[j+1]+=tag}
+    // A raised sash looks into the very same room. Preserve its key
+    // and encode the unglazed portion in the next aperture type bit.
+    const gap=u[i+1]===-2
+    for(let j=i;j<i+8;j+=2){
+      u[j]+=room+(gap?32768:0)
+      u[j+1]+=tag+(gap?2:0)
+    }
   }
 }
 
@@ -46,7 +52,8 @@ export const roomInterior=`
   vec2 st=casement-.5;
   bool measured=roomData.z>.031;
   float keyM=measured?floor(roomData.x+.5):floor(1024.*fract(dot(vColor.rgb,vec3(53.474,147.592,69.557))));
-  float typeM=floor(roomData.y+.5);
+  bool openSash=roomData.y>=16.;
+  float typeM=mod(floor(roomData.y+.5),16.);
   bool doorM=mod(typeM,8.)>=4.;
   bool obscureM=typeM>=8.;
   bool sashM=mod(typeM,4.)==1.;
@@ -83,38 +90,61 @@ export const roomInterior=`
   colour=mix(colour,vec3(.057,.054,.049)*(.741+.317*weave),ceiling);
   colour=mix(colour,vec3(.016,.011,.008),floorHit);
 
-  // Mat board and print on the back or side wall. Some rooms have an
-  // open doorway and others a low shelf, viewed at their own depth.
-  vec2 artwork=vec2(along+weave*1.624-.812,hit.y-.161);
-  float rim=max(abs(artwork.x),abs(artwork.y)*(dye>.43?1.43:.883));
-  float featureWall=1.-abs(side-step(.641,seed));
-  float frame=(1.-smoothstep(.418-pix,.418+pix,rim))*wallHit*featureWall*step(.229,seed);
-  float matting=frame*(1.-smoothstep(.391-pix,.391+pix,rim));
-  float printM=frame*(1.-smoothstep(.332-pix,.332+pix,rim));
-  float horizonM=smoothstep(-.162,.067,artwork.y-.14*artwork.x);
-  vec3 ink=mix(vec3(.016,.017,.012),vec3(.026,.035,.041),horizonM);
-  colour=mix(colour,vec3(.008,.007,.005),frame);
-  colour=mix(colour,vec3(.054,.049,.041),matting);
-  colour=mix(colour,ink,printM);
-  float doorway=max(abs(along-(seed>.49?1.206:-1.204))-.374,hit.y-.74);
-  float recessM=(1.-smoothstep(-pix,pix,doorway))*wallHit*step(.529,dye);
-  colour*=1.-.709*recessM;
-  vec2 shelf=metric+ray*(depthM-.397);
-  float frontEdge=max(abs(shelf.x+seed-1.223)-.804,shelf.y+.401);
-  float cupboard=(1.-smoothstep(-pix,pix,frontEdge))*step(depthM-.407,back);
-  float timberM=.741+.249*smoothstep(.011,.091,abs(fract(2.24*shelf.x+.13)-.5));
-  colour=mix(colour,vec3(.017,.012,.009)*timberM,cupboard);
-  // A low couch occupies a separate plane nearer to the window.
-  // Project its arms and cushions independently of the far cabinet.
-  float nearM=1.314+.479*seed;
-  vec2 lounge=metric+nearM*ray;
-  lounge.x+=weave*1.086-.693;
-  float arms=smoothstep(.631,.781,abs(lounge.x));
-  float backrest=max(abs(lounge.x)-.943,lounge.y+.368+.177*arms-.064*dye);
-  float sofaM=(1.-smoothstep(-pix,pix,backrest))*step(nearM,back)*step(.37,weave);
-  float stitchM=smoothstep(.002,.027+pix,abs(abs(lounge.x)-.314));
-  vec3 textile=mix(vec3(.011,.014,.014),vec3(.024,.018,.012),seed);
-  colour=mix(colour,textile*(.641+.359*stitchM),sofaM);
+  // Original light bakes. Place furniture relative to a real floor,
+  // and preserve silhouettes in front of the solid side and rear walls.
+  float roomDetail=1.-smoothstep(.021,.065,pix);
+  vec3 furnishing=vec3(1.);
+  if(roomDetail>.001&&!obscureM){
+    float plan=floor(3.*fract(keyM*.61803399));
+    float seatingM=weave<.247||plan==1.?58.:59.;
+    float flipM=seed<.5?1.:-1.;
+    float translation=(fract(keyM*.87635)-.5)*.813;
+    vec2 anchor=vec2(metric.x*flipM+translation,metric.y+interiorHalf.y);
+    vec2 slope=ray*vec2(flipM,1.);
+    vec4 fitM=fitWall(plan,anchor,slope,depthM,back);
+    bool cabinetM=fitM.w>.5;
+    float rearM=cabinetM?1.:wallHit*(1.-side);
+    float rearSpan=pix*(.919+.279*length(ray));
+    // The orthogonal return is a separate wall. Crop a doorway or a
+    // bookcase reveal near the far corner. A third of returns are bare.
+    if(!cabinetM&&side>.5&&wallHit>.5&&dye>.331){
+      float nearEnd=depthM-back;
+      plan=dye>.751?1.:2.;
+      fitM.xy=vec2(plan==1.?2.334-nearEnd:nearEnd-2.477,hit.y+interiorHalf.y);
+      rearM=1.-smoothstep(1.951,2.517,nearEnd);
+      rearSpan*=1.27;
+    }
+    if(rearM>.001){
+      vec4 panelM=homeLayer(55.+plan,fitM.xy,rearSpan);
+      float warmthM=fract(keyM*.137499);
+      vec3 warmM=mix(vec3(.926,1.02,1.092),vec3(1.091,.987,.843),warmthM);
+      float cheekM=fitM.w==2.?.634:fitM.w==4.?.463:1.;
+      vec3 albedoM=panelM.rgb*warmM*cheekM;
+      if(fitM.w==3.)albedoM=plan==0.?vec3(.754,.714,.667):vec3(.478,.278,.143);
+      if(fitM.w==4.)albedoM=vec3(.116,.103,.096);
+      float edgeM=1.-smoothstep(2.43,2.565,abs(fitM.x));
+      float blendM=roomDetail*rearM*edgeM;
+      vec3 wallsM=(vec3(.0037)+.068*albedoM)*(1.-.249*side)*paintLight;
+      colour=mix(colour,wallsM,blendM);
+      furnishing=mix(furnishing,vec3(.088)+albedoM*1.267,blendM);
+    }
+
+    // The furnishings on the near plane reveal the wall behind them
+    // as the observer walks past. Do not project them through a side.
+    float frontD=1.118+.888*dye;
+    if(frontD<back-.016){
+      vec2 frontM=anchor+frontD*slope;
+      frontM.x-=translation*1.678;
+      frontM.x*=weave<.537?-1.:1.;
+      vec4 piece=homeLayer(seatingM,frontM,pix*1.077);
+      float overlap=1.-smoothstep(2.34,2.541,abs(frontM.x));
+      float maskM=roomDetail*overlap*piece.a;
+      vec3 fabricTone=mix(vec3(.711,.939,1.081),vec3(1.131,.821,.602),seed);
+      vec3 frontFinish=piece.rgb*fabricTone+vec3(.017);
+      colour=mix(colour,frontFinish*(.083+.029*weave),maskM);
+      furnishing=mix(furnishing,frontFinish*1.147,maskM);
+    }
+  }
   colour*=roomAO;
 
   // Ceiling and pendant lights are physical volumes in the room. During
@@ -162,12 +192,16 @@ export const roomInterior=`
   float layers=metalM?2.39+.449*dye:sashM?1.947:1.983+.242*seed;
   float openM=smoothstep(.032,.377,reflection.y)*smoothstep(.027,.39,glow.b-glow.r);
   float energyM=dot(glow,vec3(.221,.695,.084));
-  glow=mix(glow,vec3(energyM),(.212+.163*weave)*openM);
+  glow=mix(glow,vec3(energyM),(.293+.217*weave)*openM);
   float coat=paneReflectance(facing,layers);
   vec3 glazing=mix(vec3(.817,.953,.967),vec3(1.,.992,.941),dye);
   outgoingLight=(.105*outgoingLight+colour)*(1.-coat)+glazing*glow*coat;
   float litPane=smoothstep(.002,.184,sunlit)*smoothstep(.001,.153,NdotL);
   outgoingLight+=sunnyPane(reflection,facing,.124,litPane)*.684;
+  if(openSash){
+    coat=0.;
+    outgoingLight=1.181*colour;
+  }
   if(nightLevel>.002){
     vec3 source=tenancy(11.,keyM,vec2(0.),0.);
     // Finite ceiling and reading lights. The pool on a back wall
@@ -182,12 +216,7 @@ export const roomInterior=`
     float fill=bounce+pool+mix(wash*lampSide,ceilingSpread,ceiling);
     fill*=roomAO*(.994-.521*floorHit-.181*side);
     vec3 finishM=mix(vec3(1.07,.99,.907),vec3(.79,.931,1.062),seed);
-    finishM=mix(finishM,vec3(.138,.149,.168),frame);
-    finishM=mix(finishM,vec3(.827,.811,.792),matting);
-    finishM=mix(finishM,ink*11.2,printM);
-    finishM*=1.-.804*recessM;
-    finishM=mix(finishM,vec3(.288,.171,.101)*timberM,cupboard);
-    finishM=mix(finishM,textile*(8.33+5.74*stitchM),sofaM);
+    finishM*=furnishing;
     vec3 roomLight=finishM*fill*(.81+.17*dye);
     vec3 diffuser=(.178+pool*.336)*fold*(linen*5.16+.396);
     roomLight=mix(roomLight,diffuser,fabric*translucency);

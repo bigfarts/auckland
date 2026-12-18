@@ -6,6 +6,7 @@ import {district} from './district.mjs'
 import {kind,decodeLamps,lampSelection,shopLights} from '../src/auckland/night-lamps-data.js'
 import {distantStreets,distanceSelection} from '../src/auckland/night-lamps-distance.js'
 import {streetResponse} from '../src/auckland/night-lamps.js'
+import {rainLight} from '../src/auckland/night-lamps-rain.js'
 import {apronPosts,edgeLights,fieldGrades} from '../src/auckland/night-lamps-airport.js'
 import {pathPosts,alfredPosts} from '../src/auckland/night-lamps-campus-paths.js'
 import {princesPosts} from '../src/auckland/night-lamps-campus-sites.js'
@@ -210,6 +211,64 @@ assert.equal(counts[kind.whiteEdge]+counts[kind.blueEdge],fieldGrades.length)
     previous=total
   }
   assert.ok(previous>.999999)
+}
+
+// Direct and sheltered lamps illuminate moving rain in survey coordinates.
+// Recentring at walking, driving or flight speed must leave shared samples
+// exactly unchanged. A clear day allocates no grid.
+{
+  const uniforms={streetDusk:{value:new T.Vector2()}}
+  const weather={rainLevel:{value:0},localHours:{value:21.75}}
+  const p=new T.Vector3(-2912,-20,18644)
+  const drops=rainLight({uniforms,weather,camera:{position:p}})
+  const head=type=>new Float32Array([-2912,-12,18644,8,0,1,type,.67])
+  drops.select({entries:head(kind.local),pools:1})
+  drops.update()
+  assert.equal(uniforms.dropLight.value,null)
+  weather.rainLevel.value=.65
+  drops.update()
+  const field=uniforms.dropLight.value
+  assert.ok(field?.isData3DTexture&&field.image.data.byteLength<65536)
+  function sample(a,b,c){
+    const {width:n,height:m,data}=field.image
+    const {x,y,z}=uniforms.dropCentre.value
+    const i=(a-x+n-1)/2,j=(b-y+m-1)/2,k=(c-z+n-1)/2
+    const index=4*(i+n*(j+m*k))
+    return [...data.subarray(index,index+3)]
+  }
+  const under=sample(-2912,-18,18644)
+  assert.ok(under[0]>under[1]&&under[1]>under[2]&&under[2]>0)
+  assert.ok(sample(-2912,-14,18644)[0]>under[0])
+  assert.ok(sample(-2904,-18,18644)[0]<under[0])
+  assert.equal(sample(-2912,-8,18644)[0],0)
+  weather.localHours.value=2.4
+  drops.update()
+  assert.ok(sample(-2912,-18,18644)[0]<under[0])
+  weather.localHours.value=21.75
+  drops.update()
+  const stamp=field.version
+  for(const speed of [0,1.79,4.84,10,16,25,50,100,145]){
+    for(let i=0;i<24;i++){
+      const u=i/60*speed
+      p.set(-2912+16*Math.sin(u*.071),-20+2*Math.cos(u*.096),18644-17*Math.sin(u*.092))
+      drops.update()
+      if(speed===0)assert.equal(field.version,stamp)
+      assert.deepEqual(sample(-2912,-18,18644),under)
+    }
+  }
+  assert.ok(field.version>stamp)
+  uniforms.streetDusk.value.set(.208,3)
+  drops.update()
+  assert.ok(!field.image.data.some(Boolean))
+  uniforms.streetDusk.value.set(0,0)
+  drops.select({entries:head(kind.tunnel),pools:1})
+  drops.update()
+  assert.ok(!field.image.data.some(Boolean))
+  drops.canopies(head(kind.canopy))
+  drops.update()
+  assert.ok(sample(-2912,-18,18644)[0]>0)
+  drops.dispose()
+  assert.equal(uniforms.dropLight.value,null)
 }
 
 // Check all packed distant positions against their full-precision

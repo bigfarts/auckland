@@ -24,6 +24,7 @@ import {outdoorWalls} from './architecture-retail-partitions.js'
 import {replaceExcavation} from './architecture-campbell-mass.js'
 import {atkinFootprint} from './architecture-atkin-plan.js'
 import {civicWing,stationRoof} from './station-plans.js'
+import {drurySite} from './station-drury-site.js'
 import structures from './structures.json' with {type:'json'}
 import {reviewed} from './architecture-clearance-data.js'
 import {addReturns} from './architecture-returns.js'
@@ -156,6 +157,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null){
   measuredWalks(objects.r)
   medianWalks(objects.r)
   if(i===-9&&j===1)libraryLane(objects)
+  if(i===14&&j===23)drurySite(objects)
   if((i===1||i===2)&&j===-1){
     ngaohoLanes(objects.r,i)
     ngaohoKerb(objects.c,i)

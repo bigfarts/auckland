@@ -34,6 +34,7 @@ import {porchHeight} from './architecture-steps.js'
 import {GardenSteps} from './streetscape-stair-index.js'
 import {nearAlbert,across,along,stairFloor,wallBlocked} from './streetscape-albert-levels.js'
 import {sealDistance} from './road-footprint.js'
+import {inPuhiCourt,puhiRise} from './maungawhau-court-plan.js'
 import {vergeFloor} from './terrain-walk.js'
 import {inCrater} from './maungawhau-level.js'
 import {walkFloor,promenadeName} from './coastal-boardwalk-level.js'
@@ -105,7 +106,7 @@ export class Stream{
     view.vehicles=(dt,film)=>{
       trains.frame(dt,film)
       traffic.frame(dt,film)
-      if(trains.active||view.ferryActive&&!film)view.trafficActive=true
+      if(trains.active||(view.ferryActive||this.gatesMoving)&&!film)view.trafficActive=true
     }
     this.harbour=harbour(view,mat)
     if(opts.get('clouds')!=='0'){
@@ -330,7 +331,7 @@ export class Stream{
     const group=new T.Group()
     group.name='Auckland region '+item.key
     if(data.ridge)group.add(ridgeMesh(data,this.horizon,this.mat))
-    if(data.base)group.add(landMesh(data.base,data,this.mat))
+    if(data.base)group.add(landMesh(data.base,data,this.mat,this.horizon))
     for(const part of data.parts){
       const mesh=meshFrom(part,this.mat,data)
       if(part.id==='plantBed')bindBeds(mesh,data,this.mat)
@@ -527,6 +528,7 @@ export class Stream{
       return ground+(side<lowerKerb(s,-1)||side>lowerKerb(s,1)?.132:0)-home.alt
     }
     const bed=deck?ground:vergeFloor(this.world,u,v,ground)
+    if(!deck&&inPuhiCourt(u,v))return bed+puhiRise(u,v,sealDistance(this.world,u,v,1.2))-home.alt
     // On terminal hardstands, private truck guides share the walking
     // plane of the stacks. Only drop at an actual road carriageway.
     const aisle=p?.road.k===9&&privateAisle(p.road.id)&&sealDistance(this.world,u,v,.48)>0

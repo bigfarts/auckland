@@ -4,6 +4,7 @@ import {hash} from './world.js'
 import {campbellPoint,nearCampbell} from './architecture-campbell-plan.js'
 import {empire,plantings} from './architecture-whitaker-plan.js'
 import {officePlate} from './architecture-link-office-plan.js'
+import {ficklingPoint,ficklingAxes} from './architecture-link-fickling-plan.js'
 import {groundHugging} from './vegetation-flora.js'
 
 export function pot(b,[x,z],soil,form,h,r,hue,yaw,depth=r*.951){
@@ -102,5 +103,29 @@ export function graftonBeds(b){
     const a=i*2.987
     add(-1.771+i*.812,.832+.076*Math.sin(a),29.858,i%3===0?'hebe':'karamu',
       (i%3===0?1.07:1.553)+.127*Math.cos(a),.626,i%2?dark:green,.643)
+  }
+}
+
+// Lower west portal of the Fickling Convention Centre. Estimated
+// planting from SGA's Patrick Reynolds photograph, set within the
+// raised edge measured with the cedar entry and projecting room.
+// https://www.sgaltd.co.nz/community-commercial/mt-roskill-library-fickling-convention-centre
+export function ficklingBeds(b){
+  if(Math.abs(b.cx-474)>b.size*.5+5||Math.abs(b.cz-5748)>b.size*.5+5)return
+  const yaw=-ficklingAxes[2]
+  const stem=(u,v,t,h,r,tint,d=r)=>{
+    pot(b,ficklingPoint(u,v),75.826,t,h,r,tint,yaw,d)
+  }
+  const olive=[1.138,1.071,.808],sage=[.862,.913,.897]
+  stem(-13.24,-10.37,'ti',5.718,.631,[1.05,1.134,.764],.616)
+  stem(-15.823,-11.718,'flax',1.302,.734,sage,.599)
+  stem(-14.714,-11.474,'karamu',1.106,.688,olive)
+  stem(-13.59,-11.74,'lily',.883,.518,sage)
+  stem(-15.62,-10.535,'astelia',.746,.696,olive)
+  stem(-14.63,-10.606,'lily',.877,.572,sage)
+  for(let i=0;i<5;i++){
+    const a=i*2.516
+    stem(-16.324+.685*i,-10.205-.093*Math.sin(a),i%3?'sedge':'hebe',
+      .448+.076*Math.cos(a),.337,sage)
   }
 }

@@ -3,7 +3,7 @@
 // use the same fitted frames as walking and the road network.
 import {pakurangaStation as frame,pakurangaPoint as at,pakurangaRows as rows,
   pakurangaSpans as spans,pakurangaStart as begin,pakurangaEnd as end,
-  pakurangaMasts} from './terrain-pakuranga.js'
+  pakurangaBarrier,pakurangaMasts} from './terrain-pakuranga.js'
 import {pakurangaPiers} from './terrain-pakuranga-piers.js'
 import {laneAt} from './terrain-lanes.js'
 
@@ -62,13 +62,13 @@ function barrier(b,a,d){
   for(const side of [-1,1]){
     const profile=(p)=>{
       const m=p.median,t=p.half
-      const cap=1.042
+      const cap=1.042,scale=pakurangaBarrier(p.u)/cap
       const points=[
         [m,-.107],[m-.013,.137],[m-.183,.456],[m-.223,cap-.043],[m-.265,cap],[0,cap],
         [t-.627,-.102],[t-.616,.179],[t-.42,.459],[t-.358,cap-.026],[t-.312,cap],
         [t-.035,cap],[t,cap-.058],[t,-.292],[t-.13,-.346]
       ]
-      return points.map(([v,h])=>at(p,v*side,h))
+      return points.map(([v,h])=>at(p,v*side,h>0?h*scale:h))
     }
     const p=profile(a),q=profile(d)
     // Both half-barriers share the same edge along the centre line.
@@ -80,7 +80,7 @@ function barrier(b,a,d){
     if(b.level!==0)continue
     // Face-mounted rectangular reflectors on approach to each curve.
     const u=Math.ceil(a.u/12)*12
-    if(u>=d.u)continue
+    if(u>=d.u||u<begin+6||u>end-6)continue
     const r=frame(u)
     for(const [v,c] of [[r.median-.151,0xe5ab34],[r.half-.471,0xe9ebdc]]){
       const sign=v<r.half*.5?1:-1

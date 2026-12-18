@@ -32,6 +32,7 @@ import {isAttached} from './architecture-attached.js'
 import {terraceBeds} from './vegetation-row-gardens.js'
 import {schoolBuilding} from './architecture-schools.js'
 import {whitakerFloor,empire,columbia} from './architecture-whitaker-plan.js'
+import {ficklingWalls} from './architecture-link-fickling-plan.js'
 import {touchesFurniture} from './vegetation-furniture.js'
 import {boardwalkMargin} from './coastal-boardwalk-level.js'
 import {campusHardscape,campusGardens} from './vegetation-campus-paths.js'
@@ -76,6 +77,7 @@ function place(site,form,x,z,h,r,options={}){
   const floor=site.elevation(x,z)
   const y=options.water===undefined?floor:Math.max(floor,options.water-.168)
   const reach=Math.max(r+.37,span+.162,Math.max(r,span)*(reachFactor[form]||1))
+  if(x>459&&x<525&&z>5709&&z<5773&&ficklingWalls(x,z,reach))return
   if(boardwalkMargin(x,z,reach))return
   if(campusHardscape(x,z,reach+.124)||campusGardens(x,z,reach+.13))return
   if(courtAt(world,x,z,reach+.081)||touchesFurniture(site,x,z,reach))return

@@ -1,4 +1,6 @@
+import {summitSite,summitGrade} from './maungakiekie-plan.js'
 import {puhiPost} from './maungawhau-puhi.js'
+import {atPuhiBays,puhiBaysGrade} from './maungawhau-court-plan.js'
 import {tihiSeat} from './maungawhau-survey.js'
 import {tihiSite,tihiFloor,tihiGrade,tihiMargin} from './maungawhau-level.js'
 import {headSite,headAt,headGrade} from './coastal-head-level.js'
@@ -13,7 +15,7 @@ const limit=t=>Math.max(0,Math.min(1,t))
 // Fast broad-phase for both the terrain sampler and the vegetation
 // worker. Only the short list of local sections needs a mitre test.
 export function nearBoardwalk(x,z,pad=0){
-  return hamiltonSite(x,z,pad)||headSite(x,z,pad)||tihiSite(x,z,pad)||
+  return hamiltonSite(x,z,pad)||headSite(x,z,pad)||atPuhiBays(x,z,pad)||tihiSite(x,z,pad)||summitSite(x,z,pad)||
     x>7524-pad&&x<9716+pad&&z> -944-pad&&z< -447+pad
 }
 export function promenadeName(x,z){
@@ -143,6 +145,8 @@ export function walkFloor(x,z){
 // Fit the near bank to the underside of the planking and the sloping
 // basalt face, keeping unmodified terrain beyond the join with the sand.
 export function beachGrade(x,z,raw){
+  if(summitSite(x,z))return summitGrade(x,z,raw)
+  if(atPuhiBays(x,z))return puhiBaysGrade(x,z,raw)
   if(tihiSite(x,z))return tihiGrade(x,z,raw)
   if(hamiltonSite(x,z))return hamiltonGrade(x,z,raw)
   if(headSite(x,z))return headGrade(x,z,raw)

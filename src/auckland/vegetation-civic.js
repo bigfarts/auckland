@@ -201,6 +201,27 @@ function silverdale(b){
     rand(.341,.538),rand(.193,.305),rand(.834,1.006))
 }
 
+// The visitor building on Puhi Huia Road has a narrow line of
+// strap-leaved bulbs beside its bollards, then low straw-coloured
+// grasses along the timber screen (LTD Architectural photographs).
+function puhiHuia(site){
+  const b=site.block
+  for(const [from,to,v,n,bulb] of [[-4.65,-.04,-4.08,13,true],[.26,11.37,-3.981,32,false]]){
+    for(let i=0;i<n;i++){
+      const key=hash(i,n,7183),rand=jitterSeed(key)
+      const u=from+(i+.5+rand(-.072,.072))*(to-from)/n,d=v+rand(-.031,.031)
+      const x=1244.9349684+.8790669*u+.47669842*d,z=2047.442366-.47669842*u+.8790669*d
+      if(!b.covers(x,z))continue
+      const r=rand(.198,.248)
+      b.crowns.push({x:x-b.ox,z:z-b.oz,y:site.elevation(x,z),key,
+        form:bulb?(key%3?'iris':'lily'):key%7?'sedge':'fescue',
+        h:bulb?rand(.257,.386):rand(.242,.365),rx:r,rz:bulb?r*1.02:r*.731,
+        yaw:.496895096+(key&1?Math.PI:0),dx:0,dz:0,light:rand(6.861,9.232),
+        hue:bulb?[1.194,1.219,.714]:[2.483,1.584,1.039]})
+    }
+  }
+}
+
 export function civicBeds(site){
   const b=site.block
   if(b.level===2)return
@@ -213,4 +234,5 @@ export function civicBeds(site){
   if(Math.abs(b.cx+1999)<b.size*.5+14&&Math.abs(b.cz+4888)<b.size*.5+16)
     birkenhead(site)
   if(silverdaleNear(b.cx,b.cz,b.size*.5))silverdale(b)
+  if(Math.abs(b.cx-1246)<b.size*.5+8&&Math.abs(b.cz-2042)<b.size*.5+5)puhiHuia(site)
 }

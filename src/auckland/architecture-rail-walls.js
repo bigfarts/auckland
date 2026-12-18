@@ -179,3 +179,80 @@ export function cuttingWall(b,roof,e,height){
   fascia(b,e,h,height,hall?brick:pale,metal,true,false,hall?'archBrick':'plaster',.23)
   return true
 }
+
+// Behind the new Drury platform. The gabled workshop, two projecting
+// utility boxes and shorter lean-to have separate first-return heights
+// on LINZ BB32_1000_2637. The dark fluted face is visible in the station
+// opening photo nzrailphotos.co.nz/photos/permalink/11201. Bay divisions
+// and doors facing the service yard are estimates.
+export function druryWorks(b,m,lines){
+  const r=m.r
+  if(m.id!==4239815||r[6]!==6||r[1].length!==28||r[1][0]!==5900||r[1][1]!==2958||lines.length!==14)return false
+  const wall=0x4a4a48,edge=0x383c3f,frame=0x262a2b,alloy=0xa19f95,shutter=0x656967
+  const y=12.786,peak=13.987,n=-4.643,s=6.333,l=-16.227,h=14.838,t=.847
+  const loading=(x,width,base,height)=>{
+    const top=base+height
+    skin(b,x-width*.5,x+width*.5,base,top,.041,shutter,'metal')
+    b.box(x,top+.077,.131,width+.337,.251,.253,frame,'metal')
+    for(const a of [-1,1])b.box(x+a*(width*.5+.026),base+.5*height,.072,.135,height,.166,edge)
+    if(!b.level)for(let k=1;k<27;k++)skin(b,x-width*.5,x+width*.5,base+height*k/27-.013,base+height*k/27,.072,edge,'paint')
+  }
+  for(const [i,e] of lines.entries()){
+    const first=i===0,last=i===10,end=first||last
+    const append=i===11||i===12,pocket=i>=2&&i<=4||i>=6&&i<=8
+    const a=i===13?-e.w*.5+3.447:-e.w*.5,d=e.w*.5
+    const top=append?11.348:pocket?i<5?9.97:10.253:y
+    b.at(e.cx,0,e.cz,e.yaw,()=>{
+      skin(b,a,d,7,top,.001,wall,'batten')
+      if(end){
+        const L=a,R=first?d:a+10.961,V=(L+R)*.5
+        if(last)skin(b,d,R,7,y,.001,wall,'batten')
+        b.face('batten',wall,[L,y,.001],[R,y,.001],[V,peak,.001],null,
+          [L,y,R,y,V,peak],[.91,.91,.758])
+        b.beam(L-.118,y-.056,V,peak,.085,.163,.183,edge)
+        b.beam(R+.105,y-.056,V,peak,.085,.163,.183,edge)
+      }
+      if(i===13){
+        skin(b,-e.w*.5,a,7,11.288,.001,wall,'batten')
+        if(b.level!==2){
+          loading(-5.33,4.254,8.267,3.892)
+          loading(9.25,4.154,8.141,3.838)
+          skin(b,-10.22,-9.07,8.284,10.551,.062,frame,'metal')
+          skin(b,-10.14,-9.15,8.294,10.472,.086,wall,'metal')
+          b.box(-9.254,9.359,.144,.066,.111,.098,alloy)
+          b.box(-9.629,10.66,.122,1.383,.154,.241,edge)
+        }
+      }
+      if(append&&i===11)elevation(b,a+.406,9.224,d-.431,10.507,.046,0,333,metal,1,2)
+      if(b.level===2)return
+      b.box((a+d)*.5,7.923,.027,d-a,.512,.111,0x75746e,'plaster')
+      for(const x of [a+.029,d-.026])b.box(x,(top+7.183)*.5,.056,.109,top-7.183,.161,edge,'metal')
+      if(!end){
+        b.box((a+d)*.5,top-.054,.065,d-a,.174,.167,edge,'metal')
+        if(e.w>5.1)for(let x=a+.308;x<d-.267;x+=10.097)drain(b,x,7.311,top-.134,edge)
+      }
+    })
+  }
+  b.at(17379.1,0,27911.15,.711,()=>{
+    const west=l-.108,east=h+.117,N=n-.122,S=s+.109
+    // The meter boxes project from an otherwise continuous railway
+    // elevation. Close the upper faces between the low roofs and eave.
+    for(const [a,bay,z,head] of [[.446,3.462,6.308,9.923],[11.511,13.376,6.346,10.193]]){
+      skin(b,a,bay,head,y,z,wall,'batten')
+      if(b.level!==2)b.box((a+bay)*.5,y-.054,z+.065,bay-a,.174,.167,edge,'metal')
+    }
+    b.face('roof',alloy,[west,y,S],[east,y,S],[east,peak,t],[west,peak,t])
+    b.face('roof',alloy,[west,peak,t],[east,peak,t],[east,y,N],[west,y,N])
+    b.box((west+east)*.5,peak,t,east-west,.093,.329,alloy,'metal')
+    if(b.level<2){
+      for(let j=1;j<7;j++){
+        const x=west+(east-west)*j/7
+        for(const v of [N,S])b.line(x,y+.011,v,x,peak+.017,t,.023,.124,pale,'metal')
+      }
+    }
+    b.box(16.526,11.342,-2.411,3.783,.247,4.847,0xc5c3b8,'roof')
+    b.box(1.907,9.992,7.377,3.176,.182,2.273,metal,'roof')
+    b.box(12.427,10.282,6.771,1.909,.186,1.134,metal,'roof')
+  })
+  return true
+}

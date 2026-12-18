@@ -3,6 +3,7 @@
 // segment endpoints, never to worker, drawing distance or sheet order.
 import {halfLength} from './fleet.js'
 import {parkingCars} from './parking-cars.js'
+import {puhiParking} from './maungawhau-court-cars.js'
 import {nearSegment,hash,noise} from './world.js'
 import {accessPaths,vehicleAccess,forecourtBays} from './streetscape-access.js'
 import {isRestricted} from './streetscape-survey.js'
@@ -145,6 +146,7 @@ export function roadsideCars(b){
   const world=b.region
   const near=b.size/2+7
   campusParking(b)
+  puhiParking(b)
   // Parking facing the shopfront, on the raised concrete rather than
   // on the road surface. Leave a varied fraction of the bays unoccupied.
   for(const bay of forecourtBays(world,b.cx,b.cz,b.size*.5)){

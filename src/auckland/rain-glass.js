@@ -6,7 +6,7 @@ import {Finish} from './train-body.js'
 const installed=new WeakSet()
 const bindings=new WeakMap()
 const masks={
-  glass:'1.',urbanGlass:'glaze',housePane:'1.',windows:'glass',
+  glass:'1.',urbanGlass:'glaze',housePane:'step(roomData.y,15.)',windows:'glass',
   growPane:'(growUV.y<0.?.821:.382)',
   stationGlass:'1.',podGlass:'1.',screenGlass:'1.',balustrade:'1.',
   glennPane:'(glennUV.y<140.?1.:0.)',glennScreen:'1.',

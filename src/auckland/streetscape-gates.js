@@ -1,6 +1,7 @@
 import * as T from '../../vendor/three/three.module.js'
 import {Build} from '../mesh.js'
 import {gateState} from './streetscape-gate-clock.js'
+import {mountYard,walkGates} from './streetscape-gate-motion.js'
 
 const lens=new T.MeshBasicMaterial({color:new T.Color(6.82,.022,.004)})
 const open=-.154,red=0xaf2f23,white=0xf3f1e6
@@ -46,6 +47,7 @@ function create(region,row){
   return gate
 }
 export function mountGates(region,group,data){
+  mountYard(region,group,data)
   const batch=new Map()
   for(const row of data.decor){
     if(row.kind!=='railCrossing')continue
@@ -68,6 +70,7 @@ export function mountGates(region,group,data){
   })
 }
 export function gateFrame(region,dt){
+  if(region)region.gatesMoving=walkGates(region,dt)
   if(!region?.crossings?.size)return
   const active=[]
   for(const p of region.crossings.values()){

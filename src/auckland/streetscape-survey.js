@@ -3,6 +3,7 @@
 // for ownership even when a verge adjustment puts a post in the next block.
 import {streetNodes} from './intersection.js'
 import {usableRoad} from './streetscape-access.js'
+import {reservedSpace} from './streetscape-bays.js'
 import {stopDistance} from './traffic-controls.js'
 import {fanOut} from './streetscape-splitters.js'
 import {bridgeCoordinate,flare} from './crossing.js'
@@ -93,7 +94,7 @@ export function support(region,x,z){
 // Kerbside restrictions are evaluated at the candidate parking position.
 // Signs on the opposite side of the centreline should not empty both bays.
 export function isRestricted(region,x,z,road){
-  if(road.flags&4096)return true
+  if(road.flags&4096||reservedSpace(x,z))return true
   const {ax,az,tx,tz}=road
   const side=Math.sign((x-ax)*tz-(z-az)*tx)
   const same=p=>((p.x-ax)*tz-(p.z-az)*tx)*side>0&&

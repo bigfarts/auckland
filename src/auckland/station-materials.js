@@ -410,8 +410,12 @@ function entryPaving(mat){
         float mortar=1.-.78*stripe(.5-join.x,.023)-.3*stripe(.5-join.y,.012);
         float fade=smoothstep(.1,1.7,length(fwidth(p)));
         float grain=texture2D(map,platformUV*.847).r;
-        vec3 brick=band<3.?vec3(.069,.071,.079):key<.485?vec3(.41,.123,.062):diffuseColor.rgb;
-        diffuseColor.rgb=mix(brick,vec3(.349,.173,.106),fade)*mix(.711+.447*key,.933,fade)
+        // Charcoal chevrons cross a red clay field with fewer buff
+        // bricks. Vary shade independently of which clay was selected.
+        float mottled=fract(key*17.53);
+        vec3 buff=diffuseColor.rgb*vec3(.761,.824,.757);
+        vec3 brick=band<3.?vec3(.037,.038,.044):key<.597?vec3(.246,.065,.036):buff;
+        diffuseColor.rgb=mix(brick,vec3(.217,.101,.057),fade)*mix(.785+.32*mottled,.946,fade)
           *max(.2,mix(mortar,.913,fade))*(.775+.848*grain);
       `)
   }

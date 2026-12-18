@@ -16,6 +16,12 @@ import {residence} from '../src/auckland/architecture-residence.js'
 import {insideArcade} from '../src/auckland/architecture-walk.js'
 import {frontage,dwelling} from '../src/auckland/architecture-front.js'
 import {frontagePlan} from '../src/auckland/streetscape-access.js'
+import {survey,junctions} from '../src/auckland/streetscape-survey.js'
+import {signposts} from '../src/auckland/streetscape-signs.js'
+import {utilities} from '../src/auckland/streetscape-power.js'
+import {furniture} from '../src/auckland/streetscape-furniture.js'
+import {boundaries} from '../src/auckland/streetscape-fronts.js'
+import {facilityPlan,facilityPaths} from '../src/auckland/architecture-service-path.js'
 import {roofColour} from '../src/auckland/homes.js'
 import {streetParking} from '../src/auckland/parking.js'
 import {groundAt} from '../src/auckland/streetscape-height.js'
@@ -28,7 +34,9 @@ const nurseryPaths=new Set([2665985,-1120301318,4123167,5364904,1176748,1176751,
 const smoke=[[-1518697358,-153.6,2127.8],[3823715,-515.55,-7052.95],[3864783,-1653.01,-7323.81],
   [3823102,73.9,-6666.3],[3986789,3005.62,2719.4],[3989237,3037.71,2775.92],
   [3713842,-10646.2,-8908.51],[4038206,-3924.55,2168.45],[4143914,8662.85,17182.65],[5364904,11334.45,38849.68],
-  [3892437,1620.8,-4121.05],[3842987,5529.1,-2968.95]]
+  [3892437,1620.8,-4121.05],[3842987,5529.1,-2968.95],
+  [-1177094386,2365.12,-1130.55],[-455573404,94.7,191.7],[3965078,-2006.1,1020.58],
+  [-340227651,1707.1,-10075.1],[3919304,481.9,-953.2]]
 function read(layer,key){
   const url=new URL('../Auckland-data/'+layer+'/'+key+'.js',import.meta.url)
   return gunzipSync(Buffer.from(readFileSync(url,'utf8').split('"')[3],'base64'))
@@ -73,7 +81,56 @@ function postClear(x,z,[u,v,w,d,a]){
 }
 const stats={enclosed:0,vehicleDoors:0,sideDoors:0,driveways:0,retainedBays:0,
   retainedDrives:0,retainedApproaches:0,open:0,cars:0,probes:0,headroom:Infinity,
-  greenhouses:0,coveredArea:0,greenhousePeak:[0,0,0]}
+  greenhouses:0,coveredArea:0,greenhousePeak:[0,0,0],
+  facilities:0,stalls:0,linked:0,approachProbes:0,fittings:0,largestRise:0}
+function facilities(m,b,outline,lines,plan){
+  const id=m.id
+  const q=facilityPlan(world,m,outline,lines)
+  assert(q&&!plan?.drive,'lost a public entrance or created a misplaced driveway '+id)
+  const {e,main,doors}=q
+  assert(doors.length&&facilityPaths(world,m).length>=doors.length)
+  assert(civic(b,m,outline,lines,m.r[2]*.1))
+  assert(valid(b)<=2550,'pavilion triangle budget '+id)
+  assert.equal(b.labels.filter(q=>q[0]==='WC').length,doors.length)
+  // Assemble the street after the walls to test the real fixture,
+  // parking and property-boundary reservations across each apron.
+  const street=new District(world,b.ox,b.oz,48,0,1)
+  const all=survey(street,31)
+  all.nodes=junctions(street)
+  for(const build of [signposts,utilities,furniture,boundaries])build(street,all)
+  streetParking(street)
+  stats.fittings+=street.obstacles.length
+  function walk(ax,az,bx,bz,near){
+    const count=Math.max(1,Math.ceil(Math.hypot(ax-bx,az-bz)/.118))
+    let prior
+    for(let i=0;i<=count;i++){
+      const f=i/count,x=ax+f*(bx-ax),z=az+f*(bz-az),y=groundAt(b,x,z)+.132
+      if(i)stats.largestRise=Math.max(stats.largestRise,Math.abs(y-prior))
+      prior=y
+      assert(!world.blocked(x,z,.221),'building blocks approach to '+id)
+      for(const p of street.obstacles)assert(postClear(x,z,p)>.221,'fixture blocks approach to '+id)
+      for(const [uid,,cx,,cz,yaw] of street.cars){
+        const s=Math.sin(yaw),c=Math.cos(yaw)
+        const a=Math.abs((x-cx)*c-(z-cz)*s),d=Math.abs((x-cx)*s+(z-cz)*c)
+        assert(a>1.232||d>2.652,'parked car '+uid+' blocks approach to '+id)
+      }
+      if(near)assert(headroom(b,x,z)>1.95,'low canopy '+id)
+      stats.approachProbes++
+    }
+  }
+  for(const p of doors)for(const j of [-.19,0,.19]){
+    const x=p.x+e.nz*j,z=p.z-e.nx*j
+    walk(x+.308*e.nx,z+.308*e.nz,x+1.055*e.nx,z+1.055*e.nz,true)
+  }
+  const {distance,endX,endZ}=main.link
+  // A few park sites open directly onto grass without a mapped path.
+  if(Number.isFinite(distance)){
+    if(distance>1.02)walk(main.x+.443*e.nx,main.z+.443*e.nz,endX,endZ,false)
+    stats.linked++
+  }
+  stats.facilities++
+  stats.stalls+=doors.length
+}
 function glazing(m,b,outline,lines,plan){
   const id=m.id,low=m.r[2]*.1,crest=low+m.r[4]*.1
   if(nurseryPaths.has(id))assert(plan?.foot||plan?.drive,'missing nursery path '+id)
@@ -164,7 +221,7 @@ if(checks!==smoke)assert.deepEqual(new Set(checks.map(q=>q[0])),new Set([...serv
 const tested=new Set()
 for(const [id,x,z] of checks){
   const role=serviceRole(id)
-  if(!['shed','garage','carport','greenhouse'].includes(role))continue
+  if(!['shed','garage','carport','greenhouse','toilets'].includes(role))continue
   area(x,z,99)
   const m=[...world.houses(x,z,41,true)].find(m=>m.id===id)
   assert(m,'missing survey '+id)
@@ -174,7 +231,7 @@ for(const [id,x,z] of checks){
     // The visual role must be the same for both planning paths.
     const raw=read('sheets',key)
     for(const row of unpackSheet(raw).b){
-      if(['garage','shed','greenhouse','carport'].includes(serviceRole(row[0])))assert.equal(row[6],9)
+      if(['garage','shed','greenhouse','carport','toilets'].includes(serviceRole(row[0])))assert.equal(row[6],9)
     }
     tested.add(key)
   }
@@ -188,7 +245,8 @@ for(const [id,x,z] of checks){
   assert(!f.door,'domestic door on '+id)
   if(required.has(id))assert(plan?.drive,'missing driveway '+id)
   if(plan?.drive)stats.driveways++
-  if(role==='greenhouse')glazing(m,b,outline,lines,plan)
+  if(role==='toilets')facilities(m,b,outline,lines,plan)
+  else if(role==='greenhouse')glazing(m,b,outline,lines,plan)
   else if(role==='carport'){
     assert(civic(b,m,outline,lines,low))
     assert(valid(b)<=1540,'carport triangle budget')
@@ -210,4 +268,6 @@ for(const [id,x,z] of checks){
     }
   }
 }
+assert(stats.largestRise<.052,'steep apron '+stats.largestRise)
+if(checks!==smoke)assert(stats.linked>=180,'dropped connecting paths')
 console.log(stats)

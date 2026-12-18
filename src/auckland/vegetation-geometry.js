@@ -126,6 +126,15 @@ const laminaUV=[
   [.248,.525,.2465,.997],[.75,.525,.749,.997],
   [.2504,.023,.247,.501],[.7472,.023,.744,.501]
 ]
+
+// On smaller leaves keep the central part of the photographed blade.
+// The mesh supplies the outline, including the notch at the base.
+export function leafTissue(box,x,t){
+  const [root,low,tip,high]=laminaUV[box]
+  const v=.076+.511*t
+  const span=Math.min(.192+.054*t,.223)*Math.min(1.034,Math.abs(x)*3.04)
+  return [mix(root,tip,v)+Math.sign(x)*span,mix(low,high,v)]
+}
 export function lamina(g,o,u,v,width,length,col,box,compact,near){
   const [root,low,tip,high]=laminaUV[box],n=cross(u,v)
   const phase=6.81*o.x+8.113*o.y-5.247*o.z+3.871*v.x

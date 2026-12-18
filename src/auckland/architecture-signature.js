@@ -1,3 +1,4 @@
+import {obeliskSite,summitFloor,summitWall} from './maungakiekie-plan.js'
 import {tiroBarrier} from './architecture-anzac.js'
 import {airportFloor,airportBlocked} from './airport-walk.js'
 import {tankBarrier} from './architecture-tank-park.js'
@@ -28,34 +29,7 @@ function spine(b,x,z,base,angle,sides,series){
   }
 }
 
-export const obeliskSite={x:2875.7,z:4873.7,yaw:Math.PI-.058}
-// One source of truth for the monument's walkable survey boundary, stair
-// treads and parapets. These are in absolute regional coordinates.
-const stairHeight=180.8
-const stairDepth=.354
-export function steps(side){
-  return {x:side*5.374,w:3.115,h:side>0?.923:.302,n:side>0?6:2,d:stairDepth}
-}
-const courtOutline=[
-  [2867.2,4872.7],[2868.8,4872.8],[2868,4881.6],[2868.2,4884],[2869.2,4886.1],
-  [2870,4886.9],[2871.5,4888],[2873.7,4888.7],[2876,4888.6],[2877.7,4887.9],
-  [2879.5,4886.5],[2880.7,4884.5],[2881.1,4882.8],[2883,4882.8],[2883.4,4873.8],
-  [2884.5,4873.9],[2885.1,4859.2],[2868.5,4858.6]
-]
-const retaining=courtOutline.map(([x,z],i)=>{
-  const [u,v]=courtOutline[(i+1)%courtOutline.length]
-  const w=Math.hypot(u-x,v-z)
-  return {x:(x+u)*.5,z:(z+v)*.5,c:(u-x)/w,s:(z-v)/w,half:w*.5}
-})
-function insideCourt(x,z){
-  let inside=false
-  let [u,v]=courtOutline.at(-1)
-  for(const [a,b] of courtOutline){
-    if((v>z)!==(b>z)&&x<(u-a)*(z-b)/(v-b)+a)inside=!inside
-    u=a;v=b
-  }
-  return inside
-}
+export {obeliskSite}
 export function court(x,z,prior=null){
   if(z>16000&&z<16900){
     const floor=airportFloor(x,z,prior)
@@ -67,14 +41,7 @@ export function court(x,z,prior=null){
   if(x>=-226&&x<=-170&&z>=-3350&&z<=-3339)return wharfPlatform(x,z)
   if(x> -583&&x< -411&&z>1941&&z<2091)return stadiumGround(x,z)
   if(x>2444&&x<2516&&z>367&&z<436)return museumCourt(x,z)
-  if(x<2867||x>2886||z<4855.8||z>4888.8)return null
-  if(insideCourt(x,z))return stairHeight
-  const e=retaining[16]
-  const u=(x-e.x)*e.c-(z-e.z)*e.s
-  const v=(x-e.x)*e.s+(z-e.z)*e.c
-  const {x:centre,w,h,n,d}=steps(Math.sign(u))
-  if(Math.abs(u-centre)>w*.5||v<0||v>=n*d)return null
-  return stairHeight-Math.floor(v/d)*h/n
+  return summitFloor(x,z)
 }
 export function blockedCourt(x,z,r=.25){
   if(x>2132&&x<2176&&z> -812&&z< -790&&tiroBarrier(x,z,r))return true
@@ -86,22 +53,14 @@ export function blockedCourt(x,z,r=.25){
   if(x>251&&x<330&&z> -1767&&z< -1714)return liftWheels(x,z,r)
   if(x>=-226&&x<=-170&&z>=-3350&&z<=-3339)return wharfRail(x,z,r)
   if(x> -652&&x< -342&&z>1870&&z<2170)return stadiumBarrier(x,z,r)
-  if(x<2866-r||x>2886+r||z<4857.8-r||z>4889+r)return false
-  if(Math.hypot(x-obeliskSite.x,z-obeliskSite.z)<4.75+r)return true
-  for(const e of retaining){
-    const u=Math.abs((x-e.x)*e.c-(z-e.z)*e.s)
-    const v=(x-e.x)*e.s+(z-e.z)*e.c
-    if(u>e.half+r||v>r+.067||v<-.473-r)continue
-    if(e.z>4859.5||Math.abs(u-5.374)>1.523-r)return true
-  }
-  return false
+  return summitWall(x,z,r)
 }
-function obelisk(b,base){
+function obelisk(b){
   // 30.8 m monument with a 7.6 m rusticated plinth. The survey resolves
   // the terrace as a small building and loses the tall slender shaft.
   const {x,z,yaw}=obeliskSite
   const stone=0x70716f,cap=0x8a8982
-  spine(b,x,z,base+.9,Math.PI*.25-yaw,4,[
+  spine(b,x,z,obeliskSite.top,Math.PI*.25-yaw,4,[
     [-.33,4.837],[.44,4.837,stone],[.72,4.411,cap],
     [5.827,3.572,stone],[5.827,3.861,0x434344],[6.317,3.861,stone],
     [6.584,3.587,0x757674],[6.584,3.24,cap],[6.987,3.24,stone],
@@ -113,7 +72,7 @@ export function signature(b,mark,base,rings=[],detail=false){
   if(!mark)return
   const {special}=mark
   if(special==='patrick'||special==='trinity'||special==='mary')cathedralShell(b,special,base,detail)
-  if(special==='obelisk')obelisk(b,base)
+  if(special==='obelisk')obelisk(b)
   if(special==='stadium')stadiumSignature(b,base)
   if(special==='museum')museumCrown(b,base,detail)
   towerSignature(b,mark,base)

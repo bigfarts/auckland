@@ -2,6 +2,7 @@ import {westernCut} from './station-approach.js'
 import {stations,nearbyPlatforms,localPoint,groundPoint,section} from './station-index.js'
 import {connections} from './station-routes.js'
 import {portalCuts} from './station-city-access.js'
+import {druryFill} from './station-drury-plan.js'
 
 const smooth=t=>t>=1?1:t<=0?0:t*t*(3-2*t)
 
@@ -17,6 +18,7 @@ function forecourt(s,u,v,y){
     if(v< -12){
       bench(-76,-31,-38.5,-24.7,10.531,11)
       bench(-51,-17,-21.37,-13.5,10.725,6.6)
+      y=druryFill(u,v,y)
     }else if(v>1.2){
       bench(-41,9.17,3.412,8.35,10.548,3.7)
       bench(-44,8.94,10,15,9.292-.231*smooth((u+18)/21),4.1)

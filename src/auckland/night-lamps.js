@@ -4,6 +4,7 @@ import {distantStreets,distanceSelection,distanceVertex,distanceFragment} from '
 import {washSites,washVertex,washFragment} from './night-lamps-wash.js'
 import {windowOptics,roomVertex,roomFragment} from './night-lamps-rooms.js'
 import {lampShadows} from './night-lamps-shadows.js'
+import {rainLight} from './night-lamps-rain.js'
 import {ferryOptics} from './night-lamps-ferries.js'
 import {movingOptics,vehicleShape,vehicleVertex,vehicleFragment} from './night-lamps-vehicles.js'
 import {railOptics} from './train-lamps.js'
@@ -64,7 +65,7 @@ function instanceWriter(objects){
   }
 }
 
-function projectors(view,quality){
+function projectors(view,quality,drops){
   const w=view.weather
   const scene=new T.Scene()
   scene.background=new T.Color(0)
@@ -151,6 +152,7 @@ function projectors(view,quality){
     if(!changed&&canopyGroups.length===next)return
     canopyGroups.length=next
     const entries=shopLights(canopyGroups)
+    drops.canopies(entries)
     canopyCount=entries.length/8
     view.info.lampShops=canopyCount
     if(canopyCount)shopBuffer(entries)
@@ -172,6 +174,7 @@ function projectors(view,quality){
     }
     const selected=lampSelection(table,tiles,eye,u.lampRange.value.x,u.lampRange.value.y,view.region?.world?.bridges,selectionCache,sailing)
     visibility?.select(selected)
+    drops.select(selected)
     roadBuffer(selected.entries)
     if(beams)beams.geometry.instanceCount=selected.beams
     pools.geometry.instanceCount=selected.pools
@@ -255,6 +258,7 @@ export function createLamps(view,quality){
   const field=uniforms.lampField={value:null}
   const power=uniforms.lampPower={value:0}
   const dusk=uniforms.streetDusk={value:new T.Vector2()}
+  const drops=rainLight(view)
   const position=new T.Vector3(Infinity,Infinity,Infinity)
   const reset=()=>Object.assign(view.info,{
     lampPools:0,lampCores:0,lampShops:0,lampVolumes:0,lampMaps:0,lampVehicles:0,lampTrains:0,lampWindows:0,lampFerries:0,distantLamps:0
@@ -268,6 +272,7 @@ export function createLamps(view,quality){
     if(power.value<=0.){
       if(kit){
         kit.dispose()
+        drops.dispose()
         kit=null
         field.value=null
         dusk.value.set(0,0)
@@ -289,7 +294,7 @@ export function createLamps(view,quality){
     const eye=view.camera.position
     const tiles=view.region?.marina?.tiles
     const fleet=view.region?.marina?.ferries
-    if(!kit)kit=projectors(view,quality)
+    if(!kit)kit=projectors(view,quality,drops)
     kit.canopies(view.region?.groups)
     if(lastTiles!==tiles||lastFleet!==fleet||position.distanceToSquared(eye)>116*116){
       kit.select(table,tiles,eye,!!fleet)
@@ -298,6 +303,7 @@ export function createLamps(view,quality){
       lastFleet=fleet
     }
     kit.ferries(fleet,eye)
+    drops.update()
   }
   function draw(target,camera){
     if(power.value<=0.||!kit)return

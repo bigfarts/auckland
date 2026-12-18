@@ -1,4 +1,5 @@
 import {plateUV} from './architecture-plate.js'
+import {coveredLink} from './architecture-link-fickling-plan.js'
 import {frame} from './architecture-frame.js'
 import {officeLink,courtLeft,courtRight,courtLevel,stair60,stair72,level60,level72} from './architecture-link-office-plan.js'
 
@@ -142,6 +143,7 @@ function rail72(b,f,o,side,x){
 }
 
 export function officeDeck(b,segment){
+  if(coveredLink(segment.route.id))return true
   const o=officeLink(segment.route.id)
   if(!o)return false
   const {x,z,yaw,u,start,end,half,deck,number}=o

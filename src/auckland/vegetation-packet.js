@@ -64,6 +64,14 @@ function place(data,k,t,form,quality){
     data[k+16]=t.gradeX??0
     data[k+17]=-1-t.key%152-152*(t.shallow?1:t.rootForm||0)
     data[k+18]=t.gradeZ??0
+    if(t.walkEdge&&t.rootForm>=3){
+      // Slopes here have magnitude <=1.08. The nearest multiple of
+      // four stores an optional second boundary, preserving grade
+      // to much better than 0.1 mm over a metre.
+      const edge=t.walkEdge-3
+      data[k+16]+=4*((edge&63)+2)
+      data[k+18]+=4*((edge>>6)+2)
+    }
   }else{
     data[k+16]=grain*(stone?.917+.312*tint:1+tint)
     data[k+17]=grain*(stone?.928:1)

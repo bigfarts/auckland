@@ -93,6 +93,8 @@ On smaller two-way streets, the viewer estimates solid and broken centre lines f
 
 The pay-by-plate machines on [Carlton Gore Road](https://bigfarts.github.io/auckland/?here=2459.99597,1016.09295,-2.93266,-0.31258,55.5053,59&weather=clear&hour=13:46) and [Ponsonby Road](https://bigfarts.github.io/auckland/?here=-502.4654,-986.45783,-0.03201,-0.2784,56.04888,59&weather=clear&hour=13:46) come from Auckland Transport’s inventory. The viewer adjusts the positions to keep paths and parking bays clear and leaves out machines that don’t fit. An area number appears only where a single paid zone contains the surveyed point. The displays and controls are decorative.
 
+Look for the yellow mobility symbol on [King Edward Street](https://bigfarts.github.io/auckland/?here=-110.39066,2607.1394,-2.12583,-0.32547,51.40622,63&weather=clear&hour=14:24) and loading zone on [Ruru Street](https://bigfarts.github.io/auckland/?here=705.76781,1091.28643,-2.96868,-0.32547,77.7637,63&weather=clear&hour=14:24). These use Auckland Transport records and estimated kerb positions. Some bays are omitted where the street model cannot fit them safely. Check the offline fit with `node scripts/auckland/parking-lines.mjs --check` and clearances with `node test/parking-lines.mjs`.
+
 See [credits and data licences](public/credits.txt) for source links and modifications.
 
 ## Publishing

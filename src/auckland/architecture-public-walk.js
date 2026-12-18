@@ -9,6 +9,7 @@ import {capitol,capitolBlocked,capitolFloor} from './architecture-public-capitol
 import {frey,nearFrey,freyFloor,freyBlocked} from './architecture-public-frey-plan.js'
 import {oc,ocStoreBlocked} from './architecture-public-oconnell-plan.js'
 import {serviceRole} from './architecture-service-plan.js'
+import {nearVisitorWC,visitorFloor,visitorBlocked} from './architecture-public-puhi-plan.js'
 import {hotelAirbridge,grand,grandAccess,grandFloor,grandBlocked} from './architecture-public-federal-plan.js'
 import {kiwi,nearKiwi,kiwiAccess,kiwiFloor,kiwiBlocked} from './architecture-kiwi-plan.js'
 import {waitakere,nearWaitakere,waitakereFloor,waitakereBlocked,waitakereAccess} from './architecture-public-waitakere-lane.js'
@@ -140,6 +141,10 @@ export function porticoArcade(id,x,z,r=.218){
   return v>a.back+r&&Math.abs(u)<2.238-r
 }
 export function publicFloor(x,z,world){
+  if(nearVisitorWC(x,z)){
+    const h=visitorFloor(x,z)
+    if(h!=null)return h
+  }
   if(nearKiwi(x,z)){
     const h=kiwiFloor(x,z,world)
     if(h!=null)return h
@@ -206,6 +211,7 @@ export function publicFloor(x,z,world){
   return stepLevel(index)
 }
 export function publicBlocked(x,z,r=.218){
+  if(nearVisitorWC(x,z)&&visitorBlocked(x,z,r))return true
   if(nearKiwi(x,z)&&kiwiBlocked(x,z,r))return true
   if(x>1562&&x<1580&&z> -1064&&z< -1014&&ocStoreBlocked(x,z,r))return true
   if(nearFrey(x,z)&&freyBlocked(x,z,r))return true

@@ -2,11 +2,32 @@
 // not the location or owner of a real fence. The pack contains only
 // candidate spans and short setback guides. Decode bins on first use.
 import {aoteaParcel} from './terrain-parking.js'
+import {druryParcel} from './station-drury-site.js'
+import coats from './streetscape-lot-caps.js'
+
+// Strong pale ridges verified on both sides of the parcel guide.
+// Keep their 4 cm height code separate from the main screen flag so
+// they can refine a garden wall without creating new access barriers.
+function paleCaps(s,records){
+  const packed=coats[s.i+'_'+s.j]
+  if(!packed)return
+  const raw=atob(packed),result=new Map()
+  for(let j=0;j+3<raw.length;j+=4){
+    const k=(raw.charCodeAt(j)+256*raw.charCodeAt(j+1))*10
+    if(s.parcels[k+8]!==1)continue
+    const check=records.getInt16(k,true)+13*records.getInt16(k+2,true)+
+      3*records.getInt16(k+4,true)+29*records.getInt16(k+6,true)
+    if((check&255)===raw.charCodeAt(j+2))result.set(k,raw.charCodeAt(j+3))
+  }
+  return result
+}
+
 const index=new WeakMap()
 function bins(s){
   if(index.has(s))return index.get(s)
   const bytes=s.parcels
   const records=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
+  const caps=paleCaps(s,records)
   const cells=new Map()
   for(let i=0;i+9<bytes.length;i+=10){
     const ax=s.x+records.getInt16(i,true)*.05,az=s.z+records.getInt16(i+2,true)*.05
@@ -14,6 +35,7 @@ function bins(s){
     const x=(ax+bx)*.5,z=(az+bz)*.5
     const k=bytes[i+8],code=bytes[i+9]
     if(k===2&&s.i===0&&s.j===-1&&aoteaParcel(x,z))continue
+    if(k===2&&s.i===14&&s.j===23&&druryParcel(x,z))continue
     // Waikohanga House has a solid white parapet and handrail either
     // side of its footbridge. These two parcel returns coincide with
     // that wall and would make a second barrier across its open gate.
@@ -24,8 +46,10 @@ function bins(s){
     const dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz)
     const id=Math.floor(x/60)*65536+Math.floor(z/60)
     if(!cells.has(id))cells.set(id,[[],[],[]])
-    cells.get(id)[k===1?0:k>=16?2:1].push({x,z,ax,az,bx,bz,k,height,join,
-      length,tx:dx/length,tz:dz/length,depth:k>=16?(k-16)*.1:0})
+    const p={x,z,ax,az,bx,bz,k,height,join,length,tx:dx/length,tz:dz/length,
+      depth:k>=16?(k-16)*.1:0}
+    if(k===1&&caps?.has(i))p.coping=caps.get(i)
+    cells.get(id)[k===1?0:k>=16?2:1].push(p)
   }
   index.set(s,cells)
   return cells

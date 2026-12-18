@@ -14,6 +14,7 @@ import {forestFloor} from './vegetation-floor.js'
 import {nearAlbert} from './streetscape-albert-levels.js'
 import {splitAlbert} from './streetscape-albert-cut.js'
 import {splitGround} from './streetscape-cut.js'
+import {boundaryVertex,edgeOffsets} from './terrain-ridge-boundary.js'
 
 // Keep the closest kerbs, path edges, road arrows and lettering at
 // centimetre scale. Only one small rolling sheet needs this resolution.
@@ -164,20 +165,29 @@ vec3 groundTexture(vec2 xz,vec3 tint){
   return mix(col,path,smoothstep(.686,.771,label));
 }
 `
-function surface(ground,mask,mat){
+function surface(ground,mask,mat,horizon,morph){
   const page=mat.ortho.at(ground.x+.5,ground.z+.5)
   const material=new T.MeshStandardMaterial({map:mask,roughness:.923})
   if(mat.surveyReach)material.defines={...material.defines,NEAR_COAST:1}
+  if(horizon?.ridge)material.defines={...material.defines,RIDGE_EDGE:1}
+  if(morph)material.defines.RIDGE_MORPH=1
   material.customProgramCacheKey=()=> 'Auckland roads'
   material.onBeforeCompile=s=>{
     s.uniforms.finePaint=mat.roadFootprint.finePaint
+    if(horizon?.ridge){
+      const {groundCoverage,ridgeRadius,pivot}=horizon.mat.inner.ground.uniforms
+      Object.assign(s.uniforms,{groundCoverage,ridgeRadius,reliefPivot:pivot})
+    }
     s.uniforms.focusPatch=mat.roadFootprint.focusPatch
     Object.assign(s.uniforms,page,mat.flightSun)
     const input={roadbed:mat.road.map,turf:mat.lawn.map}
     for(const [key,tex] of Object.entries(input))s.uniforms[key]={value:tex}
-    s.vertexShader='attribute vec3 substrate; attribute vec3 groundColour;\nattribute float raised;\nattribute vec2 metric;\n'+common+s.vertexShader
+    s.vertexShader='attribute vec3 substrate; attribute vec3 groundColour;\nattribute float raised;\nattribute vec2 metric;\n'+common+boundaryVertex+s.vertexShader
       .replace('#include <begin_vertex>',`
         #include <begin_vertex>
+        #ifdef RIDGE_EDGE
+          transformed.y=alignedGround(position,metric,raised);
+        #endif
         planeBand=raised;atlasUV=metric;ortho=groundColour;
         terrainFrame=vec4(normal,position.y);beachSection=substrate;
       `)
@@ -232,7 +242,7 @@ function surface(ground,mask,mat){
   return regionalSun(material,mat.overview)
 }
 
-export function landMesh(packet,chunk,mat){
+export function landMesh(packet,chunk,mat,horizon){
   const {width,mask,pad,n,heights,slopes,tint,step}=packet
   const v=n*n,s=chunk.size
   const positions=new Float32Array(v*6),uv=new Float32Array(v*4)
@@ -268,6 +278,8 @@ export function landMesh(packet,chunk,mat){
   if(packet.ledges)arrays=splitShore(arrays,packet,chunk)
   const data=nearAlbert(chunk.x+s*.5,chunk.z+s*.5,s*.5)?splitAlbert(arrays,step):arrays
   const geo=new T.BufferGeometry()
+  const offset=edgeOffsets(horizon,chunk,data)
+  if(offset)geo.setAttribute('coarseOffset',new T.BufferAttribute(offset,1))
   geo.setIndex(new T.BufferAttribute(data.index,1))
   geo.setAttribute('position',new T.BufferAttribute(data.positions,3))
   geo.setAttribute('substrate',new T.BufferAttribute(strandVertices(packet.strand,s,data.positions,data.rockTone),3,true))
@@ -284,7 +296,7 @@ export function landMesh(packet,chunk,mat){
   // carriageway than along it. Preserve the narrow long edges.
   map.anisotropy=mat.plantQuality===2?16:chunk.level===0||mat.plantQuality?8:4
   map.needsUpdate=true
-  const mesh=new T.Mesh(geo,surface(chunk,map,mat))
+  const mesh=new T.Mesh(geo,surface(chunk,map,mat,horizon,offset))
   mesh.receiveShadow=true
   mesh.name='Auckland parcel ground'
   if(chunk.level===0&&mat.plantQuality)lawnMesh(mesh,packet,chunk,mat)

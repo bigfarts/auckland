@@ -67,7 +67,89 @@ export function franklinFace(c,role,no,w,h){
     label(where,x,62,15.6,span,paper,500)
   }
   rect(0,0,W,100,navy)
-  if(role==='rise'){
+  const buses=(x,stops,w=126)=>{
+    arrow(x-w*.412,41)
+    icon(x-w*.201,41)
+    rect(x-w*.06,28,49,25,yellow,12)
+    label(stops,x-w*.06+24.5,40,18,34,navy,650)
+    label('Pahi · Buses',x+8,67,15.1,w*.87)
+  }
+  const platforms=x=>{
+    arrow(x-49,41)
+    icon(x-18,41,true)
+    rect(x+7,28,49,25,yellow,12)
+    rect(x+9,29.6,45,21.8,navy,11)
+    label('1–2',x+31,40,19,31,paper,650)
+    label('Pae · Platforms',x+10,67,15.1,123)
+  }
+  const divider=x=>rect(x,17,1,66,'#a6b4bd')
+  if(role==='south'){
+    wide(13,W*.273)
+    divider(W*.314);divider(W*.645)
+    platforms(W*.462)
+    buses(W*.803,'A–C')
+  }else if(role==='southExit'){
+    buses(W*.154,'D–E')
+    divider(W*.309)
+    way(W*.483,'Great South Road',W*.317)
+    wide(W*.67,W*.309)
+  }else if(role==='park'){
+    const at=W*.137
+    dot(at-28,51,19,paper)
+    rect(at-37,38,18,14,navy,2)
+    rect(at-34,41,12,4,paper)
+    line(navy,3,at-33,62,at-28,52,at-22,62)
+    label('Tiikiti',at+2,39,19,W*.112,paper,560,'left')
+    label('Tickets',at+2,62,18,W*.112,paper,480,'left')
+    divider(W*.405);divider(W*.639)
+    buses(W*.503,'D–E')
+    platforms(W*.721)
+    wide(W*.828,W*.159)
+  }else if(role==='parkExit'){
+    wide(11,W*.205)
+    divider(W*.24);divider(W*.495);divider(W*.797)
+    buses(W*.36,'A–C')
+    way(W*.647,'Park and ride',W*.287)
+    label('Whareiti',W*.893,38,16,W*.156)
+    label('Toilets',W*.893,62,16,W*.156)
+  }else if(role==='southStair'){
+    rect(17,18,W*.325,64,blue,7)
+    arrow(43,49,-Math.PI*.5)
+    dot(76,49,13,paper)
+    access(76,49)
+    label('Roonaki ki ngaa Pae',98,39,16,W*.31-88,paper,520,'left')
+    label('Ramp to Platforms',98,61,15.2,W*.31-88,paper,500,'left')
+    divider(W*.401);divider(W*.705)
+    platforms(W*.548)
+    buses(W*.845,'A–C')
+  }else if(role==='buses'){
+    rect(0,0,W,100,lcd)
+    label('Route',9,12,8,W*.19,'#a2c3cc',550,'left')
+    label('Bus stop',W-8,12,8,W*.3,'#a2c3cc',550,'right')
+    for(let i=0;i<2;i++){
+      const y=35+i*32
+      rect(8,y-8,27,16,'#338eb4',3)
+      label('376',21.5,y,10,25,paper,600)
+      label('Great South Rd',41,y,8.3,W*.57,paper,480,'left')
+      label(i?'E':'D',W-14,y,12,21,yellow,680)
+    }
+    for(let y=0;y<100;y+=2)rect(0,y,W,.36,'#123344')
+  }else if(role==='info'){
+    label('Paarongo',W*.5,29,33,W*.858,paper,550)
+    label('Information',W*.5,67,31,W*.858)
+  }else if(role==='rules'){
+    label('AT HOP',W*.5,6,6,W*.88,paper,620)
+    for(let i=0;i<8;i++){
+      const y=14+i*10.57
+      dot(4,y,2.62,paper);dot(4,y,1.28,navy)
+      for(let j=-1;j<2;j++)rect(9,y+2*j,W*(.5+.09*Math.cos(i*13+j)),.62,'#9fadc3')
+    }
+  }else if(role==='racks'){
+    dot(W*.176,51,29,'#90c44c')
+    label('P',W*.176,51,49,W*.152,navy,800)
+    label('Tuunga paihikara',W*.312,38,18,W*.636,paper,560,'left')
+    label('Bike parking',W*.312,61,17,W*.636,paper,500,'left')
+  }else if(role==='rise'){
     way(W*.281,'Paerātā Rise',W*.466)
     wide(W*.591,W*.381)
   }else if(role==='carpark'){

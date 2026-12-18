@@ -6,6 +6,7 @@ import {footwaySides,footwayOffset} from './streetscape-access.js'
 import {unpackSheet} from './archive.js'
 import {parkingSurface,bayDividers} from './parking-surface.js'
 import {hardstandTypes} from './streetscape-hardstand.js'
+import {pakurangaApron} from './outlook-pakuranga.js'
 
 // Keep road edges and the lane split legible when the orthophoto is
 // magnified. Two channels store asphalt coverage and lighter concrete or
@@ -90,6 +91,7 @@ export function roadPage(raw,n){
   }
   // Match the surface precedence of the full- and medium-detail blocks.
   for(const r of pavedPaths)line(r[7],.05,r[2]*.01,'#d70000')
+  if(s.j===5&&(s.i===8||s.i===9))pakurangaApron(g,s)
   if(s.c.length){
     g.beginPath()
     for(const polygon of s.c)for(const path of polygon){

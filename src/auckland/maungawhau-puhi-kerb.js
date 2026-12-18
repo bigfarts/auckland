@@ -1,3 +1,4 @@
+import {courtEdges} from './maungawhau-court-edge.js'
 import {gateDecks,puhiEdges,puhiWalk,puhiSite} from './maungawhau-puhi.js'
 import {groundAt} from './streetscape-height.js'
 import {shade} from '../mesh.js'
@@ -112,11 +113,6 @@ function entrance(b){
     b.hit(x,z,.153,.153)
   }
   if(!b.covers(1225.482,2073.309))return
-  // Close the short exposed return where the lower car lane
-  // meets the higher shoulder behind the first post.
-  const shoulder=(x,z,h)=>[x,groundAt(b,x,z)+h,z]
-  b.face('tidalConcrete',0x827d74,shoulder(1223.75,2068.43,.135),shoulder(1224.965,2068.43,.135),
-    shoulder(1224.965,2068.43,-.068),shoulder(1223.75,2068.43,-.068))
   const side=(x,d,t)=>{
     const u=1224.089+x*.992-d*.126,v=2073.139+x*.126+d*.992
     return [u,groundAt(b,u,v)+.133+t,v]
@@ -136,6 +132,7 @@ export function puhiKerb(b){
   for(const slab of puhiWalk)concrete(b,slab)
   railing(b,false)
   railing(b,true)
+  courtEdges(b)
   threshold(b)
   if(b.level<2)entrance(b)
 }
@@ -150,11 +147,19 @@ function threshold(b){
     if(b.level>1)paint(0,1,0x97a568)
     else for(let i=0;i<9;i++){
       const tint=.868+.122*Math.cos(i*141.76+j*934.22)
-      paint(i/9,(i+1)/9,shade((i+j)%2?0xc5c465:0x63975c,tint))
+      paint(i/9,(i+1)/9,shade((i+j)%2?0xb5bb63:0x6b9964,tint))
     }
-    const edge=(m,n)=>b.face(face,0x8c8574,n,m,lift(m,-.163),lift(n,-.163))
-    edge(a,q)
-    edge(c,d)
-    if(j===gateDecks.length-1)edge(q,c)
+    const edge=(m,n,sign)=>{
+      const shoulder=p=>{
+        const x=p[0]+sign*.081,z=p[2]+sign*.008
+        return [x,groundAt(b,x,z)+.134,z]
+      }
+      const u=shoulder(m),v=shoulder(n)
+      b.face('tidalConcrete',0x928774,n,m,u,v)
+      b.face('tidalConcrete',0x807a6f,v,u,lift(u,-.239),lift(v,-.239))
+    }
+    edge(a,q,-1)
+    edge(c,d,1)
+    if(j===gateDecks.length-1)b.face(face,0x8c8574,c,q,lift(q,-.163),lift(c,-.163))
   }
 }

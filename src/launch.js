@@ -3,6 +3,9 @@
 const root=new URL('../',import.meta.url)
 const retryURL=new URL('source-worker.js',root)
 async function connect(){
+  // A Vite session started before a source update may still serve this
+  // entry until it reloads its config. Leave hot modules to that server.
+  if(import.meta.env?.DEV||document.querySelector('script[src$="/@vite/client"]'))return
   if(!isSecureContext||location.protocol==='file:')return
   const workers=navigator.serviceWorker
   if(!workers)return

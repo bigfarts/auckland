@@ -49,7 +49,8 @@ export const woodColour=T.ShaderChunk.color_vertex.replace('vColor.rgb *= instan
 export const followSlope=`
   #ifdef USE_INSTANCING_COLOR
     if(instanceColor.g<0.&&(position.y<.544||
-        (instanceColor.g< -456.5&&position.y*instanceMatrix[1].y<.741))){
+        (instanceColor.g< -456.5&&position.y*instanceMatrix[1].y<.741)||
+        (instanceColor.g< -1245640.5&&position.y*instanceMatrix[1].y<2.829))){
       float mode=floor((-1.-instanceColor.g)/152.);
       float unit=instanceMatrix[1].y;
       mat2 axes=mat2(instanceMatrix[0].xz,instanceMatrix[2].xz);
@@ -57,6 +58,7 @@ export const followSlope=`
       vec2 radial=crossSection+instanceMatrix[1].xz*position.y;
       vec2 slide=vec2(0.);
       float bury=0.;
+      vec2 grade=instanceColor.rb;
       if(mode==2.){
         // Sink the lower ring into the bank instead of exposing its
         // underside over the edge of a retaining wall.
@@ -66,14 +68,27 @@ export const followSlope=`
       }else if(mode>=3.){
         // Smoothly approach the kerb plane from the soil side. Work
         // in metres, independent of each tree's yaw, lean and spread.
-        float edge=mode-3.;
+        // Taller front boundaries use the same profile through the rail.
+        // The first 8192 codes are the original zero-lift kerbs.
+        float edge=mod(mode-3.,8192.);
+        float rail=floor((mode-3.)/8192.)*.348;
         float bearing=mod(edge,64.)*.09817477;
         vec2 axis=vec2(cos(bearing),sin(bearing));
         float room=floor(edge/64.)*.016;
         float reach=max(0.,dot(axis,radial)-.64*room);
-        slide=-axis*reach*reach/(.36*room+reach)*(1.-smoothstep(.177,.741,position.y*unit));
+        slide=-axis*reach*reach/(.36*room+reach)*(1.-smoothstep(.177,.741,position.y*unit-rail));
+        if(grade.x>6.){
+          // The second plane only acts at the ground, below the rail.
+          vec2 code=floor(grade*.25+.5);
+          grade-=4.*code;
+          float turn=(code.x-2.)*.09817477;
+          vec2 side=vec2(cos(turn),sin(turn));
+          float limit=(code.y-2.)*.016;
+          float excess=max(0.,dot(side,radial+slide)-.64*limit);
+          slide-=side*excess*excess/(.36*limit+excess)*(1.-smoothstep(.177,.741,position.y*unit));
+        }
       }
-      float height=dot(instanceColor.rb,crossSection+slide);
+      float height=dot(grade,crossSection+slide);
       float anchor=smoothstep(-1.218,-.507,position.y)*(1.-smoothstep(-.021,.544,position.y));
       float rise=(anchor*clamp(height,-1.634,.249)-bury)/unit;
       transformed.y+=rise;

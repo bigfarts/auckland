@@ -4,7 +4,8 @@ import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
 import {treesIn} from '../src/auckland/forest.js'
 import {rootContact} from '../src/auckland/root-contact.js'
-import {measuredRoots} from '../src/auckland/vegetation-contact.js'
+import {PlantingSite} from '../src/auckland/vegetation-sites.js'
+import {plantContacts,measuredRoots} from '../src/auckland/vegetation-contact.js'
 import {maskWidth,rootShadows} from '../src/auckland/vegetation-root-atlas.js'
 import {treeAxes} from '../src/auckland/vegetation-packet.js'
 
@@ -63,6 +64,31 @@ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
   if(i>=128)assert.equal(a[alpha(i,j)],shifted[alpha(i-128,j)])
 }
 
+// The marker stores a kerb or front boundary outward normal, its
+// distance in 16 mm increments and an optional height. The mask at
+// ground level always receives the full inverse deformation.
+const room=.256
+const compressed=(theta=0,tier=0)=>place([{...tree,
+  rootForm:3+tier*8192+64*(room/.016)+theta}])
+const fitted=compressed(0)
+assert.deepEqual(fitted,compressed(0,6))
+let moved=0
+for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  const x=(i+.5-n*.5)*b.size/n,t=alpha(i,j)
+  if(x<=room*.64)assert.equal(a[t],fitted[t])
+  if(x>=room){
+    assert.equal(fitted[t],255)
+    if(a[t]<255)moved++
+  }
+}
+assert(moved>280,'kerb compression missed the flare')
+const constrainedTurn=place([{...tree,yaw:Math.PI/2,rootForm:3+64*(room/.016)+48}])
+for(let j=0;j<n;j++)for(let i=0;i<n;i++)
+  assert.equal(fitted[alpha(i,j)],constrainedTurn[alpha(j,n-1-i)])
+const along=place([{...tree,rootForm:3+8192+64*(room/.016)}],{...b,ox:b.ox+2})
+for(let j=0;j<n;j++)for(let i=128;i<n;i++)
+  assert.equal(fitted[alpha(i,j)],along[alpha(i-128,j)])
+
 // Fitted instances store an alternate set of axes when the canopy is
 // rotated or clipped to clear a building. Exercise nonzero shear and
 // confirm that occlusion never propagates beyond the transformed rim.
@@ -90,6 +116,8 @@ assert.ok(skew[centre]<155)
   const stem=lot.crowns.find(t=>Math.hypot(t.x+lot.ox-x,t.z+lot.oz-z)<.018)
   assert.ok(stem&&measuredRoots(stem))
   const patch=new District(world,-1188,288,48,1,2)
+  plantContacts(new PlantingSite(lot),lot.crowns)
+  assert.ok(stem.rootForm>=3,'Dryden path constraint missing')
   const actual=place(undefined,patch),expected=place([{...stem,x,z}],patch)
   let samples=0
   for(let i=0;i<expected.length;i+=4)if(expected[i+3]<255){
@@ -98,4 +126,46 @@ assert.ok(skew[centre]<155)
   }
   assert.ok(samples>40)
 }
+
+// An uphill street gate and a garden wall. The tree worker and the
+// ground patch use different tile sizes and origins. They must still
+// agree on the boundary and leave the path side completely clear.
+{
+  const {world,area}=district()
+  for(const [key,x,z] of [[2339592700,13728.75,38182.25],[300876712,-74.91,2995.38],
+    [228478881,1938,-730.5]]){
+    area(x,z,176)
+    const lot=new District(world,Math.floor(x/60)*60,Math.floor(z/60)*60,60,0,2)
+    treesIn(lot)
+    plantContacts(new PlantingSite(lot),lot.crowns)
+    const t=lot.crowns.find(c=>c.key===key)
+    assert.ok(t&&t.rootForm>=8195,'Missing boundary treatment '+key)
+    if(key===300876712)assert(t.walkEdge,'Missing second plane at corner')
+    const stem={...t,x:lot.ox+t.x,z:lot.oz+t.z}
+    const originX=Math.floor(x/48)*48,originZ=Math.floor(z/48)*48
+    const patch=new District(world,originX,originZ,48,1,2)
+    const actual=place(undefined,patch)
+    const expected=place([stem],patch)
+    const raw=place([{...stem,rootForm:0}],patch)
+    const edge=(stem.rootForm-3)%8192,angle=(edge%64)*Math.PI/32
+    const room=Math.floor(edge/64)*.016
+    let covered=0,freed=0
+    for(let row=0;row<n;row++)for(let col=0;col<n;col++){
+      const a=alpha(col,row)
+      const u=(col+.5)*48/n+originX-stem.x,v=(row+.5)*48/n+originZ-stem.z
+      if(expected[a]<255){
+        assert.ok(u*Math.cos(angle)+v*Math.sin(angle)<room+.0001)
+        if(stem.walkEdge){
+          const turn=(stem.walkEdge-3)%64*Math.PI/32
+          const gap=Math.floor((stem.walkEdge-3)/64)*.016
+          assert.ok(u*Math.cos(turn)+v*Math.sin(turn)<gap+.0001)
+        }
+        assert.ok(actual[a]<=expected[a])
+        covered++
+      }else if(raw[a]<255&&actual[a]===255)freed++
+    }
+    assert(covered>24&&freed>3,'Unchanged edge '+key+' '+covered+' '+freed)
+  }
+}
+
 console.log(Object.keys(rootShadows).length+' stem masks, ground cuts, rotating branches and streamed edges passed.')

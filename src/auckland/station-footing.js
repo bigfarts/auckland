@@ -3,6 +3,48 @@
 // as the walker. A worker boundary can split a pour but never a tread.
 const stone=0x797d80,concrete=0x898b8b,skirt=0x727476
 
+// Drury's entry brickwork and aggregate surrounds are part of a
+// single sloping slab. Carry the skew of the threshold at the top and
+// the public footway at the bottom. Split each material at the change
+// of crossfall and keep the same contact surface as the walking model.
+export function entranceInlay(b,q,a,c){
+  const [start,end,half,centre]=q.inlay
+  const [m0,m1]=q.miter
+  const n=q.span/Math.max(1,Math.round(q.span/3.45))
+  const p=(d,v,h=.005)=>{
+    const t=d/q.span
+    const x=d+(m0+t*(m1-m0))*v
+    return [x,q.y+t*(q.rise+(q.fall?q.fall(v):0))+h,v]
+  }
+  const cuts=[-q.half,centre-half,centre+half,q.half]
+  if(q.fall)cuts.splice(2,0,q.crest)
+  const stops=[a,c]
+  for(const s of [start,end])if(s>a&&s<c)stops.push(s)
+  // Extra seams limit the residual between a bilinear pour and its
+  // individual triangles at the low end of Great South Road.
+  if(q.fall)for(let j=1;j<10;j++){
+    const d=q.span*j*.1
+    if(d>a&&d<c)stops.push(d)
+  }
+  stops.sort((l,r)=>l-r)
+  const wall=(l,u,r,v)=>b.face('pierFace',0x83817d,p(l,u,-.309),p(r,v,-.309),p(r,v),p(l,u))
+  for(let j=1;j<stops.length;j++){
+    const l=stops[j-1],r=stops[j]
+    wall(r,-q.half,l,-q.half)
+    wall(l,q.half,r,q.half)
+    for(let k=1;k<cuts.length;k++){
+      const v=cuts[k-1],w=cuts[k]
+      const brick=l>=start&&r<=end&&k>1&&k<cuts.length-1
+      const uv=(d,u)=>brick?[d-start,u-centre]:[d*3.45/n,u+q.half+1]
+      b.face(brick?'stationBrick':'stationCast',brick?0xba8b69:concrete,
+        p(l,v),p(l,w),p(r,w),p(r,v),
+        [...uv(l,v),...uv(l,w),...uv(r,w),...uv(r,v)])
+      if(l===0)wall(l,v,l,w)
+      if(r===q.span)wall(r,w,r,v)
+    }
+  }
+}
+
 export function pourFloor(b,q,a,c,p){
   const w=q.half
   const spacing=q.span/Math.max(1,Math.round(q.span/3.45))
