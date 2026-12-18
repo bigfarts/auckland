@@ -50,7 +50,7 @@ async function meterCards(host){
   async function card(type){
     const texel=new (type===byte?Uint8Array:Uint16Array)(4)
     const texture=new T.DataTexture(texel,1,1,T.RGBAFormat,type)
-    const depthTexture=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1)
+    const depthTexture=new T.DepthTexture(1,1)
     depthTexture.needsUpdate=true
     const weather={sceneGrade:{value:new T.Vector3(.021,.033,.066)},nightLevel:{value:0}}
     const meter=exposureMeter(renderer,{texture,depthTexture},{value:null},weather,gpu)

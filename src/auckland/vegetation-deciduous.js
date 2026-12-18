@@ -15,8 +15,8 @@ export function deciduousHabit(form){
 // and a narrower ovate blade on the small flowering street trees.
 const sections={
   lime:[[.113,.314,-.171],[.389,.5,-.056],[.704,.331,-.04]],
-  poplar:[[.232,.433,-.061],[.536,.404,-.062]],
-  cherry:[[.203,.421,-.033],[.561,.462,-.041]]
+  poplar:[[.246,.421,-.053],[.548,.393,-.057]],
+  cherry:[[.231,.386,-.025],[.588,.461,-.034]]
 }
 
 function blade(g,rows,base,u,v,width,length,col,box,phase,compact,near){
@@ -35,6 +35,23 @@ function blade(g,rows,base,u,v,width,length,col,box,phase,compact,near){
     return g.vertex(p,normal,col,a,b,.732+.268*t)
   }
   const root=vertex(0,0,0)
+  // The heart-shaped lime needs both lobes of its base. On the
+  // smaller oval blades, use the reduced twig budget for two more
+  // margin points and fan them to the midrib. All six outer points
+  // and the rib are also sampled at the finer resolution.
+  if(!lime&&!compact&&!near){
+    const [t,x,rake]=rows[1]
+    const hub=vertex(t,0,0)
+    let left=root,right=root
+    for(const [h,w,cut] of [...rows,[.5*(t+1),x*.528,rake*.44]]){
+      const a=vertex(h,-w,cut),b=vertex(h,w,cut)
+      g.i.push(left,hub,a,right,b,hub)
+      left=a;right=b
+    }
+    const tip=vertex(1,0,0)
+    g.i.push(left,hub,tip,right,tip,hub)
+    return
+  }
   let prior=root,at=0,x0=0,r0=0
   function row(t,x,rake){
     // The simplified lime still needs an open notch. Connect each
@@ -57,7 +74,7 @@ function blade(g,rows,base,u,v,width,length,col,box,phase,compact,near){
     if(near)row(mix(at,t,.5),.514*(x0+x),.5*(r0+rake))
     row(t,x,rake)
   }
-  if(near)row(.5*(at+1),x0*.504,r0*.44)
+  if(near)row(.5*(at+1),x0*(lime?.504:.528),r0*.44)
   const end=vertex(1,0,0)
   for(let i=0;i<cols;i++)g.i.push(prior+i,prior+i+1,end)
 }
@@ -79,16 +96,17 @@ export function deciduousTip(g,wood,habit,compact,near){
     // Alternate the short side growth on the last internode. The
     // petiole and the face use the same end at every resolution.
     const angle=rnd(-1.043,1.107)
+    const normal=cross(axisFor(arm,angle),arm)
     for(let k=0;k<count;k++){
       const t=k/(count-1),anchor=between(joint,end,t)
-      const turn=angle+k*(k%2?.079:-.114)+(k%2?Math.PI:0)+rnd(-.316,.339)
+      const turn=angle+.16*(k-.5*count)+(k%2?Math.PI:0)+rnd(-.272,.249)
       const side=axisFor(arm,turn)
-      const direction=move(side,arm,rnd(-.074,.783)+.492*t)
+      const direction=move(side,arm,rnd(.013,.653)+.737*t)
       direction.y-=rnd(-.16,.291)
-      const v=direction.normalize(),u=axisFor(v,rnd(-1.327,1.272))
+      const v=direction.normalize(),u=cross(v,normal).applyAxisAngle(v,(k%2?-1:1)*rnd(-.595,1.053))
       const len=lime?rnd(.123,.182):poplar?rnd(.144,.185):rnd(.159,.213)
       const stem=len*(poplar?rnd(.327,.63):lime?rnd(.254,.403):rnd(.196,.291))
-      const width=len*(lime?rnd(.819,1.038):poplar?rnd(.801,1.046):rnd(.496,.711))
+      const width=len*(lime?rnd(.767,.967):poplar?rnd(.774,1.019):rnd(.473,.694))
       const base=move(anchor,v,stem)
       wood(anchor,move(base,v,.039*len),poplar?.0024:.003,true)
       const col=tint(lime?0xe9f2d9:poplar?0xd6efd7:0xf5f3d9,rnd(.789,1.142)*(.93+.12*t))

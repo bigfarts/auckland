@@ -1,19 +1,31 @@
-# Additional shader coverage
+# WebGPU program coverage
 
-Use `variants.mjs` with Node 22.15+ from the Auckland app directory. It generates the material combinations the recorded visits missed. Run it after the capture step and each time a material or the vendored Three version changes.
+Run at the Auckland project root with Node 22.15 or newer. The fast check derives shader sources on CPU without creating a browser, a canvas context or a graphics device. It leaves the checkout unchanged.
 
 ```sh
-tools=scripts/auckland/wgsl
-node "$tools/variants.mjs" --captures "$CAPTURES" --out "$EXTRA" --audit "$EXTRA.json"
-python3 -B "$tools/build.py" --captures "$CAPTURES" "$EXTRA" --out "$OUTPUT" --validator "$AKL_WGSL_CHECKER"
-node "$tools/check.mjs" "$OUTPUT" "$CAPTURES" "$EXTRA"
-node test/webgpu-variants.mjs
+node scripts/auckland/wgsl/variants.mjs --verify
 ```
 
-Set `CAPTURES` to the existing capture parent, `EXTRA` to a separate generated source folder and `OUTPUT` to the separate WGSL output folder. Keep the three folders disjoint. The optional audit lists the material, quality, relief setting and exact runtime key for each case. The generator accepts repeated `--captures` options for separate inputs. With no capture arguments it produces the full set it can derive. `--root PATH` selects a different app source tree.
+The check expands the current material and camera recipes, hashes each exact source pair with the viewer’s key function and compares the complete set with `public/assets/webgpu/programs.bin`. It reports missing programs by pass name and quality, stale keys, invalid stage references and unused modules. Optional `--audit PATH` writes every recipe, its quality and relief settings and the resulting key. `--root PATH` selects a different checkout. Keep the inputs unchanged during a run.
 
-The generator inspects the actual vendored source builder and invokes the material hooks on Node. Asset textures have placeholder pixels and correct map presence. No GPU or browser is opened. The published app does not load this generator. The developer must regenerate the programs when shader code changes.
+## Updating a shader
 
-Cases include all registered regional materials, vegetation instances and their depth passes, trains, street vehicles, ferries, water effects, projected lights, both 8-bit and half-float exposure meters, the southern star field and terrain transitions. The night-sky material uses instanced quads. Its source does not depend on catalogue data, so the generator mounts a single dummy star offline. Use `node test/webgpu-stars.mjs` to verify the actual catalogue and pixel profile. The generator varies quality, relief, the 256 and 512 pixel reflection probes, shadow settings, instance colours and transparent front and back faces. Transparent fleet and harbour glazing can be visible before its rain bindings are installed, so both phases are included. It retains distinct keys for plant species that share a Three cache key because loading order can affect the first material's `SHADER_NAME` declaration. The packer can deduplicate byte-identical WGSL stages.
+Use the rebuild commands in [README.md](README.md) after changing GLSL, material creation, camera passes, the converter or vendored Three. Rebuild from an empty output directory when checking a release. Verify the candidate pack before copying it into the published asset directory.
 
-Keep the original captures in the combined table. They include additional renderer-managed passes, screen and photograph output, and weather simulations. No hash relaxation or guessed program substitutions occur. New scene passes, modifications to the Three source generator, additional geometry layouts and changes to light counts need their own captures or cases. The audit and checks cover source availability and shader layouts. Device-side rendering still needs verification.
+```sh
+node scripts/auckland/wgsl/variants.mjs --verify --compiled "$work/wgsl" --library "$work/publish/programs.bin"
+```
+
+`--compiled` reads a reference WGSL directory produced by `build.py`. It runs the publication depth-sampler rewrite on the source and texture metadata, then compares the exact WGSL bytes and binding layouts of every program. `--library` overrides the packed file to check. Runtime shader lookup uses exact keys, so even whitespace changes in shader strings require rebuilding the table.
+
+## Covered cases
+
+`variants.mjs` invokes the vendored Three source builder and the same material hooks as the viewer. Texture pixels, worker jobs, geometry batches and weather surveys are simulated where only their input layout matters. The sweep includes house and regional materials, depth passes, street vehicles, trains, ferries, loading before and after rain bindings, reflection probes, lamp projections and the instanced southern star field. It includes alternate program names for tree species which can share a Three cache key and arrive in either order.
+
+`procedural.mjs` constructs the camera and lens passes, including exposure, temporal history, screen resolve, focus, both photographic colour paths, reflection conversion and PMREM. It also covers terrain scales, distant vegetation, sea, rain, cloud layers, signage, tower and bridge materials. Regenerate these cases from source when editing them. The two historic pool programs in `scenes.gz` predate the current lane-marking shader. They preserve the prior keys for compatibility. Both current pool programs are generated.
+
+## New material layouts
+
+For a new pass, add an example using the actual constructor and mesh layout, including each quality or lighting setting that changes either shader. Add a regression assertion to `test/webgpu-variants.mjs`. If a pass is initially available only from a diagnostic visit, use the capture workflow in [README.md](README.md). To check what a diagnostic run missed, supply one or more `--captures FOLDER` options with `--out EXTRA`. Use distinct input and output folders. Omit `--captures` for publication checks.
+
+When a formerly archived case becomes reproducible, use `node scripts/auckland/wgsl/scenes.mjs --update "$work/materials" "$work/materials"` once with the complete sweep from the original source revision. This drops only entries already generated, so the archive cannot conceal stale keys after later edits. The published viewer loads the program library and has no dependency on these scripts. Rendering and performance still need a device-side check.

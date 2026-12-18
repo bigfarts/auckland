@@ -823,6 +823,9 @@ OpenStreetMap surface tags identify ground-level asphalt and chipseal paths. The
 Auckland Transport, Kerb Design, joint and channel details, and Auckland City Kerb and Channel Policy, 2003, for local material practice.
 https://at.govt.nz/media/1990570/auckland-transport-kerb-design.pdf#page=4
 https://at.govt.nz/media/164238/0208-kerbs-and-channels-policy.pdf
+The channel profile follows Auckland Transport drawings KC0001 and KC0002. The cast iron grate and concrete apron use the proportions of the RD034 catchpit. Drain locations, staining, chipseal joints and repairs are inferred.
+https://at.govt.nz/media/807660/ATCOP-Drawing-set-Chapter-17-Road-Drainage.pdf#page=16
+Garden groups and fence openings are estimates based on the LINZ colour imagery and surface heights credited above. Additional footpaths use mapped alignments, aerial surface evidence and terrain slopes. Their widths and joins are reconstructed.
 Small street trees are inferred from the LINZ 1 m surface heights and 60 cm samples of the urban aerial photos above. Crown sizes and the mix of deciduous and evergreen forms are estimates. A check on Bungalow Avenue in Point Chevalier used 2024 laser tile BA31_1000_3742 and KartaView contributor 40982’s frame 5 in sequence 3594877.
 Street photographs from KartaView contributors, 2019–20, CC BY-SA 4.0. Used to compare summer and winter verge colours, shade under trees, road contrast and edge wear. The simulation estimates moisture from local survey colour and time of year. No street photos are redistributed.
 KartaView contributor 40982

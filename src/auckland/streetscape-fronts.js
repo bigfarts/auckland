@@ -76,7 +76,32 @@ function palette(b,e,f){
   }
   if(guide?.height)return {kind:'timber',h:guide.height,
     col:from(screens,key),key,legacy,steep,base}
-  const stone=/Eden|Epsom|Sandringham|Onehunga|Kingsland|Albert|Maungakiekie|Three Kings/i.test(f.f.suburb)
+  // Older sites with a substantial bank and space for a thick retaining
+  // wall are the likeliest candidates for rough stonework.
+  const width=guide?.length??f.f.front.w
+  const bank=steep&&base>(legacy?.178:.275)&&width>9.8
+  const stone=bank&&(!modern||base>.389)
+  const hint=!f.unit&&guide?.frontHint
+  if(hint){
+    if((hint&255)===1)return {kind:'open',h:0,col:lead,key,legacy,steep,base}
+    const h=(hint&63)*.04,tone=(hint>>6)&3
+    // The measured crest governs the section. Infer the construction
+    // underneath from the roof age, setback, terrain and strip tone.
+    const low=h<=1.24,shallow=f.depth-f.rim<3.2
+    let kind
+    if(tone===1)kind=legacy&&low&&!steep?'picket':'wall'
+    else if(tone===2)kind=bank||low||legacy?'brick':'timber'
+    else if(stone&&low&&roll<.47)kind='basalt'
+    else if(bank||h<.78)kind=modern?'block':'wall'
+    else if(low&&legacy&&tone!==3)kind='picket'
+    else if(low&&tone===3)kind='steel'
+    else kind=modern&&(shallow||roll<.56)?'slat':'timber'
+    const col=kind==='picket'||kind==='wall'?from(whites,key):
+      kind==='brick'||kind==='block'?wallTone(key,kind):
+      kind==='basalt'?from(rock,key):kind==='steel'||tone===3?from(dark,key):
+      tone===2?from(timber,key):from(screens,key)
+    return {kind,h,col,key,legacy,steep,base,opening:hint>>>8}
+  }
   const open=noise(e.x,e.z,237)<(legacy?.14:modern?.324:.269)
   const kind=steep&&stone&&roll<.531?'basalt':open&&steep?'wall':open?'open':
     legacy?(roll<.47?'picket':roll<.644?'wall':roll<.773?'brick':roll<.91?'basalt':'timber'):
@@ -568,6 +593,14 @@ function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out,fixtures,ph
   const {x:X,z:Z}=e
   if(q.lot&&(unsuitable(b,X,Z,.17)||sealDistance(b.region,X,Z,.68)<.33))return
   const gaps=freeIntervals(e,lo,hi)
+  if(style.opening){
+    // The frontage may run backwards and can be clipped at either
+    // end. Derive both positions in its local frame before trimming.
+    const {ax,az,tx,tz}=q.lot.guide
+    const origin=e.distance(ax,az),step=(tx*e.tx+tz*e.tz)/8
+    const a=origin+(style.opening&255)*step,c=origin+(style.opening>>>8)*step
+    gaps.cut(Math.min(a,c)-.129,Math.max(a,c)+.129)
+  }
   stationOpenings(e,gaps,Math.max(Math.abs(lo),Math.abs(hi)))
   rangeCuts(b,e,out&&!physical?paths.filter(p=>p.drive):paths,all,gaps,true,Math.max(15,3-lo,hi+3),.28)
   buildingCuts(b,e,gaps,lo,hi,m)

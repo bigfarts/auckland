@@ -6,6 +6,7 @@ import {buffers} from './gpu-buffers.js'
 import {programs,readLibrary} from './programs.js'
 import {fetchAsset} from '../asset-load.js'
 import {asset} from '../materials.js'
+import {revision} from './revision.js'
 
 // Three owns the scene graph, light lists, per-view sorting and material
 // parameters. This adapter encodes its draw stream on the WebGPU device.
@@ -195,7 +196,8 @@ export async function backend(canvas,opts,quality){
   let device
   try{device=await request()}catch(e){console.warn('WebGPU device unavailable',e)}
   if(!device)throw Object.assign(Error('WebGPU unavailable'),{unavailable:true})
-  const response=await fetchAsset(asset('webgpu/programs.bin'))
+  const libraryURL=asset('webgpu/programs.bin')
+  const response=await fetchAsset(/^https?:/.test(libraryURL)?libraryURL+'?v='+revision:libraryURL)
   if(!response.ok)throw Error('Could not read Auckland shader library')
   const library=readLibrary(await response.arrayBuffer())
   const hdr=quality>0&&opts.get('display')!=='sdr'&&(opts.get('display')==='hdr'||matchMedia('(dynamic-range: high)').matches)

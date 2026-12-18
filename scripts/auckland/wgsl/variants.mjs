@@ -13,10 +13,15 @@ const {values:options}=parseArgs({options:{
   root:{type:'string',default:process.cwd()},
   captures:{type:'string',multiple:true,default:[]},
   out:{type:'string'},
-  audit:{type:'string'}
+  audit:{type:'string'},
+  verify:{type:'boolean'},
+  library:{type:'string'},
+  compiled:{type:'string'}
 }})
-if(!options.out)throw Error('Specify --out EXTRA, a separate output folder')
-const root=resolve(options.root),output=resolve(options.out)
+if(!options.out&&!options.verify)throw Error('Specify --out EXTRA or --verify')
+if(!options.verify&&(options.library||options.compiled))throw Error('Use --library and --compiled with --verify')
+if(options.verify&&options.captures.length)throw Error('Verification requires the complete sweep, omit --captures')
+const root=resolve(options.root),output=options.out&&resolve(options.out)
 const pathInRepo=path=>pathToFileURL(join(root,path)).href
 const load=path=>import(pathInRepo(path))
 const city=name=>load('src/auckland/'+name+'.js')
@@ -50,6 +55,7 @@ globalThis.fetch=async url=>{throw Error('Unexpected network request '+url)}
 // from the vendored release preserves its chunk whitespace and comments.
 const factories={
   marina:'materials', 'station-displays':'batch', commuters:'coating',
+  horizon:'materials','rain-cover':'groundMask',
   ground:'surface', 'ferry-wake':'material', 'night-lamps':'projectors'
 }
 registerHooks({
@@ -59,8 +65,29 @@ registerHooks({
     }
     const module=nextLoad(url,context)
     let extra
+    if(url.endsWith('/src/auckland/harbour.js')){
+      const source=Buffer.from(module.source).toString('utf8')
+      if(!source.includes('return crossingGeometry(mat)'))throw Error('Unexpected crossing factory')
+      return {...module,source:source.replace('return crossingGeometry(mat)','return mat')+'\nexport {buildCrossing as materialFactory}\n'}
+    }
+    if(url.endsWith('/src/auckland/vegetation-distance.js')){
+      // Only the two material constructors are needed. Stop before starting
+      // the seasonal and regional data requests.
+      const source=Buffer.from(module.source).toString('utf8')
+      if(!source.includes('this.waiting=[]'))throw Error('Unexpected treeline constructor')
+      return {...module,source:source.replace('this.waiting=[]','return')}
+    }
+    if(url.endsWith('/src/render.js')){
+      // Run the real pass constructors with a CPU sink. It only receives
+      // output sizes and uniforms and never requests a graphics context.
+      const source=Buffer.from(module.source).toString('utf8')
+      if(!source.includes('new T.WebGLRenderer('))throw Error('Unexpected renderer constructor')
+      return {...module,source:source.replace('new T.WebGLRenderer(','gpu.createRenderer(')}
+    }
     if(url.endsWith('/vendor/three/three.module.js')){
-      extra='WebGLProgram, WebGLPrograms'
+      extra='WebGLProgram, WebGLPrograms, _getCubemapMaterial, _getGGXMaterial, _getIntegrationMaterial'
+    }else if(url.endsWith('/src/photograph.js')){
+      extra='pass, develop, focusDistance'
     }else{
       const file=/\/src\/auckland\/([\w-]+)\.js$/.exec(url)
       if(file&&Object.hasOwn(factories,file[1]))extra=factories[file[1]]+' as materialFactory'
@@ -104,6 +131,7 @@ const {conductorShadow}=await city('conductor-shadow')
 const {contact}=await city('contact')
 const {starLight}=await city('sky-weather-stars')
 const {exposureMeter}=await load('src/exposure.js')
+const {procedural}=await import('./procedural.mjs')
 
 // Let Three assemble both stages, invoking the exact same material hooks
 // that a draw uses. This sink collects text. build.py does all compilation.
@@ -264,6 +292,7 @@ async function assemble(quality,relief){
   // The remaining systems have no scanned surface relief switch.
   if(!relief&&quality)return
   const view={weather:mat.weather,scene,overview:mat.overview}
+  await procedural({T,load,city,quality,renderer,view,mat,compile,materialSources})
   const texture=new T.Texture(dummyImage),labels={texture,network:texture}
   const glass=trainMaterial(view,labels,true)
   rainMaterials({weather:mat.weather,coachPane:glass})
@@ -290,6 +319,10 @@ async function assemble(quality,relief){
     const mode=['carrier','marine'].includes(id)?tinted:plain
     materialSources('marina.'+id,m,mode,m.userData.casts!==false)
   }
+  const {vesselCover}=await city('rain-vessel')
+  vesselCover({...view,info:{},region:{marina:{mat:marine}}}).update(false)
+  compile('deck-wet',marine.landing)
+  compile('ropax-wet',marine.linkPaint)
   const car={map:texture,headlights:texture,info:{axles:[0,0],radius:1}}
   const pane=coating(mat,car,texture,true)
   rainMaterials({weather:mat.weather,windscreen:pane})
@@ -305,6 +338,15 @@ async function assemble(quality,relief){
   const carShade=scene.children.at(-1)
   compile('car-contact',carShade.material,instance,carShade.geometry)
 
+  if(quality===1){
+    // Preserve historical initialization keys emitted by imported views
+    // before the probe was selected for the first shadow pass.
+    const save=scene.environment
+    scene.environment=null
+    compile('vehicle-startup',coating(mat,car,texture,false),tinted)
+    compile('mooring-startup',marine.marine,tinted)
+    scene.environment=save
+  }
   // Exposure uses a different quantizer for byte and half-float frames.
   // The two reductions see an unlit full-screen quad, with no scene lights.
   if(quality===1&&relief){
@@ -340,7 +382,9 @@ async function assemble(quality,relief){
   }
   const positionOnly=new T.BufferGeometry().setAttribute('position',geometry.getAttribute('position'))
   compile('pond',inlandReflection({},{}).material,plain,positionOnly)
-  sourceMesh('canopy-contact',contactMesh({data:new Float32Array(16)},mat))
+  const contactShape=contactMesh({data:new Float32Array(16)},mat)
+  sourceMesh('canopy-contact',contactShape)
+  compile('canopy-contact-normal',contactShape.material)
   sourceMesh('spray',jetMesh({data:new Float32Array(8)},mat))
   const water=new T.Scene()
   const uniforms={spectrum:{value:texture},isChoppy:{value:1},time:{value:0}}
@@ -402,17 +446,24 @@ function write(file,data){
   renameSync(tmp,file)
 }
 
-mkdirSync(output,{recursive:true})
+if(output)mkdirSync(output,{recursive:true})
 const rows=[]
 for(const {id:name,program} of missing.values()){
   const id=String(rows.length).padStart(3,'0')
   rows.push([id,program.vert.length,program.frag.length,1,name])
-  for(const stage of stages)write(join(output,id+'.'+stage),program[stage])
+  if(output)for(const stage of stages)write(join(output,id+'.'+stage),program[stage])
 }
 if(options.audit)write(resolve(options.audit),JSON.stringify(report,null,2))
-write(manifest(output),JSON.stringify(rows))
-const generated=new Set(report.map(row=>row.key)).size
-console.log({
-  recipes:report.length,distinct:generated,matched:generated-rows.length,
-  supplemental:rows.length,total:captured.size+rows.length
-})
+if(output)write(manifest(output),JSON.stringify(rows))
+if(options.verify){
+  const {verify}=await import('./verify.mjs')
+  const runtime=await load('src/webgpu/programs.js')
+  await verify({root,report,programsSeen,runtime,library:options.library,compiled:options.compiled})
+}
+if(output){
+  const generated=new Set(report.map(row=>row.key)).size
+  console.log({
+    recipes:report.length,distinct:generated,matched:generated-rows.length,
+    supplemental:rows.length,total:captured.size+rows.length
+  })
+}

@@ -24,7 +24,7 @@ import {plantContacts} from './vegetation-contact.js'
 import {treePacket,treeForm} from './vegetation-packet.js'
 import {tallTreeHeight} from './vegetation-habits.js'
 import {trunkSize} from './vegetation-species.js'
-import {understory,perchedAstelia} from './vegetation-understory.js'
+import {understory,perchedAstelia,frontGardens} from './vegetation-understory.js'
 import {PlantingSite,resolvedTrees} from './vegetation-sites.js'
 
 function highMast(b,t,y){
@@ -115,6 +115,7 @@ export function treesIn(b,pack=false){
   headlandSkirt(site)
   understory(site)
   siteGardens(site)
+  frontGardens(site)
   lightpathVerge(b)
   const jets=fountains(site)
   if(pack){

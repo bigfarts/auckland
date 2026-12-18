@@ -47,7 +47,9 @@ function scars(g,path,widths,mamaku,level,rnd){
         g.vertex(p,normal,colour,a+dx*.431,h*.531+dz,.387+.072*Math.cos(t))
         g.vertex(q,normal,colour,a+dx*.428*cap,h*.531+dz*cap,1.139)
         const next=id+1+2*((j+1)%m),edge=id+1+2*j
-        g.i.push(edge,edge+1,next+1,edge,next+1,next,id,next+1,edge+1)
+        // Keep the rolled skin and the inner cap facing away from the
+        // trunk. The two-sided bark shader flips back-face normals.
+        g.i.push(edge,next+1,edge+1,edge,next,next+1,id,edge+1,next+1)
       }
     }
   }

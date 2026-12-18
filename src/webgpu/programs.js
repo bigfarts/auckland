@@ -86,6 +86,7 @@ export function programs(gl,device,library,textures,fail,stats,record){
     const entries=[]
     p.blocks=[]
     p.sample=[]
+    p.lastGroup=null
     p.textures=new Map()
     for(const stage of [vert,frag]){
       const {block,textures}=stage,visibility=stage===vert?VERTEX:FRAGMENT
@@ -98,8 +99,8 @@ export function programs(gl,device,library,textures,fail,stats,record){
         const {binding,sampler,kind,comparison,depth}=spec
         const sampleType=comparison||depth?'depth':kind.startsWith('i')?'sint':kind.startsWith('u')?'uint':sampler==null?'unfilterable-float':'float'
         groups[1].push({binding,visibility,texture:{sampleType,viewDimension:dimension(kind)}})
-        if(sampler!=null)groups[1].push({binding:sampler,visibility,sampler:{type:comparison?'comparison':'filtering'}})
-        const value={unit:0,spec}
+        if(sampler!=null)groups[1].push({binding:sampler,visibility,sampler:{type:comparison?'comparison':depth?'non-filtering':'filtering'}})
+        const value={unit:0,spec,slot:null}
         p.sample.push(value)
         destinations(p,spec.name).push((args,bulk)=>{value.unit=bulk?args[1][0]:args[1]})
       }
@@ -226,12 +227,18 @@ export function programs(gl,device,library,textures,fail,stats,record){
     return hit
   }
   function reads(p){
-    let key=''
-    for(const q of p.sample){
-      const slot=q.slot=textures.resolve(q.unit,q.spec)
+    // Consecutive pieces of one material normally share every texture.
+    // Resolve each one to track reads and pending writes, but avoid a
+    // new string and hash lookup while their bindings remain identical.
+    const samples=p.sample
+    for(let i=0;i<samples.length;i++){
+      const q=samples[i],slot=textures.resolve(q.unit,q.spec)
+      if(q.slot!==slot){q.slot=slot;p.lastGroup=null}
       if(!slot)return null
-      key+=slot.key+'/'
     }
+    if(p.lastGroup)return p.lastGroup
+    let key=''
+    for(const q of samples)key+=q.slot.key+'/'
     let group=p.textures.get(key)
     if(!group){
       const entries=[]
@@ -243,6 +250,7 @@ export function programs(gl,device,library,textures,fail,stats,record){
       if(p.textures.size>95)p.textures.clear()
       p.textures.set(key,group)
     }
+    p.lastGroup=group
     return group
   }
   function bind(pass,p,sampled){

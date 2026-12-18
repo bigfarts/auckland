@@ -116,7 +116,7 @@ vec3 turfSurface(vec2 p,vec3 tint,float exposed,bool mown){
   // The rolling paint includes sealed crossings and kerb returns. Its
   // mip chain estimates the proportion of hard surface near this point.
   // Use it only to dry and wear the grass on the turf side of the seam.
-  float margin=0.;
+  float margin=0.,apronDust=0.;
   vec2 dx=dFdx(p),dy=dFdy(p);
   // Use the pixel area for the anisotropic turf scan. Keep the long
   // axis for unfiltered flecks so oblique views never shimmer.
@@ -127,7 +127,11 @@ vec3 turfSurface(vec2 p,vec3 tint,float exposed,bool mown){
   if(nearEdge>.001&&focusPatch.z>0.&&max(abs(focus.x),abs(focus.y))<.46){
     float lod=log2(float(textureSize(finePaint,0).x)*focusPatch.z*.181);
     vec2 edge=textureLod(finePaint,focus+.5,lod).rg;
-    margin=smoothstep(.154,.543,edge.r+edge.g)*nearEdge;
+    // Normal grass starts at green=32/255. Wider neighbourhoods
+    // estimate wear from shoes and wheels without tinting the paving.
+    margin=smoothstep(.163,.541,edge.r+edge.g)*nearEdge;
+    vec2 reach=textureLod(finePaint,focus+.5,lod+1.75).rg;
+    apronDust=smoothstep(.193,.633,reach.r+reach.g)*nearEdge;
   }
   float water=clamp(.83*moist+.39*(1.-exposed)+.531*(stand-.665)-.349*sand,0.,1.);
   float cured=season.y*smoothstep(.009,1.05,.546+.436*exposed-.874*water);
@@ -173,7 +177,14 @@ vec3 turfSurface(vec2 p,vec3 tint,float exposed,bool mown){
     vec3 earth=stoneLayer(p*.469,6.)*vec3(.586,.538,.439);
     grass=mix(grass,earth,.687*trampled);
   }
-  grass*=1.-.312*margin*(.414+.849*leaf);
+  float runnel=smoothstep(.771,1.33,.471*thatch+.319*leaf+.317*strip+.312*apronDust);
+  float churn=apronDust*runnel;
+  grass*=mix(vec3(1.),vec3(1.143,.809,.872),churn);
+  grass*=1.-(.279*margin+.176*apronDust)*(.473+.827*leaf);
+  // Coarser blades survive at sheltered edges. Exposed, mown ground
+  // has intermittent straw and a more varied moisture gradient.
+  grass*=1.+(stand-.68)*(.203+.192*exposed)+.113*(deep-.5);
+  grass*=mix(vec3(1.),vec3(.913,.929,1.034),water*(.832+.168*margin));
   // Very fine variation falls away as its projected width drops
   // through a pixel. The edge still carries the broader contact tone.
   grass*=1.-.063*blades*margin*(1.+loose);
@@ -232,10 +243,10 @@ vec3 weatheredChip(vec2 p,vec2 uv,vec3 colour,vec3 old,float coating,float paint
   float patchTone=flecks(p*.295)+.31*flecks(p*.751)+.117*flecks(p*4.684);
   float fade=smoothstep(.418,.946,patchTone);
   float macro=flecks(p*.074)+.31*flecks(p*.801);
-  float split=1.-smoothstep(.036,.084,old.g);
+  float split=1.-smoothstep(.024,.061,old.g);
   float fleck=wornBinder(grit);
   float rut=1.-smoothstep(.723,.984,coating);
-  colour*=.761+.131*fade+.201*macro;
+  colour*=.666+.179*fade+.307*macro;
   // The coarse seal has pale fractured faces surrounded by dark tar.
   // Use the same embedded stones to interrupt the road paint. The
   // aggregate scan carries its own mip-filtered grain into the distance.
@@ -251,15 +262,19 @@ vec3 weatheredChip(vec2 p,vec2 uv,vec3 colour,vec3 old,float coating,float paint
   float granite=clamp((grit.r-.065)*4.83+(grit.g-.042)*5.51,-.441,.783);
   colour*=.921+fine*(stone+granite*(.893-.421*rut));
   colour+=vec3(.043,.042,.04)*smoothstep(.126,.242,grit.r);
-  colour*=1.-.455*split*smoothstep(.379,.871,patchTone);
-  colour*=clamp(1.661*coating-.661,.556,1.);
+  // Broken bond is local to older fields of the seal. Fade narrow
+  // fractures before the pixel footprint is wider than the crack.
+  float craze=split*smoothstep(.424,.769,patchTone)*(.179+.821*fine);
+  colour*=1.-.684*craze;
+  colour*=clamp(1.765*coating-.765,.511,1.);
   landRoughness=.924-.076*fade-.123*rut;
   #ifdef RELIEF_STEPS
     vec3 surface=texture2D(reliefMap,uv).rgb;
     landRoughness=clamp(landRoughness+1.876*(surface.b-.931),.682,.985);
     colour*=clamp(1.+1.08*(surface.r-.966),.74,1.065);
   #endif
-  landSlope=relief(uv,0.)*mix(.579-.136*rut,.255,paint);
+  landSlope=relief(uv,0.)*mix(.749-.208*rut,.255,paint);
+  landSlope+=relief(chips,4.)*((.118+.302*roadPits+.362*craze)*fine*(1.-paint));
   return colour;
 }
 vec2 binderUV(vec2 xz){

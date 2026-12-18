@@ -14,6 +14,7 @@ import {alongAvenue} from './vegetation-measured.js'
 import {species} from './vegetation-species.js'
 import {propertyHedges,touchesLotFence} from './vegetation-hedgerows.js'
 import {frontageHedges} from './vegetation-frontage.js'
+import {gardenClumps} from './vegetation-clumps.js'
 import {gardenGroupsIn} from './vegetation-shrubs.js'
 import {lowerCanopy} from './vegetation-lower-canopy.js'
 import {gardenAccents} from './vegetation-garden.js'
@@ -439,4 +440,10 @@ export function understory(site){
   residentialSlopes(site,place)
   industrialBeds(site,place)
   gardenGroupsIn(site,place)
+}
+
+// Keep every surveyed root, including dedicated school garden beds,
+// ahead of the shorter runs inferred from survey rasters.
+export function frontGardens(site){
+  if(site.block.level<2)gardenClumps(site,place)
 }

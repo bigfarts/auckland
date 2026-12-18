@@ -48,74 +48,107 @@ export function grating(b,{x,z,tx,tz,nx,nz},height){
     const a=y(u,-.498),c=y(u,-.044)
     if(Math.abs(a-c)>.055||Math.abs(y(u,-.271)-(a+c)*.5)>.0094)return
   }
-  const iron=noise(x,z,198)>.297?0x52534f:0x61594c
-  const lip=noise(x,z,92)>.183?0x787870:0x81796e
-  const shadow=0x292923
+  const iron=noise(x,z,198)>.297?0x555651:0x655c4e
+  const lip=noise(x,z,92)>.183?0x898980:0x92887a
+  const shadow=0x2a2924
   const sign=tx*nz-tz*nx
   function panel(id,col,a,c,d,e){
     if(sign>0)b.face(id,col,a,c,d,e)
     else b.face(id,col,e,d,c,a)
   }
-  const plate=(l,r,f,t,h,col,id=(col===lip?'metal':'kerb'))=>
+  // Dull, pitted cast iron on the broad faces. Only the narrow
+  // wheel-polished edges and locking tabs return a sharp highlight.
+  const plate=(l,r,f,t,h,col,id=col===lip?'metal':'kerb')=>
     panel(id,col,point(l,f,h),point(l,t,h),point(r,t,h),point(r,f,h))
   const face=(l,r,v,low,high,col)=>
     panel('metal',col,point(l,v,low),point(l,v,high),point(r,v,high),point(r,v,low))
 
-  // The apron widens from the lip of the channel to the road. Deep
-  // slots and contact shadows hide the continuous ground plane below.
-  const cement=noise(x,z,584)>.759?0x928978:0x918f85
-  plate(-.416,.416,-.573,-.228,.013,cement,'kerb')
+  // RD034 concrete collar. Two flared wings return into the water
+  // table, with a 60 degree contraction cut visible on both slopes.
+  // A continuous terrain skin below limits the depth of the sump.
+  const cement=noise(x,z,584)>.759?0xa39d8f:0xa7a599
+  panel('kerb',cement,point(-.352,-.632,.008),point(-.352,-.516,.030),
+    point(.352,-.516,.030),point(.352,-.632,.008))
+  // Close the raised collar down into the street skin on all three
+  // exposed edges, preserving the saw cuts across both slopes.
+  panel('kerb',0x716d63,point(-.677,-.632,-.006),point(-.652,-.632,.008),
+    point(.652,-.632,.008),point(.677,-.632,-.006))
   for(const side of [-1,1]){
-    const u=.416*side
-    b.face('kerb',cement,point(side*.667,-.573,.013),point(side*.856,-.244,.013),
-      point(u,-.244,.013),point(u,-.573,.013))
-    b.face('kerb',0x5a574e,point(side*.667,-.573,.014),point(side*.856,-.244,.014),
-      point(side*.866,-.244,.014),point(side*.677,-.573,.014))
-    // A narrow angled saw cut at either end.
-    b.face('kerb',0x646256,point(u,-.573,.0145),point(u+side*.189,-.244,.0145),
-      point(u+side*.198,-.244,.0145),point(u+side*.009,-.573,.0145))
+    const cast=(l,r,col,returnEdge=false)=>{
+      const edge=(u,v,h)=>point(side*(u===.352?u:u+.57735*(v+.632)),v,h)
+      const wing=(a,c,lo,hi)=>{
+        const p=edge(l,a,lo),q=edge(l,c,hi)
+        const s=edge(r,c,returnEdge?-.006:hi),t=edge(r,a,returnEdge?-.006:lo)
+        if(side>0)panel('kerb',col,p,q,s,t)
+        else panel('kerb',col,t,s,q,p)
+      }
+      wing(-.632,-.516,.008,.030)
+      wing(-.516,-.338,.030,.022)
+    }
+    cast(.352,.401,cement)
+    cast(.401,.410,0x504e43)
+    cast(.410,.652,cement)
+    cast(.652,.677,0x797365,true)
   }
-  plate(-.352,.352,-.526,-.043,.0154,shadow)
-  plate(-.330,.330,-.504,-.044,.018,0x161714)
-  for(const k of [-1,1]){
-    const u=k*.314
-    plate(u-.016,u+.016,-.504,-.044,.026,iron)
+
+  // Seat the frame in the channel slot, below the lip of the apron.
+  // Every blade is solid from both kerb and carriageway viewpoints.
+  for(const v of [-.504,-.274])for(const u of [-.330,0])
+    plate(u,u+.330,v,v+.230,.0095,0x161714,'kerb')
+  for(const side of [-1,1]){
+    const u=side*.341
+    plate(u-.011,u+.011,-.516,-.044,.024,shadow)
+    const frame=side*.314
+    plate(frame-.016,frame+.016,-.504,-.044,.028,iron)
   }
-  for(const v of [-.491,-.057])plate(-.299,.299,v-.013,v+.013,.026,iron)
-  face(-.330,.330,-.504,.015,.026,shadow)
+  plate(-.330,.330,-.517,-.503,.025,shadow)
+  for(const v of [-.491,-.057])plate(-.299,.299,v-.013,v+.013,.028,iron)
+  face(-.330,.330,-.504,.009,.028,shadow)
+  face(-.298,.298,-.070,.008,.028,shadow)
   for(let i=0;i<11;i++){
     const u=(i-5)*.052
-    const colour=noise(x+i,z-i,176)<.166?0x5b564d:iron
-    plate(u-.011,u+.011,-.48,-.069,.025,colour)
-    plate(u-.011,u-.008,-.48,-.069,.0262,lip)
-    const side=v=>point(u+.011,v,.025)
-    panel('metal',0x35342e,point(u+.011,-.48,.017),side(-.48),side(-.069),point(u+.011,-.069,.017))
+    const colour=noise(x+i,z-i,176)<.166?0x625c50:iron
+    plate(u-.008,u+.011,-.479,-.069,.026,colour)
+    panel('metal',lip,point(u-.011,-.479,.023),point(u-.011,-.069,.023),
+      point(u-.008,-.069,.026),point(u-.008,-.479,.026))
+    for(const side of [-1,1]){
+      const edge=u+side*.011,f=side>0?-.479:-.069,r=side>0?-.069:-.479
+      const top=side>0?.026:.023
+      panel('metal',0x363630,point(edge,f,.005),point(edge,f,top),point(edge,r,top),point(edge,r,.005))
+    }
   }
-  plate(-.298,.298,-.287,-.267,.027,iron)
-  plate(-.298,.298,-.289,-.285,.028,lip)
+  plate(-.298,.298,-.287,-.267,.028,iron)
+  plate(-.298,.298,-.289,-.285,.029,lip)
+  face(-.298,.298,-.287,.008,.027,shadow)
+  face(.298,-.298,-.267,.008,.027,shadow)
 
-  // Back inlet in the upright kerb, including a raised cover, the two
-  // cheek pieces and the small locking bracket at one end of the frame.
+  // Back inlet with a recessed cast panel, rolled rim, two recessed
+  // keys and the small keeper bracket at one end of the grating.
   panel('kerb',0x12130f,point(-.351,-.051,.022),point(-.351,-.051,.139),
     point(.351,-.051,.139),point(.351,-.051,.022))
-  face(-.361,.361,-.061,.118,.151,iron)
-  plate(-.361,.361,-.061,.138,.152,iron)
-  plate(-.361,.361,-.061,-.049,.153,lip)
-  plate(-.339,.339,.026,.112,.153,0x47483e)
+  face(-.361,.361,-.061,.118,.149,iron)
+  plate(-.361,.361,-.061,.111,.152,iron)
+  panel('metal',lip,point(-.361,-.061,.149),point(-.361,-.055,.156),
+    point(.361,-.055,.156),point(.361,-.061,.149))
+  plate(-.361,.361,-.055,-.041,.156,lip)
+  plate(-.327,.327,-.025,.094,.153,0x3f403a)
   for(let i=0;i<9;i++){
-    const u=(i-4)*.071
-    plate(u-.005,u+.005,.027,.11,.1548,iron)
+    const u=(i-4)*.059
+    plate(u-.009,u+.009,-.024,.093,.156,iron)
   }
   for(const k of [-1,1]){
     const u=k*.333
-    face(u-.027,u+.027,-.062,.019,.12,iron)
+    face(u-.027,u+.027,-.062,.021,.12,iron)
     const a=k*.361
-    b.face('kerb',shadow,point(a,-.061,.119),point(a,-.061,.152),point(a,.138,.152),point(a,.138,.135))
-    plate(u-.025,u+.025,-.111,-.06,.034,iron)
-    face(u-.025,u+.025,-.111,.017,.034,shadow)
+    b.face('kerb',shadow,point(a,-.061,.119),point(a,-.061,.152),point(a,.111,.152),point(a,.111,.135))
+    plate(u-.025,u+.025,-.111,-.06,.035,iron)
+    face(u-.025,u+.025,-.111,.017,.035,shadow)
+    const key=k*.287
+    plate(key-.022,key+.022,.002,.063,.155,lip)
+    plate(key-.014,key+.014,.009,.052,.156,shadow)
   }
-  plate(.249,.303,-.161,-.069,.035,lip)
-  face(.249,.303,-.161,.02,.035,iron)
+  plate(.249,.303,-.161,-.069,.036,lip)
+  face(.249,.303,-.161,.02,.036,iron)
   plate(.267,.289,-.134,-.11,.037,shadow)
   return true
 }

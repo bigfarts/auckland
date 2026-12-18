@@ -46,6 +46,7 @@ function faces(m,e,outline,lines,level){
   return groups
 }
 
+let folded=0,hidden=0
 for(const [x,z,id,w,sections=1] of cases){
   area(x,z,150)
   const m=[...world.houses(x,z,75,true)].find(h=>h.id===id)
@@ -54,14 +55,39 @@ for(const [x,z,id,w,sections=1] of cases){
   const e=lines.find(t=>Math.abs(t.w-w)<.018&&t.nx*(x-t.cx)+t.nz*(z-t.cz)>0)
   assert(e,'Expected study wall on '+id)
   const close=faces(m,e,outline,lines,0)
-  const reduced=faces(m,e,outline,lines,1)
+  const medium=faces(m,e,outline,lines,1)
+  const reduced=faces(m,e,outline,lines,2)
   assert.equal(reduced.urbanGlass.length,sections)
   const width=reduced.urbanGlass.reduce((sum,q)=>sum+q.r-q.l,0)
   assert(Math.abs(width-e.w)<.01,'Missing wall at a split level')
   assert(close.housePane.length>=2*sections)
   let panes=0
-  for(const panel of reduced.urbanGlass)panes+=checkSection(close,panel)
+  let visible=0
+  for(const panel of reduced.urbanGlass){
+    const count=checkSection(close,panel)
+    panes+=count
+    const same=q=>Math.abs(panel.l-q.l)<.01&&Math.abs(panel.r-q.r)<.01
+    const fallback=medium.urbanGlass.find(same)
+    if(fallback){
+      hidden++
+      assert.equal(checkSection(close,fallback),count)
+      continue
+    }
+    // A return open to the street retains actual folded reveals and
+    // the same room layout, measured against the distant wall section.
+    folded++
+    visible+=checkSection(medium,panel)
+    const within=q=>q.l>=panel.l-.01&&q.r<=panel.r+.01
+    for(const pane of close.housePane.filter(within)){
+      assert(medium.housePane.some(q=>samePane(pane,q)), 'Window moved between detail levels')
+    }
+  }
+  assert.equal(visible,medium.housePane.length,'Pane crosses a level change')
   assert.equal(panes,close.housePane.length,'Pane crosses a level change')
+}
+
+function samePane(a,b){
+  return Math.abs(a.l-b.l)<.11&&Math.abs(a.r-b.r)<.11&&a.c>=b.a&&b.c>=a.a
 }
 
 function checkSection(close,{a,c,uv,l,r}){
@@ -99,4 +125,5 @@ function checkSection(close,{a,c,uv,l,r}){
   }
   return near.housePane.length
 }
-console.log({alignedWallSections:cases.reduce((sum,c)=>sum+(c[4]||1),0)})
+assert(folded&&hidden)
+console.log({folded,hidden,alignedWallSections:cases.reduce((sum,c)=>sum+(c[4]||1),0)})

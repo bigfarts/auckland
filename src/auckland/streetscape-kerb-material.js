@@ -72,6 +72,15 @@ export function kerbMaterial(path,aggregate){
           float aged=1.-smoothstep(.042,.167,stain+.027*chip);
           float seep=smoothstep(.473,.965,aged+.141*seam+.089*h.y);
           float moss=clamp(seep*(.179*stone+.161+.55*gutter+.19*toe),.0,1.);
+          // The inner lip retains fine dark deposits. Let oxidation
+          // and aggregate break up the edge over several concrete bays.
+          float strip=texture2D(map,vec2(uv.x*.032+1.872,uv.y*.21+.574)).g;
+          float film=smoothstep(.079,.171,strip+.036*chip);
+          float streak=gutter*(1.-smoothstep(.012,.096,.224-around+.013*chip));
+          float deposit=(.49+.54*film)*(.534*streak+.351*toe+.192*gutter*seep);
+          body*=mix(vec3(1.),vec3(.428,.377,.318),deposit*closeUp);
+          body*=1.+.166*(film-.545)*closeUp;
+          reliefMix+=gutter*closeUp*.127;
           body*=1.+chip*(.253+.314*stone)*closeUp;
           body*=mix(vec3(1.),vec3(.681,.728,.529),moss*closeUp);
           // A recessed saw cut in concrete. Squared stone blocks have

@@ -170,8 +170,8 @@ function boots(g,level){
       else g.quad(lip0+2,lip0)
       // Fold a narrow return along the inside edge of the split.
       const seam=g.vertex(fork,heading,lip,s+.086,.154,.68)
-      if(e)g.i.push(seam,lip0+1,lip0+3)
-      else g.i.push(seam,lip0+3,lip0+1)
+      if(e)g.i.push(seam,lip0+3,lip0+1)
+      else g.i.push(seam,lip0+1,lip0+3)
     }
   }
 }
@@ -226,11 +226,13 @@ function palmSheaths(g,level,tall){
     g.vertex(move(lip,x,split*u),n,hue,.23,.51,.648)
     g.vertex(move(outerEdge,x,-u).addScaledVector(up,split*.035),move(n,x,-.388).normalize(),hue,.16,.57,1.274)
     g.vertex(move(outerEdge,x,u).addScaledVector(up,-split*.038),move(n,x,.466).normalize(),hue,.29,.57,1.326)
-    g.i.push(id,id+1,id+2,id,id+2,id+3,id+2,id+1,id+4)
+    // Wind the exposed folds outwards so the bark relief is lit from
+    // the same side as the adjacent stem and upper lip.
+    g.i.push(id,id+2,id+1,id,id+3,id+2,id+2,id+4,id+1)
     if(level)continue
     const top=move(p,n,.225).addScaledVector(up,lift*.86)
     g.vertex(top,up,hue,.23,.62,.619)
-    g.i.push(id+3,id+2,id+5,id+2,id+4,id+5)
+    g.i.push(id+3,id+5,id+2,id+2,id+5,id+4)
   }
 }
 

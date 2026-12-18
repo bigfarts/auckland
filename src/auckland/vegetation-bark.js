@@ -147,13 +147,21 @@ const albedo=`
   bool planeWood=barkType.x>.5;
   bool projected=barkType.z<.5;
   vec3 planeBlend=vec3(.0);
+  vec3 faceAxis=(vec4(vNormal,0.)*viewMatrix).xyz;
+  faceAxis*=inversesqrt(max(.000001,dot(faceAxis,faceAxis)));
+  float fineWood=1.-smoothstep(4.36,12.76,rangeM);
+  float pockets=0.;
+  vec3 fibreNormal=vec3(0.);
   vec3 grainScale=planeWood?vec3(.612,.489,.612):vec3(.826,.467,.826);
   vec3 grainPoint=barkPoint.xyz*grainScale;
   grainPoint.y+=.041*sin(2.31*grainPoint.x+1.67*grainPoint.z);
   vec3 grainDx=dFdx(grainPoint),grainDy=dFdy(grainPoint);
+  // Store each ray separately all the way to the colour and normal
+  // lookups. At a fork, two projections sharing a world coordinate
+  // can hit entirely different parts of the bark scan.
+  vec2 u=grainPoint.zy,v=grainPoint.xz,w=grainPoint.xy;
   if(projected){
-    vec3 worldFace=(vec4(vNormal,0.)*viewMatrix).xyz;
-    worldFace*=inversesqrt(max(.000001,dot(worldFace,worldFace)));
+    vec3 worldFace=faceAxis;
     planeBlend=worldFace*worldFace;
     planeBlend*=planeBlend;
     planeBlend/=max(.00001,dot(planeBlend,vec3(1.)));
@@ -163,18 +171,14 @@ const albedo=`
       float weight=(1.-smoothstep(3.874,8.716,rangeM))*smoothstep(.073,.287,slope);
       if(weight>.001){
         vec3 ray=(viewRay-worldFace*slope)*grainScale*(.0139*weight/max(.237,slope));
-        vec2 u=grainPoint.zy,v=grainPoint.xz,w=grainPoint.xy;
         if(planeBlend.x>.031)u=surfaceUV(u,ray.zy,grainDx.zy,grainDy.zy);
         if(planeBlend.y>.031)v=surfaceUV(v,ray.xz,grainDx.xz,grainDy.xz);
         if(planeBlend.z>.031)w=surfaceUV(w,ray.xy,grainDx.xy,grainDy.xy);
-        float occl=textureGrad(reliefMap,u,grainDx.zy,grainDy.zy).r*planeBlend.x
-          +textureGrad(reliefMap,v,grainDx.xz,grainDy.xz).r*planeBlend.y
-          +textureGrad(reliefMap,w,grainDx.xy,grainDy.xy).r*planeBlend.z;
-        cavity=mix(1.,clamp(1.+1.91*(occl-.948),.27,1.082),weight);
-        // Keep the projections independent where two texture axes
-        // share the same object-space coordinate.
-        grainPoint=vec3(v.x*planeBlend.y+w.x*planeBlend.z,
-          u.y*planeBlend.x+w.y*planeBlend.z,u.x*planeBlend.x+v.y*planeBlend.y)+grainPoint*planeBlend;
+        vec2 plate=textureGrad(reliefMap,u,grainDx.zy,grainDy.zy).rg*planeBlend.x
+          +textureGrad(reliefMap,v,grainDx.xz,grainDy.xz).rg*planeBlend.y
+          +textureGrad(reliefMap,w,grainDx.xy,grainDy.xy).rg*planeBlend.z;
+        pockets=weight*(1.-smoothstep(.736,.956,plate.r))*(1.-smoothstep(.226,.677,plate.g));
+        cavity=mix(1.,clamp(1.+1.96*(plate.r-.948),.27,1.082),weight);
       }
     #endif
   }
@@ -202,11 +206,25 @@ const albedo=`
   #endif
   vec3 wood;
   if(projected){
-    wood=textureGrad(map,grainPoint.zy,grainDx.zy,grainDy.zy).rgb*planeBlend.x
-      +textureGrad(map,grainPoint.xz,grainDx.xz,grainDy.xz).rgb*planeBlend.y
-      +textureGrad(map,grainPoint.xy,grainDx.xy,grainDy.xy).rgb*planeBlend.z;
+    wood=textureGrad(map,u,grainDx.zy,grainDy.zy).rgb*planeBlend.x
+      +textureGrad(map,v,grainDx.xz,grainDy.xz).rgb*planeBlend.y
+      +textureGrad(map,w,grainDx.xy,grainDy.xy).rgb*planeBlend.z;
   }else wood=textureGrad(map,atlas,du,dv).rgb;
+  // A secondary sample along the dominant surface plane gives a
+  // thin rough layer to the older, fissured plates. Use world metres
+  // rather than UV stretch on the narrowest terminal twigs.
   float scaly=1.-smoothstep(19.,42.,rangeM);
+  float flakes=.5;
+  if(projected&&fineWood>.001){
+    vec3 scale=vec3(4.79,3.58,4.79);
+    vec3 pt=grainPoint*scale+vec3(.723,.324,.188);
+    vec3 gx=grainDx*scale,gy=grainDy*scale;
+    vec2 a=textureGrad(normalMap,pt.zy,gx.zy,gy.zy).xy*2.-1.;
+    vec2 b=textureGrad(normalMap,pt.xz,gx.xz,gy.xz).xy*2.-1.;
+    vec2 d=textureGrad(normalMap,pt.xy,gx.xy,gy.xy).xy*2.-1.;
+    fibreNormal=(vec3(0.,a.y,a.x)*planeBlend.x+vec3(b.x,0.,b.y)*planeBlend.y+vec3(d,0.)*planeBlend.z)*fineWood;
+    flakes=clamp(.526+dot(fibreNormal,vec3(.38,.87,.25)),0.,1.);
+  }
   // The smaller ridges and moss follow the arc of each curved limb.
   // A fixed XY projection collapses to lines on east-west faces.
   vec2 fineScale=vec2(2.,.89);
@@ -233,9 +251,14 @@ const albedo=`
       float lip=1.-smoothstep(.001,.027,abs(cells-threshold+.007));
       peelHeight=(.000846*lip-.00137*newGrowth)*scaly;
       if(planeWood){
-        vec3 intact=wood*mix(vec3(.634,.771,.631),vec3(1.134,1.21,.997),oldGrowth);
-        wood=mix(intact,vec3(.237,.225,.131)+.369*intact,.653*newGrowth);
-        wood*=mix(vec3(.937,.912,.724),vec3(1.084,1.033,.856),newGrowth);
+        // Plane bark sheds to reveal a paler, smoother inner layer.
+        // Remaining olive and grey plates hold lichens in the grooves.
+        vec3 intact=wood*mix(vec3(.632,.843,.819),vec3(1.106,1.244,1.172),oldGrowth);
+        float lime=smoothstep(.581,.713,grainB*.564+grainC*.307+grainA*.129+.03*flakes);
+        intact=mix(intact,vec3(.152,.17,.147),.49*lime*scaly);
+        wood=mix(intact,vec3(.239,.223,.157)+.316*intact,.655*newGrowth);
+        wood*=mix(vec3(.948,.959,.893),vec3(1.061,1.043,.957),newGrowth);
+        fibreNormal*=1.-.625*newGrowth;
       }else wood=mix(wood,plates*(.734+.371*fracture),.739);
       wood*=1.-.186*lip*scaly;
     }else{
@@ -255,7 +278,10 @@ const albedo=`
     wood*=mix(vec3(.731,.828,.911),vec3(1.083,.869,.741),barkType.w);
     wood*=.733+.357*fracture;
   }
-  if(planeWood)wood*=vec3(.483,.539,.513);
+  if(planeWood)wood*=vec3(.527,.591,.593);
+  float oldBark=1.-smoothstep(.053,.216,wood.g);
+  wood*=1.+fineWood*(flakes-.526)*(.272+.317*oldBark);
+  wood*=1.-.294*pockets;
   diffuseColor.rgb*=wood*cavity;
 `
 
@@ -448,21 +474,32 @@ export function woodFinish(mat,kind){
           float sky=dot(reflectedLight.indirectDiffuse,luma)/max(.02,dot(diffuseColor.rgb,luma));
           float screened=1.-smoothstep(.038,.265,sky);
           float low=1.-smoothstep(.284,4.27,barkPoint.w);
-          float facing=clamp(.84+.16*dot(normal,mat3(viewMatrix)[1]),.69,1.);
-          vec3 reflected=mix(vec3(.021,.023,.019),vec3(.046,.049,.032),low);
+          float horizon=dot(normal,mat3(viewMatrix)[1]);
+          float facing=clamp(.882+.447*horizon,.43,1.29);
+          vec3 reflected=mix(vec3(.029,.036,.042),vec3(.058,.069,.055),low);
           float day=smoothstep(-.061,.137,woodAxis.y)/max(1.12,dot(woodBounce,luma));
           scatter+=reflected*(facing*screened*day*(1.-smoothstep(8.,24.,rangeM)));
         }
+        // Above a canopy's dark floor the hemisphere is bright at
+        // the horizon. Separate inward and upward faces even in shade.
+        float openSky=clamp(.5+.5*dot(normal,mat3(viewMatrix)[1]),0.,1.);
+        float diffuseSky=smoothstep(-.09,.21,woodAxis.y)*fineWood;
         outgoingLight+=diffuseColor.rgb*scatter*woodBounce*shelter;
+        outgoingLight+=reflectedLight.indirectDiffuse*diffuseSky*
+          (mix(vec3(-.176,-.164,-.149),vec3(.223,.286,.354),openSky)-.347*pockets);
         #include <opaque_fragment>
       `)
       .replace('#include <normal_fragment_maps>',`
         if(projected){
-          vec2 nx=textureGrad(normalMap,grainPoint.zy,grainDx.zy,grainDy.zy).xy*2.-1.;
-          vec2 ny=textureGrad(normalMap,grainPoint.xz,grainDx.xz,grainDy.xz).xy*2.-1.;
-          vec2 nz=textureGrad(normalMap,grainPoint.xy,grainDx.xy,grainDy.xy).xy*2.-1.;
+          vec2 nx=textureGrad(normalMap,u,grainDx.zy,grainDy.zy).xy*2.-1.;
+          vec2 ny=textureGrad(normalMap,v,grainDx.xz,grainDy.xz).xy*2.-1.;
+          vec2 nz=textureGrad(normalMap,w,grainDx.xy,grainDy.xy).xy*2.-1.;
           vec3 detail=vec3(0.,nx.y,nx.x)*planeBlend.x+vec3(ny.x,0.,ny.y)*planeBlend.y+vec3(nz,0.)*planeBlend.z;
-          normal=normalize(normal+mat3(viewMatrix)*detail*(planeWood?.862:1.086));
+          // Detail is a height gradient in three projection planes.
+          // Project it into the surface tangent plane before shading.
+          detail=detail*(planeWood?.983:1.142)+fibreNormal*.552;
+          detail-=faceAxis*dot(detail,faceAxis);
+          normal=normalize(normal+mat3(viewMatrix)*detail);
         }else{
           vec3 mapN=textureGrad(normalMap,atlas,du,dv).xyz*2.-1.;
           mapN.xy*=normalScale*grainStrength;

@@ -2,6 +2,7 @@
 // shelter of each shoot. These small shared meshes resolve its final
 // growth in that local frame. Use the same joints and tips at every
 // detail level, thinning only the skin of each blade and petiole.
+import {ovalBlade} from './vegetation-blades.js'
 import {jitterSeed} from './world.js'
 import {Surface,vec,move,between,cross,axisFor,tint,limb,blade} from './vegetation-geometry.js'
 import {taper} from './vegetation-twiglets.js'
@@ -13,8 +14,6 @@ export function shootHabit(form){
 }
 
 const pi=Math.PI
-const oval=t=>Math.sin(pi*t)**.427*(.935+.146*t)
-const pointed=t=>Math.sin(pi*t)**.598*(1.091-.169*t)
 const oblong=t=>Math.sin(pi*t)**.232
 const lance=t=>Math.sin(pi*t)**.413*(1.192-.456*t)
 
@@ -53,9 +52,7 @@ function leafy(g,habit,compact,near,rnd,wood){
   const fig=habit==='fig'
   // Opposite, quarter-turned pairs on a pōhutukawa. Figs carry fewer,
   // broader blades alternating on longer stems, with a longer drip tip.
-  const shape=fig?pointed:oval
   const count=7
-  const segments=compact?3:near?9:4
   const path=wood.leader(count,false)
   for(let i=0;i<count;i++){
     const f=(i+1)/count,joint=path[i+1]
@@ -71,7 +68,7 @@ function leafy(g,habit,compact,near,rnd,wood){
     for(let k=0;k<=n;k++){
       const basal=k===n
       const node=fig?k:Math.floor(k/2)
-      const t=basal?0:fig?.286+.23*node:.389+.304*node
+      const t=basal?.11:fig?.286+.23*node:.389+.304*node
       const anchor=t<.5?between(joint,crook,t*2):between(crook,end,t*2-1)
       const azimuth=basal?1.66:fig?node*2.398:pi*(k%2+node*.5)
       const side=pair.clone().applyAxisAngle(branch,azimuth+rnd(-.133,.133))
@@ -79,15 +76,14 @@ function leafy(g,habit,compact,near,rnd,wood){
       const edge=axisFor(dir,rnd(-.991,1.178))
       const len=fig?rnd(.12,.182):rnd(.097,.147)
       const stem=fig?.281:.132
-      const root=compact?anchor:move(anchor,dir,len*stem)
+      const root=move(anchor,dir,len*stem)
       if(!compact)wood.twig(anchor,move(root,dir,.069*len),fig?.0037:.0026,null,true)
-      const span=len*(fig?rnd(.396,.566):rnd(.471,.591))*(fig&&compact?.935:1)
+      const span=len*(fig?rnd(.396,.566):rnd(.471,.591))
       const drift=vec(0,-len*(fig?rnd(.136,.43):rnd(.033,.207)),rnd(-.157,.171)*len)
       const fresh=f+.451*t+rnd(-.194,.188)>1.19
       const colour=fig?(fresh?0x7e8947:0x596f3d):(fresh?0x7d884d:0x5d6e42)
       const col=tint(colour,rnd(.781,1.184)*(.821+.164*f))
-      blade(g,root,dir.multiplyScalar(len*(compact?1+stem:1)),edge,span,
-        drift,col,segments,compact?0:fig?.178:.221,rnd(-.431,.418),shape)
+      ovalBlade(g,anchor,dir,edge,len,stem,span,drift,col,compact,near,rnd(-.431,.418),habit)
     }
   }
 }

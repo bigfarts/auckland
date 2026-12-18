@@ -11,7 +11,9 @@ const ALIGN=0x0cf5,ROW=0x0cf2,HEIGHT=0x806e,SKIP_X=0x0cf4,SKIP_Y=0x0cf3,SKIP_Z=0
 const FLIP=0x9240,PREMULTIPLY=0x9241
 const comparison=['never','less','equal','less-equal','greater','not-equal','greater-equal','always']
 const cubeFace=t=>t>=POS_X&&t<POS_X+6
-const target=t=>cubeFace(t)?TC:t
+// Each unit may bind all four target types at once. Use contiguous
+// slots instead of sparse properties indexed by the interface enums.
+const slot=t=>t===T2?0:t===TC?1:t===TA?2:3
 const dimension=t=>t===T3?'3d':t===TC?'cube':t===TA?'2d-array':'2d'
 const wrap=n=>n===0x812f?'clamp-to-edge':n===0x8370?'mirror-repeat':'repeat'
 const levels=(w,h,d=1)=>1+Math.floor(Math.log2(Math.max(w,h,d)))
@@ -93,14 +95,30 @@ function layeredMip(array,format){
     }`
 }
 
+// The citywide street overlay arrives as normalized RGBA4 words.
+// Convert once before mip generation. Transferring the original packed
+// page halves the upload and keeps the expansion off the walking thread.
+const unpackPage=`
+@group(0) @binding(0) var rows:texture_2d<u32>;
+@group(0) @binding(1) var page:texture_storage_2d<rgba8unorm,write>;
+@compute @workgroup_size(8,8)
+fn cs(@builtin(global_invocation_id) id:vec3u){
+  if(any(id.xy>=textureDimensions(page))){return;}
+  let p=vec2i(id.xy);
+  let word=textureLoad(rows,p,0).r;
+  let rgba=(vec4u(word)>>vec4u(12u,8u,4u,0u)) & vec4u(15u);
+  textureStore(page,p,vec4f(rgba)/15.);
+}
+`
+
 function blits(device){
   const programs=new Map()
   let sampler
   function program(kind,format){
     const key=kind+format
     if(programs.has(key))return programs.get(key)
-    const compute=kind==='array'||kind==='volume'
-    const code=compute?layeredMip(kind==='array',format):kind==='depth'?depthRead:downsample
+    const compute=kind==='array'||kind==='volume'||kind==='page'
+    const code=kind==='page'?unpackPage:compute?layeredMip(kind==='array',format):kind==='depth'?depthRead:downsample
     const label='Auckland '+kind+' '+format
     const module=device.createShaderModule({label,code})
     const pipeline=compute?
@@ -131,7 +149,7 @@ function blits(device){
     if(!sampler)sampler=device.createSampler({magFilter:'linear',minFilter:'linear'})
     const compute=r.compute&&!depth
     if(compute){
-      const view=mip=>r.texture.createView({dimension:r.viewDimension,baseMipLevel:mip,mipLevelCount:1})
+      const view=mip=>r.texture.createView({dimension:vol?'3d':'2d-array',baseMipLevel:mip,mipLevelCount:1})
       let prev=view(0)
       for(let i=1;i<r.mipLevelCount;i++){
         const next=view(i)
@@ -178,7 +196,33 @@ function blits(device){
     }
     if(!shared)device.queue.submit([encoder.finish()])
   }
-  return {run,clear:()=>programs.clear()}
+  let page,source
+  function unpack(r,data,row,usage){
+    const {width,height}=r
+    if(!page||page.width<width||page.height<height){
+      page?.destroy()
+      page=device.createTexture({label:'Auckland packed streets',size:[width,height,1],
+        format:'r16uint',dimension:'2d',mipLevelCount:1,usage:usage.COPY_DST|usage.TEXTURE_BINDING})
+      source=page.createView({dimension:'2d',baseMipLevel:0,mipLevelCount:1})
+    }
+    // The command is submitted before the next page can reuse the source.
+    device.queue.writeTexture({texture:page},data,{bytesPerRow:row},[width,height,1])
+    const p=program('page',r.format)
+    const dst=r.texture.createView({dimension:'2d',baseMipLevel:0,mipLevelCount:1})
+    const encoder=device.createCommandEncoder({label:'Auckland street overlay'})
+    const pass=encoder.beginComputePass()
+    pass.setPipeline(p)
+    pass.setBindGroup(0,bindings(p.getBindGroupLayout(0),[source,dst]))
+    pass.dispatchWorkgroups(Math.ceil(width/8),Math.ceil(height/8),1)
+    pass.end()
+    device.queue.submit([encoder.finish()])
+  }
+  function clear(){
+    page?.destroy()
+    page=source=null
+    programs.clear()
+  }
+  return {run,unpack,clear}
 }
 
 // The scene driver marks writes (including clears) to each attachment.
@@ -193,7 +237,7 @@ export function textures(gl,device,flush,fail,append){
     return {target:t,dimension:t===T3?'3d':'2d',viewDimension:dimension(t),
       params:{[MIN]:NML,[MAG]:LINEAR,[ALIGN]:4},bindings:[],busy:0,revision:0}
   }
-  function bound(t){return units[active]?.[target(t)]}
+  function bound(t){return units[active+slot(cubeFace(t)?TC:t)]}
   // A queued CPU upload must follow earlier reads in this command buffer.
   // Previous submissions are already ordered. An epoch avoids visiting
   // every texture just to clear a pending bit on each submit.
@@ -210,7 +254,7 @@ export function textures(gl,device,flush,fail,append){
       // Offline captures and calibration can render hundreds of frames
       // without presenting. Bound the number of auxiliary passes kept
       // alive in a single command buffer.
-      const passes=r.compute?1:r.layers*(r.mipLevelCount-(destination?0:1))
+      const passes=(r.compute?1:r.layers)*(r.mipLevelCount-(destination?0:1))
       if(mipPasses+passes>96)flush()
       ops.run(r,destination,append())
       mipPasses+=passes
@@ -238,8 +282,11 @@ export function textures(gl,device,flush,fail,append){
     const mipLevelCount=Math.min(Math.floor(count),levels(width,height,volume?layers:1))
     const depth=format.startsWith('depth')
     const block=compressed.get(internal)?.[1]
-    const compute=(volume||r.target===TA)&&mipLevelCount>1&&
-      (format==='rgba8unorm'||format==='rgba16float'||format==='rgba32float')
+    // Reduce ground masks and street-atlas pages with the same kernel
+    // as live cameras. Keep the render path for sRGB conversion.
+    const layered=volume||r.target===TA||!r.immutable
+    const compute=mipLevelCount>1&&(format==='rgba8unorm'||
+      (layered&&(format==='rgba16float'||format==='rgba32float')))
     let flags=usage.COPY_SRC|usage.COPY_DST|usage.TEXTURE_BINDING
     if(!volume&&!block)flags|=usage.RENDER_ATTACHMENT
     if(compute)flags|=usage.STORAGE_BINDING
@@ -256,7 +303,7 @@ export function textures(gl,device,flush,fail,append){
     }
     clear(r)
     Object.assign(r,{texture,format,width,height,layers,mipLevelCount,internal,block,depth,compute,
-      version:++serial,revision:1,dirty:true})
+      version:++serial,revision:keep?r.revision:1,dirty:true})
     return r
   }
 
@@ -292,7 +339,9 @@ export function textures(gl,device,flush,fail,append){
       const count=levels(r.width,r.height,r.dimension==='3d'?r.layers:1)
       if(count>1)allocate(r,r.format,r.width,r.height,r.layers,count,r.internal,true)
     }
-    if(r.mipLevelCount===1)return
+    // A new render target starts zero-filled at every level. There
+    // is nothing to downsample until the first upload, draw or clear.
+    if(r.mipLevelCount===1||(!r.immutable&&r.revision===1))return
     if(r.dimension==='3d'&&!r.compute)return fail('Unsupported volume mip format '+r.format)
     blit(r)
   }
@@ -311,9 +360,11 @@ export function textures(gl,device,flush,fail,append){
     if(key===BASE||key===MAX){r.view=null;if(r.mirror)r.mirror.view=null}
     r.bindings.length=0
   }
-  function samplerFor(r,shadow){
-    const p=r.params,mag=p[MAG]===LINEAR?'linear':'nearest'
-    const f=p[MIN],min=f===LINEAR||f===LMN||f===LML?'linear':'nearest'
+  // A plain depth sample needs a non-filtering sampler. Shadow maps
+  // retain their own comparison/filter settings on the same view.
+  function samplerFor(r,shadow,nearest){
+    const p=r.params,mag=!nearest&&p[MAG]===LINEAR?'linear':'nearest'
+    const f=nearest?NEAREST:p[MIN],min=f===LINEAR||f===LMN||f===LML?'linear':'nearest'
     const mip=f===NML||f===LML?'linear':'nearest'
     const max=f>=NMN?Math.min(32,Math.max(0,p[MAX_LOD]??32)):0
     const low=Math.min(max,Math.max(0,p[MIN_LOD]||0))
@@ -357,9 +408,9 @@ export function textures(gl,device,flush,fail,append){
   }
   function resolve(unit,spec){
     const kind=spec.kind
-    const t=kind==='sampler2D'?T2:kind.includes('Cube')?TC:kind.includes('Array')?TA:kind.includes('3D')?T3:T2
+    const t=kind==='sampler2D'||kind==='sampler2DShadow'?T2:kind.includes('Cube')?TC:kind.includes('Array')?TA:kind.includes('3D')?T3:T2
     const shadow=!!spec.comparison,depth=shadow||!!spec.depth
-    let r=units[unit]?.[t]
+    let r=units[unit*4+slot(t)]
     if(!r?.texture||(depth&&!r.depth)){
       const integer=kind.startsWith('u')?1:kind.startsWith('i')?2:0
       r=fallback(t,depth,integer)
@@ -377,7 +428,7 @@ export function textures(gl,device,flush,fail,append){
           mipLevelCount:last-base+1,aspect:src.depth?'depth-only':'all'})
         src.viewId=++serial
       }
-      const s=loadOnly?null:samplerFor(r,shadow)
+      const s=loadOnly?null:samplerFor(r,shadow,depth&&!shadow)
       q=r.bindings[index]={view:src.view,sampler:s?.sampler??null,key:src.viewId+'.'+(s?.id??0)}
     }
     return q
@@ -433,6 +484,11 @@ export function textures(gl,device,flush,fail,append){
     }
     const bpp=small?4:channels===3?bytes*4:stride
     const count=width*height*layers
+    if(type===PACK4444&&r.compute&&r.target===T2&&r.format==='rgba8unorm'&&!flip&&!alpha&&
+      !level&&!x&&!y&&width===r.width&&height===r.height&&count>=512*512){
+      ops.unpack(r,new Uint8Array(source.buffer,source.byteOffset+start,span),row,usage)
+      return
+    }
     if(small){
       // The aerial context atlas uses UNSIGNED_SHORT_4_4_4_4. Expand its
       // normalised channels once on upload. WebGPU has no RGBA4 format.
@@ -512,17 +568,16 @@ export function textures(gl,device,flush,fail,append){
     const r=records.get(handle)
     if(!r)return
     idle(r)
-    for(const unit of units)if(unit?.[r.target]===r)unit[r.target]=null
+    for(let i=slot(r.target);i<units.length;i+=4)if(units[i]===r)units[i]=null
     records.delete(handle)
     clear(r)
   }
   const hooks={
-    activeTexture(unit){active=unit-0x84c0},
+    activeTexture(unit){active=(unit-0x84c0)*4},
     bindTexture(t,handle){
       let r=handle==null?null:records.get(handle)
       if(!r&&handle!=null){r=record(t);records.set(handle,r)}
-      const unit=units[active]||(units[active]={})
-      unit[t]=r
+      units[active+slot(t)]=r
     },
     pixelStorei(key,value){pixel[key]=value},
     texParameteri:parameter,texParameterf:parameter,

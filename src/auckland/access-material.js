@@ -52,7 +52,16 @@ export const publicPathFinish=`
     float lime=flecks(xz*.114)+.438*flecks(xz*.792);
     float openStone=smoothstep(.43,1.12,.61*lime+.48*oldPour+.22*aged);
     float sheltered=smoothstep(.014,.501,stemShade);
-    float wash=clamp(.31*stain+.63*cut+.77*sheltered,0.,1.);
+    float wash=clamp(.34*stain+.63*cut+.77*sheltered,0.,1.);
+    // Recover a local grass edge from the lower mips of the actual
+    // footpath imprint. The dark band should end where an adjoining
+    // driveway, paved shoulder or concrete forecourt meets the path.
+    float border=0.;
+    if(sharp>.83&&focusPatch.z>0.&&poured>.001){
+      float level=log2(max(1.,float(textureSize(finePaint,0).x)*focusPatch.z*.419));
+      vec3 across=textureLod(finePaint,fineUV+.5,level).rgb;
+      border=(1.-smoothstep(.613,.974,across.g+across.r))*smoothstep(.83,.99,sharp);
+    }
     vec3 paste=path*vec3(.813,.877,.963);
     vec3 stone=stoneLayer(xz*.761,7.);
     // Older pours lose the pale cement paste. Their darker, rounded
@@ -66,7 +75,7 @@ export const publicPathFinish=`
     float mineral=smoothstep(.115,.324,aggregate.g);
     float broken=smoothstep(.068,.152,stone.r);
     float speckle=clamp(.611+1.61*mineral+.932*broken,.517,2.117);
-    paste*=.668+.329*aged+.791*stone.r;
+    paste*=.621+.394*aged+.847*stone.r;
     // Use the two measured stone scans at different scales. Separate
     // chips and pits before shading, then converge to the filtered mean.
     float inclusions=clamp(5.35*(aggregate.g-.201)+6.27*(stone.r-.065),-.744,1.77);
@@ -78,8 +87,18 @@ export const publicPathFinish=`
     paste*=mix(vec3(1.),vec3(.661,.712,.564),stain*.718);
     paste*=mix(1.,.568+.377*speckle,washed*reliefWeight);
     paste*=1.+change-.189*washed-.384*cut;
-    paste*=1.-.162*cut*(1.-mineral);
-    landSlope+=relief(xz*.83,4.)*(.215+.431*washed)*reliefWeight;
+    // Moisture and fines spread from open joints. Grey aggregate shows
+    // through worn cement in clumps, especially beside the verge. Tie the
+    // variation to the stone field so it stays in place as the camera moves.
+    float soaking=smoothstep(.512,1.289,.626*aged+.412*lime+.176*soil);
+    float edgePatina=border*(.31+.46*soaking+.312*mineral);
+    float dried=mix(.184,.442,soaking)*smoothstep(.714,1.043,soil);
+    float fissure=(1.-smoothstep(.024,.057,fracture.g))*reliefWeight*oldPour;
+    paste*=1.-.213*cut*(1.-mineral)-fissure*(.397+dried);
+    paste*=mix(vec3(1.),vec3(.528,.554,.418),edgePatina);
+    paste*=mix(vec3(1.071,1.059,1.021),vec3(.893,.874,.863),oldPour);
+    paste*=1.-.144*soaking*stain;
+    landSlope+=relief(xz*.83,4.)*(.224+.537*washed+.22*fissure)*reliefWeight;
     // The chamfer and broom finish disturb reflected light even when
     // the concrete is wet. Recover a metric gradient from the mask.
     vec2 edge=dFdx(tone)*vec2(sy.y,-sy.x)+dFdy(tone)*vec2(-sx.y,sx.x);

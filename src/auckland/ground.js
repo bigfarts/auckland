@@ -105,7 +105,21 @@ vec3 groundTexture(vec2 xz,vec3 tint){
       clean*=1.-smoothstep(.023,.067,spread);
       sealTone=mix(sealTone,mix(.568,.924,smoothstep(.088,.196,level)),clean);
     }
-    chipseal*=vec3(.749,.831,.927)*sealTone;
+    // Fresh binder stays dark in the protected strip beside the
+    // channel. Wheel-polished stone exposes paler facets in sunlight.
+    // The survey image is deliberately low-pass here: it affects age
+    // and the colour of the entire pour, never individual road users.
+    float bind=clamp((.961-ids.r)*4.83,0.,1.);
+    float shoulder=1.-smoothstep(.788,.936,ids.r);
+    float oldSeal=smoothstep(.571,.935,sealTone);
+    float sunBleach=.52*oldSeal+.48*sealAge;
+    float film=smoothstep(.107,.166,fracture.g+.035*roadPits);
+    float dampSilt=shoulder*(.147+.211*film+.284*roadPits);
+    vec3 freshSeal=mix(vec3(.676,.782,.896),vec3(.837,.901,.964),sunBleach);
+    chipseal*=freshSeal*sealTone;
+    chipseal*=mix(vec3(1.),vec3(.738,.642,.511),dampSilt);
+    chipseal*=1.-(.059+.196*film)*bind;
+    landRoughness=clamp(landRoughness-.051*bind-.063*(1.-sunBleach)+.118*dampSilt,.631,.987);
     float busZone=smoothstep(.12,.91,ids.g-ids.b-(1.-ids.r));
     float close=1.-smoothstep(.032,.181,length(fwidth(xz)));
     if(stroke>.001||busZone>.001){

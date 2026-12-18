@@ -50,6 +50,7 @@ import {Freeways} from './freeways.js'
 import {Bridges} from './bridges.js'
 import {Region,clamp} from './world.js'
 import {toVilla,toRegion,home} from './archive.js'
+import {nearDetail} from './stream-distance.js'
 import {treeMeshes} from './vegetation-lod.js'
 import {bindBeds} from './vegetation-mulch.js'
 import {landMesh,detailSurface} from './ground.js'
@@ -317,7 +318,7 @@ export class Stream{
           const d=Math.hypot(dx-a*ax,dz-a*az)
           const key=task+i+'_'+j
           const previous=this.groups.get(key)
-          const close=!over&&d<(size===120?103:61)+(previous?.level===0?16:0)
+          const close=!over&&nearDetail(size,this.quality,dx,dz,ax,az,d,previous?.level===0)
           const medium=d<(size===120?220:135)+(previous?.level<=1?12:0)
           const level=close?0:medium?1:2
           const item={task,size,x:i*size,z:j*size,level,key,d:d*.83+now*.17,id:++this.id,quality:this.quality}

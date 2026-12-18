@@ -37,6 +37,24 @@ function repair(g,a,t,across,seed){
   g.restore()
 }
 
+// Keep every sample relative to the source segment, independent of
+// which ground tile or rolling high-resolution mask is being painted.
+function joint(s,a){
+  const random=n=>noise(s.x,s.z,(a.id%997)+n)
+  if(a.w<5.4||random(543)>.463)return
+  const inset=1.415+random(38)*.71
+  const length=s.len-2*inset
+  const offset=(random(244)-.5)*Math.min(a.w-2.34,4.13)
+  const steps=Math.ceil(length/.718)
+  const points=[]
+  for(let i=0;i<=steps;i++){
+    const u=inset+length*i/steps
+    const across=offset+.049*(random(573+i)-.5)+.072*Math.sin(u*.243)
+    points.push(s.x+s.tx*u+s.tz*across,s.z+s.tz*u-s.tx*across)
+  }
+  return {points,width:.014+.029*random(359),weight:.287+.37*random(641)}
+}
+
 function wheelOffsets(item){
   const {count,median,pitch,single}=lanesAcross(item.w,item.lanes,item.flags,item.name,item.id)
   const offsets=[]
@@ -115,10 +133,13 @@ export function weatherLayer(b,items,kerbs){
       ax=bx;az=bz
     }
   }
-  layer(g,1.421,.141)
-  layer(g,.931,.247)
-  layer(g,.621,.387)
-  const repairs=[]
+  // The concrete water table covers the first 30 cm of seal. Leave
+  // room for the tar overband and a silt fan on the asphalt beyond it.
+  layer(g,1.857,.116)
+  layer(g,1.261,.184)
+  layer(g,.909,.318)
+  layer(g,.713,.586)
+  const repairs=[],joints=[]
   const radius=b.size*.5+6.3
   g.beginPath()
   for(const a of items){
@@ -140,8 +161,12 @@ export function weatherLayer(b,items,kerbs){
     }
     if(a.flags&64)continue
     for(const s of p){
-      if(!(s.len>12.7))continue
-      const gap=67.77+noise(a.id,0,172)*58.92
+      if(!(s.len>8.4)||outside(s.x,s.z,s.x+s.tx*s.len,s.z+s.tz*s.len,a.w*.5+4.3))continue
+      // Older seal is often laid in parallel passes. The faint cold
+      // joint does not run through every intersection or bend.
+      const seam=joint(s,a)
+      if(seam)joints.push(seam)
+      const gap=45.36+noise(a.id,0,172)*78.92
       for(let d=5+noise(s.x,s.z,763)*gap;d<s.len-4;d+=gap){
         const x=s.x+s.tx*d,z=s.z+s.tz*d
         if(Math.abs(x-b.cx)>radius+a.w*.5||Math.abs(z-b.cz)>radius+a.w*.5)continue
@@ -153,14 +178,21 @@ export function weatherLayer(b,items,kerbs){
   }
   // Successive feathered bands centred on the two wheel tracks. Avoid
   // dark, continuous stripes or multiplying the wear at every junction.
-  layer(g,1.138,.081)
-  layer(g,.713,.111)
-  layer(g,.386,.134)
+  layer(g,1.217,.093)
+  layer(g,.786,.126)
+  layer(g,.393,.166)
   return target=>{
     target.drawImage(layerMap,ox,oz,span,span)
-    if(!repairs.length)return
+    if(!repairs.length&&!joints.length)return
     target.save()
     target.strokeStyle=target.fillStyle='#ac0000'
+    for(const {points,width,weight} of joints){
+      target.beginPath()
+      target.moveTo(points[0],points[1])
+      for(let i=2;i<points.length;i+=2)target.lineTo(points[i],points[i+1])
+      layer(target,width*3.6,weight*.19)
+      layer(target,width,weight)
+    }
     for(const patch of repairs)repair(target,...patch)
     target.restore()
   }

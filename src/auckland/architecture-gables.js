@@ -194,7 +194,7 @@ export function rafters(b,e,p,skin,low,head,over,street){
   }
 }
 
-export function barge(b,e,skin,low,p,head){
+export function barge(b,e,skin,low,p,head,secondary=false){
   if(b.level===2||e.w<3.69||p.shed||!skin.style)return
   const h=x=>skin(e.cx+e.nz*x,e.cz-e.nx*x)-low
   // Include each change of roof facet, rather than snapping the finial
@@ -209,6 +209,13 @@ export function barge(b,e,skin,low,p,head){
   const span=Math.min(e.w*.5-Math.abs(X),3.17)
   const gap=peak-head
   if(span<1.306||gap<.612||peak-Math.max(h(X+span),h(X-span))<.492)return
+  if(secondary){
+    // Plain ventilator beneath a side ridge, without a front finial.
+    const y=peak-Math.min(gap*.553,1.125)
+    if(gap>1.086&&Math.min(h(X-.441),h(X+.441))>y+.381)
+      vent(b,p,X,y,gap>1.7?.674:.493,.331)
+    return
+  }
   if(p.craft||p.cottage){
     craftsman(b,p,h,X,peak,span,head,e.w)
     return

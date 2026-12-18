@@ -6,6 +6,34 @@ import {serviceRailAt} from './terrain-service-ridges.js'
 import {aoteaParcel} from './terrain-parking.js'
 import {druryParcel} from './station-drury-site.js'
 import coats from './streetscape-lot-caps.js'
+import profiles from './streetscape-profile-data.js'
+
+// Positive deltas select particular ten-byte survey chords. Check their
+// endpoints and flags as a group, before attaching any of the observations.
+// The optional high bytes delimit a clear opening in eighths of a metre.
+function frontageProfiles(s){
+  const packed=profiles[s.i+'_'+s.j]
+  if(!packed)return
+  const raw=atob(packed),out=new Map(),data=s.parcels
+  const expected=raw.charCodeAt(0)|raw.charCodeAt(1)<<8|raw.charCodeAt(2)<<16|raw.charCodeAt(3)<<24
+  let cursor=4,k=-10,stamp=2166136261
+  while(cursor<raw.length){
+    let delta=0,n=0,value
+    do{
+      value=raw.charCodeAt(cursor++)
+      if(!Number.isFinite(value)||n>21)return
+      delta|=(value&127)<<n
+      n+=7
+    }while(value&128)
+    k+=(delta>>>1)*10
+    if(delta<2||k+10>data.length||data[k+8]!==1||data[k+9]!==0)return
+    for(let i=k;i<k+10;i++)stamp=Math.imul(stamp^data[i],16777619)
+    let hint=raw.charCodeAt(cursor++)
+    if(delta&1)hint|=raw.charCodeAt(cursor++)<<8|raw.charCodeAt(cursor++)<<16
+    out.set(k,hint)
+  }
+  if(cursor===raw.length&&stamp===expected)return out
+}
 
 // Strong pale ridges verified on both sides of the parcel guide.
 // Keep their 4 cm height code separate from the main screen flag so
@@ -29,7 +57,7 @@ function bins(s){
   if(index.has(s))return index.get(s)
   const bytes=s.parcels
   const records=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
-  const caps=paleCaps(s,records)
+  const caps=paleCaps(s,records),hints=frontageProfiles(s)
   const cells=new Map()
   for(let i=0;i+9<bytes.length;i+=10){
     const ax=s.x+records.getInt16(i,true)*.05,az=s.z+records.getInt16(i+2,true)*.05
@@ -51,6 +79,7 @@ function bins(s){
     const p={x,z,ax,az,bx,bz,k,height,join,length,tx:dx/length,tz:dz/length,
       depth:k>=16?(k-16)*.1:0}
     if(k===1&&caps?.has(i))p.coping=caps.get(i)
+    else if(k===1&&hints?.has(i))p.frontHint=hints.get(i)
     cells.get(id)[k===1?0:k>=16?2:1].push(p)
   }
   index.set(s,cells)

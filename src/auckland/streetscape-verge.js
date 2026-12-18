@@ -2,7 +2,10 @@
 import {streetFootway,walkingOffset} from './streetscape-walkway.js'
 import {walkSection,surveyedPortion} from './streetscape-sections.js'
 import {returnPaths} from './streetscape-turns.js'
-import centres from './streetscape-berm-offsets.js'
+import commercial from './streetscape-berm-offsets.js'
+import kerbWalks from './streetscape-kerb-walks.js'
+
+const centres=new Map([...commercial,...kerbWalks])
 export const sidePath=r=>(r.k===12||r.k===11||r.k===13)&&!(r.flags&6)
 export const vehicleAccess=r=>(r.k===21||r.k===9&&(!r.name||r.flags&8))&&!(r.flags&6)
 export const usableRoad=r=>r.k>=3&&r.k<=8&&!(r.flags&6)

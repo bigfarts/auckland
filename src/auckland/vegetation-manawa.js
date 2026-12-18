@@ -7,11 +7,43 @@ import {Surface,vec,move,polar,axisFor,between,up,limb,blade,spray,tint} from '.
 
 const turn=2.39996323
 
+// The outer sprays on a salt-flat crown are fixed to the terminal
+// internodes. Group those internodes by bearing and give each group a
+// tapering leader, staggered along the live stem. Adjacent fans can
+// share a lower arm without making a wheel of branches at its tip.
+function arms(g,stem,boughs,tree,phase){
+  const k=tree?5:3,groups=Array.from({length:k},()=>[])
+  const fork=stem.points.at(-1),tone=tint(0xb6ab93),r=tree?.11:.071
+  for(const p of boughs){
+    const a=Math.atan2(p.mid.z-fork.z,p.mid.x-fork.x)
+    groups[(Math.round((a-phase)*k/(2*Math.PI))+2*k)%k].push(p)
+  }
+  const rows=groups.filter(row=>row.length)
+  rows.sort((a,b)=>Math.max(...b.map(m=>m.mid.y))-Math.max(...a.map(m=>m.mid.y)))
+  for(let j=0;j<rows.length;j++){
+    const row=rows[j].sort((a,b)=>b.mid.y-a.mid.y)
+    const {elbow,mid,end,a}=row[0],start=stem.points.at(-1-j)
+    const head=between(start,mid,.583).lerp(elbow,.244)
+    const bearing=Math.atan2(mid.z-fork.z,mid.x-fork.x)
+    head.add(polar(bearing,tree?.256:.134))
+    const leader=limb(g,[start,head,mid,end],[r*1.28,r,r*.573,.017],
+      6,tone,{steps:2,phase:a,wood:true,stem})
+    for(let i=1;i<row.length;i++){
+      const m=row[i]
+      const height=.416+3.414*(1-i/row.length),h=Math.floor(height)
+      const origin=between(leader[h],leader[h+1],height-h)
+      const radius=r*(.646+.138*Math.cos(3.34*m.a))
+      limb(g,[origin,m.mid,m.end],[radius,radius*.719,.017],
+        5,tone,{steps:2,phase:m.a,wood:true})
+    }
+  }
+}
+
 export function manawa(form,level,cache){
   const tree=form==='manawaTree'
   const random=jitterSeed(tree?19375:74657)
   const stems=new Surface(),leaves=new Surface(),shoots=[],roots=[]
-  const forks=[]
+  const forks=[],axes=[],crowns=[]
   const count=tree?1:3
   for(let i=0;i<count;i++){
     const a=i*turn
@@ -20,8 +52,10 @@ export function manawa(form,level,cache){
     const elbow=polar(a+.29,tree?.221:.963,tree?1.947:1.286)
     const fork=polar(a-.093,tree?.411:1.421,tree?3.132:1.938)
     if(level===0||level===1&&tree){
-      limb(stems,[p,base,elbow,fork],tree?[.337,.306,.221,.14]:[.142,.139,.085,.068],
+      const first=stems.count
+      const points=limb(stems,[p,base,elbow,fork],tree?[.337,.306,.221,.14]:[.142,.139,.085,.068],
         level?5:10,tint(0xb3ae95),{root:true,phase:a,steps:level?1:3})
+      axes.push({points,first,sides:10});crowns.push([])
     }
     forks.push(fork)
   }
@@ -32,10 +66,7 @@ export function manawa(form,level,cache){
     const root=forks[i%count]
     const elbow=between(root,end,.493).add(polar(a+1.49,random(-.632,.521),random(-.671,.391)))
     const mid=between(elbow,end,.517).add(polar(a+1.732,random(-.328,.238),-.174))
-    if(!level){
-      const r=tree?.116:.081
-      limb(stems,[root,elbow,mid,end],[r,r*.742,r*.421,.017],5,tint(0xb6ab93),{steps:2,phase:a})
-    }
+    if(!level)crowns[i%count].push({elbow,mid,end,a})
     const exposed=random(.738,1.196)*(.97-.157*f)
     for(let j=0;j<7;j++){
       const s=between(mid,end,j===0?1:random(.014,.933))
@@ -56,6 +87,7 @@ export function manawa(form,level,cache){
       }
     }
   }
+  if(!level)for(let i=0;i<count;i++)arms(stems,axes[i],crowns[i],tree,i*turn)
   const foliage=leaves.geometry(),parts=[]
   if(!level){
     foliage.setAttribute('shootRoot',new T.Float32BufferAttribute(roots,3))

@@ -106,7 +106,7 @@ export function weatherSkin(b,p,l,r,bottom,high,colour,cuts,relief){
   }
 }
 
-export function cutWall(b,e,p,l,r,bottom,high,street,accent,cuts){
+export function cutWall(b,e,p,l,r,bottom,high,street,accent,cuts,folded=false){
   const h=high-bottom
   const id=accent?'batten':p.material,col=accent?p.accent:p.body
   cuts.sort((a,b)=>a.l-b.l)
@@ -127,7 +127,8 @@ export function cutWall(b,e,p,l,r,bottom,high,street,accent,cuts){
   const origin=e.x*e.nz-e.z*e.nx
   const offset=origin-12*Math.floor(origin/12)
   const row=[bottom,high]
-  if(h>1.54)row.splice(1,0,bottom+.473,high-.492)
+  // Aperture heads and sills already subdivide a folded street wall.
+  if(h>1.54&&!folded)row.splice(1,0,bottom+.473,high-.492)
   for(let j=1;j<row.length;j++){
     sections(l,r,row[j-1],row[j],cuts,(x,u,a,c)=>{
       const s=(x-l+offset)/tile,d=(u-l+offset)/tile
@@ -188,13 +189,19 @@ export function lining(b,l,r,a,c,back,front,col,id='paint',top=col,p=null,openBa
 
 // A shallow extrusion with only the visible lip, soffit and end caps.
 // Faces against a wall or another trim never consume triangles.
-export function bead(b,l,r,a,c,z,d,col,bottom=.69){
+// Omit just the concealed ends of a rail captured between jambs or
+// a stile captured between rails. Keep exposed caps on free trim.
+export function bead(b,l,r,a,c,z,d,col,bottom=.69,run=null){
   if(r<=l||c<=a)return
   const p=[l,a,d],q=[r,a,d],s=[r,c,d],t=[l,c,d]
   b.face('paint',col,p,q,s,t,null,[bottom,bottom,.973,.973])
   if(d<=z+.002)return
-  b.face('paint',col,t,s,[r,c,z],[l,c,z],null,[1,1,.824,.824])
-  b.face('paint',col,[l,a,z],[r,a,z],q,p,null,[.461,.461,.599,.599])
-  b.face('paint',col,[l,a,z],p,t,[l,c,z],null,[.437,.771,.882,.547])
-  b.face('paint',col,q,[r,a,z],[r,c,z],s,null,[.771,.437,.547,.882])
+  if(run!=='stile'){
+    b.face('paint',col,t,s,[r,c,z],[l,c,z],null,[1,1,.824,.824])
+    b.face('paint',col,[l,a,z],[r,a,z],q,p,null,[.461,.461,.599,.599])
+  }
+  if(run!=='rail'){
+    b.face('paint',col,[l,a,z],p,t,[l,c,z],null,[.437,.771,.882,.547])
+    b.face('paint',col,q,[r,a,z],[r,c,z],s,null,[.771,.437,.547,.882])
+  }
 }

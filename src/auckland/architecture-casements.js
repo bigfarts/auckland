@@ -248,21 +248,21 @@ function framedLight(b,p,win,z){
     }
     else{
       front(b,u-s-.008,u+s+.008,a,c,z+.009,wood?putty:seal)
-      bead(b,u-s,u+s,a,c,z+.011,z+.038,frame)
+      bead(b,u-s,u+s,Y(0),Y(1),z+.011,z+.038,frame,.69,'stile')
     }
   }
   if(!compact)for(const t of [0,1]){
     const v=Y(t)
-    bead(b,l,r,v-s,v+s,z+.009,z+.051,frame)
+    bead(b,l,r,v-s,v+s,z+.009,z+.051,frame,.69,'rail')
   }
   if(meeting){
     // On a ranch picture-window the upper lights pivot independently
     // at both ends. Leave the large fixed pane in the centre unbroken.
     const spans=picture?[[l,X(parts[1])],[X(parts[2]),r]]:[[l,r]]
     for(const [left,right] of spans){
-      front(b,left,right,rail-s-.008,rail+s+.008,z+.013,wood?putty:seal)
+      if(!b.level)front(b,left,right,rail-s-.008,rail+s+.008,z+.013,wood?putty:seal)
       if(compact)front(b,left,right,rail-s,rail+s,z+.044,frame,[.748,.748,.976,.976])
-      else bead(b,left,right,rail-s,rail+s,z+.012,z+.057,frame)
+      else bead(b,left,right,rail-s,rail+s,z+.012,z+.057,frame,.69,'rail')
     }
     if(colonial&&h>.831){
       const m=.013
@@ -303,12 +303,41 @@ function framedLight(b,p,win,z){
   }
 }
 
+// At street-block distance the mitred reveal can meet the glass in a
+// single fold. Keep the same recess depth, dry frame and interior UVs as
+// the walk-up model. There is no painted wall behind the opening.
+function foldedLight(b,p,win,z,old){
+  const {x,y,w,h,l,r,a,c}=win
+  const left=x-w*.5,right=x+w*.5,base=y-h*.5,head=y+h*.5
+  const A=[l,a,0],B=[r,a,0],C=[r,c,0],D=[l,c,0]
+  const E=[left,base,z],F=[right,base,z],G=[right,head,z],H=[left,head,z]
+  const frame=old?p.trim:p.frame
+  b.face('paint',frame,A,E,H,D,null,[.812,.427,.328,.711])
+  b.face('paint',frame,F,B,C,G,null,[.427,.812,.711,.328])
+  b.face('paint',frame,H,G,C,D,null,[.31,.31,.58,.58])
+  b.face('paint',frame,A,B,F,E,null,[.963,.963,.559,.559])
+  const d=old?.167:p.brick?.113:.128
+  const U=[l-.062,a-.017,d],V=[r+.062,a-.017,d]
+  const sill=p.brick?shade(p.body,.84):old||p.material==='siding'?p.trim:frame
+  b.face('paint',sill,A,U,V,B,null,[.746,.988,.988,.746])
+  b.face('paint',sill,[l-.062,a-.082,0],[r+.062,a-.082,0],V,U,null,[.39,.39,.914,.914])
+  if(old||p.material==='siding'){
+    for(const t of [l,r]){
+      const u=t===l?t-.089:t+.089
+      front(b,Math.min(u,t),Math.max(u,t),a,c+.072,.003,frame,[.811,.811,.942,.942])
+    }
+    front(b,l-.116,r+.116,c,c+.074,.008,frame,[.613,.613,.959,.959])
+  }
+  framedLight(b,p,win,z)
+}
+
 export function recessedWindow(b,p,win){
   const {x,y,w,h,l,r,a,c}=win
   const classic=p.period==='villa'||p.cottage
   const old=classic||p.bungalow
   const tint=old?p.trim:p.brick?p.body:p.frame
   const z=classic?-.167:p.brick?-.149:p.modern?-.118:-.083
+  if(b.level&&win.compact)return foldedLight(b,p,win,z,old)
   if(win.compact)return sideLight(b,p,win,z,old)
   const face=old?.073:p.brick?.004:.028
   lining(b,l,r,a,c,z-.049,face,tint,p.brick?'homeBrick':'paint',p.trim,p)

@@ -18,19 +18,22 @@ node "$tools/variants.mjs" --out "$work/materials"
 node "$tools/scenes.mjs" --expand "$work/scene"
 python3 -B "$tools/build.py" --captures "$work/materials" "$work/scene" --out "$work/wgsl" --validator "$AKL_WGSL_CHECKER"
 node "$tools/check.mjs" "$work/wgsl" "$work/materials" "$work/scene"
-node scripts/auckland/webgpu-pack.mjs "$work/wgsl"
-node "$tools/scenes.mjs" --verify "$work/materials"
+node scripts/auckland/webgpu-pack.mjs "$work/wgsl" "$work/publish"
+node "$tools/variants.mjs" --verify --compiled "$work/wgsl" --library "$work/publish/programs.bin"
+cp "$work/publish/programs.bin" public/assets/webgpu/programs.bin
 node test/webgpu-scene.mjs
 node test/webgpu-variants.mjs
 ```
 
-The material sweep builds source pairs for the ordinary and instanced
-materials on every quality level. `scenes.gz` holds the remaining source
-pairs, including camera and image processing passes. It is used offline
-only. The renderer always looks up both stages by exact source identity.
-The checks compare the complete key set against the packed table.
+Run `node scripts/auckland/wgsl/variants.mjs --verify` for a fast check of
+the current source and published keys. The full check above also compares
+the generated WGSL and reflection metadata after depth sampling has been
+adapted for publication. Ordinary materials, instancing, weather, terrain,
+camera and photographic passes all come from the current source. The small
+`scenes.gz` archive preserves two historical pool variants. See
+[VARIANTS.md](VARIANTS.md) for coverage and extension details.
 
-To record a new view or postprocessing variant, open a development build
+To record a new layout missing from the sweep, open a development build
 with `?debug&gpuDebug&recordShaders`. Each linked program stores its
 source pair and whether it already exists in `view.gpu.record`, keyed by
 its source hashes. A diagnostic run can report missing shaders and skip
@@ -67,7 +70,7 @@ Each result consists of `ID.vert.wgsl`, `ID.frag.wgsl` and `ID.json`. After vali
 - The lookup key uses independent FNV-1a hashes of the vertex and fragment source strings. Each hash iterates JavaScript UTF-16 code units. The lower-case hexadecimal hashes are each eight characters and joined with a hyphen. The Node audit reproduces that browser calculation directly from all captures and checks coverage.
 - The vertex wrapper converts GL clip depth to WebGPU's range and negates clip Y. This keeps offscreen texture rows, fragment coordinates and derivative orientation consistent with the captured GL programs. Reverse the winding convention for culling and front-facing tests. Flip the image once for final presentation.
 - Group 0 contains the active uniform buffers at bindings 0 for vertices and 1 for fragments. A missing block is `null`. Use WGSL `byteLength` and each field's byte `offset`, `count`, `arrayStride` and `matrixStride`. Array field names include `[0]`. Matrices are column-major. Boolean storage uses a 32-bit integer. The Rust check independently reconstructs offsets and array strides from the exact WGSL bytes.
-- Group 1 assigns even texture bindings and odd sampler bindings within ranges 0–31 for vertices and 32–63 for fragments. A texture used only for texel loads or dimensions may have `sampler: null`. The `kind` is the original GLSL sampler type. A `depth` texture needs a depth view. A comparison sampler requires a comparison binding, with mip zero for the scene's shadow maps. A regular `sampler2D` reading a GL depth image needs the renderer's float mirror when its WGSL type is `texture_2d<f32>`.
+- Group 1 assigns even texture bindings and odd sampler bindings within ranges 0–31 for vertices and 32–63 for fragments. A texture used only for texel loads or dimensions may have `sampler: null`. The `kind` is the original GLSL sampler type. A `depth` texture needs a depth view. A comparison sampler requires a comparison binding, with mip zero for the scene's shadow maps. For direct depth reads, `webgpu-depth.mjs` adapts the sampled texture type and scalar lookup before packing. Its list covers the viewer's camera, rain, reflections and lamp depth maps. Update that list when introducing a direct depth sampler. The verifier applies the same transformation to a fresh translation.
 - Attributes map GL names to WGSL locations. For matrix attributes bind `count` consecutive column locations. Multi-column varyings are similarly split and reconstructed with their interpolation mode preserved.
 - Each fragment module always includes a derivative-uniformity diagnostic directive. The scene samples textures inside varying control flow. Suppressing the diagnostic allows these branches but does not guarantee defined derivatives along every edge. The pinned CLI validates the module body and the optional newer checker validates the entire module including this directive.
 

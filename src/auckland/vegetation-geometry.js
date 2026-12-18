@@ -116,46 +116,170 @@ export class DenseLeaves extends FoliageSurface{
   }
 }
 
+// Round off the end with a bark-covered shoulder. Thin shoots use a
+// single centre. Torn stubs retain their separate exposed end grain.
+function seal(surface,p,tangent,first,sides,r,colour,phase,repeats,v,top){
+  const axis=tangent.clone().multiplyScalar(top?1:-1)
+  let rim=first
+  if(top&&sides>=7&&r>.036){
+    rim=surface.count
+    const centre=move(p,axis,r*.398)
+    for(let j=0;j<=sides;j++){
+      const d=vec().fromArray(surface.p,3*(first+j)).sub(p)
+      const q=move(centre,d,.711)
+      const normal=d.normalize().multiplyScalar(.624).addScaledVector(axis,.7815).normalize()
+      surface.vertex(q,normal,colour,phase+j*repeats/sides,v+r*.209,.919)
+      if(j)surface.quad(first+j-1,rim+j-1)
+    }
+  }
+  const tip=surface.vertex(move(p,axis,r*(top?.571:.357)),axis,colour,phase+.5*repeats,v,top?.854:.681)
+  for(let j=rim;j<rim+sides;j++)surface.i.push(tip,top?j:j+1,top?j+1:j)
+}
+
+function girthSlopes(path,widths){
+  // A monotone cubic interpolant eases changes in taper at bark rings.
+  const s=[]
+  let d
+  for(let k=1;k<path.length;k++){
+    const q=(widths[k]-widths[k-1])/Math.max(.001,path[k].distanceTo(path[k-1]))
+    s.push(k===1?q:d*q<=0?0:2*d*q/(d+q))
+    d=q
+  }
+  s.push(d)
+  return s
+}
+
+// Sample the surface actually built for the upright leader, including
+// its changing girth and bark grooves. Ease the first visible segment of
+// each whorl into that surface instead of leaving a hard circular seam.
+function collarAt(g,stem,idx,point,normal,radius){
+  const {points,first,sides}=stem
+  if(point.y<0||point.y>=points.at(-1).y)return
+  let lo=0,hi=points.length-1
+  while(hi-lo>1){
+    const mid=(lo+hi)>>1
+    if(points[mid].y>point.y)hi=mid
+    else lo=mid
+  }
+  const a=points[lo],b=points[hi],t=(point.y-a.y)/Math.max(.001,b.y-a.y)
+  const x=mix(a.x,b.x,t),z=mix(a.z,b.z,t),dx=point.x-x,dz=point.z-z
+  const q=Math.hypot(dx,dz)
+  if(q>.6||q<.001)return
+  const u=sides*(Math.atan2(dx,dz)/tau+1),j=Math.floor(u),k=u-j
+  const row=(sides+1)*3
+  const col=(first+j%sides)*3+row*lo
+  const sample=(array,i)=>mix(mix(array[col+i],array[col+i+3],k),
+    mix(array[col+row+i],array[col+row+i+3],k),t)
+  const distance=q-Math.hypot(sample(g.p,0)-x,sample(g.p,2)-z)
+  const span=radius*1.271+.025
+  if(distance>=span||distance< -span)return
+  const f=clamp(.834-Math.abs(distance)/span*.834,0,1)
+  const w=f*f*(3-2*f),p=3*idx
+  const blend=vec(sample(g.n,0),sample(g.n,1),sample(g.n,2)).normalize()
+  const dot=blend.dot(normal)
+  if(dot<-.94)return
+  const roll=radius*.121*w*(1-.337*normal.y)
+  const n=blend.lerp(normal,1-Math.min(w,.677/(1.001-dot))).normalize()
+  g.p[p]+=normal.x*roll;g.p[p+1]+=normal.y*roll;g.p[p+2]+=normal.z*roll
+  g.n[p]=Math.round(n.x*127);g.n[p+1]=Math.round(n.y*127);g.n[p+2]=Math.round(n.z*127)
+  for(let i=0;i<3;i++)g.c[p+i]=Math.round(mix(g.c[p+i],sample(g.c,i),w))
+}
+
+
 // A continuous ring frame follows the bend of each tapered branch. The
 // bark runs along the sapwood, including the swelling at fork junctions.
 // Sides=3 also works for thin untextured shoots in close leaf clusters.
-export function limb(surface,path,radii,sides,colour,{phase=0,root=false,steps=1,rings=0,shade=.97,closed=false}={}){
+export function limb(surface,path,radii,sides,colour,{phase=0,root=false,steps=1,rings=0,shade=.97,closed=false,wood=false,stem=null}={}){
   const n=path.length-1,curve=steps>1?new T.CatmullRomCurve3(path):null
   const points=curve?curve.getPoints(n*steps):path
+  // Only the walking meshes use the richer sweep. Keep the original
+  // path and exact branch sockets for the adjacent leaf and bud meshes.
+  const shaped=wood||(root&&sides>=10&&(steps>1||sides>=13))
+  const bevel=closed&&sides>=9&&steps>=3
+  const slopeAt=shaped?girthSlopes(path,radii):null
+  const collar=shaped&&!root&&steps>=2
+  const socket=collar?Math.max(radii[0],points[0].distanceTo(points[1])*.674):1
   // A continuous circumference avoids a vertical seam on the leader.
   const span=tau*radii[0]/(rings?.96:1.68)
   const repeats=rings||root&&radii[0]>.192?Math.max(1,Math.round(span)):Math.max(.092,span)
-  let right=vec(0,0,1),len=0,previous=0
+  let right=vec(0,0,1),len=0,previous=0,along
   for(let i=0;i<points.length;i++){
     const p=points[i],l=Math.max(i-1,0),h=Math.min(i+1,points.length-1)
     const tangent=points[h].clone().sub(points[l]).normalize()
     if(i)len+=p.distanceTo(points[i-1])
+    // Parallel transport gives the shortest rotation between successive
+    // tangents. It keeps the bark in register at a sharp change in slope.
+    if(shaped&&i){
+      const turn=1+tangent.dot(along)
+      if(turn>.001){
+        const step=-right.dot(tangent)/turn
+        right.addScaledVector(tangent,step).addScaledVector(along,step)
+      }
+    }
+    along=tangent
     if(Math.abs(right.dot(tangent))>.985)right=Math.abs(tangent.y)<.91?up:east
     const back=cross(tangent,right)
     right=cross(back,tangent)
     const k=Math.min(n-1,Math.floor(i/steps)),t=i/steps-k
-    const r=mix(radii[k],radii[k+1],t)
-    const taper=clamp((radii[k]-radii[k+1])/Math.max(.001,path[k].distanceTo(path[k+1])),-.63,.61)
+    const delta=Math.max(.001,path[k].distanceTo(path[k+1]))
+    let r=mix(radii[k],radii[k+1],t)
+    let taper=(radii[k]-radii[k+1])/delta
+    const end=i===points.length-1
+    const cap=(shaped||bevel)&&end&&(!root||path[0].y<0)
+    const age=collar?len/socket:0
+    const roll=collar&&age<4?Math.exp(-.816*(age-1.349)**2):0
+    if(shaped){
+      const a=slopeAt[k]+taper,b=-slopeAt[k+1]-taper,m=mix(a,b,t)
+      r+=delta*t*(1-t)*m
+      taper-=(1-2*t)*m+t*(1-t)*(b-a)
+      if(roll>0){
+        taper+=.249*roll*(age-1.349)*radii[0]/socket
+        r*=1+.153*roll
+      }
+      if(cap)taper+=.393
+    }
+    taper=clamp(taper,-.63,.61)
+    // A conifer's final extension reaches a single bud. Close a very
+    // thin tip directly, avoiding a second ring hidden under needles.
+    if(cap&&!closed&&!root&&radii[n]<.009){
+      const tip=surface.vertex(p,tangent,colour,phase+.5*repeats,len*.526+phase*.35,.821)
+      for(let j=previous;j<previous+sides;j++)surface.i.push(j,j+1,tip)
+      break
+    }
     const base=root?Math.exp(-Math.max(0,p.y)*1.44):0
     const wobble=rings?.176+.319*base:(sides>5?.9:.46)+1.4*base
     const frost=rings?.031*Math.cos(len*rings):0
     const first=surface.p.length/3
     for(let j=0;j<=sides;j++){
       const a=tau*j/sides,c=Math.cos(a),s=Math.sin(a)
-      const w=a*4+phase+len*.32,q=7*a-phase+len*.52
-      const flute=(.051*Math.sin(w)+.034*Math.sin(q)+.023*Math.cos(2*a+phase))*wobble
-      const slope=(.204*Math.cos(w)+.238*Math.cos(q)-.046*Math.sin(2*a+phase))*wobble*.7
+      let flute,slope
+      if(shaped&&!rings){
+        // Fibres rise from the compression side of a fork. Only use
+        // lobes a ring can resolve to keep fine branches from twisting.
+        const u=2*a+phase-len*.473,w=3*a-phase+len*.74,q=6*a+phase+len*.39
+        const b=sides>=7?.041:0,d=sides>=13?.023:0
+        const low=roll*.054
+        flute=(.046*Math.cos(u)+b*Math.sin(w)+d*Math.cos(q))*wobble-low*(right.y*c+back.y*s)
+        slope=(-.092*Math.sin(u)+3*b*Math.cos(w)-6*d*Math.sin(q))*wobble+low*(right.y*s-back.y*c)
+      }else{
+        const w=a*4+phase+len*.32,q=7*a-phase+len*.52
+        flute=(.051*Math.sin(w)+.034*Math.sin(q)+.023*Math.cos(2*a+phase))*wobble
+        slope=(.204*Math.cos(w)+.238*Math.cos(q)-.046*Math.sin(2*a+phase))*wobble*.7
+      }
       const normal=right.clone().multiplyScalar(c).addScaledVector(back,s)
       const pt=move(p,normal,r*(1+flute+frost))
       normal.addScaledVector(right,s*slope).addScaledVector(back,-c*slope)
         .addScaledVector(tangent,taper+(rings?.21*Math.sin(len*rings):0)).normalize()
-      const ao=(1-base*.55)*clamp(.947+flute*1.5+frost*5,.47,1.13)*shade
-      surface.vertex(pt,normal,colour,phase+j*repeats/sides,len*.526+phase*.35,ao)
+      const ao=(1-base*.55)*clamp(.947+flute*1.5+frost*5,.47,1.13)*shade*(collar&&!i?.69:1)
+      const idx=surface.vertex(pt,normal,colour,phase+j*repeats/sides,len*.526+phase*.35,ao)
+      if(stem&&len<3.17&&Math.abs(p.x)<1.14&&Math.abs(p.z)<1.14)collarAt(surface,stem,idx,pt,normal,r)
       if(i&&j)surface.quad(previous+j-1,first+j-1)
     }
     // Overlapping fork bases turn away from their parent. Close the
     // exposed crescent with a short dome in the same bark frame.
-    if(closed&&(!i||i===points.length-1)){
+    if(cap||shaped&&!root&&!i){
+      seal(surface,p,tangent,first,sides,r,colour,phase,repeats,len*.526+phase*.35,end)
+    }else if(closed&&(!i||end)){
       const normal=tangent.clone().multiplyScalar(i?1:-1)
       const tip=surface.vertex(move(p,normal,r*.354),normal,colour,phase+.5*repeats,len*.526+phase*.35,.646)
       for(let j=first;j<first+sides;j++)surface.i.push(tip,i?j:j+1,i?j+1:j)
@@ -209,36 +333,36 @@ const laminaUV=[
 ]
 
 // On smaller leaves keep the central part of the photographed blade.
-// The mesh supplies the outline, including the notch at the base.
+// Stop inside the side lobes of all four photographs so the mesh
+// supplies the outline, including the notch at the base.
 export function leafTissue(box,x,t){
   const [root,low,tip,high]=laminaUV[box]
-  const v=.076+.511*t
-  const span=Math.min(.192+.054*t,.223)*Math.min(1.034,Math.abs(x)*3.04)
+  const v=.094+.464*t
+  const span=(.153+.047*Math.min(1,2.63*t))*Math.min(1,Math.abs(x)*2.181)
   return [mix(root,tip,v)+Math.sign(x)*span,mix(low,high,v)]
 }
 export function lamina(g,o,u,v,width,length,col,box,compact,near){
   const [root,low,tip,high]=laminaUV[box],n=cross(u,v)
   const phase=6.81*o.x+8.113*o.y-5.247*o.z+3.871*v.x
-  const arch=.113+.138*Math.sin(1.73*phase)
-  const twist=.358*Math.cos(phase-.378)
-  const cup=.28+.197*Math.sin(phase+1.318)
-  const flip=.067*Math.cos(.514*phase)
-  // A raised blade along the midrib, a shallow dish through the
-  // sides and a different curl in the three longest lobes. Sample
-  // a single continuous surface and normal field for all levels.
+  const arch=.102+.132*Math.sin(1.73*phase)
+  const twist=.381*Math.cos(phase-.378)
+  const cup=.267+.163*Math.sin(phase+1.318)
+  const flip=.086*Math.cos(.514*phase)
+  // Three folds fan out from the base of the blade. The midrib arcs
+  // against the droop, with a different curl in each free lobe.
   function relief(x,t){
     const side=Math.abs(x)
-    const sweep=.079*Math.sin(phase+3.86*t)
-    const pleat=.039*Math.cos(5.461*(t-1.513*side)+phase)
-    return arch*t*(.632+.368*t)+twist*x*(t-.236)-cup*side
-      +flip*(x*x*2-t*(1-t))+side*(sweep+pleat)
+    const sweep=.081*Math.sin(phase+3.86*t)
+    const pleat=.042*Math.cos(8.15*(t-1.416*side)+phase)
+    return arch*t*(.41+.59*t)+twist*x*(t-.197)-cup*side
+      +flip*(x*x*2-t*t*(1-t))+side*(sweep+pleat)
   }
   const rows=near?4:compact?1:2,cols=near?4:2
   for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
-    const x=i/cols-.5
-    // Both side lobes end below the leader. Preserve support at all
-    // three tips while avoiding transparent corners in the raster.
-    const t=j===rows?1-.57*Math.abs(x):.884*j/rows
+    // Trim the clear corners of the four photographs. Carry the
+    // attachment, side lobes and leader through every resolution.
+    const x=.96*(i/cols-.5)
+    const t=!j?.193*Math.abs(x):j===rows?1-.68*Math.abs(x):.817*j/rows
     const pt=move(o,u,width*x).addScaledVector(v,length*t)
       .addScaledVector(n,width*relief(x,t))
     const dx=(relief(x+.018,t)-relief(x-.018,t))/.036

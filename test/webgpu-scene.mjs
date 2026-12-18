@@ -34,10 +34,21 @@ const canvas={width:780,height:440,style:{},setAttribute(){},addEventListener(){
     return surface
   }
 }
-let passes=0,records=0,submits=0,uploads=0,clears=0
+let passes=0,records=0,submits=0,uploads=0,clears=0,computes=0,dispatches=0
 function encoder(){
   let open=false
   return {
+    beginComputePass(){
+      assert.ok(!open)
+      open=true
+      computes++
+      let pipeline
+      return {
+        setPipeline(p){pipeline=p},setBindGroup(i,b){assert.ok(b)},
+        dispatchWorkgroups(x,y,z){assert.ok(open&&pipeline&&x*y*z>0);dispatches++},
+        end(){assert.ok(open);open=false}
+      }
+    },
     beginRenderPass(d){
       assert.ok(!open)
       open=true
@@ -68,6 +79,7 @@ const device={
   createCommandEncoder:encoder,
   createBindGroupLayout(desc){return desc},createBindGroup(desc){return desc},createPipelineLayout(desc){return desc},
   createShaderModule(desc){assert.ok(desc.code.length);return {...desc,getCompilationInfo:async()=>({messages:[]})}},
+  createComputePipeline(desc){assert.ok(desc.layout&&desc.compute.module);return {...desc,getBindGroupLayout(){return {}}}},
   createRenderPipeline(desc){assert.ok(desc.layout&&desc.vertex.module&&desc.fragment.module);return {...desc,getBindGroupLayout(){return {}}}},
   createSampler(desc){return desc},
   createBuffer(descriptor){return {...descriptor,destroy(){this.dead=true}}},
@@ -105,7 +117,7 @@ view.scene.add(feature)
 view.draw(0,1/60)
 view.draw(1,1/60)
 assert.deepEqual(contexts,['webgpu'])
-console.log({quality,output,contexts,passes,records,submits,uploads,clears,stats:api.stats})
+console.log({quality,output,contexts,passes,records,computes,dispatches,submits,uploads,clears,stats:api.stats})
 assert.ok(api.stats.frames>=2)
 assert.deepEqual(api.stats.errors,[])
 assert.deepEqual(api.stats.unknown,[])

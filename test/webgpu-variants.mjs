@@ -1,6 +1,7 @@
 // Offline source coverage and reproducibility. Run from the app root with
 // Node 22.15+ and the vendored Three files, with no GPU, server or browser.
 import assert from 'node:assert/strict'
+import {checkTable} from '../scripts/auckland/wgsl/verify.mjs'
 import {execFileSync} from 'node:child_process'
 import {mkdtempSync,readFileSync,writeFileSync,mkdirSync,rmSync} from 'node:fs'
 import {resolve,join} from 'node:path'
@@ -34,7 +35,7 @@ function index({out,rows}){
   return table
 }
 try{
-  const all=generate('all')
+  const all=generate('all','--verify')
   const table=index(all)
   assert.deepEqual(new Set(all.audit.map(q=>q.key)),new Set(table.keys()))
   for(const [id,define] of [
@@ -75,6 +76,52 @@ try{
         assert(fragment.includes('#define ENVMAP_SIZE '+(quality===2?512:256)+'.0'))
       }
     }
+  }
+
+  // A stale entry must be detectable even when the library size is correct.
+  const names=new Map([['v-f','process q1']])
+  const sample={
+    stages:['@vertex fn main(){}','@fragment fn main(){}'],
+    programs:{'v-f':[{entry:'main',code:0},{entry:'main',code:1}]}
+  }
+  checkTable(names,sample)
+  assert.throws(()=>checkTable(names,{...sample,programs:{old:sample.programs['v-f']}}),
+    /1 missing and 1 stale[\s\S]*process q1[\s\S]*stale\s+old/)
+  assert.throws(()=>checkTable(names,{...sample,stages:[...sample.stages,'unused']}),/Unreferenced/)
+  assert.throws(()=>checkTable(names,{...sample,stages:[...sample.stages].reverse()}),/Invalid @vertex/)
+
+  const src=(name,quality=1)=>{
+    const row=all.audit.find(r=>r.id===name&&r.quality===quality)
+    assert(row,name+' q'+quality)
+    return readPair(all.out,table.get(row.key))
+  }
+  for(const q of [0,1,2]){
+    assert.match(src('process',q)[1],/#define SAMPLES \d+/)
+    assert(src('present',q)[1].includes('#define QUALITY '+q))
+    assert.match(src('sky-3',q)[1],/#define TRACE_STEPS \d+/)
+    assert.match(src('sky-4',q)[1],/#define SHADOW_STEPS \d+/)
+    for(const [dry,wet] of [['marina.linkPaint','ropax-wet'],['marina.landing','deck-wet']]){
+      const [va,fa]=src(dry,q),[vb,fb]=src(wet,q)
+      assert.equal(va,vb)
+      assert.doesNotMatch(fa,/uniform float deckMoisture/)
+      assert.match(fb,/uniform float deckMoisture/)
+      assert(fb.includes('#define ENVMAP_SIZE '+(q===2?512:256)+'.0'))
+    }
+  }
+  const photo=src('photo-develop')
+  assert.match(photo[1],/return LinearTransferOETF/)
+  assert.match(src('photo-display')[1],/return sRGBTransferOETF/)
+  assert.match(src('photo-focus')[1],/uniform highp sampler2D depth/)
+  assert.match(src('ridge')[0],/#define HAS_NORMAL/)
+  assert.doesNotMatch(src('horizon-inner-ground')[0],/#define HAS_NORMAL/)
+  for(const [id,define] of [['horizon-outer-ground','WIDE'],['horizon-hills','HILLS'],
+    ['groves-shadow','CASTER'],['forest-ridge','RIDGE'],['shallows','SHALLOWS']]){
+    assert(src(id)[1].includes('#define '+define),id)
+  }
+  for(const q of [1,2]){
+    assert.match(src('sign-shop',q)[0],/letterLight/)
+    assert.match(src('sign-backlit',q)[1],/signFlux/)
+    assert.doesNotMatch(src('sign-vinyl',q)[0],/letterLight/)
   }
 
   const star=all.audit.find(row=>row.id==='stars')

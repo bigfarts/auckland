@@ -75,9 +75,9 @@ export function pairedLeaves(){
   return texture
 }
 
-// Broadleaf sprays have a clear branching outline scattered with
-// opposite pairs and terminal whorls. Leave sky between the leaf groups
-// so the next overlapping branch remains visible at street distances.
+// Match the projected scale of the individual blades as they resolve.
+// Each bent side twig supports six staggered leaves and a terminal blade.
+// Gaps in the centre expose the woody axis and the next branch behind it.
 export function broadleafSprigs(){
   const texture=pattern(1088,1088,(ctx,w,h)=>{
     const random=jitterSeed(689387)
@@ -88,63 +88,91 @@ export function broadleafSprigs(){
       ctx.lineWidth=width;ctx.strokeStyle=colour
       ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke()
     }
-    const leaf=(x,y,angle,length,light,thin)=>{
-      const hue=random(73,102),s=random(27,46)
-      const l=random(24,41)*light
-      const width=length*random(.369,.694)*(thin?.767:1)
-      const bow=random(-.149,.132)*length
+    const leaf=(x,y,a,len,light,thin)=>{
+      const hue=random(76,101),s=random(30,49),l=random(21,40)*light
+      const width=random(.335,.581)*(thin?.932:.983),bow=random(-.148,.148)
+      const roll=random(-.141,.139),curl=random(.629,.857)
+      // Keep the free tips clear of adjacent cells through mip filtering.
+      const fx=Math.abs(Math.cos(a)),fy=Math.abs(Math.sin(a))
+      len=Math.min(len,(.489-Math.abs(x-.5))/(fx+.249*fy),
+        (.489-Math.abs(y-.5))/(fy+.249*fx))
+      // Turn the two margins independently. The narrow stalk runs
+      // into the central vein, and the youngest tips are lighter.
       ctx.save()
-      ctx.translate(x,y);ctx.rotate(angle)
-      for(const side of [-1,1]){
-        ctx.beginPath();ctx.moveTo(0,0)
-        ctx.bezierCurveTo(length*.236,side*width*.617,
-          length*.809,side*width*.728+bow,length,bow)
-        ctx.quadraticCurveTo(.45*length,bow*.67,0,0)
-        ctx.fillStyle=ink(hue,s,l+side*4.73);ctx.fill()
+      ctx.translate(x,y);ctx.rotate(a);ctx.scale(len,len)
+      const lamina=ctx.createLinearGradient(.029,-.058,.974,bow+.091)
+      lamina.addColorStop(0,ink(hue+6,s*.86,l*.572))
+      lamina.addColorStop(.317,ink(hue+1,s,l*.949))
+      lamina.addColorStop(.693,ink(hue-2,s,l*1.122))
+      lamina.addColorStop(1,ink(hue-9,s*.927,l*1.053))
+      ctx.beginPath();ctx.moveTo(.051,0)
+      ctx.bezierCurveTo(.211,-width*(.743+roll),curl,bow-width*(.684+roll),1,bow)
+      ctx.bezierCurveTo(.779,bow+width*(.738-roll),.242,width*(.679-roll),.051,0)
+      ctx.fillStyle=lamina;ctx.fill()
+      ctx.beginPath();ctx.moveTo(.051,0)
+      ctx.bezierCurveTo(.246,-width*(.676+roll),curl,bow-width*(.641+roll),1,bow)
+      ctx.quadraticCurveTo(.515,bow*.33,.051,0)
+      ctx.fillStyle='hsla('+(hue-11)+',33%,64%,.138)';ctx.fill()
+      ctx.beginPath();ctx.moveTo(0,0)
+      ctx.quadraticCurveTo(.478,bow*.31,.862,bow*.844)
+      ctx.strokeStyle='hsla('+(hue-14)+',38%,66%,.57)'
+      ctx.lineWidth=.014;ctx.stroke()
+      ctx.beginPath()
+      for(let i=0;i<4;i++){
+        const side=i%2?1:-1,t=.196+.121*i+.079*roll
+        const mid=bow*t*(.6+.4*t),lift=width*(side*.316-roll*.621)
+        ctx.moveTo(t,mid)
+        ctx.quadraticCurveTo(t+.142,mid+.217*lift+.171*bow,t+.211,mid+lift+.186*bow)
       }
-      line(0,0,length*.89,bow*.917,length*.022,ink(hue-11,s,l*1.41))
+      ctx.strokeStyle='hsla('+(hue-9)+',38%,68%,.197)'
+      ctx.lineWidth=.008;ctx.stroke()
       ctx.restore()
     }
-    const branch=(x,y,u,v,bias,thin)=>{
-      const a=Math.atan2(v-y,u-x)
-      line(x,y,u,v,.0049,'#6c593a')
-      for(let j=0;j<4;j++){
-        const f=.131+.236*j
-        const span=random(.058,.101)*(1-.17*f)
-        for(const sign of [-1,1]){
-          const d=f+random(-.043,.043)
-          const p=x+(u-x)*d,q=y+(v-y)*d
-          leaf(p,q,a+sign*random(.67,1.486),span*random(.883,1.12),bias*(.829+.224*f),thin)
-        }
+    const branch=(x,y,a,len,light,thin)=>{
+      const dx=Math.max(.07,Math.min(.93,x+Math.cos(a)*len))-x
+      const dy=Math.max(.069,Math.min(.94,y+Math.sin(a)*len))-y
+      const curve=random(-.127,.142)
+      const u=x+.5*dx-curve*dy,v=y+.5*dy+curve*dx
+      line(x,y,u,v,.0051,'#6b5335')
+      line(u,v,x+dx,y+dy,.0032,'#75643f')
+      const tip=random(.089,.152)
+      for(let j=0;j<6;j++){
+        const t=.123+.134*j+random(-.039,.038)
+        const p=x+t*dx-Math.min(t,1-t)*2*curve*dy
+        const q=y+t*dy+Math.min(t,1-t)*2*curve*dx
+        const angle=a+curve*(t<.5?1:-1)+(j%2?1:-1)*(random(.91,1.551)-.374*t)
+        leaf(p,q,angle,tip*(1.092-.297*t)*random(.819,1.139),light*(.857+.239*t),thin)
       }
-      leaf(u,v,a+random(-.31,.36),random(.045,.081),bias*1.164,thin)
+      leaf(x+dx,y+dy,a+random(-.24,.327),tip*.731,light*1.139,thin)
     }
     for(let k=0;k<4;k++){
       ctx.save()
       ctx.translate(k%2?.504:.002,k>1?.003:.532)
       ctx.scale(k%2?.494:.492,k>1?.521:.466)
       ctx.beginPath();ctx.rect(.004,.003,.992,.988);ctx.clip()
-      const bend=random(-.049,.052)
+      const bend=random(-.061,.07)
       let px=.5,py=0
-      const arms=k===0?10:11
+      const arms=8+(k%2)
       for(let i=0;i<arms;i++){
-        const f=(i+random(0,.233))/(arms-.712)
-        const x=.5+Math.sin(i*.763)*.029+bend*f,y=.081+f*.715
-        line(px,py,x,y,.017-.012*f,'#786347')
+        const f=(i+random(0,.225))/(arms-.653)
+        const x=.5+Math.sin(i*.816+k*.54)*.031+bend*f,y=.093+f*.692
+        line(px,py,x,y,.019-.014*f,'#786347')
         px=x;py=y
         const side=(i+k)%2?1:-1
-        const u=x+side*random(.214,.361)*(1-.643*f*f)
-        const v=y+random(.017,.156)*(1-f*.392)
-        line(x,y,u,v,.009-.004*f,'#736041')
-        for(let j=0;j<4;j++){
-          const t=.133+j*.273+random(-.045,.057)
-          const start=x+(u-x)*t,base=y+(v-y)*t
-          const inclination=random(.221,1.382)*(j===1?-.493:1)
-          const extent=random(.089,.139)*(1-.374*f*f)
-          const end=start+side*Math.cos(inclination)*extent
-          const tip=base+Math.sin(inclination)*extent
-          const light=(.831+.192*f)*random(.769,1.249)
-          branch(start,base,end,tip,light,k===2)
+        const u=x+side*random(.171,.321)*(1-.629*f*f)
+        const v=y+random(.012,.113)*(1-f*.281)
+        // Keep each twig base on the two-segment woody axis.
+        const elbow=.029*Math.sin(i*1.949+k*.711)
+        const knee=.5*(y+v)+elbow
+        line(x,y,.5*(x+u),knee,.012-.005*f,'#685338')
+        line(.5*(x+u),knee,u,v,.008-.004*f,'#776141')
+        for(let j=0;j<3;j++){
+          const t=.123+.372*j+random(-.063,.081)
+          const a=random(.244,1.273)*(j===1?-.688:1)
+          const len=random(.117,.19)*(1-.462*f*f)
+          const light=(.841+.203*f)*random(.668,1.288)
+          const anchor=y+(v-y)*t+2*elbow*Math.min(t,1-t)
+          branch(x+(u-x)*t,anchor,side>0?a:Math.PI-a,len,light,k===2)
         }
       }
       ctx.restore()

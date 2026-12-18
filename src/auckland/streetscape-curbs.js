@@ -130,6 +130,9 @@ function steps({ax,az,tx,tz,len},list){
 
 // Use precisely the same clipped angle bisector for both segments at
 // an acute corner. Limit the inside return before two segments cross.
+// The road polygon runs 44 mm behind the foot of the face. AT KC0001
+// and KC0002 both show a further 300 mm of concrete to the edge of seal.
+const channelEdge=.044+.300
 function corner(path,i,sign){
   const k=i===0?path.length-4:i-2,j=i===path.length-2?2:i+2
   const a=path[i]-path[k],c=path[i+1]-path[k+1]
@@ -145,7 +148,7 @@ function corner(path,i,sign){
   // turn a paving or tactile triangle upside down.
   return {nx,nz,back:along>.001?Math.min(1.12,Math.max(.01,bound/along-.018)):1.12,
     growth:along>.001?Math.min(.462,.4/along):.462,
-    channel:along<-.001?Math.min(.247,-bound/along):.247}
+    channel:along<-.001?Math.min(channelEdge,-bound/along):channelEdge}
 }
 
 // Signal bases must clear the visible tile edges, including their mitres.
@@ -280,19 +283,28 @@ function mould(p,height){
     const a=x+r*nx,c=z+r*nz
     return [a,height(a,c)+h,c]
   }
-  const y=.146-.124*p.drop
+  // Local settlement stays within the freeboard above the upper
+  // terrain and fades out at a crossing. Share the exact same corner
+  // everywhere the profile meets another material or block.
+  const wear=noise(x,z,703)
+  const loss=(1-p.q)*.0041*wear
+  const y=.146-.124*p.drop-loss
   const front=(r,h)=>[x-nx*r,p.ground+h,z-nz*r]
   p.bed=front(.045,-.052)
-  p.face=front(.043,y-.0118)
-  p.lip=project(-.022,y)
+  p.face=front(.043,y-.0118-(1-p.q)*(.009+.004*wear))
+  p.lip=project(-.022+(1-p.q)*(.004+.005*wear),y)
   // A ramp meets the 132 mm footpath with a shallow joint. Keep
   // 4 mm above grade to cover interpolation at the rear edge.
-  p.rear=[hx,p.heel+.144-.008*p.drop,hz]
+  p.rear=[hx,p.heel+.144-.008*p.drop-loss,hz]
   const bx=hx+nx*.018,bz=hz+nz*.018
   p.back=[bx,Math.min(height(bx,bz),p.heel)+.086,bz]
   p.inner=front(.044,.0076)
-  p.outer=[gx,p.channel+.0094,gz]
-  p.under=[gx-nx*.014,p.channel-.006,gz-nz*.014]
+  // Fall to the water table. The seal is a continuous terrain skin
+  // underneath, so retain the 7.6 mm minimum projection at the toe.
+  // Return the outside edge into the seal over a short asphalt fillet.
+  const run=Math.min(1,Math.hypot(x-nx*.044-gx,z-nz*.044-gz)/.30)
+  p.outer=[gx,p.channel+.0076+.0114*run,gz]
+  p.under=[gx-nx*.031,p.channel-.006,gz-nz*.031]
   p.shade=.842+.124*noise(Math.floor(x/3),Math.floor(z/3),53)
 }
 
@@ -424,7 +436,13 @@ function sameShelf(p,height){
   }
   return true
 }
-function cast(b,a,c,sign,height,pad,step,block){
+// Two end normals on the arris give the rolled edge its changing
+// highlight without adding a new strip for every 1.6 m of road.
+function arris(p,side,up){
+  const k=-side/Math.max(.001,Math.hypot(p.nx,p.nz))
+  return {x:p.nx*k,y:up,z:p.nz*k}
+}
+function cast(b,a,c,sign,height,pad,step,block,slot){
   if(!sameShelf(a,height)||!sameShelf(c,height))return
   if(Math.abs(a.ground-c.ground)>.31+Math.hypot(c.x-a.x,c.z-a.z)*.73)return
   if(!a.bed)mould(a,height)
@@ -451,7 +469,13 @@ function cast(b,a,c,sign,height,pad,step,block){
     // The channel sits just 7.6 mm clear of the seal. Keep the
     // closer fit there and allow up to 7 mm under the wider apron.
     if(!wall&&followCrest(b,step,height,col,p,ao,ramp?.007:.0038,uv,warning))return
-    b.face('kerb',col,...p,uv,ao)
+    let normals
+    if(wall&&kind===1&&h0===.186){
+      const l=arris(a,.974,.226),r=arris(c,.974,.226)
+      const L=arris(a,.227,.974),R=arris(c,.227,.974)
+      normals=sign>0?[l,L,R,r]:[l,r,R,L]
+    }
+    b.face('kerb',col,...p,uv,ao,normals)
     if(warning)tactile(b,warning.kind,...p,warning.uv)
   }
   slab(a.bed,c.bed,a.face,c.face,0xbab9aa,.362,1.012,true,block,0,.186)
@@ -471,13 +495,14 @@ function cast(b,a,c,sign,height,pad,step,block){
     slab(u,v,a.rear,c.rear,0xe2e1d8,.966,.899)
   }else slab(a.lip,c.lip,a.rear,c.rear,0xe2e1d8,1.014,.899,false,block,.21,.404)
   if(mesh&&mesh.i.length>first)(mesh.ramps??=[]).push(first,mesh.i.length)
-  slab(a.rear,c.rear,a.back,c.back,0x988e7a,.799,.427,true,block,.404,.464)
-  slab(a.under,c.under,a.outer,c.outer,0x726d62,.57,.754,true,3,0,.021)
-  slab(a.outer,c.outer,a.inner,c.inner,0x969488,1.18,.716,false,3,.021,.224)
+  slab(a.rear,c.rear,a.back,c.back,0xb7b3a2,.889,.473,true,block,.404,.464)
+  if(slot)return
+  slab(a.under,c.under,a.outer,c.outer,0xa6a298,.741,1.073,true,3,0,.021)
+  slab(a.outer,c.outer,a.inner,c.inner,0x969488,1.31,.612,false,3,.021,.224)
 }
 
 export function createKerbs(b,kerbs,mask,res,items,paths,cuts,height,inlets){
-  const channels=accesses(items,paths),patches=[],sites=[]
+  const channels=accesses(items,paths),patches=[],sites=[],frames=[]
   const stone=height&&items.some(hasStone)
   const step=height?groundStep(b):0
   const limit=b.size*.5+1.999
@@ -507,8 +532,8 @@ export function createKerbs(b,kerbs,mask,res,items,paths,cuts,height,inlets){
         const x=ax+tx*s,z=az+tz*s
         const [nx,nz]=kerbNormal(start,end,tx,tz,sign,s,len)
         const u=s*.462,v=(len-s)*.462
-        const w=Math.min(.172+q*.948,start.back+s*start.growth,end.back+(len-s)*end.growth)
-        const g=Math.max(.045,Math.min(.247,start.channel+u,end.channel+v))
+        const w=Math.min(.106+q*1.014,start.back+s*start.growth,end.back+(len-s)*end.growth)
+        const g=Math.max(.045,Math.min(channelEdge,start.channel+u,end.channel+v))
         return {x,z,q,drop:level?profile(s,list,true):q,nx,nz,gx:x-nx*g,gz:z-nz*g,hx:x+nx*w,hz:z+nz*w}
       }
       for(let k=1;k<stations.length;k++){
@@ -565,20 +590,39 @@ export function createKerbs(b,kerbs,mask,res,items,paths,cuts,height,inlets){
           pad={left:u-s.t+s.w,right:v-s.t+s.w,kind:s.cut.kind}
           break
         }
-        const startAt=chain.at[i/2-1]+u
+        const origin=chain.at[i/2-1]
         const block=a.q||c.q?0:stone&&stoneAt(b.region,mx,mz,tx,tz)?2:1
-        fit(a,c,step,height,(l,r)=>{
-          const la=startAt+(v-u)*l.t,ra=startAt+(v-u)*r.t
-          l.concrete=la*chain.concrete;r.concrete=ra*chain.concrete
-          l.stone=la*chain.stone;r.stone=ra*chain.stone
-          cast(b,l,r,sign,height,pad,step,block)
+        const castRange=(l,r,left,right,slot=false)=>fit(l,r,step,height,(j,k)=>{
+          const la=origin+left+(right-left)*j.t,ra=origin+left+(right-left)*k.t
+          j.concrete=la*chain.concrete;k.concrete=ra*chain.concrete
+          j.stone=la*chain.stone;k.stone=ra*chain.stone
+          cast(b,j,k,sign,height,pad,step,block,slot)
           count++
         })
-        if(pit&&!a.q&&!c.q)pit.active=true
+        // Keep the real channel under rejected sites. Slot only where
+        // the fitted grate will cover the cut, including at a mitre.
+        if(!pit||a.q||c.q){castRange(a,c,u,v);continue}
+        const left=mid-.326,right=mid+.326
+        const l=place(left),r=place(right)
+        if(Math.hypot(l.nx-nx,l.nz-nz)>.05||Math.hypot(r.nx-nx,r.nz-nz)>.05){
+          castRange(a,c,u,v)
+          continue
+        }
+        pit.active=true
+        frames.push(()=>{
+          if(!pit.open)return castRange(a,c,u,v)
+          castRange(a,l,u,left)
+          castRange(l,r,left,right,true)
+          castRange(r,c,right,v)
+        })
       }
     }
   }
-  for(const p of catchpits(sites))if(grating(b,p,height))inlets?.push(p)
+  for(const p of catchpits(sites))if(grating(b,p,height)){
+    p.open=true
+    inlets?.push(p)
+  }
+  for(const finish of frames)finish()
   for(const quad of patches)punch(mask,res,b,quad)
   return count
 }

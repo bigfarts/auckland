@@ -233,7 +233,10 @@ const recede=(close,needle)=>`
   float gap=distance(plantEye,attachment);
   float tipRadius=mix(innerRange,tipRange,shootRoot.w);
   float fade=smoothstep(.52*tipRadius,tipRadius+.001,gap);
-  float close=smoothstep(${close?'1.754,3.514':'.696,1.567'},gap);
+  // Keep the supporting spray small while real blades are resolved.
+  // Spread its growth over the same distance as the detailed tips,
+  // allowing interior shoots to fill in earlier than exposed ones.
+  float close=smoothstep(${close?'1.754,1.755+.52*tipRadius':'.696,1.567'},gap);
   transformed=mix(shootRoot.xyz,position,mix(${needle?'.531':'.598'}*close,1.,fade));
 `
 const unfurl=filtered=>`

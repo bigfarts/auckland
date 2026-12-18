@@ -10,10 +10,11 @@ import {shootVolume} from './vegetation-transport.js'
 import {finishFor} from './vegetation-bark.js'
 import {manawaTip} from './vegetation-manawa.js'
 import {deciduousTip} from './vegetation-deciduous.js'
+import {ovalBlade} from './vegetation-blades.js'
 import {gardenTip} from './vegetation-shrub.js'
 import {conifer,needleSpray,needles,tornEnd} from './vegetation-conifers.js'
 import {jitterSeed} from './world.js'
-import {Surface,DenseLeaves,between,move,polar,vec,cross,axisFor,tint,limb,blade,spray,foldedSpray,lamina} from './vegetation-geometry.js'
+import {Surface,DenseLeaves,between,move,polar,vec,cross,axisFor,tint,limb,spray,foldedSpray,lamina} from './vegetation-geometry.js'
 
 const angle=2.39996323
 
@@ -24,24 +25,53 @@ const angle=2.39996323
 // the two sun-shadow cascades. Direct light is shadowed separately.
 function skyAccess(shoots){
   const n=24,s=n*n,cells=new Float32Array(n*s)
-  for(const a of shoots){
+  const voxels=new Int32Array(shoots.length)
+  for(let b=0;b<shoots.length;b++){
+    const a=shoots[b]
     const m=move(a.o,a.v,a.r*.61)
     const x=11.5+m.x*1.82,y=1+m.y*1.82,z=11.5+m.z*1.82
     const i=Math.floor(x),j=Math.floor(y),k=Math.floor(z)
-    a.voxel=Math.round(x)+n*Math.round(z)+s*Math.round(y)
+    voxels[b]=Math.round(x)+n*Math.round(z)+s*Math.round(y)
     for(let dx=0;dx<2;dx++)for(let dy=0;dy<2;dy++)for(let dz=0;dz<2;dz++){
       const amount=(1-Math.abs(dx+i-x))*(1-Math.abs(dy+j-y))*(1-Math.abs(dz+k-z))
       cells[dx+i+n*(dz+k)+s*(dy+j)]+=amount*a.r*a.r
     }
   }
-  for(const a of shoots){
+  for(let b=0;b<shoots.length;b++){
+    const a=shoots[b],voxel=voxels[b]
     let access=0
     for(const d of [0,1,-1,n,-n]){
       let count=0
-      for(let j=1;j<=15&&count<7;j++)count+=cells[a.voxel+j*(s+d)]||0
+      for(let j=1;j<=15&&count<7;j++)count+=cells[voxel+j*(s+d)]||0
       access+=Math.exp(-count*.515)*(d?.157:.372)
     }
     a.shade=(.44+.65*access)*(.74+.27*a.o.y/9)
+  }
+}
+
+// Redistribute a cluster's existing detailed tips toward its larger,
+// lower blades, which are generally least obscured from the pavement.
+// Keep the folded supports and their clearance envelopes unchanged.
+function walkingTips(clusters){
+  const scores=[]
+  for(const group of clusters){
+    let count=0
+    for(let j=0;j<group.length;j++){
+      const a=group[j]
+      a.sheltered=a.detail===false
+      if(!a.sheltered)count++
+      // Compare the spread of the leaves and the height of their
+      // centre in the tree's local frame.
+      scores[j]=2*a.r-(a.o.y+.72*a.r*a.v.y)
+    }
+    if(!count||count===group.length)continue
+    for(const a of group)a.detail=false
+    for(let j=0;j<count;j++){
+      let best=0
+      for(let k=1;k<group.length;k++)if(scores[k]>scores[best])best=k
+      group[best].detail=true
+      scores[best]=-Infinity
+    }
   }
 }
 
@@ -58,6 +88,7 @@ function tree(name){
     if(raised&&!model.cfg.juvenile)raiseCanopy(model)
   }
   skyAccess(model.shoots)
+  if(model.cfg.atlas<2)walkingTips(model.clusters)
   return model
 }
 
@@ -76,7 +107,7 @@ function broadleaf(g,a,start,size,col,level){
   // Keep three independently folded sprays around the stem. In
   // sheltered groups, skip the crosswise crease through the middle
   // of a leaf. The two halves retain different planes and normals.
-  const sheltered=a.detail===false
+  const sheltered=a.sheltered
   const fold=!level&&a.shade<(sheltered?.978:.792)?1:2-level
   const draw=level?spray:foldedSpray
   draw(g,start,u,v,r,size,col,1+tile,fold)
@@ -102,7 +133,7 @@ function broadleaf(g,a,start,size,col,level){
 // retaining a connected fold through the centre of the first arm.
 function spreadingTip(g,a,o,size,col){
   const {u,v}=a
-  if(a.detail===false&&a.shade<.815){
+  if(a.sheltered&&a.shade<.815){
     foldedSpray(g,o,u,v,size,size,col,0,1)
     return
   }
@@ -269,6 +300,7 @@ export function crown(form,level,cache,profile){
   const support=level&&deciduous&&(level===1||!cfg.juvenile)?supportingBranches(limbs,level,model.tips):null
   if(level===1&&deciduous&&model.tips)winterTwigs(bark,model,level,support.ends)
   const links=level===2?new Map():null
+  let leader
   for(const branch of limbs){
     if(sculpted&&branch.rank<=1)continue
     if(!level&&branch.aerial){aerialRoots(bark,branch);continue}
@@ -303,7 +335,11 @@ export function crown(form,level,cache,profile){
     const curved=!level&&deciduous&&m.rank===3&&path.length===3&&rounded(path)
     const short=thin&&path.length===3&&path[0].distanceToSquared(path[2])<.148
     const steps=level===0?[3,3,short?1:2,curved?2:1][m.rank]:1
-    const points=limb(bark,path,radii,sides,m.c,{root:m.root,phase:m.phase,steps,closed:(cfg.vault||model.tips)&&m.rank<3&&!m.root&&!m.scar})
+    const wood=!level&&m.rank<3&&radii[0]>.018&&!m.scar
+    const first=bark.count,stem=m.rank===1?leader:null
+    const closed=(cfg.vault||model.tips)&&m.rank<3&&!m.root&&!m.scar
+    const points=limb(bark,path,radii,sides,m.c,{root:m.root,phase:m.phase,steps,wood,stem,closed})
+    if(wood&&m.rank===0&&m.root)leader={points,first,sides}
     if(m.scar)tornEnd(bark,points,radii.at(-1),sides,m.phase,level)
     if(rings&&curved&&m.terminal)rings.set(path.at(-1),points.at(-2))
   }
@@ -377,56 +413,73 @@ export function tipPattern(atlas,compact=false,near=false,habit=''){
       return
     }
     const start=g.uv.length
-    if(compact||short)taper(g,p,q,r*1.19,stemColour)
+    // Subpixel outer wood tapers to a triangular tip. Those saved
+    // vertices resolve the curved outer margin on small deciduous leaves.
+    if(compact||short||plane&&habit&&!near&&r<.0053)taper(g,p,q,r*1.19,stemColour)
     else limb(g,[p,q],[r,r*.58],3,stemColour)
     g.uv.fill(-1,start)
   }
   if(plane&&habit)return deciduousTip(g,wood,habit,compact,near)
-  let sequence=0
-  function leaf(anchor,axis,span,age){
-    axis.normalize()
-    const edge=axisFor(axis,random(-1.246,1.257))
-    if(plane){
-      const base=move(anchor,axis,span*.227)
-      wood(anchor,move(base,axis,span*.066),.0031,true)
-      const box=(sequence++*3)%4
-      const shade=tint(0xf3f7d7,random(.89,1.11))
-      lamina(g,base,edge,axis,span*random(.91,1.17)*1.052,span,shade,box,compact,near)
-    }else{
-      // On a lanceolate leaf, integrate a distant stalk into the tip
-      // while preserving the length of the whole resolved blade.
-      const base=compact?anchor:move(anchor,axis,span*.126)
-      const reach=compact?span*1.126:span
-      if(!compact)wood(anchor,move(base,axis,span*.113),.0031,true)
-      const width=span*random(.384,.662)
-      const fall=vec(0,-span*random(.029,.394),span*random(-.163,.174))
-      const c=tint(sequence++%11===0?0x89954d:age>.81?0x778344:0x5e7443,
-        random(.716,1.179)*(.884+.147*age))
-      blade(g,base,axis.multiplyScalar(reach),edge,width,fall,c,
-        compact?3:near?9:4,compact?0:.247,random(-.55,.598))
-    }
-  }
-  let prior=vec()
+  let sequence=0,prior=vec()
   for(let j=0;j<7;j++){
     const f=(j+1)/7
     const start=vec(Math.sin(f*6.75)*.041,f*.839,Math.sin(f*9.3)*.033)
     wood(prior,start,.0082-f*.005)
-    const side=j*angle+.41
-    const end=start.clone().add(vec(Math.cos(side)*.322*(1-f*.6),random(.091,.197),Math.sin(side)*.186))
+    const bearing=j*angle+.41+random(-.18,.18)
+    const end=move(start,polar(bearing,random(.256,.343)*(1-.45*f),random(.091,.197)))
     wood(start,end,.0049)
+    // Each lateral carries its own two ranks of blades. The stalks
+    // alternate along it. The last leaves open towards the growing tip.
+    const branch=end.clone().sub(start).normalize()
+    const rank=axisFor(branch,random(-1.28,1.38))
+    const normal=cross(rank,branch)
     const count=plane?3:j===2||j===5||j===6?4:5
-    for(let i=0;i<count;i++){
-      const t=(i+1)/count
-      const dir=vec(Math.cos(side),random(-.32,.92),Math.sin(side))
-      dir.x+=random(-.92,.87)
-      dir.z+=i%2?.925:-.926
-      const span=plane?random(.141,.208):random(.104,.183)
-      leaf(between(start,end,t),dir,span,f*.47+.53*t)
+    for(let i=0;i<=count;i++){
+      const basal=!plane&&i===0
+      const t=basal?.119:i/count,age=f*.47+.53*t
+      const anchor=between(start,end,t)
+      const side=(i+j)%2?-1:1
+      const sweep=(basal?.469:.19)+.97*t+random(-.26,.23)
+      const axis=rank.clone().multiplyScalar(side).addScaledVector(branch,sweep)
+        .addScaledVector(normal,random(-.42,.39)+.41*(t-.5)).normalize()
+      const edge=cross(axis,normal).applyAxisAngle(axis,side*random(-.393,.971))
+      const span=(plane?random(.143,.202):random(.107,.174))*(1.074-.15*t)
+      if(plane){
+        const base=move(anchor,axis,span*random(.219,.321))
+        wood(anchor,move(base,axis,span*.103),.0031,true)
+        const box=(sequence++*3)%4
+        const shade=tint(0xf3f7d7,random(.842,1.084)*(.971+.113*age))
+        lamina(g,base,edge,axis,span*random(.94,1.212),span,shade,box,compact,near)
+      }else{
+        const base=move(anchor,axis,span*.126)
+        if(!compact)wood(anchor,move(base,axis,span*.113),.0031,true)
+        const width=span*random(.384,.662)
+        const fall=vec(0,-span*random(.029,.394),span*random(-.163,.174))
+        const c=tint(sequence++%11===0?0x89954d:age>.81?0x778344:0x5e7443,
+          random(.716,1.179)*(.884+.147*age))
+        ovalBlade(g,anchor,axis,edge,span,.126,width,fall,c,compact,near,random(-.55,.598),'broad')
+      }
     }
-    leaf(start,vec(random(-1,1),random(.1,.65),random(-1,1)),plane?.177:.142,f)
     prior=start
   }
   return g.geometry()
+}
+
+// Folded foliage is trained above the pavement in clearWalk. Pitch
+// the lowest few real shoots up about their own bud as well, keeping
+// the stem, roll and leaf scale intact. At the shortest 3.3 m pit tree,
+// reserve the same headroom as the macro clearance check. On a small
+// cherry the lower and upper pairs have a half spread below .46.
+// The lower pair limits upward shoots, the upper pair drooping ones.
+function trainedBasis(m,a){
+  const floor=(2.09+.077)/(.097*3.3)
+  const rise=.46-(a.o.y-floor)/a.r
+  const y=Math.min(.97,rise/(rise>0?.22:.84))
+  if(a.v.y<y){
+    const spin=a.v.y<=-1?vec(1,0,0):vec(-a.v.z,0,a.v.x).normalize()
+    const bend=Math.asin(y)-Math.asin(Math.max(-1,a.v.y))
+    m.premultiply(new T.Matrix4().makeRotationAxis(spin,bend))
+  }
 }
 
 export function tipMatrices(form,cache,interior=false){
@@ -435,7 +488,9 @@ export function tipMatrices(form,cache,interior=false){
   const matrices=new Float32Array(shoots.length*16),colours=new Float32Array(shoots.length*3)
   const m=new T.Matrix4(),size=vec(),extent=new Float32Array(shoots.length)
   for(const [j,a] of shoots.entries()){
-    m.makeBasis(a.u,a.v,cross(a.u,a.v)).scale(size.setScalar(a.r)).setPosition(a.o)
+    m.makeBasis(a.u,a.v,cross(a.u,a.v))
+    if(form==='road-young')trainedBasis(m,a)
+    m.scale(size.setScalar(a.r)).setPosition(a.o)
     m.toArray(matrices,j*16)
     extent[j]=a.r
     leafColour(a,cfg.atlas).toArray(colours,j*3)
