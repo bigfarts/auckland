@@ -1,0 +1,293 @@
+// The main pitch follows the dominant eave line. Intersect each measured
+// roof triangle with the competing slopes so ridges remain straight even
+// on deep, irregular plans and roofs with a central courtyard.
+import * as T from 'three'
+import {clamp} from './world.js'
+import {fold,flashing} from './architecture-crimp.js'
+import {measuredHeight,measuredRoof} from './architecture-ridges.js'
+import {gableLaps} from './architecture-gables.js'
+
+// A few quantised rings fold back across a neighbour at a very narrow
+// return. Undo just those crossings by reversing the intervening chain.
+// No vertices are displaced, added or deleted from the survey.
+function untangle(p){
+  const n=p.length
+  if(n<4||n>144)return
+  // A repair is accepted only if it strictly shortens the crossed edges.
+  let repairs=0
+  again:while(repairs<8){
+    for(let i=0;i<n-2;i++){
+      const a=p[i],d=p[i+1],dx=d[0]-a[0],dz=d[1]-a[1]
+      const stop=i===0?n-1:n
+      for(let j=i+2;j<stop;j++){
+        const c=p[j],k=p[(j+1)%n]
+        const u=dx*(c[1]-a[1])-dz*(c[0]-a[0])
+        const v=dx*(k[1]-a[1])-dz*(k[0]-a[0])
+        if(u*v>1e-8)continue
+        const x=k[0]-c[0],z=k[1]-c[1]
+        const r=x*(a[1]-c[1])-z*(a[0]-c[0])
+        const s=x*(d[1]-c[1])-z*(d[0]-c[0])
+        if(r*s>1e-8||u*v>=-1e-8&&r*s>=-1e-8)continue
+        if(Math.hypot(dx,dz)+Math.hypot(x,z)<=Math.hypot(a[0]-c[0],a[1]-c[1])+Math.hypot(k[0]-d[0],k[1]-d[1])+.000001)continue
+        for(let l=i+1,h=j;l<h;l++,h--){
+          const q=p[l];p[l]=p[h];p[h]=q
+        }
+        repairs++
+        continue again
+      }
+    }
+    break
+  }
+}
+
+export function corners(r,s){
+  const p=[]
+  for(let i=0;i<r.length;i+=2){
+    const x=s.x+r[i]*.1,z=s.z+r[i+1]*.1
+    if(!p.length||Math.abs(x-p.at(-1)[0])+Math.abs(z-p.at(-1)[1])>.01)p.push([x,z])
+  }
+  if(p.length&&p.at(-1)[0]===p[0][0]&&p.at(-1)[1]===p[0][1])p.pop()
+  untangle(p)
+  let area=0
+  for(let i=0,j=p.length-1;i<p.length;j=i++)area+=p[j][0]*p[i][1]-p[j][1]*p[i][0]
+  if(area>0)p.reverse()
+  return p
+}
+export function edges(p){
+  const out=[]
+  for(let i=0;i<p.length;i++){
+    const [x,z]=p[i],[u,v]=p[(i+1)%p.length]
+    const dx=u-x,dz=v-z,w=Math.hypot(dx,dz)
+    if(w<.068)continue
+    out.push({x,z,u,v,w,nx:-dz/w,nz:dx/w,cx:(x+u)*.5,cz:(z+v)*.5,yaw:Math.atan2(-dz,dx)})
+  }
+  return out
+}
+function ridge(p,lines,style){
+  let longest=0,c=1,s=0
+  for(const a of lines){
+    if(a.w<.91*longest)continue
+    let limit=0
+    for(const q of lines)if(Math.abs(q.nx*a.nx+q.nz*a.nz)>.989)limit+=q.w
+    if(a.w+.12*limit>longest){
+      longest=a.w+.12*limit;c=a.nz;s=-a.nx
+    }
+  }
+  let xmin=Infinity,xmax=-Infinity,zmin=Infinity,zmax=-Infinity
+  for(const [x,z] of p){
+    const u=x*c+z*s,v=z*c-x*s
+    xmin=Math.min(xmin,u);xmax=Math.max(xmax,u)
+    zmin=Math.min(zmin,v);zmax=Math.max(zmax,v)
+  }
+  if(xmax-xmin<zmax-zmin){
+    ;[c,s]=[-s,c]
+    ;[xmin,xmax,zmin,zmax]=[zmin,zmax,-xmax,-xmin]
+  }
+  const d=Math.max(.1,zmax-zmin)
+  const span=style===3?d:d*.5
+  const planes=style===0?[[0,0,0]]:[
+    [-s/span,c/span,-zmin/span],
+    ...(style===3?[]:[[s/span,-c/span,zmax/span]]),
+    ...(style===1||style===4?[[c/span,s/span,-xmin/span],[-c/span,-s/span,xmax/span]]:[])
+  ]
+  return {c,s,planes,span,xmin,xmax,zmin,zmax}
+}
+function riseAt(planes,wall,pitch){
+  return (x,z)=>{
+    let h=1
+    for(const [a,k,d] of planes)h=Math.min(h,a*x+k*z+d)
+    return wall+pitch*clamp(h,0,1)
+  }
+}
+
+// A low lean-to or carport can determine the survey's overall lower roof
+// quantile on a steep section. Keep the measured ridge height. If no fitted
+// roof plane survived and its use as an eave would give a near-vertical
+// roof, restore the wall below a plausible main pitch instead.
+export function houseWall(r,outline,lines){
+  const wall=r[3]*.1,rise=r[4]*.1-wall
+  if(rise<2.76||!r[8]||r[12]?.length>=6||r[6]===9)return wall
+  const {span}=ridge(outline,lines,r[8])
+  if(span<1.62||rise<=span*.861)return wall
+  const fallback=Math.min(span*.733,3.662)
+  const weight=clamp((rise/span-.861)/.241,0,1)
+  return wall+(rise-fallback)*weight
+}
+
+// Minimum eave of the current wall, not the lowest level of a different
+// wing of the building. Include all valleys between the endpoints.
+export function edgeLevel(e,skin){
+  const base=skin.wall
+  if(!skin.style)return base
+  let low=Math.min(skin(e.x,e.z),skin(e.u,e.v))
+  if(low<base+.027)return base
+  if(skin.bends){
+    e.pitchBreaks=skin.bends(e)
+    for(let i=1;i<e.pitchBreaks.length-1;i++){
+      const t=e.pitchBreaks[i]
+      low=Math.min(low,skin(e.x+(e.u-e.x)*t,e.z+(e.v-e.z)*t))
+    }
+  }
+  return Math.max(base,low)
+}
+
+// Return wall-relative height at an opening in a gable end. This uses
+// roof geometry only and does not require any worker batches.
+export function openingHeight(m,lines){
+  const r=m.r,peak=r[4]*.1
+  const outline=lines.map(e=>[e.x,e.z])
+  const wall=houseWall(r,outline,lines)
+  if(!r[8]||peak<=wall+.18)return ()=>wall
+  if(r[12]?.length>=6&&!r[11]?.length)return measuredHeight(r[12],outline,wall)
+  return riseAt(ridge(outline,lines,r[8]).planes,wall,clamp(peak-wall,.24,6.85))
+}
+function clip(triangle,a,b){
+  const out=[]
+  const nx=a[0]-b[0],nz=a[1]-b[1],d=a[2]-b[2]
+  let p=triangle.at(-1),r=p[0]*nx+p[1]*nz+d
+  for(const q of triangle){
+    const t=q[0]*nx+q[1]*nz+d
+    if((t<0)!==(r<0)){
+      const f=r/(r-t)
+      out.push([p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f])
+    }
+    if(t<=0)out.push(q)
+    p=q;r=t
+  }
+  return out
+}
+function miter(a,b){
+  const scale=1/Math.max(.56,1+a.nx*b.nx+a.nz*b.nz)
+  return [(a.nx+b.nx)*scale,(a.nz+b.nz)*scale]
+}
+const value=(f,x,z)=>f[0]*x+f[1]*z+f[2]
+function breaks(e,planes){
+  const cuts=[0,1]
+  for(let i=0;i<planes.length;i++)for(let j=i+1;j<planes.length;j++){
+    const p=planes[i],q=planes[j]
+    const a=value(p,e.x,e.z)-value(q,e.x,e.z)
+    const c=value(p,e.u,e.v)-value(q,e.u,e.v)
+    if(a*c>=0)continue
+    const t=a/(a-c),x=e.x+t*(e.u-e.x),z=e.z+t*(e.v-e.z)
+    const y=value(p,x,z)
+    if(planes.some(f=>value(f,x,z)<y-.0001))continue
+    if(cuts.every(k=>Math.abs(t-k)*e.w>.002))cuts.push(t)
+  }
+  return cuts.sort((a,c)=>a-c)
+}
+export function roof(b,outline,voids,lines,wall,peak,style,colour,detail,skin='roof',survey=null,source=outline){
+  if(peak<=wall+.18)style=0
+  const pitch=style===0?0:clamp(peak-wall,.24,6.85)
+  const basis=ridge(outline,lines,style)
+  const {c,s,planes,span}=basis
+  const height=riseAt(planes,wall,pitch)
+  const vec=p=>p.map(([x,z])=>new T.Vector2(x,z))
+  const inner=voids.filter(p=>p.length>2)
+  const idx=T.ShapeUtils.triangulateShape(vec(outline),inner.map(vec))
+  const all=outline.concat(...inner)
+  const ox=outline[0][0],oz=outline[0][1]
+  const material=skin==='roof'?'archIron':skin
+  const scale=skin==='panTiles'?1:skin==='archDeck'?3.12:.615
+  const stretch=Math.hypot(span,pitch)/span
+  Object.assign(height,{basis,planes,style,colour,skin,wall,peak:wall+pitch})
+  if(b.level<3)for(let i=0;i<lines.length;i++){
+    const e=lines[i]
+    e.left=miter(lines[(i+lines.length-1)%lines.length],e)
+    e.right=miter(e,lines[(i+1)%lines.length])
+  }
+  if(style&&survey?.length>=6&&!inner.length)
+    return measuredRoof(b,survey,outline,idx,wall,basis,colour,detail,skin,style,source)
+  const trim=style&&b.level<3?flashing(colour,skin==='panTiles',1.049):null
+  for(const triple of idx){
+    const original=triple.map(i=>all[i])
+    for(let face=0;face<planes.length;face++){
+      let p=original
+      for(let j=0;j<planes.length&&p.length>=3;j++)if(j!==face)p=clip(p,planes[face],planes[j])
+      if(p.length<3)continue
+      const uv=([x,z])=>{
+        x-=ox;z-=oz
+        const sign=face%2?-1:1
+        return face<2?[(x*c+z*s)/scale,(z*c-x*s)*stretch*sign/scale]:
+          [(z*c-x*s)/scale,(x*c+z*s)*stretch*sign/scale]
+      }
+      const point=([x,z])=>[x,height(x,z),z]
+      if(trim){
+        // Folded capping follows the exact ridge and hip segments, including
+        // the ends of gables where the old fixed sampling left daylight.
+        for(let i=0;i<p.length;i++){
+          const a=p[i],d=p[(i+1)%p.length]
+          if(Math.hypot(a[0]-d[0],a[1]-d[1])<.047)continue
+          const plane=planes[face]
+          for(let j=face+1;j<planes.length;j++){
+            if(Math.abs(value(plane,...a)-value(planes[j],...a))>.00001||
+               Math.abs(value(plane,...d)-value(planes[j],...d))>.00001)continue
+            fold(b,point(a),point(d),skin==='panTiles',trim,height)
+            break
+          }
+        }
+      }
+      for(let i=2;i<p.length;i++){
+        const a=p[0],k=p[i],m=p[i-1]
+        if(Math.abs((k[0]-a[0])*(m[1]-a[1])-(k[1]-a[1])*(m[0]-a[0]))<1e-6)continue
+        b.face(material,colour,point(a),point(k),point(m),null,[...uv(a),...uv(k),...uv(m)])
+      }
+    }
+  }
+  return height
+}
+export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth=null,home=null){
+  const {x,z,u,v,w,nx,nz}=e
+  const split=e.pitchBreaks??(h.bends?h.bends(e):breaks(e,h.planes))
+  const over=depth??(flat?.063:.264)
+  const left=e.left||[nx,nz],right=e.right||[nx,nz]
+  const at=t=>{
+    const ax=x+(u-x)*t,az=z+(v-z)*t
+    const dx=over*(left[0]+t*(right[0]-left[0]))
+    const dz=over*(left[1]+t*(right[1]-left[1]))
+    const y=h(ax,az)
+    // Continue the slope past its measured wall. On a convex corner the
+    // same miter and inward sample on either edge give a single eave point.
+    const slope=enable&&!flat?clamp(2*(y-h(ax-dx*.5,az-dz*.5)),-.146,.08):0
+    return {x:ax,z:az,y,u:ax+dx,v:az+dz,outer:y+slope}
+  }
+  let a=at(0)
+  for(let i=1;i<split.length;i++){
+    const d=at(split[i])
+    if(a.y>y+.001||d.y>y+.001){
+      const l=split[i-1]*w,r=split[i]*w
+      const physical=home&&lining==='siding'&&!b.level&&gableLaps(b,e,l,r,a.y,d.y,y,home,col)
+      if(!physical){
+        const scale=lining==='batten'||lining==='archBrick'?1:.5
+        const uv=lining==='siding'?[0,l/2.4,0,r/2.4,(d.y-y)/3.4,r/2.4,(a.y-y)/3.4,l/2.4]:
+          [l*scale,0,r*scale,0,r*scale,(d.y-y)*scale,l*scale,(a.y-y)*scale]
+        b.face(enable&&b.level<2?lining:'far',col,[a.x,y-.013,a.z],[d.x,y-.013,d.z],[d.x,d.y,d.z],[a.x,a.y,a.z],uv,[.972,.972,.748,.748])
+      }
+    }
+    if(enable){
+      const H=flat?.131:0
+      const bottom=flat?.147:.198
+      h.flashing??=flashing(h.colour,h.skin==='panTiles',1.014)
+      b.face('paint',trim,[a.x,a.y-bottom,a.z],[d.x,d.y-bottom,d.z],
+        [d.u,d.outer-bottom,d.v],[a.u,a.outer-bottom,a.v],null,[.226,.226,.672,.672])
+      b.face('paint',trim,[a.u,a.outer-bottom,a.v],[d.u,d.outer-bottom,d.v],
+        [d.u,d.outer+H,d.v],[a.u,a.outer+H,a.v],null,[.48,.48,.739,.739])
+      b.face('paint',h.flashing,[a.u,a.outer+H,a.v],[d.u,d.outer+H,d.v],
+        [d.x,d.y+H+.007,d.z],[a.x,a.y+H+.007,a.z],null,[.76,.76,1,1])
+      if(flat){
+        b.face('paint',h.flashing,[a.x,a.y-.016,a.z],[a.x,a.y+H+.007,a.z],
+          [d.x,d.y+H+.007,d.z],[d.x,d.y-.016,d.z],null,[.321,.79,.79,.321])
+      }
+      if(b.level===0&&!flat){
+        const dh=Math.abs(d.y-a.y)
+        const gutter=dh<.126
+        const y0=a.outer-(gutter?.064:.111),y1=d.outer-(gutter?.064:.111)
+        if(gutter){
+          b.pipe([a.u+nx*.036,y0,a.v+nz*.036],[d.u+nx*.036,y1,d.v+nz*.036],.067,h.flashing,'paint',.067,7)
+        }else{
+          b.line(a.u+nx*.031,y0,a.v+nz*.031,d.u+nx*.031,y1,d.v+nz*.031,.061,.073,trim)
+        }
+      }
+    }
+    a=d
+  }
+}

@@ -1,0 +1,264 @@
+// Local, seekable sheets. A script envelope also works from a double-clicked
+// file where fetch() of a sibling binary is ordinarily blocked. All payloads
+// are inert compressed data. Only the sheet IDs come from the visitor.
+import {fitReservePaths} from './stokes-levels.js'
+import {parcelSheets} from './streetscape-lot-index.js'
+import {pastureSheets} from './vegetation-maunga-sites.js'
+import {nativeGrid,onSlope,elevations} from './contours.js'
+import {restoreWestTerrace} from './streetscape-west-road.js'
+import {restoreAlbertMedian} from './streetscape-albert-levels.js'
+import structures from './structures.json' with {type:'json'}
+import {gunzipSync} from 'three/addons/libs/fflate.module.js'
+
+const openStructures=new Set(structures.shelters),removed=new Set(structures.omit)
+export const bridgeClearances=new Map(structures.lift)
+export const SPAN=1200,E=1756000,N=5919600
+export const keyOf=(i,j)=>i+'_'+j
+export const cellOf=(x,z)=>[Math.floor(x/SPAN),Math.floor(z/SPAN)]
+const pending=new Map()
+const section=path=>new URL(import.meta.env.BASE_URL+'Auckland-data/'+path+'.js',document.baseURI).href
+globalThis.loadAuckland=(id,data)=>{
+  const key=globalThis.document?.currentScript?.dataset?.aucklandData||id
+  const p=pending.get(key)
+  if(p&&key.split('/').at(-1)===id){p.cleanup();p.resolve(data)}
+}
+function request(path){
+  if(!/^(guide|names|skyline|texture|distant|vegetation-ridge|iron|docks|reefs|bridges|freeways|journeys|transport|rail|services|numbers\/\d+|sheets\/-?\d+_-?\d+|(?:landform|hills|ortho|detail|outlook|roofs|grades|earth|pasture|parcels)\/-?\d+_-?\d+)$/.test(path))
+    return Promise.reject(new Error('Invalid local sheet '+path))
+  const id=path
+  if(pending.has(id))return pending.get(id).promise
+  let resolve,reject
+  const promise=new Promise((yes,no)=>{resolve=yes;reject=no})
+  const el=document.createElement('script')
+  el.async=true
+  el.dataset.aucklandData=path
+  el.src=section(path)
+  const cleanup=()=>{
+    clearTimeout(timer)
+    el.onerror=el.onload=null
+    pending.delete(id)
+    el.remove()
+  }
+  function fail(){
+    cleanup()
+    reject(new Error('Could not load the Auckland survey '+path))
+  }
+  const timer=setTimeout(fail,45000)
+  el.onerror=fail
+  el.onload=()=>{if(pending.has(id))fail()}
+  pending.set(id,{promise,resolve,cleanup})
+  document.head.appendChild(el)
+  return promise
+}
+function bytes(s){
+  if(Uint8Array.fromBase64)return Uint8Array.fromBase64(s)
+  const b=atob(s),a=new Uint8Array(b.length)
+  for(let k=0;k<a.length;k++)a[k]=b.charCodeAt(k)
+  return a
+}
+const text=new TextDecoder()
+export async function decompress(encoded){
+  const data=bytes(encoded)
+  if(globalThis.DecompressionStream){
+    const ds=new DecompressionStream('gzip')
+    const body=new Blob([data]).stream().pipeThrough(ds)
+    return new Uint8Array(await new Response(body).arrayBuffer())
+  }
+  return gunzipSync(data)
+}
+export async function payload(id){
+  return decompress(await request(id))
+}
+export async function orthoPage(i,j,fine=false){
+  const blob=new Blob([bytes(await request((fine?'detail/':'ortho/')+keyOf(i,j)))],{type:'image/webp'})
+  return createImageBitmap(blob)
+}
+export async function readIndex(id){
+  return JSON.parse(text.decode(await payload(id)))
+}
+// Supplemental roof planes stay compressed on disk and binary in worker
+// messages. Parse locally to avoid cloning tens of thousands of objects.
+const roofSurvey=true
+const gradeSurvey=true
+const metreSurvey=true
+export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null){
+  const hd=new DataView(raw.buffer,raw.byteOffset,20)
+  if(hd.getUint32(0)!==0x414b4c32)throw Error('Unknown Auckland sheet format')
+  const i=hd.getInt32(4,true),j=hd.getInt32(8,true)
+  const trees=hd.getUint32(12,true),count=hd.getUint32(16,true)
+  const heights=new Int16Array(raw.buffer,raw.byteOffset+20,301*301)
+  // Invert both finite differences. In-place Int16 arithmetic intentionally
+  // wraps as it did when the neighbouring elevation differences were stored.
+  if(!integrated)for(let y=0;y<=300;y++){
+    const row=301*y
+    for(let x=1;x<=300;x++)heights[row+x]+=heights[row+x-1]
+    if(y)for(let x=0;x<=300;x++)heights[row+x]+=heights[row-301+x]
+  }
+  const pos=20+heights.byteLength
+  const zone=raw.subarray(pos,pos+90000),cover=raw.subarray(pos+90000,pos+180000)
+  const colour=new Uint16Array(raw.buffer,raw.byteOffset+pos+180000,22500)
+  const plants=raw.subarray(pos+225000,pos+225000+trees)
+  if(pos+225000+trees+count!==raw.length||trees%9)throw Error('Incomplete survey sheet')
+  const objects=JSON.parse(text.decode(raw.subarray(raw.length-count)))
+  fitReservePaths(objects,i,j)
+  if(i===1&&j===-1)restoreAlbertMedian(objects.c)
+  if(!i&&!j)restoreWestTerrace(objects.c)
+  // Includes several high, flat survey returns which came from road
+  // structures. The assembled road deck takes precedence over the infill.
+  objects.b=objects.b.filter(r=>{
+    if(removed.has(r[0]))return false
+    if(openStructures.has(r[0]))r[6]=13
+    return true
+  })
+  if(roofData){
+    const roof=JSON.parse(text.decode(roofData))
+    for(const r of objects.b){
+      const plant=roof.plant?.[r[0]]
+      if(!roof[r[0]]&&!plant)continue
+      r[9]??='';r[10]??=[];r[11]??=[]
+      r[12]=roof[r[0]]
+      if(plant)r[13]=plant
+    }
+  }
+  let mesh=null
+  if(gradeData?.length){
+    if(gradeData instanceof Int16Array)mesh=gradeData
+    else if(gradeData[0]===65&&gradeData[1]===75&&gradeData[2]===72)mesh=elevations(heights,gradeData)
+    else mesh=roadGrid(heights,gradeData)
+  }
+  if(nativeGrid(mesh))gradeData=mesh
+  return {i,j,x:i*SPAN,z:j*SPAN,mesh,gradeData,roofData,heights,zone,cover,colour,plants,...objects}
+}
+export class Archive{
+  constructor(){
+    this.native=metreSurvey
+    this.tiles=new Map()
+    this.loads=new Map()
+    this.indices=new Map()
+    this.known=null
+    this.listeners=new Set()
+    this.stats={decodes:0,maxDecode:0}
+  }
+  index(name){
+    if(!this.indices.has(name)){
+      this.indices.set(name,readIndex(name).then(index=>{
+        if(name==='guide')this.known=new Set(index.cells.map(([i,j])=>keyOf(i,j)))
+        return index
+      }).catch(error=>{this.indices.delete(name);throw error}))
+    }
+    return this.indices.get(name)
+  }
+  tile(x,z){
+    return this.tiles.get(keyOf(...cellOf(x,z)))
+  }
+  load(i,j){
+    const id=keyOf(i,j)
+    if(this.tiles.has(id))return Promise.resolve(this.tiles.get(id))
+    if(this.known&&!this.known.has(id))return Promise.resolve()
+    if(!this.loads.has(id)){
+      const job=Promise.all([
+        payload('sheets/'+id),
+        roofSurvey?payload('roofs/'+id):null,
+        this.native?payload('earth/'+id):gradeSurvey?payload('grades/'+id):null,
+        pastureSheets.has(id)?payload('pasture/'+id):null,
+        parcelSheets.has(id)?payload('parcels/'+id):null
+      ]).then(([raw,roofData,gradeData,pasture,parcels])=>{
+        const t=performance.now()
+        const sheet=unpackSheet(raw,false,roofData,gradeData)
+        if(pasture)sheet.pasture=pasture
+        if(parcels)sheet.parcels=parcels
+        if(sheet.i!==i||sheet.j!==j)throw Error('Misplaced survey sheet')
+        this.tiles.set(id,sheet)
+        this.stats.decodes++
+        this.stats.maxDecode=Math.max(this.stats.maxDecode,performance.now()-t)
+        for(const callback of this.listeners)callback(sheet)
+        return sheet
+      }).finally(()=>this.loads.delete(id))
+      this.loads.set(id,job)
+    }
+    return this.loads.get(id)
+  }
+  async around(x,z,range=310){
+    const queue=[]
+    const [i,j]=cellOf(x,z)
+    for(let row=Math.floor((z-range)/SPAN);row<=Math.floor((z+range)/SPAN);row++){
+      for(let col=Math.floor((x-range)/SPAN);col<=Math.floor((x+range)/SPAN);col++){
+        if(row!==j||col!==i)queue.push([col,row])
+      }
+    }
+    // Finish the sheet containing the eye first for address resolution.
+    const first=await this.load(i,j)
+    await Promise.all(queue.map(pair=>this.load(...pair)))
+    return first
+  }
+  retain(x,z,radius=2450){
+    for(const [id,s] of this.tiles)if(
+      Math.abs(x-s.x-SPAN/2)>radius+SPAN*.5||
+      Math.abs(z-s.z-SPAN/2)>radius+SPAN*.5
+    )this.tiles.delete(id)
+  }
+}
+
+// Reconstruct the 2 m vertices from four neighbouring measured heights
+// and a sparse signed adjustment. Keep straight edges against adjacent
+// 4 m meshes at every 120 m block boundary, regardless of stream order.
+function roadGrid(h,raw){
+  const width=601,n=width*width,bytes=(n+7)>>3
+  const count=(raw.length-bytes)>>1
+  if(count<0||count>n||count*2+bytes!==raw.length)throw Error('Invalid grade patch')
+  const field=new Float32Array(n)
+  let changed=0
+  for(let j=0,k=0;j<width;j++){
+    const row=(j>>1)*301,other=row+(j&1)*301
+    for(let i=0;i<width;i++,k++){
+      const l=i>>1,r=l+(i&1)
+      let d=0
+      if(raw[k>>3]&(1<<(k&7))){
+        d=(raw[bytes+changed]<<16|raw[bytes+count+changed]<<24)>>16
+        changed++
+      }
+      field[k]=(h[row+l]+h[row+r]+h[other+l]+h[other+r]+d)/128
+    }
+  }
+  if(changed!==count)throw Error('Incomplete grade patch')
+  for(let i=0;i<width;i+=60){
+    for(let j=1;j<width;j+=2){
+      const x=i*width+j,z=j*width+i
+      field[x]=(field[x-1]+field[x+1])*.5
+      field[z]=(field[z-width]+field[z+width])*.5
+    }
+  }
+  return field
+}
+
+export function surfaceAt(s,x,z){
+  if(!s)return -2.2
+  if(s.mesh){
+    if(nativeGrid(s.mesh))return onSlope(s.mesh,x-s.x,z-s.z)
+    const a=Math.max(0,Math.min(600,(x-s.x)*.5))
+    const b=Math.max(0,Math.min(600,(z-s.z)*.5))
+    const i=Math.min(599,a|0),j=Math.min(599,b|0),k=j*601+i
+    const u=a-i,v=b-j,h=s.mesh
+    return u+v<=1?h[k]*(1-u-v)+h[k+1]*u+h[k+601]*v:
+      h[k+602]*(u+v-1)+h[k+1]*(1-v)+h[k+601]*(1-u)
+  }
+  return rawGrade(s,x,z)
+}
+export function rawGrade(s,x,z){
+  if(!s)return -2.2
+  const u=(x-s.x)*.25,w=(z-s.z)*.25
+  const i=Math.max(0,Math.min(299,Math.floor(u)))
+  const j=Math.max(0,Math.min(299,Math.floor(w)))
+  const k=i+j*301,h=s.heights
+  const fx=Math.max(0,Math.min(1,u-i)),fz=Math.max(0,Math.min(1,w-j))
+  return ((1-fz)*(h[k]+fx*(h[k+1]-h[k]))+fz*(h[k+301]+fx*(h[k+302]-h[k+301])))/32
+}
+export const home={x:-199.74371,z:-67.51509,alt:55.54,angle:Math.atan2(.38220545,.92407737)}
+const c=Math.cos(home.angle),s=Math.sin(home.angle)
+export function toRegion(x,z,yaw=0,pitch=0){
+  return [home.x+c*x+s*z,home.z-s*x+c*z,yaw+home.angle,pitch]
+}
+export function toVilla(x,z,yaw=0,pitch=0){
+  x-=home.x;z-=home.z
+  return [c*x-s*z,s*x+c*z,yaw-home.angle,pitch]
+}

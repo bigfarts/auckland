@@ -1,0 +1,96 @@
+// Build one tightly packed, transferable record array per species in the
+// survey worker. The active camera only needs to select a subset of these
+// records for each LOD, without allocating a matrix or colours per plant.
+import {clamp} from './world.js'
+import {species} from './vegetation-species.js'
+import {gardenForms,leafyShrub,groundHugging} from './vegetation-flora.js'
+import {treeScale,bankRange} from './vegetation-materials.js'
+
+export const conifers=new Set(['cedar','norfolk','pine'])
+const canopy=new Set(['coast','rock','broad','bush','fig','kauri','podocarp','thicket'])
+
+// Matrix (0–15), bark tint or grade (16–18), leaf RGB (19–21), centre
+// height (22), reach (23), LOD scale (24) and squared visibility limit.
+export const stride=26
+
+function place(data,k,t,form,quality){
+  const a=t.yaw??t.key*.00421,c=Math.cos(a),s=Math.sin(a)
+  const width=t.wet?.232:form==='shrub'||form==='scrub'||form==='flowers'?.201:form.startsWith('nikau')?.31:.259
+  const x=t.rx*width,z=t.rz*width,h=t.h*.097
+  const stone=form==='basalt'||form==='stone'
+  data[k]=x*c
+  data[k+2]=-(t.yaw===undefined?z:x)*s
+  data[k+4]=t.dx*.124;data[k+5]=h;data[k+6]=t.dz*.124
+  data[k+8]=(t.yaw===undefined?x:z)*s
+  data[k+10]=z*c
+  if(t.trim){
+    const {nx,nz,scale}=t.trim
+    for(let j=k;j<k+12;j+=4){
+      const normal=(1-scale)*(nx*data[j]+nz*data[j+2])
+      data[j]-=normal*nx
+      data[j+2]-=normal*nz
+    }
+  }
+  // The upper terrain skin sits 132 mm above the base. Tiny plants
+  // need a proportionally shallower root than a full-size tree.
+  const grade=stone?.129:groundHugging.has(form)?.132-Math.min(.077,.041*t.h):.055
+  data[k+12]=t.x;data[k+13]=t.y+grade;data[k+14]=t.z
+  data[k+15]=1
+  if(stone||t.pitch||t.roll){
+    const factor=stone?.718:1
+    data[k+1]=(data[k]*t.pitch+data[k+2]*t.roll)*factor
+    data[k+9]=(data[k+8]*t.pitch+data[k+10]*t.roll)*factor
+  }
+  const tint=(t.key%19)*.017-.124
+  const grain=stone?.819+t.key%17*.018:.864+t.key%8*.049
+  if(t.gradeX!==undefined){
+    // On a slope, carry two height gradients and the original seed.
+    // The bark shader recovers both tint and grain from key % (8*19).
+    data[k+16]=t.gradeX
+    data[k+17]=-1-t.key%152
+    data[k+18]=t.gradeZ
+  }else{
+    data[k+16]=grain*(stone?.917+.312*tint:1+tint)
+    data[k+17]=grain*(stone?.928:1)
+    data[k+18]=grain*(stone?.963-.25*tint:1-tint*.37)
+  }
+
+  let light=clamp(.58+t.light*.027,.63,.963)*(t.grove?.96:1)
+  let red=.793+tint,green=1,blue=1.013-.618*tint
+  if(canopy.has(form)){red*=1.38;green*=1.066;blue*=1.113}
+  if(conifers.has(form)){red*=1.332;green*=.956;blue*=.713}
+  if(form==='coast'||form==='rock'){red*=1.08;green*=.906;blue*=1.198}
+  if(gardenForms.has(form)){
+    red*=1.34;green*=1.12;blue*=1.21
+    if(leafyShrub.has(form))light*=1.184
+  }
+  if(t.wet){red*=.951;green*=.927;blue*=1.179}
+  if(t.hue){red*=t.hue[0];green*=t.hue[1];blue*=t.hue[2]}
+  data[k+19]=red*light;data[k+20]=green*light;data[k+21]=blue*light
+  data[k+22]=t.y+grade+h*3.6
+  data[k+23]=t.h*.81+Math.max(t.rx,t.rz)
+  data[k+24]=treeScale(10*h,quality)
+  const limit=t.bank?bankRange+1:t.wet?500:stone?78:t.h<1.5?48:t.h<4.9?78:500
+  data[k+25]=limit*limit
+}
+
+export function treePacket(trees,quality){
+  const groups=new Map()
+  for(const t of trees){
+    const kind=t.vault!==undefined&&!t.raised?'vault'+t.vault:t.avenue?'avenue':species(t)
+    const mamaku=kind==='fern'&&(t.h>7.711||(t.key>>>5)%5<2)
+    const form=(t.bank?'bank-':t.raised?'road-':'')+(mamaku?'mamaku':kind)
+    if(!groups.has(form))groups.set(form,[])
+    groups.get(form).push(t)
+  }
+  const packet=[]
+  for(const [key,records] of groups){
+    const bank=key.startsWith('bank-')
+    const form=bank?key.slice(5):key
+    const data=new Float32Array(records.length*stride)
+    const base=form.startsWith('road-')?form.slice(5):form
+    for(let i=0;i<records.length;i++)place(data,i*stride,records[i],base,quality)
+    packet.push({form,data,bank})
+  }
+  return packet
+}

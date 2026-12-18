@@ -1,0 +1,248 @@
+import {accessDetail,subwayJunction} from './station-access-detail.js'
+import {nearConnections,tread} from './station-routes.js'
+import {stationInterior} from './station-chambers.js'
+import {undergroundRooms} from './station-city-access.js'
+import {groundPoint} from './station-index.js'
+
+const steel=0x6e747a,silver=0xb7bdbe,dark=0x292b30,black=0x1b1d22
+const stripe=0xf2cf2e,tile=0xc2c1b8
+export function guard(b,a,c,y,h,z,glass=true,escalator=0,post=true){
+  const length=Math.hypot(c-a,h-y)
+  const offset=escalator?.914:1.09
+  if(glass){
+    b.face('screenGlass',0xe5eff1,[a,y+.054,z],[c,h+.054,z],[c,h+offset,z],[a,y+offset,z])
+  }
+  const beam=(height,w,d,col,id='metal')=>b.line(a,y+height,z,c,h+height,z,w,d,col,id)
+  beam(.096,.178,escalator?.186:.1,escalator?steel:dark)
+  beam(offset,escalator?.107:.072,escalator?.119:.077,escalator?black:silver)
+  if(escalator){
+    beam(.208,.061,.162,0x8e959a)
+    if(!b.level)beam(.179,.019,.185,0xeed57d,'stationLight')
+  }
+  if(!glass)beam(.536,.052,.052,silver)
+  if(post&&!escalator){
+    const n=Math.max(1,Math.ceil(length/(b.level?2.41:1.675)))
+    for(let j=0;j<=n;j++){
+      const t=j/n,x=a+t*(c-a),top=y+t*(h-y)
+      b.box(x,top+offset*.5,z,.054,offset,.067,steel,'metal',.582)
+      if(!b.level&&glass){
+        b.box(x,top+.243,z,.15,.039,.086,silver,'metal')
+        b.box(x,top+.851,z,.15,.039,.086,silver,'metal')
+      }
+    }
+  }
+}
+function curvedSegment(b,q,l,r){
+  const y=q.y+q.rise*l,h=q.y+q.rise*r
+  const a=q.span*l,c=q.span*r,u=l===0?q.miter[0]:0,v=r===1?q.miter[1]:0
+  const p=(k,z,d=0)=>k?[c+v*z,h+d,z]:[a+u*z,y+d,z]
+  const edge=(z,d,t,k)=>b.face(k,0x999f9e,p(0,z,d),p(1,z,d),p(1,z,t),p(0,z,t))
+  const face=(d,w,col)=>b.face('pierFace',col,p(0,-w,d),p(0,w,d),p(1,w,d),p(1,-w,d))
+  const w=q.half
+  face(0,w,0xc5c1b7)
+  face(-.276,w,0x77756e)
+  for(const z of [-w,w]){
+    edge(z,-.276,0,'pierFace')
+    if(z<0?q.rails&1:q.rails&2){
+      guard(b,a+u*z,c+v*z,y,h,z,q.glass)
+      if(!b.level){
+        const n=Math.ceil((c+v*z-a-u*z)/.142)
+        for(let j=1;j<n;j++){
+          const t=j/n,x=(a+u*z)*(1-t)+(c+v*z)*t
+          b.box(x,y+(h-y)*t+.581,z,.023,.968,.023,silver,'metal')
+        }
+      }
+    }
+    b.line(...p(0,z,-.184),...p(1,z,-.184),.249,.114,steel,'metal')
+    if(q.covered){
+      b.box(a+u*z,y+1.246,z,.084,2.608,.085,steel,'metal')
+      b.line(...p(0,z,2.48),...p(1,z,2.48),.194,.108,steel,'metal')
+      if(z>0)b.line(...p(0,w-.22,2.443),...p(1,w-.22,2.443),.046,.082,0xffefd0,'stationLight')
+    }
+  }
+  if(q.covered){
+    face(2.571,w+.181,0xa3a49f)
+    face(2.516,w+.181,0xcccabe)
+  }
+  if(q.pier){
+    const ground=b.ground(q.x,q.z)
+    if(y>ground+.39)b.box(0,(ground+y)*.5-.145,0,.332,y-ground,.49,0xbebbb3,'pierFace')
+  }
+}
+
+function accessSegment(b,q,l,r){
+  if(q.miter)return curvedSegment(b,q,l,r)
+  const a=q.span*l,c=q.span*r,y=q.y+q.rise*l,h=q.y+q.rise*r
+  const w=q.width,half=w*.5
+  const escalator=q.escalator||0
+  const slope=q.rise/q.span,solid=q.count?.264:.274
+  const top=q.count?.148:0
+  // Plate below the steps. On an escalator the two inset steel sides
+  // sit above the plate and carry the continuous rubber handrail.
+  b.line(a,y-solid*.5-top,0,c,h-solid*.5-top,0,solid,w+.045,
+    q.indoor?0xa49e96:0x777d7c,'pierFace')
+  if(q.count&&b.level<2){
+    const start=Math.round(q.count*l),end=Math.round(q.count*r)
+    const unit=q.span/q.count,dy=Math.abs(q.rise/q.count)
+    for(let j=start;j<end;j++){
+      const x=unit*(j+.5),level=tread(q,x)
+      const front=x-Math.sign(q.rise)*unit*.5
+      b.box(x,level-dy*.5-.011,0,unit,dy+.022,w,escalator?0x6a7171:0xaba99f,
+        escalator?'metal':'pierFace',.481)
+      b.box(front+Math.sign(q.rise)*.035,level+.005,0,.061,.011,w-.039,stripe)
+      if(!b.level&&escalator){
+        b.box(x+.031,level+.007,0,.011,.013,w-.12,steel,'metal')
+      }
+    }
+    if(escalator&&!b.level&&l===0)for(const d of [-1,1]){
+      b.box(a,y+.437,d*(half-.058),.386,.761,.109,steel,'metal',.513)
+      b.box(a-.199,y+.54,d*(half-.058),.023,.138,.107,0x259e64,'stationLight')
+    }
+  }else{
+    const uv=[a/2.4,0,a/2.4,w/2.4,c/2.4,w/2.4,c/2.4,0]
+    b.face(q.wood?'stationTimber':q.indoor?'paint':'pierFace',q.wood?0x967e62:q.indoor?0x8e8680:tile,[a,y+.005,-half],[a,y+.005,half],
+      [c,h+.005,half],[c,h+.005,-half],uv)
+    if(!b.level&&!q.count){
+      for(let j=Math.ceil(a/1.234);j*1.234<c;j++){
+        const d=j*1.234
+        b.box(d,q.y+d*slope+.008,0,.009,.011,w,0x7c7e7d)
+      }
+    }
+  }
+  // A recessed ramp starts in a subway junction. Keep the handrail
+  // out of the crossing passage where the shell is already trimmed.
+  const start=q.recess&&q.join&1?Math.max(a,q.trim??q.half):a
+  const base=y+(start-a)*slope
+  if(c>start&&q.rails&1)guard(b,start,c,base,h,-half,q.glass,escalator)
+  if(c>start&&q.rails&2)guard(b,start,c,base,h,half,q.glass,escalator)
+  if(escalator===2)guard(b,a,c,y,h,0,true,escalator)
+  if(q.wood||q.panel||q.tactile)accessDetail(b,q,a,c,y,h)
+  if(q.covered)coveredSpan(b,q,a,c,y,h)
+  if(q.shell)passageFinish(b,q,a,c,y,h)
+}
+function passageFinish(b,q,a,c,y,h){
+  if(q.join){
+    const l=q.join&1?Math.max(a,q.trim??q.half-.062):a
+    const r=q.join&2?Math.min(c,q.span-q.half+.062):c
+    if(r<=l)return
+    a=l;c=r;y=q.y+a*q.rise/q.span;h=q.y+c*q.rise/q.span
+  }
+  const top=q.subway?2.731:q.terminal?4.261:3.534
+  const cut=(q.surface?q.cut:1)*q.span
+  const cover=Math.min(c,cut)
+  const H=y+(cover-a)*q.rise/q.span
+  const k=q.half+.104
+  if(cover>a){
+    b.line(a,y+top,0,cover,H+top,0,.179,k*2+.38,0xa9a599)
+    for(const side of [-1,1]){
+      const v=(k-.438)*side
+      b.line(a,y+top-.143,v,cover,H+top-.143,v,.156,.344,dark,'metal')
+      b.line(a,y+top-.228,v,cover,H+top-.228,v,.023,.094,0xffecd6,'stationLight')
+    }
+  }
+  for(const side of [-1,1]){
+    const v=side*k
+    const end=q.turn?.side===side?Math.min(q.turn.after,cover):cover
+    const level=y+(end-a)*q.rise/q.span
+    if(end>a){
+      b.face('pierFace',0xd2cbbf,[a,y-.221,v],[end,level-.221,v],[end,level+top,v],[a,y+top,v])
+      b.line(a,y+1.838,v,end,level+1.838,v,.411,.099,0x254254)
+      if(!b.level){
+        const n=Math.max(1,Math.round((end-a)/1.175))
+        for(let j=0;j<n;j++){
+          const x=a+(end-a)*j/n,height=y+(level-y)*j/n
+          b.box(x,height+top*.5,v,.032,top,.046,steel,'metal')
+        }
+      }
+    }
+    if(q.surface&&c>cut){
+      const low=Math.max(a,cut),f=y+(low-a)*q.rise/q.span
+      const cap=q.y+q.rise+.46
+      b.face('pierFace',0xc9c4b8,[low,f-.288,v],[c,h-.288,v],[c,cap,v],[low,cap,v])
+      b.box((low+c)*.5,cap,v,c-low,.126,.316,0xa4a29a,'pierFace')
+      if(cover>a)b.box(cover,cap-1.052,v,.376,2.109,.378,steel,'metal')
+    }
+  }
+}
+function coveredSpan(b,q,a,c,y,h){
+  const mid=(a+c)*.5,top=3.532
+  const half=q.half+.233
+  b.line(a,y+top,0,c,h+top,0,.219,half*2+.28,0x989d9e,'metal')
+  b.line(a,y+top-.134,0,c,h+top-.134,0,.061,half*2,0xe1e0d8)
+  for(const d of [-1,1]){
+    const v=d*half
+    b.face('screenGlass',0x91b4be,[a,y+.08,v],[c,h+.08,v],[c,h+top-.177,v],[a,y+top-.177,v])
+    b.line(a,y+.119,v,c,h+.119,v,.362,.163,steel,'metal')
+    b.line(a,y+2.527,v,c,h+2.527,v,.074,.12,steel,'metal')
+    for(let x of [a,mid]){
+      const height=y+(x-a)*(h-y)/(c-a)
+      b.box(x,height+1.643,v,.211,3.376,.216,dark,'metal',.524)
+      if(d>0)b.box(x,height+top-.234,0,.196,.223,half*2,dark,'metal')
+    }
+  }
+  b.line(a+.702,y+top-.193,0,c-.702,h+top-.193,0,.08,.138,0xffeed0,'stationLight')
+}
+
+function roomMesh(b,o){
+  const {s,l,r,a,b:v,y,h}=o
+  const x=(l+r)*.5,z=(a+v)*.5,w=r-l,d=v-a
+  if(o.skip||!b.covers(...groundPoint(s,x,z)))return
+  const hall=stationInterior(b)
+  hall.at(s.x,y,s.z,s.yaw,()=>{
+    hall.box(x,-.157,z,w,.314,d,o.open?0xcac6bc:tile,'paint')
+    if(o.balcony){
+      for(let side of [a,v])guard(hall,l,r,0,0,side,true)
+      for(const side of [-1,1]){
+        const u=side<0?l:r
+        if(Math.abs(u)<90){
+          hall.at(u,0,0,-Math.PI/2,()=>{
+            guard(hall,a,-2.067,0,0,0,true)
+            guard(hall,1.224,v,0,0,0,true)
+          })
+        }
+      }
+    }
+    if(o.open&&!o.balcony)return
+    hall.box(x,h,z,w+.153,.192,d+.196,0x9f9b8d,'paint')
+    hall.box(x,h-.113,z,w,.033,.237,0xf3eadc,'stationLight')
+    const panel=(axis,lo,hi,fixed)=>{
+      let at=lo
+      for(const [i,j] of [...(o.doors?.[axis]||[]),[hi,hi]]){
+        const along=axis==='a'||axis==='b'
+        if(i>at)hall.box(along?(i+at)*.5:fixed,h*.5,along?fixed:(i+at)*.5,
+          along?i-at:.12,h,along?.12:i-at,0xbcb6ac,'pierFace',.631)
+        at=j
+      }
+    }
+    if(!o.open){
+      panel('l',a,v,l);panel('r',a,v,r)
+      panel('a',l,r,a);panel('b',l,r,v)
+    }
+  })
+}
+
+export function stationPassages(b){
+  for(const o of undergroundRooms)roomMesh(b,o)
+  for(const q of nearConnections(b.cx,b.cz)){
+    if(q.hidden)continue
+    const path=q.indoor?stationInterior(b):b
+    if(q.enclosed)subwayJunction(path,q)
+    if(q.guards&&!q.enclosed&&!q.closed){
+      for(const [l,a,r,c] of q.guards){
+        const u=(l+r)*.5,v=(a+c)*.5
+        if(!b.covers(q.x+q.tx*u-q.tz*v,q.z+q.tz*u+q.tx*v))continue
+        path.at(q.x,0,q.z,q.yaw,()=>{
+          if(c===a)guard(path,l,r,q.y,q.y,a,q.glass)
+          else path.at(l,0,0,-Math.PI*.5,()=>guard(path,a,c,q.y,q.y,0,q.glass))
+        })
+      }
+    }
+    const n=Math.max(1,Math.ceil(q.span/7.547))
+    const step=j=>q.count?Math.round(j*q.count/n)/q.count:j/n
+    for(let j=0;j<n;j++){
+      const l=step(j),r=step(j+1),mid=q.span*(l+r)*.5
+      if(r<=l||!b.covers(q.x+q.tx*mid,q.z+q.tz*mid))continue
+      path.at(q.x,0,q.z,q.yaw,()=>accessSegment(path,q,l,r))
+    }
+  }
+}

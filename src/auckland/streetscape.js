@@ -1,0 +1,28 @@
+import {survey,junctions} from './streetscape-survey.js'
+import {signposts} from './streetscape-signs.js'
+import {utilities} from './streetscape-power.js'
+import {boundaries} from './streetscape-fronts.js'
+import {furniture} from './streetscape-furniture.js'
+import {bluestone} from './streetscape-albert.js'
+import {forkSigns} from './streetscape-gantries.js'
+import {underpasses} from './streetscape-underpasses.js'
+import {siloPlaza} from './streetscape-plaza.js'
+import {railways} from './streetscape-track.js'
+import {station} from './streetscape-lynn-station.js'
+import {levelCrossings} from './streetscape-crossing.js'
+
+export function streetscape(b){
+  const all=survey(b,b.level===2?24:31)
+  if(b.level<2)all.nodes=junctions(b)
+  signposts(b,all)
+  utilities(b,all)
+  furniture(b,all)
+  boundaries(b,all)
+  bluestone(b)
+  underpasses(b)
+  forkSigns(b)
+  siloPlaza(b)
+  railways(b)
+  levelCrossings(b)
+  station(b)
+}

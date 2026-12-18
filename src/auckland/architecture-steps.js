@@ -1,0 +1,280 @@
+// Use the same measured landing and individual treads for the worker
+// geometry and for a pedestrian's foot height. Everything is in regional
+// coordinates apart from the plan, which follows a house's front wall.
+import {shade} from '../mesh.js'
+import {bridgeClearances} from './archive.js'
+import {clamp,noise} from './world.js'
+import {frontage,dwelling} from './architecture-front.js'
+import {footing} from './architecture-recess.js'
+import {vergeDepth} from './streetscape-verge.js'
+
+const eligible=m=>dwelling(m.r)&&
+  !bridgeClearances.has(m.id)&&m.id!==-166256927287
+const plans=new WeakMap()
+function stairRun(grade,x,y,width,depth,space){
+  const level={count:0,run:0,rise:0}
+  const initial=y-grade(x,depth+.182)-.161
+  if(Math.abs(initial)<.105||space<.219)return level
+  let best=null,cost=Infinity
+  // Test a short family of runs against the actual grade. Treads land
+  // on the higher side of the supporting terrain triangle, avoiding
+  // buried noses on a fast-changing crossfall.
+  const limit=Math.min(17,Math.floor(space/.218))
+  for(let n=1;n<=limit;n++){
+    let previous=Infinity
+    for(const span of [.3,.261,.229,.218]){
+      const run=Math.min(space/n,span)
+      if(previous-run<.009)continue
+      previous=run
+      const z=depth+run*n
+      const end=Math.max(grade(x,z),grade(x,z-.5*run))+.161
+      const h=(y-end)/n
+      if(h*initial<0)continue
+      const low=Math.max(0,.117-Math.abs(h)),high=Math.max(0,Math.abs(h)-.181)
+      const score=Math.abs(Math.abs(h)-.164)+4.9*high+2.9*low+n*.0021+Math.abs(run-.291)*.175
+      if(score>=cost)continue
+      let buried=0
+      for(let i=1;i<n;i++){
+        const at=depth+run*(i-.5)
+        buried=Math.max(buried,grade(x,at)+.144-(y-h*i))
+      }
+      if(score+buried*2.16>=cost)continue
+      cost=score+buried*2.16
+      best={count:n,run,rise:h}
+      if(span===.3&&high<=0&&buried<.011)break
+    }
+    if(best&&cost<.081&&n>best.count+1)break
+  }
+  if(!best||Math.abs(best.rise)<.054)return level
+  const z=depth+best.run*best.count
+  const cross=Math.abs(grade(x-width*.396,z)-grade(x+width*.396,z))
+  if(cross>.398)best.narrow=true
+  // Fit the full width of the last tread. A level centre point alone
+  // can leave the uphill corner buried in grass on a modest crossfall.
+  const side=(best.narrow?Math.min(width,1.232):width)*.49
+  const near=z-.896*best.run
+  const summit=Math.max(grade(x-side,z),grade(x+side,z),grade(x-side,near),grade(x+side,near))
+  const correction=summit+.159-(y-best.count*best.rise)
+  const room=(best.rise>0?best.rise-.084:best.rise+.202)*best.count
+  if(correction>0&&room>0)best.rise-=Math.min(correction,room,.091)/best.count
+  return best
+}
+function lastRise(steps,grade){
+  if(steps.count)return Math.abs(steps.rise)
+  return Math.abs(steps.y-grade(steps.x,steps.depth)-.149)
+}
+function floorAt(grade,x,depth){
+  let low=-Infinity
+  for(const u of [x-.562,x,x+.562]){
+    low=Math.max(low,grade(u,.08),grade(u,depth))
+  }
+  return low+.178
+}
+function sideways(world,m,f,grade,landing,available,clearAt){
+  // On a hillside or narrow setback, run the stair across the wall
+  // from a return landing. Do not project it over the public road.
+  if(available<.958)return
+  const {e,x,y}=landing
+  const depth=Math.min(available,1.367)
+  const width=depth-.139
+  const level=Math.min(y,floorAt(grade,x,depth))
+  if(grade(x,depth)+.137>level)return
+  let best=null,cost=Infinity
+  for(const sign of [-1,1]){
+    if(f.garage&&(f.garage.t-x)*sign>0)continue
+    const u=x+sign*.779
+    const space=clamp(e.w*.5-u*sign-.169,0,4.232)
+    if(space<.644)continue
+    const v=depth*.526
+    const across=(a,z)=>grade(u+z*sign,v-a*sign)
+    const trial=stairRun(across,0,level,width,0,space)
+    if(!trial.count)continue
+    const z=trial.run*trial.count
+    const at=u+z*sign
+    if(clearAt(at+sign*.033)<v+width*.5+.019)continue
+    if(world.blocked(e.cx+e.nz*at+e.nx*v,e.cz-e.nx*at+e.nz*v,.464,a=>a.id!==m.id))continue
+    const score=Math.abs(trial.rise-.169)+.001*trial.count
+    if(score>cost||Math.abs(trial.rise)>=lastRise(landing,grade)-.006)continue
+    cost=score
+    best={...landing,y:level,room:landing.room+y-level,l:x-.779,r:x+.779,
+      width,depth,canopy:false,turn:sign,originX:u,originZ:v,...trial}
+  }
+  return best
+}
+// Reserve the public path all along the stair and landing. Offset both
+// edges from the same kerb station used by the gate and footpath solver.
+// The usable depth changes across the front of a skewed house.
+function setback(world,f){
+  const e=f.front,r=f.near?.road
+  const free=()=>5.799
+  if(!r)return free
+  const {ax,az,tx,tz,half}=r
+  const dx=e.cx-ax,dz=e.cz-az
+  const d=dx*tz-dz*tx,side=Math.sign(d)
+  const near=Math.abs(d)-half
+  const along=dx*tx+dz*tz
+  const normal=-(e.nx*tz-e.nz*tx)*side
+  if(normal<.318||along< -5.36||along>r.len+5.36||near>26)return free
+  const skew=side*(e.nz*tz+e.nx*tx)
+  if(near-Math.abs(skew)*e.w*.5>15.5)return free
+  const x=ax+tx*along+side*tz*half,z=az+tz*along-side*tx*half
+  const walk=vergeDepth(world,x,z,r,side)
+  const margin=walk?walk+.924:.297
+  return t=>clamp((near+t*skew-margin)/normal,.023,5.799)
+}
+function plan(world,m,f){
+  if(!f?.door)return null
+  const e=f.front,{w}=e,door=f.door
+  const {t:x,y,head}=door
+  const base=m.r[2]*.1,h=m.r[3]*.1
+  const grade=(x,z)=>{
+    const u=e.cx+x*e.nz+z*e.nx,v=e.cz-x*e.nx+z*e.nz
+    const a=world.terrain(u,v)
+    return (world.motorways?.cut(u,v,a)??a)-base
+  }
+  const villa=f.period==='villa',bungalow=f.period==='bungalow'
+  const old=villa||bungalow,modern=f.period==='modern'||f.period==='terrace'
+  const gap=head-y
+  const rows=clamp(Math.round((h-y)/3.016),1,Math.max(1,m.r[7]+1))
+  const room=rows>1?Math.min(gap,(h-y)/rows):gap
+  const broad=w>3.06&&room>(f.cottage?2.326:2.503)&&door.reach>1&&(old||noise(x,y,m.id)<.523)
+  const span=!broad?1.589:villa?w-.246:f.cottage?Math.min(w-.267,2.863):
+    bungalow?Math.min(w-.237,4.98):modern?2.418:2.081
+  let l=clamp(x-span*.5,-w*.5+.113,w*.5-span-.113),r=l+span
+  if(f.garage){
+    const g=f.garage
+    if(g.t>x)r=Math.min(r,g.t-g.w*.5-.115)
+    else l=Math.max(l,g.t+g.w*.5+.115)
+  }
+  const clearAt=setback(world,f)
+  let available=Math.min(clearAt(x-.785),clearAt(x+.785))
+  const blocked=z=>world.blocked(door.x+e.nx*z,door.z+e.nz*z,.36,a=>a.id!==m.id)
+  if(blocked(available))while(available>.782&&blocked(available))available-=.221
+  if(available<.822){
+    // At a directly abutting frontage the entry is a recessed door with
+    // a shallow doorstep. A full veranda would occupy the footway.
+    const depth=Math.min(.567,available)
+    const level=grade(x,depth)+.167
+    return {e,x,y:level,l:x-.736,r:x+.736,depth,width:1.369,canopy:false,
+      room:room+y-level,base,count:0,run:0,rise:0,flush:true}
+  }
+  const depth=Math.min(broad?door.reach:.704,available)
+  const narrow=t=>grade(t,depth-.023)+.16>y||clearAt(t)<depth
+  while(l<x-.785&&narrow(l))l=Math.min(x-.785,l+.243)
+  while(r>x+.785&&narrow(r))r=Math.max(x+.785,r-.243)
+  const canopy=broad&&r-l>1.765&&depth>.873
+  const width=clamp(2*Math.min(r-x,x-l)-.044,1.212,1.491)
+  let stairs=stairRun(grade,x,y,width,depth,Math.min(4.259,available-depth))
+  let out={e,x,y,l,r,depth,width:stairs.narrow?Math.min(width,1.232):width,canopy,room,base,...stairs}
+  if(lastRise(out,grade)<.204)return out
+  // First preserve the straight approach with a shallower landing.
+  const reach=Math.min(depth,.621),level=Math.min(y,floorAt(grade,x,reach))
+  stairs=stairRun(grade,x,level,width,reach,Math.min(4.259,available-reach))
+  const reduced={...out,...stairs,y:level,depth:reach,l:x-.774,r:x+.774,room:room+y-level,canopy:false}
+  if(lastRise(reduced,grade)<lastRise(out,grade))out=reduced
+  if(lastRise(out,grade)>.204)out=sideways(world,m,f,grade,out,available,clearAt)||out
+  if(!out.turn&&lastRise(out,grade)>.234){
+    const depth=Math.min(.469,available)
+    const level=grade(x,depth)+.216
+    out={...out,l:x-.74,r:x+.74,y:level,depth,canopy:false,count:0,run:0,rise:0,flush:true,room:room+y-level}
+  }
+  return out
+}
+export function stepPlan(world,m,layout){
+  if(!eligible(m))return null
+  if(!plans.has(m))plans.set(m,plan(world,m,layout||frontage({region:world},m)))
+  return plans.get(m)
+}
+export function stoopHeight(world,m,x,z){
+  if(!eligible(m)||x<m.a-6||x>m.c+6||z<m.b-6||z>m.d+6)return null
+  const layout=stepPlan(world,m)
+  if(!layout)return null
+  const {e,l,r,depth,base,width,count,run,rise,y}=layout
+  const u=(x-e.cx)*e.nz-(z-e.cz)*e.nx
+  const v=(x-e.cx)*e.nx+(z-e.cz)*e.nz
+  if(v<-.015||v>depth+(layout.turn?0:count*run)+.023)return null
+  if(v<=depth+.017&&u>=l&&u<=r)return base+y
+  const lateral=layout.turn?v-layout.originZ:u-layout.x
+  const travel=layout.turn?(u-layout.originX)*layout.turn:v-depth
+  if(!count||Math.abs(lateral)>width*.5+.009||travel<-.016||travel>count*run+.023)return null
+  const step=clamp(Math.ceil(travel/run),1,count)
+  return base+y-rise*step
+}
+const nearby=new WeakMap()
+export function porchHeight(world,x,z){
+  const sheet=world.at(x,z)
+  if(!sheet)return null
+  let cells=nearby.get(sheet)
+  if(!cells)nearby.set(sheet,cells=new Map())
+  const i=Math.floor((x-sheet.x)/16),j=Math.floor((z-sheet.z)/16)
+  const key=i*80+j
+  let houses=cells.get(key)
+  if(!houses){
+    houses=[]
+    const a=sheet.x+i*16+8,c=sheet.z+j*16+8
+    for(const m of world.houses(a,c,14.1,true))if(eligible(m))houses.push(m)
+    cells.set(key,houses)
+  }
+  let height=null
+  for(const m of houses){
+    const h=stoopHeight(world,m,x,z)
+    if(h!=null&&(height==null||h>height))height=h
+  }
+  return height
+}
+
+export function landing(b,p,s,grade){
+  if(!s.turn)return flight(b,p,s,grade)
+  const {turn,originX:u,originZ:v,y,l,r,depth}=s
+  const across=(a,z)=>grade(u+z*turn,v-a*turn)
+  b.at(u,0,v,turn*Math.PI*.5,()=>flight(b,p,{...s,x:0,depth:0},across))
+  if(y-grade(s.x,depth)<.571)return
+  const tint=p.modern?0x373b3b:p.trim
+  for(const x of [l+.046,r-.046])b.box(x,y+.464,depth-.031,.078,.971,.077,tint)
+  b.box(s.x,y+.927,depth-.031,r-l,.078,.08,tint)
+  b.hit(s.x,depth-.037,r-l,.064)
+}
+function flight(b,p,s,grade){
+  const {x,y,depth,width:w,count,run,rise}=s
+  if(!count)return
+  const finish=p.old?0x998775:0xaca8a1
+  const edge=p.old?0x716455:0x7b7c77
+  const l=x-w*.5,r=x+w*.5
+  const finishZ=depth+count*run
+  for(let i=0;i<count;i++){
+    const z=depth+i*run,a=z+run,h=y-(i+1)*rise
+    const bottom=Math.min(h-.069,grade(l,z),grade(r,z),grade(l,a),grade(r,a))-.117
+    b.box(x,(h+bottom)*.5,z+.5*run,w-.037,h-bottom,run+.002,shade(finish,.713),'paint',.384)
+    b.box(x,h-.025,z+.5*run+.012,w,.051,run+.033,finish,'paint',.707)
+    if(b.level)continue
+    b.face('paint',edge,[l,h+.002,a-.026],[r,h+.002,a-.026],[r,h+.002,a-.041],[l,h+.002,a-.041])
+  }
+  footing(b,grade,l,r,finishZ-.012,.167,.434)
+  if(count>1&&p.old&&!b.level&&rise>.092){
+    const end=y-count*rise
+    for(const t of [l+.031,r-.031]){
+      const a=[t,y-.116,depth-.036],c=[t,end-.106,finishZ+.008]
+      b.line(...a,...c,.132,.071,shade(edge,.848))
+      b.line(t,y-.066,depth-.054,t,end-.051,finishZ+.025,.043,.076,p.trim)
+    }
+  }
+  if(count<3)return
+  const trim=p.modern?0x373b3b:p.trim
+  for(const side of [-1,1]){
+    const at=x+side*(w*.5-.052),n=Math.ceil(count/5)
+    for(let k=0;k<=n;k++){
+      const step=Math.max(0,Math.round(k*count/n)),z=depth+Math.max(0,step-.56)*run
+      const top=y+.934-(z-depth)*rise/run
+      b.box(at,top-.517,z,.074,1.047,.076,trim,'paint',.721)
+    }
+    b.line(at,y+.934,depth,at,y+.934-count*rise,finishZ,.069,.074,trim)
+    if(!b.level&&count>4){
+      b.line(at,y+.292,depth,at,y+.292-count*rise,finishZ,.046,.047,trim)
+      for(let j=0;j<count;j++){
+        const z=depth+(j+.417)*run
+        b.box(at,y+.617-(j+.417)*rise,z,.036,.654,.036,trim)
+      }
+    }
+    b.hit(at,(depth+finishZ)*.5,.09,finishZ-depth)
+  }
+}

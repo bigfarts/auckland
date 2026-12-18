@@ -1,0 +1,267 @@
+AUCKLAND   /   TĀMAKI MAKAURAU, NEW ZEALAND
+
+This is an interactive reconstruction. Survey dates, resolution and coverage differ across the region. Surveyed footprints, levels and transport alignments guide the geometry. Façades, gardens, interiors, signs, vessel types and moving vehicles include artistic estimates. Addresses are generalised for lookup. The weather and train simulations are illustrative. No endorsement by any provider is implied.
+
+REFERENCE AND DATA
+
+© OpenStreetMap contributors, ODbL 1.0
+OpenStreetMap contributes street and path geometry, names, turn and bridge information, rail alignments, coastline, harbour structures, points of interest and vegetation. Data have been reprojected, simplified, tiled and fitted to the elevation model. Map data are available under the Open Database License. The converted survey records are distributed with this viewer in Auckland-data and the corresponding processing code is in scripts/auckland.
+https://download.geofabrik.de/australia-oceania/new-zealand.html
+https://www.openstreetmap.org/copyright
+https://www.openstreetmap.org/#map=18/-36.8555/174.7486
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Elevation © Regional Software Holdings Limited, CC BY 4.0
+Auckland Part 1 LiDAR 1 m DEM and DSM (2024), produced by Woolpert. Sourced via Toitū Te Whenua Land Information New Zealand (LINZ). Sampled across Auckland to derive terrain, cliffs, bridge elevations, building volumes, road sections and planting.
+https://nz-elevation.s3.ap-southeast-2.amazonaws.com/auckland/auckland-part-1_2024/dem_1m/2193/collection.json
+https://nz-elevation.s3.ap-southeast-2.amazonaws.com/auckland/auckland-part-1_2024/dsm_1m/2193/collection.json
+
+Terrain and surface heights © Regional Software Holdings Limited, CC BY 4.0
+Auckland Part 2 LiDAR 1 m DEM and DSM (2024), produced by Woolpert, via LINZ. Sampled for ground and roof elevations, vegetation and distant relief.
+https://nz-elevation.s3.ap-southeast-2.amazonaws.com/auckland/auckland-part-2_2024/dem_1m/2193/collection.json
+https://nz-elevation.s3.ap-southeast-2.amazonaws.com/auckland/auckland-part-2_2024/dsm_1m/2193/collection.json
+
+Auckland Part 1, New Zealand 2024 point cloud, CC BY 4.0
+Ministry for the Environment, Regional Software Holdings Limited and Toitū Te Whenua Land Information New Zealand (LINZ), 2025. Captured by Woolpert and distributed via OpenTopography and LINZ. Classified vegetation returns were filtered and grouped to model the trees and back gardens.
+https://doi.org/10.5069/G9HH6H8T
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA31_2024_1000_3750.laz
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3701.laz
+
+Aerial imagery reference © Auckland Council, CC BY 4.0
+Auckland 7.5 cm Urban Aerial Photos (2024–2025), produced by Aerial Surveys and sourced via LINZ. Downsampled for the ground, vegetation, roof colours and urban context. Survey measurements inform shorelines, moored vessels, road surfaces and building details.
+https://data.linz.govt.nz/layer/121752-auckland-0075m-urban-aerial-photos-2024-2025/
+https://nz-imagery.s3.ap-southeast-2.amazonaws.com/auckland/auckland_2024_0.075m/rgb/2193/collection.json
+https://creativecommons.org/licenses/by/4.0/
+
+Auckland 0.25 m Rural Aerial Photos (2024), © National Institute of Water and Atmospheric Research, CC BY 4.0. Produced by Aerial Surveys and sourced via LINZ. Resampled to fit the rural terrain.
+https://nz-imagery.s3.ap-southeast-2.amazonaws.com/auckland/auckland_2024_0.25m/rgb/2193/collection.json
+
+LINZ, Toitū Te Whenua Land Information New Zealand, CC BY 4.0. Contains data sourced from the LINZ Data Service and licensed for reuse under CC BY 4.0. NZ Building Outlines, NZ Addresses and NZ Primary Parcels were filtered to the survey and converted to local building meshes, a search index, and estimates of fence and garden alignments.
+https://data.linz.govt.nz/layer/101290-nz-building-outlines/
+https://www.arcgis.com/home/item.html?id=3632c8130f034ff8bbfb122a50533550
+https://data.linz.govt.nz/layer/50772-nz-primary-parcels/
+https://creativecommons.org/licenses/by/4.0/
+
+Street distribution alignments adapted from Vector Limited, CC BY 4.0. Rendered poles and overhead wires are estimates based on simplified public street alignments and survey heights. Do not use this reconstruction to locate services.
+https://www.arcgis.com/home/item.html?id=45a165ecd0aa432484bedf1e9de9cf9d
+https://creativecommons.org/licenses/by/4.0/
+
+Stats NZ, regional council boundaries, CC BY 4.0. Used to identify survey coverage.
+https://www.arcgis.com/home/item.html?id=9a42b0c842f949f186d5df163d3b6bfe
+
+Auckland Transport, CC BY 4.0. Roading, bus, traffic, parking, ferry and train GIS data supply locations and attributes. Harbourmaster mooring site geometry and length were compared with the aerial survey to estimate occupied sites. Survey records were reprojected, filtered and associated with the local network.
+https://at.govt.nz/about-us/at-data-sources/
+https://www.arcgis.com/home/item.html?id=d43c489e7027489b88bcdedffc3be6c6
+https://www.arcgis.com/home/item.html?id=d5a4db7acb5a45a9a4f1bd08a3f0f0a6
+https://www.arcgis.com/home/item.html?id=a204ffd92f7546e898402e064bda6609
+https://www.arcgis.com/home/item.html?id=4da9854830184c698dc38ca8d4a63927
+https://www.arcgis.com/home/item.html?id=e84fd237aa8849c99bc07e58dd471e90
+https://www.arcgis.com/home/item.html?id=c82756c875ff4e9fad0bc7a9f97ef7a8
+https://www.arcgis.com/home/item.html?id=e283e6eac441485994afe02a416ca8fb
+https://at.govt.nz/maritime-safety/moorings
+
+Train routes, stop patterns, platform assignments and service calendars derived from Auckland Transport GTFS, 17 December 2026, CC BY 4.0. The display and motion are simulations. Some trip timings have small adjustments for train clearance. Check the operator for live services.
+https://at.govt.nz/about-us/at-data-sources/general-transit-feed-specification/
+https://gtfs.at.govt.nz/gtfs.zip
+
+NZ Transport Agency Waka Kotahi, CC BY 4.0. Speed limit zones from the National Speed Limit Register, matched to sign sites. Traffic volumes inform the simulation.
+https://www.arcgis.com/home/item.html?id=aa376f1f2f3643bdac4d18855229239c
+https://www.arcgis.com/home/item.html?id=b90f8908910f44a493c6501c3565ed2d
+https://www.nzta.govt.nz/assets/projects/ahb/docs/assessment-report.pdf
+https://www.nzta.govt.nz/resources/traffic-control-devices-manual/part-10-motorways-and-expressways
+
+Auckland Council, Auckland Unitary Plan, Schedule 15. Architectural character reference.
+https://unitaryplan.aucklandcouncil.govt.nz/Images/Auckland%20Unitary%20Plan%20Operative/Chapter%20L%20Schedules/Schedule%2015%20Special%20Character%20Schedule%20Statements%20and%20Maps.pdf
+
+Picton Street, Freemans Bay looking ENE from Ponsonby end, Bojan Jankuloski, Wikimedia Commons. Used as a visual reference for the composition, lens and solar position estimates. The photograph is not embedded in this scene.
+https://commons.wikimedia.org/wiki/File:Picton_Street,_Freemans_Bay_looking_ENE_from_Ponsonby_end.jpg
+
+Street references from KartaView contributors (CC BY-SA 4.0), 2018–2019. The team checked proportions and arrangements visually. The photographs are not included in the simulation.
+Contributor 17469, sequences 1330427, 1336665, 1336687, 1337919, 1340003, 1340471, 1344029, 1369554, 1377829, 1380274, 1384478
+Contributor 16579, sequences 1351987, 1352245, 1386874
+Contributor 16483, sequence 1353529
+Contributor 17309, sequence 1339635
+Contributor 17281, sequence 1347811
+Additional KartaView references include sequences 1313029 and 1469794 and photos 358108623, 358108625, 381084022, 433123181 and 376646772.
+https://kartaview.org/terms
+https://kartaview.org/details/1353529/3664
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Selected architectural and landscape references. The viewer uses original geometry.
+https://uceap.universityofcalifornia.edu/life-in-auckland-new-zealand
+https://www.wsp.com/en-nz/projects/auckland-harbour-bridge-road-lighting-renewal
+https://vector.co.nz/vector-lights
+https://www.landlab.studio/work/te-ara-i-whiti-light-path
+https://landezine-award.com/te-wananga/
+https://www.heritage.org.nz/list-details/670/Public%20Shelters%20%28Former%29
+https://www.heritage.org.nz/list-details/124/Domain%20Wintergardens
+https://www.gardens.org.nz/visit/auckland-domain-wintergardens
+https://www.nzia.co.nz/awards/local-architecture-awards/auckland-domain-wintergarden-restoration-and-seismic-upgrade/11625/
+https://ourauckland.aucklandcouncil.govt.nz/news/2018/8/gardening-tips-from-auckland-s-wintergardens-team/
+https://gardenclubofpei.blogspot.com/2013/12/gardens-of-world-auckland-domain-new.html
+Tropical House visual references on Wikimedia Commons. Photographs are not redistributed.
+Daderot, Tropical House, Auckland Domain Winter Garden
+https://commons.wikimedia.org/wiki/File:Tropical_House_-_Auckland_Domain_Winter_Garden_-_Auckland,_NZ_-_DSC08642.jpg
+Andy king50, Auckland Domain Wintergarden tropical house water basin, CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:Auckland_domain_wintergarden_tropical_house_water_basin.JPG
+https://creativecommons.org/licenses/by-sa/3.0/
+https://www.cityraillink.co.nz/crl-tunnels
+https://www.cityraillink.co.nz/maungawhau-station
+https://www.cityraillink.co.nz/te-waihorotiu-station
+https://www.cityraillink.co.nz/karanga-a-hape-station
+https://www.cityraillink.co.nz/waitemata-station-britomart
+https://www.kendavisarchitects.com/newmarket-railway-station.php
+https://img.scoop.co.nz/media/pdfs/1206/AUCKLAND_EMUs_Technical_Summary.pdf
+https://www.tehuiatrain.co.nz/using-the-train/accessibility/
+https://www.bvn.com.au/project/asb-north-wharf/
+https://architecturenow.co.nz/articles/cedar-crucible-asb-waterfront-theatre/
+https://www.aucklandmuseum.com/your-museum/museum-lighting-schemes
+
+SKY AND WEATHER
+
+The optional live setting obtains numerical weather model data for central Auckland from Open-Meteo, CC BY 4.0. Cloud layers, rain intensity, surface wetness and local visibility are interpretations of the model values. The viewer requests the public non-commercial endpoint only when the user selects this feature.
+https://open-meteo.com/
+https://open-meteo.com/en/docs
+https://open-meteo.com/en/terms
+https://creativecommons.org/licenses/by/4.0/
+
+Solar position estimates for the calibrated study use NOAA solar equations. The moving sun, lunar position and sidereal time use astronomical approximations from the US Naval Observatory and Paul Schlyter.
+https://aa.usno.navy.mil/faq/sun_approx
+https://aa.usno.navy.mil/faq/GAST
+https://stjarnhimlen.se/comp/tutorial.html
+https://gml.noaa.gov/grad/solcalc/solareqns.PDF
+
+Stellar coordinates, visual magnitudes and spectral types adapted from Wikidata structured data, CC0. Diffuse starlight and lunar albedo adapted from Deep Star Maps 2020 and CGI Moon Kit, courtesy NASA's Scientific Visualization Studio, Ernie Wright. Reduced and reprojected for real-time rendering.
+https://www.wikidata.org/wiki/Wikidata:Licensing
+https://science.nasa.gov/svs/deep-star-maps-2020/
+https://science.nasa.gov/svs/cgi-moon-kit/
+
+Sky Tower heights
+https://skycityauckland.co.nz/sky-tower/
+https://www.engineeringnz.org/programmes/heritage/engineering-heritage-records/buildings/auckland-sky-tower/
+
+SOUND
+
+Dawn chorus with tūī in the foreground
+Crown Copyright, Department of Conservation (NZ)
+https://www.doc.govt.nz/nature/native-animals/birds/bird-songs-and-calls/
+Wind and footsteps synthesized in the browser.
+
+VISUAL ASSETS
+
+Poly Haven, CC0. Photographic sky and surface materials. The JPEG maps have been recompressed, and colours and material response adjusted in the renderer.
+https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+https://polyhaven.com/a/bark_platanus
+https://polyhaven.com/a/asphalt_04
+https://polyhaven.com/a/brushed_concrete_03
+https://polyhaven.com/a/gravel_concrete_02
+https://polyhaven.com/a/leafy_grass
+https://polyhaven.com/a/brown_mud_leaves_01
+https://polyhaven.com/a/sparse_grass
+https://polyhaven.com/a/brick_wall_001
+https://polyhaven.com/a/painted_plaster_wall
+https://polyhaven.com/a/stone_tile_wall
+https://polyhaven.com/a/white_planks_clean
+https://polyhaven.com/a/corrugated_iron_03
+https://polyhaven.com/a/worn_asphalt
+https://polyhaven.com/a/cracked_concrete_02
+https://polyhaven.com/a/concrete_moss
+https://polyhaven.com/a/cliff_side
+https://polyhaven.com/a/coast_sand_01
+https://polyhaven.com/a/seaside_rock
+https://polyhaven.com/a/sand_02
+https://polyhaven.com/a/coast_depth
+
+Overcast Soil (Pure Sky) by Sergej Majboroda and Jarod Guest, Poly Haven, CC0.
+https://polyhaven.com/a/overcast_soil_puresky
+
+Qwantani Sunrise Pure Sky and Rocky Ridge Pure Sky. Photography by Greg Zaal, processing by Jarod Guest, Poly Haven, CC0. Reduced to an angular sunrise radiance reference and a high cloud opacity texture.
+https://polyhaven.com/a/qwantani_sunrise_puresky
+https://polyhaven.com/a/rocky_ridge_puresky
+https://polyhaven.com/license
+
+Roadgeek 2014 by Sammi De Guzman (SammDOT), MIT. Highway Gothic Series C, D, E and Modified E converted to vector paths. Māori macrons added for local names. Licence in licenses/roadgeek/LICENSE.
+https://github.com/sammdot/roadgeek-fonts
+Motorway and expressway lettering dimensions informed by NZ Transport Agency Waka Kotahi, Traffic control devices manual, parts 1 and 10.
+https://www.nzta.govt.nz/resources/traffic-control-devices-manual/
+
+Compact ICC Profiles, saucecontrol, CC0. Used for JPEG colour information.
+https://github.com/saucecontrol/Compact-ICC-Profiles
+
+“Generic passenger car pack” by Comrade1280, licensed under CC BY 4.0.
+https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5
+https://sketchfab.com/comrade1280
+https://creativecommons.org/licenses/by/4.0/
+Distributed via https://github.com/TUM-VT/Sumonity-PassengerCars
+Seven body meshes adapted for the walk. Changes include subdivision, UV layout, proportion changes, paint, texture packing, wheels, interiors, trim, racks, fictional number plates, glass and lighting. No endorsement implied. Original attribution files are included under licenses/vehicles/.
+https://creativecommons.org/publicdomain/zero/1.0/ (Poly Haven assets)
+
+Custom plane branch and garden spray textures generated with OpenAI image generation. Tree scaffolds, individual leaves, terrain surfaces, gardens, roads, architecture and skyline built procedurally in this project.
+
+RENDERING SOFTWARE
+
+The offline light transport tools in this project use Intel Embree 4. Ray-traced textures are included with the viewer.
+https://www.embree.org/
+
+The MIT License
+
+Copyright © 2010-2026 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+MIT License
+
+Copyright (c) 2026 Arjun Barrett
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Urban night glow uses a reduced relative light field from Black Marble 2016.
+NASA Earth Observatory, Joshua Stevens, using Suomi NPP VIIRS data courtesy of Miguel Román, NASA GSFC.
+https://science.nasa.gov/svs/black-marble-2016/
+The light field represents historical spatial variation.
+
+Auckland architectural character
+
+Plans and Places, Auckland Council. Special Character Areas Overlay Residential and Business, July 2026.
+https://www.arcgis.com/home/item.html?id=6c404be274c94f8e972f97d585df1751
+Licensed under Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+The application combines these areas with building outlines to estimate local architectural styles.
+Individual construction dates, materials and facade details are illustrative.
+
+Auckland Unitary Plan, Schedule 15, sections 15.1.6 to 15.1.8, architectural reference.
+https://unitaryplan.aucklandcouncil.govt.nz/Images/Auckland%20Unitary%20Plan%20Operative/Chapter%20L%20Schedules/Schedule%2015%20Special%20Character%20Schedule%20Statements%20and%20Maps.pdf
+Contemporary Auckland terrace construction references from JSC and Construkt.
+https://jsc.co.nz/projects/hobsonville-point
+https://construkt.nz/projects/nugget-avenue-terraces

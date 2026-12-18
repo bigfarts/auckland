@@ -1,0 +1,215 @@
+import * as T from 'three'
+import {toRegion,home} from './archive.js'
+import {shootVolume} from './vegetation-transport.js'
+import {jetMesh} from './vegetation-spray.js'
+import {pondMesh} from './vegetation-pond-reflection.js'
+import {contactMesh} from './vegetation-contact.js'
+import {vec} from './vegetation-geometry.js'
+import {gardenForms,plant,leafyShrub} from './vegetation-flora.js'
+import {crown,tipMatrices,tipPattern} from './vegetation-growth.js'
+import {ranges,leafRange,needleRange} from './vegetation-materials.js'
+import {conifers,stride,treePacket} from './vegetation-packet.js'
+
+function instances(group,geo,material,count,name){
+  const mesh=new T.InstancedMesh(geo,material,count)
+  mesh.name='Auckland '+name
+  mesh.visible=false
+  mesh.userData.shared=true
+  mesh.castShadow=mesh.receiveShadow=true
+  if(material.plantDepth)mesh.customDepthMaterial=material.plantDepth
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(count*3),3).setUsage(T.DynamicDrawUsage)
+  group.add(mesh)
+  mesh.updateMatrixWorld(true)
+  return mesh
+}
+
+// Reuse one set of buffers per block, species and distance. When a tree
+// crosses into the overlap band only that species needs to be rebatched.
+class Cohort{
+  constructor({form,data,bank}){
+    this.form=form;this.data=data;this.bank=bank
+    this.count=data.length/stride
+    this.distance=new Float32Array(this.count)
+    this.parts=[];this.active=[];this.shoots=[]
+    this.sizes=new Uint32Array(3)
+  }
+  measure(eye){
+    const {data,distance}=this
+    for(let i=0,k=0;i<this.count;i++,k+=stride){
+      const x=eye.x-data[k+12],y=eye.y-data[k+22],z=eye.z-data[k+14]
+      const d=x*x+y*y+z*z
+      distance[i]=d>data[k+25]?Infinity:Math.sqrt(d)/data[k+24]
+    }
+  }
+  update(group,cache,level){
+    const {form,active,distance,data}=this
+    const [lo,,,hi]=ranges[level]
+    const list=active[level]??=new Uint32Array(this.count)
+    let n=0,dirty=false
+    for(let i=0;i<this.count;i++){
+      // Include at least one camera update on either side, even for a
+      // small fern in the shortest quality tier.
+      const apron=Math.max(.95,.426/data[i*stride+24])
+      if(distance[i]<lo-apron||distance[i]>hi+apron)continue
+      if(list[n]!==i*stride)dirty=true
+      list[n++]=i*stride
+    }
+    if(!dirty&&this.sizes[level]===n)return
+    this.sizes[level]=n
+    const parts=this.parts[level]??=model(form,level,cache).map(([g,id])=>{
+      const name=this.bank&&level?id.replace('tree','treeBank'):id
+      return [instances(group,g,cache.mat[name],this.count,name),id.startsWith('treeWood')?16:19]
+    })
+    for(const [mesh,colour] of parts){
+      mesh.visible=n!==0;mesh.count=n
+      if(!n)continue
+      const m=mesh.instanceMatrix.array,c=mesh.instanceColor.array
+      for(let j=0;j<n;j++){
+        const src=list[j],p=src+colour
+        for(let k=0;k<16;k++)m[16*j+k]=data[src+k]
+        c[j*3]=data[p];c[j*3+1]=data[p+1];c[j*3+2]=data[p+2]
+      }
+      changed(mesh)
+      mesh.computeBoundingSphere()
+      // Allow for lateral crown motion at the frustum edge.
+      mesh.boundingSphere.radius+=Math.min(2.7,mesh.boundingSphere.radius*.196)
+    }
+  }
+  leaflets(group,cache,eye,radius){
+    const {form,shoots,data,distance}=this
+    for(let i=0,k=0;i<this.count;i++,k+=stride){
+      if(distance[i]*data[k+24]>data[k+23]+radius+1){
+        if(shoots[i]?.detail)shoots[i].detail.visible=false
+        if(shoots[i]?.tips)shoots[i].tips.visible=false
+        continue
+      }
+      // Only plants within reach of the walker need a separate local
+      // coordinate frame for their individual foliage.
+      const tree=shoots[i]??={form,m:new T.Matrix4().fromArray(data,k),leaves:new T.Color().fromArray(data,k+19)}
+      detail(tree,group,cache,eye,radius)
+    }
+  }
+}
+
+function model(form,level,cache){
+  const key=form+level
+  if(!cache.models.has(key))cache.models.set(key,gardenForms.has(form)?plant(form,level,cache.forms):crown(form,level,cache.forms))
+  return cache.models.get(key)
+}
+
+// Near the viewer use separate, fully dimensional tips. Cull at shoot
+// granularity so a tall tree overhead doesn't submit its entire crown.
+function leafletMesh(tree,group,cache,atlas,count,compact){
+  const key=atlas+(compact?8:0)
+  if(!cache.patterns.has(key))cache.patterns.set(key,tipPattern(atlas,compact))
+  const mat=atlas===0?cache.mat.treeLamina:atlas>=4?cache.mat.treeBushBlade:
+    atlas===3?cache.mat.treeSpines:cache.mat.treeBlade
+  const tag=key+'/'+tree.form
+  if(!cache.patterns.has(tag)){
+    const source=cache.patterns.get(key)
+    cache.patterns.set(tag,shootVolume(source,tree.form,cache.forms.get(tree.form),true))
+  }
+  const mesh=instances(group,cache.patterns.get(tag),mat,count,compact?'tips':'leaflets')
+  mesh.matrixAutoUpdate=false
+  mesh.matrix.copy(tree.m)
+  mesh.updateMatrixWorld(true)
+  mesh.boundingSphere=new T.Sphere()
+  mesh.bounds=new T.Box3()
+  mesh.count=0
+  return mesh
+}
+
+function publish(mesh){
+  mesh.visible=mesh.count>0
+  if(!mesh.visible)return
+  mesh.bounds.getBoundingSphere(mesh.boundingSphere)
+  mesh.boundingSphere.radius+=mesh.extent*1.257+1.21
+  changed(mesh)
+}
+function changed(mesh){
+  const {instanceMatrix:m,instanceColor:c,count}=mesh
+  m.clearUpdateRanges();m.addUpdateRange(0,count*16)
+  c.clearUpdateRanges();c.addUpdateRange(0,count*3)
+  m.needsUpdate=c.needsUpdate=true
+}
+
+function detail(tree,group,cache,eye,radius){
+  const {form}=tree
+  if(!cache.forms.has(form))return
+  if(!cache.tips.has(form))cache.tips.set(form,tipMatrices(form,cache.forms))
+  const {count,atlas,matrices,colours,extent}=cache.tips.get(form)
+  const {leaves,m}=tree,e=m.elements
+  const dx=e[12]-eye.x,dy=e[13]-eye.y,dz=e[14]-eye.z
+  const limit=(radius+.49)**2
+  const scale=Math.max(Math.abs(e[5])*.816,Math.hypot(e[0],e[2]),Math.hypot(e[8],e[10]))
+  if(tree.detail)tree.detail.count=0
+  if(tree.tips)tree.tips.count=0
+  const centre=group.tipCentre
+  for(let i=0,k=0;i<count;i++,k+=16){
+    const x=matrices[k+12],y=matrices[k+13],z=matrices[k+14]
+    const u=dx+e[0]*x+e[4]*y+e[8]*z,v=dy+e[1]*x+e[5]*y+e[9]*z,w=dz+e[2]*x+e[6]*y+e[10]*z
+    const distance=u*u+v*v+w*w
+    if(distance>limit)continue
+    // Stagger simplification by the apparent size of a shoot. Retaining
+    // the same random sequence in both models prevents leaf locations
+    // jumping when a distant twig becomes individually resolvable.
+    const range=radius*(.31+.124*Math.min(2,scale*extent[i])+.027*(i%3))
+    const compact=distance>range*range
+    const mesh=compact?(tree.tips??=leafletMesh(tree,group,cache,atlas,count,true)):
+      (tree.detail??=leafletMesh(tree,group,cache,atlas,count,false))
+    const index=mesh.count++
+    if(!index){mesh.bounds.makeEmpty();mesh.extent=0}
+    const dst=mesh.instanceMatrix.array,tint=mesh.instanceColor.array
+    for(let j=0;j<16;j++)dst[index*16+j]=matrices[k+j]
+    tint[index*3]=colours[i*3]*leaves.r
+    tint[index*3+1]=colours[i*3+1]*leaves.g
+    tint[index*3+2]=colours[i*3+2]*leaves.b
+    mesh.bounds.expandByPoint(centre.set(x,y,z))
+    mesh.extent=Math.max(mesh.extent,extent[i])
+  }
+  if(tree.detail)publish(tree.detail)
+  if(tree.tips)publish(tree.tips)
+}
+
+class Copse extends T.LOD{
+  constructor(mat,chunk){
+    super()
+    this.cache=mat.vegetation??={mat,forms:new Map(),models:new Map(),tips:new Map(),patterns:new Map()}
+    this.name='Auckland vegetation'
+    this.radius=leafRange(mat.plantQuality)
+    this.ox=chunk.x;this.oz=chunk.z
+    this.previous=vec(Infinity,Infinity,Infinity)
+    this.eye=vec()
+    this.tipCentre=vec()
+    const list=chunk.trees[0]?.data?chunk.trees:treePacket(chunk.trees,mat.plantQuality)
+    this.cohorts=[]
+    for(const packet of list){
+      if(packet.form==='contacts')this.add(contactMesh(packet,mat))
+      else if(packet.form==='jets')this.add(jetMesh(packet,mat))
+      else if(packet.form==='pond')this.add(pondMesh(packet,mat,chunk))
+      else this.cohorts.push(new Cohort(packet))
+    }
+  }
+  update(camera){
+    const {cache,cohorts,eye}=this
+    const p=cache.mat.plantEye||camera.position
+    // Reflections, film tiles, near and distant shadow passes all see
+    // the same tree, including when their own cameras are kilometres away.
+    if(this.previous.distanceToSquared(p)<.146)return
+    this.previous.copy(p)
+    const [x,z]=toRegion(p.x,p.z)
+    eye.set(x-this.ox,p.y+home.alt,z-this.oz)
+    for(const cohort of cohorts){
+      cohort.measure(eye)
+      for(let level=0;level<3;level++)cohort.update(this,cache,level)
+      const radius=leafyShrub.has(cohort.form)?this.radius*.47:gardenForms.has(cohort.form)?0:
+        this.radius*(conifers.has(cohort.form)?needleRange:1)
+      if(radius)cohort.leaflets(this,cache,eye,radius)
+    }
+  }
+}
+
+export function treeMeshes(group,mat,chunk){
+  group.add(new Copse(mat,chunk))
+}

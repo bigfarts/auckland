@@ -1,0 +1,293 @@
+import * as T from 'three'
+import {regionalSun} from './daylight.js'
+import {trafficFace} from './streetscape-graphics.js'
+import {stationFace,lightStationSigns} from './station-signs.js'
+import {shopFace} from './architecture-signs.js'
+import {illuminateLabels,signLight} from './architecture-light.js'
+const hex=c=>'#'+c.toString(16).padStart(6,'0')
+const round=(ctx,x,y,w,h,r,fill,stroke,line)=>{
+  ctx.beginPath()
+  ctx.roundRect(x,y,w,h,r)
+  ctx.fillStyle=fill
+  ctx.fill()
+  if(!stroke)return
+  ctx.strokeStyle=stroke
+  ctx.lineWidth=line
+  ctx.stroke()
+}
+function legend(ctx,colour,s,x,y,size,w,weight=600){
+  ctx.textAlign='center'
+  ctx.textBaseline='middle'
+  ctx.font=weight+' '+size+'px Arial, sans-serif'
+  ctx.fillStyle=colour
+  ctx.fillText(s,x,y+.034*size,w)
+}
+function shield(ctx,x,y,number,r){
+  ctx.save()
+  ctx.translate(x,y)
+  ctx.scale(r,r)
+  ctx.fillStyle='#be212d'
+  ctx.strokeStyle='#fffdf3'
+  ctx.lineWidth=.074
+  ctx.beginPath()
+  ctx.moveTo(-.934,-.852)
+  ctx.lineTo(.934,-.852)
+  ctx.lineTo(.923,.013)
+  ctx.bezierCurveTo(.897,.66,.435,.772,0,.999)
+  ctx.bezierCurveTo(-.435,.772,-.897,.66,-.923,.013)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+  legend(ctx,'#fffdf6',number,0,-.091,1.49,1.53,700)
+  ctx.restore()
+}
+function arrow(ctx,x,y,s,a,col){
+  ctx.save()
+  ctx.fillStyle=col
+  ctx.translate(x,y)
+  ctx.rotate(a)
+  ctx.scale(s,s)
+  ctx.beginPath()
+  for(const [u,v] of [[-.112,-.48],[.112,-.48],[.112,.027],[.457,.027],[0,.534],[-.457,.027],[-.112,.027]])
+    ctx.lineTo(u,v)
+  ctx.closePath()
+  ctx.fill()
+  ctx.restore()
+}
+function airport(ctx,x,y,r,col){
+  ctx.save()
+  ctx.translate(x,y)
+  ctx.scale(r,r)
+  ctx.fillStyle=col
+  ctx.beginPath()
+  for(const [u,v] of [[0,-.501],[.071,-.413],[.08,-.146],[.452,.031],[.457,.146],[.075,.003],[.056,.312],
+       [.15,.382],[.15,.458],[0,.409],[-.15,.458],[-.15,.382],[-.056,.312],[-.075,.003],[-.457,.146],
+       [-.452,.031],[-.08,-.146],[-.071,-.413]])ctx.lineTo(u,v)
+  ctx.closePath()
+  ctx.fill()
+  ctx.restore()
+}
+
+function motorway(ctx,panel,w,h,col,bg){
+  const r=h*.047
+  round(ctx,0,0,w,h,r,bg)
+  round(ctx,.019*h,.019*h,w-.038*h,h*.962,r*.82,bg,col,h*.015)
+  const route=panel.number
+  const header=!!route
+  const one=panel.slots===1
+  const exit=panel.exit&&one
+  let start=.056
+  if(header){
+    const title=panel.bearing
+    const cx=title?.5*w-.114*h:.5*w
+    const total=title?Math.min(.79*w,1.069*h):.312*h
+    const u=.5*(w-total)+.158*h
+    shield(ctx,u,.184*h,route,.137*h)
+    if(title)legend(ctx,col,title,cx+.276*h,.185*h,.182*h,total-.38*h,700)
+    start=.321
+  }
+  const rows=panel.text
+  const end=exit?.739:.77
+  const row=(end-start)/rows.length
+  for(let j=0;j<rows.length;j++){
+    const size=Math.min(.253,row*.921)*h
+    const flight=panel.airport&&rows[j].toLowerCase().includes('airport')
+    const y=h*(start+(j+.5)*row)
+    if(flight)airport(ctx,w*.14,y,.194*h,col)
+    legend(ctx,col,rows[j],w*(flight?.562:.5),y,size,(flight?.688:.891)*w,650)
+  }
+  if(exit){
+    round(ctx,w*.012,h*.761,w*.976,h*.221,h*.019,'#f9c626')
+    const center=w*.5
+    legend(ctx,'#1a1c1b','EXIT',.289*w,.871*h,h*.16,w*.287,700)
+    legend(ctx,'#1a1c1b','ONLY',.714*w,.871*h,h*.16,w*.287,700)
+    arrow(ctx,center,h*.871,h*.183,0,'#141817')
+  }else{
+    const count=Math.min(panel.slots,Math.max(1,Math.round(w/h*1.014)))
+    for(let i=0;i<count;i++)arrow(ctx,w*(i+.5)/count,h*.873,h*.164,0,col)
+  }
+}
+
+function fork(ctx,s,w,h,ink,base){
+  const r=.048*h
+  round(ctx,0,0,w,h,r,base)
+  round(ctx,h*.021,h*.021,w-h*.042,h*.958,r*.76,base,ink,.016*h)
+  if(s==='nose'){
+    legend(ctx,ink,'EXIT',w*.5,h*.152,h*.223,w*.727,640)
+    legend(ctx,ink,'4C',w*.5,h*.511,h*.283,w*.68,700)
+    arrow(ctx,w*.456,h*.813,h*.243,2.244,ink)
+    return
+  }
+  const port=s==='port',nelson=s==='4B',north=s==='4A'
+  if(!nelson){
+    shield(ctx,w*.372,h*.188,port?'16':'1',.143*h)
+    legend(ctx,ink,port?'EAST':north?'NORTH':'SOUTH',w*.631,h*.191,.216*h,.327*w,700)
+  }
+  if(port){
+    round(ctx,w*.299,h*.391,h*.218,h*.218,.014*h,'#1348a6')
+    ctx.fillStyle=ink
+    ctx.fillRect(w*.299+.083*h,h*.407,.052*h,.186*h)
+    ctx.fillRect(w*.299+.016*h,h*.474,.186*h,.052*h)
+    legend(ctx,ink,'Port',w*.551,h*.494,.29*h,.49*w,680)
+    arrow(ctx,w*.5,h*.818,h*.239,0,ink)
+    return
+  }
+  const name=nelson?'Nelson St':north?'Whangārei':'Hamilton'
+  legend(ctx,ink,name,w*(nelson?.432:.575),h*(nelson?.356:.521),h*.294,w*.694,660)
+  arrow(ctx,w*(nelson?.878:.126),h*(nelson?.357:.436),h*.281,nelson?-2.36:2.36,ink)
+  round(ctx,w*.012,h*.721,w*.976,h*.262,h*.017,'#f8b82a')
+  legend(ctx,'#262117',nelson?'EXIT  ONLY':'ONLY',w*.5,h*.853,h*.176,w*.738,660)
+}
+
+function draw(ctx,s,w,h,colour,bg,mode){
+  if(mode==='station')return stationFace(ctx,s,w,h)
+  if(mode==='traffic')return trafficFace(ctx,s,w,h)
+  if(mode==='shopfront')return shopFace(ctx,s,w,h,colour,bg)
+  const col=hex(colour),base=hex(bg)
+  if(mode==='railway'){
+    if(s==='crossbuck'){
+      ctx.save()
+      ctx.translate(w*.5,h*.5)
+      for(const k of [-1,1]){
+        ctx.save()
+        ctx.rotate(k*.439)
+        const H=h*.277
+        ctx.fillStyle=base
+        ctx.fillRect(-.477*w,-H*.5,.954*w,H)
+        if(k<0){
+          legend(ctx,col,'RAIL',-.32*w,0,H*.74,w*.247,670)
+          legend(ctx,col,'WAY',.312*w,0,H*.74,w*.249,670)
+        }else legend(ctx,col,'CROSSING',0,0,H*.76,w*.856,670)
+        ctx.restore()
+      }
+      ctx.restore()
+    }else if(s==='stop'){
+      round(ctx,.015*w,.015*h,.97*w,.97*h,.043*h,base,col,.034*h)
+      for(const [i,t] of ['STOP','ON RED','SIGNAL'].entries())
+        legend(ctx,col,t,w*.5,h*(.231+i*.267),h*.23,w*.858,760)
+    }else{
+      round(ctx,0,0,w,h,.024*h,base)
+      legend(ctx,col,String(s),w*.5,h*.278,h*.536,w*.492,750)
+      legend(ctx,col,'TRACKS',w*.5,h*.786,h*.347,w*.906,720)
+    }
+    return
+  }
+  if(mode==='fork')return fork(ctx,s,w,h,col,base)
+  if(mode==='clinic'){
+    ctx.fillStyle=base
+    ctx.fillRect(0,0,w,h)
+    legend(ctx,col,'TOTAL',w*.455,h*.114,h*.096,w*.49,550)
+    legend(ctx,col,'THERAPY',w*.529,h*.215,h*.096,w*.661,550)
+    round(ctx,.781*w,0,.219*w,.101*h,.016*h,'#337372')
+    legend(ctx,base,'510',w*.889,h*.046,h*.068,w*.189,700)
+    const grad=ctx.createLinearGradient(0,h*.308,0,h*.977)
+    grad.addColorStop(0,'#28668a')
+    grad.addColorStop(.74,'#518aa2')
+    grad.addColorStop(1,base)
+    ctx.fillStyle=grad
+    ctx.fillRect(0,h*.308,w,h*.677)
+    legend(ctx,'#fffef2','Deep Muscle Therapy',w*.5,h*.395,h*.068,w*.917,690)
+    legend(ctx,'#fffef2','Body Work',w*.5,h*.48,h*.068,w*.894,690)
+    legend(ctx,'#fffef2','Sports Massage',w*.5,h*.638,h*.056,w*.876,520)
+    legend(ctx,'#fffef2','Lymphatic Drainage Massage',w*.5,h*.722,h*.056,w*.895,520)
+    return
+  }
+  if(mode==='exit'){
+    motorway(ctx,s,w,h,col,base)
+    return
+  }
+  if(mode==='plate'||mode==='street'){
+    const m=mode==='plate'
+    round(ctx,0,0,w,h,h*.096,base)
+    round(ctx,.049*h,.049*h,w-.098*h,h*.902,h*.07,base,col,h*(m?.053:.031))
+    legend(ctx,col,s,w*.5,h*.505,h*(m?.587:.562),w-.277*h,m?700:600)
+  }else{
+    ctx.fillStyle=base
+    ctx.fillRect(0,0,w,h)
+    legend(ctx,col,s,w*.5,h*.5,h*.762,w*.946)
+  }
+}
+
+// All the painted faces in one city block use a single texture. The
+// signposts, backs, frames and railings use the ordinary material batches.
+export function lettering(group,mat,labels,level){
+  if(!labels.length)return
+  const pad=5
+  const board=[],copies=new Map()
+  let area=0,largest=0
+  for(const label of labels){
+    const w=label[5],h=label[6]
+    const traffic=label[9]==='traffic'||label[9]==='station'
+    const density=traffic?[284,132,61][level]:
+      label[9]==='exit'||label[9]==='plate'||label[9]==='fork'?[114,82,41][level]:[198,134,75][level]
+    const ppm=Math.min(density,1450/w)
+    const dx=Math.ceil(ppm*w),dy=Math.ceil(ppm*h)
+    const key=traffic?dx+'_'+dy+'_'+JSON.stringify(label[0]):null
+    if(key&&copies.has(key)){copies.get(key).copies.push(label);continue}
+    const row={label,copies:[label],dx,dy}
+    if(key)copies.set(key,row)
+    board.push(row)
+    area+=(dx+pad*2)*(dy+pad*2)
+    largest=Math.max(largest,dx+pad*2)
+  }
+  // Shelf pack mixed-size faces. A broad gantry or shop sign should not
+  // make every small parking disc occupy a full-width row of the atlas.
+  const limit=Math.min(2048,Math.max(largest,Math.ceil(Math.sqrt(area))))
+  let width=0,height=0,x0=0,rowHeight=0
+  for(const row of board.sort((a,b)=>b.dy-a.dy)){
+    const w=row.dx+pad*2,h=row.dy+pad*2
+    if(x0+w>limit){height+=rowHeight;x0=0;rowHeight=0}
+    row.x=x0+pad;row.y=height+pad
+    rowHeight=Math.max(rowHeight,h)
+    x0+=w
+    width=Math.max(width,x0)
+  }
+  height+=rowHeight
+  if(height>3072&&labels.length>1){
+    const n=Math.ceil(labels.length*.5)
+    lettering(group,mat,labels.slice(0,n),level)
+    lettering(group,mat,labels.slice(n),level)
+    return
+  }
+  const source=document.createElement('canvas')
+  source.width=width;source.height=height
+  const ctx=source.getContext('2d')
+  const v=[],n=[],uv=[],indices=[],lights=[]
+  for(const {label,copies,x:ox,y:oy,dx,dy} of board){
+    const [s,,,,,,,col,bg,kind]=label
+    const flux=kind==='station'?Array.isArray(s)&&s[3]?255:189:signLight(s,kind)
+    ctx.save()
+    ctx.translate(ox,oy)
+    draw(ctx,s,dx,dy,col,bg,kind)
+    ctx.restore()
+    for(const [,x,y,z,a,w,h] of copies){
+      const base=v.length/3
+      const c=Math.cos(a),f=Math.sin(a)
+      for(const [u,t] of [[0,0],[1,0],[1,1],[0,1]]){
+        const d=(u-.5)*w
+        v.push(x+c*d,y+(t-.5)*h,z-f*d)
+        n.push(f,0,c)
+        uv.push((ox+dx*u)/width,1-(oy+dy*(1-t))/height)
+        lights.push(flux)
+      }
+      indices.push(base,base+1,base+2,base,base+2,base+3)
+    }
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(v,3))
+  g.setAttribute('normal',new T.Float32BufferAttribute(n,3))
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  g.setIndex(indices)
+  const texture=new T.CanvasTexture(source)
+  texture.colorSpace=T.SRGBColorSpace
+  texture.anisotropy=8
+  const face=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,
+    emissive:new T.Color(.076,.083,.093),alphaTest:.27,roughness:.693})
+  face.userData.dynamic=true
+  illuminateLabels(face,g,lights)
+  lightStationSigns(face,lights)
+  const mesh=new T.Mesh(g,regionalSun(face,mat.overview))
+  mesh.name='Auckland lettering'
+  mesh.receiveShadow=true
+  group.add(mesh)
+}

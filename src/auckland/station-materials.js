@@ -1,0 +1,327 @@
+import * as T from 'three'
+import {paintStencils} from './station-signs.js'
+import {stationIllumination} from './station-lighting.js'
+
+// UV is in platform metres. Both the dot spacing and the raised bars
+// remain the same width around a bend, independent of the deck width.
+const surfaceUV=`
+varying vec2 platformUV;
+`
+const markings=`
+float stripe(float d,float width){
+  float aa=max(.00045,.61*fwidth(d));
+  return 1.-smoothstep(width-aa,width+aa,abs(d));
+}
+`
+const deckColour=`
+  vec2 P=platformUV;
+  float d=P.y;
+  float along=P.x;
+  vec3 asphalt=texture2D(map,P*vec2(.264,.207)).rgb;
+  float grit=dot(asphalt,vec3(.284,.569,.147));
+  float weather=clamp(1.21*(grit-.172),-.263,.296);
+  vec2 broad=vec2(.039*along+.012*d,.127*d-.013*along);
+  float stains=texture2D(map,broad).g;
+  float crumbs=texture2D(map,P*vec2(1.087,.81)).b;
+  float pool=texture2D(map,broad*.59+.21).r;
+  diffuseColor.rgb*=asphalt*mix(1.04,1.69,stains)*clamp(.834+.553*crumbs,.805,1.41);
+  diffuseColor.rgb*=mix(.844,1.125,smoothstep(.242,.68,pool));
+  float join=stripe((fract((along+.11)/4.42+.5)-.5)*4.42,.0047);
+  float kerb=1.-smoothstep(.167,.173,d);
+  float white=stripe(d-.078,.0635);
+  vec3 paint=vec3(.792,.794,.746)*clamp(.846+weather,.478,1.26);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.317,.302,.269)*(.821+weather),kerb*.73);
+  diffuseColor.rgb=mix(diffuseColor.rgb,paint,white);
+  diffuseColor.rgb*=1.-join*mix(.147,.66,kerb);
+
+  // Warning dots, resting in a dark bed. Filter the pattern to its
+  // coverage fraction before the camera reaches Nyquist.
+  float pitch=.052;
+  float band=stripe(d-.648,.208);
+  vec2 tile=vec2(along,d-.440)/pitch;
+  vec2 pin=fract(tile)-.5;
+  float fade=smoothstep(.134,.915,length(fwidth(tile)));
+  float aa=clamp(.423*length(fwidth(tile)),.016,.491);
+  float radial=length(pin);
+  float rim=1.-smoothstep(.361-aa,.361+aa,radial);
+  float dotTop=1.-smoothstep(.276-aa,.276+aa,radial);
+  float coverage=mix(.594*rim+.406*dotTop,.318,fade);
+  float glint=(rim-dotTop)*dot(pin,vec2(-.24,1.29))*(1.-fade);
+  vec2 offset=pin-vec2(.042,.077);
+  float shadow=1.-smoothstep(.373-aa,.373+aa,length(offset));
+  diffuseColor.rgb*=1.-band*(.08+.29*shadow*(1.-fade));
+  vec3 gold=vec3(.911,.526,.074)*(.859+weather*.56);
+  diffuseColor.rgb=mix(diffuseColor.rgb,gold*(1.+glint),coverage*band);
+  float run=fract(along/.283);
+  float lanes=stripe(d-1.934,.121);
+  float bars=stripe((fract((d-1.934)/.06)-.5)*.06,.0166);
+  float chain=stripe((run-.5)*.283,.125);
+  diffuseColor.rgb=mix(diffuseColor.rgb,gold,lanes*bars*chain*.938);
+  diffuseColor.rgb*=1.-.55*stripe(d-.168,.0038);
+`
+const deckNormal=`
+  vec3 uAxis=dFdx(-vViewPosition)*dFdy(P).y-dFdy(-vViewPosition)*dFdx(P).y;
+  vec3 vAxis=dFdy(-vViewPosition)*dFdx(P).x-dFdx(-vViewPosition)*dFdy(P).x;
+  float areaSign=sign(dFdx(P).x*dFdy(P).y-dFdy(P).x*dFdx(P).y);
+  float bevelWeight=(rim-dotTop)*band*(1.-fade)*1.48*areaSign;
+  normal=normalize(normal+bevelWeight*(
+    uAxis*inversesqrt(max(1e-15,dot(uAxis,uAxis)))*pin.x+
+    vAxis*inversesqrt(max(1e-15,dot(vAxis,vAxis)))*pin.y));
+`
+
+// Indoor geometry is shielded from sun and the moving outdoor probe.
+// A continuous low-intensity fill supports the pools of direct light
+// below each luminaire. Specular glints follow the eye in the same
+// reference frame as the outdoor reflections.
+const interior=`
+  vec3 railN=transpose(mat3(viewMatrix))*normal;
+  vec3 railEye=transpose(mat3(viewMatrix))*normalize(vViewPosition);
+  vec3 pos=cameraPosition-transpose(mat3(viewMatrix))*vViewPosition;
+  vec3 response=stationShade(pos,railN,railEye,diffuseColor.rgb);
+  vec3 ray=reflect(-railEye,railN);
+  float spec=pow(max(0.,dot(ray,normalize(vec3(.14,.99,-.28)))),32.);
+  response+=vec3(.033,.031,.026)*spec;
+  outgoingLight=(response+reflectedLight.indirectSpecular*.034)/max(sceneGrade,vec3(.012));
+`
+
+const terrazzo=`
+  vec2 P=platformUV;
+  float d=P.y,u=P.x;
+  vec3 chip=texture2D(map,vec2(u*.93,d*1.27)).rgb;
+  vec3 tint=texture2D(map,vec2(u*.096,d*.27)).rgb;
+  float baseGrain=dot(chip,vec3(.16,.58,.26));
+  float fleck=smoothstep(.39,.68,baseGrain)-smoothstep(.73,.821,baseGrain);
+  vec2 seams=abs(fract(P/vec2(1.226,.613)+.5)-.5)*vec2(1.226,.613);
+  float grout=max(stripe(seams.x,.0023),stripe(seams.y,.0023));
+  #ifdef BRITOMART
+    vec3 stone=vec3(.264,.234,.217)*(.61+.74*baseGrain+.21*tint.b);
+    float border=stripe(d-.304,.298);
+    stone=mix(stone,vec3(.056,.058,.062)*(.87+.26*tint.g),border);
+    stone=mix(stone,vec3(.907,.456,.021),stripe(d-.41,.132));
+    vec2 grid=vec2(u,d-.552)/.047;
+    float lens=length(fract(grid)-.5);
+    float fade=smoothstep(.09,.72,length(fwidth(grid)));
+    float pin=mix(1.-smoothstep(.27,.358,lens),.319,fade)*stripe(d-.767,.19);
+    stone=mix(stone,vec3(.671,.663,.593),pin*.895);
+  #else
+    vec3 stone=vec3(.635,.612,.566)*(.737+.291*baseGrain+.23*tint.g);
+    stone=mix(stone,vec3(.124,.133,.141)*(.917+.26*baseGrain),stripe(d-.196,.202));
+    stone=mix(stone,vec3(.977,.634,.026),stripe(d-.463,.073));
+    vec2 grid=vec2(u,d-.549)/.048;
+    float lens=length(fract(grid)-.5);
+    float fade=smoothstep(.093,.89,length(fwidth(grid)));
+    float pin=mix(1.-smoothstep(.24,.337,lens),.286,fade)*stripe(d-.746,.192);
+    stone=mix(stone,vec3(.217,.237,.243),pin*.805);
+  #endif
+  diffuseColor.rgb=stone*(1.-grout*.378+.081*fleck);
+`
+const polished=`
+  vec3 grad=dFdx(-vViewPosition)*dFdy(P).y-dFdy(-vViewPosition)*dFdx(P).y;
+  vec3 U=grad*inversesqrt(max(1e-15,dot(grad,grad)))*sign(dFdx(P).x*dFdy(P).y-dFdx(P).y*dFdy(P).x);
+  vec3 R=reflect(-normalize(vViewPosition),normal);
+  float reflected=P.x+dot(U,R)*5.12/max(.073,ray.y);
+  float glare=pow(max(0.,.5+.5*cos(reflected*1.01345)),6.);
+  float distanceFade=1.-smoothstep(11.,42.,length(vViewPosition));
+  vec3 wash=vec3(.222,.219,.216)*(.36+.64*glare);
+  #ifdef BRITOMART
+    wash+=vec3(.016,.032,.285)*pow(max(0.,sin(reflected*.419+.1)),3.);
+    response*=.932+.129*cos(P.x*.515);
+  #else
+    response*=.983+.076*cos(P.x*1.053);
+  #endif
+  response+=wash*distanceFade*(.034+.038*pow(1.-railEye.y,2.));
+  outgoingLight=response/max(sceneGrade,vec3(.012));
+`
+
+function platformMaterial(mat,indoor){
+  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.878,
+    map:mat.road.map,normalMap:mat.road.normalMap,normalScale:new T.Vector2(.327,.327)})
+  if(indoor)m.normalScale.set(.044,.044)
+  if(indoor==='britomart')m.defines={BRITOMART:1}
+  m.customProgramCacheKey=()=>indoor==='britomart'?'Britomart stone':indoor?'Inside platform':'Platform asphalt'
+  m.onBeforeCompile=s=>{
+    s.vertexShader=surfaceUV+s.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nplatformUV=uv;')
+    s.fragmentShader=surfaceUV+markings+(indoor?stationIllumination:'')+s.fragmentShader
+      .replace('#include <map_fragment>','')
+      .replace('#include <color_fragment>','#include <color_fragment>\n'+(indoor?terrazzo:deckColour))
+      .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+(indoor?'':deckNormal))
+      .replace('#include <opaque_fragment>',indoor?interior+polished+'#include <opaque_fragment>\nif(d>.972)gl_FragColor.a=.28125;':
+        'outgoingLight+=diffuseColor.rgb*vec3(.19,.227,.261);\n#include <opaque_fragment>\ngl_FragColor.a=.3125;')
+  }
+  return m
+}
+
+function inside(aggregate){
+  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.688,side:T.DoubleSide,
+    ...(aggregate?{map:aggregate.map,normalMap:aggregate.normalMap,
+      normalScale:new T.Vector2(.251,.251),color:new T.Color(1.462,1.587,1.751)}:{})})
+  m.customProgramCacheKey=()=>aggregate?'Lined station':'Station hall'
+  m.onBeforeCompile=s=>{
+    s.fragmentShader=stationIllumination+s.fragmentShader.replace('#include <opaque_fragment>',
+      interior+'#include <opaque_fragment>')
+  }
+  return m
+}
+
+function windScreen(){
+  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.118,metalness:.193,
+    transparent:true,depthWrite:false,side:T.DoubleSide,envMapIntensity:.961})
+  m.forceSinglePass=true
+  m.customProgramCacheKey=()=> 'Station windscreens'
+  m.onBeforeCompile=s=>{
+    s.vertexShader=surfaceUV+s.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nplatformUV=uv;')
+    s.fragmentShader=surfaceUV+s.fragmentShader.replace('#include <opaque_fragment>',`
+      // Acid-etched concentric arcs and a fine privacy frit near the foot.
+      vec2 P=platformUV;
+      float panel=mod(floor(P.x/.556),2.);
+      vec2 uv=vec2(mod(P.x,.556),mod(P.y+panel*.388,.864));
+      uv.x=mix(uv.x,.556-uv.x,panel);
+      float arc=length(uv-vec2(.0,.037));
+      float dist=abs((fract(arc/.087+.5)-.5)*.087);
+      float aa=max(.00072,.63*length(fwidth(uv)));
+      float etch=(1.-smoothstep(.0048-aa,.0048+aa,dist))*(1.-smoothstep(.616,.619,arc));
+      float coat=1.-smoothstep(.265,.347,P.y);
+      vec2 pt=fract(64.*P)-.5;
+      float frit=coat*mix(1.-smoothstep(.31,.42,length(pt)),.421,smoothstep(.12,.71,64.*aa));
+      float ink=clamp(etch*(1.-smoothstep(.015,.082,aa))+frit,.0,1.);
+      vec3 n=normalize(normal),eye=normalize(vViewPosition);
+      float fresnel=pow(1.-abs(dot(n,eye)),3.);
+      outgoingLight=mix(outgoingLight*1.19,vec3(.877,.909,.858),.571*ink);
+      diffuseColor.a=.154+.33*fresnel+ink*.532;
+      #include <opaque_fragment>
+    `)
+  }
+  return m
+}
+
+// Lamella finishes on station roofs. UV coordinates are physical metres
+// along a panel and across adjacent boards. The same spacing continues
+// around the curved roof and over separately streamed structural bays.
+function lining(){
+  const m=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,
+    roughness:.618,metalness:.023,envMapIntensity:.632})
+  m.customProgramCacheKey=()=> 'Station timber slats'
+  m.onBeforeCompile=s=>{
+    s.vertexShader=surfaceUV+s.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nplatformUV=uv;')
+    s.fragmentShader=surfaceUV+markings+s.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec2 wood=platformUV;
+      float across=wood.y/.168;
+      float board=floor(across);
+      float width=fract(across);
+      float rand=fract(sin(board+1.78)*1819.241);
+      float distanceToSeam=.168*(width-.5);
+      float line=abs(distanceToSeam);
+      float groove=stripe(.084-line,.0032);
+      float edge=stripe(line-.078,.0019);
+      float factor=1.-smoothstep(.114,1.335,fwidth(across));
+      float boardTint=.857+.277*rand;
+      float wave=sin(68.*width+rand*91.+.53*sin(wood.x*1.47+rand*8.));
+      float grain=sin(183.*width+19.*rand+wave+.753*sin(wood.x*.78));
+      float detail=(.053*wave+.047*grain)*(1.-smoothstep(.006,.08,fwidth(across)));
+      float change=boardTint*(1.+detail)*(.993-.881*groove+.155*edge);
+      diffuseColor.rgb*=mix(.971,change,factor);
+    `)
+  }
+  return m
+}
+function cascade(mat){
+  const stone=new T.MeshStandardMaterial({vertexColors:true,map:mat.aggregate.map,
+    normalMap:mat.aggregate.normalMap,normalScale:new T.Vector2(.176,.087),
+    roughness:.235,metalness:.331,envMapIntensity:1.23})
+  stone.customProgramCacheKey=()=> 'Maungawhau basalt water curtain'
+  stone.onBeforeCompile=s=>{
+    Object.assign(s.uniforms,mat.weather)
+    s.fragmentShader='uniform float weatherTime;\n'+s.fragmentShader
+      .replace('#include <map_fragment>',`
+        vec2 flowUv=vMapUv*vec2(1.576,.114);
+        vec3 grit=texture2D(map,vMapUv).rgb;
+        vec3 run=texture2D(map,flowUv+vec2(.0,weatherTime*.239)).rgb;
+        vec3 rill=texture2D(map,flowUv*vec2(2.349,.814)+vec2(.137,weatherTime*.397)).rgb;
+        diffuseColor.rgb*=.793+.761*grit+.272*run;
+      `)
+      .replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        roughnessFactor*=.431+.887*run.g;
+      `)
+      .replace('#include <opaque_fragment>',`
+        outgoingLight+=vec3(.093,.123,.154)*(.31+.951*run.g+.362*rill.r);
+        #include <opaque_fragment>
+      `)
+  }
+  return stone
+}
+
+// Back-lit PTFE. UV counts complete panels so each welded seam crosses
+// a physical arch. The reverse face admits light from above the canopy.
+function sail(mat){
+  const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  m.customProgramCacheKey=()=> 'Tensioned station membrane'
+  m.onBeforeCompile=s=>{
+    Object.assign(s.uniforms,mat.weather)
+    s.vertexShader=surfaceUV+s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      platformUV=uv;
+    `)
+    s.fragmentShader='uniform vec3 sceneGrade;\nuniform float nightLevel;\n'+surfaceUV+markings+s.fragmentShader
+      .replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec2 cloth=fract(platformUV+.5)-.5;
+        float seam=max(stripe(cloth.x,.0062),stripe(cloth.y,.005));
+        float weld=stripe(abs(cloth.x)-.0057,.0011);
+        float rib=stripe(abs(cloth.y)-.131,.0018);
+        float detail=1.-smoothstep(.001,.006,length(fwidth(platformUV)));
+        vec2 weave=platformUV*vec2(2791.,2413.);
+        float threads=sin(weave.x)*sin(weave.y);
+        float wear=(.58+.42*sin(platformUV.x*18.+cos(platformUV.y*8.)));
+        diffuseColor.rgb*=1.-seam*.141+weld*.109-rib*.067+threads*.072*detail;
+        diffuseColor.rgb*=1.-wear*smoothstep(.398,.50,abs(cloth.y))*.062;
+      `)
+      .replace('#include <opaque_fragment>',`
+        if(!gl_FrontFacing){
+          float sky=.088;
+          #if NUM_DIR_LIGHTS > 0
+            sky+=.131*max(0.,-dot(normal,directionalLights[0].direction));
+          #endif
+          vec3 tube=vec3(.179,.168,.136)*nightLevel/max(sceneGrade,vec3(.01));
+          float edgeGlow=.213+.787*smoothstep(.282,.45,abs(cloth.y));
+          outgoingLight+=diffuseColor.rgb*(vec3(sky)+tube*edgeGlow);
+        }
+        #include <opaque_fragment>
+      `)
+  }
+  return m
+}
+
+export function stationMaterials(mat){
+  mat.stationSail=sail(mat)
+  mat.stationCascade=cascade(mat)
+  mat.stationTimber=lining()
+  mat.stationDeck=platformMaterial(mat,false)
+  mat.subwayDeck=platformMaterial(mat,true)
+  mat.britomartDeck=platformMaterial(mat,'britomart')
+  mat.stationInside=inside()
+  mat.stationStone=inside(mat.aggregate)
+  mat.stationGlass=windScreen()
+  const glow=mat.stationLight=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
+  glow.customProgramCacheKey=()=> 'Station luminaire'
+  glow.onBeforeCompile=s=>{
+    Object.assign(s.uniforms,mat.weather)
+    s.fragmentShader='uniform vec3 sceneGrade;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+      outgoingLight=outgoingLight*vec3(2.84,2.894,2.77)/max(sceneGrade,vec3(.01));
+      #include <opaque_fragment>
+      gl_FragColor.a=.625;
+    `)
+  }
+  if(typeof document==='undefined')return
+  const canvas=document.createElement('canvas')
+  canvas.width=1024;canvas.height=512
+  paintStencils(canvas.getContext('2d'))
+  const map=new T.CanvasTexture(canvas)
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
+  mat.stationMark=new T.MeshStandardMaterial({map,alphaTest:.37,roughness:.814,
+    polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+}

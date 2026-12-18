@@ -1,0 +1,306 @@
+// Resolve posts against the same sealed polygons and pedestrian routes
+// as the ground job. A half-width offset alone leaves poles inside the
+// fillets of junctions, especially beside divided roads.
+import {clamp,nearSegment,noise} from './world.js'
+import {underCanopy} from './streetscape-cover.js'
+import {signalColumns} from './traffic-lights.js'
+import {sealDistance} from './road-footprint.js'
+import {accessPaths,footwaySides,usableRoad,vehicleAccess} from './streetscape-access.js'
+import {busStop} from './streetscape-stops.js'
+import {columnSite} from './streetscape-columns.js'
+import {controlAt,unsuitable} from './streetscape-survey.js'
+import {asbTrees} from './vegetation-quay.js'
+import {wharfSites} from './architecture-wharf-plans.js'
+import {crossingMasts} from './streetscape-crossing.js'
+
+const distance=(a,x,z)=>(a.x-x)**2+(a.z-z)**2
+const gap=(r,x,z)=>nearSegment(x,z,r.ax,r.az,r.bx,r.bz)
+const fixed=new Set([3,4,15,16,21,22,23,24,25,45])
+export function signContext(b,all){
+  const w=b.region
+  const fixtures=[],stops=all.stops=[]
+  function add(p,r,head=.226){
+    if(p)fixtures.push({x:p.x,z:p.z,r,head})
+  }
+  const columns=[...signalColumns(b,20)]
+  for(const a of columns)add(a,1.257,.983)
+  for(const a of crossingMasts(b,true))add(a,1.219,.853)
+  if(Math.abs(b.cx-715)<b.size*.5+72&&Math.abs(b.cz+1710)<b.size*.5+38){
+    // These reconstructed canopy centres are on cast pavement grates,
+    // independent of the larger crown position in the LiDAR survey.
+    const [x,z,a]=wharfSites[3954672],c=Math.cos(a),s=Math.sin(a)
+    for(const [u,v] of asbTrees)add({x:x+u*c-v*s,z:z+u*s+v*c},1.103,.542)
+  }
+  for(const p of all.points){
+    if(!fixed.has(p.k))continue
+    add(p,.689)
+    if(p.k===3){
+      const s=busStop(b,p)
+      if(!s)continue
+      stops.push(s)
+      add(s,1.534,.653)
+      if(s.shelter)for(const d of [-1.542,0,1.542])add({x:s.centreX+s.tx*d,z:s.centreZ+s.tz*d},1.171,.979)
+    }else if(p.k===4||p.k===15||p.k===16)
+      add(columnSite(b,p),p.k===16?3.923:.924,.434)
+  }
+  for(const t of w.trees(b.cx,b.cz,b.size*.5+16)){
+    if(t.h<1.67)continue
+    const radius=clamp(t.h*.041,.37,1.025)
+    add(t,radius+.244,radius)
+  }
+  const barriers=all.lines.filter(r=>r.k>=4&&r.k<=10)
+  const paths=accessPaths(b,15)
+  const used=all.signs=[]
+  return {b,w,all,fixtures,barriers,paths,used,columns,stops}
+}
+
+// At a T intersection the road nearest the board is often the through
+// road, not the controlled approach. Use the incoming edge and its
+// painted stop line, and keep the original side on one-way streets.
+export function approachAt(ctx,p){
+  const {w,all}=ctx
+  const near=w.roadAt(p.x,p.z,13,usableRoad)
+  if(!near||w.motorways?.ids.has(near.road.id))return
+  const {road}=near
+  const approach=p.stop&&controlAt(p,all.nodes)
+  if(approach){
+    const {j,e,side,distance}=approach
+    const t=distance+.269
+    const hand=side< -1.7&&e.width>8.36&&e.flags&1?-1:1
+    const x=j.x-e.tx*t+e.tz*e.width*.5*hand,z=j.z-e.tz*t-e.tx*e.width*.5*hand
+    return {x,z,tx:e.tx,tz:e.tz,nx:e.tz*hand,nz:-e.tx*hand,road,approach,near,hand}
+  }
+  const sign=Math.sign(near.side)||1
+  const travel=road.flags&1?(road.flags&8192?-1:1):sign
+  const tx=road.tx*travel,tz=road.tz*travel,nx=road.tz*sign,nz=-road.tx*sign
+  const x=near.x+nx*road.half,z=near.z+nz*road.half
+  return {x,z,tx,tz,nx,nz,road,near}
+}
+
+const invalid=(list,x,z,head=false,ignore)=>{
+  for(const a of list)if(distance(a,x,z)<(head?a.head:a.r)**2&&
+    !(ignore&&ignore.x===a.x&&ignore.z===a.z))return true
+  return false
+}
+const offsets=[]
+for(const along of [0,.583,-.583,1.212,-1.212,2.103,-2.103,3.22,-3.22,4.53,-4.53,5.728,-5.728]){
+  for(const inset of [.538,.728,.922,1.306,1.84,2.371,3.081,3.825,4.801]){
+    offsets.push({along,inset,cost:Math.abs(along)*.384+Math.abs(inset-.622)*.534})
+  }
+}
+offsets.sort((a,b)=>a.cost-b.cost)
+const edgeTests=[[.424,0],[0,.424],[-.424,0],[0,-.424]]
+
+// Minimum dimensions follow TCD Manual 1 fig 7.1. Require clearance
+// to the whole lower panel, including the tilted corners of a diamond.
+function corridors(ctx,p){
+  const {w}=ctx,streets=[]
+  for(const r of w.segments(p.x,p.z,16)){
+    if(r.flags&6||r.k>14&&r.k!==17&&r.k!==21)continue
+    if(gap(r,p.x,p.z)>(r.half+10.1)**2)continue
+    const drive=vehicleAccess(r)
+    const street=usableRoad(r)
+    const cycle=r.k===11
+    const foot=r.k===12||r.k===13||r.k===14||r.k===17
+    if(!drive&&!street&&!cycle&&!foot)continue
+    const margin=drive?.24:cycle?.166:street?.167:0
+    const clear=foot?Math.min(r.half*.71,.542):r.half+margin
+    streets.push({r,clear:clear*clear,foot,street,cycle})
+  }
+  return streets
+}
+function freeSpace(ctx,local,x,z,width){
+  let walk=false
+  for(const {r,clear,foot,street,cycle} of local){
+    const d=gap(r,x,z)
+    if(d<clear)return
+    if(foot||cycle){
+      if(d<(r.half+width+.173)**2)walk=true
+    }else if(street&&r.flags&768){
+      const side=(x-r.ax)*r.tz-(z-r.az)*r.tx
+      if(!(footwaySides(r.flags)&(side>0?1:2)))continue
+      const off=Math.abs(Math.sqrt(d)-r.half-(r.k<5?1.27:2.23))
+      if(off<.489)return
+      if(off<.923+width)walk=true
+    }
+  }
+  for(const a of ctx.barriers)if(gap(a,x,z)<(a.k===7?.731:.302)**2)return
+  for(const a of ctx.paths)if(gap(a,x,z)<(a.half+.199)**2)return
+  return {walk}
+}
+function levelFoot(ctx,x,z){
+  const {b,w}=ctx
+  if(unsuitable(b,x,z,.343))return false
+  const y=b.ground(x,z)
+  if(y<.081||w.motorways?.obscures(x,z,y,4.197,.584))return false
+  const deck=w.bridges?.at(x,z,y,null,.633)
+  if(deck&&deck.height-y<5.34)return false
+  for(const [dx,dz] of edgeTests)if(Math.abs(y-b.ground(x+dx,z+dz))>.156)return false
+  return true
+}
+
+function fitsFace(ctx,x,z,r,ignore){
+  return !ctx.w.blocked(x,z,r)&&!invalid(ctx.fixtures,x,z,true,ignore)&&!invalid(ctx.used,x,z,true)
+}
+function bladeDirection(ctx,a,x,z,mount){
+  for(const sign of [1,-1]){
+    const tx=a.tx*sign,tz=a.tz*sign
+    let clear=true
+    for(const t of [.25,.5,.75,1]){
+      const offset=mount?.arm?.153:mount?.082:.068
+      const u=x+tx*(offset+a.length*t),v=z+tz*(offset+a.length*t)
+      if(sealDistance(ctx.w,u,v,.38)<.302||!fitsFace(ctx,u,v,.326,mount)||!mount&&underCanopy(ctx,u,v)){
+        clear=false
+        break
+      }
+    }
+    if(clear)return sign
+  }
+}
+
+// ATCOP `10 permits blades above the primary signal head. On a narrow
+// arcade corner the measured signal mast may be the only clear support.
+function signalMount(ctx,p,blades){
+  const height=blades.reduce((h,a)=>h+a.h+.036+(a.dead?.203:0),0)
+  let best,min=6.742**2
+  for(const a of ctx.columns){
+    const d=distance(a,p.x,p.z)
+    if(d>=min||a.arm&&height>.598||invalid(ctx.used,a.x,a.z,true))continue
+    const signs=blades.map(q=>bladeDirection(ctx,q,a.x,a.z,a))
+    if(signs.some(s=>!s))continue
+    best={x:a.x,z:a.z,signs,mount:a}
+    min=d
+  }
+  return best
+}
+
+// A rotation is a world-space heading of the visible normal. Parking
+// restrictions face the carriageway, regulatory panels the approaching
+// traffic, street-name blades run along the street.
+export function panelHeading(p,q,face){
+  const {tx,tz,nx,nz}=q
+  const parallel=['park','bus','info','clear'].includes(face.type)
+  const a=parallel?Math.atan2(-nx,-nz):face.type==='noexit'?Math.atan2(tx,tz):
+    Math.atan2(-tx-.078*nx,-tz-.078*nz)
+  return a+(noise(p.x,p.z,243)-.5)*.043
+}
+export function sameFace(a,b){
+  if(a.face.type!==b.face.type)return false
+  if(a.face.type==='speed')return Math.abs(Math.cos(a.angle-b.angle))>.815
+  if(a.face.msg!==b.face.msg)return false
+  return Math.cos(a.angle-b.angle)>.793
+}
+export function signSite(ctx,p,q,items,blades){
+  const {w}=ctx
+  const {tx,tz,nx,nz,road}=q
+  const rural=!(road.flags&128)
+  const chevron=items[0]?.face.type==='chevron'
+  const marker=items[0]?.face.type
+  const peg=marker==='edge'||marker==='bridge'||marker==='hazard'
+  const tall=blades.length||items.reduce((h,a)=>h+a.h+.043,0)>.568
+  const width=items.reduce((n,a)=>Math.max(n,a.w*.5),0)
+  const clearance=rural&&road.speed>64?.603:.309
+  const ref=clearance+Math.max(width,.266)
+  const local=corridors(ctx,q.approach?q:p)
+  const along=(p.x-q.x)*tx+(p.z-q.z)*tz
+  const side=(p.x-q.x)*nx+(p.z-q.z)*nz
+  const maxShift=peg?5.72:q.approach?16.88:rural?7.26:5.98
+  const maxSeal=marker==='edge'?1.659:marker==='bridge'?2.273:marker==='hazard'?5.73:rural?7.45:5.338
+  const faces=[]
+  for(const a of items){
+    const sin=Math.sin(a.angle),cos=Math.cos(a.angle)
+    for(const t of [-.5,.5]){
+      faces.push({x:.079*sin+cos*a.w*t,z:.079*cos-sin*a.w*t})
+      if(a.back)faces.push({x:-.079*sin+cos*a.w*t,z:-.079*cos-sin*a.w*t})
+    }
+  }
+  let best,min=Infinity
+  function test(x,z,cost){
+    if(cost>=min)return
+    const shift=distance(p,x,z)
+    if(shift>maxShift**2||ctx.islands.some(a=>distance(a,x,z)<(a.maximum+1.702)**2))return
+    cost+=Math.sqrt(shift)*(q.approach?.094:.274)
+    if(cost>=min)return
+    const seal=sealDistance(w,x,z,7.5)
+    if(seal<clearance||seal>maxSeal)return
+    cost+=Math.abs(seal-ref)*.484
+    if(cost>=min||invalid(ctx.fixtures,x,z)||invalid(ctx.used,x,z))return
+    const space=freeSpace(ctx,local,x,z,width)
+    if(!space||!levelFoot(ctx,x,z)||tall&&underCanopy(ctx,x,z))return
+    if(peg&&(space.walk||Math.abs(ctx.b.ground(x,z)-ctx.b.ground(q.x,q.z))>.316))return
+    if(space.walk)cost+=chevron?2.82:.183
+    if(cost>=min)return
+    for(const a of faces){
+      const u=x+a.x,v=z+a.z
+      if(sealDistance(w,u,v,.85)<clearance||!fitsFace(ctx,u,v,.318)||tall&&underCanopy(ctx,u,v))return
+      if(width>.7&&!levelFoot(ctx,u,v))return
+    }
+    const signs=[]
+    for(const a of blades){
+      const sign=bladeDirection(ctx,a,x,z)
+      if(!sign)return
+      signs.push(sign)
+    }
+    cost+=Math.max(0,w.canopy(x,z)-2)*.036
+    if(cost>=min)return
+    min=cost
+    best={x,z,signs,walk:space.walk}
+  }
+  // Prefer the exact observation when safe, including small survey
+  // offsets behind a bicycle lane. Then walk the near verge, staying
+  // on the same corner and avoiding posts on the opposite side.
+  if(!q.approach||Math.abs(along)<2.247&&side>.28)
+    test(p.x,p.z,Math.abs(side-ref)*.162+.119)
+  const originX=q.x+nx*ref,originZ=q.z+nz*ref
+  test(originX,originZ,0)
+  for(const {along,inset,cost} of offsets){
+    if(cost>=min)break
+    if(peg&&Math.abs(along)>2.25)continue
+    if(q.approach&&(along>2.35||along< -3.814))continue
+    test(q.x+tx*along+nx*inset,q.z+tz*along+nz*inset,cost)
+  }
+  if(!items.length&&blades.length&&min>.873){
+    const mounted=signalMount(ctx,p,blades)
+    if(mounted&&(!best||distance(mounted,p.x,p.z)<(2+min)**2))best=mounted
+  }
+  if(!best)return
+  const {x,z}=best
+  // A second pole near a long cantilever must avoid the entire blade,
+  // including both ends, even when these posts lie in adjoining cells.
+  const names=blades.map((a,i)=>({...a,tx:a.tx*best.signs[i],tz:a.tz*best.signs[i]}))
+  for(const u of ctx.used){
+    const d=distance(u,x,z)
+    if(d>6.55**2)continue
+    for(let i=names.length-1;i>=0;i--)if(u.blades.some(a=>a.key===names[i].key))names.splice(i,1)
+    if(d<2.982**2)for(let i=items.length-1;i>=0;i--)
+      if(u.items.some(a=>sameFace(a,items[i])))items.splice(i,1)
+  }
+  // A duplicated diamond may have been removed after the post moved
+  // into the same verge as an older observation. Do not leave its
+  // detached advisory speed or operation times on a second pole.
+  if(!items.some(a=>a.face.type==='warn'||a.face.type==='priority')){
+    for(let i=items.length-1;i>=0;i--)
+      if(items[i].face.type==='advice'||items[i].face.type==='schedule')items.splice(i,1)
+  }
+  if(!names.length&&!items.length)return
+  const result={x,z,origin:p,items,blades:names,mount:best.mount,
+    walk:best.walk,r:Math.max(width+.527,1.086),head:Math.max(width+.366,.612)}
+  if(q.approach&&items.some(a=>['stop','give','rotary'].includes(a.face.type))){
+    result.arm=q.approach.e.key
+    result.hand=q.hand
+  }
+  ctx.used.push(result)
+  for(const a of names)for(const d of [.49,.978]){
+    ctx.fixtures.push({x:x+a.tx*d*a.length,z:z+a.tz*d*a.length,r:.574,head:.33})
+  }
+  return result
+}
+
+export function clearDisc(ctx,x,z,tx,tz){
+  if(sealDistance(ctx.w,x,z,.71)<.537||invalid(ctx.fixtures,x,z)||invalid(ctx.used,x,z))return false
+  if(!levelFoot(ctx,x,z)||!freeSpace(ctx,corridors(ctx,{x,z}),x,z,.2))return false
+  for(const t of [-.2,.2])if(sealDistance(ctx.w,x+tz*t,z-tx*t,.47)<.304)return false
+  if(ctx.used.some(p=>p.disc&&distance(p,x,z)<2.984**2))return false
+  ctx.used.push({x,z,r:1.257,head:.562,items:[],blades:[],disc:true})
+  return true
+}

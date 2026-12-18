@@ -1,0 +1,274 @@
+// Low-relief details resting on the exact triangles of each ground block.
+import {sealDistance} from './road-footprint.js'
+import {clamp,hash,mix,noise} from './world.js'
+import {footwaySides,usableRoad,vehicleAccess} from './streetscape-access.js'
+import {closest} from './streetscape-survey.js'
+import {westResin} from './streetscape-west-road.js'
+import {reflectors} from './streetscape-studs.js'
+import {nearCut} from './streetscape-retaining.js'
+
+const white=0xe7e3d3
+function route(item){
+  const {x,z,p}=item
+  const points=[]
+  let d=0
+  for(let i=0;i<p.length;i+=2){
+    const q={x:x+p[i]*.05,z:z+p[i+1]*.05,d}
+    if(i){
+      const a=points.at(-1)
+      const l=Math.hypot(q.x-a.x,q.z-a.z)
+      if(l<.009)continue
+      a.tx=(q.x-a.x)/l
+      a.tz=(q.z-a.z)/l
+      q.d=d+=l
+    }
+    points.push(q)
+  }
+  if(points.length<2)return []
+  for(let i=0;i<points.length;i++){
+    const p=points[Math.max(0,i-1)],q=points[Math.min(points.length-2,i)]
+    const m=points[i]
+    const den=Math.max(.79,1+p.tx*q.tx+p.tz*q.tz)
+    m.nx=(p.tz+q.tz)/den
+    m.nz=-(p.tx+q.tx)/den
+  }
+  return points
+}
+
+function symbol(b,x,z,tx,tz,h,raise){
+  // A bicycle and a short direction arrow, oriented along the actual
+  // one-way track. The wheel cutouts leave the asphalt showing through.
+  const point=(u,v)=>{
+    const a=x+tx*u+tz*v,c=z+tz*u-tx*v
+    return [a,h(a,c)+raise,c]
+  }
+  function bar(u,v,a,c,w){
+    const r=w*.5/Math.hypot(a-u,c-v),dx=(c-v)*r,dz=-(a-u)*r
+    b.face('stripe',white,point(u+dx,v+dz),point(a+dx,c+dz),point(a-dx,c-dz),point(u-dx,v-dz))
+  }
+  bar(.882,0,1.755,0,.101)
+  bar(1.453,-.198,1.784,0,.089)
+  bar(1.453,.198,1.784,0,.089)
+  for(const s of [-1,1]){
+    const u=s*.379
+    const wheel=(t,r)=>point(u+Math.cos(t)*r,-.151+Math.sin(t)*r)
+    for(let i=0;i<13;i++){
+      const a=Math.PI*2*i/13,c=Math.PI*2*(i+1)/13
+      b.face('stripe',white,wheel(a,.25),wheel(c,.25),wheel(c,.206),wheel(a,.206))
+    }
+  }
+  bar(-.379,-.151,-.066,-.14,.044)
+  bar(-.379,-.151,-.152,.197,.044)
+  bar(-.066,-.14,-.171,.258,.044)
+  bar(-.135,.142,.209,.147,.044)
+  bar(-.066,-.14,.209,.147,.044)
+  bar(.379,-.151,.162,.262,.044)
+  bar(.124,.262,.264,.262,.046)
+  bar(-.231,.258,-.083,.258,.052)
+}
+
+function cycleway(b,h,item,p,paint,seen){
+  const lightpath=/Te Ara I Whiti|The Lightpath/i.test(item.name)
+  const kroad=item.name==='Karangahape Road Cycleway'
+  const urban=!!(item.flags&128)
+  const dedicated=item.flags&16384||/cycleway|cycle track/i.test(item.name)
+  if(!dedicated&&!lightpath)return
+  const radius=kroad?.897:(item.flags&65536)?clamp(item.w*.5,.69,1.779):item.flags&1?.903:1.264
+  for(let i=1;i<p.length;i++){
+    const a=p[i-1],c=p[i]
+    const dx=c.x-a.x,dz=c.z-a.z,len=c.d-a.d
+    const key=item.id+'_'+a.x+'_'+a.z
+    if(seen.has(key))continue
+    seen.add(key)
+    const n=Math.max(1,Math.ceil(len/1.377))
+    for(let j=0;j<n;j++){
+      const t=(j+.5)/n
+      const x=a.x+t*dx,z=a.z+t*dz
+      if(!b.covers(x,z))continue
+      if(b.region.motorways?.obscures(x,z,h(x,z),0,.127))continue
+      const near=b.region.roadAt(x,z,5,usableRoad)
+      if(near&&near.d<near.road.half+.23){
+        const align=Math.abs(a.tx*near.road.tx+a.tz*near.road.tz)
+        if(align<.779||near.d<Math.max(2.454,near.road.half*.534))continue
+      }
+      const crossing=!!closest(paint.cuts,x,z,1.525)
+      const board=!!closest(paint.stops,x,z,1.914)
+      const flat=crossing||board||b.region.roadAt(x,z,.076,vehicleAccess)
+      const pink=lightpath||kroad&&board
+      const base=.17
+      function pt(r,d,elevation){
+        const ox=r<.001?a.nx:r>.999?c.nx:a.tz
+        const oz=r<.001?a.nz:r>.999?c.nz:-a.tx
+        const u=a.x+dx*r+ox*d,v=a.z+dz*r+oz*d
+        return [u,h(u,v)+elevation,v]
+      }
+      const lo=j/n,hi=(j+1)/n
+      function strip(left,right,y1,y2,col,id='kerb'){
+        const l=a.d+len*lo,u=a.d+len*hi
+        const scale=id==='road'?4.65:id==='resin'?2.1:2.75
+        const uv=[l,left,u,left,u,right,l,right].map(a=>a/scale)
+        b.face(id,col,pt(lo,left,y1),pt(hi,left,y1),pt(hi,right,y2),pt(lo,right,y2),uv)
+      }
+      strip(-radius,radius,base,base,pink?0xffffff:0xb6bab3,pink?'resin':'road')
+      if(board)for(const s of [-1,1])strip(radius*s-.043,radius*s+.043,base+.006,base+.006,white,'stripe')
+      for(const sign of [-1,1]){
+        const outer=radius+(flat?.094:.203)
+        const cap=base+(flat?.003:.058)
+        const offset=radius*sign
+        strip(offset,offset+sign*.043,base,cap,0x9b9b8f)
+        strip(offset+sign*.043,outer*sign,cap,cap,0xc5c4b7)
+        strip(outer*sign,(outer+.024)*sign,cap,-.062,0x8e8d81)
+      }
+      // Close the end sections against the original channels, including
+      // where a protected lane gives way at a side street.
+      for(const r of [lo,hi])b.face('kerb',0xa6a398,
+        pt(r,-radius,base),pt(r,radius,base),pt(r,radius,-.058),pt(r,-radius,-.058))
+      const k=(a.d+lo*len+hash(item.id,0,216)%31)%31
+      if(urban&&!flat&&!pink&&k<len/n&&len>3.98&&(item.flags&1||item.flags&16384)){
+        const sign=item.flags&8192?-1:1
+        symbol(b,x,z,a.tx*sign,a.tz*sign,h,base+.012)
+      }
+    }
+  }
+}
+
+function joint(b,h,x,z,tx,tz,w,col){
+  function point(t,u){
+    const a=x+t*tx+tz*u,c=z+t*tz-tx*u
+    return [a,h(a,c)+.138,c]
+  }
+  // Saw cut and the faint highlight on one broken concrete edge.
+  for(let i=0;i<3;i++){
+    const l=w*(i/3-.5),r=w*((i+1)/3-.5)
+    b.face('stripe',col,point(-.009,l),point(.009,l),point(.009,r),point(-.009,r))
+    b.face('stripe',0xb2b0a5,point(.009,l),point(.017,l),point(.017,r),point(.009,r))
+  }
+}
+
+function chamber(b,h,x,z,tx,tz,pavement){
+  const r=pavement?.217:.337
+  const low=pavement?.141:.011
+  const point=(t,u,lift=0)=>{
+    const a=x+tx*t+tz*u,c=z+tz*t-tx*u
+    return [a,h(a,c)+low+lift,c]
+  }
+  const face=(a,c,d,f,lift,col)=>b.face('metal',col,point(a,d,lift),point(c,d,lift),point(c,f,lift),point(a,f,lift))
+  if(pavement){
+    face(-r,r,-r*.875,r*.875,0,0x82817a)
+    face(-r+.018,r-.018,-r*.784,r*.784,.004,0x595d5c)
+    for(let i=-3;i<=3;i++)face(i*.049-.011,i*.049+.011,-.128,.128,.007,0x6e706b)
+    return
+  }
+  const station=(i,d,lift)=>point(Math.cos(i*Math.PI/10)*d,Math.sin(i*Math.PI/10)*d,lift)
+  for(let i=0;i<20;i++){
+    b.face('metal',0x3e4140,station(i,r,0),station(i+1,r,0),station(i+1,r-.043,.006),station(i,r-.043,.006))
+    b.face('metal',0x5e605c,station(i,r-.045,.005),station(i+1,r-.045,.005),point(0,0,.009))
+  }
+  for(let j=-2;j<=2;j++)face(j*.086-.013,j*.086+.013,-.164,.164,.011,0x434747)
+}
+
+// AT TDM Public Transport fig. 35. The warning field is set 300 mm
+// back from the kerb at the front door. The ribbed strip should lead
+// back to the footpath without covering driveways or cycle lanes.
+function boarding(b,q,paint,height,concrete){
+  if(q.road.k===9||!(q.road.flags&128)||q.school&&!q.marked)return
+  const {kerbX,kerbZ,tx,tz,nx,nz}=q
+  const x=kerbX-tx*.784,z=kerbZ-tz*.784
+  if(!b.covers(x,z)||closest(paint.cuts,x,z,2.141))return
+  const w=b.region,d=sealDistance(w,x,z,1.54)
+  if(Math.abs(d)>.61)return
+  const room=(t,u)=>{
+    const a=x+tx*t+nx*(u-d),c=z+tz*t+nz*(u-d)
+    if(!concrete(a,c)||w.blocked(a,c,.11))return false
+    return !w.roadAt(a,c,.116,r=>vehicleAccess(r)||r.k===11&&!(r.flags&6))
+  }
+  if(!room(0,.34)||!room(-.289,.831)||!room(.289,.831))return
+  const point=(t,u,lift)=>{
+    const a=x+tx*t+nx*(u-d),c=z+tz*t+nz*(u-d)
+    return [a,height(a,c)+.139+lift,c]
+  }
+  function tile(t,u,width,span,h,col){
+    const face=[point(t,u,h),point(t+width,u,h),point(t+width,u+span,h),point(t,u+span,h)]
+    if(tx*nz-tz*nx>0)face.reverse()
+    b.face('stripe',col,...face)
+  }
+  const rows=clamp(Math.round((q.offset+d+.225)/.3)-1,5,9)
+  for(let row=0;row<rows;row++){
+    const u=.303+row*.3
+    if(row>=2&&(!room(.253,u+.264)||!room(-.253,u+.264)))break
+    for(const t of [-.297,.003]){
+      const signal=row<2
+      tile(t,u,.294,.294,0,signal?0xe8ad2a:0xd2a137)
+      if(!b.quality)continue
+      if(signal){
+        for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+          const [x,y,z]=point(t+.044+i*.068,u+.044+j*.068,.001)
+          b.pipe([x,y-.002,z],[x,y+.007,z],.016,0xf9c747,'paint',.013,5,false)
+        }
+      }else for(let i=0;i<4;i++){
+        const v=t+.023+i*.071
+        tile(v,u+.016,.039,.267,.004,0xb68523)
+        tile(v+.003,u+.02,.03,.257,.008,0xf1bf4b)
+      }
+    }
+  }
+}
+
+export function surfaceDetails(b,items,mask,res,paint,height){
+  westResin(b,height,symbol)
+  const seen=new Set()
+  const studs=reflectors(b,height,paint,mask,res)
+  const ppm=res/(b.size+4)
+  function concrete(x,z,low=238){
+    const u=Math.floor((x-b.ox+2)*ppm),v=Math.floor((z-b.oz+2)*ppm)
+    const i=(u+v*res)*4
+    return mask[i]<65&&mask[i+1]>low
+  }
+  for(const q of paint.stops)boarding(b,q,paint,height,(x,z)=>concrete(x,z,183))
+  for(const item of items){
+    const {k,w,flags}=item
+    if(flags&6||b.region.motorways?.ids.has(item.id))continue
+    if(k!==11&&k!==12&&(k<3||k>8))continue
+    const p=route(item)
+    if(k===11){
+      cycleway(b,height,item,p,paint,seen)
+      continue
+    }
+    const paths=[]
+    // The upper Albert Street walk has its own fitted masonry joints.
+    if(k===12&&item.id!==1209038690&&(flags&128||flags&32))paths.push([0,w])
+    if(k>=3&&k<=8){
+      const side=footwaySides(flags),gap=k<5?1.27:2.23
+      if(side&1)paths.push([w*.5+gap,1.69])
+      if(side&2)paths.push([-w*.5-gap,1.69])
+    }
+    const pitch=1.904+noise(item.id,317)*.383
+    for(let i=1;i<p.length;i++){
+      const prev=p[i-1],cur=p[i],{tx,tz}=prev
+      const len=cur.d-prev.d
+      const key=item.id+'_'+prev.x+'_'+prev.z
+      if(seen.has(key))continue
+      seen.add(key)
+      if(k<=5&&cur.d-prev.d>0)studs(item,prev,cur)
+      if(flags&128&&k<=8&&len>23.5&&noise(cur.x,cur.z,76)<.713){
+        const t=.26+noise(prev.x,prev.z,89)*.484
+        const offset=w*(noise(prev.x,prev.z,77)>.5?.329:-.329)
+        const x=mix(prev.x,cur.x,t)+offset*tz,z=mix(prev.z,cur.z,t)-offset*tx
+        if(b.covers(x,z)&&!paint.cuts.some(p=>Math.hypot(p.x-x,p.z-z)<5.1))
+          chamber(b,height,x,z,tx,tz,false)
+      }
+      for(const [offset,width] of paths){
+        let station=Math.ceil((prev.d+.19)/pitch)*pitch-prev.d
+        for(;station<len-.3;station+=pitch){
+          const x=prev.x+tx*station+tz*offset,z=prev.z+tz*station-tx*offset
+          if(!b.covers(x,z)||!concrete(x,z))continue
+          const a=width*.443
+          if(!concrete(x+tz*a,z-tx*a)||!concrete(x-tz*a,z+tx*a))continue
+          if(closest(paint.cuts,x,z,1.64)||nearCut(b.region,x,z,width*.54))continue
+          joint(b,height,x,z,tx,tz,width*.975,0x555650)
+          if(noise(x,z,63)<.041)chamber(b,height,x+tx*.684,z+tz*.684,tx,tz,true)
+        }
+      }
+    }
+  }
+}

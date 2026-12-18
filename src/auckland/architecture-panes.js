@@ -1,0 +1,81 @@
+import * as T from 'three'
+import {occupied,lampExposure,skyLobe} from './architecture-light.js'
+import {reflectedStreet} from '../materials.js'
+import {solarLobes} from './architecture-solar.js'
+import {apertureVertex,roomInterior} from './architecture-rooms.js'
+
+// A nearly smooth dielectric still reflects a small solid angle. Select a
+// physical lobe width in the street probe's own mip pyramid. Bounding the
+// footprint also avoids blocky texels at grazing angles or at the jamb.
+export const glint=skyLobe+solarLobes+`
+  vec3 paneReflection(vec3 ray,float roughness){
+    float size=float(textureSize(reflectedStreet,0).x);
+    vec3 v=normalize(ray);
+    vec3 x=dFdx(v),y=dFdy(v);
+    float radius=max(roughness,.56*sqrt(max(dot(x,x),dot(y,y))));
+    float mip=clamp(log2(max(1.,radius*size)),.317,3.772);
+    vec3 local=textureLod(reflectedStreet,v,mip).rgb;
+    if(weatherMode>.5&&v.y>-.04){
+      // Keep the silhouette and reflected furniture in the rolling probe.
+      // Replace the open part of the sky with the current cloud radiance.
+      float energy=dot(local,vec3(.212,.693,.095));
+      float clear=smoothstep(.038,.816,energy)*smoothstep(-.04,.212,v.y);
+      vec3 sky=min(exteriorSky(v,mip+1.216),vec3(5.6));
+      local=mix(local,sky,clear*.846);
+    }
+    return local;
+  }
+`
+
+export function paneMaterials(mat){
+  // Analytic, single-channel darkening. It neither samples scene colour
+  // nor consumes a shadow map or another texture unit.
+  mat.archRecess=new T.ShaderMaterial({
+    vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,
+    polygonOffsetFactor:-.224,polygonOffsetUnits:-.586,
+    vertexShader:`
+      varying vec3 zone;
+      varying vec2 positionUV;
+      void main(){
+        positionUV=uv;
+        zone=color;
+        vec4 p=modelViewMatrix*vec4(position,1.);
+        zone.z*=1.-smoothstep(43.,87.,-p.z);
+        gl_Position=projectionMatrix*p;
+      }
+    `,
+    fragmentShader:`
+      varying vec3 zone;
+      varying vec2 positionUV;
+      void main(){
+        vec2 gap=max(abs(positionUV)-zone.xy,vec2(0.));
+        float x=max(1.-length(gap),0.);
+        gl_FragColor=vec4(.004,.0035,.003,zone.z*x*x);
+      }
+    `
+  })
+  const glass=mat.housePane=new T.MeshLambertMaterial({vertexColors:true})
+  glass.customProgramCacheKey=()=> 'Auckland domestic casements'
+  glass.onBeforeCompile=s=>{
+    s.uniforms.reflectedStreet=reflectedStreet
+    const room='varying vec2 casement;\nflat varying vec4 roomData;\n'
+    s.vertexShader=room+s.vertexShader.replace('#include <begin_vertex>',apertureVertex)
+    s.fragmentShader=room+'uniform samplerCube reflectedStreet;\n'+occupied+glint+s.fragmentShader
+      .replace('#include <opaque_fragment>',roomInterior)
+  }
+  const rail=mat.balustrade=new T.MeshPhongMaterial({vertexColors:true,specular:0xabbab9,
+    shininess:74,side:T.DoubleSide,transparent:true,opacity:.373,depthWrite:false})
+  rail.customProgramCacheKey=()=> 'Auckland safety glazing'
+  rail.onBeforeCompile=s=>{
+    s.uniforms.reflectedStreet=reflectedStreet
+    s.fragmentShader='uniform samplerCube reflectedStreet;\n'+lampExposure+glint+s.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 eye=normalize(vViewPosition);
+      float angle=pow(clamp(1.-abs(dot(eye,normal)),0.,1.),3.46);
+      vec3 R=transpose(mat3(viewMatrix))*reflect(-eye,normal);
+      vec3 capture=min(vec3(3.4),paneReflection(R,.0057));
+      diffuseColor.a=.296+.51*angle;
+      outgoingLight=outgoingLight*.448+capture*(.287+.374*angle);
+      #include <opaque_fragment>
+    `)
+  }
+}

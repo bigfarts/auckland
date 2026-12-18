@@ -1,0 +1,411 @@
+import {pick,rand,shade,withSeed} from '../mesh.js'
+import {shadeEave,recess} from './architecture-recess.js'
+import {boards} from '../villa.js'
+import {clamp,noise,hash,within,nearSegment} from './world.js'
+import {corners,roof,fascia,houseWall,edgeLevel} from './roofs.js'
+import {frontage,housePeriod} from './architecture-front.js'
+import {characterDetails} from './architecture-character.js'
+import {stepPlan} from './architecture-steps.js'
+import {terrainBand,foundation} from './architecture-foundation.js'
+import {elevation} from './architecture-elevation.js'
+import {upperFloors} from './architecture-towerlines.js'
+import {windowFrame,entrance,roller,projectingBay,doorOpening,garageOpening} from './architecture-joinery.js'
+import {windowRuns} from './architecture-openings.js'
+import {cutWall} from './architecture-panelling.js'
+import {composition} from './architecture-arrangement.js'
+import {barge} from './architecture-gables.js'
+import {deck} from './architecture-balcony.js'
+import {recessedWindow} from './architecture-casements.js'
+import {roomCoordinates} from './architecture-rooms.js'
+import {eyebrow} from './architecture-cottages.js'
+import {partyLevel,domesticFittings} from './architecture-household.js'
+
+const offwhite=0xf2efe6
+const weatherboard=[0xe8e3d4,0xf0efe7,0xd9dfdf,0xc5ccc6,0xe2dccb,0xf4eee3,0x9faba7,0xc3b597,0x808e94,0xe5dfd4,0xd9d8d2]
+const plaster=[0xdddace,0xecebe3,0xe1dfd9,0xc2c0b3,0x9e9d96,0xf0ede1,0xcaccc8,0xb1aa9f]
+const brickwork=[0xa8654b,0xb17557,0xc59a70,0xe3c08a,0x875345,0x976d59]
+const cedar=[0xaa7b52,0x8c6646,0xbf9070,0x966c4e,0x393938,0x575651,0x444746]
+const graphite=[0x393c3d,0x424442,0x494c4b,0x33393c,0x4f5457]
+const redClay=[0x985e4d,0x8c5340,0xad6654,0xbc866f,0x7c4c3e]
+const accents=[0x34524d,0x554339,0x39584e,0x334352,0x506267,0x62403a,0xe2e0d1,0x2f3437]
+const aluminium=[0x303333,0x242725,0x4f585d,0x747570,0x393c3b]
+const hardware=[0x576769,0xb6b9b2,0x7b8684,0xc3c3ba,0xa7ada7]
+
+export function finishes(m,period,roof){
+  const old=period==='villa'||period==='bungalow'
+  const modern=period==='modern'||period==='terrace'
+  const shed=period==='shed',brick=period==='brick'
+  const frame=old?pick(accents):modern||rand()<.52?pick(aluminium):offwhite
+  const trim=old?pick([0xf9f7ef,0xeee9dd,0xf3f5ec]):modern?frame:rand()<.73?offwhite:pick(hardware)
+  let body=shed?pick(hardware):brick?pick(brickwork):modern?pick(plaster):pick(weatherboard)
+  const accent=modern?pick(cedar):pick(accents)
+  const tiled=!old&&!shed&&m.r[8]>0&&m.r[8]<3&&rand()<(brick?.89:modern?.332:.546)
+  const salt=hash(m.x,m.z,m.id+91)&1023
+  let material=shed?'batten':brick?'archBrick':modern?'plaster':'siding'
+  const compact=period==='terrace'||m.r[7]>1&&Math.min(m.c-m.a,m.d-m.b)<11.58
+  const pattern=noise(m.x,m.z,m.id+539)
+  // Dark metal, western red cedar and red brick occur in neighbouring
+  // runs of townhouses. Use the same base tone for the distant shell.
+  if(modern&&pattern<(compact?.253:.108)){
+    material='batten';body=graphite[salt%graphite.length]
+  }else if(modern&&pattern>(compact?.817:.903)){
+    material='archBrick';body=redClay[salt%redClay.length]
+  }else if(modern&&pattern>.677)material='siding'
+  if(old&&pattern>.941)body=[0x617675,0x57626c,0x6d726c,0x7e8582][salt%4]
+  else if(old&&pattern<.329)body=[0xecebe5,0xe2e5e4,0xeee8dc,0xeeeae0][salt%4]
+  const treatment=characterDetails(m,period)
+  if(treatment.cottage&&treatment.family===6)
+    body=[0xd5d2c0,0xede8d9,0x9db1ae,0xc4d2cd,0xd3be9d,0xd6d6d3][salt%6]
+  if(treatment.pavilion&&treatment.family===5&&material==='siding'&&pattern<.483)
+    body=[0x808276,0x5b6866,0x847868,0xd9d7cb][salt%4]
+  return {...treatment,period,old,modern,brick:material==='archBrick',shed,bungalow:period==='bungalow',compact,
+    id:m.id,salt,body,frame,trim,accent,
+    material,roof,skin:tiled?'panTiles':'roof'}
+}
+
+function boot(b,skin,x,z,c,s,w,d){
+  // Flashing follows the actual pitch and offsets the zinc apron slightly
+  // into the running sheet. No penetration is left sitting on a flat board.
+  function at(u,v){
+    const a=x+c*u-s*v,q=z+s*u+c*v
+    return [a,skin(a,q)+.027,q]
+  }
+  const edge=[at(-w,d),at(w,d),at(w,-d),at(-w,-d)]
+  const centre=at(0,0)
+  for(let k=0;k<4;k++)b.face('paint',0x535b5c,edge[k],edge[(k+1)%4],centre,null,null,[.932,.932,.428])
+}
+function chimney(b,m,lines,skin,p){
+  const measured=m.r[13]
+  if(!skin.style||p.shed||p.modern&&!measured)return
+  const seed=noise(m.x,m.z,m.id+82)
+  if(!measured&&seed>(p.old?.486:p.brick?.286:.221))return
+  const {s,c,xmin,xmax,zmin,zmax}=skin.basis
+  const u=xmin+(xmax-xmin)*(seed<.348?.334:.683)
+  const v=zmin+(zmax-zmin)*((p.id&2)?.362:.63)
+  const x=measured?m.s.x+measured[1]*.1:u*c-v*s,z=measured?m.s.z+measured[2]*.1:u*s+v*c
+  if(!within(m.r[1],x-m.s.x,z-m.s.z,.1)||lines.some(e=>nearSegment(x,z,e.x,e.z,e.u,e.v)<.94)||
+     m.r[11]?.some(path=>within(path,x-m.s.x,z-m.s.z,.1)))return
+  const base=skin(x,z)
+  const rise=measured?measured[5]*.1:Math.min(skin.peak+1.087-base,1.733)
+  const bottom=base-.794,top=base+rise
+  const h=top-bottom
+  const brick=seed<.495,colour=brick?0x99563f:0xbab5a2
+  const flue=p.modern||!p.old&&!p.brick&&seed>.38
+  if(b.level===2){
+    const w=flue?.272:.843,d=flue?.272:.651
+    b.at(x,bottom,z,Math.atan2(-s,c),()=>b.box(0,h*.5,0,w,h,d,flue?0x727977:colour,'paint',.548))
+    return
+  }
+  boot(b,skin,x,z,c,s,flue?.313:.621,flue?.32:.541)
+  b.at(x,bottom,z,Math.atan2(-s,c),()=>{
+    if(flue){
+      b.pipe([0,0,0],[0,h-.083,0],.103,0x959e9d,'metal',.103,8)
+      b.pipe([0,h-.354,0],[0,h-.289,0],.129,0x838a8a,'metal',.121,8)
+      b.pipe([0,h-.174,0],[0,h-.061,0],.133,0x475051,'paint',.129,8)
+      b.pipe([0,h-.067,0],[0,h+.021,0],.19,0xa6aca8,'metal',.087,8)
+      return
+    }
+    b.box(0,h*.5,0,.843,h,.651,colour,brick?'archBrick':'plaster',.622)
+    b.box(0,h-.079,0,.957,.168,.748,0x85786b)
+    b.box(0,h-.314,0,.902,.116,.684,colour)
+    const n=seed<.293?2:1
+    for(let j=0;j<n;j++){
+      const x=.352*(j-(n-1)*.5)
+      b.pipe([x,h-.029,0],[x,h+.367,0],.146,0x905340,'paint',.119,7)
+      b.pipe([x,h+.311,0],[x,h+.382,0],.145,0x985d46,'paint',.153,7)
+      b.pipe([x,h+.36,0],[x,h+.387,0],.089,0x463331,'paint',.109,7)
+    }
+    if(seed<.17&&b.level===0){
+      b.pipe([.452,h-1,.016],[.452,h+1.92,.016],.018,0x8c9495,'metal',.014,5)
+      b.box(.452,h+1.81,0,.029,.037,1.817,0x767c7c)
+      for(let k=0;k<7;k++)b.box(.452,h+1.833,k*.269-.824,.74-k*.051,.025,.021,0x8b9192)
+    }
+  })
+}
+
+function gutter(b,e,p,grade,skin,low,depth,head){
+  if(e.w<1.714||p.shed||b.level!==0)return
+  const {left,right,nx,nz,w}=e
+  // The mitred eave usually extends beyond the wall corner. Intersect
+  // that line with the downpipe position so the swan neck always reaches
+  // the gutter, including the inside corners of an L-shaped roof.
+  const first=depth*(left[0]*nz-left[1]*nx)
+  const last=depth*(right[0]*nz-right[1]*nx)
+  const x=w*.5-.123
+  const t=clamp((x+.5*w-first)/Math.max(.12,w+last-first),.024,.976)
+  const dx=depth*(left[0]+(right[0]-left[0])*t)
+  const dz=depth*(left[1]+(right[1]-left[1])*t)
+  const X=e.x+(e.u-e.x)*t,Z=e.z+(e.v-e.z)*t
+  const H=skin(X,Z)
+  if(skin.style&&H>low+head+.183)return
+  if(skin.style){
+    const delta=t>.5?-.466:.466
+    const fall=H-skin(X+nz*delta,Z-nx*delta)
+    if(Math.abs(fall)>.116)return
+  }
+  const slope=skin.style?clamp(2*(H-skin(X-dx*.5,Z-dz*.5)),-.146,.08):0
+  const h=H+slope-low-.083
+  const z=dx*nx+dz*nz+.038,u=w*(t-.5)+dx*nz-dz*nx
+  const start=grade(x,.143)
+  if(h<start+.941)return
+  const col=p.modern?p.frame:p.trim
+  const shadeM=shade(col,.841)
+  const elbow=h-.176-Math.hypot(z-.125,u-x)*.763
+  b.pipe([x,start-.116,.125],[x,elbow+.024,.125],.046,col,'paint',.046,8,false)
+  b.pipe([x,elbow-.014,.125],[u,h-.118,z],.046,col,'paint',.049,7,false)
+  b.pipe([u,h-.163,z],[u,h,z],.051,col,'paint',.061,8,false)
+  b.pipe([x,start+.049,.125],[x,start+.224,.125],.081,shade(col,.612),'paint',.074,7)
+  const n=Math.max(1,Math.ceil((elbow-start-.61)/2.017))
+  for(let i=0;i<=n;i++){
+    const y=start+.471+(elbow-start-.694)*i/n
+    if(y+.072>elbow||y<start+.246)continue
+    b.pipe([x,y-.004,.125],[x,y+.038,.125],.055,shadeM,'paint',.055,7,false)
+    b.box(x,y+.014,.064,.127,.037,.134,col)
+  }
+  recess(b,p.receiver,x,(start+elbow)*.5,.071,elbow-start,.157,.354)
+}
+
+function wall(b,e,p,l,r,bottom,high,street,accent,cuts){
+  const w=r-l,h=high-bottom
+  const material=accent?'batten':p.material
+  const colour=accent?p.accent:p.body
+  if(cuts?.length)cutWall(b,e,p,l,r,bottom,high,street,accent,cuts)
+  else if(b.level===0&&material==='siding'&&w>.963&&h>.21&&street){
+    b.at(0,bottom,0,0,()=>boards(b,w,h,colour))
+  }else{
+    const tile=material==='archBrick'||material==='batten'?1:2.1
+    const uv=material==='siding'?[0,0,0,w/2.4,h/3.4,w/2.4,h/3.4,0]:[0,0,w/tile,0,w/tile,h/tile,0,h/tile]
+    b.face(material,colour,[l,bottom,0],[r,bottom,0],[r,high,0],[l,high,0],uv,[.701,.701,.92,.92])
+  }
+  if(b.level===2||w<.48)return
+  const trim=material==='archBrick'?0x9b8270:p.trim
+  if(!p.brick||p.modern)b.box(l+.034,bottom+h*.5,.039,.102,h,.097,trim,'paint',.721)
+  if(!p.shed){
+    const skirt=(a,c)=>{
+      if(c-a>.008)b.box((a+c)*.5,bottom+.021,.049,c-a,.134,.116,shade(trim,.807))
+    }
+    let begin=l-.031
+    if(cuts)for(const q of cuts){
+      if(q.a>=bottom+.092)continue
+      skirt(begin,q.l)
+      begin=q.r
+    }
+    skirt(begin,r+.031)
+  }
+  if(b.level===0){
+    b.box(0,high-.164,.041,w,.157,.078,shade(colour,.761))
+    if(material==='siding')b.box(0,high-.17,.073,w,.071,.116,p.trim)
+  }
+}
+// Plan the openings once, before cutting the cladding. Preserve the actual
+// street entry and level landing on a crossfall. Side rooms fall in small
+// groups, leaving unglazed service and party-wall sections between groups.
+function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party=null){
+  const storey=(high-bottom)/rows,detail=!b.level
+  const door=main?layout.door:null,garage=main?layout.garage:null
+  const cuts=[],windows=[],decks=[]
+  const base=garage?garage.y??grade(garage.t,.083)+.144:0
+  const result={cuts,windows,decks,base,garage,door,steps}
+  if(garage&&detail){
+    const cut=garageOpening(garage,base,Math.min(high,bottom+storey-.036))
+    if(cut){cuts.push(cut);result.roller=cut}
+  }
+  if(door&&steps){
+    const room=rows>1?Math.min(storey-.035,steps.room):steps.room
+    // A daylight survey may count two levels where the eaves are low.
+    // Cap the porch at the first floor, clear of an upper balustrade.
+    result.steps={...steps,room,canopy:steps.canopy&&room>(p.cottage?2.31:2.404)}
+    if(p.old&&rows>=2&&steps.canopy&&steps.r-steps.l>4.193&&room>2.813&&
+      (p.period==='villa'||p.salt%9<3))result.steps.gallery=storey
+    if(detail){
+      result.entry=doorOpening(p,result.steps)
+      cuts.push(result.entry)
+    }
+  }
+  if(p.shed||e.w<1.235||storey<1.53)return result
+  const old=p.old
+  let bay=false
+  const service=noise(e.cx,e.cz,p.id+197)
+  // A room can face a narrow return of the same house or a neighbouring
+  // unit. Only project a balcony or bay where there is real clearance.
+  const vacant=(t,w,d)=>{
+    const n=Math.max(2,Math.ceil(w/.812))
+    for(let i=0;i<=n;i++){
+      const x=t+w*(i/n-.5)
+      if(b.region.blocked(e.cx+e.nz*x+e.nx*d,e.cz-e.nx*x+e.nz*d,.175))return false
+    }
+    return true
+  }
+  let openings
+  for(let j=0;j<rows;j++){
+    const y=bottom+j*storey
+    if(party!=null&&y+.376<party)continue
+    if(!openings||j===1&&(door||garage))openings=windowRuns(p.id,p.period,e,j?null:door,j?null:garage,street,p.cottage,p.pavilion)
+    for(const {l,r,windows:centres} of openings){
+      const width=r-l,x=(l+r)*.5
+      const spanDeck=Math.min(width,8.117)
+      const outdoor=street&&j===1&&width>3.657&&!old&&noise(e.cx,e.cz,p.id+78)<(p.modern?.69:.22)&&
+        Math.max(grade(x-spanDeck*.5,1.083),grade(x+spanDeck*.5,1.083))<y-.467&&
+        vacant(x,spanDeck,1.103)&&vacant(x,spanDeck,.433)
+      if(outdoor){
+        decks.push({x,y,width:spanDeck})
+        if(result.steps)result.steps.covered=true
+      }
+      for(const [k,q] of centres.entries()){
+        let {t:u,w:span,seed}=q
+        const short=!street&&noise(u,j,p.id+219)<.383
+        const sliding=outdoor&&Math.abs(u-x)+.5*span<spanDeck*.5||
+          j===1&&result.steps?.gallery&&Math.abs(u-result.steps.x)<1.327
+        if(!street&&centres.length>2){
+          if(!k&&service<.261||k===centres.length-1&&service>.83||
+              noise(e.cx+k,e.cz,p.id+478)<.126)continue
+          if(short){
+            span=Math.min(span,p.period==='villa'?.76:.826+.478*seed)
+            u+=(seed-.5)*(q.step-span)*.637
+          }
+        }
+        const pitch=old?.557:p.modern?.576:.499
+        const opening=sliding?Math.min(2.341,storey-.292):short?.571+.278*seed:
+          clamp(storey*pitch,.931,old?1.851:p.modern?1.837:1.631)
+        const top=y+(sliding?opening+.071:Math.min(storey-.313,old?2.579:p.modern?2.409:2.335))
+        const d=span*.5+.176
+        const ground=Math.max(grade(u-d,.148),grade(u,.127),grade(u+d,.148))
+        const height=Math.min(opening,top-ground-(street&&ground>y-.311?.669:.402))
+        if(height<.55)continue
+        const cy=top-height*.5
+        const wing=.5*Math.min(3.217,q.step,span+.841)
+        const projected=j===0&&!bay&&q.bay&&rows<3&&storey>2.487&&
+          (!main||!steps||u+wing<steps.l+.032||u-wing>steps.r-.032)&&
+          Math.max(grade(u-wing,.569),grade(u+wing,.569))<y+.137&&
+          vacant(u,wing*2,.524)
+        if(projected)bay=true
+        const inset=detail&&!projected&&(street||!j&&q.seed<.437&&e.w>2.82)
+        const win={...q,x:u,y:cy,w:span,h:height,l:u-span*.5-.046,r:u+span*.5+.046,
+          a:cy-height*.5-.041,c:cy+height*.5+.043,sliding,short,inset,projected,storey,base:y}
+        windows.push(win)
+        if(inset)cuts.push(win)
+      }
+    }
+  }
+  return result
+}
+function openings(b,e,p,layout,plan,grade,high,street){
+  const {base,garage,door,steps,decks,windows}=plan
+  if(garage)roller(b,p,garage,base,high,grade,plan.roller)
+  if(door)entrance(b,p,layout,steps,grade,plan.entry)
+  for(const {x,y,width} of decks)deck(b,p,x,y,width)
+  for(const win of windows){
+    const {x,y,w,h}=win
+    const from=b.batches.get('housePane')?.u.length??0
+    withSeed(hash(x,y,p.id),()=>{
+      if(win.projected&&projectingBay(b,p,x,win.base,Math.min(win.step,w+.841),Math.min(3.438,win.storey)))return
+      if(street&&p.bungalow)eyebrow(b,p,win,plan)
+      if(win.inset)recessedWindow(b,p,win)
+      else windowFrame(b,p,x,y,w,h,!b.level&&(street||e.w>2.52&&win.seed<.352))
+    })
+    roomCoordinates(b,from,p,win)
+  }
+}
+
+export function residence(b,m,outline,lines,low,under,roofColour){
+  const {r,s}=m
+  const full=b.level<2
+  const layout=full?frontage(b,m,lines):null
+  const period=layout?.period||housePeriod(b.region,m)
+  const p=finishes(m,period,roofColour)
+  const wallLevel=houseWall(r,outline,lines),rise=r[4]*.1
+  const skin=roof(b,outline,(r[11]||[]).map(q=>corners(q,s)),lines,low+wallLevel,low+rise,r[8],p.roof,full,p.skin,r[12])
+  const front=layout?.front
+  const steps=full&&layout?stepPlan(b.region,m,layout):null
+  const principal=front?edgeLevel(front,skin)-low:wallLevel
+  const g=front?b.ground(front.cx,front.cz)-low:0
+  const desired=steps?.y??clamp(.327,g+.199,g+.782)
+  const floor=p.shed?Math.min(g+.04,.119):Math.min(principal-1.916,desired)
+  const fullHeight=principal-floor
+  const expected=p.old?3.327:p.modern?2.832:2.952
+  const nominal=clamp(r[7],1,Math.max(1,Math.floor(principal/2.383)))
+  const floorPitch=clamp(wallLevel/r[7],2.486,expected+.32)
+  const original=clamp(Math.round(fullHeight/floorPitch),1,nominal+1)
+  const fitted=clamp(Math.round(fullHeight/expected),1,Math.max(1,Math.floor(fullHeight/2.381)))
+  const restored=principal>r[3]*.1+1.37||fullHeight/original>4.497
+  const groundFloors=restored?fitted:original
+  const room=clamp(fullHeight/groundFloors,2.262,4.442)
+  const groundSteps=steps?{...steps,room:Math.min(room,Math.max(steps.room,principal-steps.y))}:null
+  const over=!skin.style?.088:p.modern?.209:p.shed?.14:p.old?.366:.392
+  for(const e of lines){
+    const {w,cx,cz,nx,nz}=e
+    const main=e.x===front?.x&&e.z===front?.z
+    const street=main||front&&nx*front.nx+nz*front.nz>.677
+    const party=main||b.level===1&&!street?null:partyLevel(b,e,p,low)
+    const height=main?principal:edgeLevel(e,skin)-low
+    const grade=(x,z)=>b.ground(cx+nz*x+nx*z,cz-nx*x+nz*z)-low
+    const band=terrainBand(grade,w,under,b.level)
+    const {foot}=band
+    const rows=main?groundFloors:clamp(Math.round((height-band.mean-.211)/room),1,Math.max(groundFloors,nominal)+1)
+    const level=main?floor:clamp(height-room*rows,foot+.122,height-1.912)
+    const facade=full&&(b.level===0||street)
+    const accent=p.modern&&!main&&w>=1.14&&noise(cx,cz,p.id+403)<.413
+    b.at(cx,low,cz,e.yaw,()=>withSeed(hash(e.cx,e.cz,p.id),()=>{
+      const l=-w*.5,r=w*.5,bottom=Math.min(level-.209,height-.546)
+      if((!facade&&!p.shed)&&w>1.384){
+        const form=p.period==='villa'?11:p.brick?15:p.bungalow?13:12
+        if(bottom>foot)b.face('far',shade(p.body,.506),[l,foot,0],[r,foot,0],[r,bottom,0],[l,bottom,0])
+        elevation(b,l,bottom,r,height,0,form,p.salt,accent?p.accent:p.body,rows)
+        return
+      }
+      const plan=facade?openingPlan(b,e,p,layout,grade,level,height,rows,main,street,main?groundSteps:null,party):null
+      foundation(b,p,band,l,r,bottom,grade,main?layout.garage:null,main?steps:null,street,plan?.roller)
+      wall(b,e,p,l,r,bottom,height,street,accent,plan?.cuts)
+      shadeEave(b,p,e,foot,bottom,height,p.material==='siding'&&street&&!accent,grade)
+      if(!facade)return
+      composition(b,e,p,plan,level,height,rows,street)
+      openings(b,e,p,layout,plan,grade,height,street)
+      if(street&&(!main||!steps||height-steps.y>2.624))barge(b,e,skin,low,p,height)
+      if(party==null){
+        domesticFittings(b,e,p,layout,plan,grade,height,street)
+        gutter(b,e,p,grade,skin,low,over,height)
+      }
+    }))
+    const lining=p.material==='siding'?'siding':p.modern?'batten':'plaster'
+    const tone=p.material==='siding'?p.body:p.modern?p.accent:offwhite
+    const depth=party!=null&&party>=height-.226?.046:over
+    fascia(b,e,low+height,skin,tone,p.trim,full||!p.shed,!skin.style,lining,depth,street?p:null)
+  }
+  chimney(b,m,lines,skin,p)
+  upperReturn(b,m,p,front,low,wallLevel)
+}
+
+// A low silhouette over the road can have a second measured roof on a
+// return above the back garden. Build every contour in its own place.
+// Bounds and heights are shared with the broad skyline, while recessed
+// joinery and weathered cladding are reserved for the walking levels.
+function upperReturn(b,m,p,front,low,nominal){
+  if(!m.r[10]?.length)return
+  const levels=upperFloors(m.s,{residential:true},nominal,m.r[10])
+  const form=p.period==='villa'?11:p.brick?15:p.bungalow?13:12
+  for(const {ring,walls,start,h,rows} of levels){
+    if(walls.length<3)continue
+    const quiet=()=>start-.201
+    const skin=roof(b,ring,[],walls,low+h,low+h,0,p.roof,b.level<2)
+    for(const e of walls){
+      const {w,cx,cz}=e
+      const street=front&&e.nx*front.nx+e.nz*front.nz>.62
+      const accent=p.modern&&noise(cx,cz,p.id+391)<.453
+      const q={...p,receiver:null}
+      const l=-w*.5,r=w*.5,a=start-.039
+      b.at(cx,low,cz,e.yaw,()=>withSeed(hash(cx,cz,p.id),()=>{
+        if(b.level===2||w<1.212||h-start<1.611){
+          if(h-start>=1.817&&w>1.212)elevation(b,l,a,r,h,0,form,p.salt,p.body,rows)
+          else b.face('paint',p.body,[l,a,0],[r,a,0],[r,h,0],[l,h,0])
+          return
+        }
+        const plan=openingPlan(b,e,q,null,quiet,start,h,rows,false,street,null)
+        wall(b,e,q,l,r,a,h,street,accent,plan.cuts)
+        q.receiver={left:l,right:r,base:a,head:h,z:q.material==='siding'&&street?.037:.006}
+        recess(b,q.receiver,0,h-.051,w,.132,.426,.443)
+        openings(b,e,q,null,plan,quiet,h,street)
+      }))
+      fascia(b,e,low+h,skin,p.body,p.trim,b.level<2,true)
+    }
+  }
+}

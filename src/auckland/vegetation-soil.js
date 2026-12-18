@@ -1,0 +1,180 @@
+import * as T from 'three'
+import {jitterSeed,clamp} from './world.js'
+import {vec,up,move,polar,tint,tau} from './vegetation-geometry.js'
+import {vergeCoordinates} from './vegetation-lawn.js'
+import {windTime} from '../materials.js'
+
+// Contact details for trunks and garden beds. Use the raised pavement
+// triangles so that a well on a sloped verge need not be a flat disc.
+export function soilMaterials(mat){
+  const bed=mat.plantBed=new T.MeshLambertMaterial({map:mat.earth.map,vertexColors:true,
+    polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+  bed.customProgramCacheKey=()=>'Auckland root wells'
+  bed.onBeforeCompile=s=>{
+    s.uniforms.mulch={value:mat.bark.map}
+    s.uniforms.bedTurf={value:mat.lawn.map}
+    s.vertexShader='varying vec2 bedPosition;\n'+vergeCoordinates+s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      bedPosition=surveyGrass((modelMatrix*vec4(position,1.)).xyz);
+    `)
+    s.fragmentShader='varying vec2 bedPosition; uniform sampler2D mulch; uniform sampler2D bedTurf;\n'+s.fragmentShader
+      .replace('#include <map_fragment>',`
+        vec3 earth=texture2D(map,bedPosition*.734).rgb;
+        vec3 chips=texture2D(mulch,bedPosition*1.75).rgb;
+        float edge=length(vMapUv);
+        float rough=clamp(earth.g*3.7+chips.g*1.93,.11,1.);
+        if(edge>.733+.287*rough)discard;
+        vec3 soil=mix(chips*vec3(1.27,1.164,1.047),earth*vec3(.88,.904,.93),smoothstep(.36,.96,edge));
+        float damp=1.-smoothstep(.036,.213,earth.g+.513*chips.g);
+        soil*=mix(vec3(.994,.942,.913),vec3(.716,.749,.761),damp);
+        vec3 lawn=texture2D(bedTurf,bedPosition/2.1).rgb*vec3(.154,.298,.154);
+        diffuseColor.rgb*=mix(soil,lawn,smoothstep(.587,.746+.279*rough,edge));
+      `)
+  }
+  const blades=mat.plantLitter=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  blades.userData.vegetation=true
+  blades.customProgramCacheKey=()=>'Auckland litter'
+  blades.onBeforeCompile=s=>{
+    s.uniforms.windTime=windTime
+    s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',`
+      #include <normal_fragment_begin>
+      if(!gl_FrontFacing)normal*=-1.;
+    `)
+    s.vertexShader='uniform float windTime;\n'+s.vertexShader
+      .replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        transformed.x+=.008*uv.y*sin(dot(position.xz,vec2(.75,.57))+windTime*1.4)*smoothstep(0.,1.4,windTime);
+      `)
+  }
+}
+const straw=[0x747329,0x768045,0x86813e,0xa09554,0x688336,0x779040]
+const dry=[0x946132,0xb68a42,0x976338,0x8d6832,0xa68543,0x727236]
+
+function fallen(site,g,origin,dir,side,len,c,rnd){
+  const b=site.block
+  const width=len*rnd(.158,.291),curl=len*rnd(.047,.149),twist=rnd(-.23,.23)
+  const end=origin.clone().add(dir)
+  dir.y=site.elevation(end.x,end.z)-site.elevation(origin.x,origin.z)
+  let previous=g.p.length/3
+  b.vert(g,origin,up,c,.5,0,.698)
+  for(let j=1;j<=4;j++){
+    const t=j*.25,k=Math.sin(Math.PI*t),point=move(origin,dir,t)
+    point.y+=curl*(.541*k+.436*t*t)
+    const at=g.p.length/3
+    if(j===4){
+      b.vert(g,point,up,c,.5,0,1.047)
+      g.i.push(previous,at,previous+1,previous+1,at,previous+2)
+      break
+    }
+    for(let i=-1;i<=1;i++){
+      const lift=i?width*(twist*t*i-.217*k):0
+      const p=move(point,side,i*width*k*rnd(.837,1.036))
+      p.y+=lift
+      const n=move(up,side,.313*i).normalize()
+      b.vert(g,p,n,c,.5+i*.5,0,(i?.872:1.17)*rnd(.898,1.118))
+    }
+    if(j===1)g.i.push(previous,at+1,at,previous,at+2,at+1)
+    else for(let i=0;i<2;i++){
+      const a=previous+i,d=at+i
+      g.i.push(a,d,a+1,a+1,d,d+1)
+    }
+    previous=at
+  }
+}
+
+function scatter(site,x,z,r,rnd,canopy){
+  const b=site.block,g=b.batch('plantLitter')
+  const count=Math.round((canopy?32:10)*r)
+  for(let i=0;i<count;i++){
+    const a=rnd(0,tau),distance=r*rnd(.63,1.63)
+    const u=x+Math.cos(a)*distance,v=z+Math.sin(a)*distance
+    if(!site.clearOfPaths(u,v,.077))continue
+    const meadow=distance>r*.96&&rnd()<(canopy?.66:.83)
+    const mulch=distance<r?.009+.058*(1-distance/r)**2:0
+    const h=site.elevation(u,v)+(meadow?.129:.136+mulch)
+    const p=vec(u,h,v)
+    for(let j=0;j<(meadow?9:1);j++){
+      const theta=rnd(0,tau),n=polar(theta+1.57,1),len=rnd(.04,.121)
+      const origin=move(p,n,rnd(-.051,.049))
+      const w=rnd(.0021,.0063)
+      const dir=polar(theta,len*(meadow?.533:1),meadow?len:rnd(-.009,.013))
+      const tip=origin.clone().add(dir)
+      const c=tint((meadow?straw:dry)[Math.floor(rnd(0,6))],rnd(.61,1.16))
+      const i=g.p.length/3
+      if(meadow){
+        const normal=polar(theta,.496,.868)
+        b.vert(g,move(origin,n,-w),normal,c,0,0,.41)
+        b.vert(g,move(origin,n,w),normal,c,1,0,.41)
+        b.vert(g,tip,normal,c,.5,1,1.16)
+        g.i.push(i,i+1,i+2)
+      }else fallen(site,g,origin,dir,n,len,c,rnd)
+    }
+  }
+}
+
+export function plantingBed(site,x,z,r,key,canopy=false){
+  const b=site.block
+  if(b.level)return
+  r=site.bedRadius(x,z,r,1.63,.203)
+  if(r<.24)return
+  const y=site.elevation(x,z)
+  while(site.probe(x,z,y,r)>.084+.174*r){
+    r*=.52
+    if(r<.24)return
+  }
+  const rnd=jitterSeed(key)
+  const g=b.batch('plantBed'),steps=canopy?17:10
+  const c=canopy?tint(0xfff4e2):tint(0xc1a485)
+  const lift=canopy?clamp(r*.087,.036,.102):.032
+  const normal=vec(site.elevation(x-.33,z)-site.elevation(x+.33,z),.66,
+    site.elevation(x,z-.33)-site.elevation(x,z+.33)).normalize()
+  const centre=g.p.length/3
+  b.vert(g,vec(x,y+.141+lift,z),normal,c,0,0,.397)
+  const angle=rnd(0,tau)
+  for(let i=0;i<steps;i++){
+    const a=i*tau/steps,dx=Math.cos(a),dz=Math.sin(a)
+    let amount=r*rnd(.789,1.139)*(1+.116*Math.cos(2*a+angle))
+    if(canopy){
+      for(let k=0;k<4&&!site.clearOfPaths(x+dx*amount,z+dz*amount,.026);k++)amount*=.748
+    }
+    for(const ring of [.517,1]){
+      const u=x+ring*dx*amount,v=z+ring*dz*amount
+      const h=site.elevation(u,v)+.14+lift*(1-ring)**2
+      b.vert(g,vec(u,h,v),normal,c,dx*ring,dz*ring,.54+.537*ring)
+    }
+    const j=centre+1+i*2,k=centre+1+((i+1)%steps)*2
+    g.i.push(centre,k,j,j,k,k+1,j,k+1,j+1)
+  }
+  if(b.quality)scatter(site,x,z,r,rnd,canopy)
+}
+
+// Small upright breathing roots emerge through the mud around established
+// mangrove stems. Sample each base separately on a sloping intertidal flat.
+export function breathingRoots(site,x,z,r,key){
+  const b=site.block
+  if(b.level||!b.quality)return
+  const random=jitterSeed(key^37743)
+  const g=b.batch('plantLitter')
+  const count=Math.floor(9+random(5,13)*r)
+  for(let j=0;j<count;j++){
+    const a=random(0,tau),distance=random(.514,1.361)*r
+    const u=x+Math.cos(a)*distance,v=z+Math.sin(a)*distance
+    if(!site.clearOfPaths(u,v,.081))continue
+    const y=site.elevation(u,v)+.113
+    if(y<.036||y>3.01)continue
+    const height=random(.079,.271),width=random(.006,.019)
+    const origin=vec(u,y,v)
+    const lean=random(0,tau)
+    const end=move(origin,polar(lean,height*random(.03,.273),height))
+    const c=tint(j%3?0x786748:0x8f8267,random(.317,.836))
+    const start=g.p.length/3
+    b.vert(g,end,up,c,.5,0,1.116)
+    for(let k=0;k<4;k++){
+      const n=polar(a+k*tau/4,.987,.161)
+      b.vert(g,move(origin,n,width),n,c,k*.25,0,.47)
+      b.vert(g,move(end,n,width*.286),n,c,k*.25,0,.993)
+      const l=start+1+2*k,h=start+1+2*((k+1)%4)
+      g.i.push(l,l+1,h,h,l+1,h+1,l+1,start,h+1)
+    }
+  }
+}

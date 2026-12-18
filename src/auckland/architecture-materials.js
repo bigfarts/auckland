@@ -1,0 +1,346 @@
+import * as T from 'three'
+import {reflectedStreet} from '../materials.js'
+import {paneMaterials,glint} from './architecture-panes.js'
+import {finishes} from './architecture-finishes.js'
+import {occupied,lampExposure,fixtureMaterials} from './architecture-light.js'
+import {roofMaterials} from './architecture-roof-shader.js'
+import {stadiumMaterials} from './architecture-membrane.js'
+import {sacredMaterials} from './architecture-sacred-material.js'
+import {parkingMaterial} from './architecture-park-material.js'
+import {inventories} from './architecture-interiors.js'
+import {ferryDial} from './quay-dial.js'
+import {flagMaterial} from './harbour.js'
+
+// The complete curtain wall, even on a setback tower, is one quad per side.
+// UVs describe *bays*, so that mullions, floors and the recessed rooms behind
+// them stay aligned when a block switches to or from the detailed mesh.
+const decode=`
+  vec2 tag=floor(uv/vec2(512.,128.));
+  elevation=vec4(uv-tag*vec2(512.,128.),tag);
+`
+const windows=`
+varying vec4 elevation;
+uniform samplerCube reflectedStreet;
+uniform sampler2D castStone;
+uniform sampler2D clay;
+uniform sampler2D shopStock;
+vec4 fittings(float index,vec2 uv){
+  vec2 tile=vec2(mod(index,4.),4.-floor(index*.25));
+  return texture2D(shopStock,(tile+vec2(fract(uv.x),clamp(uv.y,.009,.991)))*vec2(.25,.2));
+}
+float roomKey(vec2 key){
+  vec3 q=fract(key.xyx*vec3(.1031,.103,.0973));
+  q+=dot(q,q.yzx+33.33);
+  return fract((q.x+q.y)*q.z);
+}
+float band(float delta,float pixel){
+  return smoothstep(-pixel,pixel,delta);
+}
+float reveal(vec2 p,vec2 pixel){
+  vec2 m=smoothstep(-pixel,pixel,p);
+  return m.x*m.y;
+}
+`
+const exterior=`
+  #include <color_fragment>
+  vec2 pane=elevation.xy;
+  float form=elevation.z;
+  float salt=elevation.w;
+  float key=fract(salt*.618034);
+  vec2 bay=floor(pane);
+  vec2 point=fract(pane);
+  vec2 delta=abs(point-.5);
+  vec2 aa=clamp(.572*fwidth(pane),vec2(.00017),vec2(.23));
+  float tenant=roomKey(vec2(floor((bay.x+mod(salt,2.))*.5),bay.y)+salt);
+  float panel=roomKey(bay+salt);
+  float row=roomKey(vec2(bay.y,salt));
+  bool curtain=form<2.;
+  bool heritage=form==4.||form==8.;
+  bool retail=form>=16.;
+  bool deck=form==9.;
+  bool apartment=form==5.||form==6.;
+  bool house=form>=11.&&form<16.;
+  bool timber=form==11.||form==13.;
+  bool metal=form==7.||form==14.;
+  bool solid=form==10.||form==14.;
+  bool brickwork=form==8.||form==15.;
+  vec2 halfPane=vec2(.469,.31);
+  float sill=.54;
+  vec3 frame=vec3(.052,.056,.057);
+  vec2 bar=vec2(.021,.014);
+  if(curtain){
+    halfPane=vec2(.487,form==0.?.367:.311);
+    sill=form==0.?.578:.521;
+    frame=form==0.?vec3(.19,.215,.211):vec3(.027,.029,.03);
+    bar=vec2(.013,.008);
+  }else if(form==2.){
+    halfPane=vec2(.486,.272);
+    sill=.535;
+  }else if(form==3.){
+    halfPane=vec2(.367,.406);
+    sill=.515;
+  }else if(heritage){
+    halfPane=vec2(.299,.304);
+    sill=.514;
+    frame=key>.54?vec3(.68,.629,.53):vec3(.109,.093,.077);
+  }else if(apartment){
+    halfPane=form==5.?vec2(.463,.387):vec2(.361,.267);
+    sill=form==5.?.452:.547;
+    frame=key>.76?vec3(.53,.532,.503):vec3(.044,.049,.05);
+    bar=vec2(.014,.012);
+  }else if(form==7.){
+    halfPane=vec2(.46,.119);
+    sill=.731;
+  }else if(deck){
+    halfPane=vec2(.464,.275);
+    sill=.572;
+  }else if(house){
+    halfPane=timber?vec2(.216,.244):vec2(.317,.239);
+    sill=timber?.472:.489;
+    frame=timber||key>.69?vec3(.742,.746,.701):vec3(.038,.043,.045);
+  }else if(retail){
+    halfPane=vec2(.5);
+    bar=vec2(.0);
+    sill=.5;
+  }
+  vec2 axis=vec2(point.x-.5,point.y-sill);
+  vec2 opening=halfPane-abs(axis);
+  float glaze=solid?0.:reveal(opening,aa);
+  float jamb=solid||retail?0.:reveal(opening+bar,aa);
+  // Paired casements, sash rails and the upper fanlights.
+  if(!retail&&!solid&&!deck){
+    bool doubleLeaf=apartment||heritage||house&&!timber||form==7.;
+    float seam=axis.x+((form==6.||form==12.)?.053:0.);
+    float vert=doubleLeaf?band(abs(seam)-(heritage?.012:.009),aa.x):1.;
+    float rail=heritage||timber?.014:(apartment||house?.112:.18);
+    bool transom=heritage||house||form==6.||form==1.&&key<.24;
+    float horiz=transom?band(abs(axis.y-rail)-.008,aa.y):1.;
+    glaze*=vert*horiz;
+  }
+  vec3 Nworld=transpose(mat3(viewMatrix))*normalize(vNormal);
+  vec3 Uworld=normalize(cross(vec3(.00001,1.,0.),Nworld));
+  vec3 positionM=cameraPosition-transpose(mat3(viewMatrix))*vViewPosition;
+  vec2 metres=vec2(dot(Uworld,positionM),positionM.y);
+  vec2 finishUV=metres+salt*.376;
+  vec3 tone=diffuseColor.rgb;
+  float grain=texture2D(castStone,finishUV*.433).r;
+  tone*=.78+.417*grain;
+  if(brickwork){
+    vec3 brick=texture2D(clay,finishUV/vec2(1.211,1.154)).rgb;
+    if(form==15.){
+      vec3 fired=brick*vec3(6.186,11.08,15.191);
+      float silica=dot(fired,vec3(.417,.409,.174));
+      tone*=clamp(.537+mix(vec3(silica),fired,.58)*.475,.53,1.94);
+    }else tone*=brick*1.82;
+  }
+  if(metal||timber){
+    float joint=metal?metres.x*5.9:metres.y*6.21;
+    float width=max(.001,fwidth(joint));
+    float lip=1.-band(abs(fract(joint)-.17)-.061,width*.49);
+    tone*=1.+(.069*sin(6.2832*joint)-.35*lip)*(1.-smoothstep(.09,.74,width));
+  }
+  vec2 border=.5-delta;
+  float score=1.-reveal(border-vec2(.005,.003),aa);
+  float ridge=1.-reveal(border-vec2(.026,.011),aa);
+  float drip=band(opening.x+.015,aa.x)*(1.-band(abs(opening.y+.042)-.015,aa.y));
+  float arris=1.-band(abs(border.x-.052)-.017,aa.x);
+  if(curtain){
+    vec3 spandrel=mix(vec3(.051,.073,.081),vec3(.113,.138,.136),key);
+    if(form==1.)spandrel*=vec3(.52,.507,.56);
+    tone=mix(spandrel*(.893+.182*row),frame,ridge);
+    tone*=1.-.46*score;
+  }else if(heritage){
+    vec3 stone=vec3(.712,.659,.556);
+    float lintel=reveal(vec2(opening.x+.075,.024-abs(opening.y+.053)),aa);
+    float trims=reveal(opening+vec2(.052,.049),aa)-jamb;
+    tone=mix(tone,stone*(1.-.69*score),max(lintel,trims));
+    tone*=1.-.147*ridge-.18*drip;
+  }else if(!house&&!metal){
+    tone*=1.-.371*score-.142*ridge-.196*drip;
+    if(form==3.)tone*=1.-.34*arris;
+    if(form==2.||deck)tone*=.53+.47*smoothstep(.0,.215,abs(axis.y)-halfPane.y+.032);
+    if(solid)tone*=.62+.38*smoothstep(.0,.055,border.x);
+  }
+  float occlusion=smoothstep(-.004,.083,min(opening.x,opening.y));
+  vec3 revealTone=frame*(.67+.33*occlusion);
+  tone=mix(tone,revealTone,jamb);
+  diffuseColor.rgb=mix(tone,vec3(.018,.028,.031),glaze);
+`
+const interior=`
+  if(glaze>.001||curtain){
+    vec3 eyeM=normalize(transpose(mat3(viewMatrix))*vViewPosition);
+    float facing=max(.053,abs(dot(Nworld,eyeM)));
+    vec2 travel=-vec2(dot(eyeM,Uworld),eyeM.y)/facing;
+    vec3 reflected=reflect(-eyeM,Nworld);
+    vec2 ripple=vec2(panel-.52,row-.5)+axis*.37;
+    reflected+=vec3(Uworld*.009*ripple.x+vec3(0.,.008*ripple.y,0.));
+    reflected.y+=.13*smoothstep(14.,75.,positionM.y-cameraPosition.y);
+    vec3 environment=min(vec3(4.6),paneReflection(reflected,retail?.00677:curtain?.00454:.00531));
+    vec3 skyTint=vec3(.34,.504,.713)*smoothstep(.028,.817,reflected.y);
+    if(weatherMode<.5)environment=max(environment,skyTint);
+    float angle=pow(clamp(1.-facing,0.,1.),4.2);
+    float strength=curtain?(form==1.?.193:.249)+.063*key:(retail?.079:.134);
+    vec3 tint=curtain?normalize(pow(max(vColor.rgb,vec3(.031)),vec3(.43)))*1.417:vec3(.878,.967,1.);
+    vec3 mirror=environment*tint*(strength+.53*angle)*(.797+.314*panel);
+    float incidence=smoothstep(.001,.116,dot(Nworld,sunVector));
+    float sunlitBay=smoothstep(.0002,.0077,length(reflectedLight.directDiffuse));
+    mirror+=sunnyPane(reflected,facing,retail?.23:.09,incidence*sunlitBay)*(curtain?1.053:.734);
+    // Intersect the view ray with side walls, ceiling, floor and back of the
+    // same room from each pane. Blinds sit a hand's width behind the glass.
+    vec2 ray=travel*(retail?vec2(.58,.398):house?vec2(.438,.343):vec2(.464,.318));
+    float frontage=retail?max(mod(salt,64.),1.):2.;
+    float halfWidth=frontage*.5;
+    float depth=retail?3.177+1.79*key:4.24;
+    vec2 room=vec2(retail?pane.x-halfWidth:mod(pane.x+mod(salt,2.),2.)-1.,point.y-.5);
+    vec2 reach=(vec2(halfWidth,.478)-room*sign(ray))/max(abs(ray),vec2(.00018));
+    float journey=clamp(min(reach.x,reach.y),0.,depth);
+    vec2 wall=room+journey*ray;
+    float ceiling=step(reach.y,reach.x)*step(.472,wall.y);
+    float floorHit=step(reach.y,reach.x)*step(wall.y,-.47);
+    float illum=.322+.513*tenant+.121*row;
+    vec3 amber=vec3(1.,.817,.604);
+    vec3 white=vec3(.856,.959,.991);
+    vec3 palette=mix(amber,white,tenant);
+    vec3 roomLight=vec3(.023,.022,.021)*illum;
+    roomLight*=.53+.47*smoothstep(.0,.29,halfWidth-abs(wall.x));
+    roomLight*=1.-.68*floorHit;
+    vec2 lightUV=abs(fract(vec2(wall.x*1.25,journey*.448)+.5)-.5);
+    float lamp=reveal(vec2(.183,.072)-lightUV,aa*2.);
+    float grid=1.-reveal(vec2(.49)-lightUV,aa*2.);
+    float on=smoothstep(.732,.813,tenant);
+    roomLight+=ceiling*palette*(.014*(1.-.36*grid)+lamp*on*(retail?.76:.241));
+    vec2 blind=axis+.129*ray;
+    if(retail){
+      // A shelf against a side wall is seen edge-on. The rear wall stops
+      // at both corners instead of sliding through neighbouring tenancies.
+      float aisle=1./clamp(frontage/floor(frontage/6.14+1.),3.942,6.432);
+      if(form==24.)aisle=1./max(4.96,frontage);
+      float flank=step(reach.x,min(depth,reach.y));
+      float backU=mix(wall.x,sign(wall.x)*(halfWidth+depth-journey),flank);
+      float offset=.5+.28*(key-.5);
+      vec2 backUV=vec2(backU*aisle+offset,wall.y+.5);
+      float nearZ=.742+.674*key;
+      vec2 frontUV=vec2((room.x+ray.x*nearZ)*aisle+offset,room.y+.5+ray.y*nearZ);
+      float section=floor(backUV.x);
+      float parts=roomKey(vec2(section,salt+23.));
+      float index=form-16.;
+      if(index==6.&&abs(section)>.4&&parts>.29)index=0.;
+      if((index==7.||index==1.)&&abs(section)>.4&&parts>.714)index=5.;
+      if(parts>.56)backUV.x=-backUV.x;
+      float frontPart=roomKey(vec2(floor(frontUV.x),salt+23.));
+      if(frontPart>.56)frontUV.x=-frontUV.x;
+      float layers=form==24.?16.:18.;
+      float stock=form>=24.?layers:index;
+      if(form==24.&&(flank>.5||key<.134))stock=key>.546?1.:0.;
+      vec4 rear=fittings(stock,backUV);
+      vec4 display=fittings(form>=24.?layers+1.:form-8.,frontUV);
+      float cover=step(0.,frontUV.y)*step(frontUV.y,1.)*step(nearZ,journey);
+      float show=display.a*cover*(frontPart>.816?.0:1.);
+      float ambient=(.152+.139*key)*(.649+.482*parts)*(1.-.492*flank);
+      float shelf=(1.-ceiling)*(1.-floorHit);
+      vec3 fitted=mix(roomLight,rear.rgb*ambient,shelf);
+      fitted=mix(fitted,display.rgb*(.286+.105*key),show);
+      fitted+=lamp*ceiling*.126*palette;
+      // Some offices have a part-drawn fabric roller blind.
+      if((form==16.||form==21.||form==24.)&&tenant<.386){
+        float roll=band(point.y-(.761+.463*tenant),aa.y);
+        float rib=.975+.025*sin(pane.y*222.);
+        fitted=mix(fitted,palette*(.028+key*.063)*rib,roll*.836);
+      }
+      if(form==24.)fitted*=.584+.217*key;
+      if(form==25.){
+        float frosted=.93+.07*sin(pane.x*125.)*(1.-smoothstep(.003,.031,aa.x));
+        fitted=mix(fitted,vec3(.079,.104,.107),.41)*frosted;
+      }
+      roomLight=fitted*(.477+.523*smoothstep(.054,.659,facing));
+    }else if(house||apartment){
+      float fold=blind.x*101.+3.*tenant;
+      float pleat=.64+.18*sin(fold)+.095*sin(2.1*fold);
+      float cover=band(abs(blind.x)-(.242*tenant-.011)+.014*blind.y,aa.x);
+      vec3 fabric=mix(vec3(.107,.083,.062),vec3(.186,.193,.171),row);
+      roomLight=mix(roomLight,fabric*pleat,cover);
+    }else{
+      float roll=mix(.31*panel+.54*tenant,.1+.86*row,.46)*smoothstep(.29,.619,tenant);
+      float cloth=band(blind.y-(.468-roll*.84),aa.y);
+      float stripe=.89+.11*sin(blind.y*405.)*(1.-smoothstep(.001,.014,aa.y));
+      roomLight=mix(roomLight,palette*(.028+.068*row)*stripe,cloth*(curtain?.747:.863));
+    }
+    vec3 paneColour=.34*outgoingLight+mirror+roomLight*(1.-angle);
+    if(curtain)paneColour+=vColor.rgb*vec3(.064,.089,.124);
+    paneColour*=.55+.45*occlusion;
+    if(deck)paneColour=roomLight*.82+vec3(.007,.009,.01)+.027*mirror;
+    if(nightLevel>.002){
+      vec3 source=tenancy(form,mod(salt,59.),pane,max(aa.x,aa.y));
+      float direct=ceiling*lamp*(retail?2.72:4.34);
+      vec3 reflectance=vec3(.651,.641,.628)*(.482+.321*tenant+.184*row);
+      reflectance*=1.-.793*floorHit;
+      reflectance*=.73+.27*smoothstep(.02,.265,halfWidth-abs(wall.x));
+      if(retail){
+        reflectance=vec3(.061)+min(vec3(2.19),roomLight*5.82);
+      }else if(house||apartment){
+        float openSide=band(.251*tenant+.031-abs(blind.x),aa.x);
+        float curtainPleat=.783+.214*sin(blind.x*101.+3.*tenant);
+        reflectance=mix(vec3(.497*curtainPleat),reflectance,openSide);
+        direct*=.156+.691*openSide;
+      }else{
+        float shade=smoothstep(.353,.864,tenant)*smoothstep(-.09,.476,blind.y);
+        reflectance=mix(reflectance,vec3(.594),shade);
+        direct*=1.-.907*shade;
+      }
+      float cover=1.-.683*angle;
+      paneColour+=source*(reflectance+.292*ceiling+direct)*cover*(.516+.484*occlusion);
+    }
+    if(curtain)outgoingLight+=mirror*.239*(1.-jamb);
+    outgoingLight=mix(outgoingLight,paneColour,glaze);
+  }
+  #include <opaque_fragment>
+`
+
+export function architectureMaterials(mat){
+  finishes(mat)
+  roofMaterials(mat)
+  paneMaterials(mat)
+  parkingMaterial(mat)
+  sacredMaterials(mat)
+  stadiumMaterials(mat)
+  // Local lanterns and counter strip lights. Enclosed rooms need a
+  // contribution from the fittings as well as the outside light probes.
+  fixtureMaterials(mat)
+  mat.ferryDial=ferryDial()
+  mat.quayEnsign=flagMaterial()
+  const aisle=mat.archAisle=new T.MeshLambertMaterial({vertexColors:true})
+  aisle.customProgramCacheKey=()=> 'Diffused light along an indoor arcade'
+  aisle.onBeforeCompile=s=>{
+    s.vertexShader='varying vec2 hallUV;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nhallUV=uv;')
+    s.fragmentShader='varying vec2 hallUV;\n'+lampExposure+s.fragmentShader.replace('#include <opaque_fragment>',`
+      // Normalized coordinates of the nearest overhead fixture. A wide
+      // frosted diffuser approximates a continuous row at walking height.
+      float pavement=step(64.,hallUV.x);
+      vec2 tile=hallUV-vec2(128.,0.);
+      vec2 mm=fract(tile*vec2(1.465,1.839));
+      vec2 w=max(vec2(.002),fwidth(tile)*vec2(1.465,1.839));
+      vec2 joint=smoothstep(vec2(.001),vec2(.004)+w,min(mm,1.-mm));
+      float grain=fract(dot(sin(floor(tile*121.)),vec2(541.174,237.491)));
+      float x=max(0.,abs(tile.x)-1.279);
+      float y=3.721*(fract(tile.y/3.721+.5)-.5);
+      float pool=1./(1.+.257*(x*x+y*y));
+      float side=1.-smoothstep(1.194,2.18,abs(tile.x));
+      float shine=(.925+.113*grain)*(.81+.19*joint.x*joint.y);
+      float local=mix(.268,.037+.126*pool*side,pavement);
+      vec3 fixture=vColor.rgb*vec3(1.,.895,.772)*local;
+      outgoingLight+=fixture+luminous(fixture*.697);
+      outgoingLight*=mix(1.,shine,pavement);
+      #include <opaque_fragment>
+    `)
+  }
+  const shopStock={value:inventories()}
+  const glass=mat.urbanGlass=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  glass.customProgramCacheKey=()=> 'Auckland bays and shopfronts'
+  glass.onBeforeCompile=s=>{
+    Object.assign(s.uniforms,{reflectedStreet,shopStock,castStone:{value:mat.plaster.map},clay:{value:mat.brick.map}})
+    s.vertexShader='varying vec4 elevation;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+decode)
+    s.fragmentShader=windows+occupied+glint+s.fragmentShader
+      .replace('#include <color_fragment>',exterior)
+      .replace('#include <opaque_fragment>',interior)
+  }
+}

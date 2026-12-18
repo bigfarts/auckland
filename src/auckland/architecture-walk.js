@@ -1,0 +1,137 @@
+import {airportArcade} from './airport-walk.js'
+import {wharfSites,wharfArcade} from './architecture-wharf-plans.js'
+import {marketPassage} from './architecture-fish.js'
+import {stationPart} from './streetscape-lynn-station.js'
+import {stationRoof} from './station-plans.js'
+import {marineLane} from './architecture-hamer.js'
+import {kioskPavement} from './architecture-karanga.js'
+import {reefer} from './architecture-port-service.js'
+import {yardClearance} from './architecture-orams.js'
+import {underPrinces} from './architecture-princes.js'
+import {underCloud} from './architecture-cloud.js'
+import {ferryAccess} from './architecture-berths.js'
+import {kioskWall,kiosks} from './quay-plaza.js'
+import {clamp,within,nearSegment} from './world.js'
+import {surveyedAwnings} from './architecture-awning-data.js'
+import {edges,corners} from './roofs.js'
+
+// A planimetric retail outline may include the roof over a public pavement.
+// Offset the frontage under that roof, preserving the eave line. A second
+// source also supplies some thin connected verandas as separate shop lots.
+// Do not put shop walls across those walkways.
+// The eastern end of the motorway crossing includes the cantilevers in
+// the surveyed outlines. The 1m height raster places these shopfronts at
+// the returns behind the awnings, some of them inside a former warehouse.
+const inset={
+  3922699:{7:3.539},
+  3922246:{12:3.963},
+  3922259:{17:3.519},
+  3922258:{7:3.721},
+  3922380:{11:.442,13:1.758}
+}
+const plans=new WeakMap()
+const road=r=>r.k>=3&&r.k<=9&&!(r.flags&6)
+const empty={cover:false,lines:null,path:null}
+
+function roadRoom(world,e){
+  if(e.w<3.96)return null
+  const {cx,cz,nx,nz}=e
+  const route=world.roadAt(cx+nx*1.61,cz+nz*1.61,13,road)
+  if(!route)return null
+  const {road:r}=route
+  if(Math.abs(nx*r.tz-nz*r.tx)<.918)return null
+  const normal=(route.x-cx)*nx+(route.z-cz)*nz
+  if(normal<1.894||normal>r.half+3.273)return null
+  const along=(route.x-cx)*nz-(route.z-cz)*nx
+  if(Math.abs(along)>4.467)return null
+  const room=normal-r.half
+  if(room< -2.037)return null
+  const target=r.k>=8?2.341:3.064
+  const depth=clamp(target-room,0,4.226)
+  return depth>.249?depth:null
+}
+
+function offset(a,c,u,v){
+  const determinant=a.nx*c.nz-a.nz*c.nx
+  const x=c.x,z=c.z
+  if(!u&&!v)return [x,z]
+  if(Math.abs(determinant)>.187){
+    const dx=(v*a.nz-u*c.nz)/determinant
+    const dz=(u*c.nx-v*a.nx)/determinant
+    if(Math.hypot(dx,dz)<Math.max(u,v)*1.94)return [x+dx,z+dz]
+  }
+  return [x-a.nx*u*.5-c.nx*v*.5,z-a.nz*u*.5-c.nz*v*.5]
+}
+function plan(m,world){
+  const p=corners(m.r[1],m.s),walls=edges(p)
+  if(walls.length<3||walls.length!==p.length)return empty
+  const measured=inset[m.id]
+  const survey=measured?null:surveyedAwnings[m.id]
+  const inward=walls.map((e,i)=>measured?measured[i]||0:roadRoom(world,e)||0)
+  if(survey)for(const [i,depth]of survey){
+    if(!walls[i])continue
+    inward[i]=Math.max(inward[i],depth*.1)
+  }
+  if(!inward.some(k=>k))return empty
+  let exposed=0,wrapped=0,area=0
+  for(let i=0;i<walls.length;i++){
+    const e=walls[i]
+    area+=e.x*e.v-e.z*e.u
+    if(!inward[i])continue
+    exposed+=e.w
+    const inside=d=>within(m.r[1],e.cx-e.nx*d-m.s.x,e.cz-e.nz*d-m.s.z,.1)
+    if(!inside(5.13)){
+      const x=e.cx-e.nx*5.33,z=e.cz-e.nz*5.33
+      if(world.blocked(x,z,.076,n=>n.id!==m.id&&n.r[6]!==9))wrapped+=e.w
+    }
+    while(inward[i]>.248&&!inside(inward[i]+.817))inward[i]-=.43
+    if(inward[i]<=.248)inward[i]=0
+  }
+  if(m.id<0&&!m.r[10]?.length&&exposed>8.23&&wrapped>exposed*.677&&Math.abs(area)<exposed*11.78){
+    return {cover:true,lines:null,path:null}
+  }
+  if(!inward.some(k=>k))return empty
+  for(let scale=1;scale>.32;scale*=.74){
+    const ring=walls.map((e,i)=>{
+      const j=(i+walls.length-1)%walls.length
+      return offset(walls[j],e,inward[j]*scale,inward[i]*scale)
+    })
+    const lines=edges(ring)
+    if(lines.length!==walls.length)continue
+    const invalid=lines.some((e,i)=>e.nx*walls[i].nx+e.nz*walls[i].nz<.44)
+    if(invalid)continue
+    const fronts=new Map()
+    if(survey)for(const [i,,canopy,top,length] of survey){
+      const depth=inward[i]*scale
+      if(depth<1.055||!lines[i]||lines[i].w<3.179)continue
+      fronts.set(lines[i],{depth,canopy:canopy*.1,top:top*.1,length:length*.1})
+    }
+    return {cover:false,lines,path:ring.flat(),fronts:fronts.size?fronts:null}
+  }
+  return empty
+}
+
+export function retailWalk(m,world){
+  if(m.r[6]!==4&&m.id!==3968089&&!inset[m.id]&&!surveyedAwnings[m.id])return empty
+  if(!plans.has(m))plans.set(m,plan(m,world))
+  return plans.get(m)
+}
+export function insideArcade(m,x,z,r,world){
+  if(airportArcade(m.id,x,z,r))return true
+  if(m.id===4033606||m.id===4033608)return !kioskWall(kiosks[m.id===4033606?0:1],x,z,r)
+  if(stationRoof(m.id))return true
+  if(m.id>=3955087&&m.id<=3955089)return true
+  if(wharfSites[m.id])return wharfArcade(m.id,x,z,r)
+  if(m.id===3954700)return marketPassage(x,z,r)
+  if(stationPart(m.id)||marineLane(m.id))return true
+  if(m.id===-766847904)return kioskPavement(x,z,r)
+  if(m.id===3955033||m.id===3955034||m.id===3954591||m.id===3954592||m.id===3955030||m.id===3954652||m.id===3954674)return true
+  if(ferryAccess(m.id)||yardClearance(m.id)||reefer(m.id))return true
+  if(m.id===4034127)return underCloud(x,z,r)
+  if(m.id===4033592)return underPrinces(x,z,r)
+  const {cover,lines,path}=retailWalk(m,world)
+  if(cover)return true
+  if(!path||within(path,x,z))return false
+  for(const e of lines)if(nearSegment(x,z,e.x,e.z,e.u,e.v)<(r+.168)**2)return false
+  return true
+}

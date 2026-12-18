@@ -1,0 +1,210 @@
+import {patches} from './architecture-patches.js'
+import {fold,flashing} from './architecture-crimp.js'
+
+// A wing is the lower envelope of up to four pitches from its ridge.
+// Cross-gables, returns and differing hip heights are the upper envelope of
+// the wings. Keep the actual outline as a hard clip, even on a concave site.
+const angleStep=Math.PI/720
+const epsilon=1e-7
+const value=(f,x,z)=>f[0]*x+f[1]*z+f[2]
+const distance=(a,b,q)=>value(a,q[0],q[1])-value(b,q[0],q[1])
+
+function plane(wings,x,z){
+  let face=wings.flatPlane,level=0
+  for(const wing of wings){
+    let y=Infinity,slope=face
+    for(const f of wing){
+      const v=value(f,x,z)
+      if(v<y){y=v;slope=f}
+      if(y<level)break
+    }
+    if(y>level){face=slope;level=y}
+  }
+  return face
+}
+
+function envelope(data,outline){
+  // [quarter-degree axis, (signed percent slope, peak above wall in dm,
+  // ridge start, end and offset in dm) ...]. A negative slope switches axis.
+  const angle=data[0]*angleStep,c=Math.cos(angle),s=Math.sin(angle)
+  let x0=Infinity,z0=Infinity
+  for(const [x,z] of outline){x0=Math.min(x,x0);z0=Math.min(z,z0)}
+  const wings=[]
+  const bank=[[0,0,0,0]]
+  let peak=0
+  for(let i=1;i<data.length;i+=5){
+    const slope=Math.abs(data[i])*.01,h=data[i+1]*.1
+    const a=data[i+2]*.1,d=data[i+3]*.1,k=data[i+4]*.1
+    const turn=data[i]<0
+    const ux=turn?-s:c,uz=turn?c:s,vx=turn?c:-s,vz=turn?s:c
+    const u0=x0*ux+z0*uz,v0=x0*vx+z0*vz
+    let low=Infinity,high=-Infinity
+    for(const [x,z] of outline){
+      const u=x*ux+z*uz-u0
+      low=Math.min(low,u);high=Math.max(high,u)
+    }
+    const wing=[]
+    const add=(x,z,y)=>{
+      const match=bank.find(f=>Math.abs(f[0]-x)+Math.abs(f[1]-z)+Math.abs(f[2]-y)<epsilon)
+      if(match)wing.push(match)
+      else{
+        const f=[x,z,y,bank.length]
+        bank.push(f)
+        wing.push(f)
+      }
+    }
+    add(vx*slope,vz*slope,h-(v0+k)*slope)
+    add(-vx*slope,-vz*slope,h+(v0+k)*slope)
+    if(a>low+.052)add(ux*slope,uz*slope,h-(u0+a)*slope)
+    if(d<high-.052)add(-ux*slope,-uz*slope,h+(u0+d)*slope)
+    wings.push(wing)
+    peak=Math.max(peak,h)
+  }
+  return Object.assign(wings,{bank,peak,flatPlane:bank[0]})
+}
+
+// Cut a convex piece at a plane intersection. Uncut pieces are re-used.
+// The two output sides share the exact same boundary vertices.
+function clip(p,a,b,outer=null){
+  const n=p.length
+  let low=Infinity,high=-Infinity
+  for(let i=0;i<n;i++){
+    const r=distance(a,b,p[i])
+    low=Math.min(r,low)
+    high=Math.max(r,high)
+  }
+  if(high<=epsilon)return p
+  if(low>=-epsilon){
+    if(outer)outer.push({p,f:a})
+    return null
+  }
+  let prev=p[n-1],r=distance(a,b,prev)
+  const inside=[],outside=outer?[]:null
+  for(const q of p){
+    const k=distance(a,b,q)
+    if((k< -epsilon&&r>epsilon)||(k>epsilon&&r< -epsilon)){
+      const t=r/(r-k)
+      const joint=[prev[0]+(q[0]-prev[0])*t,prev[1]+(q[1]-prev[1])*t]
+      inside.push(joint)
+      if(outside)outside.push(joint)
+    }
+    if(k<=epsilon)inside.push(q)
+    if(outside&&k>=-epsilon)outside.push(q)
+    prev=q;r=k
+  }
+  if(outside?.length>=3)outer.push({p:outside,f:a})
+  return inside.length>=3?inside:null
+}
+function union(p,f,wing,pieces){
+  // An old face visible everywhere can pass through unchanged. Test the
+  // whole face first to avoid unnecessary cuts from distant wings.
+  for(const other of wing){
+    let keep=true
+    for(const q of p)if(distance(other,f,q)>epsilon){keep=false;break}
+    if(keep){pieces.push({p,f});return}
+  }
+  for(const other of wing){
+    p=clip(p,f,other,pieces)
+    if(!p)return
+  }
+  for(const slope of wing){
+    let patch=p
+    for(const plane of wing){
+      if(plane===slope)continue
+      patch=clip(patch,slope,plane)
+      if(!patch)break
+    }
+    if(patch)pieces.push({p:patch,f:slope})
+  }
+}
+function facing(a,b,d){
+  return (b[0]-a[0])*(d[1]-a[1])-(b[1]-a[1])*(d[0]-a[0])
+}
+function convex(q){
+  for(let i=0;i<q.length;i++){
+    if(facing(q[i],q[(i+1)%q.length],q[(i+2)%q.length])>epsilon)return false
+  }
+  return true
+}
+function edgeCuts(e,wings){
+  const cuts=[0,1],planes=wings.bank
+  const a=[],d=[]
+  for(const f of planes){a.push(value(f,e.x,e.z));d.push(value(f,e.u,e.v))}
+  for(let i=0;i<planes.length;i++)for(let j=i+1;j<planes.length;j++){
+    const l=a[i]-a[j],r=d[i]-d[j]
+    if(l*r>=0)continue
+    const t=l/(l-r),x=e.x+(e.u-e.x)*t,z=e.z+(e.v-e.z)*t
+    const high=plane(wings,x,z)
+    if(Math.abs(value(high,x,z)-value(planes[i],x,z))>.0001)continue
+    if(cuts.every(s=>Math.abs(t-s)*e.w>.002))cuts.push(t)
+  }
+  return cuts.sort((a,b)=>a-b)
+}
+function seam(b,f,a,d,skin,wings,tone,h){
+  if(!f[3])return
+  const dx=d[0]-a[0],dz=d[2]-a[2],span=Math.hypot(dx,dz)
+  if(span<(b.level===2?.832:.084))return
+  const x=(a[0]+d[0])*.5,z=(a[2]+d[2])*.5,step=.006/span
+  const left=plane(wings,x-dz*step,z+dx*step)
+  const right=plane(wings,x+dz*step,z-dx*step)
+  if(left===right||Math.min(left[3],right[3])!==f[3])return
+  fold(b,a,d,skin==='panTiles',tone,h)
+}
+
+// The infill above the nominal eave may contain the only viable street
+// entrance on a steep lot. Sample precisely the same canopy of roof planes
+// as the visible mesh, without generating or triangulating the roof.
+export function measuredHeight(data,outline,wall){
+  const wings=envelope(data,outline)
+  return (x,z)=>wall+value(plane(wings,x,z),x,z)
+}
+
+export function measuredRoof(b,data,outline,idx,wall,basis,colour,detail,skin,style,source=outline){
+  // A measured shop awning can move the wall in from the plan eave.
+  // Keep ridge origins in the original survey frame when clipping to it.
+  const wings=envelope(data,source)
+  const h=(x,z)=>wall+value(plane(wings,x,z),x,z)
+  const bends=e=>edgeCuts(e,wings)
+  Object.assign(h,{basis,planes:wings.bank,bends,style,colour,skin,wall,peak:wall+wings.peak})
+  let pieces=convex(outline)?[{p:outline,f:wings.flatPlane}]:
+    idx.map(q=>({p:q.map(k=>outline[k]),f:wings.flatPlane}))
+  for(const wing of wings){
+    const result=[]
+    for(const piece of pieces)union(piece.p,piece.f,wing,result)
+    pieces=result
+  }
+  const scale=skin==='panTiles'?1:.615
+  const x0=outline[0][0],z0=outline[0][1],material=skin==='roof'?'archIron':skin
+  const caps=b.level<3,trim=caps?flashing(colour,skin==='panTiles',1.049):0
+  for(const {p,f} of patches(pieces,wings.bank.length)){
+    const point=q=>[q[0],wall+value(f,q[0],q[1]),q[1]]
+    const mag=Math.hypot(f[0],f[1]),stretch=Math.hypot(1,mag)
+    const u=mag?f[1]/mag:basis.c,v=mag?-f[0]/mag:basis.s
+    // The long-range pack stores a direction per plane. Its metre UVs
+    // can be projected from the survey coordinates in the shader.
+    const direction=b.level===3?[u,v]:null
+    const uv=q=>{
+      const x=q[0]-x0,z=q[1]-z0
+      return [(x*u+z*v)/scale,(z*u-x*v)*stretch/scale]
+    }
+    if(caps)for(let i=0;i<p.length;i++)seam(b,f,point(p[i]),point(p[(i+1)%p.length]),skin,wings,trim,h)
+    // Upload a planar quad for adjacent triangles where possible. The
+    // skyline uses this same path to pack vertices into local 16-bit grids.
+    for(let i=2;i<p.length;i++){
+      const a=p[0],d=p[i-1],q=p[i],n=p[i+1]
+      const area=facing(a,d,q)
+      if(Math.abs(area)<.000001)continue
+      if(n&&Math.abs(facing(a,d,n))>.000001&&facing(a,q,n)*area>1e-12){
+        const l=area<0?d:n,r=area<0?n:d
+        const map=direction||[...uv(a),...uv(l),...uv(q),...uv(r)]
+        b.face(material,colour,point(a),point(l),point(q),point(r),map)
+        i++
+      }else{
+        const l=area<0?d:q,r=area<0?q:d
+        const map=direction||[...uv(a),...uv(l),...uv(r)]
+        b.face(material,colour,point(a),point(l),point(r),null,map)
+      }
+    }
+  }
+  return h
+}

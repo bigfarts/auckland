@@ -1,0 +1,256 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import * as T from 'three'
+import {district} from './district.mjs'
+import {kind,decodeLamps,lampSelection,shopLights} from '../src/auckland/night-lamps-data.js'
+import {lightpathLenses,underpassLights} from '../src/auckland/night-lamps-lightpath.js'
+import {home,toVilla} from '../src/auckland/archive.js'
+import {washSites} from '../src/auckland/night-lamps-wash.js'
+import {lampShadows} from '../src/auckland/night-lamps-shadows.js'
+import {movingOptics,vehicleShape} from '../src/auckland/night-lamps-vehicles.js'
+import {ferryLights} from '../src/auckland/quay-ferries.js'
+import {ships} from '../src/auckland/freighters.js'
+import {stationStrip} from '../src/auckland/night-lamps-strips.js'
+import {stationLights} from '../src/auckland/station-lights.js'
+
+const census=gunzipSync(readFileSync(new URL('../public/assets/light/night-lamps.bin',import.meta.url)))
+const table=decodeLamps(census)
+const {world}=district()
+const bridges=world.bridges
+
+// A malformed or incomplete batch must never be decoded into coordinates.
+assert.throws(()=>decodeLamps(census.subarray(0,9)),/Invalid/)
+assert.throws(()=>decodeLamps(census.subarray(0,-1)),/Invalid/)
+assert.equal(table.pages.reduce((n,p)=>n+p.length,0),table.count)
+assert.ok(table.count>100000&&table.pages.length>800)
+
+// Check all motorway outreach lenses with the live upper decks and spans.
+// The 11.7 m heads belong to the motorway meshes, the 11.5 m ones to
+// streetscape columns. Exclude the underlying road from the height query.
+let motorway=0
+for(const {ox,oz,start,length} of table.pages){
+  const {v}=table
+  for(let i=start;i<start+length*9;i+=9){
+    if(v.getUint8(i+8)!==kind.motorway||v.getUint8(i+7)!==117)continue
+    const x=ox-55+v.getUint16(i,true)*.02,z=oz-55+v.getUint16(i+2,true)*.02
+    const y=v.getInt16(i+4,true)/32
+    const deck=bridges.at(x,z,y-10.7,y-4.5,.1)
+    assert.ok(!deck||deck.height<=y-10.56||deck.height>=y+1.36,'Lamp under deck at '+[x,z,y])
+    motorway++
+  }
+}
+assert.ok(motorway>5000)
+
+const poses=[[610,0],[-458,-3346],[1540,-1480],[-10400,-1130],[-254,3012],[10550,12165]]
+function select([east,south],memory={},near=2150,far=4050){
+  const [x,z]=toVilla(east,south)
+  return lampSelection(table,null,{x,z},near,far,bridges,memory)
+}
+const full=select(poses[0],{},120000,120000)
+const seen=new Set()
+const counts={}
+for(let i=0;i<full.entries.length;i+=8){
+  const [x,y,z,h,u,v,type,salt]=full.entries.subarray(i,i+8)
+  const point=[x,y,z].join(',')
+  assert.ok(Number.isFinite(x+y+z+h+salt)&&h>0&&h<45)
+  assert.ok(Math.abs(Math.hypot(u,v)-1)<1e-6)
+  assert.ok(!seen.has(point),'Coincident head at '+point)
+  seen.add(point)
+  counts[type]=(counts[type]||0)+1
+  if(type===kind.aviation||type===kind.marine)assert.ok(i>=full.pools*8)
+}
+assert.ok(counts[kind.local]>75000&&counts[kind.tunnel]>2000)
+assert.equal(counts[kind.bridge],117)
+assert.equal(counts[kind.aviation],5)
+assert.equal(counts[kind.marine],2)
+assert.equal(counts[kind.ribbon],300)
+assert.equal(counts[kind.boarding],ferryLights.length)
+assert.equal(counts[kind.strip],stationLights.filter(s=>s[5]).length)
+assert.ok(counts[kind.saloon]>30)
+
+// A raised and an extended crane at Fergusson Wharf, a mast and the
+// berthed freighters. Service lenses and obstruction markers emit no
+// additional downlight beyond the working floods at the same portals.
+const harbour=lampSelection(null,[{ships,lights:[[3296,-1716,322,31]],
+  cranes:[[31090,-17810,-1444,2,'A'],[31520,-17760,-1444,2,'B']]}],
+  {x:0,z:0},120000,120000,bridges)
+const quay={}
+for(let i=0;i<harbour.entries.length;i+=8){
+  const type=harbour.entries[i+6]
+  if(type===kind.service||type===kind.warning||type===kind.flood)assert.ok(i>=harbour.pools*8)
+  if(type===kind.crane||type===kind.ship||type===kind.boarding)assert.ok(i<harbour.pools*8)
+  quay[type]=(quay[type]||0)+1
+}
+assert.equal(quay[kind.crane],14)
+assert.equal(quay[kind.warning],5)
+assert.equal(quay[kind.mast],1)
+assert.equal(quay[kind.flood],8)
+assert.equal(quay[kind.ship],10*ships.length)
+
+// Tile reuse and jumps in either direction must agree with cold selection.
+// Changes of ring must never pop an emitter inside its fully bright area.
+const cache={}
+for(const pose of [...poses,...poses.slice().reverse()]){
+  const reused=select(pose,cache)
+  assert.ok(reused.pools>0&&reused.cores>=reused.pools)
+  assert.ok(reused.beams>=0&&reused.beams<=reused.pools)
+  assert.deepEqual(reused,select(pose))
+  const [u,v]=toVilla(...pose)
+  const visible=new Set()
+  for(let i=0;i<reused.entries.length;i+=8){
+    const [x,y,z,h,nx,nz,type]=reused.entries.subarray(i,i+7)
+    const beam=[kind.local,kind.arterial,kind.path,kind.motorway,kind.bridge,kind.mast,kind.station].includes(type)
+    assert.equal(i<reused.beams*8,beam&&(x-u)**2+(z-v)**2<354**2)
+    visible.add([x,y,z].join(','))
+  }
+  for(let i=0;i<full.entries.length;i+=8){
+    const x=full.entries[i],z=full.entries[i+2],type=full.entries[i+6]
+    const limit=type===kind.ribbon?717:type===kind.tunnel?2150:type===kind.aviation?14600:4050
+    if((x-u)**2+(z-v)**2<limit*limit){
+      assert.ok(visible.has([x,full.entries[i+1],z].join(',')),'Missing local light at '+[x,z])
+    }
+  }
+}
+
+// Te Ara I Whiti’s full 300 posts are continuous across the OSM way
+// boundaries. Each must reference the pedestrian deck at the same level.
+const line=[...lightpathLenses(bridges)].sort((a,b)=>a[5]-b[5])
+assert.equal(line.length,300)
+for(const [i,[x,z,y,h,yaw]] of line.entries()){
+  const deck=bridges.at(x+Math.sin(yaw)*2.9,z+Math.cos(yaw)*2.9,y-10,y-h)
+  assert.equal(deck?.route?.id,341356646)
+  assert.ok(Math.abs(deck.height-(y-h-.052))<.15)
+  if(!i)continue
+  const prev=line[i-1]
+  const gap=Math.hypot(x-prev[0],z-prev[1],y-prev[2])
+  assert.ok(gap>1.78&&gap<2.07)
+}
+assert.equal([...underpassLights(bridges)].length,25)
+
+const canopy=shopLights([[[home.x,home.z,home.alt,2.67,home.angle,.87]]])
+assert.deepEqual(canopy,new Float32Array([0,0,0,2.67,0,1,kind.canopy,.87]))
+const entries=shopLights([[[home.x,home.z,home.alt,2.55,home.angle,.243,1],
+  [home.x,home.z,home.alt,1.93,home.angle,.116,2]]])
+assert.equal(entries[6],kind.porch)
+assert.equal(entries[14],kind.sconce)
+const worker={box(){},m:new T.Matrix4().makeRotationY(home.angle),
+  worldPoint(x,y,z){return {x:home.x+x,y:home.alt+y,z:home.z+z}}}
+stationStrip(worker,0,3.215,0,.109,.04,3.74,0xffffff,home.alt)
+const fixture=shopLights([worker.canopyLights])
+assert.equal(fixture[6],kind.strip)
+assert.ok(Math.abs(fixture[7]-3.74)<.0001&&Math.abs(fixture[4]-1)<.0001)
+assert.ok(Math.abs(fixture[1]-3.186)<.0001&&fixture[1]===fixture[3])
+const wash=washSites()
+assert.ok(wash.length>=9*15&&wash.length%9===0&&wash.every(Number.isFinite))
+
+// WebGL checks shadow samplers even before the placement file arrives
+// and at high viewpoints where none of the local projectors are used.
+function checkLampAtlas(quality){
+  const groups=new Map(),linearOutput={value:false}
+  const view={scene:new T.Scene(),region:{groups},uniforms:{linearOutput},info:{}}
+  const eye={position:new T.Vector3(0,180,0)},uniforms={}
+  const atlas=lampShadows(view,quality,uniforms)
+  if(!quality)return assert.equal(atlas,null)
+  let target,clears=0,draws=0,disposed=false
+  const renderer={
+    autoClear:true,
+    setRenderTarget(rt){target=rt},
+    clear(colour,depth,stencil){
+      assert.deepEqual([colour,depth,stencil],[false,true,false])
+      assert.equal(target.depthTexture.compareFunction,T.LessEqualCompare)
+      clears++
+    },
+    render(batch){
+      assert.equal(this.autoClear,false)
+      assert.ok(batch.overrideMaterial.isMeshDepthMaterial)
+      assert.equal(batch.children.length,1)
+      draws++
+    }
+  }
+  atlas.render(eye,renderer)
+  assert.equal(clears,1)
+  assert.equal(target.depthTexture,uniforms.lampOcclusion.value)
+  target.addEventListener('dispose',()=>{disposed=true})
+  function caster(){
+    const group=new T.Group(),mesh=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial())
+    mesh.castShadow=true
+    group.add(mesh)
+    return group
+  }
+  const block='block'+Math.floor(home.x/60)+'_'+Math.floor(home.z/60)
+  const group=caster()
+  groups.set(block,{group})
+  const heads=[0,3,-4].flatMap(x=>[x,8,0,8,0,1,kind.local,.7])
+  atlas.select({entries:new Float32Array(heads),pools:3})
+  atlas.render(eye,renderer)
+  assert.equal(clears,1)
+  assert.equal(view.info.lampMaps,0)
+  eye.position.y=1.67
+  atlas.render(eye,renderer)
+  assert.equal(draws,1)
+  assert.equal(view.info.lampMaps,1)
+  assert.equal(view.region.worldChanged,true)
+  assert.equal(renderer.autoClear,true)
+  assert.equal(group.children[0].parent,group)
+  linearOutput.value=true
+  atlas.render(eye,renderer)
+  assert.equal(draws,3)
+  assert.equal(view.info.lampMaps,3)
+  atlas.render(eye,renderer)
+  assert.equal(draws,3)
+  groups.set(block,{group:caster()})
+  atlas.render(eye,renderer)
+  assert.equal(draws,6)
+  groups.clear()
+  const dock=Math.floor(home.x/400)+'_'+Math.floor(home.z/400)+':1'
+  view.region.marina={groups:new Map([[dock,{nodes:caster().children}]])}
+  atlas.select({entries:new Float32Array([0,8,0,8,0,1,kind.mast,.74]),pools:1})
+  atlas.render(eye,renderer)
+  assert.equal(draws,7)
+  atlas.render(eye,renderer)
+  assert.equal(draws,7)
+  view.region.marina.groups.set(dock,{nodes:caster().children})
+  atlas.render(eye,renderer)
+  assert.equal(draws,8)
+  atlas.dispose()
+  assert.ok(disposed)
+  assert.equal(view.info.lampMaps,0)
+}
+for(const q of [0,1,2])checkLampAtlas(q)
+
+// Lights copy the actual moving instances after banking and pitching.
+// Skip parked cars and leave simulation state and geometry untouched.
+function checkVehicleLamps(){
+  const shape=vehicleShape(),mesh=new T.Mesh(new T.InstancedBufferGeometry())
+  assert.equal(shape.index.count,144)
+  const cars=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),3)
+  cars.position.set(21,8,14)
+  cars.rotation.y=.72
+  cars.updateMatrixWorld()
+  const pose=new T.Matrix4().makeRotationFromEuler(new T.Euler(.28,.39,-.09)).scale(new T.Vector3(.98,.98,.98))
+  pose.setPosition(4,2,7)
+  cars.setMatrixAt(0,new T.Matrix4())
+  cars.setMatrixAt(1,pose)
+  cars.setMatrixAt(2,new T.Matrix4().makeTranslation(168,0,0))
+  const transit=new T.InstancedBufferAttribute(new Float32Array([1,0,14,1,1,0,69,-1,1,0,75,1]),4)
+  const camera={position:new T.Vector3()}
+  const traffic={bins:[{mesh:cars,transit}]}
+  const collect=movingOptics(mesh,1)
+  assert.equal(collect(traffic,camera),1)
+  const pivot=mesh.geometry.getAttribute('pivot'),heading=mesh.geometry.getAttribute('heading')
+  const world=pose.clone().premultiply(cars.matrixWorld)
+  const p=new T.Vector3().fromBufferAttribute(pivot,0)
+  const d=new T.Vector3().fromBufferAttribute(heading,0)
+  assert.ok(p.distanceTo(new T.Vector3().setFromMatrixPosition(world))<.00001)
+  assert.ok(d.distanceTo(new T.Vector3().setFromMatrixColumn(world,2).normalize())<.00001)
+  assert.equal(pivot.getW(0),-69)
+  assert.equal(transit.getZ(1),69)
+  assert.equal(cars.count,3)
+  cars.visible=false
+  assert.equal(collect(traffic,camera),0)
+  assert.equal(mesh.visible,false)
+}
+checkVehicleLamps()
+console.log('Night lighting',table.count,'street and motorway lenses,',motorway,'overpass checks,',
+  line.length,'Lightpath posts,',wash.length/9,'architectural lighting volumes')

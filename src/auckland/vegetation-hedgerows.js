@@ -1,0 +1,92 @@
+// Linear LiDAR returns inside residential parcels often coincide with
+// clipped hedges. Follow their measured height and depth. A continuous
+// row shares a leaf tone and trim line, but the shoots vary individually.
+import {frontageFences} from './streetscape-fronts.js'
+import {hedgerows} from './streetscape-lots.js'
+import {lotLines} from './streetscape-lot-lines.js'
+import {species} from './vegetation-species.js'
+import {hash,jitterSeed,clamp,nearSegment} from './world.js'
+
+// Leave the flower heads and older arching leaves clear of the new
+// street and side fences. Query the same curved edges, gate openings and
+// returned walls used in the street model. Do this only for garden beds.
+export function touchesLotFence(site,x,z,r){
+  const {block:b,world}=site
+  const {walls,sides}=site.lotWalls??=gardenWalls(b,world)
+  const side=clamp(.149+.628*r,.306,.624)
+  const front=clamp(.183+.976*r,.351,1.247)
+  for(let i=0;i<walls.length;i++){
+    const e=walls[i],reach=i<sides?side:front
+    if(Math.abs(x-e.x)>e.length*.5+reach||Math.abs(z-e.z)>e.length*.5+reach)continue
+    if(nearSegment(x,z,e.ax,e.az,e.bx,e.bz)<reach*reach)return true
+  }
+  return false
+}
+
+function gardenWalls(b,world){
+  const walls=Array.from(lotLines(world,b.cx,b.cz,b.size*.5+16,1))
+  const sides=walls.length
+  walls.push(...frontageFences(b,16))
+  return {walls,sides}
+}
+
+// A small surveyed crown is represented by an ellipse. Where the measured
+// shrub grows against a fence, clip its depth only in the perpendicular
+// direction. Keep the original stem, height and width along the fence.
+export function trimForFence(site,t){
+  if(t.h>=4.28||t.deck||t.wet||t.grove||species(t)!=='shrub')return t
+  const {walls}=site.lotWalls??=gardenWalls(site.block,site.world)
+  const reach=1.39*Math.max(t.rx,t.rz)+Math.hypot(t.dx,t.dz)+.26
+  let trim
+  for(const e of walls){
+    const u=t.x-e.ax,v=t.z-e.az
+    if(Math.abs(t.x-e.x)>e.length*.5+reach||Math.abs(t.z-e.z)>e.length*.5+reach)continue
+    const tx=(e.bx-e.ax)/e.length,tz=(e.bz-e.az)/e.length
+    const d=clamp(u*tx+v*tz,0,e.length)
+    const x=u-d*tx,z=v-d*tz
+    const gap=Math.hypot(x,z)
+    if(gap>=reach||gap<.019)continue
+    const nx=x/gap,nz=z/gap
+    const radius=1.354*Math.hypot(t.rx*nx,t.rz*nz)-.613*(t.dx*nx+t.dz*nz)
+    const scale=clamp((gap-.203)/Math.max(.17,radius),.497,1)
+    if(scale<(trim?.scale??1))trim={nx,nz,scale}
+  }
+  return trim?{...t,trim}:t
+}
+
+const tones=[
+  [.841,.951,.818], [.82,.89,.716], [.761,.891,.913], [.711,.837,.741],
+  [.832,.887,.672], [.886,.953,.832], [1.107,.948,.687], [1.056,.781,.693]
+]
+
+export function propertyHedges(site,place){
+  const b=site.block
+  // Neighbour cells own the centres of long spans. Sample the full
+  // original line in each, then emit only roots falling in this cell.
+  for(const row of hedgerows(b,16.5)){
+    const {ax,az,bx,bz,height,depth}=row
+    if(Math.max(ax,bx)<b.ox||Math.min(ax,bx)>=b.ox+b.size||
+      Math.max(az,bz)<b.oz||Math.min(az,bz)>=b.oz+b.size)continue
+    const dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz)
+    const yaw=Math.atan2(-dz,dx)
+    const n=Math.ceil(length/clamp(.728+.228*depth,.847,1.082))
+    const span=.661*length/n,base=.416*depth
+    const key=hash(ax,az,6181),rnd=jitterSeed(key)
+    const hue=tones[key%tones.length],light=rnd(6.11,9.11)
+    const undulation=rnd(.015,.048)
+    const offset=rnd(0,6.283)
+    for(let i=0;i<n;i++){
+      const f=(i+.5)/n,x=ax+dx*f,z=az+dz*f
+      if(!b.covers(x,z)||!site.vacant(x,z,.071))continue
+      const u=jitterSeed(key+3391*i)
+      const r=base*u(.954,1.046)
+      const h=height*(1.051+Math.sin(i*.93+offset)*undulation+u(-.017,.018))
+      const margin=Math.max(r*1.21,span*1.017)
+      if(place(site,'hedge',x,z,h,r,{span,yaw,hue,light:light+u(-.407,.449),
+        bank:true,wall:margin+.14,margin})){
+        const crown=b.crowns[b.crowns.length-1]
+        crown.parcel=true
+      }
+    }
+  }
+}

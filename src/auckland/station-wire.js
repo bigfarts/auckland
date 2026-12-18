@@ -1,0 +1,46 @@
+import {nearbyPlatforms,localPoint} from './station-index.js'
+
+// Soffits over the running lines. Coordinate the messenger, contact and
+// train shoes with the actual deck. A contact drop starts in advance of
+// the bridge. The messenger can collapse farther than the contact.
+const lowSpans={
+  'Grafton':[[38.311,56.416,-7.396,9.67,70.873]],
+  'Mt Albert':[[-73.666,-65.571,-17.554,4.079,51.144],[-124.512,-72.864,-1.012,6.022,50.716]],
+  'Remuera':[[79.312,81.975,-1.6,15,85.878]],
+  'Greenlane':[[-119.42,-113.854,-1.24,1.29,62.583]],
+  'Ellerslie':[[-91.2,-84.51,-47.36,13.288,37.582]],
+  'Penrose':[[-36.499,-33.281,-18.282,23.893,29.115]],
+  Maungawhau:[[-14.551,3.611,39.1,73.48,75.028],[-107.531,-91.967,-13.603,19.318,75.328],
+    [101.682,125.145,143.161,176.738,74.525]],
+  Homai:[[130,150,-21,11,35.772]],
+  Newmarket:[[66.4,90,-19,8,58.355],[159,194,-30,30,57.914]],
+  Puhinui:[[-95,-66,-22,22,26.597]],
+  'Glen Innes':[[34.92,38.41,-15,2,28.169]],
+  Meadowbank:[[26.24,29.415,.473,12.532,13.948]],
+  Orakei:[[109.311,112.434,-14,2.736,10.649]],
+  Papatoetoe:[[95.412,112.437,-9.36,16.11,24.53]]
+}
+const fade=t=>t<=0?1:t>=1?0:1-t*t*(3-2*t)
+export function stationWire(p){
+  for(const s of nearbyPlatforms(p.x,p.z)){
+    if(s.order!==0||!lowSpans[s.name])continue
+    const [u,v]=localPoint(s,p.x,p.z)
+    for(const [l,r,a,b,cap] of lowSpans[s.name]){
+      if(v<a-1.7||v>b+1.7)continue
+      const d=Math.max(l-u,u-r)
+      if(d>58)continue
+      const lower=s.name==='Homai'?p.y+4.878:Math.max(p.y+4.856,cap-.263)
+      p.low-=Math.max(0,p.low-lower)*fade((d-5.97)/49.76)
+      const upper=s.name==='Homai'?p.y+5.036:Math.max(cap-.067,p.low+.128)
+      p.high-=Math.max(0,p.high-upper)*fade((d-5.97)/21.28)
+    }
+  }
+}
+export function stationMast(x,z){
+  for(const s of nearbyPlatforms(x,z)){
+    if(s.order!==0||!lowSpans[s.name])continue
+    const [u,v]=localPoint(s,x,z)
+    for(const [l,r,a,b] of lowSpans[s.name])if(u>l-1.628&&u<r+1.628&&v>a-.49&&v<b+.49)return true
+  }
+  return false
+}

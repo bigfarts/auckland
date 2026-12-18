@@ -1,0 +1,81 @@
+# Auckland · Tāmaki Makaurau
+
+Open [Auckland.html](Auckland.html) with a current desktop browser that supports WebGL 2. Keep the **Auckland-data** folder next to the HTML file. The viewer reads nearby parts of the survey as you move. The scene, search, street maps, simulated weather and train timetable work offline. **Live Auckland** makes an optional request to Open-Meteo.
+
+The loading image is a still from the renderer. The walk starts at street level in Freemans Bay. Press **6** or choose **Harbour Bridge outlook** on the map to fly at the camera position used for the opening image. Choose **Northcote Point panorama** to see the moorings and the wider waterfront.
+
+## Sunrise over the harbour
+
+1. Open the **Harbour Bridge outlook** or **Northcote Point panorama** in the map.
+2. Press **T**. Set the Auckland date to **18 December 2026** and choose **Clouds**.
+3. Click the sunrise time under the slider. Advance to **06:04** for the low sun over the eastern harbour, or choose **60×** to watch the sun clear the skyline.
+4. Close the panel with **T** or **Esc**. Press **I** to hide the controls.
+
+With the development server running, open the [bridge at dawn](http://127.0.0.1:5196/?weather=broken&date=2026-12-18&hour=06:04&here=-458,-3346,-2.518,-.154,97.7,39.8) or the [wider Northcote view](http://127.0.0.1:5196/?weather=broken&date=2026-12-18&hour=06:04&here=-357.65,-4011.91,-2.85141,-.01641,128.86,40.918). Widescreen framing shows more of the harbour.
+
+## Ride a train
+
+Press **4** for New Lynn Station or search for a station on the map. Walk up to the yellow line. When the prompt offers a jump to the next service, **B** advances the simulated time. Press **B** to board an open door. On board, press **B** to request the next stop or step off when the doors open. On a touch screen, tap the same prompts. The service times come from the bundled timetable.
+
+## Controls
+
+Click to capture the mouse. You can also drag to look around. On touchscreens, drag on the left to move and on the right to look. Tap with two fingers to hide or restore the interface.
+
+| Key | Action |
+| --- | --- |
+| W A S D | Move |
+| Mouse or arrow keys | Look around |
+| Esc | Release the mouse, close a dialog or cancel an export |
+| G | Open the Auckland map. Search by address, road, suburb, station, landmark or latitude and longitude. Zoom in for street names. |
+| B | Jump to a service, board or get off, according to the platform prompt |
+| N | Show or hide the minimap. Click it to open the street map. |
+| Shift | Boost to at least 90 km/h while held |
+| R | Switch between walking and the last fast speed |
+| Wheel, + or − | Change speed, up to 360 km/h |
+| 0 | Return to walking speed |
+| V | Switch between flying and walking |
+| E / Q | Climb / descend in flight |
+| T | Time, date, weather and wind |
+| 1–9 | Jump to a view across Auckland, including New Lynn Station (4), Harbour Bridge (6) and Auckland Airport (9). Press H for all nine destinations. |
+| C | Hold to zoom |
+| H | Viewpoints, graphics settings, audio and photo controls |
+| M | Toggle sound |
+| F | Fullscreen where supported |
+| I | Hide or show the interface |
+| J | Save an HDR JPEG with a standard preview |
+| P | Save scene-linear half-float OpenEXR on supported hardware |
+
+On an HDR-capable browser and display, **H → HDR display** enables extended highlight output. The JPEG export includes a gain map on supported systems. Light, High and Ultra use maximum photo edges of 2,304, 3,840 and 6,000 pixels respectively, subject to a 24-megapixel limit. Ultra allows an 8.3-megapixel live render buffer.
+
+## How the world is built
+
+The map joins 4,223 survey sheets in a single metric coordinate system. **G** can take you directly to a destination. You can also walk or fly continuously across sheet boundaries. The sea separates islands. Search for **-36.883650, 174.748449** for the Mount Eden street view.
+
+Street and railway alignments come from OpenStreetMap and Auckland Transport. The viewer uses LINZ building outlines, addresses and parcel lines, Stats NZ boundaries, Auckland LiDAR, and urban and rural aerial photography. Local terrain adapts to sharp changes in the elevation survey. Where the scan sees the top of a bridge, the renderer reconstructs the road and ground below it separately. Wharves, platforms, tunnels and bridge decks have their own walking surfaces. Survey dates and coverage vary.
+
+House façades, gardens, interiors, signage and vehicles are reconstructions. Survey coverage and building types vary. Each street uses the same camera-centred detail levels, terrain sampling, reconstructed vegetation, contact shadows, indirect lighting and reflections. Named views store only a position and orientation, plus height and lens for aerial views. Individual landmarks have measured shapes where data is available. The map is a visual simulation. Use current official sources for routes, access, property boundaries and service information.
+
+The renderer uses Three.js with WebGL 2, a WebAssembly light solver and precomputed Embree light transport. The default daylight uses one sun position and a panoramic sky across the city. Dynamic time uses the selected location, date and Pacific/Auckland time, including daylight saving. The sun and moon move, cloud volumes cast shadows, wind moves the water and vegetation, and wet surfaces collect and lose water over time. Street and platform lighting respond to twilight.
+
+**Live Auckland** fetches a city-centre weather model when selected and refreshes about every 15 minutes. It uses fixed Auckland coordinates. The browser never requests device location. The model drives simulated local conditions. The live cloud shapes, wetness and visibility are approximations. Select a weather preset to return to manual control, or use **Restore summer daylight** to go back to the default sky and light. The train simulation uses a bundled Auckland Transport schedule with approximated acceleration, braking and dwell times. It has no real-time vehicle feed.
+
+Street distribution alignments are adapted from [Vector Limited](https://www.arcgis.com/home/item.html?id=45a165ecd0aa432484bedf1e9de9cf9d), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). These reconstructed graphics cannot be used to locate services.
+
+See [credits and data licences](public/credits.txt) for source links and modifications.
+
+## Development
+
+Run `npm ci` with a Node.js version supported by Vite 8. Run `npm run dev` and open [the local viewer](http://127.0.0.1:5196/). Refresh after edits.
+
+- `npm run build` creates the static site in `dist/` and copies the survey into it.
+- `npm run offline` also rebuilds `Auckland.html`. The neighbouring `Auckland-data/` directory is required. `Freemans Bay.html` redirects older bookmarks.
+- `npm test` checks walking surfaces and desktop and touch controls. Browser tests use local Chrome through Playwright.
+- `node test/harbour.mjs`, `node test/terrain.mjs`, `node test/terrain-joins.mjs` and `node test/ridge.mjs` check the bridge, coastline and terrain.
+- `node test/stills.mjs` renders the 4K examples and checks for unexpected network requests.
+- `node test/input.mjs` and `node test/shots.mjs main up paget` use the local server.
+
+The supplied survey and light data are prebuilt. Rendering does not require raw source downloads. The generation scripts under `scripts/auckland` and `scripts/light` depend on their corresponding survey caches or exported geometry.
+
+Useful URL parameters include `?q=0` (Light), `?q=1` (High), `?q=2` (Ultra) and `?at=1` through `?at=9`. The camera in `here=x,z,yaw,pitch,altitude,fov` uses offsets from NZTM2000 easting 1756000 and northing 5919600. The Z axis points south. Yaw and pitch are radians. The last two fields specify the flight altitude in NZVD2016 metres and vertical field of view in degrees. Omit them to start on the ground.
+
+Manual weather values are `clear`, `broken`, `overcast`, `mist`, `rain` and `squall`. An example is `?weather=broken&date=2026-12-18&hour=06:04&rate=60`. The clock runs at a multiple of real time. A rate of zero freezes the clock. Cloud cover and rain are fractions, wind speed is in metres per second, and bearing is the direction the wind comes from in degrees clockwise from north. A shared URL stores local conditions without enabling a network connection.

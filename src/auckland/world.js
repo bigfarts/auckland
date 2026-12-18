@@ -1,0 +1,226 @@
+import {walkingPose} from './arrival.js'
+import {inReserve,raisedReserve} from './stokes-levels.js'
+import {stokesPoint} from './stokes.js'
+import {seawallBed} from './onewa-levels.js'
+import {atPort,quayGrade} from './quay-profile.js'
+import {seatHeight} from './abutments.js'
+import {retainedTerrain} from './streetscape-retaining.js'
+import {trackGrade} from './streetscape-track-grade.js'
+import {nearAlbert,albertTerrain} from './streetscape-albert-levels.js'
+import {SPAN,cellOf,keyOf,surfaceAt} from './archive.js'
+export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
+export const mix=(a,b,f)=>a+(b-a)*f
+export function hash(x,z=0,seed=1){
+  let h=Math.imul((x*53)|0,0x1b873593)^Math.imul((z*53)|0,0x85ebca6b)^seed
+  h=Math.imul(h^(h>>>16),0x7feb352d)
+  h=Math.imul(h^(h>>>15),0x846ca68b)
+  return (h^(h>>>16))>>>0
+}
+export const noise=(x,z,seed)=>hash(x,z,seed)/4294967296
+export function pathBounds(path,factor=1,ox=0,oz=0){
+  let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity
+  for(let i=0;i<path.length;i+=2){
+    const x=path[i]*factor+ox,z=path[i+1]*factor+oz
+    a=Math.min(a,x);b=Math.min(b,z);c=Math.max(c,x);d=Math.max(d,z)
+  }
+  return {a,b,c,d,x:(a+c)*.5,z:(b+d)*.5}
+}
+export function within(path,x,z,scale=1){
+  let inside=false
+  for(let i=0,j=path.length-2;i<path.length;j=i,i+=2){
+    const a=path[i+1]*scale,b=path[j+1]*scale
+    if((a>z)!==(b>z)&&x<scale*(path[i]+(path[j]-path[i])*(z-a)/(b-a)))inside=!inside
+  }
+  return inside
+}
+export function nearSegment(x,z,ax,az,bx,bz){
+  let dx=bx-ax,dz=bz-az
+  const l=dx*dx+dz*dz,k=l?clamp(((x-ax)*dx+(z-az)*dz)/l,0,1):0
+  dx=x-ax-dx*k;dz=z-az-dz*k
+  return dx*dx+dz*dz
+}
+export function yawTo(dx,dz){return Math.atan2(-dx,-dz)}
+export function jitterSeed(id){
+  let state=id>>>0
+  return (a=0,b=1)=>{
+    state=(Math.imul(state,1664525)+1013904223)>>>0
+    return a+(b-a)*state/4294967296
+  }
+}
+function segments(s){
+  const n=30
+  const cells=Array.from({length:n*n},()=>[])
+  for(const r of s.r){
+    const [id,k,w,lanes,flags,speed,name,p]=r
+    const half=w*.005
+    let offset=0
+    for(let i=2;i<p.length;i+=2){
+      const a=p[i-2]*.05,b=p[i-1]*.05,c=p[i]*.05,d=p[i+1]*.05
+      const len=Math.hypot(c-a,d-b)
+      if(len<.012)continue
+      const road={id,k,name,half,lanes,flags,speed,ax:a+s.x,az:b+s.z,
+        bx:c+s.x,bz:d+s.z,len,tx:(c-a)/len,tz:(d-b)/len,offset,vertex:i,r}
+      offset+=len
+      const i0=Math.max(0,Math.floor((Math.min(a,c)-16)/40))
+      const i1=Math.min(n-1,Math.floor((Math.max(a,c)+16)/40))
+      const j0=Math.max(0,Math.floor((Math.min(b,d)-16)/40))
+      const j1=Math.min(n-1,Math.floor((Math.max(b,d)+16)/40))
+      for(let j=j0;j<=j1;j++)for(let l=i0;l<=i1;l++)cells[j*n+l].push(road)
+    }
+  }
+  return cells
+}
+function buildings(s){
+  return s.b.map(r=>{
+    const rect=pathBounds(r[1],.1,s.x,s.z)
+    return {...rect,id:r[0],r,s}
+  })
+}
+function lots(s){
+  const map=new Map()
+  for(const m of s.houses??=buildings(s)){
+    for(let i=Math.floor((m.a-1)/32);i<=Math.floor((m.c+1)/32);i++){
+      for(let j=Math.floor((m.b-1)/32);j<=Math.floor((m.d+1)/32);j++){
+        const key=i*32768+j
+        if(!map.has(key))map.set(key,[])
+        map.get(key).push(m)
+      }
+    }
+  }
+  return map
+}
+function plants(s){
+  const list=[],a=s.plants
+  for(let i=0;i<a.length;i+=9){
+    const x=s.x+a[i]+256*a[i+1]+.5,z=s.z+a[i+2]+256*a[i+3]+.5
+    const kind=a[i+8]&7,h=a[i+4]*.2
+    const rx=a[i+5]/12,rz=a[i+6]/12
+    list.push({x,z,h,rx,rz,kind,dx:((a[i+7]&15)-8)*.5,dz:((a[i+7]>>4)-8)*.5,
+      light:(a[i+8]>>3)&15,grove:!!(a[i+8]&128),key:hash(x,z)})
+  }
+  return list
+}
+export class Region{
+  constructor(tiles=new Map()){
+    this.tiles=tiles
+  }
+  at(x,z){
+    return this.tiles.get(keyOf(Math.floor(x/SPAN),Math.floor(z/SPAN)))
+  }
+  *near(x,z,rx,rz=rx){
+    for(let j=Math.floor((z-rz)/SPAN);j<=Math.floor((z+rz)/SPAN);j++){
+      for(let i=Math.floor((x-rx)/SPAN);i<=Math.floor((x+rx)/SPAN);i++){
+        const s=this.tiles.get(keyOf(i,j))
+        if(s)yield s
+      }
+    }
+  }
+  terrain(x,z){
+    const s=this.at(x,z),raw=surfaceAt(s,x,z)
+    if(nearAlbert(x,z))return albertTerrain(x,z,raw)
+    const seats=this.bridges?.seats
+    const base=s&&s.trackIndex!==null?trackGrade(this,s,x,z,raw):raw
+    const grade=seats?seatHeight(seats,this,x,z,base):base
+    const h=s&&s.retaining!==null?retainedTerrain(this,s,x,z,grade):grade
+    if(s&&atPort(x,z))return quayGrade(x,z,h)
+    if(s&&x> -177&&x< -44&&z< -3214&&z> -3354){
+      const y=x< -79&&z> -3312?stokesPoint(x,z,h):h
+      if(inReserve(x,z))return raisedReserve(x,z,y)
+      if(z> -3312)return y
+    }
+    return z< -3329&&z> -3350?seawallBed(x,z,h):h
+  }
+  zone(x,z){
+    const s=this.at(x,z)
+    return s?s.zone[Math.floor((x-s.x)*.25)+300*Math.floor((z-s.z)*.25)]:11
+  }
+  canopy(x,z){
+    const s=this.at(x,z)
+    return s?s.cover[Math.floor((x-s.x)*.25)+300*Math.floor((z-s.z)*.25)]*.4:0
+  }
+  *houses(x,z,radius,overlap=false){
+    const range=radius+(overlap?156:0)
+    for(const s of this.near(x,z,range)){
+      const items=overlap&&radius<=1
+        ?(s.lots??=lots(s)).get(Math.floor(x/32)*32768+Math.floor(z/32))||[]
+        :(s.houses??=buildings(s))
+      for(const m of items){
+        if(overlap?m.a>x+radius||m.b>z+radius||m.c<x-radius||m.d<z-radius:
+          m.x<x-radius||m.z<z-radius||m.x>=x+radius||m.z>=z+radius)continue
+        yield m
+      }
+    }
+  }
+  *trees(x,z,radius){
+    for(const s of this.near(x,z,radius))for(const t of s.trees??=plants(s)){
+      if(t.x<x-radius||t.z<z-radius||t.x>=x+radius||t.z>=z+radius)continue
+      yield t
+    }
+  }
+  *segments(x,z,radius=14){
+    const seen=radius>16?new Set():null
+    const reach=seen?radius:0
+    for(const s of this.near(x,z,reach)){
+      const lo=Math.max(0,Math.floor((x-s.x-reach)/40))
+      const hi=Math.min(29,Math.floor((x-s.x+reach)/40))
+      const first=Math.max(0,Math.floor((z-s.z-reach)/40))
+      const last=Math.min(29,Math.floor((z-s.z+reach)/40))
+      if(!s.segments)s.segments=segments(s)
+      for(let j=first;j<=last;j++)for(let i=lo;i<=hi;i++){
+        for(const a of s.segments[j*30+i]){
+          if(seen){
+            if(seen.has(a))continue
+            seen.add(a)
+          }
+          yield a
+        }
+      }
+    }
+  }
+  roadAt(x,z,radius=15,filter=null,centre=false){
+    let best=radius,road=null,t=0,d=0
+    for(const a of this.segments(x,z,radius)){
+      if(filter?!filter(a):a.flags&4)continue
+      const pos=clamp(a.tx*(x-a.ax)+a.tz*(z-a.az),0,a.len)
+      const dist=Math.hypot(x-a.ax-pos*a.tx,z-a.az-pos*a.tz)
+      const metric=centre?dist:dist-a.half
+      if(metric<best){best=metric;road=a;t=pos;d=dist}
+    }
+    if(!road)return null
+    const px=road.ax+t*road.tx,pz=road.az+t*road.tz
+    return {road,t,d,side:(x-px)*road.tz-(z-pz)*road.tx,x:px,z:pz}
+  }
+  blocked(x,z,margin=.18,include=null){
+    for(const m of this.houses(x,z,margin,true)){
+      const {s,r}=m
+      if(r[6]===11||r[6]===13||include&&!include(m))continue
+      if(within(r[1],x-s.x,z-s.z,.1)&&!r[11]?.some(h=>within(h,x-s.x,z-s.z,.1)))return true
+      if(margin>0){
+        const q=r[1],u=(x-s.x)*10,v=(z-s.z)*10
+        for(let i=0,j=q.length-2;i<q.length;j=i,i+=2){
+          if(nearSegment(u,v,q[j],q[j+1],q[i],q[i+1])<margin*margin*100)return true
+        }
+      }
+    }
+    return false
+  }
+  name(x,z){
+    // Prefer the signposted path we are on. In the CMJ, a motorway
+    // underneath can otherwise win by its half width alone.
+    const path=this.roadAt(x,z,.511,a=>a.k>=10&&a.k<=13&&a.name&&!(a.flags&6))
+    if(path)return path.road.name
+    const near=this.roadAt(x,z,39,a=>a.k<=10&&a.name&&!(a.flags&6))
+    if(near)return near.road.name
+    let name='',d=Infinity
+    for(const s of this.near(x,z,250)){
+      for(const [u,v,title] of s.u){
+        const q=(s.x+u-x)**2+(s.z+v-z)**2
+        if(q<d){name=title;d=q}
+      }
+    }
+    return name||'Auckland'
+  }
+  spawn(x,z,faceAddress=false,roadName='',occupied){
+    return walkingPose(this,x,z,faceAddress,roadName,occupied)
+  }
+}

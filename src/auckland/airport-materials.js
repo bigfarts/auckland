@@ -1,0 +1,112 @@
+import * as T from 'three'
+import {reflectedStreet} from '../materials.js'
+import {probeOrigin,localReflection} from '../reflections.js'
+import {rainPanes} from './rain-glass.js'
+import {skyLobe,lampExposure} from './architecture-light.js'
+
+const transfer='varying vec2 terminalUV;\n'
+function project(shader){
+  shader.vertexShader=transfer+shader.vertexShader.replace('#include <begin_vertex>',
+    '#include <begin_vertex>\nterminalUV=uv;')
+  shader.fragmentShader=transfer+shader.fragmentShader
+}
+
+// Real sight lines through the terminal curtain and moving sky in the
+// outer leaf. The projected probe resolves pavement, canopy and tree
+// silhouettes while etched strips remain in physical pane coordinates.
+function glazing(mat){
+  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.098,
+    metalness:.237,transparent:true,depthWrite:false,side:T.DoubleSide,envMapIntensity:.59})
+  m.forceSinglePass=true
+  m.customProgramCacheKey=()=> 'Auckland Airport curtain wall'
+  m.onBeforeCompile=s=>{
+    project(s)
+    Object.assign(s.uniforms,mat.weather,{reflectedStreet,probeOrigin})
+    s.fragmentShader=lampExposure+skyLobe+'uniform samplerCube reflectedStreet;\n'+localReflection+s.fragmentShader.replace(
+      '#include <opaque_fragment>',`
+      vec3 outward=normalize(transpose(mat3(viewMatrix))*normal);
+      vec3 sight=normalize(transpose(mat3(viewMatrix))*vViewPosition);
+      float fall=pow(1.-abs(dot(outward,sight)),4.);
+      vec3 ray=reflect(-sight,outward);
+      float scroll=sin(terminalUV.x*3.621)*.0019+cos(terminalUV.y*2.127)*.0013;
+      ray=normalize(ray+scroll*vec3(-ray.z,.172,ray.x));
+      vec3 reflected=min(vec3(2.2),textureLod(reflectedStreet,streetRay(ray,vViewPosition,.86),.86).rgb);
+      if(weatherMode>.5){
+        float weight=smoothstep(.076,.243,ray.y);
+        reflected=mix(reflected,exteriorSky(ray,.854),.766*weight);
+      }
+      vec3 tint=vec3(.749,.921,.981);
+      vec2 derivative=max(.00022*vec2(1.),fwidth(terminalUV));
+      float frit=1.-smoothstep(.029,.035+derivative.y*.714,abs(terminalUV.y-1.071));
+      float satin=1.-smoothstep(.018,.024+derivative.y*.714,abs(terminalUV.y-1.137));
+      float enamel=min(1.,frit+.564*satin)*min(1.,.061/derivative.y);
+      outgoingLight=outgoingLight*.233+reflected*tint*(.566+.252*fall);
+      outgoingLight=mix(outgoingLight,vec3(.663,.713,.692),enamel*.667);
+      diffuseColor.a=clamp((gl_FrontFacing?.418:.22)+fall*.524+enamel*.339,.184,.941);
+      #include <opaque_fragment>
+    `)
+  }
+  rainPanes({weather:mat.weather,screenGlass:m})
+  return m
+}
+
+// Aluminium rainscreen, routed joints and dirt that gathers at the
+// panel corners. Surface coordinates are in metres in the bay frame.
+function cladding(mat){
+  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.493,
+    metalness:.259,side:T.DoubleSide,envMapIntensity:.706})
+  m.customProgramCacheKey=()=> 'Terminal rainscreen'
+  m.onBeforeCompile=s=>{
+    project(s)
+    s.uniforms.claddingGrain={value:mat.fractures}
+    s.fragmentShader='uniform sampler2D claddingGrain;\n'+s.fragmentShader.replace(
+      '#include <color_fragment>',`
+      #include <color_fragment>
+      vec2 q=terminalUV/vec2(1.556,.859);
+      vec2 gap=abs(fract(q+.5)-.5);
+      float delta=max(.00013,.647*max(fwidth(q.x),fwidth(q.y)));
+      float seam=(1.-smoothstep(.003,.005+delta,min(gap.x,gap.y)))*min(1.,.009/delta);
+      float run=1.-smoothstep(.003,.072+delta,gap.y);
+      float dirt=texture2D(claddingGrain,terminalUV*vec2(.426,.081)).r;
+      float key=fract(sin(dot(floor(q),vec2(1.724,7.163)))*617.383);
+      vec2 stud=abs(gap-vec2(.044,.079));
+      float bolt=(1.-smoothstep(.004,.006+delta,length(stud)))*min(1.,.008/delta);
+      diffuseColor.rgb*=(.943+.057*key)*(.91+.167*dirt);
+      diffuseColor.rgb*=1.-.461*seam-(.097+.149*dirt)*run-.559*bolt;
+    `)
+  }
+  return m
+}
+
+// An anodised screen over the occupied parking decks. A continuous
+// perforation coverage replaces individual holes below pixel scale.
+export function airportMaterials(mat){
+  mat.airportAlloy=new T.MeshStandardMaterial({
+    vertexColors:true,roughness:.392,metalness:.226,envMapIntensity:.782
+  })
+  mat.airportPane=glazing(mat)
+  mat.airportClad=cladding(mat)
+  const skin=mat.airportScreen=new T.MeshStandardMaterial({
+    vertexColors:true,roughness:.437,metalness:.397,side:T.DoubleSide,envMapIntensity:.65
+  })
+  skin.customProgramCacheKey=()=>'Auckland Transport Hub'
+  skin.onBeforeCompile=s=>{
+    s.vertexShader='varying vec2 screenMetres;\n'+s.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\nscreenMetres=uv/.585;')
+    s.fragmentShader='varying vec2 screenMetres;\n'+s.fragmentShader.replace(
+      '#include <color_fragment>',`
+      #include <color_fragment>
+      vec2 windowScreen=screenMetres;
+      vec2 aperture=windowScreen*13.43;
+      aperture.x+=.5*mod(floor(aperture.y),2.);
+      vec2 span=max(vec2(.0001),fwidth(windowScreen));
+      float width=max(span.x,span.y);
+      float hole=length(fract(aperture)-.5);
+      float cut=1.-smoothstep(.261-.2*width,.314+.2*width,hole);
+      float coverage=mix(cut,.268,smoothstep(.014,.048,width));
+      vec2 edge=abs(fract(windowScreen/vec2(1.171,1.878)+.5)-.5);
+      float joint=1.-smoothstep(.002,.008+min(.042,width*.24),min(edge.x,edge.y));
+      diffuseColor.rgb*=1.-.71*coverage-.163*joint;
+      `)
+  }
+}

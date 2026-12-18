@@ -1,0 +1,440 @@
+// Kerb profiles share the DEM triangles of the ground below. A crossing
+// changes both the section of the concrete and the cutout in the upper
+// terrain layer, so the footpath ramps all the way down to the channel.
+import {groundStep} from './streetscape-height.js'
+import {nearLynn,inTrench} from './streetscape-lynn.js'
+import {crossingPatch} from './streetscape-level.js'
+import {clamp,mix,noise} from './world.js'
+
+function accesses(items,paths){
+  const drives=paths.filter(p=>p.drive&&!p.joined)
+  for(const {k,x,z,p,w,flags,name} of items){
+    if(k!==21&&!(k===9&&(!name||flags&8)))continue
+    for(let i=2;i<p.length;i+=2)drives.push({
+      ax:x+p[i-2]*.05,az:z+p[i-1]*.05,bx:x+p[i]*.05,bz:z+p[i+1]*.05,half:w*.5
+    })
+  }
+  return drives
+}
+
+// Measure drops along the *continuous* kerb. A crossing on a bend or
+// a driveway next to a joint often spans a handful of polygon edges.
+// Evaluating the ramp separately on each edge leaves a step at a join.
+function outline(b,x,z,path,hole,drives,cuts){
+  const edges=[],events=[],pedestrians=new Map()
+  const limit=b.size*.5+10
+  let d=0,area=0,last=0
+  for(let i=2;i<path.length;i+=2){
+    area+=path[i-2]*path[i+1]-path[i]*path[i-1]
+    const ax=x+path[i-2]*.02,az=z+path[i-1]*.02
+    const bx=x+path[i]*.02,bz=z+path[i+1]*.02
+    if(Math.min(ax,bx)>b.cx+limit||Math.min(az,bz)>b.cz+limit||
+       Math.max(ax,bx)<b.cx-limit||Math.max(az,bz)<b.cz-limit)continue
+    const dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz)
+    if(len<.015)continue
+    const tx=dx/len,tz=dz/len
+    // Don't assign two separated parts of a ring consecutive distances.
+    if(i>last+2)d+=20
+    last=i
+    edges.push({i,ax,az,tx,tz,len,d})
+    for(const p of drives){
+      const a=(p.ax-ax)*tz-(p.az-az)*tx,c=(p.bx-ax)*tz-(p.bz-az)*tx
+      if(a>.53&&c>.53||a<-.53&&c<-.53)continue
+      const x=p.bx-p.ax,z=p.bz-p.az
+      const dot=Math.abs(x*tz-z*tx)/Math.max(.1,Math.hypot(x,z))
+      if(dot<.467)continue
+      const r=clamp(Math.abs(a-c)<.05?0:a/(a-c),0,1)
+      const t=(p.ax+x*r-ax)*tx+(p.az+z*r-az)*tz
+      if(t<-.126||t>len+.126)continue
+      events.push({d:d+t,w:Math.min(3.86,p.half/dot+.139)})
+    }
+    for(const p of cuts){
+      const a=p.x-ax,c=p.z-az
+      if(Math.abs(a*tz-c*tx)>1.244||Math.abs(tx*p.tx+tz*p.tz)<.63)continue
+      const t=clamp(a*tx+c*tz,0,len),score=(a-t*tx)**2+(c-t*tz)**2
+      if(score>1.244**2||(pedestrians.get(p)?.score??Infinity)<score)continue
+      // Use complete 300 mm tiles across the full width of a cutdown.
+      const count=Math.max(4,Math.round((p.width-.079)/.3))
+      pedestrians.set(p,{d:d+t,w:count*.15,cut:p,score})
+    }
+    d+=len
+  }
+  events.push(...pedestrians.values())
+  if(last===path.length-2&&edges[0]?.i===2){
+    // Continue intervals across the closing vertex of a ring.
+    for(let i=events.length-1;i>=0;i--){
+      const e=events[i]
+      if(e.d<e.w+.67)events.push({...e,d:e.d+d})
+      if(e.d>d-e.w-.67)events.push({...e,d:e.d-d})
+    }
+  }
+  const sign=(area>0)===hole?1:-1
+  return {edges,events,sign}
+}
+
+function profile(t,list){
+  let drop=0
+  for(const e of list)drop=Math.max(drop,clamp((e.w+.665-Math.abs(e.t-t))/.665,0,1))
+  return drop
+}
+
+function steps({ax,az,tx,tz,len},list){
+  const n=Math.max(1,Math.ceil(len/1.628))
+  const t=Array.from({length:n+1},(_,i)=>len*i/n)
+  for(const a of list)for(const s of [-1,1])for(const h of [0,.665]){
+    const f=a.t+s*(a.w+h)
+    if(f>.003&&f<len-.003)t.push(f)
+  }
+  // Exact breaks at mesh and survey-sheet boundaries. Ownership of
+  // the whole strip cannot be decided by its midpoint across a seam.
+  const split=(a,d)=>{
+    if(Math.abs(d)<1e-7)return
+    const b=a+d*len
+    for(let i=Math.ceil(Math.min(a,b)/120);i*120<Math.max(a,b);i++){
+      const f=(i*120-a)/d
+      if(f>.0002&&f<len-.0002)t.push(f)
+    }
+  }
+  split(ax,tx);split(az,tz)
+  t.sort((a,c)=>a-c)
+  return t
+}
+
+// Use precisely the same clipped angle bisector for both segments at
+// an acute corner. Limit the inside return before two segments cross.
+function corner(path,i,sign){
+  const k=i===0?path.length-4:i-2,j=i===path.length-2?2:i+2
+  const a=path[i]-path[k],c=path[i+1]-path[k+1]
+  const u=path[j]-path[i],v=path[j+1]-path[i+1]
+  const m=Math.max(.01,Math.hypot(a,c)),n=Math.max(.01,Math.hypot(u,v))
+  const dx=a/m+u/n,dz=c/m+v/n
+  const r=sign/Math.max(.001,Math.hypot(dx,dz)/1.913,1+(a*u+c*v)/(m*n))
+  const nx=-dz*r,nz=dx*r
+  const along=(u*nx+v*nz)/n
+  const bound=Math.min(m,n)*.0088
+  return {nx,nz,back:along>.001?Math.min(1.12,bound/along):1.12,
+    channel:along<-.001?Math.min(.247,-bound/along):.247}
+}
+
+// Some of the small traffic islands have several 10–15 cm chords at
+// the end of a rounded nose. Continue a tight return onto its neighbours
+// rather than abruptly widening it to a full driveway at the next point.
+function join(path,i,sign){
+  const joint=corner(path,i,sign)
+  for(const direction of [-2,2]){
+    let at=i,d=0
+    for(let k=2;k<path.length;k+=2){
+      const j=(at+direction+path.length-2)%(path.length-2)
+      d+=Math.hypot(path[at]-path[j],path[at+1]-path[j+1])*.02
+      if(d*.462>=Math.max(joint.back,joint.channel))break
+      const {back,channel}=corner(path,j,sign)
+      joint.back=Math.min(joint.back,back+d*.462)
+      joint.channel=Math.min(joint.channel,channel+d*.462)
+      at=j
+    }
+  }
+  return joint
+}
+
+function punch(mask,size,b,quad,kerb=false){
+  // Fill only the narrow band underneath the ramp. Leave the road plane
+  // below it intact so a grazing angle cannot see through the terrain.
+  const ppm=size/(b.size+4),ox=b.ox-2,oz=b.oz-2
+  let low=size,high=-1
+  const q=quad.map(([x,z])=>{
+    const v=(z-oz)*ppm-.5
+    low=Math.min(low,v);high=Math.max(high,v)
+    return [(x-ox)*ppm-.5,v]
+  })
+  for(let j=Math.max(0,Math.ceil(low));j<=Math.min(high,size-1);j++){
+    let l=size,r=-1
+    for(let k=0;k<4;k++){
+      const [x,z]=q[k],[a,c]=q[(k+1)%4]
+      if((z>j)===(c>j))continue
+      const u=x+(a-x)*(j-z)/(c-z)
+      l=Math.min(l,u);r=Math.max(r,u)
+    }
+    for(let i=Math.max(0,Math.ceil(l));i<=Math.min(r,size-1);i++){
+      const idx=(i+size*j)*4
+      if(kerb){
+        // The grass pass shares this mask. Reserve the concrete footprint
+        // so that grass roots do not grow through the crown of the kerb.
+        if(!mask[idx]&&mask[idx+1]<=35)mask[idx+1]=196
+      }else{
+        mask[idx]=255;mask[idx+1]=mask[idx+2]=0
+      }
+    }
+  }
+}
+
+// Duplicate just the top triangles of the actual crossing apron.
+// This keeps the warning strip in contact across a steep return, an
+// oblique crossing or a boundary between adjoining terrain blocks.
+function tactile(b,a,c,sign,pad){
+  const lift=([x,y,z])=>[x,y+.0041,z]
+  const col=pad.kind==='plain'?0xeab635:0xf5c039
+  const rail=(p,t)=>{
+    const start=mix(pad.left,pad.right,t)
+    const vertex=v=>({p:lift(v),uv:[start,Math.hypot(v[0]-p.face[0],v[2]-p.face[2])]})
+    return [vertex(p.lip),vertex(p.apron),vertex(p.rear)]
+  }
+  const l=rail(a,a.t),r=rail(c,c.t)
+  for(let k=0;k<2;k++){
+    const ring=sign>0?[l[k],l[k+1],r[k+1],r[k]]:[l[k],r[k],r[k+1],l[k+1]]
+    b.face('tactile',col,...ring.map(v=>v.p),ring.flatMap(v=>v.uv))
+  }
+}
+
+function drain(b,x,z,tx,tz,nx,nz,y){
+  const point=(u,v,r)=>{
+    const a=x+tx*u+nx*v,c=z+tz*u+nz*v
+    return [a,y(a,c)+r,c]
+  }
+  function plate(a,c,l,r,lift,col){
+    const face=[point(a,l,lift),point(c,l,lift),point(c,r,lift),point(a,r,lift)]
+    if(tx*nz-tz*nx>0)face.reverse()
+    b.face('metal',col,...face)
+  }
+  plate(-.335,.335,-.474,-.053,.019,0x4a4843)
+  plate(-.289,.289,-.439,-.089,.021,0x252620)
+  for(let i=0;i<9;i++)plate(-.267+i*.062,-.239+i*.062,-.44,-.088,.025,0x66655f)
+  plate(-.298,.298,-.267,-.241,.028,0x6a6962)
+}
+
+// All height changes of the rendered mesh lie on its grid lines and
+// diagonals. Sample those crossings at the channel, lip and heel, and
+// keep only stations needed to hold the concrete within 3.5 mm of grade.
+function fit(a,c,step,height,emit){
+  const cuts=[]
+  function cross(x,y){
+    if(Math.abs(y-x)<.0001)return
+    for(let k=Math.ceil(Math.min(x,y)/step);k*step<Math.max(x,y);k++){
+      const t=(k*step-x)/(y-x)
+      if(t>.0001&&t<.9999)cuts.push(t)
+    }
+  }
+  const split=(x,z,u,v)=>{cross(x,u);cross(z,v);cross(x+z,u+v)}
+  split(a.gx,a.gz,c.gx,c.gz)
+  split(a.x-a.nx*.044,a.z-a.nz*.044,c.x-c.nx*.044,c.z-c.nz*.044)
+  split(a.hx,a.hz,c.hx,c.hz)
+  const row=t=>{
+    const x=mix(a.x,c.x,t),z=mix(a.z,c.z,t)
+    const gx=mix(a.gx,c.gx,t),gz=mix(a.gz,c.gz,t)
+    const hx=mix(a.hx,c.hx,t),hz=mix(a.hz,c.hz,t)
+    const nx=mix(a.nx,c.nx,t),nz=mix(a.nz,c.nz,t)
+    return {t,x,z,nx,nz,gx,gz,hx,hz,q:mix(a.q,c.q,t),
+      ground:height(x-nx*.044,z-nz*.044),channel:height(gx,gz),heel:height(hx,hz)}
+  }
+  const first=row(0),last=row(1)
+  if(!cuts.length){emit(first,last);return}
+  cuts.sort((x,y)=>x-y)
+  const points=[]
+  let prior=0
+  for(const t of cuts)if(t-prior>.0002){
+    points.push(row(t))
+    prior=t
+  }
+  function reduce(l,r,lo,hi){
+    let at=-1,worst=.0035
+    for(let i=lo;i<hi;i++){
+      const p=points[i],t=(p.t-l.t)/(r.t-l.t)
+      const delta=Math.max(Math.abs(p.ground-mix(l.ground,r.ground,t)),
+        Math.abs(p.channel-mix(l.channel,r.channel,t)),Math.abs(p.heel-mix(l.heel,r.heel,t)))
+      if(delta>worst){at=i;worst=delta}
+    }
+    if(at<0){emit(l,r);return}
+    const p=points[at]
+    reduce(l,p,lo,at)
+    reduce(p,r,at+1,hi)
+  }
+  reduce(first,last,0,points.length)
+}
+
+function mould(p,height){
+  const {x,z,nx,nz,hx,hz,gx,gz,q}=p
+  const project=(r,h)=>{
+    const a=x+r*nx,c=z+r*nz
+    return [a,height(a,c)+h,c]
+  }
+  const y=.146-.124*q
+  const front=(r,h)=>[x-nx*r,p.ground+h,z-nz*r]
+  p.bed=front(.045,-.052)
+  p.face=front(.043,y-.0118)
+  p.lip=project(-.022,y)
+  p.rear=[hx,p.heel+.144,hz]
+  const bx=hx+nx*.018,bz=hz+nz*.018
+  p.back=[bx,Math.min(height(bx,bz),p.heel)+.086,bz]
+  p.apron=[mix(p.lip[0],hx,.49),0,mix(p.lip[2],hz,.49)]
+  p.apron[1]=q?height(p.apron[0],p.apron[2])+mix(y,.144,.49):mix(p.lip[1],p.rear[1],.49)
+  p.inner=front(.044,.0076)
+  p.outer=[gx,p.channel+.0094,gz]
+  p.under=[gx-nx*.014,p.channel-.006,gz-nz*.014]
+  p.shade=.842+.124*noise(Math.floor(x/3),Math.floor(z/3),53)
+}
+
+// On a sharp cross-slope, a crest in the terrain can still fall inside
+// a short and apparently flat panel. Check the two transverse sections
+// and its diagonal. Split only bent panels along the exact triangle grid,
+// interpolating concrete thickness instead of absolute height.
+function followCrest(b,step,height,col,p,ao){
+  const changes=(a,c)=>{
+    const dx=c[0]-a[0],dz=c[2]-a[2]
+    const lo=height(a[0],a[2]),hi=height(c[0],c[2])
+    const crosses=(start,d)=>{
+      if(Math.abs(d)<.0001)return false
+      const finish=start+d
+      let value=Math.floor(Math.min(start,finish)/step)*step+step
+      while(value<Math.max(start,finish)){
+        const t=(value-start)/d
+        if(Math.abs(height(a[0]+t*dx,a[2]+t*dz)-mix(lo,hi,t))>.0038)return true
+        value+=step
+      }
+      return false
+    }
+    return crosses(a[0],dx)||crosses(a[2],dz)||crosses(a[0]+a[2],dx+dz)
+  }
+  if(!changes(p[0],p[2])&&!changes(p[0],p[1])&&!changes(p[2],p[3])&&!changes(p[1],p[3]))return false
+  const shape=p.map(([x,y,z],i)=>[x,y-height(x,z),z,ao[i]])
+  function draw(part){
+    const point=([x,lift,z])=>[x,height(x,z)+lift,z]
+    // A diagonal through a grid corner can produce repeated boundary
+    // points. A quad normal computed from those points is zero even if
+    // its other triangle has positive area, contaminating HDR probes.
+    for(let j=1;j+1<part.length;j++){
+      const strip=[part[0],part[j],part[j+1]]
+      const [a,c,d]=strip
+      if(Math.abs((c[0]-a[0])*(d[2]-a[2])-(c[2]-a[2])*(d[0]-a[0]))<1e-9)continue
+      b.face('kerb',col,point(a),point(c),point(d),null,strip.flatMap(v=>[v[0]/2.8,-v[2]/2.8]),strip.map(v=>v[3]))
+    }
+  }
+  function split(part,axis){
+    if(part.length<3)return
+    if(axis===3){draw(part);return}
+    const coord=v=>axis===0?v[0]:axis===1?v[2]:v[0]+v[2]
+    let l=Infinity,r=-Infinity
+    for(const v of part){l=Math.min(l,coord(v));r=Math.max(r,coord(v))}
+    const k=(Math.floor((l+.00001)/step)+1)*step
+    if(k>=r-.00001){split(part,axis+1);return}
+    const low=[],high=[]
+    let a=part.at(-1),u=coord(a)-k
+    for(const c of part){
+      const v=coord(c)-k
+      if((u<0)!==(v<0)){
+        const t=u/(u-v)
+        const m=a.map((value,i)=>mix(value,c[i],t))
+        low.push(m);high.push(m)
+      }
+      if(v<0)low.push(c)
+      else high.push(c)
+      a=c;u=v
+    }
+    split(low,axis+1)
+    split(high,axis)
+  }
+  split(shape,0)
+  return true
+}
+
+function cast(b,a,c,sign,height,pad,step){
+  if(!a.bed)mould(a,height)
+  if(!c.bed)mould(c,height)
+  // Top faces use the same metric scan scale across curves. Cast faces
+  // have their own upright UVs and darken toward the channel and lawn.
+  function slab(l,r,L,R,col,base,top,wall=false){
+    const p=sign>0?[l,L,R,r]:[l,r,R,L]
+    const uv=[]
+    const axis=Math.abs(a.x-c.x)>Math.abs(a.z-c.z)?0:2
+    for(const v of p)if(wall)uv.push(v[axis]/2.8,v[1]/2.8)
+    else uv.push(v[0]/2.8,-v[2]/2.8)
+    const ao=sign>0?[base*a.shade,top*a.shade,top*c.shade,base*c.shade]:
+      [base*a.shade,base*c.shade,top*c.shade,top*a.shade]
+    if(!wall&&!a.q&&!c.q&&followCrest(b,step,height,col,p,ao))return
+    b.face('kerb',col,...p,uv,ao)
+  }
+  slab(a.bed,c.bed,a.face,c.face,0xbab9aa,.362,1.012,true)
+  slab(a.face,c.face,a.lip,c.lip,0xe4e2d7,.935,1.027,true)
+  if(a.q||c.q){
+    slab(a.lip,c.lip,a.apron,c.apron,0xe2e1d8,1.014,.966)
+    slab(a.apron,c.apron,a.rear,c.rear,0xe2e1d8,.966,.899)
+    if(pad)tactile(b,a,c,sign,pad)
+  }else slab(a.lip,c.lip,a.rear,c.rear,0xe2e1d8,1.014,.899)
+  slab(a.rear,c.rear,a.back,c.back,0x988e7a,.799,.427,true)
+  slab(a.under,c.under,a.outer,c.outer,0x726d62,.57,.754,true)
+  slab(a.outer,c.outer,a.inner,c.inner,0x969488,1.18,.716)
+}
+
+export function createKerbs(b,kerbs,mask,res,items,paths,cuts,height){
+  const channels=accesses(items,paths),patches=[]
+  const step=height?groundStep(b):0
+  const limit=b.size*.5+1.999
+  let count=0
+  for(const {x,z,rings} of kerbs)for(const path of rings){
+    const {edges,events,sign}=outline(b,x,z,path,path!==rings[0],channels,cuts)
+    if(!height&&!events.length)continue
+    for(const edge of edges){
+      const {i,ax,az,tx,tz,len,d}=edge
+      const nx=-sign*tz,nz=sign*tx
+      const list=[]
+      for(const e of events){
+        const t=e.d-d
+        if(t+e.w+.665>0&&t-e.w-.665<len)list.push({t,w:e.w,cut:e.cut})
+      }
+      if(!height&&!list.length)continue
+      const stations=steps(edge,list)
+      const start=join(path,i-2,sign),end=join(path,i,sign)
+      const place=s=>{
+        const t=s/len,q=profile(s,list)
+        const x=ax+tx*s,z=az+tz*s
+        const nx=mix(start.nx,end.nx,t),nz=mix(start.nz,end.nz,t)
+        const u=s*.462,v=(len-s)*.462
+        const w=Math.min(.172+q*.948,start.back+u,end.back+v)
+        const g=Math.max(.045,Math.min(.247,start.channel+u,end.channel+v))
+        return {x,z,q,nx,nz,gx:x-nx*g,gz:z-nz*g,hx:x+nx*w,hz:z+nz*w}
+      }
+      for(let k=1;k<stations.length;k++){
+        const u=stations[k-1],v=stations[k]
+        if(v-u<.000005)continue
+        const mid=(u+v)*.5,mx=ax+tx*mid,mz=az+tz*mid
+        if(Math.abs(mx-b.cx)>limit||Math.abs(mz-b.cz)>limit||
+           mx<x||mz<z||mx>=x+1200||mz>=z+1200)continue
+        const m=b.region.motorways
+        if(m?.near(mx,mz)?.length){
+          // Keep the actual kerb beside a motorway. Removing it along
+          // a whole shoulder exposed a slit below the raised footpath.
+          // Skip only the deck itself and the paved transfer polygons
+          // which continue through an older mapped kerb line.
+          if(m.obscures(mx,mz,b.ground(mx,mz),0,.035))continue
+          const scale=res/(b.size+4)
+          const ix=Math.floor((mx+nx*.143-b.ox+2)*scale)
+          const iz=Math.floor((mz+nz*.143-b.oz+2)*scale)
+          if(ix>=0&&iz>=0&&ix<res&&iz<res&&mask[(ix+iz*res)*4]>144)continue
+        }
+        const a=place(u),c=place(v)
+        if(b.gradeCrossings?.some(p=>crossingPatch(p,mx,mz,.49)||crossingPatch(p,a.x,a.z)||crossingPatch(p,c.x,c.z)))continue
+        if(nearLynn(mx,mz)&&[a,c].some(p=>inTrench(p.x,p.z)||inTrench(p.gx,p.gz)||inTrench(p.hx,p.hz)))continue
+        if(a.q||c.q){
+          const outer=p=>[p.x-p.nx*.025,p.z-p.nz*.025]
+          const inner=p=>[p.hx-p.nx*.028,p.hz-p.nz*.028]
+          patches.push([outer(a),outer(c),inner(c),inner(a)])
+        }else if(height){
+          punch(mask,res,b,[[a.x,a.z],[c.x,c.z],[c.hx,c.hz],[a.hx,a.hz]],true)
+        }
+        if(!height||!b.covers(mx,mz))continue
+        let pad
+        for(const s of list){
+          if(!s.cut||Math.abs(mid-s.t)>=s.w||s.cut.nx*nx+s.cut.nz*nz<.571)continue
+          pad={left:u-s.t+s.w,right:v-s.t+s.w,kind:s.cut.kind}
+          break
+        }
+        fit(a,c,step,height,(l,r)=>{
+          cast(b,l,r,sign,height,pad,step)
+          count++
+        })
+        if(!a.q&&!c.q&&v-u>.895&&noise(mx,mz,177)<.031)
+          drain(b,mx,mz,tx,tz,nx,nz,height)
+      }
+    }
+  }
+  for(const quad of patches)punch(mask,res,b,quad)
+  return count
+}

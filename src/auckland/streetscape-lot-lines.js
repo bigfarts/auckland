@@ -1,0 +1,154 @@
+// Decimetric lot boundaries. Primary parcels identify the alignment,
+// not the location or owner of a real fence. The pack contains only
+// candidate spans and short setback guides. Decode bins on first use.
+const index=new WeakMap()
+function bins(s){
+  if(index.has(s))return index.get(s)
+  const bytes=s.parcels
+  const records=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
+  const cells=new Map()
+  for(let i=0;i+9<bytes.length;i+=10){
+    const ax=s.x+records.getInt16(i,true)*.05,az=s.z+records.getInt16(i+2,true)*.05
+    const bx=s.x+records.getInt16(i+4,true)*.05,bz=s.z+records.getInt16(i+6,true)*.05
+    const x=(ax+bx)*.5,z=(az+bz)*.5
+    const k=bytes[i+8],height=k===1?0:bytes[i+9]*.0125,join=k===1?bytes[i+9]:0
+    const dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz)
+    const id=Math.floor(x/60)*65536+Math.floor(z/60)
+    if(!cells.has(id))cells.set(id,[[],[],[]])
+    cells.get(id)[k===1?0:k>=16?2:1].push({x,z,ax,az,bx,bz,k,height,join,
+      length,tx:dx/length,tz:dz/length,depth:k>=16?(k-16)*.1:0})
+  }
+  index.set(s,cells)
+  return cells
+}
+
+export function* lotLines(world,x,z,r,type){
+  const left=x-r,right=x+r,north=z-r,south=z+r
+  for(const s of world.near(x,z,r)){
+    if(!s.parcels)continue
+    const cells=bins(s)
+    for(let i=Math.floor(left/60);i<=Math.floor(right/60);i++){
+      for(let j=Math.floor(north/60);j<=Math.floor(south/60);j++){
+        const list=cells.get(i*65536+j)?.[type]
+        if(!list)continue
+        for(const e of list)if(e.x>=left&&e.x<right&&e.z>=north&&e.z<south)yield e
+      }
+    }
+  }
+}
+
+// Project the house axis to the street-facing boundary, keeping the
+// walkway and porch clear. Strongly oblique and corner sites fall back
+// to the survey frontage unless their actual frontage is unambiguous.
+// Continue only at explicitly linked endpoints. A curved street edge
+// may consist of many short chords. Adjacent properties on the same
+// curve must stop at the boundary, even when the next chord is tangent.
+function guide(world,x,z,tx,tz,nx,nz,e,a,c){
+  const A=[a,(e.ax-x)*nx+(e.az-z)*nz]
+  const B=[c,(e.bx-x)*nx+(e.bz-z)*nz]
+  const outline=a<c?[A,B]:[B,A]
+  if(!e.join)return outline
+  const seen=new Set([e])
+  for(const dir of [-1,1]){
+    let p=e,j=dir<0?a<c?1:2:a<c?2:1
+    for(let i=0;i<9&&p.join&j;i++){
+      const X=j===1?p.ax:p.bx,Z=j===1?p.az:p.bz
+      const last=dir<0?outline[0]:outline.at(-1)
+      if(Math.abs(last[0])>17)break
+      let next
+      for(const q of lotLines(world,X,Z,26,0)){
+        if(!q.join||seen.has(q))continue
+        const start=q.join&1&&Math.abs(q.ax-X)<.005&&Math.abs(q.az-Z)<.005
+        const end=q.join&2&&Math.abs(q.bx-X)<.005&&Math.abs(q.bz-Z)<.005
+        if(!start&&!end)continue
+        const u=(start?q.bx:q.ax)-x,v=(start?q.bz:q.az)-z
+        const t=u*tx+v*tz,d=u*nx+v*nz
+        if((t-last[0])*dir<.579*q.length||d<.36||d>11.926)continue
+        next=[t,d]
+        p=q
+        j=start?2:1
+        break
+      }
+      if(!next)break
+      seen.add(p)
+      if(dir<0)outline.unshift(next)
+      else outline.push(next)
+    }
+  }
+  return outline
+}
+
+export function lotFront(world,x,z,tx,tz,nx,nz,path,depth,nominal){
+  let candidate,score=Infinity
+  for(const e of lotLines(world,x,z,36,0)){
+    if(Math.abs(e.tx*tx+e.tz*tz)<.941)continue
+    const a=(e.ax-x)*tx+(e.az-z)*tz,b=(e.bx-x)*tx+(e.bz-z)*tz
+    if(Math.min(a,b)>0||Math.max(a,b)<0)continue
+    const t=-a/(b-a)
+    const d=(e.ax+e.tx*t*e.length-x)*nx+(e.az+e.tz*t*e.length-z)*nz
+    if(d<1.27||d<path+.817||d>depth-.638||d>8.54||Math.abs(d-nominal)>3.46)continue
+    const cost=Math.abs(d-nominal)
+    if(cost>=score)continue
+    const outline=guide(world,x,z,tx,tz,nx,nz,e,a,b)
+    const left=outline[0][0],right=outline.at(-1)[0]
+    if(left>-.48||right<.48||right-left<4.32)continue
+    candidate={left,right,d,outline}
+    score=cost
+  }
+  return candidate
+}
+
+export function localEdge(b,x,z,tx,tz){
+  const ground=(t,d=0)=>b.ground(x+tx*t-tz*d,z+tz*t+tx*d)+.132
+  const distance=(a,c)=>(a-x)*tx+(c-z)*tz
+  const normal=(a,c)=>-(a-x)*tz+(c-z)*tx
+  return {x,z,tx,tz,yaw:Math.atan2(-tz,tx),ground,distance,normal}
+}
+
+export function freeIntervals(e,lo,hi){
+  let free=[[lo,hi]]
+  function cut(a,c){
+    if(a>=hi||c<=lo)return
+    const next=[]
+    for(const [u,v] of free){
+      if(a>=v||c<=u)next.push([u,v])
+      else{
+        if(a-u>.265)next.push([u,a])
+        if(v-c>.265)next.push([c,v])
+      }
+    }
+    free=next
+  }
+  function avoid(line,half){
+    const {ax,az,bx,bz}=line
+    const d=e.normal(ax,az),f=e.normal(bx,bz)
+    if(d>half&&f>half||d< -half&&f< -half)return
+    const a=e.distance(ax,az),c=e.distance(bx,bz)
+    if(Math.min(a,c)>hi+half||Math.max(a,c)<lo-half)return
+    // Intersect the two offset edges and their circular end caps. A
+    // projected centre clipped to the end of a long, nearly parallel
+    // footpath can otherwise erase fences an entire block away.
+    let left=Infinity,right=-Infinity
+    function cap(u,v){
+      if(Math.abs(v)>half)return
+      const r=Math.sqrt(half*half-v*v)
+      left=Math.min(left,u-r)
+      right=Math.max(right,u+r)
+    }
+    cap(a,d)
+    cap(c,f)
+    const dx=c-a,dz=f-d
+    if(Math.abs(dz)>.000001){
+      const r=half/Math.hypot(dx,dz)
+      for(const side of [-1,1]){
+        const t=-(d+side*dx*r)/dz
+        if(t<0||t>1)continue
+        const u=a+dx*t-side*dz*r
+        left=Math.min(left,u)
+        right=Math.max(right,u)
+      }
+    }
+    if(right>left)cut(left,right)
+  }
+  return {cut,avoid,result:()=>free}
+}

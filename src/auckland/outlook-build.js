@@ -1,0 +1,248 @@
+// Triangulation and height intervals use the same NZTM rings as the
+// walking model. Vertex colours are packed sRGB. The two signed integers
+// identify the 60 m street block that takes ownership when it is ready.
+import {corners,edges,fascia,houseWall,edgeLevel} from './roofs.js'
+import {hallRoof} from './architecture-podium.js'
+import {rooftop} from './architecture-rooftop.js'
+import {portStructure} from './architecture-port.js'
+import {airportBuilding,airportOutlook} from './airport-build.js'
+import {glenfield} from './architecture-glenfield.js'
+import {stationRoof} from './station-plans.js'
+import {signature} from './architecture-signature.js'
+import {profile,bays} from './architecture-elevation.js'
+import {upperFloors,towerSide,separated,podiumHeight} from './architecture-towerlines.js'
+import {clamp,pathBounds} from './world.js'
+import {cityHeights} from './architecture-canyon.js'
+import {bridgeClearances} from './archive.js'
+
+const solid=18,top=19
+class Envelope{
+  constructor(){
+    this.p=[]
+    this.cells=[]
+    this.colour=[]
+    this.uv=[]
+    this.tri=[]
+    this.mode=solid
+    this.level=3
+  }
+  cell(x,z){
+    this.i=Math.floor(x/60)
+    this.j=Math.floor(z/60)
+  }
+  vertex(q,rgb,form,u=0,v=0){
+    this.p.push(q[0],q[1],q[2])
+    this.cells.push(this.i,this.j)
+    this.colour.push(rgb>>16,rgb>>8&255,rgb&255,form)
+    this.uv.push(Math.round(u*60),Math.round(v*60))
+  }
+  face(_,rgb,a,b,c,d,uv){
+    const i=this.p.length/3
+    if(this.mode===top&&uv?.length===2){
+      // Bit 7 on a roof denotes a common survey direction. The two
+      // repeated small integers compress much better than separate UVs.
+      this.vertex(a,rgb,top+128,uv[0],uv[1])
+      this.vertex(b,rgb,top+128,uv[0],uv[1])
+      this.vertex(c,rgb,top+128,uv[0],uv[1])
+      this.tri.push(i,i+1,i+2)
+      if(d){
+        this.vertex(d,rgb,top+128,uv[0],uv[1])
+        this.tri.push(i,i+2,i+3)
+      }
+      return
+    }
+    // Carry measured roof directions through to long-run seams. A few
+    // very large hangars extend past the signed 16-bit texture range.
+    const roofUV=this.mode===top&&uv&&!uv.some(a=>Math.abs(a)>545)?uv:null
+    this.vertex(a,rgb,this.mode,roofUV?.[0],roofUV?.[1])
+    this.vertex(b,rgb,this.mode,roofUV?.[2],roofUV?.[3])
+    this.vertex(c,rgb,this.mode,roofUV?.[4],roofUV?.[5])
+    this.tri.push(i,i+1,i+2)
+    if(d){
+      this.vertex(d,rgb,this.mode,roofUV?.[6],roofUV?.[7])
+      this.tri.push(i,i+2,i+3)
+    }
+  }
+  line(x,y,z,u,v,w,width,depth,rgb){
+    const dx=u-x,dy=v-y,dz=w-z,r=Math.hypot(dx,dz),len=Math.hypot(r,dy)
+    if(len<1e-4)return
+    const c=r>1e-5?dx/r:1,s=r>1e-5?dz/r:0
+    const corners=(a,b,h)=>[[1,1],[-1,1],[-1,-1],[1,-1]].map(([p,k])=>{
+      const l=width*.5*p/len,t=depth*.5*k
+      return [a-c*dy*l-s*t,b+r*l,h-s*dy*l+c*t]
+    })
+    const a=corners(x,y,z),b=corners(u,v,w)
+    for(let k=0;k<4;k++){
+      const m=(k+1)%4
+      this.face('paint',rgb,a[k],a[m],b[m],b[k])
+    }
+  }
+  panel(colour,form,cols,rows,a,b,c,d){
+    const i=this.p.length/3
+    this.vertex(a,colour,form,0,0)
+    this.vertex(b,colour,form,cols,0)
+    this.vertex(c,colour,form,cols,rows)
+    this.vertex(d,colour,form,0,rows)
+    this.tri.push(i,i+1,i+2,i,i+2,i+3)
+  }
+  wall(e,base,start,h,p,form,rows,foot){
+    const i=this.p.length/3
+    const parts=separated(e,p)
+    if(parts){
+      for(const {edge,material} of parts)this.wall(edge,base,start,h,material,material.form,rows,foot)
+      return
+    }
+    const bottom=base+foot
+    const w=e.w<1.08?1:bays(e.w,form,p.salt)
+    const row=clamp(rows*(foot-start)/Math.max(.01,h-start),-48,0)
+    const colour=form<2&&p.tint?p.tint:p.body
+    if(e.w<1.08)form=solid
+    // The unused high bits of the material byte recover wall edges in
+    // the shader. Existing packs without those flags remain compatible.
+    const tenant=(1+(p.salt??0)%59)/60
+    this.vertex([e.x,bottom,e.z],colour,form+128,tenant,row)
+    this.vertex([e.u,bottom,e.v],colour,form+160,w+tenant,row)
+    this.vertex([e.u,base+h,e.v],colour,form+224,w+tenant,rows)
+    this.vertex([e.x,base+h,e.z],colour,form+192,tenant,rows)
+    this.tri.push(i,i+1,i+2,i,i+2,i+3)
+  }
+  finish(){
+    if(!this.tri.length)return null
+    return {
+      position:Float32Array.from(this.p),
+      owner:Int16Array.from(this.cells),
+      colour:Uint8Array.from(this.colour),
+      uv:Int16Array.from(this.uv),
+      index:this.p.length>196605?Uint32Array.from(this.tri):Uint16Array.from(this.tri)
+    }
+  }
+}
+
+function building(b,s,r){
+  const [id,path,low,wallDm,topDm,tint,k,n,shape,facade,levels=[],holes=[]]=r
+  const m={...pathBounds(path,.1,s.x,s.z),id,r,s}
+  b.cell(m.x,m.z)
+  const under=bridgeClearances.get(id)
+  const base=Math.max(low,under??-1000)*.1
+  if(portStructure(b,m,base))return
+  if(airportBuilding(b,m))return
+  if(glenfield(b,m))return
+  if(stationRoof(id))return
+  const domestic=Array.isArray(facade)
+  const p=domestic?{body:facade[0],salt:facade[1],form:facade[2],podium:facade[2],residential:true}:profile(m)
+  if(p.special==='obelisk'){signature(b,p,179.9);return}
+  if(p.special==='patrick'||p.special==='trinity'||p.special==='mary'){signature(b,p,base);return}
+  if(p.special==='stadium'){signature(b,p,37.8);return}
+  if(id===4014979||id===4014975)return
+  const museum=p.special==='museum'
+  const outline=corners(path,s),lines=edges(outline)
+  if(lines.length<3)return
+  const wall=museum?15.1:domestic?houseWall(r,outline,lines):podiumHeight(p,wallDm*.1)
+  const pitch=p.storey||(k===6?5.8:p.residential?3.181:3.563)
+  const floors=domestic?clamp(n,1,Math.max(1,Math.floor(wall/2.383))):
+    !p.storey&&n>0&&wall/n>2.52&&wall/n<4.7?n:Math.max(1,Math.round(wall/pitch))
+  const voids=holes.map(q=>corners(q,s)).filter(q=>q.length>=3)
+  b.mode=top
+  const summit=domestic?base+topDm*.1:museum?base+wall:base+wall+(topDm-wallDm)*.1
+  const height=hallRoof(b,m,outline,voids,lines,base+wall,summit,
+    museum?0:shape,museum?0x777778:tint)
+  b.mode=solid
+  const forms=[lines,...voids.map(q=>edges(q.reverse()))]
+  for(const ring of forms)for(const e of ring){
+    const eave=domestic?edgeLevel(e,height)-base:wall
+    const rows=domestic&&eave>wallDm*.1+1.37?Math.max(1,Math.round(eave/3.098)):floors
+    b.wall(e,base,0,eave,p,p.podium,rows,under==null?-6.86:.039)
+    if(height.style)fascia(b,e,base+eave,height,p.body,p.trim,false)
+  }
+  const layers=!museum&&levels.length?upperFloors(s,p,wall,levels):[]
+  for(const {ring,walls,start,h,rows} of layers){
+    for(const e of walls){
+      const q=towerSide(p,e)
+      b.wall(e,base,start,h,q,q.form,rows,start-.047)
+    }
+    b.mode=top
+    hallRoof(b,m,ring,[],walls,base+h,base+h,0,tint,h)
+    b.mode=solid
+  }
+  if(!domestic)rooftop(b,m,lines,outline,voids,height,layers,base,p)
+  if(p.special)signature(b,p,base,layers)
+}
+
+export function blocks(items){
+  const b=new Envelope()
+  for(const [i,j,buildings] of items){
+    const s={x:i*1200,z:j*1200}
+    for(const shape of buildings)building(b,s,shape)
+    airportOutlook(b,i,j,buildings)
+  }
+  return b.finish()
+}
+
+// Compact canopy measurements are decoded in a worker so a flight across
+// a city boundary only uploads the visible instance buffers.
+export function forest(i,j,count,view){
+  if(!count)return null
+  const stem=new Float32Array(count*4)
+  const spread=new Uint8Array(count*4),kind=new Uint8Array(count*4)
+  for(let k=0;k<count;k++){
+    const t=k*4,o=16+k*14
+    const x=view.getUint16(o,true)*.02-24+i*1200,z=view.getUint16(o+2,true)*.02-24+j*1200
+    stem[t]=x
+    stem[t+1]=view.getInt16(o+4,true)/32
+    stem[t+2]=z
+    stem[t+3]=view.getUint8(o+6)*.25
+    spread[t]=view.getUint8(o+7)
+    spread[t+1]=view.getUint8(o+8)
+    spread[t+2]=view.getUint8(o+9)
+    spread[t+3]=view.getUint8(o+10)
+    kind[t]=view.getUint8(o+11)
+    kind[t+1]=view.getUint8(o+12)
+    kind[t+2]=view.getUint8(o+13)
+    kind[t+3]=(Math.floor(x*9.371)*37+Math.floor(z*7.373)*11)&255
+  }
+  return {stem,spread,kind}
+}
+function unpack(i,j,b){
+  const v=new DataView(b.buffer,b.byteOffset,b.byteLength)
+  const n=v.getUint32(0,true),len=v.getUint32(4,true)
+  if(b.byteLength!==8+n*16+len)throw Error('Invalid roof data')
+  if(!n)return null
+  const position=new Int16Array(n*3),owner=new Int16Array(n*2),colour=new Uint8Array(n*4)
+  const uv=new Int16Array(n*2),index=n<=65535?new Uint16Array(len):new Uint32Array(len)
+  const p=b.subarray(8)
+  const s=new Int8Array(p.buffer,p.byteOffset,p.length)
+  for(let k=0;k<n;k++){
+    position[k*3]=p[k]|p[n+k]<<8
+    position[k*3+1]=p[2*n+k]|p[3*n+k]<<8
+    position[k*3+2]=p[4*n+k]|p[5*n+k]<<8
+    owner[k*2]=i*20+s[6*n+k]
+    owner[k*2+1]=j*20+s[7*n+k]
+    colour[k*4]=p[8*n+k]
+    colour[k*4+1]=p[9*n+k]
+    colour[k*4+2]=p[10*n+k]
+    colour[k*4+3]=p[11*n+k]
+    uv[k*2]=p[12*n+k]|p[13*n+k]<<8
+    uv[k*2+1]=p[14*n+k]|p[15*n+k]<<8
+  }
+  let prev=0
+  for(let k=0;k<len;k++)index[k]=prev+=s[16*n+k]
+  return {position,owner,colour,uv,index}
+}
+const decoder=new TextDecoder()
+export function outlook(raw,all){
+  if(all){
+    const {cells,skyline}=JSON.parse(decoder.decode(raw))
+    const city=blocks(skyline)
+    if(city)city.heights=cityHeights(city)
+    return {cells,city}
+  }
+  const view=new DataView(raw.buffer,raw.byteOffset,raw.byteLength)
+  const version=view.getUint32(0)
+  if(version!==0x414b5631&&version!==0x414b5632)throw Error('Invalid panorama')
+  const i=view.getInt16(4,true),j=view.getInt16(6,true)
+  const count=view.getUint32(8,true),start=16+14*count
+  const size=view.getUint32(12,true)
+  const rawCity=raw.subarray(start,start+size)
+  const city=version===0x414b5632?unpack(i,j,rawCity):blocks([[i,j,JSON.parse(decoder.decode(rawCity))]])
+  return {i,j,city,trees:forest(i,j,count,view)}
+}

@@ -1,0 +1,21 @@
+{
+  "name": "auckland-walk",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5196",
+    "build": "vite build && node scripts/distribute.mjs",
+    "radiance": "rustc scripts/auckland/radiance.rs --edition=2021 --crate-type cdylib --target wasm32-unknown-unknown -C opt-level=3 -C lto=fat -C target-feature=+simd128 -C panic=abort -C strip=symbols -o public/assets/light/diffuse.wasm",
+    "preview": "vite preview",
+    "test": "node test/streets.mjs && node test/walk.mjs",
+    "offline": "npm run build && node scripts/inline.mjs"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "playwright-core": "1.58.0",
+    "vite": "8.3.8"
+  }
+}

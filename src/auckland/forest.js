@@ -1,0 +1,76 @@
+import {plantingBed,breathingRoots} from './vegetation-soil.js'
+import {trimForFence} from './vegetation-hedgerows.js'
+import {trimForTraffic} from './vegetation-banks.js'
+import {fittedGarden,raisedSkirt} from './vegetation-garden.js'
+import {lightpathVerge} from './vegetation-lightpath.js'
+import {fountains} from './vegetation-fountains.js'
+import {ponds} from './vegetation-ponds.js'
+import {pondPacket} from './vegetation-pond-bank.js'
+import {grip,headlandSkirt} from './vegetation-onewa.js'
+import {planterShoots,palmGrate,wharfPlants,quayBeds} from './vegetation-quay.js'
+import {stationGrasses} from './vegetation-rail.js'
+import {plantContacts} from './vegetation-contact.js'
+import {treePacket} from './vegetation-packet.js'
+import {trunkSize} from './vegetation-species.js'
+import {understory,perchedAstelia} from './vegetation-understory.js'
+import {PlantingSite,resolvedTrees} from './vegetation-sites.js'
+export {treeMeshes} from './vegetation-lod.js'
+export {vegetationMaterials as forestMaterials} from './vegetation-materials.js'
+
+function highMast(b,t,y){
+  const {x,z}=t,h=t.h
+  const steel=0x737878
+  b.pipe([x,y-.58,z],[x,y+h-.56,z],.291,steel,'paint',.113,b.level?6:10)
+  b.pipe([x,y-.52,z],[x,y+.57,z],.437,0x99948b,'pierFace',.437,9)
+  b.pipe([x,y+h-1.01,z],[x,y+h-.77,z],.716,0x626764,'paint',.72,10)
+  for(let i=0;i<6;i++){
+    const th=i*Math.PI/3
+    const u=Math.sin(th),v=Math.cos(th)
+    b.line(x,y+h-.885,z,x+u*1.279,y+h-.49,z+v*1.279,.139,.106,steel)
+    b.line(x+u*.933,y+h-.61,z+v*.933,x+u*1.692,y+h-.373,z+v*1.692,.267,.511,0x565b5c)
+    if(b.level<2)b.line(x+u*1.08,y+h-.713,z+v*1.08,x+u*1.61,y+h-.534,z+v*1.61,.046,.388,0xbfc3ba)
+  }
+}
+export function treesIn(b,pack=false){
+  const site=new PlantingSite(b)
+  for(const corrected of resolvedTrees(site)){
+    if(b.level===2&&corrected.h<4.9&&!corrected.wet)continue
+    if(corrected.mast){
+      highMast(b,corrected,corrected.y)
+      continue
+    }
+    const tree=trimForFence(site,trimForTraffic(b.region,fittedGarden(corrected)))
+    const {x,z,rx,rz,dx,dz,h}=tree
+    const diameter=trunkSize(tree)
+    if(diameter*Math.min(rx,rz)>.2&&b.level<2){
+      const lean=Math.min(.133,1.08/h)
+      b.hit(x+dx*lean,z+dz*lean,rx*diameter,rz*diameter)
+      if(!corrected.wet&&!corrected.grove&&!corrected.deck&&!corrected.market)plantingBed(site,x,z,Math.min(1.391,.13+1.27*Math.sqrt(rx*rz)*diameter),corrected.key,true)
+    }
+    if(corrected.wet)breathingRoots(site,x,z,Math.min(3.19,Math.sqrt(rx*rz)),corrected.key)
+    const plant={...tree,raised:tree.raised||raisedSkirt(site,tree),
+      x:x-b.ox,z:z-b.oz,y:tree.deck?tree.y:site.elevation(x,z)}
+    if(plant.bluff)grip(site,plant,x,z)
+    if(plant.station)stationGrasses(b,plant)
+    else if(plant.deck)planterShoots(b,plant)
+    if(plant.market)palmGrate(site,x,z)
+    b.crowns.push(plant)
+    if(tree.grove)perchedAstelia(site,plant)
+  }
+  wharfPlants(b)
+  quayBeds(b)
+  headlandSkirt(site)
+  understory(site)
+  lightpathVerge(b)
+  const jets=fountains(site)
+  if(pack){
+    const contacts=plantContacts(site,b.crowns)
+    b.crowns=treePacket(b.crowns,b.quality)
+    if(contacts)b.crowns.push(contacts)
+    if(jets)b.crowns.push(jets)
+    for(const pond of ponds(b,1.3)){
+      const packet=pondPacket(site,pond)
+      if(packet)b.crowns.push(packet)
+    }
+  }
+}

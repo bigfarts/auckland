@@ -1,0 +1,250 @@
+import * as T from 'three'
+import {strandVertices} from './strand.js'
+import {regionalSun} from './daylight.js'
+import {broadDaylight} from './outlook-sun.js'
+import {aerialSample,flightLight} from './orthomap.js'
+import {groundFinish} from './ground-finish.js'
+import {lawnMesh} from './vegetation-lawn.js'
+import {forestFloor} from './vegetation-floor.js'
+import {nearAlbert} from './streetscape-albert-levels.js'
+import {splitAlbert} from './streetscape-albert-cut.js'
+import {splitGround} from './streetscape-cut.js'
+
+// Keep the closest kerbs, path edges, road arrows and lettering at
+// centimetre scale. Only one small rolling sheet needs this resolution.
+export function detailSurface(mat){
+  const centre=new T.Vector3(0,0,0)
+  const plate={value:null}
+  mat.roadFootprint={focusPatch:{value:centre},finePaint:plate}
+  return data=>{
+    const {mask,width,pad,x,z,size}=data
+    const tex=new T.DataTexture(mask,width,width)
+    tex.generateMipmaps=true
+    tex.minFilter=T.LinearMipmapLinearFilter
+    tex.magFilter=T.LinearFilter
+    tex.anisotropy=8
+    tex.needsUpdate=true
+    plate.value?.dispose()
+    plate.value=tex
+    centre.set(x+size*.5,z+size*.5,1/(size+pad*2))
+    mat.roadFootprint.bytes=mask.length
+  }
+}
+const common=`
+varying vec2 atlasUV;
+varying vec3 ortho;
+varying float planeBand;
+varying vec4 terrainFrame;
+varying vec3 beachSection;
+`
+const fragment=`
+${aerialSample}
+${broadDaylight}
+${flightLight}
+uniform sampler2D finePaint;
+uniform vec3 focusPatch;
+uniform sampler2D roadbed;
+uniform sampler2D turf;
+float hardstand=0.;
+float constructed=0.;
+float reserveWeight=0.;
+vec3 groundTexture(vec2 xz,vec3 tint){
+  vec4 sampleLayer=texture2D(map,vMapUv);
+  if(sampleLayer.a<.405)discard;
+  vec3 ids=sampleLayer.rgb;
+  vec2 fineUV=(xz-focusPatch.xy)*focusPatch.z;
+  float rim=max(abs(fineUV.x),abs(fineUV.y));
+  float sharp=1.-smoothstep(.337,.466,rim);
+  if(sharp>.0001&&focusPatch.z>0.){
+    vec3 fine=texture2D(finePaint,fineUV+.5).rgb;
+    ids=mix(ids,fine,sharp);
+  }
+  if(planeBand<.5&&ids.r<.195)discard;
+  if(planeBand>.5&&ids.r>.536)discard;
+  vec2 wide=xz/12.173;
+  vec2 d=vec2(wide.y,-wide.x);
+  vec3 fracture=stoneLayer(wide,8.);
+  float old=clamp(fracture.r*1.7,0.,1.);
+  float exposed=smoothstep(.024,.093,dot(tint,vec3(.28,.61,.11)));
+  if(planeBand<.5){
+    // Heat-faded chipseal, patched at different scales. Keep the dark
+    // shoulders where dirt collects behind the concrete channel.
+    vec2 uv=binderUV(xz);
+    vec3 tar=texture2D(roadbed,uv).rgb;
+    vec3 wearLayer=texture2D(roadbed,d*.758).rgb;
+    vec3 textureColour=mix(tar,wearLayer,.185)*vec3(.299,.314,.307);
+    float lanePaint=ids.b;
+    float white=1.-smoothstep(.24,.74,ids.g/max(lanePaint,.002));
+    float softness=clamp(length(fwidth(xz))*7.123,0.,1.);
+    float stroke=mix(smoothstep(.158,.714,lanePaint),clamp(lanePaint*1.163,0.,1.),softness);
+    float wear=smoothstep(.027,.118,tar.r)*(.57+.36*old);
+    vec3 mark=mix(vec3(.678,.428,.042),vec3(.732,.725,.642),white);
+    vec3 chipseal=textureColour*(.81+.225*old);
+    chipseal=weatheredChip(xz,uv,chipseal,fracture,ids.r,stroke);
+    float busZone=smoothstep(.12,.91,ids.g-ids.b-(1.-ids.r));
+    chipseal=mix(chipseal,chipseal*vec3(.3,1.19,.78),busZone);
+    return mix(chipseal,mark,wear*stroke);
+  }
+  float label=ids.g;
+  constructed=smoothstep(.72,.877,label);
+  vec3 grass=label<.691?turfSurface(xz,tint,exposed):vec3(0.);
+  if(label<.712&&ids.r<.132){
+    vec3 coast;
+    if(shoreFinish(xz,label,ids.b,tint,grass,coast))return coast;
+  }
+  ${forestFloor}
+  if(label<.143)return grass;
+  vec3 grit=stoneLayer(xz/1.74,6.)*vec3(.76,.77,.69);
+  vec3 sand=stoneLayer(xz/2.48,5.)*vec3(1.57,1.61,1.28);
+  vec3 path=stoneLayer(xz/2.812,9.)*vec3(1.15,1.458,1.86);
+  float soil=flecks(xz*.674)+.32*flecks(xz*2.716);
+  float crack=1.-smoothstep(.018,.077,fracture.g);
+  path*=.693+.21*old+.116*soil;
+  path*=1.-.47*crack*smoothstep(.531,.933,soil);
+  path*=mix(.727,1.,smoothstep(.029,.483,soil));
+  if(label<.397)landSlope=mix(landSlope,relief(xz/1.74,3.)*.724,smoothstep(.145,.31,label));
+  else if(label<.697)landSlope=relief(xz/2.48,4.)*.568;
+  else landSlope=relief(xz/2.812,2.)*.486;
+  landRoughness=.941-.064*old;
+  if(ids.b>.23&&label>.754){
+    hardstand=smoothstep(.23,.514,ids.b);
+    vec3 slab=castConcrete(xz,path,fracture);
+    if(ids.b>.82){
+      vec2 uv=binderUV(xz);
+      vec3 chip=texture2D(roadbed,uv).rgb*vec3(.367,.378,.383);
+      vec3 court=weatheredChip(xz,uv,chip,fracture,1.,0.);
+      slab=mix(slab,court,smoothstep(.82,.98,ids.b)*.883);
+    }
+    return deckPaint(xz,ids,slab,fracture);
+  }
+  if(label>.837&&ids.b>.012&&ids.b<.222)
+    return accessMaterial(xz,path,ids,crack,soil);
+  // Mottled cement, dust and old lichen vary continuously across tiles.
+  float aged=flecks(xz*.397)+.328*flecks(xz*2.745);
+  float mildew=smoothstep(.852,1.132,aged+.098*soil);
+  path*=mix(vec3(1.),vec3(.63,.692,.517),.616*mildew);
+  path*=.891+.101*aged;
+  path=mix(path,sand*.692,smoothstep(.78,.88,label)*(1.-smoothstep(.9,.99,label)));
+  vec3 col=mix(grass,grit,smoothstep(.145,.31,label));
+  col=mix(col,sand,smoothstep(.397,.55,label));
+  return mix(col,path,smoothstep(.686,.771,label));
+}
+`
+function surface(ground,mask,mat){
+  const page=mat.ortho.at(ground.x+.5,ground.z+.5)
+  const material=new T.MeshStandardMaterial({map:mask,roughness:.923})
+  if(mat.surveyReach)material.defines={...material.defines,NEAR_COAST:1}
+  material.customProgramCacheKey=()=> 'Auckland roads'
+  material.onBeforeCompile=s=>{
+    s.uniforms.finePaint=mat.roadFootprint.finePaint
+    s.uniforms.focusPatch=mat.roadFootprint.focusPatch
+    Object.assign(s.uniforms,page,mat.flightSun)
+    const input={roadbed:mat.road.map,turf:mat.lawn.map}
+    for(const [key,tex] of Object.entries(input))s.uniforms[key]={value:tex}
+    s.vertexShader='attribute vec3 substrate; attribute vec3 groundColour;\nattribute float raised;\nattribute vec2 metric;\n'+common+s.vertexShader
+      .replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        planeBand=raised;atlasUV=metric;ortho=groundColour;
+        terrainFrame=vec4(normal,position.y);beachSection=substrate;
+      `)
+    s.fragmentShader=common+s.fragmentShader
+      .replace('#include <map_pars_fragment>','#include <map_pars_fragment>\n'+fragment)
+      .replace('#include <map_fragment>',`
+        diffuseColor.rgb=groundTexture(atlasUV,ortho);
+      `)
+      .replace('#include <opaque_fragment>',`
+        float range=length(vViewPosition);
+        vec3 viewer=transpose(mat3(viewMatrix))*vViewPosition;
+        float wideAngle=smoothstep(14.,109.,viewer.y);
+        float blend=smoothstep(84.-32.*wideAngle,252.-31.*wideAngle,range);
+        float horizontal=length(viewer.xz);
+        float paint=(1.-planeBand)*(1.-smoothstep(181.,289.,horizontal));
+        // Keep the actual slab surface under the boatyards. Otherwise the
+        // original roofs, stored hulls and their shadows get painted back
+        // onto the ground through the aerial blend.
+        blend*=(1.-paint*.968)*(1.-hardstand*.979);
+        blend*=1.-constructed*.924*(1.-smoothstep(187.,290.,horizontal));
+        // Keep registered soil and grass wear over the volcanic cone.
+        blend*=1.-reserveWeight*(1.-smoothstep(123.,182.,range));
+        float shore=shoreWeight;
+        #ifndef NEAR_COAST
+          shore*=1.-smoothstep(133.,251.,range);
+        #endif
+        if(blend>.0001){
+          vec4 sheet=flightSurface(atlasUV,horizontal);
+          vec3 position=cameraPosition-viewer;
+          vec3 n=transpose(mat3(viewMatrix))*nonPerturbedNormal;
+          vec3 aerial=surveyLight(sheet.rgb,position,n,solarAxis);
+          float alpha=sheet.a*blend;
+          if(shore>.002){
+            vec3 slope=transpose(mat3(viewMatrix))*normal;
+            vec3 rock=surveyLight(shoreAlbedo,position,slope,solarAxis);
+            float coastMix=smoothstep(74.,191.,range);
+            aerial=mix(aerial,rock,shore);
+            alpha=mix(alpha,coastMix,shore);
+          }
+          outgoingLight=mix(outgoingLight,aerial,alpha);
+        }
+        #include <opaque_fragment>
+      `)
+    groundFinish(s,mat)
+  }
+  material.userData.dynamic=true
+  return regionalSun(material,mat.overview)
+}
+
+export function landMesh(packet,chunk,mat){
+  const {width,mask,pad,n,heights,slopes,tint,step}=packet
+  const v=n*n,s=chunk.size
+  const positions=new Float32Array(v*6),uv=new Float32Array(v*4)
+  const metric=new Float32Array(v*4),normals=new Int16Array(v*6)
+  const raised=new Uint8Array(v*2),colour=new Uint8Array(v*6)
+  const index=new Uint16Array((n-1)*(n-1)*12)
+  const span=s+2*pad
+  let k=0
+  for(let band=0;band<2;band++)for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const x=i*step,z=j*step,p=j*n+i,a=p+band*v
+    positions[a*3]=x
+    positions[a*3+1]=heights[p]+band*.132
+    positions[a*3+2]=z
+    raised[a]=band
+    uv[a*2]=(x+pad)/span;uv[a*2+1]=(z+pad)/span
+    metric[a*2]=x+chunk.x
+    metric[a*2+1]=z+chunk.z
+    const dx=slopes[p*2],dz=slopes[p*2+1],unit=32767/Math.sqrt(dx*dx+dz*dz+1048576)
+    normals[a*3]=Math.round(dx*unit)
+    normals[a*3+1]=Math.round(1024*unit)
+    normals[a*3+2]=Math.round(dz*unit)
+    const w=tint[p]
+    colour[a*3]=((w>>11)/31)**2.16*255
+    colour[a*3+1]=((w>>5&63)/63)**2.16*255
+    colour[a*3+2]=((w&31)/31)**2.16*255
+    if(i<n-1&&j<n-1){
+      index[k++]=a;index[k++]=a+n;index[k++]=a+1
+      index[k++]=a+n;index[k++]=a+n+1;index[k++]=a+1
+    }
+  }
+  let arrays={positions,uv,metric,raised,colour,normals,index}
+  if(packet.retention)arrays=splitGround(arrays,packet.retention)
+  const data=nearAlbert(chunk.x+s*.5,chunk.z+s*.5,s*.5)?splitAlbert(arrays,step):arrays
+  const geo=new T.BufferGeometry()
+  geo.setIndex(new T.BufferAttribute(data.index,1))
+  geo.setAttribute('position',new T.BufferAttribute(data.positions,3))
+  geo.setAttribute('substrate',new T.BufferAttribute(strandVertices(packet.strand,s,data.positions),3,true))
+  geo.setAttribute('uv',new T.BufferAttribute(data.uv,2))
+  geo.setAttribute('metric',new T.BufferAttribute(data.metric,2))
+  geo.setAttribute('raised',new T.BufferAttribute(data.raised,1))
+  geo.setAttribute('groundColour',new T.BufferAttribute(data.colour,3,true))
+  geo.setAttribute('normal',new T.BufferAttribute(data.normals,3,true))
+  const map=new T.DataTexture(mask,width,width)
+  map.generateMipmaps=true
+  map.minFilter=T.LinearMipmapLinearFilter
+  map.magFilter=T.LinearFilter
+  map.anisotropy=chunk.level===0?8:2
+  map.needsUpdate=true
+  const mesh=new T.Mesh(geo,surface(chunk,map,mat))
+  mesh.receiveShadow=true
+  mesh.name='Auckland parcel ground'
+  if(chunk.level===0&&mat.plantQuality)lawnMesh(mesh,packet,chunk,mat)
+  return mesh
+}

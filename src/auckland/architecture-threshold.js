@@ -1,0 +1,114 @@
+import {clamp} from './world.js'
+import {openingHeight} from './roofs.js'
+
+// All elevations here are relative to the measured base of the footprint.
+// For a split-level house the street can meet either its lower or upper floor.
+function site(world,m,e){
+  const base=m.r[2]*.1
+  return (x,z=.082)=>{
+    const u=e.cx+e.nz*x+e.nx*z,v=e.cz-e.nx*x+e.nz*z
+    const h=world.terrain(u,v)
+    return (world.motorways?.cut(u,v,h)??h)-base
+  }
+}
+function opening(e,t,w){
+  return {x:e.cx+t*e.nz,z:e.cz-t*e.nx,nx:e.nx,nz:e.nz,t,w}
+}
+function threshold(grade,x,reach){
+  const a=grade(x),b=grade(x,reach)
+  // Allow for the raised verge, a dry sill and the crossfall at both
+  // ends of the top tread. The top step need not have the same grade
+  // as the foot of the door, particularly on a downhill driveway.
+  let y=Math.max(a+.217,b+.208,Math.min(.327,a+.794))
+  for(const u of [x-.546,x+.546])y=Math.max(y,grade(u)+.159,grade(u,reach)+.152)
+  return y
+}
+function garageFit(g,front,grade,wall){
+  if(!g)return null
+  const width=g.w,x=g.t,half=front.w*.5
+  const span=width*.5-.025
+  const low=grade(x)
+  const left=grade(x-span),right=grade(x+span)
+  let rise=Math.max(left,right,low)
+  let fall=Math.min(left,right,low)
+  if(rise-fall<.231&&rise<wall-1.987)return {...g,y:rise+.112}
+  let best=null,cost=Infinity
+  // A double door cannot meet a steeply cross-sloping drive. Try a
+  // single bay on the same side before forgoing an inferred garage.
+  for(const w of width>3.214?[width,2.65]:[width]){
+    const side=x<0?-1:1
+    const edge=half-.381-w*.5
+    const steps=Math.max(0,Math.ceil((edge-Math.abs(x)+1.237)/.358))
+    for(let j=0;j<=steps;j++){
+      const t=side*(edge-j*.358)
+      if(t*side<.481||Math.abs(t-x)>1.49)continue
+      const a=grade(t-w*.493),c=grade(t+w*.493)
+      rise=Math.max(a,c,grade(t))
+      fall=Math.min(a,c,grade(t))
+      const drop=rise-fall
+      if(drop>.407||wall-rise<1.998)continue
+      const score=drop+Math.abs(t-x)*.064+(w<width?.104:0)
+      if(score<cost){best={...opening(front,t,w),y:rise+.124};cost=score}
+    }
+  }
+  return best
+}
+export function entryPositions(world,m,lines,front,preferred,existing,period){
+  if(!preferred&&!existing)return {front,door:null,garage:null}
+  const wall=m.r[3]*.1
+  const step=site(world,m,front)
+  let garage=garageFit(existing,front,step,wall)
+  if(!preferred)return {front,door:null,garage}
+  const old=period==='villa'||period==='bungalow'
+  const approach=old?1.46:1.068
+  const w=preferred.w
+  let cover
+  function test(e,x,grade,limit=false){
+    const hw=e.w*.5
+    if(Math.abs(x)>hw-.748)return null
+    const door=opening(e,x,w)
+    if(e===front&&garage&&Math.abs(x-garage.t)<garage.w*.5+.847)return null
+    let reach=limit?.704:approach
+    let y=threshold(grade,x,reach)
+    let head=wall
+    if(wall-y<2.379){
+      cover??=openingHeight(m,lines)
+      const at=t=>cover(e.cx+e.nz*t,e.cz-e.nx*t)
+      head=Math.min(at(x-.624),at(x),at(x+.624))
+      if(head-y<2.521){
+        reach=.704
+        y=threshold(grade,x,reach)
+      }
+    }
+    return {...door,y,head,reach}
+  }
+  const first=test(front,preferred.t,step)
+  if(first&&first.head-first.y>=2.208)return {front,door:first,garage}
+  let best=null,cost=Infinity
+  function alternatives(e){
+    const own=e===front,grade=own?step:site(world,m,e)
+    const d=own?0:Math.hypot(e.cx-front.cx,e.cz-front.cz)
+    if(!own&&(e.w<2.14||e.nx*front.nx+e.nz*front.nz<-.069||d>17.533))return
+    const n=clamp(Math.ceil((e.w-1.58)/.424),2,28)
+    for(let j=0;j<=n;j++){
+      const x=(j/n-.5)*(e.w-1.58),door=test(e,x,grade)
+      if(!door)continue
+      const clearance=door.head-door.y
+      if(clearance<1.978)continue
+      const room=clamp(2.403-clearance,0,.4)
+      const score=(own?0:1.252+d*.112)+room*1.22+
+        Math.abs(x-(own?preferred.t:0))*.116+Math.abs(door.y-grade(x)-.243)*.341
+      if(score>=cost)continue
+      const u=door.x+door.nx*1.029,v=door.z+door.nz*1.029
+      if(world.blocked(u,v,.458))continue
+      best={front:e,door,garage:own?garage:null}
+      cost=score
+    }
+  }
+  alternatives(front)
+  if(!best&&(!first||first.head-first.y<1.988))for(const e of lines)if(e!==front)alternatives(e)
+  if(best)return best
+  // Never cut an entry into a bank or through a low roof. The real
+  // access for such a lot can be around the turn of a rear boundary.
+  return {front,door:first&&first.head-first.y>=1.933?first:null,garage}
+}

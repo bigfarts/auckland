@@ -1,0 +1,124 @@
+import {lanesAcross} from './streetscape-markings.js'
+import {footwaySides} from './streetscape-access.js'
+import {unpackSheet} from './archive.js'
+
+// Keep road edges and the lane split legible when the orthophoto is
+// magnified. Two channels store asphalt coverage and lighter concrete or
+// road paint respectively. Use the complete surveyed kerb polygons
+// including holes, shared roads, paths and cycleways on a metric apron.
+export function roadPage(raw,n){
+  const s=unpackSheet(raw)
+  if(!s.r.length&&!s.c.length&&!s.b.length)return null
+  const canvas=new OffscreenCanvas(n,n)
+  const g=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
+  const a=n/1204
+  g.setTransform(a,0,0,a,a*2,a*2)
+  g.lineCap='round';g.lineJoin='round'
+  const line=(p,scale,width,colour,offset=0,dash=null)=>{
+    g.beginPath()
+    for(let k=0;k<p.length;k+=2){
+      let u=p[k]*scale,v=p[k+1]*scale
+      if(offset!==0){
+        const m=Math.max(k-2,0),q=Math.min(k+2,p.length-2)
+        const dx=p[q]-p[m],dz=p[q+1]-p[m+1]
+        const b=offset/Math.max(.01,Math.hypot(dx,dz))
+        u+=b*dz;v-=b*dx
+      }
+      if(k)g.lineTo(u,v)
+      else g.moveTo(u,v)
+    }
+    g.lineWidth=width
+    g.strokeStyle=colour
+    if(dash)g.setLineDash(dash)
+    g.stroke()
+    if(dash)g.setLineDash([])
+  }
+  const roads=[]
+  for(const r of s.r){
+    const [id,k,size,lanes,flags,speed,name,path]=r
+    if(flags&6||k===17)continue
+    const w=size*.01
+    if(k<=9||k===16){
+      const side=footwaySides(flags)
+      if(side&&k>=3&&k<=8){
+        const d=w*.5+(k<5?1.27:2.23)
+        if(side&1)line(path,.05,1.61,'#00d500',d)
+        if(side&2)line(path,.05,1.61,'#00d500',-d)
+      }
+      if(k===9)line(path,.05,w,'#007400')
+      if(k<=5||k===6&&speed>60||k===16)roads.push(r)
+    }else if(k!==15){
+      line(path,.05,w,(flags>>10&3)===2?'#005100':k===21?'#008900':'#00cf00')
+    }
+  }
+  if(s.c.length){
+    g.beginPath()
+    for(const polygon of s.c)for(const path of polygon){
+      g.moveTo(path[0]*.02,path[1]*.02)
+      for(let i=2;i<path.length;i+=2)g.lineTo(path[i]*.02,path[i+1]*.02)
+      g.closePath()
+    }
+    g.fillStyle='#ff0000'
+    g.fill('evenodd')
+    g.strokeStyle='#90bd00';g.lineWidth=.269
+    g.stroke()
+    g.clip('evenodd')
+    g.lineCap='butt'
+    for(const [id,k,size,lanes,flags,speed,name,path] of roads){
+      if(flags&64)continue
+      const w=size*.01
+      const {count,pitch,median,single}=lanesAcross(w,lanes,flags,name,id)
+      for(let j=1;j<count;j++){
+        const centre=!single&&j*2===count
+        if(centre&&median>.05){
+          for(const side of [-1,1])line(path,.05,.141,'#ffde00',side*median)
+        }else line(path,.05,.149,'#ffdf00',(j-.5*count)*pitch,centre?[3.22,6.83]:[2.55,5.21])
+      }
+      if(speed>65||k<=2)for(const side of [-1,1])line(path,.05,.157,'#fff100',side*(w*.5-.42))
+    }
+  }
+  const input=g.getImageData(0,0,n,n).data
+  // Use the two spare nibbles for contact shade at the surveyed eaves
+  // and the density of hard surfaces. A 4:4:4:4 page uses exactly the
+  // same storage as the former two-channel 8-bit road image.
+  const m=n>>1
+  const context=new OffscreenCanvas(m,m).getContext('2d',{alpha:false,willReadFrequently:true})
+  const b=m/1204
+  context.setTransform(b,0,0,b,b*2,b*2)
+  context.lineJoin='round'
+  context.beginPath()
+  function ring(p){
+    context.moveTo(p[0]*.1,p[1]*.1)
+    for(let i=2;i<p.length;i+=2)context.lineTo(p[i]*.1,p[i+1]*.1)
+    context.closePath()
+  }
+  for(const record of s.b){
+    if(record[6]===13)continue
+    ring(record[1])
+    if(record[11])for(const hole of record[11])ring(hole)
+  }
+  for(const [width,colour] of [[9.7,'#230000'],[5.4,'#540000'],[2.47,'#a30000'],[.91,'#d90000']]){
+    context.strokeStyle=colour
+    context.lineWidth=width;context.stroke()
+  }
+  context.fillStyle='#ff0000'
+  context.fill('evenodd')
+  const walls=context.getImageData(0,0,m,m).data
+  const output=new Uint16Array(n*n),land=new Uint8Array(300*300)
+  // 0..3 under canopy, 4..6 lawn, 7..10 mixed, 11..15 paved.
+  const cover=[8,14,15,5,6,2,6,15,7,5,10,7,8,3,11,11,8,13]
+  for(let i=0;i<land.length;i++){
+    const t=s.zone[i],height=s.cover[i]
+    land[i]=height>14&&t!==1&&t!==2&&t!==7?2:cover[t]??8
+  }
+  const cell=new Uint16Array(n)
+  for(let k=0;k<n;k++)cell[k]=Math.min(299,Math.max(0,Math.floor(((k+.5)/a-2)*.25)))
+  for(let j=0,p=0;j<n;j++){
+    const row=cell[j]*300,w=(j>>1)*m
+    for(let i=0;i<n;i++,p++){
+      const h=input[p*4],paint=input[p*4+1],shade=walls[4*(w+(i>>1))]
+      output[p]=(h>>4)<<12|(paint>>4)<<8|shade&240|land[row+cell[i]]
+    }
+  }
+  return output
+}

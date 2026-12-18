@@ -1,0 +1,16 @@
+import {Finish as f,paint} from './train-body.js'
+
+export const yellow=paint(0xffc213,0,.283,.052)
+export const gold=paint(0xf0ac05,0,.32,.042)
+export const navy=paint(0x112a49,0,.219,.134)
+export const shell=paint(0xe6eaeb,0,.331,.136)
+export const pinstripe=paint(0xcb322c,0,.351,.073)
+export const moulding=paint(0x424447,0,.476,.144)
+export const lining=paint(0xe2e3df,f.lining,.441)
+export const ivory=paint(0xf2f0e7,f.lining,.388)
+export const rubber=paint(0x292a2c,f.tread,.94)
+export const pole=paint(0xf3ba12,f.rail,.32,.169)
+export const brushed=paint(0x94999b,f.lining,.34,.43)
+export const wall=paint(0xc9cac8,f.lining,.474)
+export const wheels=paint(0x595552,f.chassis,.482,.562)
+export const pilot=paint(0x2e3031,f.chassis,.523,.376)

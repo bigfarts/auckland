@@ -1,0 +1,61 @@
+import {stations,section,nearbyPlatforms,localPoint} from './station-index.js'
+
+// Closed timber station rooms occupy only part of each surveyed roof.
+// Retain the verandas as walkable platform, including around both ends
+// of the Remuera and Penrose island buildings.
+const sites=new Map()
+function add(name,i,l,r,a,b,shape){
+  const s=stations.get(name)[i]
+  const u=(l+r)*.5,v=(a+b)*.5
+  const h=Math.max(section(s,l).ay,section(s,r).ay)+.046
+  const m={s,l,r,a,b,u,v,y:h,w:r-l,d:b-a,...shape}
+  if(!sites.has(s))sites.set(s,[])
+  sites.get(s).push(m)
+}
+const cream=0xf1dbab,burgundy=0x702328,carmine=0x994637
+add('Remuera',0,-17.647,10.932,-2.984,2.156,{
+  wall:cream,trim:burgundy,roof:0x994336,h:3.889,rise:1.282,bays:10,terracotta:true,
+  awning:[2.538,2.659],bullnose:true,flues:[-.3,.255]})
+add('Remuera',0,16.219,21.897,-2.209,2.361,{
+  wall:cream,trim:burgundy,roof:0x963934,h:5.966,rise:1.284,bays:4,terracotta:true,signal:true})
+add('Penrose',0,-25.259,1.031,-2.099,3.028,{
+  wall:0xe4d8ba,trim:0x513633,roof:carmine,h:3.317,rise:.978,bays:9,
+  awning:[3.043,3.121],continuous:true,flues:[-.264]})
+add('Parnell',0,-27.083,16.435,-7.584,-1.669,{
+  wall:0xeacf9d,trim:0x462c20,roof:0x893b35,h:3.887,rise:1.571,bays:14,terracotta:true,
+  awning:[2.824,2.619],truss:true})
+add('Glen Eden',1,-70.806,-55.485,-.333,4.064,{
+  wall:0xd49f7c,trim:0x542920,roof:0x426653,h:3.374,rise:1.176,bays:5,
+  awning:[2.879,2.236],bullnose:true})
+add('Swanson',0,-63.834,-42.889,-9.126,-3.141,{
+  wall:0xe5dfc4,trim:0x2c443c,roof:0x9a493b,h:3.17,rise:1.124,bays:7,
+  awning:[2.276,2.419],truss:true,continuous:true})
+
+// Other enclosed service volumes with no pass-through. Each record
+// stores local horizontal bounds followed by floor and ceiling.
+const closedRooms=new Map()
+function block(name,order,...boxes){
+  closedRooms.set(stations.get(name)[order],boxes)
+}
+block('Ellerslie',0,
+  [-118.8,-87.91,13.581,20.747,33.12,38.96],
+  [-96.069,-93.109,.036,2.792,32.621,41.04],
+  [-84.238,-81.486,15.069,18.222,34.531,41.11])
+const none=[]
+export const heritageHouses=s=>sites.get(s)||none
+export function stationBuildingAt(x,z,prior){
+  for(const s of nearbyPlatforms(x,z)){
+    const houses=sites.get(s),rooms=closedRooms.get(s)
+    if(!houses&&!rooms)continue
+    const [u,v]=localPoint(s,x,z)
+    for(const [l,r,a,c,y,h] of rooms||none){
+      if(prior!=null&&(prior+1.743<y||prior>h-.08))continue
+      if(u>l-.192&&u<r+.192&&v>a-.192&&v<c+.192)return true
+    }
+    for(const m of houses||none){
+      if(prior!=null&&Math.abs(prior-m.y)>m.h+.239)continue
+      if(u>m.l-.235&&u<m.r+.235&&v>m.a-.235&&v<m.b+.235)return true
+    }
+  }
+  return false
+}

@@ -1,0 +1,74 @@
+// Check the signal delivered to the compositor. A headless browser does
+// not measure peak panel luminance or real monitor headroom.
+import {chromium} from 'playwright-core'
+import {resolve} from 'node:path'
+import {pathToFileURL} from 'node:url'
+import assert from 'node:assert/strict'
+
+const root=process.env.URL||pathToFileURL(resolve('Auckland.html')).href
+const browser=await chromium.launch({headless:true,channel:'chrome',args:['--enable-gpu','--ignore-gpu-blocklist']})
+const errors=[]
+try{
+  const page=await browser.newPage({viewport:{width:1500,height:1000},reducedMotion:'reduce'})
+  page.on('pageerror',e=>errors.push(e.message))
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,350))})
+  if(root.startsWith('file:'))page.on('request',r=>{if(/^https?:/.test(r.url()))errors.push(r.url())})
+  const ready=()=>page.waitForFunction(()=>window.view&&view.info.sample===view.samples,null,{timeout:90000})
+  await page.goto(root+'?debug&q=1&display=hdr'+(process.env.OPTIONS||''))
+  await ready()
+  await page.waitForFunction(()=>view.info.displayHDR)
+  const measure=async()=>{
+    const result=await page.evaluate(()=>{
+      const gl=view.renderer.getContext(),source=view.renderer.domElement
+      const output=document.getElementById('extended')
+      const config=output.getContext('webgpu').getConfiguration()
+      const data=new Float32Array(source.width*source.height*4)
+      view.draw(0)
+      gl.readPixels(0,0,source.width,source.height,gl.RGBA,gl.FLOAT,data)
+      const sample=[0,0,0]
+      let high=0,peak=0
+      for(let i=0;i<data.length;i+=4){
+        const v=Math.max(data[i],data[i+1],data[i+2])
+        peak=Math.max(peak,v)
+        if(v>1)high++
+        if(i%128===0)for(let j=0;j<3;j++)sample[j]+=data[i+j]
+      }
+      const size=[output.width,output.height]
+      return {peak,high,sample,format:config.format,mode:config.toneMapping.mode,
+        half:gl.drawingBufferFormat===gl.RGBA16F,error:gl.getError(),size,source:[source.width,source.height]}
+    })
+    console.log('Extended range',result.size,result.peak,result.high)
+    assert.equal(result.error,0)
+    assert.deepEqual(result.size,result.source)
+    assert.equal(result.format,'rgba16float')
+    assert.equal(result.mode,'extended')
+    assert.ok(result.half&&result.peak>1.08&&result.peak<2.25&&result.high>100)
+    assert.ok(result.sample.every(v=>v>0&&Number.isFinite(v)))
+  }
+  await measure()
+  await page.setViewportSize({width:1217,height:787})
+  await page.waitForTimeout(300)
+  await ready()
+  await measure()
+  await page.keyboard.press('h')
+  const toggle=page.locator('#displayHDR')
+  await toggle.uncheck()
+  await ready()
+  assert.ok(await page.evaluate(()=>{
+    const gl=view.renderer.getContext()
+    return !view.info.displayHDR&&document.getElementById('extended').hidden&&
+      gl.drawingBufferFormat===gl.RGBA8&&gl.getError()===0
+  }))
+  await toggle.check()
+  await ready()
+  await measure()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('6')
+  await page.waitForTimeout(350)
+  await ready()
+  await measure()
+  assert.deepEqual(errors,[])
+}finally{
+  if(errors.length)console.error(errors.slice(0,3))
+  await browser.close()
+}

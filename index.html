@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en-NZ">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#15231e">
+  <title>Auckland · Tāmaki Makaurau</title>
+  <meta name="description" content="Walk Auckland in 3D. Find a street, search for a place or explore the city around the Waitematā Harbour.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <canvas id="walk" tabindex="0" aria-label="Explore Auckland. Use W A S D to walk, drag to look around, press G for the Auckland map or H for controls."></canvas>
+  <div id="loading" role="status" aria-live="polite">
+    <img id="opening" src="/assets/opening.jpg" fetchpriority="high" alt="">
+    <div class="arrival">
+      <p class="eyebrow">Tāmaki Makaurau &nbsp; / &nbsp; New Zealand</p>
+      <div class="title">Auckland</div>
+      <div id="track"><div></div></div>
+      <div class="departure"><small id="status">Loading Auckland…</small><small id="percentage" aria-hidden="true">0%</small></div>
+    </div>
+    <noscript>This walk needs JavaScript and WebGL 2 enabled.</noscript>
+  </div>
+  <div id="hud" hidden>
+    <section id="navigation" aria-label="Current location">
+      <div id="miniFrame" hidden>
+        <button id="openMini" aria-label="Open the street map at your position" title="Open street map">
+          <canvas id="minimap" aria-hidden="true"></canvas>
+          <span id="north" aria-hidden="true">N<svg viewBox="0 0 12 14"><path d="M6 1 11 13 6 10 1 13Z"/></svg></span>
+          <span id="bearing" aria-hidden="true">
+            <svg viewBox="0 0 28 28"><path d="M14 2 24 24 14 20.2 4 24Z"/></svg>
+          </span>
+        </button>
+        <a id="miniCredit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" aria-label="Map copyright and OpenStreetMap contributors">© OSM</a>
+      </div>
+      <div id="caption">
+        <div id="street" class="title"></div>
+        <div id="placeRow"><span id="locality"></span><span id="heading" aria-label="Heading"></span></div>
+      </div>
+    </section>
+    <button class="pill" id="start">
+      <svg viewBox="0 0 24 24"><path d="M6 10V7a6 6 0 0 1 12 0v10a6 6 0 0 1-12 0v-7ZM12 5v4"/></svg>
+      <span>Click to walk</span>
+    </button>
+    <div id="pace" class="pill" hidden>
+      <button id="down" aria-label="Descend" title="Descend (Q)"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>
+      <button id="walkSpeed" title="Return to walking (0)" aria-label="Return to walking">
+        <svg viewBox="0 0 24 24"><path d="m5 6 6 6-6 6m8-12 6 6-6 6"/></svg>
+        <span id="paceLabel"></span>
+      </button>
+      <button id="up" aria-label="Climb" title="Climb (E)"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
+    </div>
+    <div id="tools" class="pill">
+      <button id="find" aria-label="Explore Auckland" title="Explore Auckland (G)">
+        <svg viewBox="0 0 24 24"><path d="M2.8 5.7 9 3l6 2.6L21.2 3v15.3L15 21l-6-2.6L2.8 21ZM9 3v15.4M15 5.6V21"/></svg>
+        <span>Explore map</span>
+      </button>
+      <button id="boost" aria-pressed="false" aria-label="Move faster (R)" title="Move faster (R)">
+        <svg viewBox="0 0 24 24"><path d="M3.5 18a10 10 0 1 1 17 0h-17Z M12 6v2 M6.4 9.2l1.2 1.2 M12 14l5-5"/><circle cx="12" cy="14" r="1.2"/></svg>
+      </button>
+      <button id="climateButton" aria-label="Time and weather" aria-haspopup="dialog" title="Time and weather (T)">
+        <svg viewBox="0 0 24 24"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m-14.14 0 1.42-1.42m11.3-11.3 1.42-1.42"/><circle cx="12" cy="12" r="4.8"/></svg>
+        <span id="clockBadge" hidden></span>
+      </button>
+      <button id="sound" aria-label="Turn on sound" title="Sound (M)">
+        <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="volume" d="m16 10 5 5m0-5-5 5"/></svg>
+      </button>
+      <button id="help" aria-label="Viewpoints and controls" title="Viewpoints and controls (H)">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 4.2 2.1c-1.3.9-1.7 1.2-1.7 2.4M12 17v-.3"/></svg>
+      </button>
+      <button id="full" aria-label="Toggle fullscreen" title="Fullscreen (F)">
+        <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
+      </button>
+    </div>
+  </div>
+  <div id="joystick" hidden><div></div></div>
+  <div id="notice" role="status" hidden></div>
+  <dialog id="climatePanel" aria-label="Time and weather">
+    <div class="climateTop">
+      <p class="eyebrow">Auckland <span id="clockZone">NZDT</span></p>
+      <button id="climateClose" aria-label="Close time and weather" title="Close (T)"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+    </div>
+    <div class="dateLine">
+      <output id="localTime" for="sunTime" aria-live="off">13:28</output>
+      <div class="localDate">
+        <button id="aucklandNow">Use current time</button>
+        <input id="sunDate" type="date" aria-label="Auckland date" min="1970-01-01" max="2100-12-31">
+      </div>
+    </div>
+    <input type="range" id="sunTime" min="0" max="1439" step="1" aria-label="Auckland time of day">
+    <div id="solarEvents">
+      <button id="sunrise" title="Go to sunrise"><svg viewBox="0 0 24 24"><path d="M2 18h20M6 18a6 6 0 0 1 12 0M12 9V2M9 5l3-3 3 3M3 10l1.8 1.8M21 10l-1.8 1.8M6 21h12"/></svg><span></span></button>
+      <button id="midday">Noon</button>
+      <button id="sunset" title="Go to sunset"><svg viewBox="0 0 24 24"><path d="M2 18h20M6 18a6 6 0 0 1 12 0M12 2v7M9 6l3 3 3-3M3 10l1.8 1.8M21 10l-1.8 1.8M6 21h12"/></svg><span></span></button>
+      <button id="midnight">Night</button>
+    </div>
+    <div id="timeSpeeds" role="group" aria-label="Clock speed">
+      <button data-clock="0" aria-label="Pause the clock" title="Pause the clock"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button>
+      <button data-clock="1" title="Real time">1×</button>
+      <button data-clock="60" title="One minute per second">60×</button>
+      <button data-clock="600" title="Ten minutes per second">600×</button>
+      <button data-clock="1800" title="Half an hour per second">1800×</button>
+    </div>
+    <div class="weatherHead">
+      <span>Weather</span>
+      <button id="liveConditions" title="Load current modelled conditions in central Auckland from Open-Meteo" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><path d="M5 8a8 8 0 0 1 14-1l1 2m0-5v5h-5M19 16a8 8 0 0 1-14 1l-1-2m0 5v-5h5"/></svg>
+        <span>Live Auckland</span>
+      </button>
+    </div>
+    <div id="conditions" role="group" aria-label="Weather conditions"></div>
+    <div id="climateReport" hidden>
+      <span id="reportText" role="status"></span>
+      <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>
+    </div>
+    <details id="weatherDetails">
+      <summary>
+        <span id="windReadout"></span><span id="tune">Adjust</span>
+      </summary>
+      <div id="lightSettings">
+        <label>Cloud<input type="range" id="coverage" min="0" max="100"><output for="coverage"></output></label>
+        <label>Rain<input type="range" id="fall" min="0" max="100"><output for="fall"></output></label>
+        <label>Wind<input type="range" id="flow" min="0" max="120"><output for="flow"></output></label>
+        <label>From<input type="range" id="windFrom" min="0" max="359"><output for="windFrom"></output></label>
+      </div>
+    </details>
+    <button id="calibrated">
+      <svg viewBox="0 0 24 24"><path d="M4 9a8 8 0 1 1 .5 7M4 3.5V9h5.5"/></svg>Restore summer daylight
+    </button>
+  </dialog>
+  <dialog id="atlas" aria-labelledby="atlasTitle">
+    <section class="atlasPanel">
+      <div class="atlasHead"><p class="eyebrow">Tāmaki Makaurau</p>
+        <h1 id="atlasTitle" tabindex="-1">Explore Auckland</h1>
+      </div>
+      <label class="lookup" for="address"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg><input type="search" id="address" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Street, suburb, address or coordinates" aria-label="Find a place in Auckland"></label>
+      <p id="resultTitle" class="eyebrow">Places to start</p>
+      <div id="results"></div>
+      <div id="atlasStatus" role="status"></div>
+    </section>
+    <section class="mapPane">
+      <canvas id="aucklandMap" aria-label="Auckland street map. Select a point and choose Walk here."></canvas>
+      <button id="coordinates" title="Copy coordinates" aria-label="Copy latitude and longitude"><span></span><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 5V4a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h.5"/></svg></button>
+      <div id="zoomMap"><button id="closer" aria-label="Zoom in">+</button><button id="farther" aria-label="Zoom out">−</button><button id="extent" aria-label="Show Auckland overview" title="Auckland overview"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button><button id="locate" aria-label="Centre on current location"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button></div>
+      <button id="walkHere" hidden><span><small id="mapChoice"></small><span id="mapAction">Walk here</span></span> <svg viewBox="0 0 24 24"><path d="M3 12h17m-6-7 7 7-7 7"/></svg></button>
+      <small id="providers">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · LINZ · Stats NZ · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">Vector Limited, CC BY 4.0</a></small>
+    </section>
+    <form method="dialog"><button id="shutMap" aria-label="Close map"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button></form>
+  </dialog>
+  <dialog id="guide" aria-labelledby="guideTitle">
+    <form method="dialog"><button id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button></form>
+    <p class="eyebrow">Auckland &nbsp; / &nbsp; Tāmaki Makaurau</p>
+    <h1 id="guideTitle">Walk Auckland</h1>
+    <button id="guideMap"><svg viewBox="0 0 24 24"><path d="M2.8 5.7 9 3l6 2.6L21.2 3v15.3L15 21l-6-2.6L2.8 21ZM9 3v15.4M15 5.6V21"/></svg>
+      <span>Find a street, suburb or landmark</span><kbd>G</kbd>
+    </button>
+    <p class="eyebrow" id="nearby">Around Auckland</p>
+    <nav aria-label="Viewpoints">
+      <button data-place="0"><kbd>1</kbd><span>Picton Street</span></button>
+      <button data-place="1"><kbd>2</kbd><span>Alma Street</span></button>
+      <button data-place="2"><kbd>3</kbd><span>Dominion Road</span></button>
+      <button data-place="3"><kbd>4</kbd><span>New Lynn Station</span></button>
+      <button data-place="4"><kbd>5</kbd><span>Church Street</span></button>
+      <button data-place="5"><kbd>6</kbd><span>Harbour Bridge</span></button>
+      <button data-place="6"><kbd>7</kbd><span>Queens Wharf</span></button>
+      <button data-place="7"><kbd>8</kbd><span>Selwyn Road</span></button>
+      <button data-place="8"><kbd>9</kbd><span>Auckland Airport</span></button>
+    </nav>
+    <p class="desktop">
+      Press <b>G</b> to open the Auckland map. Click the minimap for a closer street view. Press <b>N</b> to toggle the minimap. Walk with <b>W A S D</b> and look with the mouse or arrow keys. Hold <b>Shift</b> for a boost or press <b>R</b> to keep moving fast. Change speed with the wheel or <b>+</b> and <b>−</b>. Press <b>V</b> to fly, <b>E</b> to climb and <b>Q</b> to descend. Press <b>0</b> to walk again. Hold <b>C</b> to zoom. Press <b>Esc</b> to release the mouse, <b>H</b> for this guide or <b>I</b> for a clear view.
+    </p>
+    <p class="desktop">Press <b>4</b> for New Lynn Station. On the platform, press <b>B</b> to jump to the next train. Press <b>B</b> to board when the doors open, then again to get off or request the next stop.</p>
+    <p class="touch">Tap the minimap to open the local street map. Drag on the left to walk. Swipe on the right to look around. Tap the speedometer for fast travel and the speed display to return to walking. Tap with two fingers to show or hide the controls.</p>
+    <p class="touch">Choose <b>New Lynn Station</b>. Tap the train prompt to jump to the next train. Tap <b>Board</b> when the doors open, then tap <b>Get off</b> to leave or request the next stop.</p>
+    <button id="guideClimate"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M12 7v5l3 2"/></svg><span>Time and weather</span><kbd>T</kbd></button>
+    <label>Travel speed <select id="speed"><option value="0">Walk</option><option value="1">Run</option><option value="2">36 km/h</option><option value="3">90 km/h</option><option value="4">180 km/h</option><option value="5">360 km/h</option></select></label>
+    <label id="flightMode">Fly above the city <input type="checkbox" id="fly"></label>
+    <label>Detail <select id="quality"><option value="0">Light</option><option value="1">High</option><option value="2">Ultra</option></select></label>
+    <label id="roadActivity" hidden>Traffic <select id="traffic"><option value="on">Moving</option><option value="still">Paused</option><option value="0">Off</option></select></label>
+    <label id="brightness" hidden>HDR display <input type="checkbox" id="displayHDR"></label>
+    <div id="save"><span>Save view</span>
+      <button id="jpeg" title="Save an HDR JPEG with a standard preview (J)">JPEG</button>
+      <button id="exr" title="Save a scene-linear OpenEXR (P)">OpenEXR</button>
+    </div>
+    <details><summary>About this walk</summary>
+      <p>Explore Auckland on foot. Open the map to choose a starting point, then walk between suburbs. The streets, landforms and buildings follow public surveys and mapping. Façades, gardens and traffic are reconstructed. Press T to move between sunrise, daylight, dusk and night. The optional Live Auckland setting uses current model estimates for central Auckland from <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>. The same survey, lighting and detail system follows you across the region.</p>
+      <p>Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>. Survey and imagery © Auckland Council and Regional Software Holdings Limited, via LINZ and OpenTopography. Contains data from LINZ, Auckland Transport and Stats NZ, CC BY 4.0. Street distribution alignments adapted from <a href="https://www.arcgis.com/home/item.html?id=45a165ecd0aa432484bedf1e9de9cf9d" target="_blank" rel="noreferrer">Vector Limited</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>. Birdsong © Crown, Department of Conservation (NZ). Materials by Poly Haven. Vehicles adapted from Comrade1280, CC BY 4.0. <a href="./credits.txt" target="_blank" rel="noreferrer">Full credits</a></p>
+    </details>
+  </dialog>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

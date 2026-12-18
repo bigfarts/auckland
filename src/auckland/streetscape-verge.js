@@ -1,0 +1,56 @@
+// Shared geometry for road-tagged and separately surveyed footpaths.
+export const sidePath=r=>(r.k===12||r.k===11||r.k===13)&&!(r.flags&6)
+export const vehicleAccess=r=>(r.k===21||r.k===9&&(!r.name||r.flags&8))&&!(r.flags&6)
+export const usableRoad=r=>r.k>=3&&r.k<=8&&!(r.flags&6)
+
+// Do not infer a circular footpath on the central island. Clockwise
+// circulating traffic has its outer footway on the left. Explicit paths
+// through larger islands are still drawn from the pedestrian layer.
+export const footwaySides=flags=>flags>>8&(flags&64?(flags&8192?2:1):3)
+
+// Some roads have both a separately surveyed path and a tagged footway
+// on the road itself. Follow the same offset chords used in paving.stroke
+// so neither the return at a bend nor an overlapping path gets fenced.
+const verges=new WeakMap()
+export function vergeLanes(road){
+  const saved=verges.get(road)
+  if(saved)return saved
+  const side=footwaySides(road.flags)
+  const lines=[]
+  if(side&&usableRoad(road)){
+    const p=road.r[7],i=road.vertex
+    const offset=road.half+(road.k<5?1.27:2.23)
+    const delta=j=>{
+      const a=Math.max(0,j-2),c=Math.min(p.length-2,j+2)
+      const dx=p[c]-p[a],dz=p[c+1]-p[a+1]
+      const d=offset/Math.max(.001,Math.hypot(dx,dz))
+      return [dz*d,-dx*d]
+    }
+    const [ax,az]=delta(i-2),[bx,bz]=delta(i)
+    for(const sign of [1,-1])if(side&(sign>0?1:2)){
+      lines.push({ax:road.ax+sign*ax,az:road.az+sign*az,
+        bx:road.bx+sign*bx,bz:road.bz+sign*bz,half:.845})
+    }
+  }
+  verges.set(road,lines)
+  return lines
+}
+
+export function vergeDepth(region,x,z,road,sign){
+  // x,z lie on the road edge. Use the actual, parallel footway where
+  // available, otherwise derive the footpath centre from the side flags.
+  const nx=sign*road.tz,nz=-sign*road.tx
+  const tagged=footwaySides(road.flags)&(sign<0?2:1)?(road.k<5?1.27:2.23):0
+  // Broad plane-tree berms often separate the kerb from the walking
+  // surface by over six metres. A distant return of a private path
+  // or the approach to a corner is not a public street frontage.
+  const p=region.roadAt(x+nx*2,z+nz*2,tagged?3:6.71,
+    r=>sidePath(r)&&Math.abs(r.tx*road.tx+r.tz*road.tz)>.79,true)
+  if(p){
+    const d=(p.x-x)*nx+(p.z-z)*nz
+    const wide=!tagged&&p.road.k!==13&&!(p.road.flags&8)&&d<8.57&&
+      Math.abs((p.x-x)*road.tx+(p.z-z)*road.tz)<1.485
+    if(d>.38&&(d<4.9||wide))return Math.max(tagged,d+Math.max(0,p.road.half-.845))
+  }
+  return tagged
+}

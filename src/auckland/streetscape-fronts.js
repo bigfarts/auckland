@@ -1,0 +1,948 @@
+// Frontage details are local reconstructions. Building outlines set the
+// scale and period, roads and paths set the edge and gate openings. Never
+// fence over a mapped drive, footpath, entrance or an adjoining street.
+import {shade,withSeed} from '../mesh.js'
+import {bin,cap,point,frontGate} from '../joinery.js'
+import {clamp,mix,noise,hash} from './world.js'
+import {accessPaths,frontagePlan,vehicleAccess,usableRoad,vergeLanes} from './streetscape-access.js'
+import {unsuitable,survey} from './streetscape-survey.js'
+import {motorwayWall} from './streetscape-motorway-edge.js'
+import {nearCut} from './streetscape-retaining.js'
+import {trackNear} from './streetscape-track-grade.js'
+import {sealDistance} from './road-footprint.js'
+import {groundAt} from './streetscape-height.js'
+import {clinicX,clinicWalls} from './streetscape-eden.js'
+import {localEdge,freeIntervals,lotLines} from './streetscape-lot-lines.js'
+import {inPlaza} from './streetscape-plaza-layout.js'
+import {gardenWall,wallTone} from './streetscape-masonry.js'
+import {gardenPath} from './streetscape-garden.js'
+import {stationEdge} from './station-index.js'
+
+const chalk=0xf3f1e8,iron=0x303735,lead=0x505756
+const whites=[chalk,0xe9e6da,0xe3e6df,0xd8d6c9,0xece5d9]
+const timber=[0x927761,0x877666,0xb0a18b,0x705446,0x71655a]
+const dark=[0x354336,0x334142,0x2e3235,0x465451,0x63514c]
+const rock=[0x71695e,0x635f56,0x807a70,0x555655,0x716f64]
+// Some fallback footprints use a negative OSM identifier.
+const from=(a,k)=>a[(k>>>0)%a.length]
+
+function geology(e){
+  const slope=(e.ground(0,-1.55)-e.ground(0,.77))/2.32
+  const rise=Math.max(0,slope)
+  return {slope,base:clamp(rise*1.57,.0,.557),steep:slope>.106}
+}
+function palette(b,e,f){
+  const key=hash(e.x,e.z,f.m.id)
+  const roll=noise(f.m.x,f.m.z,934)
+  const {steep,base}=geology(e)
+  const legacy=f.f.period==='villa'||f.f.period==='bungalow'
+  const modern=f.f.period==='modern'||f.f.period==='terrace'
+  if(f.observed){
+    const {kind,rise:h}=f.observed
+    return {kind,h,col:kind==='basalt'?0x645f54:0xe7e6de,key,legacy:true,steep,base}
+  }
+  const stone=/Eden|Epsom|Sandringham|Onehunga|Kingsland|Albert|Maungakiekie|Three Kings/i.test(f.f.suburb)
+  const open=noise(e.x,e.z,237)<(legacy?.14:modern?.324:.269)
+  const kind=steep&&stone&&roll<.531?'basalt':open&&steep?'wall':open?'open':
+    legacy?(roll<.47?'picket':roll<.644?'wall':roll<.773?'brick':roll<.91?'basalt':'timber'):
+    modern?(roll<.412?'slat':roll<.58?'wall':roll<.711?'block':roll<.845?'steel':'timber'):
+    roll<.253?'timber':roll<.376?'picket':roll<.53?'wall':roll<.703?'slat':
+      roll<.834?'brick':stone||roll<.923?'basalt':'block'
+  const value=noise(e.x,e.z,88)
+  const wall=kind==='brick'||kind==='block'||kind==='basalt'||kind==='wall'
+  const rail=wall&&noise(e.x,e.z,47)<(legacy?.519:kind==='wall'?.173:.335)?
+    .388+noise(e.x,e.z,111)*.211:0
+  const h=kind==='picket'?.842+value*.346:wall?
+    clamp(.483+.423*value+base+rail,.572,1.298+rail*.546):
+    kind==='steel'?.964+value*.322:1.053+.523*value
+  const col=kind==='picket'||kind==='wall'?from(whites,key):kind==='basalt'?from(rock,key):
+    kind==='brick'||kind==='block'?wallTone(key,kind):
+    kind==='steel'||modern&&value<.603?from(dark,key):from(timber,key)
+  return {kind,h,col,key,legacy,steep,base,rail}
+}
+
+// Seed irregular stone centres in the plane of the wall. A clipped
+// Voronoi cell gives each piece of scoria its own perimeter and naturally
+// matching neighbours. Bevel only the broken outer edges, keeping broad
+// flat faces on the stone and leaving a narrow joint down to the mortar.
+function basalt(b,a,c,bottom,top,k){
+  const high=top-bottom,span=c-a
+  const rows=Math.max(2,Math.round(high/.209)),cols=Math.max(1,Math.round(span/.311))
+  const cells=[]
+  for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){
+    const seed=hash(k+i,j,91)
+    const x=a+span*(j+.14+.72*noise(seed,11))/cols
+    const y=bottom+high*(i+.09+.82*noise(seed,31))/rows
+    cells.push({x,y,seed})
+  }
+  for(const p of cells){
+    let outline=[[a,bottom],[c,bottom],[c,top],[a,top]]
+    for(const q of cells){
+      if(q===p)continue
+      const dx=q.x-p.x,dy=q.y-p.y
+      if(Math.abs(dx)>.84||Math.abs(dy)>.62)continue
+      const weight=dy*1.72,limit=(dx*dx+dy*weight)*.5
+      const clip=([x,y])=>(x-p.x)*dx+(y-p.y)*weight-limit
+      let cut=false
+      for(const v of outline)if(clip(v)>0){cut=true;break}
+      if(!cut)continue
+      const result=[]
+      let prev=outline.at(-1),old=clip(prev)
+      for(const v of outline){
+        const f=clip(v)
+        if((f>0)!==(old>0)){
+          const t=old/(old-f)
+          result.push([mix(prev[0],v[0],t),mix(prev[1],v[1],t)])
+        }
+        if(f<=0)result.push(v)
+        prev=v;old=f
+      }
+      outline=result
+    }
+    const {seed,x,y}=p
+    const depth=.126+.023*noise(seed,53)
+    const dx=.073*(noise(seed,16)-.5),dy=.093*(noise(seed,17)-.5)
+    const col=shade(from(rock,seed),1.05+.295*noise(seed,182))
+    const uv=(a,c)=>[a*.987+(seed&63)*.093,c*.994+(seed>>6&127)*.112]
+    const outer=[],inner=[]
+    for(const [i,[u,v]] of outline.entries()){
+      const slope=dx*(u-x)+dy*(v-y)
+      const taper=.111+.082*noise(seed,i,46)
+      outer.push([mix(u,x,.044),mix(v,y,.044),.1139])
+      inner.push([mix(u,x,taper),mix(v,y,taper),depth+slope])
+    }
+    const face=(u,v,w,t)=>b.face('aggregate',col,u,v,w,t,
+      [...uv(...u),...uv(...v),...uv(...w),...(t?uv(...t):[])])
+    for(let i=0;i<outer.length;i++){
+      const j=(i+1)%outer.length
+      face(outer[i],outer[j],inner[j],inner[i])
+      if(i>0&&j)face(inner[0],inner[i],inner[j])
+    }
+  }
+}
+
+function slats(b,a,c,m,s,grade,kind,col,h){
+  const y=grade(a),v=grade(c),span=c-a
+  const post=kind==='picket'?.123:kind==='steel'?.069:.106
+  const bar=(low,w,d,p,color)=>{
+    if(b.level||kind!=='slat'&&kind!=='timber')return b.beam(a,y+low,c,v+low,p,w,d,color)
+    sawnTie(b,m,(y+v)*.5+low,p,w,Math.hypot(c-a,v-y),d,
+      Math.atan2(v-y,c-a)-Math.PI*.5,color,s.key+Math.round(low*841),false,kind==='slat')
+  }
+  if(kind==='slat'){
+    const n=b.level?5:Math.ceil(h/.117)
+    for(let i=0;i<n;i++){
+      const step=(h-.077)/n
+      bar(.056+(i+.5)*step,step-(b.level?.023:.014),.042,.017,shade(col,.84+.244*noise(m,i,s.key)))
+    }
+    return
+  }
+  if(kind==='wire'){
+    for(let j=0;j<4;j++)bar(h*(.233+.246*j),.016,.012,0,lead)
+    return
+  }
+  const picket=kind==='picket',rail=kind==='steel'
+  for(const d of rail?[.122,h-.032]:[.207,h-.189])bar(d,rail?.053:.074,.047,-.036,shade(col,.796))
+  const count=Math.max(1,Math.round(span/(picket?.134:rail?.139:.151)))
+  const width=span/count
+  for(let i=0;i<count;i++){
+    const t=(i+.5)/count,u=a+t*span,low=mix(y,v,t)
+    const dip=picket?.078*Math.sin(Math.PI*t):0
+    const tall=h-dip-(rail?.102:.018)
+    const colour=shade(col,.867+.194*noise(m,i,s.key))
+    const w=rail?.022:picket?width*.669:width-.009
+    const left=u-w/2,right=u+w/2
+    if(rail||b.level){
+      const lower=low+(rail?.106:.012),upper=lower+tall
+      b.face('far',colour,[left,lower,0],[right,lower,0],[right,upper,0],[left,upper,0],null,[.68,.68,1,1])
+      if(rail&&!b.level)b.box(u,lower+tall*.5,0,w*.933,tall,.026,colour,'metal')
+      continue
+    }
+    if(!picket&&w>.072){
+      const z=.005+.0014*(noise(m,i,666)-.5)
+      const bottom=low+.012,top=bottom+tall
+      const start=1+Math.abs(s.key+i*61)%239
+      const ground=1152+4*Math.round(tall*20)+.25,upper=ground+tall
+      b.face('paling',colour,[left,bottom,z+.018],[right,bottom,z+.018],[right,top,z+.018],[left,top,z+.018],
+        [start+.005,ground,start+.995,ground,start+.995,upper,start+.005,upper],[.651,.63,1,1])
+      b.face('paling',colour,[right,bottom,z-.018],[left,bottom,z-.018],[left,top,z-.018],[right,top,z-.018],
+        [-start-.995,ground,-start-.005,ground,-start-.005,upper,-start-.995,upper],[.651,.63,1,1])
+      const dark=shade(colour,.72)
+      for(const edge of [left,right]){
+        const d=edge===left?-.018:.018
+        b.face('paint',dark,[edge,bottom,z+d],[edge,bottom,z-d],[edge,top,z-d],[edge,top,z+d])
+      }
+      continue
+    }
+    b.box(u,low+tall*.5+.012,.005,w,tall,.036,colour,'paint',.634)
+    if(picket)point(b,u,low+tall+.012,.005,w,.036,colour)
+  }
+  if(!picket&&!rail)bar(h+.017,.043,post,.002,shade(col,1.038))
+}
+
+// The local x axis follows the fence. Local +z is the visible street side.
+// In the flight view a paling is a fraction of a pixel. Reuse the
+// actual boundary intervals, elevation, colour and gate cuts. At this
+// distance a sloped ribbon with a bright coping and dark foot reads as
+// one solid wall without repeating hundreds of posts and pickets.
+function distantFence(b,lo,hi,grade,kind,h,col){
+  const id=b.batches.has('far')?'far':'paint'
+  const solid=kind==='wall'||kind==='basalt'||kind==='brick'||kind==='block'
+  const spaced=kind==='wire'||kind==='rail'||kind==='steel'
+  const n=Math.max(1,Math.ceil((hi-lo)/4.93))
+  const width=solid?.131:spaced?.056:.084
+  const top=spaced?h*.939:h+.032
+  const low=spaced?Math.max(.04,h-(kind==='rail'?.284:.476)):-.187
+  const tint=kind==='picket'?.824:spaced?.703:1
+  const colour=tint===1?col:shade(col,tint)
+  let a=lo,y=grade(a)
+  for(let i=1;i<=n;i++){
+    const c=mix(lo,hi,i/n),v=grade(c)
+    b.face(id,colour,[a,y+low,0],[c,v+low,0],[c,v+top,0],[a,y+top,0],null,[.344,.344,.915,.915])
+    if(id==='paint')b.face(id,colour,[c,v+low,0],[a,y+low,0],[a,y+top,0],[c,v+top,0],null,[.344,.344,.915,.915])
+    b.face(id,col,[a,y+top,width],[c,v+top,width],[c,v+top,-width],[a,y+top,-width])
+    a=c;y=v
+  }
+}
+
+function fence(b,e,lo,hi,s,join=false){
+  const {kind,h,col}=s
+  if(kind==='open'||hi-lo<.357)return
+  if(b.level===2)return distantFence(b,lo,hi,e.ground,kind,h,col)
+  if(kind==='basalt'||kind==='wall'||kind==='brick'||kind==='block')
+    return gardenWall(b,e,lo,hi,s,join,basalt)
+  const size=kind==='picket'?.122:kind==='steel'?.069:.112
+  const grade=e.ground
+  const n=Math.max(1,Math.ceil((hi-lo)/2.147))
+  const timberPost=kind==='slat'||kind==='timber'
+  for(let i=0;i<n;i++){
+    const a=mix(lo,hi,i/n),c=mix(lo,hi,(i+1)/n),m=(a+c)*.5
+    slats(b,a,c,m,s,grade,kind,col,h)
+  }
+  for(let i=0;i<=n;i++){
+    if(join&&i===0)continue
+    const x=mix(lo,hi,i/n),y=grade(x),top=y+h+.064
+    const colour=timberPost?shade(col,.81):col
+    if(timberPost&&!b.level)
+      sawnTie(b,x,(y-.142+top)*.5,-.022,size,top-y+.142,size,0,colour,s.key+i*137,true)
+    else b.box(x,(y-.142+top)*.5,timberPost?-.022:0,size,top-y+.142,size,colour,'paint',.59)
+    if(!b.level&&kind==='picket')cap(b,x,top,size,colour)
+    else b.box(x,top+.022,0,size+.021,.042,size+.018,colour)
+  }
+  b.hit((lo+hi)*.5,0,hi-lo,Math.max(size,.119))
+}
+
+// NZ Post Postal Users’ Guide, Oct 2026, p22. Street-facing slots
+// 0.90–1.20 m high and at least 250 × 30 mm. A numbered face and a
+// rear retrieval door let delivery and collection use opposite sides.
+function letterbox(b,t,y,q,style){
+  const id=String(q.f.number||'')
+  const key=style.key
+  const metal=from(dark,key)
+  const cottage=style.legacy&&key%3!==1
+  const masonry=style.kind==='wall'||style.kind==='basalt'||style.kind==='brick'||style.kind==='block'
+  const mounted=style.h>1.014&&style.kind!=='open'
+  const body=cottage?chalk:key%5===2?0x884b41:key%7===1?0x35564a:metal
+  const roof=key%4===3?0x794337:metal
+  const z=style.kind==='open'?0:style.rail?.226:masonry&&!mounted?.137:mounted?.096:.123
+  const width=.398,front=.178
+  const height=1.014+noise(q.m.x,q.m.z,422)*.086
+  b.at(t,y+height,z,0,()=>{
+    if(!mounted){
+      b.box(0,-.657,-.008,.102,1.136,.101,cottage?chalk:lead,'paint',.47)
+      if(style.kind==='open')b.hit(0,0,.128,.123)
+    }else if(style.rail){
+      // Hang the back of the box on the uprights. The full gable
+      // projection must stand clear of the upper rail and spearheads.
+      b.box(0,-.016,-.194,.376,.238,.056,shade(body,.724),'paint',.713)
+      for(const dx of [-.139,.139]){
+        b.box(dx,-.188,-.086,.021,.024,.244,iron,'metal')
+        b.box(dx,-.147,-.201,.023,.094,.027,iron,'metal')
+      }
+    }else{
+      // Backing plate stands just proud of the fence. Closed high
+      // walls take a flush box rather than an extra post in the path.
+      b.box(0,-.011,-.029,.421,.297,.267,shade(body,.73),'paint',.711)
+    }
+    b.box(0,-.162,0,.397,.033,.348,roof)
+    b.box(0,-.01,0,width,.28,front*2,body,'paint',.72)
+    if(cottage){
+      b.beam(-.232,.101,0,.242,0,.023,.409,roof)
+      b.beam(.232,.101,0,.242,0,.023,.409,roof)
+      b.face('paint',body,[-.199,.109,front+.001],[.199,.109,front+.001],[0,.237,front+.001])
+      b.face('paint',body,[.199,.109,-front-.001],[-.199,.109,-front-.001],[0,.237,-front-.001])
+      for(const side of [-1,1])b.beam(side*.206,.107,0,.232,.189,.013,.019,shade(body,.743))
+    }else{
+      b.box(0,.138,0,width+.039,.027,.396,shade(body,1.261))
+      b.box(0,.117,front+.009,.434,.023,.021,shade(roof,.86))
+    }
+    b.box(0,.059,front,.303,.043,.01,0x121519)
+    b.box(0,.085,front+.016,.331,.013,.044,roof)
+    b.box(0,-.139,front,.398,.013,.014,roof)
+    b.box(0,.041,front+.006,.298,.005,.011,shade(body,.51))
+    // Folded rear panel, lock barrel and two hinge knuckles.
+    b.box(0,-.021,-front-.001,.36,.222,.012,shade(body,.41))
+    b.box(0,-.021,-front-.008,.351,.211,.01,shade(body,1.052))
+    if(!mounted){
+      const chrome=0xa5a998
+      b.pipe([.126,-.01,-front],[.126,-.01,-front-.027],.016,chrome,'metal',.014,7)
+      for(const v of [.04,-.091])
+        b.pipe([-.177,v,-front-.008],[-.177,v+.047,-front-.008],.008,chrome,'metal',.008,5)
+    }
+    if(!cottage&&key%3===0&&!mounted){
+      // Open newspaper tube beneath the metal compartment.
+      b.pipe([-.093,-.235,-.172],[-.093,-.235,.176],.061,roof,'paint',.061,10,false)
+      b.pipe([-.093,-.235,.176],[-.093,-.235,.187],.063,body,'paint',.063,10,false)
+      b.pipe([-.093,-.235,.17],[-.093,-.235,.185],.056,0x111513,'paint',.056,10)
+      b.box(-.067,-.205,0,.09,.103,.056,roof)
+    }
+    for(const side of [-1,1])
+      b.pipe([side*.173,.059,front],[side*.173,.059,front+.005],.005,0x969895,'metal',.005,4)
+    if(id)b.label({type:'house',msg:id,extra:cottage},0,-.051,front+.009,clamp(.091+.048*id.length,.174,.261),.096,0xffffff,0,'traffic')
+  })
+}
+
+function extent(q,e,peers){
+  const {m}=q
+  if(q.observed)return [(q.observed.start-e.z)/e.tz,(q.observed.end-e.z)/e.tz]
+  let lo=-3.22,hi=3.22
+  const raw=m.r[1]
+  for(let i=0;i<raw.length;i+=2){
+    const x=m.s.x+raw[i]*.1,z=m.s.z+raw[i+1]*.1
+    const t=e.distance(x,z)
+    lo=Math.min(lo,t-1.096);hi=Math.max(hi,t+1.096)
+  }
+  lo=Math.max(lo,-11.64);hi=Math.min(hi,11.64)
+  if(q.lot){
+    const flip=e.tx*q.tx+e.tz*q.tz<0
+    const left=flip?-q.lot.right:q.lot.left,right=flip?-q.lot.left:q.lot.right
+    lo=Math.max(left+.042,-13.34)
+    hi=Math.min(right-.042,13.34)
+  }
+  for(const other of peers){
+    if(other===q||other.nx*q.nx+other.nz*q.nz<.864)continue
+    const x=other.x+other.nx*other.rim,z=other.z+other.nz*other.rim
+    if(Math.abs(e.normal(x,z))>2.171)continue
+    const t=e.distance(x,z)
+    if(Math.abs(t)<2.638){
+      if(other.depth<q.depth||other.depth===q.depth&&other.m.id<m.id)return
+      continue
+    }
+    if(t>0)hi=Math.min(hi,t*.5-.073)
+    else lo=Math.max(lo,t*.5+.073)
+  }
+  return [lo,hi]
+}
+
+// A narrow central median may be a valid midpoint for a long surveyed
+// barrier even though both ends cross motorway lanes. Test the entire
+// remaining span against the banked profiles, preserving the passages
+// at other levels. Step further on clear ground, slowly along a kerb.
+function trimTraffic(b,e,gaps,h,kerb,rail=false){
+  const w=b.region,fw=w.motorways
+  const traffic=fw?.near(e.x,e.z)?.length
+  if(!traffic&&!kerb&&!rail)return
+  for(const [a,c] of gaps.result()){
+    let t=a
+    for(;;){
+      const x=e.x+e.tx*t,z=e.z+e.tz*t
+      const distance=kerb?sealDistance(w,x,z,3.73):3.73
+      const hit=traffic&&fw.obscures(x,z,b.ground(x,z),h,.672)
+      const cross=rail&&trackNear(w,x,z,2.013,b.ground(x,z))
+      if(hit||cross||distance<.343)gaps.cut(t-.416,t+.416)
+      if(t>=c)break
+      t=Math.min(c,t+clamp(distance-.25,.215,(traffic||rail)?.44:3.45))
+    }
+  }
+}
+
+function rangeCuts(b,e,paths,all,gaps,footways=true){
+  for(const r of b.region.segments(e.x,e.z,15)){
+    if(r.flags&6)continue
+    if(footways&&r.flags&768&&usableRoad(r))
+      for(const p of vergeLanes(r))gaps.avoid(p,p.half+.173)
+    if(usableRoad(r)||vehicleAccess(r)||[10,11,12,13,14,17].includes(r.k))
+      gaps.avoid(r,r.half+(usableRoad(r)?.844:.194))
+  }
+  for(const p of paths)gaps.avoid(p,p.half+.187)
+  for(const p of all.points)if([3,4,15,16,22,23,24,29,45].includes(p.k)&&Math.abs(e.normal(p.x,p.z))<.56){
+    const t=e.distance(p.x,p.z)
+    gaps.cut(t-.464,t+.464)
+  }
+  for(const p of all.columns||[])if(Math.abs(e.normal(p.x,p.z))<.384){
+    const t=e.distance(p.x,p.z)
+    gaps.cut(t-.423,t+.423)
+  }
+  for(const p of all.stops||[]){
+    if(Math.abs(e.normal(p.x,p.z))<.516){
+      const t=e.distance(p.x,p.z)
+      gaps.cut(t-.433,t+.433)
+    }
+    if(p.shelter)gaps.avoid({
+      ax:p.centreX-p.tx*1.693,az:p.centreZ-p.tz*1.693,
+      bx:p.centreX+p.tx*1.693,bz:p.centreZ+p.tz*1.693
+    },p.compact?.766:1.053)
+  }
+  for(const p of all.signs||all.posts)if(Math.abs(e.normal(p.x,p.z))<.53){
+    const t=e.distance(p.x,p.z)
+    gaps.cut(t-.342,t+.342)
+  }
+}
+// For each chord of the surveyed frontage, keep the local positive Z
+// direction toward the street. This preserves the joins with oblique
+// side boundaries, including the short chords around a cul-de-sac.
+export function frontSections(b,q,axis,lo,hi){
+  const {x,z,tx,tz,nx,nz,lot,foot}=q
+  const side=axis.tx*tx+axis.tz*tz<0?-1:1
+  const station=(foot?.t||0)*side
+  if(!lot?.outline)return [{e:axis,lo,hi,t:station,gate:true}]
+  const row=lot.outline
+  const sections=[]
+  let best=null,cost=Infinity
+  for(let i=1;i<row.length;i++){
+    const [a,p]=side>0?row[i-1]:row[row.length-i]
+    const [c,v]=side>0?row[i]:row[row.length-i-1]
+    const left=side*a,right=side*c
+    let l=Math.max(left,lo),r=Math.min(right,hi)
+    const dz=v-p
+    if(Math.abs(dz)>.001){
+      const gate=t=>left+(right-left)*(t-p)/dz
+      const d=gate(q.path+.513),h=gate(q.depth-.319)
+      l=Math.max(l,Math.min(d,h))
+      r=Math.min(r,Math.max(d,h))
+    }else if(p<q.path+.513||p>q.depth-.319)continue
+    if(r-l<.336)continue
+    const at=t=>{
+      const d=p+dz*(t-left)/(right-left)
+      return [x+tx*t*side+nx*d,z+tz*t*side+nz*d]
+    }
+    const [ax,az]=at(l),[cx,cz]=at(r)
+    const dx=cx-ax,dy=cz-az,len=Math.hypot(dx,dy),half=len*.5
+    const e=localEdge(b,(ax+cx)*.5,(az+cz)*.5,dx/len,dy/len)
+    let t=(station-l)*len/(r-l)-half
+    if(foot&&!foot.joined){
+      const u=e.normal(foot.ax,foot.az),w=e.normal(foot.bx,foot.bz)
+      if(u*w<0&&Math.abs(w-u)>.03){
+        const f=-u/(w-u)
+        t=e.distance(mix(foot.ax,foot.bx,f),mix(foot.az,foot.bz,f))
+      }
+    }
+    const entry={e,lo:-half,hi:half,t,gate:false}
+    const error=Math.max(0,l-station,station-r)
+    if(error<cost){best=entry;cost=error}
+    sections.push(entry)
+  }
+  if(best)best.gate=true
+  return sections
+}
+
+function garden(b,q,peers,paths,all,out){
+  const {x,z,nx,nz,rim,depth,m}=q
+  if(m.id===4024200)return
+  const X=x+nx*rim,Z=z+nz*rim
+  const axis=localEdge(b,X,Z,-nz,nx)
+  if(!out)gardenPath(b,q)
+  const edge=extent(q,axis,peers)
+  if(!edge||unsuitable(b,X,Z,.17)||depth<rim+.515)return
+  const style=palette(b,axis,q)
+  if(out&&style.kind==='open')return
+  let prev
+  for(const section of frontSections(b,q,axis,...edge))
+    prev=gardenSection(b,q,paths,all,style,section,prev,out)
+}
+
+function hangGate(b,q,e,t,left,right,s){
+  const kind=s.kind==='picket'?1:s.kind==='timber'||s.kind==='slat'?2:3
+  const height=clamp(s.h,.805,kind===2?1.67:1.22)
+  const hinge=s.key%2?-1:1
+  const base=Math.max(e.ground(t-.61),e.ground(t+.61))
+  const y=base+.051
+  const pivot=.5775*hinge
+  // A separate steel jamb carries the hinge above lower masonry or
+  // beside a splayed driveway, where a latch would otherwise float.
+  for(const side of [-1,1]){
+    const x=t+side*.632
+    const post=side>0?right[0]:left[1]
+    const bottom=e.ground(x)-.122
+    const masonry=['wall','basalt','brick','block'].includes(s.kind)
+    const rail=(!masonry&&kind===3)||Math.abs(post-t)>(masonry?.814:.781)||
+      e.ground(post)+s.h<y+height-(masonry?.169:.073)
+    if(rail){
+      const top=y+height-.017
+      b.box(x,(bottom+top)*.5,-.006,.057,top-bottom,.069,iron,'metal',.67)
+      b.box(x,top+.003,-.006,.064,.011,.077,shade(iron,1.268),'metal')
+    }
+    if(side===hinge){
+      for(const offset of [kind===2?.135:.151,height-.116]){
+        const reach=Math.min(.256,Math.max(.083,Math.abs(post-t)-.545))
+        b.box(t+side*(.575+reach*.5),y+offset,.013,reach,.055,.026,0x424443,'metal')
+      }
+    }else{
+      const a=y+Math.min(height-.258,.938)
+      b.box(x,a,.024,.066,.092,.016,iron,'metal')
+      b.box(x,a-.023,.049,.059,.023,.048,iron,'metal')
+    }
+  }
+  let angle=0
+  if(q.entry&&q.entry.depth>q.rim+1.812&&noise(e.x,e.z,401)<.214){
+    // Gates swing into the lot. Leave one open only where the ground
+    // is level enough and the moving leaf clears a raised approach.
+    const tall=Math.max(e.ground(t+pivot,-.61),e.ground(t+pivot,-1.18),e.ground(t,-.876))
+    if(tall<base+.031&&Math.abs(e.ground(t,-1.44)-base)<.154)
+      angle=-hinge*(1.377+noise(q.m.x,q.m.z,704)*.152)
+  }
+  if(angle)b.at(t+pivot,0,0,angle,()=>frontGate(b,-pivot,()=>base,kind,height,s.col,hinge))
+  else frontGate(b,t,()=>base,kind,height,s.col,hinge)
+}
+
+function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out){
+  const {nx,nz,rim,depth,m}=q
+  const {x:X,z:Z}=e
+  if(q.lot&&(unsuitable(b,X,Z,.17)||sealDistance(b.region,X,Z,.68)<.33))return
+  const gaps=freeIntervals(e,lo,hi)
+  rangeCuts(b,e,out?paths.filter(p=>p.drive):paths,all,gaps)
+  for(const line of all.lines)if(line.k>=4&&line.k<=7)gaps.avoid(line,1.07)
+  trimTraffic(b,e,gaps,style.h,true)
+  if(!out&&q.foot&&!q.foot.joined)gaps.cut(t-.729,t+.729)
+  const pieces=gaps.result().filter(([a,c])=>{
+    const x=X+e.tx*(a+c)*.5,z=Z+e.tz*(a+c)*.5
+    return c-a>.548&&!b.region.blocked(x,z,.274)
+  })
+  if(!pieces.length)return
+  if(out){
+    for(const [a,c] of pieces){
+      const mid=(a+c)*.5
+      out.push({ax:X+e.tx*a,az:Z+e.tz*a,bx:X+e.tx*c,bz:Z+e.tz*c,
+        x:X+e.tx*mid,z:Z+e.tz*mid,length:c-a,height:style.h,kind:style.kind})
+    }
+    return
+  }
+  b.at(X,0,Z,e.yaw,()=>{
+    for(const [a,c] of pieces){
+      const shared=prev&&Math.hypot(X+e.tx*a-prev.x,Z+e.tz*a-prev.z)<.044
+      fence(b,e,a,c,style,shared)
+    }
+    if(!gate||b.level)return
+    const left=pieces.find(([a,c])=>Math.abs(c-t+.729)<.181)
+    const right=pieces.find(([a,c])=>Math.abs(a-t-.729)<.181)
+    if(q.foot&&!q.foot.joined&&(!q.entry||q.entry.depth>rim+.644)&&left&&right&&style.kind!=='open'&&noise(X,Z,581)<.686){
+      hangGate(b,q,e,t,left,right,style)
+    }
+    const positions=pieces.filter(([a,c])=>c-a>.845).map(([a,c])=>clamp(t,a+.375,c-.375))
+    positions.sort((a,c)=>Math.abs(a-t)-Math.abs(c-t))
+    if(positions.length&&m.id!==4023813){
+      const u=positions[0]
+      letterbox(b,u,e.ground(u),q,style)
+      if(noise(m.x,m.z,43)<.188&&depth>rim+3.635){
+        const side=Math.sign(u-t)||1,v=u+side*.656
+        if(pieces.some(([a,c])=>v>a+.369&&v<c-.369)&&!b.region.blocked(X+e.tx*v+nx*.829,Z+e.tz*v+nz*.829,.396))
+          withSeed(style.key,()=>bin(b,v,e.ground(v,-.829),-.829))
+      }
+    }
+  })
+  const end=pieces.at(-1)[1]
+  return {x:X+e.tx*end,z:Z+e.tz*end}
+}
+
+// A narrow staggered crossing often has an unqualified OSM fence.
+// On the central refuge it is a galvanized pedestrian rail. KartaView
+// 433123181 and 376646772 show the rounded hoops at Lincoln Road.
+function medianRail(b,line,x,z){
+  if(line.k!==4||line.spec||line.h>1.24||line.length>58.19)return false
+  const w=b.region
+  const one=r=>r.k>=2&&r.k<=6&&r.flags&1&&!(r.flags&6)
+  const lead=w.roadAt(x,z,3.417,one)
+  if(!lead)return false
+  const r=lead.road
+  const axis=t=>t.flags&8192?-1:1
+  const other=w.roadAt(x,z,5.599,t=>one(t)&&t.id!==r.id&&
+    (t.tx*r.tx+t.tz*r.tz)*axis(t)*axis(r)<-.603)
+  return !!other&&(Math.abs(lead.side)>r.half-2.48&&Math.abs(other.side)>other.road.half-2.48)
+}
+
+function pedestrianRail(b,e,half,all){
+  const world=b.region
+  const valid=(x,z)=>{
+    if(sealDistance(world,x,z,.314)<.19||world.blocked(x,z,.23))return false
+    if(world.motorways?.obscures(x,z,b.ground(x,z),1.08,.51))return false
+    if(world.roadAt(x,z,1.16,t=>!(t.flags&6)&&(t.k===11||t.k===17),true))return false
+    if(world.roadAt(x,z,.74,t=>!(t.flags&6)&&(t.k===12||t.k===13),true))return false
+    if((all.columns||[]).some(p=>(p.x-x)**2+(p.z-z)**2<.375**2))return false
+    return true
+  }
+  const n=Math.max(1,Math.ceil(half*2/2.156))
+  for(let i=0;i<n;i++){
+    const s=mix(-half,half,(i+.5)/n)
+    const x=e.x+e.tx*s,z=e.z+e.tz*s
+    let hit
+    for(let j=0;j<=16&&!hit;j++){
+      const d=(j%2?1:-1)*Math.ceil(j*.5)*.183
+      const u=x-e.tz*d,v=z+e.tx*d
+      if(!valid(u,v))continue
+      let m=half/n-.062
+      const clear=a=>valid(u+e.tx*a,v+e.tz*a)
+      while(m>.355&&!(clear(m)&&clear(-m)))m-=.148
+      if(m>=.355)hit={u,v,m}
+    }
+    if(!hit)continue
+    const {u,v,m}=hit
+    const a=groundAt(b,u-e.tx*m,v-e.tz*m)+.132,c=groundAt(b,u+e.tx*m,v+e.tz*m)+.132
+    const h=Math.max(a,c)+.978,col=0xadb3af
+    b.at(u,0,v,e.yaw,()=>{
+      if(b.level===2){
+        const mat=b.batches.has('far')?'far':'paint'
+        b.face(mat,col,[-m,h-.106,0],[m,h-.106,0],[m,h,0],[-m,h,0])
+        return
+      }
+      const radius=.156
+      const pipe=(p,q)=>b.pipe([...p,0],[...q,0],.036,col,'metal',.036,b.level?4:7,false)
+      for(const sign of [-1,1]){
+        const x=m*sign,y=sign>0?c:a
+        pipe([x,y-.091],[x,h-radius])
+        b.pipe([x,y-.026,0],[x,y+.033,0],.091,0x6f7471,'metal',.076,7)
+        const n=b.level?1:4
+        const p=i=>{
+          const f=i/n*Math.PI*.5
+          return [x-sign*radius*(1-Math.cos(f)),h-radius+radius*Math.sin(f)]
+        }
+        for(let j=1;j<=n;j++)pipe(p(j-1),p(j))
+      }
+      pipe([-m+radius,h],[m-radius,h])
+      b.hit(0,0,m*2+.075,.088)
+    })
+  }
+}
+
+// Fences mapped along the edge of a raised footway belong on that
+// deck. Its parapets are modelled by bridges.js at the correct level.
+// Test direction too, preserving the banks under a transverse bridge.
+function upperParapet(b,line,x,z){
+  const key=Math.floor(x/60)*32768+Math.floor(z/60)
+  const list=b.region.bridges?.cells?.get(key)
+  if(!list)return false
+  for(const {a,b:end,tx,tz,d,route} of list){
+    if(!(route.flags&2)||Math.abs(tx*line.tx+tz*line.tz)<.947)continue
+    const u=(x-a.x)*tx+(z-a.z)*tz,v=(x-a.x)*tz-(z-a.z)*tx
+    if(u<-.112||u>d+.112||Math.abs(v)>route.half+(route.k>9?1.68:.719))continue
+    if(mix(a.y,end.y,clamp(u/d,0,1))-b.ground(x,z)>.607)return true
+  }
+  return false
+}
+
+function mapped(b,all,paths){
+  for(const line of all.lines){
+    const {ax,az,tx,tz,length,k,spec,h}=line
+    if(k<4||k>10||k===7||k===9||k===6&&spec==='Bluestone Wall')continue
+    const n=Math.max(1,Math.ceil(length/10.57))
+    for(let i=0;i<n;i++){
+      const x=ax+tx*length*(i+.5)/n,z=az+tz*length*(i+.5)/n
+      if(!b.covers(x,z)||unsuitable(b,x,z,.034))continue
+      // The suspended Te Wānanga promenade owns these parapets.
+      if(k===4&&x>1430&&x<1508&&z> -1533&&z< -1497)continue
+      if((k===4||k===8||k===10)&&upperParapet(b,line,x,z))continue
+      const motorway=motorwayWall(b,line,x,z)
+      if(motorway==='omit')continue
+      if(k===4&&x>430&&x<736&&z> -300&&z<390){
+        // Both sides of the Lightpath and the K Road art panels are
+        // already modelled at deck height. Never repeat them at grade.
+        if(spec==='All Fresco: Overbridge Stories'||spec==='Kia Kaha Karangahape')continue
+        if(b.region.roadAt(x,z,3,r=>r.id===341356646))continue
+        if(nearCut(b.region,x,z,1.67)?.e.west)continue
+      }
+      if(k===6&&[-.4,0,.4].some(f=>nearCut(b.region,x+tx*length*f/n,z+tz*length*f/n,1.09)))continue
+      const e=localEdge(b,x,z,tx,tz),half=length/(2*n)
+      if(stationEdge(x,z))continue
+      if(medianRail(b,line,x,z)){
+        pedestrianRail(b,e,half,all)
+        continue
+      }
+      const gap=freeIntervals(e,-half,half)
+      rangeCuts(b,e,paths,all,gap,k===4||k===5)
+      if(k!==6)for(const wall of all.lines)if(wall.k===6){
+        const parallel=Math.abs(tx*wall.tx+tz*wall.tz)>.982
+        gap.avoid(wall,parallel?.146:.39)
+      }
+      for(const p of all.points)if(p.k===21&&Math.abs(e.normal(p.x,p.z))<.88){
+        const t=e.distance(p.x,p.z)
+        gap.cut(t-1.543,t+1.543)
+      }
+      const key=hash(ax,az,887)
+      const kind=k===8||k===10?'rail':k===4?
+        (/wire|chain|farm/i.test(spec)?'wire':/metal|rail/i.test(spec)?'steel':'timber'):
+        spec==='stone'||spec==='dry_stone'?'basalt':spec==='brick'?'brick':'wall'
+      const height=clamp(h||(k===6?.777:k===8?.69:k===10?1:k===4?1.278:1.121),.34,3.418)
+      trimTraffic(b,e,gap,height,k===4||k===5,true)
+      const col=kind==='basalt'?from(rock,key):kind==='timber'?from(timber,key):
+        kind==='wall'?0xc0b9a9:kind==='brick'?wallTone(key,kind):lead
+      b.at(x,0,z,e.yaw,()=>{
+        for(const [a,c] of gap.result()){
+          const l=e.ground(a),m=e.ground((a+c)*.5),r=e.ground(c)
+          if(Math.max(Math.abs(l-m),Math.abs(r-m))>.289*(c-a)+.23)continue
+          if(b.level===2){
+            if(c-a>.416)distantFence(b,a,c,e.ground,motorway==='concrete'?'wall':kind,
+              motorway==='concrete'?.958:k===6&&inPlaza(x,z,4)?.34:height,motorway==='concrete'?0xa19e96:col)
+          }else if(motorway==='concrete'){
+            const height=.958
+            b.beam(a,l+.374,c,r+.374,0,1.159,.29,0x979589,'pierFace')
+            b.beam(a,l+height,c,r+height,0,.089,.311,0xaca89c,'pierFace')
+            b.hit((a+c)*.5,0,c-a,.31)
+          }else if(k===6&&inPlaza(x,z,4)){
+            // Low cast returns at the vehicle entrance on Hamer St.
+            b.beam(a,l+.083,c,r+.083,0,.441,.228,0x98988f,'pierFace')
+            b.beam(a,l+.309,c,r+.309,0,.034,.24,0xb6b6ad,'pierFace')
+            b.hit((a+c)*.5,0,c-a,.228)
+          }else if(kind!=='rail')fence(b,e,a,c,{kind,h:height,col,key})
+          else{
+            const count=Math.max(1,Math.ceil((c-a)/2.03))
+            for(let j=0;j<=count;j++){
+              const u=mix(a,c,j/count)
+              b.box(u,e.ground(u)+height*.427,0,.105,height*1.23,.089,lead,'metal')
+            }
+            b.beam(a,e.ground(a)+height,c,e.ground(c)+height,0,k===8?.253:.057,.069,0x8c9393,'metal')
+          }
+        }
+      })
+    }
+  }
+}
+
+// Paired low scoria walls and the double-sided clinic sign at the
+// Dexter Avenue crossing. Measured features in KartaView 363639477.
+function clinic(b){
+  if(Math.abs(b.cx+205)>b.size*.5+22||Math.abs(b.cz-3135)>b.size*.5+28)return
+  const angle=Math.atan2(-1,-.276),scale=Math.hypot(1,.276)
+  for(const {start,end,lo,hi} of clinicWalls){
+    const z=(start+end)*.5,x=clinicX(z)
+    if(!b.covers(x,z))continue
+    const half=(end-start)*.5*scale
+    const style={kind:'basalt',col:0x6b685e,h:hi-lo+.088,key:hash(x,z,3818)}
+    b.at(x,0,z,angle,()=>{
+      fence(b,{ground:()=>lo+.131},-half,half,style)
+      if(b.level===2)return
+      for(const s of [-1,1]){
+        const edge=half*s
+        b.box(edge,hi+.184,0,.349,.118,.338,0x615d54,'aggregate')
+        b.box(edge,hi+.263,0,.377,.064,.382,0x85837c,'rock')
+      }
+    })
+  }
+  const x=-205.76,z=3134.9
+  if(b.level===2||!b.covers(x,z))return
+  b.at(x,55.145,z,-2.941,()=>{
+    const white=0xe6e6dd
+    for(const side of [-1,1])b.box(side*.424,.877,0,.077,2.494,.092,white,'paint',.62)
+    b.box(0,1.65,0,1.056,1.26,.103,white,'paint')
+    for(const side of [0,Math.PI])b.at(0,1.65,0,side,()=>{
+      b.label('Total Therapy',0,0,.056,1.031,1.237,0x314e5a,white,'clinic')
+    })
+    b.hit(0,0,1.046,.125)
+  })
+}
+
+const palingColours=[
+  0xa29179,0x908373,0xa49883,0x695346,0x978a74,
+  0x7a766b,0x88725c,0x6d695d,0xb19c83,0x706859,
+  0x54564d,0x736858,0x938577,0x8e795d,0x7a6850
+]
+// Same grain for the posts and transoms. Rotate the timber member so
+// local Y always follows the fibres, including on a sloping site.
+function sawnTie(b,x,y,z,w,h,d,angle,col,seed,post=false,painted=false){
+  b.at(x,y,z,0,()=>{
+    const a=w*.5,q=d*.5,u=h*.5
+    const low=(post?768:painted?776:772)+.11,top=low+h
+    const tint=post?[.559,.541,.918,.96]:[.89,.884,1,.983]
+    const face=(s,t,f,g,start,depth)=>{
+      const left=1.5+Math.abs(seed+start*767)%233-Math.min(.148,depth)/.298
+      const right=left+Math.min(.148,depth)/.149
+      b.face('paling',col,[s,-u,t],[f,-u,g],[f,u,g],[s,u,t],
+        [left,low,right,low,right,top,left,top],tint)
+    }
+    face(-a,q,a,q,0,w)
+    face(a,-q,-a,-q,1,w)
+    face(a,q,a,-q,2,d)
+    face(-a,-q,-a,q,3,d)
+    b.face('paint',col,[-a,u,q],[a,u,q],[a,u,-q],[-a,u,-q])
+    b.face('paint',col,[a,-u,q],[-a,-u,q],[-a,-u,-q],[a,-u,-q])
+  },0,angle)
+}
+function timberBay(b,l,r,y,v,h,t,col,seed,post,capped){
+  // Rough-sawn 150 mm palings on three arrises. The support side is
+  // visible through adjacent yards. Grain runs up every board.
+  const c=y+h,d=v+t
+  const face=(a,q,k,o,depth,tint,bottom=.47)=>{
+    const a0=[a[0],a[1],depth],a1=[q[0],q[1],depth],b0=[o[0],o[1],depth],b1=[k[0],k[1],depth]
+    if(depth>=0)b.face('paint',tint,a0,a1,b1,b0,null,[bottom,bottom,1,.944])
+    else b.face('paint',tint,a1,a0,b0,b1,null,[bottom,bottom,.944,1])
+  }
+  const frame=shade(col,.724)
+  const shadow=shade(col,.242)
+  const front=()=>[[l,y-.167],[r,v-.167],[r,d-.032],[l,c-.032]]
+  for(const sign of [-1,1])face(...front(),sign*.008,shadow)
+  const n=Math.max(2,Math.round((r-l)/.151))
+  for(let i=0;i<n;i++){
+    const left=(i+.017)/n,right=(i+.983)/n
+    const a=mix(l,r,left),u=mix(l,r,right)
+    const rise=capped?.003:(noise(seed,i,142)-.5)*.058
+    const colour=shade(col,.814+.321*noise(seed,i,354))
+    const z=.016+.007*noise(seed,i,883)
+    const bottom=mix(y,v,left)-.141,end=mix(y,v,right)-.141
+    const top=mix(c,d,left)+rise,high=mix(c,d,right)+rise
+    const start=2+Math.abs(seed+i*1051)%241
+    const h0=Math.round(mix(h,t,(left+right)*.5)*40)
+    const ground=(Math.min(h,t)>1.385?0:384)+h0*4+.25,low=ground-.141,upper=ground+h0/40+rise
+    const k=start+.005,j=start+.995
+    b.face('paling',colour,[a,bottom,z],[u,end,z],[u,high,z],[a,top,z],
+      [k,low,j,low,j,upper,k,upper],[.597,.604,1,.97])
+    b.face('paling',colour,[u,end,-z],[a,bottom,-z],[a,top,-z],[u,high,-z],
+      [-j,low,-k,low,-k,upper,-j,upper],[.604,.597,.97,1])
+    b.face('paint',colour,[a,top,z],[u,high,z],[u,high,-z],[a,top,-z])
+  }
+  const offsets=Math.min(h,t)>1.385?[.164,.518,.877]:[.217,.815]
+  const rail=(a,k,z,w,o,key)=>{
+    sawnTie(b,(l+r)*.5,(a+k)*.5,z,w,Math.hypot(r-l,k-a),o,
+      Math.atan2(k-a,r-l)-Math.PI*.5,frame,key)
+  }
+  for(const f of offsets)rail(y+h*f,v+t*f,-.047,.089,.055,seed+Math.round(f*458))
+  if(capped)rail(c+.019,d+.019,0,.039,.078,seed)
+  const pier=(u,a,q)=>{
+    const height=a+q+.039
+    sawnTie(b,u,(a+height-.139)*.5,-.092,.111,height-a+.139,.109,0,frame,seed+367,true)
+    b.box(u,height+.003,-.092,.115,.013,.113,col)
+  }
+  if(post)pier(l+.049,y,h)
+  pier(r-.049,v,t)
+}
+
+function lotFence(b,p,l,r){
+  const {x,z,tx,tz}=p
+  const hashKey=hash(p.ax,p.az,638)
+  const col=from(palingColours,hashKey)
+  const fullHeight=p.height||1.54+noise(p.ax,p.az,416)*.287
+  const ends=[l,r].map(t=>{
+    const a=x+t*tx,c=z+t*tz
+    const road=b.region.roadAt(a,c,13,usableRoad)
+    if(!road||Math.abs(road.road.tx*tx+road.road.tz*tz)>.845)return 12.5
+    return Math.max(0,road.d-road.road.half)
+  })
+  const station=t=>{
+    const x0=x+t*tx,z0=z+t*tz
+    const y=(!b.level?groundAt(b,x0,z0):b.ground(x0,z0))+.132
+    const road=Math.min(ends[0]+t-l,ends[1]+r-t)
+    const h=fullHeight-Math.max(0,fullHeight-1.153)*clamp((9.54-road)/3.54,0,1)
+    return {y,h}
+  }
+  const n=Math.max(1,Math.ceil((r-l)/(b.level===2?5.84:2.493)))
+  let a=l,start=station(a)
+  const id=b.batches.has('far')?'far':'paint'
+  let first=true
+  b.at(x,0,z,Math.atan2(-tz,tx),()=>{
+    for(let j=1;j<=n;j++){
+      const c=mix(l,r,j/n),end=station(c),{y,h}=start,{y:v,h:t}=end
+      const safe=Math.abs(y-v)<.67*(c-a)+.15
+      if(safe){
+        if(!b.level)timberBay(b,a,c,y,v,h,t,col,hashKey+j*1453,first,hashKey%5===0)
+        else{
+          const depth=b.level===1?.073:.081
+          const low=y-.207,lower=v-.207,high=y+h,upper=v+t
+          b.face(id,col,[a,low,0],[c,lower,0],[c,upper,0],[a,high,0],null,[.366,.366,1,.962])
+          if(id==='paint')b.face(id,col,[c,lower,0],[a,low,0],[a,high,0],[c,upper,0],null,[.366,.366,.962,1])
+          b.face(id,col,[a,high,depth],[c,upper,depth],[c,upper,-depth],[a,high,-depth])
+          if(b.level===1){
+            b.face(id,0x675948,[c,lower,-.017],[c-.118,lower,-.017],[c-.118,upper,-.017],[c,upper,-.017])
+            b.face(id,0x675948,[c-.118,lower,.017],[c,lower,.017],[c,upper,.017],[c-.118,upper,.017])
+          }
+        }
+        if(b.level<2)b.hit((a+c)*.5,-.046,c-a,.164)
+      }
+      first=!safe
+      a=c
+      start=end
+    }
+  })
+}
+
+export function* propertySpans(b,all,paths){
+  for(const p of lotLines(b.region,b.cx,b.cz,b.size*.5,1)){
+    const {x,z,length,tx,tz}=p
+    if(unsuitable(b,x,z,.156))continue
+    const e=localEdge(b,x,z,tx,tz)
+    const gaps=freeIntervals(e,-length*.5,length*.5)
+    if(length>21||b.level<2)rangeCuts(b,e,paths,all,gaps)
+    else for(const a of paths)gaps.avoid(a,a.half+.181)
+    for(const line of all.lines)if(line.k>=4&&line.k<=8)gaps.avoid(line,line.k===7?.994:.523)
+    trimTraffic(b,e,gaps,p.height||1.875,false)
+    for(const [l,r] of gaps.result()){
+      if(r-l<=.854)continue
+      const m=(l+r)*.5
+      const sx=x+tx*m,sz=z+tz*m
+      if(b.region.blocked(sx,sz,.272)||nearCut(b.region,sx,sz,.653))continue
+      yield {p,l,r}
+    }
+  }
+}
+
+const frontCache=new WeakMap()
+function frontPeers(b,pad=0){
+  const saved=frontCache.get(b)
+  if(saved&&saved.pad>=pad)return saved.peers
+  const peers=[]
+  for(const m of b.region.houses(b.cx,b.cz,b.size*.5+54+pad)){
+    if(m.r[6]!==1&&m.r[6]!==2)continue
+    const q=frontagePlan(b,m)
+    if(q&&(q.foot||q.drive)&&q.road.flags&128&&q.depth>q.rim+.5)peers.push(q)
+  }
+  frontCache.set(b,{peers,pad})
+  return peers
+}
+
+// Tie each chord to the centre of the actual public walking surface.
+// U and V fall back onto that surface. The returned gap excludes the
+// width of the path, leaving broad tree berms distinct from short strips
+// of paving where a city villa opens directly onto the pavement.
+export function frontageFootways(b,pad=0){
+  const peers=frontPeers(b,pad),result=[]
+  const r=b.size*.5+pad+15
+  for(const q of peers){
+    const {x,z,nx,nz,rim,path,road}=q
+    if(!path||q.observed||q.depth<rim+.514)continue
+    const X=x+nx*rim,Z=z+nz*rim
+    if(Math.abs(X-b.cx)>r||Math.abs(Z-b.cz)>r)continue
+    const edge=localEdge(b,X,Z,-nz,nx),limits=extent(q,edge,peers)
+    if(!limits)continue
+    for(const {e,lo,hi} of frontSections(b,q,edge,...limits)){
+      if(hi-lo<.548)continue
+      const ax=e.x+e.tx*lo,az=e.z+e.tz*lo
+      const bx=e.x+e.tx*hi,bz=e.z+e.tz*hi
+      const a=(ax-x)*nx+(az-z)*nz-path,d=(bx-x)*nx+(bz-z)*nz-path
+      result.push({ax,az,bx,bz,ux:ax-nx*a,uz:az-nz*a,vx:bx-nx*d,vz:bz-nz*d,
+        gapA:a-.845,gapB:d-.845,period:q.f.period,road})
+    }
+  }
+  return result
+}
+
+// A dry geometry pass for planting and clearance checks. Deliberately
+// retain the gate slot so no plant can grow through an opening gate.
+export function frontageFences(b,pad=0){
+  const peers=frontPeers(b,pad)
+  const out=[]
+  const r=b.size*.5+pad
+  let paths,all
+  for(const q of peers){
+    if(Math.abs(q.x+q.nx*q.rim-b.cx)>=r||Math.abs(q.z+q.nz*q.rim-b.cz)>=r)continue
+    all??=survey(b,pad+19)
+    paths??=accessPaths(b,pad+15)
+    garden(b,q,peers,paths,all,out)
+  }
+  return out
+}
+
+export function boundaries(b,all){
+  if(b.level===2&&!b.batches.has('far')&&!b.batches.has('paint'))return
+  clinic(b)
+  const paths=accessPaths(b,15)
+  const peers=frontPeers(b)
+  for(const q of peers)if(b.covers(q.x+q.nx*q.rim,q.z+q.nz*q.rim))garden(b,q,peers,paths,all)
+  mapped(b,all,paths)
+  for(const {p,l,r} of propertySpans(b,all,paths))lotFence(b,p,l,r)
+}

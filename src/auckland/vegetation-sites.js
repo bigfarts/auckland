@@ -1,0 +1,278 @@
+// Survey returns describe a canopy, sometimes directly above a footpath.
+// Find the nearest place its trunk can emerge without moving the canopy
+// with it. Use the same planned gate paths and pavement widths as the walk.
+import {candidates,trunkSize} from './vegetation-species.js'
+import {northcoteCanopy,northcoteTree} from './vegetation-northcote.js'
+import {headland,headlandTree,besideBoardwalk} from './vegetation-onewa.js'
+import {nonTreeReturn,deckTree,plazaCanopy,marketCanopy,asbCanopy,wharfCanopy} from './vegetation-quay.js'
+import {occupiesRail,upperLip,stationPalms} from './vegetation-rail.js'
+import {onHarbour} from './crossing.js'
+import {clearBridgeCrown} from './vegetation-harbour.js'
+import {lincolnNorth} from './vegetation-turning.js'
+import {nearCut} from './streetscape-retaining.js'
+import {groundStep,meshVertex,retainedHeight} from './streetscape-height.js'
+import {accessPaths,forecourts,forecourtBays} from './streetscape-access.js'
+import {clamp,nearSegment,within} from './world.js'
+
+export const sampleOffsets=[[1,0],[0,1],[-1,0],[0,-1],[1,1],[-1,1],[-1,-1],[1,-1]]
+
+const stemRadius=t=>clamp(.492*Math.max(t.rx,t.rz)*trunkSize(t),.087,1.194)
+const road=r=>r.k<=8&&!(r.flags&6)
+const foot=r=>r.k>=11&&r.k<=14&&!(r.flags&6)
+const raised=r=>r.k>=11&&r.k<=14&&r.flags&2
+const pass=(x,z,u)=>nearSegment(x,z,u.ax,u.az,u.bx,u.bz)
+
+export class PlantingSite{
+  constructor(b,pad=0){
+    this.block=b
+    this.world=b.region
+    this.stems=new Map()
+    this.paths=accessPaths(b,pad+9)
+    this.stalls=[...forecourtBays(b.region,b.cx,b.cz,b.size*.5+pad+9)]
+    this.pads=null
+    this.heights=new Map()
+    this.houses=[...b.region.houses(b.cx,b.cz,b.size*.5+11+pad,true)]
+  }
+  // Match the triangulation of the raised verge. Bilinear terrain alone
+  // can put a small plant in the air on the lip of a steep motorway cut.
+  elevation(x,z){
+    const step=this.step??=groundStep(this.block)
+    const wall=retainedHeight(this.block,x,z,step)
+    if(wall!==undefined)return wall
+    const a=Math.floor(x/step)*step,b=Math.floor(z/step)*step
+    const u=(x-a)/step,v=(z-b)/step
+    const point=(x,z)=>{
+      const key=x*262144+z
+      if(this.heights.has(key))return this.heights.get(key)
+      const h=meshVertex(this.block,x,z,step)
+      this.heights.set(key,h)
+      return h
+    }
+    const east=point(a+step,b),south=point(a,b+step)
+    return u+v<1?point(a,b)*(1-u-v)+east*u+south*v:
+      point(a+step,b+step)*(u+v-1)+south*(1-u)+east*(1-v)
+  }
+  // A footprint, soil well or fallen leaf must stay on one side of
+  // a retaining wall. Account for the corners and the litter fringe.
+  bedRadius(x,z,r,coverage=1,margin=.043){
+    r=upperLip(x,z,r,coverage,margin)
+    const cut=nearCut(this.world,x,z,coverage*r+margin)
+    return cut?Math.max(0,(cut.d-margin)/coverage):r
+  }
+  // Detect the sharp creases left by a steep cutting or by the end
+  // of a wall. Keep a planar slope while contracting across a crease.
+  probe(x,z,y,r,heights=this.rim??=new Float64Array(8),k=0){
+    let bend=0
+    for(let i=0;i<8;i++){
+      const [a,c]=sampleOffsets[i]
+      const h=this.elevation(x+a*r,z+c*r)-y
+      heights[k+i]=h
+      if(i>=4)bend=Math.max(bend,Math.abs(h-heights[k+i-4]-heights[k+(i-3)%4]))
+      else if(i>=2)bend=Math.max(bend,Math.abs(h+heights[k+i-2]))
+    }
+    return bend
+  }
+  paved(x,z){
+    const b=this.block
+    if(!this.pads)this.pads=Array.from(forecourts(this.world,b.cx,b.cz,b.size*.5),p=>
+      p.points?{path:p.points.flat()}:p)
+    for(const p of this.pads){
+      if(p.path){if(within(p.path,x,z))return true;continue}
+      const u=x-p.cx,v=z-p.cz,depth=u*p.nx+v*p.nz
+      if(depth>=0&&depth<p.depth&&Math.abs(u*p.nz-v*p.nx)<p.w*.5+.53)return true
+    }
+    return false
+  }
+  clearOfWalls(x,z,margin){
+    for(const m of this.houses){
+      if(m.a>x+margin||m.b>z+margin||m.c<x-margin||m.d<z-margin)continue
+      const {s,r}=m
+      if(r[6]===11||r[6]===13)continue
+      const p=r[1],u=(x-s.x)*10,v=(z-s.z)*10
+      if(within(p,u,v))return false
+      for(let i=0,j=p.length-2;i<p.length;j=i,i+=2)
+        if(nearSegment(u,v,p[i],p[i+1],p[j],p[j+1])<100*margin*margin)return false
+    }
+    return true
+  }
+  clearOfPaths(x,z,margin){
+    if(besideBoardwalk(x,z,margin*1.812))return false
+    if(Math.abs(x+10541)<11&&Math.abs(z+1191)<16&&within(lincolnNorth,x,z))return false
+    for(const p of this.stalls){
+      const dx=x-p.x,dz=z-p.z
+      if(Math.abs(dx*p.tx+dz*p.tz)<p.depth*.5+margin&&Math.abs(dx*p.tz-dz*p.tx)<p.width*.5+margin)return false
+    }
+    for(const p of this.paths)if(pass(x,z,p)<(margin+p.half)**2)return false
+    for(const r of this.world.segments(x,z)){
+      if(r.flags&6)continue
+      const half=r.k===11?Math.max(1.1,r.half):r.half
+      if(pass(x,z,r)<(margin+half)**2)return false
+      if(r.k<3||r.k>8)continue
+      const side=r.flags>>8&3
+      if(!side)continue
+      const u=(x-r.ax)*r.tx+(z-r.az)*r.tz
+      const along=Math.max(0,-u,u-r.len)
+      if(along>.845+margin)continue
+      const v=(x-r.ax)*r.tz-(z-r.az)*r.tx
+      const gap=Math.abs(v)-r.half-(r.k<5?1.27:2.23)
+      if((side&(v<0?2:1))&&gap*gap+along*along<(.845+margin)**2)return false
+    }
+    return true
+  }
+  clear(x,z,margin,wall=margin){
+    return this.clearOfPaths(x,z,margin)&&this.clearOfWalls(x,z,wall)&&!onHarbour(x,z)
+  }
+  reserve(t){
+    const {x,z}=t,key=Math.floor(x/3)*262144+Math.floor(z/3)
+    if(!this.stems.has(key))this.stems.set(key,[])
+    this.stems.get(key).push({x,z,r:stemRadius(t)})
+  }
+  vacant(x,z,r){
+    if(!this.stems.size)return true
+    const key=Math.floor(x/3)*262144+Math.floor(z/3)
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+      const list=this.stems.get(key+i*262144+j)
+      if(!list)continue
+      for(const t of list)if((t.x-x)**2+(t.z-z)**2<(t.r+r+.21)**2)return false
+    }
+    return true
+  }
+  findRoot(t){
+    const {x,z}=t
+    if(t.infill){
+      const margin=Math.max(t.rx,t.rz)*(t.wet?.785:t.h>9.31?.26:t.h>4.93?.526:.731)
+      if(this.vacant(x,z,t.wet?.19:Math.max(.38,.167*t.rx))&&this.clear(x,z,margin,margin+.492)&&!this.paved(x,z))return {x,z,beside:false}
+      return null
+    }
+    const radius=clamp(Math.min(t.rx,t.rz)*.087,.187,.638)
+    const street=this.world.roadAt(x,z,8.3,road)
+    const gap=street?street.d-street.road.half:Infinity
+    const beside=gap<4.13||t.h>4.376&&t.h<9.816&&!!this.world.roadAt(x,z,Math.min(4.149,.816*t.rx),foot)
+    const stem=stemRadius({...t,beside})
+    // Allow room for the trunk flare and lower forks of a spreading
+    // avenue tree. A narrow verge may require a small lengthwise shift.
+    const clearance=clamp(stem+.211,.562,.814)
+    const free=(u,v)=>this.vacant(u,v,stem)&&this.clear(u,v,Math.max(radius,.86*stem),.57)&&
+      (t.vault===undefined||!this.world.roadAt(u,v,clearance,road))
+    if(free(x,z))return {x,z,beside}
+    // Test the verge and the garden edge first. If the space is narrow,
+    // also test along the road to either side of the drive, without
+    // shifting a trunk more than a few metres away from its measured site.
+    // A wide avenue crown may straddle a double-width driveway.
+    const limit=t.reference&&t.inferred?.936:t.inferred?4.78:t.vault!==undefined?3.89:clamp(t.h*.3+.61,1.17,2.84)
+    const nx=street?street.road.tz*Math.sign(street.side||1):1
+    const nz=street?-street.road.tx*Math.sign(street.side||1):0
+    if(street){
+      const r=street.road
+      const edge=((r.k<5?1.27:2.23)-.845)*.5
+      if(edge>=radius&&Math.abs(gap-edge)<limit){
+        const u=street.x+nx*(r.half+edge),v=street.z+nz*(r.half+edge)
+        if(Math.hypot(u-x,v-z)<=limit&&free(u,v)&&this.world.terrain(u,v)>-.11)return {x:u,z:v,beside}
+      }
+    }
+    for(let step=.43;step<=limit;step+=.43){
+      for(let j=0;j<8;j++){
+        const a=[0,Math.PI,.7854,-.7854,2.3562,-2.3562,1.5708,-1.5708][j]
+        const d=Math.cos(a)*step,k=Math.sin(a)*step
+        const u=x+nx*d+nz*k,v=z+nz*d-nx*k
+        if(free(u,v)&&this.world.terrain(u,v)>-.11)return {x:u,z:v,beside}
+      }
+    }
+    return null
+  }
+  surveyed(t){
+    const {block:b,world}=this
+    const root=this.findRoot(t)
+    if(!root)return
+    const {x,z,beside}=root
+    const y=b.ground(x,z)
+    const bridge=world.bridges.at(x,z,y,null,t.wet?Math.max(.79,t.rx*.763):.79)
+    if(bridge&&!bridge.freeway&&bridge.height<y+t.h+1.2)return
+    if(world.motorways?.obscures(x,z,y,t.h,Math.min(1.43,.35*t.rx)))return
+    const dx=t.x+t.dx-x,dz=t.z+t.dz-z
+    // Palm shafts and narrow leaders are almost plumb. Do not shear a
+    // whole roadside palm over traffic to follow the centre of its fronds.
+    const plumb=t.kind===4||t.form==='fan'||t.form==='fanTall'||t.form==='nikau'
+    const offset=plumb?t.h*(t.inferred?.031:.068):t.vault!==undefined?1.277:t.kind===6||t.form==='kauri'||t.form==='norfolk'||t.form==='cedar'||t.form==='podocarp'?t.h*.081:t.h*.247+.57
+    const correction=Math.min(1,offset/Math.max(.01,Math.hypot(dx,dz)))
+    const tree={...t,x,z,y,beside,dx:dx*correction,dz:dz*correction}
+    if(t.measuredTop){
+      if(Math.abs(t.measuredTop-y-t.h)>2.31||t.measuredTop-y<3.156||this.paved(x,z))return
+      tree.h=t.measuredTop-y
+    }
+    // At a treetop boardwalk a high crown can actually be at eye level.
+    // Retain the trunk but bias its shoulder away from the deck opening.
+    if(t.grove&&!t.wet){
+      const reach=Math.max(t.rx,t.rz)
+      const path=world.roadAt(x,z,reach+.616,raised)
+      if(path){
+        const deck=world.bridges.at(path.x,path.z,y,null,.4,path.road)
+        if(deck&&deck.height>y+.143*t.h&&deck.height<y+t.h+.41){
+          const normal=Math.sign(path.side||1)
+          const lean=Math.min(.14*t.h,.717*reach)
+          const height=clamp((deck.height-y+.712)/t.h,.311,.91)
+          const gap=path.d-path.road.half-.191+height*lean
+          const scale=clamp(gap/(reach*1.083),.327,1)
+          if(scale<.439&&t.infill)return
+          tree.dx=path.road.tz*normal*lean
+          tree.dz=-path.road.tx*normal*lean
+          tree.rx*=scale
+          tree.rz*=scale
+        }
+      }
+    }
+    return clearBridgeCrown(tree,x,z,this)?tree:null
+  }
+}
+
+export function highMastReturn(world,t){
+  return !t.tagged&&t.h>19&&Math.max(t.rx,t.rz)<t.h*.143&&!!world.roadAt(t.x,t.z,26,r=>r.k===1)
+}
+
+// Resolve all possible neighbours before clipping to the caller's
+// block. A verge occupied by two overhanging crowns therefore receives
+// two distinct trunks, including at the boundary of a streamed block.
+export function* resolvedTrees(site,pad=0){
+  const {block:b,world}=site,r=b.size*.5+pad
+  const priority=t=>t.inferred?0:t.reference?3:t.tagged?2:1
+  const trees=Array.from(candidates(b,pad+4.38))
+  trees.push(...northcoteCanopy(b,r+4.38))
+  trees.sort((a,b)=>priority(b)-priority(a)||b.h-a.h||a.key-b.key)
+  for(const raw of trees){
+    const t=raw.avenue||raw.measuredTop?raw:northcoteTree(raw)
+    if(!t)continue
+    const {x,z}=t
+    // An existing Jellicoe Street peak is registered to the tree well below.
+    if(t.key===1839231754&&Math.abs(x-666.5)<2&&Math.abs(z+1726.5)<2)continue
+    if(t.key===1293995519&&Math.abs(x-638.5)<2&&Math.abs(z+1736.5)<2)continue
+    if(nonTreeReturn(x,z,t.h)||onHarbour(x,z))continue
+    const owned=x>=b.cx-r&&x<b.cx+r&&z>=b.cz-r&&z<b.cz+r
+    const y=b.ground(x,z)
+    const bridge=world.bridges.at(x,z,y,null,.79)
+    if(bridge&&!bridge.freeway&&bridge.height<y+t.h+1.2)continue
+    if(highMastReturn(world,t)){
+      if(owned&&!occupiesRail(world,x,z,y,t.h,.437)&&!world.motorways.obscures(x,z,y,t.h,.71))yield {...t,y,mast:true}
+      continue
+    }
+    const corrected=site.surveyed(t)
+    if(!corrected)continue
+    site.reserve(corrected)
+    if(owned){
+      const tree=headlandTree(corrected)
+      if(tree&&!occupiesRail(world,tree.x,tree.z,tree.y,tree.h,stemRadius(tree)))yield deckTree(tree)
+    }
+  }
+  yield* plazaCanopy(site,r)
+  yield* marketCanopy(site,r)
+  yield* asbCanopy(site,r)
+  yield* wharfCanopy(site,r)
+  yield* stationPalms(site,r)
+  yield* headland(site,r)
+}
+
+// Keep the roots used for contact lighting and ground cover in the same
+// coordinates as the crowns, independent of the calling block size.
+export function* correctedTrees(b,pad=0){
+  const site=new PlantingSite(b,pad)
+  for(const tree of resolvedTrees(site,pad))if(!tree.mast)yield tree
+}

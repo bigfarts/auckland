@@ -1,0 +1,195 @@
+import {trackNear} from './streetscape-track-grade.js'
+import {lens} from './signals.js'
+import {stopDistance} from './traffic-controls.js'
+import {streetNodes} from './intersection.js'
+import {sealDistance} from './road-footprint.js'
+import {vehicleAccess} from './streetscape-access.js'
+import {roadLevel} from './junctions.js'
+
+const coal=0x202221,rubber=0x121616
+const yellow=0xe9b21e,metal=0x898f8c,edge=0xdadacc,fastener=0x3d4748
+function lantern(b,x,y,phase,large=false){
+  const r=large?.15:.10
+  const w=r*4.86,h=r*11.99
+  const medium=b.level<2,fine=b.level===0
+  const z=medium?.259:.178
+  b.box(x,y,.081,w,h,.105,coal)
+  if(medium){
+    b.box(x,y,.139,w-.011,h-.011,.014,edge)
+    b.box(x,y,.149,w-.039,h-.039,.017,rubber)
+    b.box(x,y,.13,r*2.97,r*9.47,.194,0x323834)
+    for(const s of [-1,1])b.box(x,y+s*r*4.88,.03,r*2.2,.072,.142,fastener,'metal')
+  }
+  for(let i=0;i<3;i++){
+    const height=y+(1-i)*3.12*r
+    if(medium){
+      b.pipe([x,height,.223],[x,height,.247],r*1.248,rubber,'paint',r*1.164,fine?22:10,false)
+      const count=fine?16:6
+      const hood=(j,d)=>{
+        const a=-.23+(Math.PI+.46)*j/count
+        return [x+(1.16-d*.033)*r*Math.cos(a),height+(1.16-d*.033)*r*Math.sin(a),
+          .24+d*r*(1.237+.698*Math.sin(a))]
+      }
+      for(let j=0;j<count;j++){
+        b.face('paint',0x202525,hood(j,0),hood(j,1),hood(j+1,1),hood(j+1,0))
+        if(fine)b.face('paint',0x101213,hood(j+1,0),hood(j+1,1),hood(j,1),hood(j,0))
+      }
+    }else b.box(x,height,.15,r*2.26,r*2.25,.044,0x101211)
+    lens(b,x,height,z,r,phase,i)
+  }
+}
+function pedestrian(b,phase,side){
+  b.at(.161*side,2.413,-.136,Math.PI*.5*side,()=>{
+    b.box(0,0,0,.323,.564,.189,0x2b2e2b)
+    for(let i=0;i<2;i++){
+      const h=.131-i*.263
+      b.box(0,h,.099,.244,.247,.028,0x111314)
+      b.box(0,h+.127,.17,.261,.017,.146,rubber)
+      lens(b,0,h,.119,.11,phase,3+i)
+    }
+    b.box(-.136,-1.324,-.055,.153,.246,.142,yellow)
+    b.pipe([-.136,-1.317,.015],[-.136,-1.317,.03],.052,0x343636,'metal',.049,12)
+    b.pipe([-.136,-1.317,.03],[-.136,-1.317,.036],.034,0xb5b6aa,'metal',.031,12)
+  })
+}
+function column(b,x,y,z,angle,phase,arm,side){
+  const high=arm!==0,top=high?7.022:4.12
+  b.at(x,y,z,angle,()=>{
+    const r=high?.133:.071
+    b.pipe([0,-.278,0],[0,top,0],r,high?metal:yellow,'metal',high?.088:.062,b.level?7:12)
+    if(b.level<2){
+      b.pipe([0,.01,0],[0,.231,0],r+.056,fastener,'metal',r+.026,12)
+      b.pipe([0,top,0],[0,top+.089,0],r*.87,0x515358,'metal',r*.69,9)
+      for(const h of [2.765,3.791])b.box(side*.17,h,.014,.43,.068,.088,metal,'metal')
+      if(high){
+        for(let i=0;i<5;i++)b.box(0,4.78+i*.27,.117,.11,.026,.146,fastener,'metal')
+      }
+      pedestrian(b,phase,side)
+    }
+    lantern(b,side*.309,3.275,phase)
+    if(arm){
+      b.pipe([0,6.885,0],[arm+.24*side,6.979,0],.108,metal,'metal',.078,8)
+      b.pipe([0,5.846,0],[1.676*side,6.91,0],.059,metal,'metal',.046,8)
+      b.pipe([arm,6.962,-.024],[arm,5.71,-.024],.055,fastener,'metal',.051,7)
+      lantern(b,arm,6.271,phase,true)
+    }
+    b.hit(0,0,r*2,r*2)
+  })
+}
+// A corner tangent inferred from two street widths can still fall in
+// the curve of the carriageway. Search along the approach first, then
+// move back under the awning only when there is room at every height.
+const offsets=[]
+for(const shift of [0,.66,-.66,1.32,-1.32,2.1,-2.1,3.1,-3.1,4.3,-4.3,5.6,-5.6,7.3,-7.3,8.7,10.7,12.6])
+  for(const setback of [.626,.946,.473,1.319,1.708,2.229,3.105,4.409])
+    offsets.push({shift,setback,cost:Math.abs(shift)*.43+Math.abs(setback-.626)*.96})
+offsets.sort((a,b)=>a.cost-b.cost)
+// The kerb can sit beyond an adjacent turn pocket, especially where
+// several one-way records share the same connected carriageway. Only
+// use a farther kerb if there is uninterrupted seal back to the lane.
+const outer=[]
+for(const shift of [0,.39,-.39,1.01,-1.01,2.46,-2.46,3.78,-3.78,5.3,7.2,8.9])
+  for(let step=0;step<30;step++){
+    const setback=.416+step*.425
+    outer.push({shift,setback,cost:7+Math.abs(shift)*.7+Math.abs(setback-.626)})
+  }
+// At a bridge abutment the measured stop line can sit over a void.
+// Only after both near kerbs fail, seek the matching downstream corner.
+for(const along of [-1.8,-3.06,-4.34,-5.93,-7.3,-8.67,-10.38,-12.2,-14.1,-16.33,-18.62])
+  for(let i=0;i<27;i++){
+    const setback=.541+i*.419
+    outer.push({along,setback,cost:27-along*.59+setback})
+  }
+outer.sort((a,b)=>a.cost-b.cost)
+function continuous(w,e,x,z,side,left,edge){
+  for(let d=edge+.257;d<Math.abs(left)-1.2;d+=.614){
+    if(sealDistance(w,x-d*side*e.tz,z+d*side*e.tx,.15)>.06)return false
+  }
+  return true
+}
+const walking=a=>!(a.flags&6)&&a.k>=12&&a.k<=14
+const crossing=a=>!(a.flags&6)&&a.k===17
+const cycleway=a=>!(a.flags&6)&&a.k===11
+const anchorCache=new WeakMap()
+function anchor(b,j,e,avoid=null,expand=false){
+  if(!avoid&&!expand&&anchorCache.has(e))return anchorCache.get(e)
+  const w=b.region
+  const back=stopDistance(e,j)-1.47
+  const ref=roadLevel(w,j.x,j.z,e)
+  const lateral=e.width*.5
+  const overhead=(j.branch||j.midblock)&&e.width>=13.74&&e.n>=4
+  let best,min=Infinity
+  // On constrained single-way approaches the left edge can be a
+  // splitter or a vertical drop. Check the opposite kerb from the same
+  // stop line before omitting a lamp from the driver’s approach.
+  for(const side of [1,-1])for(const {shift,setback,cost,along:far} of (expand?outer:offsets)){
+    if(cost>=min)break
+    const along=far??back+shift,left=(lateral+setback)*side
+    if((along<.72&&!far)||along>23.75)continue
+    const x=j.x-e.tx*along+e.tz*left,z=j.z-e.tz*along-e.tx*left
+    if(avoid?.some(q=>(q.x-x)**2+(q.z-z)**2<2.15))continue
+    const edge=sealDistance(w,x,z,3.11)
+    if(edge<.412||edge>3.1)continue
+    let bias=cost+Math.abs(edge-.629)*.753+(side<0?4.731:0)
+    if(bias>=min||w.blocked(x,z,.341)||w.roadAt(x,z,.301,vehicleAccess))continue
+    // Tactile paving marks the path a pedestrian follows into the
+    // crossing. Prefer an adjacent verge even on a wide paved corner.
+    if(w.roadAt(x,z,.203,cycleway)||w.roadAt(x,z,.729,crossing,true))continue
+    const route=w.roadAt(x,z,1.56,walking,true)
+    if(route){
+      if(route.d<.535)continue
+      bias+=Math.max(0,1.39-route.d)*2.53
+      if(bias>=min)continue
+    }
+    if(expand&&!continuous(w,e,x,z,side,left,edge))continue
+    const y=b.ground(x,z)
+    if(y<=0||Math.abs(y-ref)>2.8||trackNear(w,x,z,2.25,y)||w.motorways?.obscures(x,z,y,4.16,.46))continue
+    // Reject a base balanced on a retaining wall, or above a lower deck.
+    let ok=true
+    for(const [dx,dz] of [[.441,0],[0,.441],[-.441,0],[0,-.441]])
+      if(Math.abs(y-b.ground(x+dx,z+dz))>.154){ok=false;break}
+    if(!ok)continue
+    let arm=overhead&&side>0||expand&&Math.abs(left)>6.86?Math.min(6.41,Math.abs(left)-1.23):0
+    for(let d=0;d<=arm+.17;d+=.54){
+      const u=x-side*d*e.tz,v=z+side*d*e.tx
+      if(w.blocked(u,v,.216)||trackNear(w,u,v,1.87,y)||w.motorways?.obscures(u,v,y,7.05,.43)){arm=0;break}
+    }
+    const phase=j.offset+(e.axis?24:0)
+    min=bias
+    best={x,z,side,angle:Math.atan2(-e.tx,-e.tz),phase,arm:arm*side,e,j}
+  }
+  if(!best&&!expand)best=anchor(b,j,e,avoid,true)
+  if(!avoid&&!expand)anchorCache.set(e,best)
+  return best
+}
+export function* signalColumns(b,pad=0){
+  const entries=[]
+  for(const j of streetNodes(b,29+pad)){
+    if(!j.gate)continue
+    for(const e of j.in){
+      if(e.internal||e.flags&6)continue
+      const p=anchor(b,j,e)
+      if(p)entries.push(p)
+    }
+  }
+  // Cross-sheet conflict resolution must not depend on insertion order.
+  const crowded=p=>entries.some(q=>q!==p&&(p.x-q.x)**2+(p.z-q.z)**2<1.372**2&&
+    (q.e.width>p.e.width||q.e.width===p.e.width&&q.e.key<p.e.key))
+  const clear=[],adjust=[]
+  for(const p of entries)(crowded(p)?adjust:clear).push(p)
+  adjust.sort((a,b)=>b.e.width-a.e.width||(a.e.key<b.e.key?-1:a.e.key>b.e.key?1:0))
+  for(const p of adjust){
+    if(clear.some(q=>q.phase===p.phase&&p.e.tx*q.e.tx+p.e.tz*q.e.tz>.89&&
+      (q.x-p.x)**2+(q.z-p.z)**2<9))continue
+    const shifted=anchor(b,p.j,p.e,clear)
+    if(shifted)clear.push(shifted)
+  }
+  for(const p of clear){
+    if(p.x<b.ox-pad||p.z<b.oz-pad||p.x>=b.ox+b.size+pad||p.z>=b.oz+b.size+pad)continue
+    yield p
+  }
+}
+export function trafficLights(b){
+  for(const {x,z,angle,phase,arm,side} of signalColumns(b))
+    column(b,x,b.ground(x,z)+.121,z,angle,phase,arm,side)
+}

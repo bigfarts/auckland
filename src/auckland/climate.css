@@ -1,0 +1,98 @@
+#climatePanel{
+  --panel-edge:clamp(18px,2.45vw,45px);
+  --faint:#ebf5ecb3;
+  --hairline:#ffffff29;
+  --active:#eef4e5;
+  --accent:#cfebcf;
+  width:min(350px,calc(100vw - 2 * var(--panel-edge)));
+  position:fixed;inset:auto var(--panel-edge) max(24px,3.55dvh) auto;margin:0;
+  border-radius:22px;border:1px solid #ffffff40;box-shadow:0 12px 50px #0019145c,0 2px 8px #0001;
+  max-height:calc(96.45dvh - 48px);overflow:auto;overscroll-behavior:contain;
+  padding:18px 22px 10px;color:#fcfff9;background:#101f1def;
+  backdrop-filter:blur(26px);-webkit-backdrop-filter:blur(26px);
+  font:13px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  font-variant-numeric:tabular-nums;scrollbar-width:thin;
+}
+#climatePanel::backdrop{background:transparent}
+body:has(#climatePanel[open]) #hud{opacity:0;pointer-events:none}
+#climatePanel :is(button,summary,input,a):focus-visible,#guideClimate:focus-visible{outline:2px solid var(--accent,#cfebcf);outline-offset:2px}
+#climatePanel button{gap:.4em;border-radius:8px;font-weight:510}
+#climatePanel button:hover,#climatePanel summary:hover{background-color:#fff2}
+#climatePanel button[aria-pressed=true]{background-color:var(--active);color:#19271c}
+#climatePanel :is(.climateTop,.dateLine,.weatherHead,#solarEvents,#timeSpeeds,#climateReport,summary){
+  display:flex;align-items:center;justify-content:space-between
+}
+#climatePanel .eyebrow{margin:0;font-size:11px;letter-spacing:.17em}
+#clockZone{display:inline-flex;align-items:center;gap:9px;margin-left:5px;color:var(--faint);font-weight:550}
+#clockZone::before{content:"";display:block;width:1px;height:.9em;background:#fff4}
+#climatePanel #climateClose{border-radius:50%;width:33px;height:33px;margin:-4px -7px -4px 0}
+#climateClose svg{width:19px;height:19px}
+#climatePanel .dateLine{margin:8px 0 10px}
+#localTime{font:normal 52px/1.06 Georgia,serif;letter-spacing:-.058em;font-variant-numeric:lining-nums tabular-nums}
+.localDate{display:flex;align-items:flex-end;flex-direction:column;gap:2px}
+#sunDate{font:inherit;max-width:144px;user-select:auto;cursor:pointer;padding:2px 4px;background:none;border:1px solid #fff2;border-radius:6px;color:#fff}
+#sunDate::-webkit-calendar-picker-indicator{cursor:pointer}
+#climatePanel #aucklandNow{font-size:12px;color:var(--accent);padding:3px 6px;margin-right:-5px}
+#sunTime{
+  --rise:25%;--set:75%;
+  --colour:linear-gradient(90deg,#657798 0%,#8290ae calc(var(--rise) - 8%),#ffbf86 var(--rise),#fce3a3 calc(var(--rise) + 8%),#a6d4ef 50%,#fbd694 calc(var(--set) - 9%),#f79c72 var(--set),#8883a7 calc(var(--set) + 7%),#667398);
+  display:block;width:100%;height:24px;padding:0;margin:0;
+  background:transparent;cursor:grab;appearance:none;-webkit-appearance:none;
+}
+#sunTime:active{cursor:grabbing}
+#sunTime::-webkit-slider-runnable-track{height:6px;background:var(--colour);border-radius:8px}
+#sunTime::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;margin-top:-6px;width:18px;height:18px;border:3px solid white;background:#f9da83;box-shadow:0 1px 6px #1118;border-radius:50%}
+#sunTime::-moz-range-track{height:6px;background:var(--colour);border-radius:8px}
+#sunTime::-moz-range-thumb{height:13px;width:13px;border:3px solid white;border-radius:50%;background:#f9da83}
+#solarEvents{margin:0 -6px 9px}
+#solarEvents button{padding:6px 7px;font-size:12px;color:#f3f9f5e3}
+#solarEvents svg{width:17px;height:17px;color:#ffd29b}
+#timeSpeeds{padding:3px;gap:3px;background:#03080761;border-radius:11px;border:1px solid #fff1}
+#timeSpeeds button{height:30px;flex:1;font-size:12px;font-weight:540}
+#timeSpeeds svg{height:17px;width:17px;stroke-width:2.7}
+#climatePanel .weatherHead{border-top:1px solid var(--hairline);padding:13px 0 11px;margin-top:19px}
+.weatherHead>span{font-size:15px;font-weight:560}
+#climatePanel #liveConditions{font-size:12px;padding:6px 10px;color:var(--accent);border:1px solid #cee5d760;border-radius:16px;margin-right:-1px}
+#climatePanel #liveConditions[aria-pressed=true]{color:#142a1f}
+#liveConditions svg,#calibrated svg{width:15px;height:15px}
+#conditions{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#conditions button{height:55px;flex-direction:column;font-size:12px;border:1px solid #ffffff1c;border-radius:10px;background:#ffffff0b}
+#conditions svg{width:20px;height:20px}
+#climateReport{font-size:11px;color:var(--faint);padding-top:12px;gap:5px;flex-wrap:wrap}
+#climateReport a,#tune{color:var(--accent)}
+#weatherDetails{margin:5px -6px 4px}
+#weatherDetails summary{padding:11px 6px;color:var(--faint);font-size:12px;cursor:pointer;list-style:none;border-radius:8px}
+#weatherDetails summary::-webkit-details-marker{display:none}
+#tune:after{content:"";display:inline-block;margin:0 4px 3px 8px;width:5px;height:5px;transform:rotate(45deg);border:solid currentColor;border-width:0 1px 1px 0}
+#weatherDetails[open] #tune:after{transform:rotate(225deg);margin-bottom:0}
+#lightSettings{padding:1px 7px 8px}
+#lightSettings label{display:grid;grid-template-columns:46px minmax(0,1fr) 70px;gap:10px;align-items:center;height:33px;font-size:12px}
+#lightSettings input{width:100%;margin:0;cursor:grab;accent-color:#c9e3c4}
+#lightSettings output{text-align:right;color:#eef4e5}
+#climatePanel #calibrated{border-radius:0;width:100%;padding:13px 0 5px;border-top:1px solid var(--hairline);color:var(--faint);font-size:12px}
+#climatePanel #calibrated:hover{background:none;color:white}
+#guideClimate{display:flex;justify-content:flex-start;gap:10px;width:100%;height:47px;border-top:1px solid #fff2;font-size:14px}
+#guideClimate kbd{margin-left:auto;position:static}
+#guideClimate svg{width:18px;height:18px}
+#guideClimate:hover{color:#cfebcf}
+@media(min-width:1021px){
+  #tools #climateButton.clockActive{width:auto;gap:7px;padding:0 11px;font-size:13px;border-radius:25px;font-variant-numeric:tabular-nums}
+}
+@media(max-width:1020px){#clockBadge{display:none}}
+@media(max-width:600px){
+  #climatePanel{--panel-edge:10px;right:50%;transform:translateX(50%);bottom:max(10px,env(safe-area-inset-bottom));width:calc(100% - 20px);max-width:390px;max-height:64dvh;padding:12px 18px}
+  #climatePanel .dateLine{margin:1px 0 4px}
+  #localTime{font-size:46px}
+  #climatePanel .weatherHead{margin-top:13px;padding:10px 0}
+  #conditions button{height:49px}
+  #climatePanel #calibrated{padding:10px 0 1px}
+}
+@media(max-height:590px) and (orientation:landscape){
+  #climatePanel{--panel-edge:10px;bottom:10px;max-height:calc(100dvh - 20px)}
+}
+@media(max-width:349px){
+  #climatePanel{padding-inline:12px}
+  #solarEvents button,#weatherDetails summary{font-size:11px}
+  #lightSettings label{gap:4px}
+}
+

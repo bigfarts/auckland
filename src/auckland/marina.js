@@ -1,0 +1,252 @@
+import * as T from 'three'
+import {readIndex} from './archive.js'
+import {decodeDeck,deckIndex} from './quay-access.js'
+import {plazaDeck,plazaBlocked,overDeck,westDeck} from './quay-terraces.js'
+import {passengerDecks,ferryBlocked,berthLabel} from './quay-ferries.js'
+import {ferryGlass,ferryType} from './quay-glazing.js'
+import {pierBlocked} from './quay-pier-access.js'
+import {queensFloat,railGuard} from './quay-queen-levels.js'
+import {craft,vessel,vesselPaint} from './vessels.js'
+import {meshFrom} from './materials.js'
+import {regionalSun} from './daylight.js'
+import {pierMaps} from './port-signs.js'
+import {weather} from './quay-finish.js'
+import {freightFinish,cargoIndex} from './freight.js'
+import {ships} from './freighters.js'
+import {walls} from './quay-profile.js'
+import QuayWorker from './quay-worker.js?worker&inline'
+
+// Tiling shore geometry independently keeps long fingers intact at the
+// water's edge, even when their owning terrain sheet has left memory.
+export function quayTiles(data,decks){
+  const byCell=new Map()
+  function cell(x,z,r=0){
+    const i=Math.floor(x/400),j=Math.floor(z/400),key=i+'_'+j
+    let group=byCell.get(key)
+    if(!group){
+      group={x:i*400,z:j*400,key,r:0,decks:[],walls:[],marks:[],cranes:[],cargo:[],lights:[],ships:[]}
+      byCell.set(key,group)
+    }
+    group.r=Math.max(group.r,Math.hypot(x-group.x-200,z-group.z-200)+r)
+    return group
+  }
+  for(const m of decks)cell(m.x,m.z,Math.hypot(m.a-m.x,m.b-m.z)).decks.push(m)
+  for(const m of data.marks)cell(m[0]*.1,m[1]*.1).marks.push(m)
+  for(const c of data.cranes)cell(c[0]*.1,c[1]*.1,110).cranes.push(c)
+  for(const c of data.cargo??[])cell(c[0]*.1,c[1]*.1,9).cargo.push(c)
+  for(const l of data.lights??[])cell(l[0],l[1],10).lights.push(l)
+  for(const s of ships)cell(s.x,s.z,s.l*.55).ships.push(s)
+  for(const w of walls)cell((w.x+w.u)*.5,(w.z+w.v)*.5,w.length*.501).walls.push(w)
+  return [...byCell.values()]
+}
+function collarMaterial(){
+  const canvas=document.createElement('canvas')
+  const w=canvas.width=512,h=canvas.height=1024
+  const ctx=canvas.getContext('2d',{alpha:false})
+  ctx.fillStyle='white'
+  ctx.fillRect(0,0,w,h)
+  ctx.fillStyle='black'
+  // Register the punched rows above and below the fold. Keep a solid
+  // border for the bends. Alpha-tested shadows use the same stencil.
+  const rows=[[.03,.013],[.052,.013],[.079,.028],[.191,.007],[.209,.007],[.226,.014],
+    [.248,.014],[.334,.028],[.394,.013],[.417,.013],[.446,.028],[.528,.011],
+    [.621,.028],[.655,.014],[.678,.014]]
+  for(const [x,diameter] of rows){
+    const pitch=diameter>.021?.038:diameter>.012?.024:.019
+    for(const [start,finish] of [[.032,.817],[.883,1.129]]){
+      const n=Math.floor((finish-start)/pitch)
+      for(let k=0;k<n;k++){
+        const y=start+(k+.5)*(finish-start)/n
+        ctx.beginPath()
+        ctx.ellipse(x*w/.745,h-y*h/1.165,diameter*w/1.49,diameter*h/2.33,0,0,Math.PI*2)
+        ctx.fill()
+      }
+    }
+  }
+  const alphaMap=new T.CanvasTexture(canvas)
+  alphaMap.wrapS=alphaMap.wrapT=T.RepeatWrapping
+  alphaMap.anisotropy=4
+  return new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,alphaMap,
+    alphaTest:.564,specular:0x83848a,shininess:36})
+}
+function materials(view,shared){
+  const lit=(mode,map=null,light=1)=>{
+    const mat=new T.MeshLambertMaterial({
+      side:T.DoubleSide,vertexColors:true,map,color:new T.Color(light,light,light)
+    })
+    return regionalSun(mode?weather(mat,mode):mat,view.overview)
+  }
+  const pierGlass=new T.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:.195,
+    specular:0xe1e8ea,shininess:56,side:T.DoubleSide,depthWrite:false})
+  pierGlass.userData.casts=false
+  const print=new T.MeshLambertMaterial({vertexColors:true,transparent:true,opacity:.451,
+    side:T.DoubleSide,depthWrite:false})
+  print.userData.casts=false
+  const freight=freightFinish(new T.MeshLambertMaterial({vertexColors:true}))
+  return {ferryType:regionalSun(ferryType(),view.overview),
+    ferryGlass:regionalSun(ferryGlass(view),view.overview),archLantern:shared.archLantern,
+    shelf:lit('shelf',shared.aggregate.map,1.984),collar:regionalSun(collarMaterial(),view.overview),
+    paint:lit(),freight:regionalSun(freight,view.overview),pierPrint:regionalSun(print,view.overview),pointStone:lit('point'),membrane:lit(null,null,1.377),
+    pierSign:lit(null,pierMaps(),1.134),pierGlass:regionalSun(pierGlass,view.overview),harbourPile:lit('wall',shared.plaster.map,1.412),
+    boards:lit('boards',shared.plaster.map,1.456),landing:lit('landing',shared.plaster.map,1.382),
+    basalt:lit('wall',shared.rock.map,2.36)}
+}
+
+export class Marina{
+  constructor(horizon,mat,quality,opts){
+    this.view=horizon.view
+    this.horizon=horizon
+    this.root=horizon.root
+    this.sun=horizon.outlook.sun
+    this.groups=new Map()
+    this.models=new Map()
+    this.cache=new Map()
+    this.queue=[]
+    this.active=null
+    this.x=this.z=Infinity
+    this.quality=quality
+    this.lastX=this.lastZ=Infinity
+    if(opts.get('marina')==='0')return
+    this.paint=vesselPaint(this.view)
+    this.mat=materials(this.view,mat)
+    this.mat.marine=this.paint
+    this.worker=new QuayWorker()
+    this.worker.onmessage=({data})=>{
+      if(data.error)console.warn('Harbour structures',data.error)
+      else if(this.wanted.has(data.key))this.attach(this.active,data.parts)
+      this.active=null
+      this.run()
+    }
+    this.worker.onerror=e=>{this.active=null;console.warn('Quay worker',e.message)}
+    this.ready=readIndex('docks').then(data=>{
+      this.decks=data.decks.map(decodeDeck)
+      const fleet=passengerDecks()
+      this.atFerry=(x,z)=>berthLabel(fleet,x,z)
+      this.decks.push(plazaDeck(),westDeck(),...fleet)
+      const atPontoon=railGuard(this.decks.find(d=>d.id===queensFloat)?.edges)
+      this.blocked=(x,z)=>plazaBlocked(x,z)||pierBlocked(x,z)||atPontoon(x,z)||ferryBlocked(x,z)
+      this.plaza=overDeck
+      this.floor=deckIndex(this.decks)
+      this.cargo=cargoIndex(data)
+      this.tiles=quayTiles(data,this.decks)
+      this.boats=data.boats.map(vessel)
+      this.view.info.hulls=data.boats.length
+      if(Number.isFinite(this.lastX))this.seek(this.lastX,this.lastZ)
+    }).catch(e=>console.warn('Berth survey unavailable',e))
+  }
+  run(){
+    if(!this.active&&this.queue.length){
+      const next=this.active=this.queue.shift()
+      this.worker.postMessage({...next.group,key:next.key,level:next.level})
+    }
+  }
+  attach(job,parts){
+    const {x,z}=job.group
+    const nodes=[],shadows=[]
+    for(const part of parts){
+      const n=meshFrom(part,this.mat)
+      n.position.set(x,0,z)
+      n.geometry.computeBoundingSphere()
+      n.updateMatrix();n.matrixAutoUpdate=false
+      this.root.add(n)
+      nodes.push(n)
+      if(job.level&&n.castShadow)shadows.push(this.sun.caster(n))
+    }
+    this.groups.set(job.key,{nodes,shadows})
+    this.horizon.change=true
+    if(job.d<413)this.view.refreshSun()
+    this.view.info.quays=this.groups.size
+  }
+  instances(id,level,type,boats){
+    if(!this.models.has(id))this.models.set(id,craft(type,level,this.paint))
+    const geometry=this.models.get(id)
+    let record=this.cache.get(id)
+    if(record&&record.capacity<boats.length){
+      this.release(record)
+      record=null
+    }
+    if(!record){
+      const capacity=Math.max(4,2**Math.ceil(Math.log2(boats.length*1.16)))
+      const n=new T.InstancedMesh(geometry,this.paint,capacity)
+      n.name='Moored '+(type<3?'yachts':'launches')
+      n.receiveShadow=true
+      n.castShadow=level<2
+      n.matrixAutoUpdate=false
+      this.root.add(n)
+      const shade=new T.InstancedMesh(geometry,this.sun.buildings,capacity)
+      shade.matrixAutoUpdate=false
+      shade.instanceMatrix=n.instanceMatrix
+      this.sun.root.add(shade)
+      record={capacity,n,shade}
+      this.cache.set(id,record)
+    }
+    const {n,shade}=record
+    n.visible=shade.visible=true
+    n.count=shade.count=boats.length
+    const tint=new T.Color()
+    for(let i=0;i<boats.length;i++){
+      const b=boats[i]
+      const light=.666+.334*((b.key>>>8)%113)/112
+      n.setMatrixAt(i,b.m)
+      n.setColorAt(i,tint.setRGB(light*(.973+(b.key%11)*.007),light,light*(.947+(b.key%17)*.008)))
+    }
+    n.instanceMatrix.needsUpdate=true
+    n.instanceColor.needsUpdate=true
+    n.computeBoundingSphere()
+    shade.boundingSphere=n.boundingSphere
+  }
+  release({n,shade}){
+    n.removeFromParent();shade.removeFromParent()
+    n.dispose();shade.dispose()
+  }
+  moveBoats(x,z){
+    const sets=new Map()
+    const range=[2600,3820,5210][this.quality]
+    const close=[37,69,104][this.quality],middle=[210,353,500][this.quality]
+    const altitude=this.view.region?.flyHeight||0
+    let visible=0
+    for(const b of this.boats){
+      const d=Math.hypot(x-b.x,z-b.z,altitude)
+      if(d>range)continue
+      const scaled=d/Math.min(2.4,Math.max(.81,b.l/12))
+      const level=scaled<close?0:scaled<middle?1:2
+      const k=b.type+level*8
+      if(!sets.has(k))sets.set(k,[])
+      sets.get(k).push(b)
+      visible++
+    }
+    for(const [id,record] of this.cache)if(!sets.has(id)){
+      record.n.visible=record.shade.visible=false
+    }
+    for(const [id,boats] of sets)this.instances(id,id>>3,id&7,boats)
+    this.view.info.boats=visible
+  }
+  seek(x,z){
+    this.lastX=x;this.lastZ=z
+    if(!this.tiles||Math.hypot(x-this.x,z-this.z)<26)return
+    this.x=x;this.z=z
+    this.moveBoats(x,z)
+    const keep=[2620,3910,5320][this.quality]
+    const wanted=this.wanted=new Set()
+    const todo=[]
+    for(const g of this.tiles){
+      const d=Math.hypot(g.x+200-x,g.z+200-z)-g.r
+      const port=g.cranes.length||g.cargo.length||g.ships.length
+      if(d>(port?Math.max(4830,keep):keep))continue
+      for(let level=1;level>=0;level--){
+        if(level===0&&(d>[128,208,292][this.quality]||!g.decks.length&&!g.walls.length&&!g.cranes.length&&!g.lights.length&&!g.ships.length))continue
+        const key=g.key+':'+level
+        wanted.add(key)
+        if(this.active?.key!==key&&!this.groups.has(key))todo.push({key,group:g,level,d,rank:d+(level?0:380)})
+      }
+    }
+    for(const [key,t] of this.groups)if(!wanted.has(key)){
+      for(const n of t.nodes){n.removeFromParent();n.geometry.dispose()}
+      for(const n of t.shadows)n.removeFromParent()
+      this.sun.dirty++
+      this.groups.delete(key)
+    }
+    this.queue=todo.sort((a,b)=>a.rank-b.rank)
+    this.run()
+  }
+}

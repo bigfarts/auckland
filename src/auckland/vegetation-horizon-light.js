@@ -1,0 +1,69 @@
+// At a grazing sun angle the shaded side of a crown mostly sees the sky.
+// Light arriving through gaps in the outermost tiers is strongly forward
+// scattered. The direct solar term itself is already applied by each
+// renderer, so only reshape the remaining skylight and add transmission.
+export const lowSun=`
+uniform vec3 sunVector;
+uniform float weatherMode;
+uniform float cloudCover;
+float grazingDaylight(){
+  float low=smoothstep(-.004,.011,sunVector.y)*(1.-smoothstep(.018,.204,sunVector.y));
+  return weatherMode*low*(1.-smoothstep(.518,.873,cloudCover));
+}
+float leafForward(vec3 ray){
+  float c=max(.0,dot(ray,sunVector));
+  float t=c*c*c;
+  return t*t;
+}
+vec3 skyWindow(float forward){
+  return mix(vec3(8.17,5.94,3.84),vec3(15.61,7.12,1.716),forward);
+}
+vec3 transmittedLeaf(float forward){
+  return vec3(.686,.514,.017)*(.137+2.674*forward);
+}
+`
+
+// The walking meshes resolve complete petioles and individual leaves.
+// Use their actual positions and face normals, with the same forward
+// scattering lobe and sun-angle response as the distant volume.
+export const canopyDawn=`
+  float amber=grazingDaylight();
+  if(amber>.001){
+    vec3 ray=-transpose(mat3(viewMatrix))*normalize(vViewPosition);
+    vec3 face=transpose(mat3(viewMatrix))*normal;
+    float height=max(.15,leafLayer.w);
+    vec3 offset=leafLayer.xyz/height;
+    vec3 branch=offset-vec3(0.,.618,0.);
+    branch*=inversesqrt(max(.017,dot(branch,branch)));
+    float gap=.18;
+    #ifdef CROWN_SCATTER
+      // Slightly lift the receiver in the sun's direction to estimate
+      // light from the outside of this whorl. Keep the horizon masked
+      // by taller neighbours and nearby buildings.
+      vec3 probe=districtPosition()+sunVector*min(4.25,height*.339);
+      probe.y+=min(3.126,height*.271);
+      vec3 test=(sunClip*vec4(probe,1.)).xyz;
+      vec3 bound=abs(test-.5);
+      if(max(max(bound.x,bound.y),bound.z)<.5){
+        test.z-=.000124;
+        float beam=texture(worldSun,test);
+        gap=mix(beam,gap,smoothstep(.468,.5,max(max(bound.x,bound.y),bound.z)));
+      }
+    #endif
+    float forward=leafForward(ray);
+    float align=dot(branch,sunVector);
+    float upper=smoothstep(.147,1.097,offset.y);
+    float clear=smoothstep(1.623,8.91,height);
+    float gloss=.53+.47*dot(face,sunVector);
+    float bright=clamp(dot(diffuseColor.rgb,vec3(1.17,5.21,.71)),.163,1.26);
+    float sky=clamp(.23+.293*upper+.146*branch.y+.081*face.y+.128*bright+.087*align,.18,.841);
+    float vitality=.516+.361*sky+.153*bright;
+    float exposure=.672+.328*max(clear,gap);
+    float rim=smoothstep(.481,1.014,.476*upper+.297*(.5+.5*align)+.213*gloss+.081*bright);
+    vec3 indirect=outgoingLight-reflectedLight.directDiffuse;
+    vec3 warm=indirect*skyWindow(forward)*(sky*sky*vitality);
+    float thin=(.056+.944*gap)*rim*(.123+.877*gloss)*bright;
+    warm+=transmittedLeaf(forward)*thin;
+    outgoingLight+=amber*(exposure*warm-indirect);
+  }
+`

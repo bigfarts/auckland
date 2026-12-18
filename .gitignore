@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.DS_Store
+screens/
+stills/
+Auckland.html
+Auckland.html.building
+Freemans Bay.html
+*.building
+__pycache__/
+*.py[cod]
+.env
+.env.*
+*.key
+*.pem
+*.log

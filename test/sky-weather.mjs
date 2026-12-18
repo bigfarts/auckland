@@ -1,0 +1,189 @@
+// node test/sky-weather.mjs checks the survey tables and transformations.
+// URL=http://127.0.0.1:5196/ Q=1 node test/sky-weather.mjs adds WebGL checks.
+// Add PHOTO=1 to verify high-resolution captures and cancellation.
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {Matrix3,Vector3} from 'three'
+import {observer,cityInstant,ephemeris} from '../src/auckland/celestial.js'
+import {starRotation,lunarRotation} from '../src/auckland/sky-weather-stars.js'
+import {nearbyLight,urbanEmission} from '../src/auckland/sky-weather-urban.js'
+
+const asset=name=>readFileSync(new URL('../public/assets/atmosphere/'+name,import.meta.url))
+for(const stem of ['cirrus','stratus','galaxy','lunar']){
+  const image=asset(stem+'.webp')
+  assert.equal(image.toString('ascii',8,12),'WEBP')
+  assert.equal(image.length,image.readUInt32LE(4)+8)
+}
+const sunrise=asset('sunrise.png')
+assert.equal(sunrise.readUInt32BE(16),160)
+assert.equal(sunrise.readUInt32BE(20),96)
+const stars=asset('stars.bin')
+assert.equal(stars.length%6,0)
+assert.ok(stars.length/6>3600)
+const catalogued=(ra,dec,mag)=>{
+  for(let i=0;i<stars.length;i+=6){
+    const x=360*stars.readUInt16LE(i)/65535,y=180*stars.readUInt16LE(i+2)/65535-90
+    if(Math.abs(x-ra)<.03&&Math.abs(y-dec)<.03&&Math.abs(stars[i+4]/32-2-mag)<.05)return true
+  }
+  return false
+}
+assert.ok(catalogued(101.287,-16.716,-1.46),'Sirius')
+assert.ok(catalogued(95.988,-52.696,-.74),'Canopus')
+assert.ok(catalogued(186.65,-63.10,.76),'Acrux')
+assert.ok(catalogued(191.93,-59.69,1.25),'Mimosa')
+assert.ok(catalogued(187.79,-57.11,1.64),'Gacrux')
+const city=urbanEmission(asset('urban.bin'))
+const skyAt=(x,z)=>nearbyLight(city,{x,z})
+assert.ok(skyAt(1.6,-.21)>.8,'CBD')
+assert.ok(skyAt(-.5,16)>.7,'Manukau')
+assert.ok(skyAt(25,-32)<.2,'Hauraki Gulf')
+city.dispose()
+
+const spin=new Matrix3(),rotation=new Matrix3(),body=new Matrix3()
+const site=observer(0,0),j2000=Date.UTC(2000,0,1,12)
+starRotation(rotation,spin,site,0,j2000)
+assert.ok(new Vector3(site.cl,0,site.sl).applyMatrix3(rotation).distanceTo(new Vector3(0,1,0))<1e-6)
+for(let i=0;i<31;i++){
+  const epoch=cityInstant('2026-12-01',30)+i*86400000
+  const {sidereal,moon}=ephemeris(epoch,site)
+  starRotation(rotation,spin,site,sidereal,epoch)
+  lunarRotation(body,spin,rotation,epoch)
+  assert.ok(Math.abs(rotation.determinant()-1)<1e-6&&Math.abs(body.determinant()-1)<1e-6)
+  const southPole=new Vector3(0,0,-1).applyMatrix3(rotation)
+  assert.ok(Math.abs(southPole.y+site.sl)<.003)
+  const centre=new Vector3(...moon.vector).negate().applyMatrix3(body)
+  assert.ok(centre.x>.972,'Lunar near side should face Earth')
+}
+console.log(stars.length/6,'stars, mapped urban skyglow and a month of lunar orientations checked')
+
+if(process.env.URL){
+  const {chromium}=await import('playwright-core')
+  const quality=Number(process.env.Q??1),errors=[]
+  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu','--ignore-gpu-blocklist']})
+  try{
+    const page=await browser.newPage({viewport:{width:1080,height:640},reducedMotion:'reduce'})
+    page.on('pageerror',e=>errors.push(e.message))
+    page.on('console',m=>{
+      if(m.type()==='error'||/INVALID_OPERATION|feedback loop/.test(m.text()))errors.push(m.text().slice(0,640))
+    })
+    const url=process.env.URL+'?debug&probes=0&traffic=0&q='+quality+
+      '&weather=original&here=-458,-3346,-2.518,-.154,97.7,39.8'
+    await page.goto(url)
+    await page.waitForFunction(()=>window.view?.sky&&view.climate&&window.region,null,{timeout:120000})
+    const first=await page.evaluate(()=>{
+      const {weather,climate,sky}=view
+      const initial=[weather.weatherMode.value,weather.weatherSky.value,sky.ready]
+      climate.set({weather:'broken',date:'2026-12-18',hours:6+4/60,immediate:true})
+      sky.update(true)
+      return initial
+    })
+    assert.deepEqual(first,[0,null,false])
+    await page.waitForFunction(()=>view.sky.ready,null,{timeout:30000})
+    const maps=await page.evaluate(()=>{
+      const {renderer,weather:w,climate,sky,scene,info}=view
+      const sphere=scene.children.find(n=>n.renderOrder===100).material
+      const original=renderer.getRenderTarget()
+      function read(texture,x=.5,y=.5){
+        const rt=texture.renderTarget
+        const data=info.hdr?new Uint16Array(256):new Uint8Array(256)
+        renderer.readRenderTargetPixels(rt,Math.round((rt.width-8)*x),Math.round((rt.height-8)*y),8,8,data)
+        if(info.hdr&&data.some(v=>(v&0x7c00)===0x7c00))throw Error('Nonfinite radiance')
+        return data.some((v,i)=>i%4!==3&&v!==0)
+      }
+      function density(){
+        const rt=w.cloudShadow.value.renderTarget
+        const data=new Uint8Array(rt.width*rt.height*4)
+        renderer.readRenderTargetPixels(rt,0,0,rt.width,rt.height,data)
+        let sum=0
+        for(let i=0;i<data.length;i+=4)sum+=data[i]
+        return sum/(255*rt.width*rt.height)
+      }
+      function change(weather,hours){
+        climate.set({weather,hours,immediate:true})
+        sky.update(true)
+        return density()
+      }
+      const sunrise=density(),skyMap=w.weatherSky.value
+      const clear=change('clear',13),cloud=change('broken',13)
+      const footprint=w.cloudShadowBox.value.clone()
+      const target=renderer.getRenderTarget()
+      const reuse=!sky.update(false)
+      const light=read(skyMap,.51,.78)&&read(skyMap,.21,.98)&&read(sphere.uniforms.skyFocus.value,.5,.72)
+      const rain=change('squall',13)
+      change('clear',.5)
+      return {size:[skyMap.image.width,skyMap.image.height],mips:skyMap.generateMipmaps,
+        sunrise,clear,cloud,rain,light,reuse,restored:target===original,extent:footprint.z}
+    })
+    assert.equal(maps.size[0],2*maps.size[1])
+    assert.ok(maps.mips&&maps.light&&maps.reuse&&maps.restored&&maps.extent>0)
+    assert.equal(maps.sunrise,0)
+    assert.equal(maps.clear,0)
+    assert.ok(maps.cloud>.06&&maps.cloud<.89&&maps.rain>.89)
+    await page.waitForFunction(()=>view.sky.ready&&view.scene.getObjectByName('Southern stars')?.visible,null,{timeout:30000})
+    if(process.env.PHOTO){
+      const {checkEXR,checkGainMap}=await import('./film.mjs')
+      const {jpeg,exr,...film}=await page.evaluate(async()=>{
+        const {scene,sky,climate,photo,info}=view
+        climate.set({weather:'broken',hours:6.2,immediate:true})
+        view.draw()
+        const fields=scene.children.find(n=>n.renderOrder===100).material.uniforms
+        const original=fields.skyFocus.value,projection=fields.skyWindow.value.clone()
+        const controller=new AbortController()
+        const encoded=file=>new Promise((resolve,reject)=>{
+          const reader=new FileReader()
+          reader.onload=()=>resolve(reader.result.split(',')[1])
+          reader.onerror=()=>reject(reader.error)
+          reader.readAsDataURL(file.blob)
+        })
+        let live,disposed=0,samples=0,aborted=false
+        const watch=()=>{
+          const t=fields.skyFocus.value
+          if(t===original||t.name!=='Photographic sky')throw Error('Missing film sky')
+          if(!live){
+            live=t
+            live.renderTarget.addEventListener('dispose',()=>disposed++)
+          }
+          if(live!==t||sky.update(true))throw Error('Sky changed during exposure')
+          samples++
+        }
+        const options={edge:580,samples:1,limit:480,progress:watch}
+        const file=await photo(options)
+        const width=live.image.width
+        live=null
+        const exr=info.hdr?await encoded(await photo({...options,exr:true})):null
+        live=null
+        try{
+          await photo({...options,signal:controller.signal,progress(){watch();controller.abort()}})
+        }catch(error){
+          if(error.name!=='AbortError')throw error
+          aborted=true
+        }
+        const restored=fields.skyFocus.value===original&&projection.equals(fields.skyWindow.value)
+        const jpeg=info.hdr?await encoded(file):null
+        climate.set({weather:'clear',hours:.5,immediate:true})
+        sky.update(true)
+        return {aborted,disposed,samples,restored,width,size:file.blob.size,dims:[file.width,file.height],jpeg,exr}
+      })
+      if(exr){
+        assert.deepEqual(checkEXR(Buffer.from(exr,'base64')),film.dims)
+        assert.deepEqual(checkGainMap(Buffer.from(jpeg,'base64')),film.dims)
+      }
+      assert.equal(film.disposed,exr?3:2)
+      assert.equal(film.samples,exr?5:3)
+      assert.ok(film.aborted&&film.restored&&film.width>580&&film.size>1000)
+      console.log('Tiled still and cancellation',film)
+    }
+    const restored=await page.evaluate(()=>{
+      const {renderer,scene,climate,sky}=view
+      view.draw()
+      const points=scene.getObjectByName('Southern stars')
+      const count=points.geometry.attributes.position.count
+      climate.set({weather:'original',immediate:true})
+      const drew=sky.update(true)
+      return [count,points.visible,drew,renderer.getContext().getError()]
+    })
+    assert.deepEqual(errors,[])
+    assert.deepEqual(restored,[stars.length/6,false,false,0])
+    console.log('Sky quality',quality,maps)
+  }finally{await browser.close()}
+}

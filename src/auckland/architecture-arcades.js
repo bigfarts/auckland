@@ -1,0 +1,344 @@
+import {clamp,hash,within} from './world.js'
+import {shade} from '../mesh.js'
+import {garageBays} from './architecture-access.js'
+import {insideArcade} from './architecture-walk.js'
+import {recess} from './architecture-recess.js'
+import {ledge,rib} from './architecture-trims.js'
+import {elevation} from './architecture-elevation.js'
+
+const ignore=/^(artwork|public_bookcase|bench|picnic_table|post_box|atm|vending_machine|fountain|parking|taxi|drinking_water|toilets|information|viewpoint|shelter|car_sharing|bicycle_rental|fuel|charging_station|recycling|bus_station|place_of_worship|memorial|attraction|park|grave_yard|parking_entrance)$/
+const road=a=>a.k>=3&&a.k<=10&&!(a.flags&6)
+const walk=a=>a.k>9&&a.k<=13&&!(a.flags&6)
+const length=(a,c)=>Math.hypot(a.x-c.x,a.z-c.z)
+export function customers(b,m){
+  const {x,z,s,r}=m
+  const people=[]
+  for(const t of b.region.near(x,z,(m.c-m.a)*.5+1.8,(m.d-m.b)*.5+1.8)){
+    for(const [u,v,name,k,detail] of t.n||[]){
+      if((k!==1&&k!==2)||!name||ignore.test(detail)||/^(no name|unnamed|unknown|\d+)$/i.test(name))continue
+      const px=t.x+u,pz=t.z+v
+      if(px<m.a-1||px>m.c+1||pz<m.b-1||pz>m.d+1)continue
+      if(!within(r[1],px-s.x,pz-s.z,.1))continue
+      if(people.some(p=>p.name===name&&Math.hypot(px-p.x,pz-p.z)<12))continue
+      people.push({x:px,z:pz,name,detail,k})
+    }
+  }
+  return people
+}
+function publicFace(b,m,e,p,retail){
+  const {cx,cz,nx,nz,w}=e
+  if(w<2.58)return
+  const x=cx+nx*2,z=cz+nz*2
+  if(b.region.blocked(x,z,.28,n=>n.id!==m.id&&!insideArcade(n,x,z,.28,b.region)))return
+  const route=b.region.roadAt(x,z,16,road)||b.region.roadAt(x,z,12,walk)
+  let street=false,clear=6
+  if(route){
+    const {road:r}=route
+    const along=Math.abs(nx*r.tz-nz*r.tx)
+    const out=nx*(route.x-cx)+nz*(route.z-cz)
+    const facing=out/Math.max(1,Math.hypot(route.x-cx,route.z-cz))
+    street=facing>.44&&along>.52
+    if(r.k<=9&&street)clear=Math.max(.12,out-r.half-.51)
+  }
+  if(!street&&!retail)return
+  const span=retail?(p.central?6.61:7.74):9.36
+  const count=p.kind===10?garageBays(w):clamp(Math.round(w/span),1,34)
+  const units=[]
+  for(let k=0;k<count;k++){
+    const t=w*((k+.5)/count-.5),x=cx+nz*t,z=cz-nx*t
+    const grade=b.ground(x+nx*.3,z+nz*.3)
+    units.push({t,x,z,w:w/count,grade})
+  }
+  return {units,street,clear,retail}
+}
+
+// A shop point belongs to the measured shell containing it. Associate its sign
+// with the nearest unoccupied shopfront on a public edge, never a random lot.
+export function arcades(b,m,lines,p,reserved=[]){
+  const result=new Map()
+  if(b.level===2&&!p.distributed||![3,4,5,6,7,10].includes(p.kind))return result
+  const labels=customers(b,m)
+  const retail=p.kind===4||labels.length>0
+  for(const e of lines){
+    const a=publicFace(b,m,e,p,retail)
+    if(a)result.set(e,a)
+  }
+  const candidates=[]
+  for(const [e,a] of result){
+    for(const unit of a.units){
+      if(reserved.some(r=>r.e===e&&Math.abs(r.t-unit.t)<.003))continue
+      for(const label of labels){
+        const d=length(unit,label)
+        if(d>23)continue
+        const score=d+(a.street?0:3.5)+(e.w<4?4:0)
+        candidates.push({label,unit,score})
+      }
+    }
+  }
+  candidates.sort((a,c)=>a.score-c.score)
+  const assigned=new Set()
+  for(const {unit,label} of candidates){
+    if(unit.label||assigned.has(label))continue
+    unit.label=label
+    assigned.add(label)
+  }
+  let title=null,best=-Infinity
+  for(const [e,a] of result){
+    const signed=a.units.some(u=>u.label)
+    if(!signed&&!a.street&&(!retail||e.w<6.2||p.distributed)){result.delete(e);continue}
+    const centre=a.units[Math.floor(a.units.length*.5)]
+    const score=Math.min(23,e.w)+(a.street?8:0)+(signed?-10:0)
+    if(!centre.label&&score>best){best=score;title=centre}
+  }
+  if(title&&p.title&&!labels.some(l=>l.name.toLowerCase()===p.title.toLowerCase())){
+    title.label={name:p.title,detail:'building'}
+  }
+  return result
+}
+
+const signs=[0x314243,0x3e4f3d,0x2a2c2f,0xe8e1d8,0x932f28,0x443a34,0x324764,0x5d3233,0xe3dbb3,0x272f36]
+const food=[0x22362f,0x3c3330,0x6c2920,0x992a27,0xd4c4a2,0x352d28,0xa06d38]
+function palette(label,seed){
+  const {name='',detail,k}=label||{}
+  if(/^ANZ\b/i.test(name))return [0x005799,0xe7fafc]
+  if(/^ASB\b/i.test(name))return [0xf5c42c,0x141619]
+  if(/^Westpac\b/i.test(name))return [0xbc1527,0xffffff]
+  if(/^BNZ\b/i.test(name))return [0x103867,0xffffff]
+  if(/^Kiwibank\b/i.test(name))return [0x2e8b37,0xffffff]
+  if(/^Subway\b/i.test(name))return [0x176732,0xffdc45]
+  if(/^Life Pharmacy|^Mikko\b|^H\x26M\b/i.test(name))return [0xf1ece4,0x171818]
+  if(/^One NZ\b/i.test(name))return [0x29473f,0xecf5de]
+  if(/^Noel Leeming|^Bunnings|^Flight Centre|^Farmers Trading|^New World|^Westfield\b|^The Warehouse|^McDonald|^Pizza Hut/i.test(name))return [0xb5212d,0xfefcf4]
+  if(/^PAK.nSAVE|^JB Hi.Fi/i.test(name))return [0xf3cb1d,0x181812]
+  if(/^Four Square\b/i.test(name))return [0x2b6346,0xfffaf0]
+  if(/^House of Travel|^AA Auto|^Pet Direct|^AS Colour|^Ford\b/i.test(name))return [0x1c3f74,0xfbfaf5]
+  if(/^The Coffee Club|^Coffee Supreme|^Tank Juice/i.test(name))return [0x212626,0xf7f2e5]
+  if(/^Starbucks\b/i.test(name))return [0x164335,0xf1efe4]
+  if(/Pharmacy|Chemist/i.test(name)||detail==='pharmacy')return [0x18704b,0xffffff]
+  if(/Farmers|^Nike\b/i.test(name))return [0x16181b,0xf4f3ef]
+  if(/Countdown|Woolworths/i.test(name))return [0x215a37,0xe6f4df]
+  const range=k===1?food:signs
+  const bg=range[(seed>>>3)%range.length]
+  return [bg,bg>0xc00000?0x252626:0xfff9eb]
+}
+
+function inventory(label,shop,seed){
+  const d=label?.detail||''
+  if(!shop||/bank|building|office|travel_agency|hotel/.test(d))return 0
+  if(/musical_instrument/.test(d))return 6
+  if(/pharmacy|chemist|cosmetic|optician/.test(d))return 7
+  if(/clothes|shoe|department_store|fashion/.test(d))return 4
+  if(/hair|beauty|medical|health|vet|clinic|laundry|massage|gallery/.test(d))return 5
+  if(/electronics|copyshop|computer|agency|lawyer|financial|estate|repair|parts|service|centre/.test(d))return 0
+  if(label?.k===1)return /cafe|bakery|ice_cream/.test(d)?2:3
+  if(label)return /supermarket|convenience|dairy|liquor|tobacco|books|grocer|alcohol/.test(d)?1:seed%4
+  return [0,0,1,2,3,4,5][seed%7]
+}
+function board(b,l,r,y,top,z,col,shade=.72){
+  if(r<=l||top<=y)return
+  b.face('paint',col,[l,y,z],[r,y,z],[r,top,z],[l,top,z],null,[shade,shade,.977,.977])
+}
+// Physical aluminium sections up close, two-triangle profiles in the
+// middle band. Contact recesses keep the glass seated in the sash.
+function bar(b,l,r,y,h,z,col){
+  if(!b.level)ledge(b,l,r,y,h,z,col)
+  else board(b,l,r,y-h*.5,y+h*.5,z,col)
+}
+function stile(b,x,y,h,w,z,col){
+  if(!b.level)rib(b,x,y,h,w,z,col)
+  else board(b,x-w*.5,x+w*.5,y,h,z,col)
+}
+function door(b,x,base,head,w,metal,sign,letter,name,seed){
+  const l=x-w*.5,r=x+w*.5
+  bar(b,l,r,base+.063,.126,.19,metal)
+  bar(b,l,r,head,.096,.185,metal)
+  if(b.level)return
+  const hinge=seed&2?-1:1,handle=x+hinge*(w*.5-.143)
+  ledge(b,l,r,base+.017,.054,.426,0x838377)
+  board(b,l+.064,r-.064,base+.07,base+.164,.197,0xa2a4a0)
+  b.pipe([handle,base+.77,.226],[handle,base+1.28,.226],.018,0xc3baaa,'metal',.018,5,true)
+  for(const v of [.812,1.243])b.pipe([handle,base+v,.084],[handle,base+v,.227],.014,0xbeb69d,'metal',.014,5,false)
+  const other=x-hinge*(w*.5-.114)
+  board(b,other-.084,other+.084,head-.126,head-.042,.17,metal)
+  if(name&&seed%3!==1){
+    const span=clamp(name.length*.051,.317,w-.395)
+    b.label(name,x,base+1.582,.089,span,.109,0xf8f3e8,null,'shopfront')
+    for(let k=0;k<3;k++){
+      const d=k===0?.069:k===1?.113:.091
+      board(b,x-d,x+d,base+1.442-.024*k,base+1.451-.024*k,.088,0xdedacf)
+    }
+  }else if(seed%7===3)board(b,x-.143,x+.143,base+1.403,base+1.609,.09,sign)
+  if((seed&4)===4){
+    const u=x+hinge*(w*.5-.169)
+    board(b,u-.073,u+.073,base+1.399,base+1.446,.095,sign)
+    board(b,u-.051,u+.051,base+1.418,base+1.43,.098,letter)
+  }
+}
+function blade(b,x,y,z,d,bg,fg,name){
+  const lo=y-.253
+  b.box(x,lo,z,.089,.289,d,bg)
+  for(const side of [-1,1]){
+    b.box(x,y-.086,z+side*d*.36,.039,.176,.039,0x272a2b)
+    b.at(x+side*.049,lo,z,side*Math.PI*.5,()=>b.label(name,0,0,0,d*.948,.237,fg,bg,'shopfront'))
+  }
+}
+function fasciaPanel(b,t,w,y,ht,z,boardCol,sign,letter,label,seed,large){
+  const l=t-w*.5,r=t+w*.5
+  const alpha=boardCol===sign
+  const tall=!!label&&alpha&&seed%5===1&&ht>.398&&w>4.318
+  const y0=y-ht*.5,y1=y+ht*.5
+  const front=z+.072
+  board(b,l,r,y0,y1,front,boardCol,.893)
+  if(b.level<2){
+    b.face('paint',boardCol,[l,y1,front],[r,y1,front],[r,y1,z-.096],[l,y1,z-.096])
+    for(const u of [l,r])b.face('paint',boardCol,[u,y0,z-.092],[u,y0,front],[u,y1,front],[u,y1,z-.092])
+    b.at(0,0,z-.091,0,()=>bar(b,l,r,y1,.036,.172,shade(boardCol,1.13)))
+    if(!b.level){
+      const edge=shade(boardCol,.451)
+      board(b,l,l+.02,y0,y1,front+.004,edge)
+      board(b,r-.022,r,y0,y1,front+.004,edge)
+      board(b,l,r,y0,y0+.024,front+.004,edge)
+    }
+  }
+  if(!label||b.level===2)return
+  const name=label.name
+  const height=ht*(tall?.958:.866)
+  const width=clamp(name.length*height*(large?.504:.461)+.188,.739,w*.91)
+  const shifted=!large&&w-width>1.487&&seed%7===6
+  const anchor=shifted?l+.431+width*.5:t
+  const plaque=!alpha||tall
+  if(plaque){
+    const margin=tall?.154:.089
+    const high=height+margin*.659
+    b.box(anchor,y,front+.014,width+margin*1.14,high,.084,shade(sign,.79),'paint',.78)
+    board(b,anchor-width*.5-margin*.479,anchor+width*.5+margin*.479,y-high*.5+.022,y+high*.5-.021,front+.059,sign)
+  }
+  b.label(name,anchor,y,front+(plaque?.063:.006),width,height,letter,sign,'shopfront')
+}
+export function display(b,unit,cap,low,p,a,k){
+  const {t,w,grade,label}=unit
+  const seed=hash(unit.x,unit.z,p.seed)
+  const base=grade-low+.149
+  const h=cap-base
+  if(h<2.1)return
+  const detail=b.level===0
+  const shop=a.retail||!!label
+  const [sign,letter]=unit.sign||palette(label,seed)
+  const stock=unit.stock??inventory(label,shop,seed)
+  const heritage=p.podium===4||p.podium===8
+  const dark=heritage?0x392d24:0x272c2f
+  const metal=a.frame??((seed&1)||!shop?p.trim:heritage?0x503e30:0x7d8081)
+  const depth=a.depth??Math.min(a.clear,shop?(heritage?2.58:2.318):1.169)
+  const canopy=depth>.59&&(shop||!!label||!k)
+  const head=a.head==null?base+clamp(h-.53,2.04,shop?2.79:3.24):clamp(a.head,base+2.116,cap-.14)
+  const jamb=clamp(w*.046,.146,.395)
+  const inner=w-jamb
+  const count=Math.max(2,Math.round(inner/(shop?1.419:1.861)))
+  const span=inner/count
+  const left=t-inner*.5,right=t+inner*.5
+  const entry=Math.floor(count*(seed%4===0?.72:.45))
+  const doors=shop||!!label||k===Math.floor(a.units.length*.5)
+  const down=base-.44
+  const frame=head-base
+  const sill=base+(shop?heritage&&seed%3===1?.436:.183:.279)
+  const split=base+Math.min(2.173,frame-.116)
+  const trim=heritage?p.body:metal
+  const small=b.level===2
+  stile(b,t-w*.5,down,cap,jamb,.263,trim)
+  if(k===a.units.length-1)stile(b,t+w*.5,down,cap,jamb,.261,trim)
+  if(cap>head){
+    board(b,left,right,head,cap,.114,metal)
+    if(cap-head>1.634){
+      elevation(b,left,head+.558,right,cap-.152,.129,0,p.salt,metal,1,count)
+      if(!small)bar(b,left,right,cap-.067,.135,.257,metal)
+    }
+  }
+  elevation(b,left,base,right,head,.067,16+stock,(seed>>>8)&1023,dark,1,count)
+  if(small)board(b,left,right,down,sill,.179,dark)
+  else{
+    const darkFrame=shade(metal,.647)
+    const inset={left,right,base,head,z:.073}
+    const rail=frame>2.43&&(heritage||seed%5!==1)
+    const barHeight=base+Math.min(frame-.169,seed%6===4?2.46:split-base)
+    const fasciaColour=stock===5||stock===7?0xc0c4b9:dark
+    const tiled=heritage&&seed%5===1
+    for(let i=0;i<count;i++){
+      const l=left+i*span,r=l+span,x=l+span*.5
+      stile(b,l,base,head,.065,.158,metal)
+      recess(b,inset,l,base+frame*.5,.074,frame,.079,.494)
+      if(doors&&i===entry){
+        door(b,x,base,split,span,metal,sign,letter,label?.name,seed)
+        continue
+      }
+      board(b,l,r,down,sill,.177,tiled?shade(sign,.637):fasciaColour,.489)
+      if(!detail)continue
+      bar(b,l+.023,r-.023,sill,.052,.232,metal)
+      if(tiled){
+        for(let j=1;j<4;j++){
+          const v=sill-j*.096
+          board(b,l,r,v-.004,v+.004,.183,0x797672)
+        }
+      }
+      board(b,l+.031,r-.031,base+1.039,base+1.054,.085,0xbabbb2)
+      if((seed&32)===32)board(b,l+.031,r-.031,base+1.062,base+1.074,.084,0xbbbfb8)
+      recess(b,inset,x,sill,span,.086,.137,.39)
+    }
+    stile(b,right,base,head,.065,.158,metal)
+    bar(b,left,right,head,.104,.188,metal)
+    if(rail)bar(b,left,right,barHeight,.064,.163,metal)
+    if(detail){
+      board(b,left,right,head-.098,head-.048,.141,darkFrame)
+      if(heritage&&rail&&frame>2.64&&seed%5===2){
+        for(let i=0;i<count;i++)stile(b,left+(i+.5)*span,barHeight,head,.038,.138,metal)
+      }
+    }
+  }
+  if(!canopy&&!label)return
+  const projection=canopy?depth:.194
+  const fasciaH=a.thickness??clamp(h*.134,.36,.666)
+  const y=head+.014+fasciaH*.48
+  const finish=a.board??(shop||label?sign:metal)
+  const mask={left:t-w*.5,right:t+w*.5,base:down,head:cap,z:.126}
+  recess(b,mask,t,head+.013,w,.164,canopy?.663:.28,canopy?.516:.374)
+  const l=t-w*.5,r=t+w*.5
+  b.face('paint',metal,[l,head+.121,projection],[r,head+.121,projection],[r,head+.121,0],[l,head+.121,0])
+  b.face('paint',0xbebbad,[l,head-.029,0],[r,head-.029,0],[r,head-.029,projection],[l,head-.029,projection],null,[.398,.398,.941,.941])
+  fasciaPanel(b,t,w-.008,y,fasciaH,projection,finish,sign,letter,label,seed,a.distributed)
+  if(!canopy||b.level>=2)return
+  const lamps=w>5.4?[-.293,.293]:[0]
+  const z=projection*.536
+  const basis=b.m.elements
+  const yaw=Math.atan2(basis[8],basis[0])
+  for(const u of lamps){
+    const x=t+w*u
+    const width=seed%4===2?.254:.816
+    const {x:east,y:height,z:south}=b.worldPoint(x,head-.061,z)
+    const above=height-b.ground(east,south)-.12
+    if(above>1.8&&above<4.81){
+      b.canopyLights??=[]
+      b.canopyLights.push([east,south,height,above,yaw])
+    }
+    if(detail)b.face('paint',0x91928c,[x-width*.5-.036,head-.04,z-.079],[x+width*.5+.036,head-.04,z-.079],[x+width*.5+.036,head-.04,z+.079],[x-width*.5-.036,head-.04,z+.079])
+    b.face('archLantern',0xfbf4cd,[x-width*.5,head-.051,z-.056],[x+width*.5,head-.051,z-.056],[x+width*.5,head-.051,z+.056],[x-width*.5,head-.051,z+.056])
+  }
+  if(!detail)return
+  for(const x of [l,r])b.face('paint',metal,[x,head-.03,0],[x,head-.03,projection],[x,head+.121,projection],[x,head+.121,0])
+  const edge=shade(metal,.634)
+  board(b,l,r,head-.071,head+.014,projection+.038,edge)
+  for(const u of [-.327,.327]){
+    const x=t+w*u
+    if(cap-head>1.29)b.pipe([x,cap-.16,.119],[x,head+.117,projection-.17],.021,metal,'paint',.021,5,false)
+  }
+  if(label&&projection>1.32&&head-base>2.494&&label.name.length<=19){
+    blade(b,t-w*.31,head,projection*.53,Math.min(1.398,projection*.69),sign,letter,label.name)
+  }
+}
+
+export function storeys(b,e,p,a,low,bottom,cap){
+  const {w}=e
+  // Base recessed behind the displays. Each tenancy has its own threshold so
+  // awnings and shop doors can climb steep streets a few centimetres at a time.
+  const left=-w*.5,right=w*.5
+  b.face('plaster',shade(p.body,.744),[left,bottom,0],[right,bottom,0],[right,cap,0],[left,cap,0],null,[.29,.29,.836,.836])
+  if(!a.distributed)for(let k=0;k<a.units.length;k++)display(b,a.units[k],cap,low,p,a,k)
+}

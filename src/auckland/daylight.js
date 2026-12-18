@@ -1,0 +1,162 @@
+import * as T from 'three'
+import {home} from './archive.js'
+import {sunDir} from '../materials.js'
+
+export const trafficShadow=`
+uniform bool onRoad;
+uniform highp sampler2DShadow carSun;
+uniform mat4 carClip;
+float vehicleShadow(float beam,vec3 pos,vec3 N){
+  if(!onRoad||beam<.004||dot(vViewPosition,vViewPosition)>15500.)return beam;
+  vec3 n=transpose(mat3(viewMatrix))*N;
+  vec3 p=(carClip*vec4(pos+n*.042,1.)).xyz;
+  float edge=max(max(abs(p.x-.5),abs(p.y-.5)),abs(p.z-.5));
+  if(edge>=.5)return beam;
+  p.z-=.000163;
+  vec2 dx=vec2(.41,.163)/vec2(textureSize(carSun,0));
+  float visible=.5*(texture(carSun,p+vec3(dx,0.))+texture(carSun,p-vec3(dx,0.)));
+  return min(beam,mix(visible,1.,smoothstep(.432,.496,edge)));
+}
+`
+const light=trafficShadow+`
+uniform highp sampler2DShadow worldSun;
+uniform mat4 sunClip;
+uniform vec3 solarAxis;
+vec3 districtPosition(){
+  return cameraPosition-transpose(mat3(viewMatrix))*vViewPosition;
+}
+float staticBeam(float nearShadow,vec3 N){
+  float distanceM=length(vViewPosition);
+  if(distanceM<17.)return nearShadow;
+  vec3 n=transpose(mat3(viewMatrix))*N;
+  float ns=dot(n,solarAxis);
+  vec3 pos=districtPosition()+n*(.148-.061*abs(ns))*sign(ns);
+  vec3 p=(sunClip*vec4(pos,1.)).xyz;
+  float bound=max(max(abs(p.x-.5),abs(p.y-.5)),abs(p.z-.5));
+  if(bound>=.5)return 1.;
+  p.z-=.000131;
+  vec2 r=vec2(.542,.198)/vec2(textureSize(worldSun,0));
+  vec2 q=vec2(-r.y,r.x);
+  float shaded=.25*(texture(worldSun,p+vec3(r,0.))+
+                     texture(worldSun,p-vec3(r,0.))+
+                     texture(worldSun,p+vec3(q,0.))+
+                     texture(worldSun,p-vec3(q,0.)));
+  shaded=mix(shaded,1.,smoothstep(.467,.498,bound));
+  return mix(nearShadow,shaded,smoothstep(17.,23.87,distanceM));
+}
+float districtBeam(float nearShadow,vec3 N){
+  return vehicleShadow(staticBeam(nearShadow,N),districtPosition(),N);
+}
+`
+const c=Math.cos(home.angle),r=Math.sin(home.angle)
+const grids=`
+uniform highp sampler3D cityLight;
+uniform vec4 fineGrid;
+uniform vec4 wideGrid;
+vec3 surveyAxis(vec3 v){
+  return vec3(v.x*${c}+v.z*${r},v.z*${c}-v.x*${r},v.y);
+}
+vec4 gatherBox(vec4 grid,vec3 p,vec3 normal,vec3 cells,float base,out float amount){
+  vec3 u=(p-grid.xyz)*grid.w;
+  vec3 edge=min(u,cells-u);
+  amount=smoothstep(1.,8.5,min(edge.z,min(edge.x,edge.y)));
+  if(amount<.0001)return vec4(0.);
+  #ifdef CROWN_SCATTER
+    vec3 offset=normal*.37;
+  #else
+    vec3 offset=normal*.836;
+  #endif
+  vec3 uv=clamp(u+offset,vec3(.5),cells-.5)/cells;
+  uv.z=base+uv.z*.25;
+  vec4 incoming=texture(cityLight,uv);
+  vec4 harmonic=texture(cityLight,uv+vec3(0.,0.,.25));
+  vec3 lobe=harmonic.rgb*(255./127.)-1.;
+  float cosine=dot(lobe,normal);
+  #ifdef CROWN_SCATTER
+    cosine=cosine*.68+.051;
+  #endif
+  vec3 rgb=incoming.rgb*incoming.rgb*(1.69*max(.154,1.+2.*cosine));
+  float strength=dot(rgb,vec3(.24,.66,.1));
+  // Match the gain and black level of the street-centre light field.
+  vec3 bounced=mix(vec3(strength),rgb,.789)*1.21+vec3(.014,.013,.012);
+  return vec4(bounced,harmonic.a);
+}
+vec4 localIrradiance(vec3 normal,out float coverage){
+  vec3 pos=surveyAxis(districtPosition())+vec3(${home.x},${home.z},${home.alt});
+  vec3 n=surveyAxis(transpose(mat3(viewMatrix))*normal);
+  vec3 cells=vec3(textureSize(cityLight,0))*vec3(1.,1.,.25);
+  float nearAmount,farAmount;
+  vec4 value=gatherBox(fineGrid,pos,n,cells,0.,nearAmount);
+  coverage=nearAmount;
+  if(nearAmount<.999){
+    vec4 surrounding=gatherBox(wideGrid,pos,n,cells,.5,farAmount);
+    float k=(1.-nearAmount)*farAmount;
+    coverage+=k;
+    value=mix(value,surrounding,k/max(.0001,coverage));
+  }
+  return value;
+}
+`
+const applyBounce=`
+  #include <lights_fragment_end>
+  if(fineGrid.w>0.){
+    float gridWeight;
+    vec4 beam=localIrradiance(normal,gridWeight);
+    #ifdef STANDARD
+      vec3 baseLayer=material.diffuseContribution;
+    #else
+      vec3 baseLayer=material.diffuseColor;
+    #endif
+    reflectedLight.indirectDiffuse=mix(reflectedLight.indirectDiffuse,baseLayer*beam.rgb,gridWeight);
+    float gloss=clamp(.28+beam.a*1.04+.41*dot(beam.rgb,vec3(.24,.66,.1)),.22,1.08);
+    reflectedLight.indirectSpecular*=mix(1.,gloss,gridWeight);
+  }
+  #ifndef CROWN_SCATTER
+    float viewSpan=length(vViewPosition);
+    float aboveGround=(transpose(mat3(viewMatrix))*vViewPosition).y;
+    float highAngle=smoothstep(11.,86.,aboveGround);
+    float scaleRange=smoothstep(66.-47.*highAngle,299.-146.*highAngle,viewSpan);
+    float zenith=max(.0,(transpose(mat3(viewMatrix))*normal).y);
+    // Bring the street's physically lit surfaces towards the same
+    // radiometric response as the surveyed buildings at their join.
+    reflectedLight.directDiffuse*=1.-(.215+.232*zenith)*scaleRange;
+    reflectedLight.indirectDiffuse*=1.-.273*scaleRange;
+    reflectedLight.indirectSpecular*=1.-.42*scaleRange; 
+  #endif
+`
+// Clipping a quad exactly onto a contour can leave a vanishing normal.
+// Fall back to the unperturbed surface, or finally the geographic up axis,
+// before a reflected ray queries the sky or the irradiance cache.
+const irradiance=`
+  if(!(dot(normal,normal)>.01)){
+    normal=dot(nonPerturbedNormal,nonPerturbedNormal)>.01?
+      nonPerturbedNormal:mat3(viewMatrix)[1];
+  }
+`+T.ShaderChunk.lights_fragment_begin
+  .replace(/getShadow\( directionalShadowMap[^;]+? \)/,'districtBeam($&,geometryNormal)')
+  .replace('getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal )',
+   'getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal )*vec3(.911,.962,1.043)')
+
+// All transient surfaces, including instanced crowns, share a rolling
+// cascade. Keep the baked surfaces on their own calibrated light field.
+export function regionalSun(m,overview){
+  if(!overview||!m?.isMaterial||!(m.isMeshStandardMaterial||m.isMeshLambertMaterial||m.isMeshPhongMaterial)||m.userData.regionalSun)return m
+  const hook=m.onBeforeCompile,key=m.customProgramCacheKey()
+  m.userData.regionalSun=true
+  m.customProgramCacheKey=()=> 'Auckland daylight '+key
+  m.onBeforeCompile=(s,r)=>{
+    hook.call(m,s,r)
+    Object.assign(s.uniforms,overview)
+    if(m.userData.vegetation&&!m.userData.trunk)s.defines={...s.defines,CROWN_SCATTER:1}
+    s.uniforms.solarAxis={value:sunDir}
+    s.fragmentShader=s.fragmentShader
+      .replace('#include <lights_fragment_begin>',irradiance)
+      .replace('#include <lights_fragment_end>',applyBounce)
+      .replace('void main() {',light+grids+'\nvoid main() {')
+  }
+  return m
+}
+export function daylight(mat,overview){
+  mat.overview=overview
+  for(const item of Object.values(mat))regionalSun(item,overview)
+}
