@@ -182,6 +182,14 @@ function veil(){
     side:T.DoubleSide,alphaTest:.365})
 }
 export function finishes(mat){
+  // The scanned plaster carries the limewash. The finer mineral normal
+  // supplies the broken highlight and grazing relief of a roughcast finish.
+  const grit=mat.aggregate?.normalMap?.clone()
+  if(grit){
+    grit.repeat.set(1.786,1.786)
+    mat.roughcast=new T.MeshStandardMaterial({map:mat.plaster.map,normalMap:grit,
+      color:mat.plaster.color,roughness:.917,normalScale:new T.Vector2(.86,.86),vertexColors:true})
+  }else mat.roughcast=mat.plaster
   mat.joinery=joineryMaterial()
   mat.asbVeil=veil()
   mat.archScreen=screen()

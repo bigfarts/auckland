@@ -1,5 +1,7 @@
 // Rasterise the survey to Albedo+opacity cells in WASM memory. Heights
 // are NZVD metres. Grid columns are x+z*n; the vertical stride is n*n.
+import {surveyRoof} from './architecture-roof-survey.js'
+import {appearanceFor} from './architecture-appearance.js'
 import {boundaryGrid} from './boundary-light.js'
 import {District} from './batch.js'
 import {bridgeClearances} from './archive.js'
@@ -116,7 +118,7 @@ export function lightGrid(region,grid,options,wide,centre){
     const home=kind===1||kind===2||kind===9
     const style=home?null:profile(m)
     const building=home?house:colour(style.body,style.form<=1?.52:.74)
-    const finish=colour(tone,.91)
+    const finish=colour(appearanceFor(fid)?.roof??tone,.91)
     const y=id(ground+(wall*.66+top*.34)*.1)
     const low=canopy?y:raised!=null?id(ground):0
     function block(l,high){
@@ -131,6 +133,22 @@ export function lightGrid(region,grid,options,wide,centre){
       for(const v of volumes){
         if(v.east<x0||v.south<z0||v.x>x0+span||v.z>z0+span)continue
         polygon(0,0,1,[v.path],block(id(v.bottom),id(v.top)))
+      }
+      continue
+    }
+    const roof=raised==null&&surveyRoof(m)
+    if(roof){
+      // Scan each facet into the same cells as ordinary roofs. A
+      // triangle's plane includes vertex rounding, so even narrow parts
+      // join without passing light through the base of a step.
+      for(const {a,b,c,dx,dz,gx,gz} of roof.faces){
+        const paint=colour(appearanceFor(fid,Math.hypot(gx,gz))?.roof??tone,.91)
+        polygon(0,0,1,[[a[0],a[2],b[0],b[2],c[0],c[2]]],index=>{
+          const x=x0+(index%n+.5)*step,z=z0+(Math.floor(index/n)+.5)*step
+          const high=id(a[1]+(x-a[0])*dx+(z-a[2])*dz)
+          const l=Math.max(levels[index]+1,low),last=Math.min(high,h-1)
+          for(let k=l;k<=last;k++)grid[index+k*N]=k===high?paint:building
+        })
       }
       continue
     }

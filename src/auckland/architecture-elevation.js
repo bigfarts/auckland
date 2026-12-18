@@ -1,4 +1,6 @@
 import {clamp,hash,noise} from './world.js'
+import {appearanceFor} from './architecture-appearance.js'
+import {institutionUse} from './architecture-institution-use.js'
 import {landmark} from './architecture-landmarks.js'
 import {localCharacter} from './architecture-character.js'
 import {splitLevel} from './roof-levels.js'
@@ -40,9 +42,12 @@ export function profile(m){
     height,kind:4,title:hall.title,central,residential:false,seed,storey:5.541}
   const family=localCharacter(x,z)
   const characterRow=(family===7||family===8)&&height<16.4&&(kind===4||kind===5)
-  const residential=kind===3||/apartments|residences|terraces|hotel/i.test(title)
+  const use=kind===7?institutionUse(r):''
+  const exterior=appearanceFor(id)
+  const residential=!use&&(kind===3||/apartments|residences|terraces|hotel/i.test(title))
   let form
-  if(kind===10)form=9
+  if(use)form=/^(gymnasium|theatre|hall|auditorium|swimming_pool)$/.test(use)?10:exterior?.finish==='brick'?8:2
+  else if(kind===10)form=9
   else if(kind===6&&height<18)form=7
   else if(kind===8)form=4
   else if(kind===7&&height<19)form=select([2,8,6,2],seed)
@@ -53,27 +58,32 @@ export function profile(m){
   else if(!central&&height<19)form=select([2,2,3,6,8,4],seed)
   else if(height>22)form=select([0,1,1,2,2,3,6,3],seed)
   else form=select(rows,seed)
-  const podium=levels.length&&height>23&&wall<165&&form<4?select([3,2,0,6],seed>>>5):form
-  const body=select(form===4?masonry:form===8?warm:form<2?metals:concrete,seed>>>8)
+  if(!use&&kind!==10&&exterior?.finish==='brick'&&!residential)form=8
+  if(!use&&kind!==10&&exterior?.finish==='glass'&&height>=7.4)form=1
+  const podium=!use&&levels.length&&height>23&&wall<165&&form<4?select([3,2,0,6],seed>>>5):form
+  const body=exterior?.wall??select(form===4?masonry:form===8?warm:form<2?metals:concrete,seed>>>8)
   const trim=select(form===4?concrete:form<2?metals:enamel,seed>>>16)
   const salt=(seed>>>13)&1023
   // Keep a raised retail hall in the panel finish of the covered shops
   // below. The upper slab alone is no evidence of another windowed floor.
   if(kind===4&&levels.length&&Math.max(m.c-m.a,m.d-m.b)>95.6&&splitLevel(m.s,r))form=10
-  return {form,body,trim,podium,salt,height,kind,title,central,residential,seed,family,characterRow}
+  return {form,body,trim,podium,salt,height,kind,title,central,residential,seed,family,characterRow,use}
 }
 
 export function bays(width,form,salt){
   return clamp(Math.round(width/(widths[Math.min(form,16)]*(.893+.221*noise(form,salt)))),1,504)
 }
-export function elevation(b,x1,y1,x2,y2,z,form,salt,body,rows=1,cols=bays(x2-x1,form,salt),shade=.66){
-  if(y2<=y1||x2<=x1)return
+export function elevationUV(form,salt,rows,cols){
   // Retail windows share one room across all of a tenancy's mullions.
   // Reserve six bits of the row tag for its full width in glazed bays.
   if(form>=16)salt=((salt&15)*64)+clamp(Math.round(cols),1,63)
   // Tags 32–47 are occupied by portals for the original sixteen
   // inventories. The following banks use the same decoder, with no door.
   const u=(form>=32&&cols<64?form+16:form)*512,v=salt*128,right=u+cols,top=v+clamp(rows,.01,124)
+  return [u,v,right,v,right,top,u,top]
+}
+export function elevation(b,x1,y1,x2,y2,z,form,salt,body,rows=1,cols=bays(x2-x1,form,salt),shade=.66){
+  if(y2<=y1||x2<=x1)return
   b.face('urbanGlass',body,[x1,y1,z],[x2,y1,z],[x2,y2,z],[x1,y2,z],
-    [u,v,right,v,right,top,u,top],[shade,shade,.973,.973])
+    elevationUV(form,salt,rows,cols),[shade,shade,.973,.973])
 }

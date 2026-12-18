@@ -1,0 +1,51 @@
+// A historical page can contain the old mass even when the current
+// walking sheet has a different outline, building class or fitted roof.
+// Register one exact span per building, regardless of how many of those
+// sources changed. Never discover a building from its new centre.
+import {registeredPages} from './architecture-registration-data.js'
+import {shapeHash} from './architecture-clearance.js'
+import {applyInstitution} from './architecture-institution-use.js'
+import {applyReconciliation} from './architecture-reconcile.js'
+import {gunzipSync} from '../../vendor/three/fflate.module.js'
+
+export function surveyBuildings(i,j,rows){
+  // Sparse array slots acquire nulls in JSON, notably before slot 14
+  // (a recovered ridge). The builder expects lists for tiers and holes.
+  for(const r of rows)if(r.length>10){
+    r[9]??=''
+    r[10]??=[]
+    r[11]??=[]
+  }
+  applyInstitution(i,j,rows)
+  applyReconciliation(i,j,rows)
+  return rows
+}
+
+function unpack(data){
+  if(typeof data!=='string')return data
+  const raw=atob(data),bytes=new Uint8Array(raw.length)
+  for(let k=0;k<raw.length;k++)bytes[k]=raw.charCodeAt(k)
+  return JSON.parse(new TextDecoder().decode(gunzipSync(bytes)))
+}
+
+export function registeredBuildings(i,j,p,n,size,prior){
+  const page=unpack(registeredPages[i+'_'+j])
+  if(!page||page[0]!==n||page[1]!==size)return prior
+  let rows
+  for(let k=2;k<page.length;k++){
+    const [first,count,digest,source]=page[k],end=first+count
+    if(first<0||!count||end>n||shapeHash(p,n,first,count)!==digest)continue
+    const active=rows||prior
+    const old=active?.find(q=>q.first<end&&q.end>first)
+    if(old&&(old.first!==first||old.end!==end||source&&old.r?.[0]!==source[0]))continue
+    rows??=prior?.slice()||[]
+    // A prior roof correction on exactly this span is superseded by
+    // the current source record. A removed shape contributes no faces.
+    const edited=source?surveyBuildings(i,j,[source.slice()]):null
+    const record={first,end,r:edited?.[0]??null}
+    if(edited?.length>1)record.parts=edited.slice(1)
+    if(old)rows[rows.indexOf(old)]=record
+    else rows.push(record)
+  }
+  return rows?rows.sort((a,b)=>a.first-b.first):prior
+}

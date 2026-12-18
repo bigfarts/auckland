@@ -1,0 +1,130 @@
+import {shade} from '../mesh.js'
+import {clamp} from './world.js'
+import {elevationUV} from './architecture-elevation.js'
+
+// Metres along the observed edge, NZVD2016 elevation, offset out of
+// the wall. This convention also works on interior courts and roof steps.
+export function facade(b,e,p,inset=0){
+  const {nx,nz,x,z}=e
+  const far=b.level===3,close=b.level===0
+  const pigment=(col,k)=>{
+    const tone=shade(col,k)
+    return far?tone.getHex():tone
+  }
+  const pos=(u,y,h=0)=>[x+u*nz+(h-inset)*nx,y,z-u*nx+(h-inset)*nz]
+  const uv=(x,y,mat)=>{
+    const t=y-p.base
+    if(mat==='archBrick'||mat==='archBlock'||mat==='batten')return [x,t]
+    if(mat==='siding')return [t/3.4,x/2.4]
+    return [x*.5,t*.5]
+  }
+  function poly(points,body=p.body,h=0,mat=p.material,ao){
+    const [a,c,d,f]=points.map(([u,y,v=h])=>pos(u,y,v))
+    b.face(far?'far':mat,body,a,c,d,f,far?null:points.flatMap(([u,y])=>uv(u,y,mat)),ao)
+  }
+  function fill(l,r,y,v,h=0,tone=p.body,material=p.material,ao){
+    if(r-l<.0001||v-y<.0001)return
+    poly([[l,y],[r,y],[r,v],[l,v]],tone,h,material,ao)
+  }
+  // A projecting sill or string course with a visible top and soffit.
+  // Caps matter on projecting ends, but never cover the buried back.
+  function band(l,r,y,v,front,back,colour,caps=true,full=true){
+    if(v-y<.0001||r-l<.0001)return
+    const a=pos(l,y,front),c=pos(r,y,front),d=pos(r,v,front),f=pos(l,v,front)
+    b.face('paint',colour,a,c,d,f,null,[.76,.76,1,1])
+    if(front-back<=.001||!full)return
+    const A=pos(l,y,back),C=pos(r,y,back),D=pos(r,v,back),F=pos(l,v,back)
+    b.face('paint',colour,f,d,D,F)
+    b.face('paint',pigment(colour,.72),a,A,C,c)
+    if(caps){
+      b.face('paint',colour,A,a,f,F)
+      b.face('paint',colour,c,C,D,d)
+    }
+  }
+  function bar(u,y,v,t,h,d,colour){
+    if(Math.hypot(u-v,y-t)<.001)return
+    b.line(...pos(u,y,h),...pos(v,t,h),d,d,colour)
+  }
+  function window(l,r,floor,head,options={}){
+    const {sill=floor,rise=0,top=head,offset=0,depth=.146,seed=p.salt,door=false,
+      sash=p.frame,trim=p.trim,old=p.old,edge=.06,stack=false,alcove=false,open=false}=options
+    const a=(l+r)*.5,w=r-l,H=head-sill
+    if(w<.14||H<.14)return
+    const radius=w*.5,round=Math.min(rise,H-.021)
+    const jamb=head-round,back=offset-depth,bottom=sill
+    const steps=!round?1:far?6:close?14:b.level===1?10:8
+    const curve=(i,thickness=0)=>{
+      if(!round)return [i?r:l,jamb+thickness]
+      const t=i*Math.PI/steps
+      return [a-(radius+thickness)*Math.cos(t),jamb+(round+thickness)*Math.sin(t)]
+    }
+    const rim=Array.from({length:steps+1},(_,i)=>curve(i))
+    const unlit=alcove?0x302d26:door?0x383a39:0x475156
+    const colour=pigment(p.body,alcove?.57:.82)
+    // The wall above a head ends at the intrados. No mask or dark
+    // rectangle is superimposed on the masonry in front of a window.
+    for(let i=0;i<steps;i++){
+      const [x,y]=rim[i],[u,v]=rim[i+1]
+      if(top>Math.max(y,v)+.001)poly([[x,y],[u,v],[u,top],[x,top]],p.body,offset)
+      else if(y<top-.001)poly([[x,y],[u,top],[x,top]],p.body,offset)
+      else if(v<top-.001)poly([[x,top],[u,v],[u,top]],p.body,offset)
+      if(round&&edge>.002){
+        const [c,d]=curve(i+1,edge),[m,n]=curve(i,edge)
+        poly([[x,y],[u,v],[c,d],[m,n]],trim,offset+.033,'paint')
+      }
+    }
+    fill(l,r,floor,sill,offset)
+    const soffit=pigment(colour,.77)
+    const outside=[[l,sill],[r,sill],...rim.slice().reverse()]
+    for(let i=0;i<outside.length;i++){
+      const [u,y]=outside[i],[v,t]=outside[(i+1)%outside.length]
+      if(i===0&&open)continue
+      b.face('paint',i>=2&&i<=steps+1?soffit:colour,pos(u,y,offset),pos(v,t,offset),
+        pos(v,t,back),pos(u,y,back),null,[.98,.98,.53,.53])
+    }
+    if(open)return
+    if(alcove||far)fill(l-.004,r+.004,bottom-.004,head+.004,back,unlit,'paint')
+    else{
+      const count=options.lights??clamp(Math.round(w/(old?.905:1.122)),1,9)
+      const tex=elevationUV(door?16:24,seed,1,count)
+      b.face('urbanGlass',0x333a3b,pos(l,bottom,back),pos(r,bottom,back),
+        pos(r,head,back),pos(l,head,back),tex,[.66,.66,round?.62:.93,round?.62:.93])
+      if(b.level<2){
+        const thick=door?.069:old?.045:.055,z=back+.037,light=shade(sash,.87)
+        const panes=old&&close?Math.max(count,Math.round(w/.425)):count
+        const pitch=w/panes
+        const transom=door?Math.min(jamb-.2,sill+2.11):jamb-Math.min(.49,(jamb-sill)*.259)
+        for(let k=0;k<=panes;k++){
+          const m=l+k*pitch
+          const t=round?Math.sqrt(Math.max(0,1-((m-a)/radius)**2))*round:0
+          const wide=!k||k===panes||Math.abs(k*count/panes-Math.round(k*count/panes))<.01
+          const dx=wide?thick:.023
+          fill(m-dx*.5,m+dx*.5,sill,jamb+t,z,wide?sash:light,'paint')
+        }
+        const rail=(y,h)=>fill(l,r,y-h*.5,y+h*.5,z+.006,sash,'paint')
+        rail(sill+.033,.067)
+        rail(jamb-.026,.056)
+        if(jamb-sill>1.098){
+          rail(transom,door?.088:.059)
+          if(stack||old&&!door)rail((sill+transom)*.5,.045)
+          if(close&&old&&!door&&transom-sill>1.52){
+            for(const q of [.25,.75])rail(sill+(transom-sill)*q,.021)
+          }
+        }
+        if(close&&door){
+          fill(l,r,sill,sill+.308,back+.05,light,'paint')
+          for(const s of [-1,1])bar(a+s*.121,sill+.78,a+s*.121,sill+1.19,back+.094,.024,0xbeb9ab)
+        }
+        if(round&&close&&old)for(const s of [-1,1])bar(a,jamb,a+s*radius*.707,jamb+round*.707,z+.009,.025,sash)
+      }
+    }
+    if(!door&&!far){
+      const lip=old?.103:.056
+      band(l-.065,r+.065,sill-lip,sill+.014,offset+(old?.104:.06),back-.01,trim,true,b.level<2)
+    }
+    if(round&&edge>.002){
+      for(const x of [l-edge,r])fill(x,x+edge,sill,jamb,offset+.033,trim,'paint')
+    }
+  }
+  return {b,e,p,pos,poly,fill,band,bar,window,far,close}
+}

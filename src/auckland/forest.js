@@ -6,6 +6,7 @@ import {fitCrown} from './vegetation-clearance.js'
 import {trimForTraffic} from './vegetation-banks.js'
 import {fittedGarden,raisedSkirt} from './vegetation-garden.js'
 import {lightpathVerge} from './vegetation-lightpath.js'
+import {siteGardens} from './vegetation-site-beds.js'
 import {campusBeds} from './vegetation-campus-beds.js'
 import {civicBeds} from './vegetation-civic.js'
 import {nikauRing,stormBeds} from './vegetation-promenades.js'
@@ -113,6 +114,7 @@ export function treesIn(b,pack=false){
   quayBeds(b)
   headlandSkirt(site)
   understory(site)
+  siteGardens(site)
   lightpathVerge(b)
   const jets=fountains(site)
   if(pack){

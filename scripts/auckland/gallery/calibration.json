@@ -1,0 +1,100 @@
+{
+  "summary": {
+    "images": 67,
+    "buildings": 64,
+    "sheets": 22,
+    "roles": {
+      "retail": 23,
+      "worship": 9,
+      "office": 8,
+      "school": 6,
+      "service": 3,
+      "hospitality": 10,
+      "arts": 2,
+      "transport": 1,
+      "civic": 1,
+      "library": 2,
+      "university": 1,
+      "leisure": 1
+    },
+    "licences": {
+      "cc0": 53,
+      "pd": 14
+    },
+    "camera": 67,
+    "dated": 67,
+    "headings": {
+      "M": 44
+    },
+    "captionDirections": 6,
+    "additionalViews": 5,
+    "osmTags": {
+      "building:levels": 24,
+      "roof:colour": 1,
+      "roof:shape": 1
+    },
+    "wikidataProps": {
+      "P1101": 3,
+      "P149": 4,
+      "P1619": 8
+    },
+    "named": 39,
+    "educationIDs": 5,
+    "edge": 67,
+    "textHints": {
+      "timber": 2,
+      "gothic": 1,
+      "mission": 1,
+      "arches": 1,
+      "verandah": 1
+    }
+  },
+  "primary": 64,
+  "repeatViews": 3,
+  "tiers": {
+    "priority": 31,
+    "candidate": 36
+  },
+  "residuals": {
+    "allCaptionedEdges": {
+      "n": 209,
+      "medianDeg": 19.2,
+      "p75Deg": 33.2,
+      "p90Deg": 53.2,
+      "within30": 145,
+      "over60": 18
+    },
+    "allTrueExifEdges": {
+      "n": 3,
+      "medianDeg": 33.3,
+      "p75Deg": 73.4,
+      "p90Deg": 97.5,
+      "within30": 1,
+      "over60": 1
+    },
+    "pdSelectedCaptioned": {
+      "n": 6,
+      "medianDeg": 5.4,
+      "p75Deg": 17.9,
+      "p90Deg": 26.5,
+      "within30": 5,
+      "over60": 0
+    },
+    "strongAndClearPlan": {
+      "n": 144,
+      "medianDeg": 18.6,
+      "p75Deg": 32.1,
+      "p90Deg": 49.8,
+      "within30": 101,
+      "over60": 13
+    }
+  },
+  "sensitivity5m": {
+    "n": 67,
+    "medianDeg": 12.5,
+    "p75Deg": 20.1,
+    "p90Deg": 33.6,
+    "within30": 58,
+    "over60": 0
+  }
+}

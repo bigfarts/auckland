@@ -10,6 +10,8 @@ import {railDecks,railSamples} from '../scripts/auckland/architecture-rail-decks
 import {unpackSheet} from '../src/auckland/archive.js'
 import {outlook} from '../src/auckland/outlook-build.js'
 import {reviewed} from '../src/auckland/architecture-clearance-data.js'
+import {outlinePages} from '../src/auckland/architecture-reconcile-data.js'
+import {structureStamp} from '../src/auckland/architecture-plan-stamp.js'
 import {crowns} from '../src/auckland/architecture-crowns.js'
 import {obsoleteShapes} from '../src/auckland/architecture-clearance.js'
 import {sites} from '../src/auckland/architecture-clearance-sites.js'
@@ -67,7 +69,7 @@ assert.equal(candidates.length,crowns.length)
 const dated=new Set(Object.values(plots).flat())
 assert.deepEqual(Object.keys(plots),['2017','2020','2022'])
 assert.equal(dated.size,351)
-let clearSamples=0
+let clearSamples=0,reconciled=0
 let removed=0,retained=0,ranges=0,renewed=0,flyover=0
 for(const [key,ids] of Object.entries(reviewed)){
   const [i,j]=key.split('_').map(Number)
@@ -80,6 +82,9 @@ for(const [key,ids] of Object.entries(reviewed)){
   // Rā Hihi supersedes a separate set of 31 footprints whose original
   // geometry and distant triangle checksums are checked in terrain-pakuranga.
   const works=new Set(j===5&&formerParcels[i]?formerParcels[i][2].map(row=>row[0]):[])
+  // Separate survey corrections retire only an exact archived plan. A
+  // replacement outline must keep its owner and pass the usual retention test.
+  const retired=new Map((outlinePages[key]||[]).filter(q=>q[2]===null).map(q=>[q[0],q[1]]))
   for(const r of original){
     const id=r[0]
     if(ids.includes(id)){
@@ -144,11 +149,17 @@ for(const [key,ids] of Object.entries(reviewed)){
     }else if(works.has(id)){
       assert(!records.has(id),'Obsolete Pakūranga footprint '+id)
       flyover++
+    }else if(retired.has(id)){
+      assert.equal(structureStamp(r),retired.get(id),'Different archived contour '+id)
+      assert(!records.has(id),'Retired survey plan remains '+id)
+      retired.delete(id)
+      reconciled++
     }else if(!structures.omit.includes(id)){
       retained++
       assert(records.has(id),'Unexpected removal '+id)
     }
   }
+  assert.equal(retired.size,0,'Unmatched survey retirements in '+key)
   if(!sites[key])continue
   const archive=read(key,'outlook')
   const start=16+14*archive.readUInt32LE(8)
@@ -173,8 +184,9 @@ for(const [key,ids] of Object.entries(reviewed)){
   assert(!(obsoleteShapes(i,j,copy,n,size,null)||[]).some(s=>s.first===stale[0].first),
     'Changed geometry must be kept')
 }
+assert.equal(reconciled,41)
 assert.equal(flyover,31)
 assert.equal(dated.size,0,'All cleared lots must match their archived house or outbuilding')
 assert.equal(removed,approved.length)
 assert.equal(renewed,replaced.size)
-console.log({removed,retained,flyover,ranges,crowns:crowns.length,clearSamples,verifiedRails})
+console.log({removed,retained,reconciled,flyover,ranges,crowns:crowns.length,clearSamples,verifiedRails})

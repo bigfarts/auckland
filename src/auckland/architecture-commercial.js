@@ -1,4 +1,6 @@
 import {clamp,noise} from './world.js'
+import {surveyShell} from './architecture-survey-shell.js'
+import {drawCrowns} from './architecture-roof-crowns.js'
 import {rooftop} from './architecture-rooftop.js'
 import {shade} from '../mesh.js'
 import {corners,edges,fascia} from './roofs.js'
@@ -198,6 +200,7 @@ export function commercial(b,m,outline,lines,low,under,colour){
   const walk=retailWalk(m,b.region)
   if(walk.cover)return
   const p=apartmentProfile(m,profile(m))
+  if(under==null&&surveyShell(b,m,outline,lines,low,p))return
   if(p.hall)return hallShell(b,m,low,p,colour)
   if(kind===1||kind===2){
     const shops=neighbourhoodShop(b,m,outline,lines,low,under,colour,p)
@@ -308,6 +311,7 @@ export function commercial(b,m,outline,lines,low,under,colour){
   }
   if(kiwi)return
   const layers=levels.length?stacked(b,m,low,wall,p,levels,colour):[]
+  if(!p.special)drawCrowns(b,m,height,p)
   rooftop(b,m,lines,outline,cutouts,height,layers,low,p,designed)
   if(p.special)signature(b,p,low,layers,true)
   if(p.special==='town')townClock(b,low)

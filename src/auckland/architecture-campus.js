@@ -1,3 +1,4 @@
+import {appearanceFor} from './architecture-appearance.js'
 import {shade} from '../mesh.js'
 import {clamp,hash} from './world.js'
 import {edges,roof,fascia} from './roofs.js'
@@ -15,7 +16,7 @@ const timber=[0xd2d3c8,0xb5c1ba,0xdddbce,0xcfccbd,0xc5c7c3]
 const clay=[0xb37051,0xb28869,0x985e48,0xab765e,0xc9a780]
 const select=(a,n)=>a[n%a.length]
 
-function palette(m,p){
+export function campusPalette(m,p){
   // Blocks on the same campus often share paint, even on structures from
   // quite different periods. A name is stronger evidence than the grid.
   const name=p.title.replace(/\s*\(Auckland\)\s*$/i,'')
@@ -26,7 +27,7 @@ function palette(m,p){
   }
   const balmoral=m.id===3965464||m.id===3965462
   const old=m.id===3805138||m.id===3805150
-  const hall=/gym|hall|sports|swim|aquatic|auditorium|theatre/i.test(name)
+  const hall=/gym|hall|sports|swim|aquatic|auditorium|theatre/i.test(p.use||name)
   const infant=/preschool|kindergarten|childcare|childhood|kindy|montessori/i.test(name)
   const brick=!old&&!balmoral&&(id%5<2||hall&&id%4===2)
   const metal=balmoral||!old&&!brick&&(id%5===4||hall)
@@ -35,7 +36,11 @@ function palette(m,p){
   const accent=balmoral?0x984734:old?0x387371:select(colours,id>>>8)
   const trim=balmoral?charcoal:brick?mortar:metal?deep:eggshell
   const frame=balmoral||old?white:id%3===1?charcoal:eggshell
-  return {name,body,material,accent,trim,frame,old,brick,metal,hall,infant,balmoral,id}
+  const data=appearanceFor(m.id)
+  const finish={brick:'archBrick',metal:'batten',wood:'siding',concrete:'plaster',stone:'rock'}[data?.finish]
+  const skin=finish??material
+  return {name,body:data?.wall??body,material:skin,accent,trim,frame,old,brick:skin==='archBrick',
+    metal:skin==='batten',hall,infant,balmoral,id}
 }
 
 function cladding(b,w,y,head,p){
@@ -297,16 +302,17 @@ function block(b,m,lines,base,skin,p,showName=true,annex=false){
 export function classroomWing(b,m,lines,base,skin){
   const title=schoolTitle(m,b.region)
   if(!title)return false
-  block(b,m,lines,base,skin,palette(m,{title}),title===m.r[9],true)
+  block(b,m,lines,base,skin,campusPalette(m,{title}),title===m.r[9],true)
   return true
 }
 
 export function campus(b,m,lines,base,skin,p){
   if((p.kind===1||p.kind===2)&&classroomWing(b,m,lines,base,skin))return true
   if(p.kind!==7||p.height>11.103||skin.wall-base>11.116)return false
+  if(p.use&&/hospital|university|clinic|theatre/.test(p.use))return false
   if(/hospital|medical|science centre|university|engineering|laborator|general library/i.test(p.title))return false
   if(p.central&&!/school|college|campus|preschool|kindergarten/i.test(p.title))return false
-  const scheme=palette(m,p)
+  const scheme=campusPalette(m,p)
   block(b,m,lines,base,skin,scheme)
   return true
 }
@@ -336,7 +342,7 @@ function balmoral(b,m,outline,base,p,colour){
   const cutA=north?(x,z)=>depth(x,z)-9.82:(x,z)=>depth(x,z)-42.163
   const cutB=north?(x,z)=>depth(x,z)-35.39:(x,z)=>axis(x,z)-44.17
   const flip=fn=>(x,z)=>-fn(x,z)
-  const scheme=palette(m,p)
+  const scheme=campusPalette(m,p)
   const wing=(bounds,wall,top,shape,hidden,showName)=>{
     let ring=outline
     for(const clip of bounds)ring=section(ring,clip)
@@ -371,6 +377,6 @@ export function schoolWings(b,m,outline,lines,base,p,colour){
   const modern=m.id===3805138
   const h=base+(modern?3.021:4.913)
   const skin=roof(b,outline,[],lines,h,base+(modern?5.04:7.667),1,colour,b.level<2)
-  block(b,m,lines,base,skin,palette(m,p),modern)
+  block(b,m,lines,base,skin,campusPalette(m,p),modern)
   return true
 }

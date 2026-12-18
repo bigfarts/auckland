@@ -1,3 +1,4 @@
+import {appearanceFor} from './architecture-appearance.js'
 import {pick,rand,shade,withSeed} from '../mesh.js'
 import {shadeEave,recess} from './architecture-recess.js'
 import {clamp,noise,hash,within,nearSegment} from './world.js'
@@ -70,7 +71,12 @@ export function finishes(m,period,roof,archive=false){
   const p={...treatment,period,old,modern,brick:material==='archBrick',shed,bungalow:period==='bungalow',compact,
     id:m.id,salt,body,frame,trim,accent,
     material,roof,skin:tiled?'panTiles':'roof'}
-  return archive?p:coordinatedPaint(m,p)
+  const q=archive?p:coordinatedPaint(m,p)
+  const data=appearanceFor(m.id)
+  if(!data)return q
+  const mat={brick:'archBrick',wood:'siding',metal:'batten',concrete:'plaster',stone:'rock'}[data.finish]??q.material
+  return {...q,body:data.wall??q.body,material:mat,brick:mat==='archBrick',roof:data.roof??q.roof,
+    skin:data.cover==='tile'?'panTiles':data.cover==='iron'?'roof':q.skin}
 }
 
 function boot(b,skin,x,z,c,s,w,d){

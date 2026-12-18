@@ -7,12 +7,14 @@ import {atkinCorner} from './architecture-atkin.js'
 import {hallParking} from './university-hall-forecourt.js'
 import {civic} from './architecture-civic.js'
 import {residence} from './architecture-residence.js'
+import {appearanceFor} from './architecture-appearance.js'
 import {attachedHomes} from './architecture-attached-shell.js'
 import {dwelling} from './architecture-front.js'
 import {clamp,hash} from './world.js'
 import {commercial} from './architecture-commercial.js'
 import {localShopfronts} from './architecture-mall.js'
 import {sharedFurniture} from './architecture-public-furniture.js'
+import {outdoorBasins} from './architecture-basins.js'
 import {edges,corners,roof} from './roofs.js'
 
 const iron=[0x596367,0x424644,0x435450,0x9d5544,0xa2a49d,0x726760,0xaaa8a3]
@@ -78,7 +80,8 @@ function building(b,m){
   if(kind===11||kind===13)return shelter(b,m,outline,lines)
   const underside=bridgeClearances.get(id)
   const low=Math.max(h,underside??-1000)*.1
-  const colour=roofColour(col)
+  const fallback=roofColour(col)
+  const colour=appearanceFor(id)?.roof??fallback
   if(underside==null&&attachedHomes(b,m,outline,lines,colour))return
   const build=kind===9||dwelling(r)?residence:commercial
   build(b,m,outline,lines,low,underside,colour)
@@ -91,5 +94,6 @@ export function homes(b){
   }
   localShopfronts(b)
   sharedFurniture(b)
+  outdoorBasins(b)
   hallParking(b)
 }

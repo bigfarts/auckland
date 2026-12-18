@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {district} from './district.mjs'
+import {institutionUse} from '../src/auckland/architecture-institution-use.js'
 import {District} from '../src/auckland/batch.js'
 import {Stream} from '../src/auckland/stream.js'
 import {home,toVilla} from '../src/auckland/archive.js'
@@ -17,7 +18,7 @@ const app=Object.assign(Object.create(Stream.prototype),{
   gardenSteps:new GardenSteps()
 })
 const samples=[
-  [3972902,1869,-458],[3947421,3166,-664],[3922685,210,193],
+  [3972833,1495,-386],[3920396,2325,-334],[3947421,3166,-664],[3922685,210,193],
   [-160262420886,-4583,4410],[-815799467,-66,-6264],[4008090,5399,-379],
   [3919933,971,39],[3919892,1494,29],[-1190155448,-8809,-6699],
   [3788591,1376,-7387],[3961268,2331,826],[3920442,2662,-736],[-911419754,3560,-5592]
@@ -91,11 +92,24 @@ function check(m){
   }
   if(fail.length)console.log(m.id,p.ax,p.az,JSON.stringify(fail.slice(0,3)))
 }
+// This campus wing previously received an invented apartment stair.
+// Retain it as a negative control alongside nearby live residential flights.
+{
+  area(1869,-458,307)
+  const wing=[...world.houses(1869,-458,110)].find(m=>m.id===3972902)
+  assert(wing)
+  assert.equal(institutionUse(wing.r),'university')
+  assert.equal(wing.r[6],7)
+  assert(!lobbyCandidate(wing.r))
+  assert.equal(lobbyLinks(world,wing).length,0)
+}
 for(const [id,x,z] of [...samples,[3822670,-4921,-14866],[3822666,-4894,-14797],[3925027,6381,1488]]){
   area(x,z,307)
   const m=[...world.houses(x,z,110)].find(m=>m.id===id)
   assert(m,'Missing building '+id)
+  const before=stats.sites
   check(m)
+  if(!laneEntries.has(id))assert.equal(stats.sites,before+1,'Missing stair at '+id)
 }
 if(all)for(const key of keys){
   const s=get(key)

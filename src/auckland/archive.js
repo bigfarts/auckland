@@ -2,6 +2,7 @@ import {laneRail} from './terrain-service-ridges.js'
 // Local, seekable sheets. A script envelope also works from a double-clicked
 // file where fetch() of a sibling binary is ordinarily blocked. All payloads
 // are inert compressed data. Only the sheet IDs come from the visitor.
+import {fitSurveyLandings} from './vegetation-landings-fit.js'
 import {fitReservePaths} from './stokes-levels.js'
 import {measuredWalks} from './streetscape-measured-walks.js'
 import {medianWalks} from './streetscape-medians.js'
@@ -13,6 +14,7 @@ import {ledgeSheets} from './shore-ledge-index.js'
 import {decodeLedges} from './shore-ledges.js'
 import {reefSheets} from './shore-relation-index.js'
 import {footwayGroup,footwayPacket,gradeFootways} from './terrain-footways.js'
+import {schoolGrade} from './school-levels.js'
 import {nativeGrid,onSlope,elevations} from './contours.js'
 import {restoreWestTerrace} from './streetscape-west-road.js'
 import {ngaohoKerb} from './streetscape-ngaoho.js'
@@ -29,10 +31,12 @@ import {civicWing,stationRoof} from './station-plans.js'
 import {drurySite} from './station-drury-site.js'
 import structures from './structures.json' with {type:'json'}
 import {reviewed} from './architecture-clearance-data.js'
+import {applyReconciliation} from './architecture-reconcile.js'
 import {addReturns} from './architecture-returns.js'
 import {activePakuranga,formerPakuranga,reevesLinks} from './terrain-pakuranga-survey.js'
 import {applyRoofLevels} from './roof-levels.js'
 import {applyOutbuilding} from './architecture-service-use.js'
+import {applyInstitution} from './architecture-institution-use.js'
 import {skyWorld,splitBledisloe} from './architecture-bledisloe-plan.js'
 import {gunzipSync} from '../../vendor/three/fflate.module.js'
 
@@ -171,6 +175,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   laneRail(i,j,objects)
   addPoles(objects,distribution[keyOf(i,j)])
   fitReservePaths(objects,i,j)
+  fitSurveyLandings(objects.r,i,j)
   measuredWalks(objects.r)
   medianWalks(objects.r)
   if(i===-9&&j===1)libraryLane(objects)
@@ -218,6 +223,8 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   addReturns(i,j,objects.b)
   applyRoofLevels(i,j,objects.b)
   for(const r of objects.b)applyOutbuilding(r)
+  applyInstitution(i,j,objects.b)
+  applyReconciliation(i,j,objects.b)
   if(i===1&&j===-1)objects.b=objects.b.flatMap(r=>r[0]===skyWorld?splitBledisloe(r):[r])
   let mesh=null
   if(gradeData?.length){
@@ -226,6 +233,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
     else mesh=roadGrid(heights,gradeData)
     if(j===-1&&(i===0||i===1)&&!(gradeData instanceof Int16Array))parkingGrades(i,mesh)
     if(footways&&!(gradeData instanceof Int16Array))gradeFootways(mesh,i,j,footways)
+    if(!(gradeData instanceof Int16Array))schoolGrade(i,j,mesh)
   }
   if(nativeGrid(mesh))gradeData=mesh
   return {i,j,x:i*SPAN,z:j*SPAN,mesh,gradeData,roofData,heights,zone,cover,colour,plants,...objects}

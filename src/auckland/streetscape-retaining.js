@@ -149,7 +149,7 @@ export function retainingIndex(world,s){
       }
     }
   }
-  if(s.i===-2&&s.j===-7||s.i===-3&&s.j===-9)serviceBanks(s,put,(x,z)=>sealDistance(world,x,z,4))
+  if(s.i===-2&&s.j===-7||s.i===-3&&s.j===-9||s.i===2&&s.j===-4)serviceBanks(s,put,(x,z)=>sealDistance(world,x,z,4))
   installMotorwayBanks(world.motorways,s,put)
   if(s.i===0&&s.j===0)junctionBank(world.motorways,s,put)
   if(s.i===-1&&s.j===2)clinicBanks(put)
@@ -206,7 +206,7 @@ export function shelf(e,t,upper,original,d=0){
   const ramp=e.spec==='ramp'
   if(e.upperWalk){
     if(!upper){
-      const w=mix(a.strength,b.strength,t)*ease((5.113-d)/2.065)
+      const w=mix(a.strength,b.strength,t)*(e.lowSeal?ease((4.128-d)/1.076):ease((5.113-d)/2.065))
       return mix(original,mix(a.lo,b.lo,t)+e.camber*d,w)
     }
     const w=mix(a.strength,b.strength,t)*ease((mix(a.reach,b.reach,t)-d)/.372)

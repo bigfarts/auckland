@@ -2,7 +2,8 @@
 // only the short, inferred connectors. Surveyed vehicle crossings and paths
 // are kept as supplied and take priority over new gates and paving.
 import {lowerLane} from './terrain-service-ridges.js'
-import {vehicleAccess,usableRoad,vergeDepth,vergeLanes} from './streetscape-verge.js'
+import {walkSection} from './streetscape-sections.js'
+import {vehicleAccess,usableRoad,vergeDepth,vergeLanes,footwayOffset} from './streetscape-verge.js'
 import {sealDistance} from './road-footprint.js'
 import {turningFront} from './streetscape-turns.js'
 export {vehicleAccess,usableRoad,vergeDepth,footwaySides,footwayOffset,vergeLanes} from './streetscape-verge.js'
@@ -107,6 +108,36 @@ function connector(world,m,edge,opening,drive){
     if(drive&&world.roadAt(bx,bz,2.26,edge.lane?r=>vehicleAccess(r)&&r.id!==road.id:vehicleAccess,true))return
   }
   return {ax,az,bx,bz,half,drive,joined,t:gateStation(edge.lot,tangent,depth,t,d,rim)}
+}
+
+// A door or garage just beyond a narrow service lane can project
+// past the median, straight up a measured bank. Where that upper road
+// has no walk, test the lower lane itself. Leave actual gates, shared
+// driveways, and access on the upper level alone.
+function bankEntrance(world,q,p){
+  const {road,nx,nz}=q
+  if(!p||p.joined||q.observed||q.shared||q.lot||q.path||!(road.flags&768))return
+  const sign=nx*road.tz-nz*road.tx>0?1:-1
+  const part=walkSection(road,sign,footwayOffset(road,sign))
+  if(!part)return
+  const t=(p.bx-road.ax)*road.tx+(p.bz-road.az)*road.tz
+  const cut=part.cuts.find(c=>c.lane&&t>=c.lo&&t<=c.hi)
+  if(!cut)return
+  const h=world.terrain(p.ax,p.az)
+  if(world.terrain(p.bx,p.bz)-h<1.5)return
+  const hit=world.roadAt(p.ax,p.az,Math.min(q.depth,11),r=>r.id===cut.lane&&vehicleAccess(r),true)
+  if(!hit||hit.d<1.1||(p.ax-hit.x)*nx+(p.az-hit.z)*nz<1)return
+  const {x,z}=hit
+  if(trunkInPath(p.ax,p.az,x,z,p.half+.03,world))return
+  const n=Math.ceil(hit.d/.75)
+  for(let i=1;i<=n;i++){
+    const a=p.ax+(x-p.ax)*i/n,b=p.az+(z-p.az)*i/n
+    if(Math.abs(world.terrain(a,b)-h)>.24+.1*hit.d*i/n||
+      world.blocked(a,b,p.half,m=>m.id!==q.m.id))return
+  }
+  p.bx=x
+  p.bz=z
+  return true
 }
 
 // An oblique frontage can move the last porch tread more than a metre
@@ -389,7 +420,10 @@ function frontageAt(b,m,f,unit,lane=false){
     edge.foot=connector(world,m,edge,f.garage,false)
   }
   edenAccess(edge)
+  const lower=bankEntrance(world,edge,edge.foot)
+  if(lower&&edge.drive&&bankEntrance(world,edge,edge.drive))edge.drive.joined=true
   porchAccess(world,edge)
+  if(lower)edge.foot.joined=true
   if(!edge.observed){
     avoidStem(world,edge,edge.foot)
     avoidStem(world,edge,edge.drive)

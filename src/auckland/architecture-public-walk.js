@@ -1,3 +1,4 @@
+import {schoolFloor,schoolPortico} from './school-levels.js'
 import {lorne,inLorne,lorneFloor,lorneBlocked,lorneAccess} from './architecture-public-lorne.js'
 import {campbell,nearCampbell,campbellStepFloor,campbellStepBlocked,campbellAccess,campbellFloor,campbellBlocked} from './architecture-campbell-plan.js'
 import {silverdalePlan} from './terrain-silverdale.js'
@@ -113,6 +114,7 @@ function local(x,z){
   return [(x-a.x)*a.c+(z-a.z)*a.s,-(x-a.x)*a.s+(z-a.z)*a.c]
 }
 export function porticoArcade(id,x,z,r=.218){
+  if(schoolPortico(id,x,z,r))return true
   if(id===3947376)return lowerPortico(x,z,r)
   if(id===kiwi.id&&kiwiAccess(x,z,r))return true
   if(serviceRole(id)==='carport')return true
@@ -143,6 +145,8 @@ export function porticoArcade(id,x,z,r=.218){
   return v>a.back+r&&Math.abs(u)<2.238-r
 }
 export function publicFloor(x,z,world,h=null){
+  const approach=schoolFloor(x,z,h)
+  if(approach!=null)return approach
   if(nearBaths(x,z))return bathFloor(x,z,world,h)
   if(nearVisitorWC(x,z)){
     const h=visitorFloor(x,z)

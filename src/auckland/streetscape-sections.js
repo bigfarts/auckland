@@ -51,6 +51,38 @@ function decode(plan){
   return rows
 }
 
+// The paved service lane runs below the grass bank. Between the two
+// entrances no concrete path continues along the upper road.
+// LINZ Auckland urban orthophotos, 2024, 7.5 cm.
+// Each row starts at the previous road node. Keep the given metres
+// at either end to meet the service lane and the mapped crossings.
+function registerBank(key,lane,start,legs){
+  const plan=plans.get(key)||{rows:new Map()}
+  const rows=decode(plan)
+  let prior=sectionKey(...start)
+  for(const [x,z,from,to] of legs){
+    const node=sectionKey(x,z)
+    const parts=rows.get(node)||[]
+    parts.unshift({a:from?{t:from}:null,b:to?{t:to}:null,bank:prior,lane})
+    rows.set(node,parts)
+    prior=node
+  }
+  plans.set(key,plan)
+}
+registerBank(-7634191,115609872,[3436.95,-4249.1],[ // Ngātaringa Road, BA32 1000 3108
+  [3448.2,-4253.2,2],[3461.2,-4257.9],[3476.8,-4263.55],
+  [3496.4,-4270.6],[3499.5,-4271.75],[3509.9,-4275.5],
+  [3517.3,-4278.2],[3527.85,-4282],[3530.55,-4282.95],
+  [3533.9,-4284.2],[3567.45,-4296.3,0,7.16]
+])
+registerBank(31029889,1195987103,[26231.55,3369.7],[ // Carlton Crescent, BA33 1000 4205
+  [26302.2,3405.2,1.8,6.4]
+])
+
+registerBank(-834188893,574904080,[-7334.5,-6943.95],[ // Bomb Point Drive, BA31 1000 2835
+  [-7257.75,-6917.6,20.31],[-7249.1,-6914.4],[-7231.8,-6904.1,0,2.89]
+])
+
 // Follow the same offset bisector as a continuous tagged sidewalk.
 // Distances of the first and last joins use the endpoint nearest that
 // end of the retained piece, measured along the original road section.
@@ -81,13 +113,14 @@ function match(plan,p,x,z,d){
       const px=t=>a.sx+(c.sx-a.sx)*t/length,pz=t=>a.sz+(c.sz-a.sz)*t/length
       const join=(t,e)=>add(px(t),pz(t),a.x+t*tx+d*tz+e.dx,a.z+t*tz-d*tx+e.dz,true)
       let last=0
-      for(const {a:left,b:right} of parts){
+      for(const {a:left,b:right,bank,lane} of parts){
+        if(bank!=null&&bank!==sectionKey(a.x,a.z))continue
         const lo=left?Math.min(length,left.t):0
         const hi=right?Math.max(lo,length-right.t):length
         if(lo>last)add(px(last),pz(last),px(lo),pz(lo))
-        if(left)join(lo,left)
-        if(right)join(hi,right)
-        cuts.push({lo,hi})
+        if(left&&bank==null)join(lo,left)
+        if(right&&bank==null)join(hi,right)
+        cuts.push(bank==null?{lo,hi}:{lo,hi,lane})
         last=hi
       }
       if(last<length)add(px(last),pz(last),c.sx,c.sz)

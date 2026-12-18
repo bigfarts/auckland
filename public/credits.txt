@@ -1161,6 +1161,25 @@ local construction examples. Individual exteriors vary from their real sites.
 https://www.cassidy.co.nz/portfolio/freyberg-park-amenities-auckland-council
 https://www.entec.co.nz/insulated-sandwich-panel/
 
+Roof planes, site boundaries, entrances and planted beds
+These survey updates combine LINZ NZ Building Outlines, the 2024 Auckland
+elevation survey and 2024–25 urban aerial photography with OpenStreetMap
+uses and paths. Some roof footprints have been split or retired where
+later returns indicate separate buildings, tree canopies or open courts.
+A roof outline can include the eaves. Wall setbacks, materials, apertures,
+small ornaments and low planting include estimates. Coverage varies.
+https://data.linz.govt.nz/layer/101290-nz-building-outlines/
+https://data.linz.govt.nz/layer/121752-auckland-0075m-urban-aerial-photos-2024-2025/
+https://portal.opentopography.org/datasetMetadata?otCollectionID=OT.042025.2193.1
+https://portal.opentopography.org/datasetMetadata?otCollectionID=OT.062025.2193.2
+
+The façade measurements include registered public domain photographs by
+Ingolfson on Wikimedia Commons. These historical views guide proportions
+and finishes. The scenes render reconstructed geometry.
+https://commons.wikimedia.org/wiki/File:Auckland_Boy%27s_Grammar_School.jpg
+https://commons.wikimedia.org/wiki/File:Auckland_Grammar_School,_East_Part.jpg
+https://www.heritage.org.nz/list-details/4471/4471
+
 Parnell Baths
 Pavilion, pools and terraces fitted to Auckland 2024 elevation and aerial
 survey BA32_1000_3608 and OpenStreetMap. The gallery mosaic is an original

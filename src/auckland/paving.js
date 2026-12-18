@@ -74,6 +74,8 @@ import {portRails} from './streetscape-port-rails.js'
 import {crossingSurface,crossingEdges} from './streetscape-level.js'
 import {airportPaint,airportPath} from './airport-paint.js'
 import {hamerPaint,hamerLanes} from './architecture-yard-paint.js'
+import {stairSurface} from './school-levels.js'
+import {schoolCourts,schoolStairs} from './school-grounds.js'
 import {paintPublic} from './architecture-public-paving.js'
 import {anzacApron} from './architecture-anzac.js'
 import {lornePaint,lorneCut,openLorne} from './architecture-public-lorne.js'
@@ -258,6 +260,7 @@ export function raster(b,size,groundHeight=null){
   if(b.level<2)padPaving(g,b,pad)
   if(port)paintApron(g)
   g.lineCap='round';g.lineJoin='round'
+  schoolCourts(g,b,pad,STONE)
   const {items,kerbs,areas,pools}=roadLayers(b,pad)
   // The moving 48 m mask has level 1 and the highest pixel density.
   // It must retain the close finish of the underlying entrance slab.
@@ -548,6 +551,7 @@ export function paving(b){
       tint[k]=tile.colour[a+c*150]
     }
   }
+  if(level===1)stairSurface(b,heights,n,step)
   // Central derivatives at the perimeter read beyond the block. Relying
   // on face normals here leaves a bright grid across sunlit banks.
   const slopes=new Int16Array(vertices*2)
@@ -570,6 +574,7 @@ export function paving(b){
   if(level===0)terraceDetails(b,height)
   if(level<2)ngaohoBays(b,(q,col,h)=>streetPanel(b,height,step,q,col,h))
   if(level<2)parkingRows(b,height)
+  if(level<2)schoolStairs(b)
   if(silverdaleNear(b.cx,b.cz,b.size*.5))silverdaleMesh(b)
   if(depotNear(b.cx,b.cz,b.size*.5))depotMesh(b)
   if(level<2&&b.covers(campbellSteps.x,campbellSteps.z))campbellStairs(b)

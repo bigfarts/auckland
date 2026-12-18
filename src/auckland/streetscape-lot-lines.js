@@ -134,12 +134,15 @@ export function lotFront(world,x,z,tx,tz,nx,nz,path,depth,nominal){
 }
 
 export function localEdge(b,x,z,tx,tz){
-  const ground=b?.level===0&&serviceRailAt(x,z,tx,tz)
+  const rail=b&&serviceRailAt(x,z,tx,tz,b.region)
+  const ground=rail&&(b.level===0||rail.median&&b.level===1)
     ?(t,d=0)=>groundAt(b,x+tx*t-tz*d,z+tz*t+tx*d)+.132
     :(t,d=0)=>b.ground(x+tx*t-tz*d,z+tz*t+tx*d)+.132
   const distance=(a,c)=>(a-x)*tx+(c-z)*tz
   const normal=(a,c)=>-(a-x)*tz+(c-z)*tx
-  return {x,z,tx,tz,yaw:Math.atan2(-tz,tx),ground,distance,normal}
+  const edge={x,z,tx,tz,yaw:Math.atan2(-tz,tx),ground,distance,normal}
+  if(rail?.median)edge.median=rail
+  return edge
 }
 
 export function freeIntervals(e,lo,hi){
@@ -157,6 +160,9 @@ export function freeIntervals(e,lo,hi){
     free=next
   }
   function avoid(line,half){
+    // At a measured median the two nominal carriageway buffers can
+    // overlap across the grass. Continue to cut for every crossing.
+    if(e.median&&(line.id===e.median.road||line.id===e.median.lane))return
     const {ax,az,bx,bz}=line
     const d=e.normal(ax,az),f=e.normal(bx,bz)
     if(d>half&&f>half||d< -half&&f< -half)return

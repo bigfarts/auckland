@@ -40,6 +40,77 @@ const sunset={
   ]
 }
 
+// Class-2 pavement returns and the exposed masonry toe. Columns give
+// chainage, toe, lane elevation and wall rise. Preserve turf where the
+// trees obscure the bank and interpolate through the short gap at 22 m.
+// The road camber runs back from its low edge toward the houses.
+const toe=[
+  [-42.74,-1.976,21.21,0],[-38,-1.474,20.5,0],[-32,-.325,19.506,0],
+  [-26,.294,18.424,0],[-20,.847,17.306,0],[-14,1.584,16.2,0],
+  [-11,1.926,15.665,0],[-8,2.174,15.212,0],[-5,2.395,14.862,0],
+  [-2,2.468,14.585,0],[1,2.409,14.349,0],[7,2.218,14.319,0],
+  [13,1.973,14.432,0],[16,1.818,14.625,0],[19,1.643,14.765,0],
+  [25,1.335,15.077,1.138],[31,.778,15.464,1.105],[37,.34,15.77,1.187],
+  [43,-.245,16.077,1.168],[49,-.94,16.347,1.155],[55,-1.638,16.631,1.11],
+  [61,-2.285,16.978,1.112],[67,-2.923,17.32,.955],[70,-3.109,17.517,.916],
+  [73,-3.175,17.745,.83],[76,-3.18,18.055,.615],[77.562,-3.19,18.209,0]
+]
+const openedMedians=new WeakSet()
+
+// Ngātaringa Road. The coarse seal closes most of the sloping median
+// between the through road and the service entrance. The high kerb and
+// barrier follow the 2024 LINZ urban ortho BA32 1000 3108. The toe
+// under tree cover follows the ground returns on the same LiDAR tile.
+const ngataringa={
+  road:7634191,lane:115609872,
+  x:3520.171275,z:-4272.325424,tx:-.94083062,tz:.33887718,
+  steel:[-42.04,-2.38,-23,-2.348,5,-2.534,29,-2.79,51,-3.014,
+    61,-3.246,70,-3.354,77.41,-3.373],height:7,
+  // Work back along the high kerb. Allow for the map's 5 cm centreline
+  // quantisation and retain clearance at the narrow end of the taper.
+  median:[
+    [78.36,-3.327],[78.286,-3.53],[78.085,-3.661],[77.792,-3.675],
+    [60,-3.679],[40,-3.686],[20,-3.698],[-21,-3.568],[-42.716,-3.614],
+    [-43.162,-3.552],[-43.543,-3.346],[-43.833,-3.008],[-43.962,-2.68],
+    [-43.942,-2.275],[-43.804,-1.994],[-43.519,-1.786],[-43.16,-1.699],
+    ...toe.map(([u,v])=>[u,v+.339]),[77.862,-2.94],[78.103,-3.063],[78.292,-3.168],[78.36,-3.327]
+  ]
+}
+
+function openMedian(objects,s){
+  // Both ends must still be the collapsed ring. If a later survey
+  // supplies the real verge, keep its geometry instead of layering it.
+  for(const rings of objects.c||[])for(let j=1;j<rings.length;j++){
+    const p=rings[j]
+    if(p.length!==42||p[0]!==54648||p[1]!==26877||p[20]!==56973||p[21]!==26001)continue
+    rings[j]=s.median.flatMap(([u,v])=>{
+      const [x,z]=point(s,u,v)
+      return [Math.round((x-2400)*50),Math.round((z+4800)*50)]
+    })
+    openedMedians.add(objects.c)
+    return true
+  }
+}
+
+function narrowLane(tile,put){
+  if(!openedMedians.has(tile.c))return
+  let a
+  for(const [u,v,y,rise] of toe){
+    const [x,z]=point(ngataringa,u,v)
+    const strength=Math.min(1,(u-toe[0][0])/5.18,(toe.at(-1)[0]-u)/4.23)
+    const b={x,z,u,v,hi:y+rise-.029,lo:y-.029,strength,reach:.431}
+    if(a){
+      const dx=x-a.x,dz=z-a.z,len=Math.hypot(dx,dz)
+      // A distance from a tapered edge has a component along the lane.
+      // Subtract that part of its grade when projecting the crossfall.
+      const camber=.015-(b.lo-a.lo)/(u-a.u)*(v-a.v)/len
+      put({a,b,len,dx,dz,nx:-dz/len,nz:dx/len,spec:'concrete_block',guard:false,
+        upperWalk:true,camber,fall:.05,lowSeal:true})
+    }
+    a=b
+  }
+}
+
 function point(s,t,d){
   return [s.x+t*s.tx+d*s.tz,s.z+t*s.tz-d*s.tx]
 }
@@ -47,8 +118,9 @@ function point(s,t,d){
 // Supply the same alignment to poles, driveway openings and the
 // ordinary steel guard-rail model. Never override an OSM barrier.
 export function laneRail(i,j,objects){
-  const s=i===-2&&j===-7?glenfield:i===-3&&j===-9?sunset:null
+  const s=i===-2&&j===-7?glenfield:i===-3&&j===-9?sunset:i===2&&j===-4?ngataringa:null
   if(!s||!objects.r?.some(r=>r[0]===s.road)||!objects.r.some(r=>r[0]===s.lane))return
+  if(s.median&&!openMedian(objects,s))return
   const p=[]
   for(let k=0;k<s.steel.length;k+=2){
     const [x,z]=point(s,s.steel[k],s.steel[k+1])
@@ -70,6 +142,7 @@ export function laneRail(i,j,objects){
 }
 
 export function serviceBanks(tile,put,margin){
+  if(tile.i===2&&tile.j===-4)return narrowLane(tile,put)
   const s=tile.i===-2&&tile.j===-7?glenfield:tile.i===-3&&tile.j===-9?sunset:null
   if(!s||!tile.r?.some(r=>r[0]===s.road)||!tile.r.some(r=>r[0]===s.lane))return
   let a
@@ -173,13 +246,14 @@ export function lowerLane(x,z,nx,nz,depth){
 // The posts are narrow enough for a ground-plane error on a sloping
 // shoulder to leave air under their feet. Use the actual supporting
 // triangle for these rails, leaving ordinary lot boundary datums alone.
-export function serviceRailAt(x,z,tx,tz){
-  const s=pairAt(x,z)
+export function serviceRailAt(x,z,tx,tz,world){
+  const s=Math.abs(x-ngataringa.x)<77&&Math.abs(z-ngataringa.z)<33?ngataringa:pairAt(x,z)
+  if(s?.median&&!openedMedians.has(world?.at?.(x,z)?.c))return false
   if(!s||Math.abs(tx*s.tx+tz*s.tz)<.975)return false
   const t=(x-s.x)*s.tx+(z-s.z)*s.tz,d=(x-s.x)*s.tz-(z-s.z)*s.tx
   for(let i=2;i<s.steel.length;i+=2){
     const a=s.steel[i-2],b=s.steel[i-1],c=s.steel[i],e=s.steel[i+1]
-    if(t>=a-.06&&t<=c+.06&&Math.abs(d-b-(e-b)*(t-a)/(c-a))<.08)return true
+    if(t>=a-.06&&t<=c+.06&&Math.abs(d-b-(e-b)*(t-a)/(c-a))<.08)return s
   }
   return false
 }

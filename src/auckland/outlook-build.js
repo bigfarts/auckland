@@ -10,6 +10,7 @@ import {recoverRoof} from './architecture-recovery.js'
 import {oldEnvelopes,correctedBlocks} from './architecture-recovery-far.js'
 import {obsoleteShapes,shapeHash} from './architecture-clearance.js'
 import {oldFolds} from './architecture-fold-plan.js'
+import {surveyBuildings,registeredBuildings} from './architecture-registration.js'
 import {pakurangaRanges} from './terrain-pakuranga-survey.js'
 import {pakurangaOutlook} from './outlook-pakuranga.js'
 import {inletOutlook} from './outlook-taurarua.js'
@@ -23,6 +24,9 @@ import {completedCampbell,replaceExcavation} from './architecture-campbell-mass.
 import {campbellOutlook} from './architecture-campbell-tower.js'
 import {skyWorld,bledisloeHouse,splitBledisloe,bledisloePlant} from './architecture-bledisloe-plan.js'
 import {hallRoof} from './architecture-podium.js'
+import {surveyShell} from './architecture-survey-shell.js'
+import {appearanceFor} from './architecture-appearance.js'
+import {drawCrowns} from './architecture-roof-crowns.js'
 import {rooftop} from './architecture-rooftop.js'
 import {portStructure} from './architecture-port.js'
 import {railFronts} from './architecture-porters.js'
@@ -195,11 +199,12 @@ function building(b,s,r){
   if(Array.isArray(r[9]))r=recoverRoof(r)
   if(r[6]===3)r=retailLevels(r)
   if(r[0]===3972549)r=replaceExcavation(r)
-  const [id,path,low,wallDm,topDm,tint,k,n,shape,facade,levels=[],holes=[]]=r
+  const [id,path,low,wallDm,topDm,swatch,k,n,shape,facade,levels=[],holes=[]]=r
   if(graftonGlass(id)){
     if(id===-429541501)graftonBridge(b)
     return
   }
+  const tint=appearanceFor(id)?.roof??swatch
   const m={...pathBounds(path,.1,s.x,s.z),id,r,s}
   b.cell(m.x,m.z)
   if(pembridgeHouse(b,id)||waikohanga(b,id)||atkinCorner(b,id)||fickling(b,id))return
@@ -228,6 +233,7 @@ function building(b,s,r){
   const museum=p.special==='museum'
   const outline=corners(path,s),lines=edges(outline)
   if(lines.length<3)return
+  if(under==null&&surveyShell(b,m,outline,lines,base,p))return
   // As in the walking geometry, a long narrow covered pavement has a
   // roof but no walls. The tall contour at a shop canopy belongs to the
   // adjoining buildings. A footbridge is carried by its own deck.
@@ -279,6 +285,7 @@ function building(b,s,r){
     b.mode=solid
   }
   // The measured tiers already include the office's rooftop plant.
+  if(!domestic&&!p.special)drawCrowns(b,m,height,p)
   if(!domestic)rooftop(b,m,lines,outline,voids,height,layers,base,p,id===bledisloeHouse)
   if(id===bledisloeHouse)bledisloePlant(b)
   if(p.special)signature(b,p,base,layers)
@@ -339,7 +346,8 @@ function unpack(i,j,b){
   const prior=oldTerraces(i,j,p,n,len,oldEnvelopes(i,j,p,n))
   const halls=oldHalls(i,j,p,n,len,oldRoofLevels(i,j,p,n,len,prior))
   const sheds=serviceOutlook(i,j,p,n,len,oldOutbuilding(i,j,p,n,len,halls))
-  const roofs=oldFolds(i,j,p,n,len,oldFickling(i,j,p,n,len,sheds))
+  const priorRoofs=oldFolds(i,j,p,n,len,oldFickling(i,j,p,n,len,sheds))
+  const roofs=registeredBuildings(i,j,p,n,len,priorRoofs)
   const priorShapes=pakurangaRanges(i,j,p,n,len,obsoleteShapes(i,j,p,n,len,roofs),shapeHash)
   const rows=stationRanges(i,j,p,n,len,priorShapes)
   const flyover=j===5&&(i===8||i===9)
@@ -348,7 +356,10 @@ function unpack(i,j,b){
   if(roofs||flyover||taurarua||stations){
     const delta=new Envelope()
     const sheet={x:1200*i,z:1200*j}
-    if(roofs)for(const q of roofs)building(delta,sheet,q.r)
+    if(roofs)for(const q of roofs){
+      if(q.r)building(delta,sheet,q.r)
+      if(q.parts)for(const part of q.parts)building(delta,sheet,part)
+    }
     if(taurarua){
       delta.mode=solid
       inletOutlook(delta,i,j)
@@ -393,6 +404,7 @@ const decoder=new TextDecoder()
 export function outlook(raw,all,changes){
   if(all){
     const {cells,skyline}=JSON.parse(decoder.decode(raw))
+    for(const [i,j,rows] of skyline)surveyBuildings(i,j,rows)
     const city=blocks(skyline)
     streetPaint(city)
     if(city)city.heights=cityHeights(city)
@@ -405,7 +417,7 @@ export function outlook(raw,all,changes){
   const count=view.getUint32(8,true),start=16+14*count
   const size=view.getUint32(12,true)
   const rawCity=raw.subarray(start,start+size)
-  const city=version===0x414b5632?unpack(i,j,rawCity):blocks([[i,j,JSON.parse(decoder.decode(rawCity))]])
+  const city=version===0x414b5632?unpack(i,j,rawCity):blocks([[i,j,surveyBuildings(i,j,JSON.parse(decoder.decode(rawCity)))]])
   streetPaint(city)
   // AKV2 building offsets always refer to the native record count.
   // The worker uses a separate tree view only for a matching revision.
