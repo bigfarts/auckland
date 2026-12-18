@@ -37,7 +37,7 @@ vec3 lampColour(float kind,float salt){
   if(kind==16.)return pathLED();
   if(kind==25.)return vec3(.951,.974,1.);
   if(kind==26.)return vec3(1.,.873,.697);
-  if(kind==27.)return vec3(.912,.953,1.)*min(1.,salt/4.887);
+  if(kind==27.||kind==41.)return vec3(.912,.953,1.)*min(1.,salt/4.887);
   if(kind==28.)return vec3(1.,.016,.003);
   if(kind==29.)return vec3(.018,1.,.223);
   if(kind==30.||kind==31.)return vec3(1.,.962,.864);
@@ -120,6 +120,7 @@ vec3 footprint(float kind,float h){
   if(kind==25.)return vec3(0.,h<4.?1.963:1.393,1.397);
   if(kind==26.)return vec3(0.,2.183,1.412);
   if(kind==27.)return vec3(0.,2.313,1.567);
+  if(kind==41.)return vec3(0.,2.068,3.178);
   if(kind==32.)return vec3(.163,1.036,1.264);
   if(kind==35.)return h>14.?vec3(.747,1.792,2.693):vec3(.181,1.343,1.877);
   if(kind==36.)return vec3(.723,1.039,1.684);
@@ -285,6 +286,7 @@ void main(){
   float limit2=roadLED?13.29:6.52;
   #ifdef ENTRY_LIGHTS
     if(kind==38.)limit2*=aim.w*aim.w;
+    if(kind==41.)limit2=11.184;
   #endif
   if(drop<top||drop>h*1.55||(drop>0.&&dot(radius,radius)>limit2))discard;
   vec4 film=textureLod(lampScene,uv,0.);
@@ -425,18 +427,27 @@ void main(){
       gl_FragColor=vec4(spectrum*mask*(material*(bounce+direct)+1.572*lens),1.);
       return;
     }
-    if(kind==27.){
+    if(kind==27.||kind==41.){
       // Enclosed platforms receive light back from the broad concrete
       // floor, walls and soffit. Keep that return below the upper deck.
       float across=abs(dot(radius,aim.xy));
       float along=abs(dot(radius,vec2(aim.y,-aim.x)));
-      float mask=1.-smoothstep(.51,1.514,along);
+      // On a ramp the low screen lights graze along the route. Throw
+      // the lobe lengthwise to overlap halfway to the next fixture.
+      bool low=kind==41.;
+      float mask=1.-smoothstep(.51,1.514,along*(low?.485:1.));
       mask*=smoothstep(-.451,-.237,drop)*(1.-smoothstep(1.319,1.519,drop/h));
       mask*=1.-smoothstep(1.954,2.304,across);
       if(mask<.001)discard;
       vec3 L=-v*inversesqrt(max(.0001,d2));
       float nl=max(0.,dot(N,L));
-      float direct=(.314+.686*max(.0,L.y))*nl/(.768+d2/(h*h));
+      float spread=d2/(h*h);
+      if(low){
+        spread-=.641*along*along;
+        nl=mix(nl,max(0.,N.y),min(.682,along*.382));
+        mask*=.875*(1.-smoothstep(1.682,2.032,across));
+      }
+      float direct=(.314+.686*max(.0,L.y))*nl/(.768+spread);
       float floorBounce=.094+.083*max(0.,-N.y);
       float spill=.591+.409/(1.+1.21*across*across);
       vec3 concrete=clamp(film.rgb,.004,.684);

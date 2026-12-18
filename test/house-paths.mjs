@@ -97,6 +97,11 @@ for(const [id,x,z,shared] of [
   if(!shared)continue
   const to=(x,z,e)=>Math.sqrt(nearSegment(x,z,e.ax,e.az,e.bx,e.bz))
   assert(g.drive&&!g.joined&&p.half>.51)
+  assert.equal(g.landing.sign,-p.landing.sign,'landing turns away from porch at '+id)
+  for(const leg of [p,g]){
+    const {l,r,a,c}=leg.landing
+    assert(l<r&&a>0&&c>0,'missing infill beside porch at '+id)
+  }
   assert(to(x,z,p)>p.half+.724,'new turn conflicts with observed crown')
   assert(to(p.bx,p.bz,g)<g.half-p.half,'footpath does not enter drive')
   const toe=q.entry||{x:q.f.door.x,z:q.f.door.z}

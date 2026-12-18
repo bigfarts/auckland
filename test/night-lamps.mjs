@@ -21,6 +21,9 @@ import {lightpathLenses,underpassLights} from '../src/auckland/night-lamps-light
 import {home,toVilla,toRegion} from '../src/auckland/archive.js'
 import {graftonLamps,graftonUV,graftonLength} from '../src/auckland/architecture-grafton-plan.js'
 import {washSites,washFragment} from '../src/auckland/night-lamps-wash.js'
+import {ocLevels,bracketLights,ocPits} from '../src/auckland/night-lamps-oconnell.js'
+import {oc,ocPoint,adminUplights,generalUplights} from '../src/auckland/architecture-public-oconnell-plan.js'
+import {oConnell} from '../src/auckland/architecture-public-oconnell.js'
 import {freyPoint} from '../src/auckland/architecture-public-frey-plan.js'
 import {melvilleCentre} from '../src/auckland/architecture-public-melville.js'
 import {freyLedges,freySlot,grassLamps} from '../src/auckland/night-lamps-frey.js'
@@ -160,6 +163,17 @@ function checkDistant(){
   for(let i=0;i<full.entries.length;i+=8)if(full.entries[i+6]<=kind.motorway){
     const a=full.entries
     near.set([a[i],a[i+1],a[i+2]].join(','),i)
+  }
+  // The wall arms belong to the detailed buildings, outside the
+  // citywide binary of freestanding posts. They use the same LED optic.
+  for(const [x,z,y,h,yaw] of bracketLights){
+    const [u,v]=toVilla(x,z)
+    const key=[u,y-home.alt,v].map(Math.fround).join(',')
+    const i=near.get(key),a=full.entries
+    assert.ok(near.delete(key),'No projected light for O’Connell arm '+key)
+    assert.equal(a[i+6],kind.local)
+    assert.ok(Math.abs(a[i+3]-h)<1e-5)
+    assert.ok(Math.abs(a[i+4]-Math.sin(yaw-home.angle))<1e-5)
   }
   assert.equal(near.size,distant.length/4)
   for(let j=0;j<distant.length;j+=4){
@@ -402,6 +416,65 @@ assert.ok(wash.length>=9*15&&wash.length%9===0&&wash.every(Number.isFinite))
   const [e,r]=toVilla(x+c*u-s*v,z+s*u+c*v)
   assert.ok(Math.hypot(e-wash[road],r-wash[road+2])<.0004)
   assert.ok(wash[road+7]>step*(count-1)&&wash[road+8]>span)
+}
+
+// The 14 O’Connell recessed washers share two small light volumes.
+// Each centre is set out on a different pavement grade. Check against
+// the built diffuser, including the sign of the front-facing axis.
+{
+  area(1560,-1047,220)
+  for(const [i,id] of [oc.hotel,oc.general].entries()){
+    const row=wash.findIndex((v,k)=>k%9===6&&v===21+i)-6
+    assert.ok(row>=0)
+    const [x,y,z,h,nx,nz,,w,d]=wash.subarray(row,row+9)
+    const b=new District(world,1500,-1080,60,0,1)
+    const lenses=[]
+    const pipe=b.pipe.bind(b)
+    b.pipe=(a,c,r,tint,name,...rest)=>{
+      if(r===.101&&name==='archBeacon')lenses.push(b.worldPoint(a[0],.5*(a[1]+c[1]),a[2]))
+      pipe(a,c,r,tint,name,...rest)
+    }
+    assert.ok(oConnell(b,id))
+    const targets=i?generalUplights:adminUplights
+    assert.equal(lenses.length,targets.length)
+    for(const [j,lens] of lenses.entries()){
+      const [u,v]=toVilla(lens.x,lens.z)
+      const side=(u-x)*nz-(v-z)*nx
+      const face=(u-x)*nx+(v-z)*nz
+      assert.ok(Math.abs(side-targets[j])<.0004&&Math.abs(face+1.95-.427)<.0004)
+      assert.ok(Math.abs(ocLevels[i][j]-lens.y)<.001)
+      assert.ok(Math.abs(side)<w*.5&&Math.abs(face)<d*.5&&y+home.alt<lens.y&&y+home.alt+h>18.88)
+    }
+  }
+}
+
+{
+  area(1560,-1047,220)
+  const b=new District(world,1500,-1080,60,0,1)
+  const fixtures=bracketLights.map(([x,z,y,h])=>{
+    assert.ok(Math.abs(b.ground(x,z)+.132+h-y)<.012)
+    return [x,y,z]
+  })
+  assert.equal(fixtures.length,4)
+  for(const [,u,v,y] of ocPits){
+    const [x,z]=ocPoint(u,v),[a,c]=toVilla(x,z)
+    assert.ok(Math.abs(b.ground(x,z)+.146-y)<.003)
+    assert.ok(wash.some((k,i)=>i%9===6&&k===23&&
+      Math.hypot(a-wash[i-6],y-home.alt-.172-wash[i-5],c-wash[i-4])<.0005))
+    fixtures.push([x,y,z])
+  }
+  const pipe=b.pipe.bind(b)
+  b.pipe=(a,c,r,tint,name,...rest)=>{
+    if((r===.181&&name==='archLantern'||r===.102&&name==='archBeacon')){
+      const p=b.worldPoint(a[0],.5*(a[1]+c[1]),a[2])
+      const index=fixtures.findIndex(([x,y,z])=>Math.hypot(p.x-x,p.y-y,p.z-z)<.001)
+      assert.ok(index>=0,'Unexpected O’Connell fixture')
+      fixtures.splice(index,1)
+    }
+    pipe(a,c,r,tint,name,...rest)
+  }
+  for(const id of [oc.insurance,oc.traders,oc.hotel])assert.ok(oConnell(b,id))
+  assert.equal(fixtures.length,0)
 }
 
 // Compare each deferred lamp with the worker's actual diffuser centre.

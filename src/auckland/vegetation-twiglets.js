@@ -175,7 +175,15 @@ export function winterTwigs(g,model,level,rings){
             taper(g,origin,move(origin,v,lateral(.186,.417)*spray.r),span*.851,twig)
           }
         }
-      }else if(third)rings.set(p,end)
+      }else{
+        // The same leader, lower lateral and leaf-bearing internode
+        // define the silhouette of the reduced dormant shoot.
+        const arm=move(shoulder,outward,.894).normalize()
+        arm.y+=.17
+        const joint=between(knuckle,p,.402)
+        const side=move(joint,arm,spray.r*(.439+.19*Math.sin(reach.x*6.7)))
+        rings.set(p,{head:end,side})
+      }
     }
   }else if(model.cfg.vault&&!level){
     const buds=new Map()
@@ -201,18 +209,103 @@ export function winterTwigs(g,model,level,rings){
   }
 }
 
+// A shoot is usually thinner than a pixel. Two skew diameters
+// define the tapered lower section. Three faces of the tetrahedron
+// retain its full silhouette with double-sided timber. The tips
+// share the upper section and turn away at different angles.
+function shootFork(g,base,knot,end,lateral,width,c,distal=.95,joints){
+  const axis=knot.clone().sub(base)
+  if(axis.lengthSq()<1e-7)return
+  axis.normalize()
+  const pair=(p,dir,r,v,light)=>{
+    const n=g.p.length/3
+    for(let j=0;j<2;j++){
+      const normal=move(dir,axis,.11).normalize()
+      g.vertex(move(p,dir,r),normal,c,j*.52,v,light)
+      dir.negate()
+    }
+    return n
+  }
+  let side,start
+  // When the angle permits, share the parent edge. This both closes
+  // the joint and saves two vertices on each retained lateral.
+  const join=joints?.get(base)
+  if(join&&Math.abs(axis.dot(join.side))<.829){
+    start=join.index
+    side=axis.clone().cross(join.side).normalize()
+  }else{
+    side=axisFor(axis,base.y*3.57)
+    start=pair(base,side,width*1.22,.421,.842)
+    side.applyAxisAngle(axis,tau*.25)
+  }
+  const top=pair(knot,side,width*distal,.64,.917)
+  joints?.set(knot,{index:top,side})
+  g.i.push(start,start+1,top,start+1,start,top+1,start+1,top+1,top)
+  if(!end)return
+  const tip=g.vertex(end,axis,c,.39,.948,1)
+  g.i.push(top,tip,top+1)
+  if(lateral){
+    const t=g.vertex(lateral,lateral.clone().sub(knot).normalize(),c,.21,.827,.968)
+    g.i.push(top,top+1,t)
+  }
+}
+
+// When the last joints are only a few pixels apart, carry a pair of
+// measured extremities through each remaining fork. Following the
+// original parent links keeps the branch connected even if a smaller
+// parent bore a thicker lateral in the original survey.
+function coarseForks(limbs,tips,keep){
+  const parent=new Map(),groups=new Map()
+  for(const m of limbs){
+    const p=keep.has(m)?m.path.at(-1):parent.get(m.path[0])
+    for(let j=1;j<m.path.length;j++)parent.set(m.path[j],p)
+  }
+  for(const {p,reach} of tips){
+    const fork=parent.get(p)
+    if(!fork)continue
+    if(!groups.has(fork))groups.set(fork,[])
+    groups.get(fork).push(reach)
+  }
+  // First take the outer leader, then the best-separated lateral.
+  const forks=new Map()
+  for(const [p,group] of groups){
+    let a,b,score=0
+    for(const u of group){
+      const d=u.distanceToSquared(p)
+      if(d>score){a=u;score=d}
+    }
+    if(!a||score<.011)continue
+    score=.053
+    for(const u of group){
+      if(u===a)continue
+      const d=u.distanceToSquared(p),w=u.distanceToSquared(a)
+      const reach=Math.min(d,w)*.784+.216*w
+      if(d>.037&&reach>score){b=u;score=reach}
+    }
+    forks.set(p,{a,b})
+  }
+  return {keep,forks,joints:new Map()}
+}
+
 // A young end sometimes sits three or four forks beyond the last thick
 // limb. Walk backwards from the visible tips to keep their whole support,
 // even if an intervening branch is individually below the width limit.
-export function supportingBranches(limbs,level){
+export function supportingBranches(limbs,level,tips){
+  const coarse=level===2&&tips
   const roots=new Set(),keep=new Set()
   for(let j=limbs.length-1;j>=0;j--){
     const m=limbs[j]
-    if(m.rank>2&&!(level===1&&m.terminal)&&!m.path.some((p,k)=>k&&roots.has(p)))continue
+    if(m.rank>2){
+      // The longer shoots retain their real bends. Shorter sprays
+      // can share a pair of tips on the preceding retained joint.
+      const long=coarse&&!m.terminal&&
+        (m.r[0]>.0143||m.path[0].distanceToSquared(m.path.at(-1))>=.2266)
+      if(!long&&!(level===1&&m.terminal)&&!m.path.some((p,k)=>k&&roots.has(p)))continue
+    }
     roots.add(m.path[0])
     keep.add(m)
   }
-  return {roots,keep,ends:new Map()}
+  return coarse?coarseForks(limbs,tips,keep):{roots,keep,ends:new Map()}
 }
 
 // A branch may spring from a ring the coarse mesh no longer needs.
@@ -241,20 +334,41 @@ export function coarseBranch(m,links,deciduous){
 export function wire(g,m,level,support){
   const path=m.path,r=m.r
   const base=path[0],tip=path.at(-1)
+  if(level===2&&support?.forks){
+    const fork=support.forks.get(tip)
+    const width=Math.max(.0238,r[0]*1.12)*1.087
+    shootFork(g,base,tip,fork?.a,fork?.b,width,m.c,fork?1.24:.993,support.joints)
+    return
+  }
   if(level===1&&path.length>2){
     if(support){
       if(!m.terminal){
         const knot=support.roots.has(path[1])
-        const head=Math.max(.0174,r[0]*1.126)
-        const tail=Math.max(.0132,r.at(-1)*1.059)
+        const budding=support.ends.size>0
+        const head=budding?Math.max(.0143,r[0]*1.088):Math.max(.0174,r[0]*1.126)
+        const tail=budding?Math.max(.0098,r.at(-1)*1.023):Math.max(.0132,r.at(-1)*1.059)
         const p=knot?[base,path[1],tip]:[base,tip]
-        const sizes=knot?[head,Math.max(.0148,r[1]),tail]:[head,tail]
+        const sizes=knot?[head,Math.max(budding?.0128:.0148,r[1]),tail]:[head,tail]
         limb(g,p,sizes,3,m.c,{phase:m.phase})
       }else{
-        const end=support.ends.get(tip)??tip
-        const width=Math.max(.0169,r[0]*1.322)
-        if(end!==tip&&base.distanceToSquared(end)>.837)elbow(g,base,tip,end,width,m.c)
-        else taper(g,base,end,width,m.c)
+        const bud=support.ends.get(tip)
+        if(!bud){
+          taper(g,base,tip,Math.max(.0169,r[0]*1.322),m.c)
+          return
+        }
+        const span=base.distanceTo(bud.head)
+        const width=Math.max(.014,r[0]*1.116)*(1+.119*Math.sin(m.phase)+.095*(span-.82))
+        if(span>.409){
+          // Follow the unpruned shoot through its knuckle. Keep a
+          // smaller secondary leader on the longer visible forks.
+          const axis=bud.head.clone().sub(base).normalize()
+          const centre=between(base,bud.head,.573+.086*Math.cos(m.phase))
+          const delta=between(path[1],tip,.1).sub(centre)
+          delta.addScaledVector(axis,-delta.dot(axis)).clampLength(0,.252*span)
+          const knot=centre.add(delta)
+          const side=Math.cos(m.phase)>-.77?bud.side:null
+          shootFork(g,base,knot,bud.head,side,width,m.c)
+        }else taper(g,base,bud.head,width,m.c)
       }
       return
     }

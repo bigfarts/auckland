@@ -89,6 +89,8 @@ Street distribution alignments are adapted from [Vector Limited](https://www.arc
 
 Motorway guide signs use the [Roadgeek 2014](https://github.com/sammdot/roadgeek-fonts) interpretation of Highway Gothic. The sign atlas draws Modified Series E destination names, Series E directions and exit numbers, and Series C speed limit numerals directly from outlines with added macrons. This is an approximation of the [NZ Transport Agency lettering](https://nzta.govt.nz/assets/resources/traffic-control-devices-manual/docs/part-1-general-requirements.pdf#page=36). Panel text comes from road and destination tags with spelling corrections. Sign locations and individual legends can differ from the physical signs.
 
+On smaller two-way streets, the viewer estimates solid and broken centre lines from the aerial survey. Compare the dashes on [Elizabeth Street](https://bigfarts.github.io/auckland/?here=-272.40296,2768.96637,1.29382,-.245&weather=clear&date=2027-02-14&hour=14:24) with the unmarked road on [Johnstone Street](https://bigfarts.github.io/auckland/?here=-3933.19642,-294.80272,1.68107,-.245&weather=clear&date=2027-02-14&hour=14:24). The line follows the mapped road axis. Worn paint or foliage can hide sections of it in the source photographs.
+
 See [credits and data licences](public/credits.txt) for source links and modifications.
 
 ## Publishing
@@ -104,6 +106,7 @@ For the bundled desktop version and tests, run `npm ci` with a Node.js version s
 - `node test/transit-map.mjs` checks station markers, route colours, the layer switch and platform arrivals. Add `--touch` for phone controls.
 - `node test/ferry-schedule.mjs` verifies the service calendar. `node test/ferry-ride.mjs` tests boarding and walking at both ends against the running app. Add `--touch` to exercise the phone layout.
 - `node test/static.mjs` verifies the browser modules under a subdirectory and a trip to New Lynn. Set `URL=https://bigfarts.github.io/auckland/` to test the hosted site.
+- `node test/centre-lines.mjs` checks local road markings. To verify their placement at four viewing distances run `GROUND=1 node test/static.mjs`. The optional `python3 scripts/auckland/centre-lines.py --check` repeats the image analysis with NumPy and OpenCV. The survey scripts also import Shapely.
 - `npm test` checks walking surfaces and desktop and touch controls. Browser tests use local Chrome through Playwright.
 - `node test/harbour.mjs`, `node test/terrain.mjs`, `node test/terrain-joins.mjs` and `node test/ridge.mjs` check the bridge, coastline and terrain.
 - `node test/stills.mjs` renders the 4K examples and checks for unexpected network requests.

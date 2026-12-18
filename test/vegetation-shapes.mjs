@@ -10,6 +10,7 @@ import {treesIn} from '../src/auckland/forest.js'
 import {District} from '../src/auckland/batch.js'
 import {plant,gardenForms,leafyShrub} from '../src/auckland/vegetation-flora.js'
 import {crown,tipMatrices,tipPattern} from '../src/auckland/vegetation-growth.js'
+import {shootHabit,evergreenTip} from '../src/auckland/vegetation-shoots.js'
 import {thatch,clover,fallen,raspFern} from '../src/auckland/vegetation-duff.js'
 import {patterns} from '../src/auckland/vegetation-clusters.js'
 import {correctedTrees} from '../src/auckland/vegetation-sites.js'
@@ -195,6 +196,36 @@ for(const form of forms){
   }
 }
 for(const atlas of [0,1,3,4,5])for(const compact of [false,true])verify(tipPattern(atlas,compact),'tip '+atlas)
+
+// Specialised evergreen leaves must not jump when a petiole drops to
+// a subpixel detail. The endpoint and total one-sided leaf area are
+// measured independently from the final meshes, excluding the wood.
+for(const kind of ['rock','coast','kauri','podocarp','fig']){
+  assert.equal(shootHabit(kind),kind)
+  assert.equal(shootHabit('road-'+kind),kind)
+  let previous
+  for(const [compact,near] of [[true,false],[false,false],[false,true]]){
+    const g=evergreenTip(kind,compact,near)
+    verify(g,kind+' shoots')
+    const {uv,position:p}=g.attributes,ix=g.index.array
+    const at=i=>new Vector3().fromBufferAttribute(p,i)
+    const tips=[]
+    for(let i=0;i<p.count;i++)if(uv.getX(i)===.5&&uv.getY(i)===1)tips.push(at(i))
+    let area=0
+    for(let j=0;j<ix.length;j+=3){
+      if(uv.getX(ix[j])<0)continue
+      const a=at(ix[j]),b=at(ix[j+1]),c=at(ix[j+2])
+      area+=.5*b.sub(a).cross(c.sub(a)).length()
+    }
+    assert.ok(area>.19&&area<.37,kind+' coverage')
+    assert.ok(tips.length>=(kind==='kauri'||kind==='podocarp'?120:30))
+    if(previous){
+      assert.equal(tips.length,previous.length)
+      assert.ok(tips.every((p,i)=>p.distanceTo(previous[i])<1e-6),kind+' tips moved')
+    }
+    previous=tips
+  }
+}
 
 const {world,area}=district()
 const block=(x,z)=>new District(world,Math.floor(x/60)*60,Math.floor(z/60)*60,60,0,2)

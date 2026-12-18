@@ -35,6 +35,7 @@ import {capitol,capitolRow} from './architecture-public-capitol-plan.js'
 import {cinemaNeighbours} from './architecture-public-capitol-row.js'
 import {melvilleCentre} from './architecture-public-melville.js'
 import {squareStore} from './architecture-public-frey-steps.js'
+import {oConnell} from './architecture-public-oconnell.js'
 
 const limestone=0xd4cebd,metal=0x777977,concrete=0x938f85
 
@@ -153,7 +154,7 @@ function high(b,m,p,e,low,layer,i){
 
 export function publicBuilding(b,m,outline,lines,low){
   const {r,s,id}=m
-  if(federalBridge(b,id)||vulcanFront(b,id))return true
+  if(federalBridge(b,id)||vulcanFront(b,id)||oConnell(b,id))return true
   if(id===3973022&&lines.length===8)return melvilleCentre(b)
   if(id===3973296&&lines.length===4)return true
   if(id===-1343150740&&lines.length===4)return squareStore(b)

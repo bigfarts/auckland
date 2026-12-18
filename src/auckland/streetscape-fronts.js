@@ -16,6 +16,7 @@ import {sealDistance} from './road-footprint.js'
 import {groundAt} from './streetscape-height.js'
 import {clinicX,clinicWalls} from './streetscape-eden.js'
 import {albanFront} from './streetscape-alban.js'
+import {shopCrossings} from './streetscape-shop-courts.js'
 import {localEdge,freeIntervals,lotLines} from './streetscape-lot-lines.js'
 import {inPlaza} from './streetscape-plaza-layout.js'
 import {gardenWall,wallTone} from './streetscape-masonry.js'
@@ -976,6 +977,12 @@ export function* propertySpans(b,all,paths){
     if(unsuitable(b,x,z,.156))continue
     const e=localEdge(b,x,z,tx,tz)
     const gaps=freeIntervals(e,-length*.5,length*.5)
+    // Crossings are clipped to the actual sealed approach in the survey.
+    // Match both the 25 mm parcel centre key and the span's type/length.
+    const cuts=shopCrossings.get(Math.round(x*40)*8388608+Math.round(z*40))
+    if(cuts)for(const [kind,size,a,c] of cuts){
+      if(kind===p.k&&Math.round(length*100)===size)gaps.cut(a*.01,c*.01)
+    }
     if(length>21||b.level<2)rangeCuts(b,e,paths,all,gaps)
     else for(const a of paths)gaps.avoid(a,a.half+.181)
     for(const line of all.lines)if(line.k>=4&&line.k<=8)gaps.avoid(line,line.k===7?.994:.523)

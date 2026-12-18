@@ -19,7 +19,7 @@ import {publicShell} from './architecture-public-data.js'
 import {attachedCandidate,attachedPlan} from './architecture-attached.js'
 import {attachedLinks,lobbyCandidate,lobbyLinks} from './streetscape-attached.js'
 import {fireStationDrives,stationDrive} from './architecture-public-drives.js'
-import {shopAprons,hallAccess,hallAprons,upperApproach} from './streetscape-hardstand.js'
+import {shopAprons,customerAprons,hallAccess,hallAprons,upperApproach} from './streetscape-hardstand.js'
 import {commercialUse} from './architecture-retail-use.js'
 import {crossesCourt} from './streetscape-courts.js'
 import {corners,edges} from './roofs.js'
@@ -685,6 +685,7 @@ function apronPlan(region,m){
     if(depth>=13.56&&Math.abs(p.road.tx*nx+p.road.tz*nz)<.342&&(!longest||w>longest.w))longest=row
   }
   if(mappedShop)shopAprons(m.id,pads)
+  if(k===4||k===5)customerAprons(m.id,pads)
   if(k===3)hallAprons(m.id,walk.lines||outer,pads)
   // Keep public appliance bays clear. The rear of the Wynyard Pavilion
   // is an open dining terrace.

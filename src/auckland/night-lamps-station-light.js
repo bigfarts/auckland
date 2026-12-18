@@ -54,7 +54,8 @@ export const railFragment=`
     // returns a small amount of tread light to risers and metalwork.
     float beam=.58+.42*smoothstep(-.021,.77,f);
     float direct=(.076+.512*nl)*beam/(1.+.671*rr);
-    float bounce=.024+.037*max(0.,-N.y);
+    float riser=abs(dot(N.xz,along));
+    float bounce=.024+.037*max(0.,-N.y)+.049*riser;
     vec3 albedo=clamp(film.rgb,.004,.69);
     float luma=dot(albedo,vec3(.213,.715,.072));
     albedo=albedo*(.753+.179/(.142+luma))+.023*(1.-smoothstep(.0,.061,luma));

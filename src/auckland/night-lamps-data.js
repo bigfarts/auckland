@@ -5,6 +5,7 @@ import {lightpathLenses,underpassLights} from './night-lamps-lightpath.js'
 import {apronPosts,edgeLights,fieldGrades} from './night-lamps-airport.js'
 import {airportPoint,origin as airport} from './airport-plan.js'
 import {stationLights} from './station-lights.js'
+import {bracketLights} from './night-lamps-oconnell.js'
 import {portico} from './architecture-portico.js'
 import {graftonLamps,graftonUV,graftonXY} from './architecture-grafton-plan.js'
 import {deckTop,plazaLights,west,westLight} from './quay-plaza.js'
@@ -37,7 +38,7 @@ export const kind={
   porch:18, sconce:19, boarding:20, crane:21, service:22, warning:23, ship:24,
   strip:25, saloon:26, covered:27,
   portSide:28, starboard:29, masthead:30, stern:31, shelter:32,
-  whiteEdge:33, blueEdge:34, apron:35, bronze:36, opal:37, riser:38, reflector:39, railGuide:40
+  whiteEdge:33, blueEdge:34, apron:35, bronze:36, opal:37, riser:38, reflector:39, railGuide:40, lowRail:41
 }
 const factor=Math.PI/128
 function head(x,y,z,h,a,type){
@@ -173,7 +174,7 @@ export function ferryLayout(model){
 // Revisit these records only after a survey group enters or leaves the
 // stream. The emitting mesh belongs to the canopy itself.
 const canopyKinds=[kind.canopy,kind.porch,kind.sconce,kind.strip,kind.covered,kind.shelter,
-  kind.bronze,kind.opal,kind.riser,kind.reflector,kind.railGuide]
+  kind.bronze,kind.opal,kind.riser,kind.reflector,kind.railGuide,kind.lowRail]
 export function shopLights(groups){
   const lights=[]
   for(const list of groups)for(const [x,z,y,h,yaw,power=1,entry] of list){
@@ -234,6 +235,11 @@ function landmarks(tiles,bridges,sailing){
     const lens=surveyed(x,z,y,4.2,Math.atan2(cx-x,cz-z),kind.lantern)
     lens[7]=.769+.197*lens[7]
     fixed.push(lens)
+  }
+  for(const [x,z,y,h,yaw] of bracketLights){
+    const lamp=surveyed(x,z,y,h,yaw,kind.local)
+    lamp[7]=.193+.157*lamp[7]
+    fixed.push(lamp)
   }
   for(const [x,z,y,h,yaw,length] of stationLights){
     const p=surveyed(x,z,y,h,yaw,length?kind.strip:h<4?kind.linear:kind.station)

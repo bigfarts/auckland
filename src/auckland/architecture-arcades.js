@@ -1,7 +1,7 @@
 import {clamp,hash,within} from './world.js'
 import {shade} from '../mesh.js'
 import {shopBays,shopNumbers} from './architecture-tenancies.js'
-import {orientShops,streetDirectory,directories,diningStock} from './architecture-shop-orientation.js'
+import {orientShops,streetDirectory,directories,diningStock,wallCustomer,streetBays,signJoints,shopCourt,laneShop} from './architecture-shop-orientation.js'
 import {displayGrid,entryBay,thresholdBase} from './architecture-shop-entry.js'
 import {portalPlan,entryGlass,flatEntryGlass} from './architecture-portal.js'
 import {windowDisplays} from './architecture-window-display.js'
@@ -31,6 +31,7 @@ export function customers(b,m){
       const px=t.x+u,pz=t.z+v
       if(px<m.a-1||px>m.c+1||pz<m.b-1||pz>m.d+1)continue
       if(!within(r[1],px-s.x,pz-s.z,.1))continue
+      if(!wallCustomer(b.region,m,px,pz))continue
       if(people.some(p=>p.name===name&&Math.hypot(px-p.x,pz-p.z)<12))continue
       people.push({x:px,z:pz,name,detail,k})
     }
@@ -56,7 +57,9 @@ function publicFace(b,m,e,p,retail,labels){
   // The back of the Papakura shops faces the station access ramp.
   // Keep the shopfront, without an awning crossing the ramp.
   if(m.id===4203497&&nx>.76&&nz<-.19)clear=.193
-  const cuts=shopBays(e,p,retail,labels,street,clear)
+  const plan=shopBays(e,p,retail,labels,street,clear)
+  const court=!street&&shopCourt(b.region,m,e,p,labels)
+  const cuts=streetBays(m,e,p,labels,court||street&&route?.road?.name,plan)
   const units=[]
   for(let k=1;k<cuts.length;k++){
     const t=.5*(cuts[k]+cuts[k-1]),x=cx+nz*t,z=cz-nx*t
@@ -66,13 +69,14 @@ function publicFace(b,m,e,p,retail,labels){
       const site=entryBay(b,m,e,unit,p)
       unit.access=!!site
       if(site){
+        unit.threshold=site
         unit.entry=site.index
         unit.grade=site.grade
       }
     }
     units.push(unit)
   }
-  return {units,street,streetName:route?.road.name,clear,retail}
+  return {units,court,street,streetName:route?.road.name,clear,retail}
 }
 
 // A shop point belongs to the measured shell containing it. Associate its sign
@@ -118,8 +122,16 @@ export function arcades(b,m,lines,p,reserved=[]){
     assigned.add(label)
   }
   let title=null,best=-Infinity
+  const strip=p.characterRow&&!p.special&&!p.suite&&!p.distributed&&labels.length&&
+    [...result.values()].some(a=>a.street&&a.streetName&&a.units.some(u=>u.label))
   for(const [e,a] of result){
     const signed=a.units.some(u=>u.label||u.above)
+    if(strip&&!signed&&!laneShop(b.region,e,a)){result.delete(e);continue}
+    // A low path passing an otherwise blank foundation is not a
+    // retail approach at street level. Preserve any surveyed tenant.
+    if(!signed&&!a.court&&!(a.street&&a.streetName)&&(p.kind===4||p.kind===5)&&
+      !p.suite&&!p.special&&!p.distributed&&
+      a.units.every(u=>u.grade<m.r[2]*.1-2.07)){result.delete(e);continue}
     if(!signed&&(a.rear||!a.street&&(!retail||e.w<6.2||p.distributed))){result.delete(e);continue}
     const centre=a.units[Math.floor(a.units.length*.5)]
     const score=Math.min(23,e.w)+(a.street?8:0)+(signed?-10:0)
@@ -129,6 +141,7 @@ export function arcades(b,m,lines,p,reserved=[]){
     title.label={name:p.title,detail:'building'}
   }
   if(title&&p.suite)title.primary=true
+  if(labels.length&&!p.distributed)signJoints(result,lines)
   if(p.suite){
     lobbyPlan(b,m,p,result,lines)
     if(title?.label?.detail==='building'&&!title.label.k&&(p.suite.upper||[...result.values()].some(a=>a.lobby?.door)))
@@ -275,7 +288,7 @@ function blade(b,x,y,z,d,bg,fg,name){
     b.at(x+side*.049,lo,z,side*Math.PI*.5,()=>b.label(name,0,0,0,d*.948,.237,fg,bg,'shopfront'))
   }
 }
-function fasciaPanel(b,t,w,y,ht,z,boardCol,sign,letter,label,seed,large){
+function fasciaPanel(b,t,w,y,ht,z,boardCol,sign,letter,label,seed,large,unit){
   const l=t-w*.5,r=t+w*.5
   const alpha=boardCol===sign
   const tall=!!label&&alpha&&seed%5===1&&ht>.398&&w>4.318
@@ -300,9 +313,13 @@ function fasciaPanel(b,t,w,y,ht,z,boardCol,sign,letter,label,seed,large){
   if(!label||b.level===2)return
   const name=label.name
   const height=ht*(tall?.958:.866)
-  const width=clamp(name.length*height*(large?.504:.461)+.188,.739,w*.91)
-  const shifted=!large&&w-width>1.487&&seed%7===6
-  const anchor=shifted?l+.431+width*.5:t
+  const start=l+(unit.mitreLeft?unit.mitreLeft*front+.052:0)
+  const end=r-(unit.mitreRight?unit.mitreRight*front+.052:0)
+  const free=end-start
+  if(free<.833)return
+  const width=clamp(name.length*height*(large?.504:.461)+.188,.739,free*.91)
+  const shifted=!large&&free-width>1.487&&seed%7===6
+  const anchor=shifted?start+.431+width*.5:.5*(start+end)
   const plaque=!alpha||tall
   if(plaque){
     const margin=tall?.154:.089
@@ -429,7 +446,7 @@ export function display(b,unit,cap,low,p,a,k,room=false){
   const l=t-w*.5,r=t+w*.5
   b.face('paint',metal,[l,head+.121,projection],[r,head+.121,projection],[r,head+.121,0],[l,head+.121,0])
   b.face('paint',0xbebbad,[l,head-.029,0],[r,head-.029,0],[r,head-.029,projection],[l,head-.029,projection],null,[.398,.398,.941,.941])
-  fasciaPanel(b,t,w-.008,y,fasciaH,projection,finish,sign,letter,label,seed,a.distributed)
+  fasciaPanel(b,t,w-.008,y,fasciaH,projection,finish,sign,letter,label,seed,a.distributed,unit)
   if(!canopy||b.level>=2)return
   const lamps=w>5.4?[-.293,.293]:[0]
   const z=projection*.536

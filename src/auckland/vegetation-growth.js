@@ -200,7 +200,9 @@ export function crown(form,level,cache){
   if(sculpted)grownForks(bark,cfg.vault?+form[5]:cfg.form,level,cfg,tint(cfg.bark??0xffffff))
   const deciduous=cfg.atlas===0
   const rings=deciduous&&!level&&model.tips?new Map():null
-  const support=level&&deciduous&&(cfg.vault||level===1)?supportingBranches(limbs,level):null
+  // The young standards also carry short pruning scars along their
+  // lower bole. They retain the original reduced form at distance.
+  const support=level&&deciduous&&(level===1||!cfg.juvenile)?supportingBranches(limbs,level,model.tips):null
   if(level===1&&deciduous&&model.tips)winterTwigs(bark,model,level,support.ends)
   const links=level===2?new Map():null
   for(const branch of limbs){

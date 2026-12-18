@@ -7,6 +7,7 @@ import {elliott,elliottAccess,elliottBlocked,elliottFloor} from './architecture-
 import {alban,albanBlocked,albanFloor} from './architecture-public-alban-plan.js'
 import {capitol,capitolBlocked,capitolFloor} from './architecture-public-capitol-plan.js'
 import {frey,nearFrey,freyFloor,freyBlocked} from './architecture-public-frey-plan.js'
+import {oc,ocStoreBlocked} from './architecture-public-oconnell-plan.js'
 import {hotelAirbridge,grand,grandAccess,grandFloor,grandBlocked} from './architecture-public-federal-plan.js'
 import {waitakere,nearWaitakere,waitakereFloor,waitakereBlocked,waitakereAccess} from './architecture-public-waitakere-lane.js'
 
@@ -108,6 +109,7 @@ function local(x,z){
   return [(x-a.x)*a.c+(z-a.z)*a.s,-(x-a.x)*a.s+(z-a.z)*a.c]
 }
 export function porticoArcade(id,x,z,r=.218){
+  if(id===oc.royal)return !ocStoreBlocked(x,z,r)
   if(id===frey.hall||id===frey.wing)return !freyBlocked(x,z,r)
   if(hotelAirbridge(id))return true
   if(id===grand.id)return grandAccess(x,z,r)
@@ -196,6 +198,7 @@ export function publicFloor(x,z,world){
   return stepLevel(index)
 }
 export function publicBlocked(x,z,r=.218){
+  if(x>1562&&x<1580&&z> -1064&&z< -1014&&ocStoreBlocked(x,z,r))return true
   if(nearFrey(x,z)&&freyBlocked(x,z,r))return true
   if(x> -303&&x< -258&&z>3441&&z<3481&&capitolBlocked(x,z,r))return true
   if(x> -257&&x< -212&&z>3001&&z<3052&&albanBlocked(x,z,r))return true

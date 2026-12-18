@@ -22,6 +22,7 @@ import {junctionBanks} from './terrain-trench.js'
 import {parkingGrades} from './terrain-parking.js'
 import {outdoorWalls} from './architecture-retail-partitions.js'
 import {replaceExcavation} from './architecture-campbell-mass.js'
+import {atkinFootprint} from './architecture-atkin-plan.js'
 import {civicWing,stationRoof} from './station-plans.js'
 import structures from './structures.json' with {type:'json'}
 import {reviewed} from './architecture-clearance-data.js'
@@ -175,6 +176,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null){
   })
   if(i===-9&&j===2)objects.b=objects.b.map(r=>r[0]===3674386?civicWing(r):r)
   if(i===1&&j===-1)objects.b=objects.b.map(replaceExcavation)
+  if(i===5&&j===-1)objects.b=objects.b.map(atkinFootprint)
   if(roofData){
     const roof=JSON.parse(text.decode(roofData))
     for(const r of objects.b){

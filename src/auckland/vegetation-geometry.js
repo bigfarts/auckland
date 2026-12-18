@@ -121,7 +121,7 @@ export function spray(surface,o,u,v,width,length,col,box,fold,twisted=false){
 
 // A tapered rib with two curved faces. The edges can twist and roll
 // independently of the longitudinal droop. Tiny pinnae only need one face.
-export function blade(surface,base,dir,across,w,fall,col,segments=3,fold=.24,twist=0){
+export function blade(surface,base,dir,across,w,fall,col,segments=3,fold=.24,twist=0,outline=null){
   const len=dir.length()
   if(len<.001)return
   const axis=dir.clone().divideScalar(len)
@@ -136,13 +136,15 @@ export function blade(surface,base,dir,across,w,fall,col,segments=3,fold=.24,twi
     const lateral=move(up,bend,twist*k)
     const edge=move(lateral,tangent,-lateral.dot(tangent)).normalize()
     const n=cross(edge,tangent)
-    const span=w*(segments<=2?.77:Math.pow(Math.sin(Math.PI*k),.68))
+    const span=w*(outline?outline(k):segments<=2?.77:Math.pow(Math.sin(Math.PI*k),.68))
+    // Even the finest strap carries a rounded edge between sample points.
+    const crown=fold||(outline?.11:0)
     const point=j===0||j===segments
     if(point)surface.vertex(mid,n,col,.5,k,j?1:.61)
     else for(let i=0;i<=sides;i++){
       const t=i/sides-.5
       const pt=move(mid,edge,span*t).addScaledVector(n,-span*Math.abs(t)*fold)
-      surface.vertex(pt,move(n,edge,2.58*fold*t).normalize(),col,i/sides,k,.74+.26*k)
+      surface.vertex(pt,move(n,edge,2.58*crown*t).normalize(),col,i/sides,k,.74+.26*k)
     }
     if(j)for(let i=0;i<sides;i++){
       if(j===1)surface.i.push(previous,first+i+1,first+i)

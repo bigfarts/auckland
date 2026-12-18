@@ -66,5 +66,17 @@ export function sharedApproach(world,q){
   if(!matched)return
   if(Math.hypot(p.ax-ax,p.az-az)>.107)
     q.paths.push({...p,bx:ax,bz:az,joined:true,porch:true,entryPath:p})
+  // Infill the inside of the turn. First widen the garage apron up to
+  // the porch. Then project the inner corner onto the path, extending
+  // the same finish as the walking strip to the driveway edge.
+  const sign=Math.sign(start),gap=Math.abs(start)-g.half
+  const doorGap=sign*((p.ax-g.ax)*tz-(p.az-g.az)*tx)-g.half
+  if(Math.min(doorGap,gap)>p.half&&along>.41){
+    g.landing={sign,l:-.148,r:along+.091,a:doorGap-p.half+.081,c:gap-p.half+.081}
+    const sine=Math.abs(side-start)/reach,cosine=(at-along)/reach
+    const extra=gap*cosine-p.half+.052
+    if(extra>.015)p.landing={sign:-sign,l:p.half*sine/cosine-.064,
+      r:(gap-p.half*cosine)/sine+.085,a:extra,c:extra}
+  }
   Object.assign(p,{ax,az,bx,bz,t:g.t,joined:true})
 }

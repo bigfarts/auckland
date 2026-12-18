@@ -307,6 +307,17 @@ if(process.env.URL){
       climate.set({weather:'broken',date:'2026-12-18',cloud:0,immediate:true})
       sky.update(true)
       const zeroCover=highCloud()
+      // Under the threshold for liquid cloud, a manual sky can have
+      // filaments of thin ice. Trace them in the sky and on the ground.
+      const wisps=[]
+      for(const date of ['2027-07-15','2027-12-20','2027-07-15']){
+        climate.set({date,hours:13+28/60,cloud:.06,immediate:true})
+        sky.update(false)
+        wisps.push([highCloud(),density()])
+      }
+      climate.set({date:'2026-12-18',hours:13,cloud:0,immediate:true})
+      sky.update(false)
+      if(density()!==0)throw Error('Residual cirrus shadow')
       const empty=change('broken',13,[0,0,0])
       const ice=change('broken',13,[0,0,1])
       const iceCover=highCloud()
@@ -337,7 +348,7 @@ if(process.env.URL){
       if(!read(skyMap,.47,.63))throw Error('Missing layered radiance')
       change('clear',.5)
       return {size:[skyMap.image.width,skyMap.image.height],mips:skyMap.generateMipmaps,
-        sunrise,clear,cloud,rain,layer,night,empty,ice,iceShift,mid,mixed,light,reuse,clearCover,zeroCover,iceCover,
+        sunrise,clear,cloud,rain,layer,night,wisps,empty,ice,iceShift,mid,mixed,light,reuse,clearCover,zeroCover,iceCover,
         restored:target===original,extent:footprint.z}
     })
     assert.equal(maps.size[0],2*maps.size[1])
@@ -346,6 +357,9 @@ if(process.env.URL){
     assert.equal(maps.clear,0)
     assert.equal(maps.clearCover,0)
     assert.equal(maps.zeroCover,0)
+    assert(maps.wisps.every(([cover,shade])=>cover>0&&shade>0&&shade<.02))
+    assert.notDeepEqual(maps.wisps[0],maps.wisps[1])
+    assert.deepEqual(maps.wisps[0],maps.wisps[2])
     assert.ok(maps.iceCover>100&&maps.iceShift>.05)
     assert.ok(maps.cloud>.06&&maps.cloud<.89&&maps.rain>.89)
     assert.ok(maps.layer.seam<=3&&maps.layer.span.every(s=>s>117))

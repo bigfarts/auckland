@@ -3,6 +3,7 @@ import {seasonalShoots} from './vegetation-phenology.js'
 import * as T from '../../vendor/three/three.module.js'
 import {toRegion,home} from './archive.js'
 import {shootVolume} from './vegetation-transport.js'
+import {shootHabit,evergreenTip} from './vegetation-shoots.js'
 import {jetMesh} from './vegetation-spray.js'
 import {pondMesh} from './vegetation-pond-reflection.js'
 import {contactMesh} from './vegetation-contact.js'
@@ -198,8 +199,10 @@ function model(form,level,cache){
 // granularity so a tall tree overhead doesn't submit its entire crown.
 function leafletMesh(tree,group,cache,atlas,count,compact,near=false){
   const {interior}=tree
-  const key=atlas+(near?16:compact?8:0)
-  if(!cache.patterns.has(key))cache.patterns.set(key,tipPattern(atlas,compact,near))
+  const habit=atlas===1?shootHabit(tree.form):''
+  const key=atlas+(near?16:compact?8:0)+habit
+  if(!cache.patterns.has(key))cache.patterns.set(key,
+    habit?evergreenTip(habit,compact,near):tipPattern(atlas,compact,near))
   const mat=atlas===0?cache.mat.treeLamina:atlas>=4?cache.mat.treeBushBlade:
     atlas===3?cache.mat.treeSpines:cache.mat.treeBlade
   const tag=key+'/'+tree.form+(interior?'/in':'')
@@ -215,6 +218,12 @@ function leafletMesh(tree,group,cache,atlas,count,compact,near=false){
   const mesh=instances(group,cache.patterns.get(tag),mat,count,compact?'tips':'leaflets')
   mesh.matrixAutoUpdate=false
   mesh.matrix.copy(tree.m)
+  const sphere=mesh.geometry.boundingSphere
+  mesh.tipRadius2=(sphere.center.length()+sphere.radius)**2
+  mesh.pollard=tree.form.startsWith('vault')
+  mesh.onBeforeRender=limitToView
+  mesh.onAfterRender=restoreAll
+  group.sprays.push(mesh)
   mesh.updateMatrixWorld(true)
   mesh.boundingSphere=new T.Sphere()
   mesh.bounds=new T.Box3()
@@ -225,6 +234,7 @@ function leafletMesh(tree,group,cache,atlas,count,compact,near=false){
 function publish(mesh){
   mesh.visible=mesh.count>0
   if(!mesh.visible)return
+  mesh.fullCount=mesh.viewCount=mesh.count
   mesh.bounds.getBoundingSphere(mesh.boundingSphere)
   mesh.boundingSphere.radius+=mesh.extent*1.257+1.21
   changed(mesh)
@@ -289,6 +299,65 @@ function detail(tree,group,cache,eye,radius){
   return atlas
 }
 
+// Split an already active batch around the main lens. A moving frustum
+// usually crosses just a few shoots. Swap those instances in place,
+// keeping the complete draw available to shadows and reflections.
+const tipPlanes=new Float64Array(16)
+function visibleTip(m,k,r2){
+  const x=m[k+12],y=m[k+13],z=m[k+14]
+  for(let j=0;j<16;j+=4){
+    const a=tipPlanes[j],b=tipPlanes[j+1],c=tipPlanes[j+2]
+    const gap=x*a+y*b+z*c+tipPlanes[j+3]
+    if(gap>=0)continue
+    // Project the growing tip's bounding sphere onto this plane.
+    // Both the parent tree and the shoot may shear along their axes.
+    const u=a*m[k]+b*m[k+1]+c*m[k+2]
+    const v=a*m[k+4]+b*m[k+5]+c*m[k+6]
+    const w=a*m[k+8]+b*m[k+9]+c*m[k+10]
+    if(gap*gap>r2*(u*u+v*v+w*w))return false
+  }
+  return true
+}
+function cropTips(mesh,camera,margin,storm){
+  const e=mesh.matrix.elements,girth=Math.abs(e[5])
+  // Bound bending in vegetation-wind. A fully deflected woody shoot can
+  // reach ~16% of its height along the wind, plus a small branch flutter.
+  // Lower boughs of pollards also arch over the carriageway at rest.
+  if(storm)margin+=.85+2.1*girth
+  const drop=mesh.pollard?Math.max(2.42,3.32*(girth-1.244)+.49):0
+  for(let i=0;i<4;i++){
+    const plane=viewFrustum.planes[i],{x,y,z}=plane.normal,j=i*4
+    tipPlanes[j]=x*e[0]+y*e[1]+z*e[2]
+    tipPlanes[j+1]=x*e[4]+y*e[5]+z*e[6]
+    tipPlanes[j+2]=x*e[8]+y*e[9]+z*e[10]
+    const lift=mesh.pollard?.57+drop*Math.abs(y):0
+    tipPlanes[j+3]=x*e[12]+y*e[13]+z*e[14]+plane.constant+margin+lift
+  }
+  const m=mesh.instanceMatrix.array,c=mesh.instanceColor.array,r2=mesh.tipRadius2
+  let a=0,b=mesh.count,dirty=false
+  while(a<b){
+    if(visibleTip(m,16*a,r2)){a++;continue}
+    while(--b>a&&!visibleTip(m,16*b,r2)){}
+    if(a===b)break
+    for(let i=0;i<16;i++){
+      const t=m[a*16+i]
+      m[a*16+i]=m[b*16+i]
+      m[b*16+i]=t
+    }
+    for(let i=0;i<3;i++){
+      const t=c[a*3+i]
+      c[a*3+i]=c[b*3+i]
+      c[b*3+i]=t
+    }
+    dirty=true
+    a++
+  }
+  mesh.mainLens=camera
+  mesh.fullCount=mesh.count
+  mesh.viewCount=a
+  if(dirty)changed(mesh)
+}
+
 class Copse extends T.LOD{
   constructor(mat,chunk){
     super()
@@ -303,6 +372,7 @@ class Copse extends T.LOD{
     this.heading=new T.Quaternion()
     const list=chunk.trees[0]?.data?chunk.trees:treePacket(chunk.trees,mat.plantQuality)
     this.cohorts=[]
+    this.sprays=[]
     for(const packet of list){
       if(packet.form==='contacts')this.add(contactMesh(packet,mat))
       else if(packet.form==='jets')this.add(jetMesh(packet,mat))
@@ -322,7 +392,8 @@ class Copse extends T.LOD{
     const moved=this.previous.distanceToSquared(p)>=.146
     const direct=camera?.isPerspectiveCamera&&camera===cache.mat.plantLens
     const projection=direct?camera.projectionMatrix.elements:null
-    const angled=direct&&(!this.cropping||Math.abs(camera.quaternion.dot(this.heading))<.999975||
+    const storm=cache.mat.weather?.weatherMode?.value>.5
+    const angled=direct&&(!this.cropping||storm!==this.storm||Math.abs(camera.quaternion.dot(this.heading))<.999975||
       this.fx!==projection[0]||this.fy!==projection[5]||
       Math.abs(this.px-projection[8])>.003||Math.abs(this.py-projection[9])>.003)
     if(!moved&&!angled&&!this.newDate&&this.extent===extent)return
@@ -355,6 +426,15 @@ class Copse extends T.LOD{
         if(atlas!==1&&atlas!==4&&atlas!==5)continue
       }
       cohort.leaflets(this,cache,eye,radius)
+    }
+    if(direct){
+      this.storm=storm
+      // Between updates the lens can turn .0142 rad, its projection
+      // centre can move .003 and either end of a turn can lie .383 m
+      // from the last refitted crown. Include ordinary breeze as well.
+      const arc=.0142+.003/Math.min(this.fx,this.fy)
+      const margin=.89+arc*(this.radius*needleRange+1)
+      for(const mesh of this.sprays)if(mesh.visible)cropTips(mesh,camera,margin,storm)
     }
   }
 }

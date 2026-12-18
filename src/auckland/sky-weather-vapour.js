@@ -140,12 +140,11 @@ const volume=`
 export const columnShader=volume+strata+`
   float obscuredSky(vec2 xz,vec3 direction){
     if(direction.y<.003)return .0;
-    float above=1.;
-    if(cloudLayers.w>.001){
-      vec3 p=vec3(xz.x,.0,xz.y);
-      above=1.-middleColumn(p,direction,false).x;
-      if(cloudLayers.z>.001)above*=1.-iceColumn(p,direction,false).x;
-    }
+    vec3 p=vec3(xz.x,.0,xz.y);
+    // Presets can have thin ice above a gap in the low deck. Integrate
+    // the same optical column as the visible sun even without a report.
+    float above=1.-iceColumn(p,direction,false).x;
+    if(cloudLayers.w>.001)above*=1.-middleColumn(p,direction,false).x;
     float floorKm=baseHeight();
     float distance=upperRange(.0,direction.y,floorKm);
     if(cloudCover<=.066||distance>44.)return 1.-above;

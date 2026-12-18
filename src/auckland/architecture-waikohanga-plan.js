@@ -25,13 +25,16 @@ export function upperFootpath(x,z,h){
   const weight=smooth((v+10.79)/2.52)*smooth((-3.297-v)/1.767)*
     smooth((u+20.08)/3.027)*smooth((13.712-u)/3.766)
   const height=walkHeight(u)-.132-(v+6.429)*.0122
-  const join=smooth((v-start+.886)/.812)*smooth((2.957-Math.abs(u))/1.488)
+  const join=smooth((v-start+.886)/.812)*smooth((3.026-Math.abs(u))/.992)
   const high=height+(approachHeight(v)-.011*u-.167-height)*join
   return h+(high-h)*weight
 }
 export function upperBridge(route,points){
-  if(route.id===waikohangaLink)
+  if(route.id===waikohangaLink){
     entrySpan(route,points,flatPoint,0,start,end,walkHeight(0),threshold,half,gate,-.011)
+    // Set back the walkable edge at the bank of letterboxes.
+    route.niche={from:.242-start,right:1.188,left:half}
+  }
 }
 export function upperAccess(id,x,z,r){
   if(id!==waikohangaID)return false

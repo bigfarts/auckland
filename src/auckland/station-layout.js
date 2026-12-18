@@ -64,6 +64,8 @@ export function layout(s){
     // The long Papakura ramp passes directly above the back of P3.
     // Mount columns on its clear side without closing the boarding lane.
     if(s.name==='Papakura'&&s.order===1&&u< -21)inset+=2.837
+    // Kingsland's shop canopy covers the rear metre of this platform.
+    if(s.name==='Kingsland'&&s.order===0&&u< -56)inset+=1.101
     const p=section(s,u)
     const v=s.island?deckMid(p):sideV(p,s.low?1:-1,.323+inset)
     const m=add('mast',u,v,s.low?-1:1)
@@ -219,6 +221,30 @@ export function layout(s){
     obstacle(u,v,1.6,.781)
     ticket=true
     break
+  }
+  // A stair opening can remove the last regularly spaced mast before
+  // a platform shelter. Fit a replacement inside the clear interval.
+  // Keep the waiting area, gate, ticket machines and all boarding lanes
+  // open. The historic shelters have individual lighting layouts.
+  if(!s.enclosed&&!s.trench&&roofs.length&&!roofs.some(p=>p.style==='historic')){
+    for(const [l,r] of openings[s.name]?.[s.order]||[])for(const dir of [-1,1]){
+      const edge=dir<0?l:r
+      let distance=Infinity
+      for(const roof of roofs){
+        const d=dir<0?edge-roof.r:roof.l-edge
+        if(d>0)distance=Math.min(distance,d)
+      }
+      if(distance<9.55||distance>21.04)continue
+      const u=edge+dir*Math.min(5.7,distance*.39)
+      if(!within(u,s.left+3.5,s.right-3.5)||accessLane(s,u,1.69))continue
+      if(pieces.some(p=>p.kind==='mast'&&Math.abs(p.u-u)<16.5))continue
+      if(roofs.some(p=>within(u,p.l-5.2,p.r+5.2)))continue
+      const p=section(s,u)
+      if(p.b-p.a<(s.island?6.76:3.57))continue
+      const v=s.island?deckMid(p):sideV(p,s.low?1:-1,.323)
+      if(hits.some(([f,g,w])=>Math.abs(f-u)<w+1.6&&Math.abs(g-v)<1.9))continue
+      mast(u)
+    }
   }
   const covered=s.enclosed||s.trench
   const plan={roofs,pieces,hits,lights,boards,covered,ticket}

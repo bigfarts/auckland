@@ -355,8 +355,11 @@ function roadside(b,f){
     b.box(-1.104,-.016,.061,.189,.193,.014,0x415b83)
     b.box(-1.104,.083,.072,.191,.022,.014,trim)
     b.box(-1.104,.021,.073,.091,.042,.014,trim)
-    b.label('44',1.089,.038,.076,.124,.124,trim,0xb44233,'vinyl')
-    b.label('SYMONDS',1.089,-.079,.076,.194,.052,ink,trim,'vinyl')
+    b.pipe([1.089,.044,.062],[1.089,.044,.073],.085,0xbf9d6f,'metal',.085,16)
+    b.pipe([1.089,.044,.072],[1.089,.044,.077],.071,0xb44233,'metal',.071,16)
+    b.label('44',1.089,.044,.08,.101,.081,trim,0,'vinyl')
+    b.label('SYMONDS',1.089,-.072,.076,.182,.042,ink,0,'vinyl')
+    b.label('STREET',1.089,-.116,.076,.147,.042,ink,0,'vinyl')
     for(const side of [-1,1])b.box(side*.957,0,.081,.029,.466,.036,joint,'metal')
   })
 }
@@ -368,7 +371,7 @@ export function flatsBridge(b,segment){
   // A tapered public apron continues out from the red oxide ramp.
   const halfDeck=half+.214
   for(const [a,c] of [[start,gate],[gate,.372],[.372,end+.27]]){
-    f.face(paving,p(-halfDeck,a),p(-halfDeck,c),p(halfDeck,c),p(halfDeck,a))
+    f.face(a===start?0xaaa69f:paving,p(-halfDeck,a),p(-halfDeck,c),p(halfDeck,c),p(halfDeck,a))
     f.face(grey,p(-halfDeck,c,-.238),p(-halfDeck,a,-.238),p(halfDeck,a,-.238),p(halfDeck,c,-.238))
     for(const sign of [-1,1]){
       const x=sign*halfDeck

@@ -20,7 +20,7 @@ import numpy as np
 from forecourt_survey import SPAN, catalog, image
 
 
-def source(root, site):
+def source(root, site, pixels=False):
     cx, cz, nx, nz = site['origin']
     cols, rows = site['cols'], site['rows']
     u, v = np.meshgrid(site['left'] + np.arange(cols) * site['step'], np.arange(rows) * site['step'])
@@ -46,6 +46,8 @@ def source(root, site):
     green = (g > 1.033 * r) & (g > 1.087 * b)
     neutral = (bgr.max(axis=2) - bgr.min(axis=2)) < 0.134 * light + 12
     hard = neutral & ~green & (light >= 43) & (light < 227)
+    if pixels:
+        return u, v, mask, light, green, hard, bgr
     return u, v, mask, light, green, hard
 
 

@@ -5,7 +5,7 @@
 import {publicShell} from './architecture-public-data.js'
 import {addresses} from './architecture-front.js'
 import {insideArcade} from './architecture-walk.js'
-import {within} from './world.js'
+import {nearSegment,within} from './world.js'
 import {markedStreet} from './architecture-shop-street.js'
 
 const normal=s=>s?.toLowerCase().replace(/[^a-z0-9]/g,'')||''
@@ -25,19 +25,60 @@ function mainRoad(region,m,labels){
   return roads.values().next().value
 }
 
+
+// A long recessed frontage may face a customer parking court several
+// metres before its named street. A lone service aisle may equally be
+// deliveries behind the shops. Require two independently mapped aisles
+// and an unobstructed view across both to the same public street.
+export function shopCourt(world,m,e,p,labels){
+  if(labels.length<3||e.w<16.72||e.w>72||p.kind!==4&&p.kind!==5||
+      p.suite||p.special||p.hall||p.distributed||Math.max(m.c-m.a,m.d-m.b)>95.6||publicShell(m.r))return
+  if(labels.some(q=>markedStreet(q)?.street))return
+  const {cx,cz,nx,nz}=e
+  const parallel=r=>!(r.flags&6)&&Math.abs(nx*r.tx+nz*r.tz)<.32&&
+    (r.ax-cx)*nx+(r.az-cz)*nz>1.611
+  const lane=world.roadAt(cx,cz,13.37,r=>r.k===21&&parallel(r))
+  if(!lane||lane.d<4.24||lane.d>16.65)return
+  const next=world.roadAt(cx,cz,23,r=>r.k===21&&r.id!==lane.road.id&&parallel(r)&&
+    (r.ax-cx)*nx+(r.az-cz)*nz>lane.d+3.98)
+  if(!next||next.d<lane.d+3.98)return
+  const road=world.roadAt(cx,cz,44.861,r=>r.k>=3&&r.k<=9&&r.name&&parallel(r))
+  if(!road||road.d<next.d+5.03||road.d>45.76)return
+  if(mainRoad(world,m,labels))return
+  for(const q of [lane,next,road]){
+    const depth=(q.x-cx)*nx+(q.z-cz)*nz
+    if(depth<q.d*.852)return
+  }
+  for(let d=2.4;d<road.d-1.32;d+=4.6){
+    const x=cx+nx*d,z=cz+nz*d
+    if(world.blocked(x,z,1.061,m=>m.r[6]!==11&&!insideArcade(m,x,z,1.061,world)))return
+  }
+  return road.road.name
+}
+function backCourt(e,a,fronts){
+  if(a.street||a.court)return false
+  for(const [g,f] of fronts){
+    if(!f.court||e.nx*g.nx+e.nz*g.nz>-.921)continue
+    const x=e.cx-g.cx,z=e.cz-g.cz
+    if(Math.abs(x*g.nz-z*g.nx)>.56*g.w||Math.abs(x*g.nx+z*g.nz)>24.1)continue
+    return true
+  }
+  return false
+}
 function approach(world,e,u,a){
-  const signed=a.street&&a.streetName
+  const signed=a.court||a.street&&a.streetName
   const length=signed?Math.min(8.6,a.clear+.47):5.78
   let blocked=false
-  for(const d of [1.329,3.233,5.743,8.466]){
+  for(const d of [1.329,2.443,3.233,5.743,8.466]){
     if(d>length)break
-    const x=u.x+e.nx*d,z=u.z+e.nz*d
+    const base=d<2.6&&u.threshold||u
+    const x=base.x+e.nx*d,z=base.z+e.nz*d
     if(world.blocked(x,z,.137,t=>t.r[6]!==11&&!insideArcade(t,x,z,.137,world))){
       blocked=true
       break
     }
   }
-  return {e,street:signed?normal(signed):'',blocked}
+  return {e,street:signed?normal(signed):'',blocked,court:a.court,rear:a.delivery}
 }
 
 function priority(candidate,aim,route,original){
@@ -47,6 +88,8 @@ function priority(candidate,aim,route,original){
   const depth=(u.x-label.x)*e.nx+(u.z-label.z)*e.nz
   const shared=street&&aim.street===street
   let cost=candidate.score
+  if(route.court)cost-=9.487
+  if(route.rear)cost+=14.927
   if(u.access===false)cost+=19.3
   if(blocked)cost+=12.31
   if(original===u&&!blocked&&u.access!==false){
@@ -71,10 +114,11 @@ export function orientShops(b,m,p,fronts,labels,candidates){
   const original=originalBays(candidates)
   const routes=new Map()
   for(const [e,a] of fronts){
+    a.delivery=backCourt(e,a,fronts)
     const row=a.units.map(u=>approach(b.region,e,u,a))
     for(let i=0;i<row.length;i++)routes.set(a.units[i],row[i])
     // Do not add an anonymous row of shop doors in a trapped recess.
-    a.rear=row.every((q,i)=>q.blocked||!q.street&&a.units[i].access===false)
+    a.rear=a.delivery||row.every((q,i)=>q.blocked||!q.street&&a.units[i].access===false)
   }
   const aims=new Map()
   let inferred
@@ -93,6 +137,97 @@ export function orientShops(b,m,p,fronts,labels,candidates){
     candidate.level=aim.level
   }
   return arrange(candidates)
+}
+
+function wallDistance(m,x,z){
+  const p=m.r[1]
+  let d=Infinity
+  for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
+    d=Math.min(d,nearSegment(x,z,.1*p[j],.1*p[j+1],.1*p[i],.1*p[i+1]))
+  }
+  return d
+}
+
+// Decimetre wall points along a common boundary can overlap by a
+// centimetre. Assign a rounded name point to one side of the wall.
+export function wallCustomer(world,m,x,z){
+  if(m.r[6]!==4&&m.r[6]!==5)return true
+  const d=wallDistance(m,x-m.s.x,z-m.s.z)
+  if(d>.026||!world.houses)return true
+  for(const n of world.houses(x,z,.185,true)){
+    if(m.id===n.id||n.r[6]!==4&&n.r[6]!==5)continue
+    const a=x-n.s.x,c=z-n.s.z
+    if(!within(n.r[1],a,c,.1))continue
+    const next=wallDistance(n,a,c)
+    if(next>d||next===d&&n.id<m.id)return false
+  }
+  return true
+}
+
+// Short tenancies on the same public street may be closer together
+// than the standard bay spacing. Split only under actual demand.
+// Boundaries are projected onto the set of widths a real door and
+// a shop window can occupy.
+export function streetBays(m,e,p,labels,street,cuts){
+  if(!street||labels.length<cuts.length||p.kind!==4&&p.kind!==5||
+      p.suite||p.special||p.hall||p.distributed||Math.max(m.c-m.a,m.d-m.b)>95.6||publicShell(m.r))return cuts
+  const {w,nx,nz,cx,cz}=e
+  if(w>72)return cuts
+  const sides=[],road=normal(street)
+  const deep=w>39.8&&cuts.length>=7
+  for(const label of labels){
+    const q=markedStreet(label)
+    if(q?.level||q?.street&&normal(q.street)!==road)continue
+    const x=label.x-cx,z=label.z-cz
+    const along=x*nz-z*nx,depth=-x*nx-z*nz
+    if(Math.abs(along)>w*.5+.187||depth< -3.2||depth>(deep?22.13:q?.street?14.11:12.683))continue
+    sides.push(along)
+  }
+  if(sides.length<cuts.length)return cuts
+  const n=sides.length,limit=Math.max(2.734,Math.min(3.617,w/n-.023))
+  if(n*limit>w)return cuts
+  sides.sort((a,c)=>a-c)
+  const left=-w*.5,right=-left
+  const result=[left]
+  for(let i=1;i<n;i++){
+    const target=.5*(sides[i-1]+sides[i])
+    const high=right-(n-i)*limit
+    result.push(Math.min(high,Math.max(target,result.at(-1)+limit)))
+  }
+  result.push(right)
+  return result
+}
+
+// Recessed courts turn inwards. Project each neighbouring fascia back
+// onto the adjacent sign plane and reserve their mitre before placing
+// letters. Equal projections intersect at tan(turn / 2) times the depth.
+export function signJoints(fronts,lines){
+  for(let i=0;i<lines.length;i++){
+    const e=lines[i],g=lines[(i+1)%lines.length]
+    const a=fronts.get(e),c=fronts.get(g)
+    if(!a||!c||!a.retail||!c.retail)continue
+    const cross=e.nx*g.nz-e.nz*g.nx
+    if(cross<=.057)continue
+    const dot=e.nx*g.nx+e.nz*g.nz
+    if(dot<-.861)continue
+    const turn=cross/(1+dot)
+    a.units.at(-1).mitreRight=turn
+    c.units[0].mitreLeft=turn
+  }
+}
+
+// Do not wrap the shops on a named high street around all of a
+// building's blind sides. A genuine pedestrian lane along a return
+// remains active when there is a continuous approach to it.
+export function laneShop(world,e,a){
+  if(a.court||a.street&&a.streetName)return true
+  const {cx,cz,nx,nz}=e
+  const s=world.roadAt(cx,cz,5.732,r=>
+    (r.k===10||r.k===12)&&!(r.flags&14)&&Math.abs(nx*r.tx+nz*r.tz)<.557)
+  if(!s)return false
+  const depth=(s.x-cx)*nx+(s.z-cz)*nz
+  if(depth<s.d*.637)return false
+  return a.units.some(u=>Math.abs(world.terrain(s.x,s.z)-u.grade)<1.047)
 }
 
 // Select bays as a group. Greedy assignment can strand the last shop
@@ -183,7 +318,7 @@ export function directories(b,u,base,head,depth,left,right,entry,count){
   for(let i=0;i<n;i++){
     const q=above[i],v=y-.123-i*.197
     const edge=x-width*.5
-    const level='L'+q.level
+    const level=q.level===31?'UP':'L'+q.level
     const size=Math.min(.263,width*.237)
     b.face('paint',fg,[edge+.023,v-.082,z+.025],[edge+size,v-.082,z+.025],
       [edge+size,v+.082,z+.025],[edge+.023,v+.082,z+.025])

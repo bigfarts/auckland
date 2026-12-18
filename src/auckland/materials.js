@@ -13,6 +13,7 @@ import {kerbMaterial} from './streetscape-kerb-material.js'
 import {tactileMaterial} from './streetscape-tactile.js'
 import {stationMaterials} from './station-materials.js'
 import {cityRill} from './urban-rill.js'
+import {hangingMirror} from './architecture-public-mirror.js'
 import {portersScreen} from './terrain-porters-screen.js'
 import {lightWellMaterials} from './terrain-daylight-finish.js'
 import {tunnelMaterials} from './night-lamps-tunnel-finish.js'
@@ -76,6 +77,7 @@ export function cityMaterials(mat,quality=0){
   airportMaterials(mat)
   stationMaterials(mat)
   mat.cityRill=cityRill(mat)
+  mat.streetMirror=hangingMirror(mat.weather)
   mat.portersScreen=portersScreen()
   tunnelMaterials(mat,T)
   lightWellMaterials(mat,T)

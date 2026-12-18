@@ -1,6 +1,7 @@
+import {ascentGrade,ascentSite} from './maungawhau-ascent.js'
 import {sections,crater} from './maungawhau-survey.js'
 
-export const tihiSite=(x,z,pad=0)=>x>1170-pad&&x<1336+pad&&z>2202-pad&&z<2422+pad
+export const tihiSite=(x,z,pad=0)=>ascentSite(x,z,pad)||x>1170-pad&&x<1336+pad&&z>2202-pad&&z<2422+pad
 const clamp=t=>Math.max(0,Math.min(1,t))
 const key=(x,z)=>Math.floor(x/6)*8192+Math.floor(z/6)
 const cells=new Map()
@@ -86,6 +87,7 @@ export function tihiMargin(x,z,r=0){
 // metre DTM intermittently includes the top of the timber, especially
 // at changes of grade. Preserve the original hollows and pā terraces.
 export function tihiGrade(x,z,raw){
+  if(ascentSite(x,z))raw=ascentGrade(x,z,raw)
   const nearby=cells.get(key(x,z))
   if(!nearby)return raw
   let result=raw
@@ -96,7 +98,9 @@ export function tihiGrade(x,z,raw){
     const p=e.a,q=e.b
     const vx=q[0]+e.c[0]-p[0]-e.d[0],vz=q[2]+e.c[2]-p[2]-e.d[2]
     const t=clamp(((2*x-p[0]-e.d[0])*vx+(2*z-p[2]-e.d[2])*vz)/(vx*vx+vz*vz||1))
-    const low=p[1]+(q[1]-p[1])*t-(e.finish>=2?.192:.264)
+    // Taper the hairpin connector to a flush landing on the path.
+    const depth=e.route===26?.264-.117*t:e.finish>=2?.192:.264
+    const low=p[1]+(q[1]-p[1])*t-depth
     result=Math.min(result,raw+(low-raw)*clamp((1.36-d)*1.276))
   }
   return result

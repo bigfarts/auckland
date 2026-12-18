@@ -2,6 +2,7 @@
 // and loading areas. Geometry stays in the same public ground atlas.
 import {campbell,campbellSteps,stepPoint} from './architecture-campbell-plan.js'
 import {retailEntrances} from './architecture-lobby-entry.js'
+import {courts} from './streetscape-shop-courts.js'
 import entrances from './streetscape-shop-data.js'
 import survey from './streetscape-hardstand-data.js'
 import {noise,hash} from './world.js'
@@ -81,7 +82,7 @@ export function apronFinish(g,b,{cx,cz,nx,nz,w,depth,shop}){
 // even when there is no mapped path immediately outside the shop.
 // Keep these polygons in forecourts() so foliage, walk masks and the
 // close surface pass all use the exact same footprint.
-export function shopAprons(id,pads,areas=entrances.get(id)){
+export function shopAprons(id,pads,areas=entrances.get(id),court=false){
   if(!areas)return
   for(const [cx,cz,nx,nz,...rings] of areas)for(const ring of rings){
     const points=[]
@@ -92,9 +93,26 @@ export function shopAprons(id,pads,areas=entrances.get(id)){
       left=Math.min(left,u);back=Math.min(back,v)
       right=Math.max(right,u);front=Math.max(front,v)
     }
-    pads.push({points,entrance:id,cx,cz,nx,nz,left,back,width:right-left,depth:front-back,
+    pads.push({points,court,entrance:id,cx,cz,nx,nz,left,back,width:right-left,depth:front-back,
       sealed:ring[0]===1,oxide:ring[0]===2,lot:ring[0]===3})
   }
+}
+
+// The second survey uses the active doors of ordinary shopping rows.
+// Keep it identifiable so regeneration can sample only earlier layers.
+export function customerAprons(id,pads){
+  const groups=courts.get(id)
+  if(!groups)return
+  if(groups.length===1){
+    shopAprons(id,pads,groups,true)
+    return
+  }
+  // A common dark aisle can meet more than one display wall. Pour
+  // the narrow concrete returns last at every inside corner.
+  const rows=[]
+  shopAprons(id,rows,groups,true)
+  rows.sort((a,b)=>b.sealed-a.sealed||b.lot-a.lot)
+  pads.push(...rows)
 }
 
 // Paving around the completed Campbell House entrance runs to the

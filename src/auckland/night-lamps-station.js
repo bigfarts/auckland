@@ -32,7 +32,7 @@ function downlight(b,x,y,z,across,width){
     const h=separation(b,p.x,p.y,p.z)
     if(h<1.415||h>6.917)continue
     const power=width<.245?1.013:Math.min(3.51,.516+length*.72)
-    ;(b.canopyLights??=[]).push([p.x,p.z,p.y,h,yaw,power,4])
+    ;(b.canopyLights??=[]).push([p.x,p.z,p.y,h,yaw,power,h<2.15?11:4])
   }
 }
 
@@ -40,7 +40,7 @@ function downlight(b,x,y,z,across,width){
 // each bay is generated. Do not include indicators, stair edge markers,
 // underground interiors or the separately indexed platform lamps.
 function white(c){
-  return typeof c==='number'&&(c>>>16)>.69*255&&((c>>8)&255)>167&&(c&255)>148
+  return typeof c==='number'&&(c>>>16)>176&&((c>>8)&255)>167&&(c&255)>148
 }
 export function stationLenses(b){
   if(b.level>=2)return b

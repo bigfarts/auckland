@@ -1,6 +1,6 @@
 import {shoreCuts} from './shore-subdivide.js'
 import {outcrops} from './coastal-mesh.js'
-import {tihiGround} from './maungawhau-paint.js'
+import {tihiGround,tihiDrive} from './maungawhau-paint.js'
 import {tihiWay} from './maungawhau-survey.js'
 import {hasHeadDeck} from './coastal-head-level.js'
 import {beachStairs as hamiltonFlights} from './coastal-hamilton-level.js'
@@ -34,6 +34,7 @@ import {hallApron} from './university-hall-forecourt.js'
 import {whitakerApron} from './architecture-whitaker-plan.js'
 import {pembridgePaving} from './architecture-pembridge-plan.js'
 import {flatsPaving} from './architecture-waikohanga-plan.js'
+import {atkinPaving} from './architecture-atkin-plan.js'
 import {princeLane,princesPaint} from './streetscape-princes.js'
 import {pathMargins,accessFinish,mappedAccess,terraceLinks} from './access-surface.js'
 import {ngaohoAisle} from './streetscape-lanes.js'
@@ -68,6 +69,7 @@ import {lornePaint,lorneCut,openLorne} from './architecture-public-lorne.js'
 import {sealedPath,bitumenPath} from './streetscape-path-finish.js'
 import {surfaceDetails} from './streetscape-surface.js'
 import {raisedTables} from './streetscape-tables.js'
+import {centrePaint} from './streetscape-centre.js'
 import {priorityLanes} from './priority.js'
 import {weatherLayer} from './streetscape-weather.js'
 import {nearAlbert,across,bx,bz,ux,uz,nx,nz} from './streetscape-albert-levels.js'
@@ -221,7 +223,7 @@ function campbellReady(b){
 // Raised paths supply both the walking surface and the rendered deck.
 // Preserve the grass or bank below instead of painting a second path.
 function coveredPath(id){
-  return id===7637900&&hamiltonFlights.length||hasHeadDeck(id)||tihiWay(id)
+  return id===7637900&&hamiltonFlights.length||hasHeadDeck(id)||tihiWay(id)||tihiDrive(id)
 }
 export function raster(b,size,groundHeight=null){
   const {cx,cz,region,ox,oz}=b,radius=b.size/2
@@ -333,6 +335,7 @@ export function raster(b,size,groundHeight=null){
   whitakerApron(g,b)
   pembridgePaving(g,b)
   flatsPaving(g,b)
+  atkinPaving(g,b)
   tamakiShoulder(g,b)
   // The last ring of street tiles is still visible through a long
   // downhill view. Keep the lane, stop line and median coverage here
@@ -380,16 +383,17 @@ export function raster(b,size,groundHeight=null){
     g.beginPath();g.rect(x-.012,z-.012,1200.024,1200.024);g.clip()
     g.beginPath()
     for(const p of paths){polygon(g,p,.02,x,z);g.closePath()}
+    if(!weather){g.fillStyle=ASPHALT;g.fill('evenodd')}
+    g.clip('evenodd')
+    if(weather)weather(g)
+    if(paint)lanes()
+    centrePaint(g,x,z,b)
     if(paint){
-      if(!weather){g.fillStyle=ASPHALT;g.fill('evenodd')}
-      g.clip('evenodd')
-      if(weather)weather(g)
-      lanes()
       priorityLanes(g,b,items)
       paint.paint(g)
       princesPaint(g,b)
       crossingSurface(g,b,true)
-    }else{g.fillStyle=ASPHALT;g.fill('evenodd')}
+    }
     g.restore()
   }
   function lanes(){

@@ -82,12 +82,20 @@ def hints(root, index):
         road = street(tags.get('addr:street', ''))
         number = tags.get('addr:housenumber', '').strip()
         floor = tags.get('level', '').strip()
-        base = re.fullmatch(r'(?:[^/]+/)?([1-9]\d{0,3})', number)
+        # Some first-floor shops encode the level in the address line,
+        # e.g. "L 1 / 35" or "144 ( Upstairs)". An unnumbered upstairs
+        # tag only establishes direction, not a specific landing.
+        upstairs = re.search(r'\(\s*upstairs\s*\)$', number, re.I)
+        civic_text = number[:upstairs.start()].strip() if upstairs else number
+        base = re.fullmatch(r'(?:[^/]+/\s*)?([1-9]\d{0,3})', civic_text)
         civic = int(base.group(1)) if base and road else 0
-        explicit = re.search(r'(?:^|\s)L(?:evel\s*)?([1-9]\d?)\b', number, re.I)
+        explicit = re.search(r'(?:^|\s)L(?:evel)?\s*([1-9]\d?)\b', number, re.I)
         if not floor and explicit:
             floor = explicit.group(1)
         level = int(floor) if re.fullmatch(r'\d{1,2}', floor) else 0
+        assert level < 31
+        if not floor and upstairs:
+            level = 31
         food = counter_style(tags)
         if road or level or food:
             assert civic < 8192 and level < 32

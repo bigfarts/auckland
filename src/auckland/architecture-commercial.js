@@ -21,6 +21,7 @@ import {shoppingBlock,floorCount,firstFloor,highStreet} from './architecture-mal
 import {signature} from './architecture-signature.js'
 import {station,townClock} from './architecture-heritage.js'
 import {railFronts} from './architecture-porters.js'
+import {cuttingRoof,cuttingWall} from './architecture-rail-walls.js'
 import {neighbourhoodShop} from './architecture-neighbourhood.js'
 import {grandEntrance} from './architecture-public-grand.js'
 import {hallShell} from './architecture-hall-shell.js'
@@ -202,7 +203,9 @@ export function commercial(b,m,outline,lines,low,under,colour){
       return
     }
   }
-  const wall=podiumHeight(p,wallDm*.1),top=wall+(topDm-wallDm)*.1
+  const cutting=cuttingRoof(m)
+  const wall=cutting?cutting.wall-low:podiumHeight(p,wallDm*.1)
+  const top=cutting?cutting.top-low:wall+(topDm-wallDm)*.1
   if(under==null&&kind===7&&schoolWings(b,m,outline,lines,low,p,colour))return
   if(station(b,m,p,outline,lines,low)){
     signature(b,p,low,[],true)
@@ -215,7 +218,7 @@ export function commercial(b,m,outline,lines,low,under,colour){
     lines=walk.lines
     outline=lines.map(e=>[e.x,e.z])
   }
-  const height=hallRoof(b,m,outline,cutouts,lines,low+wall,low+top,shape,colour,0,original)
+  const height=hallRoof(b,cutting?.m||m,outline,cutouts,lines,low+wall,low+top,cutting?.style??shape,colour,0,original)
   if(p.suite&&whitakerLobby(m.id)){
     whitakerTowers(b,m,p,lines,height.wall)
     rooftop(b,m,lines,outline,cutouts,height,[],low,p,false)
@@ -235,6 +238,7 @@ export function commercial(b,m,outline,lines,low,under,colour){
   const plain=block&&p.height<21?10:p.podium
   if(!designed)for(let i=0;i<street.length;i++){
     const e=street[i],outer=lines[i]
+    if(cutting&&cuttingWall(b,cutting,e,height))continue
     if(m.id===3972652&&i===1){grandEntrance(b,outer,low+wall);continue}
     const foot=foundation(b,e,under,low),a=fronts.get(e)
     const measured=surveyed&&surveyed.get(e)

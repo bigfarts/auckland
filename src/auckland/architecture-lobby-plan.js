@@ -91,7 +91,8 @@ function uphill(b,m,p,base,a,unit){
 // Elliott Stables, the Fish Market and the Porters Avenue apartments
 // each use a surveyed entrance. A generic door or its access-path mask
 // would be disconnected from that geometry.
-const surveyedEntrances=new Set([3972682,3954700,4012328,3919586,3919904,3919900,3919973,3919976])
+const surveyedEntrances=new Set([3972682,3954700,4012328,3919586,3919904,3919900,3919973,3919976,
+  3973312,3973294,3973310,3972992,3973334,-165254630257,3972890])
 
 // A long street wall on an embankment may be the back of the flats.
 // Check for a level approach to a surveyed access lane before sending

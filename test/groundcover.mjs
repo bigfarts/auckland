@@ -9,6 +9,7 @@ import {treesIn} from '../src/auckland/forest.js'
 import {vergeCover} from '../src/auckland/vegetation-floor.js'
 import {streetLawn} from '../src/auckland/vegetation-verge.js'
 import {PlantingSite} from '../src/auckland/vegetation-sites.js'
+import {plantingBed} from '../src/auckland/vegetation-soil.js'
 import {woodlandCover} from '../src/auckland/vegetation-woodland.js'
 import {mulchCover,bindBeds,bedsAt,inBed} from '../src/auckland/vegetation-mulch.js'
 import * as T from '../vendor/three/three.module.js'
@@ -265,6 +266,40 @@ assert.equal(field.cells.size,0,'retained a discarded bed')
 patch.view(30,30,false)
 assert.equal(patch.s.grass.count,before,'unloaded mulch left holes in turf')
 console.log(spans+' live ground cells, '+(before-after)+' buried tufts excluded')
+
+// The small chips sit on the raised soil mesh. A second ring of
+// standing grass here used to survive even on a concrete shop apron.
+function chips(quality,canopy,slope,key){
+  const block=new District(world,480,-360,60,0,quality)
+  const elevation=(x,z)=>13.68+slope*(x-510)-.073*(z+330)
+  const site={block,elevation,probe:()=>0,bedRadius:(x,z,r)=>r,clearOfPaths:()=>true}
+  plantingBed(site,510.53,-330.1,canopy?.84:.531,key,canopy)
+  const soil=block.batches.get('plantBed'),debris=block.batches.get('plantLitter')
+  assert(soil&&soil.i.length>0)
+  if(!quality){assert(!debris);return 0}
+  assert(debris?.i.length&&debris.p.length%21===0)
+  const points=new T.Triangle(),tip=new T.Vector3(),nearest=new T.Vector3()
+  let total=0
+  for(let i=0;i<debris.p.length;i+=21){
+    tip.fromArray(debris.p,i)
+    let depth=Infinity
+    for(let j=0;j<soil.i.length;j+=3){
+      points.a.fromArray(soil.p,3*soil.i[j])
+      points.b.fromArray(soil.p,3*soil.i[j+1])
+      points.c.fromArray(soil.p,3*soil.i[j+2])
+      depth=Math.min(depth,points.closestPointToPoint(tip,nearest).distanceTo(tip))
+    }
+    assert(depth>=.00291&&depth<=.0071,'bark chip detached from the soil')
+    total++
+  }
+  for(const n of debris.n)assert(Number.isFinite(n))
+  assert(debris.u.every((v,i)=>i%2===0||v===0),'second grass pass inside planted well')
+  return total
+}
+let chipCount=0
+for(const q of [0,1,2])for(const tree of [true,false])for(let i=0;i<11;i++)
+  chipCount+=chips(q,tree,-.47+.091*i,5341+127*i)
+console.log(chipCount+' grounded chips on sloping beds')
 
 // The public lawn beside a tree is separate from the measured paving
 // around an entry. Keep the planted pocket and canopy at St Alban's

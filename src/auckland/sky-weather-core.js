@@ -139,7 +139,8 @@ export function createSky(view,quality){
   // Read a small solar footprint without synchronizing the CPU and GPU.
   function sampleShade(instant){
     const light=w.sunVector.value
-    const elevated=lastLayers.w>.001&&(lastLayers.y>.001||lastLayers.z>.001)
+    const veil=lastLayers.w<1&&lowerCover.value>0&&lowerCover.value<1&&light.y>.036
+    const elevated=veil||lastLayers.w>.001&&(lastLayers.y>.001||lastLayers.z>.001)
     const below=lowerCover.value<=.066||base>44000*light.y+152
     if(light.y<.003||(!elevated&&below)){
       pending=false

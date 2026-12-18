@@ -14,7 +14,10 @@ import {libraryTerrace} from './streetscape-lorne.js'
 const cells=new WeakMap(),candidates=new WeakMap(),sites=new WeakMap()
 const distance=(a,x,z)=>(a.x-x)**2+(a.z-z)**2
 const gap=(a,x,z)=>nearSegment(x,z,a.ax,a.az,a.bx,a.bz)
-const road=r=>!(r.flags&6)&&(r.k>=2&&r.k<=8||r.k===16)
+// The upper part of Puhi Huia Road is pedestrian-priority. Use its
+// surveyed seal as the guide so the pole moves beyond the concrete
+// footpath when both the footpath and shared road are in range.
+const road=r=>!(r.flags&6)&&(r.k>=2&&r.k<=8||r.k===16||r.id===590305700)
 const walk=r=>!(r.flags&6)&&r.k>=11&&r.k<=14
 const solid=new Set([4,15,16,20,21,22,23,24,25,26,27,29,32,34,45])
 const column=p=>p.k===4||p.k===15||p.k===16

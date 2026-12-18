@@ -1,3 +1,4 @@
+import {centrePaint} from './streetscape-centre.js'
 import {lanesAcross} from './streetscape-markings.js'
 import {sealedPath} from './streetscape-path-finish.js'
 import {strokeWalk} from './streetscape-sections.js'
@@ -101,6 +102,7 @@ export function roadPage(raw,n){
     g.strokeStyle='#90bd00';g.lineWidth=.269
     g.stroke()
     g.clip('evenodd')
+    centrePaint(g,s.x,s.z)
     g.lineCap='butt'
     for(const [id,k,size,lanes,flags,speed,name,path] of roads){
       if(flags&64)continue

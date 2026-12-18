@@ -68,7 +68,35 @@ export async function groundChecks(page){
       }
       paths.push({key,tar,far,near})
     }
-    return {report,painted,tar,strip,grass,count,paths}
+    // Nīkau Street has separate strokes, Anglesea Street has a solid
+    // stripe and the centre of Bungalow Avenue is bare. Read a small
+    // window around each point to allow for subpixel paint coverage.
+    const stripes=[]
+    for(const [key,sites] of [
+      ['-6_4',[[-6790.335,5550.784,true],[-6792.320,5555.373,false]]],
+      ['-1_-1',[[-135.693,-306.334,true]]],
+      ['-4_-1',[[-4010.516,-268.797,false]]],
+      ['-4_-1',[[-3947.925,-291.522,false]]]
+    ]){
+      const [x,z]=sites[0],block=await visit([x,z,.423,-.235])
+      const atlas=roadPage(await payload('sheets/'+key),n)
+      const levels=[[0,1536],[1,576],[2,192]].map(([level,size])=>{
+        const b=new District(region.world,block.ox,block.oz,120,level,1)
+        return [size,raster(b,size).mask]
+      })
+      for(const [u,v,marked] of sites){
+        function ink(x,z,ppm,size,pixel){
+          const i=Math.floor((u-x+2)*ppm),j=Math.floor((v-z+2)*ppm)
+          let sum=0
+          for(let row=j-1;row<=j+1;row++)for(let col=i-1;col<=i+1;col++)sum+=pixel(row*size+col)
+          return sum
+        }
+        const far=ink(Math.floor(u/1200)*1200,Math.floor(v/1200)*1200,n/1204,n,i=>atlas[i]>>8&15)
+        const near=levels.map(([size,mask])=>ink(block.ox,block.oz,size/124,size,i=>mask[4*i+2]))
+        stripes.push({key,marked,far,near})
+      }
+    }
+    return {report,painted,tar,strip,grass,count,paths,stripes}
   })
   console.log('Street and car park masks',JSON.stringify(data))
   assert.ok(data.count>=18,'Street markings disappeared on medium-distance tiles')
@@ -83,6 +111,10 @@ export async function groundChecks(page){
       assert(r<48&&g>180,'Walking strip classified as a road or grass '+key)
       assert(tar?b>197&&Math.abs(g-216)<9:b<12,'Wrong path material '+key)
     }
+  }
+  for(const {key,marked,far,near} of data.stripes){
+    assert.equal(far>0,marked,'Wrong local centre line in the aerial atlas '+key)
+    for(const ink of near)assert.equal(ink>25,marked,'Wrong local centre line at street level '+key)
   }
   await vergeSeason(page)
 }

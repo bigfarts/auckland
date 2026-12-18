@@ -208,7 +208,11 @@ export class Bridges{
       if(!raised&&score>=cost)continue
       cost=score
       best={height,route,off,radius,dist:f}
-      if(route.entry&&f>route.entry)best.walk=true
+      if(route.entry&&f>route.entry){
+        best.walk=true
+        if(route.niche&&f>route.niche.from)
+          best.radius=Math.min(radius,off>0?route.niche.right:route.niche.left)
+      }
       if(route.roadBelow)best.onWalk=Math.abs(off)<=radius&&f>=-.025&&f<=d+.025
     }
     if(extra)best=spanAt(extra,x,z,ground,prior,best,preferred,ceiling)

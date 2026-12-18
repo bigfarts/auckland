@@ -3,6 +3,7 @@
 // root's height. Tunnel roofs and green verges keep their trees.
 import {hash,jitterSeed} from './world.js'
 import {stationEdge,stations,localPoint} from './station-index.js'
+import {inStationWalk} from './vegetation-platforms.js'
 import {inTrench,nearLynn} from './streetscape-lynn.js'
 import {trackNear,trackPoint,BRIDGE,WIRE} from './streetscape-track-grade.js'
 
@@ -18,6 +19,7 @@ function manukauCut(x,z,y){
 
 export function occupiesRail(world,x,z,y,h,radius){
   if(manukauCut(x,z,y))return true
+  if(inStationWalk(x,z,y,h,radius))return true
   if(inTrench(x,z)||stationEdge(x,z,.19+radius))return true
   const hit=trackNear(world,x,z,Math.min(7,2.18+radius))
   if(!hit)return false

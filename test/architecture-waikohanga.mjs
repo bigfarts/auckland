@@ -80,4 +80,8 @@ for(const sign of [-1,1]){
   assert(app.blocked(p[0],p[1],52.36-home.alt))
 }
 assert(rise<.049&&penetration<.012)
+for(const u of [1.01,1.123,1.22]){
+  const [x,z]=toVilla(...flatPoint(u,.671))
+  assert(app.blocked(x,z,52.215-home.alt),'Entered the bank of letterboxes')
+}
 console.log('Waikohanga House',{counts,samples,rise,penetration})

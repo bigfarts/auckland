@@ -3,6 +3,7 @@ import {bridgeClearances} from './archive.js'
 import {graftonGlass} from './architecture-grafton-plan.js'
 import {pembridgeHouse} from './architecture-pembridge.js'
 import {waikohanga} from './architecture-waikohanga.js'
+import {atkinCorner} from './architecture-atkin.js'
 import {hallParking} from './university-hall-forecourt.js'
 import {civic} from './architecture-civic.js'
 import {residence} from './architecture-residence.js'
@@ -68,7 +69,7 @@ function building(b,m){
   const {r,s}=m
   const [id,path,h,,,col,kind]=r
   if(graftonGlass(id))return
-  if(pembridgeHouse(b,id)||waikohanga(b,id))return
+  if(pembridgeHouse(b,id)||waikohanga(b,id)||atkinCorner(b,id))return
   const outline=corners(path,s)
   if(outline.length<3)return
   const lines=edges(outline)

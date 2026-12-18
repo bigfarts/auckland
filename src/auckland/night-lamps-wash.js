@@ -3,6 +3,7 @@ import {home,toVilla} from './archive.js'
 import {campusProfiles,campusWash} from './night-lamps-campus-wash.js'
 import {theatreProfile,theatreWash} from './night-lamps-capitol.js'
 import {freyProfile,freyWash} from './night-lamps-frey-wash.js'
+import {ocWash,ocProfile} from './night-lamps-oconnell.js'
 import {portico} from './architecture-portico.js'
 import {clockLights,ferryHouse,ferryTower,facadeOf,toHarbour} from './quay-clock.js'
 
@@ -33,6 +34,7 @@ export function washSites(){
   campusWash(site)
   theatreWash(site)
   freyWash(site)
+  ocWash(site)
   return new Float32Array(sites)
 }
 
@@ -250,7 +252,7 @@ vec3 ferryWash(vec3 p,vec3 n,bool shortSide){
 }
 `
 
-export const washFragment=optics+surfaceNormal+volume+profiles+campusProfiles+theatreProfile+freyProfile+`
+export const washFragment=optics+surfaceNormal+volume+profiles+campusProfiles+theatreProfile+freyProfile+ocProfile+`
 uniform sampler2D lampScene;
 void main(){
   vec2 uv=gl_FragCoord.xy/lampSize;
@@ -266,10 +268,11 @@ void main(){
   vec3 N=litNormal(uv,ray,z);
   vec3 n=vec3(dot(N.xz,side),N.y,dot(N.xz,basis.xy));
   float kind=basis.z;
-  if(kind>=8.&&kind!=20.&&abs(film.a-.6875)<.012)discard;
+  if(kind>=8.&&kind!=20.&&kind!=23.&&abs(film.a-.6875)<.012)discard;
   vec3 incident=vec3(dot(worldRay.xz,side),worldRay.y,dot(worldRay.xz,basis.xy));
   vec3 lamp=kind==8.?artsCrown(p,n):kind==9.?artsSteps(p,n):kind==10.?houseSteps(p,n):
     kind==11.?glennCourt(p,n,normalize(incident)):kind==14.?chevronLight(p,n):
+    kind==23.?ocFronds(p,n):kind>=21.?ocLight(p,n,normalize(incident),kind==21.):
     kind==20.?grassSpot(p,n):kind==19.?hallSpill(p,n,normalize(incident)):
     kind>=17.?slotLight(p,n,normalize(incident),basis.w,kind==18.):
     kind==16.?festoonWash(p,n):kind==15.?capitolWash(p,n):
@@ -283,6 +286,14 @@ void main(){
   vec3 rock=clamp(film.rgb,.018,.659);
   vec3 gain=mix(vec3(.727),rock/(Y+.044),.64);
   gain*=.448+.731*smoothstep(.021,.203,Y);
+  // Resolve fine foliage and bark independently of the masonry.
+  // A low-lit crown still absorbs red and blue at grazing incidence.
+  if(kind==23.){
+    bool leaflet=abs(film.a-.6875)<.012;
+    vec3 tissue=leaflet?vec3(.366,.818,.271):vec3(.686,.744,.496);
+    float strength=clamp(.435+Y*2.646,.468,1.);
+    gain*=mix(vec3(1.),tissue*strength,smoothstep(.093,.77,p.y));
+  }
   gl_FragColor=vec4(lamp*gain*rangeFade*exposed,1.);
 }
 `

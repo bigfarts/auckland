@@ -5,6 +5,7 @@
 import {clamp,mix} from './world.js'
 import {vergeLanes} from './streetscape-verge.js'
 import {restoredWalks} from './streetscape-walkway.js'
+import {stationLimits} from './vegetation-platforms.js'
 
 function wallFace(t,house,reach,add){
   const {x,z}=t,{a,b,c,d,r,s}=house
@@ -70,6 +71,7 @@ export function crownLimits(site,t){
   }
 
   for(const house of site.houses)wallFace(t,house,reach,add)
+  stationLimits(t,reach,add)
   for(const r of world.segments(x,z,reach+6)){
     if(r.flags&4||r.k===1||r.k===2||r.k>14&&r.k!==21)continue
     strip(r,r.k>=10&&r.k<=14)

@@ -27,6 +27,7 @@ import {stationFloor,stationBlocked,stationLabel} from './station-walk.js'
 import {portersBlocked} from './terrain-porters.js'
 import {silverdaleFloor,silverdaleBlocked} from './terrain-silverdale.js'
 import {depotFloor,depotBlocked} from './terrain-depot-plan.js'
+import {atkinFloor,atkinBlocked} from './architecture-atkin-plan.js'
 import {StationDisplays} from './station-displays.js'
 import {porchHeight} from './architecture-steps.js'
 import {GardenSteps} from './streetscape-stair-index.js'
@@ -59,7 +60,7 @@ import {meshFrom} from './materials.js'
 function deckAt(world,u,v,prior){
   const h=prior==null?null:prior+home.alt
   return walkFloor(u,v)??boardLevel(u,v,h)??universityFloor(u,v,h)??publicFloor(u,v,world)??
-    silverdaleFloor(u,v,h)??depotFloor(u,v,h)??court(u,v,h)??lynnFloor(u,v,h)??stationFloor(u,v,h)
+    silverdaleFloor(u,v,h)??depotFloor(u,v,h)??atkinFloor(u,v,h)??court(u,v,h)??lynnFloor(u,v,h)??stationFloor(u,v,h)
 }
 
 function dispose(group){
@@ -553,7 +554,7 @@ export class Stream{
       if(!this.marina.cargo(...toRegion(p.x,p.z)))return true
     }
     if(portersBlocked(this.world,u,v,h)||silverdaleBlocked(u,v,h)||depotBlocked(u,v,h))return true
-    const rail=lynnBlocked(u,v,h)??stationBlocked(u,v,h)
+    const rail=lynnBlocked(u,v,h)??stationBlocked(u,v,h)??atkinBlocked(u,v,h)
     if(rail!==undefined)return rail
     if(stokesBlocked(u,v,h))return true
     if(boardLevel(u,v,h)!=null)return false

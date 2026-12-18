@@ -75,7 +75,16 @@ function bands(){
     }
   }
 }
-let total=0,skipped=0,flowers=0
+// A turn in place may reorder matrices, but every shoot and its colour
+// have to stay paired. Keep this independent of the renderer callbacks.
+function shoots(){
+  return copse.sprays.filter(mesh=>mesh.visible).map(mesh=>{
+    const m=mesh.instanceMatrix.array,c=mesh.instanceColor.array
+    return Array.from({length:mesh.count},(_,i)=>
+      m.subarray(i*16,i*16+16).join(',')+'/'+c.subarray(i*3,i*3+3).join(',')).sort()
+  })
+}
+let total=0,skipped=0,flowers=0,tips=0,tipSkips=0
 function check(){
   camera.updateMatrixWorld(true)
   copse.update(camera)
@@ -83,14 +92,17 @@ function check(){
   clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
   let pass=0
   for(const mesh of copse.children){
-    if(!mesh.visible||!mesh.isInstancedMesh||!mesh.name.startsWith('Auckland tree'))continue
+    const tip=mesh.name==='Auckland tips'||mesh.name==='Auckland leaflets'
+    if(!mesh.visible||!mesh.isInstancedMesh||!tip&&!mesh.name.startsWith('Auckland tree'))continue
     const full=mesh.count
-    total+=full
+    if(tip)tips+=full
+    else total+=full
     if(mesh.name.includes('Bloom'))flowers+=full
     mesh.onBeforeRender(null,null,camera)
     pass+=mesh.count
     for(let i=mesh.count;i<full;i++){
-      skipped++
+      if(tip)tipSkips++
+      else skipped++
       assert.ok(outside(mesh,i),mesh.name+' crosses the frame')
     }
     mesh.onAfterRender(null,null,camera)
@@ -104,15 +116,30 @@ function check(){
   assert.ok(pass>0)
 }
 camera.position.copy(loc(0,20,0))
+let first
 for(const yaw of [-1.59,-1.33,-.92,-.28,.17,.21,1.22,2.17,2.81,3.14]){
   camera.lookAt(loc(20*Math.sin(yaw),21,20*Math.cos(yaw)))
   check()
+  if(!first)first=shoots()
   // A movement and rotation beneath the refresh thresholds.
   camera.position.x+=.368
   camera.rotateY(.013)
   check()
   camera.position.x-=.368
 }
+assert.deepEqual(shoots(),first)
+// Activating gusts while standing still needs the wider bend allowance.
+camera.rotateY(.057)
+check()
+const submitted=()=>copse.sprays.reduce((n,m)=>n+(m.visible?m.viewCount:0),0)
+const still=submitted()
+mat.weather.weatherMode={value:1}
+check()
+assert.ok(submitted()>still)
+assert.deepEqual(shoots(),first)
+mat.weather.weatherMode.value=0
+check()
+assert.equal(submitted(),still)
 camera.position.copy(loc(64,31,71))
 camera.lookAt(loc(0,24,0))
 camera.fov=27
@@ -128,5 +155,7 @@ mat.weather.canopyDay.value=209
 camera.position.copy(loc(162,36,138))
 camera.lookAt(loc(0,24,0))
 check()
+assert.ok(tips>0&&tipSkips>tips*.2&&tipSkips<tips*.94)
+console.log('Leaf views',tips,'shoots,',tipSkips,'outside the lens.')
 assert.ok(flowers>0&&skipped>total*.18&&skipped<total*.95)
 console.log('Tree view checks passed for',total,'instances,',skipped,'outside the lens and retained for shadow and probe passes.')

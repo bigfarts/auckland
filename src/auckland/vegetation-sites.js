@@ -7,6 +7,7 @@ import {northcoteCanopy,northcoteTree} from './vegetation-northcote.js'
 import {headland,headlandTree,besideBoardwalk} from './vegetation-onewa.js'
 import {nonTreeReturn,deckTree,plazaCanopy,marketCanopy,asbCanopy,wharfCanopy} from './vegetation-quay.js'
 import {occupiesRail,upperLip,stationPalms} from './vegetation-rail.js'
+import {stationRoot,stationReturn} from './vegetation-platforms.js'
 import {portersPalms} from './vegetation-porters.js'
 import {airportTrees,airportHardstand} from './airport-landscape.js'
 import {onHarbour} from './crossing.js'
@@ -196,6 +197,8 @@ export class PlantingSite{
   }
   findRoot(t){
     const {x,z}=t
+    const anchored=stationRoot(this,t)
+    if(anchored)return anchored
     if(t.infill){
       const margin=Math.max(t.rx,t.rz)*(t.wet?.785:t.h>9.31?.26:t.h>4.93?.526:.731)
       if(this.vacant(x,z,t.wet?.19:Math.max(.38,.167*t.rx))&&this.clear(x,z,margin,margin+.492)&&!this.paved(x,z))return {x,z,beside:false}
@@ -316,7 +319,7 @@ export function* resolvedTrees(site,pad=0,withPits=true){
     // An existing Jellicoe Street peak is registered to the tree well below.
     if(t.key===1839231754&&Math.abs(x-666.5)<2&&Math.abs(z+1726.5)<2)continue
     if(t.key===1293995519&&Math.abs(x-638.5)<2&&Math.abs(z+1736.5)<2)continue
-    if(onSharedStreet(t)||freyReturn(t)||terraceReturn(t)||falsePeak(t)||nonTreeReturn(x,z,t.h)||onHarbour(x,z)||inWellesleyCut(x,z,.307))continue
+    if(onSharedStreet(t)||freyReturn(t)||terraceReturn(t)||stationReturn(t)||falsePeak(t)||nonTreeReturn(x,z,t.h)||onHarbour(x,z)||inWellesleyCut(x,z,.307))continue
     const owned=x>=b.cx-r&&x<b.cx+r&&z>=b.cz-r&&z<b.cz+r
     const y=b.ground(x,z)
     // The western airfield also spans a low tidal inlet on the survey.

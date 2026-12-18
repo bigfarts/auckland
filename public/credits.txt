@@ -40,6 +40,9 @@ https://data.linz.govt.nz/layer/121752-auckland-0075m-urban-aerial-photos-2024-2
 https://nz-imagery.s3.ap-southeast-2.amazonaws.com/auckland/auckland_2024_0.075m/rgb/2193/collection.json
 https://creativecommons.org/licenses/by/4.0/
 
+Local street centre lines use these aerial photographs sampled at 60 cm, aligned with OpenStreetMap roads. The viewer estimates continuous and dashed sections from their contrast, width and spacing. Shadows, worn markings, changes to the street and the mapped road axis can all affect the result. The nominal 3 m stroke and 7 m gap follow the NZ Transport Agency Traffic Control Devices Manual, part 5.
+https://www.nzta.govt.nz/assets/resources/traffic-control-devices-manual/docs/part-5-traffic-control-devices-for-use-between-intersections.pdf#page=81
+
 Auckland 0.25 m Rural Aerial Photos (2024), © National Institute of Water and Atmospheric Research, CC BY 4.0. Produced by Aerial Surveys and sourced via LINZ. Resampled to fit the rural terrain.
 https://nz-imagery.s3.ap-southeast-2.amazonaws.com/auckland/auckland_2024_0.25m/rgb/2193/collection.json
 
@@ -172,6 +175,11 @@ https://sites.bu.edu/cliveg/files/2023/10/leaf-optics-jacquemoud-ustin.pdf
 Pōhutukawa branches and aerial roots, and the foliage of pōhutukawa and kauri, draw on species descriptions and photographs from the New Zealand Plant Conservation Network.
 https://www.nzpcn.org.nz/flora/species/metrosideros-excelsa/
 https://www.nzpcn.org.nz/flora/species/agathis-australis/
+
+The arrangements of individual leaves draw on the New Zealand Myrtaceae key for pōhutukawa, the University of Auckland’s New Zealand Plants collection for tōtara and the Flora of New Zealand for the Moreton Bay fig. The models group similar trees and simplify small leaves for display.
+https://keys.landcareresearch.co.nz/nzmyrtaceae/key/nzmyrtaceae/Media/Html/entities/Metrosideros_excelsa.htm
+https://www.nzplants.auckland.ac.nz/en/about/seed-plants-non-flowering/native-conifers/podocarpaceae/podocarpus-totara.html
+https://www.nzflora.info/factsheet/Weed/Ficus-macrophylla.html
 
 The fine growing tips of pōhutukawa aerial roots use photographs in the University of Auckland’s New Zealand Plants collection as visual references.
 https://www.nzplants.auckland.ac.nz/en/about/seed-plants-flowering/myrtaceae/metrosideros-excelsa.html
@@ -876,6 +884,8 @@ Maungawhau / Mount Eden
 The Tūpuna Maunga Authority’s public history, visitor guidance and boardwalk opening releases informed names, access and planting. Please stay on the formed tracks. The crater is wāhi tapu.
 https://maunga.nz/maunga/maungawhau
 https://maunga.nz/news/boardwalk-extension-restores-tihi
+Te Ao Māori News provided a close view of the stone garden. The positions of the ponga bank, rock heads, plant clusters and mobility spaces on the upper approach were estimated from the 2024 LINZ imagery. Plant varieties and stone profiles are illustrative.
+https://www.teaonews.co.nz/2023/06/27/expanded-maungawhau-mt-eden-boardwalk-unveiled/
 https://www.parksmanagers.org.nz/post/new-boardwalk-the-next-step-in-preservation-of-maungawhau-mt-eden
 https://www.aucklandnz.com/inspire/your-ultimate-guide-to-aucklands-treasured-maunga
 https://www.geotrips.org.nz/trip.html?id=269
@@ -905,3 +915,43 @@ https://www.archifact.co.nz/project/44-symonds-street/
 https://www.beca.com/what-we-do/projects/buildings/university-of-auckland-waikohanga-house
 https://www.commercialprojectawards.co.nz/images/CPA/2019/CPAImages/5787_1.JPG
 https://architecturenow.co.nz/articles/dam-fine-curve-symonds-street-flats/
+
+O’Connell Street, High Street and Shortland Street
+Seven public building records were subdivided by roof, street wall and party
+wall using LINZ 2024 elevations and 2024–25 aerial imagery BA32_1000_3604.
+Public heritage and project photographs informed the Chancery Chambers dome,
+General Buildings colonnade, Administrator House, Hotel DeBrett, original
+shopfronts, seating and street lighting. Tenancies, the small carved details
+and window interiors are illustrative. The brass-backed suspended disc marks
+Light Weight O by Catherine Griffiths. The photographs are not redistributed.
+https://www.boffamiskell.co.nz/projects/o-connell-street-upgrade
+O’Connell lighting also draws on the 2025 view from Vulcan Lane by Donovan Images and a VoiceMap street photograph. The four wall brackets and recessed nīkau lamps were reconstructed from photographs and sparse 2024 laser returns. Their output and exact positions are estimates.
+https://donovanimages.co.nz/media/then-and-now/heritage-images/OConnell-1-W1761-1921/OConnell-St-1-W1761-1921-2025.html
+https://voicemap.me/tour/auckland/auckland-s-hidden-stories-a-walk-through-time-from-volcanoes-to-the-viaduct/sites/o-connell-street-caabef61-999d-4322-907e-e837b1e6bd5b
+https://www.heritage.org.nz/list-details/537/537
+https://commons.wikimedia.org/wiki/Category:Chancery_Chambers,_Auckland
+https://www.heritage.org.nz/list-details/106/106
+https://commons.wikimedia.org/wiki/Category:General_Buildings,_Auckland
+https://www.barneslockhart.com/ah-restore
+https://rogannash.com/projects/administrator-house/
+https://www.oneroof.co.nz/news/aucklands-administrator-house-for-sale-38465
+https://www.nzherald.co.nz/property/two-spruced-up-characters-on-trendy-city-street/KRKOLBWA42PRIHOTDBDNHEKBOE/
+https://www.heritage.org.nz/list-details/7264/Listing
+https://www.2paxfly.com/2023/12/28/hotel-review-hotel-debrett-friendly-quirky-gem-of-a-hotel-in-the-centre-of-auckland-new-zealand/
+https://www.hotcity.co.nz/latest-updates/%C2%A0shiny-new-reflection-heritage-oconnell-street
+https://ourauckland.aucklandcouncil.govt.nz/news/2018/7/new-public-artwork-reflects-heritage-streetscape/
+Oamaru stone medallion and facade restoration reference for 5 O’Connell Street
+https://haydnrollett.co.nz/projects/administrator-house
+
+Mission Bay, Tāmaki Drive corner at Atkin Avenue
+The upper car court and access ramp follow LINZ Auckland 2024 point cloud data (Part 1, CC BY 4.0), tile BA32 3615. Building and awning junctions also use the LINZ 2024–25 urban orthophoto. The Tāmaki shop front and stepped parapet use public Bayleys photographs. Localista, E-Sarn Wok and How to ニュージーランド document shop fittings. Tenancy names combine OpenStreetMap and photographic observations from different dates. Small fixtures, indoor scenes and finishes are reconstructed. No reference photos are embedded.
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3615.laz
+https://www.bayleys.co.nz/listings/commercial/auckland/auckland/shop-1-33-35-tamaki-drive-mission-bay-1697064
+https://www.bayleys.co.nz/listings/commercial/auckland/auckland/a-33-tamaki-drive-mission-bay-1689709
+https://www.bayleys.co.nz/listings/commercial/auckland/auckland/shop-i-33-tamaki-drive-mission-bay-1681794
+https://localista.co.nz/listing/esarn-wok-mission-bay-thai-eatery?place=mission+bay%2C+nz
+https://newgipland.hatenablog.com/entry/2020/05/14/124639
+https://www.esarnwok.co.nz/
+
+Shop approaches and shared parking courts
+The shop entrances are estimates from the mapped buildings and businesses. The viewer joins them to mapped paths and car parks using the LINZ aerial imagery and elevation data credited above. The survey uses 60 cm samples and accounts for shadows cast by awnings. Concrete joints, surface finishes and gaps in inferred parcel fencing are reconstructions. The angled court at Rocklands uses Auckland Council aerial tile BA31 4250.

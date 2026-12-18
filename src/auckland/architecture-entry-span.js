@@ -9,5 +9,5 @@ export function entrySpan(route,points,at,u,start,end,high,low,half,gate,fall){
   points.splice(0,points.length,point(start,high),point(end,low))
   route.half=half
   route.crossfall=fall
-  route.entry=gate-start
+  route.entry=Math.abs(gate-start)
 }

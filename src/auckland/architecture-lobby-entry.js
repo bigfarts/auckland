@@ -9,12 +9,19 @@ import {hallEntrances} from './architecture-hall-plan.js'
 import {hallSites} from './architecture-hall-data.js'
 import {completedCampbell} from './architecture-campbell-mass.js'
 import {campbellDoors} from './architecture-campbell-doors.js'
+import {publicShell} from './architecture-public-data.js'
+import {displayGrid} from './architecture-shop-entry.js'
+import {hash} from './world.js'
 
 function lobbySite(world,m){
   const k=m.r[6]
   if(k!==3&&k!==4&&k!==5)return
   const p=apartmentProfile(m,profile(m))
   if(!p.suite)return
+  return publicSite(world,m,p)
+}
+
+function publicSite(world,m,p){
   const walk=retailWalk(m,world)
   if(walk.cover)return
   const lines=walk.lines||edges(corners(m.r[1],m.s))
@@ -24,6 +31,30 @@ function lobbySite(world,m){
   }}
   const fronts=arcades(b,m,lines,p)
   return {fronts,p}
+}
+
+// Named street-level shops. Use the same fitted doorway and display
+// grid as the facade, including shifts around trees and sloping sills.
+export function streetEntrances(world,m){
+  const k=m.r[6]
+  if((k!==4&&k!==5)||Math.max(m.c-m.a,m.d-m.b)>95.6||publicShell(m.r))return []
+  const p=apartmentProfile(m,profile(m))
+  if(p.suite||p.hall||p.special||p.distributed)return []
+  const site=publicSite(world,m,p)
+  const out=[]
+  if(!site)return out
+  for(const [e,a] of site.fronts){
+    for(const unit of a.units){
+      if(unit.access===false||!unit.label?.k&&!unit.above)continue
+      const g=displayGrid(unit,true,hash(unit.x,unit.z,p.seed))
+      const t=g.left+((unit.entry??g.entry)+.5)*g.span
+      const {nx,nz}=e
+      const x=e.cx+t*nz,z=e.cz-t*nx
+      const label=unit.label?.k?unit.label:unit.above[0]
+      out.push({e,t,x,z,nx,nz,w:g.span,grade:unit.grade,label,unit})
+    }
+  }
+  return out
 }
 
 export function retailEntrances(world,m){

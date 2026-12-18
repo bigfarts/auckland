@@ -6,7 +6,7 @@ import {existsSync,readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {gunzipSync} from 'node:zlib'
-import {Triangle,Vector3} from '../vendor/three/three.module.js'
+import {Vector3} from '../vendor/three/three.module.js'
 import {amendedCanopy,readCanopyChanges} from '../src/auckland/canopy-changes.js'
 import {groveData,readGroveMix} from '../src/auckland/outlook-vegetation-data.js'
 import {coarseBranch} from '../src/auckland/vegetation-twiglets.js'
@@ -20,6 +20,39 @@ import {palmSites} from '../src/auckland/vegetation-palm-survey.js'
 import {whorledCrowns} from '../src/auckland/vegetation-norfolk.js'
 import {treeAxes,treePacket} from '../src/auckland/vegetation-packet.js'
 import {tallTreeHeight} from '../src/auckland/vegetation-materials.js'
+
+// Opaque area in a separate 384² scanline projection. The walking
+// trees have double-sided bark and overlapping twigs, so summing
+// front-facing triangles would omit some shoots and count others twice.
+function projectedArea(wood,azimuth,elevation){
+  const n=384,screen=new Uint8Array(n*n)
+  const eye=new Vector3().setFromSphericalCoords(1,Math.PI/2-elevation,azimuth)
+  const right=new Vector3(Math.cos(azimuth),0,-Math.sin(azimuth))
+  const up=eye.clone().cross(right)
+  const {position}=wood.attributes,index=wood.index.array
+  const points=Array.from({length:position.count},(_,k)=>{
+    const p=new Vector3().fromBufferAttribute(position,k)
+    p.y-=.5/.097
+    return [n*(.5+p.dot(right)/12.8),n*(.5+p.dot(up)/12.8)]
+  })
+  function crossing(a,b,y){
+    return a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1])
+  }
+  for(let j=0;j<index.length;j+=3){
+    let a=points[index[j]],b=points[index[j+1]],c=points[index[j+2]]
+    if(a[1]>b[1])[a,b]=[b,a]
+    if(b[1]>c[1])[b,c]=[c,b]
+    if(a[1]>b[1])[a,b]=[b,a]
+    for(let y=Math.max(0,Math.ceil(a[1]-.5));y<n&&y+.5<c[1];y++){
+      const x0=crossing(a,c,y+.5)
+      const x1=y+.5<b[1]?crossing(a,b,y+.5):crossing(b,c,y+.5)
+      const lo=Math.max(0,Math.ceil(Math.min(x0,x1)-.5))
+      const hi=Math.min(n,Math.ceil(Math.max(x0,x1)-.5))
+      if(hi>lo)screen.fill(1,y*n+lo,y*n+hi)
+    }
+  }
+  return screen.reduce((s,p)=>s+p,0)*(12.8/n)**2
+}
 
 const localAssets=Object.create(null)
 const native=globalThis.DecompressionStream
@@ -162,25 +195,25 @@ try{
     if(cover&&depth)visible[(x>>7)+16*(y>>7)]+=cover
   }
   assert(visible.every(x=>x>0))
-  // Project the final walking mesh independently. Overlapping limbs
-  // lower its opaque area, but an atlas baked from a different level
-  // can easily double it and turn bare crowns opaque in winter.
+  // Check all directions against the final walking mesh. A denser
+  // level baked by mistake would more than double the winter area.
   for(const [row,form] of ['plane','poplar'].entries()){
     const [wood]=crown(form,2,new Map()).find(([,id])=>id.startsWith('treeWood'))
-    const {position}=wood.attributes,index=wood.index.array
-    const face=new Triangle(),areas=[]
-    for(let j=0;j<index.length;j+=3){
-      face.a.fromBufferAttribute(position,index[j])
-      face.b.fromBufferAttribute(position,index[j+1])
-      face.c.fromBufferAttribute(position,index[j+2])
-      areas.push(face.getNormal(new Vector3()).multiplyScalar(face.getArea()))
-    }
     for(let i=0;i<96;i++){
-      const azimuth=i%16*Math.PI/8,elevation=((i>>4)-1)*Math.PI/8
-      const eye=new Vector3().setFromSphericalCoords(1,Math.PI/2-elevation,azimuth)
-      const projected=areas.reduce((s,v)=>s+Math.max(0,v.dot(eye)),0)
+      const projected=projectedArea(wood,i%16*Math.PI/8,((i>>4)-1)*Math.PI/8)
       const opaque=visible[row*96+i]*(12.8/128)**2/255
-      assert(opaque>projected*.62&&opaque<projected*1.01,form+' branch area '+i)
+      assert(Math.abs(opaque-projected)<.05*projected,form+' branch area '+i)
+    }
+  }
+  // A real winter crown used to lose over half its visible timber
+  // when it crossed from the middle to the last walking mesh.
+  for(const form of ['plane','lime','poplar','verge','avenue']){
+    const cache=new Map()
+    const wood=[0,1,2].map(level=>crown(form,level,cache)[0][0])
+    for(let i=0;i<4;i++){
+      const [near,mid,far]=wood.map(g=>projectedArea(g,i*Math.PI/4,0))
+      assert(mid>near*.85&&mid<near*1.15,form+' middle winter silhouette '+i)
+      assert(far>mid*.70&&far<mid*1.15,form+' distant winter silhouette '+i)
     }
   }
   let trees=0,cells=0,matched=0
