@@ -2,6 +2,7 @@ import * as T from '../../vendor/three/three.module.js'
 import {sunDir,windTime} from '../materials.js'
 import {surfaceMotion,waveSurface,seaNormals} from './water-motion.js'
 import {ShoreMap} from './water-coast.js'
+import {n,frames} from './wave-spectrum.js'
 import {beachProfile,beachLight} from './water-beach.js'
 import {inlandReflection} from './vegetation-pond-reflection.js'
 import {broadDaylight} from './outlook-sun.js'
@@ -33,9 +34,9 @@ void main(){
   // near mesh has denser sampling than the intertidal profile.
   bed=vec4(3.,248.,0.,0.);
   breaker=vec3(0.);
-  if(coastBox.z>0.&&dr<428.){
+  if(coastBox.z>0.&&dr<293.+595.*coastBox.w){
     bed=beachProfile(p.xz);
-    bed.a*=1.-smoothstep(187.+103.*coastBox.w,283.+132.*coastBox.w,dr);
+    bed.a*=1.-smoothstep(187.+439.*coastBox.w,283.+576.*coastBox.w,dr);
     if(bed.a>.01){
       vec4 front=beachWave(bed,p.xz);
       breaker=front.yzw;
@@ -106,14 +107,14 @@ float hash(vec2 st) {
   p3+=dot(p3,p3.yzx+33.33);
   return fract((p3.x+p3.y)*p3.z);
 }
+// The foam layer also stores independent uniform noise in its alpha
+// channel. One bilinear fetch interpolates four samples of the breeze
+// field, with a cubic transition across each lattice cell.
 float weather(vec2 p){
-  vec2 ip=floor(p),f=fract(p);
-  float a=hash(ip);
-  float b=hash(ip+vec2(1.,0.));
-  float c=hash(ip+vec2(0.,1.));
-  float d=hash(ip+1.);
-  vec2 uv=f*f*(3.-2.*f);
-  return mix(mix(a,b,uv.x),mix(c,d,uv.x),uv.y);
+  if(!isChoppy)return .5;
+  vec2 f=fract(p);
+  vec2 uv=(floor(p)+f*f*(3.-2.*f)+.5)/${n}.;
+  return textureLod(spectrum,vec3(uv,${frames}.),.0).a;
 }
 #ifdef SHALLOWS
 ${beachLight}
@@ -136,8 +137,8 @@ float wetShadow(vec3 world,vec3 n,vec3 v,float pixel){
   float sum=0.;
   for(int i=0;i<7;i++){
     float u=(float(i)+phase)*.14285714;
-    float dep=-1.706*log(1.-min(.992,u));
-    vec2 jitter=pitch*seed*(.521+dep*.481);
+    float dep=-2.216*log(1.-min(.992,u));
+    vec2 jitter=pitch*seed*(.711+dep*.584);
     sum+=texture(spanDepth,q+dep*offset+vec3(jitter,0.));
     seed=mat2(-.73737,.67549,-.67549,-.73737)*seed;
   }
@@ -204,28 +205,37 @@ void main(){
     float damp=smoothstep(.21,.782,.301*channel+.416*longSlick+.219*front+.064*filament);
     streaks=smoothstep(.46,.83,.477*longSlick+.321*front+.202*filament);
     drift=mix(channel,damp,.83);
-    fetch=(.201+.859*damp+.188*filament)*(.71+.629*wind+.158*gustLine);
+    fetch=(.309+.741*damp+.271*filament)*(.86+.588*wind+.193*gustLine);
     wind=mix(wind,drift,.51);
   }
-  vec3 w=ripples(flow,min(2.58,lod),fetch);
-  float force=weatherMode>.5?clamp(.339+length(windVector)*.108+.307*rainLevel,.317,1.754):1.;
-  vec2 n=w.xy*force;
+  vec3 w=ripples(flow,min(2.38,lod-.29),fetch);
+  float breezeStrength=length(windVector);
+  float force=weatherMode>.5?clamp(.359+.313*smoothstep(.4,3.26,breezeStrength)+breezeStrength*.101+.278*rainLevel,.317,1.738):1.;
+  float lowView=1.-smoothstep(.109,.512,abs(v.y));
+  float textureDetail=lowView*(1.-smoothstep(.841,3.126,footprint));
+  vec2 n=w.xy*force*(1.+.308*lowView);
+  // Wind-driven corrugations cross the longer wave faces. Fade out
+  // the finite wind rows once their separation falls below a pixel.
+  vec2 crossFetch=vec2(.34,-.941);
+  n+=crossFetch*((gustLine-.5)*.164+w.z*.093)*textureDetail*force;
   vec3 current=eddies(a,n,w.z);
   n*=(1.+.48*current.z)*(1.-.46*blurred*distant);
 #ifdef SHALLOWS
   float depth=bed.x+shore.y-(${tide});
-  vec4 front=vec4(0.,breaker);
+  vec4 front=vec4(coastBox.w*smoothstep(147.,353.,dist),breaker);
   vec2 grade=vec2(dFdx(bed.g),dFdy(bed.g));
   if(bed.a>.01&&bed.g<mix(28.,230.,coastBox.w)){
     float det=dx.x*dz.y-dx.y*dz.x;
     vec2 rise=(grade.x*vec2(dz.y,-dz.x)+grade.y*vec2(-dx.y,dx.x))*sign(det);
     rise/=max(length(rise),.0000001);
+    rise=mix(rise,vec2(-.991,.129),.362*coastBox.w);
     n*=.211+.789*smoothstep(.0,.284,depth);
     n+=rise*front.z*(.86+.47*front.y)*front.w*mix(.103,.143,coastBox.w);
   }
 #endif
   vec3 normal=normalize(vec3(n.x,1.,n.y));
-  float nv=clamp(dot(normal,v),.0,1.);
+  float tilt=dot(normal,v);
+  float nv=clamp(tilt,.0,1.);
   float fresnel=.021+.958*pow(max(0.,1.-nv),5.);
   vec3 ray=reflect(-v,normal);
   vec3 reflectedColour=skyColour(ray);
@@ -256,7 +266,7 @@ void main(){
     // hemisphere. Integrate the unresolved curvature of capillary waves
     // along a vertical lobe while keeping nearby piles well defined.
     float depthWeight=remaining/max(1.,remaining+dist);
-    float slopeCone=mix(.00062,.0284,blurred)*(.659+.39*wind)*depthWeight;
+    float slopeCone=mix(.00152,.0384,blurred)*(.687+.437*wind)*depthWeight;
     vec2 extent=vec2(textureSize(reflection,0));
     float mip=clamp(log2(max(1.,extent.y*slopeCone*(.657-.341*narrow))),0.,5.);
     vec2 streak=vec2(.137-.083*narrow,1.)*slopeCone*(.553-.093*narrow);
@@ -287,7 +297,13 @@ void main(){
     reflectedColour=mix(reflectedColour,min(land,cap),feather);
   }
   vec3 q=(sunClip*vec4(shore,1.)).xyz;
-  vec3 surfaceAt=shore+vec3(n.x*.34,.18*w.z,n.y*.34);
+  // A refracted ray meets a different point of a rough wave than
+  // on a level waterline. Vary the entry point over the integrated
+  // light column, keeping the hard contact with the nearest pile.
+  float capillary=weather(flow*.913-windOffset*.208)-.5;
+  float wavering=(.592*(gustLine-.5)+3.47*capillary+2.114*w.z)*min(1.,force);
+  vec2 bend=4.13*n+v.xz*wavering;
+  vec3 surfaceAt=shore+vec3(bend.x,.18*w.z,bend.y);
   float beam=wetShadow(surfaceAt,normal,v,footprint);
   beam=min(beam,longShadow(shore,vec3(0.,1.,0.)));
   float edge=max(max(abs(q.x-.5),abs(q.y-.5)),abs(q.z-.5));
@@ -296,12 +312,21 @@ void main(){
   // turquoise base. Only the direct part of that scattering is in shadow.
   float plume=.48*weather((a+flow)*.00157+1.67)+.32*weather(a*.00621+weatherA)+.2*weather(a*.016+weatherA*.938);
   float sediment=smoothstep(.207,.784,plume+.157*current.z);
-  vec3 body=mix(vec3(.0096,.071,.103),vec3(.0221,.108,.056),sediment);
+  // Suspended particles return more green-blue light when the sun
+  // is high. Preserve the separate spectrum of the refracted bottom.
+  float highSun=variableSky?smoothstep(.47,.94,sunVector.y)*smoothstep(.183,.926,strength):0.;
+  float exposed=highSun*(1.-.361*lowView);
+  vec3 body=mix(vec3(.0096,.052,.078),vec3(.0163,.067,.061),sediment);
   body*=.758+.232*wind+.141*slick;
+  body*=1.+vec3(-.491,.167,-.155)*exposed;
 #ifdef SHALLOWS
   if(bed.a>.01&&bed.g<132.)body=bottomLight(bed,depth,nv,body,n,gustLine);
 #endif
-  body*=vec3(.137,.161,.213)*diffuseFlux+vec3(1.,.988,.917)*beamFlux*max(dot(sun,normal),.0)*beam;
+  // The upper column still sees the unscreened part of the sky
+  // when a bridge cuts the direct beam. Keep the blue-green volume
+  // response in the penumbra and the narrow contact at each pier.
+  vec3 ambient=vec3(.142,.166,.204)+vec3(.119,.161,.076)*(1.-beam);
+  body*=ambient*diffuseFlux+vec3(.958,.947,.944)*beamFlux*max(dot(sun,normal),.0)*beam;
   if(variableSky)body*=sceneGrade*mix(vec3(1.),vec3(.382,.474,.578),nightLevel);
   float scatter=mix(.036,.492,blurred)*(.81+.32*wind);
   vec3 diffuseSky=mix(vec3(.071,.194,.257),vec3(.103,.307,.457),distant);
@@ -312,19 +337,25 @@ void main(){
     vec3 d=normalize(ray+vec3(.0,.097+.073*blurred,.0));
     vec3 scatterSky=textureLod(weatherSky,seaToSky(d),4.78+1.232*blurred).rgb;
     float twilight=(1.-smoothstep(.072,.334,sunVector.y))*smoothstep(-.104,.011,sunVector.y);
-    vec3 tone=vec3(.627,.697,.803)+vec3(.168,.146,.094)*nightLevel+twilight*vec3(.218,.287,.106);
+    vec3 tone=vec3(.466,.571,.604)+vec3(.329,.272,.293)*nightLevel+twilight*vec3(.379,.413,.305);
     // At grazing angles a wave flank intercepts skylight even where
     // the average plane reflects a shadowed structure. Integrate those
     // facets over the whole upwind lobe, keeping the pier silhouettes.
-    float flank=(.134+.151*wind)*(.749+.251*force)*(.31+.69*twilight);
+    float daylight=(1.-nightLevel)*(1.-twilight);
+    float flank=(.134+.151*wind)*(.749+.251*force)*(.31+.69*twilight)+.183*daylight*lowView;
     float steep=1.-smoothstep(.196,.79,nv);
+    // The inclined facets that carry the near-horizon reflection are
+    // partly hidden by the windward crest. The masking is stronger at
+    // grazing incidence and suppresses the back face of each wavelet.
+    float crestMask=smoothstep(-.043,.149,tilt);
+    tone*=1.-daylight*steep*(.812-.634*crestMask);
     reflectedSky=mix(reflectedColour,scatterSky,flank*steep)*tone;
     float gold=twilight*pow(max(0.,dot(normalize(vec3(v.x,0.,v.z)),-sunVector)),5.46);
     float warmSide=gold*smoothstep(-.033,.019,sunVector.y);
     warmSide*=1.-.71*smoothstep(.16,.466,nv);
     reflectedSky*=mix(vec3(1.),vec3(1.361,1.087,.627),warmSide);
     reflectedSky+=vec3(.117,.072,.016)*warmSide*directCloud(shore);
-    body+=sceneGrade*vec3(.036,.078,.051)*(.31+.69*twilight)*(.71+.259*wind)*steep;
+    body+=sceneGrade*vec3(.021,.039,.052)*(.31+.69*twilight)*(.71+.259*wind)*steep;
     diffuseSky=scatterSky*tone*mix(vec3(1.),vec3(1.248,1.071,.651),warmSide);
     scatter*=1.-.39*(1.-drift);
     scatter*=1.-.731*nightLevel;
@@ -332,17 +363,28 @@ void main(){
     beam=mix(.897,beam,strength);
   }
   vec3 lit=mix(reflectedSky,diffuseSky,scatter*(1.-.91*structure));
-  lit*=vec3(.88+.12*beam,.864+.136*beam,.92+.08*beam);
+  lit*=vec3(.837+.163*beam,.906+.094*beam,.831+.169*beam);
   float reflectance=clamp(fresnel*(.834-.073*blurred)+.022,.012,.789);
-  if(variableSky)reflectance=mix(reflectance,clamp(fresnel*.921+.041,.018,.916),1.-nightLevel);
+  if(variableSky)reflectance=mix(reflectance,clamp(fresnel*.919+.034,.018,.916),1.-nightLevel);
+  lit*=1.+vec3(-.556,.164,-.046)*exposed*(1.-.741*structure)*smoothstep(.035,.211,nv);
   vec3 result=mix(body,lit,reflectance)*current.y;
   result*=1.-.3*structure*(1.-.51*wind);
+  float textureContrast=textureDetail*mix(1.,.53,nightLevel);
+  float acrossSwell=smoothstep(.063,.226,v.y)*(1.-smoothstep(.411,.697,v.y));
+  textureContrast+=exposed*(.547+.392*acrossSwell)*(1.-.619*textureDetail)*(1.-.723*distant);
+  float facets=3.312*dot(n,v.xz)+.253*w.z;
+  facets+=exposed*acrossSwell*(.417*capillary+.163*w.z)*(1.-smoothstep(.814,2.8,footprint));
+  result*=1.+textureContrast*clamp(facets,-.593,.461);
   result*=mix(.799,1.138,wind)*(.983+(.108-.053*distant)*w.z);
   result*=1.-.071*shoal*(1.-beam);
   float windrow=smoothstep(.592,.953,w.z*.207+.309*gustLine+.565*slick);
   float foam=smoothstep(.784,1.14,w.z+.317*gustLine+.182*wind)*windrow;
   float sparkle=smoothstep(.338,.631,abs(dot(w.xy,vec2(.832,.591)))+.253*w.z);
   float flare=(.407*foam+.024*windrow+.356*sparkle)*(.31+.69*wind);
+  // Individual capillary ridges become sub-pixel glints at distance.
+  // Nearby, the phase-resolved spectrum carries the actual whitecaps.
+  float spray=exposed*smoothstep(23.,87.,dist)*(1.-.719*distant);
+  flare+=spray*smoothstep(.401,.764,w.z+.463*capillary+.118)*(.084+.146*windrow);
   vec3 spindrift=variableSky?sceneGrade*(.289*diffuseFlux+.711*beamFlux):vec3(1.);
   result+=spindrift*vec3(.429,.601,.667)*flare*(.147+.853*beam)*(1.-.57*distant);
   result+=spindrift*mix(vec3(.072,.111,.125),vec3(.543,.612,.628),beam)*current.x;
@@ -372,13 +414,13 @@ void main(){
     result*=.963+.177*streaks;
     // The finest band is a mix of smooth menisci and broken sky,
     // with a wider lobe on the windward face of each gust.
-    result+=vec3(.016,.035,.024)*(.31+.69*sediment)*smoothstep(.051,.184,nv)*sceneGrade*beam;
+    result+=vec3(.010,.017,.019)*(.31+.69*sediment)*smoothstep(.051,.184,nv)*sceneGrade*beam;
     glint=0.;
   }
   result+=beam*sparkleTint*glint*mix(1.,.069,blurred);
 #ifdef SHALLOWS
   if(bed.a>.017&&bed.g<mix(9.,216.,coastBox.w)){
-    float foamCover=shorelineFoam(bed,front,a,max(0.,depth),w.z,footprint,wind);
+    float foamCover=shorelineFoam(bed,front,a,max(0.,depth),w.z,footprint,wind,vec2(windField,gustLine));
     vec3 wash=spindrift*vec3(.73,.8,.774)*(.396+.604*beam);
     result=mix(result,wash,clamp(foamCover,0.,.957));
   }

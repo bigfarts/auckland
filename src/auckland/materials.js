@@ -91,6 +91,6 @@ export function meshFrom(part,mat,district){
   const mesh=new T.Mesh(g,sheet?m.onSheet(sheet,g):m)
   mesh.name='Auckland '+part.id
   mesh.receiveShadow=true
-  mesh.castShadow=!['autumnLeaf','kerb','tactile','glass','screenGlass','winterGlass','diode','archRecess','court','twine','stationGlass','airportPane','stationMark'].includes(part.id)
+  mesh.castShadow=!['autumnLeaf','stripe','kerb','tactile','glass','screenGlass','winterGlass','diode','archRecess','court','twine','stationGlass','airportPane','stationMark'].includes(part.id)
   return mesh
 }

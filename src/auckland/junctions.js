@@ -9,6 +9,9 @@ import {clamp,mix,hash,noise,nearSegment} from './world.js'
 const key=(x,z)=>Math.round(x*20)*8388608+Math.round(z*20)
 export const junctionState={value:0}
 export const cycle=48
+// The two opposing stop lines span a single junction across a wide
+// motorway throat. They are separate, disconnected survey nodes.
+export const gullySignalPhase=()=>hash(1729,-149,41)%cycle
 export const lightCode=(t,axis)=>((t+(axis?24:0))%cycle+cycle)%cycle
 export const aspect=(seconds,axis)=>{
   const phase=lightCode(seconds,axis)
@@ -62,7 +65,7 @@ function setup(j){
   const maximum=Math.max(...roads.map(e=>e.width))
   const thru=roads.reduce((a,b)=>b.k<a.k||b.k===a.k&&b.width>a.width?b:a)
   j.gate=j.signal||count>=4&&roads.filter(p=>p.k<=4).length>=3
-  j.offset=hash(j.x,j.z,41)%cycle
+  j.offset=j.gate&&gullyApproach(j.x,j.z,thru.id)?gullySignalPhase():hash(j.x,j.z,41)%cycle
   j.priority=thru.k
   j.radius=j.branch?clamp(maximum*.5+1.72,4.39,14.51):j.signal?2.51:0
   for(const e of j.in){

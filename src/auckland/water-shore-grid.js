@@ -130,6 +130,29 @@ function assemble(pixels,{bed,types,areas,exposed},grid){
   return true
 }
 
+// A second, coarser waterline extends along the beach into the
+// distance without asking for a second GPU sampler. Seed transitions
+// only when both sides are surveyed. Otherwise a tile edge could look
+// like a long artificial breaker in open water.
+function broadField(pixels,flags,{distance,strand}){
+  const step=shoreStep(true)*2
+  let found=false
+  distance.fill(far)
+  for(let j=1;j<n-1;j++)for(let i=j*n+1;i<(j+1)*n-1;i++){
+    if(flags[i]!==1)continue
+    if(flags[i-1]===2||flags[i+1]===2||flags[i-n]===2||flags[i+n]===2){
+      distance[i]=0
+      found=true
+    }
+  }
+  if(found){
+    extend(distance,strand,1,step)
+    extend(distance,strand,-1,step)
+  }
+  for(let i=0;i<count;i++)pixels[i*4+3]=Math.round(distance[i])
+  return found
+}
+
 export class ShoreGrid{
   constructor(){
     this.distance=new Float32Array(count)
@@ -138,7 +161,14 @@ export class ShoreGrid{
   }
   draw(request){
     const pixels=new Uint8Array(count*4)
-    return assemble(pixels,request,this)?pixels:null
+    const nearby=assemble(pixels,request,this)
+    if(!nearby){
+      if(!request.outer)return null
+      pixels.fill(255)
+      for(let i=0;i<count;i++)pixels[i*4]=clamp(Math.round(128+request.bed[i]*64),0,255)
+    }
+    if(request.outer&&broadField(pixels,request.outer,this))this.active=true
+    return nearby||this.active?pixels:null
   }
 }
 

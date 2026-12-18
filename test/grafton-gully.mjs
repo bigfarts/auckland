@@ -3,9 +3,13 @@ import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
 import {Stream} from '../src/auckland/stream.js'
 import {toVilla,home} from '../src/auckland/archive.js'
+import {gullySignalPhase} from '../src/auckland/junctions.js'
+import {streetNodes} from '../src/auckland/intersection.js'
+import {trafficLights} from '../src/auckland/traffic-lights.js'
+import {motorwayMeshes} from '../src/auckland/viaduct.js'
 import {gullyMesh} from '../src/auckland/terrain-gully-deck.js'
 import {gullyLevel,gullyXZ as pos,gullyUV,cycleFloor,gullyBand,rails,margins,
-  gullyBarrier,islandHeight} from '../src/auckland/terrain-gully.js'
+  gullyBarrier,islandHeight,islands,kerbRise,gullyMasts,gullyYield} from '../src/auckland/terrain-gully.js'
 
 const {world,area}=district()
 area(1723,-105,580)
@@ -92,11 +96,56 @@ for(const [id,first,last] of [[623918617,20,34],[623918631,21,35],[88776951,0,6]
   }
 }
 
+// The arm of a 10.8 m SH16 mast used to poke through the southbound
+// lanes. Check both ends of the height test and the actual mesh.
+{
+  const [x,z]=pos(115.26,-.25),deck=gullyLevel(115.26,-.25)
+  assert(world.bridges.obstructs(x,z,deck-10,deck+.3,.47))
+  assert(!world.bridges.obstructs(x,z,deck-4,deck-.4,.47))
+  assert(!world.bridges.obstructs(x,z,deck+.3,deck+6,.47))
+  const b=new District(world,1740,-120,60,0,1)
+  motorwayMeshes(b)
+  const p=b.batches.get('paint').p
+  for(let j=0;j<p.length;j+=3){
+    const [u,v]=gullyUV(p[j]+b.ox,p[j+2]+b.oz)
+    if(u>90&&u<132&&gullyBand(u,v))assert(p[j+1]<gullyLevel(u,v)-.18,'motorway fixture in Wellesley Street')
+  }
+}
+assert(gullyBarrier(...gullyYield)&&islandHeight(...gullyYield)>0)
 for(const line of rails)for(const [u,v] of line)assert(gullyBarrier(u,v))
 for(const strip of margins)for(const [u,l,r] of strip)assert.equal(islandHeight(u,(l+r)*.5),.128)
+// Ramp splitters can overlap another median along the road axis.
+// Verify the footprint and the walk height all the way to both tips.
+for(const strip of islands)for(let j=1;j<strip.length;j++){
+  const a=strip[j-1],b=strip[j]
+  for(let i=0;i<=10;i++){
+    const [u,l,r]=a.map((n,k)=>mix(n,b[k],i/10))
+    for(const f of [.01,.5,.99]){
+      const v=mix(l,r,f)
+      assert(gullyBand(u,v),'floating kerb at '+[u,v])
+      assert.equal(islandHeight(u,v),kerbRise(strip))
+    }
+  }
+}
+for(const [u,v] of gullyMasts){
+  const [x,z]=pos(u,v),h=gullyLevel(u,v)+islandHeight(u,v)
+  assert(gullyBand(u,v)&&gullyBarrier(u,v))
+  assert(view.blocked(...toVilla(x,z).slice(0,2),h-home.alt))
+}
 for(const level of [0,1,2]){
   const b=new District(world,1740,-180,60,level,2)
   gullyMesh(b)
+  assert.equal(b.labels.filter(([face])=>face.type==='give').length,1)
+  assert(b.batches.get('stripe').i.length>1000)
+  trafficLights(b)
+  const gates=[...streetNodes(b,86)].filter(j=>j.gate&&gullyBand(...gullyUV(j.x,j.z)))
+  assert.equal(gates.length,2)
+  assert(gates.every(j=>j.offset===gullySignalPhase()))
+  // Three lamps per head, no pedestrian signals on a motorway ramp.
+  const heads=gullyMasts.reduce((sum,r)=>sum+1+Number(r[4]!==0),0)
+  const lamps=b.batches.get('diode')
+  assert.equal(lamps.p.length,heads*3*4*3)
+  for(let i=1;i<lamps.c.length;i+=3)assert(lamps.c[i]>=0&&lamps.c[i]<=2)
   for(const batch of b.batches.values()){
     for(const array of [batch.p,batch.n,batch.u,batch.c])assert(array.every(Number.isFinite))
     triangles+=batch.i.length/3

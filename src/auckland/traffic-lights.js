@@ -4,7 +4,8 @@ import {stopDistance} from './traffic-controls.js'
 import {streetNodes} from './intersection.js'
 import {sealDistance} from './road-footprint.js'
 import {vehicleAccess} from './streetscape-access.js'
-import {roadLevel} from './junctions.js'
+import {roadLevel,gullySignalPhase} from './junctions.js'
+import {gullyApproach,gullyPoint,gullyMasts,islandHeight} from './terrain-gully.js'
 
 const coal=0x202221,rubber=0x121616
 const yellow=0xe9b21e,metal=0x898f8c,edge=0xdadacc,fastener=0x3d4748
@@ -52,7 +53,7 @@ function pedestrian(b,phase,side){
     b.pipe([-.136,-1.317,.03],[-.136,-1.317,.036],.034,0xb5b6aa,'metal',.031,12)
   })
 }
-function column(b,x,y,z,angle,phase,arm,side){
+function column(b,x,y,z,angle,phase,arm,side,walk=true){
   const high=arm!==0,top=high?7.022:4.12
   b.at(x,y,z,angle,()=>{
     const r=high?.133:.071
@@ -64,7 +65,7 @@ function column(b,x,y,z,angle,phase,arm,side){
       if(high){
         for(let i=0;i<5;i++)b.box(0,4.78+i*.27,.117,.11,.026,.146,fastener,'metal')
       }
-      pedestrian(b,phase,side)
+      if(walk)pedestrian(b,phase,side)
     }
     lantern(b,side*.309,3.275,phase)
     if(arm){
@@ -190,6 +191,16 @@ export function* signalColumns(b,pad=0){
   }
 }
 export function trafficLights(b){
-  for(const {x,z,angle,phase,arm,side} of signalColumns(b))
+  const span=b.region.bridges?.surveyed
+  for(const {x,z,angle,phase,arm,side,j,e} of signalColumns(b)){
+    if(span&&gullyApproach(j.x,j.z,e.id))continue
     column(b,x,b.ground(x,z)+.121,z,angle,phase,arm,side)
+  }
+  // The road surface and its raised islands supply the base of each
+  // mast. Walking controls belong on the separate cycleway below.
+  if(!span||!b.covers(1743,-127))return
+  for(const [u,v,angle,side,arm,ramp] of gullyMasts){
+    const [x,y,z]=gullyPoint(u,v,islandHeight(u,v))
+    column(b,x,y,z,.58276+angle,gullySignalPhase()+ramp*24,arm*side,side,false)
+  }
 }

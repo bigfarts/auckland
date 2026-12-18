@@ -82,13 +82,13 @@ export function joinDecks(bridges){
 const verge=w=>Math.max(0,Math.min(w*.69,w-1.27))
 const island=(w,high)=>Math.max(0,Math.min(high?.251:.823,w*.5-.146))
 const kerb=(w,high)=>(high?.76:.125)*Math.min(1,w/.66)
-export function spanAt(list,x,z,ground,prior,best,preferred){
+export function spanAt(list,x,z,ground,prior,best,preferred,ceiling=null){
   if(!list)return best
   for(const s of list){
     if(s.corner){
       if(preferred&&s.route.id!==preferred.id&&s.route.name!==preferred.name)continue
       const y=cornerHeight(s,x,z)
-      if(y==null||y<ground-.39||best&&best.height>y-.28)continue
+      if(y==null||(ceiling!=null?y-.052<ground||y-.052>ceiling:y<ground-.39)||best&&best.height>y-.28)continue
       if(prior!=null&&Math.abs(y-prior)>1.04&&Math.abs(ground-prior)<Math.abs(y-prior))continue
       best={height:y-.052,route:s.route,off:0,radius:3,dist:0,span:true}
       continue
@@ -105,7 +105,7 @@ export function spanAt(list,x,z,ground,prior,best,preferred){
     if(preferred&&route.id!==preferred.id&&!(route.name&&route.name===preferred.name))continue
     let level=kind===3?path?y:h:mix(h,y,across/w)
     if((kind===1||high)&&Math.abs(across-w*.5)<=island(w,high))level+=kerb(w,high)
-    if(level<ground-.39)continue
+    if(ceiling!=null?level-.052<ground||level-.052>ceiling:level<ground-.39)continue
     if(prior!=null){
       const delta=Math.abs(level-prior)
       if(delta>1.04&&Math.abs(ground-prior)<delta)continue

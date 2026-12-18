@@ -40,6 +40,34 @@ function loadBed(world,x,z,bed,types,areas,step){
   }
   return true
 }
+
+// The west coast is fully exposed, so the exposure byte can carry a
+// second distance field. Sample already-resident tiles in a wider
+// footprint. Missing survey remains unknown, including just after a
+// teleport while adjoining terrain pages are arriving.
+function broadWaterline(world,x,z){
+  const step=shoreStep(true)*2
+  const radius=(n-1)*step*.5
+  let mask=0
+  const flags=new Uint8Array(count)
+  for(const tile of world.near(x,z,radius)){
+    const {mesh}=tile,full=nativeGrid(mesh)
+    const left=Math.max(0,(tile.x-x+radius)/step),right=Math.min(n,(tile.x+1200-x+radius)/step)
+    const north=Math.max(0,(tile.z-z+radius)/step),south=Math.min(n,(tile.z+1200-z+radius)/step)
+    for(let j=north;j<south;j++){
+      const v=z-radius+step*j-tile.z,base=j*n,row=v*edge
+      for(let i=left;i<right;i++){
+        const u=x-radius+step*i-tile.x
+        const y=full?mesh[row+u]/64+datum:surfaceAt(tile,tile.x+u,tile.z+v)
+        const state=y>datumOffset?1:2
+        flags[base+i]=state
+        mask|=state
+      }
+    }
+  }
+  return mask===3?flags:null
+}
+
 export class ShoreMap{
   constructor(){
     const pixels=new Uint8Array(count*4)
@@ -67,7 +95,9 @@ export class ShoreMap{
     const bed=this.bed??new Float32Array(count)
     const types=this.types??new Uint8Array(count)
     const areas=[]
-    if(!loadBed(world,this.x-radius,this.z-radius,bed,types,areas,step)){
+    const nearby=loadBed(world,this.x-radius,this.z-radius,bed,types,areas,step)
+    const outer=exposed?broadWaterline(world,this.x,this.z):null
+    if(!nearby&&!outer){
       this.patch.z=0
       this.active=false
       this.bed=bed
@@ -75,7 +105,9 @@ export class ShoreMap{
       return
     }
     this.bed=this.types=null
-    this.worker.postMessage({x:this.x,z:this.z,bed,types,areas,exposed},[bed.buffer,types.buffer])
+    const buffers=[bed.buffer,types.buffer]
+    if(outer)buffers.push(outer.buffer)
+    this.worker.postMessage({x:this.x,z:this.z,bed,types,areas,exposed,outer},buffers)
   }
   complete({x,z,bed,types,pixels,exposed,active}){
     this.bed=bed

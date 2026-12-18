@@ -179,24 +179,63 @@ export const margins=[
    [110,-8.24,-7.04],[115,-9.86,-8.61],[120,-11.63,-10.34],[125,-13.55,-12.23],
    [130,-15.625,-14.26],[135,-17.83,-16.44],[140,-20.14,-18.76],[143.35,-21.90,-20.38]]
 ]
+// The two ramp islands are different. The north fork is a raised
+// reddish concrete refuge. The small triangular give-way island to
+// the south has a low mountable edge close to the wearing course.
+// Traces from the same 15 cm aerial and spot heights as the carriageways.
+export const northIsland=[
+  [32.93,-11.46,-11.34],[33.14,-11.92,-10.87],[33.47,-12.71,-10.63],
+  [33.9,-13.81,-10.57],[34.5,-15.34,-10.72],[35.4,-17.59,-11.25],
+  [36.74,-20.98,-12.38],[37.72,-23.45,-13.34],[38.8,-23.84,-14.56],
+  [39.7,-24.13,-15.96],[40.36,-24.37,-17.4],[41.85,-24.9,-21.69],
+  [42.97,-25.29,-25.13]
+]
+export const southIsland=[
+  [108.76,-15.84,-15.47],[109.16,-17.17,-15.47],[110.69,-22.4,-16.17],
+  [111.44,-24.87,-16.47],[111.89,-25.84,-16.68],[112.21,-25.63,-16.82],
+  [113.26,-24.36,-17.29],[114.25,-23.26,-17.71],[115.34,-22.37,-18.21],
+  [116.86,-21.53,-18.86],[118.65,-20.93,-19.68],[119.99,-20.61,-20.24],
+  [120.18,-20.46,-20.4]
+]
+export const islands=[...margins,northIsland,southIsland]
+export const kerbRise=strip=>strip===southIsland?.048:.128
 export function islandHeight(u,v){
-  for(const strip of margins){
+  for(const strip of islands){
     if(u<strip[0][0]||u>strip.at(-1)[0])continue
     for(let j=1;j<strip.length;j++){
       const a=strip[j-1],b=strip[j]
       if(u>b[0])continue
       const t=(u-a[0])/(b[0]-a[0])
-      return v>=mix(a[1],b[1],t)&&v<=mix(a[2],b[2],t)?.128:0
+      if(v>=mix(a[1],b[1],t)&&v<=mix(a[2],b[2],t))return kerbRise(strip)
+      break
     }
   }
   return 0
 }
 
-// Only barriers running along the outside of the span obstruct movement.
+// Pole bases on the upper deck. The three cantilevers align with the
+// measured clusters between 5.8 and 7.6 m above the road. Bearing is
+// relative to the deck, facing back towards each incoming vehicle.
+// [station, lateral, bearing, side, outreach, ramp phase]
+export const gullyMasts=[
+  [23.37,10.94,Math.PI+.036,1,3.23,0],
+  [23.08,.17,Math.PI+.036,-1,0,0],
+  [43.61,11.49,Math.PI+.029,1,0,0],
+  [53.41,-7.41,-.011,1,3.39,0],
+  [55.67,.83,-.011,-1,0,0],
+  [21.16,-12.4,-.054,1,3.22,0],
+  [34.72,-12.94,-1.209,-1,0,1],
+  [39.82,-17.08,-1.239,1,0,1]
+]
+
 // The five ramp sections are openings, including the narrow gore at
 // the south end. Distance to a swept edge works on both return curves.
 export const rails=[westLip.slice(2),mainLip,rampLip.slice(0,6),eastLip.slice(2,-4)]
+export const gullyYield=[111.84,-24.08]
 export function gullyBarrier(u,v){
+  if((u-gullyYield[0])**2+(v-gullyYield[1])**2<.327**2)return true
+  if(u>20&&u<57)for(const [a,b,,,arm] of gullyMasts)
+    if((u-a)**2+(v-b)**2<(arm?.417:.353)**2)return true
   for(const lip of rails)for(let i=1;i<lip.length;i++){
     const [a,l]=lip[i-1],[b,r]=lip[i]
     if(u<Math.min(a,b)-.59||u>Math.max(a,b)+.59)continue

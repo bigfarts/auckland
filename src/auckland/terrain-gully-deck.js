@@ -1,7 +1,8 @@
 // Grafton Gully. One continuous wearing course is shared by both
 // carriageways, the tee above the motorway and the taper to Grafton Road.
 import {gullyPoint as at,gullyXZ as plan,gullyLevel as y,bands,outline,rails,
-  margins,cycleFloor} from './terrain-gully.js'
+  islands,northIsland,southIsland,kerbRise,cycleFloor,gullyYield} from './terrain-gully.js'
+import {panel} from './streetscape-signs.js'
 import {gullyMarkings} from './terrain-gully-paint.js'
 import {stationStrip} from './night-lamps-strips.js'
 
@@ -98,15 +99,45 @@ function parapets(b){
 }
 
 function medians(b){
-  for(const strip of margins)for(let j=1;j<strip.length;j++){
-    const [u,l,r]=strip[j-1],[t,p,q]=strip[j]
-    const top=[at(u,l,.128),at(t,p,.128),at(t,q,.128),at(u,r,.128)]
-    b.face('path',0xb4aea0,...top,top.flatMap(([x,,z])=>[x/2.7,z/2.7]))
-    for(const [a,c] of [[l,p],[r,q]]){
-      line(b,at(u,a,.051),at(t,c,.051),.16,.132,0xd1cabc,'kerb')
-      if(b.level===0)line(b,at(u,a,.011),at(t,c,.011),.043,.198,0x64645a,'kerb')
+  for(const strip of islands){
+    const rise=kerbRise(strip)
+    const colour=strip===northIsland?0x9a7362:strip===southIsland?0x9c8b78:0xa8a092
+    for(let j=1;j<strip.length;j++){
+      const [u,l,r]=strip[j-1],[t,p,q]=strip[j]
+      // Subdivide along and across wider areas, following the tight
+      // change in crossfall between the two SH16 off ramps.
+      const n=Math.ceil(Math.max(t-u,Math.abs(l-p),Math.abs(r-q))/1.27)
+      const m=Math.ceil(Math.max(r-l,q-p)/1.58)
+      const point=(f,d,h)=>at(mix(u,t,f),mix(mix(l,p,f),mix(r,q,f),d),h)
+      for(let k=0;k<n;k++){
+        const a=k/n,c=(k+1)/n
+        for(let i=0;i<m;i++){
+          const left=i/m,right=(i+1)/m
+          const top=[point(a,left,rise),point(c,left,rise),point(c,right,rise),point(a,right,rise)]
+          b.face('path',colour,...top,top.flatMap(([x,,z])=>[x/2.7,z/2.7]))
+        }
+        for(const d of [0,1]){
+          const center=.5*rise-.011
+          line(b,point(a,d,center),point(c,d,center),rise+.026,strip===southIsland?.257:.143,
+            strip===southIsland?0xdcd9c8:0xc9c5b8,'kerb')
+          if(!b.level)line(b,point(a,d,.004),point(c,d,.004),.029,strip===southIsland?.292:.196,0x635f56,'kerb')
+        }
+      }
     }
+    for(const [u,l,r] of [strip[0],strip.at(-1)])
+      if(r-l>.08)line(b,at(u,l,rise*.5),at(u,r,rise*.5),rise,.143,edge,'kerb')
   }
+}
+
+// The painted give-way triangle points back towards the Grafton Road
+// approach. Keep its sign on the refuge, clear of the turning lane.
+function giveWay(b){
+  const [u,v]=gullyYield,[x,h,z]=at(u,v,kerbRise(southIsland))
+  b.at(x,h,z,.58276+.665,()=>{
+    b.pipe([0,-.095,0],[0,2.437,0],.045,0xcccac1,'metal',.043,b.level?6:10)
+    panel(b,{type:'give'},0,2.092,.074,1.04,.901)
+    if(!b.level)for(const a of [1.976,2.327])b.box(0,a,.044,a<2?.312:.79,.048,.027,0x878881,'metal')
+  })
 }
 
 function support(b,u,v,length=3.86){
@@ -227,6 +258,7 @@ export function gullyMesh(b){
   surface(b)
   parapets(b)
   medians(b)
+  giveWay(b)
   viaduct(b)
   cycleway(b)
   gullyMarkings(b)

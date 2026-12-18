@@ -110,20 +110,28 @@ export class Bridges{
     this.seats=seats(this.owners)
     this.decks=joinDecks(this)
   }
-  at(x,z,ground,prior=null,margin=.08,preferred=null){
+  // For a pole, the entire height interval matters. A nearest-floor
+  // query can prefer the supporting motorway, or miss a deck near the
+  // top of the pole because it is beyond a walker's step tolerance.
+  // Motorway decks have their own route-aware Freeways.obscures test.
+  obstructs(x,z,low,high,margin=.08){
+    return !!this.at(x,z,low,null,margin,null,high)
+  }
+  at(x,z,ground,prior=null,margin=.08,preferred=null,ceiling=null){
+    const interval=ceiling!=null
     const bridge=onHarbour(x,z)
-    if(bridge&&(prior===null||Math.abs(bridge.height-prior)<1.29||ground<-.1))return bridge
+    if(bridge&&(!interval||bridge.height>=ground&&bridge.height<=ceiling)&&(prior===null||Math.abs(bridge.height-prior)<1.29||ground<-.1))return bridge
     if(this.surveyed&&x>1622&&x<1666&&z> -301&&z< -249){
       const upper=symondsDeck(x,z,prior,preferred,margin)
-      if(upper)return upper
+      if(upper&&(!interval||upper.height>=ground&&upper.height<=ceiling))return upper
     }
     if(this.surveyed&&nearGully(x,z)){
       const upper=gullyDeck(x,z,prior,preferred,margin)
-      if(upper)return upper
+      if(upper&&(!interval||upper.height>=ground&&upper.height<=ceiling))return upper
     }
     const key=tile(x,z),options=this.cells.get(key),extra=this.decks.cells.get(key)
-    let best=preferred?null:this.motorways?.at(x,z,ground,prior,margin)??null
-    if(!options)return extra?spanAt(extra,x,z,ground,prior,best,preferred):best
+    let best=interval||preferred?null:this.motorways?.at(x,z,ground,prior,margin)??null
+    if(!options)return extra?spanAt(extra,x,z,ground,prior,best,preferred,ceiling):best
     let cost=best?(prior===null?0:Math.abs(best.height-prior))+.5*Math.abs(best.off)/best.radius:1e6
     for(const s of options){
       const {a,b,tx,tz,d,route}=s
@@ -131,13 +139,13 @@ export class Bridges{
       if(route.symonds||route.gully)continue
       if(route.wellesley){
         const deck=footbridgeAt(s,x,z,prior,margin)
-        if(deck&&(!best||!best.walk||prior==null&&deck.height>best.height||
+        if(deck&&(!interval||deck.height>=ground&&deck.height<=ceiling)&&(!best||!best.walk||prior==null&&deck.height>best.height||
             prior!=null&&Math.abs(deck.height+.052-prior)<Math.abs(best.height+.052-prior)))best=deck
         continue
       }
       if(a.flare){
         const deck=portersDeck(s,x,z,prior,margin)
-        if(deck)return deck
+        if(deck&&(!interval||deck.height>=ground&&deck.height<=ceiling))return deck
         continue
       }
       const u=x-a.x,v=z-a.z
@@ -150,13 +158,13 @@ export class Bridges{
       const radius=westTerrace?cycleRim:width
       if(Math.abs(off)>radius+margin)continue
       const height=mix(a.y,b.y,t)+(route.id===8371382&&Math.abs(off)>7.3?.162:0)
-      if(height<ground-.43&&!preferred)continue
+      if(interval?height<ground||height>ceiling:height<ground-.43&&!preferred)continue
       const score=(prior===null?0:Math.abs(height-prior))+.5*Math.abs(off)/radius+Math.abs(f-d*t)
       if(score>=cost)continue
       cost=score
       best={height,route,off,radius,dist:f}
     }
-    if(extra)best=spanAt(extra,x,z,ground,prior,best,preferred)
+    if(extra)best=spanAt(extra,x,z,ground,prior,best,preferred,ceiling)
     if(prior!==null&&best&&Math.abs(best.height-prior)>1.04&&Math.abs(ground-prior)<Math.abs(best.height-prior))return null
     return best
   }

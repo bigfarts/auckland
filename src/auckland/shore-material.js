@@ -100,7 +100,13 @@ bool shoreFinish(vec2 p,float label,float beach,vec3 tint,vec3 grass,out vec3 co
     float field=flecks(rot*.039)+.392*fold+.193*ripple;
     float wash=smoothstep(.32,1.122,field+.223*shelf-.141*grain);
     vec3 quartz=mix(vec3(.221,.177,.117),vec3(.421,.343,.239),wash);
-    vec3 magnetite=mix(vec3(.026,.024,.021),vec3(.109,.089,.064),wash);
+    // The iron-rich fraction collects along the last high-water
+    // contour. With each successive tide the streaks widen and the
+    // pale, windblown dry sand above them covers the finer grains.
+    float bands=iron>.001?flecks(vec2(1.562*y+.328*fold,p.y*.018)):.5;
+    float dry=smoothstep(.06,2.476,strand+.194*fold-.319*ripple);
+    float tail=smoothstep(.022,.751,dry+.153*bands);
+    vec3 magnetite=mix(vec3(.037,.031,.026),vec3(.087,.067,.044),.232*wash+.321*bands+.447*tail);
     vec3 mud=mix(vec3(.095,.078,.063),vec3(.154,.144,.121),wash);
     albedo=mix(quartz,magnetite,iron);
     albedo=mix(albedo,mud,silt);
@@ -108,12 +114,12 @@ bool shoreFinish(vec2 p,float label,float beach,vec3 tint,vec3 grass,out vec3 co
     albedo*=1.+.16*dune+.174*(grain-.757)+shadow;
     albedo*=mix(saltLight(fine.b),saltLight(rough.b),spill);
     float pool=intertidal*(1.-smoothstep(.241,.546,shelf));
-    float receding=1.-smoothstep(.062,.453,strand);
+    float receding=1.-smoothstep(.062,.453+.168*iron,strand);
     albedo*=1.-.648*wet-.062*pool-.167*receding;
     gloss=.895-.413*wet-.175*intertidal-.16*receding-.063*pool;
     float sheen=receding*smoothstep(.824,.973,n.y);
     float grazing=1.-clamp(abs(eye.y)/max(1.,dist),0.,1.);
-    albedo+=vec3(.041,.052,.075)*sheen*pow(grazing,3.58);
+    albedo+=vec3(.041,.052,.075)*sheen*pow(grazing,3.58-.463*iron);
     vec2 fineN=mat2(.807,.59,-.59,.807)*(fine.rg*2.-1.);
     micro.xz=mix(fineN,(rough.rg*2.-1.)*1.23,spill)*(.728-.235*wet-.095*pool-.33*receding);
   }
@@ -179,7 +185,8 @@ bool shoreFinish(vec2 p,float label,float beach,vec3 tint,vec3 grass,out vec3 co
       neck+=vec3(.041,.026,.008)*smoothstep(.537,.806,cut+.092*shelf)*(.317+.747*basin);
       neck*=vec3(1.,.957,.891);
     }
-    neck*=1.-fissure*.619;
+    neck*=1.-fissure*.522;
+    neck*=vec3(.821,.814,.828);
     pigment=mix(pigment,neck,volcanic);
     layer=mix(layer,.37*layer+.296*grit.b+.24*basin+.135*fold,volcanic);
     pigment*=mix(1.,.696,weights.y);

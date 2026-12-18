@@ -64,14 +64,14 @@ vec3 ripples(vec2 p,float lod,float fetch){
     vec2 slope=(weights.x+.143)*a.xy+(weights.y+.148)*(b.xy*oblique)+(weights.z+.157)*(c.xy*crosswind);
     float ridge=dot(vec3(a.a,b.a,c.a),weights);
     if(lod<2.4){
-      vec4 d=swell(gust*p*5.127,t*2.26+.312,lod+2.359);
-      slope+=.555*(d.xy*gust);
+      vec4 d=swell(gust*p*8.413,t*2.928+.312,lod+2.071);
+      slope+=1.119*(d.xy*gust);
       ridge+=.327*d.a;
     }
     if(lod<.84){
-      vec4 e=swell(p*19.738,t*4.38+.734,lod+4.31);
-      vec4 f=swell(breeze*p*48.142,t*6.712+.63,lod+5.59);
-      slope+=.329*e.xy+.319*(f.xy*breeze);
+      vec4 e=swell(p*19.738,t*4.384+.734,lod+3.287);
+      vec4 f=swell(breeze*p*36.642,t*6.192+.63,lod+4.326);
+      slope+=1.079*e.xy+.81*(f.xy*breeze);
     }
     return vec3(slope*fetch,ridge);
   }
