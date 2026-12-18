@@ -161,6 +161,45 @@ export function groupedLight(b,p,win){
   return true
 }
 
+// A continuous folded section carries the glass back from the outside
+// face to the same depth as a full-detail window. Taper the lining onto
+// the putty bevel. The inside and outside share all four corners, with
+// no hidden panel behind the glass or boxes buried in the wall.
+function sideLight(b,p,win,z,old){
+  const {x,y,w,h,l,r,a,c}=win
+  const inner=p.frame,outer=old?p.trim:p.frame
+  const breadth=old?.107:p.brick?.032:.069
+  const face=old?.059:p.brick?.009:.036
+  const fall=old?.09:.052
+  const nose=old?.16:p.brick?.108:.121
+  const sill=old?.079:.065
+  const L=x-w*.5,R=x+w*.5,A=y-h*.5,C=y+h*.5
+  const left=l-breadth,right=r+breadth
+  const bottom=[l,a,face],top=[l,c,face],foot=[r,a,face],head=[r,c,face]
+  const low=[L,A,z],high=[L,C,z],base=[R,A,z],peak=[R,C,z]
+  // Splayed returns and a darker underside beneath the head flashing.
+  b.face('paint',inner,bottom,low,high,top,null,[.851,.425,.269,.748])
+  b.face('paint',inner,base,foot,head,peak,null,[.425,.851,.748,.269])
+  b.face('paint',inner,high,peak,head,top,null,[.292,.292,.612,.612])
+  b.face('paint',inner,bottom,foot,base,low,null,[.936,.936,.586,.586])
+  const l0=[left,a,.002],l1=[left,c+fall,.002]
+  const r0=[right,a,.002],r1=[right,c+fall,.002]
+  b.face('paint',outer,l0,bottom,top,l1,null,[.62,.91,.976,.693])
+  b.face('paint',outer,foot,r0,r1,head,null,[.91,.62,.693,.976])
+  b.face('paint',outer,top,head,r1,l1,null,[.689,.689,.984,.984])
+  // A sloping sill with a proper drip edge and a projecting shadow.
+  const tone=p.brick?shade(p.body,.81):outer
+  const P=[left,a-sill,nose],Q=[right,a-sill,nose]
+  const S=[left,a-.012,nose],T=[right,a-.012,nose]
+  b.face('paint',tone,bottom,S,T,foot,null,[.779,.981,.981,.779])
+  b.face('paint',tone,P,Q,T,S,null,[.68,.68,.968,.968])
+  b.face('paint',tone,l0,r0,Q,P,null,[.348,.348,.692,.692])
+  b.face('paint',tone,l0,P,S,bottom)
+  b.face('paint',tone,foot,T,Q,r0)
+  recess(b,p.receiver,x,a-.06,right-left,.046,nose+.088,.562)
+  framedLight(b,p,win,z)
+}
+
 function framedLight(b,p,win,z){
   const {x,y,w,h,seed,sliding,l,r,a,c}=win
   const tint=shade(pick(glass),.914+seed*.222)
@@ -168,13 +207,15 @@ function framedLight(b,p,win,z){
   const ranch=p.eraStyle==='ranch'
   const wood=colonial||postwar||p.eraStyle==='country'||p.bungalow||!ranch&&!p.modern&&p.salt%3===0
   const frame=p.bungalow&&p.salt%3===0?white:p.frame
-  const parts=partition(p,win)
-  const meeting=win.transom??((sliding||h<.721||p.modern&&p.salt%3!==0)?null:
+  const compact=win.compact
+  const sash=compact&&(p.cottage||p.period==='villa')
+  const parts=sash?[0,1]:partition(p,win)
+  const meeting=win.transom??((sliding||h<.721||p.modern&&p.salt%3!==0)?null:sash?.5:
     p.bungalow?.721:colonial?.5:postwar?.678:wood?.698:.751)
   const bar=wood?.062:.046
   const s=bar*.5
   const X=t=>x+w*(t-.5),Y=t=>y+h*(t-.5)
-  const tilt=!colonial&&meeting&&h>1.206&&seed>.696&&(!win.transom||h*(1-meeting)<.617)
+  const tilt=!compact&&!colonial&&meeting&&h>1.206&&seed>.696&&(!win.transom||h*(1-meeting)<.617)
   const j=seed>.872?parts.length-2:0
   const divided=p.bungalow&&seed>.27||postwar&&p.salt%5===1&&seed>.482
   const rail=meeting!=null?Y(meeting):0
@@ -182,10 +223,15 @@ function framedLight(b,p,win,z){
   // Narrow putty bead or dry glazing gasket behind the moving section.
   for(const t of parts){
     const u=X(t)
-    front(b,u-s-.008,u+s+.008,a,c,z+.009,wood?putty:seal)
-    bead(b,u-s,u+s,a,c,z+.011,z+.038,frame)
+    if(compact){
+      if(t>0&&t<1)front(b,u-s,u+s,a,c,z+.029,frame)
+    }
+    else{
+      front(b,u-s-.008,u+s+.008,a,c,z+.009,wood?putty:seal)
+      bead(b,u-s,u+s,a,c,z+.011,z+.038,frame)
+    }
   }
-  for(const t of [0,1]){
+  if(!compact)for(const t of [0,1]){
     const v=Y(t)
     bead(b,l,r,v-s,v+s,z+.009,z+.051,frame)
   }
@@ -196,7 +242,8 @@ function framedLight(b,p,win,z){
     const spans=picture?[[l,X(parts[1])],[X(parts[2]),r]]:[[l,r]]
     for(const [left,right] of spans){
       front(b,left,right,rail-s-.008,rail+s+.008,z+.013,wood?putty:seal)
-      bead(b,left,right,rail-s,rail+s,z+.012,z+.057,frame)
+      if(compact)front(b,left,right,rail-s,rail+s,z+.044,frame)
+      else bead(b,left,right,rail-s,rail+s,z+.012,z+.057,frame)
     }
     if(colonial&&h>.831){
       const m=.013
@@ -230,7 +277,7 @@ function framedLight(b,p,win,z){
     const u=X(parts[1])
     bead(b,u+.022,u+.079,y-.31,y+.193,z+.038,z+.09,0x676b69)
     bead(b,l,r,a,a+.034,.018,.118,frame)
-  }else if(h>.991&&seed>.348){
+  }else if(!compact&&h>.991&&seed>.348){
     const u=X(parts[seed>.711?0:parts.length-1])
     const latch=frame===white?0xa49a7c:0x434749
     bead(b,u-.033,u+.033,y-.12,y+.036,z+.041,z+.067,latch)
@@ -243,6 +290,7 @@ export function recessedWindow(b,p,win){
   const old=classic||p.bungalow
   const tint=old?p.trim:p.brick?p.body:p.frame
   const z=classic?-.167:p.brick?-.149:p.modern?-.118:-.083
+  if(win.compact)return sideLight(b,p,win,z,old)
   const face=old?.073:p.brick?.004:.028
   lining(b,l,r,a,c,z-.049,face,tint,p.brick?'homeBrick':'paint',p.trim,p)
   surrounds(b,p,win,old)

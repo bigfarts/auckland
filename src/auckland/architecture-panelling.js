@@ -36,18 +36,34 @@ function sections(l,r,a,c,cuts,visit){
 function rusticated(p){
   return p.period==='villa'?p.salt%5!==1:p.bungalow&&p.salt%4===2
 }
-function boardCount(p,height){
+function boardCover(p){
   const variant=(p.salt>>>4)%8
   let cover
   if(rusticated(p))cover=variant<2?.171:variant===5?.219:.185
   else if(p.old||p.cottage)cover=variant===4?.203:variant===1?.181:.1524
   else cover=p.modern&&variant<3?.111:variant===7?.136:variant===0?.184:.16
-  return Math.max(1,Math.round(height/cover))
+  return cover
+}
+export function boardCount(p,height){
+  return Math.max(1,Math.round(height/boardCover(p)))
 }
 
 // The existing diffuse and normal maps cover 21 boards. Use the same
 // courses on adjacent sides of a cut and on the reduced-detail wall.
 export function sidingSpan(p,height){return boardCount(p,height)/21}
+
+// The reduced surface shares the 21-board scan with the physical nosings.
+// Negative integral repeats leave the wrapped texels in place and keep
+// long, positively tiled walls from receiving a second lap by mistake.
+export function sidingOrigin(p){
+  return (rusticated(p)?-64:-96)+(p.salt&7)
+}
+
+// Gables terminate part way through a course, so retain the actual
+// cover of the boards instead of stretching the last one to the ridge.
+export function gableCourse(p){
+  return {first:sidingOrigin(p),span:21*boardCover(p)}
+}
 
 export function weatherSkin(b,p,l,r,bottom,high,colour,cuts,relief){
   const height=high-bottom
@@ -107,6 +123,7 @@ export function cutWall(b,e,p,l,r,bottom,high,street,accent,cuts){
   // window aperture cannot reset the texture phase on the far jamb.
   const tile=id==='archBrick'||id==='batten'||id==='siding'?1:2.1
   const spans=id==='siding'?sidingSpan(p,h)/h:0
+  const first=id==='siding'?sidingOrigin(p):0
   const origin=e.x*e.nz-e.z*e.nx
   const offset=origin-12*Math.floor(origin/12)
   const row=[bottom,high]
@@ -115,13 +132,32 @@ export function cutWall(b,e,p,l,r,bottom,high,street,accent,cuts){
     sections(l,r,row[j-1],row[j],cuts,(x,u,a,c)=>{
       const s=(x-l+offset)/tile,d=(u-l+offset)/tile
       const A=(a-bottom)/tile,C=(c-bottom)/tile
-      const uv=id==='siding'?[A*spans,s/2.4,A*spans,d/2.4,C*spans,d/2.4,C*spans,s/2.4]:[s,A,d,A,d,C,s,C]
+      const uv=id==='siding'?[first+A*spans,s/2.4,first+A*spans,d/2.4,first+C*spans,d/2.4,first+C*spans,s/2.4]:[s,A,d,A,d,C,s,C]
       const low=relief(a),top=relief(c)
       const brick=id==='archBrick'
       b.face(brick?'homeBrick':id,col,[x,a,0],[u,a,0],[u,c,0],[x,c,0],
         brick?veneerUV(p,x,u,a,c):uv,[low,low,top,top])
     })
   }
+}
+
+// The frieze immediately under the eave is one continuous moulding.
+// Follow its bevels through both returns without overlapping solid boxes.
+export function frieze(b,l,r,high,body,trim){
+  const edge=x=>[
+    [x,high-.242,0],[x,high-.242,.079],[x,high-.206,.131],
+    [x,high-.135,.131],[x,high-.086,.079],[x,high-.086,0]
+  ]
+  const a=edge(l),c=edge(r)
+  const shadeM=shade(body,.764)
+  for(let i=0;i<5;i++){
+    b.face('paint',i===2?trim:shadeM,a[i],c[i],c[i+1],a[i+1],
+      null,i===2?[.807,.807,.984,.984]:null)
+  }
+  b.face('paint',shadeM,a[0],a[1],a[4],a[5])
+  b.face('paint',trim,a[1],a[2],a[3],a[4])
+  b.face('paint',shadeM,c[5],c[4],c[1],c[0])
+  b.face('paint',trim,c[4],c[3],c[2],c[1])
 }
 
 // A second cladding material follows the structural bay, crossing a

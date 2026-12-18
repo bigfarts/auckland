@@ -29,7 +29,13 @@ const decode=`
   vec2 tag=floor(uv/vec2(512.,128.));
   elevation=vec4(uv-tag*vec2(512.,128.),tag);
   shopEntry=vec2(0.,-1.);
-  if(tag.x>=32.){
+  if(tag.x>=11.&&tag.x<16.){
+    // Top corners carry the course count and height fraction. The
+    // shopfront varying is otherwise unused on residential walls.
+    float count=floor(tag.y/1024.);
+    elevation.w-=1024.*count;
+    shopEntry=vec2(count,1.)*step(.001,elevation.y);
+  }else if(tag.x>=32.){
     float bay=floor(elevation.x/64.);
     float recess=floor(elevation.y*.5);
     // A showcase has a real front plate. A negative inset marks the
@@ -176,7 +182,7 @@ const exterior=`
       tone*=clamp(.537+mix(vec3(silica),fired,.58)*.475,.53,1.94);
     }else tone*=brick*1.82;
   }
-  if(metal||timber){
+  if(metal||timber&&shopEntry.x<=0.){
     float joint=metal?metres.x*5.9:metres.y*6.21;
     float width=max(.001,fwidth(joint));
     float lip=1.-band(abs(fract(joint)-.17)-.061,width*.49);
@@ -204,7 +210,23 @@ const exterior=`
     float trims=reveal(opening+vec2(.052,.049),aa)-jamb;
     tone=mix(tone,stone*(1.-.69*score),max(lintel,trims));
     tone*=1.-.147*ridge-.18*drip;
-  }else if(!house&&!metal){
+  }else if(house&&!solid){
+    float top=shopEntry.y;
+    float rows=max(1.,pane.y/max(.0001,top));
+    float shadow=smoothstep(.013,.231,(1.-top)*rows);
+    // A contact under the actual sill and a wider falloff at the eave.
+    float edge=max(-opening.x-bar.x,-opening.y-bar.y);
+    float penumbra=smoothstep(-.008,.057+aa.y,edge);
+    tone*=(.648+.352*shadow)*mix(axis.y<-.184?.596:.752,1.,penumbra);
+    if(shopEntry.x>0.){
+      float pitch=shopEntry.x;
+      float width=clamp(.54*fwidth(pitch),.001,.484);
+      float lip=abs(fract(pitch+.521)-.5);
+      float gap=band(.044-lip,width)-band(-.044-lip,width);
+      float grainM=(1.-.157*fract(pitch))*(1.-.635*gap);
+      tone*=mix(.87,grainM,1.-smoothstep(.136,.415,width));
+    }
+  }else if(!metal){
     tone*=1.-.371*score-.142*ridge-.196*drip;
     if(form==3.)tone*=1.-.34*arris;
     if(form==2.||deck)tone*=.53+.47*smoothstep(.0,.215,abs(axis.y)-halfPane.y+.032);
@@ -440,7 +462,40 @@ const interior=`
   #include <opaque_fragment>
 `
 
+// Side walls and reduced frontages share one cladding batch with the
+// physical weatherboards. Filter the recessed cove or the shadow of the
+// projecting lower edge at the same pitch as the geometric version. Use
+// the existing map coordinates and keep the scanned wood grain normals.
+function sidingRelief(timber){
+  const compile=timber.onBeforeCompile
+  timber.onBeforeCompile=(shader,renderer)=>{
+    compile.call(timber,shader,renderer)
+    shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`
+      #include <normal_fragment_maps>
+      float course=21.*(128.+vMapUv.x);
+      float sampleWidth=fwidth(course);
+      if(vMapUv.x< -32.){
+        bool cove=vMapUv.x> -65.;
+        float aa=clamp(.54*sampleWidth,.002,.489);
+        float detail=1.-smoothstep(.243,.762,sampleWidth);
+        float lip=cove?.059:.043;
+        float joint=abs(fract(course+lip+.478)-.5);
+        float recess=smoothstep(-aa,aa,lip-joint)-smoothstep(-aa,aa,-lip-joint);
+        float lift=fract(course);
+        float board=fract(floor(course)*.381966);
+        float roll=.968+.065*board;
+        float slope=cove?.035:.169;
+        float pigment=roll*(1.-slope*lift)*(1.-recess*(cove?.681:.614));
+        diffuseColor.rgb*=mix(cove?.904:.867,pigment,detail);
+        vec3 vertical=mat3(viewMatrix)[1];
+        normal=normalize(normal+vertical*detail*(cove?.326*recess:.098-.321*recess));
+      }
+    `)
+  }
+}
+
 export function architectureMaterials(mat,quality=0,home=null){
+  sidingRelief(mat.siding)
   finishes(mat)
   roofMaterials(mat)
   const shopStock={value:inventories(quality,home)}

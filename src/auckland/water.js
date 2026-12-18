@@ -137,7 +137,7 @@ float wetShadow(vec3 world,vec3 n,vec3 v,float pixel){
   float sum=0.;
   for(int i=0;i<7;i++){
     float u=(float(i)+phase)*.14285714;
-    float dep=-2.216*log(1.-min(.992,u));
+    float dep=-3.194*log(1.-min(.992,u));
     vec2 jitter=pitch*seed*(.711+dep*.584);
     sum+=texture(spanDepth,q+dep*offset+vec3(jitter,0.));
     seed=mat2(-.73737,.67549,-.67549,-.73737)*seed;
@@ -208,9 +208,11 @@ void main(){
     fetch=(.309+.741*damp+.271*filament)*(.86+.588*wind+.193*gustLine);
     wind=mix(wind,drift,.51);
   }
-  vec3 w=ripples(flow,min(2.38,lod-.29),fetch);
+  // Above the old cap every distant pixel still fetched the
+  // short ripples. Carry the footprint through that final fade.
+  vec3 w=ripples(flow,min(weatherMode>.5?3.59:2.38,lod-.29),fetch);
   float breezeStrength=length(windVector);
-  float force=weatherMode>.5?clamp(.359+.313*smoothstep(.4,3.26,breezeStrength)+breezeStrength*.101+.278*rainLevel,.317,1.738):1.;
+  float force=weatherMode>.5?clamp(.441+.231*smoothstep(.4,3.26,breezeStrength)+breezeStrength*.101+.278*rainLevel,.317,1.738):1.;
   float lowView=1.-smoothstep(.109,.512,abs(v.y));
   float textureDetail=lowView*(1.-smoothstep(.841,3.126,footprint));
   vec2 n=w.xy*force*(1.+.308*lowView);
@@ -260,7 +262,7 @@ void main(){
     // reflected point light mainly down the wave face. Preserve that
     // stretch while narrowing the footprint across the wave.
     float narrow=nightLevel*(1.-.71*nv);
-    uv+=shift*(mix(.517,.195,blurred)+vec2(0.,.273*blurred*narrow));
+    uv+=shift*(mix(.517,.291,blurred)+vec2(0.,.273*blurred*narrow));
     float feather=smoothstep(.012,.084,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)));
     // A distant skyline occupies a narrow part of the reflected
     // hemisphere. Integrate the unresolved curvature of capillary waves
@@ -318,14 +320,14 @@ void main(){
   float exposed=highSun*(1.-.361*lowView);
   vec3 body=mix(vec3(.0096,.052,.078),vec3(.0163,.067,.061),sediment);
   body*=.758+.232*wind+.141*slick;
-  body*=1.+vec3(-.491,.167,-.155)*exposed;
+  body*=1.+vec3(-.311,.152,-.162)*exposed;
 #ifdef SHALLOWS
   if(bed.a>.01&&bed.g<132.)body=bottomLight(bed,depth,nv,body,n,gustLine);
 #endif
   // The upper column still sees the unscreened part of the sky
   // when a bridge cuts the direct beam. Keep the blue-green volume
   // response in the penumbra and the narrow contact at each pier.
-  vec3 ambient=vec3(.142,.166,.204)+vec3(.119,.161,.076)*(1.-beam);
+  vec3 ambient=vec3(.142,.166,.204)+vec3(.167,.287,.188)*(1.-beam);
   body*=ambient*diffuseFlux+vec3(.958,.947,.944)*beamFlux*max(dot(sun,normal),.0)*beam;
   if(variableSky)body*=sceneGrade*mix(vec3(1.),vec3(.382,.474,.578),nightLevel);
   float scatter=mix(.036,.492,blurred)*(.81+.32*wind);
@@ -363,12 +365,12 @@ void main(){
     beam=mix(.897,beam,strength);
   }
   vec3 lit=mix(reflectedSky,diffuseSky,scatter*(1.-.91*structure));
-  lit*=vec3(.837+.163*beam,.906+.094*beam,.831+.169*beam);
+  lit*=vec3(.876+.124*beam,.959+.041*beam,.887+.113*beam);
   float reflectance=clamp(fresnel*(.834-.073*blurred)+.022,.012,.789);
   if(variableSky)reflectance=mix(reflectance,clamp(fresnel*.919+.034,.018,.916),1.-nightLevel);
-  lit*=1.+vec3(-.556,.164,-.046)*exposed*(1.-.741*structure)*smoothstep(.035,.211,nv);
+  lit*=1.+vec3(-.372,.098,-.082)*exposed*(1.-.741*structure)*smoothstep(.035,.211,nv);
   vec3 result=mix(body,lit,reflectance)*current.y;
-  result*=1.-.3*structure*(1.-.51*wind);
+  result*=1.-.196*structure*(1.-.396*wind);
   float textureContrast=textureDetail*mix(1.,.53,nightLevel);
   float acrossSwell=smoothstep(.063,.226,v.y)*(1.-smoothstep(.411,.697,v.y));
   textureContrast+=exposed*(.547+.392*acrossSwell)*(1.-.619*textureDetail)*(1.-.723*distant);
@@ -383,7 +385,11 @@ void main(){
   float flare=(.407*foam+.024*windrow+.356*sparkle)*(.31+.69*wind);
   // Individual capillary ridges become sub-pixel glints at distance.
   // Nearby, the phase-resolved spectrum carries the actual whitecaps.
-  float spray=exposed*smoothstep(23.,87.,dist)*(1.-.719*distant);
+  // Retain small highlights under calm conditions. Breaking waves
+  // need a developed fetch. Keep the separate solar glint below.
+  float breaking=variableSky?smoothstep(1.54,5.71,breezeStrength):1.;
+  flare*=mix(mix(.51,.16,blurred),1.,breaking);
+  float spray=exposed*breaking*smoothstep(23.,87.,dist)*(1.-.719*distant);
   flare+=spray*smoothstep(.401,.764,w.z+.463*capillary+.118)*(.084+.146*windrow);
   vec3 spindrift=variableSky?sceneGrade*(.289*diffuseFlux+.711*beamFlux):vec3(1.);
   result+=spindrift*vec3(.429,.601,.667)*flare*(.147+.853*beam)*(1.-.57*distant);

@@ -267,7 +267,7 @@ export function roof(b,outline,voids,lines,wall,peak,style,colour,detail,skin='r
   }
   return height
 }
-export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth=null,home=null,header=null){
+export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth=null,home=null,header=null,course=null){
   const {x,z,u,v,w,nx,nz}=e
   let split=e.pitchBreaks??(h.bends?h.bends(e):breaks(e,h.planes))
   const over=depth??(flat?.063:.264)
@@ -308,7 +308,8 @@ export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth
       const physical=home&&lining==='siding'&&!b.level&&gableLaps(b,e,l,r,a.y,d.y,y,home,col)
       if(!physical){
         const scale=lining==='batten'||lining==='archBrick'?1:.5
-        const uv=lining==='siding'?[0,l/2.4,0,r/2.4,(d.y-y)/3.4,r/2.4,(a.y-y)/3.4,l/2.4]:
+        const first=course?.first??0,span=course?.span??3.4
+        const uv=lining==='siding'?[first,l/2.4,first,r/2.4,first+(d.y-y)/span,r/2.4,first+(a.y-y)/span,l/2.4]:
           [l*scale,0,r*scale,0,r*scale,(d.y-y)*scale,l*scale,(a.y-y)*scale]
         b.face(enable&&b.level<2?lining:'far',col,[a.x,y-.013,a.z],[d.x,y-.013,d.z],[d.x,d.y,d.z],[a.x,a.y,a.z],uv,[.972,.972,.748,.748])
       }

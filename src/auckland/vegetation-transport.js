@@ -92,22 +92,27 @@ const scatterCode=`
   float leafThickness(vec3 p,vec3 cell){
     // Each cell covers twelve metres of the canonical tree frame.
     vec3 uv=cell+clamp(p,vec3(.0181),vec3(.9819));
-    return texture(densityField,uv*vec3(.25,.25,1./3.)).r;
+    return textureLod(densityField,uv*vec3(.25,.25,1./3.),0.).r;
   }
-  float opticalPath(){
+  vec2 opticalPath(){
     float id=floor(tissueRay.w+.5);
     vec3 cell=vec3(mod(id,4.),mod(floor(id*.25),4.),floor(id*.0625));
     vec3 d=tissueRay.xyz;
-    float amount=.0;
-    float distance=.162;
-    // Resolve the gaps between neighbouring sprays first. More remote
-    // shoots are represented by a longer step through the same field.
-    for(int k=0;k<7;k++){
-      float stepLength=.357+.202*float(k);
-      amount+=stepLength*leafThickness(tissueBase+(distance+.463*stepLength)*d,cell);
-      distance+=stepLength;
+    // Step length is .357 + .202*k metres, sampled 46.3% into each
+    // interval. The first two steps measure shelter in the same spray.
+    vec3 p=tissueBase;
+    float nearby=.357*leafThickness(p+.327291*d,cell)
+                +.559*leafThickness(p+.777817*d,cell);
+    float amount=nearby+.761*leafThickness(p+1.430343*d,cell)
+                       +.963*leafThickness(p+2.284869*d,cell);
+    // Empty border voxels surround the 28 cubed field. A ray leaving
+    // through the top cannot meet any of the remaining three samples.
+    if(d.y<0.||p.y+3.341395*d.y<.982143){
+      amount+=1.165*leafThickness(p+3.341395*d,cell)
+             +1.367*leafThickness(p+4.599921*d,cell)
+             +1.569*leafThickness(p+6.060447*d,cell);
     }
-    return 12.*amount;
+    return 12.*vec2(amount,nearby);
   }
 `
 
@@ -121,7 +126,13 @@ export function leafTransport(s,mat){
 export const tissueFrame=shoot=>`
   vec3 localPoint=${shoot?'(instanceMatrix*vec4(transformed,1.)).xyz':'transformed'};
   tissueBase=(localPoint+vec3(6.,1.,6.))*(1./12.);
-  vec3 strand=inverse(mat3(treeFrame))*sunBearing;
+  // The inverse transform is normalised immediately. Its cofactor
+  // direction retains the true solar bearing even on a leaning tree,
+  // without forming the full inverse for each vertex of every shoot.
+  vec3 crownX=treeFrame[0].xyz,crownY=treeFrame[1].xyz,crownZ=treeFrame[2].xyz;
+  vec3 sideRay=cross(sunBearing,crownY),upRay=cross(crownZ,crownX);
+  vec3 strand=vec3(dot(sideRay,crownZ),dot(sunBearing,upRay),-dot(sideRay,crownX));
+  if(dot(upRay,crownY)<0.)strand=-strand;
   tissueRay=vec4(normalize(strand)*(1./12.),standLayer);
   if(uv.x>=0.){
     // Resolve the same root for the crown and its separate tip meshes.
@@ -129,8 +140,12 @@ export const tissueFrame=shoot=>`
     vec2 seed=fract(treeFrame[3].xz*vec2(.713,.427));
     float family=fract(dot(seed,vec2(5.067,7.341)))-.5;
     float lift=clamp(localPoint.y*.141-.877,-.591,.543);
-    float shade=.943+.157*seed.x+.119*lift;
-    vColor.rgb*=vec3(.989+.253*family+.127*lift,1.,1.-.211*family-.097*lift)*shade;
+    // A flush belongs to a limb. Work in the stem frame so that the
+    // same range of greens follows both folded sprays and resolved tips.
+    float side=dot(localPoint.xz,seed.yx-.5);
+    float age=family+.232*side;
+    float shade=.925+.16*seed.x+.071*lift+.101*side;
+    vColor.rgb*=vec3(.978+.233*age+.124*lift,1.,1.053-.246*age-.118*lift)*shade;
   }
 `
 
@@ -141,10 +156,11 @@ export const tissueLight=planeLeaf=>`
     float distanceM=length(vViewPosition);
     float fine=1.-smoothstep(74.,158.,distanceM);
     float roof=.738;
-    float thick=1.;
+    float thick=1.,nearby=.0;
     if(fine>.001&&sunWindow>.001){
-      float path=opticalPath();
-      thick=mix(1.,path,fine);
+      vec2 path=opticalPath();
+      thick=mix(1.,path.x,fine);
+      nearby=path.y;
       #ifdef CROWN_SCATTER
         // The stem's tallest neighbouring obstruction can shade the
         // entire tree. Query beyond the leaves in the existing shadow map.
@@ -164,16 +180,21 @@ export const tissueLight=planeLeaf=>`
     // cascaded direct light. Separate it from light filtered by tissue.
     float openBeam=exp(-thick);
     float age=smoothstep(4.61,10.62,leafLayer.w);
-    float filtered=(exp(-.423*thick)-openBeam)*(.141+.859*roof);
-    float forward=max(0.,-dot(normalize(vViewPosition),mat3(viewMatrix)*sunBearing));
+    float through=exp(-.423*thick);
+    float filtered=(through-openBeam)*(.141+.859*roof);
+    float forward=max(0.,-dot(geometryViewDir,mat3(viewMatrix)*sunBearing));
     filtered*=.606+.863*forward*forward;
     vec3 spectrum=${planeLeaf?'vec3(1.037,1.067,.483)':'vec3(.775,.923,.539)'};
     vec3 sunThrough=diffuseColor.rgb*spectrum*filtered*transmittedSun*mix(.572,1.,age);
-    // Directional shadows already attenuate the sun and its highlights.
-    // Only attenuate the hemispherical component inside the crown. This
-    // keeps sun flecks on inner branches and avoids tinting the sky twice.
-    float enclosure=(1.-exp(-.358*thick))*fine*sunWindow;
-    outgoingLight-=reflectedLight.indirectDiffuse*vec3(.518,.456,.261)*enclosure;
-    outgoingLight+=sunThrough*sunWindow;
+    // Each shadow-map texel averages several twigs and gaps. Suppress
+    // the residual beam in a tightly packed spray, retaining light on
+    // outermost leaves and the long forward lobe at a grazing sun angle.
+    float highSun=smoothstep(.142,.595,sunBearing.y)*sunWindow*fine;
+    float cluster=smoothstep(.153,.754,nearby);
+    float shelter=highSun*(.305-.422*openBeam+.376*cluster);
+    float enclosure=(1.-through)*fine*sunWindow;
+    outgoingLight-=reflectedLight.indirectDiffuse*vec3(.479,.422,.241)*enclosure;
+    outgoingLight-=reflectedLight.directDiffuse*shelter;
+    outgoingLight+=sunThrough*(sunWindow-.717*shelter);
   }
 `

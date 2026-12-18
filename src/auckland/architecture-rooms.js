@@ -225,6 +225,18 @@ export const roomInterior=`
     if(obscureM)roomLight=mix(roomLight,vec3(.374,.343,.301),.886)*patterned;
     outgoingLight+=source*(roomLight+(obscureM?0.:bulb))*(1.-.783*coat);
   }
-  outgoingLight*=.501+.499*smoothstep(-.016,.033,channel);
+  if(measured&&!openSash&&!doorM){
+    // Frame and glass are different surfaces. Measure the shadow of the
+    // glazing bead in metres so that a wide picture window retains the
+    // same rim as a narrow sash. Integrate the seal in the last pixels.
+    vec2 edgeM=max(vec2(0.),(.5-abs(st))*opening);
+    float rebate=min(edgeM.x,edgeM.y);
+    float filterM=max(.001,pix*.52);
+    float sealM=smoothstep(.006-filterM,.012+filterM,rebate);
+    float occluded=smoothstep(.003,.091+filterM,rebate);
+    float hoodM=smoothstep(.0,.168+filterM,edgeM.y);
+    float headM=st.y>0.?.767+.233*hoodM:1.;
+    outgoingLight*=(.336+.664*sealM)*(.689+.311*occluded)*headM;
+  }else outgoingLight*=.501+.499*smoothstep(-.016,.033,channel);
   #include <opaque_fragment>
 `

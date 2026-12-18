@@ -7,11 +7,11 @@ import {frontage,housePeriod} from './architecture-front.js'
 import {characterDetails} from './architecture-character.js'
 import {stepPlan} from './architecture-steps.js'
 import {terrainBand,foundation} from './architecture-foundation.js'
-import {elevation} from './architecture-elevation.js'
+import {bays,elevation} from './architecture-elevation.js'
 import {upperFloors} from './architecture-towerlines.js'
 import {windowFrame,entrance,roller,projectingBay,doorOpening,garageOpening} from './architecture-joinery.js'
 import {windowRuns} from './architecture-openings.js'
-import {cutWall,sidingSpan} from './architecture-panelling.js'
+import {bead,boardCount,cutWall,frieze,gableCourse,sidingSpan,sidingOrigin} from './architecture-panelling.js'
 import {veneerUV} from './architecture-veneer.js'
 import {composition} from './architecture-arrangement.js'
 import {joineryPalette,periodWindows} from './architecture-suburbs.js'
@@ -184,16 +184,17 @@ function wall(b,e,p,l,r,bottom,high,street,accent,cuts){
       veneerUV(p,l,r,bottom,high),[.701,.701,.92,.92])
   }else{
     const tile=material==='batten'?1:2.1
-    const span=material==='siding'?sidingSpan(p,h):0
-    const uv=material==='siding'?[0,0,0,w/2.4,span,w/2.4,span,0]:[0,0,w/tile,0,w/tile,h/tile,0,h/tile]
+    const first=material==='siding'?sidingOrigin(p):0
+    const end=material==='siding'?first+sidingSpan(p,h):0
+    const uv=material==='siding'?[first,0,first,w/2.4,end,w/2.4,end,0]:[0,0,w/tile,0,w/tile,h/tile,0,h/tile]
     b.face(material,colour,[l,bottom,0],[r,bottom,0],[r,high,0],[l,high,0],uv,[.701,.701,.92,.92])
   }
   if(b.level===2||w<.48)return
   const trim=material==='archBrick'?0x9b8270:p.trim
-  if(!p.brick||p.modern)b.box(l+.034,bottom+h*.5,.039,.102,h,.097,trim,'paint',.721)
+  if(!p.brick||p.modern)bead(b,l-.017,l+.085,bottom,high,0,.0875,trim,.721)
   if(!p.shed){
     const skirt=(a,c)=>{
-      if(c-a>.008)b.box((a+c)*.5,bottom+.021,.049,c-a,.134,.116,shade(trim,.807))
+      if(c-a>.008)bead(b,a,c,bottom-.046,bottom+.088,0,.107,shade(trim,.807),.834)
     }
     let begin=l-.031
     if(cuts)for(const q of cuts){
@@ -204,8 +205,8 @@ function wall(b,e,p,l,r,bottom,high,street,accent,cuts){
     skirt(begin,r+.031)
   }
   if(b.level===0){
-    b.box(0,high-.164,.041,w,.157,.078,shade(colour,.761))
-    if(material==='siding')b.box(0,high-.17,.073,w,.071,.116,p.trim)
+    if(material==='siding')frieze(b,l,r,high,colour,p.trim)
+    else bead(b,l,r,high-.242,high-.086,0,.08,shade(colour,.761),.861)
   }
 }
 // Plan the openings once, before cutting the cladding. Preserve the actual
@@ -247,6 +248,11 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
   const old=p.old
   let bay=false
   const service=noise(e.cx,e.cz,p.id+197)
+  const front=layout?.front
+  const toward=front?e.nz*front.nx-e.nx*front.nz:0
+  // Keep stacked bathrooms together and limit the small, high-sill
+  // openings to one bay in a run of rooms.
+  const plumbing=street?-1:Math.floor(5*noise(e.cx,e.cz,p.id+219))
   // A room can face a narrow return of the same house or a neighbouring
   // unit. Only project a balcony or bay where there is real clearance.
   const vacant=(t,w,d)=>{
@@ -274,23 +280,30 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
       }
       for(const [k,q] of centres.entries()){
         let {t:u,w:span,seed}=q
-        const short=!street&&noise(u,j,p.id+219)<.383
+        const corner=!street&&(k===0&&toward<-.61||k===centres.length-1&&toward>.61)
+        const short=!corner&&k%5===plumbing&&(!j||noise(u,j,p.id+223)<.737)
         if(street&&j>0&&p.period==='villa'&&!result.steps?.gallery)
           span=Math.min(span,1.138+.173*seed)
         const sliding=outdoor&&Math.abs(u-x)+.5*span<spanDeck*.5||
           j===1&&result.steps?.gallery&&Math.abs(u-result.steps.x)<1.327
-        if(!street&&centres.length>2){
-          if(!k&&service<.261||k===centres.length-1&&service>.83||
-              noise(e.cx+k,e.cz,p.id+478)<.126)continue
-          if(short){
-            span=Math.min(span,p.period==='villa'?.76:.826+.478*seed)
-            u+=(seed-.5)*(q.step-span)*.637
-          }
+        if(!street){
+          if(!corner&&centres.length>2&&(!k&&service<.261||k===centres.length-1&&service>.83||
+              noise(e.cx+k,e.cz,p.id+478)<.126))continue
+          // Return the sitting-room bay around the public corner. Farther
+          // back use narrower paired or single lights for smaller rooms.
+          const width=short?(p.period==='villa'?.76:.826+.478*seed):
+            p.period==='villa'?.937+.259*seed:corner&&(!j||layout?.garage&&j===1)?span:
+            p.bungalow?1.586+.922*seed:1.213+1.096*seed
+          span=Math.min(span,width)
+          u+=(seed-.5)*Math.min(.776,Math.max(0,q.step-span-.453)*.413)
         }
         const pitch=old?.557:p.modern?.576:.499
         const opening=sliding?Math.min(2.341,storey-.292):short?.571+.278*seed:
           clamp(storey*pitch,.931,old?1.851:p.modern?1.837:1.631)
-        const top=y+(sliding?opening+.071:Math.min(storey-.313,old?2.579:p.modern?2.409:2.335))
+        // Allow for the architrave, head flashing and soffit bearer at
+        // the eave. A split-level wall can stop below the main ceiling.
+        const crown=!street&&j===rows-1?clamp(storey-1.853,.341,old?.544:.477):.313
+        const top=y+(sliding?opening+.071:Math.min(storey-crown,old?2.579:p.modern?2.409:2.335))
         const d=span*.5+.176
         const ground=Math.max(grade(u-d,.148),grade(u,.127),grade(u+d,.148))
         const height=Math.min(opening,top-ground-(street&&ground>y-.311?.669:.402))
@@ -298,7 +311,7 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
         // Keep the upper transom level with the adjacent door head.
         // Tall mid-century living rooms extend above it in a clear light.
         const picture=p.eraStyle==='ranch'&&q.lead&&storey>3.453
-        const clear=street&&(p.pavilion||picture)&&!sliding&&storey>3.086&&span>1.113?
+        const clear=(p.pavilion||picture)&&!short&&!sliding&&storey>3.086&&span>1.113?
           Math.min(picture?.654:1.137,height*.737,Math.max(0,y+storey-.576-top)):0
         const transom=clear>.222?height/(height+clear):null
         const roomHeight=transom?height+clear:height
@@ -311,9 +324,11 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
           Math.max(grade(u-wing,.569),grade(u+wing,.569))<y+.137&&
           vacant(u,wing*2,.524)
         if(projected)bay=true
-        const inset=detail&&!projected&&(street||!j&&q.seed<.437&&e.w>2.82)
+        const inset=detail&&!projected
+        const fullSash=(p.period==='villa'||p.cottage)&&seed<.352&&e.w>2.52
+        const compact=!street&&!fullSash&&(j>0||seed>=.437||e.w<=2.82)
         const win={...q,x:u,y:cy,w:span,h:roomHeight,l:u-span*.5-.046,r:u+span*.5+.046,
-          a:cy-roomHeight*.5-.041,c:cy+roomHeight*.5+.043,transom,sliding,short,inset,projected,covered,storey,base:y}
+          a:cy-roomHeight*.5-.041,c:cy+roomHeight*.5+.043,transom,sliding,short,obscure:short,inset,compact,projected,covered,storey,base:y}
         windows.push(win)
         if(inset)cuts.push(win)
       }
@@ -373,6 +388,16 @@ function rowElevation(b,p,layout,grade,under,low,high,rows,skin){
   }
 }
 
+// Reserve the original ten bits for the colour and room seed. Encode
+// course count above them for the single-quad side elevation. Its integer
+// UV endpoints stay exactly representable in a Float32 vertex attribute.
+function reducedWall(b,p,l,r,bottom,high,rows,accent){
+  const form=p.period==='villa'?11:p.brick?15:p.bungalow?13:12
+  const count=!accent&&p.material==='siding'?Math.min(126,boardCount(p,high-bottom)):0
+  const baysWide=bays(r-l,form,p.salt)
+  elevation(b,l,bottom,r,high,0,form,p.salt+1024*count,accent?p.accent:p.body,rows,baysWide)
+}
+
 export function residence(b,m,outline,lines,low,under,roofColour){
   const s=m.s,r=recoverRoof(m.r)
   const full=b.level<2
@@ -405,6 +430,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const gableEntry=steps&&groundFloors===1&&principal-steps.y<2.326&&steps.room>principal-steps.y+.142
   const groundSteps=steps?{...steps,room:gableEntry?steps.room:Math.min(room,Math.max(steps.room,principal-steps.y))}:null
   const over=p.pavilion?.576:!skin.style?.088:p.modern?.209:p.shed?.14:p.craft?.508:p.cottage?.453:p.old?.366:.392
+  const course=full&&p.material==='siding'?gableCourse(p):null
   const overhang=layout&&shelter(m,b.region,lines,layout)
   if(overhang)soffit(b,p,overhang,skin.wall)
   for(let j=0;j<lines.length;j++){
@@ -436,9 +462,8 @@ export function residence(b,m,outline,lines,low,under,roofColour){
         return
       }
       if((!facade&&!p.shed)&&w>1.384){
-        const form=p.period==='villa'?11:p.brick?15:p.bungalow?13:12
         if(bottom>foot)b.face('far',shade(p.body,.506),[l,foot,0],[r,foot,0],[r,bottom,0],[l,bottom,0])
-        elevation(b,l,bottom,r,height,0,form,p.salt,accent?p.accent:p.body,rows)
+        reducedWall(b,p,l,r,bottom,height,rows,accent)
         return
       }
       const plan=facade?openingPlan(b,e,p,layout,grade,level,height,rows,main,street,main?groundSteps:null,party):null
@@ -464,7 +489,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     const header=main&&!inset&&skin.style&&gableEntry&&layout.door&&steps.room<2.461?
       {x:layout.door.t,top:low+steps.y+Math.min(2.211,steps.room-.017),
         half:layout.door.w*.5+.067}:null
-    fascia(b,rim,low+height,skin,tone,p.trim,full||!p.shed,!skin.style,lining,depth,street?p:null,header)
+    fascia(b,rim,low+height,skin,tone,p.trim,full||!p.shed,!skin.style,lining,depth,street?p:null,header,course)
   }
   if(r===m.r||r[13])chimney(b,m,lines,skin,p)
   upperReturn(b,m,p,front,low,wallLevel)
@@ -477,7 +502,6 @@ export function residence(b,m,outline,lines,low,under,roofColour){
 function upperReturn(b,m,p,front,low,nominal){
   if(!m.r[10]?.length)return
   const levels=upperFloors(m.s,{residential:true},nominal,m.r[10])
-  const form=p.period==='villa'?11:p.brick?15:p.bungalow?13:12
   for(const {ring,walls,start,h,rows} of levels){
     if(walls.length<3)continue
     const quiet=()=>start-.201
@@ -490,7 +514,7 @@ function upperReturn(b,m,p,front,low,nominal){
       const l=-w*.5,r=w*.5,a=start-.039
       b.at(cx,low,cz,e.yaw,()=>withSeed(hash(cx,cz,p.id),()=>{
         if(b.level===2||w<1.212||h-start<1.611){
-          if(h-start>=1.817&&w>1.212)elevation(b,l,a,r,h,0,form,p.salt,p.body,rows)
+          if(h-start>=1.817&&w>1.212)reducedWall(b,p,l,r,a,h,rows,accent)
           else b.face('paint',p.body,[l,a,0],[r,a,0],[r,h,0],[l,h,0])
           return
         }

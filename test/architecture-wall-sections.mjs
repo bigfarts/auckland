@@ -1,0 +1,91 @@
+// node test/architecture-wall-sections.mjs
+// Sample an upper return at Papatoetoe, both sides of Church Street and
+// the tall-side clerestory on Shirley Road. Exercise the native builder.
+import assert from 'node:assert/strict'
+import {district} from './district.mjs'
+import {District} from '../src/auckland/batch.js'
+import {residence} from '../src/auckland/architecture-residence.js'
+import {roofColour} from '../src/auckland/homes.js'
+import {corners,edges} from '../src/auckland/roofs.js'
+import {hash} from '../src/auckland/world.js'
+import {withSeed} from '../src/mesh.js'
+
+const {area,world}=district()
+const cases=[
+  [8142,12649,-170277441360,9.85],
+  [8142,12649,-170277441360,5.00],
+  [4704,-3180,3802131,11.56],
+  [4704,-3180,3802137,17.45],
+  [-1421,1091,3963867,12.82]
+]
+function faces(m,e,outline,lines,level){
+  const b=new District(world,m.x,m.z,36,level,1)
+  const groups={siding:[],urbanGlass:[],housePane:[]}
+  const face=b.face.bind(b)
+  b.face=(id,col,a,c,d,f,uv,ao,normals)=>{
+    if(f&&groups[id]&&uv){
+      const points=[a,c,d,f].map(p=>{
+        const {x,y,z}=b.worldPoint(...p)
+        return [(x-e.cx)*e.nz-(z-e.cz)*e.nx,y,(x-e.cx)*e.nx+(z-e.cz)*e.nz]
+      })
+      if(points.every(([u,,v])=>Math.abs(v)<.247&&Math.abs(u)<e.w*.5+.04)){
+        const [P,Q,R,S]=points
+        if(Q[0]-P[0]>.044&&S[1]-P[1]>.021)groups[id].push({
+          l:P[0],r:Q[0],a:P[1],c:S[1],d:P[2],slope:Math.abs(R[1]-S[1])>.001,
+          uv:Float32Array.from(uv)
+        })
+      }
+    }
+    return face(id,col,a,c,d,f,uv,ao,normals)
+  }
+  withSeed(hash(m.x,m.z,m.id),()=>residence(b,m,outline,lines,m.r[2]*.1,null,roofColour(m.r[5])))
+  for(const p of b.finish().parts){
+    assert(p.p.every(Number.isFinite)&&p.u.every(Number.isFinite))
+    assert(p.i.every(k=>3*k<p.p.length))
+  }
+  return groups
+}
+
+for(const [x,z,id,w] of cases){
+  area(x,z,150)
+  const m=[...world.houses(x,z,75,true)].find(h=>h.id===id)
+  assert(m,'Expected survey building '+id)
+  const outline=corners(m.r[1],m.s),lines=edges(outline)
+  const e=lines.find(t=>Math.abs(t.w-w)<.018&&t.nx*(x-t.cx)+t.nz*(z-t.cz)>0)
+  assert(e,'Expected study wall on '+id)
+  const near=faces(m,e,outline,lines,0)
+  const reduced=faces(m,e,outline,lines,1)
+  assert.equal(reduced.urbanGlass.length,1)
+  const {a,c,uv}=reduced.urbanGlass[0]
+  const count=Math.floor(uv[1]/(128*1024))
+  assert(count>0&&count<127)
+  assert(Number.isInteger(uv[5]-uv[1])&&uv[5]-uv[1]>=1)
+  assert(near.housePane.length>=2&&near.siding.length)
+  const first=Math.min(...near.siding.map(q=>q.uv[0]))
+  assert(first>=-96&&first<=-57&&Number.isInteger(first))
+  // The reduced foundation extends farther below the DEM. Check pitch
+  // against its own datum and the phase of every piece from the eave.
+  const boards=near.siding.filter(q=>!q.slope&&q.c<=c+.001)
+  const foot=Math.min(...boards.map(q=>q.a))
+  const courses=Math.round(21*(Math.max(...boards.map(q=>q.uv[4]))-first))
+  assert(Math.abs((c-foot)/courses-(c-a)/count)<.006)
+  for(const q of near.siding){
+    assert(q.uv[0]>=first-.001)
+    if(q.slope||q.c>c+.001)continue
+    for(const [index,height] of [[0,q.a],[4,q.c]]){
+      const actual=(q.uv[index]-first)*21
+      assert(Math.abs(actual-courses*(height-foot)/(c-foot))<.001,'Course phase drift')
+    }
+    for(const glass of near.housePane){
+      const across=Math.min(q.r,glass.r)-Math.max(q.l,glass.l)
+      const rise=Math.min(q.c,glass.c)-Math.max(q.a,glass.a)
+      assert(across<.001||rise<.001,'Cladding crosses a pane')
+    }
+  }
+  for(const q of near.housePane){
+    assert(q.d<-.031,'Glass outside the wall plane')
+    assert(c-q.c>.245,'Soffit clips the head')
+    assert(q.c-q.a>.72||q.r-q.l<1.4,'Service window spans the whole bay')
+  }
+}
+console.log({alignedWallSections:cases.length})

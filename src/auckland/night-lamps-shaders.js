@@ -586,8 +586,10 @@ void main(){
   vec3 L=-v*inversesqrt(max(d2,.0001));
   float nl=dot(N,L);
   bool leaf=abs(film.a-.6875)<.011;
+  bool vehicle=abs(film.a-.5625)<.011||abs(film.a-.125)<.011;
+  float cutoff=vehicle?-.42:-.04;
   #ifndef PAVING_BOUNCE
-    if(!platform&&nl<=-.04&&!leaf&&!wood&&!column)discard;
+    if(!platform&&nl<=cutoff&&!leaf&&!wood&&!column)discard;
   #endif
   vec3 V=-normalize(viewDelta);
   float forward=dot(radius,aim.xy);
@@ -610,7 +612,7 @@ void main(){
     if(street&&aim.w>0.&&N.y<.854&&cut>.0)
       indirect=pavingBounce(radius,drop*scale,N,film.rgb,cut*aim.w);
   #endif
-  if((nl<=-.04&&!leaf&&!wood&&!column)||beam<.002){
+  if((nl<=cutoff&&!leaf&&!wood&&!column)||beam<.002){
     if(dot(indirect,indirect)<1e-9)discard;
     gl_FragColor=vec4(spectrum*indirect,1.);
     return;
@@ -657,7 +659,11 @@ void main(){
   #if LAMP_SHADOWS > 0
     shadow=contactOcclusion(v,leaf&&nl<0.?-N:N,abs(nl),h,aim.xy,shadow);
   #endif
-  float bounce=.014*(1.-.78*smoothstep(0.,.41,nl));
+  vec3 bounce=vec3(.014*(1.-.78*smoothstep(0.,.41,nl)));
+  // Depth normals switch facets over shallow creases in a car door.
+  // Taper indirect light through that transition instead of cutting a
+  // constant white contribution at the edge of the direct lamp beam.
+  if(vehicle)bounce*=smoothstep(cutoff,.042,nl)*(.37+1.04*sqrt(reflectance));
   vec3 light=(reflectance*(.958-.437*wet)*max(nl,0.)+bounce)*range;
   if(wood||column){
     // A broad, weak return from nearby pavement avoids a hard black
@@ -681,7 +687,7 @@ void main(){
     float scatter=.104+.086*through;
     vec3 lamina=reflectance*(.893*face+scatter)+tissue*back*(.262+.428*through);
     light=range*(lamina+glint+.003);
-  }else if(abs(film.a-.5625)<.011||abs(film.a-.125)<.011){
+  }else if(vehicle){
     // Thin colourless clear coat above the body pigment. Use a broad
     // lobe for a finite LED head, including a wider base on dry paint.
     float body=film.a>.3?1.:.504;

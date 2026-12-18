@@ -177,8 +177,8 @@ function picketSpan(b,a,c,s,y,v,col,h){
   }
 }
 
-function slats(b,a,c,m,s,grade,kind,col,h){
-  const y=grade(a),v=grade(c),span=c-a
+function slats(b,a,c,y,v,s,grade,kind,col,h){
+  const m=(a+c)*.5,span=c-a
   const bar=(low,w,d,p,color)=>{
     if(b.level||kind!=='slat'&&kind!=='timber'&&kind!=='picket')return b.beam(a,y+low,c,v+low,p,w,d,color)
     sawnTie(b,m,(y+v)*.5+low,p,w,Math.hypot(c-a,v-y),d,
@@ -201,6 +201,9 @@ function slats(b,a,c,m,s,grade,kind,col,h){
   if(picket)return picketSpan(b,a,c,s,y,v,col,h)
   const count=Math.max(1,Math.round(span/(rail?.139:.151)))
   const width=span/count
+  // A straight cap crosses dips in the terrain. Extend the foot of
+  // the palings into each dip without moving the top, rails or nails.
+  const dip=rail||b.level?0:Math.max(0,(y+v)*.5-grade(m))
   for(let i=0;i<count;i++){
     const t=(i+.5)/count,u=a+t*span,low=mix(y,v,t)
     const tall=h-(rail?.102:.018)
@@ -209,15 +212,16 @@ function slats(b,a,c,m,s,grade,kind,col,h){
     const left=u-w/2,right=u+w/2
     if(rail||b.level){
       const lower=low+(rail?.106:.012),upper=lower+tall
-      b.face('far',colour,[left,lower,0],[right,lower,0],[right,upper,0],[left,upper,0],null,[.68,.68,1,1])
-      if(rail&&!b.level)b.box(u,lower+tall*.5,0,w*.933,tall,.026,colour,'metal')
+      if(b.level)b.face('far',colour,[left,lower,0],[right,lower,0],[right,upper,0],[left,upper,0],null,[.68,.68,1,1])
+      else b.box(u,lower+tall*.5,0,w,tall,.026,colour,'metal')
       continue
     }
     if(w>.072){
       const z=.005+.0014*(noise(m,i,666)-.5)
-      const bottom=low+.012,top=bottom+tall
+      const toe=Math.min(.18,.005+.04*Math.abs(y-v)+dip*(.25+3.6*t*(1-t)))
+      const bottom=low+.012-toe,top=low+.012+tall
       const start=1+Math.abs(s.key+i*61)%239
-      const ground=1152+4*Math.round(tall*20)+.25,upper=ground+tall
+      const ground=1152+4*Math.round(tall*20)+.25-toe,upper=ground+tall+toe
       b.face('paling',colour,[left,bottom,z+.018],[right,bottom,z+.018],[right,top,z+.018],[left,top,z+.018],
         [start+.005,ground,start+.995,ground,start+.995,upper,start+.005,upper],[.651,.63,1,1])
       b.face('paling',colour,[right,bottom,z-.018],[left,bottom,z-.018],[left,top,z-.018],[right,top,z-.018],
@@ -269,13 +273,14 @@ function fence(b,e,lo,hi,s,join=false){
   const grade=e.ground
   const n=Math.max(1,Math.ceil((hi-lo)/2.147))
   const timberPost=kind==='slat'||kind==='timber'
-  for(let i=0;i<n;i++){
-    const a=mix(lo,hi,i/n),c=mix(lo,hi,(i+1)/n),m=(a+c)*.5
-    slats(b,a,c,m,s,grade,kind,col,h)
-  }
+  // Share each terrain sample between the post and its two panels.
+  let a=lo,y=grade(lo)
   for(let i=0;i<=n;i++){
+    const x=mix(lo,hi,i/n),v=i?grade(x):y
+    if(i)slats(b,a,x,y,v,s,grade,kind,col,h)
+    a=x;y=v
     if(join&&i===0)continue
-    const x=mix(lo,hi,i/n),y=grade(x),top=y+h+.064
+    const top=y+h+.064
     const colour=timberPost?shade(col,.81):col
     if(timberPost&&!b.level)
       sawnTie(b,x,(y-.142+top)*.5,-.022,size,top-y+.142,size,0,colour,s.key+i*137,true)
@@ -286,7 +291,19 @@ function fence(b,e,lo,hi,s,join=false){
   b.hit((lo+hi)*.5,0,hi-lo,Math.max(size,.119))
 }
 
-function extent(q,e,peers){
+// A midpoint between house centres is useful on shared sites, but can
+// leave a gap where a street meets a real side boundary. Keep the
+// midpoint on curves, corner sites and overlapping or divided lots.
+function separateLots(q,p,e,sign){
+  if(p.unit||p.lot?.outline?.length!==2)return false
+  const a=q.lot.guide,c=p.lot.guide
+  if(a===c||Math.abs(a.tx*c.tx+a.tz*c.tz)<.963)return false
+  const end=Math.max(sign*e.distance(a.ax,a.az),sign*e.distance(a.bx,a.bz))
+  const start=Math.min(sign*e.distance(c.ax,c.az),sign*e.distance(c.bx,c.bz))
+  return start>=end-.005
+}
+
+function extent(q,e,peers,style){
   const {m}=q
   if(q.observed)return [(q.observed.start-e.z)/e.tz,(q.observed.end-e.z)/e.tz]
   let lo=-3.22,hi=3.22
@@ -297,11 +314,19 @@ function extent(q,e,peers){
     lo=Math.min(lo,t-1.096);hi=Math.max(hi,t+1.096)
   }
   lo=Math.max(lo,-11.64);hi=Math.min(hi,11.64)
+  let span
   if(q.lot){
     const flip=e.tx*q.tx+e.tz*q.tz<0
     const left=flip?-q.lot.right:q.lot.left,right=flip?-q.lot.left:q.lot.right
     lo=Math.max(left+.042,-13.34)
     hi=Math.min(right-.042,13.34)
+    if(style&&!q.unit&&q.lot.outline.length===2&&right-left<=28){
+      // Complete the longer side of a frontage at an off-centre house.
+      // Keep the end post just inside the parcel.
+      const inset=style.kind==='picket'?.075:style.kind==='steel'?.046:
+        style.kind==='timber'||style.kind==='slat'?.067:.17
+      span=[Math.max(left+inset,-18),Math.min(right-inset,18)]
+    }
   }
   if(q.unit){
     const span=q.f.front.w*.5-.042
@@ -330,10 +355,15 @@ function extent(q,e,peers){
       if(other.depth<q.depth||other.depth===q.depth&&other.m.id<m.id)return
       continue
     }
+    if(span){
+      const sign=t>0?1:-1,slot=sign>0?1:0
+      const at=t*.5-.073*sign
+      if(sign*(span[slot]-at)>0&&(parallel<.963||!separateLots(q,other,e,sign)))span[slot]=at
+    }
     if(t>0)hi=Math.min(hi,t*.5-.073)
     else lo=Math.max(lo,t*.5+.073)
   }
-  return [lo,hi]
+  return span&&lo<hi?[lo,hi,span]:[lo,hi]
 }
 
 // A narrow central median may be a valid midpoint for a long surveyed
@@ -400,7 +430,7 @@ function rangeCuts(b,e,paths,all,gaps,footways=true,reach=15,poleGap=.53){
 // For each chord of the surveyed frontage, keep the local positive Z
 // direction toward the street. This preserves the joins with oblique
 // side boundaries, including the short chords around a cul-de-sac.
-export function frontSections(b,q,axis,lo,hi){
+export function frontSections(b,q,axis,lo,hi,span){
   const {x,z,tx,tz,nx,nz,lot,foot}=q
   const side=axis.tx*tx+axis.tz*tz<0?-1:1
   const station=(foot?.t||0)*side
@@ -437,6 +467,16 @@ export function frontSections(b,q,axis,lo,hi){
       }
     }
     const entry={e,lo:-half,hi:half,t,gate:false}
+    if(span){
+      // Keep the original local origin and gate station. Changing the
+      // length of a side panel must not move a latch or mailbox.
+      const valid=u=>{
+        const d=p+dz*(u-left)/(right-left)
+        return d>=q.path+.513&&d<=q.depth-.319
+      }
+      if(l===lo&&valid(span[0]))entry.lo+=(span[0]-lo)*len/(r-l)
+      if(r===hi&&valid(span[1]))entry.hi+=(span[1]-hi)*len/(r-l)
+    }
     const error=Math.max(0,l-station,station-r)
     if(error<cost){best=entry;cost=error}
     sections.push(entry)
@@ -451,9 +491,10 @@ function garden(b,q,peers,paths,all,out,fixtures){
   const X=x+nx*rim,Z=z+nz*rim
   const axis=localEdge(b,X,Z,-nz,nx)
   if(!out&&!fixtures)gardenPath(b,q)
-  const edge=extent(q,axis,peers)
-  if(!edge||unsuitable(b,X,Z,.17)||depth<rim+.515)return
+  if(unsuitable(b,X,Z,.17)||depth<rim+.515)return
   const style=palette(b,axis,q)
+  const edge=extent(q,axis,peers,style)
+  if(!edge)return
   if(out&&style.kind==='open')return
   let prev
   for(const section of frontSections(b,q,axis,...edge))
@@ -498,6 +539,28 @@ function stemGaps(b,e,lo,hi,style,gaps){
   return used
 }
 
+// A detached garage or the wing of the next house can occupy the
+// return of a different parcel. The midpoint is often on clear grass
+// even when several boards at a corner run through the building.
+function buildingCuts(b,e,gaps,lo,hi,m){
+  const mid=(lo+hi)*.5,r=(hi-lo)*.5
+  const x=e.x+e.tx*mid,z=e.z+e.tz*mid
+  const tx=Math.abs(e.tx),tz=Math.abs(e.tz)
+  for(const other of b.region.houses(x,z,r+.71,true)){
+    if(other.r[6]===11||other.r[6]===13)continue
+    const space=other===m?.709:.262
+    const dx=.5*(other.c-other.a),dz=.5*(other.d-other.b)
+    const nx=e.normal(other.a+dx,other.b+dz)
+    if(Math.abs(nx)>dx*tz+dz*tx+space)continue
+    const pt=other.r[1],{x:u,z:v}=other.s
+    for(let i=0,j=pt.length-2;i<pt.length;j=i,i+=2){
+      const ax=u+pt[j]*.1,az=v+pt[j+1]*.1
+      const bx=u+pt[i]*.1,bz=v+pt[i+1]*.1
+      gaps.avoid({ax,az,bx,bz},space)
+    }
+  }
+}
+
 function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out,fixtures){
   if(fixtures&&!gate)return
   const {rim,m}=q
@@ -505,22 +568,19 @@ function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out,fixtures){
   if(q.lot&&(unsuitable(b,X,Z,.17)||sealDistance(b.region,X,Z,.68)<.33))return
   const gaps=freeIntervals(e,lo,hi)
   stationOpenings(e,gaps,Math.max(Math.abs(lo),Math.abs(hi)))
-  rangeCuts(b,e,out?paths.filter(p=>p.drive):paths,all,gaps,true,15,.28)
-  // At oblique cottages the middle of a fence may be clear while
-  // its ends pass through a bay window or a projecting wall return.
-  const pts=m.r[1]
-  for(let i=0,j=pts.length-2;i<pts.length;j=i,i+=2){
-    const ax=m.s.x+pts[j]*.1,az=m.s.z+pts[j+1]*.1
-    const bx=m.s.x+pts[i]*.1,bz=m.s.z+pts[i+1]*.1
-    if(e.normal(ax,az)<-.709&&e.normal(bx,bz)<-.709)continue
-    gaps.avoid({ax,az,bx,bz},.709)
-  }
+  rangeCuts(b,e,out?paths.filter(p=>p.drive):paths,all,gaps,true,Math.max(15,3-lo,hi+3),.28)
+  buildingCuts(b,e,gaps,lo,hi,m)
   for(const line of all.lines)if(line.k>=4&&line.k<=7)gaps.avoid(line,1.07)
   trimTraffic(b,e,gaps,style.h,true)
   if(!out&&q.foot&&!q.foot.joined)gaps.cut(t-.729,t+.729)
+  // Drop isolated fragments beside drives. Retain short returns
+  // at gates, between units and along measured barriers.
+  const inferred=q.lot?.guide&&!q.unit&&!q.lot.guide.height&&!q.lot.guide.coping
+  const wide=(a,c)=>c-a>.548&&(!inferred||c-a>1.112||
+    gate&&q.foot&&Math.min(Math.abs(a-t),Math.abs(c-t))<1.092)
   const pieces=gaps.result().filter(([a,c])=>{
     const x=X+e.tx*(a+c)*.5,z=Z+e.tz*(a+c)*.5
-    return c-a>.548&&!b.region.blocked(x,z,.274)
+    return wide(a,c)&&!b.region.blocked(x,z,.274)
   })
   if(!pieces.length)return
   if(out){
@@ -551,7 +611,7 @@ function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out,fixtures){
     return
   }
   if(style.kind!=='open'&&stemGaps(b,e,lo,hi,style,gaps)){
-    const clear=gaps.result().filter(([a,c])=>c-a>.548&&
+    const clear=gaps.result().filter(([a,c])=>wide(a,c)&&
       pieces.some(([u,v])=>a>=u&&c<=v))
     if(!clear.length)return
     pieces.splice(0,pieces.length,...clear)

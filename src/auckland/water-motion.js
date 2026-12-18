@@ -20,7 +20,11 @@ vec3 slopeWeights(){
   vec2 axis=windVector/max(.001,length(windVector));
   vec2 k=vec2(.93,.3675);
   vec3 f=vec3(dot(k,axis),dot(k,oblique*axis),dot(k,crosswind*axis));
-  return f*f*f*f;
+  // Air can be still while gravity waves from the gulf continue
+  // crossing the harbour. Ease the residual energy into the local
+  // wind sea instead of losing every wave at zero wind speed.
+  float driven=smoothstep(.12,3.2,length(windVector));
+  return mix(vec3(.683,.321,.382),f*f*f*f,driven);
 }
 vec2 wavetrain(vec2 p){
   vec2 q=p*.0084;
@@ -65,13 +69,17 @@ vec3 ripples(vec2 p,float lod,float fetch){
     float ridge=dot(vec3(a.a,b.a,c.a),weights);
     if(lod<2.4){
       vec4 d=swell(gust*p*8.413,t*2.928+.312,lod+2.071);
-      slope+=1.119*(d.xy*gust);
-      ridge+=.327*d.a;
+      // Sub-pixel waves contribute to roughness. Fade this band
+      // before dropping its two interpolated atlas samples.
+      float resolved=1.-smoothstep(1.61,2.4,lod);
+      slope+=1.119*resolved*(d.xy*gust);
+      ridge+=.327*resolved*d.a;
     }
     if(lod<.84){
       vec4 e=swell(p*19.738,t*4.384+.734,lod+3.287);
       vec4 f=swell(breeze*p*36.642,t*6.192+.63,lod+4.326);
       slope+=1.079*e.xy+.81*(f.xy*breeze);
+      ridge+=(.183*e.a+.091*f.a)*(1.-smoothstep(.16,.84,lod));
     }
     return vec3(slope*fetch,ridge);
   }
