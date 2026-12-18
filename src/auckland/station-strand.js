@@ -1,3 +1,4 @@
+import {stationStrip} from './night-lamps-strips.js'
 import {stationInterior} from './station-chambers.js'
 import {stations} from './station-index.js'
 import {owns,ribbon} from './station-eastern-kit.js'
@@ -109,7 +110,7 @@ function frontage(b){
   }
   b.box(144.941,6.739,22.325,.513,4.11,2.999,brick,'brick')
   if(!b.level){
-    for(let u=136.948;u<145;u+=2.143)b.box(u,8.561,22.339,.663,.049,.094,0xfff7d6,'stationLight')
+    for(let u=136.948;u<145;u+=2.143)stationStrip(b,u,8.561,22.339,.663,.049,.094,0xfff7d6,Y,true)
     b.at(132.286,4.845,29.526,-half,()=>beacon(b,0,0,0,0))
   }
 }
@@ -179,7 +180,7 @@ function walkway(b){
       b.box(u+1.473,y+2.648,v,2.962,.176,.096,charcoal,'metal')
     }
     if(b.level<2){
-      b.box(u+1.472,y+2.623,18.476,1.11,.028,.132,0xfff9d8,'stationLight')
+      stationStrip(b,u+1.472,y+2.623,18.476,1.11,.028,.132,0xfff9d8,y)
       if(i<6)b.face('screenGlass',0x9eafaf,[u,y,17.096],[u+2.957,y-.047,17.096],
         [u+2.957,y+2.551,17.096],[u,y+2.596,17.096])
     }

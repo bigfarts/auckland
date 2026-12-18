@@ -3,7 +3,8 @@
 Source https://gtfs.at.govt.nz/gtfs.zip (AT General Transit Feed Specification,
 CC BY 4.0). The archive used for this city was published on 17 December 2026.
 Run this module through rail_network.py, after generating the track atlas with
-rail_profiles.py. Only derived chainages and local times ship in the app.
+rail_profiles.py. The viewer keeps station names, permissions, local
+service times and the measured running lines.
 """
 import base64
 from collections import defaultdict
@@ -67,7 +68,8 @@ def timetable(archive):
             if r['trip_id'] in trips:
                 stops[r['stop_id']]=None
                 times[r['trip_id']].append([int(r['stop_sequence']),r['stop_id'],
-                   r['arrival_time'],r['departure_time'],float(r['shape_dist_traveled'] or 0)])
+                   r['arrival_time'],r['departure_time'],float(r['shape_dist_traveled'] or 0),
+                   int(r.get('pickup_type') or 0),int(r.get('drop_off_type') or 0)])
         for r in read('stops'):
             if r['stop_id'] in stops:
                 stops[r['stop_id']]=dict(name=r['stop_name'],code=r['stop_code'],parent=r['parent_station'],

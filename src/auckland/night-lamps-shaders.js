@@ -1,9 +1,10 @@
-import {optics,surfaceNormal} from './night-lamps-common.js'
+import {optics,surfaceNormal,streetSpectrum} from './night-lamps-common.js'
 import {wetGeometry} from './rain-common.js'
 import {contactVertex,contactFragment} from './night-lamps-shadows.js'
 import {home} from './archive.js'
 import {marineProfile} from './sky-weather-fog.js'
 import {portReach} from './night-lamps-data.js'
+import {shelterLens} from './night-lamps-strips.js'
 
 const east=Math.cos(home.angle),north=Math.sin(home.angle)
 
@@ -14,6 +15,7 @@ attribute vec4 fixture;
 attribute vec4 direction;
 uniform vec2 lampRange;
 uniform float localHours;
+${streetSpectrum}
 // The Lightpath installation has a sensor-triggered wave of colour.
 // Use the visitor's position on the deck rather than screen coordinates,
 // keeping the wave bounded to the footway above the interchange.
@@ -38,13 +40,12 @@ vec3 lampColour(float kind,float salt){
   if(kind==28.)return vec3(1.,.016,.003);
   if(kind==29.)return vec3(.018,1.,.223);
   if(kind==30.||kind==31.)return vec3(1.,.962,.864);
+  if(kind==33.)return vec3(1.,.913,.716);
+  if(kind==34.)return vec3(.041,.196,1.);
+  if(kind==35.)return vec3(.918,.968,1.);
   // Auckland Transport's newer LEDs are predominantly 4000 K. The
   // residential end and the traditional lanterns have a warmer balance.
-  vec3 white=mix(vec3(1.,.733,.492),vec3(.947,.927,.867),salt);
-  if(kind==0.)white=mix(vec3(1.,.659,.368),vec3(1.,.869,.676),smoothstep(.16,.95,salt));
-  if(kind==3.||kind==5.)white=vec3(.992,.943,.857);
-  if(kind==1.)white=mix(white,vec3(1.,.814,.602),.32);
-  if(kind==2.||kind==7.)white=mix(vec3(1.,.481,.204),vec3(1.,.73,.452),salt);
+  vec3 white=roadColour(kind,salt);
   if(kind==4.)white=vec3(1.,.955,.871);
   if(kind==6.||kind==11.)white=vec3(.901,.943,1.);
   if(kind==8.)white=vec3(1.,.018,.004);
@@ -59,6 +60,18 @@ vec3 lampColour(float kind,float salt){
   if(kind==23.)white=vec3(1.,.015,.004);
   if(kind==24.)white=mix(vec3(1.,.583,.279),vec3(1.,.832,.614),salt);
   #ifdef ENTRY_LIGHTS
+    if(kind==36.)return vec3(1.,.738,.423);
+    if(kind==32.){
+      // Auckland Transport's solar shelter lamps maintain a low standby
+      // output after dusk. Model the motion sensor's pickup area in the
+      // local passenger bay so that walking up raises both lamps smoothly.
+      vec3 p=cameraPosition-fixture.xyz;
+      float f=dot(p.xz,direction.xy);
+      float side=abs(dot(p.xz,vec2(direction.y,-direction.x)));
+      float visitor=smoothstep(-.683*salt-.45,-.424*salt,f)*(1.-smoothstep(1.41,4.68,f));
+      visitor*=(1.-smoothstep(1.716,3.883,side))*(1.-smoothstep(.814,1.579,abs(p.y+.879)));
+      return vec3(.942,.977,1.)*mix(.416,1.,visitor);
+    }
     if(kind==18.||kind==19.){
       float seed=fract(dot(floor(fixture.xz),vec2(.5079,.4371)));
       vec3 warm=mix(vec3(1.,.465,.187),vec3(1.,.816,.579),seed);
@@ -72,11 +85,7 @@ vec3 lampColour(float kind,float salt){
     float quiet=smoothstep(-.18,1.27,h)*(1.-smoothstep(4.82,6.84,h));
     return vec3(1.,.611,.321)*salt*(1.-.632*quiet);
   }
-  // The Auckland Transport LED programme dims quiet roads overnight.
-  // Simulate a gradual transition with less dimming on arterial routes.
-  float quiet=(1.-smoothstep(4.11,5.59,localHours))*smoothstep(.03,.663,localHours);
-  float dim=kind==0.?.316:kind==1.?.164:kind==2.?.216:0.;
-  return white*(.867+.221*salt)*(1.-dim*quiet);
+  return white*nightDimmer(kind,salt);
 }
 `
 
@@ -107,6 +116,9 @@ vec3 footprint(float kind,float h){
   if(kind==25.)return vec3(0.,h<4.?1.963:1.393,1.397);
   if(kind==26.)return vec3(0.,2.183,1.412);
   if(kind==27.)return vec3(0.,2.313,1.567);
+  if(kind==32.)return vec3(.163,1.036,1.264);
+  if(kind==35.)return h>14.?vec3(.747,1.792,2.693):vec3(.181,1.343,1.877);
+  if(kind==36.)return vec3(.723,1.039,1.684);
   return vec3(.369,1.381,2.453);
 }
 `
@@ -153,6 +165,7 @@ void main(){
   #endif
   #ifdef ENTRY_LIGHTS
     if(kind==18.||kind==19.)top=kind==18.?.36:1.543;
+    if(kind==36.)top=2.971;
   #endif
   vec3 p=fixture.xyz,shape=footprint(kind,h);
   vec2 offset=shape.yz*position.xz*1.248;
@@ -248,6 +261,7 @@ void main(){
   if(kind==21.&&h>24.)top=-.462*h;
   #ifdef ENTRY_LIGHTS
     if(kind==18.||kind==19.)top=kind==18.?-.339:-1.519;
+    if(kind==36.)top=-2.934;
   #endif
   if(drop<top||drop>h*1.55||(drop>0.&&dot(radius,radius)>(roadLED?13.29:6.52)))discard;
   vec4 film=textureLod(lampScene,uv,0.);
@@ -289,6 +303,58 @@ void main(){
     return;
   }
   #ifdef ENTRY_LIGHTS
+    if(kind==36.){
+      // Frosted vertical panes, a dark bottom cap and a shallow upper
+      // hood. The pointed doorway and the stone behind the mount take
+      // the near-wall light. The opposite side of the wall stays dark.
+      float f=dot(v.xz,aim.xy);
+      float mask=smoothstep(-.493,-.238,f)*(1.-smoothstep(6.01,16.32,d2));
+      mask*=smoothstep(-2.934,-1.946,drop)*(1.-smoothstep(2.469,3.162,drop));
+      if(mask<.001)discard;
+      vec3 a=vec3(0.,.137,0.)-v,b=vec3(0.,-.137,0.)-v;
+      float dA=dot(a,a),dB=dot(b,b);
+      vec3 A=a*inversesqrt(max(.0001,dA)),B=b*inversesqrt(max(.0001,dB));
+      float l=max(0.,dot(N,A))/(.323+dA);
+      float r=max(0.,dot(N,B))/(.323+dB);
+      float shade=1.-.77*smoothstep(.812,.998,.5*abs(A.y+B.y));
+      float direct=.237*(l+r)*shade*lampVisibility(viewP,-v,N);
+      float returnLight=.083/(1.26+d2);
+      vec3 stone=clamp(film.rgb,.006,.679);
+      float tone=dot(stone,vec3(.213,.715,.072));
+      stone*=.592+.267/(.181+tone);
+      vec3 bounce=(direct+returnLight)*stone;
+      gl_FragColor=vec4(spectrum*mask*bounce,1.);
+      return;
+    }
+    if(kind==32.){
+      vec2 t=vec2(aim.y,-aim.x);
+      float x=dot(v.xz,t),f=dot(v.xz,aim.xy);
+      float arch=abs(x)-${shelterLens.x};
+      float mask=smoothstep(-.152,-.072,drop)*(1.-smoothstep(h+.109,h+.457,drop));
+      mask*=smoothstep(-.655*aim.w-.871,-.562*aim.w,f);
+      mask*=1.-smoothstep(1.762,2.936,length(vec2(x,max(0.,f-.078))));
+      if(mask<.001)discard;
+      // Two finite line emitters. Closest points approximate the local
+      // solid angle with soft edges over each half of the bench.
+      float reach=${shelterLens.w*.5},bay=${shelterLens.x};
+      vec3 along=vec3(t.x,0.,t.y);
+      vec3 a=along*(clamp(x+bay,-reach,reach)-bay)-v;
+      vec3 b=along*(clamp(x-bay,-reach,reach)+bay)-v;
+      float left=max(0.,dot(N,a))*inversesqrt(max(.0001,dot(a,a)));
+      float right=max(0.,dot(N,b))*inversesqrt(max(.0001,dot(b,b)));
+      float direct=left/(1.379+dot(a,a))+right/(1.379+dot(b,b));
+      direct*=.546*lampVisibility(viewP,-v,N)*smoothstep(-.269,.427,drop);
+      float bounce=.018+.052*max(0.,-N.y);
+      vec3 material=clamp(film.rgb,.009,.634);
+      material+=.155*sqrt(material);
+      // Shade only the physical underside of the diffusers. Their light
+      // is depth tested by construction, with no separate billboard.
+      float edge=min(reach-abs(arch),${shelterLens.d*.5}-abs(f));
+      float lens=smoothstep(-.003,.003,edge)*(1.-smoothstep(.006,.014,abs(drop)));
+      lens*=smoothstep(.381,.827,-N.y);
+      gl_FragColor=vec4(spectrum*mask*(material*(bounce+direct)+1.572*lens),1.);
+      return;
+    }
     if(kind==27.){
       // Enclosed platforms receive light back from the broad concrete
       // floor, walls and soffit. Keep that return below the upper deck.
@@ -441,6 +507,7 @@ void main(){
   if(kind==21.)wide=h>24.?.203:.314;
   if(kind==24.)wide=h>8.?.246:.208;
   if(kind==25.)wide=.765*min(1.,4.172/h);
+  if(kind==35.)wide=h>14.?1.483:.784;
   if(kind==0.)wide=.841;
   if(kind==12.)wide*=min(1.,3.2/h);
   float batwing=1.+(roadLED?3.418:2.28)*(1.-L.y);
@@ -644,12 +711,21 @@ float lensRadius(float kind){
   float r=kind==5.?.167:kind==7.?.195:kind==11.?.343:kind==12.?.16:kind>=8.?.118:.124;
   if(kind>=21.)r=kind==21.?.248:kind==22.?.144:.097;
   if(kind==25.)r=direction.w*.167;
-  if(kind>=28.)r=kind==30.?.081:.063;
+  if(kind>=28.&&kind<=31.)r=kind==30.?.081:.063;
+  if(kind==33.||kind==34.)r=.067;
+  if(kind==35.)r=fixture.w>14.?.396:.223;
   return r;
 }
 float luminousIntensity(float kind,vec3 fromCamera,float range){
   float below=fromCamera.y;
-  if(kind>=28.){
+  // At short range archBeacon and archSign already resolve the actual
+  // fittings. Transition only the subpixel image to a soft optical spot.
+  if(kind==33.||kind==34.)return smoothstep(31.,113.,range)*(kind==33.?.426:.318);
+  if(kind==35.){
+    float side=smoothstep(-.381,.574,-dot(fromCamera.xz,direction.xy));
+    return smoothstep(71.,246.,range)*(.083+.286*side)*(.617+.383*smoothstep(-.36,.273,below));
+  }
+  if(kind>=28.&&kind<=31.){
     // Maritime NZ Part 22.21. A 225 degree white masthead sector,
     // split into red and green sidelights, and the white stern sector
     // aft. Soften the boundary by about a degree for smooth motion.
@@ -699,7 +775,8 @@ float lensGain(float kind,float radiusPx){
   if(kind==21.)strength*=.862;
   if(kind==22.)strength*=.539;
   if(kind==23.)strength=max(strength,.034);
-  if(kind>=28.)strength=max(strength,kind==30.?.071:.048);
+  if(kind>=28.&&kind<=31.)strength=max(strength,kind==30.?.071:.048);
+  if(kind==33.||kind==34.)strength=max(strength,.021);
   return strength;
 }
 `
@@ -800,6 +877,8 @@ void main(){
   float pixelZ=z*z*.0000000874/lampClip.x;
   float bias=(kind==7.||kind==11.?.309:.079)+pixelZ;
   if(kind==21.||kind==22.)bias+=.174;
+  if(kind==33.||kind==34.)bias+=.193;
+  if(kind==35.)bias+=.398;
   float visibility=visibleSpot(uv,z,bias);
   vec2 stepPx=min(vec2(.008),vec2(max(.46,radiusPx*.486))/lampSize);
   vec2 a=vec2(stepPx.x,0.),b=vec2(0.,stepPx.y);

@@ -1,3 +1,4 @@
+import {stationStrip} from './night-lamps-strips.js'
 import {groundPoint} from './station-index.js'
 import {heritageHouses} from './station-houses.js'
 import {sign} from './station-furniture.js'
@@ -133,7 +134,7 @@ function veranda(b,m,overhang){
       b.box(u,y-.73,z-.651,.062,.092,.079,iron,'metal')
       if(j%2===1){
         b.box(u,y-.196,r+overhang*.501,1.196,.073,.201,iron,'metal')
-        b.box(u,y-.244,r+overhang*.501,1.078,.021,.102,0xffe1b9,'stationLight')
+        stationStrip(b,u,y-.244,r+overhang*.501,1.078,.021,.102,0xffe1b9,m.y)
       }
     }
   }
@@ -186,7 +187,7 @@ function stationFoyer(b,m){
       b.box(0,1.426,.115,3.893,2.312,.117,iron,'metal')
       b.box(0,1.495,.176,3.641,2.035,.049,glass,'metal')
       b.box(0,2.424,.182,3.732,.29,.117,m.trim,'paint')
-      b.box(0,2.609,.733,1.337,.087,.213,0xffe1bb,'stationLight')
+      stationStrip(b,0,2.609,.733,1.337,.087,.213,0xffe1bb,m.y,true)
       if(k<0){
         b.box(0,.46,.309,3.727,.977,.539,0x784c3a,'siding')
         b.box(0,.972,.439,3.874,.112,.592,0x704838,'paint')

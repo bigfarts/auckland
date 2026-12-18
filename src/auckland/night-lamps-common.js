@@ -2,6 +2,26 @@
 // LED apertures during the geometry pass. The main eye uses HDR post.
 export const reflectedLamps=26
 
+// Keep the illumination on the road and its filtered image at the
+// horizon on the same dimming schedule and colour per measured lamp.
+export const streetSpectrum=`
+vec3 roadColour(float kind,float salt){
+  vec3 white=mix(vec3(1.,.733,.492),vec3(.947,.927,.867),salt);
+  if(kind==0.)white=mix(vec3(1.,.659,.368),vec3(1.,.869,.676),smoothstep(.16,.95,salt));
+  if(kind==3.||kind==5.)white=vec3(.992,.943,.857);
+  if(kind==1.)white=mix(white,vec3(1.,.814,.602),.32);
+  if(kind==2.||kind==7.)white=mix(vec3(1.,.481,.204),vec3(1.,.73,.452),salt);
+  return white;
+}
+float nightDimmer(float kind,float salt){
+  // The Auckland Transport LED programme dims quiet roads overnight.
+  // Simulate a gradual transition with less dimming on arterial routes.
+  float quiet=(1.-smoothstep(4.11,5.59,localHours))*smoothstep(.03,.663,localHours);
+  float dim=kind==0.?.316:kind==1.?.164:kind==2.?.216:0.;
+  return (.867+.221*salt)*(1.-dim*quiet);
+}
+`
+
 // Shared view reconstruction for the finite street and architectural
 // projectors. Reads the camera depth before grading and temporal resolve.
 export const optics=`

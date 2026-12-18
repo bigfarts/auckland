@@ -4,6 +4,7 @@ import {joinEdges} from './terrain-span-geometry.js'
 import {alignDeck,railSlab} from './terrain-deck-caps.js'
 import {pierOnTrack} from './terrain-rail.js'
 import {landingRail,stairFlight} from './terrain-landings.js'
+import {wharfWalk} from './terrain-wharves.js'
 import {portersPlan,portersMesh,portersDeck,liftPath} from './terrain-porters.js'
 import {karangahape,southeast,cycleRim} from './karangahape.js'
 import {onHarbour,isHarbour} from './crossing.js'
@@ -32,6 +33,7 @@ export class Bridges{
       if(id===1085529063||fit&&liftPath(id))continue
       // Pier 4 uses the articulated deck in quay-pier-four.js.
       if(id===154260847||id===903724976||id===903724977)continue
+      if(wharfWalk(id))continue
       // Three hinged decks and their individual passenger lanes.
       if(k===12&&(id===903724961||id===903724964||id===903724966||id>=1212954156&&id<=1212954181))continue
       // The covered ramps under the two older sails have fixed landings,

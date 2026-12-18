@@ -58,15 +58,19 @@ export function entryGlass(b,q,left,right,entry,count,base,top,head,stock,salt,g
   const size=(right-left)/count
   const {bevel:t,depth:d}=q
   const l=left+entry*size,r=l+size,x=l+t,v=r-t
-  const u=(16+stock)*512
+  // Spare UV lanes retain each vertex's depth in centimetres and identify
+  // the entrance bay. This keeps counters aligned across angled returns.
+  const door=entry<7&&count<64?entry+1:0
+  const u=(32+stock)*512+door*64
   const y=((salt&15)*64+clamp(count,1,63))*128
   const z=.067,rear=z-d
   const ceiling=Math.min(head,top+.048)
   const field=(a,c,h,k,m,n)=>{
     if(c-a<.0001||k-h<.0001)return
+    const inA=Math.round((z-m)*100)*2,inB=Math.round((z-n)*100)*2
     const s=u+(a-left)/size,t=u+(c-left)/size
     const i=y+(h-base)/(head-base),j=y+(k-base)/(head-base)
-    b.face('urbanGlass',glass,[a,h,m],[c,h,n],[c,k,n],[a,k,m],[s,i,t,i,t,j,s,j],[.618,.618,.946,.946])
+    b.face('urbanGlass',glass,[a,h,m],[c,h,n],[c,k,n],[a,k,m],[s,i+inA,t,i+inB,t,j+inB,s,j+inA],[.618,.618,.946,.946])
   }
   field(left,l,base,head,z,z)
   field(r,right,base,head,z,z)
@@ -92,42 +96,4 @@ export function entryGlass(b,q,left,right,entry,count,base,top,head,stock,salt,g
   }
   threshold(b,l,r,base,d-.083,q)
   return {width:v-x,shift:d}
-}
-
-// Backlit window cards for a real-estate office. The little studies of
-// houses and landscape are illustrative. No addresses or prices are used.
-export function listingCards(b,l,r,base,head,seed,brand){
-  const margin=.137
-  const width=r-l-2*margin
-  const count=Math.min(3,Math.floor(width/.359))
-  if(count<1||head-base<1.925)return
-  const pitch=width/count
-  const w=Math.min(.381,pitch-.034)
-  const y=base+.741
-  const rows=Math.min(3,Math.floor((head-y-.134)/.386))
-  const field=(u,v,low,high,z,col)=>b.face('paint',col,[u,low,z],[v,low,z],[v,high,z],[u,high,z])
-  for(let i=0;i<count;i++){
-    const x=l+margin+(i+.5)*pitch
-    const a=x-w*.5,c=x+w*.5
-    for(const z of [a+.011,c-.011])field(z-.004,z+.004,base+.278,head-.074,.083,asphalt)
-    for(let j=0;j<rows;j++){
-      const q=noise(i,j,seed)
-      const v=y+j*.386
-      field(a-.009,c+.009,v-.009,v+.336,.086,0x4b4c48)
-      field(a,c,v,v+.328,.09,white)
-      field(a,c,v+.292,v+.328,.094,brand)
-      const sky=shade(0x92b4ca,.743+q*.323)
-      field(a+.014,c-.014,v+.125,v+.281,.095,sky)
-      field(a+.014,c-.014,v+.103,v+.156,.096,0x47502e)
-      const m=x+w*(q-.5)*.246
-      const tint=q>.427?white:0xbc8871
-      field(m-.102,m+.107,v+.132,v+.183,.099,tint)
-      const peak=v+.215+.024*q
-      b.face('paint',0x6c6359,[m-.124,v+.181,.103],[m+.123,v+.181,.103],[m+.028,peak,.103],[m-.071,peak,.103])
-      field(m-.079,m-.034,v+.139,v+.171,.101,0x495050)
-      field(m+.013,m+.063,v+.138,v+.171,.101,0x414c46)
-      field(a+.014,x+.044,v+.062,v+.078,.104,0x62635e)
-      field(a+.014,x+.128,v+.037,v+.043,.105,0x93918a)
-    }
-  }
 }

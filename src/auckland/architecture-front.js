@@ -9,7 +9,7 @@ import {entryPositions} from './architecture-threshold.js'
 import {localCharacter,characterPeriod,characterDetails} from './architecture-character.js'
 
 const indices=new WeakMap()
-function *addresses(region,x,z,r){
+export function *addresses(region,x,z,r){
   for(const s of region.near(x,z,r)){
     let cells=indices.get(s)
     if(!cells){

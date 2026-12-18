@@ -140,7 +140,7 @@ export function platformSeat(b,w){
   }
 }
 
-function assistance(b){
+export function assistance(b){
   b.box(0,.955,0,.857,1.87,.646,0x155b96,'metal',.551)
   b.box(0,.084,0,.901,.166,.675,0x0d385a,'metal')
   b.box(0,1.815,0,.881,.124,.669,0xf3c415)

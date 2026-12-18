@@ -17,7 +17,10 @@ export function position(route,leg,second){
   const wave=w*(.023*Math.sin(second*1.442+u*.032)+.014*Math.sin(second*2.294+v*.041))
   const model={...f,x:u,z:v,c,s,r,y:f.y+wave,side:gate?.side??f.side,
     gap,heel:gap+(f.big?.45:.327),shore:gate?.y??f.y,stairSide:f.side,dynamic:true}
-  return {...leg,...sample,l:f.l,w:f.w*2,model,path:route}
+  const departing=gate===route.from
+  const boarding=!!gate&&(departing?leg.pickup:leg.toPickup)!==false
+  const alighting=!!gate&&(departing?leg.fromDropOff:leg.dropOff)!==false
+  return {...leg,...sample,l:f.l,w:f.w*2,model,path:route,boarding,alighting}
 }
 
 function local(f,x,z){
@@ -36,12 +39,16 @@ function onBoard(boat,x,z,plate=false){
   if(Math.abs(u)<=edge)return {...p,y:f.y}
 }
 
-export function vesselBlocked(boat,x,z){
+export function vesselBlocked(boat,x,z,rider){
   const f=boat.model,p=local(f,x,z)
   if(!p)return false
   const {u,d,a,t,edge}=p,v=Math.abs(u)
-  if(boat.berthed&&a>=-.481&&a<=f.heel+.03&&t<=f.open+.121)
-    return t>f.open-.221
+  if(boat.berthed&&a>=-.481&&a<=f.heel+.03&&t<=f.open+.121){
+    // The hinge stays open on a pickup-only or set-down-only call.
+    // The midpoint is also the boundary used to attach a pedestrian.
+    const mid=f.gap*.5,allowed=rider===boat.id?boat.alighting:boat.boarding
+    return t>f.open-.221||!allowed&&Math.abs(a-mid)<.207
+  }
   if(v>edge+.198)return false
   if(d<1.06||d>f.l-.377||v>edge-.344)return true
   if(d>f.aft-.207&&d<f.fore+.211&&v>f.aisle-.209)return true
@@ -62,14 +69,15 @@ function find(boats,x,z,rider){
 }
 function context(boat,gate,aboard){
   const {id,route,legId,name,from,to,departure,arrival,berthed}=boat
-  const {scheduledDeparture,scheduledArrival}=boat
+  const {scheduledDeparture,scheduledArrival,skipArrival,skipScheduledArrival,skipTo}=boat
   return {id,route,legId,name,from,to,departure,arrival,scheduledDeparture,scheduledArrival,
-    berthed,gate,aboard,
-    canBoard:!!(!aboard&&berthed&&boat.pickup!==false),canLeave:!!(aboard&&berthed),waiting:false,waitUntil:null}
+    berthed,gate,aboard,skipArrival,skipScheduledArrival,skipTo,
+    canBoard:!!(!aboard&&boat.boarding),canLeave:!!(aboard&&boat.alighting),waiting:false,waitUntil:null}
 }
 
 export class FerryService{
-  constructor(schedule,display){
+  constructor(schedule,display,{vehicles=false}={}){
+    this.vehicles=vehicles
     this.schedule=schedule
     this.display=display
     this.gates=[]
@@ -80,7 +88,7 @@ export class FerryService{
     this.lookup=new Map()
     this.reset()
     this.ready=Promise.resolve(schedule.ready).then(()=>{
-      this.gates=gateList(schedule.stops)
+      this.gates=gateList(schedule.stops,this.vehicles)
       for(const g of this.gates){
         const key=g.stop.id
         if(!this.lookup.has(key))this.lookup.set(key,[])
@@ -89,6 +97,8 @@ export class FerryService{
       for(const leg of schedule.paths||[]){
         const path=this.path(leg)
         if(!path)continue
+        if(this.lookup.get(leg.from.id)?.[1])this.path({...leg,fromSlot:1})
+        if(this.lookup.get(leg.to.id)?.[1])this.path({...leg,toSlot:1})
         const {route,from,to}=leg
         const track=path.x.map((x,j)=>[x,path.z[j]])
         this.tracks.push({route,from,to,track})
@@ -102,20 +112,38 @@ export class FerryService{
     })
   }
   path(leg){
-    if(leg.vehicle)return
+    if(leg.vehicle&&!this.vehicles)return
     const a=this.lookup.get(leg.from.id),b=this.lookup.get(leg.to.id)
     if(!a||!b)return
-    const from=a[leg.fromSlot]||a[0],to=b[leg.toSlot]||b[0]
+    const from=leg.vehicle?a.find(g=>g.vehicle):a[leg.fromSlot]||a[0]
+    const to=leg.vehicle?b.find(g=>g.vehicle):b[leg.toSlot]||b[0]
+    if(!from||!to)return
     const key=[leg.trackId,leg.route,leg.from.id,from.slot,leg.to.id,to.slot].join('/')
     if(!this.paths.has(key)){
       const f=hullFor(leg,from,to)
-      const path=voyage(leg.track,from,to,f)
+      const path=voyage(leg.track,from,to,f,leg.route)
       this.paths.set(key,path)
     }
     return this.paths.get(key)
   }
+  // Pickup-only stops stay out of both the departure offer and
+  // the skip destination, including both halves of the layover.
+  through(boat){
+    if(boat.dropOff!==false&&(!boat.berthed||boat.alighting))return
+    let dest=boat
+    while(dest?.dropOff===false&&dest.nextLeg)dest=this.legs.get(dest.nextLeg)
+    if(dest&&dest.dropOff!==false&&dest.id===boat.id&&this.path(dest)){
+      boat.skipArrival=dest.arrival
+      boat.skipScheduledArrival=dest.scheduledArrival
+      boat.skipTo=dest.to
+      boat.skipLeg=dest.legId
+      boat.skipGate=this.path(dest).to
+    }
+  }
   tick(day,second,x,z){
     if(!this.loaded||!Number.isFinite(second)||!Number.isFinite(day))return false
+    const days=Math.floor(second/86400)
+    day+=days*86400000;second-=days*86400
     const changed=this.day!==day||this.second!==second
     const seek=this.x==null||Math.hypot(x-this.x,z-this.z)>6
     this.previous=this.active
@@ -123,11 +151,17 @@ export class FerryService{
     this.x=x;this.z=z
     this.day=day;this.second=second
     const services=this.schedule.set(day,second)
+    if(this.sailings!==this.schedule.sailings){
+      this.sailings=this.schedule.sailings
+      this.legs=new Map((this.sailings||[]).map(leg=>[leg.legId,leg]))
+    }
     const next=[]
     for(const leg of services){
       const path=this.path(leg)
       if(!path)continue
-      next.push(position(path,leg,second))
+      const b=position(path,leg,second)
+      this.through(b)
+      next.push(b)
     }
     this.active=next
     const visible=this.display?.update(next,second,x,z)
@@ -141,7 +175,7 @@ export class FerryService{
     return null
   }
   blocked(x,z){
-    for(const b of this.active)if(vesselBlocked(b,x,z))return true
+    for(const b of this.active)if(vesselBlocked(b,x,z,this.rider))return true
     return false
   }
   label(x,z){
@@ -170,7 +204,9 @@ export class FerryService{
     const outgoing=this.schedule.departures(gate.stop.id,this.second,12)
     const sailing=outgoing.find(leg=>this.path(leg)?.from===gate&&leg.departure>=this.second)
     const until=sailing?Math.max(sailing.start??0,sailing.departure-6,this.second):null
-    return {...context(sailing||{},gate,false),berthed:false,waiting:true,waitUntil:until}
+    const offer={...sailing}
+    this.through(offer)
+    return {...context(offer,gate,false),berthed:false,waiting:true,waitUntil:until}
   }
   toggle(x,z){
     const c=this.context(x,z)
@@ -196,11 +232,11 @@ export class FerryService{
     }
     const old=here.boat
     const boat=this.active.find(b=>b.id===old.id)
-    if(!boat||boat.legId!==old.legId&&boat.from.id!==old.to.id){
+    if(!boat||boat.legId!==old.legId&&boat.legId!==old.skipLeg&&boat.from.id!==old.to.id){
       // On a time jump beyond the end of the service, finish on the
       // landing rather than dropping a passenger through the water.
       this.rider=null
-      const gate=old.gate||old.path.to
+      const gate=old.skipGate||old.gate||old.path.to
       return {...shorePoint(gate),yaw:0}
     }
     const f=boat.model

@@ -198,7 +198,7 @@ function overlap(a,b){
     Math.abs(x*b.dy-y*b.dx)<b.r+cross*a.l+dot*a.r
 }
 const rect=(x,y,l,r)=>({x,y,l,r,dx:1,dy:0})
-function labels(ctx,roads,areas,project,scale,w,h,mini,col,current,reserved){
+function labels(ctx,roads,areas,project,scale,w,h,mini,col,current,reserved,transitNames){
   const used=reserved.slice(),placed=[]
   ctx.lineJoin='round'
   ctx.textAlign='center'
@@ -206,6 +206,7 @@ function labels(ctx,roads,areas,project,scale,w,h,mini,col,current,reserved){
   if(!mini&&areas){
     ctx.font='600 '+(scale>.12?14:12)+'px '+face
     for(const [name,k,u,v,n] of areas){
+      if(transitNames.has(name))continue
       const [x,y]=project(u,v)
       if(x<0||y<12||x>w||y>h-15||scale<.012&&n<500&&k>2)continue
       const slot=rect(x,y,ctx.measureText(name).width*.5+10,12.5)
@@ -425,9 +426,9 @@ export function drawMap(canvas,map,options){
     if(pick&&!selectedStop)reserved.push(rect(...point(pick.x,pick.z),11,12))
     if(pick)reserved.push(rect(w*.5,h-50,87,26))
   }
-  const transit=[]
+  const transit=[],transitNames=new Set()
   if(options.transit!==false)transitSymbols(ctx,ferries,point,w,h,scale,mini,{
-    font:face,hits:options.transitHits,pick,here:here?point(...here):[w*.5,h*.5],shown:transit,
+    font:face,hits:options.transitHits,pick,here:here?point(...here):[w*.5,h*.5],shown:transit,labels:transitNames,
     reserve(x,y,l,r){
       const area=rect(x,y,l,r)
       if(reserved.some(s=>overlap(s,area)))return false
@@ -437,7 +438,7 @@ export function drawMap(canvas,map,options){
   })
   const stops=transit.join('|')
   if(canvas.dataset.transit!==stops)canvas.dataset.transit=stops
-  const displayed=labels(ctx,shown,areas,point,scale,w,h,mini,col,current,reserved)
+  const displayed=labels(ctx,shown,areas,point,scale,w,h,mini,col,current,reserved,transitNames)
   scaleBar(ctx,scale,h,mini)
   if(!mini){
     const marker=(pos,r,colour)=>{

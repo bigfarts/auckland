@@ -42,20 +42,21 @@ function append(q,entries,x,y,z,c,s){
 }
 
 export function ferryOptics(quality,reach){
-  const cache=new Map(),cabin=queue(),running=queue()
+  const cache=new WeakMap(),cabin=queue(),running=queue()
   const near=[218,357,482][quality]**2,far=(reach+45)**2
   const result={cabin,running}
   return (vessels,eye)=>{
     cabin.size=running.size=0
     if(!vessels)return result
-    for(const {model:f,berthed} of vessels){
+    for(const {model:f,berthed,path} of vessels){
       if(!f)continue
       const u=f.x-home.x,v=f.z-home.z
       const x=east*u-north*v,z=north*u+east*v,y=f.y-home.alt
       const d=(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2
       if(d>far||berthed&&d>near)continue
-      // Cache by cabin geometry, independent of trip IDs and schedules.
-      const key=[f.id==='pier4w',f.w,f.h,f.fore,f.aft,f.gate,f.lamp,f.big].join('/')
+      // The route retains its hull while the simulation supplies a
+      // fresh position and wave height on every tick.
+      const key=path?.f??f
       let rows=cache.get(key)
       if(!rows){
         rows=layout(f)

@@ -13,28 +13,34 @@ function fixture(b,u,v,angle,draw){
 // The installed Grizzly standard has a 1.8 × 1.05 m backboard, 3.05 m
 // rim and 1.2 m setback to the baseline. Parklife BB01, 7 Nov 2023.
 // The open rim, diagonal cord net and fastening plates stay separate.
-function basket(b){
+export function basket(b,school=false,reverse=false){
   const fine=!b.level,post=-.388
-  b.box(0,1.73,post,.163,3.64,.177,dark,'paint')
+  if(!reverse){
+    b.box(0,1.73,post,.163,3.64,.177,dark,'paint')
+    b.box(0,.055,post,.33,.198,.325,dark)
+    b.hit(0,post,.254,.293)
+  }
   b.box(0,3.384,.401,.123,.148,1.482,dark,'paint')
-  b.box(0,.055,post,.33,.198,.325,dark)
-  b.hit(0,post,.254,.293)
   for(const side of [-1,1]){
     b.line(side*.062,2.672,post+.056,side*.062,3.356,.412,.103,.058,dark)
     b.box(side*.897,3.425,1.154,.028,1.064,.065,pale)
   }
   for(const y of [2.912,3.938])b.box(0,y,1.154,1.8,.028,.065,pale)
-  b.face('backboard',0xf2f4f1,[-.9,2.9,1.179],[.9,2.9,1.179],[.9,3.95,1.179],[-.9,3.95,1.179],
+  if(school)b.box(0,3.425,1.15,1.788,1.044,.051,0xd7d8ce)
+  else b.face('backboard',0xf2f4f1,[-.9,2.9,1.179],[.9,2.9,1.179],[.9,3.95,1.179],[-.9,3.95,1.179],
     [3,0,4.8,0,4.8,1.05,3,1.05])
   if(b.level===2)return
+  const target=school?0x232d2f:0xffffff
   for(const side of [-1,1]){
-    b.box(side*.292,3.276,1.191,.044,.474,.016,0xffffff)
+    b.box(side*.292,3.276,1.191,.044,.474,.016,target)
+    if(school)b.box(side*.862,3.425,1.185,.046,1.038,.012,target)
     b.box(side*.33,3.425,1.141,.027,1.009,.058,0x898c89)
     b.box(side*.06,3.014,1.24,.021,.104,.158,orange)
-    if(fine)for(const s of [-1,1])
+    if(fine&&!reverse)for(const s of [-1,1])
       b.pipe([side*.114,.147,post+.106*s],[side*.114,.186,post+.106*s],.021,0x99998c,'metal',.021,6)
   }
-  for(const y of [3.063,3.49])b.box(0,y,1.192,.624,.047,.016,0xf2f1e9)
+  for(const y of [3.063,3.49])b.box(0,y,1.192,.624,.047,.016,school?target:0xf2f1e9)
+  if(school)for(const y of [2.935,3.917])b.box(0,y,1.185,1.724,.046,.012,target)
   b.box(0,3.017,1.189,.145,.134,.082,orange)
   b.box(0,3.018,1.271,.111,.039,.174,orange)
   b.box(0,3.333,1.089,.158,.724,.069,dark)

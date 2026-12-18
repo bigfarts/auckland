@@ -1,3 +1,4 @@
+import {projectLayers} from './sky-weather-strata.js'
 import * as T from '../../vendor/three/three.module.js'
 import {asset} from '../materials.js'
 import {FullScreenQuad} from '../../vendor/three/Pass.js'
@@ -99,10 +100,12 @@ export function createSky(view,quality){
   material.uniforms={...original,...inputs}
   // Snapshot mutable weather parameters together. When the camera turns
   // between keyframes its new rays still hit the same, advected volume.
+  const lastLayers=new T.Vector4(0,0,0,0),lowerCover={value:0}
   const sampled={
     windOffset:{value:lastWind},weatherTime:{value:0},
     sunVector:{value:lastSun},moonVector:{value:lastMoon},
-    cloudBase:{value:0},cloudCover:{value:0},rainLevel:{value:0},mistDensity:{value:0}
+    cloudBase:{value:0},cloudCover:{value:0},cloudLayers:{value:new T.Vector4(0,0,0,0)},
+    rainLevel:{value:0},mistDensity:{value:0}
   }
   function prepare(){
     if(surveys.length)requestSurveys()
@@ -119,8 +122,11 @@ export function createSky(view,quality){
     multiPass=pass(multiple,inputs)
     const panorama={...inputs,...sampled}
     airPass=pass(atmosphere,panorama)
-    skyPass=pass(cloudySky,panorama,{TRACE_STEPS:[58,102,147][quality],ENV_STEPS:[39,44,56][quality]})
-    shadePass=pass(cloudShade,panorama,{SHADOW_STEPS:[8,12,16][quality]})
+    // The atmospheric solution sees total attenuation. The lower volume
+    // has its own areal coverage when the forecast resolves three strata.
+    const vapour={...panorama,cloudCover:lowerCover}
+    skyPass=pass(cloudySky,vapour,{TRACE_STEPS:[58,102,147][quality],ENV_STEPS:[39,44,56][quality]})
+    shadePass=pass(cloudShade,vapour,{SHADOW_STEPS:[8,12,16][quality]})
     draw(lookup,solarPass)
     draw(scatter,multiPass)
     ready=true
@@ -132,7 +138,9 @@ export function createSky(view,quality){
   // Read a small solar footprint without synchronizing the CPU and GPU.
   function sampleShade(instant){
     const light=w.sunVector.value
-    if(light.y<.003||w.cloudCover.value<=.066||w.cloudBase.value>44000*light.y+152){
+    const elevated=lastLayers.w>.001&&(lastLayers.y>.001||lastLayers.z>.001)
+    const below=lowerCover.value<=.066||base>44000*light.y+152
+    if(light.y<.003||(!elevated&&below)){
       pending=false
       serial++
       w.sunOcclusion.value=0
@@ -299,13 +307,19 @@ export function createSky(view,quality){
     const jump=stamp<0||force||lastObserver.distanceToSquared(camera.position)>32400
     const wind=w.windOffset.value
     motion.subVectors(camera.position,lastObserver)
-    motion.x-=wind.x-lastWind.x
-    motion.z-=wind.y-lastWind.y
-    const baseRange=Math.max(235,base-(camera.position.y-seaLevel)+235)
+    const layers=w.cloudLayers.value
+    const elevated=lastLayers.w>.93&&lowerCover.value<.066
+    const flow=elevated?(lastLayers.y>.015?1.47:1.88):1
+    motion.x-=(wind.x-lastWind.x)*flow
+    motion.z-=(wind.y-lastWind.y)*flow
+    const deck=elevated?(lastLayers.y>.015?4120:8020):base
+    const baseRange=Math.max(235,deck-(camera.position.y-seaLevel)+235)
     pupil.set(motion.x,motion.y,motion.z,cover<.066?0:1/baseRange)
     const threshold=cover<.066?39:Math.min(17,baseRange*.0074)
     const twilight=Math.abs(w.sunVector.value.y)<.126
     const climateChanged=Math.abs(w.cloudCover.value-cover)>=.008||Math.abs(w.cloudBase.value-base)>=14||
+      Math.abs(layers.x-lastLayers.x)>.006||Math.abs(layers.y-lastLayers.y)>.006||
+      Math.abs(layers.z-lastLayers.z)>.006||Math.abs(layers.w-lastLayers.w)>.006||
       Math.abs(w.rainLevel.value-rain)>=.024||Math.abs(mist-sampled.mistDensity.value)>.000005||
       lastSun.distanceToSquared(w.sunVector.value)>(twilight?.000003:.000012)||
       lastMoon.distanceToSquared(w.moonVector.value)>.000017
@@ -326,6 +340,9 @@ export function createSky(view,quality){
       sampled.weatherTime.value=now
       sampled.cloudBase.value=base=w.cloudBase.value
       sampled.cloudCover.value=cover=w.cloudCover.value
+      lastLayers.copy(layers)
+      const projected=projectLayers(layers,w.sunVector.value.y,sampled.cloudLayers.value)
+      lowerCover.value=T.MathUtils.lerp(cover,projected.x,layers.w)
       sampled.rainLevel.value=rain=w.rainLevel.value
       sampled.mistDensity.value=mist
       lastSun.copy(w.sunVector.value)

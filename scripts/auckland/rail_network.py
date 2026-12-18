@@ -28,6 +28,29 @@ def station_rows(data):
     stops=data['stops']
     return {k:s['code'] for k,s in stops.items()}
 
+def public_calls(data):
+    """Store exceptions to the ordinary all-stops metro pattern.
+
+    Te Huia has one-way permissions in Auckland. Keep the complete
+    published trip for line information beyond the surveyed track.
+    """
+    records={}
+    for index,key in enumerate(sorted(data['trips'])):
+        times=data['times'][key]
+        regional=data['trips'][key]['line']==REGIONAL
+        if any(arr!=dep or board not in (0,1) or leave not in (0,1)
+               for _,_,arr,dep,_,board,leave in times):
+            raise ValueError(('unexpected rail stop permissions or layover',key))
+        if not regional and all(board==(i==len(times)-1) and leave==0
+                                for i,(*_,board,leave) in enumerate(times)):
+            continue
+        rows=records[str(index)]=[]
+        for _,sid,_,dep,_,board,leave in times:
+            s=data['stops'][sid]
+            name=display_name(s['name'].split(' Train Station')[0])
+            rows.append([s['code'],name,s['platform'],seconds(dep),1-board,1-leave])
+    return records
+
 def display_name(name):
     return {'Waitemata':'Waitematā','Otahuhu':'Ōtāhuhu','Takaanini':'Takaanini','Orakei':'Ōrākei',
         'Ranui':'Rānui','Mt Albert':'Mount Albert','Te Mahia':'Te Mahia','Baldwin Ave':'Baldwin Avenue',
@@ -106,7 +129,7 @@ class Compiler:
     def mapped_calls(self,trip):
         t=self.data['trips'][trip]
         codes=[]
-        for _,sid,arr,dep,km in self.data['times'][trip]:
+        for _,sid,arr,dep,km,_,_ in self.data['times'][trip]:
             code=self.codes[sid]
             if code not in self.m.stops:
                 if t['line']!=REGIONAL:raise ValueError(('missing platform',code))
@@ -204,7 +227,7 @@ class Compiler:
         if min(fallback)<0:raise ValueError('Missing service week')
         return dict(version=1,labels=self.labels,calendar=self.calendar,weekly=fallback,
             schedules=self.schedules,points=self.points,legs=self.legs,
-            patterns=self.patterns,trips=self.trips,strand=self.strand())
+            patterns=self.patterns,trips=self.trips,strand=self.strand(),publicCalls=public_calls(self.data))
 
     def report(self):
         print(len(self.labels)-2,'platforms,',len(self.legs),'movements,',len(self.patterns),

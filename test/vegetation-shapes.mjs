@@ -15,6 +15,7 @@ import {greenhouseFrame,coolHouse,hotHouse,slab} from '../src/auckland/vegetatio
 import {insideArcade} from '../src/auckland/architecture-walk.js'
 
 const forms=[...gardenForms,...patterns.map((_,i)=>'vault'+i),
+  'road-young','road-standard','road-verge',
   'road-lime','road-bush','road-plane','road-avenue','road-broad','road-coast','road-rock','road-thicket',
   'avenue','broad','plane','verge','lime','bush','coast','rock','pine','norfolk','cedar','fig','kauri','poplar','podocarp','thicket']
 const shapes=new Map(),crowns=new Map()

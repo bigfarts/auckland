@@ -1,3 +1,4 @@
+import {stationStrip} from './night-lamps-strips.js'
 import {ShapeUtils,Vector2} from '../../vendor/three/three.module.js'
 import {localPoint,groundPoint,section,stations} from './station-index.js'
 import {stationInterior} from './station-chambers.js'
@@ -28,7 +29,7 @@ function slab(b,q){
     if(!at(b,(a[0]+c[0]+d[0])/3,(a[1]+c[1]+d[1])/3))continue
     const det=(c[0]-a[0])*(d[1]-a[1])-(c[1]-a[1])*(d[0]-a[0])
     if(det>0)p.reverse()
-    b.face('subwayDeck',pale,...p.map(([u,v])=>[u,y,v]),null,p.flatMap(([u,v])=>[u,v+49.118]))
+    b.face('mitFloor',pale,...p.map(([u,v])=>[u,y,v]),null,p.flatMap(([u,v])=>[u,v+49.118]))
     b.face('paint',0xb9b6ae,...p.reverse().map(([u,v])=>[u,bottom,v]))
   }
   for(let i=0;i<q.ring.length;i++){
@@ -49,10 +50,10 @@ function ticketRoom(b){
     along(b,terminal,i,w=>{
       if(i===7){
         guard(b,0,w,0,0,0,true)
-        b.box(w*.5,1.913,0,w,.017,.038,red,'metal')
         return
       }
-      b.box(w*.5,2.679,0,w,5.364,.328,0x717879,'metal',.514)
+      const height=5.531
+      b.box(w*.5,height*.5,0,w,height,.328,0x717879,'metal',.514)
       b.box(w*.5,.138,.163,w,.276,.092,darkSkirt,'metal')
       b.box(w*.5,3.262,.181,w,.101,.098,silver,'metal')
       if(b.level===2)return
@@ -83,7 +84,14 @@ function ticketRoom(b){
       b.box(-2.371,y+4.767,-6.294+d*1.372,2.648,9.352,.09,red,'metal')
       if(!b.level)for(let i=1;i<22;i++)b.box(-2.371,y+i*.429,-6.294+d*1.411,2.697,.022,.024,0x81171c)
     }
-    b.box(-5.023,28.165,.022,.493,.613,10.027,0x834d31,'paint')
+    // Deep fascia under the atrium edge. Close the end grain between
+    // the upper slab and the lower suspended timber ceiling.
+    b.box(-5.023,28.998,.022,.529,1.632,10.094,0x834d31,'paint')
+    b.box(-5.031,28.413,.019,.575,.107,10.124,0xd7bd92,'metal')
+    b.box(-6.113,28.365,0,2.812,.763,10.078,0x76523b,'paint')
+    for(const k of [-1,1]){
+      b.box(-2.452,28.943,k*5.023,4.923,1.838,.217,0x674331,'paint')
+    }
     for(let i=0;i<7;i++){
       const x=-4.71-i*.443
       b.box(x,27.817,0,.41,.171,9.746,i%2?0x865333:0x895d44,'paint')
@@ -96,13 +104,18 @@ function ticketRoom(b){
     }
     b.at(-4.531,y+3.735,0,-half,()=>{
       b.box(0,0,0,5.127,.484,.15,navy,'metal')
+      for(const x of [-1.893,1.893])b.box(x,.549,-.036,.069,.739,.064,silver,'metal')
       sign(b,'name','↑   Way out      ↑   MIT      ↑',1,0,0,.08,5.063,.442)
     })
     b.at(-4.77,mitAtrium+.737,0,half,()=>{
       b.box(0,0,0,4.827,.911,.068,0x30444d,'screenGlass')
       sign(b,'letters','↓ Trains',1,0,0,.047,4.299,.794)
     })
-    for(let i=0;i<12;i++)b.box(stairLength+.433,stationLobby+.008,-4.289+i*.777,.536,.019,.452,0xe1ac38,'paint')
+    for(const [x,h] of [[stairLength+.105,stationLobby],[-1.123,trainHall]]){
+      const p=(d,t)=>[x+d,h+.008,t]
+      b.face('mitFloor',white,p(0,-4.566),p(0,4.566),p(.6,4.566),p(.6,-4.566),
+        [0,.374,9.132,.374,9.132,.974,0,.974])
+    }
   })
 }
 const darkSkirt=0x393c3c
@@ -250,7 +263,8 @@ function trench(b){
         const skin=z-d*.922
         if(b.level<2){
           group.pipe([u,height-.013,skin],[u,height+.015,skin],.168,charcoal,'metal',.173,10)
-          group.pipe([u,height-.019,skin],[u,height-.012,skin],.121,white,'stationLight',.12,10)
+          if(roof)stationStrip(b,u,height-.022,skin,.197,.021,.185,white,y)
+          else group.pipe([u,height-.023,skin],[u,height-.012,skin],.121,white,'stationLight',.12,10)
           group.box(u,height-.043,v+d*.181,w,.088,.131,ash,'metal')
         }
         if((i+1)%3===0){

@@ -13,6 +13,7 @@ import {onHarbour} from './crossing.js'
 import {clearBridgeCrown} from './vegetation-harbour.js'
 import {lincolnNorth} from './vegetation-turning.js'
 import {nearCut} from './streetscape-retaining.js'
+import {footpathTrees} from './vegetation-pits.js'
 import {groundStep,meshVertex,retainedHeight} from './streetscape-height.js'
 import {accessPaths,forecourts,forecourtBays} from './streetscape-access.js'
 import {clamp,nearSegment,within} from './world.js'
@@ -235,7 +236,7 @@ export function highMastReturn(world,t){
 // Resolve all possible neighbours before clipping to the caller's
 // block. A verge occupied by two overhanging crowns therefore receives
 // two distinct trunks, including at the boundary of a streamed block.
-export function* resolvedTrees(site,pad=0){
+export function* resolvedTrees(site,pad=0,withPits=true){
   const {block:b,world}=site,r=b.size*.5+pad
   const priority=t=>t.inferred?0:t.reference?3:t.tagged?2:1
   const trees=Array.from(fittedAvenues(b,pad+4.38,candidates))
@@ -276,6 +277,7 @@ export function* resolvedTrees(site,pad=0){
   yield* portersPalms(site,r)
   yield* airportTrees(site,r)
   yield* headland(site,r)
+  if(withPits)yield* footpathTrees(site,r)
 }
 
 // Keep the roots used for contact lighting and ground cover in the same

@@ -1,5 +1,6 @@
 import * as T from '../../vendor/three/three.module.js'
 import {lightingTable,lampSelection,shopLights} from './night-lamps-data.js'
+import {distantStreets,distanceSelection,distanceVertex,distanceFragment} from './night-lamps-distance.js'
 import {washSites,washVertex,washFragment} from './night-lamps-wash.js'
 import {windowOptics,roomVertex,roomFragment} from './night-lamps-rooms.js'
 import {lampShadows} from './night-lamps-shadows.js'
@@ -80,6 +81,7 @@ function projectors(view,quality){
   const pools=batch(shape,u,poolVertex,poolFragment,[3,5,8][quality],T.BackSide)
   pools.material.defines.LAMP_SHADOWS=visibility?.count??0
   const cores=batch(new T.PlaneGeometry(1,1),u,bulbVertex,bulbFragment,0,T.FrontSide)
+  let distant,selectDistance
   const shops=batch(shape.clone(),u,poolVertex,poolFragment,[3,5,8][quality],T.BackSide)
   shops.material.defines.LAMP_SHADOWS=0
   shops.material.defines.ENTRY_LIGHTS=1
@@ -155,6 +157,19 @@ function projectors(view,quality){
   }
   const selectionCache={}
   function select(table,tiles,eye,sailing){
+    if(table&&!distant){
+      if(!table.streets){
+        if(!quality)table.cells=[]
+        table.streets=distantStreets(table,table.cells)
+      }
+      distant=batch(new T.PlaneGeometry(1,1),u,distanceVertex,distanceFragment,0,T.FrontSide)
+      distant.name='Street lamps · distant pavement'
+      const points=new T.InstancedBufferAttribute(quality?table.streets:new Float32Array(table.streets.length),4)
+      if(!quality)selectDistance=distanceSelection(table.cells,points.setUsage(T.DynamicDrawUsage))
+      distant.geometry.setAttribute('point',points)
+      view.info.distantLamps=distant.geometry.instanceCount=table.streets.length/4
+      scene.add(distant)
+    }
     const selected=lampSelection(table,tiles,eye,u.lampRange.value.x,u.lampRange.value.y,view.region?.world?.bridges,selectionCache,sailing)
     visibility?.select(selected)
     roadBuffer(selected.entries)
@@ -176,6 +191,7 @@ function projectors(view,quality){
   }
   function render(target,camera){
     const {renderer}=view
+    if(selectDistance)view.info.distantLamps=distant.geometry.instanceCount=selectDistance(camera)
     if(vehicles)view.info.lampVehicles=vehicles(view.region?.traffic,camera)
     if(trains)view.info.lampTrains=trains(view.region?.trains,camera)
     if(beams){
@@ -229,7 +245,7 @@ export function createLamps(view,quality){
   const power=uniforms.lampPower={value:0}
   const position=new T.Vector3(Infinity,Infinity,Infinity)
   const reset=()=>Object.assign(view.info,{
-    lampPools:0,lampCores:0,lampShops:0,lampVolumes:0,lampMaps:0,lampVehicles:0,lampTrains:0,lampWindows:0,lampFerries:0
+    lampPools:0,lampCores:0,lampShops:0,lampVolumes:0,lampMaps:0,lampVehicles:0,lampTrains:0,lampWindows:0,lampFerries:0,distantLamps:0
   })
   reset()
   const enabled=new URLSearchParams(location.search).get('lamps')!=='0'

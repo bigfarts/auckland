@@ -13,12 +13,13 @@ const colours=['#07657b','#f3fdff']
 // Times are Auckland service seconds, including values after midnight.
 export function ferryAction(c,second){
   if(!c)return null
-  const to=portName(c.to),line=c.route||'Ferry'
+  const to=portName(c.skipTo??c.to),line=c.route||'Ferry'
+  const arrival=c.skipArrival??c.arrival
   const target=c.gate?.stop||c.to
   const call={line,colours,legId:c.legId}
   if(c.aboard){
     if(c.canLeave)return {...call,kind:'leave',title:'Get off at '+portName(target)}
-    if(!c.berthed&&c.arrival>second)return {...call,kind:'skip',time:c.arrival+1,
+    if((!c.berthed||c.skipArrival!=null)&&arrival>second)return {...call,kind:'skip',time:arrival+1,
       title:'Skip to '+to,
       description:'Advance Auckland time to arrival at '+to}
     return null
@@ -65,7 +66,11 @@ export class FerryRide{
     // running service clock even if incidental animation is paused.
     clock.mode=this.still||this.reduced&&!this.aboard?'still':'on'
     clock.update()
-    this.changed=sim.tick(clock.day,clock.seconds,x,z)||!!request
+    // Motion behind a stationary camera must not keep resetting
+    // temporal sampling. It belongs in the regular vehicle pass.
+    const changed=sim.tick(clock.day,clock.seconds,x,z)
+    this.region.view.ferryActive=changed&&clock.mode==='on'
+    this.changed=!!request||changed&&!this.region.view.ferryActive
     if(away)return null
     // Carry must run once before applying the next walking step. This
     // keeps the same local point underfoot around turns and on time skips.
@@ -84,10 +89,10 @@ export class FerryRide{
     const q=transfer||moved
     const c=sim.context(q?.x??x,q?.z??z)
     this.aboard=!!c?.aboard
-    this.label=this.aboard?'Ferry · '+portName(c.from)+' → '+portName(c.to):c?.gate?.stop?.name
+    this.label=this.aboard?'Ferry · '+portName(c.from)+' → '+portName(c.skipTo??c.to):c?.gate?.stop?.name
     this.info=!this.aboard?null:c.berthed&&clock.seconds<c.departure?
       'Departs '+sailingTime(c.scheduledDeparture??c.departure):
-      (c.berthed?'Arrived ':'Arrives ')+sailingTime(c.scheduledArrival??c.arrival)
+      (c.berthed&&c.canLeave?'Arrived ':'Arrives ')+sailingTime(c.skipScheduledArrival??c.skipArrival??c.scheduledArrival??c.arrival)
     this.action=ferryAction(c,clock.seconds)
     if(!q){
       if(skip)this.refresh(true)

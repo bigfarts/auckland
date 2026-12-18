@@ -1,3 +1,4 @@
+import {stationStrip} from './night-lamps-strips.js'
 import {ShapeUtils,Vector2} from '../../vendor/three/three.module.js'
 import {stationInterior} from './station-chambers.js'
 import {sign} from './station-furniture.js'
@@ -107,6 +108,15 @@ function campusName(b,z){
   blockLetter(b,'o Manukau',0,42.228,z+.201,3.579,.537)
 }
 function campusPerimeter(b){
+  // Return of the corner verandah over the Davies Avenue doors.
+  if(at(b,133.918,-26.497)){
+    b.at(131.915,base-.269,-24.632,-.004,()=>{
+      b.box(2.47,0,-2.389,5.202,.206,5.051,iron,'metal')
+      b.box(2.453,-.127,-2.274,5.117,.077,4.815,timber,'paint')
+      b.box(2.441,-.017,-4.881,5.454,.379,.233,charcoal,'metal')
+      b.box(4.964,-.022,-2.374,.237,.391,5.126,charcoal,'metal')
+    })
+  }
   const bays=[9,10,2,4,1,1,5,5,1,3]
   for(let j=0;j<outer.length;j++){
     const a=outer[(j+1)%outer.length],c=outer[j]
@@ -142,7 +152,7 @@ function campusPerimeter(b){
         b.box(0,base-.288,z+2.556,w,.384,.253,charcoal,'metal')
         b.box(-r,base-.39,z,.189,.483,5.294,charcoal,'metal')
         if(b.level<2)for(const q of [-.27,.27]){
-          b.box(q*w,base-.464,z+.418,.117,.137,.662,amber,'stationLight')
+          stationStrip(b,q*w,base-.464,z+.418,.117,.137,.662,amber,29.064)
           if(!b.level)b.box(q*w,base-.411,z+.418,.197,.129,4.077,charcoal,'metal')
         }
         if(j===1&&i===8)stationLetters(b,'MANUKAU STATION',w*.467,base+.661,z+2.67,0,15.221,1.186)

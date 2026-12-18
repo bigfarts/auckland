@@ -5,6 +5,7 @@ import {shade,withSeed} from '../mesh.js'
 import {bin,cap,point,frontGate} from '../joinery.js'
 import {clamp,mix,noise,hash} from './world.js'
 import {accessPaths,frontagePlan,vehicleAccess,usableRoad,vergeLanes} from './streetscape-access.js'
+import {meshFence,meshSpan} from './streetscape-mesh-fence.js'
 import {unsuitable,survey} from './streetscape-survey.js'
 import {motorwayWall} from './streetscape-motorway-edge.js'
 import {nearCut} from './streetscape-retaining.js'
@@ -693,7 +694,8 @@ function mapped(b,all,paths){
       const kind=k===8||k===10?'rail':k===4?
         (/wire|chain|farm/i.test(spec)?'wire':/metal|rail/i.test(spec)?'steel':'timber'):
         spec==='stone'||spec==='dry_stone'?'basalt':spec==='brick'?'brick':'wall'
-      const height=clamp(h||(k===6?.777:k===8?.69:k===10?1:k===4?1.278:1.121),.34,3.418)
+      const mesh=k===4&&motorway!=='concrete'?meshFence(b.region,x,z,tx,tz,spec,h):null
+      const height=clamp(mesh?.h||h||(k===6?.777:k===8?.69:k===10?1:k===4?1.278:1.121),.34,3.874)
       trimTraffic(b,e,gap,height,k===4||k===5,true)
       const col=kind==='basalt'?from(rock,key):kind==='timber'?from(timber,key):
         kind==='wall'?0xc0b9a9:kind==='brick'?wallTone(key,kind):lead
@@ -701,7 +703,8 @@ function mapped(b,all,paths){
         for(const [a,c] of gap.result()){
           const l=e.ground(a),m=e.ground((a+c)*.5),r=e.ground(c)
           if(Math.max(Math.abs(l-m),Math.abs(r-m))>.289*(c-a)+.23)continue
-          if(b.level===2){
+          if(mesh)meshSpan(b,e,a,c,height,mesh.sport)
+          else if(b.level===2){
             if(c-a>.416)distantFence(b,a,c,e.ground,motorway==='concrete'?'wall':kind,
               motorway==='concrete'?.958:k===6&&inPlaza(x,z,4)?.34:height,motorway==='concrete'?0xa19e96:col)
           }else if(motorway==='concrete'){

@@ -3,6 +3,7 @@ import {shadeEave,recess} from './architecture-recess.js'
 import {boards} from '../villa.js'
 import {clamp,noise,hash,within,nearSegment} from './world.js'
 import {corners,roof,fascia,houseWall,edgeLevel} from './roofs.js'
+import {classroomWing} from './architecture-campus.js'
 import {frontage,housePeriod} from './architecture-front.js'
 import {characterDetails} from './architecture-character.js'
 import {stepPlan} from './architecture-steps.js'
@@ -345,6 +346,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const wallLevel=houseWall(r,outline,lines),rise=r[4]*.1
   const skin=roof(b,outline,(r[11]||[]).map(q=>corners(q,s)),lines,low+wallLevel,low+rise,r[8],p.roof,full,p.skin,r[12])
   const front=layout?.front
+  if(under==null&&classroomWing(b,m,lines,low,skin))return upperReturn(b,m,p,front,low,wallLevel)
   const steps=full&&layout?stepPlan(b.region,m,layout):null
   const principal=front?edgeLevel(front,skin)-low:wallLevel
   const g=front?b.ground(front.cx,front.cz)-low:0

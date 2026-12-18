@@ -49,13 +49,20 @@ export class Trains{
     if(this.mode==='0'||this.table||this.loading||performance.now()<this.retryAt)return
     if(railSheet(x,z,this.radius+264))this.load()
   }
+  sampleClock(){
+    // A map query may be the first read since the light or date changed.
+    // Do not consume a pending revision or advance a passenger sample.
+    const snapshot=Object.create(this.clock)
+    snapshot.update(this.film)
+    return snapshot
+  }
   load(){
     if(!this.loading){
       this.loading=this.stream.archive.index('rail').then(data=>{
         this.table=new Timetable(data)
         this.fresh=true
-        this.clock.update()
-        this.table.set(this.clock.day,this.clock.seconds)
+        const {day,seconds}=this.sampleClock()
+        this.table.set(day,seconds)
         this.stream.stationBoards.tick=null
         this.view.trafficActive=true
         this.view.invalidate()
@@ -71,7 +78,17 @@ export class Trains{
     return this.loading
   }
   departures(name,platform=null,count=3,arrivals=false){
-    return this.table?.departures(name,platform,count,arrivals)||[]
+    const {day,seconds}=this.clock
+    return this.table?.departuresAt(day,seconds,name,platform,count,arrivals)||[]
+  }
+  // Only an explicit station query can warm the shared rail index
+  // outside the local render radius. No fleet or timer is created.
+  async board(name,platform=null,count=3){
+    if(!this.table&&performance.now()<this.retryAt)return []
+    const table=this.table||await this.load()
+    if(!table)return []
+    const {day,seconds}=this.sampleClock()
+    return table.departuresAt(day,seconds,name,platform,count,false,true)
   }
   approach(x,z,seconds=33){
     const next=this.table?.approach(x,z,seconds)??null
@@ -113,6 +130,11 @@ export class Trains{
     const local=table.nearby(x,z,this.radius+106)
     if(!local&&!this.visible.length&&!stream.stationBoards.active.size)return
     const active=prepared||table.set(clock.day,clock.seconds)
+    if(this.boardDay!==clock.day||this.boardRevision!==clock.revision){
+      this.boardDay=clock.day
+      this.boardRevision=clock.revision
+      stream.stationBoards.tick=null
+    }
     stream.stationBoards.update(x,z,clock.seconds)
     if(!this.fleet&&active.some(q=>(q.x-x)**2+(q.z-z)**2<(q.route.half+this.radius)**2)){
       this.fleet=new Fleet(stream,table)

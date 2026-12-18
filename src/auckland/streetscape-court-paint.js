@@ -1,0 +1,106 @@
+// Dimensions follow World Netball rule 1, ITF rules of tennis rule 1,
+// FIBA rule 2, and FIVB section 1. The measured frame takes precedence
+// where school, youth and half-court dimensions differ.
+import {courts,TENNIS,NETBALL,BASKET,VOLLEY,SINGLE,playingSize} from './streetscape-courts.js'
+
+const pi=Math.PI
+function style(colour,ink=0){
+  return 'rgb('+(ink?43:11)+','+(ink===2?192:208)+','+(72+16*colour)+')'
+}
+
+function boundary(g,q,sport,yellow,draw){
+  const [l,w]=playingSize(q,sport)
+  g.strokeStyle=style(q.colour,yellow?2:1)
+  g.lineWidth=.056
+  g.lineCap='butt'
+  g.lineJoin='miter'
+  g.beginPath()
+  g.rect(-l,-w,l*2,w*2)
+  function line(x,z,a,c){g.moveTo(x,z);g.lineTo(a,c)}
+  function arc(x,z,r,a=0,c=pi*2){
+    g.moveTo(x+Math.cos(a)*r,z+Math.sin(a)*r)
+    g.arc(x,z,r,a,c)
+  }
+  draw(l,w,line,arc)
+  g.stroke()
+}
+function tennis(g,q){
+  boundary(g,q,TENNIS,false,(l,w,line)=>{
+    const lane=w*8.23/10.97,service=6.4*l/11.885
+    for(const s of [-1,1]){
+      line(-l,s*lane,l,s*lane)
+      line(s*service,-lane,s*service,lane)
+      line(s*l,0,s*(l-.1),0)
+    }
+    line(-service,0,service,0)
+  })
+}
+function netball(g,q){
+  boundary(g,q,NETBALL,!!(q.kind&(BASKET|TENNIS)),(l,w,line,arc)=>{
+    const ratio=Math.min(l/15.25,w/7.625)
+    arc(0,0,.45*ratio)
+    for(const sign of [-1,1]){
+      line(sign*l/3,-w,sign*l/3,w)
+      const a=sign*pi*.5
+      arc(sign*l,0,4.9*ratio,a,a+pi)
+    }
+  })
+}
+function basketball(g,q){
+  const single=!!(q.kind&SINGLE)
+  boundary(g,q,BASKET,!!(q.kind&TENNIS),(l,w,line,arc)=>{
+    const scale=Math.min(1,l/(single?7:14),w/7.5)
+    const rim=1.575,throwLine=5.8*scale
+    if(!single){
+      line(0,-w-.145,0,w+.145)
+      arc(0,0,1.8*scale)
+    }
+    for(const s of single?[1]:[-1,1]){
+      const x=s*(l-throwLine),pole=s*(l-rim),start=s*pi*.5
+      const half=2.45*scale
+      for(const a of [-1,1]){
+        line(s*l,a*half,x,a*half)
+        line(s*(l-.384),a*1.25*scale,pole,a*1.25*scale)
+      }
+      line(x,-half,x,half)
+      arc(x,0,1.8*scale,start,start+pi)
+      arc(pole,0,1.25*scale,start,start+pi)
+      // Parallel ends of the three-point line meet the arc at a
+      // tangent to the court sideline. The ring remains 1.575 m in.
+      const radius=6.75*scale,along=6.6*scale
+      const join=Math.acos(along/radius)
+      const depth=s*(l-rim-Math.sqrt(radius*radius-along*along))
+      for(const a of [-1,1])line(s*l,a*along,depth,a*along)
+      arc(pole,0,radius,start+join,start+pi-join)
+    }
+  })
+}
+function volleyball(g,q){
+  boundary(g,q,VOLLEY,!!(q.kind&7),(l,w,line)=>{
+    for(const i of [-1,0,1])line(i*l/3,-w,i*l/3,w)
+  })
+}
+
+export function sportPaving(g,b,pad){
+  const list=[...courts(b.region,b.cx,b.cz,b.size*.5+pad)]
+  if(!list.length)return
+  // Adjacent run-offs may meet. Paint every margin before any white
+  // lines, or the last polygon will erase the neighbouring doubles box.
+  g.save()
+  g.setLineDash([])
+  for(let pass=0;pass<2;pass++)for(const q of list){
+    g.save()
+    g.transform(q.tx,q.tz,-q.tz,q.tx,q.x,q.z)
+    g.fillStyle=style(q.colour)
+    if(!pass)g.fillRect(-q.left,-q.back,q.left+q.right,q.back+q.front)
+    else{
+      g.fillRect(-q.length*.5,-q.width*.5,q.length,q.width)
+      if(q.kind&TENNIS)tennis(g,q)
+      if(q.kind&BASKET)basketball(g,q)
+      if(q.kind&NETBALL)netball(g,q)
+      if(q.kind&VOLLEY)volleyball(g,q)
+    }
+    g.restore()
+  }
+  g.restore()
+}

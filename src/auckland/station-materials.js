@@ -98,7 +98,20 @@ const terrazzo=`
   float fleck=smoothstep(.39,.68,baseGrain)-smoothstep(.73,.821,baseGrain);
   vec2 seams=abs(fract(P/vec2(1.226,.613)+.5)-.5)*vec2(1.226,.613);
   float grout=max(stripe(seams.x,.0023),stripe(seams.y,.0023));
-  #ifdef BRITOMART
+  #ifdef MANUKAU
+    vec3 stone=vec3(.194,.211,.221)*(.791+.393*baseGrain+.248*tint.b);
+    stone=mix(stone,vec3(.736,.747,.739)*(.88+.192*baseGrain),stripe(d-.174,.181));
+    vec2 grid=vec2(u,d-.373)/.05;
+    float lens=length(fract(grid)-.5);
+    float fade=smoothstep(.071,.831,length(fwidth(grid)));
+    float aa=clamp(length(fwidth(grid))*.384,.027,.431);
+    float rim=1.-smoothstep(.319-aa,.342+aa,lens);
+    float pin=1.-smoothstep(.248-aa,.281+aa,lens);
+    float studs=mix(.6*rim+.4*pin,.318,fade);
+    vec3 gold=vec3(.927,.565,.056)*(.895+.14*baseGrain);
+    gold*=.771+.263*studs-.231*(rim-pin)*(1.-fade);
+    stone=mix(stone,gold,stripe(d-.674,.3));
+  #elif defined(BRITOMART)
     vec3 stone=vec3(.264,.234,.217)*(.61+.74*baseGrain+.21*tint.b);
     float border=stripe(d-.304,.298);
     stone=mix(stone,vec3(.056,.058,.062)*(.87+.26*tint.g),border);
@@ -143,8 +156,9 @@ function platformMaterial(mat,indoor,pavers=false){
     map:mat.road.map,normalMap:mat.road.normalMap,normalScale:new T.Vector2(.327,.327)})
   if(indoor)m.normalScale.set(.044,.044)
   if(indoor==='britomart')m.defines={BRITOMART:1}
+  if(indoor==='manukau')m.defines={MANUKAU:1}
   if(pavers)m.defines={STATION_PAVERS:1}
-  m.customProgramCacheKey=()=>pavers?'Manukau pavers':indoor==='britomart'?'Britomart stone':indoor?'Inside platform':'Platform asphalt'
+  m.customProgramCacheKey=()=>indoor==='manukau'?'MIT stone':pavers?'Manukau pavers':indoor==='britomart'?'Britomart stone':indoor?'Inside platform':'Platform asphalt'
   m.onBeforeCompile=s=>{
     s.vertexShader=surfaceUV+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nplatformUV=uv;')
@@ -360,6 +374,36 @@ function basalt(mat){
   return m
 }
 
+// Two-colour chevrons in the raised approach tables. Model the
+// brick bond in metres so every streamed block meets on a joint.
+function entryPaving(mat){
+  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.671,
+    map:mat.aggregate.map,normalMap:mat.aggregate.normalMap,normalScale:new T.Vector2(.108,.108)})
+  m.customProgramCacheKey=()=> 'Station approach bricks'
+  m.onBeforeCompile=s=>{
+    s.vertexShader=surfaceUV+s.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nplatformUV=uv;')
+    s.fragmentShader=surfaceUV+markings+s.fragmentShader.replace('#include <map_fragment>','')
+      .replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec2 p=(platformUV.x+vec2(platformUV.y,-platformUV.y))*vec2(6.31,3.16);
+        p.y+=.5*mod(floor(p.x),2.);
+        vec2 tile=floor(p);
+        vec2 join=abs(fract(p)-.5);
+        float stepX=.5+abs(mod(tile.x+11.,22.)-11.);
+        float band=mod(floor(.5*stepX)+tile.y,11.);
+        float key=fract(sin(dot(tile,vec2(51.214,67.112)))*1738.7);
+        float mortar=1.-.78*stripe(.5-join.x,.023)-.3*stripe(.5-join.y,.012);
+        float fade=smoothstep(.1,1.7,length(fwidth(p)));
+        float grain=texture2D(map,platformUV*.847).r;
+        vec3 brick=band<3.?vec3(.069,.071,.079):key<.485?vec3(.41,.123,.062):diffuseColor.rgb;
+        diffuseColor.rgb=mix(brick,vec3(.349,.173,.106),fade)*mix(.711+.447*key,.933,fade)
+          *max(.2,mix(mortar,.913,fade))*(.775+.848*grain);
+      `)
+  }
+  return m
+}
+
 function perforated(){
   const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,
     transparent:true,depthWrite:false})
@@ -386,8 +430,40 @@ function perforated(){
   return m
 }
 
+// A woven field of circular perforations on the warm metal bridge
+// screens. This map is shared by colour and depth passes, so the sun
+// also leaves broken bands on the floor. Generate it only on demand.
+function perforatedCopper(){
+  const canvas=document.createElement('canvas')
+  const w=768,h=384
+  canvas.width=w;canvas.height=h
+  const c=canvas.getContext('2d')
+  c.fillStyle='#fff';c.fillRect(0,0,w,h)
+  c.globalCompositeOperation='destination-out'
+  for(let j=0;j<64;j++){
+    c.beginPath()
+    for(let i=0;i<128;i++){
+      const x=i*6+1.5+3*(j%2),z=j*6+3,t=x/w*Math.PI*2,v=z/h
+      const bend=.97*Math.sin(t+v*1.86)+.62*Math.sin(2*t-5*v)
+      const rib=Math.cos(6*t+5.22*bend+v*22.63)
+      const radius=rib>.822?1.083:2.51+.289*Math.sin(3*t+3*v)
+      c.moveTo(x+radius,z)
+      c.arc(x,z,radius,0,Math.PI*2)
+    }
+    c.fill()
+  }
+  const map=new T.CanvasTexture(canvas)
+  map.wrapS=T.RepeatWrapping
+  map.anisotropy=6
+  const m=new T.MeshPhongMaterial({map,vertexColors:true,side:T.DoubleSide,transparent:true,
+    depthWrite:false,alphaTest:.174,specular:0x574336,shininess:29})
+  m.forceSinglePass=true
+  return m
+}
+
 export function stationMaterials(mat){
   mat.stationBasalt=basalt(mat)
+  mat.stationBrick=entryPaving(mat)
   mat.stationMesh=perforated()
   mat.stationSail=sail(mat)
   mat.stationCascade=cascade(mat)
@@ -395,6 +471,7 @@ export function stationMaterials(mat){
   mat.stationDeck=platformMaterial(mat,false)
   mat.stationPavers=platformMaterial(mat,false,true)
   mat.subwayDeck=platformMaterial(mat,true)
+  mat.mitFloor=platformMaterial(mat,'manukau')
   mat.britomartDeck=platformMaterial(mat,'britomart')
   mat.stationInside=inside()
   mat.stationStone=inside(mat.aggregate)
@@ -411,6 +488,8 @@ export function stationMaterials(mat){
     `)
   }
   if(typeof document==='undefined')return
+  let copper
+  Object.defineProperty(mat,'stationCopper',{enumerable:true,get:()=>copper??=perforatedCopper()})
   const canvas=document.createElement('canvas')
   canvas.width=1024;canvas.height=512
   paintStencils(canvas.getContext('2d'))

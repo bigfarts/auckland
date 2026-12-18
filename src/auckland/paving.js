@@ -11,6 +11,7 @@ import {clamp,pathBounds} from './world.js'
 import {createKerbs} from './streetscape-curbs.js'
 import {edgeSeal} from './streetscape-margins.js'
 import {padPaving} from './streetscape-pads.js'
+import {sportPaving} from './streetscape-court-paint.js'
 import {pathMargins,accessFinish} from './access-surface.js'
 import {accessPaths,footwaySides,forecourts,forecourtBays} from './streetscape-access.js'
 import {edenPaint,lanesAcross,markings,medianLine} from './streetscape-markings.js'
@@ -159,6 +160,7 @@ export function raster(b,size,groundHeight=null){
   const restoreWalks=b.level<2&&kerbs.length?edgeSeal(g,b,kerbs):null
   if(b.level<2||b.quality>0)hardstands(g,b,radius+pad)
   if(b.level<2)pathMargins(g,b,pad)
+  sportPaving(g,b,pad)
   trackMask(g,b)
   hamerPaint(g,b)
   airportPaint(g,b)

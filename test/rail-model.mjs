@@ -232,9 +232,10 @@ for(const [seconds,request,expected] of [[trip.end+10,true,'Avondale'],[time+864
   assert.equal(platformFace(x,result.y+home.alt-1.67,z).name,expected)
 }
 
-// Walk both four-car Te Huia formations from the door at Puhinui.
-// The Strand and Pukekohe are the last passenger calls in this survey.
-for(const [id,index,last] of [[0,2,'The Strand'],[6,1,'Pukekohe']]){
+// Te Huia runs through the survey boundary south of Pukekohe.
+// Northbound Auckland calls are drop-off only. Southbound, accept a
+// rider at The Strand or Puhinui and end the ride at the survey limit.
+for(const [id,index,permitted] of [[0,1,false],[0,2,false],[6,2,false],[6,1,true],[6,0,true]]){
   const trip=table.services[id],route=trip.route,cars=formation(route)
   const t0=trip.arrive[index]+13
   const active=t=>table.set(date,t).find(v=>v.id===trip.id)
@@ -248,6 +249,12 @@ for(const [id,index,last] of [[0,2,'The Strand'],[6,1,'Pukekohe']]){
   ride.reset()
   trains.fleet.cars.set(route,cars)
   frame(t0)
+  if(!permitted){
+    assert.notEqual(ride.action?.kind,'board')
+    ride.action={kind:'board',service:trains.visible[0]}
+    assert.equal(ride.press(),false,'A stale request must still respect boarding restrictions')
+    continue
+  }
   assert.equal(ride.action.kind,'board')
   assert.ok(ride.press())
   const rider=trains.aboard
@@ -267,11 +274,19 @@ for(const [id,index,last] of [[0,2,'The Strand'],[6,1,'Pukekohe']]){
   assert.ok(Math.hypot(first.x-previous.x,first.z-previous.z)>72)
   frame(trip.times[index]+100)
   assert.equal(ride.action.kind,'next')
-  assert.ok(ride.press())
-  const out=frame(trip.arrive[index+1]+9)
+  assert.equal(ride.action.index,2)
+  if(index){
+    assert.ok(ride.press())
+  }else{
+    frame(trip.arrive[1]+12)
+    assert.equal(ride.action.kind,'next','No alighting at pickup-only Puhinui')
+    assert.equal(ride.action.index,2)
+    assert.ok(trains.aboard)
+  }
+  const out=frame(trip.arrive[2]+9)
   assert.equal(trains.aboard,null)
   const [u,v]=toRegion(out.x,out.z)
-  assert.equal(platformFace(u,out.y+home.alt-1.67,v).name,last)
+  assert.equal(platformFace(u,out.y+home.alt-1.67,v).name,'Pukekohe')
 }
 
 // Lens pairs follow instance and regional transforms. Coupled cab

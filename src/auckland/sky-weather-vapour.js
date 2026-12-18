@@ -1,3 +1,4 @@
+import {strata,upperLight} from './sky-weather-strata.js'
 import {marineProfile} from './sky-weather-fog.js'
 import {clearSky} from './sky-weather-air.js'
 import {uplight} from './sky-weather-urban.js'
@@ -11,7 +12,7 @@ const volume=`
   uniform vec2 windOffset;
   uniform float weatherTime,cloudBase,cloudCover,rainLevel,mistDensity;
   uniform vec3 sunVector;
-  const vec2 climateOrigin=vec2(7.678,-8.105);
+  const vec2 climateOrigin=vec2(13.236,-15.428);
   const mat2 yaw=mat2(.82913,-.55906,.55906,.82913);
   vec2 deckUV(vec2 ground){return yaw*ground*.1876+vec2(.172,.389);}
   float baseHeight(){return max(.087,.001*cloudBase);}
@@ -49,17 +50,21 @@ const volume=`
     // large cells and band-limit droplets smaller than a march step.
     float broadLod=detailed?max(.0,lod-3.16):lod;
     float lift=smoothstep(.066,.822,sunVector.y)*broken();
-    vec4 billow=cells(q*.137+vec3(.446,.126-evolution-.168*lift,.671),broadLod);
+    vec3 rolls=q;
+    rolls.xz*=1.-vec2(.216,.165)*lift;
+    vec4 billow=cells(rolls*.137+vec3(.446,.126-evolution-.168*lift,.671),broadLod);
     float cool=max(coupling(),.491*broken());
     float layer=(.541-.25*cool-.073*lift)*(weather.r-.5)+.144*(weather.a-.54)+.136*(shear.g-.512);
     layer+=(.319-.041*cool)*(billow.r-.5)+(.278-.035*cool+.038*lift)*(billow.g-.512)+.118*(billow.a-.512);
     float cover=cloudCover;
+    float connected=broken()*smoothstep(.143,.37,cover);
     // The diurnal mixed layer supports more liquid water than a cool
     // stable morning. The response is fitted to angular cloud cover.
     float mixing=(.273-.469*cover)*lift*smoothstep(.115,.302,cover);
     layer+=(cover+mixing-.5)*.661-.013-.112*cool;
     layer+=.078*smoothstep(.62,.977,cover)-.31*(1.-smoothstep(.0,.22,cover));
-    h+=(overcast*.184+.138*lift)*(billow.r-.5);
+    float condensation=h;
+    h+=(overcast*.184+.158*lift)*(billow.r-.5);
     // Weak low-sun convection leaves shallower, separated cells. Dry
     // channels through the cloud column keep a long slant path from
     // merging every distant tuft into a single broad, flat sheet.
@@ -67,6 +72,13 @@ const volume=`
       vec2 drift=(yaw*ground)*vec2(.281,.068);
       vec4 pockets=cells(vec3(drift,.68-.69*evolution),broadLod);
       layer+=cool*(.289*(pockets.r-.519)+.287*(pockets.a-.526)+.087*(billow.a-.518));
+      // Humidity varies across several kilometres. Broad lifts support
+      // vigorous towers. Downdrafts sweep out the space between them.
+      float humidity=.511*shear.b+.159*pockets.b+.33*weather.g;
+      float plume=smoothstep(.317,.697,humidity);
+      float converging=connected*(plume-.504);
+      layer+=converging*(.174+.098*lift)-.029*connected*cool;
+      h-=converging*(.073+.138*lift);
       h+=cool*(.248*(billow.a-.5)+.235*(shear.g-.5)+.073*(pockets.r-.5)+.211*(pockets.a-.5));
     }
     if(overcast>.01&&stratusTable>.5){
@@ -76,8 +88,9 @@ const volume=`
       h-=.116*gap*overcast;
       layer-=.088*gap*overcast;
     }
-    float bank=(.347+.048*cool-.126*lift)*pow(max(0.,(h-.19)*1.242),1.87);
-    float foot=.54*(1.-smoothstep(-.01+.024*cool,.143+.044*cool,h));
+    h=mix(h,condensation,connected*(.721-.552*smoothstep(.118,.447,condensation)));
+    float bank=(.329+.048*cool-.148*lift)*pow(max(0.,(h-.19)*1.242),1.87);
+    float foot=.54*(1.-smoothstep(-.01+.024*cool+.04*connected,.143+.044*cool-.021*connected,h));
     float structure=layer-bank-foot;
     if(structure<-.108)return 0.;
     float erosion=0.,optics=1.;
@@ -88,10 +101,11 @@ const volume=`
       fine.z*=1.+.437*cool;
       vec4 tufts=cells(fine*.614+vec3(.172,.684,.717-evolution*2.71),lod-1.501);
       vec4 wisps=cells((fine.yzx+.096*cool*(tufts.arg-.5))*2.72+vec3(.47-evolution*1.46,.563,.71),lod-.216);
-      erosion=(.165+.052*cool)*(tufts.r-.49)+(.128+.032*cool)*(tufts.g-.53)+.092*(tufts.a-.53);
+      erosion=(.153+.044*cool)*(tufts.r-.49)+(.129+.035*cool)*(tufts.g-.53)+.092*(tufts.a-.53);
       erosion+=(.078+.038*cool)*(wisps.r-.57)+.062*(wisps.g-.58)+.044*(wisps.a-.552);
       float height=smoothstep(.018,.199,h);
       erosion*=mix(.63,.889,cool)+mix(.37,.111,cool)*height;
+      erosion*=1.-connected*(.266-.182*height);
       if(cool>.01){
         // Intermittent condensation inside the bank. Large thermal rolls
         // entrain dry air, tearing small holes through lower droplets.
@@ -112,7 +126,7 @@ const volume=`
         }
       }
     }
-    float density=clamp((structure+erosion)*5.81+.029,0.,1.);
+    float density=clamp((structure+erosion)*(5.81+1.94*connected)+.029,0.,1.);
     density*=mix(1.,.748*optics*pow(density,.385),cool);
     density*=smoothstep(-.108,-.053,structure);
     density*=smoothstep(-.044,.042,h)*(1.-smoothstep(.896,1.012,h));
@@ -120,16 +134,38 @@ const volume=`
   }
   float opticalScale(){return 17.9+8.*rainLevel+6.48*broken()*(1.-coupling());}
 `
-export const cloudShade=volume+marineProfile+`
-  uniform vec4 cloudShadowBox;
-  // Intersect a curved cloud deck with a ray originating at sea level.
-  // Near sunrise a five-degree altitude clamp would project a bank tens
-  // of kilometres in front of the sun despite a clear line of sight.
-  float slant(float h){
-    float r=6371.*sunVector.y;
-    float a=h*(12742.+h);
-    return a/(sqrt(r*r+a)+r);
+// Survey the vertical area with exactly the same optical columns as
+// the oblique sun. Earth curvature matters most at low solar angles.
+export const columnShader=volume+strata+`
+  float obscuredSky(vec2 xz,vec3 direction){
+    if(direction.y<.003)return .0;
+    float above=1.;
+    if(cloudLayers.w>.001){
+      vec3 p=vec3(xz.x,.0,xz.y);
+      above=1.-middleColumn(p,direction,false).x;
+      if(cloudLayers.z>.001)above*=1.-iceColumn(p,direction,false).x;
+    }
+    float floorKm=baseHeight();
+    float distance=upperRange(.0,direction.y,floorKm);
+    if(cloudCover<=.066||distance>44.)return 1.-above;
+    float tau=0.;
+    float dy=depthKm()/float(SHADOW_STEPS);
+    float stepKm=(upperRange(.0,direction.y,floorKm+depthKm())-distance)/float(SHADOW_STEPS);
+    for(int i=0;i<SHADOW_STEPS;i++){
+      float f=float(i)+.5;
+      float y=floorKm+f*dy;
+      vec3 samplePos=vec3(xz.x,y,xz.y);
+      samplePos.xz+=direction.xz*(distance+f*stepKm);
+      tau+=vapour(samplePos,1.196,true)*stepKm*opticalScale();
+      if(tau>6.)break;
+    }
+    float shade=1.-exp(-tau);
+    shade*=1.-smoothstep(27.,44.,distance);
+    return 1.-above*(1.-shade);
   }
+`
+export const cloudShade=columnShader+marineProfile+`
+  uniform vec4 cloudShadowBox;
   void main(){
     vec2 mist=vec2(.5);
     float relief=mistRelief(mistDensity);
@@ -137,32 +173,11 @@ export const cloudShade=volume+marineProfile+`
       vec2 stepUV=vec2(dFdx(coord.x),dFdy(coord.y));
       mist=mix(mist,mistField((coord-.5*stepUV)/(1.-stepUV)),relief);
     }
-    if(sunVector.y<.003||cloudCover<=.066){
-      gl_FragColor=vec4(0.,mist,1.);return;
-    }
-    float floorKm=baseHeight();
-    float distance=slant(floorKm);
-    if(distance>44.){
-      gl_FragColor=vec4(0.,mist,1.);return;
-    }
     vec2 xz=(cloudShadowBox.xy+(coord-.5)/cloudShadowBox.z)*.001;
-    float tau=0.;
-    float dy=depthKm()/float(SHADOW_STEPS);
-    float stepKm=(slant(floorKm+depthKm())-distance)/float(SHADOW_STEPS);
-    for(int i=0;i<SHADOW_STEPS;i++){
-      float f=float(i)+.5;
-      float y=floorKm+f*dy;
-      vec3 samplePos=vec3(xz.x,y,xz.y);
-      samplePos.xz+=sunVector.xz*(distance+f*stepKm);
-      tau+=vapour(samplePos,1.196,true)*stepKm*opticalScale();
-      if(tau>6.)break;
-    }
-    float shade=1.-exp(-tau);
-    shade*=1.-smoothstep(27.,44.,distance);
-    gl_FragColor=vec4(shade,mist,1.);
+    gl_FragColor=vec4(obscuredSky(xz,sunVector),mist,1.);
   }
 `
-export const cloudySky=volume+clearSky+uplight+marineProfile+`
+export const cloudySky=volume+strata+clearSky+uplight+marineProfile+`
   uniform vec3 observer,moonVector;
   uniform float nightLevel,cityGlow;
   uniform sampler2D skyBlue;
@@ -171,6 +186,7 @@ export const cloudySky=volume+clearSky+uplight+marineProfile+`
   uniform sampler2D galaxy;
   uniform float galaxyTable;
   uniform mat3 pole;
+  ${upperLight}
   vec3 milkyWay(vec3 ray){
     if(galaxyTable<.5||sunVector.y>-.109||ray.y<=.0)return vec3(0.);
     vec3 equator=ray*pole;
@@ -194,6 +210,13 @@ export const cloudySky=volume+clearSky+uplight+marineProfile+`
       .394*vapour(p+toward*.518,1.16,false)+
       .524*vapour(p+toward*1.063,1.63,false)+
       .612*vapour(p+toward*2.182,2.17,false);
+    // At a low sun angle the ray can remain inside the cloud layer for
+    // many kilometres. Other cells shade the apparent sunward face.
+    float shallow=coupling()*(1.-smoothstep(.069,.19,toward.y))*(1.-smoothstep(.353,.51,direct));
+    if(shallow>.005){
+      direct+=shallow*(.641*vapour(p+toward*3.614,1.3,false)+
+                          .726*vapour(p+toward*6.189,1.41,false));
+    }
     float upper=exp(-1.72*density);
     if(fine){
       float depth=.023*density+
@@ -237,12 +260,13 @@ export const cloudySky=volume+clearSky+uplight+marineProfile+`
     float shaft=dot(exp(-tau*vec3(1.14,.468,.172)),
                     vec3(forward*1.127,.411*hg(.389,mu),.139*.07957747));
     vec3 litEdge=solar*dawnSun*shaft;
-    float penumbra=exp(-tau*.093)*(.42+.58*elevation);
+    float penumbra=exp(-tau*.127)*(.37+.63*elevation);
     litEdge+=vec3(.837,.316,.062)*penumbra*sunlight.r*close;
     float glitter=exp(-.317*tau)*(.18+.82*elevation)*(.39+.61*(1.-density));
     litEdge+=vec3(1.213,.463,.147)*sunlight.r*glitter;
     float broad=exp(-tau*.254)*(.31+.69*visibility.y)*smoothstep(.0,.84,mu);
     litEdge+=vec3(1.426,.436,.061)*sunlight.r*broad;
+    litEdge*=.346+.363*elevation+.271*visibility.y+.255*smoothstep(.941,.991,mu);
     vec3 hemisphere=vec3(.051,.071,.106)*(.61+.74*elevation);
     hemisphere+=dome*vec3(.234,.216,.356);
     vec3 wrap=vec3(.083,.054,.026)*close*(.27+.67*elevation);
@@ -254,7 +278,9 @@ export const cloudySky=volume+clearSky+uplight+marineProfile+`
     float facingSun=exp(-tau*.657);
     float marbling=.796+.108*elevation+.271*upper;
     vec3 diffuse=ambient*(.51+.18*elevation+.134*facingSun)*marbling;
-    vec3 day=highlight*(.659+.213*elevation+.157*upper)+diffuse+twilight*low;
+    float top=smoothstep(.019,.851,a);
+    vec3 day=highlight*(.588+.315*top+.142*upper)+diffuse*(.891+.162*top)+twilight*low;
+    day*=mix(vec3(1.066,1.015,.988),vec3(1.119,1.047,.947),facingSun);
     day=mix(day,highlight+ambient+twilight*low,1.-glare);
     vec3 light=mix(day,litEdge+dawnSky,morning)+night*nightLevel;
     return light*mix(vec3(1.),vec3(1.126,1.015,.941),reflected);
@@ -286,6 +312,7 @@ export const cloudySky=volume+clearSky+uplight+marineProfile+`
       if(density<.008)continue;
       float solarY=cosineAt(observer.y,sunVector.y,dot(direction,sunVector),t,p.y);
       vec3 sun=beam(p.y,solarY);
+      sun*=1.-cloudLayers.w*(.448*cloudLayers.y+.168*cloudLayers.z);
       float h=(p.y-base)/depthKm();
       vec2 tau=vec2(0.,1.);
       if(sun.g+sun.r>.009){
@@ -307,10 +334,11 @@ export const cloudySky=volume+clearSky+uplight+marineProfile+`
     }
     if(viewer==1.)return vec4(background,1.);
     float depth=first/max(.000001,1.-viewer);
-    float haze=.023*broken()*(1.-cool);
+    float haze=.011*broken()*(1.-cool);
     float fog=1.-exp(-depth*(.018+haze+.011*cloudCover+.036*rainLevel));
     float horizon=1.-smoothstep(.004,.044,y);
-    float distant=smoothstep(17.,38.,depth)*max(cool,.83*broken());
+    float distant=mix(.83*smoothstep(17.,38.,depth)*broken(),
+                      smoothstep(11.,26.,depth),cool);
     float veil=mix(fog,1.,max(horizon,max(distant,smoothstep(27.,44.,depth))));
     if(nightLevel>.001){
       vec3 cloud=observer+direction*depth;
@@ -361,42 +389,24 @@ export const cloudySky=volume+clearSky+uplight+marineProfile+`
       scatter*=mix(vec3(1.),transmission,sheet);
     }
     vec3 airTone=background*(1.-.089*broken()*(1.-cool)*(1.-horizon));
-    airTone*=1.-.387*cool*(1.-nightLevel)*(1.-horizon)*(1.-smoothstep(17.,35.,depth));
+    airTone*=1.-.314*cool*(1.-nightLevel)*(1.-horizon)*(1.-smoothstep(17.,35.,depth));
     vec3 sky=background*viewer+mix(scatter,(1.-viewer)*airTone,veil);
     // A ray which reached the opacity cutoff cannot carry a sharp
     // solar or lunar disc, even if a few per mille of energy remain.
     float alpha=viewer*smoothstep(.008,.023,viewer);
     return vec4(sky,mix(alpha,1.,smoothstep(27.,44.,depth)));
   }
-  uniform sampler2D cirrus;
-  uniform float fibreTable;
-  float thinField(vec2 xz,float km){
-    vec3 v=normalize(vec3(xz.x,km,xz.y));
-    vec2 uv=vec2(.839+atan(v.z,v.x)*.159154943,1.-asin(v.y)*.636619772);
-    float w=textureLod(cirrus,uv,detailedView?.0:1.34).r-.502;
-    return w;
-  }
   vec3 ice(vec3 ray,vec3 background,out float transmission){
+    vec2 layer=iceColumn(observer,ray,detailedView);
+    float veil=layer.x,t=layer.y;
     transmission=1.;
-    if(ray.y<=0.)return background;
-    float t=shell(observer.y,ray.y,8.02);
-    vec2 xz=observer.xz+ray.xz*t-.00188*windOffset+vec2(2.37,4.01);
-    vec2 q=yaw*xz;
-    vec4 high=cells(vec3(.033*q,.413),.0);
-    vec2 swirl=vec2(high.ra-.5)*1.45;
-    vec4 streak=cells(vec3((q+swirl)*vec2(.051,.267),.327),.0);
-    vec4 tiny=cells(vec3((q+swirl)*vec2(.177,.819),.16),.0);
-    float density=.541*high.r+.264*streak.r+.131*streak.a+.064*tiny.r;
-    float veil=smoothstep(.516,.827,density)*(.019+.09*cloudCover);
-    if(fibreTable>.5){
-      float detail=thinField(xz+swirl*.13,8.02-observer.y);
-      float fibre=max(.0,.033+.637*detail);
-      veil+=fibre*(.286+.817*cloudCover)*(1.-.296*coupling())*(1.-.727*smoothstep(.167,.812,sunVector.y));
-    }
-    veil*=smoothstep(.036,.203,ray.y)*(1.-smoothstep(.79,1.,cloudCover));
+    if(veil<.00001)return background;
     float cosine=dot(ray,sunVector);
     vec3 sun=beam(8.,cosineAt(observer.y,sunVector.y,cosine,t,8.));
-    vec3 frost=solar*sun*(.129+hg(.79,cosine)*.204)+background*.51;
+    float phase=hg(.79,cosine);
+    vec3 frost=solar*sun*(.129+phase*.204)+background*.51;
+    vec3 crystal=solar*sun*(.072+.146*phase)+background*.746;
+    frost=mix(frost,crystal,cloudLayers.w);
     transmission=1.-veil;
     return mix(background,frost,veil);
   }
@@ -444,9 +454,11 @@ export const cloudySky=volume+clearSky+uplight+marineProfile+`
     vec3 colour=textureLod(skyBlue,airMap(ray),0.).rgb+milkyWay(ray);
     float high;
     colour=ice(ray,colour,high);
+    vec4 middle=middleColumn(observer,ray,detailedView);
+    if(middle.x>.0001)colour=middleLight(ray,colour,middle);
     vec4 lit=bank(ray,colour,through);
     float deck=smoothstep(.774,.929,cloudCover)*(1.-smoothstep(.051,.137,ray.y));
-    lit.a*=high*(1.-deck)*through;
+    lit.a*=high*(1.-middle.x)*(1.-deck)*through;
     lit.rgb=mix(haze,lit.rgb,through);
     gl_FragColor=lit;
   }

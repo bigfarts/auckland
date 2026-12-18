@@ -1,3 +1,5 @@
+import {heritageAccess} from './station-heritage-access.js'
+import {druryAccess} from './station-drury-access.js'
 import {mitAccess} from './station-manukau-access.js'
 import {strandAccess} from './station-strand-access.js'
 import {hubAccess} from './station-hubs.js'
@@ -138,3 +140,5 @@ easternAccess(connect)
 hubAccess(connect)
 strandAccess(connect)
 mitAccess(connect)
+druryAccess(connect)
+heritageAccess(connect)

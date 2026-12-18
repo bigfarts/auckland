@@ -6,7 +6,7 @@
 const spans={
   Avondale:[[[-19,-7]],[[-27,6,'open'],[17,35],[45,60,'narrow']]],
   'Baldwin Ave':[[[-14,-2],[24,32,'narrow']],[[-14,-3],[23,33,'narrow']]],
-  Drury:[[[-29,5],[21,39]],[[-31,2],[19,37]]],
+  Drury:[[[-7.5,1],[16,38]],[[-14,2],[19,37]]],
   Ellerslie:[[[-72.66,-51,'open'],[-51,10]]],
   Fruitvale:[[[-11,1]],[[-11,1]]],
   'Glen Eden':[[[-24,-6],[32,43,'narrow']],[[-71,-55,'historic'],[-14,-3]]],
@@ -27,7 +27,7 @@ const spans={
   Onehunga:[[[-4,7]]],
   Orakei:[[[19,31]]],
   Otahuhu:[[[-20,40]],[[-46,23]]],
-  Paerata:[[[-5,11],[40,59]],[[-9,9],[39,58]]],
+  Paerata:[[[-4.68,11],[40,59]],[[-9,9],[39,57]]],
   Panmure:[[[-58,65,'span']],[[-57,66,'span']]],
   Papakura:[[[-68,-38],[-2,27]],[[-8,16],[44,67],[67,99,'open']],[[-57,-26,'open']]],
   Papatoetoe:[[[-7,17]]],
@@ -57,6 +57,10 @@ export function canopies(s){
 // Survey roof polygons already represented by the new three-dimensional
 // canopies. Do not extrude a solid ground-floor house below a canopy.
 const stationRoofs=new Set([
+  // Swanson red bridge and Parnell station entrances.
+  3718468,3718497,-1163600816,
+  // Drury and Paerātā station entrances.
+  4239814,
   // MIT Manukau terminal and western service crossing.
   4140389,-173280279788,
   // Henderson and Papakura off-street bridges.

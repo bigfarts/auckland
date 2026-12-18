@@ -3,10 +3,85 @@
 // Add PHOTO=1 to verify high-resolution captures and cancellation.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {Matrix3,Vector3} from 'three'
+import {Matrix3,Vector3,Vector4} from 'three'
 import {observer,cityInstant,ephemeris} from '../src/auckland/celestial.js'
 import {starRotation,lunarRotation} from '../src/auckland/sky-weather-stars.js'
 import {nearbyLight,urbanEmission} from '../src/auckland/sky-weather-urban.js'
+import {readForecast,weatherURL} from '../src/auckland/forecast.js'
+import {weatherUniforms} from '../src/auckland/weather-uniforms.js'
+import {Climate,climateQuery} from '../src/auckland/climate.js'
+import {projectLayers} from '../src/auckland/sky-weather-strata.js'
+
+// The issue time is local to the test. The layered fixture follows the
+// Auckland model's 15-minute, 33% total, 26/17/1% low/middle/high report.
+const current={
+  time:Math.floor(Date.now()/1000),interval:900,temperature_2m:21.2,relative_humidity_2m:78,
+  dew_point_2m:17.3,precipitation:.05,weather_code:51,cloud_cover:33,
+  cloud_cover_low:26,cloud_cover_mid:17,cloud_cover_high:1,visibility:10100,
+  wind_speed_10m:4,wind_direction_10m:20,wind_gusts_10m:10.5
+}
+const report=readForecast({current})
+assert.equal(report.cloud,.33)
+assert.deepEqual([report.cloudLow,report.cloudMid,report.cloudHigh,report.layerWeight],[.26,.17,.01,1])
+assert.equal(readForecast({current:{...current,cloud_cover_high:null}}).layerWeight,0)
+assert.throws(()=>readForecast({current},(current.time+7200)*1000))
+const fractions=new Vector4(),projected=new Vector4()
+for(let y=-.2;y<1.01;y+=.05){
+  let previous=[0,0,0,1]
+  for(let i=0;i<=100;i++){
+    const p=i/100
+    const next=projectLayers(fractions.set(p,p,p,1),y,projected).toArray()
+    assert.ok(next.every((v,k)=>v>=previous[k]&&v<=1))
+    if(!i||i===100)assert.deepEqual(next,[p,p,p,1])
+    previous=next
+  }
+}
+for(const raw of ['-1,0,1','0.3,,.9','1,2,3','0.26,.52','0.26,hello,0.12']){
+  assert.equal(climateQuery(new URLSearchParams({layers:raw})).layers,undefined)
+}
+const station=()=>({camera:{position:new Vector3()},weather:weatherUniforms(new Vector3()),invalidate(){}})
+const originalFetch=globalThis.fetch
+try{
+  let polls=0
+  globalThis.fetch=async(url,options)=>{
+    polls++
+    assert.equal(url,weatherURL)
+    assert.equal(options.credentials,'omit')
+    const q=new URL(url).searchParams
+    assert.equal(q.get('latitude'),'-36.8485')
+    assert.equal(q.get('longitude'),'174.7633')
+    assert.ok(q.get('current').split(',').includes('cloud_cover_high'))
+    return {ok:true,json:async()=>({current})}
+  }
+  const city=new Climate(station(),new URLSearchParams('weather=broken'))
+  assert.ok(await city.live())
+  for(let i=0;i<410;i++)city.advance(.05)
+  assert.deepEqual(city.u.cloudLayers.value.toArray(),[.26,.17,.01,1])
+  const snapshot=city.url(new URL('https://example.test/app/'))
+  const replay=new Climate(station(),snapshot.searchParams)
+  assert.equal(replay.liveStatus,'off')
+  assert.equal(replay.target.cloud,.33)
+  assert.deepEqual(replay.u.cloudLayers.value.toArray(),[.26,.17,.01,1])
+  assert.equal(polls,1)
+  city.set({wind:8,immediate:true})
+  assert.equal(city.liveStatus,'off')
+  assert.deepEqual(city.u.cloudLayers.value.toArray(),[.26,.17,.01,1])
+  city.set({cloud:.723})
+  city.advance(.06)
+  assert.ok(city.u.cloudLayers.value.w>0&&city.u.cloudLayers.value.w<1)
+  for(let i=0;i<180;i++)city.advance(.05)
+  assert.deepEqual(city.u.cloudLayers.value.toArray(),[0,0,0,0])
+  assert.equal(city.u.cloudCover.value,.723)
+  assert.ok(!city.url(snapshot).searchParams.has('layers'))
+  city.set({layers:[0,0,1],immediate:true})
+  assert.equal(city.target.cloud,1)
+  assert.ok(city.u.cloudCover.value<.5)
+  city.set({weather:'clear',immediate:true})
+  assert.equal(city.u.cloudLayers.value.w,0)
+}finally{
+  globalThis.fetch=originalFetch
+}
+console.log('Layered report, offline replay and coverage slider checked')
 
 const asset=name=>readFileSync(new URL('../public/assets/atmosphere/'+name,import.meta.url))
 for(const stem of ['cirrus','stratus','galaxy','lunar']){
@@ -66,10 +141,21 @@ if(process.env.URL){
     page.on('console',m=>{
       if(m.type()==='error'||/INVALID_OPERATION|feedback loop/.test(m.text()))errors.push(m.text().slice(0,640))
     })
+    await page.addInitScript(()=>{
+      addEventListener('error',e=>window._weatherLoadError=e.message)
+      addEventListener('walk-load-failure',e=>window._weatherLoadError=e.detail.message)
+    })
     const url=process.env.URL+'?debug&probes=0&traffic=0&q='+quality+
       '&weather=original&here=-458,-3346,-2.518,-.154,97.7,39.8'
-    await page.goto(url)
-    await page.waitForFunction(()=>window.view?.sky&&view.climate&&window.region,null,{timeout:120000})
+    await page.goto(url,{waitUntil:'domcontentloaded',timeout:120000})
+    try{
+      await page.waitForFunction(()=>window._weatherLoadError||window.view?.sky&&view.climate&&window.region,null,{timeout:120000})
+      const fatal=await page.evaluate(()=>window._weatherLoadError)
+      if(fatal)throw Error(fatal)
+    }catch(error){
+      if(errors.length)console.error(errors.slice(0,4))
+      throw error
+    }
     const first=await page.evaluate(()=>{
       const {weather,climate,sky}=view
       const initial=[weather.weatherMode.value,weather.weatherSky.value,sky.ready]
@@ -98,8 +184,8 @@ if(process.env.URL){
         for(let i=0;i<data.length;i+=4)sum+=data[i]
         return sum/(255*rt.width*rt.height)
       }
-      function change(weather,hours){
-        climate.set({weather,hours,immediate:true})
+      function change(weather,hours,layers){
+        climate.set({weather,hours,layers,immediate:true})
         sky.update(true)
         return density()
       }
@@ -137,9 +223,15 @@ if(process.env.URL){
       const layer=inversion()
       change('mist',.5)
       const night=inversion()
+      const empty=change('broken',13,[0,0,0])
+      const ice=change('broken',13,[0,0,1])
+      const mid=change('broken',13,[0,1,0])
+      const mixed=change('broken',13,[.26,.17,.01])
+      if(!read(skyMap,.47,.63))throw Error('Missing layered radiance')
       change('clear',.5)
       return {size:[skyMap.image.width,skyMap.image.height],mips:skyMap.generateMipmaps,
-        sunrise,clear,cloud,rain,layer,night,light,reuse,restored:target===original,extent:footprint.z}
+        sunrise,clear,cloud,rain,layer,night,empty,ice,mid,mixed,light,reuse,
+        restored:target===original,extent:footprint.z}
     })
     assert.equal(maps.size[0],2*maps.size[1])
     assert.ok(maps.mips&&maps.light&&maps.reuse&&maps.restored&&maps.extent>0)
@@ -148,6 +240,9 @@ if(process.env.URL){
     assert.ok(maps.cloud>.06&&maps.cloud<.89&&maps.rain>.89)
     assert.ok(maps.layer.seam<=3&&maps.layer.span.every(s=>s>117))
     assert.deepEqual(maps.layer,maps.night)
+    assert.equal(maps.empty,0)
+    assert.ok(maps.ice>.04&&maps.ice<.42&&maps.mid>.71)
+    assert.ok(maps.mixed>.008&&maps.mixed<.65)
     await page.waitForFunction(()=>view.sky.ready&&view.scene.getObjectByName('Southern stars')?.visible,null,{timeout:30000})
     if(process.env.PHOTO){
       const {checkEXR,checkGainMap}=await import('./film.mjs')

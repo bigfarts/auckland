@@ -10,7 +10,11 @@ const border=s=>s==='north'||s==='south'
 const clamp=(x,l,r)=>Math.max(l,Math.min(r,x))
 const ramp=(a,b,t)=>{const x=clamp((t-a)/(b-a),0,1);return x*x*(3-2*x)}
 const day=86400
-const clock=t=>String(Math.floor(t/3600)%24).padStart(2,'0')+':'+String(Math.floor(t/60)%60).padStart(2,'0')
+const clock=t=>{
+  const m=(Math.floor(t/60)%1440+1440)%1440
+  return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
+}
+const dateKey=t=>new Date(t).toISOString().slice(0,10).replaceAll('-','')
 const key=(x,z)=>Math.floor(x/90)*4096+Math.floor(z/90)
 const distance=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z)
 const normalize=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
@@ -151,16 +155,44 @@ class Route{
 }
 
 class Service{
-  constructor(id,[pattern,times,dwell,adjust],routes){
+  constructor(id,[pattern,times,dwell,adjust],routes,publicCalls){
     this.id=id
     this.route=routes[pattern]
     this.times=times
     this.adjust=adjust
+    // Public permissions are separate from physical door openings.
+    // Te Huia has both drop-off-only and pickup-only stops in Auckland.
+    this.publicCalls=publicCalls
+    const {calls,enter,leave}=this.route
+    const rows=publicCalls?.map(([code,,,,pickup,dropOff])=>({code,pickup,dropOff}))
+    const at=code=>rows?.find(r=>r.code===code)
+    this.pickup=calls.map((code,j)=>!border(code)&&j<calls.length-1&&!!(at(code)?.pickup??!enter))
+    this.dropOff=calls.map((code,j)=>!border(code)&&!!(at(code)?.dropOff??(!leave||j===0)))
     this.arrive=times.map((t,i)=>t-dwell[i])
     this.start=this.arrive[0]
     this.end=times.at(-1)+(this.route.leave?0:32)
     this.duration=times.slice(1).map((t,j)=>this.arrive[j+1]-times[j])
     this.curves=this.route.legs.map((e,i)=>e.pace(this.duration[i]))
+  }
+  itinerary(labels,offset){
+    const result=[]
+    const {route}=this
+    const add=(code,station,platform,seconds,pickup,dropOff,index)=>{
+      const scheduledSeconds=offset+seconds
+      const call={code,station,platform,scheduledSeconds,scheduled:clock(scheduledSeconds),
+        pickup:!!pickup,dropOff:!!dropOff,mapped:index>=0}
+      if(index>=0){
+        const {x,z}=route.point(route.stops[index])
+        Object.assign(call,{station:labels[code][0],platform:labels[code][1],x,z})
+      }
+      result.push(call)
+    }
+    if(this.publicCalls){
+      for(const row of this.publicCalls)add(...row,route.calls.indexOf(row[0]))
+    }else route.calls.forEach((code,j)=>{
+      if(!border(code))add(code,...labels[code],this.times[j]+(this.adjust[j]||0),this.pickup[j],this.dropOff[j],j)
+    })
+    return result
   }
   move(t,out={}){
     const route=this.route
@@ -221,7 +253,7 @@ export class Timetable{
     this.routes=patterns.map(p=>new Route(p,coords,parts,labels))
     const returnRoute=this.routes.find(r=>!r.units&&r.calls[0]==='9241')
     if(data.strand&&returnRoute)this.strand=new Strand(data.strand,coords,returnRoute,regionalDimensions.diesel)
-    this.services=trips.map((r,id)=>new Service(id,r,this.routes))
+    this.services=trips.map((r,id)=>new Service(id,r,this.routes,data.publicCalls?.[id]))
     this.schedules=schedules
     this.visible=[]
     this.byName=new Map()
@@ -256,32 +288,31 @@ export class Timetable{
   }
   serviceDay(midnight){
     const d=new Date(midnight)
-    const stamp=d.toISOString().slice(0,10).replaceAll('-','')
+    const stamp=dateKey(midnight)
     const id=this.calendar[stamp]??this.weekly[d.getUTCDay()]
     return this.schedules[id]
   }
   // A 00:10 arrival may belong to the previous evening's train.
-  schedule(midnight){
-    this.stamp=midnight
-    this.byStop.clear()
-    this.active=[]
-    const rows=[]
+  buildDay(midnight){
+    const byStop=new Map(),active=[],rows=[]
     for(let offset=-day;offset<=day;offset+=day){
-      for(const i of this.serviceDay(midnight+offset*1000)){
+      const serviceDateUTC=midnight+offset*1000
+      const published=Object.hasOwn(this.calendar,dateKey(serviceDateUTC))
+      for(const i of this.serviceDay(serviceDateUTC)){
         const trip=this.services[i],route=trip.route
         if(offset<0&&trip.end+offset< -7200)continue
-        const row={trip,offset,start:trip.start+offset,end:trip.end+offset,state:{}}
+        const row={trip,offset,start:trip.start+offset,end:trip.end+offset,state:{},published}
         rows.push(row)
-        if(offset<=0)this.active.push(row)
+        if(offset<=0)active.push(row)
         for(let j=0;j<route.calls.length;j++){
           const code=route.calls[j]
           if(border(code))continue
-          if(!this.byStop.has(code))this.byStop.set(code,[])
-          this.byStop.get(code).push({row,j,t:trip.times[j]+offset,arrival:trip.arrive[j]+offset})
+          if(!byStop.has(code))byStop.set(code,[])
+          byStop.get(code).push({row,j,t:trip.times[j]+offset,arrival:trip.arrive[j]+offset})
         }
       }
     }
-    for(const list of this.byStop.values()){
+    for(const list of byStop.values()){
       list.sort((a,b)=>a.t-b.t)
       // Keep a set on the platform through a routine reversal. A
       // through train or another platform call interrupts the layover.
@@ -320,6 +351,11 @@ export class Timetable{
         cars.push({id:index,cab:route.direction?2:0})
       }
     }
+    return {stamp:midnight,byStop,active}
+  }
+  schedule(midnight){
+    Object.assign(this,this.pendingDay?.stamp===midnight?this.pendingDay:this.buildDay(midnight))
+    this.pendingDay=null
   }
   set(midnight,seconds){
     if(seconds>=day||seconds<0){
@@ -354,25 +390,43 @@ export class Timetable{
     return false
   }
   codes(name){
-    return this.labels[name]?[name]:this.byName.get(normalize(name))||[]
+    const code=String(name).trim().replace(/^(\d+)-[0-9a-f]+$/i,'$1')
+    return Object.hasOwn(this.labels,code)?[code]:this.byName.get(normalize(name))||[]
   }
   departures(name,platform=null,count=3,arrivals=false){
+    return this.departuresAt(this.stamp,this.now,name,platform,count,arrivals)
+  }
+  // Away from the tracks the renderer sleeps. Read the current clock
+  // without moving a visible train, a passenger or a crossing barrier.
+  departuresAt(dateUTC,now,name,platform=null,count=3,arrivals=false,details=false){
     const codes=this.codes(name)
+    if(!codes.length||count<=0||!Number.isFinite(dateUTC)||!Number.isFinite(now))return []
+    if(this.stamp!==dateUTC&&this.pendingDay?.stamp!==dateUTC)this.pendingDay=this.buildDay(dateUTC)
+    const {byStop}=this.stamp===dateUTC?this:this.pendingDay
     const list=[]
     for(const code of codes){
       const [station,face]=this.labels[code]
       if(platform!=null&&String(platform)!==face)continue
-      for(const {row,j,t,arrival} of this.byStop.get(code)||[]){
-        if(t<this.now)continue
-        const {trip}=row,{route,id}=trip
-        if(!arrivals&&j===route.calls.length-1)continue
+      let found=0
+      for(const {row,j,t,arrival} of byStop.get(code)||[]){
+        if(t<now)continue
+        const {trip,offset,published}=row,{route,id}=trip
+        if(!arrivals&&!trip.pickup[j])continue
+        const scheduledSeconds=t+(trip.adjust[j]||0)
         list.push({line:route.line,id,station,platform:face,destination:route.destination,code,
-          eta:arrival-this.now,departure:t-this.now,scheduled:clock(t+(trip.adjust[j]||0)),
+          eta:arrival-now,departure:t-now,scheduled:clock(scheduledSeconds),scheduledSeconds,
+          serviceDateUTC:dateUTC+offset*1000,dateUTC,published,direction:route.direction,
+          pickup:trip.pickup[j],dropOff:trip.dropOff[j],
           origin:route.origin,terminus:j===route.calls.length-1,call:j})
-        if(list.length>=count*2&&codes.length<2)break
+        if(++found>=count)break
       }
     }
-    return list.sort((a,b)=>a.departure-b.departure).slice(0,count)
+    const result=list.sort((a,b)=>a.departure-b.departure).slice(0,count)
+    if(details)for(const row of result){
+      const trip=this.services[row.id]
+      row.calls=trip.itinerary(this.labels,(row.serviceDateUTC-dateUTC)*.001)
+    }
+    return result
   }
   crossing(x,z){
     const id=Math.round(4*x)*1048576+Math.round(4*z)

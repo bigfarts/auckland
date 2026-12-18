@@ -262,7 +262,12 @@ function terminal(b,f,id){
   // landing. A continuous rail here would seal off the ramp entrance.
   for(const [i,j,start=0] of rails){
     const {q}=d[i],end=q[(j+1)%4]
-    railing(b,f,edge(q[j],end,start),end)
+    if(id===west&&i===0&&j===2){
+      // Gate for concurrent calls on the inner basin, above the upper
+      // apron. The boarding plate comes and goes with the ship.
+      railing(b,f,q[j],edge(q[j],end,.548))
+      railing(b,f,edge(q[j],end,.622),end)
+    }else railing(b,f,edge(q[j],end,start),end)
   }
 }
 export function ferryPier(b,id){

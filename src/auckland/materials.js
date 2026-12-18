@@ -7,6 +7,7 @@ import {airportMaterials} from './airport-materials.js'
 import {architectureMaterials} from './architecture-materials.js'
 import {forestMaterials} from './forest.js'
 import {courtMaterial} from './streetscape-court.js'
+import {twineMaterial} from './streetscape-twine.js'
 import {palingMaterial} from './streetscape-paling.js'
 import {tactileMaterial} from './streetscape-tactile.js'
 import {stationMaterials} from './station-materials.js'
@@ -37,6 +38,7 @@ export function cityMaterials(mat){
   }),'footing')
   mat.motorway=chipseal(mat)
   mat.court=courtMaterial(mat)
+  mat.twine=twineMaterial()
   mat.paling=palingMaterial(mat)
   mat.tactile=tactileMaterial(mat)
   mat.backboard=mat.court
@@ -89,6 +91,6 @@ export function meshFrom(part,mat,district){
   const mesh=new T.Mesh(g,sheet?m.onSheet(sheet,g):m)
   mesh.name='Auckland '+part.id
   mesh.receiveShadow=true
-  mesh.castShadow=!['kerb','tactile','glass','screenGlass','winterGlass','diode','archRecess','court','stationGlass','airportPane','stationMark'].includes(part.id)
+  mesh.castShadow=!['kerb','tactile','glass','screenGlass','winterGlass','diode','archRecess','court','twine','stationGlass','airportPane','stationMark'].includes(part.id)
   return mesh
 }

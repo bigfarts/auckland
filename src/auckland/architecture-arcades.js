@@ -1,7 +1,8 @@
 import {clamp,hash,within} from './world.js'
 import {shade} from '../mesh.js'
-import {garageBays} from './architecture-access.js'
-import {portalPlan,entryGlass,listingCards} from './architecture-portal.js'
+import {shopBays,shopNumbers} from './architecture-tenancies.js'
+import {portalPlan,entryGlass} from './architecture-portal.js'
+import {printWindow} from './architecture-shop-print.js'
 import {topLight,tileBase} from './architecture-shop-cornice.js'
 import {insideArcade} from './architecture-walk.js'
 import {recess} from './architecture-recess.js'
@@ -27,7 +28,7 @@ export function customers(b,m){
   }
   return people
 }
-function publicFace(b,m,e,p,retail){
+function publicFace(b,m,e,p,retail,labels){
   const {cx,cz,nx,nz,w}=e
   if(w<2.58)return
   const x=cx+nx*2,z=cz+nz*2
@@ -46,15 +47,14 @@ function publicFace(b,m,e,p,retail){
   // The back of the Papakura shops faces the station access ramp.
   // Keep the shopfront, without an awning crossing the ramp.
   if(m.id===4203497&&nx>.76&&nz<-.19)clear=.193
-  const span=retail?(p.central?6.61:7.74):9.36
-  const count=p.kind===10?garageBays(w):clamp(Math.round(w/span),1,34)
+  const cuts=shopBays(e,p,retail,labels,street,clear)
   const units=[]
-  for(let k=0;k<count;k++){
-    const t=w*((k+.5)/count-.5),x=cx+nz*t,z=cz-nx*t
+  for(let k=1;k<cuts.length;k++){
+    const t=.5*(cuts[k]+cuts[k-1]),x=cx+nz*t,z=cz-nx*t
     const grade=b.ground(x+nx*.3,z+nz*.3)
-    units.push({t,x,z,w:w/count,grade})
+    units.push({t,x,z,w:cuts[k]-cuts[k-1],grade})
   }
-  return {units,street,clear,retail}
+  return {units,street,streetName:route?.road.name,clear,retail}
 }
 
 // A shop point belongs to the measured shell containing it. Associate its sign
@@ -65,7 +65,7 @@ export function arcades(b,m,lines,p,reserved=[]){
   const labels=customers(b,m)
   const retail=p.kind===4||labels.length>0
   for(const e of lines){
-    const a=publicFace(b,m,e,p,retail)
+    const a=publicFace(b,m,e,p,retail,labels)
     if(a)result.set(e,a)
   }
   const candidates=[]
@@ -98,6 +98,7 @@ export function arcades(b,m,lines,p,reserved=[]){
   if(title&&p.title&&!labels.some(l=>l.name.toLowerCase()===p.title.toLowerCase())){
     title.label={name:p.title,detail:'building'}
   }
+  shopNumbers(b.region,m,result)
   return result
 }
 
@@ -138,15 +139,20 @@ function palette(label,seed){
 function inventory(label,shop,seed){
   const d=label?.detail||'',name=label?.name||''
   if(!shop)return 0
-  if(/musical_instrument/.test(d))return 6
+  if(/musical_instrument/.test(d)||/\b(?:musicworks|rockshop|guitars|music store)\b/i.test(name))return 6
+  if(/\b(?:dentist|dental|physio(?:therapy)?|therapy|massage|doctor|medical|health|clinic|optometrist|podiatry|veterinary)\b/i.test(name))return 5
+  if(/\b(?:pharmacy|chemist)\b/i.test(name))return 7
   if(/pharmacy|chemist|cosmetic|optician/.test(d))return 7
   if(/clothes|shoe|department_store|fashion|tailor|bag/.test(d))return 4
   if(/hardware|doityourself|car_parts|paint|tools/.test(d)||/hardware|mitre 10|^bunnings|^repco\b/i.test(name))return 10
   if(/hair|beauty|nail|barber/.test(d)||/hairdress|barbers?|nail spa/i.test(name))return 11
-  if(/florist|garden_centre|plant_nursery/.test(d))return 12
+  if(/florist|garden_centre|plant_nursery/.test(d)||/\b(?:florists?|flowers)\b/i.test(name))return 12
   if(/greengrocer|produce/.test(d)||/fruit (?:world|mart|market)/i.test(name))return 13
   if(/bakery|confectionery|pastry/.test(d)||/bakehouse|bakery|pâtisserie/i.test(name))return 14
   if(/books|stationery|newsagent|library/.test(d)||/^Paper Plus|bookshop|bookstore/i.test(name))return 15
+  if(/\b(?:coffee|espresso|caf[eé]|roastery|tea house)\b/iu.test(name))return 2
+  if(/\b(?:restaurant|takeaways?|pizzeria|pizza|kebab|noodles?|fish.bar|grill|kitchen|sushi|burgers?|eatery)\b/i.test(name))return 3
+  if(/\b(?:grocer|dairy|dairies|mini mart|supermarket|superette|convenience store)\b/i.test(name))return 1
   if(/bank|building|office|travel_agency|hotel|agency|lawyer|financial|estate|service|centre|studio/.test(d))return 0
   if(/doctor|dentist|medical|health|vet|clinic|laundry|massage|gallery|pet_grooming/.test(d))return 5
   if(/electronics|copyshop|computer|car|repair|parts|interior|kitchen|lighting|art/.test(d))return 0
@@ -168,7 +174,7 @@ function stile(b,x,y,h,w,z,col){
   if(!b.level)rib(b,x,y,h,w,z,col)
   else board(b,x-w*.5,x+w*.5,y,h,z,col)
 }
-function door(b,x,base,head,w,metal,sign,letter,name,seed){
+function door(b,x,base,head,w,metal,sign,letter,name,seed,number){
   const l=x-w*.5,r=x+w*.5
   bar(b,l,r,base+.063,.126,.19,metal)
   bar(b,l,r,head,.096,.185,metal)
@@ -180,6 +186,11 @@ function door(b,x,base,head,w,metal,sign,letter,name,seed){
   for(const v of [.812,1.243])b.pipe([handle,base+v,.084],[handle,base+v,.227],.014,0xbeb69d,'metal',.014,5,false)
   const other=x-hinge*(w*.5-.114)
   board(b,other-.084,other+.084,head-.126,head-.042,.17,metal)
+  if(number&&head-base>1.927&&w>.79){
+    const y=head-.183,width=.113+number.length*.079
+    board(b,x-width*.5,x+width*.5,y-.078,y+.078,.091,0x232a2a)
+    b.label(number,x,y,.095,width-.033,.137,0xf4efda,0x232a2a,'number')
+  }
   if(name&&seed%3!==1){
     const span=clamp(name.length*.051,.317,w-.395)
     b.label(name,x,base+1.582,.089,span,.109,0xf8f3e8,null,'shopfront')
@@ -296,7 +307,7 @@ export function display(b,unit,cap,low,p,a,k,room=false){
       recess(b,inset,l,base+frame*.5,.074,frame,.079,.494)
       if(p.characterRow&&detail&&rail&&shop)topLight(b,l+.033,r-.034,barHeight+.023,head-.084,p,seed)
       if(doors&&i===entry){
-        const opening=()=>door(b,x,base,split,glass?.width||span,metal,sign,letter,label?.name,seed)
+        const opening=()=>door(b,x,base,split,glass?.width||span,metal,sign,letter,label?.name,seed,unit.number)
         if(glass)b.at(0,0,-glass.shift,0,opening)
         else opening()
         continue
@@ -304,7 +315,7 @@ export function display(b,unit,cap,low,p,a,k,room=false){
       board(b,l,r,down,sill,.177,tiled?shade(sign,.637):fasciaColour,.489)
       if(!detail)continue
       bar(b,l+.023,r-.023,sill,.052,.232,metal)
-      if(estate&&Math.abs(i-entry)<=2)listingCards(b,l,r,base,barHeight,i+seed,sign)
+      const occupied=printWindow(b,l,r,base,barHeight,seed,unit,stock,estate,i,entry,count,sign,metal)
       if(tiled&&p.characterRow)tileBase(b,l+.006,r-.006,base,sill,seed)
       else if(tiled){
         for(let j=1;j<4;j++){
@@ -312,8 +323,8 @@ export function display(b,unit,cap,low,p,a,k,room=false){
           board(b,l,r,v-.004,v+.004,.183,0x797672)
         }
       }
-      board(b,l+.031,r-.031,base+1.039,base+1.054,.085,0xbabbb2)
-      if((seed&32)===32)board(b,l+.031,r-.031,base+1.062,base+1.074,.084,0xbbbfb8)
+      if(!occupied)board(b,l+.031,r-.031,base+1.039,base+1.054,.085,0xbabbb2)
+      if(!occupied&&(seed&32)===32)board(b,l+.031,r-.031,base+1.062,base+1.074,.084,0xbbbfb8)
       recess(b,inset,x,sill,span,.086,.137,.39)
     }
     stile(b,right,base,head,.065,.158,metal)

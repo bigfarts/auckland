@@ -240,6 +240,8 @@ export const atmosphere=clearSky+`
     float marine=smoothstep(.097,.372,angle)*(1.-.352*smoothstep(.46,.874,angle));
     balance*=mix(vec3(1.),vec3(.627,.879,.972),marine);
     balance*=mix(vec3(.852,.911,.931),vec3(1.),smoothstep(.008,.139,angle));
+    float height=smoothstep(.018,.304,angle)*(1.-smoothstep(.532,1.,angle));
+    balance*=mix(vec3(1.),vec3(.719,.907,1.034),height);
     sky*=mix(vec3(1.),balance,day);
     // Eye adaptation at civil twilight. The aerosol path at grazing
     // incidence is much longer than the molecular scattering path.

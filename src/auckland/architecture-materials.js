@@ -9,6 +9,9 @@ import {stadiumMaterials} from './architecture-membrane.js'
 import {sacredMaterials} from './architecture-sacred-material.js'
 import {parkingMaterial} from './architecture-park-material.js'
 import {inventories} from './architecture-interiors.js'
+import {printMaterial} from './architecture-print.js'
+import {universityMaterials} from './university.js'
+import {roomRay,retailCeiling,retailFloor} from './architecture-shop-light.js'
 import {displayCabinets} from './architecture-displays.js'
 import {ferryDial} from './quay-dial.js'
 import {flagMaterial} from './harbour.js'
@@ -19,9 +22,17 @@ import {flagMaterial} from './harbour.js'
 const decode=`
   vec2 tag=floor(uv/vec2(512.,128.));
   elevation=vec4(uv-tag*vec2(512.,128.),tag);
+  shopEntry=vec2(0.,-1.);
+  if(tag.x>=32.){
+    float bay=floor(elevation.x/64.);
+    float recess=floor(elevation.y*.5);
+    elevation.xyz-=vec3(bay*64.,recess*2.,16.);
+    shopEntry=vec2(recess*.01,bay-.5);
+  }
 `
 const windows=`
 varying vec4 elevation;
+varying vec2 shopEntry;
 uniform samplerCube reflectedStreet;
 uniform sampler2D castStone;
 uniform sampler2D clay;
@@ -194,14 +205,7 @@ const interior=`
     mirror+=sunnyPane(reflected,facing,retail?.23:.09,incidence*sunlitBay)*(curtain?1.053:.734);
     // Intersect the view ray with side walls, ceiling, floor and back of the
     // same room from each pane. Blinds sit a hand's width behind the glass.
-    vec2 ray=travel*(retail?vec2(.58,.398):house?vec2(.438,.343):vec2(.464,.318));
-    float frontage=retail?max(mod(salt,64.),1.):2.;
-    float halfWidth=frontage*.5;
-    float depth=retail?3.177+1.79*key:4.24;
-    vec2 room=vec2(retail?pane.x-halfWidth:mod(pane.x+mod(salt,2.),2.)-1.,point.y-.5);
-    vec2 reach=(vec2(halfWidth,.478)-room*sign(ray))/max(abs(ray),vec2(.00018));
-    float journey=clamp(min(reach.x,reach.y),0.,depth);
-    vec2 wall=room+journey*ray;
+    ${roomRay}
     float ceiling=step(reach.y,reach.x)*step(.472,wall.y);
     float floorHit=step(reach.y,reach.x)*step(wall.y,-.47);
     float illum=.322+.513*tenant+.121*row;
@@ -218,19 +222,22 @@ const interior=`
     roomLight+=ceiling*palette*(.014*(1.-.36*grid)+lamp*on*(retail?.76:.241));
     vec2 blind=axis+.129*ray;
     if(retail){
+      ${retailCeiling}
       // A shelf against a side wall is seen edge-on. The rear wall stops
       // at both corners instead of sliding through neighbouring tenancies.
       float aisle=1./clamp(frontage/floor(frontage/6.14+1.),3.942,6.432);
       if(form==24.)aisle=1./max(4.96,frontage);
-      float flank=step(reach.x,min(depth,reach.y));
+      float flank=step(reach.x,min(stop,reach.y));
       float backU=mix(wall.x,sign(wall.x)*(halfWidth+depth-journey),flank);
       float offset=.5+.28*(key-.5);
       // The back-wall cabinets end at y=207 on the 256-unit artwork.
       // Map their plinth to the ray's actual back wall / floor junction.
       float rearV=form>=24.&&form<26.?wall.y+.5:.191+.793*(wall.y+.478);
       vec2 backUV=vec2(backU*aisle+offset,rearV);
-      float nearZ=.742+.674*key;
-      vec2 frontUV=vec2((room.x+ray.x*nearZ)*aisle+offset,room.y+.5+ray.y*nearZ);
+      float nearZ=1.031+.723*key;
+      float toShelf=nearZ-inset;
+      float showcase=entrance<0.?offset:.5-(entrance-halfWidth)*aisle;
+      vec2 frontUV=vec2((room.x+ray.x*toShelf)*aisle+showcase,room.y+.5+ray.y*toShelf);
       float section=floor(backUV.x);
       float parts=roomKey(vec2(section,salt+23.));
       float index=form-16.;
@@ -254,20 +261,11 @@ const interior=`
       float show=display.a*cover*(frontPart>.816&&form<26.?.0:1.);
       float ambient=(.152+.139*key)*(.649+.482*parts)*(1.-.492*flank);
       float shelf=(1.-ceiling)*(1.-floorHit);
-      vec2 tiles=vec2(wall.x*2.23,journey*1.67);
-      vec2 joints=abs(fract(tiles+.5)-.5);
-      float mortar=smoothstep(.006,.021,min(joints.x,joints.y));
-      float polish=smoothstep(.091,.312,abs(wall.x+.31*journey));
-      float counterShade=.42+.58*smoothstep(.11,.693,abs(journey-nearZ));
-      float wallContact=.46+.54*smoothstep(.02,.34,min(halfWidth-abs(wall.x),depth-journey));
-      vec3 floorTile=mix(vec3(.048,.039,.031),vec3(.073,.074,.071),key);
-      float tiling=.837+.163*mix(mortar,.8,smoothstep(.037,.254,max(aa.x,aa.y)));
-      roomLight=mix(roomLight,floorTile*wallContact*counterShade*tiling*(1.-.23*polish),floorHit);
+      ${retailFloor}
       vec3 fitted=mix(roomLight,rear.rgb*ambient,shelf);
       float plinth=.539+.461*smoothstep(.017,.194,frontUV.y);
       fitted=mix(fitted,display.rgb*(.286+.105*key)*plinth,show);
       if(form>=26.)fitted*=mix(vec3(.91,.931,1.064),vec3(1.131,.966,.862),key);
-      fitted+=lamp*ceiling*.126*palette;
       // Some offices have a part-drawn fabric roller blind.
       if((form==16.||form==21.||form==24.)&&tenant<.386){
         float roll=band(point.y-(.761+.463*tenant),aa.y);
@@ -298,12 +296,12 @@ const interior=`
     if(deck)paneColour=roomLight*.82+vec3(.007,.009,.01)+.027*mirror;
     if(nightLevel>.002){
       vec3 source=tenancy(form,mod(salt,59.),pane,max(aa.x,aa.y));
-      float direct=ceiling*lamp*(retail?2.72:4.34);
+      float direct=ceiling*lamp*(retail?1.719:4.34);
       vec3 reflectance=vec3(.651,.641,.628)*(.482+.321*tenant+.184*row);
       reflectance*=1.-.793*floorHit;
       reflectance*=.73+.27*smoothstep(.02,.265,halfWidth-abs(wall.x));
       if(retail){
-        reflectance=vec3(.061)+min(vec3(2.19),roomLight*5.82);
+        reflectance=vec3(.0063)+min(vec3(1.389),roomLight*2.629);
       }else if(house||apartment){
         float openSide=band(.251*tenant+.031-abs(blind.x),aa.x);
         float curtainPleat=.783+.214*sin(blind.x*101.+3.*tenant);
@@ -315,7 +313,7 @@ const interior=`
         direct*=1.-.907*shade;
       }
       float cover=1.-.683*angle;
-      paneColour+=source*(reflectance+.292*ceiling+direct)*cover*(.516+.484*occlusion);
+      paneColour+=source*(reflectance+(retail?.017:.292)*ceiling+direct)*cover*(.516+.484*occlusion);
     }
     if(curtain)outgoingLight+=mirror*.239*(1.-jamb);
     outgoingLight=mix(outgoingLight,paneColour,glaze);
@@ -333,6 +331,8 @@ export function architectureMaterials(mat){
   // Local lanterns and counter strip lights. Enclosed rooms need a
   // contribution from the fittings as well as the outside light probes.
   fixtureMaterials(mat)
+  mat.archPrint=printMaterial()
+  universityMaterials(mat)
   mat.ferryDial=ferryDial()
   mat.quayEnsign=flagMaterial()
   const aisle=mat.archAisle=new T.MeshLambertMaterial({vertexColors:true})
@@ -365,7 +365,7 @@ export function architectureMaterials(mat){
   glass.customProgramCacheKey=()=> 'Auckland bays and shopfronts'
   glass.onBeforeCompile=s=>{
     Object.assign(s.uniforms,{reflectedStreet,probeOrigin,shopStock,castStone:{value:mat.plaster.map},clay:{value:mat.brick.map}})
-    s.vertexShader='varying vec4 elevation;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+decode)
+    s.vertexShader='varying vec4 elevation; varying vec2 shopEntry;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+decode)
     s.fragmentShader=windows+occupied+glint+s.fragmentShader
       .replace('#include <color_fragment>',exterior)
       .replace('#include <opaque_fragment>',interior)

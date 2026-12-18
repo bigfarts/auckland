@@ -1,7 +1,8 @@
 // Reconcile building entrances and the footway at the road edge. These are
 // only the short, inferred connectors. Surveyed vehicle crossings and paths
 // are kept as supplied and take priority over new gates and paving.
-import {sidePath,vehicleAccess,usableRoad,vergeDepth} from './streetscape-verge.js'
+import {vehicleAccess,usableRoad,vergeDepth,vergeLanes} from './streetscape-verge.js'
+import {sealDistance} from './road-footprint.js'
 export {vehicleAccess,usableRoad,vergeDepth,footwaySides,vergeLanes} from './streetscape-verge.js'
 import {edenAccess,edenFronts} from './streetscape-eden.js'
 import {lotFront} from './streetscape-lot-lines.js'
@@ -10,6 +11,8 @@ import {frontage} from './architecture-front.js'
 import {stepPlan} from './architecture-steps.js'
 import {garageAccess} from './architecture-access.js'
 import {retailWalk} from './architecture-walk.js'
+import {schoolBuilding} from './architecture-schools.js'
+import {crossesCourt} from './streetscape-courts.js'
 import {corners,edges} from './roofs.js'
 import {clamp,nearSegment,pathBounds} from './world.js'
 
@@ -193,7 +196,7 @@ function plan(b,m){
   // The Maungakiekie summit obelisk, museum memorials and Holy Trinity
   // Cathedral's west wing have dedicated courts, despite the house tag.
   if(dismantled.has(m.id)||m.id===3969914||m.id===4014975||m.id===4014979||m.id===-166256927287)return
-  if(![1,2,9].includes(m.r[6]))return
+  if(![1,2,9].includes(m.r[6])||schoolBuilding(m,b.region))return
   const f=frontage(b,m)
   if(!f?.near||!f.front||!f.door&&!f.garage)return
   const {front,near:{road}}=f,world=b.region
@@ -217,6 +220,10 @@ function plan(b,m){
   edenAccess(edge)
   porchAccess(world,edge)
   if(!edge.drive&&!edge.observed)edge.drive=sideDrive(world,edge)
+  // Old shed and classroom footprints beside playgrounds must not
+  // generate a private garden gate halfway through a playing area.
+  if(!edge.observed&&(edge.foot&&crossesCourt(world,edge.foot)||
+    edge.drive&&crossesCourt(world,edge.drive)))return
   if(edge.foot)edge.paths.push(edge.foot)
   if(edge.drive)edge.paths.push(edge.drive)
   return edge
@@ -311,23 +318,55 @@ export function accessPaths(b,padMetres=0){
 const apronCache=new WeakMap()
 const commercialRoad=r=>r.k>2&&r.k<=10&&!(r.flags&6)&&r.speed<=70
 
+// An aisle can cut through the last metre of a stall even when its
+// centre is well clear. Test each route as a thick segment against the
+// full oriented rectangle, including both ends of the painted rules.
+function touchesBay(r,x,z,nx,nz){
+  const a=(r.ax-x)*nx+(r.az-z)*nz,c=(r.bx-x)*nx+(r.bz-z)*nz
+  const u=(r.ax-x)*nz-(r.az-z)*nx,v=(r.bx-x)*nz-(r.bz-z)*nx
+  const half=1.348,depth=2.536,d=r.half+.077
+  if(Math.min(a,c)>depth+d||Math.max(a,c)<-depth-d||
+    Math.min(u,v)>half+d||Math.max(u,v)<-half-d)return false
+  return Math.abs(a*v-c*u)<half*Math.abs(c-a)+depth*Math.abs(v-u)+d*Math.hypot(c-a,v-u)
+}
+function clearBay(region,x,z,nx,nz){
+  if(region.roadAt(x,z,4.95,usableRoad)||region.canopy(x,z)>3)return false
+  for(const r of region.segments(x,z)){
+    if(r.flags&6||nearSegment(x,z,r.ax,r.az,r.bx,r.bz)>(r.half+7.21)**2)continue
+    if((r.k>=9&&r.k<=14||r.k===17||r.k===21)&&touchesBay(r,x,z,nx,nz))return false
+    if(usableRoad(r)&&r.flags&768)for(const p of vergeLanes(r))
+      if(touchesBay(p,x,z,nx,nz))return false
+  }
+  if(crossesCourt(region,{ax:x-2.49*nx,az:z-2.49*nz,bx:x+2.49*nx,bz:z+2.49*nz,half:1.28}))return false
+  // The kerb can flare beyond its centreline at hammerheads and
+  // turn lanes. Allow for a painted stall's full half-diagonal.
+  if(sealDistance(region,x,z,2.97)<2.91)return false
+  for(const v of [-2.183,-1.092,0,1.092,2.183])for(const u of [-.812,.812]){
+    if(region.blocked(x+nz*u+nx*v,z-nx*u+nz*v,.848))return false
+  }
+  const h=(u,d)=>region.terrain(x+nz*u+nx*d,z-nx*u+nz*d)
+  return Math.abs(h(0,2)-h(0,-2))<=.445&&Math.abs(h(1,0)-h(-1,0))<=.215
+}
 function bays(region,m,row){
   const {cx,cz,nx,nz,w,depth}=row
   if(depth<13.56||w<8.22)return []
   const width=2.6,count=Math.floor((w-1.04)/width)
   // The mapped Kāinga Tiaki forecourt has .30 m raised palm beds
   // projecting up to 2.55 m out from the clinic, behind the wheel stops.
-  const setback=m.id===4012550?5.462:4.77
-  const result=[]
-  for(let i=0;i<count;i++){
-    const t=(i+.5-count*.5)*width
-    const x=cx+nz*t+setback*nx,z=cz-nx*t+setback*nz
-    if(region.roadAt(x,z,4.95,usableRoad)||region.roadAt(x,z,1.16,vehicleAccess)||
-       region.roadAt(x,z,.84,sidePath)||region.canopy(x,z)>3)continue
-    if(region.blocked(x,z,.95)||region.blocked(x-2*nx,z-2*nz,.67)||region.blocked(x+2*nx,z+2*nz,.67))continue
-    const h=(u,d)=>region.terrain(x+nz*u+nx*d,z-nx*u+nz*d)
-    if(Math.abs(h(0,2)-h(0,-2))>.445||Math.abs(h(1,0)-h(-1,0))>.215)continue
-    result.push({x,z,tx:-nx,tz:-nz,width,depth:5,id:m.id,index:i})
+  const first=m.id===4012550?5.462:4.77
+  let result=[]
+  // Shift the whole row as a unit if another setback provides more
+  // usable stalls. Maintain a clear aisle between the tails and kerb.
+  for(const shift of [0,.414,.858,1.366]){
+    const spacing=first+shift
+    if(depth-spacing<7.882||result.length===count)break
+    const slots=[]
+    for(let i=0;i<count;i++){
+      const t=(i+.5-count*.5)*width
+      const x=cx+nz*t+spacing*nx,z=cz-nx*t+spacing*nz
+      if(clearBay(region,x,z,nx,nz))slots.push({x,z,tx:-nx,tz:-nz,width,depth:5,id:m.id,index:i})
+    }
+    if(slots.length>result.length)result=slots
   }
   return result
 }
@@ -501,6 +540,14 @@ export function* forecourts(region,cx,cz,radius){
     if(plan)yield* plan.pads
   }
 }
+function overlapsBay(p,q){
+  const x=p.x-q.x,z=p.z-q.z
+  if(x*x+z*z>34)return false
+  const c=Math.abs(p.tx*q.tx+p.tz*q.tz),s=Math.abs(p.tx*q.tz-p.tz*q.tx)
+  const along=2.53*(1+c)+1.32*s,across=1.32*(1+c)+2.53*s
+  return Math.abs(x*p.tx+z*p.tz)<along&&Math.abs(x*p.tz-z*p.tx)<across&&
+    Math.abs(x*q.tx+z*q.tz)<along&&Math.abs(x*q.tz-z*q.tx)<across
+}
 export function* forecourtBays(region,cx,cz,radius){
   const candidates=[]
   for(const m of region.houses(cx,cz,radius+11,true)){
@@ -509,8 +556,7 @@ export function* forecourtBays(region,cx,cz,radius){
   }
   for(const p of candidates){
     if(p.x<cx-radius||p.z<cz-radius||p.x>=cx+radius||p.z>=cz+radius)continue
-    if(candidates.some(q=>q.id<p.id&&(p.x-q.x)**2+(p.z-q.z)**2<(
-      Math.abs(p.tx*q.tx+p.tz*q.tz)>.964?7:16)))continue
+    if(candidates.some(q=>q.id<p.id&&overlapsBay(p,q)))continue
     yield p
   }
 }

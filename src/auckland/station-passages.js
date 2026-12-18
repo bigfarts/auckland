@@ -127,13 +127,13 @@ function accessSegment(b,q,l,r){
   }else{
     const uv=[a/2.4,0,a/2.4,w/2.4,c/2.4,w/2.4,c/2.4,0]
     const blue=q.s.name==='Glen Innes'&&q.subway
-    const basalt=q.landing&&q.s.name==='Panmure'&&q.y>26.63&&q.y<26.7
+    const basalt=q.paved||q.landing&&q.s.name==='Panmure'&&q.y>26.63&&q.y<26.7
     if(basalt){
       const [x,z]=q.from
       uv.splice(0,8,a+x,z-half,a+x,z+half,c+x,z+half,c+x,z-half)
     }
-    const material=basalt?'stationBasalt':q.wood?'stationTimber':q.indoor?'paint':'pierFace'
-    const shade=basalt?0x777379:q.wood?0x967e62:blue?0x29789b:q.indoor?0x8e8680:tile
+    const material=q.paved?'stationBrick':basalt?'stationBasalt':q.wood?'stationTimber':q.indoor?'paint':'pierFace'
+    const shade=q.paved?0xce8d66:basalt?0x777379:q.wood?0x967e62:blue?0x29789b:q.indoor?0x8e8680:tile
     b.face(material,shade,[a,y+.005,-half],[a,y+.005,half],
       [c,h+.005,half],[c,h+.005,-half],uv)
     if(!b.level&&!q.count&&!basalt){

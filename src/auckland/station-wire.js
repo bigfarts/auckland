@@ -4,6 +4,9 @@ import {nearbyPlatforms,localPoint} from './station-index.js'
 // train shoes with the actual deck. A contact drop starts in advance of
 // the bridge. The messenger can collapse farther than the contact.
 const lowSpans={
+  'Swanson':[[18.245,21.445,-2.601,15.493,50.183]],
+  'Drury':[[-20.8,-16.167,-14.67,4.4,16.774]],
+  'Paerata':[[-62.403,-57.769,-27.352,-7.53,50.183]],
   'Manukau':[[-88.547,92.012,-4.352,16.391,28.239]],
   'Henderson':[[-124.21,-100.552,-16.182,14.227,21.664],[135.064,138.614,-16.104,-0.102,22.097]],
   'Papakura':[[-21.965,-17.054,-30.927,26.321,24.895]],

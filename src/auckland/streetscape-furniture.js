@@ -6,6 +6,7 @@ import {hash,clamp} from './world.js'
 import {busStop} from './streetscape-stops.js'
 import {services} from './streetscape-services.js'
 import {panel} from './streetscape-signs.js'
+import {shelterLights} from './night-lamps-strips.js'
 
 const iron=0x383f40,steel=0xa1a6a5,charcoal=0x2c3331
 const red=0xc72a2d,ivory=0xe9e6db,pine=0x927154
@@ -48,8 +49,8 @@ function shelter(b,face,compact=false){
   b.box(0,top-.119,rear,3.375,.061,.06,lead,'metal')
   b.at(-.488,0,rear+.331,0,()=>seat(b,1.946,false))
   b.hit(-.488,rear+.331,1.944,.494)
+  shelterLights(b,top,depth)
   if(!b.level){
-    b.box(-.262,top-.068,0,1.448,.074,.155,ivory)
     if(face){
       b.box(.961,1.4,rear+.039,.581,1.134,.096,lead,'metal')
       panel(b,face,.961,1.404,rear+.109,.512,1.058)

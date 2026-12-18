@@ -4,6 +4,7 @@
 import {shade} from '../mesh.js'
 import {bridgeClearances} from './archive.js'
 import {clamp,noise} from './world.js'
+import {schoolBuilding} from './architecture-schools.js'
 import {frontage,dwelling} from './architecture-front.js'
 import {footing} from './architecture-recess.js'
 import {vergeDepth} from './streetscape-verge.js'
@@ -184,7 +185,7 @@ function plan(world,m,f){
   return out
 }
 export function stepPlan(world,m,layout){
-  if(!eligible(m))return null
+  if(!eligible(m)||schoolBuilding(m,world))return null
   if(!plans.has(m))plans.set(m,plan(world,m,layout||frontage({region:world},m)))
   return plans.get(m)
 }

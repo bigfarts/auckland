@@ -2,6 +2,8 @@ import {fetchAsset} from '../asset-load.js'
 import {gunzipSync} from '../../vendor/three/fflate.module.js'
 import {asset} from '../materials.js'
 import {lightpathLenses,underpassLights} from './night-lamps-lightpath.js'
+import {apronPosts,edgeLights,fieldGrades} from './night-lamps-airport.js'
+import {airportPoint,origin as airport} from './airport-plan.js'
 import {stationLights} from './station-lights.js'
 import {portico} from './architecture-portico.js'
 import {deckTop,plazaLights,west,westLight} from './quay-plaza.js'
@@ -9,6 +11,7 @@ import {ferryHouse,facadeOf,toHarbour} from './quay-clock.js'
 import {gangwayLights,pierLevel} from './quay-pier-access.js'
 import {queenLights,queensLevel} from './quay-queen-levels.js'
 import {ferries,scheduled,cabinLight,ferryPoint} from './quay-ferries.js'
+import {seawayLighting} from './ferry-seaway.js'
 import {portal} from './gantry.js'
 import {freighterHouse,freighterMast} from './freighter-plan.js'
 import {plazaLevel} from './quay-terraces.js'
@@ -32,7 +35,8 @@ export const kind={
   linear:12, twin:13, canopy:14, station:15, ribbon:16, sodium:17,
   porch:18, sconce:19, boarding:20, crane:21, service:22, warning:23, ship:24,
   strip:25, saloon:26, covered:27,
-  portSide:28, starboard:29, masthead:30, stern:31
+  portSide:28, starboard:29, masthead:30, stern:31, shelter:32,
+  whiteEdge:33, blueEdge:34, apron:35, bronze:36
 }
 const factor=Math.PI/128
 function head(x,y,z,h,a,type){
@@ -134,6 +138,14 @@ function accommodationLights(fixed,{x,z,w,h,a,hold}){
 // The static berths and the moving departures share the same layout.
 export function ferryLayout(model){
   const f={...model,x:0,z:0,y:0,c:1,s:0,r:0},lights=[]
+  // The drive-on catamaran carries an offset saloon over the vehicle
+  // deck. Keep all three levels clear of the open lane to starboard.
+  if(f.vehicle)return seawayLighting(f).map(({u,d,y,h,normal,kind:type,w})=>{
+    const [x,z]=ferryPoint(f,u,d)
+    const p=head(x,y,z,h,normal,kind[type])
+    if(type==='saloon')p[7]=w
+    return p
+  })
   for(const side of f.dynamic?[-1,1]:[f.side])for(const offset of [-1,1]){
     const [x,z,y,a,h]=cabinLight({...f,side},offset)
     lights.push(head(x,y,z,h,a,kind.boarding))
@@ -141,7 +153,7 @@ export function ferryLayout(model){
   // Paired strips follow the seat pitch in quay-ferry-cabin. One
   // volume covers both diffusers. Its extent ends at the hull.
   const {h,aft,fore,w}=f
-  const n=Math.floor((fore-aft-1.15)/.956)
+  const n=Math.max(1,Math.floor((fore-aft-1.15)/.956))
   const pitch=(fore-aft-1.15)/n
   const pair=(d,y,H)=>{
     const [x,z]=ferryPoint(f,0,d)
@@ -157,10 +169,11 @@ export function ferryLayout(model){
 
 // Revisit these records only after a survey group enters or leaves the
 // stream. The emitting mesh belongs to the canopy itself.
+const canopyKinds=[kind.canopy,kind.porch,kind.sconce,kind.strip,kind.covered,kind.shelter,kind.bronze]
 export function shopLights(groups){
   const lights=[]
   for(const list of groups)for(const [x,z,y,h,yaw,power=1,entry] of list){
-    const type=entry===1?kind.porch:entry===2?kind.sconce:entry===3?kind.strip:entry===4?kind.covered:kind.canopy
+    const type=canopyKinds[entry]??kind.canopy
     const p=surveyed(x,z,y,h,yaw,type)
     p[7]=power
     lights.push(...p)
@@ -189,6 +202,17 @@ function landmarks(tiles,bridges,sailing){
     fixed.push(surveyed(x,z,level(crest)-2.08,1,0,kind.marine))
   }
   fixed.push(surveyed(towerX,towerZ,plaza+328.15,1,0,kind.aviation))
+  // Keep the small ground lights on the plate when their physical mesh
+  // disappears from the stream. Each floodlight bank shares one pool.
+  for(const [i,{x,z,colour}] of edgeLights().entries()){
+    const type=colour===0x3677f3||colour===0x4281f6?kind.blueEdge:kind.whiteEdge
+    fixed.push(surveyed(x,z,fieldGrades[i]*.01+.3065,.3065,-airport[2],type))
+  }
+  for(const [u,v,base,h=18.268] of apronPosts){
+    const [x,z]=airportPoint(u,v+.352)
+    const lens=h-(h>14?.384:.127)
+    fixed.push(surveyed(x,z,base+.132+lens,lens,-airport[2],kind.apron))
+  }
   // The paired lanterns are part of the modelled museum court. Keep
   // them on the actual stair landings rather than the bare-earth grid.
   const {x:cx,z:cz,yaw}=portico
@@ -310,7 +334,8 @@ export function lampSelection(table,tiles,eye,pools,cores,bridges,cache={},saili
     if(range>=far&&!port&&(type!==kind.aviation||range>=14756**2))continue
     if(type===kind.ribbon&&range>880**2||type===kind.tunnel&&range>=near)continue
     let offset
-    if(range>=near&&!port||type>=kind.aviation&&type<=kind.flood||type===kind.service||type===kind.warning){
+    const aperture=type===kind.whiteEdge||type===kind.blueEdge
+    if(range>=near&&!port||type>=kind.aviation&&type<=kind.flood||type===kind.service||type===kind.warning||aperture){
       back-=8
       offset=back
     }else{

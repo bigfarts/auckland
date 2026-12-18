@@ -12,7 +12,7 @@ const present=new Set()
 let canopy
 function volume(){
   if(!canopy){
-    canopy=new T.Data3DTexture(new Uint8Array(plane*n*2),w,w,n*2)
+    canopy=new T.Data3DTexture(new Uint8Array(plane*n*3),w,w,n*3)
     canopy.format=T.RedFormat
     canopy.minFilter=canopy.magFilter=T.LinearFilter
     canopy.needsUpdate=true
@@ -20,6 +20,8 @@ function volume(){
   return canopy
 }
 function index(form){
+  if(form==='road-young')return 32
+  if(form==='road-standard')return 33
   if(form.startsWith('vault'))return [13,14,15,29,30,31][+form[5]]
   const high=form.startsWith('road-')
   const which=species.indexOf(high?form.slice(5):form)
@@ -90,7 +92,7 @@ const scatterCode=`
   float leafThickness(vec3 p,vec3 cell){
     // Each cell covers twelve metres of the canonical tree frame.
     vec3 uv=cell+clamp(p,vec3(.0181),vec3(.9819));
-    return texture(densityField,uv*vec3(.25,.25,.5)).r;
+    return texture(densityField,uv*vec3(.25,.25,1./3.)).r;
   }
   float opticalPath(){
     float id=floor(tissueRay.w+.5);

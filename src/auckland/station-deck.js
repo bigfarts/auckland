@@ -10,7 +10,7 @@ function surfacing(b,s,p,q,slot){
   const mid=s.island
   function strip(v,w,t,r,dl,dr,el,er){
     const uv=[p.u,dl,p.u,dr,q.u,er,q.u,el]
-    const deck=s.name==='Manukau'?(p.u>43.77?'subwayDeck':'stationPavers'):'stationDeck'
+    const deck=s.name==='Manukau'?(p.u>43.77?'mitFloor':'stationPavers'):'stationDeck'
     b.face(deck,0x55565b,point(p,v),point(p,w),point(q,r),point(q,t),uv)
   }
   if(slot){

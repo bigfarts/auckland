@@ -6,6 +6,7 @@ import {passengerDecks,ferryBlocked,berthLabel,ferries,scheduled} from './quay-f
 import {FerrySchedule} from './ferry-schedule.js'
 import {FerryService} from './ferry-service.js'
 import {FerryDisplay} from './ferry-display.js'
+import {clearMoorings} from './ferry-clearance.js'
 import {landingBlocked,landingDecks,landingLevel} from './ferry-landing.js'
 import {ferryGlass,ferryType} from './quay-glazing.js'
 import {pierBlocked} from './quay-pier-access.js'
@@ -156,8 +157,19 @@ export class Marina{
       this.cargo=(x,z)=>atCargo(x,z)||wagonAt(x,z)||carrierAt(x,z)
       this.machines=parkedFleet()
       this.tiles=quayTiles(data,this.decks)
-      this.boats=data.boats.map(vessel)
-      this.view.info.hulls=data.boats.length
+      const publish=records=>{
+        this.boats=records.map(vessel)
+        this.view.info.hulls=this.boats.length
+      }
+      publish(sim?.loaded?clearMoorings(data.boats,sim.paths.values()):data.boats)
+      if(sim&&!sim.loaded)sim.ready.then(service=>{
+        if(!service)return
+        const records=clearMoorings(data.boats,service.paths.values())
+        if(records.length===this.boats.length)return
+        publish(records)
+        if(Number.isFinite(this.lastX))this.moveBoats(this.lastX,this.lastZ)
+        this.view.invalidate()
+      })
       if(Number.isFinite(this.lastX))this.seek(this.lastX,this.lastZ)
     }).catch(e=>console.warn('Berth survey unavailable',e))
   }

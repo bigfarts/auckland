@@ -2,6 +2,7 @@
 // attachment points, and bends are fixed once, before mesh simplification.
 import * as T from '../../vendor/three/three.module.js'
 import {grownForks} from './vegetation-callus.js'
+import {streetStandard} from './vegetation-saplings.js'
 import {vaultedCrown} from './vegetation-pollards.js'
 import {shootVolume} from './vegetation-transport.js'
 import {finishFor} from './vegetation-bark.js'
@@ -96,6 +97,11 @@ export function perch(form,key){
 function tree(form){
   const raised=form.startsWith('road-')
   if(raised)form=form.slice(5)
+  if(form==='standard'||form==='young'){
+    const model=streetStandard(form==='young')
+    skyAccess(model.shoots)
+    return model
+  }
   if(form.startsWith('vault')||form==='cedar'||form==='norfolk'){
     const model=form.startsWith('vault')?vaultedCrown(+form[5]):conifer(form)
     skyAccess(model.shoots)
@@ -263,7 +269,7 @@ export function crown(form,level,cache){
   for(let j=0;j<clusters.length;j++){
     const cluster=clusters[j]
     const n=level===0?cluster.length:level===1?Math.ceil(cluster.length*(cfg.conifer?.593:.422)):
-      cfg.conifer&&j%2||j%3===2?2:1
+      cfg.juvenile?Math.ceil(cluster.length*.342):cfg.conifer&&j%2||j%3===2?2:1
     const scale=Math.sqrt(cluster.length/n)
     for(let i=0;i<n;i++){
       const a=cluster[i],size=a.r*scale

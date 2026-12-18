@@ -70,6 +70,9 @@ export function gardenAccents(site,place){
 const carriageway=r=>r.k>=3&&r.k<=8&&!(r.flags&6)
 const skirt={broad:.234,coast:.169,rock:.286,thicket:.234}
 export function raisedSkirt(site,t){
+  if(t.beside&&t.h>=3.27&&t.h<6.8&&!t.grove&&species(t)==='verge'){
+    return !site.clearOfPaths(t.x,t.z,Math.min(2.78,1.117*Math.max(t.rx,t.rz)))
+  }
   if(t.h<7.6||t.wet||t.inferred&&!t.grove)return false
   const low=skirt[species(t)]
   if(!low)return false

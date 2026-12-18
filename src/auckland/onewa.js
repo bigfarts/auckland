@@ -3,7 +3,7 @@
 // The joinery is inferred from the photographs of the 2021 rebuild.
 // https://www.johngillon.co.nz/index.php/2021/02/04/te-onewa-northcote-wharf-opens/
 // https://ourauckland.aucklandcouncil.govt.nz/news/2021/02/te-onewa-northcote-point-wharf-re-opened-and-dual-named/
-import {wharfX,wharfZ,wharfAngle,boards,rampStart,rampEnd,rampY,rampZ} from './onewa-levels.js'
+import {wharfX,wharfZ,wharfAngle,boards,rampStart,rampEnd,rampY,rampZ,apronStart,apronEnd,apronY} from './onewa-levels.js'
 import {hash,jitterSeed} from './world.js'
 
 const pearl=0xd7d6cf,frame=0xacaead,steel=0x667073,iron=0x393b39,stain=0xad7540
@@ -108,11 +108,21 @@ function screen(b,l,u,z,r,top){
   const m=Math.ceil(Math.hypot(u-l,r-z)/1.639)
   for(let i=1;i<m;i++)b.box(l+(u-l)*i/m,(top+a)*.5,z+(r-z)*i/m,.055,top-a,.052,frame)
 }
+function threshold(b){
+  const p=(x,z,h=0)=>[x,apronY(x,z)+h,z]
+  const a=apronStart,d=apronEnd
+  for(let i=-4;i<4;i++){
+    const v=i*.456,u=v+.456
+    b.face('landing',0xb5b1a6,p(a,u),p(d,u),p(d,v),p(a,v),[a,u,d,u,d,v,a,v])
+  }
+  for(const v of [-1.824,1.824])b.line(...p(a,v,-.103),...p(d,v,-.103),.19,.087,0x8a8278,'harbourPile')
+}
 function passage(b){
   const l=.398,u=26.103,n=6
   const pitch=(u-l)/n,half=1.571
   if(b.level){
-    floor(b,-.625,26.08,3.65,()=>0.002,0xb7794e)
+    threshold(b)
+    floor(b,apronEnd,26.08,3.65,()=>0.002,0xb7794e)
     for(let i=0;i<n;i++)support(b,l+i*pitch,0,4.071,boards)
   }
   roof(b,l-.046,u+.029,3.61,()=>0,()=>5.037,.374,36,0xffedb8)

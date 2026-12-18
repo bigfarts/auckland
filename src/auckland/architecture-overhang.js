@@ -3,6 +3,7 @@
 // projection. Preserve both the surveyed roof and the front entrance.
 import {edges,corners} from './roofs.js'
 import {nearSegment,within} from './world.js'
+import {schoolBuilding} from './architecture-schools.js'
 import {frontage,dwelling} from './architecture-front.js'
 import {vergeDepth} from './streetscape-verge.js'
 
@@ -57,7 +58,7 @@ function measure(m,world,lines,f){
 }
 
 export function shelter(m,world,lines,layout){
-  if(!world||m.r[1].length<16||!dwelling(m.r))return null
+  if(!world||m.r[1].length<16||!dwelling(m.r)||schoolBuilding(m,world))return null
   if(!saved.has(m)){
     lines??=edges(corners(m.r[1],m.s))
     const f=layout||frontage({region:world},m,lines)

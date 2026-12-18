@@ -45,13 +45,20 @@ function label(place,scale){
 
 // A station may be underneath the player or the selected point. In that
 // case keep the location pin visible and offset the symbol a short way.
-function symbolSlot(x,y,r,w,h,reserve,anchored){
+function symbolSlot(x,y,r,w,h,reserve,anchor){
+  const fits=(u,v)=>u>=r+1&&u<=w-r-1&&v>=r+1&&v<=h-r-1&&reserve(u,v,r+1.5,r+1.5)
+  if(fits(x,y))return [x,y]
+  if(!anchor)return
+  // At an interchange put each mode on its own side of the shared
+  // point. Favor the original position over obscuring another stop.
+  const a=x-anchor[0],b=y-anchor[1]
   const d=r+16
-  const offsets=anchored?[[0,0],[d,0],[-d,0],[0,-d],[0,d]]:[[0,0]]
-  for(const [dx,dy] of offsets){
-    const u=x+dx,v=y+dy
-    if(u<r+1||u>w-r-1||v<r+1||v>h-r-1)continue
-    if(reserve(u,v,r+1.5,r+1.5))return [u,v]
+  const candidates=[[d,0],[-d,0],[0,-d],[0,d],[d,d],[-d,d],[d,-d],[-d,-d]]
+  const gap=([u,v])=>Math.hypot(u-a,v-b)
+  if(Math.hypot(a,b)>.15)candidates.sort((left,right)=>gap(left)-gap(right))
+  for(const [dx,dy] of candidates){
+    const u=anchor[0]+dx,v=anchor[1]+dy
+    if(Math.hypot(u-x,v-y)<=d*1.46&&fits(u,v))return [u,v]
   }
 }
 
@@ -70,23 +77,35 @@ export function transitHit(hits,x,y){
 // Reserve icons first, then labels, ahead of road names. Hit areas use
 // the actual painted bounds including labels and offset icons.
 export function transitSymbols(ctx,sim,project,w,h,scale,mini,layout){
-  const {reserve,font,hits,pick,here,shown}=layout
+  const {reserve,font,hits,pick,here,shown,labels}=layout
   const {places}=ferryNetwork(sim)
   const radius=mini?7.65:scale<.007?2.95:scale<.015?4:scale<.031?7.9:10.25
+  const cursor=pick&&project(pick.x,pick.z)
   const candidates=[]
   for(const group of [railPlaces,places])for(const place of group){
     const [x,y]=project(place.x,place.z)
     if(x<0||x>w||y<0||y>h)continue
-    const selected=pick?.name===place.name&&pick.x===place.x&&pick.z===place.z
+    const selected=!!pick&&pick.name===place.name&&pick.x===place.x&&pick.z===place.z
     const distance=Math.hypot(x-here[0],y-here[1])
     candidates.push({place,x,y,distance,selected})
   }
   if(!candidates.length&&!sim?.active?.length)return
-  candidates.sort((a,b)=>b.selected-a.selected||a.distance-b.distance)
-  const icons=[],names=new Set()
+  candidates.sort((a,b)=>b.selected-a.selected||Number(!!b.place.station)-Number(!!a.place.station)||a.distance-b.distance)
+  const icons=[],ports=new Set()
   for(const {place,x,y,distance,selected} of candidates){
-    const slot=symbolSlot(x,y,radius,w,h,reserve,selected||distance<radius+13)
+    const port=place.pier&&portName(place.pier)
+    if(port&&scale<.135&&ports.has(port))continue
+    let anchor
+    if(distance<radius+14)anchor=here
+    else if(cursor&&Math.hypot(x-cursor[0],y-cursor[1])<radius+14)anchor=cursor
+    else if(scale>=.017&&!mini){
+      const adjacent=icons.find(i=>!!i.place.station!==!!place.station&&
+        Math.max(Math.abs(x-i.x),Math.abs(y-i.y))<2*radius+3)
+      if(adjacent)anchor=[adjacent.x,adjacent.y]
+    }
+    const slot=symbolSlot(x,y,radius,w,h,reserve,anchor)
     if(!slot)continue
+    if(port)ports.add(port)
     const [u,v]=slot
     icons.push({place,x:u,y:v,dx:x-u,dy:y-v,selected})
     hits?.push({x:u,y:v,place,r:radius+5})
@@ -122,14 +141,14 @@ export function transitSymbols(ctx,sim,project,w,h,scale,mini,layout){
     ctx.restore()
     if(scale<.014||mini&&!place.station)continue
     const name=label(place,scale),l=ctx.measureText(name).width*.5
-    if(names.has(name))continue
+    if(labels.has(name))continue
     const pad=radius+(selected?13.5:10.5)
     for(const [u,v] of [[x,y-pad],[x,y+pad],[x-l-pad+4,y],[x+l+pad-4,y]]){
       if(u<l+5||u>w-l-5||v<10||v>h-10||!reserve(u,v,l+3.5,8))continue
       ctx.strokeStyle=mini?'#16312e':'#f8f9f7';ctx.lineWidth=mini?2.8:3.5
       ctx.strokeText(name,u,v)
       ctx.fillStyle=mini?'#f4f8ff':colour;ctx.fillText(name,u,v)
-      names.add(name)
+      labels.add(name)
       hits?.push({x:u,y:v,place,w:l+3,h:9})
       break
     }

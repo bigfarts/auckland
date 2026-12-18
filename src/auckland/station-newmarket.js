@@ -1,3 +1,4 @@
+import {stationStrip} from './night-lamps-strips.js'
 import {stations,groundPoint,section,localPoint} from './station-index.js'
 import {sign} from './station-furniture.js'
 import {newmarketHall} from './station-routes.js'
@@ -22,7 +23,7 @@ function tree(b,u,v,top){
       b.line(u,H+.06,v,u+dx*2.674,ceiling-.167,v+dv*2.677,.249,.239,steel,'metal')
       b.line(u,H,v,x,H+.022,z,.043,.116,dark,'metal')
       b.box(x,H+.054,z,.344,.116,.298,dark,'metal')
-      b.box(x,H-.012,z,.299,.028,.232,0xffeed6,'stationLight')
+      stationStrip(b,x,H-.012,z,.299,.028,.232,0xffeed6,top)
       b.box(x,H+.119,z,.262,.036,.207,0x3829e9,'stationLight')
     }
   }

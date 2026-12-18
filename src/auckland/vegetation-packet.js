@@ -77,7 +77,8 @@ function place(data,k,t,form,quality){
 export function treePacket(trees,quality){
   const groups=new Map()
   for(const t of trees){
-    const kind=t.vault!==undefined&&!t.raised?'vault'+t.vault:t.avenue?'avenue':species(t)
+    let kind=t.vault!==undefined&&!t.raised?'vault'+t.vault:t.avenue?'avenue':species(t)
+    if(kind==='verge'&&t.raised&&t.h<4.851)kind=t.h<3.941?'young':'standard'
     const mamaku=kind==='fern'&&(t.h>7.711||(t.key>>>5)%5<2)
     const fan=compactPalm(t)
     const form=(t.bank?'bank-':t.raised?'road-':'')+(mamaku?'mamaku':fan?'fanCompact':kind)

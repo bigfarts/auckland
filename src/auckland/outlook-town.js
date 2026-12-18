@@ -120,7 +120,7 @@ const fragmentShader=broadDaylight+roofFilm+occupied+skyLobe+solarLobes+steelLob
       mix(randomPane(a+vec2(0.,1.)),randomPane(a+1.),b.x),b.y);
   }
   // Average over a tenancy, not over each of its narrow mullioned
-  // windows. A single pixel can span several bays yet still show one
+  // windows. One pixel can span several bays and still show one
   // brightly lit tenant and a dark floor immediately above it.
   vec3 exteriorLamp(float form,float key,vec2 paneWidth,float storeys,float angle){
     bool office=form<5.||form==8.;
@@ -141,12 +141,14 @@ const fragmentShader=broadDaylight+roofFilm+occupied+skyLobe+solarLobes+steelLob
     float profile=tenantRandom(vec2(key+8.17,floor(pane.y)+7.19));
     vec3 visible=light*sceneGrade;
     float hot=max(visible.r,max(visible.g,visible.b));
-    float cool=rangeMix*(office?.338+.582*lens:.218*lens);
-    vec3 balance=mix(vec3(.991,.876,.713),vec3(.713,.916,1.),profile);
+    float cool=rangeMix*(office?.51+.437*lens:.218*lens);
+    float tint=smoothstep(.204,.86,.611*profile+.497*lens);
+    vec3 balance=mix(vec3(1.,.724,.463),vec3(.524,.864,1.142),tint);
     light=mix(visible,hot*balance,cool)/max(sceneGrade,vec3(.009));
-    float strip=office?.412+.873*profile+.265*lens:.523+.539*profile;
-    float strength=office?1.779+1.629*levels+1.542*tower:1.154+1.209*levels;
+    float strip=office?.447+.733*profile+.218*lens:.523+.481*profile;
+    float strength=office?1.811+1.431*levels+1.612*tower:1.223+1.003*levels;
     float face=mix(1.,strength*(.263+strip),rangeMix);
+    face*=1.-.236*smoothstep(.634,1.941,hot*face);
     return light*face*(1.-.224*angle);
   }
   void main(){
@@ -278,17 +280,19 @@ const fragmentShader=broadDaylight+roofFilm+occupied+skyLobe+solarLobes+steelLob
         float clear=1.-closed*.63;
         vec2 blindCut=coverage(vec2(.546,.31),vec2(.31+.41*room,.324),px);
         float desk=blindCut.x*blindCut.y;
-        float occupancy=.424+.326*room+.138*row;
+        float occupancy=.387+.363*room+.134*row;
         float depth=(occupancy*(1.-.417*desk)+strip*(.537+1.14*stack))*clear;
         if(form==9.)depth=.291+1.491*strip;
-        glazing+=light*depth;
+        float shadeSide=coverage(vec2(.201,.691),vec2(.187,.38),px).x;
+        float shadeOffice=(curtain||form==2.)?.329:.116;
+        glazing+=light*depth*(1.-shadeOffice*shadeSide);
         // A reflection only picks up artificial light where the same
         // skyline ray met another facade rather than the sky or water.
         if(reflectedWindows>.01&&form<7.){
           vec2 tile=floor(pane*vec2(.344,1.39)+tilt*11.);
           float source=tenantRandom(tile+vec2(11.42,67.91));
           float area=mix(.082,smoothstep(.727,.997,source),rowDetail);
-          vec3 lights=mix(vec3(.113,.069,.035),vec3(.074,.103,.142),salt);
+          vec3 lights=mix(vec3(.151,.089,.042),vec3(.064,.129,.19),salt);
           glazing+=luminous(lights*area*reflectedWindows*(.376+.842*fresnel));
         }
       }

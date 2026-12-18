@@ -1,6 +1,10 @@
 // Footbridges replaced by walkable galleries with the measured
 // entrance and deck heights of the station instead of terrain height.
 const privateSpans=new Set([
+  // Swanson red bridge and Parnell station entrances.
+  341967352,389490205,644775243,1192228439,1206089839,
+  // Drury and Paerātā station entrances.
+  967664958,1049460295,1541265822,967664960,1049457871,1049457873,1546505079,1546505080,
   // MIT Manukau terminal and western service crossing.
   931253222,936308116,
   // Henderson and Papakura off-street bridges.

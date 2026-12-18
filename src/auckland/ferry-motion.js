@@ -87,7 +87,34 @@ function path(curve){
   push(p.at(-1))
   return {x,z,s,total}
 }
-function lanes(route,from,to){
+// The public line is a centreline, often shared by several services.
+// Fan out overtaking runs only in the broad eastern shipping channel.
+// A berth, fairway and any short transverse crossing keep their own
+// independently fitted centreline.
+const spacing={MTIA:24.613,MTID:38.437,MTAR:38.437,PINE:52.216,HMB:66.278,
+  RANG:80.103,RAK:22.611,HCRU:1.974,GULF:24.417}
+function routeWidth(service,x,z,d){
+  const span=spacing[service]
+  const base=10.34
+  if(service==='KPHS'&&x>2220&&x<6170)
+    return base-4.895*smooth((x-2220)/883)*smooth((6170-x)/924)
+  if(service==='KPHS'&&x>8720&&x<14440)
+    return base+19.38*smooth((x-8720)/991)*smooth((14440-x)/1249)
+  if((service==='HOBS'||service==='WSTH')&&x< -1310&&x> -2140)
+    return base+9.124*smooth((x+2140)/267)*smooth((-1310-x)/267)
+  if(span==null||x<1510||z> -1700)return base
+  const channel=smooth((x-1510)/156)*smooth((-z-1710)/216)
+  const central=1-smooth((x-7600)/1340)
+  const island=(service==='MTIA'||service==='MTID'||service==='MTAR')?
+    smooth((x-16200)/1580)*smooth((21800-x)/930):0
+  return mix(base,span,smooth((d-212)/293)*Math.max(central,island)*channel)
+}
+function lane(g,d){
+  if(g.stop.code==='9702')return smooth((d-53)/78)
+  const clear=g.stop.code==='9640'?118:g.narrow||g.stop.code==='9740'?466:81
+  return smooth((d-clear)/119)
+}
+function lanes(route,from,to,service){
   const {x,z,s,total}=route
   const a=[],b=[],distance=[0]
   // The shapes for the reverse trip are frequently the same survey
@@ -96,10 +123,13 @@ function lanes(route,from,to){
   for(let i=0;i<x.length;i++){
     const u=i>0?i-1:i,v=i<x.length-1?i+1:i
     const span=Math.hypot(x[v]-x[u],z[v]-z[u])
-    const clear=g=>g.narrow||g.stop.code=== '9740'?466:94
-    const offset=span<.01?0:10.34*smooth((s[i]-clear(from))/171)*
-      smooth((total-s[i]-clear(to))/171)
-    const scale=span>.01?offset/span:0
+    const width=routeWidth(service,x[i],z[i],Math.min(s[i],total-s[i]))
+    const offset=span<.01?0:width*lane(from,s[i])*lane(to,total-s[i])
+    // Two small craft can pass abreast in the wider reach between
+    // Pine Harbour's fingers and the north breakwater, ahead of the turn.
+    const inlet=(from.stop.code==='9740'||to.stop.code==='9740')?
+      5.64*smooth((x[i]-21083)/44)*smooth((21184-x[i])/38):0
+    const scale=span>.01?(offset+inlet)/span:0
     a.push(x[i]+(z[u]-z[v])*scale)
     b.push(z[i]+(x[v]-x[u])*scale)
     if(i>0)distance.push(distance.at(-1)+Math.hypot(a[i]-a[u],b[i]-b[u]))
@@ -126,47 +156,82 @@ function heading(route,d){
   return Math.atan2(a-x,z-b)
 }
 function turn(g,total){
-  const radius=Math.min(total*.394,g.pivot??106)
+  const radius=Math.min(total*.394,g.pivot??(g.stop.code==='9740'?389:106))
   return [radius,Math.min(42,radius*.638)]
 }
 function swing([r,span],d){return smooth((r+span-d)/(2*span))}
 
-export function voyage(track,from,to,f){
-  const route=lanes(path(points(track,from,to,f)),from,to)
+// Spacing for services whose published calls coincide in the same
+// fairway. These are small advances (+) or holds (−), in seconds,
+// on the outer approach to each end, fitted against all vessel pairs.
+// Keys refer to piers, not feed-specific trip or shape identifiers.
+const passing={
+  KPHM:{'9699-9793':[-12,-12]},
+  DEV:{'9702-9670':[0,4],'9670-9702':[0,2]},
+  MTIA:{'9711-9790':[-2,4]},MTID:{'9713-9792':[2,0]},
+  PINE:{'9740-9703':[-2,32]},
+  BAYS:{'9640-9701':[0,-6]},BIRK:{'9660-9701':[0,20]}
+}
+function timeAt([a,b],t,T){
+  // Blend offshore and ease all the way back to zero at each landing.
+  // The bound keeps the integral strictly increasing on shorter trips.
+  const w=Math.min(134,T*.201),limit=Math.min(1,w/(3.6*Math.max(Math.abs(a),Math.abs(b))))
+  const adjust=mix(a,b,smooth((t/T-.24)/.52))
+  return t+adjust*limit*smooth(t/w)*smooth((T-t)/w)
+}
+
+export function voyage(track,from,to,f,service){
+  const route=lanes(path(points(track,from,to,f)),from,to,service)
   route.from=from;route.to=to;route.f=f
+  route.passing=passing[service]?.[from.stop.code+'-'+to.stop.code]
   route.start=turn(from,route.total)
   route.end=turn(to,route.total)
+  pace(route)
   return route
 }
 
-// A fixed amount of manoeuvring time is reserved at each landing.
-// Remaining time is spread across the channel. Closer to the quay
-// the same hull travels farther per second along a long ocean leg,
-// so taper the speed asymptotically to a common walking pace.
-function delay(d){
-  return 11.77*(1-Math.exp(-d/17.3))+20.284*(1-Math.exp(-d/91.5))
+// Pair a distance-dependent harbour speed with time reserved for a
+// low-speed pivot before reversing. The integral is monotone even on
+// the shortest transfer. The remainder of the published interval is
+// spread over the route, so a slower leg never accelerates at its ends.
+function landingDelay(g,d,reverse,pivot){
+  const marina=g.narrow||g.stop.code==='9740'
+  const turn=reverse?42.276*(1-swing(pivot,d)):0
+  const fairway=marina?.316*Math.min(d,479):0
+  return turn+fairway+12.219*(1-Math.exp(-d/18.2))+22.86*(1-Math.exp(-d/102.7))
+}
+function pace(route){
+  const {from,to,total,start,end}=route
+  const first=d=>landingDelay(from,d,from.reverse,start)
+  const last=d=>landingDelay(to,d,!to.reverse,end)
+  const offset=last(total)
+  route.delay=route.s.map(d=>first(d)+offset-last(total-d))
 }
 function settle(t,T){
-  const span=Math.min(9.812,T*.208)
+  const span=Math.min(10.47,T*.205)
   if(t<span)return t*t/(2*span)
   if(t>T-span)return T-span-(T-t)*(T-t)/(2*span)
   return t-span*.5
 }
-export function travelled(total,t,T){
+export function travelled(route,t,T){
+  const {total,s,delay}=route
   if(t<=0)return 0
   if(t>=T||T<=0)return total
+  if(route.passing)t=timeAt(route.passing,t,T)
   const time=settle(t,T),duration=settle(T,T)
-  const limit=delay(total),factor=Math.min(1,duration*.319/limit)
-  const rate=(duration-2*limit*factor)/total
-  let a=0,b=total
-  for(let i=0;i<26;i++){
-    const d=(a+b)*.5
-    const tick=rate*d+factor*(delay(d)-delay(total-d)+limit)
-    if(tick<time)a=d
-    else b=d
+  const limit=delay.at(-1),factor=Math.min(1,duration*.641/limit)
+  const rate=(duration-limit*factor)/total
+  const when=i=>s[i]*rate+factor*delay[i]
+  let a=0,b=s.length-1
+  while(b-a>1){
+    const k=(a+b)>>1
+    if(when(k)<time)a=k
+    else b=k
   }
-  return (a+b)*.5
+  const u=when(a),v=when(b)
+  return mix(s[a],s[b],clamp((time-u)/(v-u)))
 }
+
 export function along(route,d){
   const {total,from,to,start,end}=route
   d=Math.min(total,Math.max(0,d))
@@ -175,17 +240,17 @@ export function along(route,d){
   const leave=from.reverse?swing(start,d):0
   const arrive=to.reverse?0:swing(end,total-d)
   let r=course+pi*(leave-arrive)
-  r=angle(r,from.r,1-smooth(d/12.26))
-  r=angle(r,to.r,1-smooth((total-d)/12.26))
+  r=angle(r,from.r,1-smooth(d/(from.release??12.26)))
+  r=angle(r,to.r,1-smooth((total-d)/(to.release??12.26)))
   return {x,z,r:wrap(r),course,dist:d}
 }
 
 export function motion(route,leg,time){
   const t=time-leg.departure,T=leg.arrival-leg.departure
-  const d=travelled(route.total,t,T)
+  const d=travelled(route,t,T)
   const a=along(route,d)
   const start=t<=0,end=t>=T
   const gate=start?route.from:end?route.to:null
-  const speed=gate?0:(travelled(route.total,t+.141,T)-travelled(route.total,t-.141,T))/.282
+  const speed=gate?0:(travelled(route,t+.141,T)-travelled(route,t-.141,T))/.282
   return {...a,gate,speed,berthed:!!gate}
 }

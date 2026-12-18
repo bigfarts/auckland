@@ -14,7 +14,8 @@ function platformAction(trains,x,y,z){
   const table=trains.table
   for(const service of trains.visible){
     const {stop,route,side,next}=service
-    if(!stop||!side||service.awaiting||next>=lastCall(route)||!matches(table,face,stop))continue
+    if(!stop||!side||service.awaiting||!service.trip.pickup[next]||
+      next>=lastCall(route)||!matches(table,face,stop))continue
     if(service.doors<.64){
       // At a still frame the doors cannot open without advancing time.
       if(trains.mode==='still')continue
@@ -100,7 +101,8 @@ export class TrainRide{
     }
     if(action.kind==='board'){
       const {service,nearest}=action
-      if(!service.stop||service.doors<.61)return false
+      if(!service.stop||service.doors<.61||!service.trip.pickup[service.next]||
+        service.next>=lastCall(service.route))return false
       const cars=this.trains.fleet.cars.get(service.route)
       const group=cars.filter(car=>car.type!=='diesel'&&car.unit===nearest.car.unit)
       const limit=car=>car.type==='cab'?9.284:car.size*.5-(car.type==='driving'?2.383:car.type==='cafe'?1.142:.694)
@@ -166,8 +168,11 @@ export class TrainRide{
     if(rider.exit!=null&&(next>rider.exit||next===rider.exit&&stop&&opening>.63))return this.leave(rider,rider.exit)
     if(next===last&&stop&&opening>.76)return this.leave(rider,last)
     rider.label=stop?trains.table.labels[stop][0]+' Station':'To '+route.destination
-    const current=stop&&opening>.63
-    const exit=current?next:Math.min(last,next+(stop?1:0))
+    // The simulated ride ends at the last surveyed platform. On Te
+    // Huia's outbound run, no earlier Auckland station accepts alighting.
+    const current=stop&&opening>.63&&trip.dropOff[next]
+    let exit=current?next:Math.min(last,next+(stop?1:0))
+    while(exit<last&&!trip.dropOff[exit])exit++
     const destination=trains.table.labels[route.calls[exit]][0]
     const cancel=rider.exit!=null
     this.present({kind:current?'exit':cancel?'cancel':'next',line:route.line,index:exit,

@@ -8,6 +8,7 @@ import {ponds} from './vegetation-ponds.js'
 import {pondPacket} from './vegetation-pond-bank.js'
 import {grip,headlandSkirt} from './vegetation-onewa.js'
 import {planterShoots,palmGrate,wharfPlants,quayBeds} from './vegetation-quay.js'
+import {treeGrate} from './vegetation-pits.js'
 import {portersBeds} from './vegetation-porters.js'
 import {stationGrasses} from './vegetation-rail.js'
 import {plantContacts} from './vegetation-contact.js'
@@ -46,8 +47,10 @@ export function treesIn(b,pack=false){
     if(diameter*Math.min(rx,rz)>.2&&b.level<2){
       const lean=Math.min(.133,1.08/h)
       b.hit(x+dx*lean,z+dz*lean,rx*diameter,rz*diameter)
-      if(!corrected.wet&&!corrected.grove&&!corrected.deck&&!corrected.market)plantingBed(site,x,z,Math.min(1.391,.13+1.27*Math.sqrt(rx*rz)*diameter),corrected.key,true)
+      if(!corrected.wet&&!corrected.grove&&!corrected.deck&&!corrected.market&&corrected.pit===undefined)plantingBed(site,x,z,Math.min(1.391,.13+1.27*Math.sqrt(rx*rz)*diameter),corrected.key,true)
     }
+    if(tree.pit)treeGrate(site,tree)
+    else if(tree.pit===0&&b.level<2)plantingBed(site,x,z,Math.min(.53,.186+rx*diameter),tree.key,true)
     if(corrected.wet)breathingRoots(site,x,z,Math.min(3.19,Math.sqrt(rx*rz)),corrected.key)
     const plant={...tree,raised:tree.raised||raisedSkirt(site,tree),
       x:x-b.ox,z:z-b.oz,y:tree.deck?tree.y:site.elevation(x,z)}

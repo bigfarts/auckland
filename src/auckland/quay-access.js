@@ -3,7 +3,7 @@
 import {teWananga,plazaLevel,wharekura,westLevel} from './quay-terraces.js'
 import {pier4,pierDeck,pierLevel} from './quay-pier-access.js'
 import {queensFloat,pontoonEdges} from './quay-queen-levels.js'
-import {oneWa,landingLevel} from './onewa-levels.js'
+import {oneWa,landingLevel,onewaRing} from './onewa-levels.js'
 import {ferryLevel} from './quay-ferries.js'
 import {within,pathBounds} from './world.js'
 
@@ -11,7 +11,8 @@ const key=(i,j)=>i*65536+j
 const cell=x=>Math.floor(x/48)
 export function decodeDeck([id,kind,y,outline,holes]){
   if(id===pier4)return pierDeck()
-  const ring=outline.map(a=>a*.1)
+  const points=outline.map(a=>a*.1)
+  const ring=id===oneWa?onewaRing(points):points
   // Fixed reinforced fingers carrying the Orams Marine travel lift.
   const lift=id===966971553||id===966971554
   const m={id,lift,kind:lift?2:kind,y:lift?2.75:y*.1,ring,holes:holes.map(h=>h.map(v=>v*.1)),...pathBounds(ring)}

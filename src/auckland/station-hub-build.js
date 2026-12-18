@@ -1,3 +1,4 @@
+import {stationStrip} from './night-lamps-strips.js'
 import {stations} from './station-index.js'
 import {papaTop,westTop} from './station-hubs.js'
 import {owns,ribbon,column} from './station-eastern-kit.js'
@@ -65,7 +66,7 @@ function papakuraTower(b,s,x,z,base,yaw,width,depth){
       b.box(0,y,v,w,.114,d,silver,'metal')
       b.box(0,y-.079,v,w-.17,.049,d-.162,oyster,'metal')
       for(const k of [-1,1]){
-        b.box(k*w*.351,y-.134,v,.104,.053,d-.568,0xffefd6,'stationLight')
+        stationStrip(b,k*w*.351,y-.134,v,.104,.053,d-.568,0xffefd6,base+level)
         if(b.level===2)continue
         b.box(k*w*.48,y+.096,v,.152,.116,d+.082,ash,'metal')
         if(level)b.box(k*w*.442,h+1.309,v+d*.451,.095,2.613,.095,silver,'metal')
@@ -210,7 +211,7 @@ function henderson(b,s){
         b.box(0,top-.109,d*4.28,ds,.287,.219,dark,'metal')
         if(b.level>1)continue
         b.box(0,top-.271,d*1.481,ds,.103,.138,silver,'metal')
-        b.box(0,top-.334,d*1.477,ds-.317,.048,.122,0xfff2d9,'stationLight')
+        stationStrip(b,0,top-.334,d*1.477,ds-.317,.048,.122,0xfff2d9,h,true)
         b.box(0,-.32,d*3.942,ds,.079,.234,silver,'metal')
         if(!b.level){
           b.box(0,top-.243,d*3.848,ds,.067,.141,silver,'metal')
@@ -248,7 +249,7 @@ function henderson(b,s){
         const z=j*3.442
         b.box(0,top-.231,z,l,.447,.361,post,'metal')
         if(i%3===2)b.box(l*.5,(top+14.42)*.5,z,.289,top-14.42,.324,silver,'metal')
-        if(b.level<2)b.box(0,top-.274,z*.491,l-.369,.094,.148,0xfff3dc,'stationLight')
+        if(b.level<2)stationStrip(b,0,top-.274,z*.491,l-.369,.094,.148,0xfff3dc,Math.max(14.978,h-8.74*t),true)
       }
       if(i===9)entranceSign(b,'Henderson',l*.474,18.257,.088,Math.PI*.5,4.804)
     })

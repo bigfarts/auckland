@@ -140,6 +140,8 @@ for(let i=0;i<data.days.length;i++){
       assert.equal(l.pickup,calls[j][3]!==1)
       assert.equal(l.pickup,boards.has(l.legId))
       assert.equal(l.dropOff,calls[j+1][4]!==1)
+      assert.equal(l.fromDropOff,calls[j][4]!==1)
+      assert.equal(l.toPickup,calls[j+1][3]!==1)
       if(j)assert.equal(l.prevLeg,l.legId-1)
       if(!l.nextLeg)continue
       const {l:q,base:t}=legs.get(l.nextLeg)

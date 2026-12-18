@@ -5,7 +5,8 @@ import {fetchWeather} from './forecast.js'
 
 const bound=T.MathUtils.clamp,step=T.MathUtils.smoothstep,mix=T.MathUtils.lerp
 const preset=(title,cloud,base,wind,direction,rain,wet,visibility)=>
-  Object.freeze({title,cloud,base,wind,direction,rain,wet,visibility})
+  Object.freeze({title,cloud,base,wind,direction,rain,wet,visibility,
+    cloudLow:0,cloudMid:0,cloudHigh:0,layerWeight:0})
 export const climatePresets=Object.freeze({
   original:preset('Summer light',.44,1740,3.8,236,0,0,80000),
   clear:preset('Clear',.048,2160,2.3,112,0,0,80000),
@@ -18,7 +19,8 @@ export const climatePresets=Object.freeze({
 const standardDate='2027-02-15',standardMinutes=808
 const defaultEpoch=cityInstant(standardDate,standardMinutes)
 const controls={cloud:'cloud',rain:'rain',wind:'wind',bearing:'direction',fog:'visibility',cloudBase:'base',wet:'wet'}
-const keys=['weather','hour','date','rate','utcOffset',...Object.keys(controls)]
+const keys=['weather','hour','date','rate','utcOffset','layers',...Object.keys(controls)]
+const validLayers=a=>Array.isArray(a)&&a.length===3&&[0,1,2].every(i=>Number.isFinite(a[i])&&a[i]>=0&&a[i]<=1)
 const validDate=date=>typeof date==='string'&&date>='1970-01-01'&&date<='2100-12-31'&&
   /^\d{4}-\d\d-\d\d$/.test(date)&&Number.isFinite(cityInstant(date,720))
 const vectors=Object.keys(climatePresets.broken).filter(k=>k!=='title')
@@ -34,6 +36,8 @@ export function climateQuery(params){
   const date=params.get('date')
   if(validDate(date))options.date=date
   if(options.date&&params.get('utcOffset')==='12')options.utcOffset=12
+  const layers=params.get('layers')?.split(',').map(x=>x.trim()?Number(x):NaN)
+  if(validLayers(layers))options.layers=layers
   const hour=params.get('hour')?.trim()
   if(hour&&/^([0-9]|[01]\d|2[0-3]):[0-5]\d$/.test(hour)){
     const [h,m]=hour.split(':').map(Number)
@@ -87,7 +91,8 @@ export class Climate {
       u.weatherTime.value=0
     }
     const timeChange=Number.isFinite(input.hours)||date||Number.isFinite(input.rate)||input.now
-    const manual=Object.keys(controls).some(k=>Number.isFinite(input[k]))
+    const layered=validLayers(input.layers)
+    const manual=layered||Object.keys(controls).some(k=>Number.isFinite(input[k]))
     if(original||manual||input.weather)this.disconnect()
     if(input.now){
       this.time=Date.now()
@@ -114,6 +119,15 @@ export class Climate {
     const t=this.target
     if(Number.isFinite(input.wind))t.wind=bound(input.wind,0,45)
     if(Number.isFinite(input.bearing))t.direction=((input.bearing%360)+360)%360
+    if(layered){
+      const [cloudLow,cloudMid,cloudHigh]=input.layers
+      Object.assign(t,{cloudLow,cloudMid,cloudHigh,layerWeight:1})
+      t.cloud=1-(1-cloudLow)*(1-cloudMid)*(1-cloudHigh)
+    }else if(Number.isFinite(input.cloud)){
+      // The one coverage slider takes over from the report. Editing
+      // wind, time or wetness leaves the measured strata in place.
+      Object.assign(t,{cloudLow:0,cloudMid:0,cloudHigh:0,layerWeight:0})
+    }
     if(Number.isFinite(input.cloud))t.cloud=bound(input.cloud,0,1)
     if(Number.isFinite(input.fog))t.visibility=bound(input.fog,120,80000)
     if(Number.isFinite(input.rain)){
@@ -146,7 +160,7 @@ export class Climate {
     const dark=1-step(a,-10.4,2.5)
     const phase=data.moon.lit*step(data.moon.apparent,0,31)
     const s=this.samples
-    const overcast=step(s.cloud,.524,1)
+    const overcast=step(u.cloudCover.value,.524,1)
     const light=u.sceneGrade.value.set(1,1,1)
     u.nightLevel.value=night
     u.twilightResponse.value=this.active?step(a,-3.85,.16)*(1-step(a,4.37,16.47))*(1-overcast*.854):0
@@ -183,7 +197,12 @@ export class Climate {
     u.epochMs.value=this.time
     u.localHours.value=this.local.hours
     u.timeRate.value=this.rate
-    u.cloudCover.value=v.cloud
+    // A sky of thin high cirrus can cover the entire dome without
+    // cutting out direct light as an opaque maritime deck would.
+    const opacity=1-(1-v.cloudLow)*(1-.808*v.cloudMid)*(1-.49*v.cloudHigh)
+    const effective=Math.max(.86*v.rain,Math.min(v.cloud,opacity))
+    u.cloudCover.value=mix(v.cloud,effective,v.layerWeight)
+    u.cloudLayers.value.set(v.cloudLow,v.cloudMid,v.cloudHigh,v.layerWeight)
     u.rainLevel.value=v.rain
     u.wetness.value=v.wet
     u.cloudBase.value=v.base
@@ -281,6 +300,10 @@ export class Climate {
     if(this.rate)q.set('rate',this.rate)
     const t=this.target
     const original=climatePresets[preset]
+    if(t.layerWeight){
+      q.set('layers',[t.cloudLow,t.cloudMid,t.cloudHigh].map(x=>+x.toFixed(5)).join(','))
+      q.set('cloud',+t.cloud.toFixed(5))
+    }
     for(const [id,field] of Object.entries(controls)){
       // A manually adjusted rain level infers surface water. A live
       // report or a drying street can have independent surface moisture.

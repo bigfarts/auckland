@@ -19,6 +19,7 @@ import {tableLift} from './streetscape-tables.js'
 import {mountGates} from './streetscape-gates.js'
 import {inPlaza} from './streetscape-plaza-layout.js'
 import {lynnFloor,lynnBlocked,atStation} from './streetscape-lynn-levels.js'
+import {universityFloor,universityBlocked} from './university.js'
 import {stationFloor,stationBlocked,stationLabel} from './station-walk.js'
 import {portersBlocked} from './terrain-porters.js'
 import {StationDisplays} from './station-displays.js'
@@ -79,7 +80,7 @@ export class Stream{
     view.vehicles=(dt,film)=>{
       trains.frame(dt,film)
       traffic.frame(dt,film)
-      if(trains.active)view.trafficActive=true
+      if(trains.active||view.ferryActive&&!film)view.trafficActive=true
     }
     this.harbour=harbour(view,mat)
     if(opts.get('clouds')!=='0'){
@@ -445,6 +446,8 @@ export class Stream{
     const [u,v]=toRegion(x,z)
     const level=boardLevel(u,v,prior==null?null:prior+home.alt)
     if(level!=null)return level-home.alt
+    const campus=universityFloor(u,v,prior==null?null:prior+home.alt)
+    if(campus!=null)return campus-home.alt
     const terrace=court(u,v,prior==null?null:prior+home.alt)
     if(terrace!=null)return terrace-home.alt
     const platform=lynnFloor(u,v,prior==null?null:prior+home.alt)??stationFloor(u,v,prior==null?null:prior+home.alt)
@@ -498,8 +501,8 @@ export class Stream{
     if(rail!==undefined)return rail
     if(stokesBlocked(u,v,h))return true
     if(boardLevel(u,v,h)!=null)return false
-    if(wallBlocked(u,v,h))return true
-    const ground=stairFloor(u,v,h)??court(u,v,h)??this.world.terrain(u,v)
+    if(wallBlocked(u,v,h)||universityBlocked(u,v,.22))return true
+    const ground=universityFloor(u,v,h)??stairFloor(u,v,h)??court(u,v,h)??this.world.terrain(u,v)
     if(this.world.bridges.at(u,v,ground,prior===null?null:prior+home.alt))return false
     const pier=this.marina.floor?.(u,v)
     if(pier!=null&&ground<=pier+.16)return h!=null&&Math.abs(pier-h)>1.21

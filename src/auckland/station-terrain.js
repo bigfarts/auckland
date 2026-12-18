@@ -5,6 +5,59 @@ import {portalCuts} from './station-city-access.js'
 
 const smooth=t=>t>=1?1:t<=0?0:t*t*(3-2*t)
 
+// The southern extension opened after the LiDAR survey. Reconstruct
+// the two short raised forecourts and the cut where the Paerātā bridge
+// enters the bank. Leave the rail formation to the rail profile below.
+function forecourt(s,u,v,y){
+  const bench=(l,r,a,b,h,w)=>{
+    const d=Math.max(l-u,u-r,a-v,v-b)
+    if(d<w)y+=(h-y)*smooth(1-d/w)
+  }
+  if(s.name==='Drury'){
+    if(v< -12){
+      bench(-76,-31,-38.5,-24.7,10.531,11)
+      bench(-51,-17,-21.37,-13.5,10.725,6.6)
+    }else if(v>1.2){
+      bench(-41,9.17,3.412,8.35,10.548,3.7)
+      bench(-44,8.94,10,15,9.292-.231*smooth((u+18)/21),4.1)
+      bench(-5,11.5,17,28.956,8.806,4.24)
+    }
+  }else if(s.name==='Paerata'){
+    if(v< -46.7){
+      bench(-65,-54.37,-76.04,-50.77,50.219,5.64)
+    }else if(v< -21.6){
+      bench(-65,-31,-29.31,-24.4,43.916+Math.min(.31,(u+64)*.009),3.573)
+    }else if(v> -3)bench(-30.05,-13.77,-2.52,12.36,44.291,4.06)
+  }
+  return y
+}
+
+// The 2018 Parnell subway is lower than the sampled embankment.
+// Keep the rail bed in place over the closed box. Ease in the two
+// exterior landings and the planted return at the foot of its ramp.
+function parnellGrade(u,v,y){
+  if(u< -115||u>30||v< -17||v>29)return y
+  const lower=(l,r,a,b,h,w)=>{
+    const d=Math.max(l-u,u-r,a-v,v-b)
+    if(y>h&&d<w)y+=(h-y)*smooth(1-d/w)
+  }
+  if(v<2.518){
+    if(u< -30){
+      const grade=15.035+Math.max(0,u+86.011)*.08165
+      lower(-97.378,-35,-7,-3.432,grade-.464,2.056)
+      lower(-98.441,-87,-5.468,1.312,13.901,1.525)
+      lower(-105.466,-95.056,-5.549,-.981,14.331+(-96.3-u)*.307,1.791)
+    }
+    lower(18.216,24.301,-10.726,-7.252,18.092,1.365)
+  }else if(v>10.751){
+    lower(-94.287,-87.013,13.772,17.911,13.683,2.217)
+    lower(-99.725,-93.206,15.897,21.877,13.146+(u+95)*.243,2.416)
+    lower(-89.44,-79.911,16.741,22.774,13.867,2.448)
+    lower(-79.917,-53.11,15.212,19.981,14.37+(u+80)*.075,1.82)
+  }
+  return y
+}
+
 // The terrain raster sometimes picks up a platform, canopy, or the
 // embankment on the outside of a curve. Carve only the actual track
 // formation and the underside of the deck. Leave the street above a
@@ -14,6 +67,8 @@ export function stationGrade(x,z,raw){
   for(const s of nearbyPlatforms(x,z)){
     if(s.enclosed)continue
     const [u,v]=localPoint(s,x,z)
+    if(!s.order&&(s.name==='Drury'||s.name==='Paerata'))y=forecourt(s,u,v,y)
+    if(!s.order&&s.name==='Parnell')y=parnellGrade(u,v,y)
     const end=Math.max(s.left-u,u-s.right)
     if(end>4.5)continue
     const p=section(s,u)

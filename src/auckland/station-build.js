@@ -1,3 +1,4 @@
+import {southernExtension} from './station-drury.js'
 import {campus} from './station-campus.js'
 import {manukauStation} from './station-manukau.js'
 import {hubBridges} from './station-hub-build.js'
@@ -37,6 +38,7 @@ export function stationMeshes(b){
   manukauStation(b)
   campus(b)
   hubBridges(b)
+  southernExtension(b)
   lynnBoards(b)
   newmarket(b)
   puhinui(b)

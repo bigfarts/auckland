@@ -275,7 +275,7 @@ function clinicSide(b,m,e,index){
       for(let i=1;i<n;i++)window(b,5.642+i*2.197,y+.627,.857,1.078,1,lead,sky)
     }
     b.box(1.438,4.081,.145,2.647,.162,.615,cobalt)
-    clinicLegend(b,m,13.334,2.78,.14,1.893)
+    clinicLegend(b,m,13.334,2.78,.14,1.051)
   }else if(index===1){
     for(let j=0;j<3;j++)for(let k=0;k<6;k++){
       const x=2.103+4.562*k,a=1.352+j*3.665

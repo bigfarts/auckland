@@ -1,6 +1,7 @@
 import {shade} from '../mesh.js'
 import {clamp,hash} from './world.js'
 import {edges,roof,fascia} from './roofs.js'
+import {schoolTitle} from './architecture-schools.js'
 import {accessFaces} from './architecture-access.js'
 import {elevation} from './architecture-elevation.js'
 import {field,line,courtyard} from './architecture-shop-parts.js'
@@ -271,11 +272,12 @@ function classroom(b,m,e,top,p,front,main,grade,foot,seed,sign){
     b.label(label,0,top-.561,.249,width-.177,.378,white,p.accent,'shop')
   }
 }
-function block(b,m,lines,base,skin,p,showName=true){
+function block(b,m,lines,base,skin,p,showName=true,annex=false){
   const outer=lines.filter(e=>!e.interior)
   const sites=accessFaces(b,m,outer,true)
   const front=sites.find(a=>a.e.w>=4)
-  const title=showName&&p.name&&p.name.length<54?p.name:null
+  const sign=showName&&(!annex||front?.visible&&front.normal<23&&front.e.w>7.71)
+  const title=sign&&p.name&&p.name.length<54?p.name:null
   for(const e of lines){
     const {w,nx,nz,cx,cz}=e
     const grade=(u,d=0)=>b.ground(cx+nz*u+nx*d,cz-nx*u+nz*d)
@@ -291,7 +293,16 @@ function block(b,m,lines,base,skin,p,showName=true){
     fascia(b,e,skin.wall,skin,p.body,p.trim,b.level<2&&!e.skip,!skin.style,p.material,p.old?.46:.315)
   }
 }
+// Keep the measured footprint and roof shared with the town overview.
+export function classroomWing(b,m,lines,base,skin){
+  const title=schoolTitle(m,b.region)
+  if(!title)return false
+  block(b,m,lines,base,skin,palette(m,{title}),title===m.r[9],true)
+  return true
+}
+
 export function campus(b,m,lines,base,skin,p){
+  if((p.kind===1||p.kind===2)&&classroomWing(b,m,lines,base,skin))return true
   if(p.kind!==7||p.height>11.103||skin.wall-base>11.116)return false
   if(/hospital|medical|science centre|university|engineering|laborator|general library/i.test(p.title))return false
   if(p.central&&!/school|college|campus|preschool|kindergarten/i.test(p.title))return false

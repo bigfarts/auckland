@@ -1,3 +1,4 @@
+import {stationStrip} from './night-lamps-strips.js'
 import {stations,section,groundPoint,localPoint} from './station-index.js'
 import {ribbon,undercroft,column,owns} from './station-eastern-kit.js'
 import {panTop as h} from './station-eastern.js'
@@ -96,7 +97,7 @@ function glazing(b){
     }
     b.box(49.571,h+3.502,6.834,9.137,.617,1.081,basalt,'pierFace')
     stationLetters(b,'PANMURE STATION',49.571,h+4.024,7.129,0,8.691,.871)
-    b.box(49.571,h+3.168,6.901,7.467,.073,.088,0xffecd5,'stationLight')
+    stationStrip(b,49.571,h+3.168,6.901,7.467,.073,.088,0xffecd5,h)
     ribbon(b,s,[45.899,6.716,h,h+3.145],[47.71,6.716,h,h+3.145],1,{glass})
     ribbon(b,s,[51.438,6.716,h,h+3.145],[53.223,6.716,h,h+3.145],1,{glass})
     if(b.level<2)beacon(b,54.601,26.637,8.939,.117)
@@ -116,7 +117,7 @@ function glazing(b){
       if(!ownsPoint(b,u,v)||Math.hypot(x0-u,z0-v)<radius+.266)continue
       const y=level(u,v)
       b.pipe([u,y-.114,v],[u,y+.082,v],.167,charcoal,'metal',.166,10)
-      b.pipe([u,y-.126,v],[u,y-.111,v],.105,0xfffbeb,'stationLight',.105,10)
+      stationStrip(b,u,y-.128,v,.169,.023,.169,0xfffbeb,h,true)
     }
   }
 }

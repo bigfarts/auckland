@@ -1,18 +1,9 @@
 import {airportPoint} from './airport-plan.js'
-import {strip,west,east} from './airport-runway.js'
+import {apronPosts,edgeLights} from './night-lamps-airport.js'
 import {steel,zinc,ink,silver} from './airport-frame.js'
 
 // Representative apron floodlights and kerb lighting for the rendered
 // scene. These are decorative lights, with no aviation or signal model.
-const posts=[
-  [-567,-88,7.3],[-533,-87,7.14],[-422,-53,6.85],[-365,-18,6.5],
-  [-325,235,5.07],[-361,318,5.32],[-307,403,5.25],[-136,265,5.04],
-  [331,524,5.12],[399,507,4.86],[469,505,4.92],[539,516,4.97],[593,517,5.21],
-  [665,511,5.52],[709,395,6.11],[713,504,5.81],
-  [76,-32,6.55,8.713],[146,-31,6.78,8.71],[212,-44,7.65,8.71],
-  [101,87,5.68,8.033],[36,90,5.59,8.033],[-44,33,6.42,8.033]
-]
-
 function floodlight(f,u,v,grade,h=18.268){
   const base=f.far?grade+.132:f.floor(u,v,.132)
   const y=base+h
@@ -39,32 +30,13 @@ function floodlight(f,u,v,grade,h=18.268){
         [x+b,a-.098,v+.532],[x-b,a-.098,v+.532],21)
     }
   }
-  if(!f.coarse){
-    const [x,z]=airportPoint(u,v+.352)
-    f.b.canopyLights??=[]
-    f.b.canopyLights.push([x,z,y-.281,h-.281,.3111,tall?1.427:.932])
-  }
 }
 
 export function apronLighting(frame,owns){
-  for(const post of posts)if(owns(...airportPoint(post[0],post[1])))floodlight(frame(),...post)
+  for(const post of apronPosts)if(owns(...airportPoint(post[0],post[1])))floodlight(frame(),...post)
 }
 
 let lamps
-function edgeLights(){
-  const list=[]
-  const add=(u,v,colour)=>{
-    const [x,z]=airportPoint(u,v)
-    list.push({u,v,x,z,colour})
-  }
-  for(const sign of [-1,1]){
-    for(let u=west+36;u<east;u+=51.31)add(...strip(u,sign*23.86),0xfff9db)
-    for(let u=-1499;u<1768;u+=51.53)add(u,714.2-.0024*u+sign*14.431,0x3677f3)
-    for(let u=-885;u<1580;u+=47.922)add(u,613.4-.0021*u+sign*14.131,0x4281f6)
-  }
-  for(let i=0;i<16;i++)add(...strip(east-1.374,2.761*(i-7.5)),0xfdefcb)
-  return list
-}
 export function fieldLights(b,frame){
   if(b.cz<16390-b.size||b.cx<965-b.size)return
   lamps??=edgeLights()

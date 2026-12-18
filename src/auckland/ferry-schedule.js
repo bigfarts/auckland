@@ -99,7 +99,8 @@ function serviceDay(schedule,date,offset){
       const departure=leave+offset,arrival=arrive+offset
       const leg={...legs[i],tripId,legId:tripId*8+i,id:tripId,name:data.names[name],
         departure,arrival,scheduledDeparture:departure,scheduledArrival:arrival,
-        start:departure-180,end:arrival+90,pickup:pickup!==1,dropOff:dropOff!==1}
+        start:departure-180,end:arrival+90,pickup:pickup!==1,dropOff:dropOff!==1,
+        fromDropOff:times[i][4]!==1,toPickup:times[i+1][3]!==1}
       add(leg.from,at+offset,prev?1:2,prev,leg)
       result.push(leg)
       prev=leg

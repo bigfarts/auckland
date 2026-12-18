@@ -1,5 +1,6 @@
 import {airportArcade} from './airport-walk.js'
 import {ferryArcade} from './ferry-architecture.js'
+import {universityArcade} from './university.js'
 import {hallSide,walkSide} from './vegetation-glasshouse-plan.js'
 import {wharfSites,wharfArcade} from './architecture-wharf-plans.js'
 import {marketPassage} from './architecture-fish.js'
@@ -123,6 +124,7 @@ export function insideArcade(m,x,z,r,world){
   if(hallSide(m.id)||walkSide(m.id))return true
   if(airportArcade(m.id,x,z,r))return true
   if(ferryArcade(m.id,x,z,r))return true
+  if(universityArcade(m.id,x,z,r))return true
   if(m.id===4033606||m.id===4033608)return !kioskWall(kiosks[m.id===4033606?0:1],x,z,r)
   if(stationRoof(m.id))return true
   if(m.id>=3955087&&m.id<=3955089)return true

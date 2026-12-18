@@ -1,3 +1,4 @@
+import {stationStrip} from './night-lamps-strips.js'
 import {stations} from './station-index.js'
 import {ribbon,column,owns} from './station-eastern-kit.js'
 import {otaTop as h,otaSpur} from './station-eastern.js'
@@ -48,7 +49,7 @@ function truss(b){
       }else{
         b.box(x,h+3.648,z,.361,1.884,w,frame,'metal')
         if(b.level<2){
-          b.box(x,h+2.661,z,.261,.093,w,0xf9f0d9,'stationLight')
+          stationStrip(b,x,h+2.661,z,.261,.093,w,0xf9f0d9,h,true)
           const label=d>0?'Cycleway':j===8?'Buses':'Trains'
           exitSign(b,label,x-d*.21,h+3.136,z,-d*pi*.5,d,2.61)
         }
@@ -56,8 +57,8 @@ function truss(b){
       b.box(x,h+2.03,c,.282,5.046,.255,dark,'metal')
       if(b.level===2)continue
       b.box(mid+d*2.481,cap-.437,z,.201,.241,w,0xc2bfb4,'metal')
-      b.box(mid+d*2.481,cap-.578,z,.113,.047,w-.421,0xf4f2e3,'stationLight')
-      b.box(mid+d*3.541,h-.527,z,.091,.079,w,0xf8ebd3,'stationLight')
+      stationStrip(b,mid+d*2.481,cap-.578,z,.113,.047,w-.421,0xf4f2e3,h,true)
+      stationStrip(b,mid+d*3.541,h-.527,z,.091,.079,w,0xf8ebd3,11.383)
     }
     if(!b.level){
       // Perforated folded tray suspended behind the rectangular lights.
@@ -107,7 +108,7 @@ function entrance(b){
     stationLetters(b,'Ōtāhuhu Station',75.534,17.879,front-.541,pi,8.584,1.009)
     for(const i of [-1,1]){
       b.box(mid+3.239*i,15.479,front-.101,.13,3.673,.141,dark,'metal')
-      b.box(mid+2.233*i,17.167,-82.247,3.071,.037,.102,0xffefd7,'stationLight')
+      stationStrip(b,mid+2.233*i,17.167,-82.247,3.071,.037,.102,0xffefd7,12.114)
     }
     if(!b.level)for(let i=0;i<=8;i++){
       const x=left+(right-left)*i/8

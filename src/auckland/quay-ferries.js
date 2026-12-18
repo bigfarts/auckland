@@ -7,6 +7,7 @@
 // https://www.flickr.com/photos/155985502@N05/44058890661
 import {pathBounds,within} from './world.js'
 import {outerBerths} from './ferry-berths.js'
+import {seawayNavigation} from './ferry-seaway.js'
 import {p4,pierPoint} from './quay-pier-access.js'
 import {northDatum,northGate,northRun} from './quay-inner-levels.js'
 
@@ -133,6 +134,7 @@ export function ferryBlocked(x,z,operating=false){
 
 // Mounted lens centres shared by the dynamic deck model and night pass.
 export function navigationLamps(f){
+  if(f.vehicle)return seawayNavigation.map(([u,d,h,colour])=>[...ferryPoint(f,u,d),f.y+h,colour])
   const y=f.y+f.h+.142+(f.big?2.243:2.102)
   const d=f.fore-(f.big?2.011:f.id==='pier4w'?.912:1.419)-(f.big?3.844:2.62)
   const side=(s,colour)=>[...ferryPoint(f,s*.679,d-.417),y+1.374,colour]

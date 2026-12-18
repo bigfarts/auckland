@@ -26,7 +26,7 @@ export function exitSign(b,label,x,y,z,yaw,dir,width=2.83){
     sign(b,'exit',label,dir,0,0,.057,width-.052,.497)
   })
 }
-export function ticketGates(b,x,y,z,yaw,lanes=5){
+export function ticketGates(b,x,y,z,yaw,lanes=5,tall=false){
   b.at(x,y,z,yaw,()=>{
     for(let j=0;j<=lanes;j++){
       const u=(j-lanes*.5)*1.036
@@ -38,6 +38,21 @@ export function ticketGates(b,x,y,z,yaw,lanes=5){
         b.box(u,1.013,d*.57,.205,.011,.257,0x2170a7)
         b.box(u,.744,d*.798,.216,.206,.048,black)
         b.box(u,.754,d*.825,.127,.058,.017,d<0?0xb52e21:0x208864,'stationLight')
+        if(tall){
+          const accent=j<2?0xf5cf25:0x1488bd
+          b.box(u,.461,d*.814,.221,.719,.028,accent)
+          b.box(u,1.241,d*.433,.057,1.291,.637,0xbfd6dc,'screenGlass')
+          b.box(u,1.451,d*.117,.061,.979,.048,silver,'metal')
+          b.box(u,1.376,d*.752,.059,.831,.049,silver,'metal')
+          b.box(u,1.892,d*.376,.053,.037,.535,silver,'metal')
+          b.line(u,1.765,d*.752,u,1.892,d*.641,.043,.051,silver,'metal')
+          if(!b.level){
+            b.box(u,.523,d*.831,.143,.138,.013,black,'metal')
+            b.box(u,.523,d*.839,.125,.032,.008,accent)
+            for(let i=0;i<3;i++)
+              b.pipe([u,.173+i*.084,d*.831],[u,.173+i*.084,d*.844],.032,0xf8f7eb,'paint',.031,8)
+          }
+        }
         if(!b.level){
           b.box(u,.79,d*.794,.231,.282,.02,navy)
           b.box(u,.723,d*.409,.293,.466,.562,0x205670,'screenGlass')

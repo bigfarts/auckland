@@ -22,6 +22,9 @@ import {inPlaza} from './streetscape-plaza-layout.js'
 import {pavedApron} from './quay-profile.js'
 import {frontagePlan} from './streetscape-access.js'
 import {windowBeds} from './vegetation-windows.js'
+import {schoolBuilding} from './architecture-schools.js'
+import {touchesFurniture} from './vegetation-furniture.js'
+import {courtAt} from './streetscape-courts.js'
 import {roundaboutIslands} from './streetscape-islands.js'
 
 // Monuments and temporary sheds at Orams Marine can carry a default
@@ -56,6 +59,7 @@ function place(site,form,x,z,h,r,options={}){
   const floor=site.elevation(x,z)
   const y=options.water===undefined?floor:Math.max(floor,options.water-.168)
   const reach=Math.max(r+.37,span+.162,Math.max(r,span)*(reachFactor[form]||1))
+  if(courtAt(world,x,z,reach+.081)||touchesFurniture(site,x,z,reach))return
   const droop=form==='creeper'?reach*Math.hypot(options.pitch,options.roll)+.146*h:
     form==='scrub'?.854*h:0
   if(y<.068||occupiesRail(world,x,z,y,h,reach)||world.motorways?.obscures(x,z,y-droop,h+droop,reach))return
@@ -160,7 +164,7 @@ function cornerBed(site,m,lot){
 function housing(site){
   const {block:b,world}=site,returns=[]
   for(const m of world.houses(b.cx,b.cz,b.size*.5+34)){
-    if(noGarden.has(m.id)||m.r[6]!==1&&m.r[6]!==2)continue
+    if(noGarden.has(m.id)||m.r[6]!==1&&m.r[6]!==2||schoolBuilding(m,world))continue
     const lot=frontagePlan(b,m)
     returns.push([m,lot])
     if(!lot)continue

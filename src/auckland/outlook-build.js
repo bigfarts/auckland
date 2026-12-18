@@ -9,8 +9,10 @@ import {rooftop} from './architecture-rooftop.js'
 import {portStructure} from './architecture-port.js'
 import {railFronts} from './architecture-porters.js'
 import {distantGarden} from './vegetation-glasshouse-distance.js'
+import {missingStems,appendStems} from './vegetation-pit-fill.js'
 import {airportBuilding,airportOutlook} from './airport-build.js'
 import {ferryBuilding} from './ferry-architecture.js'
+import {universityBuilding} from './university.js'
 import {glenfield} from './architecture-glenfield.js'
 import {stationRoof,civicWing} from './station-plans.js'
 import {signature} from './architecture-signature.js'
@@ -136,6 +138,7 @@ function building(b,s,r){
   if(railFronts(b,m,base))return
   if(airportBuilding(b,m))return
   if(ferryBuilding(b,m))return
+  if(universityBuilding(b,m))return
   if(glenfield(b,m))return
   if(stationRoof(id))return
   const domestic=Array.isArray(facade)
@@ -191,9 +194,11 @@ export function blocks(items){
 // Compact canopy measurements are decoded in a worker so a flight across
 // a city boundary only uploads the visible instance buffers.
 export function forest(i,j,count,view){
-  if(!count)return null
-  const stem=new Float32Array(count*4)
-  const spread=new Uint8Array(count*4),kind=new Uint8Array(count*4)
+  const extra=missingStems(i,j,count,view)
+  const size=(count+(extra?.length??0))*4
+  if(!size)return null
+  const stem=new Float32Array(size)
+  const spread=new Uint8Array(size),kind=new Uint8Array(size)
   for(let k=0;k<count;k++){
     const t=k*4,o=16+k*14
     const x=view.getUint16(o,true)*.02-24+i*1200,z=view.getUint16(o+2,true)*.02-24+j*1200
@@ -210,7 +215,9 @@ export function forest(i,j,count,view){
     kind[t+2]=view.getUint8(o+13)
     kind[t+3]=(Math.floor(x*9.371)*37+Math.floor(z*7.373)*11)&255
   }
-  return {stem,spread,kind}
+  const trees={stem,spread,kind}
+  if(extra?.length)appendStems(trees,count,extra)
+  return trees
 }
 function unpack(i,j,b){
   const v=new DataView(b.buffer,b.byteOffset,b.byteLength)

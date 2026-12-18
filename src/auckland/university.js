@@ -1,0 +1,35 @@
+// Shared City Campus plan. Building offsets are metres on NZTM 2000 and
+// thresholds are absolute NZVD elevations. Ordinary off-campus queries
+// return before consulting any of the individual steps or arcades.
+import {scienceBuilding,scienceArcade,scienceFloor,scienceBlocked,scienceMaterials} from './university-science.js'
+import {libraryBuilding,libraryArcade,libraryFloor,libraryBlocked,libraryMaterials} from './university-library.js'
+import {clockBuilding,clockArcade,clockFloor,clockBlocked,clockMaterials} from './university-clock.js'
+import {campusBuilding,campusArcade,businessFloor,businessBlocked,businessMaterials} from './university-campus.js'
+import {campusFloor,campusBlocked} from './university-levels.js'
+
+const onCampus=(x,z)=>x>=1190&&x<=2460&&z>=-1160&&z<=240
+
+export function universityBuilding(b,m){
+  return onCampus(m.x,m.z)&&(
+    clockBuilding(b,m)||libraryBuilding(b,m)||scienceBuilding(b,m)||campusBuilding(b,m))
+}
+export function universityArcade(id,x,z,r){
+  return onCampus(x,z)&&(
+    clockArcade(id,x,z,r)||libraryArcade(id,x,z,r)||scienceArcade(id,x,z,r)||campusArcade(id,x,z,r))
+}
+export function universityFloor(x,z,current){
+  if(!onCampus(x,z))return null
+  return clockFloor(x,z,current)??libraryFloor(x,z,current)??scienceFloor(x,z,current)??
+    businessFloor(x,z,current)??campusFloor(x,z,current)
+}
+export function universityBlocked(x,z,r=.218){
+  return onCampus(x,z)&&(
+    clockBlocked(x,z,r)||libraryBlocked(x,z,r)||scienceBlocked(x,z,r)||
+    businessBlocked(x,z,r)||campusBlocked(x,z,r))
+}
+export function universityMaterials(mat){
+  clockMaterials(mat)
+  libraryMaterials(mat)
+  scienceMaterials(mat)
+  businessMaterials(mat)
+}

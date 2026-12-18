@@ -3,6 +3,7 @@
 import * as T from '../../vendor/three/three.module.js'
 import {toRegion,home} from './archive.js'
 import {hash,jitterSeed} from './world.js'
+import {plantedWells} from './vegetation-pits.js'
 import {lawnWind} from './vegetation-wind.js'
 import {windTime} from '../materials.js'
 import {fallen,raspFern,fallenDetail,fallenScatter,thatch,clover,seedHeads} from './vegetation-duff.js'
@@ -205,6 +206,7 @@ class Sward extends T.LOD{
     super()
     this.x=x;this.z=z;this.size=size
     this.ground=packet
+    this.inWell=plantedWells(x,z,size)
     // Retaining walls split selected terrain triangles into two surfaces.
     // Suppress roots on the superseded slope, including litter and gravel.
     if(packet.retention?.cuts?.length){
@@ -317,7 +319,7 @@ class Sward extends T.LOD{
         const d=(a-px)**2+(b-pz)**2
         if(d>pattern[idx+3])continue
         const m=(Math.floor((b+pad)*ppm)*width+Math.floor((a+pad)*ppm))*4
-        if(mask[m]>4||mask[m+2]>94||mask[m+3]<251)continue
+        if(mask[m]>4||mask[m+2]>94||mask[m+3]<251||this.inWell?.(a,b))continue
         const green=mask[m+1],blue=mask[m+2]
         const pasture=meadow(green,blue)
         const age=pasture?(blue-7)/30:0,luma=pasture?(green-39)/14:0

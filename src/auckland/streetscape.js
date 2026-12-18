@@ -7,6 +7,8 @@ import {bluestone} from './streetscape-albert.js'
 import {forkSigns} from './streetscape-gantries.js'
 import {underpasses} from './streetscape-underpasses.js'
 import {siloPlaza} from './streetscape-plaza.js'
+import {sportsGrounds} from './streetscape-court-kit.js'
+import {campusPaths} from './university-levels.js'
 import {railways} from './streetscape-track.js'
 import {station} from './streetscape-lynn-station.js'
 import {levelCrossings} from './streetscape-crossing.js'
@@ -22,6 +24,8 @@ export function streetscape(b){
   underpasses(b)
   forkSigns(b)
   siloPlaza(b)
+  sportsGrounds(b)
+  if(b.level<2)campusPaths(b)
   railways(b)
   levelCrossings(b)
   station(b)

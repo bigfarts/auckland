@@ -95,8 +95,8 @@ export function stationFace(c,data,w,h){
     for(let i=0;i<9;i++)ink(c,'EMERGENCY'[i],w*.5,(i+.64)*h/9.23,h*.09,w*.81,paper,'center')
     return
   }
-  fill(c,navy,0,0,w,h)
-  if(kind==='entry'){
+  if(kind!=='badge')fill(c,navy,0,0,w,h)
+  if(kind==='entry'||kind==='badge'){
     const x=h*.52,y=h*.501
     dot(c,yellow,x,y,h*.426)
     c.save()

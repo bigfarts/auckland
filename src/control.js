@@ -602,7 +602,7 @@ export function controls(view,quality,initial){
     if(!locked()&&!hidden&&(!lastInput||now-lastInput>2150))hud.classList.remove('away')
     if(dirty){navigation.update(p.x,p.z,yaw,street.textContent);dirty=false;idle=0;phase=0;view.draw(0,dt);lastWind=now}
     else if(idle<view.samples){idle++;view.draw(idle,dt);lastWind=now}
-    else if(!document.hidden&&(view.climate.active&&now-lastWind>(quality?30:61)||view.trafficActive&&(quality||now-lastWind>31)||view.animate&&now-lastWind>31&&document.hasFocus())){
+    else if(!document.hidden&&(view.climate.active&&now-lastWind>(quality?30:61)||(view.trafficActive||view.ferryActive)&&(quality||now-lastWind>31)||view.animate&&now-lastWind>31&&document.hasFocus())){
       view.draw(view.samples,(now-lastWind)*.001,null,1+phase++%32)
       lastWind=now
     }

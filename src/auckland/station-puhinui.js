@@ -1,3 +1,4 @@
+import {stationStrip} from './night-lamps-strips.js'
 import {stations,groundPoint,section,surface} from './station-index.js'
 import {puhinuiHall} from './station-transfer.js'
 import {curtain,lift,roofLeaf} from './station-frames.js'
@@ -44,7 +45,14 @@ function leaf(b,i){
     // Dark linear service trough and recessed strips down each valley.
     if(i%2){
       b.line(A[0],A[1]-.051,a,B[0],B[1]-.051,a,.122,.286,stand,'metal')
-      if(j%4!==2)b.line(A[0],A[1]-.119,a,B[0],B[1]-.119,a,.023,.071,warm,'stationLight')
+      if(j%4!==2){
+        const x=mid(A[0],B[0])
+        const z=mid(A[1],B[1])-.119
+        const pitch=Math.atan2(B[1]-A[1],B[0]-A[0])
+        const w=Math.hypot(B[0]-A[0],B[1]-A[1])
+        const floor=x< -83?upper:x> -67?20.071:20.071+(upper-20.071)*(-67-x)/16
+        b.at(x,z,a,0,()=>stationStrip(b,0,0,0,w,.023,.071,warm,floor,true),0,pitch)
+      }
     }
     if(!b.level){
       const seams=Math.round((d-a)/.563)
@@ -123,7 +131,7 @@ function transition(b){
       b.box(x,h,mid(a,c),.378,.348,c-a,0xa4a5a2,'pierFace',.62)
       if(!b.level){
         b.box(x,h-.189,mid(a,c),.363,.057,c-a+.054,steel,'metal')
-        b.box(x,h-.227,mid(a,c),.093,.022,2.799,0xffefdc,'stationLight')
+        stationStrip(b,x,h-.227,mid(a,c),.093,.022,2.799,0xffefdc,20.026)
       }
     }
     b.box(-76.717,upper+.423,rail,16.191,1.528,.172,0x586379,'metal')

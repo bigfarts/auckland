@@ -1,9 +1,12 @@
+import {landingSites} from './ferry-outer-sites.js'
+
 // Passenger landing references in the regional frame. The positions
 // describe the game boarding threshold on the public wharf edge, in
 // metres. The approach curves animate the boats in open water between
 // the regional transit shapes and the final few metres of each berth.
 const west=-Math.PI*.5
 export const landingPositions={
+  ...landingSites,
   9670:[{
     exitYaw:-1.6138,
     x:4103.399,z:-2522.214,y:1.82,r:-west-.037,side:1,gap:.955,reverse:true,
@@ -27,7 +30,7 @@ export const landingPositions={
   9740:[{
     exitYaw:-1.108,
     x:21298.2,z:4110.003,y:1.671,r:west-.5482,side:-1,gap:.55,small:true,
-    path:[[21287.88,4107],[21286.45,4102],[21284.8,4093],[21280,4075],[21262,3999],
+    path:[[21289.61,4107],[21288.36,4102],[21284.8,4093],[21280,4075],[21262,3999],
       [21252,3954],[21245,3941],[21231,3935],[21207,3934]]
   },{
     exitYaw:-2.901,
@@ -37,12 +40,12 @@ export const landingPositions={
   }],
   9793:[{
     exitYaw:1.637,
-    x:24810.18,z:-4812.17,y:1.82,r:1.501,side:-1,gap:.926,
-    path:[[24839,-4808.81],[24865,-4809],[24902,-4794],[24934,-4744],[24958,-4663]]
+    x:24810.18,z:-4815.4,y:1.82,r:1.501,side:-1,gap:.926,
+    path:[[24839,-4812.04],[24865,-4812.23],[24902,-4797.23],[24934,-4747.23],[24958,-4666.23]]
   },{
     exitYaw:.532,
-    x:24768.2,z:-4762.05,y:1.671,r:.997,side:-1,gap:.684,small:true,
-    path:[[24789,-4770.43],[24816,-4776.55],[24859,-4761],[24899,-4723],[24941,-4657]]
+    x:24768.2,z:-4762.05,y:1.671,r:.997,side:-1,gap:2,small:true,
+    path:[[24789,-4768.94],[24816,-4775.05],[24859,-4761],[24899,-4723],[24941,-4657]]
   }]
 }
-export const outerBerths={9670:landingPositions[9670],9672:landingPositions[9672]}
+export const outerBerths=landingPositions

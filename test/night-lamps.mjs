@@ -4,15 +4,20 @@ import {gunzipSync} from 'node:zlib'
 import * as T from '../vendor/three/three.module.js'
 import {district} from './district.mjs'
 import {kind,decodeLamps,lampSelection,shopLights} from '../src/auckland/night-lamps-data.js'
+import {distantStreets,distanceSelection} from '../src/auckland/night-lamps-distance.js'
+import {apronPosts,edgeLights,fieldGrades} from '../src/auckland/night-lamps-airport.js'
+import {airportPoint} from '../src/auckland/airport-plan.js'
+import {groundAt} from '../src/auckland/streetscape-height.js'
 import {lightpathLenses,underpassLights} from '../src/auckland/night-lamps-lightpath.js'
 import {home,toVilla} from '../src/auckland/archive.js'
 import {washSites} from '../src/auckland/night-lamps-wash.js'
 import {lampShadows} from '../src/auckland/night-lamps-shadows.js'
 import {movingOptics,vehicleShape} from '../src/auckland/night-lamps-vehicles.js'
-import {ferries,ferryLights,navigationLamps,cabinLight} from '../src/auckland/quay-ferries.js'
+import {ferries,ferryLights,navigationLamps,cabinLight,ferryPoint} from '../src/auckland/quay-ferries.js'
+import {seaway,seawayLighting} from '../src/auckland/ferry-seaway.js'
 import {ferryOptics} from '../src/auckland/night-lamps-ferries.js'
 import {ships} from '../src/auckland/freighters.js'
-import {stationStrip} from '../src/auckland/night-lamps-strips.js'
+import {stationStrip,shelterLights,shelterLens} from '../src/auckland/night-lamps-strips.js'
 import {stationLights} from '../src/auckland/station-lights.js'
 import {roomCoordinates} from '../src/auckland/architecture-rooms.js'
 import {roomApertures,windowOptics} from '../src/auckland/night-lamps-rooms.js'
@@ -88,6 +93,75 @@ assert.equal(counts[kind.ribbon],300)
 assert.equal(counts[kind.boarding],ferryLights.length)
 assert.equal(counts[kind.strip],stationLights.filter(s=>s[5]).length)
 assert.ok(counts[kind.saloon]>30)
+assert.equal(counts[kind.apron],apronPosts.length)
+assert.equal(counts[kind.whiteEdge]+counts[kind.blueEdge],fieldGrades.length)
+
+// Check all packed distant positions against their full-precision
+// near equivalents, then check the low-power sheet culler.
+function checkDistant(){
+  const cells=[],distant=distantStreets(table,cells)
+  assert.equal(distant.length,4*(table.count-tunnel))
+  const near=new Map()
+  for(let i=0;i<full.entries.length;i+=8)if(full.entries[i+6]<=kind.motorway){
+    const a=full.entries
+    near.set([a[i],a[i+1],a[i+2]].join(','),i)
+  }
+  assert.equal(near.size,distant.length/4)
+  for(let j=0;j<distant.length;j+=4){
+    const i=near.get([distant[j],distant[j+1],distant[j+2]].join(','))
+    const code=distant[j+3],a=(code&255)*Math.PI/128-home.angle
+    assert.equal((code>>16)&3,full.entries[i+6])
+    assert.ok(Math.abs(((code>>8)&255)*.1-full.entries[i+3])<.001)
+    assert.ok(Math.abs(Math.sin(a)-full.entries[i+4])<.00001)
+    assert.ok(Math.abs(Math.cos(a)-full.entries[i+5])<.00001)
+    assert.ok(Math.abs((code>>18)/63-full.entries[i+7])<=.008)
+  }
+  const subset=new T.InstancedBufferAttribute(new Float32Array(distant.length),4)
+  const choose=distanceSelection(cells,subset)
+  const camera=new T.PerspectiveCamera(57,460/825,.072,19700)
+  const [x,z]=toVilla(-458,-3346)
+  const frustum=new T.Frustum(),matrix=new T.Matrix4(),p=new T.Vector3()
+  for(const aspect of [460/825,1.96]){
+    camera.aspect=aspect
+    camera.updateProjectionMatrix()
+    camera.position.set(x,916,z)
+    camera.rotation.set(-.331,-2.61,.03,'YXZ')
+    camera.updateMatrixWorld()
+    const n=choose(camera)
+    assert.ok(n>1000&&n<distant.length/4)
+    const version=subset.version
+    // Walk to the edge of the cached volume and turn in place. No
+    // in-view centre may leave the set before it is rebuilt.
+    camera.position.x+=134
+    camera.rotation.y+=.096
+    camera.updateMatrixWorld()
+    assert.equal(choose(camera),n)
+    assert.equal(subset.version,version)
+    const visible=new Set()
+    for(let i=0;i<4*n;i+=4)visible.add([subset.array[i],subset.array[i+1],subset.array[i+2]].join(','))
+    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    for(let i=0;i<distant.length;i+=4){
+      p.fromArray(distant,i)
+      if(frustum.containsPoint(p)&&p.distanceToSquared(camera.position)<camera.far**2)
+        assert.ok(visible.has(p.toArray().join(',')))
+    }
+  }
+}
+checkDistant()
+
+function checkApron(){
+  area(2821,16945,2300)
+  const grade=(x,z,level=0)=>{
+    const b=new District(world,Math.floor(x/60)*60,Math.floor(z/60)*60,60,level,1)
+    return groundAt(b,x,z)
+  }
+  for(const [i,{x,z}] of edgeLights().entries()){
+    assert.ok(Math.abs(grade(x,z)-fieldGrades[i]*.01)<=.0051)
+    assert.ok(Math.abs(grade(x,z,1)-fieldGrades[i]*.01)<.05)
+  }
+  for(const [u,v,y] of apronPosts)assert.ok(Math.abs(grade(...airportPoint(u,v))-y)<.006)
+}
+checkApron()
 
 function checkFerries(){
   const cache={}
@@ -134,6 +208,17 @@ function checkFerries(){
   assert.equal(render([{...service,berthed:true}],eye).running.size,0)
   assert.equal(render([service],{...eye,x:x+1200}).cabin.size,0)
   assert.equal(render([service],{...eye,x:x+5000}).running.size,0)
+  for(const r of [-1.18,.62]){
+    const model={...seaway,x:1590,z:-1557,c:Math.cos(r),s:Math.sin(r),r,dynamic:true}
+    const {cabin,running}=render([{model,path:{f:seaway}}],eye)
+    const rows=seawayLighting(model)
+    assert.equal(cabin.size,rows.length*8)
+    for(const [i,{u,d,y,kind:type}] of rows.entries()){
+      aligned(cabin.data,i*8,[...ferryPoint(model,u,d),y])
+      assert.equal(cabin.data[i*8+6],kind[type])
+    }
+    for(const [i,p] of navigationLamps(model).entries())aligned(running.data,i*8,p)
+  }
   const many=Array.from({length:146},()=>service)
   assert.equal(render(many,eye).running.size,many.length*32)
   assert.equal(render([],eye).cabin.size,0)
@@ -215,6 +300,26 @@ assert.ok(Math.abs(fixture[7]-3.74)<.0001&&Math.abs(fixture[4]-1)<.0001)
 assert.ok(Math.abs(fixture[1]-3.186)<.0001&&fixture[1]===fixture[3])
 stationStrip(worker,0,5.4,0,4.81,.037,.192,0xffffff,home.alt,true)
 assert.equal(shopLights([worker.canopyLights])[14],kind.covered)
+// Single and double-depth modular shelters use the same physical lenses
+// when the worker transitions between street and pedestrian detail.
+for(const depth of [.977,1.666])for(const level of [0,1]){
+  const b=new District(world,-360,3360,60,level,1)
+  const lenses=[]
+  const yaw=2.84414
+  b.box=(x,y,z,w,h,d,colour,id)=>{
+    if(id==='paint'&&w===shelterLens.w)lenses.push(b.worldPoint(x,y-h*.5,z))
+  }
+  b.at(-359.81516,49.36597,3364.55284,yaw,()=>shelterLights(b,2.477,depth))
+  const a=shopLights([b.canopyLights])
+  assert.equal(a.length,8)
+  assert.equal(a[6],kind.shelter)
+  assert.equal(lenses.length,2)
+  for(const [i,p] of lenses.entries()){
+    const [x,z]=toVilla(p.x,p.z)
+    const offset=shelterLens.x*(2*i-1)
+    assert.ok(Math.hypot(x-a[0]-offset*a[5],p.y-home.alt-a[1],z-a[2]+offset*a[4])<.00025)
+  }
+}
 const wash=washSites()
 assert.ok(wash.length>=9*15&&wash.length%9===0&&wash.every(Number.isFinite))
 

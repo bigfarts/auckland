@@ -6,8 +6,21 @@ export const boards=2.61,rampStart=33.35,rampEnd=49.32
 export const rampZ=u=>-.286-.01386*(u-rampStart)
 export const rampY=u=>boards-1.187*Math.max(0,Math.min(1,(u-rampStart)/(rampEnd-rampStart)))
 const c=Math.cos(wharfAngle),s=Math.sin(wharfAngle)
+// The survey extends the outline beyond the first transverse joist.
+// This short crossing meets the crossfall of the footpath behind the
+// retaining cap. Preserve the outer sides of the measured pier.
+export const apronStart=-1.074,apronEnd=0
+export function apronY(u,v){
+  const t=Math.min(1,Math.max(0,(apronEnd-u)/(apronEnd-apronStart)))
+  return boards+t*(2.364-boards-v*(v<0?.078:.066))
+}
+export function onewaRing(ring){
+  const corner=v=>[wharfX+c*apronStart+s*v,wharfZ-s*apronStart+c*v]
+  return [...corner(1.814),...corner(-1.807),...ring.slice(6)]
+}
 export function landingLevel(x,z){
   const u=(x-wharfX)*c-(z-wharfZ)*s
+  if(u<apronEnd)return apronY(u,(x-wharfX)*s+(z-wharfZ)*c)
   return rampY(u)
 }
 export function onewaBlocked(x,z){

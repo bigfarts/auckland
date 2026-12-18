@@ -124,9 +124,10 @@ STREET, LANDMARK AND TUNNEL LIGHTING
 
 OpenStreetMap pole locations are supplemented by estimated street and motorway lighting layouts. Fixture types, intensity, colours, occupancy and operating times are simulated. The lighting model does not represent a live utility or building inventory.
 
-Street lighting and vehicle beams
+Street lighting, modular bus shelters and vehicle beams
 https://at.govt.nz/media/1985458/5794-tdm-engineering-design-code-street-lighting-version-1.pdf
 https://at.govt.nz/media/qn2ldxt5/2025-at-climate-transition-plan-with-supporting-documents.pdf
+https://at.govt.nz/media/1112718/Item-10-2-Bus-Shelter-Design.pdf#page=13
 https://vehicleinspection.nzta.govt.nz/downloadPdf/189
 
 Sky Tower, Museum, Lightpath, ferry stops and port lighting references
@@ -136,6 +137,7 @@ https://nzila.co.nz/showcase/te-ara-i-whiti-light-path
 https://ourauckland.aucklandcouncil.govt.nz/news/2021/02/te-onewa-northcote-point-wharf-re-opened-and-dual-named/
 https://xlntasia.com/projects/202502/bledisloe-wharf-project-showcase/
 https://www.poal.co.nz/news-media/three-new-cranes-for-ports-of-auckland
+https://www.maritimenz.govt.nz/media/vu5bafi0/part22-maritime-rule.pdf#page=17
 
 Tunnel lighting, lining and appearance references. All interior geometry and shading are original. Reference photographs are not redistributed.
 Fan and cross-passage counts follow the Waterview project reports. Locations and dimensions are estimates. Doors and lane displays are static scenery.
