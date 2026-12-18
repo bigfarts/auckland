@@ -1,4 +1,5 @@
 import * as T from '../../vendor/three/three.module.js'
+import {depthGLSL} from '../resolve.js'
 import {FullScreenQuad} from '../../vendor/three/Pass.js'
 import {wetGeometry,rainSites} from './rain-common.js'
 import {rainCoverGLSL} from './rain-cover.js'
@@ -276,6 +277,7 @@ export function rainCache(view,quality){
     vertexShader:`varying vec2 uv0;
       void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}`,
     fragmentShader:`
+      ${depthGLSL}
       varying vec2 uv0;
       uniform sampler2D source;
       uniform highp sampler2D zMap;
@@ -285,7 +287,7 @@ export function rainCache(view,quality){
       uniform vec3 sceneGrade;
       void main(){
         float z=texture2D(zMap,uv0).r;
-        float depth=clip.x*clip.y/(clip.y*(1.-z)+z*clip.x);
+        float depth=viewDistanceAt(z,clip);
         vec4 value=texture2D(source,uv0);
         vec3 colour=value.rgb;
         if(abs(value.a-.775)>.029&&depth<clip.y*.999)colour*=sceneGrade;

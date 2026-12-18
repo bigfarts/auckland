@@ -3,7 +3,7 @@
 // Add PHOTO=1 to verify high-resolution captures and cancellation.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {Matrix3,Vector2,Vector3,Vector4} from 'three'
+import {DataUtils,HalfFloatType,Matrix3,Vector2,Vector3,Vector4} from 'three'
 import {observer,cityInstant,ephemeris} from '../src/auckland/celestial.js'
 import {starRotation,lunarRotation} from '../src/auckland/sky-weather-stars.js'
 import {nearbyLight,urbanEmission} from '../src/auckland/sky-weather-urban.js'
@@ -432,6 +432,29 @@ if(process.env.URL){
       assert.ok(film.aborted&&film.restored&&film.width>580&&film.size>1000)
       console.log('Tiled still and cancellation',film)
     }
+    // A sky map alone cannot reveal a second pass through maritime air.
+    // Look away from the late-afternoon sun and read the resolved frame at
+    // the real camera clip distance, including the GPU's depth arithmetic.
+    const clearSky=await page.evaluate(halfFloat=>{
+      const {camera,climate,sky,renderer}=view
+      const initial=camera.rotation.clone()
+      camera.rotation.set(.5,-.275,0,'YXZ')
+      climate.set({weather:'clear',date:'2019-02-11',hours:18+1/3,immediate:true})
+      sky.update(true)
+      view.invalidate()
+      const rt=view.draw()
+      const hdr=rt.texture.type===halfFloat
+      const samples=hdr?new Uint16Array(256):new Uint8Array(256)
+      renderer.readRenderTargetPixels(rt,(rt.width>>1)-4,(rt.height>>1)-4,8,8,samples)
+      camera.rotation.copy(initial)
+      view.invalidate()
+      return {hdr,pixels:Array.from(samples)}
+    },HalfFloatType)
+    const rgb=[0,0,0]
+    clearSky.pixels.forEach((v,i)=>{
+      if(i%4<3)rgb[i%4]+=(clearSky.hdr?DataUtils.fromHalfFloat(v):v/255)/64
+    })
+    assert.ok(rgb[2]-rgb[0]>.27&&rgb[2]>rgb[1]&&rgb[1]>rgb[0],'Resolved clear sky '+rgb)
     const restored=await page.evaluate(()=>{
       const {renderer,scene,climate,sky}=view
       view.draw()

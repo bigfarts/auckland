@@ -10,6 +10,16 @@ function stage(uniforms,fragmentShader,defines={}){
   }))
 }
 
+// Keep the cleared depth distinct from distant terrain in every pass.
+// Reassociating far * (1 - d) + d * near as far + d * (near - far)
+// loses ~72 m at the 19.7 km clip on some GPUs. That can put the sky
+// back inside the atmosphere, applying extinction a second time.
+export const depthGLSL=`
+float viewDistanceAt(float d,vec2 planes){
+  if(d>=1.)return planes.y;
+  return planes.y/(1.+(1.-d)*((planes.y-planes.x)/planes.x));
+}`
+
 export const filmCurve=`
 uniform float twilightResponse;
 // Low-angle front scatter can cover several stops in the same frame.

@@ -1,4 +1,5 @@
 import * as T from '../../vendor/three/three.module.js'
+import {depthGLSL} from '../resolve.js'
 import {FullScreenQuad} from '../../vendor/three/Pass.js'
 
 // Measure the visible area of the solar disc, in screen space, once.
@@ -15,6 +16,7 @@ export function solarAperture(renderer,uniforms){
       clip:uniforms.clip,solarScale:uniforms.solarScale,sun,edge},
     vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader:`
+      ${depthGLSL}
       uniform highp sampler2D depth;
       uniform sampler2D weatherSky;
       uniform vec3 sunVector,sun;
@@ -38,7 +40,7 @@ export function solarAperture(renderer,uniforms){
           // If the sun is just outside the view, interpolate towards
           // the unoccluded case a few degrees away from the lens.
           float k=texture2D(depth,point).r;
-          float z=clip.x*clip.y/(clip.y*(1.-k)+clip.x*k);
+          float z=viewDistanceAt(k,clip);
           float clear=mix(smoothstep(clip.y*.94,clip.y*.999,z),.79,smoothstep(.0,.079,d));
           float transmission=textureLod(weatherSky,angular+v*vec2(.00074,.00148),0.).a;
           visible+=clear;

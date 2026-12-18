@@ -11,7 +11,7 @@ import {nightPass,createLamps} from './auckland/night-lamps.js'
 import {cloudGLSL} from './auckland/cloud-screen.js'
 import {exposureMeter,exposureRange} from './exposure.js'
 import {photograph} from './photograph.js'
-import {optics,temporalGLSL,filmCurve,reconstruction} from './resolve.js'
+import {depthGLSL,optics,temporalGLSL,filmCurve,reconstruction} from './resolve.js'
 import {streetCapture,probeOrigin} from './reflections.js'
 import {V} from './mesh.js'
 import {sunDir,reflectedStreet,advanceWind} from './materials.js'
@@ -21,7 +21,7 @@ import {sunDir,reflectedStreet,advanceWind} from './materials.js'
 const process=`
 varying vec2 uv0;
 uniform sampler2D frame;
-uniform sampler2D depth;
+uniform highp sampler2D depth;
 uniform sampler2D previous;
 uniform sampler2D highlights;
 uniform highp sampler2DShadow canopy;
@@ -40,12 +40,8 @@ uniform float exposure;
 uniform sampler2D exposureValue;
 uniform bool linearOutput;
 uniform vec3 light;
-float zAt(vec2 uv){
-  float d=texture2D(depth,uv).r;
-  // Preserve the far plane exactly. Subtracting a 72 mm near clip
-  // from 19.7 km in float32 otherwise places the sky inside the haze.
-  return clip.x*clip.y/(clip.y*(1.-d)+d*clip.x);
-}
+${depthGLSL}
+float zAt(vec2 uv){return viewDistanceAt(texture2D(depth,uv).r,clip);}
 vec3 positionAt(vec2 uv){return vec3((uv*region.zw+region.xy-.5)*span,1.)*zAt(uv);}
 float noise(vec2 xy){return fract(52.982*fract(dot(xy,vec2(.06711,.005837))));}
 float ao(vec3 p,float angle){

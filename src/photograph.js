@@ -3,7 +3,7 @@ import * as T from '../vendor/three/three.module.js'
 import {FullScreenQuad} from '../vendor/three/Pass.js'
 import {negative} from './negative.js'
 import {dualJPEG} from './gain-map.js'
-import {filmCurve} from './resolve.js'
+import {depthGLSL,filmCurve} from './resolve.js'
 
 const vertexShader=`
 varying vec2 uv0;
@@ -22,12 +22,13 @@ function focusDistance(renderer,frame,camera){
   const screen=new T.WebGLRenderTarget(11,11,{depthBuffer:false})
   const probe=pass({depth:{value:frame.depthTexture},clip:{value:new T.Vector2(camera.near,camera.far)}},`
     varying vec2 uv0;
-    uniform sampler2D depth;
+    uniform highp sampler2D depth;
+    ${depthGLSL}
     uniform vec2 clip;
     void main(){
       vec2 p=.5+(uv0-.5)*vec2(.126,.169);
       float z=texture2D(depth,p).r;
-      float d=clip.x*clip.y/(clip.y*(1.-z)+clip.x*z);
+      float d=viewDistanceAt(z,clip);
       gl_FragColor=vec4((log2(d)+2.)/7.,0.,0.,1.);
     }`)
   const values=new Uint8Array(121*4)
