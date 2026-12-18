@@ -7,7 +7,7 @@
 //   --changes=WORK/reconcile.json --use=WORK/use.json --roof=WORK/roof.json \
 //   --output=src/auckland
 //
-// --retirements=1 registers only the dispositions from architecture-overlap.py.
+// --retirements=1 accepts architecture-overlap.py with optional architecture-row-survey.py additions.
 // --access=1 registers only the dispositions from architecture-access.py.
 // All edits must match the current plan and, if present, its replacement.
 // --use and --roof accept { "i_j": [fid,...] }. They are independent
@@ -187,6 +187,15 @@ for(const key of pages){
           continue
         }
         owner=[fid,stamp(q),page]
+        // A crossing eave requires different tests from a fully nested
+        // plan. Retain the evidence class without loading the survey.
+        if(['row','edge','court'].includes(edit[3])){
+          if(r[9]||r[13]?.length||r[14]?.length||at.join('_')!==key){
+            miss('protected feature')
+            continue
+          }
+          owner.push(edit[3])
+        }
       }
     }
     const current=archived(sheet,r)

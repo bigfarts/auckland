@@ -1,7 +1,7 @@
 // Mean height of shoot density in each atlas cell, calculated by
 // scripts/auckland/canopy-stands.mjs and checked against stands.bin.
 export const canopyCentre=[
-  .624,.694,.574,.691,.547,.426,.534,.775,
+  .624,.694,.574,.691,.547,.466,.534,.775,
   .755,.547,.617,.456,.641,.614,.682,.637,
   .841,.880,.752,.679
 ]

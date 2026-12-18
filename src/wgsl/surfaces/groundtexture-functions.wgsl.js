@@ -1,5 +1,86 @@
 export const groundTexture=`
+var<private> mownCover: f32;
+
+fn leafLustre(surface: ptr<function, PhysicalMaterial>) {
+    // A ray skimming a stand of upright blades usually meets another
+    // leaf first. Only the exposed tips retain the full grazing glint.
+    let specular = 1f - 0.307f * mownCover;
+    (*surface).specularColor *= specular;
+    (*surface).specularColorBlended *= specular;
+    (*surface).specularF90_ *= 1f - 0.716f * mownCover;
+}
+
+// Road blue is area coverage, not opacity. A lane stripe can be narrower
+// than one texel. Fit its centre and direction in the native tile, then
+// integrate that strip across the screen pixel. Keep the filtered sample
+// for ends, intersections and distant grazing views.
+fn roadInk(blue: f32, softness: f32) -> f32 {
+    return mix(smoothstep(0.158f, 0.714f, blue), min(blue * 1.163f, 1f), softness);
+}
+
+fn stripeCorrection(uv: vec2f, du: vec2f, dv: vec2f, blue: f32, softness: f32) -> f32 {
+    let size = vec2f(textureDimensions(mapMap, 0));
+    let dx = du * size;
+    let dy = dv * size;
+    let reach = max(dot(dx, dx), dot(dy, dy));
+    if (reach >= 16f) {
+        return 0f;
+    }
+
+    // The four gathers bracket the bilinear cell. Fade the outer texels
+    // as we cross a cell boundary so the fit moves continuously.
+    let a = textureGather(2, mapMap, mapSampler, uv, vec2i(-1, -1));
+    let b = textureGather(2, mapMap, mapSampler, uv, vec2i(1, -1));
+    let c = textureGather(2, mapMap, mapSampler, uv, vec2i(-1, 1));
+    let d = textureGather(2, mapMap, mapSampler, uv, vec2i(1, 1));
+    let f = fract(uv * size - 0.5f);
+    let wx = vec4f(1f - f.x, 1f, 1f, f.x);
+    let top = vec4f(a.wz, b.wz) * wx * (1f - f.y);
+    let bottom = vec4f(c.xy, d.xy) * wx * f.y;
+    let middle = vec4f(a.xy, b.xy) * wx;
+    let lower = vec4f(c.wz, d.wz) * wx;
+    let cols = top + middle + lower + bottom;
+    let one = vec4f(1f);
+    let rows = vec4f(dot(top, one), dot(middle, one), dot(lower, one), dot(bottom, one));
+    let weight = max(dot(cols, one), 0.001f);
+
+    // Central moments of painted area. The minor principal axis is the
+    // stripe normal. Choose the longer eigenvector form near either axis.
+    let p = vec4f(-1f, 0f, 1f, 2f);
+    let first = vec2f(dot(cols, p), dot(rows, p));
+    let centre = first / weight;
+    let xx = dot(cols, p * p) - first.x * centre.x;
+    let yy = dot(rows, p * p) - first.y * centre.y;
+    let xy = dot(lower - top + 2f * bottom, p) - first.x * centre.y;
+    let axis = vec2f(yy - xx, -2f * xy);
+    let gap = length(axis);
+    let v = select(axis.yx * vec2f(1f, -1f) + vec2f(0f, gap),
+        axis + vec2f(gap, 0f), axis.x > 0f);
+    let n = v * inverseSqrt(max(dot(v, v), 1e-10f));
+    let offset = centre - f;
+    let across = abs(dot(offset, n));
+    let along = abs(dot(offset, vec2f(n.y, -n.x)));
+
+    // Three texels of support along the dominant tangent. A small
+    // reconstruction footprint absorbs 8-bit coverage and fit error.
+    let width = weight * max(abs(n.x), abs(n.y)) * (1.043f / 3f);
+    let pixel = vec2f(dot(dx, n), dot(dy, n));
+    let footprint = sqrt(dot(pixel, pixel) + 0.1024f);
+    let filled = clamp(0.5f * (width + footprint) - across, 0f, min(width, footprint)) / footprint;
+
+    let variance = max(xx + yy, 0.001f);
+    var trust = smoothstep(0.09f, 0.345f, gap / variance);
+    trust *= smoothstep(0.5f, 1.24f, (variance + gap) / weight);
+    trust *= 1f - smoothstep(0.45f, 0.93f, along);
+    trust *= 1f - smoothstep(1.12f, 1.91f, footprint);
+    trust *= 1f - smoothstep(4f, 16f, reach);
+    trust *= smoothstep(0.012f, 0.072f, blue) * (1f - smoothstep(0.91f, 0.998f, blue));
+    return trust * (filled - roadInk(blue, softness));
+}
+
 fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
+    let du = dpdx(fragmentIn.vMapUv);
+    let dv = dpdy(fragmentIn.vMapUv);
     let sampleLayer = textureSample(mapMap, mapSampler, fragmentIn.vMapUv);
     if (sampleLayer.w < 0.405f) {
         discard;
@@ -38,8 +119,14 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
         let lanePaint = ids.z;
         let white = 1f - smoothstep(0.24f, 0.74f, ids.y / max(lanePaint, 0.002f));
         let softness = clamp(length(fwidth(xz)) * 7.123f, 0f, 1f);
-        let stroke = mix(smoothstep(0.158f, 0.714f, lanePaint), clamp(lanePaint * 1.163f, 0f, 1f), softness);
-        var wear = smoothstep(0.027f, 0.118f, tar.x) * (0.583f + 0.34f * old);
+        var stroke = roadInk(lanePaint, softness);
+        let coarse = select(1f, 1f - sharp, scene.focusPatch.z > 0f) * smoothstep(0.57f, 0.67f, sampleLayer.x);
+        if (coarse > 0.001f && sampleLayer.z > 0.012f && sampleLayer.z < 0.998f) {
+            stroke = clamp(stroke + coarse * stripeCorrection(fragmentIn.vMapUv, du, dv, sampleLayer.z, softness), 0f, 1f);
+        }
+        // Paint spans pits in the aggregate. Let the chip mask below
+        // expose worn binder without erasing stripes over dark patches.
+        var wear = mix(0.64f, 1f, smoothstep(0.027f, 0.118f, tar.x)) * (0.627f + 0.305f * old);
         var mark = mix(vec3f(0.678f, 0.428f, 0.042f), vec3f(0.732f, 0.725f, 0.642f), vec3(white));
         var chipseal = textureColour * (0.81f + 0.225f * old);
         let busZone = smoothstep(0.12f, 0.91f, ids.y - ids.z - (1f - ids.x));
@@ -310,6 +397,10 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
         }
     }
     if (label < 0.143f) {
+        // Opaque G32 lawn. Exclude tidal mud, understorey, path seams
+        // and alternative finishes which returned above.
+        let turf = smoothstep(0.12f, 0.125f, label) * (1f - smoothstep(0.13f, 0.141f, label));
+        mownCover = turf * (1f - smoothstep(0.045f, 0.151f, ids.z)) * (1f - smoothstep(0.003f, 0.026f, ids.x));
         return grass;
     }
     let grit2 = stoneLayer(xz / vec2(1.74f), 6f) * vec3f(0.76f, 0.77f, 0.69f);

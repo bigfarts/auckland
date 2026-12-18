@@ -804,7 +804,7 @@ fn shortLeaves(st: vec2f, eye: vec2f, scale: f32, height: f32, dx: vec2f, dy: ve
         let density = f32(vec2i(textureDimensions(normalLayersMap, 0i)).x);
         let footprint = sqrt(abs(px.x * py.y - px.y * py.x));
         let lod = max(0f, log2(max(0.001f, density * footprint)));
-        let ray = eye * 0.006666667f * nearGrass * inverseSqrt(1f + 0.014f * dot(eye, eye));
+        let ray = eye * 0.0078f * nearGrass * inverseSqrt(1f + 0.026f * dot(eye, eye));
         let base = adjustedSt_3 - ray * 0.41f;
         var top = 1f;
         var gap = 1f - cutHeight(base + ray, lod);
@@ -908,6 +908,21 @@ fn turfSurface(p: vec2f, tint: vec3f, exposed: f32, mown: bool) -> vec3f {
     }
     moist += 0.31f * shelter;
     let water = clamp(0.83f * moist + 0.39f * (1f - exposed) + 0.531f * (stand - 0.665f) - 0.349f * sand, 0f, 1f);
+    // The growth field is sampled on a one-metre grid by the instanced
+    // shoots. Carry the same stands down to the fine scanned substrate.
+    // Dry straw and exposed soil collect where the short stems are sparse.
+    var tillers = 0.5f;
+    if (mown) {
+        let growth = sin(dot(p, vec2f(0.732f, 0.591f))) * sin(dot(p, vec2f(0.572f, -0.583f)));
+        let vigour = 0.423f * growth + 0.34f * water + 0.219f * (leaf - 0.746f);
+        let shelterStrip = smoothstep(0.017f, 0.424f, stemShade) * (1f - smoothstep(0.496f, 0.861f, stemShade));
+        tillers = smoothstep(-0.369f, 0.666f, vigour + 0.216f * shelterStrip);
+        // A worn passage is patchy. A blanket dark border reads as a
+        // groove in the concrete, particularly at a narrow crossing.
+        let wear = smoothstep(0.035f, 0.65f, 0.26f + 0.72f * thatch - 0.713f * tillers);
+        margin *= 0.162f + 0.838f * wear;
+        apronDust *= 0.311f + 0.689f * wear;
+    }
     let cured = season.y * smoothstep(0.009f, 1.05f, 0.546f + 0.436f * exposed - 0.874f * water);
     let dry = smoothstep(0.663f, 1.297f, 0.673f * thatch + 0.386f * cured + 0.207f * margin + 0.093f * sand
         - 0.097f * water);
@@ -915,7 +930,11 @@ fn turfSurface(p: vec2f, tint: vec3f, exposed: f32, mown: bool) -> vec3f {
         + 0.127f * deep, 0f, 1f);
     var pigment: vec3f;
     if (mown) {
-        pigment = cutPigment(season.x, green2, cured);
+        let leafGreen = clamp(green2 + 0.278f * (tillers - 0.5f), 0f, 1f);
+        pigment = cutPigment(season.x, leafGreen, cured * (1.132f - 0.264f * tillers));
+        // Retain a little light through the fine, upright leaves even
+        // where the larger mesh has already faded into the ground.
+        pigment *= mix(vec3f(1.041f, 0.962f, 1.057f), vec3f(1.027f, 1.106f, 1.187f), vec3(tillers));
     } else {
         pigment = mix(vec3f(0.166f, 0.281f, 0.064f), vec3f(0.086f, 0.257f, 0.061f), vec3(green2));
     }
@@ -945,8 +964,16 @@ fn turfSurface(p: vec2f, tint: vec3f, exposed: f32, mown: bool) -> vec3f {
     var loose = 0f;
     if (blades > 0.002f) {
         let lay = smoothstep(0.184f, 1.132f, stand);
-        let clump = flecks(cut * vec2f(10.1f, 17.6f) + vec2(0.359f * leaf));
-        let comb = flecks(sweep * vec2f(9.86f, 19.6f) + vec2(0.417f * leaf));
+        // Offset the rooted group only along the sightline. Height
+        // varies by stand, leaving the much finer scan to resolve the
+        // short leaves. Fade relief below the projected group size.
+        let lift = select(0f, (0.012f + 0.023f * tillers) * (0.81f + 0.25f * leaf), mown);
+        let eye = vergeEye();
+        let ray = eye * lift * inverseSqrt(1f + 0.031f * dot(eye, eye));
+        let combAt = sweep + mat2x2f(vec2f(0.719f, 0.695f), vec2f(-0.695f, 0.719f)) * ray;
+        let cutAt = cut + mat2x2f(vec2f(0.848f, -0.529f), vec2f(0.529f, 0.848f)) * ray;
+        let clump = flecks(cutAt * vec2f(10.1f, 17.6f) + vec2(0.359f * leaf));
+        let comb = flecks(combAt * vec2f(9.86f, 19.6f) + vec2(0.417f * leaf));
         let base = flecks(p * 38.76f) - 0.5f;
         let tips = flecks(cut * 96.8f) - 0.5f;
         loose = base * (1f - smoothstep(0.014f, 0.052f, scale)) + 0.32f * tips * (1f - smoothstep(0.006f, 0.019f,
@@ -956,7 +983,12 @@ fn turfSurface(p: vec2f, tint: vec3f, exposed: f32, mown: bool) -> vec3f {
         let reliefLay = vec2f((clump - 0.5f) * (1f - lay), (comb - 0.5f) * lay);
         landSlope += vec2f(0.378f * reliefLay.x - 0.123f * reliefLay.y, 0.327f * reliefLay.x
             + 0.43f * reliefLay.y) * blades;
+        let shoots = smoothstep(0.41f, 0.769f, mix(clump, comb, lay));
+        let liftTint = vec3f(0.085f, 0.126f, 0.067f) * (2f * shoots - 0.621f);
         grass *= 1f + blades * body;
+        if (mown) {
+            grass *= vec3(1f) + liftTint * blades * (0.423f + 0.577f * tillers);
+        }
         grass *= mix(vec3f(1f), vec3f(1.694f, 1.362f, 1.08f),
             vec3(blades * (0.357f + 0.643f * dry) * smoothstep(0.527f, 0.859f,
                     mix(clump, comb, 0.216f + 0.559f * lay))));
@@ -992,46 +1024,67 @@ fn turfSurface(p: vec2f, tint: vec3f, exposed: f32, mown: bool) -> vec3f {
 
 export const cutEdge=`
 fn cutEdge(ids: ptr<function, vec3f>, p: vec2f, st: vec2f, eye: vec2f, range: f32) {
-    if ((*ids)[1u] < 0.119f || (*ids)[0u] > 0.182f || (*ids)[2u] > 0.014f || range > 14f) {
+    // The access atlas encodes five path finishes in blue 8..48
+    // and concrete slabs as G196 B0. Skip hardstands, stripes,
+    // carriageways and gravel. Confirm lawn on the low side below.
+    if ((*ids).y < 0.119f || (*ids).x > 0.182f || (*ids).z > 0.191f || range > 14f) {
         return;
     }
     let pitch = scene.focusPatch.z * f32(vec2i(textureDimensions(finePaintMap, 0i)).x);
-    let avg = textureSampleLevel(finePaintMap, finePaintSampler, st, log2(max(1f, 0.093f * pitch))).xyz;
-    if (avg.y < 0.139f || avg.y > 0.842f || avg.z > 0.024f || avg.x > 0.137f) {
+    // Look far enough toward the eye to see the feet of an upright
+    // shoot. A 35 mm tip on a verge seven metres away can project more
+    // than 14 cm across the ground, well beyond a fixed mask texel.
+    let view = eye * inverseSqrt(1f + 0.021f * dot(eye, eye));
+    let reach = clamp(0.052f + 0.031f * length(view), 0.075f, 0.177f);
+    let avg = textureSampleLevel(finePaintMap, finePaintSampler, st, log2(max(1f, 1.43f * reach * pitch))).xyz;
+    if (avg.y < 0.139f || avg.z > 0.191f || avg.x > 0.137f
+        || ((*ids).y > 0.744f && avg.y > (*ids).y - 0.064f)) {
         return;
     }
-    let stepM = vec2f(0.075f * scene.focusPatch.z, 0f);
-    let around = vec4f(textureSampleLevel(finePaintMap, finePaintSampler, st - stepM, 0f).y,
-        textureSampleLevel(finePaintMap, finePaintSampler, st + stepM, 0f).y, textureSampleLevel(finePaintMap,
-            finePaintSampler, st - stepM.yx, 0f).y, textureSampleLevel(finePaintMap, finePaintSampler,
-            st + stepM.yx, 0f).y);
-    let low = min(around.xz, around.yw);
-    let high = max(around.xz, around.yw);
-    let soil = min(low.x, low.y);
-    let walk = max(high.x, high.y);
-    if (soil < 0.117f || soil > 0.145f || walk < 0.818f) {
+    let stepM = vec2f(reach * scene.focusPatch.z, 0f);
+    let left = textureSampleLevel(finePaintMap, finePaintSampler, st - stepM, 0f).xyz;
+    let right = textureSampleLevel(finePaintMap, finePaintSampler, st + stepM, 0f).xyz;
+    let back = textureSampleLevel(finePaintMap, finePaintSampler, st - stepM.yx, 0f).xyz;
+    let front = textureSampleLevel(finePaintMap, finePaintSampler, st + stepM.yx, 0f).xyz;
+    let low = select(left, right, right.y < left.y);
+    let high = select(left, right, right.y > left.y);
+    let lo = select(back, front, front.y < back.y);
+    let hi = select(back, front, front.y > back.y);
+    let soil = select(low, lo, lo.y < low.y);
+    let slab = select(high, hi, hi.y > high.y);
+    if (soil.y < 0.117f || soil.y > 0.139f || soil.x > 0.019f || soil.z > 0.15f
+        || slab.y < 0.745f || slab.x > 0.182f || slab.z > 0.191f || (slab.y < 0.837f && slab.z > 0.012f)) {
         return;
     }
     let close = 1f - smoothstep(7.5f, 14f, range);
-    let clump = flecks(p * 14.811f);
-    let dir = normalize(around.yw - around.xz + vec2f(0.000001f));
-    // Short, narrow shoots point across the edge. Keep the fibres in
-    // survey space as the camera moves and fade them before the tuft.
-    let tip = mix(flecks(p * vec2f(121f, 11f)), flecks(p * vec2f(11f, 121f)), dir.x * dir.x);
-    let whiskers = (tip - 0.5f) * (1f - smoothstep(3.5f, 8f, range));
-    let tufts = clamp(0.12f + clump * 0.742f + whiskers, 0.06f, 1f);
-    let lifted = (0.013f + 0.039f * tufts) * close;
-    let sampleAt = st + (eye * lifted + dir * (0.009f - 0.046f * tufts)) * scene.focusPatch.z;
-    let lip = textureSampleLevel(finePaintMap, finePaintSampler, sampleAt, 0f).y;
+    let dir = normalize(vec2f(right.y - left.y, front.y - back.y) + vec2f(0.000001f));
+    let root = p + view * 0.025f;
+    let clump = flecks(root * 11.9f);
+    // The base and mid-height silhouettes are anchored in survey
+    // metres. Lose individual tips below a pixel before the clumps.
+    let tip = mix(flecks(root * vec2f(95f, 13f)), flecks(root * vec2f(13f, 95f)), dir.x * dir.x);
+    let whiskers = (tip - 0.5f) * (1f - smoothstep(3.5f, 8.5f, range));
+    let tufts = clamp(0.051f + clump * 0.923f + whiskers, 0.057f, 1f);
+    let lifted = (0.006f + 0.041f * tufts) * close;
+    // Looking back from the path, only the low folded blades reach it.
+    let across = max(0f, dot(view, dir));
+    let offset = (view - 0.861f * across * dir) * lifted - dir * (0.022f * tufts);
+    let sampleAt = st + offset * scene.focusPatch.z;
+    let support = textureSampleLevel(finePaintMap, finePaintSampler, sampleAt, 0f);
+    if (support.x > 0.026f || support.y < 0.117f || support.z > 0.151f || support.w < 0.48f) {
+        return;
+    }
+    let lip = support.y;
     let edge = 0.43f - 0.274f * tufts;
     let live = min((*ids)[1u], lip + edge * 0.346f);
-    let contact = smoothstep(0.179f, 0.48f, avg.y) * (1f - smoothstep(0.565f, 0.839f, avg.y));
-    lipShade = close * contact * (0.127f + 0.354f * (1f - tufts));
+    let contact = smoothstep(0.149f, 0.478f, (*ids).y) * (1f - smoothstep(0.546f, 0.907f, (*ids).y));
+    lipShade = close * contact * (0.116f + 0.277f * (1f - tufts));
     if (live < mix(0.165f, 0.473f, close)) {
         (*ids) = vec3f(0f, 0.12549f, 0f);
     } else {
-        if ((*ids)[1u] < 0.753f && close > 0.002f) {
-            (*ids)[1u] = mix((*ids)[1u], walk, close);
+        if ((*ids).y < slab.y - 0.007f && close > 0.002f) {
+            // Unmix the edge without pulling a joint down the slab.
+            (*ids) = mix(*ids, vec3f((*ids).x, slab.yz), vec3(close));
         }
     }
 }

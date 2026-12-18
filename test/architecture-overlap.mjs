@@ -19,7 +19,8 @@ function sheet(key){
   return unpackSheet(read('sheets/'+key),false,read('roofs/'+key))
 }
 
-const ids=new Set()
+const ids=new Set(),extended={row:0,edge:0,court:0}
+let renewedPoints=0
 let sites=0,pairs=0,crossings=0,interior=0,tested=0,spans=0,high=0
 for(const [key,entries] of Object.entries(retiredPlans)){
   const [i,j]=key.split('_').map(Number)
@@ -27,7 +28,7 @@ for(const [key,entries] of Object.entries(retiredPlans)){
   const base=JSON.parse(raw.subarray(-raw.readUInt32LE(16))).b
   const s=sheet(key)
   const sheets=new Map([[key,s]])
-  for(const [id,stamp,path,host,target,at] of entries){
+  for(const [id,stamp,path,host,target,at,reason] of entries){
     assert(!ids.has(id))
     ids.add(id)
     assert.equal(path,null)
@@ -69,6 +70,19 @@ for(const [key,entries] of Object.entries(retiredPlans)){
       if(world.blocked(x,z,0,h=>h.id===host))shared++
       total++
     }
+    if(reason){
+      // Only the inner part is supposed to be occupied in a projected
+      // outline. The outer part has a matching roof profile (row), a
+      // small eave overrun (edge), or an open court in both surveys.
+      assert.equal(at,key)
+      assert([1,2,9].includes(original[6])&&!original.slice(9).some(Boolean))
+      assert(Object.hasOwn(extended,reason))
+      const minimum={row:.31,edge:.64,court:.34}[reason]
+      assert(total>=14&&shared>=minimum*total,'Replacement projection changed '+id)
+      extended[reason]++
+      renewedPoints+=total
+      continue
+    }
     assert(total>=6&&shared>=.94*total,'Uncovered interior '+id+' '+shared+'/'+total)
     pairs++
     interior+=shared
@@ -104,4 +118,7 @@ for(const [i,j,towers] of JSON.parse(read('skyline')).skyline){
   for(const r of surveyBuildings(i,j,towers))assert(!ids.has(r[0]))
 }
 assert(sites>=3&&pairs>50&&crossings>=2&&high>=2&&spans>50)
-console.log({sites,pairs,crossings,interior,tested,spans,high})
+assert.equal(pairs,65)
+assert.equal(extended.row+extended.edge+extended.court,28)
+assert(ids.has(3791274)&&!ids.has(3791277))
+console.log({sites,pairs,crossings,interior,tested,spans,high,extended,renewedPoints})

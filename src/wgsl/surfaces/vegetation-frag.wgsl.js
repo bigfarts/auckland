@@ -262,8 +262,16 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
         let rim = smoothstep(0f, 0.212f, min(across, 1f - across));
         fibreWidth *= count;
         let single = 1f - smoothstep(0.436f, 1.63f, fibreWidth);
-        let height = mix(0.474f, 0.43f + 0.565f * trait_.x, single);
-        v /= height * (0.511f + 0.489f * rim);
+        // As blades fall below pixel size retain a soft profile for
+        // each group. Its shoulder follows the rooted fan coordinates
+        // instead of snapping back to a uniform hedge at the mip limit.
+        let mown = fragmentIn.turfCover < 0f;
+        let part = fract(phase + fan * 0.381966f);
+        let tuft = 1f - abs(across - (0.22f + 0.56f * part));
+        let tuftHeight = 0.372f + 0.217f * tuft + 0.114f * part;
+        let full = select(0.43f + 0.565f * trait_.x, 0.487f + 0.512f * trait_.x, mown);
+        let height = mix(select(0.474f, tuftHeight, mown), full, single);
+        v /= height * mix(select(0.511f, 0.632f, mown), 1f, rim);
         let width = mix(0.501f, (0.296f + 0.214f * trait_.y) * (1f - 0.976f * smoothstep(0.41f, 1f, v)), single);
         let bend = (trait_.z - 0.5f) * v * 0.51f * single;
         let rib = fract(x) - 0.5f + bend;
@@ -281,9 +289,9 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
     let sheen = 1f - smoothstep(0.046f, 0.58f, fibreWidth);
     let strip = 0.279f * rib2 - 0.137f * u;
     if (fragmentIn.turfCover < 0f) {
-        let tissue = mix(vec3f(0.326f, 0.244f, 0.112f), turf, vec3(0.246f));
-        diffuseColor = vec4f(diffuseColor.xyz * (tissue * mix(vec3f(0.814f, 0.883f, 0.911f), vec3f(1.237f, 1.232f,
-                    1.153f), vec3(tips))), diffuseColor.w);
+        let tissue = mix(vec3f(0.326f, 0.242f, 0.134f), turf, vec3(0.279f));
+        diffuseColor = vec4f(diffuseColor.xyz * (tissue * mix(vec3f(0.931f, 0.947f, 0.966f), vec3f(1.142f, 1.126f,
+                    1.111f), vec3(tips))), diffuseColor.w);
         diffuseColor = vec4f(diffuseColor.xyz * (1f + strip * sheen), diffuseColor.w);
     } else {
         diffuseColor = vec4f(mix(roots, turf * vec3f(0.174f, 0.396f, 0.139f), vec3(0.421f - 0.201f * straw)),
@@ -332,7 +340,7 @@ ${Shading.localIrradiance}
     if (fragmentIn.turfCover < 0f) {
         let skim = 1f - clamp(dot(normal, normalize(fragmentIn.vViewPosition)), 0f, 1f);
         let lit = clamp(16f * reflectedLight.directDiffuse[1u], 0f, 1f);
-        let through = reflectedLight.directDiffuse * vec3f(0.237f, 0.289f, 0.182f) * soft;
+        let through = reflectedLight.directDiffuse * vec3f(0.181f, 0.213f, 0.173f) * soft;
         let sky = skyFill * vec3f(0.011f, 0.013f, 0.012f) * (0.27f + 0.73f * lit);
         outgoingLight += through + sky * (0.27f + 0.73f * soft) * (1f + 1.18f * skim * skim);
     }

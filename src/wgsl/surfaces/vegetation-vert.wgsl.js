@@ -158,9 +158,18 @@ fn main(vertexIn: VertexInput) -> VertexOutput {
     vertexOut.vColor.z = vertexIn.color.z * vertexIn.instanceColor.y;
     let season = lawnCycle(scene.turfDay);
     let span = vertexIn.instanceColor.z;
+    var growth = 0f;
     if (span < 0f) {
         let vigour = clamp(0.73f + 0.62f * (0.929f - vertexIn.instanceColor.x) - 0.194f * season.x, 0.07f, 1f);
         let straw = season.y * (0.927f - 0.795f * vigour);
+        // About 8 mm of root sits below the soil. Narrower
+        // clumps fitted to a path or fence lose most of their leaf to
+        // that layer. Let the missed shoots stand up along the cut.
+        let radius2 = dot(instanceMatrix[0].xz, instanceMatrix[0].xz);
+        let missed = 1f - smoothstep(0.06f, 0.831f, radius2);
+        let tip = max(0f, vertexIn.position.y);
+        let leaf = 0.025f + 0.079f * vigour - 0.016f * straw;
+        growth = min(0.034f, tip * (leaf + missed * 0.622f));
         let old = smoothstep(-0.024f, 0.056f, vertexIn.color.x - vertexIn.color.y);
         let light = clamp(0.223f + 5.59f * vertexIn.color.y, 0.427f, 1.229f) * vertexIn.instanceColor.y;
         let cutPigmentResult = cutPigment(season.x, vigour, straw);
@@ -195,15 +204,17 @@ fn main(vertexIn: VertexInput) -> VertexOutput {
     let foot = (scene.modelMatrix * instanceMatrix * vec4f(vertexIn.position, 1f)).xyz;
     let footValue = surveyGrass(foot) / vec2(2.1f);
     vertexOut.vergeUV = vec4f(footValue, vertexIn.uv.x, vertexIn.uv.y);
-    var mvPosition = instanceMatrix * vec4f(transformed, 1f);
+    // Raise the tips after the terrain transform. Roots, lean and
+    // wind deflection all retain their tested lateral clearances.
+    var tuft = instanceMatrix * vec4f(transformed, 1f);
+    tuft.y += growth * close;
     let windShift = grassWind(stem, transformed.y * instanceMatrix[1][1u], vertexIn.uv.y);
-    mvPosition = scene.modelViewMatrix * mvPosition;
+    var mvPosition = scene.modelViewMatrix * tuft;
     mvPosition = vec4f(mvPosition.xyz + mat3x3f(scene.viewMatrix[0].xyz, scene.viewMatrix[1].xyz,
             scene.viewMatrix[2].xyz) * windShift, mvPosition.w);
     vertexOut.position = scene.projectionMatrix * mvPosition;
     vertexOut.vViewPosition = -mvPosition.xyz;
-    var worldPosition = instanceMatrix * vec4f(transformed, 1f);
-    worldPosition = scene.modelMatrix * worldPosition;
+    var worldPosition = scene.modelMatrix * tuft;
     worldPosition = vec4f(worldPosition.xyz + windShift, worldPosition.w);
     vertexOut.vWorldPosition = worldPosition.xyz;
 ${Projection.sunProjection}

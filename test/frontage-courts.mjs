@@ -14,6 +14,55 @@ import measured from '../src/auckland/architecture-court-observations.js'
 import garageSides from '../src/auckland/architecture-garage-data.js'
 import {hasEntry} from '../src/auckland/architecture-entrances.js'
 
+import {districtHeights} from './district-heights.mjs'
+import {roadLayers} from '../src/auckland/paving.js'
+import {createKerbs} from '../src/auckland/streetscape-curbs.js'
+import {markings} from '../src/auckland/streetscape-markings.js'
+import {groundAt} from '../src/auckland/streetscape-height.js'
+
+// A gate in a fence can move without a corresponding change to the
+// cut through the raised road edge. Cast vertical rays onto the actual
+// kerb triangles at the centre and both shoulders of the running strip.
+function verifyLips(b,paths,drive,old){
+  const {items,kerbs}=roadLayers(b),cuts=markings(b).cuts
+  const ground=(x,z)=>groundAt(b,x,z)
+  createKerbs(b,kerbs,new Uint8Array(512*512*4),512,items,paths,cuts,ground)
+  const cast=districtHeights([b])
+  function hit({ax,az,bx,bz},offset){
+    const dx=ax-bx,dz=az-bz,length=Math.hypot(dx,dz)
+    const x=bx+dz*offset/length,z=bz-dx*offset/length
+    let best=1.54,point
+    for(const {x:ox,z:oz,rings} of kerbs)for(const ring of rings){
+      for(let i=2;i<ring.length;i+=2){
+        const a=ox+ring[i-2]*.02,c=oz+ring[i-1]*.02
+        const u=ox+ring[i]*.02-a,v=oz+ring[i+1]*.02-c,det=v*dx-u*dz
+        if(Math.abs(det)<1e-6)continue
+        const edge=(dz*(a-x)-dx*(c-z))/det
+        if(edge<-.0001||edge>1.0001)continue
+        const along=(v*(a-x)-u*(c-z))/det*length
+        if(Math.abs(along-.68)>=best)continue
+        best=Math.abs(along-.68)
+        point={x:a+u*edge+dx/length*.043,z:c+v*edge+dz/length*.043}
+      }
+    }
+    assert(point,'Drive did not reach kerb near '+[x,z])
+    let y=-Infinity
+    cast(point.x,point.z,(kind,h)=>{if(kind==='kerb')y=Math.max(y,h)})
+    return {...point,rise:y-ground(point.x,point.z)}
+  }
+  if(drive)for(const f of [-.86,0,.86]){
+    const {x,z,rise}=hit(drive,f*drive.half)
+    assert(rise>.01&&rise<.047,'Missing verge ramp at '+[x,z,rise])
+  }
+  if(!old)return
+  const {x,z,rise}=hit(old,0)
+  // Do not demand a full-height lip where another entrance or a
+  // separate public pedestrian landing still crosses that same point.
+  if(paths.some(p=>p.drive&&!p.joined&&nearSegment(x,z,p.ax,p.az,p.bx,p.bz)<(p.half+.854)**2))return
+  if(cuts.some(c=>Math.hypot(x-c.x,z-c.z)<c.width*.5+.91))return
+  assert(rise>.12&&rise<.165,'Former drive cut remained at '+[x,z,rise])
+}
+
 // Absolute kerb targets in the original parcel frame. They must still
 // match when the rendered door moves to a different wing of the house.
 const crossings=[
@@ -174,6 +223,7 @@ for(const [id,x,z] of crossings){
         assert(!walls.some(s=>nearSegment(u,v,s.ax,s.az,s.bx,s.bz)<.377**2))
       }
     }
+    if(!level)verifyLips(b,paths,drive,old.drive)
     const house=new District(world,m.x-.05,m.z-.05,.1,level,1)
     homes(house)
     const packet=house.finish()

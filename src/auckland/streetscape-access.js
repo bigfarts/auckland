@@ -1,3 +1,4 @@
+import {directApron} from './architecture-garage-grade.js'
 // Reconcile building entrances and the footway at the road edge. These are
 // only the short, inferred connectors. Surveyed vehicle crossings and paths
 // are kept as supplied and take priority over new gates and paving.
@@ -604,6 +605,7 @@ function parallelLane(world,front,x,z,nx,nz,depth){
   return {x:u,z:v,road:r,t:dist,d:Math.abs(side),side}
 }
 
+const doorCuts=new WeakMap()
 function frontageAt(b,m,f,unit,lane=false){
   const {front,near:{road}}=f,world=b.region
   const shared=lane||unit&&vehicleAccess(road)
@@ -621,7 +623,14 @@ function frontageAt(b,m,f,unit,lane=false){
     if(!frame||Math.abs(sealDistance(world,frame.x,frame.z,1))>.582)return
     ;({tx,tz,nx,nz,depth,x,z,path}=frame)
   }
-  if(depth<1.47||depth>27.7||front.nx*nx+front.nz*nz>-.32)return
+  if(depth<1.47){
+    if(!unit&&!lane&&f.garage&&!past&&depth>-.09){
+      const cut=directApron(world,m,f.garage,road)
+      if(cut)doorCuts.set(m,cut)
+    }
+    return
+  }
+  if(depth>27.7||front.nx*nx+front.nz*nz>-.32)return
   if(depth>26){
     if(shared||past||!f.door||!separateSidewalk(road.id,sign))return
     path=vergeDepth(world,x,z,road,sign)
@@ -690,6 +699,7 @@ export function frontagePlan(b,m){
   const d=x&&z&&b.region.at(m.x+x,m.z+z)
   const saved=byBoundary.get(m)
   if(saved&&saved.a===a&&saved.c===c&&saved.d===d)return saved.item
+  doorCuts.delete(m)
   const item=plan(b,m)
   byBoundary.set(m,{item,a,c,d})
   return item
@@ -767,6 +777,11 @@ export function accessPaths(b,padMetres=0){
       continue
     }
     const lot=frontagePlan(b,m)
+    // Only the kerb needs this interval. Never paint an extra path
+    // through the house or count it as an opening in a garden fence.
+    const cut=!lot&&doorCuts.get(m)
+    if(cut&&Math.abs(cut.ax-b.cx)<r+12&&Math.abs(cut.az-b.cz)<r+12)
+      (paths.garageCuts??=[]).push(cut)
     const links=lot?(lot.allPaths||lot.paths):rowWalks(b,m)
     if(!links)continue
     for(const path of links){

@@ -674,6 +674,7 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
     normal = normalize(normal + mat3x3f(scene.viewMatrix[0].xyz, scene.viewMatrix[1].xyz, scene.viewMatrix[2].xyz)
         * reliefAxis);
 ${Shading.surfaceProperties}
+    leafLustre(&material);
 ${Shading.safeNormalLawn}
 ${Shading.eyeDirection}
 ${Shading.dotNVmsBlock}
@@ -773,6 +774,7 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
     normal = normalize(normal + mat3x3f(scene.viewMatrix[0].xyz, scene.viewMatrix[1].xyz, scene.viewMatrix[2].xyz)
         * reliefAxis);
 ${Shading.surfaceProperties}
+    leafLustre(&material);
 ${Shading.safeNormalLawn}
 ${Shading.eyeDirection}
 ${Shading.dotNVmsBlock}

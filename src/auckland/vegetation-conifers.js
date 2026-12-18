@@ -243,7 +243,14 @@ export function conifer(form){
 
   for(let i=0;i<tiers;i++){
     const t=i/(tiers-1)
-    const at=tall?shelves[i][0]:(cedar?1.272:1.369)+(cedar?7.953:8.349)*t
+    // The first substantial fans near the trunk start about one sixth
+    // of the way up. Preserve the surveyed tip and the lower clear stem.
+    const at=tall?shelves[i][0]:cedar?1.272+7.953*t:1.80+7.918*t
+    // Narrow Araucaria retain most of their spread above the lower
+    // whorls, then shorten towards the leader. The 2024 survey puts
+    // the outer tips around four fifths of the radius at half height.
+    // Keep the lifted tips and spread the existing fans along the arm.
+    const spread=tall?shelves[i][1]:cedar?.332+2.964*Math.pow(1-t,.729):3.394-3.231*t*t
     const whorl=cedar?(i===0?4:i<9?5:4):tall?(i<5?4:i%4===0?6:5):5
     const phase=cedar?Math.PI-.143+i*1.646:i*2.399+.811+.187*Math.sin(i*.63)
     for(let j=0;j<whorl;j++){
@@ -251,9 +258,8 @@ export function conifer(form){
       const y=at+random(-1,1)*(cedar?.296:tall?.074:.049)
       const other=cedar&&i<9&&Math.sin(heading)>.619
       const base=other?fork(y):leader(y)
-      const spread=tall?shelves[i][1]:cedar?.332+2.964*Math.pow(1-t,.729):.121+3.273*Math.pow(1-t,.899)
       const span=spread*(cedar?random(.733,1.169):tall?random(.774,1.162):random(.906,1.087))*(other?.897:1)
-      const lift=tall?span*random(-.038,.121):cedar?random(.673,1.22)*(1-t*.573):span*(.194*t+random(.117,.224))
+      const lift=tall?span*random(-.038,.121):cedar?random(.673,1.22)*(1-t*.573):span*(1-.44*t)*(.194*t+random(.117,.224))
       const drop=tall?span*random(.073,.213):cedar?(i===0?.913:random(.534,1.023))*(1-t*.817):.081*span
       const sweep=random(-1,1)*(cedar?.383:tall?.33:.129)
       const point=u=>{
@@ -272,8 +278,8 @@ export function conifer(form){
       wood(path,radii,1)
       const sideCount=tall?Math.round(11+.734*span):Math.ceil((cedar?12:19)*(1-(cedar?.798:.776)*t))
       for(let k=0;k<sideCount;k++){
-        const start=cedar?.287:tall?.173:.113
-        const f=(k+.44)/sideCount,u=start+f*(cedar?.713:tall?.827:.887)
+        const start=cedar?.287:tall?.173:.22
+        const f=(k+.44)/sideCount,u=start+f*(cedar?.713:tall?.827:.78)
         const index=Math.floor(6*u)
         const root=between(path[index],path[index+1],u*6-index)
         const direction=heading+(k%2?1:-1)*(cedar?random(.723,1.627):random(.722,1.273))
@@ -304,10 +310,12 @@ export function conifer(form){
 // emerge farther along its axis and roll out of the leading plane.
 export function needleSpray(g,a,start,size,col,level){
   const {u,v}=a
-  const width=(a.tall?1.296:a.fan?1.562:a.pendent?1.184:1.114)*(level===0?.314:level===1?.427:.627)
+  const width=(a.tall?1.296:a.fan?1.568:a.pendent?1.184:1.114)*(level===0?.314:level===1?.427:.627)
   const n=cross(u,v)
   const phase=Math.sin(a.o.x*32.1+a.o.y*6.74+a.o.z*.793)
-  const sheltered=!level&&a.shade<.811
+  // A wider whorl admits more sky. Reserve the extra folds
+  // for the brightest outer fans to keep the same detail budget.
+  const sheltered=!level&&a.shade<(a.fan?.859:.811)
   // Compensate for the crease removed on sheltered tufts, keeping
   // their live needle area consistent with the fine outer sprays.
   const scale=width*size*(1+phase*.117)*(sheltered?1.046:1)

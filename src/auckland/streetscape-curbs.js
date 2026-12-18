@@ -14,7 +14,7 @@ import {nearLynn,inTrench} from './streetscape-lynn.js'
 import {crossingPatch} from './streetscape-level.js'
 import {clamp,mix,noise} from './world.js'
 
-function accesses(items,paths){
+function accesses(items,paths,cuts){
   const drives=[]
   for(const p of paths){
     if(!p.drive||p.joined)continue
@@ -38,6 +38,10 @@ function accesses(items,paths){
     for(let i=2;i<p.length;i+=2)drives.push({
       ax:x+p[i-2]*.05,az:z+p[i-1]*.05,bx:x+p[i]*.05,bz:z+p[i+1]*.05,half:w*.5
     })
+  }
+  if(paths.garageCuts)for(const p of paths.garageCuts){
+    if(cuts.some(c=>Math.hypot(c.x-p.bx,c.z-p.bz)<p.half+c.width*.5+1.42))continue
+    drives.push(p)
   }
   return drives
 }
@@ -64,14 +68,14 @@ function outline(b,x,z,path,hole,drives,cuts){
     edges.push({i,ax,az,tx,tz,len,d})
     for(const p of drives){
       const a=(p.ax-ax)*tz-(p.az-az)*tx,c=(p.bx-ax)*tz-(p.bz-az)*tx
-      if(a>.53&&c>.53||a<-.53&&c<-.53)continue
+      if(a>.53&&c>.53||a<-.53&&c<-.53||p.door&&a*c>0)continue
       const x=p.bx-p.ax,z=p.bz-p.az
       const dot=Math.abs(x*tz-z*tx)/Math.max(.1,Math.hypot(x,z))
       if(dot<.467)continue
       const r=clamp(Math.abs(a-c)<.05?0:a/(a-c),0,1)
       const t=(p.ax+x*r-ax)*tx+(p.az+z*r-az)*tz
       if(t<-.126||t>len+.126)continue
-      events.push({d:d+t,w:Math.min(3.86,p.half/dot+.139)})
+      events.push({d:d+t,w:Math.min(3.86,p.half/dot+.139),door:p.door})
     }
     for(const p of cuts){
       const a=p.x-ax,c=p.z-az
@@ -249,7 +253,7 @@ function fit(a,c,step,height,emit){
     const gx=mix(a.gx,c.gx,t),gz=mix(a.gz,c.gz,t)
     const hx=mix(a.hx,c.hx,t),hz=mix(a.hz,c.hz,t)
     const nx=mix(a.nx,c.nx,t),nz=mix(a.nz,c.nz,t)
-    return {t,x,z,nx,nz,gx,gz,hx,hz,q:mix(a.q,c.q,t),drop:mix(a.drop,c.drop,t),
+    return {t,x,z,nx,nz,gx,gz,hx,hz,roll:mix(a.roll,c.roll,t),q:mix(a.q,c.q,t),drop:mix(a.drop,c.drop,t),
       ground:height(x-nx*.044,z-nz*.044),channel:height(gx,gz),heel:height(hx,hz)}
   }
   const first=row(0),last=row(1)
@@ -288,7 +292,7 @@ function mould(p,height){
   // everywhere the profile meets another material or block.
   const wear=noise(x,z,703)
   const loss=(1-p.q)*.0041*wear
-  const y=.146-.124*p.drop-loss
+  const y=.146-.124*p.drop-loss+p.roll
   const front=(r,h)=>[x-nx*r,p.ground+h,z-nz*r]
   p.bed=front(.045,-.052)
   p.face=front(.043,y-.0118-(1-p.q)*(.009+.004*wear))
@@ -298,7 +302,7 @@ function mould(p,height){
   p.rear=[hx,p.heel+.144-.008*p.drop-loss,hz]
   const bx=hx+nx*.018,bz=hz+nz*.018
   p.back=[bx,Math.min(height(bx,bz),p.heel)+.086,bz]
-  p.inner=front(.044,.0076)
+  p.inner=front(p.roll?.043:.044,.0076+p.roll)
   // Fall to the water table. The seal is a continuous terrain skin
   // underneath, so retain the 7.6 mm minimum projection at the toe.
   // Return the outside edge into the seal over a short asphalt fillet.
@@ -312,7 +316,7 @@ function midpoint(p,height){
   if(p.apron)return p.apron
   const {lip,rear}=p
   const x=mix(lip[0],rear[0],.49),z=mix(lip[2],rear[2],.49)
-  const y=p.q?height(x,z)+mix(.146-.124*p.drop,.144-.008*p.drop,.49):mix(lip[1],rear[1],.49)
+  const y=p.q?height(x,z)+mix(.146-.124*p.drop+p.roll,.144-.008*p.drop,.49):mix(lip[1],rear[1],.49)
   p.apron=[x,y,z]
   return p.apron
 }
@@ -447,6 +451,7 @@ function cast(b,a,c,sign,height,pad,step,block,slot){
   if(Math.abs(a.ground-c.ground)>.31+Math.hypot(c.x-a.x,c.z-a.z)*.73)return
   if(!a.bed)mould(a,height)
   if(!c.bed)mould(c,height)
+  const rolled=!pad&&(a.roll||c.roll)&&b.batch?.('kerb')
   // Run the same joints over the front, narrow bevel and top face.
   // The cast concrete gutter keeps its own, longer expansion interval.
   function slab(l,r,L,R,col,base,top,wall=false,kind=0,h0=0,h1=0){
@@ -468,22 +473,27 @@ function cast(b,a,c,sign,height,pad,step,block,slot){
     }
     // The channel sits just 7.6 mm clear of the seal. Keep the
     // closer fit there and allow up to 7 mm under the wider apron.
-    if(!wall&&followCrest(b,step,height,col,p,ao,ramp?.007:.0038,uv,warning))return
-    let normals
-    if(wall&&kind===1&&h0===.186){
-      const l=arris(a,.974,.226),r=arris(c,.974,.226)
-      const L=arris(a,.227,.974),R=arris(c,.227,.974)
-      normals=sign>0?[l,L,R,r]:[l,r,R,L]
+    const channel=rolled&&kind===3&&!wall?rolled.i.length:-1
+    if(wall||!followCrest(b,step,height,col,p,ao,ramp?.007:.0038,uv,warning)){
+      let normals
+      if(wall&&kind===1&&h0===.186){
+        const l=arris(a,.974,.226),r=arris(c,.974,.226)
+        const L=arris(a,.227,.974),R=arris(c,.227,.974)
+        normals=sign>0?[l,L,R,r]:[l,r,R,L]
+      }
+      b.face('kerb',col,...p,uv,ao,normals)
+      if(warning)tactile(b,warning.kind,...p,warning.uv)
     }
-    b.face('kerb',col,...p,uv,ao,normals)
-    if(warning)tactile(b,warning.kind,...p,warning.uv)
+    // Include only the top of a sloping channel in the walk surface.
+    if(channel>=0&&rolled.i.length>channel)(rolled.ramps??=[]).push(channel,rolled.i.length)
   }
   slab(a.bed,c.bed,a.face,c.face,0xbab9aa,.362,1.012,true,block,0,.186)
+  const bevel=rolled&&rolled.i.length
   slab(a.face,c.face,a.lip,c.lip,0xe4e2d7,.935,1.027,true,block,.186,.21)
   // Keep only walking triangles of actual cutdowns. A raised crossing
   // stays with its table. Tactile tops supersede their concrete support.
   const mesh=(a.drop||c.drop)&&b.batch?.(pad?'tactile':'kerb')
-  const first=mesh&&mesh.i.length
+  const first=rolled?bevel:mesh&&mesh.i.length
   // A uniform ramp can use a single span. Keep the extra section at
   // changes of grade and underneath the warning strip where walkers
   // cross the changing slope between the gutter and the footpath.
@@ -505,7 +515,7 @@ function cast(b,a,c,sign,height,pad,step,block,slot){
 }
 
 export function createKerbs(b,kerbs,mask,res,items,paths,cuts,height,inlets){
-  const channels=accesses(items,paths),patches=[],sites=[],frames=[]
+  const channels=accesses(items,paths,cuts),patches=[],sites=[],frames=[]
   const stone=height&&items.some(hasStone)
   const step=height?groundStep(b):0
   const limit=b.size*.5+1.999
@@ -521,13 +531,13 @@ export function createKerbs(b,kerbs,mask,res,items,paths,cuts,height,inlets){
       const list=[]
       for(const e of events){
         const t=e.d-d
-        if(t+e.w+.665>0&&t-e.w-.665<len)list.push({t,w:e.w,cut:e.cut})
+        if(t+e.w+.665>0&&t-e.w-.665<len)list.push({t,w:e.w,cut:e.cut,door:e.door})
       }
       if(!height&&!list.length)continue
       const stations=steps(edge,list)
       // A raised crossing has the full tactile apron, but its edge
       // meets the top of the table rather than the gutter below.
-      const level=list.some(e=>e.cut?.level)
+      const level=list.some(e=>e.cut?.level),direct=list.some(e=>e.door)
       const start=previous===i-2?joint:join(path,i-2,sign),end=join(path,i,sign)
       previous=i;joint=end
       const place=s=>{
@@ -535,9 +545,21 @@ export function createKerbs(b,kerbs,mask,res,items,paths,cuts,height,inlets){
         const x=ax+tx*s,z=az+tz*s
         const [nx,nz]=kerbNormal(start,end,tx,tz,sign,s,len)
         const u=s*.462,v=(len-s)*.462
-        const w=Math.min(.106+q*1.014,start.back+s*start.growth,end.back+(len-s)*end.growth)
+        let w=Math.min(.106+q*1.014,start.back+s*start.growth,end.back+(len-s)*end.growth),roll=0
+        // Finish the return against the concrete slab at the actual
+        // setback. On a flush garage, roll the channel up to the lip
+        // instead of climbing the full kerb within a few centimetres.
+        if(direct&&q)for(const a of list){
+          const p=a.door
+          if(!p||a.w+.665-Math.abs(a.t-s)<q*.665-.00001)continue
+          const dot=-nx*p.nx-nz*p.nz
+          if(dot<.6)continue
+          const gap=clamp(((x-p.x)*p.nx+(z-p.z)*p.nz+.014)/dot,.051,1.12)
+          w=Math.min(w,.106+q*(gap-.106))
+          roll=Math.max(roll,q*clamp((.54-gap)/.231,0,1)*(.0114+.0351/(gap+channelEdge)))
+        }
         const g=Math.max(.045,Math.min(channelEdge,start.channel+u,end.channel+v))
-        return {x,z,q,drop:level?profile(s,list,true):q,nx,nz,gx:x-nx*g,gz:z-nz*g,hx:x+nx*w,hz:z+nz*w}
+        return {x,z,q,roll,drop:level?profile(s,list,true):q,nx,nz,gx:x-nx*g,gz:z-nz*g,hx:x+nx*w,hz:z+nz*w}
       }
       for(let k=1;k<stations.length;k++){
         const u=stations[k-1],v=stations[k]

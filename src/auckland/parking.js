@@ -177,7 +177,9 @@ export function roadsideCars(b){
   if(!spots.size)return
   const corners=[...streetNodes(b,18)]
   const rails=crossings(world,b.cx,b.cz,near+14)
-  const drives=accessPaths(b,7).filter(p=>p.drive)
+  const paths=accessPaths(b,7),drives=paths.filter(p=>p.drive)
+  // A roller door close to the kerb still needs room to turn out.
+  if(paths.garageCuts)drives.push(...paths.garageCuts)
   for(const p of spots.values()){
     const {x,z,uid,road,dx,dz,k}=p
     if(!b.covers(x,z))continue

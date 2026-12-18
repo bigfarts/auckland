@@ -3,10 +3,7 @@ import {recess,footing} from './architecture-recess.js'
 import {sash,veranda} from '../villa.js'
 import {clamp} from './world.js'
 import {landing} from './architecture-steps.js'
-import {sharedPavement} from './streetscape-lorne.js'
-import {vehicleAccess} from './streetscape-verge.js'
-import {sealDistance} from './road-footprint.js'
-import {privateAisle} from './freight-parking.js'
+import {apronReach} from './architecture-garage-grade.js'
 import {bead,lining} from './architecture-panelling.js'
 import {bayWindow} from './architecture-bays.js'
 import {streetDoor,streetSash} from './architecture-victorian.js'
@@ -275,28 +272,6 @@ export function garageOpening(garage,base,head){
   return {l:x-w*.5-.014,r:x+w*.5+.014,a:base-.012,c:base+h+.017,h}
 }
 
-// A garage may open almost directly onto a lane. Stop the concrete
-// inside the public kerb, including rounded and skewed road edges. Keep
-// private driveway surfaces up to the door. Projection cannot run farther
-// than the nearest seal, less half the sample interval between posts.
-const street=r=>r.k>=3&&r.k<=9&&!(r.flags&6)
-function apronReach(world,at,e,half){
-  const full=1.093,margin=half+full+.44
-  // Shared squares keep their continuous, independently fitted paving.
-  if(sharedPavement(at.x,at.z)&&sharedPavement(at.x+e[8]*full,at.z+e[10]*full))return 0
-  if(!world.roadAt(at.x,at.z,margin,street))return full
-  const n=Math.ceil(2*half/.207),pad=half/n+.017
-  let reach=full
-  for(let i=0;i<=n&&reach>0;i++){
-    const t=half*(2*i/n-1),x=at.x+e[0]*t,z=at.z+e[2]*t
-    const p=world.roadAt(x,z,full+.427,street)
-    if(!p||p.road.k===9&&(vehicleAccess(p.road)||privateAisle(p.road.id)))continue
-    const distance=Math.min(p.d-p.road.half,sealDistance(world,x,z,full+pad))
-    reach=Math.min(reach,distance-pad)
-  }
-  return Math.max(0,reach)
-}
-
 export function roller(b,p,g,base,head,grade,hole=null){
   const {t:x,w}=g,h=hole?.h??Math.min(2.337,head-base-.147)
   if(h<1.53)return
@@ -307,7 +282,9 @@ export function roller(b,p,g,base,head,grade,hole=null){
   if(hole){
     const {l,r,a,c}=hole
     const tint=p.brick?p.body:p.modern?p.accent:p.trim
-    lining(b,l,r,a,c,-.306,.091,tint,p.brick?'homeBrick':'paint',p.trim,p)
+    // The sloping concrete already closes the reveal at the sill.
+    // A second horizontal lining would cut through its downhill end.
+    lining(b,l,r,a,c,-.306,.091,tint,p.brick?'homeBrick':'paint',p.trim,p,true)
     if(!b.level)for(const u of [l+.03,r-.03])bead(b,u-.033,u+.033,a,c,-.236,-.163,0x2c3130)
   }else recess(b,p.receiver,x,base+h*.5,w+.139,h+.209,.281,.518)
   b.at(0,0,offset,0,()=>garageLeaf(b,p,x,base,w,h,metal))
@@ -333,7 +310,7 @@ export function roller(b,p,g,base,head,grade,hole=null){
     // The sill is level, but the other edge follows the drive. Pass
     // those same offsets to the existing pedestrian surface index.
     const at=b.worldPoint(x,y,0),e=b.m.elements,half=(w+.121)*.5
-    const toe=apronReach(b.region,at,e,half)
+    const toe=apronReach(b.region,at,e[8],e[10],half)
     if(toe-rear<.003)return
     const lip=[]
     if(toe>0)(b.gardenSteps??=[]).push({x:at.x+e[8]*rear,z:at.z+e[10]*rear,
