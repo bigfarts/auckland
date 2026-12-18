@@ -25,6 +25,7 @@ import {kohiStem} from './coastal-tamaki-sites.js'
 import {surveyedWell} from './vegetation-wells.js'
 import {falsePeak} from './vegetation-returns.js'
 import {recoverStems} from './vegetation-recovery.js'
+import {gardenStems} from './vegetation-summits.js'
 import {slopeRoot,ledgeTrees} from './vegetation-escarpment.js'
 import {coastalSupport} from './vegetation-tidal.js'
 import {civicTrees} from './vegetation-civic.js'
@@ -330,12 +331,13 @@ export function highMastReturn(world,t){
 
 // Include the supplemental survey returns in coarse clearance checks
 // without having to fit the same garden, paving and canopy twice.
-export function measuredStems(b,pad,trees){
+export function measuredStems(b,pad,trees,withGardens=true){
   const r=b.size*.5+pad
   recoverStems(b,pad,trees)
   trees.push(...northcoteCanopy(b,r))
   ledgeTrees(b,r,trees)
   campusCanopy(b,r,trees)
+  if(withGardens)for(const t of gardenStems(b,pad))trees.push(t)
   return trees
 }
 
@@ -345,7 +347,7 @@ export function measuredStems(b,pad,trees){
 export function* resolvedTrees(site,pad=0,withPits=true){
   const {block:b,world}=site,r=b.size*.5+pad
   const priority=t=>t.inferred?0:t.reference?3:t.tagged?2:1
-  const trees=measuredStems(b,pad+4.38,Array.from(fittedAvenues(b,pad+4.38,candidates)))
+  const trees=measuredStems(b,pad+4.38,Array.from(fittedAvenues(b,pad+4.38,candidates)),false)
   trees.sort((a,b)=>priority(b)-priority(a)||b.h-a.h||a.key-b.key)
   for(const raw of trees){
     const t=raw.avenue||raw.measuredTop?raw:northcoteTree(raw)
@@ -395,6 +397,12 @@ export function* resolvedTrees(site,pad=0,withPits=true){
   yield* headland(site,r)
   if(withPits)yield* footpathTrees(site,r)
   yield* bermTrees(site,r)
+  // Resolved against those occupied stems offline. Keep their priority
+  // and reserve edge neighbours before fitting any low garden planting.
+  for(const t of gardenStems(b,pad+3.5)){
+    site.reserve(t)
+    if(t.x>=b.cx-r&&t.x<b.cx+r&&t.z>=b.cz-r&&t.z<b.cz+r)yield t
+  }
 }
 
 // Keep the roots used for contact lighting and ground cover in the same

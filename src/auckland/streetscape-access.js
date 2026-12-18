@@ -1,6 +1,7 @@
 // Reconcile building entrances and the footway at the road edge. These are
 // only the short, inferred connectors. Surveyed vehicle crossings and paths
 // are kept as supplied and take priority over new gates and paving.
+import {noSidewalk} from './streetscape-tags.js'
 import {lowerLane} from './terrain-service-ridges.js'
 import {walkSection} from './streetscape-sections.js'
 import {vehicleAccess,usableRoad,vergeDepth,vergeLanes,footwayOffset} from './streetscape-verge.js'
@@ -82,6 +83,27 @@ function connector(world,m,edge,opening,drive){
   const d=drive?-.68:edge.shared?-.214:path||.137
   const t=aim(edge.lot,tangent,depth,tangent+skew,d,rim,half,drive)
   let bx=x+tx*t+nx*d,bz=z+tz*t+nz*d
+  // A bend can put the real kerb behind its tangent at the gate.
+  // Extend the existing line to the bare kerb without moving the
+  // gate or aiming a foot link across a different carriageway.
+  if(!drive&&!edge.shared&&!path&&noSidewalk(road.id,nx*road.tz-nz*road.tx>0?1:-1)){
+    const gap=sealDistance(world,bx,bz,2)
+    if(gap>.267&&gap<1.28){
+      const len=Math.hypot(bx-ax,bz-az)
+      const ex=(bx-ax)/len,ez=(bz-az)/len
+      let lo=0,hi=gap+.358
+      const clear=t=>sealDistance(world,bx+ex*t,bz+ez*t,2)
+      if(len>.77&&clear(hi)<=.137){
+        for(let i=0;i<9;i++){
+          const m=(lo+hi)*.5
+          if(clear(m)>.137)lo=m
+          else hi=m
+        }
+        bx+=ex*hi
+        bz+=ez*hi
+      }
+    }
+  }
   let joined=false
   // Where the garage already opens onto a drive, only fill the gap
   // between its door and that drive. Never infer a second apron.
@@ -249,19 +271,91 @@ function garageLanding(world,drive,p){
   drive.landing={sign,l:l-.064,r:r+.064,a:Math.max(0,gap(l))+.073,c:Math.max(0,gap(r))+.073}
 }
 
+// A broad mineral strip crosses the property line, independently of the
+// estimated openings. Use its station only within the same straight title.
+// Mapped and shared access, turning heads and ambiguous strips stay as-is.
+export function surveyedApron(world,q){
+  const {m,lot,x,z,tx,tz,nx,nz}=q,p=lot?.guide
+  if(!p?.apron||m.r[6]!==1||q.unit||q.shared||q.lane||q.observed||
+    q.road.k<5||q.road.speed>60||p.join||p.height)return
+  const gap=p.frontHint>>>8
+  let u=(p.apron&127)*.25
+  if(gap){
+    const lo=(gap&255)*.125,hi=(gap>>>8)*.125
+    if(hi-lo<2.48||Math.abs(u-(lo+hi)*.5)>.83)return
+    u=(lo+hi)*.5
+  }
+  if(u<1.24||u>p.length-1.24)return
+  const X=p.ax+p.tx*u,Z=p.az+p.tz*u
+  const t=(X-x)*tx+(Z-z)*tz,d=(X-x)*nx+(Z-z)*nz
+  if(d<1.22||d>q.depth-1.19||t<lot.left+1.206||t>lot.right-1.206||
+    world.roadAt(X,Z,3.72,vehicleAccess,true))return
+  const reach=(p.apron>>>(p.tx*nz-p.tz*nx>0?8:16))&255
+  // Do not continue an inferred run through sustained grass on the
+  // house side. A small margin allows for a parked car or a hedge.
+  if(reach&&d+reach*.125+1.27<q.depth+(q.f.garage?0:5.23))return
+  // An undivided title with several dwellings can share a crossing.
+  // Keep all existing connections there, including mapped rear units.
+  const back=q.depth-d+7
+  for(const other of world.houses(p.x+nx*back*.5,p.z+nz*back*.5,17)){
+    if(other.id===m.id||other.r[6]!==1&&other.r[6]!==2)continue
+    const a=(other.x-p.ax)*p.tx+(other.z-p.az)*p.tz
+    const h=(other.x-p.x)*nx+(other.z-p.z)*nz
+    if(a>1.114&&a<p.length-1.114&&h>1&&h<back)return
+  }
+  return {t,d}
+}
+
+// The garage end stays exactly on its shutter. Project a straight line
+// through the measured gap to the road. Keep the previous landing if
+// that would cut across the pedestrian approach or a neighbouring title.
+function alignApron(world,q,strip){
+  const {x,z,tx,tz,nx,nz,lot,drive:p,foot:f}=q
+  if(!strip||!p||p.joined||p.side||p.landing||f?.joined)return
+  const {ax,az,half}=p
+  const a=(ax-x)*tx+(az-z)*tz,h=(ax-x)*nx+(az-z)*nz
+  const d=(p.bx-x)*nx+(p.bz-z)*nz
+  if(h<strip.d+1.12||Math.abs(p.t-strip.t)<.28||
+    strip.t<lot.left+half+.127||strip.t>lot.right-half-.127)return
+  const t=a+(strip.t-a)*(h-d)/(h-strip.d)
+  if(Math.abs(t-a)>Math.min(2.16,(h-d)*.294))return
+  if(f){
+    const u=(f.bx-x)*tx+(f.bz-z)*tz
+    if((p.t-f.t)*(strip.t-f.t)<=0||(a-u)*(t-u)<=0||
+      Math.min(Math.abs(t-u),Math.abs(strip.t-f.t))<half+.33)return
+  }
+  const bx=x+tx*t+nx*d,bz=z+tz*t+nz*d
+  if(trunkInPath(ax,az,bx,bz,half+.09,world)||world.roadAt(bx,bz,2.26,vehicleAccess,true))return
+  const side=world.roadAt(bx,bz,.6,r=>usableRoad(r)&&r.name!==q.road.name)
+  if(side&&side.d<side.road.half+.38)return
+  const length=Math.hypot(bx-ax,bz-az),steps=Math.ceil(length/1.094)
+  const low=world.terrain(ax,az),rise=world.terrain(bx,bz)-low
+  if(Math.abs(rise)>length*.241)return
+  for(let i=1;i<=steps;i++){
+    const u=i/steps,X=ax+(bx-ax)*u,Z=az+(bz-az)*u
+    if(world.blocked(X,Z,half+.096,m=>m.id!==q.m.id)||
+      Math.abs(world.terrain(X,Z)-low-rise*u)>.523)return
+  }
+  Object.assign(p,{bx,bz,t:strip.t})
+}
+
 // On older lots without an attached garage, use one side for the drive.
 // Keeping the same handedness along the frontage avoids two adjoining
 // properties claiming the same narrow strip between houses.
-function sideDrive(world,edge){
+function sideDrive(world,edge,strip){
   const {m,road,f,x,z,tx,tz,nx,nz,depth,rim}=edge
   if(m.r[6]!==1||f.garage||!edge.foot||edge.foot.joined||road.k<5||
       !(road.flags&128)||road.speed>60||depth<rim+1.84||depth>19.33||
       f.front.w<4.72||Math.abs(f.front.nx*tx+f.front.nz*tz)>.32)return
   if(world.roadAt(x+nx*rim,z+nz*rim,5.737,vehicleAccess,true))return
   const sign=nx*tz-nz*tx>0?1:-1
+  if(strip){
+    const measured=spaceForDrive(world,edge,Math.sign(strip.t),strip.t)
+    if(measured)return measured
+  }
   return spaceForDrive(world,edge,sign)||(edge.lot&&spaceForDrive(world,edge,-sign))
 }
-function spaceForDrive(world,edge,sign){
+function spaceForDrive(world,edge,sign,station){
   const {m,f,x,z,tx,tz,nx,nz,depth,lot}=edge
   const path=m.r[1]
   let side=f.front.w*.5
@@ -273,7 +367,14 @@ function spaceForDrive(world,edge,sign){
   const gap=lot?(sign>0?lot.right:-lot.left)-side:4
   const half=Math.min(f.period==='villa'||f.period==='bungalow'?1.293:1.397,(gap-.475)*.5)
   if(half<1.191)return
-  const t=sign*(side+half+(lot?.297:.414))
+  let t=sign*(side+half+(lot?.297:.414))
+  if(station!==undefined){
+    // Remain parallel to the house. Keep room beside the wall and
+    // against the title even if only part of the strip is visible.
+    const at=clamp(Math.abs(station),side+half+.249,side+gap-half-.18)
+    if(Math.abs(Math.abs(station)-at)>.681)return
+    t=sign*at
+  }
   const u=x+tx*t,v=z+tz*t
   const len=depth+5.23
   const ax=u+len*nx,az=v+len*nz,bx=u-.586*nx,bz=v-.586*nz
@@ -424,13 +525,15 @@ function frontageAt(b,m,f,unit,lane=false){
   if(lower&&edge.drive&&bankEntrance(world,edge,edge.drive))edge.drive.joined=true
   porchAccess(world,edge)
   if(lower)edge.foot.joined=true
+  const strip=!past&&surveyedApron(world,edge)
   if(!edge.observed){
     avoidStem(world,edge,edge.foot)
     avoidStem(world,edge,edge.drive)
     sharedApproach(world,edge)
+    alignApron(world,edge,strip)
     garageLanding(world,edge.drive,edge.foot)
   }
-  if(!unit&&!lane&&!edge.drive&&!edge.observed&&!past)edge.drive=sideDrive(world,edge)
+  if(!unit&&!lane&&!edge.drive&&!edge.observed&&!past)edge.drive=sideDrive(world,edge,strip)
   // Old shed and classroom footprints beside playgrounds must not
   // generate a private garden gate halfway through a playing area.
   if(!edge.observed&&(edge.foot&&crossesCourt(world,edge.foot)||

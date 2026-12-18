@@ -108,6 +108,13 @@ https://unitaryplan.aucklandcouncil.govt.nz/Images/Auckland%20Unitary%20Plan%20O
 Picton Street, Freemans Bay looking ENE from Ponsonby end, Bojan Jankuloski, Wikimedia Commons. Used as a visual reference for the composition, lens and solar position estimates. The photograph is not embedded in this scene.
 https://commons.wikimedia.org/wiki/File:Picton_Street,_Freemans_Bay_looking_ENE_from_Ponsonby_end.jpg
 
+Façade photographs by Paora, 2024 and 2025, via Wikimedia Commons, CC0. Rectified views guide the spacing and dimensions of openings, including arches and panels, on four measured building outlines. The model estimates hidden details and colours. The viewer reads the measurements only.
+https://commons.wikimedia.org/wiki/File:Cathedral_House,_Auckland_PA01.jpg
+https://commons.wikimedia.org/wiki/File:Auckland_District_Court_PA01.jpg
+https://commons.wikimedia.org/wiki/File:Giffords_Building,_Auckland_PA03.jpg
+https://commons.wikimedia.org/wiki/File:Grey_Lynn_School_2024.jpg
+https://creativecommons.org/publicdomain/zero/1.0/
+
 Street references from KartaView contributors (CC BY-SA 4.0), 2018–2019. The team checked proportions and arrangements visually. The photographs are not included in the simulation.
 Contributor 17469, sequences 1330427, 1336665, 1336687, 1337919, 1340003, 1340471, 1344029, 1369554, 1377829, 1380274, 1384478
 Contributor 16579, sequences 1351987, 1352245, 1386874
@@ -825,6 +832,7 @@ https://at.govt.nz/media/1990570/auckland-transport-kerb-design.pdf#page=4
 https://at.govt.nz/media/164238/0208-kerbs-and-channels-policy.pdf
 The channel profile follows Auckland Transport drawings KC0001 and KC0002. The cast iron grate and concrete apron use the proportions of the RD034 catchpit. Drain locations, staining, chipseal joints and repairs are inferred.
 https://at.govt.nz/media/807660/ATCOP-Drawing-set-Chapter-17-Road-Drainage.pdf#page=16
+Driveway positions use mapped access lines and strips of hard surface in the aerial photos. The estimates leave room for mapped footpaths. Low screens under trees use repeated elevations in the 2024 point clouds. Additional tall garden trees follow distinct canopy peaks with clearance from houses and other stems. The trunk positions, species, gate type, surfacing, garage openings and property access are reconstructions.
 Garden groups and fence openings are estimates based on the LINZ colour imagery and surface heights credited above. Additional footpaths use mapped alignments, aerial surface evidence and terrain slopes. Their widths and joins are reconstructed.
 Small street trees are inferred from the LINZ 1 m surface heights and 60 cm samples of the urban aerial photos above. Crown sizes and the mix of deciduous and evergreen forms are estimates. A check on Bungalow Avenue in Point Chevalier used 2024 laser tile BA31_1000_3742 and KartaView contributor 40982’s frame 5 in sequence 3594877.
 Street photographs from KartaView contributors, 2019–20, CC BY-SA 4.0. Used to compare summer and winter verge colours, shade under trees, road contrast and edge wear. The simulation estimates moisture from local survey colour and time of year. No street photos are redistributed.

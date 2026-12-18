@@ -282,15 +282,27 @@ export function roller(b,p,g,base,head,grade,hole=null){
     const {l,r,a,c}=hole
     const tint=p.brick?p.body:p.modern?p.accent:p.trim
     lining(b,l,r,a,c,-.306,.091,tint,p.brick?'homeBrick':'paint',p.trim,p)
-    for(const u of [l+.03,r-.03])bead(b,u-.033,u+.033,a,c,-.236,-.163,0x2c3130)
+    if(!b.level)for(const u of [l+.03,r-.03])bead(b,u-.033,u+.033,a,c,-.236,-.163,0x2c3130)
   }else recess(b,p.receiver,x,base+h*.5,w+.139,h+.209,.281,.518)
   b.at(0,0,offset,0,()=>garageLeaf(b,p,x,base,w,h,metal))
-  for(const s of [-1,1])b.box(x+s*(w*.5+.057),cy,.123,.108,h+.137,.133,p.trim)
-  b.box(x,base+h+.097,.127,w+.29,.14,.181,p.trim)
-  b.box(x,base+.036,.171+offset,w,.068,.074,0x40403d)
-  if(!b.level){
+  if(b.level&&hole){
+    // Hold the same opening, rebates and roller depth across the block
+    // transition. The distant jambs meet the wall and the head flashing,
+    // so their buried backs and caps need no triangles.
+    for(const s of [-1,1]){
+      const u=x+s*(w*.5+.057)
+      bead(b,u-.054,u+.054,base-.069,base+h+.027,0,.1895,p.trim,.736,'stile')
+    }
+    bead(b,x-w*.5-.145,x+w*.5+.145,base+h+.027,base+h+.167,0,.2175,p.trim)
+    strip(b,x,base+.036,.208+offset,w,.068,0x40403d)
+  }else{
+    for(const s of [-1,1])b.box(x+s*(w*.5+.057),cy,.123,.108,h+.137,.133,p.trim)
+    b.box(x,base+h+.097,.127,w+.29,.14,.181,p.trim)
+    b.box(x,base+.036,.171+offset,w,.068,.074,0x40403d)
+  }
+  if(!b.level||hole){
     // Apron blends the level door threshold into the driveway crossfall.
-    const n=Math.max(3,Math.ceil(w/.816))
+    const n=b.level?2:Math.max(3,Math.ceil(w/.816))
     const rear=offset+.145
     for(let i=0;i<n;i++){
       const l=x+(w+.121)*(i/n-.5),r=l+(w+.121)/n

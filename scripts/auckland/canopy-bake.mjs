@@ -69,7 +69,9 @@ export async function bakeTrees(ids,jobs,record){
     for(let i=0;i<Math.min(jobs,ids.length);i++){
       workers.push(new Worker(new URL(import.meta.url),{
         workerData:'canopy-survey',
-        resourceLimits:{maxOldGenerationSizeMb:512,maxYoungGenerationSizeMb:48}
+        // A dense inner-city window retains adjacent roofs, garden returns
+        // and street plans in the survey cache during the ray checks.
+        resourceLimits:{maxOldGenerationSizeMb:768,maxYoungGenerationSizeMb:48}
       }))
     }
     await Promise.all(workers.map(consume))

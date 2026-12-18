@@ -81,7 +81,9 @@ function palette(b,e,f){
   const width=guide?.length??f.f.front.w
   const bank=steep&&base>(legacy?.178:.275)&&width>9.8
   const stone=bank&&(!modern||base>.389)
-  const hint=!f.unit&&guide?.frontHint
+  // Raw returns can retain a low, repeated edge underneath a tree.
+  // The alignment and height are observed, the materials are inferred.
+  const hint=!f.unit&&(guide?.frontHint||guide?.crest)
   if(hint){
     if((hint&255)===1)return {kind:'open',h:0,col:lead,key,legacy,steep,base}
     const h=(hint&63)*.04,tone=(hint>>6)&3
@@ -100,7 +102,14 @@ function palette(b,e,f){
       kind==='brick'||kind==='block'?wallTone(key,kind):
       kind==='basalt'?from(rock,key):kind==='steel'||tone===3?from(dark,key):
       tone===2?from(timber,key):from(screens,key)
-    return {kind,h,col,key,legacy,steep,base,opening:hint>>>8}
+    let opening=hint>>>8
+    if(!opening&&guide.crest&&guide.apron){
+      // A crown may hide a low edge but must not close a separately
+      // measured vehicle crossing. Preserve the minimum observed width.
+      const centre=(guide.apron&127)*2,half=guide.apron&128?12:10
+      opening=Math.max(0,centre-half)|Math.min(255,centre+half)<<8
+    }
+    return {kind,h,col,key,legacy,steep,base,opening}
   }
   const open=noise(e.x,e.z,237)<(legacy?.14:modern?.324:.269)
   const kind=steep&&stone&&roll<.531?'basalt':open&&steep?'wall':open?'open':

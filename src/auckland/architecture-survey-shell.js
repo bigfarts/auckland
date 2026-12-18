@@ -9,6 +9,7 @@ import {campusPalette} from './architecture-campus.js'
 import {drawCrowns} from './architecture-roof-crowns.js'
 import {rooftop} from './architecture-rooftop.js'
 import {loggia,entries,crossGable} from './architecture-survey-arcade.js'
+import {surveyFrontage} from './architecture-survey-front.js'
 
 function scheme(m,base,lines,profileData){
   const p=profileData??profile(m),r=m.r
@@ -157,7 +158,7 @@ function illuminate(w,l,r,floor,top,p,hints,upper=false){
   }
 }
 
-function outside(b,e,p,roof,m){
+function outside(b,e,p,roof,m,plinth){
   const base=p.base
   const hints=entries(m.id,e,true)
   const publicDoors=entries(m.id,e)
@@ -173,8 +174,8 @@ function outside(b,e,p,roof,m){
     const w=facade(b,e,p)
     if(!arcade){
       const ground=Math.min(foot,low-.137,floor-.037)
-      const bottom=Math.min(floor,low)
-      w.fill(l,r,ground,bottom,0,0x837b6d,'plaster',[.33,.33,.888,.888])
+      const bottom=Math.min(plinth??floor,low)
+      if(plinth==null)w.fill(l,r,ground,bottom,0,0x837b6d,'plaster',[.33,.33,.888,.888])
       const gable=p.curved&&crossGable(w,bottom,low,high,l,r,ridge,p)
       if(!gable)illuminate(w,l,r,bottom,low,p,[...publicDoors,...hints])
       if(!b.level&&r-l>.755&&low-bottom>.856){
@@ -211,12 +212,14 @@ export function surveyShell(b,m,outline,lines,base,p){
   if(m.r[6]===3||p?.special||p?.hall)return false
   const roof=surveyRoof(m)
   if(!roof)return false
-  const wall=scheme(m,base,lines,p),r=m.r
+  const palette=scheme(m,base,lines,p),r=m.r
   const holes=(r[11]??[]).map(path=>corners(path,m.s)).filter(q=>q.length>=3)
-  for(const e of lines)outside(b,e,wall,roof,m)
+  const street=surveyFrontage(b,m,base,palette,roof,lines)
+  const wall=street?.wall??palette
+  for(const e of lines)if(!street?.measured.has(e))outside(b,e,wall,roof,m,street?.risers.get(e))
   for(const ring of holes)for(const e of edges(ring.slice().reverse()))outside(b,e,wall,roof,m)
   drawSurveyRoof(b,roof,{body:wall.body,material:wall.material,colour:r[5]||0x918a80,
-    finish:slope=>appearanceFor(m.id,slope),step:e=>stepWall(b,e,wall)})
+    finish:slope=>appearanceFor(m.id,slope),step:e=>street?.steps.has(e)||stepWall(b,e,wall)})
   if(r[13]?.length){
     const skin=roof.height
     skin.wall=base+r[3]*.1

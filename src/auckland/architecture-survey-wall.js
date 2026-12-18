@@ -76,13 +76,19 @@ export function facade(b,e,p,inset=0){
     fill(l,r,floor,sill,offset)
     const soffit=pigment(colour,.77)
     const outside=[[l,sill],[r,sill],...rim.slice().reverse()]
+    // The observed outer jamb is the mouth of a splayed reveal. Narrow
+    // the back face only, retaining both opening corners in the wall.
+    const [left,right,drop]=options.splay??[0,0,0]
+    const tail=u=>u+left-(left+right)*(u-l)/w
+    const lower=y=>drop?y-(y-sill)*drop/H:y
     for(let i=0;i<outside.length;i++){
       const [u,y]=outside[i],[v,t]=outside[(i+1)%outside.length]
       if(i===0&&open)continue
       b.face('paint',i>=2&&i<=steps+1?soffit:colour,pos(u,y,offset),pos(v,t,offset),
-        pos(v,t,back),pos(u,y,back),null,[.98,.98,.53,.53])
+        pos(tail(v),lower(t),back),pos(tail(u),lower(y),back),null,[.98,.98,.53,.53])
     }
     if(open)return
+    if(options.insert)return options.insert(l+left,r-right,sill,lower(head),back,lower(jamb))
     if(alcove||far)fill(l-.004,r+.004,bottom-.004,head+.004,back,unlit,'paint')
     else{
       const count=options.lights??clamp(Math.round(w/(old?.905:1.122)),1,9)

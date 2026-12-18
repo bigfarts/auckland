@@ -307,27 +307,22 @@ function framedLight(b,p,win,z){
 // single fold. Keep the same recess depth, dry frame and interior UVs as
 // the walk-up model. There is no painted wall behind the opening.
 function foldedLight(b,p,win,z,old){
-  const {x,y,w,h,l,r,a,c}=win
+  const {x,y,w,h}=win
+  const {l,r,a,c}=win.fold??win
   const left=x-w*.5,right=x+w*.5,base=y-h*.5,head=y+h*.5
   const A=[l,a,0],B=[r,a,0],C=[r,c,0],D=[l,c,0]
   const E=[left,base,z],F=[right,base,z],G=[right,head,z],H=[left,head,z]
   const frame=old?p.trim:p.frame
-  b.face('paint',frame,A,E,H,D,null,[.812,.427,.328,.711])
-  b.face('paint',frame,F,B,C,G,null,[.427,.812,.711,.328])
-  b.face('paint',frame,H,G,C,D,null,[.31,.31,.58,.58])
+  b.face('paint',frame,A,E,H,D,null,[.914,.442,.354,.871])
+  b.face('paint',frame,F,B,C,G,null,[.442,.914,.871,.354])
+  b.face('paint',frame,H,G,C,D,null,[.331,.331,.681,.681])
   b.face('paint',frame,A,B,F,E,null,[.963,.963,.559,.559])
   const d=old?.167:p.brick?.113:.128
-  const U=[l-.062,a-.017,d],V=[r+.062,a-.017,d]
+  const u=win.l-.083,v=win.r+.083
+  const U=[u,a-.017,d],V=[v,a-.017,d]
   const sill=p.brick?shade(p.body,.84):old||p.material==='siding'?p.trim:frame
   b.face('paint',sill,A,U,V,B,null,[.746,.988,.988,.746])
-  b.face('paint',sill,[l-.062,a-.082,0],[r+.062,a-.082,0],V,U,null,[.39,.39,.914,.914])
-  if(old||p.material==='siding'){
-    for(const t of [l,r]){
-      const u=t===l?t-.089:t+.089
-      front(b,Math.min(u,t),Math.max(u,t),a,c+.072,.003,frame,[.811,.811,.942,.942])
-    }
-    front(b,l-.116,r+.116,c,c+.074,.008,frame,[.613,.613,.959,.959])
-  }
+  b.face('paint',sill,[u,a-.082,0],[v,a-.082,0],V,U,null,[.39,.39,.914,.914])
   framedLight(b,p,win,z)
 }
 

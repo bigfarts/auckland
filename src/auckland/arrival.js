@@ -1,8 +1,9 @@
 import {sealDistance} from './road-footprint.js'
 import {surveyedPortion} from './streetscape-sections.js'
+import {noSidewalk,separateSidewalk} from './streetscape-tags.js'
 import {measuredSide} from './streetscape-measured-walks.js'
 import {plantedMedian} from './streetscape-medians.js'
-import {streetFootway} from './streetscape-walkway.js'
+import {streetFootway,walkingPoint} from './streetscape-walkway.js'
 import {footwayOffset} from './streetscape-verge.js'
 
 // A search result denotes a place, often the centroid of a property or
@@ -109,7 +110,8 @@ export function walkingPose(world,x,z,faceAddress=false,name='',occupied){
         const u=X+sign*tz*(half+gap),v=Z-sign*tx*(half+gap)
         let path=world.roadAt(u,v,2.8,r=>pedestrian(r)&&Math.abs(r.tx*tx+r.tz*tz)>.77,true)
         const partial=surveyedPortion(near.road,sign,along,gap)
-        if(!path&&(partial||measuredSide(near.road.id,sign))){
+        const separate=separateSidewalk(near.road.id,sign)
+        if(!path&&(partial||separate||measuredSide(near.road.id,sign))){
           // Wide berms can put the real sidewalk several metres beyond
           // the nominal walking line. Stay strictly on the chosen side.
           const mapped=world.roadAt(u,v,7.31-gap,r=>streetFootway(r)&&Math.abs(r.tx*tx+r.tz*tz)>.897,true)
@@ -120,10 +122,18 @@ export function walkingPose(world,x,z,faceAddress=false,name='',occupied){
         }
         const front=faceAddress&&sign!==facing?-5.14:0
         const tone=front-.102*Math.abs(along-near.t)
-        if(path)test(path.x,path.z,tx,tz,6.53+tone,sign*.161)
+        if(path){
+          // At a bare roadside the only safe start may be the public
+          // walk on the other side. Its OSM line sometimes sits on the
+          // kerb itself. Use the same corrected centre as the paving.
+          if((separate||noSidewalk(near.road.id,-sign))&&streetFootway(path.road)){
+            path=walkingPoint(world,path.x,path.z,path.road.tx,path.road.tz,path.road.half)||path
+          }
+          test(path.x,path.z,tx,tz,6.53+tone,sign*.161)
+        }
         // Keep mapped trail crossings and never use the planted centre
         // of a divided road as an inferred starting verge.
-        if(partial||plantedMedian(near.road.id,sign))continue
+        if(partial||separate||noSidewalk(near.road.id,sign)||plantedMedian(near.road.id,sign))continue
         const footway=flags&(sign>0?256:512)
         if(footway||!path)test(u,v,tx,tz,(footway?5.23:1.13)+tone,sign*.165)
         if(!footway&&!path)test(X+tz*sign*(half+.94),Z-tx*sign*(half+.94),tx,tz,tone,sign*.14)

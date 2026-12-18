@@ -1,0 +1,71 @@
+{
+  "180220785": {
+    "note": "Light steel casements, projecting ground bays and attic fanlights. The fourth low casement is partly obscured. An extra image observation confirms both jambs and the head. The gable parapet is visible above the surveyed roof planes. The depth of the string courses and pilasters is estimated.",
+    "frame": "light",
+    "finish": "plaster",
+    "ground": "screen",
+    "awning": [16.47,20.47,25.601,26.938,1.071],
+    "plinth": [15.134,38.532,25.331,9866111],
+    "parapet": [[15.133,50.61],[17.827,50.61],[26.527,54.31],[35.245,50.65],[38.532,50.65]],
+    "piers": [[15.824,21.285,26.663,31.977,37.394],32.31,44.912,1.24,0.213],
+    "aprons": [[0,1,2,3],0.068,0.144],
+    "architrave": [0.545,0.31,0.89],
+    "profiles": [
+      ["cornice",15.19,38.53,32.15,0.58],
+      ["cornice",15.19,38.53,46.497,0.43],
+      ["cap",15.19,38.53,45.68,0.22]
+    ]
+  },
+  "179105091": {
+    "deferred": "An existing dedicated street model covers this building, including its entrances, lighting and pavement. Keep these observations for future comparison only.",
+    "note": "Masonry architraves and horizontal rustication. Lower door and part of a secondary fanlight obscured. Match that arch rise to its neighbour and preserve local grade. Two partially occluded lower lights have direct jamb readings.",
+    "frame": "light",
+    "finish": "plaster",
+    "ground": "arcade",
+    "inset": 0.94,
+    "inscriptions": [[15.09,18.03,3.43,0.22,0.866]],
+    "profiles": [
+      ["dentils",0.41,22.16,15.09,0.13],
+      ["cornice",0.31,22.24,18.03,0.86],
+      ["cornice",0.31,22.24,35.51,0.41],
+      ["cornice",0.31,22.24,39.08,0.73]
+    ],
+    "blocks": [[0.57,2.04,18.87,35.32,0.54],[7.5,8.87,18.87,35.32,0.54],[9.23,10.61,18.87,35.32,0.54],[20.82,22.15,18.87,35.32,0.54]]
+  },
+  "180368054": {
+    "note": "Deep cut-back splayed reveals. Width is the observed mouth. Splay and depth are a joint estimate from the visible side fraction at ten openings viewed obliquely. Three lower ends behind the canopy are omitted. Inset follows the contiguous 2024 laser step. Clerestories sit under the stepped roof. The windows, doorway rhythm and bronze trim in shadow are less certain.",
+    "frame": "dark",
+    "finish": "aggregate",
+    "splayed": [0.245,0.183,0.047,0.148],
+    "clerestories": [[2.04,10.32,25.54,28.609,8,4],[38.55,46.56,25.55,28.619,7,4],[46.56,49.01,25.55,27.249,3,2]],
+    "lobby": [1.091,3.34,0.942,9.24],
+    "inset": 3.948,
+    "profiles": [["cap",3.25,49.01,38.77,0.071]]
+  },
+  "179103785": {
+    "note": "Stepped canopy and seven fixed sash bays. Existing masonry inscription above the first tall tier. Widths are local to the visible upper wall, inset follows roof step. Ornament simplified from repeated fluting, dentils and dark cast spandrels. Parapet height also confirmed by laser returns.",
+    "frame": "dark",
+    "finish": "plaster",
+    "inset": 1.69,
+    "ground": "screen",
+    "plinth": [1.61,18.49,10.737,3092017],
+    "fascia": [3.707,15.653,10.684,11.234,2499879],
+    "parapet": [[1.64,22.08],[18.49,22.08]],
+    "piers": [[5.293,7.214,9.141,11.048,12.974,14.905],12.278,17.528,0.794,0.11,9],
+    "cartouches": [[3.17,5.19,18.044,18.704],[14.936,16.938,18.044,18.704]],
+    "profiles": [
+      ["cap",1.61,18.4,17.65,0.089],
+      ["cap",1.61,18.4,19.05,0.14],
+      ["cap",1.61,18.4,21.28,0.07]
+    ],
+    "inscriptions": [[10.07,18.32,7.11,0.55,0.02]],
+    "spandrels": [14.45,15.474,0.12]
+  },
+  "147851006": {
+    "note": "Alternating dark and blue-green ribbon infill. Only unobscured panels measured. The wall appears to continue behind the foliage.",
+    "frame": "dark",
+    "finish": "plaster",
+    "ribbed": [0.12,27.05,56.17,58.27,0.61],
+    "inscriptions": [[4.916,54.313,6.84,0.585,0.035,"Te Rae O Kawharu"],[5.883,53.31,6.53,0.681,0.035,"Grey Lynn School"]]
+  }
+}

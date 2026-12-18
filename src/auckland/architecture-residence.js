@@ -2,7 +2,7 @@ import {appearanceFor} from './architecture-appearance.js'
 import {pick,rand,shade,withSeed} from '../mesh.js'
 import {shadeEave,recess} from './architecture-recess.js'
 import {clamp,noise,hash,within,nearSegment} from './world.js'
-import {corners,ridge,roof,fascia,houseWall,housePeak,edgeLevel,eaveDrop} from './roofs.js'
+import {corners,edges,eaveCorners,ridge,roof,fascia,houseWall,housePeak,edgeLevel,eaveDrop} from './roofs.js'
 import {tierRecord} from './architecture-tier-plan.js'
 import {tierRoof,closeTier} from './architecture-tier-roof.js'
 import {classroomWing} from './architecture-campus.js'
@@ -121,22 +121,27 @@ function chimney(b,m,lines,skin,p){
   }
   boot(b,skin,x,z,c,s,flue?.313:.621,flue?.32:.541)
   b.at(x,bottom,z,Math.atan2(-s,c),()=>{
+    // The stack and cap hide both shaft ends. Do not re-draw those
+    // buried discs. At street-block range use a hexagonal section and
+    // a top face for the dark pot throat, retaining the overhanging lip.
     if(flue){
-      b.pipe([0,0,0],[0,h-.083,0],.103,0x959e9d,'metal',.103,8)
-      b.pipe([0,h-.354,0],[0,h-.289,0],.129,0x838a8a,'metal',.121,8)
-      b.pipe([0,h-.174,0],[0,h-.061,0],.133,0x475051,'paint',.129,8)
-      b.pipe([0,h-.067,0],[0,h+.021,0],.19,0xa6aca8,'metal',.087,8)
+      const sides=b.level?6:8
+      b.pipe([0,0,0],[0,h-.083,0],.103,0x959e9d,'metal',.103,sides,false)
+      b.pipe([0,h-.354,0],[0,h-.289,0],.129,0x838a8a,'metal',.121,sides)
+      b.pipe([0,h-.174,0],[0,h-.061,0],.133,0x475051,'paint',.129,sides)
+      b.pipe([0,h-.067,0],[0,h+.021,0],.19,0xa6aca8,'metal',.087,sides)
       return
     }
     b.box(0,h*.5,0,.843,h,.651,colour,brick?'archBrick':'plaster',.622)
     b.box(0,h-.079,0,.957,.168,.748,0x85786b)
     b.box(0,h-.314,0,.902,.116,.684,colour)
-    const n=seed<.293?2:1
+    const n=seed<.293?2:1,sides=b.level?6:7
     for(let j=0;j<n;j++){
       const x=.352*(j-(n-1)*.5)
-      b.pipe([x,h-.029,0],[x,h+.367,0],.146,0x905340,'paint',.119,7)
-      b.pipe([x,h+.311,0],[x,h+.382,0],.145,0x985d46,'paint',.153,7)
-      b.pipe([x,h+.36,0],[x,h+.387,0],.089,0x463331,'paint',.109,7)
+      b.pipe([x,h-.029,0],[x,h+.367,0],.146,0x905340,'paint',.119,sides,false)
+      b.pipe([x,h+.311,0],[x,h+.382,0],.145,0x985d46,'paint',.153,sides)
+      if(b.level)b.disc(x,h+.387,0,.109,0x463331,'paint',sides)
+      else b.pipe([x,h+.36,0],[x,h+.387,0],.089,0x463331,'paint',.109,sides)
     }
     if(seed<.17&&b.level===0){
       b.pipe([.452,h-1,.016],[.452,h+1.92,.016],.018,0x8c9495,'metal',.014,5)
@@ -252,8 +257,8 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
   const cuts=[],windows=[],decks=[]
   const base=garage?garage.y??grade(garage.t,.083)+.144:0
   const result={cuts,windows,decks,base,garage,door,steps}
-  if(garage&&detail){
-    const cut=garageOpening(garage,base,Math.min(high,bottom+storey-.036))
+  if(garage){
+    const cut=garageOpening(garage,base,rows>1?bottom+storey-.036:high)
     if(cut){cuts.push(cut);result.roller=cut}
   }
   if(door&&steps){
@@ -321,7 +326,11 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
         const sliding=outdoor&&Math.abs(u-x)+.5*span<spanDeck*.5||
           j===1&&result.steps?.gallery&&Math.abs(u-result.steps.x)<1.327
         if(!street){
-          if(!corner&&centres.length>2&&(!k&&service<.261||k===centres.length-1&&service>.83||
+          // On a long, exposed timber return, carry the front pair
+          // of rooms together instead of leaving a double-width blank.
+          const pair=old&&exposed&&centres.length>=4&&
+            (toward<0?k===1:k===centres.length-2)&&vacant(u,span,1.18)
+          if(!corner&&!pair&&centres.length>2&&(!k&&service<.261||k===centres.length-1&&service>.83||
               noise(e.cx+k,e.cz,p.id+478)<.126))continue
           // Return the sitting-room bay around the public corner. Farther
           // back use narrower paired or single lights for smaller rooms.
@@ -339,13 +348,17 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
           u=q.t
           span=Math.min(3.49,q.step-.596,q.step*(.648+.102*seed))
         }
+        // Keep the lower sash on its sill. Use a little of a tall
+        // single-storey wall for the upper sash, never a guessed floor.
+        const lift=old&&exposed&&rows===1&&!short&&storey>3.496?
+          Math.min(.469,(storey-3.496)*.514):0
         const pitch=old?.557:p.modern?.576:.499
         const opening=sliding?Math.min(2.341,storey-.292):short?.571+.278*seed:
-          picture?clamp(storey-.941,.961,2.066):clamp(storey*pitch,.931,old?1.851:p.modern?1.837:1.631)
+          picture?clamp(storey-.941,.961,2.066):clamp(storey*pitch,.931,old?1.851+lift:p.modern?1.837:1.631)
         // Allow for the architrave, head flashing and soffit bearer at
         // the eave. A split-level wall can stop below the main ceiling.
         const crown=!street&&j===rows-1?clamp(storey-1.853,.341,old?.544:.477):.313
-        const top=y+(sliding?opening+.071:Math.min(storey-crown,old?2.579:p.modern?2.409:2.335))
+        const top=y+(sliding?opening+.071:Math.min(storey-crown,old?2.579+lift:p.modern?2.409:2.335))
         const d=span*.5+.176
         const ground=Math.max(grade(u-d,.148),grade(u,.127),grade(u+d,.148))
         const height=Math.min(opening,top-ground-(street&&ground>y-.311?.669:.402))
@@ -377,7 +390,13 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
             win.r<e.w*.5-.236&&vacant(u,span+.263,.323)
         }
         windows.push(win)
-        if(inset)cuts.push(win)
+        if(inset){
+          // Include the visible width of timber architraves in the
+          // folded reveal. Coplanar paint strips would flicker at 80 m.
+          if(!detail&&(p.old||p.cottage||p.material==='siding'))
+            win.fold={l:win.l-.076,r:win.r+.076,a:win.a,c:win.c+.065}
+          cuts.push(win.fold??win)
+        }
       }
     }
   }
@@ -463,6 +482,49 @@ function reducedWall(b,p,l,r,bottom,high,rows,accent){
   elevation(b,l,bottom,r,high,0,form,p.salt+1024*count,accent?p.accent:p.body,rows,baysWide)
 }
 
+// Where a wall meets a neighbour we shorten the overhang. The two
+// fascia ends then share a wall corner but their outer edges can be
+// half a metre apart. Close the exposed end of the longer soffit on
+// the same mitre, with the same pitch and folded top as fascia().
+function eaveStops(b,sides,roofline,party,projection,p){
+  for(const j of party){
+    const e=sides[j],skin=e.tier??roofline
+    const depth=p.pavilion?.576:skin.style?projection:.088
+    for(const first of [true,false]){
+      const k=(j+(first?-1:1)+sides.length)%sides.length
+      if(party.has(k)||sides[k].tier!==e.tier)continue
+      const x=first?e.x:e.u,z=first?e.z:e.v
+      const n=first?e.left:e.right
+      const u=n[0]*depth,v=n[1]*depth
+      const y=skin(x,z),flat=!skin.style
+      const out=flat?y:y+clamp(2*(y-skin(x-u*.5,z-v*.5)),-.146,.08)
+      const cap=flat?.131:0,drop=flat?.147:.198
+      const A=[x,y-drop,z],B=[x+u,out-drop,z+v]
+      const C=[x+u,out+cap,z+v],D=[x,y+cap+.007,z]
+      if(first)b.face('paint',p.trim,A,D,C,B,null,[.34,.69,.92,.58])
+      else b.face('paint',p.trim,A,B,C,D,null,[.34,.58,.92,.69])
+    }
+  }
+}
+
+// Small open light wells are genuine holes in the roof survey. Return
+// the cladding to grade, keeping the well open and the outer plan intact.
+function courtyard(b,ring,p,low,skin){
+  const inner=edges(ring.slice().reverse())
+  if(inner.length<3)return
+  eaveCorners(inner)
+  for(const e of inner){
+    const {cx,cz,nx,nz,w}=e
+    const grade=t=>b.ground(cx+nz*t,cz-nx*t)-low
+    const foot=terrainBand(grade,w,null,b.level).foot
+    const high=edgeLevel(e,skin)
+    if(b.level>=2)
+      b.face('far',p.body,[e.x,low+foot,e.z],[e.u,low+foot,e.v],[e.u,high,e.v],[e.x,high,e.z],null,[.701,.701,.92,.92])
+    else b.at(cx,low,cz,e.yaw,()=>wall(b,e,p,-w*.5,w*.5,foot,high-low,false,false,null))
+    fascia(b,e,high,skin,p.body,p.trim,true,!skin.style,p.material==='siding'?'siding':'plaster',.082)
+  }
+}
+
 export function residence(b,m,outline,lines,low,under,roofColour){
   const s=m.s,r=recoverRoof(m.r)
   const full=b.level<2
@@ -472,8 +534,9 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   joineryPalette(p)
   const wallLevel=houseWall(r,outline,lines),rise=housePeak(r,outline,lines)
   const tiers=under==null&&tierRecord(m,outline)
+  const voids=tiers?null:(r[11]||[]).map(q=>corners(q,s))
   const roofline=tiers?tierRoof(b,tiers,outline,low,r[8],p.roof,p.skin):
-    roof(b,outline,(r[11]||[]).map(q=>corners(q,s)),lines,low+wallLevel,low+rise,r[8],p.roof,full,p.skin,r[12],outline,eaveDrop(r))
+    roof(b,outline,voids,lines,low+wallLevel,low+rise,r[8],p.roof,full,p.skin,r[12],outline,eaveDrop(r))
   const front=layout?.front
   if(!tiers&&under==null&&classroomWing(b,m,lines,low,roofline))return upperReturn(b,m,p,front,low,wallLevel)
   const steps=full&&layout?stepPlan(b.region,m,layout):null
@@ -503,6 +566,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const course=full&&p.material==='siding'?gableCourse(p):null
   const overhang=tiers?null:layout&&shelter(m,b.region,lines,layout)
   if(overhang)soffit(b,p,overhang,roofline.wall)
+  let shortEaves
   for(let j=0;j<sides.length;j++){
     const rim=sides[j],skin=rim.tier??roofline
     const over=p.pavilion?.576:!skin.style?.088:projection
@@ -563,11 +627,14 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     const lining=p.material==='siding'?'siding':p.modern?'batten':'plaster'
     const tone=p.material==='siding'?p.body:p.modern?p.accent:offwhite
     const depth=party!=null&&party>=height-.226?.046:over
+    if(depth<over)(shortEaves??=new Set()).add(j)
     const header=main&&!inset&&skin.style&&gableEntry&&layout.door&&steps.room<2.461?
       {x:layout.door.t,top:low+steps.y+Math.min(2.211,steps.room-.017),
         half:layout.door.w*.5+.067}:null
     fascia(b,rim,low+height,skin,tone,p.trim,full||!p.shed,!skin.style,lining,depth,street?p:null,header,course)
   }
+  if(shortEaves)eaveStops(b,sides,roofline,shortEaves,projection,p)
+  if(voids?.length)for(const ring of voids)courtyard(b,ring,p,low,roofline)
   if(r===m.r||r[13])chimney(b,m,lines,roofline,p)
   upperReturn(b,m,p,front,low,wallLevel)
 }

@@ -4,6 +4,7 @@ import {laneRail} from './terrain-service-ridges.js'
 // are inert compressed data. Only the sheet IDs come from the visitor.
 import {fitSurveyLandings} from './vegetation-landings-fit.js'
 import {fitReservePaths} from './stokes-levels.js'
+import {taggedSides} from './streetscape-tags.js'
 import {measuredWalks} from './streetscape-measured-walks.js'
 import {medianWalks} from './streetscape-medians.js'
 import {parcelSheets} from './streetscape-lot-index.js'
@@ -208,6 +209,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   fitSurveyLandings(objects.r,i,j)
   measuredWalks(objects.r)
   medianWalks(objects.r)
+  taggedSides(objects.r)
   if(i===-9&&j===1)libraryLane(objects)
   if(i===14&&j===23)drurySite(objects)
   if((i===1||i===2)&&j===-1){

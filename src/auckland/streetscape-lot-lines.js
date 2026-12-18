@@ -7,12 +7,14 @@ import {aoteaParcel} from './terrain-parking.js'
 import {druryParcel} from './station-drury-site.js'
 import coats from './streetscape-lot-caps.js'
 import profiles from './streetscape-profile-data.js'
+import crossings from './streetscape-apron-data.js'
+import laser from './streetscape-laser-data.js'
 
 // Positive deltas select particular ten-byte survey chords. Check their
 // endpoints and flags as a group, before attaching any of the observations.
-// The optional high bytes delimit a clear opening in eighths of a metre.
-function frontageProfiles(s){
-  const packed=profiles[s.i+'_'+s.j]
+// The optional high bytes are two stations, in eighths of a metre.
+function frontageProfiles(s,source){
+  const packed=source[s.i+'_'+s.j]
   if(!packed)return
   const raw=atob(packed),out=new Map(),data=s.parcels
   const expected=raw.charCodeAt(0)|raw.charCodeAt(1)<<8|raw.charCodeAt(2)<<16|raw.charCodeAt(3)<<24
@@ -57,7 +59,8 @@ function bins(s){
   if(index.has(s))return index.get(s)
   const bytes=s.parcels
   const records=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
-  const caps=paleCaps(s,records),hints=frontageProfiles(s)
+  const caps=paleCaps(s,records),hints=frontageProfiles(s,profiles),aprons=frontageProfiles(s,crossings)
+  const crests=frontageProfiles(s,laser)
   const cells=new Map()
   for(let i=0;i+9<bytes.length;i+=10){
     const ax=s.x+records.getInt16(i,true)*.05,az=s.z+records.getInt16(i+2,true)*.05
@@ -80,6 +83,8 @@ function bins(s){
       depth:k>=16?(k-16)*.1:0}
     if(k===1&&caps?.has(i))p.coping=caps.get(i)
     else if(k===1&&hints?.has(i))p.frontHint=hints.get(i)
+    else if(k===1&&crests?.has(i))p.crest=crests.get(i)
+    if(k===1&&aprons?.has(i))p.apron=aprons.get(i)
     cells.get(id)[k===1?0:k>=16?2:1].push(p)
   }
   index.set(s,cells)
@@ -150,7 +155,15 @@ export function lotFront(world,x,z,tx,tz,nx,nz,path,depth,nominal){
     if(Math.min(a,b)>0||Math.max(a,b)<0)continue
     const t=-a/(b-a)
     const d=(e.ax+e.tx*t*e.length-x)*nx+(e.az+e.tz*t*e.length-z)*nz
-    if(d<1.27||d<path+.817||d>depth-.638||d>8.54||Math.abs(d-nominal)>3.46)continue
+    if(d<1.27||d<path+.817||d>depth-.638||Math.abs(d-nominal)>3.46)continue
+    if(d>8.54){
+      // A wide grass berm can put a front title nine or ten metres
+      // back from the seal. Only extend the search behind a surveyed
+      // public walk on this side, with both lines parallel to the road.
+      if(d>11||d-path<1.16||d-path>3.2||Math.abs(e.tx*tx+e.tz*tz)<.985||
+        !world.roadAt(x+nx*path,z+nz*path,1.266,r=>r.k===12&&
+          !(r.flags&6)&&Math.abs(r.tx*tx+r.tz*tz)>.955,true))continue
+    }
     const cost=Math.abs(d-nominal)
     if(cost>=score)continue
     const outline=guide(world,x,z,tx,tz,nx,nz,e,a,b)

@@ -85,6 +85,8 @@ Street and railway alignments come from OpenStreetMap and Auckland Transport. Th
 
 Up close, the viewer uses the distance to the nearest edge of each block to keep houses, gardens and road surfaces detailed on both sides of the street. Aerial colour and laser heights help locate planting, gaps in property boundaries and missing sections of footpath. The viewer estimates the shape of individual plants, access points and kerb drains.
 
+Where photographs can be matched to a surveyed wall, [façade measurements](scripts/auckland/gallery/apertures/README.md) place window bays and entrances. The model checks the outline and falls back to the general window layout if the building has changed.
+
 House façades, gardens, interiors, signage and vehicles are reconstructions. Survey coverage and building types vary. Each street uses the same camera-centred detail levels, terrain sampling, reconstructed vegetation, contact shadows, indirect lighting and reflections. Named views store only a position and orientation, plus height and lens for aerial views. Individual landmarks have measured shapes where data is available. The map is a visual simulation. Use current official sources for routes, access, property boundaries and service information.
 
 Three.js manages the scene, materials and visibility. Our WebGPU backend renders the scene with precompiled WGSL, including shadows, reflections, exposure, photo capture and final display. It reuses Three’s existing scene traversal and material hooks through a JavaScript command adapter. The browser never opens a WebGL context. On a device without a working WebGPU adapter, the viewer explains the requirement before starting the walk.

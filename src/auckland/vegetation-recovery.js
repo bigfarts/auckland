@@ -2,6 +2,7 @@
 // mask covered them. Keep one shared placement for street and skyline.
 import {crowns} from './architecture-crowns.js'
 import {hash} from './world.js'
+import {absentSummits} from './vegetation-summits.js'
 
 // Where a measured centre covers a footway, put the stem on the verge
 // and retain the offset into the crown. Horizontal values in NZTM metres.
@@ -54,23 +55,26 @@ export function recoverStems(b,pad,trees){
 // trees already. Compare against its original two-centimetre grid.
 export function missingCanopies(i,j,count,view){
   const entries=pages.get(page(i,j))
-  if(!entries)return
-  return entries.filter(t=>{
+  const secondary=absentSummits(i,j,count,view)
+  if(!entries)return secondary
+  const recovered=entries.filter(t=>{
     const x=Math.round((t.x-1200*i+24)*50),z=Math.round((t.z-1200*j+24)*50)
     for(let k=0,o=16;k<count;k++,o+=14)
       if(Math.abs(view.getUint16(o,true)-x)<=1&&Math.abs(view.getUint16(o+2,true)-z)<=1)return false
     return true
   })
+  if(secondary?.length)recovered.push(...secondary)
+  return recovered
 }
 
 export function appendCanopies(trees,count,entries){
   let k=count*4
-  for(const {x,z,y,h,rx,rz,dx,dz,light,key} of entries){
+  for(const {x,z,y,h,rx,rz,dx,dz,light,key,kind=1} of entries){
     const seed=Math.floor(x*9.371)*37+Math.floor(z*7.373)*11
     const angle=(key*.00421%(Math.PI*2))*128/Math.PI
     trees.stem.set([x,y,z,Math.round(h*4)*.25],k)
     trees.spread.set([Math.round(rx*10),Math.round(rz*10),128+Math.round(dx*12),128+Math.round(dz*12)],k)
-    trees.kind.set([1,light,Math.round(angle),seed],k)
+    trees.kind.set([kind,light,Math.round(angle),seed],k)
     k+=4
   }
 }

@@ -27,6 +27,7 @@ import {commercialUse} from './architecture-retail-use.js'
 import {hallSites} from './architecture-hall-data.js'
 import {edges,corners} from './roofs.js'
 import {overhangWalk} from './architecture-overhang.js'
+import {registeredFront} from './architecture-survey-plan.js'
 
 // A planimetric retail outline may include the roof over a public pavement.
 // Offset the frontage under that roof, preserving the eave line. A second
@@ -75,12 +76,16 @@ function offset(a,c,u,v){
   }
   return [x-a.nx*u*.5-c.nx*v*.5,z-a.nz*u*.5-c.nz*v*.5]
 }
-function plan(m,world){
+function plan(m,world,front){
   const p=corners(m.r[1],m.s),walls=edges(p)
   if(walls.length<3||walls.length!==p.length)return empty
   const measured=inset[m.id]||hallSites[m.id]?.inset
   const survey=inset[m.id]?null:surveyedAwnings[m.id]
-  const inward=walls.map((e,i)=>measured?measured[i]||0:roadRoom(world,e)||0)
+  // A registered projection replaces the road-width estimate only along
+  // its measured face. Keep ordinary office returns on the survey line.
+  const inward=walls.map((e,i)=>measured?measured[i]||0:
+    front?.inset&&i===front.edge?front.inset:
+    front?.inset&&m.r[6]!==4?0:roadRoom(world,e)||0)
   if(survey)for(const [i,depth]of survey){
     if(!walls[i])continue
     inward[i]=Math.max(inward[i],depth*.1)
@@ -126,8 +131,10 @@ function plan(m,world){
 
 export function retailWalk(m,world){
   if(officePlate(m.id))return empty
-  if(m.r[6]!==4&&m.id!==3968089&&!inset[m.id]&&!surveyedAwnings[m.id]&&!hallSites[m.id]?.inset&&!commercialUse(m.r))return empty
-  if(!plans.has(m))plans.set(m,plan(m,world))
+  if(plans.has(m))return plans.get(m)
+  const front=registeredFront(m.r)
+  if(m.r[6]!==4&&!front?.inset&&m.id!==3968089&&!inset[m.id]&&!surveyedAwnings[m.id]&&!hallSites[m.id]?.inset&&!commercialUse(m.r))return empty
+  plans.set(m,plan(m,world,front))
   return plans.get(m)
 }
 export function insideArcade(m,x,z,r,world){

@@ -1,0 +1,315 @@
+[
+  {
+    "fid": 3973416,
+    "stamp": 3183089009,
+    "sheet": "1_-1",
+    "originalCandidate": 3973416,
+    "sha1": "3ef555ba7d3af7b433a26025d66bd6bb039651fa",
+    "photo": 180220785,
+    "title": "Cathedral House, Auckland PA01.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Cathedral_House,_Auckland_PA01.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/7/76/Cathedral_House%2C_Auckland_PA01.jpg",
+    "revision": "2025-12-18T11:43:16Z",
+    "author": "Paora",
+    "licence": "cc0",
+    "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "shotDate": "2025-12-08",
+    "shotDateSource": "commons",
+    "camera": [
+      -36.846703,
+      174.763458
+    ],
+    "heading": 169.182846,
+    "headingRef": "M",
+    "focal35": 16.0,
+    "reportedCameraXZ": [
+      1227.02,
+      -1081.92
+    ],
+    "laserTiles": [
+      "tama3603.laz"
+    ]
+  },
+  {
+    "fid": 3972890,
+    "stamp": 334347808,
+    "sheet": "1_-1",
+    "originalCandidate": 3972890,
+    "sha1": "0a578962dcab8132dcce9a983734ff8e75d18264",
+    "photo": 179105091,
+    "title": "General Buildings, Auckland PA01.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:General_Buildings,_Auckland_PA01.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/7/71/General_Buildings%2C_Auckland_PA01.jpg",
+    "revision": "2025-11-29T02:22:03Z",
+    "author": "Paora",
+    "licence": "cc0",
+    "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "shotDate": "2025-11-29",
+    "shotDateSource": "commons",
+    "camera": [
+      -36.846672,
+      174.767456
+    ],
+    "heading": 168.188843,
+    "headingRef": "M",
+    "focal35": 14.0,
+    "reportedCameraXZ": [
+      1583.57,
+      -1078.77
+    ],
+    "laserTiles": [
+      "BA32_1000_3604.laz"
+    ]
+  },
+  {
+    "fid": 3919984,
+    "stamp": 1523839654,
+    "sheet": "1_-1",
+    "originalCandidate": 3919984,
+    "sha1": "69d7d5d0597ccce06935750ed34ddf358d786eed",
+    "photo": 5401510,
+    "title": "O'Rorke Hall from right of main entrance.JPG",
+    "source": "https://commons.wikimedia.org/wiki/File:O%27Rorke_Hall_from_right_of_main_entrance.JPG",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/a/a1/O%27Rorke_Hall_from_right_of_main_entrance.JPG",
+    "revision": "2008-12-08T03:50:43Z",
+    "author": "Richard001",
+    "licence": "pd",
+    "licenceUrl": "https://commons.wikimedia.org/wiki/Commons:Public_domain",
+    "shotDate": "2008-11-22",
+    "shotDateSource": "commons",
+    "camera": [
+      -36.854703,
+      174.766479
+    ],
+    "heading": null,
+    "headingRef": null,
+    "focal35": null,
+    "reportedCameraXZ": [
+      1479.98,
+      -189.38
+    ],
+    "laserTiles": [
+      "BA32_1000_3704.laz",
+      "tama3703.laz"
+    ]
+  },
+  {
+    "fid": 3973418,
+    "stamp": 327218516,
+    "sheet": "1_-1",
+    "originalCandidate": 3973418,
+    "sha1": "78d5371505f2f4571b39ad2ff794af94cb65b741",
+    "photo": 180368054,
+    "title": "Auckland District Court PA01.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Auckland_District_Court_PA01.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/b/bd/Auckland_District_Court_PA01.jpg",
+    "revision": "2025-12-20T11:10:22Z",
+    "author": "Paora",
+    "licence": "cc0",
+    "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "shotDate": "2025-12-20",
+    "shotDateSource": "commons",
+    "camera": [
+      -36.847297,
+      174.764131
+    ],
+    "heading": 220.062271,
+    "headingRef": "M",
+    "focal35": 22.0,
+    "reportedCameraXZ": [
+      1285.81,
+      -1014.91
+    ],
+    "laserTiles": [
+      "tama3603.laz"
+    ]
+  },
+  {
+    "fid": 3980179,
+    "stamp": 2080454410,
+    "sheet": "7_4",
+    "originalCandidate": 3980179,
+    "sha1": "b3668d7a435feb112c1655626f51a412cf5be8a7",
+    "photo": 147095559,
+    "title": "NZ AK St Matthias Church (1).jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:NZ_AK_St_Matthias_Church_(1).jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/9/95/NZ_AK_St_Matthias_Church_%281%29.jpg",
+    "revision": "2024-04-05T02:38:46Z",
+    "author": "Itineris55",
+    "licence": "cc0",
+    "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "shotDate": "2024-03-21",
+    "shotDateSource": "commons",
+    "camera": [
+      -36.905443,
+      174.857815
+    ],
+    "heading": null,
+    "headingRef": null,
+    "focal35": 13.0,
+    "reportedCameraXZ": [
+      9513.7,
+      5594.63
+    ],
+    "laserTiles": [
+      "CL2_BA32_2024_1000_4520.laz"
+    ]
+  },
+  {
+    "fid": 3922735,
+    "stamp": 3663513327,
+    "sheet": "0_0",
+    "originalCandidate": 3922735,
+    "sha1": "1beb4b70a3a7b24ccf69aaefb799b8793919c621",
+    "photo": 147574278,
+    "title": "NZ AK Studio One (2).jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:NZ_AK_Studio_One_(2).jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/7/70/NZ_AK_Studio_One_%282%29.jpg",
+    "revision": "2024-04-21T01:33:20Z",
+    "author": "Itineris55",
+    "licence": "cc0",
+    "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "shotDate": "2024-02-11",
+    "shotDateSource": "commons",
+    "camera": [
+      -36.859137,
+      174.751482
+    ],
+    "heading": null,
+    "headingRef": null,
+    "focal35": 26.0,
+    "reportedCameraXZ": [
+      133.87,
+      277.93
+    ],
+    "laserTiles": [
+      "CL2_BA32_2024_1000_3801.laz"
+    ]
+  },
+  {
+    "fid": 3922242,
+    "stamp": 3614159328,
+    "sheet": "0_-1",
+    "originalCandidate": 3922242,
+    "sha1": "cb02bb2f1bbd7d94486420859a6f482b50199782",
+    "photo": 5646865,
+    "title": "Hopetoun Alpha In Auckland CBD.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Hopetoun_Alpha_In_Auckland_CBD.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/7/7d/Hopetoun_Alpha_In_Auckland_CBD.jpg",
+    "revision": "2009-01-05T10:59:45Z",
+    "author": "Ingolfson",
+    "licence": "pd",
+    "licenceUrl": "https://commons.wikimedia.org/wiki/Commons:Public_domain",
+    "shotDate": "2008",
+    "shotDateSource": "commons",
+    "camera": [
+      -36.856678,
+      174.757783
+    ],
+    "heading": null,
+    "headingRef": null,
+    "focal35": null,
+    "reportedCameraXZ": [
+      700.63,
+      15.43
+    ],
+    "laserTiles": [
+      "3702.laz"
+    ]
+  },
+  {
+    "fid": 3973298,
+    "stamp": 4155978481,
+    "sheet": "1_-1",
+    "originalCandidate": 3973298,
+    "sha1": "ccd7f2caa420bf7b9ce1dffda8c95d42aa76d834",
+    "photo": 179103785,
+    "title": "Giffords Building, Auckland PA03.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Giffords_Building,_Auckland_PA03.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/9/9e/Giffords_Building%2C_Auckland_PA03.jpg",
+    "revision": "2025-11-29T01:37:06Z",
+    "author": "Paora",
+    "licence": "cc0",
+    "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "shotDate": "2025-11-29",
+    "shotDateSource": "commons",
+    "camera": [
+      -36.847156,
+      174.766678
+    ],
+    "heading": 177.715286,
+    "headingRef": "M",
+    "focal35": 14.0,
+    "reportedCameraXZ": [
+      1513.21,
+      -1026.35
+    ],
+    "laserTiles": [
+      "BA32_1000_3604.laz"
+    ]
+  },
+  {
+    "fid": 3805134,
+    "stamp": 688446672,
+    "sheet": "3_-3",
+    "originalCandidate": 3805138,
+    "sha1": "a0d397d9bbb6a01e1e4dd23f6393a17d8069bd0b",
+    "photo": 5598339,
+    "title": "Devonport Primary School Lower Entry.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Devonport_Primary_School_Lower_Entry.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/9/98/Devonport_Primary_School_Lower_Entry.jpg",
+    "revision": "2008-12-30T02:17:38Z",
+    "author": "Ingolfson",
+    "licence": "pd",
+    "licenceUrl": "https://commons.wikimedia.org/wiki/Commons:Public_domain",
+    "shotDate": "2008-12-29",
+    "shotDateSource": "commons",
+    "camera": [
+      -36.828567,
+      174.799014
+    ],
+    "heading": null,
+    "headingRef": null,
+    "focal35": null,
+    "reportedCameraXZ": [
+      4435.32,
+      -3034.9
+    ],
+    "laserTiles": [
+      "CL2_BA32_2024_1000_3310.laz"
+    ],
+    "reassigned": true
+  },
+  {
+    "fid": -908231650,
+    "stamp": 3109965999,
+    "sheet": "-2_0",
+    "originalCandidate": 3964780,
+    "sha1": "6782d09367fb29f0a953212dc76f14cbae16f7db",
+    "photo": 147851006,
+    "title": "Grey Lynn School 2024.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Grey_Lynn_School_2024.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/2/20/Grey_Lynn_School_2024.jpg",
+    "revision": "2024-04-29T06:08:01Z",
+    "author": "Paora",
+    "licence": "cc0",
+    "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "shotDate": "2024-04-29",
+    "shotDateSource": "commons",
+    "camera": [
+      -36.862567,
+      174.735808
+    ],
+    "heading": 184.310913,
+    "headingRef": "M",
+    "focal35": 26.0,
+    "reportedCameraXZ": [
+      -1270.41,
+      632.95
+    ],
+    "laserTiles": [
+      "CL2_BA31_2024_1000_3848.laz"
+    ],
+    "reassigned": true
+  }
+]
