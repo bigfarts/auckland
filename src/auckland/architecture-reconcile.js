@@ -1,6 +1,7 @@
 // Source rings are in local decimetres. Reconcile them before constructing
 // the spatial index so collision, vegetation, frontage and street geometry
 // all share one owner and the same entrances.
+import {applyOverhead} from './architecture-overhead.js'
 import {accessPlans} from './architecture-access-data.js'
 import {retiredPlans} from './architecture-overlap-data.js'
 import {outlinePages} from './architecture-reconcile-data.js'
@@ -43,6 +44,7 @@ function rebase(r,p){
 // A newer survey, an already-repaired plan or a different courtyard wins.
 export function applyReconciliation(i,j,rows,partial=false){
   applyInfill(i,j,rows,rebase)
+  applyOverhead(i,j,rows,partial)
   const key=i+'_'+j,page=outlinePages[key],retired=retiredPlans[key]
   const access=accessPlans[key]
   if(!page&&!retired&&!access)return

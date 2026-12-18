@@ -78,11 +78,21 @@ function place(data,k,t,form,quality){
   }
 
   let light=clamp(.58+t.light*.027,.63,.963)*(t.grove?.96:1)
-  let red=.793+tint,green=1,blue=1.013-.618*tint
+  // The high returns in the orthophotos trend cooler in darker crowns.
+  // Use the existing two-metre sample as a weak pigment cue. Clip the
+  // extremes (roof spill, deep shade) and keep variation within a row.
+  // Match the same four-bit response in grove-shape.wgsl.js.
+  const garden=gardenForms.has(form)
+  const measured=t.h>=tallTreeHeight&&!garden&&!t.hue&&!t.wet
+  const tone=measured?clamp(t.light-9,-5,4):0
+  const pigment=measured?.029+.66*(tint-.029):tint
+  light*=1+.007*tone
+  let red=(.793+pigment)*(1+.022*tone),green=1
+  let blue=(1.013-.618*pigment)*(1-.013*tone)
   if(canopy.has(form)){red*=1.38;green*=1.066;blue*=1.113}
   if(conifers.has(form)){red*=1.332;green*=.956;blue*=.713}
   if(form==='coast'||form==='rock'){red*=1.08;green*=.906;blue*=1.198}
-  if(gardenForms.has(form)){
+  if(garden){
     red*=1.34;green*=1.12;blue*=1.21
     if(leafyShrub.has(form))light*=1.184
   }

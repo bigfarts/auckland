@@ -4,7 +4,8 @@ import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
 import {frontagePlan} from '../src/auckland/streetscape-access.js'
 import {accessFinish} from '../src/auckland/access-surface.js'
-import records from '../src/auckland/architecture-court-data.js'
+import provisional from '../src/auckland/architecture-court-data.js'
+import measured from '../src/auckland/architecture-court-observations.js'
 
 // Capture the actual canvas clip polygon in the slab's local metres.
 function mask(pad){
@@ -21,10 +22,23 @@ const samples=[
   [-184261124041,24723.000,3561.250],
   [-182262818424,22104.800,4344.550],
   [-182262769205,22069.000,4125.050],
-  [-179293463214,18966.050,21733.650]
+  [-179293463214,18966.050,21733.650],
+  [3659236,-12025.750,-3501.300],
+  [3687917,-9396.650,-5569.000],
+  [4045378,13651.450,7304.750],
+  [4055861,14721.700,9281.200],
+  [4069244,14906.950,4044.200],
+  [4100525,14763.300,13706.650],
+  [4113238,22482.050,4179.450],
+  [4243497,-2434.300,42354.200],
+  [4250476,6198.250,36466.850],
+  [4250720,6280.250,36659.150],
+  [5211007,6131.300,36765.600]
 ]
+assert.equal(samples.length,[...provisional.values(),...measured.values()].filter(a=>a[11]).length)
 let saved=0,metres=0
 for(const [id,x,z] of samples){
+  const records=id>0?measured:provisional
   area(x,z,164)
   const m=[...world.houses(x,z,42,true)].find(a=>a.id===id)
   assert(m&&records.get(id)[11]>0)

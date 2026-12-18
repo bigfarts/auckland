@@ -9,7 +9,10 @@ import {trunkInPath} from '../src/auckland/vegetation-measured.js'
 import {nearSegment} from '../src/auckland/world.js'
 import {finishFor} from '../src/auckland/access-surface.js'
 import {structureStamp} from '../src/auckland/architecture-plan-stamp.js'
-import records from '../src/auckland/architecture-court-data.js'
+import provisional from '../src/auckland/architecture-court-data.js'
+import measured from '../src/auckland/architecture-court-observations.js'
+import garageSides from '../src/auckland/architecture-garage-data.js'
+import {hasEntry} from '../src/auckland/architecture-entrances.js'
 
 // Absolute kerb targets in the original parcel frame. They must still
 // match when the rendered door moves to a different wing of the house.
@@ -45,7 +48,35 @@ const crossings=[
   [-157245031578,-7757.02,-6109.76],
   [-154251453421,-11026.52,-3467.96],
   [-152259323264,-13521.26,1387.82],
-  [-147239301059,-19572.69,-10422.03]
+  [-147239301059,-19572.69,-10422.03],
+  [2635305,-14207.73,-10547.47],
+  [3659236,-12047.73,-3491.29],
+  [3676594,-3801.26,6777.65],
+  [3687917,-9386.07,-5590.18],
+  [3721917,-8532.31,298.50],
+  [3833524,-5830.09,-9528.86],
+  [3875185,-4894.99,-10652.57],
+  [3876266,-5247.25,-11557.98],
+  [4045378,13666.30,7293.50],
+  [4054879,15547.03,9321.73],
+  [4055861,14716.06,9259.73],
+  [4069244,14912.92,4063.64],
+  [4100525,14745.12,13702.92],
+  [4105736,23118.63,3411.72],
+  [4112729,22334.05,4064.81],
+  [4113214,22365.71,4169.12],
+  [4113238,22479.72,4205.31],
+  [4114094,21815.23,3660.08],
+  [4122819,4290.97,11174.06],
+  [4179839,18604.51,22002.50],
+  [4243497,-2424.44,42373.42],
+  [4250476,6177.13,36478.09],
+  [4250720,6303.11,36656.28],
+  [4257114,-2786.38,43044.37],
+  [4850482,10989.17,38433.63],
+  [4921020,14583.68,37096.37],
+  [5211007,6113.08,36766.45],
+  [5362810,10650.77,38542.32]
 ]
 
 // Cast orthographic rays between the jambs, in garage coordinates.
@@ -85,15 +116,22 @@ function recess(packet,g,low){
 const {world,area}=district()
 let moved=0,added=0,omitted=0,courts=0,wings=0,recesses=0,triangles=0,previous=0,now=0
 for(const [id,x,z] of crossings){
+  const records=id>0?measured:provisional
   area(x,z,185)
   const m=[...world.houses(x,z,49,true)].find(a=>a.id===id),code=records.get(id)
-  assert(m&&m.r[6]===1&&id< -1e11&&code&&code[0]===structureStamp(m.r))
+  assert(m&&m.r[6]===1&&(id< -1e11||id>0)&&code&&code[0]===structureStamp(m.r))
   const sample=k=>new District(world,x-32,z-32,64,k,1)
   records.delete(id)
   let old
   try{old=frontagePlan(sample(0),{...m})}
   finally{records.set(id,code)}
   assert(old&&!old.f.court)
+  if(id>0){
+    assert(!hasEntry(m)&&!garageSides.has(id))
+    assert(old.lot.guide&&!old.lot.guide.apron&&!old.lot.guide.height)
+    assert(old.road.id===code[1]&&!old.observed&&!old.f.units)
+    if(old.drive)assert(Math.abs((old.drive.bx-x)*old.tx+(old.drive.bz-z)*old.tz)>2.59)
+  }
   for(const level of [0,1]){
     const b=sample(level)
     const q=frontagePlan(b,m)
@@ -152,6 +190,7 @@ for(const [id,x,z] of crossings){
     }
   }
 }
-assert.equal(records.size,crossings.length)
+assert.equal(provisional.size,crossings.filter(q=>q[0]<0).length)
+assert.equal(measured.size,crossings.filter(q=>q[0]>0).length)
 assert(courts>0&&wings>0&&moved>0&&added>0&&omitted>0&&now<previous*.12)
 console.log({moved,added,omitted,courts,wings,recesses,triangles,meanOld:previous/moved,meanNew:now/moved})

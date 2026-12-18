@@ -8,6 +8,7 @@ import {attachedCandidate} from './architecture-attached.js'
 import {landmark} from './architecture-landmarks.js'
 import {terrace} from './architecture-terraces.js'
 import {coverTypes,splitLevel} from './roof-levels.js'
+import {solarCorners,supportPlane} from './architecture-solar-plan.js'
 
 const code=(i,j)=>i*65536+j
 function candidates(sheet){
@@ -57,6 +58,11 @@ function candidates(sheet){
       })
     }
   }
+  for(const q of sheet.solar||[]){
+    const key=code(q.i,q.j)
+    if(!byCell.has(key))byCell.set(key,{faces:[],objects:[]})
+    byCell.get(key).objects.push(q)
+  }
   return byCell
 }
 
@@ -90,6 +96,22 @@ export function roofFixtures(sheet,city){
   }
   const pos=[],owners=[],rgb=[],idx=[]
   for(const {faces,objects} of byCell.values())for(const obj of objects){
+    if(obj.panel){
+      // Use the final packed roof, including any registered replacement.
+      // A high or missing corner can indicate an outdated survey page.
+      const localX=x=>(x-sheet.x-600)*32,localZ=z=>(z-sheet.z-600)*32
+      const surface=(x,z)=>support(indices,p,faces,localX(x),localZ(z))/32
+      const h=supportPlane(obj.panel,surface,.065)
+      if(!h||Math.abs(h.y-obj.due)>.138)continue
+      const m=pos.length/3
+      for(const [x,y,z] of solarCorners(obj.panel,h)){
+        pos.push(Math.round(localX(x)),Math.round(y*32),Math.round(localZ(z)))
+        owners.push(obj.i,obj.j)
+        rgb.push(45,60,76,18)
+      }
+      idx.push(m,m+1,m+2,m,m+2,m+3)
+      continue
+    }
     const {x,z,w,d,c,s,h,paint,house}=obj
     const y=support(indices,p,faces,x,z)
     if(y<obj.bottom||y>obj.top)continue

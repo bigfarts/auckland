@@ -89,6 +89,8 @@ Where a mapped entrance lines up with a surveyed wall, the viewer uses its posit
 
 The viewer uses the same measured wall and ridge heights at street level and in the skyline. It omits an obsolete outline across a lane only when the road, ground heights and aerial imagery agree. Archived outlines remain intact.
 
+Mapped rooftop solar arrays use OpenStreetMap footprints. The viewer omits unsupported portions and estimates panel divisions where module counts are unavailable. It also checks for tree crowns, cables and cranes that can appear as upper floors in a height survey.
+
 Where photographs can be matched to a surveyed wall, [façade measurements](scripts/auckland/gallery/apertures/README.md) place window bays and entrances. The model checks the outline and falls back to the general window layout if the building has changed.
 
 House façades, gardens, interiors, signage and vehicles are reconstructions. Survey coverage and building types vary. Each street uses the same camera-centred detail levels, terrain sampling, reconstructed vegetation, contact shadows, indirect lighting and reflections. Named views store only a position and orientation, plus height and lens for aerial views. Individual landmarks have measured shapes where data is available. The map is a visual simulation. Use current official sources for routes, access, property boundaries and service information.

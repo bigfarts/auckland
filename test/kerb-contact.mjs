@@ -10,11 +10,11 @@ import {createKerbs} from '../src/auckland/streetscape-curbs.js'
 import {accessPaths} from '../src/auckland/streetscape-access.js'
 import {markings} from '../src/auckland/streetscape-markings.js'
 import {apronVertex} from '../src/auckland/quay-profile.js'
-import {stripBase} from '../src/auckland/streetscape-kerb-section.js'
+import {stripBase,stripScale} from '../src/auckland/streetscape-kerb-section.js'
 
 const {world,area}=district()
 const sites=[
-  [-277,2878],[8142,12648],[6504,1932],[-1421,1091],[-2198,-1177],[8991,12801],
+  [-6438,8094],[-277,2878],[8142,12648],[6504,1932],[-1421,1091],[-2198,-1177],[8991,12801],
   [-1128,3272],[-175,2992],[-131,2833],[-188,3039],[-236,3192],[649,-17817],
   [-2302,-7367],[-87,-585],[-204,-79],[-6956,5100],[-10889,-3092],[1260,-951]
 ]
@@ -66,7 +66,9 @@ for(const [x,z] of sites){
   b.face=(id,col,a,c,d,e,uv,...rest)=>{
     face(id,col,a,c,d,e,uv,...rest)
     const ramp=id==='kerb'&&col===0xe2e1d8&&uv[1]<stripBase
-    const gutter=id==='kerb'&&col===0x969488
+    // The top of the water table is the only kind-3 strip extending
+    // above 21 mm along the profile. Ignore its short vertical return.
+    const gutter=id==='kerb'&&uv?.some((v,i)=>i%2&&v>stripBase+3.02101*stripScale)
     const tactile=id==='tactile'
     if(!ramp&&!gutter&&!tactile)return
     function triangle(p,q,r){

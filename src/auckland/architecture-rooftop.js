@@ -1,6 +1,7 @@
 import {within,clamp,hash} from './world.js'
 import {coverTypes} from './roof-levels.js'
 import {roofCowl} from './roof-cowl.js'
+import {rooftopSolar} from './architecture-solar.js'
 import {serviceRoof} from './architecture-plant.js'
 import {podium} from './architecture-podium.js'
 import {terrace,openDeck} from './architecture-terraces.js'
@@ -206,6 +207,7 @@ export function rooftop(b,m,lines,ring,holes,skin,layers,low,p,custom=false){
     if(!skin.style&&!openDeck(park))coping(b,lines,skin.wall,p)
     for(const {h,walls,ring} of layers)if(!openDeck(park,h,ring))coping(b,walls,low+h,p)
   }
+  if(b.level<3&&!layers.length&&skin.style&&!park&&!skin.nursery)rooftopSolar(b,m,skin)
   const occupied=park?new Set():measured(b,m,ring,holes,skin,layers,low,p)
   if(custom||park&&!layers.length)return
   if(!layers.length&&!occupied.has(0)&&!skin.style)serviceRoof(b,lines,ring,skin.wall,p,holes)

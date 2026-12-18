@@ -9,6 +9,7 @@ import {district} from './district.mjs'
 import {pathBounds} from '../src/auckland/world.js'
 import {Outlook} from '../src/auckland/outlook.js'
 import {envelopeMesh} from '../src/auckland/outlook-town.js'
+import {packedArrays} from '../src/auckland/architecture-solar.js'
 import {roofFixtures} from '../src/auckland/outlook-roof-fixtures.js'
 
 const atlas=district()
@@ -19,7 +20,7 @@ const expected=new Map([
   [3918949,23.31],[3919109,29.64],[3919108,28.33],[3919111,28.43],[3919114,23.92]
 ])
 const key=(i,j,x,z)=>[i,j,x,z].join(',')
-const stats={pages:0,objects:0,bytes:0}
+const stats={pages:0,objects:0,arrays:0,bytes:0}
 let reply
 globalThis.self={postMessage(data,transfer){
   if(data.error)throw Error(data.error)
@@ -30,7 +31,7 @@ await import('../src/auckland/outlook-worker.js')
 for(const id of sites){
   const s=atlas.get(id)
   const b=s.b.filter(r=>r[13]?.length)
-  const roofs={x:s.x,z:s.z,b}
+  const roofs={x:s.x,z:s.z,b,solar:packedArrays(s)}
   const source=new Map()
   for(const r of b){
     const {x,z}=pathBounds(r[1],.1,s.x,s.z)
@@ -45,6 +46,18 @@ for(const id of sites){
   const {position:p,owner,colour,index}=fixtures
   let a=0
   for(let n=0;n<index.length;){
+    if(index[n+2]===a+2){
+      // A rigid PV row occupies a single quad beside the surveyed flues.
+      const x=s.x+600+(p[a*3]+p[a*3+6])/64
+      const z=s.z+600+(p[a*3+2]+p[a*3+8])/64
+      assert(roofs.solar.some(({i,j,panel})=>owner[a*2]===i&&owner[a*2+1]===j&&
+        Math.hypot(x-panel.x,z-panel.z)<.024))
+      assert.deepEqual([...index.subarray(n,n+6)],[a,a+1,a+2,a,a+2,a+3])
+      n+=6
+      a+=4
+      stats.arrays++
+      continue
+    }
     const round=index[n+2]===a+7
     const size=round?18:12,count=round?84:30,opposite=round?9:6
     const x=Math.round(6000+(p[a*3]+p[a*3+opposite])*10/64)
@@ -94,5 +107,5 @@ for(const id of sites){
   for(const mesh of tile.nodes)mesh.geometry.dispose()
 }
 assert.equal(expected.size,0,'Missing Wellington Street chimneys')
-assert(stats.objects>3000)
+assert(stats.objects>3000&&stats.arrays>0)
 console.log(stats)

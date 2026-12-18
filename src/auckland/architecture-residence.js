@@ -20,6 +20,7 @@ import {veneerUV} from './architecture-veneer.js'
 import {composition} from './architecture-arrangement.js'
 import {joineryPalette,periodWindows} from './architecture-suburbs.js'
 import {barge,rafters} from './architecture-gables.js'
+import {rooftopSolar} from './architecture-solar.js'
 import {deck} from './architecture-balcony.js'
 import {recessedWindow} from './architecture-casements.js'
 import {roomCoordinates} from './architecture-rooms.js'
@@ -550,6 +551,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const voids=tiers?null:(r[11]||[]).map(q=>corners(q,s))
   const roofline=tiers?tierRoof(b,tiers,outline,low,r[8],p.roof,p.skin):
     roof(b,outline,voids,lines,low+wallLevel,low+rise,r[8],p.roof,full,p.skin,r[12],outline,eaveDrop(r))
+  rooftopSolar(b,m,roofline)
   const front=layout?.front
   if(!tiers&&under==null&&classroomWing(b,m,lines,low,roofline))return upperReturn(b,m,p,front,low,wallLevel)
   const steps=full&&layout?stepPlan(b.region,m,layout):null

@@ -1,13 +1,20 @@
-"""Edge-on geometry for provisional house frontages.
+"""Crossing geometry for detached homes on measured and provisional outlines.
 
 Run from the repository root with the 2024 LINZ 1 m Auckland nDSM cache,
 the viewer’s 2024–25 urban RGB pages (60 cm), the matched public parcels
 and the existing detailed terrain. Store only checked geometry. A driveway
-trace supports a garage *estimate*, not a factual door position or count.
+trace supports a garage estimate. Door positions and counts remain inferred.
 
     node scripts/auckland/frontage-courts.mjs TMP
     python scripts/auckland/frontage_courts.py CITY_CACHE TMP
     node scripts/auckland/frontage-court-check.mjs TMP src/auckland/architecture-court-data.js
+
+For independent detached LINZ outlines, use a separate work directory.
+Do not replace provisional records or any OSM or parcel archives.
+
+    node scripts/auckland/frontage-courts.mjs TMP --detached
+    python scripts/auckland/frontage_courts.py CITY_CACHE TMP
+    node scripts/auckland/frontage-court-check.mjs TMP src/auckland/architecture-court-observations.js --detached
     node test/frontage-courts.mjs
 """
 
@@ -372,6 +379,66 @@ def propose(row, u, d, h, c):
         return fits[0]
 
 
+def supported(row, data, record, proof):
+    """Leave uncertain proposals on measured survey rings unchanged.
+
+    A photographed road strip alone is not sufficient. Require first returns
+    near grade through a full vehicle width, the same pale crossing on several
+    transects, and a material difference from the previous estimate.
+    """
+    if proof["type"] == "fence" or proof["shade"]:
+        return False
+    hits, score, station = proof["hits"], proof["support"], proof["station"]
+    u, d, h, c = data
+    prev = row.get("drive")
+    if hits < 3 or score < 1.855:
+        return False
+    if not prev:
+        if hits < 5 or score < 1.953 or record[4] < 375 and not proof["court"]:
+            return False
+    elif proof["prior"] < max(2.61, prev[4] + 0.7):
+        return False
+    edge = next(w for w in row["walls"] if w[0] == record[2])
+    _, v, z, w, dx, dz = edge
+    end = v + record[3] * 0.01 * dx
+    depth = z + record[3] * 0.01 * dz
+    l, r, rim = row["bounds"]
+    if depth - rim < 3.18 or abs(station - end) > 1.396:
+        return False
+    if abs(dx) < 0.981 or min(station - l, r - station) < record[6] * 0.01 + 0.337:
+        return False
+    hard = mineral(c, h)
+    t = station + (end - station) * d[:, None] / depth
+    width = np.clip(record[6] * 0.01 - 0.273, 1.15, 1.72)
+    band = (
+        (np.abs(u - t) < width) & (d[:, None] > max(0.63, rim - 1.61)) & (d[:, None] < depth - 1.42)
+    )
+    if band.sum() < 52 or (h[band] > 0.41).mean() > 0.087:
+        return False
+    ratio = hard[band].mean()
+    if ratio < 0.813:
+        return False
+    # The middle of a driveway can be clear while its edge crosses garden.
+    # Check both flanks along the run, tolerating only brief drops.
+    for sign in (-1, 1):
+        edge = band & (sign * (u - t) > 0.61)
+        if edge.sum() < 13 or hard[edge].mean() < 0.7:
+            return False
+    if prev:
+        x, y, b, a, hw, _ = prev
+        if y <= a + 0.7:
+            return False
+        old = x + (b - x) * (d[:, None] - y) / (a - y)
+        other = (
+            (np.abs(u - old) < min(1.373, hw - 0.177))
+            & (d[:, None] > max(0.63, rim - 1.61))
+            & (d[:, None] < min(y, depth) - 1.42)
+        )
+        if other.sum() < 26 or hard[other].mean() + 0.227 > ratio:
+            return False
+    return True
+
+
 def main():
     import json, sys
 
@@ -385,6 +452,8 @@ def main():
         match = propose(row, *data)
         if match:
             profile, detail = match
+            if row["id"] > 0 and not supported(row, data, profile, detail):
+                continue
             forms.setdefault(key, []).append(
                 {
                     "id": row["id"],

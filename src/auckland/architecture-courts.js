@@ -1,7 +1,10 @@
-// Crossing and front wall must belong to the same provisional house.
+// Crossing and front wall must belong to the same detached house.
 // Retain both wall indices for a narrow garage return. Projecting the
 // main entrance onto such a face moves the steps into the shutter.
 import registers from './architecture-court-data.js'
+import measured from './architecture-court-observations.js'
+import garageSides from './architecture-garage-data.js'
+import {hasEntry} from './architecture-entrances.js'
 import {structureStamp} from './architecture-plan-stamp.js'
 import {entryPositions} from './architecture-threshold.js'
 
@@ -10,8 +13,9 @@ function opening(e,t,w){
 }
 
 export function courtyardEntry(region,m,lines,front,near,door,kind,neighbours){
-  const record=registers.get(m.id)
+  const record=(m.id>0?measured:registers).get(m.id)
   if(!record||!door||m.r[6]!==1)return
+  if(hasEntry(m)||garageSides.has(m.id))return
   const [stamp,road,index,face,walk,other,bay,width,station,half,tone,depth]=record
   if(road!==near?.road.id||lines[index]!==front||stamp!==structureStamp(m.r))return
   const e=lines[face],a=other<0?null:lines[other]

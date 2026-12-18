@@ -27,7 +27,8 @@ struct Grove {
 // The walking spray atlas carries most of the colour variation. Retain
 // some variation at distance without tinting a whole crown yellow or black.
 const pigment = `
-fn crownPigment(k: f32, key: f32, salt: f32, cycle: vec4f) -> vec4f {
+fn crownPigment(k: f32, key: f32, seed: f32, cycle: vec4f, spread: f32) -> vec4f {
+  let salt = 0.5 + (seed - 0.5)*spread;
   let pine = k == 4.0 || k == 5.0;
   let palm = k == 7.0 || k == 8.0;
   let deciduous = k == 1.0 || k == 6.0;
@@ -38,7 +39,8 @@ fn crownPigment(k: f32, key: f32, salt: f32, cycle: vec4f) -> vec4f {
   if (k == 5.0) {
     // Both whorl profiles use the needle pigment of treePacket().
     let jitter = (key - floor(key/19.0)*19.0)*0.017;
-    green = vec3f(0.069, 0.083, 0.021)*vec3f((0.793f - 0.124f) + jitter, 1.0, 1.013 - 0.618*(jitter - 0.124));
+    let tint = 0.029 + (jitter - 0.153)*spread;
+    green = vec3f(0.069, 0.083, 0.021)*vec3f(0.793 + tint, 1.0, 1.013 - 0.618*tint);
   }
   if (k == 10.0) { green = vec3f(0.079, 0.134, 0.052); }
   if (palm) { green *= vec3f(1.123, 1.123, 0.763); }
@@ -107,7 +109,14 @@ const shadowFields = `sunlight: vec3f,
 
 const eyeColour = `
   if (k == 5.0) { grade = clamp(0.58 + 0.027*light, 0.63, 0.963)*(1.0 - 0.04*grove); }
-  result.canopyPigment = crownPigment(k, kind.w, salt, cycle);
+  // The tall tree handoff starts at five packed metres. Keep the
+  // walking pigment response separate from the geometric seed.
+  let hasSample = stem.w >= 5.0 && (k <= 6.0 || k == 9.0) && !wet;
+  let tone = select(0.0, clamp(light - 9.0, -5.0, 4.0), hasSample);
+  let pigment = crownPigment(k, kind.w, salt, cycle, select(1.0, 0.66, hasSample));
+  grade *= 1.0 + 0.007*tone;
+  let shift = vec3f(1.0 + 0.022*tone, 1.0, 1.0 - 0.013*tone);
+  result.canopyPigment = vec4f(pigment.rgb*shift, pigment.a);
 `
 
 export function groveVertex(caster) {

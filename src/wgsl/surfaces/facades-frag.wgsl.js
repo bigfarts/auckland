@@ -23,6 +23,49 @@ ${Shading.distanceFade}
     let reflected = transformNormalByInverseViewMatrix(reflect(-eye, normal), scene.viewMatrix);
     let environment = min(vec3f(3f), textureSampleLevel(reflectedStreetMap, reflectedStreetSampler,
             streetRay(reflected, fragmentIn.vViewPosition, 0.55f), 0.55f).xyz);
+    let footprint = fwidth(fragmentIn.paneUV);
+    if (all(fragmentIn.paneUV < vec2f(-3.5))) {
+        let modules = -fragmentIn.paneUV - vec2f(4.0);
+        outgoingLight = photovoltaic(modules, footprint, totalDiffuse, totalSpecular, environment, angle);
+    } else {
+        outgoingLight = furnishedPane(outgoingLight, normal, eye, environment, angle);
+    }
+    var opacityResult = diffuseColor.w;
+    glassRain(&outgoingLight, &opacityResult, normal, fragmentIn.vViewPosition, 1f);
+    diffuseColor.w = opacityResult;
+    fragmentColor = vec4f(outgoingLight, 1f);
+    fragmentColor = linearToOutputTexel(fragmentColor);
+    return fragmentColor;
+}
+
+// Integrate each narrow periodic line over its projected pixel width.
+// Approach the mean coverage as the grid becomes too fine to resolve.
+fn laminateGrid(uv: vec2f, span: vec2f, fill: vec2f) -> vec2f {
+    let px = max(span, vec2f(0.00001));
+    let gap = vec2f(0.5) - abs(fract(uv) - vec2f(0.5));
+    let visible = clamp(0.5*(px+fill) - gap, vec2f(0.0), min(px, fill)) / px;
+    return mix(visible, fill, smoothstep(vec2f(0.38), vec2f(0.91), px));
+}
+
+fn photovoltaic(uv: vec2f, px: vec2f, diffuse: vec3f, specular: vec3f,
+                 environment: vec3f, angle: f32) -> vec3f {
+    // Model the conductors beneath the antireflective cover. A typical
+    // half-cell layout has six columns split into two banks of ten rows.
+    let frame = laminateGrid(uv, px, vec2f(0.018, 0.011));
+    let grid = vec2f(6.0, 20.0);
+    let cells = laminateGrid(uv*grid, px*grid, vec2f(0.013, 0.018));
+    let pitch = vec2f(30.0, 2.0);
+    let bus = laminateGrid(uv*pitch, px*pitch, vec2f(0.019, 0.009));
+    let conductors = max(cells.x, cells.y)*0.19 + bus.x*0.095 + bus.y*0.30;
+    let resolve = 1.0 - smoothstep(0.038, 0.26, max(px.x, px.y));
+    let join = min(0.92, max(frame.x, frame.y)*0.8 + conductors*resolve);
+    let silicon = diffuse * vec3f(1.42, 1.05, 0.78);
+    let silver = vec3f(8.35, 8.58, 8.75) * dot(diffuse, vec3f(0.21, 0.72, 0.07));
+    let coat = 0.064 + 0.46*pow(angle, 4.4);
+    return mix(silicon, silver, join) + 0.47*specular + coat*environment;
+}
+
+fn furnishedPane(outgoingLight: vec3f, normal: vec3f, eye: vec3f, environment: vec3f, angle: f32) -> vec3f {
     let worldN = viewToWorldRotation() * normal;
     let worldEye = viewToWorldRotation() * eye;
     let U = normalize(cross(vec3f(0.0001f, 1f, 0f), worldN));
@@ -64,13 +107,7 @@ ${Shading.distanceFade}
         + 0.025f);
     let interior = mix(room, cloth * curtainLight, vec3(fabric)) * inset;
     let fresnel = 0.121f + 0.44f * pow(angle, 3.7f);
-    outgoingLight = outgoingLight * 0.32f + interior + environment * fresnel;
-    var opacityResult = diffuseColor.w;
-    glassRain(&outgoingLight, &opacityResult, normal, fragmentIn.vViewPosition, 1f);
-    diffuseColor.w = opacityResult;
-    fragmentColor = vec4f(outgoingLight, 1f);
-    fragmentColor = linearToOutputTexel(fragmentColor);
-    return fragmentColor;
+    return outgoingLight * 0.32f + interior + environment * fresnel;
 }
 `
 

@@ -179,7 +179,7 @@ export function frontage(b,m,lines=undefined){
   }
   const no=a&&(a.street===road?.name||!road)&&Math.hypot(a.x-m.x,a.z-m.z)<Math.hypot(m.c-m.a,m.d-m.b)*.5+11
   const neighbours=shed?null:adjoiningShells(region,m,m.r[2]*.1)
-  const court=m.id< -1e11&&courtyardEntry(region,m,lines,front,near,door,kind,neighbours)
+  const court=m.r[6]===1&&(m.id>0||m.id< -1e11)&&courtyardEntry(region,m,lines,front,near,door,kind,neighbours)
   const fitted=court||entryPositions(region,m,lines,front,door,garage,kind,neighbours)
   const result={...fitted,...treatment,neighbours,near,kerb,period:kind,
     number:no?a.number:'',street:road?.name||a?.street||'',suburb:a?.suburb||''}

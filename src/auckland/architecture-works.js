@@ -183,8 +183,11 @@ function cladding(b,e,low,top,p,sel,foot){
     for(let i=low+.89;i<top-.42;i+=2.16)b.box(x,i,.11,.162,.049,.126,smoke)
   }
 }
-function vents(b,m,skin,p){
-  if(b.level===2||skin.folded||skin.style===4||skin.peak-skin.wall>6.215)return
+// Also used when testing clearances against mapped equipment on sheds.
+// Keep the same locations whether or not a photovoltaic survey is loaded.
+export function workshopVents(m,skin,seed,place){
+  if(m.r[10]?.length||m.r[13]?.some((v,i)=>i>0&&i%5===0&&v>0))return
+  if(skin.folded||skin.style===4||skin.peak-skin.wall>6.215)return
   const {s,c,xmin,xmax,zmin,zmax}=skin.basis
   const length=xmax-xmin,depth=zmax-zmin
   if(length<13.581||depth<9.711)return
@@ -193,12 +196,16 @@ function vents(b,m,skin,p){
   const inside=(x,z)=>within(m.r[1],x-m.s.x,z-m.s.z,.1)&&
     !m.r[11]?.some(path=>within(path,x-m.s.x,z-m.s.z,.1))
   for(let k=0;k<count;k++){
-    const t=xmin+span*(k+.5),v=zmin+depth*(p.seed%2?.553:.461)
+    const t=xmin+span*(k+.5),v=zmin+depth*(seed%2?.553:.461)
     const x=t*c-v*s,z=t*s+v*c
-    if(!inside(x,z))continue
-    const y=skin(x,z)
-    b.at(x,y,z,Math.atan2(-s,c),()=>{
-      if(p.seed%3===1){
+    if(inside(x,z))place(x,z,Math.atan2(-s,c),seed%3===1)
+  }
+}
+function vents(b,m,skin,p){
+  if(b.level===2)return
+  workshopVents(m,skin,p.seed,(x,z,yaw,cabinet)=>{
+    b.at(x,skin(x,z),z,yaw,()=>{
+      if(cabinet){
         b.box(0,.139,0,1.416,.514,1.711,shade(p.metal,.834))
         b.box(0,.462,0,1.014,.414,1.084,zinc,'batten')
         b.box(0,.721,0,1.205,.138,1.169,p.metal)
@@ -208,7 +215,7 @@ function vents(b,m,skin,p){
         b.pipe([0,.741,0],[0,.906,0],.323,zinc,'paint',.081,8)
       }
     })
-  }
+  })
 }
 function signList(b,m){
   const names=customers(b,m).filter(q=>q.name&&q.name.length<=52).map(q=>q.name)
@@ -404,6 +411,6 @@ export function workshop(b,m,lines,base,skin,p){
     })
     fascia(b,e,y,skin,finish.cladding,finish.metal,true,!skin.style,'batten',.281)
   }
-  if(!m.r[10]?.length&&!m.r[13]?.some((v,i)=>i>0&&i%5===0&&v>0))vents(b,m,skin,finish)
+  vents(b,m,skin,finish)
   return true
 }

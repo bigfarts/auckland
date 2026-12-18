@@ -497,8 +497,11 @@ function cast(b,a,c,sign,height,pad,step,block,slot){
   if(mesh&&mesh.i.length>first)(mesh.ramps??=[]).push(first,mesh.i.length)
   slab(a.rear,c.rear,a.back,c.back,0xb7b3a2,.889,.473,true,block,.404,.464)
   if(slot)return
-  slab(a.under,c.under,a.outer,c.outer,0xa6a298,.741,1.073,true,3,0,.021)
-  slab(a.outer,c.outer,a.inner,c.inner,0x969488,1.31,.612,false,3,.021,.224)
+  // The channel is the same poured concrete as the lip. Silt, seams
+  // and damp deposits already follow the gutter section in the material.
+  // Shade only towards the upstand, leaving the outer apron exposed.
+  slab(a.under,c.under,a.outer,c.outer,0xb7b5ad,.727,1.012,true,3,0,.021)
+  slab(a.outer,c.outer,a.inner,c.inner,0xdfdfd9,1.125,.783,false,3,.021,.224)
 }
 
 export function createKerbs(b,kerbs,mask,res,items,paths,cuts,height,inlets){

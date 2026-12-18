@@ -6,12 +6,13 @@ import {envelopeMesh,townMaterial} from './outlook-town.js'
 import {crowns,groveMaterials} from './outlook-canopy.js'
 import {groveData} from './outlook-vegetation-data.js'
 import {OutlookWorker} from './workers.js'
+import {packedArrays} from './architecture-solar.js'
 
 const gap=(x,z,i,j)=>Math.hypot(Math.max(0,Math.abs(x-i*1200-600)-600),Math.max(0,Math.abs(z-j*1200-600)-600))
 
 // Only send roofs from sheets already fetched for the street survey.
 function measuredRoofs(sheet){
-  if(sheet)return {x:sheet.x,z:sheet.z,b:sheet.b.filter(r=>r[13]?.length)}
+  if(sheet)return {x:sheet.x,z:sheet.z,b:sheet.b.filter(r=>r[13]?.length),solar:packedArrays(sheet)}
 }
 
 export class Outlook{
@@ -137,7 +138,7 @@ export class Outlook{
     const roofs=measuredRoofs(sheet)
     tile.fitted=true
     const id='fixtures/'+key
-    if(!roofs.b.length||this.pending.has(id))return
+    if(!roofs.b.length&&!roofs.solar?.length||this.pending.has(id))return
     const g=tile.town.geometry
     const {position,coating,owner}=g.attributes
     const shell={position:position.array,colour:coating.array,owner:owner.array,index:g.index.array}
