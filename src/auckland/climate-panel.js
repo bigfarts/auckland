@@ -134,7 +134,7 @@ export function climatePanel(view,onOpen,save){
   }
   $('calibrated').onclick=()=>set({weather:'original'})
   $('climateClose').onclick=()=>panel.close()
-  $('guideClimate').onclick=button.onclick=toggle
+  button.onclick=toggle
   sync(true)
   return {toggle,sync,get open(){return panel.open}}
 }

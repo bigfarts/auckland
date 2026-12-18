@@ -1,13 +1,9 @@
-// Share the HUD controls with the menu. Touch devices can tuck the audio
-// and fullscreen buttons away without losing the underlying actions.
-export function guideMenu(dialog,navigation,audio,fullscreen){
+export function guideMenu(dialog,navigation){
   const byId=id=>document.getElementById(id)
   const tabs=[...dialog.querySelectorAll('[role=tab]')]
   const sync=()=>{
     byId('showMini').checked=!byId('miniFrame').hidden
-    byId('playSound').checked=byId('sound').getAttribute('aria-pressed')==='true'
-    byId('showFull').checked=!!document.fullscreenElement
-    byId('fullRow').hidden=!document.fullscreenEnabled
+    byId('full').setAttribute('aria-pressed',String(!!document.fullscreenElement))
   }
   function select(active,focus=true){
     for(const tab of tabs){
@@ -31,8 +27,6 @@ export function guideMenu(dialog,navigation,audio,fullscreen){
     })
   }
   byId('showMini').onchange=()=>{navigation.toggle();sync()}
-  byId('playSound').onchange=()=>{audio.toggle();sync()}
-  byId('showFull').onchange=()=>{fullscreen();sync()}
   document.addEventListener('fullscreenchange',sync)
   return (shortcuts=false)=>{
     select(shortcuts?tabs[1]:tabs[0],false)

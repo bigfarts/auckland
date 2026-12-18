@@ -58,10 +58,6 @@ small{color:#e7e9e2b8;max-width:340px;line-height:1.6}
 #locality{overflow-wrap:anywhere}
 #heading{display:flex;align-items:center;gap:10px;white-space:pre;font-size:.83em;font-weight:620;letter-spacing:.095em;font-variant-numeric:tabular-nums;color:#eef7f2}
 #heading:before{content:"";height:11px;width:1px;background:#fff9}
-#guideMap{width:100%;justify-content:flex-start;gap:11px;padding:14px 15px;border:1px solid #fff4;border-radius:12px;text-align:left;background:#f8fff21a;font-size:14px}
-#guideMap:hover{background:#effff02d}
-#guideMap kbd{margin-left:auto;position:static;flex:none}
-#nearby{margin:24px 0 12px;color:#ced8ce}
 button,select{outline-offset:4px;cursor:pointer;font:inherit;color:inherit;background:transparent;border:0;padding:0}
 .pill,#notice{display:flex;border:1px solid #ffffff45;align-items:center;border-radius:40px;background:#12191469;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 2px 10px #0001;pointer-events:auto}
 #tools{padding:2px 6px}
@@ -228,7 +224,6 @@ canvas.follow{cursor:none}
 #pace:not(.flying) :is(#down,#up){display:none}
 #pace.flying #walkSpeed{border-inline:1px solid #ffffff3b}
 #pace.flying #walkSpeed svg{display:none}
-#tools #boost[aria-pressed=true]{background:#e5fff530}
 #flightMode{border-block:0}
 #fly{accent-color:#afdb96;width:19px;height:19px;margin-right:4px;cursor:pointer}
 @media(max-width:940px){#pace{right:16px}}

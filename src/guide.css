@@ -23,12 +23,7 @@
 #guideTabs button[aria-selected=true]{color:#102619;background:var(--accent);box-shadow:0 1px 4px #0002}
 #guideTabs button[aria-selected=true]:focus-visible{outline-offset:-4px;outline-color:#183722}
 .guidePane{min-height:clamp(306px,43vh,407px)}
-.menuActions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
-#guide .menuActions button{gap:11px;display:flex;justify-content:flex-start;height:47px;padding:0 14px;font-size:14px;background:#d2eede0b;border:1px solid #deeddf33;border-radius:11px}
-#guide .menuActions button:hover{background:#e8f9e71a;color:white}
-#guide .menuActions svg{color:var(--accent);width:19px;height:19px;flex:none}
-#guide .menuActions kbd,#guideKeys kbd{position:static;display:inline-block;background:#ffffff0b;border:1px solid #edffe74f;width:auto;min-width:22px;line-height:20px;padding:0 4px;border-radius:5px;font-size:12px;color:#f4f8f2;font-weight:500}
-#guide .menuActions kbd{margin-left:auto}
+#guideKeys kbd{position:static;display:inline-block;background:#ffffff0b;border:1px solid #edffe74f;width:auto;min-width:22px;line-height:20px;padding:0 4px;border-radius:5px;font-size:12px;color:#f4f8f2;font-weight:500}
 #guide nav{gap:10px}
 #guide nav button{height:clamp(79px,12vh,112px);border-radius:12px}
 #guide nav button:before{background:linear-gradient(180deg,#0415141c 34%,#050f0df2 100%)}
@@ -43,16 +38,23 @@
 .trainHelp svg{flex:none;color:var(--accent)}
 #guide .trainHelp h2{text-transform:none;letter-spacing:.01em;color:var(--accent);font-size:15px;margin-bottom:5px}
 #guide .trainHelp p{margin:0;color:#eef4ebdf;line-height:1.57;font-size:13px}
-#guideOptions label{border:none;border-bottom:1px solid var(--divider);font-size:14px;min-height:52px;gap:8px;padding:9px 0}
+#guideOptions label,#guideOptions .settingSwitch{border:none;border-bottom:1px solid var(--divider);font-size:14px;min-height:52px;gap:8px;padding:9px 0}
 #guideOptions :is(label,input){cursor:pointer}
 #guideOptions select{background-color:#ffffff13;border:1px solid #ffffff1a;border-radius:8px;min-height:33px;font-size:13px;padding-inline:9px}
-#guideOptions input[type=checkbox]{
+#guideOptions .settingSwitch{width:100%;justify-content:space-between}
+#guideOptions input[type=checkbox],#guideOptions .settingSwitch:after{
   appearance:none;width:39px;height:23px;border:1px solid #ffffff40;background:#d8e9d823;
   border-radius:15px;position:relative;margin:0;flex-shrink:0
 }
-#guideOptions input[type=checkbox]::after{position:absolute;content:"";left:3px;top:3px;border-radius:50%;width:15px;height:15px;background:#fff}
-#guideOptions input:checked{background:var(--accent)}
-#guideOptions input:checked::after{left:19px;background:#173123}
+#guideOptions .settingSwitch:after{content:"";box-sizing:border-box}
+#guideOptions input[type=checkbox],#guideOptions .settingSwitch:after{
+  background:radial-gradient(circle at 10.5px center,#fff 7px,transparent 8px),#d8e9d823
+}
+#guideOptions input[type=checkbox]:checked,#guideOptions .settingSwitch[aria-pressed=true]:after{
+  background:radial-gradient(circle at calc(100% - 10.5px) center,#173123 7px,transparent 8px),var(--accent)
+}
+#pace:not([hidden])~#tools #boost{display:none}
+#guidePlaces{min-height:0}
 #guideOptions #save{font-size:14px;border-color:var(--divider)}
 #guideOptions #save button{min-height:36px;font-weight:500}
 #guide details summary{padding-block:5px}
@@ -63,7 +65,6 @@
 #tools button:focus-visible{outline:2px solid white;outline-offset:-1px}
 @media(max-width:930px){#tools #find{padding:0}}
 @media(max-width:760px),(pointer:coarse){
-  #tools :is(#sound,#full),#guide .menuActions kbd{display:none}
   #tools button,#tools #find{width:42px;height:42px}
   #tools #help{margin-left:0}
   #tools{padding:3px}
@@ -76,9 +77,6 @@
   #guide .guideHead h1{font-size:27px}
   #guideTabs{margin:17px 0 14px}
   #guideTabs button{font-size:13px}
-  .menuActions{gap:7px;margin-bottom:10px}
-  #guide .menuActions button{padding:5px 7px;gap:7px;justify-content:center;font-size:13px;line-height:1.2}
-  #guide .menuActions kbd{display:none}
   #guide nav{gap:7px;grid-template-columns:repeat(2,minmax(0,1fr))}
   #guide nav button{height:clamp(64px,11vh,102px)}
   #guide nav button:last-child{grid-column:1/-1;background-position:center 46%}
@@ -95,7 +93,6 @@
   #tools button,#tools #find{width:38px}
   .guideHead span{display:none}
   #guide{padding-inline:13px}
-  #guide .menuActions svg{display:none}
 }
 @media(max-height:510px) and (min-width:606px){
   #guide{padding-block:16px}

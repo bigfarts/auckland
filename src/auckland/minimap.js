@@ -7,6 +7,11 @@ const directions=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW'
 export function minimap(region,open){
   const canvas=byId('minimap'),panel=byId('miniFrame'),arrow=byId('bearing'),heading=byId('heading')
   const button=byId('openMini')
+  const showMap=enabled=>{
+    panel.hidden=!enabled
+    byId('find').hidden=enabled
+  }
+  showMap(false)
   let chart,previous=null,show=true,station=null,dirty=true
   let baseX=Infinity,baseZ=Infinity,convergence=0
   button.onclick=()=>open(true)
@@ -25,7 +30,7 @@ export function minimap(region,open){
   if(region){
     region.archive.index('guide').then(guide=>{
       chart=cartography(guide)
-      panel.hidden=!show
+      showMap(show)
       refresh()
     }).catch(e=>console.warn('Local map unavailable',e))
     new ResizeObserver(()=>{dirty=true;refresh()}).observe(canvas)
@@ -48,15 +53,15 @@ export function minimap(region,open){
       }
       if(!station||station.current!==current){
         button.setAttribute('aria-label','Open street map near '+current)
-        button.title='Open street map · '+current
+        button.title='Map and search (G) · '+current
       }
       station={x,z,bearing,current}
       refresh()
     },
     toggle(){
       if(!chart)return
-      panel.hidden=show
       show=!show
+      showMap(show)
       dirty=true
       refresh()
     }

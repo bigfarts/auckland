@@ -10,7 +10,6 @@ export function ambience(view){
   birds.loop=true
   birds.volume=.46
   const control=document.querySelector('#sound')
-  const mark=document.querySelector('#volume')
   let context,noise,master,focused=true,started=false,muted=false,foot=1
   let last=-1,next=0
   let road,tyres,canopy,leaves,showers,rail
@@ -20,7 +19,6 @@ export function ambience(view){
     const on=audible()
     control.setAttribute('aria-label',started&&!muted?'Mute sound':'Turn on sound')
     control.setAttribute('aria-pressed',String(started&&!muted))
-    mark.setAttribute('d',started&&!muted?'M16 9q3 3 0 6M19 6q6 6 0 12':'m16 10 5 5m0-5-5 5')
     if(on){
       birds.volume=Math.min(birds.volume,.46*birdActivity(view))
       birds.play().catch(()=>{})

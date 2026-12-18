@@ -78,7 +78,6 @@ export function controls(view,quality,initial){
   }
   const explorer=locator(view,()=>toRegion(p.x,p.z).slice(0,2),visit,()=>toRegion(p.x,p.z,yaw)[2])
   const navigation=minimap(region,explore)
-  $('guideMap').hidden=$('find').hidden=false
   function explore(closeUp=false){
     if(!explorer||exporting||travelling)return
     if(guide.open)guide.close()
@@ -86,7 +85,7 @@ export function controls(view,quality,initial){
     reset()
     explorer(closeUp===true)
   }
-  $('guideMap').onclick=$('find').onclick=explore
+  $('find').onclick=explore
   const waypoint=index=>visit({pose:locations[index]}).catch(error=>{
     console.warn('Viewpoint unavailable',error)
     notify('This viewpoint could not be opened')
@@ -231,7 +230,7 @@ export function controls(view,quality,initial){
   }
   const edge=[2304,3840,6000][quality]
   $('exr').hidden=!view.info.hdr
-  const openGuide=guideMenu(guide,navigation,audio,fullscreen)
+  const openGuide=guideMenu(guide,navigation)
   function help(shortcuts=false){
     if(exporting)return
     const {width,height}=outputSize(camera.aspect,edge)
@@ -423,7 +422,7 @@ export function controls(view,quality,initial){
       if(k==='KeyG'){e.preventDefault();return explore()}
       if(k==='KeyH'||k==='Slash'){e.preventDefault();return help(k==='Slash')}
       if(k==='KeyF')return fullscreen()
-      if(k==='KeyM'){audio.toggle();$('playSound').checked=$('sound').getAttribute('aria-pressed')==='true';return}
+      if(k==='KeyM')return audio.toggle()
       if(k==='KeyP')return capture('exr')
       if(k==='KeyJ')return capture('jpg')
       if(/^Digit\d$/.test(k)&&locations[+k[5]-1])return waypoint(+k[5]-1)
