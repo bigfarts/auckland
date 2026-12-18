@@ -7,6 +7,7 @@ import {home} from './archive.js'
 import {rainGround} from './rain-tags.js'
 import {accessDetail} from './access-material.js'
 import {deckGLSL} from './airport-finish.js'
+import {packSward,swardGLSL} from './vegetation-sward.js'
 import {packDuff} from './vegetation-duff-scan.js'
 
 // A texture array keeps all the measured normal fields in one sampler,
@@ -29,6 +30,7 @@ export function groundNormals(mat){
     pixels.set(g.getImageData(0,0,n,n).data,i*n*n*4)
   }
   packDuff(pixels,g,n,mat)
+  packSward(pixels,g,n,mat)
   const tex=new T.DataArrayTexture(pixels,n,n,order.length)
   tex.minFilter=T.LinearMipmapLinearFilter
   tex.magFilter=T.LinearFilter
@@ -65,7 +67,12 @@ vec2 relief(vec2 uv,float layer){
 ${coastScan}
 ${lawnGLSL}
 uniform float turfCalendar;
-vec3 turfSurface(vec2 p,vec3 tint,float exposed){
+${swardGLSL}
+vec2 vergeEye(){
+  vec3 v=transpose(mat3(viewMatrix))*vViewPosition;
+  return vec2(v.x*${c}+v.z*${s},v.z*${c}-v.x*${s})/max(.93,v.y);
+}
+vec3 turfSurface(vec2 p,vec3 tint,float exposed,bool mown){
   float deep=flecks(p*.133);
   // Cross the mowing directions on two independent, skew grids. An
   // axis swap with both frequencies swapped produces parallel ridges.
@@ -121,10 +128,16 @@ vec3 turfSurface(vec2 p,vec3 tint,float exposed){
   float dry=smoothstep(.663,1.297,.673*thatch+.386*cured+.207*margin+.093*sand-.097*water);
   float green=clamp(.415+.357*water+.331*(1.-season.x)-.286*cured-.113*exposed+.127*deep,0.,1.);
   vec3 pigment=mix(vec3(.166,.281,.064),vec3(.086,.257,.061),green);
+  if(mown){
+    // Keep the high red return of fallen leaves in uncropped banks.
+    // A maintained berm has a larger proportion of living shoots.
+    vec3 fresh=mix(vec3(.857,1.016,1.139),vec3(.612,1.071,1.235),season.x);
+    pigment*=mix(fresh,vec3(.931,1.014,1.103),smoothstep(.467,1.17,cured+.24*dry));
+  }
   vec3 grass=mix(fibre,second,.189+.301*smoothstep(.173,1.064,strip))*pigment;
   grass*=mix(vec3(.566,.638,.771),vec3(1.117,1.132,1.021),smoothstep(.033,1.108,strip));
-  grass*=mix(vec3(1.),vec3(1.492,1.,1.044),cured);
-  grass*=mix(vec3(1.),vec3(1.722,1.213,1.408),dry);
+  grass*=mix(vec3(1.),vec3(1.492,1.,1.044),cured*(mown?.66:1.));
+  grass*=mix(vec3(1.),vec3(1.722,1.213,1.408),dry*(mown?.77:1.));
   // Most of the dry colour is the open thatch between green
   // shoots. Avoid making an entire clump turn lemon yellow.
   float straw=smoothstep(.173,.893,dry+.223*cured);
@@ -159,10 +172,16 @@ vec3 turfSurface(vec2 p,vec3 tint,float exposed){
     vec3 earth=stoneLayer(p*.469,6.)*vec3(.586,.538,.439);
     grass=mix(grass,earth,.687*trampled);
   }
-  grass*=1.-.434*margin*(.414+.849*leaf);
+  grass*=1.-.312*margin*(.414+.849*leaf);
   // Very fine variation falls away as its projected width drops
   // through a pixel. The edge still carries the broader contact tone.
   grass*=1.-.063*blades*margin*(1.+loose);
+  if(mown&&scale<.132){
+    vec2 eye=vergeEye();
+    float close=(1.-smoothstep(.039,.132,scale))*(1.-.813*trampled);
+    vec3 bladesBelow=shortLeaves(p,eye,strip,stand,scale);
+    grass*=mix(vec3(1.),bladesBelow,close);
+  }
   landSlope+=relief(detail,1.)*(.917+loose*.531);
   landRoughness=.986;
   return grass;
@@ -202,6 +221,8 @@ vec3 castConcrete(vec2 p,vec3 pavement,vec3 cracks){
   return cement;
 }
 ${sealGLSL}
+float roadPits=0.;
+float sealAge=0.;
 vec3 weatheredChip(vec2 p,vec2 uv,vec3 colour,vec3 old,float coating,float paint){
   colour*=binderGain(roadbed,uv);
   vec2 chips=p*.534;
@@ -213,11 +234,19 @@ vec3 weatheredChip(vec2 p,vec2 uv,vec3 colour,vec3 old,float coating,float paint
   float fleck=wornBinder(grit);
   float rut=1.-smoothstep(.723,.984,coating);
   colour*=.761+.131*fade+.201*macro;
-  colour*=.829+.233*fleck;
-  colour+=vec3(.064,.057,.048)*smoothstep(.174,.312,grit.g);
+  // The coarse seal has pale fractured faces surrounded by dark tar.
+  // Use the same embedded stones to interrupt the road paint. The
+  // aggregate scan carries its own mip-filtered grain into the distance.
+  float fine=1.-smoothstep(.018,.124,length(fwidth(p)));
+  float face=smoothstep(.056,.151,grit.r);
+  roadPits=1.-smoothstep(.024,.079,grit.r);
+  sealAge=clamp(.39*macro+.53*fade+.18*rut,0.,1.);
+  float stone=(face-.21)*.396+(fleck-.13)*.318-(roadPits-.461)*.184;
+  colour*=.927+fine*stone;
+  colour+=vec3(.043,.042,.04)*smoothstep(.126,.242,grit.r);
   colour*=1.-.455*split*smoothstep(.379,.871,patchTone);
   colour*=clamp(1.661*coating-.661,.556,1.);
-  landRoughness=.938-.084*fade-.087*rut;
+  landRoughness=.924-.076*fade-.123*rut;
   #ifdef RELIEF_STEPS
     vec3 surface=texture2D(reliefMap,uv).rgb;
     landRoughness=clamp(landRoughness+1.876*(surface.b-.931),.682,.985);
@@ -239,7 +268,7 @@ vec2 binderUV(vec2 xz){
 }
 ${accessDetail}
 `
-export const terrainGrain=grain.slice(0,grain.indexOf('vec3 turfSurface'))
+export const terrainGrain=grain.slice(0,grain.indexOf('uniform float turfCalendar'))
 export function groundFinish(shader,mat,library=grain){
   shader.uniforms.normalLayers={value:groundNormals(mat)}
   if(library===grain)shader.uniforms.turfCalendar=mat.weather?.canopyDay||{value:46}

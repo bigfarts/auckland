@@ -1,6 +1,6 @@
 import * as T from '../../vendor/three/three.module.js'
 
-// The worker sends the actual four-sided cable for both shadow maps.
+// The worker sends the same four-sided cable to the eye and shadow passes.
 // For the eye, lay its two visible edges across the view ray and
 // integrate the circular silhouette over the screen pixel. Distant
 // conductors remain thin in the gaps between closer insulators.

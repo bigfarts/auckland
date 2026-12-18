@@ -1,3 +1,4 @@
+import {conductorShadow} from './conductor-shadow.js'
 import {conductorMaterial} from './conductor-material.js'
 import * as T from '../../vendor/three/three.module.js'
 import {weather} from './quay-finish.js'
@@ -109,6 +110,7 @@ export function meshFrom(part,mat,district){
   const sheet=m.onSheet&&district&&mat.ortho?.at(district.x+.5,district.z+.5)
   const mesh=new T.Mesh(g,sheet?m.onSheet(sheet,g):m)
   mesh.name='Auckland '+part.id
+  if(part.id==='conductor')conductorShadow(mesh)
   mesh.receiveShadow=true
   mesh.castShadow=!['autumnLeaf','stripe','kerb','tactile','glass','screenGlass','winterGlass','balustrade','diode','archRecess','court','twine','stationGlass','airportPane','stationMark'].includes(part.id)
   return mesh

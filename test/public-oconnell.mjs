@@ -79,8 +79,10 @@ for(const [u,v,id,y] of [[60.5,-9.3,'archDeck',17.849],[58.3,9.13,'archDeck',24.
 }
 const furniture=new District(world,1500,-1080,120,0,1)
 sharedFurniture(furniture)
-const groups=[street,furniture].map(b=>({solids:b.obstacles}))
-stream.groups=new Set(groups)
+stream.groups=new Map([
+  ['street',{solids:street.obstacles}],
+  ['furniture',{solids:furniture.obstacles}]
+])
 stream.apply()
 for(const [a,b,c,d] of route)for(const way of [-1,1]){
   const n=Math.ceil(Math.hypot(b-a,d-c)/.088)

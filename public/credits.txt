@@ -305,6 +305,9 @@ https://polyhaven.com/a/seaside_rock
 https://polyhaven.com/a/sand_02
 https://polyhaven.com/a/coast_depth
 
+Grass 005, ambientCG, CC0. Ambient occlusion, displacement and the green albedo channel packed into one texture for the cut grass between 3D tufts.
+https://ambientcg.com/view?id=Grass005
+
 Forest Ground 01 and Forest Ground 03 by Rob Tuytel, Poly Haven, CC0. Recompressed for ground colour and surface relief beneath trees.
 https://polyhaven.com/a/forrest_ground_01
 https://polyhaven.com/a/forrest_ground_03

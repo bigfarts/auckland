@@ -24,6 +24,13 @@ uniform mat4 sunClip;
 uniform vec3 solarAxis;
 #if defined(USE_SHADOWMAP) && defined(SHADOWMAP_TYPE_PCF) && NUM_DIR_LIGHT_SHADOWS > 0
 uniform vec3 solarDisc;
+// The two pairs of weights on each axis become a single bilinear
+// comparison per quadrant. The weights and their slopes meet at cell edges.
+float contactSun(highp sampler2DShadow map,vec2 lo,vec2 hi,vec2 w,float z){
+  float a=mix(texture(map,vec3(lo,z)),texture(map,vec3(hi.x,lo.y,z)),w.x);
+  float b=mix(texture(map,vec3(lo.x,hi.y,z)),texture(map,vec3(hi,z)),w.x);
+  return mix(a,b,w.y);
+}
 // Compare the same depth map at the receiver and 4.1 m towards the sun.
 // Their difference is the coverage of nearby objects. Only distant
 // blockers like an overhanging canopy get the wider penumbra.
@@ -32,39 +39,48 @@ float filteredSun(highp sampler2DShadow map,vec2 size,float strength,float bias,
   vec3 q=proj.xyz/proj.w;
   if(max(abs(q.x-.5),abs(q.y-.5))>.5||q.z>1.)return 1.;
   q.z+=bias;
-  // Integrate the aperture across frames. A small spatial rotation
-  // breaks up banding without a fixed screen-door pattern.
-  float phi=solarDisc.z+(interleavedGradientNoise(gl_FragCoord.xy)-.5)*.13;
-  // The fast five-tap kernel also needs a changing orientation when
-  // the camera is still. Its radius and depth test stay unchanged.
+  // The fast 1.36-texel aperture cancels alternating subpixel
+  // blockers at every phase. A narrower kernel matches the original
+  // 1.08-texel contact aperture for the split-depth path.
   #ifdef CROWN_SCATTER
     const bool fast=true;
   #else
     bool fast=solarDisc.x==0.;
   #endif
+  vec2 cell=q.xy*size-.5;
+  vec2 f=fract(cell),g=1.-f;
+  vec2 left,right,w;
   if(fast){
-    float light=0.;
-    for(int i=0;i<5;i++){
-      vec2 uv=q.xy+vogelDiskSample(i,5,phi)*(radius/size);
-      light+=texture(map,vec3(uv,q.z));
-    }
-    return mix(1.,light*.2,strength);
+    vec2 shoulder=.8*(f*g)*(f*g);
+    left=.25*g*g+shoulder;
+    right=.25*f*f+shoulder;
+    w=.25+.5*f;
   }else{
-    float local=0.;
-    float clear=0.;
+    // Variance per axis of a uniform disc plus bilinear reconstruction:
+    // R²/4 + 1/6. These cubic weights reproduce it at all translations.
+    const float a=1.08*1.08/8.+1./12.;
+    const float b=2.*a-.5;
+    left=g*g*(a+b*f);
+    right=f*f*(a+b*g);
+    w=f+left-right;
+  }
+  vec2 centre=floor(cell)+.5;
+  vec2 lo=(centre-left/(1.-w))/size;
+  vec2 hi=(centre+1.+right/w)/size;
+  float visible=contactSun(map,lo,hi,w,q.z);
+  if(fast){
+    return mix(1.,visible,strength);
+  }else{
+    // Count the same contact samples at both depths. Keep one unit
+    // of total weight when combining with the six outer solar samples.
     float distant=q.z-solarDisc.y;
-    for(int i=0;i<4;i++){
-      vec2 uv=q.xy+vogelDiskSample(i,4,phi)*(1.08/size.x);
-      float ray=texture(map,vec3(uv,q.z));
-      local+=texture(map,vec3(uv,distant))-ray;
-      clear+=ray;
-    }
-    float open=1.-.25*local;
+    float open=1.-(contactSun(map,lo,hi,w,distant)-visible);
+    float phi=solarDisc.z+(interleavedGradientNoise(gl_FragCoord.xy)-.5)*.13;
     if(open>.004){
       // Count distant sky conditional on a clear near path. Counting
       // nearby blockers as sky leaks sun through a continuous surface
       // wherever its sloping shadow crosses the 4.1 m depth split.
-      float sky=.25*clear;
+      float sky=visible;
       float samples=open;
       for(int i=0;i<6;i++){
         vec2 uv=q.xy+vogelDiskSample(i,6,phi)*(solarDisc.x*12.5);

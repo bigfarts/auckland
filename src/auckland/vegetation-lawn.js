@@ -73,14 +73,15 @@ export function lawnMaterial(mat){
         // The sign of the reach identifies these tufts. Use the fixed
         // span so each plant retains its colour as the camera moves.
         float span=instanceColor.b;
-        float bed=.549+.036*season.x+.169*smoothstep(.227,.846,-span);
+        float bed=.647+.021*season.x+.127*smoothstep(.227,.846,-span);
+        if(span<0.)vColor.rgb*=mix(vec3(.781,1.094,1.107),vec3(.971,1.04,1.059),season.y);
         turfCover=span<0.?bed:(span>1.?.752:1.);
       `)
       .replace('#include <begin_vertex>',`
         #include <begin_vertex>
         vec3 stem=(modelMatrix*instanceMatrix[3]).xyz;
         float r=abs(instanceColor.b)*lawnReach;
-        float close=1.-smoothstep(r*.641,r,distance(plantEye,stem));
+        float close=1.-smoothstep(r*(instanceColor.b<0.?.734:.641),r,distance(plantEye,stem));
         float gust=sin(dot(stem.xz,vec2(1.673,.49))+windTime*2.57);
         if(groveWeather<.5)transformed.x+=uv.y*uv.y*gust*.0073*smoothstep(0.,1.35,windTime);
         transformed.y*=close;
@@ -95,13 +96,38 @@ export function lawnMaterial(mat){
         vec3 turf=texture2D(lawnColour,vergeUV.xy,-.216).rgb;
         // Dry, older tips tend towards ochre. Retain a darker and
         // cooler throat where neighbouring blades overlap.
-        float tips=smoothstep(.017,.746,vergeUV.w);
-        float straw=smoothstep(1.076,1.613,vergeUV.w);
+        float u=vergeUV.z,v=vergeUV.w;
+        float fibreWidth=fwidth(u);
+        if(u>1.5){
+          // Split just the short fan into 10–13 fibres. A few leaves
+          // fold together, with different lengths and pointed tips.
+          float fan=floor((u+.5)*.5);
+          float across=u-2.*fan;
+          float x=across*(10.+mod(fan,4.))+.761*v*v;
+          float leaf=floor(x);
+          vec3 trait=fract(vec3(leaf,fan,leaf+fan)*vec3(.1737,.2594,.1357));
+          trait+=dot(trait,trait.yzx+29.83);
+          trait=fract((trait.xxy+trait.yzz)*trait.zyx);
+          // Stagger roots along each fan. The outer blades lean over and
+          // stop short of the centre tips, avoiding a straight cut edge.
+          float rim=smoothstep(.0,.212,min(across,1.-across));
+          v/=(.321+.661*trait.x)*(.428+.572*rim);
+          float width=(.291+.261*trait.y)*(1.-.983*smoothstep(.38,1.,v));
+          float bend=(trait.z-.5)*v*.51;
+          float rib=fract(x)-.5+bend;
+          if(v>1.||abs(rib)>width)discard;
+          u=clamp(.5+rib*.85,0.,1.);
+          fibreWidth*=11.;
+          diffuseColor.rgb*=mix(vec3(.836,.711,.663),vec3(1.245,1.211,.955),trait.z);
+        }
+        float tips=smoothstep(.017,.746,v);
+        float straw=smoothstep(1.076,1.613,v);
         vec3 roots=diffuseColor.rgb*mix(vec3(.869,.909,.938),vec3(1.083,1.047,1.039),tips);
-        float rib=1.-smoothstep(.016,.114,abs(vergeUV.z-.5));
-        float sheen=1.-smoothstep(.046,.58,fwidth(vergeUV.z));
-        float strip=.279*rib-.137*vergeUV.z;
-        diffuseColor.rgb=mix(roots,turf*vec3(.228,.368,.118),.421-.201*straw);
+        float rib=1.-smoothstep(.016,.114,abs(u-.5));
+        float sheen=1.-smoothstep(.046,.58,fibreWidth);
+        float strip=.279*rib-.137*u;
+        diffuseColor.rgb=mix(roots,turf*vec3(.174,.396,.139),.421-.201*straw);
+        diffuseColor.rgb*=mix(vec3(.78,.813,.91),vec3(1.124,1.183,1.146),tips);
         diffuseColor.rgb*=clamp(.977+1.106*turf.g,.951,1.411)*(1.+strip*sheen);
         diffuseColor.rgb*=mix(vec3(1.),vec3(1.28,1.09,.946),straw);
       `)
@@ -133,7 +159,7 @@ function clump(){
   for(let j=0;j<18;j++){
     const a=rnd(0,tau),curved=j<4,old=j===3
     const p=polar(j*2.399,Math.sqrt(rnd())*.081,-.003)
-    const across=polar(a+Math.PI*.5,rnd(.00137,.00294)*(curved?1.08:1))
+    const across=polar(a+Math.PI*.5,rnd(.00153,.00308)*(curved?1.08:1))
     const rise=old?.019:rnd(.043,.068)*(curved?1.138:1)
     const bend=old?.053:rnd(.014,.047)
     const tip=move(p,polar(a,bend,rise))
@@ -158,6 +184,22 @@ function clump(){
       const k=g.vertex(tip,v,c,.5,1,1.071)
       g.i.push(k-2,k-1,k)
     }
+  }
+  // Each tilted basal fan carries a row of the shortest shoots. The
+  // fragment shader separates their tips, while the taller individual
+  // blades bend above the fan and cast the clump's outer silhouette.
+  for(let j=0;j<7;j++){
+    const base=polar(j*2.399+.68,Math.sqrt(rnd())*.074,-.003)
+    const a=rnd(0,tau),edge=polar(a+Math.PI*.5,rnd(.028,.041))
+    const tip=move(base,polar(a,rnd(.014,.034),rnd(.047,.067)))
+    const col=tint(colours[j%6],rnd(.957,1.174))
+    const u=2*(j+1),n=polar(a+Math.PI,.531,.847)
+    const k=g.vertex(move(base,edge,-1),n,col,u,0,.406)
+    g.vertex(move(base,edge),n,col,u+1,0,.548)
+    const v=polar(a,.101,.994)
+    g.vertex(move(tip,edge,-1.115),v,col,u,1,1.222)
+    g.vertex(move(tip,edge,1.067),v,col,u+1,1,1.091)
+    g.quad(k,k+2)
   }
   return tuft=g.geometry()
 }
@@ -197,21 +239,53 @@ function cut(x,z){
 }
 
 // Shrink the footprint of clumps close to concrete. First test the
-// cardinal points more than one full blade radius from the root. Only
+// outer ring more than one full blade radius from the root. Only
 // within that narrow strip sample successive rings of the detailed
 // mask. Reserve part of the last texel for antialiasing and wind.
-function lawnRim(mask,m,width,radius,ppm){
-  const h=4*radius,v=h*width
-  if(!hard(mask,m-h)&&!hard(mask,m+h)&&!hard(mask,m-v)&&!hard(mask,m+v))return 1
+function lawnRim(mask,m,width,radius,ppm,u,v){
+  const h=4*radius,stride=h*width
+  if(!hard(mask,m-h)&&!hard(mask,m+h)&&!hard(mask,m-stride)&&!hard(mask,m+stride)&&
+    !hard(mask,m-h-stride)&&!hard(mask,m+h-stride)&&!hard(mask,m-h+stride)&&!hard(mask,m+h+stride))return 1
   for(let d=1;d<=radius;d++){
-    const a=4*d,b=a*width,l=4*Math.round(d*.7071),p=l*width
+    const a=4*d,b=a*width
     if(hard(mask,m-a)||hard(mask,m+a)||hard(mask,m-b)||hard(mask,m+b)||
-      hard(mask,m-l-p)||hard(mask,m-l+p)||hard(mask,m+l-p)||hard(mask,m+l+p)){
+      hard(mask,m-a-b)||hard(mask,m-a+b)||hard(mask,m+a-b)||hard(mask,m+a+b)){
       if(d===1)return 0
-      return Math.min(1,(d-.988)*.82/(ppm*.268))
+      // A clear square ring gives a lower bound for the distance to a
+      // straight paved edge in any direction. Account for a jittered
+      // root sitting away from the centre of its mask cell.
+      const inset=Math.max(Math.abs(u%1-.5),Math.abs(v%1-.5))
+      return Math.min(1,(d-1-inset)*.847/(ppm*.268))
     }
   }
   return 1
+}
+
+// Fill the narrow rim left between a full-sized tuft and a paved edge.
+// Anchor the extra crowns to surveyed texel centres so they are stable as
+// the fine paint moves. The same slope, rim, wind and planting exclusions
+// apply to them. Only sample a square the first time it is approached.
+function edgeSeeds(mask,width,ppm,pad,i,j,seed,radius){
+  const stride=Math.max(3,Math.round(.174*ppm))*4,step=stride*width
+  // A 120 m ground packet has two extra metres around each side.
+  // Its texel pitch is fractional in both High and Ultra.
+  const u=(i+pad)*ppm,v=(j+pad)*ppm,skip=ppm<20?1:2
+  const x=Math.ceil(u-.5),z=Math.ceil(v-.5)
+  const paved=m=>mask[m]>104||mask[m+1]>178
+  let roots,rnd
+  for(let row=z;row<v+ppm-.5;row++){
+    const start=x+((row+seed)&(skip-1))
+    let m=(row*width+start)*4
+    for(let col=start;col<u+ppm-.5;col+=skip,m+=skip*4){
+      if(mask[m]>4||mask[m+1]!==32||mask[m+2]>38||mask[m+3]<251)continue
+      if(!paved(m-stride)&&!paved(m+stride)&&!paved(m-step)&&!paved(m+step))continue
+      if(!roots){roots=[];rnd=jitterSeed(seed)}
+      const band=rnd(.357,.638),angle=rnd(0,tau)
+      roots.push((col+.5-u)/ppm,(row+.5-v)/ppm,band,(band*radius+.562)**2,
+        Math.cos(angle),Math.sin(angle),rnd(),rnd())
+    }
+  }
+  return roots?new Float32Array(roots):null
 }
 
 // Each square uses a stable, stratified jitter pattern. Sorting by
@@ -315,6 +389,7 @@ class Sward extends T.LOD{
       const m=4*(Math.floor((j+pad)*ppm)*width+Math.floor((i+pad)*ppm))
       if(meadow(mask[m+1],mask[m+2])&&!mask[m]){this.pasture=true;break}
     }
+    this.edges=new Map()
     this.mat=mat
     this.previous=new T.Vector3(Infinity,Infinity,Infinity)
     this.name='Auckland grass'
@@ -421,8 +496,8 @@ class Sward extends T.LOD{
     let count=0,scattered=0,chips=0,ferns=0,threads=0,fineCount=0,blooms=0,weeds=0,daisies=0
     for(let j=ja;j<jb;j++)for(let i=ia;i<ib;i++){
       const distance=Math.max(0,Math.abs(px-i-.5)-.5)**2+Math.max(0,Math.abs(pz-j-.5)-.5)**2
-      const pattern=layouts[hash(x+i,z+j,47327)&63]
-      if(distance>pattern[3])continue
+      const seed=hash(x+i,z+j,47327),base=layouts[seed&63]
+      if(distance>base[3])continue
       const row=Math.floor(j/step),col=Math.floor(i/step),k=row*n+col
       const replaced=this.replaced?.[k-row]||0
       if(replaced===3)continue
@@ -432,12 +507,24 @@ class Sward extends T.LOD{
       const sx0=(east-west)/step,sz0=(south-west)/step
       const sx1=(far-south)/step,sz1=(far-east)/step
       const g00=vergeGrowth(x+i,z+j)
-      let g10,g01,g11,trim
-      for(let idx=0;idx<pattern.length&&distance<=pattern[idx+3];idx+=8){
+      let g10,g01,g11,trim,extra
+      if(distance<(radius*.638+.562)**2&&ppm>=12){
+        const key=j*size+i
+        extra=this.edges.get(key)
+        if(extra===undefined){
+          extra=edgeSeeds(mask,width,ppm,pad,i,j,seed,radius)
+          this.edges.set(key,extra)
+        }
+      }
+      const start=extra?-extra.length:0
+      for(let pos=start;pos<base.length;pos+=8){
+        const pattern=pos<0?extra:base,idx=pos<0?pos-start:pos
+        if(distance>pattern[idx+3]){if(pos<0)continue;break}
         const u=pattern[idx],v=pattern[idx+1],a=i+u,b=j+v
         const d=(a-px)**2+(b-pz)**2
         if(d>pattern[idx+3])continue
-        const m=(Math.floor((b+pad)*ppm)*width+Math.floor((a+pad)*ppm))*4
+        const mx=(a+pad)*ppm,mz=(b+pad)*ppm
+        const m=(Math.floor(mz)*width+Math.floor(mx))*4
         if(mask[m]>4||mask[m+3]<251||this.inWell?.(a,b))continue
         const green=mask[m+1],blue=mask[m+2]
         // The feathered edge of the #000bcf pond mask can share the
@@ -471,7 +558,7 @@ class Sward extends T.LOD{
         // but still cut grass. Keep upright ferns in genuine woodland.
         const canopy=!pasture&&!stony&&!damp&&blue>6
         const lawn=!forest&&!stony&&!pasture&&!damp
-        const rim=lawn?lawnRim(mask,m,width,radiusPx,ppm):1
+        const rim=lawn?lawnRim(mask,m,width,radiusPx,ppm,mx,mz):1
         if(!rim||!lawn&&!stony&&(hard(mask,m-pitch)||hard(mask,m+pitch)||hard(mask,m-line)||hard(mask,m+line)))continue
         const basalt=blue>78
         // Let the gaps among the leaves vary with the light and slope.
@@ -504,7 +591,7 @@ class Sward extends T.LOD{
         const mown=lawn&&!duff
         // The last pass misses a few long leaves beside the kerb.
         // A lateral lean catches light across shortened blade ends.
-        const edgeHeight=rim<1?Math.min(1,rim*1.124)*(.881+.294*shape):1
+        const edgeHeight=rim<1?Math.min(1,rim*(pos<0?2.17:1.537))*(.881+.294*shape):1
         const ageFactor=mown?(.918+.283*trim+.068*growth)*edgeHeight:1
         const lean=mown?(.119*growth-.084*trim)*rim:0
         matrix[t+4]=lean
@@ -530,8 +617,8 @@ class Sward extends T.LOD{
           matrix[t+5]*=1.137+.714*shape+.286*growth
           colours[index*3]*=.637
           colours[index*3+1]*=.779
-        }else if(!forest&&!stony){
-          const band=Math.min(pattern[idx+2],.287+.089*shape)
+        }else if(pos>=0&&!forest&&!stony){
+          const band=Math.min(pattern[idx+2],(mown?.361:.287)+.089*shape)
           if(d+(py-y-.127)**2>(radius*band+.537)**2)continue
           const flower=rim>.72&&age<.521&&Math.abs(sx)+Math.abs(sz)<.583&&roll<.0046+.023*Math.max(0,growth)
           const broad=flower&&shape>.669
@@ -544,7 +631,7 @@ class Sward extends T.LOD{
           dst[k]=c;dst[k+1]=sx*c-sz*s;dst[k+2]=-s
           dst[k+4]=lean*.71
           dst[k+5]=broad?.594+.205*shape:white?.813+.77*shape:flower?.684+.41*shape:
-            (.722+.246*shape+.057*growth)*Math.min(1.224*rim,.491+.509*ageFactor)
+            (.722+.246*shape+.057*growth)*Math.min(1.49*rim,.491+.509*ageFactor)
           dst[k+6]=lean*.56
           dst[k+8]=s;dst[k+9]=sx*s+sz*c;dst[k+10]=c
           dst[k+12]=a;dst[k+13]=y+.129;dst[k+14]=b

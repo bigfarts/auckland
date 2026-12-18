@@ -59,7 +59,8 @@ export class District extends Build{
         n[j]=Math.round(b.n[j]*127)
         c[j]=T.DataUtils.toHalfFloat(b.c[j])
       }
-      this.parts.push({id,chain:b.chain?Float32Array.from(b.chain):null,lining:b.lining?Float32Array.from(b.lining):null,kerbs:b.kerbs?Float32Array.from(b.kerbs):null,p:Float32Array.from(b.p),n,c,u:Float32Array.from(b.u),
+      this.parts.push({id,ramps:b.ramps?Uint32Array.from(b.ramps):null,
+        chain:b.chain?Float32Array.from(b.chain):null,lining:b.lining?Float32Array.from(b.lining):null,kerbs:b.kerbs?Float32Array.from(b.kerbs):null,p:Float32Array.from(b.p),n,c,u:Float32Array.from(b.u),
         i:count>65535*3?Uint32Array.from(b.i):Uint16Array.from(b.i)})
     }
     this.batches.clear()

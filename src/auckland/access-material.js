@@ -46,11 +46,22 @@ export const publicPathFinish=`
     float poured=smoothstep(.08,1.51,tone);
     float cut=smoothstep(14.3,35.,tone);
     float change=clamp((9.8-tone)*.023,-.217,.181)*poured;
-    vec3 paste=path*vec3(.914,.932,.934);
+    vec3 paste=path*vec3(.813,.877,.963);
     vec3 stone=stoneLayer(xz*.761,7.);
-    paste*=.782+.229*aged+.312*stone.r;
-    paste*=mix(vec3(1.),vec3(.682,.731,.553),stain*.762);
-    paste*=1.+change-.478*cut;
+    // Older pours lose the pale cement paste. Their darker, rounded
+    // aggregate is strongest at the margin and in the roughest slabs.
+    float washed=smoothstep(.392,1.039,.472*soil+.368*aged+.021*tone);
+    float reliefWeight=1.-smoothstep(.016,.093,length(fwidth(xz)));
+    vec3 aggregate=stoneLayer(xz*.83,5.);
+    float mineral=smoothstep(.115,.324,aggregate.g);
+    float broken=smoothstep(.068,.152,stone.r);
+    float speckle=clamp(.611+1.61*mineral+.932*broken,.517,2.117);
+    paste*=.742+.256*aged+.709*stone.r;
+    paste*=mix(vec3(1.),vec3(.661,.712,.564),stain*.718);
+    paste*=mix(1.,.568+.377*speckle,washed*reliefWeight);
+    paste*=1.+change-.189*washed-.384*cut;
+    paste*=1.-.162*cut*(1.-mineral);
+    landSlope+=relief(xz*.83,4.)*(.128+.312*washed)*reliefWeight;
     // The chamfer and broom finish disturb reflected light even when
     // the concrete is wet. Recover a metric gradient from the mask.
     vec2 sx=dFdx(xz),sy=dFdy(xz);
@@ -62,4 +73,3 @@ export const publicPathFinish=`
     return paste;
   }
 `
-

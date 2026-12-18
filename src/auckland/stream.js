@@ -32,7 +32,7 @@ import {atkinFloor,atkinBlocked} from './architecture-atkin-plan.js'
 import {officeFloor,officeBlocked} from './architecture-link-office-plan.js'
 import {StationDisplays} from './station-displays.js'
 import {porchHeight} from './architecture-steps.js'
-import {GardenSteps} from './streetscape-stair-index.js'
+import {GardenSteps,rampTiles,rampFloor} from './streetscape-stair-index.js'
 import {nearAlbert,across,along,stairFloor,wallBlocked} from './streetscape-albert-levels.js'
 import {sealDistance} from './road-footprint.js'
 import {inPuhiCourt,puhiRise} from './maungawhau-court-plan.js'
@@ -402,7 +402,7 @@ export class Stream{
     if(data.solids?.length||prev?.solids?.length||data.gardenSteps||prev?.gardenSteps)this.reindex=true
     const ground=data.base||data.ridge?item:null
     this.groups.set(item.key,{group,ground,level:item.level,solids:data.solids,cars:data.cars,
-      canopyLights:data.canopyLights,gardenSteps:data.gardenSteps})
+      canopyLights:data.canopyLights,gardenSteps:data.gardenSteps,ramps:data.base&&rampTiles(data)})
     this.view.scene.add(group)
     this.worldChanged=true
   }
@@ -609,12 +609,19 @@ export class Stream{
       if(rise!=null)return bed+rise-home.alt
     }
     if(!deck&&inPuhiCourt(u,v))return bed+puhiRise(u,v,sealDistance(this.world,u,v,1.2))-home.alt
+    if(!deck&&p){
+      const ramp=rampFloor(this.groups,u,v,bed)
+      if(ramp!=null)return Math.max(ramp,bed+tableLift(this.world,u,v),reefFloor(u,v),
+        porchHeight(this.world,u,v)??-Infinity,this.gardenSteps.at(u,v))-home.alt
+    }
     // Terminal truck guides and the one-way service aisle crossing
     // Māngere Town Centre's north walkway share the upper apron.
     // Only drop at the edge of an actual road carriageway.
-    const aisle=p?.road.k===9&&(privateAisle(p.road.id)||p.road.id===522446274)&&
-      sealDistance(this.world,u,v,.48)>0
-    return (deck?deck.height+.052:p&&!aisle&&(p.d<p.road.half||princesParking(u,v,0))?bed+tableLift(this.world,u,v):
+    const drive=p?.road.k===9&&(!p.road.name||p.road.flags&8||privateAisle(p.road.id)||p.road.id===522446274)
+    let lane=p&&p.d<p.road.half
+    if(!deck&&p&&(drive||!lane&&p.road.k>=3&&p.d<p.road.half+2.7))
+      lane=sealDistance(this.world,u,v,.48)<0
+    return (deck?deck.height+.052:p&&(lane||princesParking(u,v,0))?bed+tableLift(this.world,u,v):
       Math.max(bed+.132,reefFloor(u,v),porchHeight(this.world,u,v)??-Infinity,this.gardenSteps.at(u,v)))-home.alt
   }
   blocked(x,z,prior=null){

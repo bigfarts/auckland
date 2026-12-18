@@ -267,7 +267,9 @@ function mould(p,height){
   p.bed=front(.045,-.052)
   p.face=front(.043,y-.0118)
   p.lip=project(-.022,y)
-  p.rear=[hx,p.heel+.144,hz]
+  // A ramp meets the 132 mm footpath with a shallow joint. Keep
+  // 4 mm above grade to cover interpolation at the rear edge.
+  p.rear=[hx,p.heel+.144-.008*p.drop,hz]
   const bx=hx+nx*.018,bz=hz+nz*.018
   p.back=[bx,Math.min(height(bx,bz),p.heel)+.086,bz]
   p.inner=front(.044,.0076)
@@ -280,7 +282,7 @@ function midpoint(p,height){
   if(p.apron)return p.apron
   const {lip,rear}=p
   const x=mix(lip[0],rear[0],.49),z=mix(lip[2],rear[2],.49)
-  const y=p.q?height(x,z)+mix(.146-.124*p.drop,.144,.49):mix(lip[1],rear[1],.49)
+  const y=p.q?height(x,z)+mix(.146-.124*p.drop,.144-.008*p.drop,.49):mix(lip[1],rear[1],.49)
   p.apron=[x,y,z]
   return p.apron
 }
@@ -385,11 +387,27 @@ export function streetPanel(b,height,step,outline,col,lift){
 
 // A mapped edge may cross a retaining plane obliquely. Its channel and
 // heel then sit on separate levels. Stop the concrete at that break.
-function sameShelf(p){
-  return Math.max(Math.abs(p.channel-p.ground),Math.abs(p.heel-p.ground))<.36
+function sameShelf(p,height){
+  const gutter=Math.abs(p.channel-p.ground)
+  if(gutter>=.36)return false
+  const change=Math.abs(p.heel-p.ground)
+  if(change<.36)return true
+  // A broad cut on a steep bank can drop 40 cm without crossing a
+  // ledge. Test short intervals across the actual apron before removing
+  // the strip over an opening already reserved in the surface mask.
+  if(p.q<.5||gutter>.146||change>.568)return false
+  const x=p.x-p.nx*.044,z=p.z-p.nz*.044
+  const dx=(p.hx-x)/6,dz=(p.hz-z)/6,limit=Math.hypot(dx,dz)*.644
+  let last=p.ground
+  for(let i=1;i<=6;i++){
+    const h=i===6?p.heel:height(x+dx*i,z+dz*i)
+    if(Math.abs(h-last)>limit)return false
+    last=h
+  }
+  return true
 }
 function cast(b,a,c,sign,height,pad,step,block){
-  if(!sameShelf(a)||!sameShelf(c))return
+  if(!sameShelf(a,height)||!sameShelf(c,height))return
   if(Math.abs(a.ground-c.ground)>.31+Math.hypot(c.x-a.x,c.z-a.z)*.73)return
   if(!a.bed)mould(a,height)
   if(!c.bed)mould(c,height)
@@ -420,6 +438,10 @@ function cast(b,a,c,sign,height,pad,step,block){
   }
   slab(a.bed,c.bed,a.face,c.face,0xbab9aa,.362,1.012,true,block,0,.186)
   slab(a.face,c.face,a.lip,c.lip,0xe4e2d7,.935,1.027,true,block,.186,.21)
+  // Keep only walking triangles of actual cutdowns. A raised crossing
+  // stays with its table. Tactile tops supersede their concrete support.
+  const mesh=(a.drop||c.drop)&&b.batch?.(pad?'tactile':'kerb')
+  const first=mesh&&mesh.i.length
   // A uniform ramp can use a single span. Keep the extra section at
   // changes of grade and underneath the warning strip where walkers
   // cross the changing slope between the gutter and the footpath.
@@ -430,6 +452,7 @@ function cast(b,a,c,sign,height,pad,step,block){
     slab(a.lip,c.lip,u,v,0xe2e1d8,1.014,.966)
     slab(u,v,a.rear,c.rear,0xe2e1d8,.966,.899)
   }else slab(a.lip,c.lip,a.rear,c.rear,0xe2e1d8,1.014,.899,false,block,.21,.404)
+  if(mesh&&mesh.i.length>first)(mesh.ramps??=[]).push(first,mesh.i.length)
   slab(a.rear,c.rear,a.back,c.back,0x988e7a,.799,.427,true,block,.404,.464)
   slab(a.under,c.under,a.outer,c.outer,0x726d62,.57,.754,true,3,0,.021)
   slab(a.outer,c.outer,a.inner,c.inner,0x969488,1.18,.716,false,3,.021,.224)

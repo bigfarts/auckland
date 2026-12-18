@@ -87,7 +87,7 @@ vec3 groundTexture(vec2 xz,vec3 tint){
     float white=1.-smoothstep(.24,.74,ids.g/max(lanePaint,.002));
     float softness=clamp(length(fwidth(xz))*7.123,0.,1.);
     float stroke=mix(smoothstep(.158,.714,lanePaint),clamp(lanePaint*1.163,0.,1.),softness);
-    float wear=smoothstep(.027,.118,tar.r)*(.57+.36*old);
+    float wear=smoothstep(.027,.118,tar.r)*(.583+.34*old);
     vec3 mark=mix(vec3(.678,.428,.042),vec3(.732,.725,.642),white);
     vec3 chipseal=textureColour*(.81+.225*old);
     chipseal=weatheredChip(xz,uv,chipseal,fracture,ids.r,stroke);
@@ -105,14 +105,29 @@ vec3 groundTexture(vec2 xz,vec3 tint){
       clean*=1.-smoothstep(.023,.067,spread);
       sealTone=mix(sealTone,mix(.568,.924,smoothstep(.088,.196,level)),clean);
     }
-    chipseal*=vec3(1.003,.995,.978)*sealTone;
+    chipseal*=vec3(.749,.831,.927)*sealTone;
     float busZone=smoothstep(.12,.91,ids.g-ids.b-(1.-ids.r));
-    chipseal=mix(chipseal,chipseal*vec3(.3,1.19,.78),busZone);
+    float close=1.-smoothstep(.032,.181,length(fwidth(xz)));
+    if(stroke>.001||busZone>.001){
+      // The paint wears away first over aggregate voids and at the
+      // shoulders of a line. Keep narrow markings legible beyond the
+      // distance at which their individual chips can resolve.
+      float margin=1.-smoothstep(.382,.96,lanePaint);
+      float chips=.657*flecks(xz*7.14)+.343*flecks(xz*34.3);
+      float abrasion=chips+.318*roadPits+.354*sealAge+.222*margin;
+      float bare=smoothstep(1.055,1.331,abrasion)*close;
+      float speckle=(.399-roadPits)*.209*close;
+      wear*=clamp(.906+speckle-.773*bare,.094,1.);
+      mark*=mix(vec3(.979,.97,.978),vec3(.874,.874,.879),sealAge);
+      chipseal*=mix(vec3(1.),vec3(.323,1.27,.776),busZone*(1.-.63*bare));
+      landRoughness=mix(landRoughness,.773+.115*bare,stroke*wear);
+    }
     return mix(chipseal,mark,wear*stroke);
   }
+  if(sharp>.99&&focusPatch.z>0.)cutEdge(ids,xz,fineUV+.5,vergeEye(),length(vViewPosition));
   float label=ids.g;
   constructed=smoothstep(.72,.877,label);
-  vec3 grass=label<.691?turfSurface(xz,tint,exposed):vec3(0.);
+  vec3 grass=label<.691?turfSurface(xz,tint,exposed,label<.141&&ids.r<.026&&ids.b<.151):vec3(0.);
   if(label<.712&&ids.r<.132){
     vec3 coast;
     if(shoreFinish(xz,label,ids.b,tint,grass,coast))return coast;
@@ -197,6 +212,7 @@ function surface(ground,mask,mat,horizon,morph){
         diffuseColor.rgb=groundTexture(atlasUV,ortho);
         // Packed soil is most visible around the root flare. Pavement
         // keeps its original finish while receiving the same occlusion.
+        diffuseColor.rgb*=1.-lipShade;
         float wells=stemShade*stemShade*planeBand*(1.-constructed);
         diffuseColor.rgb*=mix(vec3(1.),vec3(.945,.731,.614),wells);
       `)

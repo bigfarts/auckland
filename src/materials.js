@@ -211,6 +211,7 @@ export async function materials(scene,quality,progress,relief=true){
     ...['cliff_side','seaside_rock','sand_02','coast_sand_01','coast_depth'].map(async name=>{
       mat[name]=await image('detail/'+name+'.jpg',true)
     }),
+    image('detail/short_grass.jpg',true).then(t=>{mat.shortGrass=t.image}),
     ...(quality?['01','03'].map(async key=>{
       mat['forest'+key]=(await image('detail/forest_ground_'+key+'.webp',true)).image
     }):[]),

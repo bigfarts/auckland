@@ -26,6 +26,7 @@ import {campbellLocal} from '../src/auckland/architecture-campbell-plan.js'
 import {pondPacket} from '../src/auckland/vegetation-pond-bank.js'
 import {habit} from '../src/auckland/vegetation-garden-calendar.js'
 
+import {packSward} from '../src/auckland/vegetation-sward.js'
 import {packDuff} from '../src/auckland/vegetation-duff-scan.js'
 import {fallen,raspFern,threadFern,thatch,clover,plantain,daisy} from '../src/auckland/vegetation-duff.js'
 
@@ -57,13 +58,23 @@ for(let k=0;k<pixels.length;k++){
   const expected=i%4!==3?original[k]:layer===3?a1[i-2]:layer===6?a1[i-3]:layer===10?a3[i-2]:original[k]
   assert.equal(pixels[k],expected,'terrain atlas byte '+k)
 }
-console.log('3 alpha channels, all 16 RGB layers intact')
+const packed=pixels.slice(),swardSheets={shortGrass:a3}
+packSward(pixels,g,5,swardSheets)
+assert.deepEqual(swardSheets,{})
+for(let k=0;k<pixels.length;k++){
+  const layer=Math.floor(k/bytes),i=k%bytes
+  const expected=i%4!==3?packed[k]:layer===1?a3[i-2]:layer===2?a3[i-3]:layer===4?a3[i-1]:packed[k]
+  assert.equal(pixels[k],expected,'grass channel '+k)
+}
+console.log('6 alpha channels, all 16 RGB layers intact')
 
 const chunk={x:1380,z:4260,size:60}
 const height=(x,z)=>45+.083*x-.127*z
-function sward(q,mode='urban',step=1,edge=null){
-  const ppm=edge?q===2?32:24:8
-  const {size}=chunk,pad=3,n=size/step+1,width=(size+2*pad)*ppm
+function sward(q,mode='urban',step=1,edge=null,groundGrid=false){
+  // At the actual 120 m terrain pitch the distance between samples
+  // is fractional. Use half a packet, with half its margin, here.
+  const ppm=groundGrid?(q===2?2048:1536)/124:edge?q===2?32:24:8
+  const {size}=chunk,pad=groundGrid?1:3,n=size/step+1,width=(size+2*pad)*ppm
   const heights=Float32Array.from({length:n*n},(_,i)=>height((i%n)*step,Math.floor(i/n)*step))
   const mask=new Uint8Array(width*width*4)
   for(let i=0;i<width*width;i++){
@@ -171,10 +182,10 @@ console.log(samples+' terrain roots and '+visible+' visible samples, '+Math.roun
 // actual blade tips and the maximum lateral shift used by grassWind.
 // A falloff that suppresses the whole strip would also fail here.
 let checks=0,edges=0,white=0
-for(const q of [1,2])for(const angle of [0,.391,Math.PI/4,1.137]){
+for(const grid of [true,false])for(const q of [1,2])for(const angle of [0,.391,Math.PI/4,1.137]){
   const nx=Math.cos(angle),nz=Math.sin(angle)
   const path=(x,z)=>Math.abs((x-30)*nx+(z-30)*nz+.154)-1
-  const {s,view}=sward(q,'edging',1,path)
+  const {s,view}=sward(q,'edging',1,path,grid)
   view(30,30,false)
   let blades=0,close=0,total=0
   for(const m of s.children){
@@ -198,7 +209,7 @@ for(const q of [1,2])for(const angle of [0,.391,Math.PI/4,1.137]){
       }
     }
   }
-  assert(close>blades*.004,'excessive bare edge')
+  assert(close>blades*.012,'excessive bare edge')
   assert(total<(q===1?810000:1680000),'excessive sward cost')
   edges+=close
 }

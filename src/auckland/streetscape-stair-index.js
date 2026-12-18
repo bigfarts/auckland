@@ -38,3 +38,64 @@ export class GardenSteps{
     return h
   }
 }
+
+// Each nearby ground group owns its fitted ramp faces. Reference
+// the geometry already uploaded by the worker and index the short
+// index ranges in 4 m cells. Releasing a group frees its ramps too.
+export function rampTiles({parts,x,z}){
+  let cells
+  for(const {p,i,ramps} of parts){
+    if(!ramps)continue
+    cells??=new Map()
+    for(let k=0;k<ramps.length;k+=2){
+      const start=ramps[k],end=ramps[k+1]
+      let left=Infinity,right=-Infinity,low=Infinity,high=-Infinity
+      for(let j=start;j<end;j++){
+        const a=i[j]*3,u=p[a],v=p[a+2]
+        left=Math.min(left,u);right=Math.max(right,u)
+        low=Math.min(low,v);high=Math.max(high,v)
+      }
+      const row={p,i,start,end}
+      for(let u=Math.floor(left/4);u<=Math.floor(right/4);u++){
+        for(let v=Math.floor(low/4);v<=Math.floor(high/4);v++){
+          const key=u*64+v
+          if(!cells.has(key))cells.set(key,[])
+          cells.get(key).push(row)
+        }
+      }
+    }
+  }
+  return cells&&{cells,x,z}
+}
+
+// An apron is owned at its lip, so its uphill end can be in the
+// neighbouring 120 m group. Never extend a cut over the rest of a
+// footpath or use a triangle on a different level of an interchange.
+export function rampFloor(groups,x,z,bed){
+  if(!groups?.size)return
+  const right=Math.floor((x+3)/120),high=Math.floor((z+3)/120)
+  let h=-Infinity
+  for(let i=Math.floor((x-3)/120);i<=right;i++){
+    for(let j=Math.floor((z-3)/120);j<=high;j++){
+      const tile=groups.get('ground'+i+'_'+j)?.ramps
+      if(!tile)continue
+      const u=x-tile.x,v=z-tile.z
+      const rows=tile.cells.get(Math.floor(u/4)*64+Math.floor(v/4))
+      if(!rows)continue
+      for(const {p,i:idx,start,end} of rows){
+        for(let k=start;k<end;k+=3){
+          const a=idx[k]*3,b=idx[k+1]*3,c=idx[k+2]*3
+          const bx=p[b]-p[a],bz=p[b+2]-p[a+2],cx=p[c]-p[a],cz=p[c+2]-p[a+2]
+          const det=bz*cx-bx*cz
+          if(det<1e-8)continue
+          const dx=u-p[a],dz=v-p[a+2]
+          const s=dz*cx-dx*cz,t=bz*dx-bx*dz
+          if(s< -1e-8||t< -1e-8||s+t>det+1e-8)continue
+          const y=p[a+1]+((p[b+1]-p[a+1])*s+(p[c+1]-p[a+1])*t)/det
+          if(y>bed-.037&&y<bed+.201)h=Math.max(h,y)
+        }
+      }
+    }
+  }
+  if(h> -Infinity)return h
+}
