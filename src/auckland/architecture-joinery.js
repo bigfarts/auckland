@@ -3,6 +3,10 @@ import {recess,footing} from './architecture-recess.js'
 import {sash,veranda} from '../villa.js'
 import {clamp} from './world.js'
 import {landing} from './architecture-steps.js'
+import {sharedPavement} from './streetscape-lorne.js'
+import {vehicleAccess} from './streetscape-verge.js'
+import {sealDistance} from './road-footprint.js'
+import {privateAisle} from './freight-parking.js'
 import {bead,lining} from './architecture-panelling.js'
 import {bayWindow} from './architecture-bays.js'
 import {streetDoor,streetSash} from './architecture-victorian.js'
@@ -271,6 +275,28 @@ export function garageOpening(garage,base,head){
   return {l:x-w*.5-.014,r:x+w*.5+.014,a:base-.012,c:base+h+.017,h}
 }
 
+// A garage may open almost directly onto a lane. Stop the concrete
+// inside the public kerb, including rounded and skewed road edges. Keep
+// private driveway surfaces up to the door. Projection cannot run farther
+// than the nearest seal, less half the sample interval between posts.
+const street=r=>r.k>=3&&r.k<=9&&!(r.flags&6)
+function apronReach(world,at,e,half){
+  const full=1.093,margin=half+full+.44
+  // Shared squares keep their continuous, independently fitted paving.
+  if(sharedPavement(at.x,at.z)&&sharedPavement(at.x+e[8]*full,at.z+e[10]*full))return 0
+  if(!world.roadAt(at.x,at.z,margin,street))return full
+  const n=Math.ceil(2*half/.207),pad=half/n+.017
+  let reach=full
+  for(let i=0;i<=n&&reach>0;i++){
+    const t=half*(2*i/n-1),x=at.x+e[0]*t,z=at.z+e[2]*t
+    const p=world.roadAt(x,z,full+.427,street)
+    if(!p||p.road.k===9&&(vehicleAccess(p.road)||privateAisle(p.road.id)))continue
+    const distance=Math.min(p.d-p.road.half,sealDistance(world,x,z,full+pad))
+    reach=Math.min(reach,distance-pad)
+  }
+  return Math.max(0,reach)
+}
+
 export function roller(b,p,g,base,head,grade,hole=null){
   const {t:x,w}=g,h=hole?.h??Math.min(2.337,head-base-.147)
   if(h<1.53)return
@@ -303,17 +329,27 @@ export function roller(b,p,g,base,head,grade,hole=null){
   if(!b.level||hole){
     // Apron blends the level door threshold into the driveway crossfall.
     const n=b.level?2:Math.max(3,Math.ceil(w/.816))
-    const rear=offset+.145
+    const rear=offset+.145,y=base+.043
+    // The sill is level, but the other edge follows the drive. Pass
+    // those same offsets to the existing pedestrian surface index.
+    const at=b.worldPoint(x,y,0),e=b.m.elements,half=(w+.121)*.5
+    const toe=apronReach(b.region,at,e,half)
+    if(toe-rear<.003)return
+    const lip=[]
+    if(toe>0)(b.gardenSteps??=[]).push({x:at.x+e[8]*rear,z:at.z+e[10]*rear,
+      tx:e[8],tz:e[10],half,steps:[toe-rear,at.y],lip})
     for(let i=0;i<n;i++){
       const l=x+(w+.121)*(i/n-.5),r=l+(w+.121)/n
-      const a=grade(l,1.093)+.148,c=grade(r,1.093)+.148,y=base+.043
-      b.face('plaster',0x99988f,[l,a,1.093],[r,c,1.093],[r,y,rear],[l,y,rear],null,[.914,.923,.714,.708])
+      const a=grade(l,toe)+.148,c=grade(r,toe)+.148
+      if(!i)lip.push(a-y)
+      lip.push(c-y)
+      b.face('plaster',0x99988f,[l,a,toe],[r,c,toe],[r,y,rear],[l,y,rear],null,[.914,.923,.714,.708])
       if(i===0||i===n-1){
         const u=i===0?l:r,g=i===0?a:c
-        const low=Math.min(g-.247,grade(u,.19)-.209)
+        const low=Math.min(g-.247,grade(u,Math.min(.19,toe))-.209)
         // Paint is single-sided. Wind each cheek out toward its verge.
-        if(i===0)b.face('paint',0x75726a,[u,low,rear],[u,low,1.093],[u,g,1.093],[u,y,rear],null,[.318,.411,.953,.883])
-        else b.face('paint',0x75726a,[u,low,1.093],[u,low,rear],[u,y,rear],[u,g,1.093],null,[.411,.318,.883,.953])
+        if(i===0)b.face('paint',0x75726a,[u,low,rear],[u,low,toe],[u,g,toe],[u,y,rear],null,[.318,.411,.953,.883])
+        else b.face('paint',0x75726a,[u,low,toe],[u,low,rear],[u,y,rear],[u,g,toe],null,[.411,.318,.883,.953])
       }
     }
   }

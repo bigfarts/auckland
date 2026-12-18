@@ -27,8 +27,19 @@ export class GardenSteps{
     if(!cell)return h
     for(const p of cell){
       const u=x-p.x,v=z-p.z
-      if(Math.abs(u*p.tz-v*p.tx)>p.half+.009)continue
+      const side=u*p.tz-v*p.tx
+      if(Math.abs(side)>p.half+.009)continue
       const t=u*p.tx+v*p.tz
+      if(p.lip){
+        // Match the two triangles of each sloping apron panel. The
+        // diagonal runs from the outer left corner to the right sill.
+        if(t<-.00001||t>p.steps[0]+.00001||Math.abs(side)>p.half+.00001)continue
+        const n=p.lip.length-1,at=(side/p.half+1)*.5*n
+        const i=Math.max(0,Math.min(n-1,Math.floor(at))),d=t/p.steps[0]
+        const a=p.lip[i],c=p.lip[i+1]
+        h=Math.max(h,p.steps[1]+a*d+(c-a)*Math.max(0,at-i+d-1))
+        continue
+      }
       if(t<-.013||t>p.steps.at(-2)+.013)continue
       for(let j=0;j<p.steps.length;j+=2)if(t<=p.steps[j]+.013){
         h=Math.max(h,p.steps[j+1])

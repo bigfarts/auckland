@@ -2,6 +2,8 @@ import {clamp} from './world.js'
 import {openingHeight} from './roofs.js'
 import {trunkInPath} from './vegetation-measured.js'
 import {recoverRoof} from './architecture-recovery.js'
+import {schoolBuilding} from './architecture-schools.js'
+import {hasEntry,recordedEntry,recordedRow} from './architecture-entrances.js'
 import {entryConflicts} from './architecture-opening-clearance.js'
 import {serviceRole} from './architecture-service-plan.js'
 
@@ -136,7 +138,7 @@ function lockup(world,m,lines,wall,first){
   return best
 }
 
-export function entryPositions(world,m,lines,front,preferred,existing,period,neighbours){
+export function entryPositions(world,m,lines,front,preferred,existing,period,neighbours,bounds=null){
   if(!preferred&&!existing&&period!=='shed')return {front,door:null,garage:null}
   const wall=recoverRoof(m.r)[3]*.1
   const step=site(world,m,front)
@@ -173,6 +175,39 @@ export function entryPositions(world,m,lines,front,preferred,existing,period,nei
     }
     if(blocked?.(x,landingWidth,y))return null
     return {...door,y,head,reach}
+  }
+  if(hasEntry(m)&&!schoolBuilding(m,world)){
+    // Anchor to the observed wall only where a door, tread and landing
+    // fit. A mapped walk end is weaker than a tagged main entrance, and
+    // never displaces a garage or a neighbouring unit's entrance.
+    let match
+    for(const e of lines){
+      const same=e===front
+      if(!same&&(bounds||e.w<2.14||Math.hypot(e.cx-front.cx,e.cz-front.cz)>17.533))continue
+      // An empty parking court can produce a speculative garage on a
+      // terrace end wall. A regular row of tagged home entrances on
+      // the adjoining wall takes precedence over that inferred bay.
+      if(!same&&garage&&(m.r[6]!==2||!recordedRow(m,e)))continue
+      const left=bounds?bounds[0]:.82-e.w*.5,right=bounds?bounds[1]:e.w*.5-.82
+      const hint=recordedEntry(m,e,same?preferred.t:0,left,right)
+      if(!hint||hint.role===2||match&&(hint.role<match.role||hint.role===match.role&&!same))continue
+      // If several flats share a shell, a separate entrance on the
+      // back wall cannot substitute for the one facing the street.
+      if(!same&&hint.role===3&&!hint.sole&&!recordedRow(m,e))continue
+      if(!same&&hint.role<3){
+        const facing=e.nx*front.nx+e.nz*front.nz
+        if(facing<-.069||hint.role===1&&(!hint.sole||facing<.91))continue
+      }
+      const grade=same?step:site(world,m,e)
+      const door=test(e,hint.t,grade,same?occupied:entryConflicts(neighbours,e))
+      if(!door||door.head-door.y<2.052||door.y-grade(door.t)>.67)continue
+      const {x,z,nx,nz}=door
+      if(!hint.role&&!world.roadAt(x+nx,z+nz,1.1,r=>r.k===12,true))continue
+      if(world.blocked(x+nx*.83,z+nz*.83,.47)||
+          trunkInPath(x+nx*.15,z+nz*.15,x+nx*1.11,z+nz*1.11,.449))continue
+      match={front:e,door,role:hint.role}
+    }
+    if(match)return {front:match.front,door:match.door,garage:match.front===front?garage:null}
   }
   const first=test(front,preferred.t,step,occupied)
   if(first&&first.head-first.y>=2.208)return {front,door:first,garage}

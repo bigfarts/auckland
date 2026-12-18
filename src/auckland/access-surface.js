@@ -223,6 +223,41 @@ function foyer(g,{door,m}){
   g.restore()
 }
 
+// The wide private slab and the narrower crossing follow different
+// axes. Ease each side into that lane instead of leaving the square
+// heel of the slab on a bank. This only trims the old rectangle. Stay
+// inside the collision and planting clearances for both approaches.
+function clipApron(g,lane,ax,az,tx,tz,half,start,stop){
+  const dx=lane.bx-lane.ax,dz=lane.bz-lane.az
+  const along=dx*tx+dz*tz
+  if(along<=stop+.35)return
+  const slope=(dx*tz-dz*tx)/along
+  const offset=(lane.ax-ax)*(tz-slope*tx)-(lane.az-az)*(tx+slope*tz)
+  const overlap=lane.half*Math.hypot(1,slope)-.101
+  g.beginPath()
+  g.moveTo(-half,start)
+  for(const side of [-1,1]){
+    // A narrow shoulder fades earlier. The wide side continues past
+    // the doorway before turning to follow the edge of the driveway.
+    const gap=half-side*(offset+slope*stop)-overlap
+    const lead=Math.max(0,Math.min(1,(gap-.38)/1.74))
+    const end=stop*(.72+.28*lead)
+    const run=Math.min(stop*(.52-.09*lead),4.32)
+    const laneEdge=z=>side*(offset+slope*z)+overlap
+    if(side>0)g.lineTo(Math.min(half,laneEdge(stop)),stop)
+    for(let i=0;i<=16;i++){
+      const t=side<0?i/16:1-i/16,z=end-run*(1-t)
+      const ease=t*t*(3-2*t)
+      const w=half+Math.min(0,laneEdge(z)-half)*ease
+      g.lineTo(side*w,z)
+    }
+    if(side<0)g.lineTo(-Math.min(half,laneEdge(stop)),stop)
+    else g.lineTo(half,start)
+  }
+  g.closePath()
+  g.clip()
+}
+
 export function accessFinish(g,path,close){
   if(path.lobby)foyer(g,path.lobby)
   if(path.maskOnly)return
@@ -238,6 +273,7 @@ export function accessFinish(g,path,close){
   g.fillStyle=colour(0)
   const start=drive?-.172:-.235
   const stop=length+(path.slot?.056:joined?half*.412:.16)
+  if(path.courtLane)clipApron(g,path.courtLane,ax,az,tx,tz,half,start,stop)
   g.fillRect(-half,start,2*half,stop-start)
   if(path.landing){
     const {sign,l,r,a,c}=path.landing

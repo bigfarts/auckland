@@ -16,6 +16,7 @@ import {lotFront} from './streetscape-lot-lines.js'
 import {trunkInPath} from './vegetation-measured.js'
 import {measuredApproach} from './streetscape-measured-approaches.js'
 import {sharedApproach} from './streetscape-shared-approach.js'
+import {courtyardPad} from './architecture-courts.js'
 import {frontage} from './architecture-front.js'
 import {stepPlan} from './architecture-steps.js'
 import {survey} from './streetscape-survey.js'
@@ -27,7 +28,8 @@ import {passages} from './streetscape-passages.js'
 import {schoolBuilding} from './architecture-schools.js'
 import {publicShell} from './architecture-public-data.js'
 import {attachedCandidate,attachedPlan} from './architecture-attached.js'
-import {attachedLinks,lobbyCandidate,lobbyLinks} from './streetscape-attached.js'
+import {hasEntry,recordedRow} from './architecture-entrances.js'
+import {attachedLinks,lobbyCandidate,lobbyLinks,terraceWalks} from './streetscape-attached.js'
 import {fireStationDrives,stationDrive} from './architecture-public-drives.js'
 import {shopAprons,customerAprons,hallAccess,hallAprons,upperApproach} from './streetscape-hardstand.js'
 import {commercialUse} from './architecture-retail-use.js'
@@ -90,12 +92,14 @@ function connector(world,m,edge,opening,drive){
   const depth=(ax-x)*nx+(az-z)*nz
   if(depth<.92||Math.abs(tangent)>14.5)return
   if(depth>26&&(drive||depth>26+pairedReach(road,nx,nz,path)))return
-  const half=drive?clamp(w*.5+.22,1.42,2.48):.548
+  const court=edge.f.court
+  const half=drive?court?.half||clamp(w*.5+.22,1.42,2.48):.548
   const facing=-opening.nx*nx-opening.nz*nz
   if(facing<(drive?.706:.33))return
   const skew=clamp((opening.nx*tx+opening.nz*tz)*depth,-1.1,1.1)
   const d=drive?-.68:edge.shared?-.214:path||.137
-  const t=aim(edge.lot,tangent,depth,tangent+skew,d,rim,half,drive)
+  const to=court&&(drive||!court.half)?court.station:tangent+skew
+  const t=aim(edge.lot,tangent,depth,to,d,rim,half,drive)
   let bx=x+tx*t+nx*d,bz=z+tz*t+nz*d
   // A bend can put the real kerb behind its tangent at the gate.
   // Extend the existing line to the bare kerb without moving the
@@ -634,7 +638,8 @@ function frontageAt(b,m,f,unit,lane=false){
   const edge={m,f,unit,shared,road,x,z,tx,tz,nx,nz,path,rim,lot,depth,paths:[]}
   if(lane)edge.lane=true
   if(f.door)edge.foot=connector(world,m,edge,f.door,false)
-  if(f.garage)edge.drive=connector(world,m,edge,f.garage,true)
+  const bay=f.garage||f.wing?.garage
+  if(bay)edge.drive=connector(world,m,edge,bay,true)
   // Retain a foot link to a storage shed where no driveway can fit.
   if(f.garage&&!edge.drive&&!edge.foot&&m.r[6]===9&&
      (serviceRole(m.id)==='shed'||serviceRole(m.id)==='greenhouse')&&
@@ -651,12 +656,16 @@ function frontageAt(b,m,f,unit,lane=false){
     avoidStem(world,edge,edge.foot)
     avoidStem(world,edge,edge.drive)
     sharedApproach(world,edge)
-    alignApron(world,edge,strip)
+    if(f.court&&edge.drive&&!edge.drive.joined){
+      edge.drive.driveTone=f.court.tone
+      edge.drive.fullPaving=true
+      courtyardPad(edge)
+    }else alignApron(world,edge,strip)
     garageLanding(world,edge.drive,edge.foot)
     if(!unit&&!lane&&!past)measuredApproach(world,edge)
   }
-  if(!unit&&!lane&&!edge.drive&&!edge.observed&&!past)edge.drive=sideDrive(world,edge,strip)
-  if(!past&&!edge.observed&&edge.lot?.guide?.trace)driveSurface(world,edge,strip)
+  if(!f.court&&!unit&&!lane&&!edge.drive&&!edge.observed&&!past)edge.drive=sideDrive(world,edge,strip)
+  if(!f.court&&!past&&!edge.observed&&edge.lot?.guide?.trace)driveSurface(world,edge,strip)
   // Old shed and classroom footprints beside playgrounds must not
   // generate a private garden gate halfway through a playing area.
   if(!edge.observed&&(edge.foot&&crossesCourt(world,edge.foot)||
@@ -733,6 +742,19 @@ function carparkDrives(w,m){
   return paths
 }
 
+const privateWalks=new WeakMap()
+function rowWalks(b,m){
+  if(m.r[6]!==2||!hasEntry(m))return
+  const f=frontage(b,m)
+  if(!f?.units||f.garage||f.units.some(u=>u.steps.turn))return
+  if(privateWalks.has(f))return privateWalks.get(f)
+  if(recordedRow(m,f.front)?.length!==f.units.length)return
+  const lines=survey({cx:m.x,cz:m.z,size:f.front.w,region:b.region},16).lines
+  const paths=terraceWalks(b.region,m,f,lines)
+  privateWalks.set(f,paths)
+  return paths
+}
+
 export function accessPaths(b,padMetres=0){
   const r=.5*b.size+padMetres
   const paths=[]
@@ -745,8 +767,9 @@ export function accessPaths(b,padMetres=0){
       continue
     }
     const lot=frontagePlan(b,m)
-    if(!lot)continue
-    for(const path of lot.allPaths||lot.paths){
+    const links=lot?(lot.allPaths||lot.paths):rowWalks(b,m)
+    if(!links)continue
+    for(const path of links){
       if(nearSegment(b.cx,b.cz,path.ax,path.az,path.bx,path.bz)<(r*1.415+path.half)**2)paths.push(path)
     }
   }

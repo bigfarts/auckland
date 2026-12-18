@@ -4,6 +4,7 @@
 import {corners,edges,fascia,houseWall,housePeak,edgeLevel} from './roofs.js'
 import {tierRecord} from './architecture-tier-plan.js'
 import {tierRoof,closeTier} from './architecture-tier-roof.js'
+import {adjustPackedEaves} from './architecture-eaves.js'
 import {correctSheds,oldOutbuilding} from './architecture-shed-far.js'
 import {serviceOutlook} from './architecture-service-far.js'
 import {recoverRoof} from './architecture-recovery.js'
@@ -392,6 +393,7 @@ function unpack(i,j,b){
     uv[k*2+1]=p[14*n+k]|p[15*n+k]<<8
   }
   correctSheds(position,p,n)
+  adjustPackedEaves(i,j,p,n,position,uv,rows)
   if(rows||extra){
     const kept=correctedBlocks(i,j,n,rows||[],extra,position,owner,colour,uv,index,s,len)
     return {position,owner,colour,uv,index:kept}

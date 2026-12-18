@@ -26,6 +26,7 @@ import {roomCoordinates} from './architecture-rooms.js'
 import {pavilionEdge,sunBaffles} from './architecture-pavilions.js'
 import {eyebrow} from './architecture-cottages.js'
 import {cornice} from './architecture-victorian.js'
+import {surveyedEaves} from './architecture-eaves.js'
 import {recoverRoof} from './architecture-recovery.js'
 import {shelter,soffit} from './architecture-overhang.js'
 import {partyLevel,domesticFittings} from './architecture-household.js'
@@ -254,7 +255,9 @@ function visibleReturn(b,e,p,layout){
 // groups, leaving unglazed service and party-wall sections between groups.
 function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party=null,exposed=false){
   const storey=(high-bottom)/rows,detail=!b.level
-  const door=main?layout.door:null,garage=main?layout.garage||layout.service:null
+  const door=main?layout.door:null,wing=layout?.wing
+  const garage=main?layout.garage||layout.service:
+    wing&&e.x===wing.front.x&&e.z===wing.front.z?wing.garage:null
   const cuts=[],windows=[],decks=[]
   const base=garage?garage.y??grade(garage.t,.083)+.144:0
   const result={cuts,windows,decks,base,garage,door,steps}
@@ -535,7 +538,7 @@ function courtyard(b,ring,p,low,skin){
 }
 
 export function residence(b,m,outline,lines,low,under,roofColour){
-  const s=m.s,r=recoverRoof(m.r)
+  const s=m.s,r=surveyedEaves(s,recoverRoof(m.r))
   const full=b.level<2
   const layout=full?frontage(b,m,lines):null
   const period=layout?.period||housePeriod(b.region,m)

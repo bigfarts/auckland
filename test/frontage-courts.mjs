@@ -1,0 +1,157 @@
+// node test/frontage-courts.mjs
+import assert from 'node:assert/strict'
+import {district} from './district.mjs'
+import {District} from '../src/auckland/batch.js'
+import {frontagePlan,accessPaths} from '../src/auckland/streetscape-access.js'
+import {boundaryRuns} from '../src/auckland/streetscape-fronts.js'
+import {homes} from '../src/auckland/homes.js'
+import {trunkInPath} from '../src/auckland/vegetation-measured.js'
+import {nearSegment} from '../src/auckland/world.js'
+import {finishFor} from '../src/auckland/access-surface.js'
+import {structureStamp} from '../src/auckland/architecture-plan-stamp.js'
+import records from '../src/auckland/architecture-court-data.js'
+
+// Absolute kerb targets in the original parcel frame. They must still
+// match when the rendered door moves to a different wing of the house.
+const crossings=[
+  [-184261125424,24743.07,3547.11],
+  [-184261124041,24743.64,3563.59],
+  [-184260909860,24585.66,3584.71],
+  [-184260900036,24584.38,3558.41],
+  [-182263318480,22446.28,4582.97],
+  [-182262971016,22234.67,4345.91],
+  [-182262909401,22146.27,4319.38],
+  [-182262818424,22130.06,4345.67],
+  [-182262773593,22047.48,4308.79],
+  [-182262769205,22095.83,4128.34],
+  [-182262735584,22055.47,4082.17],
+  [-179293466166,18990.08,21884.34],
+  [-179293463214,18961.68,21716.61],
+  [-177299455766,16578.71,26277.52],
+  [-177280755541,16069.64,15238.68],
+  [-176295238579,15186.62,23700.30],
+  [-176274821518,14920.84,11836.52],
+  [-175318437063,13431.52,37403.47],
+  [-175278971710,13815.43,13212.02],
+  [-173309539589,11840.84,32110.98],
+  [-173309493166,11803.30,31881.80],
+  [-165158932497,1775.79,-58759.85],
+  [-163234854952,-659.65,-12317.36],
+  [-161228372225,-3395.53,-15649.30],
+  [-160210586714,-4477.28,-27568.23],
+  [-158207682220,-6087.15,-29272.54],
+  [-157245651716,-7290.69,-6152.79],
+  [-157245251376,-7603.90,-6109.51],
+  [-157245031578,-7757.02,-6109.76],
+  [-154251453421,-11026.52,-3467.96],
+  [-152259323264,-13521.26,1387.82],
+  [-147239301059,-19572.69,-10422.03]
+]
+
+// Cast orthographic rays between the jambs, in garage coordinates.
+// A bay guessed on one face and then moved to another must have a
+// recessed leaf and no residual cladding or foundation across the cut.
+function recess(packet,g,low){
+  const {x,z,nx,nz}=g
+  const scans=[-.37,0,.37].flatMap(k=>[.245,.55,1.43,1.749].map(y=>({u:k*g.w,v:y,depth:-1})))
+  for(const {id,p,i} of packet.parts){
+    if(id==='archRecess')continue // transparent ambient contact decals
+    const local=new Float32Array(p.length)
+    for(let j=0;j<p.length;j+=3){
+      const a=p[j]+packet.x-x,b=p[j+2]+packet.z-z
+      local[j]=a*nz-b*nx
+      local[j+1]=p[j+1]-low-g.y
+      local[j+2]=a*nx+b*nz
+    }
+    for(let j=0;j<i.length;j+=3){
+      const a=i[j]*3,b=i[j+1]*3,c=i[j+2]*3
+      if(Math.max(local[a+2],local[b+2],local[c+2])<-.38||
+         Math.min(local[a+2],local[b+2],local[c+2])>.095)continue
+      const u=local[a],v=local[a+1],d=local[a+2]
+      const s=local[b]-u,t=local[b+1]-v,m=local[c]-u,n=local[c+1]-v
+      const det=s*n-t*m
+      if(Math.abs(det)<1e-7)continue
+      for(const p of scans){
+        const q=((p.u-u)*n-(p.v-v)*m)/det,w=((p.v-v)*s-(p.u-u)*t)/det
+        if(q<-.00001||w<-.00001||q+w>1.00001)continue
+        const hit=d+(local[b+2]-d)*q+(local[c+2]-d)*w
+        if(hit<.092)p.depth=Math.max(p.depth,hit)
+      }
+    }
+  }
+  return scans.map(p=>p.depth)
+}
+
+const {world,area}=district()
+let moved=0,added=0,omitted=0,courts=0,wings=0,recesses=0,triangles=0,previous=0,now=0
+for(const [id,x,z] of crossings){
+  area(x,z,185)
+  const m=[...world.houses(x,z,49,true)].find(a=>a.id===id),code=records.get(id)
+  assert(m&&m.r[6]===1&&id< -1e11&&code&&code[0]===structureStamp(m.r))
+  const sample=k=>new District(world,x-32,z-32,64,k,1)
+  records.delete(id)
+  let old
+  try{old=frontagePlan(sample(0),{...m})}
+  finally{records.set(id,code)}
+  assert(old&&!old.f.court)
+  for(const level of [0,1]){
+    const b=sample(level)
+    const q=frontagePlan(b,m)
+    assert(q?.lot&&!q.shared&&!q.unit&&!q.observed&&!q.lane)
+    const {foot,drive,f}=q,c=f.court,g=f.garage||f.wing?.garage
+    assert(c&&foot&&f.door&&f.door.head-f.door.y>=2.114)
+    if(g){
+      assert(drive&&!drive.side&&!drive.joined&&drive.fullPaving&&!finishFor(drive).strips)
+      assert(Math.hypot(g.x-drive.ax,g.z-drive.az)<.011)
+      assert(Math.abs((drive.bx-x)*q.tx+(drive.bz-z)*q.tz)<.19)
+      assert(Math.min(drive.t-q.lot.left,q.lot.right-drive.t)>drive.half+.125)
+      if(!level){
+        if(old.drive){
+          previous+=Math.abs((old.drive.bx-x)*q.tx+(old.drive.bz-z)*q.tz)
+          now+=Math.abs((drive.bx-x)*q.tx+(drive.bz-z)*q.tz)
+          moved++
+        }else added++
+        if(f.wing)wings++
+      }
+    }else{
+      assert(!drive&&!foot.joined&&old.drive)
+      assert(Math.sqrt(nearSegment(x+q.nx*q.rim,z+q.nz*q.rim,foot.ax,foot.az,foot.bx,foot.bz))<.38)
+      if(!level)omitted++
+    }
+    if(c.depth){
+      const pad=q.paths.find(p=>p.pad)
+      assert(pad&&foot.joined&&pad.drive&&pad.fullPaving)
+      assert(nearSegment(foot.bx,foot.bz,pad.ax,pad.az,pad.bx,pad.bz)<pad.half**2)
+      if(!level)courts++
+    }
+    const paths=accessPaths(b,5),walls=boundaryRuns(b,6)
+    for(const p of q.paths){
+      const {ax,az,bx,bz,half}=p
+      assert(paths.includes(p))
+      assert(!trunkInPath(ax,az,bx,bz,half,world))
+      const n=Math.ceil(Math.hypot(bx-ax,bz-az)/.314)
+      for(let i=1;i<=n;i++){
+        const u=ax+(bx-ax)*i/n,v=az+(bz-az)*i/n
+        assert(!world.blocked(u,v,half*.934,r=>r.id!==m.id))
+        assert(!walls.some(s=>nearSegment(u,v,s.ax,s.az,s.bx,s.bz)<.377**2))
+      }
+    }
+    const house=new District(world,m.x-.05,m.z-.05,.1,level,1)
+    homes(house)
+    const packet=house.finish()
+    assert(packet.parts.length)
+    for(const mesh of packet.parts){
+      assert(mesh.p.every(Number.isFinite)&&mesh.u.every(Number.isFinite))
+      assert(mesh.i.every(v=>v<mesh.p.length/3))
+      triangles+=mesh.i.length/3
+    }
+    if(g){
+      const depths=recess(packet,g,m.r[2]*.1)
+      assert(depths.every(v=>v>-.288&&v<-.078),'Expected recessed shutter at '+[id,level,depths])
+      recesses+=depths.length
+    }
+  }
+}
+assert.equal(records.size,crossings.length)
+assert(courts>0&&wings>0&&moved>0&&added>0&&omitted>0&&now<previous*.12)
+console.log({moved,added,omitted,courts,wings,recesses,triangles,meanOld:previous/moved,meanNew:now/moved})

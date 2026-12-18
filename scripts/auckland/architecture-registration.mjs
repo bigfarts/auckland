@@ -8,6 +8,7 @@
 //   --output=src/auckland
 //
 // --retirements=1 registers only the dispositions from architecture-overlap.py.
+// --access=1 registers only the dispositions from architecture-access.py.
 // All edits must match the current plan and, if present, its replacement.
 // --use and --roof accept { "i_j": [fid,...] }. They are independent
 // selectors; geometry comes from the same archive as the street model.
@@ -49,6 +50,8 @@ const get=(folder,key)=>{
   if(existsSync(name))return gunzipSync(Buffer.from(readFileSync(name,'utf8').split('"')[3],'base64'))
 }
 const retirements=args.retirements==='1'
+const access=args.access==='1'
+assert(!(access&&retirements),'Expected one disposition type')
 const changes=read(required('changes'))
 const uses=args.use?read(args.use):{}
 const roofs=args.roof?read(args.roof):{}
@@ -156,7 +159,22 @@ for(const key of pages){
       edit=null
     }
     let owner
-    if(retirements){
+    if(access){
+      assert(edit.length===5&&edit[2]===null&&['crossing','pad'].includes(edit[3]))
+      // Match the current road polyline and its actual width. Never remove
+      // a titled building or a roof carrying a measured ridge or plant.
+      const [way,kind,width,flags,path]=edit[4]
+      const link=sheet.r.some(q=>q[0]===way&&q[1]===kind&&q[2]===width&&q[4]===flags&&
+        q[7].join(',')===path.join(','))
+      if(!link||flags&6||![8,9,21].includes(kind)){
+        miss('lane changed')
+        continue
+      }
+      if(id<=0||r[5]||![1,9].includes(r[6])||r.slice(9).some(q=>q?.length)){
+        miss('protected structure')
+        continue
+      }
+    }else if(retirements){
       assert(edit.length===5&&edit[2]===null,'Expected an overlap disposition')
       if(edit[3]==='no'){
         if(!excluded||id>=0){miss('different site');continue}
@@ -275,7 +293,10 @@ function table(key,object,pack){
   out.push('}','')
   return out.join('\n')
 }
-if(retirements){
+if(access){
+  const data=table('accessPlans',adjustments,false)+table('accessRanges',registrations,false)
+  writeFileSync(join(target,'architecture-access-data.js'),header+data)
+}else if(retirements){
   const data=table('retiredPlans',adjustments,false)+table('retiredRanges',registrations,false)
   writeFileSync(join(target,'architecture-overlap-data.js'),header+data)
 }else{

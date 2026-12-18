@@ -5,6 +5,7 @@ import {existsSync,mkdirSync,readFileSync,writeFileSync,renameSync} from 'node:f
 import {gzipSync,gunzipSync} from 'node:zlib'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {surveyedEaves} from '../../src/auckland/architecture-eaves.js'
 import {packRoofs} from './packed-roofs.mjs'
 import {district} from '../../test/district.mjs'
 import {plants} from './canopy-records.mjs'
@@ -52,7 +53,7 @@ function town(s,world){
     const k=r[6],mark=landmark(m.x,m.z,id)
     const tall=mark||r[3]>220||r[10]?.some(p=>p[0]>220)
     if(!tall&&(k===11||k===13||(m.c-m.a)*(m.d-m.b)<18))continue
-    const data=r.slice(0,15)
+    const data=surveyedEaves(s,r).slice(0,15)
     // Preserve the geometric survey. Only the facade palette and roof
     // colour change, exactly as in the detailed house a visitor walks past.
     withSeed(hash(m.x,m.z,id),()=>{

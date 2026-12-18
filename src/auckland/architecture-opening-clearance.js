@@ -1,6 +1,8 @@
 // A terrace can meet a neighbour along only part of a long wall. A shed
 // against the kitchen should not blank the bedroom windows above it.
 // Collect the candidate shells once per detailed home, in its height datum.
+import {surveyedEaves} from './architecture-eaves.js'
+
 const approach=.61
 export function adjoiningShells(world,m,low){
   const radius=.5*Math.max(m.c-m.a,m.d-m.b)+approach
@@ -11,8 +13,9 @@ export function adjoiningShells(world,m,low){
         h.c<m.a-approach||h.d<m.b-approach)continue
     // Retain local rings, never a reference to the whole adjoining sheet.
     const {a,b,c,d}=h,{x,z}=h.s
+    const wall=surveyedEaves(h.s,r)[3]
     if(!result)result=[]
-    result.push({a,b,c,d,x,z,ring:r[1],holes:r[11],top:(r[2]+r[3])*.1-low})
+    result.push({a,b,c,d,x,z,ring:r[1],holes:r[11],top:(r[2]+wall)*.1-low})
   }
   return result
 }

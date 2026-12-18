@@ -3,6 +3,7 @@
 import {clamp,within} from './world.js'
 import {uphillShops,upperFront} from './architecture-lobby-retail.js'
 import {upperFloors} from './architecture-towerlines.js'
+import {recordedEntry} from './architecture-entrances.js'
 import {addresses} from './architecture-front.js'
 import {trunkInPath} from './vegetation-measured.js'
 import {lobbyApproach} from './streetscape-attached.js'
@@ -41,6 +42,18 @@ export function landingPoint(b,m,e,t,w){
   if(trunkInPath(x+nx*.152,z+nz*.152,x+nx*1.277,z+nz*1.277,h+.072))return
   if(b.region.blocked(x+nx*.849,z+nz*.849,h*.69,q=>q.id!==m.id))return
   return {x,z,nx,nz,t,w,grade,slope,e}
+}
+
+// Some inner-city lobbies sit at the edge of a larger street veranda.
+// Match the parallel recessed wall, retaining the same landing and
+// overhead checks used by the inferred entrance below.
+function recordedLobby(b,m,e,u){
+  if(Math.max(m.c-m.a,m.d-m.b)>95.6)return
+  const room=e.w*.5-Math.min(e.w*.37,1.674)
+  const hint=recordedEntry(m,e,u.t,-room,room,2.82)
+  if(!hint||hint.role===2||hint.role!==4&&!hint.sole)return
+  const site=landingPoint(b,m,e,hint.t,e.w>4.135?1.731:1.113)
+  if(site&&(m.r[2]+m.r[3])*.1-site.grade>=2.41)return site
 }
 
 function entrance(b,m,e,u,roof=(m.r[2]+m.r[3])*.1){
@@ -143,14 +156,16 @@ export function lobbyPlan(b,m,p,fronts,lines){
       (numbers?14:0)+Math.min(24,e.w)*.297
     a.lobby={door:null,m}
     const unit=title||a.units[Math.floor(a.units.length*.5)]
-    candidates.push({a,e,priority,numbers,unit})
+    const observed=recordedLobby(b,m,e,unit)
+    candidates.push({a,e,priority:priority+(observed?40:0),numbers,unit,observed})
   }
   candidates.sort((a,c)=>c.priority-a.priority)
-  for(const {a,e,unit,numbers} of candidates){
-    const upper=uphill(b,m,p,e,a,unit)
-    const door=upper?.door||entrance(b,m,e,unit)
+  for(const {a,e,unit,numbers,observed} of candidates){
+    const upper=!observed&&uphill(b,m,p,e,a,unit)
+    const door=observed||upper?.door||entrance(b,m,e,unit)
     if(!door)continue
-    const number=unit.number||(numbers?.size===1?[...numbers][0]:'')
+    const nearest=observed?a.units.find(q=>Math.abs(q.t-door.t)<q.w*.5):unit
+    const number=nearest?.number||(numbers?.size===1?[...numbers][0]:'')
     // A sign acquired by the fallback title pass belongs on this one
     // entrance, even when the strongest street address is on a side road.
     const plan={m,door,number,title:p.title||''}
@@ -158,7 +173,7 @@ export function lobbyPlan(b,m,p,fronts,lines){
       upper.a.lobby={...plan,path:upper.path}
       p.suite.upper={a:upper.a,e:upper.e}
     }else{
-      const lane=p.kind===3&&!p.title&&laneLobby(b,m,door,a.clear,fronts,lines)
+      const lane=!observed&&p.kind===3&&!p.title&&laneLobby(b,m,door,a.clear,fronts,lines)
       if(lane){
         lane.a.lobby={...plan,door:lane.door}
         fronts.set(lane.door.e,lane.a)

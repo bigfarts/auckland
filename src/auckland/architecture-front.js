@@ -8,6 +8,7 @@ import {localStock} from './architecture-stock.js'
 import garageSides from './architecture-garage-data.js'
 import {structureStamp} from './architecture-plan-stamp.js'
 import {adjoiningShells} from './architecture-opening-clearance.js'
+import {courtyardEntry} from './architecture-courts.js'
 import {entryPositions} from './architecture-threshold.js'
 import {localCharacter,characterPeriod,characterDetails} from './architecture-character.js'
 import {commercialUse} from './architecture-retail-use.js'
@@ -178,7 +179,8 @@ export function frontage(b,m,lines=undefined){
   }
   const no=a&&(a.street===road?.name||!road)&&Math.hypot(a.x-m.x,a.z-m.z)<Math.hypot(m.c-m.a,m.d-m.b)*.5+11
   const neighbours=shed?null:adjoiningShells(region,m,m.r[2]*.1)
-  const fitted=entryPositions(region,m,lines,front,door,garage,kind,neighbours)
+  const court=m.id< -1e11&&courtyardEntry(region,m,lines,front,near,door,kind,neighbours)
+  const fitted=court||entryPositions(region,m,lines,front,door,garage,kind,neighbours)
   const result={...fitted,...treatment,neighbours,near,kerb,period:kind,
     number:no?a.number:'',street:road?.name||a?.street||'',suburb:a?.suburb||''}
   if(a)addressRow(region,m,result,lines,addresses)

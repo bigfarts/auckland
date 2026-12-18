@@ -2,6 +2,7 @@
 // entrance, building the threshold and placing the interior shelves.
 import {clamp,hash} from './world.js'
 import {trunkInPath} from './vegetation-measured.js'
+import {recordedEntry} from './architecture-entrances.js'
 import {insideArcade} from './architecture-walk.js'
 
 export function displayGrid(unit,shop,seed){
@@ -36,10 +37,20 @@ export function thresholdSite(b,m,e,x,half){
 // Do not put a sill through an adjoining building or a measured tree.
 export function entryBay(b,m,e,unit,p,shop=true,cap=Infinity,clearance=2.338){
   const seed=hash(unit.x,unit.z,p.seed)
-  const {left,span,count,entry}=displayGrid(unit,shop,seed)
+  const {left,span,count,entry:inferred}=displayGrid(unit,shop,seed)
   if(span<.881)return null
+  // Select the nearest real display bay, inside this tenancy. Do not
+  // move the shop line or glazing bars to reach a door under an awning.
+  let measured
+  if(shop&&(p.kind===4||p.kind===5)&&!p.suite&&!p.special&&!p.hall&&!p.distributed&&
+     Math.max(m.c-m.a,m.d-m.b)<=95.6){
+    const w=unit.w*.5-.44
+    const hint=recordedEntry(m,e,unit.t,unit.t-w,unit.t+w,2.82)
+    if(hint&&hint.role&&hint.role!==3)measured=clamp(Math.floor((hint.t-left)/span),0,count-1)
+  }
   let best=null,cost=Infinity
   const half=Math.min(.549,span*.431)
+  const entry=measured??inferred
   const n=Math.max(entry,count-entry-1)
   for(let i=0;i<=n;i++){
     if(i*.155>=cost)break
@@ -51,7 +62,7 @@ export function entryBay(b,m,e,unit,p,shop=true,cap=Infinity,clearance=2.338){
       if(!site||site.grade+clearance>cap)continue
       const shift=Math.abs(site.grade-unit.grade)
       if(shift>.494)continue
-      const score=.155*i+site.cross*1.45+site.approach+.51*shift
+      const score=j===measured?0:.155*i+site.cross*1.45+site.approach+.51*shift
       if(score<cost){
         best={...site,t:x,index:j,width:span}
         cost=score

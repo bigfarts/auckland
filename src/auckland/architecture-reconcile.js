@@ -1,6 +1,7 @@
 // Source rings are in local decimetres. Reconcile them before constructing
 // the spatial index so collision, vegetation, frontage and street geometry
 // all share one owner and the same entrances.
+import {accessPlans} from './architecture-access-data.js'
 import {retiredPlans} from './architecture-overlap-data.js'
 import {outlinePages} from './architecture-reconcile-data.js'
 import {structureStamp} from './architecture-plan-stamp.js'
@@ -43,8 +44,10 @@ function rebase(r,p){
 export function applyReconciliation(i,j,rows,partial=false){
   applyInfill(i,j,rows,rebase)
   const key=i+'_'+j,page=outlinePages[key],retired=retiredPlans[key]
-  if(!page&&!retired)return
+  const access=accessPlans[key]
+  if(!page&&!retired&&!access)return
   const byId=new Map(page?.map(q=>[q[0],q]))
+  if(access)for(const change of access)byId.set(change[0],change)
   // Recheck the host when it belongs to this sheet. Cross-sheet hosts
   // are checked during registration. A skyline list can contain only
   // one tall volume, even when the complete street sheet holds both.

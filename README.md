@@ -85,6 +85,10 @@ Street and railway alignments come from OpenStreetMap and Auckland Transport. Th
 
 Up close, the viewer uses the distance to the nearest edge of each block to keep houses, gardens and road surfaces detailed on both sides of the street. Aerial colour and laser heights help locate planting, gaps in property boundaries and missing sections of footpath. The viewer estimates the shape of individual plants, access points and kerb drains.
 
+Where a mapped entrance lines up with a surveyed wall, the viewer uses its position for doors and steps. It can also infer a doorway from the end of a private path. Short links between terrace steps and the nearest mapped walkway are estimates. Aerial images help place driveway crossings. The garage doors behind them are estimates too.
+
+The viewer uses the same measured wall and ridge heights at street level and in the skyline. It omits an obsolete outline across a lane only when the road, ground heights and aerial imagery agree. Archived outlines remain intact.
+
 Where photographs can be matched to a surveyed wall, [façade measurements](scripts/auckland/gallery/apertures/README.md) place window bays and entrances. The model checks the outline and falls back to the general window layout if the building has changed.
 
 House façades, gardens, interiors, signage and vehicles are reconstructions. Survey coverage and building types vary. Each street uses the same camera-centred detail levels, terrain sampling, reconstructed vegetation, contact shadows, indirect lighting and reflections. Named views store only a position and orientation, plus height and lens for aerial views. Individual landmarks have measured shapes where data is available. The map is a visual simulation. Use current official sources for routes, access, property boundaries and service information.

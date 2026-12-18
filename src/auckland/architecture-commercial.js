@@ -3,6 +3,7 @@ import {clamp,noise} from './world.js'
 import {surveyShell} from './architecture-survey-shell.js'
 import {drawCrowns} from './architecture-roof-crowns.js'
 import {rooftop} from './architecture-rooftop.js'
+import {surveyedEaves} from './architecture-eaves.js'
 import {shade} from '../mesh.js'
 import {corners,edges,fascia} from './roofs.js'
 import {hallRoof} from './architecture-podium.js'
@@ -197,7 +198,7 @@ export function commercial(b,m,outline,lines,low,under,colour){
   if(completedCampbell(r))return campbellHouse(b)
   if(m.id===4239815&&druryWorks(b,m,lines))return
   if(railFronts(b,m,low))return
-  const [,,,wallDm,topDm,,kind,n,shape,,levels=[],holes=[]]=r
+  const [,,,wallDm,topDm,,kind,n,shape,,levels=[],holes=[]]=surveyedEaves(s,r)
   const walk=retailWalk(m,b.region)
   if(walk.cover)return
   const p=apartmentProfile(m,profile(m))

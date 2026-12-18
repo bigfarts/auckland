@@ -6,6 +6,7 @@ import {clamp} from './world.js'
 import {corners,edges} from './roofs.js'
 import {arcades,display} from './architecture-arcades.js'
 import {profile} from './architecture-elevation.js'
+import {surveyedEaves} from './architecture-eaves.js'
 import {retailWalk} from './architecture-walk.js'
 import {canopyProfile} from './architecture-awning.js'
 import {publicShell} from './architecture-public-data.js'
@@ -52,7 +53,7 @@ function plan(b,m,p){
     const shell=edges(corners(r[1],m.s))
     if(!walk.lines.some((e,i)=>Math.hypot(e.cx-shell[i].cx,e.cz-shell[i].cz)>.648))return null
   }
-  const low=r[2]*.1,wall=r[3]*.1
+  const low=r[2]*.1,wall=surveyedEaves(m.s,r)[3]*.1
   const floors=floorCount(p,wall,r[7])
   const street=walk.lines||edges(corners(r[1],m.s))
   const surveyed=!r[10]?.length&&!r[11]?.length&&walk.fronts

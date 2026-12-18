@@ -43,6 +43,22 @@ import {adjoiningShells,coveredSills,clearOpening,entryConflicts,porchLimits} fr
 }
 
 const {world,area}=district()
+
+// A neighbouring garage meets only the lower part of this elevation.
+// Check the active 43.6 m eave and retain the archived 43.9 m reference.
+{
+  area(-6271.15,-9331.5,145)
+  const list=[...world.houses(-6271.15,-9331.5,25)]
+  const m=list.find(q=>q.id===3834407),garage=list.find(q=>q.id===3834406)
+  const low=m.r[2]*.1
+  const next=adjoiningShells(world,m,low).find(h=>h.ring===garage.r[1])
+  const wall=edges(corners(m.r[1],m.s)).find(e=>Math.abs(e.x+6279.1)<.01&&Math.abs(e.z+9331)<.01)
+  assert(Math.abs(next.top+low-43.6)<.001)
+  assert(Math.abs((garage.r[2]+garage.r[3])*.1-43.9)<.001)
+  const runs=coveredSills([next],wall)
+  assert.equal(clearOpening(runs,-4.27,1,2),null)
+  assert.deepEqual(clearOpening(runs,-4.27,1,2.25),{x:-4.27,w:1})
+}
 let probes=0,panes=0,doors=0
 function open(m,e,t,d,h){
   const x=e.cx+t*e.nz+d*e.nx,z=e.cz-t*e.nx+d*e.nz

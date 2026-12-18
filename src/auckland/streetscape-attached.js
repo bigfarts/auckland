@@ -81,6 +81,77 @@ function unblocked(world,m,p){
   return true
 }
 
+// A regular row of tagged homes may face a public walk, a lane at
+// right angles to the house or the end of a shared driveway. These are
+// short inferred private walks, never new kerb crossings or rights of way.
+// Start on each actual bottom tread and require a continuous clear route.
+export function terraceWalks(world,m,f,lines){
+  const {cx,cz,nx,nz,w}=f.front
+  const toes=f.units.map(({steps:s})=>[s.x,s.depth+s.count*s.run])
+  const walls=lines.filter(l=>l.k>=4&&l.k<=10)
+  const point=(u,v)=>[cx+nz*u+nx*v,cz-nx*u+nz*v]
+  function leg(a,b,way,half=.552){
+    const [ax,az]=point(...a),[bx,bz]=point(...b)
+    const p={ax,az,bx,bz,half,row:m.id,drive:false,joined:true,driveTone:1,way}
+    const length=Math.hypot(bx-ax,bz-az)
+    if(length<.12||Math.abs(world.terrain(ax,az)-world.terrain(bx,bz))>.12+.19*length)return
+    if(!unblocked(world,m,p))return
+    const count=Math.ceil(length/.45)
+    for(const wall of walls)for(let i=0;i<=count;i++){
+      const x=ax+(bx-ax)*i/count,z=az+(bz-az)*i/count
+      if(nearSegment(x,z,wall.ax,wall.az,wall.bx,wall.bz)<(half+.14)**2)return
+    }
+    return p
+  }
+
+  // Intersect each entry with its own surveyed footway chord. A path
+  // shared by adjacent units can bend around a stop or a crossing.
+  const direct=toes.map(([u,v])=>{
+    const [x,z]=point(u,v)
+    for(const q of candidates(world,x,z,nx,nz,false)){
+      if(!q.walk||q.end>12||Math.abs(q.u)>.41)continue
+      const p=leg([u,v],[u+q.u,v+q.end],q.id)
+      if(p)return p
+    }
+  })
+  if(direct.some(Boolean))return direct.filter(Boolean)
+
+  // On an internal court, run along the public edge of the private
+  // gardens. Allow one parking-bay depth for a perpendicular lane.
+  // A driveway which stops near the end wall gets its own short return.
+  const ends=[1,-1].map(sign=>{
+    const [x,z]=point(sign*w*.5,3.5)
+    const hit=world.roadAt(x,z,7,r=>(r.k===9||r.k===21)&&!(r.flags&86)&&r.speed<=50,true)
+    if(!hit)return
+    const {road:r}=hit
+    const u=(hit.x-cx)*nz-(hit.z-cz)*nx,v=(hit.x-cx)*nx+(hit.z-cz)*nz
+    const angle=r.tx*nx+r.tz*nz
+    if(sign*u<w*.5-.18)return
+    if(Math.abs(angle)>.92){
+      const depth=5.35
+      const t=hit.t+(depth-v)/angle
+      if(t<0||t>r.len)return
+      const station=u+(t-hit.t)*(r.tx*nz-r.tz*nx)-sign*(r.half-.19)/Math.abs(angle)
+      return {r,sign,station,depth,d:hit.d}
+    }
+    if(Math.abs(angle)>.22||!vehicleAccess(r)||Math.min(hit.t,r.len-hit.t)>.05||v<.35)return
+    const station=u+sign*.48
+    const depth=clamp(v+r.half+1.08,2.55,4.4)
+    return {r,sign,station,depth,d:hit.d,bend:[station,v]}
+  }).filter(Boolean).sort((a,b)=>a.d-b.d)
+  for(const {r,sign,station,depth,bend} of ends){
+    if(toes.some(t=>t[1]>depth-.72))continue
+    const start=sign>0?toes[0][0]:toes.at(-1)[0]
+    const end=[station,depth]
+    const paths=[leg([start-sign*.35,depth],end,r.id,.622)]
+    if(bend)paths.push(leg(end,bend,r.id,.622))
+    for(const t of toes)paths.push(leg(t,[t[0],depth],r.id))
+    if(paths.every(Boolean))return paths
+  }
+  return []
+}
+
+
 function connect(world,m,q,opening,drive){
   const {cx,cz,nx,nz}=q.e
   const {x,w}=opening

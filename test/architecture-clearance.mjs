@@ -10,6 +10,7 @@ import {railDecks,railSamples} from '../scripts/auckland/architecture-rail-decks
 import {unpackSheet} from '../src/auckland/archive.js'
 import {outlook} from '../src/auckland/outlook-build.js'
 import {reviewed} from '../src/auckland/architecture-clearance-data.js'
+import {accessPlans} from '../src/auckland/architecture-access-data.js'
 import {retiredPlans} from '../src/auckland/architecture-overlap-data.js'
 import {outlinePages} from '../src/auckland/architecture-reconcile-data.js'
 import {structureStamp} from '../src/auckland/architecture-plan-stamp.js'
@@ -86,7 +87,7 @@ for(const [key,ids] of Object.entries(reviewed)){
   // Separate survey corrections retire only an exact archived plan. A
   // replacement outline must keep its owner and pass the usual retention test.
   const prior=(outlinePages[key]||[]).filter(q=>q[2]===null)
-  const nested=retiredPlans[key]||[]
+  const nested=[...retiredPlans[key]||[],...accessPlans[key]||[]]
   const retired=new Map([...prior,...nested].map(q=>[q[0],q[1]]))
   assert.equal(retired.size,prior.length+nested.length,'Duplicate removal '+key)
   overlaps+=nested.length

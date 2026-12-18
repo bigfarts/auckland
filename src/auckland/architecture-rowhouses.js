@@ -3,9 +3,11 @@
 // lie inside that outline, face the same street and form a single row.
 // Stacked apartments, units down a driveway and ambiguous clusters keep
 // their existing shared entrance. Door and party-wall positions between
-// the address points are estimates, not surveyed entrances.
+// the address points are estimates. A surveyed entrance can refine a
+// door within its own unit without moving the boundaries.
 import {noise,within} from './world.js'
 import {entryPositions} from './architecture-threshold.js'
+import {recordedRow} from './architecture-entrances.js'
 import {unitStairs} from './architecture-steps.js'
 
 function positions(m,f,points){
@@ -65,7 +67,7 @@ function localEntrance(world,m,f,lines,a,l,r,side){
     }
   }
   const here={...f.door,t}
-  const fit=entryPositions(world,m,lines,e,here,garage,f.period,f.neighbours)
+  const fit=entryPositions(world,m,lines,e,here,garage,f.period,f.neighbours,[l+.916,r-.916])
   const d=fit.door
   if(!d||fit.front!==e||d.t<l+.916||d.t>r-.916||d.head-d.y<1.968)return null
   if(world.blocked(d.x+e.nx*.771,d.z+e.nz*.771,.252,h=>h.id!==m.id))return null
@@ -80,12 +82,14 @@ function localEntrance(world,m,f,lines,a,l,r,side){
 
 export function addressRow(world,m,f,lines,addresses){
   const e=f.front
-  if(!f.door||f.period==='shed'||!f.street||f.near?.road?.name!==f.street||
-      m.r[7]>3||m.r[3]>107||e.w<8.3||e.w>94)return
+  if(!f.door||f.period==='shed'||!f.near||m.r[7]>3||m.r[3]>107||e.w<8.3||e.w>94)return
   const road=f.near.road
-  if(Math.abs(road.tx*e.nz-road.tz*e.nx)<.695)return
+  const observed=!f.garage&&recordedRow(m,e)
+  const parallel=f.street&&road.name===f.street&&Math.abs(road.tx*e.nz-road.tz*e.nx)>=.695
+  if(!observed&&!parallel)return
   const reach=.51*Math.hypot(m.c-m.a,m.d-m.b)
-  const points=positions(m,f,addresses(world,m.x,m.z,reach))
+  const numbered=parallel&&positions(m,f,addresses(world,m.x,m.z,reach))
+  const points=numbered||observed
   if(!points)return
   const pick=noise(m.x,m.z,m.id+172)
   const units=[]
@@ -96,7 +100,7 @@ export function addressRow(world,m,f,lines,addresses){
     const side=(pick<.5?-1:1)*(pick>.218&&pick<.858&&j%2?-1:1)
     const unit=localEntrance(world,m,f,lines,a,l,r,side)||
       localEntrance(world,m,f,lines,a,l,r,-side)
-    if(!unit)return
+    if(!unit||!numbered&&Math.abs(a.t-unit.door.t)>.01)return
     units.push(unit)
     l=r
   }
