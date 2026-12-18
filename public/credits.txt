@@ -808,3 +808,13 @@ https://www.klook.com/en-US/hotels/detail/163227-empire-apartments/
 https://www.hld.nz/projects/columbia
 https://www.bayleys.co.nz/listings/residential/auckland/auckland/18d-15-whitaker-place-auckland-central-1656562
 https://www.oneroof.co.nz/property/auckland/grafton/13e-15-whitaker-place/1Zxhi
+
+Cheltenham Steps and Maungauika Coastal Track
+OpenStreetMap contributors, ways 23616403 and 958324132, and the Auckland 2024 laser returns inform the routes, material, step count and principal levels. Exact flights, edge clearances, supports and rails are reconstructed. The southern gate represents a historical closure. This simulation does not report current track conditions.
+Fort Projects, North Head Coastal Walkway. Photographs of the cantilevered slab, brackets, precast posts and rails were used as visual references.
+https://www.fortgroup.co.nz/Projects/WalkwayProjects_NorthHead.html
+Department of Conservation, North Head self-guided walk
+https://www.doc.govt.nz/globalassets/documents/conservation/historic/by-region/north-head-self-guided-walk.pdf
+Tūpuna Maunga Authority, track and tunnel notices
+https://maunga.nz/news/maungauika-coastal-track-remains-closed-following-second-cliff-collapse
+https://maunga.nz/news/heritage-tunnel-closures-at-maungauika-north-head

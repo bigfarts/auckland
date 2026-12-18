@@ -5,6 +5,7 @@ import {frontageFences,frontageFixtures} from './streetscape-fronts.js'
 import {hedgerows} from './streetscape-lots.js'
 import {lotLines} from './streetscape-lot-lines.js'
 import {species} from './vegetation-species.js'
+import {treeAxes} from './vegetation-packet.js'
 import {hash,jitterSeed,clamp,nearSegment} from './world.js'
 
 // Leave the flower heads and older arching leaves clear of the new
@@ -61,6 +62,64 @@ export function trimForFence(site,t){
     if(scale<(trim?.scale??1))trim={nx,nz,scale}
   }
   return trim?{...t,trim}:t
+}
+
+
+// The convex hull of (height, horizontal reach) for all three shrub
+// meshes and both close-up leaf patterns. Rounded outwards in local
+// crown units. See test/vegetation-shrubs.mjs for a full vertex check.
+export const shrubProfile=[[-1.46,3.088],[-.15,5.165],[2.59,6.087],[5.94,6.312],
+  [7.65,5.719],[8.591,4.586],[10.3,2.327]]
+
+// A measured shrub may straddle the entrance even when the fitted root
+// clears it. Keep the original root, top and height. First suppress the
+// excess lean across the approach. Then shorten only those branches
+// which project onto the offending direction in the local ellipse.
+// A second trim cannot widen the result of the first one at a corner.
+export function trimForEntries(site,t){
+  if(t.h>=4.28||t.deck||t.grove||t.wet||species(t)!=='shrub')return t
+  const {x,z}=t
+  const reach=1.306*(Math.max(t.rx,t.rz)+Math.hypot(t.dx,t.dz))+.18
+  let axes,edges,lean=1
+  for(const p of site.paths){
+    const d=reach+p.half
+    if(Math.max(p.ax,p.bx)<x-d||Math.min(p.ax,p.bx)>x+d||
+       Math.max(p.az,p.bz)<z-d||Math.min(p.az,p.bz)>z+d)continue
+    const u=p.bx-p.ax,v=p.bz-p.az
+    const k=clamp(((x-p.ax)*u+(z-p.az)*v)/(u*u+v*v||1),0,1)
+    const dx=p.ax+k*u-x,dz=p.az+k*v-z
+    const dist=Math.hypot(dx,dz)
+    if(dist>d||dist<.01)continue
+    if(!axes){
+      axes=new Float32Array(12)
+      treeAxes(axes,0,t,'shrub')
+      edges=[]
+    }
+    const nx=dx/dist,nz=dz/dist,room=Math.max(.059,dist-p.half-.041)
+    const a=nx*axes[0]+nz*axes[2],b=nx*axes[8]+nz*axes[10]
+    const radius=Math.hypot(a,b),sway=nx*axes[4]+nz*axes[6]
+    let extent=0
+    for(const [h,r] of shrubProfile)extent=Math.max(extent,radius*r+sway*h)
+    edges.push({nx,nz,room})
+    if(extent>room)lean=Math.min(lean,(room/extent)**2)
+  }
+  if(!axes||lean===1)return t
+  axes[4]*=lean
+  axes[6]*=lean
+  for(const {nx,nz,room} of edges){
+    const a=nx*axes[0]+nz*axes[2],b=nx*axes[8]+nz*axes[10]
+    const radius=Math.hypot(a,b),sway=nx*axes[4]+nz*axes[6]
+    let free=radius
+    for(const [h,r] of shrubProfile)free=Math.min(free,(room-sway*h)/r)
+    if(free>=radius||radius<1e-6)continue
+    const f=(radius-free)/(radius*radius*radius)
+    for(const k of [0,2]){
+      const q=f*(axes[k]*a+axes[k+8]*b)
+      axes[k]-=q*a
+      axes[k+8]-=q*b
+    }
+  }
+  return {...t,fittedAxes:axes,dx:axes[4]/.124,dz:axes[6]/.124}
 }
 
 const tones=[

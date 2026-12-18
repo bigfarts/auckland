@@ -90,9 +90,12 @@ function outline(b,x,z,path,hole,drives,cuts){
   return {edges,events,sign}
 }
 
-function profile(t,list){
+function profile(t,list,dropOnly=false){
   let drop=0
-  for(const e of list)drop=Math.max(drop,clamp((e.w+.665-Math.abs(e.t-t))/.665,0,1))
+  for(const e of list){
+    if(dropOnly&&e.cut?.level)continue
+    drop=Math.max(drop,clamp((e.w+.665-Math.abs(e.t-t))/.665,0,1))
+  }
   return drop
 }
 
@@ -224,7 +227,7 @@ function fit(a,c,step,height,emit){
     const gx=mix(a.gx,c.gx,t),gz=mix(a.gz,c.gz,t)
     const hx=mix(a.hx,c.hx,t),hz=mix(a.hz,c.hz,t)
     const nx=mix(a.nx,c.nx,t),nz=mix(a.nz,c.nz,t)
-    return {t,x,z,nx,nz,gx,gz,hx,hz,q:mix(a.q,c.q,t),
+    return {t,x,z,nx,nz,gx,gz,hx,hz,q:mix(a.q,c.q,t),drop:mix(a.drop,c.drop,t),
       ground:height(x-nx*.044,z-nz*.044),channel:height(gx,gz),heel:height(hx,hz)}
   }
   const first=row(0),last=row(1)
@@ -258,7 +261,7 @@ function mould(p,height){
     const a=x+r*nx,c=z+r*nz
     return [a,height(a,c)+h,c]
   }
-  const y=.146-.124*q
+  const y=.146-.124*p.drop
   const front=(r,h)=>[x-nx*r,p.ground+h,z-nz*r]
   p.bed=front(.045,-.052)
   p.face=front(.043,y-.0118)
@@ -401,6 +404,9 @@ export function createKerbs(b,kerbs,mask,res,items,paths,cuts,height,inlets){
       }
       if(!height&&!list.length)continue
       const stations=steps(edge,list)
+      // A raised crossing has the full tactile apron, but its edge
+      // meets the top of the table rather than the gutter below.
+      const level=list.some(e=>e.cut?.level)
       const start=join(path,i-2,sign),end=join(path,i,sign)
       const place=s=>{
         const t=s/len,q=profile(s,list)
@@ -409,7 +415,7 @@ export function createKerbs(b,kerbs,mask,res,items,paths,cuts,height,inlets){
         const u=s*.462,v=(len-s)*.462
         const w=Math.min(.172+q*.948,start.back+u,end.back+v)
         const g=Math.max(.045,Math.min(.247,start.channel+u,end.channel+v))
-        return {x,z,q,nx,nz,gx:x-nx*g,gz:z-nz*g,hx:x+nx*w,hz:z+nz*w}
+        return {x,z,q,drop:level?profile(s,list,true):q,nx,nz,gx:x-nx*g,gz:z-nz*g,hx:x+nx*w,hz:z+nz*w}
       }
       for(let k=1;k<stations.length;k++){
         const u=stations[k-1],v=stations[k]

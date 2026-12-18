@@ -252,7 +252,7 @@ export function rendererFor(canvas,quality){
     clip:{value:new T.Vector2(camera.near,camera.far)},light:{value:V()},
     region:{value:new T.Vector4(0,0,1,1)},span:{value:new T.Vector2()},pixel:{value:new T.Vector2()},exposure:{value:1},exposureValue:{value:null}}
   const aperture=solarAperture(renderer,uniforms)
-  const meter=exposureMeter(renderer,target,uniforms.exposureValue)
+  const meter=exposureMeter(renderer,target,uniforms.exposureValue,weather)
   const post=new FullScreenQuad(new T.ShaderMaterial({
     uniforms,defines:{SAMPLES:[6,12,16][quality]},depthWrite:false,depthTest:false,
     vertexShader:'varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:process

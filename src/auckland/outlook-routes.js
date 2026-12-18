@@ -1,4 +1,5 @@
 import {lanesAcross} from './streetscape-markings.js'
+import {sealedPath} from './streetscape-path-finish.js'
 import {strokeWalk} from './streetscape-sections.js'
 import {footwaySides,footwayOffset} from './streetscape-access.js'
 import {unpackSheet} from './archive.js'
@@ -66,7 +67,7 @@ export function roadPage(raw,n){
     }
     bayDividers(g,bays,'#ffed00',.128)
   }
-  const roads=[]
+  const roads=[],pavedPaths=[]
   for(let i=0;i<s.r.length;i++){
     const r=s.r[i]
     const [id,k,size,lanes,flags,speed,name,path]=r
@@ -80,10 +81,14 @@ export function roadPage(raw,n){
       }
       if(k===9)line(path,.05,w,'#007400')
       if(k<=5||k===6&&speed>60||k===16)roads.push(r)
+    }else if(sealedPath(id,k,flags)){
+      pavedPaths.push(r)
     }else if(k!==15){
       line(path,.05,w,(flags>>10&3)===2?'#005100':k!==21?'#00cf00':aisles[i]?'#d70000':'#008900')
     }
   }
+  // Match the surface precedence of the full- and medium-detail blocks.
+  for(const r of pavedPaths)line(r[7],.05,r[2]*.01,'#d70000')
   if(s.c.length){
     g.beginPath()
     for(const polygon of s.c)for(const path of polygon){

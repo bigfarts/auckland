@@ -1,5 +1,7 @@
 import {shoreCuts} from './shore-subdivide.js'
 import {outcrops} from './coastal-mesh.js'
+import {hasHeadDeck} from './coastal-head-level.js'
+import {beachStairs as hamiltonFlights} from './coastal-hamilton-level.js'
 import {boardwalkPaint,tamakiShoulder} from './coastal-boardwalk-paint.js'
 import {strand} from './strand.js'
 import {joinWeight,sealJunctions,shoulderEdges} from './terrain-joins.js'
@@ -15,6 +17,7 @@ import {silverdaleNear} from './terrain-silverdale.js'
 import {depotNear} from './terrain-depot-plan.js'
 import {depotMesh} from './terrain-depot.js'
 import {campbellStairs} from './architecture-campbell-entry.js'
+import {displayFloors,openDisplays} from './architecture-showroom-floors.js'
 import {campbellSteps,campbellCut,openCampbell} from './architecture-campbell-plan.js'
 import {completedCampbell} from './architecture-campbell-mass.js'
 import {silverdalePaint,silverdaleMesh} from './terrain-silverdale-mesh.js'
@@ -57,6 +60,7 @@ import {hamerPaint,hamerLanes} from './architecture-yard-paint.js'
 import {paintPublic} from './architecture-public-paving.js'
 import {anzacApron} from './architecture-anzac.js'
 import {lornePaint,lorneCut,openLorne} from './architecture-public-lorne.js'
+import {sealedPath,bitumenPath} from './streetscape-path-finish.js'
 import {surfaceDetails} from './streetscape-surface.js'
 import {raisedTables} from './streetscape-tables.js'
 import {priorityLanes} from './priority.js'
@@ -220,7 +224,8 @@ export function raster(b,size,groundHeight=null){
   const campus=b.level<2&&campusCut(cx,cz,radius+pad)
   const lorne=b.level<2&&lorneCut(cx,cz,radius+pad)
   const foyer=b.level<2&&campbellCut(cx,cz,radius+pad)&&campbellReady(b)
-  const cuts=foyer||lorne||campus||trench||freight||lambie||cutStations(cx,cz,radius+pad)
+  const floors=b.level<2&&displayFloors(b,pad)
+  const cuts=foyer||!!floors||lorne||campus||trench||freight||lambie||cutStations(cx,cz,radius+pad)
   const g=canvas.getContext('2d',{alpha:port||cuts,willReadFrequently:true})
   g.fillStyle=PASTURE;g.fillRect(0,0,size,size)
   g.setTransform(ppm,0,0,ppm,(pad-ox)*ppm,(pad-oz)*ppm)
@@ -282,8 +287,11 @@ export function raster(b,size,groundHeight=null){
   }
   if(b.level<2)pathMargins(g,b,pad)
   restoreWalks?.()
+  const pavedPaths=[]
   for(const item of items){
     if(item.id===945992104)continue
+    if(item.id===7637900&&hamiltonFlights.length)continue
+    if(hasHeadDeck(item.id))continue
     const {k,w,flags,road}=item
     if(road){
       if(edenRoad(item.id))stroke(g,item,w+5.412,PATH)
@@ -298,9 +306,14 @@ export function raster(b,size,groundHeight=null){
       }
     }else if(k!==17&&k!==21&&item.id!==971777364){
       const gravel=(flags>>10&3)===2
-      stroke(g,item,w,gravel?GRIT:k===11?STONE:PATH)
+      if(sealedPath(item.id,k,flags))pavedPaths.push(item)
+      else stroke(g,item,w,gravel?GRIT:k===11?STONE:PATH)
     }
   }
+  // Inferred concrete along a road can coincide with an explicitly
+  // surveyed shared path. Resolve that overlap before painting the
+  // carriageway, crossings and stop furniture, regardless of way order.
+  for(const item of pavedPaths)stroke(g,item,item.w,bitumenPath)
   gardenCourts(g,b,pad)
   ngaohoPaint(g,b)
   campusPaving(g,b,pad)
@@ -404,6 +417,7 @@ export function raster(b,size,groundHeight=null){
   if(campus)openCampus(g)
   if(lorne)openLorne(g)
   if(foyer)openCampbell(g)
+  if(floors)openDisplays(g,floors)
   cutPaving(g,b)
   if(silverdaleNear(cx,cz,radius+pad))silverdalePaint(g)
   if(port){

@@ -9,6 +9,9 @@ import {apronPosts,edgeLights,fieldGrades} from '../src/auckland/night-lamps-air
 import {pathPosts,alfredPosts} from '../src/auckland/night-lamps-campus-paths.js'
 import {princesPosts} from '../src/auckland/night-lamps-campus-sites.js'
 import {campusLampPosts,bronzeLantern,glennLights,houseLantern} from '../src/auckland/night-lamps-campus.js'
+import {campbellEntry} from '../src/auckland/architecture-campbell-entry.js'
+import {campbellLocal} from '../src/auckland/architecture-campbell-plan.js'
+import {foyerFixtures} from '../src/auckland/night-lamps-campbell.js'
 import {princesParking} from '../src/auckland/streetscape-princes.js'
 import {glennFrame} from '../src/auckland/university-glenn-plan.js'
 import {housePoint,angle as houseAngle} from '../src/auckland/university-house-plan.js'
@@ -721,5 +724,35 @@ for(const [east,south] of streets){
   }
 }
 assert.ok(fittings>48)
+
+// Every source in the double-height lobby and street soffit should
+// coincide with a physical lens, including the recessed reception desk.
+{
+  area(1380,-410,140)
+  const b=new District(world,1320,-420,60,0,1)
+  const lights=[]
+  for(const group of Object.values(foyerFixtures)){
+    for(const u of group.u)for(const v of group.v)lights.push([u,group.y,v])
+  }
+  assert.equal(lights.length,32)
+  function lens(x,y,z){
+    const p=b.worldPoint(x,y,z)
+    const [u,v]=campbellLocal(p.x,p.z)
+    const i=lights.findIndex(([a,h,c])=>Math.hypot(a-u,h-p.y,c-v)<.004)
+    assert.ok(i>=0,'Unlit Campbell fitting at '+[u,p.y,v])
+    lights.splice(i,1)
+  }
+  const face=b.face.bind(b),pipe=b.pipe.bind(b)
+  b.face=(id,c,a,d,e,...etc)=>{
+    if(id==='archLantern'&&a[1]===e[1])lens((a[0]+e[0])/2,a[1],(a[2]+e[2])/2)
+    return face(id,c,a,d,e,...etc)
+  }
+  b.pipe=(a,d,r,c,id,...etc)=>{
+    if(id==='archLantern')lens(...a)
+    return pipe(a,d,r,c,id,...etc)
+  }
+  campbellEntry(b)
+  assert.deepEqual(lights,[])
+}
 console.log('Night lighting',table.count,'mapped emitters,',fittings,'street checks,',motorway,'overpass checks,',tunnel,'tunnel checks,',
   line.length,'Lightpath posts,',wash.length/9,'architectural lighting volumes')

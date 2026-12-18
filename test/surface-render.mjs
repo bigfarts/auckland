@@ -48,7 +48,27 @@ export async function groundChecks(page){
       for(let i=0;i<mask.length;i+=4)if(mask[i]>221)ink+=mask[i+2]
       if(ink>255)count++
     }
-    return {report,painted,tar,strip,grass,count}
+    // Use raw mask channels here. Sealed walking surfaces must read as
+    // bitumen in both atlases without turning the path into a traffic lane.
+    const paths=[]
+    for(const [x,z,key,tar] of [[3428.125,-909.875,'2_-1',true],
+           [1576.625,-658.575,'1_-1',true],[-4012.725,-205,'-4_-1',false]]){
+      const block=await visit([x,z,.506,-.367])
+      const n=1504,atlas=roadPage(await payload('sheets/'+key),n)
+      const u=Math.floor((x-1200*Math.floor(x/1200)+2)*n/1204)
+      const v=Math.floor((z-1200*Math.floor(z/1200)+2)*n/1204)
+      const packed=atlas[u+n*v],far=[packed>>12,packed>>8&15]
+      const near=[]
+      for(const [level,size] of [[0,1536],[1,576],[2,192]]){
+        const b=new District(region.world,block.ox,block.oz,120,level,1)
+        const {mask}=raster(b,size)
+        const j=Math.floor((x-b.ox+2)*size/124)
+        const k=Math.floor((z-b.oz+2)*size/124)
+        near.push(Array.from(mask.slice(4*(k*size+j),4*(k*size+j)+3)))
+      }
+      paths.push({key,tar,far,near})
+    }
+    return {report,painted,tar,strip,grass,count,paths}
   })
   console.log('Street and car park masks',JSON.stringify(data))
   assert.ok(data.count>=18,'Street markings disappeared on medium-distance tiles')
@@ -56,6 +76,13 @@ export async function groundChecks(page){
   assert.ok(data.tar>10500&&data.painted>350,'Missing car park in the aerial atlas')
   for(const item of data.report){
     assert.ok(item.tar>3440&&item.ink>75,'Missing near or mid-distance line paint')
+  }
+  for(const {key,tar,far,near} of data.paths){
+    assert(tar?far[0]>8&&far[1]<5:far[1]>8&&far[0]<5,'Wrong path in distant atlas '+key)
+    for(const [r,g,b] of near){
+      assert(r<48&&g>180,'Walking strip classified as a road or grass '+key)
+      assert(tar?b>197&&Math.abs(g-216)<9:b<12,'Wrong path material '+key)
+    }
   }
   await vergeSeason(page)
 }

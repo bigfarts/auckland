@@ -77,6 +77,12 @@ export function campbellStepBlocked(x,z,r){
   return false
 }
 
+export const lobbyPots=[
+  [50.927,9.522,.271,.525,0x9e9a85,.682],
+  [51.039,10.11,.214,.364,0x8e7561,.742],
+  [54.43,12.145,.384,.494,0x918877,1.346]
+]
+
 export function campbellBlocked(x,z,r){
   const [u,v]=campbellLocal(x,z)
   if(Math.hypot(u-66.88,v-3.614)<.317+r)return true
@@ -90,9 +96,9 @@ export function campbellBlocked(x,z,r){
     overlap(60.919,63.683,6.916,7.134)||
     overlap(63.537,63.725,6.91,13.93)||
     overlap(50.402,63.729,12.81,13.937))return true
-  // Low seats, welcome counter, steel lift lining and fluted divider.
-  if(overlap(53.184,54.026,6.803,9.746)||
-    overlap(59.802,60.605,7.738,10.046)||
+  // Glazed returns and the seating area stay clear of the entry.
+  for(const [a,d,w] of lobbyPots)if(Math.hypot(u-a,v-d)<w+r)return true
+  if(overlap(59.802,60.605,7.738,10.046)||
     overlap(59.181,63.587,10.58,12.818))return true
   if(overlap(50.398,60.115,1.179,1.375)||
     overlap(50.409,52.403,1.273,3.894)||
@@ -108,8 +114,10 @@ export function openCampbell(g){
   const p=campbell
   g.save()
   g.transform(p.c,p.s,p.s,-p.c,p.x,p.z)
-  g.clearRect(50.51,4.133,10.472,9.614)
-  g.clearRect(60.875,6.998,2.755,6.749)
+  g.clearRect(50.291,4.133,10.705,9.614)
+  // Recesses behind the hatch and the glazed staff door.
+  g.clearRect(48.678,10.266,1.78,2.052)
+  g.clearRect(60.875,6.998,2.797,6.749)
   g.restore()
 }
 

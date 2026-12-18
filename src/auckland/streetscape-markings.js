@@ -6,6 +6,7 @@ import {usableRoad} from './streetscape-access.js'
 import {busStop} from './streetscape-stops.js'
 import {closest,controlAt,junctions,stopCode,stopDistance,survey,verge} from './streetscape-survey.js'
 import {surveyGroups} from './streetscape-names.js'
+import {measuredApproach,surveyTables} from './streetscape-control-survey.js'
 import {splitters,islandSurface,turningFan,medianApproaches,medianGuide} from './streetscape-splitters.js'
 
 const tar='#ff0000',white='#ff00ff',yellow='#ffffff',green='#ffff00'
@@ -279,6 +280,12 @@ export function zebras(b,points,posts){
   const result=[]
   const discs=posts.filter(beacon)
   const region=b.region
+  for(const p of surveyTables(b.cx,b.cz,b.size*.5+22)){
+    const hit=region.roadAt(p.x,p.z,3,r=>r.id===p.id,true)
+    if(!hit)continue
+    const nearby=discs.filter(q=>(q.x-p.x)**2+(q.z-p.z)**2<10.2**2)
+    result.push({...p,road:hit.road,nearby})
+  }
   function add(a,measured){
     const {x,z,road}=a
     const {tx,tz,half}=road
@@ -301,6 +308,7 @@ export function zebras(b,points,posts){
     if(a)add(a,true)
   }
   for(const p of discs){
+    if(result.some(q=>q.swedish&&q.nearby.includes(p)))continue
     const a=region.roadAt(p.x,p.z,13,usableRoad,true)
     if(!a||a.d>a.road.half+2.69)continue
     const {tx,tz,half}=a.road
@@ -360,22 +368,27 @@ export function* walkingCrossings(b){
 
 function planCrossings(b,points,posts,nodes,arms){
   const places=[],cuts=[]
-  function add(x,z,tx,tz,half,kind,road,skew=0){
+  function add(x,z,tx,tz,half,kind,road,skew=0,spec){
     if(closest(places,x,z,3.96))return
-    const width=kind==='zebra'?(road?.id===874479618?4.62:2.89):kind==='signal'?2.53:1.93
+    const width=spec?.width??(kind==='zebra'?(road?.id===874479618?4.62:2.89):kind==='signal'?2.53:1.93)
     for(const sign of [-1,1]){
       const a=x+(tz+tx*skew)*sign*half,c=z+(-tx+tz*skew)*sign*half
-      cuts.push({x:a,z:c,tx,tz,nx:tz*sign,nz:-tx*sign,width,kind})
+      cuts.push({x:a,z:c,tx,tz,nx:tz*sign,nz:-tx*sign,width,kind,level:spec?.swedish})
     }
-    places.push({x,z,tx,tz,half,kind,width,road})
+    places.push({x,z,tx,tz,half,kind,width,road,bars:spec?.bars})
   }
   for(const {j,e,kind,distance,axis} of arms){
     if(kind!=='signal')continue
+    const plan=measuredApproach(j,e)
+    if(plan){
+      for(const p of plan.walks)add(p.x,p.z,p.tx,p.tz,p.half,'signal',null,0,p)
+      continue
+    }
     const d=j.branch?distance-2.31:0
     const {x,z,tx,tz}=axis.at(d)
     add(x,z,tx,tz,e.width*.5,'signal')
   }
-  for(const p of zebras(b,points,posts))add(p.x,p.z,p.tx,p.tz,p.half,'zebra',p.road)
+  for(const p of zebras(b,points,posts))add(p.x,p.z,p.tx,p.tz,p.half,'zebra',p.road,0,p)
   for(const p of points){
     if(p.k!==2||p.note==='zebra')continue
     const a=b.region.roadAt(p.x,p.z,3.42,usableRoad,true)
@@ -393,8 +406,47 @@ function planCrossings(b,points,posts,nodes,arms){
   return {places,cuts}
 }
 
+// A five-lane arterial with a shared centre pocket. Draw both bus boxes
+// against the same measured approach so they follow the bend downstream.
+function paintedPocket(g,a,plan,clear){
+  const {distance,axis,e,length}=a
+  const span=Math.min(31.78,length-.09)
+  const track=(col,offset,width,l=0,r=span,dash)=>axis.path(g,distance+l,distance+r,offset,width,col,dash)
+  if(clear){
+    track(tar,0,e.width-.106,-distance)
+    return
+  }
+  function at(t,draw){
+    const p=axis.at(distance+t)
+    g.save()
+    orient(g,p.x,p.z,p.tx,p.tz)
+    draw()
+    g.restore()
+  }
+  const w=3.066,inner=4.557,outer=inner+w
+  at(0,()=>mark(g,white,-outer,-.164,outer+1.345,.328))
+  track(white,1.342,.132)
+  track(white,-1.334,.123,0,Math.min(span,14.76))
+  track(white,-1.334,.123,14.76,span,[2,4])
+  at(plan.turnAt,()=>arrow(g,0,-1.907,1))
+  for(const side of [-1,1]){
+    const [l,r]=side<0?plan.bus:plan.opposite
+    const centre=side*(inner+w*.5)
+    track(green,centre,w-.119,l,r)
+    track(white,side*inner,.121,0,span,[3.21,1.16])
+    at((l+r)*.5,()=>{
+      g.translate(centre,0)
+      if(side>0)g.rotate(Math.PI)
+      letters(g,'BUS',white,0,1.494,2.082,2.071)
+      letters(g,'LANE',white,0,-1.494,2.449,2.071)
+    })
+  }
+}
+
 function approach(g,b,a,clear){
   const {e,distance,kind,length,axis}=a
+  const measured=kind==='signal'&&measuredApproach(a.j,e)
+  if(measured?.centrePocket)return paintedPocket(g,a,measured,clear)
   const {width,n,flags}=e
   const gate=kind==='signal',one=flags&1,urban=flags&128
   const {count:total,pitch:lane,median,left:edge}=lanesAcross(width,n,flags,e.name,e.id)
@@ -430,7 +482,7 @@ function approach(g,b,a,clear){
     if(gate){
       if(length>11.3&&a.j.branch&&n>=3){
         const l=e.tips.some(q=>q.angle<-.674),r=e.tips.some(q=>q.angle>.674)
-        const turn=count>1?i===0&&r?1:i===count-1&&l?-1:0:0
+        const turn=measured?.turns?.[i]??(count>1?i===0&&r?1:i===count-1&&l?-1:0:0)
         place(6.31,()=>arrow(g,x,-2.24,turn))
       }
       continue
@@ -514,7 +566,7 @@ function crossing(g,p,w){
   if(kind==='signal'){
     for(const sign of [-1,1])mark(g,white,-half+.082,sign*radius-.063,half*2-.164,.126)
   }else{
-    const n=Math.max(3,Math.round((half*2-.36)/.919)),step=(half*2-.36)/n
+    const n=p.bars||Math.max(3,Math.round((half*2-.36)/.919)),step=(half*2-.36)/n
     mark(g,tar,-half+.058,-radius-.151,half*2-.116,width+.302)
     for(let i=0;i<n;i++)mark(g,white,-half+.18+i*step+step*.183,-radius,step*.634,width)
     const single=p.road.flags&1

@@ -109,12 +109,13 @@ function steppedHeader(b,u){
   }
 }
 
-export function frontPlate(b,u){
+export function frontPlate(b,u,room){
   const c=tenantPaint(u),{sheet:colour,edge}=c
   const {l,r,t,width,head,top,grade}=u
   // The glazing streams separately under the shell. A dark reveal closes
   // each bay while its own street tile is still loading.
-  field(b,l,r,Math.min(grade,u.main.grade)-1.5,head,.026,shade(colour,.518),'plaster',.417)
+  field(b,l,r,Math.min(grade,u.main.grade)-1.5,room?room.base:head,.026,shade(colour,.518),'plaster',.417)
+  if(room)field(b,l,r,room.top,head,.026,shade(colour,.518),'plaster',.417)
   sheet(b,u,head-.027,top,.079,u.office?0x454f56:colour)
   b.box(t,top+.019,.04,width+.012,.107,.392,u.office?white:shade(colour,.88))
   const above=head+.271

@@ -51,6 +51,16 @@ import {landMesh,detailSurface} from './ground.js'
 import {lettering} from './lettering.js'
 import {meshFrom} from './materials.js'
 
+// These raised or recessed floors replace the terrain under the walker.
+// The underlying grass and road masks still describe the ground below.
+// Use the same elevation for both movement and the footstep material,
+// including on platforms and ramps at different levels.
+function deckAt(world,u,v,prior){
+  const h=prior==null?null:prior+home.alt
+  return walkFloor(u,v)??boardLevel(u,v,h)??universityFloor(u,v,h)??publicFloor(u,v,world)??
+    silverdaleFloor(u,v,h)??depotFloor(u,v,h)??court(u,v,h)??lynnFloor(u,v,h)??stationFloor(u,v,h)
+}
+
 function dispose(group){
   group.removeFromParent()
   group.traverse(node=>{
@@ -466,9 +476,9 @@ export class Stream{
     }
     return pose
   }
-  surfaceAt(x,z){
+  surfaceAt(x,z,prior=null){
     const [u,v]=toRegion(x,z)
-    if(walkFloor(u,v)!=null)return 'paving'
+    if(deckAt(this.world,u,v,prior)!=null)return 'paving'
     const paint=this.mat.roadFootprint,tile=paint?.finePaint.value?.image,centre=paint?.focusPatch.value
     if(tile&&centre.z>0){
       const i=Math.floor(((u-centre.x)*centre.z+.5)*tile.width)
@@ -485,20 +495,8 @@ export class Stream{
   }
   floor(x,z,prior=null){
     const [u,v]=toRegion(x,z)
-    const shore=walkFloor(u,v)
-    if(shore!=null)return shore-home.alt
-    const level=boardLevel(u,v,prior==null?null:prior+home.alt)
-    if(level!=null)return level-home.alt
-    const campus=universityFloor(u,v,prior==null?null:prior+home.alt)
-    if(campus!=null)return campus-home.alt
-    const porch=publicFloor(u,v,this.world)
-    if(porch!=null)return porch-home.alt
-    const parking=silverdaleFloor(u,v,prior==null?null:prior+home.alt)??depotFloor(u,v,prior==null?null:prior+home.alt)
-    if(parking!=null)return parking-home.alt
-    const terrace=court(u,v,prior==null?null:prior+home.alt)
-    if(terrace!=null)return terrace-home.alt
-    const platform=lynnFloor(u,v,prior==null?null:prior+home.alt)??stationFloor(u,v,prior==null?null:prior+home.alt)
-    if(platform!=null)return platform-home.alt
+    const floor=deckAt(this.world,u,v,prior)
+    if(floor!=null)return floor-home.alt
     const ground=this.world.terrain(u,v)
     if(nearAlbert(u,v)&&Math.abs(across(u,v))<3&&along(u,v)>-2&&along(u,v)<104.6){
       const step=stairFloor(u,v,prior==null?null:prior+home.alt)

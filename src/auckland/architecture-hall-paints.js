@@ -38,7 +38,7 @@ const surfaces={
   'KBB Music':[grey,dark,off,6,grey],
   'Kreem':[off,charcoal,white,2,charcoal],
   'The Beauty Boutique':[off,dark,white,11,aluminium],
-  'Naturally Organic':[grey,0x68803e,white,1,grey],
+  'Naturally Organic':[grey,0x68803e,white,13,grey],
   'Smart Supermarket':[grey,0x326d42,white,1,charcoal],
   'Resene':[0x3b424c,blue,white,10,grey],
   'Harvey Norman':[aluminium,red,white,0,red],
@@ -47,7 +47,20 @@ const surfaces={
   'Ajisen Ramen':[charcoal,red,white,3,dark],
   'Peking Roast Duck':[grey,0x8b2323,white,3,charcoal],
   'Star Seafood Restaurant':[grey,0x8b2323,white,3,charcoal],
-  'YH Hair Salon':[grey,dark,white,11,grey]
+  'YH Hair Salon':[grey,dark,white,11,grey],
+  'The Outlet':[grey,dark,white,4,grey],
+  'Da Hua':[grey,0x9a2727,white,1,grey],
+  'Hospice Shop':[off,0x7b4455,white,4,grey],
+  'Ballentynes':[off,0x3f3a36,white,4,grey],
+  'Brand New Face Clinic':[off,0x565559,white,5,grey],
+  'Ziera Shoes':[off,0x302e2c,white,4,grey],
+  'Baby On The Move':[grey,0x5d254e,white,4,grey],
+  'Totally Workwear':[charcoal,ink,white,4,ink],
+  'Early Settler':[grey,0x333132,white,0,grey],
+  'Feltex Carpets':[grey,0x23546a,white,4,grey],
+  "Victor's Choice Furniture":[grey,dark,white,0,grey],
+  'Dagu Rice Noodle':[off,0x922924,white,3,grey],
+  'Shosha':[grey,dark,white,1,grey]
 }
 const alternatives=[
   [aluminium,0x36444b,white,0,grey],[grey,0x49514b,off,4,aluminium],

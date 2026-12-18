@@ -115,7 +115,9 @@ export function grip(site,tree,x,z){
   const g=b.batch('bark')
   const batch={
     p:g.p,
-    vertex(p,n,c,u,v,light){b.vert(g,p,n,c,u,v,light)},
+    // The ordinary mesh uses the shared bark map rather than the
+    // procedural wood shader. Keep its exposed lichen at a root scale.
+    vertex(p,n,c,u,v,light){b.vert(g,p,n,c,u,.124*v,light)},
     quad(i,j){g.i.push(i,i+1,j+1,i,j+1,j)}
   }
   const random=jitterSeed(tree.key+23)
@@ -127,7 +129,7 @@ export function grip(site,tree,x,z){
   const lean=1.278*rise/tree.h
   const centre=vec(x+tree.dx*lean,tree.y+.055+rise,z+tree.dz*lean)
   for(let j=0;j<count;j++){
-    const hue=tint(j%2?0x896f5e:0x927568,random(.66,.98))
+    const hue=tint(j%2?0xabb6be:0xb5bfca,random(.75,.98))
     const a=bias+2.39996*j+random(-.274,.274)
     const span=radius*random(2.67,5.64)
     const width=radius*random(.41,.66)
@@ -148,7 +150,7 @@ export function grip(site,tree,x,z){
     }
     if(path.length<4)continue
     path.at(-1).y-=.41
-    limb(batch,path,radii,sides,hue,{phase,shade:.823})
+    limb(batch,path,radii,sides,hue,{phase,steps:b.level?1:2,shade:.842})
     if(!b.level&&path.length>6){
       const joint=path[3]
       const v=vec(Math.cos(a+.681),0,Math.sin(a+.681))

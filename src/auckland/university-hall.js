@@ -6,6 +6,7 @@
 import {Vector2,ShapeUtils} from '../../vendor/three/three.module.js'
 import {frame} from './architecture-frame.js'
 import {edges,corners} from './roofs.js'
+import {hallReception} from './university-hall-reception.js'
 
 const northern=-813557415,southern=-1088389136,podium=-1167684912
 const charcoal=0x31383c,zinc=0x8b9492,clay=0xa66148,brick=0x805448,terracotta=0xb55740
@@ -258,7 +259,8 @@ function road(b,e,f,pylon,north){
  const d=north?.741:a
  if(!north){
    f.plate(0,w,37.284,47.261,-.034,plinth,22)
-   entry(f,0,w,low,pylon,w-4.045)
+   if(pylon&&b.level<2)hallReception(b,e,low,floor)
+   else entry(f,0,w,low,pylon,w-4.045)
    if(pylon&&!f.far){
      f.strip(w-6.059,w-2.028,46.614,47.084,-.052,.658,0x635f59)
      f.strip(w-5.757,w-2.329,47.079,47.089,.192,.628,0x373838)
@@ -282,7 +284,7 @@ function road(b,e,f,pylon,north){
  }
  if(f.far)return
  for(let i=0;i<=Math.floor(w/3.581);i++){
-   const x=w*i/Math.floor(w/3.581)
+   const x=pylon&&i===3?w-4.045:w*i/Math.floor(w/3.581)
    f.strip(x-.081,x+.081,low-.078,floor-.022,-.007,.167,zinc)
  }
 }

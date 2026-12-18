@@ -9,7 +9,7 @@ import {species,trunkSize} from './vegetation-species.js'
 import {clamp} from './world.js'
 
 const fields=16
-const dense=new Set(['scrub','hedge','shrub','flowers','karamu','kawakawa','creeper','citrus','camellia'])
+const dense=new Set(['scrub','hedge','shrub','flowers','karamu','kawakawa','creeper','citrus','camellia','griselinia'])
 
 // Only ground-level trees with a well resolved stem have a matching
 // footprint in the worker's rolling high-resolution terrain layer.
@@ -35,7 +35,9 @@ export function plantContacts(site,trees){
   const data=new Float32Array(fields*trees.length)
   let n=0
   for(const t of trees){
-    if(t.wet||t.deck&&!t.vessel||t.form==='nest'||t.y<.076)continue
+    // Raised planters on suspended floors carry the vessel marker
+    // only. A ground-level pot also supplies its measured base radius.
+    if(t.wet||t.deck&&!t.vessel?.r||t.form==='nest'||t.y<.076)continue
     const width=Math.sqrt(t.rx*t.rz)
     const diameter=trunkSize(t),stem=width*diameter*.61
     const rock=t.form==='basalt'||t.form==='stone'

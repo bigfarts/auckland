@@ -11,20 +11,34 @@ void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`
 function stage(uniforms,fragmentShader){
   return new FullScreenQuad(new T.ShaderMaterial({uniforms,fragmentShader,vertexShader,depthTest:false,depthWrite:false}))
 }
-export function exposureMeter(renderer,frame,output){
+export function exposureMeter(renderer,frame,output,weather={}){
   // A sequence of hardware mip reductions loses low-light precision
   // in 8 bits, especially as a thin edge passes through the meter.
   const type=frame.texture.type
   const meter=new T.WebGLRenderTarget(64,32,{type,depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
-  const read=stage({radiance:{value:frame.texture},zmap:{value:frame.depthTexture}},`
+  const read=stage({
+    radiance:{value:frame.texture},zmap:{value:frame.depthTexture},
+    sceneGrade:weather.sceneGrade??{value:new T.Vector3(1,1,1)},
+    nightLevel:weather.nightLevel??{value:0}
+  },`
     varying vec2 v;
     uniform sampler2D radiance;
     uniform sampler2D zmap;
+    uniform vec3 sceneGrade;
+    uniform float nightLevel;
     void main(){
       vec2 data=vec2(0.);
+      // A lit interior compensates for the exterior grade before
+      // tone mapping. Read its final radiance here. Otherwise the
+      // meter sees the reciprocal night gain and darkens the room.
+      vec3 fixtures=mix(vec3(1.),sceneGrade,smoothstep(0.,.754,nightLevel));
       for(int j=0;j<4;j++){
         vec2 p=v+vec2((j%2==0?-.25:.25)/64.,(j<2?-.25:.25)/32.);
-        float y=dot(texture2D(radiance,p).rgb,vec3(.22,.71,.07));
+        vec4 pixel=texture2D(radiance,p);
+        // .6171875 survives 8-bit storage (157/255) and remains
+        // distinct from .625 signs and small emitters (159/255).
+        if(abs(pixel.a-.6171875)<.00275)pixel.rgb*=fixtures;
+        float y=dot(pixel.rgb,vec3(.22,.71,.07));
         if(isnan(y)||isinf(y)||y<0.)continue;
         float pointWeight=(1.-.66*dot(p-.5,p-.5))*(1.-.86*smoothstep(.9986,.99999,texture2D(zmap,p).r));
         data+=pointWeight*vec2(clamp((log2(.012+y)+6.5)/8.,0.,1.),1.);

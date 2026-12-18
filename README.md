@@ -111,6 +111,8 @@ The supplied survey and light data are prebuilt. Rendering does not require raw 
 
 For a fresh street-network export from the matching raw caches, run `python3 scripts/auckland/network.py CACHE --widths scripts/data/road-widths.npz`. The archive records kerb-to-kerb fits from the mapped kerbs, laser scan and orthophotos. It validates way IDs, baseline widths and flags before changing a value. Regenerate it with `scripts/auckland/roadwidth.py` if the underlying sources change. These corrections are already included in the checked-in survey.
 
+Run `python3 scripts/auckland/path-finish.py CACHE` after refreshing OpenStreetMap to rebuild the index of explicitly sealed footpaths, shared paths and tracks. Add `--check` to verify the committed data against the matching `ways.gz`. The near and distant street renderers use the same index.
+
 Useful URL parameters include `?q=0` (Light), `?q=1` (High), `?q=2` (Ultra) and `?at=1` through `?at=9`. The camera in `here=x,z,yaw,pitch,altitude,fov` uses offsets from NZTM2000 easting 1756000 and northing 5919600. The Z axis points south. Yaw and pitch are radians. The last two fields specify the flight altitude in NZVD2016 metres and vertical field of view in degrees. Omit them to start on the ground.
 
 Manual weather values are `clear`, `broken`, `overcast`, `mist`, `rain` and `squall`. An example is `?weather=broken&date=2026-12-18&hour=06:04&rate=60`. The clock runs at a multiple of real time. A rate of zero freezes the clock. Cloud cover and rain are fractions, wind speed is in metres per second, and bearing is the direction the wind comes from in degrees clockwise from north. A shared URL stores local conditions without enabling a network connection.

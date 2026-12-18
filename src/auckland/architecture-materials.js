@@ -14,6 +14,8 @@ import {printMaterial} from './architecture-print.js'
 import {universityMaterials} from './university.js'
 import {roomRay,retailCeiling,retailFloor} from './architecture-shop-light.js'
 import {displayCabinets} from './architecture-displays.js'
+import {campbellMaterial} from './architecture-campbell-finish.js'
+import {fitoutShader} from './architecture-showroom-material.js'
 import {ferryDial} from './quay-dial.js'
 import {flagMaterial} from './harbour.js'
 
@@ -405,11 +407,16 @@ export function architectureMaterials(mat){
   universityMaterials(mat)
   mat.ferryDial=ferryDial()
   mat.quayEnsign=flagMaterial()
+  const shopStock={value:inventories()}
   const aisle=mat.archAisle=new T.MeshLambertMaterial({vertexColors:true})
   aisle.customProgramCacheKey=()=> 'Diffused light along an indoor arcade'
   aisle.onBeforeCompile=s=>{
+    s.uniforms.shopStock=shopStock
     s.vertexShader='varying vec2 hallUV;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nhallUV=uv;')
-    s.fragmentShader='varying vec2 hallUV;\n'+lampExposure+s.fragmentShader.replace('#include <opaque_fragment>',`
+    s.fragmentShader='varying vec2 hallUV;\nuniform sampler2D shopStock;\n'+lampExposure+s.fragmentShader.replace('#include <opaque_fragment>',`
+      if(hallUV.x<=-128.){
+        ${fitoutShader}
+      }else{
       // Normalized coordinates of the nearest overhead fixture. A wide
       // frosted diffuser approximates a continuous row at walking height.
       float pavement=step(64.,hallUV.x);
@@ -427,10 +434,11 @@ export function architectureMaterials(mat){
       vec3 fixture=vColor.rgb*vec3(1.,.895,.772)*local;
       outgoingLight+=fixture+luminous(fixture*.697);
       outgoingLight*=mix(1.,shine,pavement);
+      }
       #include <opaque_fragment>
     `)
   }
-  const shopStock={value:inventories()}
+  campbellMaterial(mat)
   const glass=mat.urbanGlass=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   glass.customProgramCacheKey=()=> 'Auckland bays and shopfronts'
   glass.onBeforeCompile=s=>{

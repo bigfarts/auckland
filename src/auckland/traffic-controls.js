@@ -2,9 +2,12 @@
 // junction, especially where one carriageway splits around a refuge.
 // Follow the surveyed graph. Never join roads by plan distance alone.
 import {clamp} from './world.js'
+import {measuredApproach} from './streetscape-control-survey.js'
 
 export function stopDistance(e,j){
   if(j.gate&&!j.branch)return 2.64
+  const measured=j.gate&&measuredApproach(j,e)
+  if(measured?.stop)return measured.stop
   let offset=0
   for(const r of j.arms.values()){
     const dot=Math.abs(e.tx*r.tx+e.tz*r.tz)

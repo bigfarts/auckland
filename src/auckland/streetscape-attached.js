@@ -8,6 +8,7 @@ import {groundAt} from './streetscape-height.js'
 import {crossesCourt} from './streetscape-courts.js'
 import {insideArcade} from './architecture-walk.js'
 import {lobbyEntries} from './architecture-lobby-entry.js'
+import {lobbyStairs} from './architecture-approach.js'
 import {patioPlan} from './streetscape-row-gardens.js'
 
 function candidates(world,ax,az,nx,nz,drive){
@@ -193,14 +194,19 @@ export function lobbyCandidate(r){
     (r[3]>=57||r[10]?.some(a=>a[0]>=57))
 }
 const lobbies=new WeakMap()
+export function lobbyApproach(world,m,door){
+  const {e,t,w,grade}=door
+  const q={e,w:e.w,limit:1.441,y:grade+.149,lobby:door,door:{x:t,w}}
+  return connect(world,m,q,q.door,false)
+}
+
 export function lobbyLinks(world,m){
   const prev=lobbies.get(m)
   if(prev?.world===world)return prev.paths
   const paths=[]
   for(const door of lobbyEntries(world,m)){
-    const {e,t,w,x:ax,z:az,nx,nz,grade}=door
-    const q={e,w:e.w,limit:1.441,y:grade+.149,lobby:door,door:{x:t,w}}
-    const path=connect(world,m,q,q.door,false)
+    const {w,x:ax,z:az,nx,nz}=door
+    const path=lobbyApproach(world,m,door)
     const p=path||{ax,az,bx:ax+nx*.261,bz:az+nz*.261,half:w*.5+.12,
       joined:true,drive:false,row:m.id,maskOnly:true}
     p.lobby={door,m}
@@ -283,5 +289,8 @@ function stoop(b,p){
 
 export function attachedSteps(b,paths){
   if(b.level)return
-  for(const p of paths)if(p.unit&&!p.drive&&(!p.patio||p.slot)&&b.covers(p.ax,p.az))stoop(b,p)
+  for(const p of paths)if(p.unit&&!p.drive&&(!p.patio||p.slot)&&b.covers(p.ax,p.az)){
+    if(p.lobby&&lobbyStairs(b,p,paths))continue
+    stoop(b,p)
+  }
 }

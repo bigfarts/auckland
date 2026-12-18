@@ -11,7 +11,9 @@ const planted=new Set([
   -74879620,-70845920,-69249885,-62250620,-61645449,-61645447,-31744884,-31744721,-31744702,-31722470,
   -30989447,-23973103,-9781721,-7636785,-6083936,
 ])
-export const plantedMedian=(id,sign)=>planted.has(id*sign)
+// The return and opposing lane share a single way ID.
+const turns=new Set([-1346850924,-95629394,-61726861])
+export const plantedMedian=(id,sign)=>planted.has(id*sign)||turns.has(id*sign)
 export function medianWalks(roads){
   for(const r of roads){
     const flags=r[4]

@@ -582,7 +582,7 @@ export function controls(view,quality,initial){
         walked+=Math.min(d,.48)/stride
         pace=mix(pace,clamp(d/(dt+.0001)*.6,0,1),1-Math.exp(-dt*12))
         if(walked-lastStep>1){
-          audio.step(region.surfaceAt(p.x,p.z),sprint)
+          audio.step(region.surfaceAt(p.x,p.z,elevation),sprint)
           lastStep=Math.floor(walked)
         }
       }else pace=0

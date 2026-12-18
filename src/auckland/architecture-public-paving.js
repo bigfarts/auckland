@@ -1,5 +1,6 @@
 import {eden,remuera,mary,birkenhead,teAtatu,panmure,fireCourt as fire} from './architecture-public-walk.js'
 import {paintApproaches} from './architecture-public-approaches.js'
+import {balmoralFrame} from './streetscape-control-survey.js'
 
 // The source imagery resolves these broad sealed approaches. Fill the
 // ground mask before the path, kerb and road layers so their surveyed edges
@@ -48,6 +49,14 @@ function parish(g){
 
 export function paintPublic(g,b){
   if(b.level<2||b.quality>0)paintApproaches(g,b)
+  if(near(b,balmoralFrame,61)){
+    local(g,balmoralFrame)
+    // Paved median refuges between the divided Balmoral Road arms.
+    // Extend behind the kerb so the surveyed seal clips both returns.
+    concrete(g,-2.221,8.71,5.211,48.73,2,27)
+    concrete(g,-3.826,-56.15,5.641,47.42,2,26)
+    g.restore()
+  }
   if(near(b,mary,41))parish(g)
   if(near(b,panmure,59)){
     local(g,panmure)

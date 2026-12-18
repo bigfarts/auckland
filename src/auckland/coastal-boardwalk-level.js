@@ -1,3 +1,5 @@
+import {headSite,headAt,headGrade} from './coastal-head-level.js'
+import {hamiltonSite,hamiltonFloor,hamiltonGrade,hamiltonMargin} from './coastal-hamilton-level.js'
 import {westAt,westGrade} from './coastal-ramp-level.js'
 import {clubFloor,clubGrade} from './coastal-kohi-plan.js'
 import {seaFace} from './coastal-tamaki-sites.js'
@@ -8,10 +10,13 @@ const limit=t=>Math.max(0,Math.min(1,t))
 // Fast broad-phase for both the terrain sampler and the vegetation
 // worker. Only the short list of local sections needs a mitre test.
 export function nearBoardwalk(x,z,pad=0){
-  return x>7524-pad&&x<9716+pad&&z> -944-pad&&z< -447+pad
+  return hamiltonSite(x,z,pad)||headSite(x,z,pad)||
+    x>7524-pad&&x<9716+pad&&z> -944-pad&&z< -447+pad
 }
 export function promenadeName(x,z){
   if(walkFloor(x,z)==null)return
+  if(hamiltonSite(x,z))return 'Hamilton Beach Reserve'
+  if(headSite(x,z))return x<5650?'Cheltenham Steps':'Maungauika Coastal Track'
   if(clubFloor(x,z)!=null)return 'Kohimarama Yacht Club'
   if(x<7591)return 'Mission Bay Beach'
   if(westAt(x,z))return 'Kohimarama Boat Ramp'
@@ -107,6 +112,8 @@ export function slipAt(x,z){
 
 export function walkFloor(x,z){
   if(!nearBoardwalk(x,z))return
+  if(hamiltonSite(x,z))return hamiltonFloor(x,z)
+  if(headSite(x,z))return headAt(x,z)?.h
   const launch=westAt(x,z)
   if(launch)return launch.y
   const club=clubFloor(x,z)
@@ -131,6 +138,8 @@ export function walkFloor(x,z){
 // Fit the near bank to the underside of the planking and the sloping
 // basalt face, keeping unmodified terrain beyond the join with the sand.
 export function beachGrade(x,z,raw){
+  if(hamiltonSite(x,z))return hamiltonGrade(x,z,raw)
+  if(headSite(x,z))return headGrade(x,z,raw)
   const bank=bankGrade(x,z,raw)
   if(x<8060)return westGrade(x,z,bank)
   return clubGrade(x,z,bank)??bank
@@ -195,6 +204,8 @@ export function beachFixture(p){
 // separately, and may overhang the public path from the grass margin.
 export function boardwalkMargin(x,z,r=0){
   if(!nearBoardwalk(x,z))return false
+  if(hamiltonSite(x,z,r))return hamiltonMargin(x,z,r)
+  if(headSite(x,z,r))return !!headAt(x,z,r+.154)
   const slip=slipAt(x,z)
   if(slip&&slip.side<r)return true
   const q=edgeAt(x,z,Math.min(r,1.3))

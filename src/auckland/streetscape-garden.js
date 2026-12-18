@@ -123,7 +123,7 @@ function layout(b,path){
 
 // Bend the top rail continuously into its end posts. Sharing normals
 // around each bend removes the hairline gaps between separate cylinders.
-function handrail(b,x,profile,tint){
+export function handrail(b,x,profile,tint){
   const g=b.batch('metal'),col=rgb(tint)
   const n=8,radius=.021,position=V(),normal=V()
   let previous=-1

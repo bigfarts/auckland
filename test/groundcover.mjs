@@ -16,6 +16,7 @@ import {home,toVilla} from '../src/auckland/archive.js'
 import {lawnMesh} from '../src/auckland/vegetation-lawn.js'
 import {plant,groundHugging} from '../src/auckland/vegetation-flora.js'
 import {treeAxes} from '../src/auckland/vegetation-packet.js'
+import {plantContacts} from '../src/auckland/vegetation-contact.js'
 import {empire,plantings} from '../src/auckland/architecture-whitaker-plan.js'
 import {campbellLocal} from '../src/auckland/architecture-campbell-plan.js'
 import {pondPacket} from '../src/auckland/vegetation-pond-bank.js'
@@ -327,6 +328,7 @@ console.log(wet+' flat pond vertices, '+bank+' clipped bank vertices, '+border.s
 // Also verify that the geometry fits the clearances used by the site
 // planner, including the cheaper, broader middle and distant leaves.
 const plantEnvelopes={kiokio:1.14,kawakawa:1.15,creeper:1.72,flax:1.2,korari:1.22,
+  griselinia:1.162,strelitzia:1.071,
   iris:1.33,lily:1.33,camellia:1.19,citrus:1.16,toetoe:1.18,hydrangea:1.091,
   sedge:1.25,fescue:1.15,hebe:1.115,salvia:1.2,astelia:1.13,nest:1.16,horoeka:1.17,karamu:.947}
 const pa=new T.Vector3(),pb=new T.Vector3(),pc=new T.Vector3()
@@ -396,6 +398,8 @@ for(const [x,z,n] of [[-224,3046,5],[1377,-411,22],[1436,140,28]]){
     for(let j=Math.floor((z-15)/60);j<=Math.floor((z+15)/60);j++){
       const b=new District(world,60*i,60*j,60,0,1)
       treesIn(b)
+      const contacts=plantContacts(new PlantingSite(b),b.crowns)
+      assert(!contacts||contacts.data.every(Number.isFinite),'invalid ground contact on raised bed')
       for(const t of b.crowns)if(t.vessel)vessel.push({...t,x:t.x+b.ox,z:t.z+b.oz})
     }
   assert.equal(vessel.length,n,'incomplete planter at '+x)

@@ -14,6 +14,7 @@ import {alongAvenue} from './vegetation-measured.js'
 import {species} from './vegetation-species.js'
 import {propertyHedges,touchesLotFence} from './vegetation-hedgerows.js'
 import {frontageHedges} from './vegetation-frontage.js'
+import {gardenGroupsIn} from './vegetation-shrubs.js'
 import {lowerCanopy} from './vegetation-lower-canopy.js'
 import {gardenAccents} from './vegetation-garden.js'
 import {riparian} from './vegetation-riparian.js'
@@ -435,4 +436,5 @@ export function understory(site){
   trackSides(site,place)
   residentialSlopes(site,place)
   industrialBeds(site,place)
+  gardenGroupsIn(site,place)
 }

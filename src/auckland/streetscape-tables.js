@@ -3,6 +3,8 @@
 // wherever one lies between the posts. The lower apron and the vehicle
 // profile are sampled from the same function in both worker and main app.
 import {clamp} from './world.js'
+import {surveyTables} from './streetscape-control-survey.js'
+import {platformLift,raisedCrossing} from './streetscape-raised-crossing.js'
 
 const inventory=new WeakMap()
 const empty=[]
@@ -64,7 +66,7 @@ function cells(region,x,z){
     for(const p of items.signs)if(Math.abs(p.x-cx)<58&&Math.abs(p.z-cz)<58)signs.push(p)
     for(const p of items.crossings)if(Math.abs(p.x-cx)<51&&Math.abs(p.z-cz)<51)crossings.push(p)
   }
-  const tables=[]
+  const tables=surveyTables(cx,cz,38)
   for(let m=0;m<signs.length;m++)for(let n=m+1;n<signs.length;n++){
     const a=locate(region,signs[m],signs[n],crossings)
     if(a&&Math.abs(a.x-cx)<38&&Math.abs(a.z-cz)<38&&!tables.some(p=>
@@ -74,6 +76,7 @@ function cells(region,x,z){
   return tables
 }
 function elevation(q,t,v){
+  if(q.swedish)return platformLift(q,t,v)
   const distance=Math.abs(t)
   const side=Math.abs(v)
   if(distance>=q.extent||side>=q.half)return 0
@@ -92,6 +95,7 @@ export function tableLift(region,x,z){
 }
 
 function build(b,q,h){
+  if(q.swedish)return raisedCrossing(b,q,h)
   const {x,z,tx,tz,deck,half,extent}=q
   const point=(t,v,r=.005)=>{
     const a=x+t*tx+v*tz,c=z+t*tz-v*tx

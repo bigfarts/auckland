@@ -2,6 +2,7 @@
 // at walking height. Build reusable tufts rather than planar colour bands.
 import {Float32BufferAttribute} from '../../vendor/three/three.module.js'
 import {hebe} from './vegetation-hebe.js'
+import {griselinia} from './vegetation-griselinia.js'
 import {strelitzia} from './vegetation-strelitzia.js'
 import {hydrangea} from './vegetation-hydrangea.js'
 import {habit,seasonalPart} from './vegetation-garden-calendar.js'
@@ -189,10 +190,11 @@ export function uprightCypress(level){
   return [[g.geometry(),'treeFlax'+level],[needles,'treeNeedles'+level]]
 }
 
-export const gardenBedding=['hydrangea','hebe','salvia','lobelia','alyssum','cypress','strelitzia']
+export const gardenBedding=['hydrangea','hebe','salvia','lobelia','alyssum','cypress','strelitzia','griselinia']
 export function beddingPlant(g,form,level){
   if(form==='hydrangea')hydrangea(g,level)
   else if(form==='hebe')hebe(g,level)
+  else if(form==='griselinia')griselinia(g,level)
   else if(form==='strelitzia')strelitzia(g,level)
   else if(form==='salvia')salvia(g,level)
   else bedding(g,level,form==='alyssum')

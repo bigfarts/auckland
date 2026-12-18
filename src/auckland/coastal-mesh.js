@@ -1,3 +1,6 @@
+import {headWalk} from './coastal-head-walk.js'
+import {headSite,headAt} from './coastal-head-level.js'
+import {hamiltonSteps} from './coastal-hamilton.js'
 import {westAt} from './coastal-ramp-level.js'
 import {ledgePost} from './shore-ledges.js'
 import {wrack} from './coastal-wrack.js'
@@ -172,6 +175,8 @@ function foreshore(b,height){
 // trace downhill to the toe. No stones on an accessway, roof or road.
 export function outcrops(b,grid,mask,width,pad,field){
   const {ox,oz,cx,cz,size,region,level}=b
+  headWalk(b)
+  hamiltonSteps(b,grid)
   boardwalk(b,grid)
   foreshore(b,grid)
   const r=size*.5+18
@@ -191,6 +196,7 @@ export function outcrops(b,grid,mask,width,pad,field){
   function place(x,z,id,a,dip,outcrop=false){
     if(count>=capacity||!b.covers(x,z)||!open(x,z)||nearBrett(x,z))return
     if(tile?.ledges&&ledgePost(tile.ledges,x,z))return
+    if(headSite(x,z)&&headAt(x,z,.436+a))return
     if(x>8020&&x<8060&&westAt(x,z,.342+a))return
     if(pastureAt(region,x,z))return
     if(level===2&&a<.462||level===1&&a<.228)return

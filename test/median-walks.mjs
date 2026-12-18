@@ -76,3 +76,36 @@ for(const row of sites){
 }
 console.log({sides:sites.length,probes,pairs,clear,rise,arrivals})
 assert(!!probes&&clear>probes*.89&&pairs>probes*.958)
+
+// The opposite lanes of these streets belong to the same open way,
+// including the stem at Gulf Harbour. Only the inferred inner side
+// conflicts. Preserve the outer footway and its partial replacements.
+let collisions=0,outer=0
+for(const [id,x,z,count] of [
+  [1346850924,-7846,-6290,12],[95629394,5466,12510,14],[61726861,3900,-26500,18]
+]){
+  area(x,z,420)
+  const segments=[...world.segments(x,z,215)].filter(s=>s.id===id)
+  assert.equal(segments.length,count)
+  let hits=0,widest=0
+  for(const r of segments){
+    assert.equal(r.flags&768,256)
+    const paths=vergeLanes(r)
+    outer+=paths.length
+    for(const q of paths){
+      const side=(q.ax-r.ax)*r.tz-(q.az-r.az)*r.tx
+      assert(side>0,'retained outer walk')
+    }
+    for(let a=.25;a<r.len;a+=.5){
+      const u=r.ax+r.tx*a-r.tz*(r.half+2.23),v=r.az+r.tz*a+r.tx*(r.half+2.23)
+      const pair=world.roadAt(u,v,0,q=>q.id===id&&q.tx*r.tx+q.tz*r.tz<-.925)
+      if(!pair)continue
+      widest=Math.max(widest,Math.abs(world.terrain(u,v)-world.terrain(pair.x,pair.z)))
+      hits++
+    }
+  }
+  assert(hits>100)
+  assert(widest<.17)
+  collisions+=hits
+}
+console.log({collisions,outer})

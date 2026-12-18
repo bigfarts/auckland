@@ -8,6 +8,9 @@ import {retailLevels} from './architecture-hall-mass.js'
 import {hallDeck} from './architecture-hall-deck.js'
 import {field,line} from './architecture-shop-parts.js'
 import {finishedFace,ribbed} from './architecture-joinery-finish.js'
+import {showroom} from './architecture-showroom-plan.js'
+import {roomSeal} from './architecture-showroom-room.js'
+import {clearDisplays} from './architecture-showroom-clearance.js'
 
 const zinc=0x888d8e,light=0xb9bfbe,deep=0x55585a
 function foot(b,e,base){
@@ -68,7 +71,9 @@ function service(b,m,e,lo,top,i){
 }
 
 export function hallShell(b,m,low,p,colour){
-  const {walls,outer,fronts,site}=hallLayout(b,m,p)
+  const layout=hallLayout(b,m,p)
+  const from=new Map(Array.from(b.batches,([key,q])=>[key,q.i.length]))
+  const {walls,outer,fronts,site}=layout
   const r=retailLevels(m.r)
   // A captured awning edge belongs to the occupied canopy below the
   // board. End the common roof behind that board. Carrying it out to
@@ -90,7 +95,7 @@ export function hallShell(b,m,low,p,colour){
       // The detailed board, glass and retail interior belong to the
       // smaller tile containing each shop. Seal the common shell here.
       b.at(q.cx,0,q.cz,q.yaw,()=>{
-        for(const u of row)field(b,u.l,u.r,lo,Math.max(head,u.top-.043),-.007,zinc,'plaster')
+        for(const u of row)roomSeal(b,u,lo,Math.max(head,u.top-.043),showroom(b,u,layout),zinc)
       })
     }else{
       const previous=fronts.get((i+walls.length-1)%walls.length)?.at(-1)
@@ -107,4 +112,5 @@ export function hallShell(b,m,low,p,colour){
     hallRoof(b,m,layer.ring,[],layer.walls,low+layer.h,low+layer.h,0,colour,layer.h)
   }
   rooftop(b,m,eaves,path,[],skin,layers,low,p)
+  clearDisplays(b,layout,from)
 }

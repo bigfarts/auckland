@@ -3,6 +3,7 @@ import {shade} from '../mesh.js'
 import {shopBays,shopNumbers} from './architecture-tenancies.js'
 import {displayGrid,entryBay,thresholdBase} from './architecture-shop-entry.js'
 import {portalPlan,entryGlass,flatEntryGlass} from './architecture-portal.js'
+import {displayGlass} from './architecture-showroom-room.js'
 import {printWindow} from './architecture-shop-print.js'
 import {awningLining,shopKick,kickColour} from './architecture-shop-fittings.js'
 import {lobbyPlan} from './architecture-lobby-plan.js'
@@ -117,7 +118,7 @@ export function arcades(b,m,lines,p,reserved=[]){
   if(title&&p.suite)title.primary=true
   shopNumbers(b.region,m,result)
   if(p.suite){
-    lobbyPlan(b,m,p,result)
+    lobbyPlan(b,m,p,result,lines)
     if(title?.label?.detail==='building'&&!title.label.k&&(p.suite.upper||[...result.values()].some(a=>a.lobby?.door)))
       delete title.label
   }
@@ -321,7 +322,8 @@ export function display(b,unit,cap,low,p,a,k,room=false){
   const portal=portalPlan(b,p,span,frame,seed,room&&doors&&shop)
   const glass=portal&&entryGlass(b,portal,left,right,entry,count,base,split,head,stock,(seed>>>8)&1023,dark,metal)
   if(!glass){
-    if(doors&&entry<7&&count<64)
+    if(unit.showroom)displayGlass(b,left,right,base,head,.067)
+    else if(doors&&entry<7&&count<64)
       flatEntryGlass(b,left,right,entry,count,base,head,.067,stock,(seed>>>8)&1023,dark)
     else elevation(b,left,base,right,head,.067,16+stock,(seed>>>8)&1023,dark,1,count)
   }

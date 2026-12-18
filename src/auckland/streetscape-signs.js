@@ -183,6 +183,15 @@ function crossingPoles(b,ctx){
     if(c.road.id===874479618&&Math.abs(clockLocal(x,z)[1]-11.7)<3)continue
     for(const side of [-1,1]){
       const nx=tz*side,nz=-tx*side
+      const pair=c.beacons?.[side<0?0:1]
+      if(pair){
+        const [along,out]=pair
+        const u=x+tx*along+nx*out,v=z+tz*along+nz*out
+        if(clearDisc(ctx,u,v,tx,tz)){
+          if(b.covers(u,v))beacon(b,u,v,tx,tz)
+          continue
+        }
+      }
       const measured=closest(c.nearby,x+nx*half,z+nz*half,6.02,
         p=>(p.x-x)*nx+(p.z-z)*nz>half*.225)
       const along=measured?(measured.x-x)*tx+(measured.z-z)*tz:-1.768*side
@@ -196,6 +205,12 @@ function crossingPoles(b,ctx){
           break search
         }
       }
+    }
+    // The mapped footway may still point to the pre-upgrade island.
+    // Keep the actual landing clear when fitting the next give-way post.
+    if(c.swedish)for(const side of [-1,1]){
+      const d=(half+.749)*side
+      ctx.fixtures.push({x:x+d*tz,z:z-d*tx,r:c.width*.5+.253,head:1.156})
     }
   }
   return consumed

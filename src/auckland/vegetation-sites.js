@@ -22,6 +22,7 @@ import {surveyedWell} from './vegetation-wells.js'
 import {falsePeak} from './vegetation-returns.js'
 import {recoverStems} from './vegetation-recovery.js'
 import {slopeRoot,ledgeTrees} from './vegetation-escarpment.js'
+import {coastalSupport} from './vegetation-tidal.js'
 import {civicTrees} from './vegetation-civic.js'
 import {onSharedStreet,streetGrates} from './vegetation-promenades.js'
 import {terraceReturn,terraceRoot,cookCanopy} from './vegetation-terraces.js'
@@ -244,11 +245,13 @@ export class PlantingSite{
     const root=this.findRoot(t)
     if(!root)return
     const soil=b.ground(root.x,root.z)
-    const bank=world.motorways?.near(root.x,root.z)?.length&&
+    const coast=t.kind===2&&soil<=2.75&&coastalSupport(this,t,root,soil,stemRadius(t))
+    const bank=coast||world.motorways?.near(root.x,root.z)?.length&&
       slopeRoot(this,t,root,soil,trunkSize(t)?stemRadius(t):0)
     const {x,z,beside}=bank||root
     const y=bank?bank.y:soil
-    if(bank)t={...t,h:bank.h,bankRoot:true}
+    if(coast)t={...t,h:coast.h,bluff:true,bankLean:.58,grove:true,rootForm:2}
+    else if(bank)t={...t,h:bank.h,bankRoot:true}
     const bridge=world.bridges.at(x,z,y,null,t.wet?Math.max(.79,t.rx*.763):.79)
     if(bridge&&!bridge.freeway&&bridge.height<y+t.h+1.2)return
     if(world.motorways?.obscures(x,z,y,t.h,Math.min(1.43,.35*t.rx)))return

@@ -141,7 +141,12 @@ vec3 groundTexture(vec2 xz,vec3 tint){
       vec3 chip=texture2D(roadbed,uv).rgb*vec3(.367,.378,.383);
       vec3 court=weatheredChip(xz,uv,chip,fracture,1.,0.);
       sealedTar=smoothstep(.82,.98,ids.b);
-      slab=mix(slab,court,sealedTar*.883);
+      // A narrow shared path is laid in finer, darker binder. Preserve
+      // the same wet response while keeping pale concrete expansion
+      // joints and truck-yard paint off this surface.
+      float walk=(1.-smoothstep(.012,.049,abs(label-.84706)))*smoothstep(.94,.99,ids.b);
+      court*=mix(vec3(1.),vec3(.561,.583,.608),walk);
+      slab=mix(slab,court,sealedTar*mix(.883,1.,walk));
     }
     return deckPaint(xz,ids,slab,fracture);
   }

@@ -5,27 +5,30 @@ import {elevation} from './architecture-elevation.js'
 import {field,line} from './architecture-shop-parts.js'
 import {tenantPaint} from './architecture-hall-paints.js'
 import {frontPlate} from './architecture-hall-fascia.js'
+import {showroom,sidePlates,physicalBank} from './architecture-showroom-plan.js'
+import {displayGlass,roomFinish} from './architecture-showroom-room.js'
+import {upholstered} from './architecture-showroom-furniture.js'
+import {merchandise} from './architecture-showroom-goods.js'
 
 const charcoal=0x272f31,zinc=0x7d8587,dark=0x20262a
-function frame(b,u,c,left,right){
+function frame(b,u,c,left,right,room){
   if(right-left<=.169)return
   const e=u.e,w=right-left
   const x=(left+right)*.5
   const ground=t=>b.ground(e.cx+e.nz*t+.14*e.nx,e.cz-e.nx*t+.14*e.nz)
   const low=Math.min(u.grade,ground(left),ground(right))-.45
   const top=u.head-.117
-  const size=Math.max(1,Math.ceil(w/5.976))
-  const metal=c.frame,sideglass=!/Briscoes|Rebel Sport|Lighting Direct|Crackerjack|Repco/.test(u.name)
-  for(let j=0;j<size;j++){
-    const a=left+w*j/size,d=left+w*(j+1)/size
-    const t=(a+d)*.5,grade=ground(t)
-    const sill=Math.min(top-.473,grade+(u.office?.679:.361))
-    const plate=sideglass&&d-a>1.13&&(size<3||Math.abs(u.t-t)<9.61)
-    field(b,a,d,low,u.head,.049,plate?metal:c.sheet,'plaster')
+  const metal=c.frame
+  for(const {a,d,t,plate}of sidePlates(u,left,right)){
+    const grade=ground(t)
+    const real=plate&&physicalBank(room,a,d)
+    const sill=real?Math.max(room.y+.145,grade+.361):Math.min(top-.473,grade+(u.office?.679:.361))
+    field(b,a,d,low,real?sill:u.head,.049,plate?metal:c.sheet,'plaster')
     if(plate){
       const cols=Math.max(1,Math.round((d-a)/1.56))
       const stock=/Warehouse|Hallen|JD|Farmers/.test(u.name)?4:c.stock
-      elevation(b,a+.043,sill,d-.043,top,.068,16+stock,(u.seed>>>9)&1023,dark,1,cols,.714)
+      if(real)displayGlass(b,a+.043,d-.043,sill,top,.068)
+      else elevation(b,a+.043,sill,d-.043,top,.068,16+stock,(u.seed>>>9)&1023,dark,1,cols,.714)
       if(!b.level){
         for(let k=1;k<cols;k++){
           const x=a+(d-a)*k/cols
@@ -128,13 +131,18 @@ export function localHall(b,m,p,layout){
     if(!b.covers(u.x,u.z))continue
     const {main,e,l,r,head}=u
     const c=tenantPaint(u)
+    const room=b.level<2&&showroom(b,u,layout)
     b.at(e.cx,0,e.cz,e.yaw,()=>{
-      frontPlate(b,u)
+      frontPlate(b,u,room)
       if(b.level<2){
-        frame(b,u,c,l,main.t-main.w*.5)
-        frame(b,u,c,main.t+main.w*.5,r)
+        frame(b,u,c,l,main.t-main.w*.5,room)
+        frame(b,u,c,main.t+main.w*.5,r,room)
       }
-      const central={...main,stock:c.stock,sign:[c.sign,c.letters]}
+      if(room)roomFinish(b,room,(s,rows)=>{
+        if(s.kind==='beds'||s.kind==='living')upholstered(b,s,rows)
+        else merchandise(b,s,rows)
+      })
+      const central={...main,stock:c.stock,sign:[c.sign,c.letters],showroom:!!room}
       const shop={retail:true,units:[central],head:head-.087,depth:.091,frame:c.frame}
       display(b,central,head+.067,0,p,shop,0)
       canopy(b,u,c)

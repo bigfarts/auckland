@@ -2,6 +2,7 @@ import {trackNear} from './streetscape-track-grade.js'
 import {lens} from './signals.js'
 import {stopDistance} from './traffic-controls.js'
 import {streetNodes} from './intersection.js'
+import {measuredApproach} from './streetscape-control-survey.js'
 import {sealDistance} from './road-footprint.js'
 import {vehicleAccess} from './streetscape-access.js'
 import {roadLevel,gullySignalPhase} from './junctions.js'
@@ -9,34 +10,37 @@ import {gullyApproach,gullyPoint,gullyMasts,islandHeight} from './terrain-gully.
 
 const coal=0x202221,rubber=0x121616
 const yellow=0xe9b21e,metal=0x898f8c,edge=0xdadacc,fastener=0x3d4748
-function lantern(b,x,y,phase,large=false){
+function lantern(b,x,y,phase,large=false,twin=false){
   const r=large?.15:.10
-  const w=r*4.86,h=r*11.99
+  const w=r*(twin?8.27:4.86),h=r*11.99
   const medium=b.level<2,fine=b.level===0
   const z=medium?.259:.178
   b.box(x,y,.081,w,h,.105,coal)
   if(medium){
     b.box(x,y,.139,w-.011,h-.011,.014,edge)
     b.box(x,y,.149,w-.039,h-.039,.017,rubber)
-    b.box(x,y,.13,r*2.97,r*9.47,.194,0x323834)
+    b.box(x,y,.13,r*(twin?6.38:2.97),r*9.47,.194,0x323834)
     for(const s of [-1,1])b.box(x,y+s*r*4.88,.03,r*2.2,.072,.142,fastener,'metal')
   }
-  for(let i=0;i<3;i++){
+  // The supplementary right-turn bank shares the controller phase of
+  // the approach. Do not invent a protected interval absent in traffic.
+  for(let k=0;k<(twin?2:1);k++)for(let i=0;i<3;i++){
+    const cx=x+(twin?(k-.5)*3.41*r:0)
     const height=y+(1-i)*3.12*r
     if(medium){
-      b.pipe([x,height,.223],[x,height,.247],r*1.248,rubber,'paint',r*1.164,fine?22:10,false)
+      b.pipe([cx,height,.223],[cx,height,.247],r*1.248,rubber,'paint',r*1.164,fine?22:10,false)
       const count=fine?16:6
       const hood=(j,d)=>{
         const a=-.23+(Math.PI+.46)*j/count
-        return [x+(1.16-d*.033)*r*Math.cos(a),height+(1.16-d*.033)*r*Math.sin(a),
+        return [cx+(1.16-d*.033)*r*Math.cos(a),height+(1.16-d*.033)*r*Math.sin(a),
           .24+d*r*(1.237+.698*Math.sin(a))]
       }
       for(let j=0;j<count;j++){
         b.face('paint',0x202525,hood(j,0),hood(j,1),hood(j+1,1),hood(j+1,0))
         if(fine)b.face('paint',0x101213,hood(j+1,0),hood(j+1,1),hood(j,1),hood(j,0))
       }
-    }else b.box(x,height,.15,r*2.26,r*2.25,.044,0x101211)
-    lens(b,x,height,z,r,phase,i)
+    }else b.box(cx,height,.15,r*2.26,r*2.25,.044,0x101211)
+    lens(b,cx,height,z,r,phase,i,k)
   }
 }
 function pedestrian(b,phase,side){
@@ -53,24 +57,45 @@ function pedestrian(b,phase,side){
     b.pipe([-.136,-1.317,.03],[-.136,-1.317,.036],.034,0xb5b6aa,'metal',.031,12)
   })
 }
-function column(b,x,y,z,angle,phase,arm,side,walk=true){
+// Tapered gooseneck with back-to-back lanterns on the same sleeve.
+function cantilever(b,arm,phase,r){
+  const bend=.958,slope=.211
+  const count=b.level?4:8
+  let start=[0,4.34,0]
+  for(let i=1;i<=count;i++){
+    const t=(Math.PI*.5-slope)*i/count
+    const end=[bend*(1-Math.cos(t)),4.34+bend*Math.sin(t),0]
+    b.pipe(start,end,r,metal,'metal',r,b.level?7:12,false)
+    start=end
+  }
+  b.pipe(start,[arm,6.038,0],r,metal,'metal',.063,b.level?7:12,false)
+  b.pipe([arm,5.811,0],[arm,7.302,0],.075,metal,'metal',.061,9)
+  b.pipe([arm,7.302,0],[arm,7.471,0],.079,yellow,'paint',.071,9)
+  for(const sign of [-1,1])b.at(arm,6.339,sign*.054,sign<0?Math.PI:0,()=>{
+    lantern(b,0,0,phase,true,true)
+  })
+}
+function column(b,x,y,z,angle,phase,arm,side,walk=true,measured=false){
   const high=arm!==0,top=high?7.022:4.12
   b.at(x,y,z,angle,()=>{
     const r=high?.133:.071
-    b.pipe([0,-.278,0],[0,top,0],r,high?metal:yellow,'metal',high?.088:.062,b.level?7:12)
+    const curved=measured&&high
+    b.pipe([0,-.278,0],[0,curved?4.34:top,0],r,high?metal:yellow,'metal',high?.088:.062,b.level?7:12)
+    if(curved)b.pipe([0,.222,0],[0,2.929,0],.137,yellow,'paint',.107,10,false)
     // The lantern is offset from the pole. Its brackets also need to
     // span that gap on distant poles seen from a hill or a long street.
     for(const h of [2.765,3.791])b.box(side*.17,h,.014,.43,.068,.088,metal,'metal')
     if(b.level<2){
       b.pipe([0,.01,0],[0,.231,0],r+.056,fastener,'metal',r+.026,12)
-      b.pipe([0,top,0],[0,top+.089,0],r*.87,0x515358,'metal',r*.69,9)
-      if(high){
+      if(!curved)b.pipe([0,top,0],[0,top+.089,0],r*.87,0x515358,'metal',r*.69,9)
+      if(high&&!curved){
         for(let i=0;i<5;i++)b.box(0,4.78+i*.27,.117,.11,.026,.146,fastener,'metal')
       }
       if(walk)pedestrian(b,phase,side)
     }
-    lantern(b,side*.309,3.275,phase)
-    if(arm){
+    lantern(b,side*.309,3.275,phase,false,measured&&side<0)
+    if(curved)cantilever(b,arm,phase,.088)
+    else if(arm){
       b.pipe([0,6.885,0],[arm+.24*side,6.979,0],.108,metal,'metal',.078,8)
       b.pipe([0,5.846,0],[1.676*side,6.91,0],.059,metal,'metal',.046,8)
       b.pipe([arm,6.962,-.024],[arm,5.71,-.024],.055,fastener,'metal',.051,7)
@@ -171,6 +196,12 @@ export function* signalColumns(b,pad=0){
     if(!j.gate)continue
     for(const e of j.in){
       if(e.internal||e.flags&6)continue
+      const plan=measuredApproach(j,e)
+      if(plan){
+        const angle=Math.atan2(-e.tx,-e.tz),phase=j.offset+(e.axis?24:0)
+        for(const p of plan.masts)entries.push({...p,j,e,phase,angle,measured:true})
+        continue
+      }
       const p=anchor(b,j,e)
       if(p)entries.push(p)
     }
@@ -194,9 +225,9 @@ export function* signalColumns(b,pad=0){
 }
 export function trafficLights(b){
   const span=b.region.bridges?.surveyed
-  for(const {x,z,angle,phase,arm,side,j,e} of signalColumns(b)){
+  for(const {x,z,angle,phase,arm,side,j,e,measured} of signalColumns(b)){
     if(span&&gullyApproach(j.x,j.z,e.id))continue
-    column(b,x,b.ground(x,z)+.121,z,angle,phase,arm,side)
+    column(b,x,b.ground(x,z)+.121,z,angle,phase,arm,side,true,measured)
   }
   // The road surface and its raised islands supply the base of each
   // mast. Walking controls belong on the separate cycleway below.

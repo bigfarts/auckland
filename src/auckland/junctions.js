@@ -3,6 +3,7 @@
 // Coordinates in NZTM, increasing x east, increasing z south.
 import {gullyApproach} from './terrain-gully.js'
 import {tableLift} from './streetscape-tables.js'
+import {unsignalledMerge,pocketOffset,platformOnRoad} from './streetscape-control-survey.js'
 import {controls} from './traffic-controls.js'
 import {clamp,mix,hash,noise,nearSegment} from './world.js'
 
@@ -37,7 +38,7 @@ function stretch(name,width,flags,n,k,z,id){
   // Opposite the University ClockTower, the refuge and flush median
   // take up 1.8 m between the two lanes. The angled bays lie outside.
   if(id===874479618||id===53197184)return 2.709
-  if(n>=4)return Math.min(1.697,width*.162)
+  if(n>=4)return pocketOffset(id)??Math.min(1.697,width*.162)
   if(n===3)return Math.min(2.165,width*.219)
   const parking=width>=9.25&&(flags&128)&&!(flags&4096)?width*.5-3.354:Infinity
   return Math.max(1.295,Math.min(k<5?1.734:1.536,width*.249,parking))
@@ -64,7 +65,7 @@ function setup(j){
   const roads=[...j.arms.values()]
   const maximum=Math.max(...roads.map(e=>e.width))
   const thru=roads.reduce((a,b)=>b.k<a.k||b.k===a.k&&b.width>a.width?b:a)
-  j.gate=j.signal||count>=4&&roads.filter(p=>p.k<=4).length>=3
+  j.gate=j.signal||count>=4&&roads.filter(p=>p.k<=4).length>=3&&!unsignalledMerge(j,roads)
   j.offset=j.gate&&gullyApproach(j.x,j.z,thru.id)?gullySignalPhase():hash(j.x,j.z,41)%cycle
   j.priority=thru.k
   j.radius=j.branch?clamp(maximum*.5+1.72,4.39,14.51):j.signal?2.51:0
@@ -241,7 +242,7 @@ export function routePart(world,e,next){
   if(saved)return saved
   const points=[]
   let length=0
-  function add(x,z,link){
+  function sample(x,z,link){
     const last=points.at(-1)
     if(last){
       const d=Math.hypot(x-last.x,z-last.z)
@@ -251,6 +252,21 @@ export function routePart(world,e,next){
     const y=roadLevel(world,x,z,link)
     const bank=.5*(roadLevel(world,x+link.tz,z-link.tx,link)-roadLevel(world,x-link.tz,z+link.tx,link))
     points.push({x,y,z,bank:clamp(bank,-.131,.131),s:length})
+  }
+  // A normal path sample can skip the entire short ramp. Break a
+  // vehicle path at the same chainages as the one-way table mesh.
+  const table=platformOnRoad(e.id)||next&&platformOnRoad(next.id)
+  function add(x,z,link){
+    if(table&&points.length){
+      const a=points.at(-1)
+      const t=(a.x-table.x)*table.tx+(a.z-table.z)*table.tz
+      const d=(x-a.x)*table.tx+(z-a.z)*table.tz
+      for(const k of table.breaks)if(k>t&&k<t+d){
+        const f=(k-t)/d
+        sample(mix(a.x,x,f),mix(a.z,z,f),link)
+      }
+    }
+    sample(x,z,link)
   }
   const n=Math.max(1,Math.ceil(e.span/2.673))
   const a=e.near,b=e.far

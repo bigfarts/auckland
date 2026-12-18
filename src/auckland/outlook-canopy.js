@@ -16,6 +16,27 @@ export const canopyCentre=[
   .841,.880,.745,.722
 ]
 
+// The four boughs leaving each pōhutukawa base, in millimetres from
+// the shared walking model. Every row holds the base and tip
+// of one taper (x, y, z and radius). See test/vegetation-outlook.mjs.
+export const coastalForks=[
+  [0,-689,0,390,-4,2119,-1064,83],
+  [-74,17,-82,161,-807,1862,-1151,75],
+  [100,40,47,193,1261,1530,507,75],
+  [-13,-24,110,165,-1,2133,1449,84],
+  [0,-689,0,342,989,2695,406,73],
+  [-72,60,-66,167,-1117,1946,-862,59],
+  [-3,-28,97,139,108,3054,1829,68],
+  [89,-22,-39,123,1625,3202,-493,55]
+]
+// Use literal control points so the shader need not allocate a
+// dynamically indexed array for every ray through the grove.
+const forkSampling=coastalForks.slice(0,4).map((row,i)=>{
+  const point=(r,j)=>'vec4('+r.slice(j,j+4).map(v=>(v*.001).toFixed(3)).join(',')+')'
+  const pair=j=>'rock?'+point(coastalForks[i+4],j)+':'+point(row,j)
+  return '  forkHit(base,ray,'+pair(0)+','+pair(4)+','+(i?'.782':'.887')+',joint);'
+}).join('\n')
+
 // Each instance is a measured plant. A single conservative quad bounds
 // the camera or solar rays through a scaled and sheared 3D field of the
 // corresponding walking model. The field stores the actual shoot and
@@ -37,8 +58,15 @@ varying float apron;
 varying float shrubVisibility;
 varying vec4 cycle;
 varying float treeSeed;
+#ifndef CASTER
+  varying vec4 canopyPigment;
+#endif
 `
 const vertexShader=common+occupation+canopyGLSL+`
+#ifndef CASTER
+  uniform vec3 sunVector;
+  uniform float weatherMode;
+#endif
 attribute vec4 stem;
 attribute vec4 spread;
 attribute vec4 kind;
@@ -130,6 +158,29 @@ void main(){
   vec3 centre=root+vec3(0.,h*.509,0.)+lean*.61;
   point=centre+across*(position.x*widthM)+vertical*(position.y*(ry+.274));
   float grade=mix(.653,1.174,mod(kind.y,16.)/15.)*(1.-.108*grove);
+  #ifndef CASTER
+    bool pine=k==4.||k==5.;
+    bool deciduous=k==1.||k==6.;
+    vec3 green=mix(vec3(.035,.081,.034),vec3(.148,.221,.052),.731*salt+.112);
+    if(k==2.||k==3.)green=mix(green,vec3(.036,.086,.043),.499);
+    if(k==9.)green=mix(green,vec3(.042,.077,.049),.594);
+    if(pine)green=mix(vec3(.034,.068,.032),vec3(.066,.118,.052),salt);
+    if(k==10.)green=vec3(.079,.134,.052);
+    if(palm)green*=vec3(1.123,1.123,.763);
+    // The walking spray atlas carries most of the colour variation.
+    // Keep some tree-to-tree hue variation on top of the optical mean,
+    // without tinting an entire crown yellow or nearly black.
+    float daylight=mix(1.,smoothstep(.039,.492,sunVector.y),weatherMode);
+    if(palm||pine||k>=10.)daylight=0.;
+    float tint=(salt-.5)*.306;
+    vec3 dye=deciduous?vec3(.113,.146,.028):k==9.?vec3(.107,.127,.066):
+      k==0.?vec3(.101,.148,.041):vec3(.093,.121,.031);
+    dye*=vec3(1.+tint,1.,1.-.618*tint);
+    if(deciduous)dye*=vec3(1.+.551*cycle.y,1.+.267*cycle.y,1.+.298*cycle.y);
+    green=mix(green,dye,daylight*.792);
+    daylight*=deciduous?.872+.558*cycle.y:k==0.?.486:k==9.?1.357:1.247;
+    canopyPigment=vec4(green,daylight);
+  #endif
   form=vec4(k,grade,salt,survey.y);
   crown=vec4(h,center,match,keep);
   gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
@@ -173,6 +224,39 @@ void scaffold(vec3 p,vec3 v,bool narrow,float pixel,inout float depth){
     depth=(dot(base,eye)-12.8*(m.y/m.x-.5))/lengthM;
 }
 
+#ifndef CASTER
+// Find the closest point on the projected limb. A rounded cross
+// section yields both the front depth and the local normal.
+void forkHit(vec3 base,vec3 ray,vec4 a,vec4 b,float gauge,inout vec4 joint){
+  vec3 stem=b.xyz-a.xyz;
+  vec3 axis=stem-ray*dot(stem,ray);
+  float along=clamp(dot(base-a.xyz,axis)/max(.00001,dot(axis,axis)),0.,1.);
+  vec4 centre=mix(a,b,along);
+  vec3 diff=centre.xyz-base;
+  float t=dot(diff,ray);
+  vec3 delta=t*ray-diff;
+  float r=centre.w*gauge;
+  float d=r*r-dot(delta,delta);
+  float edge=sqrt(max(0.,d));
+  if(d>0.&&t-edge<joint.w)joint=vec4(delta-edge*ray,t-edge);
+}
+// A low coastal fork spreads beyond a single tube. The joint
+// positions use the same growth frame as the winter silhouette.
+void lowBoughs(vec3 p,vec3 v,float slot,inout float depth,inout vec3 gradient){
+  vec3 scale=vec3(3.861004,10.30928,3.861004);
+  vec3 base=(p+vec3(0.,.5,0.))*scale;
+  vec3 direction=v*scale;
+  float invLength=inversesqrt(dot(direction,direction));
+  vec3 ray=direction*invLength;
+  vec4 joint=vec4(0.,0.,0.,1e4);
+  bool rock=slot==15.;
+${forkSampling}
+  if(joint.w<1e4){
+    depth=joint.w*invLength;
+    gradient=joint.xyz*scale;
+  }
+}
+#endif
 uniform highp sampler3D tufts;
 #ifndef CASTER
   uniform float wetness;
@@ -221,6 +305,11 @@ void main(){
   float columns=width>192?5.:extended?4.:3.;
   float slot=form.w<4.*columns?floor(form.w+.5):k;
   bool whorls=extended&&k==5.;
+  #ifdef CASTER
+    const bool coastal=false;
+  #else
+    bool coastal=k==9.;
+  #endif
   vec3 atlasScale=vec3(1./columns,.5,.5);
   vec3 cell=vec3(mod(slot,columns),mod(floor(slot/columns),2.),floor(slot/(2.*columns)));
   vec3 block=(cell+gridCentre)*atlasScale;
@@ -239,7 +328,22 @@ void main(){
     float tt=clamp(-dot(p.xz,v.xz)/max(.000001,dot(v.xz,v.xz)), -64.,64.);
     vec3 axis=p+tt*v;
     float rr=stem*(.92-.517*axis.y);
-    float topLimit=deciduous?-.477:mid-.584;
+    float topLimit=deciduous?-.477:coastal?-.536:mid-.584;
+    if(k==0.||k==2.||k==3.){
+      // Cross-sections of the walking forms beneath their first fork.
+      // Keep a slight lean and the same taper under the optical crown,
+      // especially the long exposed column of a mature podocarp.
+      float t=clamp(axis.y+.5,0.,k==3.?.41:.17);
+      vec2 drift=k==3.?vec2(-.002,.002)-vec2(.054,.052)*t:
+        k==2.?vec2(.014,-.016)+vec2(.077,-.201)*t:
+          vec2(-.004,-.009)-vec2(.078,.199)*t;
+      tt+=dot(drift,v.xz)/max(.000001,dot(v.xz,v.xz));
+      axis=p+tt*v;
+      axis.xz-=drift;
+      rr=k==3.?.055-.054*t:k==2.?.051-.105*t:.068-.118*t;
+      rr+=.006*min(1.,footprint*11.);
+      topLimit=min(topLimit,k==3.?.037:k==2.?-.271:-.232);
+    }
     if(k==7.){
       // Match the shaft beneath each fan and the characteristic sweep
       // of the two feather palms, in the growth model's local axes.
@@ -292,6 +396,7 @@ void main(){
       vec3 bend=((spread.gba-.5)*.753+(twig.gba-.5)*.287+(shoot.gba-.5)*.184*detail)
         *vec3(1.,.404,1.)*(k==7.?.254:k==8.?.673:k==4.?.584:k==5.?.443:1.)*mix(.131,1.,cycle.x);
       if(whorls)bend.y*=.17;
+      if(coastal)bend*=.658;
     #endif
     // Displace the ray before intersecting the cell. Offsetting just
     // the samples could draw shoots from the next species in the atlas.
@@ -302,6 +407,7 @@ void main(){
       float lowSpray=palm?-.181:k==3.?-.161:slot==12.?-.258:
         k==11.?-.57:k==4.?-.316:k==9.?-.422:-.398;
       if(k==7.)lowSpray=slot==17.?.112:slot==16.?.07:-.077;
+      if(coastal)lowSpray=slot==15.?-.246:-.358;
       low=max(low,lowSpray);
     #endif
     vec3 a=(vec3(-1.284,low,-1.284)-head)*inv;
@@ -353,7 +459,7 @@ void main(){
           sample0.rba=vec3(1.,slot==13.?.49:.45,.491)*shoot;
         }
         float foliage=leafPower*cycle.x*sample0.r;
-        float bark=deciduous?0.:sample0.g*timber;
+        float bark=deciduous||coastal?0.:sample0.g*timber;
         float mass=gain*(foliage+bark);
         if(depth+mass>threshold){
           float t=t0+dt*(float(j)+clamp((threshold-depth)/max(mass,.001),.0,1.));
@@ -370,6 +476,12 @@ void main(){
       }
     }
   }
+  #ifndef CASTER
+    if(coastal&&contact>1e4){
+      lowBoughs(p,v,slot,contact,gradient);
+      wood=1.;
+    }
+  #endif
   if(deciduous&&contact>1e4){
     scaffold(p,v,k==6.,pixel,contact);
     wood=1.;
@@ -411,15 +523,17 @@ void main(){
       if(palm)grain*=.861+.113*cos(42.*(o.y+contact*d.y));
       vec3 bark=palm?vec3(.187,.16,.116):k==9.?vec3(.081,.067,.055):
         mix(vec3(.069,.063,.051),vec3(.173,.147,.119),seed);
+      if(k==0.||k==2.||k==3.){
+        bark=k==3.?vec3(.179,.092,.038):k==2.?vec3(.108,.062,.025):vec3(.151,.087,.039);
+        grain*=.787+.319*seed+.162*(spray.r-.5);
+      }
+      if(deciduous||pine)bark*=vec3(1.582,1.205,.639);
+      if(k==9.)bark*=vec3(1.527,1.139,.832);
       float canopyShadow=1.-smoothstep(.2,mid+.153,fraction)*(.106+.336*cycle.x);
       colour=bark*canopyShadow*grain*(vec3(.199,.239,.299)*diffuseFlux+vec3(.66,.627,.548)*lit*solarFlux);
     }else{
-      vec3 green=mix(vec3(.035,.081,.034),vec3(.148,.221,.052),.731*seed+.112);
-      if(k==2.||k==3.)green=mix(green,vec3(.036,.086,.043),.499);
-      if(k==9.)green=mix(green,vec3(.042,.077,.049),.594);
-      if(pine)green=mix(vec3(.034,.068,.032),vec3(.066,.118,.052),seed);
-      if(k==10.)green=vec3(.079,.134,.052);
-      if(palm)green*=vec3(1.123,1.123,.763);
+      vec3 green=canopyPigment.rgb;
+      float daylight=canopyPigment.a;
       // Yellow plane and lime foliage becomes copper toward leaf
       // fall. Coastal flowers occur in small red, sunward clusters.
       if(cycle.y>0.){
@@ -445,6 +559,14 @@ void main(){
       vec3 diffuse=vec3(.237,.321,.432)*(.646+.598*top);
       vec3 beamTint=vec3(1.776,1.694,1.372)*(lit*(.27+.944*top)*coverShade);
       vec3 scatter=vec3(.369,.436,.148)*forward*(.25+beam)*(.41+.82*top);
+      // A voxel contains many leaf orientations. The exposed upper
+      // surface sees the whole sky. Some light reaches the camera even
+      // when the average face of a spray points away from the sun.
+      float opening=smoothstep(.297,.839,top);
+      diffuse*=1.+daylight*(.694*opening-.306);
+      float back=max(.0,-direct);
+      float leafThrough=daylight*(.204+.198*back)*(.019+.981*beam)*(.273+1.19*top);
+      scatter+=vec3(.997,1.,.759)*leafThrough*(.529+.717*coverShade);
       // Average leaf orientation survives in the alpha channel.
       // Use the same wet cuticle response as the walking sprays,
       // softened across the many blades in one optical sample.

@@ -8,7 +8,9 @@ import {fileURLToPath} from 'node:url'
 import {gunzipSync} from 'node:zlib'
 import {amendedCanopy,readCanopyChanges} from '../src/auckland/canopy-changes.js'
 import {groveData,readGroveMix} from '../src/auckland/outlook-vegetation-data.js'
-import {canopyCentre,groveMaterials,crowns} from '../src/auckland/outlook-canopy.js'
+import {coarseBranch} from '../src/auckland/vegetation-twiglets.js'
+import {scaffoldTree} from '../src/auckland/vegetation-ramification.js'
+import {canopyCentre,coastalForks,groveMaterials,crowns} from '../src/auckland/outlook-canopy.js'
 import {forest} from '../src/auckland/outlook-build.js'
 import {hash} from '../src/auckland/world.js'
 import {palmSites} from '../src/auckland/vegetation-palm-survey.js'
@@ -80,6 +82,25 @@ try{
   assert(centre(13)>centre(5)+.1)
   assert(centre(17)>centre(16)&&centre(16)>centre(7))
   assert(centre(19)<centre(18)&&centre(18)<centre(7))
+
+  // The four basal boughs on each coastal form follow the simplified
+  // walking mesh. Compare their centres and radii to one millimetre.
+  const boughs=[]
+  for(const form of ['coast','rock']){
+    const links=new Map()
+    for(const limb of scaffoldTree(form).limbs){
+      if(limb.rank>1||limb.root&&limb.rank===1)continue
+      const {path,r}=coarseBranch(limb,links,false)
+      if(path[0].y>.21)continue
+      boughs.push([0,path.length-1].flatMap(i=>{
+        const {x,y,z}=path[i]
+        return [x,y,z,r[i]].map(v=>Math.round(v*1000))
+      }))
+    }
+  }
+  assert.equal(boughs.length,8)
+  assert.deepEqual(coastalForks,boughs)
+  assert.equal(render.fragmentShader.split('forkHit(base,ray,').length-1,4)
 
   // Compare the unrounded survey height with the worker packet, the
   // shader's .97-scaled frame and the quarter-metre skyline record.

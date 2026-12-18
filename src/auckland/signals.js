@@ -67,12 +67,21 @@ export function signalMaterial(weather){
         float textureMask=mix(1.,.66+.534*step(dot(led,led),.134),
           1.-smoothstep(.012,.105,length(fwidth(point))));
         vec3 albedo=lit?lamp*(1.-.56*r*r)*textureMask:vec3(.012,.013,.013)+lamp*.003;
+        if(abs(state.z)>.5){
+          vec2 p=vec2(point.x*state.z,abs(point.y));
+          float d=min(limb(p,vec2(-.759,0.),vec2(.51,0.)),
+            limb(p,vec2(.061,.649),vec2(.71,0.)));
+          float w=clamp(.541*length(fwidth(point)),.017,.27);
+          float mark=1.-smoothstep(.127-w,.127+w,d);
+          albedo=mix(vec3(.009,.01,.01),albedo*1.18,mark);
+          lit=lit&&mark>.018;
+        }
         gl_FragColor=signalLight(albedo,lit);
       }`
   })
 }
-export function lens(b,x,y,z,r,phase,i){
-  const c=new T.Color(phase,i,0)
+export function lens(b,x,y,z,r,phase,i,arrow=0){
+  const c=new T.Color(phase,i,arrow)
   b.face('diode',c,[x-r,y-r,z],[x+r,y-r,z],[x+r,y+r,z],[x-r,y+r,z],
     [-1,-1,1,-1,1,1,-1,1])
 }

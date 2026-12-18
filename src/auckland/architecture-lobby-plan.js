@@ -5,6 +5,7 @@ import {uphillShops,upperFront} from './architecture-lobby-retail.js'
 import {upperFloors} from './architecture-towerlines.js'
 import {addresses} from './architecture-front.js'
 import {trunkInPath} from './vegetation-measured.js'
+import {lobbyApproach} from './streetscape-attached.js'
 
 function buildingAddresses(world,m){
   const radius=Math.hypot(m.c-m.a,m.d-m.b)*.5+1.14
@@ -92,7 +93,42 @@ function uphill(b,m,p,base,a,unit){
 // would be disconnected from that geometry.
 const surveyedEntrances=new Set([3972682,3954700,4012328,3919586,3919904,3919900])
 
-export function lobbyPlan(b,m,p,fronts){
+// A long street wall on an embankment may be the back of the flats.
+// Check for a level approach to a surveyed access lane before sending
+// a path through a steep bank. Keep the public street address.
+function laneLobby(b,m,door,clear,fronts,lines){
+  if(clear<4.4||!lines)return
+  const {x,z,nx,nz,grade}=door
+  const reach=Math.min(clear,10.1)
+  if(Math.abs(b.ground(x+nx*reach,z+nz*reach)-grade)<1.397)return
+  const old=lobbyApproach(b.region,m,door)
+  if(old?.way&&Math.abs(b.ground(old.bx,old.bz)-grade)<1.147)return
+  let best,score=Infinity
+  for(const e of lines){
+    if(e.w<4.2||nx*e.nx+nz*e.nz>.381)continue
+    const a=fronts.get(e)
+    if(a&&!a.lobby)continue
+    const {cx,cz}=e
+    const route=b.region.roadAt(cx+e.nx*2,cz+e.nz*2,8,
+      r=>(r.k===21||r.k===9&&!r.name)&&!(r.flags&6)&&Math.abs(r.tx*e.nz-r.tz*e.nx)>.796)
+    if(!route)continue
+    const d=(route.x-cx)*e.nx+(route.z-cz)*e.nz-route.road.half
+    if(d<.479||d>9.336||d>score)continue
+    const q=entrance(b,m,e,{t:0})
+    if(!q)continue
+    const path=lobbyApproach(b.region,m,q)
+    if(path?.way!==route.road.id)continue
+    const fall=Math.abs(b.ground(path.bx,path.bz)-q.grade)
+    if(fall>Math.min(.611,.243+d*.083))continue
+    const cost=d+3*fall+1.4*q.slope
+    if(cost>=score)continue
+    best={door:q,a:a||{street:true,clear:d,units:[],retail:false}}
+    score=cost
+  }
+  return best
+}
+
+export function lobbyPlan(b,m,p,fronts,lines){
   if(!p.suite||p.distributed||!fronts.size||surveyedEntrances.has(m.id))return
   p.suite.upper=null
   p.suite.tenants=uphillShops(b,m,p,fronts)
@@ -120,7 +156,13 @@ export function lobbyPlan(b,m,p,fronts){
     if(upper){
       upper.a.lobby={...plan,path:upper.path}
       p.suite.upper={a:upper.a,e:upper.e}
-    }else a.lobby=plan
+    }else{
+      const lane=p.kind===3&&!p.title&&laneLobby(b,m,door,a.clear,fronts,lines)
+      if(lane){
+        lane.a.lobby={...plan,door:lane.door}
+        fronts.set(lane.door.e,lane.a)
+      }else a.lobby=plan
+    }
     break
   }
 }

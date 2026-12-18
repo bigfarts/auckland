@@ -2,7 +2,10 @@
 // street workers. Includes measured OSM columns and the host pole chosen
 // for every secondary bracket. Infill remains an estimated placement.
 // Usage: node scripts/auckland/night-lamps.mjs [--limit=N] [--output=file]
-import {gzipSync} from 'node:zlib'
+// For a local revision add --cells=1_-1,-1_0. This starts with the
+// viewer's current survey and recomputes these 1200 m sheets. Include
+// adjacent sheets when moving a road or junction across a boundary.
+import {gzipSync,gunzipSync} from 'node:zlib'
 import {existsSync,mkdirSync,readFileSync,writeFileSync,renameSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -18,9 +21,28 @@ const option=k=>process.argv.slice(2).find(x=>x.startsWith('--'+k+'='))?.split('
 const cache=option('cache')
 if(cache)mkdirSync(cache,{recursive:true})
 const limit=Number(option('limit'))||Infinity
-const file=option('output')??fileURLToPath(new URL('../../public/assets/light/night-lamps.bin',import.meta.url))
+const baseline=fileURLToPath(new URL('../../public/assets/light/night-lamps.bin',import.meta.url))
+const file=option('output')??baseline
 if(isFinite(limit)&&!option('output'))throw Error('Use --output=... for a subset')
 const {world,sheet,keys}=district()
+const cells=option('cells')?.split(',')
+const revised=cells&&new Set(cells)
+const existing=new Map()
+if(revised){
+  const available=new Set(keys)
+  for(const k of revised)if(!available.has(k))throw Error('Unknown lamp sheet '+k)
+  const {decodeLamps}=await import('../../src/auckland/night-lamps-data.js')
+  const raw=gunzipSync(readFileSync(baseline))
+  const {pages,count}=decodeLamps(raw)
+  // Same completeness checks as test/night-lamps.mjs. An unlit sheet
+  // has no record in the binary, so a subset is unsafe as a base.
+  if(count<=100000||pages.length<=800)throw Error('Incomplete baseline lamp survey')
+  for(const {ox,oz,start,length} of pages){
+    const key=ox/1200+'_'+oz/1200
+    if(!available.has(key)||existing.has(key))throw Error('Invalid baseline lamp sheet '+key)
+    existing.set(key,raw.subarray(start-6,start+length*9))
+  }
+}
 const start=performance.now()
 const report={n:0,sitesScanned:0,blocksScanned:0,cached:0,sections:0,park:0,arterial:0,local:0,tunnel:0,express:0}
 const types=['local','arterial','park','express','tunnel']
@@ -122,10 +144,11 @@ const local=selected.slice(0,80).sort((a,b)=>order(a)-order(b))
 const others=selected.slice(80).sort((a,b)=>order(a)-order(b))
 for(const [i,key] of local.concat(others).entries()){
   const dest=cache&&join(cache,key+'.bin')
-  if(dest&&existsSync(dest)){
-    const data=readFileSync(dest)
+  const reuse=revised ? !revised.has(key) : dest&&existsSync(dest)
+  if(reuse){
+    const data=revised?existing.get(key):readFileSync(dest)
     report.cached++
-    if(data.length){
+    if(data?.length){
       if(data.length<6||data.length!==6+data.readUInt16LE(4)*9)throw Error('Invalid cached lighting page: '+key)
       report.sections++
       report.n+=data.readUInt16LE(4)
@@ -141,7 +164,7 @@ for(const [i,key] of local.concat(others).entries()){
       renameSync(dest+'.part',dest)
     }
   }
-  if(i===0||i%80===79)console.log('Processed',i+1,selected.length,report.n,Math.round((performance.now()-start)/1000),'s')
+  if(!revised&&(i===0||i%80===79))console.log('Processed',i+1,selected.length,report.n,Math.round((performance.now()-start)/1000),'s')
 }
 stats()
 const header=Buffer.alloc(12)

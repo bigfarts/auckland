@@ -8,7 +8,7 @@ import {publicFloor,publicBlocked} from '../src/auckland/architecture-public-wal
 import {campbellPoint as pt,stepPoint as step,campbell as p,campbellLocal} from '../src/auckland/architecture-campbell-plan.js'
 import {completedCampbell} from '../src/auckland/architecture-campbell-mass.js'
 import {retailEntrances} from '../src/auckland/architecture-lobby-entry.js'
-
+import {campbellEntry} from '../src/auckland/architecture-campbell-entry.js'
 import {treesIn} from '../src/auckland/forest.js'
 
 const {area,world}=district()
@@ -59,6 +59,30 @@ for(const d of doors){
     assert(site.paved(x,z),'bare approach '+[x,z])
     shops++
   }
+}
+// Reach the public counter, stop at the hatch and leave space around
+// the pots, café and lounge furniture. Check both worker detail levels.
+for(const v of [6.18,7.365,8.436])for(let i=0;i<=50;i++){
+  const y=free(pt(55.87-i*.1,v))
+  assert(Math.abs(y-26.992)<.003)
+  foyer++
+}
+for(const [u,v] of [[50.417,7.49],[50.927,9.522],[51.039,10.11],[54.43,12.145],[60.197,8.4],[61.331,11.811]])
+  assert(publicBlocked(...pt(u,v),.22))
+for(const level of [0,1]){
+  const b=new District(world,1320,-480,60,level,1)
+  campbellEntry(b)
+  const {parts}=b.finish()
+  assert.equal(parts.filter(q=>q.id==='campbell').length,1)
+  assert(!parts.some(q=>q.id==='archSign'),'self-lit furniture or flooring')
+  const q=parts.find(q=>q.id==='campbell')
+  const finishes=new Set()
+  for(let j=0;j<q.u.length;j+=2)finishes.add(Math.floor(q.u[j]/64))
+  for(const key of [1,2,3,4,6,7,9,10])assert(finishes.has(key),'finish '+key)
+  assert(q.p.every(Number.isFinite)&&q.c.every(Number.isFinite)&&q.u.every(Number.isFinite))
+  assert(q.i.every(i=>i<q.p.length/3))
+  for(let j=0;j<q.n.length;j+=3)
+    assert(Math.abs(Math.hypot(q.n[j],q.n[j+1],q.n[j+2])-127)<1.3,'surface normal')
 }
 // These planter boxes straddle a tile edge. Build both owners.
 const counts=[]
