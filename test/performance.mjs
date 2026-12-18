@@ -61,8 +61,19 @@ try{
   await page.keyboard.up('w')
   await phase('stop')
   await settle()
-  const data=await page.evaluate(()=>({frames:trace,gl:view.renderer.getContext().getError()}))
+  await page.waitForFunction(()=>!region.loading&&!region.queue.length&&!region.pending.size&&!region.ready.length&&
+    !region.light.active&&!region.light.next&&!region.shadowPending&&view.info.sample>=view.samples)
+  const data=await page.evaluate(()=>{
+    const p=view.camera.position,[x,z]=region.toRegion(p.x,p.z)
+    const centre=region.light.centre
+    return {frames:trace,gl:view.renderer.getContext().getError(),
+      shadow:!!view.overview.worldSun.value,rapid:region.rapidPatch,
+      offset:centre?Math.max(Math.abs(x-centre.x),Math.abs(z-centre.z)):null}
+  })
   assert.equal(data.gl,0)
+  assert.ok(data.shadow,'The district shadow must be ready on stopping')
+  assert.ok(!data.rapid,'The fast travel paint must be replaced on stopping')
+  if(data.offset!==null)assert.ok(data.offset<=8.21,'The light grid must still cover the eye')
   assert.deepEqual(errors,[])
   assert.equal(data.frames.at(-1).w,width,'Stopped view must recover full detail')
   const report=[]

@@ -545,10 +545,13 @@ export function rendererFor(canvas,quality){
     // workers are still filling the ring of lower-detail blocks.
     const old=renderer.getRenderTarget()
     const environment=scene.environment
-    // Fine foliage, glazing and wire appear only when the eye comes
-    // close. Include their real programs while street generation is busy.
+    // Include both leaf tiers and their shadows. The nearest blocks
+    // may not contain the same plants as the first reflection capture.
     const street=new T.Group(),shape=new T.PlaneGeometry()
-    for(const key of ['treePlane0','treeLamina','treeCrown0','treeBlade','treeNeedles0','treeSpines','treeBush','treeBushBlade','plantDuff','plantChip']){
+    for(const key of ['treePlane0','treeLamina','treeCrown0','treeBlade','treeNeedles0','treeSpines',
+      'treeBush','treeBushBlade','plantDuff','plantChip',
+      'treeWood0','treeWoodPlane0','treeFlax0','treePlane1','treeCrown1','treeGarden1','treeBloom0',
+      'treeWoodPalm0','treeFlaxPalm0','treeSilver0','treeNeedles1']){
       const m=materials[key]
       if(!m)continue
       for(const layer of [m,m.plantDepth])if(layer){
@@ -569,6 +572,7 @@ export function rendererFor(canvas,quality){
       scene.environment=blankProbe
       renderer.compile(scene,camera)
       renderer.compile(street,camera,scene)
+      filter.compileCubemapShader()
       pendingPrograms=new Set(renderer.info.programs)
     }finally{
       scene.environment=environment

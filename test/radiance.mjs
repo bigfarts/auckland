@@ -4,8 +4,40 @@ import {gunzipSync} from 'node:zlib'
 import {unpackSky} from '../src/skylight.js'
 import {orientSky} from '../src/auckland/sky-transport.js'
 import * as T from '../vendor/three/three.module.js'
+import {Radiance} from '../src/auckland/radiance.js'
 import {regionalSun} from '../src/auckland/daylight.js'
 import {parameters,solarVector,skySamples,relight} from '../src/auckland/sky-samples.js'
+
+// Feed an idealised synchronous worker the same paths with and without
+// a velocity prediction. A turn or immediate stop must leave the eye
+// inside the original update threshold, even at a grid boundary.
+function route(options,lookAhead){
+  const light=Object.create(Radiance.prototype)
+  const colour={value:new T.Vector3(1,1,1)}
+  Object.assign(light,{options,worker:{},id:0,
+    uniforms:{solarFlux:colour,diffuseFlux:colour,weatherMode:{value:0},nightLevel:{value:0}},
+    run(){
+      this.centre=this.active.centre
+      this.source=this.active.source
+      this.active.done()
+      this.active=null
+    }})
+  let x=-174.77,z=2992.41
+  for(let j=0;j<16;j++){
+    const dx=Math.cos(j*Math.PI/8),dz=Math.sin(j*Math.PI/8)
+    const lead=lookAhead?(j%2?20:78):0
+    for(let i=0;i<126;i++){
+      x+=dx;z+=dz
+      light.update(x,z,15,false,dx*lead,dz*lead)
+      const {centre,id}=light
+      assert(Math.max(Math.abs(x-centre.x),Math.abs(z-centre.z))<8.2)
+      light.update(x,z,15)
+      assert.equal(light.id,id)
+    }
+  }
+  return light.id
+}
+for(const option of parameters)assert(route(option,true)<route(option,false))
 
 // Non-depth-writing glazing should change RGB only. At 29.6% opacity
 // over a leaf (.6875), ordinary source-over produces .78 in alpha and

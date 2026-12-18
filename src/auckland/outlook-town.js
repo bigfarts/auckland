@@ -3,6 +3,7 @@ import {cityFrame,fieldSize,cityShadowUpdate} from './architecture-canyon.js'
 import {occupied,skyLobe} from './architecture-light.js'
 import {solarLobes,steelLobes} from './architecture-solar.js'
 import {roofFilm,roofUniforms} from './architecture-roof-shader.js'
+import {drawRanges} from './mesh-ranges.js'
 import {broadDaylight} from './outlook-sun.js'
 import {oldArtsDial} from './university-clock-dial.js'
 
@@ -482,36 +483,7 @@ export function envelopeMesh(section,material){
     mesh.position.set(i*1200+600,0,j*1200+600)
     mesh.scale.setScalar(1/32)
   }
-  if(city.ranges)skylineRange(mesh,city.ranges)
+  if(city.ranges)drawRanges(mesh,city.ranges)
   mesh.name='Auckland elevations'
   return mesh
-}
-
-// The same mesh is used from the main eye, sea reflection and probes.
-// Find only the outer limits of the visible run so each mesh
-// remains a single draw. Test side planes
-// only. Signs use depth biases, and the vertex shader can lower roofs by
-// up to 18 m for Earth curvature.
-function skylineRange(mesh,rows){
-  const drop=18/mesh.scale.y
-  const projection=new T.Matrix4()
-  const m=projection.elements
-  function visible(i){
-    for(let k=0;k<2;k++)for(let s=-1;s<=1;s+=2){
-      const x=m[3]+s*m[k],y=m[7]+s*m[k+4],z=m[11]+s*m[k+8]
-      const a=rows[i+(x<0?2:5)],b=y<0?rows[i+3]-drop:rows[i+6],c=rows[i+(z<0?4:7)]
-      if(x*a+y*b+z*c+m[15]+s*m[k+12]<-.25)return false
-    }
-    return true
-  }
-  mesh.onBeforeRender=(_renderer,_scene,camera)=>{
-    projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(mesh.matrixWorld)
-    let start=0,end=rows.length-8
-    while(start<=end&&!visible(start))start+=8
-    while(end>start&&!visible(end))end-=8
-    if(end<start)mesh.geometry.setDrawRange(0,0)
-    else mesh.geometry.setDrawRange(rows[start],rows[end+1]-rows[start])
-  }
-  // The independent sunlight caster shares the full index buffer.
-  mesh.onAfterRender=()=>mesh.geometry.setDrawRange(0,Infinity)
 }

@@ -4,6 +4,8 @@ import {LightingWorker} from './workers.js'
 import {parameters,lightingSource,relight,skySamples} from './sky-samples.js'
 import {asset} from '../materials.js'
 
+const refreshRange=8.2
+
 // Keep a bounded queue. A fast walk may request another field while rays
 // are being traced. Retain only the newest request, never a trail of jobs.
 export class Radiance{
@@ -80,17 +82,23 @@ export class Radiance{
     const {centre,id,source}=this.active
     this.worker.postMessage({task:'light',centre,id,source})
   }
-  update(x,z,y,wait=false){
+  update(x,z,y,wait=false,aheadX=0,aheadZ=0){
     if(!this.worker)return
     const {spacing,ratio}=this.options
     const step=spacing*ratio
     const snap=u=>step*Math.round(u/step)
     const last=this.next||this.active
     const old=last?.centre||this.centre
-    const same=old&&Math.abs(x-old.x)<(wait?step:8.2)&&Math.abs(z-old.z)<(wait?step:8.2)&&Math.abs(y-old.y)<(wait?step:4.6)
+    const same=old&&Math.abs(x-old.x)<(wait?step:refreshRange)&&Math.abs(z-old.z)<(wait?step:refreshRange)&&Math.abs(y-old.y)<(wait?step:4.6)
     const source=lightingSource(this.uniforms)
     if(same&&!relight(last?.source||this.source,source))return wait?last?.ready:undefined
-    const job={id:++this.id,source,centre:same?old:{x:snap(x),z:snap(z),y:snap(y)}}
+    // Centre the next light field a short way along the route. The
+    // current eye stays inside the same 8.2 m refresh threshold even
+    // after rounding the centre to the coarse lattice.
+    const lead=Math.min(.32,(refreshRange-.1-step*.5)/Math.max(1,Math.hypot(aheadX,aheadZ)))
+    const job={id:++this.id,source,centre:same?old:{
+      x:snap(x+lead*aheadX),z:snap(z+lead*aheadZ),y:snap(y)
+    }}
     job.ready=new Promise(resolve=>job.done=resolve)
     if(this.active){
       this.next?.done()

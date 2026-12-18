@@ -29,13 +29,16 @@ function hills(raw){
   const position=new Float32Array(3*block*sets)
   const colour=new Uint8Array(4*block*sets)
   const lower=new Float32Array(block*sets)
+  const ranges=new Float32Array(8*sets),length=6*(n-1)**2
   let cursor=8,v=0
   for(let s=0;s<sets;s++){
     const ox=read(view,cursor)*1200,oz=read(view,cursor+2)*1200
     const h=integrate(raw.buffer,cursor+4,n)
+    let low=Infinity,high=-Infinity
     const rgb=cursor+4+2*block,cover=rgb+2*block
     for(let j=0,k=0;j<n;j++)for(let i=0;i<n;i++,k++,v++){
       const tint=view.getUint16(rgb+2*k,true)
+      low=Math.min(low,h[k]);high=Math.max(high,h[k])
       position[3*v]=ox+24*i;position[3*v+1]=h[k]/32;position[3*v+2]=oz+24*j
       colour[4*v]=tint>>11<<3;colour[4*v+1]=(tint>>5&63)<<2
       colour[4*v+2]=(tint&31)<<3;colour[4*v+3]=raw[cover+k]
@@ -44,9 +47,12 @@ function hills(raw){
       lower[v]=(u+w<=1?h[a]*(1-u-w)+h[a+5]*u+h[a+5*n]*w:
         h[a+5*(n+1)]*(u+w-1)+h[a+5]*(1-w)+h[a+5*n]*(1-u))/32
     }
+    // Coarse heights interpolate the same posts. Include the lower
+    // panorama transition (-1.3 m) and maximum canopy lift (+5.955 m).
+    ranges.set([s*length,(s+1)*length,ox,low/32-2,oz,ox+1200,high/32+6,oz+1200],s*8)
     cursor=cover+block
   }
-  return {position,colour,lower,n,sets}
+  return {position,colour,lower,n,sets,ranges}
 }
 
 function landscape(segments,wide){
@@ -130,7 +136,7 @@ function coarserHeights({position,colour,n}){
 function transfer(layers){
   const list=[]
   for(const section of layers){
-    if(section.ground?.lower)list.push(section.ground.lower.buffer)
+    if(section.ground?.lower)list.push(section.ground.lower.buffer,section.ground.ranges.buffer)
     if(section.express){
       section.express.bounds=sphere(section.express.points)
       for(const field of Object.values(section.express))list.push(field.buffer)

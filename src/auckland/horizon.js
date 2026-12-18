@@ -1,6 +1,7 @@
 import * as T from '../../vendor/three/three.module.js'
 import {rollingGround,landCoverage} from './ridge-mesh.js'
 import {distantApron} from './quay-profile.js'
+import {hillRanges} from './mesh-ranges.js'
 import {ReliefWorker} from './workers.js'
 import {payload,home,toVilla} from './archive.js'
 import {Outlook} from './outlook.js'
@@ -426,7 +427,9 @@ export class Horizon{
       if(error){reject(Error(error));return}
       if(id.startsWith('hills/')){
         const key=id.slice(6),ref=this.wide.get(key)
-        const mesh=landscape(layers[0].ground,this.mat.hills)
+        const tile=layers[0].ground
+        const mesh=landscape(tile,this.mat.hills)
+        if(tile.ranges)hillRanges(mesh,tile.ranges,this.pivot,this.hillLimit)
         mesh.name='Auckland ridgelines '+key
         this.hills.set(key,mesh)
         this.root.add(mesh)

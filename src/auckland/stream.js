@@ -459,6 +459,7 @@ export class Stream{
     this.paintChanged=false
     this.light.changed=false
     this.worldChanged=false
+    this.wideX=x;this.wideZ=z;this.shadowPending=false
     this.view.refreshSun()
     this.view.resetEnvironment()
   }
@@ -495,7 +496,7 @@ export class Stream{
     const crossing=(height>32)!==(this.flyHeight>32)
     this.flyHeight=height
     if(height<=31||Math.hypot(x-this.skyX,z-this.skyZ)>43||this.skyX===undefined){
-      this.light.update(x,z,height>31?land:feet)
+      this.light.update(x,z,height>31?land:feet,false,this.aheadX,this.aheadZ)
       this.skyX=x;this.skyZ=z
     }
     if(!this.loading&&(crossing||this.rapidPatch&&this.travel<6||Math.max(Math.abs(x-this.patchX),Math.abs(z-this.patchZ))>9)){
@@ -521,14 +522,22 @@ export class Stream{
     this.paintChanged=false
     this.light.changed=false
     this.horizon.change=false
-    if(!this.worldChanged)return skyline
+    const changed=this.worldChanged
+    if(!changed&&!this.shadowPending)return skyline
     this.worldChanged=false
     const busy=this.queue.length+this.pending.size+this.ready.length
     const now=performance.now()
-    if(!busy||now>this.nextShadow){
-      this.view.refreshSun()
-      this.nextShadow=now+320
+    // The near shadow still follows the eye. Hold the 764 m district
+    // shadow for up to 36 m at speed, then refresh again on slowing.
+    const fast=this.travel>8
+    if(fast?Math.hypot(x-this.wideX,z-this.wideZ)<36:busy&&now<=this.nextShadow){
+      this.shadowPending=true
+      return changed||skyline
     }
+    this.shadowPending=false
+    this.wideX=x;this.wideZ=z
+    this.view.refreshSun()
+    this.nextShadow=now+320
     return true
   }
   // Check generated objects only once a map arrival has streamed in.
