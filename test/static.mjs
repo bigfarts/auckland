@@ -10,11 +10,28 @@ const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.jso
   '.wasm':'application/wasm','.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.mp3':'audio/mpeg'}
 let failures=0,workerDownloads=0
 const retryWorker=!!process.env.RETRY_WORKER
+const retrySources=!!process.env.RETRY_SOURCES
+const sourceFaults=new Map(retrySources?[
+  ['station-plans.js',[503,503,503]],['vegetation-parking-strips.js',[503]],
+  ['architecture-recovery.js',[429,502]],['rain-coach.js',[504]],
+  ['transport.js',[0,503]],['three.module.js',[503]]
+]:[])
+const restoredSources=new Set()
 const interrupts=Number(process.env.RECOVERY)||0
 const unloaded=new Set(process.env.RETRY_ASSETS?['/auckland/public/assets/daylight.bin','/auckland/public/assets/road_diff.jpg']:[])
 const recovered=new Set()
 const serve=createServer(async(req,res)=>{
   const path=new URL(req.url,'http://localhost').pathname
+  const file=path.split('/').pop()
+  const failuresLeft=/^\/auckland\/(?:src|vendor)\//.test(path)&&sourceFaults.get(file)
+  if(failuresLeft?.length){
+    const status=failuresLeft.shift()
+    if(!status){res.destroy();return}
+    res.writeHead(status,{'Cache-Control':'no-store'})
+    res.end()
+    return
+  }
+  if(failuresLeft)restoredSources.add(file)
   if(retryWorker&&path==='/auckland/src/auckland/build-worker.js'&&workerDownloads++===0){
     res.writeHead(503,{'Cache-Control':'no-store'})
     res.end()
@@ -33,7 +50,7 @@ const serve=createServer(async(req,res)=>{
   }
   const name=path==='/auckland/'?'index.html':path.slice('/auckland/'.length)
   try{
-    if(!path.startsWith('/auckland/')||!(/^(?:(?:src|public|vendor|Auckland-data)\/[\w/.-]+|index\.html)$/.test(name))||name.includes('..'))throw Error()
+    if(!path.startsWith('/auckland/')||!(/^(?:(?:src|public|vendor|Auckland-data)\/[\w/.-]+|index\.html|source-worker\.js)$/.test(name))||name.includes('..'))throw Error()
     const data=await readFile(new URL('../'+name,import.meta.url))
     res.setHeader('Content-Type',types[extname(name)]||'application/octet-stream')
     res.setHeader('Cache-Control','max-age=60')
@@ -45,7 +62,7 @@ const base=process.env.URL||'http://127.0.0.1:'+serve.address().port+'/auckland/
 const errors=[]
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu','--ignore-gpu-blocklist']})
 try{
-  const page=await browser.newPage({viewport:{width:1320,height:850},reducedMotion:'reduce'})
+  const page=await browser.newPage({serviceWorkers:interrupts?'block':'allow',viewport:{width:1320,height:850},reducedMotion:'reduce'})
   page.setDefaultTimeout(100000)
   page.on('pageerror',e=>{console.log('JS',e.message.slice(0,410));errors.push(e.message.slice(0,210))})
   page.on('console',m=>{
@@ -78,6 +95,15 @@ try{
   console.log('First view',Date.now()-begin,'ms',n,'requests',data,'sheets',await page.locator('#street').textContent())
   if(process.env.OUT)await page.screenshot({path:process.env.OUT+'Arrival.jpg',quality:95})
   if(interrupts)assert.equal(failures,interrupts+1)
+  if(retrySources){
+    assert.equal(restoredSources.size,sourceFaults.size)
+    const state=await page.evaluate(async()=>[
+      performance.getEntriesByType('navigation')[0]?.type,
+      navigator.serviceWorker.controller?.scriptURL,await caches.keys(),
+      sessionStorage.getItem('auckland.walk.lastRetry')])
+    console.log('Retried modules',Array.from(restoredSources),state)
+    assert.deepEqual(state,['navigate',base+'source-worker.js',[],null])
+  }
   if(retryWorker){
     assert(workerDownloads>=2)
     assert.equal(await page.evaluate(()=>performance.getEntriesByType('navigation')[0]?.type),'navigate')

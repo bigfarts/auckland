@@ -99,6 +99,8 @@ See [credits and data licences](public/credits.txt) for source links and modific
 
 GitHub Pages publishes the root of `main`. Push your changes to publish. The browser loads the source directly through `index.html`. The checked-in Three.js modules and Web Workers use relative imports. Pages excludes `Auckland-data/` from the site using `_config.yml` and reads the same files as data from the repository on demand. No package installation or local build is needed for publishing. Keep the place data, vendor licences and credits in the repository.
 
+On a secure static site, `source-worker.js` limits concurrent requests for the viewer’s own modules and retries temporary network errors. It uses the browser’s ordinary HTTP cache. If service workers are unavailable, the viewer still starts and can reload the page once to recover a failed import. Vite and the desktop viewer load the bundled entry directly.
+
 ## Optional tools
 
 For the bundled desktop version and tests, run `npm ci` with a Node.js version supported by Vite 8. Run `npm run dev` and open [the local viewer](http://127.0.0.1:5196/). Refresh after edits.
@@ -108,6 +110,7 @@ For the bundled desktop version and tests, run `npm ci` with a Node.js version s
 - `node test/transit-map.mjs` checks station markers, route colours, the layer switch and platform arrivals. Add `--touch` for phone controls.
 - `node test/ferry-schedule.mjs` verifies the service calendar. `node test/ferry-ride.mjs` tests boarding and walking at both ends against the running app. Add `--touch` to exercise the phone layout.
 - `node test/static.mjs` verifies the browser modules under a subdirectory and a trip to New Lynn. Set `URL=https://bigfarts.github.io/auckland/` to test the hosted site.
+- `node test/source-worker.mjs` checks retry limits and request scope. Run `RETRY_SOURCES=1 RETRY_WORKER=1 RETRY_ASSETS=1 node test/static.mjs` to interrupt the module graph, worker and two assets during startup. `RECOVERY=2 node test/static.mjs` exercises manual recovery when service workers are disabled.
 - `node test/centre-lines.mjs` checks local road markings. To verify their placement at four viewing distances run `GROUND=1 node test/static.mjs`. The optional `python3 scripts/auckland/centre-lines.py --check` repeats the image analysis with NumPy and OpenCV. The survey scripts also import Shapely.
 - `npm test` checks walking surfaces and desktop and touch controls. Browser tests use local Chrome through Playwright.
 - `node test/harbour.mjs`, `node test/terrain.mjs`, `node test/terrain-joins.mjs` and `node test/ridge.mjs` check the bridge, coastline and terrain.

@@ -10,7 +10,8 @@ const regionData={
   name:'auckland-survey',
   // Vite serves public at its web root. Plain static servers use the
   // directory exactly as checked in, including its relative asset URLs.
-  transformIndexHtml:{order:'pre',handler:html=>html.replaceAll('./public/','./')},
+  transformIndexHtml:{order:'pre',handler:html=>html.replaceAll('./public/','./')
+    .replace('src="./src/launch.js"','src="./src/main.js"')},
   configureServer(server){
     server.middlewares.use((req,res,next)=>{
       const path=req.url.split('?')[0]
