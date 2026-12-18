@@ -19,23 +19,3 @@ export function weatherUniforms(axis){
     hazeTint:slot(new T.Vector3(.56,.699,.963))
   }
 }
-
-export const weatherGLSL=`
-uniform vec3 sceneGrade;
-uniform float weatherMode;
-uniform float weatherTime;
-uniform float solarScale;
-uniform float rainLevel;
-uniform float wetness;
-uniform float nightLevel;
-uniform float cloudCover;
-uniform float localHours;
-uniform float mistDensity;
-uniform vec3 hazeTint;
-uniform vec3 sunVector;
-uniform vec3 moonVector;
-uniform vec2 windVector;
-uniform sampler2D weatherSky;
-uniform sampler2D cloudShadow;
-uniform vec4 cloudShadowBox;
-`

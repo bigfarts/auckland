@@ -62,19 +62,6 @@ function bond(map){
     map,bumpMap:map,bumpScale:.006,roughness:.846,side:T.DoubleSide,vertexColors:true
   })
   mat.customProgramCacheKey=()=> 'Auckland metric brick bond'
-  mat.onBeforeCompile=s=>{
-    s.vertexShader=s.vertexShader.replace('#include <uv_vertex>',`
-      #include <uv_vertex>
-      vMapUv=uv/vec2(1.211,1.154);
-      vBumpMapUv=vMapUv;
-    `)
-    s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
-      vec3 fired=texture2D(map,vMapUv).rgb;
-      vec3 clayTone=fired*vec3(6.186,11.08,15.191);
-      float silica=dot(clayTone,vec3(.417,.409,.174));
-      diffuseColor.rgb*=clamp(.537+mix(vec3(silica),clayTone,.58)*.475,.53,1.94);
-    `)
-  }
   return mat
 }
 // A 400 × 200 mm stretcher bond on the retaining portions of a foundation.
@@ -84,24 +71,6 @@ function blocks(map){
     map,bumpMap:map,bumpScale:.0052,roughness:.894,vertexColors:true
   })
   mat.customProgramCacheKey=()=> 'Auckland concrete masonry'
-  mat.onBeforeCompile=s=>{
-    s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
-      vec2 metres=vMapUv;
-      vec2 raw=metres*vec2(2.5,5.);
-      vec2 pixel=clamp(.545*fwidth(raw),vec2(.0001),vec2(.71));
-      raw.x+=.5*mod(floor(raw.y),2.);
-      vec2 brickId=floor(raw);
-      float grit=fract(dot(fract(brickId*vec2(.15661,.29621)),vec2(19.817,38.931)));
-      vec2 margin=.5-abs(fract(raw)-.5);
-      vec2 joint=smoothstep(vec2(.0125,.025)-pixel,vec2(.0125,.025)+pixel,margin);
-      float mask=mix(joint.x*joint.y,1.,smoothstep(.076,.282,max(pixel.x,pixel.y)));
-      float lip=1.-smoothstep(.023-pixel.y,.039+pixel.y,abs(fract(raw.y)-.028));
-      float pores=texture2D(map,metres*.662).r;
-      vec3 blockColour=vec3(.643+.593*pores+.173*grit);
-      blockColour*=1.-.181*lip*(1.-smoothstep(.013,.141,pixel.y));
-      diffuseColor.rgb*=mix(vec3(.532,.524,.513),blockColour,mask);
-    `)
-  }
   return mat
 }
 // Folds on the Hamer Street terminal use real apertures. Repeat a small

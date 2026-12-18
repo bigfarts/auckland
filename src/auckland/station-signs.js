@@ -169,16 +169,7 @@ export function stationFace(c,data,w,h){
 // otherwise unused byte identifies a permanently lit indoor sign face.
 export function lightStationSigns(face,lights){
   if(!lights.includes(255)&&!lights.includes(254))return
-  const prepare=face.onBeforeCompile
   face.customProgramCacheKey=()=> 'Station and retail signs'
-  face.onBeforeCompile=function(s,r){
-    prepare.call(this,s,r)
-    s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
-      if(signFlux>.998)outgoingLight=diffuseColor.rgb*vec3(.79,.819,.84)/max(sceneGrade,vec3(.012));
-      #include <opaque_fragment>
-      if(signFlux>.994)gl_FragColor.a=.625;
-    `)
-  }
 }
 
 export function paintStencils(c){

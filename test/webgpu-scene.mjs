@@ -1,6 +1,5 @@
-// Exercise the real backend and rendererFor orchestration with a local program
-// library. All GPU calls are recorded in memory. No DOM, network or driver.
-import {readFileSync} from 'node:fs'
+// Exercise the renderer with its native WGSL modules, using an in-memory
+// WebGPU device. A draw must never fetch a separate program library.
 import assert from 'node:assert/strict'
 const root=process.cwd(), quality=Number(process.argv[2]??1), output=process.argv[3]||'sdr'
 const {backend}=await import(root+'/src/webgpu/backend.js')
@@ -16,11 +15,7 @@ globalThis.isSecureContext=true
 globalThis.GPUTextureUsage={COPY_SRC:1,COPY_DST:2,TEXTURE_BINDING:4,STORAGE_BINDING:8,RENDER_ATTACHMENT:16}
 globalThis.GPUShaderStage={VERTEX:1,FRAGMENT:2,COMPUTE:4}
 globalThis.GPUBufferUsage={UNIFORM:0x40,COPY_DST:8}
-globalThis.localAssets={'webgpu/programs.bin':'local://programs'}
-globalThis.fetch=async url=>{
-  assert.equal(url,'local://programs')
-  return new Response(readFileSync(root+'/public/assets/webgpu/programs.bin'))
-}
+globalThis.fetch=async url=>assert.fail('Unexpected program fetch '+url)
 
 const contexts=[]
 const surface={

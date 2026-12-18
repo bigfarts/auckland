@@ -1,3 +1,4 @@
+import {finishSources} from './wgsl-finish.mjs'
 import assert from 'node:assert/strict'
 import * as T from '../vendor/three/three.module.js'
 import {weathering} from '../src/materials.js'
@@ -12,25 +13,30 @@ mat.road=new T.MeshStandardMaterial({map:new T.Texture(),normalMap:new T.Texture
   color:new T.Color(.297,.304,.277),vertexColors:true})
 weathering(mat)
 function assemble(m){
-  const {vertexShader,fragmentShader}=T.ShaderLib.standard
-  const s={vertexShader,fragmentShader,uniforms:{}}
+  const s={uniforms:{},name:m.customProgramCacheKey()}
   m.onBeforeCompile(s)
   return s
 }
 const old=assemble(mat.road),street=mat.road.color.clone()
 const bridge=bridgeRoad(mat),local=assemble(bridge)
 assert.deepEqual(mat.road.color,street)
-assert.equal(assemble(mat.road).fragmentShader,old.fragmentShader)
+assert.equal(assemble(mat.road).name,old.name)
 assert.equal(bridge.map,mat.road.map)
 assert.equal(bridge.normalMap,mat.road.normalMap)
 assert.deepEqual(Object.keys(local.uniforms),Object.keys(old.uniforms))
-assert.match(local.fragmentShader,/sealChips\(chip,pits,resolved\)/)
+for(const {fragment} of finishSources(local.name)){
+  assert.match(fragment,/sealChips\(chip, pits, resolved\)/)
+}
 const motorway=assemble(chipseal(mat)),harbour=assemble(deckSurface(mat))
 assert.deepEqual(Object.keys(motorway.uniforms).sort(),['fractures','stoneGrain'])
 assert.deepEqual(Object.keys(harbour.uniforms),['stoneGrain'])
-assert.match(motorway.fragmentShader,/pulse\(s,10\.71,3\.1\)/)
-assert.match(motorway.fragmentShader,/roughnessFactor=laneRoughness/)
-assert.match(harbour.fragmentShader,/roughnessFactor-.127\*rut/)
+for(const {fragment} of finishSources(motorway.name)){
+  assert.match(fragment,/pulse\(s, 10\.71f, 3\.1f\)/)
+  assert.match(fragment,/roughnessFactor = laneRoughness/)
+}
+for(const {fragment} of finishSources(harbour.name)){
+  assert.match(fragment,/roughnessFactor - 0\.127f \* rut/)
+}
 
 // Neutral seal on a pale deck under the measured linear mean of road_diff.
 const colour=hex=>new T.Color(hex).toArray()

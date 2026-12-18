@@ -5,7 +5,7 @@
 // canonical height and diameter units with vegetation-packet.js.
 // Run from the project root after changing a canonical growth model.
 // The last printed column is the profile's mean shoot height used in
-// canopyCentre in outlook-canopy.js. The viewer ships the resulting file.
+// canopyCentre in canopy-shape.js. The viewer ships the resulting file.
 import {writeFileSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
 import {crown} from '../../src/auckland/vegetation-growth.js'

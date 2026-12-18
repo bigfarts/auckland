@@ -1,27 +1,33 @@
-// Offline source coverage for the Auckland material registry and dynamic
-// layers. Node 22.15+ is needed for registerHooks. No DOM, WebGL context
-// or GPU is created. Run from the project root, before build.py.
-//
-// node scripts/auckland/wgsl/variants.mjs --captures DIR --out EXTRA
+// Exercise the real material factories and pass selection without a GPU.
+// Node 22.15+ supports the registerHooks loader used for the texture stubs.
 import {registerHooks} from 'node:module'
-import {parseArgs} from 'node:util'
 import {pathToFileURL} from 'node:url'
-import {readFileSync,writeFileSync,mkdirSync,readdirSync,existsSync,renameSync} from 'node:fs'
-import {resolve,join} from 'node:path'
+import {mkdirSync,writeFileSync} from 'node:fs'
+import {parseArgs} from 'node:util'
+import {join} from 'node:path'
+import {programName,variantName} from '../../../src/webgpu/selection.js'
+import {createLibrary} from '../../../src/wgsl/index.js'
+import {surfaces} from '../../../src/wgsl/surfaces/index.js'
+import {passes} from '../../../src/wgsl/passes.js'
 
-const {values:options}=parseArgs({options:{
-  root:{type:'string',default:process.cwd()},
-  captures:{type:'string',multiple:true,default:[]},
-  out:{type:'string'},
-  audit:{type:'string'},
-  verify:{type:'boolean'},
-  library:{type:'string'},
-  compiled:{type:'string'}
+// The sweep calls the same selectors as a normal walk. --out is an
+// optional inspection dump. No part of it is needed to run or publish.
+const {values:{out,audit}}=parseArgs({options:{
+  out:{type:'string'},audit:{type:'string'},verify:{type:'boolean'}
 }})
-if(!options.out&&!options.verify)throw Error('Specify --out EXTRA or --verify')
-if(!options.verify&&(options.library||options.compiled))throw Error('Use --library and --compiled with --verify')
-if(options.verify&&options.captures.length)throw Error('Verification requires the complete sweep, omit --captures')
-const root=resolve(options.root),output=options.out&&resolve(options.out)
+const root=process.cwd()
+const library=createLibrary()
+const stages=new Map(),used=new Set(),usedPasses=new Set()
+
+function register(stage,kind){
+  if(stages.has(stage))return stages.get(stage)
+  const id=stages.size
+  if(!stage.code.includes('@'+kind)||!/\bfn\s+main\s*\(/.test(stage.code)){
+    throw Error('Missing '+kind+' entry')
+  }
+  stages.set(stage,id)
+  return id
+}
 const pathInRepo=path=>pathToFileURL(join(root,path)).href
 const load=path=>import(pathInRepo(path))
 const city=name=>load('src/auckland/'+name+'.js')
@@ -51,8 +57,7 @@ globalThis.Path2D=class{constructor(){return new Proxy({},{get:()=>()=>{}})}}
 globalThis.matchMedia=()=>({matches:false})
 globalThis.fetch=async url=>{throw Error('Unexpected network request '+url)}
 
-// Expose the existing pure source builders to this process only. Loading
-// from the vendored release preserves its chunk whitespace and comments.
+// Expose the scene's internal factories only to this verification process.
 const factories={
   marina:'materials', 'station-displays':'batch', commuters:'coating',
   horizon:'materials','rain-cover':'groundMask',
@@ -85,9 +90,9 @@ registerHooks({
       return {...module,source:source.replace('new T.WebGLRenderer(','gpu.createRenderer(')}
     }
     if(url.endsWith('/vendor/three/three.module.js')){
-      extra='WebGLProgram, WebGLPrograms, _getCubemapMaterial, _getGGXMaterial, _getIntegrationMaterial'
+      extra='WGSLPrograms, _getCubemapMaterial, _getGGXMaterial, _getIntegrationMaterial'
     }else if(url.endsWith('/src/photograph.js')){
-      extra='pass, develop, focusDistance'
+      extra='pass, focusDistance'
     }else{
       const file=/\/src\/auckland\/([\w-]+)\.js$/.exec(url)
       if(file&&Object.hasOwn(factories,file[1]))extra=factories[file[1]]+' as materialFactory'
@@ -120,7 +125,6 @@ const {vesselPaint}=await city('vessels')
 
 const {materialFactory:ground,detailSurface}=await city('ground')
 const {materialFactory:projectors}=await city('night-lamps')
-const {distanceVertex,distanceFragment}=await city('night-lamps-distance')
 const {linkPaint,linkSigns}=await city('seaway-finish')
 const {materialFactory:wash,FerryWash}=await city('ferry-wake')
 const {FerrySpray}=await city('ferry-spray')
@@ -133,22 +137,11 @@ const {starLight}=await city('sky-weather-stars')
 const {exposureMeter}=await load('src/exposure.js')
 const {procedural}=await import('./procedural.mjs')
 
-// Let Three assemble both stages, invoking the exact same material hooks
-// that a draw uses. This sink collects text. build.py does all compilation.
-const sourceSink={
-  VERTEX_SHADER:'vert',FRAGMENT_SHADER:'frag',
-  createProgram(){return {}},
-  createShader(stage){return {stage}},
-  compileShader(){},bindAttribLocation(){},linkProgram(){},
-  attachShader(program,stage){program[stage.stage]=stage.code},
-  shaderSource(shader,text){shader.code=text}
-}
 const renderer={
-  getContext:()=>sourceSink,getRenderTarget:()=>({}),
+  getRenderTarget:()=>({}),
   extensions:{has:name=>name==='EXT_color_buffer_float'},
   shadowMap:{enabled:true,type:T.PCFShadowMap},
   state:{buffers:{depth:{getReversed:()=>false}}},
-  debug:{checkShaderErrors:false},
   toneMapping:T.NoToneMapping,outputColorSpace:T.SRGBColorSpace
 }
 // render.js swaps the solar light during the district shadow pass. Only
@@ -160,54 +153,15 @@ const lights={
 }
 const unlit=Object.fromEntries(Object.entries(lights).map(([k,v])=>[k,Array.isArray(v)?[]:0]))
 const capabilities={precision:'highp',getMaxPrecision:()=> 'highp',logarithmicDepthBuffer:false}
-const programs=T.WebGLPrograms(renderer,{get:env=>env},renderer.extensions,capabilities,{},
+const programs=T.WGSLPrograms(renderer,{get:env=>env},renderer.extensions,capabilities,{},
   {numPlanes:0,numIntersection:0})
 const geometry=new T.BufferGeometry()
 for(const [name,size] of [['uv',2],['normal',3],['position',3],['color',3]]){
   geometry.setAttribute(name,new T.BufferAttribute(new Float32Array(3*size),size))
 }
 
-const stages=['vert','frag']
-const stageCache=new Map()
-function hash(source){
-  if(stageCache.has(source))return stageCache.get(source)
-  let h=2166136261
-  for(let i=0;i<source.length;i++)h=Math.imul(h^source.charCodeAt(i),16777619)>>>0
-  const key=h.toString(16).padStart(8,'0')
-  stageCache.set(source,key)
-  return key
-}
-const programsSeen=new Map()
-function programKey(pair){
-  const key=stages.map(stage=>hash(pair[stage])).join('-')
-  const first=programsSeen.get(key)
-  if(first&&stages.some(stage=>first[stage]!==pair[stage]))throw Error('Shader key collision '+key)
-  programsSeen.set(key,pair)
-  return key
-}
-const read=file=>JSON.parse(readFileSync(file,'utf8'))
-const manifest=dir=>join(dir,'manifest.json')
-function captures(input){
-  const dir=resolve(input)
-  if(dir===output)throw Error('Separate the output and capture folders')
-  if(existsSync(manifest(dir)))return [dir]
-  const dirs=readdirSync(dir).sort().map(name=>join(dir,name))
-    .filter(d=>d!==output&&existsSync(manifest(d)))
-  if(!dirs.length)throw Error('No capture manifests found under '+dir)
-  return dirs
-}
-
-const captured=new Map(),missing=new Map(),report=[]
-for(const folder of options.captures.flatMap(captures)){
-  for(const [id] of read(manifest(folder))){
-    if(typeof id!=='string'||!/^\d+$/.test(id))throw Error('Expected a numeric string ID in '+folder)
-    const source=Object.fromEntries(stages.map(stage=>[
-      stage,readFileSync(join(folder,id+'.'+stage),'utf8')
-    ]))
-    captured.set(programKey(source),true)
-  }
-}
-
+const report=[]
+const keys=new Map()
 // A regular mesh, a train instance with no colour, or a colour-tinted
 // instance each has a different input signature.
 const plain=0,instance=1,tinted=2
@@ -222,11 +176,26 @@ function recipe(scene,quality,relief){
     const cacheKey=programs.getProgramCacheKey(params)
     params.uniforms=programs.getUniforms(material)
     material.onBeforeCompile(params,renderer)
-    const {program}=new T.WebGLProgram(renderer,cacheKey,params,{})
-    const key=programKey(program)
-    const known=captured.has(key)
-    report.push({id,quality,relief,key,known})
-    if(!known&&!missing.has(key))missing.set(key,{id,program})
+    const name=programName(params),variant=variantName(params)
+    const label=name+' | '+variant
+    const group=quality+'|'+relief+'|'+cacheKey
+    const first=keys.get(group)
+    if(first&&first!==label)throw Error('Draw cache collision: '+first+' / '+label)
+    keys.set(group,label)
+    const {pair,key}=library.select(params)
+    if(!pair)throw Error('Missing WGSL for '+id+' at q'+quality+' ('+key+')')
+    used.add(key)
+    if(params.wgslProgram)usedPasses.add(name)
+    const vertex=register(pair[0],'vertex'),fragment=register(pair[1],'fragment')
+    const textures=pair.flatMap(stage=>stage.textures)
+    if(new Set(textures.map(x=>x.binding)).size!==textures.length)throw Error('Texture binding collision '+key)
+    for(const stage of pair){
+      if(stage.textures.length>16)throw Error('Too many sampled textures for '+key)
+      if(stage.block?.byteLength>65536)throw Error('Oversize uniform block for '+key)
+      const locations=stage.attributes.flatMap(a=>Array.from({length:a.count},(_,i)=>a.location+i))
+      if(new Set(locations).size!==locations.length||locations.some(i=>i>=16))throw Error('Bad vertex layout '+key)
+    }
+    report.push({name,variant,id,quality,relief,vertex,fragment})
   }
   function materialSources(id,m,instanced=plain,casts=true){
     // Transparent double-sided meshes use two ordered passes in Three.
@@ -401,7 +370,7 @@ async function assemble(quality,relief){
   compile('conductor-shadow',cables.customDepthMaterial)
 
   // The independent lamp and vehicle depth passes render a separate
-  // scene. Omitting the directional light changes the source prefix.
+  // scene. Test the unlit inputs as well.
   for(const mode of [instance,tinted]){
     const depth=new T.MeshBasicMaterial({side:T.DoubleSide,colorWrite:false})
     compile('vehicle-shadow',depth,mode,geometry,true)
@@ -427,7 +396,7 @@ async function assemble(quality,relief){
   }
   location.search=''
   const distant=new T.ShaderMaterial({
-    vertexShader:distanceVertex,fragmentShader:distanceFragment,defines:{LAMP_STEPS:0},
+    wgslProgram:'night-lamps/distance',defines:{LAMP_STEPS:0},
     depthWrite:false,depthTest:false,transparent:true,side:T.FrontSide,
     blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,toneMapped:false
   })
@@ -439,31 +408,25 @@ for(const [quality,relief] of [[1,true],[2,true],[0,false],[1,false],[2,false]])
 }
 
 
-function write(file,data){
-  if(existsSync(file)&&readFileSync(file,'utf8')===data)return
-  const tmp=file+'.'+process.pid+'.tmp'
-  writeFileSync(tmp,data)
-  renameSync(tmp,file)
+for(const name of Object.keys(passes)){
+  if(!usedPasses.has(name))throw Error('Unreachable WGSL pass '+name)
 }
-
-if(output)mkdirSync(output,{recursive:true})
-const rows=[]
-for(const {id:name,program} of missing.values()){
-  const id=String(rows.length).padStart(3,'0')
-  rows.push([id,program.vert.length,program.frag.length,1,name])
-  if(output)for(const stage of stages)write(join(output,id+'.'+stage),program[stage])
+for(const [name,variants] of Object.entries(surfaces)){
+  for(const variant of Object.keys(variants)){
+    if(!used.has(name+' | '+variant))throw Error('Unreachable surface '+name+' '+variant)
+  }
 }
-if(options.audit)write(resolve(options.audit),JSON.stringify(report,null,2))
-if(output)write(manifest(output),JSON.stringify(rows))
-if(options.verify){
-  const {verify}=await import('./verify.mjs')
-  const runtime=await load('src/webgpu/programs.js')
-  await verify({root,report,programsSeen,runtime,library:options.library,compiled:options.compiled})
+if(out){
+  mkdirSync(out,{recursive:true})
+  const manifest=[]
+  for(const [stage,id] of stages){
+    const {code,...layout}=stage
+    const filename=id+(code.includes('@vertex')?'.vert.wgsl':'.frag.wgsl')
+    writeFileSync(join(out,filename),code.trim()+'\n')
+    manifest.push({filename,...layout})
+  }
+  writeFileSync(join(out,'manifest.json'),JSON.stringify(manifest,null,2)+'\n')
 }
-if(output){
-  const generated=new Set(report.map(row=>row.key)).size
-  console.log({
-    recipes:report.length,distinct:generated,matched:generated-rows.length,
-    supplemental:rows.length,total:captured.size+rows.length
-  })
-}
+if(audit)writeFileSync(audit,JSON.stringify(report,null,2)+'\n')
+console.log(JSON.stringify({recipes:report.length,passes:usedPasses.size,surfaces:Object.keys(surfaces).length,
+  variants:used.size,stages:stages.size}))

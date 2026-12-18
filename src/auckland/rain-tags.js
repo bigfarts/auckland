@@ -16,20 +16,7 @@ export function rainMaterials(mat){
     const material=mat[id]
     if(!material?.isMaterial||material.transparent||tagged.has(material))continue
     tagged.add(material)
-    const compile=material.onBeforeCompile
     const key=material.customProgramCacheKey()
     material.customProgramCacheKey=()=>key+' rain '+mark
-    material.onBeforeCompile=function(shader,renderer){
-      compile.call(this,shader,renderer)
-      shader.fragmentShader=shader.fragmentShader.replace(
-        '#include <opaque_fragment>',`#include <opaque_fragment>
-        gl_FragColor.a=`+mark+';')
-    }
   }
-}
-export function rainGround(shader){
-  shader.fragmentShader=shader.fragmentShader.replace(
-    '#include <opaque_fragment>',`#include <opaque_fragment>
-    if(planeBand<.5||sealedTar>.5)gl_FragColor.a=.3125;
-    else if(max(hardstand,constructed)>.5)gl_FragColor.a=.375;`)
 }

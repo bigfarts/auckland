@@ -4,29 +4,6 @@ import * as T from '../../vendor/three/three.module.js'
 // street survey. Clip individual streaks against the grade and curved
 // roof of the nearest carriages, including each side of a gangway.
 const limit=6
-export const coachGLSL=`
-uniform int rainCars;
-uniform vec4 rainCoach[${limit}],rainFlank[${limit}];
-float cabinClearance(vec3 relative){
-  float freeSpace=100.;
-  for(int i=0;i<${limit};i++){
-    if(i>=rainCars)break;
-    vec4 mid=rainCoach[i],rail=rainFlank[i];
-    vec3 p=relative-mid.xyz;
-    float horizontal=dot(p.xz,vec2(-rail.y,rail.x));
-    float cosine=inversesqrt(1.+rail.z*rail.z);
-    float along=(horizontal+p.y*rail.z)*cosine;
-    float across=abs(dot(p.xz,rail.xy));
-    float edge=max(across-rail.w,abs(along)-mid.w);
-    if(edge>=freeSpace)continue;
-    float s=across/rail.w;
-    float shoulder=s*s*(.204+.427*s*s);
-    float height=(p.y-rail.z*horizontal)*cosine;
-    freeSpace=min(freeSpace,max(edge,height+shoulder));
-  }
-  return freeSpace;
-}
-`
 
 export function coachCover(){
   const mid=new Float32Array(4*limit),flank=new Float32Array(4*limit)

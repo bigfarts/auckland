@@ -109,32 +109,6 @@ export function courtMaterial(mat){
   m.customProgramCacheKey=()=> 'Silo Park court'
   m.onBeforeCompile=s=>{
     s.uniforms.courtInk={value:ink??=courtInk()}
-    s.vertexShader='varying vec2 courtUV;\n'+s.vertexShader.replace('#include <uv_vertex>',`
-      #include <uv_vertex>
-      courtUV=uv;
-      vMapUv=uv*vec2(15.81,9.55);
-      #ifdef USE_NORMALMAP
-        vNormalMapUv=vMapUv;
-      #endif
-    `)
-    s.fragmentShader='varying vec2 courtUV;\nuniform sampler2D courtInk;\n'+
-      s.fragmentShader.replace('#include <map_fragment>',`
-        vec2 tiledUV=clamp(courtUV,0.,1.);
-        vec3 pattern=texture2D(courtInk,tiledUV).rgb;
-        float fleck=texture2D(map,vMapUv).r;
-        if(courtUV.x>2.){
-          // Perforated powder-coated sheet, fading into a solid colour
-          // below the scale at which the holes are individually visible.
-          vec2 z=(courtUV-vec2(3.,0.))*78.;
-          float detail=1.-smoothstep(.16,.7,length(fwidth(z)));
-          float d=length(fract(z)-.5);
-          if(detail>.62&&d<.282)discard;
-          diffuseColor.rgb*=.69+.2*detail;
-        }else{
-          if(any(notEqual(courtUV,tiledUV)))discard;
-          diffuseColor.rgb*=pattern*(.731+.58*fleck);
-        }
-      `)
   }
   return m
 }

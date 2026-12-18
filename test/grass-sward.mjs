@@ -2,11 +2,12 @@
 // Compare the rooted footprint of both grass strata with the geometry
 // budget. Terrain, shore, garden and moving camera cases are covered by
 // test/groundcover.mjs. These roots sample a uniform mown berm.
+import {finishSources} from './wgsl-finish.mjs'
 import assert from 'node:assert/strict'
 import * as T from '../vendor/three/three.module.js'
 import {toVilla,home} from '../src/auckland/archive.js'
 import {lawnMesh,lawnMaterial} from '../src/auckland/vegetation-lawn.js'
-import {cutPigmentGLSL,swardGLSL} from '../src/auckland/vegetation-sward.js'
+import {cutPigment} from '../src/wgsl/surfaces/ground-functions.wgsl.js'
 
 const size=60,pad=3,n=size+1,width=(size+2*pad)*8
 const chunk={x:1380,z:4260,size}
@@ -18,12 +19,13 @@ for(const plantQuality of [1,2]){
   const season={value:46}
   const mat={plantQuality,plantEye,weather:{canopyDay:season},lawn:{map:new T.Texture()}}
   lawnMaterial(mat)
-  const {vertexShader,fragmentShader}=T.ShaderLib.lambert
-  const s={vertexShader,fragmentShader,uniforms:{}}
+  const s={uniforms:{}}
   mat.plantGrass.onBeforeCompile(s)
   assert.equal(s.uniforms.turfDay,season)
   assert.equal(s.uniforms.lawnColour.value,mat.lawn.map)
-  assert(s.vertexShader.includes(cutPigmentGLSL)&&swardGLSL.includes(cutPigmentGLSL))
+  for(const {vertex} of finishSources('Auckland verge grass'))assert(vertex.includes(cutPigment))
+  const ground=finishSources('Auckland roads').filter(p=>p.fragment.includes('cutPigment('))
+  assert(ground.length&&ground.every(p=>p.fragment.includes(cutPigment)))
 
   const group=new T.Group()
   lawnMesh(group,{mask,heights,n,step:1,width,pad},chunk,mat)

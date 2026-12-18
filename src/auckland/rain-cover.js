@@ -5,62 +5,13 @@ import {rainBasin} from './rain-basin.js'
 // separate depth view, independent of the direction of the sun (and usable
 // at night). Keep texel positions locked to the survey when walking.
 const top=308,bottom=352,depth=top+bottom
-export const rainCoverGLSL=`
-uniform highp sampler2D rainCapture;
-uniform vec4 rainBox;
-vec2 showerUV(vec2 xz){
-  return .5+(xz-rainBox.xy)*vec2(1.,-1.)*rainBox.z;
-}
-float heightAbove(vec4 survey){
-  return rainBox.w+dot(survey.rg,vec2(255.,1.));
-}
-float showerHeight(vec2 uv){
-  return heightAbove(textureLod(rainCapture,uv,0.));
-}
-float roofAbove(vec2 uv,float y){
-  return smoothstep(.122,.515,showerHeight(uv)-y);
-}
-vec3 shelter(vec3 world){
-  vec2 uv=showerUV(world.xz);
-  float edge=max(abs(uv.x-.5),abs(uv.y-.5));
-  if(edge>.49||rainBox.z<=0.)return vec3(0.);
-  // A sheltered street frontage has a broad transition around the
-  // drip line. Wind pushes fine spray back under a projecting canopy.
-  vec2 axis=vec2(-windVector.x,windVector.y)*(rainBox.z*.081);
-  vec2 a=vec2(.140,.073)*rainBox.z;
-  vec2 b=vec2(-a.y,a.x);
-  vec4 survey=textureLod(rainCapture,uv,0.);
-  float value=smoothstep(.122,.515,heightAbove(survey)-world.y)*.29;
-  value+=.158*roofAbove(uv+a,world.y)+.158*roofAbove(uv-b,world.y);
-  value+=.115*roofAbove(uv-a+axis,world.y)+.115*roofAbove(uv+b+axis,world.y);
-  value+=.164*roofAbove(uv+axis*1.87,world.y+.612);
-  float trees=smoothstep(1.16,8.75,51.*survey.b);
-  return vec3(value,trees,survey.a*2.-1.)*(1.-smoothstep(.407,.49,edge));
-}
-`
 
 // This ground consists of an upper footpath layer and a lower chipseal
 // layer. Respect both masks so the splash origin lies on the right one.
 function groundMask(map){
   return new T.ShaderMaterial({
-    uniforms:{layer:{value:map}},side:T.DoubleSide,colorWrite:false,
-    vertexShader:`
-      attribute float raised;
-      varying vec3 surface;
-      void main(){
-        surface=vec3(uv,raised);
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-      }`,
-    fragmentShader:`
-      uniform sampler2D layer;
-      varying vec3 surface;
-      void main(){
-        vec4 ids=texture2D(layer,surface.xy);
-        if(ids.a<.405)discard;
-        if(surface.z<.5&&ids.r<.195)discard;
-        if(surface.z>.5&&ids.r>.536)discard;
-        gl_FragColor=vec4(0.);
-      }`
+    wgslProgram:'rain/cover',
+    uniforms:{layer:{value:map}},side:T.DoubleSide,colorWrite:false
   })
 }
 

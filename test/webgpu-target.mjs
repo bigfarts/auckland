@@ -13,8 +13,18 @@ export async function onDevice(run){
   }finally{device.destroy()}
 }
 
-// The generated layouts track each probe's real resources. For example,
-// the six-sample contact path has no colour lookup or frame binding.
+// Keep the real parameter bytes testable on hosts without a WebGPU device.
+export function uniformBytes(block,values){
+  const bytes=new ArrayBuffer(block.byteLength)
+  for(const {name,type,offset,value} of block.fields){
+    const input=value??values[name]
+    if(input===undefined)throw Error('Missing probe parameter '+name)
+    if(type==='u32')new DataView(bytes).setUint32(offset,Number(input),true)
+    else new Float32Array(bytes,offset).set(Array.isArray(input)?input:[input])
+  }
+  return bytes
+}
+
 export function target(device,source,width,height,inputs){
   const {block,textures}=source
   const format='rgba8unorm'
@@ -24,12 +34,12 @@ export function target(device,source,width,height,inputs){
   const view=texture.createView()
   const visibility=GPUShaderStage.FRAGMENT
   const entries=[],resources=[]
-  for(const {name,binding,sampler,depth} of textures){
+  for(const {name,binding,sampler,comparison} of textures){
     const t=inputs[name]
     const viewDimension=t.depthOrArrayLayers>1?'2d-array':'2d'
-    const sampleType=depth?'depth':t.format==='r32float'?'unfilterable-float':'float'
-    const type=depth?'comparison':name==='spectrum'?'filtering':'non-filtering'
-    const options=depth?{compare:'less-equal'}:name==='spectrum'?
+    const sampleType=comparison?'depth':t.format==='r32float'?'unfilterable-float':'float'
+    const type=comparison?'comparison':name==='spectrum'?'filtering':'non-filtering'
+    const options=comparison?{compare:'less-equal'}:name==='spectrum'?
       {addressModeU:'repeat',addressModeV:'repeat',minFilter:'linear',magFilter:'linear',mipmapFilter:'linear'}:{}
     entries.push({binding,visibility,texture:{sampleType,viewDimension}},
       {binding:sampler,visibility,sampler:{type}})
@@ -49,14 +59,7 @@ export function target(device,source,width,height,inputs){
   const uniforms=device.createBindGroup({layout:bindGroupLayouts[0],entries:[{binding:block.binding,resource:{buffer:parameters}}]})
   const images=device.createBindGroup({layout:bindGroupLayouts[1],entries:resources})
   return async values=>{
-    const bytes=new ArrayBuffer(block.byteLength)
-    for(const {name,type,offset} of block.fields){
-      if(!(name in values))throw Error('Missing probe parameter '+name)
-      const input=values[name]
-      if(type==='bool')new DataView(bytes).setUint32(offset,Number(input),true)
-      else new Float32Array(bytes,offset).set(Array.isArray(input)?input:[input])
-    }
-    device.queue.writeBuffer(parameters,0,bytes)
+    device.queue.writeBuffer(parameters,0,uniformBytes(block,values))
     const encoder=device.createCommandEncoder()
     const pass=encoder.beginRenderPass({colorAttachments:[{view,loadOp:'clear',storeOp:'store'}]})
     pass.setPipeline(pipeline)

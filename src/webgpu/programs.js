@@ -1,15 +1,4 @@
-// Each WGSL program includes its stage layouts and reflection table.
-import {gunzipSync} from '../../vendor/three/fflate.module.js'
-
-export function sourceKey(src){
-  let h=2166136261
-  for(let i=0;i<src.length;i++)h=Math.imul(h^src.charCodeAt(i),16777619)
-  return (h>>>0).toString(16).padStart(8,'0')
-}
-
-export function readLibrary(data){
-  return JSON.parse(new TextDecoder().decode(gunzipSync(new Uint8Array(data))))
-}
+import {createLibrary} from '../wgsl/index.js'
 
 const round=n=>(n+255)&-256
 const unit=type=>type==='float'||type==='bool'||type==='int'||type==='uint'?1:Number(type.at(-1))
@@ -52,10 +41,11 @@ function blockData(p,block){
   return part
 }
 
-export function programs(gl,device,library,textures,fail,stats,record){
+export function programs(gl,device,textures,fail,stats,record){
+  const library=createLibrary()
   const {VERTEX,FRAGMENT}=GPUShaderStage
   const programs=new WeakMap()
-  const modules=[],bindLayouts=new Map()
+  const modules=new WeakMap(),bindLayouts=new Map()
   const limit=4*1024*1024,staging=new Uint8Array(limit)
   const uniforms=device.createBuffer({label:'Auckland draw uniforms',size:limit,
     usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST})
@@ -70,15 +60,17 @@ export function programs(gl,device,library,textures,fail,stats,record){
     }
     return item
   }
-  const module=(id,key)=>{
-    if(!modules[id]){
-      const m=modules[id]=device.createShaderModule({label:key+' / '+id,code:library.stages[id]})
-      m.getCompilationInfo().then(info=>{
+  const module=(stage,key)=>{
+    let cached=modules.get(stage)
+    if(!cached){
+      cached=device.createShaderModule({label:key,code:stage.code})
+      modules.set(stage,cached)
+      cached.getCompilationInfo().then(info=>{
         for(const {type,lineNum,message} of info.messages)if(type==='error')fail(key+' line '+lineNum+' '+message)
       })
       stats.modules++
     }
-    return modules[id]
+    return cached
   }
   function prepare(p){
     const [vert,frag]=p.pair
@@ -149,43 +141,28 @@ export function programs(gl,device,library,textures,fail,stats,record){
       for(const t of stage.textures)field(t.name,t.kind)
     }
   }
-  hooks.createShader=type=>({type})
-  hooks.shaderSource=(s,text)=>{s.key=sourceKey(text);s.src=text}
-  hooks.compileShader=()=>{}
-  hooks.getShaderParameter=(s,k)=>k===gl.SHADER_TYPE?s.type:!!s.key
-  hooks.getShaderInfoLog=()=>''
-  hooks.getShaderSource=s=>s.src
-  hooks.deleteShader=()=>{}
-  hooks.createProgram=()=>{
-    const handle={shaders:[]}
-    programs.set(handle,{handle,locations:new Map(),pipelines:new Map()})
-    return handle
-  }
-  hooks.attachShader=(handle,shader)=>{handle.shaders[shader.type===gl.VERTEX_SHADER?0:1]=shader}
-  hooks.getAttachedShaders=handle=>handle.shaders
-  // Slots are assigned at conversion time and consumed by both Three
-  // and the vertex pipeline. No browser shader linking is required.
-  hooks.bindAttribLocation=()=>{}
-  hooks.linkProgram=handle=>{
-    const p=programs.get(handle),key=handle.shaders.map(s=>s.key).join('-')
-    p.key=key
-    p.pair=handle.stages=library.programs[key]
+  hooks.createWGSLProgram=parameters=>{
+    const {key,pair}=library.select(parameters)
+    const handle={stages:pair}
+    const p={key,handle,pair,locations:new Map(),pipelines:new Map()}
     if(record&&!record.has(key)){
-      const [vert,frag]=handle.shaders
-      record.set(key,{vert:vert.src,frag:frag.src,known:!!p.pair})
+      const [v,f]=pair||[]
+      record.set(key,{vert:v?.code,frag:f?.code,known:!!pair})
     }
-    reflect(handle,p.pair)
-    if(p.pair)prepare(p)
-    else stats.unknown.push(key)
+    if(!pair){
+      stats.unknown.push(key)
+      fail('Unknown WGSL program '+key)
+    }
+    programs.set(handle,p)
+    reflect(handle,pair)
+    if(pair)prepare(p)
+    return handle
   }
   hooks.getProgramParameter=(handle,k)=>{
     if(k===gl.ACTIVE_UNIFORMS)return handle.fields.length
     if(k===gl.ACTIVE_ATTRIBUTES)return handle.attributes.length
-    if(k===gl.ATTACHED_SHADERS)return handle.shaders.length
-    if(k===gl.LINK_STATUS||k===gl.VALIDATE_STATUS)return true
     throw Error('Program parameter '+k)
   }
-  hooks.getProgramInfoLog=()=>''
   hooks.getActiveUniform=(handle,i)=>handle.fields[i]
   hooks.getActiveAttrib=(handle,i)=>handle.attributes[i]
   hooks.getAttribLocation=(handle,name)=>handle.attributes.find(a=>a.name===name)?.location??-1
@@ -217,8 +194,8 @@ export function programs(gl,device,library,textures,fail,stats,record){
       const [v,f]=p.pair
       const program={
         ...descriptor,label:'Auckland '+p.key,layout:p.layout,
-        vertex:{...descriptor.vertex,module:module(v.code,p.key),entryPoint:v.entry},
-        fragment:{...descriptor.fragment,module:module(f.code,p.key),entryPoint:f.entry}
+        vertex:{...descriptor.vertex,module:module(v,p.key+' / vertex'),entryPoint:v.entry},
+        fragment:{...descriptor.fragment,module:module(f,p.key+' / fragment'),entryPoint:f.entry}
       }
       hit=device.createRenderPipeline(program)
       p.pipelines.set(key,hit)

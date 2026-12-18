@@ -205,7 +205,6 @@ function truss(b,left,right,panels){
   }
 }
 
-
 function deck(b,s,t){
   const top=(l,r,id='bridgeSurf',col=0xe1e3e3,h=0,f=l,g=r)=>{
     const tile=b.mat[id].userData.tile||1
@@ -364,7 +363,6 @@ function abutments(b){
   }
 }
 
-
 export function flagMaterial(){
   const map=pattern(512,256,(g,w,h)=>{
     g.fillStyle='#01275b';g.fillRect(0,0,w,h)
@@ -397,13 +395,6 @@ export function flagMaterial(){
   cloth.customProgramCacheKey=()=> 'Bridge flags'
   cloth.onBeforeCompile=shader=>{
     shader.uniforms.flagTime=windTime
-    shader.vertexShader='uniform float flagTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      float phase=uv.x*8.7-flagTime*5.12+position.x*.256;
-      float curl=.277*sin(phase+uv.y)+.126*sin(phase*2.35+uv.y*2.17);
-      transformed.xz+=vec2(.673,.739)*uv.x*curl;
-      transformed.y+=uv.x*(.141*cos(phase*.641)+.083*sin(phase*1.77+uv.y*.9));
-    `)
   }
   return cloth
 }

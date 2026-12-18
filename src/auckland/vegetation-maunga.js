@@ -67,36 +67,3 @@ export function pastureMask(g,b,pad){
   context.putImageData(image,0,0)
   g.drawImage(canvas,u0*spacing,v0*spacing,width*spacing,height*spacing)
 }
-
-// Carry grazed contours and dry patches from the 30 cm map into the
-// blade-scale colour and roughness. Rotate the microstructure to avoid
-// the long evenly spaced streaks of an ordinary mown verge.
-export const pastureColour=`
-  if(ids.r<.006&&label>.134&&label<.218&&ids.b>.009&&ids.b<.173){
-    float luma=clamp((label*255.-39.)/14.,0.,1.);
-    float age=clamp((ids.b*255.-7.)/30.,0.,1.);
-    mat2 rot=mat2(.848,-.53,.53,.848);
-    vec2 p=rot*xz;
-    vec2 patchUV=.477*p;
-    float rise=flecks(p*.238);
-    float crumb=flecks(xz*1.74)-.5;
-    float blade=flecks(p*vec2(5.39,11.76))-.5;
-    float crust=flecks(xz*17.03)-.5;
-    float hoof=age+.217*crumb+.17*blade+.118*crust;
-    float straw=smoothstep(.153,1.08,hoof);
-    float scuff=smoothstep(.862,1.087,hoof+crumb*.03);
-    vec3 cloth=texture2D(turf,patchUV+vec2(.143*rise,-.109*rise)).rgb;
-    vec3 cover=texture2D(turf,vec2(-xz.y,xz.x)*.681).rgb;
-    vec3 pigment=mix(vec3(.151,.347,.236),vec3(.353,.416,.36),straw);
-    vec3 sward=mix(cloth,cover,.372)*pigment;
-    float value=.489+.843*luma+.143*rise+.169*crumb+.327*blade+.237*crust;
-    vec2 soilUV=xz*.793;
-    vec3 soil=stoneLayer(soilUV,6.)*vec3(.919,1.054,1.236);
-    sward=mix(sward,soil,.711*scuff)*clamp(value,.372,1.592);
-    vec2 fieldSlope=transpose(rot)*relief(patchUV,1.);
-    landSlope=mix(fieldSlope*.958,relief(soilUV,3.)*.81,scuff);
-    landRoughness=.948-.043*scuff;
-    reserveWeight=smoothstep(.134,.153,label)*(1.-smoothstep(.21,.218,label));
-    return mix(grass,sward,reserveWeight);
-  }
-`

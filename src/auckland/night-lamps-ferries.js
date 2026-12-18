@@ -7,7 +7,7 @@ const signal={red:kind.portSide,green:kind.starboard,mast:kind.masthead,stern:ki
 
 // The passenger vessel survey uses +X to starboard and -Z towards the
 // bow. Keep the four lens positions on precisely the same crossbeams
-// as the model. Beam sectors are evaluated against each eye in GLSL.
+// as the model. Beam visibility depends on the viewing direction.
 function layout(f){
   const local={...f,x:0,z:0,c:1,s:0,r:0,y:0}
   const running=navigationLamps(local).map(([x,z,y,colour])=>

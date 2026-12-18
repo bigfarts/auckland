@@ -53,32 +53,6 @@ function profile(root){
   return field
 }
 
-export const vesselGLSL=`
-  uniform highp sampler2D rainFleet;
-  uniform int rainHulls;
-  uniform vec4 vesselStern[${limit}],vesselBasis[${limit}];
-
-  // Return xz displacement during a splash, plus the elevation of the
-  // exposed deck or roof, all relative to the moving eye. The opposing
-  // track is allowed to go astern under its own power.
-  vec3 vesselRoof(vec2 point,float age){
-    for(int i=0;i<${limit};i++){
-      if(i>=rainHulls)break;
-      vec4 stern=vesselStern[i],frame=vesselBasis[i];
-      vec2 forward=frame.yx*vec2(1.,-1.);
-      vec2 delta=forward*(age*frame.w);
-      vec2 p=point+delta-stern.xz;
-      vec2 q=vec2(dot(p,frame.xy),dot(p,forward));
-      if(abs(q.x)>frame.z||q.y<-.6||q.y>stern.w)continue;
-      ivec2 address=ivec2(floor((q+vec2(8.,1.))*${scale}.));
-      address.y+=i*${rows};
-      float surface=texelFetch(rainFleet,address,0).r;
-      if(surface>.02)return vec3(delta.x,stern.y+surface,delta.y);
-    }
-    return vec3(0.,-10000.,0.);
-  }
-`
-
 const bound=new WeakSet()
 function wetDeck(m,uniforms,wetness){
   if(!m||bound.has(m))return
@@ -88,14 +62,6 @@ function wetDeck(m,uniforms,wetness){
   m.onBeforeCompile=function(s,r){
     before.call(this,s,r)
     Object.assign(s.uniforms,uniforms,{deckMoisture:wetness})
-    s.fragmentShader=vesselGLSL+'uniform float deckMoisture;\n'+s.fragmentShader.replace(
-      '#include <opaque_fragment>',`
-        #include <opaque_fragment>
-        if(deckMoisture>.001&&(transpose(mat3(viewMatrix))*normal).y>.858){
-          vec3 deckPoint=-transpose(mat3(viewMatrix))*vViewPosition;
-          float deckHeight=vesselRoof(deckPoint.xz,0.).y;
-          if(deckHeight<deckPoint.y+.176)gl_FragColor.a=.375;
-        }`)
   }
   m.needsUpdate=true
 }

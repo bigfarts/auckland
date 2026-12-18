@@ -1,178 +1,22 @@
 import * as T from '../vendor/three/three.module.js'
 import {FullScreenQuad} from '../vendor/three/Pass.js'
-import {solarAperture,sunlightGlare} from './auckland/sun-glare.js'
+import {solarAperture} from './auckland/sun-glare.js'
 import {fallenLeavesVisible} from './auckland/canopy-calendar.js'
 import {Climate} from './auckland/climate.js'
-import {climateLight,celestialLighting} from './auckland/weather-light.js'
-import {weatherUniforms,weatherGLSL} from './auckland/weather-uniforms.js'
+import {celestialLighting} from './auckland/weather-light.js'
+import {weatherUniforms} from './auckland/weather-uniforms.js'
 import {createSky} from './auckland/sky-weather.js'
-import {createRain,rainGLSL} from './auckland/rain.js'
-import {nightPass,createLamps} from './auckland/night-lamps.js'
-import {cloudGLSL} from './auckland/cloud-screen.js'
-import {contactLight} from './contact-light.js'
-import {exposureMeter,exposureRange} from './exposure.js'
+import {createRain} from './auckland/rain.js'
+import {createLamps} from './auckland/night-lamps.js'
+import {exposureMeter} from './exposure.js'
 import {photograph} from './photograph.js'
-import {depthGLSL,optics,temporalGLSL,filmCurve,reconstruction} from './resolve.js'
+import {optics,reconstruction} from './resolve.js'
 import {streetCapture,probeOrigin} from './reflections.js'
 import {V} from './mesh.js'
 import {sunDir,reflectedStreet,advanceWind} from './materials.js'
 
 // HDR scene → depth-based contact shadows and aerial perspective → film curve.
 // Reconstruct positions using the projection rather than a second normals pass.
-const process=`
-varying vec2 uv0;
-uniform sampler2D frame;
-uniform highp sampler2D depth;
-uniform sampler2D previous;
-uniform sampler2D highlights;
-uniform highp sampler2DShadow canopy;
-uniform highp sampler2DShadow districtSun;
-uniform mat4 viewToDistrict;
-uniform float history;
-uniform float sampleOffset;
-uniform bool travelFrame;
-uniform bool reconstruct;
-uniform mat4 viewToSun;
-uniform vec2 pixel;
-uniform vec2 span;
-uniform vec4 region;
-uniform vec2 clip;
-uniform float exposure;
-uniform sampler2D exposureValue;
-uniform bool linearOutput;
-uniform vec3 light;
-${depthGLSL}
-float zAt(vec2 uv){return viewDistanceAt(texture2D(depth,uv).r,clip);}
-vec3 positionAt(vec2 uv){return vec3((uv*region.zw+region.xy-.5)*span,1.)*zAt(uv);}
-float noise(vec2 xy){return fract(52.982*fract(dot(xy,vec2(.06711,.005837))));}
-${filmCurve}
-${temporalGLSL}
-${cloudGLSL}
-${weatherGLSL}
-${climateLight}
-${contactLight}
-${sunlightGlare}
-${rainGLSL}
-${nightPass}
-void main(){
-  vec3 p=positionAt(uv0);
-  float n=fract(noise(gl_FragCoord.xy+round(region.xy/(region.zw*pixel)))+sampleOffset);
-  vec4 shadedPixel=texture2D(frame,uv0);
-  vec3 incoming=shadedPixel.rgb;
-  if(any(isnan(incoming))||any(isinf(incoming)))incoming=vec3(0.);
-  float visibility=1.;
-  vec3 contact=vec3(1.);
-  if(p.z<65.)contact=mix(contactGain(p,n*6.28318),vec3(1.),smoothstep(27.,65.,p.z));
-  if(any(isnan(contact))||any(isinf(contact)))contact=vec3(1.);
-  vec3 ray=normalize(p);
-  float sunlight=max(dot(ray,light),0.);
-  float reach=length(p);
-  // Clear maritime air. Keep a long extinction length in the first
-  // kilometres, then lose contrast into blue air at the distant ranges.
-  // The solar side has an additional, strongly forward-scattering veil.
-  float optical=.000022*min(160.,reach)+.0000196*clamp(reach-160.,0.,3070.)+
-                .0000604*max(0.,reach-3230.);
-  float haze=p.z<clip.y*.999&&weatherMode<.5?1.-exp(-optical):0.;
-  float horizon=smoothstep(10550.,19850.,reach);
-  float aureole=.082*pow(sunlight,4.)+.534*pow(sunlight,14.);
-  visibility*=1.-haze;
-  vec3 inscatter=mix(vec3(.099,.192,.353),vec3(.56,.699,.963),horizon);
-  vec3 veil=(inscatter+vec3(1.,.927,.845)*aureole)*haze;
-  // March the finite sunlit portion of the view ray in shadow space.
-  // Jitter prevents banding. Resting views integrate more samples over time.
-  #if SAMPLES > 6
-    // The live weather sky replaces the veil outright below.
-    if(weatherMode<=.5||p.z<clip.y*.999){
-      float lengthM=min(reach,43.);
-      vec3 origin=viewToSun[3].xyz;
-      vec3 delta=mat3(viewToSun)*(ray*vec3(1.,1.,-1.))*lengthM;
-      vec3 wideOrigin=viewToDistrict[3].xyz;
-      vec3 wideDelta=mat3(viewToDistrict)*(ray*vec3(1.,1.,-1.))*lengthM;
-      float scattered=0.;
-      int steps=travelFrame?4:12;
-      for(int i=0;i<steps;i++){
-        float u=(float(i)+n)/float(steps);
-        // Stay inside the near frustum for all camera positions on the
-        // snapped grid, including just before a shadow-map refresh.
-        if(lengthM*u<24.5)scattered+=texture(canopy,origin+delta*u);
-        else scattered+=texture(districtSun,wideOrigin+wideDelta*u);
-      }
-      // Average visibility before integrating over metres. Summing the
-      // samples directly would change the veil and exposure with motion.
-      scattered*=1./float(steps);
-      veil+=vec3(1.,.91,.66)*(.000056*lengthM*scattered)*(.48+4.5*pow(sunlight,6.));
-    }
-  #endif
-  // The low-frequency aerial survey already includes diffuse daylight.
-  // Restore the contrast in sheltered far surfaces without clipping the
-  // linear, high-luminance sky or altering the calibrated street exposure.
-  float diffuse=dot(incoming,vec3(.222,.671,.107));
-  float reachGrade=smoothstep(497.,1640.,reach)*(1.-smoothstep(7200.,14300.,reach));
-  float contrast=mix(.704,.926,smoothstep(.187,.775,diffuse));
-  visibility*=mix(1.,contrast,reachGrade);
-  vec3 sourceGain=vec3(1.);
-  if(weatherMode>.5){
-    if(p.z<clip.y*.999){
-      vec3 point=(eyeToWorld*vec4(p.xy,-p.z,1.)).xyz;
-      if(abs(shadedPixel.a-.775)>.029){
-        sourceGain=sceneGrade*localCloudShade(point,reach,diffuse);
-        incoming*=sourceGain;
-      }
-      if(wetness>.001)incoming=wetSurface(incoming,p,shadedPixel.a,n);
-      maritimeAir(p,reach,sunlight,visibility,veil);
-    }else veil=vec3(0.);
-    veil+=veilingLight(ray,reach);
-    incoming+=lampLight(uv0,p,incoming);
-  }else if(shadowGain>0.&&reach>145.&&p.z<clip.y*.999){
-    incoming*=cloudTransmission(p,reach,diffuse);
-  }
-  if(stationGloss&&abs(shadedPixel.a-.28125)<.006)incoming=stoneSurface(incoming,p,n);
-  incoming*=contact;
-  sourceGain*=contact;
-  vec3 col=incoming*visibility+veil;
-  if(!linearOutput){
-    #if SAMPLES > 6
-      float lod=clamp(log2(1./(pixel.y*1080.)),-.5,2.);
-      vec3 lightSpill=
-        .51*textureLod(highlights,uv0,1.1+lod).rgb+
-        .31*textureLod(highlights,uv0,2.8+lod).rgb+
-        .18*textureLod(highlights,uv0,4.9+lod).rgb;
-      veil+=.0167*lightSpill*mix(sceneGrade,vec3(1.),smoothstep(.998,.999,p.z/clip.y));
-    #endif
-    vec2 corner=uv0-.5;
-    vec3 gain=exposure*texture2D(exposureValue,vec2(.5)).r*${exposureRange}.0*
-              (1.-.215*dot(corner,corner))*vec3(1.036,.995,.991);
-    col=display((incoming*visibility+veil)*gain);
-    if(moving&&!reconstruct&&shadedPixel.a>.2){
-      // Apply the same local sky attenuation to the neighbourhood
-      // bounds, avoiding a daylight fringe around moving night edges.
-      vec3 extra=(incoming-shadedPixel.rgb*sourceGain)*visibility;
-      col=accumulate(p,col,gain*visibility*sourceGain,(veil+extra)*gain);
-    }
-    col+=(n-.5)*.009;
-  }
-  if(any(isnan(col))||any(isinf(col)))col=vec3(0.);
-  float depthCode=linearOutput?1.:packDistance(p.z);
-  if(reconstruct&&shadedPixel.a<=.2)depthCode=0.;
-  if(history>0.){
-    vec4 prior=texture2D(previous,uv0);
-    float hold=history;
-    // A still camera can look through several moving layers of leaves.
-    // Shorten the exposure where a close blade changes colour or reveals
-    // the next spray. Retain full sampling on calm days and film tiles.
-    if(!linearOutput&&weatherMode>.5&&reach<16.&&abs(shadedPixel.a-.6875)<.011){
-      float flex=smoothstep(.73,18.,dot(windVector,windVector));
-      float shift=smoothstep(.091,.231,reach)*(1.-smoothstep(3.5,16.,reach));
-      float delta=dot(abs(prior.rgb-col),vec3(.238,.632,.13));
-      float change=smoothstep(.037,.157,delta);
-      float layer=smoothstep(.004,.031,abs(prior.a-depthCode));
-      float edge=(1.-smoothstep(.517,1.13,reach))*smoothstep(.012,.093,delta);
-      hold*=1.-shift*flex*max(.262+.384*change+.163*layer,.927*edge);
-    }
-    col=mix(col,prior.rgb,hold);
-  }
-  gl_FragColor=vec4(col,depthCode);
-}`
 export function rendererFor(canvas,quality,gpu){
   // Use Three's scene sorting, material hooks, light and shadow orchestration
   // with our WebGPU command encoder. Never request a browser GL context.
@@ -263,8 +107,8 @@ export function rendererFor(canvas,quality,gpu){
   const aperture=solarAperture(renderer,uniforms)
   const meter=exposureMeter(renderer,target,uniforms.exposureValue,weather,gpu)
   const post=new FullScreenQuad(new T.ShaderMaterial({
-    uniforms,defines:{SAMPLES:[6,12,16][quality]},depthWrite:false,depthTest:false,
-    vertexShader:'varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:process
+    wgslProgram:'resolve/post',
+    uniforms,defines:{SAMPLES:[6,12,16][quality]},depthWrite:false,depthTest:false
   }))
   const {camera:cube,probe,resolve}=streetCapture(renderer,quality,hdr)
   // Convert the captured street between draws. A lazy PMREM conversion

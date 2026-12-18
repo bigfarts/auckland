@@ -37,30 +37,3 @@ export function nearbyLight(texture,p){
   for(const [dx,dz,weight] of samples)glow+=weight*sample(grid,p.x+dx,p.z+dz)
   return Math.min(1,1.156*glow**.726)
 }
-export const uplight=`
-  uniform sampler2D urbanLight;
-  float localLight(vec2 xz,float footprint){
-    vec2 uv=.5+xz*(1./256.);
-    float level=log2(max(1.,footprint));
-    return textureLod(urbanLight,uv,level).r;
-  }
-`
-export const skyglow=uplight+`
-  float nightGlow(vec3 d){
-    // Integrate upward light scattered towards the observer by low
-    // aerosols. A view across the Gulf and a view towards the city
-    // therefore have different brightness even at the same location.
-    float power=0.,prev=.0;
-    for(int i=1;i<=13;i++){
-      float end=.403*float(i*i);
-      float t=(prev+end)*.5;
-      float h=max(.016,observer.y+d.y*t+t*t/12742.);
-      vec2 q=observer.xz+t*d.xz;
-      float spread=1.74+2.18*h+.108*t;
-      float emission=.634*localLight(q,spread)+.366*localLight(q,4.14*spread);
-      power+=emission*exp(-t*.028-h*.375)*(end-prev);
-      prev=end;
-    }
-    return power*.063;
-  }
-`

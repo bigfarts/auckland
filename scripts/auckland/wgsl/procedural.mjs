@@ -7,7 +7,7 @@ function collect(T,create){
   const captured=[]
   proto.setValues=function(values){
     original.call(this,values)
-    if(this.isShaderMaterial&&values?.fragmentShader)captured.push(this)
+    if(this.isShaderMaterial&&values?.wgslProgram)captured.push(this)
   }
   try{create()}
   finally{delete proto.setValues}
@@ -18,7 +18,7 @@ export async function procedural({T,load,city,quality,renderer,view,mat,compile,
   const {FullScreenQuad}=await load('vendor/three/Pass.js')
   const triangle=new FullScreenQuad()._mesh.geometry
   const {rendererFor}=await load('src/render.js')
-  const {pass,develop,focusDistance}=await load('src/photograph.js')
+  const {pass,focusDistance}=await load('src/photograph.js')
   const {createSky}=await city('sky-weather')
   const canvas={width:320,height:240}
   Object.assign(window,{innerWidth:canvas.width,innerHeight:canvas.height,devicePixelRatio:1})
@@ -46,7 +46,7 @@ export async function procedural({T,load,city,quality,renderer,view,mat,compile,
       const m=factory()
       flat(m.name,m)
     }
-    const photo=pass({},develop)
+    const photo=pass('photograph/develop',{})
     flat('photo-develop',photo.material)
     flat('photo-display',photo.material,true)
     await focusDistance({...sink,render:mesh=>flat('photo-focus',mesh.material)},gpu,{},camera)
@@ -61,10 +61,12 @@ export async function procedural({T,load,city,quality,renderer,view,mat,compile,
       sky=createSky({...view,camera,gpu,renderer:sink,info:{hdr:true}},quality)
       sky.update(true)
     })
-    for(const [i,m] of steps.entries()){
+    // The dome has a sphere layout. Only the lookup passes use the screen triangle.
+    const dome=view.scene.children.find(n=>n.renderOrder===100).material
+    for(const [i,m] of steps.filter(m=>m!==dome).entries()){
       flat('sky-'+i,m)
     }
-    compile('sky-dome',view.scene.children.find(n=>n.renderOrder===100).material)
+    compile('sky-dome',dome)
   }finally{
     T.FileLoader.prototype.load=loadAsset
     w.weatherMode.value=mode
@@ -72,7 +74,7 @@ export async function procedural({T,load,city,quality,renderer,view,mat,compile,
   }
 
   // Region meshes share the directional lights. Depth captures use their
-  // own empty scene. Three prefixes each source according to its normals.
+  // own empty scene. Normals and instancing determine vertex inputs.
   if(quality){
     const {lettering}=await city('lettering')
     for(const kind of ['vinyl','shop','backlit']){

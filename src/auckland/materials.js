@@ -61,22 +61,6 @@ export function cityMaterials(mat,quality=0,home=null){
   reflections(mat.glass,'house')
   const facade=mat.windows=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   facade.customProgramCacheKey=()=> 'Regional windows'
-  facade.onBeforeCompile=s=>{
-    s.vertexShader='varying vec2 paneCoord;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\npaneCoord=uv;')
-    s.fragmentShader='varying vec2 paneCoord;\n'+s.fragmentShader.replace('#include <color_fragment>',`
-      #include <color_fragment>
-      vec2 edge=abs(fract(paneCoord)-.5);
-      float lit=fract(sin(dot(floor(paneCoord),vec2(23.962,78.841)))*34572.38);
-      vec2 delta=min(vec2(.23),fwidth(paneCoord))*.65;
-      vec2 pane=1.-smoothstep(vec2(.391,.324)-delta,vec2(.391,.324)+delta+.001,edge);
-      vec2 trim=1.-smoothstep(vec2(.433,.347)-delta,vec2(.433,.347)+delta+.001,edge);
-      float frame=trim.x*trim.y;
-      float glass=pane.x*pane.y;
-      vec3 sky=vec3(.103,.152,.183)*(.45+.52*lit);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.091,.093,.08),frame);
-      diffuseColor.rgb=mix(diffuseColor.rgb,sky,glass);
-    `)
-  }
   mat.bark.side=T.DoubleSide
   mat.siding.side=T.DoubleSide
   architectureMaterials(mat,quality,home)

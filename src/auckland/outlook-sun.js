@@ -3,23 +3,6 @@ import {sunDir} from '../materials.js'
 
 // A separate, stable solar view for the next few kilometres. Only the
 // outer shells and analytic crowns are required to cast these shadows.
-export const broadDaylight=`
-  uniform highp sampler2DShadow longSun;
-  uniform mat4 longClip;
-  uniform float longBias;
-  float longShadow(vec3 place,vec3 n){
-    if(longBias<=0.)return 1.;
-    vec3 p=(longClip*vec4(place+longBias*n,1.)).xyz;
-    float rim=max(max(abs(p.x-.5),abs(p.y-.5)),abs(p.z-.5));
-    if(rim>=.5)return 1.;
-    p.z-=.000263;
-    vec2 d=vec2(.371,.16)/vec2(textureSize(longSun,0));
-    vec2 a=vec2(-d.y,d.x);
-    float beam=.25*(texture(longSun,p+vec3(d,0.))+texture(longSun,p-vec3(d,0.))
-      +texture(longSun,p+vec3(a,0.))+texture(longSun,p-vec3(a,0.)));
-    return mix(beam,1.,smoothstep(.418,.5,rim));
-  }
-`
 
 export class LongSun{
   constructor(view,root,quality,opts){

@@ -1,30 +1,22 @@
 import * as T from '../../vendor/three/three.module.js'
 import {lightingTable,lampSelection,shopLights} from './night-lamps-data.js'
-import {distantStreets,distanceSelection,distanceVertex,distanceFragment} from './night-lamps-distance.js'
-import {washSites,washVertex,washFragment} from './night-lamps-wash.js'
-import {windowOptics,roomVertex,roomFragment} from './night-lamps-rooms.js'
+import {distantStreets,distanceSelection} from './night-lamps-distance.js'
+import {washSites} from './night-lamps-wash.js'
+import {windowOptics} from './night-lamps-rooms.js'
 import {lampShadows} from './night-lamps-shadows.js'
 import {rainLight} from './night-lamps-rain.js'
 import {ferryOptics} from './night-lamps-ferries.js'
-import {movingOptics,vehicleShape,vehicleVertex,vehicleFragment} from './night-lamps-vehicles.js'
+import {movingOptics,vehicleShape} from './night-lamps-vehicles.js'
 import {railOptics} from './train-lamps.js'
 import {reflectedLamps} from './night-lamps-common.js'
-import {poolVertex,poolFragment,bulbVertex,bulbFragment,scatterVertex,scatterFragment,mirrorVertex,mirrorFragment} from './night-lamps-shaders.js'
 
 // Linear radiance, before aerial perspective and surface contact. Do not
 // cut a halo at the sky line. The lens itself has already tested depth.
-export const nightPass=`
-  uniform sampler2D lampField;
-  uniform float lampPower;
-  vec3 lampLight(vec2 uv,vec3 p,vec3 incoming){
-    if(lampPower<=0.)return vec3(0.);
-    return texture(lampField,uv).rgb*lampPower;
-  }
-`
 
-function batch(shape,uniforms,vertexShader,fragmentShader,steps,side){
+function batch(wgslProgram,shape,uniforms,steps,side){
   const material=new T.ShaderMaterial({
-    uniforms,vertexShader,fragmentShader,defines:{LAMP_STEPS:steps},
+    wgslProgram,
+    uniforms,defines:{LAMP_STEPS:steps},
     depthWrite:false,depthTest:false,transparent:true,side,
     blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,
     toneMapped:false
@@ -79,15 +71,15 @@ function projectors(view,quality,drops){
   }
   const shape=new T.CylinderGeometry(1,1,1,8,1,false).translate(0,-.5,0)
   const visibility=lampShadows(view,quality,u)
-  const pools=batch(shape,u,poolVertex,poolFragment,[3,5,8][quality],T.BackSide)
+  const pools=batch('night-lamps/pool',shape,u,[3,5,8][quality],T.BackSide)
   pools.material.defines.LAMP_SHADOWS=visibility?.count??0
-  const cores=batch(new T.PlaneGeometry(1,1),u,bulbVertex,bulbFragment,0,T.FrontSide)
+  const cores=batch('night-lamps/bulb',new T.PlaneGeometry(1,1),u,0,T.FrontSide)
   let distant,selectDistance
-  const shops=batch(shape.clone(),u,poolVertex,poolFragment,[3,5,8][quality],T.BackSide)
+  const shops=batch('night-lamps/pool',shape.clone(),u,[3,5,8][quality],T.BackSide)
   shops.material.defines.LAMP_SHADOWS=0
   shops.material.defines.ENTRY_LIGHTS=1
   shops.visible=false
-  const beams=quality?batch(shape.clone(),u,scatterVertex,scatterFragment,0,T.BackSide):null
+  const beams=quality?batch('night-lamps/scatter',shape.clone(),u,0,T.BackSide):null
   const roadBatch=[pools,cores]
   // Reuse the city instance buffer and the water's existing HDR target.
   // Its oblique clip plane and normal depth test reject hidden lenses.
@@ -96,7 +88,7 @@ function projectors(view,quality,drops){
     u.reflectionSize={value:new T.Vector2()}
     u.reflectionPlane={value:0}
     u.lampPower=view.uniforms.lampPower
-    mirror=batch(new T.PlaneGeometry(1,1),u,mirrorVertex,mirrorFragment,0,T.FrontSide)
+    mirror=batch('night-lamps/mirror',new T.PlaneGeometry(1,1),u,0,T.FrontSide)
     mirror.name='Street lamps · planar reflections'
     mirror.renderOrder=99
     mirror.material.depthTest=mirror.material.depthWrite=true
@@ -119,15 +111,15 @@ function projectors(view,quality,drops){
   let stationary=0,canopyCount=0
   let vehicles,windows
   if(quality){
-    const moving=batch(vehicleShape(),u,vehicleVertex,vehicleFragment,quality===2?4:3,T.BackSide)
+    const moving=batch('night-lamps/vehicle',vehicleShape(),u,quality===2?4:3,T.BackSide)
     vehicles=movingOptics(moving,quality)
     scene.add(moving)
-    const rooms=batch(new T.BoxGeometry(1,1,1),u,roomVertex,roomFragment,0,T.BackSide)
+    const rooms=batch('night-lamps/room',new T.BoxGeometry(1,1,1),u,0,T.BackSide)
     windows=windowOptics(rooms,instanceWriter([rooms]),quality)
     scene.add(rooms)
   }
   const trains=quality?railOptics(scene,batch,u,quality):null
-  const wash=batch(new T.BoxGeometry(1,1,1),u,washVertex,washFragment,0,T.BackSide)
+  const wash=batch('night-lamps/wash',new T.BoxGeometry(1,1,1),u,0,T.BackSide)
   const sites=new T.InstancedInterleavedBuffer(washSites(),9)
   wash.geometry.setAttribute('fixture',new T.InterleavedBufferAttribute(sites,4,0))
   wash.geometry.setAttribute('direction',new T.InterleavedBufferAttribute(sites,4,4))
@@ -164,7 +156,7 @@ function projectors(view,quality,drops){
         if(!quality)table.cells=[]
         table.streets=distantStreets(table,table.cells)
       }
-      distant=batch(new T.PlaneGeometry(1,1),u,distanceVertex,distanceFragment,0,T.FrontSide)
+      distant=batch('night-lamps/distance',new T.PlaneGeometry(1,1),u,0,T.FrontSide)
       distant.name='Street lamps · distant pavement'
       const points=new T.InstancedBufferAttribute(quality?table.streets:new Float32Array(table.streets.length),4)
       if(!quality)selectDistance=distanceSelection(table.cells,points.setUsage(T.DynamicDrawUsage))

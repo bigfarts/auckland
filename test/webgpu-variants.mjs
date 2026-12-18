@@ -1,156 +1,127 @@
-// Offline source coverage and reproducibility. Run from the app root with
-// Node 22.15+ and the vendored Three files, with no GPU, server or browser.
+// Run the actual material factories (including wet and dry passes) on CPU.
 import assert from 'node:assert/strict'
-import {checkTable} from '../scripts/auckland/wgsl/verify.mjs'
 import {execFileSync} from 'node:child_process'
-import {mkdtempSync,readFileSync,writeFileSync,mkdirSync,rmSync} from 'node:fs'
-import {resolve,join} from 'node:path'
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
+import {join} from 'node:path'
 import {tmpdir} from 'node:os'
+import {surfaces} from '../src/wgsl/surfaces/index.js'
+import {passes} from '../src/wgsl/passes.js'
+import {reflectStage} from '../src/webgpu/layout.js'
+import {createLibrary} from '../src/wgsl/index.js'
 
-const tool=resolve(import.meta.dirname,'../scripts/auckland/wgsl/variants.mjs')
-const temp=mkdtempSync(join(tmpdir(),'auckland-variants-'))
-const read=file=>JSON.parse(readFileSync(file,'utf8'))
-function generate(label,...args){
-  const out=join(temp,label),audit=out+'.json'
-  const result=execFileSync(process.execPath,[tool,'--out',out,'--audit',audit,...args],{encoding:'utf8'})
-  console.log(result.trim())
-  return {out,audit:read(audit),rows:read(join(out,'manifest.json'))}
-}
-function hash(s){
-  let h=2166136261
-  for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619)
-  return (h>>>0).toString(16).padStart(8,'0')
-}
-const stages=['vert','frag']
-const readPair=(out,id)=>stages.map(stage=>readFileSync(join(out,id+'.'+stage),'utf8'))
-function index({out,rows}){
-  const table=new Map()
-  for(const [id,vs,fs] of rows){
-    const pair=readPair(out,id)
-    assert.deepEqual(pair.map(s=>s.length),[vs,fs])
-    const key=pair.map(hash).join('-')
-    assert(!table.has(key),key)
-    table.set(key,id)
-  }
-  return table
-}
+const dir=mkdtempSync(join(tmpdir(),'auckland-variants-'))
 try{
-  const all=generate('all','--verify')
-  const table=index(all)
-  assert.deepEqual(new Set(all.audit.map(q=>q.key)),new Set(table.keys()))
-  for(const [id,define] of [
-    ['housePane','USE_SHADOWMAP'],['stationPavers','STATION_PAVERS'],
-    ['treeWoodPine2','USE_INSTANCING_COLOR'],['treeGarden0-depth','USE_INSTANCING'],
-    ['coachPane-back','FLIP_SIDED'],['coachPane','TRAIN_GLAZING'],
-    ['ground-morph','RIDGE_MORPH'],['marina.linkPaint','USE_SHADOWMAP']
-  ]){
-    for(const quality of [0,1,2]){
-      const entry=all.audit.find(row=>row.id===id&&row.quality===quality)
-      assert(entry,id)
-      const pair=readPair(all.out,table.get(entry.key))
-      assert(pair.some(text=>text.includes('#define '+define)),id)
-      if(id==='housePane'){
-        assert(pair[1].includes('#define ENVMAP_SIZE '+(quality===2?512:256)+'.0'))
-      }
-      if(id==='coachPane'){
-        assert(!pair[0].includes('#define USE_INSTANCING_COLOR'))
-      }
-    }
+  const audit=join(dir,'audit.json')
+  const command=['scripts/auckland/wgsl/variants.mjs','--verify','--out',dir,'--audit',audit]
+  const counts=JSON.parse(execFileSync(process.execPath,command))
+  const recipes=JSON.parse(readFileSync(audit))
+  const modules=JSON.parse(readFileSync(join(dir,'manifest.json')))
+  assert.equal(counts.passes,Object.keys(passes).length)
+  assert.equal(counts.surfaces,Object.keys(surfaces).length)
+  assert.equal(counts.recipes,recipes.length)
+  assert.equal(counts.stages,modules.length)
+  assert.equal(counts.variants,new Set(recipes.map(r=>r.name+' | '+r.variant)).size)
+  assert(counts.recipes>2200&&counts.stages>600)
+  const source=modules.map(({filename})=>readFileSync(join(dir,filename),'utf8'))
+  for(const {vertex,fragment} of recipes){
+    assert.match(source[vertex],/@vertex\s+fn main\(/)
+    assert.match(source[fragment],/@fragment\s+fn main\(/)
   }
-
-  for(const [mode,levels] of [['hdr',2048],['byte',255]]){
-    const meter=all.audit.find(row=>row.id==='meter-'+mode+'-adapt')
-    assert(meter,mode)
-    const fragment=readPair(all.out,table.get(meter.key))[1]
-    assert(fragment.includes('const float levels='+levels+'.0;'))
+  assert.equal(modules.length,new Set(recipes.flatMap(r=>[r.vertex,r.fragment])).size)
+  const row=(id,q=1)=>{
+    const entry=recipes.find(r=>r.id===id&&r.quality===q)
+    assert(entry,id+' q'+q)
+    return entry
   }
-
-  for(const id of ['ferryGlass','pierGlass'])for(const quality of [0,1,2]){
-    for(const side of ['', '-back']){
-      for(const phase of ['-before-rain','']){
-        const row=all.audit.find(r=>r.quality===quality&&r.id==='marina.'+id+phase+side)
-        assert(row,id+phase+side)
-        const fragment=readPair(all.out,table.get(row.key))[1]
-        assert.equal(fragment.includes('uniform sampler2D beadMap'),phase==='')
-        assert.equal(fragment.includes('#define FLIP_SIDED'),side!== '')
-        assert(fragment.includes('#define ENVMAP_SIZE '+(quality===2?512:256)+'.0'))
-      }
-    }
-  }
-
-  // A stale entry must be detectable even when the library size is correct.
-  const names=new Map([['v-f','process q1']])
-  const sample={
-    stages:['@vertex fn main(){}','@fragment fn main(){}'],
-    programs:{'v-f':[{entry:'main',code:0},{entry:'main',code:1}]}
-  }
-  checkTable(names,sample)
-  assert.throws(()=>checkTable(names,{...sample,programs:{old:sample.programs['v-f']}}),
-    /1 missing and 1 stale[\s\S]*process q1[\s\S]*stale\s+old/)
-  assert.throws(()=>checkTable(names,{...sample,stages:[...sample.stages,'unused']}),/Unreferenced/)
-  assert.throws(()=>checkTable(names,{...sample,stages:[...sample.stages].reverse()}),/Invalid @vertex/)
-
-  const src=(name,quality=1)=>{
-    const row=all.audit.find(r=>r.id===name&&r.quality===quality)
-    assert(row,name+' q'+quality)
-    return readPair(all.out,table.get(row.key))
-  }
+  const vert=(id,q)=>source[row(id,q).vertex]
+  const frag=(id,q)=>source[row(id,q).fragment]
+  const has=(id,q,flag)=>assert(row(id,q).variant.split(' ').includes(flag),id+' '+flag)
   for(const q of [0,1,2]){
-    assert.match(src('process',q)[1],/#define SAMPLES \d+/)
-    assert(src('present',q)[1].includes('#define QUALITY '+q))
-    assert.match(src('sky-3',q)[1],/#define TRACE_STEPS \d+/)
-    assert.match(src('sky-4',q)[1],/#define SHADOW_STEPS \d+/)
+    const sky=q===2?'sky512':'sky256'
+    has('housePane',q,sky)
+    has('stationPavers',q,'STATION_PAVERS')
+    has('treeWoodPine2',q,'tinted')
+    has('treeGarden0-depth',q,'cutout')
+    has('coachPane-back',q,'back')
+    has('coachPane',q,'instanced')
+    has('coachPane',q,'TRAIN_GLAZING')
+    has('ground-morph',q,'RIDGE_MORPH')
+    assert.match(frag('marina.linkPaint',q),/texture_depth_2d/)
+    for(const id of ['ferryGlass','pierGlass']){
+      for(const side of ['', '-back'])for(const phase of ['-before-rain','']){
+        const key='marina.'+id+phase+side
+        const stage=modules[row(key,q).fragment]
+        // Ferry passengers see the rain from inside. The fixed pier
+        // panels shade drops on their outdoor face only.
+        const drops=phase===''&&(!side||id==='ferryGlass')
+        assert.equal(stage.textures.some(t=>t.name==='beadMap'),drops)
+        assert.equal(row(key,q).variant.split(' ').includes('back'),!!side)
+        has(key,q,sky)
+      }
+    }
     for(const [dry,wet] of [['marina.linkPaint','ropax-wet'],['marina.landing','deck-wet']]){
-      const [va,fa]=src(dry,q),[vb,fb]=src(wet,q)
-      assert.equal(va,vb)
-      assert.doesNotMatch(fa,/uniform float deckMoisture/)
-      assert.match(fb,/uniform float deckMoisture/)
-      assert(fb.includes('#define ENVMAP_SIZE '+(q===2?512:256)+'.0'))
+      assert.equal(vert(dry,q),vert(wet,q))
+      assert.doesNotMatch(frag(dry,q),/deckMoisture/)
+      assert.match(frag(wet,q),/deckMoisture:\s*f32/)
+      has(wet,q,sky)
     }
   }
-  const photo=src('photo-develop')
-  assert.match(photo[1],/return LinearTransferOETF/)
-  assert.match(src('photo-display')[1],/return sRGBTransferOETF/)
-  assert.match(src('photo-focus')[1],/uniform highp sampler2D depth/)
-  assert.match(src('ridge')[0],/#define HAS_NORMAL/)
-  assert.doesNotMatch(src('horizon-inner-ground')[0],/#define HAS_NORMAL/)
-  for(const [id,define] of [['horizon-outer-ground','WIDE'],['horizon-hills','HILLS'],
+  for(const id of ['process','sky-3','sky-4']){
+    assert.equal(new Set([0,1,2].map(q=>frag(id,q))).size,3,id)
+  }
+  assert.notEqual(frag('present',0),frag('present',1))
+  for(const [mode,levels] of [['hdr',2048],['byte',255]]){
+    assert(frag('meter-'+mode+'-adapt').includes('const levels = '+levels+'.0;'))
+  }
+  has('photo-display',1,'display')
+  assert.match(frag('photo-develop'),/recordGain/)
+  assert(modules[row('photo-focus').fragment].textures.some(t=>t.name==='depth'&&t.depth))
+  has('ridge',1,'smooth')
+  assert.equal(row('horizon-inner-ground').variant,'base')
+  for(const [id,flag] of [['horizon-outer-ground','WIDE'],['horizon-hills','HILLS'],
     ['groves-shadow','CASTER'],['forest-ridge','RIDGE'],['shallows','SHALLOWS']]){
-    assert(src(id)[1].includes('#define '+define),id)
+    has(id,1,flag)
   }
   for(const q of [1,2]){
-    assert.match(src('sign-shop',q)[0],/letterLight/)
-    assert.match(src('sign-backlit',q)[1],/signFlux/)
-    assert.doesNotMatch(src('sign-vinyl',q)[0],/letterLight/)
+    assert.match(vert('sign-shop',q),/letterLight/)
+    assert.match(frag('sign-backlit',q),/signFlux/)
+    assert.doesNotMatch(vert('sign-vinyl',q),/letterLight/)
   }
-
-  const star=all.audit.find(row=>row.id==='stars')
-  assert(star)
-  const [vert,frag]=readPair(all.out,table.get(star.key))
-  assert.match(vert,/attribute vec2 starCorner/)
-  assert.doesNotMatch(vert+frag,/gl_Point(?:Coord|Size)/)
-
-  // A partially observed catalogue must produce exactly the missing
-  // keys, including aliases for a species that may arrive first.
-  const captured=join(temp,'capture')
-  mkdirSync(captured)
-  const selected=all.rows.filter((_,i)=>i%2===0)
-  for(const [id] of selected){
-    for(const stage of stages){
-      const filename=id+'.'+stage
-      writeFileSync(join(captured,filename),readFileSync(join(all.out,filename)))
-    }
-  }
-  writeFileSync(join(captured,'manifest.json'),JSON.stringify(selected))
-  const partial=generate('missing','--captures',captured)
-  const expected=new Set(table.keys())
-  for(const key of index({out:captured,rows:selected}).keys())expected.delete(key)
-  assert.deepEqual(new Set(index(partial).keys()),expected)
-  for(const row of partial.audit)assert.equal(row.known,!expected.has(row.key))
-  const covered=generate('covered','--captures',captured,'--captures',partial.out)
-  assert.equal(covered.rows.length,0)
-  assert(covered.audit.every(row=>row.known))
-  console.log('All material variants recovered from two disjoint inputs')
+  assert.match(vert('stars'),/starCorner:\s*vec2f/)
+  console.log(counts)
 }finally{
-  rmSync(temp,{recursive:true,force:true})
+  rmSync(dir,{recursive:true,force:true})
 }
+
+// Bind offsets must follow WGSL alignment and stride, including arrays of
+// light records and matrix columns. Sampler-less loads use a single binding.
+const wgsl=`
+struct Lamp { rgb: vec3f, power: f32, }
+struct Scene {
+  @size(16) phase: f32,
+  lamps: array<Lamp, 3>,
+  basis: mat3x3<f32>,
+  @align(32) clip: vec2f,
+}
+struct In { @location(2) point: vec3<f32>, }
+@group(0) @binding(0) var<uniform> scene: Scene;
+@group(1) @binding(0) var shadows: texture_depth_2d;
+@group(1) @binding(1) var compare: sampler_comparison;
+@group(1) @binding(2) var lookup: texture_2d<f32>;
+@vertex fn main(v: In) -> @builtin(position) vec4f { return vec4f(v.point,1.0); }
+`
+const {block,attributes,textures}=reflectStage(wgsl,true,{point:'position'})
+assert.equal(block.byteLength,160)
+assert.deepEqual(block.fields.map(f=>[f.name,f.offset,f.count,f.arrayStride,f.matrixStride]),[
+  ['phase',0,1,0,0],['lamps[0].rgb',16,3,16,0],['lamps[0].power',28,3,16,0],
+  ['basis',64,1,0,16],['clip',128,1,0,0]
+])
+assert.deepEqual(attributes,[{name:'position',location:2,type:'vec3',count:1}])
+assert.deepEqual(textures.map(t=>[t.name,t.binding,t.sampler,t.comparison,t.depth]),[
+  ['shadows',0,1,true,true],['lookup',2,null,false,false]
+])
+assert.throws(()=>reflectStage(wgsl.replace('basis: mat3x3<f32>','basis: invalid'),true),/Unknown uniform/)
+assert.throws(()=>reflectStage(wgsl.replace('binding(2)','binding(1)'),true),/resource slot/)
+assert.throws(()=>reflectStage(wgsl.replace('binding(0)','binding(1)'),true),/uniform slot/)
+assert.throws(()=>createLibrary().select({}),/Missing WGSL pass/)
+assert.equal(createLibrary().select({wgslProgram:'unknown/pass'}).pair,undefined)

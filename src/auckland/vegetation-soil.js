@@ -1,8 +1,7 @@
 import * as T from '../../vendor/three/three.module.js'
 import {jitterSeed,clamp} from './world.js'
 import {vec,up,move,polar,tint,tau} from './vegetation-geometry.js'
-import {vergeCoordinates} from './vegetation-lawn.js'
-import {fallenLeavesVisible,lawnGLSL} from './canopy-calendar.js'
+import {fallenLeavesVisible} from './canopy-calendar.js'
 import {windTime} from '../materials.js'
 import {shopOpening,shopWell} from './vegetation-shop-well.js'
 
@@ -19,92 +18,6 @@ export function soilMaterials(mat){
     s.uniforms.bedTurf={value:mat.lawn.map}
     s.uniforms.rootMask=mat.roadFootprint?.finePaint||{value:null}
     s.uniforms.focusPatch=mat.roadFootprint?.focusPatch||{value:new T.Vector3()}
-    s.vertexShader='varying vec2 bedPosition,bedSeason; uniform float bedDate;\n'+lawnGLSL+vergeCoordinates+s.vertexShader.replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      bedSeason=lawnCycle(bedDate);
-      bedPosition=surveyGrass((modelMatrix*vec4(position,1.)).xyz);
-    `)
-    s.fragmentShader=`
-      varying vec2 bedPosition,bedSeason;
-      uniform sampler2D mulch;
-      uniform sampler2D bedTurf;
-      uniform sampler2D rootMask;
-      uniform vec3 focusPatch;
-    `+s.fragmentShader
-      .replace('#include <map_fragment>',`
-        // Three independent scales. The roughness of the chips breaks
-        // up the contour without adding more triangles at the lip.
-        vec2 chipAxis=mat2(.868,.496,-.496,.868)*bedPosition;
-        vec3 earth=texture2D(map,bedPosition*.834).rgb;
-        vec3 chips=texture2D(mulch,chipAxis*1.214).rgb;
-        vec3 fine=texture2D(mulch,vec2(bedPosition.y,-bedPosition.x)*2.481).rgb;
-        vec3 turf=texture2D(bedTurf,bedPosition/2.1).rgb;
-        float edge=length(vMapUv);
-        float rough=clamp(earth.g*2.57+chips.g*1.16+fine.g*2.46,.11,1.);
-        float shallow=step(vColor.r,vColor.g);
-        float scatter=clamp(rough*.729+fine.g*2.37,.0,1.);
-        float nearBed=1.-smoothstep(6.,13.,length(vViewPosition));
-        #ifdef MULCH_RELIEF
-          // Millimetre changes of relief aligned with the actual chips.
-          // Compute both derivatives before cutting away the outer edge.
-          float ridges=.0112*earth.g+.0213*chips.g+.0093*fine.g;
-          vec2 delta=vec2(dFdx(ridges),dFdy(ridges));
-          vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
-        #endif
-        // Carry through the true paint mask at a concrete path, paved
-        // intersection or kerb return. A cut in a hard surface has a
-        // bare collar. Turf can trail through the looser garden edges.
-        float rootShade=0.;
-        float slab=0.;
-        float contact=mix(.397+.142*shallow,.982,smoothstep(.264-.093*shallow,.901-.201*shallow,edge+.054*rough));
-        if(focusPatch.z>0.){
-          vec2 uv=(bedPosition-focusPatch.xy)*focusPatch.z;
-          float reach=1.-smoothstep(10.5,18.5,length(vViewPosition));
-          float fade=reach*(1.-smoothstep(.337,.466,max(abs(uv.x),abs(uv.y))));
-          if(fade>.0001){
-            vec4 layer=texture2D(rootMask,uv+.5);
-            slab=fade*smoothstep(.217,.614,max(layer.r,layer.g));
-            if(shallow<.5&&vColor.g>.837*vColor.r){
-              rootShade=2.*(1.-layer.a)*smoothstep(.48,.524,layer.a)*fade;
-              contact=mix(contact,.848+.159*smoothstep(.179,.879,edge),fade);
-            }
-          }
-        }
-        float rim=mix(.761+.218*rough,.629+.353*scatter,shallow);
-        rim=mix(rim,.817+.138*scatter,slab);
-        if(edge>rim)discard;
-        float broken=clamp(.401+2.21*chips.g+1.037*fine.g,.361,1.);
-        float close=1.-smoothstep(.342,.815,edge);
-        float exposed=clamp(.089+.689*close+.362*shallow+.203*slab,0.,1.);
-        vec3 soil=mix(earth*vec3(.812,.812,.774),chips*vec3(.94,.83,.794),exposed);
-        soil*=clamp(.764+2.531*fine.g,.729,1.264);
-        float damp=1.-smoothstep(.046,.174,earth.g+.328*chips.g);
-        soil*=mix(vec3(1.026,.988,.978),vec3(.739,.79,.817),damp);
-        // A low broken edge takes the colour of the current grass.
-        // Summer and winter use the same calendar as the adjacent lawn.
-        vec3 pigment=mix(vec3(.078,.243,.063),vec3(.157,.264,.069),bedSeason.x);
-        pigment.r*=1.+.338*bedSeason.y;
-        vec3 lawn=turf*pigment*(.694+.394*broken);
-        float bare=edge+(.146+.164*shallow)*(.557-scatter);
-        float blend=(1.-slab)*smoothstep(.526-.117*shallow,.766+.154*rough-.147*shallow,bare);
-        diffuseColor.rgb*=mix(soil,lawn,blend)*contact;
-      `)
-      .replace('#include <normal_fragment_maps>',`
-        #include <normal_fragment_maps>
-        #ifdef MULCH_RELIEF
-          vec3 across=cross(dy,normal),along=cross(normal,dx);
-          float area=dot(dx,across);
-          vec3 slope=(delta.x*across+delta.y*along)*sign(area)/max(abs(area),1.e-9);
-          // Limit steep and near-grazing perturbations without
-          // normalising a zero vector on a flat span.
-          float strength=nearBed*inversesqrt(1.+2.5*dot(slope,slope));
-          normal=normalize(normal-slope*strength);
-        #endif
-      `)
-      .replace('#include <opaque_fragment>',`
-        outgoingLight=max(vec3(0.),outgoingLight-reflectedLight.indirectDiffuse*(.763*rootShade));
-        #include <opaque_fragment>
-      `)
   }
   const litter=mat.autumnLeaf=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   litter.userData.vegetation=true
@@ -112,57 +25,13 @@ export function soilMaterials(mat){
   litter.customProgramCacheKey=()=>mat.lamina?'Fallen leaves with veins':'Fallen leaves'
   litter.onBeforeCompile=s=>{
     s.uniforms.litterDay=mat.weather?.canopyDay||{value:46}
-    const varyings='varying vec3 fallenLeaf; varying vec2 leafCell;\n'
-    s.vertexShader=varyings+'uniform float litterDay;\n'+s.vertexShader
-      .replace('#include <begin_vertex>',`
-        #include <begin_vertex>
-        vec2 dates=floor(abs(uv));
-        float age=litterDay-dates.x;
-        if(age<0.||age>=dates.y){
-          gl_Position=vec4(2.,2.,2.,1.);
-          return;
-        }
-        fallenLeaf=vec3((fract(abs(uv))-.021)/.958,step(uv.y,0.));
-        leafCell=mod(dates,2.);
-        float dry=smoothstep(3.,min(34.,dates.y),age);
-        vColor.rgb*=mix(vec3(1.064,1.033,.981),vec3(.527,.637,.726),dry);
-      `)
     if(mat.lamina)s.uniforms.leafAtlas={value:mat.lamina}
-    const lobes=mat.lamina?`
-      vec4 tissue=texture2D(leafAtlas,(leafCell+.004+.992*fallenLeaf.xy)*.5,-.37);
-      if(tissue.a<.48)discard;
-      diffuseColor.rgb*=clamp(.512+2.94*tissue.g,.53,1.54);
-    `:`
-      float a=atan(x,h-.43);
-      float lobes=.791+.169*cos(5.*a)+.061*cos(13.*a);
-      if(x*x+4.*(h-.5)*(h-.5)>lobes)discard;
-    `
-    s.fragmentShader=varyings+(mat.lamina?'uniform sampler2D leafAtlas;\n':'')+s.fragmentShader
-      .replace('#include <map_fragment>',`
-        float x=fallenLeaf.x*2.-1.,h=fallenLeaf.y;
-        if(fallenLeaf.z>.5){${lobes}}else{
-          float span=3.87*h*(1.-h)*(1.23-.52*h);
-          if(abs(x)>span)discard;
-          float rib=abs(fract(7.*h-1.57*abs(x))-.5);
-          diffuseColor.rgb*=.914+.191*(1.-smoothstep(.012,.12,rib));
-        }
-        diffuseColor.rgb*=1.+.327*(1.-smoothstep(.009,.049,abs(x)+.02*h));
-      `)
   }
   const blades=mat.plantLitter=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   blades.userData.vegetation=true
   blades.customProgramCacheKey=()=>'Auckland litter'
   blades.onBeforeCompile=s=>{
     s.uniforms.windTime=windTime
-    s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',`
-      #include <normal_fragment_begin>
-      if(!gl_FrontFacing)normal*=-1.;
-    `)
-    s.vertexShader='uniform float windTime;\n'+s.vertexShader
-      .replace('#include <begin_vertex>',`
-        #include <begin_vertex>
-        transformed.x+=.008*uv.y*sin(dot(position.xz,vec2(.75,.57))+windTime*1.4)*smoothstep(0.,1.4,windTime);
-      `)
   }
 }
 function fallen(site,g,origin,dir,side,len,c,rnd){

@@ -1,5 +1,5 @@
-//! A CPU-only, offline second pass over the emitted WGSL. Rebuilds actual
-//! uniform offsets from Naga 30's parser independently from layout.py.
+//! A CPU-only, offline second pass over the selected WGSL. Rebuilds actual
+//! uniform offsets from Naga 30's parser independently from the JS interface reader.
 use naga::valid::{Capabilities, ValidationFlags, Validator};
 use naga::{AddressSpace, ArraySize, Handle, Module, Type, TypeInner};
 use std::{env, fs, process};

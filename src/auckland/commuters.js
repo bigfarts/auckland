@@ -1,7 +1,7 @@
 import {fetchAsset,loadImage} from '../asset-load.js'
 import * as T from '../../vendor/three/three.module.js'
 import chassis from './chassis.json' with {type:'json'}
-import {probeOrigin,localReflection} from '../reflections.js'
+import {probeOrigin} from '../reflections.js'
 import {asset,reflectedStreet,sunDir} from '../materials.js'
 import {regionalSun} from './daylight.js'
 import {noise,hash} from './world.js'
@@ -10,7 +10,6 @@ import {StreetTraffic} from './street-traffic.js'
 import {gateFrame} from './streetscape-gates.js'
 import {Flow,pointOnLane} from './flow.js'
 import {home,toRegion,toVilla} from './archive.js'
-import {vehicleOptic} from './night-lamps-vehicles.js'
 
 const coats=[0xf3f4f4,0xf6f2ed,0xdae0e0,0xfdfcf7,0xdbdcd9,0xf2f4f8,0xdde2e1,0xebe9e2,
   0xa4a9aa,0xbdc5cb,0xbbbcba,0x6f7479,0x545958,0x363c43,0x1c2024,0x161716,0x111519,0x262934,
@@ -37,155 +36,6 @@ function plates(){
   tex.anisotropy=4
   return tex
 }
-const wheels=`
-attribute float panel;
-attribute float grade;
-attribute vec4 transit;
-uniform vec3 axles;
-varying vec4 vMetal;
-varying vec3 vMotion;
-`
-const rotateWheel=`
-  vMetal=vec4(panel,grade,transit.z,transit.w);
-  vMotion=position;
-  if(transit.z<64.&&(panel==10.||panel==13.||panel==14.||panel==15.))transformed=vec3(0.);
-  if(panel==4.||panel==7.||panel==11.||panel==12.){
-    vec2 pivot=vec2(axles.z,position.z<.5*(axles.x+axles.y)?axles.x:axles.y);
-    mat2 spin=mat2(transit.x,transit.y,-transit.y,transit.x);
-    transformed.yz=spin*(transformed.yz-pivot)+pivot;
-    transformed.y=max(.003,transformed.y);
-    vMotion.yz=transformed.yz;
-  }
-`
-const surface=`
-${vehicleOptic}
-uniform sampler2D headlights;
-uniform sampler2D numbers;
-uniform samplerCube reflectedStreet;
-uniform vec3 axles;
-${localReflection}
-varying vec4 vMetal;
-varying vec3 vMotion;
-`
-const coat=`
-  vec3 finish=texture2D(map,vMapUv).rgb;
-  vec3 tint=vColor.xyz;
-  #ifdef TRANSMITTING_WINDOWS
-    // The two near tiers draw their glazing in an isolated span.
-    // Let the compiler strip all paint, lamps and trim in those passes.
-    const float kind=1.;
-  #else
-    float kind=floor(vMetal.x+.5);
-  #endif
-  bool body=kind==0.||kind==5.;
-  bool glass=kind==1.;
-  float paint=kind==5.?1.:smoothstep(.167,.874,finish.g);
-  float chrome=kind==0.?smoothstep(.917,1.,finish.b)*(1.-paint):0.;
-  float groundShade=mix(.36,1.,smoothstep(.066,.644,vMotion.y));
-  float seed=fract(vMetal.z*.618033);
-  bool cabin=kind==8.||kind==10.||kind==13.||kind==14.||kind==15.;
-  vec3 light=vec3(0.);
-  if(body){
-    // The atlas carries panel shading and trim. Reserve headroom for
-    // glints on white cars and a faint road film below the door moulding.
-    vec3 bound=vec3(.006+pow(finish.r,2.14)*(.47+.47*smoothstep(.18,.49,finish.b)));
-    float pearl=smoothstep(.33,.91,dot(tint,vec3(.213,.715,.072)));
-    float dust=(.017+.061*seed)*(1.-smoothstep(.156,.688,vMotion.y));
-    vec3 coatColour=mix(tint*(1.-.168*pearl),vec3(.158,.143,.127),dust);
-    diffuseColor.rgb=kind==5.?coatColour:mix(bound,coatColour*pow(max(.003,finish.r),1.236),paint);
-  }
-  else if(glass)diffuseColor.rgb=vec3(.016,.026,.029);
-  else if(kind==2.){
-    vec3 plastic=texture2D(headlights,vMapUv).rgb;
-    diffuseColor.rgb=plastic;
-    light=plastic*(vMotion.z>.0?.044:.119);
-    if(vMotion.z<0.&&vMetal.w<0.)light+=vec3(3.43,.044,.016)*smoothstep(.08,.481,plastic.r-plastic.g);
-    light+=vehicleLens(plastic,vMotion.z,vMetal);
-  }else if(kind==4.)diffuseColor.rgb=vec3(.673,.676,.669)*vMetal.y;
-  else if(kind==6.){
-    vec2 place=vec2(mod(vMetal.z,8.),mod(floor(vMetal.z*.125),8.));
-    diffuseColor.rgb=texture2D(numbers,(vMapUv+place)*.125).rgb;
-  }else if(kind==7.){
-    float ring=1.-smoothstep(.537,.624,length(vMapUv));
-    diffuseColor.rgb=mix(vec3(.021,.02,.0195),vec3(.237,.221,.21),ring);
-  }else if(kind==11.){
-    // The tyre profile carries the moulded tread, bead and contact
-    // shading. Leave a narrow band of road dust above the shoulder.
-    float axle=vMotion.z<.5*(axles.x+axles.y)?axles.x:axles.y;
-    float radius=length(vMotion.yz-vec2(axles.z,axle))/axles.z;
-    float wear=smoothstep(.682,.891,radius)*(1.-smoothstep(.925,.986,radius));
-    diffuseColor.rgb=vMetal.y*vMetal.y*mix(vec3(.94,.97,1.),vec3(1.48,1.391,1.282),wear);
-  }else if(kind==8.||kind==9.||kind==12.||kind==16.){
-    diffuseColor.rgb=vMetal.y*vMetal.y*vec3(.98,1.,1.035);
-  }else if(kind==10.){
-    diffuseColor.rgb=vMetal.y*mix(vec3(.112,.058,.033),vec3(.595,.334,.225),seed);
-  }else if(kind==13.){
-    diffuseColor.rgb=vMetal.y*mix(vec3(.018,.035,.06),vec3(.091,.074,.064),fract(seed*8.63));
-  }else if(kind==14.)diffuseColor.rgb=vec3(.046,.033,.022)*vMetal.y*(.15+1.4*fract(seed*3.97));
-  else if(kind==15.)diffuseColor.rgb=vec3(.006,.006,.005);
-  else diffuseColor.rgb=vec3(.012,.013,.014);
-  diffuseColor.rgb*=groundShade;
-`
-const shine=`
-  if(cabin)outgoingLight*=.191+.181*smoothstep(.61,1.57,vMotion.y);
-  if(body&&!gl_FrontFacing){
-    outgoingLight=mix(vec3(.0024,.0033,.0038),vec3(.016,.017,.016),smoothstep(.91,1.62,vMotion.y));
-  }else if(glass||kind==16.||(body&&paint>.001)){
-    vec3 eye=normalize(vViewPosition);
-    float ci=clamp(abs(dot(normal,eye)),0.,1.);
-    float fresnel=pow(1.-ci,5.);
-    vec3 vector=transformNormalByInverseViewMatrix(reflect(-eye,normal),viewMatrix);
-    // The scene environment is a filtered PMREM. Glossy reflections
-    // need the original directional street radiance and surface depth.
-    float footprint=glass?.47:kind==16.?.6:mix(1.89,1.16,paint);
-    vec3 horizonRay=streetRay(vector,vViewPosition,footprint);
-    vec3 environment=min(vec3(5.2),textureLod(reflectedStreet,horizonRay,footprint).rgb);
-    if(kind==16.)outgoingLight=outgoingLight*.06+environment*.723;
-    else if(body){
-      // The local street probe and the PMREM both contain skylight.
-      // Replace the latter's specular lobe on clear-coated panels
-      // while keeping the sun reflection and bare trim intact.
-      // Model the mica base and clear binder together. Light reflected
-      // by the flakes passes through pigment twice, while sun glints
-      // and the grazing reflection from the top layer stay neutral.
-      float peak=max(tint.r,max(tint.g,tint.b));
-      vec3 flake=(tint+.024)/(peak+.024);
-      vec3 sheen=environment*mix(flake,vec3(1.),.165+.835*fresnel*fresnel);
-      float film=(.041+.415*fresnel)*groundShade;
-      vec3 base=max(outgoingLight-reflectedLight.indirectSpecular,vec3(0.));
-      outgoingLight=mix(outgoingLight,mix(base,sheen,film),paint);
-    }else{
-      // Green-grey solar-control lamination on the passenger glazing.
-      vec3 glazing=environment*vec3(.831,.904,.675);
-      #ifdef TRANSMITTING_WINDOWS
-        // Fresnel transmission through the two surfaces of a laminated pane.
-        // The rear of a second pane shows the dark cabin reflected in it.
-        float nt=1.521;
-        float ct=sqrt(1.-(1.-ci*ci)/(nt*nt));
-        float a=(ci-nt*ct)/(ci+nt*ct);
-        float b=(nt*ci-ct)/(nt*ci+ct);
-        float f=.5*(a*a+b*b);
-        float specular=2.*f/(1.+f);
-        float transmission=mix(.486+.13*seed,.797,smoothstep(-.37,.25,vMotion.z));
-        diffuseColor.a=1.-pow(transmission,1./ct)*(1.-specular);
-        #ifdef FLIP_SIDED
-          outgoingLight=vec3(.005,.008,.007);
-        #else
-          outgoingLight=vec3(.006,.010,.009)+glazing*specular/diffuseColor.a;
-        #endif
-      #else
-        outgoingLight=mix(vec3(.007,.012,.011),glazing,.081+.607*fresnel);
-      #endif
-    }
-  }
-  outgoingLight*=abs(vMetal.w);
-  outgoingLight+=light;
-  #include <opaque_fragment>
-  #ifndef TRANSMITTING_WINDOWS
-    if(vMetal.z>=64.)gl_FragColor.a=.125;
-    else if(body)gl_FragColor.a=.5625;
-  #endif
-`
 function coating(mat,m,number,windowPane=false){
   const {map,headlights,info}=m
   const paint=new T.MeshStandardMaterial({map,side:T.DoubleSide})
@@ -203,19 +53,6 @@ function coating(mat,m,number,windowPane=false){
     if(windowPane)s.defines={...s.defines,TRANSMITTING_WINDOWS:1}
     Object.assign(s.uniforms,{numbers:{value:number},axles:{value:dims},reflectedStreet,probeOrigin,
       headlights:{value:headlights}})
-    s.vertexShader=wheels+s.vertexShader
-      .replace('#include <defaultnormal_vertex>',`
-        if(panel==4.||panel==7.||panel==11.||panel==12.)objectNormal.yz=mat2(transit.x,transit.y,-transit.y,transit.x)*objectNormal.yz;
-        #include <defaultnormal_vertex>`)
-      .replace('#include <begin_vertex>','#include <begin_vertex>\n'+rotateWheel)
-    s.fragmentShader=surface+s.fragmentShader
-      .replace('#include <map_fragment>',coat)
-      .replace('#include <color_fragment>','')
-      .replace('#include <roughnessmap_fragment>',`
-        float roughnessFactor=glass?.136:body?mix(.519-.207*chrome,.254,paint):kind==2.?.212:kind==4.||kind==12.?.322:kind==9.?.284:kind==7.||kind==11.?.813:.642;`)
-      .replace('#include <metalnessmap_fragment>',`
-        float metalnessFactor=body?.024+.696*chrome:kind==4.||kind==12.?.624:kind==9.?.224:.024;`)
-      .replace('#include <opaque_fragment>',shine)
   }
   return regionalSun(paint,mat.overview)
 }

@@ -152,42 +152,11 @@ export function theatre(f){
 
 // A scale-appropriate cellular contour is evaluated in metres on the
 // curved wall. Filter both filament and spill over their pixel footprint.
-const patterns=`
-  varying vec2 surfacePoint;
-  float relief(vec2 p){
-    return .912*sin(4.436*p.x+2.65*p.y+1.13*cos(5.715*p.y-2.394*p.x))
-      +.563*cos(5.1*p.y-3.241*p.x+1.422*sin(4.37*p.x+1.512*p.y))
-      +.441*cos(8.34*p.y+6.781*p.x+1.712*sin(3.142*p.y))
-      +.123*sin(16.058*p.y-9.56*p.x-2.68*cos(p.x*6.3));
-  }
-`
 export function theatreMaterials(mat){
   const parent=mat.archSign,prepare=parent.onBeforeCompile
   const m=mat.theatreNeon=parent.clone()
   m.customProgramCacheKey=()=> 'Symonds theatre neon'
   m.onBeforeCompile=(s,r)=>{
     prepare.call(parent,s,r)
-    s.vertexShader='varying vec2 surfacePoint;\n'+s.vertexShader.replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      surfacePoint=uv;
-    `)
-    s.fragmentShader=patterns+s.fragmentShader.replace('#include <opaque_fragment>',`
-      vec2 p=surfacePoint;
-      float value=relief(p);
-      float d=abs(value-.56)/7.32;
-      float pixel=max(.0007,length(fwidth(p))*.49);
-      float gate=smoothstep(.043,.141,min(p.y,2.899-p.y));
-      float band=1.-smoothstep(.013-pixel,.013+pixel,d);
-      float hot=1.-smoothstep(.005-pixel,.005+pixel,d);
-      float glow=exp(-17.*d);
-      float fade=.014/max(.014,pixel);
-      float spot=.326*gate+.674;
-      float seam=smoothstep(.005,.025,min(fract(p.x*.735),1.-fract(p.x*.735)));
-      vec3 core=vec3(.966,.224,.032)*hot+vec3(1.32,.009,.003)*band;
-      vec3 amber=vec3(.287,.012,.003)*glow;
-      vec3 light=(amber+core*fade+.108*(1.-fade)*vec3(1.,.061,.007))*gate;
-      outgoingLight=.158*diffuseColor.rgb*seam*spot+light+luminous(light*.789);
-      #include <opaque_fragment>
-    `)
   }
 }

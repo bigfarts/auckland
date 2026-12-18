@@ -11,9 +11,11 @@ import {amendedCanopy,readCanopyChanges} from '../src/auckland/canopy-changes.js
 import {groveData,readGroveMix} from '../src/auckland/outlook-vegetation-data.js'
 import {coarseBranch} from '../src/auckland/vegetation-twiglets.js'
 import {crown} from '../src/auckland/vegetation-growth.js'
-import {canopyTransition} from '../src/auckland/canopy-transition.js'
+import {canopyTransition} from '../src/wgsl/canopy-transition.wgsl.js'
+import {passes} from '../src/wgsl/passes.js'
 import {scaffoldTree} from '../src/auckland/vegetation-ramification.js'
-import {canopyCentre,coastalForks,groveMaterials,crowns} from '../src/auckland/outlook-canopy.js'
+import {canopyCentre,coastalForks} from '../src/auckland/canopy-shape.js'
+import {groveMaterials,crowns} from '../src/auckland/outlook-canopy.js'
 import {forest} from '../src/auckland/outlook-build.js'
 import {hash} from '../src/auckland/world.js'
 import {palmSites} from '../src/auckland/vegetation-palm-survey.js'
@@ -90,8 +92,9 @@ try{
   assert.equal(render.uniforms.canopySample,canopySample)
   assert.equal(render.uniforms.plantEye,plantEye)
   assert(!cast.uniforms.canopySample&&!cast.uniforms.plantEye)
-  assert(render.fragmentShader.includes(canopyTransition))
-  assert(render.fragmentShader.includes('canopyRank()>=crown.w'))
+  const {fragment}=passes[render.wgslProgram](render.defines)
+  assert(fragment.includes(canopyTransition))
+  assert.match(fragment,/canopyRank\(g.position.xy\) >= g.crown.w/)
   const model=render.uniforms.stands.value.image
   const wood=render.uniforms.branches.value.image
   assert.deepEqual([model.width,model.height,model.depth],[240,96,96])
@@ -143,7 +146,7 @@ try{
   }
   assert.equal(boughs.length,8)
   assert.deepEqual(coastalForks,boughs)
-  assert.equal(render.fragmentShader.split('forkHit(base,ray,').length-1,4)
+  assert.equal(fragment.split('forkHit(joint, base, ray,').length-1,4)
 
   // Compare the unrounded survey height with the worker packet, the
   // shader's .97-scaled frame and the quarter-metre skyline record.

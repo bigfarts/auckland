@@ -1,139 +1,10 @@
 import * as T from '../../vendor/three/three.module.js'
 import {FerrySpray,foamBlend} from './ferry-spray.js'
-import {waveSurface} from './water-motion.js'
 import {centreline} from './ferry-motion.js'
-
-// The outer face of a catamaran is almost vertical amidships. Water
-// rises against the bow, peels away from it at the shoulder, then
-// drops into a broken standing wave alongside the hull.
-const profile=`
-float chine(float side,float d,float beam,float astern){
-  float ratio=mix(.845,.96,astern);
-  float w=mix(ratio,1.01,smoothstep(-20.,-17.53,d));
-  float push=.734*smoothstep(-18.92,-14.8,d);
-  return beam*w+.057+push+.031*side;
-}
-float plume(float d,float width){
-  float t=d/width;
-  return exp(-t*t);
-}
-`
 
 // Foam is drawn over the same displaced, curved water plane as the
 // harbour. Positions remain on the recent route through turns. Each
 // catamaran leaves paired jets inside the broader bow wave.
-const vertex=`
-${waveSurface}
-${profile}
-attribute vec4 wash;
-varying vec4 wake;
-varying vec2 sea;
-varying float wakeLength;
-void main(){
-  vec3 p=(modelMatrix*vec4(position.x,.298,position.z,1.)).xyz;
-  float r=length(p.xz-cameraPosition.xz);
-  if(r<88.)p.y+=displacement(p.xz,r);
-  // Lift the crest independently of the ambient swell. The transverse
-  // stations below are closer together near the waterline.
-  float d=wash.y,x=abs(wash.x),w=wash.z;
-  float v=abs(wash.w)*(1.-smoothstep(64.,219.,r));
-  float reversing=step(wash.w,0.);
-  float front=chine(sign(wash.x),d,w,reversing);
-  float lump=sin(d*1.037+.358*wash.x-2.711*time);
-  float wave=sin(d*2.857-.62*wash.x-4.21*time);
-  float climb=(.126+.158*plume(d+16.88,2.734))*(.923+.279*lump+.251*wave);
-  float bow=plume(x-front,.691+.113*lump)*climb;
-  float chineWave=smoothstep(-20.,-19.42,d)*(1.-smoothstep(-7.,2.,d));
-  float aft=max(0.,d);
-  float jet=plume(x-.684*w,.987+.137*aft);
-  float prop=(.279+.099*wave+.086*lump)*jet;
-  float flank=x-w-.89-.217*aft;
-  float edge=plume(flank,.74+.016*aft)*(.126+.043*lump);
-  float tail=smoothstep(-1.5,.7,d)*(1.-smoothstep(5.,40.,aft));
-  p.y+=v*((prop+edge)*tail+bow*chineWave);
-  p.y-=r*r*.000000064;
-  wake=wash;
-  sea=p.xz;
-  wakeLength=position.y;
-  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
-}`
-const fragment=`
-${profile}
-uniform float time,weatherMode,nightLevel;
-uniform vec3 sceneGrade,diffuseFlux,solarFlux;
-varying vec4 wake;
-varying vec2 sea;
-varying float wakeLength;
-float washHash(vec2 p){
-  vec3 v=fract(p.xyx*vec3(.1337,.1752,.1264));
-  v+=dot(v,v.yxz+46.71);
-  return fract((v.x+v.z)*v.y);
-}
-float washNoise(vec2 p){
-  vec2 q=floor(p),u=fract(p);
-  u*=u*(3.-2.*u);
-  return mix(mix(washHash(q),washHash(q+vec2(1,0)),u.x),
-             mix(washHash(q+vec2(0,1)),washHash(q+1.),u.x),u.y);
-}
-void main(){
-  float x=abs(wake.x);
-  float lengthM=wake.y;
-  float aft=max(.0,lengthM);
-  float beam=wake.z;
-  float power=abs(wake.w);
-  float fade=(1.-smoothstep(.216*wakeLength,wakeLength,aft));
-  float pixel=max(length(fwidth(sea)),.006);
-  float broad=washNoise(sea*.517-time*.395);
-  float detail=washNoise(sea*2.847+time*.712);
-  float grit=mix(.51,washNoise(sea*12.617-time*1.591),1.-smoothstep(.045,.327,pixel));
-  float crenel=mix(.51,washNoise(sea*27.122+time*2.671),1.-smoothstep(.025,.097,pixel));
-  float scatter=broad*.442+detail*.312+grit*.246;
-  float churn=clamp(.52*(grit+detail)+.26*sin(lengthM*.743+9.77*broad+time),.0,1.);
-  float scallop=(scatter-.5)*(1.346+.032*aft);
-  // Some churn forms ahead of the transoms along both chines.
-  float bank=smoothstep(-1.4,.29,lengthM);
-  // A pair of bright boils immediately aft of the screws feeds
-  // streaks of bubbles that fan out and break up downstream.
-  float twin=beam*.676+.011*aft+.349*sin(.176*aft-.592*time+1.31*broad);
-  float ripple=washNoise(vec2(wake.x*1.083+.404*broad,lengthM*.236+time*.178));
-  float breaks=smoothstep(.144,.832,ripple*.459+scatter*.541);
-  float disturbance=sin(2.683*wake.x+3.617*detail+.638*aft-.337*time);
-  float wash=plume(x-twin+scallop,1.172+.056*aft+pixel*.531);
-  float foam=wash*bank*mix(.411,1.061,churn)*(.814+.467*power);
-  float fringe=plume(x-.624*beam,.412*beam+.078*aft)*bank;
-  float bubbles=fringe*(.537+.734*breaks+.281*disturbance);
-  float outer=beam+.217*aft+.881+scallop;
-  float m=x-outer;
-  float echo=plume(m+1.41+.047*aft,.423+.017*aft);
-  float front=plume(m,.518+.016*aft+.432*pixel);
-  float line=sin(1.816*m-.427*aft+scatter*1.239+.196*time);
-  float crest=front*(.538+.51*churn)+.574*echo*(.711+.289*line);
-  float breaker=smoothstep(-2.,2.,lengthM)*crest;
-  float flank=plume(x-.99*beam-.118*aft+scallop,.439+.036*aft);
-  float flare=power*fade*(foam*1.074+bubbles*.269+breaker*.347+bank*flank*.316);
-  float entry=smoothstep(-19.71,-16.146,lengthM)*(1.-smoothstep(-.83,1.65,lengthM));
-  float edge=chine(sign(wake.x),lengthM,beam,step(wake.w,0.));
-  float shoulder=plume(lengthM+15.97,3.624);
-  float collar=plume(x-edge+scallop*.613,.426+.283*detail+.247*pixel);
-  float fringeLine=plume(x-edge-1.187+.962*scallop,.302+detail*.538);
-  float skin=plume(x-beam-.198,.521+.291*detail);
-  float ridge=collar*(.392+.84*churn+.234*shoulder)+.536*skin*(.427+.484*breaks);
-  ridge+=fringeLine*.38*smoothstep(-18.41,-11.88,lengthM)*(.768+.42*disturbance);
-  flare+=entry*power*ridge*(.23+.668*smoothstep(.296,1.,power));
-  float movement=.488+.639*breaks+.168*disturbance+.361*crenel;
-  float opacity=clamp(flare*movement*(.341+.827*smoothstep(.231,.649,scatter)),0.,.963);
-  float rim=beam+2.214+.388*aft*min(1.,aft*.0714);
-  opacity*=smoothstep(.042,.823+.037*aft,rim-x);
-  if(opacity<.006)discard;
-  vec3 light=weatherMode>.5?sceneGrade*(.457*diffuseFlux+.543*solarFlux):vec3(1.);
-  float white=smoothstep(.154,.986,flare*.468+scatter*.721+grit*.167);
-  vec3 aerated=mix(vec3(.084,.203,.204),vec3(.756,.852,.838),white);
-  // Fine bubbles scatter skylight even when the direct beam has
-  // disappeared behind the horizon. Let the lit reflection through.
-  float dark=nightLevel*step(.5,weatherMode);
-  light+=dark*vec3(.044,.055,.086);
-  gl_FragColor=vec4(light*aerated,opacity*(.878-.462*dark));
-}`
 function material(view){
   const wet=view.scene.children.find(m=>m.material?.uniforms?.spectrum)
   if(!wet)return null
@@ -142,7 +13,7 @@ function material(view){
   for(const key of ['time','spectrum','isChoppy','weatherMode','windVector','windOffset',
     'sceneGrade','diffuseFlux','solarFlux','nightLevel'])uniforms[key]=src[key]||view.weather[key]
   if(Object.values(uniforms).some(v=>!v))return null
-  return new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,uniforms,
+  return new T.ShaderMaterial({wgslProgram:'ferry/wake',uniforms,
     ...foamBlend,side:T.DoubleSide,polygonOffset:true,
     polygonOffsetFactor:-1,polygonOffsetUnits:-1,forceSinglePass:true})
 }

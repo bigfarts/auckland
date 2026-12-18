@@ -1,5 +1,4 @@
 import * as T from '../../vendor/three/three.module.js'
-import {cloudAtlas} from './sky-weather-celestial.js'
 
 // The catalogue contains J2000 equatorial directions, V magnitude and
 // approximate spectral colour. WebGPU points have a fixed footprint.
@@ -32,64 +31,6 @@ function catalogue(bytes){
   stars.instanceCount=count
   return stars
 }
-
-const vertexShader=cloudAtlas+`
-  attribute vec4 starlight;
-  attribute vec2 starCorner;
-  uniform vec2 starPixel;
-  varying vec2 starOffset;
-  uniform mat3 pole;
-  uniform vec3 sunVector,moonVector;
-  uniform float cityGlow,weatherTime,angularPixels;
-  varying vec4 source;
-  void main(){
-    vec3 d=pole*position;
-    starOffset=starCorner;
-    gl_Position=vec4(2.,2.,2.,1.);
-    source=vec4(0.);
-    if(d.y<=0.)return;
-    float mag=starlight.a;
-    float night=1.-smoothstep(-.207,-.069-.009*mag,sunVector.y);
-    float lunar=.5-.5*dot(moonVector,sunVector);
-    float moon=lunar*lunar*smoothstep(.0,.26,moonVector.y);
-    float separation=length(d-moonVector);
-    float dome=mix(.0,1.85,cityGlow)+moon*(.793+2.75*exp(-6.*separation));
-    float limit=6.14-dome-.978*(1.-d.y)-2.78*(1.-night);
-    float eye=night*(1.-smoothstep(limit-.67,limit+.52,mag));
-    if(eye<.001||separation<.00475)return;
-    float altitude=degrees(asin(min(1.,d.y)));
-    float bend=radians(.017/tan(radians(altitude+10.3/(altitude+5.11))));
-    d.y+=bend;
-    d=normalize(d);
-    vec4 centre=projectionMatrix*vec4(mat3(viewMatrix)*d,1.);
-    float highlight=smoothstep(.0,3.,2.-mag);
-    vec2 span=(6.39+3.42*highlight)*angularPixels*starPixel;
-    // Cull only when the whole footprint misses this lens or photo tile.
-    // Avoid four identical sets of cloud taps for stars behind the eye.
-    if(centre.w<=0.||any(greaterThan(abs(centre.xy),centre.ww*(1.+.5*span))))return;
-    float transmittance=skySample(d).a;
-    if(transmittance<.004)return;
-    float path=max(.0,1./(d.y+.028)-.975);
-    float phase=dot(position,vec3(773.,511.,981.));
-    float flicker=sin(4.33*weatherTime+phase)*cos(7.65*weatherTime-phase*.691);
-    float radiant=.593*exp2(-.899*mag)*eye*transmittance;
-    radiant*=1.+flicker*(.069+.145*(1.-d.y));
-    gl_Position=centre.xyww;
-    gl_Position.xy+=starCorner*span*centre.w;
-    vec3 colour=starlight.rgb*exp(-vec3(.087,.147,.22)*path);
-    source=vec4(colour*radiant,highlight);
-  }
-`
-const fragmentShader=`
-  varying vec2 starOffset;
-  varying vec4 source;
-  void main(){
-    float r2=dot(starOffset,starOffset);
-    float core=exp(-47.*r2);
-    float halo=.041*exp(-14.*r2)*source.w;
-    gl_FragColor=vec4((core+halo)*source.rgb,1.);
-  }
-`
 
 // IAU 1976 precession from J2000 into the date's equatorial frame, then
 // sidereal rotation into the site's local east / up / north directions.
@@ -134,7 +75,8 @@ export function starLight(view,inputs,url){
   function mount(buffer){
     if(closed)return
     const material=new T.ShaderMaterial({
-      vertexShader,fragmentShader,uniforms:{...inputs,pole:{value:pole},angularPixels,starPixel},
+      wgslProgram:'sky/stars',
+      uniforms:{...inputs,pole:{value:pole},angularPixels,starPixel},
       blending:T.AdditiveBlending,depthWrite:false
     })
     group=new T.Mesh(catalogue(buffer),material)

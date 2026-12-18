@@ -376,35 +376,6 @@ export function daisy(){
   return lawnDaisy=g.geometry()
 }
 
-export const fallenScatter=`
-  vec2 unit=uv;
-  float item=floor(.5*unit.x);
-  unit.x-=item*2.;
-  vec3 grain=fract(instanceMatrix[3].xzz*vec3(3.171,.2461,.972)+item*3.91);
-  grain+=dot(grain,grain.zxy+21.043);
-  grain=fract((grain.xyx+grain.zzz)*grain.yzx);
-  transformed.xz*=.51+.766*grain.xz;
-  transformed.xz+=.132*(grain.yx-.5);
-  transformed.y*=.546+.921*grain.z;
-  transformed*=smoothstep(.091,.283,grain.y);
-  leafDetail=vec3(uv.x<0.?-1.:unit.x,unit.y,grain.z);
-`
-
-export const fallenDetail=`
-  vec2 cell=leafDetail.xy;
-  float rib=abs(cell.x-.5);
-  float channel=abs(fract(cell.y*9.-rib*4.)-.5);
-  float fleck=sin(19.*cell.y+leafDetail.z*31.)*sin(32.*cell.x+cell.y*5.);
-  float close=1.-smoothstep(.062,.268,fwidth(cell.y)+fwidth(cell.x));
-  float fibre=1.-smoothstep(.011,.039,rib);
-  float veins=1.-smoothstep(.008,.082,channel);
-  float scar=smoothstep(.541,.913,fleck);
-  if(cell.x>=0.){
-    diffuseColor.rgb*=.783+.338*leafDetail.z+.152*cell.y;
-    diffuseColor.rgb*=1.+close*(.531*fibre+.104*veins-.469*scar);
-    diffuseColor.gb*=.798+leafDetail.z*.417;
-  }
-`
 // Long, flexible flowering culms above the close-grazed leaves. Each
 // flowering head has paired awns, tapered towards the end of its stem.
 let pasture

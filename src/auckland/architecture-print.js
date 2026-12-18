@@ -2,12 +2,10 @@
 // posters. These are decorative prints, independent of actual residents,
 // stock levels, film listings or offers. No addresses, dates or prices.
 import * as T from '../../vendor/three/three.module.js'
-import {lampExposure} from './architecture-light.js'
-import {glint} from './architecture-panes.js'
 import {reflectedStreet} from '../materials.js'
 import {probeOrigin} from '../reflections.js'
 import {grocerArt} from './architecture-grocer.js'
-import {lightRows,printRows} from './architecture-print-sheet.js'
+import {printRows} from './architecture-print-sheet.js'
 
 function studio(c,tile){
   let seed=Math.imul(tile+1,413895043)
@@ -320,23 +318,6 @@ export function printMaterial(){
   face.onBeforeCompile=s=>{
     if(!face.map.image)face.map=prints()
     Object.assign(s.uniforms,{reflectedStreet,probeOrigin})
-    s.fragmentShader='uniform samplerCube reflectedStreet;\n'+lampExposure+glint+
-      s.fragmentShader.replace('#include <opaque_fragment>',`
-        vec3 eye=normalize(transpose(mat3(viewMatrix))*vViewPosition);
-        vec3 paneNormal=normalize(transpose(mat3(viewMatrix))*normal);
-        float facing=clamp(abs(dot(paneNormal,eye)),0.,1.);
-        vec3 env=min(vec3(2.5),paneReflection(reflect(-eye,paneNormal),.008,vViewPosition));
-        float rim=pow(1.-facing,4.);
-        float backlight=step(${(1-lightRows/printRows).toFixed(7)},vMapUv.y);
-        float h=mod(localHours+20.,24.)+4.;
-        float trade=smoothstep(5.,7.17,h)*(1.-smoothstep(21.46,23.77,h));
-        float light=.096+.904*trade;
-        vec3 paper=diffuseColor.rgb*vec3(.943,.973,1.);
-        outgoingLight=outgoingLight*.771+paper*(.018+.083*backlight);
-        outgoingLight+=luminous(paper*(.047+backlight*.268)*light);
-        outgoingLight+=env*(.059+rim*.212);
-        #include <opaque_fragment>
-      `)
   }
   return face
 }

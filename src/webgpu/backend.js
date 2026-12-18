@@ -3,10 +3,7 @@ import {readPixels} from './read-pixels.js'
 import {frames} from './frames.js'
 import {textures} from './webgpu-textures.js'
 import {buffers} from './gpu-buffers.js'
-import {programs,readLibrary} from './programs.js'
-import {fetchAsset} from '../asset-load.js'
-import {asset} from '../materials.js'
-import {revision} from './revision.js'
+import {programs} from './programs.js'
 
 // Three owns the scene graph, light lists, per-view sorting and material
 // parameters. This adapter encodes its draw stream on the WebGPU device.
@@ -19,7 +16,7 @@ const operations={32774:'add',32778:'subtract',32779:'reverse-subtract',32775:'m
 const tests=['never','less','equal','less-equal','greater','not-equal','greater-equal','always']
 const primitives=['point-list','line-list',null,'line-strip','triangle-list','triangle-strip']
 const stride={5121:1,5123:2,5125:4}
-function configure(gl,device,canvas,library,hdr,flags){
+function configure(gl,device,canvas,hdr,flags){
   const stats={active:true,modules:0,pipelines:0,frames:0,draws:0,commands:0,missed:0,unknown:[],errors:[]}
   const diagnostic=flags.has('debug')&&flags.has('gpuDebug')
   const record=diagnostic&&flags.has('recordShaders')?new Map():null
@@ -56,7 +53,7 @@ function configure(gl,device,canvas,library,hdr,flags){
   }
   const maps=textures(gl,device,submit,fail,()=>{stop();return recording()})
   const mesh=buffers(gl,device,submit,fail)
-  const shaders=programs(gl,device,library,maps,fail,stats,record)
+  const shaders=programs(gl,device,maps,fail,stats,record)
   const targets=frames(gl,device,canvas,maps,submit,stop,fail,hdr)
   const enabled=new Set()
   let depth=gl.LESS,writeDepth=true,mask=15,back=gl.BACK,front=gl.CCW
@@ -196,10 +193,6 @@ export async function backend(canvas,opts,quality){
   let device
   try{device=await request()}catch(e){console.warn('WebGPU device unavailable',e)}
   if(!device)throw Object.assign(Error('WebGPU unavailable'),{unavailable:true})
-  const libraryURL=asset('webgpu/programs.bin')
-  const response=await fetchAsset(/^https?:/.test(libraryURL)?libraryURL+'?v='+revision:libraryURL)
-  if(!response.ok)throw Error('Could not read Auckland shader library')
-  const library=readLibrary(await response.arrayBuffer())
   const hdr=quality>0&&opts.get('display')!=='sdr'&&(opts.get('display')==='hdr'||matchMedia('(dynamic-range: high)').matches)
-  return configure(context(canvas,device),device,canvas,library,hdr,opts)
+  return configure(context(canvas,device),device,canvas,hdr,opts)
 }

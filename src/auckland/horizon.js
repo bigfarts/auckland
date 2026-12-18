@@ -1,275 +1,14 @@
 import * as T from '../../vendor/three/three.module.js'
-import {rollingGround,landCoverage} from './ridge-mesh.js'
+import {landCoverage} from './ridge-mesh.js'
 import {distantApron} from './quay-profile.js'
 import {hillRanges} from './mesh-ranges.js'
 import {ReliefWorker} from './workers.js'
 import {payload,home,toVilla} from './archive.js'
 import {Outlook} from './outlook.js'
 import {CanopyDistance} from './vegetation-distance.js'
-import {broadDaylight} from './outlook-sun.js'
-import {OrthoPages,aerialSample,flightLight} from './orthomap.js'
+import {OrthoPages} from './orthomap.js'
 import {sunDir} from '../materials.js'
 
-const groundVertex=`
-  uniform float forestRadius;
-  uniform float hillLimit;
-  uniform float formDetail;
-  #ifdef HILLS
-    attribute float lower;
-  #elif !defined(WIDE)
-    attribute vec2 parent;
-  #endif
-  attribute vec4 aerial;
-  varying vec3 albedo;
-  varying vec3 vEarth;
-  varying vec2 gridPoint;
-  varying float reach;
-  varying float canopy;
-  uniform vec2 pivot;
-  void main(){
-    vec3 pos=position;
-    gridPoint=pos.xz;
-    reach=length(pos.xz-pivot);
-    canopy=aerial.w*102.*smoothstep(-.25,1.624,pos.y);
-    #ifdef WIDE
-      pos.y-=mix(19.,1.3,smoothstep(4300.,6940.,reach));
-    #else
-      float rise=smoothstep(forestRadius*.654,forestRadius+.1,reach);
-      #ifdef HILLS
-        float distant=smoothstep(hillLimit*.764,hillLimit-140.,reach);
-        pos.y=mix(pos.y+min(15.,canopy)*.397*rise-.091,lower-1.3,distant);
-      #else
-        // Collapse odd posts onto the supporting triangles before
-        // switching the index buffer. Adjacent pages share a boundary
-        // even while one is drawn at half resolution.
-        float coarse=smoothstep(formDetail*.81,formDetail,reach);
-        pos.y=mix(pos.y+min(15.,canopy)*.397*rise,parent.x+parent.y*rise,coarse);
-        pos.y-=.77*(1.-smoothstep(310.,961.,reach))+.091;
-      #endif
-    #endif
-    pos.y-=min(18.,reach*reach*.000000059);
-    vec3 colour=aerial.rgb;
-    albedo=pow(max(vec3(.041),colour),vec3(2.16));
-    vEarth=(modelMatrix*vec4(pos,1.)).xyz;
-    gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
-  }`
-const groundFragment=`
-  uniform float hillLimit;
-  uniform sampler2D hillPages;
-  bool inRange(vec2 p){
-    return texelFetch(hillPages,ivec2(mod(floor(p/4800.),32.)),0).r>.5;
-  }
-  #if !defined(WIDE) && !defined(HILLS)
-    ${rollingGround}
-    ${aerialSample}
-    ${broadDaylight}
-    ${flightLight}
-    uniform float photoRadius;
-    uniform sampler2D coastMask;
-  #else
-    uniform vec3 solarFlux;
-    uniform vec3 diffuseFlux;
-  #endif
-  uniform vec3 sunlight;
-  varying vec3 albedo;
-  varying vec3 vEarth;
-  varying vec2 gridPoint;
-  varying float reach;
-  varying float canopy;
-  float textureNoise(vec2 uv){
-    vec3 a=fract(uv.xyx*vec3(.129,.132,.21));
-    a+=dot(a,a.yzx+13.616);
-    return fract((a.x+a.y)*a.z);
-  }
-  void main(){
-    vec3 n=normalize(cross(dFdx(vEarth),dFdy(vEarth)));
-    #ifdef WIDE
-      if(reach<4530.||reach<hillLimit&&inRange(gridPoint))discard;
-    #elif defined(HILLS)
-      if(reach<5687.||reach>=hillLimit)discard;
-    #else
-      if(reach>=5687.&&inRange(gridPoint))discard;
-      if(ridgeRadius>0.){
-        if(reach<=ridgeRadius+12.){
-          float tier=landAt(gridPoint);
-          if(tier>.91||tier>.245&&reach<ridgeRadius)discard;
-        }
-      }else if(reach<217.)discard;
-      vec2 uvQuay=(gridPoint+vec2(633.,2560.))/vec2(4096.,1664.);
-      float wall=0.;
-      if(all(greaterThan(uvQuay,vec2(0.)))&&all(lessThan(uvQuay,vec2(1.)))){
-        float m=texture2D(coastMask,uvQuay).r;
-        if(m<.316)discard;
-        wall=smoothstep(.52,.89,m);
-      }
-    #endif
-    float lambert=clamp(dot(n,sunlight),.076,1.);
-    vec3 glow=diffuseFlux*vec3(.344,.407,.514)+solarFlux*lambert*vec3(.974,.979,.864);
-    float t=textureNoise(floor(vEarth.xz*.743));
-    float f=textureNoise(floor(vEarth.xz*3.149));
-    float trees=smoothstep(.8,9.,canopy);
-    float ground=clamp(vEarth.y+55.54,.0,1.);
-    vec3 grass=albedo*vec3(1.057,1.08,.947)*(.861+.212*t+.079*f);
-    vec3 colour=mix(grass,grass*vec3(.758,.978,.688)+vec3(.024,.038,.014),trees);
-    colour=mix(vec3(.102,.129,.101),colour,ground);
-    vec3 outputColour=colour*glow;
-    #if !defined(WIDE) && !defined(HILLS)
-      vec3 quay=vec3(.236,.227,.206)*(.897+.138*t+.088*f);
-      outputColour=mix(outputColour,quay*glow,wall*.964);
-      // Orthophoto coverage ends on a circular band inside the page
-      // cache. The low-frequency colour grid takes over in the distance.
-      float contribution=1.-smoothstep(photoRadius*.707,photoRadius+.1,reach);
-      if(contribution>.0001){
-        vec4 sheet=flightSurface(gridPoint,reach);
-        vec3 survey=sheet.rgb;
-        survey=mix(survey,quay,wall*.949);
-        outputColour=mix(outputColour,surveyLight(survey,vEarth,n,sunlight),contribution*sheet.a*ground);
-      }
-    #endif
-    float farSlope=smoothstep(973.,2080.,reach)*(1.-smoothstep(6100.,9641.,reach));
-    float lum=dot(outputColour,vec3(.223,.689,.088));
-    float leaf=smoothstep(.019,.136,outputColour.g-outputColour.r);
-    outputColour=mix(outputColour,mix(vec3(lum),outputColour,.818)*vec3(.938,.854,.842),farSlope*leaf);
-    gl_FragColor=vec4(outputColour,1.);
-  }`
-
-const cityVertex=`
-  uniform bool fullSkyline;
-  attribute vec4 centre;
-  attribute vec4 dimensions;
-  attribute vec4 coating;
-  uniform vec2 pivot;
-  uniform vec3 sunlight;
-  varying vec3 base;
-  varying vec2 windowUV;
-  varying float windows;
-  varying float key;
-  varying float tall;
-  uniform vec3 solarFlux;
-  uniform vec3 diffuseFlux;
-  varying vec3 sunColour;
-  void main(){
-    float delta=length(centre.xz-pivot);
-    if(fullSkyline&&dimensions.z>22.01){
-      gl_Position=vec4(2.,2.,2.,1.);return;
-    }
-    #ifdef WIDE
-      if(delta<3400.){gl_Position=vec4(2.,2.,2.,1.);return;}
-    #else
-      vec2 clipCentre=floor(centre.xz/60.)*60.+30.;
-      if(length(clipCentre-pivot)<=333.2||delta>(dimensions.z>=22.01?3400.:3460.)){
-        gl_Position=vec4(2.,2.,2.,1.);return;
-      }
-    #endif
-    float c=cos(centre.w),s=sin(centre.w);
-    mat2 turn=mat2(c,s,-s,c);
-    vec3 pos=position;
-    vec3 n=normal;
-    bool roof=n.y>.1;
-    pos.xz=turn*(pos.xz*dimensions.xy);
-    if(roof){
-      if(pos.y>1.1){
-        float hip=max(0.,dimensions.x-dimensions.y);
-        float gable=max(0.,dimensions.y-dimensions.x);
-        pos.xz=turn*(position.xz*vec2(hip,gable));
-      }
-      n=normalize(vec3(n.x*dimensions.w*2./dimensions.x,1.,n.z*dimensions.w*2./dimensions.y));
-    }
-    n.xz=turn*n.xz;
-    n=normalize(mat3(modelMatrix)*n);
-    pos.y=pos.y<.1?-4.56:dimensions.z+max(.0,pos.y-1.)*dimensions.w;
-    pos+=centre.xyz;
-    pos.y-=min(18.,delta*delta*.000000059);
-    key=fract(centre.x*.247+centre.z*.819+centre.w*8.47);
-    tall=dimensions.z>13.?1.:0.;
-    vec3 paint=pow(coating.rgb,vec3(2.17));
-    if(dot(paint,vec3(1.))<.027)paint=vec3(.153,.176,.183);
-    float roofValue=dot(paint,vec3(.244,.666,.09));
-    vec3 roofTint=paint*mix(.541,.323,smoothstep(.071,.559,roofValue));
-    base=roof?roofTint:mix(vec3(.212,.157,.118),vec3(.427,.421,.396),key);
-    if(!roof&&coating.a>.0118)base*=mix(.57,1.,key);
-    float width=abs(normal.x)>.7?dimensions.y:dimensions.x;
-    windowUV=uv*max(vec2(1.),floor(vec2(width/mix(2.771,1.835,tall),dimensions.z/3.211)+.43));
-    windows=roof?0.:1.;
-    float shade=.68+.32*smoothstep(.0,1.,position.y);
-    sunColour=(diffuseFlux*vec3(.243,.273,.322)+solarFlux*clamp(dot(sunlight,n),0.,1.)*vec3(1.861,1.784,1.651))*shade;
-    gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
-  }`
-
-const cityFragment=`
-  varying vec3 base;
-  varying vec2 windowUV;
-  varying float windows;
-  varying float key;
-  varying float tall;
-  varying vec3 sunColour;
-  void main(){
-    vec3 col=base;
-    if(windows>.5){
-      vec2 px=clamp(fwidth(windowUV),.016,1.5);
-      vec2 uv=abs(fract(windowUV)-.5);
-      vec2 gap=mix(vec2(.227,.253),vec2(.423,.371),tall);
-      vec2 mask=1.-smoothstep(gap-.48*px,gap+.48*px,uv);
-      float glass=mix(mask.x*mask.y,gap.x*gap.y*4.,smoothstep(.4,.99,max(px.x,px.y)));
-      vec3 glazing=mix(vec3(.036,.045,.05),vec3(.188,.239,.273),key)*(.99+.186*cos(windowUV.y*.765));
-      col=mix(col,glazing,glass);
-    }
-    gl_FragColor=vec4(col*sunColour,1.);
-  }`
-
-const roadVertex=`
-  attribute vec2 owner;
-  attribute vec3 section;
-  varying vec3 vEarth;
-  varying vec3 profile;
-  varying vec2 metre;
-  uniform vec2 pivot;
-  void main(){
-    float reach=length(owner-pivot);
-    if(reach<=333.2||reach>4560.){gl_Position=vec4(2.,2.,2.,1.);return;}
-    vec3 pos=position;
-    float d=length(pos.xz-pivot);
-    pos.y-=min(18.,d*d*.000000059);
-    vEarth=(modelMatrix*vec4(pos,1.)).xyz;
-    profile=section;
-    metre=uv;
-    gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
-  }`
-const roadFragment=`
-  uniform vec3 solarFlux;
-  uniform vec3 diffuseFlux;
-  uniform vec3 sunlight;
-  varying vec3 vEarth;
-  varying vec3 profile;
-  varying vec2 metre;
-  float stripe(float d,float r,float px){
-    return clamp((min(d+px*.5,r)-max(d-px*.5,-r))/px,0.,1.);
-  }
-  void main(){
-    vec3 n=normalize(cross(dFdx(vEarth),dFdy(vEarth)));
-    float lit=max(0.,dot(n,sunlight));
-    float m=profile.z;
-    vec3 base;
-    if(m<.5){
-      float x=metre.x+profile.x;
-      float dx=abs(metre.x)-profile.x;
-      float width=profile.y;
-      float u=mod(x+.5*width,width)-.5*width;
-      float pulse=mod(metre.y+5.355,10.71)-5.355;
-      float px=max(.002,fwidth(x));
-      float py=max(.002,fwidth(metre.y));
-      float dash=mix(stripe(pulse,1.55,py),.289,smoothstep(4.,10.,py));
-      float edge=stripe(dx,.076,max(.002,fwidth(dx)));
-      float line=stripe(u,.068,px)*dash*smoothstep(.27,.997,-dx);
-      base=mix(vec3(.065,.067,.068),vec3(.614,.611,.554),max(line,edge));
-      if(m<-.5)base*=.218;
-    }else{
-      base=m>3.5?vec3(.25,.226,.193):m>2.5?vec3(.537,.528,.476):
-           m>1.5?vec3(.389,.378,.35):vec3(.157,.144,.126);
-    }
-    vec3 col=base*(diffuseFlux*vec3(.498,.562,.665)+solarFlux*vec3(1.816,1.752,1.648)*lit);
-    gl_FragColor=vec4(col,1.);
-  }`
 function carriageway(layer,material){
   const g=new T.BufferGeometry()
   g.setIndex(new T.BufferAttribute(layer.index,1))
@@ -345,15 +84,14 @@ function materials(pivot,weather){
     const defines=wide?{WIDE:1}:{}
     const code=wide?'outer':'inner'
     set[code]={
-      road:new T.ShaderMaterial({uniforms,vertexShader:roadVertex,fragmentShader:roadFragment,side:T.DoubleSide}),
-      ground:new T.ShaderMaterial({defines,uniforms,vertexShader:groundVertex,fragmentShader:groundFragment}),
-      towers:new T.ShaderMaterial({defines,uniforms,vertexShader:cityVertex,fragmentShader:cityFragment,side:T.DoubleSide})
+      road:new T.ShaderMaterial({wgslProgram:'horizon/road',uniforms,side:T.DoubleSide}),
+      ground:new T.ShaderMaterial({wgslProgram:'horizon/ground',defines,uniforms}),
+      towers:new T.ShaderMaterial({wgslProgram:'horizon/towers',defines,uniforms,side:T.DoubleSide})
     }
   }
-  set.hills=new T.ShaderMaterial({defines:{HILLS:1},uniforms,vertexShader:groundVertex,fragmentShader:groundFragment})
+  set.hills=new T.ShaderMaterial({wgslProgram:'horizon/hills',defines:{HILLS:1},uniforms})
   return set
 }
-
 
 function free(object){
   object.removeFromParent()
@@ -457,8 +195,8 @@ export class Horizon{
         const key=i+'_'+j
         const x=(i+.5)*size,z=(j+.5)*size
         const material=far?mat.ground:new T.ShaderMaterial({
-          uniforms:{...mat.ground.uniforms,...this.ortho.page(i,j).uniforms,photoRadius:{value:this.ortho.reach}},
-          vertexShader:groundVertex,fragmentShader:groundFragment
+          wgslProgram:'horizon/ground',
+          uniforms:{...mat.ground.uniforms,...this.ortho.page(i,j).uniforms,photoRadius:{value:this.ortho.reach}}
         })
         const terrain=landscape(layer.ground,material)
         const town=layer.lots?massing(layer.lots,mat.towers,{x,z}):null

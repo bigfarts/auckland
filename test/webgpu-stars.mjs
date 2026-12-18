@@ -1,3 +1,4 @@
+import {passes} from '../src/wgsl/passes.js'
 // Verify the catalogue and pixel profile without a display or GPU.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -42,7 +43,11 @@ try{
   const {material}=sky
   assert.equal(material.blending,T.AdditiveBlending)
   assert(!material.depthWrite)
-  assert(!/gl_Point(?:Size|Coord)/.test(material.vertexShader+material.fragmentShader))
+  const {vertex,fragment}=passes[material.wgslProgram](material.defines)
+  assert.match(vertex,/@vertex/)
+  assert.match(vertex,/starCorner/)
+  assert.match(fragment,/@fragment/)
+  assert.match(fragment,/starOffset/)
   const {starPixel,angularPixels}=material.uniforms
   let samples=0
   for(const [w,h,fov] of [[320,720,70],[1366,768,63],[512,512,90],[4096,2048,20]]){

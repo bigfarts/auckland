@@ -1,114 +1,124 @@
-// The checked fixture runs without shader tools. After changing these
-// shader inputs or the production translator, regenerate it from the
-// project root using node test/webgpu-probe.mjs --update.
-import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
-import {execFileSync} from 'node:child_process'
-import {tmpdir} from 'node:os'
-import {join,resolve} from 'node:path'
+// Exercise the same WGSL functions as the sea and film passes with small,
+// deterministic input textures. No downloaded shader library or build step.
 import {fileURLToPath} from 'node:url'
-import {gzipSync} from 'node:zlib'
-import {readLibrary,sourceKey} from '../src/webgpu/programs.js'
-import {contactLight} from '../src/contact-light.js'
-import {depthGLSL} from '../src/resolve.js'
-import {n} from '../src/auckland/wave-spectrum.js'
-import {waveSurface,seaNormals} from '../src/auckland/water-motion.js'
+import {waveField,waveHeight,waveSlopes} from '../src/wgsl/waves.wgsl.js'
+import {contactLight,depthNormal} from '../src/wgsl/contact-light.wgsl.js'
+import {viewDepth} from '../src/wgsl/film.wgsl.js'
 
-const vertex=`#version 300 es
-out vec2 uv0;
-void main(){
-  uv0=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);
-  gl_Position=vec4(2.*uv0-1.,0.,1.);
-}`
-
-const water=`#version 300 es
-precision highp float;
-${waveSurface}
-${seaNormals}
-float weather(vec2 p){return .5;}
-layout(location=0) out vec4 pixel;
-void main(){
-  vec2 p=(gl_FragCoord.xy-${n/2}.)*.185;
-  float h=displacement(p,0.);
-  vec2 slope=ripples(wavetrain(p),.0,1.).xy;
-  pixel=vec4(.5+slope,.5+3.*h,1.);
-}`
-const contact=samples=>`#version 300 es
-precision highp float;
-#define SAMPLES ${samples}
-#define texture2D texture
-in vec2 uv0;
-uniform highp sampler2D depth;
-uniform sampler2D frame;
-uniform highp sampler2DShadow canopy;
-uniform bool travelFrame,linearOutput;
-uniform vec3 solarFlux,light;
-const mat4 viewToSun=mat4(vec4(0.),vec4(0.),vec4(0.),vec4(.5,.5,.5,1.));
-const vec2 pixel=vec2(1./512.,1./128.);
-const vec2 span=vec2(.768,.192);
-const vec4 region=vec4(0.,0.,1.,1.);
-const vec2 clip=vec2(.072,19700.);
-layout(location=0) out vec4 colour;
-${depthGLSL}
-vec3 positionAt(vec2 uv){
-  return vec3((uv-.5)*span,1.)*viewDistanceAt(texture(depth,uv).r,clip);
+const vertex=/* wgsl */`
+@vertex
+fn main(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
+  let x = select(-1.0, 3.0, index == 1u);
+  let y = select(1.0, -3.0, index == 2u);
+  return vec4f(x, y, 0.5, 1.0);
 }
+`
+
+function water(){
+  const fragment=/* wgsl */`
+struct Sea {
+  isChoppy: u32,
+  weatherMode: f32,
+  windVector: vec2f,
+  time: f32,
+}
+@group(0) @binding(1) var<uniform> scene: Sea;
+@group(1) @binding(32) var spectrum: texture_2d_array<f32>;
+@group(1) @binding(33) var spectrumSampler: sampler;
+
+${waveField}
+${waveHeight}
+${waveSlopes}
+
+// Encode the two slope components and height around neutral grey.
+@fragment
+fn main(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
+  let centre = vec2f(textureDimensions(spectrum, 0)) * 0.5;
+  let p = (pixel.xy - centre) * 0.185;
+  let h = displacement(p, 0.0);
+  let slope = ripples(wavetrain(p), 0.0, 1.0).xy;
+  return vec4f(vec2f(0.5) + slope, 0.5 + 3.0 * h, 1.0);
+}
+`
+  const block={binding:1,byteLength:24,fields:[
+    {name:'isChoppy',offset:0,type:'u32'},
+    {name:'weatherMode',offset:4},
+    {name:'windVector',offset:8},
+    {name:'time',offset:16}
+  ]}
+  return {vertex,fragment,block,textures:[{name:'spectrum',binding:32,sampler:33}]}
+}
+
+function contact(samples){
+  const fragment=/* wgsl */`
+const sampleCount: i32 = ${samples};
+
+struct Camera {
+  travelFrame: u32,
+  linearOutput: u32,
+  pixel: vec2f,
+  span: vec2f,
+  clip: vec2f,
+  region: vec4f,
+  light: vec3f,
+  solarFlux: vec3f,
+  viewToSun: mat4x4f,
+}
+@group(0) @binding(1) var<uniform> u: Camera;
+@group(1) @binding(32) var frame: texture_2d<f32>;
+@group(1) @binding(33) var frameSampler: sampler;
+@group(1) @binding(34) var depth: texture_2d<f32>;
+@group(1) @binding(35) var depthSampler: sampler;
+@group(1) @binding(40) var canopy: texture_depth_2d;
+@group(1) @binding(41) var canopySampler: sampler_comparison;
+
+${viewDepth}
+
+// The test writes perspective depths quantised to 24 bits into R32Float.
+// Read at level zero so discontinuities stay sharp inside the ray loop.
+fn positionAt(uv: vec2f) -> vec3f {
+  let z = viewDistanceAt(textureSampleLevel(depth, depthSampler, uv, 0.0).r, u.clip);
+  let screen = uv * u.region.zw + u.region.xy - vec2f(0.5);
+  return vec3f(screen * u.span, 1.0) * z;
+}
+
+${depthNormal}
 ${contactLight}
-void main(){
-  float angle=6.283185*fract(gl_FragCoord.y*.61803399);
-  vec3 shade=contactGain(positionAt(uv0),angle);
-  colour=vec4(shade,1.);
-}`
 
-const plainVertex=`#version 300 es
-void main(){
-  vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
-  gl_Position=vec4(p,0.,1.);
-}`
-const fragments={water,contact6:contact(6),contact12:contact(12),contact16:contact(16)}
-
-
-const fixture=new URL('./webgpu-probes.txt',import.meta.url)
-const names=Object.keys(fragments)
-const id=i=>String(i).padStart(3,'0')
-const triangle=name=>name==='water'?plainVertex:vertex
-const key=name=>sourceKey(triangle(name))+'-'+sourceKey(fragments[name])
-
-function regenerate(){
-  const dir=mkdtempSync(join(tmpdir(),'auckland-probe-'))
-  try{
-    const out=join(dir,'programs')
-    writeFileSync(join(dir,'manifest.json'),JSON.stringify(names.map((_,i)=>[id(i)])))
-    for(const [i,name] of names.entries()){
-      writeFileSync(join(dir,id(i)+'.vert'),triangle(name))
-      writeFileSync(join(dir,id(i)+'.frag'),fragments[name])
-    }
-    const args=['-B','scripts/auckland/wgsl/build.py','--captures',dir,'--out',out]
-    if(process.env.AKL_WGSL_CHECKER)args.push('--validator',process.env.AKL_WGSL_CHECKER)
-    execFileSync('python3',args,{stdio:'inherit'})
-    const rows=JSON.parse(readFileSync(join(out,'manifest.json')))
-    const data={}
-    for(const [i,name] of names.entries()){
-      const row=rows.find(r=>r.key===key(name))
-      if(!row)throw Error('Missing generated probe '+name)
-      const source=kind=>readFileSync(join(out,row.id+'.'+kind+'.wgsl'),'utf8')
-      data[name]={key:row.key,vertex:source('vert'),fragment:source('frag'),
-        block:row.frag.block,textures:row.frag.textures}
-    }
-    const bytes=gzipSync(JSON.stringify(data),{level:9})
-    writeFileSync(fixture,bytes.toString('base64').match(/.{1,96}/g).join('\n')+'\n')
-  }finally{rmSync(dir,{recursive:true,force:true})}
+@fragment
+fn main(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
+  let uv = pixel.xy * u.pixel;
+  let angle = 6.283185 * fract(pixel.y * 0.61803399);
+  return vec4f(contactGain(uv, positionAt(uv), angle), 1.0);
 }
-if(process.argv[1]===fileURLToPath(import.meta.url)&&process.argv.includes('--update'))regenerate()
+`
+  // The calibrated wall subtends 1.536 m at 2 m. Every sun projection
+  // lands at the centre of one fully lit comparison texel.
+  const block={binding:1,byteLength:144,fields:[
+    {name:'travelFrame',offset:0,type:'u32'},
+    {name:'linearOutput',offset:4,type:'u32'},
+    {name:'pixel',offset:8,value:[1/512,1/128]},
+    {name:'span',offset:16,value:[.768,.192]},
+    {name:'clip',offset:24,value:[.072,19700]},
+    {name:'region',offset:32,value:[0,0,1,1]},
+    {name:'light',offset:48},
+    {name:'solarFlux',offset:64},
+    {name:'viewToSun',offset:80,value:[0,0,0,0, 0,0,0,0, 0,0,0,0, .5,.5,.5,1]}
+  ]}
+  const textures=[
+    {name:'frame',binding:32,sampler:33},
+    {name:'depth',binding:34,sampler:35},
+    {name:'canopy',binding:40,sampler:41,comparison:true}
+  ]
+  return {vertex,fragment,block,textures}
+}
 
-export function shaders(prefix){
-  const data=readLibrary(Buffer.from(readFileSync(fixture,'utf8'),'base64'))
-  const picked={}
-  for(const name of names.filter(n=>n.startsWith(prefix))){
-    if(data[name]?.key!==key(name))
-      throw Error('Refresh '+name+' with node test/webgpu-probe.mjs --update')
-    picked[name]=data[name]
-  }
-  return picked
+export function shaders(prefix=''){
+  const cases={water,contact6:()=>contact(6),contact12:()=>contact(12),contact16:()=>contact(16)}
+  const result={}
+  for(const [name,make] of Object.entries(cases))if(name.startsWith(prefix))result[name]=make()
+  if(!Object.keys(result).length)throw Error('Unknown WebGPU probe '+prefix)
+  return result
 }
 
 // Intercept all probe requests, including the secure origin needed by
@@ -126,7 +136,7 @@ export async function probe(prefix,run,args={}){
       if(pathname==='/test/')return route.fulfill({contentType:'text/html',
         body:'<!doctype html><link rel="icon" href="data:,">'})
       if(!['/test/webgpu-target.mjs','/src/webgpu/read-pixels.js'].includes(pathname))return route.abort()
-      return route.fulfill({contentType:'application/javascript',path:resolve('.'+pathname)})
+      return route.fulfill({contentType:'application/javascript',path:fileURLToPath(new URL('..'+pathname,import.meta.url))})
     })
     await page.goto(host+'/test/')
     return await page.evaluate(run,{...args,code})

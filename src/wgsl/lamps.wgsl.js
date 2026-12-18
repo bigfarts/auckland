@@ -1,0 +1,7 @@
+export {lampDistant} from './lamps-distant.wgsl.js'
+export {lampRoom} from './lamps-room.wgsl.js'
+export {lampVehicle, lampRail} from './lamps-moving.wgsl.js'
+export {lampScatter} from './lamps-scatter.wgsl.js'
+export {lampReflection, lampBulb} from './lamps-lens.wgsl.js'
+export {lampPool} from './lamps-pool.wgsl.js'
+export {lampWash} from './lamps-wash.wgsl.js'

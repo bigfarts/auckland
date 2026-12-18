@@ -1,3 +1,4 @@
+import {finishSources} from './wgsl-finish.mjs'
 import {strict as assert} from 'node:assert'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
@@ -28,12 +29,13 @@ for(const texture of [null,{}]){
   const material={}
   assert.equal(freightFinish(material,texture),material)
   programs.add(material.customProgramCacheKey())
-  const shader={uniforms:{},vertexShader:'#include <begin_vertex>',
-    fragmentShader:'#include <color_fragment>\n#include <normal_fragment_maps>'}
+  const shader={uniforms:{}}
   material.onBeforeCompile(shader)
-  assert.ok(shader.vertexShader.includes('panel=uv'))
-  assert.ok(shader.fragmentShader.includes('diffuseColor.rgb=paint'))
-  assert.ok(shader.fragmentShader.includes('ridge*inversesqrt'))
+  for(const {vertex,fragment} of finishSources(material.customProgramCacheKey())){
+    assert.match(vertex,/panel = vertexIn.uv/)
+    assert.match(fragment,/diffuseColor = vec4f\(paint,/)
+    assert.match(fragment,/ridge \* inverseSqrt/)
+  }
   assert.equal(shader.uniforms.freightCodes?.value,texture??undefined)
 }
 assert.equal(programs.size,2)

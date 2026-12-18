@@ -1,14 +1,12 @@
 // Store cover in the blue channel of otherwise grassy land. Values of
 // green below the turf label (32) encode coverage on a damp or dry
 // margin. Carriageways, accessways, beaches and paint are drawn later.
-import {pastureMask,pastureColour} from './vegetation-maunga.js'
-import {gardenFinish} from './vegetation-courts.js'
+import {pastureMask} from './vegetation-maunga.js'
 import {bridgePoint} from './crossing.js'
 import {ponds} from './vegetation-ponds.js'
 import {pathBounds,nearSegment} from './world.js'
 import {woodlandCover,volcanic} from './vegetation-woodland.js'
 import {wetlandSubtype} from './vegetation-wetland-types.js'
-import {deepLitter} from './vegetation-duff-scan.js'
 
 const fill={forest:'#002044',wetland:'#002092',reedbed:'#00209d',
   saltmarsh:'#0020ab',mangrove:'#0020de',tidalflat:'#0020f8'}
@@ -176,100 +174,3 @@ export function naturalCover(g,b,pad){
   }
   g.restore()
 }
-
-// Use the same measured layers as the ground shader, with different
-// aggregate, reflectance and moisture beneath canopy and along the tide.
-export const forestFloor=`
-  ${gardenFinish}
-  ${pastureColour}
-  // Reworked gravel, with darker stone over the volcanic cone. Outside
-  // the gravel designation defer to the standard path and sand layers.
-  if(ids.r<.079&&label<.651){
-    vec2 cone=(xz-vec2(9794.,-7555.))/vec2(2424.,2297.);
-    float lava=1.-smoothstep(.934,1.,dot(cone,cone));
-    bool margin=label>.153&&label<.383&&(label>.299||ids.b>.186);
-    if(margin||lava>.464&&ids.b<.386){
-      vec2 scale=xz*.643;
-      vec3 gravel=stoneLayer(scale,5.);
-      vec3 dark=stoneLayer(xz*.718,7.);
-      float wear=flecks(xz*.816)+.29*flecks(xz*7.14);
-      float aggregate=smoothstep(.385,.841,wear);
-      vec3 grit=mix(gravel*vec3(.343,.293,.276),dark*vec3(.191,.17,.156),aggregate*.496);
-      float gritSize=stoneLayer(xz*.469,5.).g;
-      grit*=.518+.83*smoothstep(.113,.274,gritSize);
-      float edge=clamp((.336-label)*6.771,0.,1.);
-      float chips=flecks(xz*5.21)+.39*flecks(xz*22.39);
-      float coverage=smoothstep(.189,.327,label+.133*edge*(chips-.526))*(1.-smoothstep(.345,.422,label));
-      vec3 rock=mix(gravel*.066,dark*vec3(.087,.091,.114),aggregate*.47);
-      vec3 base=mix(grass*.644,rock,lava);
-      landRoughness=.956;
-      landSlope=relief(scale,4.)*(.973+.467*edge);
-      return mix(base,grit,coverage)*(.621+.262*wear+.219*chips);
-    }
-  }
-  if(label<.143&&(ids.b>.044||label<.121)&&ids.r<.081){
-    float margin=clamp((.12549-label)*12.14286,0.,1.)*(1.-smoothstep(.002,.028,ids.r));
-    bool dry=abs(xz.x+118.)<24.&&abs(xz.y+3281.)<24.;
-    float coverId=clamp((ids.b-margin*(dry?.015686:.811765))/max(.109,1.-margin),0.,1.);
-    float forestEdge=smoothstep(.044,.229,coverId)*(1.-smoothstep(.01,.081,ids.r));
-    float wetland=smoothstep(.378,.542,coverId);
-    float basalt=smoothstep(.278,.337,coverId)*(1.-wetland);
-    float tidal=smoothstep(.662,.862,coverId);
-    vec2 soilUV=xz*.5;
-    vec4 soilSample=texture(normalLayers,vec3(soilUV,6.));
-    vec3 earth=sRGBTransferEOTF(soilSample).rgb;
-    vec3 gravel=stoneLayer(vec2(xz.y,-xz.x)*.791,5.);
-    vec2 mulchUV=mat2(.891,.454,-.454,.891)*xz;
-    float leafBreaks=flecks(mulchUV*1.681)+.23*flecks(xz*9.35);
-    float humus=.61*flecks(mulchUV*.377)+.43*leafBreaks+.333*flecks(xz*6.829);
-    float low=1.-smoothstep(.293,1.18,humus);
-    // Low moss mats break around patches of dark earth. Keep their own
-    // scale and direction, independent from the grass on an open verge.
-    vec2 padUV=vec2(.437*xz.x-.216*xz.y,.216*xz.x+.437*xz.y);
-    vec4 mossSample=texture(normalLayers,vec3(padUV,10.));
-    vec3 matting=sRGBTransferEOTF(mossSample).rgb;
-    float veil=smoothstep(.597,1.016,humus+.688*matting.g+.269*earth.g);
-    vec3 moss=mix(matting*vec3(.471,.924,1.039),grass*vec3(.627,.744,.559),.291);
-    vec3 litter=earth*vec3(.628,.69,.741);
-    vec3 organic=mix(litter,moss,.266+.517*veil);
-    organic*=.671+.308*flecks(xz*.251+humus*.165)+.212*leafBreaks+.154*matting.g;
-    vec4 earthNormal=texture(normalLayers,vec3(soilUV,3.));
-    vec3 net=2.*earthNormal.rgb-1.;
-    vec2 earthSlope=mix(net.xy/max(.42,net.z),relief(padUV,1.)*.781,veil*(1.-basalt)*(1.-wetland));
-    ${deepLitter}
-    vec3 scoria=mix(gravel*.122,earth*vec3(.262,.351,.529),low);
-    organic=mix(organic,scoria,basalt);
-    organic*=.91+.173*exposed;
-    vec3 silt=mix(earth*vec3(.339,.413,.655),gravel*vec3(.087,.107,.144),.216+.403*low);
-    float channel=flecks(xz*.209+humus*.141)+.493*flecks(xz*.631)+.136*humus;
-    float sheen=wetland*smoothstep(.737,1.03,channel);
-    float pool=tidal*smoothstep(1.038,1.136,channel+.123*low);
-    vec3 shore=mix(moss,silt,.331+.589*tidal);
-    shore*=mix(vec3(1.117,1.093,1.056),vec3(.427,.473,.534),sheen);
-    shore=mix(shore,vec3(.016,.026,.034),pool*.691);
-    grass=mix(grass,mix(organic,shore,wetland),forestEdge);
-    landSlope=mix(landSlope,earthSlope*(.911-.496*sheen-.387*pool),forestEdge);
-    landRoughness=mix(landRoughness,.967-.504*sheen-.297*pool,forestEdge);
-    if(margin>.02){
-      float veins=flecks(xz*2.172)+.263*flecks(xz*15.37);
-      float pattern=clamp(.36*veins+.491*humus+.273*flecks(xz*.266),0.,1.);
-      float wetEdge=smoothstep(.13,.984,margin+.568*(pattern-.651));
-      vec3 rimSoil=mix(earth*vec3(.646,.709,.818),gravel*vec3(.149,.177,.164),.321+.361*low);
-      vec3 rush=mix(rimSoil,grass*vec3(.842,.841,.763),.229+.574*pattern);
-      if(dry){
-        vec3 sunburnt=mix(grass*vec3(2.53,1.379,.836),earth*vec3(1.416,1.313,.912),.371+.269*low);
-        rush=max(grass,sunburnt*(.863+.587*pattern));
-        wetEdge=smoothstep(.173,.94,margin+.849*(pattern-.618));
-      }else{
-        // A low, damp margin below the clipped grass remains visible
-        // where the measured slope meets a pond inside its survey ring.
-        float soaked=smoothstep(.213,.94,margin+.327*(pattern-.594));
-        vec3 siltBed=mix(earth*vec3(.536,.758,.831),gravel*vec3(.144,.176,.152),.46+.287*low);
-        rush=mix(rush,siltBed,.493*soaked);
-        rush*=mix(vec3(.906,.964,.943),vec3(.471,.579,.518),soaked);
-      }
-      grass=mix(grass,rush,wetEdge);
-      landRoughness=mix(landRoughness,dry?.941:.691,wetEdge);
-    }
-  }
-`

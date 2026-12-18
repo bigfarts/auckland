@@ -1,17 +1,12 @@
-import {exposureRange} from './exposure.js'
 import * as T from '../vendor/three/three.module.js'
 import {FullScreenQuad} from '../vendor/three/Pass.js'
 import {negative} from './negative.js'
 import {dualJPEG} from './gain-map.js'
-import {depthGLSL,filmCurve} from './resolve.js'
 
-const vertexShader=`
-varying vec2 uv0;
-void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}`
-
-function pass(uniforms,fragmentShader){
+function pass(wgslProgram,uniforms){
   return new FullScreenQuad(new T.ShaderMaterial({
-    uniforms,vertexShader,fragmentShader,depthTest:false,depthWrite:false
+    wgslProgram,
+    uniforms,depthTest:false,depthWrite:false
   }))
 }
 function free(quad){quad.material.dispose();quad.dispose()}
@@ -20,17 +15,7 @@ function free(quad){quad.material.dispose();quad.dispose()}
 // the centre of an otherwise open view should not take over the focus.
 async function focusDistance(renderer,gpu,frame,camera){
   const screen=new T.WebGLRenderTarget(11,11,{depthBuffer:false})
-  const probe=pass({depth:{value:frame.depthTexture},clip:{value:new T.Vector2(camera.near,camera.far)}},`
-    varying vec2 uv0;
-    uniform highp sampler2D depth;
-    ${depthGLSL}
-    uniform vec2 clip;
-    void main(){
-      vec2 p=.5+(uv0-.5)*vec2(.126,.169);
-      float z=texture2D(depth,p).r;
-      float d=viewDistanceAt(z,clip);
-      gl_FragColor=vec4((log2(d)+2.)/7.,0.,0.,1.);
-    }`)
+  const probe=pass('photograph/focus',{depth:{value:frame.depthTexture},clip:{value:new T.Vector2(camera.near,camera.far)}})
   const values=new Uint8Array(121*4)
   try{
     renderer.setRenderTarget(screen)
@@ -49,56 +34,6 @@ async function focusDistance(renderer,gpu,frame,camera){
     free(probe)
   }
 }
-
-// Apply the response curve once after accumulating linear light across
-// both the aperture and each pixel. The scene-linear EXR skips this step.
-const develop=`
-varying vec2 uv0;
-uniform sampler2D picture,highlights,exposureValue;
-uniform vec4 region;
-uniform vec2 fullSize;
-uniform float highlightAmount;
-uniform bool recordGain;
-${filmCurve}
-vec3 display(vec3 radiance){
-  return pow(max(curve(radiance),vec3(0.)),vec3(.45454545));
-}
-vec3 toLinear(vec3 v){
-  vec3 nonlinear=pow((v+.055)/1.055,vec3(2.4));
-  return mix(nonlinear,v/12.92,lessThanEqual(v,vec3(.04045)));
-}
-void main(){
-  vec2 full=region.xy+uv0*region.zw;
-  vec2 corner=full-.5;
-  vec2 pixel=1./vec2(textureSize(picture,0));
-  vec3 gain=texture2D(exposureValue,vec2(.5)).r*${exposureRange}.0*
-    (1.-.215*dot(corner,corner))*vec3(1.036,.995,.991);
-  float lod=clamp(log2(fullSize.y/1080.),-.5,2.);
-  vec3 spill=highlightAmount*(.51*textureLod(highlights,uv0,1.1+lod).rgb+
-                .31*textureLod(highlights,uv0,2.8+lod).rgb+
-                .18*textureLod(highlights,uv0,4.9+lod).rgb);
-  vec3 raw=texture2D(picture,uv0).rgb;
-  vec3 light=(raw+spill)*gain;
-  vec3 c=display(light);
-  if(recordGain){
-    // Encode the extra light of the HDR display curve, channel by
-    // channel. Leave grain and sharpening on the shared base image.
-    vec3 base=toLinear(min(c,vec3(1.)));
-    vec3 high=toLinear(pow(max(curve(light)+shoulder(light),vec3(0.)),vec3(.45454545)));
-    vec3 stops=log2((high+.015625)/(base+.015625));
-    gl_FragColor=vec4(clamp(stops*.5,0.,1.),1.);
-    return;
-  }
-  vec3 surround=vec3(0.);
-  for(int j=0;j<4;j++){
-    vec2 d=j<2?vec2(j==0?-1.:1.,0.):vec2(0.,j==2?-1.:1.);
-    surround+=display((texture2D(picture,uv0+pixel*d).rgb+spill)*gain);
-  }
-  vec3 diff=c-surround*.25;
-  c+=diff*.554/(1.+6.2*abs(diff));
-  float n=fract(52.982*fract(dot(floor(full*fullSize),vec2(.06711,.005837))));
-  gl_FragColor=vec4(c+(n-.5)*.0054,1.);
-}`
 
 const canvasBlob=(canvas,quality)=>new Promise((resolve,reject)=>{
   canvas.toBlob(blob=>blob?resolve(blob):reject(Error('JPEG encoder unavailable')),'image/jpeg',quality)
@@ -164,7 +99,7 @@ export async function photograph(view,options={}){
     exposureValue:uniforms.exposureValue,fullSize:{value:new T.Vector2(width,height)},
     highlightAmount:{value:quality?.0167:0},recordGain:{value:false}
   }
-  const final=pass(lensUniforms,develop)
+  const final=pass('photograph/develop',lensUniforms)
   // A 14.9 mm sensor height and f/9 match the reference lens at the
   // starting field of view. Shift the sensor to keep the focus plane fixed.
   const length=height/(2*Math.tan(camera.fov*Math.PI/360))

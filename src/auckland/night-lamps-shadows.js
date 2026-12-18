@@ -7,53 +7,6 @@ import {kind} from './night-lamps-data.js'
 // cover this whole downlight without the six faces of a cubemap.
 const across=2.36,along=3.82,near=.071,far=1.639
 const {smoothstep:ramp}=T.MathUtils
-export const contactVertex=`
-#if LAMP_SHADOWS > 0
-uniform vec4 lampBoxes[LAMP_SHADOWS];
-flat varying vec3 projector;
-void contactLens(vec3 head,float distanceToHead){
-  projector=vec3(0.);
-  if(distanceToHead>97.)return;
-  for(int i=0;i<LAMP_SHADOWS;i++){
-    vec3 q=lampBoxes[i].xyz-head;
-    if(dot(q,q)<.000025){
-      float columns=float(LAMP_SHADOWS)*.5;
-      projector=vec3(mod(float(i),columns),step(columns,float(i)),lampBoxes[i].w);
-      break;
-    }
-  }
-}
-#endif
-`
-export const contactFragment=`
-#if LAMP_SHADOWS > 0
-uniform highp sampler2DShadow lampOcclusion;
-flat varying vec3 projector;
-float contactOcclusion(vec3 d,vec3 n,float nl,float h,vec2 axis,float traced){
-  if(projector.z<=.001)return traced;
-  // Bias the receiver in the plane of the local geometry. This keeps
-  // the footprint attached to narrow posts without self-shadow on hills.
-  vec2 texel=1./vec2(textureSize(lampOcclusion,0));
-  float slope=length(n.xz);
-  float footprint=-d.y*${along}*float(LAMP_SHADOWS)*texel.x;
-  d+=n*(.019+.015*(1.-nl)+1.813*slope*footprint);
-  float z=-d.y/h;
-  if(z<=${near}||z>=${far})return traced;
-  vec2 q=.5+.5*vec2(dot(d.xz,vec2(-axis.y,axis.x))/${along},dot(d.xz,axis)/${across})/(-d.y);
-  float edge=max(abs(q.x-.5),abs(q.y-.5));
-  if(edge>=.487)return traced;
-  vec2 uv=(projector.xy+q)/vec2(.5*float(LAMP_SHADOWS),2.);
-  float depth=${far/(far-near)}*(1.-${near}/(z-.0017));
-  vec2 a=texel*vec2(.878,.315),b=texel*vec2(-.315,.878);
-  float visibility=.25*(texture(lampOcclusion,vec3(uv+a,depth))+texture(lampOcclusion,vec3(uv-a,depth))
-      +texture(lampOcclusion,vec3(uv+b,depth))+texture(lampOcclusion,vec3(uv-b,depth)));
-  float ambient=.142+.858*visibility;
-  // A weak live term retains contacts with moving traffic omitted by
-  // the static map. Do not let the screen-edge trace cut into the map.
-  return mix(traced,ambient*(.849+.151*traced),projector.z*(1.-smoothstep(.414,.487,edge)));
-}
-#endif
-`
 
 // Tiny movable leaf tips and ground dressing sit on top of the same
 // branch and crown silhouettes. They are not static shadow casters.

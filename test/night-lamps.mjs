@@ -22,7 +22,8 @@ import {groundAt} from '../src/auckland/streetscape-height.js'
 import {lightpathLenses,underpassLights} from '../src/auckland/night-lamps-lightpath.js'
 import {home,toVilla,toRegion} from '../src/auckland/archive.js'
 import {graftonLamps,graftonUV,graftonLength} from '../src/auckland/architecture-grafton-plan.js'
-import {washSites,washFragment} from '../src/auckland/night-lamps-wash.js'
+import {lampWash} from '../src/wgsl/lamps.wgsl.js'
+import {washSites} from '../src/auckland/night-lamps-wash.js'
 import {ocLevels,bracketLights,ocPits} from '../src/auckland/night-lamps-oconnell.js'
 import {oc,ocPoint,adminUplights,generalUplights} from '../src/auckland/architecture-public-oconnell-plan.js'
 import {oConnell} from '../src/auckland/architecture-public-oconnell.js'
@@ -508,8 +509,8 @@ for(const depth of [.977,1.666])for(const level of [0,1]){
   }
 }
 const wash=washSites()
-// In particular, subtracting the signed origin must never emit a GLSL
-// decrement operator in front of a numeric literal.
+// Check the actual projection code after inserting the surveyed origins.
+const {fragment:washFragment}=lampWash()
 assert.doesNotMatch(washFragment,/--\d|\+\+\d|NaN|undefined/)
 assert.ok(wash.length>=9*15&&wash.length%9===0&&wash.every(Number.isFinite))
 // Match the boundary between the two Capitol survey polygons, the

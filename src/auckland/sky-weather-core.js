@@ -2,15 +2,11 @@ import {projectLayers,cloudField,iceTurn} from './sky-weather-strata.js'
 import * as T from '../../vendor/three/three.module.js'
 import {asset} from '../materials.js'
 import {FullScreenQuad} from '../../vendor/three/Pass.js'
-import {airRows,atmosphere,multiple,transmittance} from './sky-weather-air.js'
-import {cloudShade,cloudySky} from './sky-weather-vapour.js'
+import {airRows} from './sky-weather-air.js'
 import {weatherNoise} from './sky-weather-noise.js'
-import {celestial} from './sky-weather-celestial.js'
 import {starLight} from './sky-weather-stars.js'
 import {nearbyLight,urbanEmission} from './sky-weather-urban.js'
 
-const vertexShader=`varying vec2 coord;
-void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`
 const seaLevel=-55.54
 function surface(w,h,type,label,mips=false,repeat=false){
   const rt=new T.WebGLRenderTarget(w,h,{
@@ -21,30 +17,23 @@ function surface(w,h,type,label,mips=false,repeat=false){
   rt.texture.name=label
   return rt
 }
-function pass(source,uniforms,defines={}){
+function pass(wgslProgram,uniforms,defines={}){
   return new FullScreenQuad(new T.ShaderMaterial({
-    uniforms,defines,depthWrite:false,depthTest:false,vertexShader,
-    fragmentShader:'varying vec2 coord;\n'+source
+    wgslProgram,
+    uniforms,defines,depthWrite:false,depthTest:false
   }))
 }
 
 export function createSky(view,quality){
   const {renderer,camera,scene,weather:w}=view
-  const material=scene.children.find(n=>n.renderOrder===100)?.material
-  if(!material)throw new Error('Sky hemisphere missing')
-  const classic=material.fragmentShader,original=material.uniforms
+  const sphere=scene.children.find(n=>n.renderOrder===100)
+  const preview=sphere?.material
+  if(!preview)throw new Error('Sky hemisphere missing')
   const observer=new T.Vector3(),cityGlow={value:0},pathLight={value:null}
   const pupil=new T.Vector4(),directionGrid=new T.Matrix3(),windowMatrix=new T.Matrix3().multiplyScalar(0)
   const inputs={...w,observer:{value:observer},pathLight,cityGlow,directionGrid:{value:directionGrid},
     mirrorGain:{value:new T.Vector3(1,1,1)},
     skyWindow:{value:windowMatrix},skyFocus:{value:null},windowShift:{value:pupil},detailedView:{value:false}}
-  material.fragmentShader=celestial+classic.replace('void main(){',`uniform vec3 mirrorGain;
-  void main(){
-    if(weatherMode>.5){
-      gl_FragColor=vec4(atmosphereLight(normalize(dir))*mirrorGain,1.);
-      return;
-    }`)
-  material.needsUpdate=true
   const type=view.info.hdr?T.HalfFloatType:T.UnsignedByteType
   const n=[1024,1440,1856][quality],size=[256,384,512][quality]
   const disk=24576
@@ -97,7 +86,12 @@ export function createSky(view,quality){
     })
   })
   if(w.weatherMode.value>.5)requestSurveys()
-  material.uniforms={...original,...inputs}
+  // Three caches the active uniforms per material. A preview may have
+  // already drawn this sphere with only the photograph inputs bound.
+  const material=sphere.material=new T.ShaderMaterial({
+    wgslProgram:preview.wgslProgram,side:preview.side,depthWrite:preview.depthWrite,
+    uniforms:{...preview.uniforms,...inputs}
+  })
   // Snapshot mutable weather parameters together. When the camera turns
   // between keyframes its new rays still hit the same, advected volume.
   const lastLayers=new T.Vector4(0,0,0,0),lowerCover={value:0}
@@ -119,15 +113,15 @@ export function createSky(view,quality){
     pathLight.value=lookup.texture
     inputs.skyMultiple={value:scatter.texture}
     inputs.skyBlue={value:air.texture}
-    solarPass=pass(transmittance,inputs)
-    multiPass=pass(multiple,inputs)
+    solarPass=pass('sky/transmittance',inputs)
+    multiPass=pass('sky/multiple',inputs)
     const panorama={...inputs,...sampled}
-    airPass=pass(atmosphere,panorama)
+    airPass=pass('sky/atmosphere',panorama)
     // The atmospheric solution sees total attenuation. The lower volume
     // has its own areal coverage when the forecast resolves three strata.
     const vapour={...panorama,cloudCover:lowerCover}
-    skyPass=pass(cloudySky,vapour,{TRACE_STEPS:[58,102,147][quality],ENV_STEPS:[39,44,56][quality]})
-    shadePass=pass(cloudShade,vapour,{SHADOW_STEPS:[8,12,16][quality]})
+    skyPass=pass('sky/clouds',vapour,{TRACE_STEPS:[58,102,147][quality],ENV_STEPS:[39,44,56][quality]})
+    shadePass=pass('sky/shade',vapour,{SHADOW_STEPS:[8,12,16][quality]})
     draw(lookup,solarPass)
     draw(scatter,multiPass)
     ready=true
@@ -376,9 +370,8 @@ export function createSky(view,quality){
     closed=true
     releaseExposure?.()
     stars.dispose()
-    material.fragmentShader=classic
-    material.uniforms=original
-    material.needsUpdate=true
+    sphere.material=preview
+    material.dispose()
     w.sunOcclusion.value=0
     inputs.sunrise.value?.dispose()
     inputs.cirrus.value?.dispose()

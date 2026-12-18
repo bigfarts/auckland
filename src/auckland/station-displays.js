@@ -75,12 +75,6 @@ function batch(view,s,platform,boards){
   material.customProgramCacheKey=()=> 'Arrival time display'
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,view.weather)
-    shader.fragmentShader='uniform vec3 sceneGrade;\n'+shader.fragmentShader
-      .replace('#include <opaque_fragment>',`
-        outgoingLight*=vec3(1.431,1.476,1.609)/max(sceneGrade,vec3(.012));
-        #include <opaque_fragment>
-        gl_FragColor.a=.625;
-      `)
   }
   const v=[],uv=[],indices=[]
   const [x,z]=toVilla(s.x,s.z)

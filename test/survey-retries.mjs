@@ -1,12 +1,6 @@
 // Exercise public survey recovery and bounded retries without a server.
 import assert from 'node:assert/strict'
 import {gzipSync} from 'node:zlib'
-import {readFileSync} from 'node:fs'
-import {createHash} from 'node:crypto'
-import {revision} from '../src/webgpu/revision.js'
-
-const library=readFileSync(new URL('../public/assets/webgpu/programs.bin',import.meta.url))
-assert.equal(revision,createHash('sha256').update(library).digest('hex').slice(0,16))
 globalThis.location={hostname:'bigfarts.github.io',pathname:'/auckland/'}
 const {payload}=await import('../src/auckland/archive.js?stalled')
 const body='globalThis.loadAuckland("5_10","'+gzipSync('land and levels').toString('base64')+'");'
@@ -77,4 +71,4 @@ try{
   globalThis.setTimeout=nativeTimer
   globalThis.clearTimeout=nativeClear
 }
-console.log('Cold headers, stalled bodies, shared requests, recovery, corrupt packets and program revision passed')
+console.log('Cold headers, stalled bodies, shared requests, recovery and corrupt packets passed')

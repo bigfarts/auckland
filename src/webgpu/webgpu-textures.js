@@ -111,7 +111,7 @@ fn cs(@builtin(global_invocation_id) id:vec3u){
 }
 `
 
-function blits(device){
+export function blits(device){
   const programs=new Map()
   let sampler
   function program(kind,format){

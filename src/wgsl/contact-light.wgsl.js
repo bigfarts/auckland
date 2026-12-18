@@ -1,0 +1,106 @@
+// Estimate a face normal from nearby resolved depths. Contact shadows
+// respect screen edges while reflected surfaces orient towards the viewer.
+export const depthNormal=/* wgsl */`
+fn depthNormal(uv: vec2f, p: vec3f, contact: bool) -> vec3f {
+  let x = vec2f(u.pixel.x, 0.0);
+  let y = vec2f(0.0, u.pixel.y);
+  let a = positionAt(uv + x) - p;
+  let b = p - positionAt(uv - x);
+  let c = positionAt(uv + y) - p;
+  let d = p - positionAt(uv - y);
+  // Choose the smaller depth difference to avoid crossing a silhouette.
+  var nearer = abs(vec2f(a.z, c.z)) < abs(vec2f(b.z, d.z));
+  if (contact) {
+    // A clamped sample at the screen border belongs to this pixel.
+    nearer = (uv < u.pixel) | ((uv < vec2f(1.0) - u.pixel) & nearer);
+  }
+  let face = cross(select(d, c, nearer.y), select(b, a, nearer.x));
+  let minimum = select(1e-27, 1e-28, contact);
+  return face * inverseSqrt(max(minimum, dot(face, face)));
+}
+`
+
+// Screen-space corrections below the resolution of the district light grids.
+// Work in linear radiance before haze, exposure or film response. Reconstructed
+// points look towards +Z. Sun and world matrices expect the usual -Z.
+export const contactLight=/* wgsl */`
+fn directShare(p: vec3f, normal: vec3f) -> f32 {
+  let cosine = max(dot(normal, u.light), 0.0);
+  let irradiance = dot(u.solarFlux, vec3f(0.213, 0.715, 0.072));
+  let beam = cosine * clamp(irradiance, 0.0, 1.0);
+  if (beam <= 0.005 || dot(p, p) >= 576.0) { return 0.0; }
+
+  let receiver = p + normal * 0.0145;
+  let test = u.viewToSun * vec4f(receiver.xy, -receiver.z, 1.0);
+  let sun = textureSampleCompareLevel(canopy, canopySampler, test.xy, test.z - 0.000046);
+  return (beam / (beam + 0.37)) * sun * (1.0 - smoothstep(17.0, 24.0, length(p)));
+}
+
+// Trace just above the surface at the centres of resolved pixels. Reject
+// silhouettes past the blocker thickness and hits behind the receiver.
+fn probeContact(uv: vec2f, p: vec3f, normal: vec3f, axis: vec2f, edge: f32, t: f32) -> f32 {
+  let test = uv + round(axis * (t / (p.z + u.light.z * t))) * u.pixel;
+  let delta = positionAt(test) - p;
+  var hit = smoothstep(0.55, 1.18, dot(delta, normal) * edge);
+  let error = u.light.z * t - delta.z;
+  hit *= smoothstep(0.26, 1.34, error * edge);
+  hit *= 1.0 - smoothstep(0.015 + 0.297 * t, 0.041 + 0.712 * t, error);
+  return select(0.0, hit, all(abs(test - vec2f(0.5)) < vec2f(0.5)));
+}
+
+fn contactShadow(uv: vec2f, p: vec3f, normal: vec3f, phase: f32) -> f32 {
+  let pixelSpan = u.pixel * u.span * u.region.zw;
+  let axis = (u.light.xy - u.light.z * p.xy / p.z) / pixelSpan;
+  let range = min(0.141, min(0.117, 113.0 * inverseSqrt(1.0 + dot(axis, axis))) * p.z);
+  let edge = 1.0 / (pixelSpan.y * p.z * 0.81 + 0.00034);
+  let a = probeContact(uv, p, normal, axis, edge, range * (0.052 + 0.176 * phase));
+  let b = probeContact(uv, p, normal, axis, edge, range * (0.321 + 0.424 * phase));
+  let c = probeContact(uv, p, normal, axis, edge, range * (0.188 + 0.168 * phase));
+  let d = probeContact(uv, p, normal, axis, edge, range * (0.513 + 0.478 * phase));
+  let level = max(max(a, b), max(c, 0.827 * d));
+  return level * (1.0 - smoothstep(6.0, 16.0, p.z));
+}
+
+fn contactGain(uv: vec2f, p: vec3f, angle: f32) -> vec3f {
+  let normal = depthNormal(uv, p, true);
+  var radius = vec2f(1.0) / (u.span * u.region.zw) * min(0.19, 0.86 / p.z);
+  // Fit the sampling disc inside the guard band of a high-resolution tile.
+  if (u.linearOutput != 0u && u.region.z < 1.0) {
+    radius *= min(1.0, 134.0 / max(0.01, radius.x / u.pixel.x));
+  }
+  if (u.linearOutput != 0u && u.region.w < 1.0) {
+    radius *= min(1.0, 134.0 / max(0.01, radius.y / u.pixel.y));
+  }
+  var v = vec2f(cos(angle), sin(angle));
+  let taps = select(sampleCount, max(4, sampleCount / 2), u.travelFrame != 0u);
+  var occlusion = 0.0;
+  var fill = vec3f(0.0);
+  for (var i = 0; i < taps; i++) {
+    let r = (f32(i) + 0.5) / f32(taps);
+    // Subpixel offsets would cause a level road to occlude itself at grazing angles.
+    let test = uv + round((v * radius / u.pixel) * (0.019 + 0.981 * r * r)) * u.pixel;
+    v = mat2x2f(-0.73737, 0.67549, -0.67549, -0.73737) * v;
+    if (any(abs(test - vec2f(0.5)) >= vec2f(0.5))) { continue; }
+    let delta = positionAt(test) - p;
+    let len = length(delta);
+    let weight = max(dot(normal, delta) / (len + 0.0001) - 0.083, 0.0)
+               * (1.0 - smoothstep(0.04, 1.03, len));
+    occlusion += weight;
+    if (sampleCount > 6 && weight > 0.002) {
+      // Only the blocking surface can return light from this direction.
+      // Limit bright glints and lamps so one neighbour cannot relight the scene.
+      let radiance = textureSampleLevel(frame, frameSampler, test, 0.0).rgb;
+      let bounce = clamp(radiance, vec3f(0.0), vec3f(2.0));
+      fill += weight * (bounce / (bounce + vec3f(0.46)));
+    }
+  }
+  let loss = min(3.16 * occlusion / f32(taps), 0.755);
+  let direct = directShare(p, normal);
+  var micro = 0.0;
+  if (sampleCount > 6 && direct > 0.005 && p.z < 16.0) {
+    micro = contactShadow(uv, p, normal, angle * 0.159155);
+  }
+  let blocked = vec3f(1.0) - 0.473 * fill / max(0.0001, occlusion);
+  return vec3f(1.0) - loss * (1.0 - direct) * blocked - vec3f(0.883 * direct * micro);
+}
+`

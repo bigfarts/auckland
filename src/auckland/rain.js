@@ -4,7 +4,6 @@ import {precipitation} from './rain-drops.js'
 import {vesselCover} from './rain-vessel.js'
 import {paneWeather} from './rain-glass.js'
 import {rainMaterials} from './rain-tags.js'
-export {rainGLSL} from './rain-surface.js'
 export {rainMaterials}
 
 export function createRain(view,quality){

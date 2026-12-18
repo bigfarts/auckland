@@ -1,4 +1,5 @@
 // node test/house-rooms.mjs
+import {finishSources} from './wgsl-finish.mjs'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {ImageLoader} from '../vendor/three/three.module.js'
@@ -69,10 +70,12 @@ try{
 
 const materials={},shared={value:{}}
 paneMaterials(materials,shared)
-const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <opaque_fragment>'}
+const shader={uniforms:{}}
 materials.housePane.onBeforeCompile(shader)
 assert.equal(shader.uniforms.shopStock,shared)
-assert.equal(shader.fragmentShader.match(/uniform sampler2D shopStock;/g).length,1)
+for(const {fragment} of finishSources('Auckland domestic casements')){
+  assert.equal(fragment.match(/var shopStockMap: texture_2d<f32>/g)?.length,1)
+}
 
 // All three parts of a raised sash carry the same full window dimensions
 // and tenant number. The unglazed opening must never become a second light.

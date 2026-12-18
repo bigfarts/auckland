@@ -310,38 +310,6 @@ export function vesselPaint(view){
     s.uniforms.moorMode=view.weather.weatherMode
     s.uniforms.moorSun=view.weather.sunVector
     s.uniforms.moorCloud=view.weather.cloudCover
-    s.fragmentShader='uniform float moorMode,moorCloud; uniform vec3 moorSun;\n'+s.fragmentShader
-    s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
-      vec3 viewer=normalize(vViewPosition);
-      float glance=1.-clamp(abs(dot(viewer,normal)),0.,1.);
-      vec3 g=transpose(mat3(viewMatrix))*reflect(-viewer,normal);
-      float pane=1.-smoothstep(.052,.126,diffuseColor.g);
-      float skyRay=smoothstep(-.17,.44,g.y);
-      outgoingLight*=1.-pane*.573;
-      if(moorMode>.5){
-        vec3 vesselNormal=transpose(mat3(viewMatrix))*normal;
-        float up=max(.0,vesselNormal.y);
-        float lightEdge=(1.-smoothstep(.11,.352,moorSun.y))*smoothstep(-.061,.023,moorSun.y);
-        float extent=smoothstep(.12,.64,diffuseColor.g)*lightEdge;
-        // Exposed white decks receive a large solid angle of open
-        // sky above and sea below. Keep the canvas dark in this fill.
-        float bevel=smoothstep(-.266,.836,dot(vesselNormal,moorSun));
-        vec3 sparkle=vec3(1.,.732,.347)*(.6*bevel+.046)*(1.-smoothstep(.357,.942,moorCloud));
-        outgoingLight+=extent*(vec3(.287,.317,.372)*(.45+.76*up)+sparkle);
-      }
-      outgoingLight+=vec3(.067,.112,.141)*skyRay*pane*(.197+.583*glance);
-      outgoingLight+=vec3(.076,.083,.087)*glance*glance*glance*skyRay;
-      #include <opaque_fragment>
-    `)
-    s.vertexShader='uniform float elapsed;\n'+s.vertexShader.replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      #ifdef USE_INSTANCING
-        float seed=dot(instanceMatrix[3].xz,vec2(.142,.413));
-        float rock=.0084*sin(elapsed*1.12+seed)+.0049*sin(elapsed*2.831+seed*.43);
-        transformed.y+=.028*sin(seed+elapsed*1.9)-rock*position.z;
-        transformed.z+=rock*position.y;
-      #endif
-    `)
   }
   return regionalSun(mat,view.overview)
 }

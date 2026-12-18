@@ -1,5 +1,4 @@
 import * as T from '../../vendor/three/three.module.js'
-import {home} from './archive.js'
 import {sunDir} from '../materials.js'
 
 // Project the clouds in the actual HDR hemisphere onto an estimated
@@ -8,7 +7,6 @@ import {sunDir} from '../materials.js'
 // Sky blue and neutral bright vapour are separated in linear light.
 // Fixed sky registration at toVilla(0,-2760) and sunDir.xz/sunDir.y.
 // As with home.angle, the source text must agree on each JS engine.
-const x=1213.6610538584227,z=-2411.7212497736
 const altitude=1740,extent=12544,n=448
 export function cloudField(sky){
   const {width:w,height:h,data}=sky.image
@@ -37,21 +35,3 @@ export function cloudField(sky){
   tex.needsUpdate=true
   return tex
 }
-
-export const cloudGLSL=`
-  uniform mat4 eyeToWorld;
-  uniform sampler2D vapour;
-  uniform float shadowGain;
-  vec3 cloudTransmission(vec3 point,float range,float diffuse){
-    // Intersect the ray from each receiver towards the sun with the
-    // cloud layer. Account for the receiver's elevation and average
-    // a wider cone where depth precision falls off in the far field.
-    vec3 p=(eyeToWorld*vec4(point.xy,-point.z,1.)).xyz;
-    vec2 anchor=p.xz-vec2(${x},${z})-(p.y+${home.alt})*vec2(0.20971261280029826,-0.3978574796328988);
-    float lod=mix(.28,3.13,smoothstep(1800.,14310.,range));
-    float cloud=textureLod(vapour,.5+anchor/${extent}.,lod).r;
-    float skyFraction=1.-smoothstep(.019,.318,diffuse);
-    float shade=shadowGain*cloud*(1.-.66*skyFraction)*smoothstep(145.,577.,range);
-    return 1.-vec3(.727,.671,.592)*shade;
-  }
-`

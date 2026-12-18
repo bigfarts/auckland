@@ -31,59 +31,6 @@ export function carrierFinish(stencils){
   mat.customProgramCacheKey=()=> 'Fergusson straddle carriers'
   mat.onBeforeCompile=s=>{
     s.uniforms.equipment={value:stencils}
-    const varying='varying vec2 tractorLabel; varying vec3 machineFrame;\n'
-    s.vertexShader='attribute float fleetNumber;\n'+varying+
-      s.vertexShader.replace('#include <begin_vertex>',`
-        #include <begin_vertex>
-        machineFrame=position;
-        tractorLabel=vec2(-1.);
-        if(uv.x< -1.){
-          float number=uv.x< -5.?70.:fleetNumber;
-          float t=uv.x+(uv.x< -5.?8.:4.);
-          tractorLabel=vec2((mod(number,10.)+t)*.0625,
-            (7.+uv.y-floor(number*.1))*.03125);
-        }
-      `)
-    s.fragmentShader='uniform sampler2D equipment;\n'+varying+s.fragmentShader
-      .replace('#include <color_fragment>',`
-        #include <color_fragment>
-        if(tractorLabel.x>=0.){
-          float ink=texture2D(equipment,tractorLabel).r;
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.762,.751,.692),ink);
-        }
-        float close=1.-smoothstep(29.,91.,length(vViewPosition));
-        vec3 st=machineFrame;
-        vec2 p=vec2(st.x+st.z,st.y);
-        if(close>.002&&tractorLabel.x<0.){
-          // Road dust, handling marks at the rub rail, and narrow, dark
-          // streaks underneath the top guide and hydraulic fittings.
-          float grain=fract(52.982*fract(dot(floor(st*163.),vec3(.06711,.005837,.0312))));
-          float chipDust=.5+.5*sin(dot(st,vec3(2.976,4.772,5.412))+1.96*sin(p.x*13.23));
-          float leak=pow(.5+.5*sin(p.x*14.21+1.72*sin(p.x*18.49)),8.);
-          float frame=step(9.,st.y);
-          float rub=1.-smoothstep(.018,.134,abs(st.y-1.809));
-          float drip=exp(-abs(st.y-2.586)*3.733)+.457*exp(-abs(st.y-10.9)*1.112);
-          float scratch=step(.926,grain)*(.3+.7*chipDust);
-          float dust=1.-smoothstep(.12,3.438,st.y+.477*chipDust);
-          float worn=.71*leak*drip+.287*rub+.178*chipDust;
-          diffuseColor.rgb*=1.-close*(worn+.212*dust+(.5-grain)*.117);
-          diffuseColor.rgb+=vec3(.017,.013,.009)*dust*close;
-          float spot=(rub+.072*(1.-frame))*scratch;
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.064,.029,.014),spot*close);
-        }
-      `)
-      .replace('#include <opaque_fragment>',`
-        // The operator cab is sheltered by a deep sunshade. Reflect sky
-        // at glancing angles while retaining the dark laminated glazing.
-        if(machineFrame.y>9.&&machineFrame.z>3.&&diffuseColor.b>.044&&
-          diffuseColor.r<diffuseColor.b*.51){
-          vec3 eye=normalize(vViewPosition);
-          float up=(transpose(mat3(viewMatrix))*reflect(-eye,normal)).y;
-          float rim=1.-clamp(abs(dot(eye,normal)),0.,1.);
-          outgoingLight+=vec3(.076,.132,.187)*smoothstep(-.187,.347,up)*(.278+rim*rim);
-        }
-        #include <opaque_fragment>
-      `)
   }
   return mat
 }

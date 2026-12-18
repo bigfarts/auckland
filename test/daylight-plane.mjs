@@ -1,14 +1,29 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import {surfaces} from '../src/wgsl/surfaces/index.js'
 
-// CPU reference for the receiver plane in the wide static map. No renderer
-// or third-party dependency. Each footprint covers four bilinear compares.
-const source=readFileSync(new URL('../src/auckland/daylight.js',import.meta.url),'utf8')
-const shader=source.slice(source.indexOf('float staticBeam('),source.indexOf('const c=home'))
-assert.match(source,/geometryNormal,nonPerturbedNormal/)
-assert.match(shader,/CROWN_SCATTER/)
-assert.equal(shader.match(/texture\(worldSun,/g)?.length,8) // four per branch
-assert.doesNotMatch(shader,/dFdx|dFdy/)
+// Check each distinct receiver in the WGSL actually selected by the walk.
+// Foliage has its own scatter filter, opaque surfaces use the receiver plane.
+const receivers=new Set()
+for(const variants of Object.values(surfaces)){
+  for(const [,parts] of Object.values(variants)){
+    const beam=parts.find(source=>source.includes('fn staticBeam('))
+    if(!beam)continue
+    receivers.add(beam)
+    if(beam.includes('let plane =')){
+      assert.match(parts.join('\n'),/districtBeam\(sunVisibility, geometryNormal, nonPerturbedNormal\)/)
+    }
+  }
+}
+assert(receivers.size>=2)
+for(const beam of receivers){
+  assert.equal(beam.match(/textureSampleCompareLevel\(worldSunMap,/g)?.length,4)
+  assert.doesNotMatch(beam,/dpdx|dpdy/)
+}
+const planes=[...receivers].filter(s=>s.includes('let plane ='))
+assert(planes.length>0&&planes.length<receivers.size)
+
+// CPU reference for the receiver plane in the wide static map. Each
+// footprint covers four bilinear compares.
 const {abs,min,max,cos,sin,sqrt,floor}=Math
 const dot=(a,b)=>a.reduce((sum,x,i)=>sum+x*b[i],0)
 const bounded=(x,lo=0,hi=1)=>max(lo,min(x,hi))

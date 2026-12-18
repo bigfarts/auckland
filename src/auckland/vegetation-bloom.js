@@ -3,7 +3,6 @@
 // aerial data is not a botanical identification of a particular tree.
 import {jitterSeed} from './world.js'
 import {Surface,move,cross,axisFor,tint,up,tau} from './vegetation-geometry.js'
-import {canopyGLSL} from './canopy-calendar.js'
 
 export const floweringForm=form=>{
   if(form.startsWith('road-'))form=form.slice(5)
@@ -83,17 +82,4 @@ export function bloomGeometry(source,habit,level){
 
 export function flowerCalendar(shader,mat){
   shader.uniforms.canopyDay=mat.weather?.canopyDay||{value:46}
-  shader.vertexShader=canopyGLSL+shader.vertexShader.replace('void main() {',`
-    void main() {
-      vec2 foot=(modelMatrix*instanceMatrix[3]).xz;
-      float vigour=treePhase(foot.yx+vec2(.5,1.5));
-      float day=canopyDay+26.*(treePhase(foot)-.5);
-      bool summer=uv.x> -1.5;
-      float flowers=summer?canopyCycle(day).w*(.53+.45*vigour):
-        step(.62,vigour)*(1.-smoothstep(4.,23.,abs(day-271.)));
-      if(uv.y>=flowers){
-        gl_Position=vec4(2.,2.,2.,1.);
-        return;
-      }
-  `)
 }
