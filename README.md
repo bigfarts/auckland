@@ -69,6 +69,12 @@ Click to capture the mouse. You can also drag to look around. On touchscreens, d
 
 On an HDR-capable browser and display, **H → HDR display** enables extended highlight output. The JPEG export includes a gain map on supported systems. Light, High and Ultra use maximum photo edges of 2,304, 3,840 and 6,000 pixels respectively, subject to a 24-megapixel limit. Ultra allows an 8.3-megapixel live render buffer.
 
+### Motion and image quality
+
+Press **H** and choose **Detail**. **High** keeps a full-resolution history as you walk or turn. On large displays it shades up to 1.6 megapixels per moving frame, then uses the camera motion and depth of each surface to recover fine detail. **Light** uses a smaller buffer for mobile devices. Both reduce the number of lighting samples during motion and use coarser road paint at high speed. Stopping restores the full settings for that level.
+
+**Ultra** keeps its full scene resolution, road paint and lighting sample counts while moving. It can run more slowly. At all three settings a stationary view combines multiple samples, and photo exports use their own full-resolution rendering path.
+
 ## How the world is built
 
 The map joins 4,223 survey sheets in a single metric coordinate system. **G** can take you directly to a destination. You can also walk or fly continuously across sheet boundaries. The sea separates islands. Search for **-36.883650, 174.748449** for the Mount Eden street view.
@@ -109,7 +115,7 @@ On a secure static site, `source-worker.js` limits concurrent requests for the v
 
 For the bundled desktop version and tests, run `npm ci` with a Node.js version supported by Vite 8. Run `npm run dev` and open [the local viewer](http://127.0.0.1:5196/). Refresh after edits. The dev server groups the viewer and worker imports in memory so a reload avoids thousands of requests. It serves survey data directly from the checked-in scripts as compressed bytes and WebP images. Refreshes reuse unchanged data. Append `?source` to inspect individual modules.
 
-- `node test/performance.mjs` measures a cold local start, turning, walking and sprinting on Dominion Road at high pixel density. It checks that full resolution, road paint and district shadows return when you stop, and that the indirect light covers your final position. Run this with the dev server open. Set `URL` to compare another viewer.
+- `node test/performance.mjs` measures a cold local start, turning, walking and sprinting on Dominion Road at high pixel density. It checks that full resolution, road paint and district shadows return when you stop, and that the indirect light covers your final position. Run this with the dev server open. Set `URL` to compare another viewer or run `URL='http://127.0.0.1:5196/?q=2' node test/performance.mjs` to check that Ultra keeps full detail while moving.
 - `node test/dev-modules.mjs` checks that worker imports and browser caches update after a source edit.
 - `npm run build` creates the static site in `dist/` and copies the survey into it.
 - `npm run offline` also rebuilds `Auckland.html`. The neighbouring `Auckland-data/` directory is required. `Freemans Bay.html` redirects older bookmarks.

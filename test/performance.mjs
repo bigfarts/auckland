@@ -9,6 +9,7 @@ url.searchParams.set('debug','')
 for(const [k,v] of Object.entries({q:'1',here:'-174.77,2992.41,2.866,0',wind:'0',date:'2027-01-20',hour:'13:18'})){
   if(!url.searchParams.has(k))url.searchParams.set(k,v)
 }
+const quality=Number(url.searchParams.get('q'))
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu','--ignore-gpu-blocklist']})
 try{
   const page=await browser.newPage({viewport:{width:1440,height:900},deviceScaleFactor:2})
@@ -36,7 +37,9 @@ try{
       const t=performance.now()
       const result=draw.apply(this,args)
       const {x,z}=view.camera.position
-      trace.push({t,x,z,w:Math.round(1/view.uniforms.pixel.value.x),phase:window.phase})
+      trace.push({t,x,z,w:Math.round(1/view.uniforms.pixel.value.x),phase:window.phase,
+        history:view.uniforms.previous.value.image.width,adaptive:view.uniforms.travelFrame.value,
+        rapid:region.rapidPatch,reconstructed:view.info.reconstructed})
       return result
     }
     return [view.renderer.domElement.width,view.camera.rotation.y,view.camera.rotation.x]
@@ -90,5 +93,15 @@ try{
   }
   console.table(report)
   assert.ok(report[1].metres>0&&report[2].metres>report[1].metres)
-  assert.ok(report[1].renderWidth<width)
+  if(quality>0){
+    assert.ok(data.frames.every(f=>f.history===width),'History stays on the full display grid')
+    assert.ok(data.frames.some(f=>f.phase==='walk'&&f.reconstructed),'Moving detail must be resolved')
+    assert.ok(!data.frames.at(-1).reconstructed,'Stopped views accumulate native resolution samples')
+  }
+  if(quality===2){
+    assert.ok(data.frames.every(f=>f.w===width&&!f.rapid&&!f.adaptive),'Ultra keeps native resolution, shadow samples and paint')
+  }else{
+    assert.ok(report[1].renderWidth<width)
+    if(quality===1)assert.ok(report[1].renderWidth>=1598,'Retain at least 1.6 MP on this display')
+  }
 }finally{await browser.close()}

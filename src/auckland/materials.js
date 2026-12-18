@@ -1,3 +1,4 @@
+import {conductorMaterial} from './conductor-material.js'
 import * as T from '../../vendor/three/three.module.js'
 import {weather} from './quay-finish.js'
 import {basaltWall} from './streetscape-basalt.js'
@@ -50,6 +51,7 @@ export function cityMaterials(mat,quality=0,home=null){
   mat.bridgeRoad=bridgeRoad(mat)
   mat.court=courtMaterial(mat)
   mat.twine=twineMaterial()
+  mat.conductor=conductorMaterial()
   mat.paling=palingMaterial(mat)
   mat.tactile=tactileMaterial(mat)
   mat.backboard=mat.court

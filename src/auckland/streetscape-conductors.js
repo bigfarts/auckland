@@ -1,3 +1,4 @@
+import {Color} from '../../vendor/three/three.module.js'
 // The heights below describe the contact points on our pole mesh. The
 // lower arm and messenger share one solution so neither can disappear
 // into a cutting, a railway gantry, or the roof of a house on a corner.
@@ -46,13 +47,18 @@ export function streetWires(b,a,c,profile){
   function strand(offset,row){
     const start=pin(a,offset,row),end=pin(c,offset*reverse,row)
     const radius=row===2?.0147:row?.0103:.0084
-    const wire=row===2?0x282925:row?0x343431:0x4a4b46
+    const wire=new Color()
     let p=start
     for(let i=1;i<=steps;i++){
       const t=i/steps
       const q=[mix(start[0],end[0],t),mix(start[1],end[1],t)-sag*4*t*(1-t)*(row===2?1.296:1),
         mix(start[2],end[2],t)]
-      if(b.covers((p[0]+q[0])*.5,(p[2]+q[2])*.5))b.pipe(p,q,radius,wire,'paint',radius,b.level?3:4,false)
+      if(b.covers((p[0]+q[0])*.5,(p[2]+q[2])*.5)){
+        const x=q[0]-p[0],y=q[1]-p[1],z=q[2]-p[2]
+        const scale=radius/Math.hypot(x,y,z)
+        wire.setRGB(x*scale,y*scale,z*scale)
+        b.pipe(p,q,radius,wire,'conductor',radius,4,false)
+      }
       p=q
     }
   }

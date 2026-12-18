@@ -274,7 +274,7 @@ export class Stream{
     }
     const size=48,grid=12
     const u=grid*Math.round(x/grid)-size/2,v=grid*Math.round(z/grid)-size/2
-    const rapid=this.travel>8
+    const rapid=this.quality<2&&this.travel>8
     const key='detail'+u+'_'+v+(rapid?'_low':'')
     this.rapidPatch=rapid
     this.patchKey=key
@@ -529,7 +529,7 @@ export class Stream{
     const now=performance.now()
     // The near shadow still follows the eye. Hold the 764 m district
     // shadow for up to 36 m at speed, then refresh again on slowing.
-    const fast=this.travel>8
+    const fast=this.quality<2&&this.travel>8
     if(fast?Math.hypot(x-this.wideX,z-this.wideZ)<36:busy&&now<=this.nextShadow){
       this.shadowPending=true
       return changed||skyline

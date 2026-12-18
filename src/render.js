@@ -11,7 +11,7 @@ import {nightPass,createLamps} from './auckland/night-lamps.js'
 import {cloudGLSL} from './auckland/cloud-screen.js'
 import {exposureMeter,exposureRange} from './exposure.js'
 import {photograph} from './photograph.js'
-import {optics,temporalGLSL,filmCurve} from './resolve.js'
+import {optics,temporalGLSL,filmCurve,reconstruction} from './resolve.js'
 import {streetCapture,probeOrigin} from './reflections.js'
 import {V} from './mesh.js'
 import {sunDir,reflectedStreet,advanceWind} from './materials.js'
@@ -30,6 +30,7 @@ uniform mat4 viewToDistrict;
 uniform float history;
 uniform float sampleOffset;
 uniform bool travelFrame;
+uniform bool reconstruct;
 uniform mat4 viewToSun;
 uniform vec2 pixel;
 uniform vec2 span;
@@ -160,7 +161,7 @@ void main(){
     vec3 gain=exposure*texture2D(exposureValue,vec2(.5)).r*${exposureRange}.0*
               (1.-.215*dot(corner,corner))*vec3(1.036,.995,.991);
     col=display((incoming*visibility+veil)*gain);
-    if(moving&&shadedPixel.a>.2){
+    if(moving&&!reconstruct&&shadedPixel.a>.2){
       // Apply the same local sky attenuation to the neighbourhood
       // bounds, avoiding a daylight fringe around moving night edges.
       vec3 extra=(incoming-shadedPixel.rgb*sourceGain)*visibility;
@@ -170,6 +171,7 @@ void main(){
   }
   if(any(isnan(col))||any(isinf(col)))col=vec3(0.);
   float depthCode=linearOutput?1.:packDistance(p.z);
+  if(reconstruct&&shadedPixel.a<=.2)depthCode=0.;
   if(history>0.){
     vec4 prior=texture2D(previous,uv0);
     float hold=history;
@@ -252,12 +254,14 @@ export function rendererFor(canvas,quality){
   }))
   const lens=optics(renderer,target,quality)
   const uniforms={...weather,moving:{value:false},oldClipFromView:{value:new T.Matrix4()},highlights:{value:lens.light.texture},
-    linearOutput:{value:false},extended:{value:false},previous:{value:null},history:{value:0},sampleOffset:{value:0},travelFrame:{value:false},
+    linearOutput:{value:false},extended:{value:false},previous:{value:null},history:{value:0},sampleOffset:{value:0},travelFrame:{value:false},reconstruct:{value:false},
     eyeToWorld:{value:camera.matrixWorld},vapour:{value:null},shadowGain:{value:0},
     districtSun:overview.worldSun,viewToDistrict:{value:new T.Matrix4()},
     viewToSun:{value:new T.Matrix4()},canopy:{value:null},frame:{value:target.texture},depth:{value:target.depthTexture},
     clip:{value:new T.Vector2(camera.near,camera.far)},light:{value:V()},
     region:{value:new T.Vector4(0,0,1,1)},span:{value:new T.Vector2()},pixel:{value:new T.Vector2()},exposure:{value:1},exposureValue:{value:null}}
+  const fresh=new T.WebGLRenderTarget(1,1,{type:target.texture.type,depthBuffer:false})
+  const recover=reconstruction(uniforms,fresh)
   const aperture=solarAperture(renderer,uniforms)
   const meter=exposureMeter(renderer,target,uniforms.exposureValue,weather)
   const post=new FullScreenQuad(new T.ShaderMaterial({
@@ -320,14 +324,16 @@ export function rendererFor(canvas,quality){
   const info={hdr}
   const previousClip=new T.Matrix4(),previousPosition=V(),previousRotation=new T.Quaternion()
   let valid=false,current=0,phase=0
-  // Keep the canvas and HUD at display resolution. Only the expensive
-  // scene and history targets change size during sustained travel.
+  // High keeps full-resolution history through motion. Light resolves
+  // directly from the working buffer and Ultra never reduces the scene.
   let travelTicks=0,restTicks=0,settledSamples=0
   function workingSize(w,h){
-    if(target.width===w&&target.height===h)return
-    valid=false
     target.setSize(w,h)
-    history.forEach(buffer=>buffer.setSize(w,h))
+    const hw=quality?canvas.width:w,hh=quality?canvas.height:h
+    if(history[0].width!==hw||history[0].height!==hh){
+      valid=false
+      history.forEach(buffer=>buffer.setSize(hw,hh))
+    }
     uniforms.pixel.value.set(1/w,1/h)
   }
   function travelSize(turn,still){
@@ -336,7 +342,7 @@ export function rendererFor(canvas,quality){
       travelTicks=Math.min(3,travelTicks+1)
     }else if(still||++restTicks>=4||travelTicks<3)travelTicks=0
     const w=canvas.width,h=canvas.height
-    const scale=travelTicks>=3?Math.min(1,Math.sqrt([.88e6,1.48e6,2.93e6][quality]/(w*h))):1
+    const scale=travelTicks>=3?Math.min(1,Math.sqrt((quality?1.6e6:.88e6)/(w*h))):1
     workingSize(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)))
   }
   function resize(factor=1){
@@ -419,21 +425,27 @@ export function rendererFor(canvas,quality){
     // Film tiles freeze the traffic clock and integrate all their samples.
     const traffic=!!(view.trafficActive||view.weather.weatherMode.value&&
       (view.weather.rainLevel.value>.001||view.weather.timeRate.value>1))&&!uniforms.linearOutput.value
-    // Traffic can request temporal reprojection with the camera completely still.
-    uniforms.travelFrame.value=!film&&!sample&&dt>0&&!uniforms.linearOutput.value&&
-      (p.distanceToSquared(previousPosition)>1e-8||Math.abs(previousRotation.dot(camera.quaternion))<.99999999)
+    const distanceSq=p.distanceToSquared(previousPosition)
+    const orientation=Math.abs(previousRotation.dot(camera.quaternion))
+    const travelling=!film&&!sample&&dt>0&&(distanceSq>1e-8||orientation<.99999999)
+    uniforms.travelFrame.value=quality<2&&travelling
     if(!film){
-      travelSize(uniforms.travelFrame.value,sample>1||!dt)
-      // Resizing releases both history textures. The first restored
-      // frame has no preceding sample, even if the idle count is two.
+      if(quality<2)travelSize(travelling,sample>0||!dt)
+      // Begin the settled sequence with a fully shaded sample, even if a
+      // lower resolution frame is still available on the display grid.
+      if(sample&&uniforms.reconstruct.value)valid=false
       settledSamples=valid&&sample?Math.min(sample,settledSamples+1):0
     }
+    const reduced=target.width!==canvas.width||target.height!==canvas.height
+    const reconstruct=uniforms.reconstruct.value=!film&&quality>0&&(travelling||reduced)
+    // Reject history on large jumps. Traffic can request the inexpensive
+    // colour resolve on a stationary camera without resizing the scene.
     const moving=valid&&quality>0&&(!sample||traffic)&&!uniforms.linearOutput.value&&
-      p.distanceToSquared(previousPosition)<2.25&&Math.abs(previousRotation.dot(camera.quaternion))>.991
+      distanceSq<2.25&&orientation>.991
     // Store unjittered projections. Reproject the pixel centres and let the
     // current and old, differently offset samples integrate their footprint.
     const index=breeze||sample||(moving?1+phase++%16:0)
-    const scale=sample?1:.88
+    const scale=sample||reconstruct?1:.88
     // Standing in a breeze still calls for a range of sample locations.
     // A rank-one lattice evenly covers the pixel over each 32-frame cycle.
     const lattice=k=>(((k*breeze)%32)+.5)/32-.5
@@ -504,18 +516,27 @@ export function rendererFor(canvas,quality){
     uniforms.previous.value=history[current].texture
     current=1-current
     const count=film?sample:settledSamples
-    uniforms.history.value=traffic||!count?0:breeze?Math.exp(-Math.min(.11,dt)/.29):count/(count+1)
+    uniforms.history.value=reconstruct||traffic||!count?0:breeze?Math.exp(-Math.min(.11,dt)/.29):count/(count+1)
     uniforms.sampleOffset.value=(index*.61803399)%1
     uniforms.viewToSun.value.multiplyMatrices(sun.shadow.matrix,camera.matrixWorld)
     uniforms.viewToDistrict.value.multiplyMatrices(wide.shadow.matrix,camera.matrixWorld)
     uniforms.canopy.value=sun.shadow.map.depthTexture
-    renderer.setRenderTarget(history[current])
-    post.render(renderer)
+    if(reconstruct){
+      fresh.setSize(target.width,target.height)
+      renderer.setRenderTarget(fresh)
+      post.render(renderer)
+      renderer.setRenderTarget(history[current])
+      recover(renderer,moving,dx,dy)
+    }else{
+      renderer.setRenderTarget(history[current])
+      post.render(renderer)
+    }
     renderer.setRenderTarget(null)
     if(!uniforms.linearOutput.value){
-      lens.show(history[current].texture)
+      lens.show(history[current].texture,reconstruct)
       view.presentation?.present()
     }
+    info.reconstructed=reconstruct
     info.sample=sample
     info.breeze=breeze
     return history[current]

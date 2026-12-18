@@ -102,9 +102,10 @@ export function optics(renderer,source,quality){
       float k=max(.0,l-.51);
       gl_FragColor=vec4(c*(k/(l+.26))/(1.+.073*k),1.);
     }`)
-  const present=stage({image:{value:null}},`
+  const present=stage({image:{value:null},acutance:{value:.533}},`
     varying vec2 uv0;
     uniform sampler2D image;
+    uniform float acutance;
     void main(){
       vec3 c=texture2D(image,uv0).rgb;
       #if QUALITY > 0
@@ -116,7 +117,7 @@ export function optics(renderer,source,quality){
         // Apply a restrained acutance correction after resolving the history.
         // It never feeds back into the next frame or into the OpenEXR.
         vec3 diff=c-(x+y)*.25;
-        c+=diff*.533/(1.+5.34*abs(diff));
+        c+=diff*acutance/(1.+5.34*abs(diff));
       #endif
       gl_FragColor=vec4(c,1.);
     }`,{QUALITY:quality})
@@ -126,9 +127,93 @@ export function optics(renderer,source,quality){
     renderer.setRenderTarget(light)
     prefilter.render(renderer)
   }
-  function show(image){
+  function show(image,reconstruct){
+    present.material.uniforms.acutance.value=reconstruct?0.843:.533
     present.material.uniforms.image.value=image
     present.render(renderer)
   }
   return {show,update,light}
+}
+
+// Keep the motion history on the display grid. The street pass can now
+// alternate between lower-resolution samples without blurring the history
+// through successive stretches, or discarding it every time we start moving.
+export function reconstruction(uniforms,source){
+  const offset={value:new T.Vector2()}
+  const pass=stage({
+    fresh:{value:source.texture},previous:uniforms.previous,
+    offset,pixel:uniforms.pixel,span:uniforms.span,oldClipFromView:uniforms.oldClipFromView,
+    reuse:{value:false}
+  },`
+    varying vec2 uv0;
+    uniform sampler2D fresh;
+    uniform sampler2D previous;
+    uniform vec2 offset,pixel,span;
+    uniform mat4 oldClipFromView;
+    uniform bool reuse;
+    // Approximated separable cubic. Use hardware filtering for the two
+    // central weights. Four small negative lobes retain fine detail through
+    // repeated fractional-pixel shifts without storing sharpened output.
+    vec4 reproject(vec2 uv){
+      vec2 size=vec2(textureSize(previous,0));
+      vec2 p=uv*size-.5;
+      vec2 f=fract(p);
+      vec2 left=-.5*f*(1.-f)*(1.-f);
+      vec2 right=-.5*f*f*(1.-f);
+      vec2 centre=1.-left-right;
+      vec2 t=f*(.5+f*(2.-1.5*f))/centre;
+      vec2 base=floor(p)+.5;
+      vec2 mid=(base+t)/size;
+      vec4 root=texture2D(previous,mid);
+      vec3 c=root.rgb*(centre.x*centre.y);
+      c+=(texture2D(previous,vec2((base.x-1.)/size.x,mid.y)).rgb*left.x+
+          texture2D(previous,vec2((base.x+2.)/size.x,mid.y)).rgb*right.x)*centre.y;
+      c+=(texture2D(previous,vec2(mid.x,(base.y-1.)/size.y)).rgb*left.y+
+          texture2D(previous,vec2(mid.x,(base.y+2.)/size.y)).rgb*right.y)*centre.x;
+      return vec4(c/(centre.x+centre.y-centre.x*centre.y),root.a);
+    }
+    void main(){
+      // The projection jitter locates each new sample relative to its
+      // texel centre. Map the output pixel back into that shifted lattice.
+      vec2 pos=uv0/pixel-.5-offset;
+      vec2 f=fract(pos);
+      vec2 uv=(floor(pos)+.5)*pixel;
+      vec4 a=texture2D(fresh,uv);
+      vec4 b=texture2D(fresh,uv+vec2(pixel.x,0.));
+      vec4 c=texture2D(fresh,uv+vec2(0.,pixel.y));
+      vec4 d=texture2D(fresh,uv+pixel);
+      vec2 s=smoothstep(.06,.94,f);
+      vec4 colour=mix(mix(a,b,s.x),mix(c,d,s.x),s.y);
+      vec4 pick=f.y<.5?(f.x<.5?a:b):(f.x<.5?c:d);
+      float code=pick.a;
+      gl_FragColor=vec4(colour.rgb,code);
+      if(!reuse||code<=0.)return;
+      // Carry the foreground vector across both sides of a thin edge,
+      // so details such as cables remain attached to the moving street.
+      float nearest=min(min(a.a,b.a),min(c.a,d.a));
+      float z=exp2(16.*(nearest>0.?nearest:code)-4.);
+      vec4 last=oldClipFromView*vec4(vec3((uv0-.5)*span,-1.)*z,1.);
+      if(last.w<=.06)return;
+      vec2 lookup=.5+.5*last.xy/last.w;
+      if(any(greaterThan(abs(lookup-.5),vec2(.49995))))return;
+      vec4 prior=reproject(lookup);
+      vec3 lo=min(min(a.rgb,b.rgb),min(c.rgb,d.rgb));
+      vec3 hi=max(max(a.rgb,b.rgb),max(c.rgb,d.rgb));
+      float error=abs(prior.a-min(1.,(log2(last.w)+4.)/16.));
+      float depthSpread=abs(max(max(a.a,b.a),max(c.a,d.a))-nearest);
+      float edge=smoothstep(.0044,.037,depthSpread);
+      float border=smoothstep(.0028,.014,error)*(1.-.671*edge);
+      float speed=length((lookup-uv0)/pixel);
+      vec3 slack=.024+.239*(hi-lo);
+      vec3 safe=clamp(prior.rgb,lo-slack,hi+slack);
+      vec2 off=min(f,1.-f);
+      float centre=exp(-10.*dot(off,off));
+      float contribution=(.951-.225*centre)*(1.-.53*border)*(1.-smoothstep(72.,185.,speed));
+      gl_FragColor=vec4(mix(colour.rgb,safe,contribution),code);
+    }`)
+  return function apply(renderer,canReuse,dx,dy){
+    offset.value.set(dx,-dy)
+    pass.material.uniforms.reuse.value=canReuse
+    pass.render(renderer)
+  }
 }
