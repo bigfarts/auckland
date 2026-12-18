@@ -119,6 +119,87 @@ export function spray(surface,o,u,v,width,length,col,box,fold,twisted=false){
   }
 }
 
+// The photographed plane leaves share the same four stalk centres
+// at every distance. Stop at the margin above the tip, clear of the
+// short, exposed petiole belonging to the next row of the atlas.
+const laminaUV=[
+  [.248,.525,.2465,.997],[.75,.525,.749,.997],
+  [.2504,.023,.247,.501],[.7472,.023,.744,.501]
+]
+export function lamina(g,o,u,v,width,length,col,box,compact,near){
+  const [root,low,tip,high]=laminaUV[box],n=cross(u,v)
+  const phase=6.81*o.x+8.113*o.y-5.247*o.z+3.871*v.x
+  const arch=.113+.138*Math.sin(1.73*phase)
+  const twist=.358*Math.cos(phase-.378)
+  const cup=.28+.197*Math.sin(phase+1.318)
+  const flip=.067*Math.cos(.514*phase)
+  // A raised blade along the midrib, a shallow dish through the
+  // sides and a different curl in the three longest lobes. Sample
+  // a single continuous surface and normal field for all levels.
+  function relief(x,t){
+    const side=Math.abs(x)
+    const sweep=.079*Math.sin(phase+3.86*t)
+    const pleat=.039*Math.cos(5.461*(t-1.513*side)+phase)
+    return arch*t*(.632+.368*t)+twist*x*(t-.236)-cup*side
+      +flip*(x*x*2-t*(1-t))+side*(sweep+pleat)
+  }
+  const rows=near?4:compact?1:2,cols=near?4:2
+  for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+    const x=i/cols-.5
+    // Both side lobes end below the leader. Preserve support at all
+    // three tips while avoiding transparent corners in the raster.
+    const t=j===rows?1-.57*Math.abs(x):.884*j/rows
+    const pt=move(o,u,width*x).addScaledVector(v,length*t)
+      .addScaledVector(n,width*relief(x,t))
+    const dx=(relief(x+.018,t)-relief(x-.018,t))/.036
+    const dt=(relief(x,t+.018)-relief(x,t-.018))/.036
+    const normal=move(n,u,-dx).addScaledVector(v,-dt*width/length).normalize()
+    const k=g.vertex(pt,normal,col,mix(root,tip,t)+x*.488,mix(low,high,t),.723+.277*t)
+    if(!i||!j)continue
+    const a=k-cols-2
+    if(x>0)g.quad(a,k-1)
+    else g.i.push(a,a+1,k-1,a+1,k,k-1)
+  }
+}
+
+// The outer lobes of a close spray roll to either side of its shoot.
+// Keep the central rib and basal joint fixed. A side shoot joins that
+// rib before the outer leaves have reached their full twist.
+export function foldedSpray(g,o,u,v,width,length,col,box,fold){
+  const [left,low,right,high]=boxes[box],n=cross(u,v)
+  const cols=fold?2:1,rows=fold>1?2:1
+  const phase=4.27*o.x+1.811*o.y-2.541*o.z+3.161*u.z
+  const skew=.44*Math.sin(phase),wave=.283*Math.sin(phase*1.94+.616)
+  const rake=.081*Math.sin(phase*.651+v.x*3.91)
+  for(let j=0;j<=rows;j++){
+    const t=j/rows,turn=skew*t+wave*4*t*(1-t)
+    const mid=move(o,v,length*t).addScaledVector(n,width*fold*.078*t*t)
+    // The plane tree photograph begins in the centre of its stalk,
+    // 2.4% above the clear margin and slightly left of the axis.
+    const root=box?t*.989+.011:t*.976+.024
+    for(let i=0;i<=cols;i++){
+      const x=i/cols-.5,side=Math.sign(x)
+      const curl=Math.sin(phase*1.971+side*.976+t*4.71)
+      const free=fold||j
+      const angle=free?turn-side*(.173*fold+.247*curl):0
+      const sn=Math.sin(angle),cs=Math.cos(angle)
+      // When there is no centre vertex, put the contact exactly on
+      // the lower edge using the stalk's offset from the UV centre.
+      const shift=free?x*(1.029+.093*curl+.041*Math.sin(phase+side)):(box?x:x+.018)
+      const pt=move(mid,u,width*shift*cs).addScaledVector(n,width*shift*sn)
+        .addScaledVector(v,length*x*t*(rake+.151*curl))
+      const normal=n.clone().multiplyScalar(cs).addScaledVector(u,-.832*sn)
+        .addScaledVector(v,-.156*fold*t-x*skew).normalize()
+      const tex=box||x!==0?i/cols:(!j?.482:t<1?.461:.538)
+      const k=g.vertex(pt,normal,col,mix(left,right,tex),mix(low,high,root),.69+.31*t)
+      if(!i||!j)continue
+      const a=k-cols-2
+      if(i===j)g.quad(a,k-1)
+      else g.i.push(a,a+1,k-1,a+1,k,k-1)
+    }
+  }
+}
+
 // A tapered rib with two curved faces. The edges can twist and roll
 // independently of the longitudinal droop. Tiny pinnae only need one face.
 export function blade(surface,base,dir,across,w,fall,col,segments=3,fold=.24,twist=0,outline=null){

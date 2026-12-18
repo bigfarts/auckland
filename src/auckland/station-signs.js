@@ -1,4 +1,5 @@
 import {stops,diagrams} from './station-diagrams.js'
+import {franklinFace} from './station-franklin-signs.js'
 
 const navy='#152239',paper='#f4f5ef',yellow='#ffd42a',blue='#12609f'
 export const lineColours={'E-W':['#97c93d',navy],'S-C':['#d52923',paper],
@@ -74,6 +75,7 @@ function machine(c){
 }
 export function stationFace(c,data,w,h){
   const [kind,text,no=1]=typeof data==='string'?['name',data]:data
+  if(kind==='franklin')return franklinFace(c,text,no,w,h)
   if(kind==='route'){
     c.scale(w/320,h/890);route(c,text,no);return
   }
@@ -166,7 +168,7 @@ export function stationFace(c,data,w,h){
 // The block lettering atlas also contains ordinary retail signs. One
 // otherwise unused byte identifies a permanently lit indoor sign face.
 export function lightStationSigns(face,lights){
-  if(!lights.includes(255))return
+  if(!lights.includes(255)&&!lights.includes(254))return
   const prepare=face.onBeforeCompile
   face.customProgramCacheKey=()=> 'Station and retail signs'
   face.onBeforeCompile=function(s,r){
@@ -174,6 +176,7 @@ export function lightStationSigns(face,lights){
     s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
       if(signFlux>.998)outgoingLight=diffuseColor.rgb*vec3(.79,.819,.84)/max(sceneGrade,vec3(.012));
       #include <opaque_fragment>
+      if(signFlux>.994)gl_FragColor.a=.625;
     `)
   }
 }

@@ -5,6 +5,7 @@ import {bridgeClearances} from './archive.js'
 import {airportVolumes} from './airport-grid.js'
 import {landingVolumes} from './ferry-volumes.js'
 import {campusVolumes,campusShelters} from './university-volumes.js'
+import {serviceRole} from './architecture-service-plan.js'
 import {profile} from './architecture-elevation.js'
 import {correctedTrees} from './vegetation-sites.js'
 import {accessPaths,forecourts} from './streetscape-access.js'
@@ -108,7 +109,7 @@ export function lightGrid(region,grid,options,wide,centre){
   for(const m of region.houses(cx,cz,half,true)){
     const {r,s}=m
     const [fid,path,root,wall,top,tone,kind,,,,layers=[],holes=[]]=r
-    const canopy=kind===11||kind===13
+    const canopy=kind===11||kind===13||kind===9&&serviceRole(fid)==='carport'
     const raised=bridgeClearances.get(fid)
     const ground=Math.max(root,raised??-1000)*.1
     const home=kind===1||kind===2||kind===9

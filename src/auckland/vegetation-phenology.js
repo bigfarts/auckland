@@ -1,15 +1,31 @@
 import {BufferAttribute} from '../../vendor/three/three.module.js'
 import {canopyGLSL,seasonalFamily} from './canopy-calendar.js'
 
-// Each leaf spray is several connected triangles. All of its vertices
-// must fall on the same day, including the ones shared along its fold.
-// Tag canonical geometry once, independent of the number of instances.
-export function seasonalShoots(g,form){
+// The camera resolves each shoot into several folded lobes, then
+// individual leaves. Give the lobes a common order so the supporting
+// midrib never falls out from under its lateral growth.
+function budOrder(id){
+  let h=Math.imul(id+1,0x9e3779b9)
+  h=Math.imul(h^(h>>>16),0x21f0aaad)
+  return h>>>24
+}
+
+export function seasonalShoots(g,form,resolved=false){
   if(g.attributes.leafOrder)return g
   const family=seasonalFamily(form)
-  const {count}=g.attributes.position
+  const {position,shootRoot,uv}=g.attributes,count=position.count
   const order=new Uint8Array(count*2)
-  if(family){
+  if(family&&shootRoot?.itemSize===4){
+    // Folded lobes are contiguous and already carry their joint for
+    // wind and the handoff to individual 3D leaves. No graph is needed.
+    const r=shootRoot.array
+    let id=0
+    for(let i=0,k=0;i<count;i++,k+=4){
+      if(k&&(r[k]!==r[k-4]||r[k+1]!==r[k-3]||r[k+2]!==r[k-2]))id++
+      order[2*i]=budOrder(id)
+      order[2*i+1]=family
+    }
+  }else if(family){
     const parent=Uint32Array.from({length:count},(_,i)=>i)
     const root=i=>{
       while(parent[i]!==i)i=parent[i]=parent[parent[i]]
@@ -21,11 +37,16 @@ export function seasonalShoots(g,form){
       parent[root(idx[i+1])]=a
       parent[root(idx[i+2])]=a
     }
+    let blade=-1,prior=-1
     for(let i=0;i<count;i++){
-      const id=idx?root(i):Math.floor(i/3)
-      let h=Math.imul(id+1,0x9e3779b9)
-      h=Math.imul(h^(h>>>16),0x21f0aaad)
-      order[2*i]=h>>>24
+      let id=idx?root(i):Math.floor(i/3)
+      if(resolved&&uv.getX(i)>=0){
+        // Both tessellations append the same sequence of leaves, but
+        // the coarser one omits the wood between successive petioles.
+        if(id!==prior){prior=id;blade++}
+        id=blade
+      }
+      order[2*i]=budOrder(id)
       order[2*i+1]=family
     }
   }

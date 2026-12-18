@@ -12,7 +12,8 @@ import {reviewed} from '../src/auckland/architecture-clearance-data.js'
 import {crowns} from '../src/auckland/architecture-crowns.js'
 import {obsoleteShapes} from '../src/auckland/architecture-clearance.js'
 import {sites} from '../src/auckland/architecture-clearance-sites.js'
-import {pathBounds,Region} from '../src/auckland/world.js'
+import {formerParcels} from '../src/auckland/terrain-pakuranga-survey.js'
+import {pathBounds,Region,within} from '../src/auckland/world.js'
 import structures from '../src/auckland/structures.json' with {type:'json'}
 
 const read=(key,kind)=>{
@@ -24,18 +25,38 @@ const digest=createHash('sha256').update('['+approved.join(', ')+']').digest('he
 const check=readFileSync('scripts/auckland/architecture-clearance.py','utf8').match(/REVIEW = '([a-f0-9]{64})'/)
 assert(check&&check[1]===digest,'Unreviewed demolition list')
 assert.equal(new Set(approved).size,approved.length)
+// Vacant plot immediately east of Dress Smart, BA32_1000_4707.
+// The 2024 surface and terrain differ by at most 8 mm inside the plot.
+{
+  const key='2_5',raw=read(key,'sheets')
+  const source=JSON.parse(raw.subarray(-raw.readUInt32LE(16))).b.find(r=>r[0]===3957731)
+  assert.deepEqual(source.slice(2),[194,32,50,0,1,1,1])
+  const page=unpackSheet(raw),world=new Region()
+  world.tiles.set(key,page)
+  assert(page.b.some(r=>r[0]===3957730))
+  assert(!world.blocked(3141,7182,.23))
+  const roof=outlook(read(key,'outlook')).city,p=roof.position
+  for(const k of new Set(roof.index)){
+    const x=600+p[3*k]/32,z=600+p[3*k+2]/32
+    if(x<735||x>749||z<1168||z>1197)continue
+    assert(!within(source[1],x,z,.1),'Roof left on the vacant Onehunga plot')
+  }
+}
 // Individually surveyed trees in the plaza replace the whole line of
 // one spurious roof. A single inferred replacement would duplicate them.
 const library=-155258544382
 const candidates=approved.filter(id=>id< -100000000000&&id!==library)
 assert.equal(candidates.length,crowns.length)
-let removed=0,retained=0,ranges=0,renewed=0
+let removed=0,retained=0,ranges=0,renewed=0,flyover=0
 for(const [key,ids] of Object.entries(reviewed)){
   const [i,j]=key.split('_').map(Number)
   const raw=read(key,'sheets')
   const original=JSON.parse(raw.subarray(-raw.readUInt32LE(16))).b
   const live=unpackSheet(raw)
   const records=new Set(live.b.map(r=>r[0]))
+  // Rā Hihi supersedes a separate set of 31 footprints whose original
+  // geometry and distant triangle checksums are checked in terrain-pakuranga.
+  const works=new Set(j===5&&formerParcels[i]?formerParcels[i][2].map(row=>row[0]):[])
   for(const r of original){
     const id=r[0]
     if(ids.includes(id)){
@@ -76,6 +97,9 @@ for(const [key,ids] of Object.entries(reviewed)){
         assert.deepEqual([r[3],r[4],r[7],r[8]],r[6]===1?[32,50,1,1]:[30,30,1,0])
         assert(r[6]===1||r[6]===9)
       }
+    }else if(works.has(id)){
+      assert(!records.has(id),'Obsolete Pakūranga footprint '+id)
+      flyover++
     }else if(!structures.omit.includes(id)){
       retained++
       assert(records.has(id),'Unexpected removal '+id)
@@ -105,6 +129,7 @@ for(const [key,ids] of Object.entries(reviewed)){
   assert(!(obsoleteShapes(i,j,copy,n,size,null)||[]).some(s=>s.first===stale[0].first),
     'Changed geometry must be kept')
 }
+assert.equal(flyover,31)
 assert.equal(removed,approved.length)
 assert.equal(renewed,replaced.size)
-console.log({removed,retained,ranges,crowns:crowns.length})
+console.log({removed,retained,flyover,ranges,crowns:crowns.length})

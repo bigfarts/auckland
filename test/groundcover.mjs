@@ -10,6 +10,7 @@ import {vergeCover} from '../src/auckland/vegetation-floor.js'
 import {streetLawn} from '../src/auckland/vegetation-verge.js'
 import {PlantingSite} from '../src/auckland/vegetation-sites.js'
 import {plantingBed} from '../src/auckland/vegetation-soil.js'
+import {shopOpening} from '../src/auckland/vegetation-shop-well.js'
 import {woodlandCover} from '../src/auckland/vegetation-woodland.js'
 import {mulchCover,bindBeds,bedsAt,inBed} from '../src/auckland/vegetation-mulch.js'
 import * as T from '../vendor/three/three.module.js'
@@ -300,6 +301,51 @@ let chipCount=0
 for(const q of [0,1,2])for(const tree of [true,false])for(let i=0;i<11;i++)
   chipCount+=chips(q,tree,-.47+.091*i,5341+127*i)
 console.log(chipCount+' grounded chips on sloping beds')
+
+// Paved shop returns at Customs, Sale, Fanshawe, Hobson, Picton,
+// Gribblehirst and Mt Eden. Confirm that the entire surround fits on
+// concrete and the sloping slab never pokes through the chip surface.
+// Guard both the rectangular opening and the circle beside a bike rack.
+function shopTest(quality,x,z,r,seed){
+  const block=new District(world,60*Math.floor(x/60),60*Math.floor(z/60),60,0,quality)
+  const site=new PlantingSite(block)
+  const plan=shopOpening(site,x,z,r)
+  assert(plan&&site.shopReturn(x,z,plan.room),'opening extends off the apron')
+  assert(site.clearOfPaths(x,z,plan.room),'surround across a public path')
+  if(plan.compact)assert(plan.d<r)
+  plantingBed(site,x,z,r,seed,true)
+  const soil=block.batches.get('plantBed'),lip=block.batches.get('kerb')
+  assert(soil&&lip&&!block.obstacles.length)
+  const at=(g,i)=>new T.Vector3().fromArray(g.p,3*g.i[i])
+  for(const g of [soil,lip]){
+    assert(g.n.every(Number.isFinite)&&g.p.every(Number.isFinite))
+    for(let j=0;j<g.i.length;j+=3){
+      const a=at(g,j),b=at(g,j+1),c=at(g,j+2)
+      assert(new T.Triangle(a,b,c).getArea()>1e-9)
+      if(g!==soil)continue
+      for(let i=0;i<=4;i++)for(let k=0;k+i<=4;k++){
+        const pt=a.clone().multiplyScalar((4-i-k)/4).addScaledVector(b,i/4).addScaledVector(c,k/4)
+        const u=pt.x+block.ox,v=pt.z+block.oz
+        const gap=pt.y-site.elevation(u,v)-.132
+        assert(gap>0&&gap<.06,'soil intrudes through concrete')
+        assert(Math.hypot(u-x,v-z)<plan.room)
+      }
+    }
+  }
+  return plan.compact?1:0
+}
+let collars=0
+for(const [x,z,r,id] of [
+  [915.5,-1230.5,.5158,1334165446],[633.5,-818.5,.6252,3037842698],
+  [979.5,-1197.5,.9508,2200817114],[839.5,-407.5,.7569,1925481799],
+  [-259.5,-51.5,.5881,2462876109],[-909.5,2607.5,.6174,3989714117],
+  [934.5,1375.5,.4318,1987884347]
+]){
+  area(x,z)
+  for(const quality of [0,1])collars+=shopTest(quality,x,z,r,id)
+}
+assert(collars>0&&collars<14)
+console.log('14 shop tree wells, '+collars+' compact collars')
 
 // The public lawn beside a tree is separate from the measured paving
 // around an entry. Keep the planted pocket and canopy at St Alban's

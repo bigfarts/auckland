@@ -46,14 +46,28 @@ function clip(parts,axis,at){
   return next
 }
 
+// Lower flare of a pruned trunk at the top of the ironwork. Local
+// radius decreases as height increases. Convert the height back into
+// the normalised tree frame just as treeAxes does when placing it.
+export function pitOpening(form,h,rx,rz,pit){
+  const at=.096/(.097*h)
+  const flare=form==='plane'?.186-.47*at:form==='lime'?.177-.516*at:0
+  const root=.027+Math.max(rx,rz)*flare
+  const inner=Math.max(Math.min(.683*(.5*pit-.039),.087+rx*.061),root)
+  const d=Math.max(.5*pit,inner+.045)
+  // If a ring of slots can no longer fit, leave soil right up to the rim.
+  const edge=d-.039,open=inner+.056>edge
+  return {inner:open?edge:inner,d,edge,open}
+}
+
 // A split cast grate follows the footpath grade. The slot widths are
 // independent of the grate size, while a larger trunk needs a wider
 // unsealed collar. Keep a solid lower plate for the low-detail level.
 export function treeGrate(site,t){
   const b=site.block
   if(b.level>=2||!t.pit)return
-  const c=Math.cos(t.yaw),s=Math.sin(t.yaw),d=t.pit*.5
-  const edge=d-.039,inner=Math.min(.683*edge,.087+t.rx*.061)
+  const c=Math.cos(t.yaw),s=Math.sin(t.yaw)
+  const {inner,d,edge,open}=pitOpening(t.well?null:t.form,t.h,t.rx,t.rz,t.pit)
   const line=site.step??=groundStep(b)
   const corner=(u,v)=>{
     const x=t.x+c*u+s*v,z=t.z-s*u+c*v
@@ -69,17 +83,23 @@ export function treeGrate(site,t){
     }
     for(const part of parts){
       const p=part.map(([x,z])=>[x,site.elevation(x,z)+.132+h,z])
-      for(let i=1;i<p.length-1;i++)b.face(id,col,p[0],p[i],p[i+1])
+      for(let i=1;i<p.length-1;i++){
+        // Keep the clipped bed in the bare, packed part of the mulch
+        // shader. Its fine surface scale stays in metre survey space.
+        const uv=id==='plantBed'?[p[0],p[i],p[i+1]].flatMap(([x,y,z])=>
+          [.314*(x-t.x)/d,.314*(z-t.z)/d]):null
+        b.face(id,col,p[0],p[i],p[i+1],null,uv)
+      }
     }
   }
   const graphite=t.key%3?0x383d40:0x383833
   strip(-d,-d,d*2,d*2,.009,b.level?0x363638:0x141818)
-  strip(-inner,-inner,inner*2,inner*2,.014,0x725237,'bark')
+  strip(-inner,-inner,inner*2,inner*2,.014,0xfff4e2,'plantBed')
   for(const side of [-1,1]){
     const p=side>0?edge:-d,a=side>0?inner:-edge
     strip(p,-d,.039,d*2,.018,graphite)
     strip(-edge,p,edge*2,.039,.018,graphite)
-    if(b.level)continue
+    if(open||b.level)continue
     const q=side>0?inner:-inner-.023
     strip(q,-inner-.023,.023,2*inner+.046,.021,0x414042)
     strip(-inner,q,2*inner,.023,.021,0x424042)
@@ -105,10 +125,12 @@ export function plantedWells(x,z,size){
     for(let j=Math.floor((z-1)/1200);j<=Math.floor((z+size+1)/1200);j++){
       const row=pitSurvey[i+'_'+j]
       if(!row)continue
-      for(const [u,v,,,,a,,pit] of row){
+      for(const [u,v,h,rx,rz,a,,pit] of row){
         const px=u/10-x,pz=v/10-z
         if(!pit||px< -1||pz< -1||px>size+1||pz>size+1)continue
-        wells.push([px,pz,Math.cos(a*.001),Math.sin(a*.001),pit*.005+.077])
+        const form=h<71?null:h<107?'lime':'plane'
+        const {d}=pitOpening(form,h*.1,rx*.1,rz*.1,pit*.01)
+        wells.push([px,pz,Math.cos(a*.001),Math.sin(a*.001),d+.077])
       }
     }
   }

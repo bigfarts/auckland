@@ -1,6 +1,7 @@
 import {eden,remuera,mary,birkenhead,teAtatu,panmure,fireCourt as fire} from './architecture-public-walk.js'
 import {paintApproaches} from './architecture-public-approaches.js'
 import {balmoralFrame} from './streetscape-control-survey.js'
+import {serviceCells,serviceRole} from './architecture-service-plan.js'
 
 // The source imagery resolves these broad sealed approaches. Fill the
 // ground mask before the path, kerb and road layers so their surveyed edges
@@ -47,7 +48,30 @@ function parish(g){
   g.restore()
 }
 
+// An open parking bay continues the concrete access surface under the
+// eaves, over the existing terrain triangles. Index by 300 m cell before
+// inspecting footprints to avoid extra house scans on unrelated streets.
+function coveredParking(g,b){
+  const radius=b.size*.5+31
+  for(let i=Math.floor((b.cx-radius)/300);i<=Math.floor((b.cx+radius)/300);i++)
+    for(let j=Math.floor((b.cz-radius)/300);j<=Math.floor((b.cz+radius)/300);j++){
+      if(!serviceCells.has(i*4096+j))continue
+      for(const {id,r,s} of b.region.houses(b.cx,b.cz,radius)){
+        if(r[6]!==9||serviceRole(id)!=='carport')continue
+        const p=r[1]
+        g.fillStyle='#04c400'
+        g.beginPath()
+        g.moveTo(s.x+p[0]*.1,s.z+p[1]*.1)
+        for(let k=2;k<p.length;k+=2)g.lineTo(s.x+p[k]*.1,s.z+p[k+1]*.1)
+        g.closePath()
+        g.fill()
+      }
+      return
+    }
+}
+
 export function paintPublic(g,b){
+  if(b.level<2)coveredParking(g,b)
   if(b.level<2||b.quality>0)paintApproaches(g,b)
   if(near(b,balmoralFrame,61)){
     local(g,balmoralFrame)

@@ -1,5 +1,6 @@
 import {section,surface,sideV,sides,number,groundPoint} from './station-index.js'
 import {canopies} from './station-plans.js'
+import {sailPlan} from './station-arches.js'
 
 // All furniture is located from the *boarding* line, not from the rail
 // corridor centre. A train, the cabin display and a pedestrian test the
@@ -143,14 +144,19 @@ export function layout(s){
         obstacle(u,v,2.257,.546)
       }
     }else if(style==='fabric'){
-      for(let u=l+4;u<r-2;u+=6.32){
-        const p=section(s,u),v=screenV(s,p)
-        if(accessLane(s,u,1.831))continue
-        const side=s.low?-1:1
-        const pos=v+side*.379
+      const sail=roof.sail=sailPlan(s,roof,roofs.indexOf(roof),accessLane)
+      for(const [index,f] of sail.frames.entries())if(f.pillar){
+        obstacle(f.u,f.post,.185,.416)
+        // The lamp faces up. Register the luminous patch it forms
+        // on the cloth, with no corresponding point of glare below.
+        const side=sail.side
+        const q=atPlatform(s,f.u,f.v-.338*side)
+        lights.push([q.x,q.z,f.y-.105,f.y-.105-q.y,s.yaw+(side>0?0:Math.PI),0,1])
+        const u=f.u+3
+        if(u>=r||accessLane(s,u,1.831))continue
+        const pos=(f.post+sail.frames[index+2].post)*.5+side*.379
         add('bench',u,pos,side,{width:2.32,yaw:0})
         obstacle(u,pos,2.32,.58)
-        light(atPlatform(s,u,sideV(p,side,1.156)),canopyHeight-.04,side)
       }
     }else if(style==='open')screens(l+.254,r-.254,style)
     else if(large){

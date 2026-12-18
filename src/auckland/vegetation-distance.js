@@ -7,6 +7,7 @@ import {payload,keyOf} from './archive.js'
 import {hash,clamp} from './world.js'
 import {nonTreeReturn} from './vegetation-quay.js'
 import {crownSignal} from './vegetation-reflectance.js'
+import {lowSun} from './vegetation-horizon-light.js'
 import {canopyGLSL} from './canopy-calendar.js'
 import {groveData,readGroveMix} from './outlook-vegetation-data.js'
 
@@ -19,6 +20,7 @@ const common=`
   varying vec3 radii;
   varying vec4 crown;
   varying vec4 season;
+  varying float coastal;
 `
 const vertexShader=common+canopyGLSL+`
   attribute vec4 stand;
@@ -48,12 +50,25 @@ const vertexShader=common+canopyGLSL+`
     // measured crest and limit winter thinning to the deciduous share.
     float deciduous=mod(coverMix,16.)/15.;
     float flowering=floor(coverMix/16.)/15.;
+    #ifndef RIDGE
+      // At this scale a cell can contain a single dominant tree.
+      // Resolve part of the 60 m seasonal mix into whole crowns.
+      float rankFamily=fract(seed*8.653+.023);
+      float broad=smoothstep(.721*rankFamily,.721*rankFamily+.279,deciduous);
+      deciduous=mix(deciduous,broad,.873);
+      flowering=min(flowering,1.-deciduous);
+    #endif
+    coastal=flowering;
     vec4 cycle=canopyCycle(canopyDay+9.*(seed-.5));
     season=vec4((1.-cycle.x)*deciduous,cycle.y*deciduous*cycle.x,
       cycle.z*deciduous,cycle.w*flowering);
-    float width=spread.w*.167*keep*(1.-.264*season.x);
+    float width=spread.w*.167*keep*(1.-.428*season.x);
     float height=stand.w*sqrt(keep);
-    float ry=height*.696+spread.b*.142;
+    #ifdef RIDGE
+      float ry=height*.696+spread.b*.142;
+    #else
+      float ry=height*(.512+.147*spread.g/255.)+spread.b*.077;
+    #endif
     centre=root+vec3(0.,height-ry,0.);
     vec3 eye=normalize(cameraPosition-centre);
     vec3 right=normalize(vec3(eye.z+.00001,0.,-eye.x));
@@ -66,12 +81,13 @@ const vertexShader=common+canopyGLSL+`
     gl_Position=projectionMatrix*viewMatrix*vec4(plane,1.);
   }
 `
-const fragmentShader=common+`
+const fragmentShader=common+lowSun+`
   uniform mat4 projectionMatrix;
   uniform highp sampler3D tufts;
   uniform vec3 sunlight;
   uniform vec3 solarFlux;
   uniform vec3 diffuseFlux;
+  uniform float wetness;
   float contact=1e5;
   float clump=0.;
   float cover=.0;
@@ -105,9 +121,12 @@ const fragmentShader=common+`
     #ifdef RIDGE
       // A regional patch may hold dozens of trees. Break its silhouette
       // into broad crowns first and progressively smaller apical tufts.
-      vec3 stepSize=vec3(.178,.073,.178);
+      vec3 stepSize=vec3(.212,.127,.212);
     #else
-      vec3 stepSize=vec3(.106,.107,.106);
+      // The ellipsoid extends beneath steep ground. Scale the field
+      // in metres so the exposed sprays cannot stretch into streaks.
+      float aspect=clamp(radii.y/max(.214,radii.x),.687,2.479);
+      vec3 stepSize=vec3(.136,.136*aspect,.136);
     #endif
     float twig=textureLod(tufts,mid*stepSize+offset,.0).r;
     float stem=textureLod(tufts,mid*stepSize*.496+offset.zxy,.0).r;
@@ -117,15 +136,15 @@ const fragmentShader=common+`
 
     // Ray-trace a continuous lower canopy and distinct summits. The
     // lobes interleave in depth with those of neighbouring stands.
-    crownHit(a+vec3(0.,.32,0.),b,vec3(.953,.838,.944),.31);
+    crownHit(a+vec3(0.,.209,0.),b,vec3(.924,.797,.903),.31);
     vec2 radial=vec2(cos(6.283*seed),sin(6.283*seed));
     for(int i=0;i<5;i++){
       float k=float(i);
       float phase=fract(seed*5.433+k*.618);
-      float h=.493+.22*fract(seed*7.016+k*.279);
-      float r=.398+.201*phase;
-      float y=.946-h-.298*fract(seed*2.274+k*.37);
-      float d=.443+.182*(1.-phase);
+      float h=.311+.175*fract(seed*7.016+k*.279);
+      float r=.507+.197*phase;
+      float y=.951-h-.274*fract(seed*2.274+k*.37);
+      float d=.342+.202*(1.-phase);
       vec3 base=vec3(radial.x*d,y,radial.y*d);
       crownHit(a-base,b,vec3(r,h,r*.966),phase);
       radial=mat2(-.73737,.67549,-.67549,-.73737)*radial;
@@ -137,27 +156,59 @@ const fragmentShader=common+`
     vec4 tuft=textureLod(tufts,at*1.917,.221*(1.-detail));
     vec4 layer=textureLod(tufts,at*.836,.0);
     vec4 branch=textureLod(tufts,at*4.817,.573*(1.-detail));
-    float foliage=.509*bud+.491*branch.r;
-    if(cover<.469&&foliage<.415-.529*cover)discard;
-    if(season.x>.001&&foliage<.448*season.x+.157*(1.-cover))discard;
+    float foliage=.391*bud+.609*branch.r;
+    if(cover<.496&&foliage<.487-.516*cover)discard;
+    if(season.x>.001&&foliage<.524*season.x+.157*(1.-cover))discard;
+    // Keep the joint envelope normal for the sunlit edge. The small
+    // scales of the same 3D field scatter light in individual sprays.
     vec3 normal=normalize(gradient/radii);
-    vec3 tuftNormal=(tuft.gba-.5)*1.605+(layer.gba-.5)*1.873+(branch.gba-.5)*(1.29*detail);
+    vec3 tuftNormal=(tuft.gba-.5)*1.713+(layer.gba-.5)*1.610+(branch.gba-.5)*(1.667*detail);
     normal=normalize(normal-tuftNormal);
-    float sun=max(.0,dot(normal,sunlight)+.07);
-    float upper=clamp(.47+.642*p.y,.0,1.);
-    float shade=.394+.606*upper;
-    float dense=crown.z;
-    float tint=clamp(.637*crown.y+.231*seed+.24*clump-.184*dense,.0,1.);
+    float upper=clamp(.453+.626*p.y,.0,1.);
+    float sun=max(.0,dot(normal,sunlight)+.077);
+    float tint=clamp(.536*crown.y+.233*seed+.313*clump-.103*crown.z,.0,1.);
     vec3 base=mix(vec3(.031,.073,.039),vec3(.134,.193,.048),tint);
-    base*=mix(vec3(1.),vec3(2.72,.733,.351),season.y);
+    // Match the averaged leaf pigments and light transmission in
+    // outlook-canopy. Several families may occupy the same patch.
+    float daylight=mix(1.,smoothstep(.039,.492,sunVector.y),weatherMode);
+    vec3 dye=mix(vec3(.087,.116,.031),vec3(.106,.157,.034),tint);
+    dye=mix(dye,vec3(.106,.127,.064),coastal);
+    float stain=.417*(seed-.5)+.238*(clump-.5);
+    dye*=vec3(1.+stain,1.,1.-.69*stain);
+    base=mix(base,dye,.789*daylight);
+    base*=mix(vec3(1.),vec3(3.86,.926,.422),season.y);
     base*=mix(vec3(1.),vec3(1.256,1.2,.902),season.z);
     base=mix(base,vec3(.079,.068,.053),season.x);
     base=mix(base,vec3(.365,.025,.019),season.w*smoothstep(.653,.832,tuft.r)*upper);
-    vec3 sky=vec3(.236,.306,.387)*(.754+.473*upper);
-    vec3 direct=vec3(1.651,1.564,1.312)*(sun*shade);
-    vec3 scattering=vec3(.348,.39,.173)*pow(max(.0,dot(ray,sunlight)),4.1);
-    float variation=.231+.642*tuft.r+.458*layer.r+.399*branch.r;
-    vec3 colour=base*variation*(sky*diffuseFlux+(direct+scattering)*solarFlux)*(.468+.532*shade);
+    float opening=smoothstep(.218,.934,upper);
+    float light=daylight*(1.-.823*season.x);
+    float shade=.305+.799*upper;
+    vec3 sky=vec3(.237,.321,.432)*(.628+.622*upper);
+    sky*=1.+light*(.583*opening-.335);
+    sky+=vec3(.184,.248,.247)*max(.0,.784-upper);
+    sky*=1.+.058*daylight;
+    vec3 direct=vec3(1.661,1.578,1.312)*(sun*shade)*(1.-.119*wetness);
+    vec3 scattering=vec3(.369,.436,.148)*pow(max(.0,dot(ray,sunlight)),4.2)*(.317+.814*upper);
+    scattering+=vec3(.997,1.,.759)*light*(.184+.179*max(0.,-dot(normal,sunlight)))*(.264+1.143*upper);
+    float variation=.113+.741*tuft.r+.527*layer.r+.568*branch.r;
+    // The visible stand is the outer envelope of many overlapping sprays.
+    // Attenuate broad low light under the neighbouring crowns, leaving the
+    // uppermost sunward tips free to transmit their direct beam.
+    float clear=smoothstep(.077,1.023,.334*tuft.r+.516*upper+.349*sun+.18*(branch.r-.5));
+    float aperture=(.581+.407*clear)*(1.036-.169*crown.z);
+    #ifndef RIDGE
+      float deep=smoothstep(.563,.991,crown.z);
+      // Light is readily intercepted by the upper layers of a close
+      // stand. In low light less of the beam reaches it to begin with.
+      aperture*=1.-deep*(.093+.168*daylight);
+    #endif
+    vec3 colour=base*variation*aperture*(sky*diffuseFlux+(direct+scattering)*solarFlux)*(.473+.527*shade);
+    if(wetness>.001){
+      float skyView=smoothstep(.05,.84,reflect(ray,normal).y)*(.617+.343*upper);
+      float rim=1.-clamp(-dot(normal,ray),0.,1.);
+      colour+=vec3(.76,.873,1.)*diffuseFlux*(.004+.022*rim*rim*rim*rim)*skyView*wetness;
+    }
+    colour=leafOvercast(colour,base,wetness);
     vec4 clip=projectionMatrix*viewMatrix*vec4(hit,1.);
     gl_FragDepth=.5+.5*(clip.z/clip.w);
     gl_FragColor=vec4(colour,1.);
@@ -231,11 +282,18 @@ class Stands{
       if(y<.128||!crownSignal(red,green,blue,y,h))continue
       const choice=((key>>>16)&255)/255
       const shade=(.67*green+.33*red-32)*.00962
-      const density=Math.min(1,h*.148)
-      const width=Math.min(9.91,(1.516+2.017*Math.sqrt(h))*(.841+choice*.316))
-      const height=(1.201*h+2.494)*(.871+.259*(key>>>24)/255)
+      // Average adjacent LiDAR cells. At the edge of a grove a single
+      // tree can fill a fraction of the footprint but still have a high
+      // crest. In closed woodland the upper surface is more uniform.
+      const surrounding=tone[x?k-1:k+3]+tone[k+7]+tone[z?k-401:k+3]+tone[k+407]
+      const density=clamp(surrounding/Math.max(83,9.15*h),0,1)
+      const width=Math.min(9.91,(1.438+2.017*Math.sqrt(h))*(.841+choice*.316))
+      const height=(1.117*h+1.755+2.772*(1.-density))*(.871+.259*(key>>>24)/255)
       const apron=.39*Math.max(Math.abs(p[i*3+4]-y),Math.abs(p[i*3+304]-y))
-      this.plant(u+a*12,y,v+b*12,height,width,shade,density,apron)
+      // Keep isolated shore tips near the height of the adjoining
+      // support. The tidal opening below them lowers the cell mean.
+      const shoulder=Math.min(1.785,apron*.83)*clamp(1.-y*.081,0,1)
+      this.plant(u+a*12,y,v+b*12,height+shoulder,width,shade,density,apron)
     }
   }
   coarse(p,tone,ridges){
@@ -282,11 +340,13 @@ class Stands{
 
 export class CanopyDistance{
   constructor(outlook,quality,refresh){
-    const {sunlight,tufts,solarFlux,diffuseFlux,canopyDay}=outlook.groves.render.uniforms
+    const {sunlight,tufts,solarFlux,diffuseFlux,sunVector,weatherMode,cloudCover,
+      wetness,canopyDay}=outlook.groves.render.uniforms
     this.limit=outlook.worker?outlook.sight:438
     this.changeover=[4630,5560,6390][quality]
     this.horizon=[14400,18100,20200][quality]
-    const uniforms={sunlight,tufts,solarFlux,diffuseFlux,canopyDay:canopyDay??{value:46},limit:{value:this.limit},
+    const uniforms={sunlight,tufts,solarFlux,diffuseFlux,sunVector,weatherMode,cloudCover,
+      wetness,canopyDay:canopyDay??{value:46},limit:{value:this.limit},
       changeover:{value:this.changeover},horizon:{value:this.horizon}}
     this.regional=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,defines:{RIDGE:1}})
     this.local=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader})

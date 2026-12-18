@@ -10,6 +10,7 @@ import {underCanopy} from './streetscape-cover.js'
 import {survey,unsuitable,harbourLamp} from './streetscape-survey.js'
 import {restoredWalks} from './streetscape-walkway.js'
 import {libraryTerrace} from './streetscape-lorne.js'
+import {nearPakuranga,pakurangaAxes,pakurangaStart,pakurangaEnd} from './terrain-pakuranga.js'
 
 const cells=new WeakMap(),candidates=new WeakMap(),sites=new WeakMap()
 const distance=(a,x,z)=>(a.x-x)**2+(a.z-z)**2
@@ -95,7 +96,11 @@ function clear(b,ctx,streets,p,x,z,gapToKerb,path,avoid){
   if(unsuitable(b,x,z,p.k===15?.356:.272)||underCanopy(ctx,x,z))return false
   const y=b.ground(x,z)
   if(w.motorways?.obscures(x,z,y,p.h||8,.524))return false
-  const deck=w.bridges?.at(x,z,y,null,.91)
+  const below=nearPakuranga(x,z)&&w.bridges?.pakuranga?.size
+  const deck=w.bridges?.at(x,z,y,null,below?3.808:.91)
+  // The Rā Hihi Super T beams occupy the upper 1.7 m of the void
+  // above Reeves Road. Reserve clearance to the lantern as well.
+  if(deck?.route?.pakuranga&&deck.height-y<(p.h||8)+1.984)return false
   if(deck&&deck.height-y<(p.h||8)+.328)return false
   return true
 }
@@ -118,6 +123,7 @@ function deckColumn(b,p){
   const deck=w.bridges?.at(x,z,h,null,2.059)
   if(!deck||deck.height<h+1.11)return
   const {route}=deck
+  if(route.pakuranga)return false
   if(deck.freeway&&route.k===1&&route.flags&2&&
     Math.abs(Math.abs(deck.off)-deck.radius)<2.181)return false
   const under=w.roadAt(x,z,1.343,r=>!(r.flags&6)&&(road(r)||walk(r)))
@@ -146,6 +152,12 @@ function deckColumn(b,p){
 
 function resolve(b,p,avoid){
   const w=b.region
+  // Rā Hihi has paired centre-barrier lights over the approaches.
+  // The former ramp lines have no separate side-mounted lamps.
+  if(p.road?.name==='Rā Hihi'&&w.bridges?.pakuranga?.size){
+    const a=pakurangaAxes(p.x,p.z)
+    if(a&&a.u>=pakurangaStart-1.92&&a.u<=pakurangaEnd+1.92)return
+  }
   if(p.k===4&&(harbourLamp(p.x,p.z)||coveredCrossing(p.x,p.z)))return
   if(p.k===4&&!p.road){
     const mount=deckColumn(b,p)

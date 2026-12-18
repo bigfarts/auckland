@@ -1,5 +1,6 @@
 import {section,groundPoint,sides,sideV,surface} from './station-index.js'
-import {layout,canopyHeight,screenV,accessLane} from './station-layout.js'
+import {layout,canopyHeight,screenV} from './station-layout.js'
+import {fabric} from './station-arches.js'
 
 const lightSteel=0xbcbab4,lining=0xd3d1c6
 const mid=(a,b)=>(a+b)*.5
@@ -7,10 +8,10 @@ function owner(b,s,u){
   return b.covers(...groundPoint(s,u,0))
 }
 
-function lamp(b,p,side,style){
+function lamp(b,p,side){
   const v=sideV(p,side,1.156)
   const y=surface(p,v)+canopyHeight-.04
-  b.box(p.u,y+.024,v,1.144,.063,.151,style==='fabric'?0x575750:0xadaea9,'metal')
+  b.box(p.u,y+.024,v,1.144,.063,.151,0xadaea9,'metal')
   b.box(p.u,y,v,1.08,.019,.103,0xf4f3e4,'stationLight')
 }
 
@@ -55,40 +56,6 @@ function end(b,s,u,style){
   const p=measures(s,u,style)
   b.box(u,p.y+.103,mid(p.a,p.c),.074,.243,p.c-p.a+.036,0x767d80,'metal',.66)
 }
-function fabric(b,s,roof){
-  // Kingsland's tensioned canopies. Each arched bow works as a shallow
-  // triangulated truss. The membrane dips in the middle of each bay.
-  const {l,r}=roof,n=Math.max(1,Math.round((r-l)/4.523))
-  const span=(r-l)/n,steps=b.level===2?3:b.level?5:9
-  const node=(p,k,dip=0)=>[p.u,p.y+.088+Math.sin(k*Math.PI)*.461-dip,p.a+(p.c-p.a)*k]
-  for(let i=0;i<n;i++){
-    const u=l+(i+.5)*span
-    if(!owner(b,s,u))continue
-    const rows=[measures(s,u-span*.5,'fabric'),measures(s,u,'fabric'),measures(s,u+span*.5,'fabric')]
-    const [a,m,p]=rows
-    for(let j=1;j<=steps;j++){
-      const k=(j-1)/steps,h=j/steps
-      b.face('stationSail',0xece9dc,node(a,k),node(a,h),node(m,h,.063),node(m,k,.063),
-        [0,k-.5,0,h-.5,.5,h-.5,.5,k-.5])
-      b.face('stationSail',0xf0ede1,node(m,k,.063),node(m,h,.063),node(p,h),node(p,k),
-        [.5,k-.5,.5,h-.5,1,h-.5,1,k-.5])
-      if(!b.level){
-        b.line(...node(a,k,.042),...node(a,h,.042),.042,.041,lightSteel,'metal')
-        if(j%2)b.line(...node(a,k,.053),a.u,a.y-.025,node(a,h)[2],.026,.027,lightSteel,'metal')
-      }
-    }
-    for(const k of [0,1])b.line(...node(a,k,.042),...node(p,k,.042),.106,.121,lightSteel,'metal')
-    const v=a.back
-    if(!accessLane(s,a.u,.61)){
-      b.box(a.u,a.y-.051,mid(a.a,a.c),.144,.167,a.c-a.a,lightSteel,'metal')
-      if(b.level<2){
-        b.box(a.u,a.y-1.594,v,.159,3.19,.169,lightSteel,'metal')
-        b.line(a.u,a.y-.971,v,a.u,a.y-.144,v+(s.low?-1:1)*1.118,.079,.068,lightSteel,'metal')
-      }
-    }
-  }
-}
-
 export function canopies(b,s){
   const {roofs,lights}=layout(s)
   for(const roof of roofs){
@@ -106,11 +73,11 @@ export function canopies(b,s){
     if(owner(b,s,r))end(b,s,r,style)
   }
   if(b.level===2)return
-  for(const [x,z,,h] of lights){
-    if(h>4||!b.covers(x,z))continue
+  for(const [x,z,,h,,,indirect] of lights){
+    if(indirect||h>4||!b.covers(x,z))continue
     const u=(x-s.x)*s.tx+(z-s.z)*s.tz
     const v=(z-s.z)*s.tx-(x-s.x)*s.tz
     const p=section(s,u)
-    lamp(b,p,v<mid(p.a,p.b)?-1:1,roofs.find(q=>q.l<=u&&q.r>=u)?.style)
+    lamp(b,p,v<mid(p.a,p.b)?-1:1)
   }
 }

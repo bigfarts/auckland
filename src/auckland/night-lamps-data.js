@@ -21,6 +21,7 @@ import {boards,wharfX,wharfZ,wharfAngle,rampY,rampZ} from './onewa-levels.js'
 import {home,toVilla} from './archive.js'
 import {verge,lampSites} from './harbour-fittings.js'
 import {bridgePoint,crest,level} from './crossing.js'
+import {pakurangaLights} from './terrain-pakuranga.js'
 import {towerX,towerZ,plaza} from './tower.js'
 import {noise} from './world.js'
 
@@ -38,7 +39,7 @@ export const kind={
   porch:18, sconce:19, boarding:20, crane:21, service:22, warning:23, ship:24,
   strip:25, saloon:26, covered:27,
   portSide:28, starboard:29, masthead:30, stern:31, shelter:32,
-  whiteEdge:33, blueEdge:34, apron:35, bronze:36, opal:37, riser:38, reflector:39, railGuide:40, lowRail:41
+  whiteEdge:33, blueEdge:34, apron:35, bronze:36, opal:37, riser:38, reflector:39, railGuide:40, lowRail:41, reflectedStrip:42
 }
 const factor=Math.PI/128
 function head(x,y,z,h,a,type){
@@ -196,6 +197,8 @@ function landmarks(tiles,bridges,sailing){
     const h=11.099
     fixed.push(surveyed(u,v,level(s,r)+h,h,Math.atan2(u-x,v-z),kind.bridge))
   }
+  for(const [x,z,y,h,yaw] of pakurangaLights)
+    fixed.push(surveyed(x,z,y,h,yaw,kind.bridge))
   // Navigation markers at the central channel and the ends of the
   // illuminated truss. A separate obstruction beacon caps the antenna.
   for(const side of [-1,1]){
@@ -241,8 +244,8 @@ function landmarks(tiles,bridges,sailing){
     lamp[7]=.193+.157*lamp[7]
     fixed.push(lamp)
   }
-  for(const [x,z,y,h,yaw,length] of stationLights){
-    const p=surveyed(x,z,y,h,yaw,length?kind.strip:h<4?kind.linear:kind.station)
+  for(const [x,z,y,h,yaw,length,indirect] of stationLights){
+    const p=surveyed(x,z,y,h,yaw,indirect?kind.reflectedStrip:length?kind.strip:h<4?kind.linear:kind.station)
     if(length)p[7]=length
     fixed.push(p)
   }

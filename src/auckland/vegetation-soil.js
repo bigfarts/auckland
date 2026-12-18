@@ -4,6 +4,7 @@ import {vec,up,move,polar,tint,tau} from './vegetation-geometry.js'
 import {vergeCoordinates} from './vegetation-lawn.js'
 import {fallenLeavesVisible,lawnGLSL} from './canopy-calendar.js'
 import {windTime} from '../materials.js'
+import {shopOpening,shopWell} from './vegetation-shop-well.js'
 
 // Contact details for trunks and garden beds. Use the raised pavement
 // triangles so that a well on a sloped verge need not be a flat disc.
@@ -276,6 +277,14 @@ export function plantingBed(site,x,z,r,key,canopy=false,row=null){
     if(r<.24)return
   }
   const rnd=jitterSeed(key)
+  if(canopy){
+    const plan=shopOpening(site,x,z,r)
+    if(plan){
+      const {soil,centre,count,inner}=shopWell(site,plan,key)
+      if(b.quality)scatter(b,soil,centre,count,inner,rnd,true)
+      return
+    }
+  }
   const g=b.batch('plantBed'),steps=canopy?17:10
   const c=canopy?tint(0xfff4e2):tint(0xf3f9ec)
   const lift=canopy?clamp(r*.087,.036,.102):.022

@@ -14,6 +14,9 @@ const materials=new Proxy({compact:true},{
 export class District extends Build{
   constructor(world,x,z,size,level,quality){
     super(null,materials)
+    // Streamed geometry has no baked index offsets. Keep legacy cap
+    // counts on other builds, including the harbour light field.
+    this.trimCapSeams=true
     this.ox=x;this.oz=z;this.size=size
     this.cx=x+size/2;this.cz=z+size/2
     this.level=level;this.quality=quality

@@ -149,6 +149,9 @@ def annotate(root):
     # Two further retired small-garage footprints here lie under
     # measured new terrace entrances and their paved end court.
     omit.update({-165261212226,3657533,3657979,3720967})
+    # The old house east of Dress Smart is a vacant grass plot in
+    # BA32_1000_4707. No returns rise above the 2024 terrain there.
+    omit.add(3957731)
     # The OSM amenity ring encloses the Kohimarama School grounds.
     # LINZ records separate buildings within the playing fields.
     omit.add(-32347239)

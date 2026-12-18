@@ -9,7 +9,7 @@ import {columnSite} from './streetscape-columns.js'
 import {usableRoad,vergeLanes} from './streetscape-verge.js'
 import {restoredWalks} from './streetscape-walkway.js'
 
-const sizes=new Set([22,23,24,25,26,27,29,32,34,45])
+const sizes=new Set([22,23,24,25,26,27,29,32,34,45,56])
 const cache=new WeakMap()
 
 function layout(block,ox,oz){

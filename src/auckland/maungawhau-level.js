@@ -1,7 +1,8 @@
+import {gateDecks,puhiGrade,puhiSite,puhiWalk} from './maungawhau-puhi.js'
 import {ascentGrade,ascentSite} from './maungawhau-ascent.js'
 import {sections,crater} from './maungawhau-survey.js'
 
-export const tihiSite=(x,z,pad=0)=>ascentSite(x,z,pad)||x>1170-pad&&x<1336+pad&&z>2202-pad&&z<2422+pad
+export const tihiSite=(x,z,pad=0)=>puhiSite(x,z,pad)||ascentSite(x,z,pad)||x>1170-pad&&x<1336+pad&&z>2202-pad&&z<2422+pad
 const clamp=t=>Math.max(0,Math.min(1,t))
 const key=(x,z)=>Math.floor(x/6)*8192+Math.floor(z/6)
 const cells=new Map()
@@ -35,7 +36,7 @@ function index(e){
     if(!cells.has(k))cells.set(k,[])
     cells.get(k).push(e)
   }
-  tihiDecks.push(e)
+  if(!e.puhi)tihiDecks.push(e)
 }
 
 function lay(rows,route){
@@ -56,6 +57,8 @@ function lay(rows,route){
   }
 }
 sections.forEach(lay)
+puhiWalk.forEach(index)
+gateDecks.forEach(index)
 
 export function tihiFloor(x,z){
   const nearby=cells.get(key(x,z))
@@ -87,11 +90,13 @@ export function tihiMargin(x,z,r=0){
 // metre DTM intermittently includes the top of the timber, especially
 // at changes of grade. Preserve the original hollows and pā terraces.
 export function tihiGrade(x,z,raw){
+  if(puhiSite(x,z))raw=puhiGrade(x,z,raw)
   if(ascentSite(x,z))raw=ascentGrade(x,z,raw)
   const nearby=cells.get(key(x,z))
   if(!nearby)return raw
   let result=raw
   for(const e of nearby){
+    if(e.puhi)continue
     if(Math.min(e.a[1],e.b[1])>raw+.27)continue
     const d=distance(e,x,z)
     if(d>=1.36)continue

@@ -36,6 +36,8 @@ import {cinemaNeighbours} from './architecture-public-capitol-row.js'
 import {melvilleCentre} from './architecture-public-melville.js'
 import {squareStore} from './architecture-public-frey-steps.js'
 import {oConnell} from './architecture-public-oconnell.js'
+import {carport} from './architecture-service-carport.js'
+import {greenhouse} from './architecture-service-greenhouse.js'
 
 const limestone=0xd4cebd,metal=0x777977,concrete=0x938f85
 
@@ -154,6 +156,8 @@ function high(b,m,p,e,low,layer,i){
 
 export function publicBuilding(b,m,outline,lines,low){
   const {r,s,id}=m
+  if(r[6]===9&&carport(b,m,outline,lines))return true
+  if(r[6]===9&&greenhouse(b,m,outline,lines,low))return true
   if(federalBridge(b,id)||vulcanFront(b,id)||oConnell(b,id))return true
   if(id===3973022&&lines.length===8)return melvilleCentre(b)
   if(id===3973296&&lines.length===4)return true

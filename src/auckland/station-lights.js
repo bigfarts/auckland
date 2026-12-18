@@ -4,7 +4,7 @@ import {azimuth,lynnPoint} from './streetscape-lynn.js'
 import {platform} from './streetscape-lynn-levels.js'
 
 // Each record is [east, south, lamp elevation, height above platform,
-// heading from south, optional strip length]. Use the same surveyed
+// heading from south, optional strip length, indirect flag]. Match the
 // positions as the fixtures, including the trench at New Lynn.
 export const stationLights=platforms.flatMap(s=>layout(s).lights)
 for(let i=0;i<12;i++){

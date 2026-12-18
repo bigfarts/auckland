@@ -4,6 +4,7 @@ import {regionalSun} from './daylight.js'
 import {trafficFace} from './streetscape-graphics.js'
 import {campusFace,campusMural} from './streetscape-campus-map.js'
 import {stationFace,lightStationSigns} from './station-signs.js'
+import {payFace} from './streetscape-meter-face.js'
 import {shopFace} from './architecture-signs.js'
 import {illuminateLabels,signLight} from './architecture-light.js'
 const hex=c=>'#'+c.toString(16).padStart(6,'0')
@@ -198,6 +199,7 @@ function wellesley(ctx,s,w,h){
 }
 
 function draw(ctx,s,w,h,colour,bg,mode){
+  if(mode==='meter')return payFace(ctx,s,w,h)
   if(mode==='mural')return campusMural(ctx,s,w,h)
   if(mode==='campus')return campusFace(ctx,s,w,h)
   if(mode==='wellesley')return wellesley(ctx,s,w,h)
@@ -288,11 +290,12 @@ export function lettering(group,mat,labels,level){
   for(const label of labels){
     const w=label[5],h=label[6]
     const traffic=label[9]==='traffic'||label[9]==='station'
-    const density=traffic?[284,132,61][level]:
+    const meter=label[9]==='meter'
+    const density=meter?618:traffic?[284,132,61][level]:
       label[9]==='exit'||label[9]==='plate'||label[9]==='fork'?[114,82,41][level]:[198,134,75][level]
     const ppm=Math.min(density,(label[9]==='mural'?634:1450)/w)
     const dx=Math.ceil(ppm*w),dy=Math.ceil(ppm*h)
-    const key=traffic?dx+'_'+dy+'_'+JSON.stringify(label[0]):null
+    const key=meter?'meter_'+dx+'_'+dy+'_'+label[0]:traffic?dx+'_'+dy+'_'+JSON.stringify(label[0]):null
     if(key&&copies.has(key)){copies.get(key).copies.push(label);continue}
     const row={label,copies:[label],dx,dy}
     if(key)copies.set(key,row)
@@ -325,7 +328,7 @@ export function lettering(group,mat,labels,level){
   const v=[],n=[],uv=[],indices=[],lights=[]
   for(const {label,copies,x:ox,y:oy,dx,dy} of board){
     const [s,,,,,,,col,bg,kind]=label
-    const flux=kind==='backlit'?255:kind==='station'?Array.isArray(s)&&s[3]?255:189:signLight(s,kind)
+    const flux=kind==='meter'&&s==='lcd'?102:kind==='backlit'?255:kind==='station'?Array.isArray(s)&&s[3]?255:254:signLight(s,kind)
     ctx.save()
     ctx.translate(ox,oy)
     draw(ctx,s,dx,dy,col,bg,kind)

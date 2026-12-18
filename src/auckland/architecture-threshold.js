@@ -2,6 +2,7 @@ import {clamp} from './world.js'
 import {openingHeight} from './roofs.js'
 import {trunkInPath} from './vegetation-measured.js'
 import {recoverRoof} from './architecture-recovery.js'
+import {serviceRole} from './architecture-service-plan.js'
 
 // All elevations here are relative to the measured base of the footprint.
 // For a split-level house the street can meet either its lower or upper floor.
@@ -111,12 +112,39 @@ function shedAccess(world,e,wall,grade,garage){
   return out
 }
 
+// A mapped lock-up can share its street-facing wall with a house, or
+// retain a bank on that side. Try the walls opening onto the actual lane
+// before settling for a single service door. Keep every fitted entrance.
+function lockup(world,m,lines,wall,first){
+  let best=first,cost=Infinity
+  for(const e of lines){
+    if(e===first.front||e.w<2.76)continue
+    const step=site(world,m,e),bay=garageFit(opening(e,0,Math.min(4.9,e.w-.45)),e,step,wall)
+    const other=shedAccess(world,e,wall,step,bay),g=other.garage
+    if(!g)continue
+    const x=g.x+g.nx*2.44,z=g.z+g.nz*2.44
+    if(world.blocked(x,z,.856)||trunkInPath(x,z,x+g.nx*.46,z+g.nz*.46,1.18))continue
+    const drive=world.roadAt(x,z,5,r=>r.k===21)
+    const direct=drive&&(drive.x-g.x)*g.nx+(drive.z-g.z)*g.nz>.948
+    if(first.service&&(!direct||drive.d>2.172))continue
+    const road=!direct&&world.roadAt(x,z,24,r=>r.k>=3&&r.k<=9&&!(r.flags&6))
+    const approach=road&&(road.x-g.x)*g.nx+(road.z-g.z)*g.nz>1.2
+    const score=(direct?drive.d:approach?8+.14*road.d:14)+.051*Math.abs(e.w-6)
+    if(score<cost){cost=score;best=other}
+  }
+  return best
+}
+
 export function entryPositions(world,m,lines,front,preferred,existing,period){
   if(!preferred&&!existing&&period!=='shed')return {front,door:null,garage:null}
   const wall=recoverRoof(m.r)[3]*.1
   const step=site(world,m,front)
   let garage=garageFit(existing,front,step,wall)
-  if(period==='shed')return shedAccess(world,front,wall,step,garage)
+  if(period==='shed'){
+    const out=shedAccess(world,front,wall,step,garage)
+    const use=out.garage?null:serviceRole(m.id)
+    return use==='garage'||use==='greenhouse'&&!out.service?lockup(world,m,lines,wall,out):out
+  }
   if(!preferred)return {front,door:null,garage}
   const old=period==='villa'||period==='bungalow'
   const approach=old?1.46:1.068

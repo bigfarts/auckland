@@ -4,9 +4,48 @@ import assert from 'node:assert/strict'
 import * as T from '../vendor/three/three.module.js'
 import {home,toVilla} from '../src/auckland/archive.js'
 import {plantBands,ranges} from '../src/auckland/vegetation-materials.js'
+import {seasonalShoots} from '../src/auckland/vegetation-phenology.js'
 import {tipPattern} from '../src/auckland/vegetation-growth.js'
 import {treeMeshes} from '../src/auckland/vegetation-lod.js'
 import {plant} from '../src/auckland/vegetation-flora.js'
+
+// Lobes, stalks and tips retain their positions and shade as they
+// approach. Partial leaf drop must remove the same physical blades.
+function leafBlades(compact=false,near=false){
+  const g=seasonalShoots(tipPattern(0,compact,near),'plane',true)
+  const {uv,leafOrder,position,normal}=g.attributes
+  const order=[],points=new Set()
+  let area=0
+  for(let i=0;i<g.index.count;i+=3){
+    const a=g.index.getX(i)
+    if(uv.getX(a)<0)continue
+    const k=leafOrder.getX(a)
+    assert.equal(k,leafOrder.getX(g.index.getX(i+1)))
+    assert.equal(k,leafOrder.getX(g.index.getX(i+2)))
+    if(order.at(-1)!==k)order.push(k)
+    const p=j=>new T.Vector3().fromBufferAttribute(position,g.index.getX(i+j))
+    const origin=p(0)
+    area+=.5*p(1).sub(origin).cross(p(2).sub(origin)).length()
+  }
+  for(let i=0;i<uv.count;i++){
+    if(uv.getX(i)<0)continue
+    const v=uv.getY(i)
+    assert(v>.02&&v<=.502||v>.524&&v<1,'leaf crossed a row of the atlas')
+    points.add([position.getX(i),position.getY(i),position.getZ(i),
+      normal.getX(i),normal.getY(i),normal.getZ(i),uv.getX(i),v,
+      leafOrder.getX(i)].join(','))
+  }
+  assert.ok(order.length>20&&area>.4)
+  return {points,order,area}
+}
+const tiers=[leafBlades(true),leafBlades(),leafBlades(false,true)]
+for(const [i,coarse] of tiers.slice(0,2).entries()){
+  const fine=tiers[i+1]
+  assert.deepEqual(coarse.order,fine.order)
+  assert.ok(fine.points.size>coarse.points.size)
+  for(const p of coarse.points)assert.ok(fine.points.has(p),'leaf corner moved')
+  assert.ok(Math.abs(fine.area/coarse.area-1)<.027,'abrupt jump in leaf coverage')
+}
 
 // The trunk and its petiole bases share one batch, so each triangle
 // must carry exactly one surface code. The procedural growth rings
@@ -130,6 +169,15 @@ for(const quality of [0,1,2]){
     const root=fold.attributes.shootRoot
     assert.equal(root.itemSize,4)
     assert.equal(root.count,fold.attributes.position.count)
+    if(form==='plane'){
+      const {leafOrder}=fold.attributes
+      // Every lateral from a shared support must turn at the same time.
+      for(let i=1;i<root.count;i++){
+        if(root.getX(i)!==root.getX(i-1)||root.getY(i)!==root.getY(i-1)||
+            root.getZ(i)!==root.getZ(i-1))continue
+        assert.equal(leafOrder.getX(i),leafOrder.getX(i-1))
+      }
+    }
     const tag=i=>root.getW(fold.index.getX(i))
     for(let i=0;i<fold.index.count;i+=3){
       assert.equal(tag(i+1),tag(i))
@@ -150,6 +198,17 @@ for(const quality of [0,1,2]){
       sampled+=count
     }
     assert.equal(sampled,formData.shoots.length)
+  }
+  if(quality){
+    const plane=trees.cohorts.find(c=>c.form==='plane').shoots[0]
+    const centre=new T.Vector3().fromArray(mat.vegetation.tips.get('plane').matrices,12).applyMatrix4(plane.m)
+    const [u,v]=toVilla(x+centre.x,z+centre.z)
+    mat.plantEye.set(u,centre.y-home.alt,v)
+    trees.update()
+    assert(plane.near.visible&&plane.near.count)
+    assert(plane.near.geometry.index.count>tipPattern(0).index.count)
+    observe(-49,16)
+    assert(!plane.near.visible)
   }
   // Put the lens on the first shrub shoot. The higher segment count
   // has to disappear again on exit, even in the mobile tier.

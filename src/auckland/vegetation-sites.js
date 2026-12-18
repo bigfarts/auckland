@@ -27,6 +27,7 @@ import {coastalSupport} from './vegetation-tidal.js'
 import {civicTrees} from './vegetation-civic.js'
 import {onSharedStreet,streetGrates} from './vegetation-promenades.js'
 import {freyReturn,freyCanopy} from './vegetation-freyberg.js'
+import {kiwiCanopy} from './vegetation-kiwi.js'
 import {terraceReturn,terraceRoot,cookCanopy} from './vegetation-terraces.js'
 import {groundStep,meshVertex,retainedHeight} from './streetscape-height.js'
 import {nearAlbert,across} from './streetscape-albert-levels.js'
@@ -110,18 +111,36 @@ export class PlantingSite{
     }
     return false
   }
-  paved(x,z){
+  forecourtPads(){
     const b=this.block
-    if(this.inBerm(x,z,false))return true
-    if(!this.pads)this.pads=Array.from(forecourts(this.world,b.cx,b.cz,b.size*.5),p=>
+    return this.pads??=Array.from(forecourts(this.world,b.cx,b.cz,b.size*.5),p=>
       p.points?{path:p.points.flat()}:p)
-    for(const p of this.pads){
+  }
+  paved(x,z){
+    if(this.inBerm(x,z,false))return true
+    for(const p of this.forecourtPads()){
       if(p.path){if(within(p.path,x,z))return true;continue}
       const u=x-p.cx,v=z-p.cz,depth=u*p.nx+v*p.nz
       if(depth>=0&&depth<p.depth&&Math.abs(u*p.nz-v*p.nx)<p.w*.5+.53&&
          (!p.loading||!this.inBerm(x,z,true)))return true
     }
     return false
+  }
+  // A shop apron extends beyond either end of its measured frontage.
+  // Check that the entire opening fits inside this painted stroke. A
+  // partial overlap still belongs to the planted verge or to its path.
+  shopReturn(x,z,radius){
+    if(!this.houses.length)return
+    for(const p of this.forecourtPads()){
+      if(!p.shop||p.depth>=10.82)continue
+      const clear=Math.min(3.89,1.47+.48*p.depth)-radius
+      if(clear<=0)continue
+      const dx=x-p.cx,dz=z-p.cz
+      const u=Math.abs(dx*p.nz-dz*p.nx)-p.w*.5-.415
+      if(u>=clear)continue
+      const v=dx*p.nx+dz*p.nz-p.depth+1.44
+      if(Math.max(0,u)**2+v*v<clear*clear)return p
+    }
   }
   clearOfWalls(x,z,margin){
     for(const m of this.houses){
@@ -346,6 +365,7 @@ export function* resolvedTrees(site,pad=0,withPits=true){
   yield* civicTrees(site,r)
   yield* streetGrates(site,r)
   yield* freyCanopy(site,r)
+  yield* kiwiCanopy(site,r)
   yield* cookCanopy(site,r)
   yield* plazaCanopy(site,r)
   yield* marketCanopy(site,r)

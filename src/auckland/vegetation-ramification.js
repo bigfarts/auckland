@@ -176,7 +176,18 @@ function roots(cfg,rnd,wood){
     const start=polar(a,.29*r,rnd(1.241,flange?3.323:2.19)*h)
     const heel=polar(a+.061,r*1.04,.612*h)
     const jog=polar(a-.124,w*.723,.021)
-    wood([start,heel,jog,polar(a+.046,w,-.126)],[.658*h,.591*h,.247*h,.072*h],1,true)
+    if(cfg.clear){
+      // The flutes of these street trees continue into the exposed soil.
+      // Follow an oblique buttress out of the stem before diving through
+      // the ground. Keep the last section inside the existing root plate.
+      const rise=mix(.82,1.24,clamp((h/r-.69)*2.51,0,1))
+      const knee=polar(a+.076,1.147*r,1.82*h*rise)
+      const rib=polar(a-.074,Math.min(w*.786,r*1.576),1.036*h*rise)
+      const toe=polar(a-.01,Math.min(w*.93,r*1.821),.487*h*rise)
+      start.y+=1.486*h*rise
+      wood([start,knee,rib,toe,polar(a+.046,w,-.126)],
+        [.658*h,.48*h,.386*h,.277*h,.084*h],1,true)
+    }else wood([start,heel,jog,polar(a+.046,w,-.126)],[.658*h,.591*h,.247*h,.072*h],1,true)
   }
 }
 

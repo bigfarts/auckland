@@ -3,6 +3,7 @@
 // Positions are NZTM metres in the same frame as the deck stations.
 import {surfaceAt} from './archive.js'
 import {nearEstuary,estuaryBank} from './terrain-estuary.js'
+import {nearPakuranga,pakurangaBank} from './terrain-pakuranga.js'
 const cell=(x,z)=>Math.floor(x/32)*32768+Math.floor(z/32)
 const clamp=(v,a,b)=>v<a?a:v>b?b:v
 const smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t)
@@ -28,6 +29,7 @@ export function seats(owners){
     joints.set(k,{s,p,sign})
   }
   for(const list of owners.values())for(const s of list){
+    if(s.route.pakuranga)continue
     if(s.start)end(s,s.a,-1)
     if(s.end)end(s,s.b,1)
   }
@@ -67,6 +69,7 @@ function supported(world,pad){
   return Math.abs(p.y-approach)<(road?1.24:1.53)
 }
 export function seatHeight(pads,world,x,z,h){
+  if(pads.pakuranga&&nearPakuranga(x,z))h=pakurangaBank(x,z,h)
   const slots=pads.get(cell(x,z))
   if(!slots)return h
   let best=0,y=h,total=0,blend=0,covering=0

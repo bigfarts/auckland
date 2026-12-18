@@ -5,7 +5,9 @@ import {corners,edges,fascia,houseWall,housePeak,edgeLevel} from './roofs.js'
 import {correctSheds} from './architecture-shed-far.js'
 import {recoverRoof} from './architecture-recovery.js'
 import {oldEnvelopes,correctedBlocks} from './architecture-recovery-far.js'
-import {obsoleteShapes} from './architecture-clearance.js'
+import {obsoleteShapes,shapeHash} from './architecture-clearance.js'
+import {pakurangaRanges} from './terrain-pakuranga-survey.js'
+import {pakurangaOutlook} from './outlook-pakuranga.js'
 import {oldTerraces,attachedOutlook} from './architecture-attached-far.js'
 import {oldRoofLevels} from './roof-levels.js'
 import {retailLevels} from './architecture-hall-mass.js'
@@ -283,12 +285,17 @@ function unpack(i,j,b){
   const s=new Int8Array(p.buffer,p.byteOffset,p.length)
   const prior=oldTerraces(i,j,p,n,len,oldEnvelopes(i,j,p,n))
   const roofs=oldHalls(i,j,p,n,len,oldRoofLevels(i,j,p,n,len,prior))
-  const rows=obsoleteShapes(i,j,p,n,len,roofs)
+  const rows=pakurangaRanges(i,j,p,n,len,obsoleteShapes(i,j,p,n,len,roofs),shapeHash)
+  const flyover=j===5&&(i===8||i===9)
   let extra
-  if(roofs){
+  if(roofs||flyover){
     const delta=new Envelope()
     const sheet={x:1200*i,z:1200*j}
-    for(const q of roofs)building(delta,sheet,q.r)
+    if(roofs)for(const q of roofs)building(delta,sheet,q.r)
+    if(flyover){
+      delta.mode=solid
+      pakurangaOutlook(delta,i,j)
+    }
     extra=delta.finish()
   }
   const count=n+(extra?extra.position.length/3:0),size=len+(extra?extra.index.length:0)
@@ -308,8 +315,8 @@ function unpack(i,j,b){
     uv[k*2+1]=p[14*n+k]|p[15*n+k]<<8
   }
   correctSheds(position,p,n)
-  if(rows){
-    const kept=correctedBlocks(i,j,n,rows,extra,position,owner,colour,uv,index,s,len)
+  if(rows||extra){
+    const kept=correctedBlocks(i,j,n,rows||[],extra,position,owner,colour,uv,index,s,len)
     return {position,owner,colour,uv,index:kept}
   }
   let prev=0

@@ -81,7 +81,8 @@ assert.equal(tihiFloor(1289.4,2211.8),180.805)
 assert.equal(tihiFloor(1257,2399.3),195.621)
 assert.equal(sections[1].reduce((n,p)=>n+Math.abs(p[6]||0),0),107)
 assert(triangles>13000&&triangles<62000)
-assert(tihiDrive(4828459)&&!tihiDrive(976502363)&&!tihiDrive(590305700))
+assert(tihiDrive(4828459)&&tihiDrive(976502363)&&tihiDrive(590305700))
+assert(tihiDrive(9779433)&&!tihiDrive(304033994))
 assert(bedPlants.length>=250&&gardenRocks.length>=125)
 
 // Crossfall is small on the crown and reverses as the slope curves.

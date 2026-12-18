@@ -8,7 +8,9 @@ import {alban,albanBlocked,albanFloor} from './architecture-public-alban-plan.js
 import {capitol,capitolBlocked,capitolFloor} from './architecture-public-capitol-plan.js'
 import {frey,nearFrey,freyFloor,freyBlocked} from './architecture-public-frey-plan.js'
 import {oc,ocStoreBlocked} from './architecture-public-oconnell-plan.js'
+import {serviceRole} from './architecture-service-plan.js'
 import {hotelAirbridge,grand,grandAccess,grandFloor,grandBlocked} from './architecture-public-federal-plan.js'
+import {kiwi,nearKiwi,kiwiAccess,kiwiFloor,kiwiBlocked} from './architecture-kiwi-plan.js'
 import {waitakere,nearWaitakere,waitakereFloor,waitakereBlocked,waitakereAccess} from './architecture-public-waitakere-lane.js'
 
 // The face is the leading edge of the portico slab in the Remuera
@@ -109,6 +111,8 @@ function local(x,z){
   return [(x-a.x)*a.c+(z-a.z)*a.s,-(x-a.x)*a.s+(z-a.z)*a.c]
 }
 export function porticoArcade(id,x,z,r=.218){
+  if(id===kiwi.id&&kiwiAccess(x,z,r))return true
+  if(serviceRole(id)==='carport')return true
   if(id===oc.royal)return !ocStoreBlocked(x,z,r)
   if(id===frey.hall||id===frey.wing)return !freyBlocked(x,z,r)
   if(hotelAirbridge(id))return true
@@ -136,6 +140,10 @@ export function porticoArcade(id,x,z,r=.218){
   return v>a.back+r&&Math.abs(u)<2.238-r
 }
 export function publicFloor(x,z,world){
+  if(nearKiwi(x,z)){
+    const h=kiwiFloor(x,z,world)
+    if(h!=null)return h
+  }
   if(nearFrey(x,z)){
     const h=freyFloor(x,z,world)
     if(h!=null)return h
@@ -198,6 +206,7 @@ export function publicFloor(x,z,world){
   return stepLevel(index)
 }
 export function publicBlocked(x,z,r=.218){
+  if(nearKiwi(x,z)&&kiwiBlocked(x,z,r))return true
   if(x>1562&&x<1580&&z> -1064&&z< -1014&&ocStoreBlocked(x,z,r))return true
   if(nearFrey(x,z)&&freyBlocked(x,z,r))return true
   if(x> -303&&x< -258&&z>3441&&z<3481&&capitolBlocked(x,z,r))return true

@@ -31,7 +31,7 @@ export class Transport{
     this.trains=new Points(rows.platforms,titled)
     this.ferries=new Points(rows.terminals,titled)
     this.mooring=new Points(rows.berths,(w,d)=>({length:metre(w),depth:metre(d)}))
-    this.parkingMeters=new Points(rows.meters)
+    this.parkingMeters=new Points(rows.meters,area=>({k:56,area}))
     this.mobility=new Points(rows.mobility,(spaces,type)=>({spaces,type}))
     this.taxi=new Points(rows.taxi)
     this.lanes=rows.lanes

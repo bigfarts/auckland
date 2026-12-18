@@ -5,6 +5,7 @@ import {universityArcade} from './university.js'
 import {hallSide,walkSide} from './vegetation-glasshouse-plan.js'
 import {pembridgeOpen} from './architecture-pembridge-plan.js'
 import {upperAccess} from './architecture-waikohanga-plan.js'
+import {officeOpen,officePlate} from './architecture-link-office-plan.js'
 import {atkinOpen} from './architecture-atkin-plan.js'
 import {rotundaID} from './vegetation-rotunda-plan.js'
 import {wharfSites,wharfArcade} from './architecture-wharf-plans.js'
@@ -123,6 +124,7 @@ function plan(m,world){
 }
 
 export function retailWalk(m,world){
+  if(officePlate(m.id))return empty
   if(m.r[6]!==4&&m.id!==3968089&&!inset[m.id]&&!surveyedAwnings[m.id]&&!hallSites[m.id]?.inset&&!commercialUse(m.r))return empty
   if(!plans.has(m))plans.set(m,plan(m,world))
   return plans.get(m)
@@ -130,6 +132,7 @@ export function retailWalk(m,world){
 export function insideArcade(m,x,z,r,world){
   if(pembridgeOpen(m.id,x,z,r))return true
   if(upperAccess(m.id,x,z,r))return true
+  if(officeOpen(m.id,x,z,r))return true
   if(atkinOpen(m.id,x,z,r))return true
   // The Silverdale café sits below an upper car park. Its two levels
   // use the terrain's height-aware retaining and passage checks.

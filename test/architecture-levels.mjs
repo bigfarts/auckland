@@ -7,8 +7,7 @@ import {gunzipSync} from 'node:zlib'
 import {district} from './district.mjs'
 import {outlook} from '../src/auckland/outlook-build.js'
 import {roofFixtures} from '../src/auckland/outlook-roof-fixtures.js'
-import {roofPages} from '../src/auckland/roof-levels-data.js'
-import {applyRoofLevels,oldRoofLevels,splitLevel,coverTypes} from '../src/auckland/roof-levels.js'
+import {roofPages,applyRoofLevels,oldRoofLevels,splitLevel,coverTypes} from '../src/auckland/roof-levels.js'
 import {within,pathBounds} from '../src/auckland/world.js'
 import {roofUniforms} from '../src/auckland/architecture-roof-shader.js'
 import {profile} from '../src/auckland/architecture-elevation.js'
@@ -76,9 +75,26 @@ for(const [key,[count,size,...records]] of Object.entries(roofPages)){
       assert.equal(r[3],shape[3])
       assert.deepEqual(r[10],shape[10])
       assert.equal(r[8],0)
-      const [height,upper]=r[10][0]
-      assert(height>r[3]+26)
-      for(let k=0;k<upper.length;k+=2)assert(within(r[1],upper[k],upper[k+1]))
+      let previous=r[3]
+      for(const [height,upper] of r[10]){
+        assert(height>previous+20)
+        for(let k=0;k<upper.length;k+=2)assert(within(r[1],upper[k],upper[k+1]))
+        previous=height
+      }
+      assert(r[10][0][0]>r[3]+26)
+      if(id===4041539){
+        // The east spur is below Rā Hihi. The old full-height roof
+        // crossed its fascia. Check the low roof and both upper decks.
+        for(const [x,z,y] of [[10844.5,6487.5,14.4],[10839.5,6481.5,17.6],[10755.5,6520.5,19.8]]){
+          const u=(x-sheet.x)*10,v=(z-sheet.z)*10
+          assert(within(r[1],u,v))
+          let level=r[3]
+          for(const [rise,path] of r[10])if(within(path,u,v))level=rise
+          assert.equal((r[2]+level)/10,y)
+        }
+        const units=roofFixtures({x:sheet.x,z:sheet.z,b:[r]},city)
+        assert.equal(units.position.length,4*36)
+      }
       if(count)assert(old.some(q=>q.first===first&&q.end===first+count))
       const packed=packRoofs(i,j,[shape])
       assert(packed.readUInt32LE(0)>0)

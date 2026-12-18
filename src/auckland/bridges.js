@@ -5,6 +5,8 @@ import {applyPavement,bridgeKerb} from './terrain-sidewalks.js'
 import {cookBridge} from './terrain-parking.js'
 import {estuaryDeck,estuaryPlan,nearEstuary} from './terrain-estuary.js'
 import {estuaryMesh} from './terrain-estuary-mesh.js'
+import {nearPakuranga,pakurangaDeck,pakurangaWaypoints} from './terrain-pakuranga.js'
+import {pakurangaMesh} from './terrain-pakuranga-mesh.js'
 import {gullyMesh} from './terrain-gully-deck.js'
 import {gullyWay,gullyDeck,nearGully} from './terrain-gully.js'
 import {symondsWay,symondsDeck} from './terrain-wellesley-cut.js'
@@ -29,6 +31,8 @@ import {pembridgeLink} from './architecture-pembridge-plan.js'
 import {entranceDeck} from './architecture-pembridge.js'
 import {upperBridge} from './architecture-waikohanga-plan.js'
 import {flatsBridge} from './architecture-waikohanga.js'
+import {officeBridge} from './architecture-link-office-plan.js'
+import {officeDeck} from './architecture-link-bridge.js'
 const hash=(i,j)=>i*32768+j
 const tile=(x,z)=>hash(Math.floor(x/60),Math.floor(z/60))
 
@@ -39,6 +43,7 @@ export class Bridges{
     this.motorways=motorways
     this.surveyed=fit
     this.estuary=[]
+    this.pakuranga=new Map()
     this.cells=new Map()
     this.owners=new Map()
     for(const [id,k,width,lanes,flags,speed,name,p] of lightpathLines(lines)){
@@ -56,6 +61,9 @@ export class Bridges{
       // City Works Depot's north stair landing is part of the open
       // steel tower and sits above the lower turn of the same stair.
       if(fit&&id===1085497990)continue
+      // 60 Grafton Road carries the outer forecourt on the same slab
+      // as its entrance. A second deck buries the three public steps.
+      if(fit&&id===1087118430)continue
       // The LINZ Cook St span includes the ends of both old clipped
       // aisle stubs. Beyond it the survey already contains the ramp.
       if(fit&&k===21&&(id===291855483||id===291855487))continue
@@ -100,11 +108,13 @@ export class Bridges{
         graftonLevel(route,points)
         pembridgeLink(route,points)
         upperBridge(route,points)
+        officeBridge(route,points)
         if(route.grafton)this.grafton=true
         if(id===291855485)cookBridge(route,points)
         if(symondsWay(id))route.symonds=true
         if(gullyWay(id))route.gully=true
         estuaryPlan(this.estuary,route,points)
+        pakurangaWaypoints(this.pakuranga,route,points)
         portersPlan(route,points)
         footbridgePlan(route,points)
       }
@@ -137,6 +147,7 @@ export class Bridges{
     }
     joinEdges(this)
     this.seats=seats(this.owners)
+    this.seats.pakuranga=this.pakuranga.size>0
     this.decks=joinDecks(this)
   }
   // For a pole, the entire height interval matters. A nearest-floor
@@ -162,6 +173,10 @@ export class Bridges{
       const upper=estuaryDeck(this.estuary,x,z,prior,margin,preferred,ground)
       if(upper&&(!interval||upper.height>=ground&&upper.height<=ceiling))return upper
     }
+    if(this.pakuranga.size&&nearPakuranga(x,z)){
+      const upper=pakurangaDeck(this.pakuranga,x,z,prior,margin,preferred)
+      if(upper&&(!interval||upper.height>=ground&&upper.height<=ceiling))return upper
+    }
     const key=tile(x,z),options=this.cells.get(key),extra=this.decks.cells.get(key)
     let best=interval||preferred?null:this.motorways?.at(x,z,ground,prior,margin)??null
     if(!options)return extra?spanAt(extra,x,z,ground,prior,best,preferred,ceiling):best
@@ -169,7 +184,7 @@ export class Bridges{
     for(const s of options){
       const {a,b,tx,tz,d,route}=s
       if(preferred&&route.id!==preferred.id&&!(route.name&&route.name===preferred.name&&route.k<10))continue
-      if(route.symonds||route.gully||route.estuary)continue
+      if(route.symonds||route.gully||route.estuary||route.pakuranga)continue
       if(route.wellesley){
         const deck=footbridgeAt(s,x,z,prior,margin)
         if(deck&&(!interval||deck.height>=ground&&deck.height<=ceiling)&&(!best||!best.walk||prior==null&&deck.height>best.height||
@@ -226,6 +241,7 @@ export function bridgeMeshes(b){
   const bridges=b.region.bridges
   if(bridges?.surveyed){symondsMesh(b);gullyMesh(b);estuaryMesh(b);tihiPlants(b)}
   if(bridges?.grafton)graftonBridge(b)
+  if(bridges?.pakuranga?.size)pakurangaMesh(b)
   spanMeshes(b)
   const list=bridges?.owners.get(tile(b.cx,b.cz))
   if(!list)return
@@ -233,10 +249,10 @@ export function bridgeMeshes(b){
     const {a,b:end,d,x,z,route}=segment
     const {k,half,lanes,flags,ramp}=route
     if(route.grafton)continue
-    if(route.entry&&(entranceDeck(b,segment)||flatsBridge(b,segment)))continue
+    if(route.entry&&(entranceDeck(b,segment)||flatsBridge(b,segment)||officeDeck(b,segment)))continue
     if(route.graftonLink){graftonApron(b,segment);continue}
     if(route.id===8371382){karangahape(b,segment);continue}
-    if(route.symonds||route.gully||route.estuary)continue
+    if(route.symonds||route.gully||route.estuary||route.pakuranga)continue
     if(route.wellesley){footbridgeMesh(b,segment);continue}
     if(route.porters){portersMesh(b,segment);continue}
     const road=k<=9

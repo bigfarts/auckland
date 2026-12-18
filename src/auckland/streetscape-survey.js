@@ -140,6 +140,8 @@ export function survey(b,pad=27){
   const inBox=p=>Math.abs(cx-p.x)<=r&&Math.abs(cz-p.z)<=r
   if(region.transport)for(const p of region.transport.stops(cx,cz,r*Math.SQRT2))
     if(inBox(p))points.push(stopPoint(p))
+  if(region.transport?.parkingMeters)for(const p of region.transport.parkingMeters.at(cx,cz,r*Math.SQRT2))
+    if(inBox(p))points.push(p)
   for(const s of region.near(cx,cz,r)){
     const cells=cellMap(s)
     for(let i=Math.floor((cx-r)/stride);i<=Math.floor((cx+r)/stride);i++)

@@ -3,6 +3,8 @@
 // the whole width of nearby aisles, footpaths, roads and loaded buildings.
 import assert from 'node:assert/strict'
 import {district} from './district.mjs'
+import {District} from '../src/auckland/batch.js'
+import {PlantingSite} from '../src/auckland/vegetation-sites.js'
 import {forecourtBays,forecourts,vergeLanes,vehicleAccess,usableRoad} from '../src/auckland/streetscape-access.js'
 import {nearSegment} from '../src/auckland/world.js'
 import {sealDistance} from '../src/auckland/road-footprint.js'
@@ -86,3 +88,14 @@ for(const key of full?keys:samples){
 console.log(JSON.stringify({stats,failures,examples}))
 assert.deepEqual(failures,{})
 assert(stats.bays>351&&stats.aprons>3417&&stats.joins>155&&stats.walks>260)
+
+// Reeves Road's planted side bank had inferred 20–23 m shop aprons
+// extending all the way across three measured crowns and the path.
+area(10838,6537,225)
+const bank=new PlantingSite(new District(world,10800,6480,120,0,1))
+for(const [x,z] of [[10848.568,6521.899],[10845.164,6527.457],[10833.557,6542.035]]){
+  for(const dx of [-.42,0,.42])for(const dz of [-.42,0,.42]){
+    assert(!bank.paved(x+dx,z+dz),'false Reeves Road apron over tree bed')
+  }
+}
+assert(bank.paved(10851.591,6532.235),'missing pedestrian apron at the corner')

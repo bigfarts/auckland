@@ -1,4 +1,5 @@
 import {groundAt} from './streetscape-height.js'
+import {parkingMeter} from './streetscape-meter.js'
 import {seat,receptacle,relativeGround,plinth} from './streetscape-seat.js'
 import {bicycleParking} from './streetscape-cycles.js'
 import {fittedFurniture} from './streetscape-fittings.js'
@@ -255,6 +256,7 @@ function fitting(b,q){
     if(k===34||k===45)cabinet(b,k===34,key)
     if(k===20)bollard(b,key,clamp(h||.932,.475,1.28))
     if(k===55)hydrant(b)
+    if(k===56)parkingMeter(b,p.area,key)
     if(k===40){
       plinth(b,0,0,.172,.172)
       b.pipe([0,-.146,0],[0,h||6.43,0],.057,ivory,'metal',.041,8)

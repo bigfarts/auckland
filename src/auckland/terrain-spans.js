@@ -65,6 +65,7 @@ export function joinDecks(bridges){
       // The full Symonds Street box also replaces the old infill
       // between individual carriageway and crossing centre lines.
       if(a.route.symonds||b.route.symonds||a.route.gully||b.route.gully||a.route.estuary||b.route.estuary)continue
+      if(a.route.pakuranga||b.route.pakuranga)continue
       s.kind=row[5]
       s.start=s===sections[0]
       s.end=s===sections.at(-1)

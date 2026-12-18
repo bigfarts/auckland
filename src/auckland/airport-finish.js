@@ -18,7 +18,8 @@ export const deckLayouts=[
   // Bledisloe to Fergusson. The quays already have separate slab axes
   // for the north, west and inner aprons. Only opt into paint here.
   {origin:[2680,-1410,0],rect:[-783,-450,798,471]},
-  // Maungawhau mobility spaces and the upper approach.
+  // Maungawhau road thresholds, mobility spaces and upper approach.
+  {origin:[1188,2173,0],rect:[-67,-111,70,111]},
   {origin:[1184,2345,1.055],rect:[-61,-11,64,20]}
 ]
 const gl=v=>v.toFixed(8)

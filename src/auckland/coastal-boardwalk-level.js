@@ -1,3 +1,4 @@
+import {puhiPost} from './maungawhau-puhi.js'
 import {tihiSeat} from './maungawhau-survey.js'
 import {tihiSite,tihiFloor,tihiGrade,tihiMargin} from './maungawhau-level.js'
 import {headSite,headAt,headGrade} from './coastal-head-level.js'
@@ -196,7 +197,7 @@ function bankGrade(x,z,raw){
 }
 
 export function beachFixture(p){
-  if(p.k===22&&tihiSeat(p.x,p.z))return true
+  if(p.k===22&&tihiSeat(p.x,p.z)||puhiPost(p))return true
   if(p.x<9157||p.x>9716||p.z< -601||p.z> -447)return false
   if(p.k===26)return Math.abs(p.x-9597)<.18&&Math.abs(p.z+536.5)<.18
   if(p.k===40)return Math.abs(p.x-9585.8)<.18&&Math.abs(p.z+533)<.18

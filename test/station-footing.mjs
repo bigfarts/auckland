@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import {Stream} from '../src/auckland/stream.js'
 import {toVilla,home} from '../src/auckland/archive.js'
 import {connections} from '../src/auckland/station-routes.js'
+import {fareUnits,paerataMain} from '../src/auckland/station-paerata-plan.js'
 import {warningPads} from '../src/auckland/station-warning.js'
 import {stations,groundPoint} from '../src/auckland/station-index.js'
 import {district} from './district.mjs'
@@ -66,6 +67,21 @@ check('Parnell',[[-96.291,-4.643],[-85.968,-5.352],[-35.146,-5.597]],14.681,19.1
 check('Parnell',[[-45.869,15.449],[-24.513,15.844],[-.663,16.284]],17.391,19.689)
 check('Morningside',[[-75.218,-9.403],[-85.648,-14.611]],32.717,34.22)
 check('Kingsland',[[-74.961,12.473],[-81.944,14.053]],45.602,42.436)
+// On Paerātā platform 1 the west gate is shut. The directional line
+// leads back to the bridge, across the tracks to the working exit.
+const gatePoint=(x,z)=>{
+  const [u,v]=paerataMain
+  const a=paerataMain[4]+Math.PI
+  return [u+Math.cos(a)*x+Math.sin(a)*z,v-Math.sin(a)*x+Math.cos(a)*z]
+}
+check('Paerata',[[-24.143,-10.802],[-24.143,3.313],[-32.701,3.313],[-32.701,-7.117],
+  [-35.224,-7.134],[-57.956,-6.828],[-59.705,-6.828],[-59.705,-59.128],
+  [-59.677,-64.151],[-59.614,-66.739]],44.6178,50.583)
+for(let i=1;i<fareUnits.length;i++){
+  const x=(fareUnits[i-1]+fareUnits[i])*.5
+  check('Paerata',[[-59.614,-66.739],gatePoint(0,-3.241),gatePoint(x,-2.254),
+    gatePoint(x,2.135),gatePoint(0,3.633),[-58.507,-76.021],[-57.481,-83.618]],50.583,49.917)
+}
 assert(maxRise<.19)
 console.log(runs,'walks,',steps,'controller increments at',eye+' m, largest step',maxRise.toFixed(3),'m')
 

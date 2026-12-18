@@ -1,3 +1,23 @@
+// The deck is a broad secondary source under an open-sided shelter.
+// Integrate a cosine-weighted patch rather than lighting the back wall
+// with the hard cut-off of the lamp itself. Normalise by mounting height
+// so a mast has a wider, weaker return than a short under-canopy strip.
+export const platformReturn=`
+vec3 deckReturn(vec2 radius,float drop,vec3 n,vec3 film,bool mast){
+  float edge=smoothstep(-.238,-.095,drop)*(1.-smoothstep(1.07,1.37,drop));
+  float radial=radius.x*radius.x+radius.y*radius.y;
+  edge*=1.-smoothstep(.381,.891,n.y);
+  edge*=1.-smoothstep(.563,mast?1.14:1.91,radial);
+  vec3 deck=vec3(-radius.x,-max(.059,1.-drop),-radius.y);
+  float width=1./(1.+dot(deck,deck));
+  float proj=dot(deck,n)*sqrt(width);
+  float area=.5*(proj+sqrt(proj*proj+.448*width));
+  vec3 base=clamp(film,.008,.314);
+  vec3 tint=base+.146*sqrt(base);
+  return tint*(edge*width*area*(mast?.151:.367));
+}
+`
+
 // One continuous finite source per built section. The eighth field of
 // a handrail instance is its signed rise per horizontal metre. Shearing
 // the volume preserves coverage at steep flights without exposing the

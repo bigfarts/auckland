@@ -128,7 +128,7 @@ void main(){
   float det=xx*yy-xy*xy;
   conic=vec3(yy,-2.*xy,xx)/det;
   offset=position.xy*5.85*sqrt(vec2(xx,yy));
-  vec3 white=roadColour(kind,salt)*nightDimmer(kind,salt);
+  vec3 white=roadColour(kind,salt)*nightDimmer(kind,salt,point.xz);
   float power=kind==0.?.076:kind==1.?.098:kind==2.?.056:.112;
   float fade=smoothstep(start,lampRange.x,d)*(1.-smoothstep(.799,1.,d/lampClip.y));
   irradiance=white*(power*fade*sqrt(area/det)*(1.-.241*wetness)*(1.-.192*local));

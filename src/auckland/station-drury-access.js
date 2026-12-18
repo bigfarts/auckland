@@ -1,5 +1,6 @@
 import {interchange,curvedRamp} from './station-transfer.js'
 import {flights} from './station-crossings.js'
+import {paerataGate,paerataMain} from './station-paerata-plan.js'
 
 // The two Southern Line infill stations opened together in 2026.
 // Measurements in the platform 1 frame. Each bridge is a single
@@ -30,8 +31,8 @@ export const southernLinks=[
       [-63.911,-26.127,44.246,2.534,2.443]
     ],
     gates:[
-      [-22.947,7.121,44.655,1,-.021,3,true],
-      [-59.084,-71.147,50.583,-1,-.112,5]
+      paerataGate,
+      paerataMain
     ]
   }
 ]
@@ -99,18 +100,17 @@ function drury({walk,steps,floor,end}){
 }
 
 function paerata({walk,end}){
-  walk([-35.282,-7.131,44.508],[-22.599,-6.941,44.638],2.792,onGrade)
-  walk([-22.602,-6.928,44.638],end(-22.45,-9.912),2.756,onGrade)
-  walk([-22.61,-6.951,44.638],[-22.834,2.684,44.655],3.052,onGrade)
-  // Gate to the future neighbourhood is closed beyond this shelter.
-  walk([-22.837,2.676,44.655],[-23.168,11.317,44.655],9.428,onGrade)
+  // The west gate is an extension of platform 1. Its shutter is
+  // closed to public access, so no public walk crosses the barriers.
   walk([-58.312,-9.397,44.271],[-58.304,-10.632,44.273],1.858,onGrade)
   walk([-36.474,-26.281,44.526],[-34.707,-26.267,44.526],2.989,onGrade)
   walk([-34.729,-26.284,44.526],end(-34.56,3.766,1),2.815,onGrade)
   walk([-62.311,-26.118,44.246],end(-62.412,3.845,1),2.411,onGrade)
   walk([-59.705,-59.128,51.076],[-59.677,-64.151,50.804],3.455)
   walk([-59.679,-64.12,50.804],[-59.614,-66.739,50.583],3.51,onGrade)
-  walk([-59.611,-66.69,50.583],[-58.497,-76.054,50.583],10.221,onGrade)
+  // The east building includes a ticket office beyond the columns.
+  // Set the walkway axis through the adjacent open fare lane.
+  walk([-60.573,-66.804,50.583],[-59.459,-76.168,50.583],14.2,onGrade)
   walk([-58.507,-76.021,50.583],[-57.481,-83.618,49.917],6.671,{...outside,paved:true})
   walk([-55.221,-77.628,50.391],[-49.63,-76.671,49.382],2.917,outside)
 }

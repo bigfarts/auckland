@@ -1,4 +1,5 @@
 import {stations,section,nearbyPlatforms,localPoint} from './station-index.js'
+import {westBarrier,mainBarrier} from './station-paerata-plan.js'
 
 // Closed timber station rooms occupy only part of each surveyed roof.
 // Retain the verandas as walkable platform, including around both ends
@@ -53,8 +54,7 @@ block('Paerata',0,
   [-57.876,-55.461,-10.481,-8.346,44.019,54.72],
   [-65.132,-62.689,-27.395,-24.861,43.938,54.72],
   [-57.911,-36.772,-8.14,-5.53,43.313,44.989],
-  [-57.901,-37.898,-27.688,-24.838,43.129,45.12],
-  [-28.917,-14.497,11.654,11.895,43.1,47.61])
+  [-57.901,-37.898,-27.688,-24.838,43.129,45.12])
 block('Ellerslie',0,
   [-118.8,-87.91,13.581,20.747,33.12,38.96],
   [-96.069,-93.109,.036,2.792,32.621,41.04],
@@ -128,6 +128,7 @@ export function stationBuildingAt(x,z,prior){
     const houses=sites.get(s),rooms=closedRooms.get(s)
     if(!houses&&!rooms)continue
     const [u,v]=localPoint(s,x,z)
+    if(s.name==='Paerata'&&!s.order&&(westBarrier(u,v,prior)||mainBarrier(u,v,prior)))return true
     for(const [l,r,a,c,y,h] of rooms||none){
       if(prior!=null&&(prior+1.743<y||prior>h-.08))continue
       if(u>l-.192&&u<r+.192&&v>a-.192&&v<c+.192)return true

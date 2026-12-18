@@ -91,6 +91,8 @@ Motorway guide signs use the [Roadgeek 2014](https://github.com/sammdot/roadgeek
 
 On smaller two-way streets, the viewer estimates solid and broken centre lines from the aerial survey. Compare the dashes on [Elizabeth Street](https://bigfarts.github.io/auckland/?here=-272.40296,2768.96637,1.29382,-.245&weather=clear&date=2027-02-14&hour=14:24) with the unmarked road on [Johnstone Street](https://bigfarts.github.io/auckland/?here=-3933.19642,-294.80272,1.68107,-.245&weather=clear&date=2027-02-14&hour=14:24). The line follows the mapped road axis. Worn paint or foliage can hide sections of it in the source photographs.
 
+The pay-by-plate machines on [Carlton Gore Road](https://bigfarts.github.io/auckland/?here=2459.99597,1016.09295,-2.93266,-0.31258,55.5053,59&weather=clear&hour=13:46) and [Ponsonby Road](https://bigfarts.github.io/auckland/?here=-502.4654,-986.45783,-0.03201,-0.2784,56.04888,59&weather=clear&hour=13:46) come from Auckland Transport’s inventory. The viewer adjusts the positions to keep paths and parking bays clear and leaves out machines that don’t fit. An area number appears only where a single paid zone contains the surveyed point. The displays and controls are decorative.
+
 See [credits and data licences](public/credits.txt) for source links and modifications.
 
 ## Publishing

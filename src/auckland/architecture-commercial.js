@@ -17,6 +17,7 @@ import {arcades,storeys} from './architecture-arcades.js'
 import {characterFacade} from './architecture-shop-cornice.js'
 import {surveyedShop} from './architecture-awning.js'
 import {retailWalk} from './architecture-walk.js'
+import {officeEnvelope} from './architecture-link-office.js'
 import {shoppingBlock,floorCount,firstFloor,highStreet} from './architecture-mall.js'
 import {signature} from './architecture-signature.js'
 import {station,townClock} from './architecture-heritage.js'
@@ -27,6 +28,7 @@ import {grandEntrance} from './architecture-public-grand.js'
 import {hallShell} from './architecture-hall-shell.js'
 import {completedCampbell} from './architecture-campbell-mass.js'
 import {campbellHouse} from './architecture-campbell-house.js'
+import {kiwiHotel,kiwiHotelMesh,kiwiHotelFace} from './architecture-kiwi.js'
 
 import {ledge,rib} from './architecture-trims.js'
 
@@ -218,7 +220,14 @@ export function commercial(b,m,outline,lines,low,under,colour){
     lines=walk.lines
     outline=lines.map(e=>[e.x,e.z])
   }
-  const height=hallRoof(b,cutting?.m||m,outline,cutouts,lines,low+wall,low+top,cutting?.style??shape,colour,0,original)
+  const kiwi=kiwiHotel(m,lines)
+  const height=kiwi?{wall:low+wall,top:low+top,style:0}:
+    hallRoof(b,cutting?.m||m,outline,cutouts,lines,low+wall,low+top,cutting?.style??shape,colour,0,original)
+  if(kiwi)kiwiHotelMesh(b,lines)
+  if(officeEnvelope(b,m,lines,height.wall,low)){
+    rooftop(b,m,lines,outline,cutouts,height,[],low,p,false)
+    return
+  }
   if(p.suite&&whitakerLobby(m.id)){
     whitakerTowers(b,m,p,lines,height.wall)
     rooftop(b,m,lines,outline,cutouts,height,[],low,p,false)
@@ -237,6 +246,7 @@ export function commercial(b,m,outline,lines,low,under,colour){
   const storey=wall*count/floors
   const plain=block&&p.height<21?10:p.podium
   if(!designed)for(let i=0;i<street.length;i++){
+    if(kiwi&&kiwiHotelFace(i))continue
     const e=street[i],outer=lines[i]
     if(cutting&&cuttingWall(b,cutting,e,height))continue
     if(m.id===3972652&&i===1){grandEntrance(b,outer,low+wall);continue}
@@ -294,6 +304,7 @@ export function commercial(b,m,outline,lines,low,under,colour){
       if(!crown)fascia(b,e,low+wall,height,p.body,p.trim,false)
     }
   }
+  if(kiwi)return
   const layers=levels.length?stacked(b,m,low,wall,p,levels,colour):[]
   rooftop(b,m,lines,outline,cutouts,height,layers,low,p,designed)
   if(p.special)signature(b,p,low,layers,true)

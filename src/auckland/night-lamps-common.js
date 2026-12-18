@@ -5,6 +5,7 @@ export const reflectedLamps=26
 // Keep the illumination on the road and its filtered image at the
 // horizon on the same dimming schedule and colour per measured lamp.
 export const streetSpectrum=`
+uniform vec2 streetDusk;
 vec3 roadColour(float kind,float salt){
   vec3 white=mix(vec3(1.,.733,.492),vec3(.947,.927,.867),salt);
   if(kind==0.)white=mix(vec3(1.,.659,.368),vec3(1.,.869,.676),smoothstep(.16,.95,salt));
@@ -13,12 +14,23 @@ vec3 roadColour(float kind,float salt){
   if(kind==2.||kind==7.)white=mix(vec3(1.,.481,.204),vec3(1.,.73,.452),salt);
   return white;
 }
-float nightDimmer(float kind,float salt){
+float nightDimmer(float kind,float salt,vec2 site){
   // The Auckland Transport LED programme dims quiet roads overnight.
   // Simulate a gradual transition with less dimming on arterial routes.
   float quiet=(1.-smoothstep(4.11,5.59,localHours))*smoothstep(.03,.663,localHours);
   float dim=kind==0.?.316:kind==1.?.164:kind==2.?.216:0.;
-  return (.867+.221*salt)*(1.-dim*quiet);
+  float strength=(.867+.221*salt)*(1.-dim*quiet);
+  // Offset neighbouring streets in time. The grid is stationary
+  // in survey space. The six-bit variation matches the horizon map.
+  if(streetDusk.y>0.&&(kind<=3.||kind==5.)){
+    vec2 block=floor(site*vec2(.0061,.0057));
+    float offset=fract(dot(block,vec2(.618034,.317838))+.293);
+    float sensor=.838*offset+.162*floor(63.*salt+.5)/63.;
+    float delay=kind==0.?.198*sensor:kind==1.?.087*sensor:kind==2.?.128*sensor:.012;
+    float phase=smoothstep(.296+delay,.608+delay,streetDusk.x);
+    strength*=phase*streetDusk.y;
+  }
+  return strength;
 }
 `
 

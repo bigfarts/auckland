@@ -8,6 +8,7 @@ import {stationMeshes} from '../src/auckland/station-build.js'
 import {stations} from '../src/auckland/station-index.js'
 import {layout,mastHeight,accessLane} from '../src/auckland/station-layout.js'
 import {stationInterior} from '../src/auckland/station-chambers.js'
+import {canopies} from '../src/auckland/station-canopy.js'
 
 const {world,area}=district()
 const b=new District(world,-3240,3000,60,0,1)
@@ -84,6 +85,34 @@ for(const name of ['Mt Albert','Homai']){
     assert.ok(!world.motorways.obscures(mast.x,mast.z,mast.y,mastHeight+.44,.91))
   }
   downlights+=low.length+high.length
+}
+
+// Each pavilion light reaches the deck via the cloth. On a tile edge,
+// exactly one mesh should own the upward-facing projector under it.
+for(const s of stations.get('Kingsland')){
+  const {lights,roofs,pieces}=layout(s)
+  const patches=lights.filter(r=>r[6])
+  const lenses=[]
+  const columns=roofs.flatMap(r=>r.sail.frames.filter(f=>f.pillar))
+  assert.equal(columns.length,15)
+  assert.equal(patches.length,columns.length)
+  for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
+    const d=new District(world,60*(Math.floor(s.x/60)+i),60*(Math.floor(s.z/60)+j),60,0,1)
+    d.box=(u,y,v,w,h,l,col,id)=>{
+      if(id==='archLantern')lenses.push(d.worldPoint(u,y,v))
+    }
+    d.at(s.x,0,s.z,s.yaw,()=>canopies(d,s))
+  }
+  for(const [x,z,y,h] of patches){
+    const match=lenses.findIndex(p=>Math.hypot(p.x-x,p.z-z)<1.43&&Math.abs((y-p.y)-.701)<.001)
+    assert.ok(match>=0&&h>2.59&&h<4.17,'Missing uplight or conflicting canopy height at '+[x,z,y])
+    lenses.splice(match,1)
+  }
+  assert.equal(lenses.length,0)
+  for(const p of pieces)if(p.kind==='bench'){
+    assert.ok(!accessLane(s,p.u,1.831))
+    for(const post of columns)assert.ok(Math.abs(post.u-p.u)>p.width*.5+.12)
+  }
 }
 
 const fixture=new District(world,-3240,3000,60,0,1)

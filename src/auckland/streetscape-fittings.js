@@ -4,7 +4,10 @@
 import {clamp,nearSegment} from './world.js'
 import {sealDistance} from './road-footprint.js'
 import {insideArcade} from './architecture-walk.js'
-import {accessPaths,usableRoad,vehicleAccess,vergeLanes} from './streetscape-access.js'
+import {parkingSurface} from './parking-surface.js'
+import {bayFrame} from './parking-bay.js'
+import {nearPrinces,princesStalls} from './streetscape-princes.js'
+import {accessPaths,forecourtBays,usableRoad,vehicleAccess,vergeLanes} from './streetscape-access.js'
 import {restoredWalks} from './streetscape-walkway.js'
 import {groundAt} from './streetscape-height.js'
 import {galleryClearance} from './streetscape-cover.js'
@@ -32,7 +35,8 @@ const sizes={
   34:[.725,.574,1.79,2.278,.157],
   40:[.165,.165,6.43,.654,.13],
   45:[.932,.456,1.347,1.714,.136],
-  55:[.442,.368,.05,.627,.083]
+  55:[.442,.368,.05,.627,.083],
+  56:[.526,.408,1.769,2.187,.123]
 }
 const compact=[[1.885,.811,1.237,2.595,.17],[.998,.211,.81,1.92,.172]]
 const d2=(e,p)=>(e.x-p.x)**2+(e.z-p.z)**2
@@ -118,7 +122,32 @@ function nearSite(ctx,p){
   for(const a of ctx.all.lines||[])if(a.k>=4&&a.k<=8)lane(a,a.k===7?.603:.187,false)
   const posts=ctx.posts.filter(q=>d2(q.p,p)<(q.r+5)**2)
   const anchors=ctx.fitted.filter(q=>d2(q,p)<(q.radius+5)**2)
+  if(p.k===56)meterBays(w,p,anchors)
   return {lanes,posts,anchors,path,road}
+}
+
+// Road access checks use the painted seal. A mapped car park may have
+// surface bays on the other side of it. Keep these clear whether a car
+// happens to be in the bay or not, even across 60 m streaming seams.
+function meterBays(region,p,anchors){
+  const {x,z}=p
+  function add({x,z,tx,tz},length,width){
+    const w=length*.5,d=width*.5,radius=Math.hypot(w,d)
+    if(!Number.isFinite(tx+tz)||d2(p,{x,z})>(radius+4)**2)return
+    anchors.push({x,z,tx,tz,nx:-tz,nz:tx,w,d,radius})
+  }
+  for(const s of region.near(x,z,14)){
+    const {areas}=parkingSurface(s)
+    for(let i=0;i<areas.length;i++){
+      if(areas[i]!==2)continue
+      const ring=s.a[i][2]
+      if(ring.length!==10||Math.abs(s.x+.1*ring[0]-x)>15||Math.abs(s.z+.1*ring[1]-z)>15)continue
+      const a=bayFrame(s,ring)
+      add(a,a.length,a.width)
+    }
+  }
+  for(const a of forecourtBays(region,x,z,8))add(a,a.depth,a.width)
+  if(nearPrinces(x,z,10))for(const a of princesStalls())add({x:a.x,z:a.z,tx:a.dx,tz:a.dz},5.36,2.44)
 }
 
 function frame(p,e){
@@ -163,6 +192,29 @@ function fits(ctx,zone,q,limits){
   q.y=y+.132
   q.low=floor-y
   q.high=high-y
+  return q.p.k!==56||meterSide(ctx,zone,q)
+}
+// A machine at the outer edge of the footpath faces the walking strip.
+// Leave space to reach the controls without standing in a traffic lane.
+function meterSide(ctx,zone,q){
+  const w=ctx.w
+  function clearance(sign){
+    const p={x:q.x+.814*sign*q.nx,z:q.z+.814*sign*q.nz}
+    const {x,z}=p
+    const kerb=sealDistance(w,x,z,2.12)
+    if(kerb<.38||w.blocked(x,z,.338,m=>!insideArcade(m,x,z,.338,w)))return -1
+    if(zone.posts.some(e=>d2(e.p,p)<(e.r+.343)**2))return -1
+    if(zone.anchors.some(a=>obstacle(a,p,.344)))return -1
+    if(ctx.all.lines?.some(e=>e.k>=4&&e.k<=8&&gap(e,p)<.203))return -1
+    if(Math.abs(groundAt(ctx.b,x,z)+.132-q.y)>.148)return -1
+    return kerb+(zone.path?3/(.72+gap(zone.path.e,p)):0)
+  }
+  const front=clearance(1),back=clearance(-1)
+  if(front<0&&back<0)return false
+  if(back>front){
+    q.yaw+=Math.PI
+    q.tx=-q.tx;q.tz=-q.tz;q.nx=-q.nx;q.nz=-q.nz
+  }
   return true
 }
 // Two surveyed seats set out side by side sometimes differ by nearly a
@@ -192,6 +244,7 @@ function alignPair(ctx,q){
 }
 function fit(ctx,p){
   const zone=nearSite(ctx,p)
+  if(p.k===56&&!zone.path&&(!zone.road||zone.road.d>196)&&!(p.area&&ctx.w.zone(p.x,p.z)===7))return
   const fixed=locked(p)
   const route=zone.path?.d<16?zone.path:zone.road||zone.path
   let basis=route?frame(p,route.e):{yaw:0}
@@ -219,6 +272,12 @@ function fit(ctx,p){
           for(const a of [-1,1])offsets.push([distance*.641*a,distance*.729*sign])
         }
       }
+    }
+    if(p.k===56){
+      // Short shifts keep a machine beside its original parking bay
+      // while clearing a pole, a tree well or an uneven kerb.
+      for(const side of [-1,1])for(const u of [-1.016,-.513,.513,1.016])
+        for(const d of [.388,.838,1.453])offsets.push([side*d,u])
     }
     const angles=[basis.yaw]
     if(fixed===undefined&&p.k!==20&&p.k!==55){
@@ -252,6 +311,9 @@ export function fittedFurniture(b,all){
   for(const p of all.points){
     if(!sizes[p.k]||b.level&&p.k!==27||!inside(b,p,7))continue
     if(beachFixture(p))continue
+    // The Paerātā western stands are fixed to the station's own plinth.
+    // A second pair on the lower terrain would straddle the fare fence.
+    if(p.k===29&&Math.abs(p.x-12507.2)<.08&&Math.abs(p.z-33478.2)<.08)continue
     if((p.k===22||p.k===23||p.k===32)&&inLibraryCourt(p.x,p.z))continue
     if(p.k===27&&closest(all.points,p.x,p.z,12,a=>a.k===3))continue
     if(p.k===22&&nearLynn(p.x,p.z)){

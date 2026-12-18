@@ -104,10 +104,13 @@ export function illuminateLabels(face,geometry,lights){
       #include <emissivemap_fragment>
       if(signFlux>.001&&nightLevel>.001){
         float h=mod(localHours+20.,24.)+4.;
-        float end=19.6+signFlux*5.89;
+        // Atlas codes 254 and 255 identify station and backlit panels.
+        // Keep the outdoor sign's original timing and brightness.
+        float flux=signFlux>.994&&signFlux<.998?189./255.:signFlux;
+        float end=19.6+flux*5.89;
         float elapsed=smoothstep(4.76,7.24,h)*(1.-smoothstep(end-.47,end+.551,h));
         vec3 stock=diffuseColor.rgb*vec3(1.041,.992,.914);
-        totalEmissiveRadiance+=luminous(stock*(.084+.954*elapsed)*signFlux);
+        totalEmissiveRadiance+=luminous(stock*(.084+.954*elapsed)*flux);
       }
     `)
   }

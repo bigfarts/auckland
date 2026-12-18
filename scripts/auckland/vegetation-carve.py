@@ -134,7 +134,7 @@ def sweep(volume, origin, branch):
     parent[:] = np.minimum(parent, own)-junction*junction*(.25/blend)
 
 
-def extract(branches):
+def extract(branches, boles=False):
     nodes = np.concatenate([np.asarray(m["profile"])[:, :3] for m in branches])
     origin = (nodes.min(axis=0)-.244).astype("f4")
     origin[1] = -.513
@@ -142,6 +142,14 @@ def extract(branches):
     field = np.full(shape, 1., dtype="f4")
     for m in branches:
         sweep(field, origin, m)
+    # A buttress touching a footpath cannot taper back into air
+    # under the soil. Extend the outer cambium down to its burrow,
+    # restricting this correction to the basal quarter metre.
+    if boles:
+        top = int((.304-origin[1])/STEP)
+        foot = int((-.193-origin[1])/STEP)
+        at = field[:, foot:top, :]
+        np.minimum.accumulate(at[:, ::-1, :], axis=1, out=at[:, ::-1, :])
     field[:, 0, :] = .067
     gaussian_filter(field, .589, output=field)
     vertices, faces, _, _ = marching_cubes(field, level=0, gradient_direction="ascent",
@@ -241,7 +249,7 @@ def main():
         if args.canopies and key in {'coast','rock'}:
             for branch in tree:
                 branch['fluted'] = True
-        surf = extract(tree)
+        surf = extract(tree, key in {'avenue','verge','standard','young'})
         lods = [lod(i, surf, n, precision) for n in targets]
         if args.canopies:data[key] = lods
         else:data.append(lods)

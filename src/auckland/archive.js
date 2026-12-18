@@ -27,7 +27,9 @@ import {civicWing,stationRoof} from './station-plans.js'
 import structures from './structures.json' with {type:'json'}
 import {reviewed} from './architecture-clearance-data.js'
 import {addReturns} from './architecture-returns.js'
+import {activePakuranga,formerPakuranga,reevesLinks} from './terrain-pakuranga-survey.js'
 import {applyRoofLevels} from './roof-levels.js'
+import {applyOutbuilding} from './architecture-service-use.js'
 import {gunzipSync} from '../../vendor/three/fflate.module.js'
 
 const openStructures=new Set(structures.shelters),removed=new Set(structures.omit)
@@ -167,8 +169,15 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null){
   if(!i&&!j)restoreWestTerrace(objects.c)
   // Includes several high, flat survey returns which came from road
   // structures. The assembled road deck takes precedence over the infill.
+  const pakuranga=activePakuranga(i,j,objects.r)
+  // Continuation of the two single lanes either side of the raised
+  // refuge below Rā Hihi. Include the island in the sealed width.
+  if(pakuranga){
+    reevesLinks(i,objects.r)
+    for(const r of objects.r)if(r[0]===1270345791&&r[2]===930)r[2]=1142
+  }
   objects.b=objects.b.filter(r=>{
-    if(removed.has(r[0]))return false
+    if(removed.has(r[0])||pakuranga&&formerPakuranga(r[0]))return false
     // Several long, low canopies registered as houses in the survey.
     // Keep domestic gates, garden edging and plantings off the stairs.
     if(openStructures.has(r[0])||((r[6]===1||r[6]===2)&&stationRoof(r[0])))r[6]=13
@@ -189,6 +198,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null){
   }
   addReturns(i,j,objects.b)
   applyRoofLevels(i,j,objects.b)
+  for(const r of objects.b)applyOutbuilding(r)
   let mesh=null
   if(gradeData?.length){
     if(gradeData instanceof Int16Array)mesh=gradeData

@@ -21,6 +21,7 @@ import {attachedLinks,lobbyCandidate,lobbyLinks} from './streetscape-attached.js
 import {fireStationDrives,stationDrive} from './architecture-public-drives.js'
 import {shopAprons,customerAprons,hallAccess,hallAprons,upperApproach} from './streetscape-hardstand.js'
 import {commercialUse} from './architecture-retail-use.js'
+import {serviceRole} from './architecture-service-plan.js'
 import {crossesCourt} from './streetscape-courts.js'
 import {corners,edges} from './roofs.js'
 import {clamp,nearSegment,pathBounds} from './world.js'
@@ -270,6 +271,10 @@ function plan(b,m){
   if(![1,2,9].includes(m.r[6])||publicShell(m.r)||commercialUse(m.r)||schoolBuilding(m,b.region))return
   if(attachedCandidate(m.r)&&attachedPlan(b.region,m))return
   const f=frontage(b,m)
+  if(f?.near&&f.service&&f.front&&m.r[6]===9){
+    const use=serviceRole(m.id)
+    if(use==='garage'||use==='shed'||use==='greenhouse')return frontageAt(b,m,{...f,door:f.service})
+  }
   if(!f?.near||!f.front||!f.door&&!f.garage)return
   if(!f.units?.length)return frontageAt(b,m,f)
   // Each addressed terrace has its own threshold and nearest road
@@ -333,6 +338,12 @@ function frontageAt(b,m,f,unit){
   const edge={m,f,unit,shared,road,x,z,tx,tz,nx,nz,path,rim,lot,depth,paths:[]}
   if(f.door)edge.foot=connector(world,m,edge,f.door,false)
   if(f.garage)edge.drive=connector(world,m,edge,f.garage,true)
+  // Retain a foot link to a storage shed where no driveway can fit.
+  if(f.garage&&!edge.drive&&!edge.foot&&m.r[6]===9&&
+     (serviceRole(m.id)==='shed'||serviceRole(m.id)==='greenhouse')&&
+     !world.roadAt(f.garage.x,f.garage.z,5,vehicleAccess,true)){
+    edge.foot=connector(world,m,edge,f.garage,false)
+  }
   edenAccess(edge)
   porchAccess(world,edge)
   if(!edge.observed){
@@ -678,6 +689,10 @@ function apronPlan(region,m){
       }
       continue
     }
+    // Reeves Road sits beyond a tree-lined grass bank. The surveyed
+    // rear wall of this shop has no driveway over that strip.
+    // Leave the mapped footpath around the corner intact.
+    if(m.id===4039747&&(p.road.id===1270345791||p.road.id===1560056741))continue
     const depth=Math.max(1,p.d-p.road.half+.92)
     const row={cx,cz,nx,nz,w,depth,loading:deck,shop}
     pads.push(row)

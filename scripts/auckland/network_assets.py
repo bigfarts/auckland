@@ -48,6 +48,28 @@ def restricted(root):
                 zones.append([group,poly])
     return zones
 
+def meters(root):
+    # Only put an Area ID on a meter inside a unique paid area. A machine
+    # can stand between zones, and the nearest road may use another ID.
+    areas=[]
+    for a,g in records(root,'paid'):
+        zone=str(a.get('ZONEID') or '')
+        for ring in g['rings']:
+            polygon=shp.Polygon(ring).buffer(0)
+            if not polygon.is_empty:areas.append((zone,polygon))
+    tree=shp.STRtree([polygon for _,polygon in areas])
+    rows=[]
+    for a,g in records(root,'meters'):
+        if a['STATUS']!='OK':continue
+        p=shp.Point(g['x'],g['y'])
+        ids={areas[j][0] for j in tree.query(p,predicate='within')}
+        row=point(g)
+        if len(ids)==1:
+            zone=ids.pop()
+            if len(zone)==6 and zone.isdigit():row.append(int(zone))
+        rows.append(row)
+    return rows
+
 def counts(root):
     groups=defaultdict(list)
     for a,g in records(root,'adt'):
@@ -85,7 +107,7 @@ def main(root,folder):
         lanes=lane_plan(root),zones=restricted(root),
         mobility=[point(g)+[int(a.get('MobilitySpaces') or 1),a.get('ParkingTypeAngle') or ''] for a,g in records(root,'mobility') if a['Status']=='Current'],
         taxi=[point(g) for a,g in records(root,'taxi')],
-        meters=[point(g) for a,g in records(root,'meters') if a['STATUS']=='OK'],
+        meters=meters(root),
         counts=counts(root),
         berths=[point(g)+[round((a['M_LENGTH'] or 10)*10),round((a['M_DEPTH'] or 0)*10)] for a,g in records(root,'moor')],
         terminals=labels(root,'terminal'),

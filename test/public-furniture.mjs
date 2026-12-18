@@ -1,4 +1,4 @@
-// node test/public-furniture.mjs [--all] [--diag]
+// node test/public-furniture.mjs [--all | --meters] [--diag]
 // Exercise the production transforms and supports, including their
 // relative positions alongside the signs, lamp bases and walking strip.
 import assert from 'node:assert/strict'
@@ -14,12 +14,16 @@ import {nearSegment} from '../src/auckland/world.js'
 import {sealDistance} from '../src/auckland/road-footprint.js'
 import {vehicleAccess,usableRoad,vergeLanes,accessPaths} from '../src/auckland/streetscape-access.js'
 import {restoredWalks} from '../src/auckland/streetscape-walkway.js'
+import {streetParking} from '../src/auckland/parking.js'
+import {lengthOf} from '../src/auckland/fleet.js'
 import {groundAt} from '../src/auckland/streetscape-height.js'
 
 const {world,get,area,keys}=district()
 const full=process.argv.includes('--all'),diag=process.argv.includes('--diag')
-const kinds=new Set([20,22,23,24,25,26,27,29,32,34,40,45,55])
+const meters=process.argv.includes('--meters')
+const kinds=new Set([20,22,23,24,25,26,27,29,32,34,40,45,55,56])
 const stats={sheets:0,blocks:0,inventory:0,placed:0,plates:0,anchors:0,samples:0,compact:0,triangles:0}
+const machines=[],cars=[]
 const types={},issues={},examples={},seen=new Set(),occupied=new Map()
 function issue(kind,x,z,t){
   issues[kind]=(issues[kind]||0)+1
@@ -53,6 +57,16 @@ function probe(q,b,all,paths){
   stats.placed++
   types[k]=(types[k]||0)+1
   if(q.choice)stats.compact++
+  if(k===56){
+    const a=x+.814*q.nx,c=z+.814*q.nz
+    const dx=p.x-x,dz=p.z-z
+    if(Math.hypot(dx,dz)>2.188)issue('moved too far',x,z,k)
+    if(world.blocked(a,c,.332,h=>!insideArcade(h,a,c,.332,world))||
+      sealDistance(world,a,c,1)<.378||
+      all.lines.some(e=>e.k>=4&&e.k<=8&&nearSegment(a,c,e.ax,e.az,e.bx,e.bz)<.187))
+      issue('unreachable keypad',x,z,k)
+    machines.push(q)
+  }
   const cell=Math.floor(x/6)*65536+Math.floor(z/6)
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
     for(const a of occupied.get(cell+i*65536+j)||[])if(furnitureConflict(a,q))issue('overlap',x,z,k)
@@ -95,6 +109,15 @@ function check(x,z){
     if(a.k>=10&&a.k<=14||a.k===17)b.lanes.push(a)
     if(a.k===12)b.lanes.push(...restoredWalks(world,a))
   }
+  if(meters){
+    // Include cars owned by the neighbouring block at the street seam.
+    const ext=new District(world,x-6,z-6,72,0,1)
+    streetParking(ext)
+    for(const [uid,k,x,,z,yaw] of ext.cars){
+      const tx=Math.sin(yaw),tz=Math.cos(yaw),w=lengthOf(uid,k)*.5
+      cars.push({x,z,tx,tz,nx:-tz,nz:tx,w,d:.966,radius:w+1})
+    }
+  }
   stats.blocks++
   for(const p of all.points)if(kinds.has(p.k)&&b.covers(p.x,p.z))stats.inventory++
   for(const q of all.fittings)if(b.covers(q.p.x,q.p.z))probe(q,b,all,paths)
@@ -109,7 +132,24 @@ function check(x,z){
 }
 
 const samples=['-1_-1','0_1','0_-1','1_-1','1_0','-3_-8','5_-3','1_-5','7_2','13_3']
-for(const key of full?keys:samples){
+if(meters){
+  const inventory=world.transport.parkingMeters.at(0,0,100000)
+  const labels=inventory.filter(p=>p.area)
+  assert(inventory.length>=1000&&labels.length>800&&labels.length<inventory.length)
+  assert(labels.every(({area})=>/^\d{6}$/.test(String(area))))
+  for(const p of inventory){
+    const i=Math.floor(p.x/60),j=Math.floor(p.z/60),id=i*65536+j
+    if(seen.has(id))continue
+    seen.add(id)
+    check(i*60,j*60)
+  }
+  for(const q of machines){
+    const a={...q,x:q.x+.814*q.nx,z:q.z+.814*q.nz,w:.229,d:.198}
+    if(cars.some(p=>furnitureConflict(p,q)||furnitureConflict(p,a)))issue('parked vehicle',q.x,q.z,56)
+  }
+  assert(types[56]>inventory.length*.61)
+}
+for(const key of meters?[]:full?keys:samples){
   const s=get(key)
   if(!s?.p?.some(([k])=>kinds.has(k)))continue
   for(const [k,u,v] of s.p){
@@ -124,4 +164,4 @@ for(const key of full?keys:samples){
 }
 console.log(JSON.stringify({stats,types,issues,examples}))
 assert.deepEqual(issues,{})
-assert(stats.placed>stats.inventory*.79&&stats.anchors>stats.placed&&stats.compact>2)
+if(!meters)assert(stats.placed>stats.inventory*.79&&stats.anchors>stats.placed&&stats.compact>2)

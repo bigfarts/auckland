@@ -3,6 +3,7 @@
 import {hash} from './world.js'
 import {campbellPoint,nearCampbell} from './architecture-campbell-plan.js'
 import {empire,plantings} from './architecture-whitaker-plan.js'
+import {officePlate} from './architecture-link-office-plan.js'
 import {groundHugging} from './vegetation-flora.js'
 
 export function pot(b,[x,z],soil,form,h,r,hue,yaw,depth=r*.951){
@@ -66,5 +67,40 @@ export function empireBoxes(b){
     for(const d of [-1,1])for(const e of [-1,1])
       pot(b,frame(u+d*.349,4.623+e*.131),lower,
         d===e?'hebe':'sedge',.472+.083*e,.247,fresh,yaw,.217)
+  }
+}
+
+// 60–62 Grafton Road. The paving levels follow the office entrance,
+// with the lower garden and cabbage tree behind its glazed balustrade.
+// Species are inferred from the strap leaves, clipped yellow-green
+// shrubs and trunk visible in the Bayleys office frontage photograph.
+export function graftonBeds(b){
+  if(Math.abs(b.cx-1751)>b.size*.5+6||Math.abs(b.cz-85)>b.size*.5+7)return
+  const {point,yaw}=officePlate(3919612)
+  const add=(u,v,y,form,h,r,tint,d=r)=>pot(b,point(u,v),y,form,h,r,tint,yaw,d)
+  const green=[.84,.978,.772],lime=[1.567,1.397,.782],dark=[.705,.816,.737]
+  const border=(u,v,y,n)=>{
+    for(let j=0;j<n;j++){
+      const a=j*4.175
+      add(u+.418*j,v+.029*Math.sin(a),y,j%3===1?'sedge':'lily',.697+.077*Math.cos(a),
+        .384,green,.391)
+      if(j<n-1)add(u+.418*j+.214,v-.224,y,'astelia',.585+.044*Math.sin(a),
+        .413,[1.139,1.073,.699],.386)
+    }
+  }
+  // The east end narrows around the rising stair. Shorten each
+  // successive clipped section to follow its splayed edge.
+  for(let i=0;i<3;i++){
+    add(.254,2.756+.918*i,31.192,'hedge',.898+.022*Math.sin(i*3.87),1.035,lime,.617)
+    const v=.996+.858*i,span=1.879-.354*i
+    add(6.066+span*.5,v,31.242,'hedge',.867+.037*Math.cos(i*2.99),span*.5+.07,lime,.521)
+  }
+  border(-.579,5.476,31.192,5)
+  border(6.258,3.511,31.242,2)
+  add(.263,.917,29.858,'ti',4.237,.838,green,.691)
+  for(let i=0;i<7;i++){
+    const a=i*2.987
+    add(-1.771+i*.812,.832+.076*Math.sin(a),29.858,i%3===0?'hebe':'karamu',
+      (i%3===0?1.07:1.553)+.127*Math.cos(a),.626,i%2?dark:green,.643)
   }
 }

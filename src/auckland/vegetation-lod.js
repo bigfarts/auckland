@@ -210,7 +210,7 @@ function leafletMesh(tree,group,cache,atlas,count,compact,near=false){
     const source=cache.patterns.get(key)
     const tips=shootVolume(source,tree.form,cache.forms.get(tree.form),true)
     if(atlas<3){
-      seasonalShoots(tips,tree.form)
+      seasonalShoots(tips,tree.form,true)
       tips.setAttribute('exterior',new T.BufferAttribute(new Uint8Array(tips.attributes.position.count).fill(interior?0:1),1))
     }
     cache.patterns.set(tag,tips)
@@ -278,8 +278,10 @@ function detail(tree,group,cache,eye,radius){
     const compact=interior||cache.mat.plantQuality===0||distance>range*range
     // A blade immediately above the lens can fill half the frame.
     // Sample the same curve more finely only inside arm's reach.
-    const fine=atlas===1&&cache.mat.plantQuality!==0?1.334+Math.min(.738,scale*extent[i]*.517):.88
-    const near=distance<fine*fine&&(atlas===1||atlas===4)
+    const broad=atlas===0&&cache.mat.plantQuality!==0
+    const fine=broad?1.298+Math.min(.666,scale*extent[i]*.535):
+      atlas===1&&cache.mat.plantQuality!==0?1.334+Math.min(.738,scale*extent[i]*.517):.88
+    const near=distance<fine*fine&&(broad||atlas===1||atlas===4)
     const mesh=near?(tree.near??=leafletMesh(tree,group,cache,atlas,count,false,true)):
       compact?(tree.tips??=leafletMesh(tree,group,cache,atlas,count,true)):
       (tree.detail??=leafletMesh(tree,group,cache,atlas,count,false))

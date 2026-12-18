@@ -12,7 +12,7 @@ import {missingStems} from '../src/auckland/vegetation-pit-fill.js'
 import {correctedTrees,PlantingSite} from '../src/auckland/vegetation-sites.js'
 import {treePacket} from '../src/auckland/vegetation-packet.js'
 import {crown} from '../src/auckland/vegetation-growth.js'
-import {treeGrate,plantedWells} from '../src/auckland/vegetation-pits.js'
+import {treeGrate,plantedWells,pitOpening} from '../src/auckland/vegetation-pits.js'
 import {sealDistance} from '../src/auckland/road-footprint.js'
 import {usableRoad} from '../src/auckland/streetscape-verge.js'
 
@@ -46,10 +46,40 @@ function skyline(key){
   return packet
 }
 
+// Intersect the actual wood edges with the ironwork, in its own axes.
+// Centre-to-vertex distance alone misses a long root passing through
+// the plate between two rings, and a single height misses the upstand.
+const collars=new Map()
+function verifyOpening(t){
+  const [{form,data:m}]=treePacket([t],1)
+  if(!collars.has(form)){
+    const [mesh]=crown(form,0,forms).find(([,id])=>id.startsWith('treeWood'))
+    const p=mesh.attributes.position.array,f=mesh.index.array,edges=[]
+    for(let k=0;k<f.length;k++){
+      const i=3*f[k],j=3*f[k%3===2?k-2:k+1]
+      if(p[i+1]<=.55&&p[j+1]>=.04&&p[i+1]<p[j+1])edges.push([i,j])
+    }
+    collars.set(form,{p,edges})
+  }
+  const {p,edges}=collars.get(form),c=Math.cos(t.yaw),s=Math.sin(t.yaw)
+  const {inner:room}=pitOpening(t.form,t.h,t.rx,t.rz,t.pit)
+  let samples=0,reach=0
+  for(const [i,j] of edges)for(const h of [.091,.096,.099]){
+    const f=(h/m[5]-p[i+1])/(p[j+1]-p[i+1])
+    if(f<0||f>1)continue
+    const x=p[i]+f*(p[j]-p[i]),z=p[i+2]+f*(p[j+2]-p[i+2])
+    const dx=m[0]*x+m[8]*z,dz=m[2]*x+m[10]*z
+    reach=Math.max(reach,Math.abs(c*dx-s*dz),Math.abs(s*dx+c*dz))
+    samples++
+  }
+  assert(samples&&reach<room,'flare crosses grate at '+[t.x,t.z,form,reach,room])
+}
+
 function verifyGrate(b,t){
   const site=new PlantingSite(b)
   treeGrate(site,t)
   if(!t.pit)return
+  verifyOpening(t)
   const origin=x=>Math.floor(x/120)*120
   const x=origin(t.x),z=origin(t.z)
   assert(plantedWells(x,z,120)(t.x-x,t.z-z),'turf suppression')

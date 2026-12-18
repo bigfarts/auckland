@@ -1,6 +1,7 @@
 // Frontage details are local reconstructions. Building outlines set the
 // scale and period, roads and paths set the edge and gate openings. Never
 // fence over a mapped drive, footpath, entrance or an adjoining street.
+import {puhiRail} from './maungawhau-puhi.js'
 import {shade,withSeed} from '../mesh.js'
 import {bin,cap,point,frontGate} from '../joinery.js'
 import {clamp,mix,noise,hash} from './world.js'
@@ -692,6 +693,7 @@ function mapped(b,all,paths){
   for(const line of all.lines){
     const {ax,az,tx,tz,length,k,spec,h}=line
     if(k===5&&spec==='Albert Barracks Wall')continue
+    if(k===8&&puhiRail(line))continue
     if(k<4||k>10||k===7||k===9||k===6&&spec==='Bluestone Wall')continue
     const n=Math.max(1,Math.ceil(length/10.57))
     for(let i=0;i<n;i++){

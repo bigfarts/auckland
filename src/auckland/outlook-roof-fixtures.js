@@ -46,9 +46,9 @@ function candidates(sheet){
         d=flue?.272:.651
       }else if(w*d>=7.7||h>=2.24)continue // Already part of the main envelope.
       const key=code(i,j)
-      const tier=r[10]?.[0]
-      const height=tier&&within(tier[1],u,v)?tier[0]:r[4]
-      const low=tier?height:r[3]
+      let height=r[4]
+      if(r[10])for(const [rise,path] of r[10])if(rise>height&&within(path,u,v))height=rise
+      const low=r[10]?.length?height:r[3]
       if(!byCell.has(key))byCell.set(key,{faces:[],objects:[]})
       byCell.get(key).objects.push({
         i,j,c,s,x:(u*.1-600)*32,z:(v*.1-600)*32,

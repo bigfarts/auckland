@@ -5,6 +5,8 @@ import {sign,assistance} from './station-furniture.js'
 import {stationStrip} from './night-lamps-strips.js'
 import {stationLetters,ticketGates} from './station-entrance-details.js'
 import {shellDoors,southernLinks} from './station-drury-access.js'
+import {canopyDetails,entryColumn,openFoyer,westernEquipment} from './station-franklin-gates.js'
+import {westCourt} from './station-paerata-court.js'
 
 const ink=0x272b34,blue=0x172942,steel=0x616569,silver=0xb7b9b7,steelGrey=0x939999
 const warm=0xc8b8a5,roof=0x969796,white=0xe2dfd6,orange=0xf35c19,copper=0xab5b37
@@ -166,8 +168,13 @@ function stair(b,s,d,row){
       for(const side of [-1,1])b.box(-.76,2.927,side*half,1.689,.672,.167,steelGrey,'metal')
       b.box(-1.597,2.929,0,.16,.673,half*2+.162,steelGrey,'metal')
       b.at(-1.218,2.346,0,-pi*.5,()=>{
-        b.box(0,0,0,2.194,.472,.167,blue,'metal')
-        sign(b,'name','↑   Platforms',0,0,0,.086,2.079,.455)
+        if(d.name==='Paerata'&&v> -14){
+          b.box(0,0,0,2.821,.508,.167,blue,'metal')
+          sign(b,'franklin','stairs',2,0,0,.086,2.804,.497)
+        }else{
+          b.box(0,0,0,2.194,.472,.167,blue,'metal')
+          sign(b,'name','↑   Platforms',0,0,0,.086,2.079,.455)
+        }
         for(const side of [-1,1])b.box(side*.944,.344,0,.037,.242,.041,ink,'metal')
       })
     }
@@ -218,17 +225,26 @@ function modernGate(b,s,d,row){
     b.box(0,3.608,0,w+.631,.202,6.818,steelGrey,'metal')
     b.box(0,3.461,0,w+.284,.139,6.53,white,'metal')
     b.box(0,3.283,0,w+.217,.135,.238,ink,'metal')
-    const len=s.name==='Drury'?2.085:2.642
-    stationLetters(b,s.title,.371,4.154,3.046,0,len,.705)
-    sign(b,'badge','',0,-len*.5-.074,4.153,3.17,.812,.812)
-    for(let u of [-len*.423,len*.479]){
-      b.box(u,3.879,3.036,.047,.399,.057,ink,'metal')
+    // Both new entrances have free-standing white letters on a single
+    // sill, with a round projecting rail badge at its left-hand end.
+    const paerata=s.name==='Paerata'
+    const len=paerata?2.659:2.087,left=-len*.5-.174,right=.407+len*.457
+    stationLetters(b,s.title,.379,4.165,3.046,0,len,.827,false)
+    sign(b,'badge','',0,left-.018,4.167,3.17,.939,.939)
+    b.pipe([left,4.167,3.026],[left,4.167,3.162],.411,steel,'metal',.411,b.level?12:32)
+    b.box((left+right)*.5,3.94,3.067,right-left,.065,.077,steel,'metal')
+    for(const u of paerata?[left+.047,.085,right-.222]:[left+.111,right-.265]){
+      b.box(u,3.814,3.068,.052,.261,.067,steel,'metal')
     }
     for(let i of [-1,1]){
       b.box(i*half,3.367,0,.134,.093,6.586,ink,'metal')
       b.box(0,3.369,i*3.141,w,.091,.14,ink,'metal')
       for(let j of [-1,1]){
         const u=i*(half-.149),v=j*1.787
+        if(j>0&&paerata&&!closed){
+          entryColumn(b,i<0?-2.892:u,v)
+          continue
+        }
         b.box(u,1.667,v,.184,3.369,.173,0x452b25,'metal')
         if(b.level<2){
           for(let k=0;k<7;k++){
@@ -247,19 +263,10 @@ function modernGate(b,s,d,row){
         if(b.level<2)stationStrip(b,u,3.275,v,1.269,.051,.171,0xfff3dc,y)
       }
     }
-    if(!closed)ticketGates(b,0,0,0,0,lanes,true)
-    else{
-      for(let i of [-1,1]){
-        b.box(i*w*.5,1.156,4.457,.137,2.312,.176,ink,'metal')
-        b.box(0,1.189+i*.971,4.457,w+.331,.066,.112,ink,'metal')
-        b.line(0,.221,4.419,i*w*.5,2.161,4.419,.059,.072,ink,'metal')
-      }
-      for(let i=-31;i<=31;i++)b.box(i*w/62,1.144,4.457,.042,2.121,.076,0x2f363a,'metal')
-      b.box(0,1.201,4.577,2.478,.517,.066,blue,'metal')
-      sign(b,'name','No entry',0,0,1.203,4.628,2.436,.475)
-      b.box(0,1.243,4.374,2.492,.523,.102,blue,'metal')
-      b.at(0,1.242,4.306,pi,()=>sign(b,'name','No entry',0,0,0,0,2.437,.482))
-    }
+    canopyDetails(b,half)
+    if(closed){westernEquipment(b);return}
+    if(s.name==='Paerata'){openFoyer(b);return}
+    ticketGates(b,0,0,0,0,lanes,true)
     const u=lanes*.518+1.037
     b.at(-u,0,.289,0,()=>assistance(b))
     b.box(-u+.655,.931,.272,.413,1.826,.645,0x1469a2,'metal')
@@ -278,12 +285,12 @@ function modernGate(b,s,d,row){
     for(let i of [-1,1]){
       b.box(i*1.67,2.993,0,.068,.538,.078,steel,'metal')
     }
-    b.box(0,2.592,0,5.225,.467,.141,blue,'metal')
-    sign(b,'name','↑   Platforms       ↑   Trains',0,0,2.593,.078,4.843,.422)
-    b.at(0,2.593,-.079,pi,()=>{
-      sign(b,'name',closed?'No entry':'↑   Way out',0,0,0,0,4.61,.423)
+    b.box(0,2.592,.329,5.225,.467,.731,blue,'metal')
+    sign(b,'name','↑   Platforms       ↑   Trains',0,0,2.593,.699,4.843,.422)
+    b.at(0,2.593,-.042,pi,()=>{
+      sign(b,'name','↑   Way out',0,0,0,0,4.61,.423)
     })
-    if(closed||b.level>1)return
+    if(b.level>1)return
     const bollard=side>0?4.987:4.673
     for(let j=-2;j<=2;j++){
       const u=j*1.623+(side>0?.017:.817)
@@ -300,6 +307,7 @@ export function southernExtension(b){
     if(Math.abs(b.cx-s.x)>b.size*.5+112||Math.abs(b.cz-s.z)>b.size*.5+112)continue
     b.at(s.x,0,s.z,s.yaw,()=>{
       bridge(b,s,d)
+      if(s.name==='Paerata')westCourt(b,s)
       for(const row of d.stairs)stair(b,s,d,row)
       for(const row of d.lifts)tower(b,s,d,row)
       for(const row of d.gates)modernGate(b,s,d,row)

@@ -343,11 +343,20 @@ function sail(mat){
           #if NUM_DIR_LIGHTS > 0
             sky+=.131*max(0.,-dot(normal,directionalLights[0].direction));
           #endif
-          vec3 tube=vec3(.179,.168,.136)*nightLevel/max(sceneGrade,vec3(.01));
-          float edgeGlow=.213+.787*smoothstep(.282,.45,abs(cloth.y));
-          outgoingLight+=diffuseColor.rgb*(vec3(sky)+tube*edgeGlow);
+          // One concealed projector on every second bow. Its beam
+          // spreads along the arch and across the welded centre seam.
+          vec2 q=cloth*vec2(4.371,1.35)+vec2(.0,.117);
+          float glow=exp(-dot(q,q));
+          float spill=.5+.5*cos(6.283185*cloth.x);
+          float bow=1.-smoothstep(.007,.055,abs(cloth.x-.013));
+          float bar=1.-smoothstep(.0,.021,abs(cloth.y-.341));
+          float mask=(1.-.287*bow)*(1.-.294*bar);
+          float energy=.042+.063*spill+.637*glow*mask;
+          vec3 tube=energy*vec3(1.,.831,.416)*smoothstep(.184,.695,nightLevel);
+          outgoingLight+=diffuseColor.rgb*(vec3(sky)+tube/max(sceneGrade,vec3(.01)));
         }
         #include <opaque_fragment>
+        if(!gl_FrontFacing)gl_FragColor.a=.625;
       `)
   }
   return m

@@ -11,6 +11,9 @@ const {world}=district(),bridges=world.bridges
 const ways=spanWays(bridges)
 const alignments=new Map()
 for(const road of ways.values()){
+  // Rā Hihi has one full-width surface on the shared structural
+  // alignment. The former ramps are retained for routing only.
+  if(road.pakuranga)continue
   // A cycleway can sit between the carriageway and the footway.
   // Reconstruct the second interval independently, also covering
   // dedicated busways and the private access at Park Estate Road.
@@ -25,7 +28,7 @@ for(const road of ways.values()){
     }
     for(const t of nearby){
       const other=ways.get(t.route.id)
-      if(!other||other.id===road.id||other.k>13)continue
+      if(!other||other.pakuranga||other.id===road.id||other.k>13)continue
       if(road.path&&other.id!==road.path)continue
       const dot=s.tx*t.tx+s.tz*t.tz
       if(parallel&&(other.ramp||other.estuary||other.k!==12&&!(road.k===16&&other.k===11)||

@@ -5,6 +5,7 @@ import * as T from '../vendor/three/three.module.js'
 import {district} from './district.mjs'
 import {kind,decodeLamps,lampSelection,shopLights} from '../src/auckland/night-lamps-data.js'
 import {distantStreets,distanceSelection} from '../src/auckland/night-lamps-distance.js'
+import {streetResponse} from '../src/auckland/night-lamps.js'
 import {apronPosts,edgeLights,fieldGrades} from '../src/auckland/night-lamps-airport.js'
 import {pathPosts,alfredPosts} from '../src/auckland/night-lamps-campus-paths.js'
 import {princesPosts} from '../src/auckland/night-lamps-campus-sites.js'
@@ -24,6 +25,8 @@ import {washSites,washFragment} from '../src/auckland/night-lamps-wash.js'
 import {ocLevels,bracketLights,ocPits} from '../src/auckland/night-lamps-oconnell.js'
 import {oc,ocPoint,adminUplights,generalUplights} from '../src/auckland/architecture-public-oconnell-plan.js'
 import {oConnell} from '../src/auckland/architecture-public-oconnell.js'
+import {pakurangaLights,pakurangaAxes} from '../src/auckland/terrain-pakuranga.js'
+import {pakurangaPiers} from '../src/auckland/terrain-pakuranga-piers.js'
 import {freyPoint} from '../src/auckland/architecture-public-frey-plan.js'
 import {melvilleCentre} from '../src/auckland/architecture-public-melville.js'
 import {freyLedges,freySlot,grassLamps} from '../src/auckland/night-lamps-frey.js'
@@ -144,7 +147,39 @@ for(let i=0;i<full.entries.length;i+=8){
   if(type===kind.aviation||type===kind.marine)assert.ok(i>=full.pools*8)
 }
 assert.ok(counts[kind.local]>75000&&counts[kind.tunnel]>2000)
-assert.equal(counts[kind.bridge],117)
+assert.equal(pakurangaLights.length,36)
+assert.equal(counts[kind.bridge],117+pakurangaLights.length)
+for(const [x,z,y] of pakurangaLights){
+  const [u,v]=toVilla(x,z)
+  assert.ok(seen.has([u,y-home.alt,v].map(Math.fround).join(',')))
+}
+assert.equal(counts[kind.reflectedStrip],stationLights.filter(row=>row[6]).length)
+// Both the dark spans and the short approach ramps must remain free of
+// stale street lights from before the road was lifted onto the flyover.
+{
+  for(const {ox,oz,start,length} of table.pages){
+    if(oz!==6000||ox!==9600&&ox!==10800)continue
+    for(let k=start;k<start+length*9;k+=9){
+      const x=ox-55+table.v.getUint16(k,true)/50,z=oz-55+table.v.getUint16(k+2,true)/50
+      const p=pakurangaAxes(x,z)
+      if(!p||p.u< -41||p.u>708||Math.abs(p.v)>p.half+.08)continue
+      const y=table.v.getInt16(k+4,true)/32
+      assert.ok(y<p.y-1.68,'Obsolete Rā Hihi lens at '+[x,z,y])
+    }
+  }
+  area(10800,6550,520)
+  const strips=[]
+  for(let x=10740;x<=10860;x+=60)for(let z=6480;z<=6600;z+=60){
+    const district=new District(world,x,z,60,0,1)
+    pakurangaPiers(district)
+    strips.push(...district.canopyLights||[])
+  }
+  assert.equal(strips.length,18)
+  for(const [x,z,y,h] of strips){
+    const p=pakurangaAxes(x,z)
+    assert.ok(h>5.5&&h<9&&p.y-y>1.665&&p.y-y<2.82)
+  }
+}
 assert.equal(counts[kind.aviation],5)
 assert.equal(counts[kind.marine],2)
 assert.equal(counts[kind.ribbon],300)
@@ -153,6 +188,29 @@ assert.equal(counts[kind.strip],stationLights.filter(s=>s[5]).length)
 assert.ok(counts[kind.saloon]>30)
 assert.equal(counts[kind.apron],apronPosts.length)
 assert.equal(counts[kind.whiteEdge]+counts[kind.blueEdge],fieldGrades.length)
+
+// All lamps share a global twilight fade. Street lamps use a separate
+// bounded correction before the fade. A heavier cloud deck can only
+// advance the transition, with no change at either endpoint.
+{
+  const clear=new T.Vector2(),rain=new T.Vector2()
+  let previous=0
+  for(let n=0;n<=1000;n++){
+    const light=n/1000,power=T.MathUtils.smoothstep(light,.264,.851)
+    streetResponse(clear,light,power,0,0)
+    streetResponse(rain,light,power,1,1)
+    if(power===0||power===1){
+      assert.equal(clear.lengthSq()+rain.lengthSq(),0)
+      continue
+    }
+    assert.ok(rain.x>clear.x&&clear.x===light&&rain.y===clear.y)
+    const total=power*clear.y
+    assert.ok(clear.y<5&&total>=previous-1e-12&&total<=1.000001)
+    assert.ok(total-previous<.009)
+    previous=total
+  }
+  assert.ok(previous>.999999)
+}
 
 // Check all packed distant positions against their full-precision
 // near equivalents, then check the low-power sheet culler.
@@ -183,7 +241,7 @@ function checkDistant(){
     assert.ok(Math.abs(((code>>8)&255)*.1-full.entries[i+3])<.001)
     assert.ok(Math.abs(Math.sin(a)-full.entries[i+4])<.00001)
     assert.ok(Math.abs(Math.cos(a)-full.entries[i+5])<.00001)
-    assert.ok(Math.abs((code>>18)/63-full.entries[i+7])<=.008)
+    assert.equal(code>>18,Math.round(63*full.entries[i+7]))
   }
   const subset=new T.InstancedBufferAttribute(new Float32Array(distant.length),4)
   const choose=distanceSelection(cells,subset)

@@ -74,7 +74,7 @@ function projectors(view,quality){
     lampStone:{value:null},lampChips:{value:null},lampRelief:{value:0},
     lampRange:{value:new T.Vector2([1210,2150,3090][quality],[2310,4050,5580][quality])},
     rainLevel:w.rainLevel,mistDensity:w.mistDensity,fogHeight:w.fogHeight,wetness:w.wetness,localHours:w.localHours,
-    nightLevel:w.nightLevel,sceneGrade:w.sceneGrade
+    nightLevel:w.nightLevel,sceneGrade:w.sceneGrade,streetDusk:view.uniforms.streetDusk
   }
   const shape=new T.CylinderGeometry(1,1,1,8,1,false).translate(0,-.5,0)
   const visibility=lampShadows(view,quality,u)
@@ -239,10 +239,22 @@ function projectors(view,quality){
   return {select,canopies,ferries,render,dispose}
 }
 
+// A sky-facing photocell responds earlier under a dense wet cloud
+// deck. The compositor already fades all artificial illumination, so
+// cancel just that shared fade for the road optics. Bound the correction
+// as the field first appears. This models the effect of local sensors.
+export function streetResponse(out,level,power,cloud,rain){
+  if(power>=1||power<=0)return out.set(0,0)
+  const shade=.119*T.MathUtils.smoothstep(cloud,.48,.984)+.073*rain
+  const shoulder=1-power
+  return out.set(level+shade,1/(power+.221*shoulder*shoulder*shoulder*shoulder))
+}
+
 export function createLamps(view,quality){
   const {weather,uniforms}=view
   const field=uniforms.lampField={value:null}
   const power=uniforms.lampPower={value:0}
+  const dusk=uniforms.streetDusk={value:new T.Vector2()}
   const position=new T.Vector3(Infinity,Infinity,Infinity)
   const reset=()=>Object.assign(view.info,{
     lampPools:0,lampCores:0,lampShops:0,lampVolumes:0,lampMaps:0,lampVehicles:0,lampTrains:0,lampWindows:0,lampFerries:0,distantLamps:0
@@ -258,11 +270,13 @@ export function createLamps(view,quality){
         kit.dispose()
         kit=null
         field.value=null
+        dusk.value.set(0,0)
         reset()
         position.setScalar(Infinity)
       }
       return
     }
+    streetResponse(dusk.value,level,power.value,weather.cloudCover.value,weather.rainLevel.value)
     if(!pending){
       pending=lightingTable().then(v=>{
         table=v

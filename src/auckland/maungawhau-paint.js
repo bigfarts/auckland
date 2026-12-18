@@ -1,9 +1,12 @@
+import {puhi} from './maungawhau-puhi.js'
+import {puhiPaint} from './maungawhau-puhi-paint.js'
 import {tihiDecks} from './maungawhau-level.js'
 import {ascent,ascentSite,bankPoint,lookoutBeds,lookoutPad} from './maungawhau-ascent.js'
 import {deck} from './airport-finish.js'
 import {bitumenPath} from './streetscape-path-finish.js'
 
-export const tihiDrive=id=>id===4828459&&ascent.length>1
+export const tihiDrive=id=>id===4828459&&ascent.length>1||
+  (id===590305700||id===976502363||id===9779433)&&puhi.length>1
 
 function ribbon(g,left,right,finish){
   g.beginPath()
@@ -125,6 +128,7 @@ function ascentPaint(g,b){
 // Stop pasture growing up through the two skins. Retain the grass
 // below the elevated steel mesh and the open-riser timber flights.
 export function tihiGround(g,b,stone){
+  puhiPaint(g,b,stone)
   ascentPaint(g,b)
   if(b.ox>1270||b.oz>2413||b.ox+b.size<1176||b.oz+b.size<2371)return
   g.fillStyle=stone

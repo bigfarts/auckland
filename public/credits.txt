@@ -70,6 +70,17 @@ https://www.arcgis.com/home/item.html?id=c82756c875ff4e9fad0bc7a9f97ef7a8
 https://www.arcgis.com/home/item.html?id=e283e6eac441485994afe02a416ca8fb
 https://at.govt.nz/maritime-safety/moorings
 
+Pay-by-plate locations and paid parking polygons from Auckland Transport, CC BY 4.0. Terminals show a six-digit area number where one paid area contains the surveyed point. Some machines have been shifted slightly or omitted to keep the footpath, parking bays and entrances clear. The cabinets, display and graphics are approximations. The numbers and instructions are for the scene only.
+https://services2.arcgis.com/JkPEgZJGxhSjYOo0/arcgis/rest/services/ParkingService/FeatureServer/0
+https://services2.arcgis.com/JkPEgZJGxhSjYOo0/ArcGIS/rest/services/ParkingZone/FeatureServer/3
+https://at.govt.nz/driving-and-parking/paying-for-parking/ac-parking-help
+https://at.govt.nz/driving-and-parking/paying-for-parking/pay-by-plate-parking
+
+Terminal design references from RNZ and inFact
+https://www.rnz.co.nz/news/national/496285/auckland-parking-costs-to-increase-from-next-week
+https://www.rnz.co.nz/news/national/324758/new-paperless-parking-machines-confuse-akl-commuters
+https://www.infact.co.nz/project/metropolis-pay-and-display
+
 Train routes, stop patterns, platform assignments and service calendars derived from Auckland Transport GTFS, 17 December 2026, CC BY 4.0. The display and motion are simulations. Some trip timings have small adjustments for train clearance. Check the operator for live services.
 https://at.govt.nz/about-us/at-data-sources/general-transit-feed-specification/
 https://gtfs.at.govt.nz/gtfs.zip
@@ -134,8 +145,12 @@ STREET, LANDMARK AND TUNNEL LIGHTING
 
 OpenStreetMap pole locations are supplemented by estimated street and motorway lighting layouts. Fixture types, intensity, colours, occupancy and operating times are simulated. The lighting model does not represent a live utility or building inventory.
 
+Light output under the Rā Hihi flyover and the recessed fittings above Reeves Road are estimates. They follow the reconstructed pier and girder positions.
+
 Street lighting, modular bus shelters and vehicle beams
 https://at.govt.nz/media/1985458/5794-tdm-engineering-design-code-street-lighting-version-1.pdf
+https://at.govt.nz/media/310324/ATCOP_Section_19_Street_Lighting.pdf#page=10
+https://at.govt.nz/about-us/sustainability/
 https://at.govt.nz/media/qn2ldxt5/2025-at-climate-transition-plan-with-supporting-documents.pdf
 https://at.govt.nz/media/1112718/Item-10-2-Bus-Shelter-Design.pdf#page=13
 https://vehicleinspection.nzta.govt.nz/downloadPdf/189
@@ -862,6 +877,12 @@ https://at.govt.nz/media/1985453/5794-tdm-engineering-design-code-auckland-trans
 https://nzta.govt.nz/assets/resources/road-traffic-standards/docs/rts-14-january-2026.pdf
 Night lighting at station approaches also draws on Auckland Transport's rail design guidance for gradual changes in illumination. The light distribution and recessed guide strips under handrails are artistic estimates. Actual fixtures, brightness and coverage may differ.
 https://at.govt.nz/media/310975/ATCOP_Section_21_Public_Transport_Rail.pdf
+Kingsland station canopies use the 2024 Auckland laser survey on sheets BA31_1000_4049 and BA31_1000_4050. The six fitted roofs and their bow spacing follow the measured fabric. The uprights, brackets, warm reflected light and steel trusses are estimates informed by Prosperosity's photograph “Kingsland Train Station 20250501 174458” (1 May 2025, CC BY 4.0). The photograph is a visual reference only.
+https://commons.wikimedia.org/wiki/File:Kingsland_Train_Station_20250501_174458.jpg
+https://creativecommons.org/licenses/by/4.0/
+https://portal.opentopography.org/datasetMetadata?otCollectionID=OT.042025.2193.1
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA31_2024_1000_4049.laz
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA31_2024_1000_4050.laz
 Mount Albert stair and bridge references from Sitedmambo (May 2014, CC0), Auckland Transport, Frosted Glass by Design, Structure Design and Greater Auckland
 https://commons.wikimedia.org/wiki/File:Mt_Albert_Railway_Station,_May_2014.jpg
 https://creativecommons.org/publicdomain/zero/1.0/
@@ -897,6 +918,8 @@ https://www.nzila.co.nz/showcase/maungawhau-tihi-boardwalk
 https://www.nzila.co.nz/showcase/maungawhau-tihi-boardwalk-stage-2
 https://www.nzia.co.nz/awards/local-architecture-awards/maungawhau-tihi-boardwalk/10543/
 https://journeyrambler.com/walking-up-maungawhau-mount-eden-auckland/
+The lower Puhi Huia Road alignment, gate and pedestrian markings follow the same LINZ survey. Photographs from Journey Rambler and Grab Your Wheels informed estimates of the kerb, rail profile, timber posts and bollards. Widths and heights under the tree canopy are interpolated.
+https://grabyourwheels.nz/2019/08/21/mount-eden-aucklands-accessible-volcanic-cones-by-power-chair/
 https://en.wikipedia.org/wiki/Maungawhau_/_Mount_Eden
 https://maunga.nz/news/maungawhau-tihi-boardwalk-wins-national-award
 https://concreteplayground.com/auckland/travel-leisure/a-new-visitor-boardwalk-and-viewing-platform-has-opened-on-mount-eden
@@ -955,3 +978,65 @@ https://www.esarnwok.co.nz/
 
 Shop approaches and shared parking courts
 The shop entrances are estimates from the mapped buildings and businesses. The viewer joins them to mapped paths and car parks using the LINZ aerial imagery and elevation data credited above. The survey uses 60 cm samples and accounts for shadows cast by awnings. Concrete joints, surface finishes and gaps in inferred parcel fencing are reconstructions. The angled court at Rocklands uses Auckland Council aerial tile BA31 4250.
+
+Kiwi International Hotel, Queen Street
+The 2024 LINZ surface model and aerial imagery inform the entrance, canopy and tree arrangement. The entrance details use exterior photographs as visual references. The interior, lighting and secondary entrance from Scotia Place are estimates.
+https://www.kayak.ae/Auckland-Hotels-Kiwi-International-Hotel.86069.ksp
+https://www.tripadvisor.co.nz/Hotel_Review-g255106-d257870-Reviews-Kiwi_International_Hotel-Auckland_Central_North_Island.html
+
+Detached garages, storage sheds and carports
+Building use follows matching OpenStreetMap outlines from the New Zealand Geofabrik extract. Roof shape, alignment and the visible approach follow the building, elevation, aerial and street surveys credited above. Posts, door hardware and finishes are estimates informed by New Zealand building examples. Ambiguous footprints and possible residential conversions retain their previous treatment.
+https://www.versatile.co.nz/buildings/carports/
+https://www.idealbuildings.co.nz/buildings/carport/
+
+Grafton Road and Kāri Street entrance bridges
+The four entrances combine OpenStreetMap alignments (ways 1087118430–31,
+1087118424, 1087118407 and 1087118415), LINZ building outlines, Auckland
+2024–2025 airborne laser measurements and orthophotography. The façade
+materials, door positions, stair nosings and interior views are interpreted.
+Photographs used as exterior references, with no photographs embedded
+ - Bayleys, 60–62 Grafton Road
+   https://www.bayleys.co.nz/listings/commercial/auckland/auckland/60-62-grafton-road-grafton-1699934
+ - Bayleys, 72 Grafton Road
+   https://www.bayleys.co.nz/listings/commercial/auckland/auckland/72-grafton-road-grafton-16910071
+ - OneRoof, 72 Grafton Road, including the neighbouring office elevations
+   https://www.oneroof.co.nz/property/auckland/auckland-central/72-grafton-road/xIFSg
+
+Paerātā station entrances and southern station signs
+Platform and roof boundaries use OpenStreetMap geometry, including
+1049457861 and 1546505082. The entrance on Paerātā Rise is shown closed
+as photographed on opening day. Passengers use the overbridge and park
+and ride entrance. The shelter, fare barriers, booth, ramps, tactile
+strips, lettering and colours are estimates from the survey and opening
+photographs. The graphics were drawn for this model.
+NZ Rail Photos, Drury and Paerātā Stations Open, 1 August 2026
+https://www.nzrailphotos.co.nz/photos/permalink/11189
+https://www.nzrailphotos.co.nz/photos/permalink/11205
+https://www.nzrailphotos.co.nz/photos/permalink/11207
+https://www.nzrailphotos.co.nz/photos/permalink/11208
+https://www.nzrailphotos.co.nz/photos/permalink/11230
+https://www.nzrailphotos.co.nz/photos/permalink/11232
+
+Commercial and garden glasshouses
+Footprints and uses come from the Auckland and OpenStreetMap surveys cited above. The 2024 surface model and aerial bands inform ridge alignment and repeated spans. Panel spacing, roof vents, diffusion, internal screens and nursery door fittings are reconstructed from New Zealand examples.
+https://apexgreenhouses.com/project/zealandia-horticulture-relocation-and-bespoke-facility/
+https://glasshouses.nz/supra-multi/
+https://handiworks.co.nz/greenhouses/
+
+Rā Hihi flyover, Pakūranga
+The paired OpenStreetMap alignments and LINZ 2024–25 urban orthophotos
+(BA32 1000 4622, 4623, 4722 and 4723) locate the approaches, western
+bearings, adjacent buildings and retained trees. The updated street
+plan and opening photographs guide the four lanes and lower crossings.
+The vertical curve, eastern pier positions, formwork, surface colours
+and simplified relief are estimates. The original artwork is described
+by Auckland Transport. No photographs are used as textures.
+https://ourauckland.aucklandcouncil.govt.nz/news/2026/09/ra-hihi-flyover-gives-valuable-time-back/
+https://easternbusway.nz/attachments/20034-eba-pakuranga-pakuranga-rd-to-mattson-rd-community-map-0926-update-dt5dntjhacdhatnq0xf5dta6rmjo4hjbnursneikzdld3hdiarmy.pdf
+https://easternbusway.nz/attachments/docs/the-eastern-busway-design--dt20241111104906341.pdf
+https://easternbusway.nz/attachments/docs/pakrangas-new-connection-dt20240710122801473.pdf
+https://at.govt.nz/about-us/campaigns/maori-artwork-on-flyover
+https://www.fletcherconstruction.co.nz/assets/News-Images/latestnews_rahihirising__ScaleMaxWidthWzEyMDBd.jpg
+https://www.fletcherconstruction.co.nz/assets/News-Images/latestnews_ebabeams__ScaleMaxWidthWzEyMDBd.jpg
+https://www.fletcherconstruction.co.nz/assets/News-Images/latestnews_easternbuswaybeams__ScaleMaxWidthWzEyMDBd.jpg
+https://mc-store1.s3.amazonaws.com/media/nn/beta1-scoop-co-nz/posts/3-DnrYGs5tQEboNj.jpg

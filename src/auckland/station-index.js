@@ -2,6 +2,7 @@ import {lowerApproach} from './station-approach.js'
 import {stationSetbacks} from './station-setbacks.js'
 import {stationLifts} from './station-lifts.js'
 import {stationStrips} from './station-data.js'
+import {outerCourt,courtLevel} from './station-paerata-plan.js'
 
 // Each platform follows two sampled polylines. u increases along the
 // station, v from its "a" edge to "b". Keep the metre frame absolute to
@@ -95,8 +96,18 @@ export function platformAt(x,z,prior=null,margin=0){
     const [u,v]=localPoint(s,x,z)
     if(u<s.left-margin||u>s.right+margin)continue
     const p=section(s,u)
-    if(v<p.a-margin||v>p.b+margin)continue
-    const y=surface(p,v)
+    if(v<p.a-margin)continue
+    let y
+    if(v>p.b&&s.name==='Paerata'&&!s.order&&v<=outerCourt(u)+margin){
+      // Side forecourt off platform one. Do not stretch the running
+      // platform, edge stencils or the train boarding envelope onto it.
+      const back=outerCourt(u)
+      y=courtLevel(p,v)
+      p.by=courtLevel(p,back);p.b=back
+    }else{
+      if(v>p.b+margin)continue
+      y=surface(p,v)
+    }
     if(prior!=null&&Math.abs(prior-y)>1.24)continue
     return {...p,v,y,name:s.name,title:s.title,strip:s}
   }

@@ -6,6 +6,7 @@ import {tableLift} from './streetscape-tables.js'
 import {unsignalledMerge,pocketOffset,platformOnRoad} from './streetscape-control-survey.js'
 import {controls} from './traffic-controls.js'
 import {bridgeLines} from './terrain-approach.js'
+import {pakurangaLane} from './terrain-pakuranga.js'
 import {clamp,mix,hash,noise,nearSegment} from './world.js'
 
 const key=(x,z)=>Math.round(x*20)*8388608+Math.round(z*20)
@@ -21,7 +22,7 @@ export const aspect=(seconds,axis)=>{
 }
 export function roadLevel(world,x,z,link){
   const ground=world.terrain(x,z)
-  if(link.over||gullyApproach(x,z,link.id)){
+  if(link.over||link.name==='Rā Hihi'||gullyApproach(x,z,link.id)){
     const span=world.bridges?.at(x,z,ground,null,.54,link)
     if(span&&(span.gully||span.route.id===link.id||span.route.name===link.name||
         link.flags&2&&span.route.k>1&&span.route.k<=8))return span.height+.052
@@ -30,6 +31,7 @@ export function roadLevel(world,x,z,link){
 }
 
 function stretch(name,width,flags,n,k,z,id){
+  if(id===1270345791||id===1560056741)return 3.79
   // The centre lane on odd-count one-way roads straddles the survey
   // axis. Only even counts put a painted separator along that axis.
   if(flags&1)return n>=2&&n%2===0?Math.min(width/(2*n),1.54):0
@@ -245,6 +247,10 @@ export function routePart(world,e,next){
   const points=[]
   let length=0
   function sample(x,z,link){
+    if(link.name==='Rā Hihi'&&world.bridges?.pakuranga?.size){
+      const q=pakurangaLane(x,z)
+      if(q){x=q[0];z=q[1]}
+    }
     const last=points.at(-1)
     if(last){
       const d=Math.hypot(x-last.x,z-last.z)

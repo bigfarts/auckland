@@ -40,11 +40,21 @@ const waitakere=[
   [...lane(21.964,7.056),'plane',4.163,3.661,23.77]
 ]
 
+// Reeves Road. Three crowns on the planted side of the shared path
+// were masked by survey return −173266181205 between two other stems.
+// Crown peaks from LINZ surface minus bare-earth, all in NZVD2016.
+const reeves=[
+  [10848.568,6521.899,'broad',4.27,3.79,18.04],
+  [10845.164,6527.457,'broad',4.10,3.71,17.68],
+  [10833.557,6542.035,'broad',3.40,3.16,16.97]
+]
+
 export function* civicTrees(site,r){
   const b=site.block
   const west=Math.abs(b.cx+10460)<r+42&&Math.abs(b.cz-2290)<r+16
-  if(!west&&(Math.abs(b.cx-9238)>r+25||Math.abs(b.cz-4859)>r+12))return
-  for(const [x,z,form,rx,rz,top] of west?waitakere:panmure){
+  const east=Math.abs(b.cx-10841)<r+10&&Math.abs(b.cz-6532)<r+12&&site.world.bridges?.pakuranga?.size
+  if(!west&&!east&&(Math.abs(b.cx-9238)>r+25||Math.abs(b.cz-4859)>r+12))return
+  for(const [x,z,form,rx,rz,top] of west?waitakere:east?reeves:panmure){
     if(x<b.cx-r||x>=b.cx+r||z<b.cz-r||z>=b.cz+r)continue
     const key=hash(x,z,83719),rand=jitterSeed(key)
     const y=b.ground(x,z)

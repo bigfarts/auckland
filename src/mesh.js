@@ -151,7 +151,10 @@ export class Build {
       this.vert(batch,a.clone().addScaledVector(n,r),n,color,j/sides*r*TAU/tile,0)
       this.vert(batch,b.clone().addScaledVector(n,r2),n,color,j/sides*r*TAU/tile,len/tile)
       if(j)batch.i.push(i-2,i,i+1,i-2,i+1,i-1)
-      if(cap&&j>1)batch.i.push(start,i,i-2,start+1,i-1,i+1)
+      // The last ring sample closes the UV seam on the side. It
+      // coincides with the fan centre, so both cap faces there have
+      // zero area. Baked meshes still validate their old index counts.
+      if(cap&&j>1&&(j<sides||!this.trimCapSeams))batch.i.push(start,i,i-2,start+1,i-1,i+1)
     }
   }
   disc(x,y,z,r,col,id='paint',sides=20){

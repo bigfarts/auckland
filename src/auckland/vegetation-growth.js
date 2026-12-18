@@ -12,7 +12,7 @@ import {manawaTip} from './vegetation-manawa.js'
 import {gardenTip} from './vegetation-shrub.js'
 import {conifer,needleSpray,needles,tornEnd} from './vegetation-conifers.js'
 import {jitterSeed} from './world.js'
-import {Surface,between,move,polar,vec,cross,axisFor,tint,limb,blade,spray} from './vegetation-geometry.js'
+import {Surface,between,move,polar,vec,cross,axisFor,tint,limb,blade,spray,foldedSpray,lamina} from './vegetation-geometry.js'
 
 const angle=2.39996323
 
@@ -79,7 +79,8 @@ function broadleaf(g,a,start,size,col,level){
   // of a leaf. The two halves retain different planes and normals.
   const sheltered=a.detail===false
   const fold=!level&&a.shade<(sheltered?.978:.792)?1:2-level
-  spray(g,start,u,v,r,size,col,1+tile,fold)
+  const draw=level?spray:foldedSpray
+  draw(g,start,u,v,r,size,col,1+tile,fold)
   if(level===2)return
   const n=cross(u,v)
   for(let i=0;i<(level===1&&offset<-.23?0:2-level);i++){
@@ -88,11 +89,41 @@ function broadleaf(g,a,start,size,col,level){
     // half of the blade. Carry each side shoot on that exact line.
     const f=.153+.231*i
     const o=move(start,v,f*size).addScaledVector(n,.078*f*r)
-    const d=move(v,n,side*(.559+.216*offset)).addScaledVector(u,-side*.311).normalize()
-    const w=cross(d,move(u,n,offset*.657))
+    const incline=level?.559+.216*offset:.697+.26*Math.sin(a.o.y*5.361+i*.934)
+    const d=move(v,n,side*incline).addScaledVector(u,-side*.311).normalize()
+    const w=cross(d,move(u,n,level?offset*.657:offset*.812+side*.098))
     const length=size*(.639-.128*i+.081*offset)
     const folded=!level&&(sheltered?a.shade>(i?.967:.823):!i||a.shade>.741)
-    spray(g,o,w,d,length*.916,length,tint(col,i?1.071:.843),1+(tile+i+2)%4,+folded,!level)
+    draw(g,o,w,d,length*.916,length,tint(col,i?1.071:.843),1+(tile+i+2)%4,+folded)
+  }
+}
+
+// A single large plane spray can disappear edge-on. On exposed
+// shoots, share its eight triangles across three different bearings,
+// retaining a connected fold through the centre of the first arm.
+function spreadingTip(g,a,o,size,col){
+  const {u,v}=a
+  if(a.detail===false&&a.shade<.815){
+    foldedSpray(g,o,u,v,size,size,col,0,1)
+    return
+  }
+  const phase=3.951*o.y+2.819*o.z-2.841*o.x
+  const roll=Math.sin(phase)
+  if(roll<-.638){
+    foldedSpray(g,o,u,v,1.033*size,size,col,0,2)
+    return
+  }
+  const width=size*(.896+.047*roll),n=cross(u,v)
+  foldedSpray(g,o,u,v,width,size,col,0,1)
+  for(let i=0;i<2;i++){
+    const side=i?-1:1
+    const t=.218+.193*i+.072*roll
+    const junction=move(o,v,t*size).addScaledVector(n,.078*t*width)
+    const rise=.854+.212*Math.sin(phase*1.79+i)
+    const d=move(v,n,side*rise).addScaledVector(u,side*.478).normalize()
+    const w=cross(d,move(u,n,.49*roll))
+    const span=size*(.384-.079*i+.032*roll)
+    foldedSpray(g,junction,w,d,.906*span,span,tint(col,i?1.046:.887),0,0)
   }
 }
 
@@ -258,8 +289,8 @@ export function crown(form,level,cache){
       const colour=leafColour(a,cfg.atlas)
       if(cfg.atlas===3)needleSpray(leaves,a,start,size,colour,level)
       else if(cfg.atlas===1)broadleaf(leaves,a,start,size,colour,level)
-      else spray(leaves,start,a.u,a.v,size*.983,size,colour,cfg.atlas,
-        !level&&a.detail===false&&a.shade<.815?1:2-level)
+      else if(level)spray(leaves,start,a.u,a.v,size*.983,size,colour,cfg.atlas,2-level)
+      else spreadingTip(leaves,a,start,size,colour)
       clearWalk(leaves,startIndex,clear)
       if(!level&&cfg.atlas<2){
         // Every vertex of the folded spray follows its own attachment.
@@ -291,6 +322,21 @@ export function tipPattern(atlas,compact=false,near=false){
   const g=new Surface(),plane=atlas===0
   const stemColour=tint(0x806348)
   const wood=(p,q,r,short=false)=>{
+    if(plane&&compact){
+      // A subpixel petiole still spans the measured stem to the leaf.
+      // Give the heavier supporting shoots a second, crossing face.
+      const v=q.clone().sub(p).normalize(),u=axisFor(v,p.y*3.57)
+      const n=cross(u,v)
+      const i=g.vertex(q,n,stemColour,-1,-1)
+      for(let j=0;j<(short||r<.005?1:2);j++){
+        const edge=j?n:u,normal=j?u:n
+        const k=g.vertex(move(p,edge,r*1.277),normal,stemColour,-1,-1,.86)
+        g.vertex(move(p,edge,-r*1.277),normal,stemColour,-1,-1,.86)
+        if(j)g.i.push(i,k,k+1)
+        else g.i.push(i,k+1,k)
+      }
+      return
+    }
     const start=g.uv.length
     if(compact||short)taper(g,p,q,r*1.19,stemColour)
     else limb(g,[p,q],[r,r*.58],3,stemColour)
@@ -300,18 +346,18 @@ export function tipPattern(atlas,compact=false,near=false){
   function leaf(anchor,axis,span,age){
     axis.normalize()
     const edge=axisFor(axis,random(-1.246,1.257))
-    const stalk=plane?.227:.126
-    // The compact blade includes the stalk in its span. Start on the
-    // branch itself and keep the enlarged tip at the same position,
-    // leaving no gap as the separate petiole becomes subpixel.
-    const base=compact?anchor:move(anchor,axis,span*stalk)
-    const reach=compact?span*(1+stalk):span
-    if(!compact)wood(anchor,move(base,axis,span*.113),.0031,true)
     if(plane){
-      const box=1+(sequence++*3)%4
+      const base=move(anchor,axis,span*.227)
+      wood(anchor,move(base,axis,span*.066),.0031,true)
+      const box=(sequence++*3)%4
       const shade=tint(0xf3f7d7,random(.89,1.11))
-      spray(g,base,edge,axis,span*random(.91,1.17),reach,shade,box,compact?1:2)
+      lamina(g,base,edge,axis,span*random(.91,1.17)*1.052,span,shade,box,compact,near)
     }else{
+      // On a lanceolate leaf, integrate a distant stalk into the tip
+      // while preserving the length of the whole resolved blade.
+      const base=compact?anchor:move(anchor,axis,span*.126)
+      const reach=compact?span*1.126:span
+      if(!compact)wood(anchor,move(base,axis,span*.113),.0031,true)
       const width=span*random(.384,.662)
       const fall=vec(0,-span*random(.029,.394),span*random(-.163,.174))
       const c=tint(sequence++%11===0?0x89954d:age>.81?0x778344:0x5e7443,

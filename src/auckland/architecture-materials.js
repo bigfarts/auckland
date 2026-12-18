@@ -7,6 +7,7 @@ import {finishes} from './architecture-finishes.js'
 import {occupied,lampExposure,fixtureMaterials} from './architecture-light.js'
 import {roofMaterials} from './architecture-roof-shader.js'
 import {stadiumMaterials} from './architecture-membrane.js'
+import {greenhouseMaterial} from './architecture-service-glazing.js'
 import {sacredMaterials} from './architecture-sacred-material.js'
 import {parkingMaterial} from './architecture-park-material.js'
 import {inventories} from './architecture-interiors.js'
@@ -440,6 +441,7 @@ export function architectureMaterials(mat,quality=0){
   parkingMaterial(mat)
   sacredMaterials(mat)
   stadiumMaterials(mat)
+  greenhouseMaterial(mat)
   // Local lanterns and counter strip lights. Enclosed rooms need a
   // contribution from the fittings as well as the outside light probes.
   fixtureMaterials(mat)

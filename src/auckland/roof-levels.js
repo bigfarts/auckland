@@ -1,8 +1,13 @@
 // A low commercial roof and an attached taller wing can look like a
 // single broad hip when sampled as one height range. Restore both levels
 // only on independently matched walking sheets and historical silhouettes.
-import {roofPages} from './roof-levels-data.js'
+import {roofPages as generated} from './roof-levels-data.js'
+import {pakurangaRoof} from './roof-pakuranga.js'
 import {shapeHash} from './architecture-clearance.js'
+
+// Retain separately fitted public works while the survey still uses
+// the original pages. Give a newer generated sheet precedence.
+export const roofPages={'8_5':pakurangaRoof,...generated}
 
 export function roofIdentity(r){
   const code=JSON.stringify([r.slice(0,9),r[9]||'',r[13]||null])
@@ -48,10 +53,11 @@ export function coverTypes(sheet,r){
 }
 
 export function splitLevel(sheet,row){
-  if(!sheet||row[10]?.length!==1||row[8])return false
+  if(!sheet||!row[10]?.length||row[8])return false
   const page=roofPages[sheet.x/1200+'_'+sheet.z/1200]
   return page?.some((entry,k)=>k>1&&entry[0]===row[0]&&entry[6]?.[3]===row[3]&&
-    entry[6][10][0][0]===row[10][0][0])
+    entry[6][10].length===row[10].length&&
+    entry[6][10].every(([h],i)=>h===row[10][i][0]))
 }
 
 // The source worker appends all replacement spans in one batch. If a

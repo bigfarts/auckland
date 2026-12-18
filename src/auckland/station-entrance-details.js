@@ -9,10 +9,12 @@ export function entranceSign(b,title,x,y,z,yaw,width){
   })
 }
 
-export function stationLetters(b,title,x,y,z,yaw,width,height=.781){
+export function stationLetters(b,title,x,y,z,yaw,width,height=.781,backRails=true){
   b.at(x,y,z,yaw,()=>{
-    b.box(0,-.096,0,width*.981,.063,.065,0x282b2d,'metal')
-    b.box(0,.097,0,width*.981,.051,.065,0x282b2d,'metal')
+    if(backRails){
+      b.box(0,-.096,0,width*.981,.063,.065,0x282b2d,'metal')
+      b.box(0,.097,0,width*.981,.051,.065,0x282b2d,'metal')
+    }
     if(!b.level){
       sign(b,'letters',title,0,0,-.009,.044,width,height)
       sign(b,'letters',title,2,0,-.005,.079,width,height)

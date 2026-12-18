@@ -1,6 +1,7 @@
 import {shoreCuts} from './shore-subdivide.js'
 import {outcrops} from './coastal-mesh.js'
 import {tihiGround,tihiDrive} from './maungawhau-paint.js'
+import {puhiGatePaint} from './maungawhau-puhi-paint.js'
 import {tihiWay} from './maungawhau-survey.js'
 import {hasHeadDeck} from './coastal-head-level.js'
 import {beachStairs as hamiltonFlights} from './coastal-hamilton-level.js'
@@ -34,6 +35,7 @@ import {hallApron} from './university-hall-forecourt.js'
 import {whitakerApron} from './architecture-whitaker-plan.js'
 import {pembridgePaving} from './architecture-pembridge-plan.js'
 import {flatsPaving} from './architecture-waikohanga-plan.js'
+import {officePaving} from './architecture-link-office-plan.js'
 import {atkinPaving} from './architecture-atkin-plan.js'
 import {princeLane,princesPaint} from './streetscape-princes.js'
 import {pathMargins,accessFinish,mappedAccess,terraceLinks} from './access-surface.js'
@@ -335,6 +337,7 @@ export function raster(b,size,groundHeight=null){
   whitakerApron(g,b)
   pembridgePaving(g,b)
   flatsPaving(g,b)
+  officePaving(g,b)
   atkinPaving(g,b)
   tamakiShoulder(g,b)
   // The last ring of street tiles is still visible through a long
@@ -425,6 +428,7 @@ export function raster(b,size,groundHeight=null){
   lynnPaving(g,b,true)
   lornePaint(g,b)
   boardwalkPaint(g,b)
+  puhiGatePaint(g,b)
   formationPaint(g,b)
   airportPath(g,b)
   if(cuts)stationPaving(g,b)

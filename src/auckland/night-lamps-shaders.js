@@ -5,7 +5,7 @@ import {home} from './archive.js'
 import {marineProfile} from './sky-weather-fog.js'
 import {portReach} from './night-lamps-data.js'
 import {shelterLens} from './night-lamps-strips.js'
-import {railVertex,railFragment} from './night-lamps-station-light.js'
+import {railVertex,railFragment,platformReturn} from './night-lamps-station-light.js'
 
 const east=Math.cos(home.angle),north=Math.sin(home.angle)
 
@@ -44,6 +44,7 @@ vec3 lampColour(float kind,float salt){
   if(kind==33.)return vec3(1.,.913,.716);
   if(kind==34.)return vec3(.041,.196,1.);
   if(kind==35.)return vec3(.918,.968,1.);
+  if(kind==42.)return vec3(1.,.833,.491);
   // Auckland Transport's newer LEDs are predominantly 4000 K. The
   // residential end and the traditional lanterns have a warmer balance.
   vec3 white=roadColour(kind,salt);
@@ -89,7 +90,7 @@ vec3 lampColour(float kind,float salt){
     float quiet=smoothstep(-.18,1.27,h)*(1.-smoothstep(4.82,6.84,h));
     return vec3(1.,.611,.321)*salt*(1.-.632*quiet);
   }
-  return white*nightDimmer(kind,salt);
+  return white*nightDimmer(kind,salt,fixture.xz);
 }
 `
 
@@ -110,7 +111,8 @@ vec3 footprint(float kind,float h){
   if(kind==5.)return vec3(.743,1.76,2.453);
   if(kind==4.)return vec3(0.,1.361,.874);
   if(kind==6.)return vec3(0.,2.19,2.453);
-  if(kind==12.)return vec3(0.,1.039,2.453);
+  if(kind==12.)return vec3(0.,1.547,2.197);
+  if(kind==42.)return vec3(0.,1.65,1.834);
   if(kind==14.)return vec3(0.,1.039,1.46);
   if(kind==18.)return vec3(0.,3.84/h,2.565/h);
   if(kind==19.)return vec3(0.,1.341/h,1.341/h);
@@ -166,6 +168,7 @@ void main(){
   // Back faces allow the eye to enter a light without switching meshes.
   // The octagon circumscribes the batwing lobe, including 25% slopes.
   float top=overhead(kind)?.164*h:.026;
+  if(kind==12.||kind==15.)top=.252*h;
   if(kind==21.&&h>24.)top=.471*h;
   #ifdef PAVING_BOUNCE
     bool street=kind==0.||kind==1.||kind==3.||kind==5.;
@@ -203,6 +206,7 @@ uniform float lampRelief;
 uniform float wetness;
 ${wetGeometry}
 ${surfaceNormal}
+${platformReturn}
 bool weatheredAsphalt(float kind){
   return kind==0.||kind==1.||kind==3.||kind==4.||kind==5.;
 }
@@ -272,6 +276,8 @@ void main(){
   bool roof=overhead(kind);
   bool roadLED=kind==0.||kind==1.||kind==3.;
   float top=kind==16.?-5.47:roof?-.159*h:.018;
+  bool platform=kind==12.||kind==15.;
+  if(platform)top=-.242*h;
   #ifdef PAVING_BOUNCE
     bool street=roadLED||kind==5.;
     if(street&&aim.w>0.)top=-.424*h;
@@ -307,6 +313,26 @@ void main(){
     float r=length(N.xz);
     float blend=smoothstep(.172,.721,dot(side,N.xz)/max(.001,r));
     if(blend>.0)N=normalize(mix(N,vec3(side.x*r,N.y,side.y*r),blend));
+  }
+  if(kind==42.){
+    // Soft illumination from the canopy. Never draw a second visible
+    // bulb or hard cowl shadow under a nearly four-metre-wide source.
+    float fall=drop*scale;
+    float along=dot(radius,vec2(aim.y,-aim.x));
+    float across=dot(radius,aim.xy);
+    float area=along*along+.869*across*across;
+    float energy=(1.-smoothstep(.921,3.087,area))*exp(-1.02*area);
+    energy*=smoothstep(-.156,.017,fall)*(1.-smoothstep(1.067,1.308,fall));
+    if(energy<.001)discard;
+    vec3 light=vec3(-radius.x,max(.09,fall),-radius.y);
+    float proj=dot(N,light)*inversesqrt(dot(light,light)+.41);
+    float diffuse=.315+.739*max(0.,proj);
+    vec3 base=clamp(film.rgb,.006,.531);
+    vec3 albedo=base*(.714+.191/(.143+dot(base,vec3(.213,.715,.072))));
+    float shade=lampVisibility(viewP,-v,N);
+    float mask=.651+.349*shade;
+    gl_FragColor=vec4(spectrum*mask*energy*diffuse*albedo,1.);
+    return;
   }
   if(kind==26.){
     // One short row of paired saloon luminaires. Cut off at the hull,
@@ -541,6 +567,9 @@ void main(){
     gl_FragColor=vec4(glow*spectrum*shade*grain*(1.-.316*wetness*deck),1.);
     return;
   }
+  vec3 indirect=vec3(0.);
+  if(platform&&N.y<.891)
+    indirect=deckReturn(radius,drop*scale,N,film.rgb,kind==15.);
   // Soft spill on the underside of the timber or shop canopy, including
   // the patch immediately above a flush strip. The direct lobe still
   // terminates at the aperture and can never illuminate the floor above.
@@ -548,14 +577,17 @@ void main(){
     float r2=dot(radius,radius);
     float shade=(1.-smoothstep(.022,.74,r2))*max(0.,-N.y);
     vec3 glow=clamp(film.rgb,.019,.317)*(.151+.28/(1.+11.*r2));
-    gl_FragColor=vec4(spectrum*glow*shade,1.);
+    // A membrane above an arched truss can lift over half a metre
+    // above a strip. Feather the last part of its vertical profile.
+    if(kind==12.)shade*=smoothstep(-.239,-.162,drop*scale);
+    gl_FragColor=vec4(spectrum*(glow*shade+indirect),1.);
     return;
   }
   vec3 L=-v*inversesqrt(max(d2,.0001));
   float nl=dot(N,L);
   bool leaf=abs(film.a-.6875)<.011;
   #ifndef PAVING_BOUNCE
-    if(nl<=-.04&&!leaf&&!wood&&!column)discard;
+    if(!platform&&nl<=-.04&&!leaf&&!wood&&!column)discard;
   #endif
   vec3 V=-normalize(viewDelta);
   float forward=dot(radius,aim.xy);
@@ -568,20 +600,21 @@ void main(){
   float ellipse=dot(vec2(f/dx,u/dz),vec2(f/dx,u/dz));
   float cut=1.-smoothstep(.42,1.31,ellipse);
   float downward=roadLED?smoothstep(.193,.474,L.y):smoothstep(.255,.625,L.y);
-  float vertical=1.-smoothstep(1.225,1.51,drop*scale);
+  if(platform)downward=kind==12.?smoothstep(.079,.69,L.y):smoothstep(.206,.727,L.y);
+  // An elevated road intercepts the beam. Leave room for camber and
+  // grade but avoid projecting a second disc onto the street below.
+  float vertical=kind==5.?1.-smoothstep(1.131,1.207,drop*scale):
+                         1.-smoothstep(1.225,1.51,drop*scale);
   float beam=cut*downward*vertical;
-  vec3 indirect=vec3(0.);
   #ifdef PAVING_BOUNCE
     if(street&&aim.w>0.&&N.y<.854&&cut>.0)
       indirect=pavingBounce(radius,drop*scale,N,film.rgb,cut*aim.w);
-    if((nl<=-.04&&!leaf&&!wood&&!column)||beam<.002){
-      if(dot(indirect,indirect)<1e-9)discard;
-      gl_FragColor=vec4(spectrum*indirect,1.);
-      return;
-    }
-  #else
-    if(beam<.002)discard;
   #endif
+  if((nl<=-.04&&!leaf&&!wood&&!column)||beam<.002){
+    if(dot(indirect,indirect)<1e-9)discard;
+    gl_FragColor=vec4(spectrum*indirect,1.);
+    return;
+  }
   float wide=kind==5.?.727:kind==6.?.987:kind==4.?.345:kind==7.?.438:kind==2.?.665:1.;
   if(kind>=12.)wide=kind==12.?.673:kind==13.?.637:kind==14.?.324:kind==17.?.568:.791;
   if(kind==20.)wide=.246;
@@ -793,6 +826,7 @@ float lensDensity(float a,float b,float mist,float rain){
   return meanDroplets(marineLayer(mist,rain),max(-2.,a+${home.alt}),max(-2.,b+${home.alt}));
 }
 float lampLimit(float kind){
+  if(kind==42.)return 0.;
   float radius=kind==8.?14600.:kind==12.?814.:lampRange.y;
   if(kind==11.||kind>=21.&&kind<=24.)radius=max(radius,${portReach}.);
   return radius;

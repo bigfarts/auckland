@@ -59,7 +59,7 @@ export function profile(m){
   const salt=(seed>>>13)&1023
   // Keep a raised retail hall in the panel finish of the covered shops
   // below. The upper slab alone is no evidence of another windowed floor.
-  if(kind===4&&levels.length===1&&Math.max(m.c-m.a,m.d-m.b)>95.6&&splitLevel(m.s,r))form=10
+  if(kind===4&&levels.length&&Math.max(m.c-m.a,m.d-m.b)>95.6&&splitLevel(m.s,r))form=10
   return {form,body,trim,podium,salt,height,kind,title,central,residential,seed,family,characterRow}
 }
 
