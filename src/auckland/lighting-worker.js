@@ -1,15 +1,14 @@
 import {Region} from './world.js'
-import {unpackSheet,keyOf} from './archive.js'
 import {resetStreets} from './intersection.js'
 import {Freeways} from './freeways.js'
 import {Bridges} from './bridges.js'
-import {lightGrid} from './light-grid.js'
+import {lightGrid,LightSheets} from './light-grid.js'
 import {daylightStrips} from './airport-irradiance.js'
 import {orientSky} from './sky-transport.js'
 import {solarVector} from './sky-samples.js'
 import {openLightGPU} from './radiance-webgpu.js'
 
-const region=new Region()
+const region=new Region(new LightSheets())
 let state
 function configure({module,bridges,freeways,angles,options}){
   region.motorways=new Freeways(freeways)
@@ -102,8 +101,7 @@ self.onmessage=async({data})=>{
       }
       if(state&&(data.task==='insert'||data.task==='free'))state.cached=null
       if(data.task==='insert'){
-        const tile=unpackSheet(data.raw,true,data.roofData,data.gradeData)
-        region.tiles.set(keyOf(tile.i,tile.j),tile)
+        region.tiles.insert(data)
         resetStreets(region)
       }
       if(data.task==='free'){region.tiles.delete(data.key);resetStreets(region)}

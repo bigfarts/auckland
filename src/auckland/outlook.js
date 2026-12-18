@@ -81,8 +81,12 @@ export class Outlook{
     // The near survey may be in flight already. Its elevation deltas
     // have been integrated in place before this private copy is made.
     const loaded=route&&(archive.tiles.get(key)||archive.loads.get(key))
-    const request=loaded?Promise.resolve(loaded).then(sheet=>new Uint8Array(sheet.heights.buffer).slice()):
-      payload(id==='skyline'||route?id:'outlook/'+id)
+    let request
+    if(loaded)request=Promise.resolve(loaded).then(sheet=>new Uint8Array(sheet.heights.buffer).slice())
+    else if(id==='skyline'){
+      request=archive.skyline||payload(id)
+      archive.skyline=null // the worker takes ownership of the buffer
+    }else request=payload(route?id:'outlook/'+id)
     request.then(async raw=>{
       if(id!=='skyline'&&!route&&this.canopyUpdates)await this.canopyUpdates
       const roofs=!route&&id!=='skyline'?measuredRoofs(archive.tiles.get(key)):null

@@ -830,6 +830,8 @@ OpenStreetMap surface tags identify ground-level asphalt and chipseal paths. The
 Auckland Transport, Kerb Design, joint and channel details, and Auckland City Kerb and Channel Policy, 2003, for local material practice.
 https://at.govt.nz/media/1990570/auckland-transport-kerb-design.pdf#page=4
 https://at.govt.nz/media/164238/0208-kerbs-and-channels-policy.pdf
+The circular service covers use the 600 mm opening and cast-iron finish described in Watercare ESF-500-STD-601, section 13.8.1. A small set of covers uses OpenStreetMap points where the measured seal and street markings agree. Other placements, treads and access hardware are illustrative.
+https://assets.watercare.co.nz/media/ESF_500_STD_601_8dd742106a.pdf#page=119
 The channel profile follows Auckland Transport drawings KC0001 and KC0002. The cast iron grate and concrete apron use the proportions of the RD034 catchpit. Drain locations, staining, chipseal joints and repairs are inferred.
 https://at.govt.nz/media/807660/ATCOP-Drawing-set-Chapter-17-Road-Drainage.pdf#page=16
 Driveway positions use mapped access lines and strips of hard surface in the aerial photos. The estimates leave room for mapped footpaths. Low screens under trees use repeated elevations in the 2024 point clouds. Additional tall garden trees follow distinct canopy peaks with clearance from houses and other stems. The trunk positions, species, gate type, surfacing, garage openings and property access are reconstructions.

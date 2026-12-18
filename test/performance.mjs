@@ -24,7 +24,16 @@ try{
     if(!window.pilot)throw Error(document.getElementById('loading').textContent)
     const marks=Object.fromEntries(performance.getEntriesByType('mark').map(m=>[m.name,Math.round(m.startTime)]))
     const scripts=performance.getEntriesByType('resource').filter(r=>!r.name.includes('/Auckland-data/')&&/\.js($|\?)/.test(r.name))
-    return {street:document.getElementById('street').textContent,marks,scripts:scripts.length}
+    const resources=performance.getEntriesByType('resource').filter(r=>r.name.includes('/Auckland-data/'))
+    const timing=path=>{
+      const list=resources.filter(r=>r.name.split('/Auckland-data/')[1].startsWith(path))
+      if(list.length)return [list.length,Math.round(Math.min(...list.map(r=>r.startTime))),
+        Math.round(Math.max(...list.map(r=>r.responseEnd)))]
+    }
+    const survey=Object.fromEntries(['skyline.','guide.','freeways.','sheets/','distant.','landform/','hills/']
+      .map(key=>[key,timing(key)]))
+    return {street:document.getElementById('street').textContent,marks,scripts:scripts.length,
+      generators:view.info.stream,decode:region.archive.stats,survey}
   })
   console.log('Cold start in ms',startup)
   assert.ok(startup.marks['walk/first']>0)

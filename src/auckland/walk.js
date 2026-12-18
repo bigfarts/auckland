@@ -4,6 +4,22 @@ import {Stream} from './stream.js'
 import {locations} from './viewpoints.js'
 export {startMeshers} from './stream.js'
 
+// Both maps enumerate the same survey sheets. The skyline is ~1/20
+// the size of the full street atlas. Whichever is available first can
+// start the street requests. Keep the original bytes for Outlook.
+function coverage(archive,opts){
+  if(opts.get('outlook')==='0')return archive.index('guide')
+  archive.skyline=payload('skyline')
+  const quick=archive.skyline.then(raw=>{
+    if(archive.known)return
+    const {cells}=JSON.parse(new TextDecoder().decode(raw))
+    if(!Array.isArray(cells)||!cells.length||cells.some(k=>typeof k!=='string'||!/^-?\d+_-?\d+$/.test(k)))
+      throw Error('Invalid Auckland skyline index')
+    archive.known=new Set(cells)
+  })
+  return Promise.any([quick,archive.index('guide')])
+}
+
 export async function openSurvey(opts,quality=1){
   const archive=new Archive()
   if(opts.has('dem'))archive.native=opts.get('dem')==='1'
@@ -14,15 +30,20 @@ export async function openSurvey(opts,quality=1){
   if(opts.get('marina')!=='0')archive.index('docks').catch(()=>{})
   try{
     const [,bridges,freeways,transport,journeys]=await Promise.all([
-      archive.index('guide').then(()=>{
+      coverage(archive,opts).then(()=>{
         const first=archive.around(x,z,510)
+        // Queue the regional elevations after the immediate street,
+        // alongside the motorway download. Horizon awaits the same
+        // promise later and reports any error on the normal startup path.
+        archive.distant=payload('distant')
+        archive.distant.catch(()=>{})
         if(radius>510)archive.around(x,z,radius).catch(()=>{})
         return first
       }),
       archive.index('bridges'),payload('freeways'),
       payload('transport').catch(()=>null),payload('journeys')
     ])
-    Object.assign(archive,{bridges,freeways,transport,journeys,distant:payload('distant')})
+    Object.assign(archive,{bridges,freeways,transport,journeys})
     return archive
   }catch(e){
     console.warn('Auckland survey unavailable',e)

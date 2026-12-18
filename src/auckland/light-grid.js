@@ -4,7 +4,7 @@ import {surveyRoof} from './architecture-roof-survey.js'
 import {appearanceFor} from './architecture-appearance.js'
 import {boundaryGrid} from './boundary-light.js'
 import {District} from './batch.js'
-import {bridgeClearances} from './archive.js'
+import {bridgeClearances,keyOf,unpackSheet} from './archive.js'
 import {airportVolumes} from './airport-grid.js'
 import {landingVolumes} from './ferry-volumes.js'
 import {campusVolumes,campusShelters} from './university-volumes.js'
@@ -14,6 +14,25 @@ import {correctedTrees} from './vegetation-sites.js'
 import {accessPaths,forecourts} from './streetscape-access.js'
 import {streetParking} from './parking.js'
 import {clamp} from './world.js'
+
+// The meshing workers need the outlying ridge pages, but most of
+// those packets never intersect either light volume. Region.at/near
+// go through get(), so decode each packet only on its first actual
+// query. Queries across a sheet boundary still see the full survey.
+export class LightSheets extends Map{
+  insert(packet){
+    const {raw}=packet
+    const header=new DataView(raw.buffer,raw.byteOffset,12)
+    this.set(keyOf(header.getInt32(4,true),header.getInt32(8,true)),packet)
+  }
+  get(id){
+    const value=super.get(id)
+    if(value?.task!=='insert')return value
+    const sheet=unpackSheet(value.raw,true,value.roofData,value.gradeData)
+    this.set(id,sheet)
+    return sheet
+  }
+}
 
 const paint=(r,g,b,a=253)=>(r+g*256+b*65536+a*16777216)>>>0
 const grass=paint(21,32,10,255),street=paint(17,18,18,255),sea=paint(7,14,17,255)

@@ -5,7 +5,8 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {district} from '../../test/district.mjs'
 import {Region} from '../../src/auckland/world.js'
-import {streetFootway} from '../../src/auckland/streetscape-walkway.js'
+import {partialWidths,surveyedOffsets} from '../../src/auckland/streetscape-widths.js'
+import {streetFootway,walkingPoint} from '../../src/auckland/streetscape-walkway.js'
 import {measuredWalks} from '../../src/auckland/streetscape-measured-walks.js'
 import {medianWalks} from '../../src/auckland/streetscape-medians.js'
 import {returnPaths} from '../../src/auckland/streetscape-turns.js'
@@ -15,7 +16,12 @@ import {sealDistance} from '../../src/auckland/road-footprint.js'
 import {sectionKey} from '../../src/auckland/streetscape-section-key.js'
 import {trunkInPath} from '../../src/auckland/vegetation-measured.js'
 
-const {keys,world,get}=district(),raw=new Region()
+// After changing a surveyed width, regenerate just those joins with
+// --width-sheets=i_j,k_l using the new kerbs and the restored path centres.
+const selection=process.argv.find(x=>x.startsWith('--width-sheets='))?.slice(15)
+const projected=selection?new Set(partialWidths):null
+const inset=new Map(surveyedOffsets)
+const {keys,world,get,area}=district(),raw=new Region()
 const sides=new Map(),vertices=new Map(),skip=new Set()
 const pack=(x,z)=>Math.round(20*x)*8388608+Math.round(20*z)
 const tag=(x,z)=>Math.floor(x/1200)+'_'+Math.floor(z/1200)
@@ -26,10 +32,23 @@ function reject(key){
   return true
 }
 
+// Match the rendered centreline at its actual stations. On a corner the
+// nearest road chord can change inside one panel of the footway. Offsetting
+// the middle independently there would send a join off the concrete.
+function alongWalk(w,a,t){
+  const n=Math.ceil(a.len/4.72),u=t*n/a.len,k=Math.min(Math.floor(u),n-1)
+  function point(i){
+    const d=a.len*i/n,x=a.ax+a.tx*d,z=a.az+a.tz*d
+    return walkingPoint(w,x,z,a.tx,a.tz,a.half)||{x,z}
+  }
+  const p=point(k),q=point(k+1)
+  return {x:p.x+(q.x-p.x)*(u-k),z:p.z+(q.z-p.z)*(u-k)}
+}
+
 // Measure cells of at most 1.33 m. The source way key is the original
 // directed end vertex, in twentieths of a metre. Sheet collars clip at
 // different chainages but their OSM vertices agree exactly.
-for(const key of keys){
+for(const key of selection?selection.split(','):keys){
   const url=new URL('../../Auckland-data/sheets/'+key+'.js',import.meta.url)
   const bytes=gunzipSync(Buffer.from(readFileSync(url,'utf8').split('"')[3],'base64'))
   const {r}=JSON.parse(bytes.subarray(bytes.length-bytes.readUInt32LE(16)).toString())
@@ -40,13 +59,15 @@ for(const key of keys){
   const x=i*1200,z=j*1200
   raw.tiles.clear()
   raw.tiles.set(key,{x,z,r})
+  if(projected)area(x+600,z+600,616)
   const paths=r.some(a=>a[1]===12&&a[4]&32)
   for(const [id,k,w,,flags,speed,name,p] of r){
+    if(projected&&!projected.has(id)&&!projected.has(-id))continue
     if(k<3||k>8||flags&94||!(flags&768)||!(flags&128)||speed>70||!name)continue
     if(/Wellesley Street|Tāmaki Drive|Tamaki Drive/.test(name))continue
     let keys=vertices.get(id)
     if(!keys){keys=new Map();vertices.set(id,keys)}
-    const half=w*.005,offset=k<5?1.27:2.23
+    const half=w*.005,nominal=k<5?1.27:2.23
     if(returnPaths(k,flags,half,p)){skip.add(id);continue}
     for(let n=2;n<p.length;n+=2){
       const ax=x+p[n-2]*.05,az=z+p[n-1]*.05
@@ -65,13 +86,17 @@ for(const key of keys){
         if(u<x||u>=x+1200||v<z||v>=z+1200)continue
         for(const sign of [1,-1]){
           if(!(flags&(sign===1?256:512))||offsets.has(sign*id))continue
+          if(projected&&!projected.has(sign*id))continue
+          const offset=projected&&inset.has(sign*id)?inset.get(sign*id)*.01:nominal
           const dx=tz*sign,dz=-tx*sign
           const kx=u+dx*half,kz=v+dz*half
           let hit=null,cost=Infinity
           for(const a of raw.segments(u,v,0)){
             if(!streetFootway(a)||Math.abs(a.tx*tx+a.tz*tz)<.91)continue
             const station=Math.max(0,Math.min(a.len,(kx-a.ax)*a.tx+(kz-a.az)*a.tz))
-            const px=a.ax+station*a.tx,pz=a.az+station*a.tz
+            const X=a.ax+station*a.tx,Z=a.az+station*a.tz
+            const moved=projected&&alongWalk(world,a,station)
+            const px=moved?.x??X,pz=moved?.z??Z
             const depth=(px-kx)*dx+(pz-kz)*dz
             const along=Math.abs((px-kx)*tx+(pz-kz)*tz)
             if(depth<.211||depth>6.89||along>1.34)continue
@@ -284,6 +309,9 @@ for(const {key,run,length,left,right,name,offset,half,span} of active){
 function number(out,k){
   while(k>=128){out.push(k%128+128);k=Math.floor(k/128)}
   out.push(k)
+}
+if(projected)for(const key of projected){
+  if(!profiles.has(Math.abs(key)*2+(key<0?1:0)))throw Error('Missing retained walk '+key)
 }
 let prev=0
 const bytes=[]

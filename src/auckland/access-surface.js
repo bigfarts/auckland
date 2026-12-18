@@ -1,6 +1,7 @@
 // The same driveway plans govern kerb cuts, walkways, parking and gates.
 // Store joint coverage and the material in the existing ground atlas.
 // Sealed street begins above 50 in R. Industrial hardstands start at 59 in B.
+import {sealDistance} from './road-footprint.js'
 import {hash,noise} from './world.js'
 import {frontageFootways} from './streetscape-fronts.js'
 import {returnPaths} from './streetscape-turns.js'
@@ -83,13 +84,41 @@ export function pathMargins(g,b,pad){
   g.fill()
 }
 
+// Only explicitly marked concrete:lanes have two wheel strips. Carry
+// their central strip through bends. Keep a solid landing as the drive
+// crosses the public kerb, irrespective of its mapped direction.
+export function trackInfill(g,{x,z,p,w},centre,region){
+  let drawing=false
+  g.save()
+  g.beginPath()
+  for(let j=2;j<p.length;j+=2){
+    const ax=x+p[j-2]*.05,az=z+p[j-1]*.05
+    const dx=(p[j]-p[j-2])*.05,dz=(p[j+1]-p[j-1])*.05
+    const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.417))
+    for(let i=0;i<=n;i++){
+      const u=ax+dx*i/n,v=az+dz*i/n
+      if(sealDistance(region,u,v,1.22)<.944){drawing=false;continue}
+      if(drawing)g.lineTo(u,v)
+      else g.moveTo(u,v)
+      drawing=true
+    }
+  }
+  g.lineWidth=Math.min(1.04,w*.358)
+  g.lineCap='butt'
+  g.lineJoin='round'
+  g.strokeStyle=centre
+  g.stroke()
+  g.restore()
+}
+
 // Follow the surveyed path right through bends in shared drives. Give
 // the whole way one mix and joint spacing. The public walk is laid last.
-export function mappedAccess(g,{x,z,p,w,id,flags},sealed=false){
+export function mappedAccess(g,{x,z,p,w,id,flags},sealed=false,finish=null){
   const stone=(flags>>10&3)===1
-  const pitch=2.78+noise(id,48)*.83,half=w*.5
-  const blue=sealed?48:!stone&&noise(id,107)<.231?18:8
-  const colour=wear=>'rgb('+wear+',219,'+blue+')'
+  const pitch=finish?.setts ? .231 : 2.78+noise(id,48)*.83,half=w*.5
+  const blue=finish?.blue??(sealed?48:!stone&&noise(id,107)<.231?18:8)
+  const ink=finish?.ink||0
+  const colour=wear=>'rgb('+Math.round(ink+wear*(1-ink/43))+',219,'+blue+')'
   g.save()
   g.lineCap='round'
   g.setLineDash([])
@@ -111,6 +140,7 @@ export function mappedAccess(g,{x,z,p,w,id,flags},sealed=false){
     g.strokeStyle=colour(tone)
     g.stroke()
   }
+  if(finish?.asphalt){g.restore();return}
   g.lineCap='butt'
   g.beginPath()
   let t=pitch*.516
@@ -125,6 +155,21 @@ export function mappedAccess(g,{x,z,p,w,id,flags},sealed=false){
       g.lineTo(u+tz*r,v-tx*r)
     }
     t-=length
+  }
+  if(finish?.setts){
+    // Course joints follow the polyline through each corner. Keep the
+    // same longitudinal divisions on adjacent clips of a long drive.
+    const courses=Math.max(2,Math.round(w/.364))
+    for(let row=1;row<courses;row++){
+      const off=w*(row/courses-.5)
+      for(let j=0;j<p.length;j+=2){
+        const a=Math.max(0,j-2),b=Math.min(p.length-2,j+2)
+        const dx=p[b]-p[a],dz=p[b+1]-p[a+1],s=off/Math.max(.01,Math.hypot(dx,dz))
+        const u=x+p[j]*.05+dz*s,v=z+p[j+1]*.05-dx*s
+        if(j)g.lineTo(u,v)
+        else g.moveTo(u,v)
+      }
+    }
   }
   for(const [width,tone] of [[.048,11],[.014,41]]){
     g.strokeStyle=colour(tone)
@@ -152,9 +197,12 @@ export function finishFor(path){
   const length=Math.hypot(bx-ax,bz-az)
   const age=noise(seed,73,31)
   // Cast concrete, exposed river aggregate, brick, charcoal or asphalt.
-  const kind=path.patio?(age<.524?1:0):deck?0:drive?(age<.465?0:age<.725?1:age<.805?2:age<.902?3:4):
+  // Prefer the measured tone. Where full-width uninterrupted paving
+  // is visible in the ortho, keep the crossing solid through the garden.
+  const kind=path.driveTone?(path.driveTone===3?4:path.driveTone-1):
+    path.patio?(age<.524?1:0):deck?0:drive?(age<.465?0:age<.725?1:age<.805?2:age<.902?3:4):
     (age<.622?0:age<.783?1:age<.934?2:3)
-  const strips=!!(side&&drive&&length>8.3&&half>1.17&&noise(seed,4,27)<.228)
+  const strips=!!(!path.fullPaving&&side&&drive&&length>8.3&&half>1.17&&noise(seed,4,27)<.228)
   return {kind,strips,seed,length}
 }
 // Recessed doors expose a few metres of the actual foyer to the street.

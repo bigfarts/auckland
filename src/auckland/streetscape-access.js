@@ -1,8 +1,10 @@
 // Reconcile building entrances and the footway at the road edge. These are
 // only the short, inferred connectors. Surveyed vehicle crossings and paths
 // are kept as supplied and take priority over new gates and paving.
-import {noSidewalk} from './streetscape-tags.js'
+import {noSidewalk,separateSidewalk} from './streetscape-tags.js'
 import {lowerLane} from './terrain-service-ridges.js'
+import {streetFootway,walkingPoint} from './streetscape-walkway.js'
+import {widthWalk} from './streetscape-widths.js'
 import {walkSection} from './streetscape-sections.js'
 import {vehicleAccess,usableRoad,vergeDepth,vergeLanes,footwayOffset} from './streetscape-verge.js'
 import {sealDistance} from './road-footprint.js'
@@ -12,9 +14,11 @@ import {edenAccess,edenFronts} from './streetscape-eden.js'
 import {albanCourt} from './streetscape-alban.js'
 import {lotFront} from './streetscape-lot-lines.js'
 import {trunkInPath} from './vegetation-measured.js'
+import {measuredApproach} from './streetscape-measured-approaches.js'
 import {sharedApproach} from './streetscape-shared-approach.js'
 import {frontage} from './architecture-front.js'
 import {stepPlan} from './architecture-steps.js'
+import {survey} from './streetscape-survey.js'
 import {garageAccess} from './architecture-access.js'
 import {retailWalk} from './architecture-walk.js'
 import {parkingFront} from './architecture-shop-aisle.js'
@@ -70,12 +74,22 @@ function aim(lot,a,h,t,d,rim,half,drive){
   return t
 }
 
+// Measure long door approaches to the actual public walk where the
+// opposite edge of the berm is no longer represented by a guessed path.
+// A narrower verified carriageway must not move the pedestrian threshold.
+// Driveways still need to reach the street itself.
+function pairedReach(road,nx,nz,path){
+  const sign=nx*road.tz-nz*road.tx>0?1:-1
+  return path&&widthWalk(sign*road.id)&&separateSidewalk(road.id,sign)?Math.min(path,1.7):0
+}
+
 function connector(world,m,edge,opening,drive){
   const {x:ax,z:az,w}=opening
   const {road,x,z,tx,tz,nx,nz,rim,path}=edge
   const tangent=(ax-x)*tx+(az-z)*tz
   const depth=(ax-x)*nx+(az-z)*nz
-  if(depth<.92||depth>26||Math.abs(tangent)>14.5)return
+  if(depth<.92||Math.abs(tangent)>14.5)return
+  if(depth>26&&(drive||depth>26+pairedReach(road,nx,nz,path)))return
   const half=drive?clamp(w*.5+.22,1.42,2.48):.548
   const facing=-opening.nx*nx-opening.nz*nz
   if(facing<(drive?.706:.33))return
@@ -101,6 +115,30 @@ function connector(world,m,edge,opening,drive){
         }
         bx+=ex*hi
         bz+=ez*hi
+      }
+    }
+  }
+  // The chosen road chord can end several metres before the gate on
+  // a tight bend. Meet the retained walk on the following chord, not
+  // the virtual continuation of the old verge behind the actual path.
+  if(path&&!drive&&!edge.shared&&widthWalk((nx*road.tz-nz*road.tx>0?1:-1)*road.id)){
+    const along=(x-road.ax)*road.tx+(z-road.az)*road.tz
+    const gate=along+t
+    if(along<0||along>road.len||gate<0||gate>road.len){
+      const near=world.roadAt(bx,bz,3.76,r=>streetFootway(r)&&Math.abs(r.tx*tx+r.tz*tz)>.864,true)
+      if(near){
+        const p=near.road
+        const point=walkingPoint(world,near.x,near.z,p.tx,p.tz,p.half)||near
+        const X=point.x,Z=point.z,dx=X-bx,dz=Z-bz
+        const gap=Math.hypot(dx,dz),run=Math.hypot(bx-ax,bz-az)
+        if(gap>.717&&gap<3.06&&Math.abs(dx*tx+dz*tz)<1.34&&
+            (bx-ax)*dx+(bz-az)*dz>run*gap*.865&&
+            sealDistance(world,X,Z,2)>.28&&
+            Math.abs(world.terrain(X,Z)-world.terrain(bx,bz))<.31*gap+.188&&
+            !trunkInPath(bx,bz,X,Z,half+.08,world)){
+          bx=X
+          bz=Z
+        }
       }
     }
   }
@@ -274,7 +312,7 @@ function garageLanding(world,drive,p){
 // A broad mineral strip crosses the property line, independently of the
 // estimated openings. Use its station only within the same straight title.
 // Mapped and shared access, turning heads and ambiguous strips stay as-is.
-export function surveyedApron(world,q){
+export function surveyedApron(world,q,short=false){
   const {m,lot,x,z,tx,tz,nx,nz}=q,p=lot?.guide
   if(!p?.apron||m.r[6]!==1||q.unit||q.shared||q.lane||q.observed||
     q.road.k<5||q.road.speed>60||p.join||p.height)return
@@ -293,7 +331,7 @@ export function surveyedApron(world,q){
   const reach=(p.apron>>>(p.tx*nz-p.tz*nx>0?8:16))&255
   // Do not continue an inferred run through sustained grass on the
   // house side. A small margin allows for a parked car or a hedge.
-  if(reach&&d+reach*.125+1.27<q.depth+(q.f.garage?0:5.23))return
+  if(!short&&reach&&d+reach*.125+1.27<q.depth+(q.f.garage?0:5.23))return
   // An undivided title with several dwellings can share a crossing.
   // Keep all existing connections there, including mapped rear units.
   const back=q.depth-d+7
@@ -337,6 +375,84 @@ function alignApron(world,q,strip){
       Math.abs(world.terrain(X,Z)-low-rise*u)>.523)return
   }
   Object.assign(p,{bx,bz,t:strip.t})
+}
+
+// Match direction in the parcel packet. A trace contains the supported
+// length in 625 mm units, a tone estimate and a full-width paving bit.
+// Do not carry it over to a different path on the same title.
+function driveTrace(q,strip){
+  if(!strip)return
+  const p=q.lot.guide,dot=p.tx*q.nz-p.tz*q.nx
+  const u=(p.apron&127)*.25
+  if(Math.abs(dot)<.995||Math.abs((p.ax+p.tx*u-q.x)*q.tx+(p.az+p.tz*u-q.z)*q.tz-strip.t)>.245)return
+  const inside=p.trace>>>(dot>0?0:8)&255,outside=p.trace>>>(dot>0?8:0)&255
+  if((outside&31)*.625+.31<strip.d)return
+  return {length:(inside&31)*.625,tone:inside>>5&3,full:!!(inside&128)}
+}
+
+// A real hardstand can occupy the front garden even when a side
+// driveway cannot reach the rear of the house. Never extend through an
+// unmeasured interval to invent a garage, or displace another approach.
+function frontPad(world,q,strip,trace){
+  const {lot,x,z,tx,tz,nx,nz,road,foot,f,depth}=q
+  if(trace.length<5||!foot||foot.joined||f.garage||f.units||q.terraces||!(road.flags&128))return
+  const {t,d}=strip
+  const half=(lot.guide.apron&128)&&trace.full?1.403:1.238
+  const end=Math.min(depth-.707,d+trace.length-.18,d+6.27)
+  if(end-d<4.704||t<lot.left+half+.164||t>lot.right-half-.164)return
+  const side=(u,v)=>(u-x)*tx+(v-z)*tz-t
+  for(const p of [foot,...q.paths]){
+    const a=side(p.ax,p.az),b=side(p.bx,p.bz)
+    if(a*b<=0||Math.min(Math.abs(a),Math.abs(b))<half+p.half+.155)return
+  }
+  const u=x+tx*t,v=z+tz*t
+  const ax=u+nx*end,az=v+nz*end,bx=u-nx*.58,bz=v-nz*.58
+  if(Math.abs(sealDistance(world,u,v,1))>.392||
+      world.roadAt(u,v,3.69,r=>vehicleAccess(r)||r.k===17||
+        usableRoad(r)&&Math.abs(r.tx*tx+r.tz*tz)<.83)||
+      world.roadAt(ax,az,1.72,r=>vehicleAccess(r)||usableRoad(r))||
+      trunkInPath(ax,az,bx,bz,half+.126,world))return
+  const a=world.terrain(u,v),h=world.terrain(ax,az)
+  if(Math.abs(h-a)>.171*end)return
+  const count=Math.ceil(end/.587)
+  for(let i=1;i<=count;i++){
+    const along=end*i/count,X=u+nx*along,Z=v+nz*along
+    if(Math.abs(world.terrain(X,Z)-a-(h-a)*i/count)>.346)return
+    for(const off of [0,half-.412,.412-half]){
+      if(world.blocked(X+tx*off,Z+tz*off,.628))return
+    }
+  }
+  const cx=(ax+bx)*.5,cz=(az+bz)*.5
+  const {points,posts,lines}=survey({cx,cz,region:world,size:end+1.16},half+.52)
+  const blocked=(p,r)=>nearSegment(p.x,p.z,ax,az,bx,bz)<(half+r)**2
+  if(posts.some(p=>blocked(p,.188))||points.some(p=>blocked(p,.318)))return
+  for(const e of lines){
+    if(e.k<4||e.k>10)continue
+    const l=side(e.ax,e.az),r=side(e.bx,e.bz)
+    if(l*r>0&&Math.min(Math.abs(l),Math.abs(r))>half+.11)continue
+    const a=(e.ax-u)*nx+(e.az-v)*nz,b=(e.bx-u)*nx+(e.bz-v)*nz
+    if(Math.max(a,b)>-.58&&Math.min(a,b)<end+.11)return
+  }
+  const path={ax,az,bx,bz,half,drive:true,joined:false,t,pad:true}
+  if(!crossesCourt(world,path))return path
+}
+
+function driveSurface(world,q,strip){
+  if(q.drive?.joined)return
+  if(!strip&&!q.drive)strip=surveyedApron(world,q,true)
+  const trace=driveTrace(q,strip)
+  if(!trace)return
+  const p=q.drive??frontPad(world,q,strip,trace)
+  if(!p)return
+  q.drive=p
+  // For longer drives and angled garages, require the material sample
+  // to cover most of the same private run as the estimated entrance.
+  const along=(p.ax-q.x)*q.nx+(p.az-q.z)*q.nz-strip.d
+  const t=(p.ax-q.x)*q.tx+(p.az-q.z)*q.tz
+  if(along<2||trace.length<Math.max(3.75,along*.81)||
+      Math.abs(strip.t-p.t)>.39||Math.abs(strip.t-t)>.72)return
+  p.driveTone=trace.tone
+  if(trace.full)p.fullPaving=true
 }
 
 // On older lots without an attached garage, use one side for the drive.
@@ -501,7 +617,12 @@ function frontageAt(b,m,f,unit,lane=false){
     if(!frame||Math.abs(sealDistance(world,frame.x,frame.z,1))>.582)return
     ;({tx,tz,nx,nz,depth,x,z,path}=frame)
   }
-  if(depth<1.47||depth>26||front.nx*nx+front.nz*nz>-.32)return
+  if(depth<1.47||depth>27.7||front.nx*nx+front.nz*nz>-.32)return
+  if(depth>26){
+    if(shared||past||!f.door||!separateSidewalk(road.id,sign))return
+    path=vergeDepth(world,x,z,road,sign)
+    if(depth>26+pairedReach(road,nx,nz,path))return
+  }
   if(!unit&&!lane&&!past&&road.k<=6&&road.flags&128&&depth>7.08){
     const near=parallelLane(world,front,x,z,nx,nz,depth)
     if(near)return frontageAt(b,m,{...f,near},unit,true)
@@ -532,8 +653,10 @@ function frontageAt(b,m,f,unit,lane=false){
     sharedApproach(world,edge)
     alignApron(world,edge,strip)
     garageLanding(world,edge.drive,edge.foot)
+    if(!unit&&!lane&&!past)measuredApproach(world,edge)
   }
   if(!unit&&!lane&&!edge.drive&&!edge.observed&&!past)edge.drive=sideDrive(world,edge,strip)
+  if(!past&&!edge.observed&&edge.lot?.guide?.trace)driveSurface(world,edge,strip)
   // Old shed and classroom footprints beside playgrounds must not
   // generate a private garden gate halfway through a playing area.
   if(!edge.observed&&(edge.foot&&crossesCourt(world,edge.foot)||

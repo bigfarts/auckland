@@ -8,7 +8,7 @@ const absent=new Set([
   1423202367,1459442138,1459442139,1535708974,1562120470,1588452629,
 ])
 const separate=new Set([
-  612700208,613114611,1311202580,
+  11023324,31513315,149988939,819224504,612700208,613114611,1311202580,
 ])
 export const noSidewalk=(id,sign)=>absent.has(id*sign)
 export const separateSidewalk=(id,sign)=>separate.has(id*sign)

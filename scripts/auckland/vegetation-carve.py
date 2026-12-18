@@ -23,9 +23,13 @@ ROOT = Path(__file__).resolve().parents[2]
 STEP = .021
 SAMPLE = """
 import {CatmullRomCurve3} from './vendor/three/three.module.js'
-function timber({limbs}){
-  const children=new Map()
-  for(const {path,r} of limbs)children.set(path[0],Math.max(children.get(path[0])||0,r[0]))
+function timber({limbs,cfg}){
+  const children=new Map(),outward=new Map()
+  for(const {path,r,rank} of limbs){
+    children.set(path[0],Math.max(children.get(path[0])||0,r[0]))
+    if(rank<2||(outward.get(path[0])?.r??0)>=r[0])continue
+    outward.set(path[0],{r:r[0],direction:path[1].clone().sub(path[0]).normalize().toArray()})
+  }
   return limbs.flatMap(({path,r,root,phase,rank})=>{
     if(rank>1)return []
     const steps=4
@@ -35,9 +39,11 @@ function timber({limbs}){
       return [...p.toArray(),r[k]+(r[k+1]-r[k])*(j/steps-k)]
     })
     const leader=!root&&rank===0
-    const anchor=leader?path.findIndex((p,i)=>i>0&&children.has(p))*steps:0
+    const anchor=!root?path.findIndex((p,i)=>i>0&&children.has(p))*steps:0
     const end=children.get(path.at(-1))||0
-    return [{base:root&&rank===0,root,phase,leader,anchor,end,profile}]
+    const direction=outward.get(path.at(-1))?.direction
+    const base=root&&rank===0
+    return [{base,root,phase,leader,anchor,end,profile,direction,girth:base?cfg.trunk:undefined}]
   })
 }
 """
@@ -157,6 +163,253 @@ def buttress(branches):
         b["profile"] = root.tolist()
 
 
+# Deciduous and evergreen garden crowns with a single stem and several
+# long radial branches. Pollards, coastal arches, emergent forest trees
+# and measured avenue forms have their own branching patterns.
+OPEN_CROWNS = {'lime', 'plane', 'verge', 'young', 'standard', 'poplar', 'broad', 'bush', 'thicket'}
+
+
+def open_crown(name, branches):
+    """Redistribute the wood between fixed shoots for an open-grown crown.
+
+    Leave the survey and the control points shared with the outer twigs
+    alone. The spine of the trunk, its buttresses, and the inner arms are
+    all part of one solid. A smaller arm can grow from the shoulder of a
+    stronger one.
+    """
+    trunk = branches[0]
+    stem = np.array(trunk["profile"])
+    roots = [m for m in branches[1:] if m["root"]]
+    arms = [m for m in branches if not m["root"]]
+    if not all(m.get("direction") and m.get("end") for m in arms):
+        raise ValueError(f"Missing outgoing shoot on {name}")
+    source = np.array([m["profile"] for m in arms])
+    p = source.copy()
+    n = len(p)
+    juvenile = name in {"young", "standard"}
+    upright = name == "poplar"
+    phase = np.array([m["phase"] for m in arms])
+    lean = trunk["phase"]
+    start = source[:, 0, 1]
+    bare = start[0]
+
+    # The first shared attachment is a hard constraint. In a dormant
+    # tree these sockets remain visible even without the terminal leaves.
+    fixed = np.array([m["anchor"] if m["anchor"] > 0 else len(p[0])-1 for m in arms])
+    tips = p[np.arange(n), fixed, :3]
+    # The supported cross section follows the measured bud groups,
+    # adjusted for the extra load carried at the base of a long arm.
+    size = trunk["girth"]
+    width = p[:, 0, 3]*(1.063 if juvenile or upright else 1.222)
+    width *= .987 + .145*np.cos(phase+np.arange(n)*1.718)
+    width[-1] = max(size*.423, width[-1])
+
+    # Separate neighbouring collars over the crown. Keep enough room
+    # for an elbow before reaching a fixed lateral, including a short
+    # junction with a nested shoot on a recently planted standard.
+    rise = start[-1]-bare
+    f = np.arange(n)/(n-1)
+    sites = bare+rise*f**.846
+    sites += np.minimum(.178, .094*rise)*np.sin(phase+f*11.613)*np.sin(np.pi*f)
+    sites[0] += (.018 if juvenile or upright else .114)
+    sites[:-1] = np.maximum(start[:-1], np.minimum(sites[:-1], tips[:-1, 1]-.318))
+
+    # Blend the abrupt offsets of the lower leaders over a physical
+    # distance. Leave the epiphyte anchors on the bole and the base
+    # registered to the original root point.
+    top = sites[-1]
+    heights = np.unique(np.r_[stem[stem[:, 1]<.22, 1], sites,
+                              np.linspace(.213, top, max(21, round(top/.101)))])
+    xz = np.array([np.interp(heights, stem[:, 1], u) for u in stem[:, [0, 2]].T]).T
+    distance = heights[:, None]-heights[None, :]
+    weights = np.exp(-(distance/(.153+size*.84))**2)
+    curve = (weights@xz)/weights.sum(axis=1)[:, None]
+    mix = np.clip((heights-.19)/.364, 0., 1.)
+    error = np.maximum(1.e-5, np.linalg.norm(curve-xz, axis=1))
+    adjust = (curve-xz)*np.minimum(1., .216*size/error)[:, None]
+    xz += adjust*mix[:, None]
+    u = np.clip((heights-.19)/(bare+.12), 0., 1.)
+    arch = np.sin(np.pi*u)**2
+    direction = np.array([np.cos(lean), np.sin(lean)])
+    xz += size*.234*arch[:, None]*direction
+    xz += size*.146*(arch*np.sin(u*6.15+lean))[:, None]*np.array([-direction[1], direction[0]])
+    middle = np.column_stack([xz[:, 0], heights, xz[:, 1]])
+    origins = middle[np.searchsorted(heights, sites)]
+
+    # A weight-bearing limb turns away from the trunk before its
+    # upturned outer end. Use the arc length of the original segment,
+    # retaining its growing tip tangent and any outward-facing spur.
+    def bend(i, base, offshoot=False):
+        end = tips[i]
+        arm = source[i, :fixed[i]+1, :3]
+        k = np.r_[0, np.cumsum(np.linalg.norm(np.diff(arm, axis=0), axis=1))]
+        f = (k/k[-1])[:, None]
+        direction = end-base
+        length = np.linalg.norm(direction)
+        t = direction.copy()
+        t[1] = 0
+        t /= max(.01, np.linalg.norm(t))
+        side = np.array([-t[2], 0., t[0]])
+        phi = phase[i]+2.117*i
+        offset = (arm-arm[0])-f*(end-arm[0])
+        # Limit the bend of an upright or recently clipped tree.
+        scale = min(.209, length*.138)
+        shape = min(1., np.linalg.norm(direction[[0, 2]])/.582)
+        growth = np.clip(direction[1]/length, .03, .89)
+        elbow = np.array([t[0]*growth, 0., t[2]*growth])
+        force = (.872 if i < 2 else .638)*(1+.37*np.sin(phi))
+        swing = .785*np.cos(phi)+.298*np.sin(3*phi)
+        weight = (.982 if not juvenile else .616)*shape
+        # Turn gently out of the collar, sharing the elbow between
+        # the original arc and the receiving branch. The curvature
+        # dies away through the hard attachment at the last control.
+        hook = np.sin(f*np.pi)**1.62*(1.106-.52*f+.16*np.cos(phase[i]+f*3.47))
+        shift = elbow*(force*weight*hook) + side*(swing*hook+.277*np.sin(phase[i]+f*6.78)*np.sin(f*np.pi))
+        # Long laterals flatten under their own weight. Do not droop
+        # under the original supporting curve at a road or footway.
+        shift[:, 1] = -(.447+.294*np.cos(phi))*shape*hook[:, 0]
+        delta = offset*(.427+.482*f) + scale*shift
+        delta += .267*scale*np.sin(np.pi*f)*np.sin(phi+.33+f*9.14)*np.array([t[0], 1., t[2]])
+        result = base + f*direction + delta
+        # Reduce deflection at a secondary fork.
+        if offshoot:
+            result -= offset*.277*(1-f)+scale*.492*shift
+        # Limit the extra reach from the outward bend above a road.
+        if not offshoot:
+            ahead = np.maximum(0., (result-arm)@t-.069)
+            result -= ahead[:, None]*t
+        result[:, 1] = np.maximum(arm[:, 1]+.028*np.sin(f[:, 0]*np.pi), result[:, 1])
+        # Ease the transition back to the undisturbed tip tangent.
+        hold = np.sin(np.clip(f-.57, 0., .43)*(np.pi/.86))**2
+        result += hold*.56*(arm-result)
+        for _ in range(2):
+            result[1:-1] = .62*result[1:-1]+.19*(result[2:]+result[:-2])
+        p[i, :fixed[i], :3] = result[:-1]
+
+    for i in range(n):
+        bend(i, origins[i])
+
+    # Prefer a neighbour that already carries wood towards the same
+    # patch of sky. It must have room for a junction, and a child must
+    # leave it at a visible angle without turning back through the stem.
+    laterals = {}
+    candidates = []
+    if not juvenile and not upright:
+        for i in range(n-2):
+            for j in range(i+1, n-1):
+                for k in range(4, min(11, fixed[i]-1)):
+                    base = p[i, k, :3]
+                    outward = tips[j]-base
+                    reach = np.linalg.norm(outward)
+                    axis = p[i, k+1, :3]-p[i, k-1, :3]
+                    if (base[1]<start[j]-.045 or outward[1]<.377
+                            or np.linalg.norm(base-origins[i])<2.619*size
+                            or reach<.612):
+                        continue
+                    tangent = axis/max(1.e-8, np.linalg.norm(axis))
+                    dot = outward@tangent/reach
+                    radial = (base-origins[i])[[0, 2]]
+                    horizontal = np.linalg.norm(radial)
+                    if horizontal < size:
+                        continue
+                    direct = np.dot(outward[[0, 2]], radial)/(reach*horizontal)
+                    forward = (tips[j]-origins[j])/np.linalg.norm(tips[j]-origins[j])
+                    if not .194<dot<.878 or direct<-.259 or outward@forward<.814*reach:
+                        continue
+                    # Prefer a fork of about 53 degrees within the
+                    # stronger half of the receiving arm.
+                    score = .869-abs(dot-.608)+.262*direct+.212*width[i]/width[j]-.048*abs(k-6)
+                    candidates.append((score, i, j, k))
+        for score, i, j, k in sorted(candidates, reverse=True):
+            if score < .701:
+                break
+            if i in laterals or j in laterals or any(j == host for host, _ in laterals.values()):
+                continue
+            laterals[j] = (i, k)
+            bend(j, p[i, k, :3], True)
+            if len(laterals)>=n//3:
+                break
+
+    def transition(x):
+        t = np.clip(.5+.5*x, 0., 1.)
+        return t*t*(3-2*t)
+
+    # Carry the required sectional area across each union. The wider
+    # arm bears a share of its offspring's area until the axes separate.
+    area = np.zeros(len(heights))
+    for i, arm in enumerate(p):
+        arc = np.r_[0., np.cumsum(np.linalg.norm(np.diff(arm[:, :3], axis=0), axis=1))]
+        f = arc/arc[-1]
+        taper = .818*f+.182*f*f
+        radius = width[i] + (arm[-1, 3]-width[i])*taper
+        radius *= 1+.117*np.exp(-((arc-width[i]*1.814)/(.113+width[i]))**2)
+        radius += .019*np.exp(-((arc[-1]-arc-.58*width[i])/(.166+width[i]))**2)*np.sin(f*np.pi)
+        radius *= 1+.049*np.sin(f*9.113+phase[i])*np.sin(f*np.pi)
+        strength = width[i]**2
+        for j, (host, k) in laterals.items():
+            if host != i:
+                continue
+            gain = (.766*width[j])**2
+            strength += gain
+            radius = np.sqrt(radius**2+gain*transition((arc[k]+.061-arc)/(.182+width[j])))
+        arm[:, 3] = np.maximum(radius, arm[:, 3]*.944)
+        if i not in laterals:
+            area += strength*(1 if i==n-1 else transition((sites[i]+size*.857-heights)/(.204+size*.717)))
+        # Guide the end cap along the continuing shoot. A sphere about
+        # a narrow branch point shrinks too readily at the middle LOD.
+        # The sleeve tapers underneath the live wood before its first
+        # control, supporting small sockets after decimation.
+        cap = arm[-1].copy()
+        distal = arms[i]['end']
+        cap[:3] += (distal*1.747+.017)*np.array(arms[i]['direction'])
+        cap[3] = max(.029, distal*.796)
+        arm[-1, 3] = max(arm[-1, 3], distal*1.153, .041)
+        arms[i]["profile"] = arm.tolist()+[cap.tolist()]
+        arms[i]["end"] = 0
+        arms[i]["fluted"] = True
+    radius = size*np.sqrt(area/area[0])
+    # A consistent taper above the root flare, with an uninterrupted
+    # continuation into the highest living leader.
+    skirt = np.maximum(0., heights)
+    radius *= .971+.069*np.clip(1-heights/bare, 0., 1.)
+    radius += size*.532*np.exp(-skirt/(size*1.227))
+    radius = np.maximum(radius, p[-1, 0, 3]*transition((heights-top+.326)/.247))
+    trunk["profile"] = np.column_stack([middle, radius]).tolist()
+    trunk["scars"] = [] if juvenile else pruning_scars(bare, size, lean)
+
+    # Continue the asymmetric root channels up the trunk and turn
+    # them back into soil. The tips stay inside the old root plate.
+    for root in roots:
+        b = np.array(root["profile"])
+        a = np.arctan2(b[-1, 2], b[-1, 0])
+        weight = .482+.329*np.cos(3*a+lean)+.149*np.sin(root["phase"])
+        f = np.linspace(0., 1., len(b))
+        length = .638 if name in {"verge", "standard", "young"} else 1.01
+        # Leave the outer toe of each root at its original position.
+        # The clearance solver uses this span against footpaths.
+        flare = transition((.391-f)/.204)
+        b[:, 1] += length*size*(.231+.96*weight)*np.exp(-((f-.187)/.31)**2)*flare
+        # Tall planes are widely planted in paved pits. Let their
+        # shoulders turn down before the root reaches the ironwork.
+        if name == 'plane':
+            b[:, 1] -= size*.134*np.exp(-((f-.49)/.193)**2)
+        b[:, 3] *= 1+(.372*weight-.259)*flare
+        root["profile"] = b.tolist()
+
+
+def pruning_scars(bare, size, angle):
+    """Old pruned laterals leave an oblique raised margin around
+    the wound. The lower edge is thinner than the upper pressure ridge.
+    """
+    knots = []
+    for j in range(max(0, round((bare-.481)/.716))):
+        phase = 2.406*j+angle
+        h = (.612+.664*j)+.124*np.sin(phase)
+        r = (.354+.133*np.sin(phase+1.71))*size
+        knots.append((phase, h, r))
+    return knots
+
+
 def extent(samples, pad, origin, shape):
     lo = (samples.min(axis=0)-pad-origin)/STEP
     hi = (samples.max(axis=0)+pad-origin)/STEP
@@ -172,6 +425,9 @@ def sweep(volume, origin, branch):
     ring = np.asarray(branch["profile"], dtype="f4")
     points, radii = ring[:, :3], ring[:, 3]
     base = branch["base"]
+    # The garden model follows the inclined axis through the upper
+    # fork. Only this stem carries pruning scars, possibly an empty list.
+    garden = "scars" in branch
     # Account for the thickness lost when a thin terminal knob is
     # filtered on the voxel lattice. Support the widest outgoing shoot
     # at its actual socket, then ease the swell back into the arm.
@@ -206,7 +462,7 @@ def sweep(volume, origin, branch):
         coord = [np.arange(lo, hi, dtype="f4")*STEP+offset-c
                  for lo, hi, offset, c in zip(start, finish, origin, a)]
         x, y, z = coord[0][:, None, None], coord[1][None, :, None], coord[2][None, None, :]
-        if base:
+        if base and not garden:
             # The bole is described by horizontal sections. A spherical
             # underground end would inflate the visible buttresses.
             t = np.clip(y/max(v[1], .0001), 0., 1.)
@@ -222,7 +478,21 @@ def sweep(volume, origin, branch):
             split = .041*np.cos(2*a0+phase-.74*h) + .023*np.sin(7*a0-2.1*h+phase)
             grain += split+.027*np.cos(4*a0-.971*h)*np.cos(3*a0-1.19*h-phase)
             factor = 1+grain*(.77+1.27*np.exp(-np.maximum(h, 0)*3.29))
-            signed = np.sqrt(dx*dx+dz*dz)-radius*factor+1.31*np.abs(dy)
+            if garden:
+                # A pruning scar adds wood along its sides.
+                for bearing, level, width in branch["scars"]:
+                    if level+width*2 < a[1] or level-width*2 > b[1]:
+                        continue
+                    up = (h-level)/width
+                    ang = a0-bearing
+                    across = 2*np.sin(.5*ang)*radius/width+.283*up
+                    d = np.sqrt(across*across+.549*up*up)
+                    rim = np.exp(-((d-.891)/.347)**2)
+                    ridge = np.exp(-((d-.432)/.962)**2)
+                    factor += (.13+.046*up)*rim+.061*ridge-.121*np.exp(-1.22*d*d)
+                signed = np.sqrt(dx*dx+dy*dy+dz*dz)-radius*factor
+            else:
+                signed = np.sqrt(dx*dx+dz*dz)-radius*factor+1.31*np.abs(dy)
         else:
             if fluted:
                 angle = np.arctan2(side[0]*dx+side[1]*dy+side[2]*dz,
@@ -306,13 +576,15 @@ def close_seams(point, tri):
     raise ValueError("Unresolved quantized fork")
 
 
-def lod(tree, surface, count, precision):
+def lod(tree, surface, count, precision, garden=False):
     field, origin, vertices, faces = surface
     # Fit the decimation metric to a person walking close to the trunk.
     # Keep a denser mesh around low forks and spend fewer facets at the
     # outer canopy. This is invertible and needs no additional vertices.
     center = np.array([0.,.82,0.])
-    scale = np.array([2.34,2.08,2.34])
+    # Slim street trunks need a narrow, taller region of detail to
+    # include the pruning scars and the first raised fork.
+    scale = np.array([1.387,2.52,1.387] if garden and count > 1200 else [2.34,2.08,2.34])
     metric = np.arcsinh((vertices*STEP+origin-center)/scale)*scale/STEP
     pos, tri = fast_simplification.simplify(metric, faces.copy(),target_count=count,agg=5.5)
     pos = (np.sinh(pos*STEP/scale)*scale+center-origin)/STEP
@@ -401,19 +673,24 @@ def main():
         file = 'vegetation-sculpture.js'
     for i, key in enumerate(skeletons if args.canopies else range(len(skeletons))):
         tree = skeletons[key]
+        garden = args.canopies and key in OPEN_CROWNS
         if args.canopies:
             count = (2684 if key in {'young','standard'} else
                      4188 if key in {'fig','coast','plane','kauri','rock'} else 3396)
-            targets = [count, round(count*.23)]
+            # Keep a few more facets on the thin lateral attachments
+            # of garden trees when reducing to the middle distance.
+            targets = [count, round(count*(.244 if garden else .23))]
         else:targets = [13448,2520]
         if args.canopies and key in {'coast','rock'}:
             for branch in tree:
                 branch['fluted'] = True
+        if garden:
+            open_crown(key, tree)
         if not args.canopies:
             leaders(tree)
             buttress(tree)
-        surf = extract(tree, not args.canopies or key in {'avenue','verge','standard','young'})
-        lods = [lod(i, surf, n, precision) for n in targets]
+        surf = extract(tree, not args.canopies or key == 'avenue' or garden)
+        lods = [lod(i, surf, n, precision, garden) for n in targets]
         if args.canopies:data[key] = lods
         else:data.append(lods)
         print(key, len(tree), len(surf[3]), sum(map(len, lods)), round(time.monotonic()-start, 2),

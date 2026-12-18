@@ -8,6 +8,7 @@ import {druryParcel} from './station-drury-site.js'
 import coats from './streetscape-lot-caps.js'
 import profiles from './streetscape-profile-data.js'
 import crossings from './streetscape-apron-data.js'
+import pads from './streetscape-pad-data.js'
 import laser from './streetscape-laser-data.js'
 
 // Positive deltas select particular ten-byte survey chords. Check their
@@ -37,6 +38,27 @@ function frontageProfiles(s,source){
   if(cursor===raw.length&&stamp===expected)return out
 }
 
+// Traces are in the same order as the crossing stations. Check both
+// the guide packet above and the precise opening positions before use.
+function measuredRuns(s,aprons){
+  if(!aprons)return
+  const key=s.i+'_'+s.j
+  if(!pads[key])return
+  const packed=atob(crossings[key]),raw=atob(pads[key])
+  if(raw.length!==4+aprons.size*2)return
+  const expected=raw.charCodeAt(0)|raw.charCodeAt(1)<<8|raw.charCodeAt(2)<<16|raw.charCodeAt(3)<<24
+  let stamp=2166136261
+  for(let i=0;i<packed.length;i++)stamp=Math.imul(stamp^packed.charCodeAt(i),16777619)
+  if(stamp!==expected)return
+  const runs=new Map()
+  let at=4
+  for(const i of aprons.keys()){
+    runs.set(i,raw.charCodeAt(at)|raw.charCodeAt(at+1)<<8)
+    at+=2
+  }
+  return runs
+}
+
 // Strong pale ridges verified on both sides of the parcel guide.
 // Keep their 4 cm height code separate from the main screen flag so
 // they can refine a garden wall without creating new access barriers.
@@ -60,7 +82,7 @@ function bins(s){
   const bytes=s.parcels
   const records=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
   const caps=paleCaps(s,records),hints=frontageProfiles(s,profiles),aprons=frontageProfiles(s,crossings)
-  const crests=frontageProfiles(s,laser)
+  const crests=frontageProfiles(s,laser),runs=measuredRuns(s,aprons)
   const cells=new Map()
   for(let i=0;i+9<bytes.length;i+=10){
     const ax=s.x+records.getInt16(i,true)*.05,az=s.z+records.getInt16(i+2,true)*.05
@@ -84,7 +106,10 @@ function bins(s){
     if(k===1&&caps?.has(i))p.coping=caps.get(i)
     else if(k===1&&hints?.has(i))p.frontHint=hints.get(i)
     else if(k===1&&crests?.has(i))p.crest=crests.get(i)
-    if(k===1&&aprons?.has(i))p.apron=aprons.get(i)
+    if(k===1&&aprons?.has(i)){
+      p.apron=aprons.get(i)
+      p.trace=runs?.get(i)
+    }
     cells.get(id)[k===1?0:k>=16?2:1].push(p)
   }
   index.set(s,cells)

@@ -29,6 +29,16 @@ def paint(v,buildmask):
         cv2.polylines(target,[line],False,1,thickness)
     return np.maximum(road,np.maximum(track,service))
 
+# Additional approach strips visible beside the continuous two-way seal.
+# Surveyed width in centimetres, strip radius and axis in regional metres.
+# LINZ BA31 1000 5032. Keep the short northbound turn pocket on Scenic
+# Drive. The uncertain western edge is bounded by the mapped footpath.
+APPROACHES = {
+    819224504: (558, 1.46, [(-8725.61,8927.68), (-8727.50,8934.42),
+                            (-8729.48,8942.18), (-8730.54,8948.12), (-8731.46,8954.12)])
+}
+
+
 def contours(v):
     # Buffer the carriageway centrelines in the metric frame. Long
     # neighbouring segments have already been continued across this tile.
@@ -41,7 +51,16 @@ def contours(v):
         if not line.length:continue
         if flags&1 and k<=5 or flags&64:
             links.append(line);linkwidth.append(w*.005)
-        else:main.append(line);width.append(w*.005)
+        else:
+            main.append(line)
+            width.append(w*.005)
+            pocket = APPROACHES.get(ident)
+            if pocket and w == pocket[0]:
+                radius, axis = pocket[1:]
+                side = shp.LineString(np.array(axis) - np.asarray(v.key)*SPAN)
+                if side.distance(line) < w*.005:
+                    main.append(side)
+                    width.append(radius)
     if not (main or links):return []
     pieces=[]
     for xx,ww,reach in [(main,width,1.64),(links,linkwidth,.21)]:

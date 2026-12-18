@@ -5,10 +5,31 @@ import assert from 'node:assert/strict'
 import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
 import pages from '../src/auckland/streetscape-court-survey.js'
-import {courts,courtAt,courtPosition,playingSize,TENNIS,BASKET,NETBALL,VOLLEY,SINGLE} from '../src/auckland/streetscape-courts.js'
+import {courts,courtAt,courtPosition,crossesCourt,playingSize,TENNIS,BASKET,NETBALL,VOLLEY,SINGLE} from '../src/auckland/streetscape-courts.js'
 import {sportPaving} from '../src/auckland/streetscape-court-paint.js'
 import {sportsGrounds,courtKits} from '../src/auckland/streetscape-court-kit.js'
 import {groundAt} from '../src/auckland/streetscape-height.js'
+
+// A driveway or clump of grass at the other end of the same page
+// must not trigger a building and road survey of every pitch.
+for(const obstructed of [false,true]){
+  const [code,text]=Object.entries(pages).find(([,v])=>atob(v).length===18)
+  const bytes=Buffer.from(text,'base64'),i=Math.round(code/32768),j=code-i*32768
+  const s={i,j,x:1200*i,z:1200*j}
+  const x=s.x+bytes.readUInt16LE(4)*.025,z=s.z+bytes.readUInt16LE(6)*.025
+  const far=s.x+(x>=s.x+600?120:1080)
+  let checks=0
+  const survey={at:()=>s,near:()=>[s],segments:()=>[],blocked(){checks++;return obstructed}}
+  const path=u=>({ax:u-1,bx:u+1,az:z,bz:z,half:.6})
+  assert.equal(crossesCourt(survey,path(far)),false)
+  assert.equal(courtAt(survey,far,z),false)
+  assert.equal([...courts(survey,far,z)].length,0)
+  assert.equal(checks,0)
+  assert.equal(crossesCourt(survey,path(x)),!obstructed)
+  assert.equal(courtAt(survey,x,z),!obstructed)
+  assert.equal([...courts(survey,x,z)].length,obstructed?0:1)
+  assert.equal(checks,obstructed?3:9)
+}
 
 const {world,area,get}=district()
 const full=process.argv.includes('--all'),diag=process.argv.includes('--diag')

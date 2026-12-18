@@ -5,7 +5,7 @@ import pages from './streetscape-court-survey.js'
 import {nearSegment} from './world.js'
 
 export const TENNIS=1,NETBALL=2,BASKET=4,VOLLEY=8,SINGLE=16
-const cells=new WeakMap(),empty=[]
+const cells=new WeakMap(),checked=new WeakMap(),empty=[]
 const margin=33
 
 export const courtPosition=(q,u,v)=>[q.x+q.tx*u-q.tz*v,q.z+q.tz*u+q.tx*v]
@@ -27,18 +27,27 @@ function intersects(q,r,half){
 export function crossesCourt(w,p){
   const x=(p.ax+p.bx)*.5,z=(p.az+p.bz)*.5
   const reach=Math.max(Math.abs(p.ax-x),Math.abs(p.az-z))+p.half+.071
-  const list=records(w,w.at(x,z))
   const span=reach+margin
   const gx=Math.floor(x/1200)*1200,gz=Math.floor(z/1200)*1200
   if(x>gx+span&&x<gx+1200-span&&z>gz+span&&z<gz+1200-span){
-    for(const q of list)if(Math.abs(q.x-x)<span&&Math.abs(q.z-z)<span&&intersects(q,p,p.half))return true
+    for(const q of records(w.at(x,z)))if(Math.abs(q.x-x)<span&&Math.abs(q.z-z)<span&&
+      intersects(q,p,p.half)&&usable(w,q))return true
     return false
   }
   for(const q of courts(w,x,z,reach))if(intersects(q,p,p.half))return true
   return false
 }
 
+// The roof and road checks can reach across multiple survey sheets.
+// Validate a court once, after a local query reaches its bounds.
 function usable(w,q){
+  const cached=checked.get(q)
+  if(cached!==undefined)return cached
+  const ok=clear(w,q)
+  checked.set(q,ok)
+  return ok
+}
+function clear(w,q){
   // Roofed school grounds and multi-storey courts are outside this
   // terrain layer. A protruding roof corner alone is not a closed pitch.
   let structures=0
@@ -53,7 +62,7 @@ function usable(w,q){
   }
   return true
 }
-function unpack(w,s){
+function unpack(s){
   const raw=pages[s.i*32768+s.j]
   if(!raw)return empty
   const bytes=Uint8Array.from(atob(raw),c=>c.charCodeAt(0))
@@ -68,21 +77,21 @@ function unpack(w,s){
     const left=length*.5+((ends>>8)&15)*.32,back=width*.5+(ends>>12)*.32
     const radius=Math.hypot(Math.max(left,right),Math.max(back,front))
     const q={id,x,z,tx,tz,kind,colour,length,width,right,front,left,back,radius}
-    if(usable(w,q))list.push(q)
+    list.push(q)
   }
   return list
 }
-function records(w,s){
+function records(s){
   if(!s)return empty
   const saved=cells.get(s)
   if(saved)return saved
-  const rows=unpack(w,s)
+  const rows=unpack(s)
   cells.set(s,rows)
   return rows
 }
 export function* courts(w,x,z,r=0){
-  for(const s of w.near(x,z,r+margin))for(const p of records(w,s)){
-    if(Math.abs(p.x-x)<=r+p.radius&&Math.abs(p.z-z)<=r+p.radius)yield p
+  for(const s of w.near(x,z,r+margin))for(const p of records(s)){
+    if(Math.abs(p.x-x)<=r+p.radius&&Math.abs(p.z-z)<=r+p.radius&&usable(w,p))yield p
   }
 }
 export function courtAt(w,x,z,pad=.3){
@@ -90,7 +99,7 @@ export function courtAt(w,x,z,pad=.3){
   if(!s)return false
   const reach=margin+pad
   if(x>s.x+reach&&x<s.x+1200-reach&&z>s.z+reach&&z<s.z+1200-reach){
-    for(const p of records(w,s))if(onCourt(p,x,z,pad))return true
+    for(const p of records(s))if(onCourt(p,x,z,pad)&&usable(w,p))return true
     return false
   }
   for(const p of courts(w,x,z,pad))if(onCourt(p,x,z,pad))return true

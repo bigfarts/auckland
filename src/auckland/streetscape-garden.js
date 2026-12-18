@@ -42,17 +42,18 @@ function margin(q,t){
 }
 
 function approach(b,q,p){
-  if(!p||p.joined||p.observed||!p.drive&&!q.entry)return
+  if(!p||p.joined&&!p.courtLink||p.observed||!p.drive&&!q.entry)return
   const ax=p.drive?p.ax:q.entry.x,az=p.drive?p.az:q.entry.z
   const {bx,bz,half}=p
   const dx=ax-bx,dz=az-bz,len=Math.hypot(dx,dz)
   if(len<1.04||len>27||!p.drive&&!clearance(p,ax,az,-.34))return
   const tx=dx/len,tz=dz/len
   const facing=q.nx*tx+q.nz*tz
-  if(facing<.682)return
+  if(!p.courtLink&&facing<.682)return
   const d=(bx-q.x)*q.nx+(bz-q.z)*q.nz
-  const inside=(margin(q,p.t)-d)/facing
-  const start=Math.max((q.path+.945-d)/facing,inside+.226,.341)
+  // At an interior turn the driveway edge replaces the road setback.
+  const inside=p.courtLink??(margin(q,p.t)-d)/facing
+  const start=p.courtLink??Math.max((q.path+.945-d)/facing,inside+.226,.341)
   const end=len-(p.drive?.352:.068)
   if(end-start<.733)return
   const X=(t,u=0)=>bx+t*tx+u*tz
@@ -74,11 +75,11 @@ function approach(b,q,p){
     if(all)for(const p of lateral)if(clearance(p,x,z,r))return false
     return true
   }
-  return {X,Z,h,tx,tz,start,end,span:end-start,half,inside,clear}
+  return {X,Z,h,tx,tz,start,end,span:end-start,half,inside,clear,court:p.courtLink!=null}
 }
 
 function layout(b,path){
-  const {X,Z,span,h,start,end,clear}=path
+  const {X,Z,span,h,start,end,clear,court}=path
   const a=h(start),c=h(end),rise=Math.abs(a-c)
   if(rise<.197||rise<span*.118||rise>span*.72||span<.816)return
   const up=c>a
@@ -90,7 +91,7 @@ function layout(b,path){
     if(!clear(t,0,.694,false)||nearCut(b.region,X(t),Z(t),1.21))return
     const l=h(t,-.565),r=h(t,.565),m=h(t)
     const top=Math.max(l,r,m)
-    if(Math.abs(l-r)>.352||top<high-.168)return
+    if(Math.abs(l-r)>(court?.524:.352)||top<high-.168)return
     high=Math.max(top,high)
     levels.push({d,high,low:Math.min(l,r,m)})
   }
@@ -108,7 +109,9 @@ function layout(b,path){
     const u=levels[k-1],v=levels[k]
     const fraction=clamp((level-u.high)/Math.max(.0001,v.high-u.high),0,1)
     const limit=span-(n-i)*.229
-    const d=i===n?span:clamp(mix(u.d,v.d,fraction),last+.229,limit)
+    // Across a court bank use regular treads with retaining cheeks
+    // and leave excess length as a landing against the threshold.
+    const d=i===n?span:court?Math.min(i*.233,limit):clamp(mix(u.d,v.d,fraction),last+.229,limit)
     const from=up?start+last:end-d,to=up?start+d:end-last
     const top=Math.max(level,h(from,-.557),h(from,.557),h(to,-.557),h(to,.557))+.018
     if(top-prev>.26||top-prev<.032)return
@@ -266,7 +269,7 @@ function sides(b,q,p,path,brick,key){
   }
 }
 export function gardenPath(b,q){
-  if(b.level||!q.foot||q.foot.joined||q.observed)return
+  if(b.level||!q.foot||q.foot.joined&&!q.foot.courtLink||q.observed)return
   const key=hash(q.m.x,q.m.z,q.m.id)
   const old=q.f.period==='villa'||q.f.period==='bungalow'
   const roll=noise(q.x,q.z,183)

@@ -1,5 +1,6 @@
 import {centrePaint} from './streetscape-centre.js'
 import {lanesAcross} from './streetscape-markings.js'
+import {driveFinish} from './streetscape-drive-finish.js'
 import {sealedPath} from './streetscape-path-finish.js'
 import {strokeWalk} from './streetscape-sections.js'
 import {footwaySides,footwayOffset} from './streetscape-access.js'
@@ -87,7 +88,11 @@ export function roadPage(raw,n,integrated=false){
     }else if(sealedPath(id,k,flags)){
       pavedPaths.push(r)
     }else if(k!==15){
-      line(path,.05,w,(flags>>10&3)===2?'#005100':k!==21?'#00cf00':aisles[i]?'#d70000':'#008900')
+      const finish=k===21&&driveFinish(id,k,flags,aisles[i])
+      if(finish){
+        // Keep the aerial itself visible through mapped grass tracks.
+        if(finish.far)line(path,.05,w,finish.far)
+      }else line(path,.05,w,(flags>>10&3)===2?'#005100':k!==21?'#00cf00':aisles[i]?'#d70000':'#008900')
     }
   }
   // Match the surface precedence of the full- and medium-detail blocks.

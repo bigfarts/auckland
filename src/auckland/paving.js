@@ -46,7 +46,8 @@ import {officePaving} from './architecture-link-office-plan.js'
 import {ficklingPaving} from './architecture-link-fickling-plan.js'
 import {atkinPaving} from './architecture-atkin-plan.js'
 import {princeLane,princesPaint} from './streetscape-princes.js'
-import {pathMargins,accessFinish,mappedAccess,terraceLinks} from './access-surface.js'
+import {driveFinish} from './streetscape-drive-finish.js'
+import {pathMargins,accessFinish,mappedAccess,trackInfill,terraceLinks} from './access-surface.js'
 import {ngaohoAisle} from './streetscape-lanes.js'
 import {berms} from './streetscape-berms.js'
 import {oxideFinish,terraceDetails} from './streetscape-terrace.js'
@@ -309,10 +310,12 @@ export function raster(b,size,groundHeight=null){
   for(const path of paths)accessFinish(g,path,detail)
   for(const item of items)if(item.k===21){
     const gravel=(item.flags>>10&3)===2
-    if(gravel)stroke(g,item,item.w,GRIT)
+    const finish=driveFinish(item.id,item.k,item.flags,item.aisle)
+    if(gravel)stroke(g,item,item.w,finish?.grass?PASTURE:GRIT)
     else if(item.aisle)stroke(g,item,item.w,sealedAsphalt)
-    else if(detail)mappedAccess(g,item)
-    else stroke(g,item,item.w,DRIVE)
+    else if(detail)mappedAccess(g,item,false,finish)
+    else stroke(g,item,item.w,finish?.mask??DRIVE)
+    if(finish?.centre)trackInfill(g,item,finish.centre,b.region)
   }
   if(b.level<2)pathMargins(g,b,pad)
   restoreWalks?.()

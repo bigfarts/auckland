@@ -5,11 +5,13 @@ import {footwaySides,footwayOffset,usableRoad,vehicleAccess} from './streetscape
 import {closest} from './streetscape-survey.js'
 import {westResin} from './streetscape-west-road.js'
 import {reflectors} from './streetscape-studs.js'
+import {tableLift} from './streetscape-tables.js'
 import {nearCut} from './streetscape-retaining.js'
 import {walkingPoint,streetFootway} from './streetscape-walkway.js'
 import {sharedPavement} from './streetscape-lorne.js'
 import {returnPaths} from './streetscape-turns.js'
 import {walkLines} from './streetscape-sections.js'
+import {serviceCover} from './streetscape-iron.js'
 import {concreteRun} from './streetscape-concrete.js'
 
 const white=0xe7e3d3
@@ -141,25 +143,7 @@ export {symbol as cycleSymbol}
 
 function chamber(b,h,x,z,tx,tz,pavement){
   if(sharedPavement(x,z,.19))return
-  const r=pavement?.217:.337
-  const low=pavement?.141:.011
-  const point=(t,u,lift=0)=>{
-    const a=x+tx*t+tz*u,c=z+tz*t-tx*u
-    return [a,h(a,c)+low+lift,c]
-  }
-  const face=(a,c,d,f,lift,col)=>b.face('metal',col,point(a,d,lift),point(c,d,lift),point(c,f,lift),point(a,f,lift))
-  if(pavement){
-    face(-r,r,-r*.875,r*.875,0,0x82817a)
-    face(-r+.018,r-.018,-r*.784,r*.784,.004,0x595d5c)
-    for(let i=-3;i<=3;i++)face(i*.049-.011,i*.049+.011,-.128,.128,.007,0x6e706b)
-    return
-  }
-  const station=(i,d,lift)=>point(Math.cos(i*Math.PI/10)*d,Math.sin(i*Math.PI/10)*d,lift)
-  for(let i=0;i<20;i++){
-    b.face('metal',0x3e4140,station(i,r,0),station(i+1,r,0),station(i+1,r-.043,.006),station(i,r-.043,.006))
-    b.face('metal',0x5e605c,station(i,r-.045,.005),station(i+1,r-.045,.005),point(0,0,.009))
-  }
-  for(let j=-2;j<=2;j++)face(j*.086-.013,j*.086+.013,-.164,.164,.011,0x434747)
+  serviceCover(b,h,x,z,tx,tz,pavement)
 }
 
 // AT TDM Public Transport fig. 35. The warning field is set 300 mm
@@ -209,10 +193,67 @@ function boarding(b,q,paint,height,concrete){
   }
 }
 
+// Mapped man_made=manhole nodes in Auckland's OSM extract. Require the
+// 60 cm urban orthophoto to show the same run of asphalt on both sides.
+// Most mapped points are on grass, footpath or concrete water table, even
+// where an approximate road width would put them inside the street.
+// Region metres, supporting way, original node in the comment.
+const covers=[
+  [-9479.4,5674.4,694224645], // 14357932811
+  [-9478.05,5736.2,1567004197], // 14350926701
+  [-9416.85,5724.85,833776926], // 14357914553
+  [-9410.65,5711.3,44126602], // 14357881766
+  [-8331.55,6600,149988962], // 14398706283
+  [-1480.2,-11470.65,23973583], // 13016394002
+  [-9377.45,5762.15,44126590], // 14357921492
+  [-9350.5,5713.45,694224656], // 14357938865
+  [-9325.2,5831.3,1575770001], // 14357924871
+  [-9320.8,5837.75,1575770001], // 14357928034
+  [-9283.75,5803.1,694224651], // 14269840530
+  [-18152.95,-9560.3,755773319], // 13325473762
+  [-18132.05,-9534.7,755773319], // 13325473764
+  [-4400.7,-29287.1,338597751] // 13961900457
+]
+
+export function roadCovers(b,mask,res,paint,place){
+  const ppm=res/(b.size+4),claimed=[],mapped=[]
+  // Check the whole flange, allowing half a texel for antialiased paint.
+  // The signed seal check also leaves room for the 300 mm concrete channel.
+  function clear(x,z,tx,tz){
+    const u=(x-b.ox+2)*ppm-.5,v=(z-b.oz+2)*ppm-.5,d=.384*ppm+.5
+    for(let j=Math.ceil(v-d);j<=v+d;j++)for(let i=Math.ceil(u-d);i<=u+d;i++){
+      if((j-v)**2+(i-u)**2>d*d)continue
+      const k=(j*res+i)*4
+      if(mask[k]<155||mask[k+1]>36||mask[k+2]>36||mask[k+3]<105)return false
+    }
+    if(closest(paint.places||[],x,z,3.52,p=>p.kind!=='plain')||
+       closest(paint.markers||[],x,z,1.55)||sealDistance(b.region,x,z,.83)>=-.79)return false
+    return !tableLift(b.region,x,z)&&!tableLift(b.region,x-.39*tx,z-.39*tz)&&
+      !tableLift(b.region,x+.39*tx,z+.39*tz)
+  }
+  // Include neighbours across the owner boundary when excluding inferred
+  // covers. A changed or missing way invalidates the surveyed association.
+  for(const [x,z,id] of covers){
+    if(Math.abs(x-b.cx)>b.size*.5+12||Math.abs(z-b.cz)>b.size*.5+12)continue
+    const hit=b.region.roadAt(x,z,1,r=>r.id===id&&!(r.flags&6))
+    if(!hit||hit.d>hit.road.half-.64)continue
+    mapped.push({x,z})
+    const {tx,tz}=hit.road
+    if(b.covers(x,z)&&clear(x,z,tx,tz))place(x,z,tx,tz)
+  }
+  return (x,z,tx,tz)=>{
+    if(!b.covers(x,z)||closest(mapped,x,z,12)||closest(claimed,x,z,1.25)||
+       closest(paint.cuts,x,z,5.1)||!clear(x,z,tx,tz))return
+    claimed.push({x,z})
+    place(x,z,tx,tz)
+  }
+}
+
 export function surfaceDetails(b,items,mask,res,paint,height,wide=false){
   if(height)westResin(b,height,symbol)
   const seen=new Set()
   const studs=height&&reflectors(b,height,paint,mask,res)
+  const lid=height&&roadCovers(b,mask,res,paint,(x,z,tx,tz)=>chamber(b,height,x,z,tx,tz,false))
   const pour=concreteRun(b,mask,res,wide)
   const ppm=res/(b.size+4)
   function concrete(x,z,low=238){
@@ -263,8 +304,7 @@ export function surfaceDetails(b,items,mask,res,paint,height,wide=false){
         const t=.26+noise(prev.x,prev.z,89)*.484
         const offset=w*(noise(prev.x,prev.z,77)>.5?.329:-.329)
         const x=mix(prev.x,cur.x,t)+offset*tz,z=mix(prev.z,cur.z,t)-offset*tx
-        if(b.covers(x,z)&&!paint.cuts.some(p=>Math.hypot(p.x-x,p.z-z)<5.1))
-          chamber(b,height,x,z,tx,tz,false)
+        lid(x,z,tx,tz)
       }
       for(const [offset,width,sections] of paths){
         const part=sections?.get(cur.vertex)

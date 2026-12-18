@@ -8,7 +8,9 @@ import {district} from './district.mjs'
 import {sealDistance} from '../src/auckland/road-footprint.js'
 import {sectionKey} from '../src/auckland/streetscape-section-key.js'
 import {walkSection,surveyedPortion,strokeWalk} from '../src/auckland/streetscape-sections.js'
-import {streetFootway} from '../src/auckland/streetscape-walkway.js'
+import {nearSegment} from '../src/auckland/world.js'
+import {widthWalk} from '../src/auckland/streetscape-widths.js'
+import {streetFootway,restoredWalks} from '../src/auckland/streetscape-walkway.js'
 import {footwayOffset,vergeLanes} from '../src/auckland/streetscape-verge.js'
 import {trunkInPath} from '../src/auckland/vegetation-measured.js'
 
@@ -19,6 +21,21 @@ function issue(reason,x,z,key){
   const q=failures[reason]??={count:0,examples:[]}
   q.count++
   if(q.examples.length<4)q.examples.push([key,+x.toFixed(3),+z.toFixed(3)])
+}
+
+// A resurveyed width can move a portion of the walk off the kerb.
+// Check the rendered panel in addition to the native centreline. Retain
+// the original tolerance, way, alignment and side requirements.
+function onPath(key,x,z,radius,test=()=>true){
+  if(world.roadAt(x,z,radius,r=>streetFootway(r)&&test(r),true))return true
+  if(!widthWalk(key))return false
+  for(const r of world.segments(x,z,3)){
+    if(!streetFootway(r)||!test(r))continue
+    for(const p of restoredWalks(world,r)){
+      if(nearSegment(x,z,p.ax,p.az,p.bx,p.bz)<=radius*radius)return true
+    }
+  }
+  return false
 }
 
 const checked=new Set()
@@ -40,7 +57,7 @@ function inspect(r,sign){
       const k=Math.floor(x/1200)+'_'+Math.floor(z/1200)
       if(!world.tiles.has(k))world.tiles.set(k,get(k))
     }
-    const trail=world.roadAt(bx,bz,.072,r=>streetFootway(r),true)
+    const trail=onPath(key,bx,bz,.072)
     if(!trail)issue('missed trail',bx,bz,key)
     if(trunkInPath(ax,az,bx,bz,.623,world))issue('tree',ax,az,key)
     const n=Math.max(1,Math.ceil(Math.hypot(ax-bx,az-bz)/.384))
@@ -99,6 +116,10 @@ function replay(file){
       if(!world.tiles.has(k))world.tiles.set(k,get(k))
     }
     load(grid)
+    if(list.some(([key])=>widthWalk(key))){
+      const [i,j]=grid.split("_").map(Number)
+      area(i*1200+600,j*1200+600,616)
+    }
     for(const [key,[way,kx,kz,x,z,depth,grade,gap,code]] of list){
       const sign=Math.sign(key)
       load(Math.floor(x/1200)+'_'+Math.floor(z/1200))
@@ -110,8 +131,8 @@ function replay(file){
       if(!q||!q.cuts.some(p=>p.lo-.06<=a.t&&p.hi+.06>=a.t))issue('not replaced',kx,kz,key)
       // At a polyline vertex both adjoining segments have distance
       // zero. Select the parallel one, keeping the published ID.
-      const b=world.roadAt(x,z,.003,c=>c.id===way&&streetFootway(c)&&
-        Math.abs(r.tx*c.tx+r.tz*c.tz)>=.91,true)
+      const b=onPath(key,x,z,.003,c=>c.id===way&&
+        Math.abs(r.tx*c.tx+r.tz*c.tz)>=.91)
       if(!b){issue('no mapped path',x,z,key);continue}
       const side=sign*((x-kx)*r.tz-(z-kz)*r.tx)
       if(side<.209||Math.abs(side-depth)>.003)issue('wrong side',x,z,key)

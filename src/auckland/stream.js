@@ -68,6 +68,23 @@ function deckAt(world,u,v,prior){
     court(u,v,h)??lynnFloor(u,v,h)??stationFloor(u,v,h)
 }
 
+// The solids of a streamed group stay fixed until that group is
+// replaced. Cache their occupied cells for the life of the group.
+function solidCells(solids){
+  const cells=new Map()
+  for(const [x,z,w,d,a] of solids){
+    const entry={x,z,w,d,s:Math.sin(a),c:Math.cos(a)}
+    const r=Math.hypot(w,d)+.213
+    for(let i=Math.floor((x-r)/12);i<=Math.floor((x+r)/12);i++)
+      for(let j=Math.floor((z-r)/12);j<=Math.floor((z+r)/12);j++){
+        const k=i*65536+j
+        if(!cells.has(k))cells.set(k,[])
+        cells.get(k).push(entry)
+      }
+  }
+  return cells
+}
+
 function dispose(group){
   group.removeFromParent()
   group.traverse(node=>{
@@ -132,6 +149,10 @@ export function startMeshers(quality){
 export class Stream{
   constructor(view,mat,quality,archive,source,opts,meshers){
     this.view=view;this.mat=mat;this.quality=quality;this.archive=archive
+    // The road packets are immutable. Start preparing their spatial
+    // indices in the workers while the walking thread builds its own.
+    this.workers=meshers
+    for(let j=0;j<meshers.length;j++)meshers[j]=this.startWorker(j,meshers[j])
     this.stationBoards=new StationDisplays(this)
     this.world=new Region(archive.tiles)
     this.world.transport=archive.transport&&new Transport(archive.transport)
@@ -180,7 +201,6 @@ export class Stream{
     this.wanted=new Map()
     this.pending=new Map()
     this.ready=[]
-    this.workers=meshers
     this.queue=[]
     this.id=0
     this.worldChanged=false
@@ -188,7 +208,6 @@ export class Stream{
     this.aheadX=this.aheadZ=0
     this.airborne=false
     this.flyHeight=0
-    for(let j=0;j<meshers.length;j++)meshers[j]=this.startWorker(j,meshers[j])
     this.finishMaps=prepareStreetMaps(view.renderer,mat)
     this.channels=[...this.workers]
     if(this.light.worker)this.channels.push(this.light.worker)
@@ -218,7 +237,8 @@ export class Stream{
       started=true
       if(e.data.error){console.error(e.data.error);this.failure=e.data.error}
       const item=worker.job
-      worker.job=null
+      worker.job=worker.following
+      worker.following=null
       if(item){
         if(e.data.obj){
           this.stats.meshing+=e.data.obj.ms
@@ -226,7 +246,7 @@ export class Stream{
           this.ready.push([item,e.data.obj])
         }else this.pending.delete(item.key)
       }
-      this.send()
+      if(!this.failure)this.send(worker)
     }
     worker.onerror=e=>{
       // A module download can fail before the worker executes any code.
@@ -354,12 +374,22 @@ export class Stream{
     // the bridge's first set of spans on the main thread.
     this.harbour(x,z)
   }
-  send(){
+  send(active){
     for(const worker of this.workers){
       if(worker.job||!this.queue.length)continue
       const item=this.queue.shift()
       worker.job=item;this.pending.set(item.key,item)
       worker.postMessage(item)
+    }
+    // On first load a worker can finish another block while the main
+    // thread is busy assembling meshes or preparing shaders. Keep one
+    // successor in its FIFO, only after the first reply (so retries
+    // still replay a single job). Leave the tail free for idle workers.
+    // During movement a turn can change the priority at any time.
+    if(active&&!this.view.region&&this.queue.length>this.workers.length){
+      const item=this.queue.shift()
+      active.following=item;this.pending.set(item.key,item)
+      active.postMessage(item)
     }
   }
   add(item,data){
@@ -412,25 +442,31 @@ export class Stream{
     this.view.scene.add(group)
     this.worldChanged=true
   }
-  apply(ms=4){
+  apply(ms=4,arriving=false){
     const start=performance.now()
     while(this.ready.length){
       this.add(...this.ready.shift())
       if(performance.now()-start>=ms)break
     }
+    // Neither controls nor the scene can advance during an arrival.
+    // Build the collision and coverage indices once from the final set.
+    if(arriving&&(this.queue.length||this.pending.size||this.ready.length)){
+      this.stats.compile+=performance.now()-start
+      return
+    }
     if(this.reindex){
       const cells=this.obstacles
       this.gardenSteps.rebuild(this.groups.values())
       cells.clear()
-      for(const g of this.groups.values())for(const [x,z,w,d,a] of g.solids){
-        const entry={x,z,w,d,s:Math.sin(a),c:Math.cos(a)}
-        const r=Math.hypot(w,d)+.213
-        for(let i=Math.floor((x-r)/12);i<=Math.floor((x+r)/12);i++)
-          for(let j=Math.floor((z-r)/12);j<=Math.floor((z+r)/12);j++){
-            const k=i*65536+j
-            if(!cells.has(k))cells.set(k,[])
-            cells.get(k).push(entry)
-          }
+      for(const g of this.groups.values()){
+        if(!g.solids.length)continue
+        const local=g.obstacleCells??=solidCells(g.solids)
+        for(const [id,entries] of local){
+          const existing=cells.get(id)
+          // Adjacent blocks can both touch a 12 m cell. Preserve
+          // insertion order and never append to either cached list.
+          cells.set(id,existing?existing.concat(entries):entries)
+        }
       }
       this.reindex=false
     }
@@ -480,13 +516,14 @@ export class Stream{
     const light=this.light.update(x,z,altitude,true)
     const count=this.wanted.size
     const start=performance.now()
-    while(this.queue.length+this.pending.size+this.ready.length){
+    for(;;){
       if(serial!==this.serial)return
       if(this.failure)throw Error(this.failure)
-      this.apply(24)
+      this.apply(24,true)
       if(this.groups.size>=9)this.view.prime?.(this.mat)
       progress?.(this.groups.size/count)
       if(performance.now()-start>90000)throw Error('Timed out generating buildings')
+      if(!this.queue.length&&!this.pending.size&&!this.ready.length)break
       if(this.ready.length===0)await new Promise(done=>setTimeout(done,9))
       else await new Promise(requestAnimationFrame)
     }

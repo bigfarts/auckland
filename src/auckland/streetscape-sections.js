@@ -3,10 +3,13 @@
 // verge there, and use the same joining segments for the ground atlas,
 // clearances, walking starts, and distant pages.
 import {registerHighWalks,highWalk} from './terrain-service-ridges.js'
+import widthJoins from './streetscape-width-joins.js'
 import source from './streetscape-section-data.js'
 import {sectionKey} from './streetscape-section-key.js'
 
-const data=atob(source)
+// Only the joins on the remeasured streets are rebuilt. Their compact
+// stream uses the same format, restarting the delta-coded IDs at zero.
+const first=atob(source),data=first+atob(widthJoins)
 let at=0
 function read(){
   let n=0,k=1,v
@@ -20,6 +23,7 @@ function read(){
 const plans=new Map(),made=[new WeakMap(),new WeakMap()]
 let id=0
 while(at<data.length){
+  if(at===first.length)id=0
   id+=read()
   const n=read(),key=(id&1?-1:1)*Math.floor(id/2)
   plans.set(key,{lo:at,hi:at+n})

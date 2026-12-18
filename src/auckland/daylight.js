@@ -104,22 +104,67 @@ float staticBeam(float nearShadow,vec3 N){
   if(distanceM<17.)return nearShadow;
   vec3 n=transpose(mat3(viewMatrix))*N;
   float ns=dot(n,solarAxis);
-  vec3 pos=districtPosition()+n*(.148-.061*abs(ns))*sign(ns);
+  #ifdef CROWN_SCATTER
+    vec3 pos=districtPosition()+n*(.148-.061*abs(ns))*sign(ns);
+  #else
+    vec3 pos=districtPosition()+n*.023*sign(ns);
+  #endif
   vec3 p=(sunClip*vec4(pos,1.)).xyz;
   float bound=max(max(abs(p.x-.5),abs(p.y-.5)),abs(p.z-.5));
   if(bound>=.5)return 1.;
-  p.z-=.000131;
-  vec2 r=vec2(.542,.198)/vec2(textureSize(worldSun,0));
-  vec2 q=vec2(-r.y,r.x);
-  float shaded=.25*(texture(worldSun,p+vec3(r,0.))+
-                     texture(worldSun,p-vec3(r,0.))+
-                     texture(worldSun,p+vec3(q,0.))+
-                     texture(worldSun,p-vec3(q,0.)));
+  vec2 size=vec2(textureSize(worldSun,0));
+  #ifdef CROWN_SCATTER
+    p.z-=.000131;
+    vec2 r=vec2(.542,.198)/size;
+    vec2 q=vec2(-r.y,r.x);
+    float shaded=.25*(texture(worldSun,p+vec3(r,0.))+
+                       texture(worldSun,p-vec3(r,0.))+
+                       texture(worldSun,p+vec3(q,0.))+
+                       texture(worldSun,p-vec3(q,0.)));
+  #else
+    // Transform the geometric receiver plane into the directional
+    // light's orthographic coordinates. Its rows already include the UV
+    // transform and the actual depth range. No screen derivatives cross
+    // a different surface at an eave or the end of a retaining wall.
+    mat3 axes=transpose(mat3(sunClip));
+    vec3 scale2=vec3(dot(axes[0],axes[0]),dot(axes[1],axes[1]),dot(axes[2],axes[2]));
+    vec3 inverse2=1./max(vec3(1.e-15),scale2);
+    vec3 plane=(mat3(sunClip)*n)*inverse2;
+    float rangeM=sqrt(inverse2.z);
+    vec2 rise=-sign(plane.z)*plane.xy/size;
+    // Bilinear hardware compares all four neighbours at ONE depth.
+    // Keep the wider kernel along the receiver. Where a single texel
+    // rises over 43 mm, compare its centre at the actual plane depth
+    // and reconstruct linearly. Do not lift the whole wall by a texel.
+    vec2 h=abs(rise);
+    vec2 aperture=vec2(.147,.114)*(1.-smoothstep(vec2(.022),vec2(.043),h));
+    vec2 margin=max(vec2(0.),min(h,.086-h));
+    vec2 cell=p.xy*size-.5;
+    vec2 base=floor(cell)+.5,f=fract(cell),g=1.-f;
+    vec2 w=f+aperture*(1.-2.*f);
+    vec2 lo=(base-aperture*g*g/max(1.-w,vec2(.00001)))/size;
+    vec2 hi=(base+1.+aperture*f*f/max(w,vec2(.00001)))/size;
+    // Grazing receivers span more depth per texel. Allow the
+    // coarser map to reach towards the sun, while limiting how
+    // far a neighbour can reach behind the receiver at a silhouette.
+    float ray=max(abs(plane.z),rangeM*.16);
+    float start=-dot(rise,f)-margin.x-margin.y;
+    vec4 dz=(start+vec4(0.,rise,rise.x+rise.y))/ray;
+    vec4 z=p.z-.000024+clamp(dz,vec4(-1.8/rangeM),vec4(.58/rangeM));
+    float lower=mix(texture(worldSun,vec3(lo,z.x)),texture(worldSun,vec3(hi.x,lo.y,z.y)),w.x);
+    float upper=mix(texture(worldSun,vec3(lo.x,hi.y,z.z)),texture(worldSun,vec3(hi,z.w)),w.x);
+    float shaded=mix(lower,upper,w.y);
+  #endif
   shaded=mix(shaded,1.,smoothstep(.467,.498,bound));
   return mix(nearShadow,shaded,smoothstep(17.,23.87,distanceM));
 }
-float districtBeam(float nearShadow,vec3 N){
-  return vehicleShadow(staticBeam(nearShadow,N),districtPosition(),N);
+float districtBeam(float nearShadow,vec3 N,vec3 geometric){
+  #ifdef CROWN_SCATTER
+    vec3 receiver=N;
+  #else
+    vec3 receiver=dot(geometric,geometric)>.01?geometric:N;
+  #endif
+  return vehicleShadow(staticBeam(nearShadow,receiver),districtPosition(),N);
 }
 `
 const c=home.cos,r=home.sin
@@ -207,7 +252,7 @@ const irradiance=`
       nonPerturbedNormal:mat3(viewMatrix)[1];
   }
 `+T.ShaderChunk.lights_fragment_begin
-  .replace(/getShadow\( directionalShadowMap[^;]+? \)/,s=>'districtBeam('+s.replace('getShadow','filteredSun')+',geometryNormal)')
+  .replace(/getShadow\( directionalShadowMap[^;]+? \)/,s=>'districtBeam('+s.replace('getShadow','filteredSun')+',geometryNormal,nonPerturbedNormal)')
   .replace('getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal )',
    'getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal )*vec3(.911,.962,1.043)')
 

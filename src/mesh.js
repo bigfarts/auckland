@@ -23,9 +23,14 @@ export function rgb(c){
   return colors.get(c)
 }
 export const shade=(c,k)=>rgb(c).clone().multiplyScalar(k)
-const A=V(),B=V(),N=V(),P=V()
+const P=V()
 const UP=V(0,1,0),X=V(1)
 const xyz=p=>p.isVector3?p:V(...p)
+// Each worker has its own module. Check out the scratch vectors while a
+// face is emitted so nested builders cannot change its points or normal.
+const scratch=()=>({a:V(),b:V(),c:V(),d:V(),A:V(),B:V(),N:V(),uv:[0,0,0,0,0,0,0,0]})
+let spare=scratch()
+const point=(p,t)=>p.isVector3?p:p.length===3?t.set(p[0]??0,p[1]??0,p[2]??0):V(...p)
 
 const plain=new Set(['paint','metal','detail','far','iron','stripe'])
 const unitUV=new Set(['plane','garden','folia','litter'])
@@ -108,12 +113,16 @@ export class Build {
   }
   face(id,col,a,b,c,d,uv,ao,ns){
     const g=this.batch(id),i=g.p.length/3,color=rgb(col)
-    a=xyz(a);b=xyz(b);c=xyz(c);if(d)d=xyz(d)
+    const f=spare||scratch()
+    spare=null
+    const {A,B,N}=f
+    a=point(a,f.a);b=point(b,f.b);c=point(c,f.c);if(d)d=point(d,f.d)
     N.crossVectors(A.subVectors(b,a),B.subVectors(d||c,a)).normalize()
     if(!uv){
       const s=this.mat[id].userData.tile||1
-      const u=A.length()/s,v=B.length()/s
-      uv=[0,0,u,0,u,v,0,v]
+      uv=f.uv
+      uv[2]=uv[4]=A.length()/s
+      uv[5]=uv[7]=B.length()/s
     }
     this.vert(g,a,ns?.[0]||N,color,uv[0],uv[1],ao?.[0])
     this.vert(g,b,ns?.[1]||N,color,uv[2],uv[3],ao?.[1])
@@ -123,6 +132,7 @@ export class Build {
       this.vert(g,d,ns?.[3]||N,color,uv[6],uv[7],ao?.[3])
       g.i.push(i,i+2,i+3)
     }
+    spare=f
   }
   box(x,y,z,w,h,d,col,id='paint',bottom=1){
     const a=x-w/2,b=x+w/2,l=y-h/2,r=y+h/2,f=z+d/2,t=z-d/2

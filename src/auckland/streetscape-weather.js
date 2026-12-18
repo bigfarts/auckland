@@ -139,13 +139,9 @@ export function weatherLayer(b,items,kerbs){
   layer(g,1.261,.184)
   layer(g,.909,.318)
   layer(g,.713,.586)
-  const repairs=[],joints=[]
+  const repairs=[],joints=[],local=[]
   const radius=b.size*.5+6.3
-  g.beginPath()
-  for(const a of items){
-    if(!usable(b.region,a))continue
-    const p=samples(a)
-    if(!p.length)continue
+  function tracks(a,p){
     for(const offset of wheelOffsets(a)){
       let ax,az,connected=false
       for(const {x,z,nx,nz,drift} of p){
@@ -159,6 +155,20 @@ export function weatherLayer(b,items,kerbs){
         ax=bx;az=bz
       }
     }
+  }
+  function coat(strength){
+    layer(g,1.217,.093*strength)
+    layer(g,.786,.126*strength)
+    layer(g,.393,.166*strength)
+  }
+  let arterial=false
+  g.beginPath()
+  for(const a of items){
+    if(!usable(b.region,a))continue
+    const p=samples(a)
+    if(!p.length)continue
+    if(a.k>=6&&a.flags&128&&!(a.flags&80)&&a.speed<=60&&a.lanes<=2)local.push(a,p)
+    else{tracks(a,p);arterial=true}
     if(a.flags&64)continue
     for(const s of p){
       if(!(s.len>8.4)||outside(s.x,s.z,s.x+s.tx*s.len,s.z+s.tz*s.len,a.w*.5+4.3))continue
@@ -176,11 +186,15 @@ export function weatherLayer(b,items,kerbs){
       }
     }
   }
-  // Successive feathered bands centred on the two wheel tracks. Avoid
-  // dark, continuous stripes or multiplying the wear at every junction.
-  layer(g,1.217,.093)
-  layer(g,.786,.126)
-  layer(g,.393,.166)
+  // The 60 cm survey rarely shows two persistent dark tyre bands on
+  // low-speed residential seal. Retain a faint polished track there.
+  // Stroke each class together so overlapping ways cannot compound it.
+  if(arterial)coat(1)
+  if(local.length){
+    g.beginPath()
+    for(let i=0;i<local.length;i+=2)tracks(local[i],local[i+1])
+    coat(.22)
+  }
   return target=>{
     target.drawImage(layerMap,ox,oz,span,span)
     if(!repairs.length&&!joints.length)return
