@@ -143,6 +143,8 @@ For the bundled desktop version and tests, run `npm ci` with a Node.js version s
 
 The supplied survey and light data are prebuilt. Rendering does not require raw source downloads. The generation scripts under `scripts/auckland` and `scripts/light` depend on their corresponding survey caches or exported geometry.
 
+Fence and wall profiles use mapped materials and heights where available. The renderer estimates some missing heights from the laser survey and infers open wire fencing on likely pasture boundaries. Run `python3 scripts/auckland/fence_profiles.py CACHE --check` to check these matches against the original survey. The [source list](scripts/auckland/fence_sources.json) records independently verified construction types. Run `node test/fence-records.mjs` and `node test/timber-faces.mjs` to check the geometry and the timber finish.
+
 For a fresh street-network export from the matching raw caches, run `python3 scripts/auckland/network.py CACHE --widths scripts/data/road-widths.npz`. The archive records kerb-to-kerb fits from the mapped kerbs, laser scan and orthophotos. It validates way IDs, baseline widths and flags before changing a value. Regenerate it with `scripts/auckland/roadwidth.py` if the underlying sources change. These corrections are already included in the checked-in survey.
 
 Run `python3 scripts/auckland/path-finish.py CACHE` after refreshing OpenStreetMap to rebuild the index of explicitly sealed footpaths, shared paths and tracks. Add `--check` to verify the committed data against the matching `ways.gz`. The near and distant street renderers use the same index.

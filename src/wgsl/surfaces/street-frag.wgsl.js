@@ -967,11 +967,11 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
     var reflectedLight: ReflectedLight;
     let totalEmissiveRadiance = scene.emissive;
     diffuseColor *= fragmentIn.vColor;
-    let timberFinishResult = timberFinish(fragmentIn.pineUV);
-    diffuseColor = vec4f(diffuseColor.xyz * timberFinishResult, diffuseColor.w);
-    let specularStrength = 1f;
-    var normal = normalize(fragmentIn.vNormal);
-    let nonPerturbedNormal = normal;
+    let nonPerturbedNormal = normalize(fragmentIn.vNormal);
+    let timber = timberFinish(fragmentIn.pineUV, nonPerturbedNormal);
+    diffuseColor = vec4f(diffuseColor.rgb * timber.colour, diffuseColor.a);
+    let specularStrength = 1.0f;
+    var normal = timber.normal;
     let material = LambertMaterial(diffuseColor.xyz, specularStrength);
 ${Shading.safeNormal}
 ${Shading.directionalSun}

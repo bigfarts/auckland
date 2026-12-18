@@ -179,96 +179,109 @@ fn sawnNoise(t: vec2f) -> f32 {
 }
 `
 
-export const timberFinish=`
-fn timberFinish(p: vec2f) -> vec3f {
+// Face coordinates are in metres along the grain. The street mesh stores
+// the board seed, rail layout and painted side in the integer UV ranges.
+// Use a single texture lookup, including for the relief of exposed fibres.
+export const timberFinish=/* wgsl */`
+struct SawnTimber {
+    colour: vec3f,
+    normal: vec3f,
+}
+
+fn timberFinish(p: vec2f, baseNormal: vec3f) -> SawnTimber {
     let board = floor(abs(p.x));
     let w = fract(abs(p.x));
-    let picket = p.y >= 1536f;
-    let front = p.y >= 1152f;
-    let support = p.y >= 768f && !front;
-    var hChoice: f32;
-    if (support) {
-        hChoice = 2.54f;
-    } else {
-        var choice: f32;
-        if (picket) {
-            choice = 48f;
-        } else {
-            choice = select(40f, 20f, front);
-        }
-        hChoice = floor((p.y - floor(p.y / 384f) * 384f) * 0.25f) / choice;
+    let picket = p.y >= 1536.0;
+    let front = p.y >= 1152.0;
+    let support = p.y >= 768.0 && !front;
+    let rail = support && p.y >= 772.0;
+    // Pairs of rail bands encode cut width. Within each pair the
+    // second band has a smoother painted finish.
+    let cut = max(0.0, (p.y - 772.0) * 0.125);
+    let coated = picket || (rail && fract(cut) >= 0.5);
+    let divisor = select(select(40.0, 20.0, front), 48.0, picket);
+    let h = select(max(0.1, floor(fract(p.y / 384.0) * 96.0) / divisor), 2.54, support);
+    let y = fract(p.y * 0.25) * 4.0 - 0.25;
+    let width = select(0.149, 0.07, picket);
+    let uv = vec2f(w * width, y);
+    let footprint = max(fwidth(uv), vec2f(0.00001));
+    let pixel = length(footprint);
+    let fine = 1.0 - smoothstep(0.002, 0.014, pixel);
+    let pos = uv + vec2f(board * 0.2819, fract(board * 0.368));
+    let bend = sawnNoise(pos * vec2f(4.0, 1.914));
+    let bark = sawnNoise(pos * vec2f(14.21, 1.84));
+    let tide = sawnNoise(pos * vec2f(63.97, 4.46));
+    let weather = sawnNoise(pos * vec2f(2.756, 7.317));
+    let age = sawnHash(vec2f(board, 6.4));
+
+    // Curve annual rings around branch wood. Different cuts through a
+    // log expose different growth intervals and different knot profiles.
+    let centre = vec2f(width * (0.077 + 0.844 * age),
+        0.051 + (h - 0.102) * sawnHash(vec2f(board, 4.2)));
+    let radius = 0.004 + 0.023 * sawnHash(vec2f(board, 0.81));
+    let offset = (uv - centre) * vec2f(1.0, 0.61 + 0.27 * bend);
+    let span = length(offset) / radius + (tide - 0.5) * 0.313;
+    let branch = step(0.305, sawnHash(vec2f(board, 1.8)));
+    let knot = branch * (1.0 - smoothstep(0.6, 1.14, span));
+    let warp = branch * offset.x * 0.46 * (1.0 - smoothstep(0.4, 2.8, span));
+    let a = pos.x - 0.014 * bend + 0.0033 * bark + 0.00081 * tide - warp;
+    let sap = sawnNoise(vec2f(a * 137.0, pos.y * 1.467));
+    let strand = sawnNoise(vec2f(a * 582.0, pos.y * 7.532));
+    let pitch = mix(858.0, 1533.0, sawnHash(vec2f(board, 19.7)));
+    let phase = pitch * (a + 0.00051 * strand + 0.003 * sap);
+    let ring = sin(phase) * (1.0 - smoothstep(1.1, 4.6, fwidth(phase)));
+    let fibre = textureSample(fibreMap, fibreSampler, vec2f(a * 2.146, pos.y * 0.413)).x;
+    let split = clamp(fibre * 3.36 - 0.71, -0.399, 0.659);
+    let saw = sawnNoise(vec2f(a * 83.0, pos.y * 452.0));
+    let broad = 0.635 + 0.161 * bend + 0.117 * tide + 0.332 * sap;
+    let detail = 0.126 * ring + 0.28 * (strand - 0.47) + split * 0.69 + 0.144 * (saw - 0.46);
+    let faceWidth = select(width, floor(cut) / 300.0, rail && cut >= 1.0);
+    let edgeWidth = max(0.0, 0.5 * faceWidth - abs(w - 0.5) * width);
+    let edge = 1.0 - smoothstep(0.0005, 0.0042, edgeWidth + footprint.x * 0.31);
+    let shade = (broad + fine * detail) * (1.0 - 0.23 * edge) * (1.0 - 0.611 * knot);
+
+    // Capillary stain varies with the boards and runs up splits. Damp
+    // earth darkens the foot first, with lichen only in patches.
+    let grain = 0.38 * sap + 0.32 * tide + 0.30 * strand;
+    let splash = 0.016 + 0.097 * weather + 0.061 * tide + 0.065 * age;
+    let rise = y + (grain - 0.5) * 0.118 + (saw - 0.5) * 0.019 * fine;
+    let damp = select(1.0 - smoothstep(0.0, splash + 0.067, rise), 0.0, rail);
+    let moss = damp * smoothstep(0.31, 0.84, 0.52 * weather + 0.29 * tide + 0.19 * age);
+    let pale = clamp(age * 0.68 + weather * 0.37, 0.0, 1.0);
+    let silver = mix(vec3f(1.045, 0.932, 0.804), vec3f(0.793, 0.996, 1.198), pale);
+    let stain = mix(vec3f(1.0), vec3f(0.55, 0.511, 0.451), damp)
+        * mix(vec3f(1.0), vec3f(0.72, 0.982, 0.484), moss);
+    var colour = silver * stain * shade;
+    let surface = select(select(1.0, 0.766, support), select(0.493, 0.202, picket), coated);
+    colour = mix(vec3f(0.964), colour, surface);
+
+    // Two fixings per rail on a wide paling, one on a narrow picket.
+    var line = min(abs(y / h - 0.164), min(abs(y / h - 0.518), abs(y / h - 0.877))) * h;
+    if (p.y >= 384.0) {
+        line = min(abs(y - h * 0.217), abs(y - h * 0.815));
     }
-    let h = hChoice;
-    let y = fract(p.y * 0.25f) * 4f - 0.25f;
-    let scale = select(0.149f, 0.07f, picket);
-    let uv = vec2f(w * scale, y);
-    let pixel = max(0.00001f, length(fwidth(uv)));
-    let fine = 1f - smoothstep(0.002f, 0.016f, pixel);
-    let pos = uv + vec2f(board * 0.2819f, fract(board * 0.368f));
-    let bend = sawnNoise(pos * vec2f(4f, 1.914f));
-    let bark = sawnNoise(pos * vec2f(14.21f, 1.84f));
-    let tide = sawnNoise(pos * vec2f(63.97f, 4.46f));
-    let knotChoice = sawnHash(vec2f(board, 1.8f));
-    let age = sawnHash(vec2f(board, 6.4f));
-    let node = vec2f(0.011f + 0.128f * age, 0.051f + (h - 0.102f) * sawnHash(vec2f(board, 4.2f)));
-    let off = (uv - node) * vec2f(1f, 0.717f);
-    let r = 0.005f + 0.025f * sawnHash(vec2f(board, 0.81f));
-    let span = length(off) / r + (tide - 0.5f) * 0.213f;
-    let knot = step(0.295f, knotChoice) * (1f - smoothstep(0.56f, 1.14f, span));
-    let warp = sign(off.x) * r * 0.277f * smoothstep(0.1f, 0.89f, span) * (1f - smoothstep(0.8f, 2.91f, span));
-    let a = pos.x - 0.014f * bend + 0.0033f * bark + 0.00081f * tide - warp;
-    let sap = sawnNoise(vec2f(a * 137f, pos.y * 1.467f));
-    let strand = sawnNoise(vec2f(a * 582f, pos.y * 7.532f));
-    let ring = sin((a + 0.00051f * strand) * 1378f);
-    let wet = sawnNoise(pos * vec2f(2.756f, 7.317f));
-    let wood = textureSample(fibreMap, fibreSampler, vec2f(a * 2.146f, pos.y * 0.413f)).xy;
-    let split = clamp(wood.x * 3.36f - 0.71f, -0.399f, 0.659f);
-    let fur = sawnNoise(vec2f(a * 83f, pos.y * 452f));
-    let broad = 0.613f + 0.173f * bend + 0.129f * tide + 0.377f * sap;
-    let detail = 0.114f * ring + 0.36f * (strand - 0.47f) + split * 0.77f + 0.162f * (fur - 0.46f);
-    let edge = smoothstep(0.002f, 0.007f, min(w, 1f - w) * scale + pixel * 0.343f);
-    let shade = (broad + fine * detail) * (0.767f + 0.233f * edge) * (1f - 0.568f * knot);
-    let condition = support && p.y >= 772f;
-    var toe: f32;
-    if (condition) {
-        toe = 0f;
-    } else {
-        toe = 1f - smoothstep(0.023f, 0.243f, y - 0.108f * tide - 0.072f * wet);
-    }
-    let moss = mix(vec3f(1f), vec3f(0.482f, 0.558f, 0.348f), vec3(toe));
-    let silver = mix(vec3f(1.021f, 0.958f, 0.869f), vec3f(0.81f, 0.97f, 1.146f),
-        vec3(clamp(age * 0.733f + wet * 0.377f, 0f, 1f)));
-    var albedo = silver * moss * shade;
-    var line = min(abs(y / h - 0.164f), min(abs(y / h - 0.518f), abs(y / h - 0.877f)));
-    if (p.y >= 384f) {
-        line = min(abs(y / h - 0.217f), abs(y / h - 0.815f));
-    }
-    if (front) {
-        line = min(abs(y - 0.195f), abs(y - h + 0.182f)) / h;
-    }
-    var dx = (abs(w - 0.5f) - 0.247f) * 0.149f + 0.006f * (age - 0.5f);
-    if (picket) {
-        albedo = mix(vec3f(0.981f), albedo, vec3(0.179f + 0.083f * toe + 0.049f * knot));
-        line = min(abs(y - 0.173f), abs(y - h + 0.223f)) / h;
-        dx = (w - 0.5f) * 0.07f + 0.006f * (age - 0.5f);
-    }
-    let nail = vec2f(dx, line * h);
-    let d = length(nail);
-    let head = (1f - smoothstep(0.0029f, 0.00435f + pixel * 0.31f, d)) * fine;
-    let rust = (1f - smoothstep(0.0038f, 0.0094f + pixel * 0.5f, d)) * (0.46f + 0.54f * wet) * fine;
-    let supportValue = !support;
-    if (supportValue && p.x > 0f) {
-        albedo *= mix(vec3f(1f), vec3f(0.588f, 0.364f, 0.171f), vec3(rust * select(1f, 0.346f, picket)));
-        albedo = mix(albedo, vec3f(0.231f, 0.235f, 0.224f) * (0.77f + strand),
-            vec3(head * select(1f, 0.693f, picket)));
-    }
-    var choice2: vec3f;
-    if (support) {
-        choice2 = mix(vec3f(0.964f), albedo, vec3(select(0.716f, 0.373f, p.y >= 776f)));
-    } else {
-        choice2 = albedo;
-    }
-    return choice2;
+    if (front) { line = min(abs(y - 0.195), abs(y - h + 0.182)); }
+    if (picket) { line = min(abs(y - 0.173), abs(y - h + 0.223)); }
+    let dx = select(abs(w - 0.5) - 0.247, w - 0.5, picket) * width + 0.006 * (age - 0.5);
+    let d = length(vec2f(dx, line));
+    let visible = select(0.0, fine, !support && p.x > 0.0);
+    let head = (1.0 - smoothstep(0.0029, 0.00435 + pixel * 0.31, d)) * visible;
+    let rust = (1.0 - smoothstep(0.0038, 0.0104 + pixel * 0.5, d)) * (0.26 + 0.74 * weather) * visible;
+    colour *= mix(vec3f(1.0), vec3f(0.51, 0.313, 0.156), rust * select(1.0, 0.346, picket));
+    colour = mix(colour, vec3f(0.216, 0.223, 0.221) * (0.73 + strand), head * select(1.0, 0.692, picket));
+
+    // Recover a surface gradient from height in metres and neighbouring
+    // view-space positions. Keep the true face normal for receiver bias.
+    let height = surface * (0.00051 * (sap - 0.5) - 0.00072 * edge +
+        fine * (0.00034 * detail + 0.00027 * split - 0.00031 * knot)) + 0.00046 * head;
+    let vx = -dpdx(fragmentIn.vViewPosition);
+    let vy = -dpdy(fragmentIn.vViewPosition);
+    let du = cross(vy, baseNormal);
+    let dv = cross(baseNormal, vx);
+    let det = dot(vx, du);
+    let grad = (du * dpdx(height) + dv * dpdy(height)) * sign(det) / max(abs(det), 1e-9);
+    let bump = grad * (1.0 - smoothstep(0.005, 0.024, pixel)) / max(1.0, 3.4 * length(grad));
+    return SawnTimber(colour, normalize(baseNormal - bump));
 }
 `
 

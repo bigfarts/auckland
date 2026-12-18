@@ -12,6 +12,8 @@ import {letterbox} from './streetscape-letterboxes.js'
 import {yardGate} from './streetscape-yard-gate.js'
 import {clamp,mix,noise,hash} from './world.js'
 import {accessPaths,frontagePlan,vehicleAccess,usableRoad,vergeLanes} from './streetscape-access.js'
+import {fenceKind,fenceTint,fenceHeight} from './streetscape-fence-record.js'
+import {mappedPanel,stockSpan,palisade} from './streetscape-stock-fence.js'
 import {meshFence,meshSpan} from './streetscape-mesh-fence.js'
 import {wellesleyEdge} from './terrain-wellesley-cut.js'
 import {clockLocal,nearPrinces} from './streetscape-princes.js'
@@ -134,9 +136,13 @@ function palette(b,e,f){
 // Voronoi cell gives each piece of scoria its own perimeter and naturally
 // matching neighbours. Bevel only the broken outer edges, keeping broad
 // flat faces on the stone and leaving a narrow joint down to the mortar.
-function basalt(b,a,c,bottom,top,k){
+function fieldstone(b,a,c,bottom,top,k){
+  // Broad field stones rather than the smaller dressed garden blocks.
+  basalt(b,a,c,bottom,top,k,1.424)
+}
+function basalt(b,a,c,bottom,top,k,scale=1){
   const high=top-bottom,span=c-a
-  const rows=Math.max(2,Math.round(high/.209)),cols=Math.max(1,Math.round(span/.311))
+  const rows=Math.max(2,Math.round(high/(.209*scale))),cols=Math.max(1,Math.round(span/(.311*scale)))
   const cells=[]
   for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){
     const seed=hash(k+i,j,91)
@@ -149,7 +155,7 @@ function basalt(b,a,c,bottom,top,k){
     for(const q of cells){
       if(q===p)continue
       const dx=q.x-p.x,dy=q.y-p.y
-      if(Math.abs(dx)>.84||Math.abs(dy)>.62)continue
+      if(Math.abs(dx)>.84*scale||Math.abs(dy)>.62*scale)continue
       const weight=dy*1.72,limit=(dx*dx+dy*weight)*.5
       const clip=([x,y])=>(x-p.x)*dx+(y-p.y)*weight-limit
       let cut=false
@@ -213,6 +219,8 @@ function picketSpan(b,a,c,s,y,v,col,h){
 }
 
 function slats(b,a,c,y,v,s,grade,kind,col,h){
+  if(kind==='palisade')return palisade(b,a,c,y,v,col,h)
+  if(kind==='sleeper'||kind==='sheet'||kind==='glass')return mappedPanel(b,a,c,y,v,kind,col,h,grade)
   const m=(a+c)*.5,span=c-a
   const bar=(low,w,d,p,color)=>{
     if(b.level||kind!=='slat'&&kind!=='timber'&&kind!=='picket')return b.beam(a,y+low,c,v+low,p,w,d,color)
@@ -281,11 +289,11 @@ function slats(b,a,c,y,v,s,grade,kind,col,h){
 function distantFence(b,lo,hi,grade,kind,h,col){
   const id=b.batches.has('far')?'far':'paint'
   const solid=kind==='wall'||kind==='basalt'||kind==='brick'||kind==='block'
-  const spaced=kind==='wire'||kind==='rail'||kind==='steel'
+  const spaced=kind==='wire'||kind==='rail'||kind==='steel'||kind==='glass'||kind==='palisade'
   const n=Math.max(1,Math.ceil((hi-lo)/4.93))
   const width=solid?.131:spaced?.056:.084
   const top=spaced?h*.939:h+.032
-  const low=spaced?Math.max(.04,h-(kind==='rail'?.284:.476)):-.187
+  const low=spaced?Math.max(.04,h-(kind==='glass'?.138:kind==='palisade'?.261:kind==='rail'?.284:.476)):-.187
   const tint=kind==='picket'?.824:spaced?.703:1
   const colour=tint===1?col:shade(col,tint)
   let a=lo,y=grade(a)
@@ -303,11 +311,11 @@ function fence(b,e,lo,hi,s,join=false){
   if(kind==='open'||hi-lo<.357)return
   if(b.level===2)return distantFence(b,lo,hi,e.ground,kind,h,col)
   if(kind==='basalt'||kind==='wall'||kind==='brick'||kind==='block')
-    return gardenWall(b,e,lo,hi,s,join,basalt)
-  const size=kind==='picket'?.122:kind==='steel'?.069:.112
+    return gardenWall(b,e,lo,hi,s,join,s.fieldstone?fieldstone:basalt)
+  const size=kind==='picket'?.122:kind==='steel'||kind==='glass'?.069:kind==='sleeper'?.186:.112
   const grade=e.ground
-  const n=Math.max(1,Math.ceil((hi-lo)/2.147))
-  const timberPost=kind==='slat'||kind==='timber'
+  const n=Math.max(1,Math.ceil((hi-lo)/(kind==='palisade'?2.821:2.147)))
+  const timberPost=kind==='slat'||kind==='timber'||kind==='sleeper'
   // Share each terrain sample between the post and its two panels.
   let a=lo,y=grade(lo)
   for(let i=0;i<=n;i++){
@@ -317,13 +325,17 @@ function fence(b,e,lo,hi,s,join=false){
     if(join&&i===0)continue
     const top=y+h+.064
     const colour=timberPost?shade(col,.81):col
-    if(timberPost&&!b.level)
+    if(kind==='palisade'){
+      b.box(x,(y-.154+top)*.5,0,size,top-y+.154,size,col,'metal',.64)
+      if(!b.level)for(const t of [y+.087,top-.032])b.box(x,t,0,.158,.078,.158,col,'metal')
+    }else if(timberPost&&!b.level)
       sawnTie(b,x,(y-.142+top)*.5,-.022,size,top-y+.142,size,0,colour,s.key+i*137,true)
     else b.box(x,(y-.142+top)*.5,timberPost?-.022:0,size,top-y+.142,size,colour,'paint',.59)
     if(!b.level&&kind==='picket')cap(b,x,top,size,colour)
+    else if(!b.level&&timberPost)timberCap(b,x,top,-.022,size,colour,s.key+i*137,kind==='slat')
     else b.box(x,top+.022,0,size+.021,.042,size+.018,colour)
   }
-  b.hit((lo+hi)*.5,0,hi-lo,Math.max(size,.119))
+  b.hit((lo+hi)*.5,0,hi-lo,kind==='sleeper'?.273:Math.max(size,.119))
 }
 
 // A midpoint between house centres is useful on shared sites, but can
@@ -778,6 +790,10 @@ function mapped(b,all,paths){
     if(originalSummitEdge(line))continue
     if(k<4||k>10||k===7||k===9||k===6&&spec==='Bluestone Wall')continue
     const n=Math.max(1,Math.ceil(length/10.57))
+    const kind=fenceKind(k,spec,line.record)
+    const stock=kind==='stock'||kind==='electric'||kind==='barbed_wire'||
+      kind==='split_rail'||kind==='post_and_rail'||kind==='knee_rail'
+    let previous=-Infinity
     for(let i=0;i<n;i++){
       const x=ax+tx*length*(i+.5)/n,z=az+tz*length*(i+.5)/n
       if(!b.covers(x,z)||unsuitable(b,x,z,.034))continue
@@ -820,21 +836,26 @@ function mapped(b,all,paths){
         gap.cut(t-1.543,t+1.543)
       }
       const key=hash(ax,az,887)
-      const kind=k===8||k===10?'rail':k===4?
-        (/wire|chain|farm/i.test(spec)?'wire':/metal|rail/i.test(spec)?'steel':'timber'):
-        spec==='stone'||spec==='dry_stone'?'basalt':spec==='brick'?'brick':'wall'
-      const mesh=k===4&&motorway!=='concrete'?meshFence(b.region,x,z,tx,tz,spec,h):null
-      const height=clamp(mesh?.h||h||(k===6?.777:k===8?.69:k===10?1:k===4?1.278:1.121),.34,3.874)
+      const mesh=(k===4||kind==='net')&&motorway!=='concrete'?
+        meshFence(b.region,x,z,tx,tz,kind==='net'?'wire_mesh':spec,h):null
+      const height=clamp(fenceHeight(k,h,kind,line.record,mesh),.34,3.874)
       trimTraffic(b,e,gap,height,k===4||k===5,true)
-      const col=kind==='basalt'?from(rock,key):kind==='timber'?from(timber,key):
-        kind==='wall'?0xc0b9a9:kind==='brick'?wallTone(key,kind):lead
+      const col=fenceTint(line.record)||(kind==='basalt'?from(rock,key):
+        kind==='timber'||kind==='sleeper'||kind==='slat'||stock?from(timber,key):
+        kind==='picket'?from(whites,key):kind==='sheet'?0x90938b:
+        kind==='wall'?0xc0b9a9:kind==='brick'||kind==='block'?wallTone(key,kind):lead)
       b.at(x,0,z,e.yaw,()=>{
         for(const [a,c] of gap.result()){
           const l=e.ground(a),m=e.ground((a+c)*.5),r=e.ground(c)
           if(Math.max(Math.abs(l-m),Math.abs(r-m))>.289*(c-a)+.23)continue
           if(taura)bayRail(b,e,a,c,taura==='guard')
           else if(mesh)meshSpan(b,e,a,c,height,mesh.sport)
-          else if(b.level===2){
+          else if(stock){
+            if(c-a<.357)continue
+            const u=length*(i+.5)/n
+            stockSpan(b,e,a,c,kind,height,col,key,Math.abs(u+a-previous)<.008)
+            previous=u+c
+          }else if(b.level===2){
             if(c-a>.416)distantFence(b,a,c,e.ground,motorway==='concrete'?'wall':kind,
               motorway==='concrete'?.958:k===6&&inPlaza(x,z,4)?.34:height,motorway==='concrete'?0xa19e96:col)
           }else if(motorway==='concrete'){
@@ -847,7 +868,8 @@ function mapped(b,all,paths){
             b.beam(a,l+.083,c,r+.083,0,.441,.228,0x98988f,'pierFace')
             b.beam(a,l+.309,c,r+.309,0,.034,.24,0xb6b6ad,'pierFace')
             b.hit((a+c)*.5,0,c-a,.228)
-          }else if(kind!=='rail')fence(b,e,a,c,{kind,h:height,col,key})
+          }else if(kind!=='rail')fence(b,e,a,c,{kind,h:height,col,key,
+            fieldstone:((line.record>>5)&7)===1||spec==='rock'})
           else{
             const count=Math.max(1,Math.ceil((c-a)/2.03))
             for(let j=0;j<=count;j++){
@@ -902,12 +924,42 @@ const palingColours=[
 ]
 // Same grain for the posts and transoms. Rotate the timber member so
 // local Y always follows the fibres, including on a sloping site.
+// Each 4 m band on a rail carries the paint flag. A pair of bands
+// records the width of a cut to 1/300 m so the face and the two narrow
+// returns have bevels of the same size. Code zero is for older seat UVs.
+const railV=(width,painted)=>(painted?776:772)+8*Math.round(Math.min(width,.148)*300)+.11
+
+// Fit a shallow bevel and overhang to the post. Grain runs along the
+// ledge. The cap remains centred on the upright on both sides of a slope.
+function timberCap(b,x,y,z,size,col,key,painted){
+  const r=size*.5+.011
+  const corners=[[1,1],[1,-1],[-1,-1],[-1,1]]
+  const ring=(radius,rise)=>corners.map(([s,t])=>[x+radius*s,y+rise,z+radius*t])
+  const lip=ring(r-.003,-.002),rim=ring(r,.023),top=ring(r-.017,.043)
+  const run=railV((r-.017)*2,painted)+noise(key,49)*.79
+  function strip(a,c,w,j,tint,shadow){
+    const u=1.5+Math.abs(key+j*71)%233,v=railV(w,painted)
+    const left=u-w/.298,right=u+w/.298,k=(j+1)%4
+    b.face('paling',tint,a[j],a[k],c[k],c[j],
+      [left,v,left,v+2*r,right,v+2*r,right,v],shadow)
+  }
+  for(let i=0;i<4;i++){
+    strip(lip,rim,.025,i,shade(col,.918),[.74,.74,1,1])
+    strip(rim,top,.026,i,shade(col,1.07))
+  }
+  const span=(r-.017)*2,u=1.5+Math.abs(key+7)%227
+  const half=Math.min(.148,span)/.298
+  const a=u-half,c=u+half
+  b.face('paling',col,...top,[a,run,c,run,c,run+span,a,run+span])
+  b.face('paint',shade(col,.52),lip[3],lip[2],lip[1],lip[0])
+}
+
 function sawnTie(b,x,y,z,w,h,d,angle,col,seed,post=false,painted=false){
   b.at(x,y,z,0,()=>{
     const a=w*.5,q=d*.5,u=h*.5
-    const low=(post?768:painted?776:772)+.11,top=low+h
     const tint=post?[.559,.541,.918,.96]:[.89,.884,1,.983]
     const face=(s,t,f,g,start,depth)=>{
+      const low=post?768.11:railV(depth,painted),top=low+h
       const left=1.5+Math.abs(seed+start*767)%233-Math.min(.148,depth)/.298
       const right=left+Math.min(.148,depth)/.149
       b.face('paling',col,[s,-u,t],[f,-u,g],[f,u,g],[s,u,t],

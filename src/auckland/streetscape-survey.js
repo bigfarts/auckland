@@ -1,6 +1,7 @@
 // The AT inventory stores a record per board. OSM has separate rows for
 // fixtures. Group once per survey sheet, keeping the measured coordinates
 // for ownership even when a verge adjustment puts a post in the next block.
+import {fenceRecord} from './streetscape-fence-record.js'
 import {streetNodes} from './intersection.js'
 import {usableRoad} from './streetscape-access.js'
 import {reservedSpace} from './streetscape-bays.js'
@@ -53,13 +54,14 @@ function cellMap(sheet){
   }
   for(const [k,h,spec,path] of sheet.l){
     if(k!==4&&k!==5&&k!==6&&k!==7&&k!==8&&k!==10&&k!==14&&k!==15)continue
+    const record=fenceRecord(k,path,ox,oz)
     for(let i=2;i<path.length;i+=2){
       const ax=ox+path[i-2]/10,az=oz+path[i-1]/10
       const bx=ox+path[i]/10,bz=oz+path[i+1]/10
       const dx=bx-ax,dz=bz-az
       const length=Math.hypot(dx,dz)
       if(length<.05)continue
-      const segment={k,h:h/10,spec,ax,az,bx,bz,length,tx:dx/length,tz:dz/length}
+      const segment={k,h:h/10,spec,record,ax,az,bx,bz,length,tx:dx/length,tz:dz/length}
       const minX=Math.max(ox,Math.min(ax,bx)),maxX=Math.min(ox+1200-.001,Math.max(ax,bx))
       const minZ=Math.max(oz,Math.min(az,bz)),maxZ=Math.min(oz+1200-.001,Math.max(az,bz))
       for(let a=Math.floor(minX/stride);a<=Math.floor(maxX/stride);a++)
