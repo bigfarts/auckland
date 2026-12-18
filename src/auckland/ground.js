@@ -220,11 +220,16 @@ function surface(ground,mask,mat,horizon,morph){
           shore*=1.-smoothstep(133.,251.,range);
         #endif
         if(blend>.0001){
-          vec4 sheet=flightSurface(atlasUV,horizontal);
+          float matchedSeal;
+          vec4 sheet=flightSurface(atlasUV,horizontal,matchedSeal);
           vec3 position=cameraPosition-viewer;
           vec3 n=transpose(mat3(viewMatrix))*nonPerturbedNormal;
           vec3 aerial=surveyLight(sheet.rgb,position,n,solarAxis);
-          float alpha=sheet.a*blend;
+          // Merge registered asphalt with the same surveyed seal as
+          // the adjoining ridge. A quay, court or roof deck without a
+          // matching street mask keeps its full slab and paint.
+          float pad=smoothstep(.87,.99,sealedTar)*matchedSeal;
+          float alpha=sheet.a*max(blend,pad*smoothstep(166.,283.,horizontal));
           if(shore>.002){
             vec3 slope=transpose(mat3(viewMatrix))*normal;
             vec3 rock=surveyLight(shoreAlbedo,position,slope,solarAxis);

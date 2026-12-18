@@ -40,8 +40,7 @@ import {vergeLanes,footwayOffset} from './streetscape-verge.js'
 import {restoredWalks} from './streetscape-walkway.js'
 import {bermSegments} from './streetscape-berms.js'
 import {clamp,nearSegment,within,pathBounds} from './world.js'
-
-export const sampleOffsets=[[1,0],[0,1],[-1,0],[0,-1],[1,1],[-1,1],[-1,-1],[1,-1]]
+import {sampleOffsets} from './vegetation-habits.js'
 
 const stemRadius=t=>clamp(.492*Math.max(t.rx,t.rz)*trunkSize(t),.087,1.194)
 const road=r=>r.k<=8&&!(r.flags&6)

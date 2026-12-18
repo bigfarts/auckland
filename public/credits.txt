@@ -411,6 +411,9 @@ https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_BUILT_S_GLOBE_R2023A/c
 The Auckland layer reprojects and smooths five 100 m built-up surface grids from 1975 through 2020 to estimate neighbourhood development periods. Individual building ages are unknown.
 The viewer combines those periods with surrounding roof pitches, chimney returns, wall heights and footprint proportions from the LINZ surveys. A second fit of the elevation data estimates gables and hips where trees obscure the eaves.
 
+Repeated ridges on industrial roofs and glasshouses
+The ridge spacing, orientation and slope follow the 2024 Auckland Part 1 and Part 2 surface models and LINZ orthophotography cited above. The model retains earlier roof planes wherever the new fit fails to improve both typical and larger height errors. Glasshouse use comes from OpenStreetMap building and land use records or is inferred from repeated spans on agricultural sites. Glazing, vents, mullions and gutters are estimates.
+
 BRANZ Renovate guides to 1940s–1960s and 1970s housing, architectural reference.
 https://www2.eit.ac.nz/library/Documents/BK086_Renovate_1940-1960s.pdf
 https://www.branz.co.nz/design-build/publications/renovate-1970s-pdf

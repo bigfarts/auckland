@@ -1,12 +1,40 @@
 import {occupied} from './architecture-light.js'
 import {optics,surfaceNormal} from './night-lamps-common.js'
 
+// A short, single-storey glazed entrance can illuminate an approach
+// or landing even if the glazing sits above the exterior walking level.
+// Each bay shares its occupancy and aperture dimensions with urbanGlass.
+function lowWindows(out,mesh){
+  const {position,uv}=mesh.geometry.attributes
+  const u=uv.array,p=position.array,e=mesh.matrixWorld.elements
+  for(let i=0;i+7<u.length;i+=2){
+    if(u[i]!==0||u[i+1]%128!==0)continue
+    const cols=u[i+2],origin=u[i+1]
+    if(!(cols>=1&&cols<=4&&Number.isInteger(cols))||u[i+3]!==origin||u[i+4]!==cols||
+       u[i+5]!==origin+1||u[i+6]!==0||u[i+7]!==origin+1)continue
+    const j=1.5*i,dx=p[j+3]-p[j],dz=p[j+5]-p[j+2]
+    const width=Math.hypot(dx,dz),h=p[j+10]-p[j+1],w=width/cols
+    i+=6
+    if(width>5.23||w<.365||h<1.43||h>4.31||Math.abs(p[j+4]-p[j+1])>.013)continue
+    const yawX=(e[8]*dx-e[0]*dz)/width,yawZ=(e[10]*dx-e[2]*dz)/width
+    // A negative room code carries the 59-value tenant key, the pane
+    // number and the number of panes. Reserve nonnegative IDs for homes.
+    const id=((origin/128)%59+59)%59
+    for(let k=0;k<cols;k++){
+      const t=(k+.5)/cols,x=p[j]+t*dx,z=p[j+2]+t*dz
+      out.push(e[12]+e[0]*x+e[8]*z,e[13]+p[j+1]+h*.578,e[14]+e[2]*x+e[10]*z,
+        -1-id-64*(k+4*(cols-1)),yawX,yawZ,w*.487,h*.367)
+    }
+  }
+}
+
 // The worker has already recorded the size and tenant of a room in
 // housePane UVs. Only full apertures cast light. The smaller glass of a
 // tilted fanlight, for example, still opens onto the room below it.
 export function roomApertures(group){
   const out=[]
   for(const mesh of group.children){
+    if(mesh.name==='Auckland urbanGlass')lowWindows(out,mesh)
     if(mesh.name!=='Auckland housePane')continue
     const {position,uv}=mesh.geometry.attributes
     const p=position.array,u=uv.array,e=mesh.matrixWorld.elements
@@ -84,6 +112,7 @@ const aperture=`
 flat varying vec3 centre;
 flat varying vec3 radiance;
 flat varying vec4 opening;
+flat varying float roomReach;
 `
 export const roomVertex=occupied+aperture+`
 attribute vec4 fixture;
@@ -96,7 +125,26 @@ void main(){
   }
   // tenancy() compensates for the sky grade in a surface shader.
   // This accumulator is added after that grade, in exterior units.
-  vec3 source=tenancy(11.,fixture.w,vec2(0.),0.)*max(sceneGrade,vec3(.009));
+  bool low=fixture.w<0.;
+  float part=-1.-fixture.w;
+  float key=low?mod(part,64.):fixture.w;
+  float k=low?mod(floor(part/64.),4.):0.;
+  float span=1.;
+  if(low){
+    // Adjacent panes occupied by one tenant have identical radiance.
+    // Collapse these into a single luminous rectangle, retaining its
+    // area and the schedule used by the surface shader.
+    float width=2.+floor(5.*tenantRandom(vec2(12.73,key+.22)));
+    float offset=floor(width*tenantRandom(vec2(0.,key+16.27)));
+    float covered=mod(k+offset,width);
+    if(k>0.&&covered>.5){
+      gl_Position=vec4(2.,2.,2.,1.);
+      return;
+    }
+    span=min(1.+floor(part/256.)-k,width-covered);
+  }
+  vec2 bay=low?vec2(k+.5,.5):vec2(0.);
+  vec3 source=tenancy(low?0.:11.,key,bay,0.)*max(sceneGrade,vec3(.009));
   if(source.r<.0001){
     gl_Position=vec4(2.,2.,2.,1.);
     return;
@@ -104,9 +152,16 @@ void main(){
   radiance=source*(1.-smoothstep(.613*ROOM_DISTANCE,ROOM_DISTANCE,d));
   centre=fixture.xyz;
   opening=direction;
-  vec3 p=fixture.xyz;
-  vec2 face=position.xy*2.*(direction.zw+vec2(2.23,2.86));
-  p.xz+=vec2(direction.y,-direction.x)*face.x+direction.xy*(2.043+4.41*position.z);
+  vec2 right=vec2(direction.y,-direction.x);
+  if(low){
+    centre.xz+=right*(span-1.)*direction.z/.974;
+    opening.z*=span;
+  }
+  vec3 p=centre;
+  roomReach=low?1.04+.498*smoothstep(.48,1.34,direction.w):1.;
+  vec2 radius=vec2(2.23,2.86)*mix(vec2(1.),vec2(1.12,1.69),roomReach-1.);
+  vec2 face=position.xy*2.*(opening.zw+radius);
+  p.xz+=right*face.x+direction.xy*(2.043+4.41*position.z)*roomReach;
   p.y+=face.y;
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }
@@ -137,7 +192,8 @@ void main(){
   vec2 right=vec2(opening.y,-opening.x);
   vec3 p=vec3(dot(offset.xz,right),offset.y,dot(offset.xz,opening.xy));
   vec2 delta=max(abs(p.xy)-opening.zw,vec2(0.));
-  float spread=dot(delta*delta,vec2(.211,.129))+.054*p.z*p.z;
+  delta/=mix(vec2(1.),vec2(1.12,1.69),roomReach-1.);
+  float spread=dot(delta*delta,vec2(.211,.129))+.054*p.z*p.z/(roomReach*roomReach);
   if(p.z<=.008||spread>=1.)discard;
   vec4 film=textureLod(lampScene,uv,0.);
   if(abs(film.a-.775)<.027||abs(film.a-.625)<.012)discard;
@@ -157,6 +213,16 @@ void main(){
   vec3 surface=clamp(film.rgb,.006,.573);
   float grey=dot(surface,vec3(.213,.715,.072));
   vec3 albedo=surface*(.754+.168/(.113+grey));
-  gl_FragColor=vec4(albedo*radiance*(.681*incoming+frame)*jamb,1.);
+  float light=.681*incoming+frame;
+  if(roomReach>1.){
+    // White concrete at a deep reveal receives almost no pre-lit sky.
+    // Recover a diffuse response and some warm secondary light from
+    // the landing on the backs of door frames and descending treads.
+    float dim=1.-smoothstep(.022,.126,grey);
+    albedo=mix(albedo,surface*.789+.547*sqrt(surface)+.124,dim);
+    light+=.622*length(cone)*smoothstep(.083,.516,p.z);
+    light*=1.73;
+  }
+  gl_FragColor=vec4(albedo*radiance*light*jamb,1.);
 }
 `

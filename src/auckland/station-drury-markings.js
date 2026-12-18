@@ -2,7 +2,7 @@
 // 1546506147–53. The shared mask colours use the same wet asphalt
 // response as the access lanes. Do not draw into the parcel next door.
 import {druryBays,druryLotAt,dropOff} from './station-drury-bays.js'
-import {druryLot} from './station-drury-grade.js'
+import {druryLot,druryThroat,throat} from './station-drury-grade.js'
 import {mobilityStencil} from './streetscape-mobility.js'
 
 // Match the tar channel exactly under the thin stripes. Otherwise the
@@ -16,6 +16,25 @@ function surface(g,s,ink){
   g.fill()
   const {x,z,c,s:t}=druryLot
   g.transform(c,t,t,-c,x,z)
+  if(s.r.some(r=>r[0]===1049460306&&r[2]<300&&druryThroat(r[7]))){
+    const south=throat.v-throat.half,north=throat.v+throat.half
+    g.beginPath()
+    g.moveTo(139.75,45.21)
+    g.lineTo(141.94,45.39)
+    g.quadraticCurveTo(142.52,south,144.17,south)
+    g.lineTo(155.23,south)
+    g.lineTo(155.23,north)
+    g.lineTo(144.61,north)
+    g.quadraticCurveTo(142.83,north,141.88,54.64)
+    g.lineTo(139.66,54.64)
+    g.fill()
+    g.strokeStyle=ink.roadWhite
+    g.lineWidth=.103
+    g.beginPath()
+    g.moveTo(143.36,throat.v)
+    g.lineTo(153.73,throat.v)
+    g.stroke()
+  }
   const {u,v,pitch,depth,count}=dropOff
   const end=u+count*pitch
   g.beginPath()

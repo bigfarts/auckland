@@ -183,7 +183,7 @@ function cladding(b,e,low,top,p,sel){
   }
 }
 function vents(b,m,skin,p){
-  if(b.level===2||skin.style===4||skin.peak-skin.wall>6.215)return
+  if(b.level===2||skin.folded||skin.style===4||skin.peak-skin.wall>6.215)return
   const {s,c,xmin,xmax,zmin,zmax}=skin.basis
   const length=xmax-xmin,depth=zmax-zmin
   if(length<13.581||depth<9.711)return

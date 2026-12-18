@@ -29,6 +29,7 @@ uniform highp sampler2DShadow districtSun;
 uniform mat4 viewToDistrict;
 uniform float history;
 uniform float sampleOffset;
+uniform bool travelFrame;
 uniform mat4 viewToSun;
 uniform vec2 pixel;
 uniform vec2 span;
@@ -55,14 +56,15 @@ float ao(vec3 p,float angle){
   if(linearOutput&&region.w<1.)radius*=min(1.,134./max(.01,radius.y/pixel.y));
   vec2 v=vec2(cos(angle),sin(angle));
   float occ=0.;
-  for(int i=0;i<SAMPLES;i++){
-    float r=(float(i)+.5)/float(SAMPLES);
+  int taps=travelFrame?max(4,SAMPLES/2):SAMPLES;
+  for(int i=0;i<taps;i++){
+    float r=(float(i)+.5)/float(taps);
     vec3 delta=positionAt(uv0+v*radius*(.075+.925*r*r))-p;
     float len=length(delta);
     occ+=max(dot(normal,delta)/(len+.0001)-.098,0.)*(1.-smoothstep(.04,1.03,len));
     v=mat2(-.73737,.67549,-.67549,-.73737)*v;
   }
-  return clamp(1.-(3.1/float(SAMPLES))*occ,.27,1.);
+  return clamp(1.-(3.1/float(taps))*occ,.27,1.);
 }
 ${filmCurve}
 ${temporalGLSL}
@@ -98,24 +100,27 @@ void main(){
   // March the finite sunlit portion of the view ray in shadow space.
   // Jitter prevents banding. Resting views integrate more samples over time.
   #if SAMPLES > 6
-    float lengthM=min(length(p),43.);
-    vec3 origin=viewToSun[3].xyz;
-    vec3 delta=mat3(viewToSun)*(ray*vec3(1.,1.,-1.))*lengthM;
-    vec3 wideOrigin=viewToDistrict[3].xyz;
-    vec3 wideDelta=mat3(viewToDistrict)*(ray*vec3(1.,1.,-1.))*lengthM;
-    float scattered=0.;
-    for(int i=0;i<12;i++){
-      float u=(float(i)+n)/12.;
-      // Stay inside the near frustum for all camera positions on the
-      // snapped grid, including just before a shadow-map refresh.
-      if(lengthM*u<24.5)scattered+=texture(canopy,origin+delta*u);
-      else scattered+=texture(districtSun,wideOrigin+wideDelta*u);
+    // The live weather sky replaces the veil outright below.
+    if(weatherMode<=.5||p.z<clip.y*.999){
+      float lengthM=min(reach,43.);
+      vec3 origin=viewToSun[3].xyz;
+      vec3 delta=mat3(viewToSun)*(ray*vec3(1.,1.,-1.))*lengthM;
+      vec3 wideOrigin=viewToDistrict[3].xyz;
+      vec3 wideDelta=mat3(viewToDistrict)*(ray*vec3(1.,1.,-1.))*lengthM;
+      float scattered=0.;
+      int steps=travelFrame?4:12;
+      for(int i=0;i<steps;i++){
+        float u=(float(i)+n)/float(steps);
+        // Stay inside the near frustum for all camera positions on the
+        // snapped grid, including just before a shadow-map refresh.
+        if(lengthM*u<24.5)scattered+=texture(canopy,origin+delta*u);
+        else scattered+=texture(districtSun,wideOrigin+wideDelta*u);
+      }
+      // Average visibility before integrating over metres. Summing the
+      // samples directly would change the veil and exposure with motion.
+      scattered*=1./float(steps);
+      veil+=vec3(1.,.91,.66)*(.000056*lengthM*scattered)*(.48+4.5*pow(sunlight,6.));
     }
-    // Average visibility before integrating over metres. Summing the
-    // samples here makes the veil twelve times too bright on clear days,
-    // and changes the exposure between the moving and resting renders.
-    scattered*=1./12.;
-    veil+=vec3(1.,.91,.66)*(.000056*lengthM*scattered)*(.48+4.5*pow(sunlight,6.));
   #endif
   // The low-frequency aerial survey already includes diffuse daylight.
   // Restore the contrast in sheltered far surfaces without clipping the
@@ -247,7 +252,7 @@ export function rendererFor(canvas,quality){
   }))
   const lens=optics(renderer,target,quality)
   const uniforms={...weather,moving:{value:false},oldClipFromView:{value:new T.Matrix4()},highlights:{value:lens.light.texture},
-    linearOutput:{value:false},extended:{value:false},previous:{value:null},history:{value:0},sampleOffset:{value:0},
+    linearOutput:{value:false},extended:{value:false},previous:{value:null},history:{value:0},sampleOffset:{value:0},travelFrame:{value:false},
     eyeToWorld:{value:camera.matrixWorld},vapour:{value:null},shadowGain:{value:0},
     districtSun:overview.worldSun,viewToDistrict:{value:new T.Matrix4()},
     viewToSun:{value:new T.Matrix4()},canopy:{value:null},frame:{value:target.texture},depth:{value:target.depthTexture},
@@ -271,15 +276,33 @@ export function rendererFor(canvas,quality){
   const info={hdr}
   const previousClip=new T.Matrix4(),previousPosition=V(),previousRotation=new T.Quaternion()
   let valid=false,current=0,phase=0
+  // Keep the canvas and HUD at display resolution. Only the expensive
+  // scene and history targets change size during sustained travel.
+  let travelTicks=0,restTicks=0,settledSamples=0
+  function workingSize(w,h){
+    if(target.width===w&&target.height===h)return
+    valid=false
+    target.setSize(w,h)
+    history.forEach(buffer=>buffer.setSize(w,h))
+    uniforms.pixel.value.set(1/w,1/h)
+  }
+  function travelSize(turn,still){
+    if(turn){
+      restTicks=0
+      travelTicks=Math.min(3,travelTicks+1)
+    }else if(still||++restTicks>=4||travelTicks<3)travelTicks=0
+    const w=canvas.width,h=canvas.height
+    const scale=travelTicks>=3?Math.min(1,Math.sqrt([.88e6,1.48e6,2.93e6][quality]/(w*h))):1
+    workingSize(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)))
+  }
   function resize(factor=1){
     const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight)
     const dpr=Math.min(window.devicePixelRatio,[1.65,1.65,2][quality],Math.sqrt([1.5e6,3.8e6,8.3e6][quality]/(w*h)))*factor
     const W=Math.max(1,Math.round(w*dpr)),H=Math.max(1,Math.round(h*dpr))
     valid=false
     renderer.setSize(W,H,false)
-    target.setSize(W,H)
-    history.forEach(buffer=>buffer.setSize(W,H))
-    uniforms.pixel.value.set(1/W,1/H)
+    travelTicks=0
+    workingSize(W,H)
     view.presentation?.resize()
     camera.aspect=W/H
     camera.updateProjectionMatrix()
@@ -352,6 +375,15 @@ export function rendererFor(canvas,quality){
     // Film tiles freeze the traffic clock and integrate all their samples.
     const traffic=!!(view.trafficActive||view.weather.weatherMode.value&&
       (view.weather.rainLevel.value>.001||view.weather.timeRate.value>1))&&!uniforms.linearOutput.value
+    // Traffic can request temporal reprojection with the camera completely still.
+    uniforms.travelFrame.value=!film&&!sample&&dt>0&&!uniforms.linearOutput.value&&
+      (p.distanceToSquared(previousPosition)>1e-8||Math.abs(previousRotation.dot(camera.quaternion))<.99999999)
+    if(!film){
+      travelSize(uniforms.travelFrame.value,sample>1||!dt)
+      // Resizing releases both history textures. The first restored
+      // frame has no preceding sample, even if the idle count is two.
+      settledSamples=valid&&sample?Math.min(sample,settledSamples+1):0
+    }
     const moving=valid&&quality>0&&(!sample||traffic)&&!uniforms.linearOutput.value&&
       p.distanceToSquared(previousPosition)<2.25&&Math.abs(previousRotation.dot(camera.quaternion))>.991
     // Store unjittered projections. Reproject the pixel centres and let the
@@ -441,7 +473,8 @@ export function rendererFor(canvas,quality){
     uniforms.span.value.set(2/camera.projectionMatrix.elements[0],2/camera.projectionMatrix.elements[5])
     uniforms.previous.value=history[current].texture
     current=1-current
-    uniforms.history.value=traffic?0:breeze?Math.exp(-Math.min(.11,dt)/.29):sample/(sample+1)
+    const count=film?sample:settledSamples
+    uniforms.history.value=traffic||!count?0:breeze?Math.exp(-Math.min(.11,dt)/.29):count/(count+1)
     uniforms.sampleOffset.value=(index*.61803399)%1
     uniforms.viewToSun.value.multiplyMatrices(sun.shadow.matrix,camera.matrixWorld)
     uniforms.viewToDistrict.value.multiplyMatrices(wide.shadow.matrix,camera.matrixWorld)
@@ -461,6 +494,31 @@ export function rendererFor(canvas,quality){
   const photo=options=>photograph({renderer,camera,target,history,draw,quality,hdr,lens,uniforms,sky:view.sky},options)
   const view={renderer,scene,camera,overview,weather,photo,draw,resize,prepareShadow,invalidate:()=>{valid=false},info,uniforms,samples,animate,meter}
   resize()
+  let warmed=false
+  function prime(){
+    if(warmed)return
+    warmed=true
+    // Submit the two kinds of street programs while the district
+    // workers are still filling the ring of lower-detail blocks.
+    const old=renderer.getRenderTarget()
+    const environment=scene.environment
+    // Match the reflection filter's cubemap layout without baking or
+    // allocating the lighting target before the scene exists.
+    const layout=new T.CubeTexture()
+    layout.isPMREMTexture=true
+    for(let w=probe.width;w>=8;w/=2)layout.mipmaps.push({width:w,height:w})
+    try{
+      renderer.setRenderTarget(target)
+      renderer.compile(scene,camera)
+      scene.environment=layout
+      renderer.compile(scene,camera)
+    }finally{
+      scene.environment=environment
+      renderer.setRenderTarget(old)
+      layout.dispose()
+    }
+  }
+  view.prime=prime
   view.startAtmosphere=opts=>{
     view.climate=new Climate(view,opts)
     view.lighting=celestialLighting(view,sun,skyLight)

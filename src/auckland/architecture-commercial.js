@@ -224,6 +224,7 @@ export function commercial(b,m,outline,lines,low,under,colour){
   const kiwi=kiwiHotel(m,lines)
   const height=kiwi?{wall:low+wall,top:low+top,style:0}:
     hallRoof(b,cutting?.m||m,outline,cutouts,lines,low+wall,low+top,cutting?.style??shape,colour,0,original)
+  if(height.nursery)return rooftop(b,m,lines,outline,cutouts,height,[],low,p,true)
   if(kiwi)kiwiHotelMesh(b,lines)
   if(officeEnvelope(b,m,lines,height.wall,low)){
     rooftop(b,m,lines,outline,cutouts,height,[],low,p,false)

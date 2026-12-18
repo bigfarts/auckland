@@ -6,7 +6,7 @@ import {signalMaterial} from './signals.js'
 import {chipseal,bridgeRoad} from './chipseal.js'
 import {airportMaterials} from './airport-materials.js'
 import {architectureMaterials} from './architecture-materials.js'
-import {forestMaterials} from './forest.js'
+import {vegetationMaterials} from './vegetation-materials.js'
 import {courtMaterial} from './streetscape-court.js'
 import {twineMaterial} from './streetscape-twine.js'
 import {palingMaterial} from './streetscape-paling.js'
@@ -31,7 +31,7 @@ export function cityMaterials(mat,quality=0,home=null){
   mat.lookoutDeck=weather(new T.MeshStandardMaterial({vertexColors:true,roughness:.86,side:T.DoubleSide}),'boards')
   mat.tihiDeck=weather(new T.MeshStandardMaterial({vertexColors:true,roughness:.81,side:T.DoubleSide}),'tonka')
   mat.tihiMesh=weather(new T.MeshStandardMaterial({vertexColors:true,roughness:.724,metalness:.193,side:T.DoubleSide}),'grating')
-  forestMaterials(mat)
+  vegetationMaterials(mat)
   mat.resin=new T.MeshStandardMaterial({map:mat.road.map,normalMap:mat.road.normalMap,normalScale:new T.Vector2(.27,.27),
     color:new T.Color(2.39,.162,.856),roughness:.777,vertexColors:true,side:T.DoubleSide})
   mat.screenGlass=new T.MeshPhongMaterial({color:0x77909a,specular:0xc0cac7,shininess:47,side:T.DoubleSide,

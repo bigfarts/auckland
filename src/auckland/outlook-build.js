@@ -7,6 +7,7 @@ import {serviceOutlook} from './architecture-service-far.js'
 import {recoverRoof} from './architecture-recovery.js'
 import {oldEnvelopes,correctedBlocks} from './architecture-recovery-far.js'
 import {obsoleteShapes,shapeHash} from './architecture-clearance.js'
+import {oldFolds} from './architecture-fold-plan.js'
 import {pakurangaRanges} from './terrain-pakuranga-survey.js'
 import {pakurangaOutlook} from './outlook-pakuranga.js'
 import {inletOutlook} from './outlook-taurarua.js'
@@ -18,6 +19,7 @@ import {retailLevels} from './architecture-hall-mass.js'
 import {oldHalls} from './architecture-hall-far.js'
 import {completedCampbell,replaceExcavation} from './architecture-campbell-mass.js'
 import {campbellOutlook} from './architecture-campbell-tower.js'
+import {skyWorld,bledisloeHouse,splitBledisloe,bledisloePlant} from './architecture-bledisloe-plan.js'
 import {hallRoof} from './architecture-podium.js'
 import {rooftop} from './architecture-rooftop.js'
 import {portStructure} from './architecture-port.js'
@@ -50,28 +52,60 @@ import {atkinCorner} from './architecture-atkin.js'
 import {fickling,oldFickling} from './architecture-link-fickling.js'
 
 const solid=18,top=19
+class Triangles{
+  constructor(n){
+    this.length=0
+    this.values=new Uint32Array(3*n)
+  }
+  push(a,b,c,d,e,f){
+    const i=this.length
+    this.length+=d===undefined?3:6
+    if(this.length>this.values.length){
+      const v=new Uint32Array(2*this.values.length)
+      v.set(this.values)
+      this.values=v
+    }
+    const p=this.values
+    p[i]=a;p[i+1]=b;p[i+2]=c
+    if(d!==undefined){p[i+3]=d;p[i+4]=e;p[i+5]=f}
+  }
+}
 class Envelope{
-  constructor(){
-    this.p=[]
-    this.cells=[]
-    this.colour=[]
-    this.uv=[]
-    this.tri=[]
+  constructor(capacity=512){
+    this.vertices=0
+    this.reserve(capacity)
+    this.tri=new Triangles(Math.ceil(capacity/2))
     this.mode=solid
     this.level=3
+  }
+  // Expose only populated positions to shared apartment wall builders.
+  get p(){return this.positions.subarray(0,this.vertices*3)}
+  reserve(n){
+    const grow=(Type,previous,width)=>{
+      const data=new Type(n*width)
+      if(previous)data.set(previous)
+      return data
+    }
+    this.positions=grow(Float32Array,this.positions,3)
+    this.cells=grow(Int16Array,this.cells,2)
+    this.colour=grow(Uint8Array,this.colour,4)
+    this.uv=grow(Int16Array,this.uv,2)
   }
   cell(x,z){
     this.i=Math.floor(x/60)
     this.j=Math.floor(z/60)
   }
   vertex(q,rgb,form,u=0,v=0){
-    this.p.push(q[0],q[1],q[2])
-    this.cells.push(this.i,this.j)
-    this.colour.push(rgb>>16,rgb>>8&255,rgb&255,form)
-    this.uv.push(Math.round(u*60),Math.round(v*60))
+    const i=this.vertices++
+    if(i*3===this.positions.length)this.reserve(i*2)
+    const {positions:p,cells:s,colour:c,uv}=this
+    p[3*i]=q[0];p[3*i+1]=q[1];p[3*i+2]=q[2]
+    s[2*i]=this.i;s[2*i+1]=this.j
+    c[4*i]=rgb>>16;c[4*i+1]=rgb>>8;c[4*i+2]=rgb;c[4*i+3]=form
+    uv[2*i]=Math.round(u*60);uv[2*i+1]=Math.round(v*60)
   }
   face(_,rgb,a,b,c,d,uv){
-    const i=this.p.length/3
+    const i=this.vertices
     if(this.mode===top&&uv?.length===2){
       // Bit 7 on a roof denotes a common survey direction. The two
       // repeated small integers compress much better than separate UVs.
@@ -112,7 +146,7 @@ class Envelope{
     }
   }
   panel(colour,form,cols,rows,a,b,c,d){
-    const i=this.p.length/3
+    const i=this.vertices
     this.vertex(a,colour,form,0,0)
     this.vertex(b,colour,form,cols,0)
     this.vertex(c,colour,form,cols,rows)
@@ -120,7 +154,7 @@ class Envelope{
     this.tri.push(i,i+1,i+2,i,i+2,i+3)
   }
   wall(e,base,start,h,p,form,rows,foot){
-    const i=this.p.length/3
+    const i=this.vertices
     const parts=separated(e,p)
     if(parts){
       for(const {edge,material} of parts)this.wall(edge,base,start,h,material,material.form,rows,foot)
@@ -143,12 +177,13 @@ class Envelope{
   }
   finish(){
     if(!this.tri.length)return null
+    const indices=this.tri.values.subarray(0,this.tri.length)
     return {
-      position:Float32Array.from(this.p),
-      owner:Int16Array.from(this.cells),
-      colour:Uint8Array.from(this.colour),
-      uv:Int16Array.from(this.uv),
-      index:this.p.length>196605?Uint32Array.from(this.tri):Uint16Array.from(this.tri)
+      position:this.positions.slice(0,3*this.vertices),
+      owner:this.cells.slice(0,2*this.vertices),
+      colour:this.colour.slice(0,4*this.vertices),
+      uv:this.uv.slice(0,2*this.vertices),
+      index:this.vertices>65535?indices.slice():new Uint16Array(indices)
     }
   }
 }
@@ -220,6 +255,7 @@ function building(b,s,r){
   const height=hallRoof(b,m,outline,voids,lines,base+wall,summit,
     museum?0:shape,museum?0x777778:tint)
   b.mode=solid
+  if(height.nursery)return rooftop(b,m,lines,outline,voids,height,[],base,p,true)
   const forms=[lines,...voids.map(q=>edges(q.reverse()))]
   for(const ring of forms)for(const e of ring){
     const eave=domestic?edgeLevel(e,height)-base:wall
@@ -237,15 +273,21 @@ function building(b,s,r){
     hallRoof(b,m,ring,[],walls,base+h,base+h,0,tint,h)
     b.mode=solid
   }
-  if(!domestic)rooftop(b,m,lines,outline,voids,height,layers,base,p)
+  // The measured tiers already include the office's rooftop plant.
+  if(!domestic)rooftop(b,m,lines,outline,voids,height,layers,base,p,id===bledisloeHouse)
+  if(id===bledisloeHouse)bledisloePlant(b)
   if(p.special)signature(b,p,base,layers)
 }
 
 export function blocks(items){
-  const b=new Envelope()
+  const b=new Envelope(items.length>1?items.reduce((n,a)=>n+512*a[2].length,512):512)
   for(const [i,j,buildings] of items){
     const s={x:i*1200,z:j*1200}
-    for(const shape of buildings)building(b,s,shape)
+    for(const shape of buildings){
+      if(shape[0]===skyWorld){
+        for(const part of splitBledisloe(shape,s.x,s.z))building(b,s,part)
+      }else building(b,s,shape)
+    }
     airportOutlook(b,i,j,buildings)
   }
   return b.finish()
@@ -292,7 +334,7 @@ function unpack(i,j,b){
   const prior=oldTerraces(i,j,p,n,len,oldEnvelopes(i,j,p,n))
   const halls=oldHalls(i,j,p,n,len,oldRoofLevels(i,j,p,n,len,prior))
   const sheds=serviceOutlook(i,j,p,n,len,oldOutbuilding(i,j,p,n,len,halls))
-  const roofs=oldFickling(i,j,p,n,len,sheds)
+  const roofs=oldFolds(i,j,p,n,len,oldFickling(i,j,p,n,len,sheds))
   const priorShapes=pakurangaRanges(i,j,p,n,len,obsoleteShapes(i,j,p,n,len,roofs),shapeHash)
   const rows=stationRanges(i,j,p,n,len,priorShapes)
   const flyover=j===5&&(i===8||i===9)

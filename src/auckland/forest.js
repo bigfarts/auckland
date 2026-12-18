@@ -21,12 +21,10 @@ import {portersBeds} from './vegetation-porters.js'
 import {stationGrasses} from './vegetation-rail.js'
 import {plantContacts} from './vegetation-contact.js'
 import {treePacket,treeForm} from './vegetation-packet.js'
-import {tallTreeHeight} from './vegetation-materials.js'
+import {tallTreeHeight} from './vegetation-habits.js'
 import {trunkSize} from './vegetation-species.js'
 import {understory,perchedAstelia} from './vegetation-understory.js'
 import {PlantingSite,resolvedTrees} from './vegetation-sites.js'
-export {treeMeshes} from './vegetation-lod.js'
-export {vegetationMaterials as forestMaterials} from './vegetation-materials.js'
 
 function highMast(b,t,y){
   const {x,z}=t,h=t.h

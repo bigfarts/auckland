@@ -3,7 +3,7 @@
 // edge lower than the dominant foliage behind it.
 import {shade} from '../mesh.js'
 import {hash,jitterSeed} from './world.js'
-import {groundHugging} from './vegetation-flora.js'
+import {groundHugging} from './vegetation-habits.js'
 import {turn} from './vegetation-turned.js'
 
 const concrete=0xb7b3a3,soil=0x403930

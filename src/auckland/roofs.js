@@ -189,6 +189,13 @@ function miter(a,b){
   const scale=1/Math.max(.56,1+a.nx*b.nx+a.nz*b.nz)
   return [(a.nx+b.nx)*scale,(a.nz+b.nz)*scale]
 }
+export function eaveCorners(lines){
+  for(let i=0;i<lines.length;i++){
+    const e=lines[i]
+    e.left=miter(lines[(i+lines.length-1)%lines.length],e)
+    e.right=miter(e,lines[(i+1)%lines.length])
+  }
+}
 const value=(f,x,z)=>f[0]*x+f[1]*z+f[2]
 function breaks(e,planes){
   const cuts=[0,1]
@@ -219,11 +226,7 @@ export function roof(b,outline,voids,lines,wall,peak,style,colour,detail,skin='r
   const scale=skin==='panTiles'?1:skin==='archDeck'?3.12:.615
   const stretch=Math.hypot(span,pitch)/span
   Object.assign(height,{basis,planes,style,colour,skin,wall,peak:wall+pitch})
-  if(b.level<3)for(let i=0;i<lines.length;i++){
-    const e=lines[i]
-    e.left=miter(lines[(i+lines.length-1)%lines.length],e)
-    e.right=miter(e,lines[(i+1)%lines.length])
-  }
+  if(b.level<3)eaveCorners(lines)
   if(style&&survey?.length>=6&&!inner.length)
     return measuredRoof(b,survey,outline,idx,wall,basis,colour,detail,skin,style,source,drop)
   const trim=style&&b.level<3?flashing(colour,skin==='panTiles',1.049):null

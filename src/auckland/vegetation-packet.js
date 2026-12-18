@@ -3,8 +3,7 @@
 // records for each LOD, without allocating a matrix or colours per plant.
 import {clamp} from './world.js'
 import {species,compactPalm} from './vegetation-species.js'
-import {gardenForms,leafyShrub,groundHugging} from './vegetation-flora.js'
-import {treeScale,bankRange,tallTreeHeight} from './vegetation-materials.js'
+import {gardenForms,leafyShrub,groundHugging,treeScale,bankRange,tallTreeHeight} from './vegetation-habits.js'
 
 export const conifers=new Set(['cedar','norfolk','norfolkTall','pine','pineGrove'])
 const canopy=new Set(['coast','rock','broad','bush','fig','kauri','podocarp','thicket'])

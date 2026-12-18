@@ -1,4 +1,5 @@
 import {defineConfig} from 'vite'
+import {devModules} from './scripts/dev-modules.mjs'
 import {createReadStream,stat} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
@@ -37,7 +38,7 @@ const regionData={
 }
 
 export default defineConfig({
-  plugins:[regionData],
+  plugins:[devModules(),regionData],
   base:'./',
   // File URLs need classic blob workers. Preserve module scoping in
   // the inline scripts too. Otherwise a block-scoped function can

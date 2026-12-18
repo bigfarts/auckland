@@ -31,6 +31,7 @@ import {addReturns} from './architecture-returns.js'
 import {activePakuranga,formerPakuranga,reevesLinks} from './terrain-pakuranga-survey.js'
 import {applyRoofLevels} from './roof-levels.js'
 import {applyOutbuilding} from './architecture-service-use.js'
+import {skyWorld,splitBledisloe} from './architecture-bledisloe-plan.js'
 import {gunzipSync} from '../../vendor/three/fflate.module.js'
 
 const openStructures=new Set(structures.shelters),removed=new Set(structures.omit)
@@ -201,6 +202,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null){
   addReturns(i,j,objects.b)
   applyRoofLevels(i,j,objects.b)
   for(const r of objects.b)applyOutbuilding(r)
+  if(i===1&&j===-1)objects.b=objects.b.flatMap(r=>r[0]===skyWorld?splitBledisloe(r):[r])
   let mesh=null
   if(gradeData?.length){
     if(gradeData instanceof Int16Array)mesh=gradeData

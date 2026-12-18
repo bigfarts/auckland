@@ -9,6 +9,7 @@ import {rainGardenEdge} from './streetscape-lanes.js'
 import {lowerRoad,wellesleyEdge} from './terrain-wellesley-cut.js'
 import {inlet,catchpits,grating} from './streetscape-drains.js'
 import {groundStep} from './streetscape-height.js'
+import {druryThroat,druryThroatCut} from './station-drury-grade.js'
 import {nearLynn,inTrench} from './streetscape-lynn.js'
 import {crossingPatch} from './streetscape-level.js'
 import {clamp,mix,noise} from './world.js'
@@ -28,8 +29,12 @@ function accesses(items,paths){
       drives.push({ax:ax+x,az:az+z,bx:bx+x,bz:bz+z,half})
     }
   }
-  for(const {k,x,z,p,w,flags,name} of items){
+  for(const {k,x,z,p,w,flags,name,id} of items){
     if(k!==21&&!(k===9&&(!name||flags&8)))continue
+    if(id===1049460306&&w<3&&druryThroat(p)){
+      drives.push(druryThroatCut())
+      continue
+    }
     for(let i=2;i<p.length;i+=2)drives.push({
       ax:x+p[i-2]*.05,az:z+p[i-1]*.05,bx:x+p[i]*.05,bz:z+p[i+1]*.05,half:w*.5
     })

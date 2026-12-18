@@ -43,7 +43,9 @@ for(const s of platforms)if(!s.enclosed&&!s.trench){
       cover(x,z,x,z,8.5)
     }
   }
-  if(s.name==='Paerata')apron(s,-74,-6,-86,19)
+  if(s.name==='Paerata'){
+    apron(s,-74,-6,-86,19)
+  }
   if(s.name==='Parnell')apron(s,-118,33,-20,32)
 }
 for(const q of connections){

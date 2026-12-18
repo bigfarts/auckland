@@ -5,7 +5,7 @@ import {campbellPoint,nearCampbell} from './architecture-campbell-plan.js'
 import {empire,plantings} from './architecture-whitaker-plan.js'
 import {officePlate} from './architecture-link-office-plan.js'
 import {ficklingPoint,ficklingAxes} from './architecture-link-fickling-plan.js'
-import {groundHugging} from './vegetation-flora.js'
+import {groundHugging} from './vegetation-habits.js'
 
 export function pot(b,[x,z],soil,form,h,r,hue,yaw,depth=r*.951){
   if(!b.covers(x,z))return

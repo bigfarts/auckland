@@ -48,8 +48,8 @@ export function guard(b,a,c,y,h,z,glass=true,escalator=0,post=true){
 function curvedSegment(b,q,l,r){
   const y=q.y+q.rise*l,h=q.y+q.rise*r
   const a=q.span*l,c=q.span*r,u=l===0?q.miter[0]:0,v=r===1?q.miter[1]:0
-  const tilt=z=>(q.crossGrade||0)*z
-  const p=(k,z,d=0)=>k?[c+v*z,h+d+tilt(z),z]:[a+u*z,y+d+tilt(z),z]
+  const tilt=(z,t=l)=>(q.crossGrade||0)*z+(q.fall?q.fall(z)*t:0)
+  const p=(k,z,d=0)=>k?[c+v*z,h+d+tilt(z,r),z]:[a+u*z,y+d+tilt(z),z]
   const edge=(z,d,t,k)=>b.face(k,0x999f9e,p(0,z,d),p(1,z,d),p(1,z,t),p(0,z,t))
   const face=(d,w,col)=>b.face('pierFace',col,p(0,-w,d),p(0,w,d),p(1,w,d),p(1,-w,d))
   const w=q.half
@@ -73,6 +73,12 @@ function curvedSegment(b,q,l,r){
       b.face('paint',0x756f68,point(k,-w,y),point(k,w,y),point(k,w,h),point(k,-w,h))
       b.line(...point(k,-w,t+.007),...point(k,w,t+.007),.015,.043,stripe)
     }
+  }else if(q.fall&&b.level<2){
+    // Split a twisting concrete return in both directions. Its walk
+    // surface is bilinear. One diagonal over the full grade change
+    // would leave a visible gap below each shoe at the centre.
+    const at=(t,z)=>[a+t*(c-a)+(u+t*(v-u))*z,y+t*(h-y)+tilt(z,l+t*(r-l)),z]
+    for(let i=0;i<6;i++)pourFloor(b,q,a+(c-a)*i/6,a+(c-a)*(i+1)/6,(k,z)=>at((i+k)/6,z))
   }else if(!q.indoor&&!q.wood&&b.level<2)pourFloor(b,q,a,c,p)
   else face(0,w,0xc5c1b7)
   face(-.276,w,0x77756e)

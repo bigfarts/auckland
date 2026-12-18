@@ -190,7 +190,7 @@ export function uprightCypress(level){
   return [[g.geometry(),'treeFlax'+level],[needles,'treeNeedles'+level]]
 }
 
-export const gardenBedding=['hydrangea','hebe','salvia','lobelia','alyssum','cypress','strelitzia','griselinia']
+export {gardenBedding} from './vegetation-habits.js'
 export function beddingPlant(g,form,level){
   if(form==='hydrangea')hydrangea(g,level)
   else if(form==='hebe')hebe(g,level)

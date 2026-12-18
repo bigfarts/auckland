@@ -2,7 +2,8 @@ import {clipped,shrub} from './vegetation-shrub.js'
 import {tussock} from './vegetation-tussock.js'
 import {agapanthus} from './vegetation-agapanthus.js'
 import {standard} from './vegetation-standards.js'
-import {gardenBedding,beddingPlant,uprightCypress} from './vegetation-bedding.js'
+import {gardenBedding} from './vegetation-habits.js'
+import {beddingPlant,uprightCypress} from './vegetation-bedding.js'
 import {pukio,raupo} from './vegetation-reeds.js'
 import * as T from '../../vendor/three/three.module.js'
 import {harakeke} from './vegetation-harakeke.js'
@@ -629,9 +630,7 @@ function dragon(g,bark,level){
   }
 }
 
-export const gardenForms=new Set([...gardenBedding,'camellia','citrus','dragon','fescue','raupo','pukio','karamu','horoeka','astelia','nest','creeper','basalt','stone','kiokio','kawakawa','fern','mamaku','nikau','nikauYoung','palm','plume','fan','fanTall','fanCompact','ti','tiRosette','tiYoung','tiTall','lily','iris','flax','korari','toetoe','sedge','hedge','flowers','scrub','shrub','sideShrub','topiary','manawa','manawaTree'])
-export const groundHugging=new Set([...gardenBedding,'fescue','raupo','pukio','kiokio','sedge','astelia','flax','korari','iris','lily','toetoe'])
-export const leafyShrub=new Set(['creeper','shrub','sideShrub','hedge','flowers','scrub','topiary','manawa','manawaTree'])
+export {gardenForms,groundHugging,leafyShrub} from './vegetation-habits.js'
 export function plant(form,level,cache){
   if(form==='cypress')return uprightCypress(level)
   if(form==='manawa'||form==='manawaTree')return manawa(form,level,cache)

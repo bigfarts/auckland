@@ -64,6 +64,10 @@ vec3 accumulate(vec3 p,vec3 color,vec3 gain,vec3 veil){
   // almost entirely the current data.
   float amount=mix(.793,.19,smoothstep(.0027,.012,depthError));
   amount*=1.-smoothstep(36.,156.,speed);
+  if(amount<=0.)return color;
+  // Including the centre pixel in lo and hi leaves a margin of at least
+  // .016 around it on all three axes, even before we inspect its neighbours.
+  if(all(lessThanEqual(abs(old.rgb-color),vec3(.0159))))return mix(color,old.rgb,amount);
   vec3 lo=color,hi=color;
   for(int i=0;i<4;i++){
     vec2 d=i<2?vec2(i==0?1.:-1.,0.):vec2(0.,i==2?1.:-1.);

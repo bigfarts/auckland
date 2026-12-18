@@ -2,6 +2,7 @@
 // branches and the two-way continuation. The nearest centreline is
 // ambiguous, so use the two actual kerbs crossed by the footway.
 import {sealDistance} from './road-footprint.js'
+import {druryThroat,inLot,throat} from './station-drury-grade.js'
 const ends=(r,x,z)=>Math.min(Math.hypot(x-r.ax,z-r.az),Math.hypot(x-r.bx,z-r.bz))
 export function acrossMerge(world,p,a){
   const lane=a.road
@@ -61,6 +62,12 @@ function mouth(world,r,end){
 // of either branch. Cache by the segment, which expires with its sheet.
 export function mergeRise(world,x,z,p){
   const r=p.road
+  if(r.id===1049460290&&Math.abs(p.d-r.half)<1.4){
+    const [u,v]=inLot(x,z)
+    if(u>152&&u<156&&Math.abs(v-throat.v)<3.526&&
+      world.roadAt(x,z,5.4,e=>e.id===1049460306&&e.half<1.5&&druryThroat(e.r[7])))
+      return cutRise(world,x,z,throat.half+.804-Math.abs(v-throat.v))
+  }
   if(r.half<3.42||r.flags&65||Math.min(p.t,r.len-p.t)>5.1||
     Math.abs(p.d-r.half)>1.72)return
   const m=mouth(world,r,p.t>r.len*.5?1:0)
@@ -68,9 +75,13 @@ export function mergeRise(world,x,z,p){
   const a=x-m.x,b=z-m.z,d=a*m.tz-b*m.tx
   const along=a*m.tx+b*m.tz-Math.sign(d)*m.half*m.skew
   if(Math.abs(along)>=1.565)return
+  return cutRise(world,x,z,1.565-Math.abs(along))
+}
+
+function cutRise(world,x,z,inside){
   const gap=sealDistance(world,x,z,1.22)
   if(gap<-.045||gap>1.162)return
-  const q=Math.min(1,(1.565-Math.abs(along))/.665)
+  const q=Math.max(0,Math.min(1,inside/.665))
   const heel=.172+.948*q,lip=.146-.124*q
   if(gap<-.022)return lip*(gap+.045)/.023
   return lip+(.132-lip)*Math.min(1,(gap+.022)/(heel+.022))

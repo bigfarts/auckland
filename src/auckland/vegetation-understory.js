@@ -5,7 +5,7 @@ import {clamp,hash,jitterSeed,noise} from './world.js'
 import {wetlandAt,MANGROVE,FLAT} from './vegetation-wetlands.js'
 import {occupiesRail} from './vegetation-rail.js'
 import {clearBridgeCrown} from './vegetation-harbour.js'
-import {perch} from './vegetation-growth.js'
+import {stemRest} from './vegetation-ramification.js'
 import {fitCrown} from './vegetation-clearance.js'
 import {maintainedVerge,streetLawn} from './vegetation-verge.js'
 import {residentialSlopes} from './vegetation-slopes.js'
@@ -277,7 +277,7 @@ export function perchedAstelia(site,t){
   if(b.level>=2||!t.grove||t.wet||t.raised||t.reference||t.beside||t.yaw!==undefined||t.h<9.31)return
   const id=hash(t.x+b.ox,t.z+b.oz,18631)
   if(id%6)return
-  const ring=perch(species(t),id>>>3)
+  const ring=stemRest(species(t),id>>>3)
   if(!ring)return
   const {p,r}=ring,rnd=jitterSeed(id),side=rnd(0,6.283)
   const a=t.key*.00421,c=Math.cos(a),s=Math.sin(a)

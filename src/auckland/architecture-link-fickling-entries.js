@@ -21,19 +21,25 @@ function lamp(b,x,y,z,floor,yaw,power){
   porticoLight(b,lens.x,lens.y,lens.z,floor,yaw+Math.PI/2,power)
 }
 
+function warmRoom(b,l,r,floor,top,depth,key,books,yaw,power){
+  room(b,l,r,floor,top,depth,key,books)
+  // room() centres its fixtures at 63% of the interior depth.
+  // A second fixture in the meeting room lights the reading table.
+  if(b.level>1||b.level===1&&!books)return
+  const n=Math.max(1,Math.round((r-l)/2.311))
+  for(let i=0;i<n;i++){
+    const c=b.worldPoint(l+(r-l)*(i+.5)/n,top-.054,-.63*depth)
+    porticoLight(b,c.x,c.y,c.z,floor,yaw,power)
+  }
+}
+
 // Two layers of glazing and a real room at the end of each approach.
 // Display furniture also gives light through the glass after dusk.
 function desk(b,w,y,h,library){
   const accent=library?green:cedar
   const key={use:library?'library':'hall',material:'batten',seed:4021634,accent}
   const d=3.015
-  room(b,-w,w,y,h,d,key,library)
-  // The existing foyer and library fittings sit just inside
-  // the glass. Their reflected light reaches the desk and vestibule.
-  if(!b.level||b.level===1&&library){
-    const c=b.worldPoint(0,h-.054,-.63*d)
-    porticoLight(b,c.x,c.y,c.z,y,library?-theta:-Math.PI/2-theta,1.082)
-  }
+  warmRoom(b,-w,w,y,h,d,key,library,library?-theta:-Math.PI/2-theta,1.082)
   if(!b.level){
     if(library)shelves(b,-w+.088,.284,y,h,d,key)
     for(let i=0;i<3;i++){
@@ -190,7 +196,7 @@ export function courtRoom(b){
   place(b,0,-38.318,Math.PI,()=>{
     const l=6.174,r=11.192,y=75.829,h=78.523,d=3.132
     const key={use:'library',material:'batten',seed:4021634}
-    room(b,l,r,y,h,d,key,true)
+    warmRoom(b,l,r,y,h,d,key,true,Math.PI-theta,.911)
     plate(b,l,r,y,h,.008,0x708088)
     for(let i=0;i<5;i++)sill(b,l+(r-l)*i/4,.5*(y+h),.063,h-y,.12,lead,.049)
     sill(b,(l+r)/2,y+.05,r-l,.103,.141,lead)

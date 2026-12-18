@@ -27,7 +27,10 @@ export class Outlook{
     this.quality=quality
     this.n=quality?3:2
     this.vectorSize=opts.get('roadPages')==='0'?0:[948,1504,2200][quality]
-    this.sight=[1330,2260,3010][quality]
+    // The seasonal stand geometry and canopy terrain share this cutoff.
+    // Loading another ring of AKV2 sheets for individual crowns also
+    // unpacked several million hidden building vertices at high detail.
+    this.sight=[974,1460,1940][quality]
     this.solid=[897,1376,1796][quality]
     this.trees=opts.get('groves')!=='0'
     this.x=Infinity;this.z=Infinity
@@ -67,17 +70,34 @@ export class Outlook{
     }
     this.begin('skyline')
   }
+  maskSize(distance){
+    return this.quality&&distance>760?910:this.vectorSize
+  }
   begin(id){
     this.pending.add(id)
     const route=id.startsWith('sheets/')
     const key=route?id.slice(7):id
-    const loaded=route&&this.horizon.ortho.archive.tiles.get(key)
-    const request=loaded?Promise.resolve(new Uint8Array(loaded.heights.buffer).slice()):
+    const archive=this.horizon.ortho.archive
+    // The near survey may be in flight already. Its elevation deltas
+    // have been integrated in place before this private copy is made.
+    const loaded=route&&(archive.tiles.get(key)||archive.loads.get(key))
+    const request=loaded?Promise.resolve(loaded).then(sheet=>new Uint8Array(sheet.heights.buffer).slice()):
       payload(id==='skyline'||route?id:'outlook/'+id)
     request.then(async raw=>{
       if(id!=='skyline'&&!route&&this.canopyUpdates)await this.canopyUpdates
-      const roofs=!route&&id!=='skyline'?measuredRoofs(this.horizon.ortho.archive.tiles.get(key)):null
-      this.worker.postMessage({id,raw,roofs,size:route?this.vectorSize:0},[raw.buffer])
+      const roofs=!route&&id!=='skyline'?measuredRoofs(archive.tiles.get(key)):null
+      let size=0
+      if(route){
+        const tile=this.tiles.get(key)
+        const d=tile?gap(this.x,this.z,tile.i,tile.j):Infinity
+        size=this.maskSize(d)
+        if(!tile?.active||d>this.solid+160||tile.drawn>=size){
+          this.pending.delete(id)
+          this.run()
+          return
+        }
+      }
+      this.worker.postMessage({id,raw,roofs,size,integrated:!!loaded},[raw.buffer])
     }).catch(e=>{this.fail(id,e);this.pending.delete(id);this.run()})
   }
   fail(id,error){
@@ -129,7 +149,8 @@ export class Outlook{
   markings({id,lines,size}){
     const tile=this.tiles.get(id.slice(7))
     if(!tile||!tile.active)return
-    tile.drawn=true
+    if(tile.drawn>=size)return
+    tile.drawn=lines?size:this.vectorSize
     if(!lines)return
     const {streetImage,streetRadius}=this.horizon.ortho.page(tile.i,tile.j).uniforms
     const texture=new T.DataTexture(lines,size,size,T.RGBAFormat,T.UnsignedShort4444Type)
@@ -138,8 +159,14 @@ export class Outlook{
     texture.magFilter=T.LinearFilter
     texture.anisotropy=this.quality?8:4
     texture.needsUpdate=true
+    streetImage.value?.dispose()
     streetImage.value=texture
     streetRadius.value=this.solid
+    // A fast approach can outrun a queued coarse raster. Keep that
+    // layer visible until its replacement arrives, with no downgrade
+    // while the sheet remains resident.
+    if(size<this.maskSize(gap(this.x,this.z,tile.i,tile.j)))
+      this.queue.unshift({id,rank:0})
     this.horizon.change=true
   }
   clearPaint(tile){
@@ -221,7 +248,8 @@ export class Outlook{
       const dx=(i+.5)*1200-x,dz=(j+.5)*1200-z
       const rank=dx*dx+dz*dz
       if(!this.tiles.has(id)&&!this.pending.has(id))queue.push({id,rank})
-      if(this.vectorSize&&!this.tiles.get(id)?.drawn&&gap(x,z,i,j)<this.solid)
+      const d=gap(x,z,i,j)
+      if(this.vectorSize&&d<this.solid&&(this.tiles.get(id)?.drawn||0)<this.maskSize(d))
         queue.push({id:'sheets/'+id,rank:rank+1170*1170})
     }
     this.queue=queue.sort((a,b)=>a.rank-b.rank)

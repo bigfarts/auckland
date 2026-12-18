@@ -41,7 +41,7 @@ self.onmessage=({data})=>{
     const t=performance.now()
     const b=new District(region,x,z,size,level,quality)
     if(task==='detail'){
-      const res=[1536,2496,3328][quality]
+      const res=data.rapid?[832,1040,1560][quality]:[1536,2496,3328][quality]
       const {mask,width,pad}=raster(b,res,false)
       rootContact(b,mask,width,pad)
       const obj={mask,width,pad,x,z,size,ms:performance.now()-t}

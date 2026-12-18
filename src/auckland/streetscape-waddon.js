@@ -85,7 +85,10 @@ for(const row of [northWalk,southWalk])for(const [l,r] of row){
 }
 // Interrupted strips of planting at the back of each southern row.
 bed(-154.511,-146.606,19.98,1.207,false,.4586)
-for(const u of [-134.041,-116.95,-100.53,-83.94])bed(u-4.093,u+4.093,u< -90?23.136:23.396,1.208)
+// The narrow western strips follow the measured pairs of stems. Shift
+// the second double planting by 5 cm to clear the larger trunk flare.
+for(const [u,v] of [[-134.041,23.136],[-116.95,23.136],[-100.53,23.086],[-83.94,23.396]])
+  bed(u-4.093,u+4.093,v,1.208)
 bed(-69.94,-63.53,29.39,1.177)
 bed(35.061,36.296,30.917,1.16)
 for(const u of [-50.43,-33.62,-16.87,-.15,16.64,76.66,93.4,110.29,126.87])

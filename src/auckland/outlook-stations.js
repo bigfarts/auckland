@@ -10,7 +10,7 @@ import {heritageHouses} from './station-houses.js'
 import {connections} from './station-routes.js'
 import {railPiers} from './outlook-rail-piers.js'
 import {tracks as alignments} from './streetscape-tracks-data.js'
-import {trackIndex,trackPoint,TRAM,SERVICE,COVER,TUNNEL,BRIDGE} from './streetscape-track-grade.js'
+import {trackSections,trackPoint,TRAM,SERVICE,COVER,TUNNEL,BRIDGE} from './streetscape-track-grade.js'
 import {stationTransfers} from './outlook-station-transfers.js'
 import {stationHall} from './outlook-station-halls.js'
 import {southernOutlook} from './outlook-station-links.js'
@@ -38,10 +38,10 @@ function scan(i,j){
   const id=i*65536+j
   if(surveyed.has(id))return
   surveyed.add(id)
-  const site=trackIndex({i,j,x:i*1200,z:j*1200})
-  if(!site)return
-  for(const e of site.sections){
-    if(!(e.mask&BRIDGE)||e.mask&(TRAM|SERVICE|COVER|TUNNEL)||stationTrack(e))continue
+  const spans=trackSections({i,j,x:i*1200,z:j*1200},BRIDGE)
+  if(!spans)return
+  for(const e of spans){
+    if(e.mask&(TRAM|SERVICE|COVER|TUNNEL)||stationTrack(e))continue
     const {a,b}=e
     if(Math.floor((a.x+b.x)/2400)!==i||Math.floor((a.z+b.z)/2400)!==j)continue
     const l=Math.min(a.x,b.x),r=Math.max(a.x,b.x),t=Math.min(a.z,b.z),d=Math.max(a.z,b.z)
@@ -213,7 +213,7 @@ function railSupport(b,a,c,x,z){
 // the far ends back into the survey texture over the last 40 metres
 // rather than carrying every switch and sleeper on distant pages.
 function formation(b,i,j,sites,owner){
-  const tracks=trackIndex({i,j,x:i*1200,z:j*1200})
+  const tracks=trackSections({i,j,x:i*1200,z:j*1200})
   if(!tracks)return
   const spans=crossings.get(i*65536+j)
   function distance(x,z){
@@ -223,7 +223,7 @@ function formation(b,i,j,sites,owner){
       d=Math.min(d,reach-approach+Math.max(l-x,x-r,t-z,z-b))
     return d
   }
-  for(const e of tracks.sections){
+  for(const e of tracks){
     if(e.mask&(TRAM|SERVICE|COVER|TUNNEL)||stationTrack(e))continue
     const n=Math.ceil(e.len/9.584)
     for(let k=0;k<n;k++){

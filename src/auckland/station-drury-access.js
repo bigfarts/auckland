@@ -1,4 +1,4 @@
-import {interchange,curvedRamp} from './station-transfer.js'
+import {interchange} from './station-transfer.js'
 import {flights} from './station-crossings.js'
 import {druryGreat,druryPark} from './station-drury-plan.js'
 import {paerataGate,paerataMain} from './station-paerata-plan.js'
@@ -97,9 +97,13 @@ function drury({walk,steps,floor,end}){
   walk([-43.148,-24.812,10.872],[-43.60746,-36.75398,10.872],12.012,onGrade)
   walk([-43.737,-36.749,10.872],[-43.88,-40.733,10.715],25.728,
     {...onGrade,paved:true,inlay:[.234,3.238,4.58,.3],miter:[.0025771,0]})
-  walk([-55.687,-38.667,10.799],[-57.569,-36.048,10.79],3.276,onGrade)
-  curvedRamp(walk,[[-57.523,-36.04,10.79],[-59.051,-35.467],[-95.14,-21.878,10.923]],
-    2.582,i=>i?outside:onGrade)
+  // Place the skew joint on the end face of the brick apron, then
+  // unwind its 157 mm crossfall into the cycle path. The next joint
+  // bisects the turn onto the measured eastern path, OSM 1546506154.
+  const twist=.157/2.582,corner=[-58.7539626,-35.5788469,10.795]
+  walk([-56.6636268,-38.262997,10.7935],corner,2.582,
+    {...onGrade,miter:[-1.1931883,-.2816164],crossGrade:-twist,fall:v=>twist*v})
+  walk(corner,[-95.14,-21.878,10.923],2.582,{...outside,miter:[.2816164,0]})
 }
 
 function paerata({walk,end}){

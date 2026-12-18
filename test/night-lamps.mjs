@@ -882,6 +882,47 @@ function checkRooms(){
 }
 checkRooms()
 
+// A low entry has one short aperture per pane. Untagged triangles,
+// multi-storey walls, shop bays and negative UV salts must not produce
+// ghost openings or cross over into the positive house identifiers.
+function checkEntranceGlazing(){
+  const b=new District(world,0,0,60,0,1)
+  const angle=.379
+  b.at(7,3,9,angle,()=>{
+    const panel=(x,cols,rows,base,key)=>{
+      const left=512*base,low=128*key,high=low+rows
+      const right=left+cols
+      b.face('urbanGlass',0xffffff,[x,0,0],[x+3,0,0],[x+3,3,0],[x,3,0],
+        [left,low,right,low,right,high,left,high])
+    }
+    b.face('urbanGlass',0xffffff,[0,1,0],[1,1,0],[1,2,0],null,[0,0,1,0,1,1])
+    panel(2,3,1,0,127)
+    panel(7,2,2,0,9)
+    panel(11,3,1,1,9)
+    panel(15,3,1,16,9)
+    panel(20,1,1,0,-4)
+  })
+  const {u,p}=b.finish().parts[0]
+  const g=new T.BufferGeometry(),group=new T.Group()
+  g.setAttribute('position',new T.BufferAttribute(p,3))
+  g.setAttribute('uv',new T.BufferAttribute(u,2))
+  const mesh=new T.Mesh(g)
+  mesh.name='Auckland urbanGlass'
+  group.add(mesh)
+  group.position.set(-12,41,-26)
+  group.updateMatrixWorld()
+  const lights=roomApertures(group)
+  assert.equal(lights.length,4*8)
+  const c=Math.cos(angle),s=Math.sin(angle)
+  for(let i=0;i<4;i++){
+    const u=i===3?21.5:2.5+i
+    const part=i===3?55:9+64*(i+8)
+    const want=[-5+u*c,44+3*.578,-17-u*s,-1-part,s,c,(i===3?3:1)*.487,3*.367]
+    assert.ok(want.every((a,k)=>Math.abs(lights[i*8+k]-a)<.00001))
+  }
+}
+checkEntranceGlazing()
+
 // Render the two bores with the same segment ownership and every
 // level of detail. Check hardware counts and clearance above the seal.
 function checkWaterview(){

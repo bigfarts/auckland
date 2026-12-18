@@ -107,8 +107,10 @@ On a secure static site, `source-worker.js` limits concurrent requests for the v
 
 ## Optional tools
 
-For the bundled desktop version and tests, run `npm ci` with a Node.js version supported by Vite 8. Run `npm run dev` and open [the local viewer](http://127.0.0.1:5196/). Refresh after edits.
+For the bundled desktop version and tests, run `npm ci` with a Node.js version supported by Vite 8. Run `npm run dev` and open [the local viewer](http://127.0.0.1:5196/). Refresh after edits. The dev server groups the viewer and worker imports in memory so a reload avoids thousands of requests. Append `?source` to inspect individual modules.
 
+- `node test/performance.mjs` measures a cold local start, turning, walking and sprinting on Dominion Road at high pixel density. It checks that the renderer returns to full resolution when you stop. Run this with the dev server open. Set `URL` to compare another viewer.
+- `node test/dev-modules.mjs` checks that worker imports and browser caches update after a source edit.
 - `npm run build` creates the static site in `dist/` and copies the survey into it.
 - `npm run offline` also rebuilds `Auckland.html`. The neighbouring `Auckland-data/` directory is required. `Freemans Bay.html` redirects older bookmarks.
 - `node test/transit-map.mjs` checks station markers, route colours, the layer switch and platform arrivals. Add `--touch` for phone controls.

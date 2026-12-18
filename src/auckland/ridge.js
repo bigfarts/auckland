@@ -76,7 +76,7 @@ export function triangulate(h,step,join,tolerance){
   return {posts:vertices.subarray(0,size),index:indices.slice(0,length)}
 }
 
-export function reliefGrid(b,tile,shore){
+export function reliefGrid(b,tile,shore,coarse){
   const {ox,oz,cx,cz,region}=b
   const native=nativeGrid(tile.mesh),join=native?2:4
   const precision=native&&b.quality>0
@@ -86,11 +86,18 @@ export function reliefGrid(b,tile,shore){
   const port=atPort(cx,cz,120)
   const local=Math.abs(cx+168)<627&&Math.abs(cz)<608||
     Math.abs(cx+115)<191&&Math.abs(cz+3285)<196
-  const road=region.motorways
+  // A 240 m ridge lies inside one 240 m motorway sector. The
+  // outlying boundary posts are always graded via b.ground().
+  const m=region.motorways
+  const road=m&&m.page?.(cx,cz)!==null?m:null
   const flyover=region.bridges?.pakuranga?.size&&ox<10985&&ox+240>10325&&oz<6780&&oz+240>6240
   const station=stationRelief(ox,oz)
-  let min=Infinity,max=-Infinity,steep=false
+  let min=coarse?.min??Infinity,max=coarse?.max??-Infinity,steep=false
   for(let j=0,k=0;j<n;j++)for(let i=0;i<n;i++,k++){
+    if(coarse&&!((i|j)&1)){
+      h[k]=coarse.h[(i>>1)+(j>>1)*121]
+      continue
+    }
     const x=ox+i*step,z=oz+j*step
     let y
     if(port||local||!(i%span)||!(j%span)||station&&station[Math.floor(i*step/12)+20*Math.floor(j*step/12)]){
@@ -103,9 +110,9 @@ export function reliefGrid(b,tile,shore){
     h[k]=y
     if(y>max)max=y
     if(y<min)min=y
-    if(i&&Math.abs(y-h[k-1])>2.57||j&&Math.abs(y-h[k-n])>2.57)steep=true
+    if(!shore&&!steep&&(i&&Math.abs(y-h[k-1])>2.57||j&&Math.abs(y-h[k-n])>2.57))steep=true
   }
-  if(precision&&!shore&&steep&&max-min>17)return reliefGrid(b,tile,true)
+  if(precision&&!shore&&steep&&max-min>17)return reliefGrid(b,tile,true,{h,min,max})
   return {h,step,n,join,min,max}
 }
 

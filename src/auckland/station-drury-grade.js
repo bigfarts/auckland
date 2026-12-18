@@ -9,6 +9,18 @@ export function inLot(x,z){
 export function lotPoint(u,v){
   return [X+c*u+s*v,Z+s*u-c*v]
 }
+// This is the only vehicle link to all 350 bays. OSM records two
+// lanes but the local archive gave it the 2.87 m service-lane default.
+// Allow two cars past one another at the aperture on Te Maketuu Road.
+// Widen on the southern shoulder, leaving the two north trees intact.
+export const throat={v:48.64,half:2.71}
+export function druryThroat(p){
+  return p.length===4&&p[0]===17419&&p[1]===5549&&p[2]===17041&&p[3]===5439
+}
+export function druryThroatCut(){
+  const [ax,az]=lotPoint(159.4,throat.v),[bx,bz]=lotPoint(139.72,throat.v)
+  return {ax,az,bx,bz,half:throat.half}
+}
 const blend=t=>t<=0?0:t>=1?1:t*t*(3-2*t)
 
 // The bus turnaround and car park were laid out across a paddock and

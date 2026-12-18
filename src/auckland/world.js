@@ -115,6 +115,46 @@ function plants(s){
   }
   return list
 }
+// A sheet's lists are in survey order. Each column and row stores a
+// cumulative bit mask of the records starting or ending before that
+// boundary. Intersecting four masks gives candidates in the same order,
+// including a building spanning several bins. Exact tests below retain
+// the original half-open centre or closed overlap boundary.
+const bands=32
+const band=x=>Math.max(0,Math.min(bands-1,Math.floor(x/(SPAN/bands))))
+function bandMasks(s,items,bounds){
+  const words=(items.length+31)>>>5,stride=words*bands
+  const bits=new Uint32Array(stride*4)
+  for(let i=0;i<items.length;i++){
+    const p=items[i],word=i>>>5,bit=1<<(i&31)
+    const x0=band((bounds?p.a:p.x)-s.x),z0=band((bounds?p.b:p.z)-s.z)
+    const x1=bounds?band(p.c-s.x):x0,z1=bounds?band(p.d-s.z):z0
+    bits[x0*words+word]|=bit
+    bits[(2*bands-1-x1)*words+word]|=bit
+    bits[(2*bands+z0)*words+word]|=bit
+    bits[(4*bands-1-z1)*words+word]|=bit
+  }
+  // The upper-bound masks are laid out in reverse, so all four use
+  // the same forward scan. A query needs only four words per 32 items.
+  for(let row=0;row<4;row++){
+    const next=(row+1)*stride
+    for(let i=next-stride+words;i<next;i++)bits[i]|=bits[i-words]
+  }
+  return bits
+}
+function *windowItems(s,items,bits,x,z,r){
+  const words=(items.length+31)>>>5
+  const a=band(x+r-s.x)*words,b=(2*bands-1-band(x-r-s.x))*words
+  const c=(2*bands+band(z+r-s.z))*words,d=(4*bands-1-band(z-r-s.z))*words
+  for(let k=0;k<words;k++){
+    let mask=bits[a+k]&bits[b+k]&bits[c+k]&bits[d+k]
+    while(mask){
+      const i=31-Math.clz32(mask&-mask)
+      yield items[(k<<5)+i]
+      mask&=mask-1
+    }
+  }
+}
 export class Region{
   constructor(tiles=new Map()){
     this.tiles=tiles
@@ -172,9 +212,11 @@ export class Region{
   *houses(x,z,radius,overlap=false){
     const range=radius+(overlap?156:0)
     for(const s of this.near(x,z,range)){
+      const list=s.houses??=buildings(s)
       const items=overlap&&radius<=1
         ?(s.lots??=lots(s)).get(Math.floor(x/32)*32768+Math.floor(z/32))||[]
-        :(s.houses??=buildings(s))
+        :list.length>=96&&radius<280
+          ?windowItems(s,list,s.houseMasks??=bandMasks(s,list,true),x,z,radius):list
       for(const m of items){
         if(overlap?m.a>x+radius||m.b>z+radius||m.c<x-radius||m.d<z-radius:
           m.x<x-radius||m.z<z-radius||m.x>=x+radius||m.z>=z+radius)continue
@@ -183,9 +225,14 @@ export class Region{
     }
   }
   *trees(x,z,radius){
-    for(const s of this.near(x,z,radius))for(const t of s.trees??=plants(s)){
-      if(t.x<x-radius||t.z<z-radius||t.x>=x+radius||t.z>=z+radius)continue
-      yield t
+    for(const s of this.near(x,z,radius)){
+      const list=s.trees??=plants(s)
+      const items=list.length>=96&&radius<280
+        ?windowItems(s,list,s.treeMasks??=bandMasks(s,list,false),x,z,radius):list
+      for(const t of items){
+        if(t.x<x-radius||t.z<z-radius||t.x>=x+radius||t.z>=z+radius)continue
+        yield t
+      }
     }
   }
   *segments(x,z,radius=14){

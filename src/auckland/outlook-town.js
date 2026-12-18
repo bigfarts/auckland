@@ -473,7 +473,10 @@ export function envelopeMesh(section,material){
   g.setAttribute('owner',new T.BufferAttribute(city.owner,2))
   g.setAttribute('coating',new T.BufferAttribute(city.colour,4))
   g.setAttribute('uv',new T.BufferAttribute(city.uv,2))
-  g.computeBoundingSphere()
+  if(city.bounds){
+    const [x,y,z,r]=city.bounds
+    g.boundingSphere=new T.Sphere(new T.Vector3(x,y,z),r)
+  }else g.computeBoundingSphere()
   const mesh=new T.Mesh(g,material)
   if(city.position instanceof Int16Array){
     mesh.position.set(i*1200+600,0,j*1200+600)

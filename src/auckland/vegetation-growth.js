@@ -45,8 +45,6 @@ function skyAccess(shoots){
   }
 }
 
-export {stemRest as perch} from './vegetation-ramification.js'
-
 function tree(name){
   const raised=name.startsWith('road-')
   const form=raised?name.slice(5):name

@@ -254,6 +254,9 @@ function lowerPiers(b,p){
 function access(b,p){
   const w=p.half,r=p.slot?-.393:w
   const depth=p.wing?.155:p.kind==='board'?.211:.252
+  // Close the two final bays at the bank. The surveyed lower path
+  // continues at grade, while the coarse field cuts below this ramp.
+  const skirt=p.kind==='ramp'&&p.i>=20?.816:depth
   const cap=p.kind==='red'?0xb05241:p.kind==='board'?silver:white
   if(p.count&&b.level<2)treads(b,p,-w,p.kind==='red'?r:r-.192)
   else {
@@ -264,8 +267,10 @@ function access(b,p){
     for(let i=0;i<n;i++)strip(b,p,-w,0,r,0,p.kind==='board'?0xb0a895:concrete,'path',i/n,(i+1)/n)
   }
   strip(b,p,r,-depth,-w,-depth,0xa2a4a0)
-  strip(b,p,-w,-depth,-w,.014,cap)
-  strip(b,p,r,.014,r,-depth,cap)
+  strip(b,p,-w,-skirt,-w,.014,cap)
+  strip(b,p,r,.014,r,-skirt,cap)
+  if(skirt>depth&&p.end)b.face('pierFace',cap,point(p,1,-w),point(p,1,w),
+    point(p,1,w,-skirt),point(p,1,-w,-skirt))
   if(p.count&&b.level<2){
     for(const s of [-1,1]){
       rail(b,p,s*(w-.014),-.022,.422,.059,cap,'pierFace')

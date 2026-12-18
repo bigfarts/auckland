@@ -56,7 +56,7 @@ function landscape(segments,wide){
   for(const {i,j,ground,cover,pixels} of segments){
     const elev=ground
     const flyover=!wide&&j===5&&(i===8||i===9)
-    const southern=!wide&&(i===14&&j===23||i===10&&j===27)
+    const southern=!wide&&(i===14&&j===23||i===10&&(j===27||j===28))
     for(let z=0;z<=resolution;z++)for(let x=0;x<=resolution;x++){
       const k=x+z*n,px=Math.min(x,resolution-1)+Math.min(z,resolution-1)*resolution
       const col=pixels[px]

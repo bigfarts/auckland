@@ -222,7 +222,11 @@ function perimeter(b,q,e,low,gate){
 
 export function greenhouse(b,m,outline,lines,low){
   if(serviceRole(m.id)!=='greenhouse')return false
-  const q=profile(m,outline,lines,b.level),[x,z]=q.origin
+  return fittedGreenhouse(b,m,outline,lines,low,profile(m,outline,lines,b.level))
+}
+
+export function fittedGreenhouse(b,m,outline,lines,low,q){
+  const [x,z]=q.origin
   b.at(x,0,z,Math.atan2(-q.s,q.c),()=>slopes(b,q,outline))
   const f=frontage(b,m,lines)
   for(const e of lines)perimeter(b,q,e,low,e===f.front?f.garage||f.service:null)

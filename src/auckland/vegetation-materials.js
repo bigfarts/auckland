@@ -14,7 +14,9 @@ import {treeWind} from './vegetation-wind.js'
 import {winterGlass} from './vegetation-glasshouse-light.js'
 import {lawnMaterial} from './vegetation-lawn.js'
 import {windTime,pattern} from '../materials.js'
-import {clamp,jitterSeed} from './world.js'
+import {jitterSeed} from './world.js'
+import {treeScale,bankRange,tallTreeHeight} from './vegetation-habits.js'
+export {treeScale,bankRange,tallTreeHeight}
 
 // The same thresholds are used by the CPU to maintain instance lists and
 // by the vertex shader to overlap levels. Distances refer to a 10 m tree.
@@ -41,10 +43,6 @@ export function plantBands(mat){
   return bands
 }
 
-// Resolve the many folds of small herbs closer to the camera than
-// high branches. The two profiles meet at a plant height of about 4.6 m.
-export const treeScale=(height,quality)=>
-  clamp(Math.min(.289+.097*height,.51+.049*height),.31,1.48)*[.57,1,1.24][quality]
 // Mobile uses the folded tips in the evergreen and shrub models,
 // confined to a reach of about two metres.
 export function leafRange(quality,shrub=false){
@@ -56,12 +54,6 @@ export function leafRange(quality,shrub=false){
 // separate at arm's length. Beyond that, keep their folded outline.
 export const innerFraction=.298
 export const needleRange=1.253
-// Connected swathes read as one silhouette well beyond the distance
-// at which a single shrub or clump can be resolved.
-export const bankRange=219
-// AKV2 stores the height in quarter metres. A 4.875 m tree rounds up
-// to 5 m and joins the long-range crowns, first visible at 273 m.
-export const tallTreeHeight=5-.25/2
 const levels=`
 uniform vec3 plantEye;
 uniform vec4 foliageRange;

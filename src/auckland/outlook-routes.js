@@ -13,8 +13,8 @@ import {druryMarkings} from './station-drury-markings.js'
 // magnified. Two channels store asphalt coverage and lighter concrete or
 // road paint respectively. Use the complete surveyed kerb polygons
 // including holes, shared roads, paths and cycleways on a metric apron.
-export function roadPage(raw,n){
-  const s=unpackSheet(raw)
+export function roadPage(raw,n,integrated=false){
+  const s=unpackSheet(raw,integrated)
   const {areas,aisles,sites}=parkingSurface(s)
   if(!s.r.length&&!s.c.length&&!s.b.length&&!areas.length&&!sites.length)return null
   const canvas=new OffscreenCanvas(n,n)
@@ -172,11 +172,16 @@ export function roadPage(raw,n){
   }
   const cell=new Uint16Array(n)
   for(let k=0;k<n;k++)cell[k]=Math.min(299,Math.max(0,Math.floor(((k+.5)/a-2)*.25)))
-  for(let j=0,p=0;j<n;j++){
-    const row=cell[j]*300,w=(j>>1)*m
-    for(let i=0;i<n;i++,p++){
-      const h=input[p*4],paint=input[p*4+1],shade=walls[4*(w+(i>>1))]
-      output[p]=(h>>4)<<12|(paint>>4)<<8|shade&240|land[row+cell[i]]
+  // A single half-resolution contact texel covers four mask pixels.
+  // Pack the two rows together without assuming host byte order.
+  for(let j=0,v=0;j<n;j+=2){
+    const row=cell[j]*300,next=cell[j+1]*300
+    for(let i=0,p=j*n;i<n;i+=2,p+=2,v+=4){
+      const a=p*4,b=a+n*4,shade=walls[v]&240,u=cell[i],w=cell[i+1]
+      output[p]=(input[a]&240)<<8|(input[a+1]&240)<<4|shade|land[row+u]
+      output[p+1]=(input[a+4]&240)<<8|(input[a+5]&240)<<4|shade|land[row+w]
+      output[p+n]=(input[b]&240)<<8|(input[b+1]&240)<<4|shade|land[next+u]
+      output[p+n+1]=(input[b+4]&240)<<8|(input[b+5]&240)<<4|shade|land[next+w]
     }
   }
   return output

@@ -64,7 +64,8 @@ vec3 understorey(vec2 p,vec3 value,vec3 colour,vec4 section,float level,float di
   valueOut*=1.-.641*pow(section.b,.936);
   return valueOut;
 }
-vec4 flightSurface(vec2 p,float distanceM){
+vec4 flightSurface(vec2 p,float distanceM,out float matchedSeal){
+  matchedSeal=0.;
   if(photoArea.z<=0.)return vec4(0.);
   vec2 uv=(p-photoArea.xy)/1200.;
   vec3 value=texture2D(aerialImage,(uv-.5)*photoArea.z+.5).rgb;
@@ -82,15 +83,25 @@ vec4 flightSurface(vec2 p,float distanceM){
     vec3 pavement=vec3(.276,.267,.249);
     vec3 asphalt=vec3(.099,.102,.105);
     float wear=clamp(level-.147,-.16,.21);
-    asphalt+=wear*.132;
+    // The street survey stores sealed parking as 13/15. Remove old
+    // field and building colours where a new paved surface is known.
+    // Keep the stronger source modulation on ordinary road seals.
+    float seal=smoothstep(.62,.85,lanes.r);
+    matchedSeal=pass*seal;
+    float lot=seal*(1.-smoothstep(.89,.999,lanes.r));
+    asphalt+=wear*(.132-.113*lot);
     float tooth=fieldNoise(p*.942)-.5;
     float edge=fieldNoise(p*.134+tooth*.219)-.5;
     asphalt*=.896+.159*edge+.174*tooth;
     pavement*=.896+.228*edge+.163*tooth;
-    colour=mix(colour,asphalt,pass*lanes.r*.977);
+    colour=mix(colour,asphalt,pass*mix(lanes.r*.977,.997,lot));
     colour=mix(colour,mix(pavement,vec3(.583,.565,.498),lanes.r),pass*lanes.g*.869);
   }
   return vec4(colour,covered);
+}
+vec4 flightSurface(vec2 p,float distanceM){
+  float unused;
+  return flightSurface(p,distanceM,unused);
 }
 `
 // The same light response is used on both meshes at their join.

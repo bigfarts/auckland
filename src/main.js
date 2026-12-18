@@ -1,6 +1,7 @@
 import {commuterData} from './auckland/commuters.js'
 import {connect,openSurvey} from './auckland/walk.js'
 import {cityMaterials} from './auckland/materials.js'
+import {loadTreeForks} from './auckland/vegetation-callus.js'
 import {homeFurnishings} from './auckland/architecture-interiors.js'
 import {rendererFor} from './render.js'
 import {materials} from './materials.js'
@@ -33,7 +34,7 @@ async function main(){
   const view=rendererFor(canvas,quality)
   const [mat,vehicles,archive,furnishings]=await Promise.all([
     materials(view.scene,quality,n=>progress(Math.min(n,28)),opts.get('relief')!=='0'),
-    commuterData(),survey,homeFurnishings()
+    commuterData(),survey,homeFurnishings(),loadTreeForks()
   ])
   if(!archive){
     interrupted(location.protocol==='file:'?'Keep the Auckland-data folder beside Auckland.html.':'Unable to reach the survey. Check your connection.',true)

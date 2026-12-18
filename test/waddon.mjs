@@ -105,4 +105,4 @@ for(const [l,r,v] of [[-96,45,-2.065],[-121,43,11.16],[65,130,-2.06],[65,130,11.
 console.log(stats,errors.slice(0,20))
 assert.equal(errors.length,0)
 assert.equal(stats.stalls,308)
-assert(stats.cars>=180&&stats.palms>=18&&stats.contact<.037&&stats.step<.052)
+assert(stats.cars>=180&&stats.palms>=27&&stats.contact<.037&&stats.step<.052)

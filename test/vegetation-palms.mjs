@@ -4,6 +4,10 @@
 import assert from 'node:assert/strict'
 import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
+import {localGap} from '../src/auckland/vegetation-parking-strips.js'
+import {waddonBeds} from '../src/auckland/streetscape-waddon.js'
+import {plant} from '../src/auckland/vegetation-flora.js'
+import {treePacket} from '../src/auckland/vegetation-packet.js'
 import {crowns} from '../src/auckland/outlook-canopy.js'
 import {seasonalFamily} from '../src/auckland/canopy-calendar.js'
 import {islandPalm,islandPalms,raisedPalmReturn,raisedPalms} from '../src/auckland/vegetation-island-palms.js'
@@ -110,6 +114,30 @@ console.log(islands,'parking island palms after clearance')
 // At planted traffic islands the stem can legitimately fall within
 // the old road half-width. Compare both the walk and the skyline
 // against the individual measured shafts. No old peak should survive.
+const roots=new Map()
+function kerbClearance(t,level){
+  // Use actual boot and root profiles at each level. A nominal shaft
+  // width misses part of the basal swelling on clipped fan palms.
+  const [{form,data:m}]=treePacket([t],2)
+  const tag=form+level
+  if(!roots.has(tag))roots.set(tag,plant(form,level)[0][0].attributes.position)
+  const p=roots.get(tag)
+  const bed=waddonBeds.find(o=>{
+    const a=t.x-o.x,b=t.z-o.z
+    return localGap(o,a*o.tx+b*o.tz,b*o.tx-a*o.tz)<0
+  })
+  assert(bed,'missing bed at '+[t.x,t.z])
+  let clearance=Infinity
+  for(let i=0;i<p.count;i++){
+    const a=p.getX(i),h=p.getY(i),b=p.getZ(i)
+    if(h*m[5]>.156||h*m[5]<-.217)continue
+    const x=m[12]+m[0]*a+m[4]*h+m[8]*b-bed.x
+    const z=m[14]+m[2]*a+m[6]*h+m[10]*b-bed.z
+    const gap=localGap(bed,x*bed.tx+z*bed.tz,z*bed.tx-x*bed.tz)
+    clearance=Math.min(clearance,-gap-.146)
+  }
+  assert(Number.isFinite(clearance)&&clearance>.011,'kerb at '+[t.x,t.z,level,clearance])
+}
 for(const [x,z,h,,,,form,i,j,height] of raisedPalms){
   area(x,z,186)
   if(height){
@@ -127,6 +155,7 @@ for(const [x,z,h,,,,form,i,j,height] of raisedPalms){
     assert(!list.some(raisedPalmReturn))
     assert.equal(t.h,h)
     assert.equal(t.form,form)
+    kerbClearance(t,level)
     assert(Math.abs(t.y+.055-b.ground(x,z)-.138)<1e-6)
     if(!level){
       const tree={

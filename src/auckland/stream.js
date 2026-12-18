@@ -50,7 +50,7 @@ import {Freeways} from './freeways.js'
 import {Bridges} from './bridges.js'
 import {Region,clamp} from './world.js'
 import {toVilla,toRegion,home} from './archive.js'
-import {treeMeshes} from './forest.js'
+import {treeMeshes} from './vegetation-lod.js'
 import {bindBeds} from './vegetation-mulch.js'
 import {landMesh,detailSurface} from './ground.js'
 import {lettering} from './lettering.js'
@@ -83,6 +83,28 @@ function dispose(group){
       node.material.dispose()
     }
   })
+}
+// Upload the common street maps in the gaps between the survey fetches
+// and meshing responses. Leave scene-specific and airborne maps lazy.
+function prepareStreetMaps(renderer,m){
+  const maps=new Set()
+  for(const name of ['road','lawn','plane','garden','bark','brick','rock','plaster','roof','siding','path']){
+    const mat=m[name]
+    if(mat?.map)maps.add(mat.map)
+    if(mat?.normalMap)maps.add(mat.normalMap)
+  }
+  for(const t of [m.lamina,m.roadRelief,m.barkRelief])if(t)maps.add(t)
+  function upload(){
+    const start=performance.now()
+    for(const t of maps){
+      maps.delete(t)
+      renderer.initTexture(t)
+      if(performance.now()-start>6)break
+    }
+    if(maps.size)setTimeout(upload,0)
+  }
+  setTimeout(upload,0)
+  return ()=>maps.clear()
 }
 export class Stream{
   constructor(view,mat,quality,archive,source,opts){
@@ -144,6 +166,7 @@ export class Stream{
     this.airborne=false
     this.flyHeight=0
     for(let j=0;j<(quality?2:1);j++)this.workers.push(this.startWorker(j))
+    this.finishMaps=prepareStreetMaps(view.renderer,mat)
     this.channels=[...this.workers]
     if(this.light.worker)this.channels.push(this.light.worker)
     this.insert=s=>{for(const w of this.channels)this.sendSheet(w,s)}
@@ -220,6 +243,7 @@ export class Stream{
       // regenerate it at the actual landing position on descent.
       this.patchX=x;this.patchZ=z
       this.patchKey=null
+      this.rapidPatch=false
       if(this.patch){
         this.mat.roadFootprint.focusPatch.value.z=0
         this.patch=null
@@ -228,12 +252,14 @@ export class Stream{
     }
     const size=48,grid=12
     const u=grid*Math.round(x/grid)-size/2,v=grid*Math.round(z/grid)-size/2
-    const key='detail'+u+'_'+v
+    const rapid=this.travel>8
+    const key='detail'+u+'_'+v+(rapid?'_low':'')
+    this.rapidPatch=rapid
     this.patchKey=key
     this.patchX=u+size/2
     this.patchZ=v+size/2
     if(this.patch===key||this.pending.has(key))return
-    return {task:'detail',size,x:u,z:v,level:1,key,d:-72,id:++this.id,quality:this.quality}
+    return {task:'detail',size,x:u,z:v,level:1,rapid,key,d:-72,id:++this.id,quality:this.quality}
   }
   plan(x,z,range=290){
     this.lastX=x;this.lastZ=z
@@ -399,7 +425,7 @@ export class Stream{
     await Promise.all([this.archive.around(x,z,this.surveyRadius),this.horizon.seek(x,z,true),this.marina.ready])
     if(serial!==this.serial)return
     this.loading=false
-    this.aheadX=this.aheadZ=this.flyHeight=0
+    this.aheadX=this.aheadZ=this.flyHeight=this.travel=0
     this.plan(x,z)
     const altitude=this.floor(...toVilla(x,z).slice(0,2))+home.alt
     this.stationBoards.update(x,z)
@@ -409,12 +435,14 @@ export class Stream{
     while(this.queue.length+this.pending.size+this.ready.length){
       if(this.failure)throw Error(this.failure)
       this.apply(24)
+      if(this.groups.size>=9)this.view.prime?.()
       progress?.(this.groups.size/count)
       if(performance.now()-start>90000)throw Error('Timed out generating buildings')
       if(this.ready.length===0)await new Promise(done=>setTimeout(done,9))
       else await new Promise(requestAnimationFrame)
     }
     await light
+    this.finishMaps()
     this.light.changed=false
     this.stats.population=performance.now()-start
     this.worldChanged=false
@@ -433,7 +461,7 @@ export class Stream{
       this.light.update(x,z,height>31?land:feet)
       this.skyX=x;this.skyZ=z
     }
-    if(!this.loading&&(crossing||Math.max(Math.abs(x-this.patchX),Math.abs(z-this.patchZ))>9)){
+    if(!this.loading&&(crossing||this.rapidPatch&&this.travel<6||Math.max(Math.abs(x-this.patchX),Math.abs(z-this.patchZ))>9)){
       const next=this.detailJob(x,z)
       if(next){
         this.queue=this.queue.filter(job=>job.task!=='detail')
