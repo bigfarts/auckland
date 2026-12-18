@@ -24,6 +24,13 @@ export function site(b){
     if(b.level<2)f.placed(u,v,0,()=>stationStrip(b,0,y,0,w,.048,d,0xfff1ce,floor))
   }
   f.ground=(u,v)=>b.ground(...world(u,v))
+  // Use the same placement and atlas but permit borrowed daylight and
+  // artificial fill on the surfaces inside the walkable lobbies.
+  f.room=()=>f.coarse?f:{...f,...frame({
+    level:b.level,
+    face:(id,...args)=>b.face(id==='paint'||id==='plaster'?'facultyInterior':id,...args),
+    line:(...args)=>b.line(...args,'facultyInterior')
+  },[x0,z0,theta],0)}
   return f
 }
 

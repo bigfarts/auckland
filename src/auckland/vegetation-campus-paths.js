@@ -24,6 +24,10 @@ function crossesBridge(x,z,r){
 export function campusGardens(x,z,r){
   if(x<=1480||x>=2240||z<= -986||z>= -66)return false
   if(pavedCampus(x,z,r)||(x-1571.339)**2+(z+526.504)**2<(12.1+r)**2)return true
+  // University House has an open portico and paved entrance, beneath
+  // the long branch over Princes Street. Preserve the measured canopy.
+  if(x>1752-r&&x<1767+r&&z> -842-r&&z< -829+r&&
+     nearSegment(x,z,1755.48,-837.535,1764.73,-833.974)<(1.67+r)**2)return true
   if(x>1818-r&&x<1930+r&&z> -808-r&&z< -695+r){
     const c=Math.cos(.94133),s=Math.sin(.94133)
     const u=(x-1852.735)*c+(z+725.825)*s,v=(z+725.825)*c-(x-1852.735)*s

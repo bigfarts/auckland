@@ -1,5 +1,6 @@
 import {plantingBed,breathingRoots} from './vegetation-soil.js'
 import {trimForFence} from './vegetation-hedgerows.js'
+import {fitCrown} from './vegetation-clearance.js'
 import {trimForTraffic} from './vegetation-banks.js'
 import {fittedGarden,raisedSkirt} from './vegetation-garden.js'
 import {lightpathVerge} from './vegetation-lightpath.js'
@@ -42,7 +43,9 @@ export function treesIn(b,pack=false){
       highMast(b,corrected,corrected.y)
       continue
     }
-    const tree=trimForFence(site,trimForTraffic(b.region,fittedGarden(corrected)))
+    const verge=trimForFence(site,trimForTraffic(b.region,fittedGarden(corrected)))
+    const tree=fitCrown(site,{...verge,raised:verge.raised||raisedSkirt(site,verge),
+      y:verge.deck?verge.y:site.elevation(verge.x,verge.z)})
     const {x,z,rx,rz,dx,dz,h}=tree
     const diameter=trunkSize(tree)
     if(diameter*Math.min(rx,rz)>.2&&b.level<2){
@@ -53,21 +56,22 @@ export function treesIn(b,pack=false){
     if(tree.pit)treeGrate(site,tree)
     else if(tree.pit===0&&b.level<2)plantingBed(site,x,z,Math.min(.53,.186+rx*diameter),tree.key,true)
     if(corrected.wet)breathingRoots(site,x,z,Math.min(3.19,Math.sqrt(rx*rz)),corrected.key)
-    const plant={...tree,raised:tree.raised||raisedSkirt(site,tree),
-      x:x-b.ox,z:z-b.oz,y:tree.deck?tree.y:site.elevation(x,z)}
+    const plant={...tree,x:x-b.ox,z:z-b.oz}
     if(plant.bluff)grip(site,plant,x,z)
     if(plant.station)stationGrasses(b,plant)
     else if(plant.deck)planterShoots(b,plant)
     if(plant.market)palmGrate(site,x,z)
     b.crowns.push(plant)
-    if(tree.grove)perchedAstelia(site,plant)
+    if(tree.grove&&!tree.fittedAxes)perchedAstelia(site,plant)
   }
   campusBeds(site)
   portersBeds(b)
   wharfPlants(b)
   quayBeds(b)
   headlandSkirt(site)
+  const low=b.crowns.length
   understory(site)
+  for(let i=low;i<b.crowns.length;i++)b.crowns[i]=fitCrown(site,b.crowns[i],true)
   lightpathVerge(b)
   const jets=fountains(site)
   if(pack){

@@ -10,6 +10,7 @@ import {bungalowPot} from './vegetation-pots.js'
 import {pavilionHood} from './architecture-pavilions.js'
 import {suburbanHood} from './architecture-suburbs.js'
 import {groupedLight} from './architecture-casements.js'
+import {entryFurniture} from './architecture-entry-fixtures.js'
 import {cottagePorch,cottageDoor} from './architecture-cottages.js'
 import {gallery,leanVeranda,bungalowPosts,verandaTrim,hood} from './architecture-canopies.js'
 
@@ -234,7 +235,7 @@ export function doorOpening(p,s){
   return {l:s.x-half,r:s.x+half,a:s.y-.008,c:s.y+(high?2.624:height+.059),high,height}
 }
 
-function recessedDoor(b,p,x,y,hole,side,depth){
+function recessedDoor(b,p,x,y,hole,depth){
   const {l,r,a,c,high,height}=hole
   const old=p.old,trim=old?p.trim:p.frame
   const d=old?.248:p.modern?.334:.207
@@ -262,33 +263,14 @@ function recessedDoor(b,p,x,y,hole,side,depth){
     b.box(x,y+.031,.408,.818,.017,.368,fabric)
     for(let j=-3;j<=3;j++)strip(b,x+j*.097,y+.028,.617,.012,.018,0x67513d)
   }
-  const u=x+side*(high?.922:.737)
-  const h=y+Math.min(c-y-.187,1.948)
-  const light=p.modern?0x282d30:0x3e4544
-  b.box(u,h,.077,.159,.219,.052,light)
-  b.box(u,h,.151,.137,.257,.102,light)
-  b.box(u,h-.033,.159,.117,.166,.123,0xf1dfba,'archLantern')
-  const at=b.worldPoint(u,h-.033,.219),yaw=Math.atan2(b.m.elements[8],b.m.elements[0])
-  b.canopyLights??=[]
-  b.canopyLights.push([at.x,at.z,at.y,h-.033-y,yaw,.116,2])
-  if(!p.modern){
-    for(const s of [-1,1])b.box(u+s*.049,h-.035,.221,.012,.17,.017,light)
-    b.box(u,h+.093,.163,.192,.047,.167,light)
-  }
-  // The escutcheon and a narrow electric bell sit beside the latch.
-  const switchX=r+.024
-  b.box(switchX,y+1.321,.102,.053,.119,.026,0x343a3b)
-  b.box(switchX,y+1.318,.123,.027,.033,.012,0xe0dbc7)
 }
-export function entrance(b,p,front,s,grade,hole=null){
+export function entrance(b,p,front,s,grade,hole=null,cuts){
   if(!s)return
   const {x,y,l,r,depth,canopy,room}=s
-  const {w}=front.front
   const detail=b.level===0
   const height=clamp(room-.166,1.803,2.183)
-  const side=front.garage?.t>x?-1:1
   if(!hole)recess(b,p.receiver,x,y+height*.5,1.239,height+.181,.231,.419)
-  if(hole)recessedDoor(b,p,x,y,hole,side,depth)
+  if(hole)recessedDoor(b,p,x,y,hole,depth)
   else if(b.level===1&&p.period==='villa')streetDoor(b,p,x,y,room)
   else if(detail&&p.old&&room>=2.835)door(b,x,y,.059,p.frame)
   else panelDoor(b,p,x,y,height,detail)
@@ -305,11 +287,7 @@ export function entrance(b,p,front,s,grade,hole=null){
     if(!s.flush&&!suburbanHood(b,p,s,false))hood(b,p,s)
   }
   landing(b,p,s,grade)
-  if(detail&&front.number&&front.number.length<=6&&Math.abs(x)+1.18<w*.5){
-    const offset=hole?.high?.943:.843
-    b.box(x+side*offset,y+1.501,.102,.311,.184,.059,p.frame)
-    b.label(front.number,x+side*offset,y+1.501,.135,.276,.15,white,0x333532,'shop')
-  }
+  entryFurniture(b,p,front,s,hole,cuts)
 }
 
 export function garageOpening(garage,base,head){

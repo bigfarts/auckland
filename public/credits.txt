@@ -145,6 +145,19 @@ https://www.salmondreed.co.nz/projects/the-clocktower-entrance
 https://commons.wikimedia.org/wiki/File:University_of_Auckland_General_Library_from_beside_UBS.jpg
 https://trendsideas.com/stories/business-class
 
+The cantilevered walkway lights on Symonds Street follow the photographed fixtures near the Human Sciences and Te Puna Reo buildings. Spacing, mounting height and lamp output are estimates.
+https://www.rnz.co.nz/news/chinese/545823/mandatory-nz-history-course-at-auckland-university-spurs-debate
+https://allevents.in/auckland/city-campus-tour/100001977226028276
+
+Tree canopy colour and transmission use visual references from Franklin Road and Parliament Street and a simplified model of leaf reflection and absorption. The simulation uses the same material model across the region.
+https://www.greaterauckland.org.nz/2014/10/16/franklin-rd-upgrade-options/
+https://www.thestatesman.co.nz/work
+https://sites.bu.edu/cliveg/files/2023/10/leaf-optics-jacquemoud-ustin.pdf
+
+The appearance of pōhutukawa and kauri leaves follows the species descriptions and photographs in the New Zealand Plant Conservation Network.
+https://www.nzpcn.org.nz/flora/species/metrosideros-excelsa/
+https://www.nzpcn.org.nz/flora/species/agathis-australis/
+
 Neil Dawson, Chevron (2003), University of Auckland Art Collection. A procedural interpretation of the folded steel structure and its evening illumination. Andrew Clifford’s account and Sam Hartnett’s photograph informed the profile, open lattice and colour.
 https://artcollection.auckland.ac.nz/essay/69045
 https://cdn.auckland.ac.nz/assets/creative/about/art-collection-and-galleries/university-art-collection/Neil%20Dawson%2C%20Chevron%2C%202003.pdf
@@ -468,3 +481,37 @@ the historic and contemporary elements at Alfred Nathan House.
 https://www.structuredesign.co.nz/page697047d727ad910ccb1cd5a2
 https://architectus.com.au/projects/alfred-nathan-house/
 https://www.thermosash.co.nz/project-gallery/education/university-of-auckland-alfred-nathan-house/
+
+University House and the Princes Street houses
+The red metal roofs, projecting bays, verandahs, arches and trim were
+modelled from the street layouts and survey heights in BA32_1000_3604.
+Public photographs informed interpretation only. Fine detailing, colours,
+secondary walls and access levels are estimates. Heritage New Zealand
+Pouhere Taonga list entries and photographs informed the five houses and
+former stables (List Nos. 7730–7734).
+https://www.heritage.org.nz/list-details/7730/Sonoma
+https://www.heritage.org.nz/list-details/7731/Listing
+https://www.heritage.org.nz/list-details/7732/Listing
+https://www.heritage.org.nz/list-details/7733/Hamurana
+https://www.heritage.org.nz/list-details/7734/Listing
+https://www.mmarchitects.co.nz/pembridge
+Salmond Reed Architects, former synagogue
+https://www.salmondreed.co.nz/projects/adaptive-reuse-of-the-former-synagogue
+Wikimedia Commons, University House, University of Auckland
+https://commons.wikimedia.org/wiki/File:University_House,_University_of_Auckland_-_an_old_synagogue.jpg
+
+Auckland's seasonal foliage
+Canopy types come from the tree survey and mapped tree records, supplemented by estimates. The timing of leaf fall, spring growth, ornamental blossoms and flowering pōhutukawa is modelled in the Auckland time zone. Real flowering varies between years and individual trees.
+Auckland Council, deciduous avenues and spring flowering
+https://ourauckland.aucklandcouncil.govt.nz/news/2025/06/5-ways-to-enjoy-auckland-s-notable-trees-for-arbor-day/
+https://ourauckland.aucklandcouncil.govt.nz/news/2026/09/6-ways-to-put-a-spring-in-your-step-this-season/
+Department of Conservation, Pōhutukawa
+https://www.doc.govt.nz/nature/native-plants/pohutukawa/
+
+Public buildings and entrances
+Plans and Places, Auckland Council. Historic Heritage Overlay Extent of Place, July 2026, CC BY 4.0. Public building footprints intersecting the overlay inform exterior styles.
+https://www.arcgis.com/home/item.html?id=5af99fa3dcc04aa8a0c1dadecdd1a94e
+https://creativecommons.org/licenses/by/4.0/
+Reference views of Devonport Library and Te Atatū Peninsula Community Centre and Library
+https://architecturenow.co.nz/articles/te-pataka-korero-o-te-hau-kapua-devonport-library/
+https://mollerarchitects.com/project/te-atatu-peninsula-community-centre-library

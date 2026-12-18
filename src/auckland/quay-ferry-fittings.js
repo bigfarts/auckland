@@ -3,7 +3,7 @@
 import {V} from '../mesh.js'
 import {publicStairs} from './quay-ferry-prom.js'
 import {plate} from './quay-ferry-signs.js'
-import {edgeAt,plateLevel,aftStair} from './quay-ferries.js'
+import {edgeAt,plateLevel} from './quay-ferries.js'
 const trim=0xb6c0c2,white=0xe5e7e5,iron=0x4b5558,shadow=0x222a32
 const life=0xea6b36,amber=0xe3ae2d,stainless=0x9fabae
 const p=(u,d,y)=>[u,y,-d]
@@ -74,39 +74,6 @@ function doorway(b,f){
 }
 const rim=0x788289
 
-function stairs(b,f){
-  const q=aftStair(f)
-  if(!q)return
-  const {from:a,to:d,x,half:r}=q,h=f.h+.142
-  const point=(s,t,y)=>p(x+s*r,a+(d-a)*t,h*t+y)
-  const n=13
-  for(const s of [-1,1]){
-    if(b.level){
-      b.line(...point(s,0,.018),...point(s,1,.018),.227,.077,trim,'marine')
-      b.line(...point(s,0,.948),...point(s,1,.948),.041,.041,stainless,'marine')
-      b.box(x+s*r,h+.477,-(d+a)*.5,.061,.062,d-a,steel)
-      b.box(x+s*r,h+.997,-(d+a)*.5,.054,.053,d-a,steel)
-    }else{
-      for(let i=0;i<4;i++){
-        b.line(...point(s,i/3,0),...point(s,i/3,.974),.038,.041,trim)
-        b.box(x+s*r,h+.511,-a-(d-a)*i/3,.048,1.022,.049,trim)
-      }
-    }
-  }
-  if(b.level){
-    b.face('paint',iron,point(-1,0,-.021),point(1,0,-.021),point(1,1,-.021),point(-1,1,-.021))
-    b.box(x,h+.987,-a,2*r,.066,.071,trim)
-    b.box(x,1.012,-a+.01,.423,.142,.074,trim)
-  }else{
-    plate(b,6,x-.203,-a+.052,x+.203,-a+.052,.949,.126)
-    const step=(d-a)/n
-    for(let i=0;i<n;i++){
-      const y=h*(i+1)/n
-      b.box(x,y-.039,-a-step*(i+.5),2*r,.081,step+.007,0x969e9e)
-      b.box(x,y,-a-step*i-.036,2*r,.026,.047,amber)
-    }
-  }
-}
 const steel=0x838e91
 
 function guard(b,f,x,z,u,d,stern=false){
@@ -259,8 +226,7 @@ function ties(b,f){
 }
 export function outfitFerry(b,f){
   if(!f.dynamic){ramp(b,f);ties(b,f)}
-  if(f.decks)publicStairs(b,f)
-  else stairs(b,f)
+  publicStairs(b,f)
   doorway(b,f)
   if(f.dynamic)doorway(b,{...f,side:-f.side})
   gunwale(b,f)

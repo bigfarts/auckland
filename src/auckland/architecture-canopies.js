@@ -11,7 +11,7 @@ const cream=0xf0f0e7,lead=0x50575a,silver=0xbfc1be
 export function lamp(b,x,y,z,base,wide=false){
   const size=wide?.123:.081
   b.pipe([x,y-.027,z],[x,y+.01,z],size,0x6b706f,'metal',size,9)
-  b.pipe([x,y-.039,z],[x,y-.021,z],size*.788,0xe9d9b4,'archLantern',size*.814,10)
+  b.pipe([x,y-.039,z],[x,y-.021,z],size*.788,0xeee5d2,'archSign',size*.814,10)
   const at=b.worldPoint(x,y-.043,z),yaw=Math.atan2(b.m.elements[8],b.m.elements[0])
   b.canopyLights??=[]
   b.canopyLights.push([at.x,at.z,at.y,y-base,yaw,wide?.352:.243,1])

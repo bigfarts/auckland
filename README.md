@@ -15,6 +15,12 @@ The loading image is a still from the renderer. The walk starts at street level 
 
 With the development server running, open the [bridge at dawn](http://127.0.0.1:5196/?weather=broken&date=2026-12-18&hour=06:04&here=-458,-3346,-2.518,-.154,97.7,39.8) or the [wider Northcote view](http://127.0.0.1:5196/?weather=broken&date=2026-12-18&hour=06:04&here=-357.65,-4011.91,-2.85141,-.01641,128.86,40.918). Widescreen framing shows more of the harbour.
 
+## Seasons
+
+Press **T** and choose a season beside the Auckland time zone. Each choice sets a date in the current simulation year and keeps the local time. You can also type any date into the calendar. The date, daylight, tree cover and shadows change together.
+
+Try [May in Ellerslie](https://bigfarts.github.io/auckland/?here=5038.176,4235.5044,-.2674,.0177&date=2027-05-12&hour=13:46&weather=clear), [July from the same spot](https://bigfarts.github.io/auckland/?here=5038.176,4235.5044,-.2674,.0177&date=2027-07-15&hour=13:46&weather=clear) or [December on Tāmaki Drive](https://bigfarts.github.io/auckland/?here=6047.25,-869.55,-2.92,.32&date=2027-12-20&hour=13:46&weather=clear). Evergreen trees keep their canopy. Deciduous trees turn, shed their leaves and grow them back at slightly different times. Species and flowering are estimates where individual tree records are missing.
+
 ## Transit map
 
 Open the map with **G** or tap the minimap. The **Transit** switch shows or hides train lines, stations, scheduled ferry routes and wharves on both maps. The browser saves the setting locally. The line colours match the diagrams inside the trains. Shared stretches show the regular services side by side. Seasonal diversions and short turns may follow a different path.
@@ -49,7 +55,7 @@ Click to capture the mouse. You can also drag to look around. On touchscreens, d
 | 0 | Return to walking speed |
 | V | Switch between flying and walking |
 | E / Q | Climb / descend in flight |
-| T | Time, date, weather and wind |
+| T | Time, date, seasons, weather and wind |
 | 1–9 | Jump to a view across Auckland, including New Lynn Station (4), Harbour Bridge (6), Downtown Ferry Terminal (7) and Auckland Airport (9). Press H for all nine destinations. |
 | C | Hold to zoom |
 | H | Places, controls and settings. Press / for shortcuts. |

@@ -1,3 +1,5 @@
+import {bloomGeometry,bloomWindow,floweringForm} from './vegetation-bloom.js'
+import {seasonalShoots} from './vegetation-phenology.js'
 import * as T from '../../vendor/three/three.module.js'
 import {toRegion,home} from './archive.js'
 import {shootVolume} from './vegetation-transport.js'
@@ -29,6 +31,7 @@ function instances(group,geo,material,count,name){
 class Cohort{
   constructor({form,data,bank}){
     this.form=form;this.data=data;this.bank=bank
+    this.habit=floweringForm(form)
     this.count=data.length/stride
     this.distance=new Float32Array(this.count)
     this.parts=[];this.active=[];this.shoots=[]
@@ -55,13 +58,21 @@ class Cohort{
       if(list[n]!==i*stride)dirty=true
       list[n++]=i*stride
     }
-    if(!dirty&&this.sizes[level]===n)return
+    const flowers=this.habit&&n&&bloomWindow(this.habit,group.day)
+    if(!dirty&&this.sizes[level]===n&&!(this.habit&&n&&group.newDate))return
     this.sizes[level]=n
     const parts=this.parts[level]??=model(form,level,cache).map(([g,id])=>{
       const name=this.bank&&level?id.replace('tree','treeBank'):id
       return [instances(group,g,cache.mat[name],this.count,name),id.startsWith('treeWood')?16:19]
     })
-    for(const [mesh,colour] of parts){
+    if(flowers&&!parts.at(-1)[2]){
+      const key=form+level+' in bloom'
+      if(!cache.models.has(key))cache.models.set(key,bloomGeometry(cache.forms.get(form),this.habit,level))
+      const name='treeBloom'+level
+      parts.push([instances(group,cache.models.get(key),cache.mat[name],this.count,name),19,true])
+    }
+    for(const [mesh,colour,isBloom] of parts){
+      if(isBloom&&!flowers){mesh.visible=false;continue}
       mesh.visible=n!==0;mesh.count=n
       if(!n)continue
       const m=mesh.instanceMatrix.array,c=mesh.instanceColor.array
@@ -94,7 +105,11 @@ class Cohort{
 
 function model(form,level,cache){
   const key=form+level
-  if(!cache.models.has(key))cache.models.set(key,gardenForms.has(form)?plant(form,level,cache.forms):crown(form,level,cache.forms))
+  if(!cache.models.has(key)){
+    const parts=gardenForms.has(form)?plant(form,level,cache.forms):crown(form,level,cache.forms)
+    for(const [g,id] of parts)if(/^tree(Plane|Crown)/.test(id))seasonalShoots(g,form)
+    cache.models.set(key,parts)
+  }
   return cache.models.get(key)
 }
 
@@ -108,7 +123,9 @@ function leafletMesh(tree,group,cache,atlas,count,compact){
   const tag=key+'/'+tree.form
   if(!cache.patterns.has(tag)){
     const source=cache.patterns.get(key)
-    cache.patterns.set(tag,shootVolume(source,tree.form,cache.forms.get(tree.form),true))
+    const tips=shootVolume(source,tree.form,cache.forms.get(tree.form),true)
+    if(atlas<3)seasonalShoots(tips,tree.form)
+    cache.patterns.set(tag,tips)
   }
   const mesh=instances(group,cache.patterns.get(tag),mat,count,compact?'tips':'leaflets')
   mesh.matrixAutoUpdate=false
@@ -196,7 +213,10 @@ class Copse extends T.LOD{
     const p=cache.mat.plantEye||camera.position
     // Reflections, film tiles, near and distant shadow passes all see
     // the same tree, including when their own cameras are kilometres away.
-    if(this.previous.distanceToSquared(p)<.146)return
+    const day=cache.mat.weather?.canopyDay?.value??46
+    this.newDate=day!==this.day
+    if(!this.newDate&&this.previous.distanceToSquared(p)<.146)return
+    this.day=day
     this.previous.copy(p)
     const [x,z]=toRegion(p.x,p.z)
     eye.set(x-this.ox,p.y+home.alt,z-this.oz)

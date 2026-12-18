@@ -18,9 +18,10 @@ export function promenade(f){
   const stairs=[],chairs=[],lights=[]
   // The short boat has a transverse flight aft of the gate. On the
   // longer boats, the steps run forward alongside the port bulwark.
-  const across=gate<4.04
+  const across=gate<4.04||f.id==='queensN'
   const x=across?2.016:1.337-w
-  const from=across?.158:1.749,to=across?-2.021:gate<5?3.813:5.153
+  const bow=f.id==='queensN'
+  const from=bow?-.356:across?.158:1.749,to=bow?-2.18:across?-2.021:gate<5?3.813:5.153
   const half=across?.504:.548
   stairs.push({x,from,to,across,half,base:0,head:mid,n:big?15:13})
   if(big)stairs.push({x:3.081,from:5.912,to:2.753,across:false,half:.531,base:mid,head:top,n:13})
@@ -50,7 +51,8 @@ export function promenade(f){
       if(deck>6.5)for(const d of (gate<5?[5.347,6.36]:[4.117,5.107]))row(1,u,d,width)
     }
   }
-  return {stairs,mid,top,deck,tail,span,chairs,lights,lamp}
+  const aftLights=across?(f.aft>3.64?[3.273]:[]):big?[2.411,5.016]:[2.686]
+  return {stairs,mid,top,deck,tail,span,chairs,lights,lamp,aftLights}
 }
 
 const connected=(i,deck)=>deck===i||deck===i+1
@@ -83,7 +85,7 @@ export function passengerBlocked({decks:p},u,d,deck){
   if(deck===1){
     if(d<1.531||d>p.tail-.487)return true
     if(Math.abs(d-p.deck)<.309&&v>.468)return true
-    if(d>p.deck-.729&&v>p.span-.521)return true
+    if(d>p.deck-.729&&v>p.span-.461)return true
   }else{
     if(d<1.912||d>p.tail-.794)return true
     if(v>p.span-.758&&d<5.869&&d>2.594)return true

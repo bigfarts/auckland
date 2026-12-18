@@ -1,4 +1,6 @@
 import {sealDistance} from './road-footprint.js'
+import {measuredSide} from './streetscape-measured-walks.js'
+import {streetFootway} from './streetscape-walkway.js'
 
 // A search result denotes a place, often the centroid of a property or
 // a curved street. Find a nearby piece of footpath with headroom and
@@ -102,7 +104,16 @@ export function walkingPose(world,x,z,faceAddress=false,name='',occupied){
         // A path surveyed in its own right takes precedence over a
         // parallel footway inferred from the street's side flags.
         const u=X+sign*tz*(half+gap),v=Z-sign*tx*(half+gap)
-        const path=world.roadAt(u,v,2.8,r=>pedestrian(r)&&Math.abs(r.tx*tx+r.tz*tz)>.77,true)
+        let path=world.roadAt(u,v,2.8,r=>pedestrian(r)&&Math.abs(r.tx*tx+r.tz*tz)>.77,true)
+        if(!path&&measuredSide(near.road.id,sign)){
+          // Wide berms can put the real sidewalk several metres beyond
+          // the nominal walking line. Stay strictly on the chosen side.
+          const mapped=world.roadAt(u,v,7.31-gap,r=>streetFootway(r)&&Math.abs(r.tx*tx+r.tz*tz)>.897,true)
+          if(mapped){
+            const dx=mapped.x-X,dz=mapped.z-Z
+            if(sign*(dx*tz-dz*tx)>half&&Math.abs(dx*tx+dz*tz)<2.18)path=mapped
+          }
+        }
         const front=faceAddress&&sign!==facing?-5.14:0
         const tone=front-.102*Math.abs(along-near.t)
         if(path)test(path.x,path.z,tx,tz,6.53+tone,sign*.161)

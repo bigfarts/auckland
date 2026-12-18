@@ -1,0 +1,155 @@
+// Fixtures are laid out inside the remaining wall pier, after door and
+// window cuts. All offsets are in the measured façade frame. A light's
+// optical face and the night renderer share one position.
+import {clamp,shade} from '../mesh.js'
+import {bead} from './architecture-panelling.js'
+import {recess} from './architecture-recess.js'
+
+const ink=0x272c2c,ivory=0xf1efe4,nickel=0xa3a095,brass=0xb89563
+const steel=[0x343536,0x414444,0x4b4a46,0x2f3234,0x3a443f,0x585445]
+const opal=[0xe4ddd0,0xe4e3d7,0xd3cebc,0xe9daba]
+const block=(b,x,y,z,w,h,d,tint,id='paint')=>b.box(x,y,z,w,h,d,tint,id)
+
+// A square painted lantern has flared sides, individually framed opal
+// glass panels and a capped pyramidal hood. The back plate extends to
+// the wall, including where horizontal boards have a projecting lap.
+function lantern(b,x,y,z,body,diffuser){
+  const band=(v,width)=>[[x-width,v,z+width],[x+width,v,z+width],
+    [x+width,v,z-width],[x-width,v,z-width]]
+  const sides=(a,c,id,tint)=>{
+    for(let i=0;i<4;i++)b.face(id,tint,a[i],a[(i+1)%4],c[(i+1)%4],c[i])
+  }
+  const lower=band(y-.084,.042),upper=band(y+.071,.073)
+  sides(lower,upper,'archSign',diffuser)
+  sides(band(y+.079,.097),band(y+.141,.022),'paint',body)
+  sides(band(y+.065,.097),band(y+.079,.097),'paint',body)
+  block(b,x,y+.145,z,.046,.024,.046,body)
+  for(let j=0;j<4;j++)b.line(...lower[j],...upper[j],.011,.011,body)
+  block(b,x,y-.092,z,.105,.024,.105,body)
+  block(b,x,y+.061,z*.5,.049,.024,z,body)
+}
+
+// Round bulkhead with cast rim and protective bars. The lens is a
+// shallow dish with its own normals instead of the side of a cylinder.
+function bulkhead(b,x,y,z,body,diffuser,guard){
+  const r=.091
+  b.pipe([x,y,.013],[x,y,z-.014],r,body,'paint',r+.007,10,false)
+  const point=(i,z,r)=>[x+Math.cos(i*Math.PI*.2)*r,y+Math.sin(i*Math.PI*.2)*r,z]
+  for(let i=0;i<10;i++){
+    const a=point(i,z-.014,r+.007),q=point(i+1,z-.014,r+.007)
+    const c=point(i+1,z,r-.012),d=point(i,z,r-.012)
+    b.face('paint',body,a,q,c,d)
+    b.face('archSign',diffuser,[x,y,z+.019],d,c)
+  }
+  if(guard)for(let i=-1;i<=1;i++)block(b,x,y+i*.043,z+.011,.173-.022*Math.abs(i),.009,.023,body)
+}
+
+function sconce(b,p,x,y,base){
+  const key=(p.salt>>2)%8
+  const old=p.old&&!p.pavilion
+  const form=old&&key<4?0:!p.modern&&(key===5||key===4||!old&&key<2)?1:
+    p.modern&&key%2?2:3
+  const tone=(!old&&key===6)?nickel:steel[(p.salt>>3)%steel.length]
+  const diffuser=opal[(p.salt>>1)%opal.length]
+  const z=form===0?.204:form===1?.174:.21
+  const w=form===2?.094:form===1?.197:.139
+  recess(b,p.receiver,x,y,w+.013,.222,.102,.578)
+  block(b,x,y,.049,w*.9,.141,.121,tone)
+  if(form===0)lantern(b,x,y,z,tone,diffuser)
+  else if(form===1)bulkhead(b,x,y,z,tone,diffuser,key===5)
+  else if(form===2){
+    const h=.187+.029*(p.salt%4)
+    block(b,x,y,.146,w,h,.115,tone)
+    const depth=.042
+    block(b,x,y,z-depth*.5,w-.011,h-.069,depth,diffuser,'archSign')
+    block(b,x,y-h*.5+.022,.146,w+.001,.044,.119,tone)
+    block(b,x,y+h*.5-.022,.146,w+.001,.044,.119,tone)
+  }else{
+    const h=p.modern?.137:.18
+    block(b,x,y,.126,w,.207,.069,tone)
+    block(b,x,y,.177,w-.011,h,.071,diffuser,'archSign')
+    for(const side of [-1,1]){
+      block(b,x,y+side*(h*.5+.014),.167,w+.013,.033,.112,tone)
+      if(!p.modern)block(b,x+side*.054,y,.215,.012,h,.016,tone)
+    }
+    if(!p.modern&&key===3)block(b,x,y,.219,w-.009,.012,.014,tone)
+  }
+  const at=b.worldPoint(x,y,z),yaw=Math.atan2(b.m.elements[8],b.m.elements[0])
+  b.canopyLights??=[]
+  b.canopyLights.push([at.x,at.z,at.y,y-base,yaw,w,2])
+}
+
+function plate(b,p,x,y,width,number){
+  const type=(p.salt>>1)%6
+  const dark=type===0||type===3||type===5
+  const trim=type===4?nickel:p.old&&type===2?brass:dark?p.old?0x304640:ink:ivory
+  const letters=dark?ivory:ink
+  const w=Math.min(width,.126+.079*number.length)
+  const h=clamp(w*.544,.123,p.old?.161:.152)
+  const z=.097
+  recess(b,p.receiver,x,y,w+.013,h+.011,.079,.496)
+  bead(b,x-w*.5,x+w*.5,y-h*.5,y+h*.5,-.012,z,trim)
+  if(type===0||type===2){
+    const d=w*.5-.008
+    bead(b,x-d,x+d,y-h*.5+.008,y+h*.5-.008,z,z+.005,dark?ink:ivory)
+  }
+  for(const s of [-1,1]){
+    const u=x+s*(w*.5-.016)
+    b.face('paint',dark?nickel:ink,[u-.004,y-.004,z+.009],[u+.004,y-.004,z+.009],
+      [u+.004,y+.004,z+.009],[u-.004,y+.004,z+.009])
+  }
+  // A domestic address is printed or painted. Storefront signs alone
+  // receive electric illumination from the retail lettering material.
+  b.label(number,x,y,z+.009,w-.041,h*.98,letters,0,'vinyl')
+}
+
+function button(b,p,x,y){
+  const modern=p.modern||p.salt%4===1
+  const back=modern?ink:p.old?brass:p.trim
+  bead(b,x-.026,x+.026,y-.063,y+.062,.014,.119,back)
+  if(modern){
+    bead(b,x-.018,x+.018,y+.002,y+.052,.119,.123,0x111617)
+    bead(b,x-.015,x+.015,y-.037,y-.007,.119,.127,0xb1b6b0)
+  }else{
+    b.pipe([x,y,.117],[x,y,.133],.015,ivory,'paint',.012,6)
+  }
+}
+
+// Keep a safe margin at corners and window architraves. A narrow terrace
+// often only has a bell, leaving the address on the front letter box.
+export function entryFurniture(b,p,front,s,hole,cuts=[]){
+  if(b.level)return
+  const {x,y,room}=s
+  const reach=hole?.high?.84:hole?p.old?.661:.626:p.old?.831:.692
+  const spaces=[1,-1].map(side=>{
+    let stop=front.front.w*.5-x*side-.128
+    for(const q of cuts){
+      if(q===hole||q.a>=y+2.32||q.c<y+1.259)continue
+      const near=side>0?q.l-x:x-q.r
+      if(near>0)stop=Math.min(stop,near-(q.projected?.487:p.old?.197:.116))
+    }
+    return {side,width:stop-reach}
+  })
+  const favoured=(p.salt&16)?1:-1
+  const [larger,smaller]=spaces.sort((a,c)=>
+    Math.min(.584,c.width)-Math.min(.584,a.width)||favoured*c.side)
+  const only=smaller.width<.258
+  const wall=!s.canopy||s.covered||p.salt%5!==0
+  const light=only||p.salt%3?larger:smaller
+  if(wall&&light.width>.223&&room>1.966){
+    const u=x+light.side*(reach+Math.min(light.width*.5,.146+.027*(p.salt%4)))
+    const h=Math.min(room-.254,1.784+.086*((p.salt>>4)%5))
+    sconce(b,p,u,y+h,y)
+  }
+  const number=front.number
+  if(number&&number.length<=6&&larger.width>.18){
+    const slot=only||p.salt%4||smaller.width<.212?larger:smaller
+    const width=Math.min(slot.width-.014,.493)
+    const u=x+slot.side*(reach+Math.min(slot.width*.5,Math.max(.16,.074+.0395*number.length)))
+    if(width>.169&&width/number.length>.054){
+      const h=wall&&slot===light?1.373+.021*(p.salt%6):1.503+.048*(p.salt%5)
+      plate(b,p,u,y+h,width,String(number))
+    }
+  }
+  if(hole)button(b,p,hole.r+.032,y+1.237+.027*((p.salt>>1)%4))
+}

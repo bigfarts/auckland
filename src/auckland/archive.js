@@ -2,6 +2,7 @@
 // file where fetch() of a sibling binary is ordinarily blocked. All payloads
 // are inert compressed data. Only the sheet IDs come from the visitor.
 import {fitReservePaths} from './stokes-levels.js'
+import {measuredWalks} from './streetscape-measured-walks.js'
 import {parcelSheets} from './streetscape-lot-index.js'
 import {addPoles} from './streetscape-supply.js'
 import distribution from './streetscape-distribution.js'
@@ -135,6 +136,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null){
   const objects=JSON.parse(text.decode(raw.subarray(raw.length-count)))
   addPoles(objects,distribution[keyOf(i,j)])
   fitReservePaths(objects,i,j)
+  measuredWalks(objects.r)
   if(i===0&&j===1)junctionBanks(objects.l)
   if(i===1&&j===-1){
     restoreAlbertMedian(objects.c)

@@ -5,6 +5,7 @@
 // https://q-west.com/wp-content/uploads/2019/04/Torea-1.pdf
 // https://q-west.com/wp-content/uploads/2019/04/Korora.pdf
 // https://www.flickr.com/photos/155985502@N05/44058890661
+import {promenade,passengerBlocked,passengerLevel} from './ferry-passenger-access.js'
 import {pathBounds,within} from './world.js'
 import {outerBerths} from './ferry-berths.js'
 import {seawayNavigation} from './ferry-seaway.js'
@@ -20,6 +21,7 @@ export function berthed(id,[x,z],r,l,beam,y,gate,side,gap,aft,fore,shore=1.5){
   const heel=gap+(big?.45:.327),sill=big?.479:.291
   const f={id,x,z,r,c,s,l,w,y,gate,side,gap,aft,fore,shore,open,heel,sill,big,
     aisle:big?.785:.704,h:big?2.42:2.253,lamp:big?2.303:2.14}
+  f.decks=promenade(f)
   return f
 }
 // The nose and the notched stern are at different ends of these two
@@ -85,9 +87,14 @@ export function berthLabel(surfaces,x,z){
   }
 }
 
-export function aftStair(f){
-  if(f.id==='queensN'||f.dynamic&&f.gate<4.04)return
-  return {x:-(f.stairSide??f.side)*(f.w-.712),half:.463,from:1.447,to:Math.min(f.dynamic?f.gate-f.open-.336:Infinity,f.aft-.329,4.564)}
+
+// The six moored vessels stay in the wharf index. At each stair,
+// half-height is the switch between connected levels. A new arrival
+// with no previous walking height starts on the main boarding deck.
+function deckUnder(f,h){
+  if(h==null)return 0
+  const z=h-f.y,p=f.decks
+  return z<p.mid*.5?0:f.big&&z>(p.mid+p.top)*.5?2:1
 }
 // A hinged lip rests on the pontoon. Its slope is constant between the
 // two bearings, including when the outer edge is not square to the boat.
@@ -95,9 +102,10 @@ export function plateLevel(f,a){
   const t=Math.min(1,Math.max(0,(a+f.sill)/(f.heel+f.sill)))
   return f.y+.021+(f.shore+.035-f.y-.021)*t
 }
-export function ferryLevel(i,x,z){
+export function ferryLevel(i,x,z,h=null){
   const f=ferries[i],[u,d]=ferryLocal(f,x,z)
-  return Math.abs(d-f.gate)<=f.open&&f.side*u>f.w-f.sill?plateLevel(f,f.side*u-f.w):f.y
+  if(Math.abs(d-f.gate)<=f.open&&f.side*u>f.w-f.sill)return plateLevel(f,f.side*u-f.w)
+  return h==null?f.y:passengerLevel(f,u,d,deckUnder(f,h)).y
 }
 
 // A berth stays as surveyed until a connecting stop is available.
@@ -110,13 +118,15 @@ export function scheduled(f){
     default:return false
   }
 }
-export function ferryBlocked(x,z,operating=false){
+export function ferryBlocked(x,z,operating=false,h=null){
   if(x<1402||x>1632||z< -1784||z> -1534)return false
   for(const f of ferries){
     if(operating&&scheduled(f))continue
     if(Math.abs(x-f.x)>41||Math.abs(z-f.z)>41)continue
     const [u,d]=ferryLocal(f,x,z),v=Math.abs(u),a=f.side*u-f.w
     if(d<.133||d>f.l+.227||v>edgeAt(f,d)+.21&&a<0||a>f.heel+.026)continue
+    const blocked=passengerBlocked(f,u,d,deckUnder(f,h))
+    if(blocked!=null){if(blocked)return true;continue}
     const t=Math.abs(d-f.gate)
     if(a>-.461&&t<=f.open+.143){
       if(t>f.open-.224)return true
@@ -125,9 +135,6 @@ export function ferryBlocked(x,z,operating=false){
     if(v>edgeAt(f,d)+.196)continue
     if(d<1.071||d>f.l-.367||v>edgeAt(f,d)-.346)return true
     if(d>f.aft-.206&&d<f.fore+.206&&v>f.aisle-.204)return true
-    // Aft stairwell on the side opposite the primary opening.
-    const stair=aftStair(f)
-    if(stair&&Math.abs(u-stair.x)<stair.half+.22&&d>stair.from-.217&&d<stair.to+.201)return true
   }
   return false
 }

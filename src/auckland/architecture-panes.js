@@ -4,6 +4,7 @@ import {probeOrigin,localReflection} from '../reflections.js'
 import {reflectedStreet} from '../materials.js'
 import {solarLobes} from './architecture-solar.js'
 import {apertureVertex,roomInterior} from './architecture-rooms.js'
+import {domesticReflection} from './architecture-pane-optics.js'
 
 // A nearly smooth dielectric still reflects a small solid angle. Select a
 // physical lobe width in the street probe's own mip pyramid. Bounding the
@@ -61,7 +62,7 @@ export function paneMaterials(mat){
     Object.assign(s.uniforms,{reflectedStreet,probeOrigin})
     const room='varying vec2 casement;\nflat varying vec4 roomData;\n'
     s.vertexShader=room+s.vertexShader.replace('#include <begin_vertex>',apertureVertex)
-    s.fragmentShader=room+'uniform samplerCube reflectedStreet;\n'+occupied+glint+s.fragmentShader
+    s.fragmentShader=room+'uniform samplerCube reflectedStreet;\n'+occupied+glint+domesticReflection+s.fragmentShader
       .replace('#include <opaque_fragment>',roomInterior)
   }
   const rail=mat.balustrade=new T.MeshPhongMaterial({vertexColors:true,specular:0xabbab9,

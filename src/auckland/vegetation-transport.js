@@ -123,14 +123,23 @@ export const tissueFrame=shoot=>`
   tissueBase=(localPoint+vec3(6.,1.,6.))*(1./12.);
   vec3 strand=inverse(mat3(treeFrame))*sunBearing;
   tissueRay=vec4(normalize(strand)*(1./12.),standLayer);
+  if(uv.x>=0.){
+    // Resolve the same root for the crown and its separate tip meshes.
+    // Shelter and flush vary among trees and across a single crown.
+    vec2 seed=fract(treeFrame[3].xz*vec2(.713,.427));
+    float family=fract(dot(seed,vec2(5.067,7.341)))-.5;
+    float lift=clamp(localPoint.y*.141-.877,-.591,.543);
+    float shade=.943+.157*seed.x+.119*lift;
+    vColor.rgb*=vec3(.989+.253*family+.127*lift,1.,1.-.211*family-.097*lift)*shade;
+  }
 `
 
 export const tissueLight=planeLeaf=>`
-  {
+  if(leafUV.x>=0.){
     float sunWindow=smoothstep(.013,.274,sunBearing.y);
+    sunWindow*=smoothstep(.017,.138,transmittedSun.g);
     float distanceM=length(vViewPosition);
     float fine=1.-smoothstep(74.,158.,distanceM);
-    float exposure=smoothstep(.091,.322,diffuseColor.g);
     float roof=.738;
     float thick=1.;
     if(fine>.001&&sunWindow>.001){
@@ -155,16 +164,16 @@ export const tissueLight=planeLeaf=>`
     // cascaded direct light. Separate it from light filtered by tissue.
     float openBeam=exp(-thick);
     float age=smoothstep(4.61,10.62,leafLayer.w);
-    float filtered=(exp(-.291*thick)-openBeam)*(.238+.762*roof);
-    vec3 spectrum=${planeLeaf?'vec3(1.034,1.339,.33)':'vec3(.818,1.174,.457)'};
-    vec3 sunThrough=diffuseColor.rgb*spectrum*filtered*transmittedSun*mix(.618,1.,age);
-    float sky=exp(-.339*thick);
-    float contrast=mix(.716,1.206,sky);
-    vec3 reflection=${planeLeaf?'vec3(1.667,1.146,.631)':'vec3(1.136,1.109,.978)'};
-    reflection=mix(vec3(1.131,1.061,.989),reflection,age);
-    float coloured=smoothstep(.026,.469,transmittedSun.g);
+    float filtered=(exp(-.423*thick)-openBeam)*(.141+.859*roof);
+    float forward=max(0.,-dot(normalize(vViewPosition),mat3(viewMatrix)*sunBearing));
+    filtered*=.606+.863*forward*forward;
+    vec3 spectrum=${planeLeaf?'vec3(1.037,1.067,.483)':'vec3(.775,.923,.539)'};
+    vec3 sunThrough=diffuseColor.rgb*spectrum*filtered*transmittedSun*mix(.572,1.,age);
+    // Directional shadows already attenuate the sun and its highlights.
+    // Only attenuate the hemispherical component inside the crown. This
+    // keeps sun flecks on inner branches and avoids tinting the sky twice.
+    float enclosure=(1.-exp(-.358*thick))*fine*sunWindow;
+    outgoingLight-=reflectedLight.indirectDiffuse*vec3(.518,.456,.261)*enclosure;
     outgoingLight+=sunThrough*sunWindow;
-    ${planeLeaf?'contrast*=mix(.572,1.02,smoothstep(.016,.289,outgoingLight.g));':''}
-    outgoingLight*=mix(vec3(1.),reflection*(contrast+.178*exposure),coloured*sunWindow);
   }
 `

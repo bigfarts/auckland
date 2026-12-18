@@ -29,14 +29,14 @@ export function deckIndex(decks){
       index.get(k).push(m)
     }
   }
-  return (x,z)=>{
+  return (x,z,h=null)=>{
     const sections=index.get(key(cell(x),cell(z)))
     if(!sections)return null
     let top=null
     for(const m of sections){
       if(x<m.a||x>m.c||z<m.b||z>m.d||!within(m.ring,x,z))continue
       if(m.holes.some(p=>within(p,x,z)))continue
-      const height=m.voyage!=null?ferryLevel(m.voyage,x,z):m.id===oneWa?landingLevel(x,z):m.id===pier4?pierLevel(x,z):
+      const height=m.voyage!=null?ferryLevel(m.voyage,x,z,h):m.id===oneWa?landingLevel(x,z):m.id===pier4?pierLevel(x,z):
         m.id===teWananga?plazaLevel(x,z):m.id===wharekura?westLevel(x,z):m.y
       if(height==null)continue
       if(top===null||height>top)top=height

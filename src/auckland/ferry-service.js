@@ -2,7 +2,7 @@ import {gateList,hullFor,shorePoint} from './ferry-slips.js'
 import {voyage,motion,wrap} from './ferry-motion.js'
 import {seawayAt,seawayBlocked} from './seaway-access.js'
 import {overlook} from './ferry-seaway.js'
-import {passengerBlocked,passengerLevel,promenade} from './ferry-passenger-access.js'
+import {passengerBlocked,passengerLevel} from './ferry-passenger-access.js'
 import {edgeAt,ferryPoint,ferryLocal,plateLevel} from './quay-ferries.js'
 
 const clamp=(t,a,b)=>Math.min(b,Math.max(a,t))
@@ -135,8 +135,7 @@ export class FerryService{
     if(!from||!to)return
     const key=[leg.trackId,leg.route,leg.from.id,from.slot,leg.to.id,to.slot].join('/')
     if(!this.paths.has(key)){
-      const hull=hullFor(leg,from,to)
-      const f=hull.vehicle?hull:{...hull,decks:promenade(hull)}
+      const f=hullFor(leg,from,to)
       const path=voyage(leg.track,from,to,f,leg.route)
       this.paths.set(key,path)
     }

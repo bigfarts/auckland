@@ -491,6 +491,9 @@ function arcadeAprons(walk,points,pads){
   }
 }
 function apronPlan(region,m){
+  // The historic Sonoma and University House on Princes have gated
+  // garden frontages. Their office/retail tags do not imply a car park.
+  if(m.id===3973006||m.id===3973002)return
   if(dismantled.has(m.id))return
   if(apronCache.has(m))return apronCache.get(m)
   const k=m.r[6]

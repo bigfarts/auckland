@@ -110,7 +110,7 @@ function hardstands(g,b,radius){
 // can be used to verify terrain contact and normals in a headless worker.
 export function roadLayers(b,pad=2){
   const {cx,cz,region}=b,radius=b.size/2
-  const items=[],kerbs=[],areas=[],ids=new Set(),pools=[]
+  const items=[],kerbs=[],areas=[],ids=new Map(),pools=[]
   const close=(p,s,x,z,margin)=>{
     const area=pathBounds(p,s,x,z)
     return area.a<cx+margin&&area.b<cz+margin&&area.c>cx-margin&&area.d>cz-margin
@@ -128,10 +128,15 @@ export function roadLayers(b,pad=2){
     for(const r of tile.r){
       const [id,k,w,lanes,flags,speed,name,p]=r
       if(flags&6||!close(p,.05,x,z,radius+pad+20))continue
-      const tag=id+':'+(p[0]+x*20)+':'+(p[1]+z*20)
-      if(ids.has(tag))continue
-      ids.add(tag)
-      items.push({x,z,p,k,w:w*.01,lanes,flags,speed,name,id,road:isRoad(r)})
+      // Adjacent survey sheets clip the same way at different vertices.
+      // A short collar can arrive before a full path (e.g. Manukau
+      // Station). Keep the longest copy of each directed first segment.
+      const tag=id+':'+(p[0]+x*20)+':'+(p[1]+z*20)+':'+(p[2]-p[0])+':'+(p[3]-p[1])
+      const at=ids.get(tag)
+      if(at!==undefined&&items[at].p.length>=p.length)continue
+      const index=at??items.length
+      ids.set(tag,index)
+      items[index]={x,z,p,k,w:w*.01,lanes,flags,speed,name,id,road:isRoad(r)}
     }
     for(const rings of tile.c){
       if(close(rings[0],.02,x,z,radius+pad))kerbs.push({x,z,rings})

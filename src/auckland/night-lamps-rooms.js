@@ -10,16 +10,29 @@ export function roomApertures(group){
     if(mesh.name!=='Auckland housePane')continue
     const {position,uv}=mesh.geometry.attributes
     const p=position.array,u=uv.array,e=mesh.matrixWorld.elements
-    for(let i=0,j=0;i+7<u.length;i+=8,j+=12){
-      const id=Math.floor(.5*u[i])-1
-      if(id<0||u[i+1]<2||u[i+2]-u[i]<.997||u[i+7]-u[i+1]<.997)continue
+    // Arched fanlights and gable windows can introduce untagged triangles
+    // between domestic quads. Advance one vertex at a time until the
+    // bottom-left UV of another measured opening appears.
+    for(let i=0;i+7<u.length;i+=2){
+      if(u[i]<2||u[i+1]<2||u[i]%2!==0||u[i+2]!==u[i]+1||u[i+3]!==u[i+1])continue
+      const id=Math.floor(.5*u[i])-1,j=i*1.5
+      // Small privacy lights in a single front door share a lamp and
+      // are already illuminated by the adjacent porch and wall fittings.
+      if(id>=8192)continue
+      const v=u[i+1]%2,dv=u[i+7]-u[i+1]
+      // A villa has two physical sashes, sometimes with the lower one
+      // raised. Recover the full aperture once from the lower sheet.
+      const paired=dv>.497&&dv<.503&&v<.21&&u[i+8]===u[i]&&
+        u[i+9]===u[i+1]-v+.5&&u[i+15]===u[i+1]-v+1
+      if(!paired&&(v!==0||dv!==1))continue
       const x=(p[j]+p[j+6])*.5,z=(p[j+2]+p[j+8])*.5
       const dx=p[j+3]-p[j],dz=p[j+5]-p[j+2]
-      const w=Math.hypot(dx,dz),h=p[j+10]-p[j+1]
+      const w=Math.hypot(dx,dz),h=(p[j+10]-p[j+1])/dv
       if(w<.31||h<.32)continue
       const yawX=(e[8]*dx-e[0]*dz)/w,yawZ=(e[10]*dx-e[2]*dz)/w
-      out.push(e[12]+e[0]*x+e[8]*z,e[13]+p[j+1]+h*.5,e[14]+e[2]*x+e[10]*z,id%1024,
+      out.push(e[12]+e[0]*x+e[8]*z,e[13]+p[j+1]+h*(.5-v),e[14]+e[2]*x+e[10]*z,id%1024,
         yawX,yawZ,w*.5,h*.5)
+      i+=paired?14:6
     }
   }
   return new Float32Array(out)

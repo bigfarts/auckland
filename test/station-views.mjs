@@ -56,6 +56,7 @@ try{
     await page.screenshot({path:join(out,id+'.jpg'),quality:96})
   }
 }finally{
+  await page.close()
   await browser.close()
 }
 if(errors)throw new Error(errors+' rendering errors')

@@ -4,6 +4,7 @@
 import {scienceBuilding,scienceArcade,scienceFloor,scienceBlocked,scienceMaterials} from './university-science.js'
 import {libraryBuilding,libraryArcade,libraryFloor,libraryBlocked,libraryMaterials} from './university-library.js'
 import {clockBuilding,clockArcade,clockFloor,clockBlocked,clockMaterials} from './university-clock.js'
+import {princesBuilding,princesArcade,princesFloor} from './university-princes.js'
 import {nathanBuilding,nathanArcade,nathanFloor,nathanBlocked} from './university-nathan.js'
 import {campusBuilding,campusArcade,businessFloor,businessBlocked,businessMaterials} from './university-campus.js'
 import {campusFloor,campusBlocked} from './university-levels.js'
@@ -12,17 +13,17 @@ const onCampus=(x,z)=>x>=1190&&x<=2460&&z>=-1160&&z<=240
 
 export function universityBuilding(b,m){
   return onCampus(m.x,m.z)&&(
-    clockBuilding(b,m)||nathanBuilding(b,m)||
+    clockBuilding(b,m)||nathanBuilding(b,m)||princesBuilding(b,m)||
     libraryBuilding(b,m)||scienceBuilding(b,m)||campusBuilding(b,m))
 }
 export function universityArcade(id,x,z,r){
   return onCampus(x,z)&&(
-    clockArcade(id,x,z,r)||nathanArcade(id,x,z,r)||
+    clockArcade(id,x,z,r)||nathanArcade(id,x,z,r)||princesArcade(id,x,z,r)||
     libraryArcade(id,x,z,r)||scienceArcade(id,x,z,r)||campusArcade(id,x,z,r))
 }
 export function universityFloor(x,z,current){
   if(!onCampus(x,z))return null
-  return clockFloor(x,z,current)??nathanFloor(x,z)??libraryFloor(x,z,current)??scienceFloor(x,z,current)??
+  return clockFloor(x,z,current)??nathanFloor(x,z)??princesFloor(x,z)??libraryFloor(x,z,current)??scienceFloor(x,z,current)??
     businessFloor(x,z,current)??campusFloor(x,z,current)
 }
 export function universityBlocked(x,z,r=.218,current=null){

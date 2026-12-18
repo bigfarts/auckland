@@ -44,6 +44,19 @@ const folded=`
   #include <opaque_fragment>
 `
 export function steelMaterials(mat){
+  const parent=mat.archSign,sign=parent.onBeforeCompile
+  const room=mat.facultyInterior=parent.clone()
+  room.customProgramCacheKey=()=> 'Science and Recreation occupied interiors'
+  room.onBeforeCompile=(shader,renderer)=>{
+    sign.call(parent,shader,renderer)
+    shader.fragmentShader=shader.fragmentShader.replace('outgoingLight+=luminous(vColor.rgb*.963);',`
+      vec3 bounce=diffuseColor.rgb*vec3(.252,.229,.201);
+      float hours=smoothstep(5.62,6.92,localHours)*(1.-smoothstep(21.17,22.36,localHours));
+      float ceiling=clamp((transpose(mat3(viewMatrix))*normal).y,0.,1.);
+      float gain=.763+.395*ceiling;
+      outgoingLight+=gain*(bounce*(1.-nightLevel)+luminous(bounce*(.095+.546*hours)));
+    `)
+  }
   const sheet=mat.balustrade,prepare=sheet.onBeforeCompile
   const m=mat.hiwaSteel=sheet.clone()
   m.transparent=false

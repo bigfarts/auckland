@@ -19,6 +19,7 @@ const fields=[
 export function climatePanel(view,onOpen,save){
   const clock=view.climate
   const panel=$('climatePanel'),bar=$('sunTime'),date=$('sunDate')
+  const season=$('season')
   const badge=$('clockBadge'),button=$('climateButton')
   const speed=Array.from(panel.querySelectorAll('[data-clock]'))
   const choices=Object.keys(shape).map(name=>{
@@ -56,6 +57,10 @@ export function climatePanel(view,onOpen,save){
     $('localTime').value=readout
     $('clockZone').textContent=s.zone
     if(document.activeElement!==date)date.value=s.date
+    const month=Number(s.date.slice(5,7))
+    const label=['Summer','Autumn','Winter','Spring'][Math.floor(month%12/3)]
+    if(season.options[0].textContent!==label)season.options[0].textContent=label
+    season.value=''
     bar.value=s.minutes
     bar.setAttribute('aria-valuetext',readout+' '+s.zone)
     const rise=clock.solar.sunrise,fall=clock.solar.sunset
@@ -114,6 +119,11 @@ export function climatePanel(view,onOpen,save){
     input.oninput=()=>set({[key]:+input.value/unit})
   }
   bar.oninput=()=>set({hours:+bar.value/60})
+  season.onchange=()=>{
+    // Seasons are shortcuts into the single Auckland calendar. Keep the
+    // selected local hour and year, including the change to NZST.
+    if(season.value)set({date:clock.local.date.slice(0,5)+season.value})
+  }
   date.onchange=()=>{if(date.value&&date.checkValidity())set({date:date.value})}
   date.onblur=()=>date.value=clock.date
   $('sunrise').onclick=()=>set({hours:clock.solar.sunrise/60})

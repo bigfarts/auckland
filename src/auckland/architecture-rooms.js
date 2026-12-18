@@ -11,7 +11,7 @@ export function roomCoordinates(b,from,m,win){
   const {u,p}=pane
   const key=hash(win.x,win.y,m.id+364)&1023
   const shape=m.period==='villa'?1:m.bungalow?2:m.modern?3:0
-  const room=2*(1+key+1024*shape+(win.sliding?4096:0))
+  const room=2*(1+key+1024*shape+(win.sliding?4096:0)+(win.obscure?8192:0))
   for(let i=from;i<u.length;i+=8){
     const at=i*1.5
     const width=Math.hypot(p[at]-p[at+3],p[at+2]-p[at+5])
@@ -47,6 +47,7 @@ export const roomInterior=`
   float keyM=measured?floor(roomData.x+.5):floor(1024.*fract(dot(vColor.rgb,vec3(53.474,147.592,69.557))));
   float typeM=floor(roomData.y+.5);
   bool doorM=typeM>=4.;
+  bool obscureM=typeM>=8.;
   bool sashM=mod(typeM,4.)==1.;
   bool metalM=mod(typeM,4.)==3.;
   float seed=tenantRandom(vec2(keyM+.37,.731));
@@ -181,12 +182,26 @@ export const roomInterior=`
   colour=mix(colour,clothLight,fabric);
   colour*=.592+.408*smoothstep(.001,.067,channel);
   vec3 reflection=reflect(-toEye,outM);
-  reflection+=.0047*(spanM*st.x+upM*(st.y+.329*st.x));
-  vec3 glow=min(vec3(3.8),paneReflection(reflection,.0051,vViewPosition));
+  reflection+=(metalM?.0016:.0038)*(spanM*st.x+upM*(st.y+.329*st.x));
+  float gloss=.00156+.00193*seed;
+  float patterned=1.;
+  if(obscureM){
+    // Rolled glass in the leaf, fanlight and side lights. Filter narrow
+    // flutes into the diffuse transmission at normal walking distance.
+    float detailGlass=1.-smoothstep(.002,.013,pix);
+    vec2 ripple=sin(metric*vec2(483.,518.)+sin(metric.yx*91.3)*1.716);
+    float flutes=mix(ripple.x*ripple.y,sin(437.*metric.x),step(.636,seed));
+    patterned=1.+detailGlass*.17*flutes;
+    reflection+=detailGlass*(spanM*flutes+upM*ripple.x*.41)*.009;
+    colour=mix(colour,vColor.rgb*(.216+.091*sunlit),.833)*patterned;
+    gloss=.0031+.0032*dye;
+  }
+  vec3 glow=min(vec3(4.1),windowView(reflection,outM,vViewPosition,gloss));
   if(weatherMode<.5)glow=max(glow,vec3(.176,.264,.335)*smoothstep(.03,.69,reflection.y));
-  float coat=.143+.587*pow(clamp(1.-facing,0.,1.),4.56);
+  float layers=metalM?3.42+.57*dye:sashM?2.:2.08+.39*seed;
+  float coat=paneReflectance(facing,layers);
   vec3 glazing=mix(vec3(.817,.953,.967),vec3(1.,.992,.941),dye);
-  outgoingLight=.142*outgoingLight+colour*(1.-coat*.691)+glazing*glow*coat;
+  outgoingLight=(.105*outgoingLight+colour)*(1.-coat)+glazing*glow*coat;
   float litPane=smoothstep(.002,.184,sunlit)*smoothstep(.001,.153,NdotL);
   outgoingLight+=sunnyPane(reflection,facing,.124,litPane)*.684;
   if(nightLevel>.002){
@@ -213,7 +228,8 @@ export const roomInterior=`
     vec3 diffuser=(.178+pool*.336)*fold*(linen*5.16+.396);
     roomLight=mix(roomLight,diffuser,fabric*translucency);
     float bulb=light*(1.-.937*fabric)*(dye>.718?3.52:3.09);
-    outgoingLight+=source*(roomLight+bulb)*(1.-.783*coat);
+    if(obscureM)roomLight=mix(roomLight,vec3(.374,.343,.301),.886)*patterned;
+    outgoingLight+=source*(roomLight+(obscureM?0.:bulb))*(1.-.783*coat);
   }
   outgoingLight*=.501+.499*smoothstep(-.016,.033,channel);
   #include <opaque_fragment>

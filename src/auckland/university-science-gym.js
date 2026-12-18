@@ -33,6 +33,7 @@ function weights(f,z,index){
 }
 
 export function weightRoom(f){
+  f=f.room()
   const front=elevation(f,[gym,southGym],[gym,northGym])
   const span=front.w
   if(f.coarse){

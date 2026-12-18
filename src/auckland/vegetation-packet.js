@@ -13,11 +13,19 @@ const canopy=new Set(['coast','rock','broad','bush','fig','kauri','podocarp','th
 // height (22), reach (23), LOD scale (24) and squared visibility limit.
 export const stride=26
 
-function place(data,k,t,form,quality){
-  const a=t.yaw??t.key*.00421,c=Math.cos(a),s=Math.sin(a)
+// The clearance solver and the instances use the same spread, azimuth
+// and lean. The horizontal axes can be fitted to more than one facade.
+export function treeAxes(data,k,t,form){
+  if(t.fittedAxes){
+    data.set(t.fittedAxes,k)
+    return
+  }
+  // Both ends of a clipped plant follow the same measured row, so a
+  // half-turn varies the exposed forks without changing the footprint.
+  const turn=form==='hedge'&&t.yaw!==undefined&&(t.key&1)?Math.PI:0
+  const a=(t.yaw??t.key*.00421)+turn,c=Math.cos(a),s=Math.sin(a)
   const width=t.wet?.232:form==='shrub'||form==='scrub'||form==='flowers'?.201:form.startsWith('nikau')?.31:.259
   const x=t.rx*width,z=t.rz*width,h=t.h*.097
-  const stone=form==='basalt'||form==='stone'
   data[k]=x*c
   data[k+2]=-(t.yaw===undefined?z:x)*s
   data[k+4]=t.dx*.124;data[k+5]=h;data[k+6]=t.dz*.124
@@ -31,6 +39,11 @@ function place(data,k,t,form,quality){
       data[j+2]-=normal*nz
     }
   }
+}
+
+function place(data,k,t,form,quality){
+  treeAxes(data,k,t,form)
+  const h=data[k+5],stone=form==='basalt'||form==='stone'
   // The upper terrain skin sits 132 mm above the base. Tiny plants
   // need a proportionally shallower root than a full-size tree.
   const grade=stone?.129:groundHugging.has(form)?.132-Math.min(.077,.041*t.h):.055
@@ -74,14 +87,16 @@ function place(data,k,t,form,quality){
   data[k+25]=limit*limit
 }
 
+export function treeForm(t){
+  let kind=t.vault!==undefined&&!t.raised?'vault'+t.vault:t.avenue?'avenue':species(t)
+  if(kind==='verge'&&t.raised&&t.h<4.851)kind=t.h<3.941?'young':'standard'
+  const mamaku=kind==='fern'&&(t.h>7.711||(t.key>>>5)%5<2)
+  return (t.raised&&!t.bank?'road-':'')+(mamaku?'mamaku':compactPalm(t)?'fanCompact':kind)
+}
 export function treePacket(trees,quality){
   const groups=new Map()
   for(const t of trees){
-    let kind=t.vault!==undefined&&!t.raised?'vault'+t.vault:t.avenue?'avenue':species(t)
-    if(kind==='verge'&&t.raised&&t.h<4.851)kind=t.h<3.941?'young':'standard'
-    const mamaku=kind==='fern'&&(t.h>7.711||(t.key>>>5)%5<2)
-    const fan=compactPalm(t)
-    const form=(t.bank?'bank-':t.raised?'road-':'')+(mamaku?'mamaku':fan?'fanCompact':kind)
+    const form=(t.bank?'bank-':'')+treeForm(t)
     if(!groups.has(form))groups.set(form,[])
     groups.get(form).push(t)
   }

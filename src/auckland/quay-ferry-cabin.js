@@ -4,7 +4,7 @@
 import {plate} from './quay-ferry-signs.js'
 import {promenadeDeck} from './quay-ferry-prom.js'
 import {aroundFlight,houseSizes} from './ferry-passenger-access.js'
-import {aftStair,edgeAt} from './quay-ferries.js'
+import {edgeAt} from './quay-ferries.js'
 
 const white=0xe5e7e3,trim=0xd0d6d5,frame=0x23292d,glazing=0x24353f,steel=0x8e969b
 const safety=0xd1a33a,door=0x343f45,rim=0x6c777c
@@ -176,26 +176,23 @@ export function passengerCabin(b,f){
   const {h,fore,w}=f
   if(b.level){
     const from=1.131,to=fore+.337
-    const stairs=aftStair(f),edge=w-.08
+    const edge=w-.08
     if(f.dynamic){
       b.box(0,h+.136,-1.168,.372,.219,.207,rim)
       b.box(0,h+.135,-1.112,.204,.145,.171,0xe8e3cf)
     }
     const plank=(l,r,d,e)=>b.box((l+r)*.5,h+.061,-(d+e)*.5,r-l,.162,e-d,white,'marine')
-    if(f.decks)aroundFlight(f.decks.stairs[0],-edge,edge,from,to,plank)
-    else if(stairs){
-      const {x,half,from:a,to:c}=stairs
-      plank(-edge,edge,c,to)
-      plank(-edge,edge,from,a)
-      plank(-edge,x-half,a,c)
-      plank(x+half,edge,a,c)
-    }else plank(-edge,edge,from,to)
+    aroundFlight(f.decks.stairs[0],-edge,edge,from,to,plank)
     for(const s of [-1,1]){
       b.box((w-.146)*s,h-.024,-(from+to)*.5,.147,.144,to-from,trim,'marine')
       // A pair of columns under the aft soffit leave room at the plate.
       b.box((w-.253)*s,h*.5,-1.353,.093,h,.115,0xadb6b8)
     }
   }else{
+    for(const d of f.decks.aftLights??[])for(const sign of [-1,1]){
+      b.box(sign*.94,h-.071,-d,.217,.098,.954,steel)
+      b.box(sign*.94,h-.123,-d,.148,.026,.878,0xe4e3d9,'archLantern')
+    }
     hullLetters(b,f)
     seating(b,f)
   }
@@ -325,25 +322,11 @@ function leisure(b,f,y,a,d,w){
     if(b.level){
       b.line(...last[0],...last[3],.437,.243,white,'marine')
       b.line(...row(0)[0],...row(0)[3],.131,.149,white,'marine')
-      if(!f.decks)b.box(s*(w-.47),y+.569,-(a+d)*.5,.461,.673,m-.277,0x454f59)
-    }else if(!f.decks){
-      const count=Math.round(m/.964)
-      for(let j=0;j<count;j++){
-        b.box(s*(w-.746),y+.897,-a-m*(j+.48)/count,1.102,.469,.114,0x2a4562)
-      }
     }
   }
   if(b.level){
-    const height=f.decks&&big?f.decks.top-.106:y+roof-.008
+    const height=big?f.decks.top-.106:y+roof-.008
     b.box(0,height,-(a+d)*.5-.053,w*2,.181,m+.253,white,'marine')
-    if(!f.decks)b.box(0,y+roof-.116,-(a+d)*.5-.084,w*1.903,.082,m+.119,rim)
-    if(!f.decks)b.box(0,y+roof*.5,-a-.067,w*1.969,roof,.094,0x4d585e)
-  }
-  if(f.decks||!big)return
-  if(!b.level)for(const s of [-1,1]){
-    b.box(s*(w-.902),y+1.102,-a+.013,.961,1.818,.109,trim)
-    b.box(s*(w-.902),y+1.359,-a+.082,.836,.941,.037,glazing,'marine')
-    b.box(s*(w-1.263),y+.964,-a+.117,.023,.219,.067,frame)
   }
 }
 
@@ -434,14 +417,7 @@ export function upperDeck(b,f){
   const inset=id==='queensS'?.566:id==='queensN'?.442:.079
   bridge(b,f,roof,tail,nose,span-inset,high)
   radar(b,f,nose-(big?3.844:2.62),y)
-  if(f.decks)promenadeDeck(b,f,bench,upperRail)
-  else if(b.level){
-    const stairs=aftStair(f)
-    const u=stairs?stairs.x+f.side*stairs.half:span
-    const v=stairs?span*f.side:-span
-    b.box((u+v)*.5,roof+.008,-(1.213+deck)*.5,Math.abs(u-v),.016,deck-1.213,0x848c90)
-    if(big)b.box(0,y-.073,-(1.518+deck+.766)*.5,w*2-.151,.156,deck+.766-1.518,white,'marine')
-  }
+  promenadeDeck(b,f,bench,upperRail)
   if(b.level){
     if(!big)b.box(0,roof+.204,-fore,w*2-.201,.336,.115,white,'marine')
     else{
@@ -459,13 +435,6 @@ export function upperDeck(b,f){
     if(big){
       upperRail(b,span*s,1.663,span*s,tail-.316,y+.019)
       if(b.level)b.box(span*s,roof+high*.5,-1.697,.089,high,.089,white)
-      if(!b.level&&!f.decks){
-        for(let j=0;j<=5;j++)
-          bench(b,s*2.267,2.343+j*.872,y+.021,5,0x979d9e)
-        for(let j=0;j<4;j++)bench(b,s*1.177,2.444+j*.944,roof+.021,4,0x305674)
-      }
-    }else if(!b.level&&!f.decks&&id!=='queensN'){
-      for(let j=0;j<2;j++)bench(b,s*1.066,2.086+j*.955,roof+.013,3,0x29527a)
     }
   }
   upperRail(b,-span,1.293,span,1.293,roof)

@@ -20,10 +20,10 @@ float treePhase(vec2 worldRoot){
 vec4 canopyCycle(float day){
   float opening=smoothstep(252.,291.,day);
   float leaf=1.-smoothstep(136.,169.,day)+opening;
-  float turn=smoothstep(103.,134.,day)*(1.-opening);
+  float turn=smoothstep(103.,134.,day)*(1.-smoothstep(172.,212.,day));
   float flush=opening*(1.-smoothstep(289.,330.,day));
-  float holiday=abs(mod(day+9.+182.5,365.)-182.5);
-  return vec4(leaf,turn,flush,1.-smoothstep(5.,27.,holiday));
+  float midsummer=abs(mod(day+9.+182.5,365.)-182.5);
+  return vec4(leaf,turn,flush,1.-smoothstep(5.,27.,midsummer));
 }
 vec4 treeCycle(vec2 worldRoot){
   return canopyCycle(canopyDay+26.*(treePhase(worldRoot)-.5));

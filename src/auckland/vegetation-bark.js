@@ -71,8 +71,8 @@ const barkVertex=`
   float girth=.5*(length(instanceMatrix[0].xyz)+length(instanceMatrix[2].xyz));
   vec2 scale=vec2(clamp(floor(girth+.46),1.,3.),clamp(instanceMatrix[1].y,.53,2.971));
   vec2 coord=uv*scale;
-  // The deep fissures in the pine and coastal profiles run along a limb.
-  if(barkType.z+barkType.w>.5)coord=vec2(.71*coord.y,-coord.x);
+  // Pine still carries its deep fissures along the original axis of a limb.
+  if(barkType.z>.5)coord=vec2(.71*coord.y,-coord.x);
   vMapUv=coord+seed.xy;
   vNormalMapUv=vMapUv;
 `
@@ -94,24 +94,27 @@ const albedo=`
   float grainStrength=1.-.52*plated+.19*ridged;
   float cavity=1.;
   float peelHeight=0.;
-  // Plane bark continues uninterrupted across fused collars. Blend
-  // projections in world space, preserving the measured relief and the
-  // local normal of each patch at the head of a fork.
+  // Keep the grain continuous around the root flare and fused collars.
+  // The same three projections carry the relief, albedo and normals.
+  bool planeWood=barkType.x>.5;
+  bool projected=barkType.z<.5;
   vec3 planeBlend=vec3(.0);
-  vec3 grainPoint=barkPoint.xyz*vec3(.612,.489,.612);
+  vec3 grainScale=planeWood?vec3(.612,.489,.612):vec3(.826,.467,.826);
+  vec3 grainPoint=barkPoint.xyz*grainScale;
   grainPoint.y+=.041*sin(2.31*grainPoint.x+1.67*grainPoint.z);
   vec3 grainDx=dFdx(grainPoint),grainDy=dFdy(grainPoint);
-  bool planeWood=barkType.x>.5;
-  if(planeWood){
-    vec3 worldFace=normalize((vec4(vNormal,0.)*viewMatrix).xyz);
-    planeBlend=pow(abs(worldFace),vec3(4.67));
-    planeBlend/=dot(planeBlend,vec3(1.));
+  if(projected){
+    vec3 worldFace=(vec4(vNormal,0.)*viewMatrix).xyz;
+    worldFace*=inversesqrt(max(.000001,dot(worldFace,worldFace)));
+    planeBlend=worldFace*worldFace;
+    planeBlend*=planeBlend;
+    planeBlend/=max(.00001,dot(planeBlend,vec3(1.)));
     #ifdef RELIEF_STEPS
       vec3 viewRay=normalize((vec4(vViewPosition,0.)*viewMatrix).xyz);
       float slope=dot(worldFace,viewRay);
       float weight=(1.-smoothstep(3.874,8.716,rangeM))*smoothstep(.073,.287,slope);
       if(weight>.001){
-        vec3 ray=(viewRay-worldFace*slope)*vec3(.612,.489,.612)*(.0139*weight/max(.237,slope));
+        vec3 ray=(viewRay-worldFace*slope)*grainScale*(.0139*weight/max(.237,slope));
         vec2 u=grainPoint.zy,v=grainPoint.xz,w=grainPoint.xy;
         if(planeBlend.x>.031)u=surfaceUV(u,ray.zy,grainDx.zy,grainDy.zy);
         if(planeBlend.y>.031)v=surfaceUV(v,ray.xz,grainDx.xz,grainDy.xz);
@@ -128,7 +131,7 @@ const albedo=`
     #endif
   }
   #ifdef RELIEF_STEPS
-    if(!planeWood){
+    if(!projected){
     // Project the viewing ray onto the two *actual* surface tangents
     // in metres. Each cut vertex therefore uses the same depth scale,
     // including on old, leaning or nearly horizontal leaders.
@@ -150,7 +153,7 @@ const albedo=`
     }
   #endif
   vec3 wood;
-  if(planeWood){
+  if(projected){
     wood=textureGrad(map,grainPoint.zy,grainDx.zy,grainDy.zy).rgb*planeBlend.x
       +textureGrad(map,grainPoint.xz,grainDx.xz,grainDy.xz).rgb*planeBlend.y
       +textureGrad(map,grainPoint.xy,grainDx.xy,grainDy.xy).rgb*planeBlend.z;
@@ -217,8 +220,18 @@ export function woodFinish(mat,kind){
     s.uniforms.woodBounce=mat.weather?.diffuseFlux||{value:new T.Vector3(1,1,1)}
     s.uniforms.barkNoise={value:pores()}
     s.uniforms.mossMap={value:mat.moss}
-    s.vertexShader='varying vec4 barkPoint; uniform vec4 barkType;\n'+s.vertexShader
+    s.uniforms.budDay=mat.weather?.canopyDay||{value:46}
+    s.vertexShader='varying vec4 barkPoint; uniform vec4 barkType; uniform float budDay;\n'+s.vertexShader
       .replace('#include <uv_vertex>',barkVertex)
+      .replace('#include <color_vertex>',`
+        #include <color_vertex>
+        // Terminal buds have separate vertices. They swell and green
+        // around September without turning the supporting twig green.
+        if(uv.y< -10.){
+          float spring=smoothstep(239.,273.,budDay)*(1.-smoothstep(284.,294.,budDay));
+          vColor.rgb*=mix(vec3(.72,.49,.313),vec3(2.13,3.57,1.19),spring);
+        }
+      `)
     s.fragmentShader='uniform vec3 woodBounce;\n'+barkFragment+s.fragmentShader
       .replace('#include <map_fragment>',albedo)
       .replace('#include <opaque_fragment>',`
@@ -227,12 +240,12 @@ export function woodFinish(mat,kind){
         #include <opaque_fragment>
       `)
       .replace('#include <normal_fragment_maps>',`
-        if(planeWood){
+        if(projected){
           vec2 nx=textureGrad(normalMap,grainPoint.zy,grainDx.zy,grainDy.zy).xy*2.-1.;
           vec2 ny=textureGrad(normalMap,grainPoint.xz,grainDx.xz,grainDy.xz).xy*2.-1.;
           vec2 nz=textureGrad(normalMap,grainPoint.xy,grainDx.xy,grainDy.xy).xy*2.-1.;
           vec3 detail=vec3(0.,nx.y,nx.x)*planeBlend.x+vec3(ny.x,0.,ny.y)*planeBlend.y+vec3(nz,0.)*planeBlend.z;
-          normal=normalize(normal+mat3(viewMatrix)*detail*.862);
+          normal=normalize(normal+mat3(viewMatrix)*detail*(planeWood?.862:1.086));
         }else{
           vec3 mapN=textureGrad(normalMap,atlas,du,dv).xyz*2.-1.;
           mapN.xy*=normalScale*grainStrength;

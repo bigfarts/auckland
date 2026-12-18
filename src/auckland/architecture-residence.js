@@ -319,7 +319,7 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
 function openings(b,e,p,layout,plan,grade,high,street){
   const {base,garage,door,steps,decks,windows}=plan
   if(garage)roller(b,p,garage,base,high,grade,plan.roller)
-  if(door)entrance(b,p,layout,steps,grade,plan.entry)
+  if(door)entrance(b,p,layout,steps,grade,plan.entry,plan.cuts)
   for(const {x,y,width} of decks)deck(b,p,x,y,width)
   for(const win of windows){
     const {x,y,w,h}=win

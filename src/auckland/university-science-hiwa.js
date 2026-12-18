@@ -111,6 +111,7 @@ function cafe(f){
   }
 }
 export function bleachers(f){
+  f=f.room()
   const ring=rectangle(west,north,east,south)
   screen(f,east)
   screen(f,west)

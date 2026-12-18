@@ -50,7 +50,7 @@ function drum(f){
   let d=0
   for(const [i,e] of edges.entries()){
     e.panel(0,e.w,43.115,end,0,cement,22)
-    if(i>sides*.54||i<2)neon(f,e,d)
+    if(i>sides*.54||i===0)neon(f,e,d)
     if(!f.coarse){
       e.panel(0,.021,level,end,.019,0x56524c)
       e.panel(0,e.w,45.148,45.185,.058,0x65514e)
@@ -113,6 +113,7 @@ function fittings(f){
 }
 const zincTrim=0xab9d90
 export function theatre(f){
+  f=f.room()
   const ring=rectangle(front,v0,54.674,-53.411)
   const skirt=[[front,v1],[42.959,-53.411],[front,-53.411]]
   const [s,e,n]=walls(f,ring)
@@ -122,8 +123,7 @@ export function theatre(f){
   }
   // This foyer is only enclosed along the street and the returns. Keep
   // its upper glass clear so the drum and neon read through the corner.
-  roof(f,ring,level,floor)
-  roof(f,skirt,level,floor)
+  for(const shape of [ring,skirt])f.face(floor,...shape.map(([u,v])=>[u,level,v]))
   roof(f,ring,48.327,warm,true)
   roof(f,skirt,48.327,warm,true)
   roof(f,ring,high,0x858986)

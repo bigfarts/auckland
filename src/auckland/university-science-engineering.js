@@ -3,6 +3,7 @@
 // profile. All thresholds match the ground and overpass systems here.
 // https://www.auckland.ac.nz/en/engineering/about-the-faculty/our-faculty/location-and-campuses.html
 // https://www.interstices.ac.nz/index.php/Interstices/issue/download/34/8 pp.124–127
+import {graftonBed,graftonGardens} from './university-science-gardens.js'
 import {engineering405} from './university-science-405.js'
 import {theatre,theatreBlocked,theatreFloor} from './university-science-foyer.js'
 import {elevation,walls,rectangle,roof,duct,entrance,steel,slate,black,ivory,silver,glass} from './university-science-parts.js'
@@ -194,6 +195,7 @@ function grafton(f){
 export function engineering(f){
   engineering405(f)
   grafton(f)
+  graftonGardens(f)
   symonds(f)
   theatre(f)
   conferenceCentre(f)
@@ -202,7 +204,7 @@ export function engineering(f){
 export function engineeringBlocked(u,v,r){
   if(u<29.831-r||u>104.026+r||v< -201.525-r||v> -2.29+r)return false
   const inside=(l,a,h,b)=>u>=l-r&&u<=h+r&&v>=a-r&&v<=b+r
-  if(inside(x0,back,x1,-78.055)||inside(44.535,-201.471,56.098,back)||
+  if(graftonBed(u,v,r)||inside(x0,back,x1,-78.055)||inside(44.535,-201.471,56.098,back)||
       inside(x1,-171.388,76.321,-79.484)||inside(76.19,-158.47,104.026,-66.886)||
       inside(83.73,-164.186,94.284,-158.32)||inside(83.733,-66.997,94.277,-64.189)||
       inside(54.368,-79.5,57.168,-56.52)||theatreBlocked(u,v,r))return true

@@ -6,7 +6,8 @@ import {gunzipSync} from 'node:zlib'
 import {FerrySchedule} from '../src/auckland/ferry-schedule.js'
 import {FerryService} from '../src/auckland/ferry-service.js'
 import {shorePoint} from '../src/auckland/ferry-slips.js'
-import {ferryPoint,ferryLocal} from '../src/auckland/quay-ferries.js'
+import {deckIndex} from '../src/auckland/quay-access.js'
+import {ferries,passengerDecks,ferryBlocked,ferryPoint,ferryLocal} from '../src/auckland/quay-ferries.js'
 import {catamaran} from '../src/auckland/quay-catamaran.js'
 import {District} from '../src/auckland/batch.js'
 
@@ -142,3 +143,40 @@ for(const {day,leg} of trials.values()){
 }
 console.log(trials.size,'passenger layouts,',steps,'walking samples,',transfers,
   'moving deck checks,',Math.ceil(highest*100),'cm maximum rise.')
+
+
+// Moored boats use the previous physical level rather than a rider id.
+// Ascend and descend each access route before returning to its gangway.
+const surface=deckIndex(passengerDecks())
+let moored=0
+for(const f of ferries){
+  const {decks:p,gate,side}=f,[a,b]=p.stairs
+  build(f)
+  const reached=a.across?4.169:6.208
+  const points=[[side*(f.w+.146),gate],[0,gate]]
+  if(a.across){
+    if(f.id==='queensN')points.push([0,2.829])
+    points.push([.671,points.at(-1)[1]],[.671,a.x],[-2.418,a.x],[-2.418,reached])
+  }else points.push([0,1.321],[a.x,1.321],[a.x,reached])
+  points.push([0,reached],[0,p.tail-.749])
+  if(b)points.push([0,6.449],[b.x,6.449],[b.x,2.237],[0,2.237],[0,p.tail-1.138])
+  let reachedTop=false,y=surface(...ferryPoint(f,...points[0]))
+  points.push(...points.slice(0,-1).reverse())
+  for(let i=1;i<points.length;i++){
+    const [u,d]=points[i-1],[v,e]=points[i]
+    const n=Math.ceil(Math.hypot(v-u,e-d)/.051)
+    for(let j=0;j<=n;j++){
+      const q=u+(v-u)*j/n,t=d+(e-d)*j/n,[x,z]=ferryPoint(f,q,t)
+      const next=surface(x,z,y),why=[f.id,q,t,y].join(' ')
+      assert.ok(!ferryBlocked(x,z,false,y),'Moored obstruction '+why)
+      assert.ok(Number.isFinite(next)&&Math.abs(next-y)<.167,'Moored step '+why)
+      if(Math.abs(q)<f.w-f.sill-.018)probe(q,t,next,why)
+      y=next
+      if(near(y,f.y+(b?p.top:p.mid)))reachedTop=true
+      moored++
+    }
+  }
+  assert.ok(reachedTop,'Did not reach the top deck '+f.id)
+  assert.ok(near(surface(...ferryPoint(f,0,gate)),f.y))
+}
+console.log(ferries.length,'moored layouts,',moored,'walking samples.')

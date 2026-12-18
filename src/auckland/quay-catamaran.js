@@ -2,6 +2,7 @@
 // transom so the tunnel, chine, rubbing strips and waterline follow the
 // same curve. The submerged sections extend below the wave troughs.
 import {edgeAt} from './quay-ferries.js'
+import {promenade} from './ferry-passenger-access.js'
 import {passengerCabin,upperDeck} from './quay-ferry-cabin.js'
 import {outfitFerry} from './quay-ferry-fittings.js'
 
@@ -119,6 +120,9 @@ function hull(b,f){
     [.741*w,-.275,-l],[-.741*w,-.275,-l])
 }
 export function catamaran(b,f){
+  // A wharf worker can still receive a bare survey hull while replacing
+  // a loaded harbour tile. Build its passenger plan on demand.
+  if(!f.decks)f={...f,decks:promenade(f)}
   b.at(f.x,f.y,f.z,-f.r,()=>{
     hull(b,f)
     passengerCabin(b,f)

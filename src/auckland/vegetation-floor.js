@@ -5,7 +5,7 @@ import {pastureMask,pastureColour} from './vegetation-maunga.js'
 import {gardenFinish} from './vegetation-courts.js'
 import {bridgePoint} from './crossing.js'
 import {ponds} from './vegetation-ponds.js'
-import {pathBounds} from './world.js'
+import {pathBounds,nearSegment} from './world.js'
 import {woodlandCover,volcanic} from './vegetation-woodland.js'
 import {wetlandSubtype} from './vegetation-wetland-types.js'
 
@@ -37,12 +37,42 @@ function trails(tile){
   return list
 }
 
+// Continuous tree crowns can close above a clipped verge or a street
+// lined with planes. They darken the turf but don't imply a forest
+// floor. Reduce the estimated litter layer towards urban kerbs. Surveyed
+// forest and wetland polygons override this estimate in naturalCover.
+export function vergeCover(tile,mask){
+  let output
+  for(const [,k,w,,flags,,,p] of tile.r){
+    if(k<3||k>8||!(flags&128)||flags&6)continue
+    const half=w*.005,r=half+11
+    for(let j=2;j<p.length;j+=2){
+      const ax=p[j-2]*.05,az=p[j-1]*.05,bx=p[j]*.05,bz=p[j+1]*.05
+      const u0=Math.max(0,Math.floor((Math.min(ax,bx)-r)*.25))
+      const u1=Math.min(299,Math.floor((Math.max(ax,bx)+r)*.25))
+      const v0=Math.max(0,Math.floor((Math.min(az,bz)-r)*.25))
+      const v1=Math.min(299,Math.floor((Math.max(az,bz)+r)*.25))
+      for(let v=v0;v<=v1;v++)for(let u=u0;u<=u1;u++){
+        const i=u+v*300
+        if(!mask[i]||tile.zone[i]===5)continue
+        const edge=Math.sqrt(nearSegment(2+u*4,2+v*4,ax,az,bx,bz))-half
+        if(edge>=11)continue
+        const f=Math.max(0,(edge-2)/9)
+        const mixed=Math.round(mask[i]*(.173+.827*f*f*(3-2*f)))
+        output??=mask.slice()
+        if(mixed<output[i])output[i]=mixed
+      }
+    }
+  }
+  return output||mask
+}
+
 // Interpolate the canopy estimate on the CPU along with roads, drives
 // and kerbs. The worker keeps one small raster per live survey sheet.
 const canopies=new WeakMap()
 function litterMap(tile){
   if(canopies.has(tile))return canopies.get(tile)
-  const mask=woodlandCover(tile)
+  const mask=vergeCover(tile,woodlandCover(tile))
   let canvas=null
   const onCone=Math.abs(tile.x+600-9794)<3200&&Math.abs(tile.z+600+7555)<3000
   if(onCone||mask.some(value=>value>47)){

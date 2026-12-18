@@ -201,6 +201,38 @@ const layers={
   duff:[fallen,'plantDuff','litter',.314]
 }
 
+// Keep one complete field for film tiles, even while the renderer uses
+// the projection of just one corner. Most of a 35 m disc of grass is
+// behind the walker. Reject whole square metres before testing blades.
+// Each plane includes 0.5 m of camera motion, room for turning and a
+// cushion for the overhang and motion of a tall fern or seed head.
+function clipping(camera){
+  const m=camera.matrixWorld.elements
+  const planes=[]
+  const v=Math.tan(camera.fov*Math.PI/360)/camera.zoom
+  for(const axis of [0,4]){
+    const angle=Math.atan(axis===0?v*camera.aspect:v)+.17
+    const f=-Math.sin(angle)
+    for(const sign of [1,-1]){
+      const a=sign*Math.cos(angle)
+      const u=f*m[8]+a*m[axis],z=f*m[10]+a*m[axis+2]
+      const x0=u*cosine+z*sine,z0=z*cosine-u*sine
+      const y0=f*m[9]+a*m[axis+1]
+      planes.push(x0,y0,z0,.51+.987*(Math.abs(x0)+Math.abs(z0))+.74*Math.abs(y0))
+    }
+  }
+  return planes
+}
+
+function outside(planes,x,z,eye,a,b,c,d){
+  const low=Math.min(a,b,c,d)-eye+.132,high=Math.max(a,b,c,d)-eye+.132
+  for(let i=0;i<16;i+=4){
+    const y=planes[i+1]
+    if(planes[i]*x+y*(y>0?high:low)+planes[i+2]*z+planes[i+3]<0)return true
+  }
+  return false
+}
+
 class Sward extends T.LOD{
   constructor({x,z,size},packet,mat){
     super()
@@ -237,7 +269,7 @@ class Sward extends T.LOD{
     m.updateMatrixWorld(true)
     return m
   }
-  seeds(px,py,pz){
+  seeds(px,py,pz,planes){
     const {mat,x,z,size,ground:{mask,width,pad,heights,n,step}}=this
     const quality=mat.plantQuality,radius=reach(quality)
     const edge=radius*1.71+.72
@@ -253,6 +285,7 @@ class Sward extends T.LOD{
       const row=Math.floor(j/step),col=Math.floor(i/step),k=row*n+col
       if(this.replaced?.[k-row])continue
       const west=heights[k],east=heights[k+1],south=heights[k+n],far=heights[k+n+1]
+      if(planes&&outside(planes,i+.5-px,j+.5-pz,py,west,east,south,far))continue
       const sx0=(east-west)/step,sz0=(south-west)/step
       const sx1=(far-south)/step,sz1=(far-east)/step
       for(let idx=0;idx<(quality===2?40:24);idx+=8){
@@ -286,12 +319,25 @@ class Sward extends T.LOD{
     }
     if(this.heads)this.publish(this.heads,count,px,py,pz,edge)
   }
-  update(){
+  update(camera){
     const {mat,x,z,size}=this,p=mat.plantEye
-    if(this.previous.distanceToSquared(p)<.242)return
+    // Reflections have their own cameras, often looking away from the
+    // viewer. Don't let one of them replace the active walking frustum.
+    const primary=camera?.isPerspectiveCamera&&camera.position===p
+    const moved=this.previous.distanceToSquared(p)>=.242
+    if(!moved&&(!primary||this.aspect===camera.aspect&&this.zoom===camera.zoom&&
+      this.fov===camera.fov&&Math.abs(this.heading.dot(camera.quaternion))>.9979))return
     this.previous.copy(p)
     const [u,v]=toRegion(p.x,p.z),px=u-x,pz=v-z,py=p.y+home.alt
-    if(this.pasture)this.seeds(px,py,pz)
+    const near=Math.max(Math.abs(px-size*.5),Math.abs(pz-size*.5))<size*.5+32
+    let planes
+    if(primary){
+      this.heading??=new T.Quaternion()
+      this.heading.copy(camera.quaternion)
+      this.aspect=camera.aspect;this.zoom=camera.zoom;this.fov=camera.fov
+      if(near)planes=clipping(camera)
+    }else this.aspect=null
+    if(this.pasture)this.seeds(px,py,pz,planes)
     const radius=reach(mat.plantQuality),edge=radius+.75
     if(px< -edge||pz< -edge||px>size+edge||pz>size+edge){
       for(const layer in layers)if(layer!=='heads'&&this[layer])this[layer].visible=false
@@ -311,6 +357,7 @@ class Sward extends T.LOD{
       const replaced=this.replaced?.[k-row]||0
       if(replaced===3)continue
       const west=heights[k],east=heights[k+1],south=heights[k+n],far=heights[k+n+1]
+      if(planes&&outside(planes,i+.5-px,j+.5-pz,py,west,east,south,far))continue
       const sx0=(east-west)/step,sz0=(south-west)/step
       const sx1=(far-south)/step,sz1=(far-east)/step
       const growth=Math.sin((x+i)*.732+(z+j)*.591)*Math.sin((x+i)*.572-(z+j)*.583)

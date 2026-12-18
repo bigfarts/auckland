@@ -1,5 +1,6 @@
+import {clipped,shrub} from './vegetation-shrub.js'
 import {standard} from './vegetation-standards.js'
-import {gardenBedding,beddingPlant} from './vegetation-bedding.js'
+import {gardenBedding,beddingPlant,uprightCypress} from './vegetation-bedding.js'
 import {pukio,raupo} from './vegetation-reeds.js'
 import * as T from '../../vendor/three/three.module.js'
 import {harakeke} from './vegetation-harakeke.js'
@@ -8,7 +9,7 @@ import {manawa} from './vegetation-manawa.js'
 import {karamu,horoeka,astelia} from './vegetation-underleaf.js'
 import {scoria} from './vegetation-scoria.js'
 import {kiokio,kawakawa,creeper} from './vegetation-native.js'
-import {Surface,between,move,polar,vec,up,cross,tint,limb,blade,spray,axisFor} from './vegetation-geometry.js'
+import {Surface,between,move,polar,vec,up,cross,tint,limb,blade,axisFor} from './vegetation-geometry.js'
 import {jitterSeed,clamp,mix} from './world.js'
 
 // Species with fronds, strap leaves or low, many-stemmed crowns use the
@@ -398,94 +399,11 @@ function lilies(g,white,level){
   }
 }
 
-// Evergreen standards pruned to a closely rounded crown. Keep one
-// enclosed mass of foliage, with small shoots projecting beyond the cut.
-function clipped(g,bark,photos,level,roots,shoots){
-  const random=jitterSeed(38749)
-  const top=vec(.154,4.24,.058)
-  stem(bark,[vec(0,-1.12,0),vec(),vec(.084,1.79,.129),top],
-    [.418,.293,.217,.114],0x8c7351,level)
-  if(!level)for(let j=0;j<12;j++){
-    const a=j*turn,start=between(vec(),top,random(.263,.672))
-    const end=polar(a,random(1.82,2.297),random(3,6.456))
-    const elbow=between(start,end,.53).add(polar(a+1.381,.361,.091))
-    limb(bark,[start,elbow,end],[.094,.067,.021],5,tint(0xb99f81),{steps:2})
-  }
-  const count=[188,87,31][level]
-  for(let j=0;j<count;j++){
-    const sine=(j+.5)/count*2-1
-    const a=j*turn+random(-.133,.134)
-    const dir=polar(a,Math.sqrt(1-sine*sine),sine)
-    const light=.691+.392*sine+random(.046,.331)
-    const size=random(1.497,2.019)*[1,1.431,2.174][level]
-    const o=move(vec(0,5.227,0),dir,4.084-size*.911)
-    o.y=5.227+(o.y-5.227)*1.128
-    const axis=dir.clone().addScaledVector(up,.296).normalize()
-    const edge=axisFor(axis,random(-1.49,1.49))
-    spray(photos,o,edge,axis,size*1.357,size,tint(0xf2edc1,light),1,2-level)
-    if(!level){
-      shoots.push({o,u:edge,v:axis,r:size,bias:light,shade:.951})
-      while(roots.length<photos.p.length)roots.push(o.x,o.y,o.z)
-      const start=move(o,axis,size*.402)
-      for(let k=0;k<5;k++){
-        const d=axis.clone().multiplyScalar(random(.479,1.186)).addScaledVector(edge,random(-.56,.596))
-        const c=tint(k===3?0x839848:0x586b35,light)
-        blade(g,start,d,axisFor(d.clone().normalize(),k*1.874),.361,vec(0,-.136,0),c,3,.31)
-      }
-    }
-  }
-}
-
-function shrub(g,photos,form,level,roots,shoots){
-  const trim=form==='hedge',flowers=form==='flowers',scrub=form==='scrub'
-  const rnd=jitterSeed(trim?458:flowers?17432:scrub?1231:729)
-  const count=trim?53:scrub?46:39
-  const n=Math.ceil(count/[1,2.4,4.9][level])
-  for(let i=0;i<n;i++){
-    const f=rnd(.06,1),a=i*turn+rnd(-.27,.27)
-    const reach=(trim?2.62:3.18*Math.sqrt(1-f*f))*rnd(.718,1.124)
-    const y=(trim?6.61:6.78)*f
-    const end=polar(a,reach,y),base=polar(a,reach*.092,-.916)
-    if(!level){
-      const mid=between(base,end,.573).add(polar(a+1.281,.315,.282))
-      limb(g,[base,mid,end],[.078,.046,.014],4,tint(0x4b3d2e))
-    }
-    for(let j=0;j<(level?2:3);j++){
-      const s=between(base,end,(j?.731:1)*[1,.856,.731][level])
-      const tilt=a+j*2.14
-      const v=polar(tilt,rnd(.18,.84),rnd(.46,1.12)).normalize()
-      const u=axisFor(v,rnd(-1.16,1.28))
-      const size=rnd(2.094,3.319)*[1,1.397,1.722][level]
-      const box=flowers&&f>.456&&j===0?4:scrub&&i===23&&j===0?2:1
-      const bias=rnd(.74,1.134)
-      const col=tint(scrub?0xe3e5b5:0xf9f6df,bias*(.479+f*.538))
-      spray(photos,s,u,v,size*1.239,size,col,box,2-level)
-      if(!level){
-        if(box===1){
-          shoots.push({o:s,u,v,r:size,bias,shade:.443+f*.52})
-          while(roots.length<photos.p.length)roots.push(s.x,s.y,s.z)
-        }else while(roots.length<photos.p.length)roots.push(photos.p[roots.length])
-      }
-      if(!level&&j===0)for(let k=0;k<3;k++){
-        const dir=polar(tilt+turn*k,rnd(.286,.543),rnd(-.17,.58))
-        const root=move(s,v,rnd(.361,.888)*size)
-        const c=tint(scrub?0x667036:0x527033,rnd(.688,1.03)*(.49+.463*f))
-        blade(g,root,dir,axisFor(dir.clone().normalize(),rnd(-1.38,1.26)),.231,vec(0,-.13,0),c,4,.241)
-      }
-    }
-  }
-  if(trim)for(const geo of [g,photos])for(let i=0;i<geo.p.length;i+=3){
-    const cap=4.12+.15*Math.sin(geo.p[i+1]*1.56)
-    geo.p[i]=clamp(geo.p[i],-cap,cap)
-    geo.p[i+2]=clamp(geo.p[i+2],-cap,cap)
-    geo.p[i+1]=Math.min(geo.p[i+1],9.13+.18*Math.cos(geo.p[i]*1.59))
-  }
-}
-
 export const gardenForms=new Set([...gardenBedding,'camellia','citrus','dragon','fescue','raupo','pukio','karamu','horoeka','astelia','nest','creeper','basalt','stone','kiokio','kawakawa','fern','mamaku','nikau','nikauYoung','palm','fan','fanTall','fanCompact','ti','lily','iris','flax','korari','toetoe','sedge','hedge','flowers','scrub','shrub','topiary','manawa','manawaTree'])
 export const groundHugging=new Set([...gardenBedding,'fescue','raupo','pukio','kiokio','sedge','astelia','flax','korari','iris','lily','toetoe'])
 export const leafyShrub=new Set(['creeper','shrub','hedge','flowers','scrub','topiary','manawa','manawaTree'])
 export function plant(form,level,cache){
+  if(form==='cypress')return uprightCypress(level)
   if(form==='manawa'||form==='manawaTree')return manawa(form,level,cache)
   if(form==='basalt'||form==='stone'){
     const stone=new Surface()

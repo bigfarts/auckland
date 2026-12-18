@@ -74,6 +74,13 @@
   <dialog id="climatePanel" aria-label="Time and weather">
     <div class="climateTop">
       <p class="eyebrow">Auckland <span id="clockZone">NZDT</span></p>
+      <select id="season" aria-label="Jump to season" title="Change the date and seasonal foliage">
+        <option value="" hidden>Summer</option>
+        <option value="12-20">Summer · 20 Dec</option>
+        <option value="05-12">Autumn · 12 May</option>
+        <option value="07-15">Winter · 15 Jul</option>
+        <option value="09-30">Spring · 30 Sep</option>
+      </select>
       <button id="climateClose" aria-label="Close time and weather" title="Close (T)"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
     </div>
     <div class="dateLine">

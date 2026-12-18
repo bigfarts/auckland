@@ -1,8 +1,11 @@
+import {flowerCalendar} from './vegetation-bloom.js'
+import {leafCalendar} from './vegetation-phenology.js'
 import * as T from '../../vendor/three/three.module.js'
 import {woodFinish,finishes,woodColour,followSlope} from './vegetation-bark.js'
 import {pairedLeaves,broadleafSprigs} from './vegetation-sprig.js'
 import {soilMaterials} from './vegetation-soil.js'
 import {leafTransport,tissueFrame,tissueLight} from './vegetation-transport.js'
+import {foliageLight,foliageMap,bladeTissue,leafRelief,leafSky,evergreenFaces} from './vegetation-leaf-light.js'
 import {lowSun,canopyDawn} from './vegetation-horizon-light.js'
 import {treeWind} from './vegetation-wind.js'
 import {winterGlass} from './vegetation-glasshouse-light.js'
@@ -56,24 +59,7 @@ const dither=levelSelection+`
   float stitch=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
   if(dot(vViewPosition,vViewPosition)>74529.&&stitch<smoothstep(273.,310.,length(vViewPosition)))discard;
 `
-// A leaf scatters light through its underside. The broader forward lobe
-// is green, while a glint from a waxy cuticle retains the colour of the sun.
-const scatter=T.ShaderChunk.lights_lambert_pars_fragment.replace(
-  'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );',`
-  float nl=dot(geometryNormal,directLight.direction);
-  float forward=pow(max(0.,-dot(geometryViewDir,directLight.direction)),5.);
-  float transmission=max(0.,-nl)*(.63+1.14*forward);
-  float dotNL=.208+.762*max(0.,nl)+.392*forward;
-  vec3 sum=geometryViewDir+directLight.direction;
-  float spec=pow(max(0.,dot(geometryNormal,sum*inversesqrt(max(.001,dot(sum,sum))))),43.);
-  vec3 film=vec3(.048,.051,.043)*spec;
-  reflectedLight.directDiffuse+=directLight.color*(film+
-    transmission*BRDF_Lambert(material.diffuseColor*vec3(.94,1.13,.613)));
-  `)
-
-// Each far sheet stands in for many leaves with independent normals.
-// Conserve their average highlight instead of glinting as a single blade.
-const diffuseSprigs=scatter.replace('vec3(.048,.051,.043)','vec3(.009,.012,.008)')
+const scatter=foliageLight(false),diffuseSprigs=foliageLight(true)
 const veins=`
   vec2 leaf=leafUV;
   float rib=abs(leaf.x-.5);
@@ -261,17 +247,23 @@ function register(mat,id,level,m,mode){
       .replace('#include <color_vertex>',woodColour)
     if(spreading&&!(lighting&&filtered))s.vertexShader='attribute float standLayer;\n'+s.vertexShader
     if(moving||stem)treeWind(s,mat,shoot,moving?bend:null,moving&&lighting,lighting&&filtered?tissueFrame(shoot):'',spreading)
+    if(filtered)leafCalendar(s,mat,shoot,lighting)
+    if(mode==='flower')flowerCalendar(s,mat)
   }
   // Draw the same fraction of each tier in the shadow pass. Otherwise
   // the transition between two levels casts both silhouettes at once.
   const depth=m.plantDepth=new T.MeshDepthMaterial({map:m.map,alphaTest:m.alphaTest,side:T.DoubleSide})
   const silhouette=mode==='silver'?fernEdge:''
   const shape=mode==='silver'?'pinna':cutBack?(mode==='needle'?'needle':'branch'):shoot?'tip':moving?'frond':stem?'stem':'stone'
-  depth.customProgramCacheKey=()=>'Auckland plant depth '+shape+(spreading?' mature':'')
+  depth.customProgramCacheKey=()=>'Auckland plant depth '+shape+(filtered?' seasonal':mode==='flower'?' flowering':'')+(spreading?' mature':'')
   depth.onBeforeCompile=s=>{
     vertex(s)
     s.fragmentShader=vary+s.fragmentShader
       .replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n'+levelSelection+silhouette)
+    // Negative UVs mark solid terminal twigs sharing the leaf atlas.
+    // Only test the alpha of a blade, even on the shadow pass.
+    if(mode==='lamina'&&m.map)s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',
+      'if(leafUV.x>=0.)diffuseColor.a*=texture2D(map,vMapUv).a;')
   }
   m.customProgramCacheKey=()=>key
   m.name=id
@@ -289,44 +281,28 @@ function register(mat,id,level,m,mode){
     if(!moving)return
     if(filtered)leafTransport(s,mat)
     s.uniforms.canopyFill=mat.weather?.diffuseFlux||{value:new T.Vector3(1,1,1)}
+    s.uniforms.leafWetness=mat.weather?.wetness||{value:0}
     s.uniforms.sunVector=mat.weather?.sunVector||{value:new T.Vector3(0,1,0)}
     s.uniforms.weatherMode=mat.weather?.weatherMode||{value:0}
     s.uniforms.cloudCover=mat.weather?.cloudCover||{value:0}
-    s.fragmentShader='uniform vec3 canopyFill; varying vec4 leafLayer;\n'+lowSun+s.fragmentShader
+    s.fragmentShader='uniform vec3 canopyFill; uniform float leafWetness; varying vec4 leafLayer;\n'+lowSun+s.fragmentShader
     if(veinsEnabled)s.fragmentShader='uniform sampler2D leafTissue;\n'+s.fragmentShader
     s.fragmentShader=s.fragmentShader
       .replace('#include <clipping_planes_fragment>',`
         #include <clipping_planes_fragment>
         // Very close passages through soft leaves should not cover the
         // lens with one magnified blade, even off the surveyed paths.
-        if(dot(vViewPosition,vViewPosition)<.63){
-          float reach=smoothstep(.245,.786,length(vViewPosition));
+        if(dot(vViewPosition,vViewPosition)<.161){
+          float reach=smoothstep(.163,.396,length(vViewPosition));
           float noise=fract(17.389*fract(dot(gl_FragCoord.xy,vec2(.7065,.1582)))+foliagePhase);
           if(reach<noise)discard;
         }
       `)
       .replace('#include <lights_lambert_pars_fragment>',sheet?diffuseSprigs:scatter)
-      .replace('#include <map_fragment>',m.map?`
-        if(leafUV.x>=0.){
-          vec4 photo=texture2D(map,vMapUv,${mode==='needle'?'-1.57':sheet?'-1.04':'-.57'});
-          photo.rgb*=vec3(.824,.899,1.08);
-          photo.b+=.114*photo.g;
-          photo.r+=.043*photo.g;
-          photo.rgb=mix(photo.rgb,vec3(dot(photo.rgb,vec3(.29,.57,.14))),.132);
-          ${mode==='needle'?`
-            // Transparent canvas texels are black. Recover some of the
-            // lost colour on mips that average many needles with sky.
-            photo.rgb*=mix(1.,1./max(.466,photo.a),.618);
-          `:''}
-          diffuseColor*=photo;
-        }
-      `:mode==='spines'||mode==='silver'?'':veins+(mode==='strap'?flaxLight:'')+(veinsEnabled?`
-        vec4 textureLeaf=texture2D(leafTissue,vec2(.092,.609)+vec2(.319,.262)*leafUV);
-        float fibres=clamp(textureLeaf.g*3.41,.611,1.399);
-        diffuseColor.rgb*=mix(1.,fibres,fine*textureLeaf.a*.69);
-      `:''))
+      .replace('#include <map_fragment>',m.map?foliageMap(mode):veinsEnabled?bladeTissue:
+        mode==='spines'||mode==='silver'?'':veins+(mode==='strap'?flaxLight:''))
       .replace('#include <opaque_fragment>',`
-        outgoingLight+=diffuseColor.rgb*vec3(.101,.145,.081)*canopyFill;
+        ${leafSky}
         ${filtered?tissueLight(planeLeaf):''}
         ${canopyDawn}
         #include <opaque_fragment>
@@ -335,6 +311,11 @@ function register(mat,id,level,m,mode){
         if(leafUV.x>=0.||leafUV.x< -2.99)gl_FragColor.a=.6875;
       `)
     if(mode==='silver')s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',fernLight)
+    if(mode==='lamina'||mode==='blade')
+      s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',leafRelief)
+    if(mode==='blade'||mode==='crown')
+      s.fragmentShader=s.fragmentShader.replace('#include <lights_lambert_fragment>',
+        evergreenFaces(shoot)+'\n#include <lights_lambert_fragment>')
   }
 }
 
@@ -401,6 +382,7 @@ export function vegetationMaterials(mat){
         `)
     }
     register(mat,'treeWoodStone'+level,level,stone,'stone')
+    register(mat,'treeBloom'+level,level,leaf(),'flower')
     register(mat,'treePlane'+level,level,leaf(mat.plane.map,.553),'plane')
     register(mat,'treeCrown'+level,level,leaf(sprigs,[.464,.412,.337][level]),'crown')
     register(mat,'treeGarden'+level,level,leaf(mat.garden.map,.489),'garden')

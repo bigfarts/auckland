@@ -105,6 +105,7 @@ function relief(f,e,a,b){
 }
 
 function glassEntry(f,e){
+  f=f.room()
   const l=lo-edge,r=hi-edge,a=entry-edge,b=exit-edge
   if(f.coarse){e.pane(l,r,floor,ceiling,0,0x465251,6,1,24,16);return}
   for(const [start,stop] of [[l,a],[b,r]]){
@@ -115,7 +116,8 @@ function glassEntry(f,e){
   }
   e.bar(l,44.301,r,44.301,.035,.176,black,.205)
   e.bar(a,floor+.019,b,floor+.019,.039,.021,silver,.24)
-  e.sign((a+b)*.5,44.467,.089,2.019,.263,'303   Science Centre')
+  e.clear(a,b,44.371,ceiling,.026)
+  e.sign(b+.511,43.476,.113,.679,.287,'303')
   const slab=rectangle(front-.278,lo,back+.021,hi)
   f.face(0xafa99b,...slab.map(([x,z])=>[x,floor,z]),22)
   roof(f,slab,ceiling,warm,true)

@@ -3,32 +3,19 @@
 import * as T from '../../vendor/three/three.module.js'
 import {grownForks} from './vegetation-callus.js'
 import {streetStandard} from './vegetation-saplings.js'
+import {scaffoldTree,raiseCanopy,groupedCanopy} from './vegetation-ramification.js'
+import {winterTwigs,wire} from './vegetation-twiglets.js'
 import {vaultedCrown} from './vegetation-pollards.js'
 import {shootVolume} from './vegetation-transport.js'
 import {finishFor} from './vegetation-bark.js'
 import {manawaTip} from './vegetation-manawa.js'
+import {gardenTip} from './vegetation-shrub.js'
 import {conifer,needleSpray,needles} from './vegetation-conifers.js'
 import {clamp,jitterSeed,mix} from './world.js'
 import {Surface,between,move,polar,vec,up,tau,cross,axisFor,tint,limb,blade,spray} from './vegetation-geometry.js'
 
 const angle=2.39996323
-const profiles={
-  avenue: {seed:7195,  bark:0xf5e6cf,trunk:.162,base:3.019,low:5.421,n:12,atlas:0},
-  plane:  {seed:7195,  bark:0xf5e6cf,trunk:.226,base:2.14,low:4.41,n:11,atlas:0},
-  lime:   {seed:286,   bark:0xefdfc3,trunk:.213,base:2.62,low:4.33,n:12,atlas:0},
-  verge:  {seed:10487, bark:0xdccab2,trunk:.161,base:3.73,low:5.17,n:10,atlas:0},
-  broad:  {seed:9302,  bark:0xc2bfae,trunk:.219,base:1.73,low:3.27,n:12,atlas:1},
-  bush:   {seed:62819, bark:0xc4b6a5,trunk:.216,base:1.02,low:2.66,n:14,atlas:1},
-  // High, narrow leaders over a lower, spreading layer of young trees.
-  podocarp:{seed:2739, bark:0xc8b69d,trunk:.168,base:4.37,low:5.36,n:10,atlas:1},
-  thicket: {seed:3186, bark:0xb4b3a2,trunk:.179,base:1.57,low:3.52,n:10,atlas:1},
-  coast:  {seed:13540, bark:0xa5998e,trunk:.273,base:1.34,low:3.59,n:14,atlas:1},
-  rock:   {seed:363,   bark:0xb7a69a,trunk:.247,base:1.83,low:4.27,n:13,atlas:1},
-  kauri:  {seed:9135,  bark:0xf0d5b1,trunk:.314,base:4.95,low:6.37,n:10,atlas:1},
-  fig:    {seed:11350, bark:0xc9c2b3,trunk:.352,base:1.02,low:3.76,n:14,atlas:1},
-  poplar: {seed:3572,  bark:0xc9bda3,trunk:.194,base:1.88,low:3.14,n:14,atlas:0},
-  pine:   {seed:9829,  bark:0xb29e89,trunk:.211,base:2.41,low:3.37,n:19,atlas:3}
-}
+
 
 // Estimate sky access from the leaf area of *other* shoots above each
 // shoot, integrating five rays through a coarse 3D extinction field.
@@ -57,81 +44,39 @@ function skyAccess(shoots){
   }
 }
 
-function leader(form,random){
-  const cfg=profiles[form],pine=form==='pine'
-  const coastal=form==='coast'||form==='rock'
-  const jitter=(r,y=r)=>vec(random(-r,r),random(-y,y),random(-r,r))
-  const stem=[vec(0,-1.41,0),vec(0,-.011,0),jitter(.047,0).setY(.32)]
-  const diam=cfg.trunk,rr=[diam*1.46,diam*1.49,diam*1.13]
-  const lean=polar(random(0,tau),pine||form==='kauri'||form==='podocarp'||form==='avenue'?.136:coastal?.669:.397)
-  const fork=move(vec(0,cfg.base,0),lean,coastal?.56:.29)
-  const peak=move(vec(0,9.06,0),lean)
-  // A crooked leader continues through the main fork. The lateral
-  // branches leave at different heights, instead of radiating from a hub.
-  if(cfg.base>1.55){
-    stem.push(between(stem[2],fork,.61).add(jitter(.054,.04)))
-    rr.push(diam*.966)
-  }
-  const first=stem.length
-  for(let i=0;i<cfg.n;i++){
-    const k=i/(cfg.n-1)
-    const p=between(fork,peak,k).add(jitter(pine?.013:.092,pine?.023:.083))
-    stem.push(p)
-    rr.push(diam*(.911-.78*Math.pow(k,.88)))
-  }
-  return {stem,rr,diam,first,lean}
-}
-
-const hosts=new Map()
-// Use the same fork as the trunk geometry. Selecting one of the actual
-// stem rings keeps epiphytes attached on old and leaning trees.
-export function perch(form,key){
-  const cfg=profiles[form]
-  if(!cfg||cfg.atlas!==1)return
-  if(!hosts.has(form))hosts.set(form,leader(form,jitterSeed(cfg.seed)))
-  const {stem,rr,first}=hosts.get(form)
-  const k=first+key%3
-  return {p:stem[k],r:rr[k]}
-}
-
-function tree(form){
-  const raised=form.startsWith('road-')
-  if(raised)form=form.slice(5)
-  if(form==='standard'||form==='young'){
-    const model=streetStandard(form==='young')
-    skyAccess(model.shoots)
-    return model
-  }
-  if(form.startsWith('vault')||form==='cedar'||form==='norfolk'){
-    const model=form.startsWith('vault')?vaultedCrown(+form[5]):conifer(form)
-    skyAccess(model.shoots)
-    return model
-  }
-  const cfg=profiles[form],random=jitterSeed(cfg.seed)
-  const coastal=form==='coast'||form==='rock'
-  const pine=form==='pine'
+function pineCrown(){
+  const random=jitterSeed(9829),cfg={atlas:3,trunk:.211,seed:9829}
   const limbs=[],clusters=[],shoots=[]
   const jitter=(r,y=r)=>vec(random(-r,r),random(-y,y),random(-r,r))
   const wood=(path,r,rank,root=false)=>{
-    limbs.push({path,r,rank,root,phase:random(0,tau),c:tint(cfg.bark,random(.78,1.024)*(rank>.5?.91:1))})
+    limbs.push({path,r,rank,root,phase:random(0,tau),c:tint(0xb29e89,random(.78,1.024)*(rank>.5?.91:1))})
   }
-  const {stem,rr,diam,first,lean}=leader(form,random)
-  wood(stem,rr,0,true)
-  for(let j=0;j<(coastal?9:6);j++){
-    const a=j*angle+random(-.16,.16),span=diam*(form==='avenue'?random(1.38,1.922):random(1.94,3.17))
+  const diam=cfg.trunk,lean=polar(random(0,tau),.171)
+  const n=17
+  const stem=[vec(0,-.785,0),vec(0,-.011,0),jitter(.037,0).setY(.36),move(vec(0,1.676,0),lean,.138)]
+  const radii=[diam*1.52,diam*1.497,diam*1.176,diam*.926]
+  const first=stem.length
+  for(let j=0;j<=n;j++){
+    const f=j/n
+    const p=move(vec(0,2.481+7.335*f,0),lean,.218+.78*f).add(jitter(.034))
+    stem.push(p)
+    radii.push(diam*(.872-.831*Math.pow(f,1.031)))
+  }
+  wood(stem,radii,0,true)
+  for(let j=0;j<7;j++){
+    const a=j*angle+random(-.16,.16),span=diam*random(1.94,3.17)
     const p=polar(a,diam*.334,random(.242,.426))
     wood([p,polar(a+.09,diam*1.16,.08),polar(a,span*.77,-.159),polar(a-.11,span,-.443)],
       [diam*.458,diam*.392,diam*.18,.009],1,true)
   }
-
-  function fan(a,b,density=1){
+  function terminal(a,b,size){
     const list=[]
-    const r=random(.711,1.061)*(pine?.77:coastal?.87:.932)
+    const r=random(.478,.827)*size
     const axis=b.clone().sub(a).normalize()
-    const count=Math.ceil((pine?random(3.3,6.8):random(6.1,10.1))*density)
+    const count=Math.round(random(3.7,6.6))
     const start=random(0,tau),bias=random(.86,1.23)
     for(let i=0;i<count;i++){
-      const tilt=i===0?1:random(-.48,.94)
+      const tilt=i===0?1:random(-.197,1)
       const yaw=start+i*angle+random(-.37,.37)
       const v=polar(yaw,Math.sqrt(1-tilt*tilt),tilt)
         .addScaledVector(axis,i===0?2.84:random(.2,.78)).normalize()
@@ -144,82 +89,56 @@ function tree(form){
     }
     clusters.push(list)
   }
-
+  // A missing whorl on one side leaves a broad window onto the
+  // upper leader. Other tiers extend on unequal, upswept arms.
   const phase=random(0,tau)
-  for(let j=0;j<cfg.n;j++){
-    const f=j/(cfg.n-1)
-    const theta=phase+j*angle+random(-.43,.43)
+  for(let j=0;j<n;j++){
+    const f=j/n
+    const theta=phase+j*angle+random(-.383,.407)
     const p=stem[first+j]
-    const crown=coastal?.86:1
-    const y=mix(cfg.low,8.87,f)+random(-.32,.43)*crown
-    const span=(pine?3.16*(1-f*.894):(coastal?3.11:2.73)*Math.sqrt(1-f*(coastal?.598:.821)))*random(.85,1.157)
-    const destination=polar(theta,span,pine?p.y+random(.28,.659):y).addScaledVector(lean,.61)
-    const elbow=between(p,destination,.391).add(polar(theta+Math.PI*.52,random(-.47,.5),
-      (coastal&&f<.4?-.41:0)+random(-.32,.35)))
-    const shoulder=between(elbow,destination,.54).add(jitter(.24,pine?.21:.33))
-    const knuckle=between(shoulder,destination,.59).add(jitter(.13))
-    const path=[p,between(p,elbow,.49).add(jitter(.137)),elbow,shoulder,knuckle,destination]
-    if((form==='coast'||form==='fig')&&j<3){
-      // On exposed coastal trees several low, arching leaders spring
-      // separately from the same root flare.
-      path[0]=polar(theta,.124,-.232)
-      path[1]=polar(theta+.091,.637,.593)
-      path[2]=polar(theta-.193,1.327,1.123+j*.174)
-      path[3].y*=.844
-    }
-    const radius=Math.min(rr[first+j]*.973,diam*(pine?.348:coastal?.72:.602)*(1-f*.68)*random(.84,1.27))
+    const span=3.206*(1-f**1.293*.82)*random(.68,1.148)
+    const destination=polar(theta,span,p.y+random(.181,.773)).addScaledVector(lean,.61)
+    const elbow=between(p,destination,.391).add(polar(theta+Math.PI*.52,random(-.37,.34),
+      j<5?-.23:random(-.244,.16)))
+    const shoulder=between(elbow,destination,.536).add(jitter(.193,.128))
+    const knuckle=between(shoulder,destination,.59).add(jitter(.122))
+    const path=[p,between(p,elbow,.49).add(jitter(.128,.075)),elbow,shoulder,knuckle,destination]
+    const radius=Math.min(radii[first+j]*.973,diam*.348*(1-f*.68)*random(.84,1.27))
     wood(path,[radius*1.11,radius,radius*.822,radius*.585,radius*.341,.011],1)
-    const count=pine||form==='thicket'?6:8
+    const count=Math.round(9-f*4.11)
     for(let i=0;i<count;i++){
-      // Carry a branch past the first leafy joint. Several smaller sprays
-      // depart along each twig, showing glimpses of wood between clusters.
       const q=i/(count-1),u=1+3.94*q,ii=Math.floor(u)
       const src=between(path[ii],path[ii+1],u-ii)
       const direction=theta+(i%2?1:-1)*random(.58,1.89)
-      const length=(pine?random(.46,.932):random(.69,1.51))*(1-q*.15)
-      const end=src.clone().add(polar(direction,length,pine?random(-.02,.44):random(-.48,1.14)))
-      if(!pine){
-        const crest=.213*Math.sin(end.x*1.513+end.z*1.741)
-        end.y=clamp(end.y,cfg.low-(coastal?.88:.62),8.781+crest)
-      }
-      const max=(pine?3.63-2.82*f:3.61)*random(.899,1.07)
-      const radial=Math.hypot(end.x,end.z)
-      if(radial>max){end.x*=max/radial;end.z*=max/radial}
-      const mid=between(src,end,.53).add(jitter(.14,.18))
-      const r=Math.min(.044,radius*.56)*random(.67,1.26)
-      wood([src,mid,end],[r,r*.628,.008],2)
-      fan(mid,end)
-      if(!pine&&i%3===1){
-        const side=mid.clone().add(polar(direction+2.1,random(.38,.82),random(-.12,.55)))
-        wood([mid,side],[r*.56,.007],3)
-        fan(mid,side,.67)
-      }
+      const length=random(.432,1.071)*(1-q*.221)*(1-f*.394)
+      const end=src.clone().add(polar(direction,length,random(-.097,.637)))
+      const mid=between(src,end,.53).add(jitter(.124,.143))
+      const r=Math.min(.033,radius*.56)*random(.67,1.26)
+      wood([src,mid,end],[r,r*.628,.005],2)
+      terminal(mid,end,1-f*.317)
     }
-    fan(knuckle,destination)
-    if(coastal&&j<4){
-      // Old, downward-curving scaffold branches carry small descending
-      // root filaments, in bunches rather than an even fringe.
-      for(let k=0;k<2;k++){
-        const source=between(path[2],path[3],random(.14,.88))
-        const r=random(.17,.884)
-        for(let i=0;i<23;i++){
-          const start=source.clone().add(jitter(.072,.048))
-          const bottom=move(start,up,-r*random(.41,1.14)).add(jitter(.081,.06))
-          wood([start,between(start,bottom,.31).add(jitter(.029)),
-            between(start,bottom,.78).add(jitter(.017)),bottom],[.0058,.0043,.0027,.0015],3)
-        }
-      }
-    }
+    terminal(knuckle,destination,1-f*.183)
   }
-  if(raised){
-    const lift=p=>{p.y+=clamp(Math.min(p.y*.524,(9.14-p.y)*.286),0,1.716)}
-    const points=new Set()
-    for(const {path} of limbs)for(const p of path)points.add(p)
-    for(const a of shoots)points.add(a.o)
-    for(const p of points)lift(p)
-  }
-  skyAccess(shoots)
+  terminal(stem.at(-2),stem.at(-1),.631)
   return {cfg,limbs,clusters,shoots}
+}
+
+export {stemRest as perch} from './vegetation-ramification.js'
+
+function tree(name){
+  const raised=name.startsWith('road-')
+  const form=raised?name.slice(5):name
+  let model
+  if(form.startsWith('vault'))model=vaultedCrown(+form[5])
+  else if(form==='cedar'||form==='norfolk')model=conifer(form)
+  else if(form==='pine')model=pineCrown()
+  else if(form==='young'||form==='standard')model=streetStandard(form==='young')
+  else{
+    model=scaffoldTree(form)
+    if(raised&&!model.cfg.juvenile)raiseCanopy(model)
+  }
+  skyAccess(model.shoots)
+  return model
 }
 
 function leafColour(a,atlas){
@@ -233,11 +152,11 @@ function broadleaf(g,a,start,size,col,level){
   const {u,v}=a
   const offset=Math.sin(a.o.x*5.426+a.o.y*1.773+a.o.z*2.914)
   const tile=Math.floor(1.999*(1+offset))
-  const r=size*(.946+.076*offset)
+  const r=size*(.976+.106*offset)
   spray(g,start,u,v,r,size,col,1+tile,2-level)
   if(level===2)return
   const n=cross(u,v)
-  for(let i=0;i<2-level;i++){
+  for(let i=0;i<(level===1&&offset<-.23?0:2-level);i++){
     const side=i?-1:1
     const o=move(start,v,(.153+.231*i)*size)
     const d=move(v,n,side*(.559+.216*offset)).addScaledVector(u,-side*.311).normalize()
@@ -247,37 +166,66 @@ function broadleaf(g,a,start,size,col,level){
   }
 }
 
+// A folded spray can project below its twig, especially after the
+// intermediate LOD combines two neighbouring clusters. Train each
+// complete spray to leave the same clear path under a young street
+// crown. Keep the creases and silhouette, including the terminal tip.
+function clearWalk(surface,base,floor){
+  if(!floor)return
+  const p=surface.p
+  let low=Infinity
+  for(let j=base+1;j<p.length;j+=3)low=Math.min(low,p[j])
+  if(low>=floor)return
+  for(let j=base+1;j<p.length;j+=3)p[j]+=floor-low
+}
+
 export function crown(form,level,cache){
   if(!cache.has(form))cache.set(form,tree(form))
-  const {limbs,clusters,cfg}=cache.get(form)
+  const model=cache.get(form)
+  const {limbs,cfg}=model
+  const clusters=level===2&&model.tips?groupedCanopy(model):model.clusters
   const bark=new Surface(),leaves=new Surface(),roots=[]
-  const sculpted=cfg.vault&&level<2
-  if(sculpted)grownForks(bark,+form[5],level)
+  const clear=form==='road-young'?7.524:form==='road-standard'?6.187:form==='road-verge'?5.057:0
+  const sculpted=(cfg.vault||model.tips)&&level<2
+  if(sculpted)grownForks(bark,cfg.vault?+form[5]:cfg.form,level,cfg,tint(cfg.bark??0xffffff))
+  const deciduous=cfg.atlas===0
+  let index=0
   for(const m of limbs){
+    index++
     if(sculpted&&m.rank<=1)continue
-    if(level===2&&(m.rank>1||m.root&&m.rank===1))continue
-    if(level===1&&(m.rank>2||m.root&&m.rank===1))continue
+    if(level===2&&m.rank>1){
+      if(deciduous&&(m.rank===2||model.tips&&!m.terminal&&m.r[0]>.0143))wire(bark,m,2)
+      continue
+    }
+    if(level&&m.root&&m.rank===1)continue
+    if(level===1&&m.rank>2){
+      if(model.tips||cfg.vault&&(m.terminal||index%11===0))wire(bark,m,1)
+      continue
+    }
     let path=m.path,radii=m.r
-    if(level===2){
+    if(level===2&&(!deciduous||path.length>5)){
       path=[path[0],path[Math.floor(path.length/2)],path.at(-1)]
       radii=[radii[0],radii[Math.floor(radii.length/2)],radii.at(-1)]
     }
-    const sides=level===0?[16,9,5,4][m.rank]:level===1?[8,5,3][m.rank]:m.rank?3:5
+    const sides=level===0?[16,9,5,cfg.vault?4:3][m.rank]:level===1?[8,5,3][m.rank]:m.rank?3:5
     const steps=level===0?[3,3,2,1][m.rank]:1
-    limb(bark,path,radii,sides,m.c,{root:m.root,phase:m.phase,steps,closed:cfg.vault&&m.rank<3&&!m.root})
+    limb(bark,path,radii,sides,m.c,{root:m.root,phase:m.phase,steps,closed:(cfg.vault||model.tips)&&m.rank<3&&!m.root})
   }
+  if(deciduous)winterTwigs(bark,model,level)
   for(let j=0;j<clusters.length;j++){
     const cluster=clusters[j]
-    const n=level===0?cluster.length:level===1?Math.ceil(cluster.length*(cfg.conifer?.593:.422)):
-      cfg.juvenile?Math.ceil(cluster.length*.342):cfg.conifer&&j%2||j%3===2?2:1
+    const n=level===0?cluster.length:level===1?Math.ceil(cluster.length*(cfg.conifer?.593:model.tips?.298:.422)):
+      cfg.juvenile?Math.ceil(cluster.length*.216):model.tips?cluster.length>=13?2:1:cfg.conifer&&j%2||j%3===2?2:1
     const scale=Math.sqrt(cluster.length/n)
     for(let i=0;i<n;i++){
       const a=cluster[i],size=a.r*scale
       const start=move(a.o,a.v,(a.r-size)*.477)
+      const startIndex=leaves.p.length
       const colour=leafColour(a,cfg.atlas)
       if(cfg.atlas===3)needleSpray(leaves,a,start,size,colour,level)
       else if(cfg.atlas===1)broadleaf(leaves,a,start,size,colour,level)
       else spray(leaves,start,a.u,a.v,size*.983,size,colour,cfg.atlas,2-level)
+      clearWalk(leaves,startIndex,clear)
       if(!level&&a.detail===false)while(roots.length<leaves.p.length)roots.push(leaves.p[roots.length])
       else if(!level)while(roots.length<leaves.p.length)roots.push(a.o.x,a.o.y,a.o.z)
     }
@@ -296,6 +244,7 @@ export function crown(form,level,cache){
 // Whole leaflets, petioles and the fine twig are a single instanced unit.
 // Preserve the main branch texture in the sheltered core of each spray.
 export function tipPattern(atlas,compact=false){
+  if(atlas===4)return gardenTip(compact)
   if(atlas===3)return needles(compact)
   if(atlas===5)return manawaTip(compact)
   const random=jitterSeed(116997+atlas*719)
@@ -349,7 +298,7 @@ export function tipPattern(atlas,compact=false){
 
 export function tipMatrices(form,cache){
   const {shoots:all,cfg}=cache.get(form)
-  const shoots=cfg.vault?all.filter(s=>s.detail):all
+  const shoots=all.filter(s=>s.detail!==false)
   const matrices=new Float32Array(shoots.length*16),colours=new Float32Array(shoots.length*3)
   const m=new T.Matrix4(),size=vec(),extent=new Float32Array(shoots.length)
   for(const [j,a] of shoots.entries()){

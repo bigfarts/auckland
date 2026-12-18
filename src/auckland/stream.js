@@ -472,7 +472,7 @@ export class Stream{
     // foot from a map jump uses the upper street. A prior deck level
     // continues on the lower carriageway through the same plan position.
     if(prior===null&&deck?.route.id===119020523&&ground>deck.height+7)deck=null
-    const floating=this.marina.floor?.(u,v)
+    const floating=this.marina.floor?.(u,v,prior==null?null:prior+home.alt)
     if(floating!=null&&ground<=floating+.16&&(!deck||
        prior!=null&&Math.abs(floating-prior-home.alt)<1.21&&Math.abs(deck.height-prior-home.alt)>1.21))
       return floating-home.alt
@@ -519,7 +519,7 @@ export class Stream{
     }
     if(crossing?.walk)return Math.abs(crossing.off)>crossing.radius-.224
     if(crossing)return false
-    const pier=this.marina.floor?.(u,v)
+    const pier=this.marina.floor?.(u,v,h)
     if(pier!=null&&ground<=pier+.16)return h!=null&&Math.abs(pier-h)>1.21
     if(prior!==null&&Math.abs(Math.max(ground,porchHeight(this.world,u,v)??-Infinity)-home.alt-prior)>1.21)return true
     const cell=this.obstacles.get(Math.floor(u/12)*65536+Math.floor(v/12))

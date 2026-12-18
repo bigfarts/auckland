@@ -148,11 +148,11 @@ export class Marina{
       this.decks.push(plazaDeck(),westDeck(),...fleet,...landingDecks(this.decks))
       const atPontoon=railGuard(this.decks.find(d=>d.id===queensFloat)?.edges)
       this.blocked=(x,z,h=0)=>plazaBlocked(x,z)||pierBlocked(x,z)||atPontoon(x,z)||
-        ferryBlocked(x,z,!!sim)||landingBlocked(x,z)||((h<=6||sim?.rider!=null)&&!!sim?.blocked(x,z))
+        ferryBlocked(x,z,!!sim,h)||landingBlocked(x,z)||((h<=6||sim?.rider!=null)&&!!sim?.blocked(x,z))
       this.plaza=overDeck
       const atDeck=deckIndex(this.decks)
       this.landing=landingLevel
-      this.floor=(x,z)=>sim?.floor(x,z)??landingLevel(x,z)??atDeck(x,z)
+      this.floor=(x,z,h=null)=>sim?.floor(x,z)??landingLevel(x,z)??atDeck(x,z,h)
       const atCargo=cargoIndex(data)
       this.cargo=(x,z)=>atCargo(x,z)||wagonAt(x,z)||carrierAt(x,z)
       this.machines=parkedFleet()

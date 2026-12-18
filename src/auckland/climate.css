@@ -15,7 +15,7 @@
 }
 #climatePanel::backdrop{background:transparent}
 body:has(#climatePanel[open]) #hud{opacity:0;pointer-events:none}
-#climatePanel :is(button,summary,input,a):focus-visible{outline:2px solid var(--accent,#cfebcf);outline-offset:2px}
+#climatePanel :is(button,summary,input,a,select):focus-visible{outline:2px solid var(--accent,#cfebcf);outline-offset:2px}
 #climatePanel button{gap:.4em;border-radius:8px;font-weight:510}
 #climatePanel button:hover,#climatePanel summary:hover{background-color:#fff2}
 #climatePanel button[aria-pressed=true]{background-color:var(--active);color:#19271c}
@@ -25,6 +25,13 @@ body:has(#climatePanel[open]) #hud{opacity:0;pointer-events:none}
 #climatePanel .eyebrow{margin:0;font-size:11px;letter-spacing:.17em}
 #clockZone{display:inline-flex;align-items:center;gap:9px;margin-left:5px;color:var(--faint);font-weight:550}
 #clockZone::before{content:"";display:block;width:1px;height:.9em;background:#fff4}
+#climatePanel #season{
+  flex:0 1 88px;min-width:0;width:88px;margin-left:auto;margin-right:7px;padding:5px 3px;
+  border:0;border-radius:7px;color:var(--accent);background-color:transparent;
+  font:520 13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer
+}
+#climatePanel #season:hover{background-color:#fff2}
+#season option{color:CanvasText;background:Canvas}
 #climatePanel #climateClose{border-radius:50%;width:33px;height:33px;margin:-4px -7px -4px 0}
 #climateClose svg{width:19px;height:19px}
 #climatePanel .dateLine{margin:8px 0 10px}

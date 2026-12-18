@@ -162,6 +162,7 @@ export function ferryLayout(model){
     lights.push(p)
   }
   for(let j=0;j<n;j+=2)pair(aft+.724+(j+.5)*pitch,h-.13,h-.13)
+  for(const d of f.decks?.aftLights??[])pair(d,h-.135,h-.135)
   // Only the larger boats have a covered weather deck.
   if(f.big)for(const d of [2.611,4.653])pair(d,h+.142+2.082,2.082)
   if(f.decks)for(const d of f.decks.lights)pair(d,f.decks.mid+f.decks.lamp,f.decks.lamp)

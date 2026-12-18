@@ -163,8 +163,24 @@ void main(){
     col+=(n-.5)*.009;
   }
   if(any(isnan(col))||any(isinf(col)))col=vec3(0.);
-  if(history>0.)col=mix(col,texture2D(previous,uv0).rgb,history);
-  gl_FragColor=vec4(col,linearOutput?1.:packDistance(p.z));
+  float depthCode=linearOutput?1.:packDistance(p.z);
+  if(history>0.){
+    vec4 prior=texture2D(previous,uv0);
+    float hold=history;
+    // A still camera can look through several moving layers of leaves.
+    // Shorten the exposure where a close blade changes colour or reveals
+    // the next spray. Retain full sampling on calm days and film tiles.
+    if(!linearOutput&&weatherMode>.5&&reach<16.&&abs(shadedPixel.a-.6875)<.011){
+      float flex=smoothstep(.73,18.,dot(windVector,windVector));
+      float shift=smoothstep(.29,.628,reach)*(1.-smoothstep(3.5,16.,reach));
+      float delta=dot(abs(prior.rgb-col),vec3(.238,.632,.13));
+      float change=smoothstep(.037,.157,delta);
+      float layer=smoothstep(.004,.031,abs(prior.a-depthCode));
+      hold*=1.-shift*flex*(.262+.384*change+.163*layer);
+    }
+    col=mix(col,prior.rgb,hold);
+  }
+  gl_FragColor=vec4(col,depthCode);
 }`
 export function rendererFor(canvas,quality){
   const renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance',antialias:false,alpha:false})
@@ -287,11 +303,16 @@ export function rendererFor(canvas,quality){
     }
   }
   const animate=quality>0&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  let foliageDay
   function draw(sample=0,dt=0,film=null,breeze=0){
     const force=!!view.weatherDirty
     view.weatherDirty=false
     if(!film||force){
-      if(view.lighting?.(force)){
+      const treeDay=view.weather?.canopyDay?.value
+      // Two dates may have the same solar direction but different leaf
+      // cover. Refresh both casts, including on a time-lapse rollover.
+      if(view.lighting?.(force)||treeDay!==foliageDay){
+        foliageDay=treeDay
         horizontal.crossVectors(sun.shadow.camera.up,sunDir).normalize()
         vertical.crossVectors(sunDir,horizontal).normalize()
         view.refreshSun()
