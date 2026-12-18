@@ -51,6 +51,7 @@ try{
   await ready()
   await measure()
   await page.keyboard.press('h')
+  await page.locator('#tabOptions').click()
   const toggle=page.locator('#displayHDR')
   await toggle.uncheck()
   await ready()

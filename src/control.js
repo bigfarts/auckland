@@ -8,6 +8,7 @@ import {V,PI,clamp,mix} from './mesh.js'
 import {locations} from './auckland/viewpoints.js'
 import {asset} from './materials.js'
 import {displayOutput} from './hdr-display.js'
+import {guideMenu} from './guide.js'
 import {ambience} from './ambience.js'
 import {outputSize} from './photograph.js'
 
@@ -230,7 +231,8 @@ export function controls(view,quality,initial){
   }
   const edge=[2304,3840,6000][quality]
   $('exr').hidden=!view.info.hdr
-  function help(){
+  const openGuide=guideMenu(guide,navigation,audio,fullscreen)
+  function help(shortcuts=false){
     if(exporting)return
     const {width,height}=outputSize(camera.aspect,edge)
     $('jpeg').textContent=(view.info.hdr?'HDR JPEG · ':'JPEG · ')+Math.max(width,height)+' px'
@@ -242,7 +244,7 @@ export function controls(view,quality,initial){
       if(!button.style.backgroundImage)
         button.style.backgroundImage='url("'+asset('views/'+(+button.dataset.place+1)+'.jpg')+'")'
     }
-    guide.showModal()
+    openGuide(shortcuts===true)
   }
   const climateUI=climatePanel(view,()=>{
     if(exporting||travelling||atlas.open)return false
@@ -419,9 +421,9 @@ export function controls(view,quality,initial){
       }
       if(!guide.open&&travel.key(k)){e.preventDefault();return}
       if(k==='KeyG'){e.preventDefault();return explore()}
-      if(k==='KeyH'||k==='Slash')return help()
+      if(k==='KeyH'||k==='Slash'){e.preventDefault();return help(k==='Slash')}
       if(k==='KeyF')return fullscreen()
-      if(k==='KeyM')return audio.toggle()
+      if(k==='KeyM'){audio.toggle();$('playSound').checked=$('sound').getAttribute('aria-pressed')==='true';return}
       if(k==='KeyP')return capture('exr')
       if(k==='KeyJ')return capture('jpg')
       if(/^Digit\d$/.test(k)&&locations[+k[5]-1])return waypoint(+k[5]-1)

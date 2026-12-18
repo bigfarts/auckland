@@ -82,6 +82,7 @@ try{
   })
   assert.deepEqual(dims.slice(0,2),[769,513])
   await page.keyboard.press('h')
+  await page.locator('#tabOptions').click()
   await page.locator('#jpeg').click()
   await page.waitForSelector('body.capturing',{state:'attached'})
   await page.keyboard.press('Escape')
