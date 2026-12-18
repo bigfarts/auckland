@@ -258,10 +258,12 @@ class Stands{
   constructor(capacity){
     this.stem=new Float32Array(capacity*4)
     this.crown=new Uint8Array(capacity*4)
+    this.cover=new Uint8Array(capacity)
     this.count=0
   }
-  plant(x,y,z,h,span,shade,density,apron){
+  plant(x,y,z,h,span,shade,density,apron,season){
     if(nonTreeReturn(x,z,h))return
+    this.cover[this.count]=season
     const s=this.stem,c=this.crown,i=this.count++*4
     s[i]=x;s[i+1]=y;s[i+2]=z;s[i+3]=h
     c[i]=clamp(255*shade,0,255)
@@ -269,7 +271,10 @@ class Stands{
     c[i+2]=clamp(Math.round(apron/.284),0,255)
     c[i+3]=clamp(Math.round(span/.167),1,255)
   }
-  fine(p,tone){
+  fine(p,tone,mix){
+    // Each 60 m seasonal pixel covers exactly five by five 12 m cells.
+    // Stem jitter remains inside each cell, including along page seams.
+    const seasons=mix?.page(p[0]/1200,p[2]/1200)
     for(let z=0;z<100;z++)for(let x=0;x<100;x++){
       const i=x+z*101,k=i*4
       const h=tone[k+3]*.4
@@ -293,14 +298,16 @@ class Stands{
       // Keep isolated shore tips near the height of the adjoining
       // support. The tidal opening below them lowers the cell mean.
       const shoulder=Math.min(1.785,apron*.83)*clamp(1.-y*.081,0,1)
-      this.plant(u+a*12,y,v+b*12,height+shoulder,width,shade,density,apron)
+      this.plant(u+a*12,y,v+b*12,height+shoulder,width,shade,density,apron,
+        seasons?.[(x/5|0)+20*(z/5|0)]??0)
     }
   }
-  coarse(p,tone,ridges){
+  coarse(p,tone,ridges,mix){
     for(let page=0;page<p.length/3;page+=121){
       const west=p[page*3],north=p[page*3+2]
       const data=ridges.get(keyOf(Math.round(west/1200),Math.round(north/1200)))
       if(!data)continue
+      const seasons=mix?.page(west/1200,north/1200)
       for(let z=0;z<20;z++)for(let x=0;x<20;x++){
         const t=x+20*z,code=data[t]
         if(!code)continue
@@ -317,7 +324,7 @@ class Stands{
         const dx=(key&255)/255-.5,dz=((key>>8)&255)/255-.5
         const slope=Math.max(Math.abs(p[i*3+4]-y),Math.abs(p[i*3+34]-y))
         const apron=Math.max(0,level)+.37*slope+1.8
-        this.plant(u+30+jitter*dx,y+level,v+30+jitter*dz,h,span,shade,density,apron)
+        this.plant(u+30+jitter*dx,y+level,v+30+jitter*dz,h,span,shade,density,apron,seasons?.[t]??0)
       }
     }
   }
@@ -328,7 +335,7 @@ class Stands{
     g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3))
     g.setAttribute('stand',new T.InstancedBufferAttribute(this.stem.slice(0,4*this.count),4))
     g.setAttribute('spread',new T.InstancedBufferAttribute(this.crown.slice(0,4*this.count),4))
-    g.setAttribute('coverMix',new T.InstancedBufferAttribute(new Uint8Array(this.count),1))
+    g.setAttribute('coverMix',new T.InstancedBufferAttribute(this.cover.slice(0,this.count),1))
     g.instanceCount=this.count
     g.boundingSphere=bounds.clone()
     g.boundingSphere.radius+=ridge?121:66
@@ -398,14 +405,18 @@ export class CanopyDistance{
     if(mesh===undefined&&visible){
       const {attributes,boundingSphere}=terrain.geometry
       const p=attributes.position.array,tone=attributes.aerial.array
-      const stands=new Stands(regional?400*p.length/363:10000)
-      if(regional)stands.coarse(p,tone,this.ridges)
-      else stands.fine(p,tone)
+      // mesh() copies each populated prefix. Reuse the temporary arrays
+      // across both resolutions instead of allocating a full sheet per tile.
+      const capacity=regional?400*p.length/363:10000
+      if(!this.stands||this.stands.cover.length<capacity)this.stands=new Stands(Math.max(10000,capacity))
+      const stands=this.stands
+      stands.count=0
+      if(regional)stands.coarse(p,tone,this.ridges,this.mix)
+      else stands.fine(p,tone,this.mix)
       mesh=stands.mesh(regional?this.regional:this.local,boundingSphere,regional)
       if(mesh){
         terrain.add(mesh)
-        if(this.mix)this.assignMix(mesh)
-        else this.waiting?.push(mesh)
+        if(!this.mix)this.waiting?.push(mesh)
       }
       this.cache.set(terrain,mesh)
     }

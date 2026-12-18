@@ -98,6 +98,14 @@ export class Outlook{
         }
       }
       this.worker.postMessage({id,raw,roofs,size,integrated:!!loaded},[raw.buffer])
+      // The guide and skyline list the same 1.2 km sheets. Once the
+      // worker has its skyline job, start the first one or two local
+      // reads while it still builds the landmark meshes. Keep the
+      // low-detail fallback visible until the actual skyline arrives.
+      if(id==='skyline'&&archive.known){
+        this.available=archive.known
+        if(Number.isFinite(this.x))this.plan(this.x,this.z,true)
+      }
     }).catch(e=>{this.fail(id,e);this.pending.delete(id);this.run()})
   }
   fail(id,error){

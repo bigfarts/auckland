@@ -276,7 +276,7 @@ function carriageway(layer,material){
   g.setAttribute('uv',new T.BufferAttribute(layer.uv,2))
   g.setAttribute('section',new T.BufferAttribute(layer.profile,3))
   g.setAttribute('owner',new T.BufferAttribute(layer.owners,2))
-  g.computeBoundingSphere()
+  g.boundingSphere=new T.Sphere(new T.Vector3().fromArray(layer.bounds),layer.bounds[3])
   return new T.Mesh(g,material)
 }
 
@@ -293,24 +293,14 @@ function indices(n,sets=1,stride=1){
   decoder.set(id,index)
   return index
 }
-function coarserHeights({position,colour,n}){
-  const a=new Float32Array(n*n*2)
-  for(let i=0,k=0;i<n;i++)for(let j=0;j<n;j++,k++){
-    const off=i%2?n-j%2:j%2
-    const lo=k-off,hi=k+off
-    a[k*2]=(position[3*lo+1]+position[3*hi+1])*.5
-    a[k*2+1]=(Math.min(15,colour[4*lo+3]*.4)+Math.min(15,colour[4*hi+3]*.4))*.1985
-  }
-  return a
-}
 function landscape(d,material){
   const g=new T.BufferGeometry()
   g.setIndex(indices(d.n,d.sets))
   if(d.lower)g.setAttribute('lower',new T.BufferAttribute(d.lower,1))
-  if(d.n===101)g.setAttribute('parent',new T.BufferAttribute(coarserHeights(d),2))
+  if(d.n===101)g.setAttribute('parent',new T.BufferAttribute(d.parent,2))
   g.setAttribute('position',new T.BufferAttribute(d.position,3))
   g.setAttribute('aerial',new T.BufferAttribute(d.colour,4,true))
-  g.computeBoundingSphere()
+  g.boundingSphere=new T.Sphere(new T.Vector3().fromArray(d.bounds),d.bounds[3])
   return new T.Mesh(g,material)
 }
 function massing(d,material,s){

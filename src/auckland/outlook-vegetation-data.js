@@ -24,10 +24,13 @@ export function readGroveMix(bytes){
     const x=b.getInt16(i,true),z=b.getInt16(i+2,true)
     index.set(x*65536+z,bytes.subarray(i+4,i+404))
   }
-  return function mix(x,z){
+  function mix(x,z){
     const a=Math.floor(x/1200),c=Math.floor(z/1200)
     const tile=index.get(a*65536+c)
     if(!tile)return 0
     return tile[Math.floor((x-a*1200)/60)+20*Math.floor((z-c*1200)/60)]
   }
+  // Stand generation visits an entire survey page at a time.
+  mix.page=(i,j)=>index.get(i*65536+j)
+  return mix
 }

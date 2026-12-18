@@ -270,8 +270,52 @@ export function rendererFor(canvas,quality){
   // restore the previous pass's texture cursor on a 16-unit GPU.
   const filter=new T.PMREMGenerator(renderer)
   let filteredProbe=null
+  // A zero-intensity environment shares the lighting program layout
+  // with the main view. The capture never samples its own render target.
+  const blankProbe=new T.CubeTexture()
+  blankProbe.isPMREMTexture=true
+  for(let w=probe.width;w>=8;w/=2)blankProbe.mipmaps.push({width:w,height:w})
   const empty=reflectedStreet.value
   const lastProbe=V(1e8,1e8,1e8)
+  let nextFace=0
+  function updateProbe(p,range,instant){
+    const distance=lastProbe.distanceTo(p)
+    if(!nextFace&&distance<=range)return
+    // Only the HDR path has an independent capture target. Leave both
+    // reflection textures and their origin together until all faces are ready.
+    const immediate=!hdr||!filteredProbe||distance>range*2||instant
+    if(!nextFace||distance>range*2){
+      nextFace=0
+      lastProbe.copy(p)
+      cube.position.copy(p)
+      cube.position.y+=.063
+      cube.updateMatrixWorld()
+    }
+    scene.environment=blankProbe
+    scene.environmentIntensity=0
+    reflectedStreet.value=empty
+    if(immediate)cube.update(renderer,scene)
+    else{
+      const old=renderer.getRenderTarget()
+      const end=Math.min(nextFace+2,6)
+      // The first full update set the six cameras' coordinate system.
+      // This scratch target is sampled at level zero by resolve().
+      while(nextFace<end){
+        renderer.setRenderTarget(cube.renderTarget,nextFace)
+        renderer.render(scene,cube.children[nextFace++])
+      }
+      renderer.setRenderTarget(old)
+    }
+    if(immediate||nextFace===6){
+      nextFace=0
+      resolve()
+      filteredProbe=filter.fromCubemap(probe.texture,filteredProbe)
+      probeOrigin.value.copy(cube.position)
+    }
+    scene.environment=filteredProbe.texture
+    reflectedStreet.value=probe.texture
+    scene.environmentIntensity=.7
+  }
   const last=V(9999)
   const info={hdr}
   const previousClip=new T.Matrix4(),previousPosition=V(),previousRotation=new T.Quaternion()
@@ -434,21 +478,7 @@ export function rendererFor(canvas,quality){
       sun.position.copy(sun.target.position).addScaledVector(sunDir,340)
       renderer.shadowMap.needsUpdate=true
     }
-    if(lastProbe.distanceTo(p)>(altitude>42?79:quality===2?11:quality?16:25)){
-      // Refresh the HDR environment from the live streets around the camera.
-      lastProbe.copy(p)
-      scene.environment=null
-      reflectedStreet.value=empty
-      // Stay in the same space as the eye under canopies, bridges and roofs.
-      cube.position.copy(p);cube.position.y+=.063
-      probeOrigin.value.copy(cube.position)
-      cube.update(renderer,scene)
-      resolve()
-      filteredProbe=filter.fromCubemap(probe.texture,filteredProbe)
-      scene.environment=filteredProbe.texture
-      reflectedStreet.value=probe.texture
-      scene.environmentIntensity=.7
-    }
+    updateProbe(p,altitude>42?79:quality===2?11:quality?16:25,film||!dt)
     view.reflectSea?.(sample,breeze,film)
     renderer.setRenderTarget(target)
     renderer.render(scene,camera)
@@ -494,28 +524,55 @@ export function rendererFor(canvas,quality){
   const photo=options=>photograph({renderer,camera,target,history,draw,quality,hdr,lens,uniforms,sky:view.sky},options)
   const view={renderer,scene,camera,overview,weather,photo,draw,resize,prepareShadow,invalidate:()=>{valid=false},info,uniforms,samples,animate,meter}
   resize()
-  let warmed=false
-  function prime(){
-    if(warmed)return
-    warmed=true
-    // Submit the two kinds of street programs while the district
+  let pendingPrograms
+  function prime(materials){
+    if(pendingPrograms){
+      // Three queries uniforms lazily on first use. Doing so mid-frame
+      // synchronizes the CPU with all preceding draws. Resolve linked
+      // programs between batches, while the workers fill in the city.
+      const start=performance.now()
+      for(const program of pendingPrograms){
+        if(program.program){
+          if(program.isReady&&!program.isReady())continue
+          program.getUniforms()
+        }
+        pendingPrograms.delete(program)
+        if(performance.now()-start>=6)break
+      }
+      return
+    }
+    // Submit the street programs while the district
     // workers are still filling the ring of lower-detail blocks.
     const old=renderer.getRenderTarget()
     const environment=scene.environment
-    // Match the reflection filter's cubemap layout without baking or
-    // allocating the lighting target before the scene exists.
-    const layout=new T.CubeTexture()
-    layout.isPMREMTexture=true
-    for(let w=probe.width;w>=8;w/=2)layout.mipmaps.push({width:w,height:w})
+    // Fine foliage, glazing and wire appear only when the eye comes
+    // close. Include their real programs while street generation is busy.
+    const street=new T.Group(),shape=new T.PlaneGeometry()
+    for(const key of ['treePlane0','treeLamina','treeCrown0','treeBlade','treeNeedles0','treeSpines','treeBush','treeBushBlade','plantDuff','plantChip']){
+      const m=materials[key]
+      if(!m)continue
+      for(const layer of [m,m.plantDepth])if(layer){
+        const mesh=new T.InstancedMesh(shape,layer,1)
+        mesh.setColorAt(0,new T.Color())
+        street.add(mesh)
+      }
+    }
+    for(const key of ['archPrint','twine','screenGlass','garden'])if(materials[key])street.add(new T.Mesh(shape,materials[key]))
+    // The alpha-tested garden quads use Three's default double-sided
+    // depth program, unlike the custom wind-deformed tree shadows.
+    const garden=materials.garden
+    if(garden)street.add(new T.Mesh(shape,new T.MeshDepthMaterial({
+      map:garden.map,alphaTest:garden.alphaTest,side:T.DoubleSide
+    })))
     try{
       renderer.setRenderTarget(target)
+      scene.environment=blankProbe
       renderer.compile(scene,camera)
-      scene.environment=layout
-      renderer.compile(scene,camera)
+      renderer.compile(street,camera,scene)
+      pendingPrograms=new Set(renderer.info.programs)
     }finally{
       scene.environment=environment
       renderer.setRenderTarget(old)
-      layout.dispose()
     }
   }
   view.prime=prime
@@ -528,6 +585,7 @@ export function rendererFor(canvas,quality){
     view.weatherDirty=true
   }
   view.resetEnvironment=()=>{
+    nextFace=0
     lastProbe.setScalar(1e8)
     scene.environment=null;reflectedStreet.value=empty
   }

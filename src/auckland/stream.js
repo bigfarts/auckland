@@ -264,7 +264,6 @@ export class Stream{
   plan(x,z,range=290){
     this.lastX=x;this.lastZ=z
     this.retain(x,z)
-    this.harbour(x,z)
     this.marina.seek(x,z)
     this.skyline(x,z)
     this.traffic.plan(x,z)
@@ -328,6 +327,9 @@ export class Stream{
     }
     this.queue=needs.sort((a,b)=>(a.d-(a.task==='ground'?59:0))-(b.d-(b.task==='ground'?59:0)))
     this.send()
+    // Let the survey workers start the nearest blocks before building
+    // the bridge's first set of spans on the main thread.
+    this.harbour(x,z)
   }
   send(){
     for(const worker of this.workers){
@@ -343,7 +345,8 @@ export class Stream{
       if(item.key!==this.patchKey)return
       this.paint(data)
       this.patch=item.key
-      this.worldChanged=true
+      // A paint texture changes the visible road, never its shadow or survey coverage.
+      this.paintChanged=true
       return
     }
     const desired=this.wanted.get(item.key)
@@ -422,7 +425,23 @@ export class Stream{
   }
   async populate(x,z,progress){
     const serial=++this.serial
-    await Promise.all([this.archive.around(x,z,this.surveyRadius),this.horizon.seek(x,z,true),this.marina.ready])
+    // The near survey and berths determine the walkable floor. The
+    // separate horizon jobs can fill in the hills at the same time.
+    // Wait for both before showing the frame and computing the two casts.
+    await Promise.all([
+      this.neighbourhood(x,z,serial,progress),
+      this.horizon.seek(x,z,true)
+    ])
+    if(serial!==this.serial)return
+    this.finishMaps()
+    this.paintChanged=false
+    this.light.changed=false
+    this.worldChanged=false
+    this.view.refreshSun()
+    this.view.resetEnvironment()
+  }
+  async neighbourhood(x,z,serial,progress){
+    await Promise.all([this.archive.around(x,z,this.surveyRadius),this.marina.ready])
     if(serial!==this.serial)return
     this.loading=false
     this.aheadX=this.aheadZ=this.flyHeight=this.travel=0
@@ -433,21 +452,17 @@ export class Stream{
     const count=this.wanted.size
     const start=performance.now()
     while(this.queue.length+this.pending.size+this.ready.length){
+      if(serial!==this.serial)return
       if(this.failure)throw Error(this.failure)
       this.apply(24)
-      if(this.groups.size>=9)this.view.prime?.()
+      if(this.groups.size>=9)this.view.prime?.(this.mat)
       progress?.(this.groups.size/count)
       if(performance.now()-start>90000)throw Error('Timed out generating buildings')
       if(this.ready.length===0)await new Promise(done=>setTimeout(done,9))
       else await new Promise(requestAnimationFrame)
     }
     await light
-    this.finishMaps()
-    this.light.changed=false
     this.stats.population=performance.now()-start
-    this.worldChanged=false
-    this.view.refreshSun()
-    this.view.resetEnvironment()
   }
   tick(p){
     const [x,z]=toRegion(p.x,p.z)
@@ -480,7 +495,8 @@ export class Stream{
       }).finally(()=>{if(this.serial===serial)this.loading=false})
     }
     this.apply(3)
-    const skyline=this.horizon.change||this.light.changed
+    const skyline=this.horizon.change||this.light.changed||this.paintChanged
+    this.paintChanged=false
     this.light.changed=false
     this.horizon.change=false
     if(!this.worldChanged)return skyline

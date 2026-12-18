@@ -22,8 +22,9 @@ export const reliefGLSL=`
   }
 `
 export function measuredSurface(shader,map){
-  shader.defines??={}
-  shader.defines.RELIEF_STEPS=map.userData.steps
+  // Three shares the material's defines with this callback. Modifying
+  // that object here would change the cache key on the next draw.
+  shader.defines={...shader.defines,RELIEF_STEPS:map.userData.steps}
   shader.uniforms.reliefMap={value:map}
   shader.fragmentShader=reliefGLSL+shader.fragmentShader
 }

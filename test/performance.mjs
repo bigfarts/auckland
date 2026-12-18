@@ -29,7 +29,7 @@ try{
   assert.ok(startup.marks['walk/first']>0)
   const settle=()=>page.waitForFunction(()=>view.info.sample>=view.samples)
   await settle()
-  const width=await page.evaluate(()=>{
+  const [width,yaw,pitch]=await page.evaluate(()=>{
     const draw=view.draw
     window.trace=[]
     view.draw=function(...args){
@@ -39,7 +39,7 @@ try{
       trace.push({t,x,z,w:Math.round(1/view.uniforms.pixel.value.x),phase:window.phase})
       return result
     }
-    return view.renderer.domElement.width
+    return [view.renderer.domElement.width,view.camera.rotation.y,view.camera.rotation.x]
   })
   const phase=name=>page.evaluate(name=>window.phase=name,name)
   await phase('turn')
@@ -48,6 +48,9 @@ try{
     await page.waitForTimeout(1144)
     await page.keyboard.up(key)
   }
+  // A slow turn can leave the camera several degrees off course. Aim
+  // down the same street across machines before comparing movement.
+  await page.evaluate(([a,h])=>{pilot.advance(0,0,a,h)},[yaw,pitch])
   await phase('walk')
   await page.keyboard.down('w')
   await page.waitForTimeout(2600)

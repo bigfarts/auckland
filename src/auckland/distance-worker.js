@@ -1,5 +1,6 @@
 // Unpack the broad landscape away from the walking thread. The coarse
 // and intermediate surfaces sample the exact same 4 m DEM vertices.
+import {sphere} from './xyz-bounds.js'
 import {atPort,profile,quayGrade} from './quay-profile.js'
 import {Earthworks} from './express.js'
 import {pakurangaBank,pakurangaAxes,pakurangaEnd} from './terrain-pakuranga.js'
@@ -116,12 +117,33 @@ function skyline(lots,i=0,j=0,global=false){
   return {origin,dims,rgb}
 }
 
+function coarserHeights({position,colour,n}){
+  const a=new Float32Array(n*n*2)
+  for(let i=0,k=0;i<n;i++)for(let j=0;j<n;j++,k++){
+    const off=i%2?n-j%2:j%2
+    const lo=k-off,hi=k+off
+    a[k*2]=(position[3*lo+1]+position[3*hi+1])*.5
+    a[k*2+1]=(Math.min(15,colour[4*lo+3]*.4)+Math.min(15,colour[4*hi+3]*.4))*.1985
+  }
+  return a
+}
 function transfer(layers){
   const list=[]
   for(const section of layers){
     if(section.ground?.lower)list.push(section.ground.lower.buffer)
-    if(section.express)for(const field of Object.values(section.express))list.push(field.buffer)
-    if(section.ground)list.push(section.ground.position.buffer,section.ground.colour.buffer)
+    if(section.express){
+      section.express.bounds=sphere(section.express.points)
+      for(const field of Object.values(section.express))list.push(field.buffer)
+    }
+    if(section.ground){
+      const tile=section.ground
+      tile.bounds=sphere(tile.position)
+      list.push(tile.position.buffer,tile.colour.buffer,tile.bounds.buffer)
+      if(tile.n===101){
+        tile.parent=coarserHeights(tile)
+        list.push(tile.parent.buffer)
+      }
+    }
     if(section.lots)list.push(section.lots.origin.buffer,section.lots.dims.buffer,section.lots.rgb.buffer)
   }
   return list

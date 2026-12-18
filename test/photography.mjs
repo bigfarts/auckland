@@ -1,9 +1,9 @@
 import {chromium} from 'playwright-core'
-import {resolve} from 'node:path'
+import {resolve,relative} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
 import {checkGainMap,checkEXR} from './film.mjs'
-import {mkdir,readFile} from 'node:fs/promises'
+import {mkdir,readFile,readdir,stat} from 'node:fs/promises'
 
 const url=process.env.URL||pathToFileURL(resolve('Auckland.html')).href
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu','--ignore-gpu-blocklist']})
@@ -26,11 +26,22 @@ try{
     const check=await page.evaluate(async()=>{
       const link=Array.from(document.links).find(l=>l.textContent==='Full credits')
       const text=await (await fetch(link.href)).text()
-      return [document.querySelectorAll('script[data-file]').length,Object.keys(localAssets).length,
-        text.includes('THIRD-PARTY ASSET ATTRIBUTION'),text.includes('README - Passenger Car Models')]
+      const unopened=Array.from(document.querySelectorAll('script[data-file]'))
+      const element=unopened[0],sample=element?.dataset.file
+      const data=sample&&await (await fetch(localAssets[sample])).blob()
+      return {unopened:unopened.length,all:Object.keys(localAssets).sort(),sample,
+        size:data?.size,released:element&&!element.isConnected,
+        notices:text.includes('THIRD-PARTY ASSET ATTRIBUTION')&&text.includes('README - Passenger Car Models')}
     })
-    console.log('Unopened resources, full count, embedded notices',check)
-    assert.ok(check[0]>145&&check[0]<check[1]&&check[2]&&check[3])
+    // Check the current manifest. The opening frame lives in the image
+    // element and no longer needs a second entry in the blob catalogue.
+    const entries=await readdir('public/assets',{recursive:true,withFileTypes:true})
+    const assets=entries.filter(e=>e.isFile()&&e.name!=='opening.jpg')
+      .map(e=>relative('public/assets',resolve(e.parentPath,e.name)).replaceAll('\\','/')).sort()
+    assert.deepEqual(check.all,assets)
+    assert.ok(check.unopened>0&&check.unopened<assets.length&&check.notices&&check.released)
+    assert.equal(check.size,(await stat(resolve('public/assets',check.sample))).size)
+    console.log('Embedded assets',assets.length,'unopened',check.unopened)
   }
   const report=await page.evaluate(async()=>{
     async function shoot(limit){
@@ -98,9 +109,16 @@ try{
   assert.match(await page.locator('#notice').textContent(),/cancelled/)
   assert.deepEqual(await viewport(),origin)
   await page.keyboard.press('2')
+  await page.waitForFunction(()=>document.getElementById('street').textContent==='Alma Street')
   await ready()
-  const info=await page.evaluate(()=>[view.camera.position.z,view.info.frontages,view.info.shoots,view.renderer.getContext().getError()])
-  assert.ok(info[0]<-26&&info[1]>190&&info[2]>172000&&info[3]===0)
+  const info=await page.evaluate(()=>{
+    const {x,z}=view.camera.position
+    return {pose:region.toRegion(x,z),blocks:region.groups.size,faces:view.info.triangles,
+      error:view.renderer.getContext().getError()}
+  })
+  assert.ok(Math.hypot(info.pose[0]+105.4,info.pose[1]+3563.13)<1)
+  assert.ok(info.blocks>100&&info.faces>1000000)
+  assert.equal(info.error,0)
   assert.deepEqual(errors,[])
   console.log('Photo capture, cancellation, camera restore and resuming the walk passed')
 }finally{
