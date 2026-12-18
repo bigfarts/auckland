@@ -39,7 +39,7 @@ export function* customerSites(keys,select=null){
       if(tiles.has(k))return tiles.get(k)
       const b=new District(world,a*60,c*60,60,0,1)
       const areas=roadLayers(b,3).areas.filter(p=>p.k!==8)
-      const pads=[...forecourts(world,b.cx,b.cz,35)].filter(p=>!p.court)
+      const pads=[...forecourts(world,b.cx,b.cz,35)].filter(p=>!p.court&&!p.passage)
       for(const p of areas)Object.assign(p,bound(p.p,p.x,p.z,.1))
       const layer={areas,pads:pads.map(p=>{
         if(!p.points)return p

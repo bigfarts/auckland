@@ -16,6 +16,7 @@ import {garageAccess} from './architecture-access.js'
 import {retailWalk} from './architecture-walk.js'
 import {parkingFront} from './architecture-shop-aisle.js'
 import {shopReturns} from './streetscape-shop-gaps.js'
+import {passages} from './streetscape-passages.js'
 import {schoolBuilding} from './architecture-schools.js'
 import {publicShell} from './architecture-public-data.js'
 import {attachedCandidate,attachedPlan} from './architecture-attached.js'
@@ -757,6 +758,14 @@ function apronPlan(region,m){
   if(joins)for(const [x,z,a,b,c,d,f,g,h,i] of joins){
     if(Math.abs(x-m.x)+Math.abs(z-m.z)<.012)
       pads.push({points:[[a,b],[c,d],[f,g],[h,i]],sealed:true})
+  }
+  // Short service alleys can continue behind a public footway. Apply
+  // only to the original surveyed wall and tag separately for rebuilds.
+  const lane=passages.get(m.id)
+  if(lane&&Math.abs(lane[0]-m.x)+Math.abs(lane[1]-m.z)<.012){
+    const start=pads.length
+    shopAprons(m.id,pads,lane[2])
+    for(let i=start;i<pads.length;i++)pads[i].passage=true
   }
   if(mappedShop)shopAprons(m.id,pads)
   if(k===4||k===5)customerAprons(m.id,pads)

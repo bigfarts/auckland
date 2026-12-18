@@ -171,8 +171,10 @@ export function thatch(){
   if(mown)return mown
   const g=new Surface(),rnd=jitterSeed(17042)
   const colours=[0x53702d,0x587430,0x6a793d,0x4b662a,0x877b44,0x557236]
-  for(let i=0;i<19;i++){
-    const foot=polar(i*turn,Math.sqrt(rnd())*.098,-.002)
+  // The youngest leaves run through the open spaces between the
+  // taller rye blades. Stagger and turn this stratum independently.
+  for(let i=0;i<18;i++){
+    const foot=polar(.646-i*turn+rnd(-.164,.164),Math.sqrt((i+.54)/18)*.119,-.002)
     const heading=rnd(-2.106,3.874)
     const size=rnd(.771,1.185)
     const t=rnd(.722,1.062)
@@ -180,8 +182,8 @@ export function thatch(){
       const lean=heading+j*2.74
       const arch=j===0&&i%2
       const start=move(foot,polar(lean,.003))
-      const extent=rnd(.013,.037)*size
-      const h=rnd(.027,.057)*size
+      const extent=rnd(.012,.031)*size
+      const h=rnd(.021,.047)*size
       const tip=move(start,polar(lean,extent,h))
       const edge=transverse(lean).multiplyScalar(rnd(.00138,.00277)*size)
       const n=polar(lean+Math.PI,.509,.861)

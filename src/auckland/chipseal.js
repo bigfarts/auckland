@@ -1,3 +1,4 @@
+import {deckGain} from './terrain-lanes.js'
 import {sealGLSL} from './asphalt.js'
 import * as T from '../../vendor/three/three.module.js'
 
@@ -9,10 +10,21 @@ varying vec4 lane;
 varying vec4 edge;
 varying vec2 arms;
 `
+// The ground shader and elevated surfaces use the same 4.65 m scan.
+// Integrate individual fractured faces into the binder as they become
+// too small to resolve. All three inputs already have filtered mips.
+const aggregate=`
+float sealChips(vec3 stone,float pits,float nearGrain){
+  float face=smoothstep(.056,.151,stone.r);
+  return 1.+nearGrain*((face-.21)*.327+(wornBinder(stone)-.13)*.215-(pits-.461)*.157);
+}
+`
 const surface=`
 uniform sampler2D fractures;
 uniform sampler2D stoneGrain;
 ${sealGLSL}
+${aggregate}
+float laneRoughness;
 float coverage(float dist,float radius,float footprint){
   float px=max(.001,footprint);
   float l=abs(dist)-.5*px;
@@ -37,7 +49,9 @@ vec3 chipseal(vec2 metric,vec2 uv){
   float outer=min(x+edge.x,edge.y-x);
   float shift=clamp(tar.g-.18,-.234,.213)*.036;
   float dc=mod(distRight+laneWidth*.5,laneWidth)-laneWidth*.5;
-  float tyre=abs(abs(dc)-.907);
+  // Track centres are measured from the middle of each lane. A merge
+  // changes lane width but the vehicle's axle width stays the same.
+  float tyre=abs(.5*laneWidth-abs(dc)-.844+(old.g-.043)*.771);
   float footprint=max(fwidth(distRight),fwidth(distLeft));
   float wheel=1.-smoothstep(.048,.504+footprint,tyre);
   wheel*=smoothstep(-.1,.57,across)*(1.-smoothstep(.15,1.137,footprint));
@@ -51,12 +65,20 @@ vec3 chipseal(vec2 metric,vec2 uv){
   float width=.073+.036*smoothstep(.119,.777,gx);
   float side=coverage(across+shift,width,footprint)*(x<0.?lane.z:lane.w);
   float stroke=max(max(side,centre),hatched);
-  float wear=clamp(.668+tar.g*.84+(fine.g-.184)*.514,.118,.984);
-  vec3 paint=vec3(.684,.674,.602)*(.917+variation*.437);
-  vec3 asphalt=mix(tar,.67*old,.186)*vec3(.282,.299,.298);
-  asphalt*=.846+.496*variation+.217*weather.g+.23*fine.g;
-  asphalt+=vec3(.028,.025,.018)*smoothstep(.132,.28,fine.g);
-  asphalt*=1.-wheel*(.141+.208*weather.g);
+  float resolved=1.-smoothstep(.018,.124,length(fwidth(metric)));
+  float pits=1.-smoothstep(.024,.079,fine.r);
+  float sealPatch=smoothstep(.035,.155,weather.g);
+  // Aged thermoplastic wears first where a tyre crosses an aggregate
+  // void. Filter the loss of paint separately from the width and phase.
+  float bare=smoothstep(.861,1.324,pits+.337*sealPatch+.373*wheel)*resolved;
+  float wear=clamp(.652+.542*(tar.g-.227)+.238*(fine.r-.065)-.412*bare,.094,.873);
+  vec3 paint=vec3(.679,.681,.661)*(.927+variation*.411);
+  vec3 asphalt=mix(tar,.67*old,.186)*vec3(.191,.219,.248);
+  asphalt*=.802+.496*variation+.147*sealPatch+.23*fine.g;
+  asphalt*=sealChips(fine,pits,resolved);
+  asphalt+=vec3(.032,.031,.029)*smoothstep(.127,.247,fine.r);
+  asphalt*=1.-wheel*(.143+.084*sealPatch);
+  laneRoughness=mix(.923-.075*sealPatch-.127*wheel,.773+.109*bare,stroke*wear);
   asphalt*=1.-.19*smoothstep(-.03,.43,-across);
   float rim=1.-.59*exp2(-3.15*max(outer,0.))*(1.-smoothstep(.1,.41,gx));
   return mix(asphalt,paint,stroke*wear)*rim;
@@ -74,6 +96,7 @@ export function chipseal(mat){
     s.fragmentShader=profile+s.fragmentShader
       .replace('#include <map_pars_fragment>','#include <map_pars_fragment>\n'+surface)
       .replace('#include <map_fragment>','diffuseColor.rgb*=chipseal(vMapUv*4.65,vMapUv);')
+      .replace('#include <roughnessmap_fragment>','float roughnessFactor=laneRoughness;')
   }
   return material
 }
@@ -110,7 +133,13 @@ export function deckSurface(mat){
       vec3 atlas=grain-0.83*low-vec3(.041,.039,.037);
       // Do not bring back unmipped noise when looking along the bridge.
       float variation=clamp(1.+(aged-.043)*1.98+(chips-.043)*3.71-.119*rut+.049*deposit,.46,1.43);
-      diffuseColor.rgb*=max(vec3(.006),vec3(.0476,.0484,.0511)*variation+.121*atlas)*fade;
+      // Exposed epoxy is cooler and finer than the swept street seal.
+      // The ochre separator has its own coating and original gain.
+      vec3 base=vec3(.0476,.0484,.0511);
+      #ifdef USE_COLOR
+        if(abs(vColor.r-vColor.b)<.14)base=vec3(.0439,.0472,.0521);
+      #endif
+      diffuseColor.rgb*=max(vec3(.006),base*variation+.121*atlas)*fade;
       `)
       .replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
@@ -125,12 +154,16 @@ export function deckSurface(mat){
 // the polished tracks turn with the kerbs. No extra samplers or passes.
 export function bridgeRoad(mat){
   const road=mat.road.clone(),finish=mat.road.onBeforeCompile
+  // Account for the pale deck vertex tint as well as the warm mean
+  // of the asphalt scan. Paths and coloured resin keep their own tint.
+  road.color.multiply(new T.Color(...deckGain))
   road.customProgramCacheKey=()=> 'Local bridge asphalt'
   road.onBeforeCompile=(s,renderer)=>{
     finish.call(road,s,renderer)
     s.vertexShader='attribute vec4 lining;\nvarying vec4 roadLanes;\n'+s.vertexShader
       .replace('#include <begin_vertex>','#include <begin_vertex>\nroadLanes=lining;')
     s.fragmentShader='varying vec4 roadLanes;\n'+s.fragmentShader
+      .replace('#include <map_pars_fragment>','#include <map_pars_fragment>\n'+aggregate)
       .replace('#include <alphatest_fragment>',`
       #include <alphatest_fragment>
       float pitch=roadLanes.y;
@@ -150,9 +183,13 @@ export function bridgeRoad(mat){
       float tar=smoothstep(.344,.921,age+.215*d);
       float preserved=limit*covered*residual*(1.-smoothstep(.13,.7,px));
       diffuseColor.rgb*=1.-(.095+.147*tar)*polish-(.036+.069*tar)*preserved;
-      diffuseColor.rgb*=mix(vec3(1.),vec3(.881,.847,.786),shoulder*limit);
+      float resolved=1.-smoothstep(.018,.124,length(fwidth(site.xz)));
+      float pits=1.-smoothstep(.024,.079,chip.r);
+      diffuseColor.rgb*=sealChips(chip,pits,resolved);
+      diffuseColor.rgb+=vec3(.019,.018,.017)*smoothstep(.127,.247,chip.r);
       // The less travelled edges hold more dust and exposed aggregate.
-      diffuseColor.rgb+=vec3(.016,.012,.007)*shoulder*limit*distress;
+      diffuseColor.rgb*=1.-.113*shoulder*limit;
+      diffuseColor.rgb+=vec3(.008,.0078,.0073)*shoulder*limit*distress;
       diffuseColor.rgb*=1.+(distress-.68)*(.261-.09*polish);
       `)
       .replace('#include <metalnessmap_fragment>',`

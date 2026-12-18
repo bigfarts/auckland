@@ -1,6 +1,7 @@
 import * as T from '../../vendor/three/three.module.js'
 import {V,PI,TAU,clamp,mix,shade,withSeed,rand} from '../mesh.js'
 import {deckSurface} from './chipseal.js'
+import {deckInk} from './terrain-lanes.js'
 import {rainMaterials} from './rain-tags.js'
 import {lightCrossing,spanSun,crossingTransport} from './harbour-light.js'
 import {laneArrows} from './night-lamps-signals.js'
@@ -476,6 +477,7 @@ export function crossingGeometry(mat){
     for(let segment=0;segment<16;segment++){
       const begin=segment*100,end=Math.min(1597,begin+100)
       for(let s=begin;s<end;s+=3.125)deck(b,s,Math.min(s+3.125,end))
+      deckInk(b)
       for(const side of [-1,1]){
         for(const site of lampSites[+(side===1)])if(site>=begin&&site<end)lamp(b,site,side)
       }

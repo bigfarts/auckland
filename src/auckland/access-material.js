@@ -45,31 +45,47 @@ export const publicPathFinish=`
     float stain=smoothstep(.713,1.19,aged+.116*soil+.13*stemShade);
     float poured=smoothstep(.08,1.51,tone);
     float cut=smoothstep(14.3,35.,tone);
-    float change=clamp((9.8-tone)*.023,-.217,.181)*poured;
+    float change=clamp((9.6-tone)*.029,-.276,.203)*poured;
+    // A replacement panel has a fresh coat of pale cement. Old pours
+    // lose fines unevenly and show dark and light faces of the aggregate.
+    float oldPour=smoothstep(3.5,12.,tone)*poured;
+    float lime=flecks(xz*.114)+.438*flecks(xz*.792);
+    float openStone=smoothstep(.43,1.12,.61*lime+.48*oldPour+.22*aged);
+    float sheltered=smoothstep(.014,.501,stemShade);
+    float wash=clamp(.31*stain+.63*cut+.77*sheltered,0.,1.);
     vec3 paste=path*vec3(.813,.877,.963);
     vec3 stone=stoneLayer(xz*.761,7.);
     // Older pours lose the pale cement paste. Their darker, rounded
     // aggregate is strongest at the margin and in the roughest slabs.
-    float washed=smoothstep(.392,1.039,.472*soil+.368*aged+.021*tone);
-    float reliefWeight=1.-smoothstep(.016,.093,length(fwidth(xz)));
+    float washed=clamp(.48*openStone+.52*smoothstep(.411,1.066,.467*soil+.368*aged+.019*tone),0.,1.);
+    vec2 sx=dFdx(xz),sy=dFdy(xz);
+    float area=sx.x*sy.y-sx.y*sy.x;
+    float footprint=sqrt(abs(area));
+    float reliefWeight=1.-smoothstep(.012,.076,footprint);
     vec3 aggregate=stoneLayer(xz*.83,5.);
     float mineral=smoothstep(.115,.324,aggregate.g);
     float broken=smoothstep(.068,.152,stone.r);
     float speckle=clamp(.611+1.61*mineral+.932*broken,.517,2.117);
-    paste*=.742+.256*aged+.709*stone.r;
+    paste*=.668+.329*aged+.791*stone.r;
+    // Use the two measured stone scans at different scales. Separate
+    // chips and pits before shading, then converge to the filtered mean.
+    float inclusions=clamp(5.35*(aggregate.g-.201)+6.27*(stone.r-.065),-.744,1.77);
+    float bruise=clamp(3.98*(stone.g-.044)+1.85*(aggregate.r-aggregate.g-.059),-.348,.624);
+    float strength=reliefWeight*(.346+.523*washed);
+    paste*=1.+strength*(inclusions+bruise);
+    paste*=mix(vec3(.959,.984,1.012),vec3(.78,.759,.756),openStone);
+    paste*=mix(vec3(1.),vec3(.49,.542,.405),wash*(.51+.32*soil));
     paste*=mix(vec3(1.),vec3(.661,.712,.564),stain*.718);
     paste*=mix(1.,.568+.377*speckle,washed*reliefWeight);
     paste*=1.+change-.189*washed-.384*cut;
     paste*=1.-.162*cut*(1.-mineral);
-    landSlope+=relief(xz*.83,4.)*(.128+.312*washed)*reliefWeight;
+    landSlope+=relief(xz*.83,4.)*(.215+.431*washed)*reliefWeight;
     // The chamfer and broom finish disturb reflected light even when
     // the concrete is wet. Recover a metric gradient from the mask.
-    vec2 sx=dFdx(xz),sy=dFdy(xz);
-    float area=sx.x*sy.y-sx.y*sy.x;
     vec2 edge=dFdx(tone)*vec2(sy.y,-sy.x)+dFdy(tone)*vec2(-sx.y,sx.x);
     edge*=.00017*sign(area)/max(.0000007,abs(area));
     landSlope+=clamp(edge,vec2(-.139),vec2(.139));
-    landRoughness=clamp(.858+.056*stain+.16*cut-.067*old,.69,.99);
+    landRoughness=clamp(.811+.074*stain+.14*cut-.076*old-.092*inclusions*strength,.594,.988);
     return paste;
   }
 `

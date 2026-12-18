@@ -17,43 +17,64 @@ export function packSward(pixels,g,n,mat){
   delete mat.shortGrass
 }
 
-// Short grass below the taller geometric blades. Trace towards the
-// ground, from the sunlit tips to the darker basal leaves. The short
-// step length avoids sliding the root mat sideways at grazing angles.
+// Common pigment for the cut crowns and the turf scan under them.
+// The scan contains tawny dead grass as well as fresh leaves. Its
+// linear mean is close to (.33,.245,.112). A live shoot has a cooler
+// return than the straw, including at the peak of summer curing.
+export const cutPigmentGLSL=`
+vec3 cutPigment(float heat,float green,float cured){
+  vec3 leaf=mix(vec3(.154,.262,.076),vec3(.086,.322,.101),green);
+  leaf*=mix(vec3(1.,1.019,1.037),vec3(1.043,.973,.987),heat);
+  return leaf*mix(vec3(1.),vec3(1.389,1.035,1.026),cured);
+}
+`
+
+// Intersect the short canopy between geometric leaves. The sward
+// height comes from the spare channel in the same lookup as the lawn
+// normal. Resolve a normal from that height on the two ground axes,
+// including the oblique pixel footprints seen along a flat berm.
 export const swardGLSL=`
+${cutPigmentGLSL}
 float cutHeight(vec2 uv,float lod){
   return clamp((textureLod(normalLayers,vec3(uv,1.),lod).a-.073)*2.41,0.,1.);
 }
-vec3 shortLeaves(vec2 p,vec2 eye,float brush,float stand,float scale){
-  vec2 st=p*.394+vec2(brush,stand)*.078;
-  float density=float(textureSize(normalLayers,0).x);
-  vec2 dx=dFdx(st),dy=dFdy(st);
-  float footprint=sqrt(abs(dx.x*dy.y-dx.y*dy.x));
-  float lod=max(0.,log2(max(.001,density*footprint))-.31);
-  float nearGrass=1.-smoothstep(.006,.029,scale);
+vec3 shortLeaves(vec2 st,vec2 eye,float scale,float height,vec2 dx,vec2 dy,float close){
+  vec2 px=dFdx(st),py=dFdy(st);
+  vec2 dh=vec2(dFdx(height),dFdy(height));
+  float det=dx.x*dy.y-dx.y*dy.x;
+  vec2 rise=vec2(dy.y*dh.x-dx.y*dh.y,dx.x*dh.y-dy.x*dh.x);
+  rise*=.027*sign(det)/max(.0000003,abs(det));
+  // Smoothly bound slopes at individual bright leaf tips.
+  landSlope-=close*rise*inversesqrt(1.+3.7*dot(rise,rise));
+  float nearGrass=1.-smoothstep(.005,.023,scale);
   if(nearGrass>.001){
-    // Intersect 11 mm of relief. Camera distance fades parallax,
-    // while the matched intensity and shelter remain through the mips.
-    vec2 ray=eye*(.011*.394*nearGrass);
-    vec2 base=st-.38*ray;
+    float density=float(textureSize(normalLayers,0).x);
+    float footprint=sqrt(abs(px.x*py.y-px.y*py.x));
+    float lod=max(0.,log2(max(.001,density*footprint))-.31);
+    // Trace 14 mm of short leaves. Limit the sideways projection in
+    // grazing views and cross-fade back to the same world-space sample.
+    vec2 ray=eye*(.014/2.1)*nearGrass*inversesqrt(1.+.014*dot(eye,eye));
+    vec2 base=st-.41*ray;
     float top=1.,gap=1.-cutHeight(base+ray,lod);
-    for(int j=1;j<=5;j++){
-      float h=1.-.2*float(j);
+    for(int j=1;j<=4;j++){
+      float h=1.-.25*float(j);
       float delta=h-cutHeight(base+ray*h,lod);
       if(delta<=0.){
-        top=h-.2*delta/max(.00001,gap-delta);
+        top=h-.25*delta/max(.00001,gap-delta);
         break;
       }
       gap=delta;
     }
     st=base+ray*top;
   }
-  float ambient=textureGrad(normalLayers,vec3(st,2.),dx,dy).a;
-  float chlorophyll=textureGrad(normalLayers,vec3(st,4.),dx,dy).a;
-  float fibre=clamp(1.+2.2*(ambient-.611)+1.974*(chlorophyll-.517),.249,1.812);
-  float crest=smoothstep(.64,.945,ambient);
-  vec3 light=mix(vec3(.92,.951,1.),vec3(1.149,1.09,.974),crest);
-  return fibre*light;
+  float ambient=textureGrad(normalLayers,vec3(st,2.),px,py).a;
+  float chlorophyll=textureGrad(normalLayers,vec3(st,4.),px,py).a;
+  float fibre=clamp(1.+2.23*(ambient-.611)+1.83*(chlorophyll-.517),.281,1.727);
+  // Root shelter persists even where separate free-standing blades
+  // no longer cover a pixel. It fades to the mean in the same mip.
+  fibre*=clamp(1.+(height-.258)*1.14,.731,1.226);
+  float crest=smoothstep(.63,.927,ambient);
+  return fibre*mix(vec3(.939,.962,1.008),vec3(1.128,1.089,.972),crest);
 }
 
 // The fine mask interpolates IDs. Between grass and concrete those

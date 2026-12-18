@@ -1,5 +1,6 @@
 // Rasterise the survey to Albedo+opacity cells in WASM memory. Heights
 // are NZVD metres. Grid columns are x+z*n; the vertical stride is n*n.
+import {boundaryGrid} from './boundary-light.js'
 import {District} from './batch.js'
 import {bridgeClearances} from './archive.js'
 import {airportVolumes} from './airport-grid.js'
@@ -145,6 +146,7 @@ export function lightGrid(region,grid,options,wide,centre){
     })
   }
   if(!wide){
+    boundaryGrid(b,grid,levels,n,h,step,x0,z0)
     streetParking(b)
     for(const [,k,x,y,z,yaw] of b.cars){
       rectangle(x,z,Math.sin(yaw),Math.cos(yaw),.859,k===5?2.25:1.94,index=>{

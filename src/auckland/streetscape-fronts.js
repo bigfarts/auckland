@@ -486,7 +486,7 @@ export function frontSections(b,q,axis,lo,hi,span){
   return sections
 }
 
-function garden(b,q,peers,paths,all,out,fixtures){
+function garden(b,q,peers,paths,all,out,fixtures,physical=false){
   const {x,z,nx,nz,rim,depth,m}=q
   if(m.id===4024200)return
   const X=x+nx*rim,Z=z+nz*rim
@@ -499,7 +499,7 @@ function garden(b,q,peers,paths,all,out,fixtures){
   if(out&&style.kind==='open')return
   let prev
   for(const section of frontSections(b,q,axis,...edge))
-    prev=gardenSection(b,q,paths,all,style,section,prev,out,fixtures)
+    prev=gardenSection(b,q,paths,all,style,section,prev,out,fixtures,physical)
 }
 
 // Retain the planning span so the foliage fit can bend the roots.
@@ -562,18 +562,18 @@ function buildingCuts(b,e,gaps,lo,hi,m){
   }
 }
 
-function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out,fixtures){
+function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out,fixtures,physical){
   if(fixtures&&!gate)return
   const {rim,m}=q
   const {x:X,z:Z}=e
   if(q.lot&&(unsuitable(b,X,Z,.17)||sealDistance(b.region,X,Z,.68)<.33))return
   const gaps=freeIntervals(e,lo,hi)
   stationOpenings(e,gaps,Math.max(Math.abs(lo),Math.abs(hi)))
-  rangeCuts(b,e,out?paths.filter(p=>p.drive):paths,all,gaps,true,Math.max(15,3-lo,hi+3),.28)
+  rangeCuts(b,e,out&&!physical?paths.filter(p=>p.drive):paths,all,gaps,true,Math.max(15,3-lo,hi+3),.28)
   buildingCuts(b,e,gaps,lo,hi,m)
   for(const line of all.lines)if(line.k>=4&&line.k<=7)gaps.avoid(line,1.07)
   trimTraffic(b,e,gaps,style.h,true)
-  if(!out&&q.foot&&!q.foot.joined)gaps.cut(t-.729,t+.729)
+  if((!out||physical)&&q.foot&&!q.foot.joined)gaps.cut(t-.729,t+.729)
   // Drop isolated fragments beside drives. Retain short returns
   // at gates, between units and along measured barriers.
   const inferred=q.lot?.guide&&!q.unit&&!q.lot.guide.height&&!q.lot.guide.coping
@@ -585,6 +585,10 @@ function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out,fixtures){
   })
   if(!pieces.length)return
   if(out){
+    if(physical&&stemGaps(b,e,lo,hi,style,gaps)){
+      const remaining=gaps.result().filter(([a,c])=>wide(a,c)&&pieces.some(([u,v])=>a>=u&&c<=v))
+      pieces.splice(0,pieces.length,...remaining)
+    }
     for(const [a,c] of pieces){
       const mid=(a+c)*.5
       out.push({ax:X+e.tx*a,az:Z+e.tz*a,bx:X+e.tx*c,bz:Z+e.tz*c,
@@ -1011,8 +1015,8 @@ function lotFence(b,p,l,r){
   })
 }
 
-export function* propertySpans(b,all,paths){
-  for(const p of lotLines(b.region,b.cx,b.cz,b.size*.5,1)){
+export function* propertySpans(b,all,paths,pad=0){
+  for(const p of lotLines(b.region,b.cx,b.cz,b.size*.5+pad,1)){
     const {x,z,length,tx,tz}=p
     if(unsuitable(b,x,z,.156))continue
     const e=localEdge(b,x,z,tx,tz)
@@ -1175,6 +1179,30 @@ export function frontageFences(b,pad=0){
     out.push({x:x+tx*m,z:z+tz*m,ax:x+tx*l,az:z+tz*l,bx:x+tx*r,bz:z+tz*r,
       kind:'timber',height:p.height,length:r-l})
   }
+  return out
+}
+
+// Only opaque runs intercept sky light. Use the renderer's actual
+// pedestrian openings, not the extra gate area reserved for planting.
+export function boundaryRuns(b,pad=15){
+  const peers=frontPeers(b,pad)
+  const out=Array.from(courtyardWalls(b,pad))
+  const r=b.size*.5+pad
+  const all=survey(b,pad+19),paths=accessPaths(b,pad+15)
+  for(const q of peers){
+    if(Math.abs(q.x+q.nx*q.rim-b.cx)>=r||Math.abs(q.z+q.nz*q.rim-b.cz)>=r)continue
+    garden(b,q,peers,paths,all,out,null,true)
+  }
+  function side({p,l,r}){
+    const {x,z,tx,tz}=p
+    const ax=x+tx*l,az=z+tz*l,bx=x+tx*r,bz=z+tz*r
+    const ay=b.ground(ax,az),by=b.ground(bx,bz)
+    if(p.k===2&&Math.min(ay,by)<.15||Math.abs(ay-by)>.67*(r-l)+.15)return
+    if(stationEdge((ax+bx)*.5,(az+bz)*.5,.362))return
+    out.push({ax,az,bx,bz,kind:'timber',height:p.height||1.54+noise(p.ax,p.az,416)*.287})
+  }
+  for(const piece of secondaryScreens(b,all,paths,pad,peers))side(piece)
+  for(const piece of propertySpans(b,all,paths,pad))side(piece)
   return out
 }
 

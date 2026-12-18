@@ -6,6 +6,7 @@ import {hash,jitterSeed} from './world.js'
 import {plantedWells} from './vegetation-pits.js'
 import {mulchCover,bedsAt,inBed} from './vegetation-mulch.js'
 import {lawnGLSL} from './canopy-calendar.js'
+import {cutPigmentGLSL} from './vegetation-sward.js'
 import {lawnWind} from './vegetation-wind.js'
 import {windTime} from '../materials.js'
 import {fallen,raspFern,threadFern,fallenDetail,fallenScatter,thatch,clover,plantain,daisy,seedHeads} from './vegetation-duff.js'
@@ -62,30 +63,39 @@ export function lawnMaterial(mat){
     s.uniforms.turfDay=mat.weather?.canopyDay||{value:46}
     s.uniforms.bladeFill=mat.weather?.diffuseFlux||{value:new T.Vector3(1,1,1)}
     const surface='varying vec4 vergeUV; varying float turfCover;\n'
-    s.vertexShader='uniform vec3 plantEye; uniform float lawnReach; uniform float windTime; uniform float turfDay;\n'+surface+lawnGLSL+vergeCoordinates+s.vertexShader
+    s.vertexShader='uniform vec3 plantEye; uniform float lawnReach; uniform float windTime; uniform float turfDay;\n'+surface+lawnGLSL+cutPigmentGLSL+vergeCoordinates+s.vertexShader
       .replace('#include <color_vertex>',`
         #include <color_vertex>
         vColor.b=color.b*instanceColor.g;
         vec2 season=lawnCycle(turfDay);
-        vColor.rgb*=mix(vec3(.966,.962,.814),vec3(1.336,.967,.846),season.y);
-        // Cut grass is densely packed. Its shortest blades receive
-        // less skylight than open pasture or a tall, exposed seed head.
-        // The sign of the reach identifies these tufts. Use the fixed
-        // span so each plant retains its colour as the camera moves.
         float span=instanceColor.b;
-        float bed=.647+.021*season.x+.127*smoothstep(.227,.846,-span);
-        if(span<0.)vColor.rgb*=mix(vec3(.781,1.094,1.107),vec3(.971,1.04,1.059),season.y);
-        turfCover=span<0.?bed:(span>1.?.752:1.);
+        if(span<0.){
+          // Use the same calibrated cut-leaf pigment as the ground.
+          // Recover occlusion and age from the original blade colours.
+          // The reach controls geometry only, never the leaf's tone.
+          float vigour=clamp(.73+.62*(.929-instanceColor.r)-.194*season.x,.07,1.);
+          float straw=season.y*(.927-.795*vigour);
+          float old=smoothstep(-.024,.056,color.r-color.g);
+          float light=clamp(.223+5.59*color.g,.427,1.229)*instanceColor.g;
+          vColor.rgb=cutPigment(season.x,vigour,straw)*light;
+          vColor.rgb*=mix(vec3(1.),vec3(1.469,.914,.978),old);
+          turfCover=-.927-.083*instanceColor.g;
+        }else{
+          vColor.rgb*=mix(vec3(.966,.962,.814),vec3(1.336,.967,.846),season.y);
+          turfCover=span>1.?.752:1.;
+        }
       `)
       .replace('#include <begin_vertex>',`
         #include <begin_vertex>
         vec3 stem=(modelMatrix*instanceMatrix[3]).xyz;
         float r=abs(instanceColor.b)*lawnReach;
-        float close=1.-smoothstep(r*(instanceColor.b<0.?.734:.641),r,distance(plantEye,stem));
+        float close=1.-smoothstep(r*(instanceColor.b<0.?.677:.641),r,distance(plantEye,stem));
         float gust=sin(dot(stem.xz,vec2(1.673,.49))+windTime*2.57);
         if(groveWeather<.5)transformed.x+=uv.y*uv.y*gust*.0073*smoothstep(0.,1.35,windTime);
         transformed.y*=close;
-        transformed.xz*=.54+.46*close;
+        // Lower the blades into the underlying relief rather than
+        // pulling the entire patch into a bright point at its centre.
+        transformed.xz*=mix(instanceColor.b<0.?.918:.54,1.,close);
         vec3 foot=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
         vergeUV=vec4(surveyGrass(foot)/2.1,uv);
       `)
@@ -103,7 +113,9 @@ export function lawnMaterial(mat){
           // fold together, with different lengths and pointed tips.
           float fan=floor((u+.5)*.5);
           float across=u-2.*fan;
-          float x=across*(10.+mod(fan,4.))+.761*v*v;
+          float phase=fract(turfCover*23.681);
+          float count=11.+mod(fan,4.);
+          float x=across*count+(.964-1.842*phase)*v*v+phase;
           float leaf=floor(x);
           vec3 trait=fract(vec3(leaf,fan,leaf+fan)*vec3(.1737,.2594,.1357));
           trait+=dot(trait,trait.yzx+29.83);
@@ -111,14 +123,18 @@ export function lawnMaterial(mat){
           // Stagger roots along each fan. The outer blades lean over and
           // stop short of the centre tips, avoiding a straight cut edge.
           float rim=smoothstep(.0,.212,min(across,1.-across));
-          v/=(.321+.661*trait.x)*(.428+.572*rim);
-          float width=(.291+.261*trait.y)*(1.-.983*smoothstep(.38,1.,v));
-          float bend=(trait.z-.5)*v*.51;
+          // Blend unresolved fine gaps into a shorter continuous
+          // base. Preserve the projected cover at shallow angles.
+          fibreWidth*=count;
+          float single=1.-smoothstep(.436,1.63,fibreWidth);
+          float height=mix(.474,.43+.565*trait.x,single);
+          v/=height*(.511+.489*rim);
+          float width=mix(.501,(.296+.214*trait.y)*(1.-.976*smoothstep(.41,1.,v)),single);
+          float bend=(trait.z-.5)*v*.51*single;
           float rib=fract(x)-.5+bend;
           if(v>1.||abs(rib)>width)discard;
           u=clamp(.5+rib*.85,0.,1.);
-          fibreWidth*=11.;
-          diffuseColor.rgb*=mix(vec3(.836,.711,.663),vec3(1.245,1.211,.955),trait.z);
+          diffuseColor.rgb*=mix(vec3(.891,.891,.914),vec3(1.117,1.099,1.053),mix(.5,trait.z,single));
         }
         float tips=smoothstep(.017,.746,v);
         float straw=smoothstep(1.076,1.613,v);
@@ -126,14 +142,28 @@ export function lawnMaterial(mat){
         float rib=1.-smoothstep(.016,.114,abs(u-.5));
         float sheen=1.-smoothstep(.046,.58,fibreWidth);
         float strip=.279*rib-.137*u;
-        diffuseColor.rgb=mix(roots,turf*vec3(.174,.396,.139),.421-.201*straw);
-        diffuseColor.rgb*=mix(vec3(.78,.813,.91),vec3(1.124,1.183,1.146),tips);
-        diffuseColor.rgb*=clamp(.977+1.106*turf.g,.951,1.411)*(1.+strip*sheen);
-        diffuseColor.rgb*=mix(vec3(1.),vec3(1.28,1.09,.946),straw);
+        if(turfCover<0.){
+          // Uneven light within the cut mat. Do not apply the green
+          // channel of the ground scan a second time at the tips.
+          vec3 tissue=mix(vec3(.326,.244,.112),turf,.246);
+          diffuseColor.rgb*=tissue*mix(vec3(.814,.883,.911),vec3(1.237,1.232,1.153),tips);
+          diffuseColor.rgb*=1.+strip*sheen;
+        }else{
+          diffuseColor.rgb=mix(roots,turf*vec3(.174,.396,.139),.421-.201*straw);
+          diffuseColor.rgb*=mix(vec3(.78,.813,.91),vec3(1.124,1.183,1.146),tips);
+          diffuseColor.rgb*=clamp(.977+1.106*turf.g,.951,1.411)*(1.+strip*sheen);
+          diffuseColor.rgb*=mix(vec3(1.),vec3(1.28,1.09,.946),straw);
+        }
       `)
       .replace('#include <normal_fragment_begin>',`
         #include <normal_fragment_begin>
         if(!gl_FrontFacing)normal*=-1.;
+        if(turfCover<0.){
+          // The ends of a clipped leaf are brighter than the shaded
+          // folded base. Integrate the surrounding shoots' upward lobe.
+          vec3 up=mat3(viewMatrix)[1];
+          normal=normalize(normal+up*(.72+.44*(1.-dot(normal,up))));
+        }
       `)
       .replace('#include <opaque_fragment>',`
         // Thin tissue also receives light through the back of the leaf.
@@ -142,7 +172,17 @@ export function lawnMaterial(mat){
         float sunlit=smoothstep(.017,.143,outgoingLight.g);
         outgoingLight*=mix(vec3(1.),vec3(1.054,1.065,1.016),sunlit);
         outgoingLight+=diffuseColor.rgb*vec3(.056,.051,.037)*bladeFill*soft;
-        outgoingLight*=turfCover;
+        if(turfCover<0.){
+          // Thin leaves transmit some of the incident sunlight through
+          // to the eye. Sky reflections fall off less quickly than the
+          // diffuse component on grazing views of a cut lawn.
+          float skim=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+          float lit=clamp(16.*reflectedLight.directDiffuse.g,0.,1.);
+          vec3 through=reflectedLight.directDiffuse*vec3(.237,.289,.182)*soft;
+          vec3 sky=bladeFill*vec3(.011,.013,.012)*(.27+.73*lit);
+          outgoingLight+=through+sky*(.27+.73*soft)*(1.+1.18*skim*skim);
+        }
+        outgoingLight*=abs(turfCover);
         #include <opaque_fragment>
       `)
   }
@@ -156,12 +196,14 @@ function clump(){
   if(tuft)return tuft
   const g=new Surface(),rnd=jitterSeed(38543)
   const colours=[0x597235,0x48662c,0x526929,0x536b33,0x476c31,0x6b7740]
-  for(let j=0;j<18;j++){
-    const a=rnd(0,tau),curved=j<4,old=j===3
-    const p=polar(j*2.399,Math.sqrt(rnd())*.081,-.003)
+  // Spread the longer blades between the lower fans. Stratifying
+  // radius by area avoids clusters stacked on the very same stem.
+  for(let j=0;j<14;j++){
+    const a=rnd(0,tau),curved=j<3,old=j===2
+    const p=polar(j*2.399+rnd(-.22,.22),Math.sqrt((j+rnd())/14)*.108,-.003)
     const across=polar(a+Math.PI*.5,rnd(.00153,.00308)*(curved?1.08:1))
-    const rise=old?.019:rnd(.043,.068)*(curved?1.138:1)
-    const bend=old?.053:rnd(.014,.047)
+    const rise=old?.019:rnd(.038,.064)*(curved?1.102:1)
+    const bend=old?.053:rnd(.014,.036)
     const tip=move(p,polar(a,bend,rise))
     const c=tint(old?0x897840:colours[j%6],rnd(.653,1.147))
     const n=polar(a+Math.PI,.57,.822)
@@ -188,10 +230,10 @@ function clump(){
   // Each tilted basal fan carries a row of the shortest shoots. The
   // fragment shader separates their tips, while the taller individual
   // blades bend above the fan and cast the clump's outer silhouette.
-  for(let j=0;j<7;j++){
-    const base=polar(j*2.399+.68,Math.sqrt(rnd())*.074,-.003)
-    const a=rnd(0,tau),edge=polar(a+Math.PI*.5,rnd(.028,.041))
-    const tip=move(base,polar(a,rnd(.014,.034),rnd(.047,.067)))
+  for(let j=0;j<9;j++){
+    const base=polar(j*2.399+.91,Math.sqrt((j+rnd())/9)*.103,-.003)
+    const a=rnd(0,tau),edge=polar(a+Math.PI*.5,rnd(.03,.041))
+    const tip=move(base,polar(a,rnd(.011,.029),rnd(.038,.052)))
     const col=tint(colours[j%6],rnd(.957,1.174))
     const u=2*(j+1),n=polar(a+Math.PI,.531,.847)
     const k=g.vertex(move(base,edge,-1),n,col,u,0,.406)

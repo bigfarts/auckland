@@ -4,6 +4,7 @@ import {Transport} from './transport.js'
 import {District} from './batch.js'
 import {Region} from './world.js'
 import {unpackSheet,keyOf} from './archive.js'
+import {boundaryContact} from './boundary-light.js'
 import {rootContact} from './root-contact.js'
 import {paving,raster} from './paving.js'
 import {treesIn} from './forest.js'
@@ -44,6 +45,7 @@ self.onmessage=({data})=>{
       const res=data.rapid?[832,1040,1560][quality]:[1536,2496,3328][quality]
       const {mask,width,pad}=raster(b,res,false)
       rootContact(b,mask,width,pad)
+      boundaryContact(b,mask,width,pad)
       const obj={mask,width,pad,x,z,size,ms:performance.now()-t}
       self.postMessage({id,obj},[mask.buffer])
       return

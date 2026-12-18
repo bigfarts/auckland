@@ -78,7 +78,9 @@ vec3 turfSurface(vec2 p,vec3 tint,float exposed,bool mown){
   // axis swap with both frequencies swapped produces parallel ridges.
   vec2 cut=mat2(.848,-.529,.529,.848)*p;
   vec2 sweep=mat2(.719,.695,-.695,.719)*p;
-  float strip=flecks(cut*vec2(.436,.392)+.74)+.17*flecks(sweep*2.6);
+  // Longer uneven swaths from the mower, with softer edges where
+  // a second direction of cut crosses the first.
+  float strip=flecks(cut*vec2(.721,.279)+deep*.671)+.17*flecks(sweep*vec2(.983,3.071));
   float leaf=flecks(p*2.98)+.49*flecks(p*10.46);
   // A small bend in both lookups interrupts a tiled scan without
   // stretching the fibres at high world coordinates.
@@ -115,7 +117,11 @@ vec3 turfSurface(vec2 p,vec3 tint,float exposed,bool mown){
   // mip chain estimates the proportion of hard surface near this point.
   // Use it only to dry and wear the grass on the turf side of the seam.
   float margin=0.;
-  float scale=length(fwidth(p));
+  vec2 dx=dFdx(p),dy=dFdy(p);
+  // Use the pixel area for the anisotropic turf scan. Keep the long
+  // axis for unfiltered flecks so oblique views never shimmer.
+  float scale=length(abs(dx)+abs(dy));
+  float fibreScale=max(sqrt(abs(dx.x*dy.y-dx.y*dy.x)),.249*max(length(dx),length(dy)));
   float nearEdge=1.-smoothstep(11.,16.,length(vViewPosition));
   vec2 focus=(p-focusPatch.xy)*focusPatch.z;
   if(nearEdge>.001&&focusPatch.z>0.&&max(abs(focus.x),abs(focus.y))<.46){
@@ -127,17 +133,12 @@ vec3 turfSurface(vec2 p,vec3 tint,float exposed,bool mown){
   float cured=season.y*smoothstep(.009,1.05,.546+.436*exposed-.874*water);
   float dry=smoothstep(.663,1.297,.673*thatch+.386*cured+.207*margin+.093*sand-.097*water);
   float green=clamp(.415+.357*water+.331*(1.-season.x)-.286*cured-.113*exposed+.127*deep,0.,1.);
-  vec3 pigment=mix(vec3(.166,.281,.064),vec3(.086,.257,.061),green);
-  if(mown){
-    // Keep the high red return of fallen leaves in uncropped banks.
-    // A maintained berm has a larger proportion of living shoots.
-    vec3 fresh=mix(vec3(.857,1.016,1.139),vec3(.612,1.071,1.235),season.x);
-    pigment*=mix(fresh,vec3(.931,1.014,1.103),smoothstep(.467,1.17,cured+.24*dry));
-  }
+  vec3 pigment=mown?cutPigment(season.x,green,cured):
+    mix(vec3(.166,.281,.064),vec3(.086,.257,.061),green);
   vec3 grass=mix(fibre,second,.189+.301*smoothstep(.173,1.064,strip))*pigment;
   grass*=mix(vec3(.566,.638,.771),vec3(1.117,1.132,1.021),smoothstep(.033,1.108,strip));
-  grass*=mix(vec3(1.),vec3(1.492,1.,1.044),cured*(mown?.66:1.));
-  grass*=mix(vec3(1.),vec3(1.722,1.213,1.408),dry*(mown?.77:1.));
+  if(!mown)grass*=mix(vec3(1.),vec3(1.492,1.,1.044),cured);
+  grass*=mix(vec3(1.),vec3(1.722,1.213,1.408),dry*(mown?.671:1.));
   // Most of the dry colour is the open thatch between green
   // shoots. Avoid making an entire clump turn lemon yellow.
   float straw=smoothstep(.173,.893,dry+.223*cured);
@@ -176,13 +177,14 @@ vec3 turfSurface(vec2 p,vec3 tint,float exposed,bool mown){
   // Very fine variation falls away as its projected width drops
   // through a pixel. The edge still carries the broader contact tone.
   grass*=1.-.063*blades*margin*(1.+loose);
-  if(mown&&scale<.132){
-    vec2 eye=vergeEye();
-    float close=(1.-smoothstep(.039,.132,scale))*(1.-.813*trampled);
-    vec3 bladesBelow=shortLeaves(p,eye,strip,stand,scale);
+  vec4 turfSample=texture(normalLayers,vec3(detail,1.));
+  vec3 normalMapValue=turfSample.xyz*2.-1.;
+  landSlope+=normalMapValue.xy/max(.42,normalMapValue.z)*(.917+loose*.531);
+  if(mown&&fibreScale<.095){
+    float close=(1.-smoothstep(.033,.095,fibreScale))*(1.-.813*trampled);
+    vec3 bladesBelow=shortLeaves(detail,vergeEye(),fibreScale,turfSample.a,dx,dy,close);
     grass*=mix(vec3(1.),bladesBelow,close);
   }
-  landSlope+=relief(detail,1.)*(.917+loose*.531);
   landRoughness=.986;
   return grass;
 }
@@ -237,12 +239,17 @@ vec3 weatheredChip(vec2 p,vec2 uv,vec3 colour,vec3 old,float coating,float paint
   // The coarse seal has pale fractured faces surrounded by dark tar.
   // Use the same embedded stones to interrupt the road paint. The
   // aggregate scan carries its own mip-filtered grain into the distance.
-  float fine=1.-smoothstep(.018,.124,length(fwidth(p)));
+  float area=abs(dot(dFdx(p),vec2(dFdy(p).y,-dFdy(p).x)));
+  float fine=1.-smoothstep(.014,.091,sqrt(area));
   float face=smoothstep(.056,.151,grit.r);
   roadPits=1.-smoothstep(.024,.079,grit.r);
   sealAge=clamp(.39*macro+.53*fade+.18*rut,0.,1.);
   float stone=(face-.21)*.396+(fleck-.13)*.318-(roadPits-.461)*.184;
-  colour*=.927+fine*stone;
+  // Recover the bright chips and deep binder at walking height. The
+  // extra contrast follows the scan into its mips and does not shimmer
+  // at the horizon. Aggregate faces vary with the polishing of wheel paths.
+  float granite=clamp((grit.r-.065)*4.83+(grit.g-.042)*5.51,-.441,.783);
+  colour*=.921+fine*(stone+granite*(.893-.421*rut));
   colour+=vec3(.043,.042,.04)*smoothstep(.126,.242,grit.r);
   colour*=1.-.455*split*smoothstep(.379,.871,patchTone);
   colour*=clamp(1.661*coating-.661,.556,1.);
@@ -252,7 +259,7 @@ vec3 weatheredChip(vec2 p,vec2 uv,vec3 colour,vec3 old,float coating,float paint
     landRoughness=clamp(landRoughness+1.876*(surface.b-.931),.682,.985);
     colour*=clamp(1.+1.08*(surface.r-.966),.74,1.065);
   #endif
-  landSlope=relief(uv,0.)*mix(.463-.069*rut,.255,paint);
+  landSlope=relief(uv,0.)*mix(.579-.136*rut,.255,paint);
   return colour;
 }
 vec2 binderUV(vec2 xz){

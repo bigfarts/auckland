@@ -210,11 +210,11 @@ function surface(ground,mask,mat,horizon,morph){
       .replace('#include <map_pars_fragment>','#include <map_pars_fragment>\n'+fragment)
       .replace('#include <map_fragment>',`
         diffuseColor.rgb=groundTexture(atlasUV,ortho);
-        // Packed soil is most visible around the root flare. Pavement
-        // keeps its original finish while receiving the same occlusion.
+        // The edge of a wall, board or trunk shelters damp soil.
+        // The same footprint occludes the sky even in full shade.
         diffuseColor.rgb*=1.-lipShade;
-        float wells=stemShade*stemShade*planeBand*(1.-constructed);
-        diffuseColor.rgb*=mix(vec3(1.),vec3(.945,.731,.614),wells);
+        float wells=stemShade*planeBand*(1.-constructed);
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.683,.594,.487),wells);
       `)
       .replace('#include <opaque_fragment>',`
         outgoingLight=max(vec3(0.),outgoingLight-reflectedLight.indirectDiffuse*(.763*stemShade));

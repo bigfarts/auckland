@@ -29,3 +29,39 @@ export function dividedLanes(b,sections,station,v,n,m,weight=1){
   const k=v<p?(v-l)/left:v>q?n+(v-q)/right:n
   laneAt(b,k,width,n+m,weight)
 }
+
+// Connectors, abutment saddles and the K Road tapers use the shared
+// road batch without lane coordinates. Apply the same seal correction
+// to just these pale infills, keeping separate cycleways and paths.
+export const deckGain=[.660,.727,.906]
+export function deckInfills(b,start){
+  const c=b.batches.get('road')?.c
+  if(!c)return
+  for(let i=start;i<c.length;i+=3){
+    if(Math.min(c[i],c[i+1],c[i+2])<.70)continue
+    c[i]*=deckGain[0]
+    c[i+1]*=deckGain[1]
+    c[i+2]*=deckGain[2]
+  }
+}
+
+// Only the white road markings emitted by the deck builder. They are
+// opaque strips with a separate wear shader, so integrate the light lost
+// to exposed seal here. Dust and abrasion vary along an entire stroke.
+// Positions are in metres. Undo the district shift to keep adjoining
+// strips continuous. Special coatings, coloured lines and joints stay put.
+export function deckInk(b,start=0){
+  const marks=b.batches.get('stripe')
+  if(!marks)return
+  const {c,p}=marks,x0=b.ox??0,z0=b.oz??0
+  for(let i=start;i<c.length;i+=3){
+    const r=c[i],g=c[i+1],blue=c[i+2]
+    if(g<.408||Math.abs(g-r)>.062||Math.abs(g-blue)>.152)continue
+    const x=p[i]+x0,z=p[i+2]+z0
+    const coat=.676+.062*Math.sin(.704*x+.47*z)+.057*Math.cos(.154*x-.297*z)
+    const light=(.24*r+.66*g+.10*blue)*coat
+    c[i]=.986*light
+    c[i+1]=light
+    c[i+2]=.981*light
+  }
+}

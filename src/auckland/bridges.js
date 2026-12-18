@@ -1,6 +1,6 @@
 import {tihiPlants} from './maungawhau-garden.js'
 import {tihiWay} from './maungawhau-survey.js'
-import {deckLanes} from './terrain-lanes.js'
+import {deckLanes,deckInk,deckInfills} from './terrain-lanes.js'
 import {applyPavement,bridgeKerb} from './terrain-sidewalks.js'
 import {cookBridge} from './terrain-parking.js'
 import {estuaryDeck,estuaryPlan,nearEstuary} from './terrain-estuary.js'
@@ -247,13 +247,14 @@ export class Bridges{
 const concrete=0xa5a299,edgeColour=0xcfcabc
 export function bridgeMeshes(b){
   const bridges=b.region.bridges
+  const first=b.batches.get('stripe')?.c.length??0
+  const infill=b.batches.get('road')?.c.length??0
   if(bridges?.surveyed){symondsMesh(b);gullyMesh(b);estuaryMesh(b);tihiPlants(b)}
   if(bridges?.grafton)graftonBridge(b)
   if(bridges?.pakuranga?.size)pakurangaMesh(b)
   spanMeshes(b)
   const list=bridges?.owners.get(tile(b.cx,b.cz))
-  if(!list)return
-  for(const segment of list){
+  if(list)for(const segment of list){
     const {a,b:end,d,x,z,route}=segment
     const {k,half,lanes,flags,ramp}=route
     if(route.grafton)continue
@@ -373,6 +374,8 @@ export function bridgeMeshes(b){
       }
     }
   }
+  if(b.batches.has('bridgeRoad'))deckInk(b,first)
+  deckInfills(b,infill)
 }
 
 // The extruded saddle overlaps both grids at the end of the measured
