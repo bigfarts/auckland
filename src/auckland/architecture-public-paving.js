@@ -1,0 +1,93 @@
+import {eden,remuera,mary,birkenhead,teAtatu,fireCourt as fire} from './architecture-public-walk.js'
+
+// The source imagery resolves these broad sealed approaches. Fill the
+// ground mask before the path, kerb and road layers so their surveyed edges
+// remain continuous. The steps and landings are separate, raised surfaces.
+function near(b,p,r){
+  return Math.abs(b.cx-p.x)<r+b.size*.5&&Math.abs(b.cz-p.z)<r+b.size*.5
+}
+function local(g,p){
+  g.save()
+  g.transform(p.c,p.s,-p.s,p.c,p.x,p.z)
+}
+function concrete(g,left,start,w,d,cols,rows){
+  g.fillStyle='#05c400'
+  g.fillRect(left,start,w,d)
+  g.fillStyle='#24c400'
+  for(let i=1;i<cols;i++)g.fillRect(left+i*w/cols-.021,start,.042,d)
+  for(let i=1;i<rows;i++)g.fillRect(left,start+i*d/rows-.021,w,.042)
+}
+function parish(g){
+  // Drive-through forecourt follows the elliptical path in the 2024
+  // orthophoto. Stay north of the grass verge and the Onewa Road kerb.
+  const x=mary.x,z=mary.z
+  g.save()
+  g.translate(x,z)
+  g.fillStyle='#00edff'
+  g.fillRect(-17.656,-17.351,43.814,20.541)
+  g.fillRect(-17.661,2.603,10.764,8.464)
+  g.fillRect(12.869,2.603,11.146,10.782)
+  g.fillRect(-14.695,9.121,6.004,4.215)
+  g.fillRect(-13.621,12.723,5.653,2.38)
+  g.fillRect(14.216,12.582,5.659,3.146)
+  g.beginPath()
+  for(let i=0;i<=36;i++){
+    const t=i*Math.PI/36
+    g.lineTo(2.04+15.94*Math.cos(t),12.879-10.601*Math.sin(t))
+  }
+  for(let i=36;i>=0;i--){
+    const t=i*Math.PI/36
+    g.lineTo(2.04+9.857*Math.cos(t),12.879-4.191*Math.sin(t))
+  }
+  g.closePath()
+  g.fillStyle='#03c400';g.fill()
+  concrete(g,-2.62,-.947,5.314,12.922,2,5)
+  g.restore()
+}
+
+export function paintPublic(g,b){
+  if(near(b,mary,41))parish(g)
+  if(near(b,teAtatu,89)){
+    local(g,teAtatu)
+    concrete(g,-15.763,-.23,26.957,3.093,18,2)
+    concrete(g,11.192,-2.176,34.067,4.922,23,3)
+    concrete(g,-14.158,-46.161,3.384,45.967,2,23)
+    concrete(g,44.182,-58.188,3.127,55.885,2,26)
+    g.restore()
+  }
+  if(near(b,birkenhead,44)){
+    local(g,birkenhead)
+    concrete(g,-16.947,-2.137,12.941,8.925,7,5)
+    g.translate(-27.82,2.54)
+    g.rotate(.33338)
+    // Alternately shaded bands lead from Hinemoa Street to Rawene Road.
+    const n=21,w=46.636/n
+    for(let i=0;i<n;i++){
+      g.fillStyle=i%2?'#02c400':'#0ec400'
+      g.fillRect(i*w,-2.731,w+.014,5.46)
+    }
+    g.restore()
+  }
+  if(near(b,eden,55)){
+    local(g,eden)
+    concrete(g,-2.722,-.067,5.533,7.238,2,3)
+    concrete(g,5.703,-31.824,5.31,24.432,2,9)
+    concrete(g,10.012,-48.163,1.482,16.408,1,7)
+    g.restore()
+  }
+  if(near(b,remuera,23)){
+    local(g,remuera)
+    g.fillStyle='#00edff'
+    g.fillRect(-14.017,-.227,28.728,6.734)
+    g.fillRect(-4.881,-1.935,10.42,2.271)
+    g.restore()
+  }
+  if(near(b,fire,37)){
+    local(g,fire)
+    concrete(g,-6.029,-.074,12.223,16.772,3,4)
+    concrete(g,-21.753,2.783,15.98,4.682,6,2)
+    concrete(g,-18.652,6.526,2.318,9.682,1,4)
+    concrete(g,-27.156,-.611,5.983,13.759,2,5)
+    g.restore()
+  }
+}

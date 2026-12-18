@@ -9,11 +9,16 @@ import {returnPaths} from '../src/auckland/streetscape-turns.js'
 import {concreteRun} from '../src/auckland/streetscape-concrete.js'
 import {measuredWalks} from '../src/auckland/streetscape-measured-walks.js'
 import {streetFootway} from '../src/auckland/streetscape-walkway.js'
+import {boundaries} from '../src/auckland/streetscape-fronts.js'
+import {survey} from '../src/auckland/streetscape-survey.js'
+import {hardstandTypes} from '../src/auckland/streetscape-hardstand.js'
+import hardstands from '../src/auckland/streetscape-hardstand-data.js'
+import {groundAt} from '../src/auckland/streetscape-height.js'
 import {sealDistance} from '../src/auckland/road-footprint.js'
 import {roadLayers} from '../src/auckland/paving.js'
 import {nearSegment} from '../src/auckland/world.js'
 
-const {world,area}=district()
+const {world,area,get}=district()
 function site(x,z){
   area(x,z,365)
   return new District(world,x-60,z-60,120,0,1)
@@ -46,6 +51,23 @@ const shared=roadLayers(site(10821.457,15599.275)).items.filter(r=>r.id===122334
 assert.equal(shared.length,1)
 assert.equal(shared[0].p.length,20)
 
+// Indexed by area position on the original sheet, never by the
+// smaller list that happens to intersect a rolling camera tile.
+for(const key of process.argv.includes('--all')?Object.keys(hardstands):['0_-1','-10_-3']){
+  const tile=get(key)
+  const types=hardstandTypes(tile)
+  assert.equal(types,hardstandTypes(tile))
+  for(const n of hardstands[key]){
+    assert.equal(tile.a[Math.abs(n)-1][0],7)
+    assert.equal(types[Math.abs(n)-1],Math.sign(n))
+  }
+}
+const cbd=roadLayers(site(865.8749,-1059.2971))
+const harbour=get('0_-1')
+assert.equal(cbd.areas.find(a=>a.p===harbour.a[990][2]).finish,1)
+assert.equal(hardstandTypes(harbour)[983],-1)
+assert.equal(hardstandTypes(harbour)[984],0)
+
 const bulb=site(-5249.601,31129.806)
 const loop=roadLayers(bulb).items.find(q=>q.id===145516711)
 assert(returnPaths(loop.k,loop.flags,loop.w*.5,loop.p))
@@ -64,8 +86,11 @@ for(const [id,x,z,n] of [[3720614,-8716.3,-6965.05,6],[-827802917,-8703.95,-6894
   assert.equal(f.units.length,n)
   const entries=[main,...main.terraces]
   assert.equal(entries.length,n)
+  if(id===3720614)boundaries(b,survey(b,42))
   for(const row of entries){
-    assert(row.foot&&row.entry&&main.paths.includes(row.foot))
+    assert(row.foot&&row.entry&&main.allPaths.includes(row.foot))
+    assert.equal(row.allPaths,main.allPaths)
+    for(const path of row.paths)if(path.porch)assert.equal(path.entryPath,row.foot)
     assert.equal(row.f.door,row.unit.door)
     assert.equal(row.f.number,row.unit.number)
     if(id===-155259272098)assert(row.shared&&row.road.id===1339803984)
@@ -74,6 +99,27 @@ for(const [id,x,z,n] of [[3720614,-8716.3,-6965.05,6],[-827802917,-8703.95,-6894
     for(let j=1;j<=12;j++){
       const t=j/12
       assert(!world.blocked(ax+(bx-ax)*t,az+(bz-az)*t,.21,h=>h.id!==m.id))
+    }
+    // At this Hobsonville terrace the boxes and screens can appear
+    // directly in front of a stair when viewed from across the road.
+    // Test all actual panels against the centre of each walking line.
+    if(id===3720614){
+      const dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz)
+      for(const {p,i} of b.batches.values())for(let j=0;j<i.length;j+=3){
+        let left=Infinity,right=-Infinity,near=Infinity,far=-Infinity,top=-Infinity
+        let x,z
+        for(let h=0;h<3;h++){
+          const k=i[j+h]*3
+          x=p[k]+b.ox;z=p[k+2]+b.oz
+          const u=((x-ax)*dx+(z-az)*dz)/len
+          const v=((x-ax)*dz-(z-az)*dx)/len
+          left=Math.min(left,v);right=Math.max(right,v)
+          near=Math.min(near,u);far=Math.max(far,u)
+          top=Math.max(top,p[k+1])
+        }
+        if(near>len-.14||far<.07||left>.54||right<-.54)continue
+        assert(top<groundAt(b,x,z)+.36,'screen obstructs '+row.f.number)
+      }
     }
     connections++
   }

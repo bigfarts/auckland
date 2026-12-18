@@ -8,6 +8,7 @@ import {clearBridgeCrown} from './vegetation-harbour.js'
 import {perch} from './vegetation-growth.js'
 import {fitCrown} from './vegetation-clearance.js'
 import {maintainedVerge} from './vegetation-verge.js'
+import {residentialSlopes} from './vegetation-slopes.js'
 import {alongAvenue} from './vegetation-measured.js'
 import {species} from './vegetation-species.js'
 import {propertyHedges,touchesLotFence} from './vegetation-hedgerows.js'
@@ -415,4 +416,5 @@ export function understory(site){
   plantedIslands(site,islands)
   banks(site,islands)
   trackSides(site,place)
+  residentialSlopes(site,place)
 }

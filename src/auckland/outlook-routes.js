@@ -1,5 +1,5 @@
 import {lanesAcross} from './streetscape-markings.js'
-import {footwaySides} from './streetscape-access.js'
+import {footwaySides,footwayOffset} from './streetscape-access.js'
 import {unpackSheet} from './archive.js'
 
 // Keep road edges and the lane split legible when the orthophoto is
@@ -41,9 +41,8 @@ export function roadPage(raw,n){
     if(k<=9||k===16){
       const side=footwaySides(flags)
       if(side&&k>=3&&k<=8){
-        const d=w*.5+(k<5?1.27:2.23)
-        if(side&1)line(path,.05,1.61,'#00d500',d)
-        if(side&2)line(path,.05,1.61,'#00d500',-d)
+        if(side&1)line(path,.05,1.61,'#00d500',w*.5+footwayOffset(r,1))
+        if(side&2)line(path,.05,1.61,'#00d500',-w*.5-footwayOffset(r,-1))
       }
       if(k===9)line(path,.05,w,'#007400')
       if(k<=5||k===6&&speed>60||k===16)roads.push(r)

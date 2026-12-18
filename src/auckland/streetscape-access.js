@@ -4,7 +4,7 @@
 import {vehicleAccess,usableRoad,vergeDepth,vergeLanes} from './streetscape-verge.js'
 import {sealDistance} from './road-footprint.js'
 import {turningFront} from './streetscape-turns.js'
-export {vehicleAccess,usableRoad,vergeDepth,footwaySides,vergeLanes} from './streetscape-verge.js'
+export {vehicleAccess,usableRoad,vergeDepth,footwaySides,footwayOffset,vergeLanes} from './streetscape-verge.js'
 import {edenAccess,edenFronts} from './streetscape-eden.js'
 import {lotFront} from './streetscape-lot-lines.js'
 import {trunkInPath} from './vegetation-measured.js'
@@ -13,6 +13,8 @@ import {stepPlan} from './architecture-steps.js'
 import {garageAccess} from './architecture-access.js'
 import {retailWalk} from './architecture-walk.js'
 import {schoolBuilding} from './architecture-schools.js'
+import {publicShell} from './architecture-public-data.js'
+import {commercialUse} from './architecture-retail-use.js'
 import {crossesCourt} from './streetscape-courts.js'
 import {corners,edges} from './roofs.js'
 import {clamp,nearSegment,pathBounds} from './world.js'
@@ -141,10 +143,46 @@ function porchAccess(world,q){
   p.t=gateStation(lot,tangent,depth,t,d,rim)
 }
 
+// A measured street tree can stand directly in the line from an
+// inferred entrance to the kerb. Keep the house end on its threshold
+// and try the smallest lateral change within the surveyed lot first.
+function avoidStem(world,q,p){
+  if(!p||p.joined||p.side||!trunkInPath(p.ax,p.az,p.bx,p.bz,p.half,world))return
+  const {m,nx,nz,tx,tz,x,z,rim,lot}=q
+  const start=!p.drive&&q.entry&&!q.entry.turn?q.entry:null
+  const ax=start?.x??p.ax,az=start?.z??p.az
+  const a=(ax-x)*tx+(az-z)*tz,h=(ax-x)*nx+(az-z)*nz
+  const t=(p.bx-x)*tx+(p.bz-z)*tz,d=(p.bx-x)*nx+(p.bz-z)*nz
+  if(h<d+.71)return
+  const reach=p.drive?Math.min(2.18,(h-d)*.311):Math.min(3.38,(h-d)*.608)
+  // A double garage can have a narrower crossing than the shutter.
+  const widths=p.half>1.85?[p.half,1.786,1.521]:[p.half]
+  for(const half of widths)for(let j=1;j<=64;j++){
+    const end=t+Math.ceil(j*.5)*(j%2?.116:-.116)
+    if(Math.abs(end-a)>reach)continue
+    const gate=gateStation(lot,a,h,end,d,rim)
+    if(lot&&(gate<lot.left+half+.117||gate>lot.right-half-.117))continue
+    const bx=x+tx*end+nx*d,bz=z+tz*end+nz*d
+    if(trunkInPath(ax,az,bx,bz,half+.029,world))continue
+    if(p.drive&&world.roadAt(bx,bz,2.26,vehicleAccess,true))continue
+    const side=world.roadAt(bx,bz,.6,r=>usableRoad(r)&&r.name!==q.road.name)
+    if(side&&side.d<side.road.half+.38)continue
+    const n=Math.ceil(Math.hypot(bx-ax,bz-az)/1.47)
+    let clear=true
+    for(let i=1;i<=n&&clear;i++){
+      const u=ax+(bx-ax)*i/n,v=az+(bz-az)*i/n
+      clear=!world.blocked(u,v,Math.min(1.147,half*.968),r=>r.id!==m.id)
+    }
+    if(!clear)continue
+    Object.assign(p,{ax,az,bx,bz,half,t:gate})
+    return
+  }
+}
+
 // A garage and the adjacent front door often share one concrete landing.
 // Fill just the thin unplantable gap between parallel runs. The apron
 // follows the measured door alignment instead of a building-sized box.
-function garageLanding(drive,p){
+function garageLanding(world,drive,p){
   if(!drive||!p||drive.side||drive.joined||p.joined)return
   const {ax,az,bx,bz,half}=drive,len=Math.hypot(bx-ax,bz-az)
   const tx=(bx-ax)/len,tz=(bz-az)/len
@@ -163,7 +201,7 @@ function garageLanding(drive,p){
   if(end>limit)r=at(limit)
   if(r-l<.365)return
   const u=sign*(half+Math.max(0,gap(l),gap(r))*.5)
-  if(trunkInPath(ax+tz*u+tx*l,az-tx*u+tz*l,ax+tz*u+tx*r,az-tx*u+tz*r,.207))return
+  if(trunkInPath(ax+tz*u+tx*l,az-tx*u+tz*l,ax+tz*u+tx*r,az-tx*u+tz*r,.207,world))return
   drive.landing={sign,l:l-.064,r:r+.064,a:Math.max(0,gap(l))+.073,c:Math.max(0,gap(r))+.073}
 }
 
@@ -195,7 +233,7 @@ function spaceForDrive(world,edge,sign){
   const u=x+tx*t,v=z+tz*t
   const len=depth+5.23
   const ax=u+len*nx,az=v+len*nz,bx=u-.586*nx,bz=v-.586*nz
-  if(trunkInPath(ax,az,bx,bz,half))return
+  if(trunkInPath(ax,az,bx,bz,half,world))return
   if(world.roadAt(u,v,3.692,r=>vehicleAccess(r)||r.k===17||
     usableRoad(r)&&Math.abs(r.tx*tx+r.tz*tz)<.83))return
   if(world.roadAt(ax,az,1.57,r=>vehicleAccess(r)||usableRoad(r)))return
@@ -223,7 +261,7 @@ function plan(b,m){
   // The Maungakiekie summit obelisk, museum memorials and Holy Trinity
   // Cathedral's west wing have dedicated courts, despite the house tag.
   if(dismantled.has(m.id)||m.id===3969914||m.id===4014975||m.id===4014979||m.id===-166256927287)return
-  if(![1,2,9].includes(m.r[6])||schoolBuilding(m,b.region))return
+  if(![1,2,9].includes(m.r[6])||publicShell(m.r)||commercialUse(m.r)||schoolBuilding(m,b.region))return
   const f=frontage(b,m)
   if(!f?.near||!f.front||!f.door&&!f.garage)return
   if(!f.units?.length)return frontageAt(b,m,f)
@@ -256,7 +294,10 @@ function plan(b,m){
   primary??=rows[0]
   if(!primary)return
   primary.terraces=rows.filter(q=>q!==primary)
-  for(const q of primary.terraces)primary.paths.push(...q.paths)
+  // Keep ownership of each porch with its own door. Kerb cuts and
+  // stair-side clearance use the common list across the entire row.
+  const allPaths=rows.flatMap(q=>q.paths)
+  for(const q of rows)q.allPaths=allPaths
   return primary
 }
 
@@ -287,7 +328,11 @@ function frontageAt(b,m,f,unit){
   if(f.garage)edge.drive=connector(world,m,edge,f.garage,true)
   edenAccess(edge)
   porchAccess(world,edge)
-  if(!edge.observed)garageLanding(edge.drive,edge.foot)
+  if(!edge.observed){
+    avoidStem(world,edge,edge.foot)
+    avoidStem(world,edge,edge.drive)
+    garageLanding(world,edge.drive,edge.foot)
+  }
   if(!unit&&!edge.drive&&!edge.observed&&!past)edge.drive=sideDrive(world,edge)
   // Old shed and classroom footprints beside playgrounds must not
   // generate a private garden gate halfway through a playing area.
@@ -368,7 +413,7 @@ export function accessPaths(b,padMetres=0){
   for(const m of b.region.houses(b.cx,b.cz,r+41)){
     const lot=frontagePlan(b,m)
     if(!lot)continue
-    for(const path of lot.paths){
+    for(const path of lot.allPaths||lot.paths){
       if(nearSegment(b.cx,b.cz,path.ax,path.az,path.bx,path.bz)<(r*1.415+path.half)**2)paths.push(path)
     }
   }
@@ -565,21 +610,22 @@ function apronPlan(region,m){
   if(m.id===3973006||m.id===3973002)return
   if(dismantled.has(m.id))return
   if(apronCache.has(m))return apronCache.get(m)
-  const k=m.r[6]
+  const mappedShop=!!commercialUse(m.r)
+  const k=mappedShop?4:m.r[6]
   if(k!==3&&k!==4&&k!==5&&k!==6&&k!==10&&k!==11)return
   const walk=retailWalk(m,region)
   // The apartment podium at 428 Dominion Road fronts continuous
   // retail paving on Dominion and Herbert, despite its residential tag.
   const retail=walk.lines||k===3&&(region.zone(m.x,m.z)===1||m.id===4023999||m.id===4022101)
   const deck=k===10&&m.r[3]>=20
-  const works=!walk.lines&&(k===6||(k===4||k===5)&&region.zone(m.x,m.z)===2)
+  const works=!walk.lines&&!mappedShop&&(k===6||(k===4||k===5)&&region.zone(m.x,m.z)===2)
   if(k!==4&&k!==5&&k!==11&&!retail&&!works&&!deck)return
   const points=corners(m.r[1],m.s)
   const pads=[]
   let longest
   const outer=edges(points)
   if(walk.lines)arcadeAprons(walk,points,pads)
-  const shop=!deck&&(!!walk.lines||region.zone(m.x,m.z)===1)
+  const shop=!deck&&(mappedShop||!!walk.lines||region.zone(m.x,m.z)===1)
   if(works)pads.push(...loadingPads(region,points))
   else if(k===11||walk.cover)pads.push({points})
   else for(const [index,e] of (walk.lines||outer).entries()){
@@ -598,6 +644,7 @@ function apronPlan(region,m){
     const depth=Math.max(1,p.d-p.road.half+.92)
     const row={cx,cz,nx,nz,w,depth,loading:deck,shop}
     pads.push(row)
+    if(mappedShop)walkAprons(region,m,e,pads,walk.lines&&outer[index])
     if(depth>=13.56&&Math.abs(p.road.tx*nx+p.road.tz*nz)<.342&&(!longest||w>longest.w))longest=row
   }
   // The rear of the Wynyard Pavilion is an open dining terrace.

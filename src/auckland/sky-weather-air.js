@@ -248,8 +248,12 @@ export const atmosphere=clearSky+`
     float clearBand=smoothstep(.014,.232,angle)*smoothstep(.122,.458,sunVector.y);
     clearBand*=1.-smoothstep(.692,.967,cosine);
     clearBand*=1.-smoothstep(.486,.827,cloudCover);
-    float upper=smoothstep(.366,.838,angle);
-    balance*=mix(vec3(1.),mix(vec3(.637,.744,1.041),vec3(.641,.781,1.009),upper),clearBand);
+    // More aerosol path near the skyline lifts red relative to blue.
+    // Reduce luminance gently across the clear band. This keeps the
+    // change in chroma continuous between the marine layer and zenith.
+    float upper=smoothstep(.266,.712,angle);
+    vec3 daylight=mix(vec3(.778,.626,.808),vec3(.903,.862,.942),upper);
+    balance*=mix(vec3(1.),daylight,clearBand);
     sky*=mix(vec3(1.),balance,day);
     // Eye adaptation at civil twilight. The aerosol path at grazing
     // incidence is much longer than the molecular scattering path.

@@ -36,13 +36,13 @@ function scheme(m,roof){
   return hash(x,z,tone+617)
 }
 
-export function streetColour(m,body,salt,form,roof){
+function paintAt(x,z,body,salt,form){
   if(form===10)return body
-  const red=(roof>>16)>(roof&255)*1.26
-  const decide=hash(salt,m.id,7241)
+  const red=(body>>16)>(body&255)*1.26
+  const decide=hash(x,z,body+salt*5801)
   const chance=(decide&1023)/1024
   const repeated=graphite.has(body)||rendered.has(body)||redClay.has(body)
-  const cluster=repeated?scheme(m,roof):decide
+  const cluster=repeated?hash(x,z,613):decide
   const index=(chance<.47?cluster:decide)>>>13&7
   let tones
   if(form===15){
@@ -68,10 +68,33 @@ export function streetColour(m,body,salt,form,roof){
   return blend(tones[index],body,residual)
 }
 
+// The distant shell carries its 60 m owner cell, four wall flags and a
+// fractional tenant number. These survive both packed and legacy sheets.
+// Keep the stored meshes byte-for-byte compatible with their survey.
+export function streetPaint(city){
+  if(!city)return
+  const {colour,owner,uv}=city
+  for(let k=0;k+15<colour.length;k+=4){
+    const code=colour[k+3]
+    if(code!==139&&code!==140&&code!==141&&code!==143)continue
+    if(colour[k+7]!==code+32||colour[k+11]!==code+96||colour[k+15]!==code+64)continue
+    const j=k>>1,salt=uv[j]-1
+    if(salt<0||salt>58)continue
+    const body=(colour[k]<<16)|(colour[k+1]<<8)|colour[k+2]
+    const tint=paintAt(owner[j],owner[j+1],body,salt,code-128)
+    for(let q=k;q<k+16;q+=4){
+      colour[q]=tint>>16
+      colour[q+1]=tint>>8&255
+      colour[q+2]=tint&255
+    }
+    k+=12
+  }
+}
+
 export function coordinatedPaint(m,p){
   if(p.shed)return p
   const form=p.period==='villa'?11:p.brick?15:p.bungalow?13:12
-  p.body=streetColour(m,p.body,p.salt,form,p.roof)
+  p.body=paintAt(Math.floor(m.x/60),Math.floor(m.z/60),p.body,p.salt%59,form)
   const schemeKey=scheme(m,p.roof)
   const individual=hash(p.salt,m.id,2785)
   if(p.modern){

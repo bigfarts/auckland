@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {join} from 'node:path'
 import {chromium} from 'playwright-core'
-import {canopyDay} from '../src/auckland/canopy-calendar.js'
+import {canopyDay,fallenLeavesVisible} from '../src/auckland/canopy-calendar.js'
 
 assert.equal(canopyDay('2028-02-29'),60)
 assert.equal(canopyDay('2026-12-31'),365)
@@ -55,14 +55,21 @@ try{
     await page.waitForFunction(date=>new URL(location.href).searchParams.get('date')===date,iso)
     const result=await page.evaluate(()=>{
       const {camera,weather,renderer}=view
-      let blooming=0
+      let blooming=0,leaves=0
       view.scene.traverseVisible(mesh=>{
+        if(mesh.material===region.mat.autumnLeaf){
+          leaves++
+          if(mesh.castShadow)throw Error('Hidden leaves would cast summer shadows')
+        }
         if(mesh.isInstancedMesh&&mesh.material?.name?.startsWith('treeBloom'))blooming+=mesh.count
       })
-      return {eye:camera.position.toArray(),day:weather.canopyDay.value,blooming,error:renderer.getContext().getError()}
+      return {eye:camera.position.toArray(),day:weather.canopyDay.value,blooming,leaves,
+        litter:region.mat.autumnLeaf.visible,cover:weather.cloudCover.value,error:renderer.getContext().getError()}
     })
     assert.equal(result.error,0)
     assert.equal(result.day,canopyDay(iso))
+    assert.equal(result.cover,0)
+    assert.equal(result.litter,fallenLeavesVisible(result.day))
     assert(result.eye.every(Number.isFinite))
     await shot(label)
     console.log(label,result.day,result.blooming,'flowering candidates')
@@ -71,6 +78,7 @@ try{
   // The height interpolation can settle one last floating-point bit.
   const stationary=(a,b)=>assert(a.every((v,i)=>Math.abs(v-b[i])<1e-7),'season moved the viewer')
   const autumn=await calendar('05-12','Autumn')
+  assert(autumn.leaves>0)
   const winter=await calendar('07-15','Winter')
   stationary(winter.eye,autumn.eye)
   assert.equal(winter.blooming,0)

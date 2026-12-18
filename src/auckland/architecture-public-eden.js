@@ -98,13 +98,17 @@ function porchFace(b){
   steps(b)
 }
 function naveFace(b){
-  const v=-2.711
-  field(b,-4.215,5.756,-.28,nave,v,timber,'siding')
+  const v=-2.603
+  field(b,-4.215,5.756,-.51,nave+.013,v,timber,'siding')
   triangle(b,-4.215,5.756,.184,nave,ridge,v)
-  rose(b,.182,7.034,v+.064)
-  vent(b,.184,8.266,v+.024)
+  rose(b,.182,7.538,v+.064)
+  vent(b,.184,8.645,v+.024)
+  for(const [x,w] of [[-3.318,.973],[4.122,1.181]]){
+    gothic(b,x,1.727,v+.052,w,3.19,1,trim)
+    sill(b,x,1.653,w+.249,.116,.211,trim,v+.114)
+  }
   if(b.level<2)for(const [x,z,d] of [[-4.104,-2.659,-1],[5.657,-2.703,1]]){
-    b.box(x,2.897,z,.424,5.805,.436,ivory)
+    b.box(x,2.684,z,.424,6.231,.436,ivory)
     for(const y of [.478,2.022,5.567])b.box(x,y,z,.524,.151,.528,trim)
     b.box(x+d*.166,2.894,z+.177,.088,5.718,.086,trim)
     b.box(x-d*.161,2.894,z+.177,.071,5.718,.086,trim)
@@ -185,6 +189,7 @@ function villageDoor(b){
 }
 
 function wing(b,e,i,h,low){
+  if(i===1||i===15)return
   const l=-e.w*.5,r=-l
   const g=t=>b.ground(e.cx+t*e.nz+.196*e.nx,e.cz-t*e.nx+.196*e.nz)-low
   const bottom=Math.min(-.43,g(l)-.49,g(0)-.49,g(r)-.49)
@@ -195,7 +200,7 @@ function wing(b,e,i,h,low){
   field(b,l,r,bottom,belt,.017,community?0x787878:0xbeb095,'plaster')
   sill(b,0,belt,e.w,.095,.118,community?ash:trim,.038)
   for(const x of [l+.036,r-.036])sill(b,x,h*.5,.107,h,.104,community?ivory:trim,.034)
-  sill(b,0,h-.052,e.w,.11,.159,lead)
+  if(i!==17&&i!==4&&i!==12)sill(b,0,h-.052,e.w,.11,.159,lead)
   if(i===17)porchFace(b)
   if(i===4)crossDoor(b)
   if(i===12)triangle(b,l,r,0,h,ridge,.017)
@@ -208,10 +213,6 @@ function wing(b,e,i,h,low){
       sill(b,x,1.692,span+.319,.121,.263,trim,.091)
     }
     sill(b,0,1.656,e.w,.118,.174,trim,.062)
-  }
-  if(i===1||i===15){
-    const x=i===1?1.516:-.806
-    gothic(b,x,1.729,.067,1.166,3.239,1,trim)
   }
   if(i===6||i===10){
     // The village centre and the 19th-century chapel are a single

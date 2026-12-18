@@ -9,7 +9,7 @@ import {contactMesh} from './vegetation-contact.js'
 import {vec} from './vegetation-geometry.js'
 import {gardenForms,plant,leafyShrub} from './vegetation-flora.js'
 import {crown,tipMatrices,tipPattern} from './vegetation-growth.js'
-import {ranges,leafRange,needleRange} from './vegetation-materials.js'
+import {plantBands,leafRange,needleRange} from './vegetation-materials.js'
 import {conifers,stride,treePacket} from './vegetation-packet.js'
 
 function instances(group,geo,material,count,name){
@@ -47,7 +47,7 @@ class Cohort{
   }
   update(group,cache,level){
     const {form,active,distance,data}=this
-    const [lo,,,hi]=ranges[level]
+    const {x:lo,w:hi}=group.bands[level]
     const list=active[level]??=new Uint32Array(this.count)
     let n=0,dirty=false
     for(let i=0;i<this.count;i++){
@@ -93,6 +93,7 @@ class Cohort{
       if(distance[i]*data[k+24]>data[k+23]+radius+1){
         if(shoots[i]?.detail)shoots[i].detail.visible=false
         if(shoots[i]?.tips)shoots[i].tips.visible=false
+        if(shoots[i]?.near)shoots[i].near.visible=false
         continue
       }
       // Only plants within reach of the walker need a separate local
@@ -115,9 +116,9 @@ function model(form,level,cache){
 
 // Near the viewer use separate, fully dimensional tips. Cull at shoot
 // granularity so a tall tree overhead doesn't submit its entire crown.
-function leafletMesh(tree,group,cache,atlas,count,compact){
-  const key=atlas+(compact?8:0)
-  if(!cache.patterns.has(key))cache.patterns.set(key,tipPattern(atlas,compact))
+function leafletMesh(tree,group,cache,atlas,count,compact,near=false){
+  const key=atlas+(near?16:compact?8:0)
+  if(!cache.patterns.has(key))cache.patterns.set(key,tipPattern(atlas,compact,near))
   const mat=atlas===0?cache.mat.treeLamina:atlas>=4?cache.mat.treeBushBlade:
     atlas===3?cache.mat.treeSpines:cache.mat.treeBlade
   const tag=key+'/'+tree.form
@@ -160,6 +161,7 @@ function detail(tree,group,cache,eye,radius){
   const dx=e[12]-eye.x,dy=e[13]-eye.y,dz=e[14]-eye.z
   const limit=(radius+.49)**2
   const scale=Math.max(Math.abs(e[5])*.816,Math.hypot(e[0],e[2]),Math.hypot(e[8],e[10]))
+  if(tree.near)tree.near.count=0
   if(tree.detail)tree.detail.count=0
   if(tree.tips)tree.tips.count=0
   const centre=group.tipCentre
@@ -172,8 +174,12 @@ function detail(tree,group,cache,eye,radius){
     // the same random sequence in both models prevents leaf locations
     // jumping when a distant twig becomes individually resolvable.
     const range=radius*(.31+.124*Math.min(2,scale*extent[i])+.027*(i%3))
-    const compact=distance>range*range
-    const mesh=compact?(tree.tips??=leafletMesh(tree,group,cache,atlas,count,true)):
+    const compact=cache.mat.plantQuality===0||distance>range*range
+    // A blade immediately above the lens can fill half the frame.
+    // Sample the same curve more finely only inside arm's reach.
+    const near=distance<.88*.88&&(atlas===1||atlas===4)
+    const mesh=near?(tree.near??=leafletMesh(tree,group,cache,atlas,count,false,true)):
+      compact?(tree.tips??=leafletMesh(tree,group,cache,atlas,count,true)):
       (tree.detail??=leafletMesh(tree,group,cache,atlas,count,false))
     const index=mesh.count++
     if(!index){mesh.bounds.makeEmpty();mesh.extent=0}
@@ -185,6 +191,7 @@ function detail(tree,group,cache,eye,radius){
     mesh.bounds.expandByPoint(centre.set(x,y,z))
     mesh.extent=Math.max(mesh.extent,extent[i])
   }
+  if(tree.near)publish(tree.near)
   if(tree.detail)publish(tree.detail)
   if(tree.tips)publish(tree.tips)
 }
@@ -195,6 +202,7 @@ class Copse extends T.LOD{
     this.cache=mat.vegetation??={mat,forms:new Map(),models:new Map(),tips:new Map(),patterns:new Map()}
     this.name='Auckland vegetation'
     this.radius=leafRange(mat.plantQuality)
+    this.shrubRadius=leafRange(mat.plantQuality,true)
     this.ox=chunk.x;this.oz=chunk.z
     this.previous=vec(Infinity,Infinity,Infinity)
     this.eye=vec()
@@ -215,7 +223,10 @@ class Copse extends T.LOD{
     // the same tree, including when their own cameras are kilometres away.
     const day=cache.mat.weather?.canopyDay?.value??46
     this.newDate=day!==this.day
-    if(!this.newDate&&this.previous.distanceToSquared(p)<.146)return
+    this.bands=plantBands(cache.mat)
+    const extent=this.bands[1].z
+    if(!this.newDate&&this.extent===extent&&this.previous.distanceToSquared(p)<.146)return
+    this.extent=extent
     this.day=day
     this.previous.copy(p)
     const [x,z]=toRegion(p.x,p.z)
@@ -223,9 +234,17 @@ class Copse extends T.LOD{
     for(const cohort of cohorts){
       cohort.measure(eye)
       for(let level=0;level<3;level++)cohort.update(this,cache,level)
-      const radius=leafyShrub.has(cohort.form)?this.radius*.47:gardenForms.has(cohort.form)?0:
+      if(!cohort.sizes[0]&&!cohort.shoots.length)continue
+      const radius=leafyShrub.has(cohort.form)?this.shrubRadius:gardenForms.has(cohort.form)?0:
         this.radius*(conifers.has(cohort.form)?needleRange:1)
-      if(radius)cohort.leaflets(this,cache,eye,radius)
+      if(!radius)continue
+      // The mobile tier does not load the close-up plane leaf atlas.
+      // Keep the opaque models with fully dimensional blades.
+      if(cache.mat.plantQuality===0){
+        const atlas=cache.forms.get(cohort.form)?.cfg?.atlas
+        if(atlas!==1&&atlas!==4&&atlas!==5)continue
+      }
+      cohort.leaflets(this,cache,eye,radius)
     }
   }
 }

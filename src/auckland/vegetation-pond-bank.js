@@ -3,7 +3,7 @@
 // the lip. This keeps the entire reflecting surface exactly horizontal.
 // Let higher ground occlude the water. Where the outline runs over a
 // low spot, a narrow bank returns to below the supporting terrain.
-import {noise,mix} from './world.js'
+import {noise,mix,clamp} from './world.js'
 import {albert,formalGarden} from './vegetation-courts.js'
 import {shoreDistance} from './vegetation-ponds.js'
 
@@ -27,7 +27,10 @@ function split(poly,depth,emit){
 export function pondPacket(site,pond){
   const b=site.block,{level,formal,mats}=pond.survey
   const {p,area}=pond,garden=formalGarden(pond)
-  const step=formal?.25:area>4200?1:area>1750?.75:.5
+  // Subdivide the metre DEM triangle. A .75 m lattice can cross its
+  // diagonal and report the wrong depth at the opposite corner. The
+  // floor gap is interpolated into the damp edge in the fragment shader.
+  const step=formal?.25:area>1750?1:.5
   const width=garden?.116:formal?.447:1.261,lip=garden?.033:formal?.037:.269
   const start=(x,o)=>Math.max(0,Math.floor((x-o-width)/step))
   const end=(x,o)=>Math.min(b.size/step,Math.ceil((x-o+width)/step))
@@ -37,7 +40,11 @@ export function pondPacket(site,pond){
   const vertices=[],indices=[]
   function sample(i,j){
     const x=i*step,z=j*step,X=b.ox+x,Z=b.oz+z
-    const d=garden===albert?4.347-Math.hypot(X-albert.x,Z-albert.z):shoreDistance(p,X,Z)
+    let d=garden===albert?4.347-Math.hypot(X-albert.x,Z-albert.z):shoreDistance(p,X,Z)
+    if(!formal&&Math.abs(d)<1.91){
+      const bend=.047*Math.sin(2.45*X+1.16*Z)*Math.sin(1.21*X-2.72*Z)
+      d+=bend+.089*(noise(X,Z,17932)-.5)
+    }
     const floor=d< -width-1.42*step?level:site.elevation(X,Z)+.132
     return {x,z,floor,d}
   }
@@ -47,7 +54,10 @@ export function pondPacket(site,pond){
     const t=-d
     let y=level
     if(t>0){
-      const crown=garden?.049:formal?.092:.018+.043*noise(b.ox+x,b.oz+z,338)
+      // Roll the berm into a rising bank. Leave the supporting fill in
+      // a hollow but avoid a ridge above the actual water/land contact.
+      const crown=garden?.049:formal?.092:
+        (.018+.043*noise(b.ox+x,b.oz+z,338))*clamp((level-floor)*8.3,0,1)
       const flat=garden?.061:formal?.309:lip
       const rise=crown*Math.min(1,t/lip)
       const sink=Math.max(.27,level-floor+.22)

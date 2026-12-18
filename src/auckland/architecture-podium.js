@@ -1,7 +1,7 @@
 import {hash,noise,within} from './world.js'
 import {frame} from './architecture-frame.js'
 import {terrace,openDeck} from './architecture-terraces.js'
-import {roof} from './roofs.js'
+import {roof,eaveDrop} from './roofs.js'
 
 // Open parking levels have a flat concrete or asphalt wearing course.
 // Raised vans in the height raster can otherwise turn the slab into a
@@ -13,7 +13,8 @@ export function hallRoof(b,m,ring,holes,lines,wall,peak,style,colour,h=0,source=
   if(b.level===3&&exposed)b.mode=18
   const skin=exposed?
     roof(b,ring,holes,lines,wall,wall,0,plan.colour,false,'archDeck'):
-    roof(b,ring,holes,lines,wall,peak,style,colour,b.level<2,'roof',h?null:m.r[12],source)
+    roof(b,ring,holes,lines,wall,peak,style,colour,b.level<2,'roof',h?null:m.r[12],source,
+      !h&&Array.isArray(m.r[9])?eaveDrop(m.r):0)
   if(b.level===3)b.mode=old
   return skin
 }

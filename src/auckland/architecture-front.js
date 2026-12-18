@@ -7,6 +7,7 @@ import {neighbourhood} from './architecture-epochs.js'
 import {localStock} from './architecture-stock.js'
 import {entryPositions} from './architecture-threshold.js'
 import {localCharacter,characterPeriod,characterDetails} from './architecture-character.js'
+import {commercialUse} from './architecture-retail-use.js'
 import {publicShell} from './architecture-public-data.js'
 import {addressRow} from './architecture-rowhouses.js'
 
@@ -98,7 +99,7 @@ function period(m){
 // the additional survey levels describe a large or named civic building.
 export function dwelling(r){
   if(r[6]!==1&&r[6]!==2)return false
-  if(publicShell(r))return false
+  if(publicShell(r)||commercialUse(r))return false
   if(!r[10]?.length)return true
   if(typeof r[9]==='string'&&/school|hall|offices?|church|temple|hotel|lodge|gallery|centre|apartments|college|club|museum|health|hospital/i.test(r[9]))return false
   return r[3]<=110&&r[10].every(level=>level[0]<=165)

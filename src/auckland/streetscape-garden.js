@@ -65,7 +65,7 @@ function approach(b,q,p){
     if(vehicleAccess(r))drives.push(r)
     else if(r.k===11||r.k===12||r.k===13||r.k===14)lateral.push(r)
   }
-  for(const r of q.paths)if(r!==p&&!r.porch)(r.drive?drives:lateral).push(r)
+  for(const r of q.allPaths||q.paths)if(r!==p&&!r.porch)(r.drive?drives:lateral).push(r)
   const clear=(t,u,r,all)=>{
     const x=X(t,u),z=Z(t,u)
     for(const p of drives)if(clearance(p,x,z,r))return false

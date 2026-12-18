@@ -1,5 +1,6 @@
 import {clamp} from './world.js'
 import {openingHeight} from './roofs.js'
+import {trunkInPath} from './vegetation-measured.js'
 import {recoverRoof} from './architecture-recovery.js'
 
 // All elevations here are relative to the measured base of the footprint.
@@ -54,11 +55,68 @@ function garageFit(g,front,grade,wall){
   }
   return best
 }
+// The atlas includes garden sheds and small utility buildings alongside
+// genuine lock-ups. Select a plausible vehicle opening only where a car
+// can reach the threshold. A tree beyond the first short apron can be
+// handled by the driveway's own curve.
+function bayClear(world,e,t,w){
+  const {nx,nz}=e
+  const x=e.cx+t*nz,z=e.cz-t*nx
+  const l=.5*w-.126
+  if(trunkInPath(x+.453*nx-l*nz,z+.453*nz+l*nx,
+                 x+.453*nx+l*nz,z+.453*nz-l*nx,.467))return false
+  if(trunkInPath(x+.967*nx,z+.967*nz,x+1.676*nx,z+1.676*nz,
+                 .5*Math.min(w-.191,2.424)))return false
+  for(let j=-1;j<=1;j++){
+    const u=.69*l*j
+    if(world.blocked(x+1.069*nx+u*nz,z+1.069*nz-u*nx,.644))return false
+  }
+  return true
+}
+function clearShedOpening(world,front,wall,step,garage){
+  if(!garage||bayClear(world,front,garage.t,garage.w))return garage
+  // For a double opening try both sides of a single bay, keeping a
+  // reveal at each jamb. Test slope and available height independently.
+  for(const w of [2.65,2.401,2.244]){
+    const limit=front.w*.5-w*.5-.276
+    if(limit<0)continue
+    for(const t of [0,limit,-limit]){
+      if(!bayClear(world,front,t,w))continue
+      const left=step(t-.494*w),right=step(t+.494*w),middle=step(t)
+      const high=Math.max(left,right,middle)
+      if(high-Math.min(left,right,middle)>.347||wall-high<2.012)continue
+      return {...opening(front,t,w),y:high+.124}
+    }
+  }
+  return null
+}
+
+// Give narrow storage buildings their own pedestrian hardware. These
+// should not reserve a driveway or grow a domestic garden and mailbox.
+function shedAccess(world,e,wall,grade,garage){
+  const bay=clearShedOpening(world,e,wall,grade,garage)
+  const out={front:e,door:null,garage:bay}
+  if(bay||e.w<1.354||wall<1.869)return out
+  const limit=.5*e.w-.647,w=.92
+  for(const t of [0,.742*limit,-.742*limit,limit,-limit]){
+    const {x,z,nx,nz}=opening(e,t,w)
+    if(trunkInPath(x+.144*nx,z+.144*nz,x+1.011*nx,z+1.011*nz,.386))continue
+    if(world.blocked(x+.682*nx,z+.682*nz,.418))continue
+    const a=grade(t-.46),b=grade(t+.46),c=grade(t,.233)
+    const high=Math.max(a,b,c)
+    if(high-Math.min(a,b,c)>.251||wall-high<1.857)continue
+    out.service={x,z,nx,nz,t,w,y:high+.148,service:true}
+    return out
+  }
+  return out
+}
+
 export function entryPositions(world,m,lines,front,preferred,existing,period){
-  if(!preferred&&!existing)return {front,door:null,garage:null}
+  if(!preferred&&!existing&&period!=='shed')return {front,door:null,garage:null}
   const wall=recoverRoof(m.r)[3]*.1
   const step=site(world,m,front)
   let garage=garageFit(existing,front,step,wall)
+  if(period==='shed')return shedAccess(world,front,wall,step,garage)
   if(!preferred)return {front,door:null,garage}
   const old=period==='villa'||period==='bungalow'
   const approach=old?1.46:1.068

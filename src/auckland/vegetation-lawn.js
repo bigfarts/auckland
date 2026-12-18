@@ -60,17 +60,25 @@ export function lawnMaterial(mat){
     s.uniforms.lawnColour={value:mat.lawn.map}
     s.uniforms.turfDay=mat.weather?.canopyDay||{value:46}
     s.uniforms.bladeFill=mat.weather?.diffuseFlux||{value:new T.Vector3(1,1,1)}
-    s.vertexShader='uniform vec3 plantEye; uniform float lawnReach; uniform float windTime; uniform float turfDay; varying vec4 vergeUV;\n'+vergeCoordinates+s.vertexShader
+    const surface='varying vec4 vergeUV; varying float turfCover;\n'
+    s.vertexShader='uniform vec3 plantEye; uniform float lawnReach; uniform float windTime; uniform float turfDay;\n'+surface+vergeCoordinates+s.vertexShader
       .replace('#include <color_vertex>',`
         #include <color_vertex>
         vColor.b=color.b*instanceColor.g;
         float warm=.5+.5*cos(.017202*(turfDay-48.));
         vColor.rgb*=mix(vec3(.868,.972,.965),vec3(1.042,.983,.885),warm);
+        // Cut grass is densely packed. Its shortest blades receive
+        // less skylight than open pasture or a tall, exposed seed head.
+        // The sign of the reach identifies these tufts. Use the fixed
+        // span so each plant retains its colour as the camera moves.
+        float span=instanceColor.b;
+        float bed=.57+.061*warm+.191*smoothstep(.227,.846,-span);
+        turfCover=span<0.?bed:(span>1.?.752:1.);
       `)
       .replace('#include <begin_vertex>',`
         #include <begin_vertex>
         vec3 stem=(modelMatrix*instanceMatrix[3]).xyz;
-        float r=instanceColor.b*lawnReach;
+        float r=abs(instanceColor.b)*lawnReach;
         float close=1.-smoothstep(r*.641,r,distance(plantEye,stem));
         float gust=sin(dot(stem.xz,vec2(1.673,.49))+windTime*2.57);
         if(groveWeather<.5)transformed.x+=uv.y*uv.y*gust*.0073*smoothstep(0.,1.35,windTime);
@@ -80,7 +88,7 @@ export function lawnMaterial(mat){
         vergeUV=vec4(surveyGrass(foot)/2.1,uv);
       `)
     lawnWind(s,mat)
-    s.fragmentShader='uniform sampler2D lawnColour; uniform vec3 bladeFill; varying vec4 vergeUV;\n'+s.fragmentShader
+    s.fragmentShader='uniform sampler2D lawnColour; uniform vec3 bladeFill;\n'+surface+s.fragmentShader
       .replace('#include <color_fragment>',`
         #include <color_fragment>
         vec3 turf=texture2D(lawnColour,vergeUV.xy,-.216).rgb;
@@ -107,6 +115,7 @@ export function lawnMaterial(mat){
         float sunlit=smoothstep(.017,.143,outgoingLight.g);
         outgoingLight*=mix(vec3(1.),vec3(1.054,1.065,1.016),sunlit);
         outgoingLight+=diffuseColor.rgb*vec3(.056,.051,.037)*bladeFill*soft;
+        outgoingLight*=turfCover;
         #include <opaque_fragment>
       `)
   }
@@ -398,21 +407,26 @@ class Sward extends T.LOD{
         const d=(a-px)**2+(b-pz)**2
         if(d>pattern[idx+3])continue
         const m=(Math.floor((b+pad)*ppm)*width+Math.floor((a+pad)*ppm))*4
-        if(mask[m]>4||mask[m+2]>94||mask[m+3]<251||this.inWell?.(a,b))continue
+        if(mask[m]>4||mask[m+3]<251||this.inWell?.(a,b))continue
+        const green=mask[m+1],blue=mask[m+2]
+        // The feathered edge of the #000bcf pond mask can share the
+        // blue values of forest or basalt, but never the turf green.
+        // Leave the innermost half metre for the rooted sedge clumps.
+        const damp=green>=16&&green<32&&blue>=(32-green)*7
+        if(blue>94&&!damp||damp&&pattern[idx+7]>.183+.059*(green-16)+.144*growth)continue
         if(strand&&beach(strand,size,a,b))continue
         if(beds&&inBed(beds,x+a,z+b))continue
-        const green=mask[m+1],blue=mask[m+2]
         const pasture=meadow(green,blue)
         const age=pasture?(blue-7)/30:0,luma=pasture?(green-39)/14:0
         if(age>.81&&pattern[idx+7]<(age-.81)*4.673)continue
         const margin=green>=57&&green<=82&&blue>14
         const stony=margin||green>=83&&green<=87&&blue<13
         if(green>35&&!stony&&!pasture||stony&&pattern[idx+7]>(margin?.837:.402))continue
-        const forest=!stony&&blue>38,roll=pattern[idx+7]
+        const forest=!damp&&!stony&&blue>38,roll=pattern[idx+7]
         const shape=pattern[idx+6]
         // Under a tree on a public berm there are a few lost leaves
         // but still cut grass. Keep upright ferns in genuine woodland.
-        const canopy=!pasture&&!stony&&blue>6
+        const canopy=!pasture&&!stony&&!damp&&blue>6
         if(!stony&&(hard(mask,m-pitch)||hard(mask,m+pitch)||hard(mask,m-line)||hard(mask,m+line)))continue
         const basalt=blue>78
         // Let the gaps among the leaves vary with the light and slope.
@@ -456,8 +470,14 @@ class Sward extends T.LOD{
           colours[index*3]*=(.437+.842*luma)*(.671+.946*age)
           colours[index*3+1]*=(.482+.889*luma)*(1.047-.191*age)
         }
-        colours[index*3+2]=pattern[idx+2]
-        if(!forest&&!stony){
+        // Negative reach marks mown lawn in the shared grass shader.
+        // The damp margin and the understory already have their own tint.
+        colours[index*3+2]=(clipped&&!damp?-1:1)*pattern[idx+2]
+        if(damp){
+          matrix[t+5]*=1.137+.714*shape+.286*growth
+          colours[index*3]*=.637
+          colours[index*3+1]*=.779
+        }else if(!forest&&!stony){
           const band=Math.min(pattern[idx+2],.287+.089*shape)
           if(d+(py-y-.127)**2>(radius*band+.537)**2)continue
           const flower=age<.521&&Math.abs(sx)+Math.abs(sz)<.583&&roll<.0036+.023*Math.max(0,growth)
@@ -477,7 +497,7 @@ class Sward extends T.LOD{
             col[slot*3]*=(.492+.806*luma)*(.721+.882*age)
             col[slot*3+1]*=.521+.804*luma
           }
-          col[slot*3+2]=band
+          col[slot*3+2]=!pasture&&layer==='thatch'?-band:band
         }
       }
     }

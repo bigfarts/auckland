@@ -38,7 +38,9 @@ export function foliageMap(mode){
 // The blade geometry already has a keel and tapers at both ends. Sample
 // the pigment inside one lamina and let the central rib narrow towards
 // the tip. The shorter veins leave the midrib in staggered pairs.
-export const bladeTissue=`
+// On mobile, use a single intact leaf in the existing garden atlas.
+// The angle and gain follow its midrib and average linear reflectance.
+export const bladeTissue=compact=>`
   if(leafUV.x>=0.){
     vec2 p=leafUV;
     float rib=abs(p.x-.5);
@@ -51,9 +53,10 @@ export const bladeTissue=`
     float pair=arch*(7.28+1.51*arch)+.216*step(.5,p.x);
     float line=abs(fract(pair)-.5);
     float crossrib=1.-smoothstep(.006,.057+footprint*1.98,line);
-    vec2 tissueUV=vec2(.078,.59)+p*vec2(.347,.317);
+    vec2 tissueUV=${compact?'vec2(.667,.21)+vec2(.082,-.043)*p.y+vec2(.021,.07)*(p.x-.5)':
+      'vec2(.078,.59)+p*vec2(.347,.317)'};
     vec4 tissue=texture2D(leafTissue,tissueUV);
-    float fibres=clamp(tissue.g*3.82,.633,1.491);
+    float fibres=clamp(tissue.g*${compact?'7.31':'3.82'},.633,1.491);
     float light=mix(1.,fibres,tissue.a*.736);
     light*=1.+centre*(.226+.191*tip)+crossrib*.127;
     float lip=smoothstep(.461-footprint,.509+footprint,rib);

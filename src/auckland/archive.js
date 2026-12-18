@@ -15,9 +15,12 @@ import {edgerWall} from './university-grade.js'
 import {junctionBanks} from './terrain-trench.js'
 import {civicWing,stationRoof} from './station-plans.js'
 import structures from './structures.json' with {type:'json'}
+import {reviewed} from './architecture-clearance-data.js'
+import {addReturns} from './architecture-returns.js'
 import {gunzipSync} from '../../vendor/three/fflate.module.js'
 
 const openStructures=new Set(structures.shelters),removed=new Set(structures.omit)
+for(const ids of Object.values(reviewed))for(const id of ids)removed.add(id)
 export const bridgeClearances=new Map(structures.lift)
 export const SPAN=1200,E=1756000,N=5919600
 export const keyOf=(i,j)=>i+'_'+j
@@ -164,6 +167,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null){
       if(plant)r[13]=plant
     }
   }
+  addReturns(i,j,objects.b)
   let mesh=null
   if(gradeData?.length){
     if(gradeData instanceof Int16Array)mesh=gradeData

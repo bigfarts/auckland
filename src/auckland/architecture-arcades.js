@@ -1,6 +1,7 @@
 import {clamp,hash,within} from './world.js'
 import {shade} from '../mesh.js'
 import {shopBays,shopNumbers} from './architecture-tenancies.js'
+import {displayGrid,entryBay} from './architecture-shop-entry.js'
 import {portalPlan,entryGlass} from './architecture-portal.js'
 import {printWindow} from './architecture-shop-print.js'
 import {topLight,tileBase} from './architecture-shop-cornice.js'
@@ -52,7 +53,16 @@ function publicFace(b,m,e,p,retail,labels){
   for(let k=1;k<cuts.length;k++){
     const t=.5*(cuts[k]+cuts[k-1]),x=cx+nz*t,z=cz-nx*t
     const grade=b.ground(x+nx*.3,z+nz*.3)
-    units.push({t,x,z,w:cuts[k]-cuts[k-1],grade})
+    const unit={t,x,z,w:cuts[k]-cuts[k-1],grade}
+    if(retail&&!p.special&&!p.distributed&&(p.kind===4||p.kind===5)){
+      const site=entryBay(b,m,e,unit,p)
+      unit.access=!!site
+      if(site){
+        unit.entry=site.index
+        unit.grade=site.grade
+      }
+    }
+    units.push(unit)
   }
   return {units,street,streetName:route?.road.name,clear,retail}
 }
@@ -256,7 +266,8 @@ export function display(b,unit,cap,low,p,a,k,room=false){
   const seed=hash(unit.x,unit.z,p.seed)
   const base=grade-low+.149
   const h=cap-base
-  if(h<2.1)return
+  const short=!!p.role&&h<2.383
+  if(h<(short?2.044:2.1))return
   const detail=b.level===0
   const shop=a.retail||!!label
   const [sign,letter]=unit.sign||palette(label,seed)
@@ -265,19 +276,16 @@ export function display(b,unit,cap,low,p,a,k,room=false){
   const dark=heritage?0x392d24:0x272c2f
   const metal=a.frame??((seed&1)||!shop?p.trim:heritage?0x503e30:0x7d8081)
   const depth=a.depth??Math.min(a.clear,shop?(heritage?2.58:2.318):1.169)
-  const canopy=depth>.59&&(shop||!!label||!k)
-  const head=a.head==null?base+clamp(h-.53,2.04,shop?2.79:3.24):clamp(a.head,base+2.116,cap-.14)
-  const jamb=clamp(w*.046,.146,.395)
-  const inner=w-jamb
-  const count=Math.max(2,Math.round(inner/(shop?1.419:1.861)))
-  const span=inner/count
-  const left=t-inner*.5,right=t+inner*.5
-  const entry=Math.floor(count*(seed%4===0?.72:.45))
-  const doors=shop||!!label||k===Math.floor(a.units.length*.5)
+  const canopy=!short&&depth>.59&&(shop||!!label||!k)
+  const head=short?cap-.019:a.head==null?base+clamp(h-.53,2.04,shop?2.79:3.24):clamp(a.head,base+2.116,cap-.14)
+  const grid=displayGrid(unit,shop,seed)
+  const {jamb,count,span,left,right}=grid
+  const entry=unit.entry??grid.entry
+  const doors=unit.access!==false&&(shop||!!label||k===Math.floor(a.units.length*.5))
   const down=base-.44
   const frame=head-base
   const sill=base+(shop?heritage&&seed%3===1?.436:.183:.279)
-  const split=base+Math.min(2.173,frame-.116)
+  const split=base+Math.min(2.173,frame-(short?.031:.116))
   const trim=heritage?p.body:metal
   const small=b.level===2
   stile(b,t-w*.5,down,cap,jamb,.263,trim)
@@ -336,6 +344,17 @@ export function display(b,unit,cap,low,p,a,k,room=false){
         for(let i=0;i<count;i++)stile(b,left+(i+.5)*span,barHeight,head,.038,.138,metal)
       }
     }
+  }
+  if(short){
+    // On a low cottage eave the name sits on the internal blind. A
+    // full-depth verandah would occupy the slope of the surveyed roof.
+    if(!small&&label){
+      const y=head-.229
+      const width=Math.min(w-jamb-.21,Math.max(.962,label.name.length*.124))
+      board(b,t-width*.5-.062,t+width*.5+.062,y-.147,y+.147,.163,sign)
+      b.label(label.name,t,y,.168,width,.263,letter,sign,'shopfront')
+    }
+    return
   }
   if(!canopy&&!label)return
   const projection=canopy?depth:.194

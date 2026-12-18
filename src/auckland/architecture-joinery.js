@@ -10,6 +10,7 @@ import {bungalowPot} from './vegetation-pots.js'
 import {pavilionHood} from './architecture-pavilions.js'
 import {suburbanHood} from './architecture-suburbs.js'
 import {groupedLight} from './architecture-casements.js'
+import {garageLeaf,serviceDoor} from './architecture-garages.js'
 import {entryDoor} from './architecture-entry-doors.js'
 import {matting} from './architecture-joinery-finish.js'
 import {entryFurniture} from './architecture-entry-fixtures.js'
@@ -217,7 +218,7 @@ function recessedDoor(b,p,x,y,hole,depth){
   const old=p.old,trim=old?p.trim:p.frame
   const d=old?.248:p.modern?.334:.207
   const shadeSide=p.brick?p.body:p.modern?p.accent:p.trim
-  lining(b,l,r,a,c,-d-.08,.049,shadeSide,p.brick?'archBrick':'paint',trim)
+  lining(b,l,r,a,c,-d-.08,.049,shadeSide,p.brick?'homeBrick':'paint',trim,p)
   // A concealed stop closes the reveal behind the door and the fanlight.
   rectangle(b,'paint',x,(c+a)*.5,-d-.061,r-l+.078,c-a+.096,0x202328)
   if(p.cottage)cottageDoor(b,p,x,y,height,-d)
@@ -257,6 +258,7 @@ export function entrance(b,p,front,s,grade,hole=null,cuts){
     const min=Math.min(grade(l,depth),grade(r,depth),grade(l,0),grade(r,0),grade(x,depth))-.101
     const gap=y-min
     if(gap>.152)b.box(center,y-gap*.5-.021,depth*.479,r-l-.076,gap,depth*.921,0x68665e,'plaster',.453)
+    footing(b,grade,l+.022,r-.022,depth-.028,.265,.432)
     if(!s.flush&&!suburbanHood(b,p,s,false))hood(b,p,s)
   }
   landing(b,p,s,grade)
@@ -264,44 +266,25 @@ export function entrance(b,p,front,s,grade,hole=null,cuts){
 }
 
 export function garageOpening(garage,base,head){
-  const {t:x,w}=garage,h=Math.min(2.337,head-base-.147)
+  const {t:x,w}=garage,h=Math.min(garage.service?2.041:2.337,head-base-.147)
   if(h<1.53)return null
   return {l:x-w*.5-.014,r:x+w*.5+.014,a:base-.012,c:base+h+.017,h}
 }
 
-function leaf(b,p,x,base,w,h,metal,close){
-  const cy=base+h*.5
-  b.box(x,cy,.054,w+.168,h+.118,.131,0x292d2c)
-  b.box(x,cy,.136,w-.106,h-.043,.052,metal,'paint',.674)
-  const n=p.shed?Math.ceil(h/.113):p.modern?5:6
-  for(let k=1;k<n;k++){
-    const y=base+k*h/n
-    strip(b,x,y,.17,w-.106,.023,shade(metal,.499))
-    if(close)strip(b,x,y-.021,.175,w-.112,.012,shade(metal,1.105))
-  }
-  if(close&&!p.shed&&p.salt%3===1&&w>2.23){
-    const m=w>=4?6:4,span=(w-.369)/m
-    for(let j=0;j<m;j++){
-      const u=x+span*(j-(m-1)*.5)
-      b.box(u,base+h*(1-.5/n),.172,span-.051,h/n-.118,.037,shade(metal,.76))
-      rectangle(b,'housePane',u,base+h*(1-.5/n),.195,span-.104,h/n-.162,0x465259)
-    }
-  }
-  if(close)b.box(x,base+.814,.186,.226,.056,.056,0x474748)
-}
 export function roller(b,p,g,base,head,grade,hole=null){
   const {t:x,w}=g,h=hole?.h??Math.min(2.337,head-base-.147)
   if(h<1.53)return
+  if(g.service)return serviceDoor(b,p,g,base,Math.min(h,2.041),hole)
   const metal=p.modern?p.frame:pick([0xd8d7cd,0xe9e7df,0xb8b8b1,0x70716f,0x465053])
   const cy=base+h*.5
   const offset=hole?-.359:0
   if(hole){
     const {l,r,a,c}=hole
     const tint=p.brick?p.body:p.modern?p.accent:p.trim
-    lining(b,l,r,a,c,-.306,.091,tint,p.brick?'archBrick':'paint',p.trim)
+    lining(b,l,r,a,c,-.306,.091,tint,p.brick?'homeBrick':'paint',p.trim,p)
     for(const u of [l+.03,r-.03])bead(b,u-.033,u+.033,a,c,-.236,-.163,0x2c3130)
   }else recess(b,p.receiver,x,base+h*.5,w+.139,h+.209,.281,.518)
-  b.at(0,0,offset,0,()=>leaf(b,p,x,base,w,h,metal,!b.level))
+  b.at(0,0,offset,0,()=>garageLeaf(b,p,x,base,w,h,metal))
   for(const s of [-1,1])b.box(x+s*(w*.5+.057),cy,.123,.108,h+.137,.133,p.trim)
   b.box(x,base+h+.097,.127,w+.29,.14,.181,p.trim)
   b.box(x,base+.036,.171+offset,w,.068,.074,0x40403d)

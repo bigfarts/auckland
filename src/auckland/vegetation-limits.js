@@ -4,6 +4,7 @@
 // as pedestrian placement, including footways on the road itself.
 import {clamp,mix} from './world.js'
 import {vergeLanes} from './streetscape-verge.js'
+import {restoredWalks} from './streetscape-walkway.js'
 
 function wallFace(t,house,reach,add){
   const {x,z}=t,{a,b,c,d,r,s}=house
@@ -70,6 +71,7 @@ export function crownLimits(site,t){
   for(const r of world.segments(x,z,reach+6)){
     if(r.flags&4||r.k===1||r.k===2||r.k>14&&r.k!==21)continue
     strip(r,r.k>=10&&r.k<=14)
+    if(r.k===12)for(const lane of restoredWalks(world,r))strip(lane,true)
     if(r.k>=3&&r.k<=8&&!(r.flags&2)&&r.flags&768&&r.id!==t.well?.id)
       for(const lane of vergeLanes(r))strip(lane,true)
   }

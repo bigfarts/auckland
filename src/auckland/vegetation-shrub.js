@@ -13,11 +13,11 @@ const bark=tint(0x534434),branch=tint(0x604a34),bud=tint(0x805e42)
 // The same growth points support both close and simplified leaves.
 // A short grooved petiole runs into the midrib. A reticulated pair
 // of margins ripples and curls around the central arch independently.
-function leaf(g,o,d,width,c,angle,fall,wave,compact){
+function leaf(g,o,d,width,c,angle,fall,wave,compact,near){
   const length=d.length(),axis=d.clone().normalize()
   const edge=axisFor(axis,angle)
   const normal=cross(edge,axis)
-  const n=compact?3:5,sides=compact?1:2
+  const n=compact?3:near?9:5,sides=compact?1:2
   const curl=wave*.288
   let previous
   for(let i=0;i<=n;i++){
@@ -50,7 +50,7 @@ function leaf(g,o,d,width,c,angle,fall,wave,compact){
 // An outer shoot is instanced once per branch. Only its last two
 // metres of viewing distance need a three-dimensional section through
 // the lamina. Scaled by planted height this resolves 2–7 cm leaves.
-export function gardenTip(compact=false){
+export function gardenTip(compact=false,near=false){
   const g=new Surface(),rnd=jitterSeed(93718)
   const wood=(a,b,r,shade)=>{
     if(compact||r<.0045){
@@ -78,7 +78,7 @@ export function gardenTip(compact=false){
     const col=seq++%7===0?0x769044:sun>.892?0x72893d:seq%3?0x4d6e3c:0x536536
     leaf(g,compact?origin:petiole,tangent.multiplyScalar(reach),span,
       tint(col,rnd(.73,1.211)*(.628+.47*sun)),t+rnd(-.64,.647),
-      rnd(-.125,.149),rnd(-.886,.967),compact)
+      rnd(-.125,.149),rnd(-.886,.967),compact,near)
   }
   for(let j=0;j<8;j++){
     const f=(j+1)/8,a=.447+j*turn
@@ -102,12 +102,10 @@ function foliage(geo,roots,shoots,level,o,u,v,r,box,tone,bias,shade,outer=true){
   if(!level&&outer){
     shoots.push({o,u,v,r,bias,shade})
   }
-  const k=geo.p.length
   spray(geo,o,u,v,r*(box===4?1.216:1.124),r,color,box,2-level)
-  if(!level){
-    if(outer)while(roots.length<geo.p.length)roots.push(o.x,o.y,o.z)
-    else for(let j=k;j<geo.p.length;j++)roots.push(geo.p[j])
-  }
+  // Shrink a sheltered fan around its own stem near the lens. Anchoring
+  // each corner separately would leave a flat sheet across the view.
+  if(!level)while(roots.length<geo.p.length)roots.push(o.x,o.y,o.z)
 }
 
 function twig(g,p,q,size=.038){

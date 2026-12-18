@@ -4,6 +4,7 @@
 import {corners,edges,fascia,houseWall,edgeLevel} from './roofs.js'
 import {recoverRoof} from './architecture-recovery.js'
 import {oldEnvelopes,correctedBlocks} from './architecture-recovery-far.js'
+import {obsoleteShapes} from './architecture-clearance.js'
 import {hallRoof} from './architecture-podium.js'
 import {rooftop} from './architecture-rooftop.js'
 import {portStructure} from './architecture-port.js'
@@ -12,6 +13,7 @@ import {distantGarden} from './vegetation-glasshouse-distance.js'
 import {bandShell} from './vegetation-rotunda-plan.js'
 import {missingStems,appendStems} from './vegetation-pit-fill.js'
 import {filterReturns} from './vegetation-returns.js'
+import {missingCanopies,appendCanopies} from './vegetation-recovery.js'
 import {airportBuilding,airportOutlook} from './airport-build.js'
 import {ferryBuilding} from './ferry-architecture.js'
 import {universityBuilding} from './university.js'
@@ -21,7 +23,7 @@ import {signature} from './architecture-signature.js'
 import {profile,bays} from './architecture-elevation.js'
 import {upperFloors,towerSide,separated,podiumHeight} from './architecture-towerlines.js'
 import {clamp,pathBounds} from './world.js'
-import {streetColour} from './architecture-home-colour.js'
+import {streetPaint} from './architecture-home-colour.js'
 import {cityHeights} from './architecture-canyon.js'
 import {bridgeClearances} from './archive.js'
 
@@ -146,8 +148,7 @@ function building(b,s,r){
   if(glenfield(b,m))return
   if(stationRoof(id))return
   const domestic=Array.isArray(facade)
-  const p=domestic?{body:streetColour(m,facade[0],facade[1],facade[2],tint),
-    salt:facade[1],form:facade[2],podium:facade[2],residential:true}:profile(m)
+  const p=domestic?{body:facade[0],salt:facade[1],form:facade[2],podium:facade[2],residential:true}:profile(m)
   if(p.special==='obelisk'){signature(b,p,179.9);return}
   if(p.special==='patrick'||p.special==='trinity'||p.special==='mary'){signature(b,p,base);return}
   if(p.special==='stadium'){signature(b,p,37.8);return}
@@ -200,7 +201,8 @@ export function blocks(items){
 // a city boundary only uploads the visible instance buffers.
 export function forest(i,j,count,view){
   const extra=missingStems(i,j,count,view)
-  const size=(count+(extra?.length??0))*4
+  const recovered=missingCanopies(i,j,count,view)
+  const size=(count+(extra?.length??0)+(recovered?.length??0))*4
   if(!size)return null
   const stem=new Float32Array(size)
   const spread=new Uint8Array(size),kind=new Uint8Array(size)
@@ -222,6 +224,7 @@ export function forest(i,j,count,view){
   }
   const trees={stem,spread,kind}
   if(extra?.length)appendStems(trees,count,extra)
+  if(recovered?.length)appendCanopies(trees,count+(extra?.length??0),recovered)
   return filterReturns(i,j,trees)
 }
 function unpack(i,j,b){
@@ -231,12 +234,13 @@ function unpack(i,j,b){
   if(!n)return null
   const p=b.subarray(8)
   const s=new Int8Array(p.buffer,p.byteOffset,p.length)
-  const rows=oldEnvelopes(i,j,p,n)
+  const roofs=oldEnvelopes(i,j,p,n)
+  const rows=obsoleteShapes(i,j,p,n,len,roofs)
   let extra
-  if(rows){
+  if(roofs){
     const delta=new Envelope()
     const sheet={x:1200*i,z:1200*j}
-    for(const q of rows)building(delta,sheet,q.r)
+    for(const q of roofs)building(delta,sheet,q.r)
     extra=delta.finish()
   }
   const count=n+(extra?extra.position.length/3:0),size=len+(extra?extra.index.length:0)
@@ -255,7 +259,7 @@ function unpack(i,j,b){
     uv[k*2]=p[12*n+k]|p[13*n+k]<<8
     uv[k*2+1]=p[14*n+k]|p[15*n+k]<<8
   }
-  if(extra){
+  if(rows){
     const kept=correctedBlocks(i,j,n,rows,extra,position,owner,colour,uv,index,s,len)
     return {position,owner,colour,uv,index:kept}
   }
@@ -268,6 +272,7 @@ export function outlook(raw,all){
   if(all){
     const {cells,skyline}=JSON.parse(decoder.decode(raw))
     const city=blocks(skyline)
+    streetPaint(city)
     if(city)city.heights=cityHeights(city)
     return {cells,city}
   }
@@ -279,5 +284,6 @@ export function outlook(raw,all){
   const size=view.getUint32(12,true)
   const rawCity=raw.subarray(start,start+size)
   const city=version===0x414b5632?unpack(i,j,rawCity):blocks([[i,j,JSON.parse(decoder.decode(rawCity))]])
+  streetPaint(city)
   return {i,j,city,trees:forest(i,j,count,view)}
 }

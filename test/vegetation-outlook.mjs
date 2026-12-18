@@ -7,6 +7,8 @@ import {gunzipSync} from 'node:zlib'
 import {groveData,readGroveMix} from '../src/auckland/outlook-vegetation-data.js'
 import {groveMaterials,crowns} from '../src/auckland/outlook-canopy.js'
 import {forest} from '../src/auckland/outlook-build.js'
+import {hash} from '../src/auckland/world.js'
+import {treeAxes} from '../src/auckland/vegetation-packet.js'
 
 const localAssets=Object.create(null)
 const native=globalThis.DecompressionStream
@@ -35,21 +37,33 @@ try{
   assert.equal(render.uniforms.wetness,wetness)
   const model=render.uniforms.stands.value.image
   const wood=render.uniforms.branches.value.image
-  assert.deepEqual([model.width,model.height,model.depth],[144,96,96])
+  assert.deepEqual([model.width,model.height,model.depth],[192,96,96])
   assert.deepEqual([wood.width,wood.height],[2048,1536])
 
   // Each form has at least one empty voxel at the perimeter, so
   // interpolation cannot grow one form's branches from another.
-  const densities=new Uint32Array(12)
-  for(let z=0,k=0;z<96;z++)for(let y=0;y<96;y++)for(let x=0;x<144;x++,k+=4){
+  const densities=new Float64Array(16),moments=new Float64Array(16)
+  for(let z=0,k=0;z<96;z++)for(let y=0;y<96;y++)for(let x=0;x<192;x++,k+=4){
     const [r,g,b]=[x%48,y%48,z%48]
-    const slot=Math.floor(x/48)+3*Math.floor(y/48)+6*Math.floor(z/48)
+    const slot=Math.floor(x/48)+4*Math.floor(y/48)+8*Math.floor(z/48)
     const leaf=model.data[k],branch=model.data[k+1]
     if(Math.min(r,g,b)===0||Math.max(r,g,b)===47)assert.equal(leaf+branch,0)
-    assert(model.data[k+3]<=leaf)
-    densities[slot]+=leaf
+    let mass=leaf
+    if(slot===5||slot===13){
+      // The upper endpoint of each Norfolk shelf is also the lower
+      // endpoint of the next, guaranteeing continuous vertical sampling.
+      if(g<47)assert.equal(model.data[k+3],model.data[k+4*model.width])
+      mass=(leaf+2*model.data[k+2]+model.data[k+3])*.25
+    }else assert(model.data[k+3]<=leaf)
+    densities[slot]+=mass
+    moments[slot]+=mass*((g+.5)*1.22/48-.0976)
   }
   assert(densities.every(x=>x>0))
+  // The forest pine carries its sprays higher than an open-grown pine.
+  // Mature Norfolk pines also have a second, elevated whorl of branches.
+  const centre=i=>moments[i]/densities[i]
+  assert(centre(12)>centre(4)+.05)
+  assert(centre(13)>centre(5)+.1)
 
   // Every azimuth and elevation must retain a projected branch
   // silhouette and a meaningful depth before perspective projection.
@@ -60,7 +74,8 @@ try{
     if(cover&&depth)visible[(x>>7)+16*(y>>7)]++
   }
   assert(visible.every(x=>x>0))
-  let trees=0,cells=0
+  let trees=0,cells=0,matched=0
+  const axes=new Float32Array(16)
   for(const [i,j] of [[1,-1],[-1,-1],[4,3],[3,-3]]){
     const page=new URL('../Auckland-data/outlook/'+i+'_'+j+'.js',import.meta.url)
     const raw=gunzipSync(Buffer.from(readFileSync(page,'utf8').split('"')[3],'base64'))
@@ -68,6 +83,30 @@ try{
     const stand=forest(i,j,count,new DataView(raw.buffer,raw.byteOffset,raw.length))
     const mesh=crowns({i,j,trees:stand},render)
     assert.equal(mesh.geometry.instanceCount,stand.stem.length/4)
+    // Map-aligned crowns apply the survey radius after rotation. The
+    // inverse shader transform should reconstruct a canonical branch
+    // from the walking matrix within the yaw quantisation error.
+    const {survey}=mesh.geometry.attributes
+    for(let k=0;k<survey.count;k++){
+      const t=4*k,key=hash(stand.stem[t],stand.stem[t+2])
+      const model=survey.getY(k),bearing=survey.getX(k)
+      const h=stand.stem[t+3],form=stand.kind[t],flags=stand.kind[t+1]
+      if(form===4)assert.equal(model,(flags&16)&&h>=20?12:4)
+      else if(form===5)assert.equal(model,h>=28?13:5)
+      else if(form===1)assert.equal(model,h<7?14:1)
+      else if(form===9)assert.equal(model,(flags&64)||bearing&&(key&1)?15:9)
+      else assert.equal(model,form)
+      if(!bearing)continue
+      const rx=stand.spread[t]*.1,rz=stand.spread[t+1]*.1
+      const yaw=(bearing-1)*2*Math.PI/65534
+      assert.equal(Math.round(key*.00421*128/Math.PI)&255,stand.kind[t+2])
+      treeAxes(axes,0,{rx,rz,key,h:10,dx:0,dz:0},'broad')
+      assert(Math.abs(axes[0]-.259*rx*Math.cos(yaw))<.0005)
+      assert(Math.abs(axes[2]+.259*rz*Math.sin(yaw))<.0005)
+      assert(Math.abs(axes[8]-.259*rx*Math.sin(yaw))<.0005)
+      assert(Math.abs(axes[10]-.259*rz*Math.cos(yaw))<.0005)
+      matched++
+    }
     // The published optical calendar comes from the original pack.
     // The worker can add or filter a few stems after decoding.
     const weights=Array.from({length:400},()=>[12,0,0])
@@ -94,7 +133,8 @@ try{
     }
     trees+=count
   }
-  console.log({bytes,forms:densities.length,silhouettes:visible.length,trees,cells})
+  assert(matched>0&&matched<trees)
+  console.log({bytes,forms:densities.length,silhouettes:visible.length,trees,cells,matched})
 }finally{
   globalThis.DecompressionStream=native
   for(const url of Object.values(localAssets))URL.revokeObjectURL(url)

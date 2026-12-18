@@ -8,7 +8,7 @@ import {trunkInPath} from './vegetation-measured.js'
 
 const finishes=[8,18,28,38,48]
 const concrete='#00ff00'
-function turnMargin(g,a,turn){
+function turnMargin(emit,a,turn){
   // A chord extended to a tangential walking line leaves an isolated
   // rectangle at a turning head. Join the fence to the real curve.
   const {road:r}=a,p=r.r[7]
@@ -32,37 +32,53 @@ function turnMargin(g,a,turn){
         near={x,z,bx,bz}
       }
     }
-    if(near&&last){
-      g.moveTo(last.x,last.z)
-      g.lineTo(x,z)
-      g.lineTo(near.bx,near.bz)
-      g.lineTo(last.bx,last.bz)
-      g.closePath()
-    }
+    if(near&&last)emit(last.x,last.z,x,z,near.bx,near.bz,last.bx,last.bz)
     last=near
+  }
+}
+
+// The walking surface often continues past the mapped centreline
+// out to a front fence. Share the same outlines with garden planting.
+export function marginQuads(b,pad,emit){
+  const ends=[]
+  for(const a of frontageFootways(b,pad+1.3)){
+    // A forecourt bounded by the back of a public footpath and a fence
+    // often contains a sliver of turf too narrow to support any planting.
+    if(Math.max(a.gapA,a.gapB)>1.078||Math.min(a.gapA,a.gapB)<-.859)continue
+    if(trunkInPath(a.ax,a.az,a.bx,a.bz,Math.max(0,a.gapA,a.gapB),b.region))continue
+    const r=a.road,turn=returnPaths(r.k,r.flags,r.half,r.r[7])
+    if(turn){turnMargin(emit,a,turn);continue}
+    // A small overlap bridges the installation gap left between the
+    // two last fence posts, including on skewed adjoining boundaries.
+    const dx=a.bx-a.ax,dz=a.bz-a.az,extension=.179/Math.hypot(dx,dz)
+    const x=dx*extension,z=dz*extension
+    emit(a.ax-x,a.az-z,a.bx+x,a.bz+z,a.vx+x,a.vz+z,a.ux-x,a.uz-z)
+    ends.push(a)
+  }
+  // On a terrace the survey can split the wall and walking line at
+  // different points. Bridge only a narrow gap between facing ends.
+  for(const a of ends)for(const c of ends){
+    if(a===c||Math.abs(a.bx-c.ax)>1.19||Math.abs(a.bz-c.az)>1.19)continue
+    if(a.road.id!==c.road.id&&(!a.road.name||a.road.name!==c.road.name))continue
+    const dx=c.ax-a.bx,dz=c.az-a.bz
+    const length=Math.hypot(dx,dz)
+    if(length<.267||length>1.19||Math.hypot(a.vx-c.ux,a.vz-c.uz)>1.48)continue
+    if(dx*(a.bx-a.ax)+dz*(a.bz-a.az)<0||dx*(c.bx-c.ax)+dz*(c.bz-c.az)<0)continue
+    if(trunkInPath(a.bx,a.bz,c.ax,c.az,Math.max(.064,a.gapB,c.gapA),b.region))continue
+    emit(a.bx,a.bz,c.ax,c.az,c.ux,c.uz,a.vx,a.vz)
   }
 }
 
 export function pathMargins(g,b,pad){
   g.fillStyle=concrete
   g.beginPath()
-  for(const a of frontageFootways(b,pad+1.3)){
-    // A forecourt bounded by the back of a public footpath and a fence
-    // often contains a sliver of turf too narrow to support any planting.
-    if(Math.max(a.gapA,a.gapB)>1.078||Math.min(a.gapA,a.gapB)<-.859)continue
-    if(trunkInPath(a.ax,a.az,a.bx,a.bz,Math.max(0,a.gapA,a.gapB)))continue
-    const r=a.road,turn=returnPaths(r.k,r.flags,r.half,r.r[7])
-    if(turn){turnMargin(g,a,turn);continue}
-    // A small overlap bridges the installation gap left between the
-    // two last fence posts, including on skewed adjoining boundaries.
-    const dx=a.bx-a.ax,dz=a.bz-a.az,extension=.179/Math.hypot(dx,dz)
-    const x=dx*extension,z=dz*extension
-    g.moveTo(a.ax-x,a.az-z)
-    g.lineTo(a.bx+x,a.bz+z)
-    g.lineTo(a.vx+x,a.vz+z)
-    g.lineTo(a.ux-x,a.uz-z)
+  marginQuads(b,pad,(ax,az,bx,bz,cx,cz,dx,dz)=>{
+    g.moveTo(ax,az)
+    g.lineTo(bx,bz)
+    g.lineTo(cx,cz)
+    g.lineTo(dx,dz)
     g.closePath()
-  }
+  })
   g.fill()
 }
 

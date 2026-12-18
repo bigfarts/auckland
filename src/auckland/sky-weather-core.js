@@ -1,4 +1,4 @@
-import {projectLayers} from './sky-weather-strata.js'
+import {projectLayers,cloudField} from './sky-weather-strata.js'
 import * as T from '../../vendor/three/three.module.js'
 import {asset} from '../materials.js'
 import {FullScreenQuad} from '../../vendor/three/Pass.js'
@@ -102,7 +102,7 @@ export function createSky(view,quality){
   // between keyframes its new rays still hit the same, advected volume.
   const lastLayers=new T.Vector4(0,0,0,0),lowerCover={value:0}
   const sampled={
-    windOffset:{value:lastWind},weatherTime:{value:0},
+    windOffset:{value:lastWind},weatherTime:{value:0},cloudField:{value:new T.Vector3()},
     sunVector:{value:lastSun},moonVector:{value:lastMoon},
     cloudBase:{value:0},cloudCover:{value:0},cloudLayers:{value:new T.Vector4(0,0,0,0)},
     rainLevel:{value:0},mistDensity:{value:0}
@@ -338,6 +338,7 @@ export function createSky(view,quality){
       observer.y-=seaLevel
       observer.multiplyScalar(.001)
       sampled.weatherTime.value=now
+      cloudField(w.epochMs.value,sampled.cloudField.value)
       sampled.cloudBase.value=base=w.cloudBase.value
       sampled.cloudCover.value=cover=w.cloudCover.value
       lastLayers.copy(layers)

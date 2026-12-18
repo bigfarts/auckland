@@ -1,7 +1,5 @@
-import {measuredStems} from './vegetation-measured.js'
+import {measuredStems,usableStem} from './vegetation-measured.js'
 import {hash,clamp} from './world.js'
-
-const verge=r=>r.k>=3&&r.k<=8&&!(r.flags&6)
 
 // Match a first-return canopy and the lower stem in two dimensions in
 // the local road frame. This never merges the two sides of an avenue.
@@ -46,12 +44,7 @@ function attach(original,roots){
 export function* fittedAvenues(b,pad,candidates){
   const r=b.size*.5+pad,world=b.region
   const roots=[]
-  for(const t of measuredStems(b.cx,b.cz,r+8.276)){
-    const road=world.roadAt(t.x,t.z,4.87,verge)
-    if(!road||road.d<road.road.half-1.058)continue
-    if(world.zone(t.x,t.z)===5)continue
-    roots.push(t)
-  }
+  for(const t of measuredStems(b.cx,b.cz,r+8.276))if(usableStem(t,world))roots.push(t)
   if(!roots.length){yield* candidates(b,pad);return}
   const near=t=>t.x>=b.cx-r&&t.x<b.cx+r&&t.z>=b.cz-r&&t.z<b.cz+r
   const original=Array.from(candidates(b,pad+16.63))

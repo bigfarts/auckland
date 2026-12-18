@@ -159,14 +159,19 @@ vec3 eddies(vec2 p,vec2 flow,float ridge){
   float contactShadow=1.-.876*exp(-.329*max(.0,distanceM));
   return vec3(foam,contactShadow,sand);
 }`
-export function surfaceMotion(view){
+export function surfaceMotion(view,coast){
   const angle=home.angle+Math.atan2(sinA,cosA)
   const [x,z]=toVilla(startE,startS)
   const alignment={value:new T.Vector4(x,z,Math.cos(angle),Math.sin(angle))}
   const isChoppy={value:false},spectrum={value:null}
   const worker=new WaveWorker()
+  if(coast)coast.worker=worker
   worker.onmessage=({data})=>{
-    const tex=new T.DataArrayTexture(data,n,n,frames)
+    if(data.bed){
+      if(coast?.complete(data))view.invalidate()
+      return
+    }
+    const tex=new T.DataArrayTexture(data,n,n,data.length/(n*n*4))
     tex.generateMipmaps=true
     tex.minFilter=T.LinearMipmapLinearFilter
     tex.magFilter=T.LinearFilter

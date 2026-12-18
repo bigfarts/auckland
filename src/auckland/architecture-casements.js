@@ -43,18 +43,32 @@ function surrounds(b,p,win,old){
     front(b,l-width-.02,r+width+.02,c-.021,c-.012,z+.026,seal)
   }
   if(p.brick){
-    const n=Math.max(3,Math.round((r-l)/.113))
-    const colour=shade(p.body,.881)
-    b.at((l+r)/2,a-.016,0,0,()=>{
-      b.face('archBlock',0xb5aa9b,[l-(l+r)/2-.046,-.064,.14],[r-(l+r)/2+.046,-.064,.14],
-        [r-(l+r)/2+.046,.002,.14],[l-(l+r)/2-.046,.002,.14])
+    // Sill bricks are laid on edge. Mitre the leading arris so the
+    // sky catches it and keep a continuous, recessed mortar bed under
+    // the rolled noses, including the exposed return at each end.
+    const span=r-l+.108,n=Math.max(3,Math.round(span/.092))
+    const colour=shade(p.body,.906)
+    const bed=0xa19583
+    b.at((l+r)*.5,a-.013,0,0,()=>{
+      const L=-.5*span,R=.5*span-.008
+      b.face('plaster',bed,[L,-.071,.137],[R,-.071,.137],[R,.002,.137],[L,.002,.137])
+      b.face('plaster',bed,[L,.002,.137],[R,.002,.137],[R,.002,-.061],[L,.002,-.061])
+      b.face('paint',shade(colour,.49),[L,-.071,-.052],[R,-.071,-.052],
+        [R,-.071,.151],[L,-.071,.151])
       for(let k=0;k<n;k++){
-        const x=(r-l+.108)*(k/n-.5),s=x+(r-l+.108)/n-.008
-        const fired=shade(colour,rand(.841,1.17))
-        b.face('paint',fired,[x,-.067,.153],[s,-.067,.153],[s,.008,.153],[x,.008,.153])
-        b.face('paint',fired,[x,.008,.153],[s,.008,.153],[s,.008,-.059],[x,.008,-.059])
+        const x=L+span*k/n,s=x+span/n-.008
+        const fired=shade(colour,rand(.828,1.191))
+        b.face('paint',fired,[x,-.071,.153],[s,-.071,.153],[s,.001,.153],[x,.001,.153],
+          null,[.672,.672,.933,.933])
+        b.face('paint',fired,[x,.001,.153],[s,.001,.153],[s,.011,.143],[x,.011,.143])
+        b.face('paint',fired,[x,.011,.143],[s,.011,.143],[s,.011,-.064],[x,.011,-.064],
+          null,[.979,.979,.633,.633])
       }
-    },.126)
+      for(const [q,d,z] of [[L,-.039,.152],[R,.152,-.039]]){
+        b.face('paint',colour,[q,-.071,d],[q,-.071,z],[q,.011,z],[q,.011,d],
+          null,[.581,.581,.916,.916])
+      }
+    },.173)
   }else{
     const extending=framed?.113:.028
     const colour=framed?p.trim:p.frame
@@ -230,7 +244,7 @@ export function recessedWindow(b,p,win){
   const tint=old?p.trim:p.brick?p.body:p.frame
   const z=classic?-.167:p.brick?-.149:p.modern?-.118:-.083
   const face=old?.073:p.brick?.004:.028
-  lining(b,l,r,a,c,z-.049,face,tint,p.brick?'archBrick':'paint',p.trim)
+  lining(b,l,r,a,c,z-.049,face,tint,p.brick?'homeBrick':'paint',p.trim,p)
   surrounds(b,p,win,old)
   if(p.period==='villa'&&w>.608&&h>.823){
     villaSash(b,p,win,z)

@@ -75,6 +75,7 @@ export class Stream{
     this.world.bridges=new Bridges(archive.bridges,this.world.motorways)
     mat.weather=view.weather
     mat.plantEye=view.camera.position
+    mat.plantLens=view.camera
     mat.plantQuality=quality
     this.light=new Radiance(view,archive,quality,opts)
     daylight(mat,view.overview)

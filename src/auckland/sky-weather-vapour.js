@@ -12,7 +12,8 @@ const volume=`
   uniform vec2 windOffset;
   uniform float weatherTime,cloudBase,cloudCover,rainLevel,mistDensity;
   uniform vec3 sunVector;
-  const vec2 climateOrigin=vec2(13.236,-15.428);
+  uniform vec3 cloudField;
+  vec2 climateOrigin(){return vec2(13.236,-15.428)+.284*cloudField.xy;}
   const mat2 yaw=mat2(.82913,-.55906,.55906,.82913);
   vec2 deckUV(vec2 ground){return yaw*ground*.1876+vec2(.172,.389);}
   float baseHeight(){return max(.087,.001*cloudBase);}
@@ -37,7 +38,7 @@ const volume=`
   float vapour(vec3 p,float lod,bool detailed){
     float h=(p.y-baseHeight())/depthKm();
     if(h<=-.096||h>=1.105)return 0.;
-    vec2 ground=p.xz-.001*windOffset+climateOrigin;
+    vec2 ground=p.xz-.001*windOffset+climateOrigin();
     vec4 shear=cells(vec3(ground/16.84,.451),.0);
     vec4 weather=cells(vec3(ground/39.8,.574),.0);
     float overcast=smoothstep(.551,.972,cloudCover);
@@ -355,7 +356,7 @@ export const cloudySky=volume+strata+clearSky+uplight+marineProfile+`
       // above still varies with its local thickness, slope and rain load.
       float deckHeight=base+.089*depthKm();
       float deckDistance=max(0.,shell(observer.y,y,deckHeight));
-      vec2 field=observer.xz+direction.xz*deckDistance-.001*windOffset+climateOrigin;
+      vec2 field=observer.xz+direction.xz*deckDistance-.001*windOffset+climateOrigin();
       vec3 q=vec3(field.x,deckHeight,field.y);
       vec4 shape=cells(.078*q,.0);
       vec3 shift=vec3(.353,.082,.32)*(shape.gra-.5);

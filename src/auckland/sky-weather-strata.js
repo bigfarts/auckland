@@ -33,6 +33,19 @@ export function projectLayers(layers,sunHeight,out){
   return out.set(a+(b-a)*t,setting(middle,layers.y),setting(ice,layers.z),layers.w)
 }
 
+// Slow variation between weather systems in addition to the short-term
+// advection by wind. Use continuous UTC days so consecutive frames stay
+// continuous through midnight, DST and New Year, and a shared date opens
+// on the same field. XY are a displacement in km. Z shapes the amount
+// of high filaments when the weather has no separate upper-air report.
+export function cloudField(epoch,out){
+  const d=epoch/86400000
+  return out.set(
+    12.14*Math.sin(.4283*d)+5.39*Math.sin(1.2579*d),
+    10.72*Math.cos(.5173*d)+4.11*Math.sin(1.0827*d),
+    .52+.286*Math.cos(1.1791*d)+.194*Math.sin(2.2764*d))
+}
+
 // Open-Meteo cloud fractions are areas below 3 km, from 3–8 km and
 // above 8 km. They can overlap. Derive a separate optical path for
 // each deck so a thin cirrus veil never creates low-level cumulus.
@@ -48,7 +61,7 @@ export const strata=`
   // A shallow, pleated field of middle-level droplets. Circulation
   // above the boundary layer is faster than at the low cloud base.
   float middleDensity(vec2 xz,float h,float cover,float lod){
-    vec2 q=yaw*(xz-.00147*windOffset);
+    vec2 q=yaw*(xz+.62*cloudField.xy-.00147*windOffset);
     vec4 front=cells(vec3(q*vec2(.043,.066),.693),.0);
     vec2 shear=1.17*(front.ga-.5)+vec2(.081,-.176)*(h-.5);
     vec2 folded=q+shear;
@@ -79,7 +92,7 @@ export const strata=`
     // Fine measured variation in condensate perturbs the whole column.
     // Project once at the inversion, avoiding repeated texture features
     // along nearly horizontal paths through a thin cloud.
-    vec2 centre=p.xz+d.xz*(.5*(first+last))-.00147*windOffset;
+    vec2 centre=p.xz+d.xz*(.5*(first+last))+.62*cloudField.xy-.00147*windOffset;
     float humidity=.0;
     if(stratusTable>.5){
       vec2 uv=yaw*centre*.219;
@@ -114,9 +127,12 @@ export const strata=`
     return textureLod(cirrus,uv,detailed?.0:1.34).r-.502;
   }
   vec2 iceColumn(vec3 p,vec3 ray,bool detailed){
-    if(ray.y<=.0||p.y>=8.02)return vec2(.0);
+    // A high-only report can have an empty lower deck. An empty
+    // manual sky must also remove the photographic ice filaments.
+    float manual=smoothstep(.0,.231,cloudCover)*(1.-cloudLayers.w);
+    if(ray.y<=.0||p.y>=8.02||(manual<=.0&&cloudLayers.z*cloudLayers.w<=.0))return vec2(.0);
     float t=upperRange(p.y,ray.y,8.02);
-    vec2 xz=p.xz+ray.xz*t-.00188*windOffset+vec2(2.37,4.01);
+    vec2 xz=p.xz+ray.xz*t-.00188*windOffset+vec2(2.37,4.01)+cloudField.xy;
     vec2 q=yaw*xz;
     vec4 high=cells(vec3(.033*q,.413),.0);
     vec2 swirl=vec2(high.ra-.5)*1.45;
@@ -131,6 +147,10 @@ export const strata=`
       veil+=fibre*(.286+.817*cloudCover)*(1.-.296*coupling())*(1.-.727*smoothstep(.167,.812,sunVector.y));
     }
     veil*=smoothstep(.036,.203,ray.y)*(1.-smoothstep(.79,1.,cloudCover));
+    // Filaments collect in patches, with clear gaps between them.
+    // Independent forecast layers replace this synthetic field below.
+    float patches=smoothstep(.41,.883,density+.48*cloudField.z-.108);
+    veil*=smoothstep(.0,.231,cloudCover)*patches;
     if(cloudLayers.w>.001){
       float cover=cloudLayers.z;
       float humidity=density+.39*detail;

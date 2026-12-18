@@ -12,56 +12,61 @@ import {mulchCover,bindBeds,bedsAt,inBed} from '../src/auckland/vegetation-mulch
 import * as T from '../vendor/three/three.module.js'
 import {home,toVilla} from '../src/auckland/archive.js'
 import {lawnMesh} from '../src/auckland/vegetation-lawn.js'
+import {plant} from '../src/auckland/vegetation-flora.js'
+import {pondPacket} from '../src/auckland/vegetation-pond-bank.js'
+import {habit} from '../src/auckland/vegetation-garden-calendar.js'
+
 const chunk={x:1380,z:4260,size:60}
 const height=(x,z)=>45+.083*x-.127*z
 const ppm=8
 function sward(q,mode='urban',step=1){
- const {size}=chunk,pad=3,n=size/step+1,width=(size+2*pad)*ppm
- const heights=Float32Array.from({length:n*n},(_,i)=>height((i%n)*step,Math.floor(i/n)*step))
- const mask=new Uint8Array(width*width*4)
- for(let i=0;i<width*width;i++){
-   const x=((i%width)+.5)/ppm-pad,z=(Math.floor(i/width)+.5)/ppm-pad
-   const trail=mode==='mixed'&&Math.abs(x-.2*z-24)<1
-   mask[i*4+1]=trail?237:mode==='pasture'?47:32
-   mask[i*4+2]=mode==='pasture'?11:mode==='forest'?68:0
-   mask[i*4+3]=255
- }
- const strand=new Uint8Array((size+1)**2*3)
- if(mode==='coast')for(let j=0;j<=size;j++)for(let i=0;i<=size;i++){
-   if(i<31)strand[(j*(size+1)+i)*3+j%3]=127
-   else if(i>41)strand[(j*(size+1)+i)*3]=70
- }
- const cuts=[]
- if(mode==='mixed')for(let j=14/step;j<44/step;j++)for(let i=32/step;i<36/step;i++)
-   cuts.push([2*(i+(n-1)*j)+(j&1)])
- const mesh=new T.Group(),mat=new T.MeshBasicMaterial()
- const camera=new T.PerspectiveCamera(56,16/9,.05,1000),eye=camera.position
- camera.rotation.set(-.109,.549,0,'YXZ')
- lawnMesh(mesh,{mask,heights,n,step,width,pad,strand,retention:{cuts}},chunk,
+  const {size}=chunk,pad=3,n=size/step+1,width=(size+2*pad)*ppm
+  const heights=Float32Array.from({length:n*n},(_,i)=>height((i%n)*step,Math.floor(i/n)*step))
+  const mask=new Uint8Array(width*width*4)
+  for(let i=0;i<width*width;i++){
+    const x=((i%width)+.5)/ppm-pad,z=(Math.floor(i/width)+.5)/ppm-pad
+    const rim=mode==='pond'?Math.max(0,Math.min(1,(x-9)/32)):0
+    const trail=mode==='mixed'&&Math.abs(x-.2*z-24)<1
+    mask[i*4+1]=trail?237:mode==='pasture'?47:Math.round(32-21*rim)
+    mask[i*4+2]=mode==='pasture'?11:mode==='forest'?68:Math.round(207*rim)
+    mask[i*4+3]=255
+  }
+  const strand=new Uint8Array((size+1)**2*3)
+  if(mode==='coast')for(let j=0;j<=size;j++)for(let i=0;i<=size;i++){
+    if(i<31)strand[(j*(size+1)+i)*3+j%3]=127
+    else if(i>41)strand[(j*(size+1)+i)*3]=70
+  }
+  const cuts=[]
+  if(mode==='mixed')for(let j=14/step;j<44/step;j++)for(let i=32/step;i<36/step;i++)
+    cuts.push([2*(i+(n-1)*j)+(j&1)])
+  const mesh=new T.Group(),mat=new T.MeshBasicMaterial()
+  const camera=new T.PerspectiveCamera(56,16/9,.05,1000),eye=camera.position
+  camera.rotation.set(-.109,.549,0,'YXZ')
+  lawnMesh(mesh,{mask,heights,n,step,width,pad,strand,retention:{cuts}},chunk,
     {plantEye:eye,plantQuality:q,plantGrass:mat,plantDuff:mat,plantChip:mat})
- const s=mesh.children[0]
- const view=(x,z,clip=true)=>{
-   const [u,v]=toVilla(chunk.x+x,chunk.z+z)
-   eye.set(u,height(x,z)+1.74-home.alt,v)
-   camera.updateMatrixWorld(true)
-   s.update(clip?camera:null)
- }
- return {s,view,camera}
+  const s=mesh.children[0]
+  const view=(x,z,clip=true)=>{
+    const [u,v]=toVilla(chunk.x+x,chunk.z+z)
+    eye.set(u,height(x,z)+1.74-home.alt,v)
+    camera.updateMatrixWorld(true)
+    s.update(clip?camera:null)
+  }
+  return {s,view,camera}
 }
 let samples=0,visible=0,triangles=0,drawn=0
 function roots(s){
- const list=new Map()
- for(const m of s.children){
-   if(!m.visible)continue
-   const a=m.instanceMatrix.array
-   const locations=new Set()
-   list.set(m.name,locations)
-   for(let i=0;i<m.count*16;i+=16)locations.add(a[i+12]+','+a[i+14])
- }
- return list
+  const list=new Map()
+  for(const m of s.children){
+    if(!m.visible)continue
+    const a=m.instanceMatrix.array
+    const locations=new Set()
+    list.set(m.name,locations)
+    for(let i=0;i<m.count*16;i+=16)locations.add(a[i+12]+','+a[i+14])
+  }
+  return list
 }
 
-for(const quality of [1,2])for(const mode of ['urban','mixed','forest','pasture','coast']){
+for(const quality of [1,2])for(const mode of ['urban','mixed','forest','pasture','coast','pond']){
   const step=quality===1?2:1
   const full=sward(quality,mode,step),test=sward(quality,mode,step)
   const {camera}=test
@@ -86,6 +91,10 @@ for(const quality of [1,2])for(const mode of ['urban','mixed','forest','pasture'
         assert(Math.abs(x-.2*z-24)>=.92,'path')
       }
       if(mode==='coast')assert(x>=30.49999,'beach')
+      if(mode==='pond'&&x>12){
+        assert.equal(m.name,'Auckland verge tufts','woodland debris at pond')
+        assert(x<34.32,'grass in water')
+      }
       if(mode==='urban')assert(!m.name.includes('fern')&&!m.name.includes('litter'))
       const [u,v]=toVilla(chunk.x+x,chunk.z+z)
       points.push([m.name,x+','+z,u,y+.056-home.alt,v])
@@ -164,3 +173,123 @@ assert.equal(field.cells.size,0,'retained a discarded bed')
 patch.view(30,30,false)
 assert.equal(patch.s.grass.count,before,'unloaded mulch left holes in turf')
 console.log(spans+' live ground cells, '+(before-after)+' buried tufts excluded')
+
+
+// Each moving petal, leaf or spikelet must be attached to a single
+// packed pivot on all its vertices, at every detail level. A split
+// triangle leaves an obvious line between the flower and its stalk
+// after the wind, date or degree of opening changes.
+const profiles={
+  iris:[habit.agapanthus],lily:[habit.agapanthus],
+  hydrangea:[habit.mophead,habit.pairedLeaves],flowers:[habit.mophead],
+  camellia:[habit.camellia],salvia:[habit.scarlet],
+  citrus:[habit.meyer,habit.citrusBloom],
+  lobelia:[habit.scarlet],alyssum:[habit.scarlet],
+  toetoe:[habit.plume],korari:[habit.flax]
+}
+const garden=new Map()
+let flowers=0
+for(const [form,expected] of Object.entries(profiles))for(let level=0;level<3;level++){
+  const seen=new Set()
+  for(const [g,id] of plant(form,level,garden)){
+    if(!id.startsWith('treeFlax'))continue
+    const uv=g.attributes.uv
+    for(let i=0;i<g.index.count;i+=3){
+      let tag,x,yz
+      for(let j=0;j<3;j++){
+        const k=g.index.getX(i+j),u=-uv.getX(k),v=uv.getY(k)
+        const picked=u>=32768?Math.floor(u/32768):0
+        if(!j){tag=picked;x=u%512;yz=v%262144}
+        assert.equal(tag,picked,'mixed seasonal surface '+form)
+        if(!tag)continue
+        seen.add(tag)
+        assert(Number.isInteger(u)&&Number.isInteger(v)&&v>=0&&v<16777216,'packed UV '+form)
+        assert(x===u%512&&yz===v%262144,'detached seasonal part '+form)
+      }
+      if(tag)flowers++
+    }
+  }
+  assert.deepEqual(seen,new Set(expected),form+' level '+level)
+}
+console.log(flowers+' seasonal plant triangles across all levels')
+
+// A low spot between the 1 m terrain corners used to leave blocks of
+// exposed bank and cut the reeds off above the wet grass. Exercise the
+// four streams which meet at one corner of a varied, sloping pond.
+const ring=[34,30,86,30,86,78,76,90,37,90,34,30]
+const reference={p:ring,a:34,b:30,c:86,d:90,x:60,z:60,area:2970,
+  survey:{level:15.31,formal:false,mats:0}}
+const measured=(x,z)=>15.141+.002*(x-60)+.124*Math.sin(2.51*x)*Math.sin(1.23*z)
+const grade=(x,z)=>{
+  const i=Math.floor(x),j=Math.floor(z),u=x-i,v=z-j
+  const a=measured(i+1,j),b=measured(i,j+1)
+  return u+v<=1?(1-u-v)*measured(i,j)+a*u+b*v:(u+v-1)*measured(i+1,j+1)+a*(1-v)+b*(1-u)
+}
+let wet=0,bank=0
+const border=new Map()
+for(let oz=0;oz<120;oz+=60)for(let ox=0;ox<120;ox+=60){
+  const site={block:{ox,oz,size:60},elevation:grade}
+  const {level,data,offset}=pondPacket(site,reference)
+  const shared=new Set()
+  for(let i=0;i<offset;i+=7){
+    const x=ox+data[i],z=oz+data[i+2],y=data[i+1]
+    const floor=grade(x,z)+.132
+    const d=data[i+3],depth=data[i+5]
+    assert(Math.abs(level-depth-floor)<.00001,'water-depth interpolation')
+    if(d>=0){
+      assert(Math.abs(y-level)<.00001,'tilted pond')
+      wet++
+    }else{
+      if(d< -1.26)assert(y<floor-.211,'exposed berm cut')
+      bank++
+    }
+    if(Math.abs(x-60)+Math.abs(z-60)<.0001)continue
+    if(x===60||z===60)shared.add([x,z,y,d].map(v=>v.toFixed(4)).join(','))
+  }
+  for(const point of shared)border.set(point,(border.get(point)||0)+1)
+}
+assert(bank>323&&wet>1270&&border.size>117)
+for(const [point,matches] of border)assert.equal(matches,2,'unpaired water edge '+point)
+console.log(wet+' flat pond vertices, '+bank+' clipped bank vertices, '+border.size+' seamless border contacts')
+
+// Wind and translucency use the front face as well as the normal.
+// Inward-facing petals rendered nearly black in a patch of bright sun.
+// Also verify that the geometry fits the clearances used by the site
+// planner, including the cheaper, broader middle and distant leaves.
+const plantEnvelopes={kiokio:1.14,kawakawa:1.15,creeper:1.72,flax:1.2,korari:1.22,
+  iris:1.33,lily:1.33,camellia:1.19,citrus:1.16,toetoe:1.18,hydrangea:1.091,
+  sedge:1.25,fescue:1.15,hebe:1.236,salvia:1.2,astelia:1.13,horoeka:1.17}
+const pa=new T.Vector3(),pb=new T.Vector3(),pc=new T.Vector3()
+const na=new T.Vector3(),nb=new T.Vector3(),nc=new T.Vector3()
+let faces=0,perforated=0
+for(const [form,reach] of Object.entries(plantEnvelopes))for(let level=0;level<3;level++){
+  let count=0,flips=0
+  for(const [g,id] of plant(form,level,garden)){
+    const {position,normal,uv}=g.attributes
+    for(let i=0;i<position.count;i++){
+      const x=position.getX(i),z=position.getZ(i)
+      assert(.259*Math.hypot(x,z)<reach,form+' outside planting clearance')
+      if(id.startsWith('treeFlax')&&uv.getY(i)< -6){
+        assert.equal(form,'kawakawa','erroneous insect damage')
+        perforated++
+      }
+    }
+    for(let j=0;j<g.index.count;j+=3){
+      const i=g.index.getX(j),k=g.index.getX(j+1),m=g.index.getX(j+2)
+      pa.fromBufferAttribute(position,i)
+      pb.fromBufferAttribute(position,k).sub(pa)
+      pc.fromBufferAttribute(position,m).sub(pa)
+      pb.cross(pc)
+      assert(pb.lengthSq()>1e-18,form+' degenerate face')
+      na.fromBufferAttribute(normal,i)
+      nb.fromBufferAttribute(normal,k)
+      nc.fromBufferAttribute(normal,m)
+      if(pb.normalize().dot(na.add(nb).add(nc))<-.63)flips++
+      count++
+    }
+  }
+  assert(flips<count*.023,form+' reversed leaf or bloom faces')
+  faces+=count
+}
+assert(perforated>600,'missing kawakawa blades')
+console.log(faces+' plant faces checked for orientation and planting clearance')

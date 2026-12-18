@@ -1,6 +1,7 @@
 import {sealDistance} from './road-footprint.js'
 import {measuredSide} from './streetscape-measured-walks.js'
 import {streetFootway} from './streetscape-walkway.js'
+import {footwayOffset} from './streetscape-verge.js'
 
 // A search result denotes a place, often the centroid of a property or
 // a curved street. Find a nearby piece of footpath with headroom and
@@ -93,7 +94,6 @@ export function walkingPose(world,x,z,faceAddress=false,name='',occupied){
   if(near){
     const {tx,tz,half,flags}=near.road
     const facing=Math.sign(near.side)||1
-    const gap=near.road.k<5?1.27:2.23
     const offsets=new Set()
     for(const amount of shifts){
       const along=clamp(near.t+amount,.08,Math.max(.08,near.road.len-.08))
@@ -103,6 +103,7 @@ export function walkingPose(world,x,z,faceAddress=false,name='',occupied){
       for(const sign of [facing,-facing]){
         // A path surveyed in its own right takes precedence over a
         // parallel footway inferred from the street's side flags.
+        const gap=footwayOffset(near.road,sign)
         const u=X+sign*tz*(half+gap),v=Z-sign*tx*(half+gap)
         let path=world.roadAt(u,v,2.8,r=>pedestrian(r)&&Math.abs(r.tx*tx+r.tz*tz)>.77,true)
         if(!path&&measuredSide(near.road.id,sign)){

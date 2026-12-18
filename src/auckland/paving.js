@@ -17,7 +17,9 @@ import {campusPaving} from './streetscape-campus-paving.js'
 import {glennPaving} from './university-glenn-plan.js'
 import {princeLane,princesPaint} from './streetscape-princes.js'
 import {pathMargins,accessFinish,mappedAccess} from './access-surface.js'
-import {accessPaths,footwaySides,forecourts,forecourtBays} from './streetscape-access.js'
+import {berms} from './streetscape-berms.js'
+import {hardstandTypes,apronFinish,courtFinish} from './streetscape-hardstand.js'
+import {accessPaths,footwaySides,footwayOffset,forecourts,forecourtBays} from './streetscape-access.js'
 import {edenPaint,lanesAcross,markings,medianLine} from './streetscape-markings.js'
 import {edenRoad} from './streetscape-eden.js'
 import {westPaths} from './streetscape-west-road.js'
@@ -34,6 +36,7 @@ import {portRails} from './streetscape-port-rails.js'
 import {crossingSurface,crossingEdges} from './streetscape-level.js'
 import {airportPaint,airportPath} from './airport-paint.js'
 import {hamerPaint,hamerLanes} from './architecture-yard-paint.js'
+import {paintPublic} from './architecture-public-paving.js'
 import {surfaceDetails} from './streetscape-surface.js'
 import {raisedTables} from './streetscape-tables.js'
 import {priorityLanes} from './priority.js'
@@ -72,7 +75,7 @@ function stroke(g,item,size,col,dash=[],offset=0){
 }
 // In shopping strips connect the public path all the way to the doors.
 // Only project edges facing the street, never the back of a large lot.
-function hardstands(g,b,radius){
+function hardstands(g,b,radius,detail,plant){
   for(const e of forecourts(b.region,b.cx,b.cz,radius)){
     if(e.points){
       g.beginPath()
@@ -96,13 +99,16 @@ function hardstands(g,b,radius){
       g.strokeStyle=STONE
       g.stroke()
     }
-    g.fillStyle=depth>8.1&&!e.loading?sealedAsphalt:STONE
+    const sealed=depth>8.1&&!e.loading
+    g.fillStyle=sealed?sealedAsphalt:STONE
     g.fillRect(-w*.5-.53,0,w+1.06,depth)
+    if(detail&&!sealed)apronFinish(g,b,e)
     if(depth>4.12&&!e.loading){
       g.fillStyle=PATH
       g.fillRect(-w*.5-.53,0,w+1.06,2.28)
     }
     g.restore()
+    if(e.loading)plant?.(e)
   }
 }
 
@@ -117,13 +123,15 @@ export function roadLayers(b,pad=2){
   }
   for(const tile of region.near(cx,cz,radius+pad)){
     const {x,z}=tile
-    for(const [k,title,p,beach] of tile.a){
+    const types=hardstandTypes(tile)
+    for(let index=0;index<tile.a.length;index++){
+      const [k,title,p,beach]=tile.a[index]
       if(![7,8,11,12,17].includes(k)||!close(p,.1,x,z,radius+pad))continue
       if(k===12||k===11){
         if(close(p,.1,x,z,radius))pools.push({k,p,x,z})
         continue
       }
-      areas.push({x,z,p,k,beach})
+      areas.push({x,z,p,k,beach,finish:k===7?types[index]||0:0})
     }
     for(const r of tile.r){
       const [id,k,w,lanes,flags,speed,name,p]=r
@@ -163,16 +171,22 @@ export function raster(b,size,groundHeight=null){
   if(port)paintApron(g)
   g.lineCap='round';g.lineJoin='round'
   const {items,kerbs,areas,pools}=roadLayers(b,pad)
-  for(const {x,z,p,k,beach} of areas){
+  // The moving 48 m mask has level 1 and the highest pixel density.
+  // It must retain the close finish of the underlying entrance slab.
+  const detail=!b.level||b.size<120
+  const plant=berms(g,b,radius+pad)
+  for(const {x,z,p,k,beach,finish} of areas){
     g.beginPath();polygon(g,p,.1,x,z)
-    g.fillStyle=k===8?(shorePaint[beach]||SAND):k===17?STONE:DRIVE
+    g.fillStyle=k===8?(shorePaint[beach]||SAND):k===17||finish<0?STONE:finish>0?sealedAsphalt:DRIVE
     g.fill()
+    if(detail&&finish<0)courtFinish(g,b,x,z,p)
   }
   const restoreWalks=b.level<2&&kerbs.length?edgeSeal(g,b,kerbs):null
-  if(b.level<2||b.quality>0)hardstands(g,b,radius+pad)
+  if(b.level<2||b.quality>0)hardstands(g,b,radius+pad,detail,plant)
   sportPaving(g,b,pad)
   trackMask(g,b)
   hamerPaint(g,b)
+  paintPublic(g,b)
   airportPaint(g,b)
   if(nearAlbert(cx,cz,radius+pad)){
     // The rebuilt wall has footpaths on both levels of Albert Street.
@@ -186,9 +200,6 @@ export function raster(b,size,groundHeight=null){
   plazaPaint(g,b)
   lynnPaving(g,b)
   const paths=b.level<2?accessPaths(b,pad+1.76):[]
-  // The moving 48 m mask has level 1 and the highest pixel density.
-  // It must retain the close finish of the underlying entrance slab.
-  const detail=!b.level||b.size<120
   for(const path of paths)accessFinish(g,path,detail)
   for(const item of items)if(item.k===21){
     const gravel=(item.flags>>10&3)===2
@@ -205,9 +216,8 @@ export function raster(b,size,groundHeight=null){
       if(edenRoad(item.id))stroke(g,item,w+5.412,PATH)
       const side=footwaySides(flags)
       if(side&&k>=3&&k<=8){
-        const gap=k<5?1.27:2.23
-        if(side&1)stroke(g,item,1.69,PATH,[],w*.5+gap)
-        if(side&2)stroke(g,item,1.69,PATH,[],-w*.5-gap)
+        if(side&1)stroke(g,item,1.69,PATH,[],w*.5+footwayOffset(item,1))
+        if(side&2)stroke(g,item,1.69,PATH,[],-w*.5-footwayOffset(item,-1))
       }
       if(k===9&&(!item.name||flags&8))stroke(g,item,w,(port&&yardAisle(item.id))||STONE)
     }else if(k!==17&&k!==21&&item.id!==971777364){

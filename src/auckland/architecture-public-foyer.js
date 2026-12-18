@@ -22,7 +22,7 @@ export function sill(b,x,y,w,h,d,c,z=.051){
 // Real reveals around a shallow lobby. Clip depth to the footprint before
 // adding the back wall, lit ceiling and joinery. Leave the doors shut at
 // the surveyed pedestrian collision plane.
-function room(b,l,r,a,h,d,p,books){
+export function room(b,l,r,a,h,d,p,books){
   const warm=p.old||p.material==='batten'||p.material==='siding'
   const ceiling=warm?0xc19b71:0xd7d8d1
   const glow=books?.135:.097
@@ -45,7 +45,7 @@ function room(b,l,r,a,h,d,p,books){
 }
 
 const bindings=[0x9b402e,0xbda339,0x548a82,0xd3cab7,0x506786,0x773931,0xcd7538,0xc3b598,0x413f3c]
-function shelves(b,l,r,a,h,d,p){
+export function shelves(b,l,r,a,h,d,p){
   if(d<.897||r-l<.628||h-a<1.049)return
   const rows=clamp(Math.floor((h-a-.266)/.34),2,6)
   const y0=a+.147,top=y0+rows*.337
@@ -57,7 +57,20 @@ function shelves(b,l,r,a,h,d,p){
     b.box((l+r)/2,y,-d+.184,r-l,.024,.304,shade(wood,.543))
   }
   for(let k=0;k<=n;k++)b.box(l+dx*k,(top+y0)*.5,-d+.175,.034,top-y0+.091,.324,bronze)
-  if(b.level)return
+  if(b.level){
+    // Keep alternating colour and a warm edge on book stacks in a
+    // neighbouring block without the cost of individual spines there.
+    if(b.level===1)for(let j=0;j<rows;j++){
+      const y=y0+.013+j*.337
+      const count=Math.max(5,Math.round((r-l)/.323)),step=(r-l-.018)/count
+      for(let i=0;i<count;i++){
+        const u=l+.012+step*i,code=hash(i,j,p.seed)
+        const c=bindings[code%bindings.length]
+        field(b,u,u+step-.009,y,y+.211+(code>>>7)%7*.009,-d+.224,shade(c,.182),'archLantern')
+      }
+    }
+    return
+  }
   for(let k=0;k<n;k++)for(let j=0;j<rows;j++){
     let u=l+dx*k+.024
     const y=y0+.012+j*.337,stop=u+dx-.05
@@ -160,7 +173,7 @@ export function identity(b,p,x,y,z,w,h,colour=p.accent,ink=chalk,plate=true){
     b.box(x,y,z-.039,w,h,.083,shade(colour,.741),'paint',.714)
     field(b,x-w*.5,x+w*.5,y-h*.5,y+h*.5,z+.005,colour)
   }
-  if(b.level)return
+  if(b.level&&h<.319)return
   const line=(s,v,k)=>{
     if(!s)return
     b.label(s,x,v,z+.017,Math.min(w*.978,.619*k*s.length+.114),k,ink,colour,'vinyl')
@@ -240,7 +253,7 @@ export function entry(b,m,e,p,l,r,y,h,bounds){
   const lintel=head+.142
   const footprint=Math.min(e.w-2*Math.abs(t)-.099,w+.493)
   const deep=p.door.room
-  const high=h-lintel>.51
+  const high=h-lintel>.544
   const over=Math.min(lintel,h-.236)
   const depth=Math.min(deep,oldDoors?.783:p.use==='hall'?1.207:1.742)
   if(over-y>2.179&&depth>.537)canopy(b,e,p,t,footprint,over,depth,bounds)

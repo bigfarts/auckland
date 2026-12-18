@@ -1,0 +1,93 @@
+// node test/architecture-clearance.mjs
+// Read the immutable sources behind each reviewed omission. Verify that
+// nearby records remain untouched and no skipped vertices are sampled.
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {createHash} from 'node:crypto'
+import {unpackSheet} from '../src/auckland/archive.js'
+import {outlook} from '../src/auckland/outlook-build.js'
+import {reviewed} from '../src/auckland/architecture-clearance-data.js'
+import {crowns} from '../src/auckland/architecture-crowns.js'
+import {obsoleteShapes} from '../src/auckland/architecture-clearance.js'
+import {sites} from '../src/auckland/architecture-clearance-sites.js'
+import {pathBounds,Region} from '../src/auckland/world.js'
+import structures from '../src/auckland/structures.json' with {type:'json'}
+
+const read=(key,kind)=>{
+  const path='Auckland-data/'+kind+'/'+key+'.js'
+  return gunzipSync(Buffer.from(readFileSync(path,'utf8').split('"')[3],'base64'))
+}
+const approved=Object.values(reviewed).flat().sort((a,b)=>a-b)
+const digest=createHash('sha256').update('['+approved.join(', ')+']').digest('hex')
+const check=readFileSync('scripts/auckland/architecture-clearance.py','utf8').match(/REVIEW = '([a-f0-9]{64})'/)
+assert(check&&check[1]===digest,'Unreviewed demolition list')
+assert.equal(new Set(approved).size,approved.length)
+const candidates=approved.filter(id=>id< -100000000000)
+assert.equal(candidates.length,crowns.length)
+let removed=0,retained=0,ranges=0
+for(const [key,ids] of Object.entries(reviewed)){
+  const [i,j]=key.split('_').map(Number)
+  const raw=read(key,'sheets')
+  const original=JSON.parse(raw.subarray(-raw.readUInt32LE(16))).b
+  const live=unpackSheet(raw)
+  const records=new Set(live.b.map(r=>r[0]))
+  for(const r of original){
+    const id=r[0]
+    if(ids.includes(id)){
+      removed++
+      assert(!records.has(id),'Obsolete collision persisted '+id)
+      if(id<0&&id>= -100000000000){
+        assert(structures.omit.includes(id)&&r[6]===7)
+        // Eight LINZ centres inside the amenity outline and a ninth
+        // touching it. All sports field test points remain navigable.
+        const region=new Region()
+        region.tiles.set(key,live)
+        for(const [x,z] of [[7848,-95],[7810,-89],[7874,-92],[7780,-85]])
+          assert(!region.blocked(x,z,.12))
+        assert(region.blocked(7848,-57,.12)&&records.has(3989081))
+        continue
+      }
+      assert(!r.slice(9).some(field=>field?.length),'Lost named or surveyed building '+id)
+      if(id<0){
+        assert(id< -100000000000&&r[6]===1&&r[4]>=46)
+        const [x,z,h,rx,rz,ground]=crowns[candidates.indexOf(id)]
+        const bb=pathBounds(r[1],.1,i*1200,j*1200)
+        assert(x>=bb.a&&x<=bb.c&&z>=bb.b&&z<=bb.d,'Crown centre outside infill '+id)
+        assert(h>=3&&h<=32&&rx>=2&&rz>=2&&Math.abs(ground-r[2]*.1)<3,'Crown dimensions '+id)
+      }else if(!structures.omit.includes(id)){
+        assert(!r[5],'Lost measured roof colour '+id)
+        assert.deepEqual([r[3],r[4],r[7],r[8]],r[6]===1?[32,50,1,1]:[30,30,1,0])
+        assert(r[6]===1||r[6]===9)
+      }
+    }else if(!structures.omit.includes(id)){
+      retained++
+      assert(records.has(id),'Unexpected removal '+id)
+    }
+  }
+  if(!sites[key])continue
+  const archive=read(key,'outlook')
+  const start=16+14*archive.readUInt32LE(8)
+  const n=archive.readUInt32LE(start),size=archive.readUInt32LE(start+4)
+  const p=archive.subarray(start+8)
+  const stale=obsoleteShapes(i,j,p,n,size,null)
+  // A future complete rebuild has no historical spans.
+  if(!stale)continue
+  const body=outlook(archive).city
+  const used=new Uint8Array(body.position.length/3)
+  for(const v of body.index){
+    if(v>=used.length)assert.fail('Out-of-range remaining vertex '+key)
+    used[v]=1
+  }
+  for(const {first,end}of stale){
+    ranges++
+    assert(!used.subarray(first,end).includes(1),'Stale distant triangle '+key)
+  }
+  assert.equal(obsoleteShapes(i,j,p,n+1,size,null),null)
+  const copy=new Uint8Array(p)
+  copy[stale[0].first]^=1
+  assert(!(obsoleteShapes(i,j,copy,n,size,null)||[]).some(s=>s.first===stale[0].first),
+    'Changed geometry must be kept')
+}
+assert.equal(removed,approved.length)
+console.log({removed,retained,ranges,crowns:crowns.length})

@@ -26,9 +26,18 @@ export function* measuredStems(x,z,r){
   }
 }
 
+// A mapped mast or redevelopment can leave a stem observation well
+// inside the carriageway or a building. Never reserve it for a drive
+// when the same road and land cover tests excluded it from the avenue.
+const verge=r=>r.k>=3&&r.k<=8&&!(r.flags&6)
+export function usableStem(t,world){
+  const road=world.roadAt(t.x,t.z,4.87,verge)
+  return !!road&&road.d>=road.road.half-1.058&&world.zone(t.x,t.z)!==5
+}
+
 // Give a directly measured tree priority when selecting a new inferred
 // drive. Existing surveyed paths, gates and crossings remain untouched.
-export function trunkInPath(ax,az,bx,bz,half){
+export function trunkInPath(ax,az,bx,bz,half,world){
   const dx=bx-ax,dz=bz-az
   const w=.5*Math.max(Math.abs(dx),Math.abs(dz))+half+.864
   const x=.5*(ax+bx),z=.5*(az+bz)
@@ -37,7 +46,7 @@ export function trunkInPath(ax,az,bx,bz,half){
     const u=p.x-ax,v=p.z-az
     const t=Math.max(0,Math.min(1,(u*dx+v*dz)/d))
     const r=half+Math.min(.814,.171+.067*Math.max(p.rx,p.rz))
-    if((u-dx*t)**2+(v-dz*t)**2<r*r)return true
+    if((u-dx*t)**2+(v-dz*t)**2<r*r&&(!world||usableStem(p,world)))return true
   }
   return false
 }

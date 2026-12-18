@@ -43,13 +43,13 @@ function rotate(a,c,s){
   return m
 }
 
-// Below a high footbridge the walkway can run directly through the
-// widest part of a crown. Offer an ellipse parallel to that edge, with
-// a little more growth along the deck. Keep its area and stem position.
-function alongDeck(t,form,cuts){
+// A high footbridge or the neighbouring wall of a recovered tree
+// can run through the widest part of a crown. Offer an ellipse parallel
+// to that edge. Keep its area and stem position.
+function alongEdge(t,form,cuts){
   let edge
   const width=Math.min(t.rx,t.rz)
-  for(const c of cuts)if(c.walkDeck&&c.room<width&&(!edge||c.room<edge.room))edge=c
+  for(const c of cuts)if((c.walkDeck||t.recovered&&!c.lift)&&c.room<width&&(!edge||c.room<edge.room))edge=c
   if(!edge)return
   const {x,z}=edge,tilt=t.h*.097*.153/.124
   const data=new Float32Array(12)
@@ -63,7 +63,7 @@ function choose(t,form,cuts){
   const base=new Float32Array(12)
   treeAxes(base,0,t,form.startsWith('road-')?form.slice(5):form)
   const spin=t.yaw===undefined&&!t.reference&&!t.trim
-  const align=spin&&trunkSize(t)&&alongDeck(t,form,cuts)
+  const align=spin&&trunkSize(t)&&alongEdge(t,form,cuts)
   const lift=!t.bank&&!t.raised&&t.vault===undefined&&profiles['road-'+form]
   let winner,prune=false
   for(const high of [false,true]){

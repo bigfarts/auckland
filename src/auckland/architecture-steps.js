@@ -299,6 +299,31 @@ function steelRails(b,p,s){
     b.hit(u,(depth+end)*.5,.081,end-depth)
   }
 }
+// Concrete treads have a small chamfer over the shadowed formwork.
+// On timber steps the same edge is a painted board over the stringer.
+// The top remains the exact horizontal surface used by landingHeight.
+function tread(b,p,l,r,z,a,y,finish,i){
+  const front=a+.023,lip=front-.011,h=y-.052
+  const id=p.old?'paint':'plaster'
+  const left=l+.004,right=r-.004
+  const tint=p.old?finish:shade(finish,1.138)
+  const phase=(i*.3947+p.salt*.118)%1
+  const u=(r-l)*.577,v=phase+(lip-z)*.617
+  b.face(id,tint,[l,y,lip],[r,y,lip],[r,y,z],[l,y,z],
+    [0,phase,u,phase,u,v,0,v],[.991,.991,.691,.691])
+  b.face('paint',finish,[l,y-.011,front],[r,y-.011,front],[r,y,lip],[l,y,lip])
+  b.face(id,tint,[l,h,front],[r,h,front],[r,y-.011,front],[l,y-.011,front],
+    null,[.461,.461,.824,.824])
+  b.face('paint',shade(finish,.37),[left,h,z],[right,h,z],[right,h,front],[left,h,front])
+  for(const [x,A,C] of [[l,z,front],[r,front,z]]){
+    b.face(id,tint,[x,h,A],[x,h,C],[x,y,C],[x,y,A],null,[.629,.629,.847,.847])
+  }
+  if(p.old||a-z<.147)return
+  // Thin cast shadow on each riser just beneath the projecting lip.
+  b.face('paint',shade(finish,.394),[left,h-.027,a+.002],[right,h-.027,a+.002],
+    [right,h,a+.002],[left,h,a+.002],null,[.956,.956,.463,.463])
+}
+
 function flight(b,p,s,grade){
   const {x,y,depth,width:w,count,run,rise}=s
   if(!count)return
@@ -310,11 +335,14 @@ function flight(b,p,s,grade){
     const z=depth+i*run,a=z+run,h=y-(i+1)*rise
     const bottom=Math.min(h-.069,grade(l,z),grade(r,z),grade(l,a),grade(r,a))-.117
     b.box(x,(h+bottom)*.5,z+.5*run,w-.037,h-bottom,run+.002,shade(finish,.713),'paint',.384)
-    b.box(x,h-.025,z+.5*run+.012,w,.051,run+.033,finish,'paint',.707)
-    if(b.level)continue
+    if(b.level){
+      b.box(x,h-.025,z+.5*run+.012,w,.051,run+.033,finish,'paint',.707)
+      continue
+    }
+    tread(b,p,l,r,z,a,h,finish,i)
     b.face('paint',edge,[l,h+.002,a-.026],[r,h+.002,a-.026],[r,h+.002,a-.041],[l,h+.002,a-.041])
   }
-  footing(b,grade,l,r,finishZ-.012,.167,.434)
+  footing(b,grade,l-.032,r+.032,finishZ+.011,.327,.597)
   if(count>1&&p.old&&!b.level&&rise>.092){
     const end=y-count*rise
     for(const t of [l+.031,r-.031]){

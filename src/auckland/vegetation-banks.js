@@ -45,7 +45,7 @@ function swath(x,z){
 // convex edge or a retaining wall shorten the runners on the steeper
 // axis so a mat cannot bridge the drop, even near a block seam.
 const rim=Array.from({length:16},(_,k)=>[Math.cos(k*Math.PI/8),Math.sin(k*Math.PI/8)])
-function matFit(site,x,z,h,r,span,yaw){
+export function matFit(site,x,z,h,r,span,yaw){
   const c=Math.cos(yaw),s=Math.sin(yaw)
   const end=site.bedRadius(x,z,span,1.07)
   r=Math.min(r,end);span=end

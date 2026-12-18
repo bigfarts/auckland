@@ -60,7 +60,7 @@ function floret(g,origin,angle,length,width,colour){
   g.vertex(move(tube,edge,width),move(normal,edge,.478).normalize(),colour,-1,.67,.847)
   g.vertex(tip,normal,colour,-1,1,1.017)
   g.vertex(move(tube,normal,-.465*width),normal,colour,-1,.826,.658)
-  g.i.push(o,o+1,o+2,o+1,o+3,o+2,o,o+4,o+1,o+2,o+4,o+3)
+  g.i.push(o,o+2,o+1,o+1,o+2,o+3,o,o+4,o+1,o+2,o+3,o+4)
 }
 
 function salvia(g,level){
@@ -106,10 +106,11 @@ function bedding(g,level,white){
     const angle=i*turn
     const reach=Math.sqrt((i%5+.2)/5)
     const origin=polar(angle,rnd(2.5,3.662)*reach,9.371-3.524*reach*reach+rnd(-.565,.547))
+    const from=g.uv.length
+    const stem=polar(angle,.377,.856)
     const colour=white?0xe4dcc4:i%4?0x494bc4:0x7561d1
     const shade=tint(colour,rnd(.68,1.053)),green=tint(i%3?0x4c6727:0x597737)
     if(!level){
-      const stem=polar(angle,.377,.856)
       const direction=origin.clone().sub(stem)
       blade(g,stem,direction,side(angle),.167,vec(0,0,0),green,2,0)
       const node=move(stem,direction,.598),a=angle+1.36
@@ -141,6 +142,7 @@ function bedding(g,level,white){
         g.i.push(k,k+1+j,k+1+(j+1)%5)
       }
     }
+    seasonalPart(g,from,habit.scarlet,stem)
   }
 }
 

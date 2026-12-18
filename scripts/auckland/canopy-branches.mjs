@@ -10,7 +10,9 @@ const width=n*columns,height=n*rows*2
 const bytes=Buffer.alloc(width*height*2)
 const size=12.8
 function views(form,offset){
-  const geometry=crown(form,0,new Map())[0][0]
+  const timber=crown(form,0,new Map()).find(([,id])=>id.startsWith('treeWood'))
+  if(!timber)throw Error('Missing branch model for '+form)
+  const geometry=timber[0]
   const {position}=geometry.attributes,index=geometry.index.array
   const at=new Float32Array(position.count*3)
   const depth=new Float32Array(p*p)

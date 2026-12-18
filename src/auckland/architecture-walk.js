@@ -18,6 +18,7 @@ import {ferryAccess} from './architecture-berths.js'
 import {kioskWall,kiosks} from './quay-plaza.js'
 import {clamp,within,nearSegment} from './world.js'
 import {surveyedAwnings} from './architecture-awning-data.js'
+import {commercialUse} from './architecture-retail-use.js'
 import {edges,corners} from './roofs.js'
 import {overhangWalk} from './architecture-overhang.js'
 
@@ -118,7 +119,7 @@ function plan(m,world){
 }
 
 export function retailWalk(m,world){
-  if(m.r[6]!==4&&m.id!==3968089&&!inset[m.id]&&!surveyedAwnings[m.id])return empty
+  if(m.r[6]!==4&&m.id!==3968089&&!inset[m.id]&&!surveyedAwnings[m.id]&&!commercialUse(m.r))return empty
   if(!plans.has(m))plans.set(m,plan(m,world))
   return plans.get(m)
 }

@@ -6,10 +6,13 @@
 // No city archive request, repack or scene-wide vertex lookup is needed.
 import {sites} from './architecture-recovery-sites.js'
 import {recovered} from './architecture-recovery-data.js'
+import {returns} from './architecture-returns.js'
 import {pathBounds,hash} from './world.js'
 
 const ids=Object.keys(recovered).map(Number).sort((a,b)=>a-b)
 const roof=19,side=18
+// Terrace units may start on exactly the same corner at different grades.
+const atGrade=(key,base)=>key*32768+base
 
 function anchors(source){
   const raw=atob(source)
@@ -18,15 +21,18 @@ function anchors(source){
   for(let k=0;k<raw.length;k+=8){
     const code=short(k+6)&65535
     const id=ids[code>>3]
-    records.set(short(k)*32768+short(k+2),{id,base:short(k+4),n:code&3,shape:1+(code>>2&1)})
+    const base=short(k+4)
+    records.set(atGrade(short(k)*32768+short(k+2),base),{id,base,n:code&3,shape:1+(code>>2&1)})
   }
   return records
 }
 
 export function oldEnvelopes(i,j,p,n){
   const page=sites[i+'_'+j]
-  if(!page)return
-  const records=anchors(page)
+  const fitted=returns(i,j)
+  if(!page&&!fitted)return
+  const records=page?anchors(page):new Map()
+  if(fitted)for(const q of fitted)records.set(atGrade(q.key,q.base),q)
   const short=(k,a)=>(p[a*n+k]|p[(a+1)*n+k]<<8)<<16>>16
   const x=k=>Math.round(6000+short(k,0)*.3125)
   const z=k=>Math.round(6000+short(k,4)*.3125)
@@ -36,7 +42,7 @@ export function oldEnvelopes(i,j,p,n){
   let first=0
   for(let k=1;k<n;k++){
     if(material[k-1]!==roof||material[k]===roof)continue
-    const key=x(k)*32768+z(k)
+    const key=atGrade(x(k)*32768+z(k),Math.round((short(k,2)/32+6.86)*10))
     const q=records.get(key)
     if(!q||Math.abs(short(k,2)/32-q.base*.1+6.86)>.033)continue
     first=k-1
@@ -45,7 +51,7 @@ export function oldEnvelopes(i,j,p,n){
     const ring=[]
     let end=k,body,form
     let closed=false
-    while(end+3<n&&ring.length<34){
+    while(end+3<n&&ring.length<80){
       const c=material[end]
       if((c>>5)!==4||material[end+1]!==c+32||material[end+2]!==c+96||
          material[end+3]!==c+64)break
@@ -60,8 +66,9 @@ export function oldEnvelopes(i,j,p,n){
     const box=pathBounds(ring,.1,i*1200,j*1200)
     const salt=hash(box.x,box.z,q.id+91)&1023
     if((salt%59)+1!==short(k,12))continue
-    const plan=recovered[q.id]
+    const plan=q.plan||recovered[q.id]
     const r=[q.id,ring,q.base,plan[0],plan[0]+plan[3],tint(first),1,q.n,q.shape,[body,salt,form]]
+    if(q.plan)r[14]=q.plan
     rows.push({first,end,r})
     records.delete(key)
     if(!records.size)break
@@ -74,22 +81,24 @@ export function oldEnvelopes(i,j,p,n){
 // The old vertices become unreferenced and the draw count stays fixed.
 // Each replaced face range is contiguous and begins with fresh vertices.
 export function correctedBlocks(i,j,n,rows,extra,positions,owners,colours,uv,index,codes,len){
-  const count=extra.position.length/3
+  const count=extra?extra.position.length/3:0
   const x=i*1200+600,z=j*1200+600
   for(let k=0;k<count;k++){
     positions[(k+n)*3]=Math.round((extra.position[k*3]-x)*32)
     positions[(k+n)*3+1]=Math.round(extra.position[k*3+1]*32)
     positions[(k+n)*3+2]=Math.round((extra.position[k*3+2]-z)*32)
   }
-  owners.set(extra.owner,n*2)
-  colours.set(extra.colour,n*4)
-  uv.set(extra.uv,n*2)
+  if(extra){
+    owners.set(extra.owner,n*2)
+    colours.set(extra.colour,n*4)
+    uv.set(extra.uv,n*2)
+  }
   let prev=0,offset=0,cursor=0
   for(let k=0;k<len;k++){
     prev+=codes[16*n+k]
     if(cursor<rows.length&&prev>=rows[cursor].end)cursor++
     if(cursor===rows.length||prev<rows[cursor].first)index[offset++]=prev
   }
-  for(const vertex of extra.index)index[offset++]=vertex+n
+  if(extra)for(const vertex of extra.index)index[offset++]=vertex+n
   return index.subarray(0,offset)
 }

@@ -18,9 +18,15 @@ import {campusHardscape,clearFootbridge,inWellesleyCut} from './vegetation-campu
 import {footpathTrees} from './vegetation-pits.js'
 import {surveyedWell} from './vegetation-wells.js'
 import {falsePeak} from './vegetation-returns.js'
+import {recoverStems} from './vegetation-recovery.js'
 import {groundStep,meshVertex,retainedHeight} from './streetscape-height.js'
+import {nearAlbert,across} from './streetscape-albert-levels.js'
 import {accessPaths,forecourts,forecourtBays} from './streetscape-access.js'
-import {clamp,nearSegment,within} from './world.js'
+import {marginQuads} from './access-surface.js'
+import {vergeLanes,footwayOffset} from './streetscape-verge.js'
+import {restoredWalks} from './streetscape-walkway.js'
+import {bermSegments} from './streetscape-berms.js'
+import {clamp,nearSegment,within,pathBounds} from './world.js'
 
 export const sampleOffsets=[[1,0],[0,1],[-1,0],[0,-1],[1,1],[-1,1],[-1,-1],[1,-1]]
 
@@ -34,10 +40,12 @@ export class PlantingSite{
   constructor(b,pad=0){
     this.block=b
     this.world=b.region
+    this.pad=pad
     this.stems=new Map()
     this.paths=accessPaths(b,pad+9)
     this.stalls=[...forecourtBays(b.region,b.cx,b.cz,b.size*.5+pad+9)]
     this.pads=null
+    this.berms=Array.from(bermSegments(b.region,b.cx,b.cz,b.size*.5+pad+9))
     this.heights=new Map()
     this.houses=[...b.region.houses(b.cx,b.cz,b.size*.5+11+pad,true)]
   }
@@ -45,6 +53,7 @@ export class PlantingSite{
   // can put a small plant in the air on the lip of a steep motorway cut.
   elevation(x,z){
     const step=this.step??=groundStep(this.block)
+    if(nearAlbert(x,z)&&Math.abs(across(x,z))<step*1.52)return this.block.ground(x,z)
     const wall=retainedHeight(this.block,x,z,step)
     if(wall!==undefined)return wall
     const a=Math.floor(x/step)*step,b=Math.floor(z/step)*step
@@ -80,14 +89,28 @@ export class PlantingSite{
     }
     return bend
   }
+  // The surveyed industrial strips have square ends at driveway cuts.
+  // A planted strip can reclaim a loading apron, never a public path.
+  inBerm(x,z,grass,margin=0){
+    for(const p of this.berms){
+      if(p.grass!==grass||pass(x,z,p)>=(p.half+margin)**2)continue
+      const u=p.bx-p.ax,v=p.bz-p.az,d=u*u+v*v
+      const a=(x-p.ax)*u+(z-p.az)*v
+      const extra=margin*Math.sqrt(d)
+      if(a>=-extra&&a<=d+extra)return true
+    }
+    return false
+  }
   paved(x,z){
     const b=this.block
+    if(this.inBerm(x,z,false))return true
     if(!this.pads)this.pads=Array.from(forecourts(this.world,b.cx,b.cz,b.size*.5),p=>
       p.points?{path:p.points.flat()}:p)
     for(const p of this.pads){
       if(p.path){if(within(p.path,x,z))return true;continue}
       const u=x-p.cx,v=z-p.cz,depth=u*p.nx+v*p.nz
-      if(depth>=0&&depth<p.depth&&Math.abs(u*p.nz-v*p.nx)<p.w*.5+.53)return true
+      if(depth>=0&&depth<p.depth&&Math.abs(u*p.nz-v*p.nx)<p.w*.5+.53&&
+         (!p.loading||!this.inBerm(x,z,true)))return true
     }
     return false
   }
@@ -104,6 +127,7 @@ export class PlantingSite{
     return true
   }
   clearOfPaths(x,z,margin,duplicate=null){
+    if(this.inBerm(x,z,false,margin))return false
     if(besideBoardwalk(x,z,margin*1.812))return false
     if(Math.abs(x+10541)<11&&Math.abs(z+1191)<16&&within(lincolnNorth,x,z))return false
     for(const p of this.stalls){
@@ -111,19 +135,36 @@ export class PlantingSite{
       if(Math.abs(dx*p.tx+dz*p.tz)<p.depth*.5+margin&&Math.abs(dx*p.tz-dz*p.tx)<p.width*.5+margin)return false
     }
     for(const p of this.paths)if(pass(x,z,p)<(margin+p.half)**2)return false
+    let residential=false
     for(const r of this.world.segments(x,z)){
       if(r.flags&6)continue
       const half=r.k===11?Math.max(1.1,r.half):r.half
-      if(pass(x,z,r)<(margin+half)**2)return false
+      const d=pass(x,z,r)
+      if(d<(margin+half)**2)return false
+      if(r.k===12&&d<(margin+half+3.2)**2){
+        for(const p of restoredWalks(this.world,r))if(pass(x,z,p)<(margin+p.half)**2)return false
+      }
       if(r.k<3||r.k>8||r.id===duplicate)continue
-      const side=r.flags>>8&3
-      if(!side)continue
-      const u=(x-r.ax)*r.tx+(z-r.az)*r.tz
-      const along=Math.max(0,-u,u-r.len)
-      if(along>.845+margin)continue
-      const v=(x-r.ax)*r.tz-(z-r.az)*r.tx
-      const gap=Math.abs(v)-r.half-(r.k<5?1.27:2.23)
-      if((side&(v<0?2:1))&&gap*gap+along*along<(.845+margin)**2)return false
+      if(r.flags&128&&d<(margin+half+9.68)**2)residential=true
+      if(r.flags&768&&d<(margin+half+3.92)**2)
+        for(const p of vergeLanes(r))if(pass(x,z,p)<(margin+p.half)**2)return false
+    }
+    // Front gardens can stop short of the walk centreline by a further
+    // metre. Reserve all the way to the painted concrete, including its
+    // short joins across terrace boundaries and curved cul-de-sacs.
+    if(residential){
+      if(!this.margins){
+        this.margins=[]
+        marginQuads(this.block,Math.max(14.7,this.pad+6.3),(...p)=>{
+          this.margins.push({...pathBounds(p),p})
+        })
+      }
+      for(const {a,b,c,d,p} of this.margins){
+        if(x<a-margin||z<b-margin||x>c+margin||z>d+margin)continue
+        if(within(p,x,z))return false
+        for(let i=0,j=6;i<8;j=i,i+=2)
+          if(nearSegment(x,z,p[i],p[i+1],p[j],p[j+1])<margin*margin)return false
+      }
     }
     return true
   }
@@ -175,7 +216,7 @@ export class PlantingSite{
     const nz=street?-street.road.tx*Math.sign(street.side||1):0
     if(street){
       const r=street.road
-      const edge=((r.k<5?1.27:2.23)-.845)*.5
+      const edge=(footwayOffset(r,street.side<0?-1:1)-.845)*.5
       if(edge>=radius&&Math.abs(gap-edge)<limit){
         const u=street.x+nx*(r.half+edge),v=street.z+nz*(r.half+edge)
         if(Math.hypot(u-x,v-z)<=limit&&free(u,v)&&this.world.terrain(u,v)>-.11)return {x:u,z:v,beside}
@@ -248,6 +289,7 @@ export function* resolvedTrees(site,pad=0,withPits=true){
   const {block:b,world}=site,r=b.size*.5+pad
   const priority=t=>t.inferred?0:t.reference?3:t.tagged?2:1
   const trees=Array.from(fittedAvenues(b,pad+4.38,candidates))
+  recoverStems(b,pad+4.38,trees)
   trees.push(...northcoteCanopy(b,r+4.38))
   campusCanopy(b,r+4.38,trees)
   trees.sort((a,b)=>priority(b)-priority(a)||b.h-a.h||a.key-b.key)

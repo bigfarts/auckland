@@ -4,8 +4,12 @@
 // and toetoe spikes. Scarlet sage follows Auckland Botanic Gardens.
 // Mophead blooms hang on as dry bracts until pruning (Tui garden guide).
 import {clamp} from './world.js'
+import {kawakawaLight} from './vegetation-kawakawa.js'
 
-export const habit={agapanthus:1,mophead:2,scarlet:3,pairedLeaves:4,plume:5,flax:6,camellia:7}
+export const habit={
+  agapanthus:1,mophead:2,scarlet:3,pairedLeaves:4,plume:5,flax:6,
+  camellia:7,meyer:8,citrusBloom:9
+}
 
 // A stalk or flower opens from its attachment to the plant. Keep each
 // attachment identical across its faces, the three levels and the sun
@@ -66,8 +70,19 @@ const growth=`
       faded=1.-gardenWindow(vec4(0.,31.,97.,163.),t);
     }else if(habit==6.){
       faded=1.-gardenWindow(vec4(-98.,-39.,18.,78.),d);
-    }else{
+    }else if(habit==7.){
       bloom=gardenWindow(vec4(96.,146.,277.,316.),mod(d+365.,365.));
+    }else if(habit==8.){
+      // Most Meyer lemons ripen in winter and spring, but a few
+      // persist through summer in a sheltered Auckland garden.
+      float growing=mod(d+365.,365.);
+      bloom=delay<.194?.913:gardenWindow(vec4(17.,152.,316.,357.),growing);
+      #ifdef USE_COLOR
+        float ripe=delay<.194?1.:smoothstep(107.,184.,growing);
+        vColor.rgb*=mix(vec3(.151,.554,1.197),vec3(1.),ripe);
+      #endif
+    }else{
+      bloom=gardenWindow(vec4(-64.,-21.,39.,76.),d);
     }
     transformed=mix(anchor,transformed,bloom);
     #ifdef USE_COLOR
@@ -80,6 +95,7 @@ const growth=`
 `
 
 export function seasonalGarden(s,mat){
+  kawakawaLight(s)
   s.uniforms.gardenDay=mat.weather?.canopyDay||{value:46}
   s.vertexShader=calendar+s.vertexShader
     .replace('leafUV=uv;','leafUV=uv;\n'+growth)

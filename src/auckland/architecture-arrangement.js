@@ -72,14 +72,14 @@ function surround(b,p,run,lower,base,head,seed){
 function splitBands(b,e,p,plan,base,head,threshold,span,seed){
   const l=-e.w*.5+.064,r=-l
   const tone=p.brick?0xd6d4ca:p.material==='siding'?0xa2755f:oxide[p.salt%oxide.length]
-  const id=p.brick?'plaster':p.material==='siding'?'archBrick':'batten'
+  const id=p.brick?'plaster':p.material==='siding'?'homeBrick':'batten'
   const upper=threshold>=base+1.951&&threshold<head-.407
   const a=upper&&p.brick?threshold-.166:base+.082
   const c=upper&&!p.brick?threshold-.099:upper?head-.178:Math.min(head-.379,base+.726)
   const divisions=plan.cuts.slice()
   // In the coarser model the glazing is overlaid in front of the timber.
   // Keep the underlying paint at wall depth until the revealed frame loads.
-  if(!b.level&&span>.593)facingPanel(b,divisions,l,r,a,c,id,tone,.037,seed>.53)
+  if(!b.level&&span>.593)facingPanel(b,divisions,l,r,a,c,id,tone,.037,seed>.53,p)
   const y=upper&&p.brick?a:c
   bead(b,l-.04,r+.04,y-.063,y+.028,.038,.107,p.trim)
   if(!b.level)rectangle(b,l,r,y-.088,y-.056,.045,line)

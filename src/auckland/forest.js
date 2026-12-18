@@ -1,3 +1,4 @@
+import {leafFall} from './vegetation-autumn.js'
 import {plantingBed,breathingRoots} from './vegetation-soil.js'
 import {trimForFence} from './vegetation-hedgerows.js'
 import {fitCrown} from './vegetation-clearance.js'
@@ -5,6 +6,7 @@ import {trimForTraffic} from './vegetation-banks.js'
 import {fittedGarden,raisedSkirt} from './vegetation-garden.js'
 import {lightpathVerge} from './vegetation-lightpath.js'
 import {campusBeds} from './vegetation-campus-beds.js'
+import {civicBeds} from './vegetation-civic.js'
 import {fountains} from './vegetation-fountains.js'
 import {ponds} from './vegetation-ponds.js'
 import {pondPacket} from './vegetation-pond-bank.js'
@@ -53,6 +55,7 @@ export function treesIn(b,pack=false){
       b.hit(x+dx*lean,z+dz*lean,rx*diameter,rz*diameter)
       if(!corrected.wet&&!corrected.grove&&!corrected.deck&&!corrected.market&&!corrected.well&&corrected.pit===undefined)plantingBed(site,x,z,Math.min(1.391,.13+1.27*Math.sqrt(rx*rz)*diameter),corrected.key,true)
     }
+    leafFall(site,tree)
     if(tree.well)treeGrate(site,{...tree,pit:1.042,yaw:tree.well.yaw})
     else if(tree.pit)treeGrate(site,tree)
     else if(tree.pit===0&&b.level<2)plantingBed(site,x,z,Math.min(.53,.186+rx*diameter),tree.key,true)
@@ -66,6 +69,7 @@ export function treesIn(b,pack=false){
     if(tree.grove)perchedAstelia(site,plant)
   }
   campusBeds(site)
+  civicBeds(site)
   portersBeds(b)
   wharfPlants(b)
   quayBeds(b)

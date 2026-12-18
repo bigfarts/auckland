@@ -110,14 +110,14 @@ export function broadleafSprigs(){
       line(x,y,u,v,.0049,'#6c593a')
       for(let j=0;j<4;j++){
         const f=.131+.236*j
-        const span=random(.084,.132)*(1-.19*f)
+        const span=random(.058,.101)*(1-.17*f)
         for(const sign of [-1,1]){
           const d=f+random(-.043,.043)
           const p=x+(u-x)*d,q=y+(v-y)*d
           leaf(p,q,a+sign*random(.67,1.486),span*random(.883,1.12),bias*(.829+.224*f),thin)
         }
       }
-      leaf(u,v,a+random(-.31,.36),random(.066,.102),bias*1.164,thin)
+      leaf(u,v,a+random(-.31,.36),random(.045,.081),bias*1.164,thin)
     }
     for(let k=0;k<4;k++){
       ctx.save()
@@ -126,17 +126,18 @@ export function broadleafSprigs(){
       ctx.beginPath();ctx.rect(.004,.003,.992,.988);ctx.clip()
       const bend=random(-.049,.052)
       let px=.5,py=0
-      for(let i=0;i<8;i++){
-        const f=i/7
+      const arms=k===0?10:11
+      for(let i=0;i<arms;i++){
+        const f=(i+random(0,.233))/(arms-.712)
         const x=.5+Math.sin(i*.763)*.029+bend*f,y=.081+f*.715
         line(px,py,x,y,.017-.012*f,'#786347')
         px=x;py=y
         const side=(i+k)%2?1:-1
-        const u=x+side*random(.266,.347)*(1-.664*f*f)
+        const u=x+side*random(.214,.361)*(1-.643*f*f)
         const v=y+random(.017,.156)*(1-f*.392)
         line(x,y,u,v,.009-.004*f,'#736041')
-        for(let j=0;j<3;j++){
-          const t=.214+j*.363
+        for(let j=0;j<4;j++){
+          const t=.133+j*.273+random(-.045,.057)
           const start=x+(u-x)*t,base=y+(v-y)*t
           const inclination=random(.221,1.382)*(j===1?-.493:1)
           const extent=random(.089,.139)*(1-.374*f*f)

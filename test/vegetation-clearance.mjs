@@ -2,6 +2,8 @@
 // Recheck the cached support table with
 // node scripts/auckland/vegetation-profiles.mjs --check
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
 import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
 import {nearSegment} from '../src/auckland/world.js'
@@ -12,6 +14,9 @@ import {treeAxes,treePacket} from '../src/auckland/vegetation-packet.js'
 import {plant,gardenForms} from '../src/auckland/vegetation-flora.js'
 import {crown} from '../src/auckland/vegetation-growth.js'
 import {maintainedVerge} from '../src/auckland/vegetation-verge.js'
+import {bridgeMeshes} from '../src/auckland/bridges.js'
+import {forest} from '../src/auckland/outlook-build.js'
+import {falsePeak} from '../src/auckland/vegetation-returns.js'
 
 const {world,area}=district()
 const surveyed=new Map(),forms=new Map()
@@ -111,10 +116,54 @@ for(const [x,z,key] of [[1881.56,-532.32,180251067],[1873.8,-524.2,1649514723],[
   assert.equal(t.fittedAxes,undefined)
 }
 
-import {readFileSync} from 'node:fs'
-import {gunzipSync} from 'node:zlib'
-import {forest} from '../src/auckland/outlook-build.js'
-import {falsePeak} from '../src/auckland/vegetation-returns.js'
+// Market Road leaves the station on an untagged ramp over a four
+// metre drop. Trees below it can reach the rail even at mid-crown.
+function marketApproach(){
+  const {b,t,m,x,z,form}=measured(3154.5,2892.5,3525956655)
+  const route=[...world.bridges.owners.values()].flatMap(a=>a.filter(s=>s.route.id===1000659766))
+  const chain=route.sort((a,b)=>a.a.len-b.a.len)
+  assert.equal(chain.length,6)
+  bridgeMeshes(b)
+  let guarded=0
+  for(const {a,b:end,d,tx,tz,route} of chain){
+    const y=(a.y+end.y)*.5,u=(a.x+end.x)*.5,v=(a.z+end.z)*.5
+    assert.ok(route.ramp&&Math.abs(world.bridges.at(u,v,-10,y).height-y)<.084)
+    const drop=y-groundAt(b,u,v)
+    let posts=0
+    for(const id of ['metal','iron']){
+      const {p}=b.batches.get(id)
+      for(let j=0;j<p.length;j+=3){
+        const du=p[j]+b.ox-a.x,dv=p[j+2]+b.oz-a.z,dy=p[j+1]-a.y
+        const f=du*tx+dv*tz,o=du*tz-dv*tx
+        if(f<.04||f>d-.04||Math.abs(o)>.815||dy<.451||dy>1.31)continue
+        assert.ok(o>.646,'Guard across the walking line or shared road edge')
+        posts++
+      }
+    }
+    if(posts)guarded++
+    assert.equal(!!posts,drop>1.1)
+  }
+  assert.equal(guarded,5)
+  assert.ok(t.h>6.33&&t.rx>3.4&&t.rz>5.61,'Lost measured tree')
+  for(const [mesh,id] of crown(form,0,forms)){
+    const p=mesh.attributes.position.array
+    for(let i=0;i<p.length;i+=3){
+      const a=p[i],c=p[i+1],d=p[i+2]
+      const u=x+m[0]*a+m[4]*c+m[8]*d
+      const v=z+m[2]*a+m[6]*c+m[10]*d
+      const h=m[13]+m[1]*a+m[5]*c+m[9]*d
+      for(const {a,b,tx,tz,d} of chain){
+        const along=(u-a.x)*tx+(v-a.z)*tz
+        if(along<0||along>d)continue
+        const y=h-a.y-(b.y-a.y)*along/d-.052
+        if(y<-.29||y>2.32)continue
+        const off=(u-a.x)*tz-(v-a.z)*tx
+        assert.ok(off>(id.startsWith('treeWood')?.812:.744),'Branch through Market Road railing')
+      }
+    }
+  }
+}
+marketApproach()
 
 // Compare a motorway ramp, a power pole and an actual surveyed mast
 // against the 2 cm grid of the older horizon layer.

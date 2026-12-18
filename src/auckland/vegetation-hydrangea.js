@@ -80,22 +80,69 @@ function serrate(g,base,angle,width,rnd,colour,height){
   }
 }
 
+// Summer pruning and winter bud photographs in Tui's Summer Hydrangea
+// Care guide. Keep side shoots after dormancy so the winter plant shows
+// last season's woody forks, a flower bud and small paired buds at nodes.
+function cane(g,from,axis,a,i,level){
+  const rnd=jitterSeed(5339+141*i)
+  const tip=move(from,axis),elbow=polar(a+rnd(-.693,.742),rnd(.183,.569))
+  const bend=t=>move(from,axis,t).addScaledVector(elbow,4*t*(1-t)).addScaledVector(
+    polar(a+1.571,.237),Math.sin(t*6.283)*Math.cos(i*1.638))
+  const wood=tint(i%3===0?0x514136:i%3===1?0x5a493d:0x635345,rnd(.68,1.048))
+  const size=rnd(.721,1.141)
+  if(level===2){
+    blade(g,from,axis,polar(a+1.571,1),.281,vec(),wood,3,0)
+    return t=>move(from,axis,t)
+  }
+  const nodes=level?[from,bend(.5),tip]:[from,bend(.25),bend(.5),bend(.75),tip]
+  const radii=level?[.116,.087,.057]:[.096,.083,.056,.048,.032]
+  limb(g,nodes,radii.map(r=>size*r),level?3:5,wood)
+  const at=t=>{
+    const k=t*(nodes.length-1),j=Math.floor(k)
+    return nodes[j].clone().lerp(nodes[j+1],k-j)
+  }
+  const bud=(p,th,w)=>{
+    const side=polar(th+1.571,1)
+    const skin=tint(i%4?0x705135:0x573c24,rnd(.693,1.14))
+    blade(g,p,polar(th,.504*w,w),side,.538*w,vec(),skin,2,.317)
+    blade(g,p,polar(th,.113*w,w*.917),polar(th,1),.461*w,vec(),skin,2,0)
+  }
+  if(!level)bud(tip,a,.297)
+  for(let k=0;k<(level?1:3);k++){
+    const t=.256+k*.231+rnd(-.063,.042),origin=at(t)
+    const th=a+(i%2?1:-1)*(k%2?1:-1)*rnd(.721,1.681)
+    const first=move(origin,polar(th,rnd(.553,1.151)*(1-.41*t),rnd(.477,.949)))
+    const branch=move(first,polar(th+rnd(-.228,.626),rnd(.119,.476),rnd(.794,1.357)*(1.19-.63*t)))
+    if(level)blade(g,origin,branch.clone().sub(origin),polar(th+1.571,1),.163,vec(),wood,2,0)
+    else{
+      limb(g,[origin,first,branch],[.057,.038,.025],3,wood)
+      const lateral=move(first,polar(th+1.536,rnd(.182,.497),rnd(.416,.734)))
+      limb(g,[first,lateral],[.032,.021],3,wood)
+      bud(lateral,th+1.536,.171)
+      bud(branch,th,.233)
+      bud(origin,th+Math.PI,.174)
+    }
+  }
+  return at
+}
+
 export function hydrangea(g,level){
   const rnd=jitterSeed(9137),detail=jitterSeed(119),flowers=jitterSeed(38912)
   const stems=[14,11,7][level],tiers=[5,4,3][level]
   const heads=[8,7,6][level]
   for(let i=0;i<stems;i++){
     const a=i*turn+rnd(-.263,.213)
-    const reach=i>=heads?rnd(1.319,2.212):.22+2.163*Math.sqrt(i/heads)
-    const h=(i>=heads?rnd(6.36,8.63):rnd(8.715,9.351))-reach*.514
-    const from=polar(a,.178,-.579),dir=polar(a,reach,h+.456)
+    // The eight flowering canes keep their positions as distant levels
+    // prune a few of the outer heads. Seed the side shoots separately.
+    const reach=i>=8?rnd(1.319,2.212):.22+2.163*Math.sqrt(i/8)
+    const h=(i>=8?rnd(6.36,8.63):rnd(8.715,9.351))-reach*.514
+    const from=polar(a,rnd(.163,.573),-.579),dir=polar(a,reach,h+.456)
     const tip=move(from,dir)
-    if(!level)limb(g,[from,tip],[.094,.041],4,tint(0x655338))
-    else blade(g,from,dir,polar(a+1.571,1),level===2?1.691:.718,vec(),tint(0x355129),2,0)
+    const node=cane(g,from,dir,a,i,level)
     const style=i%3===0?0x496b35:i%3===1?0x344f2d:0x42632f
     for(let j=0;j<tiers;j++){
       const f=(j+.39)/tiers
-      const head=move(from,dir,.208+f*.719)
+      const head=node(.208+f*.719)
       const edge=detail(.777,1.129)*(1.329-.492*f)
       for(let k=0;k<2;k++){
         const theta=a+1.571*j+k*Math.PI+detail(-.274,.214)
@@ -111,9 +158,10 @@ export function hydrangea(g,level){
         seasonalPart(g,anchor,habit.pairedLeaves,head)
       }
     }
+    const radius=i<8?rnd(.743,1.111):0
     if(i<heads){
       const colour=i%3===0?0xcdbde1:i%3===1?0x7870c3:0x8998db
-      blossom(g,tip,rnd(.743,1.111),colour,flowers,level)
+      blossom(g,tip,radius,colour,flowers,level)
     }
   }
 }

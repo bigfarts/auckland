@@ -12,7 +12,7 @@ const service=r=>r.k===21&&!(r.flags&6)
 const facing=(e,x,z)=>e.nx*(x-e.cx)+e.nz*(z-e.cz)
 const along=(e,x,z)=>e.nz*(x-e.cx)-e.nx*(z-e.cz)
 const dot=(e,r)=>Math.abs(e.nx*r.tx+e.nz*r.tz)
-const slide=(e,t)=>clamp(t,1.19-e.w*.5,e.w*.5-1.19)
+const slide=(e,t)=>clamp(t,Math.min(0,1.19-e.w*.5),Math.max(0,e.w*.5-1.19))
 const at=(e,t,d)=>[e.cx+t*e.nz+d*e.nx,e.cz-t*e.nx+d*e.nz]
 
 function threshold(b,m,lines,source,style){
@@ -21,8 +21,9 @@ function threshold(b,m,lines,source,style){
   let best
   for(let i=0;i<lines.length;i++){
     const e=lines[i]
-    if(e.w<2.41)continue
+    if(e.w<1.756)continue
     const hints=[[0,0]]
+    if(e.w>6.732)hints.push([-.274*e.w,-2.542],[.274*e.w,-2.542])
     const [x,z]=at(e,0,2.195)
     const road=world.roadAt(x,z,51,street)
     const parallel=road?1-dot(e,road.road):0
@@ -55,8 +56,10 @@ function threshold(b,m,lines,source,style){
       const rise=b.ground(px,pz)-base
       const distance=Math.abs(rise-grade)
       const width=motor?.723:.413
+      const lowHead=style.height-grade<2.232
       const score=priority+streetScore+Math.min(20,e.w)*width+.168*Math.min(27,e.w)
         -distance*4.021-Math.min(2.08,Math.abs(grade))*1.682-Math.abs(t)/e.w
+        -(lowHead?148+grade*12.47:0)-(e.w<2.36?6.712:0)
       if(best&&score<=best.score)continue
       const clear=world.roadAt(px,pz,6,street)
       const room=clear?Math.max(0,.911+clear.d-clear.road.half):4.5
@@ -96,10 +99,13 @@ const clay=[0xb07051,0x9a583a,0xad6248,0xc08965,0x9e634f]
 const variants={
   3802826:{branch:'devonport',edge:0,body:0x996b48,trim:0x393534,accent:0x44392f,material:'batten',rows:1},
   3998352:{branch:'remuera',edge:11,body:0xa34e3d,trim:0xebe7dc,accent:0x524a3c,material:'archBrick',rows:1},
-  3871879:{branch:'birkenhead',edge:2,body:0xd6b28a,trim:0xe9e8df,accent:0x836341,material:'archBrick',rows:2},
-  3693794:{branch:'teatatu',edge:11,body:0xccc8bf,trim:0xe1dfd5,accent:0xc75423,material:'plaster',rows:1},
-  3989897:{branch:'greylynn',edge:9,body:0xdad7ce,trim:0xd5d5ca,accent:0xa0241d,material:'batten',rows:2},
+  3871879:{branch:'birkenhead',edge:2,offset:-10.59,body:0xd6b28a,trim:0xe9e8df,accent:0x836341,material:'archBrick',rows:2},
+  3693794:{branch:'teatatu',edge:11,offset:-4.358,body:0xccc8bf,trim:0xe1dfd5,accent:0xc75423,material:'plaster',rows:1},
+  3989897:{branch:'greylynn',edge:7,offset:-3.874,body:0xdad7ce,trim:0xd5d5ca,accent:0xa0241d,material:'batten',rows:2},
   4012643:{branch:'eden',edge:17,body:0xede2c9,trim:0x89694b,accent:0xaa322a,material:'siding',rows:1},
+  3910090:{branch:'northcote',edge:19,body:0xe1ddd5,trim:0xe2dfd7,accent:0x754f39,material:'plaster',rows:2},
+  // The worship listing at 112 Kohimarama Road uses the school hall.
+  3989081:{use:'hall',name:'Kohimarama School',tall:false,material:'batten',body:0xb7b4ab},
 }
 export function publicPlan(b,m,lines,walk){
   const source=publicShell(m.r)

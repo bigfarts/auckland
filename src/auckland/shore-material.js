@@ -100,7 +100,7 @@ bool shoreFinish(vec2 p,float label,float beach,vec3 tint,vec3 grass,out vec3 co
     float field=flecks(rot*.039)+.392*fold+.193*ripple;
     float wash=smoothstep(.32,1.122,field+.223*shelf-.141*grain);
     vec3 quartz=mix(vec3(.221,.177,.117),vec3(.421,.343,.239),wash);
-    vec3 magnetite=mix(vec3(.037,.031,.029),vec3(.138,.114,.078),wash);
+    vec3 magnetite=mix(vec3(.026,.024,.021),vec3(.109,.089,.064),wash);
     vec3 mud=mix(vec3(.095,.078,.063),vec3(.154,.144,.121),wash);
     albedo=mix(quartz,magnetite,iron);
     albedo=mix(albedo,mud,silt);
@@ -108,10 +108,14 @@ bool shoreFinish(vec2 p,float label,float beach,vec3 tint,vec3 grass,out vec3 co
     albedo*=1.+.16*dune+.174*(grain-.757)+shadow;
     albedo*=mix(saltLight(fine.b),saltLight(rough.b),spill);
     float pool=intertidal*(1.-smoothstep(.241,.546,shelf));
-    albedo*=1.-.468*wet-.17*pool;
-    gloss=.896-.361*wet-.27*intertidal-.155*pool;
+    float receding=1.-smoothstep(.062,.453,strand);
+    albedo*=1.-.648*wet-.062*pool-.167*receding;
+    gloss=.895-.413*wet-.175*intertidal-.16*receding-.063*pool;
+    float sheen=receding*smoothstep(.824,.973,n.y);
+    float grazing=1.-clamp(abs(eye.y)/max(1.,dist),0.,1.);
+    albedo+=vec3(.041,.052,.075)*sheen*pow(grazing,3.58);
     vec2 fineN=mat2(.807,.59,-.59,.807)*(fine.rg*2.-1.);
-    micro.xz=mix(fineN,(rough.rg*2.-1.)*1.23,spill)*(.728-.246*wet-.268*pool);
+    micro.xz=mix(fineN,(rough.rg*2.-1.)*1.23,spill)*(.728-.235*wet-.095*pool-.33*receding);
   }
   if(rock>.003){
     // Two horizontal sets of joints run through the Waitematā sandstone.
@@ -161,7 +165,21 @@ bool shoreFinish(vec2 p,float label,float beach,vec3 tint,vec3 grass,out vec3 co
     vec3 pigment=mix(sandstone,basalt,iron);
     float igneous=smoothstep(.148,.873,basin*.79+layer*.271+.123*(fold-.441));
     vec3 neck=mix(vec3(.031,.027,.023),vec3(.212,.166,.107),igneous);
-    neck*=1.-fissure*.633;
+    // Dark branching cracks and pale seams break across the larger
+    // joint sets on volcanic faces, from boulder scale to grit.
+    if(volcanic>.014){
+      vec2 vent=vec2(.819*p.x-.621*p.y,.732*y+.149*fold);
+      float cut=flecks(vent*vec2(.673,.536)+vec2(.28*shelf,.563*basin));
+      float vein=abs(cut+.102*grain-.595);
+      float narrow=1.-smoothstep(.001,.033+.009*fold,vein);
+      float lichen=smoothstep(.697,.967,cut+.18*grain)*smoothstep(.193,.487,n.y);
+      neck*=.703+.32*cut+.233*shelf+.141*grain;
+      neck*=1.-narrow*.429;
+      neck+=vec3(.056,.051,.017)*lichen;
+      neck+=vec3(.041,.026,.008)*smoothstep(.537,.806,cut+.092*shelf)*(.317+.747*basin);
+      neck*=vec3(1.,.957,.891);
+    }
+    neck*=1.-fissure*.619;
     pigment=mix(pigment,neck,volcanic);
     layer=mix(layer,.37*layer+.296*grit.b+.24*basin+.135*fold,volcanic);
     pigment*=mix(1.,.696,weights.y);

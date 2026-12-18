@@ -10,7 +10,20 @@ import {nearbyLight,urbanEmission} from '../src/auckland/sky-weather-urban.js'
 import {readForecast,weatherURL} from '../src/auckland/forecast.js'
 import {weatherUniforms} from '../src/auckland/weather-uniforms.js'
 import {Climate,climateQuery} from '../src/auckland/climate.js'
-import {projectLayers} from '../src/auckland/sky-weather-strata.js'
+import {cloudField,projectLayers} from '../src/auckland/sky-weather-strata.js'
+
+const fieldAt=t=>cloudField(t,new Vector3())
+const summer=cityInstant('2027-12-20',808)
+const winter=cityInstant('2027-07-15',808)
+assert.deepEqual(fieldAt(summer),fieldAt(summer))
+assert.ok(fieldAt(summer).distanceTo(fieldAt(winter))>1)
+for(const d of ['2027-01-01','2027-04-04','2027-09-26','2028-02-29']){
+  const midnight=cityInstant(d,0)
+  for(const hour of [0,2,3,4]){
+    const t=midnight+3600000*hour
+    assert.ok(fieldAt(t-1000).distanceTo(fieldAt(t))<.00031)
+  }
+}
 
 // The issue time is local to the test. The layered fixture follows the
 // Auckland model's 15-minute, 33% total, 26/17/1% low/middle/high report.
@@ -223,20 +236,46 @@ if(process.env.URL){
       const layer=inversion()
       change('mist',.5)
       const night=inversion()
+      // Sky alpha records transmission through all three decks. The
+      // shadow pass alone would miss a residual photographic cirrus veil.
+      function highCloud(){
+        const rt=skyMap.renderTarget
+        const n=rt.width*16
+        const data=info.hdr?new Uint16Array(4*n):new Uint8Array(4*n)
+        renderer.readRenderTargetPixels(rt,0,Math.floor(.75*rt.height),rt.width,16,data)
+        const opaque=info.hdr?0x3c00:255
+        let coverage=0
+        for(let i=3;i<data.length;i+=4)if(data[i]<opaque)coverage++
+        return coverage
+      }
+      change('clear',13)
+      const clearCover=highCloud()
+      for(const date of ['2027-07-15','2027-12-20']){
+        climate.set({date,immediate:true})
+        sky.update(true)
+        if(highCloud())throw Error('Wisps visible on a clear day '+date)
+      }
+      climate.set({weather:'broken',date:'2026-12-18',cloud:0,immediate:true})
+      sky.update(true)
+      const zeroCover=highCloud()
       const empty=change('broken',13,[0,0,0])
       const ice=change('broken',13,[0,0,1])
+      const iceCover=highCloud()
       const mid=change('broken',13,[0,1,0])
       const mixed=change('broken',13,[.26,.17,.01])
       if(!read(skyMap,.47,.63))throw Error('Missing layered radiance')
       change('clear',.5)
       return {size:[skyMap.image.width,skyMap.image.height],mips:skyMap.generateMipmaps,
-        sunrise,clear,cloud,rain,layer,night,empty,ice,mid,mixed,light,reuse,
+        sunrise,clear,cloud,rain,layer,night,empty,ice,mid,mixed,light,reuse,clearCover,zeroCover,iceCover,
         restored:target===original,extent:footprint.z}
     })
     assert.equal(maps.size[0],2*maps.size[1])
     assert.ok(maps.mips&&maps.light&&maps.reuse&&maps.restored&&maps.extent>0)
     assert.equal(maps.sunrise,0)
     assert.equal(maps.clear,0)
+    assert.equal(maps.clearCover,0)
+    assert.equal(maps.zeroCover,0)
+    assert.ok(maps.iceCover>100)
     assert.ok(maps.cloud>.06&&maps.cloud<.89&&maps.rain>.89)
     assert.ok(maps.layer.seam<=3&&maps.layer.span.every(s=>s>117))
     assert.deepEqual(maps.layer,maps.night)
@@ -309,5 +348,6 @@ if(process.env.URL){
     assert.deepEqual(errors,[])
     assert.deepEqual(restored,[stars.length/6,false,false,0])
     console.log('Sky quality',quality,maps)
+    await page.close()
   }finally{await browser.close()}
 }

@@ -2,6 +2,8 @@ import {hash,jitterSeed,pathBounds,within,clamp,noise} from './world.js'
 import {bridgePoint,bridgeCoordinate,cosA,sinA} from './crossing.js'
 import {pointRim,rimLength} from './stokes.js'
 import {pastureAt} from './vegetation-maunga.js'
+import {openTasman} from './water-coast-sites.js'
+import {volcanicFaces} from './coastal-relief.js'
 import {V,shade} from '../mesh.js'
 
 // A detached block has a broad fractured top with a chamfer cut into
@@ -167,13 +169,15 @@ export function outcrops(b,grid,mask,width,pad,field){
   foreshore(b,grid)
   const r=size*.5+18
   const tile=region.at(cx,cz)
-  if(!tile?.cliffs&&!field)return
+  const western=openTasman(cx,cz)
+  if(!tile?.cliffs&&!field&&!western)return
   const resolution=width/(size+pad*2)
   const open=(x,z)=>{
     const u=Math.floor((x-ox+pad)*resolution),v=Math.floor((z-oz+pad)*resolution)
     const i=4*(u+width*v)
     return mask[i]<28&&(mask[i+1]<38||Math.abs(mask[i+1]-156)<6)&&mask[i+3]>198
   }
+  if(western)volcanicFaces(b,grid,open)
   let count=0
   const capacity=[879,541,219][level]
   function place(x,z,id,a,dip,outcrop=false){

@@ -53,11 +53,12 @@ function flower(g,origin,end,axis,colour,rnd){
   const length=rnd(.268,.402),r=rnd(.091,.136)
   const throat=move(end,axis,length*.587),centre=move(end,axis,length)
   const edge=axisFor(axis,.43)
+  const facing=cross(axis,edge)
   const pale=tint(0x698149)
-  const p=g.vertex(move(origin,edge,.011),edge,pale,-1,0,.491)
-  g.vertex(move(origin,edge,-.011),edge,pale,-1,0,.491)
-  g.vertex(move(end,edge,.011),edge,pale,-1,1,.791)
-  g.vertex(move(end,edge,-.011),edge,pale,-1,1,.791)
+  const p=g.vertex(move(origin,edge,.011),facing,pale,-1,0,.491)
+  g.vertex(move(origin,edge,-.011),facing,pale,-1,0,.491)
+  g.vertex(move(end,edge,.011),facing,pale,-1,1,.791)
+  g.vertex(move(end,edge,-.011),facing,pale,-1,1,.791)
   g.quad(p,p+2)
   const stem=g.vertex(end,axis,colour,-1,0,.404)
   for(let j=0;j<6;j++){
@@ -70,7 +71,7 @@ function flower(g,origin,end,axis,colour,rnd){
     g.vertex(v,side,colour,-1,.67,j%2?.949:.866)
     g.vertex(outer,normal,colour,-1,1,1.173)
     const a=stem+1+j*3,b=stem+1+(j+1)%6*3
-    g.i.push(stem,a,b,a,a+1,b,b,a+1,b+1,a+1,a+2,b+1)
+    g.i.push(stem,b,a,a,b,a+1,b,b+1,a+1,a+1,b+1,a+2)
   }
 }
 
@@ -94,7 +95,7 @@ export function agapanthus(g,white,level){
       if(!level)flower(g,apex,tip,axis,c,rnd)
       else{
         const edge=axisFor(axis,a).multiplyScalar(level===1?.221:.347)
-        const normal=move(axis,up,.146).normalize()
+        const normal=cross(axis,edge)
         const m=g.vertex(apex,normal,c,-1,0,.622)
         g.vertex(move(tip,edge,-1),normal,c,-1,.63,.932)
         g.vertex(move(tip,edge),normal,c,-1,.63,1.021)

@@ -9,7 +9,7 @@ import {crown,tipMatrices,tipPattern} from '../src/auckland/vegetation-growth.js
 import {thatch,clover,fallen,raspFern} from '../src/auckland/vegetation-duff.js'
 import {patterns} from '../src/auckland/vegetation-clusters.js'
 import {correctedTrees} from '../src/auckland/vegetation-sites.js'
-import {treePacket} from '../src/auckland/vegetation-packet.js'
+import {treeForm,treePacket} from '../src/auckland/vegetation-packet.js'
 import {winterGarden} from '../src/auckland/vegetation-glasshouse.js'
 import {greenhouseFrame,coolHouse,hotHouse,slab} from '../src/auckland/vegetation-glasshouse-plan.js'
 import {insideArcade} from '../src/auckland/architecture-walk.js'
@@ -17,8 +17,10 @@ import {insideArcade} from '../src/auckland/architecture-walk.js'
 const forms=[...gardenForms,...patterns.map((_,i)=>'vault'+i),
   'road-young','road-standard','road-verge',
   'road-lime','road-bush','road-plane','road-avenue','road-broad','road-coast','road-rock','road-thicket',
-  'avenue','broad','plane','verge','lime','bush','coast','rock','pine','norfolk','cedar','fig','kauri','poplar','podocarp','thicket']
+  'avenue','broad','plane','verge','lime','bush','coast','rock','pine','pineGrove','norfolk','norfolkTall',
+  'cedar','fig','kauri','poplar','podocarp','thicket']
 const shapes=new Map(),crowns=new Map()
+const palms=new Set(['palm','nikau','nikauYoung','fan','fanCompact','fanTall','ti'])
 let triangles=0,stems=0,steps=0
 
 function verify(g,name){
@@ -42,6 +44,46 @@ function verify(g,name){
   }
   triangles+=ix.length/3
 }
+function checkTree(form,parts,level){
+  const [[wood],[leaves]]=parts,p=wood.attributes.position.array
+  const q=leaves.attributes.position.array
+  let foot=Infinity,head=0,width=0
+  for(let i=1;i<p.length;i+=3)foot=Math.min(foot,p[i])
+  for(let i=1;i<q.length;i+=3){
+    head=Math.max(head,q[i])
+    if(q[i]>8.33)width=Math.max(width,Math.hypot(q[i-1],q[i+1]))
+  }
+  // Axes scale a normalised model by .097 times the surveyed height.
+  // Check both the buried base and the envelope at every distance.
+  assert(foot<-.26,form+' suspended base at LOD '+level)
+  assert(head*.097>.901&&head*.097<1.143,form+' lost apex at LOD '+level)
+  if(form==='norfolkTall')assert(width>2.86,'missing mature upper whorls')
+  if(level||shapes.get(form)?.cfg.atlas!==0)return
+
+  // Seasonal buds use negative texture coordinates. A shared edge
+  // has to join every terminal bud to a positive-UV woody shoot.
+  const uv=wood.attributes.uv,idx=wood.index.array
+  const buds=new Set(),joins=new Set()
+  for(let k=0;k<uv.count;k++)if(uv.getY(k)<-10)buds.add(k)
+  assert(buds.size>0,form+' lacks dormant buds')
+  for(let i=0;i<idx.length;i+=3){
+    const a=idx[i],b=idx[i+1],c=idx[i+2]
+    if(!buds.has(a)||!buds.has(b)||!buds.has(c)){
+      if(buds.has(a))joins.add(a)
+      if(buds.has(b))joins.add(b)
+      if(buds.has(c))joins.add(c)
+    }
+  }
+  for(let i=0;i<idx.length;i+=3){
+    const a=idx[i],b=idx[i+1],c=idx[i+2]
+    if(buds.has(a)&&buds.has(b)&&buds.has(c))
+      assert(joins.has(a)||joins.has(b)||joins.has(c),form+' detached bud')
+  }
+}
+assert.equal(treeForm({kind:3,h:31,grove:true}),'pineGrove')
+assert.equal(treeForm({kind:3,h:31,grove:false}),'pine')
+assert.equal(treeForm({kind:6,h:35}),'norfolkTall')
+assert.equal(treeForm({kind:6,h:16}),'norfolk')
 for(const make of [thatch,clover,fallen,raspFern])verify(make(),make.name)
 for(const form of forms){
   const garden=gardenForms.has(form)
@@ -49,6 +91,7 @@ for(const form of forms){
   for(const level of [2,1,0]){
     const parts=make(form,level,shapes)
     assert(parts.length,form+' empty at LOD '+level)
+    if(!garden||palms.has(form))checkTree(form,parts,level)
     for(const [g,material] of parts){
       verify(g,form+' '+material)
       if(form.startsWith('vault')){

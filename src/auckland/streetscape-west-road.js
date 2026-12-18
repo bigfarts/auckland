@@ -19,14 +19,26 @@ export function restoreWestTerrace(polygons){
     const r=rings[0]
     const start=r.findIndex((x,i)=>!(i%2)&&x===30061&&r[i+1]===12444)
     if(start<0)continue
-    const at=(x,z)=>r.findIndex((v,i)=>i>start&&!(i%2)&&v===x&&r[i+1]===z)
-    const lane=at(30000,11559),corner=at(30279,12281),end=at(30332,12607)
+    // Fitting Galatos Street's width moved both corners of the return
+    // by 56 cm. Keep the unchanged island and lane as hard anchors and
+    // pick the closest vertex on each side of that measured arc.
+    const at=(x,z,limit=0)=>{
+      let best=limit*limit+1,j=-1
+      for(let i=start+2;i<r.length;i+=2){
+        const d=(r[i]-x)**2+(r[i+1]-z)**2
+        if(d<best){best=d;j=i}
+      }
+      return j
+    }
+    const lane=at(30000,11559),corner=at(30279,12281,38),end=at(30332,12607,38)
     const island=rings.findIndex(p=>p.length===18&&p[0]===28598&&p[1]===9214)
     if(lane<0||corner<lane||end<corner||island<1)continue
     const block=r.slice(lane,corner+2)
     block.push(...encode([[605.06,245.46],[604.33,244.66],[602.83,241.57],
       [601.25,238.25],[600.27,235.58],[599.6,233.67],[599.43,232.76],[600,231.18]]))
-    r.splice(start+2,end-start,...encode([...back,...path.slice(1)]))
+    const dx=r[end]*.02-606.63,dz=r[end+1]*.02-252.04
+    const tail=path.slice(-3).map(([x,z],i)=>[x+dx*(i+1)/3,z+dz*(i+1)/3])
+    r.splice(start+2,end-start,...encode([...back,...path.slice(1,-3),...tail]))
     rings.splice(island,1)
     rings.push(block)
     return

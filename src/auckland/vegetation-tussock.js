@@ -60,9 +60,10 @@ function plume(g,level,j){
   const stem=tint(0x92794f,rnd(.71,1.034))
   const amber=tint(0xb39e77,rnd(.694,.98))
   if(level===2){
-    const k=g.vertex(foot,up,stem,-1,0,.471)
-    g.vertex(move(neck,polar(a+1.57,.09)),up,amber,-1,.8)
-    g.vertex(move(neck,polar(a+1.57,-.09)),up,amber,-1,.8)
+    const n=cross(polar(a+1.57,1),neck.clone().sub(foot))
+    const k=g.vertex(foot,n,stem,-1,0,.471)
+    g.vertex(move(neck,polar(a+1.57,.09)),n,amber,-1,.8)
+    g.vertex(move(neck,polar(a+1.57,-.09)),n,amber,-1,.8)
     g.i.push(k,k+1,k+2)
   }else limb(g,[foot,mid,neck],[.037,.027,.019],3,stem)
   const points=Array.from({length:7},(_,i)=>at(i/6))
@@ -80,7 +81,7 @@ function plume(g,level,j){
     const tip=move(p,v),joint=move(p,v,.548)
     joint.y+=.058
     const c=tint(i%4?0xc3ae88:0xe0d1ad,rnd(.712,1.077))
-    const normal=move(up,edge,.619).normalize()
+    const normal=cross(v,edge)
     const k=g.vertex(p,normal,amber,-1,0,.643)
     g.vertex(move(joint,edge,-w),normal,c,-1,.51,.917)
     g.vertex(move(joint,edge,w),normal,c,-1,.51,1.08)
@@ -94,9 +95,10 @@ function plume(g,level,j){
       const length=.167+.149*Math.sin(l*2+.451*i)**2
       const end=move(foot,tangent,length).addScaledVector(axis,.113)
       end.y-=.078
-      const r=g.vertex(move(foot,edge,-.021),normal,c,-1,0,.833)
-      g.vertex(move(foot,edge,.021),normal,c,-1,0,.978)
-      g.vertex(end,normal,c,-1,1,1.148)
+      const n=cross(edge,end.clone().sub(foot))
+      const r=g.vertex(move(foot,edge,-.021),n,c,-1,0,.833)
+      g.vertex(move(foot,edge,.021),n,c,-1,0,.978)
+      g.vertex(end,n,c,-1,1,1.148)
       g.i.push(r,r+1,r+2)
     }
   }

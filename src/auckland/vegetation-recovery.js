@@ -1,0 +1,76 @@
+// LiDAR canopy peaks missed in the initial extraction because a roof
+// mask covered them. Keep one shared placement for street and skyline.
+import {crowns} from './architecture-crowns.js'
+import {hash} from './world.js'
+
+// Where a measured centre covers a footway, put the stem on the verge
+// and retain the offset into the crown. Horizontal values in NZTM metres.
+const bases=new Map([
+  ['19407.79,23870.13',[19407.182,23869.522,27.29]],
+  ['17392.53,23794.47',[17392.292,23795.296,18.49]],
+  ['15500.5,23903.84',[15499.642,23903.79,19.9]],
+  ['14691.65,4090.79',[14692.292,4089.671,37.73]],
+  ['13824.09,21985.84',[13825.005,21985.527,10.87]],
+  ['14194.99,2656.03',[14195.765,2654.999,34.98]],
+  ['12741.33,16114.9',[12740.533,16115.222,44.94]],
+  ['12617.36,4732.04',[12618.469,4731.381,18.71]],
+  ['10877.3,-601.07',[10877.707,-599.846,29.72]],
+  ['9195.15,4572.63',[9194.318,4572.413,32.67]],
+  ['8563.55,1031.8',[8563.118,1031.056,42.88]],
+  ['7346.21,181.28',[7346.921,180.796,43.85]],
+  ['4229.71,1397.35',[4230.57,1397.371,16.47]],
+  ['870.86,3296.68',[869.62,3296.323,81.79]],
+  ['-442.6,4398.15',[-442.79,4398.855,52.26]],
+  ['-2855.48,1887.58',[-2855.051,1887.549,17.14]],
+  ['-16437.59,-9268.06',[-16437.59,-9267.03,31.65]]
+])
+const page=(i,j)=>i*1024+j
+const pages=new Map()
+
+for(const [u,v,h,rx,rz,y] of crowns){
+  const [x,z,g]=bases.get(u+','+v)??[u,v,y]
+  const index=page(Math.floor(x/1200),Math.floor(z/1200))
+  if(!pages.has(index))pages.set(index,[])
+  const key=hash(u,v,77671)
+  const form=h<6.853?'verge':key%5===1?'lime':'plane'
+  // For short, merged crowns keep the long direction of the measured
+  // ellipse but limit the spread represented by one trunk.
+  const scale=Math.min(1,1.08*h/Math.max(rx,rz))
+  const tilt=Math.min(1,h*.101/Math.max(.01,Math.hypot(x-u,z-v)))
+  pages.get(index).push({x,z,y:g,h,rx:rx*scale,rz:rz*scale,form,kind:1,
+    dx:(u-x)*tilt,dz:(v-z)*tilt,key,light:8+key%4,recovered:true})
+}
+
+export function recoverStems(b,pad,trees){
+  const r=b.size*.5+pad
+  for(const tile of b.region.near(b.cx,b.cz,r)){
+    const entries=pages.get(page(tile.x/1200,tile.z/1200))
+    if(!entries)continue
+    for(const t of entries)if(t.x>=b.cx-r&&t.x<b.cx+r&&t.z>=b.cz-r&&t.z<b.cz+r)trees.push(t)
+  }
+}
+
+// An AKV2 sheet rebuilt from the current survey will contain the new
+// trees already. Compare against its original two-centimetre grid.
+export function missingCanopies(i,j,count,view){
+  const entries=pages.get(page(i,j))
+  if(!entries)return
+  return entries.filter(t=>{
+    const x=Math.round((t.x-1200*i+24)*50),z=Math.round((t.z-1200*j+24)*50)
+    for(let k=0,o=16;k<count;k++,o+=14)
+      if(Math.abs(view.getUint16(o,true)-x)<=1&&Math.abs(view.getUint16(o+2,true)-z)<=1)return false
+    return true
+  })
+}
+
+export function appendCanopies(trees,count,entries){
+  let k=count*4
+  for(const {x,z,y,h,rx,rz,dx,dz,light,key} of entries){
+    const seed=Math.floor(x*9.371)*37+Math.floor(z*7.373)*11
+    const angle=(key*.00421%(Math.PI*2))*128/Math.PI
+    trees.stem.set([x,y,z,Math.round(h*4)*.25],k)
+    trees.spread.set([Math.round(rx*10),Math.round(rz*10),128+Math.round(dx*12),128+Math.round(dz*12)],k)
+    trees.kind.set([1,light,Math.round(angle),seed],k)
+    k+=4
+  }
+}

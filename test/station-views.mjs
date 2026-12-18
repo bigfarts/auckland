@@ -8,10 +8,11 @@ import {stations,trainStations,groundPoint} from '../src/auckland/station-index.
 const out=process.env.OUT||join(tmpdir(),'auckland-stations')
 await mkdir(out,{recursive:true})
 const width=Number(process.env.W)||1280,height=Number(process.env.H)||760
-const browser=await chromium.launch({channel:'chrome',headless:true,
+const child=await chromium.launchServer({channel:'chrome',headless:true,host:'127.0.0.1',
   args:['--enable-gpu','--ignore-gpu-blocklist','--enable-webgl']})
+const browser=await chromium.connect(child.wsEndpoint())
 const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'})
-let errors=0
+let errors=0,complete=false
 page.on('pageerror',e=>{if(++errors<6)console.error(e.stack?.slice(0,1100)||e.message)})
 page.on('console',e=>{
   if(e.type()==='error'||/Shader Error|shader failed/i.test(e.text())){
@@ -55,8 +56,24 @@ try{
     console.log(id,stats.map(v=>typeof v==='number'?v.toFixed(2):v).join(' '))
     await page.screenshot({path:join(out,id+'.jpg'),quality:96})
   }
+  complete=true
 }finally{
-  await page.close()
-  await browser.close()
+  // A busy GPU can stall the Chrome shutdown handshake. Reap just this
+  // test's process if it blocks another worker after the last capture.
+  const watchdog=setTimeout(()=>child.kill().catch(()=>{}),3250)
+  setTimeout(()=>{
+    const status=child.process()
+    const released=status.exitCode!==null||status.signalCode!==null
+    process.exit(released&&complete&&!errors?0:1)
+  },4500).unref()
+  try{
+    await page.close()
+    await browser.close()
+  }finally{
+    try{await child.close()}finally{clearTimeout(watchdog)}
+  }
 }
 if(errors)throw new Error(errors+' rendering errors')
+// Playwright can retain WebSocket timers for another minute after an
+// orderly Chrome shutdown. All captures and browser cleanup are awaited.
+process.exit(0)

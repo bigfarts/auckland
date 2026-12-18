@@ -255,6 +255,13 @@ export const forestFloor=`
         vec3 sunburnt=mix(grass*vec3(2.53,1.379,.836),earth*vec3(1.416,1.313,.912),.371+.269*low);
         rush=max(grass,sunburnt*(.863+.587*pattern));
         wetEdge=smoothstep(.173,.94,margin+.849*(pattern-.618));
+      }else{
+        // A low, damp margin below the clipped grass remains visible
+        // where the measured slope meets a pond inside its survey ring.
+        float soaked=smoothstep(.213,.94,margin+.327*(pattern-.594));
+        vec3 siltBed=mix(earth*vec3(.536,.758,.831),gravel*vec3(.144,.176,.152),.46+.287*low);
+        rush=mix(rush,siltBed,.493*soaked);
+        rush*=mix(vec3(.906,.964,.943),vec3(.471,.579,.518),soaked);
       }
       grass=mix(grass,rush,wetEdge);
       landRoughness=mix(landRoughness,dry?.941:.691,wetEdge);

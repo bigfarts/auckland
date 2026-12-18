@@ -1,3 +1,4 @@
+import {hash} from './world.js'
 import {groveData} from './outlook-vegetation-data.js'
 import * as T from '../../vendor/three/three.module.js'
 import {broadDaylight} from './outlook-sun.js'
@@ -18,7 +19,7 @@ uniform float groveLimit;
 varying vec3 middle;
 varying vec3 point;
 varying vec3 extent;
-varying vec3 right;
+varying vec4 frame;
 varying vec3 lean;
 varying vec4 form;
 varying vec4 crown;
@@ -32,6 +33,14 @@ attribute vec4 stem;
 attribute vec4 spread;
 attribute vec4 kind;
 attribute float groundDrop;
+attribute vec2 survey;
+// Mean height of shoot density in each atlas cell, calculated by
+// scripts/auckland/canopy-stands.mjs. A mature forest pine carries
+// more of its foliage up high than an open-grown tree.
+const float canopyCentre[16]=float[16](
+  .624,.697,.574,.691,.548,.431,.536,.812,
+  .755,.548,.617,.456,.641,.614,.681,.637
+);
 void main(){
   float h=stem.w;
   float k=kind.x;
@@ -39,8 +48,8 @@ void main(){
   float wet=mod(floor(kind.y/32.),2.);
   float grove=mod(floor(kind.y/16.),2.);
   float match=wet>.5?310.:h<1.5?47.:h<5.?77.:310.;
-  float angle=kind.z*.02454369;
-  right=mat3(modelMatrix)*vec3(cos(angle),0.,-sin(angle));
+  bool measured=survey.x>.5;
+  float angle=measured?(survey.x-1.)*.000095876726:kind.z*.02454369;
   vec3 root=(modelMatrix*vec4(stem.xyz,1.)).xyz;
   root.y+=.055;
   // The packed form codes in scripts/auckland/outlook.mjs come from
@@ -89,11 +98,17 @@ void main(){
   bool palm=k==7.||k==8.;
   bool tall=k==5.||k==4.||k==6.;
   float high=fract(4.473*salt)-.5;
-  float center=palm?.814:k==3.?.757:k==1.?.646:tall?.559:
-    k==10.||k==11.?.493:k==9.?.538:.591;
-  center+=high*(palm?.067:k==2.?.218:k==9.?.127:tall?.139:.111);
+  float center=canopyCentre[int(survey.y)];
+  center+=high*(palm?.052:k==2.?.144:k==9.?.117:tall?.094:.083);
   vec2 axes=max(vec2(.29),spread.xy*.1)*keep;
   extent=vec3(axes.x,h,axes.y);
+  // Segmented survey radii follow the map axes. Fitted avenue and
+  // architectural crowns use local radii. Keep the order of rotation
+  // and anisotropic scaling identical to treeAxes() in vegetation-packet.
+  float c=cos(angle),s=sin(angle);
+  mat2 map=mat2(modelMatrix[0].xz,modelMatrix[2].xz);
+  vec2 ratio=measured?axes/axes.yx:vec2(1.);
+  frame=vec4(map*vec2(c,-s*ratio.x),map*vec2(s*ratio.y,c));
   lean=mat3(modelMatrix)*vec3((spread.z-128.)/12.,0.,(spread.w-128.)/12.)*keep;
   middle=root+vec3(0.,h*.5,0.)+lean*.639;
   #ifdef CASTER
@@ -103,13 +118,15 @@ void main(){
   #endif
   vec3 across=normalize(vec3(front.z+.00001,0.,-front.x));
   vec3 vertical=cross(front,across);
-  vec2 planar=vec2(dot(across,right),dot(across,vec3(-right.z,0.,right.x)));
+  vec2 planar=measured?transpose(map)*across.xz:
+    vec2(dot(across.xz,frame.xy),dot(across.xz,frame.zw));
   float widthM=length(axes*planar)*1.313+.163+abs(dot(lean,across))*.652;
   float heightM=length(axes*planar.yx)*1.313+.163+abs(dot(lean,front))*.65;
   float ry=h*.586*vertical.y+heightM*abs(front.y);
   vec3 centre=root+vec3(0.,h*.509,0.)+lean*.61;
   point=centre+across*(position.x*widthM)+vertical*(position.y*(ry+.274));
-  form=vec4(k,mod(kind.y,16.)/15.,salt,grove);
+  float grade=mix(.653,1.174,mod(kind.y,16.)/15.)*(1.-.108*grove);
+  form=vec4(k,grade,salt,survey.y);
   crown=vec4(h,center,match,keep);
   gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
 }
@@ -154,14 +171,13 @@ uniform highp sampler3D tufts;
   ${broadDaylight}
   ${lowSun}
 #endif
-// Sample the individual cell in a 3 by 2 by 2 texture. The extra air
+// Sample the individual cell in the crown atlas. The extra air
 // between crowns leaves a guard band for both mip levels in use.
-const vec3 atlasScale=vec3(.33333333,.5,.5);
+
 const vec3 toGrid=vec3(.3360215,.8196721,.3360215);
 const vec3 gridCentre=vec3(.5,.489836,.5);
 void main(){
-  vec3 back=vec3(-right.z,0.,right.x);
-  mat3 toStand=transpose(mat3(right,vec3(0.,1.,0.),back));
+  mat3 toStand=mat3(frame.x,0.,frame.z,0.,1.,0.,frame.y,0.,frame.w);
   #ifdef CASTER
     const float pixel=1.05;
     vec3 ray=-sunlight;
@@ -190,7 +206,13 @@ void main(){
   vec3 d=toStand*ray;
   vec3 p=(o-shear*o.y)/extent;
   vec3 v=(d-shear*d.y)/extent;
-  vec3 cell=vec3(mod(k,3.),mod(floor(k/3.),2.),floor(k/6.));
+  // Older cached 12-form volumes retain the base form until refreshed.
+  bool extended=textureSize(stands,0).x>144;
+  float slot=extended?floor(form.w+.5):k;
+  bool whorls=extended&&k==5.;
+  float columns=extended?4.:3.;
+  vec3 atlasScale=vec3(1./columns,.5,.5);
+  vec3 cell=vec3(mod(slot,columns),mod(floor(slot/columns),2.),floor(slot/(2.*columns)));
   vec3 block=(cell+gridCentre)*atlasScale;
   vec3 rate=toGrid*atlasScale;
   // A taper from just below the terrain to the first branches keeps
@@ -214,19 +236,19 @@ void main(){
       wood=1.;
     }
   #endif
-  float leafPower=palm?(k==8.?4.537:2.6):pine?1.743:1.;
+  float needles=extended?(k==4.?1.117:slot==13.?.964:1.272):1.743;
+  float leafPower=palm?(k==8.?4.537:2.6):pine?needles:slot==14.?1.244:1.;
   vec4 hit=vec4(0.);
   vec3 salt=vec3(seed,seed*1.347,.23);
   if(cycle.x>.002){
+    const int count=7;
     #ifdef CASTER
-      const int count=7;
       float phase=.5;
       float threshold=.898;
       float lod=1.02;
       float timber=.6;
       vec3 bend=vec3(0.);
     #else
-      const int count=9;
       vec3 centre=p-v*(dot(p,v)/dot(v,v));
       vec3 local=centre*vec3(1.,2.42,1.);
       vec4 spread=textureLod(tufts,local*.139+salt,.0);
@@ -242,17 +264,44 @@ void main(){
       float timber=.652*max(.03,jitter);
       threshold*=mix(.787,1.,cycle.x);
       vec3 bend=((spread.gba-.5)*.753+(twig.gba-.5)*.287+(shoot.gba-.5)*.184*detail)
-        *vec3(1.,.404,1.)*(palm?.673:1.)*mix(.131,1.,cycle.x);
+        *vec3(1.,.404,1.)*(palm?.673:k==4.?.584:k==5.?.443:1.)*mix(.131,1.,cycle.x);
+      if(whorls)bend.y*=.17;
     #endif
     // Displace the ray before intersecting the cell. Offsetting just
     // the samples could draw shoots from the next species in the atlas.
     vec3 head=p+bend;
     vec3 inv=1./(v+mix(vec3(-1e-7),vec3(1e-7),step(vec3(0.),v)));
-    float low=k==1.?-.212:k==6.?-.349:-.534;
+    float low=k==11.?-.57:k==1.?-.212:k==6.?-.349:-.534;
+    #ifndef CASTER
+      float lowSpray=palm?-.181:k==3.?-.161:slot==12.?-.258:
+        k==11.?-.57:k==4.?-.316:k==9.?-.422:-.398;
+      low=max(low,lowSpray);
+    #endif
     vec3 a=(vec3(-1.284,low,-1.284)-head)*inv;
     vec3 b=(vec3(1.284,.565,1.284)-head)*inv;
     vec3 lo=min(a,b),hi=max(a,b);
     float t0=max(lo.x,max(lo.y,lo.z)),t1=min(hi.x,min(hi.y,hi.z));
+    // Bound the occupied part of the atlas before marching. Keep the
+    // lower shaft in the solar view. The eye has an analytic stem, so
+    // its rays need only traverse the part carrying foliage.
+    #ifdef CASTER
+      float core=.041,vertical=2.188;
+    #else
+      float core=deciduous?.102:palm?.214:.027;
+      float vertical=deciduous||palm?2.873:2.221;
+    #endif
+    if(k==11.){core=-.054;vertical=1.817;}
+    float bound=k==2.?2.157:k==10.||k==6.?1.965:1.884;
+    vec3 profile=vec3(1.,vertical,1.);
+    vec3 origin=(head-vec3(0.,core,0.))*profile;
+    vec3 direction=v*profile;
+    float speed2=dot(direction,direction);
+    float nearT=-dot(origin,direction)/speed2;
+    vec3 nearest=origin+direction*nearT;
+    float rr=bound-dot(nearest,nearest);
+    float halfChord=sqrt(max(0.,rr)/speed2);
+    t0=max(t0,nearT-halfChord);
+    t1=min(t1,nearT+halfChord);
     if(t1>t0&&t0<contact){
       float dt=(t1-t0)/float(count);
       vec3 step3=v*dt;
@@ -260,7 +309,22 @@ void main(){
       vec3 pos=head+v*(t0+phase*dt);
       float depth=0.;
       for(int j=0;j<count;j++){
-        vec4 sample0=textureLod(stands,block+rate*pos,lod);
+        vec3 uv=block+rate*pos;
+        // Resolve individual Norfolk pine shelves in the vertical
+        // direction, using both halves of the current optical slab.
+        float turn=.0;
+        if(whorls&&lod<.5){
+          float layer=uv.y*96.;
+          turn=2.*fract(layer)-1.;
+          uv.y=(floor(layer)+.5)/96.;
+        }
+        vec4 sample0=textureLod(stands,uv,lod);
+        if(whorls){
+          float edge=turn<.0?sample0.r:sample0.a;
+          float shoot=lod<.5?mix(sample0.b,edge,abs(turn)):
+            dot(sample0.rba,vec3(.25,.5,.25));
+          sample0.rba=vec3(1.,slot==13.?.49:.45,.491)*shoot;
+        }
         float foliage=leafPower*cycle.x*sample0.r;
         float bark=deciduous?0.:sample0.g*timber;
         float mass=gain*(foliage+bark);
@@ -307,8 +371,8 @@ void main(){
     vec3 macro=normalize(gradient);
     vec3 tuft=(spray.gba-.5)*1.442+(leaflets.gba-.5)*(1.06+.57*detail);
     tuft+=(fine.gba-.5)*(1.087*resolved);
-    vec3 n=wood<.5?normalize(macro*(.741+.278*spray.r)-tuft*1.18):macro;
-    vec3 normal=transpose(toStand)*n;
+    vec3 n=wood<.5?macro*(.741+.278*spray.r)-tuft*1.18:macro;
+    vec3 normal=normalize(transpose(toStand)*n);
     float direct=dot(normal,sunlight);
     float edge=clamp(hit.r*.77,.0,1.);
     float beam=longShadow(surface,normal);
@@ -326,7 +390,7 @@ void main(){
       vec3 green=mix(vec3(.035,.081,.034),vec3(.148,.221,.052),.731*seed+.112);
       if(k==2.||k==3.)green=mix(green,vec3(.036,.086,.043),.499);
       if(k==9.)green=mix(green,vec3(.042,.077,.049),.594);
-      if(pine)green=mix(vec3(.036,.074,.036),vec3(.077,.137,.061),seed);
+      if(pine)green=mix(vec3(.034,.068,.032),vec3(.066,.118,.052),seed);
       if(k==10.)green=vec3(.079,.134,.052);
       if(palm)green*=vec3(1.123,1.123,.763);
       // Yellow plane and lime foliage becomes copper toward leaf
@@ -344,7 +408,7 @@ void main(){
         float blossom=mix(flower,smoothstep(.657,.717,dust)*smoothstep(.185,.73,top),detail);
         green=mix(green,vec3(.411,.019,.018),cycle.w*blossom);
       }
-      green*=mix(.653,1.174,form.y)*(1.-.108*form.w);
+      green*=form.y;
       vec3 toward=toStand*sunlight;
       float occlusion=textureLod(tufts,spot+toward*.024,.0).r;
       float coverShade=clamp(.792+.716*(spray.r-occlusion),.42,1.163);
@@ -378,7 +442,7 @@ void main(){
       // taller canopy, even where a narrow beam hits the upper branches.
       float dawn=grazingDaylight()*(1.-smoothstep(738.,min(1627.,groveLimit*.86),range));
       if(dawn>.001){
-        float alignment=dot(macro,toward);
+        float alignment=dot(macro,normalize(toward));
         float shell=smoothstep(2.68,11.43,h);
         float aperture=longShadow(surface+sunlight*min(4.25,h*.339)+vec3(0.,min(3.126,h*.271),0.),vec3(0.,1.,0.));
         float porous=.337*(fleck-.5)+.449*(fine.r-.5)*resolved+.241*(scatterMask-.5);
@@ -426,8 +490,9 @@ function field(){
 export function groveMaterials(uniforms,range,active=true){
   const stands={value:null},branches={value:null}
   const shoots=active&&groveData('stands').then(data=>{
-    if(data.length!==144*96*96*4)throw Error('Invalid Auckland crown volume')
-    const t=stands.value=new T.Data3DTexture(data,144,96,96)
+    const width=data.length/(96*96*4)
+    if(width!==192&&width!==144)throw Error('Invalid Auckland crown volume')
+    const t=stands.value=new T.Data3DTexture(data,width,96,96)
     t.format=T.RGBAFormat
     t.generateMipmaps=true
     t.minFilter=T.LinearMipmapNearestFilter
@@ -457,10 +522,29 @@ export function crowns(section,material){
   for(const [name,values] of Object.entries(trees))g.setAttribute(name,new T.InstancedBufferAttribute(values,4))
   g.instanceCount=trees.stem.length/4
   g.setAttribute('groundDrop',new T.InstancedBufferAttribute(new Uint8Array(g.instanceCount).fill(4),1))
+  // Recover the high-precision orientation only when the original
+  // half-metre survey cell and its encoded angular checksum both agree.
+  // Zero denotes an explicit or relocated crown with a packed bearing.
+  const survey=new Uint16Array(2*g.instanceCount)
   let low=1e4,top=-1e4
-  for(let k=1;k<trees.stem.length;k+=4){
-    low=Math.min(low,trees.stem[k]);top=Math.max(top,trees.stem[k]+trees.stem[k+2])
+  for(let k=0,t=0;k<trees.stem.length;k+=4,t+=2){
+    const x=trees.stem[k],y=trees.stem[k+1],z=trees.stem[k+2],h=trees.stem[k+3]
+    const form=trees.kind[k],flags=trees.kind[k+1]
+    let odd=false
+    if(Number.isInteger(x+.5)&&Number.isInteger(z+.5)){
+      const key=hash(x,z),turn=key*(.00421/(2*Math.PI))
+      const angle=turn-Math.floor(turn)
+      if((Math.round(angle*256)&255)===trees.kind[k+2]){
+        survey[t]=1+Math.round(angle*65534)
+        odd=!!(key&1)
+      }
+    }
+    // Recover the walking variants that share one packed form code.
+    survey[t+1]=form===4&&(flags&16)&&h>=20?12:form===5&&h>=28?13:
+      form===1&&h<7?14:form===9&&(odd||(flags&64))?15:form
+    low=Math.min(low,y);top=Math.max(top,y+h)
   }
+  g.setAttribute('survey',new T.InstancedBufferAttribute(survey,2))
   g.boundingSphere=new T.Sphere(new T.Vector3(i*1200+600,(low+top)*.5,j*1200+600),Math.hypot(884,(top-low)*.5))
   const mesh=new T.Mesh(g,material)
   mesh.name='Auckland canopy'

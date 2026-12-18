@@ -6,7 +6,7 @@ import {clamp,nearSegment,noise} from './world.js'
 import {underCanopy} from './streetscape-cover.js'
 import {signalColumns} from './traffic-lights.js'
 import {sealDistance} from './road-footprint.js'
-import {accessPaths,footwaySides,usableRoad,vehicleAccess} from './streetscape-access.js'
+import {accessPaths,footwaySides,footwayOffset,usableRoad,vehicleAccess} from './streetscape-access.js'
 import {restoredWalks} from './streetscape-walkway.js'
 import {busStop} from './streetscape-stops.js'
 import {columnSite} from './streetscape-columns.js'
@@ -123,7 +123,7 @@ function freeSpace(ctx,local,x,z,width){
     }else if(street&&r.flags&768){
       const side=(x-r.ax)*r.tz-(z-r.az)*r.tx
       if(!(footwaySides(r.flags)&(side>0?1:2)))continue
-      const off=Math.abs(Math.sqrt(d)-r.half-(r.k<5?1.27:2.23))
+      const off=Math.abs(Math.sqrt(d)-r.half-footwayOffset(r,side>0?1:-1))
       if(off<.489)return
       if(off<.923+width)walk=true
     }

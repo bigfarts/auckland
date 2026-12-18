@@ -2,7 +2,7 @@ import {pick,rand,shade,withSeed} from '../mesh.js'
 import {shadeEave,recess} from './architecture-recess.js'
 import {boards} from '../villa.js'
 import {clamp,noise,hash,within,nearSegment} from './world.js'
-import {corners,roof,fascia,houseWall,edgeLevel} from './roofs.js'
+import {corners,roof,fascia,houseWall,edgeLevel,eaveDrop} from './roofs.js'
 import {classroomWing} from './architecture-campus.js'
 import {frontage,housePeriod} from './architecture-front.js'
 import {characterDetails} from './architecture-character.js'
@@ -13,6 +13,7 @@ import {upperFloors} from './architecture-towerlines.js'
 import {windowFrame,entrance,roller,projectingBay,doorOpening,garageOpening} from './architecture-joinery.js'
 import {windowRuns} from './architecture-openings.js'
 import {cutWall} from './architecture-panelling.js'
+import {veneerUV} from './architecture-veneer.js'
 import {composition} from './architecture-arrangement.js'
 import {joineryPalette,periodWindows} from './architecture-suburbs.js'
 import {barge,rafters} from './architecture-gables.js'
@@ -178,10 +179,13 @@ function wall(b,e,p,l,r,bottom,high,street,accent,cuts){
   const material=accent?'batten':p.material
   const colour=accent?p.accent:p.body
   if(cuts?.length)cutWall(b,e,p,l,r,bottom,high,street,accent,cuts)
-  else if(b.level===0&&material==='siding'&&w>.963&&h>.21&&street){
+  else if(material==='archBrick'){
+    b.face('homeBrick',colour,[l,bottom,0],[r,bottom,0],[r,high,0],[l,high,0],
+      veneerUV(p,l,r,bottom,high),[.701,.701,.92,.92])
+  }else if(b.level===0&&material==='siding'&&w>.963&&h>.21&&street){
     b.at(0,bottom,0,0,()=>boards(b,w,h,colour))
   }else{
-    const tile=material==='archBrick'||material==='batten'?1:2.1
+    const tile=material==='batten'?1:2.1
     const uv=material==='siding'?[0,0,0,w/2.4,h/3.4,w/2.4,h/3.4,0]:[0,0,w/tile,0,w/tile,h/tile,0,h/tile]
     b.face(material,colour,[l,bottom,0],[r,bottom,0],[r,high,0],[l,high,0],uv,[.701,.701,.92,.92])
   }
@@ -210,7 +214,7 @@ function wall(b,e,p,l,r,bottom,high,street,accent,cuts){
 // groups, leaving unglazed service and party-wall sections between groups.
 function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party=null){
   const storey=(high-bottom)/rows,detail=!b.level
-  const door=main?layout.door:null,garage=main?layout.garage:null
+  const door=main?layout.door:null,garage=main?layout.garage||layout.service:null
   const cuts=[],windows=[],decks=[]
   const base=garage?garage.y??grade(garage.t,.083)+.144:0
   const result={cuts,windows,decks,base,garage,door,steps}
@@ -378,7 +382,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const p=finishes(m,period,roofColour)
   joineryPalette(p)
   const wallLevel=houseWall(r,outline,lines),rise=r[4]*.1
-  const skin=roof(b,outline,(r[11]||[]).map(q=>corners(q,s)),lines,low+wallLevel,low+rise,r[8],p.roof,full,p.skin,r[12])
+  const skin=roof(b,outline,(r[11]||[]).map(q=>corners(q,s)),lines,low+wallLevel,low+rise,r[8],p.roof,full,p.skin,r[12],outline,eaveDrop(r))
   const front=layout?.front
   if(under==null&&classroomWing(b,m,lines,low,skin))return upperReturn(b,m,p,front,low,wallLevel)
   const steps=full&&layout?stepPlan(b.region,m,layout):null
@@ -439,7 +443,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
         return
       }
       const plan=facade?openingPlan(b,e,p,layout,grade,level,height,rows,main,street,main?groundSteps:null,party):null
-      foundation(b,p,band,l,r,bottom,grade,main?layout.garage:null,main?steps:null,street,plan?.roller)
+      foundation(b,p,band,l,r,bottom,grade,plan?.garage,main?steps:null,street,plan?.roller)
       wall(b,e,p,l,r,bottom,height,street,accent,plan?.cuts)
       shadeEave(b,p,e,foot,bottom,height,p.material==='siding'&&street&&!accent,grade)
       if(!facade)return

@@ -1,4 +1,5 @@
 import * as T from '../../vendor/three/three.module.js'
+import {veneerMaterial} from './architecture-veneer.js'
 import {joineryMaterial} from './architecture-joinery-finish.js'
 
 // Interlocking concrete roof tiles, and narrow vertical battens on newer
@@ -186,6 +187,7 @@ export function finishes(mat){
   mat.archScreen=screen()
   mat.archBlock=blocks(mat.plaster.map)
   mat.archBrick=bond(mat.brick.map)
+  mat.homeBrick=veneerMaterial(mat.plaster.map,mat.brick.map)
   mat.panTiles=finish(true)
   mat.batten=finish(false)
 }

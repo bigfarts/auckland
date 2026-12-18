@@ -6,7 +6,7 @@ import {species,compactPalm} from './vegetation-species.js'
 import {gardenForms,leafyShrub,groundHugging} from './vegetation-flora.js'
 import {treeScale,bankRange} from './vegetation-materials.js'
 
-export const conifers=new Set(['cedar','norfolk','pine'])
+export const conifers=new Set(['cedar','norfolk','norfolkTall','pine','pineGrove'])
 const canopy=new Set(['coast','rock','broad','bush','fig','kauri','podocarp','thicket'])
 
 // Matrix (0–15), bark tint or grade (16–18), leaf RGB (19–21), centre
@@ -90,6 +90,8 @@ function place(data,k,t,form,quality){
 export function treeForm(t){
   let kind=t.vault!==undefined&&!t.raised?'vault'+t.vault:t.avenue?'avenue':species(t)
   if(kind==='verge'&&t.raised&&t.h<4.851)kind=t.h<3.941?'young':'standard'
+  if(kind==='norfolk'&&t.h>=28)kind='norfolkTall'
+  if(kind==='pine'&&t.grove&&t.h>=20)kind='pineGrove'
   const mamaku=kind==='fern'&&(t.h>7.711||(t.key>>>5)%5<2)
   return (t.raised&&!t.bank?'road-':'')+(mamaku?'mamaku':compactPalm(t)?'fanCompact':kind)
 }

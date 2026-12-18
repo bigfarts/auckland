@@ -100,5 +100,10 @@ if(!process.argv.includes('--list')){
     }
     assert.deepEqual(records.filter(r=>r.observation.blocked).map(r=>r.street),[])
     console.log(records.length,'street arrivals and renders verified')
-  }finally{await browser.close()}
+    await page.close()
+  }finally{
+    const timeout=setTimeout(()=>{console.error('Chrome did not finish shutting down');process.exit(2)},24000)
+    await browser.close()
+    clearTimeout(timeout)
+  }
 }

@@ -19,19 +19,48 @@ function arch(g,o,a,h,reach,curve,w,twist,n,col,folded){
     const face=cross(edge,tan)
     const u=g.p.length/3
     if(i===n){
-      g.vertex(p,face,col,.5,1,1.17)
+      g.vertex(p,face,col,-3.5,1,.974)
       for(let j=0;j<half;j++)g.i.push(last+j,last+j+1,u)
       break
     }
     const width=.5*w*(.84+.291*Math.sin(3.14159*t)-.671*k*k)
-    const light=.433+.687*Math.min(1,t*1.28)
+    const light=.354+.664*Math.min(1,t*1.28)
     for(let j=0;j<=half;j++){
       const s=2*j/half-1
       const q=move(p,edge,width*s).addScaledVector(face,.316*width*Math.abs(s))
-      g.vertex(q,move(face,edge,-.376*s).normalize(),col,j/half,t,light)
+      g.vertex(q,move(face,edge,-.376*s).normalize(),col,-4+j/half,t,light)
     }
     if(i)for(let j=0;j<half;j++)g.quad(last+j,u+j)
     last=u
+  }
+}
+
+// Spent leaves interlock around the exposed pedestal. The lower ends
+// turn towards the bank or trail into the water instead of forming a
+// hard circular edge. Avoid widening the maximum leaf span.
+function skirt(g,level){
+  const rnd=jitterSeed(3704),n=[83,27,9][level]
+  for(let i=0;i<n;i++){
+    const a=i*angle+rnd(-.224,.279)
+    const age=rnd()
+    const p=polar(a,rnd(.833,1.187),rnd(1.534,2.796))
+    const sweep=rnd(-.593,.571),h=rnd(1.39,3.167)
+    const span=rnd(.073,.166)*[1,1.948,3.08][level]
+    const bend=rnd(.337,.893)
+    const c=tint(age<.421?0x453622:age<.737?0x614c2a:0x8a713b,rnd(.487,.846))
+    let last
+    const steps=level===2?2:3
+    for(let j=0;j<=steps;j++){
+      const f=j/steps,th=a+f*sweep
+      const q=move(p,polar(th,bend*f*(1.641-.641*f),f*(.337-h*f)))
+      const edge=polar(th+Math.PI/2,span*(1-.676*f))
+      const normal=polar(th,.941,.338)
+      const light=.779+.183*Math.sin(4*f)
+      const k=g.vertex(move(q,edge,-1),normal,c,-4,f,light)
+      g.vertex(move(q,edge,1),normal,c,-3,f,light*.691)
+      if(j)g.quad(last,k)
+      last=k
+    }
   }
 }
 
@@ -39,9 +68,10 @@ function arch(g,o,a,h,reach,curve,w,twist,n,col,folded){
 // pedestal, with much finer arching blades in a fresh outer spray.
 export function pukio(g,level){
   const rnd=jitterSeed(85329)
-  const trunk=tint(0x796044)
+  const trunk=tint(0x4d3b24)
   limb(g,[vec(0,-.87,0),vec(0,1.837,0),vec(.051,2.44,.052)],
-    [1.129,.934,1.086],level?6:12,trunk,{root:true})
+    [1.096,.934,.814],level?6:12,trunk,{root:true})
+  skirt(g,level)
   const count=[171,59,19][level],n=[7,4,3][level]
   for(let i=0;i<count;i++){
     const angle0=i*angle+rnd(-.417,.417)
@@ -51,7 +81,7 @@ export function pukio(g,level){
     const reach=dead?rnd(1.34,2.59):.444+f*rnd(2.81,4.13)
     const h=dead?rnd(3.09,5.97):rnd(6.412,8.64)
     const drop=dead?rnd(1.38,1.77):.073+1.23*f
-    const colour=tint(dead?0xa77f4a:i%8===0?0xb6ad57:0x919244,rnd(.61,1.084))
+    const colour=tint(dead?0x977241:i%8===0?0x92873e:i%5<3?0x71863a:0x758535,rnd(.61,1.084))
     arch(g,base,angle0,h,reach,drop,w,rnd(-1.26,1.175),n,colour,!level&&i%3===0)
   }
 }

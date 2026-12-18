@@ -11,7 +11,7 @@ import {corners,edges} from '../src/auckland/roofs.js'
 import {publicShell} from '../src/auckland/architecture-public-data.js'
 import {publicPlan} from '../src/auckland/architecture-public-plan.js'
 import {publicBuilding} from '../src/auckland/architecture-public.js'
-import {remuera,eden,edenRamp,publicFloor,stepLevel,stepEdge} from '../src/auckland/architecture-public-walk.js'
+import {remuera,eden,edenRamp,fireSteps,birkenhead,publicFloor,stepLevel,stepEdge} from '../src/auckland/architecture-public-walk.js'
 import {dwelling} from '../src/auckland/architecture-front.js'
 import {retailWalk,insideArcade} from '../src/auckland/architecture-walk.js'
 
@@ -34,21 +34,23 @@ const cases=[
   [4006376,548.27,2121.59,'recreation'],
   [4213230,16812.92,23910,'hall'],
   [3721831,-8822.62,289.19,'station'],
+  [3910090,-922.96,-5170.91,'chapel'],
 ]
 const totals=[0,0,0]
-function chapel(b){
+function steps(b,station=false,birk=false){
   const triangles=[]
   for(const [id,{p,i}] of b.batches){
     if(id==='archRecess')continue
     const point=j=>new Vector3(p[j*3]+b.ox,p[j*3+1],p[j*3+2]+b.oz)
     for(let k=0;k<i.length;k+=3){
       const tri=[point(i[k]),point(i[k+1]),point(i[k+2])]
-      if(tri.some(v=>v.y<96.91))triangles.push(tri)
+      if(tri.some(v=>v.y<(station?43.883:96.91)))triangles.push(tri)
     }
   }
   const at=(a,u,v)=>[a.x+u*a.c-v*a.s,a.z+u*a.s+v*a.c]
   const ray=new Ray(),hit=new Vector3()
-  const routes=[
+  const routes=birk?[[birkenhead,[[birkenhead.door,6.74],[birkenhead.door,-1.387]]]]
+    :station?[[fireSteps,[[fireSteps.u,3.71],[fireSteps.u,.32]]]]:[
     [eden,[[0,3],[0,.285]]],
     [edenRamp,[[0,4.1],[0,.649]]],
     [edenRamp,[[-12,.767],[-.382,.767],[0,.672]]]
@@ -88,7 +90,7 @@ function portico(b){
     const point=j=>new Vector3(p[j*3]+b.ox,p[j*3+1],p[j*3+2]+b.oz)
     for(let k=0;k<i.length;k+=3){
       const pts=[point(i[k]),point(i[k+1]),point(i[k+2])]
-      if(pts.some(p=>Math.hypot(p.x-a.x,p.z-a.z)<4))tris.push(pts)
+      if(pts.some(p=>Math.hypot(p.x-a.x,p.z-a.z)<6.6))tris.push(pts)
     }
   }
   const ray=new Ray(),hit=new Vector3()
@@ -101,7 +103,7 @@ function portico(b){
       if(prev!==null)assert(Math.abs(y-prev)<.16,'riser at '+v)
       assert(!stream.blocked(u,w,prev),'blocked at '+v)
       prev=y
-      if(v>stepEdge(a.stairs))continue
+      if(publicFloor(x,z)==null)continue
       assert(Math.abs(y+home.alt-publicFloor(x,z))<1e-4)
       ray.origin.set(x,y+home.alt+.12,z)
       ray.direction.set(0,-1,0)
@@ -143,7 +145,8 @@ for(const [id,x,z,use] of cases){
       for(const k of ['p','u','c','n'])assert(part[k].every(Number.isFinite),id+' '+key+' '+k)
     }
     if(!level&&id===remuera.id)portico(b)
-    if(!level&&id===eden.id)chapel(b)
+    if(!level&&id===birkenhead.id)steps(b,false,true)
+    if(!level&&(id===eden.id||id===3989897))steps(b,id===3989897)
   }
 }
 console.log(cases.length,'public building plans, entry and portico checks passed',totals)

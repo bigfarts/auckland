@@ -10,7 +10,7 @@ const value=(f,x,z)=>f[0]*x+f[1]*z+f[2]
 const distance=(a,b,q)=>value(a,q[0],q[1])-value(b,q[0],q[1])
 
 function plane(wings,x,z){
-  let face=wings.flatPlane,level=0
+  let face=wings.flatPlane,level=face[2]
   for(const wing of wings){
     let y=Infinity,slope=face
     for(const f of wing){
@@ -23,14 +23,14 @@ function plane(wings,x,z){
   return face
 }
 
-function envelope(data,outline){
+function envelope(data,outline,drop){
   // [quarter-degree axis, (signed percent slope, peak above wall in dm,
   // ridge start, end and offset in dm) ...]. A negative slope switches axis.
   const angle=data[0]*angleStep,c=Math.cos(angle),s=Math.sin(angle)
   let x0=Infinity,z0=Infinity
   for(const [x,z] of outline){x0=Math.min(x,x0);z0=Math.min(z,z0)}
   const wings=[]
-  const bank=[[0,0,0,0]]
+  const bank=[[0,0,-drop,0]]
   let peak=0
   for(let i=1;i<data.length;i+=5){
     const slope=Math.abs(data[i])*.01,h=data[i+1]*.1
@@ -154,18 +154,18 @@ function seam(b,f,a,d,skin,wings,tone,h){
 // The infill above the nominal eave may contain the only viable street
 // entrance on a steep lot. Sample precisely the same canopy of roof planes
 // as the visible mesh, without generating or triangulating the roof.
-export function measuredHeight(data,outline,wall){
-  const wings=envelope(data,outline)
+export function measuredHeight(data,outline,wall,drop=0){
+  const wings=envelope(data,outline,drop)
   return (x,z)=>wall+value(plane(wings,x,z),x,z)
 }
 
-export function measuredRoof(b,data,outline,idx,wall,basis,colour,detail,skin,style,source=outline){
+export function measuredRoof(b,data,outline,idx,wall,basis,colour,detail,skin,style,source=outline,drop=0){
   // A measured shop awning can move the wall in from the plan eave.
   // Keep ridge origins in the original survey frame when clipping to it.
-  const wings=envelope(data,source)
+  const wings=envelope(data,source,drop)
   const h=(x,z)=>wall+value(plane(wings,x,z),x,z)
   const bends=e=>edgeCuts(e,wings)
-  Object.assign(h,{basis,planes:wings.bank,bends,style,colour,skin,wall,peak:wall+wings.peak})
+  Object.assign(h,{basis,planes:wings.bank,bends,style,colour,skin,wall:wall-drop,peak:wall+wings.peak})
   let pieces=convex(outline)?[{p:outline,f:wings.flatPlane}]:
     idx.map(q=>({p:q.map(k=>outline[k]),f:wings.flatPlane}))
   for(const wing of wings){

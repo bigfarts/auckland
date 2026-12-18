@@ -20,10 +20,15 @@ import {jitterSeed,clamp,mix} from './world.js'
 const turn=2.39996323
 const side=a=>polar(a+Math.PI*.5,1)
 
-function stem(g,points,radii,colour,level,rings=0){
+// Each palm stem occupies whole repeats of the bark texture. Shift the
+// UV origin to tag the main shaft without adding another attribute to
+// the rootlets and old leaf bases drawn in the same batch.
+function stem(g,points,radii,colour,level,rings=0,palmType=0){
+  const start=g.uv.length
   limb(g,points,radii,[14,7,4][level],tint(colour),{
     root:true,rings,steps:[rings?11:4,2,1][level],phase:1.723
   })
+  if(palmType)for(let i=start;i<g.uv.length;i+=2)g.uv[i]+=16*palmType
 }
 
 // Grow a blade along a bent keel. The two margins roll as it leans
@@ -134,11 +139,11 @@ function rootCollar(g,radius,level,woody=false){
     const a=(j+rnd(-.311,.311))*Math.PI*2/n
     const d=rnd(-.174,.174)
     const h=woody?rnd(.433,.821):rnd(.125,.358)
-    const width=radius*(woody?rnd(.186,.246):rnd(.047,.084))
+    const width=radius*(woody?rnd(.209,.292):rnd(.047,.084))
     const roots=[
       polar(a,radius*(woody?.545:.684),h),
       polar(a+d,radius*(woody?.956:.914),h*.554),
-      polar(a+.56*d,radius*(woody?1.364:1.071),h*.209),
+      polar(a+.56*d,radius*(woody?1.29:1.071),h*.209),
       polar(a+1.56*d,radius*(woody?1.816:1.18),-.246)
     ]
     if(level&&!woody&&j%3)continue
@@ -158,7 +163,8 @@ function fanPalm(g,bark,level,tall,compact){
   const top=vec(.186,y,.038)
   stem(bark,[vec(0,-1,0),vec(0,.012,0),vec(.025,.438,0),vec(.171,y*.59,.117),
     vec(.153,y*.873,.103),top],
-    compact?[.651,.588,.489,.432,.38,.357]:[.464,.393,.299,.261,.239,.297],compact?0x936f53:0xc4b5a6,level,19.4)
+    compact?[.651,.588,.489,.432,.38,.357]:[.464,.393,.299,.261,.239,.297],compact?0x936f53:0xc4b5a6,level,19.4,
+    compact?4:tall?3:2)
   rootCollar(bark,compact?.588:.393,level)
   if(compact)boots(bark,level)
   const total=compact?51:42
@@ -235,7 +241,7 @@ function featherPalm(g,bark,form,level){
   const top=move(vec(0,h,0),lean),crown=move(top,up,nikau?-.762:-.537)
   const trunk=[vec(0,-1.19,0),vec(0,0,0),vec(0,.43,0),move(vec(0,h*.49,0),lean,.318),crown]
   const scale=young?.824:nikau?.86:1.366
-  stem(bark,trunk,[.432,.373,.276,.251,.243].map(r=>r*scale),0xd3c6b6,level,nikau?24.9:15.8)
+  stem(bark,trunk,[.432,.373,.276,.251,.243].map(r=>r*scale),0xd3c6b6,level,nikau?24.9:15.8,nikau?1:5)
   rootCollar(bark,.373*scale,level)
   const cap=[crown,move(crown,up,.274),top,move(top,up,.247)]
   const collar=nikau?[.212,.342,.292,.154]:[.302,.436,.377,.143]

@@ -22,6 +22,9 @@ const folder=join(root,'outlook')
 const options=new Set(process.argv.slice(2))
 const flag=(key,fallback)=>Number([...options].find(e=>e.startsWith(key+'='))?.split('=')[1]??fallback)
 const dry=options.has('--dry')
+const treesOnly=options.has('--trees-only')
+if(treesOnly&&(options.has('--keep-trees')||options.has('--pack')))
+  throw Error('--trees-only updates existing canopy records and leaves buildings untouched')
 const radius=flag('--radius',Infinity)
 const max=flag('--count',Infinity)
 const part=flag('--part',0),parts=flag('--parts',1)
@@ -89,13 +92,13 @@ function town(s,world){
     const k=r[6],mark=landmark(m.x,m.z,id)
     const tall=mark||r[3]>220||r[10]?.some(p=>p[0]>220)
     if(!tall&&(k===11||k===13||(m.c-m.a)*(m.d-m.b)<18))continue
-    const data=r.slice(0,14)
+    const data=r.slice(0,15)
     // Preserve the geometric survey. Only the facade palette and roof
     // colour change, exactly as in the detailed house a visitor walks past.
     withSeed(hash(m.x,m.z,id),()=>{
       data[5]=roofColour(r[5])
       if(k===9||dwelling(r)){
-        // Store the base swatch. Both loaders apply streetColour at runtime.
+        // Store the base swatch. Both loaders apply the finish at runtime.
         const p=finishes(m,housePeriod(world,m),data[5],true)
         data[9]=[p.body,p.salt,p.shed?10:p.period==='villa'?11:p.brick?15:p.bungalow?13:12]
       }
@@ -137,6 +140,21 @@ if(!options.has('--pack'))for(const id of sequence){
   if(options.has('--resume')&&existsSync(join(folder,id+'.js'))&&get(id).readUInt32BE(0)===0x414b5632)continue
   const s=atlas.get(id)
   atlas.area(s.x+600,s.z+600,758)
+  if(treesOnly){
+    // Refit a changed canopy without replacing measured roofs or the
+    // skyline. The AKV2 building payload begins after all 14-byte stems.
+    const old=get(id),start=16+old.readUInt32LE(8)*14
+    if(old.readUInt32BE(0)!==0x414b5632||start+old.readUInt32LE(12)>old.length)
+      throw Error('Invalid outlook record in '+id)
+    const next=plants(s,atlas.world)
+    if(!next.equals(old.subarray(16,start))){
+      old.writeUInt32LE(next.length/14,8)
+      total+=put(folder,id,Buffer.concat([old.subarray(0,16),next,old.subarray(start)]))
+      written++
+    }
+    trees+=next.length/14
+    continue
+  }
   const [street,tall]=town(s,atlas.world)
   let a
   if(options.has('--keep-trees')){
@@ -158,7 +176,8 @@ if(!options.has('--pack'))for(const id of sequence){
   if(written<=3||written%100===0||written===sequence.length)
     console.log({part,id,written,trees,houses,MiB:(total/1048576).toFixed(1),seconds:Math.round((performance.now()-t0)/1000)})
 }
-if(!dry&&(parts===1||options.has('--pack'))){
+if(treesOnly)console.log({part,written,trees,MiB:(total/1048576).toFixed(2)})
+if(!dry&&!treesOnly&&(parts===1||options.has('--pack'))){
   const skyline=[]
   let buildings=0,plants=0,monuments=0
   for(const name of cells){

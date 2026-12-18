@@ -1,3 +1,4 @@
+import {veneerUV} from './architecture-veneer.js'
 import {shade} from '../mesh.js'
 import {noise,clamp} from './world.js'
 
@@ -78,7 +79,9 @@ export function cutWall(b,e,p,l,r,bottom,high,street,accent,cuts){
       const A=(a-bottom)/tile,C=(c-bottom)/tile
       const uv=id==='siding'?[A/3.4,s/2.4,A/3.4,d/2.4,C/3.4,d/2.4,C/3.4,s/2.4]:[s,A,d,A,d,C,s,C]
       const low=relief(a),top=relief(c)
-      b.face(id,col,[x,a,0],[u,a,0],[u,c,0],[x,c,0],uv,[low,low,top,top])
+      const brick=id==='archBrick'
+      b.face(brick?'homeBrick':id,col,[x,a,0],[u,a,0],[u,c,0],[x,c,0],
+        brick?veneerUV(p,x,u,a,c):uv,[low,low,top,top])
     })
   }
 }
@@ -86,23 +89,27 @@ export function cutWall(b,e,p,l,r,bottom,high,street,accent,cuts){
 // A second cladding material follows the structural bay, crossing a
 // spandrel or wrapping around a doorway. Reuse the same cut list so
 // its shadow line cannot cover a recessed window.
-export function facingPanel(b,cuts,l,r,a,c,id,col,depth=.024,across=false){
+export function facingPanel(b,cuts,l,r,a,c,id,col,depth=.024,across=false,p=null){
   if(r-l<.07||c-a<.07)return
   const uv=(x,y)=>across?[y,x]:[x,y]
   sections(l,r,a,c,cuts,(x,u,y,v)=>{
     b.face(id,col,[x,y,depth],[u,y,depth],[u,v,depth],[x,v,depth],
-      [...uv(x,y),...uv(u,y),...uv(u,v),...uv(x,v)],null)
+      id==='homeBrick'?veneerUV(p,x,u,y,v):[...uv(x,y),...uv(u,y),...uv(u,v),...uv(x,v)],null)
   })
 }
 
 // A cut through a painted timber or brick wall has four differently lit
 // returns. The back and front of the reveal are measured independently.
-export function lining(b,l,r,a,c,back,front,col,id='paint',top=col){
+export function lining(b,l,r,a,c,back,front,col,id='paint',top=col,p=null){
   const shadow=[.351,.824,.743,.263]
-  b.face(id,col,[l,a,front],[l,a,back],[l,c,back],[l,c,front],null,[.824,.351,.263,.743])
-  b.face(id,col,[r,a,back],[r,a,front],[r,c,front],[r,c,back],null,shadow)
+  const brick=id==='homeBrick',d=front-back
+  b.face(id,col,[l,a,front],[l,a,back],[l,c,back],[l,c,front],
+    brick?veneerUV(p,l,l+d,a,c):null,[.824,.351,.263,.743])
+  b.face(id,col,[r,a,back],[r,a,front],[r,c,front],[r,c,back],
+    brick?veneerUV(p,r-d,r,a,c):null,shadow)
   b.face('paint',top,[l,c,back],[r,c,back],[r,c,front],[l,c,front],null,[.321,.321,.634,.634])
-  b.face(id,col,[l,a,front],[r,a,front],[r,a,back],[l,a,back],null,[.824,.824,.579,.579])
+  b.face(id,col,[l,a,front],[r,a,front],[r,a,back],[l,a,back],
+    brick?veneerUV(p,l,r,a,a+d):null,[.824,.824,.579,.579])
 }
 
 // A shallow extrusion with only the visible lip, soffit and end caps.

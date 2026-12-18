@@ -1,6 +1,8 @@
 import * as T from '../../vendor/three/three.module.js'
 import {sunDir,windTime} from '../materials.js'
 import {surfaceMotion,waveSurface,seaNormals} from './water-motion.js'
+import {ShoreMap} from './water-coast.js'
+import {beachProfile,beachLight} from './water-beach.js'
 import {inlandReflection} from './vegetation-pond-reflection.js'
 import {broadDaylight} from './outlook-sun.js'
 import {spanShadow} from './harbour-light.js'
@@ -12,13 +14,50 @@ import {V} from '../mesh.js'
 const tide=.271-home.alt
 const vertexShader=`
 varying vec3 shore;
+#ifdef SHALLOWS
+varying vec4 bed;
+varying vec3 breaker;
+#endif
 uniform vec3 centre;
 ${waveSurface}
+#ifdef SHALLOWS
+${beachProfile}
+#endif
 void main(){
   vec3 p=position;
   p.xz+=centre.xz;
   float dr=length(p.xz-centre.xz);
+#ifdef SHALLOWS
+  float rise=dr<88.?displacement(p.xz,dr):.0;
+  // Resolve the shore survey and refracted wave phase per vertex. The
+  // near mesh has denser sampling than the intertidal profile.
+  bed=vec4(3.,248.,0.,0.);
+  breaker=vec3(0.);
+  if(coastBox.z>0.&&dr<428.){
+    bed=beachProfile(p.xz);
+    bed.a*=1.-smoothstep(187.+103.*coastBox.w,283.+132.*coastBox.w,dr);
+    if(bed.a>.01){
+      vec4 front=beachWave(bed,p.xz);
+      breaker=front.yzw;
+      float fade=1.-smoothstep(48.,143.,dr);
+      rise+=front.x*fade;
+      // Limit chop as a crest reaches shallow sand. Allow a thin
+      // swash up the beach, then expose the retreating wet edge.
+      float shallows=fade*bed.b*smoothstep(.086,.29,bed.a);
+      float pool=max(.0,bed.r);
+      float run=mix(.016,.058,coastBox.w);
+      float heave=rise*(.007+.993*smoothstep(-.092,.312,pool));
+      float sheet=run*(.593+.407*front.y);
+      float wrinkle=sin(p.x*4.183+p.z*.901+time*1.33)+.61*sin(p.z*4.714-p.x*.66-time*1.724);
+      float fringe=.008*wrinkle*(1.-smoothstep(7.,24.,dr));
+      float lip=heave+(sheet+fringe)*(1.-smoothstep(.0,.19,pool));
+      rise=mix(rise,max(.006-.731*pool+fringe,lip),shallows);
+    }
+  }
+  p.y+=rise;
+#else
   if(dr<88.)p.y+=displacement(p.xz,dr);
+#endif
   p.y-=dr*dr*.000000064;
   shore=p;
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
@@ -52,8 +91,15 @@ uniform mat4 sunClip;
 uniform vec3 sun;
 ${waveSurface}
 ${seaNormals}
+#ifdef SHALLOWS
+uniform vec4 coastBox;
+#endif
 uniform bool reflected;
 varying vec3 shore;
+#ifdef SHALLOWS
+varying vec4 bed;
+varying vec3 breaker;
+#endif
 
 float hash(vec2 st) {
   vec3 p3=fract(st.xyx*vec3(.1031,.103,.0973));
@@ -69,6 +115,9 @@ float weather(vec2 p){
   vec2 uv=f*f*(3.-2.*f);
   return mix(mix(a,b,uv.x),mix(c,d,uv.x),uv.y);
 }
+#ifdef SHALLOWS
+${beachLight}
+#endif
 // Light scattered by suspended sediment travels some distance before
 // leaving the water. Integrate the sun's visibility through that column,
 // including refraction, across the troughs and peaks of a wave.
@@ -163,6 +212,18 @@ void main(){
   vec2 n=w.xy*force;
   vec3 current=eddies(a,n,w.z);
   n*=(1.+.48*current.z)*(1.-.46*blurred*distant);
+#ifdef SHALLOWS
+  float depth=bed.x+shore.y-(${tide});
+  vec4 front=vec4(0.,breaker);
+  vec2 grade=vec2(dFdx(bed.g),dFdy(bed.g));
+  if(bed.a>.01&&bed.g<mix(28.,230.,coastBox.w)){
+    float det=dx.x*dz.y-dx.y*dz.x;
+    vec2 rise=(grade.x*vec2(dz.y,-dz.x)+grade.y*vec2(-dx.y,dx.x))*sign(det);
+    rise/=max(length(rise),.0000001);
+    n*=.211+.789*smoothstep(.0,.284,depth);
+    n+=rise*front.z*(.86+.47*front.y)*front.w*mix(.103,.143,coastBox.w);
+  }
+#endif
   vec3 normal=normalize(vec3(n.x,1.,n.y));
   float nv=clamp(dot(normal,v),.0,1.);
   float fresnel=.021+.958*pow(max(0.,1.-nv),5.);
@@ -237,6 +298,9 @@ void main(){
   float sediment=smoothstep(.207,.784,plume+.157*current.z);
   vec3 body=mix(vec3(.0096,.071,.103),vec3(.0221,.108,.056),sediment);
   body*=.758+.232*wind+.141*slick;
+#ifdef SHALLOWS
+  if(bed.a>.01&&bed.g<132.)body=bottomLight(bed,depth,nv,body,n,gustLine);
+#endif
   body*=vec3(.137,.161,.213)*diffuseFlux+vec3(1.,.988,.917)*beamFlux*max(dot(sun,normal),.0)*beam;
   if(variableSky)body*=sceneGrade*mix(vec3(1.),vec3(.382,.474,.578),nightLevel);
   float scatter=mix(.036,.492,blurred)*(.81+.32*wind);
@@ -258,10 +322,10 @@ void main(){
     float gold=twilight*pow(max(0.,dot(normalize(vec3(v.x,0.,v.z)),-sunVector)),5.46);
     float warmSide=gold*smoothstep(-.033,.019,sunVector.y);
     warmSide*=1.-.71*smoothstep(.16,.466,nv);
-    reflectedSky*=mix(vec3(1.),vec3(1.705,1.134,.436),warmSide);
-    reflectedSky+=vec3(.204,.122,.003)*warmSide*directCloud(shore);
+    reflectedSky*=mix(vec3(1.),vec3(1.361,1.087,.627),warmSide);
+    reflectedSky+=vec3(.117,.072,.016)*warmSide*directCloud(shore);
     body+=sceneGrade*vec3(.036,.078,.051)*(.31+.69*twilight)*(.71+.259*wind)*steep;
-    diffuseSky=scatterSky*tone*mix(vec3(1.),vec3(1.451,1.107,.445),warmSide);
+    diffuseSky=scatterSky*tone*mix(vec3(1.),vec3(1.248,1.071,.651),warmSide);
     scatter*=1.-.39*(1.-drift);
     scatter*=1.-.731*nightLevel;
     structure*=mix(.964,.456,nightLevel);
@@ -312,6 +376,13 @@ void main(){
     glint=0.;
   }
   result+=beam*sparkleTint*glint*mix(1.,.069,blurred);
+#ifdef SHALLOWS
+  if(bed.a>.017&&bed.g<mix(9.,216.,coastBox.w)){
+    float foamCover=shorelineFoam(bed,front,a,max(0.,depth),w.z,footprint,wind);
+    vec3 wash=spindrift*vec3(.73,.8,.774)*(.396+.604*beam);
+    result=mix(result,wash,clamp(foamCover,0.,.957));
+  }
+#endif
   gl_FragColor=vec4(result,variableSky?.75:1.);
 }`
 
@@ -319,9 +390,9 @@ function circles(){
   const vertices=[0,tide,0],indices=[]
   // Resolve waves nearest the camera. At a low grazing angle only the
   // glitter and the normal spectrum need to remain finely sampled.
-  const N=252
+  const N=216
   let last=0
-  for(let d=.109;d<25800;d=d<45?d*1.028+.083:d*1.07+.214){
+  for(let d=.109;d<25800;d=d<45?d*1.028+.083:d<340?d*1.032+.198:d*1.07+.214){
     const start=vertices.length/3
     for(let j=0;j<N;j++){
       const a=2*Math.PI*j/N
@@ -351,10 +422,17 @@ export function ocean(view,quality,longLight){
   const dry=new T.DataTexture(new Uint8Array(512*512),512,512,T.RedFormat)
   dry.minFilter=dry.magFilter=T.LinearFilter
   dry.needsUpdate=true
-  const uniforms={dryRoad:{value:dry},hasDry:{value:false},roadOrigin:{value:new T.Vector2()},...overview,...longLight,...view.spanLight,...surfaceMotion(view),sky:map.sky,offset:map.offset,time:windTime,sun:{value:sunDir},centre:{value:V()},
+  const coast=new ShoreMap()
+  const uniforms={...coast.uniforms,dryRoad:{value:dry},hasDry:{value:false},roadOrigin:{value:new T.Vector2()},...overview,...longLight,...view.spanLight,...surfaceMotion(view,coast),sky:map.sky,offset:map.offset,time:windTime,sun:{value:sunDir},centre:{value:V()},
     reflectedDepth:{value:sheet.depthTexture},lifted:{value:new T.Matrix4()},reflectedSkyGrade:{value:new T.Vector3(1,1,1)},
     reflection:{value:sheet.texture},reflectedProjection:{value:new T.Matrix4()},reflected:{value:false}}
-  const water=new T.Mesh(circles(),new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,side:T.DoubleSide}))
+  // A plain open-water shader avoids profile and spindrift work in
+  // shipping channels and inland views. The mesh and reflections are
+  // shared, with exactly one sea draw in either case.
+  const options={vertexShader,fragmentShader,uniforms,side:T.DoubleSide}
+  const plain=new T.ShaderMaterial(options)
+  const shallows=new T.ShaderMaterial({...options,defines:{SHALLOWS:1}})
+  const water=new T.Mesh(circles(),plain)
   const inland=inlandReflection(longLight,uniforms)
   water.name='Waitematā and the gulf'
   water.frustumCulled=false
@@ -401,6 +479,8 @@ export function ocean(view,quality,longLight){
     uniforms.centre.value.copy(p)
     camera.getWorldDirection(dir)
     const nearShore=view.region?.seaNearby
+    if(nearShore)coast.move(view.region.world,view.region.lastX,view.region.lastZ)
+    water.material=nearShore&&coast.active&&coast.patch.z?shallows:plain
     const angle=dir.y<Math.sin(camera.fov*Math.PI/360)+.1
     const lake=inland.select(camera,dir,quality>0&&!nearShore&&angle)
     const level=lake??tide

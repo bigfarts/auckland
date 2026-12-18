@@ -6,6 +6,7 @@ import {clamp} from './world.js'
 import {fold,flashing} from './architecture-crimp.js'
 import {measuredHeight,measuredRoof} from './architecture-ridges.js'
 import {gableLaps} from './architecture-gables.js'
+import {gutterRun} from './architecture-spouting.js'
 import {recoverRoof} from './architecture-recovery.js'
 
 // A few quantised rings fold back across a neighbour at a very narrow
@@ -115,6 +116,17 @@ export function houseWall(r,outline,lines){
   return wall+(rise-fallback)*weight
 }
 
+// The survey eave is a low height quantile inside the roof. A fitted
+// plane often continues down a further 20–40 cm to the drip line. Allow
+// that continuation without moving any ridge or taking the headroom of
+// a low storey. This removes broad horizontal shelves on measured hips.
+export function eaveDrop(r){
+  if(!r[12]?.length||r[11]?.length||r[0]< -100000000000||
+     r[6]!==1&&r[6]!==2||!r[8]||r[7]<1||r[7]>3)return 0
+  const wall=r[3]*.1,n=r[7]
+  return clamp(wall-2.38*n-.186,0,clamp(.178+(wall-2.78*n)*.24,.15,.416))
+}
+
 // Minimum eave of the current wall, not the lowest level of a different
 // wing of the building. Include all valleys between the endpoints.
 export function edgeLevel(e,skin){
@@ -139,7 +151,7 @@ export function openingHeight(m,lines){
   const outline=lines.map(e=>[e.x,e.z])
   const wall=houseWall(r,outline,lines)
   if(!r[8]||peak<=wall+.18)return ()=>wall
-  if(r[12]?.length>=6&&!r[11]?.length)return measuredHeight(r[12],outline,wall)
+  if(r[12]?.length>=6&&!r[11]?.length)return measuredHeight(r[12],outline,wall,eaveDrop(r))
   return riseAt(ridge(outline,lines,r[8]).planes,wall,clamp(peak-wall,.24,6.85))
 }
 function clip(triangle,a,b){
@@ -176,7 +188,7 @@ function breaks(e,planes){
   }
   return cuts.sort((a,c)=>a-c)
 }
-export function roof(b,outline,voids,lines,wall,peak,style,colour,detail,skin='roof',survey=null,source=outline){
+export function roof(b,outline,voids,lines,wall,peak,style,colour,detail,skin='roof',survey=null,source=outline,drop=0){
   if(peak<=wall+.18)style=0
   const pitch=style===0?0:clamp(peak-wall,.24,6.85)
   const basis=ridge(outline,lines,style)
@@ -197,7 +209,7 @@ export function roof(b,outline,voids,lines,wall,peak,style,colour,detail,skin='r
     e.right=miter(e,lines[(i+1)%lines.length])
   }
   if(style&&survey?.length>=6&&!inner.length)
-    return measuredRoof(b,survey,outline,idx,wall,basis,colour,detail,skin,style,source)
+    return measuredRoof(b,survey,outline,idx,wall,basis,colour,detail,skin,style,source,drop)
   const trim=style&&b.level<3?flashing(colour,skin==='panTiles',1.049):null
   for(const triple of idx){
     const original=triple.map(i=>all[i])
@@ -278,14 +290,13 @@ export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth
         b.face('paint',h.flashing,[a.x,a.y-.016,a.z],[a.x,a.y+H+.007,a.z],
           [d.x,d.y+H+.007,d.z],[d.x,d.y-.016,d.z],null,[.321,.79,.79,.321])
       }
-      if(b.level===0&&!flat){
+      if(b.level<2&&!flat){
         const dh=Math.abs(d.y-a.y)
         const gutter=dh<.126
-        const y0=a.outer-(gutter?.064:.111),y1=d.outer-(gutter?.064:.111)
         if(gutter){
-          b.pipe([a.u+nx*.036,y0,a.v+nz*.036],[d.u+nx*.036,y1,d.v+nz*.036],.067,h.flashing,'paint',.067,7)
-        }else{
-          b.line(a.u+nx*.031,y0,a.v+nz*.031,d.u+nx*.031,y1,d.v+nz*.031,.061,.073,trim)
+          gutterRun(b,e,a,d,i===1,i+1===split.length,h.flashing,!!home)
+        }else if(!b.level){
+          b.line(a.u+nx*.031,a.outer-.111,a.v+nz*.031,d.u+nx*.031,d.outer-.111,d.v+nz*.031,.061,.073,trim)
         }
       }
     }

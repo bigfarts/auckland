@@ -1,6 +1,8 @@
 // Summarise the classified crown area in each 60 m cell. At several
 // kilometres the renderer uses a stand surface, without per-tree data.
 // Separate autumn and coastal-flowering fractions fit in one byte.
+// This summarises the output of scripts/auckland/outlook.mjs. The
+// viewer reads the complete packaged table once at startup.
 import {readFileSync,readdirSync,writeFileSync} from 'node:fs'
 import {gunzipSync,gzipSync} from 'node:zlib'
 import {join} from 'node:path'

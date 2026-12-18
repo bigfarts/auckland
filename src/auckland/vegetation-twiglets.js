@@ -6,7 +6,7 @@ import {axisFor,between,polar,move,tau,tint} from './vegetation-geometry.js'
 
 const twig=tint(0xb0a18a),bud=tint(0xeadbc1)
 
-function taper(g,base,end,width,c){
+export function taper(g,base,end,width,c){
   const direction=end.clone().sub(base)
   const length=direction.length()
   if(length<.003)return
@@ -26,7 +26,7 @@ function taper(g,base,end,width,c){
 
 // Carry a lateral up to one final elbow before it tapers to a bud.
 // The two rings share a frame so the inside of the elbow stays closed.
-function elbow(g,base,knuckle,end,width,c){
+export function elbow(g,base,knuckle,end,width,c){
   const v=knuckle.clone().sub(base)
   if(v.lengthSq()<.000002)return
   v.normalize()
@@ -75,15 +75,20 @@ function extension(g,base,knot,end,dir,width,length){
   g.i.push(prior,prior+1,tip,prior+1,prior+2,tip,prior+2,prior,tip)
 }
 
-export function winterTwigs(g,model,level){
+function node(start,bend,end,t){
+  if(!bend)return between(start,end,t)
+  return t<.5?between(start,bend,2*t):between(bend,end,2*t-1)
+}
+
+export function winterTwigs(g,model,level,rings){
   const rnd=jitterSeed((model.cfg.seed??7219)+4133)
   const radius=model.cfg.juvenile?.874:1
   if(model.tips){
     if(level>1)return
-    const lateral=jitterSeed(16747+model.cfg.seed)
+    const lateral=jitterSeed(16747+model.cfg.seed),side=jitterSeed(6241+model.cfg.seed)
     for(const {p,reach,spray,outward,knuckle} of model.tips){
       const end=move(reach,spray.v,spray.r*rnd(.361,.627))
-      const span=radius*rnd(.0058,.0092)
+      const span=radius*rnd(.0063,.0096)
       const length=rnd(.018,.032)
       const bearing=p.x*3.17+p.z
       const direction=polar(bearing,1,rnd(-.17,1.371)).addScaledVector(outward,.543).normalize()
@@ -96,15 +101,26 @@ export function winterTwigs(g,model,level){
           .addScaledVector(direction,.046*spray.r)
         bend.y-=spray.r*.034
         extension(g,p,bend,end,spray.v,span,length)
-        const start=between(knuckle,p,lateral(.607,.978))
+        const ring=rings.get(p)
+        const start=node(knuckle,ring,p,lateral(.607,.978))
         const tip=move(start,direction,lateral(.267,.649)*spray.r)
         tip.y+=.121*spray.r
         taper(g,start,tip,span*1.066,twig)
         if(second){
-          const internode=between(knuckle,p,lateral(.059,.532))
+          const internode=node(knuckle,ring,p,lateral(.059,.532))
           const v=polar(bearing+2.38,.843,lateral(.159,.772)).addScaledVector(outward,.419)
           const q=move(internode,v,lateral(.234,.517)*spray.r)
-          taper(g,internode,q,span*1.179,twig)
+          if(ring){
+            // Secondary shoots follow the parent wood a short way
+            // before diverging and bending up to their dormant tips.
+            const join=move(between(internode,q,.467),outward,side(.037,.134)*spray.r)
+            join.y-=spray.r*side(.021,.084)
+            elbow(g,internode,join,q,span*1.355,twig)
+            const dir=move(outward,direction,-.66).normalize()
+            const tip=move(join,dir,spray.r*side(.184,.479))
+            tip.y+=spray.r*.123
+            taper(g,join,tip,span*.897,twig)
+          }else taper(g,internode,q,span*1.179,twig)
           if(third){
             const origin=between(bend,end,lateral(.001,.626))
             taper(g,origin,move(origin,v,.263*spray.r),span*.791,twig)

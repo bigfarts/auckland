@@ -2,6 +2,7 @@ import * as T from '../../vendor/three/three.module.js'
 import {jitterSeed,clamp} from './world.js'
 import {vec,up,move,polar,tint,tau} from './vegetation-geometry.js'
 import {vergeCoordinates} from './vegetation-lawn.js'
+import {fallenLeavesVisible} from './canopy-calendar.js'
 import {windTime} from '../materials.js'
 
 // Contact details for trunks and garden beds. Use the raised pavement
@@ -24,14 +25,64 @@ export function soilMaterials(mat){
         float edge=length(vMapUv);
         vec3 fine=texture2D(mulch,vec2(bedPosition.y,-bedPosition.x)*3.13).rgb;
         float rough=clamp(earth.g*2.57+chips.g*1.16+fine.g*2.46,.11,1.);
-        if(edge>.798+.216*rough)discard;
+        // The cool tint indicates a shallow flower bed. Tree flares,
+        // pots and raised planters retain their warmer, deeper bark.
+        float shallow=step(vColor.r,vColor.g);
+        float scatter=clamp(rough*.729+fine.g*2.37,.0,1.);
+        float rim=mix(.798+.216*rough,.64+.361*scatter,shallow);
+        if(edge>rim)discard;
         vec3 soil=mix(chips*vec3(.817,.794,.893),earth*vec3(.737,.821,.914),smoothstep(.182,.874,edge));
         soil*=clamp(.759+1.747*fine.g,.729,1.198);
         float damp=1.-smoothstep(.036,.213,earth.g+.513*chips.g);
         soil*=mix(vec3(.994,.942,.913),vec3(.716,.749,.761),damp);
-        vec3 lawn=texture2D(bedTurf,bedPosition/2.1).rgb*vec3(.154,.298,.154);
-        float contact=mix(.305,.956,smoothstep(.292,.935,edge+.054*rough));
-        diffuseColor.rgb*=mix(soil,lawn,smoothstep(.586,.787+.214*rough,edge))*contact;
+        vec3 lawn=texture2D(bedTurf,bedPosition/2.1).rgb*vec3(.139,.286,.147);
+        float contact=mix(.305+.253*shallow,.982,smoothstep(.291-.137*shallow,.934-.239*shallow,edge+.054*rough));
+        float bare=edge+.228*shallow*(.557-scatter);
+        float blend=smoothstep(.586-.227*shallow,.787+.188*rough-.159*shallow,bare);
+        diffuseColor.rgb*=mix(soil,lawn,blend)*contact;
+      `)
+  }
+  const litter=mat.autumnLeaf=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  litter.userData.vegetation=true
+  litter.visible=fallenLeavesVisible(mat.weather?.canopyDay?.value)
+  litter.customProgramCacheKey=()=>mat.lamina?'Fallen leaves with veins':'Fallen leaves'
+  litter.onBeforeCompile=s=>{
+    s.uniforms.litterDay=mat.weather?.canopyDay||{value:46}
+    const varyings='varying vec3 fallenLeaf; varying vec2 leafCell;\n'
+    s.vertexShader=varyings+'uniform float litterDay;\n'+s.vertexShader
+      .replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        vec2 dates=floor(abs(uv));
+        float age=litterDay-dates.x;
+        if(age<0.||age>=dates.y){
+          gl_Position=vec4(2.,2.,2.,1.);
+          return;
+        }
+        fallenLeaf=vec3((fract(abs(uv))-.021)/.958,step(uv.y,0.));
+        leafCell=mod(dates,2.);
+        float dry=smoothstep(3.,min(34.,dates.y),age);
+        vColor.rgb*=mix(vec3(1.064,1.033,.981),vec3(.527,.637,.726),dry);
+      `)
+    if(mat.lamina)s.uniforms.leafAtlas={value:mat.lamina}
+    const lobes=mat.lamina?`
+      vec4 tissue=texture2D(leafAtlas,(leafCell+.004+.992*fallenLeaf.xy)*.5,-.37);
+      if(tissue.a<.48)discard;
+      diffuseColor.rgb*=clamp(.512+2.94*tissue.g,.53,1.54);
+    `:`
+      float a=atan(x,h-.43);
+      float lobes=.791+.169*cos(5.*a)+.061*cos(13.*a);
+      if(x*x+4.*(h-.5)*(h-.5)>lobes)discard;
+    `
+    s.fragmentShader=varyings+(mat.lamina?'uniform sampler2D leafAtlas;\n':'')+s.fragmentShader
+      .replace('#include <map_fragment>',`
+        float x=fallenLeaf.x*2.-1.,h=fallenLeaf.y;
+        if(fallenLeaf.z>.5){${lobes}}else{
+          float span=3.87*h*(1.-h)*(1.23-.52*h);
+          if(abs(x)>span)discard;
+          float rib=abs(fract(7.*h-1.57*abs(x))-.5);
+          diffuseColor.rgb*=.914+.191*(1.-smoothstep(.012,.12,rib));
+        }
+        diffuseColor.rgb*=1.+.327*(1.-smoothstep(.009,.049,abs(x)+.02*h));
       `)
   }
   const blades=mat.plantLitter=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
@@ -127,12 +178,12 @@ export function plantingBed(site,x,z,r,key,canopy=false){
   }
   const rnd=jitterSeed(key)
   const g=b.batch('plantBed'),steps=canopy?17:10
-  const c=canopy?tint(0xfff4e2):tint(0xc1a485)
-  const lift=canopy?clamp(r*.087,.036,.102):.032
+  const c=canopy?tint(0xfff4e2):tint(0xf3f9ec)
+  const lift=canopy?clamp(r*.087,.036,.102):.022
   const normal=vec(site.elevation(x-.33,z)-site.elevation(x+.33,z),.66,
     site.elevation(x,z-.33)-site.elevation(x,z+.33)).normalize()
   const centre=g.p.length/3
-  b.vert(g,vec(x,y+.141+lift,z),normal,c,0,0,.397)
+  b.vert(g,vec(x,y+.141+lift,z),normal,c,0,0,canopy?.397:.708)
   const angle=rnd(0,tau)
   for(let i=0;i<steps;i++){
     const a=i*tau/steps,dx=Math.cos(a),dz=Math.sin(a)
@@ -143,7 +194,8 @@ export function plantingBed(site,x,z,r,key,canopy=false){
     for(const ring of [.517,1]){
       const u=x+ring*dx*amount,v=z+ring*dz*amount
       const h=site.elevation(u,v)+.14+lift*(1-ring)**2
-      b.vert(g,vec(u,h,v),normal,c,dx*ring,dz*ring,.54+.537*ring)
+      const light=canopy?.54+.537*ring:.791+.209*ring
+      b.vert(g,vec(u,h,v),normal,c,dx*ring,dz*ring,light)
     }
     const j=centre+1+i*2,k=centre+1+((i+1)%steps)*2
     g.i.push(centre,k,j,j,k,k+1,j,k+1,j+1)

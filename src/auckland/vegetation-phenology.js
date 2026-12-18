@@ -1,16 +1,12 @@
 import {BufferAttribute} from '../../vendor/three/three.module.js'
-import {canopyGLSL} from './canopy-calendar.js'
+import {canopyGLSL,seasonalFamily} from './canopy-calendar.js'
 
 // Each leaf spray is several connected triangles. All of its vertices
 // must fall on the same day, including the ones shared along its fold.
 // Tag canonical geometry once, independent of the number of instances.
 export function seasonalShoots(g,form){
   if(g.attributes.leafOrder)return g
-  const kind=form.startsWith('road-')?form.slice(5):form
-  const family=kind==='lime'?2:kind==='poplar'?3:
-    kind==='young'||kind==='standard'||kind==='verge'?4:
-    kind==='plane'||kind==='avenue'||kind.startsWith('vault')?1:
-    kind==='coast'||kind==='rock'?5:0
+  const family=seasonalFamily(form)
   const {count}=g.attributes.position
   const order=new Uint8Array(count*2)
   if(family){
@@ -58,7 +54,10 @@ export function leafCalendar(s,mat,shoot,lit){
         float late=canopyDay+26.*(phase-.5);
         if(late>218.)canopy.x=smoothstep(269.,302.,late);
       }
-      if(shootRank>=canopy.x){
+      // Woody petioles are separate mesh islands on the closest
+      // shoots. Retain them through partial defoliation to keep
+      // the remaining leaves connected.
+      if(shootRank>=canopy.x${shoot?'&&(uv.x>=0.||canopy.x<=.001)':''}){
         gl_Position=vec4(2.,2.,2.,1.);
         return;
       }

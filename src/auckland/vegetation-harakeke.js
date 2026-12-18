@@ -7,63 +7,115 @@ import {jitterSeed} from './world.js'
 import {habit,seasonalPart} from './vegetation-garden-calendar.js'
 
 const turn=2.39996323
-function leaf(g,level,base,angle,height,arc,age,width,twist,sweep,colour){
-  const n=[9,5,3][level],half=!level?2:1
+// Channelled basal sheaths open out into broad blades. Only the upper
+// third of a mature leaf falls back, with thin strips at a worn tip
+// parting to either side of the vascular fibres. Keep all detail inside
+// the planting envelope, especially along the CMJ traffic barriers.
+function leaf(g,level,base,angle,height,arc,age,width,twist,sweep,colour,dry,seed){
+  const rnd=jitterSeed(seed)
+  const n=level===2?3:level?5:age<.21?6:age>.61?10:8
+  const half=level?1:2
   const outward=polar(angle,1),normal=polar(angle+Math.PI/2,1)
-  const curve=.051+.887*age**2.18
-  const fold=.35-.16*age
-  const w=width*[1,1.32,2.18][level]
+  const hinge=rnd(.486,.702),weathered=dry||age>.347&&rnd()<.429
+  const tear=!level&&weathered&&rnd()<(dry?.664:.41)
+  const curved=.039+.64*age**1.941
+  const curl=(dry?.32:.259)*age**1.549
+  const lap=rnd(-.143,.172),wind=rnd(-.229,.301)
+  const w=width*[.932,1.293,2.11][level]
+  const shade=weathered?tint(dry?0x836335:rnd()<.57?0x9a733d:0x68512a,rnd(.426,.951)):colour
+  const darkEdge=weathered&&rnd()<.571?(rnd()<.5?1:-1):0
   let last
   for(let j=0;j<=n;j++){
     const t=j/n,q=t*t
-    const p=move(base,outward,arc*t*(.604+.396*t))
-    p.y+=height*t*(1-curve*q)
-    p.addScaledVector(normal,sweep*q)
-    const tan=outward.clone().multiplyScalar(arc*(.604+.792*t))
-    tan.addScaledVector(up,height*(1-3*curve*q)).addScaledVector(normal,2*sweep*t).normalize()
+    // Fall back along the direction of the fan. Roll the end about
+    // its own tangent, keeping the two halves joined at the raised keel.
+    const bent=Math.max(0,(t-hinge)/(1-hinge))
+    const p=move(base,outward,arc*t*(.402+.721*t-.123*q))
+    p.y+=height*(t*(1-curved*q)-curl*bent*bent)
+    const wave=.77*lap*Math.sin(Math.PI*t)
+    p.addScaledVector(normal,sweep*q+wave)
+    const tan=outward.clone().multiplyScalar(arc*(.402+1.442*t-.369*q))
+    tan.addScaledVector(up,height*(1-3*curved*q-2*curl*bent/(1-hinge)))
+      .addScaledVector(normal,2*sweep*t+2.419*lap*Math.cos(Math.PI*t)).normalize()
     const rib=cross(normal,tan)
-    const edge=cross(tan,rib).applyAxisAngle(tan,twist*q)
+    const roll=twist*t*(.273+.727*t)+wind*Math.sin(4.061*t)
+    const edge=cross(tan,rib).applyAxisAngle(tan,roll)
     const face=cross(edge,tan)
     const idx=g.p.length/3
     if(j===n){
-      g.vertex(p,face,colour,-3.5,1,.86)
-      for(let k=0;k<half;k++)g.i.push(last+k,last+k+1,idx)
+      if(!tear){
+        g.vertex(p,face,shade,-3.5,1,.914)
+        for(let k=0;k<half;k++)g.i.push(last+k,last+k+1,idx)
+      }else for(let k=0;k<2;k++){
+        const sign=k?1:-1
+        const q=move(p,edge,sign*w*rnd(.14,.597)).addScaledVector(tan,rnd(-.218,.072))
+        q.y-=rnd(.026,.231)
+        const i=g.vertex(q,move(face,edge,rnd(-.397,.387)).normalize(),shade,-3.5+.174*sign,1,.827)
+        g.i.push(last+k,last+k+1,i)
+      }
       break
     }
-    const r=.5*w*(.924+.149*Math.sin(t*3.142)-.753*q*q)
+    const fold=.21+.516*(1-t)**2-.093*age
+    const r=.5*w*(.929+.193*Math.sin(t*3.063)-.697*q*t)
+    const light=.277+.758*Math.min(1,1.32*t)
     for(let k=0;k<=half;k++){
       const u=2*k/half-1
-      const node=move(p,edge,u*r).addScaledVector(face,Math.abs(u)*r*fold)
-      const direction=move(face,edge,-u*fold*1.74).normalize()
-      // Negative U selects the longitudinal fibre and dark margin in
-      // the common leaf shader, retaining the regular depth material.
-      g.vertex(node,direction,colour,-3.5+.5*u,t,.323+.713*Math.min(1,1.43*t))
+      const edgeWear=darkEdge!==0&&u===darkEdge&&j+2===n
+      const worn=weathered&&(edgeWear||j===n-1&&tear)
+      const node=move(p,edge,u*r*(edgeWear?.757:1)).addScaledVector(face,Math.abs(u)*r*fold)
+      const direction=move(face,edge,-u*fold*1.772).normalize()
+      // Negative U selects the longitudinal fibre and pigmented margin
+      // in the common strap material, retaining the regular depth pass.
+      const c=worn?shade:colour
+      g.vertex(node,direction,c,-3.5+.5*u,t,light*(k===1&&!level?1.104:.974))
     }
     if(j)for(let k=0;k<half;k++)g.quad(last+k,idx+k)
     last=idx
   }
 }
 
+// NZPCN describes the woody 3-sided erect capsules and the red six-
+// tepalled flowers. Open a few tips so the cream filament stands clear
+// of the bract. Older capsules stay black on the persistent kōrari.
 function bud(g,p,axis,dry,rnd){
-  const w=dry?.028:.023,l=dry?rnd(.194,.318):rnd(.113,.172)
-  const direction=axis.clone().normalize(),q=move(p,direction,l)
-  const tip=dry?tint(0x382421):tint(0xb66b31)
-  const colour=dry?tint(0x522c21):tint(0x9b402b,rnd(.81,1.138))
-  const a=g.vertex(p,direction,colour,.5,0,.662)
-  for(let i=0;i<3;i++){
-    const edge=axisFor(direction,2.094395*i)
-    g.vertex(move(between(p,q,.512),edge,w),edge,colour,i/3,.512)
-    g.vertex(move(between(p,q,.871),edge,w*.731),edge,colour,i/3,.871)
+  const open=!dry&&rnd()<.557
+  const w=dry?rnd(.023,.036):rnd(.019,.027)
+  const l=dry?rnd(.193,.361):rnd(.101,.178)
+  const direction=axis.clone().normalize()
+  const q=move(p,direction,l)
+  const tip=dry?tint(0x2e2724):tint(0xb85531)
+  const colour=dry?tint(rnd()<.67?0x372523:0x4a3228):tint(0x902e1e,rnd(.814,1.163))
+  const count=open?4:3
+  const a=g.vertex(p,direction,colour,-1,0,.499)
+  const radial=[]
+  for(let i=0;i<count;i++){
+    const edge=axisFor(direction,6.283185*i/count)
+    radial.push(edge)
+    g.vertex(move(between(p,q,.436),edge,w),edge,colour,-1,.431,i%2?.874:1.044)
+    g.vertex(move(between(p,q,.873),edge,w*(open?.919:.731)),edge,colour,-1,.813)
   }
-  const end=g.vertex(q,direction,tip,.5,1)
-  for(let i=0;i<3;i++){
-    const u=a+1+i*2,v=a+1+(i+1)%3*2
+  const end=g.vertex(q,direction,tip,-1,1)
+  for(let i=0;i<count;i++){
+    const u=a+1+i*2,v=a+1+(i+1)%count*2
     g.i.push(a,v,u,u,v,v+1,u,v+1,u+1,u+1,v+1,end)
+    if(!open)continue
+    const edge=radial[i]
+    const q1=move(q,edge,1.241*w).addScaledVector(direction,rnd(.011,.024))
+    const k=g.vertex(q1,move(direction,edge,-.667).normalize(),tip,-1,1)
+    g.i.push(u+1,v+1,k)
+  }
+  if(open){
+    const c=tint(0xc78b40),edge=radial[0]
+    const stem=move(q,direction,rnd(.039,.068))
+    const k=g.vertex(move(q,edge,.005),edge,c,-1,0)
+    g.vertex(move(q,edge,-.005),edge,c,-1,0)
+    g.vertex(stem,direction,c,-1,1)
+    g.i.push(k,k+1,k+2)
   }
 }
 
 function stalk(g,level,base,a,top,dry,rnd){
-  const dark=tint(dry?0x392e23:0x552c22)
+  const dark=tint(dry?0x362f2b:0x522b21)
   const phase=polar(a+.83,rnd(.421,1.571))
   const at=t=>between(base,top,t).addScaledVector(phase,t*(t-1))
   const n=dry?7:9
@@ -133,8 +185,8 @@ export function harakeke(g,level,flower){
       const sweep=rng(-.719,.683)
       const light=rng(.791,1.167)*(1.039-.261*age)
       if(level===1&&j%3===1||level===2&&(j%4!==1||i%3===2))continue
-      const c=tint(dry?0x77583b:cool?0x495e48:0x586437,light)
-      leaf(g,level,base,angle,height,arc,age,width,twist,sweep,c)
+      const c=tint(dry?0x76532e:cool?0x405c47:0x4a6136,light)
+      leaf(g,level,base,angle,height,arc,age,width,twist,sweep,c,dry,4271+i*127+j*973)
     }
   }
   if(flower)for(let i=0;i<3;i++){

@@ -1,4 +1,6 @@
 import {bridgeCoordinate} from './crossing.js'
+import {surfaceAt} from './archive.js'
+import {openTasman} from './water-coast-sites.js'
 import {pathBounds} from './world.js'
 
 // A cliff or dune does not end in a ruler-straight line. Build the
@@ -10,13 +12,16 @@ const support=4,kernel=[1,3,6,9,12,9,6,3,1],total=50
 export function strand(b){
   const {cx,cz,ox,oz,size,region}=b
   const r=size*.5+support+1
+  const exposed=openTasman(cx,cz)
+  const apron=exposed?112:31
   const kinds=[]
-  for(const tile of region.near(cx,cz,r)){
+  for(const tile of region.near(cx,cz,r+apron)){
     const {x,z}=tile
     for(const [k,,p,code] of tile.a){
       if(k!==8)continue
       const box=pathBounds(p,.1,x,z)
-      if(box.a>=cx+r||box.b>=cz+r||box.c<=cx-r||box.d<=cz-r)continue
+      const a=r+(!code?apron:0)
+      if(box.a>=cx+a||box.b>=cz+a||box.c<=cx-a||box.d<=cz-a)continue
       kinds.push({p,x,z,code:code||0})
     }
   }
@@ -27,13 +32,45 @@ export function strand(b){
   const off=support+.5
   // Where both a beach and a rock shelf are mapped, keep the shelf.
   kinds.sort((a,b)=>(a.code===1)-(b.code===1))
-  for(const {p,x,z,code} of kinds){
+  // Polygons from different tides stop short of the lower foreshore,
+  // especially at Piha. Mark a search band to either side of sand only.
+  function outline({p,x,z}){
     g.beginPath()
     for(let j=0;j<p.length;j+=2)g.lineTo(x-ox+p[j]*.1+off,z-oz+p[j+1]*.1+off)
-    g.fillStyle=palette[code]
+    g.closePath()
+  }
+  g.strokeStyle='#000003'
+  g.lineWidth=2*apron
+  g.lineJoin='round'
+  for(const feature of kinds)if(!feature.code){
+    outline(feature)
+    g.stroke()
+  }
+  for(const feature of kinds){
+    outline(feature)
+    g.fillStyle=palette[feature.code]
     g.fill()
   }
   const rgb=g.getImageData(0,0,side,side).data
+  // Keep the search marks only on low bare surfaces. The one-metre
+  // substrate grid also drives the blade exclusion mask at the shore.
+  const limit=exposed?3.283:.752
+  for(let j=0,k=0;j<side;j++)for(let i=0;i<side;i++,k+=4){
+    if(rgb[k]||rgb[k+1]||!rgb[k+2]||rgb[k+2]>3)continue
+    const x=ox+i-support,z=oz+j-support,s=region.at(x,z)
+    const h=surfaceAt(s,x,z)
+    const u=s?.zone[((x-s.x)>>2)+300*((z-s.z)>>2)]
+    let salt=s&&h<limit&&(u===0||u===8||u===11)
+    // On steep western beaches the surveyed dry sand can rise more
+    // than 2 m before reaching the mapped polygon. Only cross the
+    // upper strip where its aerial colour is also consistent with sand.
+    if(salt&&h>1.58){
+      const w=s.colour[((x-s.x)>>3)+150*((z-s.z)>>3)]
+      const r=w>>11,g=(w>>5)&63,b=w&31
+      salt=g<=r+b+4&&b>=r*.72&&r+b>13
+    }
+    rgb[k+2]=salt?Math.round(Math.min(1,(limit-h)*3.21)*255):0
+  }
   const rows=new Uint16Array(n*side*3)
   const field=new Uint8Array(n*n*3)
   for(let j=0;j<side;j++)for(let i=0;i<n;i++){

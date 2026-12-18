@@ -21,11 +21,35 @@ export const ranges=[
   [32,43,83,105],
   [83,105,2000,2001]
 ]
+
+// Keep both sides of a transition in sync on CPU, screen and shadows.
+// A narrow lens can make a distant tree fill the frame. Retain its
+// middle model for longer, leaving visibility and the close range alone.
+const lensGain=[.599,.272,.179]
+export function plantBands(mat){
+  const bands=mat.plantBands??=ranges.map(r=>new T.Vector4(...r))
+  const fov=mat.plantLens?.fov??50
+  if(mat.plantFov!==fov){
+    mat.plantFov=fov
+    const focus=T.MathUtils.smoothstep(38-fov,0,21)
+    const far=1+focus*lensGain[mat.plantQuality??1]
+    bands[1].z=bands[2].x=ranges[1][2]*far
+    bands[1].w=bands[2].y=ranges[1][3]*far
+  }
+  return bands
+}
+
 // Resolve the many folds of small herbs closer to the camera than
 // high branches. The two profiles meet at a plant height of about 4.6 m.
 export const treeScale=(height,quality)=>
   clamp(Math.min(.289+.097*height,.51+.049*height),.31,1.48)*[.57,1,1.24][quality]
-export const leafRange=quality=>quality===2?19.6:quality?14.2:0
+// Mobile uses the folded tips in the evergreen and shrub models,
+// confined to a reach of about two metres.
+export function leafRange(quality,shrub=false){
+  if(quality===0)return shrub?1.783:2.357
+  const distance=quality===2?19.6:14.2
+  return shrub?distance*.47:distance
+}
 export const needleRange=1.253
 // Connected swathes read as one silhouette well beyond the distance
 // at which a single shrub or clump can be resolved.
@@ -199,8 +223,10 @@ function needleSheet(){
 // individual blades. Otherwise close foliage casts an oversized flat shadow.
 const recede=`
   vec3 attachment=(modelMatrix*instanceMatrix*vec4(shootRoot,1.)).xyz;
-  float fade=smoothstep(.52*tipRange,tipRange+.001,distance(plantEye,attachment));
-  transformed=mix(shootRoot,position,mix(.598,1.,fade));
+  float gap=distance(plantEye,attachment);
+  float fade=smoothstep(.52*tipRange,tipRange+.001,gap);
+  float close=smoothstep(.696,1.567,gap);
+  transformed=mix(shootRoot,position,mix(.598*close,1.,fade));
 `
 const unfurl=`
   float fade=smoothstep(.52*tipRange,tipRange+.001,distance(plantEye,(modelMatrix*instanceMatrix[3]).xyz));
@@ -219,8 +245,10 @@ function register(mat,id,level,m,mode){
   const cutBack=sheet&&level===0
   const key='Auckland vegetation '+mode+(spreading?' mature':'')+(cutBack?' core':'')
   const growth=cutBack?(mode==='needle'?recede.replace('.598','.531'):recede):shoot?unfurl:''
-  const tipScale=mode==='bush'||mode==='bushBlade'||mode==='manawa'?.47:mode==='needle'||mode==='spines'?needleRange:1
-  const veinsEnabled=shoot&&mode!=='spines'&&!m.map&&mat.lamina
+  const shrub=mode==='bush'||mode==='bushBlade'||mode==='manawa'
+  const compact=shrub||mode==='crown'||mode==='blade'
+  const tipScale=mode==='needle'||mode==='spines'?needleRange:1
+  const tissue=shoot&&mode!=='spines'&&!m.map&&(mat.lamina||mat.garden.map)
   // Anchor fresh growth at its petiole. Larger fronds respond more at
   // their tips, leaving the basal strap and woody support stationary.
   const bend=shoot?'smoothstep(0.,.361,length(position))':
@@ -229,11 +257,12 @@ function register(mat,id,level,m,mode){
   const vertex=(s,lighting=false)=>{
     const quality=mat.plantQuality??1
     s.uniforms.plantEye={value:mat.plantEye||new T.Vector3()}
-    s.uniforms.tipRange={value:leafRange(quality)*tipScale}
+    const reach=quality||compact?leafRange(quality,shrub)*tipScale:0
+    s.uniforms.tipRange={value:reach}
     s.uniforms.windTime=windTime
     s.uniforms.standRange={value:id.startsWith('treeBank')?bankRange:mode==='manawa'?500:mode==='stone'?77:0}
     s.uniforms.foliageQuality={value:treeScale(10,quality)}
-    s.uniforms.foliageRange={value:new T.Vector4().fromArray(ranges[level])}
+    s.uniforms.foliageRange={value:plantBands(mat)[level]}
     s.vertexShader=levels+(cutBack?'attribute vec3 shootRoot;\n':'')+
       'uniform float windTime; uniform float tipRange; varying vec2 leafUV;\n'+s.vertexShader
       .replace('#include <begin_vertex>',`
@@ -277,7 +306,7 @@ function register(mat,id,level,m,mode){
   m.onBeforeCompile=(s,r)=>{
     old.call(m,s,r)
     vertex(s,true)
-    if(veinsEnabled)s.uniforms.leafTissue={value:mat.lamina}
+    if(tissue)s.uniforms.leafTissue={value:tissue}
     s.fragmentShader=vary+s.fragmentShader
       .replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n'+dither+silhouette)
     if(!moving)return
@@ -288,20 +317,20 @@ function register(mat,id,level,m,mode){
     s.uniforms.weatherMode=mat.weather?.weatherMode||{value:0}
     s.uniforms.cloudCover=mat.weather?.cloudCover||{value:0}
     s.fragmentShader='uniform vec3 canopyFill; uniform float leafWetness; varying vec4 leafLayer;\n'+lowSun+s.fragmentShader
-    if(veinsEnabled)s.fragmentShader='uniform sampler2D leafTissue;\n'+s.fragmentShader
+    if(tissue)s.fragmentShader='uniform sampler2D leafTissue;\n'+s.fragmentShader
     s.fragmentShader=s.fragmentShader
       .replace('#include <clipping_planes_fragment>',`
         #include <clipping_planes_fragment>
         // Very close passages through soft leaves should not cover the
         // lens with one magnified blade, even off the surveyed paths.
-        if(dot(vViewPosition,vViewPosition)<.161){
-          float reach=smoothstep(.163,.396,length(vViewPosition));
-          float noise=fract(17.389*fract(dot(gl_FragCoord.xy,vec2(.7065,.1582)))+foliagePhase);
+        if(dot(vViewPosition,vViewPosition)<${mode==='bush'?'.574':shoot?'.057':'.161'}){
+          float reach=smoothstep(${mode==='bush'?'.614,.756':shoot?'.143,.238':'.163,.396'},length(vViewPosition));
+          float noise=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))+foliagePhase);
           if(reach<noise)discard;
         }
       `)
       .replace('#include <lights_lambert_pars_fragment>',sheet?diffuseSprigs:scatter)
-      .replace('#include <map_fragment>',m.map?foliageMap(mode):veinsEnabled?bladeTissue:
+      .replace('#include <map_fragment>',m.map?foliageMap(mode):tissue?bladeTissue(!mat.lamina):
         mode==='spines'||mode==='silver'?'':veins+(mode==='strap'?flaxLight:''))
       .replace('#include <opaque_fragment>',`
         ${leafSky}
@@ -313,7 +342,7 @@ function register(mat,id,level,m,mode){
         if(leafUV.x>=0.||leafUV.x< -2.99)gl_FragColor.a=.6875;
       `)
     if(mode==='silver')s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',fernLight)
-    if(mode==='lamina'||mode==='blade')
+    if(mode==='lamina'||mode==='blade'||mode==='bushBlade')
       s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',leafRelief)
     if(mode==='blade'||mode==='crown')
       s.fragmentShader=s.fragmentShader.replace('#include <lights_lambert_fragment>',

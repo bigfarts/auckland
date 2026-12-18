@@ -1,7 +1,7 @@
 // Low-relief details resting on the exact triangles of each ground block.
 import {sealDistance} from './road-footprint.js'
 import {clamp,hash,mix,noise} from './world.js'
-import {footwaySides,usableRoad,vehicleAccess} from './streetscape-access.js'
+import {footwaySides,footwayOffset,usableRoad,vehicleAccess} from './streetscape-access.js'
 import {closest} from './streetscape-survey.js'
 import {westResin} from './streetscape-west-road.js'
 import {reflectors} from './streetscape-studs.js'
@@ -232,9 +232,9 @@ export function surfaceDetails(b,items,mask,res,paint,height){
     if(k===12&&item.id!==1209038690&&(flags&128||flags&32))paths.push([0,w])
     if(k===11)paths.push([0,w])
     if(!turn&&k>=3&&k<=8){
-      const side=footwaySides(flags),gap=k<5?1.27:2.23
-      if(side&1)paths.push([w*.5+gap,1.69])
-      if(side&2)paths.push([-w*.5-gap,1.69])
+      const side=footwaySides(flags)
+      if(side&1)paths.push([w*.5+footwayOffset(item,1),1.69])
+      if(side&2)paths.push([-w*.5-footwayOffset(item,-1),1.69])
     }
     const pitch=(k===11?2.852:1.904)+noise(item.id,317)*.383
     if(turn)for(const strip of [turn.positive,turn.negative]){

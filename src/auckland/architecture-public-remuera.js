@@ -6,7 +6,7 @@ import {shade} from '../mesh.js'
 import {elevation} from './architecture-elevation.js'
 import {field,sill} from './architecture-public-foyer.js'
 import {recess} from './architecture-recess.js'
-import {remuera,stepLevel,stepEdge} from './architecture-public-walk.js'
+import {remuera,stepLevel,stepEdge,forecourt} from './architecture-public-walk.js'
 
 const cream=0xe1ded4,white=0xf0ede4,stone=0xb9b6ad,joint=0x777670
 const rock=0x716d64,black=0x333738,door=0x553724,ink=0x534a3e
@@ -69,6 +69,65 @@ function cornice(b,p,w,front=false){
   }
 }
 
+function brickBed(b,l,r,top){
+  const w=r-l,mid=(r+l)*.5
+  const v=2.427,front=v+.862,back=v-.862
+  const edge=0x9c5640
+  b.box(mid,top-.408,v,w,.751,1.724,0x503e2c,'rock',.355)
+  b.face('rock',0x68492f,[l,top,front],[r,top,front],[r,top,back],[l,top,back])
+  for(const z of [front,back]){
+    b.box(mid,top-.362,z,w,.832,.166,edge,'archBrick')
+    b.box(mid,top+.049,z,w+.013,.069,.183,0xb4684f,'archBrick')
+  }
+  for(const x of [l+.078,r-.078]){
+    b.box(x,top-.362,v,.151,.832,1.676,edge,'archBrick')
+    b.box(x,top+.056,v,.179,.069,1.68,0xae6348,'archBrick')
+  }
+}
+function bench(b,x){
+  const z=3.763,timber=0xd2c5ac,frame=0x3a3b36
+  const p=b.worldPoint(x,0,z)
+  const y=b.ground(p.x,p.z)-p.y+.143
+  if(b.level){
+    b.box(x,y+.417,z,1.873,.142,.471,frame)
+    b.box(x,y+.593,z-.218,1.856,.482,.071,timber)
+    return
+  }
+  for(let k=0;k<5;k++)b.box(x,y+.427,z+.092*(k-2),1.852,.044,.081,timber)
+  for(let k=0;k<4;k++)b.box(x,y+.528+k*.079,z-.201-.013*k,1.852,.069,.041,timber)
+  for(const side of [-1,1]){
+    const u=x+side*.758
+    for(const sign of [-1,1]){
+      b.line(u,y-.121,z+sign*.239,u,y+.386,z+sign*.129,.052,.041,frame,'metal')
+      b.box(u,y+.006,z+sign*.209,.079,.029,.131,frame)
+    }
+    b.line(u,y+.379,z-.159,u,y+.844,z-.293,.039,.052,frame,'metal')
+    b.box(u,y+.365,z,.061,.093,.51,frame)
+    b.box(u,y+.633,z-.032,.047,.027,.374,frame)
+    b.line(u,y+.411,z+.103,u,y+.631,z+.174,.027,.035,frame,'metal')
+  }
+}
+
+function terrace(b,low){
+  const w=forecourt.side*2
+  let start=stepEdge(a.stairs)
+  for(const [end,absolute] of forecourt.lower){
+    const y=absolute-low
+    b.box(0,y-.38,(start+end)*.5,w,.76,end-start,0xa29f95,'plaster',.707)
+    b.box(0,y-.017,end-.024,w+.022,.027,.046,0x747570)
+    start=end
+  }
+  for(const side of [-1,1]){
+    const x=side*1.717
+    b.pipe([x,.321,3.327],[x,.114,4.537],.022,black,'metal',.022,7,true)
+    for(const [y,z] of [[.321,3.327],[.114,4.537]]){
+      b.pipe([x,y-.936,z],[x,y,z],.021,black,'metal',.021,7,false)
+    }
+  }
+  if(b.level>1)return
+  for(const [l,r,height] of forecourt.beds)brickBed(b,l,r,height-low)
+  for(const x of forecourt.seats)bench(b,x)
+}
 function steps(b,low){
   const y=a.deck-low
   const base=y-.936
@@ -147,6 +206,7 @@ function portal(b,e,p,foot,h,low){
     b.pipe([x,crest-.057,.054],[x,crest+.588,.054],.064,cream,'paint',.048,8,true)
   }
   steps(b,low)
+  terrace(b,low)
 }
 
 export function remueraSide(b,e,p,i,foot,h,low,bounds,grade){

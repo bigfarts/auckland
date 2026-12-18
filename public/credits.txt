@@ -166,6 +166,11 @@ The appearance of pōhutukawa and kauri leaves follows the species descriptions 
 https://www.nzpcn.org.nz/flora/species/metrosideros-excelsa/
 https://www.nzpcn.org.nz/flora/species/agathis-australis/
 
+The relative brightness of clipped grass, pasture and taller seed heads uses local photographs of Albert Park and Cornwall Park as visual references.
+https://www.myguideauckland.com/things-to-do/albert-park
+https://www.rnz.co.nz/news/national/378567/aucklanders-dig-albert-park-tunnel-plan
+https://cornwallpark.co.nz/whats-on/fun-facts-about-cornwall-park-farm
+
 Princes Street brackets, parking and crossing lamps. KartaView contributor 40982, sequence 3315317, frames 252–298 including photos 1200377789, 1200377929, 1200378069 and 1200378357, December 2020, CC BY-SA 4.0. Visual references only. Waka Kotahi NZ Transport Agency pedestrian crossing specifications supplied the disc and band dimensions.
 https://kartaview.org/details/3315317/269
 https://kartaview.org/details/3315317/277
@@ -523,3 +528,25 @@ https://mollerarchitects.com/project/te-atatu-peninsula-community-centre-library
 The Grafton Gully section of Wellesley Street East uses the same Auckland survey and orthophotography. The upper roadway, its approaches, crossfall and pavement markings were reconstructed in one local coordinate system. The structure below is an interpretation informed by the following sources.
 https://cdn.ymaws.com/concretenz.org.nz/resource/resmgr/docs/conf/2003/session4_1combined.pdf
 https://www.oxcon.co.nz/projects/grafton-gully-cycleway-wellesley-street-bridge
+
+The Auckland coast
+Shallow water follows the measured land surface at a fixed waterline. Refraction, exposed west coast breakers and the quieter wash in the gulf are modelled. Reference photographs informed the colours, grain and wet sand. The application does not include these photographs.
+Watercare, Takapuna Beach
+https://www.watercare.co.nz/home/about-us/latest-news-and-media/helping-to-improve-stormwater-quality-at-takapuna-beach
+Takapuna Boating Club
+https://www.takapunaboating.org.nz/
+Weekend Path, Auckland beaches
+https://weekendpath.com/camping-auckland/
+Ed O’Keeffe, Piha Beach from Lion Rock
+https://www.edwud.com/piha-beach-from-lion-rock/
+Go New Zealand, Piha west coast
+https://www.newzealand.com.au/tours/west-coast-wilderness-experience
+
+West coast rock faces and harbour water
+Cliff relief follows steep gradients in the Auckland LiDAR survey. Individual joints, facets and ledges are inferred. The following photographs informed daylight water colour and reflections. No images from these pages are distributed.
+Ollie Craig, Aerial View of Auckland Skyline and Harbor Bridge
+https://www.pexels.com/photo/aerial-view-of-auckland-skyline-and-harbor-bridge-32947329/
+MrSeabody, Auckland Harbour Bridge, August 2024
+https://commons.wikimedia.org/wiki/File:Auckland_Harbour_Bridge_-_August_2024.jpg
+Robert Linsdell, Auckland Harbour Bridge aerial
+https://commons.wikimedia.org/wiki/File:Auckland_Harbour_Bridge_aerial.jpg

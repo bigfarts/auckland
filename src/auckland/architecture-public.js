@@ -15,6 +15,11 @@ import {field,sill,entry} from './architecture-public-foyer.js'
 import {recess,footing} from './architecture-recess.js'
 import {remueraSide} from './architecture-public-remuera.js'
 import {edenVillage} from './architecture-public-eden.js'
+import {northcoteChurch} from './architecture-public-northcote.js'
+import {greyLynnStation} from './architecture-public-greylynn.js'
+import {devonportRoof,devonportWall} from './architecture-public-library.js'
+import {birkenheadWall} from './architecture-public-birkenhead.js'
+import {peninsula} from './architecture-public-peninsula.js'
 
 const limestone=0xd4cebd,metal=0x777977,concrete=0x938f85
 
@@ -87,12 +92,14 @@ function frontage(b,m,p,e,low,i){
   const foot=Math.min(-.355,bottom-.434,y-.277)
   const bounds={left:l,right:r,base:foot,head:h,z:.007}
   if(p.branch==='remuera')return remueraSide(b,e,p,i,foot,h,low,bounds,grade)
+  if(p.branch==='devonport'&&p.door)return devonportWall(b,m,e,p,i,foot,grade)
+  if(p.branch==='birkenhead')return birkenheadWall(b,m,e,p,i,foot,grade)
   const gap=h-y
   if(gap<1.575||w<1.281){
     skin(b,p,l,r,foot,h)
     return
   }
-  const appliance=p.use==='station'&&(p.branch==='greylynn'?i===7:main)
+  const appliance=p.use==='station'&&(p.branch==='greylynn'?i===9:main)
   if(appliance&&applianceFront(b,e,p,l,r,foot,h,bounds,grade)){
     gutter(b,p,e,bounds,grade,foot,h)
     return
@@ -133,6 +140,7 @@ export function publicBuilding(b,m,outline,lines,low){
   const {r,s,id}=m
   if(!publicShell(r)||bridgeClearances.has(id)||landmark(m.x,m.z,id))return false
   if(id===4012643&&lines.length===18)return edenVillage(b,lines)
+  if(id===3910090&&lines.length===36)return northcoteChurch(b,m,lines,low)
   const walk=retailWalk(m,b.region)
   // Preserve bespoke shops and mapped covered footways. A small setback
   // can be carried directly into the clipped roof without changing access.
@@ -144,6 +152,8 @@ export function publicBuilding(b,m,outline,lines,low){
     outline=lines.map(e=>[e.x,e.z])
   }
   const p=publicPlan(b,m,lines,walk)
+  if(p.branch==='teatatu'&&lines.length===12)return peninsula(b,m,p,lines,low)
+  if(id===3989897&&lines.length===12)return greyLynnStation(b,m,p,lines,low)
   const holes=r[11]?.map(path=>corners(path,s))||[]
   const profileData=profile(m)
   const colour=r[5]||0x606460
@@ -157,6 +167,10 @@ export function publicBuilding(b,m,outline,lines,low){
       b.at(e.cx,low,e.cz,e.yaw,()=>frontage(b,m,p,e,low,i))
       fascia(b,e,low+p.height,height,p.body,p.trim,false,!p.sloped,p.material)
     }
+  }
+  if(p.branch==='devonport'){
+    devonportRoof(b,lines[0],low)
+    return true
   }
   const layers=upperFloors(s,profileData,p.height,r[10]||[])
   for(const layer of layers){

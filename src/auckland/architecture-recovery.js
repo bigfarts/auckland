@@ -6,7 +6,7 @@ import {recovered} from './architecture-recovery-data.js'
 const copies=new WeakMap()
 export function recoverRoof(r){
   if(r[12]?.length||r[6]!==1&&r[6]!==2)return r
-  const shape=recovered[r[0]]
+  const shape=r[14]||recovered[r[0]]
   if(!shape)return r
   let copy=copies.get(r)
   if(!copy){

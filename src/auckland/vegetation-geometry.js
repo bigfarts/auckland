@@ -85,6 +85,9 @@ export function limb(surface,path,radii,sides,colour,{phase=0,root=false,steps=1
     }
     previous=first
   }
+  // A lateral can attach between control points. Its actual bearing
+  // follows the rendered, rounded arc including the extra rings.
+  return points
 }
 
 // The photo atlas contains different species of leafy branch. Divide
@@ -95,13 +98,15 @@ const boxes=[
   [.002,.532,.494,.998],[.504,.532,.998,.998],
   [.002,.003,.494,.524],[.504,.003,.998,.524]
 ]
-export function spray(surface,o,u,v,width,length,col,box,fold){
+export function spray(surface,o,u,v,width,length,col,box,fold,twisted=false){
   const [left,low,right,high]=boxes[box],normal=cross(u,v)
   const cols=fold?2:1,rows=fold>1?2:1
   for(let j=0;j<=rows;j++){
     const t=j/rows
     const mid=move(o,v,length*t).addScaledVector(normal,width*fold*.078*t*t)
-    const twist=fold?.38*t*Math.sin(o.x*2.43+o.y):0
+    // A small lateral keeps its rolling outer edge and a different
+    // normal on either side, even when its centre crease is subpixel.
+    const twist=(fold||twisted)?.38*t*Math.sin(o.x*2.43+o.y):0
     const edge=move(u,normal,twist).normalize()
     const n=move(normal,u,-twist).addScaledVector(v,-.17*fold*t)
     for(let i=0;i<=cols;i++){

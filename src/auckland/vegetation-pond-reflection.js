@@ -123,19 +123,42 @@ void main(){
   float grainA=grain(p*.426);
   float grainB=grain(p*2.718);
   float silt=.543*grainA+.284*grainB+.173*grain(p*10.);
+  float rootlets=.76;
+  if(covered<.45)rootlets=grain(p*13.62)+.52*grain(p*37.98);
+  if(formal<.5){
+    // At a high bank the measured ground can obscure the water well
+    // inside its mapped outline. Follow the vertical clearance instead
+    // of drawing exposed triangles at the crest of the retaining fill.
+    float gap=shore.y-surface.y+surface.z;
+    if(gap<.078){
+      float brace=covered<.45?rootlets:grain(p*13.62)+.26;
+      float rim=.012+.019*(grainB-.5)+.013*(brace-.76);
+      rim+=.006*(grain(p*43.21)-.5)*(1.-blur);
+      if(gap<max(.002,rim)*(1.-.875*smoothstep(.21,1.89,covered)))discard;
+    }
+    // Fingerlets of silt alternate with small inlets up to 5 cm
+    // across the foot of the slope. Keep fountains and stone coping sharp.
+    covered+=.056*(grainB-.5)+.036*(rootlets-.76);
+  }
   if(covered<0.){
     if(dot(face,face)>1.e-19)n=normalize(face);
-    vec2 uv=(p+shore.y*vec2(.317,.443))*.671;
+    vec2 site=p;
+    if(formal<.5){
+      // Continue the surveyed coordinates and texture scale used in
+      // vegetation-floor. The camera/harbour axes can point elsewhere.
+      vec2 row=vec2(${Math.cos(home.angle)},${Math.sin(home.angle)});
+      site=vec2(dot(row,p),dot(vec2(-row.y,row.x),p))+vec2(${home.x},${home.z});
+    }
+    vec2 uv=formal>.5?(p+shore.y*vec2(.317,.443))*.671:vec2(site.y,-site.x)*.791;
     vec3 gravel=texture2D(grit,uv).rgb;
-    vec3 soil=texture2D(mud,p*.759).rgb;
+    vec3 soil=texture2D(mud,site*.632).rgb;
     float wet=1.-smoothstep(.011,.23,-covered+.167*(silt-.5));
-    vec3 earth=mix(soil*vec3(.685,.814,.774),gravel*vec3(.187,.236,.211),smoothstep(.318,.949,silt));
-    vec3 reed=texture2D(bankTurf,p*.477).rgb*vec3(.193,.532,.327);
-    float rootlets=grain(p*13.62)+.52*grain(p*37.98);
-    float cover=smoothstep(.237,.93,-covered+.411*(silt-.351)+.263*(rootlets-.51));
+    vec3 earth=mix(soil*vec3(.536,.758,.831),gravel*vec3(.144,.176,.152),smoothstep(.217,.793,silt));
+    vec3 reed=texture2D(bankTurf,site/2.1).rgb*vec3(.131,.309,.136);
+    float cover=smoothstep(.078,.832,-covered+.529*(silt-.31)+.316*(rootlets-.569));
     earth=mix(earth,reed,cover*.847);
     vec3 stone=gravel*vec3(.701,.721,.746)*(.847+.371*grainB);
-    vec3 bank=mix(earth,stone,formal)*(1.-.431*wet);
+    vec3 bank=mix(earth,stone,formal)*(1.-mix(.354,.431,formal)*wet);
     float beam=shadow(n)*max(0.,dot(sun,n));
     bank*=vec3(.287,.347,.416)*diffuseFlux+vec3(1.482,1.394,1.331)*beam*solarFlux;
     float gleam=pow(clamp(dot(reflect(-v,n),sun),0.,1.),34.);

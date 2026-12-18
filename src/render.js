@@ -1,6 +1,7 @@
 import * as T from '../vendor/three/three.module.js'
 import {FullScreenQuad} from '../vendor/three/Pass.js'
 import {solarAperture,sunlightGlare} from './auckland/sun-glare.js'
+import {fallenLeavesVisible} from './auckland/canopy-calendar.js'
 import {Climate} from './auckland/climate.js'
 import {climateLight,celestialLighting} from './auckland/weather-light.js'
 import {weatherUniforms,weatherGLSL} from './auckland/weather-uniforms.js'
@@ -172,11 +173,12 @@ void main(){
     // the next spray. Retain full sampling on calm days and film tiles.
     if(!linearOutput&&weatherMode>.5&&reach<16.&&abs(shadedPixel.a-.6875)<.011){
       float flex=smoothstep(.73,18.,dot(windVector,windVector));
-      float shift=smoothstep(.29,.628,reach)*(1.-smoothstep(3.5,16.,reach));
+      float shift=smoothstep(.091,.231,reach)*(1.-smoothstep(3.5,16.,reach));
       float delta=dot(abs(prior.rgb-col),vec3(.238,.632,.13));
       float change=smoothstep(.037,.157,delta);
       float layer=smoothstep(.004,.031,abs(prior.a-depthCode));
-      hold*=1.-shift*flex*(.262+.384*change+.163*layer);
+      float edge=(1.-smoothstep(.517,1.13,reach))*smoothstep(.012,.093,delta);
+      hold*=1.-shift*flex*max(.262+.384*change+.163*layer,.927*edge);
     }
     col=mix(col,prior.rgb,hold);
   }
@@ -313,6 +315,8 @@ export function rendererFor(canvas,quality){
       // cover. Refresh both casts, including on a time-lapse rollover.
       if(view.lighting?.(force)||treeDay!==foliageDay){
         foliageDay=treeDay
+        const leaves=view.region?.mat?.autumnLeaf
+        if(leaves)leaves.visible=fallenLeavesVisible(treeDay)
         horizontal.crossVectors(sun.shadow.camera.up,sunDir).normalize()
         vertical.crossVectors(sunDir,horizontal).normalize()
         view.refreshSun()

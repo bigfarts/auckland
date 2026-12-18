@@ -10,7 +10,7 @@ const preset=(title,cloud,base,wind,direction,rain,wet,visibility)=>
     cloudLow:0,cloudMid:0,cloudHigh:0,layerWeight:0})
 export const climatePresets=Object.freeze({
   original:preset('Summer light',.44,1740,3.8,236,0,0,80000),
-  clear:preset('Clear',.048,2160,2.3,112,0,0,80000),
+  clear:preset('Clear',0,2160,2.3,112,0,0,80000),
   broken:preset('Clouds',.426,1400,5.5,238,0,0,55000),
   overcast:preset('Overcast',.933,720,6.1,243,0,.074,23600),
   mist:preset('Fog',.76,185,1.3,54,0,.313,745),
