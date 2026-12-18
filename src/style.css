@@ -150,7 +150,32 @@ canvas.follow{cursor:none}
 .lookup svg{flex:none;width:19px;color:#bed3c3}
 #address{border:none;font-size:15px;font-family:inherit;color:white;background:none;min-width:0;width:100%;padding:0;outline:none;user-select:text}
 #address::placeholder{color:#c5d2ccc9}
-#resultTitle{margin:24px 5px 9px;line-height:1.4}
+.mapLayer{
+ display:flex;align-items:center;gap:9px;min-height:44px;padding:0 4px;cursor:pointer;
+ font-size:13px;font-weight:540;color:#f0f4ef;border-bottom:1px solid #b9cabc25
+}
+#lineKey{display:flex;gap:3px;align-items:center;flex:1;min-width:0}
+.lineChip{
+ display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;
+ padding:0 5px;height:17px;font-size:10px;line-height:1;font-weight:710;
+ letter-spacing:-.01em;border-radius:5px;box-shadow:inset 0 0 0 .7px #fff4
+}
+#lineKey svg{width:13px;height:13px}
+.mapLayer:has(input:not(:checked)) #lineKey{opacity:.48;filter:saturate(.2)}
+#mapTransit{
+ appearance:none;-webkit-appearance:none;width:32px;height:19px;cursor:pointer;flex:none;
+ display:flex;align-items:center;margin:0;padding:3px;background:#64726c;border-radius:22px
+}
+#mapTransit:before{content:"";width:13px;height:13px;background:white;border-radius:100%;box-shadow:0 1px 4px #14251e49}
+#mapTransit:checked{background:#b9dfae}
+#mapTransit:checked:before{background:#1a3328;transform:translateX(13px)}
+#mapTransit:focus-visible{outline:2px solid #f2fdea;outline-offset:3px}
+@media(min-width:681px) and (max-width:954px),(max-width:343px){
+ .mapLayer{gap:6px;font-size:12px;padding-inline:2px}
+ .lineChip{padding:0 4px;font-size:9.5px}
+}
+@media(max-height:590px){.mapLayer{min-height:34px}}
+#resultTitle{margin:15px 5px 9px;line-height:1.4}
 #results{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#ffffff3b transparent;overscroll-behavior:contain}
 #results button{display:flex;gap:12px;min-height:58px;width:100%;border-radius:10px;text-align:left;padding:10px 12px 10px 8px;justify-content:flex-start;align-items:center}
 #results button:hover,#results button.selected{background:#e6f2df19}
@@ -158,6 +183,8 @@ canvas.follow{cursor:none}
 #results button>span{flex:1}
 #results b{display:block;line-height:1.28;font-weight:530;font-size:15px;overflow-wrap:anywhere}
 #results small{display:block;color:#cdd9cfba;font-size:12px;line-height:1.42;margin-top:3px}
+#results .stationDetail{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-top:5px}
+#results .stationDetail .lineChip:last-of-type{margin-right:3px}
 #results button>svg:last-child{opacity:.5;width:16px}
 #atlasStatus{padding:5px 5px 0;font-size:13px;line-height:1.55;color:#e0e8de}
 #atlasStatus:empty{display:none}

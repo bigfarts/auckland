@@ -15,6 +15,12 @@ The loading image is a still from the renderer. The walk starts at street level 
 
 With the development server running, open the [bridge at dawn](http://127.0.0.1:5196/?weather=broken&date=2026-12-18&hour=06:04&here=-458,-3346,-2.518,-.154,97.7,39.8) or the [wider Northcote view](http://127.0.0.1:5196/?weather=broken&date=2026-12-18&hour=06:04&here=-357.65,-4011.91,-2.85141,-.01641,128.86,40.918). Widescreen framing shows more of the harbour.
 
+## Transit map
+
+Open the map with **G** or tap the minimap. The **Transit** switch shows or hides train lines, stations, scheduled ferry routes and wharves on both maps. The browser saves the setting locally. The line colours match the diagrams inside the trains. Shared stretches show the regular services side by side. Seasonal diversions and short turns may follow a different path.
+
+Select a station symbol, then choose **Go to platform**. Searching for **train stations** lists all 45 Auckland stations in order of straight-line distance, with the lines that serve each station. Search still works with the overlay off.
+
 ## Take a ferry
 
 Press **7** to stand at Downtown Pier 2. Tap the departure prompt or press **B** to skip the wait and board for Devonport. Look around, walk on deck, or use **B** underway to jump to arrival. At the wharf, **B** steps ashore facing the ramp. You can also walk across the gangway when the boat is alongside. Search for a ferry terminal in **G** or select a blue wharf symbol to start at another gate. Queens Wharf is still searchable.
@@ -83,6 +89,7 @@ For the bundled desktop version and tests, run `npm ci` with a Node.js version s
 
 - `npm run build` creates the static site in `dist/` and copies the survey into it.
 - `npm run offline` also rebuilds `Auckland.html`. The neighbouring `Auckland-data/` directory is required. `Freemans Bay.html` redirects older bookmarks.
+- `node test/transit-map.mjs` checks station markers, route colours, the layer switch and platform arrivals. Add `--touch` for phone controls.
 - `node test/ferry-schedule.mjs` verifies the service calendar. `node test/ferry-ride.mjs` tests boarding and walking at both ends against the running app. Add `--touch` to exercise the phone layout.
 - `node test/static.mjs` verifies the browser modules under a subdirectory and a trip to New Lynn. Set `URL=https://bigfarts.github.io/auckland/` to test the hosted site.
 - `npm test` checks walking surfaces and desktop and touch controls. Browser tests use local Chrome through Playwright.

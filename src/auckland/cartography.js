@@ -1,6 +1,8 @@
 import {clamp,pathBounds} from './world.js'
 import {atPort,portChart} from './quay-profile.js'
-import {ferrySymbols,sailingLines} from './ferry-map.js'
+import {railwayLines} from './rail-map.js'
+import {transitSymbols} from './transit-map.js'
+import {sailingLines} from './ferry-map.js'
 import {onHarbour} from './crossing.js'
 
 const names={
@@ -369,9 +371,8 @@ export function drawMap(canvas,map,options){
     ctx.fillStyle=a.k===11?col.sea:a.k===8?col.sand:a.k===5?col.forest:col.park
     ctx.fill()
   }
-  const ferries=options.marina?.ferries
+  const ferries=options.transit!==false&&options.marina?.ferries
   if(scale>.062&&atPort(x,z,Math.max(rx,rz)))portChart(ctx,col.land,col.sea)
-  if(ferries)sailingLines(ctx,ferries,x,z,rx,rz,scale,mini,pick)
   if(scale>.115&&options.marina?.tiles){
     ctx.lineWidth=.61/scale
     ctx.strokeStyle=col.coast
@@ -411,23 +412,31 @@ export function drawMap(canvas,map,options){
     ctx.fill('evenodd')
     if(scale>.687){ctx.strokeStyle=col.outline;ctx.lineWidth=.722/scale;ctx.stroke()}
   }
+  if(ferries)sailingLines(ctx,ferries,x,z,rx,rz,scale,mini,pick)
   const shown=roadMesh(ctx,map.roads.near(x,z,rx+12,rz+12),scale,mini,col,current)
+  if(options.transit!==false)railwayLines(ctx,x,z,rx,rz,scale,mini)
   ctx.restore()
   const reserved=[reserveScale(scale,h,mini)]
+  const selectedStop=options.transit!==false&&(pick?.station||pick?.pier)
   if(mini)reserved.push(rect(w*.5,h*.5,13,13),rect(w-17,20,15,20),rect(w-23,h-9,22,8))
   else{
     reserved.push(rect(w-34,h-110,22,87),rect(w-35,35,22,22),rect(w-109,h-10,110,10),rect(108,30,100,21))
     if(here)reserved.push(rect(...point(...here),11,11))
-    if(pick)reserved.push(rect(...point(pick.x,pick.z),11,12),rect(w*.5,h-50,87,26))
+    if(pick&&!selectedStop)reserved.push(rect(...point(pick.x,pick.z),11,12))
+    if(pick)reserved.push(rect(w*.5,h-50,87,26))
   }
-  if(ferries)ferrySymbols(ctx,ferries,point,w,h,scale,mini,pick,{
-    font:face,hits:options.pierHits,reserve(x,y,l,r){
+  const transit=[]
+  if(options.transit!==false)transitSymbols(ctx,ferries,point,w,h,scale,mini,{
+    font:face,hits:options.transitHits,pick,here:here?point(...here):[w*.5,h*.5],shown:transit,
+    reserve(x,y,l,r){
       const area=rect(x,y,l,r)
       if(reserved.some(s=>overlap(s,area)))return false
       reserved.push(area)
       return true
     }
   })
+  const stops=transit.join('|')
+  if(canvas.dataset.transit!==stops)canvas.dataset.transit=stops
   const displayed=labels(ctx,shown,areas,point,scale,w,h,mini,col,current,reserved)
   scaleBar(ctx,scale,h,mini)
   if(!mini){
@@ -447,7 +456,7 @@ export function drawMap(canvas,map,options){
       }
       marker(here,6.5,col.pin)
     }
-    if(pick)marker([pick.x,pick.z],7.5,'#e36332')
+    if(pick&&!transit.includes(pick.name))marker([pick.x,pick.z],7.5,'#e36332')
   }
   return displayed
 }

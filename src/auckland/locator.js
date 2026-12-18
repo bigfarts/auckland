@@ -7,10 +7,22 @@ import {coordinateQuery,coordinateText} from './coordinates.js'
 import {cartography,drawMap,nearestStreet} from './cartography.js'
 import {portName} from './ferry-ride.js'
 import {ferryNetwork} from './ferry-map.js'
-import {trainStations} from './station-index.js'
+import {lineColours} from './station-signs.js'
+import {railPlaces,transitHit} from './transit-map.js'
 const el=id=>document.getElementById(id)
 const glyph=d=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>'
 const point=glyph('M19.45 10c0 5.4-7.45 11.2-7.45 11.2S4.55 15.4 4.55 10a7.45 7.45 0 1 1 14.9 0ZM14.4 10a2.4 2.4 0 1 0-4.8 0 2.4 2.4 0 1 0 4.8 0')
+const railIcon=glyph('M6 18h12a2 2 0 0 0 2-2V6a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v10a2 2 0 0 0 2 2ZM4 11h16M4 5h16m-8 0v6m-4 3.6v.2m8-.2v.2M8 18l-3 4m11-4 3 4')
+const ferryIcon=glyph('M5 10V5h14v5M9 5V2h6v3M5 19 2 12l10-4 10 4-3 7m-7-11v9M2 21l5-2 5 2 5-2 5 2')
+function lineChip(line){
+  const [background,color]=lineColours[line]||['#075d78','#fff']
+  const chip=document.createElement('span')
+  chip.className='lineChip'
+  chip.style.backgroundColor=background
+  chip.style.color=color
+  chip.textContent=line==='HUIA'?'Te Huia':line
+  return chip
+}
 const arrow=glyph('M4 12h15m-5-5 5 5-5 5')
 const plain=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/['’]/g,'').replace(/[^a-z0-9]+/g,' ').trim()
 const normalize=s=>plain(s).replace(/\b(rd|st|ave|ln|dr|pde|cres|ts|pl|tce|hwy|ct)\b/g,m=>({
@@ -28,7 +40,7 @@ const landings=[
   {name:'Te Wānanga',sub:'Quay Street · Auckland Central',x:1458,z:-1529,pose:[-2.057,.091]},
   asPlace(viewpoints[6]),
   {name:'Silo Park Courts',sub:'Wynyard Quarter',x:584.35,z:-1881.52,pose:[-1.8432,.054]},
-  asPlace(viewpoints[3]),
+  railPlaces[0],
   asPlace(viewpoints[8]),
   {name:'Domestic Terminal',sub:'Auckland Airport',x:3389.66857,z:16636.02909,pose:[-3.15683,.102]},
   {name:'Airport panorama',sub:'Auckland Airport · Māngere',x:2521.32866,z:16107.40053,pose:[-2.73138,-.34088,197,52]},
@@ -41,7 +53,7 @@ const landings=[
   {name:'Spaghetti Junction',sub:'Central Motorway Junction',x:804.48,z:414.06,pose:[1.4786,.01]},
   {name:'Nelson Street exit',sub:'SH1 · Exit 427',x:651.3,z:360.94,pose:[.7902,.115]},
   {name:'Sky Tower',sub:'Auckland Central',x:1155,z:-915,pose:[2.101,.833]},
-  ...trainStations
+  ...railPlaces.slice(1)
 ]
 const favourites=[
   ...viewpoints.slice(0,3).map(asPlace),
@@ -67,7 +79,8 @@ function database(names,sim){
   const all=[]
   const add=(name,sub,x,z,rank,extra={})=>{
     let key=plain(name)
-    all.push({name,sub,x,z,rank,key,full:key+' '+plain(sub),...extra})
+    const type=extra.station?' train rail railway station':extra.pier?' ferry pier wharf':''
+    all.push({name,sub,x,z,rank,key,full:key+' '+plain(sub)+type,...extra})
   }
   for(const [name,k,x,z,count] of names.areas)add(name,'Auckland',x,z,count>0?230:105,{area:true,count})
   names.streets.forEach(([name,sub,x,z,count],id)=>add(name,sub||'Auckland',x,z,count>0?141:109,{street:true,id,count}))
@@ -78,15 +91,24 @@ function database(names,sim){
     if(exact&&Math.hypot(exact.x-x,exact.z-z)<350)continue
     add(name,'Landmark',x,z,103,{marker:true})
   }
-  for(const p of landings)add(p.name,p.sub,p.x,p.z,475,{marker:true,pose:p.pose})
+  for(const p of landings)add(p.name,p.sub,p.x,p.z,475,{marker:true,pose:p.pose,station:p.station,lines:p.lines})
   for(const p of piers){
     add(p.name,p.sub,p.x,p.z,450,p)
   }
   return all
 }
-export function findPlaces(all,search){
+export function findPlaces(all,search,origin){
   const input=normalize(search).replace(/\bharbor\b/g,'harbour').replace(/\bmt\b/g,'mount')
   if(!input)return favourites
+  const rail=/^(?:(?:train|rail|railway) )?stations?$|^(?:trains?|rail|railway)$/.test(input)
+  const sea=/^(ferry|ferries|piers?|ferry terminals?)$/.test(input)
+  if(rail||sea){
+    const list=all.filter(p=>rail?p.station:p.pier)
+    if(list.length){
+      const distance=p=>Math.hypot(p.x-origin[0],p.z-origin[1])
+      return list.sort((a,b)=>origin?distance(a)-distance(b):a.name.localeCompare(b.name))
+    }
+  }
   const tokens=input.split(' ')
   const ranked=[]
   for(const r of all){
@@ -96,7 +118,6 @@ export function findPlaces(all,search){
     else if(r.key.startsWith(input)||r.full.startsWith(input))score+=820
     else if(r.key.startsWith(tokens[0]))score+=230
     else if(r.key.indexOf(tokens[0])<0)score-=120
-    if(r.pier&&/^(ferry|ferries|pier|ferry terminal)$/.test(input))score+=820
     if(r.count)score+=Math.min(90,Math.sqrt(r.count))
     ranked.push({r,score:score-r.name.length*.63})
   }
@@ -109,7 +130,8 @@ function makeMap(canvas,here,selected,changed,archive,heading,marina){
   const local=new Archive()
   local.known=archive.known
   const world=new Region()
-  const pierHits=[]
+  const transitHits=[]
+  const layer=el('mapTransit')
   let fetching=0
   const details=(w,h)=>{
     clearTimeout(fetching)
@@ -156,7 +178,12 @@ function makeMap(canvas,here,selected,changed,archive,heading,marina){
   }
   canvas.onpointermove=e=>{
     const a=pointers.get(e.pointerId)
-    if(!a)return
+    if(!a){
+      const hit=transitHit(transitHits,...grab(e))
+      canvas.style.cursor=hit?'pointer':''
+      canvas.title=hit?.name||''
+      return
+    }
     const dist=pointers.size===2?spread():null
     const p=grab(e),dx=p[0]-a.p[0],dz=p[1]-a.p[1]
     a.moved+=Math.hypot(dx,dz)
@@ -169,15 +196,15 @@ function makeMap(canvas,here,selected,changed,archive,heading,marina){
     const a=pointers.get(e.pointerId)
     if(a?.moved<5){
       const [x,z]=aim(...a.p)
-      const hit=pierHits.find(item=>item.r?Math.hypot(a.p[0]-item.x,a.p[1]-item.y)<item.r:
-        Math.abs(a.p[0]-item.x)<item.w&&Math.abs(a.p[1]-item.y)<item.h)
+      const hit=transitHit(transitHits,...a.p)
       const street=nearestStreet(chart,x,z,clamp(12/scale,7,38))
-      changed(hit?.place||{name:street?.name||'Map location',sub:'Auckland',x,z,street:!!street})
+      changed(hit||{name:street?.name||'Map location',sub:'Auckland',x,z,street:!!street})
       schedule()
     }
     pointers.delete(e.pointerId)
   }
   canvas.onpointercancel=e=>pointers.delete(e.pointerId)
+  canvas.onpointerleave=()=>{canvas.style.cursor='';canvas.title=''}
   canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-clamp(e.deltaY*.003,-.55,.55)),...grab(e))}
   el('closer').onclick=()=>zoom(1.86)
   el('farther').onclick=()=>zoom(1/1.86)
@@ -190,8 +217,8 @@ function makeMap(canvas,here,selected,changed,archive,heading,marina){
     const pick=selected()
     const current=pick?.street?pick.streetName||pick.name:pick?.name==='Auckland Harbour Bridge'?pick.name:pick?'':el('street').textContent
     details(w,h)
-    pierHits.length=0
-    const names=drawMap(canvas,chart,{x,z,scale,world,areas,marina,pierHits,current,here:here(),pick,yaw:heading()})
+    transitHits.length=0
+    const names=drawMap(canvas,chart,{x,z,scale,world,areas,marina,transitHits,transit:layer.checked,current,here:here(),pick,yaw:heading()})
     canvas.dataset.roads=names.join('|')
   }
   new ResizeObserver(schedule).observe(canvas)
@@ -207,6 +234,15 @@ export function locator(view,here,onWalk,heading){
   const archive=view.region?.archive||new Archive()
   const world=new Region(archive.tiles)
   let map=null,index=null,loading=false,revision=0,selected=null
+  const layer=el('mapTransit')
+  const preference='auckland.transit'
+  try{layer.checked=localStorage.getItem(preference)!=='off'}catch{}
+  layer.onchange=()=>{
+    try{localStorage.setItem(preference,layer.checked?'on':'off')}catch{}
+    map?.schedule()
+  }
+  const key=el('lineKey')
+  for(const line of [...Object.keys(lineColours),'Ferry'])key.append(lineChip(line))
   const fitPrompt=()=>{
     input.placeholder=input.clientWidth<188?'Address, place or GPS':input.clientWidth<231?'Street, suburb or GPS':'Street, suburb, address or coordinates'
   }
@@ -215,7 +251,7 @@ export function locator(view,here,onWalk,heading){
     selected=r
     el('walkHere').hidden=!r
     el('mapChoice').textContent=r?.name||''
-    el('mapAction').textContent=r?.pose?.length===4?'Fly here':'Walk here'
+    el('mapAction').textContent=r?.station?'Go to platform':r?.pose?.length===4?'Fly here':'Walk here'
     el('coordinates').firstElementChild.textContent=r?coordinateText(r.x,r.z):coordinateText(...here())
     if(map)map.schedule()
   }
@@ -264,21 +300,30 @@ export function locator(view,here,onWalk,heading){
   function show(items){
     list.replaceChildren()
     el('resultTitle').textContent=input.value.trim()?'Search results':'Places to start'
-    for(const r of items.slice(0,30)){
+    const origin=here()
+    const destinations=items.length&&items.every(r=>r.station||r.pier)?items:items.slice(0,30)
+    for(const r of destinations){
       const btn=document.createElement('button')
       btn.type='button'
-      btn.innerHTML=point+'<span><b></b><small></small></span>'+arrow
+      btn.innerHTML=(r.station?railIcon:r.pier?ferryIcon:point)+'<span><b></b><small></small></span>'+arrow
       btn.querySelector('b').textContent=r.name
-      btn.querySelector('small').textContent=r.area?'Locality':r.sub
+      const caption=btn.querySelector('small')
+      if(r.station){
+        caption.className='stationDetail'
+        for(const line of r.lines)caption.append(lineChip(line))
+        const distance=Math.hypot(r.x-origin[0],r.z-origin[1])
+        const span=distance<32?'Here':distance<995?Math.round(distance/10)*10+' m':(distance/1000).toFixed(1)+' km'
+        caption.append((r.sub&&r.name!==r.sub+' Station'?r.sub+' · ':'')+span)
+      }else caption.textContent=r.area?'Locality':r.sub
       btn.onmouseenter=()=>setSelected(r)
-      btn.onfocus=()=>{setSelected(r);map?.fit(r.x,r.z,r.pier?1.4:r.number?1.16:r.street?.513:.215)}
+      btn.onfocus=()=>{setSelected(r);map?.fit(r.x,r.z,r.pier?1.4:r.station?.841:r.number?1.16:r.street?.513:.215)}
       btn.onclick=()=>visit(r)
       list.appendChild(btn)
     }
     list.scrollTop=0
     status.textContent=items.length?'':'No matches. Try a street or a nearby suburb.'
     setSelected(items[0]&&input.value.trim()?items[0]:null)
-    if(selected&&map)map.fit(selected.x,selected.z,selected.pier?1.4:selected.number?1.16:selected.street?.513:.172)
+    if(selected&&map)map.fit(selected.x,selected.z,selected.pier?1.4:selected.station?.841:selected.number?1.16:selected.street?.513:.172)
   }
   async function search(){
     if(!index)return
@@ -299,7 +344,7 @@ export function locator(view,here,onWalk,heading){
       return
     }
     const match=/^(?:\d+[a-z]?\s*\/\s*)?(\d+[a-z]?)\s+(.+)$/i.exec(query)
-    let items=findPlaces(index,match?match[2]:query)
+    let items=findPlaces(index,match?match[2]:query,here())
     if(match){
       const sub=items.filter(p=>p.street&&p.count).slice(0,13)
       const pages=await Promise.all(sub.map(o=>archive.index('numbers/'+o.id%128)))

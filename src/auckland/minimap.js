@@ -6,7 +6,7 @@ const byId=id=>document.getElementById(id)
 const directions=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW']
 export function minimap(region,open){
   const canvas=byId('minimap'),panel=byId('miniFrame'),arrow=byId('bearing'),heading=byId('heading')
-  const button=byId('openMini')
+  const button=byId('openMini'),layer=byId('mapTransit')
   const showMap=enabled=>{
     panel.hidden=!enabled
     byId('find').hidden=enabled
@@ -23,16 +23,17 @@ export function minimap(region,open){
     const level=region.airborne?Math.min(4,Math.max(0,Math.floor(Math.log2(Math.max(1,region.flyHeight/18))))):0
     const scale=groundScale/(1<<level)
     const sim=region.marina?.ferries,now=performance.now()
-    if(sim?.active?.length&&now-lastBoats>375){
+    if(layer.checked&&sim?.active?.length&&now-lastBoats>375){
       if(sim.active.some(t=>!t.berthed&&Math.abs(t.x-x)*scale<canvas.clientWidth*.57&&Math.abs(t.z-z)*scale<canvas.clientHeight*.57))dirty=true
       lastBoats=now
     }
     if(!dirty&&previous&&previous.scale===scale&&previous.current===current&&Math.hypot(previous.x-x,previous.z-z)*scale<.37)return
     previous={x,z,current,scale}
-    const displayed=drawMap(canvas,chart,{x,z,scale,mini:true,world:region.world,marina:region.marina,current})
+    const displayed=drawMap(canvas,chart,{x,z,scale,mini:true,transit:layer.checked,world:region.world,marina:region.marina,current})
     canvas.dataset.roads=displayed.join('|')
     dirty=false
   }
+  layer.addEventListener('change',()=>{dirty=true;refresh()})
   if(region){
     region.marina?.ferries?.ready.then(()=>{dirty=true;refresh()}).catch(()=>{})
     region.archive.index('guide').then(guide=>{
