@@ -15,7 +15,7 @@ import {retailWalk} from './architecture-walk.js'
 import {schoolBuilding} from './architecture-schools.js'
 import {publicShell} from './architecture-public-data.js'
 import {attachedCandidate,attachedPlan} from './architecture-attached.js'
-import {attachedLinks} from './streetscape-attached.js'
+import {attachedLinks,lobbyCandidate,lobbyLinks} from './streetscape-attached.js'
 import {fireStationDrives,stationDrive} from './architecture-public-drives.js'
 import {shopAprons} from './streetscape-hardstand.js'
 import {commercialUse} from './architecture-retail-use.js'
@@ -376,7 +376,7 @@ function longFronts(s){
     const list=[]
     for(let i=0;i<s.b.length;i++){
       const r=s.b[i]
-      if(!(r[6]===10&&r[3]>=20||r[0]===4022101||attachedCandidate(r)))continue
+      if(!(r[6]===10&&r[3]>=20||r[0]===4022101||attachedCandidate(r)||lobbyCandidate(r)))continue
       list.push(s.houses?.[i]||{id:r[0],r,s,...pathBounds(r[1],.1,s.x,s.z)})
     }
     longRows.set(s,list)
@@ -430,10 +430,15 @@ export function accessPaths(b,padMetres=0){
     for(const m of longFronts(s)){
       if(m.a>b.cx+r+31||m.c<b.cx-r-31||m.b>b.cz+r+31||m.d<b.cz-r-31)continue
       const faces=attachedCandidate(m.r)&&attachedPlan(b.region,m)
-      if(!faces&&m.r[6]!==10&&m.id!==4022101)continue
-      const links=faces?attachedLinks(b.region,m,faces,garageLanding):carparkDrives(b.region,m)
-      for(const path of links)
-        if(nearSegment(b.cx,b.cz,path.ax,path.az,path.bx,path.bz)<(r*1.415+path.half)**2)paths.push(path)
+      let links
+      if(faces)links=attachedLinks(b.region,m,faces,garageLanding)
+      else if(m.r[6]===10||m.id===4022101)links=carparkDrives(b.region,m)
+      else if(lobbyCandidate(m.r))links=lobbyLinks(b.region,m)
+      if(!links)continue
+      for(const path of links){
+        const reach=path.lobby?4.27:path.half
+        if(nearSegment(b.cx,b.cz,path.ax,path.az,path.bx,path.bz)<(r*1.415+reach)**2)paths.push(path)
+      }
     }
   }
   return paths

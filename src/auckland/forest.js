@@ -1,5 +1,6 @@
 import {leafFall} from './vegetation-autumn.js'
 import {plantingBed,breathingRoots} from './vegetation-soil.js'
+import {parkingGarden,parkingBorders} from './vegetation-parking-kerbs.js'
 import {trimForFence} from './vegetation-hedgerows.js'
 import {fitCrown} from './vegetation-clearance.js'
 import {trimForTraffic} from './vegetation-banks.js'
@@ -79,10 +80,11 @@ export function treesIn(b,pack=false){
     const tree=fittedTree(site,corrected)
     const {x,z,rx,rz,dx,dz,h}=tree
     const diameter=trunkSize(tree)
+    const island=b.level<2&&parkingGarden(site,corrected)
     if(diameter*Math.min(rx,rz)>.2&&b.level<2){
       const lean=Math.min(.133,1.08/h)
       b.hit(x+dx*lean,z+dz*lean,rx*diameter,rz*diameter)
-      if(!corrected.wet&&!corrected.grove&&!corrected.deck&&!corrected.market&&!corrected.well&&corrected.pit===undefined)plantingBed(site,x,z,Math.min(1.391,.13+1.27*Math.sqrt(rx*rz)*diameter),corrected.key,true)
+      if(!island&&!corrected.wet&&!corrected.grove&&!corrected.deck&&!corrected.market&&!corrected.well&&corrected.pit===undefined)plantingBed(site,x,z,Math.min(1.391,.13+1.27*Math.sqrt(rx*rz)*diameter),corrected.key,true)
     }
     leafFall(site,tree)
     if(tree.well)treeGrate(site,{...tree,pit:1.042,yaw:tree.well.yaw})
@@ -98,6 +100,7 @@ export function treesIn(b,pack=false){
     b.crowns.push(plant)
     if(tree.grove)perchedAstelia(site,plant)
   }
+  parkingBorders(site)
   campusBeds(site)
   civicBeds(site)
   stormBeds(site)

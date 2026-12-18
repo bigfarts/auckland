@@ -8,7 +8,7 @@ import {clamp} from '../../src/auckland/world.js'
 
 const formCodes={
   broad:0,podocarp:3,thicket:2,plane:1,lime:1,verge:1,fig:2,bush:2,kauri:3,pine:4,cedar:4,
-  norfolk:5,poplar:6,nikau:7,nikauYoung:7,palm:7,fan:7,fanTall:7,
+  norfolk:5,poplar:6,nikau:7,nikauYoung:7,palm:7,plume:7,fan:7,fanTall:7,
   ti:8,fern:8,coast:9,rock:9,manawa:10,manawaTree:10,scrub:11,shrub:11,topiary:11
 }
 export function plants(s,world){

@@ -201,10 +201,10 @@ const fragmentShader=broadDaylight+roofFilm+occupied+skyLobe+solarLobes+steelLob
         form==2.?vec2(.893+.073*widthKey,.469+.213*heightKey):
         form==3.?vec2(.647+.189*widthKey,.746+.144*heightKey):
         classic?vec2(.528+.063*widthKey,.592+.088*heightKey):
-        apartment?(form==5.?vec2(.792+.149*widthKey,.731+.103*heightKey):
-            vec2(.576+.148*widthKey,.529+.081*heightKey)):
+        apartment?(form==5.?vec2(.822+.093*widthKey,.743+.042*heightKey):
+            vec2(.633+.101*widthKey,.504+.074*heightKey)):
         metal?vec2(.837,.214):domestic?vec2(timber?.431:.624,.488):vec2(.92,.604);
-      float centre=form<.5?.531:apartment?.51:metal?.726:domestic?.489:.529;
+      float centre=form<.5?.531:apartment?(form==5.?.463:.538):metal?.726:domestic?.489:.529;
       vec2 windowCover=coverage(size,vec2(.5,centre),px);
       float glass=form==10.||form==14.?0.:windowCover.x*windowCover.y;
       float room=randomPane(floor(pane)+salt);
@@ -312,7 +312,7 @@ const fragmentShader=broadDaylight+roofFilm+occupied+skyLobe+solarLobes+steelLob
       // mirror glazing. White apartment slabs cast into recessed balconies.
       vec2 sill=coverage(vec2(.051,apartment?.147:.047),vec2(.985,.041),px);
       vec2 reveal=coverage(vec2(.164,apartment?.27:.096),vec2(.145,centre+size.y*.5-.045),px);
-      float lit=.742+.164*rowVariation+.135*stack;
+      float lit=(apartment?.941:.742)+.164*rowVariation+.135*stack;
       float vertical=smoothstep(3.,81.,y);
       float stripKey=fract(salt*11.731);
       float division=3.+floor(4.*heightKey);
@@ -321,32 +321,42 @@ const fragmentShader=broadDaylight+roofFilm+occupied+skyLobe+solarLobes+steelLob
       if(curtain){
         colour=mix(.714*colour,.293*glazing,.34);
         colour+=vec3(.106,.121,.122)*(ambient+direct)*sill.x;
-      }else if(apartment||classic||form==3.){
+      }else if(apartment){
+        colour*=1.-.201*reveal.y-.134*reveal.x;
+      }else if(classic||form==3.){
         colour*=1.-.39*reveal.y-.19*reveal.x;
         colour+=vec3(.117,.101,.085)*(ambient+direct)*sill.y;
       }
       float revealShade=(1.-.371*reveal.y)*(1.-.129*reveal.x);
-      float profile=apartment?.737:curtain?.959:.861;
+      float profile=apartment?(form==5.?.721:.918):curtain?.959:.861;
       float bottom=smoothstep(-.5*px.y,.5*px.y,pane.y);
       colour=mix(colour,glazing*revealShade*profile,glass*bottom);
       if(curtain||form==2.)colour*=1.-.422*sill.y;
       // Deep slab fronts cast a continuous shadow, interrupted by party
       // walls and the opaque glass of the balustrades.
       if(apartment){
-        float recess=1.-.31*shadowEdge.y-.174*shadowEdge.x;
-        vec2 balustrade=coverage(vec2(.864,.153),vec2(.5,.217),px);
+        vec2 joint=coverage(vec2(.021,.023),vec2(.5,.662),px);
+        float sash=joint.x;
         if(form==5.){
-          colour*=recess;
-          colour=mix(colour,(ambient+direct*.526)*vec3(.084,.14,.147),
-            balustrade.x*balustrade.y*.637);
-          float nosing=coverage(vec2(.937,.049),vec2(.5,.086),px).y;
-          colour=mix(colour,(ambient+direct)*albedo*.871,nosing);
-        }else colour*=1.-.233*shadowEdge.y;
+          colour*=1.-.413*shadowEdge.y-.187*shadowEdge.x;
+          vec2 guard=coverage(vec2(.881,.289),vec2(.5,.244),px);
+          colour=mix(colour,(ambient+direct*.521)*vec3(.138,.184,.189),
+            guard.x*guard.y*.429);
+          float ledge=coverage(vec2(.932,.082),vec2(.5,.041),px).y;
+          colour=mix(colour,(ambient+direct)*albedo*.933,ledge);
+          float hand=coverage(vec2(.939,.021),vec2(.5,.393),px).y;
+          colour=mix(colour,(ambient+direct)*vec3(.365,.391,.391),hand);
+        }else{
+          sash+=joint.y;
+          vec2 lip=coverage(vec2(size.x+.037,.028),vec2(.5,.259),px);
+          colour*=1.-.153*shadowEdge.y-.482*lip.x*lip.y;
+        }
+        colour*=1.-.548*glass*min(1.,sash);
       }
-      if(form<4.||apartment){
+      if(form<4.){
         // Grouped vertical fins define a larger scale than the panes.
         // Integrate in grouped coordinates to avoid distant moire.
-        float width=form==5.?.412:form==3.?.359:.159;
+        float width=form==3.?.359:.159;
         float q=(pane.x+stripKey*division)/division,sw=width/ division;
         float dx=px.x/division;
         float finX=(stripeArea(vec2(q+.5*dx),vec2(sw)).x-stripeArea(vec2(q-.5*dx),vec2(sw)).x)/dx;
@@ -355,6 +365,7 @@ const fragmentShader=broadDaylight+roofFilm+occupied+skyLobe+solarLobes+steelLob
         colour=mix(colour,(ambient+direct)*finColour*.794,fin);
       }
       vec3 frameLight=(ambient+direct)*mix(albedo,vec3(.315,.329,.341),curtain?.47:.172);
+      if(apartment)frameLight=(ambient+direct)*mix(albedo,vec3(.718,.698,.654),.557);
       colour=mix(colour,frameLight,max(cap*.86,corner*(curtain?.347:.527)));
       // Folded parapets and end flashings are only a fraction of a pixel
       // on the horizon. Their upward lip reflects the sky at a shallow

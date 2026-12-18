@@ -77,7 +77,8 @@ function broadleaf(g,a,start,size,col,level){
   // Keep three independently folded sprays around the stem. In
   // sheltered groups, skip the crosswise crease through the middle
   // of a leaf. The two halves retain different planes and normals.
-  const fold=!level&&a.shade<.764?1:2-level
+  const sheltered=a.detail===false
+  const fold=!level&&a.shade<(sheltered?.978:.792)?1:2-level
   spray(g,start,u,v,r,size,col,1+tile,fold)
   if(level===2)return
   const n=cross(u,v)
@@ -90,7 +91,7 @@ function broadleaf(g,a,start,size,col,level){
     const d=move(v,n,side*(.559+.216*offset)).addScaledVector(u,-side*.311).normalize()
     const w=cross(d,move(u,n,offset*.657))
     const length=size*(.639-.128*i+.081*offset)
-    const folded=!level&&(a.detail!==false||a.shade>.801)
+    const folded=!level&&(sheltered?a.shade>(i?.967:.823):!i||a.shade>.741)
     spray(g,o,w,d,length*.916,length,tint(col,i?1.071:.843),1+(tile+i+2)%4,+folded,!level)
   }
 }
@@ -156,7 +157,7 @@ export function crown(form,level,cache){
     // limbs keep a rounded section and continuous bark coordinates.
     if(!level&&!deciduous&&path.length===3&&
        (m.terminal&&m.rank===3||cfg.araucaria&&m.rank===2)){
-      elbow(bark,path[0],path[1],path[2],radii[0]*(cfg.araucaria?1.294:1.146),m.c)
+      elbow(bark,path[0],path[1],path[2],radii[0]*(cfg.araucaria?1.294:1.146),m.c,m.reach)
       continue
     }
     const thin=!deciduous&&m.rank===2&&radii[0]<.029

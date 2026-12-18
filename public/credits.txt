@@ -32,7 +32,7 @@ Auckland Council and Toitū Te Whenua Land Information New Zealand (LINZ), 2025.
 https://doi.org/10.5069/G9M906V9
 https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland2/CL2_BA32_2024_1000_4446.laz
 
-Palm groups are inferred from the shapes and heights of individual crowns, their shadows in aerial imagery and vegetation returns in selected tiles of both point clouds. The survey recovers some separate stems within merged crowns. It does not identify exact species or cover every palm.
+Palm groups are inferred from the shapes and heights of individual crowns, their shadows in aerial imagery and vegetation returns in selected tiles of both point clouds. The survey recovers some separate stems within merged crowns. Parking island palms were also reviewed in the original 7.5 cm imagery for fan-shaped and feather-shaped fronds. These observations do not identify exact species or cover every palm.
 
 Aerial imagery reference © Auckland Council, CC BY 4.0
 Auckland 7.5 cm Urban Aerial Photos (2024–2025), produced by Aerial Surveys and sourced via LINZ. Downsampled for the ground, vegetation, roof colours and urban context. Survey measurements inform shorelines, moored vessels, road surfaces and building details.
@@ -609,3 +609,38 @@ https://niwa.co.nz/coasts/summer-series-2010/summer-series-8-science-sand
 
 Car park surfaces and bay dividers
 © OpenStreetMap contributors, ODbL 1.0. The regional ways and multi-part areas use the same extract as the street sheets. Closed space outlines give the positions of long divider lines where the ground survey can support them. Divider width, wear and paving finish are visual estimates. The map does not imply public access, availability or permission to park.
+
+Overcast shade and white paint comparisons. KartaView contributors 17469 (Symonds Street and Great North Road) and 16579 (Karangahape Road), January and February 2019, CC BY-SA 4.0. Used as visual references only.
+https://kartaview.org/details/1338047/61
+https://kartaview.org/details/1337919/143
+https://kartaview.org/details/1328667/27
+
+Apartment facades and service buildings
+Building footprints, floor counts, height contours and roof colours use the regional sources listed above. Suite divisions, loggias, cladding, window openings and furniture are inferred. A steep gable on a small ancillary building can include returns from a taller tree or neighbour. Where that would require a pitch over 57 degrees the model fits a moderate slope to the surveyed eave and span. Photographs of the following projects informed the mix of finishes, sill heights, balcony framing and residential glazing. Photographs are not included in the scene.
+Babbage, SugarTree Apartments
+https://babbage.co.nz/projects/sugartree-apartments-liley-nelson-ltd-partnership-auckland-cbd
+Kalmar, SugarTree Primo, Centro and Altro
+https://kalmar.co.nz/project/sugartree-primo-centro-and-altro-design-and-build/
+Ashton Mitchell, FABRIC of Onehunga
+https://www.ashtonmitchell.com/project/fabric-of-onehunga/
+Te Kāhui Whaihanga New Zealand Institute of Architects, FABRIC Apartments Stage 1
+https://www.nzia.co.nz/awards/local-architecture-awards/fabric-apartments-stage-1/9783/
+
+Tāmaki Drive promenade and St Heliers Beach
+Wall, deck, stair and slipway measurements use Auckland 2024 LiDAR point clouds and LINZ aerial overviews of BA32_1000_3620, 3621 and 3720. Interpolated profiles, the individual masonry blocks, seats, fittings and memorial details are interpretations. These project pages, photographs and descriptions informed the reconstruction. Their images are not distributed.
+Urban Solutions, Kohimarama and St Heliers beaches
+https://urbansolutions.co.nz/portfolio/kohimaramastheliersbeaches/
+Tāmaki Drive sea wall
+https://www.seawalls.nz/sea-walls-new-zealand/tamaki-drive-sea-wall-auckland/
+https://ourauckland.aucklandcouncil.govt.nz/news/2018/9/historic-seawall-preserved-by-road-safety-project/
+Boardwalk, stairs, flagstaff and boat ramp
+https://www.stheliers.com/blogs/outlets/refine-health-st-heliers
+https://www.tripideas.nz/place/saint-heliers
+https://www.myguideauckland.com/things-to-do/st-heliers-bay
+https://the-cool-list.com/city/auckland/attractions/st-heliers-beach/
+https://www.boaties.co.nz/directory/boat-ramps/st-heliers-bay-auckland
+St Heliers memorial fountain
+https://ourauckland.aucklandcouncil.govt.nz/news/2024/03/we-will-remember-them-four-war-memorials-across-auckland/
+https://nzhistory.govt.nz/memorial/st-heliers-memorial-fountain
+Leuschke Group Architects, Union & Co, an exterior reference from Wellington Street for glazed residential frames, pale concrete and aluminium spandrels
+https://leuschke.co.nz/mi/multi-residential/union-co

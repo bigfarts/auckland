@@ -3,10 +3,12 @@
 import {panmure} from './architecture-public-walk.js'
 import {waitakere,westDoor,bridgeAxis} from './architecture-public-waitakere-lane.js'
 import {federalVolumes,grand} from './architecture-public-federal-plan.js'
+import {vulcanVolumes} from './architecture-public-vulcan-plan.js'
 const frame=p=>[p.x,p.z,Math.atan2(p.s,p.c)]
 
 export const publicVolumes=[
   ...federalVolumes,
+  ...vulcanVolumes,
   [grand.id,frame(grand),[
     [[[-26.16,-67.89],[-26.23,0],[grand.left,0],[grand.left,grand.back],
       [grand.right,grand.back],[grand.right,0],[26.23,0],[26.24,-34.15],[33.91,-34.10],

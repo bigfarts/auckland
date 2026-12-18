@@ -6,7 +6,7 @@ import {District} from '../src/auckland/batch.js'
 import {nearSegment} from '../src/auckland/world.js'
 import {signalColumns} from '../src/auckland/traffic-lights.js'
 import {sealDistance} from '../src/auckland/road-footprint.js'
-import {footwaySides,usableRoad,vehicleAccess} from '../src/auckland/streetscape-access.js'
+import {vergeLanes,usableRoad,vehicleAccess} from '../src/auckland/streetscape-access.js'
 import {survey,junctions,controlAt} from '../src/auckland/streetscape-survey.js'
 import {panel,signposts} from '../src/auckland/streetscape-signs.js'
 import {groundStep,meshVertex,retainedHeight} from '../src/auckland/streetscape-height.js'
@@ -192,10 +192,9 @@ function check(b,p,all){
     if(world.blocked(x,z,.713,m=>m.r[6]===1||m.r[6]===2))issue('bayWindow',p)
     const near=world.roadAt(x,z,12,usableRoad)
     if(near){
-      const {road:r,side}=near
-      const off=(r.half+(r.k<5?1.27:2.23))*(side<0?-1:1)
-      const u=r.tz*off,v=-r.tx*off
-      if((footwaySides(r.flags)&(side<0?2:1))&&nearSegment(x,z,r.ax+u,r.az+v,r.bx+u,r.bz+v)<.449**2)issue('vergePath',p)
+      // Curved, surveyed and joined sidewalks may have a different
+      // centreline along each part of the signed street.
+      if(vergeLanes(near.road).some(a=>nearSegment(x,z,a.ax,a.az,a.bx,a.bz)<.449**2))issue('vergePath',p)
     }
     if(all.lines.some(r=>r.k>=4&&r.k<=8&&nearSegment(x,z,r.ax,r.az,r.bx,r.bz)<(r.k===7?.5:.193)**2))issue('fence',p)
     if(all.points.some(q=>[3,4,15,16,21,22,23].includes(q.k)&&d2(q,p)<.57**2))issue('fixture',p)

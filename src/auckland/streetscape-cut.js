@@ -173,8 +173,7 @@ export function cutSampler(packet,heights,n){
     const left=hit(a,!high),right=hit(c,!high)
     cells.set(id,[[u,hit(a,high),hit(c,high)],[v,w,right],[v,right,left]])
   }
-  return (id,x,z)=>{
-    const faces=cells.get(id)
+  const sample=(faces,x,z)=>{
     if(!faces)return
     for(const [a,c,d] of faces){
       const dx=c[0]-a[0],dz=c[1]-a[1],u=d[0]-a[0],v=d[1]-a[1]
@@ -183,6 +182,14 @@ export function cutSampler(packet,heights,n){
       const t=((x-a[0])*v-(z-a[1])*u)/det,r=((z-a[1])*dx-(x-a[0])*dz)/det
       if(t>=-1e-7&&r>=-1e-7&&t+r<=1.0000001)return a[2]*(1-t-r)+t*c[2]+r*d[2]
     }
+  }
+  return (id,x,z)=>{
+    const faces=cells.get(id)
+    if(!faces)return
+    // The float32 intersection on x+z=k can shift a few microns into
+    // this triangle. The adjacent triangle then owns the point. Falling
+    // back to the unsplit grid would sample a ramp through the wall.
+    return sample(faces,x,z)??sample(cells.get(id^1),x,z)
   }
 }
 

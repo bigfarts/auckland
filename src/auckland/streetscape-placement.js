@@ -8,7 +8,7 @@ import {clamp,nearSegment,noise} from './world.js'
 import {underCanopy} from './streetscape-cover.js'
 import {signalColumns} from './traffic-lights.js'
 import {sealDistance} from './road-footprint.js'
-import {accessPaths,footwaySides,footwayOffset,usableRoad,vehicleAccess} from './streetscape-access.js'
+import {accessPaths,vergeLanes,usableRoad,vehicleAccess} from './streetscape-access.js'
 import {restoredWalks} from './streetscape-walkway.js'
 import {busStop} from './streetscape-stops.js'
 import {columnSite} from './streetscape-columns.js'
@@ -111,24 +111,19 @@ function corridors(ctx,p){
     const margin=drive?.24:cycle?.166:street?.167:0
     const clear=foot?Math.min(r.half*.71,.542):r.half+margin
     streets.push({r,clear:clear*clear,foot,street,cycle})
+    if(street&&r.flags&768)for(const a of vergeLanes(r))streets.push({r:a,clear:.489**2,verge:true})
     if(foot)for(const lane of restoredWalks(w,r))streets.push({r:lane,clear:clear*clear,foot:true})
   }
   return streets
 }
 function freeSpace(ctx,local,x,z,width){
   let walk=false
-  for(const {r,clear,foot,street,cycle} of local){
+  for(const {r,clear,foot,verge,cycle} of local){
     const d=gap(r,x,z)
     if(d<clear)return
     if(foot||cycle){
       if(d<(r.half+width+.173)**2)walk=true
-    }else if(street&&r.flags&768){
-      const side=(x-r.ax)*r.tz-(z-r.az)*r.tx
-      if(!(footwaySides(r.flags)&(side>0?1:2)))continue
-      const off=Math.abs(Math.sqrt(d)-r.half-footwayOffset(r,side>0?1:-1))
-      if(off<.489)return
-      if(off<.923+width)walk=true
-    }
+    }else if(verge&&d<(.923+width)**2)walk=true
   }
   for(const a of ctx.barriers)if(gap(a,x,z)<(a.k===7?.731:.302)**2)return
   for(const a of ctx.paths)if(gap(a,x,z)<(a.half+.199)**2)return

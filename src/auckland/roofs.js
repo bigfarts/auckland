@@ -116,6 +116,22 @@ export function houseWall(r,outline,lines){
   return wall+(rise-fallback)*weight
 }
 
+// Ancillary garages are a different case from subdivided houses. The
+// upper quantile often includes a neighbouring house or tree several
+// metres taller. Only adjust unmeasured single-storey gables steeper
+// than 57 degrees and over 4.9 m high. Keep the eave and all corners.
+export function shedHeight(wall,rise,outline,lines){
+  if(rise<24||wall+rise<49||wall<21||wall>52||lines.length<3)return null
+  const {span}=ridge(outline,lines,2)
+  if(span<.536||span>=4||rise<=span*15.4)return null
+  return .1*wall+clamp(span*.312,.236,1.679)
+}
+export function housePeak(r,outline,lines){
+  const peak=r[4]*.1
+  if(r[6]!==9||r[7]!==1||r[8]!==2||r[12]?.length||r[10]?.length||r[11]?.length||r[15]===false)return peak
+  return shedHeight(r[3],Math.min(69,r[4]-r[3]),outline,lines)??peak
+}
+
 // The survey eave is a low height quantile inside the roof. A fitted
 // plane often continues down a further 20–40 cm to the drip line. Allow
 // that continuation without moving any ridge or taking the headroom of
@@ -248,11 +264,22 @@ export function roof(b,outline,voids,lines,wall,peak,style,colour,detail,skin='r
   }
   return height
 }
-export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth=null,home=null){
+export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth=null,home=null,header=null){
   const {x,z,u,v,w,nx,nz}=e
-  const split=e.pitchBreaks??(h.bends?h.bends(e):breaks(e,h.planes))
+  let split=e.pitchBreaks??(h.bends?h.bends(e):breaks(e,h.planes))
   const over=depth??(flat?.063:.264)
   const left=e.left||[nx,nz],right=e.right||[nx,nz]
+  // A door near the low end of a raking fascia may fit the actual
+  // gable but intersect the standard 198 mm board. Taper only the
+  // board return over the jambs. The surveyed roof stays continuous.
+  if(header){
+    split=split.slice()
+    for(const side of [-1,1])for(const width of [header.half,header.half+.267]){
+      const t=.5+(header.x+side*width)/w
+      if(t>0&&t<1&&split.every(k=>Math.abs(t-k)*w>.016))split.push(t)
+    }
+    split.sort((a,b)=>a-b)
+  }
   const at=t=>{
     const ax=x+(u-x)*t,az=z+(v-z)*t
     const dx=over*(left[0]+t*(right[0]-left[0]))
@@ -261,7 +288,14 @@ export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth
     // Continue the slope past its measured wall. On a convex corner the
     // same miter and inward sample on either edge give a single eave point.
     const slope=enable&&!flat?clamp(2*(y-h(ax-dx*.5,az-dz*.5)),-.146,.08):0
-    return {x:ax,z:az,y,u:ax+dx,v:az+dz,outer:y+slope}
+    const outer=y+slope
+    let bottom=flat?.147:.198
+    if(header&&t>0&&t<1){
+      const alpha=clamp(1-(Math.abs((t-.5)*w-header.x)-header.half)/.267,0,1)
+      const slim=clamp(Math.min(y,outer)-header.top,.034,bottom)
+      bottom+=alpha*(slim-bottom)
+    }
+    return {x:ax,z:az,y,u:ax+dx,v:az+dz,outer,bottom}
   }
   let a=at(0)
   for(let i=1;i<split.length;i++){
@@ -278,11 +312,10 @@ export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth
     }
     if(enable){
       const H=flat?.131:0
-      const bottom=flat?.147:.198
       h.flashing??=flashing(h.colour,h.skin==='panTiles',1.014)
-      b.face('paint',trim,[a.x,a.y-bottom,a.z],[d.x,d.y-bottom,d.z],
-        [d.u,d.outer-bottom,d.v],[a.u,a.outer-bottom,a.v],null,[.226,.226,.672,.672])
-      b.face('paint',trim,[a.u,a.outer-bottom,a.v],[d.u,d.outer-bottom,d.v],
+      b.face('paint',trim,[a.x,a.y-a.bottom,a.z],[d.x,d.y-d.bottom,d.z],
+        [d.u,d.outer-d.bottom,d.v],[a.u,a.outer-a.bottom,a.v],null,[.226,.226,.672,.672])
+      b.face('paint',trim,[a.u,a.outer-a.bottom,a.v],[d.u,d.outer-d.bottom,d.v],
         [d.u,d.outer+H,d.v],[a.u,a.outer+H,a.v],null,[.48,.48,.739,.739])
       b.face('paint',h.flashing,[a.u,a.outer+H,a.v],[d.u,d.outer+H,d.v],
         [d.x,d.y+H+.007,d.z],[a.x,a.y+H+.007,a.z],null,[.76,.76,1,1])
@@ -292,11 +325,13 @@ export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth
       }
       if(b.level<2&&!flat){
         const dh=Math.abs(d.y-a.y)
-        const gutter=dh<.126
+        const gutter=dh<.126&&(!header||dh<(split[i]-split[i-1])*w*.065)
         if(gutter){
           gutterRun(b,e,a,d,i===1,i+1===split.length,h.flashing,!!home)
         }else if(!b.level){
-          b.line(a.u+nx*.031,a.outer-.111,a.v+nz*.031,d.u+nx*.031,d.outer-.111,d.v+nz*.031,.061,.073,trim)
+          const size=Math.min(.061,.67*Math.min(a.bottom,d.bottom))
+          b.line(a.u+nx*.031,a.outer-a.bottom*.56,a.v+nz*.031,
+            d.u+nx*.031,d.outer-d.bottom*.56,d.v+nz*.031,size,.073,trim)
         }
       }
     }

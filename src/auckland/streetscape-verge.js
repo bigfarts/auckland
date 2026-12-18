@@ -1,5 +1,6 @@
 // Shared geometry for road-tagged and separately surveyed footpaths.
 import {streetFootway,walkingOffset} from './streetscape-walkway.js'
+import {walkSection,surveyedPortion} from './streetscape-sections.js'
 import {returnPaths} from './streetscape-turns.js'
 import centres from './streetscape-berm-offsets.js'
 export const sidePath=r=>(r.k===12||r.k===11||r.k===13)&&!(r.flags&6)
@@ -46,7 +47,10 @@ export function vergeLanes(road){
     }
     const [ax,az]=delta(i-2),[bx,bz]=delta(i)
     for(const sign of [1,-1])if(side&(sign>0?1:2)){
-      const offset=sign*(road.half+footwayOffset(road,sign))
+      const gap=footwayOffset(road,sign)
+      const section=walkSection(road,sign,gap)
+      if(section){lines.push(...section.lines);continue}
+      const offset=sign*(road.half+gap)
       lines.push({ax:road.ax+offset*ax,az:road.az+offset*az,
         bx:road.bx+offset*bx,bz:road.bz+offset*bz,half:.845})
     }
@@ -59,7 +63,9 @@ export function vergeDepth(region,x,z,road,sign){
   // x,z lie on the road edge. Use the actual, parallel footway where
   // available, otherwise derive the footpath centre from the side flags.
   const nx=sign*road.tz,nz=-sign*road.tx
-  const tagged=footwaySides(road.flags)&(sign<0?2:1)?footwayOffset(road,sign):0
+  const gap=footwayOffset(road,sign)
+  const t=(x-road.ax)*road.tx+(z-road.az)*road.tz
+  const tagged=footwaySides(road.flags)&(sign<0?2:1)&&!surveyedPortion(road,sign,t,gap)?gap:0
   // Broad plane-tree berms often separate the kerb from the walking
   // surface by over six metres. A distant return of a private path
   // or the approach to a corner is not a public street frontage.

@@ -9,6 +9,7 @@ import {nearCut} from './streetscape-retaining.js'
 import {walkingPoint,streetFootway} from './streetscape-walkway.js'
 import {sharedPavement} from './streetscape-lorne.js'
 import {returnPaths} from './streetscape-turns.js'
+import {walkLines} from './streetscape-sections.js'
 import {concreteRun} from './streetscape-concrete.js'
 
 const white=0xe7e3d3
@@ -17,7 +18,7 @@ function route(item){
   const points=[]
   let d=0
   for(let i=0;i<p.length;i+=2){
-    const q={x:x+p[i]*.05,z:z+p[i+1]*.05,d}
+    const q={x:x+p[i]*.05,z:z+p[i+1]*.05,d,vertex:i}
     if(i){
       const a=points.at(-1)
       const l=Math.hypot(q.x-a.x,q.z-a.z)
@@ -237,8 +238,10 @@ export function surfaceDetails(b,items,mask,res,paint,height,wide=false){
     if(k===11)paths.push([0,w])
     if(!turn&&k>=3&&k<=8){
       const side=footwaySides(flags)
-      if(side&1)paths.push([w*.5+footwayOffset(item,1),1.69])
-      if(side&2)paths.push([-w*.5-footwayOffset(item,-1),1.69])
+      for(const sign of [1,-1])if(side&(sign>0?1:2)){
+        const d=sign*(w*.5+footwayOffset(item,sign))
+        paths.push([d,1.69,walkLines(item.id,item.p,item.x,item.z,d)])
+      }
     }
     const pitch=(k===11?2.852:1.904)+noise(item.id,317)*.383
     if(turn)for(const strip of [turn.positive,turn.negative]){
@@ -263,7 +266,15 @@ export function surfaceDetails(b,items,mask,res,paint,height,wide=false){
         if(b.covers(x,z)&&!paint.cuts.some(p=>Math.hypot(p.x-x,p.z-z)<5.1))
           chamber(b,height,x,z,tx,tz,false)
       }
-      for(const [offset,width] of paths){
+      for(const [offset,width,sections] of paths){
+        const part=sections?.get(cur.vertex)
+        if(part?.cuts.length){
+          for(const p of part.lines){
+            const start=prev.d+(p.ax-prev.x)*tx+(p.az-prev.z)*tz
+            pour(p.ax,p.az,p.bx,p.bz,start,pitch,width,item.id)
+          }
+          continue
+        }
         pour(prev.x+prev.nx*offset,prev.z+prev.nz*offset,
           cur.x+cur.nx*offset,cur.z+cur.nz*offset,prev.d,pitch,width,item.id,k===11?196:255)
         if(!height||k===11)continue

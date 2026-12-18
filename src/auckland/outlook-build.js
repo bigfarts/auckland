@@ -1,11 +1,13 @@
 // Triangulation and height intervals use the same NZTM rings as the
 // walking model. Vertex colours are packed sRGB. The two signed integers
 // identify the 60 m street block that takes ownership when it is ready.
-import {corners,edges,fascia,houseWall,edgeLevel} from './roofs.js'
+import {corners,edges,fascia,houseWall,housePeak,edgeLevel} from './roofs.js'
+import {correctSheds} from './architecture-shed-far.js'
 import {recoverRoof} from './architecture-recovery.js'
 import {oldEnvelopes,correctedBlocks} from './architecture-recovery-far.js'
 import {obsoleteShapes} from './architecture-clearance.js'
 import {oldTerraces,attachedOutlook} from './architecture-attached-far.js'
+import {oldRoofLevels} from './roof-levels.js'
 import {hallRoof} from './architecture-podium.js'
 import {rooftop} from './architecture-rooftop.js'
 import {portStructure} from './architecture-port.js'
@@ -23,6 +25,8 @@ import {glenfield} from './architecture-glenfield.js'
 import {stationRoof,civicWing} from './station-plans.js'
 import {signature} from './architecture-signature.js'
 import {profile,bays} from './architecture-elevation.js'
+import {apartmentProfile} from './architecture-apartment-plan.js'
+import {apartmentOutlook} from './architecture-apartment-far.js'
 import {upperFloors,towerSide,separated,podiumHeight} from './architecture-towerlines.js'
 import {clamp,pathBounds} from './world.js'
 import {streetPaint} from './architecture-home-colour.js'
@@ -106,6 +110,7 @@ class Envelope{
       for(const {edge,material} of parts)this.wall(edge,base,start,h,material,material.form,rows,foot)
       return
     }
+    if(p.suite&&apartmentOutlook(this,e,p,base,start,h,rows,foot))return
     const bottom=base+foot
     const w=e.w<1.08?1:bays(e.w,form,p.salt)
     const row=clamp(rows*(foot-start)/Math.max(.01,h-start),-48,0)
@@ -152,6 +157,9 @@ function building(b,s,r){
   if(attachedOutlook(b,m))return
   const domestic=Array.isArray(facade)
   const p=domestic?{body:facade[0],salt:facade[1],form:facade[2],podium:facade[2],residential:true}:profile(m)
+  // Direct skyline towers share the room plan with the walking mesh.
+  // Already packed midrise cells continue to use integrated window bays.
+  if(!domestic&&p.height>22)apartmentProfile(m,p)
   if(p.special==='obelisk'){signature(b,p,179.9);return}
   if(p.special==='patrick'||p.special==='trinity'||p.special==='mary'){signature(b,p,base);return}
   if(p.special==='stadium'){signature(b,p,37.8);return}
@@ -184,7 +192,7 @@ function building(b,s,r){
     !p.storey&&n>0&&wall/n>2.52&&wall/n<4.7?n:Math.max(1,Math.round(wall/pitch))
   const voids=holes.map(q=>corners(q,s)).filter(q=>q.length>=3)
   b.mode=top
-  const summit=domestic?base+topDm*.1:museum?base+wall:base+wall+(topDm-wallDm)*.1
+  const summit=domestic?base+housePeak(r,outline,lines):museum?base+wall:base+wall+(topDm-wallDm)*.1
   const height=hallRoof(b,m,outline,voids,lines,base+wall,summit,
     museum?0:shape,museum?0x777778:tint)
   b.mode=solid
@@ -256,7 +264,8 @@ function unpack(i,j,b){
   if(!n)return null
   const p=b.subarray(8)
   const s=new Int8Array(p.buffer,p.byteOffset,p.length)
-  const roofs=oldTerraces(i,j,p,n,len,oldEnvelopes(i,j,p,n))
+  const prior=oldTerraces(i,j,p,n,len,oldEnvelopes(i,j,p,n))
+  const roofs=oldRoofLevels(i,j,p,n,len,prior)
   const rows=obsoleteShapes(i,j,p,n,len,roofs)
   let extra
   if(roofs){
@@ -281,6 +290,7 @@ function unpack(i,j,b){
     uv[k*2]=p[12*n+k]|p[13*n+k]<<8
     uv[k*2+1]=p[14*n+k]|p[15*n+k]<<8
   }
+  correctSheds(position,p,n)
   if(rows){
     const kept=correctedBlocks(i,j,n,rows,extra,position,owner,colour,uv,index,s,len)
     return {position,owner,colour,uv,index:kept}

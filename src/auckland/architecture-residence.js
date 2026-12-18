@@ -2,7 +2,7 @@ import {pick,rand,shade,withSeed} from '../mesh.js'
 import {shadeEave,recess} from './architecture-recess.js'
 import {boards} from '../villa.js'
 import {clamp,noise,hash,within,nearSegment} from './world.js'
-import {corners,roof,fascia,houseWall,edgeLevel,eaveDrop} from './roofs.js'
+import {corners,roof,fascia,houseWall,housePeak,edgeLevel,eaveDrop} from './roofs.js'
 import {classroomWing} from './architecture-campus.js'
 import {frontage,housePeriod} from './architecture-front.js'
 import {characterDetails} from './architecture-character.js'
@@ -381,7 +381,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const period=layout?.period||housePeriod(b.region,m)
   const p=finishes(m,period,roofColour)
   joineryPalette(p)
-  const wallLevel=houseWall(r,outline,lines),rise=r[4]*.1
+  const wallLevel=houseWall(r,outline,lines),rise=housePeak(r,outline,lines)
   const skin=roof(b,outline,(r[11]||[]).map(q=>corners(q,s)),lines,low+wallLevel,low+rise,r[8],p.roof,full,p.skin,r[12],outline,eaveDrop(r))
   const front=layout?.front
   if(under==null&&classroomWing(b,m,lines,low,skin))return upperReturn(b,m,p,front,low,wallLevel)
@@ -462,7 +462,10 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     const lining=p.material==='siding'?'siding':p.modern?'batten':'plaster'
     const tone=p.material==='siding'?p.body:p.modern?p.accent:offwhite
     const depth=party!=null&&party>=height-.226?.046:over
-    fascia(b,rim,low+height,skin,tone,p.trim,full||!p.shed,!skin.style,lining,depth,street?p:null)
+    const header=main&&!inset&&skin.style&&gableEntry&&layout.door&&steps.room<2.461?
+      {x:layout.door.t,top:low+steps.y+Math.min(2.211,steps.room-.017),
+        half:layout.door.w*.5+.067}:null
+    fascia(b,rim,low+height,skin,tone,p.trim,full||!p.shed,!skin.style,lining,depth,street?p:null,header)
   }
   if(r===m.r||r[13])chimney(b,m,lines,skin,p)
   upperReturn(b,m,p,front,low,wallLevel)

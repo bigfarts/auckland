@@ -30,6 +30,7 @@ import {isAttached} from './architecture-attached.js'
 import {terraceBeds} from './vegetation-row-gardens.js'
 import {schoolBuilding} from './architecture-schools.js'
 import {touchesFurniture} from './vegetation-furniture.js'
+import {boardwalkMargin} from './coastal-boardwalk-level.js'
 import {campusHardscape,campusGardens} from './vegetation-campus-paths.js'
 import {courtAt} from './streetscape-courts.js'
 import {roundaboutIslands} from './streetscape-islands.js'
@@ -67,6 +68,7 @@ function place(site,form,x,z,h,r,options={}){
   const floor=site.elevation(x,z)
   const y=options.water===undefined?floor:Math.max(floor,options.water-.168)
   const reach=Math.max(r+.37,span+.162,Math.max(r,span)*(reachFactor[form]||1))
+  if(boardwalkMargin(x,z,reach))return
   if(campusHardscape(x,z,reach+.124)||campusGardens(x,z,reach+.13))return
   if(courtAt(world,x,z,reach+.081)||touchesFurniture(site,x,z,reach))return
   const droop=form==='creeper'?reach*Math.hypot(options.pitch,options.roll)+.146*h:

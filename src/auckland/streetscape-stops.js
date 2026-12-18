@@ -7,7 +7,7 @@ import {clamp,nearSegment,noise} from './world.js'
 import {insideArcade} from './architecture-walk.js'
 import {signalColumns} from './traffic-lights.js'
 import {sealDistance} from './road-footprint.js'
-import {footwaySides,footwayOffset,accessPaths,vehicleAccess,vergeDepth} from './streetscape-access.js'
+import {vergeLanes,accessPaths,vehicleAccess,vergeDepth} from './streetscape-access.js'
 import {restoredWalks} from './streetscape-walkway.js'
 import {closest,survey,unsuitable} from './streetscape-survey.js'
 import {columnSite} from './streetscape-columns.js'
@@ -100,11 +100,7 @@ function context(b,p,q,all){
     }
     else if(busRoute(r)){
       streets.push({r,min:r.half+.248})
-      const sides=footwaySides(r.flags)
-      for(const sign of [1,-1])if(sides&(sign<0?2:1)){
-        const d=sign*(r.half+footwayOffset(r,sign))
-        streets.push({r:{ax:r.ax+d*r.tz,az:r.az-d*r.tx,bx:r.bx+d*r.tz,bz:r.bz-d*r.tx},min:.578,path:true})
-      }
+      if(r.flags&768)for(const a of vergeLanes(r))streets.push({r:a,min:.578,path:true})
     }
   }
   return {b:local,w,q,fixed,barriers,paths,streets}

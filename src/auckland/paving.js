@@ -1,4 +1,5 @@
 import {outcrops} from './coastal-mesh.js'
+import {boardwalkPaint} from './coastal-boardwalk-paint.js'
 import {strand} from './strand.js'
 import {joinWeight,sealJunctions,shoulderEdges} from './terrain-joins.js'
 import {atPort,apronVertex,paintApron,openChannel,sealedAsphalt} from './quay-profile.js'
@@ -23,6 +24,7 @@ import {pathMargins,accessFinish,mappedAccess,terraceLinks} from './access-surfa
 import {ngaohoAisle} from './streetscape-lanes.js'
 import {berms} from './streetscape-berms.js'
 import {oxideFinish,terraceDetails} from './streetscape-terrace.js'
+import {parkingBeds,parkingOutline} from './vegetation-parking-beds.js'
 import {parkingSurface,bayDividers} from './parking-surface.js'
 import {deck} from './airport-finish.js'
 import {hardstandTypes,apronFinish,courtFinish,thresholdFinish} from './streetscape-hardstand.js'
@@ -51,6 +53,7 @@ import {raisedTables} from './streetscape-tables.js'
 import {priorityLanes} from './priority.js'
 import {weatherLayer} from './streetscape-weather.js'
 import {nearAlbert,across,bx,bz,ux,uz,nx,nz} from './streetscape-albert-levels.js'
+import {strokeWalk} from './streetscape-sections.js'
 import {curvedFootway} from './streetscape-turns.js'
 
 const PASTURE='#002000',DRIVE='#00db00',PATH='#00ff00',GRIT='#005600',
@@ -67,7 +70,8 @@ const isRoad=r=>r[1]<=9||r[1]===16
 function stroke(g,item,size,col,dash=[],offset=0){
   const {x,z,p}=item
   g.beginPath()
-  const returnPath=offset&&col===PATH&&curvedFootway(g,item,offset)
+  const returnPath=offset&&col===PATH&&
+    (curvedFootway(g,item,offset)||strokeWalk(g,item.id,p,x,z,offset))
   if(offset&&!returnPath){
     for(let j=0;j<p.length;j+=2){
       const i=Math.max(0,j-2),k=Math.min(p.length-2,j+2)
@@ -169,6 +173,28 @@ export function roadLayers(b,pad=2){
   return {items,kerbs,areas,pools}
 }
 
+// Keep the white stripe off the kerb and mulch, including trees owned
+// by a neighbouring block. The fine 48 m stamp shares this same clip.
+function parkingStripes(g,b,bays,pad){
+  if(!bays.length)return
+  let trim=false
+  if(b.level<2)for(const p of parkingBeds(b,pad+2.67)){
+    if(!trim){
+      g.save()
+      g.beginPath()
+      g.rect(b.ox-pad-1,b.oz-pad-1,b.size+pad*2+2,b.size+pad*2+2)
+      trim=true
+    }
+    g.save()
+    g.transform(p.tx,p.tz,-p.tz,p.tx,p.x,p.z)
+    parkingOutline(g,p,.144)
+    g.restore()
+  }
+  if(trim)g.clip('evenodd')
+  bayDividers(g,bays,deck.roadWhite)
+  if(trim)g.restore()
+}
+
 export function raster(b,size,groundHeight=null){
   const {cx,cz,region,ox,oz}=b,radius=b.size/2
   const pad=2,span=b.size+pad*2,ppm=size/span
@@ -210,7 +236,7 @@ export function raster(b,size,groundHeight=null){
   if(b.level<2||b.quality>0)hardstands(g,b,radius+pad,detail,plant)
   // Paint before the surveyed walkways, roads and specialty surfaces
   // so their entrances and dropped kerbs always take precedence.
-  bayDividers(g,bays,deck.roadWhite)
+  parkingStripes(g,b,bays,pad)
   sportPaving(g,b,pad)
   trackMask(g,b)
   hamerPaint(g,b)
@@ -349,6 +375,7 @@ export function raster(b,size,groundHeight=null){
   }
   lynnPaving(g,b,true)
   lornePaint(g,b)
+  boardwalkPaint(g,b)
   formationPaint(g,b)
   airportPath(g,b)
   if(cuts)stationPaving(g,b)

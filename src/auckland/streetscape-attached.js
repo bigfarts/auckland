@@ -6,6 +6,8 @@ import {usableRoad,vehicleAccess,sidePath,vergeLanes} from './streetscape-verge.
 import {trunkInPath} from './vegetation-measured.js'
 import {groundAt} from './streetscape-height.js'
 import {crossesCourt} from './streetscape-courts.js'
+import {insideArcade} from './architecture-walk.js'
+import {lobbyEntries} from './architecture-lobby-entry.js'
 import {patioPlan} from './streetscape-row-gardens.js'
 
 function candidates(world,ax,az,nx,nz,drive){
@@ -60,7 +62,8 @@ function unblocked(world,m,p){
   // A different wing of an L-shaped terrace can be part of the same
   // outline. Check the whole drive width even when the doorstep has
   // to ignore its own wall during the usual clearance test.
-  const inside=(x,z)=>within(m.r[1],x-m.s.x,z-m.s.z,.1)
+  const inside=(x,z)=>within(m.r[1],x-m.s.x,z-m.s.z,.1)&&
+    !(p.unit?.lobby&&insideArcade(m,x,z,.013,world))
   const u=(half-.07)/len
   for(let i=1;i<=n;i++){
     const t=i/n,x=ax+dx*t,z=az+dz*t
@@ -82,7 +85,7 @@ function connect(world,m,q,opening,drive){
   const {x,w}=opening
   const ax=cx+x*nz,az=cz-x*nx
   const half=Math.min(q.w*.5-Math.abs(x)-.042,drive?
-    clamp(w*.5+.125,1.27,2.51):clamp(w*.5+.135,.567,.712))
+    clamp(w*.5+.125,1.27,2.51):q.lobby?w*.5+.18:clamp(w*.5+.135,.567,.712))
   if(half<.334)return
   const targets=candidates(world,ax,az,nx,nz,drive)
   const path={ax,az,half,drive,unit:q,row:m.id}
@@ -175,6 +178,34 @@ function gardenWalk(world,m,plan,paths){
     paths.push(p)
     break
   }
+}
+
+// The main lobby uses the same fitted wall, address and crossfall as
+// its door and glass. Never assume a commercial frontage for a block
+// of flats, or add a second path to a measured terrace.
+export function lobbyCandidate(r){
+  // Eden View uses a measured shopfront, raised gallery and garage entries.
+  if(r[0]===4022101||r[0]===4023999)return false
+  const k=r[6]
+  return r[15]!==false&&(k===3||(k===4||k===5)&&/apartments|residences|terraces|hotel/i.test(r[9]))&&
+    (r[3]>=57||r[10]?.some(a=>a[0]>=57))
+}
+const lobbies=new WeakMap()
+export function lobbyLinks(world,m){
+  const prev=lobbies.get(m)
+  if(prev?.world===world)return prev.paths
+  const paths=[]
+  for(const door of lobbyEntries(world,m)){
+    const {e,t,w,x:ax,z:az,nx,nz,grade}=door
+    const q={e,w:e.w,limit:1.441,y:grade+.149,lobby:door,door:{x:t,w}}
+    const path=connect(world,m,q,q.door,false)
+    const p=path||{ax,az,bx:ax+nx*.261,bz:az+nz*.261,half:w*.5+.12,
+      joined:true,drive:false,row:m.id,maskOnly:true}
+    p.lobby={door,m}
+    paths.push(p)
+  }
+  lobbies.set(m,{world,paths})
+  return paths
 }
 
 const saved=new WeakMap()

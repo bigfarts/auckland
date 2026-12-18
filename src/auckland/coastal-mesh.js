@@ -4,6 +4,7 @@ import {bridgePoint,bridgeCoordinate,cosA,sinA} from './crossing.js'
 import {pointRim,rimLength} from './stokes.js'
 import {pastureAt} from './vegetation-maunga.js'
 import {openTasman} from './water-coast-sites.js'
+import {boardwalk} from './coastal-boardwalk.js'
 import {pupuke} from './coastal-reef.js'
 import {nearBrett} from './coastal-reef-level.js'
 import {volcanicFaces} from './coastal-relief.js'
@@ -169,6 +170,7 @@ function foreshore(b,height){
 // trace downhill to the toe. No stones on an accessway, roof or road.
 export function outcrops(b,grid,mask,width,pad,field){
   const {ox,oz,cx,cz,size,region,level}=b
+  boardwalk(b,grid)
   foreshore(b,grid)
   const r=size*.5+18
   const tile=region.at(cx,cz)

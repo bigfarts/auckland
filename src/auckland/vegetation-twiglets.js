@@ -60,23 +60,28 @@ export function taper(g,base,end,width,c){
 }
 
 // Carry a lateral up to one final elbow before it tapers to a bud.
-// The two rings share a frame so the inside of the elbow stays closed.
-export function elbow(g,base,knuckle,end,width,c){
+// Long, leafy laterals keep a substantial section through the first
+// spray before ending in the current season's short extension.
+export function elbow(g,base,knuckle,end,width,c,reach){
   const v=knuckle.clone().sub(base)
   if(v.lengthSq()<.000002)return
   v.normalize()
   const side=axisFor(v,base.y*3.57)
   const start=g.p.length/3
-  for(let j=0;j<2;j++)for(let i=0;i<3;i++){
+  const rings=reach?3:2
+  for(let j=0;j<rings;j++)for(let i=0;i<3;i++){
     const n=move(side,v,.03).normalize()
-    const p=move(j?knuckle:base,side,width*(j?.627:1))
+    const radius=width*(j===0?1:j===2?.639:reach?.787:.627)
+    const p=move(j===0?base:j===1?knuckle:end,side,radius)
     g.vertex(p,n,c,.333*i,.461+j*.157,j?.896:.814)
     side.applyAxisAngle(v,tau/3)
   }
-  const tip=g.vertex(end,v,c,.36,.893,1)
+  const tip=g.vertex(reach??end,v,c,.36,.893,1)
   for(let j=0;j<3;j++){
     const a=start+j,b=start+(j+1)%3
-    g.i.push(a,b,b+3,a,b+3,a+3,a+3,b+3,tip)
+    g.i.push(a,b,b+3,a,b+3,a+3)
+    if(reach)g.i.push(a+3,b+3,b+6,a+3,b+6,a+6,a+6,b+6,tip)
+    else g.i.push(a+3,b+3,tip)
   }
 }
 

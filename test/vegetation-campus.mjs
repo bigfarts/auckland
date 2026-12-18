@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
+import {amendedCanopy,readCanopyChanges} from '../src/auckland/canopy-changes.js'
 import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
 import {correctedTrees} from '../src/auckland/vegetation-sites.js'
@@ -18,7 +19,10 @@ import {insideArcade} from '../src/auckland/architecture-walk.js'
 const {area,world}=district()
 area(1800,-600,725)
 const page=readFileSync(new URL('../Auckland-data/outlook/1_-1.js',import.meta.url),'utf8')
-const records=gunzipSync(Buffer.from(page.split('"')[3],'base64'))
+const raw=gunzipSync(Buffer.from(page.split('"')[3],'base64'))
+const edits=gunzipSync(readFileSync(new URL('../public/assets/groves/changes.bin',import.meta.url)))
+const view=amendedCanopy(new DataView(raw.buffer,raw.byteOffset,raw.byteLength),readCanopyChanges(edits))
+const records=Buffer.from(view.buffer,view.byteOffset,view.byteLength)
 const n=records.readUInt32LE(8),lookup=new Map()
 function key(x,z){return Math.round((x-1176)*50)*65536+Math.round((z+1224)*50)}
 for(let i=0;i<n;i++){

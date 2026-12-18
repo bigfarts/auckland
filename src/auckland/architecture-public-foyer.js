@@ -2,6 +2,7 @@ import {shade} from '../mesh.js'
 import {clamp,hash} from './world.js'
 import {recess} from './architecture-recess.js'
 import {roomDepth} from './architecture-public-plan.js'
+import {plateUV} from './architecture-plate.js'
 
 const shadow=0x292c2d,weather=0x424443,grey=0x777a78,metal=0xaaa99f
 const chalk=0xece9df,bronze=0x805438,wood=0xb58356,glass=0x718792
@@ -12,6 +13,9 @@ export function field(b,l,r,a,h,z,c,id='paint',ao){
   if(id==='siding')uv=[a/3.4,l/2.4,a/3.4,r/2.4,h/3.4,r/2.4,h/3.4,l/2.4]
   else if(id==='batten'||id==='archBrick'||id==='archBlock')uv=[l,a,r,a,r,h,l,h]
   b.face(id,c,[l,a,z],[r,a,z],[r,h,z],[l,h,z],uv,ao)
+}
+export function plate(b,l,r,a,h,z,c){
+  if(r-l>.001&&h-a>.001)b.face('balustrade',c,[l,a,z],[r,a,z],[r,h,z],[l,h,z],plateUV)
 }
 export function sill(b,x,y,w,h,d,c,z=.051){
   if(w<=.002||h<=.002||d<=.002)return

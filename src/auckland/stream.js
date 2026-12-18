@@ -32,6 +32,7 @@ import {GardenSteps} from './streetscape-stair-index.js'
 import {nearAlbert,across,along,stairFloor,wallBlocked} from './streetscape-albert-levels.js'
 import {sealDistance} from './road-footprint.js'
 import {vergeFloor} from './terrain-walk.js'
+import {walkFloor} from './coastal-boardwalk-level.js'
 import {reefFloor} from './coastal-reef-level.js'
 import {lowerKerb,lowerRoad,wellesleyAxis,firstPortal,lastPortal} from './terrain-wellesley-cut.js'
 import {princesParking} from './streetscape-princes.js'
@@ -465,6 +466,7 @@ export class Stream{
   }
   surfaceAt(x,z){
     const [u,v]=toRegion(x,z)
+    if(walkFloor(u,v)!=null)return 'paving'
     const paint=this.mat.roadFootprint,tile=paint?.finePaint.value?.image,centre=paint?.focusPatch.value
     if(tile&&centre.z>0){
       const i=Math.floor(((u-centre.x)*centre.z+.5)*tile.width)
@@ -481,6 +483,8 @@ export class Stream{
   }
   floor(x,z,prior=null){
     const [u,v]=toRegion(x,z)
+    const shore=walkFloor(u,v)
+    if(shore!=null)return shore-home.alt
     const level=boardLevel(u,v,prior==null?null:prior+home.alt)
     if(level!=null)return level-home.alt
     const campus=universityFloor(u,v,prior==null?null:prior+home.alt)
@@ -549,7 +553,7 @@ export class Stream{
     if(wallBlocked(u,v,h)||universityBlocked(u,v,.22,h)||publicBlocked(u,v,.22))return true
     const academic=universityFloor(u,v,h)
     if(academic!=null&&campusPass(u,v,h))return h!=null&&Math.abs(academic-h)>1.21
-    const ground=academic??silverdaleFloor(u,v,h)??stairFloor(u,v,h)??court(u,v,h)??Math.max(this.world.terrain(u,v),reefFloor(u,v))
+    const ground=academic??walkFloor(u,v)??silverdaleFloor(u,v,h)??stairFloor(u,v,h)??court(u,v,h)??Math.max(this.world.terrain(u,v),reefFloor(u,v))
     const crossing=this.world.bridges.at(u,v,ground,h)
     if(crossing?.gully)return gullyBarrier(crossing.u,crossing.v)
     if(crossing?.symonds){
@@ -579,6 +583,7 @@ export class Stream{
   }
   label(x,z){
     const [u,v]=toRegion(x,z)
+    if(walkFloor(u,v)!=null)return u<9022?'Kohimarama Beach':'St Heliers Beach'
     if(onPoint(u,v,this.view.camera.position.y+home.alt-1.67))return 'Te Ōnewa Pā · Stokes Point'
     if(inPlaza(u,v))return 'Silo Park'
     if(this.marina.plaza?.(u,v))return 'Te Wānanga · Quay Street'

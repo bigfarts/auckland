@@ -65,6 +65,13 @@ const exterior=`
   vec2 pane=elevation.xy;
   float form=elevation.z;
   float salt=elevation.w;
+  // Negative apartment tags hold an opaque finish and four cycles of
+  // the 59-value tenancy key. Preserve the same rooms on the skyline.
+  float suiteSkin=0.;
+  if((form==5.||form==6.)&&salt<0.){
+    suiteSkin=floor((-salt-1.)/236.)+1.;
+    salt=mod(-salt-1.,236.);
+  }
   float key=fract(salt*.618034);
   vec2 bay=floor(pane);
   vec2 point=fract(pane);
@@ -80,9 +87,9 @@ const exterior=`
   bool apartment=form==5.||form==6.;
   bool house=form>=11.&&form<16.;
   bool timber=form==11.||form==13.;
-  bool metal=form==7.||form==14.;
+  bool metal=form==7.||form==14.||suiteSkin==2.;
   bool solid=form==10.||form==14.;
-  bool brickwork=form==8.||form==15.;
+  bool brickwork=form==8.||form==15.||suiteSkin==1.;
   vec2 halfPane=vec2(.469,.31);
   float sill=.54;
   vec3 frame=vec3(.052,.056,.057);
@@ -152,7 +159,7 @@ const exterior=`
   tone*=.78+.417*grain;
   if(brickwork){
     vec3 brick=texture2D(clay,finishUV/vec2(1.211,1.154)).rgb;
-    if(form==15.){
+    if(form==15.||suiteSkin==1.){
       vec3 fired=brick*vec3(6.186,11.08,15.191);
       float silica=dot(fired,vec3(.417,.409,.174));
       tone*=clamp(.537+mix(vec3(silica),fired,.58)*.475,.53,1.94);
@@ -163,6 +170,12 @@ const exterior=`
     float width=max(.001,fwidth(joint));
     float lip=1.-band(abs(fract(joint)-.17)-.061,width*.49);
     tone*=1.+(.069*sin(6.2832*joint)-.35*lip)*(1.-smoothstep(.09,.74,width));
+  }
+  if(suiteSkin==3.){
+    float u=metres.y*2.833;
+    float fw=max(.0001,fwidth(u));
+    float lap=1.-band(abs(fract(u)-.817)-.027,fw*.57);
+    tone*=1.-(.392*lap+.056*fract(u))*(1.-smoothstep(.12,1.1,fw));
   }
   vec2 border=.5-delta;
   float score=1.-reveal(border-vec2(.005,.003),aa);
@@ -199,18 +212,26 @@ const interior=`
     vec3 reflected=reflect(-eyeM,Nworld);
     vec2 ripple=vec2(panel-.52,row-.5)+axis*.37;
     reflected+=vec3(Uworld*.009*ripple.x+vec3(0.,.008*ripple.y,0.));
-    reflected.y+=.13*smoothstep(14.,75.,positionM.y-cameraPosition.y);
-    // A shallow plate at walking height should keep the shop across
-    // the road straight as the eye passes a tree or a parked car.
-    vec3 environment=retail?windowView(reflected,Nworld,vViewPosition,.00293+.00094*key):
-      paneReflection(reflected,curtain?.00454:.00531,vViewPosition);
+    if(curtain)reflected.y+=.13*smoothstep(14.,75.,positionM.y-cameraPosition.y);
+    // On ordinary punched windows, use the same depth-corrected plate
+    // as the adjacent house and shop. Its open-sky test uses probe depth
+    // so pale walls and foliage stay intact above the horizon.
+    vec3 environment=curtain?paneReflection(reflected,.00454,vViewPosition):
+      windowView(reflected,Nworld,vViewPosition,retail?.00293+.00094*key:.00493);
     environment=min(vec3(4.6),environment);
     vec3 skyTint=vec3(.34,.504,.713)*smoothstep(.028,.817,reflected.y);
     if(weatherMode<.5)environment=max(environment,skyTint);
     float angle=pow(clamp(1.-facing,0.,1.),4.2);
     float strength=curtain?(form==1.?.193:.249)+.063*key:.134;
     vec3 tint=curtain?normalize(pow(max(vColor.rgb,vec3(.031)),vec3(.43)))*1.417:vec3(.878,.967,1.);
-    float layer=retail?paneReflectance(facing,1.92+.214*key):strength+.53*angle;
+    float interfaces=retail?1.92+.214*key:house||heritage?2.06:2.29+.586*key;
+    float layer=curtain?strength+.53*angle:paneReflectance(facing,interfaces);
+    if(!curtain&&!retail){
+      float veil=smoothstep(.032,.41,reflected.y)*smoothstep(.03,.38,environment.b-environment.r);
+      vec3 luma=vec3(dot(environment,vec3(.221,.695,.084)));
+      environment=mix(environment,luma,(.252+.132*row)*veil);
+      tint=mix(vec3(.828,.956,.98),vec3(.986,.991,.948),key);
+    }
     vec3 mirror=environment*tint*layer*(.797+.314*panel);
     float incidence=smoothstep(.001,.116,dot(Nworld,sunVector));
     float sunlitBay=smoothstep(.0002,.0077,length(reflectedLight.directDiffuse));
@@ -233,6 +254,7 @@ const interior=`
     float on=smoothstep(.732,.813,tenant);
     roomLight+=ceiling*palette*(.014*(1.-.36*grid)+lamp*on*(retail?.76:.241));
     vec2 blind=axis+.129*ray;
+    float coverM=0.,pleatM=1.;
     if(retail){
       ${retailCeiling}
       // A shelf against a side wall is seen edge-on. The rear wall stops
@@ -303,11 +325,37 @@ const interior=`
       }
       roomLight=fitted*(.477+.523*smoothstep(.054,.659,facing));
     }else if(house||apartment){
-      float fold=blind.x*101.+3.*tenant;
-      float pleat=.64+.18*sin(fold)+.095*sin(2.1*fold);
-      float cover=band(abs(blind.x)-(.242*tenant-.011)+.014*blind.y,aa.x);
-      vec3 fabric=mix(vec3(.107,.083,.062),vec3(.186,.193,.171),row);
-      roomLight=mix(roomLight,fabric*pleat,cover);
+      // A tenancy can share a blind height across a pair of windows.
+      // Its fabric and left/right draw belong to the individual bay.
+      float treatment=fract(panel+.392*row+.148*key);
+      float draw=fract(tenant+.327*row);
+      float fine=1.-smoothstep(.004,.019,aa.x);
+      if(treatment<.419){
+        // Blackout roller or a bank of narrow tilted aluminium slats.
+        float edge=blind.y+halfPane.y*(2.216*draw-1.115);
+        coverM=band(edge,aa.y);
+        float hem=1.-smoothstep(.002,.006+aa.y,abs(edge-.004));
+        pleatM=.81-.31*hem;
+        if(treatment<.186){
+          float line=sin(edge*371.);
+          float slat=1.-smoothstep(.001,.01,aa.y);
+          pleatM=.69-.29*hem+slat*(.127*line-.046*line*line);
+          coverM*=.713+.265*row;
+        }
+      }else{
+        // Standing folds. One stack can be tied back to either side.
+        // The opening changes width slightly towards the floor.
+        float gap=clamp((draw-.186)*1.392,.0,.948);
+        float offset=(treatment-.711)*1.908*min(gap,1.-gap);
+        float arc=blind.y*.005+.008*blind.y*blind.y;
+        float seam=abs(blind.x-halfPane.x*offset+arc);
+        float fold=seam*(163.+93.*row)-blind.y*.487;
+        pleatM=.716+fine*(.121*sin(fold)+.054*sin(1.722*fold));
+        coverM=band(seam-halfPane.x*gap,aa.x);
+      }
+      float shade=.748+.252*smoothstep(-.021,.087,halfPane.y-blind.y);
+      vec3 fabric=mix(vec3(.056,.052,.046),vec3(.199,.201,.186),.334*row+.666*panel);
+      roomLight=mix(roomLight,fabric*(pleatM*shade),coverM);
     }else{
       float roll=mix(.31*panel+.54*tenant,.1+.86*row,.46)*smoothstep(.29,.619,tenant);
       float cloth=band(blind.y-(.468-roll*.84),aa.y);
@@ -327,10 +375,8 @@ const interior=`
       if(retail){
         reflectance=vec3(.0063)+min(vec3(1.389),roomLight*2.629);
       }else if(house||apartment){
-        float openSide=band(.251*tenant+.031-abs(blind.x),aa.x);
-        float curtainPleat=.783+.214*sin(blind.x*101.+3.*tenant);
-        reflectance=mix(vec3(.497*curtainPleat),reflectance,openSide);
-        direct*=.156+.691*openSide;
+        reflectance=mix(reflectance,vec3(.477*pleatM),coverM);
+        direct*=.847-.691*coverM;
       }else{
         float shade=smoothstep(.353,.864,tenant)*smoothstep(-.09,.476,blind.y);
         reflectance=mix(reflectance,vec3(.594),shade);

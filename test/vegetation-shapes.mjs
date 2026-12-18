@@ -21,7 +21,7 @@ const forms=[...gardenForms,...patterns.map((_,i)=>'vault'+i),
   'avenue','broad','plane','verge','lime','bush','coast','rock','pine','pineGrove','norfolk','norfolkTall',
   'cedar','fig','kauri','poplar','podocarp','thicket']
 const shapes=new Map(),crowns=new Map()
-const palms=new Set(['palm','nikau','nikauYoung','fan','fanCompact','fanTall','ti'])
+const palms=new Set(['palm','plume','nikau','nikauYoung','fan','fanCompact','fanTall','ti'])
 let triangles=0,stems=0,steps=0
 
 function verify(g,name){
@@ -83,6 +83,23 @@ function checkSupports(form,limbs,geometry){
   assert(required.size,form+' has no supporting lower forks')
   for(const m of required)assert(connected(m),form+' missing support at '+m.path.at(-1).toArray())
 }
+// A hanging evergreen cluster needs a real shoot all the way to its
+// leading bud. The sleeve should not be wider than the parent collar.
+function checkShoots(form,model){
+  const parent=new Map()
+  for(const {path,r} of model.limbs){
+    for(let i=1;i<path.length;i++)parent.set(path[i],r[i])
+  }
+  let extended=0
+  for(const {path,r,terminal,reach} of model.limbs){
+    if(!terminal)continue
+    assert(r[0]>0&&r[1]>0&&r[0]<=parent.get(path[0])*1.106,form+' unsupported tip')
+    if(path[0].distanceTo(path.at(-1))<.77)continue
+    assert(reach&&reach.distanceTo(path.at(-1))>.031,form+' missing upper sleeve')
+    extended++
+  }
+  assert(extended>0,form+' missing long laterals')
+}
 function checkTree(form,parts,level){
   const [[wood],[leaves]]=parts,p=wood.attributes.position.array
   const q=leaves.attributes.position.array
@@ -98,7 +115,9 @@ function checkTree(form,parts,level){
   assert(head*.097>.901&&head*.097<1.143,form+' lost apex at LOD '+level)
   if(form==='norfolkTall')assert(width>2.86,'missing mature upper whorls')
   if(level===1&&form.startsWith('vault'))checkSupports(form,shapes.get(form).limbs,wood)
-  if(level||shapes.get(form)?.cfg.atlas!==0)return
+  const model=shapes.get(form)
+  if(!level&&model?.cfg.atlas===1&&model.tips)checkShoots(form,model)
+  if(level||model?.cfg.atlas!==0)return
 
   // Seasonal buds use negative texture coordinates. A shared edge
   // has to join every terminal bud to a positive-UV woody shoot.

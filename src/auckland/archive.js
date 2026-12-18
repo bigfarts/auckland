@@ -17,10 +17,12 @@ import {restoreAlbertMedian} from './streetscape-albert-levels.js'
 import {campusKerbs} from './streetscape-princes.js'
 import {edgerWall} from './university-grade.js'
 import {junctionBanks} from './terrain-trench.js'
+import {parkingGrades} from './terrain-parking.js'
 import {civicWing,stationRoof} from './station-plans.js'
 import structures from './structures.json' with {type:'json'}
 import {reviewed} from './architecture-clearance-data.js'
 import {addReturns} from './architecture-returns.js'
+import {applyRoofLevels} from './roof-levels.js'
 import {gunzipSync} from '../../vendor/three/fflate.module.js'
 
 const openStructures=new Set(structures.shelters),removed=new Set(structures.omit)
@@ -178,11 +180,13 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null){
     }
   }
   addReturns(i,j,objects.b)
+  applyRoofLevels(i,j,objects.b)
   let mesh=null
   if(gradeData?.length){
     if(gradeData instanceof Int16Array)mesh=gradeData
     else if(gradeData[0]===65&&gradeData[1]===75&&gradeData[2]===72)mesh=elevations(heights,gradeData)
     else mesh=roadGrid(heights,gradeData)
+    if(j===-1&&(i===0||i===1)&&!(gradeData instanceof Int16Array))parkingGrades(i,mesh)
   }
   if(nativeGrid(mesh))gradeData=mesh
   return {i,j,x:i*SPAN,z:j*SPAN,mesh,gradeData,roofData,heights,zone,cover,colour,plants,...objects}

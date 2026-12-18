@@ -1,3 +1,4 @@
+import {islandPalm} from './vegetation-island-palms.js'
 import {palmPeak,registeredPalms} from './vegetation-palms.js'
 import {streetTree,mappedAvenue} from './vegetation-avenues.js'
 import {mangroveInfills,wetlandAt,MANGROVE} from './vegetation-wetlands.js'
@@ -30,7 +31,7 @@ export function species(t){
 // Diameter around walking height, in the same canonical frame as the
 // trunk generators. Exclude grass and low clumps from solid obstacles.
 const diameters={thicket:.088,podocarp:.084,manawaTree:.106,kauri:.155,fig:.171,poplar:.104,plane:.11,lime:.104,verge:.081,broad:.108,bush:.106,coast:.132,rock:.121,
-  cedar:.124,topiary:.132,pine:.106,norfolk:.092,nikau:.132,nikauYoung:.124,palm:.174,fan:.12,fanTall:.12,ti:.188,fern:.109}
+  cedar:.124,topiary:.132,pine:.106,norfolk:.092,nikau:.132,nikauYoung:.124,plume:.089,palm:.174,fan:.12,fanTall:.12,ti:.188,fern:.109}
 export const compactPalm=t=>t.form==='fan'&&t.h<9.8&&Math.min(t.rx,t.rz)>.178*t.h
 export function trunkSize(t){
   if(t.deck&&compactPalm(t))return .224
@@ -83,6 +84,10 @@ export function* candidates(b,pad=0){
     const cell=(t.x-s.x-.5)*2048+t.z-s.z-.5
     let form=labelMap(s).cells.get(cell)
     if(!form&&palmPeak(t))continue
+    if(!form){
+      const island=islandPalm(t)
+      if(island){yield {...t,kind:4,form:island,tagged:true};continue}
+    }
     if(!form||form==='plane'||form==='leafy'){
       const street=streetTree(world,t,s,cell)
       if(!street)continue

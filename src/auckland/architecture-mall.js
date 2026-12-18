@@ -15,12 +15,17 @@ const shoppingBlocks=new WeakMap()
 const large=m=>m.r[6]===4&&m.id!==3831787&&m.id!==4679111&&m.id!==3674234&&Math.max(m.c-m.a,m.d-m.b)>95.6&&!bridgeClearances.has(m.id)
 export function firstFloor(a,floors,wall,low){
   const grade=Math.max(...a.units.map(u=>u.grade))-low
-  return clamp(Math.ceil((grade+2.62)/Math.max(3.25,wall/floors)),1,floors)
+  const lobby=a.lobby?.door
+  // Reserve real headroom over an apartment threshold moved uphill from
+  // a nominal shop bay. Other units retain the previous shopfront pitch.
+  const span=(grade+2.62)/Math.max(3.25,wall/floors)
+  const need=lobby?(lobby.grade-low+2.41)/Math.max(.1,wall/floors):0
+  return clamp(Math.ceil(Math.max(span,need)),1,floors)
 }
 export function highStreet(fronts,wall,low,floors){
   let count=1
   if(wall>.2)for(const a of fronts.values()){
-    const grade=Math.max(...a.units.map(unit=>unit.grade))-low
+    const grade=Math.max(a.lobby?.door?.grade??-Infinity,...a.units.map(unit=>unit.grade))-low
     count=Math.max(count,Math.ceil((grade+2.84)/(wall/floors)))
   }
   return Math.min(floors,count)

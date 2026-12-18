@@ -6,7 +6,7 @@ import {insideArcade} from '../src/auckland/architecture-walk.js'
 import {District} from '../src/auckland/batch.js'
 import {nearSegment} from '../src/auckland/world.js'
 import {sealDistance} from '../src/auckland/road-footprint.js'
-import {footwaySides,vehicleAccess} from '../src/auckland/streetscape-access.js'
+import {vergeLanes,vehicleAccess} from '../src/auckland/streetscape-access.js'
 import {survey} from '../src/auckland/streetscape-survey.js'
 import {busStop} from '../src/auckland/streetscape-stops.js'
 import {furniture} from '../src/auckland/streetscape-furniture.js'
@@ -51,10 +51,8 @@ function verify(b,p,q,all){
   if(world.roadAt(x,z,.17,cycle))issue('cycleway',p)
   if(world.roadAt(x,z,.539,foot,true))issue('path',p)
   if(world.roadAt(x,z,.875,crossing,true))issue('crossing',p)
-  if(footwaySides(road.flags)&(q.sign<0?2:1)){
-    const h=road.half+(road.k<5?1.27:2.23)
-    if(nearSegment(x,z,road.ax+nx*h,road.az+nz*h,road.bx+nx*h,road.bz+nz*h)<.532**2)issue('vergePath',p)
-  }
+  // Follow the actual chords, including tapers to a mapped sidewalk.
+  if(vergeLanes(road).some(a=>nearSegment(x,z,a.ax,a.az,a.bx,a.bz)<.532**2))issue('vergePath',p)
   if(all.lines.some(r=>r.k>=4&&r.k<=8&&nearSegment(x,z,r.ax,r.az,r.bx,r.bz)<(r.k===7?.68:.228)**2))issue('fence',p)
   if(all.points.some(a=>[4,15,16,21,22,23,24,25].includes(a.k)&&d2(a,x,z)<.51**2))issue('fixture',p)
   if(q.shelter){

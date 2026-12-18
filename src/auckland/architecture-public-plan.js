@@ -105,6 +105,14 @@ const variants={
   3926643:{branch:'panmure',edge:38,body:0x80848b,trim:0x343d4d,accent:0xbb3b3a,material:'plaster',rows:2},
   3674224:{branch:'waitakere',edge:17,body:0x9c5441,trim:0x70767a,accent:0x874331,material:'archBrick',rows:3},
   3989897:{branch:'greylynn',edge:7,offset:-3.874,body:0xdad7ce,trim:0xd5d5ca,accent:0xa0241d,material:'batten',rows:2},
+  3870490:{body:0x995c45,trim:0xdddcd6,material:'archBrick'},
+  3831229:{body:0x9d5844,trim:0x525960,material:'archBrick'},
+  3721942:{body:0x5d6673,trim:0xc7ced0,material:'plaster'},
+  4183785:{body:0xb59776,trim:0xb9b8af,material:'archBrick'},
+  5202546:{body:0xdddcd5,trim:0xbcc0bf,material:'batten'},
+  // Ōrere Point has no ridge measurements. Preserve its peak, starting
+  // the hip at the observed outer drip line on the entrance wing.
+  4247044:{height:3.607,body:0xc4c0b6,material:'batten'},
   4012643:{branch:'eden',edge:17,body:0xede2c9,trim:0x89694b,accent:0xaa322a,material:'siding',rows:1},
   3910090:{branch:'northcote',edge:19,body:0xe1ddd5,trim:0xe2dfd7,accent:0x754f39,material:'plaster',rows:2},
   // The worship listing at 112 Kohimarama Road uses the school hall.

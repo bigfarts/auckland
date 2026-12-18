@@ -5,7 +5,7 @@
 import {clamp,nearSegment} from './world.js'
 import {signalColumns} from './traffic-lights.js'
 import {sealDistance} from './road-footprint.js'
-import {footwaySides,footwayOffset,vehicleAccess,accessPaths} from './streetscape-access.js'
+import {vergeLanes,vehicleAccess,accessPaths} from './streetscape-access.js'
 import {underCanopy} from './streetscape-cover.js'
 import {survey,unsuitable,harbourLamp} from './streetscape-survey.js'
 import {restoredWalks} from './streetscape-walkway.js'
@@ -68,12 +68,7 @@ function footprint(w,p){
     }
     else if(road(r)){
       streets.push({r,d:r.half+.271})
-      const sides=footwaySides(r.flags)
-      for(const sign of [-1,1])if(sides&(sign<0?2:1)){
-        const offset=sign*(r.half+footwayOffset(r,sign))
-        const dx=r.tz*offset,dz=-r.tx*offset
-        streets.push({r:{ax:r.ax+dx,az:r.az+dz,bx:r.bx+dx,bz:r.bz+dz},d:0})
-      }
+      if(r.flags&768)for(const a of vergeLanes(r))streets.push({r:a,d:0})
     }
   }
   return streets

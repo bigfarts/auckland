@@ -10,7 +10,8 @@ import {rooftop} from './architecture-rooftop.js'
 import {profile} from './architecture-elevation.js'
 import {publicPlan} from './architecture-public-plan.js'
 import {publicShell} from './architecture-public-data.js'
-import {bays,applianceFront,notice,skin} from './architecture-public-bays.js'
+import {bays,notice,skin} from './architecture-public-bays.js'
+import {applianceFront} from './architecture-public-station.js'
 import {field,sill,entry} from './architecture-public-foyer.js'
 import {recess,footing} from './architecture-recess.js'
 import {remueraSide} from './architecture-public-remuera.js'
@@ -25,6 +26,7 @@ import {albertoLane} from './architecture-public-alberto.js'
 import {panmureLibrary} from './architecture-public-panmure.js'
 import {waitakereLibrary,unitec} from './architecture-public-waitakere.js'
 import {federalBridge} from './architecture-public-federal.js'
+import {vulcanFront} from './architecture-public-vulcan.js'
 
 const limestone=0xd4cebd,metal=0x777977,concrete=0x938f85
 
@@ -82,7 +84,7 @@ function doorBay(b,m,e,p,l,r,y,h,bounds,i){
 
 // Every face has its own strip foundation. Include intermediate grade
 // samples along the foot of long sports halls and civic centres.
-function frontage(b,m,p,e,low,i){
+function frontage(b,m,p,e,low,i,roofHeight){
   const h=p.height,w=e.w,r=w*.5,l=-r
   const grade=(t,d=.315)=>b.ground(e.cx+t*e.nz+d*e.nx,e.cz-t*e.nx+d*e.nz)-low+.141
   const n=clamp(Math.ceil(w/3.861),1,28)
@@ -105,9 +107,9 @@ function frontage(b,m,p,e,low,i){
     return
   }
   const appliance=p.use==='station'&&(p.branch==='greylynn'?i===9:main)
-  if(appliance&&applianceFront(b,e,p,l,r,foot,h,bounds,grade)){
-    gutter(b,p,e,bounds,grade,foot,h)
-    return
+  if(appliance){
+    const roofAt=t=>roofHeight(e.cx+t*e.nz,e.cz-t*e.nx)-low
+    if(applianceFront(b,e,p,l,r,foot,h,bounds,grade,roofAt))return
   }
   const base=p.material==='archBrick'?shade(p.body,.782):concrete
   field(b,l,r,foot,y,0,base,b.level<2?'plaster':'far',[.268,.268,.724,.724])
@@ -143,7 +145,7 @@ function high(b,m,p,e,low,layer,i){
 
 export function publicBuilding(b,m,outline,lines,low){
   const {r,s,id}=m
-  if(federalBridge(b,id))return true
+  if(federalBridge(b,id)||vulcanFront(b,id))return true
   if(id===-914971308&&lines.length===6)return albertoLane(b)
   if(id===3674234&&lines.length===21)return unitec(b,m,lines,outline)
   if(!publicShell(r)||bridgeClearances.has(id)||landmark(m.x,m.z,id))return false
@@ -170,12 +172,12 @@ export function publicBuilding(b,m,outline,lines,low){
   const colour=r[5]||0x606460
   const height=hallRoof(b,m,outline,holes,lines,low+p.height,low+r[4]*.1,r[8],colour,0,original)
   for(const [i,e] of lines.entries()){
-    b.at(e.cx,low,e.cz,e.yaw,()=>frontage(b,m,p,e,low,i))
+    b.at(e.cx,low,e.cz,e.yaw,()=>frontage(b,m,p,e,low,i,height))
     fascia(b,e,low+p.height,height,p.body,p.trim,b.level<2,!p.sloped,p.material,p.old?.255:p.sloped?.322:.114)
   }
   for(const ring of holes){
     for(const [i,e] of edges(ring.slice().reverse()).entries()){
-      b.at(e.cx,low,e.cz,e.yaw,()=>frontage(b,m,p,e,low,i))
+      b.at(e.cx,low,e.cz,e.yaw,()=>frontage(b,m,p,e,low,i,height))
       fascia(b,e,low+p.height,height,p.body,p.trim,false,!p.sloped,p.material)
     }
   }

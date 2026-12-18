@@ -3,7 +3,7 @@
 // rooms are shallow stage sets behind closed glazing. Only the outer
 // portico is walkable. Compare photos in architecture-public-federal.js.
 import {shade} from '../mesh.js'
-import {field,room} from './architecture-public-foyer.js'
+import {field,plate,room} from './architecture-public-foyer.js'
 import {grand as g,grandGrade,doorFront} from './architecture-public-federal-plan.js'
 import {stationStrip} from './night-lamps-strips.js'
 
@@ -66,7 +66,7 @@ function vestibule(b){
     }
   }
   if(b.level>1)return
-  field(b,door-half,door+half,cap,g.head,back,glass,'balustrade')
+  plate(b,door-half,door+half,cap,g.head,back,glass)
   const title='GRAND HOTEL'
   for(let i=0;i<title.length;i++){
     if(title[i]===' ')continue
@@ -139,7 +139,7 @@ function lounge(b,l,r,z,a,h,restaurant){
     const left=restaurant||m<g.door?x:Math.max(x,g.door+g.half)
     const right=restaurant||m>g.door?x+dx:Math.min(x+dx,g.door-g.half)
     if(right-left>.006){
-      field(b,left,right,a+.054,h,z+.011,glass,'balustrade')
+      plate(b,left,right,a+.054,h,z+.011,glass)
       field(b,left,right,a-.26,a+.133,z+.043,iron,'metal')
       b.box((left+right)*.5,a+2.954,z+.039,right-left,.053,.087,iron,'metal')
     }

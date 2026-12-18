@@ -2,9 +2,8 @@ import {shade} from '../mesh.js'
 import {clamp} from './world.js'
 import {gothic} from './architecture-church-parts.js'
 import {elevation} from './architecture-elevation.js'
-import {field,sill,identity,lobby} from './architecture-public-foyer.js'
+import {field,sill,lobby} from './architecture-public-foyer.js'
 import {recess} from './architecture-recess.js'
-import {stationDrive} from './architecture-public-drives.js'
 
 const black=0x292c2d,aluminium=0x858988,dark=0x383c3d,chalk=0xece9e1
 const lead=0x5c6263,ochre=0xc38f5e
@@ -175,64 +174,6 @@ export function bays(b,m,e,p,l,r,a,h,bounds,step,primary=false){
 // A broad sectional door is one field of slim extrusions and tinted panes.
 // Aus/NZ stations use several variations, e.g. the white-framed, red-foot
 // doors and stained timber at https://markhamglobal.com/projects/grey-lynn-fire-station/
-function applianceBay(b,p,x,width,a,head,bounds){
-  const l=x-width*.5,r=x+width*.5,d=width/4,frame=0xd9d6cd
-  const n=clamp(Math.round((head-a)/.566),5,9),pitch=(head-a)/n
-  const glazed=p.branch==='greylynn'||p.seed%3!==1
-  field(b,l-.126,r+.126,a-.142,head+.123,.014,black)
-  if(glazed)elevation(b,l,a,r,head,.033,25,97,0x38424a,1,4,.49)
-  for(let j=0;j<n;j++){
-    const y=a+j*pitch
-    if(!glazed||j<2)field(b,l,r,y,y+pitch,.046,j<2?p.accent:0xc4c4bf)
-    field(b,l,r,y-.019,y+.019,.054,frame)
-    if(!b.level&&!glazed)field(b,l,r,y-.034,y-.022,.061,lead)
-  }
-  for(let j=1;j<4;j++)field(b,l+j*d-.018,l+j*d+.018,a,head,.067,frame)
-  for(const edge of [l,r])sill(b,edge,(a+head)*.5,.103,head-a+.101,.201,frame,.083)
-  sill(b,x,head+.052,width+.19,.14,.197,frame,.107)
-  sill(b,x,a,width,.085,.193,lead,.079)
-  recess(b,bounds,x,head,width+.258,.113,.188,.491)
-}
-
-export function applianceFront(b,e,p,l,r,foot,h,bounds,grade){
-  const local=p.branch==='greylynn'
-  const drive=stationDrive(p.id)
-  if(drive){
-    const width=Math.min(drive.half,r)
-    if(l< -width)skin(b,p,l,-width,foot,h)
-    if(r>width)skin(b,p,width,r,foot,h)
-    l=-width;r=width
-  }
-  const count=local?2:clamp(Math.floor((r-l-.379)/4.591),1,5)
-  const span=(r-l)/count
-  const width=Math.min(local?4.339:4.003,span-.713)
-  if(width<2.571)return false
-  const a=grade((l+r)*.5)
-  const d=Math.min(4.552,h-a-.686)
-  if(d<3.09)return false
-  skin(b,p,l,r,foot,h)
-  if(local)field(b,l,r,foot,h,.006,0x935e3b,'siding')
-  for(let i=0;i<count;i++){
-    const x=l+(i+.5)*span
-    const base=grade(x)
-    const head=Math.min(h-.294,base+d)
-    applianceBay(b,p,x,width,base,head,bounds)
-    if(!b.level){
-      for(const s of [-1,1]){
-        const u=x+s*(width*.5+.194)
-        b.box(u,base+.271,.135,.103,.558,.119,lead)
-        b.box(u,head-.183,.139,.111,.167,.157,0xd4cdc1)
-        b.box(u,head-.197,.201,.069,.112,.063,0xc4c6be,'archLantern')
-      }
-    }
-  }
-  if(!local){
-    const y=a+d+(h-a-d)*.47
-    const high=clamp(h-a-d-.315,.342,.801)
-    identity(b,p,(l+r)*.5,y,.118,Math.min(r-l-.308,Math.max(4.2,p.name.length*.224)),high)
-  }
-  return true
-}
 
 export function notice(b,p,x,y,w){
   if(b.level||w<.732)return

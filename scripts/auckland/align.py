@@ -152,6 +152,10 @@ def annotate(root):
     # The OSM amenity ring encloses the Kohimarama School grounds.
     # LINZ records separate buildings within the playing fields.
     omit.add(-32347239)
+    # City Works Depot sheds 15 and 16 are under open parking spaces.
+    # BA32_1000_3602, 2024 ortho and laser. Rebuild the lower shopfronts
+    # and canopy against the retaining face, keeping the roof open.
+    omit.update({-1085497991,-1085497992})
     lift={}
     for fid,road,k,kind,ratio,area,running,base,top,x,z,title in obj:
         if fid in shelters or fid in plain or kind==11:

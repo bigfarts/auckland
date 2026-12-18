@@ -5,6 +5,8 @@ import {displayGrid,entryBay} from './architecture-shop-entry.js'
 import {portalPlan,entryGlass,flatEntryGlass} from './architecture-portal.js'
 import {printWindow} from './architecture-shop-print.js'
 import {awningLining,shopKick,kickColour} from './architecture-shop-fittings.js'
+import {lobbyPlan} from './architecture-lobby-plan.js'
+import {apartmentLobby} from './architecture-lobby.js'
 import {topLight,tileBase} from './architecture-shop-cornice.js'
 import {insideArcade} from './architecture-walk.js'
 import {recess} from './architecture-recess.js'
@@ -109,7 +111,13 @@ export function arcades(b,m,lines,p,reserved=[]){
   if(title&&p.title&&!labels.some(l=>l.name.toLowerCase()===p.title.toLowerCase())){
     title.label={name:p.title,detail:'building'}
   }
+  if(title&&p.suite)title.primary=true
   shopNumbers(b.region,m,result)
+  if(p.suite){
+    lobbyPlan(b,m,p,result)
+    if(title?.label?.detail==='building'&&!title.label.k&&(p.suite.upper||[...result.values()].some(a=>a.lobby?.door)))
+      delete title.label
+  }
   return result
 }
 
@@ -413,6 +421,7 @@ export function display(b,unit,cap,low,p,a,k,room=false){
 }
 
 export function storeys(b,e,p,a,low,bottom,cap){
+  if(p.suite&&a.lobby)return apartmentLobby(b,e,p,a,low,bottom,cap)
   const {w}=e
   // Base recessed behind the displays. Each tenancy has its own threshold so
   // awnings and shop doors can climb steep streets a few centimetres at a time.

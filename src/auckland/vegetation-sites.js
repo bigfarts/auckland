@@ -207,9 +207,10 @@ export class PlantingSite{
     const free=(u,v)=>this.vacant(u,v,stem)&&this.clear(u,v,Math.max(radius,.86*stem),.57)&&
       (!t.campus||!campusHardscape(u,v,stem+.23))&&
       (t.vault===undefined||!this.world.roadAt(u,v,clearance,road))
-    if(free(x,z))return {x,z,beside}
-    const well=surveyedWell(this,t,street,stem)
+    const available=free(x,z)
+    const well=surveyedWell(this,t,street,stem,available)
     if(well)return well
+    if(available)return {x,z,beside}
     // Test the verge and the garden edge first. If the space is narrow,
     // also test along the road to either side of the drive, without
     // shifting a trunk more than a few metres away from its measured site.

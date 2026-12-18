@@ -22,10 +22,16 @@ export const civicSetts=`
     float code=floor(label*255.+.5);
     bool warm=code==232.||code==230.;
     bool slab=code==218.||code==219.||code==221.||code==223.||code==226.;
-    vec2 span=warm?vec2(.316,.703):slab?vec2(.267,.586):vec2(.159,.379);
-    vec2 unit=p/span;
+    bool exposedMix=code==229.;
+    vec2 span=exposedMix?vec2(1.194,1.182):warm?vec2(.316,.703):slab?vec2(.267,.586):vec2(.159,.379);
     float pixel=max(.0007,max(fwidth(p.x),fwidth(p.y)));
-    unit.y+=.5*mod(floor(unit.x),2.);
+    // The cut stones come in several lengths. Keep each course straight
+    // and stagger its joints. Exposed aggregate has straight saw cuts.
+    float run=floor(p.x/span.x);
+    float bond=fleckHash(vec2(run,46.719));
+    if(slab)span.y*=.767+.131*floor(4.*bond);
+    vec2 unit=p/span;
+    if(!exposedMix)unit.y+=.5*mod(run,2.)+(slab?.291*bond:0.);
     vec2 id=floor(unit);
     vec2 edge=(.5-abs(fract(unit)-.5))*span;
     float end=min(edge.x,edge.y);
@@ -33,18 +39,27 @@ export const civicSetts=`
     float joint=(1.-smoothstep(.0011,.0036+pixel*.641,end))*hard;
     float bevel=(1.-smoothstep(.0021,.0081+pixel*.37,end))*hard;
     float random=fleckHash(id);
-    float tone=.756+.43*random+.343*step(.916,random)-.191*step(random,.125);
+    float tone=.843+.268*random+.167*step(.94,random)-.148*step(random,.113);
     tone=mix(.978,tone,1.-smoothstep(.075,.39,pixel));
     float stripe=clamp((label*255.-220.)*.069+.937,.497,1.307);
     vec2 uv=p*.548+random*.179;
     vec3 grain=stoneLayer(uv,7.);
     float salt=flecks(xz*.932)+.24*soil;
-    vec3 stone=warm?vec3(.124,.119,.106):vec3(.096,.109,.117);
-    vec3 block=stone*tone*stripe*(.589+.234*salt+grain.r*.573);
-    block*=1.-.479*joint-.22*bevel-.167*crack;
+    vec3 stone=warm?vec3(.109,.102,.089):vec3(.096,.109,.117);
+    if(slab)stone=code==223.?vec3(.079,.089,.087):vec3(.079,.092,.103);
+    vec3 block=stone*tone*stripe*(.587+.248*salt+grain.r*.536);
+    if(exposedMix){
+      // Large, warm pebbled panels on Vulcan Lane. Reuse the measured
+      // aggregate sample and its relief, including at close distances.
+      uv=xz/2.48;
+      float quartz=clamp(dot(sand,vec3(.341,.526,.133)),.015,.597);
+      block=vec3(.077,.059,.051)*(.416+1.71*quartz+.246*salt)*mix(1.,tone,.217);
+    }
+    float stain=smoothstep(.768,1.042,soil)*(.33+.67*crack);
+    block*=1.-.473*joint-.232*bevel-.184*crack-.172*stain;
     vec2 tilt=(1.-smoothstep(vec2(.0009),vec2(.0066+pixel*.737),edge))*hard;
     vec2 delta=tilt*sign(.5-fract(unit));
-    landSlope=relief(uv,4.)*.436+.124*mat2(row.x,row.y,-row.y,row.x)*delta;
+    landSlope=relief(uv,4.)*(exposedMix?.774:.471)+.124*mat2(row.x,row.y,-row.y,row.x)*delta;
     landRoughness=.728+.089*salt+.116*joint;
     return block;
   }

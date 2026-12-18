@@ -1,6 +1,7 @@
 import {lorne,inLorne,lorneFloor,lorneBlocked,lorneAccess} from './architecture-public-lorne.js'
 import {silverdalePlan} from './terrain-silverdale.js'
 import {sharedStreet} from './architecture-public-shared.js'
+import {vulcanBlocked} from './architecture-public-vulcan-plan.js'
 import {hotelAirbridge,grand,grandAccess,grandFloor,grandBlocked} from './architecture-public-federal-plan.js'
 import {waitakere,nearWaitakere,waitakereFloor,waitakereBlocked,waitakereAccess} from './architecture-public-waitakere-lane.js'
 
@@ -168,6 +169,7 @@ export function publicFloor(x,z,world){
   return stepLevel(index)
 }
 export function publicBlocked(x,z,r=.218){
+  if(x>1482-r&&x<1494+r&&z> -1054-r&&z< -1034+r&&vulcanBlocked(x,z,r))return true
   if(Math.abs(x-grand.x)<10&&Math.abs(z-grand.z)<16&&grandBlocked(x,z,r))return true
   if(nearWaitakere(x,z)&&waitakereBlocked(x,z,r))return true
   if(atPanmure(x,z)&&panmureBarriers(...panmurePoint(x,z),r))return true

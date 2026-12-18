@@ -136,9 +136,13 @@ export function entryFurniture(b,p,front,s,hole,cuts=[]){
   const only=smaller.width<.258
   const wall=!s.canopy||s.covered||p.salt%5!==0
   const light=only||p.salt%3?larger:smaller
-  if(wall&&light.width>.223&&room>1.966){
+  // The falling side of a gable can be lower than the lintel by the
+  // time it reaches the sconce. Keep the fixture and its bracket below
+  // the fascia, and omit it on low returns and narrow recesses.
+  const fitted=wall&&light.width>.223&&room>2.187
+  if(fitted){
     const u=x+light.side*(reach+Math.min(light.width*.5,.146+.027*(p.salt%4)))
-    const h=Math.min(room-.254,1.784+.086*((p.salt>>4)%5))
+    const h=Math.min(room-.437,1.784+.086*((p.salt>>4)%5))
     sconce(b,p,u,y+h,y)
   }
   const number=front.number
@@ -147,7 +151,7 @@ export function entryFurniture(b,p,front,s,hole,cuts=[]){
     const width=Math.min(slot.width-.014,.493)
     const u=x+slot.side*(reach+Math.min(slot.width*.5,Math.max(.16,.074+.0395*number.length)))
     if(width>.169&&width/number.length>.054){
-      const h=wall&&slot===light?1.373+.021*(p.salt%6):1.503+.048*(p.salt%5)
+      const h=Math.min(room-.531,fitted&&slot===light?1.373+.021*(p.salt%6):1.503+.048*(p.salt%5))
       plate(b,p,u,y+h,width,String(number))
     }
   }

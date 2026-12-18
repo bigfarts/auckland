@@ -1,6 +1,7 @@
 import {clamp,hash,noise} from './world.js'
 import {landmark} from './architecture-landmarks.js'
 import {localCharacter} from './architecture-character.js'
+import {splitLevel} from './roof-levels.js'
 
 // Forms 0–3 curtain/ribbon/fin walls, 4 masonry, 5–6 apartments,
 // 7 industrial, 8 brick, 9 parking deck, 10 solid, 11–15 homes, 16 shop.
@@ -49,6 +50,9 @@ export function profile(m){
   const body=select(form===4?masonry:form===8?warm:form<2?metals:concrete,seed>>>8)
   const trim=select(form===4?concrete:form<2?metals:enamel,seed>>>16)
   const salt=(seed>>>13)&1023
+  // Keep a raised retail hall in the panel finish of the covered shops
+  // below. The upper slab alone is no evidence of another windowed floor.
+  if(kind===4&&levels.length===1&&Math.max(m.c-m.a,m.d-m.b)>95.6&&splitLevel(m.s,r))form=10
   return {form,body,trim,podium,salt,height,kind,title,central,residential,seed,family,characterRow}
 }
 

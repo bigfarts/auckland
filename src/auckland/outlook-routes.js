@@ -1,4 +1,5 @@
 import {lanesAcross} from './streetscape-markings.js'
+import {strokeWalk} from './streetscape-sections.js'
 import {footwaySides,footwayOffset} from './streetscape-access.js'
 import {unpackSheet} from './archive.js'
 import {parkingSurface,bayDividers} from './parking-surface.js'
@@ -17,9 +18,10 @@ export function roadPage(raw,n){
   const a=n/1204
   g.setTransform(a,0,0,a,a*2,a*2)
   g.lineCap='round';g.lineJoin='round'
-  const line=(p,scale,width,colour,offset=0,dash=null)=>{
+  const line=(p,scale,width,colour,offset=0,dash=null,walk=0)=>{
     g.beginPath()
-    for(let k=0;k<p.length;k+=2){
+    const sections=walk&&strokeWalk(g,walk,p,s.x,s.z,offset,true)
+    if(!sections)for(let k=0;k<p.length;k+=2){
       let u=p[k]*scale,v=p[k+1]*scale
       if(offset!==0){
         const m=Math.max(k-2,0),q=Math.min(k+2,p.length-2)
@@ -73,8 +75,8 @@ export function roadPage(raw,n){
     if(k<=9||k===16){
       const side=footwaySides(flags)
       if(side&&k>=3&&k<=8){
-        if(side&1)line(path,.05,1.61,'#00d500',w*.5+footwayOffset(r,1))
-        if(side&2)line(path,.05,1.61,'#00d500',-w*.5-footwayOffset(r,-1))
+        if(side&1)line(path,.05,1.61,'#00d500',w*.5+footwayOffset(r,1),null,id)
+        if(side&2)line(path,.05,1.61,'#00d500',-w*.5-footwayOffset(r,-1),null,id)
       }
       if(k===9)line(path,.05,w,'#007400')
       if(k<=5||k===6&&speed>60||k===16)roads.push(r)

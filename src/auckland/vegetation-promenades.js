@@ -157,8 +157,8 @@ const beds=[
 // the collision, planter body and local soil plane. Keep the stem foot
 // on that plane and tuck the small bed plants inside its 302 mm radius.
 const pots=[
-  [1474.488,-1036.629,1.968,.661],[1482.189,-1033.899,2.21,.734],
-  [1489.829,-1031.18,2.117,.687],[1549.236,-986.281,3.235,1.226],
+  [1474.488,-1036.629,1.968,.462],[1482.189,-1033.899,2.21,.497],
+  [1489.829,-1031.18,2.117,.479],[1549.236,-986.281,3.235,1.226],
   [1560.87,-1039.451,4.318,1.484],[1562.806,-1048.68,3.961,1.412]
 ]
 function pavementPots(site){
@@ -167,9 +167,10 @@ function pavementPots(site){
     if(!b.covers(x,z))continue
     const key=hash(x,z,68176),rand=jitterSeed(key)
     const soil=site.elevation(x,z)+.737
-    const form=h<3?'topiary':'nikauYoung'
+    const form=h<3?'verge':'nikauYoung'
     b.crowns.push({x:x-b.ox,z:z-b.oz,y:soil-.055,h,key,rx:r,rz:r*.965,form,
-      dx:rand(-.064,.078),dz:rand(-.074,.032),light:9.48,deck:true})
+      dx:rand(-.044,.038),dz:rand(-.041,.032),light:9.48,deck:true,
+      hue:h<3?[1.764,1.719,.886]:undefined})
     if(b.level)continue
     for(let j=0;j<4;j++){
       const a=j*1.571+key*.002,d=.176,low=rand(.104,.168)

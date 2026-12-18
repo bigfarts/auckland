@@ -1,5 +1,6 @@
 import {hash} from './world.js'
 import {palmSites} from './vegetation-palm-survey.js'
+import {islandPalms} from './vegetation-island-palms.js'
 import {groveData} from './outlook-vegetation-data.js'
 import * as T from '../../vendor/three/three.module.js'
 import {broadDaylight} from './outlook-sun.js'
@@ -543,19 +544,26 @@ export function groveMaterials(uniforms,range,active=true){
 // fan keeps its placement seed even when a verge moves its foot. Match
 // both height and bearing near the original return, then distinguish the
 // two feather-palm sizes using the survey or woodland generation key.
-const fanProfiles=new Map()
+const palmProfiles=new Map()
+function indexPalm(x,z,h,key,slot){
+  const yaw=Math.round(key*.00421*128/Math.PI)&255
+  const id=256*Math.round(h*4)+yaw
+  if(!palmProfiles.has(id))palmProfiles.set(id,[])
+  palmProfiles.get(id).push([x,z,slot])
+}
 for(const [x,z,h,,,,datePalm] of palmSites){
-  if(datePalm)continue
-  const u=x*.01,v=z*.01
-  const yaw=Math.round(hash(u,v,1193)*.00421*128/Math.PI)&255
-  const id=256*Math.round(h*.4)+yaw
-  if(!fanProfiles.has(id))fanProfiles.set(id,[])
-  fanProfiles.get(id).push([u,v,h>165?17:16])
+  if(!datePalm)indexPalm(x*.01,z*.01,h*.1,hash(x*.01,z*.01,1193),h>165?17:16)
+}
+// A sparse arching crown projects about the same area as the mature
+// feather palm. Reuse its distant stand without an extra atlas layer.
+for(const [i,j,h,form] of islandPalms){
+  const x=i+.5,z=j+.5
+  indexPalm(x,z,h*.2,hash(x,z),form==='plume'?18:form==='fan'?16:7)
 }
 
 function palmProfile(x,z,h,flags,turn,key){
   // A quarter-metre height and an eight-bit packed bearing.
-  const sites=fanProfiles.get(h*1024+turn)
+  const sites=palmProfiles.get(h*1024+turn)
   if(sites)for(const [u,v,slot] of sites)
     if(Math.abs(u-x)<4&&Math.abs(v-z)<4)return slot
   if(!(flags&16)&&!(key&&key%3))return 7

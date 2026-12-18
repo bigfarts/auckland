@@ -1,4 +1,5 @@
 import {deckLanes} from './terrain-lanes.js'
+import {cookBridge} from './terrain-parking.js'
 import {estuaryDeck,estuaryPlan,nearEstuary} from './terrain-estuary.js'
 import {estuaryMesh} from './terrain-estuary-mesh.js'
 import {gullyMesh} from './terrain-gully-deck.js'
@@ -78,6 +79,7 @@ export class Bridges{
       if(points.length<2)continue
       alignDeck(id,points,fit)
       if(fit){
+        if(id===291855485)cookBridge(route,points)
         if(symondsWay(id))route.symonds=true
         if(gullyWay(id))route.gully=true
         estuaryPlan(this.estuary,route,points)
@@ -166,7 +168,7 @@ export class Bridges{
       const width=(route.half+(route.k>9?.03:.23))*mix(a.scale||1,b.scale||1,t)
       const radius=westTerrace?cycleRim:width
       if(Math.abs(off)>radius+margin)continue
-      const height=mix(a.y,b.y,t)+(route.id===8371382&&Math.abs(off)>7.3?.162:0)
+      const height=mix(a.y,b.y,t)+(route.id===8371382&&Math.abs(off)>7.3?.162:(route.crossfall||0)*off)
       if(interval?height<ground||height>ceiling:height<ground-.43&&!preferred)continue
       const score=(prior===null?0:Math.abs(height-prior))+.5*Math.abs(off)/radius+Math.abs(f-d*t)
       if(score>=cost)continue
@@ -198,8 +200,8 @@ export function bridgeMeshes(b){
     // the parapets, but carry the same painted asphalt as the street.
     const sealed=road||k===16
     const shallow=railSlab(route.id)
-    const slab=shallow||(route.pink?.998:road?Math.min(1.5,.27+half*.161):.287)
-    const pt=(u,o,h=0)=>[u.x+u.nx*o,u.y+h+.052,u.z+u.nz*o]
+    const slab=shallow||(route.crossfall?.518:route.pink?.998:road?Math.min(1.5,.27+half*.161):.287)
+    const pt=(u,o,h=0)=>[u.x+u.nx*o,u.y+h+.052+(route.crossfall||0)*o,u.z+u.nz*o]
     const strip=(l,r,y,h,col,mat='paint',shading=1)=>{
       const w=mat==='bridgeRoad'?4.65:2.8
       const uv=[l/w,a.len/w,l/w,end.len/w,r/w,end.len/w,r/w,a.len/w]
@@ -208,6 +210,7 @@ export function bridgeMeshes(b){
     }
     const radius=half+(road?.25:.04)
     if(route.pink)strip(-radius,radius,0,0,0xfefcf4,'resin',.85)
+    else if(route.crossfall)strip(-radius,radius,0,0,0xb4b0a8,'path')
     else if(k!==14||!stairFlight(b,segment,radius))strip(-radius,radius,0,0,sealed?0xe7e6df:0xe7e4dd,sealed?'bridgeRoad':'path')
     strip(radius,-radius,-slab,-slab,0x686764,'plaster')
     for(const o of [-1,1]){

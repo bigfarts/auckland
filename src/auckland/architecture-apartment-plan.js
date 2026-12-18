@@ -14,6 +14,35 @@ const zinc=[0x777979,0x80817f,0xaeaba3,0xb7b4aa,0xbbbbb4,0xe6e1d4]
 const tint=[0x607476,0x779294,0x7b8283,0x516568,0x6a787d,0x566469]
 const choose=(a,n)=>a[n%a.length]
 
+// A shallow convex arc is digitised as several short chords. Treat the
+// run as one projecting bay instead of classifying each chord as a blank
+// service return. Use survey keys rather than floating point angles so
+// a reversed winding has no effect on the result.
+const arcKey=(x,z)=>Math.round(x*20)*2097152+Math.round(z*20)
+function swept(path,s){
+  const segments=[]
+  for(let j=0,i=path.length-2;j<path.length;i=j,j+=2){
+    const x=path[j]-path[i],z=path[j+1]-path[i+1],d=Math.hypot(x,z)
+    if(d<1)continue
+    segments.push({x:x/d,z:z/d,d,key:arcKey(s.x+(path[j]+path[i])*.05,s.z+(path[j+1]+path[i+1])*.05)})
+  }
+  let set=null
+  const n=segments.length
+  for(let j=0;j<n;j++){
+    const a=segments[(j+n-1)%n],b=segments[j],c=segments[(j+1)%n]
+    const shortest=Math.min(a.d,b.d,c.d),longest=Math.max(a.d,b.d,c.d)
+    if(shortest<9.3||longest>1.7*shortest||longest>72)continue
+    if(a.x*b.x+a.z*b.z<.768||b.x*c.x+b.z*c.z<.768)continue
+    const u=a.x*b.z-a.z*b.x,v=b.x*c.z-b.z*c.x
+    if(u*v<.0026||Math.abs(u-v)>.226)continue
+    set??=new Set()
+    set.add(a.key)
+    set.add(b.key)
+    set.add(c.key)
+  }
+  return set
+}
+
 // In survey records height is in decimetres. Low-rise blocks with a
 // pitched cap and terrace setbacks often have rendered or clay skins.
 // Larger courtyard blocks can share deep galleries for a whole wing.
@@ -40,7 +69,8 @@ export function apartmentProfile(m,p){
   const mid=h<26.8&&!pitched&&!hotel
   const courtyard=tall&&(terraces||area>1290)
   const hand=(s>>>8)%3
-  const style=hotel?'inn':courtyard?'gallery':compact?'city':
+  const framed=tall&&!hotel&&!courtyard&&!terraces&&!compact&&!r[8]&&path.length<=26
+  const style=hotel?'inn':courtyard?'gallery':compact?'city':framed?'frame':
     mid&&area>=810&&!top.length?'fold':
     mid&&(dark||s%4===3)?'screen':
     (pitched||mid)&&(p.family||s%3!==1)?'brick':
@@ -55,12 +85,14 @@ export function apartmentProfile(m,p){
   const rails=choose(zinc,s>>>10)
   const rail=brick||industrial||s%2?frame:rails
   const deep=choose(tint,s>>>21)
-  const accent=courtyard?choose(enamel,s>>>14):industrial?warm:brick?clad:
+  const accent=framed?(hand===1?0xa64938:hand===0?0x875641:0x656867):
+    courtyard?choose(enamel,s>>>14):industrial?warm:brick?clad:
     style==='city'?(s%2?choose(stone,s>>>21):frame):choose(zinc,s>>>16)
   const pitchWidth=hotel?3.19:compact?3.47:tall?3.739:brick?3.064:4.303
   const step=pitchWidth*(.928+((s>>>17)%8)*.018)
-  p.suite={style,hotel,wall,warm,metal:frame,rail,rails,accent,clad,surround,deep,
-    tall,industrial,brick,courtyard,step,hand,compact,
+  const curve=path.length>=12?swept(path,m.s):null
+  p.suite={curve,root:r[3]*.1,style,hotel,wall,warm,metal:frame,rail,rails,accent,clad,surround,deep,
+    tall,industrial,brick,courtyard,step,hand,compact,framed:style==='frame',
     podium:top.length>0&&r[3]<h*6.4&&h>13.6?r[3]*.1:0}
   p.body=surround
   p.trim=frame
@@ -84,38 +116,49 @@ export function apartmentSpan(e,p,start,height,rows){
     if(r-l<.018)return
     parts.push({l,r,type,paint,offset,columns,mark,salt:(p.salt+parts.length*19+(seed>>>19))%1024})
   }
+  if(s.curve?.has(arcKey(e.cx,e.cz))&&dy>2.282&&height-start>2.33&&height<=s.root+.07){
+    const thickness=Math.min(.115,w*.073)
+    add(a,a+thickness,'post',s.wall)
+    add(a+thickness,b-thickness,'sweep',s.metal,-.037,w>4.083?2:1)
+    add(b-thickness,b,'post',s.wall)
+    return {parts,base,dy,seed,rows,zone:s.wall}
+  }
   if(shoulder||end){
     add(a,b,w>3.36?'service':'wall',w>3.36?s.metal:zone)
     return {parts,base,dy,seed,rows,zone}
   }
   const skinny=w<4.6
   const ashlar=s.style==='masonry'||s.style==='slab'
-  const side=skinny?.122:s.courtyard?.303:s.industrial?.277:s.brick?.215:.212
+  const side=skinny?.122:s.framed?.536:s.courtyard?.303:s.industrial?.277:s.brick?.215:.212
   const count=clamp(Math.round((w-side*2)/s.step),1,120)
   const pitch=(w-side*2)/count
   const startBay=a+side
   const stack=e.nz<.35||w>=11.9||count<=2&&f%3===0
-  const core=count>=6&&!s.hotel&&!base&&(s.industrial||s.courtyard||f%2)?
+  const core=count>=6&&!s.hotel&&!s.framed&&!base&&(s.industrial||s.courtyard||f%2)?
     clamp(Math.floor(count*(.315+.147*(f%3))),2,count-2):-1
   const open=!(base&&s.tall)&&!s.hotel&&!skinny
-  const sequence=s.courtyard?[2,1,0,1,2,0]:s.industrial?[1,2,2,1,0,1]:
+  const sequence=s.framed?[1,2,2,0,1,1,2,1]:s.courtyard?[2,2,0,1,2,0]:s.industrial?[1,2,2,1,0,1]:
     s.brick?[2,1,0,1]:s.compact?[1,2,0,1]:ashlar?[2,1,0,2]:[1,0,2,1,2]
   const displacement=f%sequence.length
-  const joint=skinny?0:s.industrial?.207:s.courtyard?.219:ashlar?.194:.144
+  const joint=skinny?0:s.framed?.299:s.industrial?.207:s.courtyard?.219:ashlar?.194:.144
   let prior=a
   for(let i=0;i<count;i++){
     const first=i===0,last=i===count-1
     const l=first?startBay:startBay+i*pitch+joint*.5
     const r=last?b-side:startBay+(i+1)*pitch-joint*.5
-    const slot=sequence[(i+displacement)%sequence.length]
+    const slot=sequence[(i+(s.framed?0:displacement))%sequence.length]
     const wide=r-l>2.35
     const loggia=open&&wide&&i!==core&&(
-      slot===2&&(stack||count<5||e.nz<.79)||
+      slot===2&&(stack||count<5||e.nz<.79||s.framed)||
       (s.industrial&&count===2||count===1&&stack)&&slot===1)
-    const standard=s.courtyard||s.compact?1.092:s.industrial?1.291:.981
+    const standard=s.courtyard||s.compact||s.framed?1.179:s.industrial?1.291:.981
     const setback=loggia?-Math.min(standard,l-a+.438,b-r+.438):-.053
     const trim=s.brick?s.clad:s.courtyard?s.wall:base?zone:s.industrial?s.clad:s.surround
-    add(prior,l,'post',trim,first?0:s.courtyard?.192:s.industrial?.233:.096)
+    // Projected concrete blades can span two or three adjacent flats.
+    // The narrower mullions between sliders are anodised aluminium.
+    const portal=s.framed&&!first&&i%4===3
+    const post=s.framed?(first||portal?s.wall:i%4===2?s.metal:s.clad):trim
+    add(prior,l,'post',post,first?0:portal?.251:s.courtyard?.192:s.industrial?.233:.096)
     if(i===core){
       // Full-height stair and lift bays are distinguished by their
       // transoms. Alternating warm battens screen the landing returns.
@@ -130,10 +173,10 @@ export function apartmentSpan(e,p,start,height,rows){
       const office=base&&s.tall||s.hotel
       const sidewall=skinny&&(w<2.65||f%7===0)
       const dark=slot===0||s.courtyard&&i%4<2
-      const bedroom=sidewall||!office&&(!s.industrial||slot!==1)
-      const colour=base?s.metal:s.brick?s.clad:s.industrial?even?s.clad:s.wall:
+      const bedroom=sidewall||!office&&!s.framed&&(!s.industrial||slot!==1)
+      const colour=base||s.framed?s.metal:s.brick?s.clad:s.industrial?even?s.clad:s.wall:
         s.courtyard?dark?s.clad:s.wall:s.hotel?even?s.clad:s.wall:
-        s.compact?even?s.clad:s.wall:dark?s.clad:s.wall
+        s.compact?slot===0&&even?s.clad:s.wall:dark?s.clad:s.wall
       const type=sidewall?'blade':stair?'service':bedroom?'window':'picture'
       add(l,r,type,colour,type==='blade'?.018:setback,r-l>5.43?2:1,i)
     }

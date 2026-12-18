@@ -2,6 +2,7 @@
 // land. Reuse the sheet's exact vertices at every viewing distance.
 import survey,{sites} from './parking-data.js'
 import {surfaceAt} from './archive.js'
+import {parkingLip} from './terrain-parking.js'
 
 const cache=new WeakMap()
 const empty={areas:[],aisles:[],sites:[]}
@@ -18,7 +19,11 @@ function expand(out,list,value){
 // catches an interior drop with both endpoints at a similar elevation.
 export function bayGround(tile,p){
   let sum=0,x=0,z=0
-  const height=(u,v)=>surfaceAt(tile,tile.x+u*.1,tile.z+v*.1)
+  const split=tile.j===-1&&(tile.i===0||tile.i===1)
+  const height=(u,v)=>{
+    const x=tile.x+u*.1,z=tile.z+v*.1,h=surfaceAt(tile,x,z)
+    return split?parkingLip(x,z,h):h
+  }
   let a=height(p[0],p[1])
   for(let k=0;k<8;k+=2){
     const u=p[k],v=p[k+1],du=p[k+2]-u,dv=p[k+3]-v

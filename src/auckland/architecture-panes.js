@@ -70,13 +70,29 @@ export function paneMaterials(mat){
   rail.customProgramCacheKey=()=> 'Auckland safety glazing'
   rail.onBeforeCompile=s=>{
     Object.assign(s.uniforms,{reflectedStreet,probeOrigin})
-    s.fragmentShader='uniform samplerCube reflectedStreet;\n'+lampExposure+glint+s.fragmentShader.replace('#include <opaque_fragment>',`
+    const flag='flat varying float flatPlate;\n'
+    s.vertexShader=flag+s.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nflatPlate=uv.x==-9.&&uv.y==4096.?1.:0.;')
+    s.fragmentShader=flag+'uniform samplerCube reflectedStreet;\n'+lampExposure+glint+domesticReflection+
+      s.fragmentShader.replace('#include <opaque_fragment>',`
       vec3 eye=normalize(vViewPosition);
-      float angle=pow(clamp(1.-abs(dot(eye,normal)),0.,1.),3.46);
+      float guardFacing=clamp(abs(dot(eye,normal)),.044,1.);
       vec3 R=transpose(mat3(viewMatrix))*reflect(-eye,normal);
-      vec3 capture=min(vec3(3.4),paneReflection(R,.0057,vViewPosition));
-      diffuseColor.a=.296+.51*angle;
-      outgoingLight=outgoingLight*.448+capture*(.287+.374*angle);
+      // Campus glass extensions read both values at opaque_fragment.
+      float angle=pow(1.-guardFacing,3.46);
+      vec3 capture;
+      if(flatPlate>.5){
+        vec3 outward=transpose(mat3(viewMatrix))*normal;
+        vec3 plate=min(vec3(3.82),windowView(R,outward,vViewPosition,.0036));
+        capture=plate;
+        float coating=paneReflectance(guardFacing,1.962);
+        diffuseColor.a=.134+.866*coating;
+        outgoingLight=outgoingLight*.334+plate*vec3(.91,.971,.977)*(coating/diffuseColor.a);
+      }else{
+        capture=min(vec3(3.4),paneReflection(R,.0057,vViewPosition));
+        diffuseColor.a=.296+.51*angle;
+        outgoingLight=outgoingLight*.448+capture*(.287+.374*angle);
+      }
       #include <opaque_fragment>
     `)
   }

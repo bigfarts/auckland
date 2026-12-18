@@ -160,7 +160,18 @@ function stacked(b,m,low,wall,p,levels,colour){
   for(const {ring,walls,start,h,rows} of layers){
     for(const e of walls){
       const q=towerSide(p,e)
-      b.at(e.cx,low,e.cz,e.yaw,()=>envelope(b,e,q,q.form,low,start-.047,start,h,rows,true))
+      b.at(e.cx,low,e.cz,e.yaw,()=>{
+        // Some uphill streets meet a tower above its downhill podium.
+        // Let the entrance occupy whole rows on the correct contour.
+        const upper=q.suite?.upper
+        if(upper&&e.cx===upper.e.cx&&e.cz===upper.e.cz&&e.yaw===upper.e.yaw){
+          const pitch=(h-start)/rows
+          const count=clamp(Math.ceil((upper.a.lobby.door.grade-low-start+2.69)/pitch),1,rows)
+          const cap=start+count*pitch
+          storeys(b,e,q,upper.a,low,start-.047,cap)
+          if(count<rows)envelope(b,e,q,q.form,low,cap,cap,h,rows-count,true)
+        }else envelope(b,e,q,q.form,low,start-.047,start,h,rows,true)
+      })
     }
     hallRoof(b,m,ring,[],walls,low+h,low+h,0,colour,h)
   }

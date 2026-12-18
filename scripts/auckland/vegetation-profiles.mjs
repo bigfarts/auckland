@@ -14,7 +14,7 @@ const forms=[
   'pine','pineGrove','norfolk','norfolkTall','cedar','fig','kauri','poplar','podocarp',
   'vault0','vault1','vault2','vault3','vault4','vault5',
   'shrub','scrub','karamu','horoeka','fern','mamaku','ti','topiary',
-  'nikau','nikauYoung','palm','fan','fanCompact','fanTall'
+  'nikau','nikauYoung','palm','fan','fanCompact','fanTall','plume'
 ]
 const angles=16,tiers=24
 const normals=Array.from({length:angles},(_,k)=>{

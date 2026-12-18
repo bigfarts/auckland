@@ -4,6 +4,9 @@
 import assert from 'node:assert/strict'
 import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
+import {crowns} from '../src/auckland/outlook-canopy.js'
+import {seasonalFamily} from '../src/auckland/canopy-calendar.js'
+import {islandPalm,islandPalms} from '../src/auckland/vegetation-island-palms.js'
 import {registeredPalms,palmPeak} from '../src/auckland/vegetation-palms.js'
 import {palmSites,superseded} from '../src/auckland/vegetation-palm-survey.js'
 import {correctedTrees} from '../src/auckland/vegetation-sites.js'
@@ -61,3 +64,45 @@ assert(counts.slice(1).every(v=>v>20))
 assert.deepEqual(tall,new Set(['palm','fan','fanTall']))
 assert(planted>.95*palmSites.length&&owned>.61*planted)
 console.log(planted,'palms after clearance,',owned,'at source position,',peaks,'former peaks,',blocks.size,'blocks')
+
+// Keep a manually reviewed frond form only on the original source
+// measurement. It shares the site's key, height and clearance solver.
+let islands=0
+const mapped=new Set()
+for(const [i,j,height,form] of islandPalms){
+  const x=i+.5,z=j+.5
+  assert.equal(seasonalFamily(form),0)
+  assert.equal(islandPalm({x,z,h:(height+1)*.2}),undefined)
+  assert.equal(islandPalm({x,z,h:height*.2,grove:true}),undefined)
+  area(x,z,134)
+  const b=new District(world,Math.floor(x/60)*60,Math.floor(z/60)*60,60,0,1)
+  const original=[...world.trees(x,z,.3)].find(t=>t.x===x&&t.z===z)
+  assert(original&&!mapped.has(original.key),'parking crown at '+[x,z])
+  mapped.add(original.key)
+  assert.equal(islandPalm(original),form)
+  const parent=[...candidates(b)].find(t=>t.key===original.key)
+  assert.equal(parent.form,form)
+  assert.equal(parent.kind,4)
+  const plant=[...correctedTrees(b)].find(t=>t.key===parent.key)
+  if(!plant)continue
+  assert.equal(plant.h,original.h)
+  assert.equal(plant.form,form)
+  assert(Math.hypot(plant.x-parent.x,plant.z-parent.z)<2.85)
+  assert(Math.hypot(plant.dx,plant.dz)<=plant.h*.0681)
+
+  // The horizon rows quantise positions to centimetre pairs and heights
+  // to quarter metres. Verify the original stem and the shifted foot both
+  // select a palm with the same frond shape after that compression.
+  const tree={
+    stem:Float32Array.of(Math.round(plant.x*50)/50,plant.y,
+      Math.round(plant.z*50)/50,Math.round(plant.h*4)*.25),
+    kind:Uint8Array.of(7,0,Math.round(plant.key*.00421*128/Math.PI)&255,0)
+  }
+  const mesh=crowns({i:Math.floor(x/1200),j:Math.floor(z/1200),trees:tree})
+  assert.equal(mesh.geometry.attributes.survey.getY(0),form==='fan'?16:form==='plume'?18:7)
+  mesh.geometry.dispose()
+  mesh.material.dispose()
+  islands++
+}
+assert(islands>islandPalms.length*.9)
+console.log(islands,'parking island palms after clearance')

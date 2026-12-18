@@ -52,14 +52,30 @@ for(const quality of process.argv.includes('--all')?[0,1,2]:[1]){
   const sunlight=[1,1,1,1,1,1]
   const source=[.84,.43,.16,...sunlight,.15,0]
   const observed=new Float32Array(q.memory.buffer,a,rays.length)
-  orientSky(observed,rays,first,last,source)
-  for(const [start,end] of [[0,first],[first,first+last]])for(let ch=0;ch<3;ch++){
+  // DiffuseFlux affects the three channels differently. Preserve
+  // transmitted luminance in the coarse and fine grids independently.
+  const flux=[1.554,1.632,1.753]
+  const energy=rgb=>.2126*flux[0]*rgb[0]+.7152*flux[1]*rgb[1]+.0722*flux[2]*rgb[2]
+  for(const [start,end] of [[0,first],[first,first+last]]){
     const total=table=>{
-      let t=0
-      for(let i=start;i<end;i++)if(table[6*i+2]>0)t+=table[6*i+3+ch]
-      return t
+      const rgb=[0,0,0]
+      for(let i=start;i<end;i++)if(table[6*i+2]>0){
+        for(let j=0;j<3;j++)rgb[j]+=table[6*i+3+j]
+      }
+      return rgb
     }
-    assert.ok(Math.abs(total(observed)-total(rays))<1e-4)
+    const original=total(rays)
+    for(const [cover,night] of [[.15,0],[.259,0],[.426,0],[.933,0],[1,1]]){
+      orientSky(observed,rays,first,last,[.13,-.23,.964,1,1,1,...flux,cover,night])
+      const cast=total(observed)
+      assert.ok(Math.abs(energy(cast)-energy(original))<1e-4)
+      if(cover===.933){
+        assert.ok(cast[0]>original[0]&&cast[2]<original[2])
+        assert.ok(cast[2]/cast[1]>1.16&&cast[2]/cast[1]<1.29)
+      }else{
+        for(let ch=0;ch<3;ch++)assert.ok(Math.abs(cast[ch]-original[ch])<1e-4)
+      }
+    }
   }
   const survey=[...solarVector,...sunlight,-1,0]
   assert.equal(relight(source,source),false)

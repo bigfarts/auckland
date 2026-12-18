@@ -1,0 +1,59 @@
+// A low commercial roof and an attached taller wing can look like a
+// single broad hip when sampled as one height range. Restore both levels
+// only on independently matched walking sheets and historical silhouettes.
+import {roofPages} from './roof-levels-data.js'
+import {shapeHash} from './architecture-clearance.js'
+
+export function roofIdentity(r){
+  const code=JSON.stringify([r.slice(0,9),r[9]||'',r[13]||null])
+  let h=2166136261
+  for(let k=0;k<code.length;k++)h=Math.imul(h^code.charCodeAt(k),16777619)
+  return h>>>0
+}
+
+export function applyRoofLevels(i,j,buildings){
+  const page=roofPages[i+'_'+j]
+  if(!page)return
+  const updates=new Map()
+  for(let k=2;k<page.length;k++)updates.set(page[k][0],page[k])
+  for(const r of buildings){
+    const change=updates.get(r[0])
+    if(!change||r[10]?.length||r[11]?.length||r[12]?.length||r[14]?.length||
+       roofIdentity(r)!==change[1])continue
+    const units=change[2],shape=change[6]
+    r[9]??=''
+    r[10]??=[]
+    r[11]??=[]
+    if(shape){
+      r[3]=r[4]=shape[3]
+      r[8]=0
+      r[10]=shape[10].map(([y,path])=>[y,path.slice()])
+    }
+    if(units)r[13]=r[13]?[...r[13],...units.slice(1)]:units.slice()
+  }
+}
+
+export function splitLevel(sheet,row){
+  if(!sheet||row[10]?.length!==1||row[8])return false
+  const page=roofPages[sheet.x/1200+'_'+sheet.z/1200]
+  return page?.some((entry,k)=>k>1&&entry[0]===row[0]&&entry[6]?.[3]===row[3]&&
+    entry[6][10][0][0]===row[10][0][0])
+}
+
+// The source worker appends all replacement spans in one batch. If a
+// page was freshly packed, or another correction already owns the old
+// vertices, keep its current roof. No second envelope is introduced.
+export function oldRoofLevels(i,j,p,n,size,prior){
+  const page=roofPages[i+'_'+j]
+  if(!page||page[0]!==n||page[1]!==size)return prior
+  let rows
+  for(let k=2;k<page.length;k++){
+    const [,,,first,count,hash,r]=page[k]
+    if(!count||first+count>n||shapeHash(p,n,first,count)!==hash)continue
+    const end=first+count
+    if(prior?.some(q=>q.first<end&&q.end>first))continue
+    rows??=prior?.slice()||[]
+    rows.push({first,end,r})
+  }
+  return rows?rows.sort((a,b)=>a.first-b.first):prior
+}

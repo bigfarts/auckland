@@ -3,6 +3,7 @@ import {silverdaleNear,silverdaleGrade} from './terrain-silverdale.js'
 import {walkingPose} from './arrival.js'
 import {inReserve,raisedReserve} from './stokes-levels.js'
 import {stokesPoint} from './stokes.js'
+import {beachGrade} from './coastal-boardwalk-level.js'
 import {seawallBed} from './onewa-levels.js'
 import {atPort,quayGrade} from './quay-profile.js'
 import {seatHeight} from './abutments.js'
@@ -128,6 +129,7 @@ export class Region{
     const base=s&&s.trackIndex!==null?trackGrade(this,s,x,z,raw):raw
     const grade=seats?seatHeight(seats,this,x,z,base):base
     const h=s&&s.retaining!==null?retainedTerrain(this,s,x,z,grade):grade
+    if(x>9157&&x<9716&&z> -601&&z< -447)return beachGrade(x,z,h)
     if(nearGully(x,z))return gullyGrade(x,z,h)
     if(silverdaleNear(x,z))return silverdaleGrade(x,z,h)
     if(s&&atPort(x,z))return quayGrade(x,z,h)

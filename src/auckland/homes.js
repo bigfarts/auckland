@@ -7,6 +7,7 @@ import {dwelling} from './architecture-front.js'
 import {clamp,hash} from './world.js'
 import {commercial} from './architecture-commercial.js'
 import {localShopfronts} from './architecture-mall.js'
+import {sharedFurniture} from './architecture-public-furniture.js'
 import {edges,corners,roof} from './roofs.js'
 
 const iron=[0x596367,0x424644,0x435450,0x9d5544,0xa2a49d,0x726760,0xaaa8a3]
@@ -82,4 +83,5 @@ export function homes(b){
     withSeed(hash(m.x,m.z,m.id),()=>building(b,m))
   }
   localShopfronts(b)
+  sharedFurniture(b)
 }

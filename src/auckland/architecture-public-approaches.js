@@ -19,9 +19,13 @@ function atDoor(p){
   const {door:{e,t},old,use}=p,{nx,nz}=e
   const motor=use==='station'&&e.w>=3.09
   const x=e.cx+e.nz*t,z=e.cz-e.nx*t
-  // The appliance entrance is centred on the whole bay group.
-  if(motor)return {x:e.cx,z:e.cz,nx,nz,motor,
-    half:Math.min(13.52,.5*e.w-.147),step:1.427}
+  // Where the wing is asymmetric its apron is off centre on the wall.
+  if(motor){
+    const d=stationDrive(p.id)
+    const u=d?(d.ax-e.cx)*e.nz-(d.az-e.cz)*e.nx:0
+    return {x:e.cx+u*e.nz,z:e.cz-u*e.nx,nx,nz,motor,
+      half:Math.min(13.52,.5*e.w-.147-Math.abs(u)),step:1.427}
+  }
   const broad=!old&&(use==='library'||use==='hall'||use==='theatre'||use==='recreation')
   const half=Math.min(.5*e.w-Math.abs(t)-.064,broad?2.294:old?1.354:1.704)
   return {x,z,nx,nz,motor,half,step:old?.943:broad?1.485:1.189}

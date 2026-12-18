@@ -220,6 +220,72 @@ function flush(branch,bud,cfg,rand,cluster,shoots){
   return reach
 }
 
+// A heavy evergreen spray needs wood beneath it even on a thin, low
+// limb. Estimate the supported area from the actual fans, then carry
+// that demand back through every junction to the carved scaffold.
+function sapwood(limbs,tips,clusters){
+  const demand=new Map(),shoots=new Map(),leafed=new Set()
+  for(let i=0;i<tips.length;i++)shoots.set(tips[i].p,i)
+  for(let i=limbs.length-1;i>=0;i--){
+    const m=limbs[i],{rank,path,r,terminal,phase}=m
+    if(rank<2)continue
+    const p=path.at(-1),base=path[0]
+    if(terminal){
+      const index=shoots.get(p),group=clusters[index],knot=path[1]
+      const length=base.distanceTo(knot)+knot.distanceTo(p)
+      let area=0
+      for(const shoot of group)area+=shoot.r*shoot.r
+      const radius=.00371+.00543*area**.349*length**.779
+      r[0]=Math.max(r[0],Math.min(.023,radius))
+      r[1]=Math.max(r[1],r[0]*.64)
+      // Long laterals retain smaller sprays farther back, on either
+      // side of the elbow. Leave the leading spray at the actual bud.
+      if(length>.593&&!leafed.has(base)){
+        leafed.add(base)
+        group[3].o=between(base,knot,.139+.114*Math.sin(phase))
+        if(group.length>4)group[2].o=between(knot,p,.612+.123*Math.cos(phase))
+      }else if(length>.824)group[3].o=between(base,knot,.756+.217*Math.sin(phase))
+      if(length>1.03)group[1].o=between(knot,p,.272+.147*Math.cos(phase))
+      // A pendant leader still sends out leafy side shoots seeking
+      // the light. Keep some of this volume high on a trailing spur.
+      if(base.y-p.y>.524){
+        const side=group[3]
+        side.o=between(base,knot,.827+.113*Math.cos(phase))
+        side.v.y=.196+.238*Math.sin(phase)
+        side.v.normalize()
+        side.u=axisFor(side.v,.268*Math.sin(phase))
+      }
+      // Carry a sleeve through the bud if this lateral is long in
+      // either its natural position or the raised street-tree form.
+      const dy=Math.abs(base.y-p.y)
+      const lift=Math.abs(rise(base.y)-rise(p.y))
+      if(length+Math.max(0,lift-dy)>.697)m.reach=tips[index].reach
+    }else{
+      let total=0
+      for(let k=path.length-1;k>0;k--){
+        total+=demand.get(path[k])??0
+        if(!total)continue
+        r[k]=Math.max(r[k],Math.min(rank===2?.056:.032,Math.sqrt(total)))
+        total=Math.max(r[k]*r[k],total)
+      }
+      if(!total)continue
+      r[0]=Math.max(r[0],1.027*r[1])
+    }
+    demand.set(base,(demand.get(base)??0)+r[0]*r[0]*.834)
+  }
+  // Do not let the collar of an unusually loaded child outgrow its
+  // parent. Keep the original stem and primary forks unchanged.
+  const radius=new Map()
+  for(const {rank,path,r} of limbs){
+    const parent=radius.get(path[0])
+    if(rank>1&&parent&&r[0]>1.105*parent){
+      const scale=1.105*parent/r[0]
+      for(let j=0;j<r.length;j++)r[j]*=scale
+    }
+    for(let k=1;k<path.length;k++)radius.set(path[k],r[k])
+  }
+}
+
 export function scaffoldTree(form){
   const cfg=profile(form),rnd=jitterSeed(cfg.seed),leaf=jitterSeed(cfg.seed+197),detail=jitterSeed(6379+cfg.seed)
   const buds=survey(cfg),limbs=[],clusters=[],shoots=[],tips=[]
@@ -381,6 +447,7 @@ export function scaffoldTree(form){
       }
     }
   }
+  if(cfg.atlas)sapwood(limbs,tips,clusters)
   return {cfg,limbs,clusters,shoots,tips}
 }
 

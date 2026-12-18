@@ -373,6 +373,56 @@ function featherEdge(g,path,spine,bow,a,colour,level,rng){
   }
 }
 
+// Tall, slender feather palms have a small smooth shaft and arching
+// fronds. Keep the measured shaft free of the date palm's leaf bases.
+// Independent random streams keep the same ribs at all three levels.
+function plumePalm(g,bark,level){
+  const growth=jitterSeed(39148),rnd=jitterSeed(13721)
+  const top=vec(.116,7.016,-.053),crown=move(top,up,-.369)
+  const trunk=[vec(0,-1.19,0),vec(0,0,0),vec(0,.456,0),vec(.016,3.78,-.043),crown]
+  stem(bark,trunk,[.312,.277,.186,.162,.156],0xd4cab5,level,21.6,1)
+  rootCollar(bark,.277,level)
+  const cap=[crown,move(crown,up,.191),top,move(top,up,.212)]
+  limb(g,cap,[.155,.214,.201,.093],[12,7,4][level],tint(0x637139),{steps:level?1:3})
+  if(level<2)for(let j=0;j<(level?7:16);j++){
+    const a=j*turn
+    const base=crown.clone().add(polar(a,.118,-.293+j*.029))
+    strap(g,base,polar(a,.234,.382),polar(a,-.115,-.136),side(a),.163,
+      tint(0x938154,rnd(.5,.956)),level?2:4,.394)
+  }
+  for(let i=0;i<18;i++){
+    const f=i/17,a=turn*i+growth(-.166,.166)
+    const root=top.clone().add(polar(a,.103,f*.298-.203))
+    const len=growth(.864,1.068)
+    const r=(3.794-3.274*f**2.172)*(1-.321*Math.max(0,1-f/.23)**2)
+    const spine=polar(a,len*r,len*(1.141+2.286*f))
+    const bow=side(a).multiplyScalar(growth(-.31,.359))
+    bow.y=-len*(3.327-3.118*f**.816)
+    const n=[9,5,3][level],at=t=>move(root,spine,t).addScaledVector(bow,t*t)
+    const path=Array.from({length:n+1},(_,j)=>at(j/n))
+    const rachis=tint(i?0x9b9548:0x765941,.371+.579*f)
+    limb(g,path,path.map((_,j)=>mix(.044,.007,j/n)),level?3:5,rachis)
+    const c=tint(i===0?0x684c33:i<4?0x5a632f:0x52712e,growth(.76,1.136)*(.417+.562*f))
+    if(level){
+      featherEdge(g,path,spine,bow,a,c,level,rnd)
+      continue
+    }
+    // Pinnae follow the outer bend of the rachis. Alternate their
+    // angles in small groups, then let their tips hang freely.
+    for(let j=0;j<37;j++)for(const sign of [-1,1]){
+      const t=.112+(j+rnd(.049,.907))*.882/37
+      const k=Math.floor(t*n)
+      const p=between(path[k],path[k+1],t*n-k)
+      const tangent=move(spine,bow,2*t).normalize()
+      const spread=.871*Math.sin(3.049*t)**.72*rnd(.793,1.216)
+      const dir=side(a).multiplyScalar(sign*spread).addScaledVector(tangent,spread*(.33+.32*t))
+      dir.y+=spread*(.278+.349*Math.sin(j*1.628+sign)+rnd(-.13,.273))
+      const fall=vec(0,-spread*rnd(.559,.904),0)
+      blade(g,p,dir,tangent,rnd(.063,.099),fall,tint(c,rnd(.771,1.158)),4,.184,rnd(-.556,.414))
+    }
+  }
+}
+
 function featherPalm(g,bark,form,level){
   const nikau=form.startsWith('nikau'),young=form==='nikauYoung'
   const rnd=jitterSeed(young?5196:nikau?934258:5183)
@@ -523,7 +573,7 @@ function cabbage(g,bark,level,ribbon=false){
   }
 }
 
-export const gardenForms=new Set([...gardenBedding,'camellia','citrus','dragon','fescue','raupo','pukio','karamu','horoeka','astelia','nest','creeper','basalt','stone','kiokio','kawakawa','fern','mamaku','nikau','nikauYoung','palm','fan','fanTall','fanCompact','ti','lily','iris','flax','korari','toetoe','sedge','hedge','flowers','scrub','shrub','topiary','manawa','manawaTree'])
+export const gardenForms=new Set([...gardenBedding,'camellia','citrus','dragon','fescue','raupo','pukio','karamu','horoeka','astelia','nest','creeper','basalt','stone','kiokio','kawakawa','fern','mamaku','nikau','nikauYoung','palm','plume','fan','fanTall','fanCompact','ti','lily','iris','flax','korari','toetoe','sedge','hedge','flowers','scrub','shrub','topiary','manawa','manawaTree'])
 export const groundHugging=new Set([...gardenBedding,'fescue','raupo','pukio','kiokio','sedge','astelia','flax','korari','iris','lily','toetoe'])
 export const leafyShrub=new Set(['creeper','shrub','hedge','flowers','scrub','topiary','manawa','manawaTree'])
 export function plant(form,level,cache){
@@ -538,6 +588,7 @@ export function plant(form,level,cache){
   const bark=new Surface(),leaves=new Surface(),photos=new Surface()
   if(form.startsWith('fan'))fanPalm(leaves,bark,level,form==='fanTall',form==='fanCompact')
   else if(form==='fern'||form==='mamaku')treeFern(leaves,bark,level,form==='mamaku')
+  else if(form==='plume')plumePalm(leaves,bark,level)
   else if(form.startsWith('nikau')||form==='palm')featherPalm(leaves,bark,form,level)
   else if(form==='citrus'||form==='camellia')standard(leaves,level,form==='citrus')
   else if(gardenBedding.includes(form))beddingPlant(leaves,form,level)
@@ -556,7 +607,7 @@ export function plant(form,level,cache){
   else if(form==='topiary')clipped(leaves,bark,photos,level,roots,shoots)
   else shrub(leaves,photos,form,level,roots,shoots)
   const parts=[]
-  const palm=form.startsWith('fan')||form.startsWith('nikau')||form==='palm'
+  const palm=form.startsWith('fan')||form.startsWith('nikau')||form==='palm'||form==='plume'
   if(bark.i.length)parts.push([bark.geometry(),(palm?'treeWoodPalm':'treeWood')+level])
   if(leaves.i.length)parts.push([leaves.geometry(),(form==='fern'||form==='mamaku'?'treeSilver':'treeFlax')+level])
   if(photos.i.length){

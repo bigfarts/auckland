@@ -1,0 +1,119 @@
+// Every apartment block gets at most one inferred front desk. All mapped
+// customer tenancies on mixed-use faces keep their existing shop bays.
+import {clamp,within} from './world.js'
+import {upperFloors} from './architecture-towerlines.js'
+import {addresses} from './architecture-front.js'
+import {trunkInPath} from './vegetation-measured.js'
+
+function buildingAddresses(world,m){
+  const radius=Math.hypot(m.c-m.a,m.d-m.b)*.5+1.14
+  const records=new Map()
+  for(const q of addresses(world,m.x,m.z,radius)){
+    if(!q.street||!within(m.r[1],q.x-m.s.x,q.z-m.s.z,.1))continue
+    const number=String(q.number).split('/').at(-1).trim()
+    if(!/^[1-9]\d{0,3}$/.test(number))continue
+    if(!records.has(q.street))records.set(q.street,new Set())
+    records.get(q.street).add(number)
+  }
+  return records
+}
+
+function signedShop(unit,p){
+  const q=unit.label
+  if(!q)return false
+  if(!q.k&&q.detail==='building')return false
+  const title=p.title&&q.name?.trim().toLowerCase()===p.title.trim().toLowerCase()
+  return !(title&&/^(?:hotel|hostel|motel|building|apartments?|lodging)$/.test(q.detail))
+}
+
+export function landingPoint(b,m,e,t,w){
+  const {cx,cz,nx,nz}=e
+  const x=cx+t*nz,z=cz-t*nx
+  const h=w*.5
+  const height=(u,d)=>b.ground(x+u*nz+d*nx,z-u*nx+d*nz)
+  const l=height(-h,.245),r=height(h,.245),c=height(0,.244)
+  const front=height(0,1.034)
+  const grade=Math.max(l,r,c)
+  const slope=grade-Math.min(l,r,c)+Math.abs(grade-front)*.57
+  if(slope>.293)return
+  if(trunkInPath(x+nx*.152,z+nz*.152,x+nx*1.277,z+nz*1.277,h+.072))return
+  if(b.region.blocked(x+nx*.849,z+nz*.849,h*.69,q=>q.id!==m.id))return
+  return {x,z,nx,nz,t,w,grade,slope,e}
+}
+
+function entrance(b,m,e,u,roof=(m.r[2]+m.r[3])*.1){
+  const margin=Math.min(e.w*.37,1.674)
+  const room=e.w*.5-margin
+  const w=e.w>4.135?1.731:1.113
+  // On steep streets the upper pavement may be higher than the shared
+  // podium roof. Test the actual door width on the low side of that block.
+  const centre=clamp(u.t,-room,room)
+  let result,cost=Infinity
+  for(const shift of [0,.468,-.468,1.326,-1.326,2.693,-2.693,4.21,-4.21]){
+    const t=centre+shift
+    if(Math.abs(t)>room||Math.abs(shift)*.131>=cost)continue
+    const site=landingPoint(b,m,e,t,w)
+    if(!site||roof-site.grade<2.41)continue
+    const score=site.slope*3.53+Math.abs(shift)*.131
+    if(score<cost){cost=score;result=site}
+  }
+  return result
+}
+
+// A retaining podium can face a lower road one full storey below the
+// entrance street. Match that street to a parallel, co-located tier wall.
+// Keep the switch to a surveyed contour conservative. A true setback
+// would leave a collision or roof edge between the door and pavement.
+function uphill(b,m,p,base,a,unit){
+  const wall=m.r[3]*.1,low=m.r[2]*.1,levels=m.r[10]
+  if(!levels?.length||unit.grade<low+wall-.061)return
+  for(const layer of upperFloors(m.s,p,wall,levels)){
+    if(unit.grade<low+layer.start-.061||unit.grade>low+layer.h-2.456)continue
+    for(const e of layer.walls){
+      if(e.w<2.602||e.nx*base.nx+e.nz*base.nz<.974)continue
+      const dx=unit.x-e.cx,dz=unit.z-e.cz
+      const t=dx*e.nz-dz*e.nx,v=dx*e.nx+dz*e.nz
+      if(v<-.22||v>.266||Math.abs(t)>e.w*.5-.261)continue
+      const door=entrance(b,m,e,{t},low+layer.h)
+      if(!door||door.grade<low+layer.start-.061)continue
+      const depth=(door.x-base.cx)*base.nx+(door.z-base.cz)*base.nz
+      const outward=depth+.5*door.w*Math.abs(e.nz*base.nx-e.nx*base.nz)
+      if(depth<-.26||outward>.382)continue
+      const span=(door.x-base.cx)*base.nz-(door.z-base.cz)*base.nx
+      if(Math.abs(span)+door.w*.5>base.w*.5-.051)continue
+      return {e,a:{...a,clear:a.clear-outward},door,path:layer.path}
+    }
+  }
+}
+
+export function lobbyPlan(b,m,p,fronts){
+  if(!p.suite||p.distributed||!fronts.size)return
+  p.suite.upper=null
+  const records=buildingAddresses(b.region,m)
+  const candidates=[]
+  for(const [e,a]of fronts){
+    if(e.w<2.602||a.units.some(u=>signedShop(u,p)))continue
+    const numbers=records.get(a.streetName)
+    const title=a.units.find(u=>u.label||u.primary)
+    const priority=(a.streetName?8:a.street?3:0)+(title?3:0)+
+      (numbers?14:0)+Math.min(24,e.w)*.297
+    a.lobby={door:null,m}
+    const unit=title||a.units[Math.floor(a.units.length*.5)]
+    candidates.push({a,e,priority,numbers,unit})
+  }
+  candidates.sort((a,c)=>c.priority-a.priority)
+  for(const {a,e,unit,numbers} of candidates){
+    const upper=uphill(b,m,p,e,a,unit)
+    const door=upper?.door||entrance(b,m,e,unit)
+    if(!door)continue
+    const number=unit.number||(numbers?.size===1?[...numbers][0]:'')
+    // A sign acquired by the fallback title pass belongs on this one
+    // entrance, even when the strongest street address is on a side road.
+    const plan={m,door,number,title:p.title||''}
+    if(upper){
+      upper.a.lobby={...plan,path:upper.path}
+      p.suite.upper={a:upper.a,e:upper.e}
+    }else a.lobby=plan
+    break
+  }
+}

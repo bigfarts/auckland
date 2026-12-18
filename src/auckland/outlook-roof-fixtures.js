@@ -7,6 +7,7 @@ import {dwelling,housePeriod} from './architecture-front.js'
 import {attachedCandidate} from './architecture-attached.js'
 import {landmark} from './architecture-landmarks.js'
 import {terrace} from './architecture-terraces.js'
+import {splitLevel} from './roof-levels.js'
 
 const code=(i,j)=>i*65536+j
 function candidates(sheet){
@@ -14,7 +15,7 @@ function candidates(sheet){
   for(const r of sheet.b){
     const plant=r[13]
     if(!plant?.length||r[1].length<6||r[6]>=9||r[3]>220||
-       r[10]?.length||r[11]?.length||attachedCandidate(r))continue
+       r[10]?.length&&!splitLevel(sheet,r)||r[11]?.length||attachedCandidate(r))continue
     const m={...pathBounds(r[1],.1,sheet.x,sheet.z),id:r[0],r,s:sheet}
     if(landmark(m.x,m.z,m.id)||terrace(m))continue
     const house=dwelling(r)
@@ -43,11 +44,14 @@ function candidates(sheet){
         d=flue?.272:.651
       }else if(w*d>=7.7||h>=2.24)continue // Already part of the main envelope.
       const key=code(i,j)
+      const tier=r[10]?.[0]
+      const height=tier&&within(tier[1],u,v)?tier[0]:r[4]
+      const low=tier?height:r[3]
       if(!byCell.has(key))byCell.set(key,{faces:[],objects:[]})
       byCell.get(key).objects.push({
         i,j,c,s,x:(u*.1-600)*32,z:(v*.1-600)*32,
         w:w*16,d:d*16,h:h*32,house,paint,
-        bottom:32*((r[2]+r[3])*.1-.86),top:32*((r[2]+r[4])*.1+.4)
+        bottom:32*((r[2]+low)*.1-.86),top:32*((r[2]+height)*.1+.4)
       })
     }
   }

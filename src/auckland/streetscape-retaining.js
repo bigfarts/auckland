@@ -9,6 +9,7 @@ import {clinicBanks} from './streetscape-eden.js'
 import {campusBanks} from './streetscape-princes.js'
 import {barrackBanks} from './streetscape-barracks-plan.js'
 import {maioroBank,maioroGrade} from './terrain-maioro.js'
+import {parkingBanks,parkingLine} from './terrain-parking.js'
 import {lambieBanks,lambieGrade,lambieWall} from './terrain-lambie.js'
 import {lynnBanks,replacesLine,lynnTerrain} from './streetscape-lynn.js'
 
@@ -145,6 +146,8 @@ export function retainingIndex(world,s){
   if(s.i===0&&s.j===0)junctionBank(world.motorways,s,put)
   if(s.i===-1&&s.j===2)clinicBanks(put)
   const university=s.i===1&&s.j===-1
+  const parking=university||s.i===0&&s.j===-1
+  if(parking)parkingBanks(s,put)
   if(university){
     campusBanks(put)
     barrackBanks(put)
@@ -158,6 +161,7 @@ export function retainingIndex(world,s){
   for(const [k,,spec,path] of s.l||[]){
     if(k!==6||spec==='Bluestone Wall'||lynn&&replacesLine(s,path))continue
     if(lambie&&lambieWall(s,path))continue
+    if(parking&&parkingLine(s,path))continue
     if(university&&path.length===4&&wellesleyEdge(s.x+(path[0]+path[2])*.05,s.z+(path[1]+path[3])*.05))continue
     wall(world,s,spec,path,put)
   }

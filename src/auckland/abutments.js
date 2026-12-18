@@ -35,6 +35,7 @@ export function seats(owners){
   for(const join of joints.values())if(join){
     const {s,p,sign}=join
     const {route:r}=s
+    if(r.crossfall)continue // Both Cook Street faces are already fitted to the measured deck.
     const road=r.k<=9,kRoad=r.id===8371382
     const max=road?.109:.191
     const grade=p.approach??clamp(sign*(s.b.y-s.a.y)/s.d,-max,max)

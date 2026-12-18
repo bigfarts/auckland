@@ -157,7 +157,27 @@ export function finishFor(path){
   const strips=!!(side&&drive&&length>8.3&&half>1.17&&noise(seed,4,27)<.228)
   return {kind,strips,seed,length}
 }
+// Recessed doors expose a few metres of the actual foyer to the street.
+// Suppress turf inside the glass, clipping the mask to the measured
+// shell at narrow ends and through courtyards.
+function foyer(g,{door,m}){
+  const {e,t,x,z,nx,nz}=door,half=Math.min(2.72,e.w*.5-Math.abs(t)-.17)
+  if(half<.4)return
+  const p=m.r[1]
+  g.save()
+  g.beginPath()
+  for(let i=0;i<p.length;i+=2)g.lineTo(m.s.x+p[i]*.1,m.s.z+p[i+1]*.1)
+  g.closePath()
+  g.clip()
+  g.transform(nz,-nx,nx,nz,x,z)
+  g.fillStyle='#00c400'
+  g.fillRect(-half,-3.08,2*half,3.35)
+  g.restore()
+}
+
 export function accessFinish(g,path,close){
+  if(path.lobby)foyer(g,path.lobby)
+  if(path.maskOnly)return
   if(path.fire)return // The station plan already paints the full apron.
   const {ax,az,bx,bz,drive,half,joined,deck}=path
   const {kind,strips,seed,length}=finishFor(path)

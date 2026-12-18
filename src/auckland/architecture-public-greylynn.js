@@ -3,7 +3,7 @@
 // to the shorter, lower pair of public-facing sectional doors.
 // https://markhamglobal.com/projects/grey-lynn-fire-station/
 import {field,sill,lobby} from './architecture-public-foyer.js'
-import {applianceFront} from './architecture-public-bays.js'
+import {applianceFront} from './architecture-public-station.js'
 import {elevation} from './architecture-elevation.js'
 import {fireSteps,fireCourt} from './architecture-public-walk.js'
 const white=0xdad8cc,zinc=0x53575a,ash=0x999b99,brown=0x79472b
