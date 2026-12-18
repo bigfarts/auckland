@@ -15,6 +15,12 @@ The loading image is a still from the renderer. The walk starts at street level 
 
 With the development server running, open the [bridge at dawn](http://127.0.0.1:5196/?weather=broken&date=2026-12-18&hour=06:04&here=-458,-3346,-2.518,-.154,97.7,39.8) or the [wider Northcote view](http://127.0.0.1:5196/?weather=broken&date=2026-12-18&hour=06:04&here=-357.65,-4011.91,-2.85141,-.01641,128.86,40.918). Widescreen framing shows more of the harbour.
 
+## Take a ferry
+
+Press **7** to stand at Downtown Pier 2. Tap the departure prompt or press **B** to skip the wait and board for Devonport. Look around, walk on deck, or use **B** underway to jump to arrival. At the wharf, **B** steps ashore facing the ramp. You can also walk across the gangway when the boat is alongside. Search for a ferry terminal in **G** or select a blue wharf symbol to start at another gate. Queens Wharf is still searchable.
+
+The simulation uses the [Auckland Transport timetable](https://at.govt.nz/about-us/at-data-sources/general-transit-feed-specification/) from 10 December 2026 through 28 March 2027. The boats follow reconstructed paths between scheduled stops. Their exact positions, assigned hulls and berth manoeuvres are simulated. The default Auckland time offers the 13:40 departure from Downtown, arriving at 13:52. Set a time in this range with **T** if there is no sailing. Only routes with available landings appear on the map.
+
 ## Ride a train
 
 Press **4** for New Lynn Station or search for a station on the map. Walk up to the yellow line. When the prompt offers a jump to the next service, **B** advances the simulated time. Press **B** to board an open door. On board, press **B** to request the next stop or step off when the doors open. On a touch screen, tap the same prompts. The service times come from the bundled timetable.
@@ -28,8 +34,8 @@ Click to capture the mouse. You can also drag to look around. On touchscreens, d
 | W A S D | Move |
 | Mouse or arrow keys | Look around |
 | Esc | Release the mouse, close a dialog or cancel an export |
-| G | Open the Auckland map. Search by address, road, suburb, station, landmark or latitude and longitude. Zoom in for street names. |
-| B | Jump to a service, board or get off, according to the platform prompt |
+| G | Open the Auckland map. Search by address, road, suburb, station, ferry terminal, landmark or latitude and longitude. Zoom in for street names. |
+| B | Board a train or ferry, skip the wait or get off. Follow the prompt at your platform or wharf. |
 | N | Show or hide the minimap. Click it to open the street map. |
 | Shift | Boost to at least 90 km/h while held |
 | R | Switch between walking and the last fast speed |
@@ -38,7 +44,7 @@ Click to capture the mouse. You can also drag to look around. On touchscreens, d
 | V | Switch between flying and walking |
 | E / Q | Climb / descend in flight |
 | T | Time, date, weather and wind |
-| 1–9 | Jump to a view across Auckland, including New Lynn Station (4), Harbour Bridge (6) and Auckland Airport (9). Press H for all nine destinations. |
+| 1–9 | Jump to a view across Auckland, including New Lynn Station (4), Harbour Bridge (6), Downtown Ferry Terminal (7) and Auckland Airport (9). Press H for all nine destinations. |
 | C | Hold to zoom |
 | H | Places, controls and settings. Press / for shortcuts. |
 | M | Toggle sound |
@@ -77,6 +83,7 @@ For the bundled desktop version and tests, run `npm ci` with a Node.js version s
 
 - `npm run build` creates the static site in `dist/` and copies the survey into it.
 - `npm run offline` also rebuilds `Auckland.html`. The neighbouring `Auckland-data/` directory is required. `Freemans Bay.html` redirects older bookmarks.
+- `node test/ferry-schedule.mjs` verifies the service calendar. `node test/ferry-ride.mjs` tests boarding and walking at both ends against the running app. Add `--touch` to exercise the phone layout.
 - `node test/static.mjs` verifies the browser modules under a subdirectory and a trip to New Lynn. Set `URL=https://bigfarts.github.io/auckland/` to test the hosted site.
 - `npm test` checks walking surfaces and desktop and touch controls. Browser tests use local Chrome through Playwright.
 - `node test/harbour.mjs`, `node test/terrain.mjs`, `node test/terrain-joins.mjs` and `node test/ridge.mjs` check the bridge, coastline and terrain.

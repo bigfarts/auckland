@@ -13,6 +13,7 @@ import {windowFrame,entrance,roller,projectingBay,doorOpening,garageOpening} fro
 import {windowRuns} from './architecture-openings.js'
 import {cutWall} from './architecture-panelling.js'
 import {composition} from './architecture-arrangement.js'
+import {joineryPalette,periodWindows} from './architecture-suburbs.js'
 import {barge,rafters} from './architecture-gables.js'
 import {deck} from './architecture-balcony.js'
 import {recessedWindow} from './architecture-casements.js'
@@ -229,8 +230,11 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
         result.steps.lean=true
     }
     if(detail){
-      result.entry=doorOpening(p,result.steps)
-      cuts.push(result.entry)
+      const hole=doorOpening(p,result.steps)
+      if(hole.c<=high-.017){
+        result.entry=hole
+        cuts.push(hole)
+      }
     }
   }
   if(p.shed||e.w<1.235||storey<1.53)return result
@@ -287,8 +291,9 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
         if(height<.55)continue
         // Keep the upper transom level with the adjacent door head.
         // Tall mid-century living rooms extend above it in a clear light.
-        const clear=street&&p.pavilion&&!sliding&&storey>3.086&&span>1.113?
-          Math.min(1.137,height*.737,Math.max(0,y+storey-.576-top)):0
+        const picture=p.eraStyle==='ranch'&&q.lead&&storey>3.453
+        const clear=street&&(p.pavilion||picture)&&!sliding&&storey>3.086&&span>1.113?
+          Math.min(picture?.654:1.137,height*.737,Math.max(0,y+storey-.576-top)):0
         const transom=clear>.222?height/(height+clear):null
         const roomHeight=transom?height+clear:height
         const cy=top-height+roomHeight*.5
@@ -324,7 +329,7 @@ function openings(b,e,p,layout,plan,grade,high,street){
       if(street&&p.bungalow)eyebrow(b,p,win,plan)
       if(street&&p.pavilion)sunBaffles(b,p,win,steps)
       if(win.inset)recessedWindow(b,p,win)
-      else windowFrame(b,p,x,y,w,h,!b.level&&(street||e.w>2.52&&win.seed<.352))
+      else windowFrame(b,p,x,y,w,h,!b.level&&(street||e.w>2.52&&win.seed<.352),street?win:null)
     })
     roomCoordinates(b,from,p,win)
   }
@@ -336,6 +341,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const layout=full?frontage(b,m,lines):null
   const period=layout?.period||housePeriod(b.region,m)
   const p=finishes(m,period,roofColour)
+  joineryPalette(p)
   const wallLevel=houseWall(r,outline,lines),rise=r[4]*.1
   const skin=roof(b,outline,(r[11]||[]).map(q=>corners(q,s)),lines,low+wallLevel,low+rise,r[8],p.roof,full,p.skin,r[12])
   const front=layout?.front
@@ -354,7 +360,11 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const maxFloors=Math.max(1,Math.floor(fullHeight/(p.old?2.498:2.316)))
   const groundFloors=Math.min(restored?fitted:original,maxFloors)
   const room=clamp(fullHeight/groundFloors,2.262,4.442)
-  const groundSteps=steps?{...steps,room:Math.min(room,Math.max(steps.room,principal-steps.y))}:null
+  // A gable end can carry the full entry above its lower eaves. Keep
+  // a projecting vestibule there so the sloping upper boards continue
+  // behind the jambs instead of covering a recessed fanlight.
+  const gableEntry=steps&&groundFloors===1&&principal-steps.y<2.326&&steps.room>principal-steps.y+.142
+  const groundSteps=steps?{...steps,room:gableEntry?steps.room:Math.min(room,Math.max(steps.room,principal-steps.y))}:null
   const over=p.pavilion?.576:!skin.style?.088:p.modern?.209:p.shed?.14:p.craft?.508:p.cottage?.453:p.old?.366:.392
   const overhang=layout&&shelter(m,b.region,lines,layout)
   if(overhang)soffit(b,p,overhang,skin.wall)
@@ -388,6 +398,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
       shadeEave(b,p,e,foot,bottom,height,p.material==='siding'&&street&&!accent,grade)
       if(!facade)return
       composition(b,e,p,plan,level,height,rows,street)
+      if(street)periodWindows(b,p,e,plan,level,height)
       if(street)cornice(b,p,e,skin,low,height,plan)
       openings(b,e,p,layout,plan,grade,height,street)
       if(street&&!inset&&(!main||!steps||height-steps.y>2.624))barge(b,e,skin,low,p,height)

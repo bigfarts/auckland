@@ -2,7 +2,7 @@
 // survey worker. The active camera only needs to select a subset of these
 // records for each LOD, without allocating a matrix or colours per plant.
 import {clamp} from './world.js'
-import {species} from './vegetation-species.js'
+import {species,compactPalm} from './vegetation-species.js'
 import {gardenForms,leafyShrub,groundHugging} from './vegetation-flora.js'
 import {treeScale,bankRange} from './vegetation-materials.js'
 
@@ -79,7 +79,8 @@ export function treePacket(trees,quality){
   for(const t of trees){
     const kind=t.vault!==undefined&&!t.raised?'vault'+t.vault:t.avenue?'avenue':species(t)
     const mamaku=kind==='fern'&&(t.h>7.711||(t.key>>>5)%5<2)
-    const form=(t.bank?'bank-':t.raised?'road-':'')+(mamaku?'mamaku':kind)
+    const fan=compactPalm(t)
+    const form=(t.bank?'bank-':t.raised?'road-':'')+(mamaku?'mamaku':fan?'fanCompact':kind)
     if(!groups.has(form))groups.set(form,[])
     groups.get(form).push(t)
   }

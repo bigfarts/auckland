@@ -50,7 +50,7 @@ function papakura(connect){
 
 function henderson(connect){
   const site=interchange(connect,'Henderson')
-  const {walk,steps,floor,end}=site
+  const {walk,steps,floor,end,escalators}=site
   const h=westTop
   // The bridge is at an angle to the Western Line. The civic wing
   // begins beyond the northern track, leaving a covered passage through.
@@ -60,15 +60,22 @@ function henderson(connect){
   walk([-119.338,-12.811,h],[-120.468,-14.922,h],5.557,{rails:1})
   floor(-123.632,-117.737,-19.056,-13.706,h,open)
   walk([-120.596,-18.841,h],[-123.799,-23.342,h],4.995)
-  // Eastern approach stair, and return on the island itself.
-  walk([-117.805,-15.655,h],[-111.187,-15.514,h],2.961)
-  flights(site,[-111.197,-15.509,h],[-96.766,-17.286,14.613],2.911,3,{exit:1})
-  walk([-110.912,-.846,h],[-107.842,-.804,h],2.785)
-  flights(site,[-107.876,-.789,h],end(-94.223,-.752),2.768,2)
-  walk([-114.933,-.746,h],[-118.123,-.738,h],2.522)
-  steps([-118.095,-.752,h],[-123.693,-.72,19.358],2.098)
-  floor(-125.899,-123.631,-1.885,3.278,19.358,{r:true})
-  steps([-123.678,2.162,19.358],end(-117.902,2.102),2.041)
+  // Stairs behind the lift return on themselves above Railside Avenue.
+  steps([-123.798,-23.286,h],[-124.904,-25.836,20.661],1.851)
+  floor(-128.422,-123.654,-27.794,-25.766,20.661,{b:true})
+  steps([-127.346,-25.821,20.661],[-127.281,-19.805,17.619],1.973)
+  floor(-128.329,-124.227,-19.857,-17.728,17.619,{a:true})
+  steps([-125.229,-19.803,17.619],[-125.206,-26.274,14.511],1.882)
+  walk([-125.212,-26.272,14.514],[-124.477,-31.331,14.474],1.879,outside)
+  // Twin escalators at the roadside entrance and on the platform.
+  walk([-117.805,-15.655,h],[-111.187,-15.514,h],3.729)
+  escalators([-111.197,-15.509,h],[-96.766,-17.286,14.613],3.654,{exit:1})
+  walk([-110.912,-.846,h],[-107.842,-.804,h],3.373)
+  escalators([-107.876,-.789,h],end(-94.223,-.752),3.363)
+  walk([-114.933,.365,h],[-118.123,.371,h],1.965)
+  steps([-118.095,.374,h],[-123.693,.381,19.358],1.824)
+  floor(-125.899,-123.631,-.689,3.447,19.358,{r:true})
+  steps([-123.678,2.412,19.358],end(-117.902,2.349),1.821)
   // A lower landing framed by the civic buildings meets The Corban
   // end of the sheltered arcade without snapping the player to ground.
   flights(site,[-97.08,29.024,h],[-87.128,47.949,14.962],3.543,3,{exit:1})

@@ -6,7 +6,7 @@ import {edgeAt,plateLevel,aftStair} from './quay-ferries.js'
 const trim=0xb6c0c2,white=0xe5e7e5,iron=0x4b5558,shadow=0x222a32
 const life=0xea6b36,amber=0xe3ae2d,stainless=0x9fabae
 const p=(u,d,y)=>[u,y,-d]
-function ramp(b,f){
+export function ramp(b,f){
   const {side:s,gate:g,open:w,heel:a,sill:t,gap,shore,y}=f
   const at=(u,d,v=0)=>p(s*(f.w+u),g+d,plateLevel(f,u)-y+v)
   const quad=(l,r,d,e,h,col)=>b.face('paint',col,at(l,d,h),at(l,e,h),at(r,e,h),at(r,d,h))
@@ -154,7 +154,7 @@ function gunwale(b,f){
           guard(b,f,s*edgeAt(f,l),l,s*edgeAt(f,h),h)
         }
       }
-      if(s!==side||end<a||start>c)run(a,c)
+      if((!f.dynamic&&s!==side)||end<a||start>c)run(a,c)
       else{
         if(start>a)run(a,start)
         if(end<c)run(end,c)
@@ -257,11 +257,11 @@ function ties(b,f){
   }
 }
 export function outfitFerry(b,f){
-  ramp(b,f)
+  if(!f.dynamic){ramp(b,f);ties(b,f)}
   stairs(b,f)
   doorway(b,f)
+  if(f.dynamic)doorway(b,{...f,side:-f.side})
   gunwale(b,f)
-  ties(b,f)
   lifesaving(b,f)
   if(b.level)return
   lifering(b,f.side*(f.w-1.036),.772,.896)

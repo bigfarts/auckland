@@ -64,6 +64,9 @@ Train routes, stop patterns, platform assignments and service calendars derived 
 https://at.govt.nz/about-us/at-data-sources/general-transit-feed-specification/
 https://gtfs.at.govt.nz/gtfs.zip
 
+Ferry routes, pier locations, public departure times and service calendars derived from the same Auckland Transport GTFS feed, valid 10 December 2026 to 28 March 2027. Simulated vessels use estimated layovers and turns. Approaches have been fitted to the mapped harbour, including the Pine Harbour channel and the shoal south of Hobsonville. Services are not tracked live. SeaLink terminal information was used to distinguish vehicle and passenger ferries.
+https://www.sealink.co.nz/terminals
+
 NZ Transport Agency Waka Kotahi, CC BY 4.0. Speed limit zones from the National Speed Limit Register, matched to sign sites. Traffic volumes inform the simulation.
 https://www.arcgis.com/home/item.html?id=aa376f1f2f3643bdac4d18855229239c
 https://www.arcgis.com/home/item.html?id=b90f8908910f44a493c6501c3565ed2d
@@ -135,12 +138,12 @@ https://xlntasia.com/projects/202502/bledisloe-wharf-project-showcase/
 https://www.poal.co.nz/news-media/three-new-cranes-for-ports-of-auckland
 
 Tunnel lighting, lining and appearance references. All interior geometry and shading are original. Reference photographs are not redistributed.
+Fan and cross-passage counts follow the Waterview project reports. Locations and dimensions are estimates. Doors and lane displays are static scenery.
 https://www.nzta.govt.nz/assets/projects/waterview-tunnel/waterview-tunnel-facts-and-figures.pdf
 https://www.nzta.govt.nz/assets/projects/waterview-tunnel/technical-reports/Waterview-summary-report-of-waterview-tunnel-operation-july-2017-to-june-2018.pdf
 https://nzta.govt.nz/assets/projects/waterviewconnection/docs/project-update-201606.pdf
 https://www.nzta.govt.nz/assets/projects/waterview-tunnel/waterview-tunnel-frequently-asked-questions.pdf
 https://international-dr.fhwa.dot.gov/pubs/pl18030/fhwa_pl18030.pdf
-Fan and cross-passage counts follow the Waterview project reports. Locations and dimensions are estimates. Doors and lane displays are static scenery.
 https://www.nzta.govt.nz/assets/projects/victoria-park-tunnel/docs/fascinating-facts.pdf
 https://nzl.sika.com/dms/getdocument.get/44eabf3f-5252-3cdb-879b-48a53db8021d/Refurbishment%20-%20Project%20Reference%20-%20Waterview%20Tunnel%20-%20Sikagard%20Wallcoat%20T.pdf
 https://www.greaterauckland.org.nz/2017/06/12/light-end-waterview-tunnel/
@@ -308,6 +311,17 @@ The viewer combines those periods with surrounding roof pitches, chimney returns
 BRANZ Renovate guides to 1940s–1960s and 1970s housing, architectural reference.
 https://www2.eit.ac.nz/library/Documents/BK086_Renovate_1940-1960s.pdf
 https://www.branz.co.nz/design-build/publications/renovate-1970s-pdf
+
+Buildings beside the Porters Avenue footbridge, Maungawhau
+The measured building outlines have reconstructed exterior details informed by these photographs and project descriptions.
+Prosperosity, Porters Avenue Footbridge, Wikimedia Commons, 17 September 2026
+https://commons.wikimedia.org/wiki/Category:Porters_Avenue_Footbridge
+https://www.cityraillink.co.nz/maungawhau-precinct-features
+https://www.cityraillink.co.nz/maungawhau-mount-eden-station-newsletterfeb2023
+Auckland District Health Board, Kāinga Tiaki Centre, 2020
+https://www.healthpoint.co.nz/download%2Cec2c51ce-2816-4735-82e5-8a37a5fc086c.do
+Kennards Self Storage, Mt Eden
+https://www.kennards.co.nz/locations/north-island/auckland/mt-eden-storage
 
 Downtown waterfront and ferry landings
 

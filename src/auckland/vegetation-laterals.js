@@ -72,7 +72,7 @@ export function laterals(id,limbs,wood,crownTip){
     const base=m.path[0],tip=m.path.at(-1)
     const length=base.distanceTo(tip)
     if(length<1.082)continue
-    const w=Math.min(.049,.0131*length+.001)
+    const w=Math.min(.043,.0119*length+.001)
     m.r[0]=Math.max(w,m.r[0])
     if(w>.028)m.rank=2
     grow(m,base,tip,false)
@@ -90,7 +90,7 @@ export function laterals(id,limbs,wood,crownTip){
       if(target.z<3.34)target.z+=rnd(.179,.746)
       target.y=Math.max(target.y,4.497+rnd(.04,.813))
       if(clipped(target))continue
-      const width=m.r[i?2:3]*rnd(.266,.436)
+      const width=m.r[i?2:3]*rnd(.239,.379)
       wood([from,vec(),target],[width,width*.65,.0034],2)
       const branch=limbs.at(-1)
       grow(branch,from,target,true)

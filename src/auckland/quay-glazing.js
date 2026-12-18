@@ -11,7 +11,7 @@ export function ferryType(){
   const map=new T.CanvasTexture(ferryLettering())
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=8
-  const mat=new T.MeshLambertMaterial({map,side:T.DoubleSide,alphaTest:.373})
+  const mat=new T.MeshLambertMaterial({map,side:T.FrontSide,alphaTest:.373})
   mat.userData.casts=false
   return mat
 }

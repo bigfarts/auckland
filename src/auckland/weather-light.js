@@ -1,3 +1,4 @@
+import {marineProfile} from './sky-weather-fog.js'
 import * as T from '../../vendor/three/three.module.js'
 import {sunDir} from '../materials.js'
 
@@ -69,7 +70,7 @@ export function celestialLighting(view,sun,skyLight){
   }
 }
 
-export const climateLight=`
+export const climateLight=marineProfile+`
 uniform vec3 solarFlux;
 uniform vec3 diffuseFlux;
 vec3 localCloudShade(vec3 pos,float reach,float diffuse){
@@ -86,22 +87,51 @@ vec3 skyRay(vec3 d,float lod){
   vec2 uv=vec2(.5+atan(d.z,d.x)*.159154943,.5+asin(clamp(d.y,-1.,1.))*.318309886);
   return textureLod(weatherSky,uv,lod).rgb;
 }
+uniform vec2 windOffset;
+// Fixed distance intervals keep the lower layers in place as a more
+// distant building is revealed. Integrate the vertical profile exactly
+// within each interval. Beyond the harbour, use the mean profile again.
+vec2 mistPath(vec3 ray,float reach,float y,float endY,vec2 layer){
+  vec2 halfTexel=.5/vec2(textureSize(cloudShadow,0));
+  float sum=.0,light=.0,previous=.0;
+  for(int i=1;i<=6;i++){
+    float next=min(reach,114.*float(i*i));
+    vec2 xz=eyeToWorld[3].xz+ray.xz*(.5*(previous+next));
+    vec2 uv=mix(halfTexel,1.-halfTexel,mistAddress(xz,windOffset));
+    vec2 field=textureLod(cloudShadow,uv,0.).gb;
+    float a=max(-2.,y+ray.y*previous),b=max(-2.,y+ray.y*next);
+    float path=(next-previous)*lowDensity(field,a,b);
+    sum+=path;
+    light+=path*(field.y-.5);
+    previous=next;
+    if(next>=reach)break;
+  }
+  if(previous<reach)sum+=(reach-previous)*lowDensity(vec2(.5),max(-2.,y+ray.y*previous),endY);
+  float column=mix(reach*marineDensity(layer.x,y,endY),sum,layer.y);
+  return vec2(column,1.+.129*layer.y*light/max(.001,column));
+}
 // Extinction is integrated over a density profile, so a high camera
 // can see summits above fog that hides the shoreline.
 void maritimeAir(vec3 p,float reach,float sunDot,inout float visibility,inout vec3 veil){
   vec3 d=mat3(eyeToWorld)*normalize(vec3(p.xy,-p.z));
   float y=max(-2.,eyeToWorld[3].y+55.54);
   float endY=max(-2.,y+d.y*reach);
-  float scale=mix(1735.,131.,smoothstep(.00063,.0043,mistDensity));
-  float top=exp(-y/scale),bottom=exp(-endY/scale);
-  float density=abs(y-endY)<.13?top:(top-bottom)*scale/(endY-y);
-  float optical=reach*mistDensity*density;
+  vec2 layer=marineLayer(mistDensity,rainLevel);
+  vec2 path=layer.y<.001||mistRelief(mistDensity)<.001?
+    vec2(reach*meanDroplets(layer,y,endY),1.):mistPath(d,reach,y,endY,layer);
+  float optical=mistDensity*path.x;
   float marine=.000020*min(3200.,reach)+.000061*max(0.,reach-3200.);
   float air=1.-exp(-marine-optical);
   // Nearby ground seen from above receives less of the clear-air
   // horizon veil. Keep the original extinction in fog and showers.
   air*=1.-.34*smoothstep(.028,.22,-d.y)*(1.-smoothstep(.000039,.00021,mistDensity))*(1.-smoothstep(492.,1087.,reach));
-  vec3 horizon=skyRay(normalize(vec3(d.x,.016,d.z)),3.84);
+  // In very thick air, use the radiance of the sky along the ray as
+  // the source throughout the path. Mixing a brighter local tint into
+  // two or three optical depths of rain would leave a luminous ring.
+  float limit=smoothstep(1.34,3.83,optical);
+  float thick=max(limit,smoothstep(.00014,.000663,mistDensity));
+  vec3 ray=normalize(vec3(d.x,mix(.016,max(.00001,d.y),limit),d.z));
+  vec3 horizon=skyRay(ray,mix(3.84,.84,max(.53*thick,limit)));
   float fog=smoothstep(.0001,.0028,mistDensity);
   float haze=smoothstep(.00004,.0006,mistDensity);
   vec3 sky=mix(hazeTint,min(horizon,vec3(2.26,1.95,1.67)),.41+.36*haze);
@@ -112,13 +142,6 @@ void maritimeAir(vec3 p,float reach,float sunDot,inout float visibility,inout ve
   float scatter=.068*pow(sunDot,4.)+.381*pow(sunDot,17.);
   visibility*=1.-air;
   veil=(tint+solarFlux*scatter*(1.-.86*haze))*air+veil*sceneGrade*bright;
-  // At large optical depths every ray tends to the radiance behind it.
-  // Using a constant fog colour here would make distant buildings light
-  // up against rain clouds even after almost all direct light is lost.
-  if(optical>1.34){
-    float limit=smoothstep(1.34,3.83,optical);
-    vec3 ray=normalize(vec3(d.x,max(.0,d.y),d.z));
-    veil=mix(veil,skyRay(ray,mix(2.33,.84,limit))*air,limit);
-  }
+  veil=mix(veil,horizon*air,thick)*path.y;
 }
 `

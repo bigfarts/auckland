@@ -9,7 +9,8 @@ import {home,toVilla} from '../src/auckland/archive.js'
 import {washSites} from '../src/auckland/night-lamps-wash.js'
 import {lampShadows} from '../src/auckland/night-lamps-shadows.js'
 import {movingOptics,vehicleShape} from '../src/auckland/night-lamps-vehicles.js'
-import {ferryLights} from '../src/auckland/quay-ferries.js'
+import {ferries,ferryLights,navigationLamps,cabinLight} from '../src/auckland/quay-ferries.js'
+import {ferryOptics} from '../src/auckland/night-lamps-ferries.js'
 import {ships} from '../src/auckland/freighters.js'
 import {stationStrip} from '../src/auckland/night-lamps-strips.js'
 import {stationLights} from '../src/auckland/station-lights.js'
@@ -87,6 +88,58 @@ assert.equal(counts[kind.ribbon],300)
 assert.equal(counts[kind.boarding],ferryLights.length)
 assert.equal(counts[kind.strip],stationLights.filter(s=>s[5]).length)
 assert.ok(counts[kind.saloon]>30)
+
+function checkFerries(){
+  const cache={}
+  const berths=sailing=>{
+    const {entries}=lampSelection(null,null,{x:0,z:0},9000,9000,bridges,cache,sailing)
+    let n=0
+    for(let i=6;i<entries.length;i+=8)if(entries[i]===kind.boarding)n++
+    return n
+  }
+  assert.equal(berths(false),12)
+  // The four scheduled services vacate their original berths. Only
+  // the two stationary Queens Wharf boats keep a fixed pair of gates.
+  assert.equal(berths(true),4)
+  assert.equal(berths(false),12)
+  const render=ferryOptics(1,4050)
+  const [x,z]=toVilla(1600,-1560)
+  const eye={x,y:3-home.alt,z}
+  const f={...ferries[3],dynamic:true}
+  const service={model:f,berthed:false}
+  function aligned(buffer,i,[east,south,height]){
+    const [u,v]=toVilla(east,south)
+    assert.ok(Math.hypot(buffer[i]-u,buffer[i+1]+home.alt-height,buffer[i+2]-v)<.00025)
+  }
+  for(const r of [-3.04,-1.569,.043,1.9]){
+    Object.assign(f,{x:f.x+14,z:f.z+8,c:Math.cos(r),s:Math.sin(r),r})
+    const {cabin,running}=render([service],eye)
+    assert.equal(running.size,32)
+    assert.ok(cabin.size>32)
+    for(const [i,p] of navigationLamps(f).entries()){
+      aligned(running.data,i*8,p)
+      const index={red:kind.portSide,green:kind.starboard,mast:kind.masthead,stern:kind.stern}
+      assert.equal(running.data[i*8+6],index[p[3]])
+      assert.ok(Math.abs(running.data[i*8+4]-Math.sin(r+home.angle))<1e-6)
+      assert.ok(Math.abs(running.data[i*8+5]+Math.cos(r+home.angle))<1e-6)
+    }
+    let i=0
+    for(const side of [-1,1])for(const j of [-1,1]){
+      aligned(cabin.data,i*8,cabinLight({...f,side},j))
+      assert.equal(cabin.data[i*8+6],kind.boarding)
+      i++
+    }
+    for(;i<cabin.size/8;i++)assert.equal(cabin.data[i*8+6],kind.saloon)
+  }
+  assert.equal(render([{...service,berthed:true}],eye).running.size,0)
+  assert.equal(render([service],{...eye,x:x+1200}).cabin.size,0)
+  assert.equal(render([service],{...eye,x:x+5000}).running.size,0)
+  const many=Array.from({length:146},()=>service)
+  assert.equal(render(many,eye).running.size,many.length*32)
+  assert.equal(render([],eye).cabin.size,0)
+  assert.equal(render(null,eye).running.size,0)
+}
+checkFerries()
 
 // A raised and an extended crane at Fergusson Wharf, a mast and the
 // berthed freighters. Service lenses and obstruction markers emit no
@@ -373,7 +426,8 @@ checkWaterview()
 // Check the rendered lens, including any new brackets on utility poles,
 // against the packed positions after changes to widths or footpaths.
 // Tolerances include the 2 cm plan grid and 1/32 m height precision.
-const streets=[[-231,2882],[4703,-3180],[-5876,5705],[9522,15521],[10494,1969]]
+const streets=[[-231,2882],[4703,-3180],[-5876,5705],[9522,15521],[10494,1969],
+  [15819,4620],[-9,-3569],[7257,-697],[2431,-7094],[-11100,2334]]
 let fittings=0
 for(const [east,south] of streets){
   area(east,south)
@@ -403,6 +457,6 @@ for(const [east,south] of streets){
     utilities(b,all)
   }
 }
-assert.ok(fittings>24)
+assert.ok(fittings>48)
 console.log('Night lighting',table.count,'mapped emitters,',fittings,'street checks,',motorway,'overpass checks,',tunnel,'tunnel checks,',
   line.length,'Lightpath posts,',wash.length/9,'architectural lighting volumes')

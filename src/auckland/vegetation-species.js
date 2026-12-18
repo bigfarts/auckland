@@ -30,7 +30,11 @@ export function species(t){
 // trunk generators. Exclude grass and low clumps from solid obstacles.
 const diameters={thicket:.088,podocarp:.084,manawaTree:.106,kauri:.155,fig:.171,poplar:.104,plane:.11,lime:.104,verge:.081,broad:.108,bush:.106,coast:.132,rock:.121,
   cedar:.124,topiary:.132,pine:.106,norfolk:.092,nikau:.132,nikauYoung:.124,palm:.174,fan:.12,fanTall:.12,ti:.188,fern:.109}
-export function trunkSize(t){return t.vault!==undefined?.122:t.avenue?.081:diameters[species(t)]||0}
+export const compactPalm=t=>t.form==='fan'&&t.h<9.8&&Math.min(t.rx,t.rz)>.178*t.h
+export function trunkSize(t){
+  if(t.deck&&compactPalm(t))return .224
+  return t.vault!==undefined?.122:t.avenue?.081:diameters[species(t)]||0
+}
 
 // The compact crown record has only three bits for species. Where the
 // point survey contains a more specific identification, recover its name

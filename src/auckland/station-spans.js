@@ -1,6 +1,8 @@
 // Footbridges replaced by walkable galleries with the measured
 // entrance and deck heights of the station instead of terrain height.
 const privateSpans=new Set([
+  // MIT Manukau terminal and western service crossing.
+  931253222,936308116,
   // Henderson and Papakura off-street bridges.
   92351786,220518642,220518643,220518644,220518645,28352643,28352663,1307441591,1321765170,1321765174,1331197483,1331197487,1361577097,1379227845,1379227846,1552726016,1552726017,1560932144,1563712107,1563712108,1563712109,1563712110,1563712111,
   // Ōtāhuhu Walmsley Road truss and Panmure plazas.

@@ -3,46 +3,11 @@ import {home,toRegion,toVilla} from './archive.js'
 import {doors,landing,lastCall,matches,platformFace} from './train-platform.js'
 import {carPose} from './train-position.js'
 import {saloonFloor} from './train-layout.js'
-import {lineColours} from './station-signs.js'
+import {serviceTime} from './service-clock.js'
 
 const clamp=T.MathUtils.clamp
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
-const label=line=>line==='HUIA'?'Te Huia':line
 const pose=new T.Matrix4()
-function control(touch,activate){
-  const button=document.createElement('button')
-  button.id='ride'
-  button.type='button'
-  button.className='pill'
-  const line=document.createElement('span')
-  line.style.cssText='padding:4px 8px;border-radius:18px;white-space:nowrap;font-weight:700;font-size:12px'
-  const text=document.createElement('span')
-  text.style.cssText='font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-wrap:balance'
-  button.append(line,text)
-  if(!touch){
-    const key=document.createElement('kbd')
-    key.style.cssText='display:inline-block;position:static;flex:none;line-height:18px;width:21px;text-align:center;font-size:11px;'+
-      'color:#e4f2df;border:1px solid #ffffff50;border-radius:5px;background:#ffffff13'
-    key.textContent='B'
-    button.append(key)
-    button.setAttribute('aria-keyshortcuts','B')
-  }
-  button.hidden=true
-  button.onclick=activate
-  document.getElementById('navigation').append(button)
-  return action=>{
-    button.hidden=!action
-    if(!action)return
-    const [bg,fg]=lineColours[action.line]||['#375171','#fff']
-    line.style.backgroundColor=bg
-    line.style.color=fg
-    line.textContent=label(action.line)
-    text.textContent=action.title
-    button.title=action.description||action.title
-    button.setAttribute('aria-label',line.textContent+' · '+button.title)
-  }
-}
-
 function platformAction(trains,x,y,z){
   const face=platformFace(x,y,z)
   if(!face)return null
@@ -106,36 +71,28 @@ function riderPosition(world,service,car,chain,lateral,eye){
 }
 
 export class TrainRide{
-  constructor(region,canvas,touch,available,refresh){
+  constructor(region,available,refresh){
     this.region=region
     this.trains=region.trains
     this.available=available
     this.refresh=refresh
-    this.show=control(touch,()=>{
-      if(this.press())canvas.focus({preventScroll:true})
-    })
     this.checkAt=0
   }
   reset(){
     this.rider=null
     this.action=null
-    this.show(null)
     this.checkAt=0
     this.trains.aboard=null
   }
   present(action){
-    const prev=this.action
     this.action=action
-    if(prev?.title!==action?.title||prev?.line!==action?.line||prev?.description!==action?.description)this.show(action)
   }
   press(){
     const action=this.action
     if(!action||!this.available())return false
     const rider=this.rider
     if(action.kind==='wait'){
-      const day=Math.floor(action.time/86400000)*86400000
-      const date=new Date(day).toISOString().slice(0,10)
-      this.region.view.climate.set({date,hours:(action.time-day)/3600000,rate:0})
+      serviceTime(this.region.view.climate,action.time)
       this.present(null)
       this.checkAt=performance.now()+96
       this.refresh(true)

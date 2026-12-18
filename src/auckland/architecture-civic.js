@@ -3,6 +3,7 @@ import {winterGarden} from './vegetation-glasshouse.js'
 import {stationRoof} from './station-plans.js'
 import {portStructure} from './architecture-port.js'
 import {airportBuilding} from './airport-build.js'
+import {ferryBuilding} from './ferry-architecture.js'
 import {glenfield} from './architecture-glenfield.js'
 import {westernShops} from './architecture-kroad-west.js'
 import {easternShops} from './architecture-kroad-east.js'
@@ -130,6 +131,7 @@ export function civic(b,m,outline,lines,base){
   if(newLynn(b,m))return true
   if(portStructure(b,m,base))return true
   if(airportBuilding(b,m))return true
+  if(ferryBuilding(b,m))return true
   if(glenfield(b,m))return true
   if(m.id===3973441||m.id===3928810||m.id===3928808){
     const mark=landmark(m.x,m.z,m.id)

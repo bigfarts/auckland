@@ -5,6 +5,8 @@ import {Archive,cellOf,keyOf} from './archive.js'
 import {Region,clamp} from './world.js'
 import {coordinateQuery,coordinateText} from './coordinates.js'
 import {cartography,drawMap,nearestStreet} from './cartography.js'
+import {portName} from './ferry-ride.js'
+import {ferryNetwork} from './ferry-map.js'
 import {trainStations} from './station-index.js'
 const el=id=>document.getElementById(id)
 const glyph=d=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>'
@@ -24,7 +26,7 @@ const landings=[
   {name:'Queens Wharf',sub:'Auckland Central',x:1607,z:-1616,pose:[-.537,.106]},
   {name:'Princes Wharf',sub:'Auckland Central',x:1359.36,z:-1650.039,pose:[-.34,.031]},
   {name:'Te Wānanga',sub:'Quay Street · Auckland Central',x:1458,z:-1529,pose:[-2.057,.091]},
-  {name:'Downtown Ferry Terminal',sub:'Boarding ramp · Auckland Central',x:1502.358,z:-1550.401,pose:[1.7821,-.0023]},
+  asPlace(viewpoints[6]),
   {name:'Silo Park Courts',sub:'Wynyard Quarter',x:584.35,z:-1881.52,pose:[-1.8432,.054]},
   asPlace(viewpoints[3]),
   asPlace(viewpoints[8]),
@@ -61,7 +63,7 @@ export function regionalURL(x,z,a,h,place,flight=[]){
   if(place)url.searchParams.set('locality',place)
   return url
 }
-function database(names){
+function database(names,sim){
   const all=[]
   const add=(name,sub,x,z,rank,extra={})=>{
     let key=plain(name)
@@ -69,8 +71,17 @@ function database(names){
   }
   for(const [name,k,x,z,count] of names.areas)add(name,'Auckland',x,z,count>0?230:105,{area:true,count})
   names.streets.forEach(([name,sub,x,z,count],id)=>add(name,sub||'Auckland',x,z,count>0?141:109,{street:true,id,count}))
-  for(const [name,k,x,z] of names.landmarks)add(name,'Landmark',x,z,103,{marker:true})
+  const piers=ferryNetwork(sim).places
+  const known=new Map([...landings,...piers].map(p=>[plain(p.name),p]))
+  for(const [name,k,x,z] of names.landmarks){
+    const exact=known.get(plain(name))
+    if(exact&&Math.hypot(exact.x-x,exact.z-z)<350)continue
+    add(name,'Landmark',x,z,103,{marker:true})
+  }
   for(const p of landings)add(p.name,p.sub,p.x,p.z,475,{marker:true,pose:p.pose})
+  for(const p of piers){
+    add(p.name,p.sub,p.x,p.z,450,p)
+  }
   return all
 }
 export function findPlaces(all,search){
@@ -85,6 +96,7 @@ export function findPlaces(all,search){
     else if(r.key.startsWith(input)||r.full.startsWith(input))score+=820
     else if(r.key.startsWith(tokens[0]))score+=230
     else if(r.key.indexOf(tokens[0])<0)score-=120
+    if(r.pier&&/^(ferry|ferries|pier|ferry terminal)$/.test(input))score+=820
     if(r.count)score+=Math.min(90,Math.sqrt(r.count))
     ranked.push({r,score:score-r.name.length*.63})
   }
@@ -97,6 +109,7 @@ function makeMap(canvas,here,selected,changed,archive,heading,marina){
   const local=new Archive()
   local.known=archive.known
   const world=new Region()
+  const pierHits=[]
   let fetching=0
   const details=(w,h)=>{
     clearTimeout(fetching)
@@ -156,8 +169,10 @@ function makeMap(canvas,here,selected,changed,archive,heading,marina){
     const a=pointers.get(e.pointerId)
     if(a?.moved<5){
       const [x,z]=aim(...a.p)
+      const hit=pierHits.find(item=>item.r?Math.hypot(a.p[0]-item.x,a.p[1]-item.y)<item.r:
+        Math.abs(a.p[0]-item.x)<item.w&&Math.abs(a.p[1]-item.y)<item.h)
       const street=nearestStreet(chart,x,z,clamp(12/scale,7,38))
-      changed({name:street?.name||'Map location',sub:'Auckland',x,z,street:!!street})
+      changed(hit?.place||{name:street?.name||'Map location',sub:'Auckland',x,z,street:!!street})
       schedule()
     }
     pointers.delete(e.pointerId)
@@ -175,7 +190,8 @@ function makeMap(canvas,here,selected,changed,archive,heading,marina){
     const pick=selected()
     const current=pick?.street?pick.streetName||pick.name:pick?.name==='Auckland Harbour Bridge'?pick.name:pick?'':el('street').textContent
     details(w,h)
-    const names=drawMap(canvas,chart,{x,z,scale,world,areas,marina,current,here:here(),pick,yaw:heading()})
+    pierHits.length=0
+    const names=drawMap(canvas,chart,{x,z,scale,world,areas,marina,pierHits,current,here:here(),pick,yaw:heading()})
     canvas.dataset.roads=names.join('|')
   }
   new ResizeObserver(schedule).observe(canvas)
@@ -222,7 +238,7 @@ export function locator(view,here,onWalk,heading){
         return
       }
       if(token!==revision||!dialog.open)return
-      const sub=r.area?r.name:!r.coordinate&&r.sub&&r.sub!=='Landmark'&&r.sub!=='Auckland'?r.sub:
+      const sub=r.pier?world.name(x,z)||portName(r.pier):r.area?r.name:!r.coordinate&&r.sub&&r.sub!=='Landmark'&&r.sub!=='Auckland'?r.sub:
         nearby(archive,x,z)||world.name(x,z)
       const arrival=r.pose||over||exact?null:{x,z,number:!!r.number,street:r.street?r.streetName||r.name:''}
       await onWalk({pose,sub,archive,arrival})
@@ -255,14 +271,14 @@ export function locator(view,here,onWalk,heading){
       btn.querySelector('b').textContent=r.name
       btn.querySelector('small').textContent=r.area?'Locality':r.sub
       btn.onmouseenter=()=>setSelected(r)
-      btn.onfocus=()=>{setSelected(r);map?.fit(r.x,r.z,r.number?1.16:r.street?.513:.215)}
+      btn.onfocus=()=>{setSelected(r);map?.fit(r.x,r.z,r.pier?1.4:r.number?1.16:r.street?.513:.215)}
       btn.onclick=()=>visit(r)
       list.appendChild(btn)
     }
     list.scrollTop=0
     status.textContent=items.length?'':'No matches. Try a street or a nearby suburb.'
     setSelected(items[0]&&input.value.trim()?items[0]:null)
-    if(selected&&map)map.fit(selected.x,selected.z,selected.number?1.16:selected.street?.513:.172)
+    if(selected&&map)map.fit(selected.x,selected.z,selected.pier?1.4:selected.number?1.16:selected.street?.513:.172)
   }
   async function search(){
     if(!index)return
@@ -347,7 +363,14 @@ export function locator(view,here,onWalk,heading){
     status.textContent='Loading the Auckland map…'
     try{
       const names=await archive.index('names')
-      index=database(names)
+      const sim=view.region?.marina?.ferries
+      index=database(names,sim)
+      if(sim&&!sim.tracks?.length)sim.ready.then(()=>{
+        if(!sim.tracks?.length)return
+        index=database(names,sim)
+        if(dialog.open&&!loading&&input.value.trim())search()
+        map?.schedule()
+      }).catch(()=>{})
       await search()
       const guide=await archive.index('guide')
       map.set(guide,names)

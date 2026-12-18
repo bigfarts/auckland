@@ -114,6 +114,20 @@ const oldTree=`
       float bend=sin(.611*along+phase+.831*branchY);
       float shift=.404*bend*smoothstep(.476,3.163,branchY)*lower;
       windShift.xz+=shift*tangent;
+      vec2 side=vec2(-tangent.y,tangent.x);
+      float across=dot(delta.xz,side);
+      // Pollards at a crossroads need the same lifting on side roads
+      // as those facing the road. Raise long, low laterals smoothly,
+      // leaving the root, original forks and survey apex unchanged.
+      float span=length(delta.xz);
+      float lift=.439*smoothstep(1.46,3.57,span)+.881*smoothstep(4.56,8.21,span)
+                 +.61*smoothstep(2.41,4.73,span)*(1.-smoothstep(1.22,1.42,girth));
+      float armY=delta.y+windShift.y;
+      windShift.y+=lift*(1.-smoothstep(3.584,7.972,armY))*smoothstep(1.06,2.02,armY);
+      float freeEnd=smoothstep(4.437,6.44,delta.y+windShift.y)*lower;
+      float wave=sin(.463*along+phase*1.267-.389*across);
+      windShift.xz+=.388*wave*freeEnd*side;
+      windShift.y+=freeEnd*(.316*sin(.367*across+phase*.763)+.166*wave);
     }
 `
 

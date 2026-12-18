@@ -44,7 +44,13 @@ vec3 stationShade(vec3 P,vec3 N,vec3 E,vec3 albedo){
   vec2 travelAxis=vec2(1.,0.);
   float pitch=0.;
   int hall=0;
-  if(P.x>1950.&&P.x<2545.&&P.z< -219.&&P.z> -574.&&P.y< -27.){
+  if(abs(P.x-4372.27)<180.&&abs(P.z-18638.36)<95.){
+    ${stationTransform('Manukau')}
+    hall=5;
+  }else if(abs(P.x-3069.)<56.&&abs(P.z-441.)<44.){
+    ${stationTransform('The Strand')}
+    hall=6;
+  }else if(P.x>1950.&&P.x<2545.&&P.z< -219.&&P.z> -574.&&P.y< -27.){
     ${stationTransform('Waitemata')}
     hall=1;
   }else if(P.x>1395.&&P.x<1710.&&P.z> -254.&&P.z<16.&&P.y< -30.){
@@ -97,6 +103,29 @@ vec3 stationShade(vec3 P,vec3 N,vec3 E,vec3 albedo){
       lux+=stationLuminaire(gap,n,eye,vec3(5.17,4.94,4.33),3.187,28.);
     }
     lux*=mix(1.,.309,smoothstep(172.,208.,along));
+  }else if(hall==6){
+    vec3 lounge=vec3(p.x-141.38,p.y+1.192+pitch*p.x,p.z-26.94);
+    lux+=vec3(.203,.166,.129);
+    lux+=suspendedLight(lounge,n,eye,-4.63,2.928,3.431,vec3(6.7,5.81,4.91));
+    lux+=suspendedLight(lounge,n,eye,4.42,3.14,3.175,vec3(9.26,7.81,5.87));
+  }else if(hall==5){
+    // Warm timber lobby lighting above the cool concrete trench. Blend
+    // at the escalator opening where both systems light the same stone.
+    float floorY=p.y+pitch*p.x-1.017;
+    float inLobby=smoothstep(3.06,6.094,floorY);
+    lux+=vec3(.158,.155,.156);
+    if(p.x<89.){
+      lux+=suspendedLight(p,n,eye,p.z<6.1?.724:11.559,3.324,3.934,vec3(6.9,6.84,6.54));
+      float head=smoothstep(82.,89.,p.x);
+      lux+=vec3(.112,.132,.155)*(1.-smoothstep(43.,63.,p.x));
+      lux+=head*vec3(.084,.081,.069);
+    }else{
+      vec3 local=vec3(p.x-99.016,floorY,p.z-4.164);
+      float z=(floor(local.z/3.351+.5))*3.351;
+      lux+=suspendedLight(local,n,eye,z,4.929,2.571,vec3(7.66,6.49,5.28))*(1.-inLobby);
+      lux+=suspendedLight(local,n,eye,z,10.51,2.733,vec3(5.611,4.252,3.299))*inLobby;
+      lux+=vec3(.158,.139,.113)*inLobby;
+    }
   }else if(hall>=3){
     float z=p.z-(hall==3?1.72:-3.37)+p.x*(hall==3?.0078:.014);
     lux+=vec3(.103,.082,.071);

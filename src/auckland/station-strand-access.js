@@ -32,8 +32,8 @@ export function strandAccess(connect){
   // The public entrance runs through the original glazed return
   // between the signal room and the check-in and cafe wing.
   const h=strandLobby
-  floor(135.774,141.117,20.989,23.677,h,{l:true,r:true},{closed:true})
-  floor(141.085,144.648,20.986,28.224,h,{l:true,b:true},{closed:true})
-  floor(138.927,144.672,28.162,35.257,h,{a:[[141.06,144.656]],l:[[32.267,35.241]],r:true},{closed:true})
-  floor(136.517,138.98,32.289,35.257,h,{r:true},{closed:true})
+  floor(135.774,141.117,20.989,23.677,h,{l:true,r:true},{closed:true,indoor:true})
+  floor(141.085,144.648,20.986,28.224,h,{l:true,b:true},{closed:true,indoor:true})
+  floor(138.927,144.672,28.162,35.257,h,{a:[[141.06,144.656]],l:[[32.267,35.241]],r:true},{closed:true,indoor:true})
+  floor(136.517,138.98,32.289,35.257,h,{r:true},{closed:true,indoor:true})
 }

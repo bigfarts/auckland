@@ -7,6 +7,7 @@ import {northcoteCanopy,northcoteTree} from './vegetation-northcote.js'
 import {headland,headlandTree,besideBoardwalk} from './vegetation-onewa.js'
 import {nonTreeReturn,deckTree,plazaCanopy,marketCanopy,asbCanopy,wharfCanopy} from './vegetation-quay.js'
 import {occupiesRail,upperLip,stationPalms} from './vegetation-rail.js'
+import {portersPalms} from './vegetation-porters.js'
 import {airportTrees,airportHardstand} from './airport-landscape.js'
 import {onHarbour} from './crossing.js'
 import {clearBridgeCrown} from './vegetation-harbour.js'
@@ -272,6 +273,7 @@ export function* resolvedTrees(site,pad=0){
   yield* asbCanopy(site,r)
   yield* wharfCanopy(site,r)
   yield* stationPalms(site,r)
+  yield* portersPalms(site,r)
   yield* airportTrees(site,r)
   yield* headland(site,r)
 }

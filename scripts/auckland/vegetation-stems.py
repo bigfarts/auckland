@@ -53,7 +53,7 @@ def road_mask(x,z,width,height):
                 sections.append([*a[k],tx,tz,length[k],w*.005])
     return field,np.array(sections,dtype='f4')
 
-def laser(tile):
+def above_ground(tile):
     # The survey class for buildings, poles, cars and the noise returns
     # extends well beyond the ground and tree classes. Measure heights
     # from ground returns on the same flight, not from a vertical datum.
@@ -79,6 +79,12 @@ def laser(tile):
     levels=mean.reshape(d,w)[tuple(nearest)].astype('f4')
     levels=cv2.GaussianBlur(levels,(3,3),.691)
     above=y-levels[iz,ix]
+    return x,z,w,d,p,q,above,ground
+
+def laser(tile):
+    x,z,w,d,p,q,above,ground=above_ground(tile)
+    ix=p.astype('i4')
+    iz=q.astype('i4')
     roof=np.zeros((d*2,w*2),'f4')
     np.maximum.at(roof,((2*q[~ground]).astype('i4'),(2*p[~ground]).astype('i4')),above[~ground])
     road,sections=road_mask(x,z,w,d)

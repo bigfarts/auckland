@@ -98,7 +98,7 @@ function hull(b,f){
       const stations=[.33,.877,2.434,l*.48,l*.68,l*.763,l*.807,l*.879,l*.919,l*.944,l*.967,l*.985,l]
       float(b,f,s,stations)
     }
-    if(s===side){
+    if(f.dynamic||s===side){
       rubbing(b,f,s,.396,gate-open-.182,-.112)
       rubbing(b,f,s,gate+open+.182,l-.867,-.112)
     }else rubbing(b,f,s,.396,l-.867,-.112)

@@ -2,6 +2,7 @@ import {trackIndex,trackPoint,BRIDGE,TUNNEL,WIRE} from './streetscape-track-grad
 import {stationInterior,chambers,chamberAt} from './station-chambers.js'
 import {localPoint} from './station-index.js'
 import {freightTunnel,freightHalf,freightSoffit,freightCorner,freightFront} from './terrain-tamaki.js'
+import {lambieTunnel,lambieSoffit,lambieFront} from './terrain-lambie.js'
 
 const lining=0x867e70,iron=0x424447,grey=0x919190
 const point=(p,d,h)=>[p.x+d*p.nx,p.y+h,p.z+d*p.nz]
@@ -27,12 +28,12 @@ function margins(b,e,p){
   }
   return near
 }
-function wiring(b,p,q,hanger){
+function wiring(b,p,q,hanger,top=6.273){
   if(b.level===2)return
   b.line(...point(p,0,5.539),...point(q,0,5.539),.046,.077,0x62564a,'metal')
   b.line(...point(p,0,5.621),...point(q,0,5.621),.119,.137,0x888784,'metal')
   if(hanger){
-    b.line(...point(p,0,5.635),...point(p,0,6.273),.059,.065,iron,'metal')
+    b.line(...point(p,0,5.635),...point(p,0,top),.059,.065,iron,'metal')
     b.box(...point(p,0,5.764),.229,.103,.221,0xd8c9b8,'metal')
   }
 }
@@ -46,15 +47,16 @@ function segment(b,e,p,q,at,isBox,daylight){
   const limits=margins(b,e,at)
   const box=isBox||limits[0]<6.37||limits[1]<6.37
   const freight=e.id===freightTunnel
+  const lambie=lambieTunnel(e.id)
   const both=freight?freightHalf:box?3.38:3.162
-  const height=freight?freightSoffit:6.47,corner=freight?freightCorner:1.067
+  const height=lambie?lambieSoffit:freight?freightSoffit:6.47,corner=lambie?.716:freight?freightCorner:1.067
   for(const side of [-1,1]){
     const gap=limits[side>0?1:0],open=gap<6.37
     const r=open?Math.max(1.18,gap*.5+.326):both
     const a=r*side
     quad(b,p,q,.003*side,-.193,a,-.193,0x6e6860,.539,.38)
     if(open){
-      quad(b,p,q,0,6.48,a,6.48,lining,.8,.756)
+      quad(b,p,q,0,height+.01,a,height+.01,lining,.8,.756)
       continue
     }
     const deck=box?2.163:1.951
@@ -63,7 +65,7 @@ function segment(b,e,p,q,at,isBox,daylight){
     quad(b,p,q,side*deck,.247,side*(deck+.108),.247,0xbda03c,.827,.827)
     const n=box?2:b.level===2?5:10
     const vertex=k=>{
-      if(box)return [[r,-.218],[r,freight?height-corner:5.36],[r-corner,height]][k]
+      if(box)return [[r,-.218],[r,freight||lambie?height-corner:5.36],[r-corner,height]][k]
       const angle=(k/n*2.391)-.82
       return [r*Math.cos(angle),3.021+3.279*Math.sin(angle)]
     }
@@ -119,6 +121,7 @@ export function coveredTrack(b,e,tracks){
   const hall=buried?stationInterior(b):b
   tracks(hall,e)
   if(e.id===freightTunnel)freightFront(b,e)
+  if(lambieTunnel(e.id))lambieFront(b,e)
   const n=Math.ceil(e.len/(b.level===0?4.17:7.533))
   const samples=Array.from({length:n+1},(_,j)=>j/n)
   const pole=(e.mask&WIRE)||e.a.x>1290&&e.a.x<2039&&e.a.z< -1166&&e.a.z> -1410
@@ -141,7 +144,8 @@ export function coveredTrack(b,e,tracks){
     const p=trackPoint(e,l),q=trackPoint(e,r)
     const chamber=chamberAt(m)
     // The open eastern junction has hangers fixed at its cross beams.
-    if(pole)wiring(hall,p,q,e.id!==1409449698&&!chamber&&p.u%7.67<q.u-p.u)
+    if(pole)wiring(hall,p,q,e.id!==1409449698&&!chamber&&p.u%7.67<q.u-p.u,
+      lambieTunnel(e.id)?lambieSoffit:6.273)
     if(!buried||chamber)continue
     const boxed=m.x>1270&&m.z< -1032||m.x>717&&m.z>918||m.x>2300
     segment(hall,e,p,q,m,boxed,false)

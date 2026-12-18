@@ -237,6 +237,43 @@ export function landing(b,p,s,grade){
   b.box(s.x,y+.927,depth-.031,r-l,.078,.08,tint)
   b.hit(s.x,depth-.037,r-l,.064)
 }
+// Slim welded balustrades and a rounded terminal return suit post-war
+// concrete stoops. The toes follow the front of each real tread.
+function steelRails(b,p,s){
+  const {x,y,depth,width,count,run,rise}=s
+  const colour=p.salt%4?0x3b4141:p.trim
+  const end=depth+count*run
+  const h=z=>y+.939-(z-depth)*rise/run
+  const posts=Math.max(1,Math.ceil(count*run/1.329))
+  for(const side of [-1,1]){
+    const u=x+side*(width*.5-.065)
+    const a=depth-.006,c=end-.089
+    for(let j=0;j<=posts;j++){
+      const z=a+(c-a)*j/posts
+      const step=clamp(Math.ceil((z-depth)/run),0,count)
+      const sole=y-step*rise
+      b.pipe([u,sole-.078,z],[u,h(z),z],.018,colour,'paint',.018,6,false)
+      b.box(u,sole+.009,z,.074,.028,.071,colour)
+    }
+    const H=h(c)
+    b.pipe([u,h(a),a],[u,H,c],.026,colour,'paint',.026,8)
+    let prev=[u,H,c]
+    for(let j=1;j<=4;j++){
+      const t=j*Math.PI/4
+      const next=[u,H+(Math.cos(t)-1)*.073,c+Math.sin(t)*.073]
+      b.pipe(prev,next,.023,colour,'paint',.023,6,false)
+      prev=next
+    }
+    const clear=width>1.091&&count>3
+    const d=clear?.611:.148
+    b.line(u,h(a)-d,a,u,H-d,c,.021,.023,colour)
+    if(clear)for(let j=0;j<count;j++){
+      const z=depth+(j+.421)*run
+      b.line(u,h(z)-d,z,u,h(z),z,.014,.018,colour)
+    }
+    b.hit(u,(depth+end)*.5,.081,end-depth)
+  }
+}
 function flight(b,p,s,grade){
   const {x,y,depth,width:w,count,run,rise}=s
   if(!count)return
@@ -262,6 +299,7 @@ function flight(b,p,s,grade){
     }
   }
   if(count<3)return
+  if(!b.level&&(p.eraStyle==='postwar'||p.eraStyle==='ranch'&&p.salt%3!==0))return steelRails(b,p,s)
   const trim=p.modern?0x373b3b:p.trim
   for(const side of [-1,1]){
     const at=x+side*(w*.5-.052),n=Math.ceil(count/5)

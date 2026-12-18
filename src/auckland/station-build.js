@@ -1,3 +1,6 @@
+import {campus} from './station-campus.js'
+import {manukauStation} from './station-manukau.js'
+import {hubBridges} from './station-hub-build.js'
 import {strand} from './station-strand.js'
 import {otahuhu} from './station-otahuhu.js'
 import {panmure} from './station-panmure.js'
@@ -31,6 +34,9 @@ export function stationMeshes(b){
   panmure(b)
   otahuhu(b)
   strand(b)
+  manukauStation(b)
+  campus(b)
+  hubBridges(b)
   lynnBoards(b)
   newmarket(b)
   puhinui(b)

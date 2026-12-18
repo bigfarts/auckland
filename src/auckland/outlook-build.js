@@ -7,8 +7,10 @@ import {oldEnvelopes,correctedBlocks} from './architecture-recovery-far.js'
 import {hallRoof} from './architecture-podium.js'
 import {rooftop} from './architecture-rooftop.js'
 import {portStructure} from './architecture-port.js'
+import {railFronts} from './architecture-porters.js'
 import {distantGarden} from './vegetation-glasshouse-distance.js'
 import {airportBuilding,airportOutlook} from './airport-build.js'
+import {ferryBuilding} from './ferry-architecture.js'
 import {glenfield} from './architecture-glenfield.js'
 import {stationRoof,civicWing} from './station-plans.js'
 import {signature} from './architecture-signature.js'
@@ -131,7 +133,9 @@ function building(b,s,r){
   const base=Math.max(low,under??-1000)*.1
   if(distantGarden(b,id))return
   if(portStructure(b,m,base))return
+  if(railFronts(b,m,base))return
   if(airportBuilding(b,m))return
+  if(ferryBuilding(b,m))return
   if(glenfield(b,m))return
   if(stationRoof(id))return
   const domestic=Array.isArray(facade)

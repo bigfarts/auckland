@@ -2,7 +2,11 @@ import * as T from '../../vendor/three/three.module.js'
 import {readIndex} from './archive.js'
 import {decodeDeck,deckIndex} from './quay-access.js'
 import {plazaDeck,plazaBlocked,overDeck,westDeck} from './quay-terraces.js'
-import {passengerDecks,ferryBlocked,berthLabel} from './quay-ferries.js'
+import {passengerDecks,ferryBlocked,berthLabel,ferries,scheduled} from './quay-ferries.js'
+import {FerrySchedule} from './ferry-schedule.js'
+import {FerryService} from './ferry-service.js'
+import {FerryDisplay} from './ferry-display.js'
+import {landingBlocked,landingDecks,landingLevel} from './ferry-landing.js'
 import {ferryGlass,ferryType} from './quay-glazing.js'
 import {pierBlocked} from './quay-pier-access.js'
 import {queensFloat,railGuard} from './quay-queen-levels.js'
@@ -123,6 +127,10 @@ export class Marina{
     this.paint=vesselPaint(this.view)
     this.mat=materials(this.view,mat)
     this.mat.marine=this.paint
+    if(opts.get('ferries')!=='0'){
+      this.ferries=new FerryService(new FerrySchedule(),new FerryDisplay(this))
+      this.ferries.ready.then(()=>this.view.invalidate())
+    }
     this.worker=new QuayWorker()
     this.worker.onmessage=({data})=>{
       if(data.error)console.warn('Harbour structures',data.error)
@@ -133,13 +141,17 @@ export class Marina{
     this.worker.onerror=e=>{this.active=null;console.warn('Quay worker',e.message)}
     this.ready=readIndex('docks').then(data=>{
       this.decks=data.decks.map(decodeDeck)
-      const fleet=passengerDecks()
-      this.atFerry=(x,z)=>berthLabel(fleet,x,z)
-      this.decks.push(plazaDeck(),westDeck(),...fleet)
+      const sim=this.ferries
+      const fleet=passengerDecks().filter(m=>!sim||!scheduled(ferries[m.voyage]))
+      this.atFerry=(x,z)=>sim?.label(x,z)??berthLabel(fleet,x,z)
+      this.decks.push(plazaDeck(),westDeck(),...fleet,...landingDecks(this.decks))
       const atPontoon=railGuard(this.decks.find(d=>d.id===queensFloat)?.edges)
-      this.blocked=(x,z)=>plazaBlocked(x,z)||pierBlocked(x,z)||atPontoon(x,z)||ferryBlocked(x,z)
+      this.blocked=(x,z,h=0)=>plazaBlocked(x,z)||pierBlocked(x,z)||atPontoon(x,z)||
+        ferryBlocked(x,z,!!sim)||landingBlocked(x,z)||(h<=6&&!!sim?.blocked(x,z))
       this.plaza=overDeck
-      this.floor=deckIndex(this.decks)
+      const atDeck=deckIndex(this.decks)
+      this.landing=landingLevel
+      this.floor=(x,z)=>sim?.floor(x,z)??landingLevel(x,z)??atDeck(x,z)
       const atCargo=cargoIndex(data)
       this.cargo=(x,z)=>atCargo(x,z)||wagonAt(x,z)||carrierAt(x,z)
       this.machines=parkedFleet()

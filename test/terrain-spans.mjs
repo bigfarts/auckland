@@ -8,6 +8,7 @@ import {joinedSpans} from '../src/auckland/terrain-span-data.js'
 import {spanWays,spanPieces} from '../src/auckland/terrain-span-geometry.js'
 import {cornerHeight} from '../src/auckland/terrain-corners.js'
 import {bridgeMeshes} from '../src/auckland/bridges.js'
+import {groundAt} from '../src/auckland/streetscape-height.js'
 
 const {world,area}=district()
 const fw=world.motorways,bridges=world.bridges,ways=spanWays(bridges)
@@ -138,7 +139,13 @@ const marks=new District(world,2520,1920,120,0,1)
 for(const [x,z,base,deck] of [[2601.53,2034.658,64.251,69.93],[2604.638,2033.395,64.125,69.93]]){
   const hit=bridges.at(x,z,base,deck,.02,{name:'Saint Marks Road',id:0})
   assert(hit&&Math.abs(hit.height-deck)<.11)
-  assert(Math.abs(marks.ground(x,z)-base)<.12,'Railway cut buried at St Marks')
+  // The upper approach no longer paints asphalt below this deck.
+  // Under both tracks the visible ground is the 132 mm verge layer,
+  // slightly below the ballast, never covering a sleeper or rail.
+  for(const d of [-.534,0,.534]){
+    const gap=base-groundAt(marks,x+.94*d,z-.34*d)-.132
+    assert(gap>0&&gap<.062,'Lost ballast contact at St Marks '+[x,z,d,gap])
+  }
   assert(!bridges.at(x,z,base,base,.02),'Rail level captured by the road overpass')
 }
 console.log({count,metres,mitres,rendered,walked,approaches,error,crossingStep})

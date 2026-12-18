@@ -1,12 +1,14 @@
 import * as T from '../../vendor/three/three.module.js'
 import {Build} from '../mesh.js'
 import {junctionState,cycle} from './junctions.js'
+import {signalExposure} from './night-lamps-signals.js'
 
 // The lens state is evaluated in HDR, from the same clock and approach
 // phase as the driver. Z is local to the housing and faces the viewer.
-export function signalMaterial(){
+export function signalMaterial(weather){
   return new T.ShaderMaterial({
-    uniforms:{seconds:junctionState},
+    uniforms:{seconds:junctionState,signalNight:weather?.nightLevel??{value:0},
+      signalGrade:weather?.sceneGrade??{value:new T.Vector3(1,1,1)}},
     vertexShader:`
       attribute vec3 color;
       varying vec3 state;
@@ -16,7 +18,7 @@ export function signalMaterial(){
         point=uv;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
-    fragmentShader:`
+    fragmentShader:signalExposure+`
       uniform float seconds;
       varying vec3 state;
       varying vec2 point;
@@ -57,7 +59,7 @@ export function signalMaterial(){
           bool litMan=walk?activeMan:!activeMan&&(!warn||fract(t*1.48)<.56);
           vec3 ledMan=walk?vec3(.084,4.3,1.03):vec3(6.1,.061,.013);
           float mark=figure(point,walk);
-          gl_FragColor=vec4(vec3(.006,.008,.009)+mark*ledMan*(litMan?1.3:.004),1.);
+          gl_FragColor=signalLight(vec3(.006,.008,.009)+mark*ledMan*(litMan?1.3:.004),litMan&&mark>.001);
           return;
         }
         if(r>1.)discard;
@@ -65,7 +67,7 @@ export function signalMaterial(){
         float textureMask=mix(1.,.66+.534*step(dot(led,led),.134),
           1.-smoothstep(.012,.105,length(fwidth(point))));
         vec3 albedo=lit?lamp*(1.-.56*r*r)*textureMask:vec3(.012,.013,.013)+lamp*.003;
-        gl_FragColor=vec4(albedo,1.);
+        gl_FragColor=signalLight(albedo,lit);
       }`
   })
 }

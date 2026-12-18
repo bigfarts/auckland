@@ -16,7 +16,7 @@ const spans={
   Henderson:[[[-59,-29]],[[19,23,'narrow'],[38,42,'narrow'],[61,66,'narrow'],[77,81,'narrow'],[101,105,'narrow']]],
   Homai:[[[-10,2]]],
   Kingsland:[[[-55,-19,'fabric'],[-7,17,'fabric'],[53,71,'fabric']],[[-55,-22,'fabric'],[23,41,'fabric'],[54,71,'fabric']]],
-  Manukau:[[[-45,52,'span']],[[-45,52,'span']]],
+  Manukau:[[[-47,86,'span']],[[-47,86,'span']]],
   Manurewa:[[[-26,-14]],[[-31,0]]],
   Maungawhau:[[[-70,13,'link']],[[-89,10,'link']]],
   Meadowbank:[[[-6,6]]],
@@ -57,6 +57,8 @@ export function canopies(s){
 // Survey roof polygons already represented by the new three-dimensional
 // canopies. Do not extrude a solid ground-floor house below a canopy.
 const stationRoofs=new Set([
+  // MIT Manukau terminal and western service crossing.
+  4140389,-173280279788,
   // Henderson and Papakura off-street bridges.
   4202462,4203495,3674453,
   // Open waiting shelter at the western end of The Strand.

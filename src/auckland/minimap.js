@@ -13,6 +13,7 @@ export function minimap(region,open){
   }
   showMap(false)
   let chart,previous=null,show=true,station=null,dirty=true
+  let lastBoats=0
   let baseX=Infinity,baseZ=Infinity,convergence=0
   button.onclick=()=>open(true)
   const refresh=()=>{
@@ -21,6 +22,11 @@ export function minimap(region,open){
     const groundScale=Math.min(.845,Math.max(.54,canvas.clientWidth/311))
     const level=region.airborne?Math.min(4,Math.max(0,Math.floor(Math.log2(Math.max(1,region.flyHeight/18))))):0
     const scale=groundScale/(1<<level)
+    const sim=region.marina?.ferries,now=performance.now()
+    if(sim?.active?.length&&now-lastBoats>375){
+      if(sim.active.some(t=>!t.berthed&&Math.abs(t.x-x)*scale<canvas.clientWidth*.57&&Math.abs(t.z-z)*scale<canvas.clientHeight*.57))dirty=true
+      lastBoats=now
+    }
     if(!dirty&&previous&&previous.scale===scale&&previous.current===current&&Math.hypot(previous.x-x,previous.z-z)*scale<.37)return
     previous={x,z,current,scale}
     const displayed=drawMap(canvas,chart,{x,z,scale,mini:true,world:region.world,marina:region.marina,current})
@@ -28,6 +34,7 @@ export function minimap(region,open){
     dirty=false
   }
   if(region){
+    region.marina?.ferries?.ready.then(()=>{dirty=true;refresh()}).catch(()=>{})
     region.archive.index('guide').then(guide=>{
       chart=cartography(guide)
       showMap(show)

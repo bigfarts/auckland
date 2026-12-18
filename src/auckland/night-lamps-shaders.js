@@ -2,6 +2,7 @@ import {optics,surfaceNormal} from './night-lamps-common.js'
 import {wetGeometry} from './rain-common.js'
 import {contactVertex,contactFragment} from './night-lamps-shadows.js'
 import {home} from './archive.js'
+import {marineProfile} from './sky-weather-fog.js'
 import {portReach} from './night-lamps-data.js'
 
 const east=Math.cos(home.angle),north=Math.sin(home.angle)
@@ -34,6 +35,9 @@ vec3 lampColour(float kind,float salt){
   if(kind==25.)return vec3(.951,.974,1.);
   if(kind==26.)return vec3(1.,.873,.697);
   if(kind==27.)return vec3(.912,.953,1.)*min(1.,salt/4.887);
+  if(kind==28.)return vec3(1.,.016,.003);
+  if(kind==29.)return vec3(.018,1.,.223);
+  if(kind==30.||kind==31.)return vec3(1.,.962,.864);
   // Auckland Transport's newer LEDs are predominantly 4000 K. The
   // residential end and the traditional lanterns have a warmer balance.
   vec3 white=mix(vec3(1.,.733,.492),vec3(.947,.927,.867),salt);
@@ -77,6 +81,9 @@ vec3 lampColour(float kind,float salt){
 `
 
 const beam=`
+#if LAMP_STEPS > 3 && !defined(ENTRY_LIGHTS)
+  #define PAVING_BOUNCE
+#endif
 flat varying vec4 emitter;
 flat varying vec4 aim;
 flat varying vec3 spectrum;
@@ -139,6 +146,11 @@ void main(){
   // The octagon circumscribes the batwing lobe, including 25% slopes.
   float top=overhead(kind)?.164*h:.026;
   if(kind==21.&&h>24.)top=.471*h;
+  #ifdef PAVING_BOUNCE
+    bool street=kind==0.||kind==1.||kind==3.||kind==5.;
+    float returnLight=street?1.-smoothstep(39.,71.,d):0.;
+    if(returnLight>0.)top=.427*h;
+  #endif
   #ifdef ENTRY_LIGHTS
     if(kind==18.||kind==19.)top=kind==18.?.36:1.543;
   #endif
@@ -151,6 +163,9 @@ void main(){
   spectrum=lampColour(kind,direction.w)*fade;
   emitter=fixture;
   aim=direction;
+  #ifdef PAVING_BOUNCE
+    if(street)aim.w=returnLight;
+  #endif
 }
 `
 export const poolFragment=optics+beam+contactFragment+`
@@ -164,6 +179,25 @@ ${surfaceNormal}
 bool weatheredAsphalt(float kind){
   return kind==0.||kind==1.||kind==3.||kind==4.||kind==5.;
 }
+#ifdef PAVING_BOUNCE
+// First diffuse return from the illuminated road onto a soffit, tree
+// or side of a building. Approximate the footprint by a broad emitter
+// centred on the street side of the kerb. The finite angular spread
+// gives a soft horizon on vertical surfaces near the pavement.
+vec3 pavingBounce(vec2 radius,float drop,vec3 n,vec3 film,float spill){
+  float height=1.-drop;
+  vec3 toRoad=vec3(aim.x*.364-radius.x,-max(.035,height),aim.y*.364-radius.y);
+  float angle2=1./(1.461+dot(toRoad,toRoad));
+  float mean=dot(n,toRoad)*sqrt(angle2);
+  float width=(.033+.504*(1.-n.y*n.y))*angle2;
+  float transport=.5*(mean+sqrt(max(.0,mean*mean+width)));
+  float band=smoothstep(-.231,-.02,height)*(1.-smoothstep(1.07,1.423,height));
+  float weight=spill*band*transport*angle2*(1.-smoothstep(.383,.854,n.y));
+  vec3 tint=clamp(film,.006,.493);
+  float grey=dot(tint,vec3(.213,.715,.072));
+  return tint*(.076+.018/(.147+grey))*weight;
+}
+#endif
 float lampVisibility(vec3 viewP,vec3 worldDelta,vec3 n){
   float range=-viewP.z;
   if(range>77.)return 1.;
@@ -207,6 +241,10 @@ void main(){
   bool roof=overhead(kind);
   bool roadLED=kind==0.||kind==1.||kind==3.;
   float top=kind==16.?-5.47:roof?-.159*h:.018;
+  #ifdef PAVING_BOUNCE
+    bool street=roadLED||kind==5.;
+    if(street&&aim.w>0.)top=-.424*h;
+  #endif
   if(kind==21.&&h>24.)top=-.462*h;
   #ifdef ENTRY_LIGHTS
     if(kind==18.||kind==19.)top=kind==18.?-.339:-1.519;
@@ -369,7 +407,9 @@ void main(){
   vec3 L=-v*inversesqrt(max(d2,.0001));
   float nl=dot(N,L);
   bool leaf=abs(film.a-.6875)<.011;
-  if(nl<=-.04&&!leaf)discard;
+  #ifndef PAVING_BOUNCE
+    if(nl<=-.04&&!leaf)discard;
+  #endif
   vec3 V=-normalize(viewDelta);
   float forward=dot(radius,aim.xy);
   vec3 profile=footprint(kind,h);
@@ -383,7 +423,18 @@ void main(){
   float downward=roadLED?smoothstep(.193,.474,L.y):smoothstep(.255,.625,L.y);
   float vertical=1.-smoothstep(1.225,1.51,drop*scale);
   float beam=cut*downward*vertical;
-  if(beam<.002)discard;
+  vec3 indirect=vec3(0.);
+  #ifdef PAVING_BOUNCE
+    if(street&&aim.w>0.&&N.y<.854&&cut>.0)
+      indirect=pavingBounce(radius,drop*scale,N,film.rgb,cut*aim.w);
+    if((nl<=-.04&&!leaf)||beam<.002){
+      if(dot(indirect,indirect)<1e-9)discard;
+      gl_FragColor=vec4(spectrum*indirect,1.);
+      return;
+    }
+  #else
+    if(beam<.002)discard;
+  #endif
   float wide=kind==5.?.727:kind==6.?.987:kind==4.?.345:kind==7.?.438:kind==2.?.665:1.;
   if(kind>=12.)wide=kind==12.?.673:kind==13.?.637:kind==14.?.324:kind==17.?.568:.791;
   if(kind==20.)wide=.246;
@@ -496,7 +547,7 @@ void main(){
     float F=.032+.968*pow(1.-min(1.,hv),5.);
     light+=vec3(1.)*min(4.32,D*G*F*wet*range*.334);
   }
-  gl_FragColor=vec4(spectrum*light*shadow,1.);
+  gl_FragColor=vec4(spectrum*(light*shadow+indirect),1.);
 }
 `
 
@@ -580,7 +631,10 @@ void main(){
 }
 `
 
-const apertures=sources+`
+const apertures=sources+marineProfile+`
+float lensDensity(float a,float b,float mist,float rain){
+  return meanDroplets(marineLayer(mist,rain),max(-2.,a+${home.alt}),max(-2.,b+${home.alt}));
+}
 float lampLimit(float kind){
   float radius=kind==8.?14600.:kind==12.?814.:lampRange.y;
   if(kind==11.||kind>=21.&&kind<=24.)radius=max(radius,${portReach}.);
@@ -590,10 +644,24 @@ float lensRadius(float kind){
   float r=kind==5.?.167:kind==7.?.195:kind==11.?.343:kind==12.?.16:kind>=8.?.118:.124;
   if(kind>=21.)r=kind==21.?.248:kind==22.?.144:.097;
   if(kind==25.)r=direction.w*.167;
+  if(kind>=28.)r=kind==30.?.081:.063;
   return r;
 }
 float luminousIntensity(float kind,vec3 fromCamera,float range){
   float below=fromCamera.y;
+  if(kind>=28.){
+    // Maritime NZ Part 22.21. A 225 degree white masthead sector,
+    // split into red and green sidelights, and the white stern sector
+    // aft. Soften the boundary by about a degree for smooth motion.
+    vec2 ray=-fromCamera.xz/max(.00001,length(fromCamera.xz));
+    float forward=dot(ray,direction.xy);
+    float starboard=dot(ray,vec2(-direction.y,direction.x));
+    float ahead=smoothstep(-.399,-.366,forward);
+    float side=kind==29.?starboard:-starboard;
+    float arc=kind==30.?ahead:kind==31.?1.-ahead:ahead*smoothstep(-.028,-.007,side);
+    float vertical=1.-.972*smoothstep(.131,.674,abs(below));
+    return arc*vertical*(kind==30.?1.:.811);
+  }
   float scatter=.043+.32*smoothstep(-.068,.031,below);
   float direct=smoothstep(-.019,.29,below);
   float energy=scatter+direct*.983;
@@ -631,6 +699,7 @@ float lensGain(float kind,float radiusPx){
   if(kind==21.)strength*=.862;
   if(kind==22.)strength*=.539;
   if(kind==23.)strength=max(strength,.034);
+  if(kind>=28.)strength=max(strength,kind==30.?.071:.048);
   return strength;
 }
 `
@@ -647,6 +716,9 @@ export const mirrorVertex=apertures+brightness+reflected+`
 uniform vec2 reflectionSize;
 uniform float lampPower;
 uniform vec3 sceneGrade;
+uniform float mistDensity;
+uniform float rainLevel;
+uniform float reflectionPlane;
 void main(){
   gl_Position=vec4(2.,2.,2.,1.);
   float kind=direction.z;
@@ -659,7 +731,12 @@ void main(){
   float px=.5*reflectionSize.y*projectionMatrix[1][1]*lensRadius(kind)/clip.w;
   float sigma=sqrt(.398+.207*px*px);
   float power=lensGain(kind,px)*luminousIntensity(kind,(p-cameraPosition)/d,d);
-  power*=lampPower*(1.-smoothstep(.707*radius,radius,d));
+  // Extinction on just the leg between the lens and the water, before
+  // a bright source spreads into sky texels in the reflected mip. The
+  // atmosphere pass integrates the return leg from water to observer.
+  float leg=d*clamp((p.y-reflectionPlane)/max(.001,p.y-cameraPosition.y),0.,1.);
+  float fog=lensDensity(p.y,reflectionPlane,mistDensity,rainLevel);
+  power*=lampPower*(1.-smoothstep(.707*radius,radius,d))*exp(-mistDensity*leg*fog);
   if(power<.0005)return;
   radiance=lampColour(kind,direction.w)*(power*10.78)/max(sceneGrade,vec3(.009));
   dist=position.xy*6.;
@@ -731,7 +808,7 @@ void main(){
   if(visibility<.003)return;
   vec3 fromCamera=normalize(fixture.xyz-cameraPosition);
   float energy=luminousIntensity(kind,fromCamera,d);
-  float optical=exp(-mistDensity*d*.87);
+  float optical=exp(-mistDensity*d*.87*lensDensity(cameraPosition.y,fixture.y,mistDensity,rainLevel));
   float fade=1.-smoothstep(.707*radius,radius,d);
   vec3 rgb=lampColour(kind,direction.w);
   colour=rgb*(visibility*energy*optical*fade);
@@ -775,7 +852,7 @@ void main(){
     vec3 D=transpose(mat3(viewMatrix))*lampRay(uv);
     vec3 q=centre.xyz-cameraPosition;
     float physical=0.;
-    if(kind<7.||kind>=12.&&kind!=23.){
+    if(kind<7.||kind>=12.&&kind<28.&&kind!=23.){
       float den=max(D.y,.00002);
       float t=q.y/den;
       vec2 v=D.xz*t-q.xz;

@@ -1,5 +1,7 @@
 import {climatePanel} from './auckland/climate-panel.js'
 import {travelControls} from './travel.js'
+import {ridePrompt} from './auckland/ride-prompt.js'
+import {FerryRide} from './auckland/ferry-ride.js'
 import {TrainRide} from './auckland/train-ride.js'
 import {minimap} from './auckland/minimap.js'
 import {locator,regionalURL} from './auckland/locator.js'
@@ -32,8 +34,8 @@ export function controls(view,quality,initial){
   let tapStart=0,pair=false
   const title=$('locality'),street=$('street')
   function positionName(x,z){
-    const name=region.trains?.aboard?.label||region.label(x,z)
-    const sub=region.area(x,z)||'Auckland'
+    const name=region.trains?.aboard?.label||ferryRide?.label||region.label(x,z)
+    const sub=ferryRide?.info||region.area(x,z)||'Auckland'
     if(title.textContent!==sub){
       title.textContent=sub
       document.title=sub==='Auckland'?'Auckland · Tāmaki Makaurau':'Auckland · '+sub
@@ -42,7 +44,7 @@ export function controls(view,quality,initial){
     navigation.update(x,z,yaw,name)
   }
   let field=44.85
-  const locationURL=()=>regionalURL(...toRegion(p.x,p.z,yaw,pitch),title.textContent,travel.flying?[p.y+origin.alt,field]:[])
+  const locationURL=()=>regionalURL(...toRegion(p.x,p.z,yaw,pitch),ferryRide?.aboard?'':title.textContent,travel.flying?[p.y+origin.alt,field]:[])
   const currentURL=()=>view.climate.url(locationURL())
   function setLocation(){
     try{history.replaceState(null,'',currentURL())}catch{/* Local file access can be read-only. */}
@@ -51,7 +53,7 @@ export function controls(view,quality,initial){
     if(exporting||travelling)return
     const dest=pose
     const local=[...toVilla(...dest),...dest.slice(4)]
-    trainRide?.reset()
+    resetRide()
     travelling=true
     reset()
     try{
@@ -100,21 +102,55 @@ export function controls(view,quality,initial){
   }
   const velocity=V()
   const travel=travelControls(canvas,keys,notify,()=>!travelling&&!exporting&&!atlas.open&&!guide.open&&!climateUI.open)
-  const trainRide=region.trains&&new TrainRide(region,canvas,touch,
-    ()=>!travelling&&!exporting&&!atlas.open&&!guide.open&&!climateUI.open&&!travel.flying,
-    changed=>{
+  const canRide=()=>!travelling&&!exporting&&!atlas.open&&!guide.open&&!climateUI.open&&!travel.flying
+  const refreshRide=changed=>{
+    dirty=true
+    view.invalidate()
+    if(changed)setLocation()
+    else audio.start()
+  }
+  const trainRide=region.trains&&new TrainRide(region,canRide,refreshRide)
+  const ferryMode=new URLSearchParams(location.search).get('ferries')
+  const ferryRide=region.marina.ferries&&new FerryRide(region,canRide,refreshRide,ferryMode,!smooth)
+  const board=()=>ferryRide?.press()||trainRide?.press()
+  const showRide=ridePrompt(touch,()=>{
+    if(board())canvas.focus({preventScroll:true})
+  })
+  function resetRide(){
+    trainRide?.reset()
+    ferryRide?.reset()
+    showRide(null)
+  }
+  // A skipped crossing can travel beyond all loaded charts. Keep the
+  // current deck pose while the far shore loads, without a street snap.
+  async function crossing(x,z){
+    travelling=true
+    showRide(null)
+    reset()
+    try{
+      notify('Preparing the wharf…')
+      await region.populate(x,z)
+      region.lastPlace=null
+      positionName(p.x,p.z)
+      setLocation()
+      clearTimeout(noticeTimer)
+      $('notice').hidden=true
+    }catch(error){
+      console.warn('Ferry destination unavailable',error)
+      notify('Could not finish loading the wharf')
+    }finally{
       dirty=true
-      view.invalidate()
-      if(changed)setLocation()
-      else audio.start()
-    })
+      last=performance.now()
+      travelling=false
+    }
+  }
   const fly=$('fly')
   $('flightMode').hidden=fly.disabled=false
   let flightFloor=0
   fly.onchange=()=>{
     const on=fly.checked
     if(on){
-      trainRide?.reset()
+      resetRide()
       // Start above the immediate streetscape. Once aloft the eye keeps
       // its altitude until a hill, or a climb command, raises it.
       flightFloor=grade(p.x,p.z,elevation)
@@ -184,7 +220,7 @@ export function controls(view,quality,initial){
   }
   function arrive(x,z,a,h=0,altitude,angle){
     if(exporting)return
-    trainRide?.reset()
+    resetRide()
     view.invalidate()
     const flying=Number.isFinite(altitude)&&Number.isFinite(angle)
     travel.flight(flying)
@@ -414,7 +450,7 @@ export function controls(view,quality,initial){
     }
     if(!e.repeat){
       if(k==='KeyB'&&!guide.open&&!e.target.isContentEditable&&
-         !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)&&trainRide?.press()){
+         !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)&&board()){
         e.preventDefault()
         return
       }
@@ -450,6 +486,7 @@ export function controls(view,quality,initial){
     }
     return Math.hypot(p.x-x,p.z-z)
   }
+  const drift=V()
   function update(now){
     if(exporting||travelling||atlas.open){last=now;requestAnimationFrame(update);return}
     const dt=clamp((now-last)*.001,0,.09)
@@ -462,6 +499,40 @@ export function controls(view,quality,initial){
     const h=pressed('ArrowDown')-pressed('ArrowUp')
     if(a||h)look(a*dt*718,h*dt*593)
     const rate=travel.speed,air=travel.flying
+    drift.set(0,0,0)
+    const previous=ferryRide?.label,detail=ferryRide?.info
+    const deck=ferryRide?.update(p,yaw,air||!!trainRide?.rider)
+    if(ferryRide?.changed)dirty=true
+    if(deck){
+      const du=deck.x-p.x,dv=deck.z-p.z
+      if(deck.transfer){
+        pitch=deck.pitch
+        velocity.set(0,0,0)
+        pace=0
+      }else if(dt>0){
+        drift.set(du/dt,0,dv/dt).clampLength(0,39)
+        velocity.applyAxisAngle(camera.up,deck.yaw-yaw)
+      }
+      if(Math.abs(du)+Math.abs(dv)+Math.abs(deck.yaw-yaw)+Math.abs(deck.y-eye)>.00001||deck.transfer||deck.skip){
+        yaw=deck.yaw
+        p.set(deck.x,deck.y,deck.z)
+        eye=p.y
+        elevation=eye-1.67
+        positionName(p.x,p.z)
+        dirty=true
+        if(deck.skip||deck.transfer){
+          setLocation()
+          view.resetEnvironment()
+        }
+        if(Math.hypot(du,dv)>180){
+          camera.rotation.set(pitch,yaw,0,'YXZ')
+          crossing(deck.u,deck.v)
+          requestAnimationFrame(update)
+          return
+        }
+      }
+    }
+    if(previous!==ferryRide?.label||detail!==ferryRide?.info)positionName(p.x,p.z)
     const fast=rate>5
     const speed=rate/Math.max(1,Math.hypot(dx,dz))
     const sin=Math.sin(yaw),cos=Math.cos(yaw)
@@ -471,7 +542,7 @@ export function controls(view,quality,initial){
     // intersection when a key is released. Keep full sweeps on foot.
     const decay=targetVelocity.lengthSq()<velocity.lengthSq()&&velocity.lengthSq()>27?65:fast?24:14
     velocity.lerp(targetVelocity,1-Math.exp(-dt*decay))
-    const passenger=trainRide?.update(p,yaw,dx,dz,dt,air,rate)
+    const passenger=trainRide?.update(p,yaw,dx,dz,dt,air||!!ferryRide?.aboard,rate)
     if(passenger){
       const shifted=Math.abs(p.x-passenger.x)+Math.abs(p.z-passenger.z)+Math.abs(p.y-passenger.y)
       velocity.set(passenger.x-p.x,0,passenger.z-p.z).setLength(passenger.speed)
@@ -509,8 +580,10 @@ export function controls(view,quality,initial){
       if(d>.0001)activity()
       dirty=true
     }
-    region.travel=velocity.length()
-    region.motion(velocity,air)
+    showRide(ferryRide?.action||trainRide?.action)
+    drift.add(velocity)
+    region.travel=drift.length()
+    region.motion(drift,air)
     if(passenger)velocity.set(0,0,0)
     if(region.tick(p))dirty=true
     audio.listen(p.x,p.z,yaw,region)

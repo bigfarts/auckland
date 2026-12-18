@@ -9,7 +9,7 @@ const places=[
   ['New Lynn Station','New Lynn',[-5876.223,5705.295,1.368,-.07]],
   ['Church Street','Devonport',[4703.778,-3179.5806,.2596,.0427]],
   ['Harbour Bridge','Waitematā Harbour',openingFrame],
-  ['Queens Wharf','Auckland Central',[1607,-1616,-.537,.106]],
+  ['Downtown Ferry Terminal','Pier 2 · Auckland Central',[1568.09,-1562.57,2.91,-.028]],
   ['Selwyn Road','Cockle Bay',[16493.6954,4571.8179,2.2089,.0656]],
   ['Auckland Airport','International Terminal',[2690.38803,16470.16401,3.04045,.156]]
 ]

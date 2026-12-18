@@ -9,6 +9,7 @@ import {perch} from './vegetation-growth.js'
 import {alongAvenue} from './vegetation-measured.js'
 import {species} from './vegetation-species.js'
 import {propertyHedges,touchesLotFence} from './vegetation-hedgerows.js'
+import {lowerCanopy} from './vegetation-lower-canopy.js'
 import {gardenAccents} from './vegetation-garden.js'
 import {riparian} from './vegetation-riparian.js'
 import {flaxBank} from './vegetation-junction.js'
@@ -397,6 +398,7 @@ export function understory(site){
   propertyHedges(site,place)
   if(b.level>=2)return
   mapped(site)
+  lowerCanopy(site,place)
   housing(site)
   gardenAccents(site,place)
   const islands=roundaboutIslands(b,18)

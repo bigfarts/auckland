@@ -49,7 +49,23 @@ function curvedSegment(b,q,l,r){
   const edge=(z,d,t,k)=>b.face(k,0x999f9e,p(0,z,d),p(1,z,d),p(1,z,t),p(0,z,t))
   const face=(d,w,col)=>b.face('pierFace',col,p(0,-w,d),p(0,w,d),p(1,w,d),p(1,-w,d))
   const w=q.half
-  face(0,w,0xc5c1b7)
+  if(q.count&&b.level<2){
+    // At Manukau the short, broad stair running between two angled
+    // plans has a skewed first and last riser at the same pitch.
+    const unit=q.span/q.count,dy=q.rise/q.count
+    const point=(i,z,y)=>{
+      const m=q.miter[0]+(q.miter[1]-q.miter[0])*i/q.count
+      return [i*unit+m*z,y,z]
+    }
+    const first=Math.round(l*q.count),end=Math.round(r*q.count)
+    for(let j=first;j<end;j++){
+      const y=q.y+dy*j,h=y+dy,t=Math.max(y,h)
+      const k=dy<0?j+1:j
+      b.face('paint',0xb2ada0,point(j,-w,t),point(j,w,t),point(j+1,w,t),point(j+1,-w,t))
+      b.face('paint',0x756f68,point(k,-w,y),point(k,w,y),point(k,w,h),point(k,-w,h))
+      b.line(...point(k,-w,t+.007),...point(k,w,t+.007),.015,.043,stripe)
+    }
+  }else face(0,w,0xc5c1b7)
   face(-.276,w,0x77756e)
   for(const z of [-w,w]){
     edge(z,-.276,0,'pierFace')
@@ -136,7 +152,12 @@ function accessSegment(b,q,l,r){
     if(c>start&&q.rails&1)guard(b,start,c,base,h,-half,q.glass,escalator)
     if(c>start&&q.rails&2)guard(b,start,c,base,h,half,q.glass,escalator)
   }
-  if(escalator===2)guard(b,a,c,y,h,0,true,escalator)
+  if(escalator===2){
+    // Centre divider returns below the landing at each end. Match
+    // connectionAt so a walker can cross the width of the approach.
+    const l=Math.max(a,.169),r=Math.min(c,q.span-.169)
+    if(r>l)guard(b,l,r,q.y+l*slope,q.y+r*slope,0,true,escalator)
+  }
   if(q.wood||q.panel||q.tactile)accessDetail(b,q,a,c,y,h)
   if(q.covered)coveredSpan(b,q,a,c,y,h)
   if(q.shell)passageFinish(b,q,a,c,y,h)

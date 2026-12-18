@@ -1,5 +1,5 @@
 import {SPAN,keyOf,toRegion,home} from './archive.js'
-import {cityDate} from './celestial.js'
+import {ServiceClock} from './service-clock.js'
 import {tracks} from './streetscape-tracks-data.js'
 import {Timetable} from './train-schedule.js'
 import {Fleet,viewRange} from './train-fleet.js'
@@ -18,34 +18,6 @@ function inMotion(state){
   return next+1<trip.times.length&&trip.times[next]-seconds<10.7
 }
 
-// A paused sun is a lighting choice. Trains still progress in real
-// seconds. When time is running or is scrubbed, use the city's clock.
-class ServiceClock{
-  constructor(weather,mode){
-    this.weather=weather
-    this.mode=mode
-    this.time=NaN
-  }
-  update(film=false){
-    const u=this.weather,epoch=u.epochMs.value,rev=u.clockRevision.value
-    const moving=this.mode==='on'
-    const now=performance.now()
-    if(!Number.isFinite(this.time)||rev!==this.revision||moving&&u.timeRate.value&&!film){
-      this.revision=rev
-      this.time=epoch
-    }else if(moving&&!film){
-      this.time+=Math.max(0,now-this.last)
-    }
-    this.last=now
-    if(!Number.isFinite(this.zoneAt)||Math.abs(this.time-this.zoneAt)>=60000||this.time<this.zoneAt){
-      this.zoneAt=this.time
-      this.offset=cityDate(this.time).offset*3600000
-    }
-    const wall=this.time+this.offset
-    this.day=Math.floor(wall/86400000)*86400000
-    this.seconds=(wall-this.day)*.001
-  }
-}
 export class Trains{
   constructor(stream,options){
     this.stream=stream

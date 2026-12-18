@@ -2,11 +2,22 @@
 // like an overpass on a road. Clip only to a surface railway at the
 // root's height. Tunnel roofs and green verges keep their trees.
 import {hash,jitterSeed} from './world.js'
-import {stationEdge} from './station-index.js'
+import {stationEdge,stations,localPoint} from './station-index.js'
 import {inTrench,nearLynn} from './streetscape-lynn.js'
 import {trackNear,trackPoint,BRIDGE,WIRE} from './streetscape-track-grade.js'
 
+// The two Manukau tracks share an open concrete trough between the
+// platform and Lambie Drive. At the outside of the curve a crown can be
+// over 3 m from either rail but still below the retaining wall. Keep
+// planting on the raised verge and on top of the actual tunnel.
+function manukauCut(x,z,y){
+  if(y>21.1||x<10797||x>10888||z<15513||z>15562)return false
+  const [u,v]=localPoint(stations.get('Manukau')[0],x,z)
+  return u> -177.7&&u< -88.5&&v> -1&&v<14
+}
+
 export function occupiesRail(world,x,z,y,h,radius){
+  if(manukauCut(x,z,y))return true
   if(inTrench(x,z)||stationEdge(x,z,.19+radius))return true
   const hit=trackNear(world,x,z,Math.min(7,2.18+radius))
   if(!hit)return false

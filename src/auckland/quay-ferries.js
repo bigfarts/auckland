@@ -6,13 +6,14 @@
 // https://q-west.com/wp-content/uploads/2019/04/Korora.pdf
 // https://www.flickr.com/photos/155985502@N05/44058890661
 import {pathBounds,within} from './world.js'
+import {outerBerths} from './ferry-berths.js'
 import {p4,pierPoint} from './quay-pier-access.js'
 import {northDatum,northGate,northRun} from './quay-inner-levels.js'
 
 export const ferryPoint=({x,z,c,s},u,d)=>[x+u*c+d*s,z+u*s-d*c]
 export const ferryLocal=({x,z,c,s},a,b)=>[(a-x)*c+(b-z)*s,(a-x)*s-(b-z)*c]
 
-function berthed(id,[x,z],r,l,beam,y,gate,side,gap,aft,fore,shore=1.5){
+export function berthed(id,[x,z],r,l,beam,y,gate,side,gap,aft,fore,shore=1.5){
   const c=Math.cos(r),s=Math.sin(r),w=beam*.5
   const big=l>=30,open=big?.867:.725
   const heel=gap+(big?.45:.327),sill=big?.479:.291
@@ -84,8 +85,8 @@ export function berthLabel(surfaces,x,z){
 }
 
 export function aftStair(f){
-  if(f.id==='queensN')return
-  return {x:-f.side*(f.w-.712),half:.463,from:1.447,to:Math.min(f.aft-.329,4.564)}
+  if(f.id==='queensN'||f.dynamic&&f.gate<4.04)return
+  return {x:-(f.stairSide??f.side)*(f.w-.712),half:.463,from:1.447,to:Math.min(f.dynamic?f.gate-f.open-.336:Infinity,f.aft-.329,4.564)}
 }
 // A hinged lip rests on the pontoon. Its slope is constant between the
 // two bearings, including when the outer edge is not square to the boat.
@@ -98,9 +99,20 @@ export function ferryLevel(i,x,z){
   return Math.abs(d-f.gate)<=f.open&&f.side*u>f.w-f.sill?plateLevel(f,f.side*u-f.w):f.y
 }
 
-export function ferryBlocked(x,z){
+// A berth stays as surveyed until a connecting stop is available.
+export function scheduled(f){
+  switch(f.id){
+    case 'north':return !!outerBerths[9740]
+    case 'west':return !!outerBerths[9790]
+    case 'pier4e':return !!outerBerths[9792]
+    case 'pier4w':return !!(outerBerths[9792]||outerBerths[9760])
+    default:return false
+  }
+}
+export function ferryBlocked(x,z,operating=false){
   if(x<1402||x>1632||z< -1784||z> -1534)return false
   for(const f of ferries){
+    if(operating&&scheduled(f))continue
     if(Math.abs(x-f.x)>41||Math.abs(z-f.z)>41)continue
     const [u,d]=ferryLocal(f,x,z),v=Math.abs(u),a=f.side*u-f.w
     if(d<.133||d>f.l+.227||v>edgeAt(f,d)+.21&&a<0||a>f.heel+.026)continue
@@ -117,4 +129,14 @@ export function ferryBlocked(x,z){
     if(stair&&Math.abs(u-stair.x)<stair.half+.22&&d>stair.from-.217&&d<stair.to+.201)return true
   }
   return false
+}
+
+// Mounted lens centres shared by the dynamic deck model and night pass.
+export function navigationLamps(f){
+  const y=f.y+f.h+.142+(f.big?2.243:2.102)
+  const d=f.fore-(f.big?2.011:f.id==='pier4w'?.912:1.419)-(f.big?3.844:2.62)
+  const side=(s,colour)=>[...ferryPoint(f,s*.679,d-.417),y+1.374,colour]
+  return [side(-1,'red'),side(1,'green'),
+    [...ferryPoint(f,0,d-1.064),y+3.213,'mast'],
+    [...ferryPoint(f,0,1.12),f.y+f.h+.135,'stern']]
 }

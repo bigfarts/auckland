@@ -1,3 +1,4 @@
+import {campusAt} from './station-manukau-access.js'
 import {platformAt} from './station-index.js'
 import {platformSlot,slotCentre} from './station-suburbs.js'
 import {stationBuildingAt} from './station-houses.js'
@@ -10,13 +11,15 @@ export function stationFloor(x,z,prior=null){
     const slot=platformSlot(p.strip)
     if(!slot||p.u<slot.l||p.u>slot.r||Math.abs(p.v-slotCentre(slot,p.u))>slot.w*.5)return p.y
   }
-  return connectionAt(x,z,prior)?.y??p?.y??null
+  return connectionAt(x,z,prior)?.y??campusAt(x,z,prior)?.y??p?.y??null
 }
 
 export function stationBlocked(x,z,prior=null){
   if(stationBuildingAt(x,z,prior))return true
   const link=connectionAt(x,z,prior)
   if(link)return link.blocked
+  const room=campusAt(x,z,prior)
+  if(room)return room.blocked
   const p=platformAt(x,z,prior,.203)
   if(!p)return
   const s=p.strip
@@ -37,6 +40,7 @@ export function stationBlocked(x,z,prior=null){
 export function stationLabel(x,z,y){
   const p=platformAt(x,z,y,.272)
   if(!p){
+    if(campusAt(x,z,y)?.y!=null)return 'Manukau Station'
     const s=connectionAt(x,z,y)?.route?.s
     return s?s.title+' Station':undefined
   }

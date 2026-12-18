@@ -97,7 +97,9 @@ function hullLetters(b,f){
     plate(b,1,u,c,u,c-s*1.436,.174,.124)
   }
   plate(b,1,-1.187,-.608,1.187,-.608,.145,.193)
-  plate(b,7,f.side*(f.w-1.036)-.219,-.773,f.side*(f.w-1.036)+.219,-.773,.278,.103)
+  // The lifering faces the saloon, opposite to the exterior port name.
+  const ring=f.side*(f.w-1.036)
+  plate(b,7,ring+.219,-.773,ring-.219,-.773,.278,.103)
 }
 
 function bench(b,x,d,y,n,col){
@@ -173,6 +175,10 @@ export function passengerCabin(b,f){
   if(b.level){
     const from=1.131,to=fore+.337
     const stairs=aftStair(f),edge=w-.08
+    if(f.dynamic){
+      b.box(0,h+.136,-1.168,.372,.219,.207,rim)
+      b.box(0,h+.135,-1.112,.204,.145,.171,0xe8e3cf)
+    }
     const plank=(l,r,d,e)=>b.box((l+r)*.5,h+.061,-(d+e)*.5,r-l,.162,e-d,white,'marine')
     if(stairs){
       const {x,half,from:a,to:c}=stairs
@@ -261,7 +267,7 @@ function bridge(b,f,y,d,a,w,h){
     }
     for(const s of [-1,1]){
       b.pipe(at(s*(w-.742),a-.243,y+h-.074),at(s*(w-.742),a-.214,y+h+.061),.099,
-        s>0?0x19a571:0xca3836,'archLantern',.099,7)
+        s>0?0x19a571:0xca3836,f.dynamic?'paint':'archLantern',.099,7)
     }
   }
 }
@@ -277,10 +283,10 @@ function radar(b,f,d,y){
     b.box(0,y+1.293,-d+.443,1.587,.061,.095,white,'marine')
     for(const s of [-1,1]){
       b.pipe(at(.684*s,d-.439,y+1.306),at(.697*s,d-.465,y+3.867),.015,steel,'paint',.007,5)
-      b.pipe(at(.679*s,d-.417,y+1.312),at(.679*s,d-.417,y+1.436),.061,s>0?0x1a9d6d:0xcb4837,'archLantern',.062,6)
+      b.pipe(at(.679*s,d-.417,y+1.312),at(.679*s,d-.417,y+1.436),.061,s>0?0x1a9d6d:0xcb4837,f.dynamic?'paint':'archLantern',.062,6)
       b.pipe(at(.334*s,d-.446,y+1.43),at(.334*s,d+.055,y+1.419),.046,steel,'marine',.145,8)
     }
-    b.pipe(at(0,d-1.064,y+3.137),at(0,d-1.064,y+3.289),.081,0xeae4c6,'archLantern',.078,7)
+    b.pipe(at(0,d-1.064,y+3.137),at(0,d-1.064,y+3.289),.081,0xeae4c6,f.dynamic?'paint':'archLantern',.078,7)
   }
 }
 

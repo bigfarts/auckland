@@ -3,6 +3,7 @@ import {lightingTable,lampSelection,shopLights} from './night-lamps-data.js'
 import {washSites,washVertex,washFragment} from './night-lamps-wash.js'
 import {windowOptics,roomVertex,roomFragment} from './night-lamps-rooms.js'
 import {lampShadows} from './night-lamps-shadows.js'
+import {ferryOptics} from './night-lamps-ferries.js'
 import {movingOptics,vehicleShape,vehicleVertex,vehicleFragment} from './night-lamps-vehicles.js'
 import {railOptics} from './train-lamps.js'
 import {reflectedLamps} from './night-lamps-common.js'
@@ -37,10 +38,15 @@ function batch(shape,uniforms,vertexShader,fragmentShader,steps,side){
 
 function instanceWriter(objects){
   let data
-  return entries=>{
-    if(!data||data.array.length<entries.length){
-      const n=T.MathUtils.ceilPowerOfTwo(Math.max(1024,entries.length))
+  return (entries,offset=0,length=entries.length)=>{
+    const end=offset+length
+    let start=Math.min(offset,data?.updateRanges[0]?.start??offset)
+    if(!data||data.array.length<end){
+      const n=T.MathUtils.ceilPowerOfTwo(Math.max(1024,end))
+      const previous=data
       data=new T.InstancedInterleavedBuffer(new Float32Array(n),8).setUsage(T.DynamicDrawUsage)
+      if(offset)data.array.set(previous.array.subarray(0,offset))
+      start=0
       for(const obj of objects){
         const geo=obj.geometry
         // Three caches the instanced capacity per geometry on first bind.
@@ -50,9 +56,9 @@ function instanceWriter(objects){
         geo.setAttribute('direction',new T.InterleavedBufferAttribute(data,4,4))
       }
     }
-    data.array.set(entries)
+    data.array.set(length===entries.length?entries:entries.subarray(0,length),offset)
     data.clearUpdateRanges()
-    if(entries.length)data.addUpdateRange(0,entries.length)
+    if(end>start)data.addUpdateRange(start,end-start)
     data.needsUpdate=true
   }
 }
@@ -85,15 +91,17 @@ function projectors(view,quality){
   let mirror
   if(quality){
     u.reflectionSize={value:new T.Vector2()}
+    u.reflectionPlane={value:0}
     u.lampPower=view.uniforms.lampPower
     mirror=batch(new T.PlaneGeometry(1,1),u,mirrorVertex,mirrorFragment,0,T.FrontSide)
     mirror.name='Street lamps · planar reflections'
     mirror.renderOrder=99
     mirror.material.depthTest=mirror.material.depthWrite=true
     mirror.layers.set(reflectedLamps)
-    mirror.onBeforeRender=renderer=>{
+    mirror.onBeforeRender=(renderer,scene,reflectedEye)=>{
       const target=renderer.getRenderTarget()
       u.reflectionSize.value.set(target.width,target.height)
+      u.reflectionPlane.value=.5*(reflectedEye.position.y+view.camera.position.y)
     }
     roadBatch.push(mirror)
     view.scene.add(mirror)
@@ -104,6 +112,8 @@ function projectors(view,quality){
     scene.add(beams)
   }
   const roadBuffer=instanceWriter(roadBatch),shopBuffer=instanceWriter([shops])
+  const ferryLights=ferryOptics(quality,u.lampRange.value.y)
+  let stationary=0,canopyCount=0
   let vehicles,windows
   if(quality){
     const moving=batch(vehicleShape(),u,vehicleVertex,vehicleFragment,quality===2?4:3,T.BackSide)
@@ -139,22 +149,30 @@ function projectors(view,quality){
     if(!changed&&canopyGroups.length===next)return
     canopyGroups.length=next
     const entries=shopLights(canopyGroups)
-    shops.visible=entries.length>0
-    shops.geometry.instanceCount=entries.length/8
-    view.info.lampShops=shops.geometry.instanceCount
-    if(shops.visible)shopBuffer(entries)
+    canopyCount=entries.length/8
+    view.info.lampShops=canopyCount
+    if(canopyCount)shopBuffer(entries)
   }
   const selectionCache={}
-  function select(table,tiles,eye){
-    const selected=lampSelection(table,tiles,eye,u.lampRange.value.x,u.lampRange.value.y,view.region?.world?.bridges,selectionCache)
+  function select(table,tiles,eye,sailing){
+    const selected=lampSelection(table,tiles,eye,u.lampRange.value.x,u.lampRange.value.y,view.region?.world?.bridges,selectionCache,sailing)
     visibility?.select(selected)
     roadBuffer(selected.entries)
     if(beams)beams.geometry.instanceCount=selected.beams
     pools.geometry.instanceCount=selected.pools
-    cores.geometry.instanceCount=selected.cores
-    if(mirror)mirror.geometry.instanceCount=selected.cores
+    stationary=selected.cores
     view.info.lampPools=selected.pools
-    view.info.lampCores=selected.cores
+  }
+  function ferries(sim,eye){
+    const {cabin,running}=ferryLights(sim?.active,eye)
+    if(cabin.size)shopBuffer(cabin.data,canopyCount*8,cabin.size)
+    if(running.size)roadBuffer(running.data,stationary*8,running.size)
+    shops.geometry.instanceCount=canopyCount+cabin.size/8
+    shops.visible=shops.geometry.instanceCount>0
+    cores.geometry.instanceCount=stationary+running.size/8
+    if(mirror)mirror.geometry.instanceCount=cores.geometry.instanceCount
+    view.info.lampFerries=(cabin.size+running.size)/8
+    view.info.lampCores=cores.geometry.instanceCount
   }
   function render(target,camera){
     const {renderer}=view
@@ -202,7 +220,7 @@ function projectors(view,quality){
       m.material.dispose()
     }
   }
-  return {select,canopies,render,dispose}
+  return {select,canopies,ferries,render,dispose}
 }
 
 export function createLamps(view,quality){
@@ -211,11 +229,11 @@ export function createLamps(view,quality){
   const power=uniforms.lampPower={value:0}
   const position=new T.Vector3(Infinity,Infinity,Infinity)
   const reset=()=>Object.assign(view.info,{
-    lampPools:0,lampCores:0,lampShops:0,lampVolumes:0,lampMaps:0,lampVehicles:0,lampTrains:0,lampWindows:0
+    lampPools:0,lampCores:0,lampShops:0,lampVolumes:0,lampMaps:0,lampVehicles:0,lampTrains:0,lampWindows:0,lampFerries:0
   })
   reset()
   const enabled=new URLSearchParams(location.search).get('lamps')!=='0'
-  let lastTiles,table,kit,pending
+  let lastTiles,lastFleet,table,kit,pending
   function update(force){
     const level=weather.weatherMode.value>.5?weather.nightLevel.value:0
     power.value=enabled?T.MathUtils.smoothstep(level,.264,.851):0
@@ -240,13 +258,16 @@ export function createLamps(view,quality){
     }
     const eye=view.camera.position
     const tiles=view.region?.marina?.tiles
+    const fleet=view.region?.marina?.ferries
     if(!kit)kit=projectors(view,quality)
     kit.canopies(view.region?.groups)
-    if(lastTiles!==tiles||position.distanceToSquared(eye)>116*116){
-      kit.select(table,tiles,eye)
+    if(lastTiles!==tiles||lastFleet!==fleet||position.distanceToSquared(eye)>116*116){
+      kit.select(table,tiles,eye,!!fleet)
       position.copy(eye)
       lastTiles=tiles
+      lastFleet=fleet
     }
+    kit.ferries(fleet,eye)
   }
   function draw(target,camera){
     if(power.value<=0.||!kit)return

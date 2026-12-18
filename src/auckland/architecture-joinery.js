@@ -8,6 +8,8 @@ import {bayWindow} from './architecture-bays.js'
 import {leadlights,streetDoor,streetSash} from './architecture-victorian.js'
 import {bungalowPot} from './vegetation-pots.js'
 import {pavilionHood} from './architecture-pavilions.js'
+import {suburbanHood} from './architecture-suburbs.js'
+import {groupedLight} from './architecture-casements.js'
 import {cottagePorch,cottageDoor} from './architecture-cottages.js'
 import {gallery,leanVeranda,bungalowPosts,verandaTrim,hood} from './architecture-canopies.js'
 
@@ -33,7 +35,7 @@ function reveal(b,x,y,z,w,h,colour){
 
 // The glass sits behind the frame and projecting sill. For secondary windows
 // painted mullion strips are sufficient, avoiding dozens of invisible box faces.
-export function windowFrame(b,p,x,y,w,h,detail=false){
+export function windowFrame(b,p,x,y,w,h,detail=false,win=null){
   if(w<.39||h<.33)return
   const classic=p.period==='villa'||p.cottage
   const wide=classic||p.bungalow
@@ -59,6 +61,7 @@ export function windowFrame(b,p,x,y,w,h,detail=false){
   rectangle(b,'paint',x,y,.057,w+margin+.073,h+margin+.084,deep?trim:frame,.856)
   rectangle(b,'housePane',x,y,.084,w,h,shade(pick(panes),rand(.812,1.132)))
   if(detail)reveal(b,x,y,.028,w+margin+.066,h+margin+.069,trim)
+  else if(groupedLight(b,p,win))return
   const col=classic?white:frame
   const bar=deep?.063:.046
   const rails=p.bungalow?3:classic||w<1.16?1:w>2.3?3:2
@@ -105,7 +108,7 @@ export function projectingBay(b,p,x,y,w,h,covered=false){
 function panelDoor(b,p,x,y,h,detail,covered=false){
   const timber=pick(paint)
   const w=.946
-  const main=p.old?timber:p.modern?p.accent:timber
+  const main=p.eraStyle==='country'||p.eraStyle==='ranch'&&p.salt%3?p.stain:p.old?timber:p.modern?p.accent:timber
   b.box(x,y+h*.5,.068,w+.219,h+.132,.119,p.trim)
   b.box(x,y+h*.5,.133,w+.063,h+.031,.069,0x2c302c)
   b.box(x,y+h*.5,.174,w,h,.055,main)
@@ -117,12 +120,18 @@ function panelDoor(b,p,x,y,h,detail,covered=false){
     else b.box(x,cy,.208,w-.153,h/panel-.07,.023,shade(main,1.134))
   }
   if(p.modern)rectangle(b,'glass',x-.246,y+h*.55,.223,.154,h*.69,0x667772)
-  if(!detail)return
+  if(!detail){
+    strip(b,x+.333,y+.998,.242,.064,.187,latch)
+    strip(b,x+.271,y+1.04,.254,.166,.035,latch)
+    return
+  }
   b.box(x+.328,y+.998,.219,.061,.196,.041,latch,'metal')
   b.pipe([x+.322,y+1.028,.217],[x+.322,y+1.028,.33],.021,latch,'metal')
   if(p.modern)b.pipe([x+.322,y+.833,.301],[x+.322,y+1.376,.301],.022,0xa4a9a3,'metal')
   else b.box(x+.268,y+1.031,.319,.16,.033,.037,latch,'metal')
   if(covered)return
+  bead(b,x-.628,x+.628,y+h+.031,y+h+.097,.042,.219,p.trim)
+  bead(b,x-.639,x+.639,y+h+.083,y+h+.111,.018,.244,p.frame)
   b.box(x+.739,y+1.871,.089,.166,.24,.091,p.frame)
   b.box(x+.739,y+1.886,.143,.136,.117,.051,0xf5e9cb)
 }
@@ -183,6 +192,7 @@ function porch(b,p,s,detail){
     bungalowPot(b,s)
     return
   }
+  if(suburbanHood(b,p,s,true))return
   const outer=depth+.124
   const top=head+(p.modern?.132:.397)
   b.face('roof',p.roof,[l-.157,head+.028,outer],[r+.157,head+.028,outer],
@@ -292,7 +302,7 @@ export function entrance(b,p,front,s,grade,hole=null){
     const min=Math.min(grade(l,depth),grade(r,depth),grade(l,0),grade(r,0),grade(x,depth))-.101
     const gap=y-min
     if(gap>.152)b.box(center,y-gap*.5-.021,depth*.479,r-l-.076,gap,depth*.921,0x68665e,'plaster',.453)
-    if(!s.flush)hood(b,p,s)
+    if(!s.flush&&!suburbanHood(b,p,s,false))hood(b,p,s)
   }
   landing(b,p,s,grade)
   if(detail&&front.number&&front.number.length<=6&&Math.abs(x)+1.18<w*.5){

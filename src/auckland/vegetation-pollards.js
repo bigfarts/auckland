@@ -96,7 +96,7 @@ export function vaultedCrown(id){
     const direction=p.clone().sub(source).normalize()
     const group=[],phase=rand(0,tau)
     const layers=clamp(Math.round(bud.n*.623),3,6)
-    const angle=rand(-.474,.547),sprout=scale*rand(.308,.431)
+    const angle=rand(-.474,.547),sprout=scale*rand(.296,.417)
     const end=move(p,direction,.109)
     for(let j=0;j<layers;j++){
       const f=j/(layers-1),a=phase+2.399963*j+rand(-.43,.43)
@@ -111,7 +111,7 @@ export function vaultedCrown(id){
       const v=branch.clone().add(jitter(.238)).normalize()
       const u=axisFor(v,angle+rand(-.773,.723))
       const r=rand(.757,1.187)*sprout*(side?.923:1)
-      const bias=rand(.797,1.303)*(.697+sky*1.117)
+      const bias=rand(.797,1.303)*(.688+sky*1.184)
       // Preserve the tiny woody attachment where a gap would otherwise
       // separate this sprig from its parent branch.
       if(j===0)wood([p,end],[.0061,.0023],3)
@@ -371,15 +371,23 @@ export function vaultedCrown(id){
   const lifted=new Set()
   for(const limb of limbs){
     if(limb.root)continue
+    // The weight at the original head is carried by many much
+    // narrower, upright leaders beyond the first branching point.
+    if(limb.rank<2){
+      const last=limb.r.length-1
+      for(let k=0;k<=last;k++)
+        limb.r[k]*=limb.rank?.881-.072*(k/last):.968-.103*(k/last)
+    }
     for(const p of limb.path){
       if(lifted.has(p)||!limb.rank&&p===limb.path[0])continue
       lifted.add(p)
       const side=clamp(p.z+.147,0,1.594)
-      const underside=1.07+3.162*side-.756*side*side+.191*Math.max(0,p.z-1.13)
+      const underside=1.07+3.162*side-.756*side*side+.314*Math.max(0,p.z-1.13)
       if(p.y<underside+.5){
         const rise=Math.max(0,.5-Math.abs(p.y-underside))
         p.y=Math.max(p.y,underside)+.5*rise*rise
       }
+      p.y+=.241*clamp(p.z-1.316,0,2.757)*clamp((7.17-p.y)/1.72,0,1)
     }
   }
   for(const [o,base,p,q,k] of attachments){

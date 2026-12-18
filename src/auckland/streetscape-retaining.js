@@ -5,6 +5,8 @@ import {westStreet} from './streetscape-west-road.js'
 import {westEdge,westWall} from './streetscape-west.js'
 import {junctionBank,junctionFloor} from './streetscape-junction-cut.js'
 import {clinicBanks} from './streetscape-eden.js'
+import {maioroBank,maioroGrade} from './terrain-maioro.js'
+import {lambieBanks,lambieGrade,lambieWall} from './terrain-lambie.js'
 import {lynnBanks,replacesLine,lynnTerrain} from './streetscape-lynn.js'
 
 // A metre-spaced bare-earth grid turns even a vertical wall into a grass
@@ -139,10 +141,14 @@ export function retainingIndex(world,s){
   }
   if(s.i===0&&s.j===0)junctionBank(world.motorways,s,put)
   if(s.i===-1&&s.j===2)clinicBanks(put)
+  if(s.i===-3&&s.j===4)maioroBank(put)
+  const lambie=s.j===12&&(s.i===8||s.i===9)
+  if(lambie)lambieBanks(put)
   const lynn=s.j===4&&(s.i===-6||s.i===-5)
   if(lynn)lynnBanks(s,put)
   for(const [k,,spec,path] of s.l||[]){
     if(k!==6||spec==='Bluestone Wall'||lynn&&replacesLine(s,path))continue
+    if(lambie&&lambieWall(s,path))continue
     wall(world,s,spec,path,put)
   }
   return s.retaining=index
@@ -181,6 +187,8 @@ export function retainedTerrain(world,s,x,z,h){
   const index=retainingIndex(world,s)
   if(!index)return h
   if(s.junctionRows)h=junctionFloor(s,x,z,h)
+  if(s.i===-3&&s.j===4)h=maioroGrade(x,z,h)
+  if(s.j===12&&(s.i===8||s.i===9))h=lambieGrade(x,z,h)
   if(s.j===4&&(s.i===-6||s.i===-5))h=lynnTerrain(x,z,h)
   const q=cutAt(index,x,z,s.i===0&&s.j===0?7.32:radius)
   if(!s.i&&!s.j&&(!q||q.e.west&&q.upper))h=westStreet(x,z,h)

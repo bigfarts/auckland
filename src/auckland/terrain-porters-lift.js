@@ -69,6 +69,7 @@ function door(b,w){
   }
   if(b.level)return
   b.box(0,2.359,.197,.41,.13,.048,shadow,'metal')
+  b.box(-1.135,1.259,.045,.219,2.518,.106,stainless,'metal',.64)
   b.box(-1.135,1.07,.118,.193,.396,.093,frame,'metal')
   b.box(-1.135,1.079,.171,.137,.254,.028,shadow,'metal')
   b.pipe([-1.135,1.089,.187],[-1.135,1.089,.206],.047,0x9eecbb,'stationLight',.047,12)

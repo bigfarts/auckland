@@ -1,3 +1,4 @@
+import {marineProfile} from './sky-weather-fog.js'
 import {clearSky} from './sky-weather-air.js'
 import {uplight} from './sky-weather-urban.js'
 
@@ -8,7 +9,7 @@ const volume=`
   uniform sampler2D stratus;
   uniform float stratusTable;
   uniform vec2 windOffset;
-  uniform float weatherTime,cloudBase,cloudCover,rainLevel;
+  uniform float weatherTime,cloudBase,cloudCover,rainLevel,mistDensity;
   uniform vec3 sunVector;
   const vec2 climateOrigin=vec2(7.678,-8.105);
   const mat2 yaw=mat2(.82913,-.55906,.55906,.82913);
@@ -20,6 +21,18 @@ const volume=`
   }
   float depthKm(){return .751+1.035*cloudCover+.468*rainLevel-.491*coupling();}
   vec4 cells(vec3 p,float lod){return textureLod(weatherVolume,p,lod);}
+  // The red shadow channel belongs to direct sun. Store the inversion
+  // and its local opacity in the spare green and blue channels. Both are
+  // periodic under translation and independent of the moving shadow box.
+  vec2 mistField(vec2 q){
+    vec4 rolls=cells(vec3(q*vec2(4.,6.),.264),.0);
+    vec2 shifted=q+.0124*(rolls.ga-.5);
+    vec4 mass=cells(vec3(shifted*vec2(6.,12.),.653),.0);
+    vec4 curls=cells(vec3(shifted*vec2(17.,22.)+.133*(mass.gr-.5),.723),.0);
+    float height=.344*rolls.b+.347*mass.r+.139*mass.g+.17*curls.r;
+    float opacity=.218*rolls.r+.352*mass.a+.257*curls.g+.173*curls.a;
+    return clamp(.5+vec2(1.78,1.531)*(vec2(height,opacity)-.492),.0,1.);
+  }
   float vapour(vec3 p,float lod,bool detailed){
     float h=(p.y-baseHeight())/depthKm();
     if(h<=-.096||h>=1.105)return 0.;
@@ -107,7 +120,7 @@ const volume=`
   }
   float opticalScale(){return 17.9+8.*rainLevel+6.48*broken()*(1.-coupling());}
 `
-export const cloudShade=volume+`
+export const cloudShade=volume+marineProfile+`
   uniform vec4 cloudShadowBox;
   // Intersect a curved cloud deck with a ray originating at sea level.
   // Near sunrise a five-degree altitude clamp would project a bank tens
@@ -118,13 +131,19 @@ export const cloudShade=volume+`
     return a/(sqrt(r*r+a)+r);
   }
   void main(){
+    vec2 mist=vec2(.5);
+    float relief=mistRelief(mistDensity);
+    if(relief>.001&&rainLevel<.486){
+      vec2 stepUV=vec2(dFdx(coord.x),dFdy(coord.y));
+      mist=mix(mist,mistField((coord-.5*stepUV)/(1.-stepUV)),relief);
+    }
     if(sunVector.y<.003||cloudCover<=.066){
-      gl_FragColor=vec4(0.,0.,0.,1.);return;
+      gl_FragColor=vec4(0.,mist,1.);return;
     }
     float floorKm=baseHeight();
     float distance=slant(floorKm);
     if(distance>44.){
-      gl_FragColor=vec4(0.,0.,0.,1.);return;
+      gl_FragColor=vec4(0.,mist,1.);return;
     }
     vec2 xz=(cloudShadowBox.xy+(coord-.5)/cloudShadowBox.z)*.001;
     float tau=0.;
@@ -140,12 +159,12 @@ export const cloudShade=volume+`
     }
     float shade=1.-exp(-tau);
     shade*=1.-smoothstep(27.,44.,distance);
-    gl_FragColor=vec4(vec3(shade),1.);
+    gl_FragColor=vec4(shade,mist,1.);
   }
 `
-export const cloudySky=volume+clearSky+uplight+`
+export const cloudySky=volume+clearSky+uplight+marineProfile+`
   uniform vec3 observer,moonVector;
-  uniform float nightLevel,cityGlow,mistDensity;
+  uniform float nightLevel,cityGlow;
   uniform sampler2D skyBlue;
   uniform mat3 directionGrid;
   uniform bool detailedView;
@@ -396,14 +415,30 @@ export const cloudySky=volume+clearSky+uplight+`
     float through=1.;
     vec3 haze=vec3(0.);
     if(moisture>.001){
-      float scale=mix(1.735,.131,smoothstep(.00063,.0043,mistDensity));
+      vec2 mist=marineLayer(mistDensity,rainLevel);
       float scud=baseHeight()*(1.-.354*rainLevel)+(.122-.086*rainLevel)*depthKm();
       float ceiling=max(.025,scud-observer.y);
-      float height=mix(5.*scale,ceiling,smoothstep(.553,.939,cloudCover));
-      float density=scale*exp(-max(.0,observer.y)/scale)*(1.-exp(-height/scale));
-      through=exp(-moisture*density/max(.038,ray.y));
+      float roof=smoothstep(.553,.939,cloudCover);
+      roof=max(roof,mist.y*smoothstep(.492,.723,cloudCover));
+      float height=mix(.005*mist.x,ceiling,roof);
+      float eye=max(.0,observer.y*1000.);
+      vec2 conditions=vec2(.5);
+      float relief=mistRelief(mistDensity);
+      if(mist.y>.001&&relief>.001){
+        float extent=79.;
+        vec2 p=1000.*observer.xz+ray.xz*extent/max(.077,ray.y);
+        conditions=mix(conditions,mistField(mistAddress(p,windOffset)),relief);
+      }
+      float upper=eye+1000.*height;
+      float drops=marineDensity(mist.x,eye,upper);
+      float shallow=.0;
+      if(mist.y>.001)shallow=mist.y*lowDensity(conditions,eye,upper);
+      drops=drops*(1.-mist.y)+shallow;
+      float column=height*drops;
+      through=exp(-moisture*column/max(mix(.038,.003,mist.y),ray.y));
       vec3 edge=normalize(vec3(ray.x,.016,ray.z));
       haze=min(vec3(1.46,1.33,1.26),textureLod(skyBlue,airMap(edge),.0).rgb);
+      haze*=1.+.129*shallow*(conditions.y-.5)/max(.00001,drops);
       if(through<.004){gl_FragColor=vec4(haze,0.);return;}
     }
     vec3 colour=textureLod(skyBlue,airMap(ray),0.).rgb+milkyWay(ray);

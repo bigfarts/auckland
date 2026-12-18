@@ -1,3 +1,4 @@
+import {stationInterior} from './station-chambers.js'
 import {stations} from './station-index.js'
 import {owns,ribbon} from './station-eastern-kit.js'
 import {strandLobby as Y} from './station-strand-access.js'
@@ -109,7 +110,7 @@ function frontage(b){
   b.box(144.941,6.739,22.325,.513,4.11,2.999,brick,'brick')
   if(!b.level){
     for(let u=136.948;u<145;u+=2.143)b.box(u,8.561,22.339,.663,.049,.094,0xfff7d6,'stationLight')
-    b.at(134.734,4.991,25.929,-half,()=>beacon(b,0,0,0,0))
+    b.at(132.286,4.845,29.526,-half,()=>beacon(b,0,0,0,0))
   }
 }
 
@@ -225,7 +226,7 @@ export function strand(b){
     shelter(b)
     signalRoom(b)
     frontage(b)
-    lounge(b)
+    lounge(stationInterior(b))
     walkway(b)
   })
 }

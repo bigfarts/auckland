@@ -8,7 +8,7 @@ import {deckTop,plazaLights,west,westLight} from './quay-plaza.js'
 import {ferryHouse,facadeOf,toHarbour} from './quay-clock.js'
 import {gangwayLights,pierLevel} from './quay-pier-access.js'
 import {queenLights,queensLevel} from './quay-queen-levels.js'
-import {ferries,ferryLights,ferryPoint} from './quay-ferries.js'
+import {ferries,scheduled,cabinLight,ferryPoint} from './quay-ferries.js'
 import {portal} from './gantry.js'
 import {freighterHouse,freighterMast} from './freighter-plan.js'
 import {plazaLevel} from './quay-terraces.js'
@@ -31,7 +31,8 @@ export const kind={
   lantern:7, aviation:8, marine:9, diamond:10, flood:11,
   linear:12, twin:13, canopy:14, station:15, ribbon:16, sodium:17,
   porch:18, sconce:19, boarding:20, crane:21, service:22, warning:23, ship:24,
-  strip:25, saloon:26, covered:27
+  strip:25, saloon:26, covered:27,
+  portSide:28, starboard:29, masthead:30, stern:31
 }
 const factor=Math.PI/128
 function head(x,y,z,h,a,type){
@@ -129,21 +130,29 @@ function accommodationLights(fixed,{x,z,w,h,a,hold}){
   }
 }
 
-// A row of paired strips follows the seat pitch in quay-ferry-cabin.
-// One volume covers both diffusers. Its extent ends at the hull.
-function saloonLights(fixed,f){
+// Fixtures in a boat's own frame, stern at (0,0), bow pointing north.
+// The static berths and the moving departures share the same layout.
+export function ferryLayout(model){
+  const f={...model,x:0,z:0,y:0,c:1,s:0,r:0},lights=[]
+  for(const side of f.dynamic?[-1,1]:[f.side])for(const offset of [-1,1]){
+    const [x,z,y,a,h]=cabinLight({...f,side},offset)
+    lights.push(head(x,y,z,h,a,kind.boarding))
+  }
+  // Paired strips follow the seat pitch in quay-ferry-cabin. One
+  // volume covers both diffusers. Its extent ends at the hull.
   const {h,aft,fore,w}=f
   const n=Math.floor((fore-aft-1.15)/.956)
   const pitch=(fore-aft-1.15)/n
   const pair=(d,y,H)=>{
     const [x,z]=ferryPoint(f,0,d)
-    const p=surveyed(x,z,f.y+y,H,Math.PI*.5-f.r,kind.saloon)
+    const p=head(x,y,z,H,Math.PI*.5,kind.saloon)
     p[7]=w
-    fixed.push(p)
+    lights.push(p)
   }
   for(let j=0;j<n;j+=2)pair(aft+.724+(j+.5)*pitch,h-.13,h-.13)
   // Only the larger boats have a covered weather deck.
   if(f.big)for(const d of [2.611,4.653])pair(d,h+.142+2.082,2.082)
+  return lights
 }
 
 // Revisit these records only after a survey group enters or leaves the
@@ -159,7 +168,7 @@ export function shopLights(groups){
   return new Float32Array(lights)
 }
 
-function landmarks(tiles,bridges){
+function landmarks(tiles,bridges,sailing){
   const fixed=[]
   // Slots are on the surveyed verge, including its extra approach lane
   // and curved northern alignment. Use the same 2 m arm as harbour.js.
@@ -216,8 +225,15 @@ function landmarks(tiles,bridges){
   for(const [strips,deck] of [[gangwayLights,pierLevel],[queenLights,queensLevel]])for(const [x,z,y,r] of strips){
     fixed.push(surveyed(x,z,y-.018,y-.018-deck(x,z),Math.PI*.5-r,kind.linear))
   }
-  for(const [x,z,y,a,h] of ferryLights)fixed.push(surveyed(x,z,y,h,a,kind.boarding))
-  for(const f of ferries)saloonLights(fixed,f)
+  for(const f of ferries){
+    if(sailing&&scheduled(f))continue
+    for(const [u,y,v,h,nx,nz,type,salt] of ferryLayout(f)){
+      const [x,z]=ferryPoint(f,u,-v)
+      const p=surveyed(x,z,f.y+y,h,Math.atan2(nx,nz)-f.r,type)
+      if(type===kind.saloon)p[7]=salt
+      fixed.push(p)
+    }
+  }
   const balcony=facadeOf(ferryHouse,2)
   for(const u of [-22.996,-15.19,15.19,22.996]){
     const [x,z]=toHarbour(balcony,u,ferryHouse.depth*.5+3.846)
@@ -263,11 +279,12 @@ function unpackSheet(v,{ox,oz,start,length}){
 // The 156 m margin is wider than the update step. Distance fades on the
 // GPU reach black before a pool or lens can enter or leave either ring.
 // The returned subarray is valid until the next selection with this cache.
-export function lampSelection(table,tiles,eye,pools,cores,bridges,cache={}){
-  if(!cache.fixed||cache.tiles!==tiles||cache.bridges!==bridges){
+export function lampSelection(table,tiles,eye,pools,cores,bridges,cache={},sailing=false){
+  if(!cache.fixed||cache.tiles!==tiles||cache.bridges!==bridges||cache.sailing!==sailing){
     cache.tiles=tiles
     cache.bridges=bridges
-    cache.fixed=new Float32Array(landmarks(tiles,bridges).flat())
+    cache.sailing=sailing
+    cache.fixed=new Float32Array(landmarks(tiles,bridges,sailing).flat())
   }
   const groups=[cache.fixed],sheets=new Map()
   let length=cache.fixed.length

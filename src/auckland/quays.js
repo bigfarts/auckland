@@ -1,6 +1,7 @@
 import * as T from '../../vendor/three/three.module.js'
 import {ferries} from './quay-ferries.js'
 import {catamaran} from './quay-catamaran.js'
+import {landingGeometry} from './ferry-landing.js'
 import {oneWa} from './onewa-levels.js'
 import {onewaPier} from './onewa.js'
 import {suspendedWharf} from './quay-tewananga.js'
@@ -225,6 +226,7 @@ export function buildPier(data){
   const b=new District(null,x,z,400,level,1)
   for(const m of decks){
     if(m.voyage!=null){catamaran(b,ferries[m.voyage]);continue}
+    if(landingGeometry(b,m,apron,fittings))continue
     const inner=pontoonRun(m.id)
     if(inner){
       if(level)apron(b,m,true)

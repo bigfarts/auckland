@@ -136,6 +136,10 @@ def annotate(root):
     # The two Porters Avenue service rooms sit inside the stair flights.
     # The former warehouse east of Mount Eden Road is now an open rail cut.
     omit.update({-1041573349,-1343715439,3926867})
+    # The Manukau Branch enters the Lambie Drive portal here. Both LINZ
+    # surface returns and the two OSM tracks pass through this footprint.
+    # Its front and wings belong to the rail tunnel.
+    omit.add(4140388)
     lift={}
     for fid,road,k,kind,ratio,area,running,base,top,x,z,title in obj:
         if fid in shelters or fid in plain or kind==11:

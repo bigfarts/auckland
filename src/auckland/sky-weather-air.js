@@ -274,8 +274,9 @@ export const atmosphere=clearSky+`
     float visibleNight=1.-smoothstep(-.179,-.061,sunVector.y);
     vec3 faint=vec3(.00144,.00247,.00644)+vec3(.00242,.00407,.00761)*horizon;
     faint+=vec3(.0029,.0048,.0067)*moonlight*(1.+hg(.75,lunarAngle)+2.5*pow(lunarAngle,180.));
+    float halo=.0;
+    if(visibleNight>.001||(nightLevel>.001&&cloudCover>.57))halo=nightGlow(d);
     if(visibleNight>.001){
-      float halo=nightGlow(d);
       faint+=halo*vec3(.0226,.0141,.0098);
       faint+=cityGlow*vec3(.00146,.00157,.0017)*(.53+exp(-9.*angle));
     }
@@ -283,7 +284,11 @@ export const atmosphere=clearSky+`
     float film=smoothstep(.57,.977,cloudCover);
     float ridge=mix(.24,.036,rainLevel)*smoothstep(-.124,.162,sunVector.y);
     vec3 scatter=(vec3(.64,.725,.84)*(.28+ridge))*(.65+.41*sunVector.y)*(1.-.545*rainLevel);
-    scatter=mix(scatter,vec3(.013,.009,.009),nightLevel);
+    vec3 overcastNight=vec3(.00121,.00195,.00451);
+    overcastNight+=vec3(.00221,.0028,.00346)*moonlight*(1.-.77*rainLevel);
+    overcastNight+=cityGlow*vec3(.0042,.0052,.0064);
+    overcastNight+=halo*vec3(.0167,.0126,.0088);
+    scatter=mix(scatter,overcastNight,nightLevel);
     sky=mix(sky,scatter,film*(.878+.117*film));
     gl_FragColor=vec4(sky,1.);
   }

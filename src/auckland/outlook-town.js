@@ -119,6 +119,36 @@ const fragmentShader=broadDaylight+roofFilm+occupied+skyLobe+solarLobes+steelLob
     return mix(mix(randomPane(a),randomPane(a+vec2(1.,0.)),b.x),
       mix(randomPane(a+vec2(0.,1.)),randomPane(a+1.),b.x),b.y);
   }
+  // Average over a tenancy, not over each of its narrow mullioned
+  // windows. A single pixel can span several bays yet still show one
+  // brightly lit tenant and a dark floor immediately above it.
+  vec3 exteriorLamp(float form,float key,vec2 paneWidth,float storeys,float angle){
+    bool office=form<5.||form==8.;
+    bool apartment=form==5.||form==6.;
+    float rangeMix=smoothstep(415.,1960.,range);
+    float nearSize=max(paneWidth.x,paneWidth.y);
+    if(!office&&!apartment)return tenancy(form,key,pane,nearSize);
+    float levels=smoothstep(2.4,8.,storeys);
+    float tower=smoothstep(7.,22.,storeys);
+    float group=tenantRandom(vec2(12.73,key+.22));
+    float width=office?2.+floor(5.*group):2.;
+    float occupiedSize=max(paneWidth.y*.699,paneWidth.x/width);
+    float footprint=mix(nearSize,occupiedSize,smoothstep(228.,818.,range));
+    vec3 light=tenancy(form,key,pane,footprint);
+    // Offices use cooler fluorescent or LED strips. Apartments vary
+    // more from room to room and have a warmer, dimmer shared lobby.
+    float lens=tenantRandom(vec2(key+3.61,27.43));
+    float profile=tenantRandom(vec2(key+8.17,floor(pane.y)+7.19));
+    vec3 visible=light*sceneGrade;
+    float hot=max(visible.r,max(visible.g,visible.b));
+    float cool=rangeMix*(office?.338+.582*lens:.218*lens);
+    vec3 balance=mix(vec3(.991,.876,.713),vec3(.713,.916,1.),profile);
+    light=mix(visible,hot*balance,cool)/max(sceneGrade,vec3(.009));
+    float strip=office?.412+.873*profile+.265*lens:.523+.539*profile;
+    float strength=office?1.779+1.629*levels+1.542*tower:1.154+1.209*levels;
+    float face=mix(1.,strength*(.263+strip),rangeMix);
+    return light*face*(1.-.224*angle);
+  }
   void main(){
     vec3 norm=cross(dFdx(place),dFdy(place));
     norm*=inversesqrt(max(.00000000001,dot(norm,norm)));
@@ -194,6 +224,7 @@ const fragmentShader=broadDaylight+roofFilm+occupied+skyLobe+solarLobes+steelLob
       vec3 glossy=reflect(-eye,norm);
       glossy+=vec3(-norm.z*bend,tilt+bend*.391,norm.x*bend);
       vec3 env=skyRadiance(glossy,clamp(1.42+1.16*max(px.x,px.y)+salt*.59,1.69,3.68));
+      float reflectedWindows=0.;
       float reflectSky=smoothstep(-.041,.013,glossy.y);
       if(central&&!domestic){
         // Trace the reflected skyline through the measured rooftop
@@ -210,6 +241,7 @@ const fragmentShader=broadDaylight+roofFilm+occupied+skyLobe+solarLobes+steelLob
         vec3 tint=mix(vec3(.187,.172,.151),vec3(.126,.193,.268),farWall);
         vec3 reflected=tint*(.402+.81*light)*(.697+.446*room+.673*rowVariation);
         env=mix(env,reflected,wall*.986);
+        reflectedWindows=wall*(.262+light);
         reflectSky*=1.-.981*wall;
       }
       float fresnel=pow(1.-clamp(dot(norm,eye),0.,1.),4.29);
@@ -238,8 +270,10 @@ const fragmentShader=broadDaylight+roofFilm+occupied+skyLobe+solarLobes+steelLob
       glazing+=sunnyPane(glossy,dot(norm,eye),gloss,seen)*(curtain?1.229:.848);
       glazing*=1.-.226*canyon;
       if(form==9.)glazing=vec3(.009,.011,.013);
+      vec2 edgePixels=max(fwidth(edge),vec2(.000001));
       if(nightLevel>.002&&glass>.001){
-        vec3 light=tenancy(form,tenancyKey,pane,max(px.x,px.y));
+        float levels=edge.y<0.?max(3.,pane.y):px.y/edgePixels.y;
+        vec3 light=exteriorLamp(form,tenancyKey,px,levels,fresnel);
         float strip=coverage(vec2(.93,.112),vec2(.5,centre+.41*size.y),px).y;
         float clear=1.-closed*.63;
         vec2 blindCut=coverage(vec2(.546,.31),vec2(.31+.41*room,.324),px);
@@ -247,11 +281,20 @@ const fragmentShader=broadDaylight+roofFilm+occupied+skyLobe+solarLobes+steelLob
         float occupancy=.424+.326*room+.138*row;
         float depth=(occupancy*(1.-.417*desk)+strip*(.537+1.14*stack))*clear;
         if(form==9.)depth=.291+1.491*strip;
-        glazing+=light*depth*(1.-.214*fresnel);
+        glazing+=light*depth;
+        // A reflection only picks up artificial light where the same
+        // skyline ray met another facade rather than the sky or water.
+        if(reflectedWindows>.01&&form<7.){
+          vec2 tile=floor(pane*vec2(.344,1.39)+tilt*11.);
+          float source=tenantRandom(tile+vec2(11.42,67.91));
+          float area=mix(.082,smoothstep(.727,.997,source),rowDetail);
+          vec3 lights=mix(vec3(.113,.069,.035),vec3(.074,.103,.142),salt);
+          glazing+=luminous(lights*area*reflectedWindows*(.376+.842*fresnel));
+        }
       }
       float cap=0.,corner=0.;
       if(edge.x>=0.){
-        vec2 d=vec2(min(edge.x,1.-edge.x),1.-edge.y)*px/max(fwidth(edge),vec2(.000001));
+        vec2 d=vec2(min(edge.x,1.-edge.x),1.-edge.y)*px/edgePixels;
         vec2 width=vec2(form==3.?.137:.091,domestic?.092:.224);
         vec2 trim=clamp(.5+(width-d)/px,0.,1.);
         cap=trim.y;
@@ -363,9 +406,9 @@ const fragmentShader=broadDaylight+roofFilm+occupied+skyLobe+solarLobes+steelLob
       colour=(colour*.52+albedo*metal*.608+vec3(.884,.861,.792)*solarFlux*sun*lobe)*(.921+.091*patina);
       colour+=sunnyPane(ray,dot(norm,eye),.97,openSun*sun)*.631;
     }else if(form==20.){
-      colour+=albedo*vec3(2.7,1.17,1.17)+luminous(albedo*5.06);
+      colour+=albedo*vec3(2.7,1.17,1.17)+luminous(albedo*mix(5.06,14.6,smoothstep(508.,2417.,range)));
     }else if(form==21.){
-      colour+=luminous(albedo*.963);
+      colour+=luminous(albedo*mix(.963,4.13,smoothstep(485.,2361.,range)));
     }
     // In a skyline the opaque spandrels, mullions and the undersides
     // of balconies are often smaller than the pixel they share with a

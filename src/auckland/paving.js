@@ -10,6 +10,7 @@ import {gardenCourts} from './vegetation-courts.js'
 import {clamp,pathBounds} from './world.js'
 import {createKerbs} from './streetscape-curbs.js'
 import {edgeSeal} from './streetscape-margins.js'
+import {padPaving} from './streetscape-pads.js'
 import {pathMargins,accessFinish} from './access-surface.js'
 import {accessPaths,footwaySides,forecourts,forecourtBays} from './streetscape-access.js'
 import {edenPaint,lanesAcross,markings,medianLine} from './streetscape-markings.js'
@@ -22,6 +23,7 @@ import {trackMask,trackIndex} from './streetscape-track-grade.js'
 import {formationPaint} from './terrain-formation.js'
 import {nearJunctionCut,junctionPaving} from './terrain-trench.js'
 import {atFreightPortal,freightPaving} from './terrain-tamaki.js'
+import {atLambie,lambiePaving} from './terrain-lambie.js'
 import {portRails} from './streetscape-port-rails.js'
 import {crossingSurface,crossingEdges} from './streetscape-level.js'
 import {airportPaint,airportPath} from './airport-paint.js'
@@ -69,7 +71,7 @@ function hardstands(g,b,radius){
     if(e.points){
       g.beginPath()
       for(const [x,z] of e.points)g.lineTo(x,z)
-      g.fillStyle=STONE
+      g.fillStyle=e.sealed?sealedAsphalt:STONE
       g.fill()
       continue
     }
@@ -139,11 +141,13 @@ export function raster(b,size,groundHeight=null){
   const port=atPort(cx,cz,radius+pad)
   const trench=nearJunctionCut(cx,cz,radius+pad)
   const freight=atFreightPortal(cx,cz,radius+pad)
-  const cuts=trench||freight||cutStations(cx,cz,radius+pad)
+  const lambie=atLambie(cx,cz,radius+pad)
+  const cuts=trench||freight||lambie||cutStations(cx,cz,radius+pad)
   const g=canvas.getContext('2d',{alpha:port||cuts,willReadFrequently:true})
   g.fillStyle=PASTURE;g.fillRect(0,0,size,size)
   g.setTransform(ppm,0,0,ppm,(pad-ox)*ppm,(pad-oz)*ppm)
   naturalCover(g,b,pad)
+  if(b.level<2)padPaving(g,b,pad)
   if(port)paintApron(g)
   g.lineCap='round';g.lineJoin='round'
   const {items,kerbs,areas,pools}=roadLayers(b,pad)
@@ -274,6 +278,7 @@ export function raster(b,size,groundHeight=null){
   if(cuts)stationPaving(g,b)
   if(trench)junctionPaving(g,trackIndex(region.at(cx,cz)))
   if(freight)freightPaving(g)
+  if(lambie)lambiePaving(g)
   if(port){
     yardBays(g,b)
     openChannel(g)

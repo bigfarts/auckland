@@ -10,7 +10,8 @@ function surfacing(b,s,p,q,slot){
   const mid=s.island
   function strip(v,w,t,r,dl,dr,el,er){
     const uv=[p.u,dl,p.u,dr,q.u,er,q.u,el]
-    b.face('stationDeck',0x55565b,point(p,v),point(p,w),point(q,r),point(q,t),uv)
+    const deck=s.name==='Manukau'?(p.u>43.77?'subwayDeck':'stationPavers'):'stationDeck'
+    b.face(deck,0x55565b,point(p,v),point(p,w),point(q,r),point(q,t),uv)
   }
   if(slot){
     const width=slot.w*.5+.036
@@ -117,7 +118,9 @@ function excavation(b,s,p,q){
     const wall=(row,v)=>{
       const y=surface(row,v)
       const measured=b.ground(...groundPoint(s,row.u,v+k*.59))
-      const top=s.name==='Maungawhau'?68.307:
+      const west=27.326+Math.min(1,Math.max(0,(row.u+88.5)/134))*1.102
+      const cap=row.u>43.192?29.743:west
+      const top=s.name==='Maungawhau'?68.307:s.name==='Manukau'?cap:
         Math.max(measured+.143,y+(row.u>portal?5.18:.427))
       return [row.u,top,v]
     }

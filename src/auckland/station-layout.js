@@ -26,7 +26,7 @@ export function sheltered(s,u){
 const openings={
   Ellerslie:[[[-98,-71],[72,99]]],'Glen Innes':[[[-78,-39],[12,42]]],
   Greenlane:[[[-76,-70]]],Grafton:[[[-94,-30],[21,52],[76,93]]],Henderson:[[[-127,-91]],[[119,142]]],
-  Homai:[[[46,81]]],Kingsland:[[[-78,-69],[14,45]],[[-76,-69],[1,19]]],Manurewa:[[[-47,-31]],[[-49,-37]]],Manukau:[[[-81,-60],[41,90]],[[-80,-58],[41,90]]],
+  Homai:[[[46,81]]],Kingsland:[[[-78,-69],[14,45]],[[-76,-69],[1,19]]],Manurewa:[[[-47,-31]],[[-49,-37]]],Manukau:[[[-90,-44],[41,90]],[[-90,-44],[41,90]]],
   Maungawhau:[[[-35,32],[44,72]],[[-74,-20],[97,116]]],
   Morningside:[[[-74,-42],[73,81]]],
   Meadowbank:[[[5,29]]],Middlemore:[[[-89,-80],[8,22]],[[-87,-67],[2,25]]],'Mt Albert':[[[-82,-48],[64,78]]],
@@ -129,7 +129,15 @@ export function layout(s){
     const bays=large?8.08:5.9
     const count=Math.max(1,Math.round((r-l)/bays))
     roof.joints=Array.from({length:count+1},(_,j)=>l+(r-l)*j/count)
-    if(style==='fabric'){
+    if(s.name==='Manukau'){
+      // The continuous soffit has recessed lamps and wall-mounted
+      // benches instead of the island shelter's steel framing.
+      for(const u of [-40.447,-26.086,-13.032,1.147,14.761,28.113,40.615,52.885,67.974,81.113]){
+        const p=section(s,u),side=s.low?-1:1,v=sideV(p,-side,.527)
+        add('bench',u,v,side,{width:2.247,yaw:0})
+        obstacle(u,v,2.257,.546)
+      }
+    }else if(style==='fabric'){
       for(let u=l+4;u<r-2;u+=6.32){
         const p=section(s,u),v=screenV(s,p)
         if(accessLane(s,u,1.831))continue

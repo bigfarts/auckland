@@ -8,6 +8,7 @@ import {ponds} from './vegetation-ponds.js'
 import {pondPacket} from './vegetation-pond-bank.js'
 import {grip,headlandSkirt} from './vegetation-onewa.js'
 import {planterShoots,palmGrate,wharfPlants,quayBeds} from './vegetation-quay.js'
+import {portersBeds} from './vegetation-porters.js'
 import {stationGrasses} from './vegetation-rail.js'
 import {plantContacts} from './vegetation-contact.js'
 import {treePacket} from './vegetation-packet.js'
@@ -57,6 +58,7 @@ export function treesIn(b,pack=false){
     b.crowns.push(plant)
     if(tree.grove)perchedAstelia(site,plant)
   }
+  portersBeds(b)
   wharfPlants(b)
   quayBeds(b)
   headlandSkirt(site)

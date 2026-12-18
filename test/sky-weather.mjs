@@ -110,15 +110,44 @@ if(process.env.URL){
       const reuse=!sky.update(false)
       const light=read(skyMap,.51,.78)&&read(skyMap,.21,.98)&&read(sphere.uniforms.skyFocus.value,.5,.72)
       const rain=change('squall',13)
+      function inversion(){
+        const rt=w.cloudShadow.value.renderTarget,size=rt.width
+        const data=new Uint8Array(size*size*4)
+        renderer.readRenderTargetPixels(rt,0,0,size,size,data)
+        // Both spare channels must tile under wind advection, independent
+        // of the shadow camera's origin and daylight availability.
+        let seam=0
+        const span=[]
+        for(const c of [1,2]){
+          let low=255,high=0
+          for(let i=c;i<data.length;i+=4){
+            low=Math.min(low,data[i])
+            high=Math.max(high,data[i])
+          }
+          span.push(high-low)
+          for(let i=0;i<size;i++){
+            const row=4*size*i+c,col=4*i+c
+            seam=Math.max(seam,Math.abs(data[row]-data[row+4*(size-1)]),
+              Math.abs(data[col]-data[col+4*size*(size-1)]))
+          }
+        }
+        return {seam,span}
+      }
+      change('mist',13)
+      const layer=inversion()
+      change('mist',.5)
+      const night=inversion()
       change('clear',.5)
       return {size:[skyMap.image.width,skyMap.image.height],mips:skyMap.generateMipmaps,
-        sunrise,clear,cloud,rain,light,reuse,restored:target===original,extent:footprint.z}
+        sunrise,clear,cloud,rain,layer,night,light,reuse,restored:target===original,extent:footprint.z}
     })
     assert.equal(maps.size[0],2*maps.size[1])
     assert.ok(maps.mips&&maps.light&&maps.reuse&&maps.restored&&maps.extent>0)
     assert.equal(maps.sunrise,0)
     assert.equal(maps.clear,0)
     assert.ok(maps.cloud>.06&&maps.cloud<.89&&maps.rain>.89)
+    assert.ok(maps.layer.seam<=3&&maps.layer.span.every(s=>s>117))
+    assert.deepEqual(maps.layer,maps.night)
     await page.waitForFunction(()=>view.sky.ready&&view.scene.getObjectByName('Southern stars')?.visible,null,{timeout:30000})
     if(process.env.PHOTO){
       const {checkEXR,checkGainMap}=await import('./film.mjs')

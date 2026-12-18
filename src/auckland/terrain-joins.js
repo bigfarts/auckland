@@ -1,6 +1,8 @@
 import {streetLinks} from './terrain-crossings.js'
 import {deckCaps} from './terrain-deck-caps.js'
 import {tamakiExit} from './terrain-tamaki.js'
+import {maioroExit} from './terrain-maioro.js'
+import {lambieExit} from './terrain-lambie.js'
 
 // A motorway strip is normally kept 28 cm above the soil to avoid
 // z-fighting. At a signal or a roundabout its cap meets the municipal
@@ -49,6 +51,8 @@ function clear(fw,r,end,trim){
 export function fitJunctions(fw){
   fw.pads=[]
   tamakiExit(fw)
+  maioroExit(fw)
+  lambieExit(fw)
   const incoming=new Set()
   for(const r of fw.routes.values())for(const id of r.next)incoming.add(id)
   const links=new Map()

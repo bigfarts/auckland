@@ -10,7 +10,7 @@ import {nativeGrid,onSlope,elevations} from './contours.js'
 import {restoreWestTerrace} from './streetscape-west-road.js'
 import {restoreAlbertMedian} from './streetscape-albert-levels.js'
 import {junctionBanks} from './terrain-trench.js'
-import {civicWing} from './station-plans.js'
+import {civicWing,stationRoof} from './station-plans.js'
 import structures from './structures.json' with {type:'json'}
 import {gunzipSync} from '../../vendor/three/fflate.module.js'
 
@@ -49,7 +49,7 @@ globalThis.loadAuckland=(id,data)=>{
   if(p&&key.split('/').at(-1)===id){p.cleanup();p.resolve(data)}
 }
 function request(path){
-  if(!/^(guide|names|skyline|texture|distant|vegetation-ridge|iron|docks|reefs|bridges|freeways|journeys|transport|rail|rail-light|services|numbers\/\d+|sheets\/-?\d+_-?\d+|(?:landform|hills|ortho|detail|outlook|roofs|grades|earth|pasture|parcels)\/-?\d+_-?\d+)$/.test(path))
+  if(!/^(guide|names|skyline|texture|distant|vegetation-ridge|iron|docks|reefs|bridges|freeways|journeys|transport|rail|rail-light|ferries|services|numbers\/\d+|sheets\/-?\d+_-?\d+|(?:landform|hills|ortho|detail|outlook|roofs|grades|earth|pasture|parcels)\/-?\d+_-?\d+)$/.test(path))
     return Promise.reject(new Error('Invalid local sheet '+path))
   const id=path
   if(pending.has(id))return pending.get(id).promise
@@ -140,7 +140,9 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null){
   // structures. The assembled road deck takes precedence over the infill.
   objects.b=objects.b.filter(r=>{
     if(removed.has(r[0]))return false
-    if(openStructures.has(r[0]))r[6]=13
+    // Several long, low canopies registered as houses in the survey.
+    // Keep domestic gates, garden edging and plantings off the stairs.
+    if(openStructures.has(r[0])||((r[6]===1||r[6]===2)&&stationRoof(r[0])))r[6]=13
     return true
   })
   if(i===-9&&j===2)objects.b=objects.b.map(r=>r[0]===3674386?civicWing(r):r)

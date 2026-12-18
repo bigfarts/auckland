@@ -1,5 +1,6 @@
 import {clamp,pathBounds} from './world.js'
 import {atPort,portChart} from './quay-profile.js'
+import {ferrySymbols,sailingLines} from './ferry-map.js'
 import {onHarbour} from './crossing.js'
 
 const names={
@@ -368,7 +369,9 @@ export function drawMap(canvas,map,options){
     ctx.fillStyle=a.k===11?col.sea:a.k===8?col.sand:a.k===5?col.forest:col.park
     ctx.fill()
   }
+  const ferries=options.marina?.ferries
   if(scale>.062&&atPort(x,z,Math.max(rx,rz)))portChart(ctx,col.land,col.sea)
+  if(ferries)sailingLines(ctx,ferries,x,z,rx,rz,scale,mini,pick)
   if(scale>.115&&options.marina?.tiles){
     ctx.lineWidth=.61/scale
     ctx.strokeStyle=col.coast
@@ -417,6 +420,14 @@ export function drawMap(canvas,map,options){
     if(here)reserved.push(rect(...point(...here),11,11))
     if(pick)reserved.push(rect(...point(pick.x,pick.z),11,12),rect(w*.5,h-50,87,26))
   }
+  if(ferries)ferrySymbols(ctx,ferries,point,w,h,scale,mini,pick,{
+    font:face,hits:options.pierHits,reserve(x,y,l,r){
+      const area=rect(x,y,l,r)
+      if(reserved.some(s=>overlap(s,area)))return false
+      reserved.push(area)
+      return true
+    }
+  })
   const displayed=labels(ctx,shown,areas,point,scale,w,h,mini,col,current,reserved)
   scaleBar(ctx,scale,h,mini)
   if(!mini){

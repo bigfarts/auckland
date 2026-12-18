@@ -455,6 +455,11 @@ export class Stream{
       if(step!=null)return step-home.alt
       if(sealDistance(this.world,u,v,.6)>0)return ground+.132-home.alt
     }
+    // Surveyed passenger ramps may overlap a coarse bridge projection.
+    // Follow the physical wharf and hinged plate, preserving a high
+    // bridge above a passing vessel when the walker is on the road.
+    const dock=this.marina.landing?.(u,v)
+    if(dock!=null)return (this.marina.ferries?.floor(u,v)??dock)-home.alt
     const p=this.world.roadAt(u,v,14,a=>a.k<=9&&!(a.flags&6))
     let deck=this.world.bridges.at(u,v,ground,prior===null?null:prior+home.alt)
     // West Terrace projects over the motorway shoulder. Arriving on
@@ -462,7 +467,9 @@ export class Stream{
     // continues on the lower carriageway through the same plan position.
     if(prior===null&&deck?.route.id===119020523&&ground>deck.height+7)deck=null
     const floating=this.marina.floor?.(u,v)
-    if(floating!=null&&!deck&&ground<=floating+.16)return floating-home.alt
+    if(floating!=null&&ground<=floating+.16&&(!deck||
+       prior!=null&&Math.abs(floating-prior-home.alt)<1.21&&Math.abs(deck.height-prior-home.alt)>1.21))
+      return floating-home.alt
     const bed=deck?ground:vergeFloor(this.world,u,v,ground)
     // On terminal hardstands, private truck guides share the walking
     // plane of the stacks. Only drop at an actual road carriageway.
@@ -478,12 +485,14 @@ export class Stream{
       if(this.trains.blocked(u,prior+home.alt,v,lastX,lastZ))return true
       if(this.traffic.blocked(u,prior+home.alt,v,lastX,lastZ))return true
     }
-    if(blockedCourt(u,v)||onewaBlocked(u,v)||this.marina.blocked?.(u,v))return true
+    const h=prior==null?null:prior+home.alt
+    if(blockedCourt(u,v)||onewaBlocked(u,v)||this.marina.blocked?.(u,v,h))return true
+    const landing=this.marina.landing?.(u,v)
+    if(landing!=null)return h!=null&&Math.abs((this.marina.ferries?.floor(u,v)??landing)-h)>1.21
     if(this.marina.cargo?.(u,v)){
       const p=this.view.camera.position
       if(!this.marina.cargo(...toRegion(p.x,p.z)))return true
     }
-    const h=prior==null?null:prior+home.alt
     if(portersBlocked(this.world,u,v,h))return true
     const rail=lynnBlocked(u,v,h)??stationBlocked(u,v,h)
     if(rail!==undefined)return rail

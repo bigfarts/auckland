@@ -91,23 +91,55 @@ function palmate(g,centre,axis,across,h,span,c,level,rnd,dry){
   }
 }
 
-function fanPalm(g,bark,level,tall){
+// Older petiole bases remain wrapped around the trunk of a short fan
+// palm. Broken edges follow the phyllotaxis of the living leaves above.
+function boots(g,level){
+  if(level>1)return
+  const random=jitterSeed(3185341)
+  const n=level?109:222
+  for(let i=0;i<n;i++){
+    const f=i/n,y=.143+6.984*f
+    const a=i*turn+random(-.063,.061)
+    const around=side(a)
+    const start=vec(.171*Math.min(1,y/4.4),y,0)
+    const width=random(.116,.203)*(level?1.41:1)
+    const base=move(start,polar(a,.248+.051*(1-f),-.176))
+    const joint=move(start,polar(a,.422+random(.017,.157),.058))
+    const tip=move(joint,polar(a,random(.008,.142),random(.033,.234)))
+    const c=tint(i%4?0x745641:0x937159,random(.67,1.184))
+    const n0=polar(a,1)
+    const first=g.p.length/3
+    g.vertex(move(base,around,-width),n0,c,0,0,.61)
+    g.vertex(move(base,around,width),n0,c,1,0,.68)
+    g.vertex(move(joint,around,-width*.909),n0,c,0,.7,.88)
+    g.vertex(move(joint,around,width*.851),n0,c,1,.7,.89)
+    g.quad(first+2,first)
+    const n1=move(n0,up,-.71).normalize()
+    g.vertex(move(tip,around,-width*.732),n1,c,.02,1,1.37)
+    g.vertex(move(tip,around,width*.461),n1,c,.9,1,1.38)
+    g.quad(first+4,first+2)
+  }
+}
+
+function fanPalm(g,bark,level,tall,compact){
   const random=jitterSeed(tall?7264:3986),detail=jitterSeed(622158)
-  const y=tall?8.733:7.48
-  const h=tall?.464:.973
+  const y=tall?8.733:compact?7.847:7.48
+  const h=tall?.464:compact?.724:.973
   const top=vec(.186,y,.038)
   stem(bark,[vec(0,-1,0),vec(0,.012,0),vec(0,.438,0),vec(.171,y*.59,0),top],
-    [.437,.389,.272,.209,.174],0xd1bca7,level,19.4)
-  const total=[37,27,18][level]
+    compact?[.651,.588,.489,.432,.357]:[.437,.389,.272,.209,.174],compact?0x936f53:0xd1bca7,level,19.4)
+  if(compact)boots(bark,level)
+  const total=(compact?[51,31,18]:[37,27,18])[level]
   for(let j=0;j<total;j++){
     const f=j/(total-1),a=j*turn+random(-.17,.224)
-    const dry=f<.063
-    const elevation=-.716+2.191*Math.pow(f,.849)-(dry?.351:0)
+    const dry=f<(compact?.052:.063)
+    const elevation=-.716+2.191*Math.pow(f,.849)-(dry?.351:0)+(compact?.126*Math.sin(j*8.137):0)
     const facing=polar(a,Math.cos(elevation),Math.sin(elevation))
     const o=top.clone().add(polar(a,.093,h*(f-.52)*.285))
-    const centre=move(o,facing,random(1.099,1.761))
+    const centre=move(o,facing,random(1.099,1.761)*(compact?1.132:1))
     centre.y=o.y+(centre.y-o.y)*h
-    const frond=tint(dry?0x88603d:0x697e46,(.641+.457*f)*random(.733,1.174))
+    const pigment=compact?(dry?0x735a46:0x586443):(dry?0x88603d:0x697e46)
+    const frond=tint(pigment,(.641+.457*f)*random(.733,1.174))
     limb(g,[o,centre],[.064,.036],level?3:5,tint(0x8e8949,.623+.319*f))
     palmate(g,centre,facing,side(a),h,random(1.319,1.773),frond,level,detail,dry)
   }
@@ -450,7 +482,7 @@ function shrub(g,photos,form,level,roots,shoots){
   }
 }
 
-export const gardenForms=new Set([...gardenBedding,'camellia','citrus','dragon','fescue','raupo','pukio','karamu','horoeka','astelia','nest','creeper','basalt','stone','kiokio','kawakawa','fern','mamaku','nikau','nikauYoung','palm','fan','fanTall','ti','lily','iris','flax','korari','toetoe','sedge','hedge','flowers','scrub','shrub','topiary','manawa','manawaTree'])
+export const gardenForms=new Set([...gardenBedding,'camellia','citrus','dragon','fescue','raupo','pukio','karamu','horoeka','astelia','nest','creeper','basalt','stone','kiokio','kawakawa','fern','mamaku','nikau','nikauYoung','palm','fan','fanTall','fanCompact','ti','lily','iris','flax','korari','toetoe','sedge','hedge','flowers','scrub','shrub','topiary','manawa','manawaTree'])
 export const groundHugging=new Set([...gardenBedding,'fescue','raupo','pukio','kiokio','sedge','astelia','flax','korari','iris','lily','toetoe'])
 export const leafyShrub=new Set(['creeper','shrub','hedge','flowers','scrub','topiary','manawa','manawaTree'])
 export function plant(form,level,cache){
@@ -462,7 +494,7 @@ export function plant(form,level,cache){
   }
   const roots=[],shoots=[]
   const bark=new Surface(),leaves=new Surface(),photos=new Surface()
-  if(form==='fan'||form==='fanTall')fanPalm(leaves,bark,level,form==='fanTall')
+  if(form.startsWith('fan'))fanPalm(leaves,bark,level,form==='fanTall',form==='fanCompact')
   else if(form==='fern'||form==='mamaku')treeFern(leaves,bark,level,form==='mamaku')
   else if(form.startsWith('nikau')||form==='palm')featherPalm(leaves,bark,form,level)
   else if(form==='citrus'||form==='camellia')standard(leaves,level,form==='citrus')

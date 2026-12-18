@@ -213,7 +213,7 @@ function warning(b,d,u,width){
 // handrail and side rails follow the individual flights and landings.
 function flight(b,s,f){
   const {a,b:c,route:r}=s,R=stairWidth
-  if(!stairFlight(b,s,R,0xffc724,.043))b.face('path',0xe2ded5,vertex(a,-R),vertex(c,-R),vertex(c,R),vertex(a,R))
+  if(!stairFlight(b,s,R,0xe9ac32,.033))b.face('path',0xe2ded5,vertex(a,-R),vertex(c,-R),vertex(c,R),vertex(a,R))
   const top=p=>r.launch+1.482+p.len/f.run*r.rise-p.y
   const foot=p=>r.launch-.109-p.y-(f===south?p.len*.064:0)
   const count=Math.max(1,Math.round(s.d/1.33))

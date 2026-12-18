@@ -3,6 +3,7 @@ import {V,PI,TAU,clamp,mix,shade,withSeed,rand} from '../mesh.js'
 import {deckSurface} from './chipseal.js'
 import {rainMaterials} from './rain-tags.js'
 import {lightCrossing,spanSun,crossingTransport} from './harbour-light.js'
+import {laneArrows} from './night-lamps-signals.js'
 import {regionalSun} from './daylight.js'
 import {crossBracing,junctionPlate} from './bridge-steel.js'
 import {pattern,windTime} from '../materials.js'
@@ -436,6 +437,7 @@ function buildCrossing(shared,u){
   mat.bridgeBox=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,color:new T.Color(.668,.697,.678)})
   mat.greenSignal=new T.MeshBasicMaterial({color:new T.Color(.071,2.54,.669)})
   mat.redSignal=new T.MeshBasicMaterial({color:new T.Color(3.64,.05,.012)})
+  laneArrows(mat)
   mat.pennant=flagMaterial()
   mat.bridgeSurf=deckSurface(mat)
   bridgeMaps(mat)

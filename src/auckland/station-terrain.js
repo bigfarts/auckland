@@ -33,6 +33,13 @@ export function stationGrade(x,z,raw){
 // pavement mask. Align to the surveyed hall or escalator frame.
 const approach=stations.get('Maungawhau')[0]
 const slots=[]
+// Keep the only topographic opening beneath MIT inside the actual
+// campus slab. The lobby and the atrium meet at an angled stairwell.
+const terminal=stations.get('Manukau')[0]
+for(const [l,r,a,d] of [[57.262,97.211,-18.891,17.924],[97.091,122.763,-18.87,11.493]]){
+  const [x,z]=groundPoint(terminal,l,a)
+  slots.push({x,z,tx:terminal.tx,tz:terminal.tz,w:r-l,d:d-a})
+}
 for(let i=1;i<westernCut.length;i++){
   const [l,a,c]=westernCut[i-1],[r,f,g]=westernCut[i]
   const [x,z]=groundPoint(approach,l,a)
@@ -79,7 +86,7 @@ export function stationPaving(g,b){
   }
   for(const s of nearbyPlatforms(b.cx,b.cz)){
     if(!s.trench)continue
-    const l=s.left-.11,r=s.name==='Manukau'?54.06:68.309
+    const l=s.left-.11,r=s.name==='Manukau'?43.84:68.309
     g.save()
     g.transform(s.tx,s.tz,-s.tz,s.tx,s.x,s.z)
     g.globalCompositeOperation='destination-out'

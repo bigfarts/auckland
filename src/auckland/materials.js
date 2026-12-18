@@ -15,7 +15,7 @@ import {tunnelMaterials} from './night-lamps-tunnel-finish.js'
 import {reflections,weathering} from '../materials.js'
 export function cityMaterials(mat){
   weathering(mat)
-  mat.diode=signalMaterial()
+  mat.diode=signalMaterial(mat.weather)
   mat.outcrop=coastalStone(mat)
   mat.lookoutRail=new T.MeshStandardMaterial({color:new T.Color(1.14,1.12,1.076),vertexColors:true,
     side:T.DoubleSide,metalness:.237,roughness:.403,envMapIntensity:.989})

@@ -1,3 +1,4 @@
+import {mitAccess} from './station-manukau-access.js'
 import {strandAccess} from './station-strand-access.js'
 import {hubAccess} from './station-hubs.js'
 import {easternAccess} from './station-eastern.js'
@@ -136,3 +137,4 @@ mainLineAccess(connect)
 easternAccess(connect)
 hubAccess(connect)
 strandAccess(connect)
+mitAccess(connect)

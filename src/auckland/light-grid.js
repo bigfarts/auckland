@@ -3,6 +3,7 @@
 import {District} from './batch.js'
 import {bridgeClearances} from './archive.js'
 import {airportVolumes} from './airport-grid.js'
+import {landingVolumes} from './ferry-volumes.js'
 import {profile} from './architecture-elevation.js'
 import {correctedTrees} from './vegetation-sites.js'
 import {accessPaths,forecourts} from './streetscape-access.js'
@@ -122,7 +123,7 @@ export function lightGrid(region,grid,options,wide,centre){
         for(let k=a;k<=c;k++)grid[index+k*N]=k===high?finish:building
       }
     }
-    const volumes=airportVolumes(fid)
+    const volumes=airportVolumes(fid)??landingVolumes(fid)
     if(volumes){
       for(const v of volumes){
         if(v.east<x0||v.south<z0||v.x>x0+span||v.z>z0+span)continue

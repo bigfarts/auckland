@@ -27,6 +27,11 @@ const deckColour=`
   diffuseColor.rgb*=asphalt*mix(1.04,1.69,stains)*clamp(.834+.553*crumbs,.805,1.41);
   diffuseColor.rgb*=mix(.844,1.125,smoothstep(.242,.68,pool));
   float join=stripe((fract((along+.11)/4.42+.5)-.5)*4.42,.0047);
+  #ifdef STATION_PAVERS
+    vec2 seam=abs(fract(P/vec2(.81,.604)+.5)-.5)*vec2(.81,.604);
+    join=max(stripe(seam.x,.0036),stripe(seam.y,.0036));
+    diffuseColor.rgb=vec3(.207,.223,.225)*(.634+.58*grit+.32*stains+.11*pool);
+  #endif
   float kerb=1.-smoothstep(.167,.173,d);
   float white=stripe(d-.078,.0635);
   vec3 paint=vec3(.792,.794,.746)*clamp(.846+weather,.478,1.26);
@@ -133,12 +138,13 @@ const polished=`
   outgoingLight=response/max(sceneGrade,vec3(.012));
 `
 
-function platformMaterial(mat,indoor){
+function platformMaterial(mat,indoor,pavers=false){
   const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.878,
     map:mat.road.map,normalMap:mat.road.normalMap,normalScale:new T.Vector2(.327,.327)})
   if(indoor)m.normalScale.set(.044,.044)
   if(indoor==='britomart')m.defines={BRITOMART:1}
-  m.customProgramCacheKey=()=>indoor==='britomart'?'Britomart stone':indoor?'Inside platform':'Platform asphalt'
+  if(pavers)m.defines={STATION_PAVERS:1}
+  m.customProgramCacheKey=()=>pavers?'Manukau pavers':indoor==='britomart'?'Britomart stone':indoor?'Inside platform':'Platform asphalt'
   m.onBeforeCompile=s=>{
     s.vertexShader=surfaceUV+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nplatformUV=uv;')
@@ -164,6 +170,38 @@ function inside(aggregate){
   return m
 }
 
+// Perforated timber ceiling at the MIT atrium. Alternate the fine
+// veneer direction across a repeated diamond, filtering the holes to
+// an average tone when the viewer reaches the street.
+function campusLining(){
+  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.749,side:T.DoubleSide})
+  m.customProgramCacheKey=()=> 'MIT perforated panels'
+  m.onBeforeCompile=s=>{
+    s.vertexShader=surfaceUV+s.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nplatformUV=uv;')
+    s.fragmentShader=surfaceUV+markings+stationIllumination+s.fragmentShader
+      .replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec2 wood=platformUV;
+        vec2 panel=wood/vec2(.654,1.158);
+        vec2 q=abs(fract(panel)-.5);
+        float k=q.x+q.y;
+        float mask=step(.5,k);
+        float joint=stripe(k-.5,.029);
+        float seam=max(stripe(q.x-.5,.006),stripe(q.y-.5,.003));
+        vec2 dotGrid=wood*vec2(74.,61.);
+        float aa=min(.384,.446*length(fwidth(dotGrid)));
+        float fade=smoothstep(.14,.38,aa);
+        float hole=1.-smoothstep(.243-aa,.277+aa,length(fract(dotGrid)-.5));
+        float grain=.5+.5*sin(wood.x*231.+wood.y*7.21+sin(wood.y*.653)*2.4);
+        vec3 maple=vec3(.86,.723,.583);
+        vec3 oak=vec3(.471,.307,.173);
+        diffuseColor.rgb=mix(oak,maple,joint*.813+.117*mask);
+        diffuseColor.rgb*=1.-seam*.396-.467*mix(hole,.219,fade)-grain*.087*(1.-fade);
+      `).replace('#include <opaque_fragment>',interior+'#include <opaque_fragment>')
+  }
+  return m
+}
 function windScreen(){
   const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.118,metalness:.193,
     transparent:true,depthWrite:false,side:T.DoubleSide,envMapIntensity:.961})
@@ -355,10 +393,12 @@ export function stationMaterials(mat){
   mat.stationCascade=cascade(mat)
   mat.stationTimber=lining()
   mat.stationDeck=platformMaterial(mat,false)
+  mat.stationPavers=platformMaterial(mat,false,true)
   mat.subwayDeck=platformMaterial(mat,true)
   mat.britomartDeck=platformMaterial(mat,'britomart')
   mat.stationInside=inside()
   mat.stationStone=inside(mat.aggregate)
+  mat.stationLining=campusLining()
   mat.stationGlass=windScreen()
   const glow=mat.stationLight=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
   glow.customProgramCacheKey=()=> 'Station luminaire'

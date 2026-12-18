@@ -4,6 +4,7 @@ import {wetGeometry,rainSites} from './rain-common.js'
 import {rainCoverGLSL} from './rain-cover.js'
 import {nearPolishedStation} from './station-reflect.js'
 import {nearAirportFloor} from './airport-reflect.js'
+import {nearWharfFloor} from './ferry-volumes.js'
 
 // Position p has positive view depth. Convert it to world coordinates
 // before measuring slopes, water cover or ripple scales.
@@ -300,7 +301,8 @@ export function rainCache(view,quality){
   function capture(film){
     if(film)return
     const {x,y,z}=view.camera.position
-    const polished=!!view.region&&(nearPolishedStation(x,y,z)||nearAirportFloor(x,y,z,view.region.toRegion))
+    const polished=!!view.region&&(nearPolishedStation(x,y,z)||nearAirportFloor(x,y,z,view.region.toRegion)||
+      nearWharfFloor(x,y,z,view.region.toRegion))
     uniforms.stationGloss.value=polished
     if(!polished&&(weather.weatherMode.value<.5||weather.wetness.value<=.001))return
     const old=renderer.getRenderTarget()

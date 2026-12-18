@@ -160,6 +160,31 @@ function fits(ctx,zone,q,limits){
   q.high=high-y
   return true
 }
+// Two surveyed seats set out side by side sometimes differ by nearly a
+// metre along the normal to the walk. Centre them on one line when
+// possible, leaving both original clearances and the walking strip intact.
+function alignPair(ctx,q){
+  const p=q.p
+  if(p.k!==22||locked(p)!==undefined)return
+  const a=ctx.fitted.find(a=>a.p.k===22&&!a.paired&&d2(a.p,p)<2.39**2&&d2(a.p,p)>1.46**2&&
+    q.tx*a.tx+q.tz*a.tz>.997&&locked(a.p)===undefined)
+  if(!a)return
+  const {tx,tz,nx,nz}=q,dx=q.x-a.x,dz=q.z-a.z
+  const side=dx*tx+dz*tz,depth=dx*nx+dz*nz
+  if(Math.abs(side)<1.185||Math.abs(depth)>1.211||Math.abs(depth)<.069)return
+  const gap=Math.max(.99,Math.abs(side)*.5)*Math.sign(side)
+  const local={...ctx,fitted:ctx.fitted.filter(item=>item!==a)}
+  const zone=nearSite(local,p),first=nearSite(local,a.p)
+  for(const shift of [0,.179,-.179,.349,-.349]){
+    const cx=(a.x+q.x)*.5+nx*shift,cz=(a.z+q.z)*.5+nz*shift
+    const before={...a,tx,tz,nx,nz,yaw:q.yaw,x:cx-gap*tx,z:cz-gap*tz,paired:true}
+    const after={...q,x:cx+gap*tx,z:cz+gap*tz,paired:true}
+    if(d2(before,a.p)>1.42**2||d2(after,p)>1.42**2)continue
+    if(!fits(ctx,first,before,sizes[22])||!fits(ctx,zone,after,sizes[22]))continue
+    Object.assign(a,before);Object.assign(q,after)
+    return
+  }
+}
 function fit(ctx,p){
   const zone=nearSite(ctx,p)
   const fixed=locked(p)
@@ -214,7 +239,7 @@ function fit(ctx,p){
       }
     }
   }
-  if(best)ctx.fitted.push(best)
+  if(best){alignPair(ctx,best);ctx.fitted.push(best)}
 }
 
 export function fittedFurniture(b,all){

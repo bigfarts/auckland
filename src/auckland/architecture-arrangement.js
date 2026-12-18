@@ -116,6 +116,7 @@ function entryPanels(b,p,e,plan,base,ceiling,seed){
 
 export function composition(b,e,p,plan,base,head,rows,street){
   if(!street||p.old||p.shed||e.w<2.131||head-base<2.15)return
+  if(p.eraStyle&&p.eraStyle!=='recent')return
   const seed=noise(e.cx,e.cz,p.id+542)
   const pitch=(head-base)/rows,threshold=base+pitch
   const tall=rows>1&&e.w>3.84
@@ -163,4 +164,3 @@ export function composition(b,e,p,plan,base,head,rows,street){
     for(const x of [q.l-.044,q.r+.044])bead(b,x-.021,x+.021,y-.133,y,.043,.182,line)
   }
 }
-

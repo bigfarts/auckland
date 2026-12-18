@@ -315,10 +315,13 @@ function bays(region,m,row){
   const {cx,cz,nx,nz,w,depth}=row
   if(depth<13.56||w<8.22)return []
   const width=2.6,count=Math.floor((w-1.04)/width)
+  // The mapped Kāinga Tiaki forecourt has .30 m raised palm beds
+  // projecting up to 2.55 m out from the clinic, behind the wheel stops.
+  const setback=m.id===4012550?5.462:4.77
   const result=[]
   for(let i=0;i<count;i++){
     const t=(i+.5-count*.5)*width
-    const x=cx+nz*t+4.77*nx,z=cz-nx*t+4.77*nz
+    const x=cx+nz*t+setback*nx,z=cz-nx*t+setback*nz
     if(region.roadAt(x,z,4.95,usableRoad)||region.roadAt(x,z,1.16,vehicleAccess)||
        region.roadAt(x,z,.84,sidePath)||region.canopy(x,z)>3)continue
     if(region.blocked(x,z,.95)||region.blocked(x-2*nx,z-2*nz,.67)||region.blocked(x+2*nx,z+2*nz,.67))continue
@@ -353,6 +356,101 @@ function loadingPads(region,points){
   }
   return pads
 }
+// A commercial wall can face a narrow service aisle instead of a road.
+// Join a short, unobstructed sill to a parallel survey line. Do not
+// extend the apron beyond the end of a longer warehouse frontage.
+function serviceApron(region,m,e,pads){
+  const {x,z,cx,cz,nx,nz,w}=e
+  if(w<3.1)return
+  const p=region.roadAt(cx,cz,4.43,r=>vehicleAccess(r)&&Math.abs(nx*r.tx+nz*r.tz)<.157)
+  if(!p)return
+  const {road:r}=p
+  const t=(a,b)=>(a-x)*nz-(b-z)*nx
+  const n=(a,b)=>(a-x)*nx+(b-z)*nz
+  const left=t(r.ax,r.az),right=t(r.bx,r.bz)
+  if(Math.max(left,right)<.61||Math.min(left,right)>w-.61)return
+  const d=n(p.x,p.z)
+  if(d<r.half+.147||Math.abs(d-p.d)>.63)return
+  const slope=(nx*r.tx+nz*r.tz)/(nz*r.tx-nx*r.tz)
+  const depth=s=>d+(s-t(p.x,p.z))*slope-r.half+.207
+  const end=w<19.72?8.3:1.447
+  const lo=Math.max(-.331,Math.min(left,right)-end)
+  const hi=Math.min(w+.331,Math.max(left,right)+end)
+  if(hi-lo<2.12||Math.min(depth(lo),depth(hi))<.14||Math.max(depth(lo),depth(hi))>5.62)return
+  const xy=(a,b)=>[x+a*nz+b*nx,z-a*nx+b*nz]
+  for(let s=lo+.622;s<hi;s+=1.663){
+    const extent=depth(s)
+    for(let h=Math.min(.866,extent*.6);h<extent;h+=1.353){
+      const [a,c]=xy(s,h)
+      if(region.blocked(a,c,.269,t=>t!==m)||region.roadAt(a,c,.17,usableRoad))return
+    }
+  }
+  pads.push({points:[xy(lo,-.056),xy(hi,-.056),xy(hi,depth(hi)),xy(lo,depth(lo))],sealed:true,service:r.id})
+}
+
+// At a corner the nearest carriageway can be behind the secondary
+// facade. Test the actual footpath chords along each frontage instead.
+// Only pave their overlapping length. A second building between the shop
+// and the public path ends the connection there, even in a retail zone.
+function walkAprons(region,m,e,pads,outer){
+  const {x,z,cx,cz,nx,nz,w}=e
+  const limit=7.16
+  const u=(a,b)=>(a-x)*nz-(b-z)*nx
+  const v=(a,b)=>(a-x)*nx+(b-z)*nz
+  const xy=(a,b)=>[x+a*nz+b*nx,z-a*nx+b*nz]
+  // At a mitred arcade corner extend to the outer eave. The public
+  // pavement turns at that corner, not the recessed shop window.
+  const lo=outer?clamp(u(outer.x,outer.z),-3.722,0)-.314:-.314
+  const hi=outer?clamp(u(outer.u,outer.v),w,w+3.722)+.314:w+.314
+  const include=t=>t!==m&&t.r[6]!==11
+  for(const r of region.segments(cx,cz,Math.hypot(limit,Math.max(hi-w*.5,w*.5-lo))+.4)){
+    if(r.k!==10&&r.k!==12||r.flags&14||(r.flags>>10&3)===2)continue
+    if(Math.abs(nx*r.tx+nz*r.tz)>.557)continue
+    let a=u(r.ax,r.az),b=u(r.bx,r.bz),d=v(r.ax,r.az),f=v(r.bx,r.bz)
+    if(a>b){const o=a,h=d;a=b;d=f;b=o;f=h}
+    if(b-a<.152||b<-.12||a>w+.12||Math.min(d,f)>limit||Math.max(d,f)<.18)continue
+    const slope=(f-d)/(b-a)
+    const projection=t=>d+(t-a)*slope
+    let left=Math.max(lo,a-.388),right=Math.min(hi,b+.388)
+    if(projection(left)>limit)left=a+(limit-d)/slope
+    if(projection(right)>limit)right=a+(limit-d)/slope
+    if(projection(left)<.18)left=a+(.18-d)/slope
+    if(projection(right)<.18)right=a+(.18-d)/slope
+    if(right-left<.362)continue
+    const count=Math.ceil((right-left)/2.168)
+    let start
+    for(let i=0;i<=count;i++){
+      const l=left+(right-left)*i/count
+      let clear=i<count
+      if(clear){
+        const t=l+(right-left)*.5/count,depth=projection(t)
+        for(let h=Math.min(1.21,depth*.53);h<depth;h+=1.612){
+          const [a,c]=xy(t,h)
+          if(region.blocked(a,c,.263,include)){clear=false;break}
+        }
+      }
+      if(clear)start??=l
+      else if(start!=null){
+        pads.push({points:[xy(start,-.127),xy(l,-.127),
+          xy(l,projection(l)+.136),xy(start,projection(start)+.136)],footway:r.id,shop:m.id})
+        start=undefined
+      }
+    }
+  }
+}
+
+// Surveyed outlines include many shop awnings. Use the exact inset
+// wall ring so the arcade remains fully paved even at a mitred corner.
+function arcadeAprons(walk,points,pads){
+  if(!walk.path||walk.path.length!==2*points.length)return
+  for(let i=0;i<points.length;i++){
+    const j=(i+1)%points.length
+    const [x,z]=points[i],[u,v]=points[j]
+    const a=walk.path[i*2],b=walk.path[i*2+1],c=walk.path[j*2],d=walk.path[j*2+1]
+    if(Math.abs((a+c-x-u)*(v-z)-(b+d-z-v)*(u-x))<.125)continue
+    pads.push({points:[[x,z],[u,v],[c,d],[a,b]]})
+  }
+}
 function apronPlan(region,m){
   if(dismantled.has(m.id))return
   if(apronCache.has(m))return apronCache.get(m)
@@ -368,17 +466,25 @@ function apronPlan(region,m){
   const points=corners(m.r[1],m.s)
   const pads=[]
   let longest
+  const outer=edges(points)
+  if(walk.lines)arcadeAprons(walk,points,pads)
+  const shop=!deck&&(!!walk.lines||region.zone(m.x,m.z)===1)
   if(works)pads.push(...loadingPads(region,points))
   else if(k===11||walk.cover)pads.push({points})
-  else for(const e of walk.lines||edges(points)){
+  else for(const [index,e] of (walk.lines||outer).entries()){
     if(e.w<1.34)continue
     const {cx,cz,nx,nz,w}=e
     // Along compact parking decks (e.g. Lorne and Kitchener Streets)
     // the footway continues all the way to the grille beside the ramp.
     const p=region.roadAt(cx,cz,deck?7.2:k===4?22:14,commercialRoad)
-    if(!p||(p.x-cx)*nx+(p.z-cz)*nz<p.d*.607)continue
+    if(!p||(p.x-cx)*nx+(p.z-cz)*nz<p.d*.607){
+      if(shop||k===4){
+        serviceApron(region,m,e,pads)
+        walkAprons(region,m,e,pads,walk.lines&&outer[index])
+      }
+      continue
+    }
     const depth=Math.max(1,p.d-p.road.half+.92)
-    const shop=!deck&&(!!walk.lines||region.zone(m.x,m.z)===1)
     const row={cx,cz,nx,nz,w,depth,loading:deck,shop}
     pads.push(row)
     if(depth>=13.56&&Math.abs(p.road.tx*nx+p.road.tz*nz)<.342&&(!longest||w>longest.w))longest=row

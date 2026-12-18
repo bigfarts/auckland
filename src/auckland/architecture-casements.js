@@ -93,6 +93,12 @@ function fanlight(b,l,r,a,c,z,tint,frame,uv,angle){
 function partition(p,win){
   const {seed,w,lead}=win
   if(w<1.146)return [0,1]
+  if(!win.sliding){
+    if(p.eraStyle==='ranch'&&w>1.79)return [0,.231,.769,1]
+    if(p.eraStyle==='postwar'||p.eraStyle==='colonial')
+      return w>2.61?[0,.25,.5,.75,1]:w>1.739?[0,.333,.667,1]:[0,.5,1]
+    if(p.eraStyle==='country'&&w>1.841)return [0,.38,.62,1]
+  }
   if(p.pavilion&&w>1.967)return seed>.712?[0,.242,.684,.842,1]:[0,.206,.794,1]
   if(p.bungalow){
     if(w>2.62&&seed>.531)return [0,.204,.5,.796,1]
@@ -106,20 +112,57 @@ function partition(p,win){
   return seed>.43?[0,.5,1]:[0,.381,1]
 }
 
+// Use the same pane widths and mullion heights beyond the reveal LOD.
+// These are flat strips with a single physical sill and a head flashing.
+export function groupedLight(b,p,win){
+  if(!win||!p.eraStyle||p.eraStyle==='recent')return false
+  const {x,y,l,r,w,h,sliding}=win
+  const parts=partition(p,win),a=y-h*.5,c=y+h*.5
+  const transom=win.transom??(sliding||h<.721?null:
+    p.eraStyle==='postwar'?.678:p.eraStyle==='colonial'?.5:p.eraStyle==='country'?.698:.751)
+  const X=t=>x+w*(t-.5),Y=t=>y+h*(t-.5)
+  const image=p.eraStyle==='ranch'&&!sliding&&parts.length===4&&!win.transom
+  for(const t of parts)front(b,X(t)-.031,X(t)+.031,a-.032,c+.032,.119,p.frame)
+  for(const v of [a,c])front(b,l,r,v-.029,v+.029,.116,p.frame)
+  if(transom){
+    const v=Y(transom)
+    if(image){
+      front(b,l,X(parts[1]),v-.024,v+.024,.115,p.frame)
+      front(b,X(parts[2]),r,v-.024,v+.024,.115,p.frame)
+    }else front(b,l,r,v-.026,v+.026,.115,p.frame)
+    if(p.eraStyle==='colonial'&&h>.831){
+      for(let i=1;i<parts.length;i++){
+        if(X(parts[i])-X(parts[i-1])<.437)continue
+        const u=X((parts[i-1]+parts[i])*.5)
+        front(b,u-.014,u+.014,a,c,.106,p.frame)
+      }
+      if(h>1.158&&p.salt%4!==1)for(const t of [.5*transom,.5+.5*transom]){
+        const y=Y(t)
+        front(b,l,r,y-.014,y+.014,.107,p.frame)
+      }
+    }
+  }
+  bead(b,l-.096,r+.096,a-.106,a-.023,.021,.179,p.brick?shade(p.body,.832):p.trim)
+  front(b,l-.085,r+.085,c+.041,c+.084,.111,p.frame)
+  return true
+}
+
 function framedLight(b,p,win,z){
   const {x,y,w,h,seed,sliding,l,r,a,c}=win
   const tint=shade(pick(glass),.914+seed*.222)
-  const wood=p.bungalow||!p.modern&&p.salt%3===0
+  const colonial=p.eraStyle==='colonial',postwar=p.eraStyle==='postwar'
+  const ranch=p.eraStyle==='ranch'
+  const wood=colonial||postwar||p.eraStyle==='country'||p.bungalow||!ranch&&!p.modern&&p.salt%3===0
   const frame=p.bungalow&&p.salt%3===0?white:p.frame
   const parts=partition(p,win)
   const meeting=win.transom??((sliding||h<.721||p.modern&&p.salt%3!==0)?null:
-    p.bungalow?.721:wood?.698:.751)
+    p.bungalow?.721:colonial?.5:postwar?.678:wood?.698:.751)
   const bar=wood?.062:.046
   const s=bar*.5
   const X=t=>x+w*(t-.5),Y=t=>y+h*(t-.5)
-  const tilt=meeting&&h>1.206&&seed>.696&&(!win.transom||h*(1-meeting)<.617)
+  const tilt=!colonial&&meeting&&h>1.206&&seed>.696&&(!win.transom||h*(1-meeting)<.617)
   const j=seed>.872?parts.length-2:0
-  const divided=p.bungalow&&seed>.27
+  const divided=p.bungalow&&seed>.27||postwar&&p.salt%5===1&&seed>.482
   const rail=meeting!=null?Y(meeting):0
   glassFace(b,x,y,z,w+.02,h+.02,tint)
   // Narrow putty bead or dry glazing gasket behind the moving section.
@@ -133,8 +176,28 @@ function framedLight(b,p,win,z){
     bead(b,l,r,v-s,v+s,z+.009,z+.051,frame)
   }
   if(meeting){
-    front(b,l,r,rail-s-.008,rail+s+.008,z+.013,wood?putty:seal)
-    bead(b,l,r,rail-s,rail+s,z+.012,z+.057,frame)
+    // On a ranch picture-window the upper lights pivot independently
+    // at both ends. Leave the large fixed pane in the centre unbroken.
+    const picture=ranch&&!sliding&&parts.length===4&&!win.transom
+    const spans=picture?[[l,X(parts[1])],[X(parts[2]),r]]:[[l,r]]
+    for(const [left,right] of spans){
+      front(b,left,right,rail-s-.008,rail+s+.008,z+.013,wood?putty:seal)
+      bead(b,left,right,rail-s,rail+s,z+.012,z+.057,frame)
+    }
+    if(colonial&&h>.831){
+      const m=.013
+      for(let i=1;i<parts.length;i++){
+        if(X(parts[i])-X(parts[i-1])<.437)continue
+        const u=X((parts[i-1]+parts[i])*.5)
+        front(b,u-m-.006,u+m+.006,a,c,z+.018,putty)
+        front(b,u-m,u+m,a,c,z+.031,frame)
+      }
+      if(h>1.158&&p.salt%4!==1)for(const j of [.5*meeting,.5+.5*meeting]){
+        const y=Y(j)
+        front(b,l,r,y-m-.006,y+m+.006,z+.019,putty)
+        front(b,l,r,y-m,y+m,z+.032,frame)
+      }
+    }
     if(divided)for(let i=1;i<parts.length;i++){
       if(tilt&&i===j+1)continue
       const u=X((parts[i-1]+parts[i])*.5)
