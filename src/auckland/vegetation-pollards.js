@@ -277,6 +277,7 @@ export function vaultedCrown(id){
     const floor=3.757+1.078*clamp((tip.z-.197)*.819,0,1)
     if(tip.y<floor-.38)continue
     tip.y=Math.max(tip.y,floor)
+    limb.carrier=true
     wood([p,side,tip],[.023,.013,.0035],3)
     crownTip({p:tip,n:5,sky:.294},side,.827)
   }
@@ -317,7 +318,7 @@ export function vaultedCrown(id){
       const last=move(from,branch).addScaledVector(heading,.146)
       const mid=between(from,last,.528).add(jitter(.116,.081))
       const span=width*spare(.264,.644)
-      wood([from,mid,last],[span,span*.68,.0036],3)
+      wood([from,mid,last],[span,span*.68,.0036],3).carrier=true
       for(let j=0;j<5;j++){
         if(!j&&spare()<.431)continue
         const start=j===4?last:j<2?between(from,mid,.417+.436*j):between(mid,last,.227+(j-2)*.479)
@@ -383,7 +384,7 @@ export function vaultedCrown(id){
       tip.y=Math.max(tip.y,verge(tip.z)+.107)
       const mid=move(between(p,tip,.513),dir,.129).add(jitter(.063))
       const radius=Math.min(.032,radii[k]*.667)
-      wood([p,mid,tip],[radius,radius*.683,.0031],3)
+      wood([p,mid,tip],[radius,radius*.683,.0031],3).carrier=true
       const n=k>4?4:3
       for(let q=0;q<n;q++){
         const base=q<2?between(p,mid,.523+.401*q):between(mid,tip,.476+.494*(q-2))

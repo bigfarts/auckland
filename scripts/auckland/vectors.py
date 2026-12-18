@@ -184,7 +184,9 @@ class Vector:
             if len(p)<2:continue
             name=shorten(t.get('name'))
             x,y=p[0];closed=len(p)>3 and p[0]==p[-1]
-            if closed and 'building' in t:
+            # A surveyed site boundary can enclose several actual buildings.
+            # An explicit negative tag must not create walls around the site.
+            if closed and 'building' in t and t['building'] != 'no':
                 k=0
                 for a in ('building','amenity','shop','tourism','parking','office','landuse'):
                     k=buildTypes.get(t.get(a),0)

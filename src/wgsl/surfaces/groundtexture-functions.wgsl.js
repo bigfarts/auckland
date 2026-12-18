@@ -42,7 +42,9 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
         var wear = smoothstep(0.027f, 0.118f, tar.x) * (0.583f + 0.34f * old);
         var mark = mix(vec3f(0.678f, 0.428f, 0.042f), vec3f(0.732f, 0.725f, 0.642f), vec3(white));
         var chipseal = textureColour * (0.81f + 0.225f * old);
-        chipseal = weatheredChip(xz, uv, chipseal, fracture, ids.x, stroke);
+        let busZone = smoothstep(0.12f, 0.91f, ids.y - ids.z - (1f - ids.x));
+        let bareRoad = (1f - stroke) * (1f - busZone);
+        chipseal = weatheredChip(xz, uv, chipseal, fracture, ids.x, stroke, bareRoad);
         var sealTone = 0.776f;
         if (scene.photoArea.z > 0f) {
             let photoUV = ((xz - scene.photoArea.xy) / vec2(1200f) - vec2(0.5f)) * scene.photoArea.z + vec2(0.5f);
@@ -66,7 +68,6 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
         chipseal *= 1f - (0.059f + 0.196f * film) * bind;
         landRoughness = clamp(landRoughness - 0.051f * bind - 0.063f * (1f - sunBleach) + 0.118f * dampSilt,
             0.631f, 0.987f);
-        let busZone = smoothstep(0.12f, 0.91f, ids.y - ids.z - (1f - ids.x));
         let close = 1f - smoothstep(0.032f, 0.181f, length(fwidth(xz)));
         if (stroke > 0.001f || busZone > 0.001f) {
             let margin = 1f - smoothstep(0.382f, 0.96f, lanePaint);
@@ -125,7 +126,7 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
             let foot = length(lane);
             let worn = flecks(xz * 0.249f) + 0.421f * flecks(xz * 1.837f);
             let sweep = 1f - smoothstep(0.033f, 0.161f, abs(foot - 5.12f));
-            var red = weatheredChip(xz, uv3, asphalt * vec3f(0.369f, 0.226f, 0.212f), fracture, 1f, 0f);
+            var red = weatheredChip(xz, uv3, asphalt * vec3f(0.369f, 0.226f, 0.212f), fracture, 1f, 0f, 0f);
             red *= 0.796f + 0.281f * worn - 0.165f * sweep;
             landSlope = relief(uv3, 0f) * 0.713f;
             landRoughness = 0.858f;
@@ -558,7 +559,7 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
         if (ids.z > 0.82f) {
             let uv7 = binderUV(xz);
             let chip3 = textureSample(roadbedMap, roadbedSampler, uv7).xyz * vec3f(0.367f, 0.378f, 0.383f);
-            var court2 = weatheredChip(xz, uv7, chip3, fracture, 1f, 0f);
+            var court2 = weatheredChip(xz, uv7, chip3, fracture, 1f, 0f, 0f);
             sealedTar = smoothstep(0.82f, 0.98f, ids.z);
             let walk = (1f - smoothstep(0.012f, 0.049f, abs(label - 0.84706f))) * smoothstep(0.94f, 0.99f, ids.z);
             court2 *= mix(vec3f(1f), vec3f(0.561f, 0.583f, 0.608f), vec3(walk));

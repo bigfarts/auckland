@@ -15,17 +15,27 @@ const turn=2.39996323
 // leaves are visible from below when walking beside a tall garden wall.
 const innerMargin=[[.267,.437],[.727,.478]]
 const outerMargin=[[.191,.351],[.546,.499],[.851,.366]]
+const rimMargin=[[.132,.298],[.394,.478],[.712,.466],[.909,.284]]
 
-function leaf(g,root,dir,length,width,tone,roll,level,outer){
+function leaf(g,root,dir,length,width,tone,roll,level){
   const right=axisFor(dir,roll),normal=cross(right,dir)
   if(normal.y<0){normal.negate();right.negate()}
   if(level)return distant(g,root,dir,length,width,tone,right,normal)
+  // A large blade facing the open side can be several times more
+  // conspicuous than the last leaf on the same twig. Spend the extra
+  // margin segments where they contribute to the hedge silhouette.
+  const mid=move(root,dir,length*.535)
+  const radius=Math.hypot(mid.x,mid.z)
+  const facing=Math.abs(mid.x*normal.x+mid.z*normal.z)/Math.max(.01,radius)
+  const area=length*width
+  const exposure=radius+.35*Math.max(0,mid.y-6)+2.7*area+.45*facing
+  const margin=exposure>4.63?rimMargin:exposure>4.055?outerMargin:innerMargin
   const lean=.124*roll
   const fall=(.194+.086*roll)*length
   const crown=width*(.423-.163*roll)
   const k=g.vertex(root,normal,tone,.5,0,.667)
   let j=k
-  for(const [t,r] of outer?outerMargin:innerMargin){
+  for(const [t,r] of margin){
     for(const side of [-1,1]){
       const f=t+side*lean*(.694-.475*t)
       const x=side*r+lean*f*(1-f)
@@ -80,7 +90,7 @@ function twig(g,start,end,level,key,light){
     const length=!level&&!outer?span*1.379:span
     const width=length*rnd(.494,.641)*[1,1.35,1.431][level]
     const roll=rnd(-1.081,1.081)
-    leaf(g,seat,dir,length,width,color,roll,level,outer)
+    leaf(g,seat,dir,length,width,color,roll,level)
   }
 }
 

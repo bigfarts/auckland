@@ -2,6 +2,7 @@
 // walking sheet has a different outline, building class or fitted roof.
 // Register one exact span per building, regardless of how many of those
 // sources changed. Never discover a building from its new centre.
+import {retiredRanges} from './architecture-overlap-data.js'
 import {registeredPages} from './architecture-registration-data.js'
 import {shapeHash} from './architecture-clearance.js'
 import {applyInstitution} from './architecture-institution-use.js'
@@ -17,14 +18,15 @@ export function surveyBuildings(i,j,rows){
     r[11]??=[]
   }
   applyInstitution(i,j,rows)
-  applyReconciliation(i,j,rows)
+  applyReconciliation(i,j,rows,true)
   return rows
 }
 
 export function registeredBuildings(i,j,p,n,size,prior){
   const page=readRegistration(registeredPages[i+'_'+j])
   const current=applyRanges(page,i,j,p,n,size,prior)
-  return applyRanges(infillPage(i,j),i,j,p,n,size,current)
+  const filled=applyRanges(infillPage(i,j),i,j,p,n,size,current)
+  return applyRanges(retiredRanges[i+'_'+j],i,j,p,n,size,filled)
 }
 
 function applyRanges(page,i,j,p,n,size,prior){

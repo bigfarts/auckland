@@ -1,6 +1,7 @@
 // Source rings are in local decimetres. Reconcile them before constructing
 // the spatial index so collision, vegetation, frontage and street geometry
 // all share one owner and the same entrances.
+import {retiredPlans} from './architecture-overlap-data.js'
 import {outlinePages} from './architecture-reconcile-data.js'
 import {structureStamp} from './architecture-plan-stamp.js'
 import {applyInfill} from './architecture-infill.js'
@@ -39,11 +40,22 @@ function rebase(r,p){
 
 // Edits are accepted only against the contour and base actually audited.
 // A newer survey, an already-repaired plan or a different courtyard wins.
-export function applyReconciliation(i,j,rows){
+export function applyReconciliation(i,j,rows,partial=false){
   applyInfill(i,j,rows,rebase)
-  const page=outlinePages[i+'_'+j]
-  if(!page)return
-  const byId=new Map(page.map(q=>[q[0],q]))
+  const key=i+'_'+j,page=outlinePages[key],retired=retiredPlans[key]
+  if(!page&&!retired)return
+  const byId=new Map(page?.map(q=>[q[0],q]))
+  // Recheck the host when it belongs to this sheet. Cross-sheet hosts
+  // are checked during registration. A skyline list can contain only
+  // one tall volume, even when the complete street sheet holds both.
+  if(retired)for(const change of retired){
+    const [id,,,host,digest,at]=change
+    if(!partial&&at===key){
+      const other=rows.find(r=>r[0]===host)
+      if(!other||structureStamp(other)!==digest)continue
+    }
+    byId.set(id,change)
+  }
   let kept=0,parts
   for(const r of rows){
     const change=byId.get(r[0])

@@ -311,7 +311,9 @@ export function roller(b,p,g,base,head,grade,hole=null){
       if(i===0||i===n-1){
         const u=i===0?l:r,g=i===0?a:c
         const low=Math.min(g-.247,grade(u,.19)-.209)
-        b.face('paint',0x75726a,[u,low,rear],[u,low,1.093],[u,g,1.093],[u,y,rear],null,[.318,.411,.953,.883])
+        // Paint is single-sided. Wind each cheek out toward its verge.
+        if(i===0)b.face('paint',0x75726a,[u,low,rear],[u,low,1.093],[u,g,1.093],[u,y,rear],null,[.318,.411,.953,.883])
+        else b.face('paint',0x75726a,[u,low,1.093],[u,low,rear],[u,y,rear],[u,g,1.093],null,[.411,.318,.883,.953])
       }
     }
   }

@@ -1047,41 +1047,57 @@ fn binderGain_roadbed(uv: vec2f) -> vec3f {
 }
 `
 
-export const weatheredChip=`
-fn weatheredChip(p: vec2f, uv: vec2f, colour: vec3f, old: vec3f, coating: f32, paint: f32) -> vec3f {
-    var adjustedColour_3 = colour;
-    adjustedColour_3 *= binderGain_roadbed(uv);
+// Both road finishes share the aggregate and wheel wear model. The
+// lighter variant has no measured height/roughness texture bound.
+const roadFinish=(scan='')=>/* wgsl */ `
+fn weatheredChip(p: vec2f, uv: vec2f, colour: vec3f, old: vec3f, coating: f32,
+                 paint: f32, bareRoad: f32) -> vec3f {
+    var binder = colour;
+    binder *= binderGain_roadbed(uv);
     let chips = p * 0.534f;
     let grit = stoneLayer(chips, 7f);
     let flecksResult = flecks(p * 0.295f);
     let patchTone = flecksResult + 0.31f * flecks(p * 0.751f) + 0.117f * flecks(p * 4.684f);
     let fade = smoothstep(0.418f, 0.946f, patchTone);
-    let macro_ = flecks(p * 0.074f) + 0.31f * flecks(p * 0.801f);
+    let weathering = flecks(p * 0.074f) + 0.31f * flecks(p * 0.801f);
     let split = 1f - smoothstep(0.024f, 0.061f, old.y);
     let fleck = wornBinder(grit);
     let rut = 1f - smoothstep(0.723f, 0.984f, coating);
-    adjustedColour_3 *= 0.666f + 0.179f * fade + 0.307f * macro_;
+    binder *= 0.666f + 0.179f * fade + 0.307f * weathering;
     let area = abs(dot(dpdx(p), vec2f(dpdy(p).y, -dpdy(p).x)));
     let fine = 1f - smoothstep(0.014f, 0.091f, sqrt(area));
     let face = smoothstep(0.056f, 0.151f, grit.x);
     roadPits = 1f - smoothstep(0.024f, 0.079f, grit.x);
-    sealAge = clamp(0.39f * macro_ + 0.53f * fade + 0.18f * rut, 0f, 1f);
+    sealAge = clamp(0.39f * weathering + 0.53f * fade + 0.18f * rut, 0f, 1f);
     let stone = (face - 0.21f) * 0.396f + (fleck - 0.13f) * 0.318f - (roadPits - 0.461f) * 0.184f;
     let granite = clamp((grit.x - 0.065f) * 4.83f + (grit.y - 0.042f) * 5.51f, -0.441f, 0.783f);
-    adjustedColour_3 *= 0.921f + fine * (stone + granite * (0.893f - 0.421f * rut));
-    adjustedColour_3 += vec3f(0.043f, 0.042f, 0.04f) * smoothstep(0.126f, 0.242f, grit.x);
+    // Binder obscures light aggregate in recent repairs and compacted
+    // wheel tracks. Exposed stone follows the same ageing pattern as
+    // the broad seal colour. Keep some relief in the darker pores.
+    let exposure = clamp(0.62f * fade + 0.38f * weathering, 0f, 1f);
+    let mineral = mix(1f, (0.355f + 0.425f * exposure) * (1f - 0.397f * rut), bareRoad);
+    let grain = stone + granite * (0.893f - 0.421f * rut);
+    let grainGain = mineral * grain + 0.097f * min(grain, 0f) * bareRoad;
+    let facet = smoothstep(0.126f, 0.242f, grit.x);
+    binder *= 0.921f + fine * grainGain;
+    binder += vec3f(0.043f, 0.042f, 0.04f) * (facet * mineral * mineral);
+    binder *= mix(1f, 0.812f + 0.078f * exposure, bareRoad);
     let craze = split * smoothstep(0.424f, 0.769f, patchTone) * (0.179f + 0.821f * fine);
-    adjustedColour_3 *= 1f - 0.684f * craze;
-    adjustedColour_3 *= clamp(1.765f * coating - 0.765f, 0.511f, 1f);
+    binder *= 1f - 0.684f * craze;
+    binder *= clamp(1.765f * coating - 0.765f, 0.511f, 1f);
     landRoughness = 0.924f - 0.076f * fade - 0.123f * rut;
-    let surface = textureSample(reliefMapTexture, reliefMapSampler, uv).xyz;
-    landRoughness = clamp(landRoughness + 1.876f * (surface.z - 0.931f), 0.682f, 0.985f);
-    adjustedColour_3 *= clamp(1f + 1.08f * (surface.x - 0.966f), 0.74f, 1.065f);
+${scan}
     landSlope = relief(uv, 0f) * mix(0.749f - 0.208f * rut, 0.255f, paint);
     landSlope += relief(chips, 4f) * ((0.118f + 0.302f * roadPits + 0.362f * craze) * fine * (1f - paint));
-    return adjustedColour_3;
+    return binder;
 }
 `
+
+export const weatheredChip=roadFinish(/* wgsl */ `
+    let surface = textureSample(reliefMapTexture, reliefMapSampler, uv).xyz;
+    landRoughness = clamp(landRoughness + 1.876f * (surface.z - 0.931f), 0.682f, 0.985f);
+    binder *= clamp(1f + 1.08f * (surface.x - 0.966f), 0.74f, 1.065f);
+`)
 
 export const alignedGroundGroundEdge=`
 fn alignedGround(p: vec3f, grid: vec2f, band: f32) -> f32 {
@@ -1159,35 +1175,4 @@ fn binderUV(xz: vec2f) -> vec2f {
 }
 `
 
-export const weatheredChipGroundFlat=`
-fn weatheredChip(p: vec2f, uv: vec2f, colour: vec3f, old: vec3f, coating: f32, paint: f32) -> vec3f {
-    var adjustedColour_3 = colour;
-    adjustedColour_3 *= binderGain_roadbed(uv);
-    let chips = p * 0.534f;
-    let grit = stoneLayer(chips, 7f);
-    let flecksResult = flecks(p * 0.295f);
-    let patchTone = flecksResult + 0.31f * flecks(p * 0.751f) + 0.117f * flecks(p * 4.684f);
-    let fade = smoothstep(0.418f, 0.946f, patchTone);
-    let macro_ = flecks(p * 0.074f) + 0.31f * flecks(p * 0.801f);
-    let split = 1f - smoothstep(0.024f, 0.061f, old.y);
-    let fleck = wornBinder(grit);
-    let rut = 1f - smoothstep(0.723f, 0.984f, coating);
-    adjustedColour_3 *= 0.666f + 0.179f * fade + 0.307f * macro_;
-    let area = abs(dot(dpdx(p), vec2f(dpdy(p).y, -dpdy(p).x)));
-    let fine = 1f - smoothstep(0.014f, 0.091f, sqrt(area));
-    let face = smoothstep(0.056f, 0.151f, grit.x);
-    roadPits = 1f - smoothstep(0.024f, 0.079f, grit.x);
-    sealAge = clamp(0.39f * macro_ + 0.53f * fade + 0.18f * rut, 0f, 1f);
-    let stone = (face - 0.21f) * 0.396f + (fleck - 0.13f) * 0.318f - (roadPits - 0.461f) * 0.184f;
-    let granite = clamp((grit.x - 0.065f) * 4.83f + (grit.y - 0.042f) * 5.51f, -0.441f, 0.783f);
-    adjustedColour_3 *= 0.921f + fine * (stone + granite * (0.893f - 0.421f * rut));
-    adjustedColour_3 += vec3f(0.043f, 0.042f, 0.04f) * smoothstep(0.126f, 0.242f, grit.x);
-    let craze = split * smoothstep(0.424f, 0.769f, patchTone) * (0.179f + 0.821f * fine);
-    adjustedColour_3 *= 1f - 0.684f * craze;
-    adjustedColour_3 *= clamp(1.765f * coating - 0.765f, 0.511f, 1f);
-    landRoughness = 0.924f - 0.076f * fade - 0.123f * rut;
-    landSlope = relief(uv, 0f) * mix(0.749f - 0.208f * rut, 0.255f, paint);
-    landSlope += relief(chips, 4f) * ((0.118f + 0.302f * roadPits + 0.362f * craze) * fine * (1f - paint));
-    return adjustedColour_3;
-}
-`
+export const weatheredChipGroundFlat=roadFinish()

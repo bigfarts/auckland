@@ -12,7 +12,7 @@ export function laterals(id,limbs,wood,crownTip){
   const clipped=p=>Math.abs(p.x)>4.149||Math.abs(p.z)>4.141
   const limit=p=>2.743+1.477*clamp((p.z+.371)*.92,0,1)
 
-  function more(path,r,lush){
+  function more(path,r,lush,shortened){
     const last=path.length-1
     for(let i=1;i<last;i++){
       const p=path[i]
@@ -22,14 +22,20 @@ export function laterals(id,limbs,wood,crownTip){
       const side=i%2?-1:1
       const a=tangent+side*rnd(.741,1.309)
       const v=polar(a,rnd(.231,.527),rnd(.161,.481))
-      const start=between(p,path[i+1],rnd(.018,.327))
+      const t=rnd(.018,.327),start=between(p,path[i+1],t)
       const mid=move(start,v,.473).addScaledVector(stem,.129).add(wiggle(.051))
       const end=move(start,v).addScaledVector(stem,rnd(.17,.436))
       const rise=polar(a+side*rnd(-.552,.361),rnd(.064,.214),rnd(.107,.266))
       const tip=move(end,rise)
       if(clipped(tip))continue
       const w=Math.min(.019,Math.max(.003,r[i]*rnd(.329,.628)))
-      wood([start,mid,end,tip],[w,w*.71,w*.361,.0017],3)
+      const twig=wood([start,mid,end,tip],[w,w*.71,w*.361,.0017],3)
+      if(shortened){
+        // On the reduced shoot only the midpoint and both ends
+        // survive. Carry the bearing through that same reduction.
+        const half=last/2,from=i<half?0:half
+        twig.bearing=[path[from],path[from+half],(i+t-from)/half]
+      }
       if(tip.y>limit(tip)&&rnd()<(lush?.74:.39))
         crownTip({p:tip,n:4,sky:rnd(.241,.572)},end,rnd(.527,.763))
       if(rnd()>.473)continue
@@ -64,7 +70,7 @@ export function laterals(id,limbs,wood,crownTip){
     r.push(.0031)
     m.path=path
     m.r=r
-    more(path,r,lush||len>2)
+    more(path,r,lush||len>2,m.rank===3)
   }
 
   for(const m of live){

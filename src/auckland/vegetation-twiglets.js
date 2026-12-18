@@ -420,24 +420,30 @@ export function leafJoint(g,m){
   }
 }
 
-// A narrow terminal appears well below one pixel at this range.
-// Save the bent, two-diameter section for forks and long laterals.
-// Spending one face on each short spur keeps the whole lower canopy
-// supported instead of dropping its small branches independently.
+// The final carrier keeps its bend when a lateral springs from it,
+// even if a straight chord would fit the top of the canopy. Reuse
+// each pair of timber vertices where the next shoot leaves that joint.
 function smallFork(g,m,support){
-  const {path,r,c,phase}=m
-  const base=path[0],end=path.at(-1)
-  const span=base.distanceToSquared(end)
+  const {path,r,c,phase}=m,{joints,roots}=support
+  const base=m.bearing?between(...m.bearing):path[0],end=path.at(-1),span=base.distanceToSquared(end)
   const width=Math.max(.0158,r[0]*1.143)
-  if(m.foliated&&span<.186){
-    spur(g,base,end,width*1.217,c,phase)
-  }else if(m.foliated&&span<.79){
-    taper(g,base,end,width,c)
-  }else{
-    const bend=support.roots.has(path[1])||m.foliated||path.length>3
-    const knot=bend?path[path.length>>1]:end
-    shootFork(g,base,knot,bend?end:null,null,width,c,.877,support.joints)
+  const pivot=m.carrier||roots.has(path[1])
+  if(!pivot&&!roots.has(end)&&span<.79){
+    const join=joints.get(base)
+    const aligned=join&&Math.abs(end.clone().sub(base).normalize().dot(join.side))<.829
+    if(span<.324){
+      if(aligned)spurTip(g,join.index,end,c)
+      else spur(g,base,end,width*1.217,c,phase)
+    }else if(aligned)shootFork(g,base,end,null,null,width,c,.409,joints)
+    else taper(g,base,end,width,c)
+    return
   }
+  const bend=pivot||m.foliated||path.length>3
+  const knot=pivot?path[1]:bend?path[path.length>>1]:end
+  if(bend&&roots.has(end)){
+    shootFork(g,base,knot,null,null,width,c,.998,joints)
+    shootFork(g,knot,end,null,null,width,c,.86,joints)
+  }else shootFork(g,base,knot,bend?end:null,null,width,c,.877,joints)
 }
 
 // At middle distance an interior limb needs thickness at both ends.
@@ -459,7 +465,7 @@ export function wire(g,m,level,support){
         return
       }
       if(!m.terminal){
-        const knot=support.roots.has(path[1])
+        const knot=m.carrier||support.roots.has(path[1])
         const budding=support.ends.size>0
         const head=budding?Math.max(.0143,r[0]*1.088):Math.max(.0174,r[0]*1.126)
         const tail=budding?Math.max(.0098,r.at(-1)*1.023):Math.max(.0132,r.at(-1)*1.059)

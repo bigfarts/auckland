@@ -57,10 +57,30 @@ function stairRun(grade,x,y,width,depth,space){
   // can leave the uphill corner buried in grass on a modest crossfall.
   const side=(best.narrow?Math.min(width,1.232):width)*.49
   const near=z-.896*best.run
-  const summit=Math.max(grade(x-side,z),grade(x+side,z),grade(x-side,near),grade(x+side,near))
+  const left=grade(x-side,z),right=grade(x+side,z)
+  const summit=Math.max(left,right,grade(x-side,near),grade(x+side,near))
   const correction=summit+.159-(y-best.count*best.rise)
   const room=(best.rise>0?best.rise-.084:best.rise+.202)*best.count
   if(correction>0&&room>0)best.rise-=Math.min(correction,room,.091)/best.count
+  // Match a narrower flight to a crossfall only if the actual toe
+  // fits better. Do not move the threshold, centre line or run.
+  const end=y-best.count*best.rise
+  let error=Math.max(summit+.132-end,end-Math.min(left,right)-.34)
+  if(error<.051)return best
+  let span=best.narrow?Math.min(width,1.232):width
+  for(const candidate of [1.164,.994]){
+    if(candidate>=span)continue
+    const d=candidate*.498
+    const a=grade(x-d,z),c=grade(x+d,z)
+    const bank=Math.max(a,c,grade(x-d,near),grade(x+d,near))
+    const next=Math.max(0,bank+.132-end,end-Math.min(a,c)-.34)
+    if(next+(span-candidate)*.127<error){
+      error=next
+      span=candidate
+      best.width=candidate
+      if(error<.051)break
+    }
+  }
   return best
 }
 function lastRise(steps,grade){
@@ -73,6 +93,26 @@ function floorAt(grade,x,depth){
     low=Math.max(low,grade(u,.08),grade(u,depth))
   }
   return low+.178
+}
+// A stair across a steep cut can end in a drop even with ordinary risers.
+// Where the yard already meets the porch at one end, use a level return.
+// Check the walking line and both sides at the edge and into the yard.
+function sideExit(world,m,f,grade,s,clearAt){
+  const {e,x,y,l,r}=s,z=s.depth+s.run*s.count,d=s.width*.49
+  const cross=grade(x+d,z)-grade(x-d,z)
+  if(Math.abs(cross)<.554)return
+  const turn=Math.sign(cross),u=turn>0?r:l,v=.695,depth=1.19
+  if(Math.abs(u-x)>.81||Math.abs(u)+.62>e.w*.5)return
+  if(f.garage&&(f.garage.t-x)*turn>0)return
+  if(Math.min(clearAt(u+.19*turn),clearAt(turn>0?l:r))<depth)return
+  if(Math.max(grade(l,depth),grade(x,depth),grade(r,depth))+.09>y)return
+  const t=u+.21*turn
+  if(world.blocked(e.cx+e.nz*t+e.nx*v,e.cz-e.nx*t+e.nz*v,.438,a=>a.id!==m.id))return
+  for(const edge of [u,u+.14*turn])for(const at of [v-.364,v,v+.364]){
+    const drop=y-grade(edge,at)-.132
+    if(drop<-.041||drop>(at===v?.181:.274))return
+  }
+  return {...s,count:0,run:0,rise:0,depth,width:.944,turn,originX:u,originZ:v}
 }
 function sideways(world,m,f,grade,landing,available,clearAt){
   // On a hillside or narrow setback, run the stair across the wall
@@ -166,14 +206,21 @@ function plan(world,m,f){
       room:room+y-level,base,count:0,run:0,rise:0,flush:true}
   }
   const depth=Math.min(broad?door.reach:.704,available)
-  const narrow=t=>grade(t,depth-.023)+.16>y||clearAt(t)<depth
+  // A veranda may clear the slope at its outer edge but disappear
+  // into the bank at the wall. Keep the full doorway, clipping only
+  // the sides where the raised ground crosses the landing itself.
+  const narrow=t=>grade(t,depth-.023)+.16>y||clearAt(t)<depth||
+    Math.abs(t-x)>.819&&(grade(t,.042)+.114>y||grade(t,depth*.5)+.114>y)
   while(l<x-.785&&narrow(l))l=Math.min(x-.785,l+.243)
   while(r>x+.785&&narrow(r))r=Math.max(x+.785,r-.243)
   const canopy=broad&&r-l>1.765&&depth>.873
   const width=clamp(2*Math.min(r-x,x-l)-.044,1.212,1.491)
   let stairs=stairRun(grade,x,y,width,depth,Math.min(4.259,available-depth))
   let out={e,x,y,l,r,depth,width:stairs.narrow?Math.min(width,1.232):width,canopy,room,base,...stairs}
-  if(lastRise(out,grade)<.204)return out
+  if(lastRise(out,grade)<.204){
+    if(out.narrow&&!canopy&&available>=1.19)return sideExit(world,m,f,grade,out,clearAt)||out
+    return out
+  }
   // First preserve the straight approach with a shallower landing.
   const reach=Math.min(depth,.621),level=Math.min(y,floorAt(grade,x,reach))
   stairs=stairRun(grade,x,level,width,reach,Math.min(4.259,available-reach))
@@ -258,11 +305,23 @@ export function landing(b,p,s,grade){
   const {turn,originX:u,originZ:v,y,l,r,depth}=s
   const across=(a,z)=>grade(u+z*turn,v-a*turn)
   b.at(u,0,v,turn*Math.PI*.5,()=>flight(b,p,{...s,x:0,depth:0},across))
-  if(y-grade(s.x,depth)<.571)return
   const tint=p.modern?0x373b3b:p.trim
-  for(const x of [l+.046,r-.046])b.box(x,y+.464,depth-.031,.078,.971,.077,tint)
-  b.box(s.x,y+.927,depth-.031,r-l,.078,.08,tint)
-  b.hit(s.x,depth-.037,r-l,.064)
+  const back=turn>0?l+.046:r-.046
+  const exposed=y-grade(back,depth)>.571
+  const guard=y-grade(s.x,depth)>.571
+  const post=(x,z)=>b.box(x,y+.464,z,.078,.971,.077,tint)
+  if(guard){
+    for(const x of [l+.046,r-.046])post(x,depth-.031)
+    b.box(s.x,y+.927,depth-.031,r-l,.078,.08,tint)
+    b.hit(s.x,depth-.037,r-l,.064)
+  }
+  // The downhill return faces the bank opposite the walkway.
+  if(exposed){
+    if(!guard)post(back,depth-.031)
+    post(back,.059)
+    b.box(back,y+.927,depth*.5,.08,.078,depth-.05,tint)
+    b.hit(back,depth*.5,.064,depth-.05)
+  }
 }
 // Slim welded balustrades and a rounded terminal return suit post-war
 // concrete stoops. The toes follow the front of each real tread.
