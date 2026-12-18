@@ -235,7 +235,7 @@ function palmSheaths(g,level,tall){
 // The UVs keep each vascular bundle attached to one fold. The integer
 // offsets name the surface and the phyllotactic index, shared by every
 // blade of a frond and stable across detail levels.
-const fan=1,compactFan=2,nikauLeaf=3,feather=4,spent=5
+const fan=1,compactFan=2,nikauLeaf=3,feather=4,spent=5,sheath=6,raceme=7
 function markFrond(g,start,kind,index){
   for(let i=start;i<g.uv.length;i+=2){
     g.uv[i]+=4*kind
@@ -330,32 +330,43 @@ function fanPalm(g,bark,level,tall,compact){
   }
 }
 
-function fruit(g,p,r,colour){
-  const i=g.p.length/3
-  g.vertex(move(p,up,r),up,colour,.5,1)
-  const down=up.clone().negate()
-  g.vertex(move(p,down,r),down,colour,.5,0,.67)
-  for(let j=0;j<4;j++){
-    const n=polar(j*Math.PI*.5,1)
-    g.vertex(move(p,n,r*.887),n,colour,j*.25,.5,.86)
-    const a=i+2+j,b=i+2+(j+1)%4
-    g.i.push(i,b,a,i+1,a,b)
+// Reuse the same UV range as each blade on a closed stem. The two
+// ends of the wrap share a spatial point but retain u=0 and u=1.
+function nikauPart(g,path,radii,sides,hue,kind,index,steps=1){
+  const start=g.uv.length
+  limb(g,path,radii,sides,hue,{steps})
+  const width=g.uv[start+2*sides],length=g.uv.at(-1)
+  for(let i=start;i<g.uv.length;i+=2){
+    g.uv[i]=4*kind+g.uv[i]/width
+    g.uv[i+1]=4*index+g.uv[i+1]/length
   }
 }
 
+// NZPCN's Algies Bay and Bushy Park photographs show the racemes
+// attached to successive scars. Model a laden spike as a narrow,
+// tapered curve. Its closely spaced berries resolve in the material.
 function nikauBerries(g,crown,rnd){
   for(let j=0;j<3;j++){
     const a=j*turn
-    const base=crown.clone().add(polar(a,.148,-.025))
-    const elbow=base.clone().add(polar(a,.376,.031))
-    limb(g,[base,elbow],[.04,.023],4,tint(0xa76a42))
-    for(let k=0;k<14;k++){
-      const pt=elbow.clone().add(polar(turn*k,rnd(.119,.329),rnd(-.63,-.331)))
-      limb(g,[elbow,pt],[.014,.006],3,tint(0x886040))
-      for(let i=0;i<8;i++){
-        const at=between(elbow,pt,.293+.089*i).add(polar(i*turn,.032))
-        fruit(g,at,rnd(.023,.039),tint(i%4?0xb73317:0xd36923,rnd(.656,1.13)))
+    const base=crown.clone().add(polar(a,.148,-.074-.212*j))
+    const elbow=base.clone().add(polar(a,.103+.012*j,.038-.029*j))
+    limb(g,[base,elbow],[.038,.021],5,tint(0x796743))
+    for(let k=0;k<31;k++){
+      const angle=a+turn*k+rnd(-.23,.23)
+      const f=(k+rnd(.07,.86))/31
+      const reach=rnd(.074,.281),r=rnd(.009,.019)
+      const forward=rnd(.173,.332)*(1.1-.52*f),bend=rnd(-.531,.453)
+      const drop=.543*f+rnd(-.153,.091)-(j===0?.063:0)
+      const arch=rnd(.133,.531)
+      const points=[],radii=[]
+      for(let i=0;i<=5;i++){
+        const t=i/5,arc=1.52*t-.52*t*t
+        const p=polar(a,forward*arc,arch*t*(1-t)-drop*t*t)
+        p.add(polar(angle+bend*t,reach*arc,t*.135*Math.sin(angle)))
+        points.push(p.add(elbow).add(polar(angle,.014*(1-t),.009*Math.sin(k))))
+        radii.push(r*(.638+.384*Math.sin(3.71*t))*rnd(.624,1.282))
       }
+      nikauPart(g,points,radii,3,tint(0xe9ded8,rnd(.572,1.117)),raceme,k*4+j)
     }
   }
 }
@@ -454,9 +465,14 @@ function featherPalm(g,bark,form,level){
   const scale=young?.824:nikau?.86:1.366
   stem(bark,trunk,[.432,.373,.276,.251,.243].map(r=>r*scale),0xd3c6b6,level,nikau?24.9:15.8,nikau?1:5)
   rootCollar(bark,.373*scale,level)
-  const cap=[crown,move(crown,up,.274),top,move(top,up,.247)]
-  const collar=nikau?[.212,.342,.292,.154]:[.302,.436,.377,.143]
-  limb(g,cap,collar,[14,7,4][level],tint(nikau?0x61773d:0x725635),{steps:level?1:4})
+  if(nikau){
+    const shaft=level?[-.041,.274,.762,1.009]:[-.041,.141,.297,.529,.762,.886,1.009]
+    const radii=level?[.174,.342,.292,.154]:[.174,.277,.328,.347,.292,.238,.154]
+    nikauPart(g,shaft.map(t=>move(crown,up,t)),radii,[14,7,4][level],tint(0x6f824a),sheath,0,level?1:2)
+  }else{
+    const cap=[crown,move(crown,up,.274),top,move(top,up,.247)]
+    limb(g,cap,[.302,.436,.377,.143],[14,7,4][level],tint(0x725635),{steps:level?1:4})
+  }
   if(!nikau&&level<2){
     const bases=jitterSeed(333615)
     // Overlap the old leaf bases on the upper stem. The lowest roots
@@ -493,7 +509,7 @@ function featherPalm(g,bark,form,level){
     // below it at the midpoint of an arc.
     const n=[8,5,3][level]
     const path=Array.from({length:n+1},(_,j)=>at(j/n))
-    limb(g,path,path.map((_,j)=>mix(.052,.008,j/n)),level?3:5,tint(nikau?0x90874b:0x81723f,.593+f*.298))
+    limb(g,path,path.map((_,j)=>mix(.052,.008,j/n)),level?3:5,tint(nikau?0x808744:0x81723f,.593+f*.298))
     const start=g.uv.length,style=nikau?nikauLeaf:i<3?spent:feather
     if(level&&!nikau){
       featherEdge(g,path,spine,bow,a,colour,level,rnd)

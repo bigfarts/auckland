@@ -6,6 +6,7 @@ import {federalVolumes,grand} from './architecture-public-federal-plan.js'
 import {vulcanVolumes} from './architecture-public-vulcan-plan.js'
 import {elliottVolume} from './architecture-public-elliott-plan.js'
 import {albanVolume} from './architecture-public-alban-plan.js'
+import {capitolVolumes} from './architecture-public-capitol-plan.js'
 const frame=p=>[p.x,p.z,Math.atan2(p.s,p.c)]
 
 export const publicVolumes=[
@@ -13,6 +14,7 @@ export const publicVolumes=[
   ...vulcanVolumes,
   elliottVolume,
   albanVolume,
+  ...capitolVolumes,
   [grand.id,frame(grand),[
     [[[-26.16,-67.89],[-26.23,0],[grand.left,0],[grand.left,grand.back],
       [grand.right,grand.back],[grand.right,0],[26.23,0],[26.24,-34.15],[33.91,-34.10],

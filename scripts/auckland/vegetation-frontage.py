@@ -11,53 +11,20 @@ and BA31_1000_3918. Shadowed fences and isolated crowns are ambiguous.
 Require both a green strip and a sustained narrow first-return ridge.
 """
 
-from functools import lru_cache
 from pathlib import Path
 import argparse
 import base64
 import struct
 import time
 
-import cv2
 import numpy as np
 
 from pack import DEST, read_data
-from sample import SPAN, catalog, tag
+from sample import tag
+from frontage_samples import aerial, heights, sheets
 
 out = DEST.parent / "src/auckland/vegetation-frontage-data.js"
 dtype = [("points", "<i2", (2, 2)), ("kind", "u1"), ("flags", "u1")]
-
-
-@lru_cache(maxsize=4)
-def heights(path):
-    # The small values we need are entirely within the first byte.
-    # Omit restored tall tree and tower peaks.
-    with np.load(path) as d:
-        return d["surface"]
-
-
-@lru_cache(maxsize=23)
-def aerial(path):
-    return cv2.imread(str(path))
-
-
-def sheets(root, key, colour):
-    i, j = key
-    seen = set()
-    for u in range(i - 1, i + 2):
-        for v in range(j - 1, j + 2):
-            for src, name, x, z, w, h in catalog(root)[u, v]:
-                if (src, name) in seen:
-                    continue
-                seen.add((src, name))
-                if colour and src == "urban":
-                    path = root / "ortho60" / (name + ".webp")
-                elif not colour and src.startswith("part"):
-                    path = root / "heights" / (name + "-" + src[-1] + ".npz")
-                else:
-                    continue
-                if path.exists():
-                    yield path, x - SPAN * i, z - SPAN * j, w, h
 
 
 def samples(root, key, points):

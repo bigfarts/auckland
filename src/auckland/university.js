@@ -9,6 +9,7 @@ import {nathanBuilding,nathanArcade,nathanFloor,nathanBlocked} from './universit
 import {campusBuilding,campusArcade,businessFloor,businessBlocked,businessMaterials} from './university-campus.js'
 import {campusFloor,campusBlocked} from './university-levels.js'
 import {hallBuilding} from './university-hall.js'
+import {whitakerFloor,whitakerBlocked} from './architecture-whitaker-plan.js'
 
 const onCampus=(x,z)=>x>=1190&&x<=2460&&z>=-1160&&z<=240
 
@@ -24,10 +25,12 @@ export function universityArcade(id,x,z,r){
 }
 export function universityFloor(x,z,current){
   if(!onCampus(x,z))return null
+  if(x>1411&&x<1495&&z>74&&z<160)return whitakerFloor(x,z)
   return clockFloor(x,z,current)??nathanFloor(x,z)??princesFloor(x,z)??libraryFloor(x,z,current)??scienceFloor(x,z,current)??
     businessFloor(x,z,current)??campusFloor(x,z,current)
 }
 export function universityBlocked(x,z,r=.218,current=null){
+  if(x>1411&&x<1495&&z>74&&z<160)return whitakerBlocked(x,z,r)
   return onCampus(x,z)&&(
     clockBlocked(x,z,r)||nathanBlocked(x,z,r)||libraryBlocked(x,z,r,current)||scienceBlocked(x,z,r)||
     businessBlocked(x,z,r,current)||campusBlocked(x,z,r,current))

@@ -28,6 +28,83 @@ function finishTag(c,s){
   return k?-(1+(k-1)*236+c.salt%236):c.salt
 }
 
+// The windows in cast panels sit on a smaller module than balcony
+// doors. Horizontal and vertical mould joints read continuously around
+// a curved building even where chord width differs from panel width.
+function panelRoom(b,c,s,a,h,n,dy){
+  const {l,r,salt}=c
+  const x=(l+r)*.5,t=(r-l)*.371
+  const left=x-t,right=x+t
+  elevation(b,l,a,r,h,0,6,salt,s.wall,n,1,.738)
+  if(b.level>1)return
+  for(let i=0;i<n;i++){
+    const y=a+i*dy
+    if(b.level&&y>10.8)break
+    const lo=y+.264*dy,hi=y+.812*dy
+    plane(b,left-.035,right+.035,lo-.058,lo-.009,.043,s.rail)
+    if(b.level||y>21.2)continue
+    const d=.061
+    sill(b,left-.031,right+.031,lo-.008,.006,d,s.rail)
+    plane(b,left-.042,right+.042,hi-.006,hi+.057,d,s.metal)
+    soffit(b,left-.043,right+.043,hi-.005,.001,d,s.rail)
+    returnWall(b,left,lo,hi,d,.002,s.rail)
+    returnWall(b,right,lo,hi,.002,d,s.rail)
+    if((salt+i*19)%6===1){
+      // Short, top-hung opening lights, hinged at the head.
+      const k=hi-.043,j=k-dy*.133
+      const l=left+.027,r=right-.027
+      b.face('balustrade',s.deep,[l,j,.166],[r,j,.166],[r,k,.03],[l,k,.03])
+      plane(b,l-.018,r+.018,j-.013,j+.025,.174,s.metal)
+      for(const u of [l,r])b.face('paint',s.rail,
+        [u-.017,j,.172],[u+.017,j,.172],[u+.017,k,.033],[u-.017,k,.033])
+    }
+  }
+}
+
+function mould(b,parts,a,h,n,dy,w,s){
+  if(b.level>1)return
+  const edge=w*.5
+  for(let i=0;i<n;i++){
+    const y=a+i*dy
+    plane(b,-edge,edge,y-.021,y+.014,.011,0x696765)
+    if(!b.level&&y<13)plane(b,-edge,edge,y-.034,y-.021,.018,0xe2ddcf)
+  }
+  for(const c of parts){
+    if(c.type!=='post')continue
+    const x=c.l<=-edge+.01?c.l+.018:c.r>=edge-.01?c.r-.018:(c.l+c.r)*.5
+    plane(b,x-.011,x+.011,a,h,.017,0x777571)
+    if(b.level)continue
+    for(const k of [-1,1]){
+      const u=x+k*.108
+      if(u<c.l+.04||u>c.r-.04)continue
+      if(c.salt%3===0)plane(b,u-.015,u+.016,a,h,.019,0xa7a5a3)
+      for(let j=0;j<n&&a+j*dy<10.5;j++){
+        const y=a+j*dy+.183
+        plane(b,u-.036,u+.036,y-.038,y+.037,.026,s.rail)
+        plane(b,u-.019,u+.019,y-.021,y+.019,.028,0x57544d)
+      }
+    }
+  }
+}
+
+function glazedBand(b,c,s,a,h,n,dy,w){
+  const {l,r,salt,columns}=c
+  const t=w*.5
+  elevation(b,l,a,r,h,.003,0,salt,s.metal,n,columns,.662)
+  for(let i=0;i<n;i++){
+    const y=a+i*dy
+    const top=y+dy*.212
+    plane(b,-t,t,y-.116,top,.055,s.wall,'paint',.745)
+    if(b.level===2)continue
+    plane(b,-t,t,top-.034,top+.019,.063,s.rail)
+    if(!b.level)plane(b,-t,t,y-.122,y-.096,.063,s.rail)
+  }
+  if(!b.level)for(let i=0;i<=columns;i++){
+    const x=l+(r-l)*i/columns
+    plane(b,x-.024,x+.024,a,h,.069,s.metal)
+  }
+}
+
 function sweep(b,c,s,a,h,n,dy,w){
   const {l,r,offset:z,paint,columns,salt}=c
   const left=-w*.5,right=w*.5
@@ -107,7 +184,8 @@ function balcony(b,c,s,a,h,n,dy,seed){
   const w=r-l,d=.088,zGlass=.011
   const close=b.level===0
   const light=s.industrial||s.courtyard
-  const fascia=s.framed&&c.mark%4<3&&s.hand!==2?s.accent:light?s.wall:s.surround
+  const fascia=s.framed&&c.mark===2&&s.hand!==2?s.accent:
+    s.system==='ribbon'?s.rail:light?s.wall:s.surround
   const room=close&&w>2.6
   const cap=s.rail
   elevation(b,l,a,r,h,z,5,finishTag(c,s),paint,n,columns,.468)
@@ -118,12 +196,12 @@ function balcony(b,c,s,a,h,n,dy,seed){
   const rib=w/panes
   for(let i=0;i<n;i++){
     const y=a+i*dy
-    const front=y+(s.framed?.407:s.tall?.219:.257)
+    const front=y+(s.framed?.356:s.strong?.297:s.tall?.219:.257)
     const top=front+1.024
     const detail=close&&y<15.3
     const frame=detail||b.level===1&&y<8.5
     const feature=s.courtyard&&((i+(seed>>>8)+c.mark*3)%7===0)
-    const privacy=(!s.industrial&&s.hand===0&&(i+salt)%7===2)||s.brick&&i%3===0
+    const privacy=(!s.system&&!s.industrial&&s.hand===0&&(i+salt)%7===2)||s.brick&&i%3===0
     plane(b,l,r,y-.011,front,d,feature?s.accent:fascia,'paint',.731)
     if(b.level<2){
       sill(b,l,r,front,z,d,0x8a857a)
@@ -131,6 +209,11 @@ function balcony(b,c,s,a,h,n,dy,seed){
     }else if(!i)sill(b,l,r,front,z,d,0x8a857a)
     if(y<1.87)continue
     // A panel stays below the rail even in low, narrow wings.
+    if(s.strong){
+      plane(b,l,r,front,top,.043,s.wall)
+      if(!b.level)sill(b,l,r,top,-.084,.043,s.rails)
+      continue
+    }
     const barrier=privacy?s.deep:0x88a4a8
     plane(b,l+.008,r-.008,front+.027,top,zGlass,barrier,privacy?'paint':'balustrade',.491,.868)
     if(b.level===2)continue
@@ -206,7 +289,7 @@ function bedroom(b,c,s,a,h,n,dy,seed){
       plane(b,x,x+length,y+.106,y+.262,.014,s.accent)
     }
     if(s.framed&&!transom){
-      const tone=c.mark===3?s.metal:c.mark%4?s.clad:s.wall
+      const tone=c.mark===3?s.metal:c.mark%3?s.clad:s.wall
       const head=y+dy*.874
       plane(b,l,r,head,y+dy+.007,.031,tone)
       if(close||y<14){
@@ -296,7 +379,9 @@ export function apartmentFront(b,e,p,start,height,rows,crown){
   if(!span)return false
   const {parts,dy,seed,zone}=span,s=p.suite
   for(const c of parts){
-    if(c.type==='sweep')sweep(b,c,s,start,height,rows,dy,e.w)
+    if(c.type==='ribbon')glazedBand(b,c,s,start,height,rows,dy,e.w)
+    else if(s.system==='panel'&&c.type==='window')panelRoom(b,c,s,start,height,rows,dy)
+    else if(c.type==='sweep')sweep(b,c,s,start,height,rows,dy,e.w)
     else if(c.type==='balcony')balcony(b,c,s,start,height,rows,dy,seed)
     else if(c.type==='window'||c.type==='picture'||c.type==='landing')
       bedroom(b,c,s,start,height,rows,dy,seed)
@@ -304,6 +389,7 @@ export function apartmentFront(b,e,p,start,height,rows,crown){
     else spine(b,c,s,start,height)
   }
   if(height-start<.27||e.w<.259)return true
+  if(s.system==='panel')mould(b,parts,start,height,rows,dy,e.w,s)
   // Thin flush mortar lines continue through the panelised walls.
   const l=-e.w*.5,r=e.w*.5
   if(start>1&&b.level<2){

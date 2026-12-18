@@ -10,6 +10,8 @@ import {oldTerraces,attachedOutlook} from './architecture-attached-far.js'
 import {oldRoofLevels} from './roof-levels.js'
 import {retailLevels} from './architecture-hall-mass.js'
 import {oldHalls} from './architecture-hall-far.js'
+import {completedCampbell,replaceExcavation} from './architecture-campbell-mass.js'
+import {campbellOutlook} from './architecture-campbell-tower.js'
 import {hallRoof} from './architecture-podium.js'
 import {rooftop} from './architecture-rooftop.js'
 import {portStructure} from './architecture-port.js'
@@ -145,6 +147,7 @@ function building(b,s,r){
   if(r[0]===3674386)r=civicWing(r)
   if(Array.isArray(r[9]))r=recoverRoof(r)
   if(r[6]===3)r=retailLevels(r)
+  if(r[0]===3972549)r=replaceExcavation(r)
   const [id,path,low,wallDm,topDm,tint,k,n,shape,facade,levels=[],holes=[]]=r
   if(graftonGlass(id)){
     if(id===-429541501)graftonBridge(b)
@@ -152,6 +155,7 @@ function building(b,s,r){
   }
   const m={...pathBounds(path,.1,s.x,s.z),id,r,s}
   b.cell(m.x,m.z)
+  if(completedCampbell(r))return campbellOutlook(b)
   const under=bridgeClearances.get(id)
   const base=Math.max(low,under??-1000)*.1
   if(distantGarden(b,id))return

@@ -118,7 +118,7 @@ def wall(p, i):
 # *front* edges, rather than the nearest polygon centroid, avoids putting
 # nearly half these stores on the service lane at the rear.
 albany = {
-    0: (-1.32, [(30.9, "Crackerjack"), (63.3, "The Outlet"), (None, "Spotlight")]),
+    0: (1.86, [(30.9, "Crackerjack"), (63.3, "The Outlet"), (None, "Spotlight")]),
     3: (2.27, [(11.3, ""), (None, "North Beach")]),
     11: (
         -3.49,
@@ -241,7 +241,7 @@ def roof_repairs(fid, root, p, levels, low):
         # The first intermediate slab crosses the ground-floor windows.
         # End it behind the two covered public walks on this uphill wing.
         core = shell.buffer(-0.32, join_style=2)
-        for index in (3, 66):
+        for index in (0, 3, 66):
             a, n, t, w = wall(p, index)
             curb = shp.LineString((a - t * 0.25, a + t * (w + 0.25)))
             core = core.difference(curb.buffer(albany[index][0] + 0.47, cap_style=2))
@@ -249,12 +249,7 @@ def roof_repairs(fid, root, p, levels, low):
             q = shp.Polygon(ring)
             if q.area < 1000 or q.bounds[2] < -3521.5:
                 continue
-            q = (
-                shp.make_valid(q)
-                .union(missing)
-                .intersection(core)
-                .simplify(0.15)
-            )
+            q = shp.make_valid(q).union(missing).intersection(core).simplify(0.15)
             parts = sorted((s for s in shp.get_parts(q) if s.area > 17), key=lambda v: -v.area)
             for part, s in enumerate(parts):
                 replacement[k if part == 0 else len(levels) + part - 1] = export(

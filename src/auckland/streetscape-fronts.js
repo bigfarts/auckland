@@ -473,19 +473,19 @@ export function frontSections(b,q,axis,lo,hi){
   return sections
 }
 
-function garden(b,q,peers,paths,all,out){
+function garden(b,q,peers,paths,all,out,fixtures){
   const {x,z,nx,nz,rim,depth,m}=q
   if(m.id===4024200)return
   const X=x+nx*rim,Z=z+nz*rim
   const axis=localEdge(b,X,Z,-nz,nx)
-  if(!out)gardenPath(b,q)
+  if(!out&&!fixtures)gardenPath(b,q)
   const edge=extent(q,axis,peers)
   if(!edge||unsuitable(b,X,Z,.17)||depth<rim+.515)return
   const style=palette(b,axis,q)
   if(out&&style.kind==='open')return
   let prev
   for(const section of frontSections(b,q,axis,...edge))
-    prev=gardenSection(b,q,paths,all,style,section,prev,out)
+    prev=gardenSection(b,q,paths,all,style,section,prev,out,fixtures)
 }
 
 function hangGate(b,q,e,t,left,right,s){
@@ -532,8 +532,9 @@ function hangGate(b,q,e,t,left,right,s){
   else frontGate(b,t,()=>base,kind,height,s.col,hinge)
 }
 
-function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out){
-  const {nx,nz,rim,depth,m}=q
+function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out,fixtures){
+  if(fixtures&&!gate)return
+  const {rim,m}=q
   const {x:X,z:Z}=e
   if(q.lot&&(unsuitable(b,X,Z,.17)||sealDistance(b.region,X,Z,.68)<.33))return
   const gaps=freeIntervals(e,lo,hi)
@@ -564,6 +565,25 @@ function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out){
     }
     return
   }
+  // The geometry and the planting pass use identical gate cuts and
+  // offsets. Reserve the whole lid and rear wheel bar on a rotated bin.
+  let box,wheelie
+  if(gate&&(!b.level||fixtures)&&m.id!==4023813){
+    const positions=pieces.filter(([a,c])=>c-a>.845).map(([a,c])=>clamp(t,a+.375,c-.375))
+    positions.sort((a,c)=>Math.abs(a-t)-Math.abs(c-t))
+    box=positions[0]
+    if(box!==undefined&&noise(m.x,m.z,43)<.188&&q.depth>rim+3.635){
+      const v=box+(Math.sign(box-t)||1)*.656
+      if(pieces.some(([a,c])=>v>a+.369&&v<c-.369)&&
+         !b.region.blocked(X+e.tx*v+q.nx*.829,Z+e.tz*v+q.nz*.829,.396))wheelie=v
+    }
+  }
+  if(fixtures){
+    if(box!==undefined)fixtures.push({kind:'letterbox',x:X+e.tx*box,z:Z+e.tz*box,r:.524})
+    if(wheelie!==undefined)fixtures.push({kind:'bin',
+      x:X+e.tx*wheelie+e.tz*.829,z:Z+e.tz*wheelie-e.tx*.829,r:.536})
+    return
+  }
   b.at(X,0,Z,e.yaw,()=>{
     for(const [a,c] of pieces){
       const shared=prev&&Math.hypot(X+e.tx*a-prev.x,Z+e.tz*a-prev.z)<.044
@@ -575,17 +595,8 @@ function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out){
     if(q.foot&&!q.foot.joined&&(!q.entry||q.entry.depth>rim+.644)&&left&&right&&style.kind!=='open'&&noise(X,Z,581)<.686){
       hangGate(b,q,e,t,left,right,style)
     }
-    const positions=pieces.filter(([a,c])=>c-a>.845).map(([a,c])=>clamp(t,a+.375,c-.375))
-    positions.sort((a,c)=>Math.abs(a-t)-Math.abs(c-t))
-    if(positions.length&&m.id!==4023813){
-      const u=positions[0]
-      letterbox(b,u,e.ground(u),q,style)
-      if(noise(m.x,m.z,43)<.188&&depth>rim+3.635){
-        const side=Math.sign(u-t)||1,v=u+side*.656
-        if(pieces.some(([a,c])=>v>a+.369&&v<c-.369)&&!b.region.blocked(X+e.tx*v+nx*.829,Z+e.tz*v+nz*.829,.396))
-          withSeed(style.key,()=>bin(b,v,e.ground(v,-.829),-.829))
-      }
-    }
+    if(box!==undefined)letterbox(b,box,e.ground(box),q,style)
+    if(wheelie!==undefined)withSeed(style.key,()=>bin(b,wheelie,e.ground(wheelie,-.829),-.829))
   })
   const end=pieces.at(-1)[1]
   return {x:X+e.tx*end,z:Z+e.tz*end}
@@ -1073,6 +1084,21 @@ export function frontageFootways(b,pad=0){
     }
   }
   return result
+}
+
+// Query fixtures separately. An open front can have a letterbox but
+// no wall, and bins sit almost a metre behind their frontage.
+export function frontageFixtures(b,pad=0){
+  const peers=frontPeers(b,pad),r=b.size*.5+pad
+  const fixtures=[]
+  let paths,all
+  for(const q of peers){
+    if(Math.abs(q.x+q.nx*q.rim-b.cx)>=r||Math.abs(q.z+q.nz*q.rim-b.cz)>=r)continue
+    all??=survey(b,pad+19)
+    paths??=accessPaths(b,pad+15)
+    garden(b,q,peers,paths,all,null,fixtures)
+  }
+  return fixtures
 }
 
 // A dry geometry pass for planting and clearance checks. Deliberately

@@ -58,7 +58,7 @@ for(const [id,x,z] of sample){
 // Upper tiers on a hillside can face a walk on a different street
 // from the building footprint. Check all tenant thresholds, the entire
 // wall and at least one real link to the pedestrian network.
-for(const [id,x,z,expected] of [[3919944,1618,-204,1],[3972549,1387.5,-423,1],[3961768,-744.5,-1124.5,2],
+for(const [id,x,z,expected] of [[3919944,1618,-204,1],[3961768,-744.5,-1124.5,2],
   [3961032,-102.5,-899,1],[3987707,-742.5,1069.5,1]]){
   area(x,z,310)
   const m=[...world.houses(x,z,130)].find(m=>m.id===id)

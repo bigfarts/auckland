@@ -713,3 +713,98 @@ Kohimarama intertidal ledge
 The raised stone platform uses classified ground returns from the Auckland 2024 LiDAR survey (Part 1, Woolpert via OpenTopography and LINZ, CC BY 4.0). Residual heights are interpolated at one-third metre intervals over the existing one-metre terrain. Small-scale variations in LINZ aerial lightness inform the joint shading. The tide, surface texture and fine fissures are simulated.
 https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3619.laz
 https://nz-imagery.s3.ap-southeast-2.amazonaws.com/auckland/auckland_2024_0.075m/rgb/2193/BA32_1000_3619.tiff
+
+Auckland apartment towers
+Precast panel joints and window openings follow examples at 15, 21 and 23 Whitaker Place. The rounded glass bands at Pinnacle, pale concrete balcony fronts at St Martins and cladding at 96 Symonds Street use the following published exterior views as references. Plate dimensions and storey counts come from the city survey. Window positions, joint spacing, loggia depths and illuminated rooms are inferred.
+https://www.trademe.co.nz/a/property/insights/profile/auckland/grafton/1820-21-whitaker-place/8fcd9f64-cad4-4423-aaeb-64376599eee4
+https://www.oneroof.co.nz/property/auckland/grafton/1910-23-whitaker-place/flfSI
+https://www.oneroof.co.nz/property/auckland/grafton/4c-15-whitaker-place/Oe3ym
+https://highprofiles.nz/Pinnacle-Apartments-City-Centre-Auckland-Apartment-Information
+https://www.wotif.co.nz/Auckland-Hotels-St-Martins-Apartment-Hotel.h2838650.Hotel-Information
+https://www.easemytrip.ae/hotels/nesuto-st-martins-apartment-hotel-10804/
+https://www.southside.co.nz/96-symond-st
+
+Campbell House and UniLodge Auckland Central, 70 Lorne Street
+The public reception area, glazed entrance and Mayoral Drive steps use the LINZ site boundary and terrain with the published plans from Ashton Mitchell and photographs by Jamie Cobel in Architecture New Zealand. Finish details, furniture, step elevations, the positions of planters and the extent of the construction area are estimated. The bronze marker represents the location of Roderick Burgess’s Aspiration. The model’s walkable spaces do not indicate real access rights.
+https://www.ashtonmitchell.com/project/unilodge-auckland-central/
+https://architecturenow.co.nz/articles/student-rooming/
+https://www.unilodge.co.nz/student-accommodation-auckland/unilodge-auckland-central/gallery
+https://en.uhomes.com/nz/auckland/detail-apartments-1687768
+https://timespanner.blogspot.com/2009/05/aspiration-on-upper-lorne-street.html
+https://www.mymidnightmoon.com/travel/centralcityauckland/aspiration.html
+https://www.ordermeal.co.nz/wicked-chicken-auckland-cbd/
+https://ownbetter.co.nz/property/auckland/auckland-central/66-70-lorne-street/t6drcvd9
+
+Eastern Bays outcrops and western slipway
+The additional one-third metre terrain patches near the western ends of Kohimarama and St Heliers beaches use the same Auckland 2024 laser survey and orthophoto sources. The Tāmaki Drive slipway follows the surveyed upper apron, wall edges and sloping concrete. Individual grooves and masonry are inferred. The Ōrākei Local Board identifies the eastern Kohimarama platform as an engineered reef for sand retention.
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3617.laz
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3620.laz
+https://infocouncil.aucklandcouncil.govt.nz/Open/2019/07/OR_20190718_AGN_7727_AT_files/OR_20190718_AGN_7727_AT_Attachment_69775_4.PDF#page=1
+https://kyc.org.nz/wp-content/uploads/2014/01/ARRIVING-AT-KYC-FOR-JSA-2016.pdf
+https://www.gsnz.org.nz/assets/Uploads/branches/Geocene-24.pdf#page=17
+
+Balmoral and Dominion Road
+The 2024 laser survey and LINZ 2024–25 7.5 cm imagery of BA31_1000_4250 inform the street and Capitol Cinema dimensions. Auckland Transport documents the raised crossings. The façade, canopy and coloured festoons follow street and evening photographs including Deco Light’s Capitol Cinema project. The lighting sequence, shop displays and canopy details are estimates. KartaView sequences 1339635 and 1344029 are credited above. Photographs were used only for visual comparison.
+https://at.govt.nz/projects-initiatives/past-auckland-projects-and-initiatives/balmoral-road-and-dominion-road-intersection-safety-upgrade
+https://archipro.co.nz/project/capitol-cinema-dominion-road-deco-light
+https://www.oneroof.co.nz/property/auckland/mount-eden/b-606-dominion-road/OeFyx
+https://www.dominionrd.co.nz/capitol-cinema
+https://www.heritage.org.nz/list-details/508/Listing
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA31_2024_1000_4250.laz
+https://nz-imagery.s3.ap-southeast-2.amazonaws.com/auckland/auckland_2024_0.075m/rgb/2193/BA31_1000_4250.json
+
+Saint Alban the Martyr, Balmoral
+The parish and Manatū Taonga information on successive building stages, the war memorial tower and the public exterior informed the brickwork, timber wings, arch proportions and window details. The 2024 survey supplies the dimensions. The rear joins and door fittings are estimates.
+https://www.saintalbans.org.nz/building-1
+https://www.saintalbans.org.nz/war-memorial
+https://nzhistory.govt.nz/memorial/st-albans-church-memorial-tower
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA31_2024_1000_4150.laz
+
+Elliott Hotel and Elliott Stables
+The Elliott Street and Wellesley Street façades and entry bays combine measured street and roof surveys with visual references from Elliott Stables, Heart of the City and OneRoof. The displays beyond the vestibule glazing are illustrative.
+https://www.elliottstables.co.nz/
+https://heartofthecity.co.nz/dining/cheap-eats-auckland/elliott-stables
+https://www.oneroof.co.nz/news/prime-spot-near-auckland-cbd-train-station-45620
+https://www.oneroof.co.nz/property/auckland/auckland-central/lobby-39-41-elliott-street/qhglt
+
+Grass verges, chipseal and kerbs
+Small street trees are inferred from the LINZ 1 m surface heights and 60 cm samples of the urban aerial photos above. Crown sizes and the mix of deciduous and evergreen forms are estimates. A check on Bungalow Avenue in Point Chevalier used 2024 laser tile BA31_1000_3742 and KartaView contributor 40982’s frame 5 in sequence 3594877.
+Street photographs from KartaView contributors, 2019–20, CC BY-SA 4.0. Used to compare summer and winter verge colours, shade under trees, road contrast and edge wear. The simulation estimates moisture from local survey colour and time of year. No street photos are redistributed.
+KartaView contributor 40982
+https://kartaview.org/details/3594877/5
+https://kartaview.org/details/3315577/31
+https://kartaview.org/details/3593297/123
+https://kartaview.org/details/3593185/187
+https://kartaview.org/details/3594905/252
+https://kartaview.org/details/3593521/2
+https://kartaview.org/details/3595357/0
+KartaView contributor 17449
+https://kartaview.org/details/1460462/92
+KartaView contributor 17371
+https://kartaview.org/details/1355628/2163
+KartaView contributor 17281
+https://kartaview.org/details/1520829/7
+https://kartaview.org/terms
+https://creativecommons.org/licenses/by-sa/4.0/
+
+New Zealand Transport Agency, Guidelines for the performance of New Zealand road markings, tables 2 and 3. Qualitative reference for the contrast between binder, aggregate and lane paint.
+https://www.nzta.govt.nz/assets/resources/guidelines-for-performance-of-nz-road-markings/docs/guidelines-for-performance-of-nz-road-markings.pdf#page=23
+
+Maungauika / North Head
+The rock outlines at Cheltenham and isolated tidal shelves use the Auckland 2024 LINZ aerial and ground returns cited above. Terrain between measured posts is interpolated. The colour, surface joints and dip of the volcanic layers are an interpretation informed by the following sources.
+Tūpuna Maunga Authority, Maungauika / North Head
+https://maunga.nz/maunga/maungauika
+Auckland Council, Outstanding Natural Features Overlay, item 130
+https://unitaryplan.aucklandcouncil.govt.nz/Images/Auckland%20Unitary%20Plan%20Operative/Chapter%20L%20Schedules/Schedule%206%20Outstanding%20Natural%20Features%20Overlay%20Schedule.pdf#page=28
+My Midnight Moon, North Head Tunnels, shoreline photographs
+https://www.mymidnightmoon.com/travel/northheadtunnels.html
+
+Whitaker Place lower forecourts
+The glazing and signs at Empire Apartments, Columbia Apartments and the adjoining shop follow these published exterior photographs. The model uses LINZ imagery and Auckland 2024 surface heights at the landings. Tread dimensions, guardrails, planted beds and service stairs are estimates.
+https://rwaucklandcentral.co.nz/properties/sold-residential/auckland-city/auckland-central-1010/apartment/3435649
+https://rwaucklandcentral.co.nz/properties/sold-residential/auckland-city/grafton-1010/apartment/3450775
+https://www.barfoot.co.nz/property/residential/auckland-city/grafton/apartment/863551
+https://www.klook.com/en-US/hotels/detail/163227-empire-apartments/
+https://www.hld.nz/projects/columbia
+https://www.bayleys.co.nz/listings/residential/auckland/auckland/18d-15-whitaker-place-auckland-central-1656562
+https://www.oneroof.co.nz/property/auckland/grafton/13e-15-whitaker-place/1Zxhi

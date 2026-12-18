@@ -1,5 +1,6 @@
 """Classify surveyed road, park, coastal and civic features on one sheet."""
 from split import sheet
+from retail_walls import tenancy_walls
 from sample import *
 from collections import defaultdict,Counter
 import math
@@ -172,6 +173,7 @@ class Vector:
         self.roads=[];self.areas=[];self.lines=[];self.points=[];self.signs=[]
         self.zones=[];self.places=[];self.blocks=[];self.addresses=[];self.labels=[]
         raw=sheet(root,key,'way')
+        internal=tenancy_walls(raw)
         self.outcrops=outcrops(raw)
         population=len(sheet(root,key,'building'))
         self.dense=population>180
@@ -206,6 +208,7 @@ class Vector:
                     path=qpath(p,20)
                     if len(path)>=4:self.roads.append([i,*r,path])
             code=what(t,lines_by_key)
+            if code==5 and i in internal:continue
             if code and in_frame(p,16):
                 if t.get('tunnel') in ('yes','culvert') and code in (16,17,18,19):continue
                 spec=shorten(t.get('fence_type') or t.get('material') or t.get('species') or name,40)

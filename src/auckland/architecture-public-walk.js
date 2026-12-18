@@ -1,10 +1,11 @@
 import {lorne,inLorne,lorneFloor,lorneBlocked,lorneAccess} from './architecture-public-lorne.js'
-import {nearCampbell,campbellStepFloor,campbellStepBlocked} from './architecture-campbell-plan.js'
+import {campbell,nearCampbell,campbellStepFloor,campbellStepBlocked,campbellAccess,campbellFloor,campbellBlocked} from './architecture-campbell-plan.js'
 import {silverdalePlan} from './terrain-silverdale.js'
 import {sharedStreet} from './architecture-public-shared.js'
 import {vulcanBlocked} from './architecture-public-vulcan-plan.js'
 import {elliott,elliottAccess,elliottBlocked,elliottFloor} from './architecture-public-elliott-plan.js'
 import {alban,albanBlocked,albanFloor} from './architecture-public-alban-plan.js'
+import {capitol,capitolBlocked,capitolFloor} from './architecture-public-capitol-plan.js'
 import {hotelAirbridge,grand,grandAccess,grandFloor,grandBlocked} from './architecture-public-federal-plan.js'
 import {waitakere,nearWaitakere,waitakereFloor,waitakereBlocked,waitakereAccess} from './architecture-public-waitakere-lane.js'
 
@@ -110,6 +111,7 @@ export function porticoArcade(id,x,z,r=.218){
   if(id===grand.id)return grandAccess(x,z,r)
   if(id===elliott.id)return elliottAccess(x,z,r)
   if(id===alban.id)return !albanBlocked(x,z,r)
+  if(id===capitol.id||id===capitol.north)return !capitolBlocked(x,z,r)
   if(id===waitakere.id&&waitakereAccess(x,z,r))return true
   if(id===panmure.id){
     const [u,v]=panmurePoint(x,z)
@@ -120,6 +122,7 @@ export function porticoArcade(id,x,z,r=.218){
     return v>8.006&&v<32.21&&u<19.925-r
   }
   if(id===lorne.id)return lorneAccess(x,z,r)
+  if(id===campbell.id)return campbellAccess(x,z,r)
   if(id===birkenhead.id){
     const [u,v]=birkPoint(x,z),p=birkenhead
     return Math.abs(u-p.door)<p.half-r&&v>p.back+r
@@ -129,6 +132,10 @@ export function porticoArcade(id,x,z,r=.218){
   return v>a.back+r&&Math.abs(u)<2.238-r
 }
 export function publicFloor(x,z,world){
+  if(x> -299&&x< -292&&z>3450&&z<3462){
+    const h=capitolFloor(x,z)
+    if(h!=null)return h
+  }
   if(x> -235&&x< -228&&z>3044&&z<3051){
     const h=albanFloor(x,z)
     if(h!=null)return h
@@ -151,7 +158,7 @@ export function publicFloor(x,z,world){
       return p.deck-Math.ceil((u-p.side)/p.going)*p.rise
   }
   if(inLorne(x,z,2.126))return lorneFloor(x,z,world)
-  if(nearCampbell(x,z))return campbellStepFloor(x,z)
+  if(nearCampbell(x,z))return campbellStepFloor(x,z)??campbellFloor(x,z)
   if(Math.abs(x-birkenhead.x)<14&&Math.abs(z-birkenhead.z)<15){
     const [u,v]=birkPoint(x,z),p=birkenhead
     if(Math.abs(u-p.door)<p.half&&v>p.back&&v<p.front)return p.deck
@@ -183,6 +190,7 @@ export function publicFloor(x,z,world){
   return stepLevel(index)
 }
 export function publicBlocked(x,z,r=.218){
+  if(x> -303&&x< -258&&z>3441&&z<3481&&capitolBlocked(x,z,r))return true
   if(x> -257&&x< -212&&z>3001&&z<3052&&albanBlocked(x,z,r))return true
   if(x>1230&&x<1242&&z> -689&&z< -672&&elliottBlocked(x,z,r))return true
   if(x>1482-r&&x<1494+r&&z> -1054-r&&z< -1034+r&&vulcanBlocked(x,z,r))return true
@@ -190,7 +198,7 @@ export function publicBlocked(x,z,r=.218){
   if(nearWaitakere(x,z)&&waitakereBlocked(x,z,r))return true
   if(atPanmure(x,z)&&panmureBarriers(...panmurePoint(x,z),r))return true
   if(inLorne(x,z,2.126)&&lorneBlocked(x,z,r))return true
-  if(nearCampbell(x,z)&&campbellStepBlocked(x,z,r))return true
+  if(nearCampbell(x,z)&&(campbellStepBlocked(x,z,r)||campbellBlocked(x,z,r)))return true
   if(Math.abs(x-teAtatu.x)<5&&Math.abs(z-teAtatu.z)<12){
     const p=teAtatu
     const v=-(x-p.x)*p.s+(z-p.z)*p.c

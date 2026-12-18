@@ -1,3 +1,4 @@
+import {westAt,westGrade} from './coastal-ramp-level.js'
 import {clubFloor,clubGrade} from './coastal-kohi-plan.js'
 import {seaFace} from './coastal-tamaki-sites.js'
 import {promenades,helierSlip} from './coastal-boardwalk-sites.js'
@@ -13,6 +14,7 @@ export function promenadeName(x,z){
   if(walkFloor(x,z)==null)return
   if(clubFloor(x,z)!=null)return 'Kohimarama Yacht Club'
   if(x<7591)return 'Mission Bay Beach'
+  if(westAt(x,z))return 'Kohimarama Boat Ramp'
   if(x>9158)return 'St Heliers Beach'
   if(x>8138&&x<8755)return 'Kohimarama Beach'
   return 'Tāmaki Drive Shared Path'
@@ -105,6 +107,8 @@ export function slipAt(x,z){
 
 export function walkFloor(x,z){
   if(!nearBoardwalk(x,z))return
+  const launch=westAt(x,z)
+  if(launch)return launch.y
   const club=clubFloor(x,z)
   if(club!=null)return club
   const slip=slipAt(x,z)
@@ -128,6 +132,7 @@ export function walkFloor(x,z){
 // basalt face, keeping unmodified terrain beyond the join with the sand.
 export function beachGrade(x,z,raw){
   const bank=bankGrade(x,z,raw)
+  if(x<8060)return westGrade(x,z,bank)
   return clubGrade(x,z,bank)??bank
 }
 function bankGrade(x,z,raw){

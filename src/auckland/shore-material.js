@@ -182,6 +182,16 @@ bool shoreFinish(vec2 p,float label,float beach,vec3 tint,vec3 grass,out vec3 co
     // Use the same bedding height on both vertical projections, with a
     // gentle dip in the beds, so the strata meet on the corners.
     float h=y+.022*p.x-.051*p.y+.27*fold+.042*shelf;
+    // The wave-cut benches and cliffs at Maungauika expose the flanks
+    // of the tuff cone. Follow the outward dip of its beds around the
+    // headland instead of continuing the nearly level sandstone bands.
+    vec2 cone=p-vec2(5605.,-3114.);
+    float radius=length(cone);
+    float tuff=(1.-smoothstep(296.,327.,radius))*smoothstep(5503.,5587.,p.x);
+    if(tuff>.01){
+      float dip=radius*.207+.36*fold+.096*shelf+.025*grain;
+      h=mix(h,y+dip,tuff);
+    }
     float fissure=0.,basin=0.;
     if(volcanic>.014){
       vec2 r=vec2(.719*p.x+.829*p.y,y);
@@ -242,6 +252,19 @@ bool shoreFinish(vec2 p,float label,float beach,vec3 tint,vec3 grass,out vec3 co
     neck*=1.-fissure*.522;
     neck*=vec3(.821,.814,.828);
     pigment=mix(pigment,neck,volcanic);
+    if(tuff>.01){
+      float stains=smoothstep(.327,.921,grit.b*.36+shelf*.46+fold*.24);
+      vec3 ash=mix(vec3(.027,.022,.021),vec3(.139,.109,.083),pale);
+      ash*=mix(vec3(.775,.887,.986),vec3(1.251,1.018,.863),stains);
+      float bed=fract(h*1.927+.098*layer+.037*grain)-.5;
+      float rib=1.-smoothstep(.011,.147,abs(bed));
+      float grained=smoothstep(.214,.816,.57*layer+.294*grain+.419*grit.b);
+      ash*=.793+.321*grained-.237*rib;
+      ash*=1.+wet*.352;
+      pigment=mix(pigment,ash,tuff);
+      vec3 edgeNormal=vec3(.211*cone.x/max(1.,radius),1.,.211*cone.y/max(1.,radius));
+      ridges+=.294*tuff*sign(bed)*rib*(edgeNormal-n*dot(n,edgeNormal));
+    }
     // On the eastern shore of Lake Pupuke the mapped rock is dark
     // vesicular lava, including the detached lobes and tree moulds.
     vec2 local=p-vec2(2558.,-8237.);
@@ -308,7 +331,7 @@ bool shoreFinish(vec2 p,float label,float beach,vec3 tint,vec3 grass,out vec3 co
       vec3 waterline=mix(vec3(.624,.694,.747),vec3(1.095,1.269,1.447),1.-wet);
       pigment*=mix(vec3(1.),(.409+1.108*brightness)*waterline,support);
       pigment*=1.-.357*support*seam;
-      // Water finds cracks between the dense sandstone beds. Trace
+      // Water finds cracks between the exposed rock layers. Trace
       // the narrow joints from roughened strata with a second set of
       // shorter tension fractures. Let the scan supply the major breaks.
       float show=support*(1.-smoothstep(21.,63.,dist));

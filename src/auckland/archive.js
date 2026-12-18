@@ -20,6 +20,8 @@ import {campusKerbs} from './streetscape-princes.js'
 import {edgerWall} from './university-grade.js'
 import {junctionBanks} from './terrain-trench.js'
 import {parkingGrades} from './terrain-parking.js'
+import {outdoorWalls} from './architecture-retail-partitions.js'
+import {replaceExcavation} from './architecture-campbell-mass.js'
 import {civicWing,stationRoof} from './station-plans.js'
 import structures from './structures.json' with {type:'json'}
 import {reviewed} from './architecture-clearance-data.js'
@@ -145,6 +147,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null){
   const plants=raw.subarray(pos+225000,pos+225000+trees)
   if(pos+225000+trees+count!==raw.length||trees%9)throw Error('Incomplete survey sheet')
   const objects=JSON.parse(text.decode(raw.subarray(raw.length-count)))
+  objects.l=outdoorWalls(i,j,objects.l)
   addPoles(objects,distribution[keyOf(i,j)])
   fitReservePaths(objects,i,j)
   measuredWalks(objects.r)
@@ -171,6 +174,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null){
     return true
   })
   if(i===-9&&j===2)objects.b=objects.b.map(r=>r[0]===3674386?civicWing(r):r)
+  if(i===1&&j===-1)objects.b=objects.b.map(replaceExcavation)
   if(roofData){
     const roof=JSON.parse(text.decode(roofData))
     for(const r of objects.b){

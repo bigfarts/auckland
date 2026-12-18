@@ -27,7 +27,13 @@ const cases=[
   [3041554335,5389.5,5268.5],
   [1221059853,1768.65,-136.306],
   [4240355136,3655.312,5253.789],
-  [4269897177,1161.70057,-24820.626]
+  [4269897177,1161.70057,-24820.626],
+  // Hamilton Road. The crown centres project onto the intertidal
+  // shelf. Verify the base on the ledge and the airborne height above.
+  [3601989322,-1187.25,-1804.461,14.37],
+  [1527747171,-1157.24,-1799.626,20.66],
+  [3567398724,-1136.37,-1809.04,19.66],
+  [1658301542,-1121.08,-1824.74,22.15]
 ]
 const {world,area}=district(),forms=new Map()
 const smooth=(a,b,t)=>(s=>s*s*(3-2*s))(clamp((t-a)/(b-a),0,1))
@@ -73,7 +79,7 @@ function vertex(m,u,v,w){
 }
 
 let total=0,kerbs=0
-for(const [key,x,z] of cases){
+for(const [key,x,z,top] of cases){
   area(x,z,222)
   const b=new District(world,Math.floor(x/60)*60,Math.floor(z/60)*60,60,0,1)
   treesIn(b)
@@ -82,6 +88,21 @@ for(const [key,x,z] of cases){
   assert(t,'Missing trunk '+key)
   const [{form,data:m}]=treePacket([t],1)
   const X=m[12]+b.ox,Z=m[14]+b.oz
+  if(top){
+    assert(t.bluff&&t.grove&&t.y>4.8)
+    assert(Math.hypot(X-x,Z-z)<.01)
+    assert(Math.abs(t.y+t.h-top)<.16)
+    assert(!new PlantingSite(b).paved(x,z))
+    for(const level of [1,2]){
+      const size=level===2?120:60
+      const d=new District(world,Math.floor(x/size)*size,Math.floor(z/size)*size,size,level,1)
+      treesIn(d)
+      const near=d.crowns.filter(p=>p.key===key)
+      assert.equal(near.length,1)
+      assert(Math.hypot(d.ox+near[0].x-X,d.oz+near[0].z-Z)<.01)
+      assert(Math.abs(near[0].y+near[0].h-top)<.21)
+    }
+  }
   if(key===1221059853||key===3293291937)assert(t.bankRoot)
   const road=t.rootForm>=3&&world.roadAt(X,Z,5,r=>r.k<9)
   let radius=0,original=0

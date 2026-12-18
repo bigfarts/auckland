@@ -1,3 +1,4 @@
+import {headShelves} from './coastal-head-sites.js'
 import {tamakiShelves} from './coastal-tamaki-sites.js'
 import {bridgeCoordinate} from './crossing.js'
 import {surfaceAt} from './archive.js'
@@ -29,6 +30,8 @@ export function strand(b){
   }
   const ledges=tamakiShelves(cx,cz,r)
   if(ledges)kinds.push(...ledges)
+  const beds=headShelves(cx,cz,r)
+  if(beds)kinds.push(...beds)
   const stokes=Math.abs(cx+129)<r+62&&Math.abs(cz+3276)<r+66
   if(!kinds.length&&!stokes)return
   const n=size+1,side=n+support*2

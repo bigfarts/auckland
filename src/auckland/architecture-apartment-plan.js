@@ -43,6 +43,48 @@ function swept(path,s){
   return set
 }
 
+// Three common high-rise wall assemblies have distinct opening grids.
+// A curved plan with many similar short chords, a shallow storey pitch
+// and small floor plates is a good indication of repetitive precast rooms.
+// A compact tower with taller floors can instead have a continuous
+// glazed strip around the short chords. A straight main elevation often
+// has a full-height stack of balconies recessed between concrete blades.
+function roomGrid(m,shape,area,span,h){
+  const {r,id}=m
+  const {curve,tall,compact,framed,hotel}=shape
+  if(!tall||hotel||!compact&&!framed||shape.podium)return
+  const levels=r[7],dy=h/levels
+  const chords=curve?.size||0
+  if(compact&&chords>=8&&chords>=r[1].length*.269&&span<9.65&&
+      levels>=14&&dy>2.69&&dy<3.162&&area>214){
+    shape.system='panel'
+    shape.wall=shape.surround=0xcac7bf
+    shape.rail=0x919294
+    shape.metal=0x414649
+    return
+  }
+  if(compact&&chords&&levels>=12&&dy>=3.24&&span<=14.8&&area<388){
+    shape.system='ribbon'
+    shape.wall=shape.surround=shape.rails=0x94abac
+    shape.metal=shape.rail=0x263435
+    // Enamel colour on the rounded corner tower, recorded from the street.
+    if(id===3919589)shape.wall=shape.surround=0x86cca7
+    return
+  }
+  if(compact&&levels>=9||framed&&levels>=13&&area<625){
+    shape.system='blades'
+    shape.framed=false
+    shape.layout=(r[1].length>19?1:compact?2:0)
+    shape.span=span
+    shape.strong=r[1].length<=18&&area>470
+    if(id===3919914)shape.clad=0x65524a
+    if(id===3919590){
+      shape.wall=shape.surround=0xeeeae4
+      shape.clad=0x676769
+    }
+  }
+}
+
 // In survey records height is in decimetres. Low-rise blocks with a
 // pitched cap and terrace setbacks often have rendered or clay skins.
 // Larger courtyard blocks can share deep galleries for a whole wing.
@@ -94,8 +136,9 @@ export function apartmentProfile(m,p){
   p.suite={curve,root:r[3]*.1,style,hotel,wall,warm,metal:frame,rail,rails,accent,clad,surround,deep,
     tall,industrial,brick,courtyard,step,hand,compact,framed:style==='frame',
     podium:top.length>0&&r[3]<h*6.4&&h>13.6?r[3]*.1:0}
-  p.body=surround
-  p.trim=frame
+  roomGrid(m,p.suite,area,span*.1,h)
+  p.body=p.suite.surround
+  p.trim=p.suite.metal
   return p
 }
 
@@ -116,6 +159,58 @@ export function apartmentSpan(e,p,start,height,rows){
     if(r-l<.018)return
     parts.push({l,r,type,paint,offset,columns,mark,salt:(p.salt+parts.length*19+(seed>>>19))%1024})
   }
+  if(s.system==='panel'&&w>1.295&&dy>2.026){
+    const count=Math.max(1,Math.round(w/2.827))
+    const pitch=w/count
+    const inset=(pitch-Math.min(2.052,pitch*.715))*.5
+    let x=a
+    for(let i=0;i<count;i++){
+      const l=a+i*pitch+inset,r=a+(i+1)*pitch-inset
+      add(x,l,'post',s.wall)
+      add(l,r,'window',s.wall,-.079,1,i)
+      x=r
+    }
+    add(x,b,'post',s.wall)
+    return {parts,base,dy,seed,rows,zone:s.wall}
+  }
+  if(s.system==='ribbon'&&dy>2.026){
+    // Recess the gallery into the broadest diagonal returns. The
+    // thin corners receive a full strip of glazing instead of a gap.
+    const inset=Math.min(.135,w*.116)
+    add(a,a+inset,'post',s.metal)
+    if(w>3.02&&w<5.79&&Math.abs(e.nx*e.nz)>.43)
+      add(a+inset,b-inset,'balcony',s.metal,-.862)
+    else add(a+inset,b-inset,'ribbon',s.deep,-.021,Math.max(1,Math.round(w/1.384)))
+    add(b-inset,b,'post',s.metal)
+    return {parts,base,dy,seed,rows,zone:s.wall}
+  }
+  if(s.system==='blades'&&w>1.583&&dy>2.19){
+    // The structural bays stay aligned through every level. Service
+    // bays between larger openings take the darker cladding.
+    const thick=w<3?.233:w<6?.246:s.strong?.362:.295
+    const count=Math.max(1,Math.round((w-thick)/(s.strong?3.607:3.319)))
+    const pitch=w/count
+    const principal=w>s.span*.77
+    const gate=principal||w>4.22&&w<s.span*.44
+    const pairs=count>4&&s.layout===2
+    const core=pairs?Math.floor(count*.331):Math.floor(count*.5)
+    let x=a
+    for(let i=0;i<count;i++){
+      const l=a+i*pitch+thick*.5,r=a+(i+1)*pitch-thick*.5
+      const rim=i===0||i===count-1
+      const vertical=principal&&s.layout===1&&i===core&&!rim
+      const full=principal?i===core||pairs&&i===count-core-1:count===1||i===0
+      const loggia=gate&&full&&r-l>2.367
+      const warm=!s.strong&&(vertical||s.layout===1&&e.nx>0&&w<s.span*.375)
+      const coat=warm?s.clad:s.wall
+      add(x,l,'post',i===0?s.wall:coat,i===0?0:i===core?.219:.124)
+      if(loggia)add(l,r,'balcony',s.metal,-Math.min(1.16,l-a+.482,b-r+.482),1,i)
+      else add(l,r,'window',coat,-.06,1,i)
+      x=r
+    }
+    add(x,b,'post',s.wall)
+    return {parts,base,dy,seed,rows,zone:s.wall}
+  }
   if(s.curve?.has(arcKey(e.cx,e.cz))&&dy>2.282&&height-start>2.33&&height<=s.root+.07){
     const thickness=Math.min(.115,w*.073)
     add(a,a+thickness,'post',s.wall)
@@ -129,7 +224,7 @@ export function apartmentSpan(e,p,start,height,rows){
   }
   const skinny=w<4.6
   const ashlar=s.style==='masonry'||s.style==='slab'
-  const side=skinny?.122:s.framed?.536:s.courtyard?.303:s.industrial?.277:s.brick?.215:.212
+  const side=skinny?.122:s.framed?.438:s.courtyard?.303:s.industrial?.277:s.brick?.215:.212
   const count=clamp(Math.round((w-side*2)/s.step),1,120)
   const pitch=(w-side*2)/count
   const startBay=a+side
@@ -140,7 +235,7 @@ export function apartmentSpan(e,p,start,height,rows){
   const sequence=s.framed?[1,2,2,0,1,1,2,1]:s.courtyard?[2,2,0,1,2,0]:s.industrial?[1,2,2,1,0,1]:
     s.brick?[2,1,0,1]:s.compact?[1,2,0,1]:ashlar?[2,1,0,2]:[1,0,2,1,2]
   const displacement=f%sequence.length
-  const joint=skinny?0:s.framed?.299:s.industrial?.207:s.courtyard?.219:ashlar?.194:.144
+  const joint=skinny?0:s.framed?.346:s.industrial?.207:s.courtyard?.219:ashlar?.194:.144
   let prior=a
   for(let i=0;i<count;i++){
     const first=i===0,last=i===count-1
@@ -157,7 +252,7 @@ export function apartmentSpan(e,p,start,height,rows){
     // Projected concrete blades can span two or three adjacent flats.
     // The narrower mullions between sliders are anodised aluminium.
     const portal=s.framed&&!first&&i%4===3
-    const post=s.framed?(first||portal?s.wall:i%4===2?s.metal:s.clad):trim
+    const post=s.framed?(first||portal||i%2?s.wall:s.clad):trim
     add(prior,l,'post',post,first?0:portal?.251:s.courtyard?.192:s.industrial?.233:.096)
     if(i===core){
       // Full-height stair and lift bays are distinguished by their

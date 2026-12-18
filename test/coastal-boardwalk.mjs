@@ -3,6 +3,7 @@ import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
 import {groundStep,meshVertex} from '../src/auckland/streetscape-height.js'
 import {gridSampler} from '../src/auckland/paving.js'
+import {slipSpot,westSlip} from '../src/auckland/coastal-ramp-level.js'
 import {kohimaramaClub} from '../src/auckland/coastal-kohi-club.js'
 import {clubSpot,clubSlip} from '../src/auckland/coastal-kohi-plan.js'
 import {boardwalk} from '../src/auckland/coastal-boardwalk.js'
@@ -48,6 +49,23 @@ function surface(b,name){
 
 
 
+function slipwayLines(slipSpot,slip){
+  const lines=[]
+  for(const off of [-.281,0,.281]){
+    const u=-.803+3.684*off
+    const points=[[u,1.536],[u,-2.595+off*4.354]]
+    for(const [x,a,c] of slip)if(x>=1.614&&x<=25.08)points.push([x,(a+c)*.5+off*(c-a)])
+    const stations=[]
+    for(let i=1;i<points.length;i++){
+      const [x,z]=points[i-1],[p,q]=points[i]
+      const n=Math.ceil(Math.hypot(x-p,z-q)*14)
+      for(let j=0;j<=n;j++)stations.push(slipSpot(x+(p-x)*j/n,z+(q-z)*j/n))
+    }
+    lines.push(['slipway '+off,stations])
+  }
+  return lines
+}
+
 function clubLines(clubSpot,clubSlip){
   const lines=[]
   for(const side of [-1,0,1]){
@@ -69,7 +87,7 @@ function clubLines(clubSpot,clubSlip){
 }
 
 function routes(alongshore,crossSection,slip){
-  const lines=clubLines(clubSpot,clubSlip)
+  const lines=clubLines(clubSpot,clubSlip).concat(slipwayLines(slipSpot,westSlip))
   for(const {segments,gates} of alongshore){
     for(const offset of [-.32,0,.32]){
       const line=[]
@@ -221,6 +239,14 @@ for(let i=1;i<clubSlip.length;i++){
 }
 for(const v of [3.229,7.793,12.701,14.313,15.484,16.167]){
   at(...clubSpot(-.724,v),['lookoutDeck'])
+}
+
+for(let i=1;i<westSlip.length;i++){
+  const [x,a,d]=westSlip[i-1],[u,p,q]=westSlip[i]
+  if(u< -2.7)continue
+  for(const f of [.148,.5,.862]){
+    at(...slipSpot((x+u)*.5,(a+p+f*(d+q-a-p))*.5),u>2.055?['tidalConcrete']:['road'])
+  }
 }
 
 assert.equal(result.blocked,0,JSON.stringify(result.issues))

@@ -8,6 +8,8 @@ import {upperFront} from './architecture-lobby-retail.js'
 import {profile,bays,elevation} from './architecture-elevation.js'
 import {apartmentProfile} from './architecture-apartment-plan.js'
 import {apartmentFront} from './architecture-apartments.js'
+import {whitakerLobby,mart} from './architecture-whitaker-plan.js'
+import {whitakerTowers,columbiaMart} from './architecture-whitaker.js'
 import {campus,schoolWings} from './architecture-campus.js'
 import {parkingDeck} from './architecture-decks.js'
 import {workshop,serviceFacade} from './architecture-works.js'
@@ -22,6 +24,8 @@ import {railFronts} from './architecture-porters.js'
 import {neighbourhoodShop} from './architecture-neighbourhood.js'
 import {grandEntrance} from './architecture-public-grand.js'
 import {hallShell} from './architecture-hall-shell.js'
+import {completedCampbell} from './architecture-campbell-mass.js'
+import {campbellHouse} from './architecture-campbell-house.js'
 
 import {ledge,rib} from './architecture-trims.js'
 
@@ -183,6 +187,8 @@ function stacked(b,m,low,wall,p,levels,colour){
 
 export function commercial(b,m,outline,lines,low,under,colour){
   const {r,s}=m
+  if(m.id===mart)return columbiaMart(b)
+  if(completedCampbell(r))return campbellHouse(b)
   if(railFronts(b,m,low))return
   const [,,,wallDm,topDm,,kind,n,shape,,levels=[],holes=[]]=r
   const walk=retailWalk(m,b.region)
@@ -210,6 +216,11 @@ export function commercial(b,m,outline,lines,low,under,colour){
     outline=lines.map(e=>[e.x,e.z])
   }
   const height=hallRoof(b,m,outline,cutouts,lines,low+wall,low+top,shape,colour,0,original)
+  if(p.suite&&whitakerLobby(m.id)){
+    whitakerTowers(b,m,p,lines,height.wall)
+    rooftop(b,m,lines,outline,cutouts,height,[],low,p,false)
+    return
+  }
   const designed=!surveyed&&under==null&&(workshop(b,m,lines,low,height,p)||
     campus(b,m,lines,low,height,p)||parkingDeck(b,m,lines,low,height,p))
   const block=shoppingBlock(b,m,p)

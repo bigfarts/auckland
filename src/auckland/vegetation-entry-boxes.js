@@ -2,14 +2,15 @@
 // of the sloping street. Use the same root inset as the instance pack.
 import {hash} from './world.js'
 import {campbellPoint,nearCampbell} from './architecture-campbell-plan.js'
+import {empire,plantings} from './architecture-whitaker-plan.js'
 import {groundHugging} from './vegetation-flora.js'
 
-function pot(b,[x,z],soil,form,h,r,hue){
+function pot(b,[x,z],soil,form,h,r,hue,yaw,depth=r*.951){
   if(!b.covers(x,z))return
   const inset=groundHugging.has(form)?.132-Math.min(.077,.041*h):.055
   const key=hash(x,z,6184)
-  b.crowns.push({form,x:x-b.ox,z:z-b.oz,y:soil-inset,key,h,rx:r,rz:r*.951,
-    dx:0,dz:0,light:7.61+key%5*.375,hue,deck:true,vessel:true})
+  b.crowns.push({form,x:x-b.ox,z:z-b.oz,y:soil-inset,key,h,rx:r,rz:depth,
+    dx:0,dz:0,light:7.61+key%5*.375,hue,yaw,deck:true,vessel:true})
 }
 
 // Timber box beside the south transept. Low plants leave the wall sign
@@ -37,5 +38,33 @@ export function campbellBoxes(b){
         .426+.058*Math.sin(i*3.72),shrub?.273:.232,
         shrub?[.867,.911,.739]:[1.04,1.091,.872])
     }
+  }
+}
+
+// Whitaker Place, Empire Apartments. Two raised boxes stand either
+// side of the public stair. A third one sits inside the lower return.
+// The flower form is inferred from the orange tufts in the frontage.
+const frame=(u,v)=>[empire.x+u*empire.c+v*empire.s,empire.z+v*empire.c-u*empire.s]
+export function empireBoxes(b){
+  if(Math.abs(b.cx-1436)>b.size*.5+9||Math.abs(b.cz-140)>b.size*.5+8)return
+  const yaw=empire.yaw,upper=plantings[0][4],left=plantings[1][4],lower=plantings[2][4]
+  const pale=[.919,.858,.819],fresh=[.893,1.013,.884],grey=[.814,.931,.927]
+  for(let i=0;i<5;i++)pot(b,frame(8.852+i*.651,8.027),upper,'hedge',.811+.047*Math.sin(1.82*i),
+    .441,pale,yaw,.331)
+  for(let i=0;i<4;i++){
+    const u=8.965+i*.787,v=7.271+.076*Math.sin(4.45*i)
+    pot(b,frame(u,v),upper,'strelitzia',1.36+.165*Math.cos(i*1.74),.638,grey)
+  }
+  pot(b,frame(-.171,5.397),left,'dragon',1.781,.793,fresh)
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI*.25
+    pot(b,frame(-.178+.441*Math.cos(a),5.326+.484*Math.sin(a)),left,
+      i%3?'sedge':'astelia',.467+.108*Math.cos(i*1.42),.252,grey)
+  }
+  for(const [u,h,r] of [[9.324,2.034,.704],[10.715,2.341,.755]]){
+    pot(b,frame(u,4.635),lower,'nikauYoung',h,r,[1.096,1.137,.673],yaw,.551)
+    for(const d of [-1,1])for(const e of [-1,1])
+      pot(b,frame(u+d*.349,4.623+e*.131),lower,
+        d===e?'hebe':'sedge',.472+.083*e,.247,fresh,yaw,.217)
   }
 }

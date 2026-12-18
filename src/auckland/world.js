@@ -1,4 +1,5 @@
 import {nearGully,gullyGrade} from './terrain-gully.js'
+import {whitakerGrade} from './architecture-whitaker-plan.js'
 import {silverdaleNear,silverdaleGrade} from './terrain-silverdale.js'
 import {walkingPose} from './arrival.js'
 import {inReserve,raisedReserve} from './stokes-levels.js'
@@ -133,6 +134,7 @@ export class Region{
     const h=s?.ledges?baseHeight+ledgeOffset(s.ledges,x,z):baseHeight
     if(nearBoardwalk(x,z))return beachGrade(x,z,h)
     if(nearGully(x,z))return gullyGrade(x,z,h)
+    if(x>1411&&x<1495&&z>74&&z<160)return whitakerGrade(x,z,h)
     if(silverdaleNear(x,z))return silverdaleGrade(x,z,h)
     if(s&&atPort(x,z))return quayGrade(x,z,h)
     if(x>1660&&x<1818&&z> -527&&z< -420)return quadGrade(x,z,h)

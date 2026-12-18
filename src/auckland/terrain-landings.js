@@ -35,6 +35,35 @@ export function landingRail(s,side){
   return s
 }
 
+// The generous look-ahead used for adjoining decks can see the road
+// behind us at the *outside* lip of an overlapping footway. Recheck
+// actual support there. Keep the cut at the edge of a landing and
+// terminate against the abutment where the drop disappears.
+export function outsideRim(block,s,side,beside,offset,rail){
+  if(s.rim?.side!==side||beside.span)return
+  const {road}=s.rim
+  if(road!==beside.route&&!(beside.route.ramp&&road.name&&beside.route.name===road.name))return
+  const {a,b,d}=rail,r=offset+side*.245,p=between(a,b,.5)
+  const x=p.x+p.nx*r,z=p.z+p.nz*r
+  const next=block.region.bridges.at(x,z,-10,p.y+.052,.024)
+  if(next&&next.route!==s.route&&Math.abs(next.height-p.y)<.57)return
+  const high=q=>q.y-block.ground(q.x+q.nx*r,q.z+q.nz*r)>.649
+  const start=high(a),end=high(b),mid=high(p)
+  if(start&&end)return rail
+  if(!start&&!end&&!mid)return
+  function limit(low,top){
+    for(let i=0;i<7;i++){
+      const t=(low+top)*.5
+      if(high(between(a,b,t)))top=t
+      else low=t
+    }
+    return (low+top)*.5
+  }
+  const u=start?0:limit(0,mid?.5:1),v=end?1:limit(1,mid?.5:0)
+  if((v-u)*d<.19)return
+  return {a:start?a:between(a,b,u),b:end?b:between(a,b,v),d:(v-u)*d,finish:!end||rail.finish}
+}
+
 // Untagged approaches can remain several metres above the ground before
 // reaching an abutment. Recover a guard only on a genuinely open side,
 // and stop it where the edge meets the bank. Shared floors and station

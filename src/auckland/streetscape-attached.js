@@ -184,6 +184,8 @@ function gardenWalk(world,m,plan,paths){
 // its door and glass. Never assume a commercial frontage for a block
 // of flats, or add a second path to a measured terrace.
 export function lobbyCandidate(r){
+  // Whitaker Place has surveyed steps and a shared lower court.
+  if(r[0]===3919586||r[0]===3919904||r[0]===3919900)return false
   // Eden View uses a measured shopfront, raised gallery and garage entries.
   if(r[0]===4022101||r[0]===4023999)return false
   const k=r[6]

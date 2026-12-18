@@ -17,7 +17,7 @@ With the development server running, open the [bridge at dawn](http://127.0.0.1:
 
 ## Seasons
 
-Press **T** and choose a season beside the Auckland time zone. Each choice sets a date in the current simulation year and keeps the local time. You can also type any date into the calendar. The date, daylight, tree cover and shadows change together.
+Press **T** and choose a season beside the Auckland time zone. Each choice sets a date in the current simulation year and keeps the local time. You can also type any date into the calendar. The date, daylight, tree cover and shadows change together. Compare the same verge in [July](https://bigfarts.github.io/auckland/?here=13502.9863,37872.7633,-2.717,-.552&weather=clear&date=2027-07-15&hour=14:03) and [February](https://bigfarts.github.io/auckland/?here=13502.9863,37872.7633,-2.717,-.552&weather=clear&date=2027-02-15&hour=14:03). Exposed patches dry earlier. The colour of nearby grass in the aerial survey helps estimate where moisture lasts longer. This is a seasonal estimate, so switching on rain wets the surface without instantly regrowing the grass.
 
 Try [May in Ellerslie](https://bigfarts.github.io/auckland/?here=5038.176,4235.5044,-.2674,.0177&date=2027-05-12&hour=13:46&weather=clear), [July from the same spot](https://bigfarts.github.io/auckland/?here=5038.176,4235.5044,-.2674,.0177&date=2027-07-15&hour=13:46&weather=clear) or [December on Tāmaki Drive](https://bigfarts.github.io/auckland/?here=6047.25,-869.55,-2.92,.32&date=2027-12-20&hour=13:46&weather=clear). Evergreen trees keep their canopy. Deciduous trees turn, shed their leaves and grow them back at slightly different times. Species and flowering are estimates where individual tree records are missing.
 

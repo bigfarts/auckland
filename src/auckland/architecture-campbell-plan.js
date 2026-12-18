@@ -38,7 +38,7 @@ export function stepHeight(n){
 }
 
 export function nearCampbell(x,z,pad=0){
-  return x>=1371-pad&&x<=1394+pad&&z>=-422-pad&&z<=-395+pad
+  return x>=1371-pad&&x<=1394+pad&&z>=-423-pad&&z<=-395+pad
 }
 
 function inside(u,v){
@@ -79,23 +79,24 @@ export function campbellStepBlocked(x,z,r){
 
 export function campbellBlocked(x,z,r){
   const [u,v]=campbellLocal(x,z)
+  if(Math.hypot(u-66.88,v-3.614)<.317+r)return true
   const overlap=(a,b,c,d)=>u>a-r&&u<b+r&&v>c-r&&v<d+r
   // Glazed doors are open at the centre. The two side returns are
-  // solid, including the risers and staff stair behind the left glass.
+  // solid, including the reception hatch and doors to the private wing.
   if(overlap(50.41,campbell.doorL,4.184,4.384)||
     overlap(campbell.doorR,61.07,4.178,4.355)||
-    overlap(50.405,52.57,4.261,13.859)||
+    overlap(50.307,50.573,4.261,13.859)||
     overlap(60.919,61.09,4.26,6.998)||
     overlap(60.919,63.683,6.916,7.134)||
     overlap(63.537,63.725,6.91,13.93)||
     overlap(50.402,63.729,12.81,13.937))return true
   // Low seats, welcome counter, steel lift lining and fluted divider.
-  if(overlap(53.181,54.197,6.813,9.771)||
+  if(overlap(53.184,54.026,6.803,9.746)||
     overlap(59.802,60.605,7.738,10.046)||
-    overlap(59.209,63.587,10.698,12.818)||
-    overlap(52.467,53.147,5.104,10.107))return true
+    overlap(59.181,63.587,10.58,12.818))return true
   if(overlap(50.398,60.115,1.179,1.375)||
-    overlap(50.409,51.964,1.273,3.894)||
+    overlap(50.409,52.403,1.273,3.894)||
+    overlap(61.24,63.373,3.748,4.26)||
     overlap(61.205,63.414,4.231,7.16))return true
   return false
 }

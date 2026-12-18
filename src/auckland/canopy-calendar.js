@@ -19,6 +19,16 @@ export function seasonalFamily(form){
     kind==='coast'||kind==='rock'?5:0
 }
 
+// A continuous Auckland drying cycle shared by the soil and the
+// free-standing blades. Peak curing lags the December solstice.
+// The second component marks the shorter late-summer dry period.
+export const lawnGLSL=`
+vec2 lawnCycle(float day){
+  float heat=clamp(.5+.5*cos(.017202*(day-48.)),0.,1.);
+  return vec2(heat,heat*heat*sqrt(heat));
+}
+`
+
 // Leaf cover, autumn colour, new leaves, and the midsummer flowering
 // pulse. Shifting the observation by up to a fortnight per tree keeps
 // adjacent crowns from changing in unison. Use the same response for

@@ -18,7 +18,7 @@ import {publicShell} from './architecture-public-data.js'
 import {attachedCandidate,attachedPlan} from './architecture-attached.js'
 import {attachedLinks,lobbyCandidate,lobbyLinks} from './streetscape-attached.js'
 import {fireStationDrives,stationDrive} from './architecture-public-drives.js'
-import {shopAprons,upperApproach} from './streetscape-hardstand.js'
+import {shopAprons,hallAccess,hallAprons,upperApproach} from './streetscape-hardstand.js'
 import {commercialUse} from './architecture-retail-use.js'
 import {crossesCourt} from './streetscape-courts.js'
 import {corners,edges} from './roofs.js'
@@ -646,7 +646,15 @@ function apronPlan(region,m){
   const retail=walk.lines||k===3&&(region.zone(m.x,m.z)===1||m.id===4023999||m.id===4022101)
   const deck=k===10&&m.r[3]>=20
   const works=!walk.lines&&!mappedShop&&(k===6||(k===4||k===5)&&region.zone(m.x,m.z)===2)
-  if(k!==4&&k!==5&&k!==11&&!retail&&!works&&!deck)return
+  if(k!==4&&k!==5&&k!==11&&!retail&&!works&&!deck){
+    if(k!==3||!hallAccess(m.id))return
+    // A retail hall can be coded as a warehouse despite its signed
+    // shops. Keep only the measured customer faces in that case.
+    const item={pads:[],stalls:[]}
+    hallAprons(m.id,edges(corners(m.r[1],m.s)),item.pads)
+    apronCache.set(m,item)
+    return item
+  }
   const points=corners(m.r[1],m.s)
   const pads=[]
   let longest
@@ -675,6 +683,7 @@ function apronPlan(region,m){
     if(depth>=13.56&&Math.abs(p.road.tx*nx+p.road.tz*nz)<.342&&(!longest||w>longest.w))longest=row
   }
   if(mappedShop)shopAprons(m.id,pads)
+  if(k===3)hallAprons(m.id,walk.lines||outer,pads)
   // Keep public appliance bays clear. The rear of the Wynyard Pavilion
   // is an open dining terrace.
   const item={pads,stalls:longest&&m.id!==3955090&&!stationDrive(m.id)?bays(region,m,longest):[]}

@@ -160,7 +160,30 @@ export const palmLeafVertex=`
     #ifdef USE_INSTANCING
       float site=fract(dot(instanceMatrix[3].xz,vec2(.1523,.1871)));
       float age=fract(site+indexPalm*.618034);
-      if(kind==5.){
+      if(kind>=6.){
+        // The smooth sleeve and fruit spikes share this draw call.
+        // Keep both outside the transmissive range of the leaf pass.
+        float u=uv.x-4.*kind;
+        leafUV.x=4.875-kind-.75*u;
+        if(kind==6.){
+          vColor.rgb*=vec3(.97+.21*site,.993+.097*site,1.056-.161*site);
+          vColor.rgb*=mix(vec3(.608,.716,.801),vec3(1.143,1.079,.93),smoothstep(.041,.38,t));
+          vColor.rgb*=mix(vec3(1.),vec3(.531,.617,.643),smoothstep(.534,1.,t));
+        }else{
+          // Flowering generally spans November to April, with fruit
+          // reaching red at different times on successive racemes.
+          float group=mod(indexPalm,4.);
+          float phase=11.*site+8.*age;
+          float opening=mod(palmDay+61.,365.)-phase;
+          float flower=smoothstep(1.,29.,opening-21.*group)*(1.-smoothstep(97.,156.,opening));
+          float day=palmDay-phase-16.*(2.-group);
+          float fruit=smoothstep(29.,65.,day)*(1.-smoothstep(259.,301.,day));
+          vec3 berries=mix(vec3(.167,.143,.057),vec3(.61,.039,.014),smoothstep(87.,201.,day));
+          vec3 pigment=mix(vec3(.091,.064,.044),vec3(.672,.397,.333),flower);
+          vColor.rgb*=mix(pigment,berries,fruit);
+          vColor.rgb*=.631+.554*age;
+        }
+      }else if(kind==5.){
         // Hanging straw turns silvery from the tip inward. Bleaching
         // and the warm shadow under a persistent leaf base vary by tree.
         float dry=clamp(.36*age+.59*t+.28*site-.16,0.,1.);
@@ -182,7 +205,32 @@ export const palmLeafVertex=`
 // independently of the parallel ribs so the latter recede smoothly.
 export const palmSurface=`
   #include <normal_fragment_maps>
-  if(leafUV.x>3.){
+  if(leafUV.x< -2.){
+    vec2 spike=vec2((-2.125-leafUV.x)/.75,leafUV.y);
+    vec2 seed=vec2(5.,28.)*spike;
+    float detail=1.-smoothstep(.194,.793,fwidth(seed.y));
+    seed.y+=.112*sin(18.84956*spike.x+.771*seed.y);
+    seed.x+=.68*fract(floor(seed.y)*.61803);
+    vec2 bud=2.*fract(seed)-1.;
+    float bead=smoothstep(.412,1.074,dot(bud,bud));
+    float ripe=fract(dot(floor(seed),vec2(.398,.687)));
+    if(detail*bead>.71&&abs(dot(normal,normalize(vViewPosition)))<.887)discard;
+    float skin=(.533+.97*ripe)*(.683-.394*bud.y+.43*(1.-bead));
+    diffuseColor.rgb*=mix(.749,mix(skin,.193,bead),detail);
+    diffuseColor.rgb+=vec3(.042,.023,.011)*detail*(1.-bead)*smoothstep(.114,.552,bud.x-bud.y);
+  }else if(leafUV.x< -1.){
+    float u=(-1.125-leafUV.x)/.75,t=leafUV.y;
+    float edge=6.2831853*(u+t*.241);
+    float seam=1.-smoothstep(.018,.084+fwidth(edge),abs(sin(.5*edge)));
+    float side=6.2831853*(u+.052*t*t);
+    float broad=sin(13.*side+2.781*t)+.47*sin(41.*side-5.142*t);
+    float detail=1.-smoothstep(.002,.041,fwidth(side));
+    float blade=sin(84.*side+5.17*t)*(.061+.057*sin(43.*side+.363*t));
+    float mark=sin(9.*side-19.47*t)+sin(35.*side+18.714*t)+.423*broad;
+    float wear=smoothstep(1.471,2.383,mark+.392*blade);
+    diffuseColor.rgb*=1.-.207*seam+.068*broad+detail*blade;
+    diffuseColor.rgb*=mix(vec3(1.),vec3(.798,.513,.494),wear);
+  }else if(leafUV.x>3.){
     float kind=floor((leafUV.x+1.)*.25);
     vec2 uvPalm=leafUV-vec2(4.*kind+.5,0.);
     float x=uvPalm.x,t=uvPalm.y;

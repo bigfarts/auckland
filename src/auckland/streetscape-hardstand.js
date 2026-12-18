@@ -97,30 +97,76 @@ export function shopAprons(id,pads,areas=entrances.get(id)){
   }
 }
 
+// Paving around the completed Campbell House entrance runs to the
+// Lorne Street walk on the west, and turns with the Mayoral Drive
+// approach. Keep the stepped connector and its return lips hard at
+// both resolutions, independent of shop sign or tenancy changes.
+function campbellApron(){
+  const {x,z,c,s}=campbell
+  const {half,apron,landing}=campbellSteps,h=half+.146,pads=[]
+  const points=[
+    [49.95,-.59],[67.95,-.54],[70.77,-.47],[71.93,3.92],[68.69,10.91],
+    [64.5,17.93],[58.6,25.03],[52.21,31.48],[46.33,38.45],
+    [42.18,39.78],[41.66,36.85],[49.57,30.42],[49.95,22.24]
+  ]
+  const ring=[0]
+  for(const [u,v] of points)ring.push(Math.round(100*u),-Math.round(100*v))
+  shopAprons(campbell.id,pads,[[x,z,-s,c,ring]])
+  pads.push({points:[stepPoint(apron,-h),stepPoint(landing,-h),stepPoint(landing,h),stepPoint(apron,h)]})
+  return {pads,stalls:[]}
+}
+const entranceCourt=campbellApron()
+
 // A shop above a sloping podium can face a different street from the
 // lower building. Coordinates along and across the fitted wall, in cm.
-// The end points lie on the mapped walks. Campbell House includes the
-// paved court above the retaining wall and its route to the Lorne steps.
+// The end points lie on the mapped walks.
 const elevated=new Map([
   [3919944,[0,-372,-21,371,-21,371,389,-264,192,-372,113]], // 927596408, 433774639
   [3961032,[0,-1028,-22,1028,-22,1028,309,-1028,269]], // 1214237323
   [3987707,[0,-1186,-22,1186,-22,1186,254,-1186,323]], // 1024876179
-  [3961768,[0,-794,-26,794,-26,794,358,-794,399]], // 1214657254
-  [3972549,[0,-1378,-22,944,-22,472,541,226,849,-719,1931,
-    -1156,1992,-1347,1992,-1513,238]] // 335302055, 1460689700
+  [3961768,[0,-794,-26,794,-26,794,358,-794,399]] // 1214657254
 ])
 export function upperApproach(world,m){
+  if(m.id===campbell.id)return entranceCourt
   const ring=elevated.get(m.id)
   if(!ring)return
   const door=retailEntrances(world,m)[0]
   if(!door)return
   const {cx,cz,nx,nz}=door.e,pads=[]
   shopAprons(m.id,pads,[[cx,cz,nx,nz,ring]])
-  if(m.id===campbell.id){
-    const {half,apron,landing}=campbellSteps,h=half+.146
-    pads.push({points:[stepPoint(apron,-h),stepPoint(landing,-h),stepPoint(landing,h),stepPoint(apron,h)]})
-  }
   return {pads,stalls:[]}
+}
+
+// Public shop thresholds facing private car parks rather than road
+// centrelines. The keys refer to measured wall indices in hallSites.
+// Left and right concrete extents in cm from the inset shop face,
+// aligned on the LINZ roof/shadow edge and the first mapped bays.
+// The recessed walk at The Hub and WestCity's internal arcade already
+// have a continuous surface and do not need a second strip.
+const hallStrips=new Map([
+  [3824531,[
+    [0,225,208],[3,1264,245,1010,259],[11,426,465],[12,273,258],[14,228,284],
+    [23,193,304,497,285],[25,234,246],[27,241,166],[30,239,162],[32,686,679],[66,223,221]
+  ]],
+  [3860165,[[5,215,203],[7,261,253],[8,267,257]]],
+  [4679330,[[0,511,519],[2,188,186],[4,233,269],[5,439,151],[7,419,437]]],
+  [4678993,[[10,321,292],[15,159,151],[17,171,184]]]
+])
+export const hallAccess=id=>hallStrips.has(id)
+export function hallAprons(id,lines,pads){
+  const strips=hallStrips.get(id)
+  if(!strips)return
+  for(const [edge,a,b,cut,depth] of strips){
+    const e=lines[edge]
+    if(!e)continue
+    const {cx,cz,nx,nz}=e
+    const right=Math.round(e.w*50)+4
+    const ring=[0,-right,-18,right,-18,right,b]
+    // Two splayed aprons return around the end of a parking row.
+    if(cut)ring.push(cut-right,depth)
+    ring.push(-right,a)
+    shopAprons(id,pads,[[cx,cz,nx,nz,ring]])
+  }
 }
 
 export function thresholdFinish(g,b,e){

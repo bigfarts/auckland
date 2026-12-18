@@ -12,7 +12,7 @@ import {joinDecks,spanAt,spanMeshes} from './terrain-spans.js'
 import {joinEdges} from './terrain-span-geometry.js'
 import {alignDeck,railSlab} from './terrain-deck-caps.js'
 import {pierOnTrack} from './terrain-rail.js'
-import {landingRail,rampGuard,stairFlight} from './terrain-landings.js'
+import {landingRail,rampGuard,stairFlight,outsideRim} from './terrain-landings.js'
 import {wharfWalk} from './terrain-wharves.js'
 import {portersPlan,portersMesh,portersDeck,liftPath} from './terrain-porters.js'
 import {karangahape,southeast,cycleRim} from './karangahape.js'
@@ -290,8 +290,9 @@ export function bridgeMeshes(b){
       if((side>0?segment.sharedLeft:segment.sharedRight)>d*.42)continue
       const mid=pt({x,z,y:(a.y+end.y)*.5,nx:(a.nx+end.nx)*.5,nz:(a.nz+end.nz)*.5},r+side*.74)
       const beside=bridges.at(mid[0],mid[2],-10,mid[1],.98)
-      if(beside&&beside.route!==route&&Math.abs(beside.height-mid[1])<.69)continue
       let rail=road?segment:landingRail(segment,side)
+      if(rail&&beside&&beside.route!==route&&Math.abs(beside.height-mid[1])<.69)
+        rail=outsideRim(b,segment,side,beside,r,rail)
       if(ramp&&rail)rail=rampGuard(b,segment,rail,r)
       if(!rail)continue
       const parapet=road&&k<3,base=parapet?.775:road?.216:.039

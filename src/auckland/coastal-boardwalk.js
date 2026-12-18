@@ -1,3 +1,5 @@
+import {westernLaunch} from './coastal-ramp.js'
+import {slipBase} from './coastal-ramp-level.js'
 import {alongshore,crossSection,nearBoardwalk} from './coastal-boardwalk-level.js'
 import {helierSlip} from './coastal-boardwalk-sites.js'
 import {esplanadeFurniture} from './coastal-boardwalk-furniture.js'
@@ -58,15 +60,15 @@ function cap(b,a,c,top){
 
 // Dark, tightly pointed volcanic blocks on the sloping face. The
 // corners weather into irregular bevels while the bedding stays visible.
-function masonry(b,a,c,style){
+function masonry(b,a,c,style,slope){
   const stone=style==='stone',bank=style==='bank',brick=style==='brick'
   const top=stone?.479:bank?.035:brick?.068:-.073
   const depth=stone?3.97:1.714
   const span=c.s-a.s
   // The yacht club's rigging apron and beach trolley lane run right
   // against a nearly upright wall. Match each end at the mitres.
-  const batter=x=>x>8733&&x<8805?.092+.997*Math.max(0,(8745-x)/12,(x-8793)/12):1.089
-  const left=batter(a.x),right=batter(c.x)
+  const batter=x=>x>8733&&x<8805?.092+.997*Math.max(0,(8745-x)/12,(x-8793)/12):slipBase(x)
+  const left=slope??batter(a.x),right=slope??batter(c.x)
   const pos=(u,h,lift=0)=>{
     const d=stone?-.029+left*Math.min(h,0)+lift:-.065+h*.769+lift
     const f=stone?-.029+right*Math.min(h,0)+lift:d
@@ -318,4 +320,5 @@ export function boardwalk(b,grid){
     for(const f of fittings)esplanadeFurniture(b,grid,f)
   }
   launch(b)
+  westernLaunch(b,masonry)
 }

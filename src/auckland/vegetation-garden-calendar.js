@@ -9,7 +9,7 @@ import {underleafLight} from './vegetation-underleaf-light.js'
 
 export const habit={
   agapanthus:1,mophead:2,scarlet:3,pairedLeaves:4,plume:5,flax:6,
-  camellia:7,meyer:8,citrusBloom:9,karamu:10,hebe:11
+  camellia:7,meyer:8,citrusBloom:9,karamu:10,hebe:11,crane:12
 }
 
 // A stalk or flower opens from its attachment to the plant. Keep each
@@ -93,6 +93,10 @@ const growth=`
       #ifdef USE_COLOR
         vColor.rgb*=mix(vec3(.131,.783,1.214),vec3(1.),smoothstep(63.,103.,growing));
       #endif
+    }else if(habit==12.){
+      // Bird of paradise flowers mostly through winter and spring,
+      // with the last spathes persisting into the first summer weeks.
+      bloom=gardenWindow(vec4(124.,173.,353.,399.),mod(d-49.,365.)+49.);
     }else{
       // White and rose Wiri hebes flower in late spring or summer.
       // A few spikes open again in autumn, especially on rose forms.

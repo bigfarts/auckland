@@ -55,24 +55,25 @@ function board(b,u,c){
   const widthLimit=Math.min(width*.876,16.35)
   const letterH=Math.min(2.71,external*.451,widthLimit/(.537*name.length+1.6))
   const w=Math.min(widthLimit,Math.max(slim?2.97:3.1,letterH*(name.length*.526+1.14)))
-  const h=Math.min(external*.75,letterH*1.471)
+  const h=u.office?.776:Math.min(external*.538,letterH*1.471)
   if(h<.234||w<.46)return
-  let y=slim?head+external*.355:head+external*.527
+  let y=slim?head+external*.355:head+external*.598
   let x=t
-  if(u.office)y=head-.258
+  if(u.office)y=head+.162
   if(name==='Noel Leeming'){
     x=l+width*.324
     y=head+external*.574
   }
   const separate=c.sign!==c.sheet
-  const d=u.office?.351:separate?.272:.191
+  const d=u.office?u.depth+.223:separate?.272:.191
   if(separate){
     b.box(x,y,d-.097,w,h,.184,shade(c.sign,.872),'paint',.611)
     line(b,x,y,d,w-.019,h-.023,c.sign)
   }
   if(b.level===2)return
   const labelH=slim?h*.974:h*.824
-  b.label(name,x,y,d+.028,w*.889,labelH,c.letters,null,'shopfront')
+  const normal=!slim&&name!=='Farmers'
+  b.label(name,x,y,d+.028,w*.889,normal?labelH*1.213:labelH,c.letters,normal?c.sign:null,normal?'vinyl':'shopfront')
   if(b.level||!separate||u.office)return
   for(let i=0;i<Math.ceil(w/3.54);i++){
     const px=x+w*((i+.5)/Math.ceil(w/3.54)-.5)

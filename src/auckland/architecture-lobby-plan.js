@@ -90,7 +90,7 @@ function uphill(b,m,p,base,a,unit){
 // Elliott Stables, the Fish Market and the Porters Avenue apartments
 // each use a surveyed entrance. A generic door or its access-path mask
 // would be disconnected from that geometry.
-const surveyedEntrances=new Set([3972682,3954700,4012328])
+const surveyedEntrances=new Set([3972682,3954700,4012328,3919586,3919904,3919900])
 
 export function lobbyPlan(b,m,p,fronts){
   if(!p.suite||p.distributed||!fronts.size||surveyedEntrances.has(m.id))return

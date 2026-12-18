@@ -14,7 +14,10 @@ import {mulchCover,bindBeds,bedsAt,inBed} from '../src/auckland/vegetation-mulch
 import * as T from '../vendor/three/three.module.js'
 import {home,toVilla} from '../src/auckland/archive.js'
 import {lawnMesh} from '../src/auckland/vegetation-lawn.js'
-import {plant} from '../src/auckland/vegetation-flora.js'
+import {plant,groundHugging} from '../src/auckland/vegetation-flora.js'
+import {treeAxes} from '../src/auckland/vegetation-packet.js'
+import {empire,plantings} from '../src/auckland/architecture-whitaker-plan.js'
+import {campbellLocal} from '../src/auckland/architecture-campbell-plan.js'
 import {pondPacket} from '../src/auckland/vegetation-pond-bank.js'
 import {habit} from '../src/auckland/vegetation-garden-calendar.js'
 
@@ -248,6 +251,7 @@ const profiles={
   iris:[habit.agapanthus],lily:[habit.agapanthus],
   hydrangea:[habit.mophead,habit.pairedLeaves],flowers:[habit.mophead],
   camellia:[habit.camellia],salvia:[habit.scarlet],hebe:[habit.hebe],
+  strelitzia:[habit.crane],
   citrus:[habit.meyer,habit.citrusBloom],karamu:[habit.karamu],
   lobelia:[habit.scarlet],alyssum:[habit.scarlet],
   toetoe:[habit.plume],korari:[habit.flax]
@@ -381,3 +385,48 @@ for(const make of [fallen,raspFern,threadFern,thatch,clover,plantain]){
 }
 assert(perforated>600,'missing kawakawa blades')
 console.log(faces+' plant faces checked for orientation and planting clearance')
+
+// Raised planting boxes on both sides of stairs. Sample the actual
+// submitted mesh vertices after rotation and horizontal compression,
+// including quarter turns of hedges and the different scale of palms.
+for(const [x,z,n] of [[-224,3046,5],[1377,-411,22],[1436,140,28]]){
+  const vessel=[]
+  area(x,z,664)
+  for(let i=Math.floor((x-15)/60);i<=Math.floor((x+15)/60);i++)
+    for(let j=Math.floor((z-15)/60);j<=Math.floor((z+15)/60);j++){
+      const b=new District(world,60*i,60*j,60,0,1)
+      treesIn(b)
+      for(const t of b.crowns)if(t.vessel)vessel.push({...t,x:t.x+b.ox,z:t.z+b.oz})
+    }
+  assert.equal(vessel.length,n,'incomplete planter at '+x)
+  for(const t of vessel){
+    const m=new Float32Array(12)
+    treeAxes(m,0,t,t.form)
+    const y=t.y+(groundHugging.has(t.form)?.132-Math.min(.077,.041*t.h):.055)
+    if(x<0){
+      assert(Math.abs(y-52.679)<1e-5)
+      continue
+    }
+    if(x<1400){
+      const [u,v]=campbellLocal(t.x,t.z)
+      const [a,b,soil]=u<55?[51.177,2.509,27.396]:[62.334,5.419,27.786]
+      assert(Math.abs(u-a)<.571&&Math.abs(v-b)<.88&&Math.abs(y-soil)<1e-5)
+      continue
+    }
+    const box=plantings.find(box=>Math.abs(box[4]-y)<1e-5)
+    assert(box,'incorrect planter height')
+    const X=t.x-empire.x,Z=t.z-empire.z
+    const U=empire.c*X-empire.s*Z,V=empire.s*X+empire.c*Z
+    assert(U>box[0]&&U<box[1]&&V>box[2]&&V<box[3],'root off bed')
+    for(let level=0;level<3;level++)for(const [g] of plant(t.form,level,garden)){
+      const p=g.attributes.position
+      for(let j=0;j<p.count;j++){
+        const xx=p.getX(j),zz=p.getZ(j)
+        const u=xx*m[0]+zz*m[8],v=xx*m[2]+zz*m[10]
+        const at=U+empire.c*u-empire.s*v
+        assert(at<empire.left-.18||at>empire.right+.18,'foliage through stair handrail')
+      }
+    }
+  }
+}
+console.log('55 planter roots and adjacent stair clearances checked')

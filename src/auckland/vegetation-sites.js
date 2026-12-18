@@ -15,12 +15,13 @@ import {lincolnNorth} from './vegetation-turning.js'
 import {nearCut} from './streetscape-retaining.js'
 import {campusCanopy,libraryCanopy} from './vegetation-campus.js'
 import {campusHardscape,clearFootbridge,inWellesleyCut} from './vegetation-campus-paths.js'
+import {bermTrees} from './vegetation-berm.js'
 import {footpathTrees} from './vegetation-pits.js'
 import {kohiStem} from './coastal-tamaki-sites.js'
 import {surveyedWell} from './vegetation-wells.js'
 import {falsePeak} from './vegetation-returns.js'
 import {recoverStems} from './vegetation-recovery.js'
-import {slopeRoot} from './vegetation-escarpment.js'
+import {slopeRoot,ledgeTrees} from './vegetation-escarpment.js'
 import {civicTrees} from './vegetation-civic.js'
 import {onSharedStreet,streetGrates} from './vegetation-promenades.js'
 import {terraceReturn,terraceRoot,cookCanopy} from './vegetation-terraces.js'
@@ -256,7 +257,7 @@ export class PlantingSite{
     // whole roadside palm over traffic to follow the centre of its fronds.
     const plumb=t.kind===4||t.form==='fan'||t.form==='fanTall'||t.form==='nikau'
     const offset=plumb?t.h*(t.inferred?.031:.068):t.vault!==undefined?1.277:t.kind===6||t.form==='kauri'||t.form==='norfolk'||t.form==='cedar'||t.form==='podocarp'?t.h*.081:t.h*.247+.57
-    const correction=Math.min(1,offset/Math.max(.01,Math.hypot(dx,dz)))
+    const correction=t.bankLean?1:Math.min(1,offset/Math.max(.01,Math.hypot(dx,dz)))
     const tree={...t,x,z,y,beside,dx:dx*correction,dz:dz*correction}
     if(root.well)tree.well=root.well
     if(t.measuredTop){
@@ -301,6 +302,7 @@ export function* resolvedTrees(site,pad=0,withPits=true){
   const trees=Array.from(fittedAvenues(b,pad+4.38,candidates))
   recoverStems(b,pad+4.38,trees)
   trees.push(...northcoteCanopy(b,r+4.38))
+  ledgeTrees(b,r+4.38,trees)
   campusCanopy(b,r+4.38,trees)
   trees.sort((a,b)=>priority(b)-priority(a)||b.h-a.h||a.key-b.key)
   for(const raw of trees){
@@ -345,6 +347,7 @@ export function* resolvedTrees(site,pad=0,withPits=true){
   yield* airportTrees(site,r)
   yield* headland(site,r)
   if(withPits)yield* footpathTrees(site,r)
+  yield* bermTrees(site,r)
 }
 
 // Keep the roots used for contact lighting and ground cover in the same

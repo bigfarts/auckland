@@ -30,6 +30,9 @@ import {federalBridge} from './architecture-public-federal.js'
 import {vulcanFront} from './architecture-public-vulcan.js'
 import {elliottHotel} from './architecture-public-elliott.js'
 import {albanChurch} from './architecture-public-alban.js'
+import {capitolCinema} from './architecture-public-capitol.js'
+import {capitol,capitolRow} from './architecture-public-capitol-plan.js'
+import {cinemaNeighbours} from './architecture-public-capitol-row.js'
 
 const limestone=0xd4cebd,metal=0x777977,concrete=0x938f85
 
@@ -151,6 +154,9 @@ export function publicBuilding(b,m,outline,lines,low){
   if(federalBridge(b,id)||vulcanFront(b,id))return true
   if(id===3972682&&lines.length===10)return elliottHotel(b)
   if(id===3967772&&lines.length===23)return albanChurch(b)
+  if(id===capitol.north&&lines.length===6)return true
+  if(id===capitol.id&&lines.length===4)return capitolCinema(b)
+  if(id>=3967231&&id<=3967237&&capitolRow[id])return cinemaNeighbours(b,capitolRow[id])
   if(id===-914971308&&lines.length===6)return albertoLane(b)
   if(id===3674234&&lines.length===21)return unitec(b,m,lines,outline)
   if(!publicShell(r)||bridgeClearances.has(id)||landmark(m.x,m.z,id))return false

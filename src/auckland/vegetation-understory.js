@@ -30,6 +30,7 @@ import {windowBeds} from './vegetation-windows.js'
 import {isAttached} from './architecture-attached.js'
 import {terraceBeds} from './vegetation-row-gardens.js'
 import {schoolBuilding} from './architecture-schools.js'
+import {whitakerFloor,empire,columbia} from './architecture-whitaker-plan.js'
 import {touchesFurniture} from './vegetation-furniture.js'
 import {boardwalkMargin} from './coastal-boardwalk-level.js'
 import {campusHardscape,campusGardens} from './vegetation-campus-paths.js'
@@ -53,6 +54,11 @@ function place(site,form,x,z,h,r,options={}){
   const {block:b,world}=site
   if(options.grove&&alongAvenue(x,z))return
   if(!b.covers(x,z)||pavedApron(x,z)||freightYard(x,z)||inPlaza(x,z)||marketCourt(x,z))return
+  // The stair court extends underneath the lobby glazing.
+  if(x>1411&&x<1495&&z>85&&z<160){
+    const p=x<1470?empire:columbia
+    if(whitakerFloor(x,z)!==null||whitakerFloor(x+3.21*p.s,z+3.21*p.c)!==null)return
+  }
   if(options.grove&&!options.bank&&!options.lava&&!options.exclusive&&options.yaw===undefined&&maintainedVerge(world,x,z))return
   const {span=r,yaw,light=8,margin=.77*r,wall=1.83+r*.31}=options
   const zone=world.zone(x,z)

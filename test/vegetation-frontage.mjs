@@ -10,6 +10,7 @@ import {treesIn} from '../src/auckland/forest.js'
 import {PlantingSite,resolvedTrees} from '../src/auckland/vegetation-sites.js'
 import {plant} from '../src/auckland/vegetation-flora.js'
 import {roadsideHedges} from '../src/auckland/vegetation-frontage.js'
+import {nearFixture} from '../src/auckland/vegetation-hedgerows.js'
 import rows from '../src/auckland/vegetation-frontage-data.js'
 
 const args=process.argv.slice(2)
@@ -82,6 +83,7 @@ for(const [a,c] of cells.values()){
     const limit=extent*Math.hypot(t.rx,t.rz)
     assert.ok(site.clear(x,z,limit,limit+.07),'Path, approach or wall conflict '+pos)
     assert.ok(site.vacant(x,z,Math.max(t.rx,t.rz)-1e-5),'Measured stem conflict '+pos)
+    assert.ok(!nearFixture(site,x,z,limit),'Bin or letterbox '+pos)
     assert.ok(!site.paved(x,z),'On paving '+pos)
     assert.ok(Math.abs(site.elevation(x,z)-t.y)<.01,'Detached from terrain '+pos)
   }

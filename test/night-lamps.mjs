@@ -18,6 +18,7 @@ import {lightpathLenses,underpassLights} from '../src/auckland/night-lamps-light
 import {home,toVilla,toRegion} from '../src/auckland/archive.js'
 import {graftonLamps,graftonUV,graftonLength} from '../src/auckland/architecture-grafton-plan.js'
 import {washSites} from '../src/auckland/night-lamps-wash.js'
+import {capitol,festoonSpan} from '../src/auckland/architecture-public-capitol-plan.js'
 import {lampShadows} from '../src/auckland/night-lamps-shadows.js'
 import {movingOptics,vehicleShape} from '../src/auckland/night-lamps-vehicles.js'
 import {ferries,ferryLights,navigationLamps,cabinLight,ferryPoint} from '../src/auckland/quay-ferries.js'
@@ -369,6 +370,29 @@ for(const depth of [.977,1.666])for(const level of [0,1]){
 }
 const wash=washSites()
 assert.ok(wash.length>=9*15&&wash.length%9===0&&wash.every(Number.isFinite))
+// Match the boundary between the two Capitol survey polygons, the
+// projecting marquee and the entrance recessed behind the front wall.
+{
+  const row=wash.findIndex((v,i)=>i%9===6&&v===15)-6
+  assert.ok(row>=0)
+  const [a,b,d,h,nx,nz,,width,depth]=wash.subarray(row,row+9)
+  const {x,z,c,s,centre,front,door,left,right}=capitol
+  for(const u of [left,centre,right])for(const v of [door,front,2.39]){
+    const [east,south]=toVilla(x+c*u-s*v,z+s*u+c*v)
+    const side=(east-a)*nz-(south-d)*nx
+    const offset=(east-a)*nx+(south-d)*nz
+    assert.ok(Math.abs(side-u+centre)<.0004&&Math.abs(offset-v+front)<.0004)
+    assert.ok(Math.abs(side)<width/2&&Math.abs(offset)<depth/2)
+  }
+  assert.ok(b+home.alt<50.15&&b+home.alt+h>63.989)
+  const road=wash.findIndex((v,i)=>i%9===6&&v===16)-6
+  assert.ok(road>=0)
+  const {start,step,count,span}=festoonSpan
+  const u=start+.5*step*(count-1),v=festoonSpan.v+.5*span
+  const [e,r]=toVilla(x+c*u-s*v,z+s*u+c*v)
+  assert.ok(Math.hypot(e-wash[road],r-wash[road+2])<.0004)
+  assert.ok(wash[road+7]>step*(count-1)&&wash[road+8]>span)
+}
 
 function checkCampus(){
   area(1740,-586,650)

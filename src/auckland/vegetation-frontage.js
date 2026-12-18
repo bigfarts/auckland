@@ -6,7 +6,7 @@ import rows from './vegetation-frontage-data.js'
 import {hash,clamp,jitterSeed,nearSegment} from './world.js'
 import {usableRoad} from './streetscape-verge.js'
 import {survey} from './streetscape-survey.js'
-import {gardenWalls} from './vegetation-hedgerows.js'
+import {gardenWalls,nearFixture} from './vegetation-hedgerows.js'
 
 const decoded=new WeakMap()
 
@@ -108,7 +108,7 @@ export function frontageHedges(site,place){
       const margin=1.107*Math.hypot(span,r)+.067
       if(!site.vacant(X,Z,Math.max(r,span))||
          overlaps(obstacles,X,Z,tx,tz,span*1.09,r*1.094)||
-         !site.clear(X,Z,margin,margin+.09)||site.paved(X,Z))continue
+         !site.clear(X,Z,margin,margin+.09)||site.paved(X,Z)||nearFixture(site,X,Z,margin))continue
       const h=height*(1.014+Math.sin(i*.947+phase)*.021+u(-.013,.009))
       ready[i]={X,Z,span,r,h,margin,shade:light+u(-.33,.345)}
     }

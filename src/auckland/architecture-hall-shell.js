@@ -67,18 +67,16 @@ function service(b,m,e,lo,top,i){
   })
 }
 
-function soffit(b,e,q,y){
-  const a=[e.x,y,e.z],c=[e.u,y,e.v],d=[q.u,y,q.v],f=[q.x,y,q.z]
-  if(Math.hypot(e.u-q.u,e.v-q.v)>.016)b.face('paint',deep,c,a,d)
-  if(Math.hypot(e.x-q.x,e.z-q.z)>.016)b.face('paint',deep,d,a,f)
-}
-
 export function hallShell(b,m,low,p,colour){
   const {walls,outer,fronts,site}=hallLayout(b,m,p)
   const r=retailLevels(m.r)
-  const path=outer.map(e=>[e.x,e.z])
+  // A captured awning edge belongs to the occupied canopy below the
+  // board. End the common roof behind that board. Carrying it out to
+  // the awning at the main eave height would bisect the signage.
+  const eaves=m.id===3674354?outer:walls
+  const path=eaves.map(e=>[e.x,e.z])
   const wall=r[3]*.1,head=low+wall
-  const skin=hallRoof(b,m,path,[],outer,head,low+r[4]*.1,r[8],colour)
+  const skin=hallRoof(b,m,path,[],eaves,head,low+r[4]*.1,r[8],colour)
   const layers=upperFloors(m.s,p,wall,r[10]||[])
   for(const [i,e]of outer.entries()){
     const q=walls[i]
@@ -92,18 +90,21 @@ export function hallShell(b,m,low,p,colour){
       // The detailed board, glass and retail interior belong to the
       // smaller tile containing each shop. Seal the common shell here.
       b.at(q.cx,0,q.cz,q.yaw,()=>{
-        const top=Math.max(head,...row.map(u=>u.top-.043))
-        field(b,-q.w*.5,q.w*.5,lo,top,-.007,zinc,'plaster')
+        for(const u of row)field(b,u.l,u.r,lo,Math.max(head,u.top-.043),-.007,zinc,'plaster')
       })
     }else{
-      service(b,m,q,lo,Math.max(head,site.tops[i]||head),i)
+      const previous=fronts.get((i+walls.length-1)%walls.length)?.at(-1)
+      const next=fronts.get((i+1)%walls.length)?.[0]
+      // A short return samples the high edge of an adjoining fascia.
+      // Finish it at the corner instead of projecting two loose caps.
+      const step=q.w<3.5&&(previous||next)?Math.max(previous?.top??head,next?.top??head):site.tops[i]
+      service(b,m,q,lo,Math.max(head,step||head),i)
     }
-    if(q!==e)soffit(b,e,q,head)
-    if(r[8])fascia(b,e,head,skin,light,zinc,false)
+    if(r[8])fascia(b,eaves[i],head,skin,light,zinc,false)
   }
   for(const layer of layers){
     for(const e of layer.walls)b.at(e.cx,0,e.cz,e.yaw,()=>folded(b,e,low+layer.start-.039,low+layer.h,light,p.salt))
     hallRoof(b,m,layer.ring,[],layer.walls,low+layer.h,low+layer.h,0,colour,layer.h)
   }
-  rooftop(b,m,outer,path,[],skin,layers,low,p)
+  rooftop(b,m,eaves,path,[],skin,layers,low,p)
 }

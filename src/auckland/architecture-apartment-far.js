@@ -24,6 +24,13 @@ export function apartmentOutlook(b,e,p,base,start,height,rows,foot){
   const span=apartmentSpan(e,p,start,height,rows)
   if(!span)return false
   const {parts}=span
+  if(p.suite.system==='panel'){
+    // Here a pier takes up about a third of a module. Preserve the
+    // true width of the windows instead of integrating it into the bay.
+    for(const q of parts)plate(b,e,base,start,height,rows,foot,{
+      ...q,colour:q.paint,material:q.type==='window'?6:18})
+    return !!parts.length
+  }
   let previous
   for(let i=0;i<parts.length;i++){
     const q=parts[i]
@@ -34,8 +41,8 @@ export function apartmentOutlook(b,e,p,base,start,height,rows,foot){
     if(after?.type==='post')r=i+2===parts.length?after.r:(r+after.r)*.5
     const full=q.type==='balcony'||q.type==='picture'||q.type==='sweep'
     const light=q.type==='landing'||q.type==='window'
-    const material=full?5:light?6:q.type==='service'?7:18
-    const colour=q.type==='balcony'?p.suite.surround:q.paint
+    const material=q.type==='ribbon'?0:full?5:light?6:q.type==='service'?7:18
+    const colour=q.type==='ribbon'?p.suite.wall:q.type==='balcony'?p.suite.surround:q.paint
     if(previous&&previous.colour===colour&&previous.material===material){
       previous.r=r
       previous.columns+=q.columns

@@ -25,26 +25,31 @@ export function decodeLedges(bytes){
   return patches
 }
 
-export function ledgeAt(patches,x,z){
-  for(const patch of patches){
-    if(x>=patch.x&&z>=patch.z&&x<patch.x+patch.w&&z<patch.z+patch.d)return patch
-  }
-}
+// Two tide channels may have disjoint survey outlines whose bounding
+// rectangles overlap. A zero post in the first patch must leave the
+// other visible on both the rendered surface and the walking grade.
 export function ledgePost(patches,x,z){
-  const p=ledgeAt(patches,x,z)
-  return p?p.field[Math.round((x-p.x)*refinement)+p.n*Math.round((z-p.z)*refinement)]:0
+  for(const p of patches){
+    if(x<p.x||z<p.z||x>=p.x+p.w||z>=p.z+p.d)continue
+    const h=p.field[Math.round((x-p.x)*refinement)+p.n*Math.round((z-p.z)*refinement)]
+    if(h)return h
+  }
+  return 0
 }
 
 // Every subcell uses the same diagonal as the parent metre triangle.
-// Thus the sum of these two triangular interpolants is exactly the
-// surface rendered under the walker's feet.
+// Thus the sum of these triangular interpolants is exactly the surface
+// rendered under the walker's feet.
 export function ledgeOffset(patches,x,z){
-  const p=ledgeAt(patches,x,z)
-  if(!p)return 0
-  const u=(x-p.x)*refinement,v=(z-p.z)*refinement
-  const i=Math.floor(u),j=Math.floor(v),s=u-i,t=v-j
-  const {field:a,n}=p,k=i+j*n
-  const dx=(a[k+1]>>6),dz=(a[k+n]>>6)
-  if(s+t<=1)return (dx*s+dz*t+(a[k]>>6)*(1-s-t))*.01
-  return (dx*(1-t)+dz*(1-s)+(a[k+n+1]>>6)*(s+t-1))*.01
+  let offset=0
+  for(const p of patches){
+    if(x<p.x||z<p.z||x>=p.x+p.w||z>=p.z+p.d)continue
+    const u=(x-p.x)*refinement,v=(z-p.z)*refinement
+    const i=Math.floor(u),j=Math.floor(v),s=u-i,t=v-j
+    const {field:a,n}=p,k=i+j*n
+    const dx=a[k+1]>>6,dz=a[k+n]>>6
+    offset+=s+t<=1?dx*s+dz*t+(a[k]>>6)*(1-s-t):
+      dx*(1-t)+dz*(1-s)+(a[k+n+1]>>6)*(s+t-1)
+  }
+  return offset*.01
 }

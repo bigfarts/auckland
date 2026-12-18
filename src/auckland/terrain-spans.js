@@ -40,6 +40,13 @@ function overlappingRails(bridges){
       const side=Math.sign(v)
       meet(road,side,length)
       meet(path,-side*Math.sign(dot),length)
+      // When the mapped roadway includes the footway, a probe just
+      // outside its *outer* edge can still hit that same road. Keep
+      // the longest supporting overlap and the corresponding rim.
+      if(!p.ramp&&r.k<=9&&Math.abs(v)+p.half+.04>=edge-.157&&
+        length>Math.max(path.d*.29,path.rim?.length||0)){
+        path.rim={side:side*Math.sign(dot),road:r,length}
+      }
     }
   }
 }

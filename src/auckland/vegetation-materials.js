@@ -284,8 +284,10 @@ function register(mat,id,level,m,mode){
     if(filtered)leafCalendar(s,mat,shoot,lighting)
     if(mode==='flower')flowerCalendar(s,mat)
     if(mode==='strap')seasonalGarden(s,mat)
-    if(mode==='frond'&&lighting)
-      s.vertexShader=s.vertexShader.replace('leafUV=uv;',palmLeafVertex)
+    if(mode==='frond'&&lighting){
+      s.uniforms.palmDay=mat.weather?.canopyDay||{value:46}
+      s.vertexShader='uniform float palmDay;\n'+s.vertexShader.replace('leafUV=uv;',palmLeafVertex)
+    }
   }
   // Draw the same fraction of each tier in the shadow pass. Otherwise
   // the transition between two levels casts both silhouettes at once.

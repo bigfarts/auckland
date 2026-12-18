@@ -15,7 +15,8 @@ import {silverdaleNear} from './terrain-silverdale.js'
 import {depotNear} from './terrain-depot-plan.js'
 import {depotMesh} from './terrain-depot.js'
 import {campbellStairs} from './architecture-campbell-entry.js'
-import {campbellSteps} from './architecture-campbell-plan.js'
+import {campbellSteps,campbellCut,openCampbell} from './architecture-campbell-plan.js'
+import {completedCampbell} from './architecture-campbell-mass.js'
 import {silverdalePaint,silverdaleMesh} from './terrain-silverdale-mesh.js'
 import {createKerbs,streetPanel} from './streetscape-curbs.js'
 import {ngaohoPaint,ngaohoBays} from './streetscape-ngaoho.js'
@@ -25,6 +26,7 @@ import {sportPaving} from './streetscape-court-paint.js'
 import {campusPaving} from './streetscape-campus-paving.js'
 import {glennPaving} from './university-glenn-plan.js'
 import {hallApron} from './university-hall-forecourt.js'
+import {whitakerApron} from './architecture-whitaker-plan.js'
 import {princeLane,princesPaint} from './streetscape-princes.js'
 import {pathMargins,accessFinish,mappedAccess,terraceLinks} from './access-surface.js'
 import {ngaohoAisle} from './streetscape-lanes.js'
@@ -202,6 +204,11 @@ function parkingStripes(g,b,bays,pad){
   if(trim)g.restore()
 }
 
+function campbellReady(b){
+  for(const m of b.region.houses(1381,-411,33))if(completedCampbell(m.r))return true
+  return false
+}
+
 export function raster(b,size,groundHeight=null){
   const {cx,cz,region,ox,oz}=b,radius=b.size/2
   const pad=2,span=b.size+pad*2,ppm=size/span
@@ -212,7 +219,8 @@ export function raster(b,size,groundHeight=null){
   const lambie=atLambie(cx,cz,radius+pad)
   const campus=b.level<2&&campusCut(cx,cz,radius+pad)
   const lorne=b.level<2&&lorneCut(cx,cz,radius+pad)
-  const cuts=lorne||campus||trench||freight||lambie||cutStations(cx,cz,radius+pad)
+  const foyer=b.level<2&&campbellCut(cx,cz,radius+pad)&&campbellReady(b)
+  const cuts=foyer||lorne||campus||trench||freight||lambie||cutStations(cx,cz,radius+pad)
   const g=canvas.getContext('2d',{alpha:port||cuts,willReadFrequently:true})
   g.fillStyle=PASTURE;g.fillRect(0,0,size,size)
   g.setTransform(ppm,0,0,ppm,(pad-ox)*ppm,(pad-oz)*ppm)
@@ -298,6 +306,7 @@ export function raster(b,size,groundHeight=null){
   campusPaving(g,b,pad)
   glennPaving(g,b,pad)
   hallApron(g,b)
+  whitakerApron(g,b)
   tamakiShoulder(g,b)
   // The last ring of street tiles is still visible through a long
   // downhill view. Keep the lane, stop line and median coverage here
@@ -394,6 +403,7 @@ export function raster(b,size,groundHeight=null){
   if(lambie)lambiePaving(g)
   if(campus)openCampus(g)
   if(lorne)openLorne(g)
+  if(foyer)openCampbell(g)
   cutPaving(g,b)
   if(silverdaleNear(cx,cz,radius+pad))silverdalePaint(g)
   if(port){

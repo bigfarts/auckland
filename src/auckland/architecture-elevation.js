@@ -3,6 +3,7 @@ import {landmark} from './architecture-landmarks.js'
 import {localCharacter} from './architecture-character.js'
 import {splitLevel} from './roof-levels.js'
 import {hallSites} from './architecture-hall-data.js'
+import {completedCampbell} from './architecture-campbell-mass.js'
 
 // Forms 0–3 curtain/ribbon/fin walls, 4 masonry, 5–6 apartments,
 // 7 industrial, 8 brick, 9 parking deck, 10 solid, 11–15 homes, 16 shop.
@@ -33,6 +34,8 @@ export function profile(m){
       kind:usesShops?4:kind,title,central,residential:!mark.special&&kind===3,seed}
   }
   const hall=kind===3&&r[15]!==false&&hallSites[id]
+  if(completedCampbell(r))return {name:'UniLodge',form:6,podium:8,body:0x9f6342,trim:0x414349,
+    salt:(seed>>>13)&1023,height,kind,title,central,residential:true,seed,storey:2.956}
   if(hall)return {form:10,podium:10,hall,body:0xc2c3c0,trim:0x424647,salt:(seed>>>13)&1023,
     height,kind:4,title:hall.title,central,residential:false,seed,storey:5.541}
   const family=localCharacter(x,z)

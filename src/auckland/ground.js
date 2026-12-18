@@ -90,6 +90,21 @@ vec3 groundTexture(vec2 xz,vec3 tint){
     vec3 mark=mix(vec3(.678,.428,.042),vec3(.732,.725,.642),white);
     vec3 chipseal=textureColour*(.81+.225*old);
     chipseal=weatheredChip(xz,uv,chipseal,fracture,ids.r,stroke);
+    // Use the broad value of the local surface to distinguish older
+    // grey chipseal from fresh dark binder. The 2.5 m filter damps lane
+    // paint and avoids copying a parked car or a tree shadow into the road.
+    float sealTone=.776;
+    if(photoArea.z>0.){
+      vec2 photoUV=((xz-photoArea.xy)/1200.-.5)*photoArea.z+.5;
+      float lod=log2(max(1.,(float(textureSize(aerialImage,0).x)-2.)/480.));
+      vec3 road=textureLod(aerialImage,photoUV,lod).rgb;
+      float level=dot(road,vec3(.229,.692,.079));
+      float spread=max(abs(road.g-road.r),abs(road.g-road.b));
+      float clean=smoothstep(.045,.094,level)*(1.-smoothstep(.229,.332,level));
+      clean*=1.-smoothstep(.023,.067,spread);
+      sealTone=mix(sealTone,mix(.568,.924,smoothstep(.088,.196,level)),clean);
+    }
+    chipseal*=vec3(1.003,.995,.978)*sealTone;
     float busZone=smoothstep(.12,.91,ids.g-ids.b-(1.-ids.r));
     chipseal=mix(chipseal,chipseal*vec3(.3,1.19,.78),busZone);
     return mix(chipseal,mark,wear*stroke);

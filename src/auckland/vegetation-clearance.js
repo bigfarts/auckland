@@ -137,7 +137,7 @@ export function fitCrown(site,t,local=false){
   // Laser maxima often identify a branch of the next tree, or an
   // adjoining hedge. Such offsets must not tip the whole trunk over.
   const trunk=trunkSize(t)
-  const lean=t.h*.097/.124*(t.beside?.128:.16)
+  const lean=t.h*.097/.124*(t.bankLean??(t.beside?.128:.16))
   const offset=Math.hypot(t.dx,t.dz)
   if(trunk&&offset>lean)t={...t,dx:t.dx*lean/offset,dz:t.dz*lean/offset}
   const cuts=crownLimits(site,local?{...t,x:t.x+site.block.ox,z:t.z+site.block.oz}:t)
@@ -146,7 +146,7 @@ export function fitCrown(site,t,local=false){
   if(!choice)return t
   const {axes,data,high}=choice
   fit(t,cuts,axes,data)
-  const shift=Math.hypot(axes[4],axes[6]),limit=.16*axes[5]
+  const shift=Math.hypot(axes[4],axes[6]),limit=(t.bankLean??.16)*axes[5]
   if(trunk&&shift>limit){
     axes[4]*=limit/shift
     axes[6]*=limit/shift

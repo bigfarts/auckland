@@ -11,7 +11,7 @@ import {gridSampler} from '../src/auckland/paving.js'
 import {meshVertex} from '../src/auckland/streetscape-height.js'
 
 const {area,world}=district()
-let total=0,cells=0,probe=0,gap=0
+let total=0,expected=0,cells=0,probe=0,gap=0
 const n=121,size=n-1
 function check(x,z){
   const b=new District(world,x,z,size,0,1)
@@ -71,6 +71,7 @@ for(const key of ledgeSheets){
   area(i*1200+600,j*1200+600,688)
   const seen=new Set()
   for(const p of patches){
+    expected+=p.field.filter(v=>v!==0).length
     assert.equal(ledgeOffset(patches,p.x,p.z),0)
     assert(p.field.some(v=>Math.abs(v>>6)>6))
     for(let a=Math.floor(p.x/size);a<=Math.floor((p.x+p.w)/size);a++){
@@ -82,7 +83,8 @@ for(const key of ledgeSheets){
     }
   }
 }
-assert(total>3400&&cells>465&&probe>8000)
-assert(gap<.009,gap)
+assert.equal(total,expected)
+assert(total>6800&&probe===18*cells&&probe>16500)
+assert(gap<.009,'Elevation gap '+gap)
 console.log('Intertidal ledges',total,'laser posts,',cells,'local refinements,',
   probe,'triangle centres, maximum floor gap',gap.toFixed(6),'m')

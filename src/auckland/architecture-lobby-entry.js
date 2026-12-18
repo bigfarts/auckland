@@ -7,6 +7,8 @@ import {apartmentProfile} from './architecture-apartment-plan.js'
 import {arcades} from './architecture-arcades.js'
 import {hallEntrances} from './architecture-hall-plan.js'
 import {hallSites} from './architecture-hall-data.js'
+import {completedCampbell} from './architecture-campbell-mass.js'
+import {campbellDoors} from './architecture-campbell-doors.js'
 
 function lobbySite(world,m){
   const k=m.r[6]
@@ -25,6 +27,7 @@ function lobbySite(world,m){
 }
 
 export function retailEntrances(world,m){
+  if(completedCampbell(m.r))return campbellDoors(world)
   if(m.r[6]===3&&hallSites[m.id])return hallEntrances(world,m)
   if(!m.r[10]?.length)return []
   const site=lobbySite(world,m)

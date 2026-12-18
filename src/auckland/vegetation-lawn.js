@@ -5,6 +5,7 @@ import {toRegion,home} from './archive.js'
 import {hash,jitterSeed} from './world.js'
 import {plantedWells} from './vegetation-pits.js'
 import {mulchCover,bedsAt,inBed} from './vegetation-mulch.js'
+import {lawnGLSL} from './canopy-calendar.js'
 import {lawnWind} from './vegetation-wind.js'
 import {windTime} from '../materials.js'
 import {fallen,raspFern,threadFern,fallenDetail,fallenScatter,thatch,clover,plantain,seedHeads} from './vegetation-duff.js'
@@ -61,18 +62,18 @@ export function lawnMaterial(mat){
     s.uniforms.turfDay=mat.weather?.canopyDay||{value:46}
     s.uniforms.bladeFill=mat.weather?.diffuseFlux||{value:new T.Vector3(1,1,1)}
     const surface='varying vec4 vergeUV; varying float turfCover;\n'
-    s.vertexShader='uniform vec3 plantEye; uniform float lawnReach; uniform float windTime; uniform float turfDay;\n'+surface+vergeCoordinates+s.vertexShader
+    s.vertexShader='uniform vec3 plantEye; uniform float lawnReach; uniform float windTime; uniform float turfDay;\n'+surface+lawnGLSL+vergeCoordinates+s.vertexShader
       .replace('#include <color_vertex>',`
         #include <color_vertex>
         vColor.b=color.b*instanceColor.g;
-        float warm=.5+.5*cos(.017202*(turfDay-48.));
-        vColor.rgb*=mix(vec3(.868,.972,.965),vec3(1.042,.983,.885),warm);
+        vec2 season=lawnCycle(turfDay);
+        vColor.rgb*=mix(vec3(.966,.962,.814),vec3(1.336,.967,.846),season.y);
         // Cut grass is densely packed. Its shortest blades receive
         // less skylight than open pasture or a tall, exposed seed head.
         // The sign of the reach identifies these tufts. Use the fixed
         // span so each plant retains its colour as the camera moves.
         float span=instanceColor.b;
-        float bed=.57+.061*warm+.191*smoothstep(.227,.846,-span);
+        float bed=.549+.036*season.x+.169*smoothstep(.227,.846,-span);
         turfCover=span<0.?bed:(span>1.?.752:1.);
       `)
       .replace('#include <begin_vertex>',`
@@ -100,7 +101,7 @@ export function lawnMaterial(mat){
         float rib=1.-smoothstep(.016,.114,abs(vergeUV.z-.5));
         float sheen=1.-smoothstep(.046,.58,fwidth(vergeUV.z));
         float strip=.279*rib-.137*vergeUV.z;
-        diffuseColor.rgb=mix(roots,turf*vec3(.216,.392,.209),.421-.201*straw);
+        diffuseColor.rgb=mix(roots,turf*vec3(.228,.368,.118),.421-.201*straw);
         diffuseColor.rgb*=clamp(.977+1.106*turf.g,.951,1.411)*(1.+strip*sheen);
         diffuseColor.rgb*=mix(vec3(1.),vec3(1.28,1.09,.946),straw);
       `)

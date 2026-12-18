@@ -1,7 +1,7 @@
 // Linear LiDAR returns inside residential parcels often coincide with
 // clipped hedges. Follow their measured height and depth. A continuous
 // row shares a leaf tone and trim line, but the shoots vary individually.
-import {frontageFences} from './streetscape-fronts.js'
+import {frontageFences,frontageFixtures} from './streetscape-fronts.js'
 import {hedgerows} from './streetscape-lots.js'
 import {lotLines} from './streetscape-lot-lines.js'
 import {species} from './vegetation-species.js'
@@ -28,6 +28,15 @@ export function gardenWalls(b,world){
   const sides=walls.length
   walls.push(...frontageFences(b,16))
   return {walls,sides}
+}
+
+// The bin is on the house side of a rail and can coincide with a low
+// return. Use the same nearest free slot as the rendered street. Only
+// blocks with recoverable foliage require the additional clearance pass.
+export function nearFixture(site,x,z,r){
+  const positions=site.frontageFixtures??=frontageFixtures(site.block,16)
+  for(const p of positions)if((p.x-x)**2+(p.z-z)**2<(p.r+r+.107)**2)return true
+  return false
 }
 
 // A small surveyed crown is represented by an ellipse. Where the measured

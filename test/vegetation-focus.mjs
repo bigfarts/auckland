@@ -52,6 +52,8 @@ for(const [form,habit] of Object.entries(palmTypes)){
     }
     assert(bands.has(palmLeaves[form]))
     assert.equal(bands.has(5),!form.startsWith('nikau'))
+    assert.equal(bands.has(6),form.startsWith('nikau'))
+    assert.equal(bands.has(7),form==='nikau'&&level===0)
   }
 }
 
