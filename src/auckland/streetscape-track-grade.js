@@ -1,6 +1,7 @@
 import {tracks} from './streetscape-tracks-data.js'
 import {stationGrade} from './station-terrain.js'
 import {formationCut,separatedRail} from './terrain-formation.js'
+import {junctionGrade,nearJunctionCut} from './terrain-trench.js'
 import {sealDistance} from './road-footprint.js'
 import {nearLynn,inTrench,lynnLocal} from './streetscape-lynn.js'
 
@@ -144,6 +145,10 @@ export function trackGrade(world,sheet,x,z,h){
   if(index)h=stationGrade(x,z,h)
   const list=index?.grid.get(key(x,z))
   if(!list||nearLynn(x,z)&&inTrench(x,z)&&lynnLocal(x,z)[0]<390)return h
+  if(nearJunctionCut(x,z)){
+    const floor=junctionGrade(list,x,z)
+    if(floor!==undefined)return floor
+  }
   let best=4.58**2,y=h,cut=0
   for(const e of list){
     if(e.mask&(BRIDGE|TUNNEL|TRAM|COVER))continue

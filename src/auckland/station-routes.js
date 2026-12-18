@@ -1,3 +1,4 @@
+import {mainLineAccess} from './station-main-line.js'
 import {accessibleCrossings} from './station-crossings.js'
 import {westernAccess} from './station-western.js'
 import {southernAccess} from './station-southern.js'
@@ -128,3 +129,4 @@ maungawhauAccess(connect)
 southernAccess(connect)
 westernAccess(connect)
 accessibleCrossings(connect)
+mainLineAccess(connect)

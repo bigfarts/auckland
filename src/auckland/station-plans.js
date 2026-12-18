@@ -20,7 +20,7 @@ const spans={
   Manurewa:[[[-26,-14]],[[-31,0]]],
   Maungawhau:[[[-70,13,'link']],[[-89,10,'link']]],
   Meadowbank:[[[-6,6]]],
-  Middlemore:[[[-14,4]],[[-47,-14,'narrow'],[-7,10]]],
+  Middlemore:[[[-14,4]],[[-47,-14,'narrow'],[-8,-1.996]]],
   Morningside:[[[-16,-5],[8,19]]],
   'Mt Albert':[[[-36,-7],[3,33]]],
   Newmarket:[[[-64,14,'glass'],[15,50,'tree']],[[-64,14,'glass'],[15,50,'tree']]],
@@ -57,6 +57,8 @@ export function canopies(s){
 // Survey roof polygons already represented by the new three-dimensional
 // canopies. Do not extrude a solid ground-floor house below a canopy.
 const stationRoofs=new Set([
+  // Southern and Eastern line platform footbridges.
+  4174247,-170274870675,
   // 2026 southern approach bridges and the cleared Ferguson Street site.
   4165611,4165651,
   // Grafton and Mount Albert station entrances.

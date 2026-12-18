@@ -1,3 +1,5 @@
+import {roadType} from './highway-type.js'
+
 // Enamel and retroreflective faces use the block's lettering atlas. The
 // posts and folded aluminium backs are ordinary shadow-casting geometry.
 // Draw in 600-unit coordinates so line weights survive different atlas LODs.
@@ -111,7 +113,7 @@ function vehicleLimit(g,msg){
     disk(g,white,0,0,300)
     box(g,black,-60,-292,120,584)
     g.restore()
-  }else text(g,black,msg,300,305,313,msg.length>2?426:362,650)
+  }else roadType(g,black,msg,300,300,200,422,'C')
 }
 
 function curveArrow(g,code,bend){

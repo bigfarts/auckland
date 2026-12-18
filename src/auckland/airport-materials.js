@@ -106,8 +106,8 @@ function indoor(mat,floor){
   m.customProgramCacheKey=()=>floor?'Passenger hall paving':'Interior joinery'
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,mat.weather)
+    project(s)
     if(floor){
-      project(s)
       s.uniforms.chips={value:mat.aggregate.map}
       s.fragmentShader='uniform sampler2D chips;\n'+s.fragmentShader.replace(
         '#include <color_fragment>','#include <color_fragment>\n'+stone)
@@ -116,8 +116,52 @@ function indoor(mat,floor){
       vec3 upright=transpose(mat3(viewMatrix))*normal;
       vec3 fill=vec3(.323,.312,.291)*(.934+.243*upright.y);
       outgoingLight=outgoingLight*.564+diffuseColor.rgb*fill/max(sceneGrade,vec3(.012));
+      ${floor?'':`
+      // Acoustic ceiling tiles and the narrow suspended tee grid.
+      vec2 panel=terminalUV/.606;
+      vec2 gap=abs(fract(panel+.5)-.5);
+      float fw=max(.0001,max(fwidth(panel.x),fwidth(panel.y)));
+      float seam=(1.-smoothstep(.0022,.0052+.633*fw,min(gap.x,gap.y)))*min(1.,.0078/fw);
+      float shade=fract(909.03*sin(dot(floor(panel),vec2(5.23,23.77))));
+      float ceiling=step(upright.y,-.993);
+      outgoingLight*=1.+ceiling*(.111+shade*.043-.372*seam);
+      `}
       #include <opaque_fragment>
       ${floor?'gl_FragColor.a=.28125;':''}
+    `)
+  }
+  return m
+}
+
+// Fine aggregate paving cast as long rectangular units. Drain slots
+// follow the terminal frontage and cut across the slab grout at the sill.
+function paving(mat){
+  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.752,
+    normalMap:mat.path.normalMap,normalScale:new T.Vector2(.197,.197)})
+  m.customProgramCacheKey=()=> 'Terminal approach slabs'
+  m.onBeforeCompile=s=>{
+    project(s)
+    s.uniforms.pathAggregate={value:mat.path.map}
+    s.fragmentShader='uniform sampler2D pathAggregate;\n'+s.fragmentShader.replace(
+      '#include <color_fragment>',`
+      #include <color_fragment>
+      vec2 p=terminalUV;
+      vec2 grid=p/vec2(1.382,.746);
+      vec2 seam=abs(fract(grid+.5)-.5)*vec2(1.382,.746);
+      float aa=max(.0001,.58*max(fwidth(p.x),fwidth(p.y)));
+      float joint=(1.-smoothstep(.0028,.0051+aa,min(seam.x,seam.y)))*min(1.,.0073/aa);
+      float chip=texture2D(pathAggregate,p*.41).g;
+      float stain=texture2D(pathAggregate,p*.148).r;
+      float base=fract(887.43*sin(dot(floor(grid),vec2(23.47,13.85))));
+      float run=1.-smoothstep(.036,.041+aa,abs(p.y+.457));
+      float slot=1.-smoothstep(.153,.219+aa*22.,abs(fract(p.x*26.38)-.5));
+      float wear=smoothstep(.273,.713,chip+.214*stain);
+      diffuseColor.rgb*=.65+.116*base+.676*chip+.119*stain;
+      diffuseColor.rgb*=1.-joint*(.634-.307*wear);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.114,.127,.136)*(1.-.81*slot),run);
+      `).replace('#include <opaque_fragment>',`
+      #include <opaque_fragment>
+      gl_FragColor.a=.375;
     `)
   }
   return m
@@ -133,6 +177,7 @@ export function airportMaterials(mat){
   mat.airportClad=cladding(mat)
   mat.airportFloor=indoor(mat,true)
   mat.airportInside=indoor(mat,false)
+  mat.airportPavers=paving(mat)
   const skin=mat.airportScreen=new T.MeshStandardMaterial({
     vertexColors:true,roughness:.437,metalness:.397,side:T.DoubleSide,envMapIntensity:.65
   })

@@ -1,5 +1,6 @@
-import {apronHalf,apronHeight} from './airport-access.js'
+import {apronHeight} from './airport-access.js'
 import {trim} from './airport-trim.js'
+import {waitingArea} from './airport-furniture.js'
 import {white,silver,steel,zinc,ink} from './airport-frame.js'
 
 const night=0x171b22,carbon=0x3e4548,sill=0x6d777a,yellow=0xffcb28
@@ -7,27 +8,13 @@ const ivory=0xd5d2c8,aluminium=0xb8bbba
 const arrival=b=>b.name==='International'&&b.door>=8
 
 function approach(f,b){
-  const {w,y,pt}=b,c=w*.5
-  const strip=(l,r,a,z,shade,dy,material)=>{
-    const q=(x,d)=>pt(c+x*apronHalf(d),apronHeight(b,d)+dy,d)
-    const points=[q(-l,z),q(r,z),q(r,a),q(-l,a)]
-    const tex=points.map(p=>f.top(...p)).flatMap(([x,,z])=>[x*.357,z*.357])
-    f.b.face(material,shade,...points.map(p=>f.top(...p)),tex)
-  }
-  strip(1,1,-5.021,-.228,0xc5c1b4,.006,'kerb')
-  strip(.766,.766,-1.872,-.211,0x363839,.013,'paint')
-  // Curved arrival apron meets the slabs on both sides of a door.
-  for(const s of [-1,1]){
-    const a=c+s*apronHalf(-5.021),x=c+s*apronHalf(-.242)
-    f.face(0xbebbb0,pt(a,apronHeight(b,-5.021),-5.021),pt(x,y,-.242),
-      pt(x,y-.817,-.242),pt(a,y-.817,-5.021))
-  }
-  if(f.coarse)return
+  const {w,y}=b,c=w*.5
   const length=b.name==='Domestic'?1.26:1.47
   // Brushed stainless steel bollards with flush plinths and rolled tops.
-  const depth=-2.384,h=apronHeight(b,depth)+.011
+  const depth=b.name==='Domestic'?-2.094:-2.384
   for(const q of [-2,-1,1,2]){
     const x=c+length*q
+    const h=apronHeight(b,depth,x)+.011
     b.pipe(x,depth,h,h+.036,.189,sill)
     b.pipe(x,depth,h+.036,h+.728,.126,zinc)
     b.pipe(x,depth,h+.728,h+.742,.128,carbon)
@@ -138,5 +125,6 @@ export function entrance(f,bay,international,spans,soffit,edge){
     if(international)b.line([x,upper-1.031,-.152],[x,upper-.238,-1.381],.122,zinc)
   }
   if(door)doorway(f,b)
+  waitingArea(f,b,international)
 }
 

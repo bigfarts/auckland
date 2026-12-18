@@ -3,8 +3,9 @@
 // The separately surveyed and road-tagged paths use the same lateral
 // positions as the ground mask and fence openings.
 import {vergeLanes} from './streetscape-access.js'
+import {restoredWalks} from './streetscape-walkway.js'
 
-function sidewalks(b,reach){
+function sidewalks(b,reach,restore){
   const paths=[]
   function add({ax,az,bx,bz,half}){
     const pad=half+1.017
@@ -15,7 +16,10 @@ function sidewalks(b,reach){
   }
   for(const r of b.region.segments(b.cx,b.cz,reach+14)){
     if(r.flags&14||b.region.motorways?.ids.has(r.id))continue
-    if(r.k===12&&r.flags&160&&(r.flags>>10&3)!==2&&r.half<2.512)add(r)
+    if(r.k===12&&r.flags&160&&(r.flags>>10&3)!==2&&r.half<2.512){
+      add(r)
+      if(restore)for(const lane of restoredWalks(b.region,r))restore(lane)
+    }
     if(r.k>=3&&r.k<=8&&r.flags&768)for(const p of vergeLanes(r))add(p)
   }
   return paths
@@ -48,9 +52,9 @@ function match(path,x,z,len,tx,tz,nx,nz,emit){
   emit(x+l*tx,z+l*tz,x+r*tx,z+r*tz,nx,nz,low,high)
 }
 
-export function kerbClosures(b,kerbs,emit){
+export function kerbClosures(b,kerbs,emit,restore){
   const reach=b.size*.5+3
-  const paths=sidewalks(b,reach)
+  const paths=sidewalks(b,reach,restore)
   if(!paths.length)return
   for(const {x,z,rings} of kerbs)for(const p of rings){
     let area=0
@@ -74,6 +78,7 @@ export function kerbClosures(b,kerbs,emit){
 }
 export function edgeSeal(g,b,kerbs){
   // Paint below actual hardstands, entrances, cycleways and drive aprons.
+  const walks=[]
   g.beginPath()
   kerbClosures(b,kerbs,(ax,az,bx,bz,nx,nz,l,r)=>{
     g.moveTo(ax-nx*.035,az-nz*.035)
@@ -81,7 +86,22 @@ export function edgeSeal(g,b,kerbs){
     g.lineTo(bx+nx*r,bz+nz*r)
     g.lineTo(ax+nx*l,az+nz*l)
     g.closePath()
-  })
+  },walk=>walks.push(walk))
   g.fillStyle='#00ff00'
   g.fill()
+  if(walks.length)return ()=>{
+    // Like the mapped public walk, cross the driveway in a continuous
+    // strip. Only the narrow kerb-to-path fill belongs under the drives.
+    g.save()
+    g.strokeStyle='#00ff00'
+    g.lineCap='round'
+    for(const {ax,az,bx,bz,half} of walks){
+      g.beginPath()
+      g.lineWidth=2*half
+      g.moveTo(ax,az)
+      g.lineTo(bx,bz)
+      g.stroke()
+    }
+    g.restore()
+  }
 }

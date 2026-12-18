@@ -292,6 +292,17 @@ Contemporary Auckland terrace construction references from JSC and Construkt.
 https://jsc.co.nz/projects/hobsonville-point
 https://construkt.nz/projects/nugget-avenue-terraces
 
+Pesaresi M. and Politis P. (2023). GHS-BUILT-S R2023A, GHS built-up surface grid from Landsat and Sentinel-2. European Commission, Joint Research Centre.
+https://doi.org/10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA
+© European Union 1995–2026, CC BY 4.0.
+https://creativecommons.org/licenses/by/4.0/
+https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_BUILT_S_GLOBE_R2023A/copyright.txt
+The Auckland layer reprojects and smooths five 100 m built-up surface grids from 1975 through 2020 to estimate neighbourhood development periods. Individual building ages are unknown.
+
+BRANZ Renovate guides to 1940s–1960s and 1970s housing, architectural reference.
+https://www2.eit.ac.nz/library/Documents/BK086_Renovate_1940-1960s.pdf
+https://www.branz.co.nz/design-build/publications/renovate-1970s-pdf
+
 Downtown waterfront and ferry landings
 
 The reconstructed decks, steps, buildings, moored vessels and ramps use the LINZ aerial and elevation surveys and OpenStreetMap data credited above. Construction and photographic references informed their shapes, colours and fittings. The vessel positions represent a survey snapshot. Access, berth use and boarding arrangements are illustrative.
@@ -326,3 +337,12 @@ https://q-west.com/wp-content/uploads/2019/04/Torea-1.pdf
 https://www.incatcrowther.com/ships/ferries/commuter/ic15128/
 Dillon Nuttall-Mahoney, Tiri Kat and D5 at Pier 4, photographic reference
 https://www.flickr.com/photos/155985502@N05/44058890661
+
+Fergusson Container Terminal and Quay Street freight yards
+Positions and occupied bays from Auckland urban aerial photography and elevation surveys.
+Machinery dimensions and container markings are reconstructed. Serial numbers are illustrative.
+https://www.poal.co.nz/our-operations/fergusson-container-terminal
+https://poal.co.nz/sites/default/files/2024-09/2024%20Annual%20Report.pdf
+https://www.bic-code.org/bic-codes/
+https://www.konecranes.com/system/files/2024-06/7583_konecranes_noell_straddle_carrier_technical_document_new_brand_v6.pdf#page=6
+https://www.itfglobal.org/sites/default/files/node/resources/files/Lessons-in-Failure-Automation-at-the-Port-of-Auckland-%E2%80%93-ITF-Report.pdf#page=59

@@ -67,9 +67,9 @@ void main(){
   bool tall=k==5.||k==4.||k==6.;
   float high=fract(4.473*salt)-.5;
   float center=palm?.814:k==3.?.757:k==1.?.646:tall?.559:
-    k==10.||k==11.?.493:k==9.?.567:.591;
-  center+=high*(palm?.067:k==2.?.218:k==9.?.161:tall?.139:.111);
-  float width=palm?1.016:tall?.905:k==11.?.889:k==10.?.872:k==9.?1.136:1.024;
+    k==10.||k==11.?.493:k==9.?.538:.591;
+  center+=high*(palm?.067:k==2.?.218:k==9.?.127:tall?.139:.111);
+  float width=palm?1.016:tall?.905:k==11.?.889:k==10.?.872:k==9.?1.117:1.024;
   float height=1.-center;
   vec2 axes=max(vec2(.29),spread.xy*.1*width)*keep;
   extent=vec3(axes.x,h*height,axes.y);
@@ -242,16 +242,18 @@ void main(){
       float index=float(j);
       float level=fract(index*.591+seed);
       float r=.342+.235*fract(seed*3.74+index*.734);
-      float dy=(level-.5)*1.113-.071*beach;
-      float outwards=.617-.154*abs(dy)-.075*stout+.031*beach;
+      float dy=(level-.5)*1.113-.037*beach;
+      float outwards=.617-.154*abs(dy)-.075*stout+.063*beach;
       vec3 delta=vec3(ring.x*outwards,dy,ring.y*outwards);
-      float longAxis=r+.083*beach-.088*(spread-.5);
-      float rise=min(.943-dy,r+.028-.051*beach);
+      float longAxis=r+.015*beach-.088*(spread-.5);
+      float rise=min(.943-dy,r+.028+.178*beach);
       hit(cluster-delta,axis,vec3(longAxis,rise,r+.082*(spread-.5)),extent,0.);
       ring=mat2(-.73737,.67549,-.67549,-.73737)*ring;
     }
-    float leader=.537+.126*fork;
-    float radius=.342+.196*spread;
+    // Broader lateral sprays hang lower on coastal trees. The leader and
+    // outermost lobes still meet at the measured height of the crown.
+    float leader=.537+.126*fork-.104*beach;
+    float radius=.342+.196*spread-.061*beach;
     float offset=.194+.253*(1.-fork);
     vec3 tipBranch=vec3(ring.x*offset,leader,ring.y*offset);
     hit(cluster-tipBranch,axis,vec3(radius,.989-leader,radius*.943),extent,0.);
@@ -354,9 +356,9 @@ void main(){
         float alignment=dot(macro,toward);
         float shell=smoothstep(2.68,11.43,h);
         float aperture=longShadow(surface+sunlight*min(4.25,h*.339)+vec3(0.,min(3.126,h*.271),0.),vec3(0.,1.,0.));
-        float porous=.364*(fleck-.5)+.392*(fine.r-.5)*resolved+.214*(scatterMask-.5);
-        float sky=clamp(.421*top+.293*(.5+.5*macro.y)+.179*(.5+.5*alignment)+porous,.0,1.);
-        float exposed=.437*top+.108*(1.-edge)+.465*(.5+.5*alignment)+porous;
+        float porous=.337*(fleck-.5)+.449*(fine.r-.5)*resolved+.241*(scatterMask-.5);
+        float sky=clamp(.332*top+.374*(.5+.5*macro.y)+.187*(.5+.5*alignment)+porous,.0,1.);
+        float exposed=.441*top+.123*(1.-edge)+.463*(.5+.5*alignment)+porous;
         float gap=smoothstep(.528,.974,exposed);
         float facing=smoothstep(-.813,.627,direct);
         float halo=(.174+.826*facing)*gap*(.057+.943*aperture);
@@ -364,7 +366,7 @@ void main(){
         float soft=.536+.464*max(shell,beam);
         float scatterAngle=leafForward(ray);
         vec3 room=green*diffuse*diffuseFlux*flow*(.751+.311*leaf+.136*spray.r);
-        vec3 edgeLight=room*skyWindow(scatterAngle)*(sky*sky*vitality)+transmittedLeaf(scatterAngle)*halo;
+        vec3 edgeLight=room*skyWindow(scatterAngle)*(grazingSky(sky,aperture)*vitality)+transmittedLeaf(scatterAngle)*halo;
         colour+=dawn*(soft*edgeLight-room);
       }
     }

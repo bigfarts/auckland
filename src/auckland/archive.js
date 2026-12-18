@@ -9,6 +9,7 @@ import {pastureSheets} from './vegetation-maunga-sites.js'
 import {nativeGrid,onSlope,elevations} from './contours.js'
 import {restoreWestTerrace} from './streetscape-west-road.js'
 import {restoreAlbertMedian} from './streetscape-albert-levels.js'
+import {junctionBanks} from './terrain-trench.js'
 import structures from './structures.json' with {type:'json'}
 import {gunzipSync} from '../../vendor/three/fflate.module.js'
 
@@ -131,6 +132,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null){
   const objects=JSON.parse(text.decode(raw.subarray(raw.length-count)))
   addPoles(objects,distribution[keyOf(i,j)])
   fitReservePaths(objects,i,j)
+  if(i===0&&j===1)junctionBanks(objects.l)
   if(i===1&&j===-1)restoreAlbertMedian(objects.c)
   if(!i&&!j)restoreWestTerrace(objects.c)
   // Includes several high, flat survey returns which came from road

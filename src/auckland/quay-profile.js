@@ -23,6 +23,27 @@ export const sealedYards=[
   [1576.052,-1603.276,1575.345,-1611.336,1584.913,-1611.004,1587.491,-1606.89,
     1593.966,-1604.426,1594.192,-1600.308,1590.059,-1594.988,1584.181,-1597.956,1582.384,-1602.701]
 ]
+// Dark seal behind the concrete loading edges at Bledisloe, Freyberg
+// and Fergusson. Traced from the BA32 3505–08 and 3606–07 aerials.
+// The southern run meets the north shoulder of the Quay Street sidings.
+const freightYard=[
+  2109.6,-1785.6,2119.2,-1803.6,2184.6,-1800,2220.6,-1796.4,2218.8,-1779,
+  2274.6,-1773.6,2277,-1791,2379,-1778.4,2304,-1672.8,2277,-1640.4,
+  2245.8,-1532.2,2242.6,-1500.2,2279.7,-1454.8,2303.2,-1444.8,2296.3,-1424,
+  2344.3,-1408,2359.7,-1423.4,2457.6,-1437.6,2523.2,-1363.2,2536.8,-1332.8,
+  2561.6,-1337.6,2555.2,-1312.8,2636.8,-1281.6,2643.2,-1308,2704,-1289.6,
+  2842.4,-1384,2854.4,-1377.6,2871.2,-1260,2880,-1233.6,2950.6,-1168.7,
+  3008.8,-1151.9,3065,-1130,3073.1,-1180.6,3101.6,-1157.3,3119.4,-1176.9,
+  3017.6,-1780.8,3288.8,-1749.6,3298.4,-1657.6,3334.4,-1644.8,3393.2,-1642.3,
+  3412.8,-1630.3,3426,-1602.7,3461.9,-1381.7,3433.3,-1293.3,3392,-1204.7,
+  3359.4,-1153.1,3332.5,-1050.6,3318.8,-1028.7,3220,-1018.1,3214.4,-978.1,
+  3101.9,-979.4,3097.5,-970,3001.9,-961.2,2975.6,-965,2952.9,-954.8,
+  2930.6,-958.4,2911.6,-964.2,2843.5,-987.3,2366.4,-1155,2369.3,-1164.5,
+  2353.9,-1195.8,2335.8,-1219.2,2308.9,-1243.1,2305.9,-1326.7,2295,-1338.2,
+  2306.6,-1383,2208.6,-1417.6,2183.7,-1411.2,2170.9,-1422.1,2124.2,-1370.2,
+  2112,-1310.1,2082.6,-1301.8,1937.9,-1353,1991,-1504,2018.6,-1527,
+  2030.7,-1557.8
+]
 export const walls=[]
 function add(index,k,item){
   if(!index.has(k))index.set(k,[])
@@ -56,7 +77,7 @@ for(let i=1;i<survey.wall.length;i++){
   }
 }
 export function atPort(x,z,r=0){
-  return x> -690-r&&x<3447+r&&z> -2539-r&&z< -946+r
+  return x> -690-r&&x<3463+r&&z> -2539-r&&z< -946+r
 }
 export function channel(x,z){
   const line=rows.get(column(z))
@@ -130,7 +151,7 @@ function zoneIndex(paths){
     return inside
   }
 }
-const hardstand=zoneIndex(paved),planter=zoneIndex(greens),sealed=zoneIndex(sealedYards)
+const hardstand=zoneIndex(paved),planter=zoneIndex(greens),sealed=zoneIndex([...sealedYards,freightYard])
 export const pavedApron=(x,z)=>atPort(x,z)&&(hardstand(x,z)||sealed(x,z))&&!planter(x,z)
 function path(g,p){
   g.moveTo(p[0],p[1])
@@ -147,6 +168,10 @@ export function paintApron(g){
   for(const p of sealedYards)path(g,p)
   g.fillStyle=sealedAsphalt
   g.fill('evenodd')
+  g.beginPath()
+  path(g,freightYard)
+  g.fillStyle='#00e9ff' // deck.tar supports white, amber and red markings
+  g.fill()
   g.beginPath()
   for(const p of greens)path(g,p)
   g.fillStyle='#002000'
@@ -179,6 +204,8 @@ export function portChart(g,land,water){
   g.beginPath()
   for(const p of paved)path(g,p)
   g.fill('evenodd')
+  g.beginPath();path(g,freightYard)
+  g.fill()
   g.fillStyle=water
   g.beginPath();path(g,sea)
   g.fill()

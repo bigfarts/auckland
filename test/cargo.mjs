@@ -4,6 +4,10 @@ import {gunzipSync} from 'node:zlib'
 import {buildPier} from '../src/auckland/quays.js'
 import {dimensions,cargoIndex,freightFinish} from '../src/auckland/freight.js'
 import {ships} from '../src/auckland/freighters.js'
+import {checkDigit} from '../src/auckland/freight-stamps.js'
+
+// BIC's published worked example, https://www.bic-code.org/bic-codes/
+assert.equal(checkDigit('BICU123456'),5)
 
 const source=readFileSync(new URL('../Auckland-data/docks.js',import.meta.url),'utf8')
 const docks=JSON.parse(gunzipSync(Buffer.from(source.split('"')[3],'base64')))
@@ -59,4 +63,3 @@ for(const level of [0,1]){
   triangles.push(parts.reduce((n,p)=>n+p.i.length/3,0))
 }
 console.log({stacks:docks.cargo.length,units,chilled,leads,triangles})
-

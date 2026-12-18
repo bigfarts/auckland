@@ -360,7 +360,8 @@ void main(){
   }
   vec3 L=-v*inversesqrt(max(d2,.0001));
   float nl=dot(N,L);
-  if(nl<=-.04)discard;
+  bool leaf=abs(film.a-.6875)<.011;
+  if(nl<=-.04&&!leaf)discard;
   vec3 V=-normalize(viewDelta);
   float forward=dot(radius,aim.xy);
   vec3 profile=footprint(kind,h);
@@ -414,10 +415,39 @@ void main(){
   float wet=wetness*sealed;
   float shadow=lampVisibility(viewP,-v,N);
   #if LAMP_SHADOWS > 0
-    shadow=contactOcclusion(v,N,nl,h,aim.xy,shadow);
+    shadow=contactOcclusion(v,leaf&&nl<0.?-N:N,abs(nl),h,aim.xy,shadow);
   #endif
   float bounce=.014*(1.-.78*smoothstep(0.,.41,nl));
   vec3 light=(reflectance*(.958-.437*wet)*max(nl,0.)+bounce)*range;
+  if(leaf){
+    // A lamp behind a crown still transmits through its thin leaves.
+    // Keep the strongest forward lobe on a single leaf, using the
+    // existing depth maps to shadow the layers beneath it.
+    float face=max(nl,0.),back=max(-nl,0.);
+    float through=pow(max(0.,dot(-L,V)),3.);
+    vec3 tissue=reflectance*vec3(.914,1.056,.487);
+    vec3 sheen=normalize(L+V);
+    float glint=pow(max(0.,dot(N,sheen)),mix(17.,41.,wetness));
+    glint*=face*(.042+.096*wetness)*(1.-smoothstep(14.,48.,z));
+    float scatter=.104+.086*through;
+    vec3 lamina=reflectance*(.893*face+scatter)+tissue*back*(.262+.428*through);
+    light=range*(lamina+glint+.003);
+  }else if(abs(film.a-.5625)<.011||abs(film.a-.125)<.011){
+    // Thin colourless clear coat above the body pigment. Use a broad
+    // lobe for a finite LED head, including a wider base on dry paint.
+    float body=film.a>.3?1.:.504;
+    vec3 H=normalize(L+V);
+    float nv=clamp(dot(N,V),.0,1.),nh=max(dot(N,H),0.);
+    float vh=clamp(dot(V,H),0.,1.);
+    float a=mix(.198,.133,wetness);
+    float b=1.+nh*nh*(a*a-1.);
+    float D=a*a/max(.00018,3.14159*b*b);
+    float G=1./(4.*(nv*(1.-a)+a));
+    float F=.039+.961*pow(1.-vh,5.);
+    float gloss=min(.597,D*G*F)*smoothstep(.0,.216,nl);
+    gloss*=body*(1.-smoothstep(37.,97.,z));
+    light=light*(1.-.281*body)+range*gloss;
+  }
   if(kind==21.)light/=1.+.844*light;
   if(lampRelief>.5&&road>.5&&N.y>.832&&z<62.&&weatheredAsphalt(kind)){
     vec2 metric=vec2(${home.x},${home.z})+survey*(cameraPosition+viewDelta).xz;
@@ -542,6 +572,91 @@ void main(){
 }
 `
 
+const apertures=sources+`
+float lampLimit(float kind){
+  float radius=kind==8.?14600.:kind==12.?814.:lampRange.y;
+  if(kind==11.||kind>=21.&&kind<=24.)radius=max(radius,${portReach}.);
+  return radius;
+}
+float lensRadius(float kind){
+  float r=kind==5.?.167:kind==7.?.195:kind==11.?.343:kind==12.?.16:kind>=8.?.118:.124;
+  if(kind>=21.)r=kind==21.?.248:kind==22.?.144:.097;
+  if(kind==25.)r=direction.w*.167;
+  return r;
+}
+float luminousIntensity(float kind,vec3 fromCamera){
+  float below=fromCamera.y;
+  float scatter=.043+.32*smoothstep(-.068,.031,below);
+  float direct=smoothstep(-.019,.29,below);
+  float energy=scatter+direct*.983;
+  // The mast cowls direct flux down onto the wharf. At the very low
+  // angle seen from across the harbour, only a narrow spill remains.
+  if(kind==11.)energy=smoothstep(.037,.753,-dot(fromCamera.xz,direction.xy))
+                        *(.274+.726*smoothstep(-.018,.236,below));
+  else if(kind==21.||kind==22.){
+    float side=smoothstep(-.206,.549,-dot(fromCamera.xz,direction.xy));
+    energy=(.317+.683*side)*(.383+.617*smoothstep(-.019,.286,below));
+  }else if(kind==23.)energy=.842;
+  else if(kind==24.)energy=.347+.26*smoothstep(.03,.34,below);
+  else if(kind==25.)energy*=.467;
+  else if(kind>=7.&&kind<12.)energy=kind==7.?.731:1.;
+  else if(kind==12.)energy*=.662;
+  return energy;
+}
+`
+
+const brightness=`
+float lensGain(float kind,float radiusPx){
+  float strength=min(1.,pow(max(.001,radiusPx*1.87),1.22));
+  if(kind>=8.&&kind<=11.)strength=max(strength,.075);
+  if(kind==11.)strength*=.57;
+  if(kind==21.)strength*=.862;
+  if(kind==22.)strength*=.539;
+  if(kind==23.)strength=max(strength,.034);
+  return strength;
+}
+`
+
+// The reflected eye sees the same intensity profile as the viewer,
+// projected into its own pixel grid. This Gaussian is energy-stable
+// across pixel boundaries. The water shader handles the wave slopes,
+// haze, roughness and Fresnel response after resolving these sources.
+const reflected=`
+flat varying vec3 radiance;
+varying vec2 dist;
+`
+export const mirrorVertex=apertures+brightness+reflected+`
+uniform vec2 reflectionSize;
+uniform float lampPower;
+uniform vec3 sceneGrade;
+void main(){
+  gl_Position=vec4(2.,2.,2.,1.);
+  float kind=direction.z;
+  if(kind==4.||kind==6.||kind==16.||kind==20.||kind==26.)return;
+  vec3 p=fixture.xyz-vec3(0.,.036,0.);
+  vec4 clip=projectionMatrix*(viewMatrix*vec4(p,1.));
+  if(clip.w<=.13||any(greaterThan(abs(clip.xy),vec2(1.1*clip.w))))return;
+  float radius=lampLimit(kind),d=distance(cameraPosition,p);
+  if(d>=radius)return;
+  float px=.5*reflectionSize.y*projectionMatrix[1][1]*lensRadius(kind)/clip.w;
+  float sigma=sqrt(.398+.207*px*px);
+  float power=lensGain(kind,px)*luminousIntensity(kind,(p-cameraPosition)/d);
+  power*=lampPower*(1.-smoothstep(.707*radius,radius,d));
+  if(power<.0005)return;
+  radiance=lampColour(kind,direction.w)*(power*10.78)/max(sceneGrade,vec3(.009));
+  dist=position.xy*6.;
+  gl_Position=clip;
+  gl_Position.xy+=dist*sigma*2.*clip.w/reflectionSize;
+}
+`
+export const mirrorFragment=reflected+`
+void main(){
+  float r=dot(dist,dist);
+  if(r>8.19)discard;
+  gl_FragColor=vec4(radiance*exp(-.5*r),0.);
+}
+`
+
 const glare=`
 flat varying vec4 centre;
 flat varying vec3 colour;
@@ -550,7 +665,7 @@ flat varying vec4 image;
 varying vec2 delta;
 `
 
-export const bulbVertex=optics+sources+glare+`
+export const bulbVertex=optics+apertures+glare+`
 float visibleSpot(vec2 spot,float z,float tolerance){
   return smoothstep(-tolerance*1.73,-tolerance*.54,lampZ(spot)-z);
 }
@@ -559,8 +674,7 @@ void main(){
   vec4 pos=viewMatrix*vec4(fixture.xyz,1.);
   float z=-pos.z;
   float d=length(pos.xyz);
-  float radius=kind==8.?14600.:kind==12.?814.:lampRange.y;
-  if(kind==11.||kind>=21.&&kind<=24.)radius=max(radius,${portReach}.);
+  float radius=lampLimit(kind);
   vec4 clipPos=projectionMatrix*pos;
   gl_Position=vec4(2.,2.,2.,1.);
   if(kind==16.){
@@ -583,9 +697,7 @@ void main(){
   // function. The minimum width is measured in final image pixels.
   float focus=.5*lampSize.y/lampLens.y;
   float k=focus/z;
-  float r=kind==5.?.167:kind==7.?.195:kind==11.?.343:kind==12.?.16:kind>=8.?.118:.124;
-  if(kind>=21.)r=kind==21.?.248:kind==22.?.144:.097;
-  if(kind==25.)r=direction.w*.167;
+  float r=lensRadius(kind);
   float radiusPx=k*r;
   float spot=clamp(radiusPx*.82,.694,2.5);
   float extent=5.66*spot+max(3.86*radiusPx,focus*mix(.0061,.023,1.-smoothstep(7.,165.,d)));
@@ -600,22 +712,7 @@ void main(){
                   visibleSpot(uv+b,z,bias)+visibleSpot(uv-b,z,bias));
   if(visibility<.003)return;
   vec3 fromCamera=normalize(fixture.xyz-cameraPosition);
-  float below=fromCamera.y;
-  float scatter=.043+.32*smoothstep(-.068,.031,below);
-  float direct=smoothstep(-.019,.29,below);
-  float energy=scatter+direct*.983;
-  // The mast cowls direct flux down onto the wharf. At the very low
-  // angle seen from across the harbour, only a narrow spill remains.
-  if(kind==11.)energy=smoothstep(.037,.753,-dot(fromCamera.xz,direction.xy))
-                        *(.274+.726*smoothstep(-.018,.236,below));
-  else if(kind==21.||kind==22.){
-    float side=smoothstep(-.206,.549,-dot(fromCamera.xz,direction.xy));
-    energy=(.317+.683*side)*(.383+.617*smoothstep(-.019,.286,below));
-  }else if(kind==23.)energy=.842;
-  else if(kind==24.)energy=.347+.26*smoothstep(.03,.34,below);
-  else if(kind==25.)energy*=.467;
-  else if(kind>=7.&&kind<12.)energy=kind==7.?.731:1.;
-  else if(kind==12.)energy*=.662;
+  float energy=luminousIntensity(kind,fromCamera);
   float optical=exp(-mistDensity*d*.87);
   float fade=1.-smoothstep(.707*radius,radius,d);
   vec3 rgb=lampColour(kind,direction.w);
@@ -629,7 +726,7 @@ void main(){
   gl_Position.xy+=delta*2.*gl_Position.w/lampSize;
 }
 `
-export const bulbFragment=optics+glare+`
+export const bulbFragment=optics+brightness+glare+`
 void main(){
   vec2 uv=gl_FragCoord.xy/lampSize;
   float z=lens.w;
@@ -652,12 +749,7 @@ void main(){
   float blurred=1.-smoothstep(.63,2.01,radiusPx);
   float size=mix(spot,.715,blurred);
   float core=exp(-.712*dd/(size*size));
-  float strength=min(1.,pow(max(.001,radiusPx*1.87),1.22));
-  if(kind>=8.&&kind<=11.)strength=max(strength,.075);
-  if(kind==11.)strength*=.57;
-  if(kind==21.)strength*=.862;
-  if(kind==22.)strength*=.539;
-  if(kind==23.)strength=max(strength,.034);
+  float strength=lensGain(kind,radiusPx);
   float ink=11.5*strength*core;
   float stop=lampZ(uv);
   float hidden=1.-smoothstep(-image.z*1.18,-image.z*.7,stop-z);

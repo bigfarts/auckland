@@ -5,6 +5,7 @@ import {intBays,domBays} from './airport-plan.js'
 import {domesticLink} from './airport-bridge.js'
 import {entrance} from './airport-entrances.js'
 import {hallLining,passengerHall} from './airport-hall.js'
+import {approachSlabs} from './airport-forecourt.js'
 import {trim} from './airport-trim.js'
 
 // Use the passenger entrances, not the drip lines of the projecting
@@ -93,6 +94,7 @@ export function concourse(f,bays,international,bay){
     f.face(0x4b6468,triangle(4.9,top+.012,1.34),triangle(-4.9,top+.012,1.34),triangle(0,top+2.16,3.39),null)
   }
   if(!f.coarse){
+    approachSlabs(f,bay,L,R)
     entrance(f,bay,international,spans,soffit,edge)
     const face=trim(f,bay)
     passengerHall(f,face,international,soffit)
@@ -110,6 +112,7 @@ export function concourse(f,bays,international,bay){
     if(bay!==(flip?final:first))continue
     const points=[at(k,h),at(k,h,back),at(k,top,back),at(k,top)]
     f.face(zinc,...(flip?points.reverse():points))
+    if(!f.coarse)f.b.face('airportInside',0xc0bcb9,...points.reverse().map(p=>f.top(...p)))
   }
 }
 
@@ -144,7 +147,10 @@ function airSide(f){
   f.ring([[-324,-42],[-304,-46],[-277,-48],[-255,22],[-248,19],[-221,70],[-237,118],
     [-325,58]],3,19.746,0x97a2a1,cream,1,3,3.52)
   f.ring([[-239,88],[-213,76],[-162,106],[-178,156],[-238,144]],4.3,14.436,0x9fa6a6,cream)
-  f.ring([[-213,76],[-195,68],[-165,32],[-133,68],[-153,133],[-181,141]],3.45,17.772,0x8e9999,cream)
+  // Step around the western hall. The two roofs overlap in plan but
+  // the pier's lower return ends behind the public check-in counters.
+  f.ring([[-213,76],[-195,68],[-165,32],[-184.51,50.58],[-170.74,66.419],
+    [-154.72,82.92],[-153,133],[-181,141]],3.45,17.772,0x8e9999,cream)
   // Pier A at the bend, with the split-level service undercroft.
   f.ring([[-212,206],[-179,226],[-279,323],[-277,395],[-320,395],[-322,314]],5.24,22.53,0xafbdbe,white,1,3,3.03)
   f.ring([[-205,203],[-188,212],[-292,318],[-291,384],[-315,384],[-316,311]],22.35,23.234,0xa8acac,0xd2d5d3)

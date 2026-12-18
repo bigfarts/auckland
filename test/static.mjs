@@ -9,9 +9,10 @@ import assert from 'node:assert/strict'
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.json':'application/json',
   '.wasm':'application/wasm','.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.mp3':'audio/mpeg'}
 let failures=0
+const interrupts=Number(process.env.RECOVERY)||0
 const serve=createServer(async(req,res)=>{
   const path=new URL(req.url,'http://localhost').pathname
-  if(process.env.RECOVERY&&path==='/auckland/src/auckland/rain-sound.js'&&failures++===0){
+  if(interrupts&&path==='/auckland/src/auckland/rain-sound.js'&&failures++<interrupts){
     res.writeHead(503)
     res.end()
     return
@@ -34,7 +35,7 @@ try{
   page.setDefaultTimeout(100000)
   page.on('pageerror',e=>{console.log('JS',e.message.slice(0,410));errors.push(e.message.slice(0,210))})
   page.on('console',m=>{
-    if(process.env.RECOVERY&&failures===1&&m.text().includes('503'))return
+    if(interrupts&&failures<=interrupts&&m.text().includes('503'))return
     if(m.type()==='error'&&errors.length<6){console.log('GL',m.text().slice(-510));errors.push(m.text().slice(-260))}
     else if(m.type()==='warning'&&/unavailable|failed|Failed/.test(m.text()))console.log(m.text().slice(0,142))
   })
@@ -47,13 +48,22 @@ try{
   const begin=Date.now()
   await page.goto(base+'?debug&q=1&traffic=still',{waitUntil:'domcontentloaded'})
   console.log('Modules',n,Date.now()-begin)
-  await page.waitForFunction(()=>window.pilot||document.querySelector('#percentage')?.textContent==='0%'&&document.querySelector('#status')?.textContent.includes('Unable')||document.querySelector('#loading')?.hidden)
-  assert.ok(await page.evaluate(()=>!!window.pilot),await page.evaluate(()=>document.querySelector('#status')?.textContent||'Missing pilot'))
-  await page.waitForSelector('#loading',{state:'detached'})
+  const ready=async()=>{
+    await page.waitForFunction(()=>!document.getElementById('loading')||document.getElementById('reload')?.hidden===false)
+    return page.evaluate(()=>document.querySelector('#status')?.textContent)
+  }
+  let status=await ready()
+  if(interrupts===2){
+    assert.match(status,/could not finish loading/)
+    assert.equal(failures,2)
+    await Promise.all([page.waitForEvent('domcontentloaded'),page.click('#reload')])
+    status=await ready()
+  }
+  assert.ok(await page.evaluate(()=>!!window.pilot&&!document.querySelector('#loading')),status||'Missing pilot')
   await page.waitForFunction(()=>view.info.sample>=view.samples)
   console.log('First view',Date.now()-begin,'ms',n,'requests',data,'sheets',await page.locator('#street').textContent())
   if(process.env.OUT)await page.screenshot({path:process.env.OUT+'Arrival.jpg',quality:95})
-  if(process.env.RECOVERY)assert.equal(failures,2)
+  if(interrupts)assert.equal(failures,interrupts+1)
   assert.equal(await page.locator('#openMini').isVisible(),true)
   assert.equal(await page.locator('#find').isVisible(),false)
   await page.keyboard.press('n')

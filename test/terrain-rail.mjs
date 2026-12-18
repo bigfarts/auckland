@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
 import {railSoffits} from '../scripts/auckland/terrain-soffits.mjs'
-import {trackSections,gauge} from '../scripts/auckland/terrain-clearance.mjs'
-import {WIRE} from '../src/auckland/streetscape-track-grade.js'
+import {trackSections,gauge,projected} from '../scripts/auckland/terrain-clearance.mjs'
+import {WIRE,trackPoint,trackIndex} from '../src/auckland/streetscape-track-grade.js'
 import {wiredProfile} from '../src/auckland/streetscape-track-wire.js'
+import {junctionWay,junctionStructure} from '../src/auckland/terrain-trench.js'
+import {District} from '../src/auckland/batch.js'
+import {groundAt} from '../src/auckland/streetscape-height.js'
 import {district} from './district.mjs'
 
 const worst=new Map()
@@ -61,3 +64,47 @@ for(const [name,min] of Object.entries({roof:.18,collector:.145,messenger:.045,c
   const result=worst.get(name)
   assert(result.gap>=min,name+' clearance '+JSON.stringify(result))
 }
+
+// A former building and two overlapping retaining lines used to cover
+// the train at the east junction. Test the physical ground triangles
+// under both running rails, and the struts and hangers above them.
+const {world,area}=district()
+area(1000,1301,135)
+const sheet=world.at(1000,1301)
+assert(!sheet.b.some(r=>r[0]===3926867))
+const cut=trackIndex(sheet).sections.filter(e=>e.id===junctionWay)
+assert.equal(cut.length,5)
+let probes=0,soffit=Infinity,hanger=Infinity
+for(const x of [960,1020]){
+  const b=new District(world,x,1260,60,0,1)
+  for(const e of cut){
+    junctionStructure(b,e,trackPoint)
+    const n=Math.ceil(e.len*4)
+    for(let j=0;j<=n;j++){
+      const p=trackPoint(e,j/n)
+      if(!b.covers(p.x,p.z))continue
+      for(const d of [-.534,0,.534]){
+        const u=p.x+p.nx*d,v=p.z+p.nz*d
+        const h=groundAt(b,u,v)-p.y
+        assert(h>-.21&&h<-.09,'Trench formation '+[u,v,h])
+        probes++
+      }
+    }
+  }
+  for(const {p,i,id} of b.finish().parts){
+    const vertex=k=>[b.ox+p[k*3],b.oz+p[k*3+2],p[k*3+1]]
+    for(let j=0;j<i.length;j+=3){
+      const tri=[vertex(i[j]),vertex(i[j+1]),vertex(i[j+2])]
+      for(const e of cut){
+        const poly=gauge(projected(e,tri),1.74)
+        if(!poly.length||poly.every(v=>v[2]<0))continue
+        for(const [,,h] of poly){
+          if(id==='metal')hanger=Math.min(hanger,h)
+          else soffit=Math.min(soffit,h)
+        }
+      }
+    }
+  }
+}
+assert(probes>660&&soffit>6.41&&soffit<6.51&&hanger>5.6&&hanger<5.65)
+console.log({junctionProbes:probes,soffit:+soffit.toFixed(3),hanger:+hanger.toFixed(3)})

@@ -6,6 +6,7 @@ import {underCanopy} from './streetscape-cover.js'
 import {signalColumns} from './traffic-lights.js'
 import {sealDistance} from './road-footprint.js'
 import {accessPaths,footwaySides,usableRoad,vehicleAccess} from './streetscape-access.js'
+import {restoredWalks} from './streetscape-walkway.js'
 import {busStop} from './streetscape-stops.js'
 import {columnSite} from './streetscape-columns.js'
 import {controlAt,unsuitable} from './streetscape-survey.js'
@@ -106,6 +107,7 @@ function corridors(ctx,p){
     const margin=drive?.24:cycle?.166:street?.167:0
     const clear=foot?Math.min(r.half*.71,.542):r.half+margin
     streets.push({r,clear:clear*clear,foot,street,cycle})
+    if(foot)for(const lane of restoredWalks(w,r))streets.push({r:lane,clear:clear*clear,foot:true})
   }
   return streets
 }

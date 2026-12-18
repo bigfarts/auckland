@@ -5,7 +5,8 @@ import {windowOptics,roomVertex,roomFragment} from './night-lamps-rooms.js'
 import {lampShadows} from './night-lamps-shadows.js'
 import {movingOptics,vehicleShape,vehicleVertex,vehicleFragment} from './night-lamps-vehicles.js'
 import {railOptics} from './train-lamps.js'
-import {poolVertex,poolFragment,bulbVertex,bulbFragment,scatterVertex,scatterFragment} from './night-lamps-shaders.js'
+import {reflectedLamps} from './night-lamps-common.js'
+import {poolVertex,poolFragment,bulbVertex,bulbFragment,scatterVertex,scatterFragment,mirrorVertex,mirrorFragment} from './night-lamps-shaders.js'
 
 // Linear radiance, before aerial perspective and surface contact. Do not
 // cut a halo at the sky line. The lens itself has already tested depth.
@@ -79,6 +80,24 @@ function projectors(view,quality){
   shops.visible=false
   const beams=quality?batch(shape.clone(),u,scatterVertex,scatterFragment,0,T.BackSide):null
   const roadBatch=[pools,cores]
+  // Reuse the city instance buffer and the water's existing HDR target.
+  // Its oblique clip plane and normal depth test reject hidden lenses.
+  let mirror
+  if(quality){
+    u.reflectionSize={value:new T.Vector2()}
+    u.lampPower=view.uniforms.lampPower
+    mirror=batch(new T.PlaneGeometry(1,1),u,mirrorVertex,mirrorFragment,0,T.FrontSide)
+    mirror.name='Street lamps · planar reflections'
+    mirror.renderOrder=99
+    mirror.material.depthTest=mirror.material.depthWrite=true
+    mirror.layers.set(reflectedLamps)
+    mirror.onBeforeRender=renderer=>{
+      const target=renderer.getRenderTarget()
+      u.reflectionSize.value.set(target.width,target.height)
+    }
+    roadBatch.push(mirror)
+    view.scene.add(mirror)
+  }
   if(beams){
     beams.material.defines.LAMP_SHADOWS=visibility?.count??0
     roadBatch.push(beams)
@@ -133,6 +152,7 @@ function projectors(view,quality){
     if(beams)beams.geometry.instanceCount=selected.beams
     pools.geometry.instanceCount=selected.pools
     cores.geometry.instanceCount=selected.cores
+    if(mirror)mirror.geometry.instanceCount=selected.cores
     view.info.lampPools=selected.pools
     view.info.lampCores=selected.cores
   }
@@ -169,7 +189,20 @@ function projectors(view,quality){
     }
     return field.texture
   }
-  return {select,canopies,render,dispose(){visibility?.dispose();field.dispose();for(const m of scene.children){m.geometry.dispose();m.material.dispose()}}}
+  function dispose(){
+    visibility?.dispose()
+    field.dispose()
+    if(mirror){
+      mirror.removeFromParent()
+      mirror.geometry.dispose()
+      mirror.material.dispose()
+    }
+    for(const m of scene.children){
+      m.geometry.dispose()
+      m.material.dispose()
+    }
+  }
+  return {select,canopies,render,dispose}
 }
 
 export function createLamps(view,quality){

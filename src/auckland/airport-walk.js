@@ -1,5 +1,5 @@
 import {terminalIDs,internationalID,domesticID,newPierID,intBays,domBays,localAirport,hubColumns,cores} from './airport-plan.js'
-import {apronHalf,apronHeight,bridgeU,bridgeHalf,flights,linkFloor} from './airport-access.js'
+import {apronWidth,apronHeight,bridgeU,bridgeHalf,flights,linkFloor} from './airport-access.js'
 
 // Locate a point against the nearest bay. At each bend a short wedge
 // between the normal projections is still part of the public hall.
@@ -26,7 +26,10 @@ export function airportArcade(id,x,z,r=.22){
   const [u,v]=localAirport(x,z)
   if(id===internationalID)return room(intBays,u,v,r)
   if(id===domesticID)return v<454||room(domBays,u,v,r)
-  return id!==newPierID
+  // The construction polygon overlaps the east end of the passenger
+  // hall. Its physical return begins at u=97.79 behind the end wall.
+  if(id===newPierID)return u<97.2&&v<168&&room(intBays,u,v,r)
+  return true
 }
 function hall(u,v,r=0){
   if(u>=-192&&u<=106&&v>=23&&v<168)return frontage(intBays,u,v,r)
@@ -42,7 +45,7 @@ export function airportFloor(x,z,prior){
   const {b,t,d}=hit
   if(d>b.depth-.413)return null
   if(d>=-.242)return b.level
-  if(b.door&&d>=-5.021&&Math.abs(t-b.length*.5)<apronHalf(d))return apronHeight(b,d)
+  if(d>=-apronWidth(b,t))return apronHeight(b,d,t)
   return null
 }
 

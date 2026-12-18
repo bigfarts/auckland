@@ -35,7 +35,7 @@ def alphabet(payload):
         pen = SVGPathPen(outlines)
         outlines[name].draw(pen)
         path = pen.getCommands()
-        advance = t['hmtx'][name][0]
+        advance = t['hmtx'][cmap[ord(VOWELS.get(char,char))]][0]
         if char == ' ':
             result[char] = [advance, 0, 0, 0, 0, '']
             continue

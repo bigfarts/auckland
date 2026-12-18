@@ -63,6 +63,8 @@ The renderer uses Three.js with WebGL 2, a WebAssembly light solver and precompu
 
 Street distribution alignments are adapted from [Vector Limited](https://www.arcgis.com/home/item.html?id=45a165ecd0aa432484bedf1e9de9cf9d), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). These reconstructed graphics cannot be used to locate services.
 
+Motorway guide signs use the [Roadgeek 2014](https://github.com/sammdot/roadgeek-fonts) interpretation of Highway Gothic. The sign atlas draws Modified Series E destination names, Series E directions and exit numbers, and Series C speed limit numerals directly from outlines with added macrons. This is an approximation of the [NZ Transport Agency lettering](https://nzta.govt.nz/assets/resources/traffic-control-devices-manual/docs/part-1-general-requirements.pdf#page=36). Panel text comes from road and destination tags with spelling corrections. Sign locations and individual legends can differ from the physical signs.
+
 See [credits and data licences](public/credits.txt) for source links and modifications.
 
 ## Publishing

@@ -28,8 +28,10 @@ export function freightFinish(mat,lettering=null){
       float width=max(.0001,length(fwidth(panel)));
       float fine=1.-smoothstep(.024,.162,width);
       float encoded=floor(panel.y*.1+.5);
-      float row=floor(encoded*.0625);
-      float face=encoded-16.*row;
+      float tag=floor(encoded*.0625);
+      float face=encoded-16.*tag;
+      float labelVariant=floor(tag*.0625);
+      float row=tag-16.*labelVariant;
       float high=step(8.,face);
       face-=8.*high;
       bool roof=face>=6.;
@@ -42,7 +44,7 @@ export function freightFinish(mat,lettering=null){
       vec2 rim=bound-abs(p);
       float edge=min(rim.x,rim.y);
       float lips=1.-smoothstep(.069,.087+width,edge);
-      float stain=.5+.5*sin(p.x*6.64+.721*sin(p.x*26.9)+row*17.91);
+      float stain=.5+.5*sin(p.x*6.64+.721*sin(p.x*26.9)+tag*17.91);
       float rib=p.x*(cold?12.387:22.152);
       float wear=clamp(sin(rib)*1.82,-1.,1.);
       float slope=cos(rib)*(1.-smoothstep(.55,1.04,abs(sin(rib)*1.821)));
@@ -89,7 +91,7 @@ export function freightFinish(mat,lettering=null){
       // Oxide bleeds from the seam and socket. Make a long streak
       // beneath a chipped top rail and a shorter patch at the shoe.
       float bleed=stain*exp(-max(.0,bound.y-p.y)*(2.662+2.77*stain));
-      float flake=.5+.5*sin((row+p.x)*28.073+3.186*sin(p.x*11.8));
+      float flake=.5+.5*sin((tag+p.x)*28.073+3.186*sin(p.x*11.8));
       float rust=smoothstep(.296,.857,(.173+.827*flake)*(lips*.712+bleed));
       paint=mix(paint,vec3(.149,.067,.022),rust*fine*(cold?.254:.681));
       paint*=1.-fine*(.228*bleed+.313*(1.-smoothstep(.002,.021+width,abs(edge-.074))));
@@ -110,9 +112,17 @@ export function freightFinish(mat,lettering=null){
           if(row==5.||row==0.)marking=vec3(.027,.037,.048);
           if(row==7.||row==10.)marking=vec3(.489,.036,.025);
           if(!end){
-            float size=wide?3.786:2.131;
-            if(row==3.||row==4.||row==9.||row==10.)size*=.493;
-            vec2 t=p/vec2(2.*size,wide?1.63:1.19)+.5;
+            bool shortName=row==3.||row==4.;
+            bool leased=row>=8.;
+            float mass=mix(.865,1.,labelVariant*.3333)*(cold?.824:1.);
+            vec2 size=vec2(wide?6.674:3.78,wide?1.289:1.03)*mass;
+            if(shortName)size.x*=.474;
+            vec2 centre=vec2(.0,.043);
+            if(leased){
+              size=vec2(row==8.?2.646:1.857,.817)*mass;
+              centre=vec2(-bound.x+.568+size.x*.5,.552);
+            }
+            vec2 t=(p-centre)/size+.5;
             vec2 q=clamp(t,0.,1.);
             float ink=texture2D(freightCodes,vec2(q.x*.624,1.-(row+1.-q.y)*.0625)).r;
             float margin=min(min(t.x,t.y),min(1.-t.x,1.-t.y));
@@ -122,7 +132,9 @@ export function freightFinish(mat,lettering=null){
           vec2 loc=end?vec2(.49,.669):vec2(bound.x-1.374,.936);
           vec2 uv=(p-loc)/(end?vec2(.866,.208):vec2(1.211,.25))+.5;
           vec2 q=clamp(uv,0.,1.);
-          float word=texture2D(freightCodes,vec2(.625+q.x*.375,1.-(row+1.-q.y)*.0625)).r;
+          vec2 serial=vec2(.625+(q.x+mod(labelVariant,2.))*.1875,
+            1.-(row*2.+floor(labelVariant*.5)+1.-q.y)*.03125);
+          float word=texture2D(freightCodes,serial).r;
           float inside=min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y));
           if(!condenser)paint=mix(paint,marking,word*fine*step(.012,inside)*(1.-steel));
         #endif
@@ -144,7 +156,8 @@ export function container(b,x,y,z,full,col,tint=1,base=0,kind=0,salt=0){
   const a=full?6.096:3.029,d=1.219
   const height=high?2.896:2.59,h=y+height
   const colour=typeof col==='number'?col:col.getHex()
-  const code=stamp(colour,hash(Math.round(x*53)+salt,Math.round((y+z)*79),colour),cold)
+  const key=hash(Math.round(x*53)+salt,Math.round((y+z)*79),colour)
+  const code=stamp(colour,key,cold)+16*((key>>7)&3)
   const uv=(face,w,r,depth=0)=>{
     const band=10*(face+(high?8:0)+16*code)
     return [-w,band-r-depth,w,band-r-depth,w,band+r,-w,band+r]

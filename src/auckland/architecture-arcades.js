@@ -205,7 +205,11 @@ function fasciaPanel(b,t,w,y,ht,z,boardCol,sign,letter,label,seed,large){
   const tall=!!label&&alpha&&seed%5===1&&ht>.398&&w>4.318
   const y0=y-ht*.5,y1=y+ht*.5
   const front=z+.072
-  board(b,l,r,y0,y1,front,boardCol,.893)
+  // Dark lettering is cut out of a larger backlit fascia. Draw the
+  // illuminated sheet at full width, with transparent atlas margins.
+  const backlit=label&&letter<0x999999&&alpha&&!tall
+  if(backlit)b.face('archSign',boardCol,[l,y0,front],[r,y0,front],[r,y1,front],[l,y1,front],null,[.831,.831,.967,.967])
+  else board(b,l,r,y0,y1,front,boardCol,.893)
   if(b.level<2){
     b.face('paint',boardCol,[l,y1,front],[r,y1,front],[r,y1,z-.096],[l,y1,z-.096])
     for(const u of [l,r])b.face('paint',boardCol,[u,y0,z-.092],[u,y0,front],[u,y1,front],[u,y1,z-.092])
@@ -230,7 +234,7 @@ function fasciaPanel(b,t,w,y,ht,z,boardCol,sign,letter,label,seed,large){
     b.box(anchor,y,front+.014,width+margin*1.14,high,.084,shade(sign,.79),'paint',.78)
     board(b,anchor-width*.5-margin*.479,anchor+width*.5+margin*.479,y-high*.5+.022,y+high*.5-.021,front+.059,sign)
   }
-  const print=letter>0x999999?null:sign
+  const print=letter>0x999999||backlit?null:sign
   b.label(name,anchor,y,front+(plaque?.063:.006),width,height,letter,print,'shopfront')
 }
 export function display(b,unit,cap,low,p,a,k,room=false){

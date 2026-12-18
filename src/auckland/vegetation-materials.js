@@ -328,6 +328,9 @@ function register(mat,id,level,m,mode){
         ${filtered?tissueLight(planeLeaf):''}
         ${canopyDawn}
         #include <opaque_fragment>
+        // Wet streetlights see transmission through leaf faces. Exclude
+        // the twigs and fern stalks sharing these instanced draw calls.
+        if(leafUV.x>=0.||leafUV.x< -2.99)gl_FragColor.a=.6875;
       `)
     if(mode==='silver')s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',fernLight)
   }

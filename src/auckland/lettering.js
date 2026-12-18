@@ -1,4 +1,5 @@
 import * as T from '../../vendor/three/three.module.js'
+import {roadType,exitNumber,bearingType,destinationLines,inscriptionWidth} from './highway-type.js'
 import {regionalSun} from './daylight.js'
 import {trafficFace} from './streetscape-graphics.js'
 import {stationFace,lightStationSigns} from './station-signs.js'
@@ -38,7 +39,7 @@ function shield(ctx,x,y,number,r){
   ctx.closePath()
   ctx.fill()
   ctx.stroke()
-  legend(ctx,'#fffdf6',number,0,-.091,1.49,1.53,700)
+  roadType(ctx,'#fffdf6',number,0,-.104,1.063,1.548,number.length===3?'C':'D')
   ctx.restore()
 }
 function arrow(ctx,x,y,s,a,col){
@@ -79,28 +80,34 @@ function motorway(ctx,panel,w,h,col,bg){
   let start=.056
   if(header){
     const title=panel.bearing
-    const cx=title?.5*w-.114*h:.5*w
-    const total=title?Math.min(.79*w,1.069*h):.312*h
-    const u=.5*(w-total)+.158*h
-    shield(ctx,u,.184*h,route,.137*h)
-    if(title)legend(ctx,col,title,cx+.276*h,.185*h,.182*h,total-.38*h,700)
-    start=.321
+    const cap=.123*h
+    const nameWidth=title?Math.min(w*.86-.344*h,cap*(inscriptionWidth(title[0],'E')+
+      .153+inscriptionWidth(title.slice(1),'E')*.8)):0
+    const u=.5*(w-nameWidth-(title?.32*h:0))
+    shield(ctx,u,.183*h,route,.137*h)
+    if(title)bearingType(ctx,col,title,u+.32*h+.5*nameWidth,.183*h,cap,nameWidth)
+    start=.326
   }
-  const rows=panel.text
-  const end=exit?.739:.77
-  const row=(end-start)/rows.length
-  for(let j=0;j<rows.length;j++){
-    const size=Math.min(.253,row*.921)*h
-    const flight=panel.airport&&rows[j].toLowerCase().includes('airport')
-    const y=h*(start+(j+.5)*row)
-    if(flight)airport(ctx,w*.14,y,.194*h,col)
-    legend(ctx,col,rows[j],w*(flight?.562:.5),y,size,(flight?.688:.891)*w,650)
+  const end=exit?.738:.759
+  const airportMark=panel.airport&&panel.text.some(n=>/airport/i.test(n))
+  const usable=w*.884-(airportMark?.199*h:0)
+  const {lines,cap}=destinationLines(panel.text,usable,.132*h,(end-start)*h)
+  const step=Math.min(cap*1.782,(end-start)*h/lines.length)
+  for(const [i,name] of lines.entries()){
+    const y=(end+start)*h*.5+(i-(lines.length-1)*.5)*step-cap*.063
+    const flight=airportMark&&/airport/i.test(name)
+    if(flight){
+      const width=cap*inscriptionWidth(name)
+      airport(ctx,w*.5-width*.5-.025*h,y,.157*h,col)
+    }
+    roadType(ctx,col,name,w*.5+(flight?.0995*h:0),y,cap,usable)
   }
   if(exit){
     round(ctx,w*.012,h*.761,w*.976,h*.221,h*.019,'#f9c626')
     const center=w*.5
-    legend(ctx,'#1a1c1b','EXIT',.289*w,.871*h,h*.16,w*.287,700)
-    legend(ctx,'#1a1c1b','ONLY',.714*w,.871*h,h*.16,w*.287,700)
+    const offset=Math.min(.233*w,.29*h)
+    roadType(ctx,'#1a1c1b','EXIT',center-offset,.871*h,h*.082,w*.294,'E')
+    roadType(ctx,'#1a1c1b','ONLY',center+offset,.871*h,h*.082,w*.294,'D')
     arrow(ctx,center,h*.871,h*.183,0,'#141817')
   }else{
     const count=Math.min(panel.slots,Math.max(1,Math.round(w/h*1.014)))
@@ -113,30 +120,30 @@ function fork(ctx,s,w,h,ink,base){
   round(ctx,0,0,w,h,r,base)
   round(ctx,h*.021,h*.021,w-h*.042,h*.958,r*.76,base,ink,.016*h)
   if(s==='nose'){
-    legend(ctx,ink,'EXIT',w*.5,h*.152,h*.223,w*.727,640)
-    legend(ctx,ink,'4C',w*.5,h*.511,h*.283,w*.68,700)
+    roadType(ctx,ink,'EXIT',w*.5,h*.165,h*.15,w*.799,'D')
+    roadType(ctx,ink,'4C',w*.5,h*.456,h*.22,w*.738,'E')
     arrow(ctx,w*.456,h*.813,h*.243,2.244,ink)
     return
   }
   const port=s==='port',nelson=s==='4B',north=s==='4A'
   if(!nelson){
     shield(ctx,w*.372,h*.188,port?'16':'1',.143*h)
-    legend(ctx,ink,port?'EAST':north?'NORTH':'SOUTH',w*.631,h*.191,.216*h,.327*w,700)
+    bearingType(ctx,ink,port?'EAST':north?'NORTH':'SOUTH',w*.631,h*.191,.171*h,.327*w)
   }
   if(port){
     round(ctx,w*.299,h*.391,h*.218,h*.218,.014*h,'#1348a6')
     ctx.fillStyle=ink
     ctx.fillRect(w*.299+.083*h,h*.407,.052*h,.186*h)
     ctx.fillRect(w*.299+.016*h,h*.474,.186*h,.052*h)
-    legend(ctx,ink,'Port',w*.551,h*.494,.29*h,.49*w,680)
+    roadType(ctx,ink,'Port',w*.551,h*.494,.184*h,.43*w)
     arrow(ctx,w*.5,h*.818,h*.239,0,ink)
     return
   }
   const name=nelson?'Nelson St':north?'Whangārei':'Hamilton'
-  legend(ctx,ink,name,w*(nelson?.432:.575),h*(nelson?.356:.521),h*.294,w*.694,660)
+  roadType(ctx,ink,name,w*(nelson?.432:.575),h*(nelson?.356:.512),h*.184,w*.694)
   arrow(ctx,w*(nelson?.878:.126),h*(nelson?.357:.436),h*.281,nelson?-2.36:2.36,ink)
   round(ctx,w*.012,h*.721,w*.976,h*.262,h*.017,'#f8b82a')
-  legend(ctx,'#262117',nelson?'EXIT  ONLY':'ONLY',w*.5,h*.853,h*.176,w*.738,660)
+  roadType(ctx,'#262117',nelson?'EXIT  ONLY':'ONLY',w*.5,h*.853,h*.115,w*.768,'E')
 }
 
 function draw(ctx,s,w,h,colour,bg,mode){
@@ -200,7 +207,8 @@ function draw(ctx,s,w,h,colour,bg,mode){
     const m=mode==='plate'
     round(ctx,0,0,w,h,h*.096,base)
     round(ctx,.049*h,.049*h,w-.098*h,h*.902,h*.07,base,col,h*(m?.053:.031))
-    legend(ctx,col,s,w*.5,h*.505,h*(m?.587:.562),w-.277*h,m?700:600)
+    if(m)exitNumber(ctx,col,s,w*.5,h*.5,h*.532,w-.385*h)
+    else legend(ctx,col,s,w*.5,h*.505,h*.562,w-.277*h)
   }else{
     ctx.fillStyle=base
     ctx.fillRect(0,0,w,h)

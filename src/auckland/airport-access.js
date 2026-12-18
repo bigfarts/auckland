@@ -22,16 +22,33 @@ export const greenSegments=[
 ]
 
 
-// Door aprons. The heights at the outer edges follow the measured
-// pavements. Flaring both sides leaves space to approach with a trolley.
-const internationalToes={4:5.659,5:5.667,6:5.726,7:5.459,8:5.604,9:5.738,11:5.849}
-const domesticToes={1:5.684,2:5.509,3:5.677,4:5.705,5:5.705}
-export function apronHeight(bay,d){
-  const toe=(bay.name==='Domestic'?domesticToes:internationalToes)[bay.door]
-  const t=Math.min(1,Math.max(0,(d+5.021)/4.779))
-  return toe+(bay.level-toe)*t
+// Heights of the outer paved edge in millimetres above NZVD 5 m.
+// Four samples per bay, from the same ground grid as the public paths.
+const internationalToes=[
+  457,477,507,532,588,610,617,568,507,455,642,724,741,691,664,663,624,
+  650,601,624,592,572,692,612,541,492,421,427,401,412,439,481,478,
+  479,598,678,605,607,558,550,616,673,780,827,871,937,1079,1000,935,
+  913,852,809,740,663,663,579,553
+]
+const domesticToes=[
+  615,584,620,653,658,680,672,675,654,625,617,657,600,545,538,523,507,
+  507,508,519,445,432,342,433,519,584,605,669,726,728,738,788,770,
+  755,750,737,757,783,764,765,720,700,742,718,704,777,874,743,733,
+  731,746,695,810,752,743,808,750,726,715,664,722,685,728,726,754,773,
+  812,887,833
+]
+const clamp=t=>Math.min(1,Math.max(0,t))
+export function apronWidth(bay,t){
+  return bay.name==='Domestic'?5.325-2.672*clamp((bay.u+t-442)/21):6.781
 }
-export const apronHalf=d=>3.463-.413*Math.min(0,d+.242)
+export function apronHeight(bay,d,t=bay.length*.5){
+  const grades=bay.name==='Domestic'?domesticToes:internationalToes
+  const x=4*clamp(t/bay.length)
+  const k=Math.min(3,Math.floor(x)),i=bay.i*4+k
+  const toe=5.021+(grades[i]+(x-k)*(grades[i+1]-grades[i]))*.001
+  const f=clamp((-d-.242)/(apronWidth(bay,t)-.242))
+  return bay.level+(toe-bay.level)*f
+}
 
 // Cross-sections in the surface model show a level pedestrian span,
 // followed by a descent on the bus island and then a sheltered walk.

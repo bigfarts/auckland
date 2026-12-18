@@ -6,6 +6,7 @@ import {lynnLocal,nearLynn,trenchSection} from './streetscape-lynn.js'
 import {overhead} from './streetscape-track-wire.js'
 import {stationTrack} from './station-index.js'
 import {coveredTrack} from './station-tunnels.js'
+import {junctionWay,junctionStructure,junctionPortal,junctionFront} from './terrain-trench.js'
 import {crossings,crossingPatch,crossingLift} from './streetscape-level.js'
 
 // The head is measured between running faces, not rail centres.
@@ -244,7 +245,13 @@ export function railways(b){
     const {a,b:c}=e
     if(Math.min(a.x,c.x)>b.cx+r||Math.min(a.z,c.z)>b.cz+r||
        Math.max(a.x,c.x)<b.cx-r||Math.max(a.z,c.z)<b.cz-r)continue
+    if(e.id===junctionWay){
+      coveredTrack(b,e,undergroundTrack)
+      junctionStructure(b,e,trackPoint)
+      continue
+    }
     if(!(e.mask&TRAM)&&(e.mask&TUNNEL&&!nearLynn(a.x,a.z,52)||stationTrack(e))){
+      if(junctionPortal(e))junctionFront(b,e)
       coveredTrack(b,e,undergroundTrack)
       continue
     }

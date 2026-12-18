@@ -2,6 +2,7 @@ import {outcrops} from './coastal-mesh.js'
 import {strand} from './strand.js'
 import {joinWeight,sealJunctions,shoulderEdges} from './terrain-joins.js'
 import {atPort,apronVertex,paintApron,openChannel,sealedAsphalt} from './quay-profile.js'
+import {yardAisle,yardBays} from './quay-yard-paint.js'
 import {meshVertex,groundStep,groundAt} from './streetscape-height.js'
 import {retain,cutSampler} from './streetscape-cut.js'
 import {naturalCover} from './vegetation-floor.js'
@@ -17,8 +18,9 @@ import {westPaths} from './streetscape-west-road.js'
 import {plazaPaint,courtSurface} from './streetscape-plaza-layout.js'
 import {lynnPaving} from './streetscape-lynn.js'
 import {cutStations,stationPaving} from './station-terrain.js'
-import {trackMask} from './streetscape-track-grade.js'
+import {trackMask,trackIndex} from './streetscape-track-grade.js'
 import {formationPaint} from './terrain-formation.js'
+import {nearJunctionCut,junctionPaving} from './terrain-trench.js'
 import {portRails} from './streetscape-port-rails.js'
 import {crossingSurface,crossingEdges} from './streetscape-level.js'
 import {airportPaint,airportPath} from './airport-paint.js'
@@ -132,7 +134,8 @@ export function raster(b,size,groundHeight=null){
   const pad=2,span=b.size+pad*2,ppm=size/span
   const canvas=new OffscreenCanvas(size,size)
   const port=atPort(cx,cz,radius+pad)
-  const cuts=cutStations(cx,cz,radius+pad)
+  const trench=nearJunctionCut(cx,cz,radius+pad)
+  const cuts=trench||cutStations(cx,cz,radius+pad)
   const g=canvas.getContext('2d',{alpha:port||cuts,willReadFrequently:true})
   g.fillStyle=PASTURE;g.fillRect(0,0,size,size)
   g.setTransform(ppm,0,0,ppm,(pad-ox)*ppm,(pad-oz)*ppm)
@@ -145,7 +148,7 @@ export function raster(b,size,groundHeight=null){
     g.fillStyle=k===8?(shorePaint[beach]||SAND):k===17?STONE:DRIVE
     g.fill()
   }
-  if(b.level<2&&kerbs.length)edgeSeal(g,b,kerbs)
+  const restoreWalks=b.level<2&&kerbs.length?edgeSeal(g,b,kerbs):null
   if(b.level<2||b.quality>0)hardstands(g,b,radius+pad)
   if(b.level<2)pathMargins(g,b,pad)
   trackMask(g,b)
@@ -164,6 +167,7 @@ export function raster(b,size,groundHeight=null){
   lynnPaving(g,b)
   const paths=b.level<2?accessPaths(b,pad+1.76):[]
   for(const path of paths)accessFinish(g,path,!b.level)
+  restoreWalks?.()
   for(const item of items){
     if(item.id===945992104)continue
     const {k,w,flags,road}=item
@@ -175,7 +179,7 @@ export function raster(b,size,groundHeight=null){
         if(side&1)stroke(g,item,1.69,PATH,[],w*.5+gap)
         if(side&2)stroke(g,item,1.69,PATH,[],-w*.5-gap)
       }
-      if(k===9&&(!item.name||flags&8))stroke(g,item,w,STONE)
+      if(k===9&&(!item.name||flags&8))stroke(g,item,w,(port&&yardAisle(item.id))||STONE)
     }else if(k!==17&&item.id!==971777364){
       const gravel=(flags>>10&3)===2
       stroke(g,item,w,gravel?GRIT:k===21?DRIVE:k===11?STONE:PATH)
@@ -264,7 +268,11 @@ export function raster(b,size,groundHeight=null){
   formationPaint(g,b)
   airportPath(g,b)
   if(cuts)stationPaving(g,b)
-  if(port)openChannel(g)
+  if(trench)junctionPaving(g,trackIndex(region.at(cx,cz)))
+  if(port){
+    yardBays(g,b)
+    openChannel(g)
+  }
   const pixels=g.getImageData(0,0,size,size).data
   const mask=new Uint8Array(pixels.buffer)
   const strip=groundHeight||b.size<120?

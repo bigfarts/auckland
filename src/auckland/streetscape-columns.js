@@ -8,6 +8,7 @@ import {sealDistance} from './road-footprint.js'
 import {footwaySides,vehicleAccess,accessPaths} from './streetscape-access.js'
 import {underCanopy} from './streetscape-cover.js'
 import {survey,unsuitable,harbourLamp} from './streetscape-survey.js'
+import {restoredWalks} from './streetscape-walkway.js'
 
 const cells=new WeakMap(),candidates=new WeakMap(),sites=new WeakMap()
 const distance=(a,x,z)=>(a.x-x)**2+(a.z-z)**2
@@ -52,7 +53,10 @@ function footprint(w,p){
     if(r.flags&6||gap(r,p.x,p.z)>(r.half+8.5)**2)continue
     if(vehicleAccess(r))streets.push({r,d:r.half+.276})
     else if(r.k===11||r.k===17)streets.push({r,d:r.half+.347})
-    else if(r.k>=12&&r.k<=14)streets.push({r,d:0})
+    else if(r.k>=12&&r.k<=14){
+      streets.push({r,d:0})
+      for(const lane of restoredWalks(w,r))streets.push({r:lane,d:0})
+    }
     else if(road(r)){
       streets.push({r,d:r.half+.271})
       const sides=footwaySides(r.flags)

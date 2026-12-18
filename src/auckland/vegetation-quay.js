@@ -13,7 +13,7 @@ export function freightYard(x,z){
   if(z< -1856||z> -1008||x<1943||x>3459)return false
   if(x<2381)return z< -1339
   if(x<2908)return z<Math.min(-1008,-1151+.292*(x-2381))
-  return z< -1095||x<3146&&z< -1030
+  return z< -1095||x<3146&&z< -1010
 }
 
 // Temporary tower cranes and the mast at Silo Park. The cutoffs retain

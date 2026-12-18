@@ -72,6 +72,19 @@ def gantries(root,p):
     np.savez_compressed(path,xz=p['xz'],rows=rows)
     return rows
 
+# Spelling variants and inconsistent long vowels in the destination tags.
+# Keep raw tags intact. These substitutions only affect the plates.
+PLACE_NAMES = {
+    'Te Atatu':'Te Atatū', 'Whangarei':'Whangārei', 'Waitakere':'Waitākere',
+    'Otahuhu':'Ōtāhuhu', 'Otara':'Ōtara', 'Mangere':'Māngere', 'Orewa':'Ōrewa',
+    'Grevelle Rd':'Greville Rd', 'Nielson St':'Neilson St', 'Maukau':'Manukau',
+    'Rainbows End':"Rainbow’s End", 'Museum of Transport and Technology':'MOTAT',
+}
+PLACE_PATTERN=re.compile(r'\b(?:'+'|'.join(map(re.escape,PLACE_NAMES))+r')\b')
+
+def plate_name(name):
+    return PLACE_PATTERN.sub(lambda m:PLACE_NAMES[m[0]],name)
+
 def panel(t,ref,exit_number,slots,direction):
     text=t.get('destination',t.get('destination:street',''))
     if not text:return
@@ -89,6 +102,7 @@ def panel(t,ref,exit_number,slots,direction):
         for name,short in [(' Street',' St'),(' Road',' Rd'),(' Avenue',' Ave'),(' Highway',' Hwy'),
                 (' Drive',' Dr'),(' Extension',' Ext'),(' International',' Int’l')]:
             s=s.replace(name,short)
+        s=plate_name(s)
         if s and s not in labels:labels.append(s)
     if not labels:return
     return dict(text=labels[:3],number=shield,bearing=bearing,exit=exit_number.replace(' ',''),

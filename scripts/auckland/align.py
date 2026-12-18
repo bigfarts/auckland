@@ -133,6 +133,9 @@ def annotate(root):
     omit.update({
         3954640,3954641,3954642,
     })
+    # The two Porters Avenue service rooms sit inside the stair flights.
+    # The former warehouse east of Mount Eden Road is now an open rail cut.
+    omit.update({-1041573349,-1343715439,3926867})
     lift={}
     for fid,road,k,kind,ratio,area,running,base,top,x,z,title in obj:
         if fid in shelters or fid in plain or kind==11:

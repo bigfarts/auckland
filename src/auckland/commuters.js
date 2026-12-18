@@ -143,6 +143,7 @@ const shine=`
   #include <opaque_fragment>
   #ifndef TRANSMITTING_WINDOWS
     if(vMetal.z>=64.)gl_FragColor.a=.125;
+    else if(body)gl_FragColor.a=.5625;
   #endif
 `
 function coating(mat,m,number,windowPane=false){

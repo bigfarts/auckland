@@ -15,11 +15,19 @@ float leafForward(vec3 ray){
   float t=c*c*c;
   return t*t;
 }
+// In the deep shade of another branch almost none of the open sky is
+// visible. A partly exposed spray picks up additional light scattered
+// through the surrounding foliage. Leave the tip's beam separate.
+float grazingSky(float sky,float gap){
+  float opening=.079+.957*smoothstep(.258,.507,sky+.061*gap);
+  float wrap=1.92-1.147*smoothstep(.288,.773,sky);
+  return sky*sky*opening*wrap;
+}
 vec3 skyWindow(float forward){
-  return mix(vec3(8.17,5.94,3.84),vec3(15.61,7.12,1.716),forward);
+  return mix(vec3(10.336,6.251,3.61),vec3(23.76,9.197,1.241),forward);
 }
 vec3 transmittedLeaf(float forward){
-  return vec3(.686,.514,.017)*(.137+2.674*forward);
+  return vec3(.742,.469,.018)*(.113+2.393*forward);
 }
 `
 
@@ -61,7 +69,8 @@ export const canopyDawn=`
     float exposure=.672+.328*max(clear,gap);
     float rim=smoothstep(.481,1.014,.476*upper+.297*(.5+.5*align)+.213*gloss+.081*bright);
     vec3 indirect=outgoingLight-reflectedLight.directDiffuse;
-    vec3 warm=indirect*skyWindow(forward)*(sky*sky*vitality);
+    float access=mix(sky*sky,grazingSky(sky,gap),.76*clear);
+    vec3 warm=indirect*skyWindow(forward)*(access*vitality);
     float thin=(.056+.944*gap)*rim*(.123+.877*gloss)*bright;
     warm+=transmittedLeaf(forward)*thin;
     outgoingLight+=amber*(exposure*warm-indirect);

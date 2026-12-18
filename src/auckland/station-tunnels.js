@@ -136,7 +136,8 @@ export function coveredTrack(b,e,tracks){
     if(!b.covers(m.x,m.z))continue
     const p=trackPoint(e,l),q=trackPoint(e,r)
     const chamber=chamberAt(m)
-    if(pole)wiring(hall,p,q,!chamber&&p.u%7.67<q.u-p.u)
+    // The open eastern junction has hangers fixed at its cross beams.
+    if(pole)wiring(hall,p,q,e.id!==1409449698&&!chamber&&p.u%7.67<q.u-p.u)
     if(!buried||chamber)continue
     const boxed=m.x>1270&&m.z< -1032||m.x>717&&m.z>918||m.x>2300
     segment(hall,e,p,q,m,boxed,false)

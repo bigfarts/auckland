@@ -94,8 +94,8 @@ export function wagonAt(x,z){
   return false
 }
 
-// One common silhouette and shadow for each wagon, fine running gear
-// only on the near quay layer. The clear gaps in the deck are real.
+// One common silhouette and shadow for each wagon. Machinery under the
+// deck is streamed on the near quay layer. Gaps in the deck are real.
 function underframe(b,w,iron){
   const end=w.half-.465
   b.box(0,.579,0,end*2,.454,.574,steel,'paint',.537)
@@ -104,14 +104,8 @@ function underframe(b,w,iron){
     b.box((end-.128)*s,.698,0,.256,.386,2.472,iron,'paint',.57)
     b.box((end+.158)*s,.652,0,.626,.165,.18,steel)
     b.box((w.half-.133)*s,.65,.045*s,.268,.215,.288,black)
-    b.box(w.bogie*s,.598,0,.873,.405,1.563,black)
+    b.box(w.bogie*s,.534,0,.873,.442,1.563,black)
     b.box(w.bogie*s,.82,0,2.98,.076,2.425,steel)
-    for(const q of signs){
-      const x=w.bogie*s+q*.825
-      for(const t of signs){
-        b.pipe([x,.355,t*.506],[x,.355,t*.631],.355,black,'paint',.355,8)
-      }
-    }
   }
   for(let j=-2;j<=2;j++)b.box(j*2.056,.716,0,.212,.342,2.175,steel,'paint',.58)
   for(const c of w.cargo){
@@ -122,26 +116,44 @@ function underframe(b,w,iron){
   }
 }
 
-function bogie(b,z,x){
-  const t=Math.sign(z)
-  b.box(x,.429,z,2.126,.239,.18,steel,'paint',.47)
-  b.box(x,.571,z,.681,.226,.224,black)
-  for(const side of signs){
-    const a=x+side*.825
-    b.pipe([a,.355,0],[a,.355,z],.068,steel,'paint',.068,7,false)
-    b.pipe([a,.355,.48*t],[a,.355,.514*t],.379,steel,'paint',.379,12,false)
-    b.pipe([a,.355,.619*t],[a,.355,.64*t],.301,rim,'paint',.301,12)
-    b.pipe([a,.355,.638*t],[a,.355,.647*t],.239,black,'paint',.213,10)
-    b.box(a,.378,z,.298,.298,.233,black)
-    b.pipe([a,.355,z],[a,.355,z+.155*t],.121,rim,'paint',.121,8)
-    b.pipe([a,.355,z+.156*t],[a,.355,z+.18*t],.071,steel,'paint',.071,7)
-    b.beam(a,.564,x+side*.27,.683,z,.094,.126,steel)
-    b.beam(a,.321,x+side*.238,.239,z,.085,.099,steel)
-    const spring=x+side*.099
-    b.pipe([spring,.292,z+t*.112],[spring,.506,z+t*.112],.081,black,'paint',.081,6,false)
-    for(let k=0;k<4;k++){
-      const u=spring-.078,v=.313+k*.05
-      b.beam(u,v,u+.156,v+.018,z+t*.172,.029,.042,rim)
+function strip(b,x,y,z,width,h,colour,rise=0){
+  const u=x-width*.5,v=x+width*.5,l=y-h*.5
+  b.face('paint',colour,[u,l,z],[v,l+rise,z],[v,l+rise+h,z],[u,l+h,z],null,[.58,.58,1,1])
+}
+
+function wheelset(b,x){
+  // One axle spans the two wheels. The running band is centred above
+  // the rail head. Only model the exposed face of each recessed hub.
+  b.pipe([x,.355,-.756],[x,.355,.756],.078,steel,'paint',.078,6,false)
+  for(const t of signs){
+    b.pipe([x,.355,.492*t],[x,.355,.638*t],.355,black,'paint',.355,12)
+    const end=.648*t
+    const point=a=>[x+.288*Math.cos(a),.355+t*.288*Math.sin(a),end]
+    const core=[x,.355,end+.025*t]
+    for(let i=0;i<10;i++){
+      const a=i*Math.PI*.2
+      b.face('paint',rim,core,point(a),point(a+Math.PI*.2),null,null,[.349,.917,.91])
+    }
+  }
+}
+
+function bogie(b,x){
+  for(const side of signs)wheelset(b,x+side*.825)
+  for(const t of signs){
+    b.box(x,.429,t*.781,2.126,.239,.206,steel,'paint',.47)
+    b.box(x,.551,t*.797,.681,.226,.242,black)
+    for(const side of signs){
+      const a=x+side*.825
+      b.box(a,.378,t*.816,.317,.312,.23,black)
+      b.pipe([a,.355,t*.929],[a,.355,t*.969],.119,rim,'paint',.114,7)
+      b.pipe([a,.355,t*.967],[a,.355,t*.998],.092,steel,'paint',.086,6)
+      const u=x+side*.539
+      strip(b,u,.621+side*.059,t*.884,.571,.099,steel,-side*.118)
+      strip(b,u,.28-side*.043,t*.884,.594,.089,steel,side*.086)
+    }
+    strip(b,x,.403,t*.933,.463,.312,black)
+    for(let row=0;row<5;row++)for(const q of signs){
+      strip(b,x+.1*q,.269+row*.053,t*.941,.161,.025,rim,.018)
     }
   }
 }
@@ -149,37 +161,37 @@ function bogie(b,z,x){
 function details(b,w,iron){
   const edge=shade(iron,1.296),end=w.half-.465
   for(const s of signs){
-    bogie(b,s*.786,w.bogie)
-    bogie(b,s*.786,-w.bogie)
+    bogie(b,w.bogie*s)
     b.box(0,.888,s*1.154,end*2,.027,.199,edge)
     b.box(0,.649,s*1.134,end*2,.031,.164,steel)
     b.box((end-.028)*s,.891,0,.081,.061,2.472,edge)
     for(let k=-3;k<=3;k++){
       const x=k*(end-.212)/3
-      b.box(x,.765,s*1.208,.104,.231,.051,edge)
-      if(k%2===0)b.box(x+.174,.792,s*1.21,.172,.056,.022,brake)
+      strip(b,x,.765,s*1.208,.104,.231,edge)
+      if(k%2===0)strip(b,x+.174,.792,s*1.21,.172,.056,brake)
     }
     for(const c of w.cargo)for(const q of signs){
       const x=c.x+(c.full?6.001:2.94)*q
       b.box(x,.899,s*1.137,.234,.089,.254,iron)
-      b.box(x,.87,s*1.269,.13,.078,.052,brake)
+      strip(b,x,.87,s*1.269,.132,.079,brake)
     }
-    // Compressed-air tanks under the deck. The angle cock and
-    // flexible air line hang clear of the knuckle at both ends.
+    // Compressed-air tanks under the deck. Angle cock and flexible
+    // air line hang clear of the knuckle at both ends.
     b.pipe([-1.471,.488,s*.553],[-.328,.488,s*.553],.158,steel,'paint',.158,7)
-    b.pipe([s*(end-.025),.701,.443],[s*(end+.194),.346,.41],.031,black,'paint',.034,5)
+    b.pipe([s*(end-.025),.701,.443],[s*(end+.194),.346,.41],.031,black,'paint',.034,5,false)
     b.box(s*(end+.053),.675,.45,.103,.109,.102,brake)
   }
-  // Handbrake wheel at the end opposite the identification plates.
   const x=-end+.774,y=.524,z=1.251
   b.box(x,.648,z-.126,.224,.386,.206,steel)
   b.pipe([x,y,z-.103],[x,y,z+.032],.055,brake)
-  const point=a=>[x+.235*Math.cos(a),y+.235*Math.sin(a),z]
-  for(let i=0;i<12;i++){
-    const a=point(i*Math.PI/6),c=point((i+1)*Math.PI/6)
-    b.pipe(a,c,.017,brake,'paint',.017,5,false)
-    if(i%3===0)b.pipe([x,y,z],a,.013,brake,'paint',.013,5,false)
+  const p=(a,r)=>[x+r*Math.cos(a),y+r*Math.sin(a),z]
+  const angle=Math.PI/8
+  for(let i=0;i<16;i++){
+    const a=i*angle,c=a+angle
+    b.face('paint',brake,p(a,.253),p(c,.253),p(c,.22),p(a,.22),null,[1,1,.651,.652])
   }
+  strip(b,x,y,z,.451,.022,brake)
+  strip(b,x,y,z,.022,.451,brake)
 }
 
 export function wagon(b,w){
@@ -189,4 +201,3 @@ export function wagon(b,w){
     else details(b,w,iron)
   },0,w.grade)
 }
-

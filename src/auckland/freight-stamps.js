@@ -19,6 +19,17 @@ export function stamp(col,key,cold){
   if(r+g+b>398)return v%3===2?7:0
   return v%3+13
 }
+// ISO 6346 Annex A. The alphabet starts at ten and skips multiples of
+// eleven. This keeps the painted check digit consistent with its number.
+export function checkDigit(label){
+  let sum=0
+  for(let i=0;i<10;i++){
+    const c=label.charCodeAt(i)-65
+    const n=i<4?c+10+Math.floor((c+9)/10):+label[i]
+    sum+=n*(1<<i)
+  }
+  return sum%11%10
+}
 export function freightStamps(T){
   const canvas=document.createElement('canvas')
   const w=canvas.width=1024,h=canvas.height=1024
@@ -39,8 +50,13 @@ export function freightStamps(T){
   for(let j=0;j<16;j++){
     const y=j*64+34
     if(owners[j])centered(320,y,612,62,owners[j],j===2||j===9?'italic 900':'900')
-    centered(832,y-12,335,26,prefix[j]+'  '+String(376091+j*34159), 'bold')
-    centered(806,y+12,283,20,'MAX. GROSS   30 480 KG','bold')
+    for(let k=0;k<4;k++){
+      const number=String(100000+(276091+j*34159+k*290479)%900000)
+      const digit=checkDigit(prefix[j]+number)
+      const x=736+(k%2)*192,v=y+(k<2?-16:16)
+      centered(x,v-7,169,15,prefix[j]+'  '+number+'  '+digit,'bold')
+      centered(x,v+5,144,11,'MAX. GROSS   30 480 KG','bold')
+    }
   }
   const map=new T.CanvasTexture(canvas)
   map.anisotropy=4

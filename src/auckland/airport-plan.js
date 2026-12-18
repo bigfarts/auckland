@@ -35,7 +35,9 @@ const internationalCurve=[
   [-68,105.4],[-49,114.4],[-29,122.1],[-8,128.6],[13,133.3],[35,136.3],
   [56,138],[76,138],[97,138]
 ]
-export const internationalFloor=5.926,domesticFloor=6.057
+// Top of slab, clear of both the one-metre ground samples and the
+// raised paving at the eastern end of the international forecourt.
+export const internationalFloor=6.057,domesticFloor=6.057
 export function sections(path,doors,level,depth,name){
   const result=[]
   for(let i=0;i+1<path.length;i++){

@@ -6,6 +6,7 @@ import {closest} from './streetscape-survey.js'
 import {westResin} from './streetscape-west-road.js'
 import {reflectors} from './streetscape-studs.js'
 import {nearCut} from './streetscape-retaining.js'
+import {walkingPoint,streetFootway} from './streetscape-walkway.js'
 
 const white=0xe7e3d3
 function route(item){
@@ -235,6 +236,7 @@ export function surfaceDetails(b,items,mask,res,paint,height){
       continue
     }
     const paths=[]
+    const restore=k===12&&streetFootway({k,flags,half:w*.5})
     // The upper Albert Street walk has its own fitted masonry joints.
     if(k===12&&item.id!==1209038690&&(flags&128||flags&32))paths.push([0,w])
     if(k>=3&&k<=8){
@@ -260,7 +262,11 @@ export function surfaceDetails(b,items,mask,res,paint,height){
       for(const [offset,width] of paths){
         let station=Math.ceil((prev.d+.19)/pitch)*pitch-prev.d
         for(;station<len-.3;station+=pitch){
-          const x=prev.x+tx*station+tz*offset,z=prev.z+tz*station-tx*offset
+          let x=prev.x+tx*station+tz*offset,z=prev.z+tz*station-tx*offset
+          if(restore){
+            const next=walkingPoint(b.region,x,z,tx,tz,w*.5)
+            if(next){x=next.x;z=next.z}
+          }
           if(!b.covers(x,z)||!concrete(x,z))continue
           const a=width*.443
           if(!concrete(x+tz*a,z-tx*a)||!concrete(x-tz*a,z+tx*a))continue

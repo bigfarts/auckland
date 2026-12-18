@@ -8,6 +8,7 @@ import {insideArcade} from './architecture-walk.js'
 import {signalColumns} from './traffic-lights.js'
 import {sealDistance} from './road-footprint.js'
 import {footwaySides,accessPaths,vehicleAccess,vergeDepth} from './streetscape-access.js'
+import {restoredWalks} from './streetscape-walkway.js'
 import {closest,survey,unsuitable} from './streetscape-survey.js'
 import {columnSite} from './streetscape-columns.js'
 import {galleryClearance,underCanopy} from './streetscape-cover.js'
@@ -93,7 +94,10 @@ function context(b,p,q,all){
     if(r.flags&6||gap(r,p.x,p.z)>(r.half+24)**2)continue
     if(vehicleAccess(r)||r.k===11)streets.push({r,min:r.half+(r.k===11?.29:.241)})
     else if(r.k===17)streets.push({r,min:r.half+.243})
-    else if(r.k>=12&&r.k<=14)streets.push({r,min:.589,path:true})
+    else if(r.k>=12&&r.k<=14){
+      streets.push({r,min:.589,path:true})
+      for(const lane of restoredWalks(w,r))streets.push({r:lane,min:.589,path:true})
+    }
     else if(busRoute(r)){
       streets.push({r,min:r.half+.248})
       const sides=footwaySides(r.flags)

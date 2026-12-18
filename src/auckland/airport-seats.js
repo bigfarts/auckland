@@ -2,12 +2,12 @@ import {silver,steel,zinc,ink} from './airport-frame.js'
 
 // Four or five moulded shells bolted to an aluminium spine. Occupancy
 // is one common footprint for the entire bank of seats.
-export function seating(f,b,t,d,count=4,turn=0,outside=false){
+export function seating(f,b,t,d,count=4,turn=0,outside=false,height){
   const step=.628,w=step*count
   const shell=outside?0x6c787c:0x24323b
   const mat=outside?'paint':'airportInside'
   const detail=b.full
-  const base=outside?f.floor(...b.at(t,d)):b.y
+  const base=height??(outside?f.floor(...b.at(t,d)):b.y)
   const u=f.b
   b.place(t,base,d,turn,()=>{
     u.hit(0,-.049,w,.708)

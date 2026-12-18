@@ -4,6 +4,7 @@ import {surfaceMotion,waveSurface,seaNormals} from './water-motion.js'
 import {inlandReflection} from './vegetation-pond-reflection.js'
 import {broadDaylight} from './outlook-sun.js'
 import {spanShadow} from './harbour-light.js'
+import {reflectedLamps} from './night-lamps-common.js'
 import {home,toVilla} from './archive.js'
 import {dryStations} from './station-terrain.js'
 import {V} from '../mesh.js'
@@ -331,6 +332,7 @@ export function ocean(view,quality,longLight){
   const {scene,renderer,camera,overview}=view
   const map=scene.children.find(o=>o.renderOrder===100).material.uniforms
   const mirror=new T.PerspectiveCamera()
+  mirror.layers.enable(reflectedLamps)
   const sheet=new T.WebGLRenderTarget(1024,640,{
     type:view.info.hdr?T.HalfFloatType:T.UnsignedByteType,
     depthTexture:new T.DepthTexture(1024,640,T.UnsignedIntType),

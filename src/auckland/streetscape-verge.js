@@ -1,4 +1,5 @@
 // Shared geometry for road-tagged and separately surveyed footpaths.
+import {streetFootway,walkingOffset} from './streetscape-walkway.js'
 export const sidePath=r=>(r.k===12||r.k===11||r.k===13)&&!(r.flags&6)
 export const vehicleAccess=r=>(r.k===21||r.k===9&&(!r.name||r.flags&8))&&!(r.flags&6)
 export const usableRoad=r=>r.k>=3&&r.k<=8&&!(r.flags&6)
@@ -48,6 +49,10 @@ export function vergeDepth(region,x,z,road,sign){
     r=>sidePath(r)&&Math.abs(r.tx*road.tx+r.tz*road.tz)>.79,true)
   if(p){
     const d=(p.x-x)*nx+(p.z-z)*nz
+    if(streetFootway(p.road)&&d> -1.07&&d<walkingOffset(p.road)&&
+      Math.abs(p.road.tx*road.tx+p.road.tz*road.tz)>.906&&
+      Math.abs((p.x-x)*road.tx+(p.z-z)*road.tz)<1.57)
+      return Math.max(tagged,walkingOffset(p.road)+Math.max(0,p.road.half-.845))
     const wide=!tagged&&p.road.k!==13&&!(p.road.flags&8)&&d<8.57&&
       Math.abs((p.x-x)*road.tx+(p.z-z)*road.tz)<1.485
     if(d>.38&&(d<4.9||wide))return Math.max(tagged,d+Math.max(0,p.road.half-.845))

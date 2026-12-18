@@ -18,6 +18,7 @@ import {gardenWall,wallTone} from './streetscape-masonry.js'
 import {gardenPath} from './streetscape-garden.js'
 import {stationEdge} from './station-index.js'
 import {stationOpenings} from './station-openings.js'
+import {restoredWalks} from './streetscape-walkway.js'
 
 const chalk=0xf3f1e8,iron=0x303735,lead=0x505756
 const whites=[chalk,0xe9e6da,0xe3e6df,0xd8d6c9,0xece5d9]
@@ -362,6 +363,8 @@ function rangeCuts(b,e,paths,all,gaps,footways=true){
     if(r.flags&6)continue
     if(footways&&r.flags&768&&usableRoad(r))
       for(const p of vergeLanes(r))gaps.avoid(p,p.half+.173)
+    if(footways&&r.k===12)
+      for(const p of restoredWalks(b.region,r))gaps.avoid(p,p.half+.173)
     if(usableRoad(r)||vehicleAccess(r)||[10,11,12,13,14,17].includes(r.k))
       gaps.avoid(r,r.half+(usableRoad(r)?.844:.194))
   }
