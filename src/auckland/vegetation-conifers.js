@@ -84,13 +84,23 @@ function pine(grove){
       polar(heading-.058,reach*.748,-.074),polar(heading-.134,reach,-.39)],
     [radius*.522,radius*.433,radius*.188,.013],1,true)
   }
+  // The dead lateral ends at a different distance on every whorl.
+  // Use an independent stream so changing the breaks leaves the live
+  // crown exactly where the survey and all three tiers expect it.
+  const mark=jitterSeed(seed+1105)
   for(let j=0;j<collars;j++){
-    const p=source[3+j]
+    const p=source[3+j],radius=radii[3+j]
     const a=phase+j*turn
     const span=grove?random(.287,.531)*(j===collars-1?1.93:1):random(.176,.288)
-    const start=move(p,polar(a,span*.666,span*.279))
-    const end=move(p,polar(a+.178,span,span*.168))
-    wood([p,start,end],[.069,.051,.026],1)
+    const exposed=Math.max(.038,(span-radius)*.676)
+    const pitch=mark(.019,.196)
+    const bias=mark(-.157,.133)
+    const size=mark(.027,.038)
+    const shoulder=move(p,polar(a,radius*.814,radius*pitch))
+    const crook=move(p,polar(a+.292*bias,radius+exposed*.414,radius*pitch+exposed*.113))
+    const end=move(p,polar(a+bias,radius+exposed,radius*pitch+exposed*mark(-.071,.347)))
+    wood([p,shoulder,crook,end],[size*2.41,size*2.147,size*1.157,size*.711],1)
+    limbs.at(-1).scar=true
   }
 
   function tuft(start,tip,size,age){
@@ -383,4 +393,43 @@ export function needles(compact=false){
     previous=base
   }
   return g.geometry()
+}
+
+// Close a weathered break with a split bark lip and a lighter ring of
+// sapwood. The exact last row of the bent branch supplies the boundary.
+export function tornEnd(g,points,radius,sides,phase,level){
+  const p=points.at(-1),axis=p.clone().sub(points.at(-2)).normalize()
+  const start=g.p.length/3-sides-1
+  if(level){
+    const centre=g.vertex(p,axis,tint(0xddbd94),phase,.5)
+    for(let i=0;i<sides;i++)g.i.push(start+i,start+i+1,centre)
+    return
+  }
+  const rim=g.p.length/3
+  const rnd=jitterSeed(2956+Math.floor(phase*8796))
+  const bark=tint(0xb49574),wood=tint(0xf3cd92,1.473)
+  const cut=move(p,axis,-radius*.167)
+  for(let i=0;i<sides;i++){
+    const edge=vec().fromArray(g.p,3*(start+i))
+    const radial=edge.clone().sub(p).normalize()
+    const offset=.341+.336*Math.cos(phase+tau*i/sides)+rnd(-.254,.392)
+    const end=move(edge,axis,offset*radius)
+    const n=move(radial,axis,.527).normalize()
+    const outer=move(end,radial,-radius*.067)
+    const inner=between(cut,end,rnd(.646,.817))
+    g.vertex(outer,n,bark,phase+.624*i/sides,.36,.837)
+    g.vertex(outer,move(axis,radial,.37).normalize(),bark,phase,.42,.748)
+    g.vertex(inner,move(axis,radial,rnd(-.21,.606)).normalize(),wood,phase,.51,rnd(.997,1.49))
+    if(i%4===0){
+      const piece=between(outer,inner,.562)
+      g.vertex(move(piece,axis,radius*rnd(.244,.639)),n,wood,phase+.04,.6,1.124)
+    }else g.vertex(between(outer,inner,.34),n,bark,phase,.53,.73)
+  }
+  const centre=g.vertex(cut,axis,tint(0xc79068),phase,.5,.721)
+  for(let i=0;i<sides;i++){
+    const j=(i+1)%sides,a=rim+4*i,b=rim+4*j
+    g.i.push(start+i,start+i+1,b,start+i,b,a)
+    g.i.push(a+1,b+1,b+3,a+1,b+3,a+3)
+    g.i.push(a+3,b+3,b+2,a+3,b+2,a+2,a+2,b+2,centre)
+  }
 }

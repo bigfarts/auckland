@@ -2,6 +2,7 @@
 // a bridge cut. Blend a short seating plane into the dry side only.
 // Positions are NZTM metres in the same frame as the deck stations.
 import {surfaceAt} from './archive.js'
+import {nearEstuary,estuaryBank} from './terrain-estuary.js'
 const cell=(x,z)=>Math.floor(x/32)*32768+Math.floor(z/32)
 const clamp=(v,a,b)=>v<a?a:v>b?b:v
 const smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t)
@@ -109,5 +110,6 @@ export function seatHeight(pads,world,x,z,h){
     }
     best=weight;y=h+weight*lift
   }
-  return total>0&&covering>=best?h+blend*covering/total:y
+  const height=total>0&&covering>=best?h+blend*covering/total:y
+  return nearEstuary(x,z)?estuaryBank(x,z,height):height
 }

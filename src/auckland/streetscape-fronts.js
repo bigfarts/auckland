@@ -19,6 +19,7 @@ import {localEdge,freeIntervals,lotLines} from './streetscape-lot-lines.js'
 import {inPlaza} from './streetscape-plaza-layout.js'
 import {gardenWall,wallTone} from './streetscape-masonry.js'
 import {attachedSteps} from './streetscape-attached.js'
+import {courtyards,courtyardWalls} from './streetscape-row-screens.js'
 import {gardenPath} from './streetscape-garden.js'
 import {stationEdge} from './station-index.js'
 import {stationOpenings} from './station-openings.js'
@@ -913,7 +914,10 @@ function lotFence(b,p,l,r){
     for(let j=1;j<=n;j++){
       const c=mix(l,r,j/n),end=station(c),{y,h}=start,{y:v,h:t}=end
       const mid=(a+c)*.5
-      const safe=Math.abs(y-v)<.67*(c-a)+.15&&!stationEdge(x+mid*tx,z+mid*tz,.362)
+      // Inferred parcel divisions sometimes run down a bank into the
+      // tide. Keep measured screens and mapped waterfront guards intact.
+      const dry=p.k!==2||Math.min(start.base,end.base)>.271
+      const safe=dry&&Math.abs(y-v)<.67*(c-a)+.15&&!stationEdge(x+mid*tx,z+mid*tz,.362)
       if(safe){
         if(!b.level){
           if(y>start.base+.081||v>end.base+.081){
@@ -1074,7 +1078,7 @@ export function frontageFootways(b,pad=0){
 // retain the gate slot so no plant can grow through an opening gate.
 export function frontageFences(b,pad=0){
   const peers=frontPeers(b,pad)
-  const out=[]
+  const out=Array.from(courtyardWalls(b,pad))
   const r=b.size*.5+pad
   let paths,all
   for(const q of peers){
@@ -1097,6 +1101,7 @@ export function boundaries(b,all){
   clinic(b)
   const paths=accessPaths(b,15)
   attachedSteps(b,paths)
+  courtyards(b)
   const peers=frontPeers(b)
   for(const q of peers)if(b.covers(q.x+q.nx*q.rim,q.z+q.nz*q.rim))garden(b,q,peers,paths,all)
   mapped(b,all,paths)

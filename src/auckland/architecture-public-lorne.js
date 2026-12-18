@@ -3,6 +3,7 @@
 // https://architectus.com.au/projects/lorne-street-shared-space/
 import {settPaint} from './architecture-public-setts.js'
 import {waitakerePaint} from './architecture-public-waitakere-lane.js'
+import {sharedPaint} from './architecture-public-shared.js'
 
 export const lorne={
   x:1368.65,z:-533.25,c:-.35158761710723,s:.9361549804903353,
@@ -70,6 +71,7 @@ export function lorneBlocked(x,z,r){
 const bearing=Math.atan2(lorne.s,lorne.c)
 const stone=settPaint(bearing),band=settPaint(bearing,215),edge=settPaint(bearing,228)
 export function lornePaint(g,b){
+  sharedPaint(g,b)
   waitakerePaint(g,b)
   if(Math.abs(b.cx-lorne.x)>b.size*.5+47||Math.abs(b.cz-lorne.z)>b.size*.5+68)return
   const p=lorne

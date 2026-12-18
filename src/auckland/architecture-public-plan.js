@@ -130,7 +130,7 @@ export function publicPlan(b,m,lines,walk){
   const lofty=use==='chapel'||use==='recreation'||use==='hall'||use==='theatre'||use==='station'
   const count=lofty&&height<8.77?1:Math.max(1,Math.round(height/(lofty?5.797:4.08)))
   const rows=clamp(r[7]>0&&height/r[7]>3.14?r[7]:count,1,4)
-  const style={use,seed,name,other,old,sloped,tall,height,size,rows,material,body,trim,accent:ink,
+  const style={id,use,seed,name,other,old,sloped,tall,height,size,rows,material,body,trim,accent:ink,
     walk,...variants[id]}
   style.door=threshold(b,m,lines,source,style)
   return style

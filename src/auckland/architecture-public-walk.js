@@ -1,5 +1,7 @@
 import {lorne,inLorne,lorneFloor,lorneBlocked,lorneAccess} from './architecture-public-lorne.js'
 import {silverdalePlan} from './terrain-silverdale.js'
+import {sharedStreet} from './architecture-public-shared.js'
+import {hotelAirbridge} from './architecture-public-federal-plan.js'
 import {waitakere,nearWaitakere,waitakereFloor,waitakereBlocked,waitakereAccess} from './architecture-public-waitakere-lane.js'
 
 // The face is the leading edge of the portico slab in the Remuera
@@ -100,6 +102,7 @@ function local(x,z){
   return [(x-a.x)*a.c+(z-a.z)*a.s,-(x-a.x)*a.s+(z-a.z)*a.c]
 }
 export function porticoArcade(id,x,z,r=.218){
+  if(hotelAirbridge(id))return true
   if(id===waitakere.id&&waitakereAccess(x,z,r))return true
   if(id===panmure.id){
     const [u,v]=panmurePoint(x,z)
@@ -119,6 +122,7 @@ export function porticoArcade(id,x,z,r=.218){
   return v>a.back+r&&Math.abs(u)<2.238-r
 }
 export function publicFloor(x,z,world){
+  if(world&&sharedStreet(x,z))return world.terrain(x,z)+.132
   if(nearWaitakere(x,z))return waitakereFloor(x,z,world)
   if(atPanmure(x,z)){
     const [u,v]=panmurePoint(x,z),p=panmure

@@ -158,6 +158,20 @@ for(const [x,z] of [[-235,2872],[-194,3114],[-716,3264],[-92,3051],[99.9,-6457.1
   [-270,-40],[-236,-198],[41,-161],[15867,4223],[15917,4261]]){
   check(Math.floor(x/60)*60,Math.floor(z/60)*60,true)
 }
+// At Takapuna a parcel alignment crosses the cliff, intertidal basalt
+// and sea. Omit its submerged end bay while keeping the next dry fence.
+{
+  area(2558,-8278)
+  for(const level of [0,1]){
+    function hasBay(tileZ,x,z){
+      const b=new District(world,2520,tileZ,120,level,1)
+      boundaries(b,survey(b,31))
+      return b.obstacles.some(([u,v])=>Math.hypot(x-u,z-v)<.32)
+    }
+    assert(!hasBay(-8400,2560.45,-8283.2))
+    assert(hasBay(-8280,2558.11,-8208.32))
+  }
+}
 // At both edges of the Market Road overpass the source railing was
 // projected onto the central median of SH1. Its midpoint alone passed
 // the shoulder test. Validate the ends against the lower banked lanes.

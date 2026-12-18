@@ -1,0 +1,79 @@
+// node test/vegetation-roots.mjs
+import assert from 'node:assert/strict'
+import {rootContact} from '../src/auckland/root-contact.js'
+import {measuredRoots} from '../src/auckland/vegetation-contact.js'
+import {maskWidth,rootShadows} from '../src/auckland/vegetation-root-atlas.js'
+import {treeAxes} from '../src/auckland/vegetation-packet.js'
+
+// The alpha channel below the terrain threshold belongs to ground cuts.
+// Empty mask borders prevent discontinuities as a patch slides past.
+for(const [form,[radius,code]] of Object.entries(rootShadows)){
+  const mask=Buffer.from(code,'base64')
+  assert.equal(mask.length,maskWidth**2,form)
+  assert.ok(radius>0&&Math.max(...mask)<=121&&Math.max(...mask)>88,form)
+  for(let i=0;i<maskWidth;i++){
+    assert.equal(mask[i]+mask[mask.length-1-i],0,form)
+    assert.equal(mask[i*maskWidth]+mask[(i+1)*maskWidth-1],0,form)
+  }
+}
+const b={ox:-411,oz:2013,size:8},n=512
+const tree={x:b.ox+4,z:b.oz+4,y:30,h:11,dx:0,dz:0,rx:4,rz:2,
+  form:'plane',key:719,yaw:0}
+const place=(trees,patch=b)=>{
+  const m=new Uint8Array(n*n*4).fill(255)
+  rootContact(patch,m,n,0,trees)
+  return m
+}
+const a=place([tree])
+const alpha=(x,z)=>4*(z*n+x)+3
+const centre=alpha(n/2,n/2)
+assert.ok(a[centre]<155)
+let influence=0
+for(let i=0;i<a.length;i++){
+  if(a[i]===255)continue
+  assert.equal(i%4,3)
+  assert.ok(a[i]>=134)
+  influence++
+}
+assert.ok(influence>3800&&influence<14000,influence)
+assert.ok(measuredRoots(tree))
+for(const props of [{wet:true},{deck:true},{vessel:{}},{market:true},{h:2.04},{rx:1,rz:1}]){
+  const t={...tree,...props}
+  assert.ok(!measuredRoots(t))
+  assert.equal(place([t]).findIndex(v=>v!==255),-1)
+}
+const cut=a.slice()
+for(const byte of [0,3,107,130]){
+  cut[centre]=byte
+  rootContact(b,cut,n,0,[tree,tree])
+  assert.equal(cut[centre],byte)
+}
+cut[centre]=a[centre]
+assert.deepEqual(cut,a)
+
+// A quarter turn of the actual anisotropic stem must rotate the mask,
+// and changing the stream origin must leave every shared sample intact.
+const turned=place([{...tree,yaw:Math.PI/2}])
+const shifted=place([tree],{...b,ox:b.ox+2})
+for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  assert.equal(a[alpha(i,j)],turned[alpha(j,n-1-i)])
+  if(i>=128)assert.equal(a[alpha(i,j)],shifted[alpha(i-128,j)])
+}
+
+// Fitted instances store an alternate set of axes when the canopy is
+// rotated or clipped to clear a building. Exercise nonzero shear and
+// confirm that occlusion never propagates beyond the transformed rim.
+const fittedAxes=new Float32Array(12)
+treeAxes(fittedAxes,0,{...tree,yaw:.782},tree.form)
+fittedAxes[8]*=.64
+const skew=place([{...tree,fittedAxes}])
+const [ax,,az,,,,,,dx,,dz]=fittedAxes
+const det=ax*dz-az*dx
+for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  if(skew[alpha(i,j)]===255)continue
+  const x=((i+.5)/n-.5)*b.size,z=((j+.5)/n-.5)*b.size
+  const r=Math.hypot(dz*x-dx*z,ax*z-az*x)/Math.abs(det)
+  assert.ok(r<=rootShadows.plane[0])
+}
+assert.ok(skew[centre]<155)
+console.log(Object.keys(rootShadows).length+' stem masks, ground cuts, rotating branches and streamed edges passed.')

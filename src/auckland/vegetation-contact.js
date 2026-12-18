@@ -3,12 +3,31 @@
 // independent. Each little footprint follows the supporting triangles.
 import * as T from '../../vendor/three/three.module.js'
 import {groundHugging} from './vegetation-flora.js'
+import {vergeCoordinates} from './vegetation-lawn.js'
 import {sampleOffsets} from './vegetation-sites.js'
 import {species,trunkSize} from './vegetation-species.js'
 import {clamp} from './world.js'
 
 const fields=16
 const dense=new Set(['scrub','hedge','shrub','flowers','karamu','kawakawa','creeper','citrus','camellia'])
+
+// Only ground-level trees with a well resolved stem have a matching
+// footprint in the worker's rolling high-resolution terrain layer.
+export function measuredRoots(t,diameter=trunkSize(t)){
+  return !t.wet&&!t.market&&!t.deck&&!t.vessel&&t.h>=2.1&&Math.max(t.rx,t.rz)*diameter>=.155
+}
+
+const kerbed=r=>r.k>=3&&r.k<=8&&!(r.flags&6)
+// The root flare can be much wider than the bole. On a narrow verge
+// constrain just the kerb-facing side, leaving the measured upper stem
+// and its overhang alone. Store a 64-way bearing and 16 mm distances.
+function kerbRoom(world,x,z,width){
+  const road=world.roadAt(x,z,.218+1.18*width,kerbed)
+  if(!road)return
+  const room=road.d-road.road.half-.198-.064*width
+  const bearing=Math.atan2(road.z-z,road.x-x)
+  return 3+64*Math.floor(clamp(room,.128,1.824)/.016)+(Math.round(bearing*32/Math.PI)&63)
+}
 
 export function plantContacts(site,trees){
   const b=site.block
@@ -18,7 +37,7 @@ export function plantContacts(site,trees){
   for(const t of trees){
     if(t.wet||t.deck&&!t.vessel||t.form==='nest'||t.y<.076)continue
     const width=Math.sqrt(t.rx*t.rz)
-    const stem=width*trunkSize(t)*.61
+    const diameter=trunkSize(t),stem=width*diameter*.61
     const rock=t.form==='basalt'||t.form==='stone'
     const shrub=dense.has(t.form||species(t)),low=groundHugging.has(t.form)
     if(!stem&&!shrub&&!low&&t.h<(rock?.311:b.quality?.622:1.497))continue
@@ -56,6 +75,13 @@ export function plantContacts(site,trees){
       if(bend<.157+.184*radius)break
       radius*=.563
     }
+    // Pinch in the buried end on sharp creases and steep cuttings.
+    // The probe may have found no flat area even at the smallest scale.
+    if(stem&&!t.vessel&&!t.shallow&&!t.bluff){
+      if(radius<Math.max(.092,1.2*stem))t.rootForm=2
+      else if(t.beside&&!t.pit&&!t.well&&!t.market)
+        t.rootForm=kerbRoom(site.world,x,z,Math.max(t.rx,t.rz)*diameter)
+    }
     if(radius<.092)continue
     n++
     data[k]=t.x
@@ -71,6 +97,7 @@ export function plantContacts(site,trees){
         if(stem){
           t.gradeX=gx
           t.gradeZ=gz
+          if(gx*gx+gz*gz>1.08**2&&!t.shallow&&!t.bluff)t.rootForm=2
         }else if(t.pitch===undefined){
           // A low, spreading shrub or trimmed hedge follows the grade.
           // Limit the rise across its skirt as a fraction of its height.
@@ -83,21 +110,24 @@ export function plantContacts(site,trees){
       }
     }
     data[k+12]=falloff
-    data[k+13]=occluded
+    data[k+13]=measuredRoots(t,diameter)?-occluded:occluded
     data[k+14]=t.h<1.5?45:t.h<4.9?73:95
     data[k+15]=clamp(bend*.16,0,.017)
   }
   if(n)return {form:'contacts',data:data.subarray(0,n*fields)}
 }
 
-function contactMaterial(){
+function contactMaterial(mat){
   return new T.ShaderMaterial({
+    uniforms:{focusPatch:mat.roadFootprint?.focusPatch||{value:new T.Vector3()}},
     transparent:true,depthWrite:false,
     blending:T.CustomBlending,
     blendSrc:T.DstColorFactor,blendDst:T.ZeroFactor,
     blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,
     polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2,
     vertexShader:`
+      ${vergeCoordinates}
+      uniform vec3 focusPatch;
       attribute vec4 root;
       attribute vec4 slope;
       attribute vec4 corners;
@@ -114,7 +144,16 @@ function contactMaterial(){
         vec4 v=modelViewMatrix*vec4(p,1.);
         float reach=penumbra.z;
         contact=penumbra.xy;
-        contact.y*=1.-smoothstep(.649*reach,reach,length(v.xyz));
+        float d=length(v.xyz);
+        contact.y=abs(contact.y)*(1.-smoothstep(.649*reach,reach,d));
+        // Keep a small contact on raised leaf litter and twigs. Hand
+        // the rest over to the detailed ground alpha at walking range.
+        if(penumbra.y<0.&&focusPatch.z>0.&&d<18.5){
+          vec2 xz=surveyGrass((modelMatrix*vec4(p,1.)).xyz);
+          vec2 uv=abs((xz-focusPatch.xy)*focusPatch.z);
+          float sharp=1.-smoothstep(.337,.466,max(uv.x,uv.y));
+          contact.y*=1.-.778*sharp*(1.-smoothstep(10.5,18.5,d));
+        }
         gl_Position=projectionMatrix*v;
       }`,
     fragmentShader:`
@@ -149,7 +188,7 @@ export function contactMesh({data},mat){
   for(let i=0;i<data.length;i+=fields)box.expandByPoint(point.fromArray(data,i))
   geo.boundingSphere=box.getBoundingSphere(new T.Sphere())
   geo.boundingSphere.radius+=3.94
-  const mesh=new T.Mesh(geo,mat.plantContact??=contactMaterial())
+  const mesh=new T.Mesh(geo,mat.plantContact??=contactMaterial(mat))
   mesh.name='Auckland vegetation contact'
   mesh.renderOrder=-4
   return mesh

@@ -108,6 +108,7 @@ export class OrthoPages{
   constructor(archive,quality,changed,opts){
     this.archive=archive
     this.reach=opts.get('aerial')==='0'?0:[1330,2370,3180][quality]
+    this.anisotropy=quality?8:4
     this.pool=quality?4:2
     this.queue=[]
     this.pages=new Map()
@@ -208,7 +209,7 @@ export class OrthoPages{
     const texture=new T.Texture(page)
     texture.flipY=false
     texture.colorSpace=T.SRGBColorSpace
-    texture.anisotropy=4
+    texture.anisotropy=this.anisotropy
     texture.needsUpdate=true
     p.uniforms.aerialImage.value=texture
     p.uniforms.photoArea.value.z=1-2/page.width

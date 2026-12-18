@@ -3,9 +3,10 @@
 // Keep the end restrictions and the St James side of Lorne intact.
 import {lorneLocal,inLorne} from './architecture-public-lorne.js'
 import {inWaitakereLane} from './architecture-public-waitakere-lane.js'
+import {sharedStreet} from './architecture-public-shared.js'
 
-export function sharedLibraryStreet(x,z,pad=0){
-  return inLorne(x,z,pad)||inWaitakereLane(x,z,pad)
+export function sharedPavement(x,z,pad=0){
+  return inLorne(x,z,pad)||inWaitakereLane(x,z,pad)||sharedStreet(x,z,pad)
 }
 
 export function libraryTerrace(x,z,pad=0){

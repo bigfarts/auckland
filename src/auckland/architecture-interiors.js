@@ -1,6 +1,7 @@
 import * as T from '../../vendor/three/three.module.js'
 import {offices} from './architecture-offices.js'
 import {displays} from './architecture-displays.js'
+import {shopStock} from './architecture-shop-stock.js'
 
 // Two planes of shop fittings, sampled at different depths in the parallax
 // room. One small shared atlas keeps the displays out of the geometry budget.
@@ -30,7 +31,6 @@ export function inventories(){
   }
   const goods=['#b98155','#c6a655','#c1beba','#83574a','#ae5e4f','#295053','#59322c','#35525a','#948b75','#847875','#e3cea2']
   const fabric=['#343230','#56453f','#594745','#bbada3','#aeb8ac','#932f25','#2c393c','#1f2529','#a1896e']
-  const porcelain=['#bfbca5','#90afb1','#ddd5cb','#39746e','#d1c5ae','#518886']
   function stock(x,y,w,n,unit,palette){
     const h=n*unit
     rect(x-2,y-2,w+4,h+5,'#251e1a')
@@ -48,19 +48,6 @@ export function inventories(){
       fade(x,b-unit,w,unit*.52,'#110e0dbe','#110e0d00')
       rect(x,b-1,w,1.6,'#93816d')
       rect(x,b+.6,w,.8,'#29211e')
-    }
-  }
-  function lamps(){
-    for(let i=0;i<4;i++){
-      const x=38+i*109
-      const low=39+random()*26
-      rect(x-.6,0,1.2,low,'#231d18')
-      disc(x,low,10,6,'#372a24')
-      disc(x,low+3,10,1.8,'#ffefb2')
-      const g=c.createRadialGradient(x,low+4,1,x,low+4,28)
-      g.addColorStop(0,'#ffda81af')
-      g.addColorStop(1,'#ffb75600')
-      rect(x-30,low-26,60,60,g)
     }
   }
   function clothing(x,y,w){
@@ -224,7 +211,8 @@ export function inventories(){
     for(let i=0;i<3;i++)rect(i*186+34,22,88,8,'#c8c4a8')
   }
   const office=offices({rect,disc,fade,pick,random,plant,counter,stock})
-  const speciality=displays({c,rect,disc,fade,pick,random,goods,stock,lamps,plant,cabinet,counter})
+  const shop=shopStock({c,rect,disc,fade,pick,random})
+  const speciality=displays({c,rect,disc,fade,pick,random,goods,stock,lamps:shop.pendants,plant,cabinet,counter})
   for(let i=0;i<32;i++){
     const s=i%8,back=i<8
     c.save()
@@ -244,21 +232,14 @@ export function inventories(){
         for(let k=0;k<5;k++){
           if(k===1||k===4){
             rect(k*104+8,55,88,144,'#3a3734')
-            for(let d=0;d<2;d++)stock(k*104+13+d*42,63,36,6,22,s===1?goods:porcelain)
+            for(let d=0;d<2;d++)shop.shelf(k*104+13+d*42,63,36,6,22,s===1?'cold':'clinic')
             rect(k*104+9,55,86,3,'#ede2c9')
             rect(k*104+26,57,9,144,'#f2eee22c')
-          }else stock(k*104,k%3?82:66,102,k%3?5:6,22,s===1?goods:porcelain)
+          }else shop.shelf(k*104,k%3?82:66,102,k%3?5:6,22,s===1?'dairy':'clinic')
         }
         if(s===7)counter(152,157,159,58)
       }else if(s===2||s===3){
-        stock(138,46,78,5,15,goods)
-        for(let j=0;j<3;j++){
-          rect(227+75*j,47,69,52,'#2d2721')
-          for(let k=0;k<9;k++)rect(233+75*j,53+k*4,random()*31+18,1,k%3?'#d7cdab':'#f2e3b7')
-        }
-        rect(167,133,48,15,'#ac9d88')
-        rect(172,128,39,6,'#53483d')
-        counter(106,148,335,61)
+        shop.eatery(s===3,counter)
       }else if(s===4){
         for(let k=0;k<4;k++)clothing(k*125+23,104,113)
       }else if(s===6){
@@ -277,13 +258,13 @@ export function inventories(){
       if(s===1||s===7){
         rect(16,221,106,34,'#37302a')
         rect(369,233,118,21,'#37302a')
-        stock(16,112,106,5,23,s===7?porcelain:goods)
-        stock(369,131,118,4,26,s===7?porcelain:goods)
+        shop.shelf(16,112,106,5,23,s===7?'clinic':'dairy')
+        shop.shelf(369,131,118,4,26,s===7?'clinic':'cold')
       }else if(s===2||s===3){
-        lamps()
+        shop.pendants(s===2?3:2)
         if(s===2){
           fade(54,206,137,46,'#724c2e','#36251d')
-          cabinet(54,127,137,83)
+          shop.pastryCase(54,127,137,83)
         }
         c.translate(0,18)
         for(const x of s===2?[308]:[48,315]){

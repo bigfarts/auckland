@@ -99,7 +99,7 @@ export class Outlook{
     texture.generateMipmaps=true
     texture.minFilter=T.LinearMipmapLinearFilter
     texture.magFilter=T.LinearFilter
-    texture.anisotropy=4
+    texture.anisotropy=this.quality?8:4
     texture.needsUpdate=true
     streetImage.value=texture
     streetRadius.value=this.solid

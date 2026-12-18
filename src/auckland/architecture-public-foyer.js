@@ -34,7 +34,7 @@ export function room(b,l,r,a,h,d,p,books){
   b.face('archLantern',shade(ceiling,glow+.028),[l,h,-d],[r,h,-d],[r,h,.04],[l,h,.04])
   b.face('paint',wall,[l,a,.04],[l,a,-d],[l,h,-d],[l,h,.04],null,[.592,.342,.379,.618])
   b.face('paint',wall,[r,a,-d],[r,a,.04],[r,h,.04],[r,h,-d],null,[.336,.582,.604,.366])
-  if(b.level||d<.467)return
+  if(b.level>1||b.level&&!books&&!p.branch||d<.467)return
   const n=Math.max(1,Math.round((r-l)/2.311))
   for(let i=0;i<n;i++){
     const x=l+(r-l)*(i+.5)/n,m=.356
@@ -51,6 +51,7 @@ export function shelves(b,l,r,a,h,d,p){
   const y0=a+.147,top=y0+rows*.337
   const n=Math.min(5,Math.max(1,Math.round((r-l)/1.11)))
   const dx=(r-l)/n
+  const seed=hash(Math.round(25*l),Math.round(23*a),p.seed)
   field(b,l,r,y0,top,-d+.027,shade(0x4b3827,.15),'archLantern')
   for(let j=0;j<=rows;j++){
     const y=y0+j*.337
@@ -62,11 +63,12 @@ export function shelves(b,l,r,a,h,d,p){
     // neighbouring block without the cost of individual spines there.
     if(b.level===1)for(let j=0;j<rows;j++){
       const y=y0+.013+j*.337
-      const count=Math.max(5,Math.round((r-l)/.323)),step=(r-l-.018)/count
+      const count=Math.max(5,Math.round((r-l)/(p.branch?.138:.242))),step=(r-l-.018)/count
       for(let i=0;i<count;i++){
-        const u=l+.012+step*i,code=hash(i,j,p.seed)
+        const u=l+.012+step*i,code=hash(i,j,seed)
         const c=bindings[code%bindings.length]
         field(b,u,u+step-.009,y,y+.211+(code>>>7)%7*.009,-d+.224,shade(c,.182),'archLantern')
+        if(p.branch&&code%4===0)field(b,u,u+step-.009,y+.046,y+.061,-d+.227,shade(chalk,.223),'archLantern')
       }
     }
     return
@@ -75,7 +77,7 @@ export function shelves(b,l,r,a,h,d,p){
     let u=l+dx*k+.024
     const y=y0+.012+j*.337,stop=u+dx-.05
     for(let t=0;t<24&&u+.072<stop;t++){
-      const code=hash(k*71+t,j,p.seed)
+      const code=hash(k*71+t,j,seed)
       const w=Math.min(stop-u,.043+(code%39)*.0011)
       const height=.181+(code>>>6)%11*.0091
       const front=-d+.217+(code>>>11)%14*.005
@@ -88,12 +90,17 @@ export function shelves(b,l,r,a,h,d,p){
 }
 
 function welcome(b,l,r,a,h,d,p){
-  if(b.level||d<.897||r-l<1.42)return
+  if(b.level>1||d<.897||r-l<1.42)return
   const centre=(l+r)*.5
   const width=Math.min(r-l-.254,2.74)
   const accent=shade(p.accent,.189)
   field(b,centre-width*.5,centre+width*.5,a+.054,a+.967,-d+.071,accent,'archLantern')
   const middle=centre+width*.186
+  if(b.level&&!p.branch){
+    field(b,middle-width*.21,middle+width*.21,a+.006,a+.916,-d+.557,shade(wood,.163),'archLantern')
+    field(b,middle-width*.23,middle+width*.23,a+.914,a+.978,-d+.574,shade(chalk,.24),'archLantern')
+    return
+  }
   if(d>=1.434){
     b.box(middle,a+.497,-d+.536,width*.436,.993,.406,shade(wood,.414))
     b.box(middle,a+1.029,-d+.519,width*.45,.067,.489,shade(chalk,.492))

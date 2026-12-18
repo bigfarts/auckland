@@ -24,12 +24,27 @@ function planes(parts){
   for(const {nx,nz,samples} of runs){
     const len=Math.hypot(nx,nz)
     const x=nx/len,z=nz/len
-    const front=samples.map(([u,v])=>u*x+v*z)
+    // Regress the front datum against the row axis. On a stair-stepped
+    // street this distinguishes a sequence of offset units from an
+    // implausibly deep rectangular shed.
+    const u=samples.map(([a,b])=>a*z-b*x)
+    const v=samples.map(([a,b])=>a*x+b*z)
+    const avg=q=>q.reduce((s,a)=>s+a,0)/q.length
+    const U=avg(u),V=avg(v)
+    let xy=0,xx=0
+    for(let j=0;j<u.length;j++){
+      xy+=(u[j]-U)*(v[j]-V)
+      xx+=(u[j]-U)**2
+    }
+    const slope=clamp(xy/(xx+2),-.58,.58)
+    const front=v.map((a,i)=>a-(u[i]-U)*slope)
     const back=front.map((a,i)=>a-samples[i][2])
     front.sort((a,b)=>a-b);back.sort((a,b)=>a-b)
-    const offset=front[front.length-1],depth=offset-back[Math.floor(.17*back.length)]
-    if(depth<5.4||depth>18.3)return null
-    factors.push({a:-x/depth,b:-z/depth,c:offset/depth,depth})
+    const offset=front[Math.floor(.817*front.length)]
+    const depth=offset-back[Math.floor(.167*back.length)]
+    if(depth<4.86||depth>22.8)return null
+    factors.push({a:(slope*z-x)/depth,b:(-slope*x-z)/depth,
+      c:(offset-slope*U)/depth,depth:depth/Math.hypot(1,slope)})
   }
   return factors
 }
@@ -105,7 +120,7 @@ function mono(b,outline,runs,wall,peak,colour){
 
 function alongPitch(b,e,skin,colour,profile){
   const cuts=skin.bends?.(e)||[0,.25,.5,.75,1]
-  const height=profile?.206:.078
+  const height=profile?.313:.078
   const paint=shade(colour,.681)
   const pos=t=>{
     const x=e.x+t*(e.u-e.x),z=e.z+t*(e.v-e.z)
@@ -115,7 +130,7 @@ function alongPitch(b,e,skin,colour,profile){
   for(let i=1;i<cuts.length;i++){
     const q=pos(cuts[i])
     if(e.w*(cuts[i]-cuts[i-1])>.023){
-      if(profile)b.line(p[0],p[1]+.052,p[2],q[0],q[1]+.052,q[2],.268,.127,colour)
+      if(profile)b.line(p[0],p[1]+.118,p[2],q[0],q[1]+.118,q[2],.346,.15,colour)
       b.line(p[0],p[1]+height,p[2],q[0],q[1]+height,q[2],profile?.058:.086,.197,paint)
     }
     p=q
@@ -135,6 +150,7 @@ function seams(b,lines,parts,skin,profile){
   }
   for(const q of parts){
     if(q.left>.07)emit(q.wall,q.left,1)
+    else if(profile&&q.wall.w>3.43)emit(q.wall,.111,1)
   }
 }
 

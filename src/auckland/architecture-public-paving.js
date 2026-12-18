@@ -1,4 +1,5 @@
 import {eden,remuera,mary,birkenhead,teAtatu,panmure,fireCourt as fire} from './architecture-public-walk.js'
+import {paintApproaches} from './architecture-public-approaches.js'
 
 // The source imagery resolves these broad sealed approaches. Fill the
 // ground mask before the path, kerb and road layers so their surveyed edges
@@ -46,6 +47,7 @@ function parish(g){
 }
 
 export function paintPublic(g,b){
+  if(b.level<2||b.quality>0)paintApproaches(g,b)
   if(near(b,mary,41))parish(g)
   if(near(b,panmure,59)){
     local(g,panmure)

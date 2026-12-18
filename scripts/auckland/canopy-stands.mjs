@@ -14,8 +14,8 @@ import {plant,gardenForms} from '../../src/auckland/vegetation-flora.js'
 // In those cells R, B and A store the shoot density at the lower edge,
 // centre and upper edge of a slab. G still records the woody silhouette.
 const forms=['broad','plane','bush','podocarp','pine','norfolk','poplar','palm','fern','coast','manawa','shrub',
-  'pineGrove','norfolkTall','verge','rock']
-const N=48,W=N*4,H=N*2,D=N*2
+  'pineGrove','norfolkTall','verge','rock','fan','fanTall','nikau','nikauYoung']
+const N=48,columns=forms.length/4,W=N*columns,H=N*2,D=N*2
 const grid=Buffer.alloc(W*H*D*4)
 const shapes=new Map()
 function make(form,slot){
@@ -23,7 +23,7 @@ function make(form,slot){
   const whorls=form==='norfolk'||form==='norfolkTall'
   const tiers=whorls?new Float32Array(N*N*(2*N+1)):null
   const parts=(gardenForms.has(form)?plant:crown)(form,1,shapes)
-  const radius=form==='manawa'?.232:form==='shrub'?.201:.259
+  const radius=form==='manawa'?.232:form==='shrub'?.201:form.startsWith('nikau')?.31:.259
   let seed=8053787
   function sample(){
     seed=Math.imul(seed,1664525)+1013904223
@@ -78,7 +78,7 @@ function make(form,slot){
       }
     }
   }
-  const x0=slot%4*N,y0=(Math.floor(slot/4)%2)*N,z0=Math.floor(slot/8)*N
+  const x0=slot%columns*N,y0=(Math.floor(slot/columns)%2)*N,z0=Math.floor(slot/(2*columns))*N
   const byte=t=>Math.max(0,Math.min(255,Math.round(255*t)))
   let density=0,n=0,total=0,mass=0,rise=0
   for(let z=0,i=0;z<N;z++)for(let y=0;y<N;y++)for(let x=0;x<N;x++,i+=4){

@@ -11,6 +11,7 @@ import {groveData,readGroveMix} from '../src/auckland/outlook-vegetation-data.js
 import {groveMaterials,crowns} from '../src/auckland/outlook-canopy.js'
 import {forest} from '../src/auckland/outlook-build.js'
 import {hash} from '../src/auckland/world.js'
+import {palmSites} from '../src/auckland/vegetation-palm-survey.js'
 import {treeAxes} from '../src/auckland/vegetation-packet.js'
 
 const localAssets=Object.create(null)
@@ -23,7 +24,7 @@ try{
   const updated=existsSync(join(folder,'changes.bin'))
   for(const name of updated?['stands','branches','seasons','changes']:['stands','branches','seasons']){
     const id='groves/'+name+'.bin'
-    const dir=name==='seasons'||name==='changes'?folder:groves
+    const dir=existsSync(join(folder,name+'.bin'))?folder:groves
     const data=readFileSync(join(dir,name+'.bin'))
     bytes+=data.length
     localAssets[id]=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}))
@@ -47,15 +48,15 @@ try{
   assert.equal(render.uniforms.wetness,wetness)
   const model=render.uniforms.stands.value.image
   const wood=render.uniforms.branches.value.image
-  assert.deepEqual([model.width,model.height,model.depth],[192,96,96])
+  assert.deepEqual([model.width,model.height,model.depth],[240,96,96])
   assert.deepEqual([wood.width,wood.height],[2048,1536])
 
   // Each form has at least one empty voxel at the perimeter, so
   // interpolation cannot grow one form's branches from another.
-  const densities=new Float64Array(16),moments=new Float64Array(16)
-  for(let z=0,k=0;z<96;z++)for(let y=0;y<96;y++)for(let x=0;x<192;x++,k+=4){
+  const densities=new Float64Array(20),moments=new Float64Array(20)
+  for(let z=0,k=0;z<model.depth;z++)for(let y=0;y<model.height;y++)for(let x=0;x<model.width;x++,k+=4){
     const [r,g,b]=[x%48,y%48,z%48]
-    const slot=Math.floor(x/48)+4*Math.floor(y/48)+8*Math.floor(z/48)
+    const slot=Math.floor(x/48)+5*Math.floor(y/48)+10*Math.floor(z/48)
     const leaf=model.data[k],branch=model.data[k+1]
     if(Math.min(r,g,b)===0||Math.max(r,g,b)===47)assert.equal(leaf+branch,0)
     let mass=leaf
@@ -74,6 +75,23 @@ try{
   const centre=i=>moments[i]/densities[i]
   assert(centre(12)>centre(4)+.05)
   assert(centre(13)>centre(5)+.1)
+  assert(centre(17)>centre(16)&&centre(16)>centre(7))
+  assert(centre(19)<centre(18)&&centre(18)<centre(7))
+
+  // Recover both sizes of fan palm from their real packed bearing
+  // and height. These stems can move a little to clear a footway.
+  const stand={stem:new Float32Array(4*palmSites.length),spread:new Uint8Array(4*palmSites.length),
+    kind:new Uint8Array(4*palmSites.length)}
+  for(const [i,[a,b,h,r]] of palmSites.entries()){
+    const x=a*.01,z=b*.01,yaw=Math.round(hash(x,z,1193)*.00421*128/Math.PI)
+    stand.stem.set([Math.round(x*50)/50+.438,0,Math.round(z*50)/50,Math.round(.4*h)*.25],4*i)
+    stand.spread.set([Math.round(r*.1),Math.round(r*.1),128,128],4*i)
+    stand.kind.set([7,8,yaw,0],4*i)
+  }
+  const palms=crowns({i:0,j:0,trees:stand},render)
+  for(const [i,[,,h,,,,datePalm]] of palmSites.entries())
+    assert.equal(palms.geometry.attributes.survey.getY(i),datePalm?7:h>165?17:16)
+  palms.geometry.dispose()
 
   // Every azimuth and elevation must retain a projected branch
   // silhouette and a meaningful depth before perspective projection.
@@ -106,6 +124,7 @@ try{
       if(form===4)assert.equal(model,(flags&16)&&h>=20?12:4)
       else if(form===5)assert.equal(model,h>=28?13:5)
       else if(form===1)assert.equal(model,h<7?14:1)
+      else if(form===7)assert(model===7||model>=16&&model<20)
       else if(form===9)assert.equal(model,(flags&64)||bearing&&(key&1)?15:9)
       else assert.equal(model,form)
       if(!bearing)continue

@@ -32,6 +32,7 @@ import {GardenSteps} from './streetscape-stair-index.js'
 import {nearAlbert,across,along,stairFloor,wallBlocked} from './streetscape-albert-levels.js'
 import {sealDistance} from './road-footprint.js'
 import {vergeFloor} from './terrain-walk.js'
+import {reefFloor} from './coastal-reef-level.js'
 import {lowerKerb,lowerRoad,wellesleyAxis,firstPortal,lastPortal} from './terrain-wellesley-cut.js'
 import {princesParking} from './streetscape-princes.js'
 import {insideArcade} from './architecture-walk.js'
@@ -141,7 +142,8 @@ export class Stream{
     if(pasture)send.push(pasture.buffer)
     const parcels=w===this.light.worker?null:s.parcels?.slice()
     if(parcels)send.push(parcels.buffer)
-    w.postMessage({task:'insert',raw,roofData,gradeData,pasture,parcels},send)
+    const reefs=w===this.light.worker?null:s.reefs
+    w.postMessage({task:'insert',raw,roofData,gradeData,pasture,parcels,reefs},send)
   }
   startWorker(index,retry=false){
     const worker=new SurveyWorker()
@@ -521,7 +523,7 @@ export class Stream{
     // plane of the stacks. Only drop at an actual road carriageway.
     const aisle=p?.road.k===9&&privateAisle(p.road.id)&&sealDistance(this.world,u,v,.48)>0
     return (deck?deck.height+.052:p&&!aisle&&(p.d<p.road.half||princesParking(u,v,0))?bed+tableLift(this.world,u,v):
-      Math.max(bed+.132,porchHeight(this.world,u,v)??-Infinity,this.gardenSteps.at(u,v)))-home.alt
+      Math.max(bed+.132,reefFloor(u,v),porchHeight(this.world,u,v)??-Infinity,this.gardenSteps.at(u,v)))-home.alt
   }
   blocked(x,z,prior=null){
     const [u,v]=toRegion(x,z)
@@ -547,7 +549,7 @@ export class Stream{
     if(wallBlocked(u,v,h)||universityBlocked(u,v,.22,h)||publicBlocked(u,v,.22))return true
     const academic=universityFloor(u,v,h)
     if(academic!=null&&campusPass(u,v,h))return h!=null&&Math.abs(academic-h)>1.21
-    const ground=academic??silverdaleFloor(u,v,h)??stairFloor(u,v,h)??court(u,v,h)??this.world.terrain(u,v)
+    const ground=academic??silverdaleFloor(u,v,h)??stairFloor(u,v,h)??court(u,v,h)??Math.max(this.world.terrain(u,v),reefFloor(u,v))
     const crossing=this.world.bridges.at(u,v,ground,h)
     if(crossing?.gully)return gullyBarrier(crossing.u,crossing.v)
     if(crossing?.symonds){

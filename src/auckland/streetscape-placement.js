@@ -3,6 +3,7 @@
 // fillets of junctions, especially beside divided roads.
 import {lowerRoad} from './terrain-wellesley-cut.js'
 import {libraryTerrace} from './streetscape-lorne.js'
+import {sharedStreet} from './architecture-public-shared.js'
 import {clamp,nearSegment,noise} from './world.js'
 import {underCanopy} from './streetscape-cover.js'
 import {signalColumns} from './traffic-lights.js'
@@ -204,6 +205,7 @@ export function sameFace(a,b){
   return Math.cos(a.angle-b.angle)>.793
 }
 export function signSite(ctx,p,q,items,blades){
+  if(sharedStreet(p.x,p.z)&&!blades.length&&items.every(a=>a.face.type==='park'||a.face.type==='clear'))return
   if(libraryTerrace(p.x,p.z)&&!blades.length&&p.boards?.every(a=>a.code.startsWith('RP')))return
   const {w}=ctx
   const {tx,tz,nx,nz,road}=q

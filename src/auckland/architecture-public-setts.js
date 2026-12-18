@@ -17,8 +17,12 @@ export const civicSetts=`
     float bearing=(floor(ids.b*255.+.5)-158.)*${arc.toFixed(9)}+${heading.toFixed(9)};
     vec2 row=vec2(cos(bearing),sin(bearing));
     vec2 p=mat2(row.x,-row.y,row.y,row.x)*xz;
-    // Pavers run across the direction of travel with a staggered bond.
-    vec2 span=vec2(.159,.379);
+    // Field slabs and border setts share a joint direction. The wider
+    // warm-toned flags belong to the second stage of Federal Street.
+    float code=floor(label*255.+.5);
+    bool warm=code==232.||code==230.;
+    bool slab=code==218.||code==219.||code==221.||code==223.||code==226.;
+    vec2 span=warm?vec2(.316,.703):slab?vec2(.267,.586):vec2(.159,.379);
     vec2 unit=p/span;
     float pixel=max(.0007,max(fwidth(p.x),fwidth(p.y)));
     unit.y+=.5*mod(floor(unit.x),2.);
@@ -35,7 +39,8 @@ export const civicSetts=`
     vec2 uv=p*.548+random*.179;
     vec3 grain=stoneLayer(uv,7.);
     float salt=flecks(xz*.932)+.24*soil;
-    vec3 block=vec3(.096,.109,.117)*tone*stripe*(.589+.234*salt+grain.r*.573);
+    vec3 stone=warm?vec3(.124,.119,.106):vec3(.096,.109,.117);
+    vec3 block=stone*tone*stripe*(.589+.234*salt+grain.r*.573);
     block*=1.-.479*joint-.22*bevel-.167*crack;
     vec2 tilt=(1.-smoothstep(vec2(.0009),vec2(.0066+pixel*.737),edge))*hard;
     vec2 delta=tilt*sign(.5-fract(unit));

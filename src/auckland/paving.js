@@ -18,7 +18,8 @@ import {sportPaving} from './streetscape-court-paint.js'
 import {campusPaving} from './streetscape-campus-paving.js'
 import {glennPaving} from './university-glenn-plan.js'
 import {princeLane,princesPaint} from './streetscape-princes.js'
-import {pathMargins,accessFinish,mappedAccess} from './access-surface.js'
+import {pathMargins,accessFinish,mappedAccess,terraceLinks} from './access-surface.js'
+import {ngaohoAisle} from './streetscape-lanes.js'
 import {berms} from './streetscape-berms.js'
 import {oxideFinish,terraceDetails} from './streetscape-terrace.js'
 import {hardstandTypes,apronFinish,courtFinish,thresholdFinish} from './streetscape-hardstand.js'
@@ -209,6 +210,7 @@ export function raster(b,size,groundHeight=null){
   plazaPaint(g,b)
   lynnPaving(g,b)
   const paths=b.level<2?accessPaths(b,pad+1.76):[]
+  if(paths.length)terraceLinks(g,b,paths)
   for(const path of paths)accessFinish(g,path,detail)
   for(const item of items)if(item.k===21){
     const gravel=(item.flags>>10&3)===2
@@ -228,7 +230,10 @@ export function raster(b,size,groundHeight=null){
         if(side&1)stroke(g,item,1.69,PATH,[],w*.5+footwayOffset(item,1))
         if(side&2)stroke(g,item,1.69,PATH,[],-w*.5-footwayOffset(item,-1))
       }
-      if(k===9&&(!item.name||flags&8))stroke(g,item,w,(port&&yardAisle(item.id))||STONE)
+      if(k===9&&(!item.name||flags&8)){
+        if(ngaohoAisle(item.id))mappedAccess(g,item,true)
+        else stroke(g,item,w,(port&&yardAisle(item.id))||STONE)
+      }
     }else if(k!==17&&k!==21&&item.id!==971777364){
       const gravel=(flags>>10&3)===2
       stroke(g,item,w,gravel?GRIT:k===11?STONE:PATH)
@@ -237,7 +242,11 @@ export function raster(b,size,groundHeight=null){
   gardenCourts(g,b,pad)
   campusPaving(g,b,pad)
   glennPaving(g,b,pad)
-  const paint=b.level<2&&kerbs.length?markings(b):null
+  // The last ring of street tiles is still visible through a long
+  // downhill view. Keep the lane, stop line and median coverage here
+  // until the distant orthophoto takes over.
+  const signed=items.some(a=>a.k<=5||a.k===6&&a.speed>60||a.k===16)
+  const paint=kerbs.length&&(b.level<2||signed)?markings(b):null
   if(paint){
     paint.islands(g)
     g.strokeStyle=PATH
@@ -266,7 +275,7 @@ export function raster(b,size,groundHeight=null){
   const sections=new Map()
   const shoulders=sealJunctions(g,b)
   crossingSurface(g,b)
-  const weather=paint&&weatherLayer(b,items,kerbs)
+  const weather=paint&&b.level<2&&weatherLayer(b,items,kerbs)
   for(const {x,z,rings} of kerbs){
     const key=x+':'+z
     if(!sections.has(key))sections.set(key,{x,z,paths:[]})
@@ -280,8 +289,9 @@ export function raster(b,size,groundHeight=null){
     g.beginPath()
     for(const p of paths){polygon(g,p,.02,x,z);g.closePath()}
     if(paint){
+      if(!weather){g.fillStyle=ASPHALT;g.fill('evenodd')}
       g.clip('evenodd')
-      weather(g)
+      if(weather)weather(g)
       lanes()
       priorityLanes(g,b,items)
       paint.paint(g)

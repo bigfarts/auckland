@@ -176,7 +176,7 @@ function surface(ground,mask,mat){
         float wideAngle=smoothstep(14.,109.,viewer.y);
         float blend=smoothstep(84.-32.*wideAngle,252.-31.*wideAngle,range);
         float horizontal=length(viewer.xz);
-        float paint=(1.-planeBand)*(1.-smoothstep(181.,289.,horizontal));
+        float paint=(1.-planeBand)*(1.-smoothstep(233.,341.,horizontal));
         // Keep the actual slab surface under the boatyards. Otherwise the
         // original roofs, stored hulls and their shadows get painted back
         // onto the ground through the aerial blend.
@@ -258,7 +258,9 @@ export function landMesh(packet,chunk,mat){
   map.generateMipmaps=true
   map.minFilter=T.LinearMipmapLinearFilter
   map.magFilter=T.LinearFilter
-  map.anisotropy=chunk.level===0?8:2
+  // A view along a street has a much shorter footprint across the
+  // carriageway than along it. Preserve the narrow long edges.
+  map.anisotropy=mat.plantQuality===2?16:chunk.level===0||mat.plantQuality?8:4
   map.needsUpdate=true
   const mesh=new T.Mesh(geo,surface(chunk,map,mat))
   mesh.receiveShadow=true

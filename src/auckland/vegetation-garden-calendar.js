@@ -9,7 +9,7 @@ import {underleafLight} from './vegetation-underleaf-light.js'
 
 export const habit={
   agapanthus:1,mophead:2,scarlet:3,pairedLeaves:4,plume:5,flax:6,
-  camellia:7,meyer:8,citrusBloom:9,karamu:10
+  camellia:7,meyer:8,citrusBloom:9,karamu:10,hebe:11
 }
 
 // A stalk or flower opens from its attachment to the plant. Keep each
@@ -84,7 +84,7 @@ const growth=`
       #endif
     }else if(habit==9.){
       bloom=gardenWindow(vec4(-64.,-21.,39.,76.),d);
-    }else{
+    }else if(habit==10.){
       // NZPCN records most C. robusta fruit in April and May. Only a
       // subset of the stand bears fruit. Maintain the same plants as
       // the camera moves. Neighbouring clusters ripen independently.
@@ -92,6 +92,17 @@ const growth=`
       bloom=phase<.513?gardenWindow(vec4(41.,78.,145.,199.),growing):0.;
       #ifdef USE_COLOR
         vColor.rgb*=mix(vec3(.131,.783,1.214),vec3(1.),smoothstep(63.,103.,growing));
+      #endif
+    }else{
+      // White and rose Wiri hebes flower in late spring or summer.
+      // A few spikes open again in autumn, especially on rose forms.
+      float rose=smoothstep(.592,.691,phase);
+      float summer=gardenWindow(vec4(-78.,-42.,14.,47.),d-16.*rose);
+      float autumn=gardenWindow(vec4(67.,98.,124.,151.),d-7.*rose);
+      bloom=max(summer,delay<.224+.294*rose?autumn:0.);
+      #ifdef USE_COLOR
+        float petals=smoothstep(.217,.391,vColor.g);
+        vColor.rgb*=mix(vec3(1.),vec3(.648,.114,.387),rose*petals);
       #endif
     }
     transformed=mix(anchor,transformed,bloom);

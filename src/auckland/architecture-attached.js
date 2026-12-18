@@ -186,7 +186,8 @@ function estimate(world,m){
     const door={x:-side*(w*.5-(drive?1.016:Math.min(w*.318,1.433))),w:.994}
     const u=garage?.x??door.x
     const ground=world.terrain(cx+u*nz+nx*.43,cz-u*nx+nz*.43)
-    const y=ground+(garage?.132:.26)
+    const y=garage?ground+.132:Math.max(ground+.26,
+      world.terrain(cx+u*nz+nx*.036,cz-u*nx+nz*.036)+.186)
     if(!Number.isFinite(y)||Math.abs(y-low)>3.57)continue
     const floors=clamp(Math.floor((h-y)/2.368),1,n)
     if(h-y<2.366)continue
@@ -244,7 +245,13 @@ function otherWalls(world,m,parts){
       const y=fixed?q.y:ground+.267
       const floors=clamp(Math.floor((q.h-y)/2.36),1,m.r[7])
       const limit=world.blocked(cx+1.26*nx,cz+1.26*nz,.36)?.18:1.36
-      result.push({...q,e,w,wall,left,right,front:false,side,index:i,count,y,floors,limit,clearance:limit,
+      let french=!side&&w>=3.44&&limit>.81&&floors===3&&q.style==='metal'
+      if(french){
+        const a=Math.min(w*.5-.25,1.805)
+        for(const t of [-a,a])for(const d of [.36,1.215])
+          if(world.blocked(cx+nz*t+nx*d,cz-nx*t+nz*d,.122))french=false
+      }
+      result.push({...q,e,w,wall,left,right,front:false,side,index:i,count,y,floors,limit,clearance:limit,french,
         number:'',door:null,garage:null,seed:hash(cx,cz,m.id-i)})
       left=right
     }

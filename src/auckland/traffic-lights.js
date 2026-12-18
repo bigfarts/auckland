@@ -58,10 +58,12 @@ function column(b,x,y,z,angle,phase,arm,side,walk=true){
   b.at(x,y,z,angle,()=>{
     const r=high?.133:.071
     b.pipe([0,-.278,0],[0,top,0],r,high?metal:yellow,'metal',high?.088:.062,b.level?7:12)
+    // The lantern is offset from the pole. Its brackets also need to
+    // span that gap on distant poles seen from a hill or a long street.
+    for(const h of [2.765,3.791])b.box(side*.17,h,.014,.43,.068,.088,metal,'metal')
     if(b.level<2){
       b.pipe([0,.01,0],[0,.231,0],r+.056,fastener,'metal',r+.026,12)
       b.pipe([0,top,0],[0,top+.089,0],r*.87,0x515358,'metal',r*.69,9)
-      for(const h of [2.765,3.791])b.box(side*.17,h,.014,.43,.068,.088,metal,'metal')
       if(high){
         for(let i=0;i<5;i++)b.box(0,4.78+i*.27,.117,.11,.026,.146,fastener,'metal')
       }

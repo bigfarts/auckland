@@ -100,7 +100,7 @@ export function facingPanel(b,cuts,l,r,a,c,id,col,depth=.024,across=false,p=null
 
 // A cut through a painted timber or brick wall has four differently lit
 // returns. The back and front of the reveal are measured independently.
-export function lining(b,l,r,a,c,back,front,col,id='paint',top=col,p=null){
+export function lining(b,l,r,a,c,back,front,col,id='paint',top=col,p=null,openBase=false){
   const shadow=[.351,.824,.743,.263]
   const brick=id==='homeBrick',d=front-back
   b.face(id,col,[l,a,front],[l,a,back],[l,c,back],[l,c,front],
@@ -108,7 +108,7 @@ export function lining(b,l,r,a,c,back,front,col,id='paint',top=col,p=null){
   b.face(id,col,[r,a,back],[r,a,front],[r,c,front],[r,c,back],
     brick?veneerUV(p,r-d,r,a,c):null,shadow)
   b.face('paint',top,[l,c,back],[r,c,back],[r,c,front],[l,c,front],null,[.321,.321,.634,.634])
-  b.face(id,col,[l,a,front],[r,a,front],[r,a,back],[l,a,back],
+  if(!openBase)b.face(id,col,[l,a,front],[r,a,front],[r,a,back],[l,a,back],
     brick?veneerUV(p,l,r,a,a+d):null,[.824,.824,.579,.579])
 }
 

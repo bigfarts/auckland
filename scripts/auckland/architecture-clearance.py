@@ -44,7 +44,14 @@ ALIGNED = {-165261212226: (1, 2), 3657979: (-8, -6),
 # The surveyed row of four trees outside Waitakere Central Library is
 # already in vegetation-civic.js. Do not introduce a fifth inferred trunk.
 CIVIC = {-155258544382: (-9, 1)}
-REVIEW = '79785576ae8213b8f630be9bb283b52a999018e49526d8c9ab67cb4e04a8567a'
+# Terrain and aerial checks of the footprint pairs are documented in
+# architecture-renewal.mjs. This includes three sheds on the same
+# redeveloped plots whose old footprints cover the current drives.
+ROWS = {4094863: (9, 5), 3758774: (-6, 3), 3758360: (-6, 3),
+        3976869: (7, 3), 3976873: (7, 3), 4053392: (13, 11),
+        3823116: (-1, -6), 3823114: (-1, -6), 3823115: (-1, -6),
+        3992150: (-4, 3), 3859918: (-1, -16), 3873878: (-6, -24)}
+REVIEW = '26861a188b67a26fb2d7ef52e4f57815603684980165041f2bd0d34c22e357d3'
 
 
 def objects(file):
@@ -207,6 +214,7 @@ def scan(root):
     omitted = set(json.loads(Path('src/auckland/structures.json').read_text())['omit'])
     omitted.discard(-165261212226)
     omitted.update(CIVIC)
+    omitted.update(ROWS)
     pages = [tuple(map(int, f.stem.split('_'))) for f in (PAGES/'sheets').glob('*.js')]
     found = []
     for pos, (i, j) in enumerate(sorted(pages, key=lambda q: (q[0]//4, q[1]//6, *q))):
@@ -241,7 +249,7 @@ def scan(root):
 
 def save(rows, path):
     assert any(r[0] == -165261212226 and len(r) == 4 for r in rows)
-    for ident, site in {**ALIGNED, **CIVIC}.items():
+    for ident, site in {**ALIGNED, **CIVIC, **ROWS}.items():
         if not any(r[0] == ident for r in rows):
             rows.append([ident, *site])
     rows.sort()

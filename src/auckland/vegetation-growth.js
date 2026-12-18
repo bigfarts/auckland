@@ -10,7 +10,7 @@ import {shootVolume} from './vegetation-transport.js'
 import {finishFor} from './vegetation-bark.js'
 import {manawaTip} from './vegetation-manawa.js'
 import {gardenTip} from './vegetation-shrub.js'
-import {conifer,needleSpray,needles} from './vegetation-conifers.js'
+import {conifer,needleSpray,needles,tornEnd} from './vegetation-conifers.js'
 import {jitterSeed} from './world.js'
 import {Surface,between,move,vec,cross,axisFor,tint,limb,blade,spray} from './vegetation-geometry.js'
 
@@ -146,13 +146,14 @@ export function crown(form,level,cache){
       continue
     }
     const thin=!deciduous&&m.rank===2&&radii[0]<.029
-    const sides=level===0?[16,9,thin?4:5,cfg.vault&&radii[0]>.012?4:3][m.rank]:level===1?[8,5,3][m.rank]:m.rank?3:5
+    const sides=m.scar&&!level?15:level===0?[16,9,thin?4:5,cfg.vault&&radii[0]>.012?4:3][m.rank]:level===1?[8,5,3][m.rank]:m.rank?3:5
     // Preserve both bearing points when rounding a longer dormant shoot.
     // A tapered triangular section is enough on the finer last extension.
     const curved=!level&&deciduous&&m.rank===3&&path.length===3&&path[0].distanceToSquared(path[2])>.209
     const short=thin&&path.length===3&&path[0].distanceToSquared(path[2])<.148
     const steps=level===0?[3,3,short?1:2,curved?2:1][m.rank]:1
-    const points=limb(bark,path,radii,sides,m.c,{root:m.root,phase:m.phase,steps,closed:(cfg.vault||model.tips)&&m.rank<3&&!m.root})
+    const points=limb(bark,path,radii,sides,m.c,{root:m.root,phase:m.phase,steps,closed:(cfg.vault||model.tips)&&m.rank<3&&!m.root&&!m.scar})
+    if(m.scar)tornEnd(bark,points,radii.at(-1),sides,m.phase,level)
     if(rings&&curved&&m.terminal)rings.set(path.at(-1),points.at(-2))
   }
   if(deciduous)winterTwigs(bark,model,level,rings)

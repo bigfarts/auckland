@@ -3,10 +3,12 @@
 // are inert compressed data. Only the sheet IDs come from the visitor.
 import {fitReservePaths} from './stokes-levels.js'
 import {measuredWalks} from './streetscape-measured-walks.js'
+import {medianWalks} from './streetscape-medians.js'
 import {parcelSheets} from './streetscape-lot-index.js'
 import {addPoles} from './streetscape-supply.js'
 import distribution from './streetscape-distribution.js'
 import {pastureSheets} from './vegetation-maunga-sites.js'
+import {reefSheets} from './shore-relation-index.js'
 import {nativeGrid,onSlope,elevations} from './contours.js'
 import {restoreWestTerrace} from './streetscape-west-road.js'
 import {libraryLane,ngaohoLanes} from './streetscape-lanes.js'
@@ -141,6 +143,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null){
   addPoles(objects,distribution[keyOf(i,j)])
   fitReservePaths(objects,i,j)
   measuredWalks(objects.r)
+  medianWalks(objects.r)
   if(i===-9&&j===1)libraryLane(objects)
   if((i===1||i===2)&&j===-1)ngaohoLanes(objects.r,i)
   if(i===0&&j===1)junctionBanks(objects.l)
@@ -207,17 +210,23 @@ export class Archive{
     if(this.tiles.has(id))return Promise.resolve(this.tiles.get(id))
     if(this.known&&!this.known.has(id))return Promise.resolve()
     if(!this.loads.has(id)){
+      // One optional index for all coastlines assembled from relations.
+      // Older standalone survey folders still have their original ways.
+      const shoreline=reefSheets.has(id)
+      if(shoreline&&!this.reefs)this.reefs=this.index('reefs').catch(()=>({}))
       const job=Promise.all([
         payload('sheets/'+id),
         roofSurvey?payload('roofs/'+id):null,
         this.native?payload('earth/'+id):gradeSurvey?payload('grades/'+id):null,
         pastureSheets.has(id)?payload('pasture/'+id):null,
-        parcelSheets.has(id)?payload('parcels/'+id):null
-      ]).then(([raw,roofData,gradeData,pasture,parcels])=>{
+        parcelSheets.has(id)?payload('parcels/'+id):null,
+        shoreline?this.reefs:null
+      ]).then(([raw,roofData,gradeData,pasture,parcels,reefs])=>{
         const t=performance.now()
         const sheet=unpackSheet(raw,false,roofData,gradeData)
         if(pasture)sheet.pasture=pasture
         if(parcels)sheet.parcels=parcels
+        if(reefs?.[id])sheet.reefs=reefs[id]
         if(sheet.i!==i||sheet.j!==j)throw Error('Misplaced survey sheet')
         this.tiles.set(id,sheet)
         this.stats.decodes++

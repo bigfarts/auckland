@@ -6,6 +6,8 @@ import {lampExposure} from './architecture-light.js'
 import {glint} from './architecture-panes.js'
 import {reflectedStreet} from '../materials.js'
 import {probeOrigin} from '../reflections.js'
+import {grocerArt} from './architecture-grocer.js'
+import {lightRows,printRows} from './architecture-print-sheet.js'
 
 function studio(c,tile){
   let seed=Math.imul(tile+1,413895043)
@@ -287,15 +289,16 @@ function studio(c,tile){
     c.rotate(Math.PI*.5)
     if(tile<32)poster()
     else if(tile<40)menu()
-    else botanical()
+    else if(tile<48)botanical()
+    else grocerArt(tile-48,{oval,shape,box,type,wash})
   }
 }
 function prints(){
   const canvas=document.createElement('canvas')
   canvas.width=1536
-  canvas.height=768
+  canvas.height=128*printRows
   const c=canvas.getContext('2d',{alpha:false})
-  for(let tile=0;tile<48;tile++){
+  for(let tile=0;tile<8*printRows;tile++){
     c.save()
     c.translate(tile%8*192,Math.floor(tile/8)*128)
     c.beginPath()
@@ -324,7 +327,7 @@ export function printMaterial(){
         float facing=clamp(abs(dot(paneNormal,eye)),0.,1.);
         vec3 env=min(vec3(2.5),paneReflection(reflect(-eye,paneNormal),.008,vViewPosition));
         float rim=pow(1.-facing,4.);
-        float backlight=step(.333334,vMapUv.y);
+        float backlight=step(${(1-lightRows/printRows).toFixed(7)},vMapUv.y);
         float h=mod(localHours+20.,24.)+4.;
         float trade=smoothstep(5.,7.17,h)*(1.-smoothstep(21.46,23.77,h));
         float light=.096+.904*trade;

@@ -4,6 +4,7 @@ import {gothic} from './architecture-church-parts.js'
 import {elevation} from './architecture-elevation.js'
 import {field,sill,identity,lobby} from './architecture-public-foyer.js'
 import {recess} from './architecture-recess.js'
+import {stationDrive} from './architecture-public-drives.js'
 
 const black=0x292c2d,aluminium=0x858988,dark=0x383c3d,chalk=0xece9e1
 const lead=0x5c6263,ochre=0xc38f5e
@@ -195,6 +196,13 @@ function applianceBay(b,p,x,width,a,head,bounds){
 
 export function applianceFront(b,e,p,l,r,foot,h,bounds,grade){
   const local=p.branch==='greylynn'
+  const drive=stationDrive(p.id)
+  if(drive){
+    const width=Math.min(drive.half,r)
+    if(l< -width)skin(b,p,l,-width,foot,h)
+    if(r>width)skin(b,p,width,r,foot,h)
+    l=-width;r=width
+  }
   const count=local?2:clamp(Math.floor((r-l-.379)/4.591),1,5)
   const span=(r-l)/count
   const width=Math.min(local?4.339:4.003,span-.713)

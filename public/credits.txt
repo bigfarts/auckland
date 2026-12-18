@@ -573,3 +573,25 @@ https://commons.wikimedia.org/wiki/File:Auckland_Harbour_Bridge_aerial.jpg
 Bjankuloski06, Auckland Harbour Bridge from the north-west and above the truss, 1 December 2025. These views informed the water colour and shadow profile under the central span.
 https://commons.wikimedia.org/wiki/File:Auckland_Harbour_Bridge_from_NW.jpg
 https://commons.wikimedia.org/wiki/File:Above_Auckland_Harbour_Bridge_looking_SW_(closer).jpg
+
+Takapuna Reef and Brett Avenue
+The grate position comes from LINZ Auckland orthoimagery BA32_1000_2606. Lava elevations use Auckland Part 1 LiDAR tile BA32_10000_0301. The grille details, cavity interiors, individual fractures and shell clusters are interpretations. The following references guided the reconstruction. Their photographs are not distributed.
+Auckland Council, Takapuna Beach home to ancient fossilised forest
+https://ourauckland.aucklandcouncil.govt.nz/news/2021/05/takapuna-beach-home-to-ancient-fossilised-forest/
+J. Thomson, GNS Science, GeoTrips 222
+https://www.geotrips.org.nz/trip.html?id=222
+Takapuna fossil forest survey points, GC17CDK
+https://www.geocaching.com/geocache/GC17CDK_takapuna-fossil-forest-auckland
+
+Anzac Avenue and the eastern city skyline
+The tower crowns and setbacks use LINZ Auckland survey geometry and heights. Project references informed the roof shapes, facade layouts and materials. Joinery, simplified interiors, equipment and the temporary works on Seascape are reconstructions. No project photography is embedded.
+NZ Metal Roofing Manufacturers, Copthorne Hotel
+https://www.metalroofing.org.nz/feature-articles/copthorne-hotel
+Nigel McKenna, UniLodge on Anzac
+https://nigelmckenna.com/portfolios/unilodge-on-anzac/
+Kalmar, Anzac Avenue UniLodge
+https://kalmar.co.nz/project/anzac-ave-unilodge/
+22 Degrees, Te Tirohanga o te Tōangaroa
+https://22degrees.co.nz/project/te-tirohanga-o-te-toangaroa-128-anzac-avenue-auckland-cbd/
+PBA, Antipodean
+https://www.pba.nz/projects/antipodean

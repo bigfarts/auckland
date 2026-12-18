@@ -57,11 +57,12 @@ function place(data,k,t,form,quality){
   }
   const tint=(t.key%19)*.017-.124
   const grain=stone?.819+t.key%17*.018:.864+t.key%8*.049
-  if(t.gradeX!==undefined||t.shallow){
-    // On a slope, carry two height gradients and the original seed.
-    // The bark shader recovers both tint and grain from key % (8*19).
+  if(t.gradeX!==undefined||t.shallow||t.rootForm){
+    // The low 152 phases reproduce grain (%8) and tint (%19). The
+    // quotient encodes ordinary, capped, bank or kerb-facing roots.
+    // Even the largest kerb code is exact in a float32 instance colour.
     data[k+16]=t.gradeX??0
-    data[k+17]=-1-t.key%152-(t.shallow?152:0)
+    data[k+17]=-1-t.key%152-152*(t.shallow?1:t.rootForm||0)
     data[k+18]=t.gradeZ??0
   }else{
     data[k+16]=grain*(stone?.917+.312*tint:1+tint)

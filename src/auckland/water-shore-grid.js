@@ -12,7 +12,9 @@ const clamp=(x,a,b)=>x<a?a:x>b?b:x
 // land-use raster groups beaches, intertidal silt and bare rock under
 // one code. Retain the more specific substrate through the wash.
 function deposits(areas,types,step){
-  for(const [x0,z0,p,code] of areas){
+  // Scan the outer ring and its holes together. The parity rule keeps
+  // islands and other exclusions clear even when winding varies.
+  for(const [x0,z0,p,code,holes] of areas){
     const size=p.length
     let lo=Infinity,hi=-Infinity
     for(let i=1;i<size;i+=2){
@@ -22,19 +24,21 @@ function deposits(areas,types,step){
     const end=Math.min(n,Math.ceil((hi*.1+z0)/step))
     const start=Math.max(0,Math.ceil((lo*.1+z0)/step))
     if(end<=start)continue
-    const xs=[]
+    const xs=[],rings=holes?[p,...holes]:[p]
     for(let j=start;j<end;j++){
       const y=(step*j-z0)*10
       xs.length=0
-      for(let a=size-2,b=0;b<size;a=b,b+=2){
-        if((p[a+1]<=y)===(p[b+1]<=y))continue
-        const t=(y-p[a+1])/(p[b+1]-p[a+1])
-        xs.push((x0+.1*(p[a]+(p[b]-p[a])*t))/step)
+      for(const path of rings){
+        for(let a=path.length-2,b=0;b<path.length;a=b,b+=2){
+          if((path[a+1]<=y)===(path[b+1]<=y))continue
+          const t=(y-path[a+1])/(path[b+1]-path[a+1])
+          xs.push((x0+.1*(path[a]+(path[b]-path[a])*t))/step)
+        }
       }
       xs.sort((a,b)=>a-b)
       for(let i=1;i<xs.length;i+=2){
         const a=Math.max(0,Math.ceil(xs[i-1])),b=Math.min(n,Math.ceil(xs[i]))
-        if(b>a)types.fill(code+10,j*n+a,j*n+b)
+        if(b>a)types.fill(code&&code!==5?code+10:8,j*n+a,j*n+b)
       }
     }
   }

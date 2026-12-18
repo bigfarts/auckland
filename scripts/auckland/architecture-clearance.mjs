@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync,writeFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
+import {replacement} from './architecture-renewal.mjs'
 import {packRoofs} from './packed-roofs.mjs'
 import {recovered} from '../../src/auckland/architecture-recovery-data.js'
 import {pathBounds} from '../../src/auckland/world.js'
@@ -70,13 +71,16 @@ function inspect(cell,ids){
     const campus=id<0&&id>= -100000000000
     if(campus)assert(structures.omit.includes(id)&&r[6]===7)
     assert(!r.slice(campus?10:9).some(v=>v?.length)&&!recovered[id],'Named property, levels, courtyard or real measured roof '+id)
-    if(!structures.omit.includes(id)){
+    const current=replacement(r,rows)
+    if(current){
+      assert([1,3,9].includes(r[6])&&current[6]===3)
+    }else if(!structures.omit.includes(id)){
       if(id<0)assert(r[6]===1&&r[4]>=46,'Wrong tree candidate '+id)
       else assert(!r[5]&&((r[6]===1&&r[3]===32&&r[4]===50)||(r[6]===9&&r[3]===30&&r[4]===30)))
     }
     const m=pathBounds(r[1],.1,i*1200,j*1200)
     if((m.c-m.a)*(m.d-m.b)<18)continue
-    if(!campus)r[9]=[0xbaadac,81,r[6]===9?10:12]
+    if(!campus&&r[6]!==3)r[9]=[0xbaadac,81,r[6]===9?10:12]
     if(supplements[id])r[12]=supplements[id]
     if(civic.has(id)){
       assert.equal(cell,'-9_1')

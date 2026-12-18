@@ -19,6 +19,7 @@ export function plate(b,l,r,a,c,z,tone,shadow=.813,id='paint'){
 export function frame(b,p,f,width,depth,lip,tone){
   const {a,c,l,r}=f
   const x=(l+r)*.5,y=(a+c)*.5
+  const drive=f.kind==='garage'
   recess(b,p.receiver,x,y,r-l+width,c-a+width,.134,.517)
   if(b.level){
     plate(b,l-width,r+width,a-width,c+width,lip,tone)
@@ -26,12 +27,12 @@ export function frame(b,p,f,width,depth,lip,tone){
   }
   if(depth<lip-.002){
     lining(b,l,r,a,c,depth-.013,lip,p.brick?p.body:shade(tone,.818),
-      p.brick?'homeBrick':'paint',tone,p)
+      p.brick?'homeBrick':'paint',tone,p,drive)
   }
   // Four separate bars rather than a whole sheet across an actual cut.
   for(const [x,u] of [[l-width,l],[r,r+width]])
     plate(b,x,u,a,c,lip,tone)
-  for(const [y,v] of [[a-width,a],[c,c+width]])
+  for(const [y,v] of drive?[[c,c+width]]:[[a-width,a],[c,c+width]])
     plate(b,l-width,r+width,y,v,lip,tone)
 }
 
@@ -125,7 +126,7 @@ export function terraceLight(b,p,f){
   frame(b,p,f,thin,z,edge,trim)
   plate(b,l,r,a,c,z,rubber)
   glass(b,p,f,l+.027,r-.027,a+.025,c-.025,z+.004)
-  const leaves=big&&w>2.584?3:w>1.09?2:1
+  const leaves=f.french?4:big&&w>2.584?3:w>1.09?2:1
   const span=w/leaves
   const out=b.level?flush?.037:.094:flush?Math.min(z+.026,.039):z+.031
   const key=(p.salt+f.storey*3+Math.round(w*7))%11
@@ -165,6 +166,13 @@ export function terraceLight(b,p,f){
       plate(b,side-.016,side+.016,a+.02,c-.023,out-.004,trim)
       plate(b,x+.017,x+span-.017,a+.06,a+.097,out,trim)
       b.box(x+.5*span,a+.091,out+.026,.114,.021,.041,silver,'metal')
+    }else if(f.french){
+      const middle=(l+r)*.5
+      for(const s of [-1,1]){
+        b.box(middle+.034*s,a+.977,out+.029,.038,.149,.029,trim)
+        b.box(middle+.073*s,a+1.007,out+.056,.114,.022,.027,silver,'metal')
+      }
+      bead(b,l-.01,r+.01,a+.023,a+.106,z+.003,out+.024,trim)
     }else if(big){
       const u=right?x-.044:x+span+.044
       b.box(u,a+.941,out+.031,.025,.248,.053,trim)

@@ -6,6 +6,7 @@ import {usableRoad,vehicleAccess,sidePath,vergeLanes} from './streetscape-verge.
 import {trunkInPath} from './vegetation-measured.js'
 import {groundAt} from './streetscape-height.js'
 import {crossesCourt} from './streetscape-courts.js'
+import {patioPlan} from './streetscape-row-gardens.js'
 
 function candidates(world,ax,az,nx,nz,drive){
   const result=[]
@@ -21,9 +22,18 @@ function candidates(world,ax,az,nx,nz,drive){
     const lateral=a+(b-a)*t,depth=c+(d-c)*t
     if(depth<.17||Math.abs(lateral)>Math.min(drive?.78:2.39,.39+depth*(drive?.126:.584)))return
     const gap=Math.max(.1,depth-p.half/Math.max(.737,align))
-    const end=walk?depth:gap+(street&&drive?.66:.219)
+    let end=walk?depth:gap+(street&&drive?.66:.219)
     if(end>21.71)return
-    const u=clamp(lateral,-end*.482,end*.482)
+    let u=clamp(lateral,-end*.482,end*.482)
+    // At the end of a lane its rounded cap can pull away from this
+    // linear estimate. Continue just far enough to meet the actual cap.
+    const distance=Math.sqrt(nearSegment(u,end,a,c,b,d))
+    if(distance>p.half-.077){
+      const blend=1-(p.half-.077)/distance
+      end+=(depth-end)*blend
+      u+=(lateral-u)*blend
+      if(end>22.24||Math.abs(u)>end*.565)return
+    }
     const score=end+Math.abs(lateral)*1.553+2.37*(1-align)+(street&&!drive?1.252:0)
     result.push({u,end,score,id,gap,walk,joined:!street})
   }
@@ -90,6 +100,83 @@ function connect(world,m,q,opening,drive){
   }
 }
 
+
+// The two strips from each doorway and its garage often leave no
+// room for planting between them. Join their measured facing edges on
+// a short, shared lane. Wider garden beds and tree positions stay open.
+function linkPads(world,paths){
+  for(const p of paths){
+    if(!p.joined||p.walk||!p.way||p.gap>5.64)continue
+    const {nx,nz}=p.unit.e
+    const side=(x,z)=>(x-p.ax)*nz-(z-p.az)*nx
+    const depth=(x,z)=>(x-p.ax)*nx+(z-p.az)*nz
+    const a=side(p.bx,p.bz),b=depth(p.bx,p.bz)
+    if(b<.125||Math.abs(a)>b*.22)continue
+    for(const q of paths){
+      if(q.way!==p.way||q.walk||!q.joined||q.gap>5.64)continue
+      if(q===p||!p.unit.garage&&!q.unit.garage)continue
+      if(q.unit.e.nx*nx+q.unit.e.nz*nz<.983)continue
+      const x=side(q.ax,q.az),y=depth(q.ax,q.az)
+      if(x<.327||x>5.334||Math.abs(y)>.341)continue
+      const c=side(q.bx,q.bz),d=depth(q.bx,q.bz)
+      if(d-y<.125||Math.abs(c-x)>(d-y)*.22)continue
+      const start=x-p.half-q.half,end=c-a-p.half-q.half
+      const run=Math.min(b,d)
+      const max=run<1.59?2.74:run<2.63?1.29:1.032
+      if(Math.max(start,end)>max||Math.max(start,end)<-.021||Math.min(start,end)<-.41)continue
+      const l=p.half-.088,r=q.half-.088
+      const ax=p.ax+nz*l,az=p.az-nx*l,cx=q.ax-nz*r,cz=q.az+nx*r
+      const bx=p.bx+nz*l,bz=p.bz-nx*l,dx=q.bx-nz*r,dz=q.bz+nx*r
+      const half=Math.max(.1,start*.5,end*.5)
+      if(trunkInPath((ax+cx)*.5,(az+cz)*.5,(bx+dx)*.5,(bz+dz)*.5,half,world))continue
+      const quad=[[ax-nx*.091,az-nz*.091],[cx-nx*.091,cz-nz*.091],
+        [dx+nx*.194,dz+nz*.194],[bx+nx*.194,bz+nz*.194]]
+      ;(p.links??=[]).push(quad)
+    }
+  }
+}
+
+export function* terraceLips(b,paths){
+  for(const path of paths){
+    if(!path.links)continue
+    for(const points of path.links)yield points
+  }
+}
+
+
+// The courtyard side is usually the public-facing side. Preserve each
+// actual parcel taper, the width of its slider and the offset of the gate.
+function gardenWalk(world,m,plan,paths){
+  const {q,gate,depth,opening,slide,leftDepth,rightDepth,lo,hi}=plan
+  const {nx,nz,cx,cz}=q.e
+  const x=(u,v)=>cx+nz*u+nx*v,z=(u,v)=>cz-nx*u+nz*v
+  const point=(u,v)=>({ax:x(u,v),az:z(u,v)})
+  const end=(u,v)=>({bx:x(u,v),bz:z(u,v)})
+  const width=(opening-.08)*.5
+  const path={drive:false,joined:true,row:m.id,unit:q,patio:plan}
+  const at=u=>leftDepth+(u-lo)*(rightDepth-leftDepth)/(hi-lo)
+  const side=Math.min((slide.r-slide.l)*.5+.14,hi-slide.x-.073,slide.x-lo-.073)
+  const span=Math.min(1.295,at(slide.x-side)-.127,at(slide.x+side)-.127)
+  const slab={...path,...point(slide.x,0),...end(slide.x,span),half:side,slot:slide,gap:span}
+  // A tree may stand just outside the narrower public walking line.
+  // Keep the entrance usable and reduce only the extra patio width.
+  while(slab.half>width&&trunkInPath(slab.ax,slab.az,slab.bx,slab.bz,slab.half,world))
+    slab.half=Math.max(width,slab.half-.111)
+  if(span>.297&&slab.half>.396&&unblocked(world,m,slab))paths.push(slab)
+  const inside=paths.at(-1)===slab?span-.104:0
+  const throat={...path,...point(gate,inside),...end(gate,depth+.117),half:width,gate:true}
+  if(unblocked(world,m,throat))paths.push(throat)
+  const {ax,az}=point(gate,depth)
+  for(const target of candidates(world,ax,az,nx,nz,false)){
+    const {u,end:run,gap,id,walk}=target
+    if(!walk||run>7.25)continue
+    const p={...path,ax,az,...end(gate+u,depth+run),half:width,gap,walk,way:id}
+    if(!unblocked(world,m,p))continue
+    paths.push(p)
+    break
+  }
+}
+
 const saved=new WeakMap()
 export function attachedLinks(world,m,plans,landing){
   if(saved.has(plans))return saved.get(plans)
@@ -102,6 +189,8 @@ export function attachedLinks(world,m,plans,landing){
     if(foot)paths.push(foot)
     if(drive)paths.push(drive)
   }
+  linkPads(world,paths)
+  for(const plan of patioPlan(world,m))gardenWalk(world,m,plan,paths)
   saved.set(plans,paths)
   return paths
 }
@@ -111,16 +200,37 @@ export function attachedLinks(world,m,plans,landing){
 function stoop(b,p){
   const {unit:q,ax:x,az:z}=p
   const {nx:tx,nz:tz,yaw}=q.e
-  const half=Math.min(p.half-.013,q.w*.5-Math.abs(q.door.x)-.112)
+  const half=Math.min(p.half-.013,q.w*.5-Math.abs((p.slot||q.door).x)-.112)
   if(half<.336)return
   const room=Math.min(1.44,q.limit-.038,p.gap-.043)
   if(room<.142)return
   const h=(v,u=0)=>groundAt(b,x+tx*v+tz*u,z+tz*v-tx*u)+.132
-  const top=q.y-.017,landing=Math.min(.525,room)
+  const top=q.y-.017
+  let landing=Math.min(.525,room)
   if(top-h(landing)<.04)return
   let count=1,end=landing
   for(;count<4&&top-h(end)>.179*count&&room-end>.23;count++)end=Math.min(room,end+.283)
-  const rise=(top-h(end))/count
+  let rise=(top-h(end))/count
+  // On a steep fall-away a full 525 mm landing can use most of the
+  // available drop. Check a shorter flight of equal treads instead.
+  if(rise>.238&&room>.446){
+    for(let n=3;n<=7;n++){
+      const pitch=Math.min(.276,room/n)
+      if(pitch<.17)break
+      const depth=pitch*n,r=(top-h(depth))/n
+      if(r>.235||r<.061)continue
+      let clear=true
+      for(let j=0;j<n;j++){
+        if(top-r*j<h((j+.5)*pitch)+.012){clear=false;break}
+      }
+      if(!clear)continue
+      landing=pitch
+      count=n
+      end=depth
+      rise=r
+      break
+    }
+  }
   if(rise<.025||rise>.238)return
   const tone=noise(p.row,320)>.5?0xc4c2b4:0xbcb7a9
   const steps=[]
@@ -140,5 +250,5 @@ function stoop(b,p){
 
 export function attachedSteps(b,paths){
   if(b.level)return
-  for(const p of paths)if(p.unit&&!p.drive&&b.covers(p.ax,p.az))stoop(b,p)
+  for(const p of paths)if(p.unit&&!p.drive&&(!p.patio||p.slot)&&b.covers(p.ax,p.az))stoop(b,p)
 }

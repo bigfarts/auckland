@@ -5,6 +5,7 @@ import {hash,noise} from './world.js'
 import {frontageFootways} from './streetscape-fronts.js'
 import {returnPaths} from './streetscape-turns.js'
 import {trunkInPath} from './vegetation-measured.js'
+import {terraceLips} from './streetscape-attached.js'
 
 const finishes=[8,18,28,38,48]
 const concrete='#00ff00'
@@ -84,16 +85,27 @@ export function pathMargins(g,b,pad){
 
 // Follow the surveyed path right through bends in shared drives. Give
 // the whole way one mix and joint spacing. The public walk is laid last.
-export function mappedAccess(g,{x,z,p,w,id,flags}){
+export function mappedAccess(g,{x,z,p,w,id,flags},sealed=false){
   const stone=(flags>>10&3)===1
   const pitch=2.78+noise(id,48)*.83,half=w*.5
-  const blue=!stone&&noise(id,107)<.231?18:8
+  const blue=sealed?48:!stone&&noise(id,107)<.231?18:8
   const colour=wear=>'rgb('+wear+',219,'+blue+')'
   g.save()
   g.lineCap='round'
   g.setLineDash([])
   g.beginPath()
   for(let i=0;i<p.length;i+=2)g.lineTo(x+p[i]*.05,z+p[i+1]*.05)
+  if(sealed){
+    // A flush, cast gutter with a narrow joint follows the chip seal.
+    // Keep this above the verge on the same level as the door strips.
+    for(const [inset,tone] of [[0,'#17db08'],[.056,'#06db08'],[.278,'#11db08'],[.323,'#0cdb30'],[.467,'#02db30']]){
+      g.lineWidth=w-inset
+      g.strokeStyle=tone
+      g.stroke()
+    }
+    g.restore()
+    return
+  }
   for(const [step,tone] of [[0,11],[.081,4],[.174,0]]){
     g.lineWidth=Math.max(.1,w-step)
     g.strokeStyle=colour(tone)
@@ -122,6 +134,16 @@ export function mappedAccess(g,{x,z,p,w,id,flags}){
   g.restore()
 }
 
+export function terraceLinks(g,b,paths){
+  g.fillStyle='#03db08'
+  for(const quad of terraceLips(b,paths)){
+    g.beginPath()
+    for(const [x,z] of quad)g.lineTo(x,z)
+    g.closePath()
+    g.fill()
+  }
+}
+
 export function finishFor(path){
   const {ax,az,bx,bz,drive,side,deck,half}=path
   const anchor=path.entryPath||path
@@ -130,12 +152,13 @@ export function finishFor(path){
   const length=Math.hypot(bx-ax,bz-az)
   const age=noise(seed,73,31)
   // Cast concrete, exposed river aggregate, brick, charcoal or asphalt.
-  const kind=deck?0:drive?(age<.465?0:age<.725?1:age<.805?2:age<.902?3:4):
+  const kind=path.patio?(age<.524?1:0):deck?0:drive?(age<.465?0:age<.725?1:age<.805?2:age<.902?3:4):
     (age<.622?0:age<.783?1:age<.934?2:3)
   const strips=!!(side&&drive&&length>8.3&&half>1.17&&noise(seed,4,27)<.228)
   return {kind,strips,seed,length}
 }
 export function accessFinish(g,path,close){
+  if(path.fire)return // The station plan already paints the full apron.
   const {ax,az,bx,bz,drive,half,joined,deck}=path
   const {kind,strips,seed,length}=finishFor(path)
   if(!(length>.056))return
@@ -146,7 +169,7 @@ export function accessFinish(g,path,close){
   g.transform(tz,-tx,tx,tz,ax,az)
   g.fillStyle=colour(0)
   const start=drive?-.172:-.235
-  const stop=length+(joined?half*.412:.16)
+  const stop=length+(path.slot?.056:joined?half*.412:.16)
   g.fillRect(-half,start,2*half,stop-start)
   if(path.landing){
     const {sign,l,r,a,c}=path.landing
@@ -216,6 +239,15 @@ export function accessFinish(g,path,close){
     }
     rule(4,.385)
     rule(7,.224)
+  }
+  if(path.unit){
+    // Small amount of weathering below the cladding and sill.
+    const grime=g.createLinearGradient(0,.033,0,.279)
+    grime.addColorStop(0,'rgba(36,'+green+','+blue+',.79)')
+    grime.addColorStop(.41,'rgba(12,'+green+','+blue+',.38)')
+    grime.addColorStop(1,'rgba(8,'+green+','+blue+',0)')
+    g.fillStyle=grime
+    g.fillRect(-half,-.05,half*2,.33)
   }
   g.restore()
 }

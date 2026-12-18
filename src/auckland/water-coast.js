@@ -34,6 +34,7 @@ function loadBed(world,x,z,bed,types,areas,step){
   }
   if(!wet||!land)return false
   for(const tile of world.near(x+radius,z+radius,radius)){
+    for(const [code,,p,holes] of tile.reefs||[])areas.push([tile.x-x,tile.z-z,p,code,holes])
     for(const [group,,p,code] of tile.a){
       if(group===8&&code&&code!==5)areas.push([tile.x-x,tile.z-z,p,code])
     }

@@ -7,7 +7,7 @@ import {westResin} from './streetscape-west-road.js'
 import {reflectors} from './streetscape-studs.js'
 import {nearCut} from './streetscape-retaining.js'
 import {walkingPoint,streetFootway} from './streetscape-walkway.js'
-import {sharedLibraryStreet} from './streetscape-lorne.js'
+import {sharedPavement} from './streetscape-lorne.js'
 import {returnPaths} from './streetscape-turns.js'
 import {concreteRun} from './streetscape-concrete.js'
 
@@ -136,8 +136,10 @@ function cycleway(b,h,item,p,paint,seen){
   }
 }
 
+export {symbol as cycleSymbol}
+
 function chamber(b,h,x,z,tx,tz,pavement){
-  if(sharedLibraryStreet(x,z,.19))return
+  if(sharedPavement(x,z,.19))return
   const r=pavement?.217:.337
   const low=pavement?.141:.011
   const point=(t,u,lift=0)=>{

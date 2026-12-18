@@ -4,6 +4,7 @@ import {shopBays,shopNumbers} from './architecture-tenancies.js'
 import {displayGrid,entryBay} from './architecture-shop-entry.js'
 import {portalPlan,entryGlass,flatEntryGlass} from './architecture-portal.js'
 import {printWindow} from './architecture-shop-print.js'
+import {awningLining,shopKick,kickColour} from './architecture-shop-fittings.js'
 import {topLight,tileBase} from './architecture-shop-cornice.js'
 import {insideArcade} from './architecture-walk.js'
 import {recess} from './architecture-recess.js'
@@ -201,14 +202,20 @@ function door(b,x,base,head,w,metal,sign,letter,name,seed,number){
     board(b,x-width*.5,x+width*.5,y-.078,y+.078,.091,0x232a2a)
     b.label(number,x,y,.095,width-.033,.137,0xf4efda,0x232a2a,'number')
   }
-  if(name&&seed%3!==1){
+  if(name&&(seed%3!==1||seed%7===3)){
     const span=clamp(name.length*.051,.317,w-.395)
     b.label(name,x,base+1.582,.089,span,.109,0xf8f3e8,null,'shopfront')
     for(let k=0;k<3;k++){
       const d=k===0?.069:k===1?.113:.091
       board(b,x-d,x+d,base+1.442-.024*k,base+1.451-.024*k,.088,0xdedacf)
     }
-  }else if(seed%7===3)board(b,x-.143,x+.143,base+1.403,base+1.609,.09,sign)
+  }else{
+    const edge=w*.5-.203
+    for(let j=-3;j<=3;j++){
+      const u=x+j*edge/3
+      board(b,u-.024,u+.024,base+1.037,base+1.072,.089,0xc2c2b9)
+    }
+  }
   if((seed&4)===4){
     const u=x+hinge*(w*.5-.169)
     board(b,u-.073,u+.073,base+1.399,base+1.446,.095,sign)
@@ -310,7 +317,8 @@ export function display(b,unit,cap,low,p,a,k,room=false){
     const inset={left,right,base,head,z:.073}
     const rail=frame>2.43&&(heritage||seed%5!==1)
     const barHeight=base+Math.min(frame-.169,seed%6===4?2.46:split-base)
-    const fasciaColour=stock===5||stock===7?0xc0c4b9:dark
+    const corner=stock===1&&p.role==='corner'
+    const fasciaColour=corner?kickColour(seed):stock===5||stock===7?0xc0c4b9:dark
     const tiled=p.characterRow?seed%4!==2:heritage&&seed%5===1
     const estate=label&&(/estate|realty|barfoot|harcourts|bayleys|ray white|LJ Hooker|Harcourts/i.test(label.name)||label.detail==='estate_agent')
     for(let i=0;i<count;i++){
@@ -328,7 +336,8 @@ export function display(b,unit,cap,low,p,a,k,room=false){
       if(!detail)continue
       bar(b,l+.023,r-.023,sill,.052,.232,metal)
       const occupied=printWindow(b,l,r,base,barHeight,seed,unit,stock,estate,i,entry,count,sign,metal)
-      if(tiled&&p.characterRow)tileBase(b,l+.006,r-.006,base,sill,seed)
+      if(corner)shopKick(b,l+.004,r-.004,base,sill,seed)
+      else if(tiled&&p.characterRow)tileBase(b,l+.006,r-.006,base,sill,seed)
       else if(tiled){
         for(let j=1;j<4;j++){
           const v=sill-j*.096
@@ -392,6 +401,8 @@ export function display(b,unit,cap,low,p,a,k,room=false){
   for(const x of [l,r])b.face('paint',metal,[x,head-.03,0],[x,head-.03,projection],[x,head+.121,projection],[x,head+.121,0])
   const edge=shade(metal,.634)
   board(b,l,r,head-.071,head+.014,projection+.038,edge)
+  if(shop&&label&&projection>1.06&&head-base>2.092)
+    awningLining(b,l,r,head,projection,w,metal,seed)
   for(const u of [-.327,.327]){
     const x=t+w*u
     if(cap-head>1.29)b.pipe([x,cap-.16,.119],[x,head+.117,projection-.17],.021,metal,'paint',.021,5,false)

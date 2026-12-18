@@ -16,6 +16,7 @@ import {schoolBuilding} from './architecture-schools.js'
 import {publicShell} from './architecture-public-data.js'
 import {attachedCandidate,attachedPlan} from './architecture-attached.js'
 import {attachedLinks} from './streetscape-attached.js'
+import {fireStationDrives,stationDrive} from './architecture-public-drives.js'
 import {shopAprons} from './streetscape-hardstand.js'
 import {commercialUse} from './architecture-retail-use.js'
 import {crossesCourt} from './streetscape-courts.js'
@@ -417,6 +418,7 @@ function carparkDrives(w,m){
 export function accessPaths(b,padMetres=0){
   const r=.5*b.size+padMetres
   const paths=[]
+  for(const p of fireStationDrives(b,padMetres))paths.push(p)
   for(const m of b.region.houses(b.cx,b.cz,r+41)){
     const lot=frontagePlan(b,m)
     if(!lot)continue
@@ -662,8 +664,9 @@ function apronPlan(region,m){
     if(depth>=13.56&&Math.abs(p.road.tx*nx+p.road.tz*nz)<.342&&(!longest||w>longest.w))longest=row
   }
   if(mappedShop)shopAprons(m.id,pads)
-  // The rear of the Wynyard Pavilion is an open dining terrace.
-  const item={pads,stalls:longest&&m.id!==3955090?bays(region,m,longest):[]}
+  // Keep public appliance bays clear. The rear of the Wynyard Pavilion
+  // is an open dining terrace.
+  const item={pads,stalls:longest&&m.id!==3955090&&!stationDrive(m.id)?bays(region,m,longest):[]}
   if(m.a>m.s.x+34&&m.c<m.s.x+1166&&m.b>m.s.z+34&&m.d<m.s.z+1166)apronCache.set(m,item)
   return item
 }

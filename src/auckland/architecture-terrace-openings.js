@@ -131,6 +131,29 @@ function entrance(b,p,q,f){
   numberPlate(b,q.number,x,a+(c-a)*.794,base+.006,field*.494)
 }
 
+// Fit the bottom weather strip between the straight sectional door and
+// the varying driveway grade. A flat painted return here used to form
+// bright triangular wedges across the asphalt on quite modest slopes.
+function weatherSeal(b,f,z){
+  const {l,r,a}=f
+  const n=4
+  const top=a+.039
+  const rubber=0x292929
+  const foot=x=>{
+    const p=b.worldPoint(x,a,.096)
+    const delta=b.ground(p.x,p.z)+.132-p.y
+    return [x,a+Math.min(.026,delta-.009),.096]
+  }
+  let start=foot(l)
+  for(let i=1;i<=n;i++){
+    const end=foot(l+(r-l)*i/n)
+    b.face('paint',rubber,start,end,[end[0],top,z],[start[0],top,z],
+      null,[.384,.384,.864,.864])
+    b.face('paint',ink,[start[0],start[1]-.147,.096],[end[0],end[1]-.147,.096],end,start)
+    start=end
+  }
+}
+
 function parking(b,p,q,f){
   const width=f.r-f.l
   const back=b.level?.082:p.cut?-.091:.078
@@ -138,16 +161,26 @@ function parking(b,p,q,f){
   frame(b,p,f,.066,back,.108,p.frame)
   // Roof and door colours recur within a development. Use a common
   // profile across each group of attached garages, vary the light.
-  const key=p.bank?10:p.timber?6:p.code%3===0?3:8
-  const frameKey=4*key
+  const key=p.bank?([10,8,11])[(p.code>>>4)%3]:p.timber?6:p.code%3===0?3:8
+  const frameKey=4*key+48*((p.salt>>>5)%7)
   const panel={...p,salt:frameKey,cedar:p.cedar}
+  const colour=shade(p.bank?p.roof:p.frame,.844+.049*(p.salt%7))
   b.at(0,0,back-.162,0,()=>{
-    garageLeaf(b,panel,x,f.a,width-.018,f.c-f.a,p.bank?p.roof:p.frame)
+    garageLeaf(b,panel,x,f.a,width-.018,f.c-f.a,colour)
   })
   if(!b.level){
     for(const u of [f.l,f.r])bead(b,u-.026,u+.026,f.a,f.c,back,.127,p.frame)
     bead(b,f.l-.048,f.r+.048,f.c-.051,f.c+.038,.014,.139,p.frame)
-    plate(b,f.l,f.r,f.a-.008,f.a+.038,back+.008,ink)
+    weatherSeal(b,f,back+.008)
+    if(p.bank){
+      const pitch=(f.c-f.a)/4
+      for(let i=0;i<4;i++){
+        const h=f.a+i*pitch
+        if(i===3&&frameKey%5===1)continue
+        plate(b,f.l+.051,f.r-.051,h+.094,h+.104,back+.004,shade(colour,.675))
+        plate(b,f.l+.051,f.r-.051,h+.104,h+.111,back+.004,shade(colour,1.204))
+      }
+    }
   }
 }
 

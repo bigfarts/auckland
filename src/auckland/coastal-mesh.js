@@ -3,6 +3,8 @@ import {bridgePoint,bridgeCoordinate,cosA,sinA} from './crossing.js'
 import {pointRim,rimLength} from './stokes.js'
 import {pastureAt} from './vegetation-maunga.js'
 import {openTasman} from './water-coast-sites.js'
+import {pupuke} from './coastal-reef.js'
+import {nearBrett} from './coastal-reef-level.js'
 import {volcanicFaces} from './coastal-relief.js'
 import {V,shade} from '../mesh.js'
 
@@ -178,10 +180,10 @@ export function outcrops(b,grid,mask,width,pad,field){
     return mask[i]<28&&(mask[i+1]<38||Math.abs(mask[i+1]-156)<6)&&mask[i+3]>198
   }
   if(western)volcanicFaces(b,grid,open)
-  let count=0
+  let count=pupuke(b,grid,open,field)
   const capacity=[879,541,219][level]
   function place(x,z,id,a,dip,outcrop=false){
-    if(count>=capacity||!b.covers(x,z)||!open(x,z))return
+    if(count>=capacity||!b.covers(x,z)||!open(x,z)||nearBrett(x,z))return
     if(pastureAt(region,x,z))return
     if(level===2&&a<.462||level===1&&a<.228)return
     const h=grid(x,z)

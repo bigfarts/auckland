@@ -188,6 +188,26 @@ bool shoreFinish(vec2 p,float label,float beach,vec3 tint,vec3 grass,out vec3 co
     neck*=1.-fissure*.522;
     neck*=vec3(.821,.814,.828);
     pigment=mix(pigment,neck,volcanic);
+    // On the eastern shore of Lake Pupuke the mapped rock is dark
+    // vesicular lava, including the detached lobes and tree moulds.
+    vec2 local=p-vec2(2558.,-8237.);
+    vec2 a=abs(local)*vec2(.00697,.00241);
+    float pupuke=stone*(1.-smoothstep(.818,1.,max(a.x,a.y)));
+    if(pupuke>.008){
+      vec3 flow=mix(vec3(.014,.014,.015),vec3(.051,.053,.063),
+                    smoothstep(.181,1.22,pale*.561+fold*.42+grit.b*.391));
+      float curl=flecks(local*1.3)+.53*flecks(local*2.274);
+      float rope=fract(local.x*2.3+local.y*5.04+y*4.62+2.28*curl)-.43;
+      float foldEdge=smoothstep(.792,1.15,curl)*close*smoothstep(.384,.789,strand);
+      float ridge=1.-smoothstep(.003,.141,abs(rope));
+      flow*=1.-.438*foldEdge*ridge;
+      float holes=1.-smoothstep(.273,.546,.53*grit.b+.271*layer+.199*grain);
+      float rust=smoothstep(.59,.994,shelf+.27*fold);
+      flow*=mix(vec3(1.),vec3(1.323,1.046,.852),rust);
+      flow*=.964-.516*holes;
+      ridges+=vec3(.243,.174,.336)*ridge*sign(rope)*foldEdge;
+      pigment=mix(pigment,flow,pupuke);
+    }
     layer=mix(layer,.37*layer+.296*grit.b+.24*basin+.135*fold,volcanic);
     pigment*=mix(1.,.696,weights.y);
     pigment*=saltLight(layer)*(.693+.296*saltLight(grit.b));
@@ -197,9 +217,37 @@ bool shoreFinish(vec2 p,float label,float beach,vec3 tint,vec3 grass,out vec3 co
     pigment*=mix(vec3(1.),vec3(.541,.701,.518),algae);
     pigment*=1.-.652*wet-.091*intertidal;
     pigment*=mix(vec3(1.),vec3(.523,.572,.469),silt*.341);
+    if(pupuke>.008){
+      // Clusters of pale shells collect above the waterline. At a
+      // distance the area coverage replaces individual raised rims.
+      float band=smoothstep(.023,.267,strand)*(1.-smoothstep(.987,1.826,strand));
+      float dry=1.-smoothstep(1.245,4.526,strand);
+      float density=.017+.136*dry+.626*band;
+      float patchy=clamp(2.673*shelf+.573*grain+.352*grit.b-1.973,.017,.989);
+      float cover=density*patchy;
+      float unresolved=cover*.069;
+      float closeShell=1.-smoothstep(4.5,17.,dist);
+      float living=unresolved;
+      if(closeShell>.002){
+        const mat3 skew=mat3(.36,.80,-.48,-.48,.60,.64,.80,.0,.60);
+        vec3 uv=skew*vec3(local.x,y,local.y)*29.816+.314*grit.xyz;
+        vec3 cell=floor(uv);
+        vec2 seed=cell.xz+cell.y*vec2(.719,.277);
+        float r0=fleckHash(seed),r1=fleckHash(seed+6.027),r2=fleckHash(seed-3.372);
+        vec3 delta=fract(uv)-.5-.423*(vec3(r0,r1,r2)-.5);
+        float d=length(delta)+.175*(grit.r-.5);
+        float w=.163+.209*r0;
+        float shell=smoothstep(.009,.126,d)*(1.-smoothstep(w-.096,w,d));
+        float high=shell*smoothstep(-.073,.049,cover-fleckHash(seed+2.27));
+        living=mix(living,high*(.28+.62*r1),closeShell);
+        ridges+=transpose(skew)*delta*high*closeShell;
+      }
+      pigment=mix(pigment,vec3(.295,.277,.216),living*pupuke);
+      pigment*=1.+.34*wet*pupuke;
+    }
     micro=mix(micro,ridges*.912,rock);
     albedo=mix(albedo,pigment,rock);
-    gloss=mix(gloss,.836-.267*wet-.19*intertidal,rock);
+    gloss=mix(gloss,.836-.267*wet-.19*intertidal+.128*pupuke*wet,rock);
   }
   // Avoid projecting the orthophoto's water or shadows onto a near
   // rock wall, but converge back to the surveyed colour at the far edge.

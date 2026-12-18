@@ -48,18 +48,38 @@ export const woodColour=T.ShaderChunk.color_vertex.replace('vColor.rgb *= instan
 // ground point. This runs for the shadow map as well as the colour pass.
 export const followSlope=`
   #ifdef USE_INSTANCING_COLOR
-    if(instanceColor.g<0.&&position.y<.544&&position.y> -1.218){
+    if(instanceColor.g<0.&&(position.y<.544||
+        (instanceColor.g< -456.5&&position.y*instanceMatrix[1].y<.741))){
+      float mode=floor((-1.-instanceColor.g)/152.);
+      float unit=instanceMatrix[1].y;
       mat2 axes=mat2(instanceMatrix[0].xz,instanceMatrix[2].xz);
-      float height=dot(instanceColor.rb,axes*position.xz);
+      vec2 crossSection=axes*position.xz;
+      vec2 radial=crossSection+instanceMatrix[1].xz*position.y;
+      vec2 slide=vec2(0.);
+      float bury=0.;
+      if(mode==2.){
+        // Sink the lower ring into the bank instead of exposing its
+        // underside over the edge of a retaining wall.
+        float taper=smoothstep(.068,.384,-position.y);
+        slide=-.794*taper*radial;
+        bury=.298*taper;
+      }else if(mode>=3.){
+        // Smoothly approach the kerb plane from the soil side. Work
+        // in metres, independent of each tree's yaw, lean and spread.
+        float edge=mode-3.;
+        float bearing=mod(edge,64.)*.09817477;
+        vec2 axis=vec2(cos(bearing),sin(bearing));
+        float room=floor(edge/64.)*.016;
+        float reach=max(0.,dot(axis,radial)-.64*room);
+        slide=-axis*reach*reach/(.36*room+reach)*(1.-smoothstep(.177,.741,position.y*unit));
+      }
+      float height=dot(instanceColor.rb,crossSection+slide);
       float anchor=smoothstep(-1.218,-.507,position.y)*(1.-smoothstep(-.021,.544,position.y));
-      float rise=anchor*clamp(height,-1.634,.249)/instanceMatrix[1].y;
+      float rise=(anchor*clamp(height,-1.634,.249)-bury)/unit;
       transformed.y+=rise;
-      transformed.xz-=inverse(axes)*(instanceMatrix[1].xz*rise);
-    }
-    // The second set of 152 phase values preserves the wood colour
-    // while limiting root depth over a buried walkway or station roof.
-    if(instanceColor.g< -152.5&&transformed.y<0.){
-      transformed.y=max(transformed.y,-.413/instanceMatrix[1].y);
+      transformed.xz+=inverse(axes)*(slide-instanceMatrix[1].xz*rise);
+      // Limit root depth over a buried walkway or station roof.
+      if(mode==1.)transformed.y=max(transformed.y,-.413/unit);
     }
   #endif
 `
@@ -68,7 +88,10 @@ const barkVertex=`
   #include <uv_vertex>
   vec3 heart=(modelMatrix*instanceMatrix[3]).xyz;
   vec3 seed=fract(heart.xzz*vec3(.271,.786,.496));
-  barkPoint=vec4(mat3(instanceMatrix)*position+seed*17.,instanceMatrix[1].y*position.y);
+  // Instance data is survey-local, while the projection weights and
+  // parallax ray are in scene axes. Keep all three in one frame.
+  vec3 local=mat3(modelMatrix)*(mat3(instanceMatrix)*position);
+  barkPoint=vec4(local+seed*17.,instanceMatrix[1].y*position.y);
   float girth=.5*(length(instanceMatrix[0].xyz)+length(instanceMatrix[2].xyz));
   vec2 scale=vec2(clamp(floor(girth+.46),1.,3.),clamp(instanceMatrix[1].y,.53,2.971));
   vec2 coord=uv*scale;
@@ -167,12 +190,12 @@ const albedo=`
     wood=textureGrad(map,grainPoint.zy,grainDx.zy,grainDy.zy).rgb*planeBlend.x
       +textureGrad(map,grainPoint.xz,grainDx.xz,grainDy.xz).rgb*planeBlend.y
       +textureGrad(map,grainPoint.xy,grainDx.xy,grainDy.xy).rgb*planeBlend.z;
-    atlas=grainPoint.xy;
-    du=grainDx.xy;
-    dv=grainDy.xy;
   }else wood=textureGrad(map,atlas,du,dv).rgb;
   float scaly=1.-smoothstep(19.,42.,rangeM);
-  float grain=textureGrad(map,atlas*vec2(1.992,.89)+vec2(.29,.163),du*1.498,dv*1.498).g;
+  // The smaller ridges and moss follow the arc of each curved limb.
+  // A fixed XY projection collapses to lines on east-west faces.
+  vec2 fineScale=vec2(2.,.89);
+  float grain=textureGrad(map,atlas*fineScale+vec2(.29,.163),du*fineScale,dv*fineScale).g;
   float fracture=smoothstep(.014,.092,grain*.734+wood.g*.517);
   wood*=mix(.679,1.163,fracture);
   if(plated>.5||scaly>.001){
@@ -208,7 +231,8 @@ const albedo=`
     float base=1.-smoothstep(.028,1.732,barkPoint.w);
     float patchy=cellsAt(p*.416)+.338*grainB+.184*grainC+.201*base;
     float velvet=smoothstep(.973,1.279,patchy)*scaly*(1.-.734*barkType.y);
-    vec3 damp=textureGrad(mossMap,atlas*.761,du*.761,dv*.761).rgb;
+    vec2 mossScale=projected?vec2(1.,.761):vec2(.761);
+    vec3 damp=textureGrad(mossMap,atlas*mossScale,du*mossScale,dv*mossScale).rgb;
     wood=mix(wood,damp*vec3(.486,.708,.489),velvet*.622);
     wood*=1.-base*scaly*.241;
   }
@@ -400,7 +424,21 @@ export function woodFinish(mat,kind){
       .replace('#include <map_fragment>',albedo)
       .replace('#include <opaque_fragment>',`
         float shelter=1.-smoothstep(.008,.13,outgoingLight.r);
-        outgoingLight+=diffuseColor.rgb*vec3(.014,.011,.005)*woodBounce*shelter;
+        // Under a dense crown the irradiance field sees the stem
+        // itself in nearby cells. Approximate the missing weak second
+        // bounce off the understory, leaving lit sides and nights alone.
+        vec3 scatter=vec3(.014,.011,.005);
+        if(woodAxis.y>-.061&&rangeM<24.){
+          vec3 luma=vec3(.24,.66,.1);
+          float sky=dot(reflectedLight.indirectDiffuse,luma)/max(.02,dot(diffuseColor.rgb,luma));
+          float screened=1.-smoothstep(.038,.265,sky);
+          float low=1.-smoothstep(.284,4.27,barkPoint.w);
+          float facing=clamp(.84+.16*dot(normal,mat3(viewMatrix)[1]),.69,1.);
+          vec3 reflected=mix(vec3(.021,.023,.019),vec3(.046,.049,.032),low);
+          float day=smoothstep(-.061,.137,woodAxis.y)/max(1.12,dot(woodBounce,luma));
+          scatter+=reflected*(facing*screened*day*(1.-smoothstep(8.,24.,rangeM)));
+        }
+        outgoingLight+=diffuseColor.rgb*scatter*woodBounce*shelter;
         #include <opaque_fragment>
       `)
       .replace('#include <normal_fragment_maps>',`

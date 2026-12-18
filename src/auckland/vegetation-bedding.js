@@ -1,6 +1,7 @@
 // Planted beds are large enough to resolve separate leaves and flowers
 // at walking height. Build reusable tufts rather than planar colour bands.
 import {Float32BufferAttribute} from '../../vendor/three/three.module.js'
+import {hebe} from './vegetation-hebe.js'
 import {hydrangea} from './vegetation-hydrangea.js'
 import {habit,seasonalPart} from './vegetation-garden-calendar.js'
 import {jitterSeed} from './world.js'
@@ -9,33 +10,6 @@ import {move,polar,tint,vec,limb,blade,cross,Surface,spray,axisFor} from './vege
 const turn=2.39996323
 const side=a=>polar(a+Math.PI*.5,1)
 
-function hebe(g,level){
-  const rnd=jitterSeed(531111),n=[13,9,5][level]
-  for(let i=0;i<n;i++){
-    const a=i*turn+.967
-    const len=rnd(7.274,10.21)-.142*i
-    const span=i?rnd(1.116,3.321):.143
-    const from=polar(a,.19,-.95),dir=polar(a,span,len)
-    const tip=move(from,dir)
-    const wood=tint(0x625d36,rnd(.669,.867))
-    if(!level)limb(g,[from,tip],[.125,.067],3,wood)
-    else blade(g,from,dir,side(a),level===2?1.58:.752,vec(0,0,0),tint(0x304521),2,0)
-    const pairs=[16,9,6][level]
-    for(let j=0;j<pairs;j++){
-      const f=(j+rnd(.14,.79))/pairs
-      const origin=move(from,dir,.19+.731*f)
-      const size=1.311-.591*f
-      const corner=a+j*1.571+.218*Math.sin(j*3.12+i)
-      for(const k of [-1,1]){
-        const th=k===1?corner:corner+Math.PI
-        const ext=polar(th,k*.03+rnd(.609,1.381)*size,rnd(.67,1.324)+.671*f)
-        const drop=polar(th,.167,-.494*(1-f))
-        const c=tint(j%4?0x3d6140:0x687f44,rnd(.549,.889)*(.568+.746*f))
-        blade(g,origin,ext,side(th),[.411,.637,1.074][level]*size,drop,c,level?2:3,level?0:.128,.113)
-      }
-    }
-  }
-}
 
 function rosette(g,level,rnd){
   const n=[24,13,8][level]

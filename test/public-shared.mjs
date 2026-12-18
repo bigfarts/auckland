@@ -1,0 +1,86 @@
+// Run node test/public-shared.mjs. Check both walking directions, the
+// two actual suspended bridges and contact with public paths and kerbs.
+import assert from 'node:assert/strict'
+import {Ray,Vector3} from '../vendor/three/three.module.js'
+import {district} from './district.mjs'
+import {Stream} from '../src/auckland/stream.js'
+import {District} from '../src/auckland/batch.js'
+import {toVilla,home} from '../src/auckland/archive.js'
+import {sharedPaving,sharedStreet} from '../src/auckland/architecture-public-shared.js'
+import {federalFrame,hotelBridges} from '../src/auckland/architecture-public-federal-plan.js'
+import {federalBridge} from '../src/auckland/architecture-public-federal.js'
+import {publicApproach,publicPaths} from '../src/auckland/architecture-public-approaches.js'
+import {fireStationDrives} from '../src/auckland/architecture-public-drives.js'
+
+const {area,world}=district()
+const stream=Object.assign(Object.create(Stream.prototype),{
+  world,marina:{},traffic:{used:false},trains:{},gardenSteps:{at:()=>-Infinity},obstacles:new Map()})
+area(1351,-987,684)
+let probes=0,step=0,length=0
+for(const s of sharedPaving){
+  const steps=Math.ceil(s.length/.187)
+  length+=s.length
+  for(const offset of [-.458,0,.458])for(const back of [true,false]){
+    let prior=null
+    for(let i=0;i<=steps;i++){
+      const fraction=(back?steps-i:i)/steps
+      const t=(1-fraction)*(s.start*offset+.015)+fraction*(s.length+s.end*offset-.015)
+      const x=s.x+s.tx*t+s.tz*offset,z=s.z+s.tz*t-s.tx*offset
+      assert(sharedStreet(x,z),s.name+' at '+x+','+z)
+      const [u,v]=toVilla(x,z),h=stream.floor(u,v,prior)
+      assert(!stream.blocked(u,v,prior),s.name+' blocked at '+x+','+z)
+      const dy=prior==null?0:Math.abs(h-prior)
+      assert(dy<.163,s.name+' step '+dy)
+      step=Math.max(step,dy)
+      assert(Math.abs(h+home.alt-world.terrain(x,z)-.132)<1e-5,s.name+' support')
+      prior=h
+      probes++
+    }
+  }
+}
+const [x0,z0,angle]=federalFrame,c=Math.cos(angle),s=Math.sin(angle)
+const ray=new Ray(new Vector3(),new Vector3(0,1,0)),hit=new Vector3()
+for(const level of [0,1,2])for(const p of hotelBridges){
+  const b=new District(world,1080,-840,120,level,1)
+  assert(federalBridge(b,p.id))
+  for(const u of [-3.374,0,3.293]){
+    const x=x0+u*c-p.v*s,z=z0+u*s+p.v*c
+    ray.origin.set(x,world.terrain(x,z)+.132,z)
+    let low=Infinity,high=0
+    for(const {p:xyz,i} of b.batches.values()){
+      const point=j=>new Vector3(xyz[j*3]+b.ox,xyz[j*3+1],xyz[j*3+2]+b.oz)
+      for(let k=0;k<i.length;k+=3){
+        if(!ray.intersectTriangle(point(i[k]),point(i[k+1]),point(i[k+2]),false,hit))continue
+        low=Math.min(low,hit.y)
+        high=Math.max(high,hit.y)
+      }
+    }
+    assert(low-ray.origin.y>6.8&&Math.abs(low-p.soffit)<.081,'open bridge clearance '+p.id)
+    assert(Math.abs(high-p.top)<.108,'measured roof '+p.id)
+  }
+}
+const civic=[
+  [3987692,-980.46,1135.89,'path'],[3961682,-679.56,-745.66,'path'],
+  [4210992,18787.87,23847.02,'verge'],[4128401,12066.74,16406.38,'drive'],
+  [3870490,-6957.08,-9044.46,'street'],[3831229,-2931.79,-5138.38,'street']
+]
+for(const [id,x,z,kind] of civic){
+  area(x,z,171)
+  const b=new District(world,Math.floor(x/120)*120,Math.floor(z/120)*120,120,0,1)
+  const m=[...world.houses(x,z,76)].find(q=>q.id===id)
+  assert(m)
+  const p=publicApproach(b,m)
+  assert.equal(p.kind,kind,String(id))
+  assert([...publicPaths(b)].some(q=>q.x===p.x&&q.z===p.z))
+  if(kind==='street'){
+    const crossing=[...fireStationDrives(b,2)].find(q=>Math.hypot(q.ax-p.x,q.az-p.z)<.05)
+    assert(crossing)
+    assert.equal(crossing.half,p.width)
+  }
+  for(let j=0;j<=24;j++){
+    const t=j/24
+    assert(!world.blocked(p.x+t*(p.u*p.nz+p.v*p.nx),p.z+t*(p.v*p.nz-p.u*p.nx),.21,q=>q!==m),String(id))
+  }
+}
+console.log(new Set(sharedPaving.map(s=>s.name)).size,'pedestrian routes,',length.toFixed(1),
+  'm,',probes,'steps, peak',step.toFixed(4),'m,',hotelBridges.length,'airbridges,',civic.length,'public approaches')

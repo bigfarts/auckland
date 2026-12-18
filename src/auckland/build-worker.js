@@ -31,6 +31,7 @@ self.onmessage=({data})=>{
       const s=unpackSheet(data.raw,true,data.roofData,data.gradeData)
       if(data.pasture)s.pasture=data.pasture
       if(data.parcels)s.parcels=data.parcels
+      if(data.reefs)s.reefs=data.reefs
       region.tiles.set(keyOf(s.i,s.j),s)
       resetStreets(region)
       return

@@ -5,7 +5,7 @@ import {attachedPlan,attachedSides,edgePart} from './architecture-attached.js'
 import {attachedRoof} from './architecture-attached-roofs.js'
 import {terraceOpenings,terraceCuts} from './architecture-terrace-openings.js'
 import {cutWall} from './architecture-panelling.js'
-import {elevation} from './architecture-elevation.js'
+import {balcony,distantOpening} from './architecture-loggia.js'
 import {fascia} from './roofs.js'
 
 const materials={metal:'batten',brick:'archBrick',board:'siding',render:'plaster'}
@@ -20,18 +20,20 @@ function shell(b,m,q,skin){
   const usable=h-q.y>=2.31&&w>=3.05&&exposed&&!q.blank
   const salt=(seed>>>6)&1023
   const paint=shade(body,1-((seed>>>13)&7)*.0174)
-  const p={body:paint,material:materials[style],salt,modern:true,trim:q.trim}
+  const p={body:paint,material:compound?'siding':materials[style],salt,modern:true,trim:q.trim}
   b.at(e.cx,0,e.cz,e.yaw,()=>{
     b.face('far',shade(body,.446),[l,base,0],[r,base,0],[r,bottom,0],[l,bottom,0])
-    if(b.level>1){
-      if(usable)elevation(b,l,bottom,r,h,0,12,salt,paint,floors,Math.max(1,Math.round(w/3.26)),.49)
-      else b.face('far',paint,[l,bottom,0],[r,bottom,0],[r,h,0],[l,h,0])
+    const full={...q,cut:usable&&!b.level}
+    const cuts=usable&&(full.cut||q.french||b.level===2)?terraceCuts(m,full):[]
+    if(b.level===2){
+      b.face('far',paint,[l,bottom,0],[r,bottom,0],[r,h,0],[l,h,0],null,[.65,.65,.92,.92])
+      for(const f of cuts)distantOpening(b,m,q,f)
+      if(q.french)balcony(b,q,cuts.find(t=>t.french))
       return
     }
-    const full={...q,cut:usable&&!b.level}
-    const cuts=full.cut?terraceCuts(m,full):[]
-    cutWall(b,e,p,l,r,bottom,h,front&&!b.level,false,cuts)
+    cutWall(b,e,p,l,r,bottom,h,(front||q.french)&&!b.level,false,full.cut?cuts:[])
     if(usable)terraceOpenings(b,m,full)
+    if(q.french)balcony(b,q,cuts.find(t=>t.french))
     if(w<.24)return
     b.box(l+.035,(bottom+h)*.5,.024,.081,h-bottom,.081,shade(body,.777))
     b.box(0,bottom-.058,.016,w,.128,.059,shade(body,.638))
@@ -67,7 +69,9 @@ export function attachedHomes(b,m,outline,lines,colour){
       prev=q.right
     }
     fill(wall.w)
-    fascia(b,wall,p.h,skin,p.body,shade(colour,.86),b.level<2,!skin.style,materials[p.style],.116)
+    const iron=p.style==='metal'&&p.floors===3
+    fascia(b,wall,p.h,skin,p.body,shade(colour,.73),b.level<2||iron,!skin.style,
+      iron?'siding':materials[p.style],iron?.241:.116)
   }
   return true
 }

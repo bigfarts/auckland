@@ -1,4 +1,5 @@
 import {hash} from './world.js'
+import {palmSites} from './vegetation-palm-survey.js'
 import {groveData} from './outlook-vegetation-data.js'
 import * as T from '../../vendor/three/three.module.js'
 import {broadDaylight} from './outlook-sun.js'
@@ -37,9 +38,10 @@ attribute vec2 survey;
 // Mean height of shoot density in each atlas cell, calculated by
 // scripts/auckland/canopy-stands.mjs. A mature forest pine carries
 // more of its foliage up high than an open-grown tree.
-const float canopyCentre[16]=float[16](
-  .624,.697,.574,.691,.548,.431,.536,.812,
-  .755,.548,.617,.456,.641,.614,.681,.637
+const float canopyCentre[20]=float[20](
+  .624,.697,.574,.691,.548,.431,.536,.775,
+  .755,.548,.617,.456,.641,.614,.681,.637,
+  .841,.880,.745,.722
 );
 void main(){
   float h=stem.w;
@@ -52,7 +54,7 @@ void main(){
   float angle=measured?(survey.x-1.)*.000095876726:kind.z*.02454369;
   vec3 root=(modelMatrix*vec4(stem.xyz,1.)).xyz;
   root.y+=.055;
-  // The packed form codes in scripts/auckland/outlook.mjs come from
+  // The packed form codes in scripts/auckland/canopy-records.mjs come from
   // species(). Plane, lime and verge share 1, poplar uses 6, the
   // spreading and rock-bound forms of pōhutukawa share 9.
   cycle=treeCycle(root.xz);
@@ -211,11 +213,12 @@ void main(){
   vec3 d=toStand*ray;
   vec3 p=(o-shear*o.y)/extent;
   vec3 v=(d-shear*d.y)/extent;
-  // Older cached 12-form volumes retain the base form until refreshed.
-  bool extended=textureSize(stands,0).x>144;
-  float slot=extended?floor(form.w+.5):k;
+  // Keep older cached 12- and 16-form volumes usable until refreshed.
+  int width=textureSize(stands,0).x;
+  bool extended=width>144;
+  float columns=width>192?5.:extended?4.:3.;
+  float slot=form.w<4.*columns?floor(form.w+.5):k;
   bool whorls=extended&&k==5.;
-  float columns=extended?4.:3.;
   vec3 atlasScale=vec3(1./columns,.5,.5);
   vec3 cell=vec3(mod(slot,columns),mod(floor(slot/columns),2.),floor(slot/(2.*columns)));
   vec3 block=(cell+gridCentre)*atlasScale;
@@ -234,15 +237,31 @@ void main(){
     float tt=clamp(-dot(p.xz,v.xz)/max(.000001,dot(v.xz,v.xz)), -64.,64.);
     vec3 axis=p+tt*v;
     float rr=stem*(.92-.517*axis.y);
+    float topLimit=deciduous?-.477:mid-.584;
+    if(k==7.){
+      // Match the shaft beneath each fan and the characteristic sweep
+      // of the two feather palms, in the growth model's local axes.
+      bool fan=slot==16.||slot==17.;
+      float joint=fan?(slot==17.?.879:.84):slot==7.?.719:slot==18.?.529:.487;
+      float u=clamp((axis.y+.5)/joint,.0,1.);
+      vec2 displace=fan?vec2(.049*min(1.,u*1.47),u*(.118-.108*u)):
+        (slot==7.?vec2(.0028,.0818):slot==18.?vec2(-.0198,.0502):vec2(.0001,.05394))*u*(.273+.727*u);
+      tt+=dot(displace,v.xz)/max(.000001,dot(v.xz,v.xz));
+      axis=p+tt*v;
+      axis.xz-=displace;
+      rr=(slot==7.?.089:fan?.068:.065)*(1.09-.117*u)+.032*(1.-smoothstep(.0,.112,u));
+      topLimit=joint-.48;
+    }
     float diff=rr*rr-dot(axis.xz,axis.xz);
-    if(k<10.&&diff>0.&&axis.y<(deciduous?-.477:mid-.584)&&axis.y>-.5-apron/h){
+    if(k<10.&&diff>0.&&axis.y<topLimit&&axis.y>-.5-apron/h){
       contact=tt-sqrt(diff/max(.000001,dot(v.xz,v.xz)));
-      gradient=vec3(p.xz+contact*v.xz,.003).xzy/extent;
+      gradient=vec3(axis.xz+(contact-tt)*v.xz,.003).xzy/extent;
       wood=1.;
     }
   #endif
   float needles=extended?(k==4.?1.117:slot==13.?.964:1.272):1.743;
-  float leafPower=palm?(k==8.?4.537:2.6):pine?needles:slot==14.?1.244:1.;
+  float fronds=k==8.?4.537:slot>=18.?1.752:slot>=16.?1.127:width>192?1.437:2.6;
+  float leafPower=palm?fronds:pine?needles:slot==14.?1.244:1.;
   vec4 hit=vec4(0.);
   vec3 salt=vec3(seed,seed*1.347,.23);
   if(cycle.x>.002){
@@ -269,7 +288,7 @@ void main(){
       float timber=.652*max(.03,jitter);
       threshold*=mix(.787,1.,cycle.x);
       vec3 bend=((spread.gba-.5)*.753+(twig.gba-.5)*.287+(shoot.gba-.5)*.184*detail)
-        *vec3(1.,.404,1.)*(palm?.673:k==4.?.584:k==5.?.443:1.)*mix(.131,1.,cycle.x);
+        *vec3(1.,.404,1.)*(k==7.?.254:k==8.?.673:k==4.?.584:k==5.?.443:1.)*mix(.131,1.,cycle.x);
       if(whorls)bend.y*=.17;
     #endif
     // Displace the ray before intersecting the cell. Offsetting just
@@ -280,6 +299,7 @@ void main(){
     #ifndef CASTER
       float lowSpray=palm?-.181:k==3.?-.161:slot==12.?-.258:
         k==11.?-.57:k==4.?-.316:k==9.?-.422:-.398;
+      if(k==7.)lowSpray=slot==17.?.112:slot==16.?.07:-.077;
       low=max(low,lowSpray);
     #endif
     vec3 a=(vec3(-1.284,low,-1.284)-head)*inv;
@@ -496,7 +516,7 @@ export function groveMaterials(uniforms,range,active=true){
   const stands={value:null},branches={value:null}
   const shoots=active&&groveData('stands').then(data=>{
     const width=data.length/(96*96*4)
-    if(width!==192&&width!==144)throw Error('Invalid Auckland crown volume')
+    if(width!==240&&width!==192&&width!==144)throw Error('Invalid Auckland crown volume')
     const t=stands.value=new T.Data3DTexture(data,width,96,96)
     t.format=T.RGBAFormat
     t.generateMipmaps=true
@@ -519,6 +539,34 @@ export function groveMaterials(uniforms,range,active=true){
   const cast=new T.ShaderMaterial({uniforms:{sunlight:uniforms.sunlight,canopyDay,stands,branches},defines:{CASTER:1},vertexShader,fragmentShader,colorWrite:false})
   return {render,cast,ready}
 }
+// The compact sheet groups feather and fan palms together. A measured
+// fan keeps its placement seed even when a verge moves its foot. Match
+// both height and bearing near the original return, then distinguish the
+// two feather-palm sizes using the survey or woodland generation key.
+const fanProfiles=new Map()
+for(const [x,z,h,,,,datePalm] of palmSites){
+  if(datePalm)continue
+  const u=x*.01,v=z*.01
+  const yaw=Math.round(hash(u,v,1193)*.00421*128/Math.PI)&255
+  const id=256*Math.round(h*.4)+yaw
+  if(!fanProfiles.has(id))fanProfiles.set(id,[])
+  fanProfiles.get(id).push([u,v,h>165?17:16])
+}
+
+function palmProfile(x,z,h,flags,turn,key){
+  // A quarter-metre height and an eight-bit packed bearing.
+  const sites=fanProfiles.get(h*1024+turn)
+  if(sites)for(const [u,v,slot] of sites)
+    if(Math.abs(u-x)<4&&Math.abs(v-z)<4)return slot
+  if(!(flags&16)&&!(key&&key%3))return 7
+  if(!key){
+    // Woodland infills kept the hash of their original 4 m cell.
+    const cell=hash(Math.floor(x/4)*4+2,Math.floor(z/4)*4+2,2431)
+    if((Math.round(cell*.00421*128/Math.PI)&255)===turn)key=cell
+  }
+  return h<3.8||key&&key%7<4?19:18
+}
+
 export function crowns(section,material){
   const {i,j,trees}=section
   const g=new T.InstancedBufferGeometry()
@@ -535,18 +583,19 @@ export function crowns(section,material){
   for(let k=0,t=0;k<trees.stem.length;k+=4,t+=2){
     const x=trees.stem[k],y=trees.stem[k+1],z=trees.stem[k+2],h=trees.stem[k+3]
     const form=trees.kind[k],flags=trees.kind[k+1]
-    let odd=false
+    let measuredKey=0
     if(Number.isInteger(x+.5)&&Number.isInteger(z+.5)){
       const key=hash(x,z),turn=key*(.00421/(2*Math.PI))
       const angle=turn-Math.floor(turn)
       if((Math.round(angle*256)&255)===trees.kind[k+2]){
         survey[t]=1+Math.round(angle*65534)
-        odd=!!(key&1)
+        measuredKey=key
       }
     }
     // Recover the walking variants that share one packed form code.
     survey[t+1]=form===4&&(flags&16)&&h>=20?12:form===5&&h>=28?13:
-      form===1&&h<7?14:form===9&&(odd||(flags&64))?15:form
+      form===1&&h<7?14:form===9&&((measuredKey&1)||(flags&64))?15:
+      form===7?palmProfile(x,z,h,flags,trees.kind[k+2],measuredKey):form
     low=Math.min(low,y);top=Math.max(top,y+h)
   }
   g.setAttribute('survey',new T.InstancedBufferAttribute(survey,2))

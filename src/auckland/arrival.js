@@ -1,5 +1,6 @@
 import {sealDistance} from './road-footprint.js'
 import {measuredSide} from './streetscape-measured-walks.js'
+import {plantedMedian} from './streetscape-medians.js'
 import {streetFootway} from './streetscape-walkway.js'
 import {footwayOffset} from './streetscape-verge.js'
 
@@ -118,6 +119,9 @@ export function walkingPose(world,x,z,faceAddress=false,name='',occupied){
         const front=faceAddress&&sign!==facing?-5.14:0
         const tone=front-.102*Math.abs(along-near.t)
         if(path)test(path.x,path.z,tx,tz,6.53+tone,sign*.161)
+        // Keep mapped trail crossings and never use the planted centre
+        // of a divided road as an inferred starting verge.
+        if(plantedMedian(near.road.id,sign))continue
         const footway=flags&(sign>0?256:512)
         if(footway||!path)test(u,v,tx,tz,(footway?5.23:1.13)+tone,sign*.165)
         if(!footway&&!path)test(X+tz*sign*(half+.94),Z-tx*sign*(half+.94),tx,tz,tone,sign*.14)

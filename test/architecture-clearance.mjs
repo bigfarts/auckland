@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
+import {replacement,replaced} from '../scripts/auckland/architecture-renewal.mjs'
 import {unpackSheet} from '../src/auckland/archive.js'
 import {outlook} from '../src/auckland/outlook-build.js'
 import {reviewed} from '../src/auckland/architecture-clearance-data.js'
@@ -28,7 +29,7 @@ assert.equal(new Set(approved).size,approved.length)
 const library=-155258544382
 const candidates=approved.filter(id=>id< -100000000000&&id!==library)
 assert.equal(candidates.length,crowns.length)
-let removed=0,retained=0,ranges=0
+let removed=0,retained=0,ranges=0,renewed=0
 for(const [key,ids] of Object.entries(reviewed)){
   const [i,j]=key.split('_').map(Number)
   const raw=read(key,'sheets')
@@ -52,7 +53,11 @@ for(const [key,ids] of Object.entries(reviewed)){
         continue
       }
       assert(!r.slice(9).some(field=>field?.length),'Lost named or surveyed building '+id)
-      if(id<0){
+      const current=replacement(r,original)
+      if(current){
+        assert(records.has(current[0])&&current[6]===3,'Missing replacement for '+id)
+        renewed++
+      }else if(id<0){
         assert(id< -100000000000&&r[6]===1&&r[4]>=46)
         if(id===library){
           assert.equal(key,'-9_1')
@@ -101,4 +106,5 @@ for(const [key,ids] of Object.entries(reviewed)){
     'Changed geometry must be kept')
 }
 assert.equal(removed,approved.length)
+assert.equal(renewed,replaced.size)
 console.log({removed,retained,ranges,crowns:crowns.length})

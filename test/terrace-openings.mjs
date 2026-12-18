@@ -15,6 +15,12 @@ const triangles=[0,0]
 const totals={rows:0,units:0,doors:0,garages:0,windows:0,samples:0,lamps:0}
 function check(m,q){
   const cuts=terraceCuts(m,q)
+  if(q.french){
+    const balconies=cuts.filter(f=>f.storey===1)
+    assert.equal(balconies.length,1)
+    const [outer]=balconies
+    assert(outer.french&&outer.slide&&outer.x===0&&outer.c-outer.a>1.95)
+  }
   for(const kind of ['door','garage']){
     const opening=cuts.find(f=>f.kind===kind)
     const t=q[kind]

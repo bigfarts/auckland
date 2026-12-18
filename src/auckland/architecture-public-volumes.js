@@ -2,9 +2,11 @@
 // Preserve their roof shadow and leave open air above the walking surface.
 import {panmure} from './architecture-public-walk.js'
 import {waitakere,westDoor,bridgeAxis} from './architecture-public-waitakere-lane.js'
+import {federalVolumes} from './architecture-public-federal-plan.js'
 const frame=p=>[p.x,p.z,Math.atan2(p.s,p.c)]
 
 export const publicVolumes=[
+  ...federalVolumes,
   [waitakere.id,frame(waitakere),[
     // Keep the open area beneath the link and beneath the library's
     // west canopy clear so skylight can reach the recessed wall.

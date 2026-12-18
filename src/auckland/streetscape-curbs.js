@@ -2,7 +2,7 @@
 // changes both the section of the concrete and the cutout in the upper
 // terrain layer, so the footpath ramps all the way down to the channel.
 import {inGully} from './terrain-gully.js'
-import {sharedLibraryStreet} from './streetscape-lorne.js'
+import {sharedPavement} from './streetscape-lorne.js'
 import {rainGardenEdge} from './streetscape-lanes.js'
 import {lowerRoad,wellesleyEdge} from './terrain-wellesley-cut.js'
 import {inlet,catchpits,grating} from './streetscape-drains.js'
@@ -12,7 +12,20 @@ import {crossingPatch} from './streetscape-level.js'
 import {clamp,mix,noise} from './world.js'
 
 function accesses(items,paths){
-  const drives=paths.filter(p=>p.drive&&!p.joined)
+  const drives=[]
+  for(const p of paths){
+    if(!p.drive||p.joined)continue
+    if(!p.fire){drives.push(p);continue}
+    // Adjacent appliance bays share one apron. Subdivide it for the
+    // usual driveway cuts so the full entrance stays flush on bends.
+    const {ax,az,bx,bz}=p,length=Math.hypot(bx-ax,bz-az)
+    const n=Math.ceil(p.half/2.925),half=p.half/n
+    for(let i=0;i<n;i++){
+      const t=((i*2+1)*half-p.half)/length
+      const x=(bz-az)*t,z=(ax-bx)*t
+      drives.push({ax:ax+x,az:az+z,bx:bx+x,bz:bz+z,half})
+    }
+  }
   for(const {k,x,z,p,w,flags,name} of items){
     if(k!==21&&!(k===9&&(!name||flags&8)))continue
     for(let i=2;i<p.length;i+=2)drives.push({
@@ -386,7 +399,7 @@ export function createKerbs(b,kerbs,mask,res,items,paths,cuts,height,inlets){
         const mid=(u+v)*.5,mx=ax+tx*mid,mz=az+tz*mid
         if(mx<x||mz<z||mx>=x+1200||mz>=z+1200)continue
         if(lowerRoad(mx,mz,.245)||wellesleyEdge(mx,mz)||inGully(mx,mz,.55)||
-          sharedLibraryStreet(mx,mz)||rainGardenEdge(mx,mz))continue
+          sharedPavement(mx,mz)||rainGardenEdge(mx,mz))continue
         let pit
         if(height&&v-u>.927&&!profile(mid,list)){
           pit=inlet(b,mx,mz,tx,tz,nx,nz,channels,cuts)

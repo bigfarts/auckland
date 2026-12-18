@@ -93,7 +93,14 @@ export function terracePattern(m,q){
   for(const zone of ground){
     light(openings,form,q,0,q.y,q.y+step,zone,!baseCount)
   }
-  for(let i=1;i<q.floors;i++)
-    light(openings,form,q,i,q.y+i*step,q.y+(i+1)*step,[left,right],false)
+  for(let i=1;i<q.floors;i++){
+    if(i===1&&q.french){
+      // A pair of doors and two fixed sidelights serve the first-floor
+      // balcony. Its deck and sunhood use these exact vertical datums.
+      const w=Math.min(2.861,q.w-.917),floor=q.y+step
+      openings.push({kind:'light',l:-w*.5,r:w*.5,x:0,storey:1,
+        a:floor+.058,c:floor+Math.min(2.201,step-.281),slide:true,french:true})
+    }else light(openings,form,q,i,q.y+i*step,q.y+(i+1)*step,[left,right],false)
+  }
   return {openings,form}
 }

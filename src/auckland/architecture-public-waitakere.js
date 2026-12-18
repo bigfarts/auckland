@@ -87,7 +87,11 @@ function laneGallery(b,m,e,p,l,r){
   masonry(b,l,r,beam,16.134)
   masonry(b,l,-.411,low,beam)
   plinth(b,-.411,r,terrace.deck)
-  glassBand(b,-.411,r,terrace.deck,beam,257)
+  glassBand(b,-.411,1.131,terrace.deck,beam,257)
+  readingBay(b,m,e,p,1.131,11.37,terrace.deck,beam,metal,1)
+  glassBand(b,11.37,13.857,terrace.deck,beam,453)
+  readingBay(b,m,e,p,13.857,21.647,terrace.deck,beam,metal,5)
+  glassBand(b,21.647,r,terrace.deck,beam,458)
   thinGlass(b,l+1.161,-11.72,8.334,9.514,277)
   thinGlass(b,l+.921,-.746,12.315,13.214,852)
   thinGlass(b,l+1.502,r-1.041,15.037,16.025,41)
@@ -123,7 +127,10 @@ function west(b,m,e,p){
   const d=westDoor.threshold,l=-westDoor.half,r=westDoor.half,edge=.221
   const y=westLanding(d)
   b.at(0,0,d,0,()=>{
-    plinth(b,l,r,y)
+    // The north wall diverges slightly from perpendicular. Carry its
+    // brick return all the way to the back of the west portico.
+    plinth(b,-7.724,r,y)
+    masonry(b,-7.724,l,y,high)
     const L=-2.733,R=2.733
     readingBay(b,m,e,p,l,L,y,beam,steel,3)
     lobby(b,m,e,p,L,R,y,beam,true)
@@ -131,13 +138,13 @@ function west(b,m,e,p){
     glassBand(b,l,r,beam,high,964,14,2)
     upperLights(b,l,r,beam,high)
     if(b.level<2){
-      b.box(0,beam-.109,.121,5.827,.283,.199,lead)
-      b.label(p.name,0,beam-.119,.232,4.89,.249,pale,lead,'vinyl')
+      b.box(0,beam-.239,.121,5.827,.336,.199,lead)
+      b.label(p.name,0,beam-.252,.232,4.89,.251,pale,lead,'vinyl')
     }
   })
   const height=westLanding(edge)
   const pt=(x,z)=>[x,westLanding(z),z]
-  b.face('aggregate',stone,pt(l,edge),pt(r,edge),pt(r,d),pt(l,d))
+  b.face('aggregate',stone,pt(l,edge),pt(r,edge),pt(r,d),pt(-7.724,d))
   field(b,l,r,height-.388,height,edge,concrete)
   for(const side of [-1,1]){
     const u=side*(r-.181),H=beam+.377
@@ -161,7 +168,7 @@ function west(b,m,e,p){
   }
   for(let i=-4;i<=4;i++)b.line(i*1.471,y+.002,d,i*1.471,height+.002,edge,.008,.011,steel)
 }
-function underWest(b,e,i,l,r){
+function underWest(b,m,p,e,i,l,r){
   // End both side walls at the recessed front glazing. The red diagonal
   // struts support only the cantilevered canopy, not the entrance floor.
   const depth=-westDoor.threshold
@@ -169,7 +176,11 @@ function underWest(b,e,i,l,r){
   else r-=depth/.99-.021
   masonry(b,l,r,low,lower,concrete)
   if(i===16){
-    glassBand(b,l,r,lower,beam,328)
+    glassBand(b,l,l+2.466,lower,beam,327)
+    readingBay(b,m,e,p,l+2.466,l+13.766,lower,beam,metal,4)
+    glassBand(b,l+13.766,l+21.644,lower,beam,328)
+    readingBay(b,m,e,p,l+21.644,r-2.112,lower,beam,metal,7)
+    glassBand(b,r-2.112,r,lower,beam,329)
     masonry(b,l,r,beam,high)
     thinGlass(b,l+1.814,r-1.622,15.313,16.422,731)
     thinGlass(b,l+2.863,r-2.536,20.083,21.291,499)
@@ -235,7 +246,7 @@ export function waitakereLibrary(b,m,p,lines,outline){
     b.at(e.cx,0,e.cz,e.yaw,()=>{
       const l=-e.w*.5,r=-l
       if(i===17)west(b,m,e,p)
-      else if(i===16||i===0)underWest(b,e,i,l,r)
+      else if(i===16||i===0)underWest(b,m,p,e,i,l,r)
       else if(i===15)laneGallery(b,m,e,p,l,r)
       else if(i===14){
         masonry(b,l,r,low,15.93)

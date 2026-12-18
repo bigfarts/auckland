@@ -2,16 +2,14 @@
 // window cards. A modest inset protects the artwork as the mip changes.
 import {shade} from '../mesh.js'
 import {clamp} from './world.js'
+import {printUV} from './architecture-print-sheet.js'
 
 const steel=0x535454
 const nickel=0xb6b4a8
 const white=0xf9f9f4
 
 function print(b,index,l,r,y,h,z){
-  const u=index%8,v=5-Math.floor(index/8)
-  const x0=(u+.011)/8,x1=(u+.989)/8,y0=(v+.016)/6,y1=(v+.984)/6
-  const uv=index<24?[x0,y0,x1,y0,x1,y1,x0,y1]:[x0,y1,x0,y0,x1,y0,x1,y1]
-  b.face('archPrint',white,[l,y,z],[r,y,z],[r,h,z],[l,h,z],uv,[.916,.919,.984,.985])
+  b.face('archPrint',white,[l,y,z],[r,y,z],[r,h,z],[l,h,z],printUV(index),[.916,.919,.984,.985])
 }
 
 function panel(b,l,r,a,h,z,col){
@@ -71,11 +69,55 @@ function imageCase(b,id,x,y,w,metal,illuminated){
   print(b,id,a,c,low,high,.103)
 }
 
+function tapedCard(b,id,x,y,w,tilt){
+  const z=.092
+  const point=(u,v,d)=>[x+u-v*tilt,y+v+u*tilt,d]
+  function patch(material,col,l,r,a,h,d,uv){
+    b.face(material,col,point(l,a,d),point(r,a,d),point(r,h,d),point(l,h,d),uv)
+  }
+  const a=w*.5,t=w*.75
+  patch('paint',0xd8d2b9,-a-.006,a+.006,-t-.007,t+.007,z)
+  patch('archPrint',white,-a,a,-t,t,z+.0028,printUV(id))
+  for(const u of [-a+.034,a-.034]){
+    patch('paint',0xc8bc92,u-.023,u+.023,t-.012,t+.018,z+.0043)
+  }
+}
+
+function dairyWindow(b,l,r,base,head,seed,i,entry,count){
+  const gap=Math.abs(entry-i),wide=r-l
+  if(count>8&&gap>3||gap>1&&i>0&&i<count-1)return false
+  const key=(seed>>>8)+i*5
+  // The two windows beside a door and both ends can all be in view.
+  // Deal one pair to each in a fixed permutation without replacement.
+  const order=i===entry-1?0:i===entry+1?1:i===0?2:3
+  const art=j=>48+(((seed>>>8)+(order*2+j)*3)%8)
+  const side=i-entry>0?1:-1
+  const w=Math.min(wide*.419,key%3===0?.447:.382)
+  const x=(l+r)*.5
+  const lean=.004*(key%9-4)
+  if(gap===1){
+    const u=x-side*(wide-w)*.251
+    const y=Math.min(base+1.538,head-.126-w*.75)
+    tapedCard(b,art(0),u,y,w,lean)
+    if(wide>1.147&&key%3!==2)tapedCard(b,art(1),u+side*(w+.061),y-.086,w*.76,-lean*.657)
+  }else{
+    const n=wide>1.189&&key%3===1?2:1
+    for(let j=0;j<n;j++){
+      const u=x+side*((j-.5*(n-1))*(w+.091)+.103)
+      const y=base+.765+.009*j
+      tapedCard(b,art(j),u,y,w*.68,lean+.002*j)
+    }
+  }
+  return false
+}
+
 export function printWindow(b,l,r,base,head,seed,unit,stock,estate,i,entry,count,sign,frame){
   const gap=Math.abs(i-entry)
   if(estate)return gap<=2&&listings(b,l,r,base,head,i,seed,sign)
   if(!unit.label||r-l<.71||head-base<1.933)return false
   const {name='',detail=''}=unit.label
+  if(stock===1&&(detail==='convenience'||/\b(?:dairy|dairies|superette|mini mart|convenience store)\b/i.test(name)))
+    return dairyWindow(b,l,r,base,head,seed,i,entry,count)
   const cinema=/cinema|theatre|film festival/i.test(name)||detail==='cinema'
   const edge=entry===0?1:entry===count-1?-1:seed%2?-1:1
   const width=r-l

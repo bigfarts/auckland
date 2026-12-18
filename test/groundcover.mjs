@@ -215,7 +215,7 @@ console.log(spans+' live ground cells, '+(before-after)+' buried tufts excluded'
 const profiles={
   iris:[habit.agapanthus],lily:[habit.agapanthus],
   hydrangea:[habit.mophead,habit.pairedLeaves],flowers:[habit.mophead],
-  camellia:[habit.camellia],salvia:[habit.scarlet],
+  camellia:[habit.camellia],salvia:[habit.scarlet],hebe:[habit.hebe],
   citrus:[habit.meyer,habit.citrusBloom],karamu:[habit.karamu],
   lobelia:[habit.scarlet],alyssum:[habit.scarlet],
   toetoe:[habit.plume],korari:[habit.flax]
@@ -292,7 +292,7 @@ console.log(wet+' flat pond vertices, '+bank+' clipped bank vertices, '+border.s
 // planner, including the cheaper, broader middle and distant leaves.
 const plantEnvelopes={kiokio:1.14,kawakawa:1.15,creeper:1.72,flax:1.2,korari:1.22,
   iris:1.33,lily:1.33,camellia:1.19,citrus:1.16,toetoe:1.18,hydrangea:1.091,
-  sedge:1.25,fescue:1.15,hebe:1.236,salvia:1.2,astelia:1.13,nest:1.16,horoeka:1.17,karamu:.947}
+  sedge:1.25,fescue:1.15,hebe:1.115,salvia:1.2,astelia:1.13,nest:1.16,horoeka:1.17,karamu:.947}
 const pa=new T.Vector3(),pb=new T.Vector3(),pc=new T.Vector3()
 const na=new T.Vector3(),nb=new T.Vector3(),nc=new T.Vector3()
 let faces=0,perforated=0

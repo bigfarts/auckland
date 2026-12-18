@@ -1,4 +1,6 @@
 import {deckLanes} from './terrain-lanes.js'
+import {estuaryDeck,estuaryPlan,nearEstuary} from './terrain-estuary.js'
+import {estuaryMesh} from './terrain-estuary-mesh.js'
 import {gullyMesh} from './terrain-gully-deck.js'
 import {gullyWay,gullyDeck,nearGully} from './terrain-gully.js'
 import {symondsWay,symondsDeck} from './terrain-wellesley-cut.js'
@@ -26,6 +28,7 @@ export class Bridges{
   constructor(lines,motorways,fit=true){
     this.motorways=motorways
     this.surveyed=fit
+    this.estuary=[]
     this.cells=new Map()
     this.owners=new Map()
     for(const [id,k,width,lanes,flags,speed,name,p] of lightpathLines(lines)){
@@ -77,6 +80,7 @@ export class Bridges{
       if(fit){
         if(symondsWay(id))route.symonds=true
         if(gullyWay(id))route.gully=true
+        estuaryPlan(this.estuary,route,points)
         portersPlan(route,points)
         footbridgePlan(route,points)
       }
@@ -130,6 +134,10 @@ export class Bridges{
       const upper=gullyDeck(x,z,prior,preferred,margin)
       if(upper&&(!interval||upper.height>=ground&&upper.height<=ceiling))return upper
     }
+    if(this.surveyed&&nearEstuary(x,z)){
+      const upper=estuaryDeck(this.estuary,x,z,prior,margin,preferred,ground)
+      if(upper&&(!interval||upper.height>=ground&&upper.height<=ceiling))return upper
+    }
     const key=tile(x,z),options=this.cells.get(key),extra=this.decks.cells.get(key)
     let best=interval||preferred?null:this.motorways?.at(x,z,ground,prior,margin)??null
     if(!options)return extra?spanAt(extra,x,z,ground,prior,best,preferred,ceiling):best
@@ -137,7 +145,7 @@ export class Bridges{
     for(const s of options){
       const {a,b,tx,tz,d,route}=s
       if(preferred&&route.id!==preferred.id&&!(route.name&&route.name===preferred.name&&route.k<10))continue
-      if(route.symonds||route.gully)continue
+      if(route.symonds||route.gully||route.estuary)continue
       if(route.wellesley){
         const deck=footbridgeAt(s,x,z,prior,margin)
         if(deck&&(!interval||deck.height>=ground&&deck.height<=ceiling)&&(!best||!best.walk||prior==null&&deck.height>best.height||
@@ -174,7 +182,7 @@ export class Bridges{
 const concrete=0xa5a299,edgeColour=0xcfcabc
 export function bridgeMeshes(b){
   const bridges=b.region.bridges
-  if(bridges?.surveyed){symondsMesh(b);gullyMesh(b)}
+  if(bridges?.surveyed){symondsMesh(b);gullyMesh(b);estuaryMesh(b)}
   spanMeshes(b)
   const list=bridges?.owners.get(tile(b.cx,b.cz))
   if(!list)return
@@ -182,7 +190,7 @@ export function bridgeMeshes(b){
     const {a,b:end,d,x,z,route}=segment
     const {k,half,lanes,flags,ramp}=route
     if(route.id===8371382){karangahape(b,segment);continue}
-    if(route.symonds||route.gully)continue
+    if(route.symonds||route.gully||route.estuary)continue
     if(route.wellesley){footbridgeMesh(b,segment);continue}
     if(route.porters){portersMesh(b,segment);continue}
     const road=k<=9

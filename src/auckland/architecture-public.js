@@ -24,6 +24,7 @@ import {centralLibrary} from './architecture-public-central.js'
 import {albertoLane} from './architecture-public-alberto.js'
 import {panmureLibrary} from './architecture-public-panmure.js'
 import {waitakereLibrary,unitec} from './architecture-public-waitakere.js'
+import {federalBridge} from './architecture-public-federal.js'
 
 const limestone=0xd4cebd,metal=0x777977,concrete=0x938f85
 
@@ -142,6 +143,7 @@ function high(b,m,p,e,low,layer,i){
 
 export function publicBuilding(b,m,outline,lines,low){
   const {r,s,id}=m
+  if(federalBridge(b,id))return true
   if(id===-914971308&&lines.length===6)return albertoLane(b)
   if(id===3674234&&lines.length===21)return unitec(b,m,lines,outline)
   if(!publicShell(r)||bridgeClearances.has(id)||landmark(m.x,m.z,id))return false

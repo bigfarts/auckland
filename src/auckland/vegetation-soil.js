@@ -14,11 +14,19 @@ export function soilMaterials(mat){
   bed.onBeforeCompile=s=>{
     s.uniforms.mulch={value:mat.bark.map}
     s.uniforms.bedTurf={value:mat.lawn.map}
+    s.uniforms.rootMask=mat.roadFootprint?.finePaint||{value:null}
+    s.uniforms.focusPatch=mat.roadFootprint?.focusPatch||{value:new T.Vector3()}
     s.vertexShader='varying vec2 bedPosition;\n'+vergeCoordinates+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       bedPosition=surveyGrass((modelMatrix*vec4(position,1.)).xyz);
     `)
-    s.fragmentShader='varying vec2 bedPosition; uniform sampler2D mulch; uniform sampler2D bedTurf;\n'+s.fragmentShader
+    s.fragmentShader=`
+      varying vec2 bedPosition;
+      uniform sampler2D mulch;
+      uniform sampler2D bedTurf;
+      uniform sampler2D rootMask;
+      uniform vec3 focusPatch;
+    `+s.fragmentShader
       .replace('#include <map_fragment>',`
         vec3 earth=texture2D(map,bedPosition*.734).rgb;
         vec3 chips=texture2D(mulch,bedPosition*1.75).rgb;
@@ -37,9 +45,27 @@ export function soilMaterials(mat){
         soil*=mix(vec3(.994,.942,.913),vec3(.716,.749,.761),damp);
         vec3 lawn=texture2D(bedTurf,bedPosition/2.1).rgb*vec3(.139,.286,.147);
         float contact=mix(.305+.253*shallow,.982,smoothstep(.291-.137*shallow,.934-.239*shallow,edge+.054*rough));
+        // Tree wells (warm white vertex tint) sit above the painted
+        // ground. Carry the same root flare onto the mulch. The warmer
+        // brown pots and planters keep their own raised contact.
+        float rootShade=0.;
+        if(focusPatch.z>0.&&shallow<.5&&vColor.g>.837*vColor.r){
+          vec2 uv=(bedPosition-focusPatch.xy)*focusPatch.z;
+          float reach=1.-smoothstep(10.5,18.5,length(vViewPosition));
+          float fade=reach*(1.-smoothstep(.337,.466,max(abs(uv.x),abs(uv.y))));
+          if(fade>.0001){
+            float a=texture2D(rootMask,uv+.5).a;
+            rootShade=2.*(1.-a)*smoothstep(.48,.524,a)*fade;
+            contact=mix(contact,.759+.223*smoothstep(.171,.94,edge),fade);
+          }
+        }
         float bare=edge+.228*shallow*(.557-scatter);
         float blend=smoothstep(.586-.227*shallow,.787+.188*rough-.159*shallow,bare);
         diffuseColor.rgb*=mix(soil,lawn,blend)*contact;
+      `)
+      .replace('#include <opaque_fragment>',`
+        outgoingLight=max(vec3(0.),outgoingLight-reflectedLight.indirectDiffuse*(.763*rootShade));
+        #include <opaque_fragment>
       `)
   }
   const litter=mat.autumnLeaf=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})

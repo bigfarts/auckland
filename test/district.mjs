@@ -8,11 +8,13 @@ import {Region} from '../src/auckland/world.js'
 import {District} from '../src/auckland/batch.js'
 import {unpackSheet} from '../src/auckland/archive.js'
 import {resetStreets} from '../src/auckland/intersection.js'
+import {reefSheets} from '../src/auckland/shore-relation-index.js'
 
 const url=name=>new URL('../Auckland-data/'+name+'.js',import.meta.url)
 const read=name=>gunzipSync(Buffer.from(readFileSync(url(name),'utf8').split('"')[3],'base64'))
 export function district(){
   const world=new Region(),cache=new Map()
+  let reefs
   world.transport=new Transport(read('transport'))
   world.motorways=new Freeways(read('freeways'))
   world.bridges=new Bridges(JSON.parse(read('bridges').toString()),world.motorways)
@@ -23,6 +25,10 @@ export function district(){
       existsSync(url('earth/'+key))?read('earth/'+key):
       existsSync(url('grades/'+key))?read('grades/'+key):null)
     if(existsSync(url('parcels/'+key)))s.parcels=read('parcels/'+key)
+    if(reefSheets.has(key)){
+      reefs??=JSON.parse(read('reefs').toString())
+      s.reefs=reefs[key]
+    }
     cache.set(key,s)
     if(cache.size>21)cache.delete(cache.keys().next().value)
     return s

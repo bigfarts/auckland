@@ -65,6 +65,10 @@ function pocket(site,place,m,q,scheme){
       const depth=.171+radius+next(.081,.341)
       const x=cx+u*nz+depth*nx,z=cz-u*nx+depth*nz
       if(!b.covers(x,z)||h<.217||pot&&h<.358||h<.519*heights[kind])continue
+      // A French-window balcony can carry two slim posts down to
+      // the edge of the patio. Keep the leaves clear of both feet.
+      if(q.french&&Math.hypot(Math.abs(u)-(Math.min(w-.5,3.61)*.5-.052),
+        depth-1.082)<radius+.066)continue
       const zone=world.zone(x,z)
       if(zone!==16&&(zone!==0||!front&&cover<.4))continue
       if(!site.vacant(x,z,Math.max(.119,radius*.456)))continue

@@ -2,6 +2,7 @@ import * as T from '../../vendor/three/three.module.js'
 import {probeOrigin} from '../reflections.js'
 import {reflectedStreet} from '../materials.js'
 import {paneMaterials,glint} from './architecture-panes.js'
+import {domesticReflection} from './architecture-pane-optics.js'
 import {finishes} from './architecture-finishes.js'
 import {occupied,lampExposure,fixtureMaterials} from './architecture-light.js'
 import {roofMaterials} from './architecture-roof-shader.js'
@@ -193,13 +194,18 @@ const interior=`
     vec2 ripple=vec2(panel-.52,row-.5)+axis*.37;
     reflected+=vec3(Uworld*.009*ripple.x+vec3(0.,.008*ripple.y,0.));
     reflected.y+=.13*smoothstep(14.,75.,positionM.y-cameraPosition.y);
-    vec3 environment=min(vec3(4.6),paneReflection(reflected,retail?.00677:curtain?.00454:.00531,vViewPosition));
+    // A shallow plate at walking height should keep the shop across
+    // the road straight as the eye passes a tree or a parked car.
+    vec3 environment=retail?windowView(reflected,Nworld,vViewPosition,.00293+.00094*key):
+      paneReflection(reflected,curtain?.00454:.00531,vViewPosition);
+    environment=min(vec3(4.6),environment);
     vec3 skyTint=vec3(.34,.504,.713)*smoothstep(.028,.817,reflected.y);
     if(weatherMode<.5)environment=max(environment,skyTint);
     float angle=pow(clamp(1.-facing,0.,1.),4.2);
-    float strength=curtain?(form==1.?.193:.249)+.063*key:(retail?.079:.134);
+    float strength=curtain?(form==1.?.193:.249)+.063*key:.134;
     vec3 tint=curtain?normalize(pow(max(vColor.rgb,vec3(.031)),vec3(.43)))*1.417:vec3(.878,.967,1.);
-    vec3 mirror=environment*tint*(strength+.53*angle)*(.797+.314*panel);
+    float layer=retail?paneReflectance(facing,1.92+.214*key):strength+.53*angle;
+    vec3 mirror=environment*tint*layer*(.797+.314*panel);
     float incidence=smoothstep(.001,.116,dot(Nworld,sunVector));
     float sunlitBay=smoothstep(.0002,.0077,length(reflectedLight.directDiffuse));
     mirror+=sunnyPane(reflected,facing,retail?.23:.09,incidence*sunlitBay)*(curtain?1.053:.734);
@@ -244,21 +250,33 @@ const interior=`
       if(index==6.&&abs(section)>.4&&parts>.29)index=0.;
       if((index==7.||index==1.)&&abs(section)>.4&&parts>.714)index=5.;
       if(parts>.56)backUV.x=-backUV.x;
-      float frontPart=roomKey(vec2(floor(frontUV.x),salt+23.));
+      float aisleNumber=floor(frontUV.x);
+      float frontPart=roomKey(vec2(aisleNumber,salt+23.));
       if(frontPart>.56)frontUV.x=-frontUV.x;
       float layers=16.+(form-24.)*2.;
       float stock=form>=24.?layers:index;
       if(form==24.&&(flank>.5||key<.134))stock=key>.546?1.:0.;
       vec4 rear=fittings(stock,backUV);
       float frontTile=form>=24.?layers+1.:form-8.;
+      // A wide dining room has a single service counter. A food case
+      // in every window bay makes the building look like a shop strip.
+      if(form==18.&&frontage>5.5&&abs(aisleNumber)>.5)frontTile=11.;
       vec4 display=fittings(frontTile,frontUV);
       if(display.a<.85&&nearZ<journey&&max(aa.x,aa.y)<.043){
         vec2 slope=ray*vec2(frontPart>.56?-aisle:aisle,1.);
-        vec4 silhouette=cabinetEnd(frontUV,slope,journey-nearZ,form-16.,frontTile,max(aa.x,aa.y));
+        float kind=frontTile==11.?3.:form-16.;
+        vec4 silhouette=cabinetEnd(frontUV,slope,journey-nearZ,kind,frontTile,max(aa.x,aa.y));
         display=mix(display,silhouette,silhouette.a*(1.-display.a));
       }
       float cover=step(0.,frontUV.y)*step(frontUV.y,1.)*step(nearZ,journey);
       float show=display.a*cover*(frontPart>.816&&form<26.?.0:1.);
+      if(entrance>=0.&&frontUV.y<.743){
+        // Test the ray at showcase depth, not the position of the
+        // front glass. A side view can still reveal stock past a jamb.
+        float lateral=abs((room.x+ray.x*toShelf+halfWidth-entrance)/pitch.x);
+        float margin=clamp(.467/pitch.x,.465,.745);
+        show*=smoothstep(margin-.019-aaM,margin+.019+aaM,lateral);
+      }
       float ambient=(.152+.139*key)*(.649+.482*parts)*(1.-.492*flank);
       float shelf=(1.-ceiling)*(1.-floorHit);
       ${retailFloor}
@@ -366,7 +384,7 @@ export function architectureMaterials(mat){
   glass.onBeforeCompile=s=>{
     Object.assign(s.uniforms,{reflectedStreet,probeOrigin,shopStock,castStone:{value:mat.plaster.map},clay:{value:mat.brick.map}})
     s.vertexShader='varying vec4 elevation; varying vec2 shopEntry;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+decode)
-    s.fragmentShader=windows+occupied+glint+s.fragmentShader
+    s.fragmentShader=windows+occupied+glint+domesticReflection+s.fragmentShader
       .replace('#include <color_fragment>',exterior)
       .replace('#include <opaque_fragment>',interior)
   }

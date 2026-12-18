@@ -54,6 +54,7 @@ const aisles={
     [2381.6,-781.75],[2373.65,-788.9],[2370.55,-791.1],nw
   ]
 }
+export const ngaohoAisle=id=>!!aisles[id]
 
 export function ngaohoLanes(roads,i){
   for(const r of roads){
