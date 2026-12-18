@@ -4,7 +4,7 @@ import {Transport} from './transport.js'
 import {District} from './batch.js'
 import {Region} from './world.js'
 import {unpackSheet,keyOf} from './archive.js'
-import {boundaryContact} from './boundary-light.js'
+import {boundaryContact,boundaryShelter} from './boundary-light.js'
 import {rootContact} from './root-contact.js'
 import {paving,raster} from './paving.js'
 import {treesIn} from './forest.js'
@@ -52,7 +52,10 @@ self.onmessage=({data})=>{
     }
     let base,ridge
     if(task==='ridge')ridge=buildRidge(b)
-    else if(task==='ground')base=paving(b)
+    else if(task==='ground'){
+      base=paving(b)
+      if(level<2)boundaryShelter(b,base.mask,base.width,base.pad)
+    }
     else{
       homes(b)
       streetscape(b)

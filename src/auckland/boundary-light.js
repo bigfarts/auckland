@@ -29,7 +29,7 @@ function strip(e,x0,z0,step,n,radius,sample){
     for(let j=left;j<right;j++,index+=stride,along+=tz*step,d+=tx*step){
       const beyond=Math.max(0,-along,along-length)
       const r2=d*d+beyond*beyond
-      if(r2<radius*radius)sample(index,r2)
+      if(r2<radius*radius)sample(index,r2,beyond)
     }
   }
 }
@@ -74,6 +74,41 @@ export function boundaryContact(b,mask,n,pad,runs=[...boundaryRuns(b),...foundat
       const d=Math.max(0,Math.sqrt(d2)-half)*fall
       const a=255-Math.round(strength*(1-d)*(1-d)/(1+1.96*d))
       if(a<mask[k])mask[k]=a
+    })
+  }
+}
+
+// Estimate the share of overhead light hidden by a vertical screen on
+// both sides of a property line. Integrating cosine-weighted radiance
+// above a screen of height h, distance d, over a Lambertian ground plane
+// gives a blocked fraction of (1-d/hypot(d,h))/2 for a continuous row.
+// Fade short runs at their ends so gaps in that row remain open. The
+// detail patch still resolves individual trunks, posts and contact lines.
+export function boundaryShelter(b,mask,n,pad,runs){
+  const step=(b.size+2*pad)/n
+  const x=b.ox-pad+.5*step,z=b.oz-pad+.5*step
+  if(!runs)runs=[...boundaryRuns(b),...foundationRuns(b,pad+3)]
+  for(const e of runs){
+    const amount=fullness[e.kind]??1
+    if(!amount||!(e.height>0))continue
+    const h=Math.min(2.36,e.height),h2=h*h
+    const half=e.kind==='foundation'?.024:amount===1?.101:.041
+    const width=Math.hypot(e.bx-e.ax,e.bz-e.az)
+    const radius=Math.min(3.73,.51+1.59*h)
+    const strength=54*amount
+    strip(e,x,z,step,n,radius,(index,d2,end)=>{
+      const k=4*index
+      // Ground cuts retain their coverage. Only shade the upper plane.
+      if(mask[k]>132||mask[k+3]<201)return
+      const d=Math.max(0,Math.sqrt(d2)-half)
+      const open=d/Math.sqrt(d*d+h2)
+      const reach=.5*width/(.5*width+d*.38)
+      const fade=Math.max(0,(d/radius-.51)/.49)
+      const corner=1-Math.min(1,end/(.116+Math.sqrt(d2)*1.03))*.91
+      const share=(1-open)*reach*(1-fade*fade)*corner
+      // Max coverage makes this invariant to duplicate adjoining walls.
+      const a=255-Math.round(strength*share)
+      if(a<mask[k+3])mask[k+3]=a
     })
   }
 }

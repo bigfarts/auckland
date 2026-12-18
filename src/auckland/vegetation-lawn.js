@@ -269,7 +269,8 @@ function gravel(){
 
 // A folded blade can arch across a kerb even when its root is on turf.
 const meadow=(green,blue)=>green>=39&&green<=53&&blue>=7&&blue<=37
-const hard=(mask,i)=>mask[i]>4||mask[i+3]<251||mask[i+1]>35&&!meadow(mask[i+1],mask[i+2])
+// Opaque ground stores local sky shelter in alpha 201..255.
+const hard=(mask,i)=>mask[i]>4||mask[i+3]<201||mask[i+1]>35&&!meadow(mask[i+1],mask[i+2])
 const vergeGrowth=(x,z)=>Math.sin(x*.732+z*.591)*Math.sin(x*.572-z*.583)
 
 // AT's Berm maintenance guidance describes the individual upkeep of
@@ -319,7 +320,7 @@ function edgeSeeds(mask,width,ppm,pad,i,j,seed,radius){
     const start=x+((row+seed)&(skip-1))
     let m=(row*width+start)*4
     for(let col=start;col<u+ppm-.5;col+=skip,m+=skip*4){
-      if(mask[m]>4||mask[m+1]!==32||mask[m+2]>38||mask[m+3]<251)continue
+      if(mask[m]>4||mask[m+1]!==32||mask[m+2]>38||mask[m+3]<201)continue
       if(!paved(m-stride)&&!paved(m+stride)&&!paved(m-step)&&!paved(m+step))continue
       if(!roots){roots=[];rnd=jitterSeed(seed)}
       const band=rnd(.357,.638),angle=rnd(0,tau)
@@ -474,7 +475,7 @@ class Sward extends T.LOD{
       for(let idx=0;idx<(quality===2?40:24);idx+=8){
         const a=i+pattern[idx],b=j+pattern[idx+1]
         const m=(Math.floor((b+pad)*ppm)*width+Math.floor((a+pad)*ppm))*4
-        if(!meadow(mask[m+1],mask[m+2])||mask[m]||mask[m+3]<251)continue
+        if(!meadow(mask[m+1],mask[m+2])||mask[m]||mask[m+3]<201)continue
         if(beds&&inBed(beds,x+a,z+b))continue
         const light=(mask[m+1]-39)/14,age=(mask[m+2]-7)/30
         const tuft=pattern[idx+6],roll=pattern[idx+7]
@@ -567,7 +568,7 @@ class Sward extends T.LOD{
         if(d>pattern[idx+3])continue
         const mx=(a+pad)*ppm,mz=(b+pad)*ppm
         const m=(Math.floor(mz)*width+Math.floor(mx))*4
-        if(mask[m]>4||mask[m+3]<251||this.inWell?.(a,b))continue
+        if(mask[m]>4||mask[m+3]<201||this.inWell?.(a,b))continue
         const green=mask[m+1],blue=mask[m+2]
         // The feathered edge of the #000bcf pond mask can share the
         // blue values of forest or basalt, but never the turf green.

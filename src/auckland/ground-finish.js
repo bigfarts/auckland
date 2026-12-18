@@ -36,7 +36,7 @@ export function groundNormals(mat){
   tex.magFilter=T.LinearFilter
   tex.generateMipmaps=true
   tex.wrapS=tex.wrapT=T.RepeatWrapping
-  tex.anisotropy=4
+  tex.anisotropy=mat.plantQuality===2?12:mat.plantQuality?8:4
   tex.needsUpdate=true
   mat.groundNormals=tex
   return tex
@@ -133,6 +133,20 @@ vec3 turfSurface(vec2 p,vec3 tint,float exposed,bool mown){
     vec2 reach=textureLod(finePaint,focus+.5,lod+1.75).rg;
     apronDust=smoothstep(.193,.633,reach.r+reach.g)*nearEdge;
   }
+  // Past the rolling mask, read the same indicators from the
+  // per-block material map. Its twelve-centimetre texels still
+  // resolve the broader dry strip adjoining a footpath or drive.
+  float reachLand=1.-smoothstep(34.,76.,length(vViewPosition));
+  float mixLand=reachLand*(1.-nearEdge);
+  if(mixLand>.001){
+    float lod=max(0.,log2(float(textureSize(map,0).x)*(.215/124.)));
+    vec2 edge=textureLod(map,vMapUv,lod).rg;
+    vec2 swept=textureLod(map,vMapUv,lod+1.47).rg;
+    margin+=.823*smoothstep(.177,.553,edge.r+edge.g)*mixLand;
+    apronDust+=.949*smoothstep(.197,.633,swept.r+swept.g)*mixLand;
+  }
+  // In the lee of a wall the reduced wind and sun retain moisture.
+  moist+=.31*shelter;
   float water=clamp(.83*moist+.39*(1.-exposed)+.531*(stand-.665)-.349*sand,0.,1.);
   float cured=season.y*smoothstep(.009,1.05,.546+.436*exposed-.874*water);
   float dry=smoothstep(.663,1.297,.673*thatch+.386*cured+.207*margin+.093*sand-.097*water);
@@ -149,6 +163,21 @@ vec3 turfSurface(vec2 p,vec3 tint,float exposed,bool mown){
   grass*=mix(vec3(1.),vec3(.935,.957,1.115),straw);
   grass*=.631+.431*leaf;
   grass*=.745+.285*exposed;
+  // A second, coarser return from the lawn scan preserves clumps
+  // once individual leaves filter together. Keep its footprint tied
+  // to the ground axes rather than a discontinuous material ID. Local
+  // departures from the measured mean carry the colour of dried tips.
+  float middle=(.415+.585*smoothstep(.014,.071,scale))*reachLand;
+  if(middle>.001){
+    mat2 swath=mat2(.113,.077,-.077,.113);
+    vec2 place=swath*p+vec2(deep,stand)*.133;
+    vec3 tones=textureGrad(turf,place,swath*dx,swath*dy).rgb;
+    vec3 variation=tones/vec3(.3234,.2387,.1088)-1.;
+    float textureShade=clamp(variation.g,-.5,.591);
+    float mixedGrass=clamp(variation.r-variation.g,-.263,.267);
+    float stalk=1.08*textureShade+.267*mixedGrass;
+    grass*=vec3(1.)+middle*(vec3(stalk)+mixedGrass*vec3(.792,.035,-.537));
+  }
   float blades=1.-smoothstep(.017,.103,scale);
   float loose=0.;
   if(blades>.002){

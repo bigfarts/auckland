@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {boundaryContact,boundaryGrid,foundationRuns} from '../src/auckland/boundary-light.js'
+import {boundaryContact,boundaryGrid,boundaryShelter,foundationRuns} from '../src/auckland/boundary-light.js'
 import {boundaryRuns} from '../src/auckland/streetscape-fronts.js'
 import {District} from '../src/auckland/batch.js'
 import {district} from './district.mjs'
@@ -43,6 +43,47 @@ for(const [ax,az,bx,bz] of [[-5,2,10,8],[4,-4,2,20],[3,0,3,8],[4,2,5,7],[0,6,8,6
   assert.deepEqual(field(e),field(reverse))
   const first=contact(e),turn=contact({...run,bx:bz,bz:bx,ax:az,az:ax})
   for(let i=0;i<n;i++)for(let j=0;j<n;j++)assert.equal(first[side(i,j)],turn[side(j,i)])
+}
+
+// Block-scale sky exposure. A low return has less effect at the far
+// side of a lawn. The finite end of each fence keeps drives open.
+const turf=()=>Buffer.alloc(4*N,0).map((_,k)=>(k&3)===3?255:(k&3)===1?32:0)
+const fieldAt=(runs,base=turf())=>{
+  boundaryShelter(b,base,n,0,runs)
+  return base
+}
+const tall=fieldAt([run]),low=fieldAt([{...run,height:.74}])
+assert.equal(tall[side(65,47)],tall[side(65,48)])
+for(let j=48;j<92;j++)assert(tall[side(65,j)]<=tall[side(65,j+1)])
+assert(tall[side(65,48)]>=201&&tall[side(65,48)]<210)
+assert.equal(tall[side(65,94)],255)
+assert(tall[side(65,64)]<low[side(65,64)])
+assert.deepEqual(fieldAt([run,run]),tall)
+assert.deepEqual(fieldAt([{...run,ax:run.bx,bx:run.ax}]),tall)
+assert.deepEqual(fieldAt([{...run,kind:'open'}]),turf())
+const entry=fieldAt([{...run,bx:3.5},{...run,ax:5.5}])
+assert(entry[side(72,48)]>=252&&entry[side(45,48)]<210)
+const seal=turf()
+for(let i=0;i<n;i++){
+  const k=side(i,45)
+  seal[k-3]=255
+  seal[k+4*n]=i
+}
+const saved=Buffer.from(seal)
+fieldAt([run],seal)
+for(let i=0;i<n;i++)for(const j of [45,46])
+  assert.equal(seal[side(i,j)],saved[side(i,j)])
+// A continuous run crossing the tile edge is identical to a single
+// rasterisation on a grid twice as wide, including its gutter.
+const crossing={...run,ax:-1,az:1.9,bx:18,bz:7.9}
+const combined=Buffer.alloc(4*N*4,0)
+for(let k=3;k<combined.length;k+=4)combined[k]=255
+boundaryShelter({...b,size:b.size*2},combined,n*2,0,[crossing])
+for(let part=0;part<2;part++){
+  const single=turf()
+  boundaryShelter({...b,ox:part*b.size},single,n,0,[crossing])
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++)
+    assert.equal(single[side(i,j)],combined[4*(j*n*2+i+part*n)+3])
 }
 
 const city=district()

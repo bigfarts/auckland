@@ -56,17 +56,25 @@ float sealedTar=0.;
 float constructed=0.;
 float reserveWeight=0.;
 float stemShade=0.;
+float shelter=0.;
 vec3 groundTexture(vec2 xz,vec3 tint){
   vec4 sampleLayer=texture2D(map,vMapUv);
   if(sampleLayer.a<.405)discard;
   vec3 ids=sampleLayer.rgb;
+  // The worker uses the top 54 levels for the blocked part of one
+  // hemisphere. Coarser terrain hands the shade to the district grid.
+  float groundRange=length(vViewPosition);
+  if(planeBand>.5&&sampleLayer.a>.74&&groundRange<99.){
+    float cover=smoothstep(.753,.787,sampleLayer.a)*(1.-smoothstep(63.,99.,groundRange));
+    shelter=clamp((1.-sampleLayer.a)*2.361,0.,.5)*cover;
+  }
   vec2 fineUV=(xz-focusPatch.xy)*focusPatch.z;
   float rim=max(abs(fineUV.x),abs(fineUV.y));
   float sharp=1.-smoothstep(.337,.466,rim);
   if(sharp>.0001&&focusPatch.z>0.){
     vec4 fine=texture2D(finePaint,fineUV+.5);
     ids=mix(ids,fine.rgb,sharp);
-    float reach=1.-smoothstep(10.5,18.5,length(vViewPosition));
+    float reach=1.-smoothstep(10.5,18.5,groundRange);
     stemShade=2.*(1.-fine.a)*smoothstep(.48,.524,fine.a)*sharp*reach;
   }
   if(planeBand<.5&&ids.r<.195)discard;
@@ -227,11 +235,11 @@ function surface(ground,mask,mat,horizon,morph){
         // The edge of a wall, board or trunk shelters damp soil.
         // The same footprint occludes the sky even in full shade.
         diffuseColor.rgb*=1.-lipShade;
-        float wells=stemShade*planeBand*(1.-constructed);
+        float wells=max(stemShade,.667*shelter)*planeBand*(1.-constructed);
         diffuseColor.rgb*=mix(vec3(1.),vec3(.683,.594,.487),wells);
       `)
       .replace('#include <opaque_fragment>',`
-        outgoingLight=max(vec3(0.),outgoingLight-reflectedLight.indirectDiffuse*(.763*stemShade));
+        outgoingLight=max(vec3(0.),outgoingLight-reflectedLight.indirectDiffuse*max(.763*stemShade,.928*shelter));
         float range=length(vViewPosition);
         vec3 viewer=transpose(mat3(viewMatrix))*vViewPosition;
         float wideAngle=smoothstep(14.,109.,viewer.y);
