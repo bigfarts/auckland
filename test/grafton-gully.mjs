@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict'
+import {district} from './district.mjs'
+import {District} from '../src/auckland/batch.js'
+import {Stream} from '../src/auckland/stream.js'
+import {toVilla,home} from '../src/auckland/archive.js'
+import {gullyMesh} from '../src/auckland/terrain-gully-deck.js'
+import {gullyLevel,gullyXZ as pos,gullyUV,cycleFloor,gullyBand,rails,margins,
+  gullyBarrier,islandHeight} from '../src/auckland/terrain-gully.js'
+
+const {world,area}=district()
+area(1723,-105,580)
+const camera={position:{x:0,y:0,z:0}}
+const view=Object.assign(Object.create(Stream.prototype),{world,marina:{},obstacles:new Map(),
+  traffic:{used:false},trains:{},view:{camera},gardenSteps:{at:()=> -Infinity}})
+const fw=world.motorways
+let walked=0,maxStep=0,clearance=Infinity,triangles=0,transfers=0
+const mix=(a,b,t)=>a+(b-a)*t
+function follow(points,label){
+  for(const arr of [points,points.slice().reverse()]){
+    let prior=null
+    for(const [x,z,h,epsilon=.027] of arr){
+      const [a,c]=toVilla(x,z),e=(prior??h)-home.alt
+      const y=view.floor(a,c,e)+home.alt
+      const step=Math.abs(y-(prior??y))
+      assert(Math.abs(y-h)<epsilon&&step<.19,[label,'height',x,z,y,h,step].join(' '))
+      assert(!view.blocked(a,c,e),[label,'blocked',x,z,y].join(' '))
+      if(prior!=null)maxStep=Math.max(maxStep,step)
+      prior=y;walked++
+    }
+  }
+}
+
+// Across two crests on the city side and into the banking on Grafton
+// Road. Include actual ground beyond the ends of the mesh.
+for(const side of [-5.54,-2.23,2.56,5.83,8.09]){
+  const path=[]
+  for(let i=-300;i<1480;i++){
+    const u=i*.1,v=side-.00266*Math.max(0,u-55)**2
+    const h=gullyLevel(u,v)+islandHeight(u,v)
+    if(u>=-27&&u<=143.35){
+      assert(gullyBand(u,v))
+      path.push([...pos(u,v),h])
+    }else path.push([...pos(u,v),h,.449])
+  }
+  follow(path,'Wellesley '+side)
+}
+// Re-enter the same x,z from the cycleway. Neither the abutments nor
+// the signal islands above may lift or obstruct a cyclist.
+for(const u of [8.66,10,11.32]){
+  const path=[]
+  for(let i=-185;i<=178;i++){
+    const v=i*.1,h=cycleFloor(u,v)+.132
+    const [x,z]=pos(u,v)
+    if(gullyBand(u,v)){
+      const road=view.floor(...toVilla(x,z).slice(0,2),null)+home.alt
+      const gap=road-h-.862
+      clearance=Math.min(clearance,gap)
+      assert(gap>3.04&&gap<4.21)
+    }
+    path.push([x,z,h,Math.abs(v)>11.44?.34:.031])
+  }
+  follow(path,'cycleway '+u)
+}
+// Follow the surveyed motorway centre lines through all five transfers,
+// both lower roads and the diagonal across the yellow box.
+for(const [id,first,last] of [[623918617,20,34],[623918631,21,35],[88776951,0,6],
+  [635037677,0,10],[118776353,0,7],[384612543,0,10],[639167214,136,151],[156276568,65,86]]){
+  const route=fw.routes.get(id)
+  const path=[]
+  for(let j=first;j<last;j++){
+    const a=fw.station(route.first+j),b=fw.station(route.first+j+1)
+    const n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)*10)
+    for(let k=0;k<(j===last-1?n+1:n);k++){
+      const t=k/n,x=mix(a.x,b.x,t),z=mix(a.z,b.z,t),y=mix(a.y,b.y,t)+.052
+      path.push([x,z,y,.122])
+      const [u,v]=gullyUV(x,z)
+      // At the outer edge of the lower ramp the structure is
+      // 1.33 m deep. Leave five full metres above the road.
+      if(!route.gullyFrom&&gullyBand(u,v))assert(gullyLevel(u,v)-y-1.33>5)
+    }
+  }
+  follow(path,'SH16 '+id)
+  if([623918617,623918631,635037677,118776353,384612543].includes(id)){
+    const j=route.gullyFrom===1?last:route.gullyFrom-1,p=fw.station(route.first+j)
+    for(let k=0;k<=20;k++){
+      const d=mix(-p.right,p.left,k/20)
+      const [u,v]=gullyUV(p.x+p.nx*d,p.z+p.nz*d)
+      const fit=Math.abs(gullyLevel(u,v)-(p.y+.052+p.bank*d))
+      assert(fit<.042,[id,d,fit].join(' '))
+      transfers++
+    }
+  }
+}
+
+for(const line of rails)for(const [u,v] of line)assert(gullyBarrier(u,v))
+for(const strip of margins)for(const [u,l,r] of strip)assert.equal(islandHeight(u,(l+r)*.5),.128)
+for(const level of [0,1,2]){
+  const b=new District(world,1740,-180,60,level,2)
+  gullyMesh(b)
+  for(const batch of b.batches.values()){
+    for(const array of [batch.p,batch.n,batch.u,batch.c])assert(array.every(Number.isFinite))
+    triangles+=batch.i.length/3
+  }
+  const road=b.batches.get('road')
+  assert(road.i.length>3000)
+  for(let i=1;i<road.n.length;i+=3)assert(road.n[i]>.91)
+}
+console.log('Wellesley Street, Grafton Gully Cycleway and SH16',{walked,transfers,triangles,maxStep,clearance})

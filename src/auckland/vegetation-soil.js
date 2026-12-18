@@ -22,14 +22,16 @@ export function soilMaterials(mat){
         vec3 earth=texture2D(map,bedPosition*.734).rgb;
         vec3 chips=texture2D(mulch,bedPosition*1.75).rgb;
         float edge=length(vMapUv);
-        float rough=clamp(earth.g*3.7+chips.g*1.93,.11,1.);
-        if(edge>.733+.287*rough)discard;
-        vec3 soil=mix(chips*vec3(1.27,1.164,1.047),earth*vec3(.88,.904,.93),smoothstep(.36,.96,edge));
+        vec3 fine=texture2D(mulch,vec2(bedPosition.y,-bedPosition.x)*3.13).rgb;
+        float rough=clamp(earth.g*2.57+chips.g*1.16+fine.g*2.46,.11,1.);
+        if(edge>.798+.216*rough)discard;
+        vec3 soil=mix(chips*vec3(.817,.794,.893),earth*vec3(.737,.821,.914),smoothstep(.182,.874,edge));
+        soil*=clamp(.759+1.747*fine.g,.729,1.198);
         float damp=1.-smoothstep(.036,.213,earth.g+.513*chips.g);
         soil*=mix(vec3(.994,.942,.913),vec3(.716,.749,.761),damp);
         vec3 lawn=texture2D(bedTurf,bedPosition/2.1).rgb*vec3(.154,.298,.154);
         float contact=mix(.305,.956,smoothstep(.292,.935,edge+.054*rough));
-        diffuseColor.rgb*=mix(soil,lawn,smoothstep(.587,.746+.279*rough,edge))*contact;
+        diffuseColor.rgb*=mix(soil,lawn,smoothstep(.586,.787+.214*rough,edge))*contact;
       `)
   }
   const blades=mat.plantLitter=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})

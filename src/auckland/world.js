@@ -1,3 +1,4 @@
+import {nearGully,gullyGrade} from './terrain-gully.js'
 import {walkingPose} from './arrival.js'
 import {inReserve,raisedReserve} from './stokes-levels.js'
 import {stokesPoint} from './stokes.js'
@@ -126,6 +127,7 @@ export class Region{
     const base=s&&s.trackIndex!==null?trackGrade(this,s,x,z,raw):raw
     const grade=seats?seatHeight(seats,this,x,z,base):base
     const h=s&&s.retaining!==null?retainedTerrain(this,s,x,z,grade):grade
+    if(nearGully(x,z))return gullyGrade(x,z,h)
     if(s&&atPort(x,z))return quayGrade(x,z,h)
     if(x>1660&&x<1818&&z> -527&&z< -420)return quadGrade(x,z,h)
     if(x>1764&&x<1778&&z> -553&&z< -539)return libraryGrade(x,z,h)

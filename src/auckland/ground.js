@@ -4,6 +4,7 @@ import {regionalSun} from './daylight.js'
 import {broadDaylight} from './outlook-sun.js'
 import {aerialSample,flightLight} from './orthomap.js'
 import {groundFinish} from './ground-finish.js'
+import {publicPathFinish} from './access-material.js'
 import {pitchFinish} from './streetscape-court-finish.js'
 import {campusFinish} from './streetscape-campus-finish.js'
 import {lawnMesh} from './vegetation-lawn.js'
@@ -128,6 +129,7 @@ vec3 groundTexture(vec2 xz,vec3 tint){
   }
   if(label>.837&&ids.b>.012&&ids.b<.222)
     return accessMaterial(xz,path,ids,crack,soil);
+  ${publicPathFinish}
   // Mottled cement, dust and old lichen vary continuously across tiles.
   float aged=flecks(xz*.397)+.328*flecks(xz*2.745);
   float mildew=smoothstep(.852,1.132,aged+.098*soil);

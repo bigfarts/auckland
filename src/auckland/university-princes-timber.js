@@ -9,7 +9,7 @@ export const brown=0x644b39,umber=0x776e63,iron=0x544d47,slate=0x69665f,red=0xa6
 
 function boards(f,w,y,t,colour){
   let n=Math.round((t-y)/.162),h=(t-y)/n
-  if(!f.detail){f.plane(tint(colour,.917),-w,w,y,t,.018);return}
+  if(!f.detail){f.plane(f.far?colour:tint(colour,.917),-w,w,y,t,.018);return}
   for(let i=0;i<n;i++){
     const at=y+i*h,edge=at+h
     const u=i/21,v=(i+1)/21,a=(i*.381966)%1,s=a+2*w/2.4

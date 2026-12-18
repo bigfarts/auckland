@@ -1,3 +1,4 @@
+import {gullyBarrier} from './terrain-gully.js'
 import * as T from '../../vendor/three/three.module.js'
 import {SurveyWorker} from './workers.js'
 import {cloudField} from './cloud-screen.js'
@@ -21,6 +22,7 @@ import {inPlaza} from './streetscape-plaza-layout.js'
 import {lynnFloor,lynnBlocked,atStation} from './streetscape-lynn-levels.js'
 import {campusPass} from './university-levels.js'
 import {universityFloor,universityBlocked} from './university.js'
+import {publicFloor,publicBlocked} from './architecture-public-walk.js'
 import {stationFloor,stationBlocked,stationLabel} from './station-walk.js'
 import {portersBlocked} from './terrain-porters.js'
 import {StationDisplays} from './station-displays.js'
@@ -40,6 +42,7 @@ import {Bridges} from './bridges.js'
 import {Region,clamp} from './world.js'
 import {toVilla,toRegion,home} from './archive.js'
 import {treeMeshes} from './forest.js'
+import {bindBeds} from './vegetation-mulch.js'
 import {landMesh,detailSurface} from './ground.js'
 import {lettering} from './lettering.js'
 import {meshFrom} from './materials.js'
@@ -284,7 +287,11 @@ export class Stream{
     group.name='Auckland region '+item.key
     if(data.ridge)group.add(ridgeMesh(data,this.horizon,this.mat))
     if(data.base)group.add(landMesh(data.base,data,this.mat))
-    for(const part of data.parts)group.add(meshFrom(part,this.mat,data))
+    for(const part of data.parts){
+      const mesh=meshFrom(part,this.mat,data)
+      if(part.id==='plantBed')bindBeds(mesh,data,this.mat)
+      group.add(mesh)
+    }
     if(data.labels.length)lettering(group,this.mat,data.labels,data.level)
     if(data.decor?.length)mountGates(this,group,data)
     if(data.trees.length)treeMeshes(group,this.mat,data)
@@ -451,6 +458,8 @@ export class Stream{
     if(level!=null)return level-home.alt
     const campus=universityFloor(u,v,prior==null?null:prior+home.alt)
     if(campus!=null)return campus-home.alt
+    const porch=publicFloor(u,v)
+    if(porch!=null)return porch-home.alt
     const terrace=court(u,v,prior==null?null:prior+home.alt)
     if(terrace!=null)return terrace-home.alt
     const platform=lynnFloor(u,v,prior==null?null:prior+home.alt)??stationFloor(u,v,prior==null?null:prior+home.alt)
@@ -508,11 +517,12 @@ export class Stream{
     if(rail!==undefined)return rail
     if(stokesBlocked(u,v,h))return true
     if(boardLevel(u,v,h)!=null)return false
-    if(wallBlocked(u,v,h)||universityBlocked(u,v,.22,h))return true
+    if(wallBlocked(u,v,h)||universityBlocked(u,v,.22,h)||publicBlocked(u,v,.22))return true
     const academic=universityFloor(u,v,h)
     if(academic!=null&&campusPass(u,v,h))return h!=null&&Math.abs(academic-h)>1.21
     const ground=academic??stairFloor(u,v,h)??court(u,v,h)??this.world.terrain(u,v)
     const crossing=this.world.bridges.at(u,v,ground,h)
+    if(crossing?.gully)return gullyBarrier(crossing.u,crossing.v)
     if(crossing?.symonds){
       const [s]=wellesleyAxis(u,v)
       return s<firstPortal+.407||s>lastPortal-.407

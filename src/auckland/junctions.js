@@ -1,6 +1,7 @@
 // Local streets use directed segments from the same source as the kerbs.
 // Keep a single physical junction where sheets and individual ways meet.
 // Coordinates in NZTM, increasing x east, increasing z south.
+import {gullyApproach} from './terrain-gully.js'
 import {tableLift} from './streetscape-tables.js'
 import {controls} from './traffic-controls.js'
 import {clamp,mix,hash,noise,nearSegment} from './world.js'
@@ -15,9 +16,9 @@ export const aspect=(seconds,axis)=>{
 }
 export function roadLevel(world,x,z,link){
   const ground=world.terrain(x,z)
-  if(link.over){
+  if(link.over||gullyApproach(x,z,link.id)){
     const span=world.bridges?.at(x,z,ground,null,.54,link)
-    if(span&&(span.route.id===link.id||span.route.name===link.name||
+    if(span&&(span.gully||span.route.id===link.id||span.route.name===link.name||
         link.flags&2&&span.route.k>1&&span.route.k<=8))return span.height+.052
   }
   return ground+tableLift(world,x,z)

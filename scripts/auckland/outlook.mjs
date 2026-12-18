@@ -95,7 +95,8 @@ function town(s,world){
     withSeed(hash(m.x,m.z,id),()=>{
       data[5]=roofColour(r[5])
       if(k===9||dwelling(r)){
-        const p=finishes(m,housePeriod(world,m),data[5])
+        // Store the base swatch. Both loaders apply streetColour at runtime.
+        const p=finishes(m,housePeriod(world,m),data[5],true)
         data[9]=[p.body,p.salt,p.shed?10:p.period==='villa'?11:p.brick?15:p.bungalow?13:12]
       }
     })

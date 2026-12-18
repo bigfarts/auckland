@@ -143,6 +143,12 @@ def annotate(root):
     # A canopy shelters the City Campus Northern Underpass stair. Its
     # shallow roof is modelled on posts, clear of the footpath below.
     omit.add(-434843667)
+    # Current ortho and surface agree that the planar return at Corbett
+    # Scott Avenue is an overhanging broadleaf tree. Hema Road has been
+    # built across the old shed site, now at grade on the public path.
+    # Two further retired small-garage footprints here lie under
+    # measured new terrace entrances and their paved end court.
+    omit.update({-165261212226,3657533,3657979,3720967})
     lift={}
     for fid,road,k,kind,ratio,area,running,base,top,x,z,title in obj:
         if fid in shelters or fid in plain or kind==11:

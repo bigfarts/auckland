@@ -51,9 +51,10 @@ export function treesIn(b,pack=false){
     if(diameter*Math.min(rx,rz)>.2&&b.level<2){
       const lean=Math.min(.133,1.08/h)
       b.hit(x+dx*lean,z+dz*lean,rx*diameter,rz*diameter)
-      if(!corrected.wet&&!corrected.grove&&!corrected.deck&&!corrected.market&&corrected.pit===undefined)plantingBed(site,x,z,Math.min(1.391,.13+1.27*Math.sqrt(rx*rz)*diameter),corrected.key,true)
+      if(!corrected.wet&&!corrected.grove&&!corrected.deck&&!corrected.market&&!corrected.well&&corrected.pit===undefined)plantingBed(site,x,z,Math.min(1.391,.13+1.27*Math.sqrt(rx*rz)*diameter),corrected.key,true)
     }
-    if(tree.pit)treeGrate(site,tree)
+    if(tree.well)treeGrate(site,{...tree,pit:1.042,yaw:tree.well.yaw})
+    else if(tree.pit)treeGrate(site,tree)
     else if(tree.pit===0&&b.level<2)plantingBed(site,x,z,Math.min(.53,.186+rx*diameter),tree.key,true)
     if(corrected.wet)breathingRoots(site,x,z,Math.min(3.19,Math.sqrt(rx*rz)),corrected.key)
     const plant={...tree,x:x-b.ox,z:z-b.oz}
@@ -62,16 +63,14 @@ export function treesIn(b,pack=false){
     else if(plant.deck)planterShoots(b,plant)
     if(plant.market)palmGrate(site,x,z)
     b.crowns.push(plant)
-    if(tree.grove&&!tree.fittedAxes)perchedAstelia(site,plant)
+    if(tree.grove)perchedAstelia(site,plant)
   }
   campusBeds(site)
   portersBeds(b)
   wharfPlants(b)
   quayBeds(b)
   headlandSkirt(site)
-  const low=b.crowns.length
   understory(site)
-  for(let i=low;i<b.crowns.length;i++)b.crowns[i]=fitCrown(site,b.crowns[i],true)
   lightpathVerge(b)
   const jets=fountains(site)
   if(pack){

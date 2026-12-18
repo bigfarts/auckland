@@ -1,5 +1,5 @@
 import {princesPosts} from './night-lamps-campus-sites.js'
-import {campusPathLights} from './night-lamps-campus-paths.js'
+import {campusPathLights,alfredPosts} from './night-lamps-campus-paths.js'
 import {chevron} from './night-lamps-chevron.js'
 import {groundAt} from './streetscape-height.js'
 import {V,rgb} from '../mesh.js'
@@ -69,7 +69,7 @@ function belisha(b){
   }
 }
 
-function outreach(b,{angle,h,reach},yaw,base,small){
+function outreach(b,{angle,h,reach},yaw,base,small,local){
   b.at(0,0,0,angle-yaw,()=>{
     const top=h+.101,finish=reach-.301
     const r=small?.059:.05,n=b.level?4:8,sides=b.level?5:8
@@ -86,7 +86,14 @@ function outreach(b,{angle,h,reach},yaw,base,small){
     const cover=small?0x687174:0x777e80
     b.box(0,h+.073,reach-.033,.32,.094,.628,cover,'metal')
     b.box(0,h+.018,reach,.269,.026,.402,collar,'metal')
-    b.box(0,h+.008,reach,.21,.016,.328,small?0xf6f5db:0xd5d9ce)
+    if(local){
+      // A streamed pole carries its own optical centre. The surveyed
+      // Princes Street poles instead use their city-wide light records.
+      b.box(0,h+.008,reach,.21,.016,.328,0xf4f4dc,'archLantern')
+      const p=b.worldPoint(0,h,reach)
+      b.canopyLights??=[]
+      b.canopyLights.push([p.x,p.z,p.y,h,angle,1.094,9])
+    }else b.box(0,h+.008,reach,.21,.016,.328,small?0xf6f5db:0xd5d9ce)
     if(b.level)return
     b.box(0,h+.131,reach-.036,.238,.036,.463,galvanised,'metal')
     b.box(0,h+.105,reach+.267,.236,.037,.103,cover,'metal')
@@ -97,9 +104,10 @@ function outreach(b,{angle,h,reach},yaw,base,small){
   })
 }
 
-function princesPost(b,p){
-  const {x,y,z,yaw,heads,crossing}=p
-  const top=crossing?4.423:6.805
+function streetPost(b,p,local=false){
+  const {x,z,yaw,heads,crossing}=p
+  const y=local?groundAt(b,x,z)+.132:p.y
+  const top=local?5.942:crossing?4.423:6.805
   const n=b.level?5:10
   const stem=(a,d,r,t,tint)=>b.pipe([0,a,0],[0,d,0],r,tint,'metal',t,n,false)
   b.at(x,y,z,yaw,()=>{
@@ -122,7 +130,7 @@ function princesPost(b,p){
       }
     }
     stem(top-.085,top+.036,.081,.076,collar)
-    for(const head of heads)outreach(b,head,yaw,top,crossing)
+    for(const head of heads)outreach(b,head,yaw,top,crossing,local)
     b.hit(0,0,.218,.218)
   })
 }
@@ -180,7 +188,8 @@ function opal(b,x,z,h,r){
 export function campusLampPosts(b){
   const pad=b.size*.5
   if(b.cx<1630-pad||b.cx>1985+pad||b.cz< -839-pad||b.cz> -368+pad)return
-  for(const p of princesPosts)if(b.covers(p.x,p.z))princesPost(b,p)
+  for(const p of princesPosts)if(b.covers(p.x,p.z))streetPost(b,p)
+  for(const p of alfredPosts)if(b.covers(p.x,p.z))streetPost(b,p,true)
   for(const [x,z,h,r] of globes)if(b.covers(x,z))opal(b,x,z,h,r)
   campusPathLights(b)
   chevron(b)

@@ -1,3 +1,4 @@
+import {fitGullyRamps,gullyExit} from './terrain-gully.js'
 import {junctionShoulders} from './streetscape-ramps.js'
 import {fitJunctions,joinWeight,junctionBed} from './terrain-joins.js'
 import {clamp,mix} from './world.js'
@@ -43,6 +44,7 @@ export class Freeways{
     }
     this.shoulders=junctionShoulders(this)
     fitJunctions(this)
+    fitGullyRamps(this)
   }
   station(index){
     const adjusted=this.shoulders?.get(index)
@@ -81,8 +83,8 @@ export class Freeways{
         const x=(a.x+b.x)*.5,z=(a.z+b.z)*.5
         const s={a,b,x,z,d,route,tx:(b.x-a.x)/d,tz:(b.z-a.z)/d,
           first:i===route.startAt+1,last:i===route.endAt,i,
-          street:i<=route.startAt||i>route.endAt,
-          onDeck:i<=route.deckStart||i>route.deckEnd}
+          street:i<=route.startAt||i>route.endAt||i>=route.gullyFrom,
+          onDeck:i<=route.deckStart||i>route.deckEnd||i>=route.gullyFrom}
         if(x>=ox&&z>=oz&&x<ox+sector&&z<oz+sector){
           const block=key(Math.floor(x/60),Math.floor(z/60))
           if(!parts.has(block))parts.set(block,[])
@@ -226,7 +228,9 @@ export class Freeways{
       // An adjacent lower lane takes precedence in a split-level cut.
       surface+=rise*strength*ease((1.2-rise)/.53)
     }
-    return join?junctionBed(join,x,z,h,surface,weight):surface
+    const adjusted=join?junctionBed(join,x,z,h,surface,weight):surface
+    if(x>1761&&x<1776&&z> -53&&z< -38)return gullyExit(x,z,adjusted)
+    return adjusted
   }
   obscures(x,z,y,h=0,margin=.6,exclude=null,depth=1.36){
     const list=this.near(x,z)

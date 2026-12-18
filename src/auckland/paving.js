@@ -16,7 +16,7 @@ import {sportPaving} from './streetscape-court-paint.js'
 import {campusPaving} from './streetscape-campus-paving.js'
 import {glennPaving} from './university-glenn-plan.js'
 import {princeLane,princesPaint} from './streetscape-princes.js'
-import {pathMargins,accessFinish} from './access-surface.js'
+import {pathMargins,accessFinish,mappedAccess} from './access-surface.js'
 import {accessPaths,footwaySides,forecourts,forecourtBays} from './streetscape-access.js'
 import {edenPaint,lanesAcross,markings,medianLine} from './streetscape-markings.js'
 import {edenRoad} from './streetscape-eden.js'
@@ -170,7 +170,6 @@ export function raster(b,size,groundHeight=null){
   }
   const restoreWalks=b.level<2&&kerbs.length?edgeSeal(g,b,kerbs):null
   if(b.level<2||b.quality>0)hardstands(g,b,radius+pad)
-  if(b.level<2)pathMargins(g,b,pad)
   sportPaving(g,b,pad)
   trackMask(g,b)
   hamerPaint(g,b)
@@ -187,7 +186,17 @@ export function raster(b,size,groundHeight=null){
   plazaPaint(g,b)
   lynnPaving(g,b)
   const paths=b.level<2?accessPaths(b,pad+1.76):[]
-  for(const path of paths)accessFinish(g,path,!b.level)
+  // The moving 48 m mask has level 1 and the highest pixel density.
+  // It must retain the close finish of the underlying entrance slab.
+  const detail=!b.level||b.size<120
+  for(const path of paths)accessFinish(g,path,detail)
+  for(const item of items)if(item.k===21){
+    const gravel=(item.flags>>10&3)===2
+    if(gravel)stroke(g,item,item.w,GRIT)
+    else if(detail)mappedAccess(g,item)
+    else stroke(g,item,item.w,DRIVE)
+  }
+  if(b.level<2)pathMargins(g,b,pad)
   restoreWalks?.()
   for(const item of items){
     if(item.id===945992104)continue
@@ -201,9 +210,9 @@ export function raster(b,size,groundHeight=null){
         if(side&2)stroke(g,item,1.69,PATH,[],-w*.5-gap)
       }
       if(k===9&&(!item.name||flags&8))stroke(g,item,w,(port&&yardAisle(item.id))||STONE)
-    }else if(k!==17&&item.id!==971777364){
+    }else if(k!==17&&k!==21&&item.id!==971777364){
       const gravel=(flags>>10&3)===2
-      stroke(g,item,w,gravel?GRIT:k===21?DRIVE:k===11?STONE:PATH)
+      stroke(g,item,w,gravel?GRIT:k===11?STONE:PATH)
     }
   }
   gardenCourts(g,b,pad)
@@ -306,7 +315,7 @@ export function raster(b,size,groundHeight=null){
   const strip=groundHeight||b.size<120?
     createKerbs(b,kerbs,mask,size,items,paths,paint?.cuts||[],groundHeight):0
   if(groundHeight)shoulderEdges(b,mask,size,groundHeight,shoulders)
-  if(groundHeight)surfaceDetails(b,items,mask,size,paint||{cuts:[],stops:[]},groundHeight)
+  if(detail)surfaceDetails(b,items,mask,size,paint||{cuts:[],stops:[]},groundHeight)
   return {mask,width:size,pad,strip}
 }
 

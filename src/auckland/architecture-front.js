@@ -8,6 +8,7 @@ import {localStock} from './architecture-stock.js'
 import {entryPositions} from './architecture-threshold.js'
 import {localCharacter,characterPeriod,characterDetails} from './architecture-character.js'
 import {publicShell} from './architecture-public-data.js'
+import {addressRow} from './architecture-rowhouses.js'
 
 const indices=new WeakMap()
 export function *addresses(region,x,z,r){
@@ -170,6 +171,7 @@ export function frontage(b,m,lines=undefined){
   const fitted=entryPositions(region,m,lines,front,door,garage,kind)
   const result={...fitted,...treatment,near,kerb,period:kind,
     number:no?a.number:'',street:road?.name||a?.street||'',suburb:a?.suburb||''}
+  if(a)addressRow(region,m,result,lines,addresses)
   cache.set(m.id,result)
   return result
 }

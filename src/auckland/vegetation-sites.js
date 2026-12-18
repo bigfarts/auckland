@@ -16,6 +16,8 @@ import {nearCut} from './streetscape-retaining.js'
 import {campusCanopy,libraryCanopy} from './vegetation-campus.js'
 import {campusHardscape,clearFootbridge,inWellesleyCut} from './vegetation-campus-paths.js'
 import {footpathTrees} from './vegetation-pits.js'
+import {surveyedWell} from './vegetation-wells.js'
+import {falsePeak} from './vegetation-returns.js'
 import {groundStep,meshVertex,retainedHeight} from './streetscape-height.js'
 import {accessPaths,forecourts,forecourtBays} from './streetscape-access.js'
 import {clamp,nearSegment,within} from './world.js'
@@ -101,7 +103,7 @@ export class PlantingSite{
     }
     return true
   }
-  clearOfPaths(x,z,margin){
+  clearOfPaths(x,z,margin,duplicate=null){
     if(besideBoardwalk(x,z,margin*1.812))return false
     if(Math.abs(x+10541)<11&&Math.abs(z+1191)<16&&within(lincolnNorth,x,z))return false
     for(const p of this.stalls){
@@ -113,7 +115,7 @@ export class PlantingSite{
       if(r.flags&6)continue
       const half=r.k===11?Math.max(1.1,r.half):r.half
       if(pass(x,z,r)<(margin+half)**2)return false
-      if(r.k<3||r.k>8)continue
+      if(r.k<3||r.k>8||r.id===duplicate)continue
       const side=r.flags>>8&3
       if(!side)continue
       const u=(x-r.ax)*r.tx+(z-r.az)*r.tz
@@ -162,6 +164,8 @@ export class PlantingSite{
       (!t.campus||!campusHardscape(u,v,stem+.23))&&
       (t.vault===undefined||!this.world.roadAt(u,v,clearance,road))
     if(free(x,z))return {x,z,beside}
+    const well=surveyedWell(this,t,street,stem)
+    if(well)return well
     // Test the verge and the garden edge first. If the space is narrow,
     // also test along the road to either side of the drive, without
     // shifting a trunk more than a few metres away from its measured site.
@@ -203,6 +207,7 @@ export class PlantingSite{
     const offset=plumb?t.h*(t.inferred?.031:.068):t.vault!==undefined?1.277:t.kind===6||t.form==='kauri'||t.form==='norfolk'||t.form==='cedar'||t.form==='podocarp'?t.h*.081:t.h*.247+.57
     const correction=Math.min(1,offset/Math.max(.01,Math.hypot(dx,dz)))
     const tree={...t,x,z,y,beside,dx:dx*correction,dz:dz*correction}
+    if(root.well)tree.well=root.well
     if(t.measuredTop){
       if(Math.abs(t.measuredTop-y-t.h)>2.31||t.measuredTop-y<3.156||this.paved(x,z))return
       tree.h=t.measuredTop-y
@@ -253,7 +258,7 @@ export function* resolvedTrees(site,pad=0,withPits=true){
     // An existing Jellicoe Street peak is registered to the tree well below.
     if(t.key===1839231754&&Math.abs(x-666.5)<2&&Math.abs(z+1726.5)<2)continue
     if(t.key===1293995519&&Math.abs(x-638.5)<2&&Math.abs(z+1736.5)<2)continue
-    if(nonTreeReturn(x,z,t.h)||onHarbour(x,z)||inWellesleyCut(x,z,.307))continue
+    if(falsePeak(t)||nonTreeReturn(x,z,t.h)||onHarbour(x,z)||inWellesleyCut(x,z,.307))continue
     const owned=x>=b.cx-r&&x<b.cx+r&&z>=b.cz-r&&z<b.cz+r
     const y=b.ground(x,z)
     // The western airfield also spans a low tidal inlet on the survey.

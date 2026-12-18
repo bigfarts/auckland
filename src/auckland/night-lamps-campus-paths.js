@@ -1,5 +1,19 @@
 import {groundAt} from './streetscape-height.js'
 
+// Alfred Street carries buses through a narrow tree-lined campus block.
+// The poles are estimates, staggered along the two kerbs to clear the
+// shops, transit stops and stair landings. Keep the short outreaches
+// below the overhanging crowns, with their light centred on the road.
+const alfred=.37728,ac=Math.cos(alfred),as=Math.sin(alfred)
+export const alfredPosts=[
+  [17.25,4.6,1.719],[42.059,-4.198,1.648],[65.507,4.76,1.768],
+  [91.278,-3.911,1.687],[119.526,4.934,1.744],[143.102,-3.718,1.676]
+].map(([u,v,reach])=>{
+  const x=1669.6+ac*u-as*v,z=-563.15+as*u+ac*v
+  const yaw=(v>0?Math.PI:0)-alfred
+  return {x,z,yaw,heads:[{angle:yaw,h:6.874,reach}]}
+})
+
 // Symonds Street east. The V brackets and projecting reflector follow
 // the City Campus photographs. Intervals are estimates along the mapped
 // path, adjusted for tree buttresses and the Wynyard Street stairs.

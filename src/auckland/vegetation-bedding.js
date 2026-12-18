@@ -2,6 +2,7 @@
 // at walking height. Build reusable tufts rather than planar colour bands.
 import {Float32BufferAttribute} from '../../vendor/three/three.module.js'
 import {hydrangea} from './vegetation-hydrangea.js'
+import {habit,seasonalPart} from './vegetation-garden-calendar.js'
 import {jitterSeed} from './world.js'
 import {move,polar,tint,vec,limb,blade,cross,Surface,spray,axisFor} from './vegetation-geometry.js'
 
@@ -69,6 +70,7 @@ function salvia(g,level){
     const a=i*turn,dir=polar(a,i?rnd(1.216,2.851):.13,i?rnd(7.483,10.202):10.141)
     const base=polar(a,.343,-.38)
     const foot=move(base,dir,.362),tip=move(base,dir)
+    const from=g.uv.length
     const red=tint(i%2?0xad2632:0x9a261e,rnd(.782,1.071))
     if(!level){
       limb(g,[foot,tip],[.079,.035],3,red)
@@ -93,6 +95,7 @@ function salvia(g,level){
         blade(g,o,tube,side(th),(.691+.513*level)*size,vec(0,.17,0),colour,2,0)
       }
     }
+    seasonalPart(g,from,habit.scarlet,foot)
   }
 }
 

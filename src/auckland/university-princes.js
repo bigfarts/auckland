@@ -2,7 +2,7 @@ import {axis} from './university-clock-plan.js'
 import {houses,atLanding,houseSite,entrance} from './university-princes-plan.js'
 import {twentySeven,pembridge,stables} from './university-princes-bays.js'
 import {sonoma,ellesmere,hamurana} from './university-princes-verandahs.js'
-import {universityHouse,lowerHall,stair} from './university-synagogue.js'
+import {universityHouse,lowerHall,stair,bowenFloor} from './university-synagogue.js'
 
 const villa=[sonoma,ellesmere,twentySeven,hamurana,pembridge]
 export function princesBuilding(b,m){
@@ -40,8 +40,9 @@ export function princesArcade(id,x,z,r=.218){
 export function princesFloor(x,z){
   const landing=atLanding(x,z)
   if(landing!=null)return landing
-  if(x<1723||x>1780||z< -863||z> -815)return null
+  if(x<1713||x>1780||z< -863||z> -815)return null
   const [u,v]=axis(x,z)
+  if(u< -73)return bowenFloor(u,v)
   if(u> -67.61&&u< -64.96&&v>=stair.toe&&v< -145.564){
     if(v>=stair.last)return stair.top
     const index=1+Math.floor((v-stair.toe)*stair.n/(stair.last-stair.toe))

@@ -29,7 +29,7 @@ export function crownLimits(site,t){
   const reach=Math.max(t.rx,t.rz)*1.532+Math.hypot(t.dx,t.dz)*1.41+.18
   const unit=.097*h
   const cuts=[]
-  function add(nx,nz,gap,base,top,lift=true){
+  function add(nx,nz,gap,base,top,lift=true,walkDeck=false){
     if(gap>reach||top<y+.041||base>y+h*1.115)return
     const high=Math.min(23,Math.floor(2*(top-y-.055)/unit))
     const low=base?Math.max(0,Math.floor(2*(base-y-.18)/unit)):0
@@ -38,10 +38,10 @@ export function crownLimits(site,t){
     // A road may have dozens of short chords on the same alignment.
     for(const a of cuts)if(a.x*nx+a.z*nz>.969&&a.low===low&&a.high===high){
       if(a.room<=room)return
-      a.x=nx;a.z=nz;a.room=room
+      a.x=nx;a.z=nz;a.room=room;a.walkDeck=walkDeck
       return
     }
-    cuts.push({x:nx,z:nz,room,low,high,lift})
+    cuts.push({x:nx,z:nz,room,low,high,lift,walkDeck})
   }
 
   function strip(r,walk){
@@ -58,7 +58,7 @@ export function crownLimits(site,t){
     const cell=Math.floor((x+a)/60)*32768+Math.floor((z+b)/60)
     const deck=r.id&&world.bridges?.cells.has(cell)&&world.bridges.at(x+a,z+b,elevation,null,.14,r)
     if(deck){
-      add(nx,nz,gap-.139,deck.height-1.19,deck.height+top+.14)
+      add(nx,nz,gap-.139,deck.height-1.19,deck.height+top+.14,true,walk&&deck.height>y+1.78)
     }else if(!(r.flags&2)){
       // A few leaves may trail just past a kerb. Narrow verges and
       // parallel paths share that allowance but never the traffic lane.
@@ -70,7 +70,7 @@ export function crownLimits(site,t){
   for(const r of world.segments(x,z,reach+6)){
     if(r.flags&4||r.k===1||r.k===2||r.k>14&&r.k!==21)continue
     strip(r,r.k>=10&&r.k<=14)
-    if(r.k>=3&&r.k<=8&&!(r.flags&2)&&r.flags&768)
+    if(r.k>=3&&r.k<=8&&!(r.flags&2)&&r.flags&768&&r.id!==t.well?.id)
       for(const lane of vergeLanes(r))strip(lane,true)
   }
   // Ordinary route widths omit the sealed shoulders and merging

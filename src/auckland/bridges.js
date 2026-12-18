@@ -1,3 +1,5 @@
+import {gullyMesh} from './terrain-gully-deck.js'
+import {gullyWay,gullyDeck,nearGully} from './terrain-gully.js'
 import {symondsWay,symondsDeck} from './terrain-wellesley-cut.js'
 import {symondsMesh} from './terrain-wellesley-deck.js'
 import {footbridgePlan,footbridgeAt,footbridgeMesh} from './terrain-wellesley.js'
@@ -6,7 +8,7 @@ import {joinDecks,spanAt,spanMeshes} from './terrain-spans.js'
 import {joinEdges} from './terrain-span-geometry.js'
 import {alignDeck,railSlab} from './terrain-deck-caps.js'
 import {pierOnTrack} from './terrain-rail.js'
-import {landingRail,stairFlight} from './terrain-landings.js'
+import {landingRail,rampGuard,stairFlight} from './terrain-landings.js'
 import {wharfWalk} from './terrain-wharves.js'
 import {portersPlan,portersMesh,portersDeck,liftPath} from './terrain-porters.js'
 import {karangahape,southeast,cycleRim} from './karangahape.js'
@@ -73,6 +75,7 @@ export class Bridges{
       alignDeck(id,points,fit)
       if(fit){
         if(symondsWay(id))route.symonds=true
+        if(gullyWay(id))route.gully=true
         portersPlan(route,points)
         footbridgePlan(route,points)
       }
@@ -114,6 +117,10 @@ export class Bridges{
       const upper=symondsDeck(x,z,prior,preferred,margin)
       if(upper)return upper
     }
+    if(this.surveyed&&nearGully(x,z)){
+      const upper=gullyDeck(x,z,prior,preferred,margin)
+      if(upper)return upper
+    }
     const key=tile(x,z),options=this.cells.get(key),extra=this.decks.cells.get(key)
     let best=preferred?null:this.motorways?.at(x,z,ground,prior,margin)??null
     if(!options)return extra?spanAt(extra,x,z,ground,prior,best,preferred):best
@@ -121,7 +128,7 @@ export class Bridges{
     for(const s of options){
       const {a,b,tx,tz,d,route}=s
       if(preferred&&route.id!==preferred.id&&!(route.name&&route.name===preferred.name&&route.k<10))continue
-      if(route.symonds)continue
+      if(route.symonds||route.gully)continue
       if(route.wellesley){
         const deck=footbridgeAt(s,x,z,prior,margin)
         if(deck&&(!best||!best.walk||prior==null&&deck.height>best.height||
@@ -158,7 +165,7 @@ export class Bridges{
 const concrete=0xa5a299,edgeColour=0xcfcabc
 export function bridgeMeshes(b){
   const bridges=b.region.bridges
-  if(bridges?.surveyed)symondsMesh(b)
+  if(bridges?.surveyed){symondsMesh(b);gullyMesh(b)}
   spanMeshes(b)
   const list=bridges?.owners.get(tile(b.cx,b.cz))
   if(!list)return
@@ -166,7 +173,7 @@ export function bridgeMeshes(b){
     const {a,b:end,d,x,z,route}=segment
     const {k,half,lanes,flags,ramp}=route
     if(route.id===8371382){karangahape(b,segment);continue}
-    if(route.symonds)continue
+    if(route.symonds||route.gully)continue
     if(route.wellesley){footbridgeMesh(b,segment);continue}
     if(route.porters){portersMesh(b,segment);continue}
     const road=k<=9
@@ -202,7 +209,7 @@ export function bridgeMeshes(b){
       if(a.seat)footing(b,a,radius,slab,material,col,road)
       if(end.seat)footing(b,end,radius,slab,material,col,road)
     }
-    if(ramp)continue
+    if(ramp&&(k<11||k>14||b.level===2))continue
     const single=flags&1
     const above=(a.y+end.y)*.5-b.ground(x,z)
     const post=(point,size=1)=>{
@@ -217,7 +224,7 @@ export function bridgeMeshes(b){
       b.pipe([point.x,point.y-height-.46,point.z],[point.x,head,point.z],r,0x87857d,'plaster',r*(road?1.37:1),b.level?8:14)
       if(road&&!shallow)b.line(...pt(point,-radius*.84,-slab-.32),...pt(point,radius*.84,-slab-.32),.76,r*2.5,0x827f79,'plaster')
     }
-    if(Math.floor(end.len/(road?31.5:15.8))>Math.floor(a.len/(road?31.5:15.8)))post(end)
+    if(!ramp&&Math.floor(end.len/(road?31.5:15.8))>Math.floor(a.len/(road?31.5:15.8)))post(end)
     if(above>2.2&&road&&!shallow&&b.level!==2){
       for(const r of [-.69,0,.69])b.line(...pt(a,r*radius,-slab),...pt(end,r*radius,-slab),.587,.213,0x6f6d64)
     }
@@ -248,7 +255,8 @@ export function bridgeMeshes(b){
       const mid=pt({x,z,y:(a.y+end.y)*.5,nx:(a.nx+end.nx)*.5,nz:(a.nz+end.nz)*.5},r+side*.74)
       const beside=bridges.at(mid[0],mid[2],-10,mid[1],.98)
       if(beside&&beside.route!==route&&Math.abs(beside.height-mid[1])<.69)continue
-      const rail=road?segment:landingRail(segment,side)
+      let rail=road?segment:landingRail(segment,side)
+      if(ramp&&rail)rail=rampGuard(b,segment,rail,r)
       if(!rail)continue
       const parapet=road&&k<3,base=parapet?.775:road?.216:.039
       if(road)b.line(...pt(a,r,base/2),...pt(end,r,base/2),base,.227,edgeColour,'kerb')

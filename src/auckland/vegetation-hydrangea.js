@@ -2,12 +2,14 @@
 // decussate paired leaves, irregularly toothed margins and angular
 // secondaries. Young blades still cup around the inflorescence.
 import {jitterSeed} from './world.js'
+import {habit,seasonalPart} from './vegetation-garden-calendar.js'
 import {move,polar,tint,vec,limb,blade,cross,axisFor} from './vegetation-geometry.js'
 const turn=2.39996323
 
 // A floret has four broad overlapping sepals, each with a little
 // downturned edge. Petal stalks converge on the centre of the dome.
 export function blossom(g,tip,spread,colour,rnd,level){
+  const from=g.uv.length
   const n=[33,11,6][level],count=level===2?3:4
   const phase=rnd(0,6.283)
   for(let j=0;j<n;j++){
@@ -41,6 +43,7 @@ export function blossom(g,tip,spread,colour,rnd,level){
       }
     }
   }
+  seasonalPart(g,from,habit.mophead,tip)
 }
 
 function serrate(g,base,angle,width,rnd,colour,height){
@@ -98,12 +101,14 @@ export function hydrangea(g,level){
         const theta=a+1.571*j+k*Math.PI+detail(-.274,.214)
         const size=edge*(1+[0,.071,.176][level])
         const c=tint(style,detail(.756,1.216)*(.498+.557*f))
+        const anchor=g.uv.length
         if(!level)serrate(g,head,theta,size,detail,c,f)
         else{
           const d=polar(theta,size*1.666,1.01+f*.528)
           const fold=polar(theta,.136,-1.84+.777*f)
           blade(g,head,d,polar(theta+1.571,1),size*1.347,fold,c,2,0,.23)
         }
+        seasonalPart(g,anchor,habit.pairedLeaves,head)
       }
     }
     if(i<heads){

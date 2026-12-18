@@ -11,6 +11,7 @@ import {railFronts} from './architecture-porters.js'
 import {distantGarden} from './vegetation-glasshouse-distance.js'
 import {bandShell} from './vegetation-rotunda-plan.js'
 import {missingStems,appendStems} from './vegetation-pit-fill.js'
+import {filterReturns} from './vegetation-returns.js'
 import {airportBuilding,airportOutlook} from './airport-build.js'
 import {ferryBuilding} from './ferry-architecture.js'
 import {universityBuilding} from './university.js'
@@ -20,6 +21,7 @@ import {signature} from './architecture-signature.js'
 import {profile,bays} from './architecture-elevation.js'
 import {upperFloors,towerSide,separated,podiumHeight} from './architecture-towerlines.js'
 import {clamp,pathBounds} from './world.js'
+import {streetColour} from './architecture-home-colour.js'
 import {cityHeights} from './architecture-canyon.js'
 import {bridgeClearances} from './archive.js'
 
@@ -144,7 +146,8 @@ function building(b,s,r){
   if(glenfield(b,m))return
   if(stationRoof(id))return
   const domestic=Array.isArray(facade)
-  const p=domestic?{body:facade[0],salt:facade[1],form:facade[2],podium:facade[2],residential:true}:profile(m)
+  const p=domestic?{body:streetColour(m,facade[0],facade[1],facade[2],tint),
+    salt:facade[1],form:facade[2],podium:facade[2],residential:true}:profile(m)
   if(p.special==='obelisk'){signature(b,p,179.9);return}
   if(p.special==='patrick'||p.special==='trinity'||p.special==='mary'){signature(b,p,base);return}
   if(p.special==='stadium'){signature(b,p,37.8);return}
@@ -219,7 +222,7 @@ export function forest(i,j,count,view){
   }
   const trees={stem,spread,kind}
   if(extra?.length)appendStems(trees,count,extra)
-  return trees
+  return filterReturns(i,j,trees)
 }
 function unpack(i,j,b){
   const v=new DataView(b.buffer,b.byteOffset,b.byteLength)

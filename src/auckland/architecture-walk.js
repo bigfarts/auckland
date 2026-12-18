@@ -1,4 +1,5 @@
 import {airportArcade} from './airport-walk.js'
+import {porticoArcade} from './architecture-public-walk.js'
 import {ferryArcade} from './ferry-architecture.js'
 import {universityArcade} from './university.js'
 import {hallSide,walkSide} from './vegetation-glasshouse-plan.js'
@@ -124,6 +125,7 @@ export function retailWalk(m,world){
 export function insideArcade(m,x,z,r,world){
   if(m.id===rotundaID||hallSide(m.id)||walkSide(m.id))return true
   if(airportArcade(m.id,x,z,r))return true
+  if(porticoArcade(m.id,x,z,r))return true
   if(ferryArcade(m.id,x,z,r))return true
   if(universityArcade(m.id,x,z,r))return true
   if(m.id===4033606||m.id===4033608)return !kioskWall(kiosks[m.id===4033606?0:1],x,z,r)

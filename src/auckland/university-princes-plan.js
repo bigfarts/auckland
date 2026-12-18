@@ -48,7 +48,9 @@ export function entrance(f,s){
   if(f.coarse)return
   const start=step+count*run-.031,n=Math.max(2,Math.ceil((s.walk-start)/.358)),m=5
   const vertex=(j,k)=>{
-    const d=start+j*(s.walk-start)/n,x=entry+(k/m-.5)*w*.969
+    const d=start+j*(s.walk-start)/n
+    const turn=s.id===3973008?-1.144*(j/n)**1.32:0
+    const x=entry+turn+(k/m-.5)*w*.969
     const [a,,c]=f.xyz(x,0,d)
     const h=f.b.ground(a,c)+.162
     return [x,j===0?Math.max(floor-count*rise+.01,h):h,d]

@@ -35,3 +35,31 @@ vec3 accessMaterial(vec2 xz,vec3 path,vec3 mask,float crack,float weather){
 }
 `
 
+// R contains the slab finish only where B is clear of private access,
+// courts and wharf materials. G can vary between two paving types at
+// their shared edge. Keep that transition in the same mineral palette.
+export const publicPathFinish=`
+  if(label>.745&&ids.b<.012&&ids.r<.188){
+    float tone=ids.r*255.;
+    float aged=flecks(xz*.397)+.328*flecks(xz*2.745);
+    float stain=smoothstep(.713,1.19,aged+.116*soil+.13*stemShade);
+    float poured=smoothstep(.08,1.51,tone);
+    float cut=smoothstep(14.3,35.,tone);
+    float change=clamp((9.8-tone)*.023,-.217,.181)*poured;
+    vec3 paste=path*vec3(.914,.932,.934);
+    vec3 stone=stoneLayer(xz*.761,7.);
+    paste*=.782+.229*aged+.312*stone.r;
+    paste*=mix(vec3(1.),vec3(.682,.731,.553),stain*.762);
+    paste*=1.+change-.478*cut;
+    // The chamfer and broom finish disturb reflected light even when
+    // the concrete is wet. Recover a metric gradient from the mask.
+    vec2 sx=dFdx(xz),sy=dFdy(xz);
+    float area=sx.x*sy.y-sx.y*sy.x;
+    vec2 edge=dFdx(tone)*vec2(sy.y,-sy.x)+dFdy(tone)*vec2(-sx.y,sx.x);
+    edge*=.00017*sign(area)/max(.0000007,abs(area));
+    landSlope+=clamp(edge,vec2(-.139),vec2(.139));
+    landRoughness=clamp(.858+.056*stain+.16*cut-.067*old,.69,.99);
+    return paste;
+  }
+`
+

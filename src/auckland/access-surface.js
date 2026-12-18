@@ -3,9 +3,46 @@
 // Sealed street begins above 50 in R. Industrial hardstands start at 59 in B.
 import {hash,noise} from './world.js'
 import {frontageFootways} from './streetscape-fronts.js'
+import {returnPaths} from './streetscape-turns.js'
+import {trunkInPath} from './vegetation-measured.js'
 
 const finishes=[8,18,28,38,48]
 const concrete='#00ff00'
+function turnMargin(g,a,turn){
+  // A chord extended to a tangential walking line leaves an isolated
+  // rectangle at a turning head. Join the fence to the real curve.
+  const {road:r}=a,p=r.r[7]
+  const ox=r.bx-p[r.vertex]*.05,oz=r.bz-p[r.vertex+1]*.05
+  const dx=a.bx-a.ax,dz=a.bz-a.az
+  const length=Math.hypot(dx,dz),extend=.184/length
+  const count=Math.ceil((length+.368)/.685)
+  let last
+  for(let i=0;i<=count;i++){
+    const t=(1+extend*2)*i/count-extend
+    const x=a.ax+t*dx,z=a.az+t*dz
+    let radius=2.256**2,near
+    for(const points of [turn.positive,turn.negative]){
+      for(let j=1;j<points.length;j++){
+        const u=points[j-1],v=points[j],tx=v.x-u.x,tz=v.z-u.z
+        const t=Math.min(1,Math.max(0,((x-ox-u.x)*tx+(z-oz-u.z)*tz)/(tx*tx+tz*tz)))
+        const bx=ox+u.x+t*tx,bz=oz+u.z+t*tz
+        const d=(x-bx)**2+(z-bz)**2
+        if(d>=radius||(bz-z)*dx<(bx-x)*dz)continue
+        radius=d
+        near={x,z,bx,bz}
+      }
+    }
+    if(near&&last){
+      g.moveTo(last.x,last.z)
+      g.lineTo(x,z)
+      g.lineTo(near.bx,near.bz)
+      g.lineTo(last.bx,last.bz)
+      g.closePath()
+    }
+    last=near
+  }
+}
+
 export function pathMargins(g,b,pad){
   g.fillStyle=concrete
   g.beginPath()
@@ -13,13 +50,60 @@ export function pathMargins(g,b,pad){
     // A forecourt bounded by the back of a public footpath and a fence
     // often contains a sliver of turf too narrow to support any planting.
     if(Math.max(a.gapA,a.gapB)>1.078||Math.min(a.gapA,a.gapB)<-.859)continue
-    g.moveTo(a.ax,a.az)
-    g.lineTo(a.bx,a.bz)
-    g.lineTo(a.vx,a.vz)
-    g.lineTo(a.ux,a.uz)
+    if(trunkInPath(a.ax,a.az,a.bx,a.bz,Math.max(0,a.gapA,a.gapB)))continue
+    const r=a.road,turn=returnPaths(r.k,r.flags,r.half,r.r[7])
+    if(turn){turnMargin(g,a,turn);continue}
+    // A small overlap bridges the installation gap left between the
+    // two last fence posts, including on skewed adjoining boundaries.
+    const dx=a.bx-a.ax,dz=a.bz-a.az,extension=.179/Math.hypot(dx,dz)
+    const x=dx*extension,z=dz*extension
+    g.moveTo(a.ax-x,a.az-z)
+    g.lineTo(a.bx+x,a.bz+z)
+    g.lineTo(a.vx+x,a.vz+z)
+    g.lineTo(a.ux-x,a.uz-z)
     g.closePath()
   }
   g.fill()
+}
+
+// Follow the surveyed path right through bends in shared drives. Give
+// the whole way one mix and joint spacing. The public walk is laid last.
+export function mappedAccess(g,{x,z,p,w,id,flags}){
+  const stone=(flags>>10&3)===1
+  const pitch=2.78+noise(id,48)*.83,half=w*.5
+  const blue=!stone&&noise(id,107)<.231?18:8
+  const colour=wear=>'rgb('+wear+',219,'+blue+')'
+  g.save()
+  g.lineCap='round'
+  g.setLineDash([])
+  g.beginPath()
+  for(let i=0;i<p.length;i+=2)g.lineTo(x+p[i]*.05,z+p[i+1]*.05)
+  for(const [step,tone] of [[0,11],[.081,4],[.174,0]]){
+    g.lineWidth=Math.max(.1,w-step)
+    g.strokeStyle=colour(tone)
+    g.stroke()
+  }
+  g.lineCap='butt'
+  g.beginPath()
+  let t=pitch*.516
+  for(let i=2;i<p.length;i+=2){
+    const dx=(p[i]-p[i-2])*.05,dz=(p[i+1]-p[i-1])*.05
+    const length=Math.hypot(dx,dz)
+    if(length<.002)continue
+    const tx=dx/length,tz=dz/length,r=half-.033
+    for(;t<length;t+=pitch){
+      const u=x+p[i-2]*.05+tx*t,v=z+p[i-1]*.05+tz*t
+      g.moveTo(u-tz*r,v+tx*r)
+      g.lineTo(u+tz*r,v-tx*r)
+    }
+    t-=length
+  }
+  for(const [width,tone] of [[.048,11],[.014,41]]){
+    g.strokeStyle=colour(tone)
+    g.lineWidth=width
+    g.stroke()
+  }
+  g.restore()
 }
 
 export function finishFor(path){
@@ -47,6 +131,16 @@ export function accessFinish(g,path,close){
   const start=drive?-.172:-.235
   const stop=length+(joined?half*.412:.16)
   g.fillRect(-half,start,2*half,stop-start)
+  if(path.landing){
+    const {sign,l,r,a,c}=path.landing
+    g.beginPath()
+    g.moveTo(sign*(half-.058),l)
+    g.lineTo(sign*(half+a),l)
+    g.lineTo(sign*(half+c),r)
+    g.lineTo(sign*(half-.058),r)
+    g.closePath()
+    g.fill()
+  }
   if(strips){
     // Wheel strips meet in a single splayed entry rather than leaving
     // grass through the crossing from kerb to property.

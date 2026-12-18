@@ -25,6 +25,7 @@ import {cornice} from './architecture-victorian.js'
 import {recoverRoof} from './architecture-recovery.js'
 import {shelter,soffit} from './architecture-overhang.js'
 import {partyLevel,domesticFittings} from './architecture-household.js'
+import {coordinatedPaint} from './architecture-home-colour.js'
 
 const offwhite=0xf2efe6
 const weatherboard=[0xe8e3d4,0xf0efe7,0xd9dfdf,0xc5ccc6,0xe2dccb,0xf4eee3,0x9faba7,0xc3b597,0x808e94,0xe5dfd4,0xd9d8d2]
@@ -37,7 +38,7 @@ const accents=[0x34524d,0x554339,0x39584e,0x334352,0x506267,0x62403a,0xe2e0d1,0x
 const aluminium=[0x303333,0x242725,0x4f585d,0x747570,0x393c3b]
 const hardware=[0x576769,0xb6b9b2,0x7b8684,0xc3c3ba,0xa7ada7]
 
-export function finishes(m,period,roof){
+export function finishes(m,period,roof,archive=false){
   const old=period==='villa'||period==='bungalow'
   const modern=period==='modern'||period==='terrace'
   const shed=period==='shed',brick=period==='brick'
@@ -64,9 +65,10 @@ export function finishes(m,period,roof){
     body=[0xd5d2c0,0xede8d9,0x9db1ae,0xc4d2cd,0xd3be9d,0xd6d6d3][salt%6]
   if(treatment.pavilion&&treatment.family===5&&material==='siding'&&pattern<.483)
     body=[0x808276,0x5b6866,0x847868,0xd9d7cb][salt%4]
-  return {...treatment,period,old,modern,brick:material==='archBrick',shed,bungalow:period==='bungalow',compact,
+  const p={...treatment,period,old,modern,brick:material==='archBrick',shed,bungalow:period==='bungalow',compact,
     id:m.id,salt,body,frame,trim,accent,
     material,roof,skin:tiled?'panTiles':'roof'}
+  return archive?p:coordinatedPaint(m,p)
 }
 
 function boot(b,skin,x,z,c,s,w,d){
@@ -260,7 +262,7 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
     for(const {l,r,windows:centres} of openings){
       const width=r-l,x=(l+r)*.5
       const spanDeck=Math.min(width,8.117)
-      const outdoor=street&&j===1&&width>3.657&&!old&&noise(e.cx,e.cz,p.id+78)<(p.modern?.69:.22)&&
+      const outdoor=street&&j===1&&width>3.657&&!old&&(p.rowDeck??noise(e.cx,e.cz,p.id+78))<(p.modern?.69:.22)&&
         Math.max(grade(x-spanDeck*.5,1.083),grade(x+spanDeck*.5,1.083))<y-.467&&
         vacant(x,spanDeck,1.103)&&vacant(x,spanDeck,.433)
       if(outdoor){
@@ -336,6 +338,38 @@ function openings(b,e,p,layout,plan,grade,high,street){
   }
 }
 
+// Separate entrances, landing levels and living bays follow actual
+// address rows under one surveyed roof. Keep the colours, cornice,
+// roof edges and storey count coordinated across adjoining homes.
+function rowElevation(b,p,layout,grade,under,low,high,rows,skin){
+  const rowDeck=noise(layout.front.cx,layout.front.cz,p.id+78)
+  for(let i=0;i<layout.units.length;i++){
+    const {local:f,localSteps:s,mid}=layout.units[i]
+    const e=f.front,w=e.w,l=-.5*w,r=.5*w
+    const field=(u,v)=>grade(u+mid,v)
+    const band=terrainBand(field,w,under,b.level)
+    const level=Math.min(s.y,high-1.916)
+    const bottom=Math.min(level-.209,high-.546)
+    const salt=(p.salt+(i%2)*93+Math.floor(i/2)*8)&1023
+    const q={...p,receiver:null,salt,roomSalt:(i+1)*2741,rowDeck,rowSalt:p.salt}
+    b.at(mid,0,0,0,()=>withSeed(hash(e.cx,e.cz,p.id),()=>{
+      const plan=openingPlan(b,e,q,f,field,level,high,rows,true,true,s)
+      foundation(b,q,band,l,r,bottom,field,f.garage,s,true,plan.roller)
+      wall(b,e,q,l,r,bottom,high,true,false,plan.cuts)
+      shadeEave(b,q,e,band.foot,bottom,high,q.material==='siding',field)
+      composition(b,e,q,plan,level,high,rows,true)
+      periodWindows(b,q,e,plan,level,high)
+      cornice(b,q,e,skin,low,high,plan)
+      openings(b,e,q,f,plan,field,high,true)
+      if(i&&q.modern){
+        const h=high-bottom
+        b.box(l,bottom+h*.5,.078,.151,h,.186,q.frame,'paint',.637)
+        if(!b.level)b.box(l+.003,bottom+h*.5,.173,.031,h,.017,shade(q.frame,.434))
+      }
+    }))
+  }
+}
+
 export function residence(b,m,outline,lines,low,under,roofColour){
   const s=m.s,r=recoverRoof(m.r)
   const full=b.level<2
@@ -388,6 +422,16 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     const accent=p.modern&&!main&&w>=1.14&&noise(cx,cz,p.id+403)<.413
     b.at(cx,low,cz,e.yaw,()=>withSeed(hash(e.cx,e.cz,p.id),()=>{
       const l=-w*.5,r=w*.5,bottom=Math.min(level-.209,height-.546)
+      if(main&&layout.units){
+        rowElevation(b,p,layout,grade,under,low,height,rows,skin)
+        if(!inset){
+          barge(b,e,skin,low,p,height)
+          pavilionEdge(b,e,p,skin,low,height,over)
+          gutter(b,e,p,grade,skin,low,over,height)
+          rafters(b,e,p,skin,low,height,over,true)
+        }
+        return
+      }
       if((!facade&&!p.shed)&&w>1.384){
         const form=p.period==='villa'?11:p.brick?15:p.bungalow?13:12
         if(bottom>foot)b.face('far',shade(p.body,.506),[l,foot,0],[r,foot,0],[r,bottom,0],[l,bottom,0])

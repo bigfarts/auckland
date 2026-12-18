@@ -1,4 +1,5 @@
 import * as T from '../../vendor/three/three.module.js'
+import {joineryMaterial} from './architecture-joinery-finish.js'
 
 // Interlocking concrete roof tiles, and narrow vertical battens on newer
 // homes. Generate the relief and the colour together so the overlap shadow
@@ -180,6 +181,7 @@ function veil(){
     side:T.DoubleSide,alphaTest:.365})
 }
 export function finishes(mat){
+  mat.joinery=joineryMaterial()
   mat.asbVeil=veil()
   mat.archScreen=screen()
   mat.archBlock=blocks(mat.plaster.map)

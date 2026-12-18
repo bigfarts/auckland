@@ -58,7 +58,9 @@ function shape(p,half){
     }
     across=Math.min(across,hi-lo)
   }
-  if(across>2*(r-.546))return
+  // Both edges of an inner path need to fit on the central island.
+  // A centreline-only clearance folds the walk back through the bulb.
+  if(across>2*(r+width))return
   const a=path[0].t,c=path.at(-1).t
   const lead=first!==start?direction(at(start-step),centre):
     direction({x:c.tx,z:c.tz},{x:a.tx,z:a.tz})
@@ -124,4 +126,32 @@ export function curvedFootway(g,item,offset){
     else g.moveTo(a,c)
   }
   return true
+}
+
+// A frontage outside a tight bend may be past both ends of the short
+// road chord nearest the house. Drop the entrance onto the actual
+// curved footpath and continue in the same direction to the kerb.
+export function turningFront(road,front){
+  const p=road.r[7],i=road.vertex
+  const loop=returnPaths(road.k,road.flags,road.half,p)
+  if(!loop)return
+  const ox=road.bx-p[i]*.05,oz=road.bz-p[i+1]*.05
+  const x=front.cx-ox,z=front.cz-oz
+  let distance=23.77,frame
+  for(const points of [loop.positive,loop.negative]){
+    for(let j=1;j<points.length;j++){
+      const a=points[j-1],c=points[j],u=c.x-a.x,v=c.z-a.z
+      const t=Math.min(1,Math.max(0,((x-a.x)*u+(z-a.z)*v)/(u*u+v*v)))
+      const ax=a.x+u*t,az=a.z+v*t
+      const d=Math.hypot(x-ax,z-az)
+      if(d>=distance||d<.268)continue
+      const nx=(x-ax)/d,nz=(z-az)/d
+      const sign=Math.sign(road.tz*nx-road.tx*nz)
+      if(!sign||nx*front.nx+nz*front.nz>-.491)continue
+      const path=2.23
+      frame={x:ox+ax-nx*path,z:oz+az-nz*path,tx:-sign*nz,tz:sign*nx,nx,nz,depth:path+d,path}
+      distance=d
+    }
+  }
+  return frame
 }

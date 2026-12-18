@@ -61,6 +61,8 @@ export function windowRuns(id,period,e,door,garage,street=true,cottage=false,pav
 
 export function frontWindows(m,layout){
   if(!layout?.front||layout.period==='shed')return []
+  if(layout.units)return layout.units.flatMap(({local,mid})=>
+    frontWindows(m,local).map(q=>({...q,t:q.t+mid})))
   const {period,front:e,door,garage}=layout
   return windowRuns(m.id,period,e,door,garage,true,layout.cottage,layout.pavilion).flatMap(run=>run.windows.map(p=>({
     ...p,x:e.cx+e.nz*p.t,z:e.cz-e.nx*p.t

@@ -1,12 +1,15 @@
+import {groveData} from './outlook-vegetation-data.js'
 import * as T from '../../vendor/three/three.module.js'
 import {broadDaylight} from './outlook-sun.js'
 import {lowSun} from './vegetation-horizon-light.js'
 import {occupation} from './outlook-town.js'
+import {canopyGLSL} from './canopy-calendar.js'
 
-// The quad bounds an intersection problem, it has no visible surface of
-// its own. Trace the eye (or solar) ray through a group of displaced
-// ellipsoids. Store the intersection depth so nearby trees interleave and
-// flyovers see the tops of the crowns. A thin second volume is the shaft.
+// Each instance is a measured plant. A single conservative quad bounds
+// the camera or solar rays through a scaled and sheared 3D field of the
+// corresponding walking model. The field stores the actual shoot and
+// woody branch distributions separately, so a winter tree keeps all of
+// its forks while it sheds leaves and its shadow changes accordingly.
 const common=`
 uniform vec3 sunlight;
 uniform vec3 solarFlux;
@@ -20,8 +23,11 @@ varying vec3 lean;
 varying vec4 form;
 varying vec4 crown;
 varying float apron;
+varying float shrubVisibility;
+varying vec4 cycle;
+varying float treeSeed;
 `
-const vertexShader=common+occupation+`
+const vertexShader=common+occupation+canopyGLSL+`
 attribute vec4 stem;
 attribute vec4 spread;
 attribute vec4 kind;
@@ -32,16 +38,32 @@ void main(){
   float salt=kind.w/255.;
   float wet=mod(floor(kind.y/32.),2.);
   float grove=mod(floor(kind.y/16.),2.);
-  float match=wet>.5?310.:h<1.5?48.:h<5.?78.:310.;
+  float match=wet>.5?310.:h<1.5?47.:h<5.?77.:310.;
   float angle=kind.z*.02454369;
   right=mat3(modelMatrix)*vec3(cos(angle),0.,-sin(angle));
   vec3 root=(modelMatrix*vec4(stem.xyz,1.)).xyz;
-  root.y+=.056;
+  root.y+=.055;
+  // The packed form codes in scripts/auckland/outlook.mjs come from
+  // species(). Plane, lime and verge share 1, poplar uses 6, the
+  // spreading and rock-bound forms of pōhutukawa share 9.
+  cycle=treeCycle(root.xz);
+  treeSeed=treePhase(root.zx+vec2(.5,1.5));
+  if(k!=1.&&k!=6.)cycle.xyz=vec3(1.,0.,0.);
+  // Short verge ornamentals share the later spring flush of the
+  // walking sprays. The survey groups these with the avenue trees.
+  if(k==1.&&h<7.&&treeSeed>.62){
+    float late=canopyDay+26.*(treePhase(root.xz)-.5);
+    if(late>218.)cycle.x=smoothstep(269.,302.,late);
+  }
+  if(k!=9.)cycle.w=0.;
   float gap=distance(root.xz,cameraPosition.xz);
   #ifndef CASTER
     root.y-=min(18.,gap*gap*.000000059);
   #endif
-  float range=distance(cameraPosition,root+vec3(0.,h*.5,0.));
+  // Match vegetation-materials.js for the short-plant transition:
+  // canonical height in the local model is 97% of the survey height.
+  float range=distance(cameraPosition,root+vec3(0.,h*.3492,0.));
+  shrubVisibility=1.;
   apron=.293+groundDrop*.25+.77*(1.-smoothstep(310.,961.,gap));
   float radius=clamp(.7*h+.3*max(spread.x,spread.y)*.1,1.,28.);
   float outer=groveLimit*mix(.724,1.,smoothstep(2.,7.,h));
@@ -51,6 +73,7 @@ void main(){
     // in. Suppressing it before its walking mesh arrives leaves an empty
     // circle around a newly selected viewpoint.
     if(range<match+radius&&!resident(floor(stem.xz/60.)))match=-1.;
+    if(match>0.&&match<80.)shrubVisibility=smoothstep(match-14.,match,range);
     // Stagger the overlap with the 12 m stand layer in world space.
     // A screen-space threshold over a skyline reads as a mesh pattern
     // when a long lens resolves individual trees on the boundary.
@@ -69,14 +92,10 @@ void main(){
   float center=palm?.814:k==3.?.757:k==1.?.646:tall?.559:
     k==10.||k==11.?.493:k==9.?.538:.591;
   center+=high*(palm?.067:k==2.?.218:k==9.?.127:tall?.139:.111);
-  float width=palm?1.016:tall?.905:k==11.?.889:k==10.?.872:k==9.?1.117:1.024;
-  float height=1.-center;
-  vec2 axes=max(vec2(.29),spread.xy*.1*width)*keep;
-  extent=vec3(axes.x,h*height,axes.y);
+  vec2 axes=max(vec2(.29),spread.xy*.1)*keep;
+  extent=vec3(axes.x,h,axes.y);
   lean=mat3(modelMatrix)*vec3((spread.z-128.)/12.,0.,(spread.w-128.)/12.)*keep;
-  float axial=center*1.14;
-  middle=root+vec3(0.,h*center,0.)+lean*axial;
-  float widthM=max(axes.x,axes.y)*1.333+.176+length(lean)*.657;
+  middle=root+vec3(0.,h*.5,0.)+lean*.639;
   #ifdef CASTER
     vec3 front=sunlight;
   #else
@@ -84,7 +103,10 @@ void main(){
   #endif
   vec3 across=normalize(vec3(front.z+.00001,0.,-front.x));
   vec3 vertical=cross(front,across);
-  float ry=h*.594*vertical.y+widthM*abs(front.y);
+  vec2 planar=vec2(dot(across,right),dot(across,vec3(-right.z,0.,right.x)));
+  float widthM=length(axes*planar)*1.313+.163+abs(dot(lean,across))*.652;
+  float heightM=length(axes*planar.yx)*1.313+.163+abs(dot(lean,front))*.65;
+  float ry=h*.586*vertical.y+heightM*abs(front.y);
   vec3 centre=root+vec3(0.,h*.509,0.)+lean*.61;
   point=centre+across*(position.x*widthM)+vertical*(position.y*(ry+.274));
   form=vec4(k,mod(kind.y,16.)/15.,salt,grove);
@@ -94,229 +116,201 @@ void main(){
 `
 const fragmentShader=common+`
 uniform mat4 projectionMatrix;
+uniform highp sampler3D stands;
+uniform sampler2D branches;
+vec2 woody(vec2 index,vec2 uv,float lod){
+  index.x=mod(index.x,16.);
+  return textureLod(branches,(index+uv)*vec2(.0625,.08333333),lod).rg;
+}
+void scaffold(vec3 p,vec3 v,bool narrow,float pixel,inout float depth){
+  // The branch model lives in the canonical 10.3 m frame before the
+  // measured footprint, lean and trunk position are applied. Interpolate
+  // between its elevation and azimuth views in that same frame.
+  vec3 scale=vec3(3.861004,10.30928,3.861004);
+  vec3 base=p*scale;
+  vec3 direction=v*scale;
+  float lengthM=length(direction);
+  vec3 eye=-direction/lengthM;
+  vec3 across=normalize(vec3(eye.z+.000001,0.,-eye.x));
+  vec3 up=cross(eye,across);
+  vec2 uv=.5+vec2(dot(base,across),dot(base,up))*.078125;
+  if(max(abs(uv.x-.5),abs(uv.y-.5))>.486)return;
+  vec2 index=vec2(atan(eye.x,eye.z)*2.546479,clamp(1.+asin(clamp(eye.y,-1.,1.))*2.546479,0.,4.999));
+  if(narrow)index.y+=6.;
+  vec2 w=smoothstep(vec2(.12),vec2(.88),fract(index));
+  vec2 ij=floor(index);
+  float resolution=pixel*9.842*min(3.861/min(extent.x,extent.z),14.3/extent.y);
+  float lod=clamp(log2(max(.5,resolution))-.719,.0,3.);
+  vec2 m=mix(mix(woody(ij,uv,lod),woody(ij+vec2(1.,0.),uv,lod),w.x),
+             mix(woody(ij+vec2(0.,1.),uv,lod),woody(ij+vec2(1.),uv,lod),w.x),w.y);
+  float rank=fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))+.442);
+  if(m.x>.002&&m.x*(2.18-1.13*m.x)>rank)
+    depth=(dot(base,eye)-12.8*(m.y/m.x-.5))/lengthM;
+}
+
+uniform highp sampler3D tufts;
 #ifndef CASTER
-  uniform highp sampler3D tufts;
+  uniform float wetness;
   ${broadDaylight}
   ${lowSun}
 #endif
-// Ray parameter is distance away from the bounding plane in metres.
-float contact=1e5;
-vec3 gradient=vec3(0.,1.,0.);
-float edge=0.;
-float cover=0.;
-float wood=0.;
-void hit(vec3 o,vec3 d,vec3 size,vec3 axis,float trunk){
-  vec3 origin=o/size,ray=d/size;
-  float ax=dot(ray,ray);
-  float t=-dot(origin,ray)/ax;
-  vec3 near=origin+ray*t;
-  float rr=1.-dot(near,near);
-  if(rr<=0.)return;
-  cover=max(cover,rr);
-  float front=t-sqrt(rr/ax);
-  if(front<contact){
-    contact=front;
-    gradient=(origin+ray*front)/size/axis;
-    edge=rr;
-    wood=trunk;
-  }
-}
-// An oblong lobe for each swept frond. Transform both the ray and its
-// normal into the radial frame so that the drooping tips read from below
-// and from above without any view-aligned planes showing through.
-void frond(vec3 o,vec3 v,vec2 dir,float height,float droop,float width){
-  vec2 across=vec2(-dir.y,dir.x);
-  vec3 a=vec3(dot(o.xz,dir)-.526,o.y-height,dot(o.xz,across));
-  vec3 d=vec3(dot(v.xz,dir),v.y,dot(v.xz,across));
-  a.y+=a.x*droop;
-  d.y+=d.x*droop;
-  float old=contact;
-  hit(a,d,vec3(.578,.317,width),vec3(1.),0.);
-  if(contact<old){
-    vec2 radial=dir*(gradient.x+droop*gradient.y)+across*gradient.z;
-    gradient=vec3(radial.x,gradient.y,radial.y)/extent;
-  }
-}
-#ifndef CASTER
-// Intersect a tapered limb in the same sheared metre frame as the stem.
-// Its lower cap is buried or joined inside a parent branch. The upper
-// cap is hidden inside the next fork or a tuft of foliage.
-void limb(vec3 o,vec3 d,vec3 a,vec3 b,float ra,float rb){
-  vec3 n=b-a;
-  float inverse=inversesqrt(max(.0001,dot(n,n)));
-  n*=inverse;
-  vec3 start=o-a;
-  float h=dot(start,n),rise=dot(d,n);
-  vec3 radial=start-h*n,slope=d-rise*n;
-  float taper=(rb-ra)*inverse;
-  float radius=ra+h*taper,change=rise*taper;
-  float aa=dot(slope,slope)-change*change;
-  float bb=dot(radial,slope)-radius*change;
-  float cc=dot(radial,radial)-radius*radius;
-  float discriminant=bb*bb-aa*cc;
-  if(discriminant<=0.||aa<=.000001)return;
-  float t=(-bb-sqrt(discriminant))/aa;
-  if(t>=contact)return;
-  float longitudinal=(h+t*rise)*inverse;
-  if(longitudinal<0.||longitudinal>1.)return;
-  contact=t;
-  gradient=radial+t*slope-n*(taper*(radius+change*t));
-  wood=1.;
-}
-#endif
+// Sample the individual cell in a 3 by 2 by 2 texture. The extra air
+// between crowns leaves a guard band for both mip levels in use.
+const vec3 atlasScale=vec3(.33333333,.5,.5);
+const vec3 toGrid=vec3(.3360215,.8196721,.3360215);
+const vec3 gridCentre=vec3(.5,.489836,.5);
 void main(){
   vec3 back=vec3(-right.z,0.,right.x);
   mat3 toStand=transpose(mat3(right,vec3(0.,1.,0.),back));
   #ifdef CASTER
+    const float pixel=1.05;
     vec3 ray=-sunlight;
   #else
     vec3 ray=normalize(point-cameraPosition);
+    if(shrubVisibility<1.){
+      // Match the same projected jitter and dither as the near tree.
+      vec3 dither=fract(floor(gl_FragCoord.xyx)*.1031);
+      dither+=dot(dither,dither.yzx+33.33);
+      float phase=fract(dot(projectionMatrix[2].xy,vec2(847.293,1324.71)));
+      if(fract((dither.x+dither.y)*dither.z+phase)>=shrubVisibility)discard;
+    }
+    float range=distance(point,cameraPosition);
+    if(crown.z>80.&&range<273.-max(extent.x,extent.z)*1.54)discard;
+    float pixel=length(fwidth(point))*.548;
   #endif
-  vec3 o=toStand*(point-middle);
-  vec3 d=toStand*ray;
-  float k=form.x;
+  float k=floor(form.x+.5);
   float seed=form.z;
   float h=crown.x;
   float mid=crown.y;
   bool palm=k==7.||k==8.;
   bool pine=k==4.||k==5.;
-  vec3 w=toStand*lean*1.14/h;
-  vec3 p=(o-w*o.y)/extent;
-  vec3 v=(d-w*d.y)/extent;
-  float amount=1.;
+  bool deciduous=k==1.||k==6.;
+  vec3 shear=toStand*lean*(1.27835/h);
+  vec3 o=toStand*(point-middle);
+  vec3 d=toStand*ray;
+  vec3 p=(o-shear*o.y)/extent;
+  vec3 v=(d-shear*d.y)/extent;
+  vec3 cell=vec3(mod(k,3.),mod(floor(k/3.),2.),floor(k/6.));
+  vec3 block=(cell+gridCentre)*atlasScale;
+  vec3 rate=toGrid*atlasScale;
+  // A taper from just below the terrain to the first branches keeps
+  // very slim trunks continuous where they span only a few pixels.
+  float contact=1e5;
+  float wood=0.;
+  vec3 gradient=vec3(0.,1.,0.);
   #ifndef CASTER
-    float range=distance(point,cameraPosition);
-    float footprint=clamp(length(fwidth(point))*.484/max(.317,min(extent.y,extent.x)),.001,1.);
-    float stitch=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
-    if(crown.z>0.&&range<crown.z-38.)discard;
-
-    // Deform a section perpendicular to the eye ray, centred on the
-    // trunk's own axes. Preserve the lower frequency forks of a tree even
-    // when its individual leaves fall below the sampling footprint.
+    float norm=max(.187,min(min(extent.x,extent.z),.45*extent.y));
+    float footprint=clamp(pixel/norm,.001,1.);
+    float resolved=1.-smoothstep(.028,.163,footprint);
     float detail=1.-smoothstep(.036,.332,footprint);
-    vec3 salt=vec3(seed,seed*1.347,.23);
-    vec3 slice=(p-v*dot(p,v)/dot(v,v));
-    float leaf=textureLod(tufts,slice*.142+salt,.268*(1.-detail)).r;
-    float branch=textureLod(tufts,slice*.056+salt.zxy,.0).r;
-    float tip=textureLod(tufts,slice*.314+salt.yzx,.334*(1.-detail)).r;
-    float spark=textureLod(tufts,slice*.916+salt,.741*(1.-detail)).r;
-    float breadth=(branch-.5)*.239+(leaf-.5)*.287+(tip-.5)*.178*detail+(spark-.5)*.121*detail;
-    amount=clamp(.976+breadth*(.643+.44*detail),.738,1.153);
+    float stem=clamp(.042+.014*seed+.009*float(k==9.)+.008*min(1.,footprint*19.),.03,.083);
+    float tt=clamp(-dot(p.xz,v.xz)/max(.000001,dot(v.xz,v.xz)), -64.,64.);
+    vec3 axis=p+tt*v;
+    float rr=stem*(.92-.517*axis.y);
+    float diff=rr*rr-dot(axis.xz,axis.xz);
+    if(k<10.&&diff>0.&&axis.y<(deciduous?-.477:mid-.584)&&axis.y>-.5-apron/h){
+      contact=tt-sqrt(diff/max(.000001,dot(v.xz,v.xz)));
+      gradient=vec3(p.xz+contact*v.xz,.003).xzy/extent;
+      wood=1.;
+    }
   #endif
-  vec3 cluster=p/amount;
-  vec3 axis=v/amount;
-  float phi=seed*6.283;
-  vec2 ring=vec2(cos(phi),sin(phi));
-  if(pine){
-    float sparse=k==5.?1.:0.;
-    hit(cluster,axis,vec3(.312-.157*sparse,.99,.312-.157*sparse),extent,0.);
-    for(int j=0;j<6;j++){
-      float a=float(j);
-      float r=(.982-.156*a)*(.818+.228*fract(a*.73+seed*17.19));
-      float y=-.71+.309*a+.085*(fract(a*.396+seed*3.15)-.5);
-      vec3 delta=vec3(ring.x*.156*r,y,ring.y*.156*r);
-      hit(cluster-delta,axis,vec3(r,.213-.077*sparse,r*.923),extent,0.);
-      ring=mat2(-.73737,.67549,-.67549,-.73737)*ring;
-    }
-  }else if(palm){
-    float upright=k==8.?1.:0.;
-    hit(cluster-vec3(0.,.162,0.),axis,vec3(.42,.77,.434),extent,0.);
-    for(int j=0;j<7;j++){
-      float a=float(j);
-      float level=fract(.718*a+seed);
-      float height=(level-.5)*.852+.061;
-      frond(cluster,axis,ring,height,.983-1.617*level+.184*upright,.19+.056*level);
-      ring=mat2(.62349,.781831,-.781831,.62349)*ring;
-    }
-  }else{
-    float beach=k==9.?1.:0.;
-    float stout=k==3.?1.:0.;
-    // Break up the repeated dome along coastal belts. Model the higher
-    // leader separately from the broader lateral branches, preserving
-    // the surveyed peak. The sun sees the same lobes as the camera.
-    float fork=fract(7.631*seed+.317);
-    float spread=fract(3.546*seed+.07);
-    float width=.613+.114*fork;
-    hit(cluster,axis,vec3(width,.711+.133*spread,1.318-width),extent,0.);
-    for(int j=0;j<5;j++){
-      float index=float(j);
-      float level=fract(index*.591+seed);
-      float r=.342+.235*fract(seed*3.74+index*.734);
-      float dy=(level-.5)*1.113-.037*beach;
-      float outwards=.617-.154*abs(dy)-.075*stout+.063*beach;
-      vec3 delta=vec3(ring.x*outwards,dy,ring.y*outwards);
-      float longAxis=r+.015*beach-.088*(spread-.5);
-      float rise=min(.943-dy,r+.028+.178*beach);
-      hit(cluster-delta,axis,vec3(longAxis,rise,r+.082*(spread-.5)),extent,0.);
-      ring=mat2(-.73737,.67549,-.67549,-.73737)*ring;
-    }
-    // Broader lateral sprays hang lower on coastal trees. The leader and
-    // outermost lobes still meet at the measured height of the crown.
-    float leader=.537+.126*fork-.104*beach;
-    float radius=.342+.196*spread-.061*beach;
-    float offset=.194+.253*(1.-fork);
-    vec3 tipBranch=vec3(ring.x*offset,leader,ring.y*offset);
-    hit(cluster-tipBranch,axis,vec3(radius,.989-leader,radius*.943),extent,0.);
-  }
-  #ifndef CASTER
-    vec3 origin=o-w*o.y,velocity=d-w*d.y;
-    float rootY=-mid*h;
-    vec3 start=vec3(0.,rootY-apron,0.)+w*apron;
-    float stem=max(.046*crown.w,min(extent.x,extent.z)*(palm?.057:.046));
-    stem+=min(.098,.016+range*.000038)*crown.w;
-    vec3 tipStem=vec3(0.,h*.093,0.);
-    if(palm||pine||footprint>.246||h<2.43){
-      limb(origin,velocity,start,tipStem,stem*1.121,stem*(palm?.848:.59));
-    }else{
-      // A kauri branches high on a clean trunk. A pōhutukawa sends
-      // heavy limbs out over the rocks, often below half its height.
-      float split=k==3.?.221:k==9.?.634:.372+.173*seed;
-      vec3 knot=vec3(ring.x*extent.x*.088,rootY*split,ring.y*extent.z*.088);
-      limb(origin,velocity,start,knot+vec3(0.,stem*.77,0.),stem*1.187,stem*.807);
-      limb(origin,velocity,knot-vec3(0.,stem*.67,0.),tipStem,stem*.832,stem*.331);
-      float reach=k==9.?.724:.634;
-      for(int j=0;j<3;j++){
-        float noise=fract(seed*4.478+float(j)*.719);
-        vec3 end=extent*vec3(ring.x*reach,.083-.428*noise,ring.y*reach);
-        limb(origin,velocity,knot,end,stem*(.511+.216*noise),stem*.186);
-        ring=mat2(-.589,.808,-.808,-.589)*ring;
+  float leafPower=palm?(k==8.?4.537:2.6):pine?1.743:1.;
+  vec4 hit=vec4(0.);
+  vec3 salt=vec3(seed,seed*1.347,.23);
+  if(cycle.x>.002){
+    #ifdef CASTER
+      const int count=7;
+      float phase=.5;
+      float threshold=.898;
+      float lod=1.02;
+      float timber=.6;
+      vec3 bend=vec3(0.);
+    #else
+      const int count=9;
+      vec3 centre=p-v*(dot(p,v)/dot(v,v));
+      vec3 local=centre*vec3(1.,2.42,1.);
+      vec4 spread=textureLod(tufts,local*.139+salt,.0);
+      vec4 twig=textureLod(tufts,local*.526+salt.zxy,.3*(1.-detail));
+      vec4 shoot=textureLod(tufts,local*1.77+salt.yzx,.81*(1.-resolved));
+      float phase=.5+(spread.r-.5)*.48+.39*(twig.r-.5);
+      float threshold=clamp(1.204+.835*(spread.r-.5)+1.484*(twig.r-.5)
+        +3.224*(shoot.r-.5)*detail,.112,2.49);
+      // Large texel footprints are blurred into continuous sprays.
+      // Select the integrated mip per tree near its four-pixel radius.
+      float lod=step(.371+.241*seed,1.-detail);
+      float jitter=1.+.457*(twig.r-.5)+1.136*(shoot.r-.5);
+      float timber=.652*max(.03,jitter);
+      threshold*=mix(.787,1.,cycle.x);
+      vec3 bend=((spread.gba-.5)*.753+(twig.gba-.5)*.287+(shoot.gba-.5)*.184*detail)
+        *vec3(1.,.404,1.)*(palm?.673:1.)*mix(.131,1.,cycle.x);
+    #endif
+    // Displace the ray before intersecting the cell. Offsetting just
+    // the samples could draw shoots from the next species in the atlas.
+    vec3 head=p+bend;
+    vec3 inv=1./(v+mix(vec3(-1e-7),vec3(1e-7),step(vec3(0.),v)));
+    float low=k==1.?-.212:k==6.?-.349:-.534;
+    vec3 a=(vec3(-1.284,low,-1.284)-head)*inv;
+    vec3 b=(vec3(1.284,.565,1.284)-head)*inv;
+    vec3 lo=min(a,b),hi=max(a,b);
+    float t0=max(lo.x,max(lo.y,lo.z)),t1=min(hi.x,min(hi.y,hi.z));
+    if(t1>t0&&t0<contact){
+      float dt=(t1-t0)/float(count);
+      vec3 step3=v*dt;
+      float gain=length(step3*toGrid)*48.;
+      vec3 pos=head+v*(t0+phase*dt);
+      float depth=0.;
+      for(int j=0;j<count;j++){
+        vec4 sample0=textureLod(stands,block+rate*pos,lod);
+        float foliage=leafPower*cycle.x*sample0.r;
+        float bark=deciduous?0.:sample0.g*timber;
+        float mass=gain*(foliage+bark);
+        if(depth+mass>threshold){
+          float t=t0+dt*(float(j)+clamp((threshold-depth)/max(mass,.001),.0,1.));
+          if(t<contact){
+            contact=t;
+            wood=step(foliage,bark);
+            hit=sample0;
+            gradient=vec3(pos.x,2.7*(pos.y-mid+.5),pos.z);
+          }
+          break;
+        }
+        depth+=mass;
+        pos+=step3;
       }
     }
-  #endif
+  }
+  if(deciduous&&contact>1e4){
+    scaffold(p,v,k==6.,pixel,contact);
+    wood=1.;
+    gradient=vec3(-d.x,.123,-d.z);
+  }
   if(contact>1e4)discard;
   vec3 surface=point+ray*contact;
   vec4 clip=projectionMatrix*viewMatrix*vec4(surface,1.);
+  if(clip.w<=.0)discard;
   gl_FragDepth=.5+.5*(clip.z/clip.w);
   #ifdef CASTER
     gl_FragColor=vec4(1.);
   #else
-    if(crown.z>0.&&stitch>=smoothstep(crown.z-(crown.z>80.?37.:14.),crown.z,
-      distance(surface,cameraPosition)))discard;
-    vec3 q=cluster+axis*contact;
-    // Normal of the sheared ellipsoid, followed by the local relief
-    // of the tufts. GBA hold the central differences of the R channel.
-    gradient.y-=dot(w,gradient);
-    vec3 macro=normalize(gradient);
-    float top=clamp(.53+.52*q.y,.0,1.);
-    vec3 spot=q*.123+salt.zxy;
+    float stitch=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
+    if(crown.z>80.&&stitch>=smoothstep(273.,310.,distance(surface,cameraPosition)))discard;
+    vec3 q=p+v*contact;
+    float top=clamp(.5+q.y,.0,1.);
+    vec3 spot=q*vec3(.144,.293,.144)+salt.zxy;
     vec4 spray=textureLod(tufts,spot,.0);
-    vec4 leaflets=textureLod(tufts,spot*2.417+salt,.564*(1.-detail));
-    float scatterMask=textureLod(tufts,spot*5.163+salt.zxy,.868*(1.-detail)).r;
-    float resolved=1.-smoothstep(.028,.163,footprint);
-    vec4 fine=textureLod(tufts,q*1.269+salt,.507*(1.-resolved));
+    vec4 leaflets=textureLod(tufts,spot*2.417+salt,.53*(1.-detail));
+    vec4 fine=textureLod(tufts,spot*7.48+salt.yzx,1.02*(1.-resolved));
+    float scatterMask=fine.r;
+    float leaf=leaflets.r;
     float fleck=spray.r*.556+leaflets.r*.444;
-    vec3 tuft=(spray.gba-.5)*1.743+(leaflets.gba-.5)*(1.06+.71*detail);
-    tuft+=(fine.gba-.5)*(1.387*resolved);
-    vec3 n=wood<.5?normalize(macro*(.721+.348*spray.r)-tuft):macro;
+    gradient.y-=dot(shear,gradient);
+    vec3 macro=normalize(gradient);
+    vec3 tuft=(spray.gba-.5)*1.442+(leaflets.gba-.5)*(1.06+.57*detail);
+    tuft+=(fine.gba-.5)*(1.087*resolved);
+    vec3 n=wood<.5?normalize(macro*(.741+.278*spray.r)-tuft*1.18):macro;
     vec3 normal=transpose(toStand)*n;
     float direct=dot(normal,sunlight);
-    if(wood<.5){
-      float space=(leaf*.199+tip*.148+leaflets.r*.356+scatterMask*.297);
-      space=mix(space,.351*fine.r+.275*spark+.374*space,resolved);
-      float rim=edge*.714+cover*.286;
-      if(pine)rim*=.782;
-      if((space-.47)*(.524+.681*detail)< -rim*.376)discard;
-    }
+    float edge=clamp(hit.r*.77,.0,1.);
     float beam=longShadow(surface,normal);
     float lit=beam*max(0.,direct+.077)+(1.-beam)*.021;
     vec3 colour;
@@ -326,7 +320,7 @@ void main(){
       if(palm)grain*=.861+.113*cos(42.*(o.y+contact*d.y));
       vec3 bark=palm?vec3(.187,.16,.116):k==9.?vec3(.081,.067,.055):
         mix(vec3(.069,.063,.051),vec3(.173,.147,.119),seed);
-      float canopyShadow=1.-smoothstep(.2,mid+.153,fraction)*.442;
+      float canopyShadow=1.-smoothstep(.2,mid+.153,fraction)*(.106+.336*cycle.x);
       colour=bark*canopyShadow*grain*(vec3(.199,.239,.299)*diffuseFlux+vec3(.66,.627,.548)*lit*solarFlux);
     }else{
       vec3 green=mix(vec3(.035,.081,.034),vec3(.148,.221,.052),.731*seed+.112);
@@ -335,19 +329,50 @@ void main(){
       if(pine)green=mix(vec3(.036,.074,.036),vec3(.077,.137,.061),seed);
       if(k==10.)green=vec3(.079,.134,.052);
       if(palm)green*=vec3(1.123,1.123,.763);
+      // Yellow plane and lime foliage becomes copper toward leaf
+      // fall. Coastal flowers occur in small red, sunward clusters.
+      if(cycle.y>0.){
+        float russet=clamp(.31+.67*treeSeed+.29*(fleck-.5)-(k==6.?.65:.0)+(h<7.?.13:.0),.0,1.);
+        vec3 change=mix(vec3(3.08,1.07,.433),vec3(2.23,.395,.283),russet);
+        float turn=smoothstep(.05,.95,cycle.y+.5*(fleck-.5)*cycle.y);
+        green*=mix(vec3(1.),change,turn);
+      }
+      green*=mix(vec3(1.),vec3(1.256,1.20,.902),cycle.z);
+      if(cycle.w>0.){
+        float flower=clamp(.08+.17*seed,.0,1.)*smoothstep(.37,.868,top);
+        float dust=.321*spray.r+.484*leaflets.r+.195*fine.r;
+        float blossom=mix(flower,smoothstep(.657,.717,dust)*smoothstep(.185,.73,top),detail);
+        green=mix(green,vec3(.411,.019,.018),cycle.w*blossom);
+      }
       green*=mix(.653,1.174,form.y)*(1.-.108*form.w);
       vec3 toward=toStand*sunlight;
       float occlusion=textureLod(tufts,spot+toward*.024,.0).r;
       float coverShade=clamp(.792+.716*(spray.r-occlusion),.42,1.163);
-      float flow=(.287+.89*fleck+.329*scatterMask)*(1.+resolved*.661*(fine.r-.5));
+      float tissue=palm?.857:clamp(.547+.766*hit.b/max(.003,hit.r),.61,1.41);
+      float flow=tissue*(.237+.954*fleck+.351*scatterMask)*(1.+resolved*.886*(fine.r-.5));
       float forward=pow(max(dot(ray,sunlight),0.),4.2);
       vec3 diffuse=vec3(.237,.321,.432)*(.646+.598*top);
       vec3 beamTint=vec3(1.776,1.694,1.372)*(lit*(.27+.944*top)*coverShade);
       vec3 scatter=vec3(.369,.436,.148)*forward*(.25+beam)*(.41+.82*top);
+      // Average leaf orientation survives in the alpha channel.
+      // Use the same wet cuticle response as the walking sprays,
+      // softened across the many blades in one optical sample.
+      float upper=clamp(hit.a/max(.002,hit.r),.0,1.);
       vec3 halfway=sunlight-ray;
-      float sheen=pow(max(0.,dot(normal,halfway)*inversesqrt(max(.001,dot(halfway,halfway)))),17.);
-      vec3 glint=vec3(.018,.023,.019)*sheen*beam*leaflets.r;
+      halfway*=inversesqrt(max(.001,dot(halfway,halfway)));
+      float sheen=pow(max(0.,dot(normal,halfway)),14.+9.*wetness);
+      float edgeView=1.-clamp(-dot(halfway,ray),.0,1.);
+      float gloss=(.011+.016*wetness)*sheen*beam*max(0.,direct);
+      gloss*=1.+3.57*edgeView*edgeView*edgeView*edgeView;
+      beamTint*=1.-.119*wetness;
+      vec3 glint=vec3(gloss)*(.63+.69*upper);
       colour=(green*(diffuse*diffuseFlux+(beamTint+scatter)*solarFlux)+glint*solarFlux)*flow*(.751+.311*leaf+.136*spray.r);
+      if(wetness>.001){
+        float sky=smoothstep(.05,.84,reflect(ray,normal).y)*(.536+.352*top+.258*upper);
+        float incident=1.-clamp(-dot(normal,ray),0.,1.);
+        float rim=incident*incident;
+        colour+=vec3(.76,.873,1.)*diffuseFlux*(.004+.022*rim*rim)*sky*wetness;
+      }
       // Sample just beyond the nearest layer of leaves, still inside the
       // shadow of neighbouring crowns. Short trees do not peek through a
       // taller canopy, even where a narrow beam hits the upper branches.
@@ -392,16 +417,37 @@ function field(){
   const t=new T.Data3DTexture(data,n,n,n)
   t.format=T.RGBAFormat
   t.generateMipmaps=true
-  t.minFilter=T.LinearMipmapLinearFilter
+  t.minFilter=T.LinearMipmapNearestFilter
   t.magFilter=T.LinearFilter
   t.wrapS=t.wrapT=t.wrapR=T.RepeatWrapping
   t.needsUpdate=true
   return t
 }
-export function groveMaterials(uniforms,range){
-  const render=new T.ShaderMaterial({uniforms:{...uniforms,tufts:{value:field()},groveLimit:{value:range}},vertexShader,fragmentShader})
-  const cast=new T.ShaderMaterial({uniforms:{sunlight:uniforms.sunlight},defines:{CASTER:1},vertexShader,fragmentShader,colorWrite:false})
-  return {render,cast}
+export function groveMaterials(uniforms,range,active=true){
+  const stands={value:null},branches={value:null}
+  const shoots=active&&groveData('stands').then(data=>{
+    if(data.length!==144*96*96*4)throw Error('Invalid Auckland crown volume')
+    const t=stands.value=new T.Data3DTexture(data,144,96,96)
+    t.format=T.RGBAFormat
+    t.generateMipmaps=true
+    t.minFilter=T.LinearMipmapNearestFilter
+    t.magFilter=T.LinearFilter
+    t.needsUpdate=true
+  })
+  const wood=active&&groveData('branches').then(data=>{
+    if(data.length!==2048*1536*2)throw Error('Invalid Auckland twig samples')
+    const t=branches.value=new T.DataTexture(data,2048,1536,T.RGFormat)
+    t.generateMipmaps=true
+    t.minFilter=T.LinearMipmapLinearFilter
+    t.magFilter=T.LinearFilter
+    t.needsUpdate=true
+  })
+  const ready=Promise.all([shoots,wood])
+  const canopyDay=uniforms.canopyDay??{value:32}
+  const wetness=uniforms.wetness??{value:0}
+  const render=new T.ShaderMaterial({uniforms:{...uniforms,branches,stands,canopyDay,wetness,tufts:{value:field()},groveLimit:{value:range}},vertexShader,fragmentShader})
+  const cast=new T.ShaderMaterial({uniforms:{sunlight:uniforms.sunlight,canopyDay,stands,branches},defines:{CASTER:1},vertexShader,fragmentShader,colorWrite:false})
+  return {render,cast,ready}
 }
 export function crowns(section,material){
   const {i,j,trees}=section

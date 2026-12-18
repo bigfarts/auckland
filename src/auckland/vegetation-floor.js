@@ -41,7 +41,10 @@ function trails(tile){
 // lined with planes. They darken the turf but don't imply a forest
 // floor. Reduce the estimated litter layer towards urban kerbs. Surveyed
 // forest and wetland polygons override this estimate in naturalCover.
-export function vergeCover(tile,mask){
+const verges=new WeakMap()
+export function vergeCover(tile){
+  if(verges.has(tile))return verges.get(tile)
+  const mask=woodlandCover(tile)
   let output
   for(const [,k,w,,flags,,,p] of tile.r){
     if(k<3||k>8||!(flags&128)||flags&6)continue
@@ -64,6 +67,7 @@ export function vergeCover(tile,mask){
       }
     }
   }
+  verges.set(tile,output||mask)
   return output||mask
 }
 
@@ -72,7 +76,7 @@ export function vergeCover(tile,mask){
 const canopies=new WeakMap()
 function litterMap(tile){
   if(canopies.has(tile))return canopies.get(tile)
-  const mask=vergeCover(tile,woodlandCover(tile))
+  const mask=vergeCover(tile)
   let canvas=null
   const onCone=Math.abs(tile.x+600-9794)<3200&&Math.abs(tile.z+600+7555)<3000
   if(onCone||mask.some(value=>value>47)){

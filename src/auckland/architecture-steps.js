@@ -13,6 +13,7 @@ import {recoverRoof} from './architecture-recovery.js'
 const eligible=m=>dwelling(m.r)&&
   !bridgeClearances.has(m.id)&&m.id!==-166256927287
 const plans=new WeakMap()
+const additionalPlans=new WeakMap()
 function stairRun(grade,x,y,width,depth,space){
   const level={count:0,run:0,rise:0}
   const initial=y-grade(x,depth+.182)-.161
@@ -184,15 +185,38 @@ function plan(world,m,f){
   }
   return out
 }
+// A row under one roof has a separate threshold for each unit. Solve
+// in the width of each unit so a sideways stair or a full veranda stops
+// at the party wall, including where the public kerb runs obliquely.
+export function unitStairs(world,m,local){
+  return eligible(m)&&!schoolBuilding(m,world)?plan(world,m,local):null
+}
 export function stepPlan(world,m,layout){
   if(!eligible(m)||schoolBuilding(m,world))return null
-  if(!plans.has(m))plans.set(m,plan(world,m,layout||frontage({region:world},m)))
+  if(!plans.has(m)){
+    const f=layout||frontage({region:world},m)
+    if(f?.units){
+      const primary=f.units.find(unit=>unit.door===f.door)
+      plans.set(m,primary.steps)
+      additionalPlans.set(m,f.units.filter(q=>q!==primary).map(q=>q.steps))
+    }else plans.set(m,plan(world,m,f))
+  }
   return plans.get(m)
 }
 export function stoopHeight(world,m,x,z){
   if(!eligible(m)||x<m.a-6||x>m.c+6||z<m.b-6||z>m.d+6)return null
   const layout=stepPlan(world,m)
   if(!layout)return null
+  const y=landingHeight(layout,x,z)
+  if(y!=null)return y
+  const units=additionalPlans.get(m)
+  if(units)for(const steps of units){
+    const y=landingHeight(steps,x,z)
+    if(y!=null)return y
+  }
+  return null
+}
+function landingHeight(layout,x,z){
   const {e,l,r,depth,base,width,count,run,rise,y}=layout
   const u=(x-e.cx)*e.nz-(z-e.cz)*e.nx
   const v=(x-e.cx)*e.nx+(z-e.cz)*e.nz

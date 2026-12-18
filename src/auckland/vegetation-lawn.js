@@ -4,9 +4,10 @@ import * as T from '../../vendor/three/three.module.js'
 import {toRegion,home} from './archive.js'
 import {hash,jitterSeed} from './world.js'
 import {plantedWells} from './vegetation-pits.js'
+import {mulchCover,bedsAt,inBed} from './vegetation-mulch.js'
 import {lawnWind} from './vegetation-wind.js'
 import {windTime} from '../materials.js'
-import {fallen,raspFern,fallenDetail,fallenScatter,thatch,clover,seedHeads} from './vegetation-duff.js'
+import {fallen,raspFern,fallenDetail,fallenScatter,thatch,clover,plantain,seedHeads} from './vegetation-duff.js'
 import {Surface,polar,move,tint,tau,vec} from './vegetation-geometry.js'
 
 const reach=q=>q===2?17.875:13.375
@@ -57,11 +58,14 @@ export function lawnMaterial(mat){
     s.uniforms.lawnReach={value:reach(mat.plantQuality)}
     s.uniforms.windTime=windTime
     s.uniforms.lawnColour={value:mat.lawn.map}
+    s.uniforms.turfDay=mat.weather?.canopyDay||{value:46}
     s.uniforms.bladeFill=mat.weather?.diffuseFlux||{value:new T.Vector3(1,1,1)}
-    s.vertexShader='uniform vec3 plantEye; uniform float lawnReach; uniform float windTime; varying vec3 vergeUV;\n'+vergeCoordinates+s.vertexShader
+    s.vertexShader='uniform vec3 plantEye; uniform float lawnReach; uniform float windTime; uniform float turfDay; varying vec4 vergeUV;\n'+vergeCoordinates+s.vertexShader
       .replace('#include <color_vertex>',`
         #include <color_vertex>
         vColor.b=color.b*instanceColor.g;
+        float warm=.5+.5*cos(.017202*(turfDay-48.));
+        vColor.rgb*=mix(vec3(.868,.972,.965),vec3(1.042,.983,.885),warm);
       `)
       .replace('#include <begin_vertex>',`
         #include <begin_vertex>
@@ -71,22 +75,26 @@ export function lawnMaterial(mat){
         float gust=sin(dot(stem.xz,vec2(1.673,.49))+windTime*2.57);
         if(groveWeather<.5)transformed.x+=uv.y*uv.y*gust*.0073*smoothstep(0.,1.35,windTime);
         transformed.y*=close;
+        transformed.xz*=.54+.46*close;
         vec3 foot=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
-        vergeUV=vec3(surveyGrass(foot)/2.1,uv.y);
+        vergeUV=vec4(surveyGrass(foot)/2.1,uv);
       `)
     lawnWind(s,mat)
-    s.fragmentShader='uniform sampler2D lawnColour; uniform vec3 bladeFill; varying vec3 vergeUV;\n'+s.fragmentShader
+    s.fragmentShader='uniform sampler2D lawnColour; uniform vec3 bladeFill; varying vec4 vergeUV;\n'+s.fragmentShader
       .replace('#include <color_fragment>',`
         #include <color_fragment>
         vec3 turf=texture2D(lawnColour,vergeUV.xy,-.216).rgb;
         // Dry, older tips tend towards ochre. Retain a darker and
         // cooler throat where neighbouring blades overlap.
-        float tips=smoothstep(.036,.603,vergeUV.z);
-        float straw=smoothstep(.956,1.676,vergeUV.z);
-        vec3 roots=diffuseColor.rgb*mix(vec3(1.026,.967,1.072),vec3(1.21,1.037,1.051),tips);
-        diffuseColor.rgb=mix(roots,turf*vec3(.266,.493,.338),.354);
-        diffuseColor.rgb*=clamp(1.054+1.32*turf.g,1.049,1.542);
-        diffuseColor.rgb*=mix(vec3(1.),vec3(1.25,1.081,.884),straw);
+        float tips=smoothstep(.017,.746,vergeUV.w);
+        float straw=smoothstep(1.076,1.613,vergeUV.w);
+        vec3 roots=diffuseColor.rgb*mix(vec3(.869,.909,.938),vec3(1.083,1.047,1.039),tips);
+        float rib=1.-smoothstep(.016,.114,abs(vergeUV.z-.5));
+        float sheen=1.-smoothstep(.046,.58,fwidth(vergeUV.z));
+        float strip=.279*rib-.137*vergeUV.z;
+        diffuseColor.rgb=mix(roots,turf*vec3(.216,.392,.209),.421-.201*straw);
+        diffuseColor.rgb*=clamp(.977+1.106*turf.g,.951,1.411)*(1.+strip*sheen);
+        diffuseColor.rgb*=mix(vec3(1.),vec3(1.28,1.09,.946),straw);
       `)
       .replace('#include <normal_fragment_begin>',`
         #include <normal_fragment_begin>
@@ -95,39 +103,51 @@ export function lawnMaterial(mat){
       .replace('#include <opaque_fragment>',`
         // Thin tissue also receives light through the back of the leaf.
         // Preserve the deep shadow of the root and the current sun level.
-        float soft=smoothstep(.017,.547,vergeUV.z);
+        float soft=smoothstep(.017,.547,vergeUV.w);
         float sunlit=smoothstep(.017,.143,outgoingLight.g);
-        outgoingLight*=mix(vec3(1.),vec3(1.13,1.091,1.081),sunlit);
+        outgoingLight*=mix(vec3(1.),vec3(1.054,1.065,1.016),sunlit);
         outgoingLight+=diffuseColor.rgb*vec3(.056,.051,.037)*bladeFill*soft;
         #include <opaque_fragment>
       `)
   }
 }
 
+// Fescue threads between broader, open ryegrass fans. Keep a short
+// squared end on the recently cut leaves and smooth arcs on the older
+// ones. A dry basal blade folds low into the neighbouring grass.
 let tuft
 function clump(){
   if(tuft)return tuft
   const g=new Surface(),rnd=jitterSeed(38543)
-  const colours=[0x667b3c,0x556e36,0x59752b,0x657f40,0x4d672e,0x938944]
-  for(let j=0;j<14;j++){
-    const a=rnd(0,tau),long=j<3
-    const p=polar(j*2.4,rnd(.005,.065))
-    const across=polar(a+Math.PI*.5,rnd(.00137,.00391))
-    const rise=rnd(.022,.063)*(long?1.27:1)
-    const tip=move(p,polar(a,rnd(.007,.043),rise))
-    const n=polar(a,.316,.949)
-    const c=tint(colours[j%6],rnd(.658,1.094))
-    const i=g.vertex(move(p,across,-1),n,c,0,0,.671)
-    g.vertex(move(p,across),n,c,1,0,.671)
-    if(long){
-      const mid=p.clone().lerp(tip,.576)
-      mid.y+=rise*.193
-      g.vertex(move(mid,across,-.681),n,c,0,.6,.809)
-      g.vertex(move(mid,across,.681),n,c,1,.6,.809)
+  const colours=[0x597235,0x48662c,0x526929,0x536b33,0x476c31,0x6b7740]
+  for(let j=0;j<18;j++){
+    const a=rnd(0,tau),curved=j<5,old=j===4
+    const p=polar(j*2.399,Math.sqrt(rnd())*.078,-.003)
+    const across=polar(a+Math.PI*.5,rnd(.0017,.00343)*(curved?1.39:1))
+    const rise=old?.019:rnd(.043,.068)*(curved?1.138:1)
+    const bend=old?.053:rnd(.014,.047)
+    const tip=move(p,polar(a,bend,rise))
+    const c=tint(old?0x897840:colours[j%6],rnd(.653,1.147))
+    const n=polar(a+Math.PI,.57,.822)
+    const i=g.vertex(move(p,across,-1),n,c,0,0,.511)
+    g.vertex(move(p,across),n,c,1,0,.653)
+    if(curved){
+      const mid=move(p,polar(a-.19,bend*.303,rise*.715+.006))
+      const v=polar(a+Math.PI,.373,.928)
+      g.vertex(move(mid,across,-.897),v,c,0,.53,.899)
+      g.vertex(move(mid,across,.861),v,c,1,.53,.767)
       g.quad(i,i+2)
     }
-    const v=g.vertex(tip,n,c,.5,1,1.148)
-    g.i.push(v-2,v-1,v)
+    const v=polar(a,.171,.985)
+    if(j%5===1){
+      const k=g.vertex(move(tip,across,-.479),v,c,0,.91,1.082)
+      tip.y+=.0021
+      g.vertex(move(tip,across,.37),v,c,1,.91,.953)
+      g.quad(k-2,k)
+    }else{
+      const k=g.vertex(tip,v,c,.5,1,1.071)
+      g.i.push(k-2,k-1,k)
+    }
   }
   return tuft=g.geometry()
 }
@@ -191,10 +211,16 @@ function library(quality){
 // Each layer shares an instanced, camera-relative footprint. The close
 // thatch and occasional clover stay on the same tested turf as the
 // taller grass, with a second, shorter taper before their edge.
+function beach(field,n,x,z){
+  const i=(Math.round(z)*(n+1)+Math.round(x))*3
+  return field[i]+field[i+1]+field[i+2]>70
+}
+
 const layers={
   heads:[seedHeads,'plantGrass','grass seed heads',.397],
   grass:[clump,'plantGrass','verge tufts',1],
   thatch:[thatch,'plantGrass','fine blades',.434],
+  weed:[plantain,'plantChip','plantain',.008],
   clover:[clover,'plantChip','clover',.011],
   grit:[gravel,'plantChip','gravel',.434],
   ferns:[raspFern,'plantChip','rasp ferns',.031],
@@ -238,6 +264,7 @@ class Sward extends T.LOD{
     super()
     this.x=x;this.z=z;this.size=size
     this.ground=packet
+    this.mulch=mulchCover(mat)
     this.inWell=plantedWells(x,z,size)
     // Retaining walls split selected terrain triangles into two surfaces.
     // Suppress roots on the superseded slope, including litter and gravel.
@@ -270,7 +297,7 @@ class Sward extends T.LOD{
     return m
   }
   seeds(px,py,pz,planes){
-    const {mat,x,z,size,ground:{mask,width,pad,heights,n,step}}=this
+    const {mat,x,z,size,ground:{mask,width,pad,heights,n,step,strand}}=this
     const quality=mat.plantQuality,radius=reach(quality)
     const edge=radius*1.71+.72
     const ppm=width/(size+pad*2)
@@ -286,18 +313,21 @@ class Sward extends T.LOD{
       if(this.replaced?.[k-row])continue
       const west=heights[k],east=heights[k+1],south=heights[k+n],far=heights[k+n+1]
       if(planes&&outside(planes,i+.5-px,j+.5-pz,py,west,east,south,far))continue
+      const beds=bedsAt(this.mulch,x+i,z+j)
       const sx0=(east-west)/step,sz0=(south-west)/step
       const sx1=(far-south)/step,sz1=(far-east)/step
       for(let idx=0;idx<(quality===2?40:24);idx+=8){
         const a=i+pattern[idx],b=j+pattern[idx+1]
         const m=(Math.floor((b+pad)*ppm)*width+Math.floor((a+pad)*ppm))*4
         if(!meadow(mask[m+1],mask[m+2])||mask[m]||mask[m+3]<251)continue
+        if(beds&&inBed(beds,x+a,z+b))continue
         const light=(mask[m+1]-39)/14,age=(mask[m+2]-7)/30
         const tuft=pattern[idx+6],roll=pattern[idx+7]
         if(roll>.51+.394*light-.507*age||age>.9)continue
         if(hard(mask,m-pitch)||hard(mask,m+pitch)||hard(mask,m-line)||hard(mask,m+line))continue
         const dx=a-col*step,dz=b-row*step,first=dx+dz<=step
         const y=first?west+sx0*dx+sz0*dz:far-sx1*(step-dx)-sz1*(step-dz)
+        if(y<.482||strand&&beach(strand,size,a,b))continue
         const span=1.24+tuft*.47
         if((px-a)**2+(pz-b)**2+(py-y-.132)**2>(radius*span+.572)**2)continue
         const sx=first?sx0:sx1,sz=first?sz0:sz1
@@ -325,9 +355,10 @@ class Sward extends T.LOD{
     // viewer. Don't let one of them replace the active walking frustum.
     const primary=camera?.isPerspectiveCamera&&camera.position===p
     const moved=this.previous.distanceToSquared(p)>=.242
-    if(!moved&&(!primary||this.aspect===camera.aspect&&this.zoom===camera.zoom&&
+    if(!moved&&this.bedVersion===this.mulch.version&&(!primary||this.aspect===camera.aspect&&this.zoom===camera.zoom&&
       this.fov===camera.fov&&Math.abs(this.heading.dot(camera.quaternion))>.9979))return
     this.previous.copy(p)
+    this.bedVersion=this.mulch.version
     const [u,v]=toRegion(p.x,p.z),px=u-x,pz=v-z,py=p.y+home.alt
     const near=Math.max(Math.abs(px-size*.5),Math.abs(pz-size*.5))<size*.5+32
     let planes
@@ -343,12 +374,12 @@ class Sward extends T.LOD{
       for(const layer in layers)if(layer!=='heads'&&this[layer])this[layer].visible=false
       return
     }
-    const {step,n,heights,mask,pad,width}=this.ground
+    const {step,n,heights,mask,pad,width,strand}=this.ground
     const ppm=width/(size+pad*2),layouts=library(mat.plantQuality)
-    const pitch=4*Math.max(1,Math.round(.067*ppm)),line=width*pitch
+    const pitch=4*Math.max(1,Math.ceil(.093*ppm)),line=width*pitch
     const ia=Math.max(0,Math.floor(px-edge)),ib=Math.min(size,Math.ceil(px+edge))
     const ja=Math.max(0,Math.floor(pz-edge)),jb=Math.min(size,Math.ceil(pz+edge))
-    let count=0,scattered=0,chips=0,ferns=0,fineCount=0,blooms=0
+    let count=0,scattered=0,chips=0,ferns=0,fineCount=0,blooms=0,weeds=0
     for(let j=ja;j<jb;j++)for(let i=ia;i<ib;i++){
       const distance=Math.max(0,Math.abs(px-i-.5)-.5)**2+Math.max(0,Math.abs(pz-j-.5)-.5)**2
       const pattern=layouts[hash(x+i,z+j,47327)&63]
@@ -358,6 +389,7 @@ class Sward extends T.LOD{
       if(replaced===3)continue
       const west=heights[k],east=heights[k+1],south=heights[k+n],far=heights[k+n+1]
       if(planes&&outside(planes,i+.5-px,j+.5-pz,py,west,east,south,far))continue
+      const beds=bedsAt(this.mulch,x+i,z+j)
       const sx0=(east-west)/step,sz0=(south-west)/step
       const sx1=(far-south)/step,sz1=(far-east)/step
       const growth=Math.sin((x+i)*.732+(z+j)*.591)*Math.sin((x+i)*.572-(z+j)*.583)
@@ -367,6 +399,8 @@ class Sward extends T.LOD{
         if(d>pattern[idx+3])continue
         const m=(Math.floor((b+pad)*ppm)*width+Math.floor((a+pad)*ppm))*4
         if(mask[m]>4||mask[m+2]>94||mask[m+3]<251||this.inWell?.(a,b))continue
+        if(strand&&beach(strand,size,a,b))continue
+        if(beds&&inBed(beds,x+a,z+b))continue
         const green=mask[m+1],blue=mask[m+2]
         const pasture=meadow(green,blue)
         const age=pasture?(blue-7)/30:0,luma=pasture?(green-39)/14:0
@@ -375,23 +409,27 @@ class Sward extends T.LOD{
         const stony=margin||green>=83&&green<=87&&blue<13
         if(green>35&&!stony&&!pasture||stony&&pattern[idx+7]>(margin?.837:.402))continue
         const forest=!stony&&blue>38,roll=pattern[idx+7]
-        if(!forest&&!stony&&(hard(mask,m-pitch)||hard(mask,m+pitch)||hard(mask,m-line)||hard(mask,m+line)))continue
+        const shape=pattern[idx+6]
+        // Under a tree on a public berm there are a few lost leaves
+        // but still cut grass. Keep upright ferns in genuine woodland.
+        const canopy=!pasture&&!stony&&blue>6
+        if(!stony&&(hard(mask,m-pitch)||hard(mask,m+pitch)||hard(mask,m-line)||hard(mask,m+line)))continue
         const basalt=blue>78
         // Let the gaps among the leaves vary with the light and slope.
         // On bare lava the ground remains visible between the clumps.
-        if(forest&&roll>(basalt?.083:.422+growth*.113))continue
-        const fern=forest&&!basalt&&roll<.014+.013*growth
-        const duff=forest&&!fern&&roll<.257
+        if(forest&&roll>(basalt?.083:.423+growth*.114))continue
+        const fern=forest&&!basalt&&roll<.009+.0127*growth
+        const duff=forest?!fern&&roll<.187:canopy&&shape<.00069*blue
         const shoots=forest&&!fern&&!duff
         const dx=a-col*step,dz=b-row*step,first=dx+dz<=step
         if(replaced&(first?1:2))continue
         const y=first?west+sx0*dx+sz0*dz:far-sx1*(step-dx)-sz1*(step-dz)
-        if(y<.073||d+(py-y-.127)**2>pattern[idx+3])continue
+        if(y<(stony?.073:.482)||d+(py-y-.127)**2>pattern[idx+3])continue
         const sx=first?sx0:sx1,sz=first?sz0:sz1
         if(Math.abs(sx)+Math.abs(sz)>1.83)continue
-        const shape=pattern[idx+6],hue=fern||shoots?shape:duff?roll*3.87:roll
-        const spread=forest?.619+.69*shape+.147*growth:
-          (.897+shape*.358+growth*.102)*(stony?margin?1.328:.786:1)
+        const hue=fern||shoots?shape:forest&&duff?roll*5.31:roll
+        const spread=forest?.649+.623*shape+.147*growth:
+          (.871+shape*.322+growth*.09)*(stony?margin?1.328:.786:1)
         const c=pattern[idx+4]*spread,s=pattern[idx+5]*spread
         const layer=duff?'duff':fern?'ferns':stony?'grit':'grass'
         const mesh=this[layer]||this.create(layer)
@@ -402,12 +440,14 @@ class Sward extends T.LOD{
         matrix[t]=c
         matrix[t+1]=sx*c-sz*s
         matrix[t+2]=-s
-        matrix[t+5]=(.572+.624*shape+.226*growth)*(margin?1.395:shoots?1.512:1)
+        const clipped=!stony&&!forest&&!duff&&!pasture
+        const height=clipped?.693+.174*roll:margin?1.395:shoots?1.287:duff&&!forest?.933:1
+        matrix[t+5]=(.688+.597*shape+.191*growth)*height
         matrix[t+8]=s
         matrix[t+9]=sx*s+sz*c
         matrix[t+10]=c
         matrix[t+12]=a;matrix[t+13]=y+(duff?.1336:stony?.134:.127);matrix[t+14]=b
-        colours[index*3]=stony?.856+.413*shape:(.786+.364*hue-.12*growth)*(shoots?.626:1)
+        colours[index*3]=stony?.856+.413*shape:(.716+.409*hue-.141*growth)*(shoots?.626:1)
         colours[index*3+1]=(.899+.193*hue+.061*growth)*(shoots?.614:1)
         if(pasture){
           // Keep the blade tips and the straw at their roots aligned to
@@ -420,17 +460,19 @@ class Sward extends T.LOD{
         if(!forest&&!stony){
           const band=Math.min(pattern[idx+2],.287+.089*shape)
           if(d+(py-y-.127)**2>(radius*band+.537)**2)continue
-          const flower=age<.521&&roll<.004+.019*Math.max(0,growth)&&Math.abs(sx)+Math.abs(sz)<.583
-          const fine=flower?(this.clover||this.create('clover')):(this.thatch||this.create('thatch'))
-          const slot=flower?blooms++:fineCount++
+          const flower=age<.521&&Math.abs(sx)+Math.abs(sz)<.583&&roll<.0036+.023*Math.max(0,growth)
+          const broad=flower&&shape>.669
+          const layer=flower?broad?'weed':'clover':'thatch'
+          const fine=this[layer]||this.create(layer)
+          const slot=flower?broad?weeds++:blooms++:fineCount++
           if(slot>=fine.instanceMatrix.count)continue
           const dst=fine.instanceMatrix.array,col=fine.instanceColor.array,k=slot*16
           dst[k]=c;dst[k+1]=sx*c-sz*s;dst[k+2]=-s
-          dst[k+5]=flower?.806+.429*shape:.931+.238*shape+.076*growth
+          dst[k+5]=broad?.594+.205*shape:flower?.684+.41*shape:.722+.246*shape+.057*growth
           dst[k+8]=s;dst[k+9]=sx*s+sz*c;dst[k+10]=c
           dst[k+12]=a;dst[k+13]=y+.129;dst[k+14]=b
-          col[slot*3]=.823+.271*shape-.161*growth
-          col[slot*3+1]=.917+.159*hue-.094*growth
+          col[slot*3]=.721+.254*shape-.153*growth
+          col[slot*3+1]=.879+.177*hue-.087*growth
           if(pasture){
             col[slot*3]*=(.492+.806*luma)*(.721+.882*age)
             col[slot*3+1]*=.521+.804*luma
@@ -442,6 +484,7 @@ class Sward extends T.LOD{
     if(this.grass)this.publish(this.grass,count,px,py,pz,edge)
     if(this.thatch)this.publish(this.thatch,fineCount,px,py,pz,edge*.39)
     if(this.clover)this.publish(this.clover,blooms,px,py,pz,edge*.39)
+    if(this.weed)this.publish(this.weed,weeds,px,py,pz,edge*.39)
     if(this.duff)this.publish(this.duff,scattered,px,py,pz,edge)
     if(this.grit)this.publish(this.grit,chips,px,py,pz,edge)
     if(this.ferns)this.publish(this.ferns,ferns,px,py,pz,edge)

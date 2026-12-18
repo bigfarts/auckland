@@ -1,6 +1,7 @@
 // Kerb profiles share the DEM triangles of the ground below. A crossing
 // changes both the section of the concrete and the cutout in the upper
 // terrain layer, so the footpath ramps all the way down to the channel.
+import {inGully} from './terrain-gully.js'
 import {lowerRoad,wellesleyEdge} from './terrain-wellesley-cut.js'
 import {inlet,catchpits,grating} from './streetscape-drains.js'
 import {groundStep} from './streetscape-height.js'
@@ -382,7 +383,7 @@ export function createKerbs(b,kerbs,mask,res,items,paths,cuts,height,inlets){
         if(v-u<.000005)continue
         const mid=(u+v)*.5,mx=ax+tx*mid,mz=az+tz*mid
         if(mx<x||mz<z||mx>=x+1200||mz>=z+1200)continue
-        if(lowerRoad(mx,mz,.245)||wellesleyEdge(mx,mz))continue
+        if(lowerRoad(mx,mz,.245)||wellesleyEdge(mx,mz)||inGully(mx,mz,.55))continue
         let pit
         if(height&&v-u>.927&&!profile(mid,list)){
           pit=inlet(b,mx,mz,tx,tz,nx,nz,channels,cuts)
@@ -410,6 +411,15 @@ export function createKerbs(b,kerbs,mask,res,items,paths,cuts,height,inlets){
         if(a.q||c.q){
           const outer=p=>[p.x-p.nx*.025,p.z-p.nz*.025]
           const inner=p=>[p.hx-p.nx*.028,p.hz-p.nz*.028]
+          // The taper at a vehicle cut continues into the flat slab.
+          // Lock its two sides to the measured apron, closing hairline
+          // turf wedges behind the heel without erasing a paved walk.
+          if(a.q!==c.q){
+            const side=Math.sign(c.q-a.q)
+            const flare=p=>[p.hx+(.113*p.nx+side*.201*tx)*p.q,
+              p.hz+(.113*p.nz+side*.201*tz)*p.q]
+            punch(mask,res,b,[inner(a),inner(c),flare(c),flare(a)],true)
+          }
           patches.push([outer(a),outer(c),inner(c),inner(a)])
         }else if(height){
           punch(mask,res,b,[[a.x,a.z],[c.x,c.z],[c.hx,c.hz],[a.hx,a.hz]],true)

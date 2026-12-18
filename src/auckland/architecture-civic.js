@@ -7,6 +7,7 @@ import {portStructure} from './architecture-port.js'
 import {airportBuilding} from './airport-build.js'
 import {ferryBuilding} from './ferry-architecture.js'
 import {universityBuilding} from './university.js'
+import {publicBuilding} from './architecture-public.js'
 import {glenfield} from './architecture-glenfield.js'
 import {westernShops} from './architecture-kroad-west.js'
 import {easternShops} from './architecture-kroad-east.js'
@@ -156,6 +157,6 @@ export function civic(b,m,outline,lines,base){
   else if(m.x>341&&m.x<528&&m.z>136&&m.z<298)return westernShops(b,m,lines,base)
   else if(m.x>560&&m.x<675&&m.z>78&&m.z<244)return easternShops(b,m,lines,base)
   else if(m.x> -310&&m.x< -70&&m.z>2700&&m.z<3250)return dominion(b,m,outline,lines,base)
-  else return false
+  else return publicBuilding(b,m,outline,lines,base)
   return true
 }

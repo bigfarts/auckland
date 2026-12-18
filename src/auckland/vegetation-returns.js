@@ -1,0 +1,78 @@
+// Isolated elevated returns at bridge lights, gantries and OSM power
+// poles. LINZ Auckland DSM: at most four 1 m pixels reach 70% of the
+// peak in a 9 m square. No mapped tree. Other narrow trees are retained.
+// Floor(x,z), height in fifths of a metre, optional legacy AKV2 offsets
+// in cm. Only the corresponding old heights can be removed on a refresh.
+const spikes=[
+  // Road structures and mapped masts.
+  [-2402,5148,92,148,90],
+  [-7552,642,71],
+  [14572,8623,88],
+  [17074,28267,211],
+  [2023,-255,77],
+  [7793,6694,88],
+  [9759,6427,107],
+  [9766,10094,88],
+  [12177,4808,61,64,-236],
+  [2769,11741,61],
+  [5310,882,67,6,42],
+  [10272,19770,96],
+  // Power poles confirmed within 1.52 m of the isolated peak.
+  [-11415,26936,47],
+  [-27385,-4103,50,-116,-66],
+  [-26583,1990,47],
+  [-5121,-8935,58],
+  [-6928,-16253,52],
+  [-6898,37555,50],
+  [734,36899,50],
+  [13691,34748,47],
+  [13472,34991,47],
+  [14010,38798,55],
+  [14300,42426,47],
+  [15377,40789,47],
+  [18725,27990,55],
+  [18426,29007,74],
+  [19410,33162,52],
+  [19671,33632,61],
+  [19817,33956,52],
+  [19248,37856,58],
+  [20520,26156,50],
+  [27021,21275,50],
+]
+
+const cell=(x,z)=>Math.floor(x)*262144+Math.floor(z)
+const tile=(i,j)=>i*1024+j
+const heights=new Map(),pages=new Map()
+for(const [x,z,h,dx=0,dz=0] of spikes){
+  heights.set(cell(x,z),h)
+  const key=tile(Math.floor(x/1200),Math.floor(z/1200))
+  if(!pages.has(key))pages.set(key,[])
+  pages.get(key).push([x+.5+dx*.01,z+.5+dz*.01,Math.round(h*.8)*.25])
+}
+
+export function falsePeak(t){
+  return !t.tagged&&!t.reference&&!t.inferred&&t.h>=9&&
+    heights.get(cell(t.x,t.z))===Math.round(t.h*5)
+}
+
+// An old regional buffer stores the resolved, sometimes shifted base
+// rather than the raw survey point. Work in its original 2 cm grid.
+export function filterReturns(i,j,trees){
+  const exclusions=pages.get(tile(i,j))
+  if(!exclusions)return trees
+  const {stem,spread,kind}=trees
+  let write=0
+  for(let k=0;k<stem.length;k+=4){
+    if(exclusions.some(([x,z,h])=>Math.abs(stem[k]-x)<.014&&
+      Math.abs(stem[k+2]-z)<.014&&stem[k+3]===h))continue
+    if(write!==k){
+      stem.copyWithin(write,k,k+4)
+      spread.copyWithin(write,k,k+4)
+      kind.copyWithin(write,k,k+4)
+    }
+    write+=4
+  }
+  if(write===stem.length)return trees
+  if(!write)return null
+  return {stem:stem.subarray(0,write),spread:spread.subarray(0,write),kind:kind.subarray(0,write)}
+}

@@ -18,7 +18,7 @@ function rectangle(b,l,r,a,c,z,col){
 
 function surround(b,p,run,lower,base,head,seed){
   if(run.length<1)return
-  const dark=oxide[p.salt%oxide.length],oak=cedar[p.salt%cedar.length]
+  const dark=p.modern?p.frame:oxide[p.salt%oxide.length],oak=p.cedar??cedar[p.salt%cedar.length]
   const timber=seed<.46&&!p.brick&&p.material!=='batten'
   const tone=timber?oak:dark
   const bottom=run[0],top=run.at(-1)
@@ -88,7 +88,7 @@ function splitBands(b,e,p,plan,base,head,threshold,span,seed){
 function entryPanels(b,p,e,plan,base,ceiling,seed){
   const door=plan.door
   if(!door||b.level)return
-  const shadeA=p.material==='batten'?0xe0e0d7:cedar[p.salt%cedar.length]
+  const shadeA=p.material==='batten'?0xe0e0d7:p.modern?p.accent:cedar[p.salt%cedar.length]
   const vertical=p.material!=='batten'
   const x=door.t
   const edge=e.w*.5-.073
@@ -143,7 +143,7 @@ export function composition(b,e,p,plan,base,head,rows,street){
     if(q.l>bottom.r)r=Math.min(r,q.l-.198)
   }
   if(r-l>bottom.w+.39&&top.c<head-.177){
-    const band=p.material==='batten'?0xc5c3b9:cedar[p.salt%cedar.length]
+    const band=p.surround??(p.material==='batten'?0xc5c3b9:cedar[p.salt%cedar.length])
     const clear=!plan.decks.length
     if(!b.level&&(p.modern||seed<.688)){
       facingPanel(b,plan.cuts,l,r,start,head-.146,p.material==='batten'?'plaster':'batten',

@@ -24,10 +24,12 @@ float grazingSky(float sky,float gap){
   return sky*sky*opening*wrap;
 }
 vec3 skyWindow(float forward){
-  return mix(vec3(10.336,6.251,3.61),vec3(23.76,9.197,1.241),forward);
+  // Most of the canopy receives light from the blue upper sky. Keep
+  // the warm contribution around the sun-facing gaps between sprays.
+  return mix(vec3(6.44,6.11,5.93),vec3(15.31,9.39,3.42),forward);
 }
 vec3 transmittedLeaf(float forward){
-  return vec3(.742,.469,.018)*(.113+2.393*forward);
+  return vec3(.629,.489,.063)*(.047+2.187*forward);
 }
 `
 

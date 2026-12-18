@@ -11,6 +11,7 @@ import {groundPot} from './vegetation-pots.js'
 // Reject the whole footprint of the landing, including flights running
 // parallel to the frontage and the strip occupied by a garage threshold.
 function occupied(f,steps,u,v,r){
+  if(f.units)return f.units.some(unit=>occupied(unit,unit.steps,u,v,r))
   if(f.door&&Math.abs(u-f.door.t)<r+.867)return true
   if(f.garage&&Math.abs(u-f.garage.t)<r+.336+f.garage.w*.5)return true
   if(!steps)return false

@@ -7,6 +7,8 @@ import {payload,keyOf} from './archive.js'
 import {hash,clamp} from './world.js'
 import {nonTreeReturn} from './vegetation-quay.js'
 import {crownSignal} from './vegetation-reflectance.js'
+import {canopyGLSL} from './canopy-calendar.js'
+import {groveData,readGroveMix} from './outlook-vegetation-data.js'
 
 const common=`
   uniform float limit;
@@ -16,9 +18,11 @@ const common=`
   varying vec3 plane;
   varying vec3 radii;
   varying vec4 crown;
+  varying vec4 season;
 `
-const vertexShader=common+`
+const vertexShader=common+canopyGLSL+`
   attribute vec4 stand;
+  attribute float coverMix;
   attribute vec4 spread;
   void main(){
     vec3 root=(modelMatrix*vec4(stand.xyz,1.)).xyz;
@@ -40,7 +44,14 @@ const vertexShader=common+`
       return;
     }
     root.y-=min(18.,reach*reach*.000000059);
-    float width=spread.w*.167*keep;
+    // Multiple species can occupy the same stand. Retain the full
+    // measured crest and limit winter thinning to the deciduous share.
+    float deciduous=mod(coverMix,16.)/15.;
+    float flowering=floor(coverMix/16.)/15.;
+    vec4 cycle=canopyCycle(canopyDay+9.*(seed-.5));
+    season=vec4((1.-cycle.x)*deciduous,cycle.y*deciduous*cycle.x,
+      cycle.z*deciduous,cycle.w*flowering);
+    float width=spread.w*.167*keep*(1.-.264*season.x);
     float height=stand.w*sqrt(keep);
     float ry=height*.696+spread.b*.142;
     centre=root+vec3(0.,height-ry,0.);
@@ -126,7 +137,9 @@ const fragmentShader=common+`
     vec4 tuft=textureLod(tufts,at*1.917,.221*(1.-detail));
     vec4 layer=textureLod(tufts,at*.836,.0);
     vec4 branch=textureLod(tufts,at*4.817,.573*(1.-detail));
-    if(cover<.469&&.509*bud+.491*branch.r<.415-.529*cover)discard;
+    float foliage=.509*bud+.491*branch.r;
+    if(cover<.469&&foliage<.415-.529*cover)discard;
+    if(season.x>.001&&foliage<.448*season.x+.157*(1.-cover))discard;
     vec3 normal=normalize(gradient/radii);
     vec3 tuftNormal=(tuft.gba-.5)*1.605+(layer.gba-.5)*1.873+(branch.gba-.5)*(1.29*detail);
     normal=normalize(normal-tuftNormal);
@@ -136,6 +149,10 @@ const fragmentShader=common+`
     float dense=crown.z;
     float tint=clamp(.637*crown.y+.231*seed+.24*clump-.184*dense,.0,1.);
     vec3 base=mix(vec3(.031,.073,.039),vec3(.134,.193,.048),tint);
+    base*=mix(vec3(1.),vec3(2.72,.733,.351),season.y);
+    base*=mix(vec3(1.),vec3(1.256,1.2,.902),season.z);
+    base=mix(base,vec3(.079,.068,.053),season.x);
+    base=mix(base,vec3(.365,.025,.019),season.w*smoothstep(.653,.832,tuft.r)*upper);
     vec3 sky=vec3(.236,.306,.387)*(.754+.473*upper);
     vec3 direct=vec3(1.651,1.564,1.312)*(sun*shade);
     vec3 scattering=vec3(.348,.39,.173)*pow(max(.0,dot(ray,sunlight)),4.1);
@@ -253,6 +270,7 @@ class Stands{
     g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3))
     g.setAttribute('stand',new T.InstancedBufferAttribute(this.stem.slice(0,4*this.count),4))
     g.setAttribute('spread',new T.InstancedBufferAttribute(this.crown.slice(0,4*this.count),4))
+    g.setAttribute('coverMix',new T.InstancedBufferAttribute(new Uint8Array(this.count),1))
     g.instanceCount=this.count
     g.boundingSphere=bounds.clone()
     g.boundingSphere.radius+=ridge?121:66
@@ -264,11 +282,11 @@ class Stands{
 
 export class CanopyDistance{
   constructor(outlook,quality,refresh){
-    const {sunlight,tufts,solarFlux,diffuseFlux}=outlook.groves.render.uniforms
+    const {sunlight,tufts,solarFlux,diffuseFlux,canopyDay}=outlook.groves.render.uniforms
     this.limit=outlook.worker?outlook.sight:438
     this.changeover=[4630,5560,6390][quality]
     this.horizon=[14400,18100,20200][quality]
-    const uniforms={sunlight,tufts,solarFlux,diffuseFlux,limit:{value:this.limit},
+    const uniforms={sunlight,tufts,solarFlux,diffuseFlux,canopyDay:canopyDay??{value:46},limit:{value:this.limit},
       changeover:{value:this.changeover},horizon:{value:this.horizon}}
     this.regional=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,defines:{RIDGE:1}})
     this.local=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader})
@@ -276,10 +294,25 @@ export class CanopyDistance{
     this.pages=new WeakMap()
     this.fitted=new WeakSet()
     this.outlook=outlook
+    this.waiting=[]
+    groveData('seasons').then(bytes=>{
+      this.mix=readGroveMix(bytes)
+      for(const mesh of this.waiting)this.assignMix(mesh)
+      this.waiting=null
+      refresh()
+    }).catch(error=>{
+      this.waiting=null
+      console.warn('Could not load Auckland forest seasons',error)
+    })
     payload('vegetation-ridge').then(bytes=>{
       this.ridges=readRidges(bytes)
       refresh()
     }).catch(error=>console.warn('Could not load the distant treeline',error))
+  }
+  assignMix(mesh){
+    const {stand,coverMix}=mesh.geometry.attributes
+    for(let k=0;k<coverMix.count;k++)coverMix.array[k]=this.mix(stand.getX(k),stand.getZ(k))
+    coverMix.needsUpdate=true
   }
   fit(terrain){
     let key=this.pages.get(terrain)
@@ -309,7 +342,11 @@ export class CanopyDistance{
       if(regional)stands.coarse(p,tone,this.ridges)
       else stands.fine(p,tone)
       mesh=stands.mesh(regional?this.regional:this.local,boundingSphere,regional)
-      if(mesh)terrain.add(mesh)
+      if(mesh){
+        terrain.add(mesh)
+        if(this.mix)this.assignMix(mesh)
+        else this.waiting?.push(mesh)
+      }
       this.cache.set(terrain,mesh)
     }
     if(mesh)mesh.visible=visible

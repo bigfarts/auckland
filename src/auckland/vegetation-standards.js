@@ -2,6 +2,7 @@
 // shoots share one seed across all tiers. Random leaf details use another
 // so moving through a garden never changes the disposition of the branch.
 import {jitterSeed} from './world.js'
+import {habit,seasonalPart} from './vegetation-garden-calendar.js'
 import {vec,polar,between,move,up,tint,limb,blade,cross,axisFor} from './vegetation-geometry.js'
 const turn=2.39996323
 
@@ -91,7 +92,11 @@ export function standard(g,level,citrus){
       if(citrus){
         const root=between(base,end,.837)
         fruit(g,move(root,up,-.213),level?.248:.192,tint(colour,.876+.018*(i%5)),level)
-      }else flower(g,end,axis,level?.372:.251,tint(colour),level)
+      }else{
+        const first=g.uv.length
+        flower(g,end,axis,level?.372:.251,tint(colour),level)
+        seasonalPart(g,first,habit.camellia,end)
+      }
     }
   }
 }

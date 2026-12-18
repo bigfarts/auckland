@@ -4,6 +4,7 @@
 // kōrari. Morphology and proportions follow the NZPCN species account.
 import {between,move,polar,vec,up,cross,tint,limb,blade,axisFor} from './vegetation-geometry.js'
 import {jitterSeed} from './world.js'
+import {habit,seasonalPart} from './vegetation-garden-calendar.js'
 
 const turn=2.39996323
 function leaf(g,level,base,angle,height,arc,age,width,twist,sweep,colour){
@@ -140,6 +141,8 @@ export function harakeke(g,level,flower){
     const a=i*turn+.37
     const base=polar(a,i?.817:.343,-.617)
     const top=polar(a,i?1.891:.818,i?9.537-.196*i:10.013)
+    const first=g.uv.length
     stalk(g,level,base,a,top,i!==2,jitterSeed(76253+383*i))
+    if(i===2)seasonalPart(g,first,habit.flax,base)
   }
 }

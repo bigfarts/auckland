@@ -6,7 +6,7 @@ import {district} from './district.mjs'
 import {kind,decodeLamps,lampSelection,shopLights} from '../src/auckland/night-lamps-data.js'
 import {distantStreets,distanceSelection} from '../src/auckland/night-lamps-distance.js'
 import {apronPosts,edgeLights,fieldGrades} from '../src/auckland/night-lamps-airport.js'
-import {pathPosts} from '../src/auckland/night-lamps-campus-paths.js'
+import {pathPosts,alfredPosts} from '../src/auckland/night-lamps-campus-paths.js'
 import {princesPosts} from '../src/auckland/night-lamps-campus-sites.js'
 import {campusLampPosts,bronzeLantern,glennLights,houseLantern} from '../src/auckland/night-lamps-campus.js'
 import {princesParking} from '../src/auckland/streetscape-princes.js'
@@ -346,7 +346,7 @@ function checkCampus(){
       assert.ok(!princesParking(x,z,.612))
       assert.ok(Math.abs(groundAt(b,x,z)+.132-y)<.052,'Lamp column ground mismatch')
     }
-    for(const {x,z} of pathPosts)section(x,z)
+    for(const {x,z} of [...pathPosts,...alfredPosts])section(x,z)
     for(const [x,z] of [[1779,-552],[1778,-566],[1869,-722],[1854,-743],[1786,-489]])section(x,z)
     for(const b of sections.values()){
       const box=b.box.bind(b)
@@ -360,7 +360,7 @@ function checkCampus(){
         assert.ok(batch.i.every(i=>i>=0&&i*3<batch.p.length))
       }
     }
-    assert.equal(lenses.length,heads.length)
+    assert.equal(lenses.length,heads.length+alfredPosts.length)
     for(const lens of heads){
       assert.ok(lenses.some(p=>Math.hypot(lens.x-p.x,lens.y-p.y,lens.z-p.z)<.0001))
       const [u,v]=toVilla(lens.x,lens.z)
@@ -376,7 +376,14 @@ function checkCampus(){
       assert.equal(count,1,'Missing or duplicate Princes Street lens')
     }
     const lamps=Array.from(sections.values()).flatMap(b=>b.canopyLights||[])
-    assert.equal(lamps.length,4+pathPosts.length)
+    assert.equal(lamps.length,4+pathPosts.length+alfredPosts.length)
+    for(const {x,z,yaw,heads:[head]} of alfredPosts){
+      const expected=groundAt(section(x,z),x,z)+.132+head.h
+      const u=x+Math.sin(yaw)*head.reach,v=z+Math.cos(yaw)*head.reach
+      assert.ok(lenses.some(p=>Math.hypot(p.x-u,p.z-v,p.y-expected)<.001))
+      const rows=lamps.filter(a=>a[6]===9&&Math.hypot(a[0]-u,a[1]-v,a[2]-expected)<.001)
+      assert.equal(rows.length,1,'Alfred Street light detached from its bracket')
+    }
     for(const {x,z,yaw} of pathPosts){
       const expected=groundAt(section(x,z),x,z)+3.94
       const lenses=lamps.filter(a=>a[6]===9&&Math.hypot(a[0]-x,a[1]-z)<.1)
@@ -392,7 +399,7 @@ function checkCampus(){
     const pack=shopLights([lamps,b.canopyLights])
     assert.ok(pack.every(Number.isFinite))
     const types=Array.from(pack).filter((_,i)=>i%8===6)
-    assert.equal(types.filter(t=>t===kind.reflector).length,12)
+    assert.equal(types.filter(t=>t===kind.reflector).length,18)
     assert.equal(types.filter(t=>t===kind.opal).length,6)
     assert.equal(types.filter(t=>t===kind.bronze).length,2)
     assert.equal(types.filter(t=>t===kind.riser).length,15)

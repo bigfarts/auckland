@@ -84,37 +84,94 @@ export function raspFern(){
 }
 
 
-// Short, fine blades fill the gaps between the taller tufts at the
-// walker's feet. Keep them in a separate, much smaller viewing radius.
+// Shorter blades form a finer layer down between the coarse grasses.
+// They grow in twos and threes from the same crown, with a prevailing
+// lean only within that small patch, not along the entire verge.
 let mown
 export function thatch(){
   if(mown)return mown
   const g=new Surface(),rnd=jitterSeed(17042)
-  const colours=[0x667d36,0x718640,0x81904a,0x527032,0x887e4d,0x618139]
-  for(let j=0;j<39;j++){
-    const heading=rnd(-2.014,2.891)
-    const lean=.631*heading+1.17
-    const start=polar(j*turn,Math.sqrt(rnd())*.076)
-    const size=rnd(.581,1.214)
-    const extent=rnd(.006,.033)*size
-    const h=rnd(.024,.058)*size
-    const tip=move(start,polar(lean,extent,h))
-    const edge=transverse(lean).multiplyScalar(rnd(.00116,.00283)*size)
-    const n=polar(lean,.436,.9)
-    const c=tint(colours[j%6],rnd(.688,1.116))
-    const i=g.vertex(move(start,edge,-1),n,c,0,0,.579)
-    g.vertex(move(start,edge),n,c,1,0,.618)
-    if(j%4===0){
-      const mid=start.clone().lerp(tip,.539)
-      mid.y+=h*.166
-      g.vertex(move(mid,edge,-.801),n,c,0,.49,.842)
-      g.vertex(move(mid,edge,.741),n,c,1,.49,.766)
-      g.quad(i,i+2)
+  const colours=[0x53702d,0x587430,0x6a793d,0x4b662a,0x877b44,0x557236]
+  for(let i=0;i<23;i++){
+    const foot=polar(i*turn,Math.sqrt(rnd())*.092,-.002)
+    const heading=rnd(-2.106,3.874)
+    const size=rnd(.771,1.185)
+    const t=rnd(.722,1.062)
+    for(let j=0;j<2+i%2;j++){
+      const lean=heading+j*2.74
+      const arch=j===0&&i%2
+      const start=move(foot,polar(lean,.003))
+      const extent=rnd(.013,.037)*size
+      const h=rnd(.027,.057)*size
+      const tip=move(start,polar(lean,extent,h))
+      const edge=transverse(lean).multiplyScalar(rnd(.00138,.00277)*size)
+      const n=polar(lean+Math.PI,.509,.861)
+      const c=tint(colours[(i+j)%6],t)
+      const k=g.vertex(move(start,edge,-1),n,c,0,0,.407)
+      g.vertex(move(start,edge),n,c,1,0,.604)
+      if(arch){
+        const mid=move(start,polar(lean+.27,.345*extent,.782*h))
+        const normal=polar(lean+Math.PI,.333,.943)
+        g.vertex(move(mid,edge,-.804),normal,c,0,.49,.872)
+        g.vertex(move(mid,edge,.719),normal,c,1,.49,.719)
+        g.quad(k,k+2)
+      }
+      const top=g.vertex(tip,polar(lean,.153,.988),c,.5,.83,1.053)
+      g.i.push(top-2,top-1,top)
     }
-    const top=g.vertex(tip,polar(lean,.243,.97),c,.5,.73,1.074)
-    g.i.push(top-2,top-1,top)
   }
   return mown=g.geometry()
+}
+
+// Broad rosette leaves among the finer clover. Five ribs fan from a
+// common basal stalk. The central rib catches the light before each edge.
+let weed
+export function plantain(){
+  if(weed)return weed
+  const g=new Surface(),rnd=jitterSeed(14717)
+  const root=polar(0,0,-.006)
+  for(let i=0;i<11;i++){
+    const a=turn*i+rnd(-.33,.31),age=i/10
+    const reach=.044+.058*age
+    const rise=rnd(.034,.058)+.034*(1-age)
+    const span=rnd(.0081,.0167)
+    const c=tint(i===9?0x777829:i%3?0x3c612c:0x518139,rnd(.693,1.201))
+    let previous
+    for(let j=0;j<=5;j++){
+      const t=j/5
+      const p=move(root,polar(a,reach*t,rise*t+.021*Math.sin(Math.PI*t)))
+      const edge=transverse(a+.266*t)
+      const width=span*(.121+.879*Math.sin(Math.PI*t**1.26))
+      const k=g.p.length/3
+      for(let h=-2;h<=2;h++){
+        const rib=h===0,f=h*.5
+        const n=move(up,edge,.508*f).normalize()
+        const q=move(p,edge,width*f)
+        q.y+=width*(rib?.103:-.23*f*f+.043*Math.sin(i+j))
+        g.vertex(q,n,c,.5*f+.5,t,(.521+.47*t)*(rib?1.36:h%2?1.114:.851))
+        if(j&&h>-2)g.quad(previous+h+1,k+h+1)
+      }
+      previous=k
+    }
+  }
+  const stalk=tint(0x716e36)
+  for(let i=0;i<2;i++){
+    const a=i*turn
+    const stem=polar(a,i?.039:.017,i?.084:.119)
+    blade(g,root,stem,transverse(a),.0027,polar(a-.311,.004,.004),stalk,2,0)
+    const centre=move(root,stem)
+    for(let j=0;j<19;j++){
+      const t=j/18,th=j*turn
+      const base=move(centre,up,.021*t)
+      const col=tint(j>14?0xcdac72:j>10?0x755035:0x533f24)
+      const k=g.vertex(base,up,col,.5,0,.746)
+      const tip=move(base,polar(th,rnd(.0019,.0047),.006))
+      g.vertex(move(tip,transverse(th),-.0014),up,col,0,1,1.091)
+      g.vertex(move(tip,transverse(th),.0014),up,col,1,1,.957)
+      g.i.push(k,k+1,k+2)
+    }
+  }
+  return weed=g.geometry()
 }
 
 let trefoil
@@ -141,13 +198,13 @@ export function clover(){
       const edge=transverse(angle),l=rnd(.014,.021)
       const axis=polar(angle,l,rnd(.003,.009))
       const mid=move(p,axis,.644)
-      const c=tint(j%2?0x4b742d:0x5c8133,rnd(.864,1.096))
+      const c=tint(j%2?0x395925:0x426c31,rnd(.864,1.096))
       const i=g.vertex(p,up,c,.5,0,.697)
       for(let k=-1;k<=1;k++){
         const q=move(mid,edge,k*l*.432)
         q.y-=Math.abs(k)*l*.117
         const n=move(up,edge,.46*k).normalize()
-        g.vertex(q,n,c,.5+k*.5,.644,k===0?1.627:1.171)
+        g.vertex(q,n,c,.5+k*.5,.644,k===0?1.429:1.021)
       }
       for(const sign of [-1,1]){
         const q=move(p,axis).addScaledVector(edge,sign*l*.241)

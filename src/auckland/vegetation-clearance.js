@@ -43,17 +43,35 @@ function rotate(a,c,s){
   return m
 }
 
+// Below a high footbridge the walkway can run directly through the
+// widest part of a crown. Offer an ellipse parallel to that edge, with
+// a little more growth along the deck. Keep its area and stem position.
+function alongDeck(t,form,cuts){
+  let edge
+  const width=Math.min(t.rx,t.rz)
+  for(const c of cuts)if(c.walkDeck&&c.room<width&&(!edge||c.room<edge.room))edge=c
+  if(!edge)return
+  const {x,z}=edge,tilt=t.h*.097*.153/.124
+  const data=new Float32Array(12)
+  const squeeze=.905+.095*(edge.room/width)**2
+  treeAxes(data,0,{...t,rx:width*squeeze,rz:Math.max(t.rx,t.rz)/squeeze,
+    yaw:Math.atan2(-z,x),dx:-x*tilt,dz:-z*tilt},form)
+  return data
+}
+
 function choose(t,form,cuts){
   const base=new Float32Array(12)
   treeAxes(base,0,t,form.startsWith('road-')?form.slice(5):form)
   const spin=t.yaw===undefined&&!t.reference&&!t.trim
+  const align=spin&&trunkSize(t)&&alongDeck(t,form,cuts)
   const lift=!t.bank&&!t.raised&&t.vault===undefined&&profiles['road-'+form]
   let winner,prune=false
   for(const high of [false,true]){
     if(high&&(!prune||!lift))break
     const data=envelope(high?treeForm({...t,raised:true}):form)
-    for(let j=0;j<(spin?turns.length:1);j++){
-      const axes=j?rotate(base,...turns[j]):base
+    for(let j=0;j<(align?2*turns.length:spin?turns.length:1);j++){
+      const aligned=j>=turns.length
+      const axes=j?rotate(aligned?align:base,...turns[j%turns.length]):base
       let cost=0
       for(const cut of cuts){
         const error=measure(cut,axes,data)
@@ -63,7 +81,7 @@ function choose(t,form,cuts){
       if(!cost&&!high&&!j)return
       // Retain the canopy's observed half-widths. Only the pattern
       // of branching within the ellipse rotates into an opening.
-      cost+=(j?.0006:0)+(high?.002:0)
+      cost+=(aligned?.004:j?.0006:0)+(high?.002:0)
       if(!winner||cost<winner.cost)winner={axes,data,cost,high}
       if(cost<.0007)return winner
     }

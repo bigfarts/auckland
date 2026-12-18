@@ -1,21 +1,22 @@
 import {pick,shade,rand} from '../mesh.js'
 import {recess,footing} from './architecture-recess.js'
-import {door,sash,veranda} from '../villa.js'
+import {sash,veranda} from '../villa.js'
 import {clamp} from './world.js'
 import {landing} from './architecture-steps.js'
 import {bead,lining} from './architecture-panelling.js'
 import {bayWindow} from './architecture-bays.js'
-import {leadlights,streetDoor,streetSash} from './architecture-victorian.js'
+import {streetDoor,streetSash} from './architecture-victorian.js'
 import {bungalowPot} from './vegetation-pots.js'
 import {pavilionHood} from './architecture-pavilions.js'
 import {suburbanHood} from './architecture-suburbs.js'
 import {groupedLight} from './architecture-casements.js'
+import {entryDoor} from './architecture-entry-doors.js'
+import {matting} from './architecture-joinery-finish.js'
 import {entryFurniture} from './architecture-entry-fixtures.js'
 import {cottagePorch,cottageDoor} from './architecture-cottages.js'
 import {gallery,leanVeranda,bungalowPosts,verandaTrim,hood} from './architecture-canopies.js'
 
 const white=0xf4f3eb
-const latch=0xbaac90
 const paint=[0x384a47,0x76392f,0x2a3e43,0xc4bba8,0x714228,0x263233]
 const panes=[0x4a555d,0x354247,0x4e5555,0x6a7579,0x2c3537]
 
@@ -106,35 +107,11 @@ export function projectingBay(b,p,x,y,w,h,covered=false){
   },covered)
 }
 
-function panelDoor(b,p,x,y,h,detail,covered=false){
-  const timber=pick(paint)
-  const w=.946
-  const main=p.eraStyle==='country'||p.eraStyle==='ranch'&&p.salt%3?p.stain:p.old?timber:p.modern?p.accent:timber
-  b.box(x,y+h*.5,.068,w+.219,h+.132,.119,p.trim)
-  b.box(x,y+h*.5,.133,w+.063,h+.031,.069,0x2c302c)
-  b.box(x,y+h*.5,.174,w,h,.055,main)
-  const panel=p.modern?6:4
-  for(let i=0;i<panel;i++){
-    const cy=y+h*(i+.5)/panel
-    if(i===panel-1&&!p.modern)rectangle(b,'glass',x,cy,.213,w-.19,h/panel-.091,0x839491)
-    else if(p.modern)strip(b,x,cy-.5*h/panel,.21,w,.014,shade(main,.467))
-    else b.box(x,cy,.208,w-.153,h/panel-.07,.023,shade(main,1.134))
-  }
-  if(p.modern)rectangle(b,'glass',x-.246,y+h*.55,.223,.154,h*.69,0x667772)
-  if(!detail){
-    strip(b,x+.333,y+.998,.242,.064,.187,latch)
-    strip(b,x+.271,y+1.04,.254,.166,.035,latch)
-    return
-  }
-  b.box(x+.328,y+.998,.219,.061,.196,.041,latch,'metal')
-  b.pipe([x+.322,y+1.028,.217],[x+.322,y+1.028,.33],.021,latch,'metal')
-  if(p.modern)b.pipe([x+.322,y+.833,.301],[x+.322,y+1.376,.301],.022,0xa4a9a3,'metal')
-  else b.box(x+.268,y+1.031,.319,.16,.033,.037,latch,'metal')
-  if(covered)return
+function panelDoor(b,p,x,y,h,detail){
+  entryDoor(b,p,x,y,.047,h,false,detail,pick(paint))
+  if(!detail)return
   bead(b,x-.628,x+.628,y+h+.031,y+h+.097,.042,.219,p.trim)
   bead(b,x-.639,x+.639,y+h+.083,y+h+.111,.018,.244,p.frame)
-  b.box(x+.739,y+1.871,.089,.166,.24,.091,p.frame)
-  b.box(x+.739,y+1.886,.143,.136,.117,.051,0xf5e9cb)
 }
 
 function skirt(b,p,l,r,depth,y,grade){
@@ -244,11 +221,7 @@ function recessedDoor(b,p,x,y,hole,depth){
   // A concealed stop closes the reveal behind the door and the fanlight.
   rectangle(b,'paint',x,(c+a)*.5,-d-.061,r-l+.078,c-a+.096,0x202328)
   if(p.cottage)cottageDoor(b,p,x,y,height,-d)
-  else if(high){
-    door(b,x,y,-d,p.frame)
-    if(p.period==='villa')leadlights(b,p,x,y,-d)
-  }
-  else b.at(0,0,-d,0,()=>panelDoor(b,p,x,y,height,true,true))
+  else entryDoor(b,p,x,y,-d,high?2.15:height,high,true,pick(paint))
   const w=old?.106:.067
   for(const u of [l-w*.5,r+w*.5]){
     bead(b,u-w*.5,u+w*.5,a,c+.069,.009,.081,trim)
@@ -260,7 +233,7 @@ function recessedDoor(b,p,x,y,hole,depth){
   const fabric=pick([0x77543d,0x373735,0x8e704d,0x4a514c])
   if(depth>.618){
     b.box(x,y+.018,.408,.893,.022,.413,shade(fabric,.583))
-    b.box(x,y+.031,.408,.818,.017,.368,fabric)
+    matting(b,x,y+.034,.408,fabric,p.salt)
     for(let j=-3;j<=3;j++)strip(b,x+j*.097,y+.028,.617,.012,.018,0x67513d)
   }
 }
@@ -272,7 +245,7 @@ export function entrance(b,p,front,s,grade,hole=null,cuts){
   if(!hole)recess(b,p.receiver,x,y+height*.5,1.239,height+.181,.231,.419)
   if(hole)recessedDoor(b,p,x,y,hole,depth)
   else if(b.level===1&&p.period==='villa')streetDoor(b,p,x,y,room)
-  else if(detail&&p.old&&room>=2.835)door(b,x,y,.059,p.frame)
+  else if(detail&&p.old&&room>=2.835)entryDoor(b,p,x,y,.059,2.15,true,true,pick(paint))
   else panelDoor(b,p,x,y,height,detail)
   if(canopy&&!s.covered){
     porch(b,p,s,detail)

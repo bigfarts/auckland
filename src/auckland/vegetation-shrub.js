@@ -220,16 +220,18 @@ export function shrub(g,photos,form,level,roots,shoots){
       for(const point of core)if(tip.distanceToSquared(point)<tip.distanceToSquared(base))base=point
       twig(g,base,tip,.045)
     }
-    const box=flower&&level&&end.y>6.514&&j%3===0?4:1
-    foliage(photos,roots,shoots,level,tip,u,v,r,box,tone,bias,shade)
+    foliage(photos,roots,shoots,level,tip,u,v,r,1,tone,bias,shade)
   }
-  if(flower&&!level){
-    const petals=jitterSeed(26081)
-    for(let i=0;i<13;i++){
-      const a=i*turn+.34,y=rnd(6.916,9.744)
+  if(flower){
+    // An atlas of summer flowers would remain blue well into winter.
+    // Keep the same live heads on the reduced sprays, with fewer florets.
+    const petals=jitterSeed(26081),layout=jitterSeed(97645)
+    for(let i=0;i<[13,10,6][level];i++){
+      const a=i*turn+.34,y=layout(6.916,9.744)
       const stem=polar(a,(10.243-y)*1.184,y)
-      twig(g,core[i%12],stem,.051)
-      blossom(g,stem,rnd(.593,.904),[0xadaeda,0x90a3d4,0xc5cada][i%3],petals,0)
+      if(!level)twig(g,core[i%12],stem,.051)
+      blossom(g,stem,layout(.593,.904)*[1,1.067,1.136][level],
+        [0xadaeda,0x90a3d4,0xc5cada][i%3],petals,level)
     }
   }
   // Do not let the reduced-detail sprays, which span several small

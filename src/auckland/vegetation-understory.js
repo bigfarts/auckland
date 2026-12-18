@@ -6,6 +6,8 @@ import {wetlandAt,MANGROVE,FLAT} from './vegetation-wetlands.js'
 import {occupiesRail} from './vegetation-rail.js'
 import {clearBridgeCrown} from './vegetation-harbour.js'
 import {perch} from './vegetation-growth.js'
+import {fitCrown} from './vegetation-clearance.js'
+import {maintainedVerge} from './vegetation-verge.js'
 import {alongAvenue} from './vegetation-measured.js'
 import {species} from './vegetation-species.js'
 import {propertyHedges,touchesLotFence} from './vegetation-hedgerows.js'
@@ -45,6 +47,7 @@ function place(site,form,x,z,h,r,options={}){
   const {block:b,world}=site
   if(options.grove&&alongAvenue(x,z))return
   if(!b.covers(x,z)||pavedApron(x,z)||freightYard(x,z)||inPlaza(x,z)||marketCourt(x,z))return
+  if(options.grove&&!options.bank&&!options.lava&&!options.exclusive&&options.yaw===undefined&&maintainedVerge(world,x,z))return
   const {span=r,yaw,light=8,margin=.77*r,wall=1.83+r*.31}=options
   const zone=world.zone(x,z)
   if((options.bed||options.exclusive||options.border||form==='iris'||form==='lily')&&touchesLotFence(site,x,z,options.spread??(form==='shrub'?1.375*r:r)))return
@@ -75,7 +78,7 @@ function place(site,form,x,z,h,r,options={}){
   if(options.bank)plant.bank=true
   if(!clearBridgeCrown(plant,x,z,site))return
   if(options.bed)plantingBed(site,x,z,Math.min(.73,r*.941),key)
-  b.crowns.push(plant)
+  b.crowns.push(fitCrown(site,plant,true))
   return true
 }
 
@@ -261,8 +264,9 @@ export function perchedAstelia(site,t){
   const {p,r}=ring,rnd=jitterSeed(id),side=rnd(0,6.283)
   const a=t.key*.00421,c=Math.cos(a),s=Math.sin(a)
   const u=p.x+r*.61*Math.cos(side),v=p.z+r*.61*Math.sin(side)
-  const x=t.x+.259*t.rx*(u*c+v*s)+.124*t.dx*p.y
-  const z=t.z+.259*t.rz*(-u*s+v*c)+.124*t.dz*p.y
+  const m=t.fittedAxes
+  const x=t.x+(m?m[0]*u+m[8]*v:.259*t.rx*(u*c+v*s))+.124*t.dx*p.y
+  const z=t.z+(m?m[2]*u+m[10]*v:.259*t.rz*(-u*s+v*c))+.124*t.dz*p.y
   const y=t.y+.097*t.h*p.y
   const h=rnd(.571,1.136),radius=h*rnd(.857,1.184)
   const reach=radius*1.16,ax=x+b.ox,az=z+b.oz

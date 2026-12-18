@@ -19,7 +19,7 @@ function deckFloor(b,p,w,d,tint){
   b.box(0,-.084,d*.5,w-.049,.193,d-.031,edge,'paint',pale)
   b.box(0,-depth*.5,d-.021,w,depth,.046,edge,'paint',.733)
   if(b.level)return
-  const wood=p.modern&&p.salt%4!==1
+  const wood=p.modern&&(p.rowSalt??p.salt)%4!==1
   const col=wood?tint:p.trim
   b.face(wood?'batten':'paint',col,[l+.069,-.182,.031],[r-.069,-.182,.031],
     [r-.069,-.182,d-.047],[l+.069,-.182,d-.047],[0,0,0,w,d,w,d,0],[.38,.38,.646,.646])
@@ -109,12 +109,13 @@ function setting(b,p,w){
 
 export function deck(b,p,x,y,w){
   const d=1.164
-  const tint=timber[p.salt%timber.length]
-  const seed=noise(x,y,p.id+37)
-  const glass=p.modern&&seed>.212
+  const salt=p.rowSalt??p.salt
+  const tint=timber[salt%timber.length]
+  const seed=noise(x,y,p.id+37+(p.roomSalt||0))
+  const glass=p.modern&&(p.rowDeck??seed)>.212
   const screenSide=!p.modern||seed<.435?0:p.salt%2?1:-1
   const line=p.modern?p.frame:p.trim
-  const frameless=glass&&p.salt%4===1
+  const frameless=glass&&salt%4===1
   recess(b,p.receiver,x,y-.115,w,.18,.563,.549)
   b.at(x,y,0,0,()=>{
     deckFloor(b,p,w,d,tint)

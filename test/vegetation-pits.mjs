@@ -8,6 +8,7 @@ import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
 import {forest} from '../src/auckland/outlook-build.js'
 import {pitSurvey} from '../src/auckland/vegetation-pit-survey.js'
+import {missingStems} from '../src/auckland/vegetation-pit-fill.js'
 import {correctedTrees,PlantingSite} from '../src/auckland/vegetation-sites.js'
 import {treePacket} from '../src/auckland/vegetation-packet.js'
 import {crown} from '../src/auckland/vegetation-growth.js'
@@ -26,14 +27,22 @@ function skyline(key){
   const view=new DataView(raw.buffer,raw.byteOffset,raw.byteLength)
   const count=view.getUint32(8,true),packet=forest(i,j,count,view)
   // Simulate a native rebake that now includes every new position.
-  const n=packet.stem.length/4
+  // A page may still contain survey returns from poles and masts.
+  // They are filtered at decode time, so its decoded count cannot be
+  // used as the length of the packed prefix in this test.
+  const extra=missingStems(i,j,count,view)
+  const n=count+extra.length
   const full=new DataView(new ArrayBuffer(16+14*n))
   new Uint8Array(full.buffer).set(raw.subarray(0,16+14*count))
   for(let k=count;k<n;k++){
-    full.setUint16(16+14*k,Math.round((packet.stem[k*4]-1200*i+24)*50),true)
-    full.setUint16(18+14*k,Math.round((packet.stem[k*4+2]-1200*j+24)*50),true)
+    const [u,v,h,,,,,,y]=extra[k-count]
+    full.setUint16(16+14*k,(u-12000*i+240)*5,true)
+    full.setUint16(18+14*k,(v-12000*j+240)*5,true)
+    full.setInt16(20+14*k,y,true)
+    full.setUint8(22+14*k,Math.round(.4*h))
   }
-  assert.equal(forest(i,j,n,full).stem.length,packet.stem.length,key+' duplicate after repack')
+  assert.equal(missingStems(i,j,n,full).length,0,key+' missing after repack')
+  assert.deepEqual(forest(i,j,n,full).stem,packet.stem,key+' mismatch after repack')
   return packet
 }
 

@@ -1,4 +1,5 @@
 import {flowerCalendar} from './vegetation-bloom.js'
+import {seasonalGarden} from './vegetation-garden-calendar.js'
 import {leafCalendar} from './vegetation-phenology.js'
 import * as T from '../../vendor/three/three.module.js'
 import {woodFinish,finishes,woodColour,followSlope} from './vegetation-bark.js'
@@ -249,13 +250,14 @@ function register(mat,id,level,m,mode){
     if(moving||stem)treeWind(s,mat,shoot,moving?bend:null,moving&&lighting,lighting&&filtered?tissueFrame(shoot):'',spreading)
     if(filtered)leafCalendar(s,mat,shoot,lighting)
     if(mode==='flower')flowerCalendar(s,mat)
+    if(mode==='strap')seasonalGarden(s,mat)
   }
   // Draw the same fraction of each tier in the shadow pass. Otherwise
   // the transition between two levels casts both silhouettes at once.
   const depth=m.plantDepth=new T.MeshDepthMaterial({map:m.map,alphaTest:m.alphaTest,side:T.DoubleSide})
   const silhouette=mode==='silver'?fernEdge:''
   const shape=mode==='silver'?'pinna':cutBack?(mode==='needle'?'needle':'branch'):shoot?'tip':moving?'frond':stem?'stem':'stone'
-  depth.customProgramCacheKey=()=>'Auckland plant depth '+shape+(filtered?' seasonal':mode==='flower'?' flowering':'')+(spreading?' mature':'')
+  depth.customProgramCacheKey=()=>'Auckland plant depth '+shape+(filtered?' seasonal':mode==='flower'?' flowering':mode==='strap'?' garden':'')+(spreading?' mature':'')
   depth.onBeforeCompile=s=>{
     vertex(s)
     s.fragmentShader=vary+s.fragmentShader

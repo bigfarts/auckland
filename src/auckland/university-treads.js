@@ -34,7 +34,7 @@ function flight(b,m){
 function railLights(b,m){
   const posts=Math.ceil(m.l/1.442)
   b.canopyLights??=[]
-  for(const side of [-1,1])for(const i of [1,posts-1]){
+  for(const side of [-1,1])for(let i=1;i<posts;i++){
     const [x,y,z]=m.point(m.l*i/posts,side*m.w,.844)
     const yaw=Math.atan2(side*m.s,-side*m.c)
     b.at(x,y,z,yaw,()=>{

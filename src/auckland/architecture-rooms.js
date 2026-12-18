@@ -9,7 +9,7 @@ export function roomCoordinates(b,from,m,win){
   const pane=b.batches.get('housePane')
   if(!pane||pane.u.length===from)return
   const {u,p}=pane
-  const key=hash(win.x,win.y,m.id+364)&1023
+  const key=hash(win.x,win.y,m.id+364+(m.roomSalt||0))&1023
   const shape=m.period==='villa'?1:m.bungalow?2:m.modern?3:0
   const room=2*(1+key+1024*shape+(win.sliding?4096:0)+(win.obscure?8192:0))
   for(let i=from;i<u.length;i+=8){

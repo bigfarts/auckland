@@ -33,7 +33,11 @@ export class Outlook{
     const uniforms=this.uniforms={built:{value:built},firstBlock:{value:new T.Vector2()},sunlight:{value:sunDir},
       sky:map.sky,offset:map.offset,...this.sun.uniforms,...view.weather}
     this.towns=townMaterial(uniforms)
-    this.groves=groveMaterials(uniforms,this.sight)
+    this.groves=groveMaterials(uniforms,this.sight,this.trees&&opts.get('outlook')!=='0')
+    this.groves.ready.then(()=>{
+      this.sun.dirty++
+      this.horizon.change=true
+    }).catch(error=>console.warn('Auckland canopy volumes',error))
     if(opts.get('outlook')==='0'){view.drawLandscapeShadows=null;return}
     const worker=this.worker=new OutlookWorker()
     worker.onerror=e=>console.warn('Auckland outlook',e.message)

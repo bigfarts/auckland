@@ -207,8 +207,11 @@ export function crown(form,level,cache){
       path=[path[0],path[Math.floor(path.length/2)],path.at(-1)]
       radii=[radii[0],radii[Math.floor(radii.length/2)],radii.at(-1)]
     }
-    const sides=level===0?[16,9,5,cfg.vault?4:3][m.rank]:level===1?[8,5,3][m.rank]:m.rank?3:5
-    const steps=level===0?[3,3,2,1][m.rank]:1
+    const sides=level===0?[16,9,5,cfg.vault&&radii[0]>.012?4:3][m.rank]:level===1?[8,5,3][m.rank]:m.rank?3:5
+    // Preserve both bearing points when rounding a longer dormant shoot.
+    // A tapered triangular section is enough on the finer last extension.
+    const curved=!level&&deciduous&&m.rank===3&&path.length===3&&path[0].distanceToSquared(path[2])>.209
+    const steps=level===0?[3,3,2,curved?2:1][m.rank]:1
     limb(bark,path,radii,sides,m.c,{root:m.root,phase:m.phase,steps,closed:(cfg.vault||model.tips)&&m.rank<3&&!m.root})
   }
   if(deciduous)winterTwigs(bark,model,level)

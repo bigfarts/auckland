@@ -8,6 +8,7 @@ import {reflectors} from './streetscape-studs.js'
 import {nearCut} from './streetscape-retaining.js'
 import {walkingPoint,streetFootway} from './streetscape-walkway.js'
 import {returnPaths} from './streetscape-turns.js'
+import {concreteRun} from './streetscape-concrete.js'
 
 const white=0xe7e3d3
 function route(item){
@@ -134,19 +135,6 @@ function cycleway(b,h,item,p,paint,seen){
   }
 }
 
-function joint(b,h,x,z,tx,tz,w,col){
-  function point(t,u){
-    const a=x+t*tx+tz*u,c=z+t*tz-tx*u
-    return [a,h(a,c)+.138,c]
-  }
-  // Saw cut and the faint highlight on one broken concrete edge.
-  for(let i=0;i<3;i++){
-    const l=w*(i/3-.5),r=w*((i+1)/3-.5)
-    b.face('stripe',col,point(-.009,l),point(.009,l),point(.009,r),point(-.009,r))
-    b.face('stripe',0xb2b0a5,point(.009,l),point(.017,l),point(.017,r),point(.009,r))
-  }
-}
-
 function chamber(b,h,x,z,tx,tz,pavement){
   const r=pavement?.217:.337
   const low=pavement?.141:.011
@@ -217,49 +205,44 @@ function boarding(b,q,paint,height,concrete){
 }
 
 export function surfaceDetails(b,items,mask,res,paint,height){
-  westResin(b,height,symbol)
+  if(height)westResin(b,height,symbol)
   const seen=new Set()
-  const studs=reflectors(b,height,paint,mask,res)
+  const studs=height&&reflectors(b,height,paint,mask,res)
+  const pour=concreteRun(b,mask,res)
   const ppm=res/(b.size+4)
   function concrete(x,z,low=238){
     const u=Math.floor((x-b.ox+2)*ppm),v=Math.floor((z-b.oz+2)*ppm)
     const i=(u+v*res)*4
     return mask[i]<65&&mask[i+1]>low
   }
-  for(const q of paint.stops)boarding(b,q,paint,height,(x,z)=>concrete(x,z,183))
+  if(height)for(const q of paint.stops)boarding(b,q,paint,height,(x,z)=>concrete(x,z,183))
   for(const item of items){
     const {k,w,flags}=item
     if(flags&6||b.region.motorways?.ids.has(item.id))continue
     if(k!==11&&k!==12&&(k<3||k>8))continue
     const p=route(item)
     if(k===11){
-      cycleway(b,height,item,p,paint,seen)
-      continue
+      if(height)cycleway(b,height,item,p,paint,seen)
+      if(!(flags&1024)||!/shared path/i.test(item.name))continue
     }
     const paths=[]
     const restore=k===12&&streetFootway({k,flags,half:w*.5})
     const turn=returnPaths(k,flags,w*.5,item.p)
     // The upper Albert Street walk has its own fitted masonry joints.
     if(k===12&&item.id!==1209038690&&(flags&128||flags&32))paths.push([0,w])
+    if(k===11)paths.push([0,w])
     if(!turn&&k>=3&&k<=8){
       const side=footwaySides(flags),gap=k<5?1.27:2.23
       if(side&1)paths.push([w*.5+gap,1.69])
       if(side&2)paths.push([-w*.5-gap,1.69])
     }
-    const pitch=1.904+noise(item.id,317)*.383
+    const pitch=(k===11?2.852:1.904)+noise(item.id,317)*.383
     if(turn)for(const strip of [turn.positive,turn.negative]){
       let d=pitch*.5
       for(let i=1;i<strip.length;i++){
         const a=strip[i-1],c=strip[i],len=Math.hypot(c.x-a.x,c.z-a.z)
-        const tx=(c.x-a.x)/len,tz=(c.z-a.z)/len
-        for(;d<len;d+=pitch){
-          const x=item.x+a.x+tx*d,z=item.z+a.z+tz*d
-          if(!b.covers(x,z)||!concrete(x,z)||!concrete(x+tz*.735,z-tx*.735)||
-             !concrete(x-tz*.735,z+tx*.735)||closest(paint.cuts,x,z,1.64)||
-             nearCut(b.region,x,z,.91))continue
-          joint(b,height,x,z,tx,tz,1.649,0x555650)
-        }
-        d-=len
+        pour(item.x+a.x,item.z+a.z,item.x+c.x,item.z+c.z,d,pitch,1.69,item.id)
+        d+=len
       }
     }
     for(let i=1;i<p.length;i++){
@@ -268,8 +251,8 @@ export function surfaceDetails(b,items,mask,res,paint,height){
       const key=item.id+'_'+prev.x+'_'+prev.z
       if(seen.has(key))continue
       seen.add(key)
-      if(k<=5&&cur.d-prev.d>0)studs(item,prev,cur)
-      if(flags&128&&k<=8&&len>23.5&&noise(cur.x,cur.z,76)<.713){
+      if(studs&&k<=5&&cur.d-prev.d>0)studs(item,prev,cur)
+      if(height&&flags&128&&k<=8&&len>23.5&&noise(cur.x,cur.z,76)<.713){
         const t=.26+noise(prev.x,prev.z,89)*.484
         const offset=w*(noise(prev.x,prev.z,77)>.5?.329:-.329)
         const x=mix(prev.x,cur.x,t)+offset*tz,z=mix(prev.z,cur.z,t)-offset*tx
@@ -277,6 +260,9 @@ export function surfaceDetails(b,items,mask,res,paint,height){
           chamber(b,height,x,z,tx,tz,false)
       }
       for(const [offset,width] of paths){
+        pour(prev.x+prev.nx*offset,prev.z+prev.nz*offset,
+          cur.x+cur.nx*offset,cur.z+cur.nz*offset,prev.d,pitch,width,item.id,k===11?196:255)
+        if(!height||k===11)continue
         let station=Math.ceil((prev.d+.19)/pitch)*pitch-prev.d
         for(;station<len-.3;station+=pitch){
           let x=prev.x+tx*station+tz*offset,z=prev.z+tz*station-tx*offset
@@ -288,7 +274,6 @@ export function surfaceDetails(b,items,mask,res,paint,height){
           const a=width*.443
           if(!concrete(x+tz*a,z-tx*a)||!concrete(x-tz*a,z+tx*a))continue
           if(closest(paint.cuts,x,z,1.64)||nearCut(b.region,x,z,width*.54))continue
-          joint(b,height,x,z,tx,tz,width*.975,0x555650)
           if(noise(x,z,63)<.041)chamber(b,height,x+tx*.684,z+tz*.684,tx,tz,true)
         }
       }

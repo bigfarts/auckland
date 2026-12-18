@@ -187,6 +187,12 @@ export function stables(b){
   const g=body(f,A,44.919,50.05,rust,false,4.814,putty,0)
   const h=body(f,B,44.919,50.021,rust,false,4.814,putty,1)
   const wing=body(f,[.051,.677,3.631,4.936],45.291,47.311,cream,false)
+  function gable(front,w,y,ridge){
+    if(f.far)front.stone(rust,[[-w,y],[w,y],[0,ridge]],0)
+    else front.b.face('brick',0x5b5149,front.xyz(-w,y,.009),front.xyz(w,y,.009),front.xyz(0,ridge,.009),null,
+      [0,3.007,1.167*w,3.007,.5835*w,3.007+.601*(ridge-y)])
+    front.rod([[-w,y],[0,ridge],[w,y]],.138,.062,putty)
+  }
   for(const [span,y,ridge,axis] of [[A,50.004,51.858,0],[B,49.997,51.893,1]]){
     const [l,z,r,d]=span
     const u=(l+r)*.5,v=(z+d)*.5
@@ -195,23 +201,20 @@ export function stables(b){
       f.face(slate,[u,ridge,d],[r,y,d],[r,y,z],[u,ridge,z],27)
       for(const k of [0,2]){
         const [front,w]=g[k]
-        front.stone(rust,[[-w,y],[w,y],[0,ridge]],0)
-        front.rod([[-w,y],[0,ridge],[w,y]],.137,.041,putty)
+        gable(front,w,y,ridge)
         sash(front,0,.87,48.774,50.375,.022,{colour:iron,hood:false})
       }
     }else{
       f.face(slate,[l,y,d],[r,y,d],[r,ridge,v],[l,ridge,v],27)
       f.face(slate,[l,ridge,v],[r,ridge,v],[r,y,z],[l,y,z],27)
       const [front,w]=h[1]
-      front.stone(rust,[[-w,y],[w,y],[0,ridge]],0)
-      front.rod([[-w,y],[0,ridge],[w,y]],.136,.063,putty)
+      gable(front,w,y,ridge)
       sash(front,0,.924,48.584,50.335,.017,{colour:iron,hood:false})
     }
   }
   hip(f,[.047,.614,3.626,4.924],47.347,47.761,ash,0,.096)
   if(f.far)return
   for(const [q,w] of [g[3],h[2],h[0]]){
-    q.string(-w,w,47.406,47.492,.084,cut)
     const n=Math.round(w*2/1.825)
     for(let i=0;i<n;i++){
       const x=-w+2*w*(i+.5)/n
@@ -223,6 +226,8 @@ export function stables(b){
   timberDoor(a,0,1.692,45.338,1.96,.074,iron)
   for(const [q,w] of [...g,...h]){
     if(q.far)continue
+    q.string(-w,w,47.436,47.492,.091,cut)
+    if(!q.coarse)q.line([w-.271,44.858,.113],[w-.271,50.038,.113],.076,iron)
     q.b.face('brick',0x5b5149,q.xyz(-w,44.948,.009),q.xyz(w,44.948,.009),q.xyz(w,49.942,.009),q.xyz(-w,49.942,.009),
       [0,0,1.167*w,0,1.167*w,3.007,0,3.007])
   }

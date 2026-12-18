@@ -1,0 +1,149 @@
+// Run with node test/public-buildings.mjs. Verify the measured public
+// shells, door sides and grade transitions in the application collision
+// code, including all six treads at Remuera Library.
+import assert from 'node:assert/strict'
+import {Vector3,Ray} from '../vendor/three/three.module.js'
+import {district} from './district.mjs'
+import {District} from '../src/auckland/batch.js'
+import {Stream} from '../src/auckland/stream.js'
+import {toVilla,home} from '../src/auckland/archive.js'
+import {corners,edges} from '../src/auckland/roofs.js'
+import {publicShell} from '../src/auckland/architecture-public-data.js'
+import {publicPlan} from '../src/auckland/architecture-public-plan.js'
+import {publicBuilding} from '../src/auckland/architecture-public.js'
+import {remuera,eden,edenRamp,publicFloor,stepLevel,stepEdge} from '../src/auckland/architecture-public-walk.js'
+import {dwelling} from '../src/auckland/architecture-front.js'
+import {retailWalk,insideArcade} from '../src/auckland/architecture-walk.js'
+
+const {world,area}=district()
+const stream=Object.assign(Object.create(Stream.prototype),{
+  world,marina:{},traffic:{used:false},trains:{},gardenSteps:{at:()=>-Infinity},obstacles:new Map()})
+const cases=[
+  [3802826,4310.56,-2719.57,'library'],
+  [3693794,-8686.43,-1792.68,'hall'],
+  [3998352,4424.58,2805.16,'library'],
+  [3871879,-1989.37,-4881.72,'library'],
+  [3972547,1388.08,-520.59,'library'],
+  [3961682,-679.76,-730.04,'hall'],
+  [3967528,-285.67,3247.28,'hall'],
+  [3989897,-972.49,848.39,'station'],
+  [4012643,988.44,2893.78,'chapel'],
+  [3732912,-9268.59,-2177.53,'recreation'],
+  [3801973,4144.13,-2939.28,'hall'],
+  [4235707,12167.29,18559.46,'recreation'],
+  [4006376,548.27,2121.59,'recreation'],
+  [4213230,16812.92,23910,'hall'],
+  [3721831,-8822.62,289.19,'station'],
+]
+const totals=[0,0,0]
+function chapel(b){
+  const triangles=[]
+  for(const [id,{p,i}] of b.batches){
+    if(id==='archRecess')continue
+    const point=j=>new Vector3(p[j*3]+b.ox,p[j*3+1],p[j*3+2]+b.oz)
+    for(let k=0;k<i.length;k+=3){
+      const tri=[point(i[k]),point(i[k+1]),point(i[k+2])]
+      if(tri.some(v=>v.y<96.91))triangles.push(tri)
+    }
+  }
+  const at=(a,u,v)=>[a.x+u*a.c-v*a.s,a.z+u*a.s+v*a.c]
+  const ray=new Ray(),hit=new Vector3()
+  const routes=[
+    [eden,[[0,3],[0,.285]]],
+    [edenRamp,[[0,4.1],[0,.649]]],
+    [edenRamp,[[-12,.767],[-.382,.767],[0,.672]]]
+  ]
+  for(const [a,route] of routes){
+    for(const reverse of [true,false]){
+      let prior=null
+      const path=reverse?[...route].reverse():route
+      for(let i=1;i<path.length;i++){
+        const [u,v]=path[i-1],[U,V]=path[i]
+        const n=Math.ceil(Math.hypot(U-u,V-v)/.067)
+        for(let j=0;j<=n;j++){
+          const [x,z]=at(a,u+(U-u)*j/n,v+(V-v)*j/n)
+          const [X,Z]=toVilla(x,z),floor=stream.floor(X,Z,prior)
+          assert(!stream.blocked(X,Z,prior),'blocked '+x+','+z)
+          if(prior!=null)assert(Math.abs(floor-prior)<.17,'step '+x+','+z)
+          prior=floor
+          const support=publicFloor(x,z)
+          if(support==null)continue
+          ray.origin.set(x,support+.18,z);ray.direction.set(0,-1,0)
+          assert(triangles.some(t=>ray.intersectTriangle(...t,false,hit)&&Math.abs(hit.y-support)<.021),
+            'ground support '+x+','+z)
+          ray.direction.set(0,1,0)
+          assert(!triangles.some(t=>ray.intersectTriangle(...t,false,hit)&&hit.y-support<1.873),
+            'headroom '+x+','+z)
+        }
+      }
+    }
+  }
+}
+function portico(b){
+  const a=remuera
+  const at=(u,v)=>[a.x+u*a.c-v*a.s,a.z+u*a.s+v*a.c]
+  const tris=[]
+  for(const [id,{p,i}] of b.batches){
+    if(id==='archRecess')continue
+    const point=j=>new Vector3(p[j*3]+b.ox,p[j*3+1],p[j*3+2]+b.oz)
+    for(let k=0;k<i.length;k+=3){
+      const pts=[point(i[k]),point(i[k+1]),point(i[k+2])]
+      if(pts.some(p=>Math.hypot(p.x-a.x,p.z-a.z)<4))tris.push(pts)
+    }
+  }
+  const ray=new Ray(),hit=new Vector3()
+  for(const sign of [-1,1]){
+    let prev=null
+    for(let i=0;i<=120;i++){
+      const v=sign<0?4.86-i*.05:i*.05-1.14
+      const [x,z]=at(0,v),[u,w]=toVilla(x,z)
+      const y=stream.floor(u,w,prev)
+      if(prev!==null)assert(Math.abs(y-prev)<.16,'riser at '+v)
+      assert(!stream.blocked(u,w,prev),'blocked at '+v)
+      prev=y
+      if(v>stepEdge(a.stairs))continue
+      assert(Math.abs(y+home.alt-publicFloor(x,z))<1e-4)
+      ray.origin.set(x,y+home.alt+.12,z)
+      ray.direction.set(0,-1,0)
+      assert(tris.some(tri=>ray.intersectTriangle(...tri,false,hit)&&Math.abs(hit.y-y-home.alt)<.021),
+        'floor has no tread at '+v)
+      ray.direction.set(0,1,0)
+      assert(!tris.some(tri=>ray.intersectTriangle(...tri,false,hit)&&hit.y-y-home.alt<1.915),
+        'obstruction at '+v)
+    }
+  }
+  for(let i=1;i<=a.stairs;i++){
+    assert.equal(publicFloor(...at(.8,stepEdge(i)-a.going*.5)),stepLevel(i))
+  }
+  assert(stream.blocked(...toVilla(...at(a.columns,-.157))))
+  assert(stream.blocked(...toVilla(...at(.15,a.back-.16))))
+  assert.equal(publicFloor(...at(5,1)),null)
+}
+for(const [id,x,z,use] of cases){
+  area(x,z,146)
+  const m=Array.from(world.houses(x,z,82)).find(m=>m.id===id)
+  assert(m,String(id))
+  assert.equal(publicShell(m.r)[0],use)
+  assert(!dwelling(m.r))
+  const walk=retailWalk(m,world),low=m.r[2]*.1
+  let first
+  for(const level of [0,1,2]){
+    const outline=corners(m.r[1],m.s),lines=edges(outline)
+    const b=new District(world,120*Math.floor(x/120),120*Math.floor(z/120),120,level,1)
+    const {door,name}=publicPlan(b,m,walk.lines||lines,walk)
+    assert(door,name)
+    const side=[door.i,door.t,door.x,door.z]
+    if(!first)first=side
+    assert.deepEqual(side,first)
+    assert(!world.blocked(door.x,door.z,.22,n=>!insideArcade(n,door.x,door.z,.22,world)),name)
+    assert(publicBuilding(b,m,outline,lines,low),name)
+    if(!level)assert(b.labels.length>0,name)
+    for(const [key,part] of b.batches){
+      totals[level]+=part.i.length/3
+      for(const k of ['p','u','c','n'])assert(part[k].every(Number.isFinite),id+' '+key+' '+k)
+    }
+    if(!level&&id===remuera.id)portico(b)
+    if(!level&&id===eden.id)chapel(b)
+  }
+}
+console.log(cases.length,'public building plans, entry and portico checks passed',totals)

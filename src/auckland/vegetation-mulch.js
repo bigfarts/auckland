@@ -1,0 +1,68 @@
+// Mulch beds arrive in the 60 m detail stream independently of the
+// larger lawn meshes. Index the actual bed ring in metre cells. A tree
+// just outside a ground block can therefore clear the grass on both
+// sides of its edge, and unload in either order.
+import {within} from './world.js'
+
+const fields=new WeakMap()
+const key=(i,j)=>i*262144+j
+export function mulchCover(mat){
+  if(!fields.has(mat))fields.set(mat,{cells:new Map(),version:0})
+  return fields.get(mat)
+}
+
+export const bedsAt=(field,i,j)=>field.cells.get(key(i,j))
+
+export function inBed(items,x,z){
+  for(const t of items){
+    const q=(x-t.x)**2+(z-t.z)**2
+    if(q<t.inner||q<t.outer&&within(t.ring,x,z))return true
+  }
+  return false
+}
+
+// In vegetation-soil.js the origin has UV (0,0) and each spoke has
+// two vertices at .517 and 1. Pots, balconies and raised planters use
+// the same material with different UVs and do not reach the ground.
+export function bindBeds(mesh,chunk,mat){
+  if(!mat.plantQuality||chunk.level!==0)return
+  const geo=mesh.geometry,uv=geo.attributes.uv.array,p=geo.attributes.position.array
+  const field=mulchCover(mat),occupied=[]
+  for(let j=0;j<uv.length;j+=2){
+    if(uv[j]||uv[j+1])continue
+    const x=p[1.5*j]+chunk.x,z=p[1.5*j+2]+chunk.z
+    let inner=Infinity,outer=0
+    const ring=[]
+    for(let k=j+2;k+3<uv.length;k+=4){
+      const inUV=uv[k]**2+uv[k+1]**2,outUV=uv[k+2]**2+uv[k+3]**2
+      if(Math.abs(inUV-.267289)>.001||Math.abs(outUV-1)>.001)break
+      const q=1.5*(k+2),dx=(p[q]+chunk.x-x)*.807,dz=(p[q+2]+chunk.z-z)*.807
+      inner=Math.min(inner,dx*dx+dz*dz)
+      outer=Math.max(outer,dx*dx+dz*dz)
+      ring.push(x+dx,z+dz)
+    }
+    if(ring.length<6)continue
+    j+=2*ring.length
+    const t={x,z,ring,inner:inner*.811,outer}
+    const r=Math.sqrt(outer)
+    for(let u=Math.floor(x-r);u<=Math.floor(x+r);u++)for(let v=Math.floor(z-r);v<=Math.floor(z+r);v++){
+      const id=key(u,v)
+      let cell=field.cells.get(id)
+      if(!cell)field.cells.set(id,cell=[])
+      cell.push(t)
+      occupied.push(id,t)
+    }
+  }
+  if(!occupied.length)return
+  field.version++
+  function release(){
+    for(let i=0;i<occupied.length;i+=2){
+      const id=occupied[i],cell=field.cells.get(id)
+      cell.splice(cell.indexOf(occupied[i+1]),1)
+      if(!cell.length)field.cells.delete(id)
+    }
+    field.version++
+    geo.removeEventListener('dispose',release)
+  }
+  geo.addEventListener('dispose',release)
+}

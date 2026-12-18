@@ -149,6 +149,14 @@ The cantilevered walkway lights on Symonds Street follow the photographed fixtur
 https://www.rnz.co.nz/news/chinese/545823/mandatory-nz-history-course-at-auckland-university-spurs-debate
 https://allevents.in/auckland/city-campus-tour/100001977226028276
 
+Alfred Street pole locations and heights are estimates based on the mapped kerbs, tree survey and adjacent campus lighting. The AUSA photograph shows the finish and scale beside the student support building.
+https://ausa.org.nz/our-story/about/
+
+Neil Dawson, Chevron (2003), University of Auckland Art Collection. A procedural interpretation of the folded steel structure and its evening illumination. Andrew Clifford’s account and Sam Hartnett’s photograph informed the profile, open lattice and colour.
+https://artcollection.auckland.ac.nz/essay/69045
+https://cdn.auckland.ac.nz/assets/creative/about/art-collection-and-galleries/university-art-collection/Neil%20Dawson%2C%20Chevron%2C%202003.pdf
+
+Regional vegetation lighting
 Tree canopy colour and transmission use visual references from Franklin Road and Parliament Street and a simplified model of leaf reflection and absorption. The simulation uses the same material model across the region.
 https://www.greaterauckland.org.nz/2014/10/16/franklin-rd-upgrade-options/
 https://www.thestatesman.co.nz/work
@@ -157,10 +165,6 @@ https://sites.bu.edu/cliveg/files/2023/10/leaf-optics-jacquemoud-ustin.pdf
 The appearance of pōhutukawa and kauri leaves follows the species descriptions and photographs in the New Zealand Plant Conservation Network.
 https://www.nzpcn.org.nz/flora/species/metrosideros-excelsa/
 https://www.nzpcn.org.nz/flora/species/agathis-australis/
-
-Neil Dawson, Chevron (2003), University of Auckland Art Collection. A procedural interpretation of the folded steel structure and its evening illumination. Andrew Clifford’s account and Sam Hartnett’s photograph informed the profile, open lattice and colour.
-https://artcollection.auckland.ac.nz/essay/69045
-https://cdn.auckland.ac.nz/assets/creative/about/art-collection-and-galleries/university-art-collection/Neil%20Dawson%2C%20Chevron%2C%202003.pdf
 
 Princes Street brackets, parking and crossing lamps. KartaView contributor 40982, sequence 3315317, frames 252–298 including photos 1200377789, 1200377929, 1200378069 and 1200378357, December 2020, CC BY-SA 4.0. Visual references only. Waka Kotahi NZ Transport Agency pedestrian crossing specifications supplied the disc and band dimensions.
 https://kartaview.org/details/3315317/269
@@ -515,3 +519,7 @@ https://creativecommons.org/licenses/by/4.0/
 Reference views of Devonport Library and Te Atatū Peninsula Community Centre and Library
 https://architecturenow.co.nz/articles/te-pataka-korero-o-te-hau-kapua-devonport-library/
 https://mollerarchitects.com/project/te-atatu-peninsula-community-centre-library
+
+The Grafton Gully section of Wellesley Street East uses the same Auckland survey and orthophotography. The upper roadway, its approaches, crossfall and pavement markings were reconstructed in one local coordinate system. The structure below is an interpretation informed by the following sources.
+https://cdn.ymaws.com/concretenz.org.nz/resource/resmgr/docs/conf/2003/session4_1combined.pdf
+https://www.oxcon.co.nz/projects/grafton-gully-cycleway-wellesley-street-bridge

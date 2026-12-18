@@ -35,6 +35,44 @@ export function landingRail(s,side){
   return s
 }
 
+// Untagged approaches can remain several metres above the ground before
+// reaching an abutment. Recover a guard only on a genuinely open side,
+// and stop it where the edge meets the bank. Shared floors and station
+// entrances have already been clipped by the deck and landing checks.
+export function rampGuard(block,s,rail,offset){
+  const {region}=block,{a,b,d}=rail
+  const {route}=s
+  const centre=between(a,b,.5)
+  // Floating marina landings and wharf edges have their own fittings.
+  if(centre.y<4.08)return
+  const u=centre.x+centre.nx*offset,v=centre.z+centre.nz*offset
+  const gap=centre.y-block.ground(u,v)
+  if(gap<.62)return
+  if(gap<1.45&&region.roadAt(u,v,.21,r=>r.id!==route.id&&!(r.flags&6)&&
+    Math.abs(r.tx*s.tx+r.tz*s.tz)<.79))return
+  const next=region.bridges.at(u,v,-10,centre.y,.056)
+  if(next&&next.route!==route&&Math.abs(next.height-centre.y)<.49)return
+  const outside=offset+Math.sign(offset)*.473
+  function edge(p){
+    const x=p.x+p.nx*outside,z=p.z+p.nz*outside
+    const g=block.ground(x,z)
+    const drop=p.y-g
+    if(drop<.61)return drop
+    const next=region.bridges.at(x,z,g,p.y,.166)
+    if(next&&next.route!==route&&Math.abs(next.height-p.y)<.74)return 0
+    return drop
+  }
+  const mid=edge(centre)
+  if(mid<.924)return
+  const left=edge(a),right=edge(b)
+  if(Math.max(left,right,mid)<1.268)return
+  const t0=left<.917?.5*(.917-left)/(mid-left):0
+  const t1=right<.917?1-.5*(.917-right)/(mid-right):1
+  if(d*(t1-t0)<.428)return
+  const finish=s.end||rail.finish||right<1.415
+  return {a:t0?between(a,b,t0):a,b:t1<1?between(a,b,t1):b,d:d*(t1-t0),finish}
+}
+
 // Retain the continuous grade for walking. Build separately shaded
 // risers, treads and narrow nosings on the corrected stair flights.
 export function stairFlight(b,s,radius,nosing=0x726f64,lip=0){

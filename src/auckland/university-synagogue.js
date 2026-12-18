@@ -221,6 +221,13 @@ export function universityHouse(b){
 // terrace. The north aisle ends at 38.8 m, a full storey below the hall.
 // Follow the measured diagonal on Bowen Ave and the stair in the slot
 // between buildings, keeping the pedestrian path clear under the cornice.
+const slope=Math.hypot(13.563,11.521)
+export function bowenFloor(u,v){
+  const x=u+75.11525,z=v+153.739583333
+  const along=(-13.563*x+11.521*z)/slope,d=(-11.521*x-13.563*z)/slope
+  if(Math.abs(along)<.938&&d>0&&d<1.22)return 38.537-.144*Math.floor(d/.305)
+  return null
+}
 export const stair={toe:-155.291,last:-150.453,grade:38.843,top:42.071,n:19}
 export function lowerHall(b){
   const f=bay(b)
@@ -237,10 +244,19 @@ export function lowerHall(b){
     const roofPt=([x,z],h)=>[x,h,z]
     f.face(leadRoof,roofPt(a,eave),roofPt(c,eave),roofPt(z,44.19),roofPt(x,44.19),27)
     if(!f.far){
+      g.string(-w,w,38.392,38.537,.092,stone)
+      g.string(-w,w,41.789,41.858,.093,creamStone)
       const n=Math.round(2*w/2.794)
       for(let k=0;k<n;k++){
         const u=-w+2*w*(k+.5)/n
-        if(i===3&&k===2)timberDoor(g,u,1.447,38.675,2.884,.016,steel)
+        if(i===3&&k===2){
+          timberDoor(g,u,1.447,38.537,3.022,.016,steel)
+          for(let j=0;j<4;j++){
+            const y=38.537-j*.144
+            g.box(u,37.31,(j+.5)*.305,1.877,y-37.31,.313,stone,creamStone)
+          }
+          g.string(u-1.036,u+1.036,41.584,41.716,.297,trim,-.017,true)
+        }
         else sash(g,u,1.168,39.62,41.788,.031,{colour:trim,hood:false,bars:1})
       }
       f.line(roofPt(a,eave),roofPt(x,44.19),.079,leadRoof)

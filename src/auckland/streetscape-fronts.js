@@ -22,6 +22,7 @@ import {gardenPath} from './streetscape-garden.js'
 import {stationEdge} from './station-index.js'
 import {stationOpenings} from './station-openings.js'
 import {restoredWalks} from './streetscape-walkway.js'
+import {returnPaths} from './streetscape-turns.js'
 
 const chalk=0xf3f1e8,iron=0x303735,lead=0x505756
 const whites=[chalk,0xe9e6da,0xe3e6df,0xd8d6c9,0xece5d9]
@@ -327,9 +328,27 @@ function extent(q,e,peers){
     lo=Math.max(left+.042,-13.34)
     hi=Math.min(right-.042,13.34)
   }
+  if(q.unit){
+    const span=q.f.front.w*.5-.042
+    lo=Math.max(lo,-span)
+    hi=Math.min(hi,span)
+  }
+  const turn=!q.lot&&returnPaths(q.road.k,q.road.flags,q.road.half,q.road.r[7])
   for(const other of peers){
-    if(other===q||other.nx*q.nx+other.nz*q.nz<.864)continue
+    if(other===q)continue
+    const parallel=other.nx*q.nx+other.nz*q.nz
     const x=other.x+other.nx*other.rim,z=other.z+other.nz*other.rim
+    if(turn&&other.road.id===q.road.id&&parallel>-.13&&parallel<.963){
+      // Stop two inferred fences where their tangents to a turning head
+      // actually meet. Otherwise one can run several metres up a drive.
+      const cross=e.tx*other.nx+e.tz*other.nz
+      const at=((x-e.x)*other.nx+(z-e.z)*other.nz)/cross
+      if(at*cross<0||Math.abs(at)<.62||Math.hypot(x-e.x-at*e.tx,z-e.z-at*e.tz)>12.83)continue
+      if(at>0)hi=Math.min(hi,at-.052)
+      else lo=Math.max(lo,at+.052)
+      continue
+    }
+    if(parallel<.864)continue
     if(Math.abs(e.normal(x,z))>2.171)continue
     const t=e.distance(x,z)
     if(Math.abs(t)<2.638){
@@ -1011,10 +1030,14 @@ function frontPeers(b,pad=0){
   const saved=frontCache.get(b)
   if(saved&&saved.pad>=pad)return saved.peers
   const peers=[]
+  const include=q=>{
+    if(q&&(q.foot||q.drive)&&q.road.flags&128&&q.depth>q.rim+.5)peers.push(q)
+  }
   for(const m of b.region.houses(b.cx,b.cz,b.size*.5+54+pad)){
     if(m.r[6]!==1&&m.r[6]!==2)continue
     const q=frontagePlan(b,m)
-    if(q&&(q.foot||q.drive)&&q.road.flags&128&&q.depth>q.rim+.5)peers.push(q)
+    include(q)
+    q?.terraces?.forEach(include)
   }
   frontCache.set(b,{peers,pad})
   return peers

@@ -3,6 +3,7 @@
 // are kept as supplied and take priority over new gates and paving.
 import {vehicleAccess,usableRoad,vergeDepth,vergeLanes} from './streetscape-verge.js'
 import {sealDistance} from './road-footprint.js'
+import {turningFront} from './streetscape-turns.js'
 export {vehicleAccess,usableRoad,vergeDepth,footwaySides,vergeLanes} from './streetscape-verge.js'
 import {edenAccess,edenFronts} from './streetscape-eden.js'
 import {lotFront} from './streetscape-lot-lines.js'
@@ -62,14 +63,14 @@ function connector(world,m,edge,opening,drive){
   const facing=-opening.nx*nx-opening.nz*nz
   if(facing<(drive?.706:.33))return
   const skew=clamp((opening.nx*tx+opening.nz*tz)*depth,-1.1,1.1)
-  const d=drive?-.68:path||.137
+  const d=drive?-.68:edge.shared?-.214:path||.137
   const t=aim(edge.lot,tangent,depth,tangent+skew,d,rim,half,drive)
   let bx=x+tx*t+nx*d,bz=z+tz*t+nz*d
   let joined=false
   // Where the garage already opens onto a drive, only fill the gap
   // between its door and that drive. Never infer a second apron.
   const hit=world.roadAt(ax-nx*1.4,az-nz*1.4,3.1,vehicleAccess,true)
-  if(hit){
+  if(hit&&hit.road.id!==road.id){
     if(hit.d<1.38)return
     if(drive&&(ax-hit.x)*nx+(az-hit.z)*nz>.61){
       bx=hit.x
@@ -100,7 +101,7 @@ function connector(world,m,edge,opening,drive){
 function porchAccess(world,q){
   const {m,f,foot:p,nx,nz,tx,tz,x,z,rim,lot}=q
   if(!p||p.joined||q.observed||!(q.road.flags&128))return
-  const s=stepPlan(world,m,f)
+  const s=q.unit?q.unit.steps:stepPlan(world,m,f)
   if(!s)return
   const {e,turn,count,run}=s
   const a=turn?s.originX+turn*count*run:s.x
@@ -138,6 +139,32 @@ function porchAccess(world,q){
   }
   p.ax=ax;p.az=az
   p.t=gateStation(lot,tangent,depth,t,d,rim)
+}
+
+// A garage and the adjacent front door often share one concrete landing.
+// Fill just the thin unplantable gap between parallel runs. The apron
+// follows the measured door alignment instead of a building-sized box.
+function garageLanding(drive,p){
+  if(!drive||!p||drive.side||drive.joined||p.joined)return
+  const {ax,az,bx,bz,half}=drive,len=Math.hypot(bx-ax,bz-az)
+  const tx=(bx-ax)/len,tz=(bz-az)/len
+  const a=(p.ax-ax)*tx+(p.az-az)*tz,c=(p.bx-ax)*tx+(p.bz-az)*tz
+  const dot=(c-a)/Math.hypot(p.bx-p.ax,p.bz-p.az)
+  if(dot<.916)return
+  const x=(p.ax-ax)*tz-(p.az-az)*tx,z=(p.bx-ax)*tz-(p.bz-az)*tx
+  if(x*z<=0)return
+  const sign=Math.sign(x)
+  const gap=t=>sign*(x+(z-x)*(t-a)/(c-a))-half-p.half/dot
+  let l=Math.max(0,a),r=Math.min(len,c)
+  const start=gap(l),end=gap(r),limit=.436
+  if(Math.max(start,end)<0||Math.min(start,end)>limit||r-l<.345)return
+  const at=t=>l+(r-l)*(t-start)/(end-start)
+  if(start>limit)l=at(limit)
+  if(end>limit)r=at(limit)
+  if(r-l<.365)return
+  const u=sign*(half+Math.max(0,gap(l),gap(r))*.5)
+  if(trunkInPath(ax+tz*u+tx*l,az-tx*u+tz*l,ax+tz*u+tx*r,az-tx*u+tz*r,.207))return
+  drive.landing={sign,l:l-.064,r:r+.064,a:Math.max(0,gap(l))+.073,c:Math.max(0,gap(r))+.073}
 }
 
 // On older lots without an attached garage, use one side for the drive.
@@ -199,27 +226,69 @@ function plan(b,m){
   if(![1,2,9].includes(m.r[6])||schoolBuilding(m,b.region))return
   const f=frontage(b,m)
   if(!f?.near||!f.front||!f.door&&!f.garage)return
+  if(!f.units?.length)return frontageAt(b,m,f)
+  // Each addressed terrace has its own threshold and nearest road
+  // chord. The house still owns a single set of driveway and path masks.
+  const rows=[]
+  let primary
+  for(const unit of f.units){
+    const {door,garage,number}=unit
+    if(!door)continue
+    const front=unit.local.front
+    const {cx,cz,nx,nz}=front
+    let near=b.region.roadAt(cx,cz,39,r=>usableRoad(r)&&
+      (r.id===f.near.road.id||r.name&&r.name===f.near.road.name),true)||f.near
+    // Rear units facing a mapped common lane need an entrance onto
+    // that lane, not a straight route through the houses in front.
+    const gate=b.region.roadAt(cx+nx*4,cz+nz*4,10,
+      r=>vehicleAccess(r)&&Math.abs(r.tx*nx+r.tz*nz)<.473,true)
+    if(gate){
+      const x=gate.x-cx,z=gate.z-cz
+      const distance=x*nx+z*nz
+      if(distance>gate.road.half+.659&&distance<near.d-near.road.half-1.72&&
+        Math.abs(x*nz-z*nx)<.914+.51*distance)near=gate
+    }
+    const edge=frontageAt(b,m,{...f,door,garage,number,near,front},unit)
+    if(!edge)continue
+    if(door===f.door)primary=edge
+    rows.push(edge)
+  }
+  primary??=rows[0]
+  if(!primary)return
+  primary.terraces=rows.filter(q=>q!==primary)
+  for(const q of primary.terraces)primary.paths.push(...q.paths)
+  return primary
+}
+
+function frontageAt(b,m,f,unit){
   const {front,near:{road}}=f,world=b.region
-  if(!usableRoad(road)||road.flags&80||world.motorways?.ids.has(road.id)||road.speed>80)return
-  const {tx,tz,ax,az,half}=road
+  const shared=unit&&vehicleAccess(road)
+  if(!shared&&!usableRoad(road)||road.flags&80||world.motorways?.ids.has(road.id)||road.speed>80)return
+  const {ax,az,half}=road
+  let {tx,tz}=road
   const a=(front.cx-ax)*tx+(front.cz-az)*tz
-  if(a< -5.36||a>road.len+5.36)return
   const side=(front.cx-ax)*tz-(front.cz-az)*tx
   const sign=Math.sign(side)
-  const nx=sign*tz,nz=-sign*tx
-  const depth=Math.abs(side)-half
+  let nx=sign*tz,nz=-sign*tx,depth=Math.abs(side)-half
+  let x=ax+tx*a+nx*half,z=az+tz*a+nz*half,path
+  const past=a< -5.36||a>road.len+5.36
+  if(past){
+    const frame=turningFront(road,front)
+    if(!frame||Math.abs(sealDistance(world,frame.x,frame.z,1))>.582)return
+    ;({tx,tz,nx,nz,depth,x,z,path}=frame)
+  }
   if(depth<1.47||depth>26||front.nx*nx+front.nz*nz>-.32)return
-  const x=ax+tx*a+nx*half,z=az+tz*a+nz*half
-  const path=vergeDepth(world,x,z,road,sign)
+  path??=shared?0:vergeDepth(world,x,z,road,sign)
   const guess=path?path+1.24:clamp(depth*.287,1.32,4.84)
   const lot=m.r[6]===9||edenFronts.has(m.id)?null:lotFront(world,x,z,tx,tz,nx,nz,path,depth,guess)
   const rim=lot?.d??guess
-  const edge={m,f,road,x,z,tx,tz,nx,nz,path,rim,lot,depth,paths:[]}
+  const edge={m,f,unit,shared,road,x,z,tx,tz,nx,nz,path,rim,lot,depth,paths:[]}
   if(f.door)edge.foot=connector(world,m,edge,f.door,false)
   if(f.garage)edge.drive=connector(world,m,edge,f.garage,true)
   edenAccess(edge)
   porchAccess(world,edge)
-  if(!edge.drive&&!edge.observed)edge.drive=sideDrive(world,edge)
+  if(!edge.observed)garageLanding(edge.drive,edge.foot)
+  if(!unit&&!edge.drive&&!edge.observed&&!past)edge.drive=sideDrive(world,edge)
   // Old shed and classroom footprints beside playgrounds must not
   // generate a private garden gate halfway through a playing area.
   if(!edge.observed&&(edge.foot&&crossesCourt(world,edge.foot)||
