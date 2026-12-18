@@ -1,6 +1,7 @@
 import * as T from '../../vendor/three/three.module.js'
 import {measuredSurface} from '../surface.js'
 import {jitterSeed} from './world.js'
+import {curvedFace} from './night-lamps-curves.js'
 
 // The transported UV frame follows the branches. Lichen and the pale
 // exposed patches of shedding bark also need to span the seams at forks,
@@ -83,6 +84,15 @@ const barkFragment=`
   uniform sampler2D mossMap;
   float cellsAt(vec3 p){
     return texture(barkNoise,p/48.).r;
+  }
+  // Apply relief in metres along both tangents. Limit the slope on the
+  // thin lips of a peeling plate and the breaks between cut fronds.
+  vec3 grainSlope(vec3 n,vec3 p,float height,float limit){
+    vec3 dxp=dFdx(p),dyp=dFdy(p);
+    vec3 a=cross(dyp,n),b=cross(n,dxp);
+    float det=dot(dxp,a);
+    vec3 shift=dFdx(height)*a+dFdy(height)*b;
+    return normalize(n-sign(det)*shift/max(abs(det),length(shift)*limit+1.e-11));
   }
 `
 const albedo=`
@@ -210,12 +220,166 @@ const albedo=`
   diffuseColor.rgb*=wood*cavity;
 `
 
+
+// Measurements run along the curved shaft. The UV stream identifies
+// nīkau, fan and date palms separately from the collar and petioles.
+// Use the same low-frequency field for stems that cross a texture seam.
+const palmVertex=`
+  #include <uv_vertex>
+  vec3 foot=(modelMatrix*instanceMatrix[3]).xyz;
+  vec3 seed=fract(foot.xzz*vec3(.141,.263,.529));
+  barkPoint=vec4(mat3(instanceMatrix)*position+seed*17.,position.y);
+  vMapUv=vec2(mod(uv.x,16.),uv.y);
+  if(uv.x>=80.)vMapUv=vec2(3.42*vMapUv.y,-vMapUv.x);
+  vMapUv+=seed.xy;
+  vNormalMapUv=vMapUv;
+`
+
+const palmSkin=`
+  float habit=floor(leafUV.x/16.);
+  float scar=0.;
+  vec3 fibre=texture2D(map,vMapUv).rgb;
+  if(habit<.5){
+    diffuseColor.rgb*=fibre;
+  }else{
+    // Recover the limb parameter in model metres and along its surface.
+    float u=leafUV.x-16.*habit-1.723;
+    float v=(leafUV.y-.35*1.723)/.526;
+    float scale=length(fwidth(barkPoint.xyz));
+    float fine=1.-smoothstep(.006,.037,scale);
+    float fresh=smoothstep(.49,7.14,barkPoint.w);
+    float split=clamp(fibre.r*7.36+fibre.g*3.19,.328,1.87);
+    float growth=cellsAt(barkPoint.xyz*2.93)-.5;
+    float moss=cellsAt(barkPoint.xyz*6.87)-.5;
+    float tear=(cellsAt(barkPoint.xyz*35.37)-.5)*fine;
+    float pits=(cellsAt(barkPoint.xyz*83.72)-.5)*fine;
+    float splinter=0.;
+    if(scale<.014){
+      vec3 streak=habit==5.?vec3(123.72,261.98,123.72):vec3(261.98,73.29,261.98);
+      splinter=(cellsAt(barkPoint.xyz*streak)-.5)*(1.-smoothstep(.0028,.014,scale));
+    }
+    float erosion=.48*growth+.308*moss+.174*tear+.157*pits+.104*splinter;
+    vec3 paint;
+    if(habit==5.){
+      // Overlapping rhomboid scars from old Canary Island date fronds.
+      // Pale exposed vascular tissue sits above an open, fibrous groove.
+      vec2 plate=vec2(u+.251*v,v*9.81+.25*u);
+      float detail=1.-smoothstep(.147,.582,fwidth(plate.y)+fwidth(plate.x));
+      plate+=vec2(.213*growth+.157*moss+.086*tear,.225*growth+.265*moss+.177*tear+.097*pits);
+      vec2 a=fract(plate)-.5,b=fract(plate+.5)-.5;
+      a.y+=.443*a.x*a.x;
+      b.y+=.443*b.x*b.x;
+      vec2 metric=vec2(.639,1.);
+      float left=dot(abs(a),metric),right=dot(abs(b),metric);
+      float edge=.328-min(left,right)+.069*tear+.062*pits+.118*splinter;
+      float body=smoothstep(-.076,.055,edge);
+      float rim=1.-smoothstep(.013,.102,abs(edge-.042));
+      float blade=smoothstep(-.017,.19,(left<right?a.y:b.y)+.067*tear);
+      float cut=body*(1.-.43*blade);
+      vec3 centre=mix(vec3(.268,.188,.129),vec3(.491,.472,.437),.684+.91*erosion);
+      vec3 weave=vec3(.117,.083,.069)*(.48+.55*split+.63*tear+.22*pits);
+      paint=mix(vec3(.283,.237,.209),mix(weave,centre,cut),detail);
+      paint+=detail*vec3(.051,.043,.039)*rim;
+      paint*=1.+.663*splinter+.199*pits;
+      paint*=mix(1.,1.273,smoothstep(.021,.118,.24*moss+edge+.389*splinter))*mix(.96,1.17,fresh);
+      scar=detail*(.0119*body+.00282*rim+.0057*blade*body+.0031*tear+.00114*splinter);
+    }else{
+      // Narrow nīkau rings are greyer than the green growth above.
+      // The fan palms retain a rough crossed layer below the old boots.
+      bool nikau=habit==1.;
+      bool tall=habit==3.;
+      float row=v*(nikau?3.96:tall?3.09:3.67);
+      float warp=sin(6.283185*u+.714*v);
+      row+=.049*warp+.248*growth+.093*moss+.062*tear+.033*pits;
+      float blur=clamp(fwidth(row),.011,.414);
+      float detail=1.-smoothstep(.136,.414,blur);
+      float gap=abs(fract(row)-.5);
+      float joint=(1.-smoothstep(.022,.086+blur,gap))*detail;
+      float ridge=(1.-smoothstep(.021,.087+blur,abs(fract(row)-.394)))*detail;
+      if(nikau){
+        float green=smoothstep(-.02,.939,.221+.728*fresh+.674*erosion);
+        paint=mix(vec3(.263,.24,.191),vec3(.121,.253,.076),green);
+        paint=mix(paint,vec3(.362,.336,.286),.826*ridge);
+        paint*=1.+.213*tear+.117*pits-.379*joint;
+        scar=.0026*ridge-.0031*joint+.00038*pits;
+      }else{
+        float w=sin(83.407*v+125.664*u+14.86*erosion);
+        float crossgrain=sin(117.947*v-201.062*u+16.03*erosion);
+        float husk=mix(w,crossgrain,.46+.49*growth)*fine+.619*splinter;
+        float matting=(tall?.24:.83)+.193*fresh;
+        vec3 base=mix(vec3(.339,.288,.246),vec3(.261,.183,.127),matting*.61);
+        float sheath=smoothstep(-.17,.43,erosion+joint*.17);
+        paint=mix(base,vec3(.078,.042,.027),matting*sheath*.759);
+        paint*=1.+.192*matting*husk-.211*joint+.143*ridge+.378*tear+.219*pits+.437*splinter;
+        scar=.0021*ridge-.0033*joint+.0012*husk+.0026*tear;
+      }
+    }
+    paint*=mix(1.,split,.169+.213*fine);
+    paint*=1.+.421*erosion+.207*pits;
+    float patina=smoothstep(.106,.412,moss-.496*growth+.48*tear);
+    paint=mix(paint,paint*vec3(.684,.793,.631),patina);
+    diffuseColor.rgb=paint;
+  }
+`
+
+// Rain fills the recesses in bark first. A rough water film then
+// darkens the fibre and picks up the sky on exposed flakes. Reuse
+// the shadowed beam and bounced light already reaching the surface.
+const dampWood=`
+  if(woodWet>.006){
+    vec3 eye=normalize(vViewPosition);
+    vec3 ray=reflect(-eye,normal);
+    vec3 world=transpose(mat3(viewMatrix))*ray;
+    vec3 energy=1./max(vec3(.019),diffuseColor.rgb);
+    vec3 sky=reflectedLight.indirectDiffuse*energy;
+    vec3 beam=reflectedLight.directDiffuse*energy;
+    float pale=dot(diffuseColor.rgb,vec3(.28,.59,.13));
+    float soak=woodWet*(.83+.17*smoothstep(.03,.676,woodWet));
+    float film=soak*smoothstep(.05,.58,woodWet+.24*pale);
+    float gloss=1.-clamp(dot(eye,normal),0.,1.);
+    float fresnel=.018+.204*gloss*gloss*gloss*gloss;
+    float cloud=smoothstep(-.214,.825,world.y);
+    float sun=pow(max(0.,dot(world,woodAxis)),21.);
+    float relief=smoothstep(.036,.127,pale);
+    vec3 reflected=sky*mix(.173,1.617,cloud)+beam*(6.614*sun);
+    outgoingLight*=1.-soak*(.281-.107*relief);
+    outgoingLight+=reflected*fresnel*film*(.396+.544*relief);
+  }
+`
+
+function woodWeather(s,mat,r){
+  curvedFace(s,r,mat.weather,true)
+  s.uniforms.woodWet=mat.weather?.wetness||{value:0}
+  s.uniforms.woodAxis=mat.weather?.sunVector||{value:new T.Vector3(0,1,0)}
+  s.fragmentShader='uniform float woodWet; uniform vec3 woodAxis;\n'+
+    s.fragmentShader.replace('#include <opaque_fragment>',dampWood+'#include <opaque_fragment>')
+}
+
+export function palmFinish(mat){
+  const m=mat.bark.clone()
+  m.normalScale.set(.24,.24)
+  m.color.setRGB(2.04,2.17,2.25)
+  m.onBeforeCompile=(s,r)=>{
+    woodWeather(s,mat,r)
+    s.uniforms.barkNoise={value:pores()}
+    s.vertexShader='varying vec4 barkPoint;\n'+s.vertexShader.replace('#include <uv_vertex>',palmVertex)
+    s.fragmentShader=barkFragment+s.fragmentShader
+      .replace('#include <map_fragment>',palmSkin)
+      .replace('#include <normal_fragment_maps>',`
+        #include <normal_fragment_maps>
+        if(habit>.5)normal=grainSlope(normal,-vViewPosition,scar,1.523);
+      `)
+  }
+  return m
+}
+
 export function woodFinish(mat,kind){
   const m=mat.bark.clone()
   const profile=new T.Vector4(...finishes.slice(1).map(name=>+(kind===name)))
   m.color.setRGB(2.263,2.331,2.388)
-  m.onBeforeCompile=s=>{
+  m.onBeforeCompile=(s,r)=>{
     if(mat.barkRelief)measuredSurface(s,mat.barkRelief)
+    woodWeather(s,mat,r)
     s.uniforms.barkType={value:profile}
     s.uniforms.woodBounce=mat.weather?.diffuseFlux||{value:new T.Vector3(1,1,1)}
     s.uniforms.barkNoise={value:pores()}
@@ -251,13 +415,7 @@ export function woodFinish(mat,kind){
           mapN.xy*=normalScale*grainStrength;
           normal=normalize(tbn*mapN);
         }
-        if(plated>.5){
-          vec3 dxp=dFdx(-vViewPosition),dyp=dFdy(-vViewPosition);
-          vec3 a=cross(dyp,normal),b=cross(normal,dxp);
-          float det=dot(dxp,a);
-          vec3 shift=dFdx(peelHeight)*a+dFdy(peelHeight)*b;
-          normal=normalize(normal-sign(det)*shift/max(abs(det),length(shift)*2.251+1.e-11));
-        }
+        if(plated>.5)normal=grainSlope(normal,-vViewPosition,peelHeight,2.251);
       `)
   }
   return m

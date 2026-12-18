@@ -287,6 +287,19 @@ void main(){
   // Only occupied vehicles need the additional moving-surface pass.
   if(kind==4.&&abs(film.a-.125)>.018)discard;
   vec3 N=litNormal(uv,ray,z);
+  // Only a curved face advertises a normal azimuth. Decode the four
+  // edges of the diamond and retain the geometric slope. Reject an
+  // inconsistent angle at cutouts and translucent overlaps.
+  float tag=film.a*2048.;
+  bool wood=tag>1806.&&tag<1954.;
+  bool column=tag>1710.&&tag<1794.;
+  if(wood||column){
+    float u=wood?(tag-1808.)/36.:(tag-1712.)/20.;
+    vec2 side=normalize(vec2(1.-abs(u-2.),abs(abs(u-1.)-2.)-1.));
+    float r=length(N.xz);
+    float blend=smoothstep(.172,.721,dot(side,N.xz)/max(.001,r));
+    if(blend>.0)N=normalize(mix(N,vec3(side.x*r,N.y,side.y*r),blend));
+  }
   if(kind==26.){
     // One short row of paired saloon luminaires. Cut off at the hull,
     // cabin roof and tread so that benches never light the water below.
@@ -525,7 +538,7 @@ void main(){
   float nl=dot(N,L);
   bool leaf=abs(film.a-.6875)<.011;
   #ifndef PAVING_BOUNCE
-    if(nl<=-.04&&!leaf)discard;
+    if(nl<=-.04&&!leaf&&!wood&&!column)discard;
   #endif
   vec3 V=-normalize(viewDelta);
   float forward=dot(radius,aim.xy);
@@ -544,7 +557,7 @@ void main(){
   #ifdef PAVING_BOUNCE
     if(street&&aim.w>0.&&N.y<.854&&cut>.0)
       indirect=pavingBounce(radius,drop*scale,N,film.rgb,cut*aim.w);
-    if((nl<=-.04&&!leaf)||beam<.002){
+    if((nl<=-.04&&!leaf&&!wood&&!column)||beam<.002){
       if(dot(indirect,indirect)<1e-9)discard;
       gl_FragColor=vec4(spectrum*indirect,1.);
       return;
@@ -596,7 +609,16 @@ void main(){
   #endif
   float bounce=.014*(1.-.78*smoothstep(0.,.41,nl));
   vec3 light=(reflectance*(.958-.437*wet)*max(nl,0.)+bounce)*range;
-  if(leaf){
+  if(wood||column){
+    // A broad, weak return from nearby pavement avoids a hard black
+    // cutoff at grazing incidence on a round stem or column.
+    float face=max(0.,nl);
+    vec3 grain=wood?.638*reflectance+.121*sqrt(reflectance):reflectance;
+    float shine=pow(max(0.,dot(N,lampHalfVector(L,V))),wood?16.:26.);
+    float gloss=face*(.003+.021*wetness)*shine*(wood?.693:1.);
+    indirect+=range*grain*(.022-.009*N.y);
+    light=range*(grain*(.875*face+.034)+gloss);
+  }else if(leaf){
     // A lamp behind a crown still transmits through its thin leaves.
     // Keep the strongest forward lobe on a single leaf, using the
     // existing depth maps to shadow the layers beneath it.

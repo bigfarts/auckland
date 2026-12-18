@@ -2,8 +2,11 @@
 // Exercise the Blob path used by the offline viewer, the native and
 // bundled gzip readers, and the exact geometry-to-calendar handoff.
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {existsSync,readFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
 import {gunzipSync} from 'node:zlib'
+import {amendedCanopy,readCanopyChanges} from '../src/auckland/canopy-changes.js'
 import {groveData,readGroveMix} from '../src/auckland/outlook-vegetation-data.js'
 import {groveMaterials,crowns} from '../src/auckland/outlook-canopy.js'
 import {forest} from '../src/auckland/outlook-build.js'
@@ -12,12 +15,16 @@ import {treeAxes} from '../src/auckland/vegetation-packet.js'
 
 const localAssets=Object.create(null)
 const native=globalThis.DecompressionStream
+const groves=fileURLToPath(new URL('../public/assets/groves/',import.meta.url))
+const folder=process.argv.find(x=>x.startsWith('--dir='))?.slice(6)||groves
 globalThis.window={localAssets}
 try{
   let bytes=0
-  for(const name of ['stands','branches','seasons']){
+  const updated=existsSync(join(folder,'changes.bin'))
+  for(const name of updated?['stands','branches','seasons','changes']:['stands','branches','seasons']){
     const id='groves/'+name+'.bin'
-    const data=readFileSync(new URL('../public/assets/'+id,import.meta.url))
+    const dir=name==='seasons'||name==='changes'?folder:groves
+    const data=readFileSync(join(dir,name+'.bin'))
     bytes+=data.length
     localAssets[id]=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}))
   }
@@ -25,9 +32,12 @@ try{
   const {render,cast,ready}=groveMaterials({canopyDay,wetness},2260)
   await ready
   const packed=await groveData('seasons')
+  const edits=updated&&await groveData('changes')
   globalThis.DecompressionStream=undefined
   assert.deepEqual(await groveData('seasons'),packed)
+  if(edits)assert.deepEqual(await groveData('changes'),edits)
   globalThis.DecompressionStream=native
+  const changes=edits&&readCanopyChanges(edits)
   const mix=readGroveMix(packed)
   assert.throws(()=>readGroveMix(packed.subarray(1)))
   assert.throws(()=>readGroveMix(packed.subarray(0,-1)))
@@ -78,9 +88,11 @@ try{
   const axes=new Float32Array(16)
   for(const [i,j] of [[1,-1],[-1,-1],[4,3],[3,-3]]){
     const page=new URL('../Auckland-data/outlook/'+i+'_'+j+'.js',import.meta.url)
-    const raw=gunzipSync(Buffer.from(readFileSync(page,'utf8').split('"')[3],'base64'))
+    const src=gunzipSync(Buffer.from(readFileSync(page,'utf8').split('"')[3],'base64'))
+    const view=amendedCanopy(new DataView(src.buffer,src.byteOffset,src.byteLength),changes)
+    const raw=Buffer.from(view.buffer,view.byteOffset,view.byteLength)
     const count=raw.readUInt32LE(8)
-    const stand=forest(i,j,count,new DataView(raw.buffer,raw.byteOffset,raw.length))
+    const stand=forest(i,j,count,view)
     const mesh=crowns({i,j,trees:stand},render)
     assert.equal(mesh.geometry.instanceCount,stand.stem.length/4)
     // Map-aligned crowns apply the survey radius after rotation. The
@@ -107,7 +119,7 @@ try{
       assert(Math.abs(axes[10]-.259*rz*Math.cos(yaw))<.0005)
       matched++
     }
-    // The published optical calendar comes from the original pack.
+    // The optical calendar is calculated from the effective tree rows.
     // The worker can add or filter a few stems after decoding.
     const weights=Array.from({length:400},()=>[12,0,0])
     for(let k=16;k<16+count*14;k+=14){

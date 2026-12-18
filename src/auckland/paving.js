@@ -9,6 +9,8 @@ import {naturalCover} from './vegetation-floor.js'
 import {gardenCourts} from './vegetation-courts.js'
 import {clamp,pathBounds} from './world.js'
 import {cutPaving} from './terrain-wellesley-cut.js'
+import {silverdaleNear} from './terrain-silverdale.js'
+import {silverdalePaint,silverdaleMesh} from './terrain-silverdale-mesh.js'
 import {createKerbs} from './streetscape-curbs.js'
 import {edgeSeal} from './streetscape-margins.js'
 import {padPaving} from './streetscape-pads.js'
@@ -18,7 +20,8 @@ import {glennPaving} from './university-glenn-plan.js'
 import {princeLane,princesPaint} from './streetscape-princes.js'
 import {pathMargins,accessFinish,mappedAccess} from './access-surface.js'
 import {berms} from './streetscape-berms.js'
-import {hardstandTypes,apronFinish,courtFinish} from './streetscape-hardstand.js'
+import {oxideFinish,terraceDetails} from './streetscape-terrace.js'
+import {hardstandTypes,apronFinish,courtFinish,thresholdFinish} from './streetscape-hardstand.js'
 import {accessPaths,footwaySides,footwayOffset,forecourts,forecourtBays} from './streetscape-access.js'
 import {edenPaint,lanesAcross,markings,medianLine} from './streetscape-markings.js'
 import {edenRoad} from './streetscape-eden.js'
@@ -37,6 +40,8 @@ import {crossingSurface,crossingEdges} from './streetscape-level.js'
 import {airportPaint,airportPath} from './airport-paint.js'
 import {hamerPaint,hamerLanes} from './architecture-yard-paint.js'
 import {paintPublic} from './architecture-public-paving.js'
+import {anzacApron} from './architecture-anzac.js'
+import {lornePaint,lorneCut,openLorne} from './architecture-public-lorne.js'
 import {surfaceDetails} from './streetscape-surface.js'
 import {raisedTables} from './streetscape-tables.js'
 import {priorityLanes} from './priority.js'
@@ -80,8 +85,10 @@ function hardstands(g,b,radius,detail,plant){
     if(e.points){
       g.beginPath()
       for(const [x,z] of e.points)g.lineTo(x,z)
-      g.fillStyle=e.sealed?sealedAsphalt:STONE
+      g.fillStyle=e.sealed?sealedAsphalt:e.oxide?'#00e81c':STONE
       g.fill()
+      if(detail&&e.oxide)oxideFinish(g)
+      else if(detail&&e.entrance&&!e.sealed)thresholdFinish(g,b,e)
       continue
     }
     const {cx,cz,nx,nz,w,depth}=e
@@ -162,7 +169,8 @@ export function raster(b,size,groundHeight=null){
   const freight=atFreightPortal(cx,cz,radius+pad)
   const lambie=atLambie(cx,cz,radius+pad)
   const campus=b.level<2&&campusCut(cx,cz,radius+pad)
-  const cuts=campus||trench||freight||lambie||cutStations(cx,cz,radius+pad)
+  const lorne=b.level<2&&lorneCut(cx,cz,radius+pad)
+  const cuts=lorne||campus||trench||freight||lambie||cutStations(cx,cz,radius+pad)
   const g=canvas.getContext('2d',{alpha:port||cuts,willReadFrequently:true})
   g.fillStyle=PASTURE;g.fillRect(0,0,size,size)
   g.setTransform(ppm,0,0,ppm,(pad-ox)*ppm,(pad-oz)*ppm)
@@ -174,7 +182,7 @@ export function raster(b,size,groundHeight=null){
   // The moving 48 m mask has level 1 and the highest pixel density.
   // It must retain the close finish of the underlying entrance slab.
   const detail=!b.level||b.size<120
-  const plant=berms(g,b,radius+pad)
+  const {plant,wide}=berms(g,b,radius+pad)
   for(const {x,z,p,k,beach,finish} of areas){
     g.beginPath();polygon(g,p,.1,x,z)
     g.fillStyle=k===8?(shorePaint[beach]||SAND):k===17||finish<0?STONE:finish>0?sealedAsphalt:DRIVE
@@ -187,6 +195,7 @@ export function raster(b,size,groundHeight=null){
   trackMask(g,b)
   hamerPaint(g,b)
   paintPublic(g,b)
+  anzacApron(g,b)
   airportPaint(g,b)
   if(nearAlbert(cx,cz,radius+pad)){
     // The rebuilt wall has footpaths on both levels of Albert Street.
@@ -308,6 +317,7 @@ export function raster(b,size,groundHeight=null){
     }
   }
   lynnPaving(g,b,true)
+  lornePaint(g,b)
   formationPaint(g,b)
   airportPath(g,b)
   if(cuts)stationPaving(g,b)
@@ -315,7 +325,9 @@ export function raster(b,size,groundHeight=null){
   if(freight)freightPaving(g)
   if(lambie)lambiePaving(g)
   if(campus)openCampus(g)
+  if(lorne)openLorne(g)
   cutPaving(g,b)
+  if(silverdaleNear(cx,cz,radius+pad))silverdalePaint(g)
   if(port){
     yardBays(g,b)
     openChannel(g)
@@ -325,7 +337,7 @@ export function raster(b,size,groundHeight=null){
   const strip=groundHeight||b.size<120?
     createKerbs(b,kerbs,mask,size,items,paths,paint?.cuts||[],groundHeight):0
   if(groundHeight)shoulderEdges(b,mask,size,groundHeight,shoulders)
-  if(detail)surfaceDetails(b,items,mask,size,paint||{cuts:[],stops:[]},groundHeight)
+  if(detail)surfaceDetails(b,items,mask,size,paint||{cuts:[],stops:[]},groundHeight,wide)
   return {mask,width:size,pad,strip}
 }
 
@@ -421,7 +433,9 @@ export function paving(b){
   const {mask,pad,width}=raster(b,res,level===0&&height)
   if(level===0)crossingEdges(b,height)
   if(level===0)raisedTables(b,height)
+  if(level===0)terraceDetails(b,height)
   if(level<2)parkingRows(b,height)
+  if(silverdaleNear(b.cx,b.cz,b.size*.5))silverdaleMesh(b)
   if(level<2)hamerLanes(b,height)
   const cleared=b.region.motorways?excavate(b,b.region.motorways,mask,width,heights,n,step,retention&&height):0
   const fringe=strand(b)

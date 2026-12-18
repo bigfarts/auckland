@@ -16,7 +16,7 @@ import {treeGrate} from './vegetation-pits.js'
 import {portersBeds} from './vegetation-porters.js'
 import {stationGrasses} from './vegetation-rail.js'
 import {plantContacts} from './vegetation-contact.js'
-import {treePacket} from './vegetation-packet.js'
+import {treePacket,treeForm} from './vegetation-packet.js'
 import {trunkSize} from './vegetation-species.js'
 import {understory,perchedAstelia} from './vegetation-understory.js'
 import {PlantingSite,resolvedTrees} from './vegetation-sites.js'
@@ -37,6 +37,28 @@ function highMast(b,t,y){
     if(b.level<2)b.line(x+u*1.08,y+h-.713,z+v*1.08,x+u*1.61,y+h-.534,z+v*1.61,.046,.388,0xbfc3ba)
   }
 }
+
+// At a clipped verge the metre cells often join a young tree to the
+// neighbouring hedge. Bound the width of the raised crown against its
+// live depth. Keep the original top, root and lean, and never enlarge
+// the directional envelope already fitted to a building or road.
+function juvenileSpan(t){
+  if(!t.raised||t.h>=4.851||t.deck||t.pit!==undefined)return t
+  const form=treeForm(t)
+  if(form!=='road-young'&&form!=='road-standard')return t
+  const age=Math.max(0,t.h-3.27)
+  const width=t.h*(.26+.131*age+.04*((t.key>>>5)%11)/10)
+  const span=Math.max(t.rx,t.rz)
+  if(width>=span)return t
+  // Preserve the resolved form. Otherwise a narrowed survey ellipse can
+  // be mistaken for a cabbage tree when the instance packet is built.
+  if(!t.fittedAxes)return {...t,form:'verge',rx:Math.min(t.rx,width),rz:Math.min(t.rz,width)}
+  const fittedAxes=t.fittedAxes.slice()
+  const scale=width/span
+  for(const k of [0,2,8,10])fittedAxes[k]*=scale
+  return {...t,form:'verge',fittedAxes,rx:t.rx*scale,rz:t.rz*scale}
+}
+
 export function treesIn(b,pack=false){
   const site=new PlantingSite(b)
   for(const corrected of resolvedTrees(site)){
@@ -46,8 +68,8 @@ export function treesIn(b,pack=false){
       continue
     }
     const verge=trimForFence(site,trimForTraffic(b.region,fittedGarden(corrected)))
-    const tree=fitCrown(site,{...verge,raised:verge.raised||raisedSkirt(site,verge),
-      y:verge.deck?verge.y:site.elevation(verge.x,verge.z)})
+    const tree=juvenileSpan(fitCrown(site,{...verge,raised:verge.raised||raisedSkirt(site,verge),
+      y:verge.deck?verge.y:site.elevation(verge.x,verge.z)}))
     const {x,z,rx,rz,dx,dz,h}=tree
     const diameter=trunkSize(tree)
     if(diameter*Math.min(rx,rz)>.2&&b.level<2){

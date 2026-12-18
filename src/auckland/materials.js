@@ -2,7 +2,7 @@ import * as T from '../../vendor/three/three.module.js'
 import {weather} from './quay-finish.js'
 import {coastalStone} from './ground-finish.js'
 import {signalMaterial} from './signals.js'
-import {chipseal} from './chipseal.js'
+import {chipseal,bridgeRoad} from './chipseal.js'
 import {airportMaterials} from './airport-materials.js'
 import {architectureMaterials} from './architecture-materials.js'
 import {forestMaterials} from './forest.js'
@@ -13,6 +13,7 @@ import {tactileMaterial} from './streetscape-tactile.js'
 import {stationMaterials} from './station-materials.js'
 import {portersScreen} from './terrain-porters-screen.js'
 import {tunnelMaterials} from './night-lamps-tunnel-finish.js'
+import {curvedMaterials} from './night-lamps-curves.js'
 import {reflections,weathering} from '../materials.js'
 export function cityMaterials(mat){
   weathering(mat)
@@ -37,6 +38,7 @@ export function cityMaterials(mat){
     color:new T.Color(2.18,2.16,2.08),roughness:.742,vertexColors:true,side:T.DoubleSide
   }),'footing')
   mat.motorway=chipseal(mat)
+  mat.bridgeRoad=bridgeRoad(mat)
   mat.court=courtMaterial(mat)
   mat.twine=twineMaterial()
   mat.paling=palingMaterial(mat)
@@ -70,6 +72,7 @@ export function cityMaterials(mat){
   stationMaterials(mat)
   mat.portersScreen=portersScreen()
   tunnelMaterials(mat,T)
+  curvedMaterials(mat)
   return mat
 }
 export function meshFrom(part,mat,district){
@@ -79,9 +82,9 @@ export function meshFrom(part,mat,district){
   const c=new T.Float16BufferAttribute(0,3);c.array=part.c;c.count=part.c.length/3
   g.setAttribute('color',c)
   g.setAttribute('uv',new T.BufferAttribute(part.u,2))
-  if(part.lining){
+  if(part.lining)g.setAttribute('lining',new T.BufferAttribute(part.lining,4))
+  if(part.chain){
     g.setAttribute('chain',new T.BufferAttribute(part.chain,2))
-    g.setAttribute('lining',new T.BufferAttribute(part.lining,4))
     g.setAttribute('kerbs',new T.BufferAttribute(part.kerbs,4))
   }
   g.setIndex(new T.BufferAttribute(part.i,1))

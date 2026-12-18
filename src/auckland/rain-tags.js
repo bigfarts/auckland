@@ -5,7 +5,7 @@ import {rainPanes} from './rain-glass.js'
 // Keeping these flags on the actual rendered pixels also preserves all
 // cutouts, markings, opaque overlays and kerb edges for the wet pass.
 const types={
-  road:.3125,motorway:.3125,stripe:.3125,resin:.3125,
+  road:.3125,bridgeRoad:.3125,motorway:.3125,stripe:.3125,resin:.3125,
   path:.375,kerb:.375,court:.375,lookoutDeck:.375,
   roof:.4375,archIron:.4375,panTiles:.5
 }

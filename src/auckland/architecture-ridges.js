@@ -156,7 +156,11 @@ function seam(b,f,a,d,skin,wings,tone,h){
 // as the visible mesh, without generating or triangulating the roof.
 export function measuredHeight(data,outline,wall,drop=0){
   const wings=envelope(data,outline,drop)
-  return (x,z)=>wall+value(plane(wings,x,z),x,z)
+  const height=(x,z)=>wall+value(plane(wings,x,z),x,z)
+  // A shop bay can straddle the valley between two measured wings.
+  // Preserve that valley when resolving the sill in the street worker.
+  height.bends=e=>edgeCuts(e,wings)
+  return height
 }
 
 export function measuredRoof(b,data,outline,idx,wall,basis,colour,detail,skin,style,source=outline,drop=0){

@@ -65,13 +65,36 @@ for(const {ox,oz,start,length} of table.pages){
       tunnel++
       continue
     }
-    const deck=bridges.at(x,z,y-10.7,y-4.5,.1)
-    assert.ok(!deck||deck.height<=y-10.56||deck.height>=y+1.36,'Lamp under deck at '+[x,z,y])
+    const low=y-10.7
+    assert(!bridges.obstructs(x,z,low,y+1.79,.4),'Lamp through local bridge at '+[x,z,y])
+    assert(!world.motorways.obscures(x,z,low,10.68,.4,null,0),'Lamp through motorway at '+[x,z,y])
     motorway++
   }
 }
 assert.ok(motorway>5000)
 assert.ok(tunnel>2000)
+
+// A post may clear the edge of an upper deck while its arm reaches
+// into the deck. Check both the stored lights above and the live mesh.
+for(const [x,z,y,id] of [[628.48,380.9,55.59,372291684],[4235.46,11863.02,19.53,119980171],
+  [-4339.56,1682.86,18.87,340075349]]){
+  area(x,z,140)
+  const upper=world.motorways.at(x,z,y-10.7,y+1,.4)
+  assert.equal(upper?.route.id,id)
+  assert(world.motorways.obscures(x,z,y-10.7,10.68,.4,null,0))
+  let count=0
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+    const b=new District(world,60*(Math.floor(x/60)+i),60*(Math.floor(z/60)+j),60,0,1)
+    b.line=(a,h,c,d,k,f,width,depth,tint)=>{
+      if(tint!==0xd0cdc0)return
+      count++
+      const distance=Math.hypot(x-.5*(a+d),z-.5*(c+f),y-.5*(h+k-width))
+      assert(distance>1,'Live motorway lamp still intersects deck '+id)
+    }
+    motorwayMeshes(b)
+  }
+  assert(count,'Missing nearby lamps for deck test '+id)
+}
 
 const poses=[[610,0],[-458,-3346],[1540,-1480],[-10400,-1130],[-254,3012],[10550,12165]]
 function select([east,south],memory={},near=2150,far=4050){

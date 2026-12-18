@@ -1,3 +1,4 @@
+import {tiroBarrier} from './architecture-anzac.js'
 import {airportFloor,airportBlocked} from './airport-walk.js'
 import {tankBarrier} from './architecture-tank-park.js'
 import {mallFloor,mallBarrier} from './architecture-glen-plaza.js'
@@ -76,6 +77,7 @@ export function court(x,z,prior=null){
   return stairHeight-Math.floor(v/d)*h/n
 }
 export function blockedCourt(x,z,r=.25){
+  if(x>2132&&x<2176&&z> -812&&z< -790&&tiroBarrier(x,z,r))return true
   if(z>15900&&z<18000&&airportBlocked(x,z,r))return true
   if(x>1493&&x<1591&&z> -1607&&z< -1499&&innerBlocked(x,z))return true
   if(x>1575&&x<1663&&z> -1807&&z< -1602)return queensBlocked(x,z)

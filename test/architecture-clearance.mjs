@@ -23,7 +23,10 @@ const digest=createHash('sha256').update('['+approved.join(', ')+']').digest('he
 const check=readFileSync('scripts/auckland/architecture-clearance.py','utf8').match(/REVIEW = '([a-f0-9]{64})'/)
 assert(check&&check[1]===digest,'Unreviewed demolition list')
 assert.equal(new Set(approved).size,approved.length)
-const candidates=approved.filter(id=>id< -100000000000)
+// Individually surveyed trees in the plaza replace the whole line of
+// one spurious roof. A single inferred replacement would duplicate them.
+const library=-155258544382
+const candidates=approved.filter(id=>id< -100000000000&&id!==library)
 assert.equal(candidates.length,crowns.length)
 let removed=0,retained=0,ranges=0
 for(const [key,ids] of Object.entries(reviewed)){
@@ -51,6 +54,14 @@ for(const [key,ids] of Object.entries(reviewed)){
       assert(!r.slice(9).some(field=>field?.length),'Lost named or surveyed building '+id)
       if(id<0){
         assert(id< -100000000000&&r[6]===1&&r[4]>=46)
+        if(id===library){
+          assert.equal(key,'-9_1')
+          assert.deepEqual(r[1],[3131,11090,3008,11003,3046,10950,3168,11038])
+          const region=new Region()
+          region.tiles.set(key,live)
+          assert(!region.blocked(-10491.2,2302,.12))
+          continue
+        }
         const [x,z,h,rx,rz,ground]=crowns[candidates.indexOf(id)]
         const bb=pathBounds(r[1],.1,i*1200,j*1200)
         assert(x>=bb.a&&x<=bb.c&&z>=bb.b&&z<=bb.d,'Crown centre outside infill '+id)

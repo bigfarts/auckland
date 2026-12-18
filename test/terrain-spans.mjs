@@ -148,4 +148,25 @@ for(const [x,z,base,deck] of [[2601.53,2034.658,64.251,69.93],[2604.638,2033.395
   }
   assert(!bridges.at(x,z,base,base,.02),'Rail level captured by the road overpass')
 }
-console.log({count,metres,mitres,rendered,walked,approaches,error,crossingStep})
+// The asphalt lane coordinates must cover exactly the vertices of the
+// driving surface. Verify the structured-clone layout on different road
+// widths and both the standard and individually surveyed decks.
+let laneVertices=0
+for(const [x,z] of [[494,-405],[525,190],[7350,11203],[1113,-6338],[7864,6687],[80,-4930]]){
+  area(x,z,180)
+  const b=new District(world,Math.floor(x/60)*60,Math.floor(z/60)*60,60,0,1)
+  bridgeMeshes(b)
+  const road=b.finish().parts.find(a=>a.id==='bridgeRoad')
+  assert(road&&road.lining,'No sealed deck at '+[x,z])
+  assert.equal(road.lining.length*3,road.p.length*4)
+  assert.equal(road.chain,null)
+  assert.equal(road.kerbs,null)
+  for(let j=0;j<road.lining.length;j+=4){
+    const [offset,width,n,weight]=road.lining.subarray(j,j+4)
+    assert(Number.isFinite(offset)&&Math.abs(offset)<n+2)
+    assert(width>2.2&&width<5.5&&n>=1&&weight===1)
+    laneVertices++
+  }
+}
+assert(laneVertices>50)
+console.log({count,laneVertices,metres,mitres,rendered,walked,approaches,error,crossingStep})

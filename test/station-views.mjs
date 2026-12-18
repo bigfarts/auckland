@@ -13,10 +13,16 @@ const child=await chromium.launchServer({channel:'chrome',headless:true,host:'12
 const browser=await chromium.connect(child.wsEndpoint())
 const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'})
 let errors=0,complete=false
-page.on('pageerror',e=>{if(++errors<6)console.error(e.stack?.slice(0,1100)||e.message)})
+let abort
+const broken=new Promise(resolve=>abort=resolve)
+page.on('pageerror',e=>{
+  if(++errors<6)console.error(e.stack?.slice(0,1100)||e.message)
+  abort(e)
+})
 page.on('console',e=>{
   if(e.type()==='error'||/Shader Error|shader failed/i.test(e.text())){
     if(++errors<6)console.error(e.text().slice(0,2203))
+    if(/Shader Error|shader failed|TypeError:|ReferenceError:/i.test(e.text()))abort(new Error(e.text().slice(0,200)))
   }else if(process.env.VERBOSE&&e.type()==='warning')console.warn(e.text().slice(0,197))
 })
 function pose(spec){
@@ -31,8 +37,14 @@ function pose(spec){
   const s=strips[k]
   return [...groundPoint(s,u,v),s.yaw-Math.PI/2-along*Math.PI/180,down*Math.PI/180,...flight]
 }
-const settle=()=>page.waitForFunction(()=>window.region&&window.view&&view.info.sample>=view.samples,
-  null,{timeout:98000})
+async function settle(){
+  // Some startup exceptions leave no renderer to count samples. Release
+  // the browser immediately instead of idling until the loading timeout.
+  const error=await Promise.race([broken,page.waitForFunction(
+    ()=>window.region&&window.view&&view.info.sample>=view.samples,
+    null,{timeout:98000}).then(()=>null)])
+  if(error)throw error
+}
 const specs=process.argv.slice(2)
 if(!specs.length)specs.push('Sturges Rd')
 try{

@@ -20,6 +20,10 @@ import {greyLynnStation} from './architecture-public-greylynn.js'
 import {devonportRoof,devonportWall} from './architecture-public-library.js'
 import {birkenheadWall} from './architecture-public-birkenhead.js'
 import {peninsula} from './architecture-public-peninsula.js'
+import {centralLibrary} from './architecture-public-central.js'
+import {albertoLane} from './architecture-public-alberto.js'
+import {panmureLibrary} from './architecture-public-panmure.js'
+import {waitakereLibrary,unitec} from './architecture-public-waitakere.js'
 
 const limestone=0xd4cebd,metal=0x777977,concrete=0x938f85
 
@@ -138,6 +142,8 @@ function high(b,m,p,e,low,layer,i){
 
 export function publicBuilding(b,m,outline,lines,low){
   const {r,s,id}=m
+  if(id===-914971308&&lines.length===6)return albertoLane(b)
+  if(id===3674234&&lines.length===21)return unitec(b,m,lines,outline)
   if(!publicShell(r)||bridgeClearances.has(id)||landmark(m.x,m.z,id))return false
   if(id===4012643&&lines.length===18)return edenVillage(b,lines)
   if(id===3910090&&lines.length===36)return northcoteChurch(b,m,lines,low)
@@ -152,6 +158,9 @@ export function publicBuilding(b,m,outline,lines,low){
     outline=lines.map(e=>[e.x,e.z])
   }
   const p=publicPlan(b,m,lines,walk)
+  if(p.branch==='central'&&lines.length===7)return centralLibrary(b,m,p,lines,outline,low)
+  if(p.branch==='panmure'&&lines.length===40)return panmureLibrary(b,m,p,lines,outline)
+  if(p.branch==='waitakere'&&lines.length===18)return waitakereLibrary(b,m,p,lines,outline)
   if(p.branch==='teatatu'&&lines.length===12)return peninsula(b,m,p,lines,low)
   if(id===3989897&&lines.length===12)return greyLynnStation(b,m,p,lines,low)
   const holes=r[11]?.map(path=>corners(path,s))||[]

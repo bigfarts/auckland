@@ -6,6 +6,7 @@ import {home} from './archive.js'
 import {rainGround} from './rain-tags.js'
 import {accessDetail} from './access-material.js'
 import {deckGLSL} from './airport-finish.js'
+import {packDuff} from './vegetation-duff-scan.js'
 
 // A texture array keeps all the measured normal fields in one sampler,
 // even on WebGL implementations limited to 16 fragment texture units.
@@ -26,6 +27,7 @@ export function groundNormals(mat){
     g.drawImage(source,0,0,n,n)
     pixels.set(g.getImageData(0,0,n,n).data,i*n*n*4)
   }
+  packDuff(pixels,g,n,mat)
   const tex=new T.DataArrayTexture(pixels,n,n,order.length)
   tex.minFilter=T.LinearMipmapLinearFilter
   tex.magFilter=T.LinearFilter

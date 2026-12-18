@@ -16,6 +16,7 @@ import {shoppingBlock,floorCount,firstFloor,highStreet} from './architecture-mal
 import {signature} from './architecture-signature.js'
 import {station,townClock} from './architecture-heritage.js'
 import {railFronts} from './architecture-porters.js'
+import {neighbourhoodShop} from './architecture-neighbourhood.js'
 
 import {ledge,rib} from './architecture-trims.js'
 
@@ -169,6 +170,13 @@ export function commercial(b,m,outline,lines,low,under,colour){
   const walk=retailWalk(m,b.region)
   if(walk.cover)return
   const p=profile(m)
+  if(kind===1||kind===2){
+    const shops=neighbourhoodShop(b,m,outline,lines,low,under,colour,p)
+    if(shops){
+      if(levels.length)stacked(b,m,low,shops.wall,p,levels,colour)
+      return
+    }
+  }
   const wall=podiumHeight(p,wallDm*.1),top=wall+(topDm-wallDm)*.1
   if(under==null&&kind===7&&schoolWings(b,m,outline,lines,low,p,colour))return
   if(station(b,m,p,outline,lines,low)){

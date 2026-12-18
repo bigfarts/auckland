@@ -119,3 +119,45 @@ export function deckSurface(mat){
   }
   return deck
 }
+
+// The surface under painted local bridges uses the regular street
+// aggregate, height and crack maps. A continuous lane coordinate lets
+// the polished tracks turn with the kerbs. No extra samplers or passes.
+export function bridgeRoad(mat){
+  const road=mat.road.clone(),finish=mat.road.onBeforeCompile
+  road.customProgramCacheKey=()=> 'Local bridge asphalt'
+  road.onBeforeCompile=(s,renderer)=>{
+    finish.call(road,s,renderer)
+    s.vertexShader='attribute vec4 lining;\nvarying vec4 roadLanes;\n'+s.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nroadLanes=lining;')
+    s.fragmentShader='varying vec4 roadLanes;\n'+s.fragmentShader
+      .replace('#include <alphatest_fragment>',`
+      #include <alphatest_fragment>
+      float pitch=roadLanes.y;
+      float edgeDistance=pitch*min(roadLanes.x,roadLanes.z-roadLanes.x);
+      float limit=roadLanes.w;
+      float px=fwidth(roadLanes.x)*pitch;
+      float shoulder=1.-smoothstep(-.05,.72,edgeDistance);
+      float covered=smoothstep(.007,.51,edgeDistance);
+      float drift=(age-.61)*.236+(distress-.64)*.082;
+      float across=(fract(roadLanes.x)-.5)*pitch+drift;
+      // Wheel spacing is a vehicle dimension, independent of lane width.
+      float side=abs(across);
+      float rut=abs(side-.826);
+      float polish=(1.-smoothstep(.054,.568+px*.36,rut))*covered*limit;
+      polish*=1.-smoothstep(.204,1.211,px);
+      float residual=1.-smoothstep(.078,.43+px,side);
+      float tar=smoothstep(.344,.921,age+.215*d);
+      float preserved=limit*covered*residual*(1.-smoothstep(.13,.7,px));
+      diffuseColor.rgb*=1.-(.095+.147*tar)*polish-(.036+.069*tar)*preserved;
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.881,.847,.786),shoulder*limit);
+      // The less travelled edges hold more dust and exposed aggregate.
+      diffuseColor.rgb+=vec3(.016,.012,.007)*shoulder*limit*distress;
+      diffuseColor.rgb*=1.+(distress-.68)*(.261-.09*polish);
+      `)
+      .replace('#include <metalnessmap_fragment>',`
+        roughnessFactor=clamp(roughnessFactor-.116*polish+.021*preserved,.577,.985);
+        #include <metalnessmap_fragment>`)
+  }
+  return road
+}

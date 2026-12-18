@@ -3,8 +3,8 @@
 import {asset} from '../materials.js'
 import {gunzipSync} from '../../vendor/three/fflate.module.js'
 
-export async function groveData(name){
-  const response=await fetch(asset('groves/'+name+'.bin'))
+export async function groveData(name,options){
+  const response=await fetch(asset('groves/'+name+'.bin'),options)
   if(!response.ok)throw Error('Auckland '+name+' response '+response.status)
   if(response.body&&globalThis.DecompressionStream){
     const body=response.body.pipeThrough(new DecompressionStream('gzip'))

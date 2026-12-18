@@ -14,9 +14,14 @@ import {survey} from '../src/auckland/streetscape-survey.js'
 import {hardstandTypes} from '../src/auckland/streetscape-hardstand.js'
 import hardstands from '../src/auckland/streetscape-hardstand-data.js'
 import {groundAt} from '../src/auckland/streetscape-height.js'
+import {footwayOffset,vergeLanes} from '../src/auckland/streetscape-verge.js'
+import offsets from '../src/auckland/streetscape-berm-offsets.js'
+import bermData from '../src/auckland/streetscape-berm-data.js'
+import {bermSegments} from '../src/auckland/streetscape-berms.js'
+import {trunkInPath} from '../src/auckland/vegetation-measured.js'
 import {sealDistance} from '../src/auckland/road-footprint.js'
 import {roadLayers} from '../src/auckland/paving.js'
-import {nearSegment} from '../src/auckland/world.js'
+import {Region,nearSegment} from '../src/auckland/world.js'
 
 const {world,area,get}=district()
 function site(x,z){
@@ -67,6 +72,51 @@ const harbour=get('0_-1')
 assert.equal(cbd.areas.find(a=>a.p===harbour.a[990][2]).finish,1)
 assert.equal(hardstandTypes(harbour)[983],-1)
 assert.equal(hardstandTypes(harbour)[984],0)
+
+// Check every encoded line independently of the currently resident
+// survey sheets. Include the longest bend over a sheet boundary.
+let strips=0,planted=0
+for(const key of Object.keys(bermData)){
+  const [i,j]=key.split('_').map(Number),x=i*1200,z=j*1200
+  const local=new Region(new Map([[key,{i,j,x,z}]]))
+  for(const {ax,az,bx,bz,half,grass} of bermSegments(local,x+600,z+600,666)){
+    assert(half>=.31&&half<3)
+    assert(Math.hypot(ax-bx,az-bz)>.065)
+    for(const a of [ax,bx])assert(a>=x-43&&a<=x+1243)
+    for(const b of [az,bz])assert(b>=z-43&&b<=z+1243)
+    if(grass)planted++
+    else strips++
+  }
+}
+assert(strips>16000&&planted>2000)
+for(const [token,cm] of offsets){
+  assert(cm>=100&&cm<=118)
+  assert.equal(footwayOffset({k:6,id:Math.abs(token)},Math.sign(token)),cm*.01)
+}
+for(const [x,z,grass] of [[864.16,-1063.14,false],[867.53,-1061.69,false],
+  [1136.89,1619.33,false],[1133.38,1620.38,false],[-1649.9,-9956.83,true]]){
+  area(x,z,226)
+  assert([...bermSegments(world,x,z,15)].some(p=>p.grass===grass&&
+    nearSegment(x,z,p.ax,p.az,p.bx,p.bz)<(p.half-.16)**2))
+}
+const woodson=world.roadAt(-1646.7654,-9948.5031,10,r=>r.id===72536995)
+assert(woodson)
+const [lane,opposite]=vergeLanes(woodson.road)
+assert(nearSegment(-1646.7654,-9948.5031,lane.ax,lane.az,lane.bx,lane.bz)<.04)
+assert(nearSegment(-1646.7654,-9948.5031,opposite.ax,opposite.az,opposite.bx,opposite.bz)>100)
+assert(sealDistance(world,-1646.7654,-9948.5031,2)>.96)
+
+// A stem observed in the point cloud moved the mouth of each of
+// these paths or crossings. Neither end may disappear into a tree.
+for(const [id,x,z,drive] of [[3923048,-7.6,-162.75,true],[3911556,-1642,-6111,false],
+  [1021616,-1503,42764,false],[4184790,19264,24189,false],[4232906,19285,24445,false],
+  [-339847550,5143,-3810,true]]){
+  const b=site(x,z)
+  const m=[...world.houses(x,z,26)].find(m=>m.id===id)
+  const q=frontagePlan(b,m)
+  const p=drive?q.drive:q.foot
+  assert(p&&!trunkInPath(p.ax,p.az,p.bx,p.bz,p.half,world))
+}
 
 const bulb=site(-5249.601,31129.806)
 const loop=roadLayers(bulb).items.find(q=>q.id===145516711)
@@ -156,4 +206,37 @@ for(const angle of [0,Math.PI/2,-.773]){
   }
 }
 assert(texels>125000)
-console.log({sharedPath:shared[0].id,garage:vela.id,connections,texels})
+
+// A poured berm may continue the footway into a wide shopping strip.
+// Extend the same transverse cut, plus its side joints, only into G254.
+// A private crossing interrupts that joint even on a continuous pour.
+for(const angle of [0,Math.PI/2,-.773]){
+  const b={ox:-5,oz:-5,size:10},res=672
+  const mask=new Uint8Array(res*res*4)
+  const tx=Math.cos(angle),tz=Math.sin(angle)
+  const sample=(u,v)=>4*(Math.floor((7+u*tx+v*tz)*48)+Math.floor((7+u*tz-v*tx)*48)*res)
+  for(let y=0;y<res;y++)for(let x=0;x<res;x++){
+    const k=4*(x+res*y)
+    const dx=x+.5-res/2,dz=y+.5-res/2
+    const u=(dx*tx+dz*tz)/48,v=(dx*tz-dz*tx)/48
+    mask[k+1]=Math.abs(v)<.845?255:v>.845&&v<4.612?(Math.abs(u-1)<.612?219:254):32
+  }
+  const run=concreteRun(b,mask,res,true)
+  run(-5*tx,-5*tz,5*tx,5*tz,0,2,1.69,101)
+  for(let i=0;i<mask.length;i+=4){
+    const g=mask[i+1]
+    if(g===32||g===219)assert.equal(mask[i],0)
+    else assert(mask[i]<=44)
+    assert.equal(mask[i+2],0)
+    assert.equal(mask[i+3],0)
+  }
+  for(const side of [.6,1.5,3.4,4.26]){
+    const joint=Math.max(...[-.013,0,.013].map(d=>mask[sample(-1+d,side)]))
+    assert(joint>mask[sample(-1.3,side)]+3)
+  }
+  for(const side of [.845,2.535,4.225]){
+    const joint=Math.max(...[-.013,0,.013].map(d=>mask[sample(-.4,side+d)]))
+    assert(joint>mask[sample(-.4,side-.27)]+4)
+  }
+}
+console.log({sharedPath:shared[0].id,garage:vela.id,connections,texels,strips,planted,offsets:offsets.size})

@@ -4,7 +4,7 @@
 // https://www.liebherr.com/es-cl/n/las-gr%C3%BAas-de-liebherr-participan-en-la-construcci%C3%B3n-del-edificio-de-viviendas-m%C3%A1s-alto-de-nueva-zelanda-27423-4985616
 // https://businessdesk.co.nz/article/property/seascape-developer-shundi-customs-yet-to-cough-up-36m-accounts-show
 // https://www.rlb.com/oceania/insight/auckland-q3-2026-crane-index/
-const ochre=0xd59825,warm=0xf7bb46,steel=0x57616a,wire=0x434a4f
+const ochre=0xb8792e,warm=0xf1bb68,steel=0x505c62,wire=0x3d464a
 
 // Luffing jib with a counterweight, pendant cables and a triangular
 // section. Each web is a single strip, leaving its gaps open in silhouette.
@@ -35,20 +35,21 @@ function luffer(f){
     f.box(x,y-.19,z,3.21,.48,3.21,ochre)
   }
   f.box(x,h-.31,z,3.58,1.42,3.63,steel)
-  f.box(x+3.16,h+1.09,z,13.22,.91,3.49,warm,ochre,true)
-  f.box(x+8.13,h+.06,z,3.61,3.64,3.36,0x556168,0x878884,true)
-  f.box(x-2.34,h+1.97,z-1.19,2.59,2.73,1.98,0x576c78,ivory,true)
-  f.box(x-2.51,h+4.46,z-1.19,2.81,.26,2.27,warm)
-  const peak=[x+4.14,h+13.64,z]
+  // The jib points across Customs Street towards the waterfront.
+  f.box(x,h+1.09,z+3.16,3.49,.91,13.22,warm,ochre,true)
+  f.box(x,h+.06,z+8.13,3.36,3.64,3.61,0x556168,0x878884,true)
+  f.box(x+1.19,h+1.97,z-2.34,1.98,2.73,2.59,0x576c78,ivory,true)
+  f.box(x+1.19,h+4.46,z-2.51,2.27,.26,2.81,warm)
+  const peak=[x,h+13.64,z+4.14]
   for(const k of [-1,1]){
-    const t=z+k*1.32
-    f.line([x+.27,h+2.07,t],peak,.28,ochre)
-    f.line([x+8.35,h+3.47,t],peak,.139,wire)
+    const t=x+k*1.32
+    f.line([t,h+2.07,z+.27],peak,.28,ochre)
+    f.line([t,h+3.47,z+8.35],peak,.139,wire)
   }
-  const p=[x-2.44,h+2.88,z],q=[x-29.44,h+43.17,z+2.3]
+  const p=[x,h+2.88,z-2.44],q=[x,h+41.147,z-32.16]
   const jib=(t,k)=>{
     const r=t>.73?1-.82*(t-.73)/.27:1
-    return [p[0]+(q[0]-p[0])*t+(k===0?-.77:.62)*r,p[1]+(q[1]-p[1])*t+(k===0?-.51:.41)*r,p[2]+(q[2]-p[2])*t+k*r]
+    return [p[0]+k*r,p[1]+(q[1]-p[1])*t+(k===0?-.51:.41)*r,p[2]+(q[2]-p[2])*t+(k===0?-.77:.62)*r]
   }
   for(const k of [-1,0,1]){
     f.line(jib(0,k),jib(.73,k),.173,warm)
@@ -57,7 +58,7 @@ function luffer(f){
   for(let i=0;i<18;i++){
     const a=i/18,b=(i+1)/18
     for(const side of [-1,1]){
-      f.strip(jib(a,i%2?0:side),jib(b,i%2?side:0),.125,ochre,[0,0,side])
+      f.strip(jib(a,i%2?0:side),jib(b,i%2?side:0),.142,ochre,[side,0,0])
     }
   }
   f.line(peak,jib(1,1),.112,wire)
@@ -68,7 +69,7 @@ function luffer(f){
   f.beacon(peak)
 }
 
-const ivory=0xcee0e2
+const ivory=0xe4e6e4
 export function seascape(f){
   const l=.69,r=44.41,rear=21.61,front=.51,base=18.71,top=123.94
   for(const x of [l-.1,r+.1]){
@@ -112,15 +113,28 @@ export function seascape(f){
     }
     for(const t of [x,u]){
       const w=t+(t===x?.527:-1.337)
-      for(let j=0;j<3;j++){
-        const z=front+(rear-front)*j/3,v=front+(rear-front)*(j+1)/3
-        f.strip([t,a,z],[w,h,v],.367,steel,[1,0,0])
-        f.strip([t,a,v],[w,h,z],.367,steel,[1,0,0])
+      for(let j=0;j<=3;j++){
+        const z=front+(rear-front)*j/3
+        f.strip([t,a,z],[w,h,z],.247,steel,[1,0,0])
       }
     }
     if(i<6){
       f.face(0x315b78,[u,a,.38],[u-7.46,a,.38],[u-8.8,h,.38],[u-1.34,h,.38])
       f.face(0x335675,[x,a,.38],[x,a,21.58],[x+.527,h,21.58],[x+.527,h,.38])
+    }
+  }
+  // White diagonal perimeter members continue at the same floor
+  // intervals up the unclad taper. Open gaps reveal the edge of each slab.
+  for(const [e,dx] of [[l,.527],[r,-1.337]]){
+    const side=e===l?-1:1
+    for(let i=0;i<6;i++){
+      const x=e+dx*i*3+side*.21,u=x+dx*3
+      const a=top+3*i*d,b=a+d*3
+      for(let j=0;j<3;j++){
+        const v=front+(rear-front)*j/3,w=front+(rear-front)*(j+1)/3
+        f.strip([x,a,v],[u,b,w],.546,ivory,[side,0,0])
+        f.strip([x,a,w],[u,b,v],.546,ivory,[side,0,0])
+      }
     }
   }
   f.box(15.27,185.99,11.14,11.06,.46,21.46,steel)

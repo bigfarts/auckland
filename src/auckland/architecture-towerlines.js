@@ -6,6 +6,19 @@ import {corners,edges} from './roofs.js'
 import {within} from './world.js'
 
 export const buildingAxes={
+  jade:[2152.21,-878.11,-.2939],
+  parkside:[2064.32,-998.01,-.5962],
+  antipodean:[2008.9,-1090.8,-.6037],
+  landings:[2236.21,-818.64,.3598],
+  courtyard:[2275.01,-833.96,-.322],
+  copthorne:[2126.01,-758.62,0.284],
+  unilodge:[2131.06,-798.56,0.0202],
+  tiro:[2173.5,-807.3,-0.1118],
+  statesman:[2051.27,-833.28,-0.2872],
+  questEden:[2045.59,-854.1,-0.3385],
+  centur:[2122.48,-881.85,-0.2704],
+  eighty:[2064.56,-953.67,-0.5964],
+  connect:[2049.92,-972.98,-0.6019],
   diamond:[1728,-1211,.334],
   ribbon:[1624,-1213,.334],
   diagrid:[1458,-1368,.334],
@@ -55,6 +68,25 @@ for(let i=0;i<22;i++){
   westPlaza.push([x,9.847-7.542*t+(x-39.73)*.065])
 }
 const profiles={
+  copthorne:[],unilodge:[],courtyard:[],
+  eighty:[
+    plate('eighty',17.829,square(7.317,15.181,26.492,39.788)),
+    plate('eighty',50.77,[[7.493,39.357],[7.493,59.719],[13.311,59.719],[13.311,61.837],
+      [23.711,61.837],[23.711,59.718],[28.346,59.718],[28.346,39.357]])
+  ],
+  connect:[plate('connect',52.873,square(1.298,.637,23.287,22.568))],
+  jade:[
+    plate('jade',10.193,square(.157,12.275,21.657,24.61)),
+    plate('jade',31.664,square(6.648,24.348,20.973,36.556))
+  ],
+  parkside:[
+    plate('parkside',18.301,[[16.311,48.974],[16.311,60.978],[22.892,60.978],[22.892,74.729],[15.239,74.729],
+      [15.239,85.431],[38.828,85.431],[38.828,49.34],[37.204,49.34],[37.204,.219],[.212,.219],[.212,7.811],
+      [7.713,7.811],[7.713,24.195],[4.199,24.195],[4.199,32.824],[13.771,32.824],[13.771,48.974]]),
+    plate('parkside',46.737,square(22.841,49.61,38.782,85.297))
+  ],
+  antipodean:[plate('antipodean',46.417,[[14.183,1.104],[14.183,9.942],[11.24,9.942],[11.24,47.145],[16.159,47.145],
+      [16.159,65.491],[30.717,65.482],[29.431,.926]])],
   chancellor:[plate('chancellor',48.29,[[.047,3.489],[12.667,19.925],[15.018,21.036],[55.431,22.944],[58.11,21.03],[76.133,6.691]])],
   plaza:[plate('plaza',19.4,square(31.3,53.64,64.51,71.817)),plate('plaza',73.729,westPlaza)],
   chorus:[
@@ -86,7 +118,7 @@ const profiles={
   // in architecture-towers. The survey also sees part of One Queen,
   // which has its own footprint and must only be drawn once.
   diagrid:[],
-  halo:[plate('halo',146.41,[
+  halo:[plate('halo',142.88,[
     [-19.9,-.68],[-19.9,18.89],[-14.11,18.89],[-14.11,20.01],[13.92,20.01],
     [13.92,16.9],[18.11,15.4],[19.9,11.8],...roundFront.slice(0,-1)
   ])],
@@ -125,12 +157,35 @@ const profiles={
 // In these merged parcels the street building continues beneath an
 // overhanging slab. Keep its cornice clear of the upper facade.
 export function podiumHeight(p,h){
+  if(p.special==='tiro')return 4.1
+  if(p.special==='landings'||p.special==='courtyard')return 4.267
+  if(p.special==='centur')return 5.23
+  if(p.special==='statesman')return 47.587
+  if(p.special==='questEden')return 48.549
   if(p.special==='marriott')return 73.414
   if(p.special==='grid')return 25.399
   if(p.special==='gaunt')return 29.843
   if(p.special==='shortland')return 15.1
   if(p.special==='vocoAnnex')return 19.5
   return h
+}
+
+// At party walls the interpolated contour occasionally follows one side
+// of a neighbouring tower, then returns along the same lot boundary. A
+// long, very thin strip cannot carry the occupied floors that a 10–40 m
+// rise implies. Retain real rooftop plant, trusses and industrial stacks.
+function adjacentReturn(walls,h,p){
+  if(h<6.07||p.special||p.kind===6||p.kind===11||p.kind===13)return false
+  const x=walls[0].x,z=walls[0].z
+  let perimeter=0,area2=0
+  for(const e of walls){
+    perimeter+=e.w
+    area2+=(e.x-x)*(e.v-z)-(e.z-z)*(e.u-x)
+  }
+  if(perimeter<31.2)return false
+  const depth=Math.abs(area2)/perimeter
+  // On a very tall return allow for the extra metre at rounded corners.
+  return depth<1.245||h>34&&perimeter>94&&depth<2.171
 }
 
 // Several towers can share one podium. Each upper contour rests on the
@@ -140,7 +195,7 @@ export function upperFloors(s,p,wall,levels){
   const out=[]
   for(const {h,ring} of tiers){
     const walls=edges(ring)
-    if(walls.length<3||h<=wall+.2)continue
+    if(walls.length<3||h<=wall+.2||adjacentReturn(walls,h-wall,p))continue
     let start=wall
     for(const other of out){
       if(other.h>=h-.1||other.h<=start)continue
@@ -153,7 +208,7 @@ export function upperFloors(s,p,wall,levels){
   }
   return out
 }
-const curvedGlass={form:1,body:0x415764,trim:0xb9c3c3,tint:0x375770}
+const curvedGlass={form:1,body:0x465962,trim:0xaeb5b6,tint:0x3f5158}
 export function towerSide(p,e){
   if(p.special==='halo'&&e.cz< -1079&&e.nx*.22+e.nz*.98<.02)return {...p,...curvedGlass}
   return p

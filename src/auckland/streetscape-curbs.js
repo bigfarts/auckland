@@ -2,6 +2,8 @@
 // changes both the section of the concrete and the cutout in the upper
 // terrain layer, so the footpath ramps all the way down to the channel.
 import {inGully} from './terrain-gully.js'
+import {sharedLibraryStreet} from './streetscape-lorne.js'
+import {rainGardenEdge} from './streetscape-lanes.js'
 import {lowerRoad,wellesleyEdge} from './terrain-wellesley-cut.js'
 import {inlet,catchpits,grating} from './streetscape-drains.js'
 import {groundStep} from './streetscape-height.js'
@@ -383,7 +385,8 @@ export function createKerbs(b,kerbs,mask,res,items,paths,cuts,height,inlets){
         if(v-u<.000005)continue
         const mid=(u+v)*.5,mx=ax+tx*mid,mz=az+tz*mid
         if(mx<x||mz<z||mx>=x+1200||mz>=z+1200)continue
-        if(lowerRoad(mx,mz,.245)||wellesleyEdge(mx,mz)||inGully(mx,mz,.55))continue
+        if(lowerRoad(mx,mz,.245)||wellesleyEdge(mx,mz)||inGully(mx,mz,.55)||
+          sharedLibraryStreet(mx,mz)||rainGardenEdge(mx,mz))continue
         let pit
         if(height&&v-u>.927&&!profile(mid,list)){
           pit=inlet(b,mx,mz,tx,tz,nx,nz,channels,cuts)

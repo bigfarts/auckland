@@ -161,6 +161,10 @@ void scaffold(vec3 p,vec3 v,bool narrow,float pixel,inout float depth){
   vec2 m=mix(mix(woody(ij,uv,lod),woody(ij+vec2(1.,0.),uv,lod),w.x),
              mix(woody(ij+vec2(0.,1.),uv,lod),woody(ij+vec2(1.),uv,lod),w.x),w.y);
   float rank=fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))+.442);
+  #ifndef CASTER
+    // Integrate partial twig coverage independently of the crown handoff.
+    rank=fract(rank+dot(projectionMatrix[2].xy,vec2(-1324.71,847.293)));
+  #endif
   if(m.x>.002&&m.x*(2.18-1.13*m.x)>rank)
     depth=(dot(base,eye)-12.8*(m.y/m.x-.5))/lengthM;
 }
@@ -183,12 +187,13 @@ void main(){
     vec3 ray=-sunlight;
   #else
     vec3 ray=normalize(point-cameraPosition);
+    // Share the jitter phase of the walking mesh across both handoffs.
+    float foliagePhase=fract(dot(projectionMatrix[2].xy,vec2(847.293,1324.71)));
     if(shrubVisibility<1.){
       // Match the same projected jitter and dither as the near tree.
       vec3 dither=fract(floor(gl_FragCoord.xyx)*.1031);
       dither+=dot(dither,dither.yzx+33.33);
-      float phase=fract(dot(projectionMatrix[2].xy,vec2(847.293,1324.71)));
-      if(fract((dither.x+dither.y)*dither.z+phase)>=shrubVisibility)discard;
+      if(fract((dither.x+dither.y)*dither.z+foliagePhase)>=shrubVisibility)discard;
     }
     float range=distance(point,cameraPosition);
     if(crown.z>80.&&range<273.-max(extent.x,extent.z)*1.54)discard;
@@ -356,7 +361,7 @@ void main(){
   #ifdef CASTER
     gl_FragColor=vec4(1.);
   #else
-    float stitch=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
+    float stitch=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))+foliagePhase);
     if(crown.z>80.&&stitch>=smoothstep(273.,310.,distance(surface,cameraPosition)))discard;
     vec3 q=p+v*contact;
     float top=clamp(.5+q.y,.0,1.);

@@ -7,6 +7,7 @@ import {westResin} from './streetscape-west-road.js'
 import {reflectors} from './streetscape-studs.js'
 import {nearCut} from './streetscape-retaining.js'
 import {walkingPoint,streetFootway} from './streetscape-walkway.js'
+import {sharedLibraryStreet} from './streetscape-lorne.js'
 import {returnPaths} from './streetscape-turns.js'
 import {concreteRun} from './streetscape-concrete.js'
 
@@ -136,6 +137,7 @@ function cycleway(b,h,item,p,paint,seen){
 }
 
 function chamber(b,h,x,z,tx,tz,pavement){
+  if(sharedLibraryStreet(x,z,.19))return
   const r=pavement?.217:.337
   const low=pavement?.141:.011
   const point=(t,u,lift=0)=>{
@@ -204,11 +206,11 @@ function boarding(b,q,paint,height,concrete){
   }
 }
 
-export function surfaceDetails(b,items,mask,res,paint,height){
+export function surfaceDetails(b,items,mask,res,paint,height,wide=false){
   if(height)westResin(b,height,symbol)
   const seen=new Set()
   const studs=height&&reflectors(b,height,paint,mask,res)
-  const pour=concreteRun(b,mask,res)
+  const pour=concreteRun(b,mask,res,wide)
   const ppm=res/(b.size+4)
   function concrete(x,z,low=238){
     const u=Math.floor((x-b.ox+2)*ppm),v=Math.floor((z-b.oz+2)*ppm)

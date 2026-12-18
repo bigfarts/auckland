@@ -3,6 +3,7 @@
 // and the worker's transforms to check clearance at street level.
 import assert from 'node:assert/strict'
 import {district} from './district.mjs'
+import {treesIn} from '../src/auckland/forest.js'
 import {District} from '../src/auckland/batch.js'
 import {plant,gardenForms,leafyShrub} from '../src/auckland/vegetation-flora.js'
 import {crown,tipMatrices,tipPattern} from '../src/auckland/vegetation-growth.js'
@@ -111,6 +112,28 @@ for(const atlas of [0,1,3,4,5])for(const compact of [false,true])verify(tipPatte
 
 const {world,area}=district()
 const block=(x,z)=>new District(world,Math.floor(x/60)*60,Math.floor(z/60)*60,60,0,2)
+// Verify the same young head after the planting, building-clearance
+// and instancing passes. A neighbouring clipped hedge can otherwise
+// inflate the metre-wide survey cells into a flat, oversized crown.
+const youngHeads=new Set()
+for(const [x,z] of [[6705,10982],[-84,3083],[-3535,-6108],[-760,927],[12969,36790]]){
+  area(x,z,136)
+  const b=block(x,z)
+  treesIn(b)
+  for(const t of b.crowns){
+    const form=treeForm(t)
+    if(!t.raised||t.deck||t.pit!==undefined||t.h>=4.851)continue
+    assert.notEqual(form,'road-ti','pruned tree lost its growth form')
+    if(form!=='road-young'&&form!=='road-standard')continue
+    youngHeads.add(form)
+    assert(Math.max(t.rx,t.rz)<(form==='road-young'?.39:.51)*t.h,form+' too wide')
+    const [{data}]=treePacket([t],2)
+    assert(data.every(Number.isFinite))
+    assert(Math.abs(data[5]-.097*t.h)<.001,'lost measured height')
+  }
+}
+assert.equal(youngHeads.size,2,'No small and medium street crowns')
+
 for(const [x,z] of [[-187,-56],[-138,-95],[978,-235],[32,-678],[1125,-370],[398,-155]]){
   area(x,z)
   for(const t of correctedTrees(block(x,z))){

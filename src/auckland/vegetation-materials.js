@@ -2,7 +2,7 @@ import {flowerCalendar} from './vegetation-bloom.js'
 import {seasonalGarden} from './vegetation-garden-calendar.js'
 import {leafCalendar} from './vegetation-phenology.js'
 import * as T from '../../vendor/three/three.module.js'
-import {woodFinish,finishes,woodColour,followSlope} from './vegetation-bark.js'
+import {woodFinish,palmFinish,finishes,woodColour,followSlope} from './vegetation-bark.js'
 import {pairedLeaves,broadleafSprigs} from './vegetation-sprig.js'
 import {soilMaterials} from './vegetation-soil.js'
 import {leafTransport,tissueFrame,tissueLight} from './vegetation-transport.js'
@@ -81,7 +81,7 @@ const levelSelection=`
   }
 `
 const dither=levelSelection+`
-  float stitch=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
+  float stitch=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))+foliagePhase);
   if(dot(vViewPosition,vViewPosition)>74529.&&stitch<smoothstep(273.,310.,length(vViewPosition)))discard;
 `
 const scatter=foliageLight(false),diffuseSprigs=foliageLight(true)
@@ -361,21 +361,7 @@ export function vegetationMaterials(mat){
   for(let level=0;level<3;level++){
     for(const kind of finishes)
       register(mat,'treeWood'+kind+level,level,woodFinish(mat,kind),'bark')
-    const palm=mat.bark.clone()
-    palm.normalScale.set(.26,.26)
-    palm.color.setRGB(2.06,2.37,2.58)
-    palm.onBeforeCompile=s=>{
-      s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`
-        #include <color_fragment>
-        float tier=vMapUv.y*15.13+.16*sin(vMapUv.x*6.283);
-        float seam=abs(fract(tier)-.5);
-        float blur=clamp(fwidth(tier),.001,.46);
-        float ring=(1.-smoothstep(.026,.091+blur,seam))*(1.-smoothstep(.136,.46,blur));
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.187,.169,.119),.412);
-        diffuseColor.rgb*=1.-.342*ring;
-      `)
-    }
-    register(mat,'treeWoodPalm'+level,level,palm,'palmWood')
+    register(mat,'treeWoodPalm'+level,level,palmFinish(mat),'palmWood')
     const stone=leaf(mat.bark.map)
     stone.normalMap=mat.bark.normalMap
     stone.onBeforeCompile=s=>{

@@ -2,6 +2,7 @@ import {pick,withSeed} from '../mesh.js'
 import {bridgeClearances} from './archive.js'
 import {civic} from './architecture-civic.js'
 import {residence} from './architecture-residence.js'
+import {attachedHomes} from './architecture-attached-shell.js'
 import {dwelling} from './architecture-front.js'
 import {clamp,hash} from './world.js'
 import {commercial} from './architecture-commercial.js'
@@ -69,12 +70,15 @@ function building(b,m){
   if(kind===11||kind===13)return shelter(b,m,outline,lines)
   const underside=bridgeClearances.get(id)
   const low=Math.max(h,underside??-1000)*.1
+  const colour=roofColour(col)
+  if(underside==null&&attachedHomes(b,m,outline,lines,colour))return
   const build=kind===9||dwelling(r)?residence:commercial
-  build(b,m,outline,lines,low,underside,roofColour(col))
+  build(b,m,outline,lines,low,underside,colour)
 }
 export function homes(b){
   for(const m of b.region.houses(b.cx,b.cz,b.size*.5)){
-    if(m.id===3972670||m.id===-1041821932)continue
+    // The Anzac entrance equipment room shares the residence's signature.
+    if(m.id===3972670||m.id===-1041821932||m.id===3920959)continue
     withSeed(hash(m.x,m.z,m.id),()=>building(b,m))
   }
   localShopfronts(b)

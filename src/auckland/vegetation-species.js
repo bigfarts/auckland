@@ -1,3 +1,4 @@
+import {palmPeak,registeredPalms} from './vegetation-palms.js'
 import {streetTree,mappedAvenue} from './vegetation-avenues.js'
 import {mangroveInfills,wetlandAt,MANGROVE} from './vegetation-wetlands.js'
 import {woodlandInfills,woodlandAt,woodlandTree} from './vegetation-woodland.js'
@@ -71,6 +72,7 @@ function labelMap(tile){
 
 export function* candidates(b,pad=0){
   const world=b.region,r=b.size*.5+pad
+  yield* registeredPalms(b,r)
   yield* edenGarden(b,r)
   yield* mangroveInfills(b,pad)
   yield* woodlandInfills(b,pad)
@@ -80,6 +82,7 @@ export function* candidates(b,pad=0){
     const s=world.at(t.x,t.z)
     const cell=(t.x-s.x-.5)*2048+t.z-s.z-.5
     let form=labelMap(s).cells.get(cell)
+    if(!form&&palmPeak(t))continue
     if(!form||form==='plane'||form==='leafy'){
       const street=streetTree(world,t,s,cell)
       if(!street)continue

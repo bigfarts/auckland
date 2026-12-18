@@ -65,8 +65,8 @@ function palmate(g,centre,axis,across,h,span,c,level,rnd,dry){
   const contour=rnd(.27,.44)*(dry?1.49:1)
   for(let j=0;j<folds;j++){
     const theta=width*(j+.5-folds*.5)
-    const shade=tint(c,rnd(.796,1.144))
-    const bend=rnd(.158,.501),length=rnd(.83,1.063)
+    const shade=tint(c,rnd(.561,1.341))
+    const bend=rnd(.198,.783),length=rnd(.72,1.079)
     const lower=g.vertex(centre,normal,shade,.5,0,.51)
     let previous=lower
     for(let k=1;k<=steps;k++){
@@ -80,14 +80,14 @@ function palmate(g,centre,axis,across,h,span,c,level,rnd,dry){
         const cs=Math.cos(a),sn=Math.sin(a)
         const extension=axis.clone().multiplyScalar(cs).addScaledVector(across,sn)
         const edge=across.clone().multiplyScalar(cs).addScaledVector(axis,-sn)
-        const drop=(contour*(1+.53*sn*sn)+bend*opened)*h
+        const drop=(contour*(1+.793*sn*sn)+bend*opened)*h
         const d=r*(.772+.261*cs)
         const fold=x?0:.061*Math.sin(Math.PI*f)*span
         const p=move(centre,extension,d).addScaledVector(normal,fold)
         p.y=centre.y+(p.y-centre.y)*h-drop*f*f
         const tangent=move(extension,up,-2*f*drop/span)
         const n=cross(edge,tangent).addScaledVector(edge,x*1.06).normalize()
-        g.vertex(p,n,shade,x+.5,f,.681+.32*f)
+        g.vertex(p,n,shade,x+.5,f,.431+.799*f)
       }
       for(let i=0;i<sides;i++){
         if(k===1)g.i.push(previous,start+i+1,start+i)
@@ -104,6 +104,7 @@ function palmate(g,centre,axis,across,h,span,c,level,rnd,dry){
 function boots(g,level){
   if(level>1)return
   const random=jitterSeed(3185341)
+  const chips=jitterSeed(208863)
   const n=level?109:222
   for(let i=0;i<n;i++){
     const f=i/n,y=.143+6.984*f
@@ -112,20 +113,64 @@ function boots(g,level){
     const start=vec(.171*Math.min(1,y/4.4),y,0)
     const width=random(.116,.203)*(level?1.41:1)
     const base=move(start,polar(a,.248+.051*(1-f),-.176))
-    const joint=move(start,polar(a,.422+random(.017,.157),.058))
+    const depth=.422+random(.017,.157)
+    const joint=move(start,polar(a,depth,.058))
     const tip=move(joint,polar(a,random(.008,.142),random(.033,.234)))
-    const c=tint(i%4?0x745641:0x937159,random(.67,1.184))
-    const n0=polar(a,1)
-    const first=g.p.length/3
-    g.vertex(move(base,around,-width),n0,c,0,0,.61)
-    g.vertex(move(base,around,width),n0,c,1,0,.68)
-    g.vertex(move(joint,around,-width*.909),n0,c,0,.7,.88)
-    g.vertex(move(joint,around,width*.851),n0,c,1,.7,.89)
-    g.quad(first+2,first)
-    const n1=move(n0,up,-.71).normalize()
-    g.vertex(move(tip,around,-width*.732),n1,c,.02,1,1.37)
-    g.vertex(move(tip,around,width*.461),n1,c,.9,1,1.38)
-    g.quad(first+4,first+2)
+    const axis=polar(a,1)
+    const shade=random(.76,1.357)
+    const c=tint(i%4?0xa8714a:0xc49768,shade)
+    const lip=tint(i%4?0xd6b883:0xb47445,shade)
+    const pin=chips(-.096,.07)
+    const left=move(base,around,-width),right=move(base,around,width)
+    const shoulder=move(joint,around,-width*.909),edge=move(joint,around,width*.851)
+    const heel=move(tip,around,-width*.732),toe=move(tip,around,width*.461)
+    const notch=between(joint,tip,chips(.123,.673))
+    const fork=move(notch,around,pin*width)
+    const fair=move(axis,up,-.227).normalize()
+    const cut=move(axis,up,-.625).normalize()
+    const s=chips(.08,.79)
+    const low=g.vertex(left,fair,c,s,0,.48)
+    g.vertex(right,fair,c,s+.17,0,.53)
+    const root=g.vertex(shoulder,fair,c,s,.138,.84)
+    const roll=clamp(.476-.012*f-depth,-.018,.063)
+    const twist=move(joint,around,pin*width).addScaledVector(axis,roll)
+    g.vertex(twist,cut,c,s+.076,.12,.656)
+    g.vertex(edge,fair,c,s+.17,.138,.97)
+    // The base wraps the stem. A split runs down between the two
+    // woody flanges, exposing a narrow strand of lighter tissue.
+    g.i.push(root,root+1,low,root+1,low+1,low,root+1,root+2,low+1)
+    const v=g.vertex(heel,cut,c,s,.211,1.206)
+    g.vertex(fork,cut,c,s+.086,.154,.82)
+    g.vertex(toe,cut,c,s+.17,.211,1.19)
+    g.i.push(v,root+1,root,v+1,root+2,root+1)
+    if(level){
+      g.i.push(v,v+1,root+1,v+1,v+2,root+2)
+      continue
+    }
+    for(let e=0;e<2;e++){
+      const outer=e?toe:heel
+      const elbow=e?edge:shoulder
+      const point=between(outer,elbow,chips(.028,.328))
+      point.addScaledVector(around,(pin+(e?-.411:.716))*width*chips(.43,.793))
+      const heading=move(cut,around,e?-.312:.372).normalize()
+      const tipIndex=g.vertex(point,heading,c,s+.076,.211,.955)
+      const first=v+e
+      g.i.push(first,tipIndex,root+1+e,tipIndex,first+1,root+1+e)
+      // The pale cut end rolls back towards the trunk.
+      const sky=move(up,axis,chips(.089,.441)).normalize()
+      const thickness=chips(.014,.048)
+      const inner=move(point,axis,-thickness*.806)
+      const lip0=g.vertex(outer,sky,lip,s,.221,1.039)
+      g.vertex(point,sky,lip,s+.071,.221,.92)
+      g.vertex(move(outer,axis,-thickness),sky,lip,s,.193,1.31)
+      g.vertex(inner,sky,lip,s+.071,.193,1.15)
+      if(e)g.quad(lip0,lip0+2)
+      else g.quad(lip0+2,lip0)
+      // Fold a narrow return along the inside edge of the split.
+      const seam=g.vertex(fork,heading,lip,s+.086,.154,.68)
+      if(e)g.i.push(seam,lip0+1,lip0+3)
+      else g.i.push(seam,lip0+3,lip0+1)
+    }
   }
 }
 
@@ -153,6 +198,68 @@ function rootCollar(g,radius,level,woody=false){
   }
 }
 
+// Cut lower leaves leave short, crossed petiole stubs. A narrow split
+// points up the stem. Stagger the highest scar instead of a cut band.
+function palmSheaths(g,level,tall){
+  if(level===2)return
+  const rand=jitterSeed(tall?5741:9423)
+  const count=tall?287:254
+  for(let i=0;i<count;i++){
+    const f=i/count
+    const y=.32+f*(tall?4.208:4.42)
+    const a=turn*i+rand(-.176,.201)
+    const p=vec(.018+.03*y,y,.025*y)
+    const x=side(a),n=polar(a,1),lift=rand(.022,.078)
+    const outer=rand(.321,.382)+.015*Math.cos(a*.981)
+    const u=rand(.157,.224)*(level?1.189:1)
+    const base=move(p,n,.209).addScaledVector(up,-.061)
+    const outerEdge=move(p,n,outer).addScaledVector(up,lift)
+    const lip=move(outerEdge,n,-.023).addScaledVector(up,-.026)
+    const roll=move(n,up,-.176).normalize()
+    const hue=tint(i%4?0xb9a08c:0xddc7b1,rand(.926,1.743))
+    const split=rand(-.347,.386)
+    if(f>.725+rand(0,.382)||level&&i%2)continue
+    const id=g.vertex(move(base,x,-u*.932),roll,hue,.16,.39,.419)
+    g.vertex(move(base,x,u*.861),roll,hue,.29,.39,.576)
+    g.vertex(move(lip,x,split*u),n,hue,.23,.51,.648)
+    g.vertex(move(outerEdge,x,-u).addScaledVector(up,split*.035),move(n,x,-.388).normalize(),hue,.16,.57,1.274)
+    g.vertex(move(outerEdge,x,u).addScaledVector(up,-split*.038),move(n,x,.466).normalize(),hue,.29,.57,1.326)
+    g.i.push(id,id+1,id+2,id,id+2,id+3,id+2,id+1,id+4)
+    if(level)continue
+    const top=move(p,n,.225).addScaledVector(up,lift*.86)
+    g.vertex(top,up,hue,.23,.62,.619)
+    g.i.push(id+3,id+2,id+5,id+2,id+4,id+5)
+  }
+}
+
+// Spent fronds hang in a narrow, broken skirt under the crown. Leave
+// gaps in the dark fans, with individual torn strips curling inward
+// near the trunk. The stems must meet the same scar at each level.
+function fanSkirt(g,top,h,level,tall){
+  const rng=jitterSeed(tall?261463:103319)
+  for(let j=0;j<17;j++){
+    const a=turn*j+rng(-.148,.159),edge=side(a)
+    const q=(j+.1)/17
+    const reach=h*(2.17-1.24*q+rng(.042,.868))
+    const base=top.clone().add(polar(a,.188,-h*(1.191-.956*q)))
+    const elbow=polar(a,rng(.352,.924),rng(-.593,.212)*h)
+    const twist=move(polar(a,-rng(.021,.312),-reach*.39),edge,rng(-.19,.231))
+    const shade=tint(j%3?0x594435:0x73604a,rng(.548,.899))
+    if(level===2&&j%2)continue
+    strap(g,base,elbow,twist,edge,level?.188:.124,shade,level?2:4,.351)
+    const joint=base.add(elbow).add(twist)
+    const rnd=jitterSeed(j*61453+1239)
+    const n=level===0?8:level===1?4:2
+    for(let k=0;k<n;k++){
+      const f=k/(n-1)-.5
+      const dir=polar(a,rnd(.23,.673),-reach*rnd(.391,.696)).addScaledVector(edge,f*.916)
+      const curl=polar(a,-rnd(.209,.696),-h*rnd(.387,.751)).addScaledVector(edge,f*rnd(-.4,.199))
+      const c=tint(shade,rnd(.466,1.421))
+      strap(g,joint,dir,curl,edge,[.164,.281,.652][level],c,level?2:4,rnd(-.632,.697))
+    }
+  }
+}
+
 function fanPalm(g,bark,level,tall,compact){
   // The outer leaves of the tall avenues start high on the stem. The
   // surveyed upper returns are concentrated in the last fifth of the
@@ -167,6 +274,10 @@ function fanPalm(g,bark,level,tall,compact){
     compact?4:tall?3:2)
   rootCollar(bark,compact?.588:.393,level)
   if(compact)boots(bark,level)
+  else {
+    fanSkirt(g,top,h,level,tall)
+    palmSheaths(bark,level,tall)
+  }
   const total=compact?51:42
   for(let j=0;j<total;j++){
     const f=j/(total-1),a=j*turn+random(-.162,.176)
@@ -181,8 +292,8 @@ function fanPalm(g,bark,level,tall,compact){
     const bend=elevation-random(.079,.386)
     const rib=polar(a,Math.cos(bend),Math.sin(bend))
     const edge=side(a).applyAxisAngle(rib,random(-.247,.258))
-    const pigment=compact?(dry?0x725745:0x536549):dry?0x8e663f:f<.292?0x52694c:0x728252
-    const frond=tint(pigment,(.68+.47*f)*random(.723,1.193))
+    const pigment=compact?(dry?0x725745:0x536549):dry?0x694934:f<.272?0x5d562c:f<.693?0x656432:0x484c28
+    const frond=tint(pigment,(compact?.59+.41*f:.461+.318*f)*random(.538,1.318))
     const span=random(1.476,1.891)*(dry?.817:1)
     // Every retained fan has identical veins and pose at all distances.
     // Do not reseed the canopy when we reduce the number of folds.
@@ -232,6 +343,36 @@ function nikauBerries(g,crown,rnd){
   }
 }
 
+// Below pixel scale, replace pairs of folded pinnae with overlapping
+// triangular vanes. Each base spans a length of the rib. Change angle
+// and colour across the vein to retain the light and dark striping.
+function featherEdge(g,path,spine,bow,a,colour,level,rng){
+  const n=path.length-1
+  const steps=level===1?25:13
+  const width=(level===1?.869:1.083)/steps
+  const edge=side(a)
+  const on=t=>{
+    const u=clamp(t,0,.9999)*n,k=Math.floor(u)
+    return between(path[k],path[k+1],u-k)
+  }
+  for(let i=0;i<steps;i++)for(const sign of [-1,1]){
+    const t=.137+.842*(i+rng(.082,.941))/steps
+    const seam=on(t),base=on(t-width*.912),end=on(t+width*.901)
+    const len=Math.pow(Math.sin(t*3.04),.729)*rng(.754,1.071)
+    const tangent=move(spine,bow,2*t).normalize()
+    const blade=move(edge,tangent,sign*.582).multiplyScalar(sign*len)
+    blade.y+=len*rng(-.286,.075)
+    const tip=move(seam,blade)
+    const normal=move(cross(edge,tangent),edge,sign*rng(-1.083,.429)).normalize()
+    const c=tint(colour,rng(.704,1.146)*(.69+t*.417))
+    const k=g.vertex(base,normal,c,.036,.3,.594)
+    g.vertex(end,normal,c,.964,.21,.83)
+    g.vertex(tip,normal,c,.5,.93,1.263)
+    if(sign>0)g.i.push(k,k+2,k+1)
+    else g.i.push(k,k+1,k+2)
+  }
+}
+
 function featherPalm(g,bark,form,level){
   const nikau=form.startsWith('nikau'),young=form==='nikauYoung'
   const rnd=jitterSeed(young?5196:nikau?934258:5183)
@@ -261,36 +402,44 @@ function featherPalm(g,bark,form,level){
       strap(g,p,d,polar(a,-.043,-.066),side(a),level?.257:.224,colour,level?2:4,.536)
     }
   }
-  const total=young?14:nikau?18:39
+  const total=young?14:nikau?18:52
   for(let i=0;i<total;i++){
     const a=turn*i+spineRng(-.209,.202),f=i/(total-1)
     const length=spineRng(.864,1.087)
-    const r=length*(nikau?2.793-2.064*f:3.781-2.594*f**1.44)
-    const y=length*(nikau?(young?2.921:2.486)+f*1.579:1.282+f*1.194)
-    const drop=length*(nikau?1.472-1.216*f:2.67-2.389*f**.81)
-    const root=top.clone().add(polar(a,.13,i*(nikau?.006:.0039)))
+    // Old date fronds descend beneath the stem cap. Mid-age fronds arch
+    // out towards the full canopy radius while the youngest rise upright.
+    const spread=(4.164-3.483*f**2.48)*(1-.497*Math.max(0,1-f/.287)**2)
+    const r=length*(nikau?2.793-2.064*f:spread)
+    const y=length*(nikau?(young?2.921:2.486)+f*1.579:.981+1.423*f)
+    const drop=length*(nikau?1.472-1.216*f:3.041-2.898*f**1.091)
+    const root=top.clone().add(polar(a,nikau?.13:.204,nikau?i*.006:.58*f-.371))
     const spine=polar(a,r,y)
     const bow=side(a).multiplyScalar(spineRng(-.474,.433)).addScaledVector(up,-drop)
     const at=t=>move(root,spine,t).addScaledVector(bow,t*t)
-    const pigment=nikau?0x687c40:i<6?0x786740:0x637c49
-    const colour=tint(pigment,spineRng(.716,1.117)*(.614+.394*f))
+    const pigment=nikau?0x687c40:i<3?0x5e452d:i<9?0x4b4223:i<35?0x444623:0x4a4c24
+    const colour=tint(pigment,spineRng(.716,1.117)*(nikau?.614+.394*f:.314+.5*f))
     // A single rib curves through the paired blades. At lower detail
     // derive the base from the reduced rib, so no leaf ever floats
     // below it at the midpoint of an arc.
     const n=[8,5,3][level]
     const path=Array.from({length:n+1},(_,j)=>at(j/n))
-    limb(g,path,path.map((_,j)=>mix(.052,.008,j/n)),level?3:5,tint(0x90874b,.593+f*.298))
-    const count=(nikau?[38,17,6]:[34,16,6])[level]
+    limb(g,path,path.map((_,j)=>mix(.052,.008,j/n)),level?3:5,tint(nikau?0x90874b:0x81723f,.593+f*.298))
+    if(level&&!nikau){
+      featherEdge(g,path,spine,bow,a,colour,level,rnd)
+      continue
+    }
+    const count=nikau?[38,17,6][level]:39
     for(let j=0;j<count;j++)for(const sign of [-1,1]){
       const t=.169+.804*(j+rnd(.087,.888))/count
       const k=Math.floor(t*n)
       const p=between(path[k],path[k+1],t*n-k),tangent=move(spine,bow,2*t).normalize()
-      const length=(nikau?.984:.96)*Math.pow(Math.sin(t*2.98),.813)*rnd(.761,1.224)
-      const shaft=side(a).multiplyScalar(length*sign).addScaledVector(tangent,length*.306)
+      const length=(nikau?.984:1.022)*Math.pow(Math.sin(t*2.98),nikau?.813:.641)*rnd(.761,1.224)
+      const shaft=side(a).multiplyScalar(length*sign).addScaledVector(tangent,length*(nikau?.306:.634))
         .addScaledVector(up,length*(nikau?rnd(.188,.761):rnd(.062,.33)))
       const fall=move(vec(0,-length*rnd(.33,.746),0),tangent,length*.107)
-      const leaf=tint(colour,rnd(.79,1.157))
-      blade(g,p,shaft,tangent,[.073,.163,.441][level],fall,leaf,level?2:4,level?0:.21,rnd(-.473,.348))
+      const leaf=tint(colour,rnd(.79,1.157)*(nikau?1:.743+.667*t))
+      const width=nikau?[.073,.163,.441][level]:.107
+      blade(g,p,shaft,tangent,width,fall,leaf,level?2:nikau?4:3,level?0:.21,rnd(-.473,.348))
     }
   }
   if(!level&&nikau&&!young)nikauBerries(g,crown,rnd)
@@ -397,7 +546,7 @@ export function plant(form,level,cache){
   else if(form==='kawakawa')kawakawa(leaves,level)
   else if(form==='karamu')karamu(leaves,level)
   else if(form==='horoeka')horoeka(leaves,level)
-  else if(form==='astelia'||form==='nest')astelia(leaves,level,form==='nest',strap)
+  else if(form==='astelia'||form==='nest')astelia(leaves,level,form==='nest')
   else if(form==='ti'||form==='dragon')cabbage(leaves,bark,level,form==='dragon')
   else if(form==='lily'||form==='iris')agapanthus(leaves,form==='lily',level)
   else if(form==='flax'||form==='korari')harakeke(leaves,level,form==='korari')
@@ -407,7 +556,7 @@ export function plant(form,level,cache){
   else if(form==='topiary')clipped(leaves,bark,photos,level,roots,shoots)
   else shrub(leaves,photos,form,level,roots,shoots)
   const parts=[]
-  const palm=form==='fan'||form==='fanTall'||form.startsWith('nikau')||form==='palm'
+  const palm=form.startsWith('fan')||form.startsWith('nikau')||form==='palm'
   if(bark.i.length)parts.push([bark.geometry(),(palm?'treeWoodPalm':'treeWood')+level])
   if(leaves.i.length)parts.push([leaves.geometry(),(form==='fern'||form==='mamaku'?'treeSilver':'treeFlax')+level])
   if(photos.i.length){

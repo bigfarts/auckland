@@ -196,6 +196,9 @@ export async function materials(scene,quality,progress,relief=true){
     ...['cliff_side','seaside_rock','sand_02','coast_sand_01','coast_depth'].map(async name=>{
       mat[name]=await image('detail/'+name+'.jpg',true)
     }),
+    ...(quality?['01','03'].map(async key=>{
+      mat['forest'+key]=(await image('detail/forest_ground_'+key+'.webp',true)).image
+    }):[]),
     ...[['stoneGrain','worn_asphalt_diff'],['fractures','cracked_concrete_02_diff'],['moss','moss']].map(async([key,name])=>{
       mat[key]=await image('detail/'+name+'.jpg')
     }),

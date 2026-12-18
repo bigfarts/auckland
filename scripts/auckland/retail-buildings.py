@@ -174,7 +174,8 @@ def generate(args):
         item = json.dumps([fid, fields], ensure_ascii=False, separators=(',', ':'))
         body.append(f'  {item},')
     body += ['])', '// A later rail survey can have reassigned a station canopy.',
-             'export const commercialUse=r=>r[6]===1||r[6]===2?sites.get(r[0]):undefined', '']
+             'export const commercialUse=r=>r[6]===1||r[6]===2?sites.get(r[0]):undefined',
+             'export const commercialSites=()=>sites.entries()', '']
     args.output.write_text('\n'.join(body), encoding='utf-8')
     if args.audit:
         records = {fid: [*center, *fields] for fid, fields, center in data}

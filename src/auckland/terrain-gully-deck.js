@@ -1,6 +1,7 @@
 // Grafton Gully. One continuous wearing course is shared by both
 // carriageways, the tee above the motorway and the taper to Grafton Road.
-import {gullyPoint as at,gullyXZ as plan,gullyLevel as y,bands,outline,rails,
+import {dividedLanes} from './terrain-lanes.js'
+import {gullyPoint as at,gullyXZ as plan,gullyLevel as y,gullyUV,bands,outline,rails,
   islands,northIsland,southIsland,kerbRise,cycleFloor,gullyYield} from './terrain-gully.js'
 import {panel} from './streetscape-signs.js'
 import {gullyMarkings} from './terrain-gully-paint.js'
@@ -10,6 +11,21 @@ const mix=(a,b,t)=>a+(b-a)*t
 const grey=0xb6b2a6,edge=0xc7c2b2,rail=0x848889
 const deep=u=>u< -2?.368:u<21?.862:u<46?.368:u<126?1.328:.393
 const line=(b,a,c,h,w,col,mat='metal')=>b.line(...a,...c,h,w,col,mat)
+// Outside and median paint lines on the two carriageways, in metres.
+const running=[
+  [-27,-9.16,-2.57,-.69,9.21],[0,-8.38,-1.8,.18,10.17],[20,-7.84,-1.16,.91,10.92],
+  [40,-6.77,-.41,1.13,11.08],[55,-6.51,-.02,1.71,11.03],[65,-6.92,-.36,1.57,10.79],
+  [75,-7.89,-1.32,.58,10.01],[85,-9.31,-2.78,-.84,8.58],[95,-11.37,-4.76,-2.85,6.67],
+  [105,-14.21,-7.41,-5.55,4.18],[115,-17.53,-10.2,-8.24,1.35],
+  [125,-21.72,-13.89,-11.86,-1.79],[135,-26.61,-18.17,-16.07,-3.92],[143.35,-29.8,-22.24,-20.01,-4.27]
+]
+function wheelPaths(b,x,z){
+  const [u,v]=gullyUV(x,z)
+  // Drivers spread out across the ramp mouths and the yellow box.
+  const entry=1-Math.max(0,Math.min(.82,(20-Math.abs(u-38))*.078))
+  const exit=1-Math.max(0,Math.min(.78,(14-Math.abs(u-98))*.108))
+  dividedLanes(b,running,u,v,2,3,entry*exit)
+}
 function surface(b){
   for(const {a,b:e,l,r,p,q} of bands){
     const n=Math.ceil(Math.max(e-a,Math.abs(p-l),Math.abs(q-r))/1.87)
@@ -30,7 +46,8 @@ function surface(b){
         if(Math.abs(from[k][0]-from[k+1][0])<.000001)top.pop()
         else if(Math.abs(to[k][0]-to[k+1][0])<.000001)top.splice(1,1)
         const uv=top.flatMap(([x,,z])=>[x/4.65,z/4.65])
-        b.face('road',0xd8dbd9,top[0],top[1],top[2],top[3],uv)
+        b.face('bridgeRoad',0xd8dbd9,top[0],top[1],top[2],top[3],uv)
+        for(const [x,,z] of top)wheelPaths(b,x,z)
         if(depth<.4)continue
         const soffit=top.map(([x,h,z])=>[x,h-depth,z]).reverse()
         b.face('pierFace',0x93918a,soffit[0],soffit[1],soffit[2],soffit[3],

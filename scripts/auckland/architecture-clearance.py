@@ -41,7 +41,10 @@ KEEP = {
 # Include their obsolete distant shapes if present in an older AKV2 page.
 ALIGNED = {-165261212226: (1, 2), 3657979: (-8, -6),
            3657533: (-7, -6), 3720967: (-7, -6), -32347239: (6, -1)}
-REVIEW = '9ee83b7c6e6e12f3a56ed23969df0dc012ef4ab57439c7436f6ae1eef1c96351'
+# The surveyed row of four trees outside Waitakere Central Library is
+# already in vegetation-civic.js. Do not introduce a fifth inferred trunk.
+CIVIC = {-155258544382: (-9, 1)}
+REVIEW = '79785576ae8213b8f630be9bb283b52a999018e49526d8c9ab67cb4e04a8567a'
 
 
 def objects(file):
@@ -203,6 +206,7 @@ def verify(ident, road, xy, i, j, bounds, path, res, scene, height, ground):
 def scan(root):
     omitted = set(json.loads(Path('src/auckland/structures.json').read_text())['omit'])
     omitted.discard(-165261212226)
+    omitted.update(CIVIC)
     pages = [tuple(map(int, f.stem.split('_'))) for f in (PAGES/'sheets').glob('*.js')]
     found = []
     for pos, (i, j) in enumerate(sorted(pages, key=lambda q: (q[0]//4, q[1]//6, *q))):
@@ -237,7 +241,7 @@ def scan(root):
 
 def save(rows, path):
     assert any(r[0] == -165261212226 and len(r) == 4 for r in rows)
-    for ident, site in ALIGNED.items():
+    for ident, site in {**ALIGNED, **CIVIC}.items():
         if not any(r[0] == ident for r in rows):
             rows.append([ident, *site])
     rows.sort()

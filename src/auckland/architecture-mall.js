@@ -8,9 +8,11 @@ import {arcades,display} from './architecture-arcades.js'
 import {profile} from './architecture-elevation.js'
 import {retailWalk} from './architecture-walk.js'
 import {canopyProfile} from './architecture-awning.js'
+import {publicShell} from './architecture-public-data.js'
+import {landmark} from './architecture-landmarks.js'
 
 const shoppingBlocks=new WeakMap()
-const large=m=>m.r[6]===4&&m.id!==3831787&&m.id!==4679111&&Math.max(m.c-m.a,m.d-m.b)>95.6&&!bridgeClearances.has(m.id)
+const large=m=>m.r[6]===4&&m.id!==3831787&&m.id!==4679111&&m.id!==3674234&&Math.max(m.c-m.a,m.d-m.b)>95.6&&!bridgeClearances.has(m.id)
 export function firstFloor(a,floors,wall,low){
   const grade=Math.max(...a.units.map(u=>u.grade))-low
   return clamp(Math.ceil((grade+2.62)/Math.max(3.25,wall/floors)),1,floors)
@@ -33,6 +35,14 @@ function plan(b,m,p){
   const {r}=m
   const walk=retailWalk(m,b.region)
   if(walk.cover)return null
+  // The footpath worker can reach a different tile before the building
+  // worker. Do not add a second shop wall to a civic facade. Retain true
+  // mapped arcades and deep retail setbacks as publicBuilding does.
+  if(publicShell(r)&&!walk.fronts&&!landmark(m.x,m.z,m.id)){
+    if(!walk.lines)return null
+    const shell=edges(corners(r[1],m.s))
+    if(!walk.lines.some((e,i)=>Math.hypot(e.cx-shell[i].cx,e.cz-shell[i].cz)>.648))return null
+  }
   const low=r[2]*.1,wall=r[3]*.1
   const floors=floorCount(p,wall,r[7])
   const street=walk.lines||edges(corners(r[1],m.s))

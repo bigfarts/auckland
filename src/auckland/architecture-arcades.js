@@ -2,7 +2,7 @@ import {clamp,hash,within} from './world.js'
 import {shade} from '../mesh.js'
 import {shopBays,shopNumbers} from './architecture-tenancies.js'
 import {displayGrid,entryBay} from './architecture-shop-entry.js'
-import {portalPlan,entryGlass} from './architecture-portal.js'
+import {portalPlan,entryGlass,flatEntryGlass} from './architecture-portal.js'
 import {printWindow} from './architecture-shop-print.js'
 import {topLight,tileBase} from './architecture-shop-cornice.js'
 import {insideArcade} from './architecture-walk.js'
@@ -299,7 +299,11 @@ export function display(b,unit,cap,low,p,a,k,room=false){
   }
   const portal=portalPlan(b,p,span,frame,seed,room&&doors&&shop)
   const glass=portal&&entryGlass(b,portal,left,right,entry,count,base,split,head,stock,(seed>>>8)&1023,dark,metal)
-  if(!glass)elevation(b,left,base,right,head,.067,16+stock,(seed>>>8)&1023,dark,1,count)
+  if(!glass){
+    if(doors&&entry<7&&count<64)
+      flatEntryGlass(b,left,right,entry,count,base,head,.067,stock,(seed>>>8)&1023,dark)
+    else elevation(b,left,base,right,head,.067,16+stock,(seed>>>8)&1023,dark,1,count)
+  }
   if(small)board(b,left,right,down,sill,.179,dark)
   else{
     const darkFrame=shade(metal,.647)

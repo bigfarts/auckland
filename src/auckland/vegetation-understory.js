@@ -9,6 +9,7 @@ import {perch} from './vegetation-growth.js'
 import {fitCrown} from './vegetation-clearance.js'
 import {maintainedVerge} from './vegetation-verge.js'
 import {residentialSlopes} from './vegetation-slopes.js'
+import {industrialBeds} from './vegetation-industrial.js'
 import {alongAvenue} from './vegetation-measured.js'
 import {species} from './vegetation-species.js'
 import {propertyHedges,touchesLotFence} from './vegetation-hedgerows.js'
@@ -25,6 +26,8 @@ import {inPlaza} from './streetscape-plaza-layout.js'
 import {pavedApron} from './quay-profile.js'
 import {frontagePlan} from './streetscape-access.js'
 import {windowBeds} from './vegetation-windows.js'
+import {isAttached} from './architecture-attached.js'
+import {terraceBeds} from './vegetation-row-gardens.js'
 import {schoolBuilding} from './architecture-schools.js'
 import {touchesFurniture} from './vegetation-furniture.js'
 import {campusHardscape,campusGardens} from './vegetation-campus-paths.js'
@@ -78,7 +81,8 @@ function place(site,form,x,z,h,r,options={}){
   if(y>floor+.017)plant.deck=true
   if(options.bank)plant.bank=true
   if(!clearBridgeCrown(plant,x,z,site))return
-  if(options.bed)plantingBed(site,x,z,Math.min(.73,r*.941),key)
+  if(form==='hedge'&&yaw!==undefined)plantingBed(site,x,z,r,key,false,plant)
+  else if(options.bed)plantingBed(site,x,z,Math.min(.73,r*.941),key)
   b.crowns.push(fitCrown(site,plant,true))
   return true
 }
@@ -170,7 +174,7 @@ function cornerBed(site,m,lot){
 function housing(site){
   const {block:b,world}=site,returns=[]
   for(const m of world.houses(b.cx,b.cz,b.size*.5+34)){
-    if(noGarden.has(m.id)||m.r[6]!==1&&m.r[6]!==2||schoolBuilding(m,world))continue
+    if(noGarden.has(m.id)||m.r[6]!==1&&m.r[6]!==2||schoolBuilding(m,world)||isAttached(world,m))continue
     const lot=frontagePlan(b,m)
     returns.push([m,lot])
     if(!lot)continue
@@ -219,6 +223,7 @@ function housing(site){
   }
   for(const [m,lot] of returns)if(lot)cornerBed(site,m,lot)
   for(const [m,lot] of returns)windowBeds(site,place,m,lot)
+  terraceBeds(site,place)
 }
 
 // Some central islands are flush aprons or brick paving. Restrict beds
@@ -417,4 +422,5 @@ export function understory(site){
   banks(site,islands)
   trackSides(site,place)
   residentialSlopes(site,place)
+  industrialBeds(site,place)
 }

@@ -98,9 +98,12 @@ const clay=[0xb07051,0x9a583a,0xad6248,0xc08965,0x9e634f]
 // Te Atatū https://mollerarchitects.com/project/te-atatu-peninsula-community-centre-library
 const variants={
   3802826:{branch:'devonport',edge:0,body:0x996b48,trim:0x393534,accent:0x44392f,material:'batten',rows:1},
+  3972547:{branch:'central',edge:6,offset:20.529,body:0xd4d0c7,trim:0x45362f,accent:0x474e53,material:'plaster',rows:4},
   3998352:{branch:'remuera',edge:11,body:0xa34e3d,trim:0xebe7dc,accent:0x524a3c,material:'archBrick',rows:1},
   3871879:{branch:'birkenhead',edge:2,offset:-10.59,body:0xd6b28a,trim:0xe9e8df,accent:0x836341,material:'archBrick',rows:2},
   3693794:{branch:'teatatu',edge:11,offset:-4.358,body:0xccc8bf,trim:0xe1dfd5,accent:0xc75423,material:'plaster',rows:1},
+  3926643:{branch:'panmure',edge:38,body:0x80848b,trim:0x343d4d,accent:0xbb3b3a,material:'plaster',rows:2},
+  3674224:{branch:'waitakere',edge:17,body:0x9c5441,trim:0x70767a,accent:0x874331,material:'archBrick',rows:3},
   3989897:{branch:'greylynn',edge:7,offset:-3.874,body:0xdad7ce,trim:0xd5d5ca,accent:0xa0241d,material:'batten',rows:2},
   4012643:{branch:'eden',edge:17,body:0xede2c9,trim:0x89694b,accent:0xaa322a,material:'siding',rows:1},
   3910090:{branch:'northcote',edge:19,body:0xe1ddd5,trim:0xe2dfd7,accent:0x754f39,material:'plaster',rows:2},

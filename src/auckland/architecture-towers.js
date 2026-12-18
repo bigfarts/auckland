@@ -12,6 +12,8 @@ import {frame,word} from './architecture-frame.js'
 import {quarter} from './architecture-quarter.js'
 import {cityside} from './architecture-cityside.js'
 import {secondary} from './architecture-upper-city.js'
+import {foreshore} from './architecture-landings.js'
+import {anzac} from './architecture-anzac.js'
 import {seascape} from './architecture-hoist.js'
 
 const tau=Math.PI*2,ivory=0xdeddd5,steel=0xc9d0d1
@@ -125,45 +127,82 @@ function anz(f){
 }
 
 function vero(f){
-  const base=146.36,top=156.12
-  // Thin framed parapets with a recess under the inclined silver ring.
-  f.box(0,base,3,24.2,3.27,17.6,0x636968,0x9ca2a0)
+  // The laser survey resolves the ring as a tilted plane rather than a
+  // horizontal helipad. Its highest point is above the NE arc of glass.
+  const deck=142.88,back=149.13,pale=0xc0c3c2,black=0x485059
+  const rim=0xd2d8d8,soffit=0xbfc4c3
+  f.box(0,deck-.06,-.4,24.17,2.23,18.5,0x666d6f,0x989e9f)
+  f.box(-6.74,deck+.58,-2.26,9.73,5.66,6.01,black,0xa6aaaa)
+  // The service screen steps up at the south-west edge. Use fewer piers
+  // than on the office floors so the skyline remains open under the halo.
+  const south=20.04
+  f.box(-2.83,deck-.08,south-.29,33.91,6.32,.733,pale)
+  f.box(-19.57,deck-.12,9.48,.704,6.33,20.59,pale)
+  f.box(19.64,deck-.11,5.39,.583,3.64,12.62,pale)
   for(const side of [-1,1]){
-    const x=side*19.91,t=side<0?18.97:11.81
-    const n=side<0?7:5
+    const x=side*19.977,t=side<0?18.91:11.81,n=side<0?7:5
+    const y=side<0?back:deck+3.53
     for(let j=0;j<=n;j++){
       const z=-.65+j*(t+.65)/n
-      f.line([x,10.4,z],[x,top,z],.47,ivory,.69)
+      f.strip([x,10.21,z],[x,deck,z],.193,0x91999a,[side,0,0],28)
+      f.line([x,deck,z],[x,y,z],.218,steel)
     }
-    for(const y of [base+.11,base+3.39,top])f.line([x,y,-.69],[x,y,t],.491,ivory)
-    f.face(0xc3c9c6,[x,146.11,-.63],[x,146.11,t],[x,150.98,t],[x,150.98,-.63])
-    word(f,'VERO',[x+side*.39,146.65,5.39],3.27,10.91,0xd6272d,[0,-side])
+    f.line([x,y,-.69],[x,y,t],.367,rim)
+    word(f,'VERO',[x+side*.246,y-3.84,5.83],3.396,10.902,0xcc2d35,[0,-side])
   }
-  for(let i=0;i<=8;i++){
-    const x=-13.96+i*3.49
-    f.line([x,10.38,20.08],[x,top,20.08],.576,ivory)
+  for(let i=0;i<=9;i++){
+    const x=-19.46+3.688*i
+    f.line([x,deck-.38,20.17],[x,back,20.17],.247,steel)
   }
-  f.line([-13.92,top,20.08],[13.92,top,20.08],.56,ivory)
-  f.line([-13.92,149.74,20.08],[13.92,149.74,20.08],.46,ivory)
-  word(f,'VERO',[0,148.1,20.54],3.94,14.61,0xd72d31,[1,0])
-  for(const x of [-14.11,14.11])f.beacon([x,156.31,20.08])
-  const n=f.far?20:48
+  for(const y of [142.629,145.17,back])f.line([-19.74,y,south],[13.91,y,south],.348,rim)
+  for(const x of [-13.974,-7.59,-1.07,12.941]){
+    f.box(x,10.19,20.11,1.13,132.98,.917,0x69737c)
+    f.box(x,deck,20.235,1.31,back-deck,.77,steel)
+  }
+  // The glazing on the straight east elevation terminates in alternating
+  // bands of glass and aluminium. The corners stop at the parapet.
+  for(let k=0;k<35;k++){
+    const y=deck-(k+.36)*3.784
+    f.strip([20.043,y,-.71],[20.043,y,11.98],.642,0xacb5b9,[1,0,0],28)
+  }
+  word(f,'VERO',[-11.531,144.37,20.812],3.524,13.491,0xd82c37,[1,0])
+  // A shallow barrel roof, visible between the plant screen and the ring.
+  const barrel=(a,x)=>[x,144.271+4.343*Math.sin(a),6.217-5.193*Math.cos(a)]
+  for(let j=0;j<10;j++){
+    const a=j*Math.PI/10,u=(j+1)*Math.PI/10
+    f.face(0xd8d9d8,barrel(a,4.326),barrel(u,4.326),barrel(u,14.436),barrel(a,14.436))
+    f.face(0xd1d5d3,[14.436,144.191,6.217],barrel(a,14.436),barrel(u,14.436))
+  }
+  const n=f.far?36:60
+  const plane=(x,z)=>150.024+.261*x-.254*z
   const ring=(j,r,dy=0)=>{
-    const a=j*tau/n
-    return [Math.cos(a)*r*16.71,152.44+4.74*r*Math.sin(a)+dy,-1.5-Math.sin(a)*r*16.34]
+    const a=-j*tau/n,x=18.742*r*Math.cos(a)+.292,z=18.921*r*Math.sin(a)-.584
+    return [x,plane(x,z)+dy,z]
   }
   for(let j=0;j<n;j++){
-    f.face(steel,ring(j,1,-.97),ring(j+1,1,-.97),ring(j+1,1),ring(j,1))
-    f.face(0xffffff,ring(j,1),ring(j+1,1),ring(j+1,.739),ring(j,.739))
-    f.face(0x979e9a,ring(j,.739),ring(j+1,.739),ring(j+1,.739,-.97),ring(j,.739,-.97))
-    if(!f.far)f.face(steel,ring(j,.739,-.97),ring(j+1,.739,-.97),ring(j+1,1,-.97),ring(j,1,-.97))
-    if(j%(n/4)===0){
-      const [x,y,z]=ring(j,.89,-.87)
-      f.line([x,146.31,z],[x,y,z],.41,steel)
-      f.line([x*.91,146.59,z*.89],[x,y,z],.33,steel)
+    f.face(steel,ring(j,1,-.633),ring(j+1,1,-.633),ring(j+1,1),ring(j,1))
+    f.face(0xf6f7f5,ring(j,1),ring(j+1,1),ring(j+1,.679),ring(j,.679))
+    f.face(0x898f91,ring(j,.679),ring(j+1,.679),ring(j+1,.679,-.846),ring(j,.679,-.846))
+    f.face(soffit,ring(j,.679,-.846),ring(j+1,.679,-.846),ring(j+1,1,-.633),ring(j,1,-.633))
+    if(j%(n/12)===0){
+      const [x,y,z]=ring(j,.785,-.727)
+      if(y<145.29)continue
+      const foot=[x*.753,deck-.091,z*.753]
+      f.line(foot,[x,y,z],.312,steel)
+      f.line(foot,ring(j+n/14,.733,-.724),.217,steel)
     }
   }
-  f.mast(-19.91,156.02,2.21,9.6)
+  // Three transverse bracing chords run below the central aperture.
+  for(let j=-1;j<=1;j++){
+    const end=d=>{
+      const r=Math.sqrt(12.719**2-(j*5.837)**2)
+      const x=.292+(d*r+j*5.837)*.7071,z=-.584+(-d*r+j*5.837)*.7071
+      return [x,plane(x,z)-.711,z]
+    }
+    f.line(end(-1),end(1),.237,steel)
+  }
+  f.mast(-19.64,back,19.59,8.684)
+  for(const j of [n/12,n/4])f.beacon(ring(j,.98))
 }
 
 function metropolis(f){
@@ -202,7 +241,7 @@ function quay(f){
 function pacifica(f){
   const white=0xd5e0e4,blue=0x294659,top=175.2
   f.box(11.02,top-.08,15.14,12.46,3.54,22.89,0x435764,0x8c9697)
-  f.box(26.91,top-.11,15.41,11.16,1.33,22.41,0x456277,0x666a68)
+  f.box(26.91,top-.11,15.41,11.16,2.06,22.41,0x3d545e,0x666a68)
   f.box(18.93,top,14.43,5.71,1.59,12.46,0x6d7271)
   f.mast(8.34,178.63,14.51,4.22)
   // Running white seams wrap around the tower before straightening
@@ -219,7 +258,31 @@ function pacifica(f){
     if(y-47.22>26.32)seam([4.17,y-47.22,27.37],[21.35,26.32,27.37],[0,0,1])
   }
   f.strip([18.07,78.1,3.06],[18.07,175.27,3.06],4.24,0x213746,[0,0,-1])
-  f.strip([32.87,29.76,12.26],[32.87,176.42,12.26],2.91,0x334a60,[1,0,0])
+  // The eastern spine continues the white ribbon all the way to the
+  // mechanical floor. Its inky recess and rails divide the sunlit panes.
+  const east=[1,0,0],spine=0x202d37
+  f.strip([32.96,26.27,12.51],[32.96,176.91,12.51],3.46,spine,east)
+  f.box(32.503,top-.129,12.51,.819,2.635,3.386,spine)
+  for(const z of [10.747,14.273]){
+    f.strip([33.063,26.29,z],[33.063,177.64,z],.327,white,east,28)
+  }
+  for(let j=0;j<49;j++){
+    const y=26.73+j*3.084
+    f.strip([33.017,y,10.956],[33.017,y,14.064],.148,0x839096,east,28)
+  }
+  for(let j=0;j<15;j++){
+    const z=3.492+j*1.668
+    if(z>10.21&&z<14.44)continue
+    const col=j%3===0?0x789197:0x353f41
+    f.strip([32.951,26.311,z],[32.951,176.984,z],j%3?.119:.248,col,east,28)
+  }
+  for(const [u,v] of [[4.974,10.761],[14.29,26.47]]){
+    f.face(0x637879,[32.897,top-.094,v],[32.897,top-.094,u],[32.897,top+1.878,u],[32.897,top+1.878,v])
+  }
+  f.box(16.92,top+1.12,15.19,8.73,2.368,10.72,0x435157,0x4b585a)
+  for(let j=0;j<5;j++){
+    f.box(23.642,top+1.831,8.9+j*1.756,3.816,.671,1.503,0x535856,0x7f8485)
+  }
   for(const z of [9.64,20.76])f.line([4.12,26.3,z],[4.12,178.57,z],.318,white)
   for(const x of [5.22,16.27,22.08,31.8]){
     f.beacon([x,x<20?178.68:176.52,4.27],.195)
@@ -237,7 +300,7 @@ function indigo(f){
   f.mast(9.31,141.13,.22,5.33)
 }
 
-const details={...quarter,...cityside,...secondary,diagrid:commercialBay,anz,halo:vero,ziggurat:metropolis,quay,ribbon:pacifica,gilt:indigo,diamond:seascape}
+const details={...foreshore,...anzac,...quarter,...cityside,...secondary,diagrid:commercialBay,anz,halo:vero,ziggurat:metropolis,quay,ribbon:pacifica,gilt:indigo,diamond:seascape}
 export function towerSignature(b,p,datum){
   const key=p.special
   if(details[key])details[key](frame(b,key,datum))

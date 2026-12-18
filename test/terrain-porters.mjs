@@ -3,6 +3,7 @@
 // as the interpolated samples, including triangles across tile seams.
 import assert from 'node:assert/strict'
 import {district} from './district.mjs'
+import {districtHeights} from './district-heights.mjs'
 import {District} from '../src/auckland/batch.js'
 import {bridgeMeshes} from '../src/auckland/bridges.js'
 import {portersBlocked} from '../src/auckland/terrain-porters.js'
@@ -11,35 +12,13 @@ import {groundAt} from '../src/auckland/streetscape-height.js'
 const {area,world}=district()
 area(520,1310,138)
 const bridge=world.bridges,crossing=724670382
-const blocks=[],triangles=[]
+const blocks=[]
 for(const z of [1260,1320])for(const x of [480,540]){
   const b=new District(world,x,z,60,0,1)
   blocks.push(b)
   bridgeMeshes(b)
-  for(const [material,g] of b.batches){
-    assert(g.p.every(Number.isFinite)&&g.n.every(Number.isFinite)&&g.u.every(Number.isFinite))
-    for(let i=0;i<g.i.length;i+=3){
-      const [a,c,d]=[0,1,2].map(k=>{
-        const n=g.i[i+k]*3
-        return [g.p[n]+x,g.p[n+2]+z,g.p[n+1]]
-      })
-      const x1=c[0]-a[0],x2=d[0]-a[0],z1=c[1]-a[1],z2=d[1]-a[1]
-      const det=x1*z2-x2*z1
-      if(Math.abs(det)<1e-7)continue
-      triangles.push({material,a,c,d,x1,x2,z1,z2,det,
-        minX:Math.min(a[0],c[0],d[0]),maxX:Math.max(a[0],c[0],d[0]),
-        minZ:Math.min(a[1],c[1],d[1]),maxZ:Math.max(a[1],c[1],d[1])})
-    }
-  }
 }
-function sample(x,z,fn){
-  for(const p of triangles){
-    if(x<p.minX||x>p.maxX||z<p.minZ||z>p.maxZ)continue
-    const u=x-p.a[0],v=z-p.a[1],s=(u*p.z2-v*p.x2)/p.det,t=(v*p.x1-u*p.z1)/p.det
-    if(s<-.000001||t<-.000001||s+t>1.000001)continue
-    fn(p.material,p.a[2]+(p.c[2]-p.a[2])*s+(p.d[2]-p.a[2])*t)
-  }
-}
+const sample=districtHeights(blocks)
 let probes=0,step=0,warning=0
 function walk(id,x,z,prior){
   const deck=bridge.at(x,z,world.terrain(x,z),prior)

@@ -4,6 +4,7 @@ import {keyOf,cellOf,payload} from './archive.js'
 import {LongSun} from './outlook-sun.js'
 import {envelopeMesh,townMaterial} from './outlook-town.js'
 import {crowns,groveMaterials} from './outlook-canopy.js'
+import {groveData} from './outlook-vegetation-data.js'
 import {OutlookWorker} from './workers.js'
 
 const gap=(x,z,i,j)=>Math.hypot(Math.max(0,Math.abs(x-i*1200-600)-600),Math.max(0,Math.abs(z-j*1200-600)-600))
@@ -40,6 +41,12 @@ export class Outlook{
     }).catch(error=>console.warn('Auckland canopy volumes',error))
     if(opts.get('outlook')==='0'){view.drawLandscapeShadows=null;return}
     const worker=this.worker=new OutlookWorker()
+    // Fetch once in parallel with the skyline. Transfer the packed row
+    // updates before the first local sheet. Old offline bundles still
+    // draw native AKV2 trees if the optional data cannot be read.
+    if(this.trees)this.canopyUpdates=groveData('changes',{signal:globalThis.AbortSignal?.timeout?.(10000)})
+      .then(changes=>worker.postMessage({changes},[changes.buffer]))
+      .catch(error=>console.warn('Auckland canopy updates',error))
     worker.onerror=e=>console.warn('Auckland outlook',e.message)
     worker.onmessage=({data})=>{
       const {id,error}=data
@@ -60,7 +67,8 @@ export class Outlook{
     const loaded=route&&this.horizon.ortho.archive.tiles.get(key)
     const request=loaded?Promise.resolve(new Uint8Array(loaded.heights.buffer).slice()):
       payload(id==='skyline'||route?id:'outlook/'+id)
-    request.then(raw=>{
+    request.then(async raw=>{
+      if(id!=='skyline'&&!route&&this.canopyUpdates)await this.canopyUpdates
       this.worker.postMessage({id,raw,size:route?this.vectorSize:0},[raw.buffer])
     }).catch(e=>{this.fail(id,e);this.pending.delete(id);this.run()})
   }

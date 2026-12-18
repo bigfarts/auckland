@@ -125,7 +125,8 @@ export function mappedAccess(g,{x,z,p,w,id,flags}){
 export function finishFor(path){
   const {ax,az,bx,bz,drive,side,deck,half}=path
   const anchor=path.entryPath||path
-  const seed=hash(Math.round(anchor.ax*10),Math.round(anchor.az*10),39)
+  // Units in one terraced block share the same installed finish.
+  const seed=path.row?hash(path.row,317,39):hash(Math.round(anchor.ax*10),Math.round(anchor.az*10),39)
   const length=Math.hypot(bx-ax,bz-az)
   const age=noise(seed,73,31)
   // Cast concrete, exposed river aggregate, brick, charcoal or asphalt.

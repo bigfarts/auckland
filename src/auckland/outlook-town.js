@@ -56,6 +56,9 @@ const vertexShader=occupation+`
     // Raised roof signage is drawn in the same batch as the facade. Apply
     // a small depth offset once the extrusion is below depth resolution.
     if(surface.a==21.)gl_Position.z-=gl_Position.w*.00000022*smoothstep(386.,1304.,range);
+    // A narrow standing frame can be closer to the glass than one
+    // distant depth sample. Only offset these applied metal trims.
+    if(surface.a==28.)gl_Position.z-=gl_Position.w*.00000018*smoothstep(221.,796.,range);
   }
 `
 const fragmentShader=broadDaylight+roofFilm+occupied+skyLobe+solarLobes+steelLobes+oldArtsDial+`

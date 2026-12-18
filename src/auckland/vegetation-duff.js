@@ -7,82 +7,161 @@ import {Surface,polar,move,up,tint,cross,blade} from './vegetation-geometry.js'
 const turn=2.39996323
 const transverse=a=>polar(a+Math.PI*.5,1)
 
+// Dried leaves tend to curl up on one side while one point on the
+// central vein stays on the litter. A folded perimeter allows distinct
+// outlines, tip damage and twists with just eight triangles per blade.
+const fallenLeaf=[[0,0],[.217,-.319],[.489,-.472],[.711,-.424],
+  [1,0],[.759,.376],[.493,.479],[.244,.337]]
 let leaves
 export function fallen(){
   if(leaves)return leaves
   const g=new Surface(),rnd=jitterSeed(25714)
-  const colours=[0x563621,0x48452a,0x564027]
-  for(let i=0;i<3;i++){
-    const a=i*turn+rnd(-.61,.714)
-    const start=polar(a,rnd(.016,.143),.0017)
-    const angle=a+rnd(-.031,2.778)
-    const len=[.093,.071,.084][i]
-    const dir=polar(angle,len,rnd(.012,.029))
-    const edge=transverse(angle)
-    const fall=polar(angle+1.07,len*.097,-dir.y*(i===1?.42:.852))
-    const colour=tint(colours[i],rnd(.798,1.11))
-    const first=g.uv.length
-    blade(g,start,dir,edge,len*rnd(.239,.446),fall,colour,5,.417,rnd(-.639,.572))
-    // Offset the U channel by a fixed identifier. This allows the shader
-    // to shuffle the individual leaves instead of repeating a rigid triad.
-    for(let j=first;j<g.uv.length;j+=2)g.uv[j]+=i*2
+  const colours=[0x845d36,0x6b7134,0x8b6945,0x563822,0x71583d]
+  for(let i=0;i<5;i++){
+    const a=i*turn+rnd(-.718,.538)
+    const start=polar(a,rnd(.027,.124),.0006)
+    const angle=a+rnd(.626,2.977)
+    const len=[.109,.073,.098,.133,.062][i]
+    const axis=polar(angle,len),edge=transverse(angle)
+    const w=len*rnd(.311,.573),twist=rnd(-.881,.981)
+    const colour=tint(colours[i],rnd(.861,1.112))
+    const centre=move(start,axis,.47)
+    const k=g.vertex(centre,up,colour,i*2+.5,.47,.747)
+    const roll=rnd(.113,.258)
+    for(let j=0;j<8;j++){
+      const [t,h]=fallenLeaf[j]
+      const v=h*(j===1||j===5?rnd(.637,1.131):1)
+      const p=move(start,axis,t)
+      p.addScaledVector(edge,v*w+len*.077*t*(1-t))
+      const curl=roll*(t-.47)**2
+      p.y+=len*curl+w*(.481*Math.abs(v)+.484*v*twist)
+      const n=move(up,edge,-v-.417*twist).addScaledVector(axis,-2*roll*(t-.47)/len).normalize()
+      // The integer part selects a distinct rigid scatter transform for
+      // each blade. UVs within each unit remain the local tissue frame.
+      g.vertex(p,n,colour,i*2+.5+v,t,rnd(.764,1.187))
+      g.i.push(k,k+(j+1)%8+1,k+j+1)
+    }
   }
-  const twig=tint(0x3e3021)
+  const twig=tint(0x755a3e)
+  const line=[polar(3.813,.086,.002),polar(3.813,.024,.004),
+    polar(3.414,-.027,.005),polar(3.751,-.112,.001)]
   for(let i=0;i<4;i++){
-    const p=polar(3.813,.081-.048*i,[.002,.005,.01,.001][i])
-    p.z+=i===2?.014:0
-    const edge=transverse(3.813).multiplyScalar(.00271-.00062*i)
-    const j=g.vertex(move(p,edge,-1),up,twig,-1,i/3,.837)
-    g.vertex(move(p,edge),up,twig,-1,i/3,1.072)
-    if(i)g.quad(j-2,j)
+    const v=transverse(3.813)
+    const edge=v.clone().multiplyScalar(.00336-.00068*i)
+    const j=g.vertex(move(line[i],edge,-1),move(up,v,.53).normalize(),twig,-1,i/3,.754)
+    g.vertex(move(line[i],edge),move(up,v,-.53).normalize(),twig,-1,i/3,1.076)
+    if(i)g.quad(j,j-2)
+  }
+  for(const j of [1,2]){
+    const dir=polar(j===1?1.59:-.399,j===1?.063:.097,-.003)
+    blade(g,line[j],dir,transverse(j===1?1.59:-.399),.005,
+      polar(j*2,.002,0),twig,2,0)
+    for(let k=g.uv.length-8;k<g.uv.length;k+=2)g.uv[k]=-1
   }
   return leaves=g.geometry()
 }
 
-// A small rasp-fern habit. Paired, nearly parallel pinnae grow from the
-// sides of a flexible rachis, with a young, rusty frond in the centre.
+// Small rasp fern amongst detritus and moss. Each long arch has a
+// central rachis and two rows of overlapping, slightly hooked pinnae.
+// Short facets share the stem so their roots always follow its bow.
 let rosette
 export function raspFern(){
   if(rosette)return rosette
   const g=new Surface(),rnd=jitterSeed(4853)
   for(let i=0;i<6;i++){
     const f=i/5,a=turn*i+rnd(-.34,.319)
-    const base=polar(a,rnd(.001,.017),-.008)
-    const axis=polar(a,rnd(.146,.232)-.112*f,.297+.136*f)
-    const sag=polar(a+1.581,rnd(-.059,.086),-.23+.104*f)
+    const base=polar(a,rnd(.001,.017),-.009)
+    const axis=polar(a,rnd(.167,.243)-.116*f,.318+.13*f)
+    const sag=polar(a+1.581,rnd(-.054,.079),-.246+.091*f)
     const end=t=>move(base,axis,t).addScaledVector(sag,t*t)
-    const edge=transverse(a),roll=rnd(-.829,.471)
-    const young=i===5
-    const stem=tint(young?0x926341:0x847446)
-    const colour=tint(young?0x874932:0x607638,rnd(.683,.934))
-    const pairs=20
-    let previous
+    const edge=transverse(a),roll=rnd(-.814,.488)
+    const fresh=i===5
+    const stem=tint(fresh?0x9f7537:0x788744)
+    const colour=tint(fresh?0x997239:i===3?0x739043:0x53712c,rnd(.79,1.087))
+    const foot=end(.139),pairs=fresh?10:13
+    blade(g,base,foot.clone().sub(base),edge,.0047,polar(a,0,0),stem,2,0)
+    let joint
     for(let j=0;j<=pairs;j++){
-      const t=j?.227+.763*j/pairs:0
+      const section=j/pairs,t=.139+.827*section
       const p=end(t),tangent=move(axis,sag,t*2).normalize()
       const right=edge.clone().applyAxisAngle(tangent,t*roll)
       const normal=cross(right,tangent)
-      const k=g.vertex(move(p,right,-.00148),normal,stem,0,t,.524+t*.382)
-      g.vertex(move(p,right,.00148),normal,stem,1,t,.628+t*.427)
+      const m=g.vertex(p,normal,stem,.5,j%2,.632+t*.489)
       if(j){
-        g.quad(previous,k)
-        const reach=.036*(1-.79*(j/pairs)**3)*(1-.233*f)
+        const span=.046*(.719+.283*Math.sin(section*3.14)**.717)
+          *(1-.843*section**4)*(1-.186*f)
         for(const sign of [-1,1]){
-          const len=rnd(.727,1.043)*reach
-          const dir=right.clone().multiplyScalar(len*sign).addScaledVector(tangent,len*.426)
-          const fall=normal.clone().multiplyScalar(-len*.164)
-          const c=tint(colour,(.61+.51*t)*rnd(.797,1.256))
-          blade(g,p,dir,tangent,.01,fall,c,2,0)
+          const len=rnd(.799,1.087)*span
+          const step=rnd(.287,.763)*len
+          const c=tint(colour,(.697+.417*t)*rnd(.823,1.157))
+          const shoulder=move(p,right,sign*len*.693).addScaledVector(tangent,step)
+          const tip=move(p,right,sign*len).addScaledVector(tangent,step+.12*len*sign)
+          tip.addScaledVector(normal,-.173*len)
+          const n=move(normal,right,.204*sign).normalize()
+          const v=g.vertex(shoulder,n,c,.5+.34*sign,.417,.897)
+          g.vertex(tip,move(n,right,.413*sign).normalize(),c,.5+.5*sign,.691,1.147)
+          if(sign>0)g.i.push(joint,v+1,v,joint,v,m)
+          else g.i.push(joint,v,v+1,joint,m,v)
         }
       }
-      previous=k
+      joint=m
     }
-    blade(g,end(.989),move(axis,sag,2).multiplyScalar(.063),edge,.01,
-      polar(a,0,-.004),colour,2,0)
+    blade(g,end(.966),move(axis,sag,1.932).multiplyScalar(.071),edge,.012,
+      polar(a,0,-.005),colour,2,0)
   }
   return rosette=g.geometry()
 }
 
+// Thread fern, Blechnum filiforme. Its juvenile fronds creep amongst
+// fallen leaves, with short rounded leaflets before it climbs. A folded
+// base and strips of older sedge stubble emerge from the same patch.
+let runner
+export function threadFern(){
+  if(runner)return runner
+  const g=new Surface(),rnd=jitterSeed(54829)
+  for(let side=0;side<2;side++){
+    const a=side?1.783:-.834
+    const base=polar(a+1.32,.016,-.007)
+    const dir=polar(a,side?.093:.114,side?.121:.073)
+    const bow=polar(a+1.57,side?-.024:.019,side?-.071:-.051)
+    const c=tint(side?0x6e8937:0x476726)
+    const end=t=>move(base,dir,t).addScaledVector(bow,t*t)
+    const stalk=end(.159)
+    blade(g,base,move(stalk,base,-1),transverse(a),.0049,polar(a,0,0),tint(0x786538),2,0)
+    let prev
+    for(let i=0;i<=7;i++){
+      const fraction=i/7,t=.159+.841*fraction
+      const tangent=move(dir,bow,2*t).normalize()
+      const right=transverse(a).applyAxisAngle(tangent,(side?-.438:.374)*fraction)
+      const p=end(t),normal=cross(right,tangent)
+      const k=g.vertex(p,normal,c,.5,t,.653+.364*t)
+      if(i){
+        const reach=(side?.0176:.0217)*(.722+.268*Math.sin(3.18*fraction))*(1-.638*fraction**4)
+        for(const sign of [-1,1]){
+          const q=move(p,right,reach*sign)
+          q.addScaledVector(tangent,reach*rnd(-.217,.441))
+          q.addScaledVector(normal,-reach*.217)
+          const v=g.vertex(q,move(normal,right,.349*sign).normalize(),c,sign===1?1:0,t,rnd(.683,1.211))
+          if(sign>0)g.i.push(prev,v,k)
+          else g.i.push(prev,k,v)
+        }
+      }
+      prev=k
+    }
+  }
+  for(let j=0;j<5;j++){
+    const a=turn*j
+    const root=polar(a,rnd(.032,.07),-.007)
+    const edge=transverse(a).multiplyScalar(.00218)
+    const tip=move(root,polar(a+.253,rnd(.026,.048),rnd(.029,.062)))
+    const n=cross(edge,move(tip,root,-1)),c=tint(j%3?0x6c7336:0x966944)
+    const i=g.vertex(move(root,edge,-1),n,c,0,0,.514)
+    g.vertex(move(root,edge),n,c,1,0,.721)
+    g.vertex(tip,n,c,.5,1,1.047)
+    g.i.push(i,i+1,i+2)
+  }
+  return runner=g.geometry()
+}
 
 // Shorter blades form a finer layer down between the coarse grasses.
 // They grow in twos and threes from the same crown, with a prevailing
@@ -168,7 +247,7 @@ export function plantain(){
       const tip=move(base,polar(th,rnd(.0019,.0047),.006))
       g.vertex(move(tip,transverse(th),-.0014),up,col,0,1,1.091)
       g.vertex(move(tip,transverse(th),.0014),up,col,1,1,.957)
-      g.i.push(k,k+1,k+2)
+      g.i.push(k,k+2,k+1)
     }
   }
   return weed=g.geometry()
@@ -181,7 +260,7 @@ export function clover(){
   const green=tint(0x627635)
   const stem=(root,end,axis)=>{
     const edge=transverse(axis).multiplyScalar(.00113)
-    const n=polar(axis,.743,.669)
+    const n=cross(edge,move(end,root,-1))
     const i=g.vertex(move(root,edge,-1),n,green,0,0,.513)
     g.vertex(move(root,edge),n,green,1,0,.513)
     g.vertex(move(end,edge,-.714),n,green,0,1)
@@ -251,7 +330,7 @@ export const fallenDetail=`
   if(cell.x>=0.){
     diffuseColor.rgb*=.783+.338*leafDetail.z+.152*cell.y;
     diffuseColor.rgb*=1.+close*(.531*fibre+.104*veins-.469*scar);
-    diffuseColor.gb*=.639+leafDetail.z*.589;
+    diffuseColor.gb*=.798+leafDetail.z*.417;
   }
 `
 // Long, flexible flowering culms above the close-grazed leaves. Each

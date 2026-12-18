@@ -9,6 +9,7 @@ import {footwaySides,footwayOffset,vehicleAccess,accessPaths} from './streetscap
 import {underCanopy} from './streetscape-cover.js'
 import {survey,unsuitable,harbourLamp} from './streetscape-survey.js'
 import {restoredWalks} from './streetscape-walkway.js'
+import {libraryTerrace} from './streetscape-lorne.js'
 
 const cells=new WeakMap(),candidates=new WeakMap(),sites=new WeakMap()
 const distance=(a,x,z)=>(a.x-x)**2+(a.z-z)**2
@@ -72,6 +73,7 @@ function footprint(w,p){
 
 function clear(b,ctx,streets,p,x,z,gapToKerb,path,avoid){
   const {w}=ctx
+  if(libraryTerrace(x,z,.214))return false
   if(avoid&&avoid(x,z))return false
   for(const {r,d} of streets)if(gap(r,x,z)<(d||path)**2)return false
   if(sealDistance(w,x,z,1.26)<gapToKerb)return false

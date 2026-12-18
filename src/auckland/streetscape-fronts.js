@@ -18,6 +18,7 @@ import {clinicX,clinicWalls} from './streetscape-eden.js'
 import {localEdge,freeIntervals,lotLines} from './streetscape-lot-lines.js'
 import {inPlaza} from './streetscape-plaza-layout.js'
 import {gardenWall,wallTone} from './streetscape-masonry.js'
+import {attachedSteps} from './streetscape-attached.js'
 import {gardenPath} from './streetscape-garden.js'
 import {stationEdge} from './station-index.js'
 import {stationOpenings} from './station-openings.js'
@@ -1095,6 +1096,7 @@ export function boundaries(b,all){
   if(b.level===2&&!b.batches.has('far')&&!b.batches.has('paint'))return
   clinic(b)
   const paths=accessPaths(b,15)
+  attachedSteps(b,paths)
   const peers=frontPeers(b)
   for(const q of peers)if(b.covers(q.x+q.nx*q.rim,q.z+q.nz*q.rim))garden(b,q,peers,paths,all)
   mapped(b,all,paths)

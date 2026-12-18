@@ -16,6 +16,39 @@ import {plant} from '../src/auckland/vegetation-flora.js'
 import {pondPacket} from '../src/auckland/vegetation-pond-bank.js'
 import {habit} from '../src/auckland/vegetation-garden-calendar.js'
 
+import {packDuff} from '../src/auckland/vegetation-duff-scan.js'
+import {fallen,raspFern,threadFern,thatch,clover,plantain} from '../src/auckland/vegetation-duff.js'
+
+// The forest scans are never separate GPU textures. Repack into three
+// unused alpha channels of the array and verify every RGB byte survives.
+const bytes=5*5*4
+const original=Uint8Array.from({length:16*bytes},(_,k)=>(7*k+133)%256)
+const pixels=original.slice()
+const a1=Uint8Array.from({length:bytes},(_,k)=>(k*11)%256)
+const a3=Uint8Array.from({length:bytes},(_,k)=>(k*31)%256)
+let source,draws=0
+const g={
+  setTransform(...args){assert.deepEqual(args,[1,0,0,-1,0,5])},
+  drawImage(bitmap,...args){
+    source=bitmap;draws++
+    assert.deepEqual(args,[0,0,5,5])
+  },
+  getImageData(){return {data:source}}
+}
+packDuff(pixels,g,5,{})
+assert.equal(draws,0,'reduced quality should not load forest maps')
+assert.deepEqual(pixels,original)
+const sheets={forest01:a1,forest03:a3}
+packDuff(pixels,g,5,sheets)
+assert.deepEqual(sheets,{},'scan remained allocated after upload')
+assert.equal(draws,2)
+for(let k=0;k<pixels.length;k++){
+  const layer=Math.floor(k/bytes),i=k%bytes
+  const expected=i%4!==3?original[k]:layer===3?a1[i-2]:layer===6?a1[i-3]:layer===10?a3[i-2]:original[k]
+  assert.equal(pixels[k],expected,'terrain atlas byte '+k)
+}
+console.log('3 alpha channels, all 16 RGB layers intact')
+
 const chunk={x:1380,z:4260,size:60}
 const height=(x,z)=>45+.083*x-.127*z
 const ppm=8
@@ -183,7 +216,7 @@ const profiles={
   iris:[habit.agapanthus],lily:[habit.agapanthus],
   hydrangea:[habit.mophead,habit.pairedLeaves],flowers:[habit.mophead],
   camellia:[habit.camellia],salvia:[habit.scarlet],
-  citrus:[habit.meyer,habit.citrusBloom],
+  citrus:[habit.meyer,habit.citrusBloom],karamu:[habit.karamu],
   lobelia:[habit.scarlet],alyssum:[habit.scarlet],
   toetoe:[habit.plume],korari:[habit.flax]
 }
@@ -209,7 +242,8 @@ for(const [form,expected] of Object.entries(profiles))for(let level=0;level<3;le
       if(tag)flowers++
     }
   }
-  assert.deepEqual(seen,new Set(expected),form+' level '+level)
+  const tags=form==='karamu'&&level?[]:expected
+  assert.deepEqual(seen,new Set(tags),form+' level '+level)
 }
 console.log(flowers+' seasonal plant triangles across all levels')
 
@@ -258,7 +292,7 @@ console.log(wet+' flat pond vertices, '+bank+' clipped bank vertices, '+border.s
 // planner, including the cheaper, broader middle and distant leaves.
 const plantEnvelopes={kiokio:1.14,kawakawa:1.15,creeper:1.72,flax:1.2,korari:1.22,
   iris:1.33,lily:1.33,camellia:1.19,citrus:1.16,toetoe:1.18,hydrangea:1.091,
-  sedge:1.25,fescue:1.15,hebe:1.236,salvia:1.2,astelia:1.13,horoeka:1.17}
+  sedge:1.25,fescue:1.15,hebe:1.236,salvia:1.2,astelia:1.13,nest:1.16,horoeka:1.17,karamu:.947}
 const pa=new T.Vector3(),pb=new T.Vector3(),pc=new T.Vector3()
 const na=new T.Vector3(),nb=new T.Vector3(),nc=new T.Vector3()
 let faces=0,perforated=0
@@ -290,6 +324,28 @@ for(const [form,reach] of Object.entries(plantEnvelopes))for(let level=0;level<3
   }
   assert(flips<count*.023,form+' reversed leaf or bloom faces')
   faces+=count
+}
+
+// Thin leaf surfaces get markedly darker if the front faces flip. A
+// fresh joint must not reverse or collapse any of the narrow pinnae.
+for(const make of [fallen,raspFern,threadFern,thatch,clover,plantain]){
+  const mesh=make(),{position,normal}=mesh.attributes
+  let n=0
+  for(let k=0;k<mesh.index.count;k+=3){
+    const i=mesh.index.getX(k),j=mesh.index.getX(k+1),l=mesh.index.getX(k+2)
+    pa.fromBufferAttribute(position,i)
+    pb.fromBufferAttribute(position,j).sub(pa)
+    pc.fromBufferAttribute(position,l).sub(pa)
+    pb.cross(pc)
+    na.fromBufferAttribute(normal,i)
+    nb.fromBufferAttribute(normal,j)
+    nc.fromBufferAttribute(normal,l)
+    assert(pb.lengthSq()>1e-20,make.name+' zero-area face')
+    assert(pb.normalize().dot(na.add(nb).add(nc))>0,make.name+' back-to-front face')
+    n++
+  }
+  assert(n>34,make.name+' empty')
+  faces+=n
 }
 assert(perforated>600,'missing kawakawa blades')
 console.log(faces+' plant faces checked for orientation and planting clearance')

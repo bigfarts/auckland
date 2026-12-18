@@ -12,6 +12,7 @@ import {railFronts} from './architecture-porters.js'
 import {distantGarden} from './vegetation-glasshouse-distance.js'
 import {bandShell} from './vegetation-rotunda-plan.js'
 import {missingStems,appendStems} from './vegetation-pit-fill.js'
+import {amendedCanopy} from './canopy-changes.js'
 import {filterReturns} from './vegetation-returns.js'
 import {missingCanopies,appendCanopies} from './vegetation-recovery.js'
 import {airportBuilding,airportOutlook} from './airport-build.js'
@@ -156,6 +157,25 @@ function building(b,s,r){
   const museum=p.special==='museum'
   const outline=corners(path,s),lines=edges(outline)
   if(lines.length<3)return
+  // As in the walking geometry, a long narrow covered pavement has a
+  // roof but no walls. The tall contour at a shop canopy belongs to the
+  // adjoining buildings. A footbridge is carried by its own deck.
+  if(k===11&&!p.special&&levels.length){
+    if(under!=null)return
+    let area=0,length=0
+    for(const e of lines){
+      area+=(e.x-m.x)*(e.v-m.z)-(e.u-m.x)*(e.z-m.z)
+      length+=e.w
+    }
+    if(length>63&&Math.abs(area)<length*4.83){
+      const y=base+clamp(wallDm*.1,2.88,13.8)
+      b.mode=top
+      hallRoof(b,m,outline,[],lines,y,y,0,tint)
+      b.mode=solid
+      for(const e of lines)b.line(e.x,y-.087,e.z,e.u,y-.087,e.v,.195,.184,0x505453)
+      return
+    }
+  }
   const wall=museum?15.1:domestic?houseWall(r,outline,lines):podiumHeight(p,wallDm*.1)
   const pitch=p.storey||(k===6?5.8:p.residential?3.181:3.563)
   const floors=domestic?clamp(n,1,Math.max(1,Math.floor(wall/2.383))):
@@ -268,7 +288,7 @@ function unpack(i,j,b){
   return {position,owner,colour,uv,index}
 }
 const decoder=new TextDecoder()
-export function outlook(raw,all){
+export function outlook(raw,all,changes){
   if(all){
     const {cells,skyline}=JSON.parse(decoder.decode(raw))
     const city=blocks(skyline)
@@ -285,5 +305,8 @@ export function outlook(raw,all){
   const rawCity=raw.subarray(start,start+size)
   const city=version===0x414b5632?unpack(i,j,rawCity):blocks([[i,j,JSON.parse(decoder.decode(rawCity))]])
   streetPaint(city)
-  return {i,j,city,trees:forest(i,j,count,view)}
+  // AKV2 building offsets always refer to the native record count.
+  // The worker uses a separate tree view only for a matching revision.
+  const page=amendedCanopy(view,changes)
+  return {i,j,city,trees:forest(i,j,page.getUint32(8,true),page)}
 }

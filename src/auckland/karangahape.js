@@ -1,3 +1,5 @@
+import {deckLanes} from './terrain-lanes.js'
+
 // The motorway, former ramp, trench and overbridge occupy the same
 // plan coordinates. The four open bus shelters belong to the upper deck.
 const stops=[
@@ -24,14 +26,15 @@ const forDeck=(a,c,from,to,build)=>{
 }
 export function karangahape(b,{a,b:c,d,route}){
   const strip=(p,q,l,r,h,col,mat='pierFace')=>{
-    const ratio=mat==='road'?4.65:2.33
+    const ratio=mat==='bridgeRoad'?4.65:2.33
     b.face(mat,col,pt(p,l,h),pt(q,l,h),pt(q,r,h),pt(p,r,h),
       [l,p.len,l,q.len,r,q.len,r,p.len].map(m=>m/ratio))
+    if(mat==='bridgeRoad')deckLanes(b,l,r,3.412*2,4)
   }
   if(a.seat)approach(b,a)
   if(c.seat)approach(b,c)
   const rim=15.56
-  strip(a,c,-sidewalk,sidewalk,0,0xe9e8e4,'road')
+  strip(a,c,-sidewalk,sidewalk,0,0xe9e8e4,'bridgeRoad')
   strip(a,c,rim,-rim,-1.148,0x786e67)
   for(const r of [-14.62,-11.37,-7.53,-3.88,0,3.88,7.53,11.37,14.62]){
     b.line(...pt(a,r,-1.167),...pt(c,r,-1.167),.567,.715,0x817c70,'pierFace')

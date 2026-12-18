@@ -14,7 +14,7 @@ export function lamp(b,x,y,z,base,wide=false){
   b.pipe([x,y-.039,z],[x,y-.021,z],size*.788,0xeee5d2,'archSign',size*.814,10)
   const at=b.worldPoint(x,y-.043,z),yaw=Math.atan2(b.m.elements[8],b.m.elements[0])
   b.canopyLights??=[]
-  b.canopyLights.push([at.x,at.z,at.y,y-base,yaw,wide?.352:.243,1])
+  b.canopyLights.push([at.x,at.z,at.y,y-.043-base,yaw,wide?.352:.243,1])
 }
 
 // A small sheet return on the side of an old veranda conceals the timber

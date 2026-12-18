@@ -149,42 +149,80 @@ function parkResidences(f){
   f.mast(13.24,105.515,3.3,2.18)
 }
 function shortland(f){
-  // Twin planes of the tilted glazed roof rise to a diagonal ridge.
+  // The corners of the podium remain below two triangular cutaways.
+  // Connect each glazed side to a recessed louvred penthouse at the cut.
   const x0=.087,x1=33.712,z0=11.52,z1=53.195
-  const a=32.647,b=49.04,c=65.29
+  const a=32.467,b=49.043,c=65.287
   const h=t=>102.882-Math.abs(t-b)*.419
   const pt=(t,side)=>{
     const x=side?Math.min(t-z0,x1):Math.max(t-z1,x0)
     return [x,h(t),t-x]
   }
-  const step=[a,x1+z0,b,x0+z1,c]
+  const step=[a,x1+z0,b,x0+z1,c],edge=0xd4dadd,ink=0x233946,slate=0x3b5056
+  const lerp=(p,q,t)=>p.map((v,k)=>v*(1-t)+q[k]*t)
+  const lifted=(p,y)=>[p[0],p[1]+y,p[2]]
+  const field=(u,t)=>lerp(pt(t,0),pt(t,1),u)
   for(let j=0;j<step.length-1;j++){
     const r=step[j],s=step[j+1]
     const p=pt(r,0),q=pt(s,0),v=pt(s,1),u=pt(r,1)
-    f.face(0x58798a,p,q,v,u)
+    // Blue glass cheeks, separated by a black framing joint at each turn.
+    f.face(j<2?0x202f39:0x24363f,p,q,v,u)
     for(const side of [0,1]){
       const left=pt(side?s:r,side),right=pt(side?r:s,side)
-      const low=v=>[v[0],86.978,v[2]]
-      f.glass(0x374f5e,0,Math.max(1,Math.round((s-r)/1.68)),3,low(left),low(right),right,left)
-      f.line(left,right,.443,aluminium)
+      const low=v=>[v[0],87.037,v[2]]
+      f.glass(0x283e47,0,Math.max(1,Math.round((s-r)/2.21)),3,low(left),low(right),right,left)
+      const n=left[0]===right[0]?[side?1:-1,0,0]:[0,0,side?-1:1]
+      f.line(left,right,.456,edge)
+      for(let k=1;k<5;k++){
+        const y=87.16+k*2.628
+        if(y>=Math.min(left[1],right[1]))continue
+        const shift=u=>[u[0]+n[0]*.09,y,u[2]+n[2]*.09]
+        f.strip(shift(left),shift(right),.114,0x9aadb2,n)
+      }
+      f.line(low(left),left,.172,aluminium)
     }
   }
   for(const t of [a,c]){
-    const p=pt(t,t===a?1:0),q=pt(t,t===a?0:1)
-    f.face(0x9ea3a0,[p[0],87.02,p[2]],[q[0],87.02,q[2]],q,p)
-    f.line(p,q,.327,aluminium)
-  }
-  for(let j=0;j<=8;j++){
-    const t=a+(c-a)*j/8
-    f.line(pt(t,0),pt(t,1),.172,aluminium)
-  }
-  for(let k=0;k<11;k++){
-    const at=t=>{
-      const p=pt(t,0),q=pt(t,1)
-      return p.map((v,i)=>v+(q[i]-v)*k*.1)
+    const k=t===a?1:-1
+    const p=pt(t,k===1?1:0),q=pt(t,k===1?0:1)
+    const at=(u,y=0,w=0)=>{
+      const [x,h,z]=lerp(p,q,u)
+      return [x-k*w,h+y,z-k*w]
     }
-    f.line(at(a),at(b),.095,aluminium)
-    f.line(at(b),at(c),.095,aluminium)
+    const normal=[-k,0,-k]
+    f.face(0x414e56,at(0,-5.776),at(1,-5.776),q,p)
+    f.line(p,q,.437,edge)
+    f.line(at(0,-5.776),at(1,-5.776),.366,edge)
+    // Upper metal screen. Its stanchions lean over the hanging platform.
+    for(let j=0;j<=26;j++){
+      const u=j/26
+      f.strip(at(.04+.92*u,-5.803,.114),at(u,0,.114),.192,0x929fa1,normal)
+    }
+    f.glass(ink,0,14,1,at(0,-9.08),at(1,-9.08),at(1,-5.81),at(0,-5.81))
+    const dark=0x435c68
+    f.box((p[0]+q[0])*.5,86.81,(p[2]+q[2])*.5,3.139,1.038,3.139,dark)
+    for(const u of [0,1])f.line(at(u,0),at(.076+.848*u,-8.971),.439,edge)
+    const slab=(y,w,u,s)=>f.face(u,at(.224,y,0),at(.224,y,w),at(.776,y,w),at(.776,y,0),s)
+    slab(-7.021,1.774,edge)
+    slab(-7.372,1.774,0x829598)
+    f.face(edge,at(.224,-7.372,1.774),at(.776,-7.372,1.774),at(.776,-7.021,1.774),at(.224,-7.021,1.774))
+    for(let j=0;j<=8;j++){
+      const u=.227+j*.068
+      f.line(at(.5+(u-.5)*.871,-9.05,.078),at(u,-7.171,1.774),.186,edge)
+    }
+  }
+  for(let j=0;j<=4;j++){
+    const t=a+(c-a)*j/4
+    f.line(pt(t,0),pt(t,1),j===2?.416:.192,edge)
+  }
+  // Maintain the line spacing as the ridge widens at the two hips.
+  for(let k=1;k<32;k++){
+    const u=k/32
+    for(let j=0;j<4;j++){
+      const p=lifted(field(u,step[j]),.09),q=lifted(field(u,step[j+1]),.09)
+      if(f.far)f.strip(p,q,.173,aluminium,[0,1,0])
+      else f.line(p,q,.145,aluminium,.175)
+    }
   }
   // Rounded elevator enclosure above the old Fort Street facade.
   let last=null
@@ -194,7 +232,7 @@ function shortland(f){
     if(last)f.glass(0x30465b,0,2,17,v,last,[last[0],81.641,last[2]],[v[0],81.641,v[2]])
     last=v
   }
-  f.mast(.127,99.211,49.33,5.416)
+  f.mast(.127,102.49,49.33,9.401,0x626e76)
 }
 function house(f){
   const ring=[[-21,-6.04],[-18,3.88],[-10.83,16.27],[-5.19,20.38],[12.7,20.38],[20,13.3],[24,4.17],[12.41,-18.39],

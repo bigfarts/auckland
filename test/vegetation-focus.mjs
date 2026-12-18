@@ -6,6 +6,30 @@ import {home,toVilla} from '../src/auckland/archive.js'
 import {plantBands,ranges} from '../src/auckland/vegetation-materials.js'
 import {tipPattern} from '../src/auckland/vegetation-growth.js'
 import {treeMeshes} from '../src/auckland/vegetation-lod.js'
+import {plant} from '../src/auckland/vegetation-flora.js'
+
+// The trunk and its petiole bases share one batch, so each triangle
+// must carry exactly one surface code. The procedural growth rings
+// depend on the same stem coordinate through all three meshes.
+const palmTypes={nikau:1,nikauYoung:1,fan:2,fanTall:3,fanCompact:4,palm:5}
+for(const [form,habit] of Object.entries(palmTypes)){
+  const cache=new Map()
+  for(let level=0;level<3;level++){
+    const shaft=plant(form,level,cache).find(([,m])=>m==='treeWoodPalm'+level)
+    assert(shaft,form)
+    const [{index,attributes:{uv}}]=shaft
+    const type=i=>Math.floor(uv.getX(index.getX(i))/16)
+    const tags=new Set()
+    for(let i=0;i<index.count;i+=3){
+      const tag=type(i)
+      assert.equal(type(i+1),tag)
+      assert.equal(type(i+2),tag)
+      tags.add(tag)
+    }
+    assert(tags.has(habit),form)
+    assert([...tags].every(id=>!id||id===habit))
+  }
+}
 
 const seed={x:1.37,y:8.1,z:2.16,h:4.5,rx:1.52,rz:1.69,dx:.24,dz:-.26,key:27,light:9}
 const forms=['broad','shrub','manawa','plane','pine']

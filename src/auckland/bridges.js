@@ -1,3 +1,4 @@
+import {deckLanes} from './terrain-lanes.js'
 import {gullyMesh} from './terrain-gully-deck.js'
 import {gullyWay,gullyDeck,nearGully} from './terrain-gully.js'
 import {symondsWay,symondsDeck} from './terrain-wellesley-cut.js'
@@ -192,13 +193,14 @@ export function bridgeMeshes(b){
     const slab=shallow||(route.pink?.998:road?Math.min(1.5,.27+half*.161):.287)
     const pt=(u,o,h=0)=>[u.x+u.nx*o,u.y+h+.052,u.z+u.nz*o]
     const strip=(l,r,y,h,col,mat='paint',shading=1)=>{
-      const w=mat==='road'?4.65:2.8
+      const w=mat==='bridgeRoad'?4.65:2.8
       const uv=[l/w,a.len/w,l/w,end.len/w,r/w,end.len/w,r/w,a.len/w]
       b.face(mat,col,pt(a,l,y),pt(end,l,y),pt(end,r,h),pt(a,r,h),uv,[shading,shading,1,1])
+      if(mat==='bridgeRoad')deckLanes(b,l,r,half*.94,Math.max(1,lanes))
     }
     const radius=half+(road?.25:.04)
     if(route.pink)strip(-radius,radius,0,0,0xfefcf4,'resin',.85)
-    else if(k!==14||!stairFlight(b,segment,radius))strip(-radius,radius,0,0,sealed?0xe7e6df:0xe7e4dd,sealed?'road':'path')
+    else if(k!==14||!stairFlight(b,segment,radius))strip(-radius,radius,0,0,sealed?0xe7e6df:0xe7e4dd,sealed?'bridgeRoad':'path')
     strip(radius,-radius,-slab,-slab,0x686764,'plaster')
     for(const o of [-1,1]){
       const r=radius*o

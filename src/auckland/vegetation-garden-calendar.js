@@ -5,10 +5,11 @@
 // Mophead blooms hang on as dry bracts until pruning (Tui garden guide).
 import {clamp} from './world.js'
 import {kawakawaLight} from './vegetation-kawakawa.js'
+import {underleafLight} from './vegetation-underleaf-light.js'
 
 export const habit={
   agapanthus:1,mophead:2,scarlet:3,pairedLeaves:4,plume:5,flax:6,
-  camellia:7,meyer:8,citrusBloom:9
+  camellia:7,meyer:8,citrusBloom:9,karamu:10
 }
 
 // A stalk or flower opens from its attachment to the plant. Keep each
@@ -81,8 +82,17 @@ const growth=`
         float ripe=delay<.194?1.:smoothstep(107.,184.,growing);
         vColor.rgb*=mix(vec3(.151,.554,1.197),vec3(1.),ripe);
       #endif
-    }else{
+    }else if(habit==9.){
       bloom=gardenWindow(vec4(-64.,-21.,39.,76.),d);
+    }else{
+      // NZPCN records most C. robusta fruit in April and May. Only a
+      // subset of the stand bears fruit. Maintain the same plants as
+      // the camera moves. Neighbouring clusters ripen independently.
+      float growing=mod(d+365.,365.);
+      bloom=phase<.513?gardenWindow(vec4(41.,78.,145.,199.),growing):0.;
+      #ifdef USE_COLOR
+        vColor.rgb*=mix(vec3(.131,.783,1.214),vec3(1.),smoothstep(63.,103.,growing));
+      #endif
     }
     transformed=mix(anchor,transformed,bloom);
     #ifdef USE_COLOR
@@ -96,6 +106,7 @@ const growth=`
 
 export function seasonalGarden(s,mat){
   kawakawaLight(s)
+  underleafLight(s)
   s.uniforms.gardenDay=mat.weather?.canopyDay||{value:46}
   s.vertexShader=calendar+s.vertexShader
     .replace('leafUV=uv;','leafUV=uv;\n'+growth)

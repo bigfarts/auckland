@@ -25,6 +25,7 @@ import {universityFloor,universityBlocked} from './university.js'
 import {publicFloor,publicBlocked} from './architecture-public-walk.js'
 import {stationFloor,stationBlocked,stationLabel} from './station-walk.js'
 import {portersBlocked} from './terrain-porters.js'
+import {silverdaleFloor,silverdaleBlocked} from './terrain-silverdale.js'
 import {StationDisplays} from './station-displays.js'
 import {porchHeight} from './architecture-steps.js'
 import {GardenSteps} from './streetscape-stair-index.js'
@@ -123,42 +124,65 @@ export class Stream{
     this.aheadX=this.aheadZ=0
     this.airborne=false
     this.flyHeight=0
-    for(let j=0;j<(quality?2:1);j++){
-      const worker=new SurveyWorker()
-      worker.onmessage=e=>{
-        if(e.data.error){console.error(e.data.error);this.failure=e.data.error}
-        const item=worker.job
-        worker.job=null
-        if(item){
-          if(e.data.obj){
-            this.stats.meshing+=e.data.obj.ms
-            this.stats.jobs++
-            this.ready.push([item,e.data.obj])
-          }else this.pending.delete(item.key)
-        }
-        this.send()
-      }
-      worker.onerror=e=>{console.error('Meshing worker',e.message);this.failure=e.message||'Worker failed'}
-      worker.postMessage({task:'bridges',bridges:archive.bridges,freeways:archive.freeways,transport:archive.transport})
-      this.workers.push(worker)
-    }
-    this.channels=this.light.worker?[...this.workers,this.light.worker]:this.workers
-    this.insert=s=>{
-      for(const w of this.channels){
-        const raw=new Uint8Array(s.heights.buffer).slice()
-        const roofData=s.roofData?.slice(),gradeData=s.gradeData?.slice()
-        const send=[raw.buffer]
-        if(roofData)send.push(roofData.buffer)
-        if(gradeData)send.push(gradeData.buffer)
-        const pasture=w===this.light.worker?null:s.pasture?.slice()
-        if(pasture)send.push(pasture.buffer)
-        const parcels=w===this.light.worker?null:s.parcels?.slice()
-        if(parcels)send.push(parcels.buffer)
-        w.postMessage({task:'insert',raw,roofData,gradeData,pasture,parcels},send)
-      }
-    }
+    for(let j=0;j<(quality?2:1);j++)this.workers.push(this.startWorker(j))
+    this.channels=[...this.workers]
+    if(this.light.worker)this.channels.push(this.light.worker)
+    this.insert=s=>{for(const w of this.channels)this.sendSheet(w,s)}
     archive.listeners.add(this.insert)
     for(const s of archive.tiles.values())this.insert(s)
+  }
+  sendSheet(w,s){
+    const raw=new Uint8Array(s.heights.buffer).slice()
+    const roofData=s.roofData?.slice(),gradeData=s.gradeData?.slice()
+    const send=[raw.buffer]
+    if(roofData)send.push(roofData.buffer)
+    if(gradeData)send.push(gradeData.buffer)
+    const pasture=w===this.light.worker?null:s.pasture?.slice()
+    if(pasture)send.push(pasture.buffer)
+    const parcels=w===this.light.worker?null:s.parcels?.slice()
+    if(parcels)send.push(parcels.buffer)
+    w.postMessage({task:'insert',raw,roofData,gradeData,pasture,parcels},send)
+  }
+  startWorker(index,retry=false){
+    const worker=new SurveyWorker()
+    const {bridges,freeways,transport}=this.archive
+    let started=false
+    worker.onmessage=e=>{
+      started=true
+      if(e.data.error){console.error(e.data.error);this.failure=e.data.error}
+      const item=worker.job
+      worker.job=null
+      if(item){
+        if(e.data.obj){
+          this.stats.meshing+=e.data.obj.ms
+          this.stats.jobs++
+          this.ready.push([item,e.data.obj])
+        }else this.pending.delete(item.key)
+      }
+      this.send()
+    }
+    worker.onerror=e=>{
+      // A module download can fail before the worker executes any code.
+      // A fresh worker gets a fresh module graph. Keep the renderer, the
+      // other worker and all completed jobs. Never retry a meshing error.
+      if(!started&&!retry&&!e.message){
+        e.preventDefault()
+        worker.terminate()
+        const next=this.startWorker(index,true)
+        this.workers[index]=this.channels[index]=next
+        for(const s of this.archive.tiles.values())this.sendSheet(next,s)
+        if(worker.job){
+          next.job=worker.job
+          next.postMessage(next.job)
+        }
+        this.send()
+        return
+      }
+      this.failure=e.message||'The street worker could not start'
+      console.error('Meshing worker',this.failure)
+    }
+    worker.postMessage({task:'bridges',bridges,freeways,transport})
+    return worker
   }
   motion(v,airborne){
     this.airborne=airborne
@@ -459,8 +483,10 @@ export class Stream{
     if(level!=null)return level-home.alt
     const campus=universityFloor(u,v,prior==null?null:prior+home.alt)
     if(campus!=null)return campus-home.alt
-    const porch=publicFloor(u,v)
+    const porch=publicFloor(u,v,this.world)
     if(porch!=null)return porch-home.alt
+    const parking=silverdaleFloor(u,v,prior==null?null:prior+home.alt)
+    if(parking!=null)return parking-home.alt
     const terrace=court(u,v,prior==null?null:prior+home.alt)
     if(terrace!=null)return terrace-home.alt
     const platform=lynnFloor(u,v,prior==null?null:prior+home.alt)??stationFloor(u,v,prior==null?null:prior+home.alt)
@@ -513,7 +539,7 @@ export class Stream{
       const p=this.view.camera.position
       if(!this.marina.cargo(...toRegion(p.x,p.z)))return true
     }
-    if(portersBlocked(this.world,u,v,h))return true
+    if(portersBlocked(this.world,u,v,h)||silverdaleBlocked(u,v,h))return true
     const rail=lynnBlocked(u,v,h)??stationBlocked(u,v,h)
     if(rail!==undefined)return rail
     if(stokesBlocked(u,v,h))return true
@@ -521,7 +547,7 @@ export class Stream{
     if(wallBlocked(u,v,h)||universityBlocked(u,v,.22,h)||publicBlocked(u,v,.22))return true
     const academic=universityFloor(u,v,h)
     if(academic!=null&&campusPass(u,v,h))return h!=null&&Math.abs(academic-h)>1.21
-    const ground=academic??stairFloor(u,v,h)??court(u,v,h)??this.world.terrain(u,v)
+    const ground=academic??silverdaleFloor(u,v,h)??stairFloor(u,v,h)??court(u,v,h)??this.world.terrain(u,v)
     const crossing=this.world.bridges.at(u,v,ground,h)
     if(crossing?.gully)return gullyBarrier(crossing.u,crossing.v)
     if(crossing?.symonds){
@@ -532,7 +558,7 @@ export class Stream{
     if(crossing)return false
     const pier=this.marina.floor?.(u,v,h)
     if(pier!=null&&ground<=pier+.16)return h!=null&&Math.abs(pier-h)>1.21
-    if(prior!==null&&Math.abs(Math.max(ground,porchHeight(this.world,u,v)??-Infinity)-home.alt-prior)>1.21)return true
+    if(prior!==null&&Math.abs(Math.max(ground,publicFloor(u,v,this.world)??porchHeight(this.world,u,v)??-Infinity)-home.alt-prior)>1.21)return true
     const cell=this.obstacles.get(Math.floor(u/12)*65536+Math.floor(v/12))
     if(cell)for(const o of cell){
       const clearance=(x,z)=>{

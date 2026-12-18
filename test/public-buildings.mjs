@@ -11,7 +11,9 @@ import {corners,edges} from '../src/auckland/roofs.js'
 import {publicShell} from '../src/auckland/architecture-public-data.js'
 import {publicPlan} from '../src/auckland/architecture-public-plan.js'
 import {publicBuilding} from '../src/auckland/architecture-public.js'
-import {remuera,eden,edenRamp,fireSteps,birkenhead,publicFloor,stepLevel,stepEdge} from '../src/auckland/architecture-public-walk.js'
+import {lorne} from '../src/auckland/architecture-public-lorne.js'
+import {waitakere,westDoor} from '../src/auckland/architecture-public-waitakere-lane.js'
+import {remuera,eden,edenRamp,fireSteps,birkenhead,panmure,publicFloor,stepLevel,stepEdge} from '../src/auckland/architecture-public-walk.js'
 import {dwelling} from '../src/auckland/architecture-front.js'
 import {retailWalk,insideArcade} from '../src/auckland/architecture-walk.js'
 
@@ -24,6 +26,8 @@ const cases=[
   [3998352,4424.58,2805.16,'library'],
   [3871879,-1989.37,-4881.72,'library'],
   [3972547,1388.08,-520.59,'library'],
+  [3926643,9246.056,4839.298,'library'],
+  [3674224,-10427.361,2299.861,'library'],
   [3961682,-679.76,-730.04,'hall'],
   [3967528,-285.67,3247.28,'hall'],
   [3989897,-972.49,848.39,'station'],
@@ -37,19 +41,39 @@ const cases=[
   [3910090,-922.96,-5170.91,'chapel'],
 ]
 const totals=[0,0,0]
-function steps(b,station=false,birk=false){
-  const triangles=[]
+function steps(b,id){
+  const station=id===3989897,birk=id===birkenhead.id,central=id===lorne.id
+  const triangles=new Map()
+  const tile=x=>Math.floor(x/2)
   for(const [id,{p,i}] of b.batches){
     if(id==='archRecess')continue
     const point=j=>new Vector3(p[j*3]+b.ox,p[j*3+1],p[j*3+2]+b.oz)
     for(let k=0;k<i.length;k+=3){
       const tri=[point(i[k]),point(i[k+1]),point(i[k+2])]
-      if(tri.some(v=>v.y<(station?43.883:96.91)))triangles.push(tri)
+      if(tri.every(v=>v.y>=(central?20.221:station?43.883:96.91)))continue
+      const xx=tri.map(p=>tile(p.x)),zz=tri.map(p=>tile(p.z))
+      for(let x=Math.min(...xx);x<=Math.max(...xx);x++)for(let z=Math.min(...zz);z<=Math.max(...zz);z++){
+        const cell=x*100000+z
+        if(!triangles.has(cell))triangles.set(cell,[])
+        triangles.get(cell).push(tri)
+      }
     }
   }
   const at=(a,u,v)=>[a.x+u*a.c-v*a.s,a.z+u*a.s+v*a.c]
   const ray=new Ray(),hit=new Vector3()
-  const routes=birk?[[birkenhead,[[birkenhead.door,6.74],[birkenhead.door,-1.387]]]]
+  const routes=id===waitakere.id?[
+    [westDoor,[[0,11.736],[0,-4.814]]],
+    [waitakere,[[-13.5,1.236],[25.64,1.236],[40.329,6.873],[59.419,13.778]]],
+    [waitakere,[[-13.5,1.826],[25.64,1.826]]],
+  ]:id===panmure.id?[
+    [panmure,[[-.534,8.31],[-.534,-2.915]]],
+    [panmure,[[1.614,8.314],[1.614,.337],[.214,-1.621],[.214,-2.919]]],
+    [panmure,[[11.7,-.918],[2.178,-.918],[.056,-2.88]]]
+  ]:central?[
+    [lorne,[[20.529,12.233],[20.529,-1.53]]],
+    [lorne,[[-14.871,12.481],[-14.871,-1.327]]],
+    [lorne,[[-39,1.91],[46,1.91]]]
+  ]:birk?[[birkenhead,[[birkenhead.door,6.74],[birkenhead.door,-1.387]]]]
     :station?[[fireSteps,[[fireSteps.u,3.71],[fireSteps.u,.32]]]]:[
     [eden,[[0,3],[0,.285]]],
     [edenRamp,[[0,4.1],[0,.649]]],
@@ -70,11 +94,17 @@ function steps(b,station=false,birk=false){
           prior=floor
           const support=publicFloor(x,z)
           if(support==null)continue
+          if(central){
+            const bed=(x-lorne.x)*-lorne.s+(z-lorne.z)*lorne.c<.328?-Infinity:world.terrain(x,z)+.132
+            assert(Math.abs(floor+home.alt-Math.max(bed,support))<1e-5,'shared paving at '+x+','+z)
+            if(bed>support)continue
+          }
           ray.origin.set(x,support+.18,z);ray.direction.set(0,-1,0)
-          assert(triangles.some(t=>ray.intersectTriangle(...t,false,hit)&&Math.abs(hit.y-support)<.021),
+          const cell=triangles.get(tile(x)*100000+tile(z))||[]
+          assert(cell.some(t=>ray.intersectTriangle(...t,false,hit)&&Math.abs(hit.y-support)<.021),
             'ground support '+x+','+z)
           ray.direction.set(0,1,0)
-          assert(!triangles.some(t=>ray.intersectTriangle(...t,false,hit)&&hit.y-support<1.873),
+          assert(!cell.some(t=>ray.intersectTriangle(...t,false,hit)&&hit.y-support<1.873),
             'headroom '+x+','+z)
         }
       }
@@ -145,8 +175,7 @@ for(const [id,x,z,use] of cases){
       for(const k of ['p','u','c','n'])assert(part[k].every(Number.isFinite),id+' '+key+' '+k)
     }
     if(!level&&id===remuera.id)portico(b)
-    if(!level&&id===birkenhead.id)steps(b,false,true)
-    if(!level&&(id===eden.id||id===3989897))steps(b,id===3989897)
+    if(!level&&[eden.id,3989897,birkenhead.id,lorne.id,panmure.id,waitakere.id].includes(id))steps(b,id)
   }
 }
 console.log(cases.length,'public building plans, entry and portico checks passed',totals)

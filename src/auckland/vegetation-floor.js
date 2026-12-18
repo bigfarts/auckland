@@ -8,6 +8,7 @@ import {ponds} from './vegetation-ponds.js'
 import {pathBounds,nearSegment} from './world.js'
 import {woodlandCover,volcanic} from './vegetation-woodland.js'
 import {wetlandSubtype} from './vegetation-wetland-types.js'
+import {deepLitter} from './vegetation-duff-scan.js'
 
 const fill={forest:'#002044',wetland:'#002092',reedbed:'#00209d',
   saltmarsh:'#0020ab',mangrove:'#0020de',tidalflat:'#0020f8'}
@@ -214,8 +215,9 @@ export const forestFloor=`
     float wetland=smoothstep(.378,.542,coverId);
     float basalt=smoothstep(.278,.337,coverId)*(1.-wetland);
     float tidal=smoothstep(.662,.862,coverId);
-    vec2 soilUV=xz*.632;
-    vec3 earth=stoneLayer(soilUV,6.);
+    vec2 soilUV=xz*.5;
+    vec4 soilSample=texture(normalLayers,vec3(soilUV,6.));
+    vec3 earth=sRGBTransferEOTF(soilSample).rgb;
     vec3 gravel=stoneLayer(vec2(xz.y,-xz.x)*.791,5.);
     vec2 mulchUV=mat2(.891,.454,-.454,.891)*xz;
     float leafBreaks=flecks(mulchUV*1.681)+.23*flecks(xz*9.35);
@@ -224,12 +226,17 @@ export const forestFloor=`
     // Low moss mats break around patches of dark earth. Keep their own
     // scale and direction, independent from the grass on an open verge.
     vec2 padUV=vec2(.437*xz.x-.216*xz.y,.216*xz.x+.437*xz.y);
-    vec3 matting=stoneLayer(padUV,10.);
+    vec4 mossSample=texture(normalLayers,vec3(padUV,10.));
+    vec3 matting=sRGBTransferEOTF(mossSample).rgb;
     float veil=smoothstep(.597,1.016,humus+.688*matting.g+.269*earth.g);
     vec3 moss=mix(matting*vec3(.471,.924,1.039),grass*vec3(.627,.744,.559),.291);
     vec3 litter=earth*vec3(.628,.69,.741);
     vec3 organic=mix(litter,moss,.266+.517*veil);
     organic*=.671+.308*flecks(xz*.251+humus*.165)+.212*leafBreaks+.154*matting.g;
+    vec4 earthNormal=texture(normalLayers,vec3(soilUV,3.));
+    vec3 net=2.*earthNormal.rgb-1.;
+    vec2 earthSlope=mix(net.xy/max(.42,net.z),relief(padUV,1.)*.781,veil*(1.-basalt)*(1.-wetland));
+    ${deepLitter}
     vec3 scoria=mix(gravel*.122,earth*vec3(.262,.351,.529),low);
     organic=mix(organic,scoria,basalt);
     organic*=.91+.173*exposed;
@@ -241,8 +248,6 @@ export const forestFloor=`
     shore*=mix(vec3(1.117,1.093,1.056),vec3(.427,.473,.534),sheen);
     shore=mix(shore,vec3(.016,.026,.034),pool*.691);
     grass=mix(grass,mix(organic,shore,wetland),forestEdge);
-    vec2 earthSlope=relief(soilUV,3.);
-    earthSlope=mix(earthSlope,relief(padUV,1.)*.781,veil*(1.-basalt)*(1.-wetland));
     landSlope=mix(landSlope,earthSlope*(.911-.496*sheen-.387*pool),forestEdge);
     landRoughness=mix(landRoughness,.967-.504*sheen-.297*pool,forestEdge);
     if(margin>.02){

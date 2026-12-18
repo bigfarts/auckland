@@ -162,3 +162,4 @@ const sites=new Map([
 ])
 // A later rail survey can have reassigned a station canopy.
 export const commercialUse=r=>r[6]===1||r[6]===2?sites.get(r[0]):undefined
+export const commercialSites=()=>sites.entries()

@@ -1,5 +1,6 @@
 // Surveyed parking courts and the smaller concrete pours beside shops
 // and loading areas. Geometry stays in the same public ground atlas.
+import entrances from './streetscape-shop-data.js'
 import survey from './streetscape-hardstand-data.js'
 import {noise,hash} from './world.js'
 
@@ -71,6 +72,37 @@ function bays(g,b,x,z,tx,tz,left,back,width,depth,retail,wall){
 
 export function apronFinish(g,b,{cx,cz,nx,nz,w,depth,shop}){
   bays(g,b,cx,cz,nz,-nx,-w*.5-.53,0,w+1.06,depth,shop,true)
+}
+
+
+// The 60 cm survey can resolve the end of a terrace or a driveway
+// even when there is no mapped path immediately outside the shop.
+// Keep these polygons in forecourts() so foliage, walk masks and the
+// close surface pass all use the exact same footprint.
+export function shopAprons(id,pads){
+  const areas=entrances.get(id)
+  if(!areas)return
+  for(const [cx,cz,nx,nz,...rings] of areas)for(const ring of rings){
+    const points=[]
+    let left=Infinity,back=Infinity,right=-Infinity,front=-Infinity
+    for(let j=1;j<ring.length;j+=2){
+      const u=ring[j]*.01,v=ring[j+1]*.01
+      points.push([cx+nz*u+nx*v,cz-nx*u+nz*v])
+      left=Math.min(left,u);back=Math.min(back,v)
+      right=Math.max(right,u);front=Math.max(front,v)
+    }
+    pads.push({points,entrance:id,cx,cz,nx,nz,left,back,width:right-left,depth:front-back,
+      sealed:ring[0]===1,oxide:ring[0]===2,lot:ring[0]===3})
+  }
+}
+
+export function thresholdFinish(g,b,e){
+  const {cx,cz,nx,nz,left,back,width,depth}=e
+  g.save()
+  g.clip()
+  g.transform(nz,-nx,nx,nz,cx,cz)
+  bays(g,b,cx,cz,nz,-nx,left,back,width,depth,!e.lot,true)
+  g.restore()
 }
 
 // Align large mapped slabs with the longest measured edge, never the

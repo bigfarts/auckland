@@ -7,6 +7,7 @@ import {groundFinish} from './ground-finish.js'
 import {publicPathFinish} from './access-material.js'
 import {pitchFinish} from './streetscape-court-finish.js'
 import {campusFinish} from './streetscape-campus-finish.js'
+import {civicSetts} from './architecture-public-setts.js'
 import {lawnMesh} from './vegetation-lawn.js'
 import {forestFloor} from './vegetation-floor.js'
 import {nearAlbert} from './streetscape-albert-levels.js'
@@ -115,6 +116,7 @@ vec3 groundTexture(vec2 xz,vec3 tint){
   landRoughness=.941-.064*old;
   ${pitchFinish}
   ${campusFinish}
+  ${civicSetts}
   if(ids.b>.23&&label>.754){
     hardstand=smoothstep(.23,.514,ids.b);
     vec3 slab=castConcrete(xz,path,fracture);

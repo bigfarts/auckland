@@ -20,12 +20,13 @@ export function treeAxes(data,k,t,form){
     data.set(t.fittedAxes,k)
     return
   }
-  // Both ends of a clipped plant follow the same measured row, so a
-  // half-turn varies the exposed forks without changing the footprint.
-  const turn=form==='hedge'&&t.yaw!==undefined&&(t.key&1)?Math.PI:0
-  const a=(t.yaw??t.key*.00421)+turn,c=Math.cos(a),s=Math.sin(a)
+  // Adjacent clipped plants expose different faces. A quarter turn of
+  // the square template exchanges its two local scales, so the actual
+  // clearance and row direction are unchanged even on narrow hedges.
+  const turn=form==='hedge'&&t.yaw!==undefined?t.key&3:0
+  const a=(t.yaw??t.key*.00421)+turn*(Math.PI*.5),c=Math.cos(a),s=Math.sin(a)
   const width=t.wet?.232:form==='shrub'||form==='scrub'||form==='flowers'?.201:form.startsWith('nikau')?.31:.259
-  const x=t.rx*width,z=t.rz*width,h=t.h*.097
+  const x=(turn&1?t.rz:t.rx)*width,z=(turn&1?t.rx:t.rz)*width,h=t.h*.097
   data[k]=x*c
   data[k+2]=-(t.yaw===undefined?z:x)*s
   data[k+4]=t.dx*.124;data[k+5]=h;data[k+6]=t.dz*.124

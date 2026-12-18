@@ -3,7 +3,28 @@
 // the nearest roads, footways, slopes and mapped tenant points.
 import {clamp} from './world.js'
 import {edgeLevel} from './roofs.js'
-import {entryBay} from './architecture-shop-entry.js'
+import {entryBay,thresholdSite} from './architecture-shop-entry.js'
+
+// The public opening in the old brick Post Office is under its original
+// segmental arch. Its reveal is noticeably offset from the gable centre.
+function knownEntrance(b,m,lines,low,data,index,t,w,wall){
+  const e=lines[index]
+  const x=e.cx+e.nz*t,z=e.cz-e.nx*t
+  const site=thresholdSite(b,m,e,t,.636)||
+    {x,z,grade:b.ground(x+e.nx*.284,z+e.nz*.284)}
+  const door={...site,t,width:w,index:0}
+  const unit={door,entry:0,access:true,grade:door.grade,x:door.x,z:door.z,t,w,
+    label:{name:data[1],detail:data[0],k:1}}
+  return {e,rim:e,index,shift:0,low,wall,units:[unit]}
+}
+
+export function totaraEntrance(b,m,lines,low,data){
+  return knownEntrance(b,m,lines,low,data,2,2.453,1.469,3.612)
+}
+
+export function parkEntrance(b,m,lines,low,data){
+  return knownEntrance(b,m,lines,low,data,3,-1.203123,1.34725,2.594)
+}
 
 const vehicular=r=>r.k>=3&&r.k<=9&&!(r.flags&6)
 const onFoot=r=>r.k>=10&&r.k<=13&&!(r.flags&6)

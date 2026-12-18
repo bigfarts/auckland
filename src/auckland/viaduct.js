@@ -231,12 +231,14 @@ function mast(b,seg){
     const r=p.left-.195
     const h=10.793
     const pos=(s,y)=>at(p,r-s,y)
-    if(b.region.motorways.obscures(p.x+p.nx*r,p.z+p.nz*r,p.y,h+.56,.45,route))return
-    // A local overbridge can cross either the column or its outreach.
-    if(b.region.bridges)for(const arm of [0,1.19,2.51]){
+    // A crossing deck may clear the post but cut through the elbow,
+    // the lens centre or the far end of the housing. Both deck surveys
+    // need the banked road height at each point along the outreach.
+    for(const arm of [0,1.19,2.167,2.51]){
       const [x,y,z]=pos(arm,0)
       const low=y+.79,high=y+h+2.89
-      if(b.region.bridges.obstructs(x,z,low,high,.47))return
+      if(b.region.motorways.obscures(x,z,y,h+.84,.47,route))return
+      if(b.region.bridges?.obstructs(x,z,low,high,.47))return
     }
     const col=0x787c79
     b.pipe(pos(0,-.083),pos(0,h),.126,col,'paint',.065,b.level?5:8)

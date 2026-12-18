@@ -1,6 +1,6 @@
 // Small shops, public-facing studios and dairies on the original
 // residential survey. Keep the measured eaves, tenant positions and
-// continuous public pavement rather than assembling generic shop blocks.
+// continuous public pavement on both sides of each tenancy.
 import {shade} from '../mesh.js'
 import {clamp,noise} from './world.js'
 import {corners,edges,houseWall,roof,fascia} from './roofs.js'
@@ -8,6 +8,9 @@ import {recoverRoof} from './architecture-recovery.js'
 import {commercialUse} from './architecture-retail-use.js'
 import {retailWalk} from './architecture-walk.js'
 import {shopPlan} from './architecture-shop-plan.js'
+import {containerCafe} from './architecture-shop-court.js'
+import {postOffice} from './architecture-shop-post.js'
+import {parkCafe} from './architecture-shop-park.js'
 import {thresholdSite} from './architecture-shop-entry.js'
 import {serviceDoor} from './architecture-garages.js'
 import {storeys} from './architecture-arcades.js'
@@ -168,6 +171,9 @@ function gradeFloor(e,grade,wall){
 export function neighbourhoodShop(b,m,outline,lines,low,under,colour,p){
   const data=commercialUse(m.r)
   if(!data||under!=null||p.special)return null
+  if(m.id===-1091483656)return containerCafe(b,low,data)
+  if(m.id===3686992)return postOffice(b,m,lines,low,data)
+  if(m.id===3985002)return parkCafe(b,m,lines,low,data)
   const r=recoverRoof(m.r),walk=retailWalk(m,b.region)
   if(walk.cover)return null
   const sides=walk.lines||lines
@@ -183,9 +189,18 @@ export function neighbourhoodShop(b,m,outline,lines,low,under,colour,p){
     const floor=gradeFloor(e,grade,f.wall)
     const end=low+f.wall
     b.at(cx,low,cz,e.yaw,()=>face(b,m,sign,f,floor,grade))
-    if(walk.lines){
-      b.face('paint',shade(sign.body,.643),[rim.x,end,rim.z],[e.x,end,e.z],
-        [e.u,end,e.v],[rim.u,end,rim.v])
+    if(walk.lines&&f.shift>.001){
+      // At the ends of an inset one junction can remain on the exact
+      // survey vertex. Close a triangular soffit in that case.
+      const a=[rim.x,end,rim.z],c=[rim.u,end,rim.v]
+      const d=[e.x,end,e.z],k=[e.u,end,e.v]
+      const colour=shade(sign.body,.643)
+      const triangle=(u,v,w)=>{
+        if(Math.abs((v[0]-u[0])*(w[2]-u[2])-(v[2]-u[2])*(w[0]-u[0]))>1e-6)
+          b.face('paint',colour,u,v,w)
+      }
+      triangle(a,d,k)
+      triangle(a,k,c)
     }
     fascia(b,rim,end,skin,sign.body,sign.trim,b.level<2,!skin.style,
       sign.brick?'archBrick':'plaster',f.shift>.18?.076:.183)

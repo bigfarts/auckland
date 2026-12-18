@@ -1,3 +1,4 @@
+import {dividedLanes} from './terrain-lanes.js'
 import {wellesleyPoint as plan,topLevel,firstPortal as west,lastPortal as east,
   edgeLift,section,symondsCanopy,lowerKerb} from './terrain-wellesley-cut.js'
 import {stationStrip} from './night-lamps-strips.js'
@@ -14,6 +15,9 @@ const low=-7.41,high=10.83
 const grey=0xa9a8a1,stone=0xc5c3b8,alloy=0x858e92,ink=0xe8e6d5
 const line=(b,a,c,w,d,col,mat='metal')=>b.line(...a,...c,w,d,col,mat)
 
+const running=[
+  [low,-8.92,.01,2.42,8.92],[3,-8.92,.513,.571,8.92],[high,-8.92,0,.491,8.92]
+]
 function pavement(b){
   const stops=[low,-6,-4,-2,0,1.25,1.667,2.3,3.25,4.36,5.631,6.837,7.62,8.324,9.53,high]
   const strips=[west,-8.92,-4,0,4,8.92,east]
@@ -28,8 +32,10 @@ function pavement(b){
       const side=a===west?-1:c===east?1:0
       const h=side?edgeLift(side,l):0,y=side?edgeLift(side,r):0
       const v=[point(a,l,h),point(c,l,h),point(c,r,y),point(a,r,y)]
-      b.face(side?'path':'road',side?0xc8c5ba:0xe7e6df,...v,v.flatMap(([x,,z])=>[x/(side?2.8:4.65),z/(side?2.8:4.65)]))
-      if(side){
+      b.face(side?'path':'bridgeRoad',side?0xc8c5ba:0xe7e6df,...v,v.flatMap(([x,,z])=>[x/(side?2.8:4.65),z/(side?2.8:4.65)]))
+      if(!side){
+        for(const [x,s] of [[a,l],[c,l],[c,r],[a,r]])dividedLanes(b,running,s,x,3,2,.79)
+      }else{
         const k=8.92*side
         const front=[point(k,l,-.054),point(k,r,-.054),point(k,r,y),point(k,l,h)]
         b.face('kerb',0x9d9c96,...front)

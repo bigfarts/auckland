@@ -124,6 +124,9 @@ export function retailWalk(m,world){
   return plans.get(m)
 }
 export function insideArcade(m,x,z,r,world){
+  // The Silverdale café sits below an upper car park. Its two levels
+  // use the terrain's height-aware retaining and passage checks.
+  if(m.id===-1091483656)return true
   if(m.id===rotundaID||hallSide(m.id)||walkSide(m.id))return true
   if(airportArcade(m.id,x,z,r))return true
   if(porticoArcade(m.id,x,z,r))return true

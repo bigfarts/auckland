@@ -17,7 +17,7 @@ function leaf(g,o,d,width,c,angle,fall,wave,compact,near){
   const length=d.length(),axis=d.clone().normalize()
   const edge=axisFor(axis,angle)
   const normal=cross(edge,axis)
-  const n=compact?3:near?9:5,sides=compact?1:2
+  const n=compact?3:near?9:4,sides=compact?1:2
   const curl=wave*.288
   let previous
   for(let i=0;i<=n;i++){
@@ -53,7 +53,9 @@ function leaf(g,o,d,width,c,angle,fall,wave,compact,near){
 export function gardenTip(compact=false,near=false){
   const g=new Surface(),rnd=jitterSeed(93718)
   const wood=(a,b,r,shade)=>{
-    if(compact||r<.0045){
+    // These twigs are a few millimetres wide. Preserve the round
+    // profile within arm's reach and a two-sided strip farther back.
+    if(!near||r<.0045){
       const v=b.clone().sub(a).normalize()
       const across=axisFor(v,.467)
       const n=cross(across,v)
@@ -167,6 +169,42 @@ export function clipped(g,bark,photos,level,roots,shoots){
   }
 }
 
+// Annual trimming leaves short, densely branched old wood below the
+// fresh outer growth. Stagger the joins down each leader. Converging
+// every twig on the end of a branch leaves a conspicuous bare star.
+function hedgeFork(stems,tip,rnd){
+  const drop=rnd(.051,.978)
+  let nearest=Infinity,base
+  for(const [a,b] of stems){
+    const u=clamp((tip.y-a.y-drop)/(b.y-a.y),.016,rnd(.841,1))
+    const p=between(a,b,u)
+    const d=p.distanceToSquared(tip)*rnd(.681,1.193)
+    if(d<nearest){nearest=d;base=p}
+  }
+  return base
+}
+
+// The sheltered interior is finer and darker than the outer shoots.
+// Retain a small fan at each fork even when the nearby outer leaves
+// unfold, so the clipped shell never looks hollow at arm's length.
+function hedgeHeart(g,level,roots){
+  const rnd=jitterSeed(31451)
+  const n=level?19:64
+  for(let j=0;j<n;j++){
+    const f=(j+.5)/n,angle=turn*j
+    const base=polar(angle,rnd(.151,.579),.544+7.971*f)
+    const v=polar(angle+rnd(-.54,.53),1,rnd(-.197,.658)).normalize()
+    const u=axisFor(v,rnd(-1.126,1.219))
+    const r=rnd(1.896,2.89)*(level?1.143:1)
+    const c=tint(0xbbc297,rnd(.316,.506)*(.687+.413*f))
+    spray(g,base,u,v,r*1.17,r,c,1,1)
+    if(!level)while(roots.length<g.p.length){
+      const i=roots.length
+      roots.push(mix(base.x,g.p[i],.69),mix(base.y,g.p[i+1],.69),mix(base.z,g.p[i+2],.69))
+    }
+  }
+}
+
 // Shape the tips first; for trimmed rows apply the cut in the local
 // frame of the lot boundary. For a domed scrub clump vary shoot length
 // and lean appreciably with height rather than piling up radial cards.
@@ -177,18 +215,20 @@ export function shrub(g,photos,form,level,roots,shoots){
   const center=vec(0,4.69,0),tone=scrub?0xd7ddc6:0xe2edcd
   const row=Math.round(Math.sqrt(count*.246)),sideCount=count-row*row
   const R=trim?3.712:scrub?4.781:4.51
-  const core=[]
+  const core=[],stems=[],fork=jitterSeed(37543)
   for(let j=0;j<12;j++){
     const a=turn*j,t=(j+.173)/12
     const elbow=polar(a,.462+t*.037,.843+t*1.214)
-    const top=polar(a,(1-t)*1.512+.369,1.837+t*5.486)
+    const top=polar(a,(1-t)*1.512+.369,1.837+t*(trim?6.794:5.486))
+    if(trim)stems.push([elbow,top])
     core.push(top)
     if(!level){
       twig(g,root,elbow,.129)
       twig(g,elbow,top,.074)
     }
   }
-  if(level<2)interior(photos,level,roots,shoots,center,trim?3.495:3.83,level?9:38,37432)
+  if(trim&&level<2)hedgeHeart(photos,level,roots)
+  else if(level<2)interior(photos,level,roots,shoots,center,3.83,level?9:38,37432)
   for(let j=0;j<count;j++){
     let end,v
     const r=rnd(1.739,2.417)*(scrub?1.18:1)*[1,1.652,2.29][level]
@@ -200,11 +240,14 @@ export function shrub(g,photos,form,level,roots,shoots){
       v=polar(k*turn,rnd(.139,.551),1).normalize()
     }else{
       const f=(j+.516)/(trim?sideCount:count)
-      const a=turn*j+rnd(-.113,.151)
+      // Space successive shoots around the actual trimmed perimeter.
+      const t=4*((j*.38196601125+.041)%1)
+      const side=Math.floor(t)
+      const a=trim?side*tau/4+Math.atan(2*(t-side)-1)+rnd(-.072,.076):turn*j+rnd(-.113,.151)
       const nz=trim?.556:1.023
       const m=trim?Math.pow(Math.abs(Math.sin(a))**8+Math.abs(Math.cos(a))**8,-.125):
         Math.sqrt(Math.max(.01,1-Math.pow((f-.386)*1.61,2)))
-      const radius=R*m*rnd(trim?.931:.793,1.042)
+      const radius=R*m*rnd(trim?.931:.793,1.042)*(trim?1.031-.063*f:1)
       const y=trim?1.423+f*7.995:1.302+f*8.713
       end=polar(a,radius,y+rnd(-.173,.181))
       v=polar(a+rnd(-.587,.584),1.079-.564*f,
@@ -213,7 +256,10 @@ export function shrub(g,photos,form,level,roots,shoots){
     const u=axisFor(v,rnd(-1.52,1.524))
     const tip=move(end,v,-r*.959)
     const shade=.482+.0534*end.y,bias=rnd(.759,1.123)
-    if(!level){
+    if(!level&&trim){
+      const base=hedgeFork(stems,tip,fork)
+      twig(g,base,tip,fork(.023,.038))
+    }else if(!level){
       let base=core[0]
       for(const point of core)if(tip.distanceToSquared(point)<tip.distanceToSquared(base))base=point
       twig(g,base,tip,.045)

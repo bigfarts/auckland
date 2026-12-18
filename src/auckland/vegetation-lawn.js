@@ -7,7 +7,7 @@ import {plantedWells} from './vegetation-pits.js'
 import {mulchCover,bedsAt,inBed} from './vegetation-mulch.js'
 import {lawnWind} from './vegetation-wind.js'
 import {windTime} from '../materials.js'
-import {fallen,raspFern,fallenDetail,fallenScatter,thatch,clover,plantain,seedHeads} from './vegetation-duff.js'
+import {fallen,raspFern,threadFern,fallenDetail,fallenScatter,thatch,clover,plantain,seedHeads} from './vegetation-duff.js'
 import {Surface,polar,move,tint,tau,vec} from './vegetation-geometry.js'
 
 const reach=q=>q===2?17.875:13.375
@@ -232,7 +232,8 @@ const layers={
   weed:[plantain,'plantChip','plantain',.008],
   clover:[clover,'plantChip','clover',.011],
   grit:[gravel,'plantChip','gravel',.434],
-  ferns:[raspFern,'plantChip','rasp ferns',.031],
+  ferns:[raspFern,'plantChip','rasp ferns',.051],
+  threads:[threadFern,'plantChip','thread ferns',.328],
   duff:[fallen,'plantDuff','litter',.314]
 }
 
@@ -388,7 +389,7 @@ class Sward extends T.LOD{
     const pitch=4*Math.max(1,Math.ceil(.093*ppm)),line=width*pitch
     const ia=Math.max(0,Math.floor(px-edge)),ib=Math.min(size,Math.ceil(px+edge))
     const ja=Math.max(0,Math.floor(pz-edge)),jb=Math.min(size,Math.ceil(pz+edge))
-    let count=0,scattered=0,chips=0,ferns=0,fineCount=0,blooms=0,weeds=0
+    let count=0,scattered=0,chips=0,ferns=0,threads=0,fineCount=0,blooms=0,weeds=0
     for(let j=ja;j<jb;j++)for(let i=ia;i<ib;i++){
       const distance=Math.max(0,Math.abs(px-i-.5)-.5)**2+Math.max(0,Math.abs(pz-j-.5)-.5)**2
       const pattern=layouts[hash(x+i,z+j,47327)&63]
@@ -431,9 +432,9 @@ class Sward extends T.LOD{
         const basalt=blue>78
         // Let the gaps among the leaves vary with the light and slope.
         // On bare lava the ground remains visible between the clumps.
-        if(forest&&roll>(basalt?.083:.423+growth*.114))continue
-        const fern=forest&&!basalt&&roll<.009+.0127*growth
-        const duff=forest?!fern&&roll<.187:canopy&&shape<.00069*blue
+        if(forest&&roll>(basalt?.083:.448+growth*.137))continue
+        const fern=forest&&!basalt&&roll<.027+.039*growth
+        const duff=forest?!fern&&roll<.233-.031*growth:canopy&&shape<.00069*blue
         const shoots=forest&&!fern&&!duff
         const dx=a-col*step,dz=b-row*step,first=dx+dz<=step
         if(replaced&(first?1:2))continue
@@ -441,28 +442,28 @@ class Sward extends T.LOD{
         if(y<(stony?.073:.482)||d+(py-y-.127)**2>pattern[idx+3])continue
         const sx=first?sx0:sx1,sz=first?sz0:sz1
         if(Math.abs(sx)+Math.abs(sz)>1.83)continue
-        const hue=fern||shoots?shape:forest&&duff?roll*5.31:roll
+        const hue=fern||shoots?shape:forest&&duff?roll*4.28:roll
         const spread=forest?.649+.623*shape+.147*growth:
           (.871+shape*.322+growth*.09)*(stony?margin?1.328:.786:1)
         const c=pattern[idx+4]*spread,s=pattern[idx+5]*spread
-        const layer=duff?'duff':fern?'ferns':stony?'grit':'grass'
+        const layer=duff?'duff':fern?'ferns':shoots?'threads':stony?'grit':'grass'
         const mesh=this[layer]||this.create(layer)
         const matrix=mesh.instanceMatrix.array,colours=mesh.instanceColor.array
-        const index=duff?scattered++:fern?ferns++:stony?chips++:count++
+        const index=duff?scattered++:fern?ferns++:shoots?threads++:stony?chips++:count++
         if(index>=mesh.instanceMatrix.count)continue
         const t=index*16
         matrix[t]=c
         matrix[t+1]=sx*c-sz*s
         matrix[t+2]=-s
         const clipped=!stony&&!forest&&!duff&&!pasture
-        const height=clipped?.693+.174*roll:margin?1.395:shoots?1.287:duff&&!forest?.933:1
+        const height=clipped?.693+.174*roll:margin?1.395:shoots?1.287:fern?.798+shape*.427:duff&&!forest?.933:1
         matrix[t+5]=(.688+.597*shape+.191*growth)*height
         matrix[t+8]=s
         matrix[t+9]=sx*s+sz*c
         matrix[t+10]=c
         matrix[t+12]=a;matrix[t+13]=y+(duff?.1336:stony?.134:.127);matrix[t+14]=b
-        colours[index*3]=stony?.856+.413*shape:(.716+.409*hue-.141*growth)*(shoots?.626:1)
-        colours[index*3+1]=(.899+.193*hue+.061*growth)*(shoots?.614:1)
+        colours[index*3]=stony?.856+.413*shape:(.716+.409*hue-.141*growth)*(shoots?.861:1)
+        colours[index*3+1]=(.899+.193*hue+.061*growth)*(shoots?.91:1)
         if(pasture){
           // Keep the blade tips and the straw at their roots aligned to
           // the soil map, particularly across a narrow grazing contour.
@@ -508,6 +509,7 @@ class Sward extends T.LOD{
     if(this.duff)this.publish(this.duff,scattered,px,py,pz,edge)
     if(this.grit)this.publish(this.grit,chips,px,py,pz,edge)
     if(this.ferns)this.publish(this.ferns,ferns,px,py,pz,edge)
+    if(this.threads)this.publish(this.threads,threads,px,py,pz,edge)
   }
   publish(mesh,count,px,py,pz,edge){
     mesh.visible=count>0

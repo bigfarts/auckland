@@ -19,6 +19,8 @@ import {footpathTrees} from './vegetation-pits.js'
 import {surveyedWell} from './vegetation-wells.js'
 import {falsePeak} from './vegetation-returns.js'
 import {recoverStems} from './vegetation-recovery.js'
+import {slopeRoot} from './vegetation-escarpment.js'
+import {civicTrees} from './vegetation-civic.js'
 import {groundStep,meshVertex,retainedHeight} from './streetscape-height.js'
 import {nearAlbert,across} from './streetscape-albert-levels.js'
 import {accessPaths,forecourts,forecourtBays} from './streetscape-access.js'
@@ -236,8 +238,12 @@ export class PlantingSite{
     const {block:b,world}=this
     const root=this.findRoot(t)
     if(!root)return
-    const {x,z,beside}=root
-    const y=b.ground(x,z)
+    const soil=b.ground(root.x,root.z)
+    const bank=world.motorways?.near(root.x,root.z)?.length&&
+      slopeRoot(this,t,root,soil,trunkSize(t)?stemRadius(t):0)
+    const {x,z,beside}=bank||root
+    const y=bank?bank.y:soil
+    if(bank)t={...t,h:bank.h,bankRoot:true}
     const bridge=world.bridges.at(x,z,y,null,t.wet?Math.max(.79,t.rx*.763):.79)
     if(bridge&&!bridge.freeway&&bridge.height<y+t.h+1.2)return
     if(world.motorways?.obscures(x,z,y,t.h,Math.min(1.43,.35*t.rx)))return
@@ -323,6 +329,7 @@ export function* resolvedTrees(site,pad=0,withPits=true){
     }
   }
   yield* libraryCanopy(site,r)
+  yield* civicTrees(site,r)
   yield* plazaCanopy(site,r)
   yield* marketCanopy(site,r)
   yield* asbCanopy(site,r)

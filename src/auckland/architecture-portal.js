@@ -54,6 +54,17 @@ function threshold(b,l,r,base,d,q){
   }
 }
 
+// A street-level entrance without a recessed porch still needs an aisle.
+// Store the door bay in the same spare UV lanes as a recessed portal so
+// that the room and its shelves remain still on a change of detail level.
+export function flatEntryGlass(b,left,right,entry,count,base,head,z,stock,salt,glass){
+  const door=entry>=0&&entry<7&&count<64?entry+1:0
+  const u=(32+stock)*512+door*64
+  const v=((salt&15)*64+clamp(count,1,63))*128
+  b.face('urbanGlass',glass,[left,base,z],[right,base,z],[right,head,z],[left,head,z],
+    [u,v,u+count,v,u+count,v+1,u,v+1],[.618,.618,.946,.946])
+}
+
 export function entryGlass(b,q,left,right,entry,count,base,top,head,stock,salt,glass,frame){
   const size=(right-left)/count
   const {bevel:t,depth:d}=q

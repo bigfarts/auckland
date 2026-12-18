@@ -8,12 +8,18 @@ import assert from 'node:assert/strict'
 
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.json':'application/json',
   '.wasm':'application/wasm','.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.mp3':'audio/mpeg'}
-let failures=0
+let failures=0,workerDownloads=0
+const retryWorker=!!process.env.RETRY_WORKER
 const interrupts=Number(process.env.RECOVERY)||0
 const unloaded=new Set(process.env.RETRY_ASSETS?['/auckland/public/assets/daylight.bin','/auckland/public/assets/road_diff.jpg']:[])
 const recovered=new Set()
 const serve=createServer(async(req,res)=>{
   const path=new URL(req.url,'http://localhost').pathname
+  if(retryWorker&&path==='/auckland/src/auckland/build-worker.js'&&workerDownloads++===0){
+    res.writeHead(503,{'Cache-Control':'no-store'})
+    res.end()
+    return
+  }
   if(unloaded.delete(path)){
     res.writeHead(503)
     res.end()
@@ -43,7 +49,7 @@ try{
   page.setDefaultTimeout(100000)
   page.on('pageerror',e=>{console.log('JS',e.message.slice(0,410));errors.push(e.message.slice(0,210))})
   page.on('console',m=>{
-    if((interrupts&&failures<=interrupts||process.env.RETRY_ASSETS)&&m.text().includes('503'))return
+    if((interrupts&&failures<=interrupts||retryWorker||process.env.RETRY_ASSETS)&&m.text().includes('503'))return
     if(m.type()==='error'&&errors.length<6){console.log('GL',m.text().slice(-510));errors.push(m.text().slice(-260))}
     else if(m.type()==='warning'&&/unavailable|failed|Failed/.test(m.text()))console.log(m.text().slice(0,142))
   })
@@ -72,6 +78,13 @@ try{
   console.log('First view',Date.now()-begin,'ms',n,'requests',data,'sheets',await page.locator('#street').textContent())
   if(process.env.OUT)await page.screenshot({path:process.env.OUT+'Arrival.jpg',quality:95})
   if(interrupts)assert.equal(failures,interrupts+1)
+  if(retryWorker){
+    assert(workerDownloads>=2)
+    assert.equal(await page.evaluate(()=>performance.getEntriesByType('navigation')[0]?.type),'navigate')
+    const state=await page.evaluate(()=>[region.workers.length,region.stats.jobs,!!region.failure,region.pending.size])
+    assert.equal(state[0],2)
+    assert(state[1]>0&&!state[2]&&!state[3])
+  }
   if(process.env.RETRY_ASSETS){
     assert.equal(unloaded.size,0)
     assert.equal(recovered.size,2)

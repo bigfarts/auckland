@@ -166,9 +166,31 @@ function scatter(site,x,z,r,rnd,canopy){
   }
 }
 
-export function plantingBed(site,x,z,r,key,canopy=false){
+// A clipped strip collects a few pieces of older and newly trimmed
+// growth. Keep them on the soft shoulder, away from entries and gates.
+function cuttings(site,x,z,along,depth,c,s,rnd){
+  const b=site.block
+  for(let i=0;i<4;i++){
+    const u=along*rnd(-.662,.664),v=depth*rnd(.711,1.047)*(i%2?-1:1)
+    const px=x+u*c+v*s,pz=z-u*s+v*c
+    if(!site.clear(px,pz,.098)||site.paved(px,pz))continue
+    const angle=rnd(0,tau),length=rnd(.027,.068)
+    const o=vec(px,site.elevation(px,pz)+.148,pz)
+    const dir=polar(angle,length),side=polar(angle+.5*Math.PI,1)
+    const colour=i%3===0?0x796139:i%2?0x7f8034:0x757447
+    fallen(site,b.batch('plantLitter'),o,dir,side,length,tint(colour,rnd(.57,1.27)),rnd)
+  }
+}
+
+export function plantingBed(site,x,z,r,key,canopy=false,row=null){
   const b=site.block
   if(b.level)return
+  // Follow the axis and width of each hedge span. Neighbouring beds
+  // overlap a little, including across a 60 metre stream boundary.
+  const along=row?clamp(row.rx*1.184+.053,.276,.867):r
+  const depth=row?clamp(row.rz*1.197+.107,.357,.831):r
+  const bound=Math.max(along,depth)
+  r=bound
   r=site.bedRadius(x,z,r,1.63,.203)
   if(r<.24)return
   const y=site.elevation(x,z)
@@ -185,14 +207,24 @@ export function plantingBed(site,x,z,r,key,canopy=false){
   const centre=g.p.length/3
   b.vert(g,vec(x,y+.141+lift,z),normal,c,0,0,canopy?.397:.708)
   const angle=rnd(0,tau)
+  const c0=row?Math.cos(row.yaw):1,s0=row?Math.sin(row.yaw):0
+  const clip=row&&!site.clear(x,z,r*1.119)
   for(let i=0;i<steps;i++){
     const a=i*tau/steps,dx=Math.cos(a),dz=Math.sin(a)
-    let amount=r*rnd(.789,1.139)*(1+.116*Math.cos(2*a+angle))
-    if(canopy){
+    const ex=row?(dx*along*c0+dz*depth*s0)/bound:dx
+    const ez=row?(dz*depth*c0-dx*along*s0)/bound:dz
+    let amount=row?r*rnd(.916,1.063):r*rnd(.789,1.139)*(1+.116*Math.cos(2*a+angle))
+    if(clip){
+      for(let k=0;k<6;k++){
+        const u=x+ex*amount,v=z+ez*amount
+        if(site.clear(u,v,.048)&&!site.paved(u,v))break
+        amount*=.728
+      }
+    }else if(canopy){
       for(let k=0;k<4&&!site.clearOfPaths(x+dx*amount,z+dz*amount,.026);k++)amount*=.748
     }
     for(const ring of [.517,1]){
-      const u=x+ring*dx*amount,v=z+ring*dz*amount
+      const u=x+ring*ex*amount,v=z+ring*ez*amount
       const h=site.elevation(u,v)+.14+lift*(1-ring)**2
       const light=canopy?.54+.537*ring:.791+.209*ring
       b.vert(g,vec(u,h,v),normal,c,dx*ring,dz*ring,light)
@@ -200,7 +232,8 @@ export function plantingBed(site,x,z,r,key,canopy=false){
     const j=centre+1+i*2,k=centre+1+((i+1)%steps)*2
     g.i.push(centre,k,j,j,k,k+1,j,k+1,j+1)
   }
-  if(b.quality)scatter(site,x,z,r,rnd,canopy)
+  if(b.quality&&row)cuttings(site,x,z,along*r/bound,depth*r/bound,c0,s0,rnd)
+  else if(b.quality)scatter(site,x,z,r,rnd,canopy)
 }
 
 // Small upright breathing roots emerge through the mud around established

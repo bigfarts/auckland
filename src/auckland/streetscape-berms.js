@@ -59,16 +59,22 @@ function stroke(g,{points:p,half}){
 // part of that pad. All road, path and driveway masks still win.
 export function berms(g,b,radius){
   const plantings=[]
+  let wide=false
   g.save()
   g.lineCap='butt'
-  g.strokeStyle='#00ff00'
+  // Reserve 254 for an extension of the walking strip. The joint
+  // pass can then reach the full pour without crossing another walk.
+  g.strokeStyle='#00fe00'
   for(const run of runs(b.region,b.cx,b.cz,radius)){
     if(run.grass)plantings.push(run)
-    else stroke(g,run)
+    else{
+      stroke(g,run)
+      wide=true
+    }
   }
   g.restore()
-  if(!plantings.length)return
-  return ({cx,cz,nx,nz,w,depth})=>{
+  if(!plantings.length)return {wide}
+  function plant({cx,cz,nx,nz,w,depth}){
     const h=w*.5+.53
     const x=cx-nz*h,z=cz+nx*h,u=cx+nz*h,v=cz-nx*h
     const a=Math.min(x,u)+Math.min(0,nx*depth),c=Math.max(x,u)+Math.max(0,nx*depth)
@@ -90,4 +96,5 @@ export function berms(g,b,radius){
     }
     if(clip)g.restore()
   }
+  return {wide,plant}
 }

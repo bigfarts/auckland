@@ -70,6 +70,50 @@ function symbol(c,x,y,d,colour,mark){
 }
 
 export function shopFace(ctx,s,w,h,colour,bg){
+  if(s==='Cornwall Park Cafe'&&bg==null&&w<h*1.85){
+    ctx.fillStyle=hex(colour)
+    ctx.font='600 '+h*.302+'px Georgia, serif'
+    ctx.textBaseline='middle'
+    ctx.textAlign='left'
+    for(const [i,word] of ['CORNWALL','PARK','CAFE'].entries())
+      ctx.fillText(word,w*.044,h*(.192+i*.308),w*.913)
+    return
+  }
+  // Painted steel panel on the lower terrace at Silverdale. The header
+  // and footer occupy opposite corners of the same weathering steel.
+  if(s==='The Container Cafe'&&bg==null&&w/h<4){
+    ctx.fillStyle=hex(colour)
+    ctx.textBaseline='middle'
+    ctx.textAlign='left'
+    ctx.font='700 '+h*.177+'px Georgia, serif'
+    ctx.fillText('THE',w*.018,h*.179,w*.159)
+    ctx.font='bold '+h*.576+'px Georgia, serif'
+    ctx.fillText('Container',w*.016,h*.517,w*.956)
+    ctx.textAlign='right'
+    ctx.font='bold '+h*.152+'px Arial, sans-serif'
+    ctx.letterSpacing=h*.034+'px'
+    ctx.fillText('CAFE',w*.973,h*.889,w*.335)
+    return
+  }
+  // The former post office retains its narrow gable board. Its side
+  // panels carry the same words arranged in a shorter lock-up.
+  if(s==='Wise Fox Food Co'&&bg==null){
+    ctx.fillStyle=hex(colour)
+    ctx.textBaseline='middle'
+    ctx.textAlign='center'
+    const narrow=w<h*3
+    ctx.font='600 '+Math.min(h*.617,w*.162)+'px Arial, sans-serif'
+    ctx.letterSpacing=Math.min(h*.042,w*.014)+'px'
+    ctx.fillText('WISE FOX',w*(narrow?.5:.459),h*(narrow?.421:.531),w*(narrow?.924:.747))
+    ctx.font='600 '+Math.min(h*.176,w*.108)+'px Arial, sans-serif'
+    ctx.letterSpacing=.007*w+'px'
+    if(narrow)ctx.fillText('FOOD CO',w*.5,h*.73,w*.646)
+    else{
+      ctx.fillText('FOOD',w*.883,h*.397,w*.104)
+      ctx.fillText('CO',w*.883,h*.619,w*.104)
+    }
+    return
+  }
   let n=3817
   for(let i=0;i<s.length;i++)n=(Math.imul(n,16777619)^s.charCodeAt(i))>>>0
   const glass=bg==null

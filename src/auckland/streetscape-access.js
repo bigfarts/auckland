@@ -14,6 +14,9 @@ import {garageAccess} from './architecture-access.js'
 import {retailWalk} from './architecture-walk.js'
 import {schoolBuilding} from './architecture-schools.js'
 import {publicShell} from './architecture-public-data.js'
+import {attachedCandidate,attachedPlan} from './architecture-attached.js'
+import {attachedLinks} from './streetscape-attached.js'
+import {shopAprons} from './streetscape-hardstand.js'
 import {commercialUse} from './architecture-retail-use.js'
 import {crossesCourt} from './streetscape-courts.js'
 import {corners,edges} from './roofs.js'
@@ -183,7 +186,7 @@ function avoidStem(world,q,p){
 // Fill just the thin unplantable gap between parallel runs. The apron
 // follows the measured door alignment instead of a building-sized box.
 function garageLanding(world,drive,p){
-  if(!drive||!p||drive.side||drive.joined||p.joined)return
+  if(!drive||!p||drive.side||!drive.unit&&(drive.joined||p.joined))return
   const {ax,az,bx,bz,half}=drive,len=Math.hypot(bx-ax,bz-az)
   const tx=(bx-ax)/len,tz=(bz-az)/len
   const a=(p.ax-ax)*tx+(p.az-az)*tz,c=(p.bx-ax)*tx+(p.bz-az)*tz
@@ -262,6 +265,7 @@ function plan(b,m){
   // Cathedral's west wing have dedicated courts, despite the house tag.
   if(dismantled.has(m.id)||m.id===3969914||m.id===4014975||m.id===4014979||m.id===-166256927287)return
   if(![1,2,9].includes(m.r[6])||publicShell(m.r)||commercialUse(m.r)||schoolBuilding(m,b.region))return
+  if(attachedCandidate(m.r)&&attachedPlan(b.region,m))return
   const f=frontage(b,m)
   if(!f?.near||!f.front||!f.door&&!f.garage)return
   if(!f.units?.length)return frontageAt(b,m,f)
@@ -363,17 +367,20 @@ export function frontagePlan(b,m){
   return item
 }
 
-// Deck entrances can be much farther from the building centroid than
-// a house drive. Index their surveyed outlines by extent, not centroid.
-const decks=new WeakMap(),deckPaths=new WeakMap()
-function garages(s){
-  if(!decks.has(s)){
+// A terrace end or deck entrance can be much farther from the centroid
+// than a house drive. Index their actual building bounds, not centroids.
+const longRows=new WeakMap(),deckPaths=new WeakMap()
+function longFronts(s){
+  if(!longRows.has(s)){
     const list=[]
-    for(const r of s.b)if(r[6]===10&&r[3]>=20||r[0]===4022101)
-      list.push({id:r[0],r,s,...pathBounds(r[1],.1,s.x,s.z)})
-    decks.set(s,list)
+    for(let i=0;i<s.b.length;i++){
+      const r=s.b[i]
+      if(!(r[6]===10&&r[3]>=20||r[0]===4022101||attachedCandidate(r)))continue
+      list.push(s.houses?.[i]||{id:r[0],r,s,...pathBounds(r[1],.1,s.x,s.z)})
+    }
+    longRows.set(s,list)
   }
-  return decks.get(s)
+  return longRows.get(s)
 }
 const rampRoad=r=>r.k>=3&&r.k<=9&&!(r.flags&6)
 function carparkDrives(w,m){
@@ -418,9 +425,12 @@ export function accessPaths(b,padMetres=0){
     }
   }
   for(const s of b.region.near(b.cx,b.cz,r+172)){
-    for(const m of garages(s)){
+    for(const m of longFronts(s)){
       if(m.a>b.cx+r+31||m.c<b.cx-r-31||m.b>b.cz+r+31||m.d<b.cz-r-31)continue
-      for(const path of carparkDrives(b.region,m))
+      const faces=attachedCandidate(m.r)&&attachedPlan(b.region,m)
+      if(!faces&&m.r[6]!==10&&m.id!==4022101)continue
+      const links=faces?attachedLinks(b.region,m,faces,garageLanding):carparkDrives(b.region,m)
+      for(const path of links)
         if(nearSegment(b.cx,b.cz,path.ax,path.az,path.bx,path.bz)<(r*1.415+path.half)**2)paths.push(path)
     }
   }
@@ -608,11 +618,15 @@ function apronPlan(region,m){
   // The historic Sonoma and University House on Princes have gated
   // garden frontages. Their office/retail tags do not imply a car park.
   if(m.id===3973006||m.id===3973002)return
+  // The Container Cafe sits below the car park, against a retaining
+  // wall. The mapped waterside approach already reaches the terrace.
+  if(m.id===-1091483656)return
   if(dismantled.has(m.id))return
   if(apronCache.has(m))return apronCache.get(m)
   const mappedShop=!!commercialUse(m.r)
   const k=mappedShop?4:m.r[6]
   if(k!==3&&k!==4&&k!==5&&k!==6&&k!==10&&k!==11)return
+  if(k===3&&attachedCandidate(m.r)&&attachedPlan(region,m))return
   const walk=retailWalk(m,region)
   // The apartment podium at 428 Dominion Road fronts continuous
   // retail paving on Dominion and Herbert, despite its residential tag.
@@ -647,6 +661,7 @@ function apronPlan(region,m){
     if(mappedShop)walkAprons(region,m,e,pads,walk.lines&&outer[index])
     if(depth>=13.56&&Math.abs(p.road.tx*nx+p.road.tz*nz)<.342&&(!longest||w>longest.w))longest=row
   }
+  if(mappedShop)shopAprons(m.id,pads)
   // The rear of the Wynyard Pavilion is an open dining terrace.
   const item={pads,stalls:longest&&m.id!==3955090?bays(region,m,longest):[]}
   if(m.a>m.s.x+34&&m.c<m.s.x+1166&&m.b>m.s.z+34&&m.d<m.s.z+1166)apronCache.set(m,item)

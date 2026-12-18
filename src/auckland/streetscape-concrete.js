@@ -3,14 +3,16 @@
 // the surveyed surface keeps even steep slabs exactly on the ground.
 import {noise} from './world.js'
 
-export function concreteRun(b,mask,size){
+export function concreteRun(b,mask,size,wide=false){
   const ppm=size/(b.size+4),pixel=1/ppm
   const ox=b.ox-2+.5*pixel,oz=b.oz-2+.5*pixel
   const apron=.51*pixel
   return (ax,az,bx,bz,station,pitch,width,way,green=255)=>{
     const dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz)
     const extension=green===255?1.187:.107
-    const radius=width*.5+extension
+    const field=width*.5+extension
+    const berm=wide&&green===255&&width===1.69
+    const radius=berm?5.14:field
     if(length<.005||Math.max(ax,bx)<ox-radius||Math.min(ax,bx)>ox+b.size+4+radius)return
     const lo=Math.max(0,Math.ceil((Math.min(az,bz)-radius-oz-.381)*ppm))
     const hi=Math.min(size-1,Math.floor((Math.max(az,bz)+radius-oz+.381)*ppm))
@@ -55,12 +57,25 @@ export function concreteRun(b,mask,size){
         left=Math.max(left,Math.min(a,c));right=Math.min(right,Math.max(a,c))
       }
       for(let i=Math.ceil(left),k=(i+j*size)*4;i<=right;i++,k+=4){
-        if(mask[k]||mask[k+1]!==green||mask[k+2])continue
+        if(mask[k]||mask[k+2])continue
+        const poured=berm&&mask[k+1]===254
+        if(!poured&&mask[k+1]!==green)continue
         const t=u+i*pixel*tx,d=v+i*pixel*tz
+        const away=Math.abs(d)
+        if(!poured&&away>field)continue
         const f=(start+t)/pitch,n=Math.floor(f)
         const gap=Math.abs(f-n-.5)
-        const join=(.5-gap)*pitch
+        let join=(.5-gap)*pitch
         let tone=shades[n]
+        const side=d<0?-1:1
+        // A wide shopfront is cast in bays parallel to the walking
+        // line. Carry the transverse scores to the actual parking
+        // edge and add only the longitudinal joints within that pour.
+        if(berm&&away>width*.5-.117&&(poured||mask[k+1+side*shoulder]===254)){
+          const strip=away-width*.5
+          join=Math.min(join,Math.abs(strip-width*Math.round(strip/width)))
+          if(strip>.022)tone+=strip>width?-1:2
+        }
         if(join<.136){
           // Store the coverage of the saw cut and its trowelled border.
           // Near the observer one fine texel spans about two centimetres.
@@ -68,8 +83,7 @@ export function concreteRun(b,mask,size){
           else if(join<edge+.033)tone-=2
           else tone+=1
         }
-        const side=d<0?-1:1
-        if(Math.abs(d)>width*.5-.28){
+        if(away>width*.5-.28){
           if(mask[k+1+side*across]<green-9)tone+=8
           else if(mask[k+1+side*shoulder]<green-9)tone+=3
         }

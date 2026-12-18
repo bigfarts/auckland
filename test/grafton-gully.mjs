@@ -150,7 +150,12 @@ for(const level of [0,1,2]){
     for(const array of [batch.p,batch.n,batch.u,batch.c])assert(array.every(Number.isFinite))
     triangles+=batch.i.length/3
   }
-  const road=b.batches.get('road')
+  const road=b.batches.get('bridgeRoad')
+  assert.equal(road.lining.length*3,road.p.length*4)
+  for(let i=0;i<road.lining.length;i+=4){
+    const [x,w,n,k]=road.lining.slice(i,i+4)
+    assert(Number.isFinite(x)&&w>=2.6&&w<=5.5&&n===5&&k>=0&&k<=1)
+  }
   assert(road.i.length>3000)
   for(let i=1;i<road.n.length;i+=3)assert(road.n[i]>.91)
 }

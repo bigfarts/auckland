@@ -1,4 +1,4 @@
-import {eden,remuera,mary,birkenhead,teAtatu,fireCourt as fire} from './architecture-public-walk.js'
+import {eden,remuera,mary,birkenhead,teAtatu,panmure,fireCourt as fire} from './architecture-public-walk.js'
 
 // The source imagery resolves these broad sealed approaches. Fill the
 // ground mask before the path, kerb and road layers so their surveyed edges
@@ -47,6 +47,18 @@ function parish(g){
 
 export function paintPublic(g,b){
   if(near(b,mary,41))parish(g)
+  if(near(b,panmure,59)){
+    local(g,panmure)
+    concrete(g,-3.067,1.483,6.192,9.626,4,6)
+    concrete(g,-7.678,6.314,4.622,4.798,3,3)
+    concrete(g,9.507,-2.15,8.723,2.49,6,2)
+    g.restore()
+    local(g,{x:9246.45,z:4863.3,c:.965405643,s:.26075265})
+    concrete(g,-16.207,3.436,31.827,1.862,17,1)
+    g.fillStyle='#00edff'
+    g.fillRect(-19.781,9.807,29.406,21.531)
+    g.restore()
+  }
   if(near(b,teAtatu,89)){
     local(g,teAtatu)
     concrete(g,-15.763,-.23,26.957,3.093,18,2)
