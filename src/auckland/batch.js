@@ -1,8 +1,8 @@
 // CPU-side builders run in a dedicated worker. Each chunk uses local
 // metre coordinates, even on the outer islands 100 km from the origin.
-import * as T from '../../vendor/three/three.module.js'
+import * as T from '../../vendor/three/three.core.js'
 import {Build,V} from '../mesh.js'
-import {clamp} from './world.js'
+import {clamp} from './world-math.js'
 const scales={bark:2.4,plaster:2,rock:2,brick:3,siding:2.4,roof:.615,road:4.65,path:2.8,aggregate:2.45,tidalConcrete:1.614}
 const materials=new Proxy({compact:true},{
   get(cache,key){

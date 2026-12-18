@@ -4,7 +4,7 @@
 // https://www.johngillon.co.nz/index.php/2021/02/04/te-onewa-northcote-wharf-opens/
 // https://ourauckland.aucklandcouncil.govt.nz/news/2021/02/te-onewa-northcote-point-wharf-re-opened-and-dual-named/
 import {wharfX,wharfZ,wharfAngle,boards,rampStart,rampEnd,rampY,rampZ,apronStart,apronEnd,apronY} from './onewa-levels.js'
-import {hash,jitterSeed} from './world.js'
+import {hash,jitterSeed} from './world-math.js'
 
 const pearl=0xd7d6cf,frame=0xacaead,steel=0x667073,iron=0x393b39,stain=0xad7540
 const pile=0x4a4743,timber=0xbf8b55,wood=0x995c30

@@ -12,7 +12,7 @@ function glassFace(b,x,y,z,w,h,tint,region=[0,0,1,1]){
   const [u,v,s,t]=region
   b.face('housePane',tint,[l,a,z],[r,a,z],[r,c,z],[l,c,z],[u,v,s,v,s,t,u,t])
 }
-const front=(b,l,r,a,c,z,col)=>b.face('paint',col,[l,a,z],[r,a,z],[r,c,z],[l,c,z])
+const front=(b,l,r,a,c,z,col,tones=null)=>b.face('paint',col,[l,a,z],[r,a,z],[r,c,z],[l,c,z],null,tones)
 
 // The head has a projecting weather cap, a narrow drip and the lip of
 // the head flashing. A brick sill is sloped and projects past its jambs.
@@ -126,6 +126,23 @@ function partition(p,win){
   return seed>.43?[0,.5,1]:[0,.381,1]
 }
 
+// The glass behind a row of fixed lights is a single sheet in the mesh.
+// Record the true rail height and any regular mullions for its light mask.
+// Never extend a rail across the undivided centre of a picture window.
+function traceBars(win,parts,meeting){
+  const bays=parts.length-1
+  let posts=bays-1
+  for(let i=1;i<bays;i++)if(Math.abs(parts[i]-i/bays)>.003)posts=0
+  // A single offset post leaves a side-opening light. The four
+  // remaining codes place it 2/16 or 3/16 either side of centre.
+  if(bays===2&&!posts){
+    const offset=(parts[1]-.5)*16,d=Math.round(Math.abs(offset))
+    if((d===2||d===3)&&Math.abs(Math.abs(offset)-d)<.11)posts=2+d+(offset>0?2:0)
+  }
+  const rail=meeting?Math.round(meeting*64):0
+  win.glassBars=8*Math.min(63,rail)+posts
+}
+
 // Use the same pane widths and mullion heights beyond the reveal LOD.
 // These are flat strips with a single physical sill and a head flashing.
 export function groupedLight(b,p,win){
@@ -136,6 +153,7 @@ export function groupedLight(b,p,win){
     p.eraStyle==='postwar'?.678:p.eraStyle==='colonial'?.5:p.eraStyle==='country'?.698:.751)
   const X=t=>x+w*(t-.5),Y=t=>y+h*(t-.5)
   const image=p.eraStyle==='ranch'&&!sliding&&parts.length===4&&!win.transom
+  traceBars(win,parts,image?null:transom)
   for(const t of parts)front(b,X(t)-.031,X(t)+.031,a-.032,c+.032,.119,p.frame)
   for(const v of [a,c])front(b,l,r,v-.029,v+.029,.116,p.frame)
   if(transom){
@@ -219,12 +237,14 @@ function framedLight(b,p,win,z){
   const j=seed>.872?parts.length-2:0
   const divided=p.bungalow&&seed>.27||postwar&&p.salt%5===1&&seed>.482
   const rail=meeting!=null?Y(meeting):0
+  const picture=ranch&&!sliding&&parts.length===4&&!win.transom
+  traceBars(win,parts,picture?null:meeting)
   glassFace(b,x,y,z,w+.02,h+.02,tint)
   // Narrow putty bead or dry glazing gasket behind the moving section.
   for(const t of parts){
     const u=X(t)
     if(compact){
-      if(t>0&&t<1)front(b,u-s,u+s,a,c,z+.029,frame)
+      if(t>0&&t<1)front(b,u-s,u+s,a,c,z+.029,frame,[.872,.942,.874,.794])
     }
     else{
       front(b,u-s-.008,u+s+.008,a,c,z+.009,wood?putty:seal)
@@ -238,11 +258,10 @@ function framedLight(b,p,win,z){
   if(meeting){
     // On a ranch picture-window the upper lights pivot independently
     // at both ends. Leave the large fixed pane in the centre unbroken.
-    const picture=ranch&&!sliding&&parts.length===4&&!win.transom
     const spans=picture?[[l,X(parts[1])],[X(parts[2]),r]]:[[l,r]]
     for(const [left,right] of spans){
       front(b,left,right,rail-s-.008,rail+s+.008,z+.013,wood?putty:seal)
-      if(compact)front(b,left,right,rail-s,rail+s,z+.044,frame)
+      if(compact)front(b,left,right,rail-s,rail+s,z+.044,frame,[.748,.748,.976,.976])
       else bead(b,left,right,rail-s,rail+s,z+.012,z+.057,frame)
     }
     if(colonial&&h>.831){

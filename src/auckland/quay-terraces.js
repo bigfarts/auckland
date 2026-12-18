@@ -1,5 +1,5 @@
-import {ShapeUtils,Vector2} from '../../vendor/three/three.module.js'
-import {within,pathBounds} from './world.js'
+import {ShapeUtils,Vector2} from '../../vendor/three/three.core.js'
+import {within,pathBounds} from './world-math.js'
 import {profile} from './quay-profile.js'
 import {plazaBeds,soundings,kupenga,grating,terrace,tread,head,basin,plazaOutline,deckTop,drop,heritage,plazaLights,west,westOutline,westLocal,kiosks,kioskWall} from './quay-plaza.js'
 

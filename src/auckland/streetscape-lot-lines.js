@@ -1,6 +1,8 @@
 // Decimetric lot boundaries. Primary parcels identify the alignment,
 // not the location or owner of a real fence. The pack contains only
 // candidate spans and short setback guides. Decode bins on first use.
+import {groundAt} from './streetscape-height.js'
+import {serviceRailAt} from './terrain-service-ridges.js'
 import {aoteaParcel} from './terrain-parking.js'
 import {druryParcel} from './station-drury-site.js'
 import coats from './streetscape-lot-caps.js'
@@ -132,7 +134,9 @@ export function lotFront(world,x,z,tx,tz,nx,nz,path,depth,nominal){
 }
 
 export function localEdge(b,x,z,tx,tz){
-  const ground=(t,d=0)=>b.ground(x+tx*t-tz*d,z+tz*t+tx*d)+.132
+  const ground=b?.level===0&&serviceRailAt(x,z,tx,tz)
+    ?(t,d=0)=>groundAt(b,x+tx*t-tz*d,z+tz*t+tx*d)+.132
+    :(t,d=0)=>b.ground(x+tx*t-tz*d,z+tz*t+tx*d)+.132
   const distance=(a,c)=>(a-x)*tx+(c-z)*tz
   const normal=(a,c)=>-(a-x)*tz+(c-z)*tx
   return {x,z,tx,tz,yaw:Math.atan2(-tz,tx),ground,distance,normal}

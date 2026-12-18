@@ -1,4 +1,4 @@
-import * as T from '../../vendor/three/three.module.js'
+import * as T from '../../vendor/three/three.core.js'
 import {ferries} from './quay-ferries.js'
 import {catamaran} from './quay-catamaran.js'
 import {landingGeometry} from './ferry-landing.js'
@@ -18,7 +18,7 @@ import {alongside} from './freighter-plan.js'
 import {stack} from './freight.js'
 import {wagon} from './train-yard.js'
 import {District} from './batch.js'
-import {mix,hash,jitterSeed} from './world.js'
+import {mix,hash,jitterSeed} from './world-math.js'
 import {shade} from '../mesh.js'
 
 const fill=0x555044,iron=0x444744,rubber=0x212527,resin=0xbcb7a4

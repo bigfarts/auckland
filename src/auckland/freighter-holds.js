@@ -1,5 +1,5 @@
 import {container,randomBox} from './freight.js'
-import {jitterSeed} from './world.js'
+import {jitterSeed} from './world-math.js'
 import {shade} from '../mesh.js'
 import {shipSection} from './freighter-plan.js'
 

@@ -2,7 +2,7 @@ import {fitMotorwayBanks,cutSupport} from './terrain-link-walls.js'
 import {fitGullyRamps,gullyExit} from './terrain-gully.js'
 import {junctionShoulders} from './streetscape-ramps.js'
 import {fitJunctions,joinWeight,junctionBed} from './terrain-joins.js'
-import {clamp,mix} from './world.js'
+import {clamp,mix} from './world-math.js'
 const key=(i,j)=>i*32768+j
 const sector=240
 const resolution=30

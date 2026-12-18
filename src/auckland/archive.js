@@ -1,3 +1,4 @@
+import {laneRail} from './terrain-service-ridges.js'
 // Local, seekable sheets. A script envelope also works from a double-clicked
 // file where fetch() of a sibling binary is ordinarily blocked. All payloads
 // are inert compressed data. Only the sheet IDs come from the visitor.
@@ -167,6 +168,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   if(pos+225000+trees+count!==raw.length||trees%9)throw Error('Incomplete survey sheet')
   const objects=JSON.parse(text.decode(raw.subarray(raw.length-count)))
   objects.l=outdoorWalls(i,j,objects.l)
+  laneRail(i,j,objects)
   addPoles(objects,distribution[keyOf(i,j)])
   fitReservePaths(objects,i,j)
   measuredWalks(objects.r)

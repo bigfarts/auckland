@@ -1,5 +1,5 @@
 import {shade} from '../mesh.js'
-import {hash,jitterSeed} from './world.js'
+import {hash,jitterSeed} from './world-math.js'
 import {stamp} from './freight-stamps.js'
 import {portal} from './gantry.js'
 

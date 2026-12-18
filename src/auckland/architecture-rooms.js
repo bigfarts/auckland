@@ -19,7 +19,11 @@ export function roomCoordinates(b,from,m,win){
     const height=Math.hypot(p[at]-p[at+9],p[at+1]-p[at+10],p[at+2]-p[at+11])
     const W=Math.min(127,Math.round(24*width/Math.max(.02,u[i+2]-u[i])))
     const H=Math.min(95,Math.round(24*height/Math.max(.02,u[i+7]-u[i+1])))
-    const tag=2*(1+W+128*H)
+    // The top nine whole bits of a Float32 are free on a full sheet.
+    // Partial panes need the fractional V coordinate, including sashes
+    // and tilted fanlights. Keep their original precision and tenant ID.
+    const bars=i===from&&u[i+1]===0&&u[i+7]===1?win.glassBars||0:0
+    const tag=2*(1+W+128*H+16384*bars)
     // A raised sash looks into the very same room. Preserve its key
     // and encode the unglazed portion in the next aperture type bit.
     const gap=u[i+1]===-2
@@ -35,7 +39,9 @@ export const apertureVertex=`
   vec2 fields=floor(.5*uv);
   casement=uv-2.*fields;
   vec2 code=max(fields-1.,vec2(0.));
-  roomData=vec4(mod(code.x,1024.),floor(code.x/1024.),mod(code.y,128.)/24.,floor(code.y/128.)/24.);
+  float bars=floor(code.y/16384.);
+  vec2 metres=mod(vec2(code.y,floor(code.y/128.)),128.)/24.;
+  roomData=vec4(mod(code.x,1024.),floor(code.x/1024.),metres+8.*vec2(mod(bars,8.),floor(bars/8.)));
 `
 
 // Room intersection, return-wall shadows, furniture, sheers and fittings.
@@ -61,7 +67,11 @@ export const roomInterior=`
   float seed=tenantRandom(vec2(keyM+.37,.731));
   float dye=tenantRandom(vec2(7.04,keyM+.22));
   float weave=tenantRandom(vec2(keyM+.52,19.728));
-  vec2 opening=measured?roomData.zw:vec2(1.771,1.518);
+  vec2 opening=measured?mod(roomData.zw,8.):vec2(1.771,1.518);
+  vec2 barsM=floor(roomData.zw/8.);
+  float baysM=barsM.x<4.?1.+barsM.x:1.;
+  float offsetM=barsM.x<4.?0.:.5+(barsM.x<6.?-1.:1.)*(2.+mod(barsM.x,2.))/16.;
+  float railM=sashM?.5:barsM.y/64.;
   vec2 origin=vec2((seed-.5)*.473,doorM?-.133:.136-.131*weave);
   vec2 metric=st*opening+origin;
   vec2 interiorHalf=max(.5*opening+abs(origin)+vec2(.294,.066),vec2(1.738+.637*dye,1.28+(sashM?.217:.084)));
@@ -71,7 +81,6 @@ export const roomInterior=`
   vec2 hit=metric+back*ray;
   vec2 aa=clamp(fwidth(casement),vec2(.0001),vec2(.077));
   float pix=clamp(dot(aa,opening)*.51,.002,.091);
-  float channel=.5-max(abs(st.x),abs(st.y));
   // Remove the low glazing tint from the direct term before tracing
   // sunlight onto cloth. The original shadow map still shades the opening.
   vec3 daylight=reflectedLight.directDiffuse/max(vec3(.039),vColor.rgb);
@@ -90,11 +99,15 @@ export const roomInterior=`
   colour=mix(colour,vec3(.057,.054,.049)*(.741+.317*weave),ceiling);
   colour=mix(colour,vec3(.016,.011,.008),floorHit);
 
+  // Opaque curtain panels hide the furniture behind them. Resolve
+  // coverage first and keep transmission through fabric at night.
+  ${windowTreatments}
+
   // Original light bakes. Place furniture relative to a real floor,
   // and preserve silhouettes in front of the solid side and rear walls.
   float roomDetail=1.-smoothstep(.021,.065,pix);
   vec3 furnishing=vec3(1.);
-  if(roomDetail>.001&&!obscureM){
+  if(roomDetail>.001&&!obscureM&&(fabric<1.||nightLevel>.002)){
     float plan=floor(3.*fract(keyM*.61803399));
     float seatingM=weave<.247||plan==1.?58.:59.;
     float flipM=seed<.5?1.:-1.;
@@ -150,14 +163,9 @@ export const roomInterior=`
   // Ceiling and pendant lights are physical volumes in the room. During
   // the day only the shade reflects the ambient sky. At night a diffuser
   // receives emission from that room's own occupancy schedule.
-  vec2 lampM=metric+ray*(1.604+seed)-vec2(.682-1.773*weave,.803+.123*dye);
-  float lampX=.74-1.72*weave;
-  float lampZ=1.53+.58*dye;
-  vec2 ceilingUV=vec2(hit.x-lampX,back-lampZ);
-  float lampD=dot(ceilingUV,ceilingUV);
-  float ceilingDisk=1.-smoothstep(.055-pix,.078+pix,sqrt(lampD));
-  float light=ceilingDisk*ceiling;
-  if(dye>.718){
+  float light=0.;
+  if(dye>.718&&(fabric<1.||nightLevel>.002)){
+    vec2 lampM=metric+ray*(1.604+seed)-vec2(.682-1.773*weave,.803+.123*dye);
     float radius=.138-.227*lampM.y;
     float shadeM=max(abs(lampM.y)-.094,abs(lampM.x)-radius);
     float coverM=(1.-smoothstep(-pix,pix,shadeM))*step(1.557+seed,back);
@@ -167,10 +175,28 @@ export const roomInterior=`
     light=coverM*(.56+.674*(1.-smoothstep(-.101,-.022,lampM.y)));
   }
 
-  ${windowTreatments}
-  colour*=.592+.408*smoothstep(.001,.067,channel);
+  colour=mix(colour,clothLight,fabric);
+  colour=mix(colour,vec3(.127,.124,.118)*(.764+.566*beam),scrim);
+
+  // Intersect the sight line with the inner edge of the lining. Its
+  // return hides cloth, lamps and room surfaces at oblique angles, but
+  // leaves the reflection on the front of the glass undisturbed.
+  float roomView=1.;
+  if(measured&&!obscureM){
+    vec2 atLining=st*opening+ray*min(.098,depthC-.008);
+    vec2 clearance=.5*opening-.018-abs(atLining);
+    float insideM=min(clearance.x,clearance.y);
+    roomView=smoothstep(-pix*.61,pix*.61,insideM);
+    float sillM=clearance.y<clearance.x?(atLining.y>0.?.47:1.78):1.;
+    vec3 liningM=vec3(.043,.041,.038)*sillM*(.744+.429*sunlit);
+    float occlusion=.532+.468*smoothstep(-.01,.128,insideM);
+    colour=mix(liningM,colour*occlusion,roomView);
+  }
+  // Each sheet bows slightly between its own supports. Keep the
+  // reflected environment and Fresnel energy continuous within a pane.
+  float paneX=fract(casement.x*baysM-offsetM)-.5;
   vec3 reflection=reflect(-toEye,outM);
-  reflection+=(metalM?.0016:.0038)*(spanM*st.x+upM*(st.y+.329*st.x));
+  reflection+=(metalM?.0016:.0038)*(spanM*paneX+upM*(st.y+.329*paneX));
   float gloss=.00258+.00247*seed;
   float patterned=1.;
   if(obscureM){
@@ -202,7 +228,10 @@ export const roomInterior=`
     coat=0.;
     outgoingLight=1.181*colour;
   }
-  if(nightLevel>.002){
+  if(nightLevel>.002&&roomView>0.){
+    vec2 ceilingUV=vec2(hit.x-(.74-1.72*weave),back-(1.53+.58*dye));
+    float lampD=dot(ceilingUV,ceilingUV);
+    if(dye<=.718)light=(1.-smoothstep(.055-pix,.078+pix,sqrt(lampD)))*ceiling;
     vec3 source=tenancy(11.,keyM,vec2(0.),0.);
     // Finite ceiling and reading lights. The pool on a back wall
     // broadens with distance. Keep the warm cast off the frame, fabric
@@ -223,20 +252,24 @@ export const roomInterior=`
     roomLight=mix(roomLight,vec3(.262,.253,.227),.837*scrim);
     float bulb=light*(1.-.937*fabric)*(1.-.702*scrim)*(dye>.718?3.52:3.09);
     if(obscureM)roomLight=mix(roomLight,vec3(.374,.343,.301),.886)*patterned;
-    outgoingLight+=source*(roomLight+(obscureM?0.:bulb))*(1.-.783*coat);
+    outgoingLight+=source*(roomLight+(obscureM?0.:bulb))*(1.-.783*coat)*roomView;
   }
   if(measured&&!openSash&&!doorM){
     // Frame and glass are different surfaces. Measure the shadow of the
     // glazing bead in metres so that a wide picture window retains the
     // same rim as a narrow sash. Integrate the seal in the last pixels.
-    vec2 edgeM=max(vec2(0.),(.5-abs(st))*opening);
+    vec2 edgeM=(.5-abs(st))*opening;
     float rebate=min(edgeM.x,edgeM.y);
+    if(barsM.x+barsM.y>0.){
+      float postM=(.5-abs(paneX))*opening.x/baysM;
+      float transomM=abs(casement.y-railM)*opening.y;
+      rebate=min(rebate,min(postM,transomM)-.018);
+    }
     float filterM=max(.001,pix*.52);
     float sealM=smoothstep(.006-filterM,.012+filterM,rebate);
     float occluded=smoothstep(.003,.091+filterM,rebate);
-    float hoodM=smoothstep(.0,.168+filterM,edgeM.y);
-    float headM=st.y>0.?.767+.233*hoodM:1.;
+    float headM=.767+.233*smoothstep(.0,.168+filterM,(.5-st.y)*opening.y);
     outgoingLight*=(.336+.664*sealM)*(.689+.311*occluded)*headM;
-  }else outgoingLight*=.501+.499*smoothstep(-.016,.033,channel);
+  }else outgoingLight*=.501+.499*smoothstep(-.016,.033,.5-max(abs(st.x),abs(st.y)));
   #include <opaque_fragment>
 `

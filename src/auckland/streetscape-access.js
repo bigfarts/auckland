@@ -1,6 +1,7 @@
 // Reconcile building entrances and the footway at the road edge. These are
 // only the short, inferred connectors. Surveyed vehicle crossings and paths
 // are kept as supplied and take priority over new gates and paving.
+import {lowerLane} from './terrain-service-ridges.js'
 import {vehicleAccess,usableRoad,vergeDepth,vergeLanes} from './streetscape-verge.js'
 import {sealDistance} from './road-footprint.js'
 import {turningFront} from './streetscape-turns.js'
@@ -327,15 +328,16 @@ function plan(b,m){
 // at the end of the block does not establish an alternative frontage.
 function parallelLane(world,front,x,z,nx,nz,depth){
   const {cx,cz,w}=front
+  const lower=lowerLane(x,z,nx,nz,depth)
   const lane=world.roadAt(x+nx*depth*.5,z+nz*depth*.5,depth*.5,r=>
-    r.k===9&&vehicleAccess(r)&&!r.name&&r.flags&128&&!(r.flags&80)&&r.len>=10.91&&
+    r.k===9&&vehicleAccess(r)&&!r.name&&r.flags&128&&!(r.flags&80)&&(r.len>=10.91||r.id===lower)&&
     Math.abs(r.tx*nx+r.tz*nz)<.193&&Math.abs(r.tx*front.nx+r.tz*front.nz)<.408,true)
   if(!lane)return
   const {road:r}=lane
   const dist=(cx-r.ax)*r.tx+(cz-r.az)*r.tz
   const half=Math.min(3.946,w*.39)
   if(dist<-.18||dist>r.len+.18)return
-  if(dist<half||dist>r.len-half){
+  if(r.id!==lower&&(dist<half||dist>r.len-half)){
     // A split on the same straight survey way is not an end.
     const path=r.r[7],i=dist<half?r.vertex-4:r.vertex
     if(i<0||i+3>=path.length)return

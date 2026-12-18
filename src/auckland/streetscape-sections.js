@@ -2,6 +2,7 @@
 // Preserve the road and the original sidewalk. Shorten the inferred
 // verge there, and use the same joining segments for the ground atlas,
 // clearances, walking starts, and distant pages.
+import {registerHighWalks,highWalk} from './terrain-service-ridges.js'
 import source from './streetscape-section-data.js'
 import {sectionKey} from './streetscape-section-key.js'
 
@@ -24,6 +25,7 @@ while(at<data.length){
   plans.set(key,{lo:at,hi:at+n})
   at+=n
 }
+registerHighWalks(plans)
 function end(){
   const t=read()*.1
   const dx=(data.charCodeAt(at++)-128)*.1,dz=(data.charCodeAt(at++)-128)*.1
@@ -90,7 +92,8 @@ function match(plan,p,x,z,d){
       }
       if(last<length)add(px(last),pz(last),c.sx,c.sz)
     }
-    result.set(i,{lines,cuts})
+    const part={lines,cuts}
+    result.set(i,plan.ridge?highWalk(plan.ridge,part,a,c):part)
     a=c
   }
   cache.set(p,result)

@@ -3,17 +3,26 @@
 // net compresses sharply at the tie and otherwise shimmers in motion.
 export const windowTreatments=`
   float NdotL=dot(outM,sunVector);
-  bool oldNet=!metalM&&!doorM&&opening.x>.82&&opening.y>.83&&dye>.763;
+  // Reserve the fan-shaped net for occasional period windows. Plain
+  // drops and partially lifted blinds suit a wider mix of casements.
+  bool oldNet=(sashM||typeM==2.)&&!doorM&&opening.x>.82&&opening.y>.83&&dye>.893;
   bool vertical=metalM&&doorM&&dye>.663&&dye<=.904;
-  bool venetian=dye<.271||metalM&&dye>.904;
+  bool venetian=dye<.271||!oldNet&&(!doorM||metalM)&&dye>.904;
   bool roller=dye<.394&&!venetian;
-  float depthC=venetian?.064:roller?.081:oldNet?.107:.143;
+  float depthC=venetian?.078:roller?.096:oldNet?.114:.147+.033*weave;
   vec2 cloth=st+ray*depthC/opening;
-  vec2 sunRay=vec2(dot(spanM,sunVector),sunVector.y)/max(.053,NdotL);
-  vec2 screenPos=cloth+sunRay*depthC/opening;
-  vec2 beamXY=smoothstep(vec2(0.),vec2(.045)+aa,vec2(.5)-abs(screenPos));
-  float beam=beamXY.x*beamXY.y*sunlit*smoothstep(.001,.19,NdotL);
-  if(sashM)beam*=.37+.63*smoothstep(.014,.037+aa.y,abs(screenPos.y));
+  // Trace from fabric to the exterior frame, including the offset
+  // from the glass to the projecting timber or alloy section.
+  float beam=0.;
+  if(sunlit>0.&&NdotL>.001){
+    vec2 sunRay=vec2(dot(spanM,sunVector),sunVector.y)/max(.053,NdotL);
+    vec2 screenPos=cloth+sunRay*(depthC+.025)/opening;
+    vec2 beamM=(.5-abs(screenPos))*opening;
+    float shadowX=abs(fract((screenPos.x+.5)*baysM-offsetM+.5)-.5)*opening.x/baysM;
+    float shadowY=abs(screenPos.y+.5-railM)*opening.y;
+    float stripM=min(min(beamM.x,beamM.y),min(shadowX,shadowY));
+    beam=smoothstep(.011-pix,.043+pix,stripM)*sunlit*smoothstep(.001,.19,NdotL);
+  }
   float fine=1.-smoothstep(.006,.054,pix);
   float phase=(48.+16.*seed)*opening.x;
   float fold=1.,fabric=0.,translucency=.923;
@@ -27,8 +36,11 @@ export const windowTreatments=`
     float rho=fract((height-.5*opening.y)/pitchM);
     float soft=smoothstep(.16,.918,aa.y*opening.y/pitchM);
     float edge=(.516-seed*.963)*opening.y;
-    float coverage=.713+.19*weave;
-    float slat=mix(smoothstep(.03,.124,rho)*(1.-smoothstep(coverage-.064,coverage+.064,rho)),coverage-.064,soft);
+    // The visible height of a tilted blade changes as the viewer
+    // walks past a first-floor window. Average unresolved slats.
+    float tilt=.47+.319*weave;
+    float coverage=clamp(1.11*abs(tilt-ray.y*sqrt(1.-tilt*tilt)),.113,1.);
+    float slat=mix(1.-smoothstep(coverage*.5-.055,coverage*.5+.055,abs(rho-.5)),coverage,soft);
     float blind=smoothstep(edge-pix,edge+pix,height);
     float foot=1.-smoothstep(.009,.012+pix,abs(height-edge));
     fabric=max(foot,blind*slat);
@@ -84,14 +96,17 @@ export const windowTreatments=`
     linen=mix(vec3(.212,.224,.223),vec3(.318,.289,.253),seed);
     translucency=.683;
   }else{
-    float gather=smoothstep(.09,.6,abs(cloth.y-.141));
-    float edgeM=abs(cloth.x-.164*(dye-.493))+.043*(1.-gather);
-    float centreM=.027+.437*weave;
-    float seam=phase*(edgeM-centreM);
-    float wave=sin(seam+.684*sin(seam*.713)+.273*cloth.y);
-    float hem=1.-smoothstep(.016,.018+pix,abs((edgeM-centreM)*opening.x-.017));
-    fold=.731+fine*(.237*wave+.067*sin(seam*2.41+.783))-.16*hem;
-    fabric=smoothstep(centreM-aa.x,centreM+aa.x,edgeM);
+    float gather=smoothstep(-.41,.46,cloth.y);
+    float pulled=abs(cloth.x-.191*(dye-.616))+.033*(1.-gather);
+    float centreM=-.027+.507*weave;
+    // The pleats spread from the heading, with darker folded seams
+    // and a broad, low-frequency modulation across the hanging cloth.
+    float seam=phase*(pulled-centreM)*(1.+.073*cloth.y);
+    float fall=sin(seam*.287+7.81*seed-.668*cloth.y);
+    float wave=sin(seam+1.12*fall+.586*sin(seam*.742+weave));
+    float hem=1.-smoothstep(.016,.018+pix,abs((pulled-centreM)*opening.x-.017));
+    fold=.807+.074*fall+fine*(.229*wave-.118*wave*wave)-.16*hem;
+    fabric=smoothstep(centreM-aa.x,centreM+aa.x,pulled);
     if(dye<.627){
       // A second plane of gauze moves between the viewer and the drawn
       // curtains. It catches indirect light without hiding the room.
@@ -99,7 +114,5 @@ export const windowTreatments=`
       scrim=.311+.133*fine*sin(sheer*121.37*opening.x);
     }
   }
-  vec3 clothLight=linen*fold*(.512+.184*sunlit+.601*beam);
-  colour=mix(colour,clothLight,fabric);
-  colour=mix(colour,vec3(.127,.124,.118)*(.821+.566*beam),scrim);
+  vec3 clothLight=linen*fold*(.492+.158*sunlit+.684*beam);
 `

@@ -22,15 +22,19 @@ async function download(request,fresh){
   }
 }
 
-async function source(request){
+async function source(request,view){
   for(let i=0;;i++){
     let seconds=0
     try{
       const response=await download(request,i>0)
-      if(!transient.has(response.status)||i===3||request.signal.aborted)return response
+      // A broken transfer while reading a shared body gets the same
+      // bounded retry as a failure before the response headers.
+      if(response.status===200&&view&&view===current&&reusable(response))
+        return await snapshot(view,response)
+      if(!transient.has(response.status)||i===3||request.signal.aborted)return view?{response}:response
       const after=response.headers.get('Retry-After')
       seconds=Number(after)||(Date.parse(after)-Date.now())*.001||0
-      if(seconds>5)return response
+      if(seconds>5)return view?{response}:response
       response.body?.cancel().catch(()=>{})
     }catch(error){
       if(i===3||request.signal.aborted)throw error
@@ -39,10 +43,80 @@ async function source(request){
   }
 }
 
+// The window and each worker have independent native module maps.
+// Share public source only during one document's startup. A reload
+// gets its own client ID, and a worker without an identified parent
+// keeps the normal HTTP path. Never write code to persistent storage.
+const lifetime=30,limit=18*1024*1024
+let current
+function release(view){
+  if(view!==current)return
+  view.modules.clear()
+  current=null
+}
+function viewer(event,path){
+  const {clientId:id,resultingClientId:next,request:r}=event
+  if(!id)return
+  if(path==='src/main.js'&&r.destination==='script'){
+    if(current)release(current)
+    const view=current={ids:new Set([id]),modules:new Map(),bytes:0,until:Date.now()+1000*lifetime}
+    setTimeout(()=>release(view),1000*lifetime)
+  }
+  const view=current
+  if(!view||!view.ids.has(id))return
+  if(Date.now()>=view.until||view.modules.size>=2000)return release(view)
+  if(next&&r.destination==='worker')view.ids.add(next)
+  if(r.mode!=='cors'||r.credentials!=='same-origin'||r.cache!=='default'||r.integrity||
+     !['script','worker','json'].includes(r.destination))return
+  for(const name of ['Authorization','If-None-Match','If-Modified-Since','If-Match',
+    'If-Unmodified-Since','Cache-Control','Pragma'])if(r.headers.has(name))return
+  return view
+}
+
+function reusable(response){
+  const headers=response.headers,rules=headers.get('Cache-Control')||''
+  const stamp=Date.parse(headers.get('Date'))
+  const age=Math.max(Number(headers.get('Age')||0),Number.isFinite(stamp)?(Date.now()-stamp)/1000:0)
+  const max=Number(rules.match(/(?:^|,)\s*max-age\s*=\s*(\d+)\b/i)?.[1])
+  if(response.redirected||!(max-age>=lifetime)||Number(headers.get('Content-Length'))>limit||
+     /(?:^|,)\s*(?:private|no-store|no-cache)\b/i.test(rules))return false
+  return !headers.has('Vary')||/^accept-encoding$/i.test(headers.get('Vary'))
+}
+async function snapshot(view,response){
+  const bytes=await response.arrayBuffer()
+  const headers=new Headers(response.headers)
+  // Fetch already decoded the HTTP transfer. Preserve the original MIME
+  // type, including JSON modules, and let the browser set the length.
+  headers.delete('Content-Encoding')
+  headers.delete('Content-Length')
+  view.bytes+=bytes.byteLength
+  if(view.bytes>limit)release(view)
+  return {bytes,headers}
+}
+async function shared(view,r){
+  const prior=view.modules.get(r.url)
+  const pending=prior||source(r,view)
+  if(!prior)view.modules.set(r.url,pending)
+  let entry
+  try{entry=await pending}
+  catch(error){
+    if(view.modules.get(r.url)===pending)view.modules.delete(r.url)
+    if(prior&&error.name==='AbortError'&&!r.signal.aborted)return source(r)
+    throw error
+  }
+  if(entry.response){
+    // Non-shareable responses retain their original one-use stream.
+    if(view.modules.get(r.url)===pending)view.modules.delete(r.url)
+    return prior?source(r):entry.response
+  }
+  return new Response(entry.bytes,{headers:entry.headers})
+}
+
 self.addEventListener('fetch',event=>{
   const r=event.request
   if(r.method!=='GET'||!r.url.startsWith(root)||r.mode==='navigate'||r.headers.has('Range'))return
   const path=r.url.slice(root.length).split('?')[0]
   if(!/^(?:src|vendor\/three)\/[\w./-]+\.(?:js|json)$/.test(path))return
-  event.respondWith(source(r))
+  const view=viewer(event,path)
+  event.respondWith(view?shared(view,r):source(r))
 })

@@ -7,6 +7,7 @@ import {columns,rows,stockSize} from '../src/auckland/architecture-stock-layout.
 import {homeFurnishings} from '../src/auckland/architecture-interiors.js'
 import {paneMaterials} from '../src/auckland/architecture-panes.js'
 import {roomCoordinates} from '../src/auckland/architecture-rooms.js'
+import {recessedWindow} from '../src/auckland/architecture-casements.js'
 import {villaSash} from '../src/auckland/architecture-victorian.js'
 import {roomApertures} from '../src/auckland/night-lamps-rooms.js'
 
@@ -94,5 +95,38 @@ const light=roomApertures({children:[{
 assert.equal(light.length,8)
 assert.equal(light[3],(u[0]*.5-1)%1024)
 assert(Math.abs(light[6]-.6)<.002&&Math.abs(light[7]-1)<.002)
+
+// Fixed lights retain integral UV corners even when the whole field
+// is used. Where a sash tilts, its fractional UV still matches the
+// opening below it. The collector must see one lamp for the whole set.
+for(const [style,w,seed,compact,bar,rail] of [
+  ['bevel',1.32,.3,true,.381,.751],['bevel',1.82,.93,false,.5,.751],
+  ['modern',1.32,.24,true,.689,0],['modern',1.32,.57,true,.311,0],
+  ['postwar',1.93,.4,true,.333,.678],['colonial',2.94,.7,true,.25,.5],
+  ['ranch',2.1,.4,true,0,0]
+]){
+  const cell=new District(null,0,0,60,0,1)
+  const home={...p,period:'bevel',eraStyle:style,modern:style==='modern',salt:2}
+  const q={...win,seed,w,h:1.41,x:w/2,r:w,l:0,a:1.295,c:2.705,compact}
+  recessedWindow(cell,home,q)
+  roomCoordinates(cell,0,home,q)
+  const {u,p:xyz}=cell.finish().parts.find(t=>t.id==='housePane')
+  const code=u[1]/2-1,bars=code>>14,posts=bars%8
+  assert.equal(u[1]+1,u[7])
+  assert.equal(code%128,Math.round((w+.02)*24))
+  assert.equal((code>>7)%128,Math.round((q.h+.02)*24))
+  const offset=posts<4?(posts?1/(1+posts):0):.5+(posts<6?-1:1)*(2+posts%2)/16
+  assert(Math.abs(offset-bar)<.007&&Math.abs((bars>>3)/64-rail)<.008)
+  if(!compact){
+    assert.equal(u.length,16)
+    assert(Math.abs(u[9]%2-rail)<.002&&u[15]%2===1)
+  }
+  const emit=roomApertures({children:[{
+    name:'Auckland housePane',geometry:{attributes:{position:{array:xyz},uv:{array:u}}},
+    matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]}
+  }]})
+  assert.equal(emit.length,8)
+  assert.equal(emit[3],(u[0]/2-1)%1024)
+}
 
 console.log({memory,image,encoded:file.length})

@@ -1,4 +1,4 @@
-import {pathBounds} from './world.js'
+import {pathBounds} from './world-math.js'
 
 // Heights and widths in metres. A strip is both a walking plane and
 // the frame used to build the visible decking and its railings.

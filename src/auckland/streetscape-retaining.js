@@ -1,3 +1,4 @@
+import {serviceBanks} from './terrain-service-ridges.js'
 import {wellesleyBanks,wellesleyEdge,wellesleyGrade} from './terrain-wellesley-cut.js'
 import {surfaceAt} from './archive.js'
 import {originalSummitBank} from './maungakiekie-road.js'
@@ -138,7 +139,8 @@ export function retainingIndex(world,s){
     if(!index)index={grid:new Map(),edges:[]}
     index.edges.push(e)
     const {a,b}=e
-    const range=e.west?7.32:e.spec==='ramp'?5.55:e.spec==='abutment'?4.7:radius
+    const range=e.upperWalk?5.113:e.west?7.32:e.spec==='ramp'?5.55:e.spec==='abutment'?4.7:radius
+    if(e.upperWalk)index.walkRadius=range
     for(let i=Math.floor((Math.min(a.x,b.x)-range)/20);i<=Math.floor((Math.max(a.x,b.x)+range)/20);i++){
       for(let j=Math.floor((Math.min(a.z,b.z)-range)/20);j<=Math.floor((Math.max(a.z,b.z)+range)/20);j++){
         const key=i*32768+j
@@ -147,6 +149,7 @@ export function retainingIndex(world,s){
       }
     }
   }
+  if(s.i===-2&&s.j===-7||s.i===-3&&s.j===-9)serviceBanks(s,put,(x,z)=>sealDistance(world,x,z,4))
   installMotorwayBanks(world.motorways,s,put)
   if(s.i===0&&s.j===0)junctionBank(world.motorways,s,put)
   if(s.i===-1&&s.j===2)clinicBanks(put)
@@ -201,6 +204,14 @@ export function shelf(e,t,upper,original,d=0){
   if(e.stairEnd&&d>0)return original
   const {a,b}=e
   const ramp=e.spec==='ramp'
+  if(e.upperWalk){
+    if(!upper){
+      const w=mix(a.strength,b.strength,t)*ease((5.113-d)/2.065)
+      return mix(original,mix(a.lo,b.lo,t)+e.camber*d,w)
+    }
+    const w=mix(a.strength,b.strength,t)*ease((mix(a.reach,b.reach,t)-d)/.372)
+    return mix(original,mix(a.hi,b.hi,t)+e.fall*d,w)
+  }
   const falloff=ramp?(upper?ease((1.69-d)/1.4):ease((5.55-d)/3.53)):e.west?(upper?ease((5.6-d)/3.35):ease((7.32-d)/2.44)):
     e.spec==='abutment'?(upper?ease((4.7-d)/3.52):ease((4.7-d)/2.83)):
     e.clinic?ease((1.83-d)/.91):ease((radius-d)/2.37)
@@ -218,7 +229,7 @@ export function retainedTerrain(world,s,x,z,h){
   if(s.i===-3&&s.j===4)h=maioroGrade(x,z,h)
   if(s.j===12&&(s.i===8||s.i===9))h=lambieGrade(x,z,h)
   if(s.j===4&&(s.i===-6||s.i===-5))h=lynnTerrain(x,z,h)
-  const q=cutAt(index,x,z,s.i===0&&s.j===0?7.32:radius)
+  const q=cutAt(index,x,z,s.i===0&&s.j===0?7.32:index.walkRadius||radius)
   if(!s.i&&!s.j&&(!q||q.e.west&&q.upper))h=westStreet(x,z,h)
   return q&&!q.e.lynn&&!q.e.wellesley?shelf(q.e,q.t,q.upper,h,q.d):h
 }

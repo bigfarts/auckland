@@ -2,7 +2,7 @@
 // pontoon and out to sea from the Quay Street hinge. Fitted to BA32
 // 3503 in the 7.5 cm LINZ survey. Both boarding heights are accessible.
 // https://ourauckland.aucklandcouncil.govt.nz/news/2015/11/improved-facilities-for-ferry-users/
-import {pathBounds} from './world.js'
+import {pathBounds} from './world-math.js'
 
 export const pier4=903724975
 export const p4={

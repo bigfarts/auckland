@@ -6,7 +6,7 @@
 // https://q-west.com/wp-content/uploads/2019/04/Korora.pdf
 // https://www.flickr.com/photos/155985502@N05/44058890661
 import {promenade,passengerBlocked,passengerLevel} from './ferry-passenger-access.js'
-import {pathBounds,within} from './world.js'
+import {pathBounds,within} from './world-math.js'
 import {outerBerths} from './ferry-berths.js'
 import {seawayNavigation} from './ferry-seaway.js'
 import {p4,pierPoint} from './quay-pier-access.js'

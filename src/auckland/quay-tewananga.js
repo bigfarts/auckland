@@ -2,7 +2,7 @@
 // built condition photographed by David St George for Isthmus.
 // https://landezine-award.com/te-wananga/
 import {heritageFence,eastLanding} from './quay-kiosk.js'
-import {jitterSeed,within} from './world.js'
+import {jitterSeed,within} from './world-math.js'
 import {plazaBeds,plazaSoil,plazaLights,terrace,tread,head,heritage,grating,
         kupenga,soundings,plazaOutline,deckTop,point,basin} from './quay-plaza.js'
 import {highFace,lowFace,apronHeight,expand,lip,top,sill,stair,portions,triangulate,netLevel,plazaLevel} from './quay-terraces.js'

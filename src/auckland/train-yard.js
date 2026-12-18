@@ -9,9 +9,9 @@
 // The colours follow roof samples. Markings and underframes are inferred.
 // KiwiRail Freight Handling Code, section 12, wagon capabilities.
 import {shade} from '../mesh.js'
-import {trackIndex,trackPoint} from './streetscape-track-grade.js'
+import {trackIndex,trackPoint} from './streetscape-track-index.js'
 import {container} from './freight.js'
-import {hash} from './world.js'
+import {hash} from './world-math.js'
 
 const sidings=[
   [87471623,172.34, 'B- L- tb gg tt tt gr or st bb tb tb bb go'],

@@ -79,6 +79,22 @@ for(const [id,other,way,w0,w1,length] of lanes){
     assert(!paved(...local(3,28))&&!paved(...local(20,37)))
     assert(paved(...local(7,29))&&paved(...local(18,31)))
   }
+  if(id===4014999){
+    // Sweep across the oblique transition to the Parnell Road shop.
+    // Nominally parallel edges in two local frames drift apart here.
+    const forecourt=[...forecourts(world,x,z,88)].filter(p=>!p.passage&&p.entrance===id)
+    assert(forecourt.length)
+    for(let v=17.21;v<24.02;v+=.099){
+      let shared=0
+      for(let u=1.38;u<=2.04;u+=.01){
+        const [a,c]=local(u,v)
+        const rear=paved(a,c),front=forecourt.some(p=>onPad(p,a,c))
+        assert(rear||front,[id,u,v,'unpaved seam'].join())
+        if(rear&&front)shared+=.01
+      }
+      assert(shared>.16,'allow for antialiasing at the shared edge')
+    }
+  }
   if(id===4067539){
     // The long cross-aisle separates these two owners. Both halves of
     // the parking row need to meet it along their visible edge.
