@@ -2,6 +2,7 @@ import {loadImage} from './asset-load.js'
 import * as T from '../vendor/three/three.module.js'
 import {probeOrigin,localReflection} from './reflections.js'
 import {roadSurface} from './surface.js'
+import {sealGLSL} from './auckland/asphalt.js'
 import {V,PI} from './mesh.js'
 import {daylight} from './skylight.js'
 
@@ -254,6 +255,13 @@ export async function materials(scene,quality,progress,relief=true){
       vec3 cloud=mix(vec3(1.514,1.613,1.782),vec3(2.003,2.05,2.03),angleUp);
       vec3 air=mix(vec3(.592,1.024,1.672),vec3(.912,1.311,2.036),angleUp);
       radiance*=mix(cloud,air,openAir);
+      // Separate clear air from white edges using the sky photograph's
+      // own chroma. Keep the horizon, neutral clouds and solar halo.
+      float depth=smoothstep(.013,.329,normalize(dir).y);
+      float azure=smoothstep(.309,.689,1.-radiance.r/max(.021,radiance.b));
+      float veil=1.-smoothstep(.88,1.62,radiance.g);
+      float corona=1.-smoothstep(.723,.978,dot(normalize(dir),sun));
+      radiance*=mix(vec3(1.),vec3(.516,.697,1.055),depth*azure*veil*corona);
       gl_FragColor=vec4(min(vec3(120.),radiance),1.);
     }`
   }))
@@ -371,6 +379,7 @@ function variation(mat,name,code,detail={},surface){
       s.uniforms[key]={value:tex}
       declare+='uniform sampler2D '+key+';\n'
     }
+    if(name==='road')declare+=sealGLSL
     s.fragmentShader=declare+'varying vec3 site;\n'+surfaceNoise+'\n'+s.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       ${code}
@@ -378,12 +387,12 @@ function variation(mat,name,code,detail={},surface){
     if(surface)roadSurface(s,surface)
     if(name==='road')s.fragmentShader=s.fragmentShader.replace('#include <aomap_fragment>',`
       #include <aomap_fragment>
-      reflectedLight.indirectSpecular*=.24;
-      reflectedLight.indirectDiffuse*=vec3(1.034,1.026,.814);
-      reflectedLight.directSpecular*=.61;
-      float sunny=dot(reflectedLight.directDiffuse,vec3(.212,.716,.072));
-      float sheen=smoothstep(.042,.14,sunny);
-      reflectedLight.directDiffuse*=mix(vec3(.693,.742,.981),vec3(1.161,1.225,1.737),sheen);
+      // The asphalt itself supplies the contrast. Scaling reflected
+      // sunlight by its own brightness magnifies dark patches at noon.
+      reflectedLight.indirectSpecular*=.318;
+      reflectedLight.indirectDiffuse*=vec3(1.011,1.008,.983);
+      reflectedLight.directSpecular*=.713;
+      reflectedLight.directDiffuse*=vec3(.957,.983,1.013);
     `)
   }
 }
@@ -434,20 +443,18 @@ export function weathering(mat){
       vec2 p=site.xz;
       float d=grain(p*.57)+.42*grain(p*1.38)+.14*grain(p*5.2);
       ${id==='road'?`
-        vec3 second=texture2D(map,vMapUv.yx*1.38).rgb;
-        diffuseColor.rgb=mix(diffuseColor.rgb,second*vec3(.29,.3,.273),smoothstep(.46,1.03,d)*.61);
-        diffuseColor.rgb*=.85+.17*d;
-        float patches=grain(p*.34)+.22*grain(p*1.21)+.039*grain(p*7.61);
-        diffuseColor.rgb*=.88+.166*smoothstep(.38,.419,patches);
-        // Crushed aggregate, scattered pale chips and oxidised patches.
-        float chip=texture2D(stoneGrain,p*.498).g;
-        float exposed=smoothstep(.021,.107,chip);
-        diffuseColor.rgb*=.795+.35*exposed;
-        diffuseColor.rgb+=vec3(.082,.072,.059)*smoothstep(.165,.4,chip);
-        float frac=texture2D(fractures,p*.236).g;
-        float splits=1.-smoothstep(.034,.073,frac);
-        diffuseColor.rgb*=1.-.394*splits*smoothstep(.34,.62,patches);
-        diffuseColor.rgb*=vec3(1.072,1.107,1.013);
+        diffuseColor.rgb*=binderGain(map,vMapUv);
+        float age=grain(p*.057)+.296*grain(p*.279);
+        float distress=grain(p*.141)+.316*grain(p*.791)+.112*grain(p*6.155);
+        vec3 chip=texture2D(stoneGrain,p*.563).rgb;
+        float crack=texture2D(fractures,p*.177).g;
+        float split=1.-smoothstep(.028,.061,crack);
+        // Restrict cracks to older patches. Recover the warm scoria
+        // flecks within the grey basalt at pedestrian viewing distances.
+        diffuseColor.rgb*=vec3(.988,1.018,1.082)*(.861+.089*age+.067*d+.052*distress);
+        diffuseColor.rgb*=.913+.137*wornBinder(chip);
+        diffuseColor.rgb+=vec3(.034,.032,.023)*smoothstep(.121,.312,chip.g);
+        diffuseColor.rgb*=1.-.34*split*smoothstep(.63,.86,distress);
       `:id==='lawn'?`
         diffuseColor.rgb*=mix(vec3(.94,.78,.71),vec3(1.2,1.18,1.1),smoothstep(.28,1.34,d));
         // Fine leaf litter, dry patches and subtle variations in the

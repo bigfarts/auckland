@@ -242,6 +242,14 @@ export const atmosphere=clearSky+`
     balance*=mix(vec3(.852,.911,.931),vec3(1.),smoothstep(.008,.139,angle));
     float height=smoothstep(.018,.304,angle)*(1.-smoothstep(.532,1.,angle));
     balance*=mix(vec3(1.),vec3(.719,.907,1.034),height);
+    // Apply the clear-day response before cloud and haze integration.
+    // Clouds, bright solar aureoles, the marine horizon and twilight
+    // retain their own scattering spectra.
+    float clearBand=smoothstep(.014,.232,angle)*smoothstep(.122,.458,sunVector.y);
+    clearBand*=1.-smoothstep(.692,.967,cosine);
+    clearBand*=1.-smoothstep(.486,.827,cloudCover);
+    float upper=smoothstep(.366,.838,angle);
+    balance*=mix(vec3(1.),mix(vec3(.637,.744,1.041),vec3(.641,.781,1.009),upper),clearBand);
     sky*=mix(vec3(1.),balance,day);
     // Eye adaptation at civil twilight. The aerosol path at grazing
     // incidence is much longer than the molecular scattering path.

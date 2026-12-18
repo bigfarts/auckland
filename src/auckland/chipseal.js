@@ -1,3 +1,4 @@
+import {sealGLSL} from './asphalt.js'
 import * as T from '../../vendor/three/three.module.js'
 
 // Analytic markings in the sloping road's metre coordinates. Coverage is
@@ -11,6 +12,7 @@ varying vec2 arms;
 const surface=`
 uniform sampler2D fractures;
 uniform sampler2D stoneGrain;
+${sealGLSL}
 float coverage(float dist,float radius,float footprint){
   float px=max(.001,footprint);
   float l=abs(dist)-.5*px;
@@ -22,7 +24,7 @@ float pulse(float value,float spacing,float length){
   return mix(coverage(phase,.5*length,df),length/spacing,smoothstep(.62*spacing,1.33*spacing,df));
 }
 vec3 chipseal(vec2 metric,vec2 uv){
-  vec3 tar=texture2D(map,uv).rgb;
+  vec3 tar=texture2D(map,uv).rgb*binderGain(map,uv);
   vec3 old=texture2D(stoneGrain,uv.yx*.386+vec2(.752,.411)).rgb;
   vec3 fine=texture2D(stoneGrain,uv*3.637).rgb;
   vec3 weather=texture2D(fractures,uv*.267).rgb;
@@ -52,7 +54,8 @@ vec3 chipseal(vec2 metric,vec2 uv){
   float wear=clamp(.668+tar.g*.84+(fine.g-.184)*.514,.118,.984);
   vec3 paint=vec3(.684,.674,.602)*(.917+variation*.437);
   vec3 asphalt=mix(tar,.67*old,.186)*vec3(.282,.299,.298);
-  asphalt*=.767+.59*variation+.426*weather.g+.338*fine.g;
+  asphalt*=.846+.496*variation+.217*weather.g+.23*fine.g;
+  asphalt+=vec3(.028,.025,.018)*smoothstep(.132,.28,fine.g);
   asphalt*=1.-wheel*(.141+.208*weather.g);
   asphalt*=1.-.19*smoothstep(-.03,.43,-across);
   float rim=1.-.59*exp2(-3.15*max(outer,0.))*(1.-smoothstep(.1,.41,gx));
