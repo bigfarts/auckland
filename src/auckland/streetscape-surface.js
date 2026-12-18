@@ -7,6 +7,7 @@ import {westResin} from './streetscape-west-road.js'
 import {reflectors} from './streetscape-studs.js'
 import {nearCut} from './streetscape-retaining.js'
 import {walkingPoint,streetFootway} from './streetscape-walkway.js'
+import {returnPaths} from './streetscape-turns.js'
 
 const white=0xe7e3d3
 function route(item){
@@ -237,14 +238,30 @@ export function surfaceDetails(b,items,mask,res,paint,height){
     }
     const paths=[]
     const restore=k===12&&streetFootway({k,flags,half:w*.5})
+    const turn=returnPaths(k,flags,w*.5,item.p)
     // The upper Albert Street walk has its own fitted masonry joints.
     if(k===12&&item.id!==1209038690&&(flags&128||flags&32))paths.push([0,w])
-    if(k>=3&&k<=8){
+    if(!turn&&k>=3&&k<=8){
       const side=footwaySides(flags),gap=k<5?1.27:2.23
       if(side&1)paths.push([w*.5+gap,1.69])
       if(side&2)paths.push([-w*.5-gap,1.69])
     }
     const pitch=1.904+noise(item.id,317)*.383
+    if(turn)for(const strip of [turn.positive,turn.negative]){
+      let d=pitch*.5
+      for(let i=1;i<strip.length;i++){
+        const a=strip[i-1],c=strip[i],len=Math.hypot(c.x-a.x,c.z-a.z)
+        const tx=(c.x-a.x)/len,tz=(c.z-a.z)/len
+        for(;d<len;d+=pitch){
+          const x=item.x+a.x+tx*d,z=item.z+a.z+tz*d
+          if(!b.covers(x,z)||!concrete(x,z)||!concrete(x+tz*.735,z-tx*.735)||
+             !concrete(x-tz*.735,z+tx*.735)||closest(paint.cuts,x,z,1.64)||
+             nearCut(b.region,x,z,.91))continue
+          joint(b,height,x,z,tx,tz,1.649,0x555650)
+        }
+        d-=len
+      }
+    }
     for(let i=1;i<p.length;i++){
       const prev=p[i-1],cur=p[i],{tx,tz}=prev
       const len=cur.d-prev.d

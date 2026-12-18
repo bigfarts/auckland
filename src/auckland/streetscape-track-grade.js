@@ -2,6 +2,7 @@ import {tracks} from './streetscape-tracks-data.js'
 import {stationGrade} from './station-terrain.js'
 import {formationCut,separatedRail} from './terrain-formation.js'
 import {junctionGrade,nearJunctionCut} from './terrain-trench.js'
+import {tamakiGrade} from './terrain-tamaki.js'
 import {sealDistance} from './road-footprint.js'
 import {nearLynn,inTrench,lynnLocal} from './streetscape-lynn.js'
 
@@ -143,6 +144,7 @@ export function railLift(world,x,z,y){
 export function trackGrade(world,sheet,x,z,h){
   const index=trackIndex(sheet)
   if(index)h=stationGrade(x,z,h)
+  if(sheet?.i===2&&sheet.j===-1)h=tamakiGrade(x,z,h)
   const list=index?.grid.get(key(x,z))
   if(!list||nearLynn(x,z)&&inTrench(x,z)&&lynnLocal(x,z)[0]<390)return h
   if(nearJunctionCut(x,z)){

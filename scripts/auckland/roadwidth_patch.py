@@ -10,6 +10,8 @@ network has been inspected. Install and restore verify every file first.
     python roadwidth_patch.py install CACHE REVIEW
     python roadwidth_patch.py restore CACHE REVIEW
 
+Use --replaces ORIGINAL.npz on check or stage to revise an installed
+archive against the same baseline. Stage in a fresh review directory.
 Use --packed DIR to select a different Auckland-data folder. The review
 directory holds byte-for-byte backups plus the revised files. Standalone
 HTML bundles must be generated separately after install or restore.
@@ -37,34 +39,60 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def plan(root, packed, source):
+def changes(root, source, replaces=None):
     rows, keys = patch(source)
-    if apply(widths(root).copy(), source) != len(rows):
+    current = widths(root)
+    tags = current.copy()
+    if replaces:
+        # Validate the archive that is currently installed, then undo it
+        # only in memory. Both archives must agree with the same original
+        # baseline. Delta validation alone would incorrectly reject a wide
+        # swale correction crossing from one side of the baseline to the other.
+        previous, _ = patch(replaces)
+        if apply(tags,replaces):
+            raise ValueError('The archive being replaced is not fully installed')
+        for fid,old,_,flags,_,_ in previous:
+            tags[int(fid)] = [int(old),int(flags)]
+    if apply(tags,source) != len(rows):
         raise ValueError('Expected unmodified baseline widths')
-    old = {int(fid):(int(w),int(flags)) for fid,w,_,flags,_,_ in rows}
+    edits = {fid:values for fid,values in tags.items() if values[0] != current[fid][0]}
+    if replaces:
+        from roadwidth import affected, ways
+        subset = ways(root,ids=set(edits),codes=current)
+        if subset.keys() != edits.keys():
+            raise ValueError('Unexpected change in candidate road eligibility')
+        keys = affected(subset.values())
+    return edits,keys
+
+
+def plan(root, packed, source, replaces=None, with_edits=False):
+    edits, keys = changes(root,source,replaces)
+    current = widths(root)
     seen, sheets = set(), {}
     for key in keys:
         path = packed / 'sheets' / (tag(key) + '.js')
         if not path.exists():
             continue
         obj = decode(path)[-1]
-        changes = 0
+        count = 0
         for r in obj['r']:
-            if r[0] not in old:
+            if r[0] not in edits:
                 continue
-            if (r[2],r[4]) != old[r[0]]:
+            if (r[2],r[4]) != tuple(current[r[0]]):
                 raise ValueError(f'Packed width or flags disagree on {path.name}, way {r[0]}')
             seen.add(r[0])
-            changes += 1
-        if changes:
-            sheets[key] = changes
-    print(len(rows),'changes,',len(seen),'ways in packed sheets,',
+            count += 1
+        if count:
+            sheets[key] = count
+    print(len(edits),'changes,',len(seen),'ways in packed sheets,',
           sum(sheets.values()),'records in',len(sheets),'sheets', flush=True)
-    return sheets
+    return (sheets,edits) if with_edits else sheets
 
 
-def stage(root, packed, source, folder):
-    sheets = plan(root,packed,source)
+def stage(root, packed, source, folder, replaces=None):
+    sheets,edits = plan(root,packed,source,replaces,with_edits=True)
+    if not edits:
+        raise ValueError('Empty patch')
     before, after = folder/'before', folder/'after'
     folder.mkdir(parents=True,exist_ok=False)
     for base in (before,after):
@@ -82,8 +110,7 @@ def stage(root, packed, source, folder):
     baseline = tags.copy()
     t = time.monotonic()
     try:
-        if not apply(tags,source):
-            raise ValueError('Empty patch')
+        tags.update(edits)
         shutil.copyfile(root/'widths.npy', before/'widths.npy')
         data = np.load(before/'widths.npy', allow_pickle=False)
         data[:,1] = [tags[int(fid)][0] for fid in data[:,0]]
@@ -106,6 +133,8 @@ def stage(root, packed, source, folder):
         tags.clear()
         tags.update(baseline)
     manifest = {'schema':'AKRW1','patch':digest(source),'files':files}
+    if replaces:
+        manifest['replaces'] = digest(replaces)
     (folder/'manifest.json').write_text(json.dumps(manifest,indent=1)+'\n')
 
 
@@ -169,17 +198,19 @@ def main():
     cli.add_argument('path', type=Path, help='Archive for check, review directory for other actions')
     cli.add_argument('--packed',type=Path,default=DEST)
     cli.add_argument('--patch',type=Path,help='Input archive for stage')
+    cli.add_argument('--replaces',type=Path,help='Previous fully installed archive for check or stage')
     args = cli.parse_args()
+    if args.replaces and args.action not in ('check','stage'):
+        cli.error('--replaces is only for check or stage')
     if args.action == 'check':
-        plan(args.root,args.packed,args.path)
+        plan(args.root,args.packed,args.path,args.replaces)
     elif args.action == 'stage':
         if not args.patch:
             cli.error('stage requires --patch PATCH.npz')
-        stage(args.root,args.packed,args.patch,args.path)
+        stage(args.root,args.packed,args.patch,args.path,args.replaces)
     else:
         switch(args.root,args.packed,args.path,args.action=='install')
 
 
 if __name__ == '__main__':
     main()
-

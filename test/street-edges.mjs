@@ -14,12 +14,13 @@ import {kerbClosures} from '../src/auckland/streetscape-margins.js'
 import {splitters,medianApproaches} from '../src/auckland/streetscape-splitters.js'
 import {junctions} from '../src/auckland/streetscape-survey.js'
 import {sealDistance} from '../src/auckland/road-footprint.js'
+import {returnPaths} from '../src/auckland/streetscape-turns.js'
 import {markings} from '../src/auckland/streetscape-markings.js'
 
 const {world,keys,area,get}=district()
 const all=process.argv.includes('--all'),diag=process.argv.includes('--diag')
 const seen=new Set(),failures={}
-const count={blocks:0,catchpits:0,pairs:0,plain:0,zebra:0,signal:0,kerbs:0,paving:0,warning:0,contact:0,seals:0,islands:0,tapers:0}
+const count={blocks:0,walks:0,turns:0,catchpits:0,pairs:0,plain:0,zebra:0,signal:0,kerbs:0,paving:0,warning:0,contact:0,seals:0,islands:0,tapers:0}
 function issue(kind,x,z){
   const result=failures[kind]??={n:0,spots:[]}
   result.n++
@@ -61,7 +62,29 @@ function block(x,z){
     count.seals++
     if(!Number.isFinite(x+z+l+r+nx+nz)||Math.min(l,r)<.2259||Math.max(l,r)>.8451||
       Math.abs(nx*nx+nz*nz-1)>.001||Math.abs((ax-bx)*nx+(az-bz)*nz)>.001)issue('seal',x,z)
+  },p=>{
+    const {ax,az,bx,bz,half,tx,tz,len}=p
+    if(!b.covers((ax+bx)*.5,(az+bz)*.5))return
+    count.walks++
+    if(!Number.isFinite(ax+az+bx+bz+tx+tz+len+half)||half<=0||len<.034||
+      Math.abs(tx*tx+tz*tz-1)>.00001)issue('restored walk',ax,az)
   })
+  for(const {k,flags,w,p,x,z} of items){
+    const loop=returnPaths(k,flags,w*.5,p)
+    if(!loop)continue
+    const paths=[loop.positive,loop.negative]
+    let segments=0
+    for(const line of paths)for(let i=1;i<line.length;i++){
+      const a=line[i-1],c=line[i]
+      if(!Number.isFinite(a.x+a.z+c.x+c.z)||Math.hypot(a.x-c.x,a.z-c.z)<.0019)issue('loop',x+a.x,z+a.z)
+      segments++
+    }
+    // Fence openings and expansion joints use the same chord endpoints
+    // as the returned public footpath, including a stem drawn in reverse.
+    const n=Array.from(loop.sections.values()).reduce((s,p)=>s+p.length,0)
+    if(n!==segments)issue('loop chords',x,z)
+    count.turns++
+  }
   const islets=splitters(b,32)
   for(const p of islets){
     if(!b.covers(p.x,p.z))continue
@@ -129,7 +152,9 @@ function block(x,z){
 for(const [x,z] of [[-204,-79],[-280,-35],[-1076,3166],[-87,-585],[386,-951],[1240,1246],
   [-242,-223],[49,-163],[15869,4227],[15908,4267],[-12,-135],[-199,2992],[-30,3106],[766,112],
   [15999,4359],[1191,1144],[4941,13544],[-1465,2673],[103,4936],[-11354,4785],
-  [2333,482],[1260,-951],[-1182,338],[2348,-7220],[-10889,-3092],[13923,14604]])block(x,z)
+  [2333,482],[1260,-951],[-1182,338],[2348,-7220],[-10889,-3092],[13923,14604],
+  [-9963,806],[7447,4218],[14137,4857],[-7242,8741],[13264,17542],[14561,5220],
+  [14280,5062],[-3629,43101]])block(x,z)
 if(all)for(const key of keys){
   const s=get(key),bins=new Uint16Array(100)
   let best=-1
@@ -145,5 +170,6 @@ if(all)for(const key of keys){
 }
 console.log(JSON.stringify({count,failures},null,diag?2:0))
 assert(count.kerbs>1200&&count.signal>=2&&count.plain>=1&&count.zebra>=2&&count.warning&&count.contact&&count.paving>4)
+assert(count.walks>10&&count.turns>=2)
 assert(count.catchpits>8&&count.seals>4&&count.islands>3&&count.tapers>=2)
 assert.deepEqual(failures,{})

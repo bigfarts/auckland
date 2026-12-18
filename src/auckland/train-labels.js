@@ -26,7 +26,12 @@ export const priority=rect(1204,1342,244,217)
 export const travelNotice=rect(1461,1342,282,217)
 export const doorGuide=rect(1757,1342,273,217)
 export const srvNumber=rect(8,1275,269,56)
-export const dfbNumber=rect(288,1275,297,56)
+export const dlpSigns={
+  noSmoke:rect(666,1909,107,128),fire:rect(925,1902,72,103),
+  exitSheet:rect(288,1275,297,56),badge:rect(750,1342,221,101),
+  etcs:rect(750,1456,221,99),escape:rect(981,1342,209,39),
+  src:rect(983,1394,207,47),warning:rect(982,1452,207,93)
+}
 export const brakeA=rect(603,1275,268,56)
 export const brakeB=rect(882,1275,268,56)
 export const coffee=rect(1167,1275,522,56)
@@ -96,19 +101,20 @@ function signs(g){
   ink(g,'OPEN',723,1859,54,17)
   ink(g,'TŪWHERA',723,1881,54,13)
   ink(g,'WHEN LIT',723,1954,51,12)
+  // Passenger courtesy poster on the gangway bulkhead.
   g.fillStyle='#e7e9e7';g.fillRect(792,1584,204,300)
-  ink(g,'TĀMAKI MAKAURAU',894,1609,187,18,'#14263d')
-  const colours=['#3fa266','#d2473c','#1f73a0']
-  for(let j=0;j<3;j++){
-    let x=837+j*49
-    g.fillStyle=colours[j];g.fillRect(x-4,1644,8,207)
-    for(let i=0;i<9;i++){
-      g.beginPath()
-      g.arc(x,1647+24.45*i,6,0,Math.PI*2)
-      g.strokeStyle='#233246';g.lineWidth=2;g.stroke()
-      g.fillStyle='#fff';g.fill()
-    }
+  g.fillStyle='#183453';g.fillRect(792,1584,204,106)
+  ink(g,'Make room',894,1612,176,32)
+  ink(g,'for everyone',894,1647,176,32)
+  g.fillStyle='#326289'
+  for(const x of [839,894,949]){
+    g.beginPath();g.arc(x,1734,17,0,Math.PI*2);g.fill()
+    g.beginPath();g.roundRect(x-23,1754,46,38,9);g.fill()
   }
+  g.fillStyle='#e7e9e7';g.fillRect(810,1784,172,10)
+  ink(g,'Keep the aisle clear',894,1811,180,18,'#183453')
+  ink(g,'and leave space for',894,1834,180,18,'#183453')
+  ink(g,'people getting off',894,1857,180,18,'#183453')
   g.fillStyle='#fac21a'
   g.beginPath();g.moveTo(859,1903);g.lineTo(805,2007);g.lineTo(913,2007);g.fill()
   g.strokeStyle='#101215';g.lineWidth=6;g.closePath();g.stroke()
@@ -134,9 +140,45 @@ function signs(g){
   for(let i=0;i<6;i++)g.fillRect(-90+i*7,-168+i*30,139-i*7,21)
   g.restore()
   g.fillStyle='#303037';g.fillRect(418,1909,230,84)
-  ink(g,'7335',533,1951,198,69)
+  ink(g,'9786',533,1954,214,83,'#f7f5ed',890)
   ink(g,'SRV5993',142,1304,256,54,'#201b27',600)
-  ink(g,'DFB7335',436,1304,282,54,'#151615',750)
+  g.fillStyle='#ecece6';g.fillRect(666,1909,107,128)
+  g.fillStyle='#ab2321';g.fillRect(669,1992,101,41)
+  ink(g,'NO SMOKING',719,2004,93,15)
+  ink(g,'OR VAPING',719,2021,93,15)
+  g.fillStyle='#1a2028';g.fillRect(695,1958,44,6);g.fillRect(741,1958,5,6)
+  g.strokeStyle='#1a2028';g.lineWidth=4
+  g.beginPath();g.moveTo(742,1956);g.bezierCurveTo(742,1937,718,1945,727,1929);g.stroke()
+  g.strokeStyle='#b42e26';g.lineWidth=7
+  g.beginPath();g.arc(719,1951,33,0,Math.PI*2);g.stroke()
+  g.beginPath();g.moveTo(696,1927);g.lineTo(743,1975);g.stroke()
+  g.fillStyle='#194056';g.fillRect(925,1902,72,103)
+  ink(g,'FIRE',961,1913,62,14)
+  g.fillStyle='#eeeeea';g.fillRect(928,1924,66,31)
+  for(let i=0;i<7;i++)g.fillRect(930,1961+i*6,48+6*(i%3),2)
+  g.fillStyle='#eeeeea';g.fillRect(288,1275,297,56)
+  ink(g,'EMERGENCY EXIT',418,1283,181,12,'#a12c23')
+  for(let i=0;i<6;i++){g.fillStyle='#414347';g.fillRect(335,1292+i*6,121+18*(i%4),2)}
+  ink(g,'→',316,1304,24,26,'#a12c23')
+  ink(g,'←',533,1304,24,26,'#a12c23')
+  g.strokeStyle='#374550';g.lineWidth=2;g.strokeRect(548,1281,31,42)
+  g.strokeRect(556,1286,16,17)
+  g.fillStyle='#21252f';g.fillRect(750,1342,221,101)
+  g.fillStyle='#72757a';g.beginPath();g.ellipse(861,1391,93,49,0,0,Math.PI*2);g.fill()
+  g.fillStyle='#252834';g.beginPath();g.ellipse(861,1391,88,45,0,0,Math.PI*2);g.fill()
+  ink(g,'DL',860,1384,141,59,'#eceeea',700)
+  ink(g,'CRRC',860,1420,147,23,'#e4e5df',550)
+  ink(g,'9786',860,1490,218,83,'#181b21',900)
+  ink(g,'ETCS FITTED',860,1541,162,24,'#181b21',800)
+  g.fillStyle='#ac1f26';g.fillRect(981,1342,209,39)
+  ink(g,'EMERGENCY EGRESS ONLY',1085,1362,198,18)
+  ink(g,'SRC3436',1086,1417,202,43)
+  g.fillStyle='#f4d52c';g.fillRect(982,1452,207,93)
+  g.strokeStyle='#272321';g.lineWidth=3;g.strokeRect(987,1457,197,83)
+  g.fillStyle='#272321';g.beginPath()
+  for(const [x,y] of [[1085,1465],[1096,1465],[1086,1480],[1098,1480],[1077,1504],[1082,1486],[1073,1486]])g.lineTo(x,y)
+  g.fill()
+  ink(g,'HIGH VOLTAGE',1085,1520,180,21,'#272321',800)
   ink(g,'EP    MR    BP',737,1304,258,46,'#13151a',770)
   ink(g,'BP    MR    EP',1016,1304,258,46,'#13151a',770)
   ink(g,'Café  |  Whare Kawhe',1428,1304,502,43)

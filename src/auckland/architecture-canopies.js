@@ -143,6 +143,127 @@ export function gallery(b,p,s){
   }
 }
 
+
+// A separate pitched roof below the bedroom windows. The hip has two
+// physical returns, rolled edges and a lead flashing that meets the wall.
+// Raised posts turn into two protective rails at the outer corners.
+export function leanVeranda(b,p,s){
+  const {x,y,l,r,depth:d,room}=s
+  const span=r-l,c=(l+r)*.5,edge=d+.194
+  const detail=!b.level
+  const ridge=y+Math.min(3.239,room-.046)
+  const top=Math.min(y+2.739,ridge-.363)
+  const frame=top-.096
+  const a=l-.159,q=r+.159
+  const hip=p.salt%5!==0&&span>=4.176
+  const cut=hip?Math.min(span*.236,edge*.921):0
+  const light=p.trim
+  const rail=p.salt%4<2?p.trim:p.frame
+  const base=shade(p.trim,.573)
+  const red=(p.roof>>16)-Math.max(p.roof&255,(p.roof>>8)&255)>19
+  const iron=red?shade(p.roof,1.168):p.roof
+  const gutter=red?shade(iron,.799):shade(rail,.927)
+  const A=[a,top,edge],B=[q,top,edge],C=[q-cut,ridge,.017],D=[a+cut,ridge,.017]
+  const E=[a,top,.014],F=[q,top,.014]
+  const shallow=v=>[v[0],v[1]-.073,v[2]]
+  const scale=.615
+  const U=Math.hypot(edge,ridge-top)/scale
+  // Zinc sheets run down the fall on all three planes.
+  b.face('roof',iron,A,B,C,D,[0,0,(q-a)/scale,0,(q-a-cut)/scale,U,cut/scale,U])
+  const underside=shade(light,.871)
+  b.face('paint',underside,shallow(A),shallow(D),shallow(C),shallow(B),null,[.773,.51,.51,.773])
+  b.box(c,ridge+.008,.071,q-a-2*cut+.068,.134,.091,gutter)
+  if(detail)b.box(c,ridge+.052,.121,q-a-2*cut+.118,.043,.034,iron)
+  if(hip){
+    b.face('roof',iron,E,A,D,null,[U,0,0,0,U,cut/scale])
+    b.face('roof',iron,B,F,C,null,[0,0,U,0,U,cut/scale])
+    b.face('paint',underside,shallow(A),shallow(E),shallow(D))
+    b.face('paint',underside,shallow(F),shallow(B),shallow(C))
+    for(const [u,v] of [[A,D],[B,C]]){
+      b.line(...u,...v,.056,.078,iron)
+      if(detail)b.line(u[0],u[1]+.024,u[2],v[0],v[1]+.024,v[2],.027,.044,shade(iron,1.16))
+    }
+    for(const t of [a,q])b.box(t,frame,edge*.5,.083,.167,edge,p.trim)
+  }else for(const t of [a,q])b.line(t,frame,edge,t,ridge-.084,.014,.173,.083,p.trim)
+  const outer=d-.118
+  b.box(c,y-.107,d*.5,span,.208,d,0x8e7f6d,'paint',.611)
+  b.box(c,y-.121,d,span+.096,.189,.118,p.trim)
+  b.box(c,y-.181,d+.059,span+.112,.048,.031,base)
+  b.box(c,frame,edge,q-a+.064,.167,.099,gutter)
+  b.box(c,frame-.076,outer,span+.127,.198,.192,p.trim)
+  b.box(c,frame-.129,edge+.051,q-a+.088,.039,.034,p.trim)
+  if(detail){
+    b.pipe([a-.061,top-.007,edge+.072],[q+.061,top-.007,edge+.072],.064,gutter,'paint',.064,8)
+    b.box(c,top+.037,edge+.133,q-a+.171,.021,.026,shade(gutter,1.184))
+    // Exposed soffit battens, just under the hip planes. Each end is
+    // shortened at the raking hip rather than crossing either surface.
+    const n=Math.ceil(span/.721)
+    for(let i=0;i<=n;i++){
+      const u=l+.092+i*(span-.184)/n
+      const v=cut?Math.max(.054,edge*(1-Math.min(q-u,u-a)/cut)):.054
+      const h=top+(ridge-top)*(1-v/edge)
+      b.line(u,top-.102,edge-.087,u,h-.104,v,.081,.052,light)
+      if(v>.151)b.line(u,h-.101,v,u,h-.101,.018,.077,.052,light)
+    }
+    const metal=shade(gutter,.811)
+    for(const [t,sign] of [[a,1],[q,-1]]){
+      const u=t+.167*sign
+      b.pipe([u,frame-.076,edge+.055],[u,top+.013,edge+.079],.054,metal,'paint',.076,7)
+      b.pipe([u,frame-.279,outer],[u,frame-.078,edge+.055],.047,light,'paint',.047,7)
+      b.pipe([u,y-.196,outer],[u,frame-.261,outer],.048,light,'paint',.048,7)
+      for(const v of [.181,1.56,2.18])if(y+v<frame-.27){
+        b.box(u+.045*sign,y+v,outer-.015,.143,.032,.078,metal)
+        b.pipe([u,y+v-.013,outer],[u,y+v+.013,outer],.055,metal,'paint',.055,7)
+      }
+    }
+    for(let i=.099;i<d-.043;i+=.112){
+      b.face('paint',0x473d32,[l,y-.002,i],[r,y-.002,i],[r,y-.002,i-.008],[l,y-.002,i-.008])
+    }
+    const h=top+(ridge-top)*(1-d*.437/edge)-.141
+    lamp(b,x,h,d*.437,y)
+  }
+  const posts=postRow(l,r,x,3.526)
+  const railings=s.count>2||p.salt%5<3
+  const turnedPost=p.salt%3===0&&frame-y>2.557
+  for(let i=0;i<posts.length;i++){
+    const u=posts[i],h=frame-y
+    if(detail&&turnedPost)turned(b,u,y,outer,p.trim)
+    else b.box(u,y+h*.5,outer,.114,h,.114,p.trim)
+    b.box(u,y+.467,outer,.152,.93,.151,p.trim)
+    b.box(u,y+.938,outer,.188,.079,.194,rail)
+    b.box(u,frame-.212,outer,.182,.056,.175,rail)
+    if(detail){
+      b.box(u,y+.073,outer,.172,.151,.172,shade(light,.863))
+      b.box(u,frame-.263,outer,.154,.047,.156,light)
+      if(i>0&&i<posts.length-1&&Math.abs(x-u)>.717)b.hit(u,outer,.142,.142)
+    }
+    if(!i)continue
+    const left=posts[i-1],w=u-left
+    if(railings&&(x<left||x>u))rails(b,left,u,y,outer,rail,detail)
+    if(!detail||w<1.14)continue
+    if(p.salt%4!==1||i===1||i===posts.length-1){
+      for(const [t,sign] of [[left,1],[u,-1]])spandrel(b,t,frame-2.557,outer,sign,rail,p.salt%2===0)
+    }
+    if(p.salt%3===2&&w>1.371){
+      const n=Math.floor(w/.148)
+      for(let j=1;j<n;j++){
+        const t=left+j*w/n
+        frontLace(b,t,frame-.202,outer+.056,p.trim)
+      }
+    }
+  }
+  if(!railings)return
+  for(const t of [posts[0],posts.at(-1)]){
+    if(Math.abs(t-x)<.722)continue
+    b.at(t,y,outer*.5,Math.PI*.5,()=>rails(b,-outer*.5,outer*.5,0,0,rail,detail))
+    b.hit(t,outer*.5,.132,outer)
+  }
+}
+function frontLace(b,u,y,z,trim){
+  b.face('paint',trim,[u-.026,y-.097,z],[u+.026,y-.097,z],[u+.042,y+.063,z],[u-.042,y+.063,z])
+  b.face('paint',trim,[u-.026,y-.097,z],[u,y-.12,z],[u+.026,y-.097,z])
+}
+
 function pitched(b,p,l,r,y,base,d,rise,detail){
   const c=(l+r)*.5,top=y+rise,edge=d+.144
   const tint=p.old?p.trim:p.body

@@ -131,6 +131,9 @@ export function bridgeMeshes(b){
     const {k,half,lanes,flags,ramp}=route
     if(route.id===8371382){karangahape(b,segment);continue}
     const road=k<=9
+    // The separate busways have a narrow deck and no sidewalk inside
+    // the parapets, but carry the same painted asphalt as the street.
+    const sealed=road||k===16
     const shallow=railSlab(route.id)
     const slab=shallow||(route.pink?.998:road?Math.min(1.5,.27+half*.161):.287)
     const pt=(u,o,h=0)=>[u.x+u.nx*o,u.y+h+.052,u.z+u.nz*o]
@@ -141,13 +144,13 @@ export function bridgeMeshes(b){
     }
     const radius=half+(road?.25:.04)
     if(route.pink)strip(-radius,radius,0,0,0xfefcf4,'resin',.85)
-    else if(k!==14||!stairFlight(b,segment,radius))strip(-radius,radius,0,0,road?0xe7e6df:0xe7e4dd,road?'road':'path')
+    else if(k!==14||!stairFlight(b,segment,radius))strip(-radius,radius,0,0,sealed?0xe7e6df:0xe7e4dd,sealed?'road':'path')
     strip(radius,-radius,-slab,-slab,0x686764,'plaster')
     for(const o of [-1,1]){
       const r=radius*o
       strip(r,r,o>0?0:-slab,o>0?-slab:0,concrete,'kerb',.57)
     }
-    if(road){
+    if(sealed){
       for(let i=0;i<=lanes;i++){
         const outside=i===0||i===lanes
         const r=outside?(i?.943:-.943)*half:(i/lanes*2-1)*half*.94
@@ -155,8 +158,8 @@ export function bridgeMeshes(b){
       }
     }
     if(a.seat||end.seat){
-      const material=route.pink?'resin':road?'road':'path'
-      const col=route.pink?0xfefcf4:road?0xe7e6df:0xe7e4dd
+      const material=route.pink?'resin':sealed?'road':'path'
+      const col=route.pink?0xfefcf4:sealed?0xe7e6df:0xe7e4dd
       if(a.seat)footing(b,a,radius,slab,material,col,road)
       if(end.seat)footing(b,end,radius,slab,material,col,road)
     }

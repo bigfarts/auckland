@@ -57,6 +57,8 @@ export function canopies(s){
 // Survey roof polygons already represented by the new three-dimensional
 // canopies. Do not extrude a solid ground-floor house below a canopy.
 const stationRoofs=new Set([
+  // Ōtāhuhu Walmsley Road truss and Panmure plazas.
+  -977084894,-1105484857,4110419,3926629,-171262590671,-171262757150,
   // Southern and Eastern line platform footbridges.
   4174247,-170274870675,
   // 2026 southern approach bridges and the cleared Ferguson Street site.

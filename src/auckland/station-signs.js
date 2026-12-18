@@ -80,6 +80,16 @@ export function stationFace(c,data,w,h){
   if(kind==='machine'){
     c.scale(w/420,h/695);machine(c);return
   }
+  if(kind==='letters'){
+    // An open face in the sign atlas. The darker, offset impressions
+    // read as the sides of individually mounted channel letters.
+    c.save()
+    c.letterSpacing=.026*h+'px'
+    const col=no===1?'#fcfbf7':no===2?'#b4b3b3':'#44474a'
+    ink(c,text,w*.5,h*.512,h*.809,w*.974,col,'center',650)
+    c.restore()
+    return
+  }
   if(kind==='help'){
     fill(c,'#ef4a10',0,0,w,h)
     for(let i=0;i<9;i++)ink(c,'EMERGENCY'[i],w*.5,(i+.64)*h/9.23,h*.09,w*.81,paper,'center')

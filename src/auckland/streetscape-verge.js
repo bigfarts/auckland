@@ -1,5 +1,6 @@
 // Shared geometry for road-tagged and separately surveyed footpaths.
 import {streetFootway,walkingOffset} from './streetscape-walkway.js'
+import {returnPaths} from './streetscape-turns.js'
 export const sidePath=r=>(r.k===12||r.k===11||r.k===13)&&!(r.flags&6)
 export const vehicleAccess=r=>(r.k===21||r.k===9&&(!r.name||r.flags&8))&&!(r.flags&6)
 export const usableRoad=r=>r.k>=3&&r.k<=8&&!(r.flags&6)
@@ -20,6 +21,15 @@ export function vergeLanes(road){
   const lines=[]
   if(side&&usableRoad(road)){
     const p=road.r[7],i=road.vertex
+    const turn=returnPaths(road.k,road.flags,road.half,p)
+    if(turn){
+      const x=road.bx-p[i]*.05,z=road.bz-p[i+1]*.05
+      for(const a of turn.sections.get(i)||[])lines.push({
+        ax:x+a.ax,az:z+a.az,bx:x+a.bx,bz:z+a.bz,half:a.half
+      })
+      verges.set(road,lines)
+      return lines
+    }
     const offset=road.half+(road.k<5?1.27:2.23)
     const delta=j=>{
       const a=Math.max(0,j-2),c=Math.min(p.length-2,j+2)

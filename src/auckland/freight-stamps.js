@@ -58,6 +58,11 @@ export function freightStamps(T){
       centered(x,v+5,144,11,'MAX. GROSS   30 480 KG','bold')
     }
   }
+  // Vacant left cells on unbranded rows carry the fleet-number plates.
+  for(let i=0;i<=70;i++){
+    const x=32+(i%10)*64,y=786+Math.floor(i/10)*32
+    centered(x,y,i===70?59:43,i===70?17:28,i===70?'NOELL':String(i),'bold')
+  }
   const map=new T.CanvasTexture(canvas)
   map.anisotropy=4
   return map

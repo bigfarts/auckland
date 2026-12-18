@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import * as T from 'three'
+import * as T from '../vendor/three/three.module.js'
 import {district} from './district.mjs'
 import {kind,decodeLamps,lampSelection,shopLights} from '../src/auckland/night-lamps-data.js'
 import {lightpathLenses,underpassLights} from '../src/auckland/night-lamps-lightpath.js'
@@ -16,11 +16,14 @@ import {stationLights} from '../src/auckland/station-lights.js'
 import {roomCoordinates} from '../src/auckland/architecture-rooms.js'
 import {roomApertures,windowOptics} from '../src/auckland/night-lamps-rooms.js'
 import {District} from '../src/auckland/batch.js'
+import {survey,junctions} from '../src/auckland/streetscape-survey.js'
+import {signposts} from '../src/auckland/streetscape-signs.js'
+import {utilities} from '../src/auckland/streetscape-power.js'
 import {hash} from '../src/auckland/world.js'
 
 const census=gunzipSync(readFileSync(new URL('../public/assets/light/night-lamps.bin',import.meta.url)))
 const table=decodeLamps(census)
-const {world}=district()
+const {world,area}=district()
 const bridges=world.bridges
 
 // A malformed or incomplete batch must never be decoded into coordinates.
@@ -311,5 +314,40 @@ function checkRooms(){
   assert.equal(uploads,2)
 }
 checkRooms()
-console.log('Night lighting',table.count,'mapped emitters,',motorway,'overpass checks,',tunnel,'tunnel checks,',
+
+// Check the rendered lens, including any new brackets on utility poles,
+// against the packed positions after changes to widths or footpaths.
+// Tolerances include the 2 cm plan grid and 1/32 m height precision.
+const streets=[[-231,2882],[4703,-3180],[-5876,5705],[9522,15521],[10494,1969]]
+let fittings=0
+for(const [east,south] of streets){
+  area(east,south)
+  const [x,z]=toVilla(east,south)
+  const {entries}=lampSelection(table,null,{x,z},281,281,bridges)
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+    const b=new District(world,60*(Math.floor(east/60)+i),60*(Math.floor(south/60)+j),60,0,1)
+    const all=survey(b,31)
+    all.nodes=junctions(b)
+    signposts(b,all)
+    b.box=(u,y,v,w,h,d,colour)=>{
+      if(colour!==0xd5d9ce||h!==.016)return
+      const p=b.worldPoint(u,y-h*.5,v)
+      const [cx,cz]=toVilla(p.x,p.z)
+      const e=b.m.elements
+      const angle=Math.atan2(e[8],e[10])-home.angle
+      let best=Infinity,index
+      for(let k=0;k<entries.length;k+=8){
+        const dd=(entries[k]-cx)**2+(entries[k+1]+home.alt-p.y)**2+(entries[k+2]-cz)**2
+        if(dd<best){index=k;best=dd}
+      }
+      assert.ok(best<.023**2,'Stale street fitting at '+[p.x,p.y,p.z])
+      assert.ok(Math.abs(entries[index+4]-Math.sin(angle))<.013)
+      assert.ok(Math.abs(entries[index+5]-Math.cos(angle))<.013)
+      fittings++
+    }
+    utilities(b,all)
+  }
+}
+assert.ok(fittings>24)
+console.log('Night lighting',table.count,'mapped emitters,',fittings,'street checks,',motorway,'overpass checks,',tunnel,'tunnel checks,',
   line.length,'Lightpath posts,',wash.length/9,'architectural lighting volumes')

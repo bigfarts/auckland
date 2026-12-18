@@ -18,8 +18,13 @@ export function junctionBanks(lines){
 
 export function junctionGrade(sections,x,z){
   let best=2.08**2,level
-  for(const e of sections)if(e.id===junctionWay){
+  for(const e of sections){
     const u=x-e.a.x,v=z-e.a.z
+    if(junctionPortal(e)){
+      const {nx,nz,y}=e.a,d=u*nx+v*nz,along=u*nz-v*nx
+      if(along>0&&along<5.07&&d> -3.539&&d<3.105)return y-.173+along*.022
+    }
+    if(e.id!==junctionWay)continue
     const t=Math.max(0,Math.min(1,(u*e.dx+v*e.dz)*e.scale))
     const d=(u-e.dx*t)**2+(v-e.dz*t)**2
     if(d<best){
@@ -102,16 +107,17 @@ export function junctionFront(b,e){
     b.line(l,top(l)-.119,0,r,top(r)-.119,0,.264,.425,cap,'pierFace')
     // Concrete invert and maintenance shelf extend out to the end of
     // the wingwall. Continue under the cut mask at both levels of detail.
-    b.box(0,-.316,-1.857,7.878,.259,3.776,0x826f5a,'stationStone')
+    b.box(0,-.316,-2.357,7.878,.259,4.776,0x826f5a,'stationStone')
     b.box(-3.799,3.466,-1.891,.861,8.016,3.819,cement,'pierFace',.583)
     b.box(-3.799,7.466,-1.891,.946,.213,3.869,cap,'pierFace')
     for(const [d,outer] of [[-3.38,l],[3.38,r]]){
       const s=Math.sign(d)
       b.box(d+s*.283,2.548,1.361,.554,5.846,2.722,cement,'pierFace',.576)
       b.box(outer-s*.094,(top(outer)-1)*.5,2.318,.196,top(outer)+1,4.711,cement,'pierFace',.617)
-      b.box(s*3.046,-.116,-1.868,1.766,.684,3.772,0xa39886,'stationStone')
+      b.box(s*3.046,-.116,-2.148,1.766,.684,4.332,0xa39886,'stationStone')
+      b.box(s*3.046,-.264,-4.327,1.766,.977,.139,0xa39886,'stationStone')
       if(!b.level){
-        b.box(s*2.216,.235,-1.868,.107,.014,3.772,0xc9a236)
+        b.box(s*2.216,.235,-2.148,.107,.014,4.332,0xc9a236)
         const u=s*2.829
         for(const z of [-3.68,-1.98,-.187])b.box(u,.674,z,.069,.902,.077,steel,'metal')
         for(const h of [.571,1.114])b.box(u,h,-1.858,.067,.063,3.779,steel,'metal')

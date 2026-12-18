@@ -214,7 +214,7 @@ vec2 beam(vec3 q,vec3 N,vec3 V,float wet){
   float smoothEdge=smoothstep(.0,.039,nl);
   float shine=0.;
   if(wet>.004&&nl>.0){
-    vec3 H=normalize(L+V);
+    vec3 H=lampHalfVector(L,V);
     float nh=max(dot(H,N),0.);
     float heel=1.-min(1.,abs(dot(V,H)));
     float fresnel=.026+.974*pow(heel,5.);

@@ -12,6 +12,9 @@ float sweepAngle(float id){
   float phase=fract(railTime*.507+id*.177);
   return .771*(2.*smoothstep(.042,.958,1.-abs(2.*phase-1.))-1.);
 }
+float dieselArc(float id){
+  return .59*(1.+sweepAngle(id)/.771);
+}
 `
 const attributes=sweep+`
 attribute vec4 surface;
@@ -27,6 +30,10 @@ varying vec4 vDetails;
 varying vec3 vLocal;
 varying vec2 vDecal;
 
+mat2 dieselSwing(float side,float id){
+  float a=side*dieselArc(id),c=cos(a),s=sin(a);
+  return mat2(c,s,-s,c);
+}
 vec3 turnHead(vec3 p,vec2 angles){
   vec2 c=cos(angles),s=sin(angles);
   p.yz=mat2(c.y,s.y,-s.y,c.y)*p.yz;
@@ -102,7 +109,6 @@ const articulate=`
     transformed=pivot+turnHead(q,details.zw);
   }
   if(mechanism==${motion.driver}.&&duty.y<.5)transformed=vec3(0.);
-  if(mechanism==${motion.guard}.&&duty.w<.5)transformed=vec3(0.);
   if(mechanism>=${motion.wiper}.&&mechanism<=${motion.blade}.&&railRain>.025&&duty.y>.5){
     // A pantograph-style wiper keeps the blade vertical on its arc.
     // Project the arm and rubber onto the doubly curved windscreen.
@@ -113,6 +119,15 @@ const articulate=`
     transformed.xy+=t*offset;
     float dy=transformed.y-position.y,dx=transformed.x-position.x;
     transformed.z-=.126*dx*(position.x+transformed.x)+dy*(.069+.034*(position.y+transformed.y-2.406));
+  }
+  if(mechanism==${motion.dieselWiper}.&&railRain>.025&&duty.y>.5){
+    // Mirror the opposing radial blades and follow the two inclined
+    // planes of the KiwiRail windscreen. Rear blades stay parked.
+    float side=sign(position.x);
+    vec2 pin=vec2(side*.216,2.413);
+    transformed.xy=pin+dieselSwing(side,duty.w)*(position.xy-pin);
+    vec2 delta=transformed.xy-position.xy;
+    transformed.z-=.043*side*delta.x+.054*delta.y;
   }
   if(mechanism==${motion.pantograph}.||mechanism==${motion.upper}.){
     bool lower=mechanism==${motion.pantograph}.;
@@ -125,7 +140,7 @@ const articulate=`
     transformed.yz+=u*(railElbow(details.z)-vec2(.536,1.22));
   }
   if(mechanism==${motion.wheel}.){
-    vec2 axis=vec2(.43,sign(position.z)*1.112);
+    vec2 axis=vec2(details.x,sign(position.z)*details.z*step(.8,abs(position.z)));
     float c=cos(details.w),s=sin(details.w);
     transformed.yz=axis+mat2(c,s,-s,c)*(position.yz-axis);
   }
@@ -162,6 +177,14 @@ float trainGrain(vec2 tile){
   fractal+=dot(fractal,fractal.yzx+33.33);
   return fract((fractal.x+fractal.y)*fractal.z);
 }
+float trainMottle(vec2 p){
+  vec2 q=floor(p);
+  vec2 t=fract(p);
+  t*=t*(3.-2.*t);
+  float a=mix(trainGrain(q),trainGrain(q+vec2(1.,0.)),t.x);
+  float b=mix(trainGrain(q+vec2(0.,1.)),trainGrain(q+vec2(1.)),t.x);
+  return mix(a,b,t.y);
+}
 float loomed(vec2 p){
   float span=max(fwidth(p.x),fwidth(p.y));
   float warp=abs(fract(p.x)-.5);
@@ -194,7 +217,7 @@ const colour=`
   bool seat=code==${f.cloth}.||code==${f.moquette}.;
   bool person=vCoating.w==${motion.seated}.||vCoating.w==${motion.portrait}.;
   bool saloon=seat||person||code==${f.ceiling}.||code==${f.hairstyle}.||code==${f.lining}.||code==${f.rail}.||code==${f.floor}.||
-    code==${f.tread}.||code==${f.fabric}.||code==${f.skin}.||code==${f.hiVis}.;
+    code==${f.tread}.||code==${f.diamond}.||code==${f.fabric}.||code==${f.skin}.||code==${f.hiVis}.;
   vec2 uvRail=vec2(vDecal.x,1.-vDecal.y);
   if(code==${f.passenger}.&&!gl_FrontFacing)uvRail.x=1.-uvRail.x;
   if(code==${f.decal}.){
@@ -219,7 +242,7 @@ const colour=`
     if(activeLamp){
       vec3 white=vec3(1.,.874,.708);
       emission=red?vec3(4.215,.019,.005):white*(code==${f.head}.?9.367:5.16);
-    }
+    }else colour*=red?.691:.321;
   }else if(code==${f.button}.){
     if(vLocal.x*vDuty.x>.154)emission=colour*2.387;
     else colour*=.133;
@@ -286,6 +309,15 @@ const colour=`
   }else if(code==${f.vent}.){
     float louvres=sin(vLocal.y*282.+vLocal.z*188.);
     colour*=1.03+.65*louvres*(1.-smoothstep(.04,.62,fwidth(vLocal.z)*25.));
+  }else if(code==${f.diamond}.){
+    vec2 plate=vec2(vLocal.x,vLocal.y+vLocal.z)*45.;
+    vec2 d=fract(plate)-.5;
+    float k=mod(dot(floor(plate),vec2(1.)),2.)*2.-1.;
+    float len=length(vec2(d.x+d.y*k,(d.x-d.y*k)*3.61));
+    float facet=smoothstep(.62,.77,len)-.54;
+    float visibility=1.-smoothstep(.168,.844,length(fwidth(plate)));
+    colour*=1.+visibility*(.5*facet+.4*d.y);
+    finish+=visibility*.113*facet;
   }else if(code==${f.floor}.||code==${f.tread}.){
     float ridge=code==${f.floor}.?1544.:533.;
     float fibre=trainGrain(floor(vLocal.xz*vec2(327.,571.)));
@@ -300,6 +332,23 @@ const colour=`
     colour*=mix(vec3(.716,.647,.589),vec3(1.),smoothstep(.189,1.64,vLocal.y));
     finish+=.061*(dust-.5);
     if(steel)finish*=1.-.247*wetness;
+  }
+  // Diesel exhaust, wash marks and fine ballast dust on the working
+  // locomotive. Derive all wear in its own frame, including the pilot.
+  if(vDuty.w<-.5&&(steel||code==${f.paint}.||code==${f.decal}.||
+                    code==${f.vent}.||code==${f.chassis}.)){
+    vec2 bodyUV=vec2(vLocal.x+vLocal.z,vLocal.y);
+    float rubbed=trainMottle(bodyUV*vec2(4.3,7.4));
+    float drips=trainMottle(bodyUV*vec2(44.,2.67)+3.);
+    float sharp=1.-smoothstep(.006,.038,length(fwidth(bodyUV)));
+    float fleck=trainGrain(floor(bodyUV*187.));
+    float splash=1.-smoothstep(.136,1.13,vLocal.y-.241*(rubbed-.5));
+    float soot=smoothstep(3.37,3.75,vLocal.y)*
+               (1.-smoothstep(.23,3.71,abs(vLocal.z+1.34+.27*rubbed)));
+    float stain=.014+.073*rubbed+.08*drips*sharp+.096*(fleck-.5)*sharp;
+    stain+=splash*(.211+.34*drips)+soot*(.242+.351*rubbed);
+    colour=mix(colour,vec3(.046,.029,.018),clamp(stain,0.,.848));
+    finish=min(.942,finish+.288*stain);
   }
   diffuseColor.rgb=colour;
 `
@@ -363,7 +412,7 @@ const lighting=`
       if(code==${f.skin}.)outgoingLight+=colour*vec3(.037,.024,.018)*interiorLamps;
       if(code==${f.hairstyle}.)outgoingLight+=vec3(.017,.013,.01)*key*rim;
     }
-    if(vCoating.w==${motion.driver}.)outgoingLight*=mix(.69,.324,darkness);
+    if(vCoating.w==${motion.driver}.)outgoingLight*=mix(vDuty.w<-.5?.356:.69,.264,darkness);
   }else{
     outgoingLight*=mix(.454,1.,lightFloor)*(1.-.927*exposureInside);
     outgoingLight+=colour*exposureInside*.106*interiorLamps;
@@ -407,6 +456,13 @@ const lighting=`
                   (1.-smoothstep(.686,.71,abs(sinA)));
       float travel=abs(sin(sweepAngle(vDuty.w))-sinA);
       screenWet=mix(1.,.08+.165*travel*railRain,swept);
+    }else if(code==${f.screen}.&&vDuty.w<-.5&&vLocal.z>8.64&&vDuty.y>.5&&railRain>.025){
+      vec2 q=vec2(abs(vLocal.x)-.216,vLocal.y-2.413);
+      float r=length(q);
+      float a=atan(q.y,q.x)-asin(clamp((.151+.013*r)/max(r,.01),0.,1.));
+      float swept=smoothstep(.203,.229,r)*(1.-smoothstep(.837,.866,r))*
+                  smoothstep(-.025,.015,a)*(1.-smoothstep(1.171,1.213,a));
+      screenWet=mix(1.,.075+.158*abs(dieselArc(vDuty.w)-a)*railRain,swept);
     }
   #endif
   outgoingLight+=emission/max(sceneGrade,vec3(.009));
@@ -439,6 +495,9 @@ export function trainMaterial(view,labels,glazing){
         if(surface.w==${motion.portrait}.)objectNormal=turnHead(objectNormal,details.zw);
         if(surface.w==${motion.pantograph}.||surface.w==${motion.upper}.){
           objectNormal.yz=railSwing(surface.w,details.z)*objectNormal.yz;
+        }
+        if(surface.w==${motion.dieselWiper}.&&railRain>.025&&duty.y>.5){
+          objectNormal.xy=dieselSwing(sign(position.x),duty.w)*objectNormal.xy;
         }
         if(surface.w==${motion.wheel}.){
           float c=cos(details.w),s=sin(details.w);

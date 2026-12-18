@@ -17,7 +17,7 @@ import {sealDistance} from '../src/auckland/road-footprint.js'
 
 const full=process.argv.includes('--all'),diag=process.argv.includes('--diag')
 const {world,area}=district()
-const count={sheets:0,guides:0,inferred:0,measured:0,hedges:0,blocks:0,
+const count={sheets:0,guides:0,screens:0,inferred:0,measured:0,hedges:0,blocks:0,
   runs:0,checks:0,homes:0,walls:0,frontages:0,sideDrives:0,planted:0}
 const failures={},examples={}
 function issue(id,x,z){
@@ -55,10 +55,12 @@ function packet(id){
     if(seen.has(signature))issue('duplicate',x,z)
     seen.add(signature)
     if(k===1)count.guides++
+    if(k===1&&h>>2)count.screens++
     if(k===2)count.inferred++
     if(k===3)count.measured++
     if(k>3)count.hedges++
-    assert(k===1&&h<=3||k===2&&h===0||k===3&&h>=86&&h<=164||k>=23&&k<=32&&h>=67&&h<=215)
+    assert(k===1&&(h<=3||(h>>2)>=31&&(h>>2)<=57)||k===2&&h===0||
+      k===3&&h>=86&&h<=164||k>=23&&k<=32&&h>=67&&h<=215)
     if(k!==1)bins[Math.floor((z+v)/2400)*20+Math.floor((x+u)/2400)]++
   }
   count.sheets++

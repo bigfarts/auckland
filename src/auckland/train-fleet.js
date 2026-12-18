@@ -171,7 +171,8 @@ export class Fleet{
         const doors=state.doors*state.side*car.sign
         const set=state.sets[car.unit]
         const role=car.type==='cab'?(car.sign>0?set.cab:2-set.cab):1
-        const id=set?set.id+96*role:Number(car.type==='coach'&&car.sign*car.offset>0)
+        // Negative fleet numbers identify diesel paint and fittings.
+        const id=set?set.id+96*role:car.type==='diesel'?-9786:car.index
         let a=0,b=0
         if(set&&tier<2&&doors){
           const side=Math.sign(doors)
@@ -185,8 +186,10 @@ export class Fleet{
           this.bucket('collector',tier).put(pose,0,0,destination,id,display,tunnel,lift,0)
         }
         const wheels=this.bucket(car.type==='diesel'?'dieselBogie':'bogie',tier)
-        const angle=-car.sign*(state.s+car.offset)/.43
-        for(const axle of [back,front])wheels.put(axle,0,0,destination,id,display,tunnel,0,angle)
+        const angle=-car.sign*(state.s+car.offset)/car.wheel
+        // Wheelset instances reuse the display and door travel channels
+        // for radius and axle spacing.
+        for(const axle of [back,front])wheels.put(axle,0,0,destination,id,car.wheel,tunnel,car.axle,angle)
         if(dist<158)this.shadow.stamp(pose,car)
         if(dist<132)this.cast=true
         if(dist<22){

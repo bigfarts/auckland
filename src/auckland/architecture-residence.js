@@ -19,6 +19,7 @@ import {recessedWindow} from './architecture-casements.js'
 import {roomCoordinates} from './architecture-rooms.js'
 import {pavilionEdge,sunBaffles} from './architecture-pavilions.js'
 import {eyebrow} from './architecture-cottages.js'
+import {cornice} from './architecture-victorian.js'
 import {partyLevel,domesticFittings} from './architecture-household.js'
 
 const offwhite=0xf2efe6
@@ -216,8 +217,15 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
     // A daylight survey may count two levels where the eaves are low.
     // Cap the porch at the first floor, clear of an upper balustrade.
     result.steps={...steps,room,canopy:steps.canopy&&room>(p.cottage?2.31:2.404)}
-    if(p.old&&rows>=2&&steps.canopy&&steps.r-steps.l>4.193&&room>2.813&&
-      (p.period==='villa'||p.salt%9<3))result.steps.gallery=storey
+    if(p.old&&result.steps.canopy){
+      const villa=p.period==='villa',width=steps.r-steps.l
+      const wide=width>9.82
+      const upstairs=rows>=2&&width>4.193&&room>2.813
+      const double=villa?(wide?p.salt%5===1:p.salt%5<3):p.salt%9<3
+      if(upstairs&&double)result.steps.gallery=storey
+      else if(villa&&width>2.539&&room>2.788&&(rows>1||room<3.17||p.salt%4===2))
+        result.steps.lean=true
+    }
     if(detail){
       result.entry=doorOpening(p,result.steps)
       cuts.push(result.entry)
@@ -255,6 +263,8 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
       for(const [k,q] of centres.entries()){
         let {t:u,w:span,seed}=q
         const short=!street&&noise(u,j,p.id+219)<.383
+        if(street&&j>0&&p.period==='villa'&&!result.steps?.gallery)
+          span=Math.min(span,1.138+.173*seed)
         const sliding=outdoor&&Math.abs(u-x)+.5*span<spanDeck*.5||
           j===1&&result.steps?.gallery&&Math.abs(u-result.steps.x)<1.327
         if(!street&&centres.length>2){
@@ -281,14 +291,16 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
         const roomHeight=transom?height+clear:height
         const cy=top-height+roomHeight*.5
         const wing=.5*Math.min(3.217,q.step,span+.841)
+        const covered=main&&result.steps?.lean&&steps.depth>1.33&&storey>2.893&&
+          Math.abs(u-steps.x)>wing+.886&&u-wing>steps.l&&u+wing<steps.r
         const projected=j===0&&!bay&&q.bay&&rows<3&&storey>2.487&&
-          (!main||!steps||u+wing<steps.l+.032||u-wing>steps.r-.032)&&
+          (covered||!main||!steps||u+wing<steps.l+.032||u-wing>steps.r-.032)&&
           Math.max(grade(u-wing,.569),grade(u+wing,.569))<y+.137&&
           vacant(u,wing*2,.524)
         if(projected)bay=true
         const inset=detail&&!projected&&(street||!j&&q.seed<.437&&e.w>2.82)
         const win={...q,x:u,y:cy,w:span,h:roomHeight,l:u-span*.5-.046,r:u+span*.5+.046,
-          a:cy-roomHeight*.5-.041,c:cy+roomHeight*.5+.043,transom,sliding,short,inset,projected,storey,base:y}
+          a:cy-roomHeight*.5-.041,c:cy+roomHeight*.5+.043,transom,sliding,short,inset,projected,covered,storey,base:y}
         windows.push(win)
         if(inset)cuts.push(win)
       }
@@ -305,7 +317,8 @@ function openings(b,e,p,layout,plan,grade,high,street){
     const {x,y,w,h}=win
     const from=b.batches.get('housePane')?.u.length??0
     withSeed(hash(x,y,p.id),()=>{
-      if(win.projected&&projectingBay(b,p,x,win.base,Math.min(win.step,w+.841),Math.min(3.438,win.storey)))return
+      if(win.projected&&projectingBay(b,p,x,win.base,Math.min(win.step,w+.841),
+        Math.min(win.covered?2.977:3.438,win.storey),win.covered))return
       if(street&&p.bungalow)eyebrow(b,p,win,plan)
       if(street&&p.pavilion)sunBaffles(b,p,win,steps)
       if(win.inset)recessedWindow(b,p,win)
@@ -367,6 +380,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
       shadeEave(b,p,e,foot,bottom,height,p.material==='siding'&&street&&!accent,grade)
       if(!facade)return
       composition(b,e,p,plan,level,height,rows,street)
+      if(street)cornice(b,p,e,skin,low,height,plan)
       openings(b,e,p,layout,plan,grade,height,street)
       if(street&&(!main||!steps||height-steps.y>2.624))barge(b,e,skin,low,p,height)
       if(party==null){

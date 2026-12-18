@@ -222,17 +222,42 @@ function approaches(g,b){
     yieldMark(g,330.318,193.7,0)
     yieldMark(g,324.17,436.24,Math.PI)
   })
-  // Hatched separators between parked straddle carriers.
-  run(g,b,north,-18,616,110,35,()=>{
-    layer(g,amber,.147,()=>{
-      for(let k=-3;k<=12;k++){
-        const x=3.76+k*7.007,v=k<0?621.5:617.684
-        g.rect(x-.491,v,.982,647.39-v)
-        for(let z=v+.25;z<646;z+=1.326)trace(g,x-.491,z,x+.491,z+1.031)
+}
+
+// The survey's parking polygons are individual 5.6 by 11.2 m stalls,
+// not separate driveways. Retain the continuous apron between them.
+const westBays=[3126,-1104,-.809]
+function carrierPads(g,b){
+  g.fillStyle=deck.tar
+  run(g,b,north,-14.5,615,103,15,()=>g.fillRect(-14.5,615,103,15))
+  run(g,b,westBays,-34,-4.4,36,14,()=>g.fillRect(-34,-4.4,36,14))
+  // Heavy truck turns at the eastern transfer bays use poured slabs.
+  const transfer=[3360,-1420,-.187]
+  run(g,b,transfer,33,-196,26,265,()=>{
+    g.fillStyle=deck.concrete
+    g.fillRect(33,-196,26,265)
+  })
+}
+function carrierLines(g,b){
+  const hatch=(x,v,end)=>{
+    g.rect(x-.491,v,.982,end-v)
+    for(let z=v+.25;z<end-1.1;z+=1.326)trace(g,x-.491,z,x+.491,z+1.031)
+  }
+  run(g,b,north,-16,615,106,34,()=>{
+    layer(g,amber,.137,()=>{
+      for(let i=0;i<8;i++){
+        hatch(-14.01+i*6.959,617.684,Math.min(647.39,639+.923*i))
+        hatch(38.77+i*7.007,617.064,647.39)
       }
     })
   })
+  run(g,b,westBays,-54,-5,59,29,()=>{
+    layer(g,amber,.131,()=>{
+      for(let i=0;i<9;i++)hatch(2.241-i*6.984,-3.818,20.361)
+    })
+  })
 }
+
 
 function siding(g,b){
   // White setback lines on the loading aisle. The pitch changes at the
@@ -260,8 +285,10 @@ function siding(g,b){
 }
 export function yardBays(g,b){
   const r=b.size*.5+2
-  if(b.level>=2||b.cx+r<2400||b.cx-r>3465||b.cz+r< -1818||b.cz-r> -950)return
+  if(b.cx+r<2400||b.cx-r>3465||b.cz+r< -1818||b.cz-r> -950)return
   g.save()
+  carrierPads(g,b)
+  if(b.level>=2){g.restore();return}
   g.lineCap='butt'
   g.lineJoin='miter'
   const block=[101,125,201,301,401,501]
@@ -274,5 +301,6 @@ export function yardBays(g,b){
   for(const row of grid.reefers)chilled(g,b,row)
   approaches(g,b)
   siding(g,b)
+  carrierLines(g,b)
   g.restore()
 }

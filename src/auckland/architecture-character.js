@@ -3,6 +3,7 @@
 // See scripts/auckland/architecture-character.py and public/credits.txt.
 import {characterData} from './architecture-character-data.js'
 import {noise,clamp} from './world.js'
+import {suburbanStyle} from './architecture-epochs.js'
 
 const pages=new Map()
 function indices(source){
@@ -80,5 +81,6 @@ export function characterDetails(m,period){
   const craft=period==='bungalow'&&!cottage&&(family===4||family===9||q<.56)
   const pavilion=period!=='villa'&&period!=='bungalow'&&period!=='shed'&&n<3&&
     (family===5&&(!shape||shape===3||q<.639)||period==='bevel'&&(!shape||shape===3)&&q<.64)
-  return {family,cottage,craft,pavilion}
+  const eraStyle=family||cottage||craft||pavilion?null:suburbanStyle(m,period)
+  return {family,cottage,craft,pavilion,eraStyle}
 }

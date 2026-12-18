@@ -87,36 +87,58 @@ impl Grid {
     }
     // Visibility for the *indirect* source term. Attenuation in vegetation
     // is exponential per metre. Direct highlights still use the mesh PCF.
+    // Choose the major axis before interpolating from the previous plane.
+    // Elevations below 45 degrees can otherwise give negative flux or
+    // sample a row that has not yet been traversed.
     fn sunlight(&mut self, sun: [f32; 3], parent: Option<&Grid>) {
         let (n, p, h) = (self.n, self.pitch, self.h);
-        let dx = sun[0] / sun[2];
-        let dz = sun[1] / sun[2];
-        let step = if dx >= 0. { 1isize } else { -1 };
-        let row = if dz >= 0. { p as isize } else { -(p as isize) };
+        let [x, z, y] = sun;
+        let signed = |d: f32, stride: usize| {
+            if d < 0. {
+                -(stride as isize)
+            } else {
+                stride as isize
+            }
+        };
+        let sx = signed(x, 1);
+        let sz = signed(z, p);
+        let sy = (p * p) as isize;
+        let (x, z) = (x.abs(), z.abs());
+        let (step, da, db, major, a, b) = if y >= x.max(z) {
+            (sy, sx, sz, y, x, z)
+        } else if z >= x {
+            (sz, sx, sy, z, x, y)
+        } else {
+            (sx, sz, sy, x, z, y)
+        };
+        let (du, dv) = (a / major, b / major);
+        // Travel through a partially covered cell is longer on an oblique
+        // path. Tabulate Beer–Lambert transmittance per opacity class.
+        let mut transmittance = [0.; 256];
+        for (i, t) in transmittance.iter_mut().enumerate().take(250) {
+            *t = (1. - i as f32 / 250.).powf(major.recip());
+        }
         for &(i, j) in &self.shell {
-            let v = if let Some(grid) = parent {
+            self.rays[i] = if let Some(grid) = parent {
                 grid.rays[j]
             } else {
                 f32x4_splat(1.)
             };
-            self.rays[i] = v;
         }
         for y in (0..h).rev() {
-            for z in 0..n {
+            for lz in 0..n {
+                let z = if sz > 0 { n - lz - 1 } else { lz };
                 let k = ((y + 1) * p + z + 1) * p + 1;
                 let start = (y * n + z) * n;
-                for x in 0..n {
+                for lx in 0..n {
+                    let x = if sx > 0 { n - lx - 1 } else { lx };
                     let i = start + x;
-                    let a = (k + x + p * p) as isize;
-                    let v = |u: isize| f32x4_extract_lane::<0>(self.rays[u as usize]);
-                    let flux = lerp(
-                        lerp(v(a), v(a + step), dx.abs()),
-                        lerp(v(a + row), v(a + row + step), dx.abs()),
-                        dz.abs(),
-                    );
+                    let prev = (k + x) as isize + step;
+                    let v = |d: isize| f32x4_extract_lane::<0>(self.rays[(prev + d) as usize]);
+                    let flux = lerp(lerp(v(0), v(da), du), lerp(v(db), v(da + db), du), dv);
                     self.direct[i] = flux;
-                    let alpha = (self.voxels[i] >> 24).min(250) as f32 / 250.;
-                    self.rays[k + x] = f32x4_splat(flux * (1. - alpha));
+                    let t = transmittance[(self.voxels[i] >> 24) as usize];
+                    self.rays[k + x] = f32x4_splat(flux * t);
                 }
             }
         }
@@ -136,8 +158,7 @@ impl Grid {
         let inv = 1. / (nx * nx + nz * nz + ny * ny).max(0.1).sqrt();
         [nx * inv, nz * inv, ny * inv]
     }
-    fn scatter(&mut self, sun: [f32; 3], previous: usize) {
-        let solar = scale(f32x4(1., 0.956, 0.863, 0.), 8.52 / PI);
+    fn scatter(&mut self, sun: [f32; 3], solar: v128, previous: usize) {
         let n = self.n;
         let indirect = 1. / previous.max(1) as f32;
         for y in 0..self.h {
@@ -333,13 +354,29 @@ pub extern "C" fn geometry(index: usize) -> *mut u32 {
 }
 #[no_mangle]
 pub extern "C" fn solve(first: usize, last: usize, sx: f32, sz: f32, sy: f32) -> *const u32 {
+    solve_lit(first, last, sx, sz, sy, 1., 1., 1., 1., 1., 1.)
+}
+
+// The same radiant flux that illuminates visible surfaces also excites
+// the red, green and blue secondary sources. The camera response is
+// intentionally left to the renderer.
+#[no_mangle]
+pub extern "C" fn solve_lit(
+    first: usize,
+    last: usize,
+    sx: f32,
+    sz: f32,
+    sy: f32,
+    red: f32,
+    green: f32,
+    blue: f32,
+    sky_r: f32,
+    sky_g: f32,
+    sky_b: f32,
+) -> *const u32 {
+    let l2 = sx * sx + sz * sz + sy * sy;
     assert!(
-        first > 0
-            && last > 0
-            && first + last <= LIMIT
-            && sy > 0.
-            && sx.abs() <= sy
-            && sz.abs() <= sy
+        first > 0 && last > 0 && first + last <= LIMIT && sy >= 0. && l2 > 1.0e-9 && l2.is_finite()
     );
     DATA.with(|slot| {
         let mut state = slot.borrow_mut();
@@ -349,15 +386,22 @@ pub extern "C" fn solve(first: usize, last: usize, sx: f32, sz: f32, sy: f32) ->
             angles,
             output,
         } = state.as_mut().unwrap();
-        let sun = [sx, sz, sy];
+        let inv = 1. / l2.sqrt();
+        let sun = [sx * inv, sz * inv, sy * inv];
+        let solar = scale(f32x4(red, green * 0.956, blue * 0.863, 0.), 8.52 / PI);
         wide.sunlight(sun, None);
         close.sunlight(sun, Some(wide));
         for (from, count) in [(0, first), (first, last)] {
-            wide.scatter(sun, from);
-            close.scatter(sun, from);
+            wide.scatter(sun, solar, from);
+            close.scatter(sun, solar, from);
             for v in angles[from * 6..(from + count) * 6].chunks_exact(6) {
                 let direction = f32x4(v[0], v[1], v[2], 0.);
-                let sky = f32x4(v[3], v[4], v[5], if v[2] > 0. { 1. } else { 0. });
+                let sky = f32x4(
+                    v[3] * sky_r,
+                    v[4] * sky_g,
+                    v[5] * sky_b,
+                    if v[2] > 0. { 1. } else { 0. },
+                );
                 wide.trace(direction, sky, None);
                 close.trace(direction, sky, Some(wide));
             }

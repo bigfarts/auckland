@@ -23,6 +23,7 @@ import {restoredWalks} from './streetscape-walkway.js'
 const chalk=0xf3f1e8,iron=0x303735,lead=0x505756
 const whites=[chalk,0xe9e6da,0xe3e6df,0xd8d6c9,0xece5d9]
 const timber=[0x927761,0x877666,0xb0a18b,0x705446,0x71655a]
+const screens=[0xa79785,0xb8a997,0x98958a,0x927d6c,0xbab6ad,0xa89687,0x846d5e,0xb0a091]
 const dark=[0x354336,0x334142,0x2e3235,0x465451,0x63514c]
 const rock=[0x71695e,0x635f56,0x807a70,0x555655,0x716f64]
 // Some fallback footprints use a negative OSM identifier.
@@ -43,6 +44,8 @@ function palette(b,e,f){
     const {kind,rise:h}=f.observed
     return {kind,h,col:kind==='basalt'?0x645f54:0xe7e6de,key,legacy:true,steep,base}
   }
+  if(f.lot?.guide?.height)return {kind:'timber',h:f.lot.guide.height,
+    col:from(screens,key),key,legacy,steep,base}
   const stone=/Eden|Epsom|Sandringham|Onehunga|Kingsland|Albert|Maungakiekie|Three Kings/i.test(f.f.suburb)
   const open=noise(e.x,e.z,237)<(legacy?.14:modern?.324:.269)
   const kind=steep&&stone&&roll<.531?'basalt':open&&steep?'wall':open?'open':
@@ -358,8 +361,8 @@ function trimTraffic(b,e,gaps,h,kerb,rail=false){
   }
 }
 
-function rangeCuts(b,e,paths,all,gaps,footways=true){
-  for(const r of b.region.segments(e.x,e.z,15)){
+function rangeCuts(b,e,paths,all,gaps,footways=true,reach=15){
+  for(const r of b.region.segments(e.x,e.z,reach)){
     if(r.flags&6)continue
     if(footways&&r.flags&768&&usableRoad(r))
       for(const p of vergeLanes(r))gaps.avoid(p,p.half+.173)
@@ -771,7 +774,7 @@ function sawnTie(b,x,y,z,w,h,d,angle,col,seed,post=false,painted=false){
     b.face('paint',col,[a,-u,q],[-a,-u,q],[-a,-u,-q],[a,-u,-q])
   },0,angle)
 }
-function timberBay(b,l,r,y,v,h,t,col,seed,post,capped){
+function timberBay(b,l,r,y,v,h,t,col,seed,post,capped,screen=false){
   // Rough-sawn 150 mm palings on three arrises. The support side is
   // visible through adjacent yards. Grain runs up every board.
   const c=y+h,d=v+t
@@ -809,7 +812,11 @@ function timberBay(b,l,r,y,v,h,t,col,seed,post,capped){
       Math.atan2(k-a,r-l)-Math.PI*.5,frame,key)
   }
   for(const f of offsets)rail(y+h*f,v+t*f,-.047,.089,.055,seed+Math.round(f*458))
-  if(capped)rail(c+.019,d+.019,0,.039,.078,seed)
+  if(screen){
+    const a=Math.atan2(d-c,r-l)-Math.PI*.5,span=Math.hypot(r-l,d-c)
+    sawnTie(b,(l+r)*.5,(c+d)*.5-.016,.029,.039,span+.012,.031, a,shade(col,.76),seed+319)
+    sawnTie(b,(l+r)*.5,(c+d)*.5+.025,-.011,.051,span+.018,.139,a,shade(col,1.127),seed)
+  }else if(capped)rail(c+.019,d+.019,0,.039,.078,seed)
   const pier=(u,a,q)=>{
     const height=a+q+.039
     sawnTie(b,u,(a+height-.139)*.5,-.092,.111,height-a+.139,.109,0,frame,seed+367,true)
@@ -822,7 +829,7 @@ function timberBay(b,l,r,y,v,h,t,col,seed,post,capped){
 function lotFence(b,p,l,r){
   const {x,z,tx,tz}=p
   const hashKey=hash(p.ax,p.az,638)
-  const col=from(palingColours,hashKey)
+  const col=from(p.screen?screens:palingColours,hashKey)
   const fullHeight=p.height||1.54+noise(p.ax,p.az,416)*.287
   const ends=[l,r].map(t=>{
     const a=x+t*tx,c=z+t*tz
@@ -832,12 +839,25 @@ function lotFence(b,p,l,r){
   })
   const station=t=>{
     const x0=x+t*tx,z0=z+t*tz
-    const y=(!b.level?groundAt(b,x0,z0):b.ground(x0,z0))+.132
+    const base=(!b.level?groundAt(b,x0,z0):b.ground(x0,z0))+.132
+    // A metre DEM smooths the sharp top of a retaining board. The
+    // street-side ground immediately behind the fence gives the top
+    // of this lost step. Embed a plinth back into the sloping bank.
+    let y=base
+    if(p.screen){
+      const a=x0-tz*1.275,c=z0+tx*1.275
+      const path=b.ground(a,c)*.5+.25*(b.ground(a-tx*1.316,c-tz*1.316)+b.ground(a+tx*1.316,c+tz*1.316))
+      y+=clamp(path+.125-base,0,1.197)
+    }
     const road=Math.min(ends[0]+t-l,ends[1]+r-t)
-    const h=fullHeight-Math.max(0,fullHeight-1.153)*clamp((9.54-road)/3.54,0,1)
-    return {y,h}
+    // Rake down the end of each screened side at a junction. It
+    // still meets the lower fence on the incoming street frontage.
+    const h=p.screen?
+      fullHeight-Math.max(0,fullHeight-1.447)*clamp((9.43-road)/2.016,0,1):
+      fullHeight-Math.max(0,fullHeight-1.153)*clamp((9.54-road)/3.54,0,1)
+    return {y,h,base}
   }
-  const n=Math.max(1,Math.ceil((r-l)/(b.level===2?5.84:2.493)))
+  const n=Math.max(1,Math.ceil((r-l)/(b.level===2?5.84:p.screen?2.087:2.493)))
   let a=l,start=station(a)
   const id=b.batches.has('far')?'far':'paint'
   let first=true
@@ -847,10 +867,28 @@ function lotFence(b,p,l,r){
       const mid=(a+c)*.5
       const safe=Math.abs(y-v)<.67*(c-a)+.15&&!stationEdge(x+mid*tx,z+mid*tz,.362)
       if(safe){
-        if(!b.level)timberBay(b,a,c,y,v,h,t,col,hashKey+j*1453,first,hashKey%5===0)
+        if(!b.level){
+          if(y>start.base+.081||v>end.base+.081){
+            const base=shade(col,.493)
+            for(const side of [-1,1]){
+              const z=.049*side
+              const sideA=[a,start.base-.255,z],sideB=[c,end.base-.255,z]
+              const topA=[a,y-.062,z],topB=[c,v-.062,z]
+              if(side===1)b.face('paint',base,sideA,sideB,topB,topA,null,[.334,.36,.918,.954])
+              else b.face('paint',base,sideB,sideA,topA,topB,null,[.36,.334,.954,.918])
+            }
+            for(const u of [a+.054,c-.054]){
+              const left=u<mid,lo=(left?start.base:end.base)-.178
+              const hi=(left?y:v)+.147
+              sawnTie(b,u,(lo+hi)*.5,-.082,.119,hi-lo,.136,0,base,hashKey+j*167,true)
+            }
+            b.beam(a,y-.142,c,v-.142,0,.087,.123,shade(col,.73))
+          }
+          timberBay(b,a,c,y,v,h,t,col,hashKey+j*1453,first,hashKey%5===0,p.screen)
+        }
         else{
           const depth=b.level===1?.073:.081
-          const low=y-.207,lower=v-.207,high=y+h,upper=v+t
+          const low=start.base-.207,lower=end.base-.207,high=y+h,upper=v+t
           b.face(id,col,[a,low,0],[c,lower,0],[c,upper,0],[a,high,0],null,[.366,.366,1,.962])
           if(id==='paint')b.face(id,col,[c,lower,0],[a,low,0],[a,high,0],[c,upper,0],null,[.366,.366,.962,1])
           b.face(id,col,[a,high,depth],[c,upper,depth],[c,upper,-depth],[a,high,-depth])
@@ -885,6 +923,58 @@ export function* propertySpans(b,all,paths){
       if(b.region.blocked(sx,sz,.272)||nearCut(b.region,sx,sz,.653))continue
       yield {p,l,r}
     }
+  }
+}
+
+// A home can face one street and have a second long privacy screen
+// along the other. Require a continuous measured crest at the parcel
+// boundary. A street frontage with a gate already owns its treatment.
+export function* secondaryScreens(b,all,paths,pad=0,peers=frontPeers(b,pad)){
+  const w=b.region
+  let extra
+  for(const edge of lotLines(w,b.cx,b.cz,b.size*.5+pad,0)){
+    if(!edge.height)continue
+    const {x,z,tx,tz,length}=edge
+    const road=w.roadAt(x,z,13.66,r=>usableRoad(r)&&Math.abs(tx*r.tx+tz*r.tz)>.838)
+    if(!road||road.d<road.road.half+.411||road.road.flags&80||road.road.speed>80)continue
+    const dir=(road.z-z)*tx>(road.x-x)*tz?1:-1
+    const e=localEdge(b,x,z,dir*tx,dir*tz)
+    const half=length*.5
+    let used=false
+    for(const q of peers){
+      if(edge===q.lot?.guide){used=true;break}
+      if(Math.abs(q.tx*tx+q.tz*tz)<.866)continue
+      const a=q.x+q.rim*q.nx,c=q.z+q.rim*q.nz
+      if(Math.abs(e.distance(a,c))>half+1.337||Math.abs(e.normal(a,c))>2.784)continue
+      used=true
+      break
+    }
+    if(used||unsuitable(b,x,z,.257))continue
+    const gaps=freeIntervals(e,-half+.05,half-.05)
+    const reach=half+5
+    all??=survey(b,pad+29)
+    paths??=accessPaths(b,pad+15)
+    if(reach>15&&!extra)extra=accessPaths(b,pad+28)
+    rangeCuts(b,e,extra||paths,all,gaps,true,Math.max(15,reach))
+    for(const line of all.lines)if(line.k>=4&&line.k<=8)gaps.avoid(line,line.k===7?1.11:.585)
+    stationOpenings(e,gaps,half)
+    for(const t of w.trees(x,z,half+.84)){
+      const d=Math.abs(e.normal(t.x,t.z))
+      const r=clamp(t.h*.014,.142,.532)
+      if(d>r+.115)continue
+      const u=e.distance(t.x,t.z)
+      gaps.cut(u-r-.107,u+r+.107)
+    }
+    trimTraffic(b,e,gaps,edge.height,true,true)
+    for(const [a,c] of gaps.result()){
+      const n=Math.ceil((c-a)/.56)
+      for(let i=0;i<=n;i++){
+        const u=mix(a,c,i/n),X=x+u*e.tx,Z=z+u*e.tz
+        if(w.blocked(X,Z,.38)||nearCut(w,X,Z,.41)||b.ground(X,Z)<.16)gaps.cut(u-.487,u+.487)
+      }
+    }
+    const p={...edge,tx:e.tx,tz:e.tz,screen:true}
+    for(const [l,r] of gaps.result())if(r-l>1.618)yield {p,l,r}
   }
 }
 
@@ -941,6 +1031,12 @@ export function frontageFences(b,pad=0){
     paths??=accessPaths(b,pad+15)
     garden(b,q,peers,paths,all,out)
   }
+  for(const {p,l,r} of secondaryScreens(b,all,paths,pad,peers)){
+    const {x,z,tx,tz}=p
+    const m=(l+r)*.5
+    out.push({x:x+tx*m,z:z+tz*m,ax:x+tx*l,az:z+tz*l,bx:x+tx*r,bz:z+tz*r,
+      kind:'timber',height:p.height,length:r-l})
+  }
   return out
 }
 
@@ -951,5 +1047,6 @@ export function boundaries(b,all){
   const peers=frontPeers(b)
   for(const q of peers)if(b.covers(q.x+q.nx*q.rim,q.z+q.nz*q.rim))garden(b,q,peers,paths,all)
   mapped(b,all,paths)
+  for(const {p,l,r} of secondaryScreens(b,all,paths,0,peers))lotFence(b,p,l,r)
   for(const {p,l,r} of propertySpans(b,all,paths))lotFence(b,p,l,r)
 }

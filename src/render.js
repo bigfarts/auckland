@@ -186,7 +186,9 @@ export function rendererFor(canvas,quality){
   const wide=new T.DirectionalLight()
   wide.castShadow=true
   const weather=weatherUniforms(sunDir)
-  const overview={...weather,worldSun:{value:null},sunClip:{value:wide.shadow.matrix}}
+  // Angular radius of the solar disc in near-shadow UV per metre.
+  const solarDisc={value:new T.Vector3(quality?.00465/(2*extent):0,4.1/194,0)}
+  const overview={...weather,worldSun:{value:null},sunClip:{value:wide.shadow.matrix},solarDisc}
   wide.target.position.set(83,0,-63)
   wide.position.copy(wide.target.position).addScaledVector(sunDir,221)
   Object.assign(wide.shadow.camera,{left:-216,right:216,bottom:-166,top:166,near:1,far:445})
@@ -348,6 +350,7 @@ export function rendererFor(canvas,quality){
       broadShadow()
     }
     const update=p.distanceTo(last)>5.75
+    solarDisc.value.z=sample*2.39996323
     cull()
     if(update){
       last.copy(p)
@@ -359,6 +362,7 @@ export function rendererFor(canvas,quality){
       // Keep tall buildings between the sun and a pedestrian in the
       // inner cascade, even at the foot of a downtown tower.
       const depth=465
+      solarDisc.value.y=4.1/(depth-sun.shadow.camera.near)
       if(sun.shadow.camera.far!==depth){
         sun.shadow.camera.far=depth
         sun.shadow.camera.updateProjectionMatrix()

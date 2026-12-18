@@ -151,6 +151,10 @@ function post(ctx,x,z){
     for(const d of [-.226,.226])if(!clear(ctx,x+nx*d,z+nz*d,.668))return
     return {x,z,side:0,plinth:true,full,cap:2.21}
   }
+  // The RP-5 faces across the footpath, perpendicular to the flag.
+  // Check both return widths against projecting corners of the shop.
+  const returnClear=t=>!w.blocked(x-nx*.063-tx*t,z-nz*.063-tz*t,.089)
+  if(!returnClear(.327))return
   // Select the free side of the mast for the projecting timetable.
   // One metre clear applies all the way out to the edge of the flag.
   for(const side of distance<1.68?[1]:[-1,1]){
@@ -162,7 +166,7 @@ function post(ctx,x,z){
     if(!clear(ctx,u,v,.821))continue
     return {x,z,side,slim:false,full,cap:high}
   }
-  return {x,z,side:0,slim:true,full,cap}
+  if(returnClear(.383))return {x,z,side:0,slim:true,full,cap}
 }
 
 function shelter(ctx,q,p,all){

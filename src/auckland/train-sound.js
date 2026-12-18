@@ -8,7 +8,7 @@ const envelope=(x,width)=>Math.exp(-.5*(x/width)**2)
 // put the pitch change many carriages away from the listener.
 function sourceAt(state,cars,x,y,z,yaw,aboard){
   if(!aboard&&Math.hypot(state.x-x,state.z-z)>state.route.half+152)return
-  let nearest=Infinity,wheels=0,pan=0,radial=0
+  let nearest=Infinity,wheels=0,pan=0,radial=0,engine=0
   const c=Math.cos(yaw),s=Math.sin(yaw)
   for(const car of cars){
     const p=state.route.point(state.s+car.offset)
@@ -18,7 +18,11 @@ function sourceAt(state,cars,x,y,z,yaw,aboard){
     const h=p.y+1.372-y
     const gap=Math.hypot(u,v,h*1.68)
     const axle=Math.abs(dot)-car.bogies
-    wheels+=envelope(Math.abs(axle)-1.113,1.12)/(1+gap*.162)
+    wheels+=envelope(Math.abs(axle)-car.axle,1.12)/(1+gap*.162)
+    if(car.type==='diesel'){
+      wheels+=envelope(axle,1.12)/(1+gap*.162)
+      engine=1/(1+(gap/18)**1.42)
+    }
     if(gap>=nearest)continue
     nearest=gap
     const radius=Math.max(2.5,gap)
@@ -30,7 +34,7 @@ function sourceAt(state,cars,x,y,z,yaw,aboard){
   const shield=tunnel&&Math.abs(state.y-y)>6.2?.019:1
   const gain=aboard?.684:shield/(1+(nearest/13.7)**1.49)
   if(gain<.032)return
-  return {state,pan:aboard?0:pan,radial:aboard?0:radial,weight:gain,aboard,wheels,tunnel}
+  return {state,pan:aboard?0:pan,radial:aboard?0:radial,weight:gain,aboard,wheels,tunnel,engine}
 }
 
 export function trainSound(context,channel,layer){
@@ -55,7 +59,7 @@ export function trainSound(context,channel,layer){
       v.id=null
       return
     }
-    const {state,weight,pan,radial,wheels,aboard,tunnel}=item
+    const {state,weight,pan,radial,wheels,aboard,tunnel,engine}=item
     const {speed,trip,route,seconds:t}=state
     const moving=trains.mode==='on'
     const rate=moving?speed:0
@@ -64,7 +68,7 @@ export function trainSound(context,channel,layer){
     const hum=Math.min(1,rate*.184)
     const roll=Math.min(1,Math.sqrt(rate/22))
     const ratio=343/(343+rate*radial)
-    const drive=route.units?.61:.97
+    const drive=route.units?.61:.362+.621*engine
     const damp=aboard?.352:1
     v.id=state.id
     function gain(part,level,ramp=.088){
@@ -73,11 +77,14 @@ export function trainSound(context,channel,layer){
     }
     // A quiet compressor remains at rest. A loaded traction inverter
     // lifts in pitch under power, with a softer whine on regeneration.
-    const pitch=(route.units?74+18.77*rate:43+1.17*rate+17*acceleration)*ratio
+    // DLP. A bank of ten cylinders on a four-stroke at 600–1800 rpm
+    // produces a 50–150 Hz pulse train under load.
+    const diesel=50+100*clamp(.539*acceleration+.472*roll-.377*braking,0,1)
+    const pitch=(route.units?74+18.77*rate:diesel)*ratio
     v.traction.pitch.setTargetAtTime(pitch,time,.041)
-    v.inverter.pitch.setTargetAtTime((route.units?2.07:3.12)*pitch,time,.053)
-    gain(v.traction,drive*(.0027+.012*hum+.007*acceleration))
-    gain(v.inverter,drive*(.0007+.004*hum+.009*acceleration+.004*braking)*damp)
+    v.inverter.pitch.setTargetAtTime((route.units?2.07:2)*pitch,time,.053)
+    gain(v.traction,drive*(.0027+.012*hum+.007*acceleration+.013*engine))
+    gain(v.inverter,drive*(.0007+.004*hum+.009*acceleration+.004*braking+.006*engine)*damp)
     v.rumble.rate.setTargetAtTime((.716+.43*roll)*ratio,time,.056)
     v.bogie.rate.setTargetAtTime((.543+.583*roll)*ratio,time,.044)
     gain(v.rumble,(.032*drive+.135*roll+.057*acceleration)*(tunnel?1.136:1))

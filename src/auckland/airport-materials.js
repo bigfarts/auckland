@@ -3,6 +3,7 @@ import {reflectedStreet} from '../materials.js'
 import {probeOrigin,localReflection} from '../reflections.js'
 import {rainPanes} from './rain-glass.js'
 import {skyLobe,lampExposure} from './architecture-light.js'
+import {greenPath} from './airport-plan.js'
 
 const transfer='varying vec2 terminalUV;\n'
 function project(shader){
@@ -135,14 +136,31 @@ function indoor(mat,floor){
 
 // Fine aggregate paving cast as long rectangular units. Drain slots
 // follow the terminal frontage and cut across the slab grout at the sill.
-function paving(mat){
+// The route on a raised covered walk uses the same centreline as the
+// pavement mask beyond the building. Keep the stripe continuous at the
+// transition to the outdoor footpath.
+const coveredPath=greenPath.slice(1,4).map(([u,v],i)=>`
+  route=min(route,segmentDistance(terminalUV,vec2(${greenPath[i].join(',')}),vec2(${u},${v})));`).join('')
+const canopy=`
+  float route=1000.;
+  ${coveredPath}
+  float stripe=1.-smoothstep(.102,.122+aa,route);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.022,.318,.153)*(.832+.212*wear),stripe);
+`
+function paving(mat,covered=false){
   const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.752,
     normalMap:mat.path.normalMap,normalScale:new T.Vector2(.197,.197)})
-  m.customProgramCacheKey=()=> 'Terminal approach slabs'
+  m.customProgramCacheKey=()=>covered?'Covered walks':'Terminal approach slabs'
   m.onBeforeCompile=s=>{
     project(s)
     s.uniforms.pathAggregate={value:mat.path.map}
-    s.fragmentShader='uniform sampler2D pathAggregate;\n'+s.fragmentShader.replace(
+    const route=covered?`
+      float segmentDistance(vec2 p,vec2 a,vec2 b){
+        vec2 t=b-a;
+        return length(p-a-t*clamp(dot(p-a,t)/dot(t,t),0.,1.));
+      }
+    `:''
+    s.fragmentShader=route+'uniform sampler2D pathAggregate;\n'+s.fragmentShader.replace(
       '#include <color_fragment>',`
       #include <color_fragment>
       vec2 p=terminalUV;
@@ -159,6 +177,7 @@ function paving(mat){
       diffuseColor.rgb*=.65+.116*base+.676*chip+.119*stain;
       diffuseColor.rgb*=1.-joint*(.634-.307*wear);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.114,.127,.136)*(1.-.81*slot),run);
+      ${covered?canopy:''}
       `).replace('#include <opaque_fragment>',`
       #include <opaque_fragment>
       gl_FragColor.a=.375;
@@ -178,6 +197,7 @@ export function airportMaterials(mat){
   mat.airportFloor=indoor(mat,true)
   mat.airportInside=indoor(mat,false)
   mat.airportPavers=paving(mat)
+  mat.airportWalk=paving(mat,true)
   const skin=mat.airportScreen=new T.MeshStandardMaterial({
     vertexColors:true,roughness:.437,metalness:.397,side:T.DoubleSide,envMapIntensity:.65
   })

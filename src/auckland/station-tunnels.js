@@ -1,6 +1,7 @@
 import {trackIndex,trackPoint,BRIDGE,TUNNEL,WIRE} from './streetscape-track-grade.js'
 import {stationInterior,chambers,chamberAt} from './station-chambers.js'
 import {localPoint} from './station-index.js'
+import {freightTunnel,freightHalf,freightSoffit,freightCorner,freightFront} from './terrain-tamaki.js'
 
 const lining=0x867e70,iron=0x424447,grey=0x919190
 const point=(p,d,h)=>[p.x+d*p.nx,p.y+h,p.z+d*p.nz]
@@ -44,7 +45,9 @@ function quad(b,p,q,l,h,r,k,col,start=.75,end=1){
 function segment(b,e,p,q,at,isBox,daylight){
   const limits=margins(b,e,at)
   const box=isBox||limits[0]<6.37||limits[1]<6.37
-  const both=box?3.38:3.162
+  const freight=e.id===freightTunnel
+  const both=freight?freightHalf:box?3.38:3.162
+  const height=freight?freightSoffit:6.47,corner=freight?freightCorner:1.067
   for(const side of [-1,1]){
     const gap=limits[side>0?1:0],open=gap<6.37
     const r=open?Math.max(1.18,gap*.5+.326):both
@@ -60,11 +63,11 @@ function segment(b,e,p,q,at,isBox,daylight){
     quad(b,p,q,side*deck,.247,side*(deck+.108),.247,0xbda03c,.827,.827)
     const n=box?2:b.level===2?5:10
     const vertex=k=>{
-      if(box)return [[r,-.218],[r,5.36],[r-1.067,6.47]][k]
+      if(box)return [[r,-.218],[r,freight?height-corner:5.36],[r-corner,height]][k]
       const angle=(k/n*2.391)-.82
       return [r*Math.cos(angle),3.021+3.279*Math.sin(angle)]
     }
-    if(box)quad(b,p,q,0,6.47,side*(r-1.067),6.47,lining,.762,.621)
+    if(box)quad(b,p,q,0,height,side*(r-corner),height,lining,.762,.621)
     for(let i=1;i<=n;i++){
       const [x,h]=vertex(i-1),[z,y]=vertex(i)
       const lo=.706+.173*Math.min(1,h/3.67),hi=.706+.173*Math.min(1,y/3.67)
@@ -115,6 +118,7 @@ export function coveredTrack(b,e,tracks){
   const buried=!!(e.mask&TUNNEL)&&!(e.mask&BRIDGE)
   const hall=buried?stationInterior(b):b
   tracks(hall,e)
+  if(e.id===freightTunnel)freightFront(b,e)
   const n=Math.ceil(e.len/(b.level===0?4.17:7.533))
   const samples=Array.from({length:n+1},(_,j)=>j/n)
   const pole=(e.mask&WIRE)||e.a.x>1290&&e.a.x<2039&&e.a.z< -1166&&e.a.z> -1410

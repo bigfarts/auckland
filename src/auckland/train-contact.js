@@ -5,7 +5,7 @@ import * as T from '../../vendor/three/three.module.js'
 export function railShadow(group){
   const max=72
   const shape=new T.PlaneGeometry(2,2)
-  const size=new T.InstancedBufferAttribute(new Float32Array(max*2),2)
+  const size=new T.InstancedBufferAttribute(new Float32Array(max*3),3)
   shape.setAttribute('span',size)
   shape.setIndex([0,1,2,2,1,3])
   const material=new T.ShaderMaterial({
@@ -13,9 +13,9 @@ export function railShadow(group){
     blending:T.CustomBlending,blendSrc:T.DstColorFactor,blendDst:T.ZeroFactor,
     blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,
     vertexShader:`
-      attribute vec2 span;
+      attribute vec3 span;
       varying vec2 vGround;
-      varying vec2 vSpan;
+      varying vec3 vSpan;
       varying float vVisibility;
       void main(){
         vSpan=span;
@@ -27,13 +27,16 @@ export function railShadow(group){
     `,
     fragmentShader:`
       varying vec2 vGround;
-      varying vec2 vSpan;
+      varying vec3 vSpan;
       varying float vVisibility;
       void main(){
         vec2 point=abs(vGround);
         vec2 edge=max(point-vec2(.642,vSpan.x-.774),vec2(0.));
         float ao=.623*(1.-smoothstep(.094,1.57,length(edge)));
-        vec2 axle=vec2(point.x-.564,abs(point.y-vSpan.y)-1.112);
+        float spacing=abs(point.y-vSpan.y);
+        float distanceToAxle=abs(spacing-vSpan.z);
+        if(vSpan.z>1.5)distanceToAxle=min(spacing,distanceToAxle);
+        vec2 axle=vec2(point.x-.564,distanceToAxle);
         ao+=.31*(1.-smoothstep(.042,.748,length(axle)));
         gl_FragColor=vec4(vec3(1.-vVisibility*ao),1.);
       }
@@ -52,7 +55,7 @@ export function railShadow(group){
     stamp(matrix,car){
       if(mesh.count>=max)return
       const i=mesh.count++
-      size.setXY(i,.5*car.size,car.bogies)
+      size.setXYZ(i,.5*car.size,car.bogies,car.axle)
       mesh.setMatrixAt(i,matrix)
     },
     finish(){

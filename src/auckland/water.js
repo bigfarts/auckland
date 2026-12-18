@@ -41,6 +41,7 @@ uniform float cloudCover;
 uniform float offset;
 uniform sampler2D reflection;
 uniform sampler2D reflectedDepth;
+uniform vec3 reflectedSkyGrade;
 uniform mat4 lifted;
 uniform sampler2D dryRoad;
 uniform vec2 roadOrigin;
@@ -184,7 +185,11 @@ void main(){
     float remaining=z>.99999?dist*3.:min(dist*3.,distance(shore,hit.xyz/max(.00001,hit.w)));
     vec4 bent=reflectedProjection*vec4(shore+ray*remaining,1.);
     vec2 shift=clamp(.5+.5*bent.xy/max(.001,bent.w)-uv,vec2(-.201,-.241),vec2(.201,.241));
-    uv+=shift*mix(.517,.195,blurred);
+    // At grazing incidence a small change in facet slope moves a
+    // reflected point light mainly down the wave face. Preserve that
+    // stretch while narrowing the footprint across the wave.
+    float narrow=nightLevel*(1.-.71*nv);
+    uv+=shift*(mix(.517,.195,blurred)+vec2(0.,.273*blurred*narrow));
     float feather=smoothstep(.012,.084,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)));
     // A distant skyline occupies a narrow part of the reflected
     // hemisphere. Integrate the unresolved curvature of capillary waves
@@ -192,23 +197,28 @@ void main(){
     float depthWeight=remaining/max(1.,remaining+dist);
     float slopeCone=mix(.00062,.0284,blurred)*(.659+.39*wind)*depthWeight;
     vec2 extent=vec2(textureSize(reflection,0));
-    float mip=clamp(log2(max(1.,extent.y*slopeCone*.657)),0.,5.);
-    vec2 streak=vec2(.137,1.)*slopeCone*.553;
+    float mip=clamp(log2(max(1.,extent.y*slopeCone*(.657-.341*narrow))),0.,5.);
+    vec2 streak=vec2(.137-.083*narrow,1.)*slopeCone*(.553-.093*narrow);
     vec3 land=textureLod(reflection,uv,mip).rgb*.465;
     land+=(textureLod(reflection,uv-streak,mip).rgb+
            textureLod(reflection,uv+streak,mip).rgb)*.2675;
     if(any(isnan(land))||any(isinf(land)))land=reflectedColour;
     if(variableSky){
-      // The planar pass stores actual sky radiance at infinity. Surface
-      // reflections need the same daylight attenuation as their sources.
-      // Keep the reflected city lights HDR for the moving specular lobe.
+      // Match the mirror exposure before combining the sky and surface
+      // lobes. Bright coastal lights can span both in the filtered mip.
       float hitDepth=texture2D(reflectedDepth,uv).r;
       if(hitDepth<.999992){
         land*=sceneGrade;
         float haze=1.-exp(-remaining*min(.004,mistDensity+.000037));
         land=mix(land,reflectedColour,.755*haze);
       }else{
-        land=mix(reflectedColour,land,.52);
+        land=mix(reflectedColour,land*reflectedSkyGrade,.52+.37*narrow);
+      }
+      if(narrow>0.){
+        // The isotropic mip still dilutes unresolved glints across the
+        // short axis. Recover the bright lobe relative to the local sky.
+        vec3 glint=max(vec3(0.),land-reflectedColour*1.37);
+        land+=glint*narrow*blurred*(.97+.37*wind);
       }
     }
     structure=feather*(1.-smoothstep(.022,.171,dot(land,vec3(.22,.67,.11))))*(1.-.317*distant);
@@ -342,7 +352,7 @@ export function ocean(view,quality,longLight){
   dry.minFilter=dry.magFilter=T.LinearFilter
   dry.needsUpdate=true
   const uniforms={dryRoad:{value:dry},hasDry:{value:false},roadOrigin:{value:new T.Vector2()},...overview,...longLight,...view.spanLight,...surfaceMotion(view),sky:map.sky,offset:map.offset,time:windTime,sun:{value:sunDir},centre:{value:V()},
-    reflectedDepth:{value:sheet.depthTexture},lifted:{value:new T.Matrix4()},
+    reflectedDepth:{value:sheet.depthTexture},lifted:{value:new T.Matrix4()},reflectedSkyGrade:{value:new T.Vector3(1,1,1)},
     reflection:{value:sheet.texture},reflectedProjection:{value:new T.Matrix4()},reflected:{value:false}}
   const water=new T.Mesh(circles(),new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,side:T.DoubleSide}))
   const inland=inlandReflection(longLight,uniforms)
@@ -438,12 +448,23 @@ export function ocean(view,quality,longLight){
     uniforms.lifted.value.copy(uniforms.reflectedProjection.value).invert()
     const target=renderer.getRenderTarget()
     const previousShadow=renderer.shadowMap.needsUpdate
+    // The sky arrives graded and the city is graded after reflection.
+    // Undo that difference at night before generating the sea mip chain.
+    // Otherwise a subpixel beacon against the sky gains up to 48 times
+    // the energy it has against the pier, flickering as the eye moves.
+    const gain=map.mirrorGain?.value
+    const grade=uniforms.reflectedSkyGrade.value.setScalar(1)
     water.visible=inland.material.visible=false
     try{
+      if(gain&&lake===null&&w.nightLevel.value>0){
+        grade.lerp(w.sceneGrade.value,w.nightLevel.value)
+        gain.setScalar(1).divide(grade)
+      }
       renderer.shadowMap.needsUpdate=false
       renderer.setRenderTarget(sheet)
       renderer.render(scene,mirror)
     }finally{
+      gain?.setScalar(1)
       water.visible=inland.material.visible=true
       renderer.setRenderTarget(target)
       renderer.shadowMap.needsUpdate=previousShadow

@@ -20,6 +20,12 @@ vec3 lampRay(vec2 p){
 }
 `
 export const surfaceNormal=`
+vec3 lampHalfVector(vec3 l,vec3 v){
+  // A leaf seen directly in front of an emitter can make l and v
+  // exactly opposite. The specular contribution then vanishes.
+  vec3 h=l+v;
+  return h*inversesqrt(max(1e-10,dot(h,h)));
+}
 vec3 litNormal(vec2 uv,vec3 ray,float z){
   vec2 du=vec2(1./lampSize.x,0.),dv=vec2(0.,1./lampSize.y);
   float l=lampZ(uv-du)-z,r=lampZ(uv+du)-z;

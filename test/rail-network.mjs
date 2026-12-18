@@ -52,7 +52,14 @@ for(const route of table.routes){
   const cars=formation(route)
   assert.ok(Math.abs(cars.reduce((n,c)=>n+c.size,0)-route.length)<.00001)
   if(route.units)assert.equal(cars.length,3*route.units)
-  else assert.equal(cars[0].type,route.direction?'diesel':'driving')
+  else{
+    assert.equal(cars[0].type,'diesel')
+    assert.equal(cars[0].size,18.51)
+    assert.ok(cars[0].axle>1.6)
+    assert.equal(cars[1].type,route.direction?'driving':'cafe')
+    assert.equal(cars.at(-1).type,route.direction?'cafe':'driving')
+    assert.equal(cars.at(-1).sign,-1)
+  }
   assert.ok(route.enter||route.low< -route.half)
   assert.ok(route.leave||route.high>route.end+route.half)
   for(let i=1;i<route.chain.length;i++)assert.ok(route.chain[i]>route.chain[i-1])

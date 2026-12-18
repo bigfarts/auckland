@@ -2,11 +2,12 @@ import * as T from '../../vendor/three/three.module.js'
 import {optics,surfaceNormal} from './night-lamps-common.js'
 
 // Optical centres in car space, metres from the bogie midpoint. The
-// DFB has two vertically stacked high lamps on its centre line.
+// DLP leads from either terminus. The two end cars can each trail.
 const fixtures={
   cab:[[.157,0,3.731,11.392],[.873,0,1.643,11.682],[.873,0,1.785,11.668]],
-  driving:[[.818,0,2.938,7.717],[.788,0,1.087,7.739],[1.017,0,2.931,7.72]],
-  diesel:[[0,.0985,3.6655,6.352],[1.077,0,1.731,7.854],[0,.101,1.968,7.788,-.562]]
+  driving:[null,null,[1.017,0,2.931,7.72]],
+  cafe:[null,null,[1.194,0,2.037,10.014]],
+  diesel:[[.124,0,3.571,8.792],[.893,0,1.342,8.887],null]
 }
 const varyings=`
 flat varying mat3 frame;
@@ -199,6 +200,7 @@ export function railOptics(scene,batch,uniforms,quality){
         const e=matrix.elements
         if((e[12]-v.x)**2+(e[13]-v.y)**2+(e[14]-v.z)**2>225**2)continue
         for(let j=head>0?0:2;j<(head>0?2:3)&&n<data.count;j++){
+          if(!lights[j])continue
           const [sx,sy,h,d,x=0]=lights[j],k=12*n++
           for(let axis=0;axis<3;axis++){
             a[k+axis]=e[8+axis]

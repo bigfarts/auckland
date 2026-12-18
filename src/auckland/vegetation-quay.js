@@ -19,7 +19,11 @@ export function freightYard(x,z){
 // Temporary tower cranes and the mast at Silo Park. The cutoffs retain
 // the low roadside planting along either side of these works.
 export function nonTreeReturn(x,z,h){
-  if(z< -2218||z> -1008)return false
+  // Keep both mouths of the Quay Street freight tunnel clear, while
+  // preserving the neighbouring trees above its buried approaches.
+  if(z> -1008)return x>3020&&x<3135&&((x-3024.75)**2+(z+959.65)**2<4.3**2||
+    (x-3130.1)**2+(z+920.15)**2<4.3**2)
+  if(z< -2218)return false
   if(x>=1943)return freightYard(x,z)
   if(x<389||x>932||h<9.7)return false
   if(x>634&&x<674&&z> -1540&&z< -1497)return h>24

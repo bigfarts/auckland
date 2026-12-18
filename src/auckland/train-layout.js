@@ -7,6 +7,10 @@ export const doorWidth=1.45
 export const cabDoors=[-5.922,3.574]
 export const trailerDoors=[-4.667,4.667]
 export const gangway=1.185
+// Half wheelbase and wheel radius. The outer axles of each DLP truck
+// are 3.31 m apart, with a third axle under the bolster.
+export const trailerTruck={axle:1.112,wheel:.43}
+export const powerTruck={axle:1.655,wheel:.49}
 // Start, end and row count of each raised seating bay. Share these with
 // the seated poses so their feet stay on the correct floor at every LOD.
 const bays=[
@@ -39,7 +43,8 @@ export function formation(route){
   const item=(type,offset,sign,size,bogies,unit=0,variant=0)=>{
     const doors=type==='cab'?cabDoors:type==='trailer'?trailerDoors:type==='coach'?[-5.97,5.97]:
       type==='driving'?[-3.46,3.46]:type==='cafe'?[-5.97,5.97]:[]
-    cars.push({type,offset,sign,size,bogies,doors,unit,variant,index:cars.length})
+    const {axle,wheel}=type==='diesel'?powerTruck:trailerTruck
+    cars.push({type,offset,sign,size,bogies,axle,wheel,doors,unit,variant,index:cars.length})
   }
   if(route.units){
     const spacing=(driving+centre)*.5
@@ -51,14 +56,18 @@ export function formation(route){
       item('cab',mid-spacing,-1,driving,8.204,i,2-direction)
     }
   }else{
-    // Te Huia runs push-pull. The SRV driving trailer leads northbound.
+    // Since August 2026 a passenger DL with ETCS leads in both
+    // directions. The SRV is still in the rake but no longer leads.
+    // Model a locomotive run-round at The Strand, keeping the end
+    // with the SRC café towards the city on the return working.
     const north=route.direction===0
-    const ordered=['diesel','coach','cafe','coach','driving']
+    const rake=['cafe','coach','coach','driving']
+    if(!north)rake.reverse()
     let s=route.half
-    for(const type of north?ordered.reverse():ordered){
+    for(const type of ['diesel',...rake]){
       const length=regionalDimensions[type]
-      const sign=(north?-1:1)*(type==='driving'?-1:1)
-      const bogies=type==='diesel'?5.1:type==='driving'?5.29:7.172
+      const sign=type==='diesel'?1:(north?1:-1)*(type==='driving'?-1:1)
+      const bogies=type==='diesel'?5.114:type==='driving'?5.29:7.172
       item(type,s-length*.5,sign,length,bogies)
       s-=length
     }

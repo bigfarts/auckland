@@ -2,6 +2,7 @@ import {shade,pick,rand} from '../mesh.js'
 import {sash} from '../villa.js'
 import {bead,lining} from './architecture-panelling.js'
 import {recess} from './architecture-recess.js'
+import {villaSash} from './architecture-victorian.js'
 
 const glass=[0x536169,0x495955,0x505a5f,0x56696a,0x454b4b,0x40525c,0x5a6061]
 const white=0xefefe8,putty=0xdddcd1,seal=0x202428
@@ -168,7 +169,9 @@ export function recessedWindow(b,p,win){
   const face=old?.073:p.brick?.004:.028
   lining(b,l,r,a,c,z-.049,face,tint,p.brick?'archBrick':'paint',p.trim)
   surrounds(b,p,win,old)
-  if(classic){
+  if(p.period==='villa'&&w>.608&&h>.823){
+    villaSash(b,p,win,z)
+  }else if(classic){
     const previous=b.windowKey
     b.windowKey='housePane'
     sash(b,x,y,z-.053,w+.016,h+.029,p.frame,false,win.seed<.098)

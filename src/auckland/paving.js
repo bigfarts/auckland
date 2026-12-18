@@ -21,6 +21,7 @@ import {cutStations,stationPaving} from './station-terrain.js'
 import {trackMask,trackIndex} from './streetscape-track-grade.js'
 import {formationPaint} from './terrain-formation.js'
 import {nearJunctionCut,junctionPaving} from './terrain-trench.js'
+import {atFreightPortal,freightPaving} from './terrain-tamaki.js'
 import {portRails} from './streetscape-port-rails.js'
 import {crossingSurface,crossingEdges} from './streetscape-level.js'
 import {airportPaint,airportPath} from './airport-paint.js'
@@ -30,6 +31,7 @@ import {raisedTables} from './streetscape-tables.js'
 import {priorityLanes} from './priority.js'
 import {weatherLayer} from './streetscape-weather.js'
 import {nearAlbert,across,bx,bz,ux,uz,nx,nz} from './streetscape-albert-levels.js'
+import {curvedFootway} from './streetscape-turns.js'
 
 const PASTURE='#002000',DRIVE='#00db00',PATH='#00ff00',GRIT='#005600',
       SAND='#009c00',ASPHALT='#ff0000',WHITE='#ff00ff',YELLOW='#ffffff'
@@ -45,7 +47,8 @@ const isRoad=r=>r[1]<=9||r[1]===16
 function stroke(g,item,size,col,dash=[],offset=0){
   const {x,z,p}=item
   g.beginPath()
-  if(offset){
+  const returnPath=offset&&col===PATH&&curvedFootway(g,item,offset)
+  if(offset&&!returnPath){
     for(let j=0;j<p.length;j+=2){
       const i=Math.max(0,j-2),k=Math.min(p.length-2,j+2)
       const a=p[k]-p[i],b=p[k+1]-p[i+1],f=offset/Math.max(.001,Math.hypot(a,b))
@@ -53,7 +56,7 @@ function stroke(g,item,size,col,dash=[],offset=0){
       if(j)g.lineTo(X,Z)
       else g.moveTo(X,Z)
     }
-  }else polygon(g,p,.05,x,z)
+  }else if(!offset)polygon(g,p,.05,x,z)
   g.lineWidth=size
   g.strokeStyle=col
   g.setLineDash(dash)
@@ -135,7 +138,8 @@ export function raster(b,size,groundHeight=null){
   const canvas=new OffscreenCanvas(size,size)
   const port=atPort(cx,cz,radius+pad)
   const trench=nearJunctionCut(cx,cz,radius+pad)
-  const cuts=trench||cutStations(cx,cz,radius+pad)
+  const freight=atFreightPortal(cx,cz,radius+pad)
+  const cuts=trench||freight||cutStations(cx,cz,radius+pad)
   const g=canvas.getContext('2d',{alpha:port||cuts,willReadFrequently:true})
   g.fillStyle=PASTURE;g.fillRect(0,0,size,size)
   g.setTransform(ppm,0,0,ppm,(pad-ox)*ppm,(pad-oz)*ppm)
@@ -269,6 +273,7 @@ export function raster(b,size,groundHeight=null){
   airportPath(g,b)
   if(cuts)stationPaving(g,b)
   if(trench)junctionPaving(g,trackIndex(region.at(cx,cz)))
+  if(freight)freightPaving(g)
   if(port){
     yardBays(g,b)
     openChannel(g)
@@ -398,7 +403,7 @@ export function excavate(b,m,mask,res,heights,n,step,splitHeight=null){
   const opened=new Set()
   const fog=1/scale
   let count=0
-  const triangle=(p,q,r,entry,exit,clearance)=>{
+  const triangle=(p,q,r,entry,exit,clearance,portal)=>{
     const x0=p[0],z0=p[2],dx=q[0]-x0,dz=q[2]-z0,ex=r[0]-x0,ez=r[2]-z0
     const det=dx*ez-ex*dz
     if(Math.abs(det)<.001)return
@@ -416,7 +421,16 @@ export function excavate(b,m,mask,res,heights,n,step,splitHeight=null){
         const sample=(j*res+i)*4
         const y=p[1]+u*(q[1]-p[1])+v*(r[1]-p[1])
         const h=(splitHeight||value)(x,z)-y
-        if(h<-.195||h>clearance)continue
+        if(h>clearance)continue
+        // The terrain at a headwall can rise several metres inside a
+        // single triangle. Hide the entire transition under the physical
+        // strip to avoid an intermittent row of spikes across the road.
+        if(portal&&h>-.65){
+          mask[sample+3]=0
+          count++
+          continue
+        }
+        if(h<-.195)continue
         // Keep a continuous roadbed beneath shallow margins and caps.
         // Painting only the lower asphalt band there prevents a raised
         // footpath cutting through the lane and a slit beside its edge.
@@ -447,8 +461,9 @@ export function excavate(b,m,mask,res,heights,n,step,splitHeight=null){
       // surveyed covered section needs to preserve the soil above it.
       const open=openAtStart&&a.len<17||openAtEnd&&length-c.len<17
       const clearance=open?8.36:5.612
-      triangle(l,side(c,-c.right-.023),r,entry,exit,clearance)
-      triangle(l,r,side(a,a.left+.023),entry,exit,clearance)
+      const portal=open||a.roof&&c.roof
+      triangle(l,side(c,-c.right-.023),r,entry,exit,clearance,portal)
+      triangle(l,r,side(a,a.left+.023),entry,exit,clearance,portal)
     }
   }
   return count

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {gunzipSync} from 'node:zlib'
 import {unpackSky} from '../src/skylight.js'
-import {parameters,solarVector,skySamples} from '../src/auckland/sky-samples.js'
+import {orientSky} from '../src/auckland/sky-transport.js'
+import {parameters,solarVector,skySamples,relight} from '../src/auckland/sky-samples.js'
 
 const file=path=>readFile(new URL('../public/assets/'+path,import.meta.url))
 const sky={image:{data:unpackSky(gunzipSync(await file('daylight.bin')),4096,2048,true),width:2048,height:1024}}
@@ -17,9 +18,9 @@ for(const quality of process.argv.includes('--all')?[0,1,2]:[1]){
   const fine=grid(0),coarse=grid(1)
   fine.fill(0xff15181b,0,n*n*below);coarse.fill(0xff15181b,0,n*n*below)
   const at=(x,z,y)=>n/2+x+(n/2+z+(below+y)*n)*n
-  const bake=()=>{
+  const bake=(...source)=>{
     const t=performance.now()
-    const start=q.solve(first,last,...solarVector)
+    const start=source.length?q.solve_lit(first,last,...source):q.solve(first,last,...solarVector)
     const pixels=new Uint8Array(q.memory.buffer,start,count*16)
     const ms=Math.round(performance.now()-t)
     return (x,z,y,level=0)=>{
@@ -45,6 +46,39 @@ for(const quality of process.argv.includes('--all')?[0,1,2]:[1]){
   for(let x=-10;x<=10;x++)for(let z=-10;z<=10;z++)coarse[at(x,z,8)]=0xfd181818
   // Geometry outside the inner grid must cast down into the inner samples.
   assert.ok(bake()(0,0,1).direct<15)
+  // At very low elevations the lateral slab should block both signs
+  // of either major axis. The oblique direction also checks plane order.
+  fine.fill(0);coarse.fill(0)
+  const sunlight=[1,1,1,1,1,1]
+  const source=[.84,.43,.16,...sunlight,.15,0]
+  const observed=new Float32Array(q.memory.buffer,a,rays.length)
+  orientSky(observed,rays,first,last,source)
+  for(const [start,end] of [[0,first],[first,first+last]])for(let ch=0;ch<3;ch++){
+    const total=table=>{
+      let t=0
+      for(let i=start;i<end;i++)if(table[6*i+2]>0)t+=table[6*i+3+ch]
+      return t
+    }
+    assert.ok(Math.abs(total(observed)-total(rays))<1e-4)
+  }
+  const survey=[...solarVector,...sunlight,-1,0]
+  assert.equal(relight(source,source),false)
+  assert.equal(relight(survey,source),true)
+  orientSky(observed,rays,first,last,survey)
+  assert.deepEqual(observed,rays)
+  for(const [dx,dz] of [[1,.38],[-1,-.27],[-.26,1],[.2,-1]]){
+    fine.fill(0)
+    const side=Math.abs(dx)>Math.abs(dz)
+    for(const depth of [4,5])for(let j=-6;j<=6;j++)for(let y=0;y<=8;y++){
+      const x=side?depth*Math.sign(dx):j,z=side?j:depth*Math.sign(dz)
+      fine[at(x,z,y)]=0xfde0e0e0
+    }
+    assert.ok(bake(dx,dz,.061,...sunlight)(0,0,1).direct<4)
+    const lit=bake(-dx,-dz,.061,...sunlight)(0,0,1)
+    assert.equal(lit.direct,255)
+    const blue=bake(-dx,-dz,.061,0,0,1,1,1,1)(0,0,1)
+    assert.ok(blue.r<lit.r&&blue.b>=lit.b-1)
+  }
   console.log('Quality',quality,Math.round(q.memory.buffer.byteLength/1048576),'MiB')
   console.table({open,wall,closed})
 }

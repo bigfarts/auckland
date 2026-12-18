@@ -1,6 +1,7 @@
 // A growth model is shared by all three distances. Shooting positions,
 // attachment points, and bends are fixed once, before mesh simplification.
 import * as T from '../../vendor/three/three.module.js'
+import {grownForks} from './vegetation-callus.js'
 import {vaultedCrown} from './vegetation-pollards.js'
 import {shootVolume} from './vegetation-transport.js'
 import {finishFor} from './vegetation-bark.js'
@@ -244,7 +245,10 @@ export function crown(form,level,cache){
   if(!cache.has(form))cache.set(form,tree(form))
   const {limbs,clusters,cfg}=cache.get(form)
   const bark=new Surface(),leaves=new Surface(),roots=[]
+  const sculpted=cfg.vault&&level<2
+  if(sculpted)grownForks(bark,+form[5],level)
   for(const m of limbs){
+    if(sculpted&&m.rank<=1)continue
     if(level===2&&(m.rank>1||m.root&&m.rank===1))continue
     if(level===1&&(m.rank>2||m.root&&m.rank===1))continue
     let path=m.path,radii=m.r
@@ -274,7 +278,13 @@ export function crown(form,level,cache){
   }
   const g=shootVolume(leaves.geometry(),form,cache.get(form))
   if(!level)g.setAttribute('shootRoot',new T.Float32BufferAttribute(roots,3))
-  return [[bark.geometry(),'treeWood'+finishFor(form)+level],[g,(cfg.atlas===0?'treePlane':cfg.atlas===3?'treeNeedles':'treeCrown')+level]]
+  const timber=bark.geometry(),finish=finishFor(form)
+  if(finish==='Plane'){
+    const ids=new Uint8Array(timber.attributes.position.count)
+    if(cfg.vault)ids.fill(13)
+    timber.setAttribute('standLayer',new T.BufferAttribute(ids,1))
+  }
+  return [[timber,'treeWood'+finish+level],[g,(cfg.atlas===0?'treePlane':cfg.atlas===3?'treeNeedles':'treeCrown')+level]]
 }
 
 // Whole leaflets, petioles and the fine twig are a single instanced unit.

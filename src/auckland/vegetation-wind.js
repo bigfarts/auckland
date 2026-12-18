@@ -93,7 +93,31 @@ export function lawnWind(s,mat){
   `)
 }
 
-export function treeWind(s,mat,shoot,weight,lighting=false,transport=''){
+// The pollarding height varies much less than the tip height of an
+// established street tree. Compress the lower crown on tall specimens
+// without pulling down the highest survey returns. The same rest shape
+// applies to every shadow, twig, leaf and distance tier. Slots 13–15
+// of both halves of the leaf density texture are the avenue crowns.
+const oldTree=`
+    if(mod(standLayer,16.)>12.5){
+      vec3 delta=branchSite-treeFrame[3].xyz;
+      float girth=treeFrame[1].y;
+      float branchY=max(.0,delta.y/girth);
+      float lower=1.-smoothstep(4.42,9.13,branchY);
+      float age=max(0.,girth-1.244);
+      windShift.y-=min(4.48,branchY)*lower*age*.788;
+      // Vary the lean of individual boughs along the avenue, keeping
+      // the lower arms on their own side of the vehicle clearances.
+      vec2 tangent=normalize(treeFrame[0].xz);
+      float phase=dot(treeFrame[3].xz,vec2(2.341,1.697));
+      float along=dot(delta.xz,tangent);
+      float bend=sin(.611*along+phase+.831*branchY);
+      float shift=.286*bend*smoothstep(.476,3.163,branchY)*lower;
+      windShift.xz+=shift*tangent;
+    }
+`
+
+export function treeWind(s,mat,shoot,weight,lighting=false,transport='',spreading=false){
   if(lighting)s.vertexShader='varying vec4 leafLayer;\n'+s.vertexShader
   // The actor above a close leaflet is the full tree, while the actor
   // above a coarse branch is its block. Recover the same root for both.
@@ -118,5 +142,6 @@ export function treeWind(s,mat,shoot,weight,lighting=false,transport=''){
       windShift=bentShoot(treeFrame[3].xyz,treeFrame[1].y*10.,branchSite,anchored);
     }
     ${resting}
+    ${spreading?oldTree:' '}
   `)
 }

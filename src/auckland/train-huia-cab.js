@@ -1,9 +1,8 @@
-// Te Huia. The SRV driving trailer works the north end. Both ends
-// use the same knuckle coupler, cocks and hanging air lines.
-import {Finish as f,paint,sides,dark,iron,seal,stainless,steel,
+// Te Huia equipment. The DLP and SRV share air lines and a knuckle.
+import {Finish as f,Animation as move,paint,sides,dark,iron,seal,stainless,steel,
   ink,windscreen,decal,roundRect,lerp} from './train-body.js'
 import {pilot,yellow} from './train-palette.js'
-import {srvNumber,dfbNumber,kiwirail,brakeA,brakeB} from './train-labels.js'
+import {srvNumber,dlpSigns,engineNo,brakeA,brakeB} from './train-labels.js'
 import {operator} from './train-people.js'
 
 const zinc=paint(0x89877d,f.steel,.457,.426)
@@ -18,8 +17,7 @@ const brass=paint(0xba8b3f,f.steel,.392,.62)
 const amber=paint(0xffda92,f.head,.134)
 const marker=paint(0xfff6dc,f.marker,.123)
 const red=paint(0x9c3023,f.tail,.187)
-const horn=paint(0xe7a315,f.paint,.442,.295)
-const body=paint(0xf5bf16,f.paint,.367,.122)
+const body=paint(0xf5ad0e,f.paint,.367,.122)
 const gasket=paint(0x1e1e24,f.rubber,.52)
 const zincWhite=paint(0xeceae1,f.steel,.393,.231)
 const glassDark=paint(0x25313f,f.paint,.124,.331)
@@ -163,7 +161,6 @@ export function drivingCab(b,end,r){
       b.end(end-.464,.352,2.157,.24,.12,glassDark)
       for(const x of [-.849,-.294])b.rod([x,1.863,end-.375],[x,2.075,end-.504],.021,ink)
     }
-    operator(b,-.623,1.697,end-1.134)
   }
   b.end(end-.031,0,3.178,2.531,.185,vinyl)
   b.end(end-.03,0,1.741,2.535,.103,gasket)
@@ -215,83 +212,160 @@ export function drivingCab(b,end,r){
   for(const y of [1.371,1.435])b.rod([-.957,y,end+.063],[.957,y,end+.063],.009,zinc,5)
 }
 
-export function dieselCab(b){
-  // DFB 7335. The small front bonnet has a curved lid and lifting
-  // points, with the paired red markers one above the other at left.
-  b.box(0,1.945,6.851,1.812,1.286,1.709,yellow)
-  b.box(0,1.018,7.638,2.611,.763,.418,yellow)
-  b.box(0,.577,7.444,2.172,.334,.562,body)
-  b.box(0,.223,7.594,2.33,.104,.613,yellow)
-  b.box(0,.388,7.354,2.196,.25,.175,umber)
-  b.box(0,.639,-7.796,1.957,.524,.316,pilot)
-  b.box(0,.816,7.734,.536,.632,.389,yellow)
-  b.box(0,.966,7.863,.562,.069,.179,body)
-  b.box(0,3.649,6.124,.334,.483,.293,body)
-  b.box(0,1.339,7.853,2.511,.096,.079,body)
-  b.end(7.85,0,1.175,.635,.121,decal,dfbNumber)
-  // Curved upper corners and radiused windscreen reveals.
-  b.end(6.094,0,2.727,1.264,.192,yellow)
-  b.end(6.094,0,3.377,1.264,.072,yellow)
-  frontWindow(b,0,3.079,1.121,.524,.023,6.117,yellow)
-  b.box(0,2.592,6.857,1.833,.28,1.721,yellow)
-  b.box(0,2.729,6.817,1.623,.111,1.589,yellow)
-  b.rod([-.826,2.713,7.589],[.826,2.713,7.589],.109,yellow,10)
-  b.box(0,2.768,5.638,1.188,.112,.389,vinyl)
-  b.box(0,2.409,7.722,1.162,.224,.017,zincWhite)
-  b.box(0,2.409,7.734,1.12,.199,.014,oxidised)
-  b.end(7.745,0,2.409,1.048,.178,decal,kiwirail)
-  coupling(b,7.907,.752,1.188)
-  if(b.near){
-    b.box(0,3.017,3.372,2.644,.76,.157,cab)
-    b.box(-.33,3.013,4.831,.489,.774,.156,cab)
-    operator(b,-.33,2.392,5.072)
-  }
-  for(const y of [3.567,3.764])bezel(b,0,y,6.338,.077,amber)
-  for(const y of [1.867,2.069])bezel(b,-.562,y,7.774,.048,red)
+// KiwiRail DLP, built from the end elevation and the Puhinui stop.
+// Both cabs have pitched brows, five-sided screens and an angled
+// lower nose. Positive Z is always the leading end of the instance.
+const dullLamp=paint(0x675e53,f.paint,.176,.235)
+const cover=paint(0x5a5652,f.steel,.459,.333)
+const grille=paint(0x44352b,f.vent,.396,.173)
+const light=paint(0xffdf9a,f.light,.135)
+const reflector=paint(0xebe7d7,f.paint,.42)
+const plug=paint(0x9a3123,f.paint,.421)
+function dlpScreen(b,s,leading){
+  const p=([x,y],d=0)=>[s*x,y,8.813-.043*x-.054*(y-2.25)+d]
+  const row=(list,d=0)=>list.map(v=>p(v,d))
+  const outline=row([[0,2.248],[1.166,2.277],[1.391,2.316],[1.391,3.081],
+    [.851,3.542],[.144,3.542],[0,3.542]])
+  const rubber=row([[0,2.308],[1.199,2.378],[1.294,2.447],[1.294,3.012],
+    [.792,3.418],[.176,3.418],[0,3.418]],.008)
+  const inset=row([[.086,2.369],[1.162,2.434],[1.207,2.474],[1.207,2.983],
+    [.745,3.357],[.187,3.357],[.086,3.327]],.018)
+  const glass=row([[.155,2.451],[1.121,2.497],[1.149,2.528],[1.149,2.956],
+    [.711,3.287],[.204,3.287],[.155,3.267]],.001)
+  b.skin(outline,rubber,body)
+  b.skin(rubber,inset,gasket)
+  b.skin(inset,glass,vinyl)
+  b.face(glass,b.near?windscreen:glassDark)
+  // Close the lower crease and both narrow returns around the jambs.
+  const c=[0,1.542,8.813],a=[s*1.391,1.542,8.753]
+  const edge=y=>[s*1.391,y,8.7025]
+  b.face([c,a,outline[2],outline[1],outline[0]],body)
+  b.face([c,[0,1.542,8.644],edge(1.542),a],body)
+  b.face([edge(1.542),a,outline[2],outline[3],edge(3.079)],body)
+  if(!b.near)return
+  b.wire([...inset,inset[0]],.012,vinyl)
+  const w=(x,y,h=.061)=>p([x,y],h)
+  const pin=w(.216,2.413,.029),tip=w(.656,2.563,.047)
+  b.rod(pin,w(.216,2.413,.081),.036,gasket,7)
+  if(leading)b.motion=move.dieselWiper
+  b.rod(w(.216,2.413,.079),tip,.014,vinyl)
+  b.rod(w(.229,2.427,.068),w(.697,2.57,.051),.008,steel,5)
+  b.rod(w(.368,2.565,.052),w(1.049,2.576,.052),.014,ink,6)
+  if(b.close)b.rod(w(.382,2.576,.042),w(1.022,2.588,.042),.008,vinyl,5)
+  b.motion=move.fixed
+  if(!b.close)return
+  b.wire([w(.17,3.294,.028),w(.711,3.312,.028),w(1.158,2.948,.028)],.009,iron)
+}
+function dlpCab(b,leading){
+  // Beneath the windscreen a shallow central crease continues right
+  // down to the headstock. Leave the cab interior visible from the side.
+  b.box(0,1.913,7.786,2.782,.742,1.833,body)
+  b.box(0,1.31,8.51,2.786,.468,.459,body)
+  b.box(0,.899,8.536,2.566,.548,.418,body)
+  b.box(0,.735,8.783,.552,.682,.289,body)
+  b.box(0,.94,8.836,.676,.094,.177,body)
+  b.box(0,1.228,8.773,2.402,.125,.161,safety)
+  b.box(0,1.497,8.743,2.628,.073,.079,umber)
+  b.box(0,3.494,8.607,1.534,.117,.166,safety)
+  const roof=z=>[[-1.39,3.079,z],[-.838,3.667,z],[-.707,3.727,z],
+    [.707,3.727,z],[.838,3.667,z],[1.39,3.079,z]]
+  const rear=roof(6.866),front=roof(8.647)
+  b.skin(front,rear,cover,false)
+  b.face(rear,body)
+  b.box(0,2.279,6.921,2.782,1.602,.107,body)
+  b.box(0,2.718,6.986,2.608,1.345,.044,cab)
+  plow(b,8.638,1.327,.932,.19,body)
+  coupling(b,8.919,.746,1.084)
+  b.end(8.823,0,2.065,.674,.294,decal,dlpSigns.badge)
+  b.end(8.822,0,1.733,.643,.253,decal,engineNo)
+  b.box(0,3.567,8.694,.541,.271,.155,safety)
+  b.box(0,3.572,8.757,.478,.236,.029,umber)
   for(const s of sides){
-    const r=1.294*s
-    b.box(s*.412,3.658,6.108,.556,.359,.174,yellow)
-    b.rod([s*.824,2.681,6.111],[s*.824,2.681,7.641],.098,yellow,10)
-    b.end(6.095,s*.62,3.034,.136,.751,yellow)
-    b.end(6.095,s*1.241,3.034,.196,.751,yellow)
-    b.end(6.095,s*.914,3.411,.56,.071,yellow)
-    b.end(6.095,s*.914,2.661,.511,.191,yellow)
-    frontWindow(b,s*.914,3.051,.461,.646,.093,6.114,yellow)
-    b.box(s*1.08,1.724,7.723,.314,.329,.14,yellow)
-    bezel(b,s*1.077,1.731,7.84,.091,marker)
-    b.box(s*1.226,.812,7.693,.19,.604,.344,yellow)
+    dlpScreen(b,s,leading)
+    const x=s*1.391
+    b.face([[0,3.43,8.759],[s*.735,3.43,8.718],[s*.822,3.577,8.69],
+      [s*.702,3.719,8.662],[0,3.719,8.668]],body)
+    const e= s===1?5:0,q=s===1?4:1
+    b.face([front[e],front[q],[s*.806,3.54,8.726],[s*1.391,3.081,8.708]],safety)
+    b.face([front[q],front[q-s],[s*.697,3.719,8.671],[s*.806,3.54,8.726]],yellow)
+    b.side(x,2.6815,7.047,.36,.795,body)
+    b.side(x,2.6815,8.49575,.4135,.795,body)
+    b.side(x,2.3045,7.758,1.062,.041,body)
+    b.side(x,3.0585,7.758,1.062,.041,body)
+    if(b.near){
+      b.window(s,1.392,1.304,2.6815,7.758,1.062,.713,.062,windscreen)
+      b.box(s*1.367,3.019,7.758,.045,.045,1.114,vinyl)
+      b.box(s*1.384,2.6815,7.747,.032,.711,.041,gasket)
+    }else b.side(s*1.395,2.6815,7.758,1.062,.713,glassDark)
+    b.side(s*1.396,1.898,7.737,1.211,.618,decal,dlpSigns.etcs)
+    b.side(s*1.409,1.418,7.763,.888,.093,reflector)
+    b.box(s*1.026,1.332,8.727,.467,.323,.247,safety)
+    b.box(s*.893,1.342,8.788,.306,.314,.159,body)
+    b.box(s*.719,1.356,8.785,.142,.214,.132,s===1?plug:umber)
+    b.box(s*.621,3.594,8.68,.386,.149,.091,body)
+    bezel(b,s*.124,3.571,8.778,.078,leading?amber:dullLamp)
+    bezel(b,s*.893,1.342,8.873,.09,leading?marker:dullLamp)
+    bezel(b,s*.659,3.584,8.736,.046,red)
+    bezel(b,s*.463,3.584,8.736,.047,soot)
+    hoses(b,8.807,1.071,s,true)
     if(!b.near)continue
-    b.rod([s*.822,2.593,7.724],[s*.822,2.627,7.741],.038,yellow)
-    b.rod([s*.107,3.334,6.142],[s*.132,2.849,6.162],.009,seal,5)
-    b.rod([s*.148,3.412,6.177],[s*.124,3.069,6.171],.01,seal,5)
-    b.rod([s*.922,3.377,6.158],[s*1.131,3.125,6.153],.009,seal,5)
-    b.wire([[s*.693,2.459,7.748],[s*1.175,2.459,7.748],[s*1.266,2.433,7.748],
-      [r,2.374,7.748],[r,1.187,7.746],[r,1.11,7.839],[s*1.181,1.095,7.884]],.014,zincWhite,6)
-    for(const y of [1.639,2.458]){
-      b.box(s*.729,y,7.73,.126,.056,.039,yellow)
-      if(b.close)b.rod([s*.718,y,7.742],[s*.718,y,7.776],.017,body)
-    }
-    b.rod([s*.646,1.638,7.73],[s*1.152,1.638,7.733],.011,body)
-    b.box(s*1.184,1.33,7.873,.142,.068,.094,zinc)
-    b.rod([0,1.366,7.91],[s*1.04,1.366,7.91],.017,zincWhite)
-    hoses(b,7.863,1.024,s,true)
+    b.box(s*1.178,.892,8.751,.184,.354,.137,body)
+    b.wire([[s*1.308,1.129,8.776],[s*1.311,.951,8.917],[s*1.192,.926,8.929],
+      [s*1.172,1.233,8.922],[s*1.049,1.232,8.862]],.018,zincWhite)
+    b.wire([[s*1.245,2.409,6.886],[s*1.308,2.409,6.771],
+      [s*1.308,1.683,6.771],[s*1.245,1.683,6.886]],.017,steel)
+    b.box(s*.965,1.972,6.824,.651,.836,.032,safety)
+    b.end(6.779,s*.993,2.872,.419,.638,glassDark)
+    b.box(s*.66,2.252,8.271,1.06,.174,.456,vinyl)
+    b.box(s*.635,2.347,8.311,.391,.056,.363,iron)
+    b.box(s*.694,2.602,7.301,.507,.704,.141,cab)
+    b.box(s*.694,2.244,7.54,.524,.112,.431,vinyl)
     if(!b.close)continue
-    b.rod([s*.911,1.589,7.672],[s*.911,2.625,7.672],.013,umber,5)
-    for(let i=0;i<4;i++)b.box(s*.908,1.941+i*.053,7.552,.03,.017,.164,body)
-    for(const x of [.351,.915,1.175]){
-      for(const y of [.809,1.249])b.rod([x*s,y,7.824],[x*s,y,7.867],.018,body)
+    b.rod([s*1.055,1.161,8.899],[s*1.055,1.225,8.879],.023,zinc)
+    for(const x of [.859,1.105,1.24]){
+      for(const y of [.889,1.108])b.rod([s*x,y,8.741],[s*x,y,8.764],.022,safety,7)
     }
-    b.rod([s*.329,2.741,7.484],[s*.329,2.796,7.484],.038,zinc)
+    for(const z of [7.236,8.273])b.rod([s*1.399,2.344,z],[s*1.399,3.032,z],.011,gasket)
+    b.rod([s*.447,3.692,8.372],[s*.447,3.749,8.372],.039,zinc)
   }
   if(!b.near)return
-  for(let i=0;i<2;i++){
-    const x=-.91-.164*i,y=3.606+.041*i,z=6.144-.144*i
-    b.rod([x,y,5.774],[x,y,z],.026,horn,7)
-    b.rod([x,y,z],[x,y,z+.24],.023,body,9,.098)
-    b.rod([x,y,z+.24],[x,y,z+.253],.089,umber,9,.092)
-    b.rod([x,y,z+.252],[x,y,z+.255],.054,iron,9)
+  b.box(0,3.419,7.831,1.793,.062,1.562,cab)
+  b.box(0,2.011,8.293,2.558,.353,.548,cab)
+  b.box(.732,1.903,8.795,.566,.663,.084,safety)
+  b.end(8.844,.732,1.903,.474,.574,grille)
+  b.box(-.691,2.397,8.346,.874,.109,.318,cab)
+  b.box(-.691,2.476,8.398,.391,.188,.138,vinyl)
+  b.end(8.326,-.691,2.486,.328,.116,glassDark)
+  for(const x of [-.872,-.512]){
+    b.rod([x,2.431,8.282],[x,2.604,8.216],.018,steel,7)
+    b.rod([x,2.594,8.219],[x,2.646,8.203],.037,gasket,8)
   }
-  b.rod([-.574,1.648,7.725],[-.574,1.648,7.762],.088,yellow,10)
-  b.rod([-.304,.311,7.671],[0,.52,7.721],.095,body)
-  b.rod([.304,.311,7.671],[0,.52,7.721],.095,body)
+  if(leading)operator(b,-.691,2.307,7.742)
+  if(!b.close)return
+  for(let i=0;i<12;i++){
+    const x=.511+i*.04
+    b.box(x,1.903,8.853,.016,.568,.019,umber)
+  }
+  for(const y of [1.873,2.215]){
+    for(const x of [.369,1.103])b.rod([x,y,8.771],[x,y,8.898],.026,gasket)
+    b.rod([.369,y,8.893],[1.103,y,8.893],.017,iron)
+  }
+  b.box(.722,2.202,8.867,.184,.042,.049,reflector)
+  b.box(0,1.219,8.871,.112,.069,.044,light)
+  for(const m of [-1,0,1])b.box(0,1.251+m*.064,8.846,.528,.022,.018,umber)
+  b.rod([-.991,.479,8.778],[-.991,.988,8.826],.017,steel)
+  b.rod([-.887,.474,8.778],[-.887,.887,8.826],.021,cover)
+}
+export function dieselCab(b){
+  dlpCab(b,true)
+  // Rotate the unoccupied cab through 180 degrees. This preserves
+  // glazing normals, lamp alignment, lettering and coupler handedness.
+  const batches=[b.solid,b.windows],start=batches.map(g=>g.p.length)
+  dlpCab(b,false)
+  for(const [k,g] of batches.entries()){
+    for(let i=start[k];i<g.p.length;i+=3){
+      g.p[i]*=-1;g.p[i+2]*=-1
+      g.n[i]*=-1;g.n[i+2]*=-1
+    }
+  }
 }

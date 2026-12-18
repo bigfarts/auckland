@@ -4,6 +4,7 @@ import {Transport} from './transport.js'
 import {District} from './batch.js'
 import {Region} from './world.js'
 import {unpackSheet,keyOf} from './archive.js'
+import {rootContact} from './root-contact.js'
 import {paving,raster} from './paving.js'
 import {treesIn} from './forest.js'
 import {Freeways} from './freeways.js'
@@ -40,6 +41,7 @@ self.onmessage=({data})=>{
     if(task==='detail'){
       const res=[1536,2496,3328][quality]
       const {mask,width,pad}=raster(b,res,false)
+      rootContact(b,mask,width,pad)
       const obj={mask,width,pad,x,z,size,ms:performance.now()-t}
       self.postMessage({id,obj},[mask.buffer])
       return

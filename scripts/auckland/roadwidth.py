@@ -5,7 +5,11 @@ caches and .6 m aerial cache. The output is an optional patch, not a
 replacement for widths.npy. Report rows include rejected measurements.
 
     python roadwidth.py CACHE PATCH.npz --sheet=-1_-1 --report SAMPLE.csv
-    python roadwidth.py CACHE PATCH.npz --all --report ALL.csv
+    python roadwidth.py CACHE PATCH.npz --all --report ALL.csv --laser LAS_FOLDER
+
+LAS_FOLDER is optional. If supplied, the ambiguous swale check reads NZTM
+LAS/LAZ ground points using laspy and lazrs. For a revised survey after
+installation, pass --baseline REVIEW/before/widths.npy from the first patch.
 
 For a separate network build, call apply(tags, path) after reconcile().
 Reprofile the affected sheets to rebuild their full buffered kerb rings.
@@ -20,6 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
+import roadwidth_laser
 from roadwidth_survey import EXCLUDE, SPACING, STEP, frame, stations, survey, ways
 
 # Positive distance is away from the centre line, independently per side.
@@ -105,6 +110,8 @@ class Fit:
     limit: int = 1550
     reason: str = 'short'
     proposed: int = 0
+    drainage: str = ''
+    laser_sections: int = 0
 
 
 def segments(blocks, data):
@@ -238,6 +245,7 @@ def measure(group, blocks, data):
     for j,fit in enumerate(fits):
         a,b = breaks[j:j+2]
         consensus(fit, data, blocks[j], *(col[a:b] for col in observations), n[a:b])
+        fit.drainage = roadwidth_laser.inspect(fit,data,blocks[j])
     return fits
 
 
@@ -306,7 +314,7 @@ def batches(roads, batch_size=6200):
         yield group, bounds, np.vstack(rows)
 
 
-def estimate(root, roads, detail=None):
+def estimate(root, roads, detail=None, laser=None):
     started = time.monotonic()
     fits = []
     n = 0
@@ -318,6 +326,9 @@ def estimate(root, roads, detail=None):
         if i == 0 or (i+1) % 30 == 0 or len(fits)==len(active):
             print(f'{len(fits)} / {len(active)} ways, {n} profiles in {time.monotonic()-started:.1f}s', flush=True)
     connect(roads, fits)
+    confirmed = roadwidth_laser.refine(roads,fits,laser)
+    if confirmed:
+        connect(roads,confirmed)
     return sorted(fits, key=lambda fit:fit.fid)
 
 
@@ -390,15 +401,21 @@ def main():
     cli.add_argument('output', type=Path)
     cli.add_argument('--report', type=Path, help='Detailed CSV including abstentions')
     cli.add_argument('--detail', type=Path, help='Optional fallback folder of packed .6 m aerial pages')
+    cli.add_argument('--laser',type=Path,help='Optional classified NZTM LAS/LAZ folder for swale checks')
+    cli.add_argument('--baseline',type=Path,help='Unmodified widths.npy if the cache already has a patch')
     selection = cli.add_mutually_exclusive_group(required=True)
     selection.add_argument('--all',action='store_true')
     selection.add_argument('--sheet', action='append', help='Sheet key, e.g. --sheet=-1_-1. Repeatable.')
     selection.add_argument('--id', action='append', type=int, help='OSM way ID. Repeatable.')
     args = cli.parse_args()
     keys = {tuple(map(int, key.split('_'))) for key in args.sheet} if args.sheet else None
-    roads = ways(args.root, keys, set(args.id) if args.id else None)
+    codes = None
+    if args.baseline:
+        base = np.load(args.baseline,allow_pickle=False)
+        codes = {int(fid):(int(w),int(flags)) for fid,w,flags in base}
+    roads = ways(args.root, keys, set(args.id) if args.id else None, codes)
     print('Urban two-way street candidates',len(roads),flush=True)
-    fits = estimate(args.root, roads, args.detail)
+    fits = estimate(args.root, roads, args.detail, args.laser)
     save(args.output, roads, fits)
     if args.report:
         with args.report.open('w', newline='', encoding='utf-8') as file:

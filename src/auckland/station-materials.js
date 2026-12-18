@@ -296,6 +296,32 @@ function sail(mat){
   return m
 }
 
+// A single continuous field of lozenge pavers crosses the angular
+// Panmure concourse. Both halves of a joint use the same local UVs.
+function basalt(mat){
+  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.538,
+    map:mat.aggregate.map,normalMap:mat.aggregate.normalMap,normalScale:new T.Vector2(.108,.108)})
+  m.customProgramCacheKey=()=> 'Panmure basalt flags'
+  m.onBeforeCompile=s=>{
+    s.vertexShader=surfaceUV+s.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nplatformUV=uv;')
+    s.fragmentShader=surfaceUV+markings+s.fragmentShader.replace('#include <map_fragment>','')
+      .replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec2 p=platformUV*vec2(.87,1.87);
+        vec2 flag=p.x+vec2(p.y,-p.y);
+        vec2 tile=floor(flag),join=fract(flag);
+        float seam=min(min(join.x,1.-join.x),min(join.y,1.-join.y));
+        float depth=1.-.61*stripe(seam,.0074)+.214*stripe(seam-.012,.004);
+        float grain=texture2D(map,platformUV*.263).r;
+        float wear=texture2D(map,platformUV*1.167).g;
+        float key=fract(sin(dot(tile,vec2(178.12,173.13)))*1701.3);
+        diffuseColor.rgb*=depth*(.861+.312*key)*(.74+.687*grain+.169*wear);
+      `)
+  }
+  return m
+}
+
 function perforated(){
   const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,
     transparent:true,depthWrite:false})
@@ -323,6 +349,7 @@ function perforated(){
 }
 
 export function stationMaterials(mat){
+  mat.stationBasalt=basalt(mat)
   mat.stationMesh=perforated()
   mat.stationSail=sail(mat)
   mat.stationCascade=cascade(mat)

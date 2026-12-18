@@ -426,7 +426,7 @@ void main(){
     float face=max(nl,0.),back=max(-nl,0.);
     float through=pow(max(0.,dot(-L,V)),3.);
     vec3 tissue=reflectance*vec3(.914,1.056,.487);
-    vec3 sheen=normalize(L+V);
+    vec3 sheen=lampHalfVector(L,V);
     float glint=pow(max(0.,dot(N,sheen)),mix(17.,41.,wetness));
     glint*=face*(.042+.096*wetness)*(1.-smoothstep(14.,48.,z));
     float scatter=.104+.086*through;
@@ -436,7 +436,7 @@ void main(){
     // Thin colourless clear coat above the body pigment. Use a broad
     // lobe for a finite LED head, including a wider base on dry paint.
     float body=film.a>.3?1.:.504;
-    vec3 H=normalize(L+V);
+    vec3 H=lampHalfVector(L,V);
     float nv=clamp(dot(N,V),.0,1.),nh=max(dot(N,H),0.);
     float vh=clamp(dot(V,H),0.,1.);
     float a=mix(.198,.133,wetness);
@@ -463,9 +463,9 @@ void main(){
     light+=range*close*(1.-.43*paint)*grain;
     // A weak, broad specular return survives on dry sealed aggregate.
     // Contrast increases at a grazing view, with no water-like mirror.
-    vec3 halfWay=normalize(V+L);
+    vec3 halfWay=lampHalfVector(L,V);
     float nh=max(0.,dot(coarse,halfWay));
-    float nv=max(0.,dot(coarse,V));
+    float nv=clamp(dot(coarse,V),0.,1.);
     float polish=pow(nh,14.73)*(.0061+.0164*pow(1.-nv,3.));
     light+=range*close*polish*(.413+.842*exposed);
     light=max(light,vec3(.0));
@@ -477,7 +477,7 @@ void main(){
     vec2 r=surface.xz*4.8;
     vec2 noise=vec2(rainNoise(r),rainNoise(r.yx+18.6))-.5;
     vec3 normal=normalize(N+vec3(noise.x,0.,noise.y)*fine*(.097-.074*lake));
-    vec3 H=normalize(L+V);
+    vec3 H=lampHalfVector(L,V);
     float nh=max(0.,dot(normal,H)),hv=max(0.,dot(H,V));
     float a=mix(.219,.047,lake);
     float a2=a*a+.00041*(1.-fine);
@@ -584,7 +584,7 @@ float lensRadius(float kind){
   if(kind==25.)r=direction.w*.167;
   return r;
 }
-float luminousIntensity(float kind,vec3 fromCamera){
+float luminousIntensity(float kind,vec3 fromCamera,float range){
   float below=fromCamera.y;
   float scatter=.043+.32*smoothstep(-.068,.031,below);
   float direct=smoothstep(-.019,.29,below);
@@ -601,6 +601,16 @@ float luminousIntensity(float kind,vec3 fromCamera){
   else if(kind==25.)energy*=.467;
   else if(kind>=7.&&kind<12.)energy=kind==7.?.731:1.;
   else if(kind==12.)energy*=.662;
+  if(kind<4.||kind==5.){
+    // From across a valley the luminous pavement and air immediately
+    // under a cowl merge with the aperture. Favour the open street side
+    // and taper this contribution when looking steeply down from above.
+    float lowAngle=1.-smoothstep(.127,.732,abs(below));
+    float openSide=smoothstep(-.42,.65,-dot(fromCamera.xz,direction.xy));
+    float spill=kind==0.?.123:kind==1.?.201:kind==2.?.076:kind==5.?.199:.256;
+    float outputScale=(.651+.463*openSide)*(.729+.527*direction.w);
+    energy+=lowAngle*spill*outputScale*smoothstep(117.,634.,range);
+  }
   return energy;
 }
 `
@@ -640,7 +650,7 @@ void main(){
   if(d>=radius)return;
   float px=.5*reflectionSize.y*projectionMatrix[1][1]*lensRadius(kind)/clip.w;
   float sigma=sqrt(.398+.207*px*px);
-  float power=lensGain(kind,px)*luminousIntensity(kind,(p-cameraPosition)/d);
+  float power=lensGain(kind,px)*luminousIntensity(kind,(p-cameraPosition)/d,d);
   power*=lampPower*(1.-smoothstep(.707*radius,radius,d));
   if(power<.0005)return;
   radiance=lampColour(kind,direction.w)*(power*10.78)/max(sceneGrade,vec3(.009));
@@ -712,7 +722,7 @@ void main(){
                   visibleSpot(uv+b,z,bias)+visibleSpot(uv-b,z,bias));
   if(visibility<.003)return;
   vec3 fromCamera=normalize(fixture.xyz-cameraPosition);
-  float energy=luminousIntensity(kind,fromCamera);
+  float energy=luminousIntensity(kind,fromCamera,d);
   float optical=exp(-mistDensity*d*.87);
   float fade=1.-smoothstep(.707*radius,radius,d);
   vec3 rgb=lampColour(kind,direction.w);
@@ -787,6 +797,7 @@ void main(){
   vec2 q=abs(delta)/max(spot,.693);
   float streak=.036*exp(-.31*q.x-.711*q.y*q.y);
   float halo=(spill+streak)*rough*max(.031,strength);
+  if(kind<4.||kind==5.)halo*=1.+1.09*smoothstep(231.,1011.,z);
   if(kind==25.)halo*=.167;
   // Taper the scattering lobe to zero well inside the proxy quad.
   float taper=1.-smoothstep(.022,.991,dd/(image.w*image.w));

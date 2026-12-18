@@ -89,7 +89,41 @@ const albedo=`
   float grainStrength=1.-.52*plated+.19*ridged;
   float cavity=1.;
   float peelHeight=0.;
+  // Plane bark continues uninterrupted across fused collars. Blend
+  // projections in world space, preserving the measured relief and the
+  // local normal of each patch at the head of a fork.
+  vec3 planeBlend=vec3(.0);
+  vec3 grainPoint=barkPoint.xyz*vec3(.612,.489,.612);
+  grainPoint.y+=.041*sin(2.31*grainPoint.x+1.67*grainPoint.z);
+  vec3 grainDx=dFdx(grainPoint),grainDy=dFdy(grainPoint);
+  bool planeWood=barkType.x>.5;
+  if(planeWood){
+    vec3 worldFace=normalize((vec4(vNormal,0.)*viewMatrix).xyz);
+    planeBlend=pow(abs(worldFace),vec3(4.67));
+    planeBlend/=dot(planeBlend,vec3(1.));
+    #ifdef RELIEF_STEPS
+      vec3 viewRay=normalize((vec4(vViewPosition,0.)*viewMatrix).xyz);
+      float slope=dot(worldFace,viewRay);
+      float weight=(1.-smoothstep(3.874,8.716,rangeM))*smoothstep(.073,.287,slope);
+      if(weight>.001){
+        vec3 ray=(viewRay-worldFace*slope)*vec3(.612,.489,.612)*(.0139*weight/max(.237,slope));
+        vec2 u=grainPoint.zy,v=grainPoint.xz,w=grainPoint.xy;
+        if(planeBlend.x>.031)u=surfaceUV(u,ray.zy,grainDx.zy,grainDy.zy);
+        if(planeBlend.y>.031)v=surfaceUV(v,ray.xz,grainDx.xz,grainDy.xz);
+        if(planeBlend.z>.031)w=surfaceUV(w,ray.xy,grainDx.xy,grainDy.xy);
+        float occl=textureGrad(reliefMap,u,grainDx.zy,grainDy.zy).r*planeBlend.x
+          +textureGrad(reliefMap,v,grainDx.xz,grainDy.xz).r*planeBlend.y
+          +textureGrad(reliefMap,w,grainDx.xy,grainDy.xy).r*planeBlend.z;
+        cavity=mix(1.,clamp(1.+1.91*(occl-.948),.27,1.082),weight);
+        // Keep the projections independent where two texture axes
+        // share the same object-space coordinate.
+        grainPoint=vec3(v.x*planeBlend.y+w.x*planeBlend.z,
+          u.y*planeBlend.x+w.y*planeBlend.z,u.x*planeBlend.x+v.y*planeBlend.y)+grainPoint*planeBlend;
+      }
+    #endif
+  }
   #ifdef RELIEF_STEPS
+    if(!planeWood){
     // Project the viewing ray onto the two *actual* surface tangents
     // in metres. Each cut vertex therefore uses the same depth scale,
     // including on old, leaning or nearly horizontal leaders.
@@ -108,19 +142,28 @@ const albedo=`
       float sky=textureGrad(reliefMap,atlas,du,dv).r;
       cavity=mix(1.,clamp(1.+1.478*(sky-.956),.348,1.103),weight);
     }
+    }
   #endif
-  vec3 wood=textureGrad(map,atlas,du,dv).rgb;
+  vec3 wood;
+  if(planeWood){
+    wood=textureGrad(map,grainPoint.zy,grainDx.zy,grainDy.zy).rgb*planeBlend.x
+      +textureGrad(map,grainPoint.xz,grainDx.xz,grainDy.xz).rgb*planeBlend.y
+      +textureGrad(map,grainPoint.xy,grainDx.xy,grainDy.xy).rgb*planeBlend.z;
+    atlas=grainPoint.xy;
+    du=grainDx.xy;
+    dv=grainDy.xy;
+  }else wood=textureGrad(map,atlas,du,dv).rgb;
   float scaly=1.-smoothstep(19.,42.,rangeM);
   float grain=textureGrad(map,atlas*vec2(1.992,.89)+vec2(.29,.163),du*1.498,dv*1.498).g;
   float fracture=smoothstep(.014,.092,grain*.734+wood.g*.517);
   wood*=mix(.679,1.163,fracture);
   if(plated>.5||scaly>.001){
-    vec3 p=barkPoint.xyz*vec3(4.181,3.311,4.181);
+    vec3 p=barkPoint.xyz*(planeWood?vec3(5.47,5.13,5.47):vec3(4.181,3.311,4.181));
     float grainA=cellsAt(p);
     float grainB=cellsAt(p*2.734);
     float grainC=cellsAt(p*6.311);
     float cells=grainA*.563+grainB*.246+grainC*.118+cellsAt(p*15.73)*.073;
-    float blur=.024+.083*(1.-scaly);
+    float blur=(planeWood?.015:.024)+.083*(1.-scaly);
     float threshold=.543+.054*barkType.y;
     float newGrowth=smoothstep(threshold-blur,threshold+blur,cells);
     float oldGrowth=smoothstep(.396-blur,.396+blur,cells);
@@ -133,7 +176,11 @@ const albedo=`
       vec3 plates=mix(mix(outer,middle,oldGrowth),inner,newGrowth);
       float lip=1.-smoothstep(.001,.027,abs(cells-threshold+.007));
       peelHeight=(.000846*lip-.00137*newGrowth)*scaly;
-      wood=mix(wood,plates*(.734+.371*fracture),.739);
+      if(planeWood){
+        vec3 intact=wood*mix(vec3(.634,.771,.631),vec3(1.134,1.21,.997),oldGrowth);
+        wood=mix(intact,vec3(.247,.231,.119)+.334*intact,.814*newGrowth);
+        wood*=mix(vec3(.937,.912,.724),vec3(1.084,1.033,.856),newGrowth);
+      }else wood=mix(wood,plates*(.734+.371*fracture),.739);
       wood*=1.-.186*lip*scaly;
     }else{
       float colony=smoothstep(.608,.699,cells+.273*grain)*scaly;
@@ -142,7 +189,7 @@ const albedo=`
     }
     float base=1.-smoothstep(.028,1.732,barkPoint.w);
     float patchy=cellsAt(p*.416)+.338*grainB+.184*grainC+.201*base;
-    float velvet=smoothstep(.973,1.279,patchy)*scaly*(1.-.734*plated);
+    float velvet=smoothstep(.973,1.279,patchy)*scaly*(1.-.734*barkType.y);
     vec3 damp=textureGrad(mossMap,atlas*.761,du*.761,dv*.761).rgb;
     wood=mix(wood,damp*vec3(.486,.708,.489),velvet*.622);
     wood*=1.-base*scaly*.241;
@@ -151,6 +198,7 @@ const albedo=`
     wood*=mix(vec3(.731,.828,.911),vec3(1.083,.869,.741),barkType.w);
     wood*=.733+.357*fracture;
   }
+  if(planeWood)wood*=vec3(.474,.487,.481);
   diffuseColor.rgb*=wood*cavity;
 `
 
@@ -174,9 +222,17 @@ export function woodFinish(mat,kind){
         #include <opaque_fragment>
       `)
       .replace('#include <normal_fragment_maps>',`
-        vec3 mapN=textureGrad(normalMap,atlas,du,dv).xyz*2.-1.;
-        mapN.xy*=normalScale*grainStrength;
-        normal=normalize(tbn*mapN);
+        if(planeWood){
+          vec2 nx=textureGrad(normalMap,grainPoint.zy,grainDx.zy,grainDy.zy).xy*2.-1.;
+          vec2 ny=textureGrad(normalMap,grainPoint.xz,grainDx.xz,grainDy.xz).xy*2.-1.;
+          vec2 nz=textureGrad(normalMap,grainPoint.xy,grainDx.xy,grainDy.xy).xy*2.-1.;
+          vec3 detail=vec3(0.,nx.y,nx.x)*planeBlend.x+vec3(ny.x,0.,ny.y)*planeBlend.y+vec3(nz,0.)*planeBlend.z;
+          normal=normalize(normal+mat3(viewMatrix)*detail*.862);
+        }else{
+          vec3 mapN=textureGrad(normalMap,atlas,du,dv).xyz*2.-1.;
+          mapN.xy*=normalScale*grainStrength;
+          normal=normalize(tbn*mapN);
+        }
         if(plated>.5){
           vec3 dxp=dFdx(-vViewPosition),dyp=dFdy(-vViewPosition);
           vec3 a=cross(dyp,normal),b=cross(normal,dxp);

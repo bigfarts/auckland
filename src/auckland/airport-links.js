@@ -1,5 +1,6 @@
 import {aircraft} from './airport-aircraft.js'
 import {white,silver,steel,ink} from './airport-frame.js'
+import {pathSupport,pathSigns,pathLighting} from './airport-paths.js'
 
 // Covered paths at ground level. The roof consists of a narrow glazed
 // slot and two sloping red-brown wings on a common line of columns.
@@ -35,20 +36,23 @@ export function pathRoof(f,key){
     for(const dir of posts){
       const d=dir*(w-.28)
       const [u,,v]=at(t,d,0)
+      if(!pathSupport(f,key,u,v))continue
       const floor=f.far?4.2:f.floor(u,v,-.092)
       f.post(u,v,floor,lower+.19,.197,ink)
       if(!f.far){
         f.line(at(t,d,lower-1.061),at(t,d*.43,lower+.131),.114,ink)
         f.box(u,floor+.116,v,.354,.485,.354,0x656666)
+        if(!f.coarse)f.place(u,floor,v,0,()=>f.b.hit(0,0,.327,.327))
       }
     }
     if(f.far||j>=n)continue
-    f.line(at(t+.108,gap,lower+.019),at(t+distance/(n+.28)-.118,gap,lower+.019),.054,0xe1d6bf,.079)
+    if(!f.coarse)pathLighting(f,key,t,gap,at,distance/(n+.28),lower,j)
     for(let s=1;s<=4;s++){
       const u=t+s*.2*distance/(n+.28)
       f.line(at(u,-gap,height-.038),at(u,gap,height-.038),.123,steel,.067)
     }
   }
+  if(!f.coarse)pathSigns(f,key,at,distance,lower)
 }
 
 // Static passenger boarding bridges. Long enclosed boxes connect each

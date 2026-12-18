@@ -1,7 +1,7 @@
 import {Body,Finish as f,Animation as move,paint,sides,steel,seal,dark,ink,
   iron,stainless,lightAlloy,grill} from './train-body.js'
 import {wheels,pilot,moulding} from './train-palette.js'
-import {amEnd,trailerEnd} from './train-layout.js'
+import {amEnd,trailerEnd,powerTruck,trailerTruck} from './train-layout.js'
 
 const bronze=paint(0x867461,f.chassis,.517,.311)
 const reservoir=paint(0x656260,f.chassis,.481,.342)
@@ -17,36 +17,81 @@ const belt=paint(0x3d4242,0,.539,.117)
 
 // Wheelsets stay on the rails independently of the carriage shell.
 // Spinning work is restricted to visible bolts and the steel wheel web.
-function wheelset(b,z){
+function wheelset(b,z,r=trailerTruck.wheel){
   const n=b.close?18:9
-  b.rod([-.917,.43,z],[.917,.43,z],.102,iron,b.close?8:5)
+  b.rod([-.917,r,z],[.917,r,z],.102,iron,b.close?8:5)
   for(const s of sides){
-    const axle=x=>[s*x,.43,z]
-    b.rod(axle(.517),axle(.647),.43,wheels,n)
+    const axle=x=>[s*x,r,z]
+    b.rod(axle(.517),axle(.647),r,wheels,n)
     if(!b.close)continue
-    b.rod(axle(.532),axle(.641),.431,tread,n,.431,false)
-    b.rod(axle(.504),axle(.539),.459,flange,n,.419)
-    b.rod(axle(.648),axle(.667),.371,iron,n,.305)
-    b.motion=z?move.wheel:move.fixed
+    b.rod(axle(.532),axle(.641),r+.001,tread,n,r+.001,false)
+    b.rod(axle(.504),axle(.539),r+.029,flange,n,r-.011)
+    b.rod(axle(.648),axle(.667),r-.059,iron,n,r-.125)
+    b.motion=move.wheel
     b.rod(axle(.668),axle(.676),.246,flange,12,.231)
     for(let k=0;k<6;k++){
-      const y=.43+.202*Math.cos(k*Math.PI/3)
+      const y=r+.202*Math.cos(k*Math.PI/3)
       const v=z+.202*Math.sin(k*Math.PI/3)
       b.rod([s*.671,y,v],[s*.687,y,v],.021,bronze,5)
     }
     b.motion=move.fixed
   }
 }
+function powerBogie(b){
+  // Co-Co running gear. Three axleboxes per side, a brake cylinder
+  // above each end, and hung traction motors between the wheels.
+  const {wheel,axle}=powerTruck
+  b.box(0,.784,0,1.873,.384,3.396,pilot)
+  for(const t of [-1,0,1]){
+    const z=t*axle
+    wheelset(b,z,wheel)
+    b.box(0,.506,z-.276,.916,.513,.907,iron)
+    for(const s of sides){
+      b.box(s*.892,.534,z,.286,.324,.446,pilot)
+      b.rod([s*.982,wheel,z],[s*1.112,wheel,z],.153,reservoir,10,.132)
+      if(!b.close)continue
+      b.rod([s*1.113,wheel,z],[s*1.128,wheel,z],.073,flange,9)
+      for(let k=0;k<4;k++){
+        const a=(k+.5)*Math.PI*.5
+        const p=x=>[s*x,wheel+.103*Math.sin(a),z+.103*Math.cos(a)]
+        b.rod(p(1.11),p(1.128),.015,bronze,5)
+      }
+      for(const q of sides){
+        const u=z+q*.377
+        b.rod([s*.871,.441,u],[s*.871,.858,u],.106,cables,8)
+        for(let i=0;i<5;i++){
+          const y=.494+i*.064
+          b.rod([s*.871,y,u],[s*.871,y+.038,u],.116,reservoir,8)
+        }
+      }
+      b.wire([[s*.998,.716,z-.322],[s*1.049,.349,z-.138],
+        [s*1.048,.315,z+.191],[s*1.017,.617,z+.318]],.019,cables,5)
+    }
+  }
+  for(const s of sides){
+    b.box(s*.912,.824,0,.298,.276,4.516,iron)
+    b.box(s*.962,.976,0,.231,.079,4.568,flange)
+    for(const q of sides){
+      const z=q*2.276
+      b.box(s*.881,.577,z,.337,.591,.332,pilot)
+      b.rod([s*.902,.354,z],[s*1.035,.623,z-q*.317],.061,reservoir,7)
+      b.rod([s*1.049,.819,q*1.143],[s*1.049,.819,q*2.046],.117,steel,7)
+      if(!b.close)continue
+      b.box(s*.892,.221,z,.281,.082,.252,flange)
+      b.rod([s*.762,.297,z],[s*.712,.166,z+q*.222],.039,cables)
+    }
+  }
+}
 export function bogie(level,diesel=false){
   const b=new Body(level)
   if(level===2){
-    b.box(0,.398,0,1.723,.604,3.041,dark)
+    b.box(0,.398,0,diesel?1.975:1.723,.604,diesel?4.581:3.041,dark)
     return b.finish()
   }
+  if(diesel){powerBogie(b);return b.finish()}
   b.box(0,.644,0,1.79,.293,1.893,pilot)
-  if(diesel)wheelset(b,0)
   for(const s of sides){
-    wheelset(b,s*1.112)
+    wheelset(b,s*trailerTruck.axle)
     b.box(s*.772,.532,0,.216,.162,2.761,iron)
     b.box(s*.822,.63,0,.187,.061,2.916,flange)
     b.rod([s*.747,.482,0],[s*.747,.795,0],.304,seal,b.close?10:6,.278)
@@ -57,7 +102,7 @@ export function bogie(level,diesel=false){
       b.rod([s*.952,.345,-.42],[s*.952,.612,.495],.052,pilot,6)
     }
     for(const t of sides){
-      const z=t*1.112
+      const z=t*trailerTruck.axle
       b.box(s*.842,.414,z,.246,.269,.334,pilot)
       b.rod([s*.921,.423,z],[s*1.002,.423,z],.121,reservoir,b.close?10:6,.107)
       if(!b.close)continue

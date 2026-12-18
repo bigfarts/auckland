@@ -28,7 +28,8 @@ export function soilMaterials(mat){
         float damp=1.-smoothstep(.036,.213,earth.g+.513*chips.g);
         soil*=mix(vec3(.994,.942,.913),vec3(.716,.749,.761),damp);
         vec3 lawn=texture2D(bedTurf,bedPosition/2.1).rgb*vec3(.154,.298,.154);
-        diffuseColor.rgb*=mix(soil,lawn,smoothstep(.587,.746+.279*rough,edge));
+        float contact=mix(.305,.956,smoothstep(.292,.935,edge+.054*rough));
+        diffuseColor.rgb*=mix(soil,lawn,smoothstep(.587,.746+.279*rough,edge))*contact;
       `)
   }
   const blades=mat.plantLitter=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})

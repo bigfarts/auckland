@@ -63,6 +63,12 @@ function sweep(f,car,service,side,stopped){
   if(car.type==='cab'){
     edge(-n,10.982,1.383)
     edge(10.982,11.427,1.23)
+  }else if(car.type==='diesel'){
+    // A platform lip is below the DLP floor. At that level the steps
+    // are wider than the cut-away pilots at the two coupling ends.
+    edge(-6.38,6.38,1.402)
+    edge(-8.95,-6.38,1.33)
+    edge(6.38,8.95,1.33)
   }else {
     const radius=car.type==='trailer'?1.383:car.type==='driving'?1.281:1.363
     edge(-n,n,radius)
@@ -111,4 +117,3 @@ for(const {strip,rows,side,code} of faces.values()){
 }
 if(process.argv[2])writeFileSync(process.argv[2],JSON.stringify(records))
 console.log(faces.size+' platform faces, '+done.size+' independent approaches')
-

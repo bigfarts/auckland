@@ -9,9 +9,9 @@ export const Finish=Object.freeze({
   chassis:14, screen:15, divider:16, vent:17, floor:18, tread:19,
   cab:20, sideboard:21, lamp:22, rubber:23, display:24, driver:25,
   panel:26, fabric:27, hiVis:28, skin:29, huia:30, button:31, clothTop:32, hairstyle:33, phone:34, ceiling:35,
-  moquette:36
+  moquette:36, diamond:37
 })
-export const Animation=Object.freeze({fixed:0,plus:1,minus:2,step:3,pantograph:4,wheel:5,wiper:6,blade:7,driver:8,guard:9,upper:10,shoe:11,damper:12,seated:13,portrait:14})
+export const Animation=Object.freeze({fixed:0,plus:1,minus:2,step:3,pantograph:4,wheel:5,wiper:6,blade:7,driver:8,dieselWiper:9,upper:10,shoe:11,damper:12,seated:13,portrait:14})
 export const paint=(rgb,finish=0,rough=.48,metal=.034)=>({
   rgb,finish,rough:Math.round(255*rough),metal:Math.round(255*metal)
 })

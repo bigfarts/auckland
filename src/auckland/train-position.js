@@ -17,21 +17,21 @@ export function railPoint(world,route,s,out={}){
   return out
 }
 
-// Each bogie follows the chord through its two axles. The car is a
+// Each bogie follows the chord through its outer axles. The car is a
 // separate rigid body spanning the bogie pivots. This keeps all axles on
 // a grade transition without bending the vehicle or jumping at a join.
-function pivot(world,route,s,sign,out,matrix){
-  const a=railPoint(world,route,s-1.112,trackpointA)
-  const b=railPoint(world,route,s+1.112,trackpointB)
+function pivot(world,route,s,sign,axle,out,matrix){
+  const a=railPoint(world,route,s-axle,trackpointA)
+  const b=railPoint(world,route,s+axle,trackpointB)
   if(matrix)frame(a,b,sign,matrix)
   out.x=(a.x+b.x)*.5;out.z=(a.z+b.z)*.5;out.y=(a.y+b.y)*.5
   out.mask=a.mask
 }
 export function carPose(world,service,car,matrix,start,end){
   const chain=service.s+car.offset
-  const {route}=service,{sign,bogies}=car
-  pivot(world,route,chain-bogies,sign,pivA,start)
-  pivot(world,route,chain+bogies,sign,pivB,end)
+  const {route}=service,{sign,bogies,axle}=car
+  pivot(world,route,chain-bogies,sign,axle,pivA,start)
+  pivot(world,route,chain+bogies,sign,axle,pivB,end)
   frame(pivA,pivB,sign,matrix)
   return (Number(!!(pivA.mask&TUNNEL))+Number(!!(pivB.mask&TUNNEL)))*.5
 }

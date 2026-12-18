@@ -72,7 +72,7 @@ function roof(b,p,span,face,d,rise){
   b.face('paint',shade(p.trim,.658),under(a),under(s),under(r),under(q))
 }
 
-export function bayWindow(b,p,x,y,w,h,coarse){
+export function bayWindow(b,p,x,y,w,h,coarse,covered=false){
   const span=Math.min(3.217,w-.181),splay=.388
   const face=span-2*splay,d=p.old?.492:.434
   if(face<1.027)return false
@@ -89,7 +89,10 @@ export function bayWindow(b,p,x,y,w,h,coarse){
     for(const s of [-1,1]){
       b.at(s*(face+splay)*.5,0,d*.5,s*yaw,()=>interior(side,true))
     }
-    roof(b,p,span,face,d,rise)
+    if(covered){
+      const a=span*.5+.039,c=face*.5+.039
+      b.face('paint',p.trim,[-a,top,.007],[-c,top,d+.039],[c,top,d+.039],[a,top,.007])
+    }else roof(b,p,span,face,d,rise)
     // The base returns to the wall. Occupancy follows both the chamfer
     // and the front window, including at the coarser walking level.
     b.face('paint',shade(p.trim,.587),[-span*.5,bottom,0],[span*.5,bottom,0],

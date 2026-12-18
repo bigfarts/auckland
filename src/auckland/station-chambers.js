@@ -8,6 +8,9 @@ export const chambers=[
   {s:stations.get('Te Waihorotiu')[0],l:-97.4,r:96.4,a:-11,b:11},
   ...stations.get('Karanga-a-Hape').map(s=>({s,l:s.left-4,r:s.right+4,a:-12,b:11})),
   {s:stations.get('Maungawhau')[0],l:-99,r:90.21,a:-13,b:13},
+  // OSM marks the platforms under the bridges as tunnels. Continue
+  // their rail bars and clips but leave the boarding edges open.
+  {s:stations.get('Panmure')[0],l:-105,r:124,a:-13.08,b:1},
   {s:stations.get('Manukau')[0],l:-161,r:99,a:-10,b:25}
 ]
 

@@ -1,3 +1,5 @@
+import {otahuhu} from './station-otahuhu.js'
+import {panmure} from './station-panmure.js'
 import {mainLineBridges} from './station-main-build.js'
 import {accessBridges} from './station-crossing-build.js'
 import {westernBridges} from './station-western-build.js'
@@ -25,6 +27,8 @@ export function stationMeshes(b){
   westernBridges(b)
   accessBridges(b)
   mainLineBridges(b)
+  panmure(b)
+  otahuhu(b)
   lynnBoards(b)
   newmarket(b)
   puhinui(b)

@@ -22,6 +22,42 @@ const light=trafficShadow+`
 uniform highp sampler2DShadow worldSun;
 uniform mat4 sunClip;
 uniform vec3 solarAxis;
+#if defined(USE_SHADOWMAP) && defined(SHADOWMAP_TYPE_PCF) && NUM_DIR_LIGHT_SHADOWS > 0
+uniform vec3 solarDisc;
+// Compare the same depth map at the receiver and 4.1 m towards the sun.
+// Their difference is the coverage of nearby objects. Only distant
+// blockers like an overhanging canopy get the wider penumbra.
+float filteredSun(highp sampler2DShadow map,vec2 size,float strength,float bias,float radius,vec4 proj){
+  if(dot(vViewPosition,vViewPosition)>576.)return 1.;
+  #if defined(CROWN_SCATTER)
+    return getShadow(map,size,strength,bias,radius,proj);
+  #else
+    if(solarDisc.x==0.)return getShadow(map,size,strength,bias,radius,proj);
+    vec3 q=proj.xyz/proj.w;
+    if(max(abs(q.x-.5),abs(q.y-.5))>.5||q.z>1.)return 1.;
+    q.z+=bias;
+    float phi=interleavedGradientNoise(gl_FragCoord.xy)*PI2+solarDisc.z;
+    float local=0.;
+    float distant=q.z-solarDisc.y;
+    for(int i=0;i<4;i++){
+      vec2 uv=q.xy+vogelDiskSample(i,4,phi)*(1.08/size.x);
+      local+=texture(map,vec3(uv,distant))-texture(map,vec3(uv,q.z));
+    }
+    float open=1.-local*.25;
+    if(open>.004){
+      float sky=0.;
+      for(int i=0;i<12;i++){
+        vec2 uv=q.xy+vogelDiskSample(i,12,phi)*(solarDisc.x*12.5);
+        sky+=texture(map,vec3(uv,distant));
+      }
+      open*=sky/12.;
+    }
+    return mix(1.,open,strength);
+  #endif
+}
+#else
+#define filteredSun getShadow
+#endif
 vec3 districtPosition(){
   return cameraPosition-transpose(mat3(viewMatrix))*vViewPosition;
 }
@@ -133,7 +169,7 @@ const irradiance=`
       nonPerturbedNormal:mat3(viewMatrix)[1];
   }
 `+T.ShaderChunk.lights_fragment_begin
-  .replace(/getShadow\( directionalShadowMap[^;]+? \)/,'districtBeam($&,geometryNormal)')
+  .replace(/getShadow\( directionalShadowMap[^;]+? \)/,s=>'districtBeam('+s.replace('getShadow','filteredSun')+',geometryNormal)')
   .replace('getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal )',
    'getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal )*vec3(.911,.962,1.043)')
 

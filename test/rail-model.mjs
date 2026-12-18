@@ -68,6 +68,18 @@ const lighting=new RailLighting(null,0)
 assert.equal(records.size,trainModels.length)
 for(const name of trainModels){
   const g=railModel(name,0).opaque
+  if(name==='diesel'){
+    const {position:p,surface:s}=g.attributes
+    const sweep=new Set()
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+      if(y<1)assert.ok(Math.abs(x)<(Math.abs(z)>=6.38?1.33:1.402),'Pilot inside platform cutaway')
+      if(s.getW(i)!==Animation.dieselWiper)continue
+      assert.ok(z>8.64&&z<8.9,'Only the leading windscreen is swept')
+      sweep.add(Math.sign(x))
+    }
+    assert.equal(sweep.size,2)
+  }
   if(name==='cab'||name==='trailer'){
     // Four inclined network diagrams per AM carriage. Every image faces
     // the aisle, with the western end to the left from either doorway.
@@ -125,7 +137,7 @@ for(const route of table.routes){
       for(const m of [matrix,back,front])near(m.determinant(),1)
       for(const [i,b] of [[-1,back],[1,front]]){
         const at=s+car.offset+i*car.bogies
-        const a=railPoint(world,route,at-1.112),z=railPoint(world,route,at+1.112)
+        const a=railPoint(world,route,at-car.axle),z=railPoint(world,route,at+car.axle)
         for(const [j,k] of ['x','y','z'].entries())near(b.elements[12+j],(a[k]+z[k])*.5)
       }
       if(car.type==='cab')assert.ok(Math.abs(contactHeight(service,car,matrix))<.8)
@@ -240,6 +252,21 @@ for(const [i,x,y,z,kind] of [[0,8,14.731,70.392,1],[1,8,12.643,70.682,2],[2,8,12
 }
 assert.equal(lights(virtual,{position:new T.Vector3(401,14,104)}),0)
 assert.equal(rig.children[0].visible,false)
+
+for(const [type,expected] of [
+  ['diesel',[[.124,3.571,8.792,1],[.893,1.342,8.887,2]]],
+  ['driving',[[1.017,2.931,7.72,3]]],['cafe',[[1.194,2.037,10.014,3]]]
+]){
+  virtual.fleet.bins=new Map([[type+'0',lampBin]])
+  assert.equal(lights(virtual,new T.Camera()),expected.length)
+  for(const [i,[half,y,z,kind]] of expected.entries()){
+    near(rig.children[0].geometry.attributes.head.getW(i),half)
+    near(lamp.getX(i),8)
+    near(lamp.getY(i),11+y)
+    near(lamp.getZ(i),5+(kind===3?-1:1)*(54+z))
+    near(lamp.getW(i),kind)
+  }
+}
 
 // Exercise the sound mix as the same train closes its doors, accelerates
 // and leaves earshot. Only nearby trains should allocate audio sources.

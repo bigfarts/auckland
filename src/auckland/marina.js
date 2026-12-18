@@ -13,6 +13,8 @@ import {pierMaps} from './port-signs.js'
 import {weather} from './quay-finish.js'
 import {freightStamps} from './freight-stamps.js'
 import {freightFinish,cargoIndex} from './freight.js'
+import {carrierAt} from './freight-parking.js'
+import {parkedFleet,carrierBody,carrierFinish} from './freight-carriers.js'
 import {yardWagons,wagonAt} from './train-yard.js'
 import {ships} from './freighters.js'
 import {walls} from './quay-profile.js'
@@ -89,9 +91,11 @@ function materials(view,shared){
   const print=new T.MeshLambertMaterial({vertexColors:true,transparent:true,opacity:.451,
     side:T.DoubleSide,depthWrite:false})
   print.userData.casts=false
-  const freight=freightFinish(new T.MeshLambertMaterial({vertexColors:true}),freightStamps(T))
+  const marks=freightStamps(T)
+  const freight=freightFinish(new T.MeshLambertMaterial({vertexColors:true}),marks)
   return {ferryType:regionalSun(ferryType(),view.overview),
     ferryGlass:regionalSun(ferryGlass(view),view.overview),archLantern:shared.archLantern,
+    carrier:regionalSun(carrierFinish(marks),view.overview),
     shelf:lit('shelf',shared.aggregate.map,1.984),collar:regionalSun(collarMaterial(),view.overview),
     paint:lit(),freight:regionalSun(freight,view.overview),pierPrint:regionalSun(print,view.overview),pointStone:lit('point'),membrane:lit(null,null,1.377),
     pierSign:lit(null,pierMaps(),1.134),pierGlass:regionalSun(pierGlass,view.overview),harbourPile:lit('wall',shared.plaster.map,1.412),
@@ -135,7 +139,8 @@ export class Marina{
       this.plaza=overDeck
       this.floor=deckIndex(this.decks)
       const atCargo=cargoIndex(data)
-      this.cargo=(x,z)=>atCargo(x,z)||wagonAt(x,z)
+      this.cargo=(x,z)=>atCargo(x,z)||wagonAt(x,z)||carrierAt(x,z)
+      this.machines=parkedFleet()
       this.tiles=quayTiles(data,this.decks)
       this.boats=data.boats.map(vessel)
       this.view.info.hulls=data.boats.length
@@ -165,18 +170,28 @@ export class Marina{
     if(job.d<413)this.view.refreshSun()
     this.view.info.quays=this.groups.size
   }
-  instances(id,level,type,boats){
-    if(!this.models.has(id))this.models.set(id,craft(type,level,this.paint))
+  instances(id,level,type,items){
+    // A model has one geometry and one active instance buffer per level.
+    // Keep the handling equipment out of the wave displacement program.
+    const equipment=id>=32
+    if(!this.models.has(id)){
+      const geometry=equipment?meshFrom(carrierBody(type,level),this.mat).geometry:
+        craft(type,level,this.paint)
+      this.models.set(id,geometry)
+    }
     const geometry=this.models.get(id)
     let record=this.cache.get(id)
-    if(record&&record.capacity<boats.length){
+    if(record&&record.capacity<items.length){
       this.release(record)
       record=null
     }
     if(!record){
-      const capacity=Math.max(4,2**Math.ceil(Math.log2(boats.length*1.16)))
-      const n=new T.InstancedMesh(geometry,this.paint,capacity)
-      n.name='Moored '+(type<3?'yachts':'launches')
+      // The port fleet is small and fixed. Its geometry owns one extra
+      // attribute for unit numbers, so keep the storage across visits.
+      const capacity=equipment?this.machines.length:Math.max(4,2**Math.ceil(Math.log2(items.length*1.16)))
+      const n=new T.InstancedMesh(geometry,equipment?this.mat.carrier:this.paint,capacity)
+      if(equipment)geometry.setAttribute('fleetNumber',new T.InstancedBufferAttribute(new Float32Array(capacity),1))
+      n.name=equipment?'Quayside straddle carriers':'Moored '+(type<3?'yachts':'launches')
       n.receiveShadow=true
       n.castShadow=level<2
       n.matrixAutoUpdate=false
@@ -190,14 +205,17 @@ export class Marina{
     }
     const {n,shade}=record
     n.visible=shade.visible=true
-    n.count=shade.count=boats.length
+    n.count=shade.count=items.length
     const tint=new T.Color()
-    for(let i=0;i<boats.length;i++){
-      const b=boats[i]
+    const plates=geometry.getAttribute('fleetNumber')
+    for(let i=0;i<items.length;i++){
+      const b=items[i]
+      if(plates)plates.setX(i,b.number)
       const light=.666+.334*((b.key>>>8)%113)/112
       n.setMatrixAt(i,b.m)
       n.setColorAt(i,tint.setRGB(light*(.973+(b.key%11)*.007),light,light*(.947+(b.key%17)*.008)))
     }
+    if(plates)plates.needsUpdate=true
     n.instanceMatrix.needsUpdate=true
     n.instanceColor.needsUpdate=true
     n.computeBoundingSphere()
@@ -223,10 +241,18 @@ export class Marina{
       sets.get(k).push(b)
       visible++
     }
+    for(const b of this.machines){
+      const d=Math.hypot(x-b.x,z-b.z,altitude)
+      if(d>Math.min(2310,range))continue
+      const level=d<close?0:d<middle?1:2
+      const k=32+b.type+level*8
+      if(!sets.has(k))sets.set(k,[])
+      sets.get(k).push(b)
+    }
     for(const [id,record] of this.cache)if(!sets.has(id)){
       record.n.visible=record.shade.visible=false
     }
-    for(const [id,boats] of sets)this.instances(id,id>>3,id&7,boats)
+    for(const [id,items] of sets)this.instances(id,(id&31)>>3,id&7,items)
     this.view.info.boats=visible
   }
   seek(x,z){

@@ -142,16 +142,18 @@ function precinct({fill,stroke,rect,stalls}){
   fill(tar,[[94,126],[109,117],[194,118],[204,193],[175,240],[84,241],[73,192]])
   fill(tar,[[145,213],[191,210],[268,215],[276,243],[254,264],[92,264],[93,243]])
   for(let n=0;n<4;n++)stalls(118+n*17.8,141,11.9,5.19,5)
-  for(const v of [4.71,22.82,37.14,52.826,67.64]){
-    stroke(tar,9.641,[[-8,v-7.23],[222,v-7.23]])
-    if(v!==4.71){
-      stroke(roadWhite,.118,[[.88,v-7.18],[207,v-7.18]],[3.331,3.72])
-      stroke(roadAmber,.147,[[0,v-3.312],[210,v-3.312]])
+  // Follow the four surveyed aisles, including the bend approaching
+  // the drop-off. End the bus bays short of the green walking route.
+  for(const [a,b,width,end] of [[9.52,10.14,6.19,201],[26.85,28.13,6.87,213],
+    [41.13,43.09,7.34,222],[56.19,57.73,6.64,206]]){
+    const at=(x,d)=>[x,a+(b-a)*x/end+d]
+    stroke(tar,width,[at(0,.597),at(end,.597)])
+    stroke(roadWhite,.118,[at(0,1.871),at(end,1.871)],[3.331,3.72])
+    stroke(roadAmber,.147,[at(0,.638-width*.5),at(end,.638-width*.5)])
+    for(let n=0;n<12;n++){
+      const u=8.43+n*16.38
+      stroke(roadWhite,.135,[at(u,2.231),at(u+.37,width*.5+.489),at(u+3.44,width*.5+.489)])
     }
-  }
-  for(let n=0;n<12;n++){
-    const u=8+n*16.38
-    for(const v of [11.43,26.522,42.88,57.791])stroke(roadWhite,.168,[[u,v-1.3],[u,v+.84],[u+3.44,v+.84]])
   }
   fill(tar,[[314,410],[350,402],[407,334],[656,320],[706,332],[706,458],[318,458]])
   rect(concrete,323,448,372,34.78)

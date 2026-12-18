@@ -5,10 +5,11 @@ import {clamp} from './world.js'
 import {landing} from './architecture-steps.js'
 import {bead,lining} from './architecture-panelling.js'
 import {bayWindow} from './architecture-bays.js'
+import {leadlights,streetDoor,streetSash} from './architecture-victorian.js'
 import {bungalowPot} from './vegetation-pots.js'
 import {pavilionHood} from './architecture-pavilions.js'
 import {cottagePorch,cottageDoor} from './architecture-cottages.js'
-import {gallery,bungalowPosts,verandaTrim,hood} from './architecture-canopies.js'
+import {gallery,leanVeranda,bungalowPosts,verandaTrim,hood} from './architecture-canopies.js'
 
 const white=0xf4f3eb
 const latch=0xbaac90
@@ -39,6 +40,10 @@ export function windowFrame(b,p,x,y,w,h,detail=false){
   const outer=w+(wide?.201:.136)
   recess(b,p.receiver,x,y,outer,h+(wide?.177:.136),wide?.192:.121,.464)
   if(detail||wide)recess(b,p.receiver,x,y-h*.5-.075,outer+.039,.079,.207,.339)
+  if(classic&&b.level===1){
+    streetSash(b,p,x,y,w,h)
+    return
+  }
   if(classic&&detail){
     const material=b.windowKey
     b.windowKey='housePane'
@@ -86,7 +91,7 @@ export function windowFrame(b,p,x,y,w,h,detail=false){
   }
 }
 
-export function projectingBay(b,p,x,y,w,h){
+export function projectingBay(b,p,x,y,w,h,covered=false){
   return bayWindow(b,p,x,y,w,h,(span,head,sill,top,bottom,centre)=>{
     b.face('siding',p.brick?p.trim:p.body,
       [-span*.5,bottom,0],[span*.5,bottom,0],[span*.5,top,0],[-span*.5,top,0],
@@ -94,7 +99,7 @@ export function projectingBay(b,p,x,y,w,h){
     windowFrame(b,p,0,(head+sill)*.5,span-.204,head-sill,centre)
     b.box(-span*.5,(top+bottom)*.5,.053,.066,top-bottom,.114,p.trim)
     b.box(0,top-.044,.054,span+.073,.129,.106,p.trim)
-  })
+  },covered)
 }
 
 function panelDoor(b,p,x,y,h,detail,covered=false){
@@ -153,6 +158,11 @@ function porch(b,p,s,detail){
   const {x,y,l,r,depth,room:high}=s
   if(s.gallery){gallery(b,p,s);return}
   recess(b,p.receiver,(l+r)*.5,y+Math.min(high-.431,2.597),r-l,.229,.759,.514)
+  if(s.lean){
+    leanVeranda(b,p,s)
+    bungalowPot(b,s)
+    return
+  }
   if(detail&&p.period==='villa'&&high>3.144&&r-l>2.59){
     veranda(b,l,r,y,depth,x,p.roof,p.frame,true,s.count>3||rand()>.458)
     verandaTrim(b,p,x,y,l,r,depth)
@@ -223,7 +233,10 @@ function recessedDoor(b,p,x,y,hole,side,depth){
   // A concealed stop closes the reveal behind the door and the fanlight.
   rectangle(b,'paint',x,(c+a)*.5,-d-.061,r-l+.078,c-a+.096,0x202328)
   if(p.cottage)cottageDoor(b,p,x,y,height,-d)
-  else if(high)door(b,x,y,-d,p.frame)
+  else if(high){
+    door(b,x,y,-d,p.frame)
+    if(p.period==='villa')leadlights(b,p,x,y,-d)
+  }
   else b.at(0,0,-d,0,()=>panelDoor(b,p,x,y,height,true,true))
   const w=old?.106:.067
   for(const u of [l-w*.5,r+w*.5]){
@@ -266,6 +279,7 @@ export function entrance(b,p,front,s,grade,hole=null){
   const side=front.garage?.t>x?-1:1
   if(!hole)recess(b,p.receiver,x,y+height*.5,1.239,height+.181,.231,.419)
   if(hole)recessedDoor(b,p,x,y,hole,side,depth)
+  else if(b.level===1&&p.period==='villa')streetDoor(b,p,x,y,room)
   else if(detail&&p.old&&room>=2.835)door(b,x,y,.059,p.frame)
   else panelDoor(b,p,x,y,height,detail)
   if(canopy&&!s.covered){

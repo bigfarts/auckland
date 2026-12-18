@@ -3,7 +3,7 @@ import unittest
 
 import numpy as np
 
-from roadwidth import connect, measure
+from roadwidth import Fit, connect, measure
 from roadwidth_survey import DIST, Profiles, _anchors, _parallel, candidate, stations
 
 
@@ -97,6 +97,109 @@ class SurveyTests(unittest.TestCase):
         self.assertAlmostEqual(forward.proposed,backward.proposed,delta=2)
 
 
+def swale_cloud(width=6.25, offset=.6):
+    # The same strip can be markedly dimmer through several canopy
+    # returns. Neither this nor overlapping flight lines should imply a
+    # change of material. No absolute intensity is encoded in the fit.
+    rng = np.random.default_rng(9182)
+    n = 30000
+    s = rng.uniform(0,120,n)
+    d = rng.uniform(-9.,9.,n)
+    strip = rng.integers(1,4,n)
+    number = rng.integers(1,4,n)
+    inside = abs(d-offset) < width*.5 + rng.normal(0,.13,n)
+    base = (500+220*strip) * np.exp(-.36*(number-1))
+    intensity = base * np.where(inside,1.,2.1) * np.exp(rng.normal(0,.16,n))
+    return np.column_stack([s,d,intensity,number,strip])
+
+
+class LaserTests(unittest.TestCase):
+    def test_occluded_swale(self):
+        from roadwidth_laser import inspect, refine
+        way, p = section(width=11.)
+        p.obstacle[:] = 52
+        p.ground[:] = np.round((23 + abs(abs(DIST)-5.5)*.10)*50)
+        f = Fit(way.fid,way.name,854,128,120.,measured=11.,proposed=1100)
+        f.drainage = inspect(f,p,(0,len(p.clear)))
+        self.assertEqual(f.drainage,'concealed')
+        f.mapped = .9
+        self.assertEqual(inspect(f,p,(0,len(p.clear))),'')
+        refine({way.fid:way},[f])
+        self.assertEqual((f.reason,f.proposed),('swale',0))
+
+    def test_grass_behind_asphalt(self):
+        from roadwidth_laser import inspect
+        way, p = section(width=10.)
+        p.ground[:] = np.round((12 + abs(abs(DIST)-5.)*.045)*50)
+        f = Fit(way.fid,way.name,854,128,120.,measured=10.,proposed=1000)
+        self.assertEqual(inspect(f,p,(0,len(p.clear))),'')
+        p.colour[:,abs(DIST)>3.25] = [60,135,80]
+        self.assertEqual(inspect(f,p,(0,len(p.clear))),'grass')
+        f.proposed = f.prior-30
+        self.assertEqual(inspect(f,p,(0,len(p.clear))),'')
+
+    def test_mixed_flights_and_partial_coverage(self):
+        from roadwidth_laser import measurement
+        way, _ = section()
+        f = Fit(way.fid,way.name,854,128,120.,measured=11.,proposed=1100,confidence=.9)
+        p = swale_cloud()
+        width,offset,quality,n = measurement(way,f,p)
+        self.assertAlmostEqual(width,6.25,delta=.25)
+        self.assertAlmostEqual(offset,.6,delta=.08)
+        self.assertTrue(.76 <= quality <= f.confidence)
+        self.assertGreaterEqual(n,4)
+        # Missing data, paint-only shoulders, or an edge at the original
+        # drainage valley do not justify a narrower road.
+        self.assertIsNone(measurement(way,f,p[p[:,0]<40]))
+        self.assertIsNone(measurement(way,f,swale_cloud(10.8)))
+        p[:,2] = np.where(abs(abs(p[:,1])-3.)<.08,2000,500)
+        self.assertIsNone(measurement(way,f,p))
+
+    def test_laser_reversed(self):
+        from roadwidth_laser import measurement
+        way, _ = section()
+        f = Fit(way.fid,way.name,854,128,120.,measured=10.,proposed=1000,confidence=.95)
+        p = swale_cloud()
+        forward = measurement(way,f,p)
+        p[:,0] = way.length-p[:,0]
+        p[:,1] *= -1
+        backward = measurement(way,f,p)
+        self.assertAlmostEqual(forward[0],backward[0],delta=.01)
+        self.assertAlmostEqual(forward[1],-backward[1],delta=.01)
+
+
+class ReplacementTests(unittest.TestCase):
+    def test_previous_archive(self):
+        import gzip
+        import json
+        from pathlib import Path
+        import tempfile
+        from common import E, N
+        from roadwidth_patch import changes
+
+        with tempfile.TemporaryDirectory() as path:
+            root = Path(path)
+            def make(name, records):
+                a = np.array([[fid,854,width,128,9600,36] for fid,width in records],dtype='<u4')
+                np.savez(root/name,schema='AKRW1',rows=a,keys=np.array([[0,0]],dtype='<i4'))
+                return root/name
+            installed = np.array([[1,1155,128],[2,1040,128],[3,854,128]],dtype='<u4')
+            np.save(root/'widths.npy',installed)
+            with gzip.open(root/'ways.gz','wt') as file:
+                for fid in range(1,4):
+                    xy = [[E+80,N-100*fid],[E+220,N-100*fid]]
+                    file.write(json.dumps([fid,xy,{'highway':'residential'}])+'\n')
+            prior = make('prior.npz',[(1,1155),(2,1040)])
+            current = make('current.npz',[(1,640),(3,996)])
+            edits,keys = changes(root,current,prior)
+            self.assertEqual(edits,{1:[640,128],2:[854,128],3:[996,128]})
+            self.assertEqual(keys,[(0,0)])
+            np.testing.assert_array_equal(np.load(root/'widths.npy'),installed)
+            with self.assertRaises(ValueError):
+                changes(root,current,current)
+            with self.assertRaises(ValueError):
+                changes(root,current,make('partial.npz',[(1,1155),(2,1040),(3,996)]))
+
+
 if __name__ == '__main__':
     unittest.main()
-

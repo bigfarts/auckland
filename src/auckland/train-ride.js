@@ -146,7 +146,7 @@ export class TrainRide{
       if(!service.stop||service.doors<.61)return false
       const cars=this.trains.fleet.cars.get(service.route)
       const group=cars.filter(car=>car.type!=='diesel'&&car.unit===nearest.car.unit)
-      const limit=car=>car.type==='cab'?9.284:car.type==='driving'?car.size*.5-2.383:car.size*.5-.694
+      const limit=car=>car.type==='cab'?9.284:car.size*.5-(car.type==='driving'?2.383:car.type==='cafe'?1.142:.694)
       const {stamp,now}=this.trains.table
       this.rider=this.trains.aboard={
         trip:service.trip,cars:group,chain:nearest.offset,lateral:service.side*.126,

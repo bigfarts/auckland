@@ -5,6 +5,7 @@ import {pierOnTrack} from './terrain-rail.js'
 import {railSlab} from './terrain-deck-caps.js'
 import {junctionRamp} from './streetscape-junction-cut.js'
 import {hasPortal} from './streetscape-portals.js'
+import {overpassMouth,overpassWing} from './terrain-portals.js'
 import {tunnelLighting,twinTrays} from './night-lamps-tunnels.js'
 import {V} from '../mesh.js'
 function at(p,r=0,h=0){
@@ -270,7 +271,7 @@ export function motorwayMeshes(b){
       tunnel(b,seg)
       continue
     }
-    if(!open&&a.roof!==c.roof){
+    if(!open&&a.roof!==c.roof&&!overpassMouth(b,seg)){
       const p=a.roof?a:c
       b.line(...at(p,-p.right-.362,5.994),...at(p,p.left+.362,5.994),.838,.77,0xb2ae9f,'pierFace')
       b.line(...at(p,-p.right-.367,6.481),...at(p,p.left+.367,6.481),.148,.967,0x8b897e,'pierFace')
@@ -284,7 +285,7 @@ export function motorwayMeshes(b){
     for(const side of [-1,1]){
       if(openSide(a,c,side))continue
       if(!deck)section(side,0,.008,.042,-Math.max(.463,a.lift+.28,c.lift+.28),0x635d51,.76,.335)
-      if(!deck&&!(route.id===119020523&&side===1&&a.z>103&&a.z<310)){
+      if(!deck&&!overpassWing(b,seg,side,at)&&!(route.id===119020523&&side===1&&a.z>103&&a.z<310)){
         const rim=p=>{
           const edgePoint=at(p,edge(p,side)+side*.31)
           return clamp(b.region.terrain(edgePoint[0],edgePoint[2])-edgePoint[1]+.273,0,6.279)

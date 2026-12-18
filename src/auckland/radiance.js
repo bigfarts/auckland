@@ -1,6 +1,6 @@
 import * as T from '../../vendor/three/three.module.js'
 import {LightingWorker} from './workers.js'
-import {parameters,solarVector,skySamples} from './sky-samples.js'
+import {parameters,lightingSource,relight,skySamples} from './sky-samples.js'
 import {asset} from '../materials.js'
 
 // Keep a bounded queue. A fast walk may request another field while rays
@@ -28,7 +28,10 @@ export class Radiance{
       const job=this.active
       if(!job||job.id!==data.id)return
       this.active=null
-      if(!this.next||Math.hypot(this.next.centre.x-data.centre.x,this.next.centre.z-data.centre.z)<32)this.install(data)
+      if(!this.next||Math.hypot(this.next.centre.x-data.centre.x,this.next.centre.z-data.centre.z)<32){
+        this.source=job.source
+        this.install(data)
+      }
       job.done?.()
       if(this.next){
         this.active=this.next
@@ -41,7 +44,7 @@ export class Radiance{
       if(!response.ok)throw Error('Missing diffuse transport module')
       const module=await WebAssembly.compile(await response.arrayBuffer())
       const angles=skySamples(sky,first,last)
-      worker.postMessage({task:'setup',module,sun:solarVector,angles,options:this.options,
+      worker.postMessage({task:'setup',module,angles,options:this.options,
         bridges:archive.bridges,freeways:archive.freeways},[angles.buffer])
     }).catch(e=>this.fail(e))
   }
@@ -56,7 +59,7 @@ export class Radiance{
     this.uniforms.fineGrid.value.w=0
     this.stats.enabled=false
   }
-  install({pixels,ms,build,near,far,centre}){
+  install({pixels,ms,build,near,far,centre,reused}){
     const {n,h}=this.options
     const {cityLight,fineGrid,wideGrid}=this.uniforms
     if(!cityLight.value){
@@ -68,13 +71,13 @@ export class Radiance{
     for(const [v,g] of [[fineGrid,near],[wideGrid,far]])v.value.set(g.x0,g.z0,g.y0,1/g.step)
     this.centre=centre
     this.changed=true
-    Object.assign(this.stats,{enabled:true,ms:Math.round(ms),build:Math.round(build),centre,count:this.stats.count+1})
+    Object.assign(this.stats,{enabled:true,source:this.source,reused,ms:Math.round(ms),build:Math.round(build),centre,count:this.stats.count+1})
   }
   async run(){
     await this.setup
     if(!this.active||!this.worker)return
-    const {centre,id}=this.active
-    this.worker.postMessage({task:'light',centre,id})
+    const {centre,id,source}=this.active
+    this.worker.postMessage({task:'light',centre,id,source})
   }
   update(x,z,y,wait=false){
     if(!this.worker)return
@@ -83,9 +86,10 @@ export class Radiance{
     const snap=u=>step*Math.round(u/step)
     const last=this.next||this.active
     const old=last?.centre||this.centre
-    if(old&&Math.abs(x-old.x)<(wait?step:8.2)&&Math.abs(z-old.z)<(wait?step:8.2)&&Math.abs(y-old.y)<(wait?step:4.6))
-      return wait?last?.ready:undefined
-    const job={id:++this.id,centre:{x:snap(x),z:snap(z),y:snap(y)}}
+    const same=old&&Math.abs(x-old.x)<(wait?step:8.2)&&Math.abs(z-old.z)<(wait?step:8.2)&&Math.abs(y-old.y)<(wait?step:4.6)
+    const source=lightingSource(this.uniforms)
+    if(same&&!relight(last?.source||this.source,source))return wait?last?.ready:undefined
+    const job={id:++this.id,source,centre:same?old:{x:snap(x),z:snap(z),y:snap(y)}}
     job.ready=new Promise(resolve=>job.done=resolve)
     if(this.active){
       this.next?.done()

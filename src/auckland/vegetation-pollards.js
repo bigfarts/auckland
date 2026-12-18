@@ -70,24 +70,24 @@ function divide(buds,mean){
 
 export function vaultedCrown(id){
   const buds=template(id),rand=jitterSeed(32101+1307*id)
-  const cfg={trunk:rand(.221,.251),atlas:0,vault:true}
+  const cfg={trunk:rand(.236,.272),atlas:0,vault:true}
   const limbs=[],clusters=[],shoots=[]
   const jitter=(s,y=s)=>vec(rand(-s,s),rand(-y,y),rand(-s,s))
   const wood=(path,r,rank,root=false)=>{
-    const tone=rand(.847,1.143)*(rank===3?.772:1)
-    limbs.push({path,r,rank,root,phase:rand(0,tau),c:tint(0xfaeacf,tone)})
+    const tone=rand(.847,1.143)*(rank===3?.718:.957)
+    limbs.push({path,r,rank,root,phase:rand(0,tau),c:tint(0xf8efdf,tone)})
   }
   const d=cfg.trunk
-  const root=jitter(.111,0).setY(rand(1.436,1.669))
-  wood([vec(0,-1.12,0),vec(0,-.067,0),vec(.013,.182,-.009),
+  const root=vec(rand(-.151,.106),rand(1.221,1.526),rand(-.204,-.054))
+  wood([vec(0,-.682,0),vec(0,-.013,0),vec(.013,.182,-.009),
     move(root.clone().multiplyScalar(.294),jitter(.027)),root.clone().multiplyScalar(.717),
-    root,move(root,vec(.057,.338,-.076))],
-    [1.92*d,1.573*d,1.272*d,1.066*d,d*.942,d*1.104,d*.269],0,true)
+    root,move(root,vec(.021,.39,-.061))],
+    [1.64*d,1.626*d,1.317*d,1.089*d,d*.965,d*1.194,d*.348],0,true)
   for(let j=0;j<9;j++){
     const a=j*tau/9+rand(-.176,.131)
-    const w=rand(.511,.738)
-    wood([polar(a,.131,.386),polar(a+.11,.294,.073),polar(a-.023,w*.729,-.061),polar(a,w,-.149)],
-      [.124,.106,.063,.019],1,true)
+    const w=rand(.696,.91)
+    wood([polar(a,.138,.435),polar(a+.093,.346,.133),polar(a-.106,w*.753,.037),polar(a+.057,w,-.098)],
+      [.143,.118,.074,.031],1,true)
   }
 
   function crownTip(bud,source,scale=1){
@@ -95,7 +95,7 @@ export function vaultedCrown(id){
     const direction=p.clone().sub(source).normalize()
     const group=[],phase=rand(0,tau)
     const layers=clamp(Math.round(bud.n*.623),3,6)
-    const angle=rand(-.474,.547),sprout=scale*rand(.351,.437)
+    const angle=rand(-.474,.547),sprout=scale*rand(.344,.451)
     const end=move(p,direction,.109)
     for(let j=0;j<layers;j++){
       const f=j/(layers-1),a=phase+2.399963*j+rand(-.43,.43)
@@ -105,11 +105,11 @@ export function vaultedCrown(id){
       // terminal bud. Vary this internode length with stem elongation.
       const side=j===1&&layers>3||j===3&&layers>4
       const base=side?between(source,p,j===1?.419:.789):between(p,end,f)
-      const o=move(base,branch,.047)
+      const o=move(base,branch,.088)
       const v=branch.clone().add(jitter(.238)).normalize()
       const u=axisFor(v,angle+rand(-.773,.723))
       const r=rand(.757,1.187)*sprout*(side?.923:1)
-      const bias=rand(.822,1.273)*(.714+sky*.911)
+      const bias=rand(.768,1.277)*(.608+sky*1.146)
       // Preserve the tiny woody attachment where a gap would otherwise
       // separate this sprig from its parent branch.
       if(j===0)wood([p,end],[.0061,.0023],3)
@@ -120,62 +120,90 @@ export function vaultedCrown(id){
     clusters.push(group)
   }
 
-  function grow(start,group,parentRadius,depth,heading){
+  function grow(start,group,parentRadius,depth,heading,arm){
     const n=group.length,goal=centre(group)
-    const target=between(start,goal,depth===0?.402:depth===1?.459:depth<4?.531:.641)
-    const width=clamp(d*1.187*(n/buds.length)**.566,.006,parentRadius*.932)
-    if(depth===0){
-      // The first scaffold grows out over the verge, then rises into its
-      // own crown. Successive elbows keep a little of that first heading.
-      const radius=Math.hypot(target.x,target.z)
-      if(radius>.22)target.addScaledVector(polar(Math.atan2(target.z,target.x),1),rand(.236,.543))
-      target.y=Math.max(2.281,target.y-rand(.371,.671))
-      if(radius>.326){
-        target.y=mix(target.y,2.421+radius*.236,.461)
-        target.x*=1.036
-        target.z*=1.036
+    const reach=depth===0?.395:depth<=2?rand(.347,.579):rand(.463,.686)
+    let target=between(start,goal,reach)
+    // Each new fork has one continuing leader and a smaller lateral.
+    // Conserve the taper of the parent even where an outward branch
+    // happens to collect many more survey returns than its neighbour.
+    const demand=d*1.413*(n/buds.length)**.706
+    const width=depth?clamp(demand,.0044,parentRadius*rand(.743,.927)):arm.width
+    if(!depth)target=arm.shoulder
+    else{
+      const range=Math.min(.278,start.distanceTo(goal)*.082)
+      target.add(jitter(range,range*.628))
+      if(depth<3&&target.y<5.761){
+        target.x*=1.042
+        target.z+=.092*clamp((target.z-.493)*1.803,0,1)
+        target.y-=.383*clamp(Math.hypot(target.x,target.z)-.49,0,1)
       }
-    }else if(depth<3&&target.y<5.761){
-      target.z+=.167*clamp((target.z-.493)*1.803,0,1)
-      target.y-=.211*clamp(Math.hypot(target.x,target.z)-.49,0,1)
     }
     const distance=start.distanceTo(target)
-    const length=Math.min(.314,distance*.126)
-    const elbow=move(between(start,target,.453),heading,length*.642).add(jitter(length))
-    const up=target.clone().sub(elbow).normalize()
-    const rank=depth===0?0:depth<3?1:depth<5?2:3
-    if(depth===0){
-      const foot=between(start,elbow,.371).add(jitter(.072))
-      const reach=between(elbow,target,.673).add(jitter(.117,.074))
-      wood([start,foot,elbow,reach,target],[width*1.373,width*1.236,width,width*.907,width*.814],rank)
-    }else wood([start,elbow,target],[width*1.018,width*.867,width*.721],rank)
+    const length=Math.min(.213,distance*.117)
+    const elbow=move(between(start,target,rand(.39,.562)),heading,length*.693).add(jitter(length,length*.813))
+    const vertical=target.clone().sub(elbow).normalize()
+    const rank=depth===0?0:depth<=2&&width>.038?1:depth<5&&width>.013?2:3
+    const end=width*(depth?rand(.586,.849):rand(.72,.864))
+    if(!depth){
+      const foot=between(start,elbow,rand(.31,.487)).add(jitter(.081,.068))
+      const reach=between(elbow,target,rand(.571,.783)).add(jitter(.096,.069))
+      wood([start,foot,elbow,reach,target],[width*1.214,width*1.089,width,width*.893,end],rank)
+    }else wood([start,elbow,target],[width*1.073,width*.848,end],rank)
     if(n<=5||depth>=6){
       for(const bud of group){
         const p=bud.p
-        const bend=move(between(target,p,.54),up,.082).add(jitter(.053))
-        const radius=Math.min(width*.746,rand(.0073,.0131))
-        wood([target,bend,p],[radius,radius*.623,.0031],3)
+        const bend=move(between(target,p,.54),vertical,.082).add(jitter(.057))
+        const radius=Math.min(width*.746,rand(.0061,.0126))
+        wood([target,bend,p],[radius,radius*.623,.0021],3)
         crownTip(bud,bend)
       }
       return
     }
     const [left,right]=divide(group,goal)
-    grow(target,left,width,depth+1,up)
-    grow(target,right,width,depth+1,up)
+    grow(target,left,end,depth+1,vertical,arm)
+    grow(target,right,end,depth+1,vertical,arm)
   }
-  const arms=id%2?7:6,phase=rand(.017,tau)
-  const groups=Array.from({length:arms+1},()=>[])
-  for(const point of buds){
-    const {p}=point
-    const th=(Math.atan2(p.z,p.x)+phase+rand(-.092,.097)+tau)%tau
-    const sector=Math.hypot(p.x,p.z)<.987?arms:Math.floor(arms*th/tau)
-    groups[sector].push(point)
+
+  // The original pollard head is broader towards the road than the
+  // trunk below it. Project a ring of unequal leaders away from that
+  // head, staggered over the first metre or so of live wood.
+  const count=[9,6,8,7,9,7][id]
+  const phase=rand(-.324,.484)
+  const arms=[]
+  for(let i=0;i<=count;i++){
+    const axis=i===count
+    const a=(axis?(id%2?-1.361:1.734):phase+i*tau/count)+rand(-.216,.203)
+    const start=move(root,polar(a,axis?.038:rand(.044,.132),rand(-.22,.185)))
+    const low=(i+2*id)%4===0&&!axis
+    const throwM=axis?rand(.411,1.129):rand(1.417,2.347)
+    const source=polar(a,throwM)
+    const height=axis?rand(2.881,4.037):low?rand(1.836,2.581):rand(2.397,3.629)
+    const shoulder=source.setY(height)
+    if(shoulder.z>.174)shoulder.y+=.474*clamp(shoulder.z,0,1)
+    const heading=shoulder.clone().sub(start).normalize()
+    arms.push({start,shoulder,heading,buds:[],axis})
   }
-  for(let i=0;i<groups.length;i++){
-    const group=groups[i]
-    if(!group.length)continue
-    const start=move(root,polar((i+.5)*tau/arms-phase,.048,rand(-.069,.106)))
-    grow(start,group,d,0,vec(0,1,0))
+  // Assign each tip to the arm which can reach it with the least
+  // deflection. Account for both distance and angular continuation,
+  // allowing boughs from adjacent arms to interleave at the boundary.
+  for(const bud of buds){
+    const {p}=bud
+    let cost=Infinity,host
+    const dir=p.clone().sub(root).normalize()
+    for(const arm of arms){
+      const q=arm.shoulder
+      const score=(p.x-q.x)**2+(p.z-q.z)**2+.197*(p.y-q.y)**2+
+        5.476*(1-dir.dot(arm.heading))+rand(-.756,.773)
+      if(score<cost){cost=score;host=arm}
+    }
+    host.buds.push(bud)
+  }
+  for(const arm of arms){
+    const weight=arm.buds.length/buds.length
+    if(weight<.001)continue
+    arm.width=d*clamp((weight+.024)**.469*rand(.906,1.27),.256,.599)
+    grow(arm.start,arm.buds,d,0,arm.heading,arm)
   }
 
   // Tapered forks carry small lateral kinks and occasional leafy water
@@ -191,13 +219,13 @@ export function vaultedCrown(id){
       const bend=k=>{
         const tangent=path[k+1].clone().sub(path[k]).normalize()
         const axis=axisFor(tangent,spare(0,tau))
-        return move(between(path[k],path[k+1],spare(.357,.683)),axis,Math.min(.101,len*spare(.016,.048)))
+        return move(between(path[k],path[k+1],spare(.357,.683)),axis,Math.min(.101,len*spare(.013,.041)))
       }
       const a=bend(0),b=bend(1)
       path.splice(1,1,a,path[1],b)
       r.splice(1,1,r[0]*.917,r[1],r[1]*.911)
     }
-    if(!rank||path.at(-1).y>6.71||spare()<.228)continue
+    if(!rank||path.at(-1).y>6.71||spare()<.086)continue
     const start=path.at(-2),base=path.at(-1)
     const p=between(start,base,spare(.157,.639))
     const axis=base.clone().sub(start).normalize()
@@ -215,6 +243,123 @@ export function vaultedCrown(id){
     crownTip({p:tip,n:5,sky:.294},side,.827)
   }
 
+  // An airborne scan sees the sunlit surface more often than the
+  // sheltered underside. Extend a few of the inner leaders in the
+  // direction of the open carriageway. These are real lower boughs,
+  // with alternate shoots and occasional ends curling back upwards.
+  const suitable=limbs.filter(m=>m.rank===1&&!m.root&&
+    m.path.at(-1).z>.487&&m.path.at(-1).z<2.539&&m.path.at(-1).y<5.347)
+  const bases=suitable.map(m=>({m,y:m.path.at(-1).y+spare(-.911,.938)})).sort((a,b)=>a.y-b.y)
+  const chosen=[]
+  for(const {m} of bases){
+    const p=m.path.at(-1)
+    if(chosen.some(x=>x.distanceToSquared(p)<.983))continue
+    const width=Math.min(.046,m.r.at(-1)*spare(.631,.919))
+    const dx=spare(-1.052,1.082)
+    const edge=spare(3.293,4.117)
+    const dy=spare(.362,1.223)
+    const finish=vec(p.x+dx,clamp(p.y+dy,4.352,5.659),edge)
+    const path=[p]
+    for(let i=1;i<6;i++){
+      const f=i/6
+      const node=between(p,finish,f).add(jitter(.099,.068))
+      const bow=Math.sin(Math.PI*f)
+      node.z-=bow*.237
+      node.x+=bow*dx*.363
+      node.y+=bow*.269
+      path.push(node)
+    }
+    path.push(finish)
+    wood(path,path.map((_,j)=>width*(1-.927*j/6)),2)
+    for(let i=1;i<=6;i++){
+      const from=path[i]
+      if(from.y<3.031)continue
+      const heading=from.clone().sub(path[i-1]).normalize()
+      const branch=polar((i%2?Math.PI:0)+spare(-.677,.579),spare(.384,.814),spare(.061,.392))
+      const last=move(from,branch).addScaledVector(heading,.146)
+      const mid=between(from,last,.528).add(jitter(.116,.081))
+      const span=width*spare(.264,.644)
+      wood([from,mid,last],[span,span*.68,.0036],3)
+      for(let j=0;j<5;j++){
+        if(!j&&spare()<.431)continue
+        const start=j===4?last:j<2?between(from,mid,.417+.436*j):between(mid,last,.227+(j-2)*.479)
+        const dir=polar(Math.atan2(branch.z,branch.x)+(j%2?1:-1)*spare(.377,1.413),spare(.162,.399),spare(-.214,.276))
+        const tip=move(start,dir)
+        if(Math.abs(tip.z)>4.148||Math.abs(tip.x)>4.173)continue
+        tip.y=Math.max(tip.y,4.183)
+        const prev=between(start,tip,.46).add(jitter(.049,.033))
+        wood([start,prev,tip],[.0051,.0034,.0019],3)
+        crownTip({p:tip,n:spare(4.6,7.32),sky:spare(.155,.418)},prev,spare(.612,.893))
+      }
+    }
+    chosen.push(p)
+    if(chosen.length>=5+id%3)break
+  }
+
+  // On a spreading avenue tree, the lower side shoots form smaller
+  // horizontal shelves. Search the actual branch network for a live
+  // attachment, and leave occasional gaps between adjacent shelves.
+  const spans=limbs.filter(m=>m.rank<=1&&!m.root)
+  const countLow=6+(id%3)
+  for(let j=0;j<countLow;j++){
+    const side=j%2?-1:1
+    const shift=spare(-.406,.422)
+    const extent=clamp(-1.849+Math.floor(j/2)*1.392+.192*(id%2)+shift,-2.26,2.88)
+    const end=vec(side*spare(2.692,3.962),spare(3.09,4.31),extent)
+    const verge=t=>2.946+1.284*clamp((t+.318)*.908,0,1)
+    end.y=Math.max(end.y,verge(end.z)+spare(.063,.313))
+    let score=Infinity,start,head,thickness
+    for(const m of spans){
+      for(let k=1;k<m.path.length;k++){
+        const p=m.path[k]
+        if(p.y<1.644||p.y>end.y+.058||side*p.x<.209)continue
+        const dir=p.clone().sub(m.path[k-1]).normalize()
+        const to=end.clone().sub(p)
+        const gap=to.length()
+        if(gap<1.393||gap>3.787)continue
+        const cost=(gap-2.232)**2+1.741*(1-to.normalize().dot(dir))+
+          .354*(end.y-p.y-.754)**2+spare(-.24,.249)
+        if(cost<score){score=cost;start=p;head=dir;thickness=m.r[k]}
+      }
+    }
+    if(!start)continue
+    const path=[start],radii=[]
+    const span=Math.min(thickness*.671,spare(.038,.071))
+    const bow=spare(-.224,.132),axis=axisFor(head,spare(-.513,.424))
+    for(let k=1;k<7;k++){
+      const f=k/7
+      const p=between(start,end,f).add(jitter(.091,.048))
+      p.addScaledVector(head,.349*Math.sin(Math.PI*f))
+      p.addScaledVector(axis,bow*Math.sin(Math.PI*f))
+      p.y+=.179*Math.sin(2.199*f)
+      path.push(p)
+    }
+    path.push(end)
+    for(let k=0;k<=7;k++)radii.push(span*(1-.913*(k/7)**1.176))
+    wood(path,radii,2)
+    for(let k=2;k<8;k++){
+      const p=path[k],dir=p.clone().sub(path[k-1]).normalize()
+      const angle=Math.atan2(dir.z,dir.x)+(k%2?1:-1)*spare(.633,1.62)
+      const tip=move(p,polar(angle,spare(.441,.851),spare(.073,.429))).addScaledVector(dir,.127)
+      if(Math.abs(tip.x)>4.241)continue
+      tip.y=Math.max(tip.y,verge(tip.z)+.107)
+      const mid=move(between(p,tip,.513),dir,.129).add(jitter(.063))
+      const radius=Math.min(.032,radii[k]*.667)
+      wood([p,mid,tip],[radius,radius*.683,.0031],3)
+      const n=k>3?4:3
+      for(let q=0;q<n;q++){
+        const base=q<2?between(p,mid,.523+.401*q):between(mid,tip,.476+.494*(q-2))
+        const off=polar(angle+(q%2?1:-1)*spare(.716,1.371),spare(.176,.41),spare(-.201,.263))
+        const leaf=move(base,off)
+        leaf.y=Math.max(leaf.y,verge(leaf.z))
+        if(Math.abs(leaf.x)>4.287)continue
+        const joint=between(base,leaf,.466).add(jitter(.049,.031))
+        wood([base,joint,leaf],[.0069,.0043,.0017],3)
+        crownTip({p:leaf,n:spare(4.791,8.273),sky:spare(.196,.604)},joint,spare(.656,.942))
+      }
+    }
+  }
+
   // A branch over a road is more likely to be pruned at its underside.
   // Raise the lowest limbs towards the asphalt (+z) without shifting the
   // root flare or the points that determine the canopy silhouette.
@@ -222,14 +367,15 @@ export function vaultedCrown(id){
   for(const limb of limbs){
     if(limb.root)continue
     for(const p of limb.path){
-      if(lifted.has(p))continue
+      if(lifted.has(p)||!limb.rank&&p===limb.path[0])continue
       lifted.add(p)
-      const advance=clamp((p.z-.43)*1.123,0,1)
-      const room=clamp((4.59-p.y)*.601,0,1)
-      const underside=clamp(1.469+1.976*p.z,0,3.917)
-      p.y=Math.max(underside,p.y+.524*advance*room)
+      const side=clamp(p.z+.147,0,1.594)
+      const underside=1.07+3.162*side-.756*side*side
+      if(p.y<underside+.5){
+        const rise=Math.max(0,.5-Math.abs(p.y-underside))
+        p.y=Math.max(p.y,underside)+.5*rise*rise
+      }
     }
   }
   return {cfg,limbs,clusters,shoots}
 }
-

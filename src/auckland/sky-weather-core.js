@@ -35,10 +35,12 @@ export function createSky(view,quality){
   const observer=new T.Vector3(),cityGlow={value:0},pathLight={value:null}
   const pupil=new T.Vector4(),directionGrid=new T.Matrix3(),windowMatrix=new T.Matrix3().multiplyScalar(0)
   const inputs={...w,observer:{value:observer},pathLight,cityGlow,directionGrid:{value:directionGrid},
+    mirrorGain:{value:new T.Vector3(1,1,1)},
     skyWindow:{value:windowMatrix},skyFocus:{value:null},windowShift:{value:pupil},detailedView:{value:false}}
-  material.fragmentShader=celestial+classic.replace('void main(){',`void main(){
+  material.fragmentShader=celestial+classic.replace('void main(){',`uniform vec3 mirrorGain;
+  void main(){
     if(weatherMode>.5){
-      gl_FragColor=vec4(atmosphereLight(normalize(dir)),1.);
+      gl_FragColor=vec4(atmosphereLight(normalize(dir))*mirrorGain,1.);
       return;
     }`)
   material.needsUpdate=true

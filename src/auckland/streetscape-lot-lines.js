@@ -11,7 +11,8 @@ function bins(s){
     const ax=s.x+records.getInt16(i,true)*.05,az=s.z+records.getInt16(i+2,true)*.05
     const bx=s.x+records.getInt16(i+4,true)*.05,bz=s.z+records.getInt16(i+6,true)*.05
     const x=(ax+bx)*.5,z=(az+bz)*.5
-    const k=bytes[i+8],height=k===1?0:bytes[i+9]*.0125,join=k===1?bytes[i+9]:0
+    const k=bytes[i+8],code=bytes[i+9]
+    const height=k===1?(code>>2)*.04:code*.0125,join=k===1?code&3:0
     const dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz)
     const id=Math.floor(x/60)*65536+Math.floor(z/60)
     if(!cells.has(id))cells.set(id,[[],[],[]])
@@ -92,7 +93,7 @@ export function lotFront(world,x,z,tx,tz,nx,nz,path,depth,nominal){
     const outline=guide(world,x,z,tx,tz,nx,nz,e,a,b)
     const left=outline[0][0],right=outline.at(-1)[0]
     if(left>-.48||right<.48||right-left<4.32)continue
-    candidate={left,right,d,outline}
+    candidate={left,right,d,outline,guide:e}
     score=cost
   }
   return candidate

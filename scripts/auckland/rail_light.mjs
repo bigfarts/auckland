@@ -24,7 +24,7 @@ const aperture={
 }
 const panels=new Set([f.floor,f.ceiling,f.tread,f.lining,f.rail,f.cloth,f.moquette])
 const ignored=new Set([f.light,f.lamp,f.number,f.decal,f.sideboard,f.headboard,f.passenger])
-const moving=new Set([a.guard,a.wiper,a.blade])
+const moving=new Set([a.wiper,a.blade,a.dieselWiper])
 function run(file,args,input){
   const r=spawnSync(file,args,{input,maxBuffer:16*1024*1024})
   if(r.status)throw Error(r.stderr?.toString()||file+' returned '+r.status)

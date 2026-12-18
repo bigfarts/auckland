@@ -48,6 +48,7 @@ uniform sampler2D turf;
 float hardstand=0.;
 float constructed=0.;
 float reserveWeight=0.;
+float stemShade=0.;
 vec3 groundTexture(vec2 xz,vec3 tint){
   vec4 sampleLayer=texture2D(map,vMapUv);
   if(sampleLayer.a<.405)discard;
@@ -56,8 +57,10 @@ vec3 groundTexture(vec2 xz,vec3 tint){
   float rim=max(abs(fineUV.x),abs(fineUV.y));
   float sharp=1.-smoothstep(.337,.466,rim);
   if(sharp>.0001&&focusPatch.z>0.){
-    vec3 fine=texture2D(finePaint,fineUV+.5).rgb;
-    ids=mix(ids,fine,sharp);
+    vec4 fine=texture2D(finePaint,fineUV+.5);
+    ids=mix(ids,fine.rgb,sharp);
+    float reach=1.-smoothstep(10.5,18.5,length(vViewPosition));
+    stemShade=2.*(1.-fine.a)*smoothstep(.48,.524,fine.a)*sharp*reach;
   }
   if(planeBand<.5&&ids.r<.195)discard;
   if(planeBand>.5&&ids.r>.536)discard;
@@ -151,8 +154,13 @@ function surface(ground,mask,mat){
       .replace('#include <map_pars_fragment>','#include <map_pars_fragment>\n'+fragment)
       .replace('#include <map_fragment>',`
         diffuseColor.rgb=groundTexture(atlasUV,ortho);
+        // Packed soil is most visible around the root flare. Pavement
+        // keeps its original finish while receiving the same occlusion.
+        float wells=stemShade*stemShade*planeBand*(1.-constructed);
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.945,.731,.614),wells);
       `)
       .replace('#include <opaque_fragment>',`
+        outgoingLight=max(vec3(0.),outgoingLight-reflectedLight.indirectDiffuse*(.763*stemShade));
         float range=length(vViewPosition);
         vec3 viewer=transpose(mat3(viewMatrix))*vViewPosition;
         float wideAngle=smoothstep(14.,109.,viewer.y);

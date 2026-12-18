@@ -227,9 +227,10 @@ function register(mat,id,level,m,mode){
   const filtered=planeLeaf||mode==='crown'||mode==='blade'
   const sheet=mode==='plane'||mode==='crown'||mode==='garden'||mode==='needle'||mode==='bush'||mode==='manawa'
   const stem=mode==='bark'||mode==='palmWood'
+  const spreading=planeLeaf||id.startsWith('treeWoodPlane')
   const moving=!stem&&mode!=='stone'
   const cutBack=sheet&&level===0
-  const key='Auckland vegetation '+mode+(cutBack?' core':'')
+  const key='Auckland vegetation '+mode+(spreading?' mature':'')+(cutBack?' core':'')
   const growth=cutBack?(mode==='needle'?recede.replace('.598','.531'):recede):shoot?unfurl:''
   const tipScale=mode==='bush'||mode==='bushBlade'||mode==='manawa'?.47:mode==='needle'||mode==='spines'?needleRange:1
   const veinsEnabled=shoot&&mode!=='spines'&&!m.map&&mat.lamina
@@ -258,14 +259,15 @@ function register(mat,id,level,m,mode){
     if(stem)s.vertexShader=s.vertexShader
       .replace('#include <begin_vertex>','#include <begin_vertex>\n'+followSlope)
       .replace('#include <color_vertex>',woodColour)
-    if(moving||stem)treeWind(s,mat,shoot,moving?bend:null,moving&&lighting,lighting&&filtered?tissueFrame(shoot):'')
+    if(spreading&&!(lighting&&filtered))s.vertexShader='attribute float standLayer;\n'+s.vertexShader
+    if(moving||stem)treeWind(s,mat,shoot,moving?bend:null,moving&&lighting,lighting&&filtered?tissueFrame(shoot):'',spreading)
   }
   // Draw the same fraction of each tier in the shadow pass. Otherwise
   // the transition between two levels casts both silhouettes at once.
   const depth=m.plantDepth=new T.MeshDepthMaterial({map:m.map,alphaTest:m.alphaTest,side:T.DoubleSide})
   const silhouette=mode==='silver'?fernEdge:''
   const shape=mode==='silver'?'pinna':cutBack?(mode==='needle'?'needle':'branch'):shoot?'tip':moving?'frond':stem?'stem':'stone'
-  depth.customProgramCacheKey=()=>'Auckland plant depth '+shape
+  depth.customProgramCacheKey=()=>'Auckland plant depth '+shape+(spreading?' mature':'')
   depth.onBeforeCompile=s=>{
     vertex(s)
     s.fragmentShader=vary+s.fragmentShader

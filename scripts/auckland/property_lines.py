@@ -2,6 +2,7 @@
 
 Run after pack.py, before distributing the portable data:
     python property_lines.py <city-cache> --fetch --index --build --register
+    python property_lines.py <city-cache> --rescreen  # heights only
 
 Source LINZ
 Data Service layer 50772, CC BY 4.0, ArcGIS item 7442ad2e98534d67a3c45df9b7fbcf5e.
@@ -24,7 +25,7 @@ import cv2
 import numpy as np
 import shapely as shp
 from common import E,N,SPAN,tag,pack,store
-from pack import DEST,save_data,decode
+from pack import DEST,save_data,decode,read_data
 from source import get
 from sample import gather
 
@@ -366,8 +367,77 @@ def encode(rows):
     return b''.join(struct.pack('<hhhhBB',*q,buf[q]) for q in sorted(buf))
 
 
-def output(key,rows):
-    payload=encode(rows)
+# A narrow ridge of repeated first returns along a front lot line is
+# evidence of a boundary treatment. Its height is measured, the choice
+# of joinery is still inferred. Openings are trimmed at render time.
+# Skip fully tree-covered edges, broad hedges and isolated objects such as cars.
+def screening(root,key,lines):
+    if len(lines)==0:return np.array([],dtype='u1')
+    _,h,img=gather(root,key,64,False)
+    vec=lines[:,1]-lines[:,0]
+    length=np.linalg.norm(vec,axis=1)
+    n=np.ceil(length/.578).clip(4,86).astype('i4')
+    edge=np.repeat(np.arange(len(n)),n)
+    end=np.cumsum(n);start=end-n
+    t=(np.arange(len(edge))-start[edge]+.5)/n[edge]
+    p=lines[edge,0]+vec[edge]*t[:,None]+64
+    normals=np.stack((-vec[:,1],vec[:,0]),axis=1)/length[:,None]
+    def at(offset):
+        x,z=np.floor(p+normals[edge]*offset).astype('i4').T
+        return h[z,x]
+    crest=np.maximum.reduce([at(-.55),at(0),at(.55)])
+    side=np.minimum(at(-1.624),at(1.624))
+    rear=np.maximum(at(-1.85),at(1.85))
+    drop=(crest-side>.87)
+    bank=(crest-rear>.458)
+    ok=(crest>1.156)&(crest<2.627)&drop
+    x,z=np.floor(p*.5).astype('i4').T
+    r,g,b=img[z,x].astype('i2').T
+    green=(g-r>=5)&(g-b>=8)
+    def rate(q):
+        return np.bincount(edge,weights=q)/n
+    coverage=rate(ok)
+    valid=rate(crest<2.627)
+    mean=rate(ok*crest)/np.maximum(coverage,.03)
+    rough=rate(np.abs(crest-mean[edge])*ok)/np.maximum(coverage,.03)
+    confidence=(length>5.117)&(coverage>.438)&(coverage>valid*.672)&(rate(ok&bank)>.238)
+    confidence&=(rough<.357)&(mean>1.322)&(rate(ok&green)<coverage*.596)
+    return np.where(confidence,np.rint(np.clip(mean-.045,1.252,2.286)/.04),0).astype('u1')
+
+def attach(root,key,packed):
+    data=bytearray(packed)
+    rows=np.frombuffer(data,dtype=[('line','<i2',(2,2)),('k','u1'),('v','u1')])
+    mask=rows['k']==1
+    if not mask.any():return packed,0
+    lines=rows[mask]['line'].astype('f8')*.05
+    codes=screening(root,key,lines)
+    rows['v'][mask]=(rows['v'][mask]&3)|(codes<<2)
+    return bytes(data),int(np.count_nonzero(codes))
+
+
+def rescreen(root,tiles):
+    # The low two bits are the continuity flags. Only replace the six
+    # spare bits after recomputing the final, split chord heights.
+    keys=tiles or [tuple(map(int,p.stem.split('_'))) for p in (DEST/'parcels').glob('*.js')]
+    start=time.monotonic()
+    total=changed=delta=0
+    for i,key in enumerate(sorted(keys,key=lambda t:(t[0]//3,t[1],t[0])),1):
+        path=DEST/'parcels'/(tag(key)+'.js')
+        original=read_data(path)
+        data,hits=attach(root,key,original)
+        total+=hits
+        if data!=original:
+            changed+=1
+            before=path.stat().st_size
+            save_data(path.parent,path.stem,gzip.compress(data,compresslevel=8,mtime=0))
+            delta+=path.stat().st_size-before
+        if i<3 or not i%100 or i==len(keys):
+            print(i,'/',len(keys),'updated sheets',changed,'screens',total,'bytes',delta,
+                    'seconds',round(time.monotonic()-start,1),flush=True)
+
+
+def output(root,key,rows):
+    payload,_=attach(root,key,encode(rows))
     if payload:
         name=tag(key)
         save_data(DEST/'parcels',name,gzip.compress(payload,compresslevel=8,mtime=0))
@@ -398,7 +468,7 @@ def build(root,tiles,zone):
     for n,key in enumerate(sorted(keys,key=lambda t:(t[0]//3,t[1],t[0])),1):
         try:
             rows=prepare(root,key,list(rings(root,key)))
-            count=output(key,rows)
+            count=output(root,key,rows)
         except Exception:
             print('Failed',key,flush=True)
             raise
@@ -415,13 +485,14 @@ if __name__=='__main__':
     cli.add_argument('--fetch',action='store_true')
     cli.add_argument('--index',action='store_true')
     cli.add_argument('--build',action='store_true')
+    cli.add_argument('--rescreen',action='store_true')
     cli.add_argument('--zone',type=int,choices=range(5))
     cli.add_argument('--tiles',nargs='+')
     cli.add_argument('--register',action='store_true')
     args=cli.parse_args()
     if args.fetch:download(args.root)
     if args.index:index(args.root)
-    if args.build:
-        tiles=[tuple(map(int,t.split('_'))) for t in args.tiles] if args.tiles else []
-        build(args.root,tiles,args.zone)
+    tiles=[tuple(map(int,t.split('_'))) for t in args.tiles] if args.tiles else []
+    if args.build:build(args.root,tiles,args.zone)
+    if args.rescreen:rescreen(args.root,tiles)
     if args.register:register()

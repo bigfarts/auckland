@@ -4,7 +4,27 @@ import {home} from './archive.js'
 import {clamp} from './world.js'
 
 const c=Math.cos(home.angle),s=Math.sin(home.angle)
-export const solarVector=[sunDir.x*c+sunDir.z*s,sunDir.z*c-sunDir.x*s,sunDir.y]
+// The photograph has a fixed orientation. The live key light may move
+// between the fetch of the texture and the start of a worker.
+const original=sunDir.clone()
+const toSurvey=axis=>[axis.x*c+axis.z*s,axis.z*c-axis.x*s,axis.y]
+export const solarVector=toSurvey(original)
+export function lightingSource(w){
+  const axis=toSurvey(sunDir)
+  const beam=w.solarFlux.value,sky=w.diffuseFlux.value
+  return [...axis,beam.x,beam.y,beam.z,sky.x,sky.y,sky.z,
+    w.weatherMode.value>.5?w.cloudCover.value:-1,w.nightLevel.value]
+}
+
+export function relight(a,b){
+  if(!a||(a[9]<0)!==(b[9]<0))return true
+  // Changes smaller than a light-grid cell at ten metres have little
+  // effect on secondary illumination. Always track abrupt weather changes.
+  const angle=(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2
+  if(angle>.00065)return true
+  for(let i=3;i<a.length;i++)if(Math.abs(a[i]-b[i])>.034)return true
+  return false
+}
 const tilt=new T.Vector3(-sunDir.z,0,sunDir.x).normalize()
 const offset=2437/4096-Math.atan2(sunDir.z,sunDir.x)/(2*Math.PI)
 
@@ -13,7 +33,7 @@ const offset=2437/4096-Math.atan2(sunDir.z,sunDir.x)/(2*Math.PI)
 function sample(sky,x,z,y){
   const d=new T.Vector3(x*c-z*s,y,x*s+z*c)
   const u=clamp((y-.02)/.86,0,1)
-  d.applyAxisAngle(tilt,(.83755-Math.asin(sunDir.y))*u*u*(3-2*u))
+  d.applyAxisAngle(tilt,(.83755-Math.asin(original.y))*u*u*(3-2*u))
   const {width:w,height:h,data}=sky.image
   const a=offset+Math.atan2(d.z,d.x)/(2*Math.PI)
   const j=Math.min(w-1,Math.floor((a-Math.floor(a))*w))

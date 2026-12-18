@@ -200,6 +200,7 @@ export class Freeways{
       if(gap>=5.)continue
       const y=mix(a.y,b.y,t)+off*mix(a.bank,b.bank,t)
       if(y>h+.57||h-y>4.96||((a.roof||b.roof)&&h>y+1.25))continue
+      if(route.id===966648934&&a.len<17&&off<0&&side>0&&h-y>.65)continue
       // Leave the clearance trench inside the lane. Restore the verge
       // to the local crossfall where the survey supports the shoulder.
       // Blend station profiles through a bend, extrapolating the grade

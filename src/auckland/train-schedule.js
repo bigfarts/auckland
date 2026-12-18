@@ -2,7 +2,7 @@
 // service-day seconds, including departures after midnight such as 24:05.
 // Geographic distances follow the exact rail centre polylines in metres.
 export const unitLength=72.03
-export const regionalDimensions={diesel:16.7,coach:20.377,cafe:20.377,driving:15.856}
+export const regionalDimensions={diesel:18.51,coach:20.377,cafe:20.377,driving:15.856}
 export const regionalLength=regionalDimensions.diesel+regionalDimensions.coach*3+regionalDimensions.driving
 const border=s=>s==='north'||s==='south'
 const clamp=(x,l,r)=>Math.max(l,Math.min(r,x))
