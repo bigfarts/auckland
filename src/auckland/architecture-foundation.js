@@ -2,6 +2,20 @@ import {shade} from '../mesh.js'
 import {clamp} from './world.js'
 import {rib,ledge} from './architecture-trims.js'
 
+// The columns on a long frontage can straddle a lane or a cutting.
+// Between the existing support samples check at the spacing of the
+// survey. Extend only exposed plinths, leaving clearances, thresholds
+// and storeys where they were. No extra faces are needed.
+export function wallSeat(b,e,foot,bays=2){
+  const steps=Math.ceil(e.w/(bays*1.09))
+  let bed=Infinity
+  for(let i=0;i<bays;i++)for(let j=1;j<steps;j++){
+    const x=e.w*((i+j/steps)/bays-.5)
+    bed=Math.min(bed,b.ground(e.cx+e.nz*x,e.cz-e.nx*x))
+  }
+  return bed<foot+.103?bed-.36:foot
+}
+
 // A long wall can cross an entire gully between its endpoints. Sample the
 // full run against the same terrain used for steps. Bury a small allowance
 // below the lowest contact to cover transitions to coarser terrain meshes.

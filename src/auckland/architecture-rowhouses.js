@@ -65,7 +65,7 @@ function localEntrance(world,m,f,lines,a,l,r,side){
     }
   }
   const here={...f.door,t}
-  const fit=entryPositions(world,m,lines,e,here,garage,f.period)
+  const fit=entryPositions(world,m,lines,e,here,garage,f.period,f.neighbours)
   const d=fit.door
   if(!d||fit.front!==e||d.t<l+.916||d.t>r-.916||d.head-d.y<1.968)return null
   if(world.blocked(d.x+e.nx*.771,d.z+e.nz*.771,.252,h=>h.id!==m.id))return null

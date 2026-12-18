@@ -5,6 +5,7 @@ import {shade} from '../mesh.js'
 import {bridgeClearances} from './archive.js'
 import {clamp,noise} from './world.js'
 import {schoolBuilding} from './architecture-schools.js'
+import {porchLimits} from './architecture-opening-clearance.js'
 import {frontage,dwelling} from './architecture-front.js'
 import {footing} from './architecture-recess.js'
 import {vergeDepth} from './streetscape-verge.js'
@@ -151,6 +152,7 @@ function plan(world,m,f){
     if(g.t>x)r=Math.min(r,g.t-g.w*.5-.115)
     else l=Math.max(l,g.t+g.w*.5+.115)
   }
+  if(f.neighbours)[l,r]=porchLimits(f,l,r)
   const clearAt=setback(world,f)
   let available=Math.min(clearAt(x-.785),clearAt(x+.785))
   const blocked=z=>world.blocked(door.x+e.nx*z,door.z+e.nz*z,.36,a=>a.id!==m.id)

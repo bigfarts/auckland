@@ -13,6 +13,7 @@ import {terrainBand,foundation} from './architecture-foundation.js'
 import {bays,elevation} from './architecture-elevation.js'
 import {upperFloors} from './architecture-towerlines.js'
 import {windowFrame,entrance,roller,projectingBay,doorOpening,garageOpening} from './architecture-joinery.js'
+import {coveredSills,clearOpening} from './architecture-opening-clearance.js'
 import {windowRuns} from './architecture-openings.js'
 import {bead,boardCount,cutWall,frieze,gableCourse,sidingSpan,sidingOrigin} from './architecture-panelling.js'
 import {veneerUV} from './architecture-veneer.js'
@@ -302,6 +303,7 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
     }
     return true
   }
+  const occupied=p.neighbours&&coveredSills(p.neighbours,e)
   let openings
   for(let j=0;j<rows;j++){
     const y=bottom+j*storey
@@ -363,6 +365,13 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
         const ground=Math.max(grade(u-d,.148),grade(u,.127),grade(u+d,.148))
         const height=Math.min(opening,top-ground-(street&&ground>y-.311?.669:.402))
         if(height<.55)continue
+        let narrowed=false
+        if(occupied){
+          const clear=clearOpening(occupied,u,span,top-height-.041,sliding)
+          if(!clear)continue
+          narrowed=clear.w<span
+          u=clear.x;span=clear.w
+        }
         // Keep the upper transom level with the adjacent door head.
         // Tall mid-century living rooms extend above it in a clear light.
         const highLight=p.eraStyle==='ranch'&&(q.lead||picture)&&storey>3.453
@@ -374,7 +383,7 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
         const wing=.5*Math.min(3.217,q.step,span+.841)
         const covered=main&&result.steps?.lean&&steps.depth>1.33&&storey>2.893&&
           Math.abs(u-steps.x)>wing+.886&&u-wing>steps.l&&u+wing<steps.r
-        const projected=j===0&&!bay&&q.bay&&rows<3&&storey>2.487&&
+        const projected=j===0&&!bay&&q.bay&&!narrowed&&rows<3&&storey>2.487&&
           (covered||!main||!steps||u+wing<steps.l+.032||u-wing>steps.r-.032)&&
           Math.max(grade(u-wing,.569),grade(u+wing,.569))<y+.137&&
           vacant(u,wing*2,.524)
@@ -531,6 +540,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const layout=full?frontage(b,m,lines):null
   const period=layout?.period||housePeriod(b.region,m)
   const p=finishes(m,period,roofColour)
+  p.neighbours=layout?.neighbours
   joineryPalette(p)
   const wallLevel=houseWall(r,outline,lines),rise=housePeak(r,outline,lines)
   const tiers=under==null&&tierRecord(m,outline)
@@ -575,7 +585,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     const {w,cx,cz,nx,nz}=e
     const main=e.x===front?.x&&e.z===front?.z
     const street=main||front&&nx*front.nx+nz*front.nz>.677
-    const party=main||b.level===1&&!street?null:partyLevel(b,e,p,low)
+    const party=main||b.level===1&&!street?null:partyLevel(e,p.neighbours)
     const height=inset?wallLevel:main?principal:edgeLevel(e,skin)-low
     const grade=(x,z)=>b.ground(cx+nz*x+nx*z,cz-nx*x+nz*z)-low
     const band=terrainBand(grade,w,under,b.level)

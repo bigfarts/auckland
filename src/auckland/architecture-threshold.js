@@ -2,6 +2,7 @@ import {clamp} from './world.js'
 import {openingHeight} from './roofs.js'
 import {trunkInPath} from './vegetation-measured.js'
 import {recoverRoof} from './architecture-recovery.js'
+import {entryConflicts} from './architecture-opening-clearance.js'
 import {serviceRole} from './architecture-service-plan.js'
 
 // All elevations here are relative to the measured base of the footprint.
@@ -26,7 +27,7 @@ function threshold(grade,x,reach){
   for(const u of [x-.546,x+.546])y=Math.max(y,grade(u)+.159,grade(u,reach)+.152)
   return y
 }
-function garageFit(g,front,grade,wall){
+function garageFit(g,front,grade,wall,occupied=null){
   if(!g)return null
   const width=g.w,x=g.t,half=front.w*.5
   const span=width*.5-.025
@@ -34,7 +35,7 @@ function garageFit(g,front,grade,wall){
   const left=grade(x-span),right=grade(x+span)
   let rise=Math.max(left,right,low)
   let fall=Math.min(left,right,low)
-  if(rise-fall<.231&&rise<wall-1.987)return {...g,y:rise+.112}
+  if(rise-fall<.231&&rise<wall-1.987&&!occupied?.(x,width,rise+.112))return {...g,y:rise+.112}
   let best=null,cost=Infinity
   // A double door cannot meet a steeply cross-sloping drive. Try a
   // single bay on the same side before forgoing an inferred garage.
@@ -49,7 +50,7 @@ function garageFit(g,front,grade,wall){
       rise=Math.max(a,c,grade(t))
       fall=Math.min(a,c,grade(t))
       const drop=rise-fall
-      if(drop>.407||wall-rise<1.998)continue
+      if(drop>.407||wall-rise<1.998||occupied?.(t,w,rise+.124))continue
       const score=drop+Math.abs(t-x)*.064+(w<width?.104:0)
       if(score<cost){best={...opening(front,t,w),y:rise+.124};cost=score}
     }
@@ -135,11 +136,12 @@ function lockup(world,m,lines,wall,first){
   return best
 }
 
-export function entryPositions(world,m,lines,front,preferred,existing,period){
+export function entryPositions(world,m,lines,front,preferred,existing,period,neighbours){
   if(!preferred&&!existing&&period!=='shed')return {front,door:null,garage:null}
   const wall=recoverRoof(m.r)[3]*.1
   const step=site(world,m,front)
-  let garage=garageFit(existing,front,step,wall)
+  const occupied=entryConflicts(neighbours,front)
+  const garage=garageFit(existing,front,step,wall,occupied)
   if(period==='shed'){
     const out=shedAccess(world,front,wall,step,garage)
     const use=out.garage?null:serviceRole(m.id)
@@ -149,13 +151,15 @@ export function entryPositions(world,m,lines,front,preferred,existing,period){
   const old=period==='villa'||period==='bungalow'
   const approach=old?1.46:1.068
   const w=preferred.w
+  // Allow for the full landing, including the casing of a villa fanlight.
+  const landingWidth=old?1.628:1.506
   let cover
-  function test(e,x,grade,limit=false){
+  function test(e,x,grade,blocked){
     const hw=e.w*.5
     if(Math.abs(x)>hw-.748)return null
     const door=opening(e,x,w)
     if(e===front&&garage&&Math.abs(x-garage.t)<garage.w*.5+.847)return null
-    let reach=limit?.704:approach
+    let reach=approach
     let y=threshold(grade,x,reach)
     let head=wall
     if(wall-y<2.379){
@@ -167,21 +171,27 @@ export function entryPositions(world,m,lines,front,preferred,existing,period){
         y=threshold(grade,x,reach)
       }
     }
+    if(blocked?.(x,landingWidth,y))return null
     return {...door,y,head,reach}
   }
-  const first=test(front,preferred.t,step)
+  const first=test(front,preferred.t,step,occupied)
   if(first&&first.head-first.y>=2.208)return {front,door:first,garage}
   let best=null,cost=Infinity
+  // When an adjoining building masks the whole preferred door, search
+  // right to the returns of even a long row. Keep the same minimum head
+  // as the original low-eave fallback and test every new landing.
+  const masked=!first&&occupied?.(preferred.t,landingWidth,step(preferred.t)+.217)
   function alternatives(e){
     const own=e===front,grade=own?step:site(world,m,e)
     const d=own?0:Math.hypot(e.cx-front.cx,e.cz-front.cz)
-    if(!own&&(e.w<2.14||e.nx*front.nx+e.nz*front.nz<-.069||d>17.533))return
+    if(!own&&(e.w<2.14||e.nx*front.nx+e.nz*front.nz<-.069||d>17.533+(masked?.5*front.w:0)))return
+    const blocked=own?occupied:entryConflicts(neighbours,e)
     const n=clamp(Math.ceil((e.w-1.58)/.424),2,28)
     for(let j=0;j<=n;j++){
-      const x=(j/n-.5)*(e.w-1.58),door=test(e,x,grade)
+      const x=(j/n-.5)*(e.w-1.58),door=test(e,x,grade,blocked)
       if(!door)continue
       const clearance=door.head-door.y
-      if(clearance<1.978)continue
+      if(clearance<(masked?1.933:1.978))continue
       const room=clamp(2.403-clearance,0,.4)
       const score=(own?0:1.252+d*.112)+room*1.22+
         Math.abs(x-(own?preferred.t:0))*.116+Math.abs(door.y-grade(x)-.243)*.341

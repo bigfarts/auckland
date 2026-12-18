@@ -349,7 +349,34 @@ function fasciaPanel(b,t,w,y,ht,z,boardCol,sign,letter,label,seed,large,unit){
   const print=letter>0x999999||backlit?null:sign
   b.label(name,anchor,y,front+(plaque?.063:.006),width,height,letter,print,'shopfront')
 }
-export function display(b,unit,cap,low,p,a,k,room=false){
+// A tenancy follows the grade at its door. At the ends of a wide
+// display the same datum can leave daylight beneath the kickboard or
+// put the bottom rail well below the pavement. Fit the solid base to
+// the individual panes, keeping the door opening and transom fixed.
+function shopPlinth(b,wall,grid,base,sill,head,low){
+  const {e,bottom}=wall,{left,span,count}=grid
+  const n=Math.max(1,Math.ceil(span/.812))
+  const grade=u=>b.ground(e.cx+e.nz*u+e.nx*.177,e.cz-e.nx*u+e.nz*.177)-low
+  let end=grade(left),foot=base-.44,tops
+  for(let i=0;i<count;i++){
+    let bed=end,crest=end
+    for(let j=1;j<=n;j++){
+      end=grade(left+span*(i+j/n))
+      bed=Math.min(bed,end)
+      crest=Math.max(crest,end)
+    }
+    if(bed<foot-.046)foot=Math.min(foot,Math.max(bottom,bed-.177))
+    // Step a full course at a mullion rather than sloping the frame.
+    // Allow for the raised .132 m walking surface and the metal rail.
+    if(crest+.169>sill){
+      const courses=Math.ceil((crest+.218-sill)/.127)
+      const y=Math.min(head-.179,sill+courses*.127)
+      if(y>sill)(tops??=[])[i]=y
+    }
+  }
+  return {foot,tops}
+}
+export function display(b,unit,cap,low,p,a,k,room=false,wall){
   const {t,w,grade,label}=unit
   const seed=hash(unit.x,unit.z,p.seed)
   const base=grade-low+.149
@@ -372,9 +399,10 @@ export function display(b,unit,cap,low,p,a,k,room=false){
   const entry=unit.entry??grid.entry
   // Below door height a low return can only take a display window.
   const doors=unit.access!==false&&(!lowTenant||h>=2.026)&&(shop||!!label||k===Math.floor(a.units.length*.5))
-  const down=base-.44
   const frame=head-base
   const sill=base+(shop?heritage&&seed%3===1?.436:.183:.279)
+  const plinth=wall&&shopPlinth(b,wall,grid,base,sill,head,low)
+  const down=plinth?.foot??base-.44
   const split=base+Math.min(2.173,frame-(short?.031:.116))
   const trim=heritage?p.body:metal
   const small=b.level===2
@@ -398,6 +426,10 @@ export function display(b,unit,cap,low,p,a,k,room=false){
   }
   if(small)board(b,left,right,down,sill,.179,dark)
   else{
+    // One continuous masonry plinth supports the coloured boards on
+    // the low side. Stop at the structural wall base above open space.
+    const toe=Math.max(down,base-.867)
+    if(toe>down)board(b,left,right,down,toe,.177,shade(p.body,.641),.446)
     const darkFrame=shade(metal,.647)
     const inset={left,right,base,head,z:.073}
     const rail=frame>2.43&&(heritage||seed%5!==1)
@@ -417,21 +449,23 @@ export function display(b,unit,cap,low,p,a,k,room=false){
         else opening()
         continue
       }
-      board(b,l,r,down,sill,.177,tiled?shade(sign,.637):fasciaColour,.489)
+      const top=plinth?.tops?.[i]??sill
+      const kick=base+(top-sill)
+      board(b,l,r,toe,top,.177,tiled?shade(sign,.637):fasciaColour,.489)
       if(!detail)continue
-      bar(b,l+.023,r-.023,sill,.052,.232,metal)
+      bar(b,l+.023,r-.023,top,.052,.232,metal)
       const occupied=printWindow(b,l,r,base,barHeight,seed,unit,stock,estate,i,entry,count,sign,metal)
-      if(corner)shopKick(b,l+.004,r-.004,base,sill,seed)
-      else if(tiled&&p.characterRow)tileBase(b,l+.006,r-.006,base,sill,seed)
+      if(corner)shopKick(b,l+.004,r-.004,kick,top,seed)
+      else if(tiled&&p.characterRow)tileBase(b,l+.006,r-.006,kick,top,seed)
       else if(tiled){
         for(let j=1;j<4;j++){
-          const v=sill-j*.096
+          const v=top-j*.096
           board(b,l,r,v-.004,v+.004,.183,0x797672)
         }
       }
       if(!occupied)board(b,l+.031,r-.031,base+1.039,base+1.054,.085,0xbabbb2)
       if(!occupied&&(seed&32)===32)board(b,l+.031,r-.031,base+1.062,base+1.074,.084,0xbbbfb8)
-      recess(b,inset,x,sill,span,.086,.137,.39)
+      recess(b,inset,x,top,span,.086,.137,.39)
     }
     stile(b,right,base,head,.065,.158,metal)
     bar(b,left,right,head,.104,.188,metal)
@@ -520,6 +554,6 @@ export function storeys(b,e,p,a,low,bottom,cap){
       // A stepped upper wing may extend beyond the lower boundary.
       // Keep its residential windows clear of sunken shopfronts.
       elevation(b,u.t-u.w*.5,bottom,u.t+u.w*.5,cap,.019,6,p.salt,p.body,1,Math.max(1,Math.round(u.w/3.29)))
-    }else display(b,u,cap,low,p,a,k,room)
+    }else display(b,u,cap,low,p,a,k,room,{e,bottom})
   }
 }

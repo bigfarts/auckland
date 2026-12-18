@@ -14,17 +14,16 @@ const cabinet=[0xd5d3cc,0xc4c3b9,0xe5e6e1,0x969993,0xc9c6bb]
 // A party wall can be shared by two separate surveyed row houses. Keep
 // the lower part solid where occupied on both sides. The upper storey of
 // the taller building remains free to open onto the roof of the neighbour.
-export function partyLevel(b,e,p,low){
-  if(b.level===2||p.shed||e.w<1.033)return null
+export function partyLevel(e,neighbours){
+  if(!neighbours||e.w<1.033)return null
   let top=Infinity
   for(const a of [0,-.37,.37]){
     const x=e.cx+e.nz*a*e.w+e.nx*.291,z=e.cz-e.nx*a*e.w+e.nz*.291
     let wall=null
-    for(const m of b.region.houses(x,z,.037,true)){
-      const {r,s}=m
-      if(m.id===p.id||r[6]===11||r[6]===13)continue
-      if(!within(r[1],x-s.x,z-s.z,.1)||r[11]?.some(h=>within(h,x-s.x,z-s.z,.1)))continue
-      wall=Math.max(wall??-Infinity,(r[2]+r[3])*.1-low)
+    for(const h of neighbours){
+      if(x<h.a||x>h.c||z<h.b||z>h.d)continue
+      if(!within(h.ring,x-h.x,z-h.z,.1)||h.holes?.some(q=>within(q,x-h.x,z-h.z,.1)))continue
+      wall=Math.max(wall??-Infinity,h.top)
     }
     if(wall==null)return null
     top=Math.min(top,wall)
@@ -228,4 +227,3 @@ export function domesticFittings(b,e,p,layout,plan,grade,head,street){
     }
   }
 }
-

@@ -33,6 +33,7 @@ import {drurySite} from './station-drury-site.js'
 import structures from './structures.json' with {type:'json'}
 import {reviewed} from './architecture-clearance-data.js'
 import {applyReconciliation} from './architecture-reconcile.js'
+import {applyHipEnds} from './architecture-hips.js'
 import {addReturns} from './architecture-returns.js'
 import {activePakuranga,formerPakuranga,reevesLinks} from './terrain-pakuranga-survey.js'
 import {applyRoofLevels} from './roof-levels.js'
@@ -257,6 +258,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   for(const r of objects.b)applyOutbuilding(r)
   applyInstitution(i,j,objects.b)
   applyReconciliation(i,j,objects.b)
+  applyHipEnds(i,j,objects.b)
   if(i===1&&j===-1)objects.b=objects.b.flatMap(r=>r[0]===skyWorld?splitBledisloe(r):[r])
   let mesh=null
   if(gradeData?.length){

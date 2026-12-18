@@ -1,7 +1,7 @@
 // The earliest AKV2 pages predate the second DSM pass. Their inferred
 // roofs carry metre UVs (19). Surveyed planes carry a direction (147)
-// and take precedence over inferred surfaces. Only a verified change
-// of level can replace a 147 roof. Reconstruct the obsolete spans
+// and take precedence over inferred surfaces. A verified change of level
+// or ridge end can replace a 147 roof. Reconstruct the obsolete spans
 // from the original decimetre wall coordinates, which round-trip through
 // the packed 1/32 m grid. The same Envelope builder supplies the update.
 // No city archive request, repack or scene-wide vertex lookup is needed.
@@ -9,6 +9,8 @@ import {sites} from './architecture-recovery-sites.js'
 import {recovered} from './architecture-recovery-data.js'
 import {tierRows,tierStamp} from './architecture-tier-plan.js'
 import {returns} from './architecture-returns.js'
+import {hipEnds} from './architecture-hips.js'
+import {shapeHash} from './architecture-clearance.js'
 import {pathBounds,hash} from './world.js'
 
 const ids=Object.keys(recovered).map(Number).sort((a,b)=>a-b)
@@ -29,12 +31,13 @@ function anchors(source){
   return records
 }
 
-export function oldEnvelopes(i,j,p,n){
+export function oldEnvelopes(i,j,p,n,hips=hipEnds(i,j)){
   const stepped=tierRows(i,j)
   const page=sites[i+'_'+j]
   const fitted=returns(i,j)
-  if(!page&&!fitted&&!stepped)return
+  if(!page&&!fitted&&!stepped&&!hips)return
   const records=page?anchors(page):new Map()
+  if(hips)for(const q of hips.values())records.set(atGrade(q.key,q.base),q)
   if(fitted)for(const q of fitted)records.set(atGrade(q.key,q.base),q)
   if(stepped)for(const q of stepped.values())records.set(atGrade(q.key,q.base),q)
   const short=(k,a)=>(p[a*n+k]|p[(a+1)*n+k]<<8)<<16>>16
@@ -43,13 +46,14 @@ export function oldEnvelopes(i,j,p,n){
   const tint=k=>p[8*n+k]*65536+p[9*n+k]*256+p[10*n+k]
   const material=p.subarray(11*n,12*n)
   const rows=[]
+  const measured=!!(stepped||hips)
   let first=0
   for(let k=1;k<n;k++){
     const code=material[k-1]
-    if((code!==roof&&(!stepped||code!==roof+128))||material[k]===code)continue
+    if(material[k]===code||code!==roof&&(!measured||code!==roof+128))continue
     const key=atGrade(x(k)*32768+z(k),Math.round((short(k,2)/32+6.86)*10))
     const q=records.get(key)
-    if(!q||(code!==roof&&!q.high)||Math.abs(short(k,2)/32-q.base*.1+6.86)>.033)continue
+    if(!q||(code!==roof&&!q.high&&!q.pitch)||Math.abs(short(k,2)/32-q.base*.1+6.86)>.033)continue
     first=k-1
     while(first&&material[first-1]===code)first--
     if(code===roof&&(k-first)%3)continue
@@ -72,7 +76,15 @@ export function oldEnvelopes(i,j,p,n){
     const salt=hash(box.x,box.z,q.id+91)&1023
     if((salt%59)+1!==short(k,12))continue
     let r
-    if(q.high){
+    if(q.pitch){
+      // The generator passes the surveyed ring itself to find a span.
+      // At runtime verify its entire old AKV2 position stream instead.
+      if(code!==roof+128)continue
+      if(q.ring){
+        if(q.ring.length!==ring.length||q.ring.some((v,t)=>v!==ring[t]))continue
+      }else if(shapeHash(p,n,first,end-first)!==q.packed)continue
+      r=[q.id,ring,q.base,q.wall,q.peak,tint(first),q.kind,q.n,q.shape,[body,salt,form],[],[],q.pitch]
+    }else if(q.high){
       const outline=[]
       for(let t=0;t<ring.length;t+=2)outline.push([.1*ring[t],.1*ring[t+1]])
       if(tierStamp(outline,{x:0,z:0})!==q.stamp)continue

@@ -163,6 +163,40 @@ export function measuredHeight(data,outline,wall,drop=0){
   return height
 }
 
+// Carry the selected pitch straight through to the gutter. Reuse the
+// survey's projection and phase so corrugations and tile courses meet
+// across the wall. The metal return below this face stays in fascia().
+export function pitchedEave(b,e,a,d,h){
+  // Converging mitres on a narrow recessed return can pass one another.
+  // Leave these joints as folded metal instead of inverting roof UVs.
+  const dx=d.x-a.u,dz=d.z-a.v
+  if((d.v-a.v)*dx-(d.u-a.u)*dz<.0001||dz*(a.x-a.u)-dx*(a.z-a.v)<.0001)return false
+  const {wings,x0,z0,scale,material}=h.eaveCover
+  const x=(a.x+d.x)*.5,z=(a.z+d.z)*.5
+  const f=plane(wings,x-.000001*e.nx,z-.000001*e.nz)
+  const mag=Math.hypot(f[0],f[1])
+  if(mag<.05)return false
+  const u=f[1]/mag,v=-f[0]/mag,stretch=Math.hypot(1,mag)
+  const uv=(x,z)=>[(x*u+z*v)/scale,(z*u-x*v)*stretch/scale]
+  b.face(material,h.colour,[a.u,a.outer,a.v],[d.u,d.outer,d.v],
+    [d.x,d.y,d.z],[a.x,a.y,a.z],[
+      ...uv(a.u-x0,a.v-z0),...uv(d.u-x0,d.v-z0),
+      ...uv(d.x-x0,d.z-z0),...uv(a.x-x0,a.z-z0)
+    ])
+  return true
+}
+
+// A true gable may leave the corrugated or tiled cap ending at the wall.
+// Continue only where the measured planes also meet at the outside of
+// the verge. Skip hips, valleys and acute overhang mitres.
+export function vergeCap(b,e,a,h){
+  const x=a.u,z=a.v
+  if(Math.abs(h(x,z)-a.outer)>.012||Math.abs(a.outer-a.y)>.024)return
+  const left=h(x+.084*e.nz,z-.084*e.nx),right=h(x-.084*e.nz,z+.084*e.nx)
+  if(Math.max(left,right)>a.outer-.009)return
+  fold(b,[a.x,a.y,a.z],[x,a.outer,z],h.skin==='panTiles',h.flashing,h)
+}
+
 export function measuredRoof(b,data,outline,idx,wall,basis,colour,detail,skin,style,source=outline,drop=0){
   // A measured shop awning can move the wall in from the plan eave.
   // Keep ridge origins in the original survey frame when clipping to it.
@@ -179,6 +213,7 @@ export function measuredRoof(b,data,outline,idx,wall,basis,colour,detail,skin,st
   }
   const scale=skin==='panTiles'?1:.615
   const x0=outline[0][0],z0=outline[0][1],material=skin==='roof'?'archIron':skin
+  if(b.level<2&&(skin==='roof'||skin==='panTiles'))h.eaveCover={wings,x0,z0,scale,material}
   const caps=b.level<3,trim=caps?flashing(colour,skin==='panTiles',1.049):0
   for(const {p,f} of patches(pieces,wings.bank.length)){
     const point=q=>[q[0],wall+value(f,q[0],q[1]),q[1]]

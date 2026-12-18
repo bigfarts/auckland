@@ -1,0 +1,105 @@
+// node test/architecture-eave.mjs [--all]
+// Verify that a measured roof's material and metre UVs continue onto
+// the outer sheet, with an actual cap over a gable but none on a hip.
+import assert from 'node:assert/strict'
+import {corners,edges,edgeLevel,roof,fascia,eaveDrop} from '../src/auckland/roofs.js'
+import {readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {unpackSheet} from '../src/auckland/archive.js'
+
+function read(key,kind){
+  const path=new URL('../Auckland-data/'+kind+'/'+key+'.js',import.meta.url)
+  return gunzipSync(Buffer.from(readFileSync(path,'utf8').split('"')[3],'base64'))
+}
+const totals={roofs:0,strips:0,seams:0,extraTriangles:0}
+function check(r,s,level,skin,over,control=false){
+  const outline=corners(r[1],s),walls=edges(outline)
+  const colour=0x8d7263
+  const mat=skin==='panTiles'?skin:'archIron'
+  let phase=false,seams=0,strips=0,raised=0,triangles=0
+  const projected=[]
+  function winding(a,b,c){
+    return (b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2])
+  }
+  const b={level,line(){},face(material,tone,a,d,c,f,uv){
+    if(phase)triangles+=f?2:1
+    if(material===mat){
+      assert.equal(tone,colour)
+      if(level===3)return
+      assert(uv&&uv.every(Number.isFinite))
+      if(!phase){
+        projected.push([[a,d,c],uv.slice(0,6)])
+        if(f)projected.push([[a,c,f],[...uv.slice(0,2),...uv.slice(4)]])
+        return
+      }
+      assert.equal(uv.length,8)
+      assert(winding(a,d,c)>-1e-7&&winding(a,c,f)>-1e-7,'Reversed verge '+r[0])
+      strips++
+      totals.strips++
+      for(const t of [.3,.7]){
+        // Compare a point on the shared wall edge with the actual
+        // triangulated roof. The same point must have identical UVs.
+        const mid=f.map((v,i)=>v+(c[i]-v)*t)
+        const u=uv[6]+(uv[4]-uv[6])*t,v=uv[7]+(uv[5]-uv[7])*t
+        const shared=projected.some(([[x,y,z],a])=>{
+          const area=winding(x,y,z)
+          if(area<1e-8)return false
+          const p=winding(mid,y,z)/area,q=winding(x,mid,z)/area,r=1-p-q
+          if(Math.min(p,q,r)<-.00001)return false
+          const dh=x[1]*p+y[1]*q+z[1]*r-mid[1]
+          const du=a[0]*p+a[2]*q+a[4]*r-u
+          const dv=a[1]*p+a[3]*q+a[5]*r-v
+          return Math.abs(dh)<.002&&Math.hypot(du,dv)<.002
+        })
+        assert(shared,'Pitch phase mismatch '+r[0]+' '+JSON.stringify({mid,u,v}))
+        totals.seams++
+        seams++
+      }
+    }
+    if(phase&&material==='paint'&&[a,d,c,f].some(p=>p&&p[1]>top+.012))raised++
+  }}
+  const top=(r[3]+Math.max(...r[12].filter((v,k)=>k%5===2)))*.1
+  const h=roof(b,outline,[],walls,r[3]*.1,r[4]*.1,r[8],colour,true,skin,r[12],outline,eaveDrop(r))
+  phase=true
+  function drawEdges(){
+    for(const e of walls){
+      const base=edgeLevel(e,h)
+      fascia(b,e,base,h,0x876c5e,0xccc8be,level<3,false,'plaster',over)
+    }
+  }
+  drawEdges()
+  const capped=raised>0
+  if(h.eaveCover){
+    const now=triangles
+    h.eaveCover=null
+    triangles=0
+    drawEdges()
+    assert(now>=triangles)
+    totals.extraTriangles+=now-triangles
+  }
+  totals.roofs++
+  if(control){
+    assert.equal(Boolean(strips),level<2&&over>.16)
+    assert.equal(capped,level<2&&over>.16&&r[8]===2)
+    assert.equal(seams,strips*2)
+  }
+}
+for(const skin of ['roof','panTiles'])for(const level of [0,1,2,3]){
+  for(const form of [1,2])for(const over of [.046,.392]){
+    const shape=[0,40,16,form===1?40:0,form===1?120:160,40]
+    check([1,[0,0,0,80,160,80,160,0],0,30,46,0,1,1,form,'',[],[],shape],
+      {x:321.17,z:-6199.87},level,skin,over,true)
+  }
+}
+for(const key of ['-1_-1','0_-4','3_-3','-3_1','2_6','11_4','6_10','-9_2']){
+  const s=unpackSheet(read(key,'sheets'),false,read(key,'roofs'))
+  let count=0
+  for(const r of s.b){
+    if(!r[12]?.length||!r[8]||r[10]?.length||r[11]?.length||r[6]!==1)continue
+    check(r,s,count%2,count%4<2?'roof':'panTiles',[.209,.392,.508][count%3])
+    if(++count>=110&&!process.argv.includes('--all'))break
+  }
+}
+assert(totals.seams>1000)
+assert(totals.extraTriangles>0&&totals.extraTriangles<totals.roofs*9)
+console.log(totals)

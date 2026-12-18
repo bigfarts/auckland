@@ -1,3 +1,4 @@
+import {wallSeat} from './architecture-foundation.js'
 import {clamp,noise} from './world.js'
 import {surveyShell} from './architecture-survey-shell.js'
 import {drawCrowns} from './architecture-roof-crowns.js'
@@ -144,7 +145,7 @@ function foundation(b,e,under,low){
     const x=e.x+(e.u-e.x)*(i/n),z=e.z+(e.v-e.z)*(i/n)
     foot=Math.min(foot,b.ground(x,z)-low-.36)
   }
-  return foot
+  return wallSeat(b,e,low+foot,n)-low
 }
 function envelope(b,e,p,form,low,foot,start,height,rows,crown){
   const parts=separated(e,p)

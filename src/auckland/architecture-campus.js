@@ -1,3 +1,4 @@
+import {wallSeat} from './architecture-foundation.js'
 import {appearanceFor} from './architecture-appearance.js'
 import {shade} from '../mesh.js'
 import {clamp,hash} from './world.js'
@@ -292,7 +293,7 @@ function block(b,m,lines,base,skin,p,showName=true,annex=false){
     const main=front?.e===e
     const visible=main||rank>=0&&rank<=3&&(sites[rank].visible||!!sites[rank].direct)
     if(!e.skip)b.at(cx,0,cz,e.yaw,()=>{
-      cladding(b,w,low,skin.wall,p)
+      cladding(b,w,wallSeat(b,e,low),skin.wall,p)
       if(!e.interior)classroom(b,m,e,skin.wall,p,visible,main,grade,low,seed,title)
     })
     fascia(b,e,skin.wall,skin,p.body,p.trim,b.level<2&&!e.skip,!skin.style,p.material,p.old?.46:.315)

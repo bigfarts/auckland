@@ -5,7 +5,7 @@ import * as T from '../../vendor/three/three.module.js'
 import {tierRecord,tierHeight} from './architecture-tier-plan.js'
 import {clamp} from './world.js'
 import {fold,flashing} from './architecture-crimp.js'
-import {measuredHeight,measuredRoof} from './architecture-ridges.js'
+import {measuredHeight,measuredRoof,pitchedEave,vergeCap} from './architecture-ridges.js'
 import {gableLaps} from './architecture-gables.js'
 import {gutterRun} from './architecture-spouting.js'
 import {recoverRoof} from './architecture-recovery.js'
@@ -303,7 +303,8 @@ export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth
     }
     return {x:ax,z:az,y,u:ax+dx,v:az+dz,outer,bottom}
   }
-  let a=at(0)
+  const pitched=enable&&!flat&&over>.16&&h.eaveCover
+  let a=at(0),previous
   for(let i=1;i<split.length;i++){
     const d=at(split[i])
     if(a.y>y+.001||d.y>y+.001){
@@ -324,8 +325,11 @@ export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth
         [d.u,d.outer-d.bottom,d.v],[a.u,a.outer-a.bottom,a.v],null,[.226,.226,.672,.672])
       b.face('paint',trim,[a.u,a.outer-a.bottom,a.v],[d.u,d.outer-d.bottom,d.v],
         [d.u,d.outer+H,d.v],[a.u,a.outer+H,a.v],null,[.48,.48,.739,.739])
-      b.face('paint',h.flashing,[a.u,a.outer+H,a.v],[d.u,d.outer+H,d.v],
-        [d.x,d.y+H+.007,d.z],[a.x,a.y+H+.007,a.z],null,[.76,.76,1,1])
+      if(!pitched||!pitchedEave(b,e,a,d,h)){
+        b.face('paint',h.flashing,[a.u,a.outer+H,a.v],[d.u,d.outer+H,d.v],
+          [d.x,d.y+H+.007,d.z],[a.x,a.y+H+.007,a.z],null,[.76,.76,1,1])
+      }
+      if(pitched&&previous&&a.y>Math.max(previous.y,d.y)+.033)vergeCap(b,e,a,h)
       if(flat){
         b.face('paint',h.flashing,[a.x,a.y-.016,a.z],[a.x,a.y+H+.007,a.z],
           [d.x,d.y+H+.007,d.z],[d.x,d.y-.016,d.z],null,[.321,.79,.79,.321])
@@ -342,6 +346,7 @@ export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth
         }
       }
     }
+    previous=a
     a=d
   }
 }

@@ -1,3 +1,4 @@
+import {wallSeat} from './architecture-foundation.js'
 import {shade} from '../mesh.js'
 import {clamp,hash,noise,within} from './world.js'
 import {fascia} from './roofs.js'
@@ -155,15 +156,15 @@ function windStrip(b,x,w,y,top,n,detail){
     for(let j=0;j<2;j++)line(b,x,lo+height*.241*j,.063,w,.018,0xbfc4b9)
   }
 }
-function cladding(b,e,low,top,p,sel){
+function cladding(b,e,low,top,p,sel,foot){
   const r=e.w*.5,l=-r,h=top-low
   const sill=Math.min(top-.161,low+clamp(h*.412,1.718,3.883))
   if(p.sheet){
-    field(b,l,r,low,sill,.001,sel%7===3?0x946253:0x9c9b91,sel%7===3?'archBrick':'plaster',.469)
+    field(b,l,r,foot,sill,.001,sel%7===3?0x946253:0x9c9b91,sel%7===3?'archBrick':'plaster',.469)
     field(b,l,r,sill,top,.01,p.cladding,'batten',.819)
     line(b,0,sill,.027,e.w,.074,shade(p.metal,.64))
   }else{
-    field(b,l,r,low,top,.003,p.cladding,'plaster',.498)
+    field(b,l,r,foot,top,.003,p.cladding,'plaster',.498)
     if(h>6.164)line(b,0,top-1.116,.024,e.w,.067,shade(p.cladding,.704))
   }
   line(b,0,top-.213,.035,e.w,.342,p.metal)
@@ -367,12 +368,13 @@ export function workshop(b,m,lines,base,skin,p){
     const {w,nx,nz,cx,cz}=e
     const grade=x=>b.ground(cx+nz*x,cz-nx*x)
     const low=Math.min(base,grade(-w*.5),grade(w*.5),grade(0))-.613
+    const foot=wallSeat(b,e,low)
     const rank=fronts.findIndex(q=>q.e===e)
     const active=rank>=0&&rank<count&&w>4.273
     const seed=hash(cx,cz,p.seed)
     b.at(cx,0,cz,e.yaw,()=>{
       if(b.level===2){
-        field(b,-w*.5,w*.5,low,y,0,finish.cladding)
+        field(b,-w*.5,w*.5,foot,y,0,finish.cladding)
         if(w>6.794){
           if(active){
             const n=Math.max(1,Math.floor(w/7.157))
@@ -386,7 +388,7 @@ export function workshop(b,m,lines,base,skin,p){
         }
         return
       }
-      cladding(b,e,low,y,finish,seed)
+      cladding(b,e,low,y,finish,seed,foot)
       if(active){
         doors(b,m,e,finish,{...fronts[rank],primary:rank===0},y,grade,rank?[]:names)
       }else if(w>4.526&&y-low>3.124){

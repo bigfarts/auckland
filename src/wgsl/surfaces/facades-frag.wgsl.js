@@ -2033,13 +2033,31 @@ ${Shading.distanceFade}
                     let arc = blind.y * 0.005f + 0.008f * blind.y * blind.y;
                     let seam3 = abs(blind.x - halfPane.x * offset2 + arc);
                     let fold = seam3 * (163f + 93f * row) - blind.y * 0.487f;
-                    pleatM = 0.716f + fine * (0.121f * sin(fold) + 0.054f * sin(1.722f * fold));
+                    // Match the broader folds visible in recessed house
+                    // windows even when fine pleats no longer resolve.
+                    let frequency = select(1.722f * fold, 0.261f * fold + 4.16f * panel, house);
+                    let wave = sin(frequency);
+                    pleatM = 0.716f + fine * (0.121f * sin(fold) + 0.054f * wave);
+                    if (house) {
+                        let coarse = 1f - smoothstep(0.011f, 0.031f, aa.x);
+                        pleatM += (0.158f * coarse - 0.054f * fine) * wave;
+                    }
                     coverM = band(seam3 - halfPane.x * gap2, aa.x);
                 }
                 let shade = 0.748f + 0.252f * smoothstep(-0.021f, 0.087f, halfPane.y - blind.y);
                 let fabric = mix(vec3f(0.056f, 0.052f, 0.046f), vec3f(0.199f, 0.201f, 0.186f),
                     vec3(0.334f * row + 0.666f * panel));
-                roomLight = mix(roomLight, fabric * (pleatM * shade), vec3(coverM));
+                var spill = shade;
+                if (house) {
+                    let rim = halfPane - abs(blind);
+                    let invTint = 1f / max(0.022f, diffuseColor.y);
+                    let fill = smoothstep(0.033f, 0.376f, reflectedLight.indirectDiffuse.y * invTint);
+                    let beam = smoothstep(0.022f, 0.793f, reflectedLight.directDiffuse.y * invTint);
+                    let revealLight = 0.62f + 0.38f * smoothstep(-0.012f, 0.091f, min(rim.x, rim.y));
+                    roomLight *= 0.916f + 0.282f * fill + 0.71f * beam;
+                    spill *= revealLight * (0.694f + 0.338f * fill + 0.658f * beam);
+                }
+                roomLight = mix(roomLight, fabric * (pleatM * spill), vec3(coverM));
             } else {
                 let roll2 = mix(0.31f * panel + 0.54f * tenant, 0.1f + 0.86f * row, 0.46f) * smoothstep(0.29f,
                     0.619f, tenant);
@@ -2049,7 +2067,8 @@ ${Shading.distanceFade}
                     vec3(cloth * select(0.863f, 0.747f, curtain)));
             }
         }
-        var paneColour = outgoingLight * 0.34f + mirror + roomLight * (1f - angle);
+        let scatter = select(0.34f, 0.119f, house);
+        var paneColour = outgoingLight * scatter + mirror + roomLight * (1f - angle);
         if (backed) {
             paneColour = roomLight * 1.174f;
         }

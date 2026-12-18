@@ -1,0 +1,158 @@
+// node test/architecture-infill.mjs [--all]
+// Run against the actual AKL2 and AKV2 payloads. No network or GPU.
+import assert from 'node:assert/strict'
+import {readFileSync,existsSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {district} from './district.mjs'
+import {District} from '../src/auckland/batch.js'
+import {homes} from '../src/auckland/homes.js'
+import {unpackSheet} from '../src/auckland/archive.js'
+import {Region,pathBounds,within} from '../src/auckland/world.js'
+import {corners,edges,openingHeight,houseWall} from '../src/auckland/roofs.js'
+import {structureStamp} from '../src/auckland/architecture-plan-stamp.js'
+import {infillPages} from '../src/auckland/architecture-infill-data.js'
+import {infillPage} from '../src/auckland/architecture-infill.js'
+import {applyReconciliation} from '../src/auckland/architecture-reconcile.js'
+import {registeredBuildings} from '../src/auckland/architecture-registration.js'
+import {blocks,outlook} from '../src/auckland/outlook-build.js'
+
+const read=key=>{
+  const path='Auckland-data/'+key+'.js'
+  if(existsSync(path))return gunzipSync(Buffer.from(readFileSync(path,'utf8').split('"')[3],'base64'))
+}
+function area(path){
+  let a=0
+  for(let i=0,j=path.length-2;i<path.length;j=i,i+=2)a+=path[i]*path[j+1]-path[j]*path[i+1]
+  return a*.005
+}
+const peak=q=>Math.max(...q.filter((_,k)=>k%5===2))
+const keys=Object.keys(infillPages),all=process.argv.includes('--all')
+const seen=new Set(),examples=[]
+let probes=0,schools=0,houses=0,refitted=0,heights=0,pages=0,beforeFaces=0,afterFaces=0
+for(let keyIndex=0;keyIndex<keys.length;keyIndex++){
+  const key=keys[keyIndex],[i,j]=key.split('_').map(Number)
+  const [n,size,...entries]=infillPage(i,j)
+  if(!all&&keyIndex%27&&!entries.some(row=>row[3][6]===7||row[6]))continue
+  const raw=read('sheets/'+key),survey=read('roofs/'+key)
+  const source=new Map(JSON.parse(raw.subarray(-raw.readUInt32LE(16))).b.map(r=>[r[0],r]))
+  const roof=survey?JSON.parse(survey):{}
+  const sheet=unpackSheet(raw,false,survey)
+  const region=new Region(new Map([[key,sheet]]))
+  const near=new Map(sheet.b.map(r=>[r[0],r]))
+  const ptr=read('outlook/'+key),pos=16+14*ptr.readUInt32LE(8)
+  assert.equal(n,ptr.readUInt32LE(pos))
+  assert.equal(size,ptr.readUInt32LE(pos+4))
+  const p=ptr.subarray(pos+8,pos+8+16*n+size)
+  const rows=registeredBuildings(i,j,p,n,size)
+  const badSize=registeredBuildings(i,j,p,n,size+1)
+  const {city}=outlook(ptr,false)
+  const used=new Uint8Array(n)
+  for(const k of city.index){
+    assert(k<city.position.length/3)
+    if(k<n)used[k]=1
+  }
+  for(const [first,count,,old,ring,stamp,fit] of entries){
+    const id=old[0],before=source.get(id),r=near.get(id)
+    assert(id< -1e11&&!seen.has(id))
+    seen.add(id)
+    assert.equal(structureStamp(before),stamp)
+    assert.deepEqual(before[1],old[1])
+    assert(before[1].every(value=>value%10===5))
+    assert(!before[10]?.length&&!before[11]?.length)
+    assert.deepEqual(before.slice(2,9),r.slice(2,9))
+    assert.deepEqual(r[1],ring)
+    assert.deepEqual(old[12],roof[id])
+    assert(area(ring)/area(old[1])>1.06&&area(ring)/area(old[1])<2.36)
+    const after=edges(corners(ring,sheet)),prior=edges(corners(old[1],sheet))
+    assert(after.length>=4&&after.every(e=>e.w>=1.35))
+    for(let k=0;k<after.length;k++){
+      const a=after[k],b=after[(k+1)%after.length]
+      assert(Math.abs(a.nx*b.nx+a.nz*b.nz)<.138,'Non-orthogonal join on '+id)
+    }
+    if(Array.isArray(old[9])){
+      assert.equal(houseWall(old,corners(old[1],sheet),prior),houseWall(r,corners(ring,sheet),after))
+    }
+    assert(!used.subarray(first,first+count).includes(1),'Visible historical geometry '+id)
+    assert(!badSize?.some(q=>q.first===first))
+    const active=rows.filter(q=>q.first===first)
+    assert.equal(active.length,1)
+    assert.equal(active[0].end,first+count)
+    for(const k of [0,1,2,3,4,6,7,8,12])assert.deepEqual(active[0].r[k],r[k])
+    if(fit){
+      assert.equal(peak(old[12]),peak(fit))
+      assert.deepEqual(fit,r[12])
+      refitted++
+    }
+    const m=pathBounds(ring,.1,sheet.x,sheet.z)
+    assert([...region.houses(m.x,m.z,.01)].some(h=>h.id===id))
+    const a=openingHeight({r:old,s:sheet},prior)
+    const b=openingHeight({r,s:sheet},after)
+    let newArea=0
+    for(let x=m.a+.27;x<m.c;x+=.69)for(let z=m.b+.26;z<m.d;z+=.69){
+      if(!within(ring,x-sheet.x,z-sheet.z,.1))continue
+      if(!within(old[1],x-sheet.x,z-sheet.z,.1)){
+        assert(region.blocked(x,z,0,h=>h.id===id),'New owner missing from collision')
+        newArea++
+      }else if(old[12]&&!fit){
+        assert(Math.abs(a(x,z)-b(x,z))<.001,'Unintended ridge drift on '+id)
+        heights++
+      }
+    }
+    assert(newArea>0)
+    probes+=newArea
+    // Re-running the same survey must be harmless. A later survey
+    // changing the base, ring, height or measured ridge must win.
+    const mismatch=structuredClone(old)
+    mismatch[1][0]++
+    for(const next of [mismatch,r,[...old.slice(0,3),old[3]+1,...old.slice(4)]]){
+      const saved=structuredClone(next)
+      applyReconciliation(i,j,[next])
+      assert.deepEqual(next,saved)
+    }
+    if(fit){
+      const altered=structuredClone(old)
+      altered[12][0]++
+      applyReconciliation(i,j,[altered])
+      assert.deepEqual(altered[1],old[1])
+    }
+    if(r[6]===7)schools++
+    if(r[6]===1||r[6]===2)houses++
+    if(r[6]===7||keyIndex%27===0&&first===entries[0][0]||fit&&refitted%7===1)
+      examples.push([m.x,m.z,id])
+  }
+  beforeFaces+=blocks([[i,j,entries.map(q=>q[3])]]).index.length/3
+  afterFaces+=blocks([[i,j,entries.map(q=>rows.find(s=>s.first===q[0]).r)]]).index.length/3
+  const first=entries[0][0]
+  p[first]^=1
+  assert(!registeredBuildings(i,j,p,n,size)?.some(q=>q.first===first))
+  pages++
+}
+assert(schools>0&&houses>0&&refitted>0&&heights>100)
+if(all){
+  assert.equal(pages,348)
+  assert.equal(seen.size,826)
+  assert.equal(schools,5)
+  assert.equal(refitted,46)
+  assert(afterFaces<=beforeFaces*1.05)
+}
+
+// Native district batches with the corrected spatial owner at all
+// three walking LODs, including neighbourhood and education samples.
+const {world,area:load}=district()
+let triangles=0
+for(const [x,z,id] of examples){
+  load(x,z,140)
+  assert([...world.houses(x,z,.5)].some(h=>h.id===id))
+  for(const level of [0,1,2]){
+    const b=new District(world,x-.5,z-.5,1,level,1)
+    homes(b)
+    const result=b.finish()
+    assert(result.parts.length,'Missing walking mesh '+id)
+    for(const part of result.parts){
+      assert(part.p.every(Number.isFinite)&&part.u.every(Number.isFinite))
+      assert(part.i.length%3===0&&part.i.every(q=>3*q<part.p.length))
+      triangles+=part.i.length/3
+    }
+  }
+}
+console.log({pages,buildings:seen.size,houses,schools,refitted,heights,probes,beforeFaces,afterFaces,examples:examples.length,triangles})

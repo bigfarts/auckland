@@ -6,7 +6,7 @@ import {registeredPages} from './architecture-registration-data.js'
 import {shapeHash} from './architecture-clearance.js'
 import {applyInstitution} from './architecture-institution-use.js'
 import {applyReconciliation} from './architecture-reconcile.js'
-import {gunzipSync} from '../../vendor/three/fflate.module.js'
+import {infillPage,readRegistration} from './architecture-infill.js'
 
 export function surveyBuildings(i,j,rows){
   // Sparse array slots acquire nulls in JSON, notably before slot 14
@@ -21,15 +21,13 @@ export function surveyBuildings(i,j,rows){
   return rows
 }
 
-function unpack(data){
-  if(typeof data!=='string')return data
-  const raw=atob(data),bytes=new Uint8Array(raw.length)
-  for(let k=0;k<raw.length;k++)bytes[k]=raw.charCodeAt(k)
-  return JSON.parse(new TextDecoder().decode(gunzipSync(bytes)))
+export function registeredBuildings(i,j,p,n,size,prior){
+  const page=readRegistration(registeredPages[i+'_'+j])
+  const current=applyRanges(page,i,j,p,n,size,prior)
+  return applyRanges(infillPage(i,j),i,j,p,n,size,current)
 }
 
-export function registeredBuildings(i,j,p,n,size,prior){
-  const page=unpack(registeredPages[i+'_'+j])
+function applyRanges(page,i,j,p,n,size,prior){
   if(!page||page[0]!==n||page[1]!==size)return prior
   let rows
   for(let k=2;k<page.length;k++){

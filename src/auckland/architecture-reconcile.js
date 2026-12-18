@@ -3,6 +3,7 @@
 // all share one owner and the same entrances.
 import {outlinePages} from './architecture-reconcile-data.js'
 import {structureStamp} from './architecture-plan-stamp.js'
+import {applyInfill} from './architecture-infill.js'
 import {recoverRoof} from './architecture-recovery.js'
 
 function origin(p){
@@ -39,6 +40,7 @@ function rebase(r,p){
 // Edits are accepted only against the contour and base actually audited.
 // A newer survey, an already-repaired plan or a different courtyard wins.
 export function applyReconciliation(i,j,rows){
+  applyInfill(i,j,rows,rebase)
   const page=outlinePages[i+'_'+j]
   if(!page)return
   const byId=new Map(page.map(q=>[q[0],q]))

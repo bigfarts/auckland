@@ -1,3 +1,4 @@
+import {wallSeat} from './architecture-foundation.js'
 import {clamp,hash} from './world.js'
 import {corners,edges} from './roofs.js'
 import {profile} from './architecture-elevation.js'
@@ -167,7 +168,8 @@ function outside(b,e,p,roof,m,plinth){
     const {l,r,low,high,parts,ridge}=g
     const outer=section(e,l,r)
     const foot=b.level===3?base-6.86:
-      Math.min(base,b.ground(outer.x,outer.z),b.ground(outer.u,outer.v),b.ground(outer.cx,outer.cz))-.675
+      wallSeat(b,outer,Math.min(base,b.ground(outer.x,outer.z),b.ground(outer.u,outer.v),
+        b.ground(outer.cx,outer.cz))-.675)
     const floor=publicDoors.length?publicDoors[0].y:
       p.curved?entries(m.id,p.axis)[0].y:Math.min(base,low-.123)
     const arcade=publicDoors.length>=2&&groups.length===1&&loggia(b,e,p,publicDoors,low,foot)

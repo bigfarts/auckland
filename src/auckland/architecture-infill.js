@@ -1,0 +1,52 @@
+// These sheets store an original AKV2 span and its audited contour
+// together. Leave archived LINZ/OSM rings, terraces and all unselected
+// inferred buildings alone. One small decode serves the whole sheet.
+import {gunzipSync} from '../../vendor/three/fflate.module.js'
+import {infillPages} from './architecture-infill-data.js'
+import {structureStamp} from './architecture-plan-stamp.js'
+
+export function readRegistration(data){
+  if(typeof data!=='string')return data
+  const raw=atob(data),bytes=new Uint8Array(raw.length)
+  for(let k=0;k<raw.length;k++)bytes[k]=raw.charCodeAt(k)
+  return JSON.parse(new TextDecoder().decode(gunzipSync(bytes)))
+}
+
+const cache=new Map()
+export function infillPage(i,j){
+  const key=i+'_'+j,raw=infillPages[key]
+  if(!raw)return
+  let page=cache.get(key)
+  if(!page){
+    page=readRegistration(raw)
+    page.byId=new Map(page.slice(2).map(q=>[q[3][0],q]))
+    if(cache.size>=16)cache.delete(cache.keys().next().value)
+    cache.set(key,page)
+  }
+  return page
+}
+
+export function applyInfill(i,j,rows,rebase){
+  const page=infillPage(i,j)
+  if(!page)return
+  for(const r of rows){
+    const edit=page.byId.get(r[0])
+    if(!edit||structureStamp(r)!==edit[5])continue
+    const [,,,source,path,,refit]=edit
+    if(r[10]?.length||r[13]?.length||r[14]?.length||
+       r[3]!==source[3]||r[4]!==source[4]||r[6]!==source[6]||
+       r[7]!==source[7]||r[8]!==source[8])continue
+    // Preserve any newer survey. Both sides of a fitted ridge replacement
+    // use the same measured peak, but the new origin is already rebased.
+    const shape=source[12]
+    if(r[12]?.length&&(r[12].length!==shape?.length||r[12].some((v,k)=>v!==shape[k])))continue
+    if(shape){
+      r[9]??=''
+      r[10]??=[]
+      r[11]??=[]
+      r[12]=refit?refit.slice():shape
+      if(!refit)rebase(r,path)
+    }
+    r[1]=path.slice()
+  }
+}
