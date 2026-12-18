@@ -69,11 +69,11 @@ try{
   const data=await page.evaluate(()=>{
     const p=view.camera.position,[x,z]=region.toRegion(p.x,p.z)
     const centre=region.light.centre
-    return {frames:trace,gl:view.renderer.getContext().getError(),
+    return {frames:trace,gpuErrors:view.gpu.stats.active?view.gpu.stats.errors.length+view.gpu.stats.missed:-1,
       shadow:!!view.overview.worldSun.value,rapid:region.rapidPatch,
       offset:centre?Math.max(Math.abs(x-centre.x),Math.abs(z-centre.z)):null}
   })
-  assert.equal(data.gl,0)
+  assert.equal(data.gpuErrors,0)
   assert.ok(data.shadow,'The district shadow must be ready on stopping')
   assert.ok(!data.rapid,'The fast travel paint must be replaced on stopping')
   if(data.offset!==null)assert.ok(data.offset<=8.21,'The light grid must still cover the eye')

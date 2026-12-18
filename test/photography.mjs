@@ -114,7 +114,7 @@ try{
   const info=await page.evaluate(()=>{
     const {x,z}=view.camera.position
     return {pose:region.toRegion(x,z),blocks:region.groups.size,faces:view.info.triangles,
-      error:view.renderer.getContext().getError()}
+      error:view.gpu.stats.active?view.gpu.stats.errors.length+view.gpu.stats.missed:-1}
   })
   assert.ok(Math.hypot(info.pose[0]+105.4,info.pose[1]+3563.13)<1)
   assert.ok(info.blocks>100&&info.faces>1000000)

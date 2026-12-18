@@ -1,4 +1,5 @@
 // Measure stability above and below the horizon with the camera at rest.
+import {installScreenCapture} from './webgpu-frames.mjs'
 import {chromium} from 'playwright-core'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
@@ -16,10 +17,11 @@ try{
   url.searchParams.set('debug','')
   url.searchParams.set('q','1')
   url.searchParams.set('display','sdr')
+  await page.addInitScript(installScreenCapture)
   await page.goto(url.href)
   await page.waitForFunction(()=>window.view?.info?.breeze>=12,null,{timeout:90000})
   const {status,pixels}=await page.evaluate(async()=>{
-    const gl=view.renderer.getContext(),frames=[],seen=new Set()
+    const frames=[],seen=new Set()
     const colours=()=>new Uint8Array(256*120*4)
     const error=(a,b)=>{
       let sum=0
@@ -35,10 +37,13 @@ try{
       last=t
       seen.add(t)
       const leaves=colours(),paving=colours(),panel=wing(),wagon=wing()
-      gl.readPixels(592,726,256,120,gl.RGBA,gl.UNSIGNED_BYTE,leaves)
-      gl.readPixels(592,92,256,120,gl.RGBA,gl.UNSIGNED_BYTE,paving)
-      gl.readPixels(1156,279,96,64,gl.RGBA,gl.UNSIGNED_BYTE,panel)
-      gl.readPixels(259,264,96,64,gl.RGBA,gl.UNSIGNED_BYTE,wagon)
+      // Enqueue all four samples before yielding this animation frame.
+      await Promise.all([
+        view.gpu.read(null,592,726,256,120,leaves),
+        view.gpu.read(null,592,92,256,120,paving),
+        view.gpu.read(null,1156,279,96,64,panel),
+        view.gpu.read(null,259,264,96,64,wagon)
+      ])
       frames.push({leaves,paving,panel,wagon})
     }
     function sample(name,stride){
@@ -49,7 +54,7 @@ try{
       panelInstant:sample('panel',1),panelLong:sample('panel',26),wagonLong:sample('wagon',26),
       topInstant:sample('leaves',1),topLong:sample('leaves',26),
       streetInstant:sample('paving',1),streetLong:sample('paving',26)},
-      pixels:view.renderer.domElement.toDataURL('image/jpeg',.978).split(',')[1]}
+      pixels:await screenJPEG(.978)}
   })
   await mkdir('screens',{recursive:true})
   await writeFile('screens/resting.jpg',Buffer.from(pixels,'base64'))

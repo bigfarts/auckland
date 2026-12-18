@@ -18,7 +18,7 @@ function free(quad){quad.material.dispose();quad.dispose()}
 
 // Read a small central metering patch in log depth. A branch crossing
 // the centre of an otherwise open view should not take over the focus.
-function focusDistance(renderer,frame,camera){
+async function focusDistance(renderer,gpu,frame,camera){
   const screen=new T.WebGLRenderTarget(11,11,{depthBuffer:false})
   const probe=pass({depth:{value:frame.depthTexture},clip:{value:new T.Vector2(camera.near,camera.far)}},`
     varying vec2 uv0;
@@ -35,7 +35,7 @@ function focusDistance(renderer,frame,camera){
   try{
     renderer.setRenderTarget(screen)
     probe.render(renderer)
-    renderer.readRenderTargetPixels(screen,0,0,11,11,values)
+    await gpu.read(screen,0,0,11,11,values)
     const distances=[]
     for(let y=0;y<11;y++)for(let x=0;x<11;x++){
       if((x-5)**2+(y-5)**2<29)distances.push(values[4*(x+11*y)])
@@ -128,13 +128,13 @@ export function photoTiles(width,height,limit=2776){
 }
 
 export async function photograph(view,options={}){
-  const {renderer,camera,target,history,draw,quality,hdr,lens,uniforms}=view
+  const {renderer,gpu,camera,target,history,draw,quality,hdr,lens,uniforms}=view
   const {edge=[2304,3840,6000][quality],samples=[9,16,24][quality],
-    limit=Math.min(2776,renderer.capabilities.maxTextureSize-320),
+    limit=Math.min(2776,(gpu.limits?.maxTextureDimension2D??8192)-320),
     progress=()=>{},signal,exr=false,gainMap=hdr}=options
   const checked=()=>{
     signal?.throwIfAborted()
-    if(renderer.getContext().isContextLost())throw Error('Graphics context lost')
+    if(!gpu.stats.active)throw Error('WebGPU device unavailable')
   }
   checked()
   const aspect=camera.aspect
@@ -149,7 +149,8 @@ export async function photograph(view,options={}){
   const extra=map?.getContext('2d',{alpha:false})
   // Refresh the focus and meter at the full frame, never per tile.
   draw(0)
-  const focus=focusDistance(renderer,target,camera)
+  const focus=await focusDistance(renderer,gpu,target,camera)
+  checked()
   const linear=exr?negative(width,height,focus,camera.fov):null
   const origin=camera.position.clone(),offset=new T.Vector3()
   const old=history.slice(),W=target.width,H=target.height
@@ -198,7 +199,7 @@ export async function photograph(view,options={}){
       }
       if(linear){
         const rgba=new Uint16Array(w*h*4)
-        await renderer.readRenderTargetPixelsAsync(image,left-x,m-h-top+y,w,h,rgba)
+        await gpu.read(image,left-x,m-h-top+y,w,h,rgba)
         checked()
         await linear.append(left,top,w,h,rgba,checked)
         continue
@@ -212,7 +213,7 @@ export async function photograph(view,options={}){
       for(const ctx of extra?[context,extra]:[context]){
         lensUniforms.recordGain.value=ctx===extra
         final.render(renderer)
-        await renderer.readRenderTargetPixelsAsync(colour,left-x,m-h-top+y,w,h,pixels)
+        await gpu.read(colour,left-x,m-h-top+y,w,h,pixels)
         checked()
         for(let k=0;k<h;k++){
           const source=(h-1-k)*stride

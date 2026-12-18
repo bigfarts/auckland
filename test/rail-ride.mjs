@@ -12,7 +12,7 @@ const moving=process.argv.includes('--motion')
 const touch=process.argv.includes('--touch')
 if(!moving)url.searchParams.set('trains','still')
 const browser=await chromium.launch({channel:'chrome',headless:true,
-  args:['--enable-gpu','--ignore-gpu-blocklist','--enable-webgl']})
+  args:['--enable-gpu','--ignore-gpu-blocklist']})
 const page=await browser.newPage({viewport:touch?{width:390,height:844}:{width:978,height:628},
   reducedMotion:'reduce',isMobile:touch,hasTouch:touch})
 const errors=[]

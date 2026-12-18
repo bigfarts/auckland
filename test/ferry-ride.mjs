@@ -13,7 +13,7 @@ const out=process.env.OUT
 if(out)await mkdir(out,{recursive:true})
 const errors=[]
 const browser=await chromium.launch({channel:'chrome',headless:true,
-  args:['--enable-gpu','--ignore-gpu-blocklist','--enable-webgl']})
+  args:['--enable-gpu','--ignore-gpu-blocklist']})
 try{
   const page=await browser.newPage({reducedMotion:'reduce',hasTouch:touch,isMobile:touch,
     viewport:touch?{width:390,height:844}:{width:1240,height:796}})
@@ -33,11 +33,11 @@ try{
       const y=region.floor(p.x,p.z)
       const r=document.getElementById('ride').getBoundingClientRect()
       return {x,z,yaw,aboard:c?.aboard,route:c?.route,seconds:sim.second,blocked:region.blocked(p.x,p.z,y),
-        offset:p.y-y,gl:view.renderer.getContext().getError(),
+        offset:p.y-y,gpuErrors:view.gpu.stats.active?view.gpu.stats.errors.length+view.gpu.stats.missed:-1,
         fits:r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight}
     })
     console.log(name,Math.round(state.seconds),state.route,state.x.toFixed(2),state.z.toFixed(2))
-    assert.equal(state.gl,0,name+' GL error')
+    assert.equal(state.gpuErrors,0,name+' WebGPU error')
     assert.ok(state.fits,name+' prompt must fit')
     assert.equal(state.blocked,false,name+' clear standing room')
     assert.ok(Math.abs(state.offset-1.67)<.08,name+' eye height follows the deck')

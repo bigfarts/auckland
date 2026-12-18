@@ -148,14 +148,14 @@ export function createSky(view,quality){
       w.sunOcclusion.value=0
       return
     }
-    if((pending&&!instant)||!renderer.readRenderTargetPixelsAsync)return
+    if(pending&&!instant)return
     const id=++serial,data=new Uint8Array(16)
     const c=camera.position,b=w.cloudShadowBox.value
     const scale=(c.y-b.w)/Math.max(.035,light.y)
     const lower=d=>Math.min(size-2,Math.max(0,Math.round((.5+d*b.z)*size)-1))
     const ix=lower(c.x-b.x-scale*light.x),iz=lower(c.z-b.y-scale*light.z)
     pending=true
-    renderer.readRenderTargetPixelsAsync(shade,ix,iz,2,2,data).then(()=>{
+    view.gpu.read(shade,ix,iz,2,2,data).then(()=>{
       if(closed||w.weatherMode.value<.5||id!==serial)return
       const raw=(data[0]+data[4]+data[8]+data[12])/(4*255)
       const next=w.sunOcclusion.value+(raw-w.sunOcclusion.value)*(instant?1:.54)

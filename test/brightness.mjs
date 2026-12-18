@@ -18,13 +18,13 @@ try{
   await ready()
   await page.waitForFunction(()=>view.info.displayHDR)
   const measure=async()=>{
-    const result=await page.evaluate(()=>{
-      const gl=view.renderer.getContext(),source=view.renderer.domElement
-      const output=document.getElementById('extended')
+    const result=await page.evaluate(async()=>{
+      const output=view.renderer.domElement
       const config=output.getContext('webgpu').getConfiguration()
-      const data=new Float32Array(source.width*source.height*4)
-      view.draw(0)
-      gl.readPixels(0,0,source.width,source.height,gl.RGBA,gl.FLOAT,data)
+      const bits=new Uint16Array(output.width*output.height*4)
+      const frame=view.draw(0)
+      await view.gpu.read(null,0,0,output.width,output.height,bits)
+      const data=new Float16Array(bits.buffer)
       const sample=[0,0,0]
       let high=0,peak=0
       for(let i=0;i<data.length;i+=4){
@@ -35,7 +35,8 @@ try{
       }
       const size=[output.width,output.height]
       return {peak,high,sample,format:config.format,mode:config.toneMapping.mode,
-        half:gl.drawingBufferFormat===gl.RGBA16F,error:gl.getError(),size,source:[source.width,source.height]}
+        half:view.gpu.hdr&&view.info.displayHDR,error:view.gpu.stats.active?view.gpu.stats.errors.length+view.gpu.stats.missed:-1,
+        size,source:[frame.width,frame.height]}
     })
     console.log('Extended range',result.size,result.peak,result.high)
     assert.equal(result.error,0)
@@ -55,10 +56,16 @@ try{
   const toggle=page.locator('#displayHDR')
   await toggle.uncheck()
   await ready()
-  assert.ok(await page.evaluate(()=>{
-    const gl=view.renderer.getContext()
-    return !view.info.displayHDR&&document.getElementById('extended').hidden&&
-      gl.drawingBufferFormat===gl.RGBA8&&gl.getError()===0
+  assert.ok(await page.evaluate(async()=>{
+    const {gpu,renderer}=view
+    const canvas=renderer.domElement
+    const config=canvas.getContext('webgpu').getConfiguration()
+    view.draw(0)
+    const image=new Uint8Array(32*32*4)
+    await gpu.read(null,(canvas.width>>1)-16,(canvas.height>>1)-16,32,32,image)
+    return !view.info.displayHDR&&!gpu.hdr&&gpu.stats.active&&!gpu.stats.errors.length&&
+      config.format===navigator.gpu.getPreferredCanvasFormat()&&config.toneMapping?.mode!=='extended'&&
+      image.some((v,i)=>i%4!==3&&v>0)
   }))
   await toggle.check()
   await ready()

@@ -2,8 +2,9 @@ import * as T from '../../vendor/three/three.module.js'
 import {cloudAtlas} from './sky-weather-celestial.js'
 
 // The catalogue contains J2000 equatorial directions, V magnitude and
-// approximate spectral colour. Keep these as points, so a star occupies
-// the correct fraction of a pixel even in a narrow field of view.
+// approximate spectral colour. WebGPU points have a fixed footprint.
+// Give each direction an instanced quad in clip space, retaining the
+// measured angular size and the same subpixel core and halo.
 const colours=[
   [.596,.741,1.], [.668,.799,1.], [.839,.899,1.], [.964,.962,1.],
   [1.,.932,.825], [1.,.852,.669], [1.,.732,.55], [1.,.69,.472]
@@ -23,21 +24,27 @@ function catalogue(bytes){
     light.set(colours[rows.getUint8(i*6+5)],4*i)
     light[4*i+3]=rows.getUint8(i*6+4)/32-2
   }
-  const points=new T.BufferGeometry()
-  points.setAttribute('position',new T.BufferAttribute(position,3))
-  points.setAttribute('starlight',new T.BufferAttribute(light,4))
-  return points
+  const stars=new T.InstancedBufferGeometry()
+  stars.setIndex([0,1,2,0,2,3])
+  stars.setAttribute('starCorner',new T.Float32BufferAttribute([-.5,-.5,.5,-.5,.5,.5,-.5,.5],2))
+  stars.setAttribute('position',new T.InstancedBufferAttribute(position,3))
+  stars.setAttribute('starlight',new T.InstancedBufferAttribute(light,4))
+  stars.instanceCount=count
+  return stars
 }
 
 const vertexShader=cloudAtlas+`
   attribute vec4 starlight;
+  attribute vec2 starCorner;
+  uniform vec2 starPixel;
+  varying vec2 starOffset;
   uniform mat3 pole;
   uniform vec3 sunVector,moonVector;
   uniform float cityGlow,weatherTime,angularPixels;
   varying vec4 source;
   void main(){
     vec3 d=pole*position;
-    gl_PointSize=1.;
+    starOffset=starCorner;
     gl_Position=vec4(2.,2.,2.,1.);
     source=vec4(0.);
     if(d.y<=0.)return;
@@ -54,6 +61,12 @@ const vertexShader=cloudAtlas+`
     float bend=radians(.017/tan(radians(altitude+10.3/(altitude+5.11))));
     d.y+=bend;
     d=normalize(d);
+    vec4 centre=projectionMatrix*vec4(mat3(viewMatrix)*d,1.);
+    float highlight=smoothstep(.0,3.,2.-mag);
+    vec2 span=(6.39+3.42*highlight)*angularPixels*starPixel;
+    // Cull only when the whole footprint misses this lens or photo tile.
+    // Avoid four identical sets of cloud taps for stars behind the eye.
+    if(centre.w<=0.||any(greaterThan(abs(centre.xy),centre.ww*(1.+.5*span))))return;
     float transmittance=skySample(d).a;
     if(transmittance<.004)return;
     float path=max(.0,1./(d.y+.028)-.975);
@@ -61,19 +74,17 @@ const vertexShader=cloudAtlas+`
     float flicker=sin(4.33*weatherTime+phase)*cos(7.65*weatherTime-phase*.691);
     float radiant=.593*exp2(-.899*mag)*eye*transmittance;
     radiant*=1.+flicker*(.069+.145*(1.-d.y));
-    float highlight=smoothstep(.0,3.,2.-mag);
-    float disc=(6.39+3.42*highlight)*angularPixels;
-    gl_PointSize=disc;
-    gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*d,1.)).xyww;
+    gl_Position=centre.xyww;
+    gl_Position.xy+=starCorner*span*centre.w;
     vec3 colour=starlight.rgb*exp(-vec3(.087,.147,.22)*path);
     source=vec4(colour*radiant,highlight);
   }
 `
 const fragmentShader=`
+  varying vec2 starOffset;
   varying vec4 source;
   void main(){
-    vec2 offset=gl_PointCoord-.5;
-    float r2=dot(offset,offset);
+    float r2=dot(starOffset,starOffset);
     float core=exp(-47.*r2);
     float halo=.041*exp(-14.*r2)*source.w;
     gl_FragColor=vec4((core+halo)*source.rgb,1.);
@@ -117,22 +128,23 @@ export function starLight(view,inputs,url){
   const moonBody=new T.Matrix3()
   inputs.moonBody={value:moonBody}
   inputs.pole={value:pole}
-  const angularPixels={value:1}
+  const angularPixels={value:1},starPixel={value:new T.Vector2()}
   let group,loading=false,closed=false,visible=false
   let time,site
   function mount(buffer){
     if(closed)return
     const material=new T.ShaderMaterial({
-      vertexShader,fragmentShader,uniforms:{...inputs,pole:{value:pole},angularPixels},
+      vertexShader,fragmentShader,uniforms:{...inputs,pole:{value:pole},angularPixels,starPixel},
       blending:T.AdditiveBlending,depthWrite:false
     })
-    group=new T.Points(catalogue(buffer),material)
+    group=new T.Mesh(catalogue(buffer),material)
     group.frustumCulled=false
     group.name='Southern stars'
     group.renderOrder=101
     group.visible=visible
     group.onBeforeRender=(renderer,scene,camera)=>{
       const height=renderer.getCurrentViewport(pixels).w
+      starPixel.value.set(2/Math.max(1,pixels.z),2/Math.max(1,height))
       angularPixels.value=T.MathUtils.clamp(height*camera.projectionMatrix.elements[5]*.00042,.961,2.45)
     }
     view.scene.add(group)

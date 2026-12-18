@@ -1,6 +1,7 @@
 // node test/sky-weather.mjs checks the survey tables and transformations.
-// URL=http://127.0.0.1:5196/ Q=1 node test/sky-weather.mjs adds WebGL checks.
+// URL=http://127.0.0.1:5196/ Q=1 node test/sky-weather.mjs adds WebGPU checks.
 // Add PHOTO=1 to verify high-resolution captures and cancellation.
+import {installManualFrames} from './webgpu-frames.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {DataUtils,HalfFloatType,Matrix3,Vector2,Vector3,Vector4} from 'three'
@@ -188,7 +189,7 @@ if(process.env.URL){
     const page=await browser.newPage({viewport:{width:1080,height:640},reducedMotion:'reduce'})
     page.on('pageerror',e=>errors.push(e.message))
     page.on('console',m=>{
-      if(m.type()==='error'||/INVALID_OPERATION|feedback loop/.test(m.text()))errors.push(m.text().slice(0,640))
+      if(m.type()==='error'||/GPUValidationError/.test(m.text()))errors.push(m.text().slice(0,640))
     })
     await page.addInitScript(()=>{
       addEventListener('error',e=>window._weatherLoadError=e.message)
@@ -196,6 +197,7 @@ if(process.env.URL){
     })
     const url=process.env.URL+'?debug&probes=0&traffic=0&q='+quality+
       '&weather=original&here=-458,-3346,-2.518,-.154,97.7,39.8'
+    await page.addInitScript(installManualFrames)
     await page.goto(url,{waitUntil:'domcontentloaded',timeout:120000})
     try{
       await page.waitForFunction(()=>window._weatherLoadError||window.view?.sky&&view.climate&&window.region,null,{timeout:120000})
@@ -214,41 +216,41 @@ if(process.env.URL){
     })
     assert.deepEqual(first,[0,null,false])
     await page.waitForFunction(()=>view.sky.ready,null,{timeout:30000})
-    const maps=await page.evaluate(()=>{
+    const maps=await page.evaluate(()=>manualFrames(async()=>{
       const {renderer,weather:w,climate,sky,scene,info}=view
       const sphere=scene.children.find(n=>n.renderOrder===100).material
       const original=renderer.getRenderTarget()
-      function read(texture,x=.5,y=.5){
+      async function read(texture,x=.5,y=.5){
         const rt=texture.renderTarget
         const data=info.hdr?new Uint16Array(256):new Uint8Array(256)
-        renderer.readRenderTargetPixels(rt,Math.round((rt.width-8)*x),Math.round((rt.height-8)*y),8,8,data)
+        await view.gpu.read(rt,Math.round((rt.width-8)*x),Math.round((rt.height-8)*y),8,8,data)
         if(info.hdr&&data.some(v=>(v&0x7c00)===0x7c00))throw Error('Nonfinite radiance')
         return data.some((v,i)=>i%4!==3&&v!==0)
       }
-      function density(){
+      async function density(){
         const rt=w.cloudShadow.value.renderTarget
         const data=new Uint8Array(rt.width*rt.height*4)
-        renderer.readRenderTargetPixels(rt,0,0,rt.width,rt.height,data)
+        await view.gpu.read(rt,0,0,rt.width,rt.height,data)
         let sum=0
         for(let i=0;i<data.length;i+=4)sum+=data[i]
         return sum/(255*rt.width*rt.height)
       }
-      function change(weather,hours,layers){
+      async function change(weather,hours,layers){
         climate.set({weather,hours,layers,immediate:true})
         sky.update(true)
         return density()
       }
-      const sunrise=density(),skyMap=w.weatherSky.value
-      const clear=change('clear',13),cloud=change('broken',13)
+      const sunrise=await density(),skyMap=w.weatherSky.value
+      const clear=await change('clear',13),cloud=await change('broken',13)
       const footprint=w.cloudShadowBox.value.clone()
       const target=renderer.getRenderTarget()
       const reuse=!sky.update(false)
-      const light=read(skyMap,.51,.78)&&read(skyMap,.21,.98)&&read(sphere.uniforms.skyFocus.value,.5,.72)
-      const rain=change('squall',13)
-      function inversion(){
+      const light=await read(skyMap,.51,.78)&&await read(skyMap,.21,.98)&&await read(sphere.uniforms.skyFocus.value,.5,.72)
+      const rain=await change('squall',13)
+      async function inversion(){
         const rt=w.cloudShadow.value.renderTarget,size=rt.width
         const data=new Uint8Array(size*size*4)
-        renderer.readRenderTargetPixels(rt,0,0,size,size,data)
+        await view.gpu.read(rt,0,0,size,size,data)
         // Both spare channels must tile under wind advection, independent
         // of the shadow camera's origin and daylight availability.
         let seam=0
@@ -268,17 +270,17 @@ if(process.env.URL){
         }
         return {seam,span}
       }
-      change('mist',13)
-      const layer=inversion()
-      change('mist',.5)
-      const night=inversion()
+      await change('mist',13)
+      const layer=await inversion()
+      await change('mist',.5)
+      const night=await inversion()
       // Sky alpha records transmission through all three decks. The
       // shadow pass alone would miss a residual photographic cirrus veil.
-      function highCloud(record){
+      async function highCloud(record){
         const rt=skyMap.renderTarget
         const n=rt.width*16
         const data=info.hdr?new Uint16Array(4*n):new Uint8Array(4*n)
-        renderer.readRenderTargetPixels(rt,0,Math.floor(.75*rt.height),rt.width,16,data)
+        await view.gpu.read(rt,0,Math.floor(.75*rt.height),rt.width,16,data)
         const opaque=info.hdr?0x3c00:255
         let coverage=0
         for(let i=3;i<data.length;i+=4){
@@ -287,12 +289,12 @@ if(process.env.URL){
         }
         return coverage
       }
-      change('clear',13)
-      const clearCover=highCloud()
+      await change('clear',13)
+      const clearCover=await highCloud()
       for(const date of ['2027-07-15','2027-12-20']){
         climate.set({date,immediate:true})
         sky.update(true)
-        if(highCloud())throw Error('Wisps visible on a clear day '+date)
+        if(await highCloud())throw Error('Wisps visible on a clear day '+date)
       }
       // Exercise the last, sub-threshold frame of a preset change.
       // With no movement, waiting for a cache timeout can otherwise
@@ -303,17 +305,17 @@ if(process.env.URL){
       climate.advance(1.46)
       climate.advance(.01)
       if(climate.pending||w.cloudCover.value!==0)throw Error('Transition to Clear incomplete')
-      if(!sky.update(false)||highCloud())throw Error('Last cloud frame was cached')
+      if(!sky.update(false)||await highCloud())throw Error('Last cloud frame was cached')
       climate.set({weather:'broken',date:'2026-12-18',cloud:0,immediate:true})
       sky.update(true)
-      const zeroCover=highCloud()
+      const zeroCover=await highCloud()
       // Under the threshold for liquid cloud, a manual sky can have
       // filaments of thin ice. Trace them in the sky and on the ground.
       const wisps=[]
       for(const date of ['2027-07-15','2027-12-20','2027-07-15']){
         climate.set({date,hours:13+28/60,cloud:.06,immediate:true})
         sky.update(false)
-        wisps.push([highCloud(),density()])
+        wisps.push([await highCloud(),await density()])
       }
       // In the synthetic field the upper air is dry on both of
       // these dates. Neither season forces ice on or off. An actual
@@ -321,31 +323,31 @@ if(process.env.URL){
       for(const date of ['2027-01-15','2027-06-13']){
         climate.set({weather:'broken',date,hours:13+28/60,cloud:.06,immediate:true})
         sky.update(false)
-        if(highCloud()||density())throw Error('Ice persisted through dry air '+date)
+        if(await highCloud()||await density())throw Error('Ice persisted through dry air '+date)
         climate.set({weather:'broken',layers:[0,0,.58],immediate:true})
         sky.update(false)
-        if(!highCloud()||!density())throw Error('Ice report suppressed by dry air '+date)
+        if(!await highCloud()||!await density())throw Error('Ice report suppressed by dry air '+date)
       }
       climate.set({date:'2026-12-18',hours:13,cloud:0,immediate:true})
       sky.update(false)
-      if(density()!==0)throw Error('Residual cirrus shadow')
-      const empty=change('broken',13,[0,0,0])
-      const ice=change('broken',13,[0,0,1])
-      const iceCover=highCloud()
+      if(await density()!==0)throw Error('Residual cirrus shadow')
+      const empty=await change('broken',13,[0,0,0])
+      const ice=await change('broken',13,[0,0,1])
+      const iceCover=await highCloud()
       // Isolate the ice deck. Cumulus or the seasonal change in sun
       // colour must not be able to pass this test. Change only the
       // date and exercise the normal cache path in both directions.
       climate.set({weather:'broken',layers:[0,0,.58],immediate:true})
-      const mask=date=>{
+      const mask=async date=>{
         climate.set({date})
         if(!sky.update(false))throw Error('Cached high cloud for '+date)
         const {x,y,z,w:weight}=w.cloudLayers.value
         if(x||y||z!==.58||weight!==1)throw Error('Selected cloud layers changed')
         const frame=[]
-        if(!highCloud(frame))throw Error('Missing ice deck for '+date)
+        if(!await highCloud(frame))throw Error('Missing ice deck for '+date)
         return frame
       }
-      const july=mask('2027-07-15'),dec=mask('2027-12-20'),again=mask('2027-07-15')
+      const july=await mask('2027-07-15'),dec=await mask('2027-12-20'),again=await mask('2027-07-15')
       const step=info.hdr?8:1 // approximately 1/255 transmission near 1
       let shifted=0
       for(let i=0;i<july.length;i++){
@@ -354,14 +356,14 @@ if(process.env.URL){
       }
       const iceShift=shifted/july.length
       climate.set({date:'2026-12-18'})
-      const mid=change('broken',13,[0,1,0])
-      const mixed=change('broken',13,[.26,.17,.01])
-      if(!read(skyMap,.47,.63))throw Error('Missing layered radiance')
-      change('clear',.5)
+      const mid=await change('broken',13,[0,1,0])
+      const mixed=await change('broken',13,[.26,.17,.01])
+      if(!await read(skyMap,.47,.63))throw Error('Missing layered radiance')
+      await change('clear',.5)
       return {size:[skyMap.image.width,skyMap.image.height],mips:skyMap.generateMipmaps,
         sunrise,clear,cloud,rain,layer,night,wisps,empty,ice,iceShift,mid,mixed,light,reuse,clearCover,zeroCover,iceCover,
         restored:target===original,extent:footprint.z}
-    })
+    }))
     assert.equal(maps.size[0],2*maps.size[1])
     assert.ok(maps.mips&&maps.light&&maps.reuse&&maps.restored&&maps.extent>0)
     assert.equal(maps.sunrise,0)
@@ -435,8 +437,8 @@ if(process.env.URL){
     // A sky map alone cannot reveal a second pass through maritime air.
     // Look away from the late-afternoon sun and read the resolved frame at
     // the real camera clip distance, including the GPU's depth arithmetic.
-    const clearSky=await page.evaluate(halfFloat=>{
-      const {camera,climate,sky,renderer}=view
+    const clearSky=await page.evaluate(halfFloat=>manualFrames(async()=>{
+      const {camera,climate,sky}=view
       const initial=camera.rotation.clone()
       camera.rotation.set(.5,-.275,0,'YXZ')
       climate.set({weather:'clear',date:'2019-02-11',hours:18+1/3,immediate:true})
@@ -445,24 +447,24 @@ if(process.env.URL){
       const rt=view.draw()
       const hdr=rt.texture.type===halfFloat
       const samples=hdr?new Uint16Array(256):new Uint8Array(256)
-      renderer.readRenderTargetPixels(rt,(rt.width>>1)-4,(rt.height>>1)-4,8,8,samples)
+      await view.gpu.read(rt,(rt.width>>1)-4,(rt.height>>1)-4,8,8,samples)
       camera.rotation.copy(initial)
       view.invalidate()
       return {hdr,pixels:Array.from(samples)}
-    },HalfFloatType)
+    }),HalfFloatType)
     const rgb=[0,0,0]
     clearSky.pixels.forEach((v,i)=>{
       if(i%4<3)rgb[i%4]+=(clearSky.hdr?DataUtils.fromHalfFloat(v):v/255)/64
     })
     assert.ok(rgb[2]-rgb[0]>.27&&rgb[2]>rgb[1]&&rgb[1]>rgb[0],'Resolved clear sky '+rgb)
     const restored=await page.evaluate(()=>{
-      const {renderer,scene,climate,sky}=view
+      const {scene,climate,sky}=view
       view.draw()
       const points=scene.getObjectByName('Southern stars')
       const count=points.geometry.attributes.position.count
       climate.set({weather:'original',immediate:true})
       const drew=sky.update(true)
-      return [count,points.visible,drew,renderer.getContext().getError()]
+      return [count,points.visible,drew,view.gpu.stats.active?view.gpu.stats.errors.length+view.gpu.stats.missed:-1]
     })
     assert.deepEqual(errors,[])
     assert.deepEqual(restored,[stars.length/6,false,false,0])

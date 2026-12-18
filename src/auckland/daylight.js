@@ -122,7 +122,7 @@ float districtBeam(float nearShadow,vec3 N){
   return vehicleShadow(staticBeam(nearShadow,N),districtPosition(),N);
 }
 `
-const c=Math.cos(home.angle),r=Math.sin(home.angle)
+const c=home.cos,r=home.sin
 const grids=`
 uniform highp sampler3D cityLight;
 uniform vec4 fineGrid;

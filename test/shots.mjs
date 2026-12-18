@@ -1,7 +1,7 @@
 import {chromium} from 'playwright-core'
 import {mkdir} from 'node:fs/promises'
 await mkdir('screens',{recursive:true})
-const browser=await chromium.launch({headless:true,channel:'chrome',args:['--enable-gpu','--ignore-gpu-blocklist','--enable-webgl']})
+const browser=await chromium.launch({headless:true,channel:'chrome',args:['--enable-gpu','--ignore-gpu-blocklist']})
 try{
  const page=await browser.newPage({viewport:{width:+process.env.W||1440,height:+process.env.H||900},reducedMotion:process.env.MOTION?'no-preference':'reduce'})
  const errors=[]
@@ -13,7 +13,7 @@ try{
  const start=Date.now()
  await page.goto('http://127.0.0.1:5196/?debug&'+(process.env.OPT||'q=1'))
  await page.waitForFunction(()=>window.view,{},{timeout:60000})
- console.log('ready',Date.now()-start,await page.evaluate(()=>{const g=view.renderer.getContext();return [g.getParameter(g.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL),view.info]}))
+ console.log('ready',Date.now()-start,await page.evaluate(()=>['WebGPU',view.info]))
  if(process.env.CLEAN){
    await page.keyboard.press('i')
    await page.addStyleTag({content:'#hud,#notice{display:none !important}'})
@@ -29,7 +29,7 @@ try{
   await page.waitForTimeout(+process.env.PAUSE||200)
   await page.waitForFunction(()=>view.info.sample>=view.samples,null,{timeout:25000})
   await page.screenshot({path:'screens/'+id+'.jpg',quality:96})
-  console.log(id,Date.now()-start,await page.evaluate(()=>[view.info,view.meter?.diagnostics()]))
+  console.log(id,Date.now()-start,await page.evaluate(async()=>[view.info,await view.meter?.diagnostics(true)]))
  }
  if(errors.length)throw Error(errors.slice(0,2).join('\\n'))
 }finally{await browser.close()}

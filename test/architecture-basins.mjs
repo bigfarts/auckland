@@ -22,6 +22,7 @@ const all=process.argv.includes('--all')
 const pages=Object.keys(basinPages)
 const selected=all?pages:new Set(['4_10','-1_4','-3_6',...pages.filter((_,k)=>k%37===0)])
 let count=0,area=0,collision=0,lowest=Infinity
+let marked=0,stripes=0
 const tris=[0,0,0]
 const problems=[]
 for(const key of selected){
@@ -63,6 +64,35 @@ for(const key of selected){
         tris[level]+=q.i.length/3
       }
       const q=parts.find(part=>part.id==='cityPool')
+      // The distance field must follow the source outline even where
+      // the lip doubles back, and survive the worker's packed UV buffer.
+      const mask=Math.round(q.u[1]/32)
+      assert(q.u instanceof Float32Array)
+      assert.equal(mask,Math.round(q.u[q.u.length-1]/32))
+      if(!level&&mask){marked++;stripes+=mask.toString(2).split('1').length-1}
+      if(key==='4_10')assert.equal(mask,index===14?495:0)
+      let deepest=0
+      for(let i=0;i<q.p.length/3;i++){
+        const x=q.p[i*3]+b.ox,z=q.p[i*3+2]+b.oz
+        let nearest=2.36
+        for(let j=0;j<ring.length;j++){
+          const [a,c]=ring[j],[m,n]=ring[(j+1)%ring.length]
+          const u=m-a,v=n-c
+          const t=Math.max(0,Math.min(1,(u*(x-a)+v*(z-c))/(u*u+v*v)))
+          nearest=Math.min(nearest,Math.hypot(a+t*u-x,c+t*v-z))
+        }
+        const distance=-256-q.u[i*2]
+        assert(Math.abs(distance-nearest)<.0001,'Shore distance '+key+' '+index)
+        deepest=Math.max(deepest,distance)
+        const phase=q.u[i*2+1]-32*mask
+        assert(Math.abs(phase)<16)
+        if(!mask)assert.equal(phase,0)
+        if(key==='4_10'&&index===14){
+          const stripe=.439914*(z-plan.z)-.189919*(x-plan.x)+4.05654
+          assert(Math.abs(stripe-phase)<.001)
+        }
+      }
+      assert(deepest>0,'Flat distance field '+key+' '+index)
       let total=0
       for(let k=0;k<q.i.length;k+=3){
         const a=q.i[k]*3,c=q.i[k+1]*3,d=q.i[k+2]*3
@@ -78,5 +108,6 @@ for(const key of selected){
   if(key==='4_10')for(const id of [4069641,4069643])assert(!s.b.some(r=>r[0]===id))
 }
 if(problems.length)console.log(problems)
-console.log({count,area,collision,tris,lowest})
+console.log({count,area,collision,tris,lowest,marked,stripes})
+if(all){assert.equal(marked,11);assert.equal(stripes,71)}
 assert(!problems.length,'Terrain protrudes through a basin')

@@ -75,9 +75,9 @@ async function walk(name,path){
         }
       }finally{eye.copy(saved)}
       view.draw()
-      return {issues,max,gl:view.renderer.getContext().getError()}
+      return {issues,max,gpuErrors:view.gpu.stats.active?view.gpu.stats.errors.length+view.gpu.stats.missed:-1}
     },{list:batch,datum:home.alt})
-    assert.equal(result.gl,0,`${name} WebGL error`)
+    assert.equal(result.gpuErrors,0,`${name} WebGPU error`)
     high=Math.max(high,result.max)
     issues.push(...result.issues)
   }

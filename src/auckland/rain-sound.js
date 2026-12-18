@@ -84,7 +84,7 @@ function listeningPoint(view){
     busy=true
     next=time+.181
     const base=bounds.w-y
-    view.renderer.readRenderTargetPixelsAsync(map,i,j,span,span,block).then(data=>{
+    view.gpu.read(map,i,j,span,span,block).then(data=>{
       if(!data||view.info.rainCaptures!==revision)return
       let roof=0,crown=0,water=0
       for(let k=0;k<data.length;k+=4){

@@ -173,8 +173,12 @@ void main(){
   }
   gl_FragColor=vec4(col,depthCode);
 }`
-export function rendererFor(canvas,quality){
-  const renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance',antialias:false,alpha:false})
+export function rendererFor(canvas,quality,gpu){
+  // Use Three's scene sorting, material hooks, light and shadow orchestration
+  // with our WebGPU command encoder. Never request a browser GL context.
+  if(!gpu?.context)throw Error('Missing WebGPU scene driver')
+  const renderer=new T.WebGLRenderer({canvas,context:gpu.context,antialias:false,alpha:false})
+  gpu.renderer=renderer
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(63,1,.072,19700)
   // The world root stays at the origin. Rebuilding its identity matrix
   // each pass forces every static descendant to multiply matrices too.
@@ -216,9 +220,17 @@ export function rendererFor(canvas,quality){
   const sink=new T.WebGLRenderTarget(1,1)
   function prepareShadow(){
     if(!renderer.shadowMap.needsUpdate)return
-    renderer.setRenderTarget(sink)
-    renderer.render(scene,emptyView)
-    renderer.setRenderTarget(null)
+    const environment=scene.environment,old=renderer.getRenderTarget()
+    try{
+      // Large instanced batches can still overlap the 1px view. Use the
+      // same environment shader layout as the street while the probe loads.
+      scene.environment??=blankProbe
+      renderer.setRenderTarget(sink)
+      renderer.render(scene,emptyView)
+    }finally{
+      scene.environment=environment
+      renderer.setRenderTarget(old)
+    }
   }
   function broadShadow(){
     sun.visible=false
@@ -249,7 +261,7 @@ export function rendererFor(canvas,quality){
   const fresh=new T.WebGLRenderTarget(1,1,{type:target.texture.type,depthBuffer:false})
   const recover=reconstruction(uniforms,fresh)
   const aperture=solarAperture(renderer,uniforms)
-  const meter=exposureMeter(renderer,target,uniforms.exposureValue,weather)
+  const meter=exposureMeter(renderer,target,uniforms.exposureValue,weather,gpu)
   const post=new FullScreenQuad(new T.ShaderMaterial({
     uniforms,defines:{SAMPLES:[6,12,16][quality]},depthWrite:false,depthTest:false,
     vertexShader:'varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:process
@@ -307,7 +319,7 @@ export function rendererFor(canvas,quality){
     scene.environmentIntensity=.7
   }
   const last=V(9999)
-  const info={hdr}
+  const info={hdr,webgpu:gpu.stats}
   const previousClip=new T.Matrix4(),previousPosition=V(),previousRotation=new T.Quaternion()
   let valid=false,current=0,phase=0
   // High keeps full-resolution history through motion. Light resolves
@@ -339,7 +351,6 @@ export function rendererFor(canvas,quality){
     renderer.setSize(W,H,false)
     travelTicks=0
     workingSize(W,H)
-    view.presentation?.resize()
     camera.aspect=W/H
     camera.updateProjectionMatrix()
   }
@@ -520,7 +531,7 @@ export function rendererFor(canvas,quality){
     renderer.setRenderTarget(null)
     if(!uniforms.linearOutput.value){
       lens.show(history[current].texture,reconstruct)
-      view.presentation?.present()
+      gpu.present()
     }
     info.reconstructed=reconstruct
     info.sample=sample
@@ -528,8 +539,8 @@ export function rendererFor(canvas,quality){
     return history[current]
   }
   // The camera shares framing and aperture sampling across EXR and JPEG.
-  const photo=options=>photograph({renderer,camera,target,history,draw,quality,hdr,lens,uniforms,sky:view.sky},options)
-  const view={renderer,scene,camera,overview,weather,photo,draw,resize,prepareShadow,invalidate:()=>{valid=false},info,uniforms,samples,animate,meter}
+  const photo=options=>photograph({renderer,gpu,camera,target,history,draw,quality,hdr,lens,uniforms,sky:view.sky},options)
+  const view={renderer,gpu,scene,camera,overview,weather,photo,draw,resize,prepareShadow,invalidate:()=>{valid=false},info,uniforms,samples,animate,meter}
   resize()
   let pendingPrograms
   function prime(materials){
@@ -587,6 +598,7 @@ export function rendererFor(canvas,quality){
     }
   }
   view.prime=prime
+  info.displayHDR=uniforms.extended.value=gpu.hdr
   view.startAtmosphere=opts=>{
     view.climate=new Climate(view,opts)
     view.lighting=celestialLighting(view,sun,skyLight)

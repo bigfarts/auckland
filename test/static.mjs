@@ -157,7 +157,7 @@ try{
   await page.click('[data-place="3"]')
   await page.waitForFunction(()=>document.getElementById('street').textContent==='New Lynn Station'&&view.info.sample>=view.samples)
   if(process.env.OUT)await page.screenshot({path:process.env.OUT+'Train.jpg',quality:95})
-  const details=await page.evaluate(()=>[view.info.triangles,view.info.calls,view.renderer.getContext().getError()])
+  const details=await page.evaluate(()=>[view.info.triangles,view.info.calls,view.gpu.stats.active?view.gpu.stats.errors.length+view.gpu.stats.missed:-1])
   console.log('New Lynn',Date.now()-begin,'ms',n,'requests',data,'sheets',details)
   assert.ok(details[0]>100000&&details[2]===0)
   if(process.env.GROUND){

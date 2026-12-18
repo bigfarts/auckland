@@ -6,7 +6,7 @@ import {solarLobes,steelLobes} from './architecture-solar.js'
 
 // Match the street mesh and the skyline. Both are in the original villa
 // frame after modelMatrix, while the colour survey uses the NZTM grid.
-const c=Math.cos(home.angle),s=Math.sin(home.angle)
+const c=home.cos,s=home.sin
 export const roofFilm=`
 uniform sampler2D roofSurvey;
 uniform vec3 roofPage;

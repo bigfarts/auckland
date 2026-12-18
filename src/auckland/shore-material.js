@@ -119,8 +119,8 @@ bool shoreFinish(vec2 p,float label,float beach,vec3 tint,vec3 grass,out vec3 co
   shoreWeight=max(mapped,rock);
   if(shoreWeight<.007)return label>=.41;
   vec3 viewer=transpose(mat3(viewMatrix))*vViewPosition;
-  vec3 eye=vec3(viewer.x*${Math.cos(home.angle)}+viewer.z*${Math.sin(home.angle)},viewer.y,
-                viewer.z*${Math.cos(home.angle)}-viewer.x*${Math.sin(home.angle)});
+  vec3 eye=vec3(viewer.x*${home.cos}+viewer.z*${home.sin},viewer.y,
+                viewer.z*${home.cos}-viewer.x*${home.sin});
   float dist=length(viewer);
   float close=1.-smoothstep(7.,15.2,dist);
   vec3 albedo=vec3(.111);

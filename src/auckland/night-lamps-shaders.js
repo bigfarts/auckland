@@ -7,7 +7,7 @@ import {portReach} from './night-lamps-data.js'
 import {shelterLens} from './night-lamps-strips.js'
 import {railVertex,railFragment,platformReturn} from './night-lamps-station-light.js'
 
-const east=Math.cos(home.angle),north=Math.sin(home.angle)
+const east=home.cos,north=home.sin
 
 // The volume and the lens are two instances of the same physical light.
 // Depth is the unfiltered main-camera depth, including film-tile offsets.

@@ -1,3 +1,4 @@
+import {displayOutput} from './hdr-display.js'
 import {climatePanel} from './auckland/climate-panel.js'
 import {travelControls} from './travel.js'
 import {ridePrompt} from './auckland/ride-prompt.js'
@@ -9,7 +10,6 @@ import {toRegion,toVilla,home as origin} from './auckland/archive.js'
 import {V,PI,clamp,mix} from './mesh.js'
 import {locations} from './auckland/viewpoints.js'
 import {asset} from './materials.js'
-import {displayOutput} from './hdr-display.js'
 import {guideMenu} from './guide.js'
 import {ambience} from './ambience.js'
 import {outputSize} from './photograph.js'
@@ -499,6 +499,7 @@ export function controls(view,quality,initial){
   }
   const drift=V()
   function update(now){
+    if(!view.gpu.stats.active)return
     if(exporting||travelling||atlas.open){last=now;requestAnimationFrame(update);return}
     const dt=clamp((now-last)*.001,0,.09)
     if(view.climate.advance(clamp((now-last)*.001,0,.36)))dirty=true
@@ -633,7 +634,7 @@ export function controls(view,quality,initial){
   else{
     opening.inert=true
     opening.classList.add('ready')
-    setTimeout(()=>opening.remove(),760)
+    setTimeout(()=>{if(view.gpu.stats.active)opening.remove()},760)
   }
   requestAnimationFrame(update)
   return {arrive,visit,waypoint,keys,travel,capture,blocked,currentURL,advance(dx,dz,a,h){

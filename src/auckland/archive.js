@@ -387,8 +387,12 @@ export function rawGrade(s,x,z){
   const fx=Math.max(0,Math.min(1,u-i)),fz=Math.max(0,Math.min(1,w-j))
   return ((1-fz)*(h[k]+fx*(h[k+1]-h[k]))+fz*(h[k+301]+fx*(h[k+302]-h[k+301])))/32
 }
-export const home={x:-199.74371,z:-67.51509,alt:55.54,angle:Math.atan2(.38220545,.92407737)}
-const c=Math.cos(home.angle),s=Math.sin(home.angle)
+// Keep these double-precision source literals stable when specialising
+// shaders. Trigonometric results can vary by one ULP across browsers.
+// The grid bearing is atan2(.38220545,.92407737) radians.
+export const home={x:-199.74371,z:-67.51509,alt:55.54,angle:.39218177442028024,
+  cos:.9240773738091304,sin:.3822054515754854}
+const c=home.cos,s=home.sin
 export function toRegion(x,z,yaw=0,pitch=0){
   return [home.x+c*x+s*z,home.z-s*x+c*z,yaw+home.angle,pitch]
 }

@@ -41,7 +41,7 @@ export function groundNormals(mat){
   mat.groundNormals=tex
   return tex
 }
-const c=Math.cos(home.angle),s=Math.sin(home.angle)
+const c=home.cos,s=home.sin
 const grain=`
 uniform highp sampler2DArray normalLayers;
 vec3 stoneLayer(vec2 uv,float layer){

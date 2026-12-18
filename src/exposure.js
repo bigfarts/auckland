@@ -11,7 +11,7 @@ void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`
 function stage(uniforms,fragmentShader){
   return new FullScreenQuad(new T.ShaderMaterial({uniforms,fragmentShader,vertexShader,depthTest:false,depthWrite:false}))
 }
-export function exposureMeter(renderer,frame,output,weather={}){
+export function exposureMeter(renderer,frame,output,weather={},gpu){
   // A sequence of hardware mip reductions loses low-light precision
   // in 8 bits, especially as a thin edge passes through the meter.
   const type=frame.texture.type
@@ -79,7 +79,7 @@ export function exposureMeter(renderer,frame,output,weather={}){
       float quantized=floor(levels*encoded+.5);
       gl_FragColor=vec4(quantized/levels,exp2(logMean),.5+levels*encoded-quantized,1.);
     }`)
-  let current=0,cutPending=true
+  let current=0,cutPending=true,revision=0
   const prev=new T.Vector3()
   function cut(){cutPending=true}
   function measure(camera,dt,sample){
@@ -103,13 +103,27 @@ export function exposureMeter(renderer,frame,output,weather={}){
     renderer.setRenderTarget(ev[current])
     adapt.render(renderer)
     output.value=ev[current].texture
+    revision++
   }
-  function diagnostics(){
+  // Leave normal adaptation entirely on the GPU. Diagnostic consumers
+  // can poll the latest completed sample or await this frame explicitly.
+  let latest={exposure:null,average:null},published=-1,pending
+  async function sample(){
+    const id=revision
     const half=type===T.HalfFloatType
     const data=half?new Uint16Array(4):new Uint8Array(4)
-    renderer.readRenderTargetPixels(ev[current],0,0,1,1,data)
+    await gpu.read(ev[current],0,0,1,1,data)
     const value=i=>half?T.DataUtils.fromHalfFloat(data[i]):data[i]/255
-    return {exposure:value(0)*exposureRange,average:value(1)}
+    const result={exposure:value(0)*exposureRange,average:value(1)}
+    if(id>=published){latest=result;published=id}
+    return result
+  }
+  function diagnostics(fresh=false){
+    if(fresh)return sample()
+    if(!pending&&published!==revision){
+      pending=sample().catch(()=>{}).finally(()=>{pending=null})
+    }
+    return latest
   }
   return {measure,diagnostics,cut}
 }

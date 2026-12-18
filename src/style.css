@@ -3,7 +3,6 @@
 *{box-sizing:border-box}body{background:#18251f;margin:0;overflow:hidden;user-select:none;-webkit-user-select:none}
 [hidden]{display:none!important}
 canvas{display:block;width:100vw;height:100dvh;touch-action:none;outline:0;cursor:grab}
-#extended{position:fixed;inset:0;pointer-events:none}
 #brightness,#roadActivity{border-top:0}
 #displayHDR{accent-color:#afdb96;width:19px;height:19px;margin-right:4px;cursor:pointer}
 canvas:active{cursor:grabbing}

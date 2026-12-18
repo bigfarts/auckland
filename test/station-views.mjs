@@ -9,7 +9,7 @@ const out=process.env.OUT||join(tmpdir(),'auckland-stations')
 await mkdir(out,{recursive:true})
 const width=Number(process.env.W)||1280,height=Number(process.env.H)||760
 const child=await chromium.launchServer({channel:'chrome',headless:true,host:'127.0.0.1',
-  args:['--enable-gpu','--ignore-gpu-blocklist','--enable-webgl']})
+  args:['--enable-gpu','--ignore-gpu-blocklist']})
 const browser=await chromium.connect(child.wsEndpoint())
 const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'})
 let errors=0,complete=false

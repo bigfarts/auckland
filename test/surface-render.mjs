@@ -186,7 +186,7 @@ async function vergeSeason(page){
       },png.toString('base64'))
     }
     const verge=await ratio(.247),path=await ratio(.634)
-    assert.equal(await page.evaluate(()=>view.renderer.getContext().getError()),0)
+    assert.equal(await page.evaluate(()=>view.gpu.stats.active?view.gpu.stats.errors.length+view.gpu.stats.missed:-1),0)
     assert(verge[2]>20&&path[2]>25,'Ground disappeared')
     return {red:verge[0]/path[0],blue:verge[1]/path[1]}
   }

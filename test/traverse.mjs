@@ -6,7 +6,7 @@ const args=new URLSearchParams(process.env.WALK_OPTIONS||'')
 const base=process.env.URL||'http://127.0.0.1:5196/'
 const output=process.env.RESULTS||'screens/route'
 const pace=+(process.env.METRES_PER_FRAME||1.9)
-const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu','--ignore-gpu-blocklist','--enable-webgl']})
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu','--ignore-gpu-blocklist']})
 try{
  const page=await browser.newPage({viewport:{width:1350,height:900},reducedMotion:'reduce'})
  const errors=[]

@@ -5,7 +5,7 @@ import {resolve} from 'node:path'
 import {mkdir} from 'node:fs/promises'
 
 const root=process.env.URL||pathToFileURL(resolve('Auckland.html')).href
-const browser=await chromium.launch({headless:true,channel:'chrome',args:['--enable-gpu','--ignore-gpu-blocklist','--enable-webgl']})
+const browser=await chromium.launch({headless:true,channel:'chrome',args:['--enable-gpu','--ignore-gpu-blocklist']})
 const errors=[]
 await mkdir('screens',{recursive:true})
 async function start(settings={},quality=1){
@@ -94,7 +94,7 @@ try{
   // the clipper after both functions received the same mangled name.
   await page.evaluate(()=>pilot.visit({pose:[-3230.6421,-14021.72083,3.10551,-.1671]}))
   await page.waitForFunction(()=>view.info.sample>=view.samples)
-  const store=await page.evaluate(()=>[view.info.triangles,view.renderer.getContext().getError()])
+  const store=await page.evaluate(()=>[view.info.triangles,view.gpu.stats.active?view.gpu.stats.errors.length+view.gpu.stats.missed:-1])
   assert.ok(store[0]>100000&&store[1]===0,'Clipped shopfront failed to render')
   await page.close()
   const phone=await start({viewport:{width:393,height:852},isMobile:true,hasTouch:true,deviceScaleFactor:2},0)

@@ -3,6 +3,7 @@ import {connect,openSurvey,startMeshers} from './auckland/walk.js'
 import {cityMaterials} from './auckland/materials.js'
 import {loadTreeForks} from './auckland/vegetation-callus.js'
 import {homeFurnishings} from './auckland/architecture-interiors.js'
+import {backend} from './webgpu/backend.js'
 import {rendererFor} from './render.js'
 import {materials} from './materials.js'
 import {controls} from './control.js'
@@ -31,7 +32,8 @@ async function main(){
   mark('init')
   progress(0,'Loading the landscape…')
   const survey=openSurvey(opts,quality)
-  const view=rendererFor(canvas,quality)
+  const gpu=await backend(canvas,opts,quality)
+  const view=rendererFor(canvas,quality,gpu)
   const meshers=startMeshers(quality)
   try{
     await loadView(view,survey,meshers)
@@ -69,7 +71,10 @@ async function loadView(view,survey,meshers){
   }
 }
 main().catch(error=>{
-  console.error(error)
-  const webgl=/WebGL|context lost/i.test(String(error))
-  interrupted(webgl?'This walk needs a browser with WebGL 2 enabled.':'The walk could not start. Check your connection.',!webgl)
+  if(error.unavailable){
+    interrupted(isSecureContext?'This walk needs WebGPU. Open it in a WebGPU-enabled browser with hardware acceleration turned on.':'WebGPU requires HTTPS or localhost. Open the secure version of the walk.',false)
+  }else{
+    console.error(error)
+    interrupted('The walk could not start. Check your connection.',true)
+  }
 })

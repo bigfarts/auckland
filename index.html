@@ -21,7 +21,7 @@
       <div class="departure"><small id="status">Loading Auckland…</small><small id="percentage" aria-hidden="true"></small></div>
       <button id="reload" hidden>Try again</button>
     </div>
-    <noscript>This walk needs JavaScript and WebGL 2 enabled.</noscript>
+    <noscript>This walk needs JavaScript and WebGPU enabled.</noscript>
   </div>
   <div id="hud" hidden>
     <section id="navigation" aria-label="Current location">
@@ -265,12 +265,16 @@
     // Failed native module requests stay failed until a new document loads.
     // Retry once per tab and keep the same address, camera and weather.
     (()=>{
+      const opening=document.getElementById('loading')
       const button=document.getElementById('reload')
       const status=document.getElementById('status')
       const key='auckland.walk.lastRetry'
       button.onclick=()=>location.reload()
       function recover(message,retry=true){
-        if(!button.isConnected||!button.hidden)return
+        if(!button.hidden)return
+        if(!opening.isConnected)document.body.appendChild(opening)
+        opening.inert=false
+        opening.classList.remove('ready')
         document.getElementById('percentage').hidden=true
         document.getElementById('track').removeAttribute('data-starting')
         if(retry&&location.protocol!=='file:'){

@@ -57,14 +57,14 @@ try{
     await page.waitForFunction(()=>view.info.sample>=view.samples)
     const state=await page.evaluate(()=>{
       const {x,y,z}=view.camera.position,h=region.floor(x,z)
-      return {x,z,y,blocked:region.blocked(x,z,h),gl:view.renderer.getContext().getError(),label:region.label(x,z)}
+      return {x,z,y,blocked:region.blocked(x,z,h),gpuErrors:view.gpu.stats.active?view.gpu.stats.errors.length+view.gpu.stats.missed:-1,label:region.label(x,z)}
     })
     const [x,z]=toRegion(state.x,state.z)
     console.log(i,p.name,[+x.toFixed(2),+z.toFixed(2)],state.label,state.blocked?'blocked':'clear')
     await capture('campus-'+i)
     assert(Math.hypot(x-p.x,z-p.z)<.01,'arrival at '+p.name)
     assert(!state.blocked,'obstructed arrival at '+p.name)
-    assert.equal(state.gl,0,p.name)
+    assert.equal(state.gpuErrors,0,p.name)
     assert.deepEqual(errors,[])
   }
   console.log(campusPlaces.length,'City Campus and Wellesley destinations verified')

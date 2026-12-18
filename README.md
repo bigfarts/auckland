@@ -1,6 +1,6 @@
 # Auckland · Tāmaki Makaurau
 
-[Walk Auckland in your browser](https://bigfarts.github.io/auckland/). Use a current browser with WebGL 2. The viewer loads the neighbourhood around you as you move. **Live Auckland** makes an optional request to Open-Meteo.
+[Walk Auckland in your browser](https://bigfarts.github.io/auckland/). Use a WebGPU-capable browser with hardware acceleration on. Open the site over HTTPS or use localhost for development. The viewer loads the neighbourhood around you as you move. **Live Auckland** makes an optional request to Open-Meteo.
 
 To run your local copy, serve the repository root with `python3 -m http.server 5196 --bind 127.0.0.1` and open [localhost](http://127.0.0.1:5196/). This runs the same checked-in browser modules with local survey data. The search, maps, simulated weather and train timetable also work without an internet connection.
 
@@ -85,7 +85,11 @@ Street and railway alignments come from OpenStreetMap and Auckland Transport. Th
 
 House façades, gardens, interiors, signage and vehicles are reconstructions. Survey coverage and building types vary. Each street uses the same camera-centred detail levels, terrain sampling, reconstructed vegetation, contact shadows, indirect lighting and reflections. Named views store only a position and orientation, plus height and lens for aerial views. Individual landmarks have measured shapes where data is available. The map is a visual simulation. Use current official sources for routes, access, property boundaries and service information.
 
-Three.js renders the scene in WebGL 2. A WebAssembly light solver and precomputed Embree light transport provide indirect lighting. On High and Ultra, the renderer also traces short rays against visible surfaces to refine shadows and samples their colour to estimate the light they reflect. This effect can change at the edge of the screen. WebGPU presents the final HDR image on compatible systems that pass an extended-range colour check.
+Three.js manages the scene, materials and visibility. Our WebGPU backend renders the scene with precompiled WGSL, including shadows, reflections, exposure, photo capture and final display. It reuses Three’s existing scene traversal and material hooks through a JavaScript command adapter. The browser never opens a WebGL context. On a device without a working WebGPU adapter, the viewer explains the requirement before starting the walk.
+
+Indirect lighting uses a WebGPU compute pass or a WebAssembly worker when the GPU is busy, plus precomputed Embree light transport. The worker computes lighting data only. All drawing goes through WebGPU. High and Ultra also trace short rays against visible surfaces for contact shadows and reflected colour. These screen-space effects can change at the edge of the image.
+
+The checked-in [shader library](public/assets/webgpu/programs.bin) runs from source on GitHub Pages and in the local viewer. Publishing the repository does not run a build. If you change material code, see [regenerating WebGPU shaders](scripts/auckland/wgsl/README.md). The browser checks in `test/webgpu-browser.mjs` disable WebGL and exercise startup, loss of WebGPU support, resizing and scene readback.
 
 The default daylight uses one sun position and a panoramic sky across the city. Dynamic time uses the selected location, date and Pacific/Auckland time, including daylight saving. The sun and moon move, cloud volumes cast shadows, wind moves the water and vegetation, and wet surfaces collect and lose water over time. Street and platform lighting respond to twilight.
 

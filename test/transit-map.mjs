@@ -14,7 +14,7 @@ const out=process.env.OUT
 if(out)await mkdir(out,{recursive:true})
 const touch=process.argv.includes('--touch')
 const browser=await chromium.launch({channel:'chrome',headless:true,
-  args:['--enable-gpu','--ignore-gpu-blocklist','--enable-webgl']})
+  args:['--enable-gpu','--ignore-gpu-blocklist']})
 try{
   const page=await browser.newPage({isMobile:touch,hasTouch:touch,reducedMotion:'reduce',
     viewport:touch?{width:390,height:844}:{width:1360,height:866}})

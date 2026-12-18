@@ -7,7 +7,7 @@ import {noise} from './world.js'
 // azimuth, mounting height, class and spectral variation into the 24
 // significant bits of one float. There is no second asset or texture.
 export function distantStreets({v,pages,count},cells){
-  const c=Math.cos(home.angle),s=Math.sin(home.angle)
+  const c=home.cos,s=home.sin
   const rows=new Float32Array(count*4)
   let i=0
   for(const {x,z,ox,oz,start,length} of pages){

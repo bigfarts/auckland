@@ -30,7 +30,7 @@ async function route(page,name,line){
     await page.evaluate(async pose=>{await pilot.visit({pose})},pose)
     await page.waitForFunction(()=>!region.queue.length&&!region.pending.size&&!region.ready.length,
       null,{timeout:60000})
-    const {blocked,rise,gl,gloss}=await page.evaluate(points=>{
+    const {blocked,rise,gpuErrors,gloss}=await page.evaluate(points=>{
       const eye=view.camera.position
       const saved=eye.clone()
       const [x,z]=region.toLocal(...points[0])
@@ -57,9 +57,9 @@ async function route(page,name,line){
         }
       }finally{eye.copy(saved)}
       view.draw()
-      return {blocked,rise,gl:view.renderer.getContext().getError(),gloss:view.uniforms.stationGloss.value}
+      return {blocked,rise,gpuErrors:view.gpu.stats.active?view.gpu.stats.errors.length+view.gpu.stats.missed:-1,gloss:view.uniforms.stationGloss.value}
     },batch)
-    assert.equal(gl,0)
+    assert.equal(gpuErrors,0)
     peak=Math.max(peak,rise)
     if(name.includes('hall'))assert.equal(gloss,true)
     for(const {i,h,diff,hit}of blocked){

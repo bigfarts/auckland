@@ -64,7 +64,7 @@ try{
         if(mesh.isInstancedMesh&&mesh.material?.name?.startsWith('treeBloom'))blooming+=mesh.count
       })
       return {eye:camera.position.toArray(),day:weather.canopyDay.value,blooming,leaves,
-        litter:region.mat.autumnLeaf.visible,cover:weather.cloudCover.value,error:renderer.getContext().getError()}
+        litter:region.mat.autumnLeaf.visible,cover:weather.cloudCover.value,error:view.gpu.stats.active?view.gpu.stats.errors.length+view.gpu.stats.missed:-1}
     })
     assert.equal(result.error,0)
     assert.equal(result.day,canopyDay(iso))

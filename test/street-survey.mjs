@@ -87,7 +87,7 @@ if(!process.argv.includes('--list')){
         const {x,y,z}=view.camera.position,{triangles,calls}=view.info
         const h=region.floor(x,z)
         return {x,y,z,blocked:region.blocked(x,z,h),label:region.label(x,z),calls,triangles,
-          error:view.renderer.getContext().getError(),url:location.search}
+          error:view.gpu.stats.active?view.gpu.stats.errors.length+view.gpu.stats.missed:-1,url:location.search}
       })
       const [u,v]=toRegion(state.x,state.z)
       row.observation=state

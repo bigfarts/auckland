@@ -23,7 +23,7 @@ const options=process.env.OPTS||''
 const id=process.env.TRIAL||'map-check'
 const errors=[]
 await mkdir('screens',{recursive:true})
-const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu','--ignore-gpu-blocklist','--enable-webgl']})
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu','--ignore-gpu-blocklist']})
 try{
   const compact=!!process.env.PHONE
   const page=await browser.newPage({reducedMotion:'reduce',viewport:compact?{width:390,height:844}:{width:1500,height:1000},

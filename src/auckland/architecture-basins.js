@@ -3,6 +3,7 @@
 // including L-shaped children's sections, without duplicating polygons.
 import {ShapeUtils,Vector2} from '../../vendor/three/three.module.js'
 import {basinPages} from './architecture-basin-data.js'
+import {basinFloor} from './architecture-basin-floor.js'
 
 const records=new WeakMap()
 const tones=[0x2883bb,0x66bdcc,0x449b9d,0x30a2bf]
@@ -27,7 +28,7 @@ export function basinPlans(s){
     }
     if(ring.length<3||!area)continue
     if(area<0)ring.reverse()
-    result.push({x:(l+r)*.5,z:(t+d)*.5,water:y*.01,tone,index,ring})
+    result.push({x:(l+r)*.5,z:(t+d)*.5,water:y*.01,tone,index,ring,stamp})
   }
   records.set(s,result)
   return result
@@ -49,20 +50,17 @@ const at=(p,q,t)=>[p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])]
 const metre=(a,b,c,d)=>[0,0,a,b,a+c,b+d,c,d]
 
 export function basin(b,plan){
-  const {x,z,water,tone,ring}=plan,n=ring.length
+  const {water,tone,ring}=plan,n=ring.length
   const coping=water+.087
   const outline=ring.map(p=>new Vector2(p[0],p[1]))
-  // The negative UV island selects the shallow, unmarked floor in the
-  // shared pool material. One unit is one metre on the water plane.
-  const uv=p=>[p[0]-x-96,p[1]-z]
+  const emit=basinFloor(b,plan,tones[tone])
   for(const [a,c,d] of ShapeUtils.triangulateShape(outline,[])){
     const p=ring[a],q=ring[c],r=ring[d]
     const area=(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0])
     if(Math.abs(area)<.00001)continue
     const flip=area>0
     const u=flip?r:q,v=flip?q:r
-    b.face('cityPool',tones[tone],point(p,water),point(u,water),point(v,water),null,
-      [...uv(p),...uv(u),...uv(v)])
+    emit(p,u,v)
   }
   const lines=ring.map((p,k)=>vector(p,ring[(k+1)%n]))
   const offset=w=>ring.map((p,k)=>edgePoint(p,lines[(k+n-1)%n],lines[k],w))
