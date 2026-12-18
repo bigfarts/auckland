@@ -1,4 +1,4 @@
-Auckland-data/** -diff -text
+Auckland-data/** -diff -text -delta
 *.hdr binary
 *.wasm binary
 *.bin binary

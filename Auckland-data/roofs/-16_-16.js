@@ -1,0 +1,1 @@
+globalThis.loadAuckland("-16_-16","H4sIAAAAAAAAE2VQOwrDMAy9S+ZnsGTZknqVkqF7KR26hdy9zx4CpYOwzPvax9ZVNHpst3sbFUUbRFDSUMRgsWPTnu7dyKhQhSjmGXC/wEGwjETrS81xg8vCo4/0iVvC6O5oCh0CIbsYFck1oUnbqJdmVirpMF2pBOsgN9jR1tUqGt0K9+niJDS6MCIGXd7Px+uz3Y6f/kN7RwoH5Le/sMg6nxD8isWo+3l+Ack6j5IkAQAA");
