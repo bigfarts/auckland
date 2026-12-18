@@ -46,10 +46,20 @@ export const fitoutShader=`
     vec2 origin=stockOrigin(finish-(finish>=64.?64.:8.));
     vec2 cell=stockCell;
     vec2 coords=clamp(aislePoint,vec2(.0039,.0078),vec2(.9961,.9922));
+    // Keep ink and jar rims clear when the viewer is closer than a
+    // metre from the window. Limit the correction to magnified texels.
+    bool goodsA=finish==9.||finish==15.||finish==28.||finish==34.;
+    if(goodsA){
+      vec2 extentA=vec2(textureSize(shopStock,0))*cell;
+      vec2 weightA=1.-smoothstep(vec2(.472),vec2(1.31),2.*d*extentA);
+      vec2 fractionA=fract((origin+coords)*extentA-.5);
+      coords+=.84*weightA*fractionA*(1.-fractionA)*(2.*fractionA-1.)/extentA;
+    }
     vec4 art=textureGrad(shopStock,(origin+coords)*cell,
       dFdx(aislePoint)*cell,dFdy(aislePoint)*cell);
     tint*=mix(vec3(.091,.086,.078),art.rgb,art.a);
-    upLight=.293;
+    // Under-shelf lighting in a chiller or product display.
+    upLight=goodsA?.376:.293;
   }else if(finish>=5.){
     // A continuous diffuser and warm textile pendant shade.
     float lens=finish==5.?1.:.49;

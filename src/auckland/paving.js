@@ -1,8 +1,11 @@
 import {shoreCuts} from './shore-subdivide.js'
 import {outcrops} from './coastal-mesh.js'
 import {summitWay} from './maungakiekie-plan.js'
+import {summitRoad} from './maungakiekie-road.js'
+import {summitPaving,summitMarkings} from './maungakiekie-paint.js'
 import {tihiGround,tihiDrive} from './maungawhau-paint.js'
 import {puhiGatePaint} from './maungawhau-puhi-paint.js'
+import {waddonPaint} from './streetscape-waddon-paint.js'
 import {nearPuhiGate,puhiRings,puhiLot,zebra} from './maungawhau-court-plan.js'
 import {courtWalks,courtMarkings} from './maungawhau-court-paint.js'
 import {tihiWay} from './maungawhau-survey.js'
@@ -49,6 +52,7 @@ import {berms} from './streetscape-berms.js'
 import {oxideFinish,terraceDetails} from './streetscape-terrace.js'
 import {parkingBeds,parkingOutline} from './vegetation-parking-beds.js'
 import {parkingSurface,bayDividers} from './parking-surface.js'
+import {druryMarkings} from './station-drury-markings.js'
 import {terracePaint} from './terrain-parking-paint.js'
 import {deck} from './airport-finish.js'
 import {hardstandTypes,apronFinish,courtFinish,thresholdFinish} from './streetscape-hardstand.js'
@@ -232,7 +236,7 @@ function campbellReady(b){
 // Raised paths supply both the walking surface and the rendered deck.
 // Preserve the grass or bank below instead of painting a second path.
 function coveredPath(id){
-  return id===7637900&&hamiltonFlights.length||hasHeadDeck(id)||tihiWay(id)||tihiDrive(id)||summitWay(id)
+  return id===7637900&&hamiltonFlights.length||hasHeadDeck(id)||tihiWay(id)||tihiDrive(id)||summitWay(id)||summitRoad(id)
 }
 export function raster(b,size,groundHeight=null){
   const {cx,cz,region,ox,oz}=b,radius=b.size/2
@@ -337,8 +341,10 @@ export function raster(b,size,groundHeight=null){
   for(const item of pavedPaths)stroke(g,item,item.w,bitumenPath)
   courtWalks(g,b,STONE)
   tihiGround(g,b,STONE)
+  summitPaving(g,b)
   gardenCourts(g,b,pad)
   ngaohoPaint(g,b)
+  druryMarkings(g,b,pad,deck)
   campusPaving(g,b,pad)
   glennPaving(g,b,pad)
   hallApron(g,b)
@@ -440,7 +446,9 @@ export function raster(b,size,groundHeight=null){
   lornePaint(g,b)
   boardwalkPaint(g,b)
   puhiGatePaint(g,b)
+  waddonPaint(g,b)
   courtMarkings(g,b)
+  summitMarkings(g,b)
   formationPaint(g,b)
   airportPath(g,b)
   if(cuts)stationPaving(g,b)

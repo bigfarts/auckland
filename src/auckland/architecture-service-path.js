@@ -134,6 +134,13 @@ export function facilityPaths(world,m){
   const paths=doors.map(({x,z})=>({
     ax:x,az:z,bx:x+e.nx*run,bz:z+e.nz*run,half:.563,maskOnly:true
   }))
+  if(doors.length>1){
+    // Adjacent entrances share the entire concrete apron. Do not leave
+    // isolated sections of a parcel fence between the entrance paths.
+    const a=doors[0],b=doors.at(-1),s=run*.5
+    paths.push({ax:a.x+e.nx*s,az:a.z+e.nz*s,bx:b.x+e.nx*s,bz:b.z+e.nz*s,
+      half:s,maskOnly:true})
+  }
   if(Number.isFinite(distance)&&distance>run-.217&&distance>.537){
     paths.push({ax:main.x+.443*e.nx,az:main.z+.443*e.nz,
       bx:endX,bz:endZ,half:.675,maskOnly:true})

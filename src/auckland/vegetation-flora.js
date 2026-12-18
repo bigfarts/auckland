@@ -6,6 +6,7 @@ import {gardenBedding,beddingPlant,uprightCypress} from './vegetation-bedding.js
 import {pukio,raupo} from './vegetation-reeds.js'
 import * as T from '../../vendor/three/three.module.js'
 import {harakeke} from './vegetation-harakeke.js'
+import {cordyline} from './vegetation-cordyline.js'
 import {treeFern} from './vegetation-fern.js'
 import {manawa} from './vegetation-manawa.js'
 import {karamu,horoeka,astelia} from './vegetation-underleaf.js'
@@ -585,53 +586,26 @@ function featherPalm(g,bark,form,level){
   }
 }
 
-function panicle(g,root,dir,bend,colour,rnd,plume=false){
-  const mid=move(root,dir,.56)
-  const tip=root.clone().add(dir).add(bend)
-  const radius=plume?.031:.018
-  limb(g,[root,mid,tip],[radius*2,radius,.007],3,tint(0xa48d55))
-  const tangent=tip.clone().sub(mid).normalize()
-  for(let j=0;j<15;j++){
-    const t=j/14
-    const base=between(mid,tip,t)
-    const d=axisFor(tangent,j*turn).multiplyScalar((1.13-t)*(plume?.253:.361))
-      .addScaledVector(tangent,rnd(.17,.337))
-    const edge=cross(d,tangent)
-    const fall=vec(0,rnd(-.12,.16),0)
-    blade(g,base,d,edge,plume?.184:.12,fall,tint(colour,rnd(.63,1.21)),3,.128)
-  }
-}
-
-function cabbage(g,bark,level,ribbon=false){
-  // Old heads survive beyond consecutive splits. A small cluster of
-  // rosettes shares each arm, often at quite different heights. The
-  // oldest strap leaves droop against the stem below their live crown.
+function dragon(g,bark,level){
   const fork=vec(.278,3.618,.186)
   const hub=vec(.411,4.473,.131)
   stem(bark,[vec(0,-1.27,0),vec(0,-.008,0),vec(.013,.298,0),vec(.022,.633,-.014),vec(.048,1.806,-.037),
     vec(.133,2.843,-.074),fork,hub],
     [.612,.517,.422,.364,.334,.302,.325,.231],0xac947a,level)
-  if(!ribbon)rootCollar(bark,.517,level,true)
-  const heads=ribbon?
-    [[.494,7.628,.62],[-.844,6.618,.776],[1.139,5.944,-.714]]:
-    [[.314,7.913,.343],[-1.729,6.507,.152],[1.434,5.745,-1.23],
-     [.971,6.869,1.898],[-.221,6.127,-1.78],[-1.317,5.649,1.157],[1.93,7.221,.042]]
-  const stems=[]
+  const heads=[[.494,7.628,.62],[-.844,6.618,.776],[1.139,5.944,-.714]]
   for(let j=0;j<heads.length;j++){
     const seed=54328+313*j
     const rnd=jitterSeed(seed)
-    const young=!ribbon&&j>=4
     const tip=vec(...heads[j])
     const yaw=Math.atan2(tip.z-hub.z,tip.x-hub.x)
-    const base=!young?(j===1||j===2?fork:hub):stems[[2,1,0][j-4]][1]
+    const base=j?fork:hub
     const start=between(base,tip,.32).add(polar(yaw+.582,rnd(.063,.282),-.169))
     const upper=between(base,tip,.718).add(polar(yaw+.134,rnd(.093,.283),-.094))
     let path=[base,start,upper,tip]
-    stems.push(path)
-    const width=young?.134:j===0?.223:.184
+    const width=j?.184:.223
     limb(bark,path,[width*1.068,width*.917,width*.716,width*.654],
       [9,6,4][level],tint(0xc7ae8e,rnd(.764,1.087)),{steps:level?1:3,closed:!level})
-    const count=ribbon?108:young?88:114
+    const count=108
     for(let i=0;i<count;i++){
       const f=i/(count-1)
       const theta=turn*i+rnd(-.153,.214)+yaw
@@ -639,25 +613,23 @@ function cabbage(g,bark,level,ribbon=false){
       const base=tip.clone().add(polar(theta,.064,.291*f-.08))
       const dead=f<.226,dt=clamp((f-.226)/.774,0,1)
       const colour=tint(dead?(i%3?0x896646:0x896e52):f<.567?0x5e7139:0x819444,
-        rnd(.563,1.151)*(j<4?1:.884))
+        rnd(.563,1.151))
       const angle=dt*1.394+rnd(-.057,.18)
-      const length=(ribbon?rnd(1.608,2.731):rnd(1.448,2.373))*(young?.816:1)
+      const length=rnd(1.608,2.731)
       const span=dead?rnd(.213,.802):Math.cos(angle)*length
       const rise=dead?rnd(-1.67,-.719):Math.sin(angle)*length+.271
       const dir=polar(theta,span,rise)
       const fall=move(axis.clone().multiplyScalar(rnd(-.176,.174)),up,
-        dead?-.326:-(ribbon?3.141:1.922)*(1-f)*rnd(.747,1.289))
-      const width=(ribbon?.916:1)*rnd(.812,1.143)*(dead?.918:1)
+        dead?-.326:-3.141*(1-f)*rnd(.747,1.289))
+      const width=.916*rnd(.812,1.143)*(dead?.918:1)
       const twist=rnd(-.664,.629)
       if(level===1&&i%2===1||level===2&&i%6!==0)continue
       strap(g,base,dir,fall,axis,[.112,.196,.429][level]*width,colour,[5,3,2][level],twist)
     }
-    if(!ribbon&&!level&&j!==0&&j%3===0)
-      panicle(g,tip,polar(yaw-.236,1.693,.823),vec(0,-.522,0),tint(0xd3c497),rnd)
   }
 }
 
-export const gardenForms=new Set([...gardenBedding,'camellia','citrus','dragon','fescue','raupo','pukio','karamu','horoeka','astelia','nest','creeper','basalt','stone','kiokio','kawakawa','fern','mamaku','nikau','nikauYoung','palm','plume','fan','fanTall','fanCompact','ti','lily','iris','flax','korari','toetoe','sedge','hedge','flowers','scrub','shrub','sideShrub','topiary','manawa','manawaTree'])
+export const gardenForms=new Set([...gardenBedding,'camellia','citrus','dragon','fescue','raupo','pukio','karamu','horoeka','astelia','nest','creeper','basalt','stone','kiokio','kawakawa','fern','mamaku','nikau','nikauYoung','palm','plume','fan','fanTall','fanCompact','ti','tiRosette','tiYoung','tiTall','lily','iris','flax','korari','toetoe','sedge','hedge','flowers','scrub','shrub','sideShrub','topiary','manawa','manawaTree'])
 export const groundHugging=new Set([...gardenBedding,'fescue','raupo','pukio','kiokio','sedge','astelia','flax','korari','iris','lily','toetoe'])
 export const leafyShrub=new Set(['creeper','shrub','sideShrub','hedge','flowers','scrub','topiary','manawa','manawaTree'])
 export function plant(form,level,cache){
@@ -682,7 +654,8 @@ export function plant(form,level,cache){
   else if(form==='karamu')karamu(leaves,level)
   else if(form==='horoeka')horoeka(leaves,level)
   else if(form==='astelia'||form==='nest')astelia(leaves,level,form==='nest')
-  else if(form==='ti'||form==='dragon')cabbage(leaves,bark,level,form==='dragon')
+  else if(form==='ti'||form==='tiRosette'||form==='tiYoung'||form==='tiTall')cordyline(leaves,bark,level,form,rootCollar)
+  else if(form==='dragon')dragon(leaves,bark,level)
   else if(form==='lily'||form==='iris')agapanthus(leaves,form==='lily',level)
   else if(form==='flax'||form==='korari')harakeke(leaves,level,form==='korari')
   else if(form==='pukio')pukio(leaves,level)

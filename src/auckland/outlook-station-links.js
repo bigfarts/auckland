@@ -1,10 +1,24 @@
 // Reuse the same openings, lift boxes and transforms as the walkable
 // station. At 300 m the copper bridge screens and angled stair roofs
-// read clearly, but individual pickets, signs and luminaires do not.
+// read clearly, but the small print and luminaires stay with the close view.
 import {shellDoors,southernLinks} from './station-drury-access.js'
 
 const mid=(a,b)=>(a+b)*.5
-const roof=0x797a80,steel=0x6d7175,copper=0x73402d
+const roof=0x797a80,steel=0x6d7175,copper=0x84452d
+
+// In silhouette retain the actual spacing and thickness of each copper
+// screen bay and its unperforated splash skirt. Open strips of sky
+// between the leaves stand in for the perforations at this scale.
+function screen(g,at,w){
+  g.panel(copper,at(0,0),at(w,0),at(w,.688),at(0,.688))
+  const n=Math.max(1,Math.round(w/1.039))
+  for(let j=0;j<n;j++){
+    const u=w*j/n,v=w*(j+1)/n
+    g.panel(0x935939,at(u,.688),at(v-.098,.688),at(v-.098,2.698),at(u,2.698))
+    if(j%4===0)g.panel(0x262933,at(u,.016,.062),at(u+.118,.016,.062),
+      at(u+.118,2.714,.062),at(u,2.714,.062))
+  }
+}
 
 function bridge(g,d){
   const {l,r,a,b,y}=d,w=r-l,x=mid(l,r)
@@ -17,14 +31,20 @@ function bridge(g,d){
       for(let k=0;k<n;k++){
         const p=start+(i-start)*k/n,q=start+(i-start)*(k+1)/n
         if(q-p<.048||!g.owns(u,mid(p,q)))continue
-        g.panel(copper,[u,y,p],[u,y,q],[u,y+2.69,q],[u,y+2.69,p])
+        screen(g,(t,h,n=0)=>[u+(side==='r'?n:-n),y+h,p+t],q-p)
       }
       start=Math.max(start,j)
     }
   }
   for(const z of [a,b])if((z!==a||!doors.a)&&g.owns(x,z))
-    g.panel(copper,[l,y,z],[r,y,z],[r,y+2.69,z],[l,y+2.69,z])
+    screen(g,(t,h,n=0)=>[l+t,y+h,z+(z===a?-n:n)],w)
 
+  for(const v of d.name==='Drury'?[-8.8,-2.27]:[-19.15,-12.11]){
+    for(const u of [l,r])if(g.owns(u,v)){
+      const z=u+(u===l?-.208:.208)
+      g.panel(0x18273d,[z,y+.124,v-.614],[z,y+.124,v+.614],[z,y+1.282,v+.614],[z,y+1.282,v-.614])
+    }
+  }
   const count=Math.round((b-a)/3.724),span=(b-a)/count
   for(let j=0;j<count;j++){
     const z=a+span*(j+.5)

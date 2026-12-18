@@ -76,6 +76,21 @@ try{
     if(r.url().includes('/Auckland-data/'))data++
     if(r.status()>=400&&errors.length<6)console.log(r.status(),r.url().slice(0,140))
   })
+  // Observe the same text and progress indicator a visitor sees.
+  await page.addInitScript(()=>{
+    const frames=window.loadFrames=[]
+    const observer=new MutationObserver(()=>{
+      const value=document.getElementById('percentage')
+      if(!value){
+        if(frames.length)observer.disconnect()
+        return
+      }
+      const starting=document.querySelector('#track[data-starting]')!==null
+      if(frames.at(-1)?.[0]!==value.textContent)
+        frames.push([value.textContent,starting])
+    })
+    observer.observe(document,{subtree:true,childList:true,characterData:true})
+  })
   const begin=Date.now()
   await page.goto(base+'?debug&q=1&traffic=still',{waitUntil:'domcontentloaded'})
   console.log('Modules',n,Date.now()-begin)
@@ -93,6 +108,16 @@ try{
   assert.ok(await page.evaluate(()=>!!window.pilot&&!document.querySelector('#loading')),status||'Missing pilot')
   await page.waitForFunction(()=>view.info.sample>=view.samples)
   console.log('First view',Date.now()-begin,'ms',n,'requests',data,'sheets',await page.locator('#street').textContent())
+  const frames=await page.evaluate(()=>window.loadFrames)
+  assert.deepEqual(frames.shift(),['',true])
+  assert.ok(frames.length>=3)
+  let last=0
+  for(const [message,pending] of frames){
+    const percent=parseInt(message,10)
+    assert(!pending&&percent>last&&percent<=100,'Unexpected loading progress '+[pending,percent,last])
+    last=percent
+  }
+  assert(last>=90)
   if(process.env.OUT)await page.screenshot({path:process.env.OUT+'Arrival.jpg',quality:95})
   if(interrupts)assert.equal(failures,interrupts+1)
   if(retrySources){

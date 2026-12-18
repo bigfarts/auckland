@@ -2,7 +2,7 @@ import {obeliskSite,grave,terrace,parapets} from './maungakiekie-plan.js'
 
 const {x,z,yaw,top}=obeliskSite
 const stone=0x777565
-const basalt=[0x737568,0x666860,0x898a78,0x696b5d,0x727265,0x66655e,0x7b7b6e]
+const basalt=[0x72746e,0x686c65,0x83857e,0x686963,0x73726d,0x605d56,0x76766f]
 function surfaces(b){
   for(const {points:p,y,stair} of terrace){
     const [a,d,m,c]=p
@@ -36,34 +36,37 @@ function wall(b,{p,q,y,h,w,len,tx,tz},seed){
   const stoneFace=(i,j,d)=>{
     const base=[a(i,d,low),a(j,d,low),high(j,d),high(i,d)]
     if(d<0)base.reverse()
-    b.face('aggregate',b.level>1?0x70716a:0x494846,...base,null,
+    b.face('basaltWall',b.level>1?0x70716a:0x55544f,...base,null,
       d<0?[.875,.875,.315,.315]:[.315,.315,.875,.875])
     if(b.level>1)return
     // Broken basalt masonry. Offset each course and vary the shoulders
     // and colour of its exposed blocks. Each wall still shares its plan
     // with the parapet collision, including on the sloped stairs.
     const run=j-i
-    for(let row=0;row<10;row++){
-      const t=row*.34
-      const n=Math.max(1,Math.round(run/(.533+.047*((row+seed)%3))))
+    // Bend the bed joints through the same height field on both sides
+    // of each course, while allowing a small recess for weathered mortar.
+    const bed=(x,h)=>h+.031*Math.sin(x*6.53+seed+h*26)+.02*Math.sin(x*11.52+seed*22+h*37)
+    for(let row=0;row<11;row++){
+      const t=row*.301
+      const n=Math.max(1,Math.round(run/(.397+.044*((row+seed)%3))))
       const step=run/n
-      let u=i
+      const start=(m,f)=>m===0||m===n?i+m*step:
+        i+step*(m+.156*Math.sin(seed+row*11+m*17)+f*.147*Math.cos(m*13+row*7))
       for(let m=0;m<n;m++){
         const k=seed*61+m*101+row*73
-        const v=m===n-1?j:i+step*(m+1+.173*Math.sin(k))
-        const gap=.007+Math.abs(.009*Math.sin(k*13))
-        const left=u+gap,right=v-gap
-        const depth=d+Math.sign(d)*(.022+.012*Math.cos(k*51))
-        const up=-.139-t,down=up-.327
-        const dl=.018+.041*Math.cos(k*14),dr=.018+.027*Math.cos(k*4)
+        const gap=.006+.008*Math.abs(Math.cos(k*2))
+        const left=start(m,-1)+gap,right=start(m+1,-1)-gap
+        const l=start(m,1)+gap,r=start(m+1,1)-gap
+        const depth=d+Math.sign(d)*(.021+.015*Math.cos(k*51))
+        const upper=-.134-t,lower=upper-.283
         const color=basalt[k%basalt.length]
-        const face=[high(left,depth,down+dl),high(right,depth,down+dr),
-          high(right-.035,depth,up),high(left+.027,depth,up)]
+        const face=[high(l,depth,bed(l,lower)),high(r,depth,bed(r,lower)+.011*Math.sin(k)),
+          high(right,depth,bed(right,upper)),high(left,depth,bed(left,upper)-.018*Math.sin(k+2))]
         if(d<0)face.reverse()
-        b.face('aggregate',color,...face,[left*.936,t*.811,right*.936,t*.811,
-          right*.936,t*.811+.314,left*.936,t*.811+.314],
+        const s=left*.936+seed*.365,v=t*.917+seed*.278
+        b.face('basaltWall',color,...face,[s,v,s+step*.931,v,
+          s+step*.931,v+.301,s,v+.301],
           d<0?[.973,.979,.709,.746]:[.746,.709,.973,.979])
-        u=v
       }
     }
   }
@@ -72,22 +75,22 @@ function wall(b,{p,q,y,h,w,len,tx,tz},seed){
   for(const i of [0,len]){
     const end=[a(i,-r,low),a(i,r,low),high(i,r),high(i,-r)]
     if(i===len)end.reverse()
-    b.face('aggregate',stone,...end)
+    b.face('basaltWall',stone,...end)
   }
   const n=b.level>1?1:Math.max(1,Math.round(len/.464))
   for(let i=0;i<n;i++){
     const l=i*len/n-.014,u=(i+1)*len/n+.011
-    const d=r+.025+.017*Math.sin(i*44+seed)
-    const k=.031+.024*Math.cos(i*41+seed*39)
+    const d=r+.03+.026*Math.sin(i*44+seed)
+    const k=.038+.042*Math.cos(i*41+seed*39)
     const tone=basalt[(i+seed)%basalt.length]
-    b.face('aggregate',tone,high(l,-d,k),high(l,d,k+.007),high(u,d,k-.009),high(u,-d,k+.012))
-    b.face('aggregate',tone,high(l,-d,-.139),high(l,d,-.139),high(l,d,k+.007),high(l,-d,k))
-    b.face('aggregate',tone,high(u,d,-.143),high(u,-d,-.143),high(u,-d,k+.012),high(u,d,k-.009))
+    b.face('basaltWall',tone,high(l,-d,k),high(l,d,k+.022),high(u,d,k-.017),high(u,-d,k+.012))
+    b.face('basaltWall',tone,high(l,-d,-.139),high(l,d,-.139),high(l,d,k+.022),high(l,-d,k))
+    b.face('basaltWall',tone,high(u,d,-.143),high(u,-d,-.143),high(u,-d,k+.012),high(u,d,k-.017))
     for(const sign of [-1,1]){
       const v=d*sign
-      const edge=[high(l,v,-.139),high(u,v,-.143),high(u,v,k+(sign<0?.012:-.009)),high(l,v,k+(sign<0?0:.007))]
+      const edge=[high(l,v,-.139),high(u,v,-.143),high(u,v,k+(sign<0?.012:-.017)),high(l,v,k+(sign<0?0:.022))]
       if(sign<0)edge.reverse()
-      b.face('aggregate',tone,...edge)
+      b.face('basaltWall',tone,...edge)
     }
   }
 }

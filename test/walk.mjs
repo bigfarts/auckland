@@ -89,6 +89,13 @@ try{
   })
   console.log('Kerb and frontage collision',walk)
   assert.ok(walk.blocked&&walk.d>1&&walk.d<36)
+  // This storefront uses polygon clipping in a tile worker. In a
+  // classic-script bundle a block-scoped stair helper once displaced
+  // the clipper after both functions received the same mangled name.
+  await page.evaluate(()=>pilot.visit({pose:[-3230.6421,-14021.72083,3.10551,-.1671]}))
+  await page.waitForFunction(()=>view.info.sample>=view.samples)
+  const store=await page.evaluate(()=>[view.info.triangles,view.renderer.getContext().getError()])
+  assert.ok(store[0]>100000&&store[1]===0,'Clipped shopfront failed to render')
   await page.close()
   const phone=await start({viewport:{width:393,height:852},isMobile:true,hasTouch:true,deviceScaleFactor:2},0)
   const startX=await phone.evaluate(()=>view.camera.position.x)

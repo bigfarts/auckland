@@ -1,4 +1,5 @@
 import {puhiKerb} from './maungawhau-puhi-kerb.js'
+import {summitWalls} from './maungakiekie-walls.js'
 import {tihiWalk} from './maungawhau.js'
 import {headWalk} from './coastal-head-walk.js'
 import {headSite,headAt} from './coastal-head-level.js'
@@ -179,6 +180,7 @@ export function outcrops(b,grid,mask,width,pad,field){
   const {ox,oz,cx,cz,size,region,level}=b
   headWalk(b)
   puhiKerb(b)
+  summitWalls(b)
   tihiWalk(b)
   hamiltonSteps(b,grid)
   boardwalk(b,grid)

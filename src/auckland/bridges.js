@@ -12,6 +12,8 @@ import {gullyWay,gullyDeck,nearGully} from './terrain-gully.js'
 import {symondsWay,symondsDeck} from './terrain-wellesley-cut.js'
 import {symondsMesh} from './terrain-wellesley-deck.js'
 import {footbridgePlan,footbridgeAt,footbridgeMesh} from './terrain-wellesley.js'
+import {tauraruaPlan,tauraruaAt} from './terrain-taurarua.js'
+import {tauraruaMesh} from './terrain-taurarua-mesh.js'
 import {seats} from './abutments.js'
 import {joinDecks,spanAt,spanMeshes} from './terrain-spans.js'
 import {joinEdges} from './terrain-span-geometry.js'
@@ -89,6 +91,9 @@ export class Bridges{
       // above New Lynn's separately modelled lower railway level.
       if(id===951678088||id===951678089||id===951678091)continue
       if(stationSpan(id))continue
+      if(fit&&id===1059198198)continue // Now part of the coastal stair landing.
+      // Fitted to the actual stairs and bank at both Taurarua entrances.
+      if(fit&&(id===50885215||id===886581586))continue
       if(flags&2&&isHarbour(p[0]*.05,p[1]*.05,k))continue
       if(id===697316975||id===697316977||id>=1192252449&&id<=1192252460||id>=1436244422&&id<=1436244426)continue
       const pink=id===341356646||id===1098188827
@@ -117,6 +122,8 @@ export class Bridges{
         pakurangaWaypoints(this.pakuranga,route,points)
         portersPlan(route,points)
         footbridgePlan(route,points)
+        tauraruaPlan(route,points)
+        if(route.taurarua)this.taurarua=true
       }
       let length=0
       for(let i=0;i<points.length;i++){
@@ -148,6 +155,7 @@ export class Bridges{
     joinEdges(this)
     this.seats=seats(this.owners)
     this.seats.pakuranga=this.pakuranga.size>0
+    this.seats.taurarua=!!this.taurarua
     this.decks=joinDecks(this)
   }
   // For a pole, the entire height interval matters. A nearest-floor
@@ -185,8 +193,8 @@ export class Bridges{
       const {a,b,tx,tz,d,route}=s
       if(preferred&&route.id!==preferred.id&&!(route.name&&route.name===preferred.name&&route.k<10))continue
       if(route.symonds||route.gully||route.estuary||route.pakuranga)continue
-      if(route.wellesley){
-        const deck=footbridgeAt(s,x,z,prior,margin)
+      if(route.wellesley||route.taurarua){
+        const deck=route.taurarua?tauraruaAt(s,x,z,prior,margin):footbridgeAt(s,x,z,prior,margin)
         if(deck&&(!interval||deck.height>=ground&&deck.height<=ceiling)&&(!best||!best.walk||prior==null&&deck.height>best.height||
             prior!=null&&Math.abs(deck.height+.052-prior)<Math.abs(best.height+.052-prior)))best=deck
         continue
@@ -254,6 +262,7 @@ export function bridgeMeshes(b){
     if(route.id===8371382){karangahape(b,segment);continue}
     if(route.symonds||route.gully||route.estuary||route.pakuranga)continue
     if(route.wellesley){footbridgeMesh(b,segment);continue}
+    if(route.taurarua){tauraruaMesh(b,a.taura);continue}
     if(route.porters){portersMesh(b,segment);continue}
     const road=k<=9
     // The separate busways have a narrow deck and no sidewalk inside

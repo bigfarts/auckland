@@ -5,7 +5,9 @@ import {kind,shopLights} from '../src/auckland/night-lamps-data.js'
 import {railGuide,stationLenses} from '../src/auckland/night-lamps-station.js'
 import {connections} from '../src/auckland/station-routes.js'
 import {stationMeshes} from '../src/auckland/station-build.js'
-import {stations} from '../src/auckland/station-index.js'
+import {stations,groundPoint,section} from '../src/auckland/station-index.js'
+import {furnishings} from '../src/auckland/station-furniture.js'
+import {beneathSlab} from '../src/auckland/night-lamps-platform.js'
 import {layout,mastHeight,accessLane} from '../src/auckland/station-layout.js'
 import {stationInterior} from '../src/auckland/station-chambers.js'
 import {canopies} from '../src/auckland/station-canopy.js'
@@ -115,6 +117,42 @@ for(const s of stations.get('Kingsland')){
   }
 }
 
+// The lens and light may come from different tiles and representations.
+// Match the glass, emitter and deck at every measured standard and at
+// each slab-mounted fitting, including the angled approach ceilings.
+let heads=0,battens=0
+for(const name of ['Grafton','Orakei','Remuera','Penrose','Maungawhau','Henderson','Otahuhu','Paerata','Pukekohe']){
+  for(const s of stations.get(name)){
+    const {pieces,lights}=layout(s)
+    const g=new District(world,s.x-230,s.z-230,460,0,1)
+    const glass=[]
+    g.box=(u,y,v,w,h,l,col,id)=>{
+      if(id==='stationLight'&&(w===.471||w===.922))glass.push(g.worldPoint(u,y-h*.5,v))
+    }
+    g.at(s.x,0,s.z,s.yaw,()=>furnishings(g,s))
+    for(const p of pieces){
+      if(p.kind==='mast')assert.ok(!beneathSlab(s,p.u),name+' mast below roof at '+p.u)
+      if(p.kind!=='batten'&&!(p.kind==='mast'&&p.arm))continue
+      const deck=section(s,p.u)
+      assert.ok(p.v>deck.a+.24&&p.v<deck.b-.24,name+' outside deck at '+p.u)
+      const count=p.arm?2:1
+      if(p.arm)heads+=2
+      else battens++
+      for(let i=0;i<count;i++){
+        const [x,z]=groundPoint(s,p.u+(p.arm||0)*(2*i-1),p.v)
+        const l=lights.find(([a,b])=>Math.hypot(a-x,b-z)<.001)
+        assert.ok(l&&l[3]>2.2&&Math.abs(l[2]-l[3]-p.y)<.001,name+' missing platform light at '+p.u)
+        const match=glass.findIndex(t=>Math.hypot(t.x-x,t.y-l[2],t.z-z)<.002)
+        assert.ok(match>=0,name+' missing physical lens at '+p.u)
+        glass.splice(match,1)
+      }
+    }
+    assert.equal(glass.length,0,name)
+  }
+}
+assert.equal(heads,14)
+assert.equal(battens,39)
+
 const fixture=new District(world,-3240,3000,60,0,1)
 const entry=stationLenses(fixture)
 const hall=stationInterior(entry)
@@ -124,4 +162,4 @@ for(const d of [hall,entry])d.at(-3194.05,51.737,3003.73,.328,()=>{
   d.pipe([0,3.041,0],[0,3.032,0],.067,0xfaf5db,'stationLight')
 })
 assert.equal(fixture.canopyLights.length,2)
-console.log(strips,'rail sections,',flights,'exterior stair flights,',downlights,'sampled bridge fixtures')
+console.log(strips,'rail sections,',flights,'exterior stair flights,',downlights,'sampled bridge fixtures,',heads,'heads and',battens,'battens')

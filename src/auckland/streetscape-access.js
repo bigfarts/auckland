@@ -23,6 +23,7 @@ import {shopAprons,customerAprons,hallAccess,hallAprons,upperApproach} from './s
 import {commercialUse} from './architecture-retail-use.js'
 import {serviceRole} from './architecture-service-plan.js'
 import {facilityPaths} from './architecture-service-path.js'
+import {separateFront} from './architecture-service-use.js'
 import {crossesCourt} from './streetscape-courts.js'
 import {corners,edges} from './roofs.js'
 import {clamp,nearSegment,pathBounds} from './world.js'
@@ -267,6 +268,8 @@ const dismantled=new Set([3955093,3955052,3955053,3955074,3955075,
   -1221674363,3686981,3687315,-931360678,-159264474136])
 function plan(b,m){
   if(m.id===-906971178||m.r[6]===9&&serviceRole(m.id)==='toilets')return
+  const split=separateFront(m)
+  if(split)return frontageAt(b,split,frontage(Object.create(b),split))
   // The Maungakiekie summit obelisk, museum memorials and Holy Trinity
   // Cathedral's west wing have dedicated courts, despite the house tag.
   if(dismantled.has(m.id)||m.id===3969914||m.id===4014975||m.id===4014979||m.id===-166256927287)return

@@ -6,6 +6,7 @@ import {officeGrade} from './architecture-link-office-plan.js'
 import {ficklingGrade} from './architecture-link-fickling-plan.js'
 import {silverdaleNear,silverdaleGrade} from './terrain-silverdale.js'
 import {freyGrade,nearFrey} from './architecture-public-frey-plan.js'
+import {bathGrade,nearBaths} from './architecture-public-baths-plan.js'
 import {walkingPose} from './arrival.js'
 import {inReserve,raisedReserve} from './stokes-levels.js'
 import {stokesPoint} from './stokes.js'
@@ -148,6 +149,7 @@ export class Region{
       return pembridgeGrade(x,z,upperFootpath(x,z,h))
     if(silverdaleNear(x,z))return silverdaleGrade(x,z,h)
     if(s&&nearFrey(x,z))return freyGrade(x,z,h)
+    if(s&&nearBaths(x,z))return bathGrade(x,z,h)
     if(s&&atPort(x,z))return quayGrade(x,z,h)
     if(x>1660&&x<1818&&z> -527&&z< -420)return quadGrade(x,z,h)
     if(x>1764&&x<1778&&z> -553&&z< -539)return libraryGrade(x,z,h)

@@ -12,6 +12,7 @@ import {groundAt} from '../src/auckland/streetscape-height.js'
 import {toVilla,home} from '../src/auckland/archive.js'
 import {mountGates,gateFrame} from '../src/auckland/streetscape-gates.js'
 import {moveLeaf} from '../src/auckland/streetscape-gate-motion.js'
+import {picketBoard} from '../src/auckland/streetscape-pickets.js'
 const {world,area}=district()
 const examples=[
   [6692.865,1767.91,'Lucia Glade',false],
@@ -29,6 +30,34 @@ const examples=[
   [2769.031,11191.754,'Wallace Road',true]
 ]
 const p=new T.Vector3(),plate=new T.MeshBasicMaterial()
+
+// Every gate has the same head shape as its front fence. Include on-edge
+// cases, where a split shoulder could produce a zero or inverted normal.
+{
+  const u=new T.Vector3(),v=u.clone()
+  let n=0,grain=0
+  for(let key=0;key<8;key++){
+    const b=new District(world,0,0,60,0,1)
+    picketBoard(b,0,.036,1,.07,0xffffff,key<<4,2,1.018)
+    for(const {id,i,p:points,n:normals,u:uv} of b.finish().parts){
+      for(let j=0;j<i.length;j+=3){
+        const a=i[j],c=i[j+1],d=i[j+2]
+        p.fromArray(points,3*a)
+        u.fromArray(points,3*c).sub(p).cross(v.fromArray(points,3*d).sub(p))
+        assert(u.lengthSq()>1e-16)
+        assert(u.normalize().dot(v.fromArray(normals,3*c))>126)
+        n++
+      }
+      if(id==='paling'){
+        for(let j=1;j<uv.length;j+=2){
+          assert(uv[j]>=1536&&uv[j]<1920)
+          grain++
+        }
+      }
+    }
+  }
+  assert(n<220&&grain===64)
+}
 let skipped=0,gates=0,rising=0,vertices=0,gap=Infinity,clear=Infinity
 for(const [x,z,street,expected,west=0] of examples){
   area(x,z,516)

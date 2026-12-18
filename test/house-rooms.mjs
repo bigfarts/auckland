@@ -37,7 +37,7 @@ const file=await readFile(new URL('../public/assets/'+key,import.meta.url))
 assert.equal(file.toString('ascii',8,16),'WEBPVP8X')
 assert(file[20]&16,'Sofa and dining cells require an alpha channel')
 const image={naturalWidth:file.readUIntLE(24,3)+1,naturalHeight:file.readUIntLE(27,3)+1}
-assert.equal(image.naturalWidth*5,image.naturalHeight*2)
+assert.equal(image.naturalWidth*5,image.naturalHeight)
 assert(image.naturalWidth>=stockSize(2))
 
 // An embedded asset never requires a second request. If an older copy
@@ -51,6 +51,9 @@ try{
     return image
   }
   assert.equal(await homeFurnishings(),image)
+  const previous={...image,naturalHeight:image.naturalHeight/2}
+  ImageLoader.prototype.loadAsync=async()=>previous
+  assert.equal(await homeFurnishings(),previous)
   ImageLoader.prototype.loadAsync=async()=>({...image,naturalHeight:1})
   assert.equal(await homeFurnishings(),null)
   let attempts=0

@@ -47,6 +47,7 @@ Auckland 0.25 m Rural Aerial Photos (2024), © National Institute of Water and A
 https://nz-imagery.s3.ap-southeast-2.amazonaws.com/auckland/auckland_2024_0.25m/rgb/2193/collection.json
 
 LINZ, Toitū Te Whenua Land Information New Zealand, CC BY 4.0. Contains data sourced from the LINZ Data Service and licensed for reuse under CC BY 4.0. NZ Building Outlines, NZ Addresses and NZ Primary Parcels were filtered to the survey and converted to local building meshes, a search index, and estimates of fence and garden alignments.
+The capture dates attached to the LINZ outlines distinguish the 2017 urban and 2020 or 2022 rural footprints from later observations. Where the 2024 lidar and 2024–25 aerial survey agree on open grass, the viewer omits 351 individually reviewed building outlines. The scene reflects those observations and can differ from current construction.
 https://data.linz.govt.nz/layer/101290-nz-building-outlines/
 https://www.arcgis.com/home/item.html?id=3632c8130f034ff8bbfb122a50533550
 https://data.linz.govt.nz/layer/50772-nz-primary-parcels/
@@ -207,6 +208,10 @@ The lime, poplar and flowering cherry leaf shapes draw on Oregon State Universit
 https://landscapeplants.oregonstate.edu/plants/tilia-europaea
 https://landscapeplants.oregonstate.edu/plants/populus-nigra-italica
 https://www.nzpcn.org.nz/flora/species/prunus-serrulata/
+
+The New Zealand Plant Conservation Network and Department of Conservation informed the growth, leaf shape, flower clusters and seasonal timing of tī kōuka (Cordyline australis). Where the species is unknown, the models use canopy proportions to approximate the growth form.
+https://www.nzpcn.org.nz/flora/species/cordyline-australis/
+https://www.doc.govt.nz/nature/native-plants/cabbage-tree-ti-kouka/
 
 The fine growing tips of pōhutukawa aerial roots use photographs in the University of Auckland’s New Zealand Plants collection as visual references.
 https://www.nzplants.auckland.ac.nz/en/about/seed-plants-flowering/myrtaceae/metrosideros-excelsa.html
@@ -889,6 +894,10 @@ https://at.govt.nz/media/1985453/5794-tdm-engineering-design-code-auckland-trans
 https://nzta.govt.nz/assets/resources/road-traffic-standards/docs/rts-14-january-2026.pdf
 Night lighting at station approaches also draws on Auckland Transport's rail design guidance for gradual changes in illumination. The light distribution and recessed guide strips under handrails are artistic estimates. Actual fixtures, brightness and coverage may differ.
 https://at.govt.nz/media/310975/ATCOP_Section_21_Public_Transport_Rail.pdf
+Twin-arm platform lights at Grafton, Ōrākei, Remuera and Penrose follow visible returns in the 2024 Auckland laser survey on sheets BA32_1000_3904, BA32_1000_3812, BA32_1000_4107 and BA32_1000_4612. The housings, lights under footbridges and light distribution are estimates. Station photographs from Wikimedia Commons and NZ Rail Photos were used as visual references only.
+https://commons.wikimedia.org/wiki/File:Orakei_Railway_Station.jpg
+https://commons.wikimedia.org/wiki/File:Grafton_Train_Station,_Finally_Finished_I.jpg
+https://www.nzrailphotos.co.nz/photos/drury-and-paert-stations-open?view=latest
 Kingsland station canopies use the 2024 Auckland laser survey on sheets BA31_1000_4049 and BA31_1000_4050. The six fitted roofs and their bow spacing follow the measured fabric. The uprights, brackets, warm reflected light and steel trusses are estimates informed by Prosperosity's photograph “Kingsland Train Station 20250501 174458” (1 May 2025, CC BY 4.0). The photograph is a visual reference only.
 https://commons.wikimedia.org/wiki/File:Kingsland_Train_Station_20250501_174458.jpg
 https://creativecommons.org/licenses/by/4.0/
@@ -939,6 +948,7 @@ https://concreteplayground.com/auckland/travel-leisure/a-new-visitor-boardwalk-a
 
 Maungakiekie / One Tree Hill
 The memorial terrace and two turning staircases use the 2024 Auckland laser and aerial surveys, BA32_1000_4406 and 4407. The survey also locates the shaft relative to LINZ footprint 3969914. The stone courses, landing heights between returns and metalwork are approximations.
+The sealed road loops, pedestrian openings and former parking markings follow the same survey and OpenStreetMap ways 11907601, 12268084, 193831488, 1251036425, 1251036426, 188726507 and 188726510. The wall and coping profiles follow the laser returns, with gaps under vegetation interpolated. The former bays are left empty.
 Heritage New Zealand Pouhere Taonga, One Tree Hill Obelisk, list entry 4601. The recorded 30.8 m overall height and 7.6 m base are used for the monument and distant skyline.
 https://www.heritage.org.nz/list-details/4601/One_Tree_Hill_Obelisk
 Tūpuna Maunga Authority, Maungakiekie. Historic context, care of sensitive archaeological features and vehicle access.
@@ -1045,6 +1055,19 @@ https://apexgreenhouses.com/project/zealandia-horticulture-relocation-and-bespok
 https://glasshouses.nz/supra-multi/
 https://handiworks.co.nz/greenhouses/
 
+Point Resolution / Taurarua Bridge and Parnell Baths approach
+The Auckland urban laser survey (BA32 1000 3608) locates the deck,
+support lines, landings, headland cut and upper gallery. OpenStreetMap
+provides the route connections. The structural ribbons, railings and
+glass use the photographs and design references below. Tread counts,
+hidden supports and the stair below the east eave are estimates.
+The simulation uses generic ripple patterns. Henriata Nicholas describes
+the original artwork, Pungarungaru, at Moko-i-a Creative.
+https://wam.studio/work/point-resolution-bridge
+https://www.pfsengineering.co.nz/our-work/point-resolution-bridge/
+https://www.archdaily.com/426172/point-resolution-bridge-warren-and-mahoney
+https://moko-iacreative.co.nz/pungarungaru/
+
 Rā Hihi flyover, Pakūranga
 The paired OpenStreetMap alignments and LINZ 2024–25 urban orthophotos
 (BA32 1000 4622, 4623, 4722 and 4723) locate the approaches, western
@@ -1109,3 +1132,35 @@ The entrance positions, stall counts and short concrete approaches are
 visual approximations. They do not establish access, amenities or hours.
 https://exeloo.com/gallery/
 https://www.cassidy.co.nz/portfolio/waiake-beach-amenities
+
+Drury park and ride
+OpenStreetMap records the site outline, roads, six internal aisles and
+walking route in ways 1049460286–90, 1049460306 and 1546506147–60.
+Auckland Transport and the Auckland Council opening announcement give
+the capacity of 350 car spaces including nine mobility bays, three
+motorcycle spaces and a separate five-minute drop-off area. The stall
+lines, drop-off position, lighting, islands and vehicles are illustrative,
+fitted to those aisles and the indicative 2022 layout. The new grade
+interpolates between survey tie-ins across the former nursery. The
+station material references include the aerial view from City Rail Link.
+https://at.govt.nz/driving-and-parking/park-ride
+https://www.audo.co.nz/news/new-paerata-and-drury-stations-to-open-on-2-august/
+https://www.greaterauckland.org.nz/wp-content/uploads/2022/11/Drury-Central-Station-Layout-2022-v2.png
+https://www.cityraillink.co.nz/media-centre
+
+Small public buildings and service sheds
+OpenStreetMap footprints combined with LINZ 2024 Auckland elevation returns.
+Doors, external screens and panel finishes are inferred from building use and
+local construction examples. Individual exteriors vary from their real sites.
+https://www.cassidy.co.nz/portfolio/freyberg-park-amenities-auckland-council
+https://www.entec.co.nz/insulated-sandwich-panel/
+
+Parnell Baths
+Pavilion, pools and terraces fitted to Auckland 2024 elevation and aerial
+survey BA32_1000_3608 and OpenStreetMap. The gallery mosaic is an original
+interpretation of the 1957 James Turkington mural. Geometry and pool-edge
+details draw on the following public views and venue information.
+https://publicart.nz/artworks/james-turkington-1957
+https://www.yourhomeandgarden.co.nz/inspiration/people-and-places/parnell-baths/
+https://www.parnell.net.nz/parnell-baths-reopens-for-the-summer/
+https://www.clmnz.co.nz/parnell-baths/pools/

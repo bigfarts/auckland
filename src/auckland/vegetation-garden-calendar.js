@@ -9,7 +9,7 @@ import {underleafLight} from './vegetation-underleaf-light.js'
 
 export const habit={
   agapanthus:1,mophead:2,scarlet:3,pairedLeaves:4,plume:5,flax:6,
-  camellia:7,meyer:8,citrusBloom:9,karamu:10,hebe:11,crane:12
+  camellia:7,meyer:8,citrusBloom:9,karamu:10,hebe:11,crane:12,cordyline:13
 }
 
 // A stalk or flower opens from its attachment to the plant. Keep each
@@ -97,6 +97,11 @@ const growth=`
       // Bird of paradise flowers mostly through winter and spring,
       // with the last spathes persisting into the first summer weeks.
       bloom=gardenWindow(vec4(124.,173.,353.,399.),mod(d-49.,365.)+49.);
+    }else if(habit==13.){
+      // Tī kōuka flowers open in spring. Pale fruit lingers into
+      // late summer. Retain the evergreen leaves through winter.
+      bloom=gardenWindow(vec4(-112.,-69.,39.,94.),d);
+      faded=.69*smoothstep(11.,74.,d);
     }else{
       // White and rose Wiri hebes flower in late spring or summer.
       // A few spikes open again in autumn, especially on rose forms.

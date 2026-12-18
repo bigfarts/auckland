@@ -9,6 +9,7 @@ import {shellDoors,southernLinks} from './station-drury-access.js'
 import {canopyDetails,entryColumn,openFoyer,westernEquipment} from './station-franklin-gates.js'
 import {entryMonitor} from './station-entry-displays.js'
 import {westCourt} from './station-paerata-court.js'
+import {druryParkingFixtures} from './station-drury-lot.js'
 
 const ink=0x272b34,blue=0x172942,steel=0x616569,silver=0xb7b9b7,steelGrey=0x939999
 const warm=0xc8b8a5,roof=0x969796,white=0xe2dfd6,copper=0xab5b37
@@ -283,6 +284,7 @@ function modernGate(b,s,d,row){
 }
 
 export function southernExtension(b){
+  druryParkingFixtures(b)
   for(const d of southernLinks){
     const s=stations.get(d.name)[0]
     if(Math.abs(b.cx-s.x)>b.size*.5+112||Math.abs(b.cz-s.z)>b.size*.5+112)continue

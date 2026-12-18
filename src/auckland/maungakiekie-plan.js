@@ -1,3 +1,5 @@
+import {atSummitRoad,loopGrade,roadWall} from './maungakiekie-road.js'
+
 // Maungakiekie memorial terrace, measured in the rectified BA32 4406/07
 // aerials and Auckland 2024 laser returns. The protected historic terrace
 // sits above the bare-earth model. Both entrance stairs turn at a landing.
@@ -6,7 +8,7 @@ export const obeliskSite={x:2875.642,z:4876.434,yaw:Math.PI-a,top:182.355}
 const {x:x0,z:z0,top}=obeliskSite
 export const monumentPoint=(u,v)=>[x0+u*c-v*s,z0+u*s+v*c]
 const local=(x,z)=>[(x-x0)*c+(z-z0)*s,(z-z0)*c-(x-x0)*s]
-export const summitSite=(x,z,pad=0)=>x>2860-pad&&x<2892+pad&&z>4844-pad&&z<4871+pad
+export const summitSite=atSummitRoad
 export const summitWay=id=>id===188726508||id===188726509||id===658989129||id===658989130
 
 // Geometry and walking surfaces use exactly the same treads and margins.
@@ -97,6 +99,7 @@ export function summitFloor(x,z){
   return null
 }
 export function summitWall(x,z,r){
+  if(atSummitRoad(x,z)&&roadWall(x,z,r))return true
   if(x<2863-r||x>2889+r||z<4848-r||z>4889+r)return false
   const [u,v]=local(x,z)
   const side=Math.abs(u),end=Math.abs(v)
@@ -120,6 +123,8 @@ export function summitWall(x,z,r){
 // adjacent uphill approach at their surveyed levels outside the blend.
 const sat=t=>Math.min(1,Math.max(0,t))
 export function summitGrade(x,z,raw){
+  raw=loopGrade(x,z,raw)
+  if(x<2860||x>2892||z<4844||z>4871)return raw
   const [u,v]=local(x,z)
   const east=u>0,du=u-(east?9.401:-10.753),dv=v-(east?-11.062:-25.277)
   const along=east?dv:.486*du+.874*dv

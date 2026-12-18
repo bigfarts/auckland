@@ -102,6 +102,13 @@ export function treeForm(t){
   if(kind==='verge'&&t.raised&&t.h<4.851&&!t.berm)kind=t.h<3.941||t.trained?'young':'standard'
   if(kind==='norfolk'&&(t.whorlProfile?t.whorlProfile===13:t.h>=28))kind='norfolkTall'
   if(kind==='pine'&&t.grove&&t.h>=20)kind='pineGrove'
+  if(kind==='ti'){
+    const radius=Math.sqrt(t.rx*t.rz)
+    if(t.h<2.42)return 'tiRosette'
+    if(t.h<3.71)return 'tiYoung'
+    if(radius<.17*t.h||t.h>=5.8&&radius<.231*t.h)return 'tiTall'
+    return 'ti'
+  }
   const mamaku=kind==='fern'&&(t.h>7.711||(t.key>>>5)%5<2)
   return (t.raised&&!t.bank?'road-':'')+(mamaku?'mamaku':compactPalm(t)?'fanCompact':kind)
 }

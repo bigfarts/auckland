@@ -10,6 +10,7 @@ import {shade} from '../mesh.js'
 import {clamp,noise} from './world.js'
 import {gardenTerrain} from './streetscape-garden.js'
 import {groundAt} from './streetscape-height.js'
+import {picketBoard} from './streetscape-pickets.js'
 
 const black=0x292f2f,galv=0x9b9d96,bronze=0x956844,white=0xf1ecde
 const margins={basalt:.1465,brick:.141,block:.139,wall:.1365,picket:.061,steel:.0345,timber:.056,slat:.056}
@@ -68,25 +69,6 @@ function screw(b,x,y,z,r,col=galv){
   b.face('metal',col,e,p(-1,0),a)
 }
 
-// A rounded or a clipped crown is cut from a 19 mm paling. The two
-// cheek faces and the exposed end grain share an exact top edge.
-function head(b,x,y,half,col,shape){
-  const h=shape===0?.054:shape===1?.027:.039
-  const row=shape===0?[[-1,0],[0,h],[1,0]]:shape===1?[[-1,0],[-.44,h],[.44,h],[1,0]]:
-    [[-1,0],[-.84,h*.61],[-.41,h*.921],[0,h],[.41,h*.921],[.84,h*.61],[1,0]]
-  let left=[x-half,y,.01],rear=[x-half,y,-.01]
-  for(let i=1;i<row.length;i++){
-    const [u,v]=row[i]
-    const right=[x+u*half,y+v,.01],back=[x+u*half,y+v,-.01]
-    b.face('paint',col,left,right,back,rear)
-    if(i>1){
-      b.face('paint',col,[x-half,y,.01],right,left)
-      b.face('paint',col,[x-half,y,-.01],rear,back)
-    }
-    left=right;rear=back
-  }
-}
-
 function panels(b,p,s,tie){
   const {kind,height:h,half:a,slope:k,colour:col,hinge}=p
   const wood=kind==='timber',slat=kind==='slat',metal=kind==='steel',picket=kind==='picket'
@@ -133,18 +115,14 @@ function panels(b,p,s,tie){
   const reach=(a-.06)*hinge
   bar(reach,-reach,low+.031+k*reach,high-.031-k*reach,0,-.035,shade(col,.952))
   const n=Math.max(5,Math.round(2*a/(wood?.145:.114)))
-  const step=2*a/n,blade=wood?step-.006:Math.min(step*.786,.073)
-  const shape=(s.key>>>4)%3
+  const step=2*a/n,blade=wood?step-.006:Math.min(step*.786,.07)
   for(let i=0;i<n;i++){
     const x=step*(i+.5)-a
     const rise=(picket&&s.key%4!==2?.089*Math.cos(Math.PI*x/(2*a)):0)
     const height=h+rise,base=k*x
     const colour=shade(col,.936+.117*noise(i,885,s.key))
     if(wood)tie(b,x,base+height*.5,0,blade,height,.023,0,colour,s.key+i*113)
-    else{
-      b.box(x,base+height*.5,0,blade,height,.02,colour,'paint',.733)
-      head(b,x,base+height,blade*.5,colour,shape)
-    }
+    else picketBoard(b,x,base,base+height,blade,colour,s.key,i)
     for(const y of [low,high])screw(b,x,y+base,.0124,.00489,picket?shade(col,.37):galv)
   }
   if(wood)tie(b,0,h+.008,0,.028,2*a*Math.hypot(1,k)+.003,.064,

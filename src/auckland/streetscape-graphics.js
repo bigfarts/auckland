@@ -362,6 +362,10 @@ export function trafficFace(g,face,w,h){
   const {type,msg='',extra=''}=face
   switch(type){
     case 'house':
+      if(extra==='dark'||extra==='light'){
+        text(g,extra==='dark'?black:white,msg,300,H*.509,H*.966,561,700)
+        break
+      }
       box(g,extra?black:white,0,0,600,H,24)
       text(g,extra?white:black,msg,300,H*.509,H*.918,524,700)
       break

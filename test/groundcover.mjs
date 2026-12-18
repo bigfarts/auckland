@@ -462,6 +462,11 @@ for(const [form,reach] of Object.entries(plantEnvelopes))for(let level=0;level<3
     for(let i=0;i<position.count;i++){
       const x=position.getX(i),z=position.getZ(i)
       assert(.259*Math.hypot(x,z)<reach,form+' outside planting clearance')
+      if(form==='horoeka'&&uv.getY(i)<-.91){
+        // Juvenile leaves hang from the upper shaft. The lowest
+        // retained tips should still clear the basal scars and soil.
+        assert(position.getY(i)>2.71&&position.getY(i)<10.56)
+      }
       if(id.startsWith('treeFlax')&&uv.getY(i)< -6){
         assert.equal(form,'kawakawa','erroneous insect damage')
         perforated++

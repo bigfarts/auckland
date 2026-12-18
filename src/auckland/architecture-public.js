@@ -39,6 +39,8 @@ import {oConnell} from './architecture-public-oconnell.js'
 import {carport} from './architecture-service-carport.js'
 import {greenhouse} from './architecture-service-greenhouse.js'
 import {conveniences} from './architecture-service-facilities.js'
+import {serviceExterior} from './architecture-service-exterior.js'
+import {parnellBaths,bathsWest} from './architecture-public-baths.js'
 import {puhiFacilities} from './architecture-public-puhi.js'
 
 const limestone=0xd4cebd,metal=0x777977,concrete=0x938f85
@@ -158,9 +160,12 @@ function high(b,m,p,e,low,layer,i){
 
 export function publicBuilding(b,m,outline,lines,low){
   const {r,s,id}=m
+  if(id===3947376)return parnellBaths(b)
+  if(id===3947403)return bathsWest(b)
   if(r[6]===9&&carport(b,m,outline,lines))return true
   if(r[6]===9&&greenhouse(b,m,outline,lines,low))return true
   if(r[6]===9&&conveniences(b,m,outline,lines,low))return true
+  if(r[6]===9&&serviceExterior(b,m,outline,lines,low))return true
   if(id===-906971178)return puhiFacilities(b)
   if(federalBridge(b,id)||vulcanFront(b,id)||oConnell(b,id))return true
   if(id===3973022&&lines.length===8)return melvilleCentre(b)

@@ -1,5 +1,6 @@
 import * as T from '../../vendor/three/three.module.js'
 import {weather} from './quay-finish.js'
+import {basaltWall} from './streetscape-basalt.js'
 import {coastalStone} from './ground-finish.js'
 import {signalMaterial} from './signals.js'
 import {chipseal,bridgeRoad} from './chipseal.js'
@@ -13,6 +14,7 @@ import {kerbMaterial} from './streetscape-kerb-material.js'
 import {tactileMaterial} from './streetscape-tactile.js'
 import {stationMaterials} from './station-materials.js'
 import {cityRill} from './urban-rill.js'
+import {cityPool,civicMosaic} from './urban-pool.js'
 import {hangingMirror} from './architecture-public-mirror.js'
 import {portersScreen} from './terrain-porters-screen.js'
 import {lightWellMaterials} from './terrain-daylight-finish.js'
@@ -23,6 +25,7 @@ export function cityMaterials(mat,quality=0,home=null){
   weathering(mat)
   mat.diode=signalMaterial(mat.weather)
   mat.outcrop=coastalStone(mat)
+  mat.basaltWall=basaltWall(mat)
   mat.lookoutRail=new T.MeshStandardMaterial({color:new T.Color(1.14,1.12,1.076),vertexColors:true,
     side:T.DoubleSide,metalness:.237,roughness:.403,envMapIntensity:.989})
   mat.lookoutDeck=weather(new T.MeshStandardMaterial({vertexColors:true,roughness:.86,side:T.DoubleSide}),'boards')
@@ -77,6 +80,8 @@ export function cityMaterials(mat,quality=0,home=null){
   airportMaterials(mat)
   stationMaterials(mat)
   mat.cityRill=cityRill(mat)
+  mat.cityPool=cityPool(mat)
+  mat.civicMosaic=civicMosaic(mat)
   mat.streetMirror=hangingMirror(mat.weather)
   mat.portersScreen=portersScreen()
   tunnelMaterials(mat,T)

@@ -1,4 +1,5 @@
 import {plate,room,shelves,sill,field} from './architecture-public-foyer.js'
+import {porticoLight} from './night-lamps-portico.js'
 import {ficklingAxes,ficklingPoint,centre,halfWalk,gate,hall,hallFloor,upperFloor} from './architecture-link-fickling-plan.js'
 
 const cedar=0x80513a,redwood=0x673620,oak=0xa87857,camphor=0xaa8059,ink=0x272829
@@ -10,11 +11,14 @@ function place(b,u,v,angle,fn){
   b.at(x,0,z,angle-theta,fn)
 }
 
-function lamp(b,x,y,z,h,yaw){
+function lamp(b,x,y,z,floor,yaw,power){
   b.pipe([x,y,z],[x,y+.026,z],.109,grey,'metal',.111,12)
   b.pipe([x,y-.006,z],[x,y,z],.092,0xffe4b9,'archLantern',.094,12)
   const lens=b.worldPoint(x,y-.024,z)
-  ;(b.canopyLights??=[]).push([lens.x,lens.z,lens.y,h,yaw,.363])
+  // Across the entrance the cedar baffles narrow the light. Use the
+  // full height above this part of the sloping passage, softening the
+  // first row at the open end where less of it bounces off the walls.
+  porticoLight(b,lens.x,lens.y,lens.z,floor,yaw+Math.PI/2,power)
 }
 
 // Two layers of glazing and a real room at the end of each approach.
@@ -24,6 +28,12 @@ function desk(b,w,y,h,library){
   const key={use:library?'library':'hall',material:'batten',seed:4021634,accent}
   const d=3.015
   room(b,-w,w,y,h,d,key,library)
+  // The existing foyer and library fittings sit just inside
+  // the glass. Their reflected light reaches the desk and vestibule.
+  if(!b.level||b.level===1&&library){
+    const c=b.worldPoint(0,h-.054,-.63*d)
+    porticoLight(b,c.x,c.y,c.z,y,library?-theta:-Math.PI/2-theta,1.082)
+  }
   if(!b.level){
     if(library)shelves(b,-w+.088,.284,y,h,d,key)
     for(let i=0;i<3;i++){
@@ -115,7 +125,7 @@ function upper(b,f){
     if(b.level>1)return
     for(let i=0;i<3;i++){
       const v=-5.574+i*2.769
-      lamp(b,0,C(v)-.046,v-a,2.916,-theta)
+      lamp(b,0,C(v)-.046,v-a,upperFloor(u,v),-theta,i===2?1.008:1.181)
     }
     for(let i=0;i<21;i++){
       const v=a+.362+.454*i
@@ -162,7 +172,7 @@ function lower(b,f){
     if(b.level>1)return
     for(let i=0;i<3;i++){
       const x=a+1.414+1.944*i
-      for(const k of [-1,1])lamp(b,k*.707,y(x)-.249,d-x,3.16,-Math.PI/2-theta)
+      for(const k of [-1,1])lamp(b,k*.707,y(x)-.249,d-x,hallFloor(x),-Math.PI/2-theta,i===0?.592:.844)
     }
     for(let i=0;i<16;i++){
       const x=g+.481+i*.527

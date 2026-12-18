@@ -13,7 +13,7 @@ const forms=[
   'road-rock','road-thicket','road-avenue','road-standard','road-young',
   'pine','pineGrove','norfolk','norfolkTall','cedar','fig','kauri','poplar','podocarp',
   'vault0','vault1','vault2','vault3','vault4','vault5',
-  'shrub','scrub','karamu','horoeka','fern','mamaku','ti','topiary',
+  'shrub','scrub','karamu','horoeka','fern','mamaku','ti','tiRosette','tiYoung','tiTall','topiary',
   'nikau','nikauYoung','palm','fan','fanCompact','fanTall','plume'
 ]
 const angles=16,tiers=24

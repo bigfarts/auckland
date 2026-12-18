@@ -28,6 +28,7 @@ import {oc,ocPoint,adminUplights,generalUplights} from '../src/auckland/architec
 import {oConnell} from '../src/auckland/architecture-public-oconnell.js'
 import {pakurangaLights,pakurangaAxes} from '../src/auckland/terrain-pakuranga.js'
 import {pakurangaPiers} from '../src/auckland/terrain-pakuranga-piers.js'
+import {tauraLocal,tauraPaths} from '../src/auckland/terrain-taurarua.js'
 import {freyPoint} from '../src/auckland/architecture-public-frey-plan.js'
 import {melvilleCentre} from '../src/auckland/architecture-public-melville.js'
 import {freyLedges,freySlot,grassLamps} from '../src/auckland/night-lamps-frey.js'
@@ -938,9 +939,9 @@ checkWaterview()
 // Check the rendered lens, including any new brackets on utility poles,
 // against the packed positions after changes to widths or footpaths.
 // Tolerances include the 2 cm plan grid and 1/32 m height precision.
-const streets=[[-231,2882],[4703,-3180],[-5876,5705],[9522,15521],[10494,1969],
+const streets=[[3807,-813],[-231,2882],[4703,-3180],[-5876,5705],[9522,15521],[10494,1969],
   [15819,4620],[-9,-3569],[7257,-697],[2431,-7094],[-11100,2334]]
-let fittings=0
+let fittings=0,tauraFittings=0
 for(const [east,south] of streets){
   area(east,south)
   const [x,z]=toVilla(east,south)
@@ -953,6 +954,14 @@ for(const [east,south] of streets){
     b.box=(u,y,v,w,h,d,colour)=>{
       if(colour!==0xd5d9ce||h!==.016)return
       const p=b.worldPoint(u,y-h*.5,v)
+      if(east===3807){
+        const base=b.worldPoint(0,0,0),stairs=tauraPaths.get(223210052),foot=stairs.rows.at(-1)
+        const [t,d]=tauraLocal(base.x,base.z),[end,landing]=tauraLocal(foot.x,foot.z)
+        if(Math.abs(t-end)<stairs.half+.24&&d>0){
+          assert.ok(d>landing+3,'Lamp obstructs Taurarua stair approach')
+          if(d<landing+9)tauraFittings++
+        }
+      }
       const [cx,cz]=toVilla(p.x,p.z)
       const e=b.m.elements
       const angle=Math.atan2(e[8],e[10])-home.angle
@@ -970,6 +979,7 @@ for(const [east,south] of streets){
   }
 }
 assert.ok(fittings>48)
+assert.equal(tauraFittings,1)
 
 // Every source in the double-height lobby and street soffit should
 // coincide with a physical lens, including the recessed reception desk.

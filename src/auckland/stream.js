@@ -17,6 +17,7 @@ import {Commuters} from './commuters.js'
 import {Trains} from './train-runtime.js'
 import {Radiance} from './radiance.js'
 import {tableLift} from './streetscape-tables.js'
+import {mergeRise} from './streetscape-merge.js'
 import {mountGates} from './streetscape-gates.js'
 import {inPlaza} from './streetscape-plaza-layout.js'
 import {lynnFloor,lynnBlocked,atStation} from './streetscape-lynn-levels.js'
@@ -61,7 +62,7 @@ import {meshFrom} from './materials.js'
 // including on platforms and ramps at different levels.
 function deckAt(world,u,v,prior){
   const h=prior==null?null:prior+home.alt
-  return walkFloor(u,v)??boardLevel(u,v,h)??universityFloor(u,v,h)??publicFloor(u,v,world)??
+  return walkFloor(u,v)??boardLevel(u,v,h)??universityFloor(u,v,h)??publicFloor(u,v,world,h)??
     silverdaleFloor(u,v,h)??depotFloor(u,v,h)??atkinFloor(u,v,h)??officeFloor(u,v,h)??
     court(u,v,h)??lynnFloor(u,v,h)??stationFloor(u,v,h)
 }
@@ -528,10 +529,16 @@ export class Stream{
       return ground+(side<lowerKerb(s,-1)||side>lowerKerb(s,1)?.132:0)-home.alt
     }
     const bed=deck?ground:vergeFloor(this.world,u,v,ground)
+    if(!deck&&p){
+      const rise=mergeRise(this.world,u,v,p)
+      if(rise!=null)return bed+rise-home.alt
+    }
     if(!deck&&inPuhiCourt(u,v))return bed+puhiRise(u,v,sealDistance(this.world,u,v,1.2))-home.alt
-    // On terminal hardstands, private truck guides share the walking
-    // plane of the stacks. Only drop at an actual road carriageway.
-    const aisle=p?.road.k===9&&privateAisle(p.road.id)&&sealDistance(this.world,u,v,.48)>0
+    // Terminal truck guides and the one-way service aisle crossing
+    // Māngere Town Centre's north walkway share the upper apron.
+    // Only drop at the edge of an actual road carriageway.
+    const aisle=p?.road.k===9&&(privateAisle(p.road.id)||p.road.id===522446274)&&
+      sealDistance(this.world,u,v,.48)>0
     return (deck?deck.height+.052:p&&!aisle&&(p.d<p.road.half||princesParking(u,v,0))?bed+tableLift(this.world,u,v):
       Math.max(bed+.132,reefFloor(u,v),porchHeight(this.world,u,v)??-Infinity,this.gardenSteps.at(u,v)))-home.alt
   }
@@ -562,7 +569,7 @@ export class Stream{
     if(rail!==undefined)return rail
     if(stokesBlocked(u,v,h))return true
     if(boardLevel(u,v,h)!=null)return false
-    if(wallBlocked(u,v,h)||universityBlocked(u,v,.22,h)||publicBlocked(u,v,.22))return true
+    if(wallBlocked(u,v,h)||universityBlocked(u,v,.22,h)||publicBlocked(u,v,.22,h))return true
     const academic=universityFloor(u,v,h)
     if(academic!=null&&campusPass(u,v,h))return h!=null&&Math.abs(academic-h)>1.21
     const ground=academic??walkFloor(u,v)??silverdaleFloor(u,v,h)??depotFloor(u,v,h)??stairFloor(u,v,h)??court(u,v,h)??Math.max(this.world.terrain(u,v),reefFloor(u,v))
@@ -576,7 +583,7 @@ export class Stream{
     if(crossing)return false
     const pier=this.marina.floor?.(u,v,h)
     if(pier!=null&&ground<=pier+.16)return h!=null&&Math.abs(pier-h)>1.21
-    if(prior!==null&&Math.abs(Math.max(ground,publicFloor(u,v,this.world)??porchHeight(this.world,u,v)??-Infinity)-home.alt-prior)>1.21)return true
+    if(prior!==null&&Math.abs(Math.max(ground,publicFloor(u,v,this.world,h)??porchHeight(this.world,u,v)??-Infinity)-home.alt-prior)>1.21)return true
     const cell=this.obstacles.get(Math.floor(u/12)*65536+Math.floor(v/12))
     if(cell)for(const o of cell){
       const clearance=(x,z)=>{

@@ -6,7 +6,7 @@ import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
 import {crowns} from '../src/auckland/outlook-canopy.js'
 import {seasonalFamily} from '../src/auckland/canopy-calendar.js'
-import {islandPalm,islandPalms} from '../src/auckland/vegetation-island-palms.js'
+import {islandPalm,islandPalms,raisedPalmReturn,raisedPalms} from '../src/auckland/vegetation-island-palms.js'
 import {registeredPalms,palmPeak} from '../src/auckland/vegetation-palms.js'
 import {palmSites,superseded} from '../src/auckland/vegetation-palm-survey.js'
 import {correctedTrees} from '../src/auckland/vegetation-sites.js'
@@ -106,3 +106,38 @@ for(const [i,j,height,form] of islandPalms){
 }
 assert(islands>islandPalms.length*.9)
 console.log(islands,'parking island palms after clearance')
+
+// At planted traffic islands the stem can legitimately fall within
+// the old road half-width. Compare both the walk and the skyline
+// against the individual measured shafts. No old peak should survive.
+for(const [x,z,h,,,,form,i,j,height] of raisedPalms){
+  area(x,z,186)
+  if(height){
+    const original=[...world.trees(i+.5,j+.5,.21)][0]
+    assert(original&&raisedPalmReturn(original),[i,j]+' missing original peak')
+    assert(!raisedPalmReturn({...original,h:original.h+.2}))
+  }
+  for(const level of [0,1,2]){
+    const size=level===2?120:60
+    const b=new District(world,Math.floor(x/size)*size,Math.floor(z/size)*size,size,level,1)
+    const list=Array.from(correctedTrees(b))
+    const hits=list.filter(t=>Math.hypot(t.x-x,t.z-z)<.16)
+    assert.equal(hits.length,1)
+    const t=hits[0]
+    assert(!list.some(raisedPalmReturn))
+    assert.equal(t.h,h)
+    assert.equal(t.form,form)
+    assert(Math.abs(t.y+.055-b.ground(x,z)-.138)<1e-6)
+    if(!level){
+      const tree={
+        stem:Float32Array.of(Math.round(x*50)/50,t.y,Math.round(z*50)/50,Math.round(h*4)*.25),
+        kind:Uint8Array.of(7,0,Math.round(t.key*.00421*128/Math.PI)&255,0)
+      }
+      const mesh=crowns({i:Math.floor(x/1200),j:Math.floor(z/1200),trees:tree})
+      assert.equal(mesh.geometry.attributes.survey.getY(0),form==='fan'?16:18)
+      mesh.geometry.dispose()
+      mesh.material.dispose()
+    }
+  }
+}
+console.log(raisedPalms.length,'surveyed palms on raised kerbs')

@@ -36,13 +36,13 @@ function startPose(opts){
 }
 
 export async function connect(view,catalogue,quality,archive,progress,opts){
-  progress(89,'Connecting Auckland streets…')
+  progress(40,'Building the first view…')
   const here=cameraFrom(opts,'here')
   let where=startPose(opts)
   const snap=here&&opts.has('snap')&&{x:here[0],z:here[1],number:opts.get('snap')==='address',street:opts.get('road')||''}
   const stream=new Stream(view,catalogue,quality,archive,await catalogue.vehicles,opts)
   if(snap)where=stream.world.spawn(snap.x,snap.z,snap.number,snap.street)
-  await stream.populate(where[0],where[1],n=>progress(90+9*n))
+  await stream.populate(where[0],where[1],n=>progress(43+55*Math.min(n,1)))
   if(snap)where=stream.landing(where,snap)
   view.info.stream=stream.stats
   view.region=stream

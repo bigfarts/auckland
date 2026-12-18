@@ -72,7 +72,7 @@ export function windowDisplays(b,unit,grid,entry,stock,seed,sill,head,metal){
     const edge=k?r-span*(offset+n*.5):l+span*(offset+n*.5)
     const width=Math.min(2.477,span*n-.166)
     if(!fitted||spaces>=2||serial%3===1)
-      b.at(edge,base,0,0,()=>stockWindow(b,width,hi-base,stock,serial,!fitted))
+      b.at(edge,base,0,0,()=>stockWindow(b,width,hi-base,stock,serial,!fitted,label))
     active[k]=rear
     fitted=true
   }

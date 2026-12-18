@@ -1,4 +1,4 @@
-// Small orthographic light baker for the domestic room layers.
+// Small orthographic light baker for the room and retail display layers.
 // Input comes from architecture-rooms.py. Oriented boxes, ellipsoids
 // and capped cylinders are intersected in unit primitive coordinates.
 // The large aperture and one reflected diffuse bounce are integrated
@@ -159,6 +159,7 @@ struct Scene {
         }
         return found;
     }
+    bool shop=false;
     Vec shade(const Ray& ray,const Hit& hit,Random& rnd,int bounce=1)const{
         const auto& obj=objects[hit.id];
         const Vec p=ray.at(hit.t)+hit.n*(eps*2),n=hit.n;
@@ -166,14 +167,15 @@ struct Scene {
         if(obj.finish==5)return obj.colour*1.39f;
         // Sample the external window by area and transform its solid
         // angle to irradiance. Geometry is kept in metres.
-        const Vec to=Vec{3.57f*(rnd.next()-.5f),.22f+rnd.next()*2.17f,-3.65f}-p;
+        const Vec to=shop?Vec{5.8f*(rnd.next()-.5f),.57f+rnd.next()*2.1f,-2.28f}-p:
+            Vec{3.57f*(rnd.next()-.5f),.22f+rnd.next()*2.17f,-3.65f}-p;
         const Vec sun=to.unit();
         const float cosine=max(0.f,n.dot(sun));
         Vec diffuse{.048f,.041f,.033f},spec;
         if(cosine>0){
             Hit obstruction{.999f};
             if(!cast({p,to},obstruction,false,true)){
-                const float k=max(0.f,-sun.z)*10.08f/(.01f+to.dot(to));
+                const float k=max(0.f,-sun.z)*(shop?12.2f:10.08f)/(.01f+to.dot(to));
                 diffuse=diffuse+Vec{.913f,.966f,1.f}*(cosine*k);
                 if(obj.finish==2||obj.finish==3){
                     float s=max(0.f,n.dot((sun-ray.v).unit()));
@@ -204,13 +206,14 @@ float srgb(float v){
 } // namespace
 
 int main(){
-    int width,samples,workers;
-    if(!(std::cin>>width>>samples>>workers)||width<64||width>4096||samples<1||workers<1)return 1;
+    int width,samples,workers,retail;
+    if(!(std::cin>>width>>samples>>workers>>retail)||width<64||width>4096||samples<1||workers<1)return 1;
     const int height=width/2;
     for(int tile=0;tile<5;tile++){
         int count;
         if(!(std::cin>>count)||count<1||count>20000)return 1;
         Scene s;
+        s.shop=retail!=0;
         s.load(count);
         std::vector<unsigned char> image(width*height*4);
         std::vector<std::thread> jobs;
@@ -230,7 +233,7 @@ int main(){
                     }
                 }
                 if(!coverage)continue;
-                for(int i=0;i<3;i++)image[pixel*4+i]=uint8_t(255.f*srgb(colour[i]*(tile<3?1.f:.674f)/coverage)+.5f);
+                for(int i=0;i<3;i++)image[pixel*4+i]=uint8_t(255.f*srgb(colour[i]*(retail?.875f:tile<3?1.f:.674f)/coverage)+.5f);
                 image[pixel*4+3]=uint8_t((255*coverage+samples/2)/samples);
             }
         });

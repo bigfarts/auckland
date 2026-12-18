@@ -1,6 +1,7 @@
 import {section,surface,sideV,sides,number,groundPoint} from './station-index.js'
 import {canopies} from './station-plans.js'
 import {sailPlan} from './station-arches.js'
+import {platformLights,beneathSlab} from './night-lamps-platform.js'
 
 // All furniture is located from the *boarding* line, not from the rail
 // corridor centre. A train, the cabin display and a pedestrian test the
@@ -61,7 +62,7 @@ export function layout(s){
   const obstacle=(u,v,w,d)=>hits.push([u,v,w*.5,d*.5])
   const light=(p,h,side)=>lights.push([p.x,p.z,p.y+h,h,s.yaw+(side>0?0:Math.PI)])
   const mast=(u,inset=0)=>{
-    if(accessLane(s,u,.64))return
+    if(accessLane(s,u,.64)||beneathSlab(s,u))return
     // The long Papakura ramp passes directly above the back of P3.
     // Mount columns on its clear side without closing the boarding lane.
     if(s.name==='Papakura'&&s.order===1&&u< -21)inset+=2.837
@@ -252,6 +253,7 @@ export function layout(s){
       mast(u)
     }
   }
+  if(!s.enclosed)platformLights(s,add,obstacle,lights)
   const covered=s.enclosed||s.trench
   const plan={roofs,pieces,hits,lights,boards,covered,ticket}
   cache.set(s,plan)

@@ -5,6 +5,8 @@ import {shade} from '../mesh.js'
 import {noise,within} from './world.js'
 import {bead} from './architecture-panelling.js'
 import {recess} from './architecture-recess.js'
+import {measuredStems} from './vegetation-sites.js'
+import {trunkSize} from './vegetation-species.js'
 
 const nickel=0x8a908d,black=0x2b3031,cream=0xe1ded4
 const cabinet=[0xd5d3cc,0xc4c3b9,0xe5e6e1,0x969993,0xc9c6bb]
@@ -51,6 +53,29 @@ function meter(b,p,x,y,base,head){
     bead(b,u-.024,u+.024,low,high,.023,.076,shade(finish,.765))
     for(let d=low+.25;d<high-.105;d+=1.062)bead(b,u-.039,u+.039,d,d+.025,.018,.088,nickel)
   }
+}
+
+// Heat pumps need a clear mounting pad, including at the corner of a
+// stepped foundation. The ground-level fan must also clear the trunk's
+// low branches. Reuse the same coarse pass for all homes on a block.
+const serviceTrees=new WeakMap()
+function freePad(b,e,x){
+  let trees=serviceTrees.get(b)
+  if(!trees){
+    const raw=Array.from(b.region.trees(b.cx,b.cz,b.size*.5+20))
+    trees=measuredStems(b,20,raw)
+    serviceTrees.set(b,trees)
+  }
+  for(const t of trees){
+    const dx=t.x-e.cx,dz=t.z-e.cz
+    const along=Math.abs(dx*e.nz-dz*e.nx-x)
+    if(along>1.86)continue
+    const out=dx*e.nx+dz*e.nz
+    if(out<-.25||out>1.82)continue
+    const clearance=Math.min(1.33,.203+Math.max(t.rx,t.rz)*trunkSize(t))
+    if(Math.max(0,along-.5)**2+Math.max(0,out-.474)**2<clearance**2)return false
+  }
+  return true
 }
 
 function condenser(b,p,x,y,raised){
@@ -173,12 +198,21 @@ export function domesticFittings(b,e,p,layout,plan,grade,head,street){
       }
     }
     if(!state.pump&&span>1.183&&room>1.636&&p.salt%9<5&&clear(x,.869,.592)){
-      const low=grade(x-.512,.438)+.132,high=grade(x+.512,.438)+.132
-      const h=Math.max(low,high,ground)
-      const raised=(h-Math.min(low,high,ground)>.117||p.salt%5===3)
+      // If the centre is occupied, try both ends of this blank wall
+      // before passing the unit along to the next suitable bay.
+      let u=x
+      if(!freePad(b,e,u)){
+        u=span>1.574?[c-.619,a+.619].find(w=>clear(w,.869,.592)&&
+          clear(w,.318,.23)&&freePad(b,e,w)):undefined
+        if(u===undefined)continue
+      }
+      const low=grade(u-.512,.438)+.132,high=grade(u+.512,.438)+.132
+      const centre=u===x?ground:grade(u,.183)+.132
+      const h=Math.max(low,high,centre)
+      const raised=(h-Math.min(low,high,centre)>.117||p.salt%5===3)
       const base=h+(raised?.414:.031)
       if(base+1.312<head){
-        condenser(b,p,x,base,raised)
+        condenser(b,p,u,base,raised)
         state.pump=true
         continue
       }

@@ -3,6 +3,7 @@ import {stations,nearbyPlatforms,localPoint,groundPoint,section} from './station
 import {connections} from './station-routes.js'
 import {portalCuts} from './station-city-access.js'
 import {druryFill} from './station-drury-plan.js'
+import {druryParkingGrade} from './station-drury-grade.js'
 
 const smooth=t=>t>=1?1:t<=0?0:t*t*(3-2*t)
 
@@ -83,7 +84,7 @@ export function stationGrade(x,z,raw){
     const cut=level-.324-.928*smooth((2.31-lift)/.85)
     if(y>cut)y+=(cut-y)*smooth((1.79-d)/1.34)*smooth((4.5-end)/3.97)
   }
-  return y
+  return druryParkingGrade(x,z,y)
 }
 
 // Entry slots are registered on both the base mask and the close-up

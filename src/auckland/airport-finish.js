@@ -20,6 +20,8 @@ export const deckLayouts=[
   {origin:[2680,-1410,0],rect:[-783,-450,798,471]},
   // Public mobility bays beside the Fickling Convention Centre.
   {origin:[476,5732,0],rect:[-8,-15,9,15]},
+  // Drury mobility bank, aisle crossings and cross-hatched islands.
+  {origin:[17504.2,27884.6,.25819288],rect:[-.24,-79.44,140.12,1.83]},
   // Maungawhau road thresholds, mobility spaces and upper approach.
   {origin:[1188,2173,0],rect:[-67,-111,70,111]},
   {origin:[1184,2345,1.055],rect:[-61,-11,64,20]}

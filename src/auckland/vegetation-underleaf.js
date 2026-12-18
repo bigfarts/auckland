@@ -114,52 +114,62 @@ export function karamu(g,level){
   }
 }
 
-// Pseudopanax crassifolius in its juvenile stage. NZPCN describes a
-// raised cream-coloured rib and long teeth, the far edge of each almost
-// perpendicular to the main vein. Keep those margins in the silhouette.
-// The stripe itself is narrow enough to need filtering even on foot.
+// Juvenile Pseudopanax crassifolius. NZ Flora and NZPCN describe rigid
+// leaves to a metre long, draped against a single ridged stem. The teeth
+// turn sharply into the margin on the end facing the tip. The cream rib
+// has a narrow filtered stripe in vegetation-underleaf-light.js.
 export function horoeka(g,level){
   const random=jitterSeed(4183)
-  const stem=[vec(0,-1.287,0),vec(.06,3.639,.086),vec(-.158,7.69,.144),vec(.18,10.11,0)]
-  limb(g,stem,[.156,.108,.083,.026],level?4:8,tint(0x625640))
-  if(!level)for(let i=0;i<21;i++){
-    // Scars from old leaf bases on the single ridged shaft.
-    const t=(i+.43)/21,th=i*turn
-    const y=.262+t*5.268,q=(y-stem[0].y)/(stem[1].y-stem[0].y)
-    const p=q<1?between(stem[0],stem[1],q):between(stem[1],stem[2],(y-stem[1].y)/(stem[2].y-stem[1].y))
-    const r=.151-.043*t
-    const n=polar(th,1),edge=side(th),c=tint(i>16?0x785b38:0x4d4234)
-    const k=g.vertex(move(p,n,.711*r).addScaledVector(up,-.147),n,c,-1,0,.59)
-    const joint=move(p,n,1.217*r)
-    g.vertex(move(joint,edge,-r*.623),move(n,edge,-.524).normalize(),c,-1,.611,.849)
-    g.vertex(move(joint,edge,r*.623),move(n,edge,.524).normalize(),c,-1,.611,1.067)
-    g.vertex(move(joint,up,.069).addScaledVector(n,-.57*r),move(n,up,.743).normalize(),c,-1,1,1.267)
+  const stem=[vec(0,-1.287,0),vec(.04,3.639,.051),vec(-.069,7.69,.084),vec(.071,10.11,0)]
+  const shaft=y=>{
+    const i=y<3.639?0:y<7.69?1:2
+    const a=stem[i],b=stem[i+1]
+    return between(a,b,(y-a.y)/(b.y-a.y))
+  }
+  limb(g,stem,[.161,.118,.092,.043],level?4:11,tint(0x6f6454),{root:true})
+  if(!level)for(let i=0;i<28;i++){
+    // A narrow angular scar remains after each of the lower leaves
+    // drops off. The newest retain a short projection of the midrib.
+    const t=(i+.37)/28,th=i*turn-.291
+    const y=.31+t*6.172,p=shaft(y),r=.154-.055*t
+    const n=polar(th,1),edge=side(th),c=tint(i>21?0x75563e:0x55483b)
+    const k=g.vertex(move(p,n,.591*r).addScaledVector(up,-.142),n,c,-1,0,.542)
+    const joint=move(p,n,(i>23?1.54:1.233)*r)
+    g.vertex(move(joint,edge,-r*.756),move(n,edge,-.524).normalize(),c,-1,.611,.724)
+    g.vertex(move(joint,edge,r*.756),move(n,edge,.524).normalize(),c,-1,.611,1.012)
+    g.vertex(move(joint,up,.064).addScaledVector(n,-.78*r),move(n,up,.743).normalize(),c,-1,1,1.267)
     g.i.push(k,k+1,k+2,k+2,k+1,k+3)
   }
   const sides=level===2?1:2
-  for(let i=0;i<36;i++){
-    const f=i/35,a=i*turn+random(-.223,.251)
-    const p=f<.43?between(stem[1],stem[2],.44+.56*f/.43):
-      between(stem[2],stem[3],(f-.43)/.57)
-    const l=random(.836,1.073)*(1-.461*f**6)
-    const r=l*(2.86+.796*Math.sin(f*3.14)-1.792*f**5)
-    const axis=polar(a,r,(-2.621+3.611*f)*l)
-    const bend=side(a).multiplyScalar(random(-.347,.62)).addScaledVector(up,(-2.27+1.659*f)*l)
-    const colour=tint(i===0||i===3?0x906a43:f<.311?0x554332:f<.848?0x394f34:0x526033,random(.779,1.148))
-    const twist=random(-1.093,.924),roll=random(-.241,.282)
-    const width=random(.26,.344)*[1,1.262,1.769][level]
-    if(level===1&&i%2||level===2&&i%4!==1)continue
-    const steps=level===1?5:level===2?3:1+2*Math.ceil(9*l)
+  for(let i=0;i<43;i++){
+    // Irregular gaps between growth flushes. All but the newest
+    // unfurling leaves hang well below the point of attachment.
+    const f=i/42,a=i*turn+random(-.196,.196)
+    const p=shaft(6.451+3.646*f+.036*Math.sin(2*Math.PI*i/6))
+    const bud=Math.max(0,1-(42-i)/3.84)
+    const dry=i<4||i===8
+    const len=random(.867,1.078)*(1-.828*bud)
+    const reach=(2.317+f*1.28+random(-.331,.342))*len*(1-.896*bud*bud)
+    const drop=(3.049-.341*f+random(-.137,.316))*len
+    const sway=random(-.334,.379)*(1-bud)
+    const axis=polar(a,reach*.749,-drop*(1.086-1.331*bud*bud))
+    const bend=polar(a,reach*.251,.086*drop).addScaledVector(side(a),sway)
+    const colour=tint(dry?0x846747:bud>.27?0x596039:f<.42?0x504639:0x343f35,random(.741,1.163))
+    const twist=random(-.761,.765),roll=random(-.232,.314)
+    const width=random(.134,.19)*(1-.611*bud)*[1,1.62,2.381][level]
+    if(level===1&&i%2||level===2&&i%5!==4&&i!==42)continue
+    const steps=level===1?4:level===2?3:1+2*Math.ceil(6.71*len)
     let previous
     for(let j=0;j<=steps;j++){
       const t=j/steps
       const mid=move(p,axis,t).addScaledVector(bend,t*t)
-      const tangent=move(axis,bend,2*t).normalize()
-      const edge=side(a).applyAxisAngle(tangent,roll+twist*t)
-      const normal=cross(edge,tangent)
-      const w=width*(.167+.833*Math.sin(Math.PI*Math.pow(t,.823))**.37)*(1-.217*t)
+      const d=move(axis,bend,2*t),speed=d.length(),tangent=d.normalize()
+      const blade=side(a).applyAxisAngle(tangent,roll+twist*t)
+      const normal=cross(blade,tangent)
+      const edge=cross(tangent,normal)
+      const w=width*(.349+.651*Math.sin(Math.PI*Math.pow(t,.868))**.351)*(1-.206*t)
       if(j===steps){
-        const tip=g.vertex(mid,normal,colour,.5,-1,1.047)
+        const tip=g.vertex(mid,normal,colour,.5,-1,1.026)
         for(let k=0;k<sides;k++)g.i.push(previous+k,previous+k+1,tip)
         break
       }
@@ -167,11 +177,11 @@ export function horoeka(g,level){
       for(let k=0;k<=sides;k++){
         const shift=2*k/sides-1,margin=shift!==0
         const tooth=margin&&!level&&j%2&&j>1
-        const q=move(mid,edge,w*shift*(tooth?.676:.449))
-          .addScaledVector(normal,-.139*w*Math.abs(shift))
-        if(tooth)q.addScaledVector(tangent,-.89*move(axis,bend,2*t).length()/steps)
-        g.vertex(q,move(normal,edge,shift*.374).normalize(),colour,
-          .5+shift*.5,-2+t,(.703+.396*t)*(margin?1:1.129))
+        const q=move(mid,edge,w*shift*(tooth?.641:.449))
+          .addScaledVector(normal,-.148*w*Math.abs(shift))
+        if(tooth)q.addScaledVector(tangent,.831*speed/steps)
+        g.vertex(q,move(normal,edge,shift*.396).normalize(),colour,
+          .5+shift*.5,-2+t,(.651+.375*t)*(margin?1:1.118))
       }
       if(j)for(let k=0;k<sides;k++)g.quad(previous+k,first+k)
       previous=first

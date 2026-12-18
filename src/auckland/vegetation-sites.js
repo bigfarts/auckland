@@ -1,6 +1,7 @@
 // Survey returns describe a canopy, sometimes directly above a footpath.
 // Find the nearest place its trunk can emerge without moving the canopy
 // with it. Use the same planned gate paths and pavement widths as the walk.
+import {planterPalms,raisedPalmReturn} from './vegetation-island-palms.js'
 import {fittedAvenues} from './vegetation-measured-rows.js'
 import {candidates,trunkSize} from './vegetation-species.js'
 import {northcoteCanopy,northcoteTree} from './vegetation-northcote.js'
@@ -8,6 +9,8 @@ import {headland,headlandTree,besideBoardwalk} from './vegetation-onewa.js'
 import {nonTreeReturn,deckTree,plazaCanopy,marketCanopy,asbCanopy,wharfCanopy} from './vegetation-quay.js'
 import {occupiesRail,upperLip,stationPalms} from './vegetation-rail.js'
 import {stationRoot,stationReturn} from './vegetation-platforms.js'
+import {drurySaplings} from './vegetation-parking-strips.js'
+import {druryLotAt} from './station-drury-bays.js'
 import {portersPalms} from './vegetation-porters.js'
 import {airportTrees,airportHardstand} from './airport-landscape.js'
 import {onHarbour} from './crossing.js'
@@ -117,6 +120,12 @@ export class PlantingSite{
       p.points?{path:p.points.flat()}:p)
   }
   paved(x,z){
+    // The terrain beneath the new car park used to be pasture. Keep
+    // its incidental bank shrubs out of the finished driving aisles.
+    if(x>17502&&x<17664&&z>27805&&z<27918){
+      const s=druryLotAt(this.block,this.pad)
+      if(s&&within(s.a[34][2],x-s.x,z-s.z,.1))return true
+    }
     if(this.inBerm(x,z,false))return true
     for(const p of this.forecourtPads()){
       if(p.path){if(within(p.path,x,z))return true;continue}
@@ -319,17 +328,24 @@ export function highMastReturn(world,t){
   return !t.tagged&&t.h>19&&Math.max(t.rx,t.rz)<t.h*.143&&!!world.roadAt(t.x,t.z,26,r=>r.k===1)
 }
 
+// Include the supplemental survey returns in coarse clearance checks
+// without having to fit the same garden, paving and canopy twice.
+export function measuredStems(b,pad,trees){
+  const r=b.size*.5+pad
+  recoverStems(b,pad,trees)
+  trees.push(...northcoteCanopy(b,r))
+  ledgeTrees(b,r,trees)
+  campusCanopy(b,r,trees)
+  return trees
+}
+
 // Resolve all possible neighbours before clipping to the caller's
 // block. A verge occupied by two overhanging crowns therefore receives
 // two distinct trunks, including at the boundary of a streamed block.
 export function* resolvedTrees(site,pad=0,withPits=true){
   const {block:b,world}=site,r=b.size*.5+pad
   const priority=t=>t.inferred?0:t.reference?3:t.tagged?2:1
-  const trees=Array.from(fittedAvenues(b,pad+4.38,candidates))
-  recoverStems(b,pad+4.38,trees)
-  trees.push(...northcoteCanopy(b,r+4.38))
-  ledgeTrees(b,r+4.38,trees)
-  campusCanopy(b,r+4.38,trees)
+  const trees=measuredStems(b,pad+4.38,Array.from(fittedAvenues(b,pad+4.38,candidates)))
   trees.sort((a,b)=>priority(b)-priority(a)||b.h-a.h||a.key-b.key)
   for(const raw of trees){
     const t=raw.avenue||raw.measuredTop?raw:northcoteTree(raw)
@@ -338,7 +354,7 @@ export function* resolvedTrees(site,pad=0,withPits=true){
     // An existing Jellicoe Street peak is registered to the tree well below.
     if(t.key===1839231754&&Math.abs(x-666.5)<2&&Math.abs(z+1726.5)<2)continue
     if(t.key===1293995519&&Math.abs(x-638.5)<2&&Math.abs(z+1736.5)<2)continue
-    if(onSharedStreet(t)||freyReturn(t)||terraceReturn(t)||stationReturn(t)||falsePeak(t)||nonTreeReturn(x,z,t.h)||onHarbour(x,z)||inWellesleyCut(x,z,.307))continue
+    if(raisedPalmReturn(t)||onSharedStreet(t)||freyReturn(t)||terraceReturn(t)||stationReturn(t,b)||falsePeak(t)||nonTreeReturn(x,z,t.h)||onHarbour(x,z)||inWellesleyCut(x,z,.307))continue
     const owned=x>=b.cx-r&&x<b.cx+r&&z>=b.cz-r&&z<b.cz+r
     const y=b.ground(x,z)
     // The western airfield also spans a low tidal inlet on the survey.
@@ -360,9 +376,11 @@ export function* resolvedTrees(site,pad=0,withPits=true){
       if(tree&&!occupiesRail(world,tree.x,tree.z,tree.y,tree.h,stemRadius(tree)))yield deckTree(tree)
     }
   }
+  yield* planterPalms(site,r)
   yield* libraryCanopy(site,r)
   yield* symondsCanopy(site,r)
   yield* civicTrees(site,r)
+  yield* drurySaplings(site,r)
   yield* streetGrates(site,r)
   yield* freyCanopy(site,r)
   yield* kiwiCanopy(site,r)

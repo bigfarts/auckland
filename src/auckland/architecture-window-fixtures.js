@@ -24,34 +24,57 @@ function stand(b,x,y,z,w,h,d,c){
   b.face(aisle,c,[a,k,z],[r,k,z],[r,k,t],[a,k,t],finishUV(40,w,d))
 }
 
-function merchandise(b,w,k,i,main){
+// A general cabinet can stand in a wide range of shops. Only put words
+// on it when the operator or category identifies the kind of goods.
+function headings(k,label){
+  const text=[label?.detail,label?.name].join(' ')
+  return k===1?/convenience|supermarket|grocer|dairy|superette|mini mart/i.test(text):
+    k===7?/pharmacy|chemist/i.test(text):
+    k===10?/hardware|doityourself|tools/i.test(text):false
+}
+
+function merchandise(b,w,k,i,main,label){
   const j=i%4
   const height=Math.min(main?.96+.117*j:.743,k===7?1.223:1.142)
   const width=Math.min(w,1.611)
   const f=-.102,h=height-.044
   const col=k===1?timber[i%5]:i%2?0x4f5456:0xa09482
   const dark=shade(col,.57)
-  const shelves=k===7?5:3
+  const shelves=k===7&&h>.949?5:k===7||k===1&&h>1.042?4:3
   const n=width>1.029?2:1
   const step=(width-.075)/n
   const y=.103
   stand(b,0,0,f,width,h,.284,dark)
+  const signs=main&&headings(k,label)
+  const cap=signs?.094:.042
+  stand(b,0,h,f+.053,width+.035,cap,.397,col)
   for(let t=0;t<n;t++){
     const u=-width*.5+.038+t*step
     const r=u+step-.008
-    const cold=(j+t)%3===0
-    const m=4+102*((i+t)%4),v=1+127*((i+t)%4)
-    const g=cold?116+(t%2)*312:4+104*(t===0?0:3)
+    const bay=(i+3*t)%5
+    const m=4+102*bay,v=1+127*((i+t)%4)
+    const g=2+104*bay
     let cut
     if(k===10)cut=[20,m,46,m+94,198]
     else if(k===13)cut=[26,(j+t)*73,71,(j+t)*73+72,167]
     else if(k===23)cut=[46,12+169*(t%2),63,157+169*(t%2),202]
     else if(k===24)cut=[48,v,57,v+124,201]
-    else if(k===7)cut=[7,g,cold?83:88,g+(cold?77:89),194]
-    else cut=[1,g,cold?129:132,g+(cold?77:89),194]
+    else cut=[k===7?7:1,g,196.7-22.54*shelves,Math.min(510,g+98),196.7]
     sample(b,u,r,y,h-.007,f+.005,...cut)
+    if(signs){
+      const a=bay*(k===10?102:104),brow=k===10?42.5:51.5
+      const x=(u+r)*.5,v=Math.min(.673,(r-u)*.962)*.5
+      sample(b,x-v,x+v,h+.007,h+.087,f+.056,cut[0],a+3,brow-5.9,Math.min(510,a+99),brow+5.9)
+    }
+    if(k===1&&(bay===1||bay===4)){
+      // Upright refrigerated case, interior light and return handle.
+      const x=(u+r)*.5
+      stand(b,x,y,f+.043,.033,h-y,.038,ink)
+      illuminated(b,u+.006,(y+h)*.5,f+.044,.013,h-y-.021,0xfff7df)
+      stand(b,x-.031,h*.466,f+.093,.018,.261,.029,silver)
+      for(const dy of [.014,.23])stand(b,x-.014,h*.466+dy,f+.078,.043,.017,.037,ink)
+    }
   }
-  stand(b,0,h,f+.053,width+.035,.042,.397,col)
   panel(b,0,.072,f+.009,width,.048,col)
   for(let t=1;t<shelves;t++){
     const y0=y+(h-y)*t/shelves
@@ -80,7 +103,9 @@ function products(b,w,i){
     stand(b,x,high,z,.081,h,.081,tone)
     panel(b,x,high+h*.443,z+.003,.067,h*.339,enamel)
     panel(b,x,high+h*.442,z+.009,.048,.019,ink)
-    panel(b,x,high+h+.022,z-.014,.049,.057,i%2?enamel:ink)
+    const cap=i%2?enamel:ink
+    stand(b,x,high+h,z-.015,.051,.049,.051,cap)
+    panel(b,x,high+h+.013,z-.013,.049,.006,shade(cap,.742))
   }
 }
 
@@ -338,7 +363,7 @@ function flowerStand(b,w,i,main){
   }
 }
 
-export function stockWindow(b,width,height,stock,seed,main){
+export function stockWindow(b,width,height,stock,seed,main,label){
   if(stock>=25)diningWindow(b,width,height,stock,seed,main)
   else if(stock===3||stock===2&&(!main||seed%3===1))counterSeat(b,width,height,stock,seed)
   else if(stock===14&&!main)counterSeat(b,width,height,stock,seed)
@@ -350,5 +375,5 @@ export function stockWindow(b,width,height,stock,seed,main){
   else if(stock===20)electronics(b,width,seed)
   else if(stock===21)pendant(b,0,height-.721,height,seed)
   else if(stock===22)shoes(b,width,seed,main)
-  else merchandise(b,width,stock,seed,main)
+  else merchandise(b,width,stock,seed,main,label)
 }

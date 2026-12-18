@@ -3,11 +3,13 @@
 // identify the 60 m street block that takes ownership when it is ready.
 import {corners,edges,fascia,houseWall,housePeak,edgeLevel} from './roofs.js'
 import {correctSheds,oldOutbuilding} from './architecture-shed-far.js'
+import {serviceOutlook} from './architecture-service-far.js'
 import {recoverRoof} from './architecture-recovery.js'
 import {oldEnvelopes,correctedBlocks} from './architecture-recovery-far.js'
 import {obsoleteShapes,shapeHash} from './architecture-clearance.js'
 import {pakurangaRanges} from './terrain-pakuranga-survey.js'
 import {pakurangaOutlook} from './outlook-pakuranga.js'
+import {inletOutlook} from './outlook-taurarua.js'
 import {stationOutlook,stationSheet} from './outlook-stations.js'
 import {stationRanges} from './outlook-station-ranges.js'
 import {oldTerraces,attachedOutlook} from './architecture-attached-far.js'
@@ -283,21 +285,27 @@ function unpack(i,j,b){
   const v=new DataView(b.buffer,b.byteOffset,b.byteLength)
   const n=v.getUint32(0,true),len=v.getUint32(4,true)
   if(b.byteLength!==8+n*16+len)throw Error('Invalid roof data')
-  if(!n)return null
+  const stations=stationSheet(i,j)
+  if(!n&&!stations)return null
   const p=b.subarray(8)
   const s=new Int8Array(p.buffer,p.byteOffset,p.length)
   const prior=oldTerraces(i,j,p,n,len,oldEnvelopes(i,j,p,n))
   const halls=oldHalls(i,j,p,n,len,oldRoofLevels(i,j,p,n,len,prior))
-  const roofs=oldFickling(i,j,p,n,len,oldOutbuilding(i,j,p,n,len,halls))
+  const sheds=serviceOutlook(i,j,p,n,len,oldOutbuilding(i,j,p,n,len,halls))
+  const roofs=oldFickling(i,j,p,n,len,sheds)
   const priorShapes=pakurangaRanges(i,j,p,n,len,obsoleteShapes(i,j,p,n,len,roofs),shapeHash)
   const rows=stationRanges(i,j,p,n,len,priorShapes)
   const flyover=j===5&&(i===8||i===9)
-  const stations=stationSheet(i,j)
+  const taurarua=i===3&&j===-1
   let extra
-  if(roofs||flyover||stations){
+  if(roofs||flyover||taurarua||stations){
     const delta=new Envelope()
     const sheet={x:1200*i,z:1200*j}
     if(roofs)for(const q of roofs)building(delta,sheet,q.r)
+    if(taurarua){
+      delta.mode=solid
+      inletOutlook(delta,i,j)
+    }
     if(stations){
       delta.mode=solid
       stationOutlook(delta,i,j,stations)
@@ -308,6 +316,7 @@ function unpack(i,j,b){
     }
     extra=delta.finish()
   }
+  if(!n&&!extra)return null
   const count=n+(extra?extra.position.length/3:0),size=len+(extra?extra.index.length:0)
   const position=new Int16Array(count*3),owner=new Int16Array(count*2),colour=new Uint8Array(count*4)
   const uv=new Int16Array(count*2),index=count<=65535?new Uint16Array(size):new Uint32Array(size)

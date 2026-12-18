@@ -1,5 +1,6 @@
 import {wellesleyBanks,wellesleyEdge,wellesleyGrade} from './terrain-wellesley-cut.js'
 import {surfaceAt} from './archive.js'
+import {originalSummitBank} from './maungakiekie-road.js'
 import {installMotorwayBanks} from './terrain-link-walls.js'
 import {sealDistance} from './road-footprint.js'
 import {nearAlbert} from './streetscape-albert-levels.js'
@@ -166,6 +167,7 @@ export function retainingIndex(world,s){
   if(lynn)lynnBanks(s,put)
   for(const [k,,spec,path] of s.l||[]){
     if(k!==6||spec==='Bluestone Wall'||lynn&&replacesLine(s,path))continue
+    if(originalSummitBank(s,path))continue
     if(lambie&&lambieWall(s,path))continue
     if(parking&&parkingLine(s,path))continue
     if(university&&path.length===4&&wellesleyEdge(s.x+(path[0]+path[2])*.05,s.z+(path[1]+path[3])*.05))continue

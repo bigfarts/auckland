@@ -35,7 +35,7 @@ function bins(s){
     const x=(ax+bx)*.5,z=(az+bz)*.5
     const k=bytes[i+8],code=bytes[i+9]
     if(k===2&&s.i===0&&s.j===-1&&aoteaParcel(x,z))continue
-    if(k===2&&s.i===14&&s.j===23&&druryParcel(x,z))continue
+    if(s.i===14&&s.j===23&&druryParcel(x,z,k,ax,az))continue
     // Waikohanga House has a solid white parapet and handrail either
     // side of its footbridge. These two parcel returns coincide with
     // that wall and would make a second barrier across its open gate.

@@ -18,8 +18,11 @@ canvas:active{cursor:grabbing}
 #loading small{color:#fffff3de;line-height:1.32}
 .departure{display:flex;justify-content:space-between;gap:1ch;margin:0 auto;width:88%;text-align:left}
 #percentage{font-variant-numeric:tabular-nums}
-#track{height:2px;background:#ffffff42;border-radius:2px;width:88%;margin:clamp(16px,3.7vh,51px) auto 12px}
+#track{overflow:hidden;height:2px;background:#ffffff42;border-radius:2px;width:88%;margin:clamp(16px,3.7vh,51px) auto 12px}
 #track div{height:100%;background:#f4f3df;width:0;transition:width .35s}
+#track[data-starting] div{width:29%;transition:none;animation:starting 1.75s ease-in-out infinite}
+@keyframes starting{from{transform:translateX(-105%)}to{transform:translateX(350%)}}
+@media(prefers-reduced-motion:reduce){#track[data-starting] div{animation:none;width:100%;background:linear-gradient(90deg,transparent,#f4f3df,transparent)}}
 @media(orientation:portrait){
   .arrival{width:min(83vw,412px);margin-bottom:max(12dvh,env(safe-area-inset-bottom))}
   #loading .title{font-size:min(17vw,110px)}

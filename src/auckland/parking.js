@@ -4,6 +4,7 @@
 import {halfLength} from './fleet.js'
 import {parkingCars} from './parking-cars.js'
 import {puhiParking} from './maungawhau-court-cars.js'
+import {waddonCars} from './streetscape-waddon-cars.js'
 import {nearSegment,hash,noise} from './world.js'
 import {accessPaths,vehicleAccess,forecourtBays} from './streetscape-access.js'
 import {isRestricted} from './streetscape-survey.js'
@@ -140,6 +141,7 @@ function campusParking(b){
 export function streetParking(b){
   roadsideCars(b)
   parkingCars(b)
+  waddonCars(b)
 }
 
 export function roadsideCars(b){

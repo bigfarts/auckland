@@ -9,6 +9,7 @@ import {district} from './district.mjs'
 import {treesIn} from '../src/auckland/forest.js'
 import {District} from '../src/auckland/batch.js'
 import {plant,gardenForms,leafyShrub} from '../src/auckland/vegetation-flora.js'
+import {habit} from '../src/auckland/vegetation-garden-calendar.js'
 import {crown,tipMatrices,tipPattern} from '../src/auckland/vegetation-growth.js'
 import {shootHabit,evergreenTip} from '../src/auckland/vegetation-shoots.js'
 import {thatch,clover,fallen,raspFern} from '../src/auckland/vegetation-duff.js'
@@ -25,7 +26,7 @@ const forms=[...gardenForms,...patterns.map((_,i)=>'vault'+i),
   'avenue','broad','plane','verge','lime','bush','coast','rock','pine','pineGrove','norfolk','norfolkTall',
   'cedar','fig','kauri','poplar','podocarp','thicket']
 const shapes=new Map(),crowns=new Map()
-const palms=new Set(['palm','plume','nikau','nikauYoung','fan','fanCompact','fanTall','ti'])
+const palms=new Set(['palm','plume','nikau','nikauYoung','fan','fanCompact','fanTall','ti','tiRosette','tiYoung','tiTall'])
 let triangles=0,stems=0,steps=0
 
 function verify(g,name){
@@ -168,6 +169,65 @@ function checkTree(form,parts,level){
       assert(joins.has(a)||joins.has(b)||joins.has(c),form+' detached bud')
   }
 }
+// Tī kōuka keeps the same rosettes across levels. At distance it sheds
+// individual blades. Each remaining tip must coincide with a full-
+// detail tip, and every flower spray needs a single pivot on a head.
+function checkCordyline(form){
+  const tips=new Set(),anchors=new Set(),surface=[]
+  for(const level of [0,1,2]){
+    const [[wood],[leaves]]=plant(form,level)
+    const {position:p,uv}=leaves.attributes,index=leaves.index
+    const key=i=>[p.getX(i),p.getY(i),p.getZ(i)].join('/')
+    const pivots=new Set()
+    let count=0
+    for(let i=0;i<p.count;i++){
+      if(uv.getX(i)!==.5||uv.getY(i)!==1)continue
+      if(level)assert(tips.has(key(i)),form+' changed strap tip')
+      else tips.add(key(i))
+      count++
+    }
+    assert(count>(level===2?21:level?73:150),form+' sparse crown')
+    const part=i=>{
+      const u=-uv.getX(i),v=uv.getY(i)
+      if(u<32768)return null
+      assert.equal(Math.floor(u/32768),habit.cordyline)
+      assert(Number.isInteger(u)&&Number.isInteger(v)&&v<16777216)
+      return [u%512,v%512,Math.floor(v/512)%512].join('/')
+    }
+    const a=new Vector3(),b=a.clone(),c=a.clone()
+    let area=0
+    for(let i=0;i<index.count;i+=3){
+      const x=index.getX(i),y=index.getX(i+1),z=index.getX(i+2)
+      const tag=part(x)
+      assert.equal(tag,part(y))
+      assert.equal(tag,part(z))
+      if(tag){pivots.add(tag);continue}
+      a.fromBufferAttribute(p,x)
+      b.fromBufferAttribute(p,y).sub(a)
+      c.fromBufferAttribute(p,z).sub(a)
+      area+=.5*b.cross(c).length()
+    }
+    surface.push(area)
+    const pos=wood.attributes.position
+    for(const pivot of pivots){
+      if(level)assert(anchors.has(pivot),form+' shifted flowers')
+      else anchors.add(pivot)
+      a.set(...pivot.split('/').map(Number)).sub(b.set(256,60,256)).multiplyScalar(.025)
+      let distance=Infinity
+      for(let i=0;i<pos.count;i++)distance=Math.min(distance,a.distanceTo(c.fromBufferAttribute(pos,i)))
+      assert(distance<.239,form+' detached flowers')
+    }
+    if(form==='tiYoung'||form==='tiRosette')assert.equal(pivots.size,0)
+    else assert(pivots.size>=2)
+  }
+  assert(surface[1]>.741*surface[0]&&surface[2]>.591*surface[0],form+' lost foliage at distance')
+}
+
+for(const [h,r,form] of [[1.6,.75,'tiRosette'],[2.9,.83,'tiYoung'],[4.1,1.11,'ti'],[9,1.16,'tiTall']]){
+  assert.equal(treeForm({kind:5,h,rx:r,rz:r}),form)
+  checkCordyline(form)
+}
+
 assert.equal(treeForm({kind:3,h:31,grove:true}),'pineGrove')
 assert.equal(treeForm({kind:3,h:31,grove:false}),'pine')
 assert.equal(treeForm({kind:6,h:35}),'norfolkTall')

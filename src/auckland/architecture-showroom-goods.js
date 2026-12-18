@@ -1,12 +1,10 @@
-// Display heights and bay pitch are in metres. One run of laminated
-// shelving uses the same artwork across its returns and its end caps.
-import {shade} from '../mesh.js'
+// Display heights and bay pitch are in metres.
+import {shade,V,rgb} from '../mesh.js'
 import {sample,contact,counter,panel,illuminated,silver,wood,enamel,ink} from './architecture-showroom-room.js'
 
 const goods=[0xbc8139,0x7c3c24,0x465753,0xa9513e,0x9a8359,0x2f4446,0xbab6a2]
 const sports=[0x343933,0x9a9895,0xe9e8e1,0xe9e8e1,0x1f2021,0x1f2021,0xbcbec1,0x60646d]
 const cloth=[0x826b56,0x7b8b8c,0x293233,0xe8dac2,0xbc8f69,0xa79a8b,0xd3d4ce,0x485767,0x45564b]
-const colours=[0xb57b44,0x8c4d2e,0x57816d,0x833b27,0x41859c,0xca9d44,0x742b2f]
 const fastener=[0x6f6862,0xc8c6bc,0x202025,0xb1936c]
 
 function fixture(b,x,z,w,h,d,c){
@@ -15,29 +13,99 @@ function fixture(b,x,z,w,h,d,c){
   if(!b.level)panel(b,x,.092,z+d*.5+.002,w-.038,.128,shade(c,.412))
 }
 
-function stockArea(kind,i){
-  if(kind==='market')return [26,6+i%4*71,71,154+i%4*71,196]
-  if(kind==='hardware')return [20,5+i%4*102,45,94+i%4*102,198]
+// The ends of the aisles nearest the window catch a narrow light on
+// bottle shoulders and the bright rolled lip of each dispensing tray.
+const skincare=[0xb9d7d3,0xeeeadb,0x93501c,0x43522b,0xf0f0e5]
+const wrappers=[0x637640,0xa53428,0xcc772d,0xdbb564,0x5e7992]
+function counterStock(b,x,z,w,h,d,i,kind){
+  const clinic=kind==='pharmacy'
+  const produce=kind==='grocery'
+  if(!b.quality||w<.815||d<.273||h>1.56||i%4===3||!(clinic||produce))return
+  const front=z+d*.5-.016,y=h+.021
+  const count=clinic?6:5
+  const step=Math.min(clinic?.104:.148,w/(count+2))
+  const origin=x-step*((i%3)-1)*.48
+  const span=step*(count+.124)
+  const tint=clinic?0x478ca4:wrappers[i%5]
+  counter(b,origin,y+.019,front-.105,span,.038,.153,tint)
+  for(let j=0;j<count;j++){
+    const u=origin+(j-(count-1)*.5)*step
+    const f=front-.101-.012*((i+j)%3)
+    const code=i+Math.floor(j*.355)
+    const t=(clinic?skincare:wrappers)[code%5]
+    const height=.147+.028*(code%3)
+    if(clinic){
+      const radius=.391*step
+      const top=y+height
+      b.pipe([u,y+.038,f],[u,top,f],radius,t,'archAisle',radius,7,true)
+      b.pipe([u,top,f],[u,top+.027,f],radius*.893,enamel,'archAisle',radius*.756,7,true)
+      const label=f+radius+.002
+      panel(b,u,y+.079,label,radius*1.442,.061,enamel)
+      panel(b,u,y+.088,label+.002,radius*1.117,.014,tint)
+    }else{
+      counter(b,u,y+.038+height*.51,f,.948*step,height,.122,t)
+      panel(b,u,y+.027+height*.681,f+.062,step*.711,height*.361,enamel)
+      panel(b,u,y+.026+height*.701,f+.064,step*.482,height*.089,tint)
+      panel(b,u,y+.061,f+.062,step*.845,.019,0xe8c659)
+    }
+  }
+}
+
+// Keep the section edges on the actual cabinet dividers in the atlas.
+// A low aisle uses fewer shelf levels and more facings than a tall endcap.
+function stockArea(kind,i,w,h){
+  if(kind==='market'){
+    const u=73*(i%6)
+    return [26,u+1,71,u+145,199]
+  }
+  if(kind==='hardware'){
+    const u=102*(i%5)
+    return [20,u+2,47,u+100,199]
+  }
   if(kind==='apparel')return [4,25+i%3*125,82,142+i%3*125,194]
-  const cold=kind==='pharmacy'||i%5===1
+  const n=h>1.67?6:h<1.325?4:5
   const tile=kind==='pharmacy'?7:1
-  const u=cold?108+312*(i%2):3+104*(i%2?3:2)
-  return [tile,u,cold?56:83,u+90,196]
+  const wide=w>1.48&&h<1.654
+  const unit=wide?Math.min(3,(i*3)%5):(i*3)%5
+  const u=104*unit,span=wide?204:100
+  return [tile,u+2,196.7-n*22.54,Math.min(510,u+span),196.7]
+}
+
+function railEdge(b,x,y,z,width,c,market){
+  const l=x-width*.5,r=x+width*.5
+  const top=y+.014,a=y-.016,f=z+(market?.062:.039)
+  b.face('archAisle',c,[l,a,f],[r,a,f],[r,top,f],[l,top,f])
+  b.face('archAisle',shade(c,1.136),[l,top,f],[r,top,f],[r,top,z],[l,top,z])
+  return f
 }
 
 function shelves(b,x,z,w,h,d,i,k){
-  const c=k==='market'?wood:k==='hardware'?0x3d4240:fastener[i%4]
+  const market=k==='market',tools=k==='hardware'
+  const c=market?0x303434:tools?0x3d4240:fastener[i%4]
   fixture(b,x,z,w,h,d,c)
   const f=z+d*.5+.004,l=x-w*.5+.024,r=x+w*.5-.024,a=.147
-  const art=stockArea(k,i)
-  sample(b,l,r,a,h-.029,f,...art,i%3===1?0xdbe0d9:enamel)
+  const art=stockArea(k,i,w,h)
+  const top=h-.029
+  sample(b,l,r,a,top,f,...art,i%3===1?0xdbe0d9:enamel)
   if(b.level)return
   counter(b,x,h,f-.048,w+.023,.043,.144,shade(c,1.39))
-  const n=k==='market'?4:k==='hardware'?2:5
+  counterStock(b,x,z,w,h,d,i,k)
+  const n=market?4:tools?3:art[0]===4?5:Math.round((art[4]-art[2])/22.54)
   for(let j=1;j<n;j++){
-    const y=a+(h-a)*j/n
-    panel(b,x,y,f+.009,w-.039,.019,c)
-    panel(b,x-.207*w,y+.014,f+.012,w*.13,.032,i%3?enamel:0xe5c779)
+    const t=tools?(j===1?.249:.543):j/n
+    const y=a+(top-a)*t
+    if(!b.quality){
+      panel(b,x,y,f+.009,w-.039,.019,c)
+      continue
+    }
+    const z0=railEdge(b,x,y,f,w-.039,c,market)
+    const x0=x+w*(.376-.124*((i+3*j)%7))
+    const label=market?0x22282a:k==='pharmacy'||tools?0xeec441:enamel
+    const rule=market?enamel:ink
+    const width=Math.min(.244,w*(market?.147:.101))
+    panel(b,x0,y,z0+.002,width,market?.079:.056,label)
+    panel(b,x0-.092*width,y+.011,z0+.004,width*.489,.008,rule)
+    if(market)panel(b,x0+.157*width,y-.009,z0+.004,width*.236,.011,rule)
   }
 }
 
@@ -137,24 +205,79 @@ function digital(b,x,z,w,i,rear){
   }
 }
 
+const fresh=[0xad3426,0xe49521,0xadb946,0x436334,0xd4c23a,0xb6b6a5,0x72835b]
+
+// Rounded tops break the straight silhouette of the tilted bins. Their
+// lower halves are hidden inside the crop of the same fruit below.
+const shoulder=[[-.294,.79,.361],[.213,.923,.863],[.718,.654,1.048],[.868,.226,.93]]
+function fruit(b,x,y,z,r,colour,key,bin){
+  const g=b.batch('archAisle'),first=g.p.length/3,skin=rgb(colour)
+  const melon=bin>=5,apple=bin===0
+  const n=melon?12:9
+  const aspect=melon?.832:bin===2||bin===3?1.167:.986
+  // Shared ring vertices keep the profile smooth and let the highlight
+  // roll across several facets even on a small fruit.
+  for(const [rise,radius,light] of shoulder){
+    const taper=bin===2?1.-.338*rise:1.
+    for(let j=0;j<n;j++){
+      const a=2*Math.PI*j/n+key,s=Math.sin(a),c=Math.cos(a)
+      const rib=melon&&j%2?.914:1.
+      const d=r*radius*taper*rib
+      const height=r*(rise*aspect+.049*s)
+      const normal=V(radius*s,rise/aspect,radius*c).normalize()
+      const ao=light*(.983+.122*c-.079*s)*rib
+      b.vert(g,V(x+s*d,y+height,z+c*d),normal,skin,0,0,ao)
+    }
+  }
+  const top=g.p.length/3,h=r*(apple?.773:melon?.786:aspect*.967)
+  b.vert(g,V(x,y+h,z),V(0,1,0),apple||melon?rgb(0x5f4d28):skin,0,0,.941)
+  for(let j=0;j<n;j++){
+    const k=(j+1)%n
+    for(let q=first;q<top-n;q+=n){
+      g.i.push(q+j,q+k,q+k+n,q+j,q+k+n,q+j+n)
+    }
+    g.i.push(top-n+j,top-n+k,top)
+  }
+}
+
 function produce(b,x,z,w,i){
-  fixture(b,x,z,w,.781,.983,0x8e6b42)
+  const pale=0xc3a078,dark=0x3b3631
+  fixture(b,x,z,w,.781,.983,pale)
   const front=z+.495,n=Math.max(2,Math.floor(w/.677)),step=w/n
-  const itemWidth=(step-.032)
-  sample(b,x-w*.5,x+w*.5,.264,.776,front,26,141,118,418,181)
+  const itemWidth=step-.032
   if(b.level)return
+  // Stiles on the pale plywood bins sit under the divisions above.
+  panel(b,x,.191,front,w-.033,.039,dark)
   for(let k=0;k<n;k++){
     const t=x+(k-(n-1)*.5)*step
-    const c=colours[(i+k*3)%colours.length],a=t-itemWidth*.5,r=t+itemWidth*.5
-    counter(b,t,.84,z-.212,itemWidth,.165,.418,wood)
-    const region=k*.125
+    const a=t-itemWidth*.5,r=t+itemWidth*.5
+    panel(b,a-.015,.455,front,.031,.618,wood)
+    counter(b,t,.84,z-.212,itemWidth,.165,.418,pale)
     for(let j=0;j<2;j++){
       const v=z+.482-j*.466,y=.781+.144*j
-      const u=-128*(8+26)-region
+      const bin=(k+3*i+j)%7
+      const index=bin>=5?4:[3,6,4,0,3][bin]
+      const row=bin>=5?0:bin===1||bin===0?2:3
+      const u=-128*(8+26)-(index*73+1)/512
+      const uv=1-(71+row*32+24)/256
       b.face('archAisle',enamel,[a,y,v],[r,y,v],[r,y+.067,v-.446],[a,y+.067,v-.446],
-        [u,.489,u-.12,.489,u-.12,.671,u,.671])
-      counter(b,t,y+.022,v,itemWidth,.047,.028,c)
-      panel(b,t,y,v+.031,itemWidth*.282,.091,enamel)
+        [u,uv,u-.136,uv,u-.136,uv+.088,u,uv+.088])
+      counter(b,t,y+.022,v,itemWidth,.057,.028,pale)
+      const card=j?y+.046:y-.054
+      const labelWidth=Math.min(.243,itemWidth*.633)
+      sample(b,t-labelWidth*.5,t+labelWidth*.5,card-.046,card+.046,v+.021,
+        26,bin*73+2,10,bin*73+71,34)
+      if(!b.quality)continue
+      const pumpkins=bin>=5,count=pumpkins?3:5
+      const radius=Math.min(pumpkins?.114:.071,itemWidth/(count*2))
+      const jump=Math.min(itemWidth/count,radius*2.239)
+      for(let q=0;q<count;q++){
+        const offset=jump*(q-(count-1)*.5)
+        const depth=.115+.047*((i+q*2+j)%3)
+        const high=y+.15*depth+.238*radius
+        const c=shade(fresh[bin],.839+.115*((i+j+q)%4))
+        fruit(b,t+offset,high,v-depth,radius,c,.527*(q+i),bin)
+      }
     }
   }
 }
@@ -181,15 +304,25 @@ function merchandise(b,s,rows){
     const i=(seed%19)+j
     const z=-d+.332,w=step-.042
     const top=Math.min(h-.341,1.982+(i%2)*.145)
+    // The overhead board repeats every five bays. Shift the wall stock
+    // one section each run so successive boards label different aisles.
+    const labelled=kind==='grocery'||kind==='pharmacy'||kind==='hardware'
+    const bay=labelled?i+Math.floor(i/5):i
     if(kind==='electrical')digital(b,x,z,w,i,true)
     else if(kind==='fabric')clothRolls(b,x,z,w,top,.425,i)
     else if(kind==='shoes')shoeBench(b,x,z,w,top,.451,i)
     else if(kind==='general')goodsRack(b,x,z,w,top-.324,.479,i)
-    else shelves(b,x,z,w,top,.491,i,kind)
+    else shelves(b,x,z,w,top,.491,bay,kind)
     if(!b.level&&i%5===4){
-      const banner=kind==='market'?0x778434:kind==='pharmacy'?0xe8c632:kind==='apparel'?ink:goods[i%7]
-      panel(b,x,h-.229,z+.196,w,.279,banner)
-      panel(b,x,h-.209,z+.2,w*.567,.049,enamel)
+      if(labelled){
+        const [tile,u]=stockArea(kind,bay,w,top)
+        const y=kind==='hardware'?42.5:51.5
+        sample(b,x-w*.469,x+w*.469,h-.334,h-.124,z+.198,tile,u+1,y-5.9,Math.min(510,u+97),y+5.9)
+      }else{
+        const banner=kind==='market'?0x778434:kind==='apparel'?ink:goods[i%7]
+        panel(b,x,h-.229,z+.196,w,.279,banner)
+        panel(b,x,h-.209,z+.2,w*.567,.049,enamel)
+      }
     }
   }
   for(const [side,[a,r]] of rows.entries()){

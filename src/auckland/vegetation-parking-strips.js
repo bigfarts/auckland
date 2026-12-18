@@ -1,12 +1,20 @@
-import {clamp,hash} from './world.js'
+import {clamp,hash,jitterSeed} from './world.js'
 import {parkingStrips} from './vegetation-parking-layout.js'
+import {druryBeds,druryLotAt,druryMasts} from './station-drury-bays.js'
+import {lotPoint} from './station-drury-grade.js'
 
 // Loose row bounds accelerate queries. The exact sides are interpolated
 // from the measured transverse offsets so a bending swale remains narrow.
 const pages=new Map()
 const page=(x,z)=>Math.floor(x/1200)*4096+Math.floor(z/1200)
 const empty=[]
-for(const [x0,z0,x1,z1,style,row] of parkingStrips){
+// The station was under construction at the time of the aerial survey.
+// Share the car park row envelopes with the bay and aisle layout.
+const medians=druryBeds().map(({start,end,a,b})=>{
+  const [x,z]=lotPoint(...start),[u,v]=lotPoint(...end)
+  return [100*x,100*z,100*u,100*v,2,[-a*100,a*100,-b*100,b*100],{start,end}]
+})
+for(const [x0,z0,x1,z1,style,row,drury] of parkingStrips.concat(medians)){
   const norm=Math.hypot(x1-x0,z1-z0),length=norm*.01
   const tx=(x1-x0)/norm,tz=(z1-z0)/norm
   const lo=Math.min(...row)*.01,hi=Math.max(...row)*.01
@@ -19,6 +27,12 @@ for(const [x0,z0,x1,z1,style,row] of parkingStrips){
     strip:true,style,profile,key:hash(x,z,17122),pair:true,
     rx:(Math.abs(tx)*length+Math.abs(tz)*width)*.5,
     rz:(Math.abs(tz)*length+Math.abs(tx)*width)*.5}
+  if(drury){
+    const {start,end}=drury
+    p.along=v=>length*((v-start[1])/(end[1]-start[1])-.5)
+    p.clear=druryMasts().filter(q=>Math.abs((q.x-x)*tz-(q.z-z)*tx)<width*.5)
+      .map(q=>(q.x-x)*tx+(q.z-z)*tz)
+  }
   for(let i=Math.floor((x-p.rx-12)/1200);i<=Math.floor((x+p.rx+12)/1200);i++){
     for(let j=Math.floor((z-p.rz-12)/1200);j<=Math.floor((z+p.rz+12)/1200);j++){
       const k=i*4096+j
@@ -35,10 +49,35 @@ export function* stripsIn(b,pad=0){
     for(let j=Math.floor((b.cz-r)/1200);j<=Math.floor((b.cz+r)/1200);j++){
       for(const p of pages.get(i*4096+j)||empty){
         if(Math.abs(b.cx-p.x)>r+p.rx||Math.abs(b.cz-p.z)>r+p.rz||seen?.has(p))continue
+        if(p.along&&!druryLotAt(b,pad))continue
         seen??=new Set()
         seen.add(p)
         yield p
       }
+    }
+  }
+}
+
+// Young broadleaf plantings are inferred. Restrict them to the wider
+// parts of the islands, preserving sightlines and clear light bases.
+export function* drurySaplings(site,r){
+  const b=site.block
+  if(!druryLotAt(b,r-b.size*.5))return
+  for(const p of stripsIn(b,r-b.size*.5)){
+    if(!p.along)continue
+    const rand=jitterSeed(p.key^6143)
+    for(const v of [38,67]){
+      const u=p.along(v+rand(-1.38,1.38)),room=stripSide(p,u,1)
+      if(room<.85)continue
+      const x=p.x+p.tx*u,z=p.z+p.tz*u
+      if(x<b.cx-r||x>=b.cx+r||z<b.cz-r||z>=b.cz+r)continue
+      const key=hash(x,z,4591),random=jitterSeed(key)
+      const radius=Math.min(room-.139,random(.803,1.013))
+      const t={x,z,key,deck:true,inferred:true,form:'verge',raised:true,
+        y:site.elevation(x,z)+.074,h:random(2.934,3.958),light:random(8.55,10.32),
+        rx:radius,rz:radius*random(.861,.994),dx:random(-.08,.08),dz:random(-.08,.08)}
+      site.reserve(t)
+      yield t
     }
   }
 }

@@ -20,11 +20,13 @@ float sawnNoise(vec2 t){
 vec3 timberFinish(vec2 p){
   float board=floor(abs(p.x));
   float w=fract(abs(p.x));
+  bool picket=p.y>=1536.;
   bool front=p.y>=1152.;
   bool support=p.y>=768.&&!front;
-  float h=support?2.54:floor(mod(p.y,384.)*.25)/(front?20.:40.);
+  float h=support?2.54:floor(mod(p.y,384.)*.25)/(picket?48.:front?20.:40.);
   float y=fract(p.y*.25)*4.-.25;
-  vec2 uv=vec2(w*.149,y);
+  float scale=picket?.07:.149;
+  vec2 uv=vec2(w*scale,y);
   float pixel=max(.00001,length(fwidth(uv)));
   float fine=1.-smoothstep(.002,.016,pixel);
   vec2 pos=uv+vec2(board*.2819,fract(board*.368));
@@ -52,7 +54,7 @@ vec3 timberFinish(vec2 p){
   float fur=sawnNoise(vec2(a*83.,pos.y*452.));
   float broad=.613+.173*bend+.129*tide+.377*sap;
   float detail=.114*ring+.36*(strand-.47)+split*.77+.162*(fur-.46);
-  float edge=smoothstep(.002,.007,min(w,1.-w)*.15+pixel*.343);
+  float edge=smoothstep(.002,.007,min(w,1.-w)*scale+pixel*.343);
   float shade=(broad+fine*detail)*(.767+.233*edge)*(1.-.568*knot);
   // Lichen and soil collect near the weathered foot of a paling.
   float toe=support&&p.y>=772.?0.:1.-smoothstep(.023,.243,y-.108*tide-.072*wet);
@@ -63,13 +65,21 @@ vec3 timberFinish(vec2 p){
   if(p.y>=384.)line=min(abs(y/h-.217),abs(y/h-.815));
   if(front)line=min(abs(y-.195),abs(y-h+.182))/h;
   float dx=(abs(w-.5)-.247)*.149+.006*(age-.5);
+  if(picket){
+    // The sealed face keeps traces of the grain and blotchy darkening
+    // at the foot. The two nails follow the rail centres, independent
+    // of the rounded or dipped top of a paling.
+    albedo=mix(vec3(.981),albedo,.179+.083*toe+.049*knot);
+    line=min(abs(y-.173),abs(y-h+.223))/h;
+    dx=(w-.5)*.07+.006*(age-.5);
+  }
   vec2 nail=vec2(dx,line*h);
   float d=length(nail);
   float head=(1.-smoothstep(.0029,.00435+pixel*.31,d))*fine;
   float rust=(1.-smoothstep(.0038,.0094+pixel*.5,d))*(.46+.54*wet)*fine;
   if(!support&&p.x>0.){
-    albedo*=mix(vec3(1.),vec3(.588,.364,.171),rust);
-    albedo=mix(albedo,vec3(.231,.235,.224)*(.77+strand),head);
+    albedo*=mix(vec3(1.),vec3(.588,.364,.171),rust*(picket?.346:1.));
+    albedo=mix(albedo,vec3(.231,.235,.224)*(.77+strand),head*(picket?.693:1.));
   }
   return support?mix(vec3(.964),albedo,p.y>=776.?.373:.716):albedo;
 }

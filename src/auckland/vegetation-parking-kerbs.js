@@ -5,10 +5,16 @@ import {treeBed} from './vegetation-parking-beds.js'
 import {stripsIn,stripSide,stripAcross,localGap} from './vegetation-parking-strips.js'
 import {vec,up,tint} from './vegetation-geometry.js'
 import {hash,jitterSeed} from './world.js'
+import {byWaddon,waddonBeds} from './streetscape-waddon.js'
 
 const kerb=.146
 const detail=[[0,-.113,.34],[0,.108,.823],[.021,.134,1],[kerb-.016,.134,.979],[kerb,.122,.823],[kerb,.029,.38]]
 const simple=[[0,-.149,.41],[0,.128,.886],[kerb,.128,.912],[kerb,.019,.398]]
+// The continuous low white kerb at Māngere straddles two grades.
+// Close its vertical face down to the asphalt. On the footway side
+// only the rounded lip emerges above the slab.
+const lowProfile=[[0,-.177,.346],[0,.031,.811],[.018,.053,1.039],
+  [kerb-.015,.053,1],[kerb,.037,.837],[kerb,-.008,.387]]
 
 function perimeter(a,d,r,level){
   const points=[]
@@ -91,7 +97,7 @@ function curb(site,p){
   // edge sampling there so the inner earth stays between the two lips.
   const steep=level&&!p.strip&&site.probe(p.x,p.z,site.elevation(p.x,p.z),a)>.084
   const rim=perimeter(a,d,p.corner,steep?0:level)
-  const profile=level?simple:detail
+  const profile=p.low?lowProfile:level?simple:detail
   const position=(u,v,h)=>{
     if(p.strip)v=stripAcross(p,u,v)
     const x=p.x+u*p.tx-v*p.tz,z=p.z+u*p.tz+v*p.tx
@@ -106,7 +112,7 @@ function curb(site,p){
   if(p.strip)stripSoil(b,p,position)
   const first=soil?.i.length
   const hub=soil&&mulch(0,0,.093,.873)
-  const paved=tint(0xbab8af,.888+(p.key%11)*.018)
+  const paved=tint(p.low?0xf4f4eb:0xbab8af,.888+(p.key%11)*.018)
   const joint=tint(0x686762)
   for(const j of rim){
     const {u,v,nx,nz}=j
@@ -154,7 +160,7 @@ function stripSoil(b,p,position){
     const base=g.p.length/3
     for(let j=0;j<=across;j++){
       const v=2*j/across-1
-      const h=(grass?.087:.077)-.012*v*v
+      const h=p.low?.021-.008*v*v:(grass?.087:.077)-.012*v*v
       const pt=position(u,v*w,h)
       const uv=grass?[pt.x*.489,pt.z*.489]:[.418,.22*v]
       b.vert(g,pt,up,colour,...uv,1-.272*v*v)
@@ -191,6 +197,7 @@ function plantedStrip(site,p){
     const form=random()<.22?'fescue':random()<.648?'sedge':'astelia'
     const radius=dense?random(.309,.543):random(.179,.277)
     const reach=radius*1.247
+    if(p.clear&&(a-Math.abs(u)<2||p.clear.some(d=>Math.abs(u-d)<reach+.65)))continue
     const v=(l+r)*.5+random(-1,1)*Math.max(0,.5*(r-l)-kerb-reach)
     const x=p.x+u*p.tx-v*p.tz,z=p.z+u*p.tz+v*p.tx
     if(!b.covers(x,z)||localGap(p,u,v)>-reach-kerb-.019||!site.vacant(x,z,radius*.789))continue
@@ -204,6 +211,9 @@ function plantedStrip(site,p){
 
 export function parkingBorders(site){
   if(site.block.level<2)for(const p of stripsIn(site.block))plantedStrip(site,p)
+  if(site.block.level<2&&byWaddon(site.block)){
+    for(const p of waddonBeds)if(site.block.covers(p.x,p.z))curb(site,p)
+  }
 }
 
 // Keep a bare root collar even in the narrowest row. The broadside

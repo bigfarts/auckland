@@ -14,6 +14,8 @@ const charcoal=0x42494b,slate=0x4a5856,silver=0xa6b1b4
 const cedar=[0x845e46,0x865e4d,0x986f59,0x584b41,0x51463d,0x9d7661]
 const render=[0xd3d0be,0xabb3a5,0xc3b99f,0xb6b8a6,0x969b8d,0xb1aca4]
 const doors=[0x929fa2,0xdee1dc,0xd6d7d1,0x446361,0x385453,0xa3b0ae]
+// Explicit building:colour on OSM 339489535 and 614275384.
+const finish=new Map([[3784286,0xc2753c],[-614275384,0x7e8056]])
 
 function entrance(b,d,p,head,primary){
   const w=p.wide?1.062:.918
@@ -140,14 +142,25 @@ export function conveniences(b,m,outline,lines,low){
   const slat=flat||(r[8]===3&&q.e.w<9.771)
   const p={slat,cover,flat,yaw:q.e.yaw,
     jamb:slat&&(key&3)===2?slate:charcoal,
-    wall:slat?cedar[key%cedar.length]:render[key%render.length],
+    wall:finish.get(m.id)??(slat?cedar[key%cedar.length]:render[key%render.length]),
     door:doors[(key>>>6)%(slat?3:doors.length)],
     wide:q.e.w/q.doors.length>2.205}
-  const iron=r[5]||[0x778482,0xa5aaa4,0x555c5d][(key>>>11)%3]
+  const iron=m.id===-1067020140?0xa8b0af:r[5]||[0x778482,0xa5aaa4,0x555c5d][(key>>>11)%3]
   const skin=roof(b,outline,[],lines,high,top,r[8],iron,b.level<2,'roof',r[12])
   for(const e of lines){
     elevation(b,q,e,p,low,high)
     fascia(b,e,high,skin,p.wall,p.jamb,b.level<2&&cover,flat,p.slat?'batten':'plaster',flat?.217:.28)
+    if(!cover&&b.level<2){
+      // A folded edge cap leaves the top of a low door clear where a
+      // deep gutter would hang down over the opening.
+      const split=skin.bends?.(e)??(flat?[0,1]:[0,.5,1])
+      const point=t=>{
+        const x=e.x+(e.u-e.x)*t,z=e.z+(e.v-e.z)*t
+        return [x+.034*e.nx,skin(x,z)-.029,z+.034*e.nz]
+      }
+      for(let i=1;i<split.length;i++)
+        b.line(...point(split[i-1]),...point(split[i]),.083,.089,p.jamb,'metal')
+    }
   }
   return true
 }

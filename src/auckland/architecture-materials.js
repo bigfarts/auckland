@@ -290,7 +290,6 @@ const interior=`
       float index=form-16.;
       if(index==6.&&abs(section)>.4&&parts>.29)index=0.;
       if((index==7.||index==1.)&&abs(section)>.4&&parts>.714)index=5.;
-      if(parts>.56)backUV.x=-backUV.x;
       float aisleNumber=floor(frontUV.x);
       float frontPart=roomKey(vec2(aisleNumber,salt+23.));
       if(frontPart>.56)frontUV.x=-frontUV.x;
@@ -314,6 +313,13 @@ const interior=`
       // adjacent sections, even on wide or deeply recessed premises.
       if(form>=41.)stock=wing?(form==41.||form==44.?2.:3.):50.+form-41.;
       if(form==24.&&(flank>.5||key<.134))stock=key>.546?1.:0.;
+      // Lettered cabinets must stay legible. Rotate those runs by two
+      // bays in the wrapping atlas instead of reversing their lettering.
+      if(parts>.56){
+        if(stock==1.||stock==7.||stock==20.)backUV.x+=.4;
+        else if(stock==26.)backUV.x+=2./7.;
+        else backUV.x=-backUV.x;
+      }
       vec4 rear=fittings(stock,backUV);
       float frontTile=form>=24.?layers+1.:form-8.;
       if(form>=41.)frontTile=11.;

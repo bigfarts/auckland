@@ -6,8 +6,9 @@ Run from the project root with the same local surface cache as sample.py.
 
 A road intersection alone cannot disqualify a building. An empty LiDAR
 patch alone cannot disqualify one either. The positive-ID check requires a
-fallback shape with no colour, a crossing, a near-bare one-metre surface,
-valid surrounding observations and no other type or name evidence. The
+fallback shell with no colour, heights or title evidence, a near-bare
+surface and valid surrounding observations. It must also intersect a
+crossing or be an older footprint with confirmed open grass. The
 negative-ID check only considers automatically inferred footprints. It
 requires a rough domed surface extending beyond the putative wall and
 matching vegetation in the orthophoto. All selected sites are reviewed.
@@ -44,6 +45,11 @@ ALIGNED = {-165261212226: (1, 2), 3657979: (-8, -6),
 # The surveyed row of four trees outside Waitakere Central Library is
 # already in vegetation-civic.js. Do not introduce a fifth inferred trunk.
 CIVIC = {-155258544382: (-9, 1)}
+# Mainline bridge returns that matched rail alignments, heights and
+# imagery. The envelope generator checks the corresponding track grades.
+decks = json.loads(Path(__file__).with_name('architecture-rail-decks.json').read_text())
+existing = json.loads(Path('src/auckland/structures.json').read_text())['omit']
+CIVIC.update({int(k): v[:2] for k, v in decks.items() if int(k) not in existing})
 # Terrain and aerial checks of the footprint pairs are documented in
 # architecture-renewal.mjs. This includes three sheds on the same
 # redeveloped plots whose old footprints cover the current drives.
@@ -51,7 +57,74 @@ ROWS = {4094863: (9, 5), 3758774: (-6, 3), 3758360: (-6, 3),
         3976869: (7, 3), 3976873: (7, 3), 4053392: (13, 11),
         3823116: (-1, -6), 3823114: (-1, -6), 3823115: (-1, -6),
         3992150: (-4, 3), 3859918: (-1, -16), 3873878: (-6, -24)}
-REVIEW = '26861a188b67a26fb2d7ef52e4f57815603684980165041f2bd0d34c22e357d3'
+REVIEW = 'df048e3e001fbc367676fd9eb0cdeeaa457c1fa2642435cdec3048d6e6dc1967'
+
+# Acquisition cohorts of visually reviewed bare plots. Source: Toitū Te Whenua
+# LINZ NZ Building Outlines, capture_source_to (UTC year) and capture_source_name.
+# These are 7.5 cm Auckland Urban 2017 and Rural 2020/2022 outlines, unmodified
+# since 2024, older than both the surface observations and the 2024–25 imagery.
+# Snapshot the IDs rather than consulting a mutable remote service on each bake.
+COHORTS = json.loads(Path(__file__).with_name('architecture-plots.json').read_text())
+PLOTS = {ident for year, group in COHORTS.items() if int(year) < 2023 for ident in group}
+
+
+def interior(shape, points, width):
+    mask = np.zeros(shape, np.uint8)
+    cv2.fillPoly(mask, [np.int32(np.round(points - .5))], 1)
+    return cv2.erode(mask, np.ones((width, width), np.uint8)) > 0
+
+
+def vacant(record, aerial, surface):
+    """Confirm a dated, otherwise unmeasured shell is now open turf.
+
+    Compare only interior samples. Both measurements must independently
+    agree and a nearby return above head height must rule out missing data.
+    """
+    path = np.asarray(record[1]).reshape(-1, 2) * .1
+    if record[3:9] not in ([32, 50, 0, 1, 1, 1], [30, 30, 0, 9, 1, 0]) or any(record[9:]):
+        return False
+    # One long former shelter straddles the northern image boundary.
+    # In BA31_1000_2024 and BA31_1000_2124 the only raised returns here
+    # are tree crowns at the hedge. Retain those trees and the house
+    # west of the hedge. Do not extrapolate the partial image.
+    if record[0] == 2690953:
+        if record[1:] != [[3074, -136, 3208, -141, 3222, 239, 3088, 244],
+                          185, 32, 50, 0, 1, 1, 1]:
+            return False
+        patch = surface[60:110, 380:410]
+        inside = patch[interior(patch.shape, path - [300, -20], 3)]
+        return (len(inside) == 460 and np.percentile(inside, 80) < .08
+                and np.percentile(inside, 95) > 5 and inside.max() > 9)
+    area = cv2.contourArea(path.astype(np.float32))
+    if not 37 <= area <= 320 or path.min() < 1 or path.max() > 1199:
+        return False
+    if aerial.shape[:2] != (2002, 2002):
+        return False
+
+    # The 60 cm aerial has a one-texel apron. Erode by 1.2 m so nearby
+    # grass cannot be mistaken for a green roof through edge filtering.
+    a, b = np.floor(path.min(0) / .6).astype(int) - 1
+    c, d = np.ceil(path.max(0) / .6).astype(int) + 1
+    patch = aerial[b+1:d+1, a+1:c+1]
+    core = interior(patch.shape[:2], path / .6 - [a, b], 5)
+    if core.sum() < 24:
+        return False
+    blue, green, red = patch[core].astype(float).T + 1
+    turf = (green > blue * 1.22) & (green > red * .963) & (green > 62) & (green < 204)
+    grass = ((green > blue * 1.26) & (green > red * .993) & (green > 77)
+             & (green < 186) & (green - blue > 20))
+    grey = (abs(green-blue) < 8) & (abs(green-red) < 8)
+    if turf.mean() <= .67 or grass.mean() <= .303 or grey.mean() > .065 or green.std() >= 22:
+        return False
+
+    # One-metre surface minus ground has an 80 m apron. Permit low grass,
+    # changes in grade and survey noise, but no room for even a low shed.
+    a, b = np.floor(path.min(0)).astype(int) - 10
+    c, d = np.ceil(path.max(0)).astype(int) + 10
+    local = surface[b+80:d+80, a+80:c+80]
+    heights = local[interior(local.shape, path - [a, b], 3)]
+    return (len(heights) >= 14 and np.percentile(heights, 90) <= .41
+            and heights.max() < .72 and np.sum(local > 2.3) >= 14)
 
 
 def objects(file):
@@ -221,16 +294,23 @@ def scan(root):
         if pos % 500 == 0:
             print(f'{pos}/{len(pages)} sheets, {len(found)} matches', flush=True)
         name = f'{i}_{j}.js'
-        items = list(candidates(objects(PAGES/'sheets'/name), omitted))
+        data = objects(PAGES/'sheets'/name)
+        plots = [r for r in data['b'] if r[0] in PLOTS and r[0] not in omitted and r[0] not in KEEP]
+        items = list(candidates(data, omitted | PLOTS))
         image = PAGES/'detail'/name
         if not image.is_file():
             image = PAGES/'ortho'/name
-        if not items or not image.is_file():
+        if (not items and not plots) or not image.is_file():
             continue
         aerial = cv2.imdecode(np.frombuffer(b64decode(image.read_bytes().split(b'"')[3]),
                                              np.uint8), cv2.IMREAD_COLOR)
         res = 1200 / (aerial.shape[0]-2)
         terrain, surface, _ = gather(root, (i, j))
+        for record in plots:
+            if vacant(record, aerial, surface):
+                found.append([record[0], i, j])
+        if not items:
+            continue
         datum = cv2.resize(terrain, surface.shape[::-1])
         for ident, path, xy, road in items:
             a, b = np.floor(path.min(0)-8).astype(int)

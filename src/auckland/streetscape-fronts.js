@@ -2,9 +2,13 @@
 // scale and period, roads and paths set the edge and gate openings. Never
 // fence over a mapped drive, footpath, entrance or an adjoining street.
 import {puhiRail} from './maungawhau-puhi.js'
+import {tauraFence,bayRail} from './terrain-taurarua-rails.js'
 import {followsStones} from './maungawhau-court-plan.js'
+import {originalSummitEdge} from './maungakiekie-road.js'
 import {shade,withSeed} from '../mesh.js'
-import {bin,cap,point} from '../joinery.js'
+import {bin,cap} from '../joinery.js'
+import {picketBoard} from './streetscape-pickets.js'
+import {letterbox} from './streetscape-letterboxes.js'
 import {yardGate} from './streetscape-yard-gate.js'
 import {clamp,mix,noise,hash} from './world.js'
 import {accessPaths,frontagePlan,vehicleAccess,usableRoad,vergeLanes} from './streetscape-access.js'
@@ -34,7 +38,7 @@ import {correctedTrees} from './vegetation-sites.js'
 import {trunkSize} from './vegetation-species.js'
 import {fenceClearance} from './vegetation-root-edge.js'
 
-const chalk=0xf3f1e8,iron=0x303735,lead=0x505756
+const chalk=0xf3f1e8,lead=0x505756
 const whites=[chalk,0xe9e6da,0xe3e6df,0xd8d6c9,0xece5d9]
 const painted=[0xdbd9d0,0xe7d8ba,0xf1efe7]
 const paleFinish=(code,key)=>shade(painted[code>>6],.912+.021*(key%7))
@@ -132,7 +136,7 @@ function basalt(b,a,c,bottom,top,k){
     const {seed,x,y}=p
     const depth=.126+.023*noise(seed,53)
     const dx=.073*(noise(seed,16)-.5),dy=.093*(noise(seed,17)-.5)
-    const col=shade(from(rock,seed),1.05+.295*noise(seed,182))
+    const col=shade(from(rock,seed),.492+.208*noise(seed,182))
     const uv=(a,c)=>[a*.987+(seed&63)*.093,c*.994+(seed>>6&127)*.112]
     const outer=[],inner=[]
     for(const [i,[u,v]] of outline.entries()){
@@ -141,7 +145,7 @@ function basalt(b,a,c,bottom,top,k){
       outer.push([mix(u,x,.044),mix(v,y,.044),.1139])
       inner.push([mix(u,x,taper),mix(v,y,taper),depth+slope])
     }
-    const face=(u,v,w,t)=>b.face('aggregate',col,u,v,w,t,
+    const face=(u,v,w,t)=>b.face('basaltWall',col,u,v,w,t,
       [...uv(...u),...uv(...v),...uv(...w),...(t?uv(...t):[])])
     for(let i=0;i<outer.length;i++){
       const j=(i+1)%outer.length
@@ -151,13 +155,34 @@ function basalt(b,a,c,bottom,top,k){
   }
 }
 
+function picketSpan(b,a,c,s,y,v,col,h){
+  const inset=.061
+  const run=c-a-2*inset
+  if(run<.056)return
+  const pitch=[.099,.112,.114,.123][(s.key>>>11)&3]
+  const n=Math.max(1,Math.round(run/pitch))
+  const step=run/n,w=Math.min(.07,.792*step)
+  const profile=(s.key>>>8)&3
+  for(let k=0;k<n;k++){
+    const u=a+inset+(k+.5)*step
+    const t=(u-a)/(c-a),x=(k+.5)/n
+    const base=mix(y,v,t)
+    const dip=(profile===1?0:profile===2?-.046:.071)*Math.sin(Math.PI*x)
+    const low=base+.034,high=base+h-.019-dip
+    const colour=shade(col,.923+.111*noise(u,k,s.key))
+    if(b.level){
+      const l=u-w*.5,r=u+w*.5
+      b.face('far',colour,[l,low,0],[r,low,0],[r,high,0],[l,high,0],null,[.68,.68,1,1])
+    }else picketBoard(b,u,low,high,w,colour,s.key,k,h)
+  }
+}
+
 function slats(b,a,c,m,s,grade,kind,col,h){
   const y=grade(a),v=grade(c),span=c-a
-  const post=kind==='picket'?.123:kind==='steel'?.069:.106
   const bar=(low,w,d,p,color)=>{
-    if(b.level||kind!=='slat'&&kind!=='timber')return b.beam(a,y+low,c,v+low,p,w,d,color)
+    if(b.level||kind!=='slat'&&kind!=='timber'&&kind!=='picket')return b.beam(a,y+low,c,v+low,p,w,d,color)
     sawnTie(b,m,(y+v)*.5+low,p,w,Math.hypot(c-a,v-y),d,
-      Math.atan2(v-y,c-a)-Math.PI*.5,color,s.key+Math.round(low*841),false,kind==='slat')
+      Math.atan2(v-y,c-a)-Math.PI*.5,color,s.key+Math.round(low*841),false,kind==='slat'||kind==='picket')
   }
   if(kind==='slat'){
     const n=b.level?5:Math.ceil(h/.117)
@@ -172,15 +197,15 @@ function slats(b,a,c,m,s,grade,kind,col,h){
     return
   }
   const picket=kind==='picket',rail=kind==='steel'
-  for(const d of rail?[.122,h-.032]:[.207,h-.189])bar(d,rail?.053:.074,.047,-.036,shade(col,.796))
-  const count=Math.max(1,Math.round(span/(picket?.134:rail?.139:.151)))
+  for(const d of rail?[.122,h-.032]:[.207,h-.189])bar(d,rail?.053:.074,.047,picket?-.033:-.036,shade(col,picket?.909:.796))
+  if(picket)return picketSpan(b,a,c,s,y,v,col,h)
+  const count=Math.max(1,Math.round(span/(rail?.139:.151)))
   const width=span/count
   for(let i=0;i<count;i++){
     const t=(i+.5)/count,u=a+t*span,low=mix(y,v,t)
-    const dip=picket?.078*Math.sin(Math.PI*t):0
-    const tall=h-dip-(rail?.102:.018)
+    const tall=h-(rail?.102:.018)
     const colour=shade(col,.867+.194*noise(m,i,s.key))
-    const w=rail?.022:picket?width*.669:width-.009
+    const w=rail?.022:width-.009
     const left=u-w/2,right=u+w/2
     if(rail||b.level){
       const lower=low+(rail?.106:.012),upper=lower+tall
@@ -188,7 +213,7 @@ function slats(b,a,c,m,s,grade,kind,col,h){
       if(rail&&!b.level)b.box(u,lower+tall*.5,0,w*.933,tall,.026,colour,'metal')
       continue
     }
-    if(!picket&&w>.072){
+    if(w>.072){
       const z=.005+.0014*(noise(m,i,666)-.5)
       const bottom=low+.012,top=bottom+tall
       const start=1+Math.abs(s.key+i*61)%239
@@ -205,9 +230,8 @@ function slats(b,a,c,m,s,grade,kind,col,h){
       continue
     }
     b.box(u,low+tall*.5+.012,.005,w,tall,.036,colour,'paint',.634)
-    if(picket)point(b,u,low+tall+.012,.005,w,.036,colour)
   }
-  if(!picket&&!rail)bar(h+.017,.043,post,.002,shade(col,1.038))
+  if(!rail)bar(h+.017,.043,.106,.002,shade(col,1.038))
 }
 
 // The local x axis follows the fence. Local +z is the visible street side.
@@ -260,76 +284,6 @@ function fence(b,e,lo,hi,s,join=false){
     else b.box(x,top+.022,0,size+.021,.042,size+.018,colour)
   }
   b.hit((lo+hi)*.5,0,hi-lo,Math.max(size,.119))
-}
-
-// NZ Post Postal Users’ Guide, Oct 2026, p22. Street-facing slots
-// 0.90–1.20 m high and at least 250 × 30 mm. A numbered face and a
-// rear retrieval door let delivery and collection use opposite sides.
-function letterbox(b,t,y,q,style){
-  const id=String(q.f.number||'')
-  const key=style.key
-  const metal=from(dark,key)
-  const cottage=style.legacy&&key%3!==1
-  const masonry=style.kind==='wall'||style.kind==='basalt'||style.kind==='brick'||style.kind==='block'
-  const mounted=style.h>1.014&&style.kind!=='open'
-  const body=cottage?chalk:key%5===2?0x884b41:key%7===1?0x35564a:metal
-  const roof=key%4===3?0x794337:metal
-  const z=style.kind==='open'?0:style.rail?.226:masonry&&!mounted?.137:mounted?.096:.123
-  const width=.398,front=.178
-  const height=1.014+noise(q.m.x,q.m.z,422)*.086
-  b.at(t,y+height,z,0,()=>{
-    if(!mounted){
-      b.box(0,-.657,-.008,.102,1.136,.101,cottage?chalk:lead,'paint',.47)
-      if(style.kind==='open')b.hit(0,0,.128,.123)
-    }else if(style.rail){
-      // Hang the back of the box on the uprights. The full gable
-      // projection must stand clear of the upper rail and spearheads.
-      b.box(0,-.016,-.194,.376,.238,.056,shade(body,.724),'paint',.713)
-      for(const dx of [-.139,.139]){
-        b.box(dx,-.188,-.086,.021,.024,.244,iron,'metal')
-        b.box(dx,-.147,-.201,.023,.094,.027,iron,'metal')
-      }
-    }else{
-      // Backing plate stands just proud of the fence. Closed high
-      // walls take a flush box rather than an extra post in the path.
-      b.box(0,-.011,-.029,.421,.297,.267,shade(body,.73),'paint',.711)
-    }
-    b.box(0,-.162,0,.397,.033,.348,roof)
-    b.box(0,-.01,0,width,.28,front*2,body,'paint',.72)
-    if(cottage){
-      b.beam(-.232,.101,0,.242,0,.023,.409,roof)
-      b.beam(.232,.101,0,.242,0,.023,.409,roof)
-      b.face('paint',body,[-.199,.109,front+.001],[.199,.109,front+.001],[0,.237,front+.001])
-      b.face('paint',body,[.199,.109,-front-.001],[-.199,.109,-front-.001],[0,.237,-front-.001])
-      for(const side of [-1,1])b.beam(side*.206,.107,0,.232,.189,.013,.019,shade(body,.743))
-    }else{
-      b.box(0,.138,0,width+.039,.027,.396,shade(body,1.261))
-      b.box(0,.117,front+.009,.434,.023,.021,shade(roof,.86))
-    }
-    b.box(0,.059,front,.303,.043,.01,0x121519)
-    b.box(0,.085,front+.016,.331,.013,.044,roof)
-    b.box(0,-.139,front,.398,.013,.014,roof)
-    b.box(0,.041,front+.006,.298,.005,.011,shade(body,.51))
-    // Folded rear panel, lock barrel and two hinge knuckles.
-    b.box(0,-.021,-front-.001,.36,.222,.012,shade(body,.41))
-    b.box(0,-.021,-front-.008,.351,.211,.01,shade(body,1.052))
-    if(!mounted){
-      const chrome=0xa5a998
-      b.pipe([.126,-.01,-front],[.126,-.01,-front-.027],.016,chrome,'metal',.014,7)
-      for(const v of [.04,-.091])
-        b.pipe([-.177,v,-front-.008],[-.177,v+.047,-front-.008],.008,chrome,'metal',.008,5)
-    }
-    if(!cottage&&key%3===0&&!mounted){
-      // Open newspaper tube beneath the metal compartment.
-      b.pipe([-.093,-.235,-.172],[-.093,-.235,.176],.061,roof,'paint',.061,10,false)
-      b.pipe([-.093,-.235,.176],[-.093,-.235,.187],.063,body,'paint',.063,10,false)
-      b.pipe([-.093,-.235,.17],[-.093,-.235,.185],.056,0x111513,'paint',.056,10)
-      b.box(-.067,-.205,0,.09,.103,.056,roof)
-    }
-    for(const side of [-1,1])
-      b.pipe([side*.173,.059,front],[side*.173,.059,front+.005],.005,0x969895,'metal',.005,4)
-    if(id)b.label({type:'house',msg:id,extra:cottage},0,-.051,front+.009,clamp(.091+.048*id.length,.174,.261),.096,0xffffff,0,'traffic')
-  })
 }
 
 function extent(q,e,peers){
@@ -615,7 +569,7 @@ function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out,fixtures){
     if(q.foot&&!q.foot.joined&&(!q.entry||q.entry.depth>rim+.644)&&left&&right&&style.kind!=='open'&&noise(X,Z,581)<.686){
       yardGate(b,q,e,t,left,right,style,sawnTie)
     }
-    if(box!==undefined)letterbox(b,box,e.ground(box),q,style)
+    if(box!==undefined)letterbox(b,box,e,q,style,from(dark,style.key))
     if(wheelie!==undefined)withSeed(style.key,()=>bin(b,wheelie,e.ground(wheelie,-.829),-.829))
   })
   const end=pieces.at(-1)[1]
@@ -712,6 +666,9 @@ function mapped(b,all,paths){
     const {ax,az,tx,tz,length,k,spec,h}=line
     if(k===5&&spec==='Albert Barracks Wall')continue
     if(k===8&&puhiRail(line)||k===4&&followsStones(line))continue
+    const taura=k===4&&b.region.bridges?.taurarua&&tauraFence(line)
+    if(taura==='deck')continue
+    if(originalSummitEdge(line))continue
     if(k<4||k>10||k===7||k===9||k===6&&spec==='Bluestone Wall')continue
     const n=Math.max(1,Math.ceil(length/10.57))
     for(let i=0;i<n;i++){
@@ -768,7 +725,8 @@ function mapped(b,all,paths){
         for(const [a,c] of gap.result()){
           const l=e.ground(a),m=e.ground((a+c)*.5),r=e.ground(c)
           if(Math.max(Math.abs(l-m),Math.abs(r-m))>.289*(c-a)+.23)continue
-          if(mesh)meshSpan(b,e,a,c,height,mesh.sport)
+          if(taura)bayRail(b,e,a,c,taura==='guard')
+          else if(mesh)meshSpan(b,e,a,c,height,mesh.sport)
           else if(b.level===2){
             if(c-a>.416)distantFence(b,a,c,e.ground,motorway==='concrete'?'wall':kind,
               motorway==='concrete'?.958:k===6&&inPlaza(x,z,4)?.34:height,motorway==='concrete'?0xa19e96:col)

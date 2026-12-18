@@ -6,6 +6,7 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
 import {replacement,replaced} from '../scripts/auckland/architecture-renewal.mjs'
+import {railDecks,railSamples} from '../scripts/auckland/architecture-rail-decks.mjs'
 import {unpackSheet} from '../src/auckland/archive.js'
 import {outlook} from '../src/auckland/outlook-build.js'
 import {reviewed} from '../src/auckland/architecture-clearance-data.js'
@@ -15,6 +16,7 @@ import {sites} from '../src/auckland/architecture-clearance-sites.js'
 import {formerParcels} from '../src/auckland/terrain-pakuranga-survey.js'
 import {pathBounds,Region,within} from '../src/auckland/world.js'
 import structures from '../src/auckland/structures.json' with {type:'json'}
+import plots from '../scripts/auckland/architecture-plots.json' with {type:'json'}
 
 const read=(key,kind)=>{
   const path='Auckland-data/'+kind+'/'+key+'.js'
@@ -25,16 +27,17 @@ const digest=createHash('sha256').update('['+approved.join(', ')+']').digest('he
 const check=readFileSync('scripts/auckland/architecture-clearance.py','utf8').match(/REVIEW = '([a-f0-9]{64})'/)
 assert(check&&check[1]===digest,'Unreviewed demolition list')
 assert.equal(new Set(approved).size,approved.length)
-// Vacant plot immediately east of Dress Smart, BA32_1000_4707.
-// The 2024 surface and terrain differ by at most 8 mm inside the plot.
+// Two vacant plots immediately east of Dress Smart, BA32_1000_4707.
+// The 2024 surface and terrain differ by at most 8 mm inside the first.
 {
   const key='2_5',raw=read(key,'sheets')
   const source=JSON.parse(raw.subarray(-raw.readUInt32LE(16))).b.find(r=>r[0]===3957731)
   assert.deepEqual(source.slice(2),[194,32,50,0,1,1,1])
   const page=unpackSheet(raw),world=new Region()
   world.tiles.set(key,page)
-  assert(page.b.some(r=>r[0]===3957730))
-  assert(!world.blocked(3141,7182,.23))
+  assert(!world.blocked(3141,7182,.23)&&!world.blocked(3157,7177,.23))
+  for(const id of [3957728,3957729])assert(page.b.some(r=>r[0]===id&&r[5]))
+  assert(unpackSheet(read('2_6','sheets')).b.some(r=>r[0]===3957320&&r[5]))
   const roof=outlook(read(key,'outlook')).city,p=roof.position
   for(const k of new Set(roof.index)){
     const x=600+p[3*k]/32,z=600+p[3*k+2]/32
@@ -45,8 +48,26 @@ assert.equal(new Set(approved).size,approved.length)
 // Individually surveyed trees in the plaza replace the whole line of
 // one spurious roof. A single inferred replacement would duplicate them.
 const library=-155258544382
-const candidates=approved.filter(id=>id< -100000000000&&id!==library)
+const candidates=approved.filter(id=>id< -100000000000&&id!==library&&!railDecks.has(id))
+let verifiedRails=0
+for(const [id,[i,j]] of railDecks){
+  const key=i+'_'+j
+  const raw=read(key,'sheets')
+  const r=JSON.parse(raw.subarray(-raw.readUInt32LE(16))).b.find(row=>row[0]===id)
+  assert(r&&(approved.includes(id)||structures.omit.includes(id)))
+  const page=unpackSheet(raw),world=new Region()
+  world.tiles.set(key,page)
+  assert(!page.b.some(row=>row[0]===id))
+  for(const q of railSamples(r,i,j)){
+    assert(!world.blocked(q.x,q.z,.12),'Inferred building on a bridge '+id)
+    verifiedRails++
+  }
+}
 assert.equal(candidates.length,crowns.length)
+const dated=new Set(Object.values(plots).flat())
+assert.deepEqual(Object.keys(plots),['2017','2020','2022'])
+assert.equal(dated.size,351)
+let clearSamples=0
 let removed=0,retained=0,ranges=0,renewed=0,flyover=0
 for(const [key,ids] of Object.entries(reviewed)){
   const [i,j]=key.split('_').map(Number)
@@ -54,6 +75,8 @@ for(const [key,ids] of Object.entries(reviewed)){
   const original=JSON.parse(raw.subarray(-raw.readUInt32LE(16))).b
   const live=unpackSheet(raw)
   const records=new Set(live.b.map(r=>r[0]))
+  const world=new Region()
+  world.tiles.set(key,live)
   // Rā Hihi supersedes a separate set of 31 footprints whose original
   // geometry and distant triangle checksums are checked in terrain-pakuranga.
   const works=new Set(j===5&&formerParcels[i]?formerParcels[i][2].map(row=>row[0]):[])
@@ -79,6 +102,7 @@ for(const [key,ids] of Object.entries(reviewed)){
         assert(records.has(current[0])&&current[6]===3,'Missing replacement for '+id)
         renewed++
       }else if(id<0){
+        if(railDecks.has(id))continue
         assert(id< -100000000000&&r[6]===1&&r[4]>=46)
         if(id===library){
           assert.equal(key,'-9_1')
@@ -96,6 +120,26 @@ for(const [key,ids] of Object.entries(reviewed)){
         assert(!r[5],'Lost measured roof colour '+id)
         assert.deepEqual([r[3],r[4],r[7],r[8]],r[6]===1?[32,50,1,1]:[30,30,1,0])
         assert(r[6]===1||r[6]===9)
+        if(dated.delete(id)){
+          if(id===2690953){
+            assert.equal(key,'-11_-10')
+            assert.deepEqual(r[1],[3074,-136,3208,-141,3222,239,3088,244])
+            assert(!records.has(2744939))
+            world.tiles.set('-11_-11',unpackSheet(read('-11_-11','sheets')))
+          }
+          // Probe the footprint interior only. A live neighbour can still
+          // bound a plot right at its original wall line.
+          const b=pathBounds(r[1],.1,live.x,live.z)
+          const inside=(x,z)=>within(r[1],x-live.x,z-live.z,.1)
+          const start=clearSamples
+          for(let x=b.a+1;x<b.c-1;x+=1.5)for(let z=b.b+1;z<b.d-1;z+=1.5){
+            if(!inside(x,z)||!inside(x+.86,z)||!inside(x-.86,z)||
+                !inside(x,z+.86)||!inside(x,z-.86))continue
+            assert(!world.blocked(x,z,.16),'Residual collision on plot '+id)
+            clearSamples++
+          }
+          assert(clearSamples>start,'Missing open ground check for '+id)
+        }
       }
     }else if(works.has(id)){
       assert(!records.has(id),'Obsolete Pakūranga footprint '+id)
@@ -130,6 +174,7 @@ for(const [key,ids] of Object.entries(reviewed)){
     'Changed geometry must be kept')
 }
 assert.equal(flyover,31)
+assert.equal(dated.size,0,'All cleared lots must match their archived house or outbuilding')
 assert.equal(removed,approved.length)
 assert.equal(renewed,replaced.size)
-console.log({removed,retained,flyover,ranges,crowns:crowns.length})
+console.log({removed,retained,flyover,ranges,crowns:crowns.length,clearSamples,verifiedRails})

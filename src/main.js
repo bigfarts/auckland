@@ -10,20 +10,29 @@ const opts=new URLSearchParams(location.search)
 const mark=name=>{if(opts.has('debug'))performance.mark('walk/'+name)}
 const canvas=document.getElementById('walk')
 const quality=['0','1','2'].includes(opts.get('q'))?+opts.get('q'):matchMedia('(pointer:coarse)').matches?0:1
+// The browser does not know how many source imports remain. Leave
+// the track indeterminate until the first measured loading event.
+let completed=0
 function progress(n,text){
-  document.querySelector('#track div').style.width=n+'%'
-  document.getElementById('percentage').textContent=Math.round(n)+'%'
   if(text)document.getElementById('status').textContent=text
+  const percent=Math.round(n)
+  if(percent<=completed)return
+  completed=percent
+  const track=document.getElementById('track')
+  track.removeAttribute('data-starting')
+  track.firstElementChild.style.width=percent+'%'
+  document.getElementById('percentage').textContent=percent+'%'
 }
 function interrupted(message,retry){
   window.dispatchEvent(new CustomEvent('walk-load-failure',{detail:{message,retry}}))
 }
 async function main(){
   mark('init')
+  progress(0,'Loading the landscape…')
   const survey=openSurvey(opts)
   const view=rendererFor(canvas,quality)
   const [mat,vehicles,archive,furnishings]=await Promise.all([
-    materials(view.scene,quality,n=>progress(Math.min(n*1.87,54)),opts.get('relief')!=='0'),
+    materials(view.scene,quality,n=>progress(Math.min(n,28)),opts.get('relief')!=='0'),
     commuterData(),survey,homeFurnishings()
   ])
   if(!archive){
@@ -35,7 +44,7 @@ async function main(){
   mat.compact=true
   const catalogue=cityMaterials(mat,quality,furnishings)
   catalogue.vehicles=vehicles
-  progress(72,'Preparing the streets…')
+  progress(34,'Preparing the streets…')
   view.startAtmosphere(opts)
   const start=await connect(view,catalogue,quality,archive,progress,opts)
   const control=controls(view,quality,start)

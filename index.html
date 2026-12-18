@@ -17,8 +17,8 @@
     <div class="arrival">
       <p class="eyebrow">Tāmaki Makaurau &nbsp; / &nbsp; New Zealand</p>
       <div class="title">Auckland</div>
-      <div id="track"><div></div></div>
-      <div class="departure"><small id="status">Loading Auckland…</small><small id="percentage" aria-hidden="true">0%</small></div>
+      <div id="track" data-starting aria-hidden="true"><div></div></div>
+      <div class="departure"><small id="status">Loading Auckland…</small><small id="percentage" aria-hidden="true"></small></div>
       <button id="reload" hidden>Try again</button>
     </div>
     <noscript>This walk needs JavaScript and WebGL 2 enabled.</noscript>
@@ -272,6 +272,7 @@
       function recover(message,retry=true){
         if(!button.isConnected||!button.hidden)return
         document.getElementById('percentage').hidden=true
+        document.getElementById('track').removeAttribute('data-starting')
         if(retry&&location.protocol!=='file:'){
           try{
             const previous=Number(sessionStorage.getItem(key))

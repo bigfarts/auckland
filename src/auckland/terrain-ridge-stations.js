@@ -1,5 +1,6 @@
 import {groundPoint,platforms} from './station-index.js'
 import {connections} from './station-routes.js'
+import {lotPoint} from './station-drury-grade.js'
 
 // The high-resolution street grid follows the constructed rail beds and
 // access ramps. A middle-distance ridge usually reads the bare-earth
@@ -33,7 +34,15 @@ for(const s of platforms)if(!s.enclosed&&!s.trench){
   if(s.order)continue
   // Fill outside the historic platforms, including the full Drury
   // park-and-ride embankment and Paerātā's western bridge landing.
-  if(s.name==='Drury')apron(s,-135,70,-133,37)
+  if(s.name==='Drury'){
+    apron(s,-135,70,-133,37)
+    // Eastern park-and-ride and bus loop transition to Flanagan Road.
+    // Index in the lot's local frame to retain the surrounding paddocks.
+    for(let u=-18;u<175;u+=12)for(let v=-52;v<142;v+=12){
+      const [x,z]=lotPoint(u+6,v+6)
+      cover(x,z,x,z,8.5)
+    }
+  }
   if(s.name==='Paerata')apron(s,-74,-6,-86,19)
   if(s.name==='Parnell')apron(s,-118,33,-20,32)
 }

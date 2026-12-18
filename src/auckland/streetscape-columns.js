@@ -10,6 +10,7 @@ import {underCanopy} from './streetscape-cover.js'
 import {survey,unsuitable,harbourLamp} from './streetscape-survey.js'
 import {restoredWalks} from './streetscape-walkway.js'
 import {libraryTerrace} from './streetscape-lorne.js'
+import {tauraLocal,tauraPaths} from './terrain-taurarua.js'
 import {nearPakuranga,pakurangaAxes,pakurangaStart,pakurangaEnd} from './terrain-pakuranga.js'
 
 const cells=new WeakMap(),candidates=new WeakMap(),sites=new WeakMap()
@@ -249,5 +250,16 @@ export function columnSite(b,p){
 }
 
 export function infillSite(b,point,avoid){
+  // Tāmaki Drive runs parallel to the inland steps at Point Resolution.
+  // A kerb fit here can leave a post directly in the run-out. Move the
+  // unmeasured spacing point along the road and fit it to the berm again.
+  if(point.road?.id===119880449){
+    const stairs=tauraPaths.get(223210052),foot=stairs.rows.at(-1)
+    const [u,v]=tauraLocal(point.x,point.z),[end,landing]=tauraLocal(foot.x,foot.z)
+    if(Math.abs(u-end)<stairs.half+3.14&&Math.abs(v-landing)<3.8){
+      const d=landing+5.47-v,r=point.road
+      point={...point,x:point.x-r.tx*d,z:point.z-r.tz*d}
+    }
+  }
   return resolve(b,point,avoid)
 }

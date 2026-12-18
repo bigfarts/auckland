@@ -21,9 +21,55 @@ export async function homeFurnishings(){
       loadImage(new T.ImageLoader(),asset(file)),
       new Promise(resolve=>{timer=setTimeout(()=>resolve(null),4200)})
     ])
-    return image?.naturalWidth&&image.naturalWidth*5===image.naturalHeight*2?image:null
+    return image?.naturalWidth&&[5,10].includes(2*image.naturalHeight/image.naturalWidth)?image:null
   }catch{return null}
   finally{clearTimeout(timer)}
+}
+
+// Use the stable 512 by 256 drawing coordinates for both the ray bake
+// and the fallback cells. Populate last so the seeded layout of nearby
+// retailers does not change with the optional asset.
+function shelfLayers(c,source,width){
+  const w=source?.naturalWidth,h=.5*w
+  const layers=[
+    [1,51.5,104,['PANTRY','CHILLED','DRINKS','GROCERY','CHILLED']],
+    [7,51.5,104,['HEALTH','HAIR CARE','SKIN CARE','VITAMINS','WELLBEING']],
+    [26,22,73,['Apples','Oranges','Pears','Avocados','Lemons','Pumpkin','Squash']],
+    [27],
+    [20,42.5,102,['PAINT','TOOLS','FIXINGS','FITTINGS','HAND TOOLS']]
+  ]
+  for(const [k,[tile,y,span,labels]] of layers.entries()){
+    c.save()
+    c.translate((tile%columns)*width,Math.floor(tile/columns)*width*.5)
+    c.scale(width/512,width/512)
+    const supplied=w&&source.naturalHeight>=10*h
+    if(supplied){
+      c.clearRect(0,0,512,256)
+      c.drawImage(source,0,(5+k)*h,w,h,0,0,512,256)
+    }
+    if(labels){
+      const produce=tile===26
+      c.textAlign='center'
+      c.textBaseline='middle'
+      c.font=produce?'italic bold 14px sans-serif':'bold 9px sans-serif'
+      for(let j=0;j<labels.length;j++){
+        const x=(j+.5)*span
+        if(produce){
+          c.fillStyle='#242923'
+          c.fillRect(x-35,y-13,70,26)
+          c.strokeStyle='#737467'
+          c.lineWidth=1
+          c.strokeRect(x-33.5,y-11.5,67,23)
+        }else if(!supplied){
+          c.fillStyle=tile===7?'#3b765b':'#303536'
+          c.fillRect(x-span*.5+1,y-6,span-2,12)
+        }
+        c.fillStyle='#f4f2e8'
+        c.fillText(labels[j],x,y,span*.849)
+      }
+    }
+    c.restore()
+  }
 }
 
 // Separate layers of fittings in each parallax room. The decoded image
@@ -340,6 +386,7 @@ export function inventories(quality=0,home=null){
     }
     c.restore()
   }
+  shelfLayers(c,home,width)
   const atlas=new T.CanvasTexture(canvas)
   atlas.colorSpace=T.SRGBColorSpace
   atlas.anisotropy=4

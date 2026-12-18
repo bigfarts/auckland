@@ -1,5 +1,6 @@
 import {sides,number} from './station-index.js'
 import {layout,mastHeight,canopyHeight} from './station-layout.js'
+import {platformBatten,platformPost} from './night-lamps-platform.js'
 
 const charcoal=0x263136,frame=0x323c44,navy=0x152239,rail=0xa4a6a5
 const yellow=0xf6c615,marker=0xeac234,warm=0xf7f7ef
@@ -194,7 +195,11 @@ export function furnishings(b,s){
     if(!b.covers(p.x,p.z))continue
     if(b.level===2&&p.kind!=='mast'&&p.kind!=='screen'&&p.kind!=='display')continue
     b.at(p.u,p.y,p.v,p.yaw||0,()=>{
-      if(p.kind==='mast')mast(b,s)
+      if(p.kind==='mast'){
+        if(p.arm)platformPost(b,p)
+        else mast(b,s)
+      }
+      if(p.kind==='batten')platformBatten(b,p)
       if(p.kind==='support')post(b,s,p)
       if(p.kind==='screen')windscreen(b,s,p)
       if(p.kind==='bench')b.at(0,0,0,p.side<0?Math.PI:0,()=>platformSeat(b,p.width))

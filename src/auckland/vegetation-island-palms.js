@@ -1,3 +1,5 @@
+import {hash} from './world.js'
+
 // Parking island crown forms from visual interpretation of the LINZ
 // Auckland 7.5 cm urban orthophotos (2024–25, CC BY 4.0, layer 121752).
 // Candidate groups were found using canopy roundness, radial falloff
@@ -85,17 +87,9 @@ export const islandPalms=[
   [4002,12575,34,'plume'],
   [4067,12760,39,'plume'],
   [4079,12764,32,'plume'],
-  [4098,12752,47,'fan'],
-  [4133,12757,39,'fan'],
   [4149,12712,77,'fan'],
   [4152,12713,74,'fan'],
-  [4166,12761,37,'fan'],
   [4172,12716,74,'fan'],
-  [4199,12756,39,'fan'],
-  [4241,12772,47,'fan'],
-  [4242,12762,61,'fan'],
-  [4275,12776,61,'fan'],
-  [4276,12766,61,'fan'],
   [4310,12622,42,'fan'],
   // BB32_1000_0510
   [4330,12661,42,'fan'],
@@ -134,4 +128,52 @@ export function islandPalm(t){
   if(t.grove||t.h<4.6||t.h>16.41)return
   const row=tags.get((t.x-.5)*262144+t.z-.5)
   if(row&&row[2]===Math.round(t.h*5))return row[3]
+}
+
+// Waddon Place. Fit the shafts to the 2024 airborne laser returns
+// 0.7–3.5 m above grade and the fronds to the upper returns. The
+// original grid merges some kerbed islands with the surrounding seal.
+// CL2_BB32_2024_1000_0509.laz and LINZ orthophoto BB32_1000_0509.
+// Metres x,z,h,r, crown offset x,z and form. The optional last values
+// identify the old pixel and height byte. For three low plume palms
+// the ortho and crown centre set the foot where shaft returns are sparse.
+export const raisedPalms=[
+  [4100.338,12743.051,11,1.66,-0.05,-0.18,'fan'],
+  [4133.718,12747.764,7.2,1.68,0.27,-0.06,'fan'],
+  [4166.849,12752.26,9.4,1.91,0.12,-0.09,'fan',4168,12752,8],
+  [4199.933,12756.766,8.4,1.94,0,-0.11,'fan',4199,12756,39],
+  [4242.859,12762.819,12.5,2.04,0.24,-0.15,'fan',4242,12762,61],
+  [4276.027,12767.405,13.2,1.92,0.2,-0.12,'fan',4276,12766,61],
+  [4098.981,12752.21,10,1.91,0.12,-0.15,'fan',4098,12752,47],
+  [4132.24,12756.871,8.5,1.89,0.08,-0.14,'fan',4133,12757,39],
+  [4165.258,12761.464,8,1.88,-0.09,-0.1,'fan',4166,12761,37],
+  [4241.689,12772.156,10,2.01,-0.24,-0.37,'fan',4241,12772,47],
+  [4275,12776.556,12.6,2.02,0.01,-0.21,'fan',4275,12776,61],
+  [4096.075,12772.146,4.9,1.92,0.15,0.08,'plume',4097,12771,8],
+  [4129.122,12778.752,6.9,2.11,0.28,-0.44,'plume',4130,12778,8],
+  [4162.501,12783.38,6.4,2.21,-0.19,0.04,'plume'],
+  [4197.95,12787.77,3.5,1.83,0.19,-0.01,'plume'],
+  [4238.66,12793.76,3.4,1.42,0,0,'plume'],
+  [4255.42,12796.26,3.6,1.7,0,0,'plume'],
+  [4271.86,12798.62,7.3,2.31,-0.19,-0.24,'plume'],
+]
+const oldPeaks=new Map()
+for(const [,,,,,,,x,z,h] of raisedPalms)if(h)oldPeaks.set(x*262144+z,h)
+
+export function raisedPalmReturn(t){
+  return t.x>4095&&t.x<4278&&t.z>12740&&t.z<12800&&
+    oldPeaks.get((t.x-.5)*262144+t.z-.5)===Math.round(t.h*5)
+}
+
+export function* planterPalms(site,r){
+  const b=site.block
+  if(Math.abs(b.cx-4188)>r+93||Math.abs(b.cz-12770)>r+30)return
+  for(const [x,z,h,spread,dx,dz,form] of raisedPalms){
+    if(x<b.cx-r||x>=b.cx+r||z<b.cz-r||z>=b.cz+r||!site.world.at(x,z))continue
+    const t={x,z,y:b.ground(x,z)+.138-.055,h,rx:spread,rz:spread,
+      dx,dz,key:hash(x,z),form,kind:4,beside:true,light:11,
+      reference:true,tagged:true,deck:true,grate:true}
+    site.reserve(t)
+    yield t
+  }
 }

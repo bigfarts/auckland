@@ -9,9 +9,19 @@ import {albanVolume} from './architecture-public-alban-plan.js'
 import {capitolVolumes} from './architecture-public-capitol-plan.js'
 import {melvilleVolumes} from './architecture-public-frey-plan.js'
 import {ocVolumes} from './architecture-public-oconnell-plan.js'
+import {baths} from './architecture-public-baths-plan.js'
 const frame=p=>[p.x,p.z,Math.atan2(p.s,p.c)]
 
 export const publicVolumes=[
+  [3947403,[baths.x,baths.z,-baths.yaw],[
+    [65.43,-5.87,77.822,5.312,1.741,9.026],[77.82,-5.046,81.198,4.478,1.753,4.84],
+    [70.905,5.311,82.975,13.051,1.922,6.118]
+  ]],
+  [baths.id,[baths.x,baths.z,-baths.yaw],[
+    [5.318,-11.9,59.465,-3.02,1.6,4.72],[5.318,-11.9,54.2,-2.54,4.69,7.65],
+    [5.18,-11.95,58.294,.61,7.6,7.87],[5.24,-3.18,56.13,.3,4.63,4.84],
+    [13.168,-11.6,29.366,-1.9,7.84,9.01],[37.08,-11.6,53.355,-1.9,7.84,9.01]
+  ]],
   ...federalVolumes,
   ...vulcanVolumes,
   elliottVolume,

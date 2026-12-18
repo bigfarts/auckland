@@ -31,7 +31,11 @@ export function druryFill(u,v,height){
   const left=3.779*smooth((-12-x)/87)
   const right=.0179*Math.max(0,x-32)
   const crown=base-left+right
-  return height+(crown-height)*fade
+  // Ease the station end of the marked path across the bus loop up
+  // to the concrete vestibule. Stop outside the eastern kerb return.
+  const landing=.075*smooth((x-12.12)/2.04)*smooth((19.11-x)/2.27)
+    *smooth((z-1.88)/2.14)*smooth((10.87-z)/3.32)
+  return height+(crown+landing-height)*fade
 }
 
 // Fare reader centres and services. Each group shares the renderer's

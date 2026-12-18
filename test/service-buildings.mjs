@@ -26,6 +26,7 @@ import {roofColour} from '../src/auckland/homes.js'
 import {streetParking} from '../src/auckland/parking.js'
 import {groundAt} from '../src/auckland/streetscape-height.js'
 import {serviceRole,serviceSites} from '../src/auckland/architecture-service-plan.js'
+import {serviceHeights} from '../src/auckland/architecture-service-heights.js'
 import {applyOutbuilding} from '../src/auckland/architecture-service-use.js'
 
 const {area,world,keys}=district()
@@ -36,7 +37,8 @@ const smoke=[[-1518697358,-153.6,2127.8],[3823715,-515.55,-7052.95],[3864783,-16
   [3713842,-10646.2,-8908.51],[4038206,-3924.55,2168.45],[4143914,8662.85,17182.65],[5364904,11334.45,38849.68],
   [3892437,1620.8,-4121.05],[3842987,5529.1,-2968.95],
   [-1177094386,2365.12,-1130.55],[-455573404,94.7,191.7],[3965078,-2006.1,1020.58],
-  [-340227651,1707.1,-10075.1],[3919304,481.9,-953.2]]
+  [-340227651,1707.1,-10075.1],[3919304,481.9,-953.2],[-339843396,4762.62,-2769.05],
+  [-1115395847,537.05,-1761.05],[4116206,13183.39,7039.82],[-1424375586,-8333.09,-26754.23]]
 function read(layer,key){
   const url=new URL('../Auckland-data/'+layer+'/'+key+'.js',import.meta.url)
   return gunzipSync(Buffer.from(readFileSync(url,'utf8').split('"')[3],'base64'))
@@ -82,7 +84,19 @@ function postClear(x,z,[u,v,w,d,a]){
 const stats={enclosed:0,vehicleDoors:0,sideDoors:0,driveways:0,retainedBays:0,
   retainedDrives:0,retainedApproaches:0,open:0,cars:0,probes:0,headroom:Infinity,
   greenhouses:0,coveredArea:0,greenhousePeak:[0,0,0],
-  facilities:0,stalls:0,linked:0,approachProbes:0,fittings:0,largestRise:0}
+  facilities:0,stalls:0,linked:0,approachProbes:0,fittings:0,largestRise:0,
+  service:0,retainedAprons:0,lowRoofs:0}
+function service(m,b,outline,lines,plan){
+  if(m.id===-1115395847)assert(plan?.foot&&plan.drive?.side,'missing side approach')
+  if(plan?.drive)stats.retainedAprons++
+  for(let level=0;level<3;level++){
+    const row=new District(world,b.ox,b.oz,48,level,1)
+    assert(civic(row,m,outline,lines,m.r[2]*.1))
+    assert(valid(row)<[3300,870,120][level],'service exterior budget '+m.id)
+    assert(!row.labels.length)
+  }
+  stats.service++
+}
 function facilities(m,b,outline,lines,plan){
   const id=m.id
   const q=facilityPlan(world,m,outline,lines)
@@ -121,6 +135,10 @@ function facilities(m,b,outline,lines,plan){
   for(const p of doors)for(const j of [-.19,0,.19]){
     const x=p.x+e.nz*j,z=p.z-e.nx*j
     walk(x+.308*e.nx,z+.308*e.nz,x+1.055*e.nx,z+1.055*e.nz,true)
+  }
+  if(doors.length>1){
+    const a=doors[0],d=doors.at(-1),s=Math.max(.43,main.link.run*.5)
+    walk(a.x+s*e.nx,a.z+s*e.nz,d.x+s*e.nx,d.z+s*e.nz,false)
   }
   const {distance,endX,endZ}=main.link
   // A few park sites open directly onto grass without a mapped path.
@@ -221,7 +239,7 @@ if(checks!==smoke)assert.deepEqual(new Set(checks.map(q=>q[0])),new Set([...serv
 const tested=new Set()
 for(const [id,x,z] of checks){
   const role=serviceRole(id)
-  if(!['shed','garage','carport','greenhouse','toilets'].includes(role))continue
+  assert(['shed','garage','carport','greenhouse','toilets','service'].includes(role))
   area(x,z,99)
   const m=[...world.houses(x,z,41,true)].find(m=>m.id===id)
   assert(m,'missing survey '+id)
@@ -231,11 +249,20 @@ for(const [id,x,z] of checks){
     // The visual role must be the same for both planning paths.
     const raw=read('sheets',key)
     for(const row of unpackSheet(raw).b){
-      if(['garage','shed','greenhouse','carport','toilets'].includes(serviceRole(row[0])))assert.equal(row[6],9)
+      if(serviceRole(row[0]))assert.equal(row[6],9)
+      const h=serviceHeights.get(row[0])
+      if(h)assert.deepEqual(row.slice(3,5),h.slice(3))
     }
     tested.add(key)
   }
   assert.equal(r[6],9)
+  if(serviceHeights.has(id)){
+    const h=serviceHeights.get(id)
+    assert.deepEqual(r.slice(3,5),h.slice(3))
+    assert.equal(r[8],h[3]===h[4]?0:2)
+    assert(!r[12]?.length)
+    stats.lowRoofs++
+  }
   assert(!dwelling(r))
   const outline=corners(r[1],s),lines=edges(outline)
   const b=new District(world,Math.floor((m.x-22)/8)*8,Math.floor((m.z-22)/8)*8,48,0,1)
@@ -245,7 +272,8 @@ for(const [id,x,z] of checks){
   assert(!f.door,'domestic door on '+id)
   if(required.has(id))assert(plan?.drive,'missing driveway '+id)
   if(plan?.drive)stats.driveways++
-  if(role==='toilets')facilities(m,b,outline,lines,plan)
+  if(role==='service')service(m,b,outline,lines,plan)
+  else if(role==='toilets')facilities(m,b,outline,lines,plan)
   else if(role==='greenhouse')glazing(m,b,outline,lines,plan)
   else if(role==='carport'){
     assert(civic(b,m,outline,lines,low))
@@ -269,5 +297,9 @@ for(const [id,x,z] of checks){
   }
 }
 assert(stats.largestRise<.052,'steep apron '+stats.largestRise)
-if(checks!==smoke)assert(stats.linked>=180,'dropped connecting paths')
+if(checks!==smoke){
+  assert(stats.linked>=180,'dropped connecting paths')
+  assert(stats.retainedAprons>=14,'lost service aprons')
+  assert.equal(stats.lowRoofs,serviceHeights.size)
+}
 console.log(stats)

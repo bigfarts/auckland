@@ -2,6 +2,7 @@
 // graph. Positive local y is back up the approach and x < 0 is the near lane.
 import {edenBreaks,edenMedians,edenMedian,edenPitch,edenPanels,edenRoad,edenHydrant,medianSpacing} from './streetscape-eden.js'
 import {sealDistance} from './road-footprint.js'
+import {acrossMerge} from './streetscape-merge.js'
 import {usableRoad} from './streetscape-access.js'
 import {busStop} from './streetscape-stops.js'
 import {closest,controlAt,junctions,stopCode,stopDistance,survey,verge} from './streetscape-survey.js'
@@ -397,7 +398,9 @@ function planCrossings(b,points,posts,nodes,arms){
     if(closest(nodes,x,z,5.73,j=>j.branch))continue
     if(p.note==='traffic_signals'&&closest(places,x,z,12.18,q=>q.kind==='signal'))continue
     if(closest(places,x,z,8.25,q=>q.kind==='zebra'))continue
-    add(x,z,tx,tz,half,p.note==='traffic_signals'?'signal':'plain')
+    const span=acrossMerge(b.region,p,a)
+    if(span)add(span.x,span.z,span.tx,span.tz,span.half,'plain',span.road,span.skew)
+    else add(x,z,tx,tz,half,p.note==='traffic_signals'?'signal':'plain')
   }
   for(const {x,z,tx,tz,half,road,skew} of walkingCrossings(b)){
     if(closest(places,x,z,8.144,p=>Math.abs((p.x-x)*tz-(p.z-z)*tx)<3.865))continue

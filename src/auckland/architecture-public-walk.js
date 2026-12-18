@@ -7,6 +7,7 @@ import {elliott,elliottAccess,elliottBlocked,elliottFloor} from './architecture-
 import {alban,albanBlocked,albanFloor} from './architecture-public-alban-plan.js'
 import {capitol,capitolBlocked,capitolFloor} from './architecture-public-capitol-plan.js'
 import {frey,nearFrey,freyFloor,freyBlocked} from './architecture-public-frey-plan.js'
+import {nearBaths,bathFloor,bathBlocked,lowerPortico} from './architecture-public-baths-plan.js'
 import {oc,ocStoreBlocked} from './architecture-public-oconnell-plan.js'
 import {serviceRole} from './architecture-service-plan.js'
 import {nearVisitorWC,visitorFloor,visitorBlocked} from './architecture-public-puhi-plan.js'
@@ -112,6 +113,7 @@ function local(x,z){
   return [(x-a.x)*a.c+(z-a.z)*a.s,-(x-a.x)*a.s+(z-a.z)*a.c]
 }
 export function porticoArcade(id,x,z,r=.218){
+  if(id===3947376)return lowerPortico(x,z,r)
   if(id===kiwi.id&&kiwiAccess(x,z,r))return true
   if(serviceRole(id)==='carport')return true
   if(id===oc.royal)return !ocStoreBlocked(x,z,r)
@@ -140,7 +142,8 @@ export function porticoArcade(id,x,z,r=.218){
   const [u,v]=local(x,z)
   return v>a.back+r&&Math.abs(u)<2.238-r
 }
-export function publicFloor(x,z,world){
+export function publicFloor(x,z,world,h=null){
+  if(nearBaths(x,z))return bathFloor(x,z,world,h)
   if(nearVisitorWC(x,z)){
     const h=visitorFloor(x,z)
     if(h!=null)return h
@@ -210,7 +213,8 @@ export function publicFloor(x,z,world){
   if(Math.abs(u)>a.width+index*.074)return null
   return stepLevel(index)
 }
-export function publicBlocked(x,z,r=.218){
+export function publicBlocked(x,z,r=.218,h=null){
+  if(nearBaths(x,z)&&bathBlocked(x,z,r,h))return true
   if(nearVisitorWC(x,z)&&visitorBlocked(x,z,r))return true
   if(nearKiwi(x,z)&&kiwiBlocked(x,z,r))return true
   if(x>1562&&x<1580&&z> -1064&&z< -1014&&ocStoreBlocked(x,z,r))return true

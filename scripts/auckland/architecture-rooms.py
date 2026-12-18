@@ -1,11 +1,10 @@
-"""Bake five parallax layers for Auckland home glazing.
+"""Bake parallax layers for Auckland homes and shops.
 
     python3 scripts/auckland/architecture-rooms.py
 
-Requires NumPy, Pillow and a C++17 compiler. Furniture and interiors are
-original illustrative models in centimetres, not photographs or measured
-private interiors. Three room backs and two transparent foreground layers
-cover 5.12 by 2.56 m each. Their placement, light and weather vary at runtime.
+Requires NumPy, Pillow and a C++17 compiler. These illustrative models use
+centimetres. Three domestic room backs, two foreground groups and five shop
+displays occupy 5.12 by 2.56 m each. Runtime lighting and parallax vary.
 """
 from argparse import ArgumentParser
 from functools import lru_cache
@@ -18,6 +17,8 @@ import tempfile
 
 import numpy as np
 from PIL import Image
+
+from architecture_merchandise import shop_scenes
 
 ROOT = Path(__file__).resolve().parents[2]
 DEST = ROOT / 'public/assets/detail/room-furnishings.webp'
@@ -382,10 +383,11 @@ def dining():
     plant(425, 0, 127, 26, 161, 'b99572')
 
 
-def source(width, samples, threads):
-    yield f'{width} {samples} {threads}'
+def source(width, samples, threads, retail=False):
+    yield f'{width} {samples} {threads} {int(retail)}'
     rng.seed(70341)
-    for draw in (kitchen, living, study, sofa, dining):
+    scenes = shop_scenes(component, panel, barrel, rod, room) if retail else (kitchen, living, study, sofa, dining)
+    for draw in scenes:
         objects.clear()
         draw()
         yield str(len(objects))
@@ -395,23 +397,28 @@ def source(width, samples, threads):
 
 def main():
     parser = ArgumentParser(description=__doc__)
+    parser.add_argument('--stock-samples', type=int, default=256)
     parser.add_argument('--samples', type=int, default=512)
     parser.add_argument('--threads', type=int, default=2)
     parser.add_argument('--width', type=int, default=512)
     parser.add_argument('--output', type=Path, default=DEST)
     args = parser.parse_args()
-    if args.width % 2 or not 64 <= args.width <= 4096:
-        parser.error('Width must be even and between 64 and 4096')
-    if args.samples < 1 or not 1 <= args.threads <= 32:
+    if args.width % 2 or not 64 <= args.width <= 3276:
+        parser.error('Width must be even and between 64 and 3276')
+    if min(args.samples, args.stock_samples) < 1 or not 1 <= args.threads <= 32:
         parser.error('Provide a positive sample count and 1 to 32 threads')
-    data = '\n'.join(source(args.width, args.samples, args.threads))+'\n'
+    output = bytearray()
     with tempfile.TemporaryDirectory() as cache:
         path = Path(cache) / 'bake'
         subprocess.run([os.environ.get('CXX', 'c++'), '-std=c++17', '-pthread',
                         '-O3', str(SOURCE), '-o', str(path)], check=True)
-        process = subprocess.run([str(path)], input=data.encode('utf8'),
-                                 stdout=subprocess.PIPE, check=True)
-    image = Image.frombytes('RGBA', (args.width, 5*args.width//2), process.stdout)
+        for retail in (False, True):
+            samples = args.stock_samples if retail else args.samples
+            data = '\n'.join(source(args.width, samples, args.threads, retail))+'\n'
+            process = subprocess.run([str(path)], input=data.encode('utf8'),
+                                     stdout=subprocess.PIPE, check=True)
+            output.extend(process.stdout)
+    image = Image.frombytes('RGBA', (args.width, 5*args.width), bytes(output))
     image.save(args.output, quality=90, method=6)
     print(args.output, args.output.stat().st_size, 'bytes')
 

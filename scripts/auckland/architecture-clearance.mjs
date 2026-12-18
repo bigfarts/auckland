@@ -6,6 +6,7 @@ import {existsSync,readFileSync,writeFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
 import {replacement} from './architecture-renewal.mjs'
+import {railDecks,railSamples} from './architecture-rail-decks.mjs'
 import {packRoofs} from './packed-roofs.mjs'
 import {recovered} from '../../src/auckland/architecture-recovery-data.js'
 import {pathBounds} from '../../src/auckland/world.js'
@@ -21,14 +22,16 @@ const source=(folder,cell)=>{
   if(!existsSync(file))return null
   return gunzipSync(Buffer.from(readFileSync(file,'utf8').split('"')[3],'base64'))
 }
-// Civic rows with individually recorded trunks must not receive a
-// duplicate inferred crown. Match the independently checked survey too.
-const civic=new Set([-155258544382])
+// The surveyed library planting and the mainline rail decks have dedicated
+// geometry. Neither should acquire an inferred replacement tree.
+const civic=new Map([
+  [-155258544382,['-9_1',[3131,11090,3008,11003,3046,10950,3168,11038],[110,59,72,5595224,1,2,2]]]
+])
 const entries=new Map(),crowns=[],reviewed={},sites={}
 const missing=[]
 let total=0,vertices=0
 for(const [id,i,j,crown] of input){
-  if(id< -100000000000&&!civic.has(id)){
+  if(id< -100000000000&&!civic.has(id)&&!railDecks.has(id)){
     assert(id< -100000000000 && crown?.length===6 && crown.every(Number.isFinite))
     assert(crown[2]>2 && crown[3]>=2 && crown[4]>=2)
     crowns.push(crown)
@@ -72,7 +75,9 @@ function inspect(cell,ids){
     if(campus)assert(structures.omit.includes(id)&&r[6]===7)
     assert(!r.slice(campus?10:9).some(v=>v?.length)&&!recovered[id],'Named property, levels, courtyard or real measured roof '+id)
     const current=replacement(r,rows)
-    if(current){
+    if(railDecks.has(id)){
+      railSamples(r,i,j)
+    }else if(current){
       assert([1,3,9].includes(r[6])&&current[6]===3)
     }else if(!structures.omit.includes(id)){
       if(id<0)assert(r[6]===1&&r[4]>=46,'Wrong tree candidate '+id)
@@ -83,9 +88,7 @@ function inspect(cell,ids){
     if(!campus&&r[6]!==3)r[9]=[0xbaadac,81,r[6]===9?10:12]
     if(supplements[id])r[12]=supplements[id]
     if(civic.has(id)){
-      assert.equal(cell,'-9_1')
-      assert.deepEqual(r[1],[3131,11090,3008,11003,3046,10950,3168,11038])
-      assert.deepEqual(r.slice(2,9),[110,59,72,5595224,1,2,2])
+      assert.deepEqual([cell,r[1],r.slice(2,9)],civic.get(id))
     }
     const fitted=packRoofs(i,j,[r])
     const span=contiguous(fitted,p,n)
