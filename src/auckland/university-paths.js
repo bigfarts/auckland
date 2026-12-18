@@ -61,7 +61,8 @@ export function hitsEdge(x,z,r,prior){
     const d=r+(style==='rail'?.05:.102)
     if((dx-t*c)**2+(dz-t*s)**2>d*d)continue
     const floor=p[1]+t/l*(q[1]-p[1])
-    if(prior==null?m.under:prior<floor-1.48||prior>floor+(style==='parapet'?5.37:1.31))continue
+    const tall=style==='parapet'||style==='curtain'
+    if(prior==null?m.under:prior<floor-1.48||prior>floor+(tall?5.37:1.31))continue
     return true
   }
   return false

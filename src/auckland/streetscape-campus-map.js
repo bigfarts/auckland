@@ -159,3 +159,85 @@ export function campusFace(g,site,w,h){
   text(g,'You are here',414,293,12.5,74,'#fffef4',680,'center')
   g.restore()
 }
+
+// A continuous, illustrated temporary fence, divided into painted boards.
+// The placement and palette follow the project survey. The drawing of
+// Auckland's skyline, estuary and native leaves is original.
+export function campusMural(g,sector,w,h){
+  const t=Number(sector)
+  g.save()
+  g.beginPath()
+  g.rect(0,0,w,h)
+  g.clip()
+  g.scale(w/944,h/368)
+  const greens=['#36776c','#5e9674','#315f55','#84a16d']
+  const left=t*944
+  g.translate(-left,0)
+  rect(g,left,0,944,368,'#83bdb2')
+  if(t===1||t===4)circle(g,left+(t===1?117:678),118,81,'#f9cf7d')
+  const line=(paint,thick,x1,y1,x2,y2)=>{
+    g.beginPath()
+    g.moveTo(x1,y1);g.lineTo(x2,y2)
+    g.strokeStyle=paint;g.lineWidth=thick;g.stroke()
+  }
+  const hill=(fill,phase,y,a,r)=>{
+    g.beginPath()
+    g.moveTo(left,368)
+    for(let i=left;i<=left+944;i+=4){
+      const height=a*Math.sin(i*r+phase)+a*.48*Math.cos(i*r*2.71+phase)
+      g.lineTo(i,y-height)
+    }
+    g.lineTo(left+944,368)
+    g.fillStyle=fill
+    g.fill()
+  }
+  hill('#aec386',1,156,47,.006)
+  hill('#6a9a79',5,202,53,.0042)
+  if(t===2){
+    // City skyline and the broadcasting tower.
+    for(let j=0;j<29;j++){
+      const x=left+98+j*26,y=136+87*(.53+.38*Math.sin(j*5.67))
+      rect(g,x,y,24,260-y,j%3?'#30556d':'#496d76')
+      for(let k=0;k<(240-y)/9;k++)for(let h=0;h<3;h++)
+        if((17*j+k*5+h)%3)rect(g,x+4+h*6,y+6+k*9,4,3,'#75b9b5')
+    }
+    const x=left+453
+    rect(g,x-7,103,14,166,ink)
+    rect(g,x-1.6,21,3.2,69,ink)
+    rect(g,x-8,72,16,39,ink)
+    for(let i=0;i<5;i++)rect(g,x-19+i*2.1,86+i*5,38-4.2*i,5,ink)
+  }
+  if(t===3){
+    const x=left+164
+    for(let i=0;i<7;i++){
+      rect(g,x+i*87,165,15,119,'#2d5150')
+      line('#2d5150',7,x+i*87,166,x+i*87+88,220)
+      line('#2d5150',7,x+i*87,220,x+i*87+88,166)
+    }
+    rect(g,x-38,159,723,12,'#e8c19d')
+  }
+  hill('#247d83',4,243,21,.009)
+  hill('#326177',3,282,18,.005)
+  hill('#2c4949',5,328,41,.006)
+  for(const [i,x] of [101,517,763].entries()){
+    const u=x+left
+    const offset=t%2?62:0
+    for(let j=0;j<9;j++){
+      const top=365-(j+1)*24+offset
+      const side=j%2?1:-1
+      g.beginPath()
+      g.moveTo(u,350)
+      g.quadraticCurveTo(u+side*26,top,u+side*178,top-55)
+      g.quadraticCurveTo(u+side*109,top+59,u,350)
+      g.fillStyle=greens[(j+i+t)%4]
+      g.fill()
+    }
+  }
+  for(let i=0;i<3;i++){
+    const x=left+304+i*35,y=84-14*(i%2)
+    line(paper,4,x,y,x+11,y+4)
+    line(paper,4,x+11,y+4,x+21,y-2)
+  }
+  for(let i=0;i<5;i++)rect(g,left+944*i/5,0,1.3,368,'#314951')
+  g.restore()
+}

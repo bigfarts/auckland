@@ -2,6 +2,7 @@ import {walks,edges,campusCut} from './university-paths.js'
 import {remainingRims} from './university-banks.js'
 import {groundAt} from './streetscape-height.js'
 import {underpassShelter} from './university-shelter.js'
+import {edgerGuard} from './university-edger-rail.js'
 import {stationStrip} from './night-lamps-strips.js'
 
 const riser=0x837e73,steel=0x969b9b,concrete=0xafa99a
@@ -25,6 +26,24 @@ function flight(b,m){
     const u=dy>0?a+.045:c-.045
     const y=m.height((a+c)*.5)+.003
     bar(b,height(p(u,-w+.051),y),height(p(u,w-.051),y),.01,.057,i===0||i===n-1?lip:0x5d5b55,'stripe')
+  }
+  if(m.railLights&&b.level<2)railLights(b,m)
+}
+// Keep the fittings on the inner faces of the intermediate posts.
+// The light field must follow the stair, not the terrain under it.
+function railLights(b,m){
+  const posts=Math.ceil(m.l/1.442)
+  b.canopyLights??=[]
+  for(const side of [-1,1])for(const i of [1,posts-1]){
+    const [x,y,z]=m.point(m.l*i/posts,side*m.w,.844)
+    const yaw=Math.atan2(side*m.s,-side*m.c)
+    b.at(x,y,z,yaw,()=>{
+      b.box(0,0,.034,.125,.098,.056,0x5e6666,'metal')
+      b.box(0,-.005,.064,.093,.049,.009,0xffdeb1,'archLantern')
+      b.box(0,.041,.071,.122,.013,.026,0x888d8b,'metal')
+      const p=b.worldPoint(0,-.006,.09)
+      b.canopyLights.push([p.x,p.z,p.y,.838,yaw,1.485,8])
+    })
   }
 }
 function slab(b,m){
@@ -120,6 +139,7 @@ function cheek(b,e){
 export function campusPaths(b){
   if(!campusCut(b.cx,b.cz,b.size*.5))return
   underpassShelter(b)
+  edgerGuard(b)
   for(const m of walks){
     if(!b.covers(m.centre[0],m.centre[2]))continue
     slab(b,m)

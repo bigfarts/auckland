@@ -63,6 +63,7 @@ vec3 lampColour(float kind,float salt){
     if(kind==36.)return vec3(1.,.738,.423)*salt;
     if(kind==37.)return vec3(1.,.794,.527);
     if(kind==38.)return vec3(.663,.781,1.);
+    if(kind==39.)return vec3(1.,.932,.792)*salt;
     if(kind==32.){
       // Auckland Transport's solar shelter lamps maintain a low standby
       // output after dusk. Model the motion sensor's pickup area in the
@@ -123,6 +124,7 @@ vec3 footprint(float kind,float h){
   if(kind==36.)return vec3(.723,1.039,1.684);
   if(kind==37.)return vec3(0.,1.954,1.954);
   if(kind==38.)return vec3(.978,1.248,1.284);
+  if(kind==39.)return vec3(.352,1.268,2.346);
   return vec3(.369,1.381,2.453);
 }
 `
@@ -174,6 +176,9 @@ void main(){
     if(kind==38.)top=.957;
   #endif
   vec3 p=fixture.xyz,shape=footprint(kind,h);
+  #ifdef ENTRY_LIGHTS
+    if(kind==38.)shape*=vec3(direction.w,direction.w,sqrt(direction.w));
+  #endif
   vec2 offset=shape.yz*position.xz*1.248;
   p.xz+=h*(direction.xy*(shape.x+offset.x)+vec2(-direction.y,direction.x)*offset.y);
   p.y+=top+position.y*(1.595*h+top);
@@ -271,7 +276,11 @@ void main(){
     if(kind==37.)top=-1.162*h;
     if(kind==38.)top=-.937;
   #endif
-  if(drop<top||drop>h*1.55||(drop>0.&&dot(radius,radius)>(roadLED?13.29:6.52)))discard;
+  float limit2=roadLED?13.29:6.52;
+  #ifdef ENTRY_LIGHTS
+    if(kind==38.)limit2*=aim.w*aim.w;
+  #endif
+  if(drop<top||drop>h*1.55||(drop>0.&&dot(radius,radius)>limit2))discard;
   vec4 film=textureLod(lampScene,uv,0.);
   if(abs(film.a-.775)<.027||abs(film.a-.625)<.012)discard;
   // The lining and dry chipseal already integrate the complete tray.
@@ -312,8 +321,10 @@ void main(){
   }
   #ifdef ENTRY_LIGHTS
     if(kind==38.){
-      float f=dot(v.xz,aim.xy);
-      float side=dot(v.xz,vec2(aim.y,-aim.x));
+      // Recesses on a stair wall have a narrow optic. The brighter
+      // strips under open rails have to span the width of the flight.
+      float f=dot(v.xz,aim.xy)/aim.w;
+      float side=dot(v.xz,vec2(aim.y,-aim.x))*inversesqrt(aim.w);
       float aperture=smoothstep(-.082,.127,f)*(1.-smoothstep(1.397,2.231,f));
       aperture*=1.-smoothstep(.618,1.287,abs(side));
       aperture*=smoothstep(-.918,-.087,drop)*(1.-smoothstep(.784,1.389,drop));
@@ -322,7 +333,7 @@ void main(){
       float light=.042+max(0.,dot(N,lamp))*lampVisibility(viewP,-v,N);
       vec3 finish=clamp(film.rgb,.024,.753);
       vec3 reflectance=.768*finish+.375*sqrt(finish);
-      gl_FragColor=vec4(spectrum*reflectance*(.724*light*aperture/(.296+d2)),1.);
+      gl_FragColor=vec4(spectrum*reflectance*(.724*light*aperture*aim.w*aim.w/(.296+d2)),1.);
       return;
     }
     if(kind==37.){

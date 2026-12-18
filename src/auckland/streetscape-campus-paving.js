@@ -9,6 +9,11 @@ export const eastWing=[1770.8,-651.6,.762]
 const science=[1659.2,-313.7,.6999]
 const alfred=[1669.6,-563.15,.37728]
 export const quad=[1707.9,-507.85,.6977826]
+export const quadPots=[
+  [-30.42,11.134],[-26.836,24.941],[-17.564,24.899],[-8.989,24.953],
+  [-2.04,24.88],[-1.64,22.94],[-1.69,18.236],[-1.634,11.94],
+  [1.091,6.16],[10.73,4.17]
+].map(([u,v])=>[u,v,46.31,.475])
 
 // This one court has paired, facing seats and an integrated planter.
 // OSM records each seat and bin separately across its hedge line.
@@ -18,7 +23,7 @@ export function inLibraryCourt(x,z){
   const u=(x-ox)*c+(z-oz)*s,v=(z-oz)*c-(x-ox)*s
   return u>69&&u<88&&v> -21.2&&v< -8.3
 }
-const tar=0,light=1,basalt=2,clay=3,granite=4
+const tar=0,light=1,basalt=2,clay=3,granite=4,syntheticTurf=5
 const plots=[],cells=new Map(),stride=8192,cell=24
 const code=(type,angle)=>'rgb(21,'+(angle?243:227)+','+(74+28*type)+')'
 const registered=(line,type,angle)=>{
@@ -108,11 +113,19 @@ function frame([x,z,a]){
   poly(tar,[71.46,-30.48],[79.26,-29.58],[88.94,-25.18],[88.72,-22.04])
 }
 {
-  const {slab}=frame(quad)
+  const {slab,poly}=frame(quad)
+  // Former Maidment site to the west of the Student Union. The lawn
+  // appears in Clough & Associates Sept 2026 assessment, figures 37–38.
+  poly(clay,[-36.76,7.88],[-.99,7.88],[-.99,29.54],[-25.13,29.54],[-32.48,26.12])
+  slab(syntheticTurf,-31.66,-2.18,11.47,24.143)
+  slab(tar,-37.83,-.86,-13.23,7.84)
   slab(granite,-1.12,19.28,-.39,26.61)
   slab(clay,-.22,26.68,-29.28,-21.66)
   slab(clay,28.84,44.21,-37.62,-30.31)
-  slab(tar,55.92,88.19,-42.12,-28.27)
+  poly(basalt,[58.06,-39.87],[87.97,-53.14],[88.19,-28.27],[56.63,-28.27])
+  poly(basalt,[67.33,-44.36],[76.74,-50.33],[78.87,-46.79],[69.26,-40.84])
+  slab(basalt,53.72,78.26,-34.72,33.23)
+  slab(tar,32.145,55.1,-22.233,39.447)
   slab(tar,81.94,89.07,-39.21,18.37)
   slab(light,88.62,94.21,-40.18,30.73)
 }
@@ -121,6 +134,16 @@ function frame([x,z,a]){
   // Engineering and Science follow Symonds Street. The acute curtain
   // at 302 follows the Wellesley ramp instead of the campus grid.
   slab(light,-1.75,6.85,-149,18.21)
+  slab(light,-5.11,2,-146.21,-70.31)
+  slab(granite,-110,-38,-127.97,-93.18)
+  slab(granite,-124.07,-116.5,-79.17,-68.126)
+  slab(granite,-124.046,-107.894,-98.309,-93.011)
+  slab(granite,-55.645,-46.78,-97.459,-61.946)
+  slab(granite,-52.701,.183,-69.761,-58.985)
+  poly(syntheticTurf,[-58.124,-99.636],[-91.604,-99.359],[-91.419,-108.681],
+    [-85.576,-116.549],[-67.044,-116.619],[-57.184,-109.745])
+  poly(tar,[-123.403,-93.121],[-116.48,-93.044],[-116.51,-79.141],[-123.521,-79.174])
+  poly(tar,[-123.478,-68.12],[-116.491,-68.124],[-116.502,-18.182],[-122.615,-22.114])
   poly(light,[-47,-1.506],[6.5,14.437],[6.5,21.537],[-47,5.594])
   slab(light,26,36,-195,-47)
   slab(basalt,64,77,-181,-171)

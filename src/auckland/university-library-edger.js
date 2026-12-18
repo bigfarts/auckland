@@ -1,5 +1,5 @@
 import {facade,mid} from './university-library-kit.js'
-import {court,edgerEast,edgerWest,spine} from './university-library-plan.js'
+import {court,edgerEast,edgerWest,spine,symondsPillars} from './university-library-plan.js'
 import {white,pale,silver,aluminium,slate,iron,seal,navy,shadow,wall,plinth,flashing,
   plan,cap,prism,rib,verticals,shop,support,condenser} from './university-library-shell.js'
 
@@ -19,32 +19,69 @@ function curtain(k,F,n,first=0,end=5,d=0){
     0x7a9693,n,.061,.079)
 }
 
-function sunscreen(k,F,l,r,d,count){
+function sunscreen(k,F,l,r,d,count,bay=-1){
   const y=45.894,h=57.389
-  // Fine stainless-steel cloth suspended in front of the glazing.
   if(k.far){
     F.face(l,r,y,h,d,0xc5c4bc,'metal')
     return
   }
-  const n=count
-  for(let i=0;i<n;i++){
-    const x=l+(r-l)*i/n,a=l+(r-l)*(i+1)/n
-    F.face(x+.029,a-.029,y+.036,h-.039,d,i%2?0xbebfba:0xb9bab6,'metal')
-    rib(k,F,x+.031,a-.038,h-.113,h-.021,d+.049,white)
-    rib(k,F,x+.021,a-.019,y+.019,y+.142,d+.034,aluminium)
-    if(k.detail){
-      for(const dy of [49.329,53.394])rib(k,F,x+.023,a-.021,dy,dy+.043,d+.018,0xb3b2ac)
-      for(const b of [x+.065,a-.065])rib(k,F,b-.018,b+.018,y+.032,h-.075,d+.025,white)
+  // Panels stop at alternating office windows. The end panel on
+  // Alfred stays continuous, veiling the two-storey curtain behind it.
+  const opening=bay<0?[]:[[-1,2,0],[0,-1,1],[1,2,-1],
+    [-1,0,1],[1,-1,2],[2,0,-1],[0,1,-1],[2,-1,0]][bay]
+  for(let i=0;i<count;i++){
+    const x=l+(r-l)*i/count,a=l+(r-l)*(i+1)/count
+    const slot=opening[i],tint=i%2?0xc9cac5:0xc8c9c4
+    const strip=(A,B)=>{
+      const p=x+.018,q=a-.018
+      F.face(p,q,A,B,d,tint,'libraryMesh',[p,A,q,A,q,B,p,B])
+      rib(k,F,x+.019,a-.019,A,A+.047,d+.018,aluminium)
+      rib(k,F,x+.019,a-.019,B-.042,B,d+.018,white)
+    }
+    if(slot>=0){
+      const p=46.039+slot*3.722,q=p+3.431
+      if(p>y+.319)strip(y+.024,p)
+      if(q<h-.139)strip(q,h-.031)
+      if(k.detail)for(let j=0;j<5;j++){
+        const b=p+.51+j*.604
+        rib(k,F,x+.014,a-.015,b,b+.073,d-.051,oxide)
+      }
+    }else strip(y+.024,h-.032)
+    if(k.detail)for(const b of [x+.033,a-.033])rib(k,F,b-.009,b+.011,y+.071,h-.092,d+.038,white)
+  }
+  F.box(l-.037,r+.051,y-.126,y+.018,d+.066,.238,silver,'metal')
+  F.box(l-.032,r+.033,h-.053,h+.107,d+.087,.316,white,'metal')
+  for(let i=0;i<=count;i++){
+    const u=l+(r-l)*i/count
+    F.box(u-.027,u+.027,y-.046,h+.071,d+.018,.074,silver,'metal')
+    for(const H of [45.89,49.334,53.254,57.269]){
+      if(k.coarse&&H>46&&H<57)continue
+      F.box(u-.044,u+.044,H,H+.081,d+.067,d+.157,aluminium,'metal')
+      if(k.detail){
+        F.box(u-.067,u+.068,H-.043,H+.127,d+.076,.119,white,'metal')
+        rib(k,F,u-.021,u+.021,H+.007,H+.063,d+.09,slate)
+      }
     }
   }
-  F.box(l-.037,r+.051,y-.126,y+.018,d+.093,.471,aluminium,'metal')
-  F.box(l-.032,r+.033,h-.053,h+.107,d+.093,.317,white,'metal')
-  for(let i=0;i<=n;i++){
-    const u=l+(r-l)*i/n
-    F.box(u-.039,u+.041,y-.046,h+.071,d+.018,.148,silver,'metal')
-    for(let H of [45.89,57.269])F.box(u-.033,u+.033,H,H+.081,d+.026,d+.093,aluminium,'metal')
+  if(k.coarse)return
+  for(const H of [45.928,49.348,53.295]){
+    const p=F.point
+    k.skin('libraryMesh',0x777e7d,p(l,H,d-.021),p(r,H,d-.021),p(r,H,.019),p(l,H,.019))
+    F.box(l,r,H-.058,H+.02,d*.578,.065,slate,'metal')
   }
 }
+
+function brand(k,F){
+  const w=F.span
+  const x=w-4.141,y=42.557,d=.121
+  F.label('create your future',x,y+.249,d,3.49,.439,pale,seal,'vinyl')
+  F.label('kei ōu ringaringa te ao',x,y-.221,d,3.734,.372,pale,seal,'vinyl')
+  for(let i=0;i<4;i++){
+    const p=(t,r)=>F.point(x-2.684+Math.cos(t*1.570796)*r,y+Math.sin(t*1.570796)*r,d)
+    k.face([0xf7bc39,0x9abb46,0x2373b2,0xca4951][i],p(i,.739),p(i+1,.739),p(i+1,.21),p(i,.21))
+  }
+}
+
 function diagonals(k,F,l,r,d){
   for(const side of [l,r])F.box(side-.049,side+.049,45.532,57.388,d,.096,silver,'metal')
   if(k.coarse)return
@@ -61,7 +98,7 @@ function eastWing(k){
   cap(k,east,37.81,slate,true)
   for(const [x,z,u,v] of east.sides){
     const F=facade(k,x,z,u,v)
-    if(x===86.292&&u===86.292||z===-30.867||x===75.814)continue
+    if(x===86.292&&u===86.292||z===-30.867)continue
     if(F.span<1.046){
       F.box(0,F.span,37.41,57.475,.016,.381,white,'metal')
       continue
@@ -80,19 +117,18 @@ function eastWing(k){
   const bays=8,w=(side.span-1.839)/bays
   for(let i=0;i<=bays;i++){
     const a=.852+i*w
-    const [,y,z]=side.point(a,45.45,.461)
+    const y=45.45,z=symondsPillars[i]
     support(k,86.73,z,37.613,y,.236,0xcaced0)
     support(k,86.73,z,45.018,y,.316,white)
     if(i>=bays)break
-    if(i===2||i===5){
-      diagonals(k,side,a+.113,a+w*.42,.897)
-      sunscreen(k,side,a+w*.456,a+w-.109,.876,2)
-    }else sunscreen(k,side,a+.108,a+w-.104,.874,3)
+    sunscreen(k,side,a+.068,a+w-.073,.874,3,i)
+    if(i%2===1)diagonals(k,side,a+.076,a+w*.331,.768)
   }
   diagonals(k,side,side.span-1.022,side.span-.055,.799)
   const face=facade(k,86.292,-30.867,75.814,-30.867)
   curtain(k,face,7,1)
-  shop(k,face,'NEEDO',0x29302f,3,court,41.875,{style:'backlit'})
+  shop(k,face,'NEEDO',0x29302f,3,court,41.381,{style:'backlit',tint:0xf6e1b8})
+  face.box(.019,face.span-.019,41.359,41.957,.044,.112,oxide,'metal')
   sunscreen(k,face,.047,face.span-.073,.943,5)
   const inside=facade(k,75.814,-30.867,75.814,-27.392)
   curtain(k,inside,3)
@@ -117,8 +153,9 @@ function eastWing(k){
       k.line(face.point(u,41.53,1.083),face.point(u,45.634,.136),.03,white)
     }
   }
+  for(let u of [1.683,5.293,8.835])face.light(u,41.353,1.314,1.163,court)
   for(let v of [6.476,10.071,13.487])side.light(v,45.32,.331,1.172,38.015)
-  side.label('University of Auckland',side.span-5.027,42.773,.075,6.148,.533,pale,navy)
+  if(k.detail)brand(k,side)
   k.block(66.692,78.524,5.811,21.923,57.409,60.673,0xb6b8b6,aluminium)
   k.block(70.624,75.331,-12.161,25.589,57.429,58.773,white,0xd8d8d1)
   for(const v of [-25.194,-9.11,3.912,18.317]){
@@ -149,8 +186,8 @@ function westWing(k){
     else if(courtSide)shop(k,F,'Unichem   Pharmacy',0x397251,7,41.921,45.512)
     else curtain(k,F,n,1,2)
     if(bridge){
-      shop(k,F,'PB Tech',0x264064,0,45.6,48.926,{left:5.643})
-      F.face(0,5.671,45.577,49.329,-.118,slate)
+      shop(k,F,'PB Tech',0x264064,0,45.6,48.926,{left:.09,right:8.61})
+      F.face(8.604,w,45.577,49.437,-.118,slate)
     }else if(tank)shop(k,F,'TANK',0x2d3b2f,2,45.6,48.986)
     else curtain(k,F,n,2,3)
     for(let j=3;j<5;j++){

@@ -1,3 +1,4 @@
+import {canopyDay} from './canopy-calendar.js'
 import * as T from '../../vendor/three/three.module.js'
 import {toRegion} from './archive.js'
 import {cityDate,cityInstant,formatTime,observer,ephemeris,horizontal,sunlightHours} from './celestial.js'
@@ -192,6 +193,7 @@ export class Climate {
     if(this.local.date!==this.localDay){
       this.solar=sunlightHours(this.local.date,this.site)
       this.localDay=this.local.date
+      if(u.canopyDay)u.canopyDay.value=canopyDay(this.localDay)
     }
     u.weatherMode.value=+this.active
     u.epochMs.value=this.time

@@ -10,6 +10,7 @@ import {nativeGrid,onSlope,elevations} from './contours.js'
 import {restoreWestTerrace} from './streetscape-west-road.js'
 import {restoreAlbertMedian} from './streetscape-albert-levels.js'
 import {campusKerbs} from './streetscape-princes.js'
+import {edgerWall} from './university-grade.js'
 import {junctionBanks} from './terrain-trench.js'
 import {civicWing,stationRoof} from './station-plans.js'
 import structures from './structures.json' with {type:'json'}
@@ -138,6 +139,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null){
   if(i===1&&j===-1){
     restoreAlbertMedian(objects.c)
     campusKerbs(objects)
+    objects.l=objects.l.filter(line=>!edgerWall(line))
   }
   if(!i&&!j)restoreWestTerrace(objects.c)
   // Includes several high, flat survey returns which came from road

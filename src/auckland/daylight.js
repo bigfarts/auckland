@@ -38,19 +38,28 @@ float filteredSun(highp sampler2DShadow map,vec2 size,float strength,float bias,
     q.z+=bias;
     float phi=interleavedGradientNoise(gl_FragCoord.xy)*PI2+solarDisc.z;
     float local=0.;
+    float clear=0.;
     float distant=q.z-solarDisc.y;
     for(int i=0;i<4;i++){
       vec2 uv=q.xy+vogelDiskSample(i,4,phi)*(1.08/size.x);
-      local+=texture(map,vec3(uv,distant))-texture(map,vec3(uv,q.z));
+      float ray=texture(map,vec3(uv,q.z));
+      local+=texture(map,vec3(uv,distant))-ray;
+      clear+=ray;
     }
-    float open=1.-local*.25;
+    float open=1.-.25*local;
     if(open>.004){
-      float sky=0.;
-      for(int i=0;i<12;i++){
-        vec2 uv=q.xy+vogelDiskSample(i,12,phi)*(solarDisc.x*12.5);
-        sky+=texture(map,vec3(uv,distant));
+      // Count distant sky conditional on a clear near path. Counting
+      // nearby blockers as sky leaks sun through a continuous surface
+      // wherever its sloping shadow crosses the 4.1 m depth split.
+      float sky=.25*clear;
+      float samples=open;
+      for(int i=0;i<6;i++){
+        vec2 uv=q.xy+vogelDiskSample(i,6,phi)*(solarDisc.x*12.5);
+        float ray=texture(map,vec3(uv,q.z));
+        sky+=ray;
+        samples+=1.-(texture(map,vec3(uv,distant))-ray);
       }
-      open*=sky/12.;
+      open*=sky/samples;
     }
     return mix(1.,open,strength);
   #endif

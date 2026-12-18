@@ -1,6 +1,7 @@
 // Moorings, safety rails and boarding equipment. The inclined plate
 // and its tactile nosings use the same hinge line as the walking mesh.
 import {V} from '../mesh.js'
+import {publicStairs} from './quay-ferry-prom.js'
 import {plate} from './quay-ferry-signs.js'
 import {edgeAt,plateLevel,aftStair} from './quay-ferries.js'
 const trim=0xb6c0c2,white=0xe5e7e5,iron=0x4b5558,shadow=0x222a32
@@ -258,7 +259,8 @@ function ties(b,f){
 }
 export function outfitFerry(b,f){
   if(!f.dynamic){ramp(b,f);ties(b,f)}
-  stairs(b,f)
+  if(f.decks)publicStairs(b,f)
+  else stairs(b,f)
   doorway(b,f)
   if(f.dynamic)doorway(b,{...f,side:-f.side})
   gunwale(b,f)

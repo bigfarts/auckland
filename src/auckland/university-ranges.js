@@ -42,7 +42,13 @@ function gable(f,w,y,h,rise,deep,wall,back=false){
         f.string(s<0?l:centre-.453,s<0?centre+.453:r,54.62,54.754,.183,dress)
         f.string(s<0?l:centre-.453,s<0?centre+.453:r,54.553,54.62,.141,deep)
       }
-      if(!f.coarse&&y<44.812)lancet(f,centre,1.504,44.1,46.539,.021,{fan:false})
+      if(back&&!f.coarse)lancet(f,centre,1.504,44.1,46.539,.021,{fan:false})
+      else if(!back&&!f.far){
+        f.insert(centre,46.416,1.618,.817,.048,0x2a2929)
+        f.string(centre-.817,centre+.816,46.817,46.912,.126,pale)
+        for(const i of [-1,1])f.post(centre+i*.324,45.99,46.857,.092,.117,dress)
+        if(f.detail)for(let j=-8;j<=8;j++)f.insert(centre+j*.094,46.416,.019,.817,.063,lead)
+      }
     }
   }
 }

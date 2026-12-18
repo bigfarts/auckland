@@ -46,6 +46,7 @@ export function clockMaterials(mat){
     s.vertexShader='varying vec2 dialUV;\n'+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\ndialUV=uv*2.-1.;')
     s.fragmentShader='varying vec2 dialUV;\n'+lampExposure+oldArtsDial+s.fragmentShader.replace('#include <opaque_fragment>',`
+      if(dot(dialUV,dialUV)>1.013)discard;
       outgoingLight=opalClock(dialUV,outgoingLight);
       #include <opaque_fragment>
       if(nightLevel>.021)gl_FragColor.a=.625;

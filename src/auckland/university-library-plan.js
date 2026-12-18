@@ -6,6 +6,8 @@ export const commonsAxes=[1707.9,-507.85,.6977826]
 export const generalId=3972938,commonsId=3972922
 export const raised=45.60,court=38.03,alley=42.648
 
+export const symondsPillars=Array.from({length:9},(_,i)=>27.21-i*(58.929-1.839)/8)
+
 const general=[
   [-15.44,-29.919,25.625,12.09,42.151,53.553],
   [20.696,-43.932,46.743,-29.36,41.349,53.553],

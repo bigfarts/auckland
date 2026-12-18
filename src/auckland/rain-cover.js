@@ -69,6 +69,8 @@ function groundMask(map){
 // should never project an opaque dry footprint through an entire crown.
 function surfaceOf(object){
   if(!object.isMesh||object.isInstancedMesh||object.isSkinnedMesh||object.renderOrder>=78)return false
+  // Scheduled ferries carry their own local profile through the survey.
+  if(object.name.startsWith('Passenger ferry '))return false
   const m=object.material
   if(!m||m.isShaderMaterial||m.isRawShaderMaterial||m.visible===false||
     m.userData?.vegetation||m.alphaTest>0||object.userData.vehicle||!object.geometry?.attributes.position)return false

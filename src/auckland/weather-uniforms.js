@@ -7,7 +7,7 @@ export function weatherUniforms(axis){
   const slot=value=>({value})
   return {
     weatherMode:slot(0),sunVector:slot(axis.clone()),moonVector:slot(axis.clone().negate()),
-    weatherTime:slot(0),localHours:slot(13),timeRate:slot(0),clockRevision:slot(0),
+    weatherTime:slot(0),localHours:slot(13),canopyDay:slot(46),timeRate:slot(0),clockRevision:slot(0),
     epochMs:slot(Date.UTC(2026,11,18,0,0)),nightLevel:slot(0),cloudCover:slot(.44),
     cloudLayers:slot(new T.Vector4(0,0,0,0)),
     cloudBase:slot(1740),rainLevel:slot(0),wetness:slot(0),sunOcclusion:slot(0),

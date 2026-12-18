@@ -23,6 +23,15 @@ export const campusFinish=`
     vec2 basis=grid?vec2(.765159,.643842):vec2(.933175,.359423);
     vec2 p=xz-(grid?vec2(1707.9,-507.85):vec2(1743.1,-683.85));
     vec2 q=vec2(dot(p,basis),dot(p,vec2(-basis.y,basis.x)));
+    if(family>4.5){
+      // Short synthetic pile, with a slight directional change where
+      // neighbouring rolls were laid down in the opposite direction.
+      float band=.951+.045*mod(floor((q.x+31.66)/3.682),2.);
+      vec3 pile=stoneLayer(q*.472,4.);
+      landRoughness=.945;
+      landSlope*=.824;
+      return vec3(.033,.104,.037)*band*(.66+1.94*pile.g)*(.923+.13*old);
+    }
     vec2 span=brick?vec2(.222,.113):family>3.5?vec2(.606,.401):
       family>1.5?vec2(.483,.322):vec2(1.54,1.54);
     vec2 pixel=max(fwidth(q),vec2(.000001));

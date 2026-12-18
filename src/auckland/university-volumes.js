@@ -7,6 +7,7 @@ import {libraryVolumes} from './university-library-plan.js'
 import {glennVolumes} from './university-glenn-plan.js'
 import {scienceVolumes} from './university-science-plan.js'
 import {clockVolumes} from './university-clock-volumes.js'
+import {rotundaVolumes} from './vegetation-rotunda-volume.js'
 import {symondsCanopy} from './terrain-wellesley-cut.js'
 
 const survey=new Map()
@@ -34,6 +35,7 @@ include(libraryVolumes)
 include(glennVolumes)
 include(scienceVolumes)
 include(clockVolumes)
+include(rotundaVolumes)
 
 // Keep the gap between the two Symonds Street covers. Their edges are
 // skewed to the carriageway and rise independently along the bridge.

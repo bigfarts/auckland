@@ -42,7 +42,6 @@ function frontWing(k,l,r,bar){
   shop(k,north,bar?'SHADOWS':'Student Union Building',bar?0x202326:navy,
     bar?3:0,42.662,45.612,{style:bar?'backlit':'shop'})
   if(k.far)return
-  const z=bar?-21.646:-20.953,ref=bar?r:l
   for(let i=0;i<4;i++){
     const y=42.72+i*3.229
     cheek.box(bar?18.436:0,bar?22.06:3.573,y,y+.16,.04,.263,aluminium,'metal')
@@ -58,13 +57,14 @@ function frontWing(k,l,r,bar){
   if(k.detail){
     north.box(-.161,north.span+.157,45.45,45.651,1.109,1.33,seal,'metal')
     north.box(-.16,north.span+.141,45.631,45.739,1.134,1.349,flashing,'metal')
+    // Pair of canopy returns above the flanks of the access stair.
+    const side=bar?0:north.span,a=bar?-1.976:0
+    north.box(side+a,side+a+1.975,46.703,46.806,.792,.261,slate,'metal')
+    north.box(side-.056,side+.056,46.321,47.135,.794,.916,iron,'metal')
+    north.light(side+a+.985,46.663,.691,1.871,43.885)
     for(const i of [.265,north.span*.5,north.span-.265]){
       north.rail(i,i,45.832,46.939,.112,.052,slate)
       k.line(north.point(i,46.924,.107),north.point(i,45.703,1.007),.044,silver)
-    }
-    for(let n=0;n<=7;n++){
-      const h=43.401+n*.542
-      k.line([ref,h,z],[ref,Math.min(h+1.121,47.772),z+1.781],.052,aluminium)
     }
     for(let n=0;n<8;n++){
       const x=l+(r-l)*n/8

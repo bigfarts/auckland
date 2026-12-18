@@ -315,6 +315,8 @@ function foyer(exterior){
     k.block(53.474,53.621,v-.394,v+.394,y+1.26,y+1.693,ink)
     k.block(53.627,53.659,v-.327,v+.327,y+1.29,y+1.65,0x245584)
     F.label('Sign in',-v+.029,y+1.473,-5.658,.394,.069,soft,0x245584,'backlit')
+    k.block(53.821,54.014,v-.311,v+.323,y+1.106,y+1.138,seal)
+    for(let i=0;i<3;i++)k.block(53.84+i*.049,53.874+i*.049,v-.278,v+.277,y+1.138,y+1.153,0x454e56)
   }
   F.box(17.346,22.725,45.237,45.763,-5.286,.142,ink)
   F.label('Click and Collect',20.039,45.493,-5.209,4.026,.322,soft,ink,'backlit')
@@ -337,7 +339,7 @@ function foyer(exterior){
     wall.face(a+.035,a+1.316,y+.538,y+2.282,.114,0xe6e4d8,'libraryAisle')
     const bg=[0x2a4b7b,0xd05841,0x527d6b][i]
     wall.box(a+.078,a+1.285,y+1.003,y+2.226,.138,.044,bg)
-    wall.label(['Short Loan','Student Hub','Study spaces'][i],a+.677,y+2.013,.148,1.113,.169,soft,bg,'shop')
+    wall.label(['Short Loan','Student Hub','Study spaces'][i],a+.677,y+2.013,.148,1.113,.169,soft,bg,'backlit')
     for(let j=0;j<5;j++){
       const h=y+.611+j*.067
       wall.box(a+.196,a+1.191-.071*(j%3),h,h+.013,.152,.041,0x555c6c)
@@ -362,7 +364,7 @@ function front(k){
   }
   F.box(7.692,23.324,43.831,44.423,1.243,1.852,fascia,'metal')
   F.label('General Library    Te Herenga Mātauranga Whānui',15.498,44.138,1.257,11.418,.351,
-    0xbfbeb4,fascia,'shop')
+    0xbfbeb4,fascia,'backlit')
   for(let n=0;n<=4;n++){
     const x=.335+n*(w-.66)/4
     F.box(x-.359,x+.361,n===2?44.417:38.301,46.843,-.062,.751,fascia,'plaster')

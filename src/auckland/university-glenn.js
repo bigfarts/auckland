@@ -4,7 +4,7 @@
 // 2404, https://trendsideas.com/stories/business-class .
 import {ShapeUtils,Vector2,Vector3} from '../../vendor/three/three.module.js'
 import {frame} from './architecture-frame.js'
-import {glennFrame,court,columns,stairs,stairHeight,forecourt,plaza,canopy,tents,slips,terraceEdges,grafton as graftonSteps,
+import {glennFrame,court,columns,stairs,stairHeight,forecourt,plaza,canopy,tents,cafe,slips,terraceColumns,terraceEdges,grafton as graftonSteps,
   west,courtWall,streetWall,valleyWall,eastWall,officeRing,spine} from './university-glenn-plan.js'
 import {glennLights} from './night-lamps-campus.js'
 export {glennArcade,glennBlocked,glennFloor} from './university-glenn-plan.js'
@@ -88,6 +88,12 @@ function skin(k,path,seed,screen=true,y=33.63,t=52.93){
     const uv=(u,v,base=first,end=last)=>[base,u,end,u,end,v,base,v]
     const ns=[A,B,B,A].map(([x,z])=>new Vector3(x,0,z).normalize())
     k.wall(a,b,y,t,glaze,'glennPane',uv(courtBay?110:seed,courtBay?110+levels:seed+levels),ns)
+    if(y>33.63){
+      // The setback along Grafton rises above the lower office soffit.
+      k.wall(a,b,33.63,y,steel,'metal')
+      if(k.detail)for(let j=0;j<3;j++)
+        k.wall(...cross(.024),33.72+j*.465,33.746+j*.465,charcoal,'metal')
+    }
     if(k.far){
       for(let j=1;j<=levels;j++)k.wall(...cross(.126),y+j*pitch-.94,y+j*pitch,0x657d90)
       shift+=l
@@ -243,8 +249,8 @@ function foyer(k){
     }
     return [Math.min(...hits),Math.max(...hits)]
   }
-  k.fill(canopy,court,lobby,'aggregate',2.507)
-  k.sides(canopy,16.3,court-.03,plinth)
+  k.fill(canopy,court,0x666e73,k.detail?'glennPavers':'aggregate',2.45)
+  k.sides(canopy.slice().reverse(),16.3,court,plinth)
   for(let j=0;j<canopy.length-1;j++){
     const p=canopy[j],q=canopy[j+1]
     const n=normal(q,p)
@@ -252,7 +258,7 @@ function foyer(k){
     const [x,z]=interior(.041)
     k.wall(q,p,court,33.63,0xb7a286,'stationStone')
     if(k.detail){
-      k.wall(x,z,court+.068,32.87,0x4d5357,'glennPane',[0,4,dist(p,q)*.67,4,dist(p,q)*.67,5,0,5])
+      k.wall(x,z,court+.068,32.87,0x4d5357,'glennPane',[0,140,dist(p,q)*.67,140,dist(p,q)*.67,141,0,141])
       k.bar(p[0],court,p[1],33.67,.147,steel)
       k.beam(...interior(.063).map(s=>point(s,32.84)),.101,steel,.174)
       k.beam(...interior(.128).map(s=>point(s,32.98)),.038,0xffeacf,.071,'archLantern')
@@ -263,7 +269,7 @@ function foyer(k){
       [0,0,dist(a,d),0,dist(a,d),hi(d)-33.59,0,hi(a)-33.59])
     if(hi(a)>37.88&&hi(d)>37.88){
       const [r,s]=interior(1.212)
-      k.wall(r,s,34.33,37.04,0x807466,'glennPane',[0,3,dist(p,q)*.74,3,dist(p,q)*.74,4,0,4])
+      k.wall(r,s,34.33,37.04,0x807466,'glennPane',[0,141,dist(p,q)*.74,141,dist(p,q)*.74,142,0,142])
       k.beam(point(r,34.19),point(s,34.19),.19,steel,.237)
       k.beam(point(r,37.12),point(s,37.12),.154,steel,.217)
     }
@@ -276,10 +282,11 @@ function foyer(k){
   const left=-12.25,right=24.33
   for(let v=front;v<37.75;v+=.476){
     const h=arch(v),u=Math.min(37.752,v+.476),[a,b]=limits(v),[p,q]=limits(u)
-    k.face(0xa5babe,[a,h,v],[p,arch(u),u],[q,arch(u),u],[b,h,v],'balustrade')
     if(k.detail){
-      k.beam([a,h+.078,v],[b,h+.078,v],.077,0xc5c6c4,.186)
-      if(k.near)k.beam([a,h+.126,v-.069],[b,h+.126,v-.069],.022,0xb4bab6,.207)
+      const i=24+(v-front)/.476,j=24+(u-front)/.476
+      k.face(0xc5ccc9,[a,h,v],[p,arch(u),u],[q,arch(u),u],[b,h,v],'glennScreen',
+        [a,i,p,j,q,j,b,i])
+      if(v===front)k.beam([a,h+.078,v],[b,h+.078,v],.077,0xc5c6c4,.186)
     }else k.face(cladding,[a,h+.125,v],[p,arch(u)+.125,u],[q,arch(u)+.125,u],[b,h+.125,v])
   }
   const doors=[[-.32,3.08],[6.92,10.32]]
@@ -337,10 +344,28 @@ function foyer(k){
       k.box(x-.31,x+.31,30.81,30.917,30.862,31.212,0x353a37)
       k.box(x-.06,x+.06,30.83,30.967,30.751,30.896,0x5b6265)
     }
-    for(let v=front+1.01;v<37.58;v+=1.028){
-      const [a,b]=limits(v)
-      k.face(0x8e8d89,[a,court+.002,v],[a,court+.002,v+.009],
-        [b,court+.002,v+.009],[b,court+.002,v],'stripe')
+    // Small café tables alongside the two pedestrian aisles. Set the
+    // chairs back at slightly different angles, leaving the door swings
+    // and the pounamu clear. University facilities gallery, Level 1 foyer.
+    for(const [x,z] of cafe){
+      k.bar(x,court,z,court+.711,.058,steel)
+      k.bar(x,court,z,court+.035,.253,charcoal)
+      k.b.pipe([x,court+.697,z],[x,court+.746,z],.527,0xc1b49d,'paint',.527,k.near?15:9)
+      for(let i=0;i<4;i++){
+        const a=i*Math.PI*.5+.25+.094*Math.cos(x+i)
+        const d=.817+.041*Math.sin(x-z+i)
+        k.b.at(x+d*Math.sin(a),court,z+d*Math.cos(a),a+.063*Math.cos(x*z+i),()=>{
+          k.box(-.206,.206,-.213,.201,.405,.46,0x3b3632)
+          k.box(-.216,.216,.174,.209,.452,.769,0x453f3b)
+          for(const side of [-1,1]){
+            const w=side*.176
+            if(k.near){
+              k.beam([w,0,-.172],[w,.415,-.159],.023,steel)
+              k.beam([w,0,.176],[w,.415,.156],.023,steel)
+            }else k.beam([w,0,0],[w,.415,0],.026,steel)
+          }
+        })
+      }
     }
     for(const x of [-4.63,16.26]){
       k.box(x-1.44,x+1.44,21.84,22.634,court,30.163,0x766358)
@@ -428,23 +453,23 @@ function wynyard(k){
 }
 
 function forecourtDeck(k){
-  k.fill(plaza,court,0x7a7c7d,'aggregate',2.341)
-  k.sides(plaza,15.7,court-.013,0x666763,'aggregate')
+  k.fill(plaza,court,0x898a89,k.detail?'glennPavers':'aggregate',2.45)
+  k.sides(plaza,15.7,court,0x666763,'aggregate')
   k.box(-6.88,7.68,-10.94,10.87,court,30.114,0x353e43,'kerb')
   k.box(-6.963,7.763,-11.023,10.953,30.066,30.127,0xc8c6b9,'aggregate')
   k.fill([[-6.7,-10.78],[7.5,-10.78],[7.5,10.68],[-6.7,10.68]],30.14,0x74866f,'lawn',2.16)
   if(k.far)return
-  // Light aggregate courses lead across the basalt field. Interrupt
-  // each stripe at the lawn and precisely at the atrium jambs.
-  for(let v=-21.78;v<17.18;v+=2.462){
-    const l=v< -11.47?-25.22:v<10?-37.53:-19.3
-    const r=v< -6?36.91:v<4?38.35:29.63
-    k.face(0xc7c7c3,[l,court+.004,v],[l,court+.004,v+.13],[r,court+.004,v+.13],[r,court+.004,v],'aggregate')
-  }
-  if(k.near){
-    for(let u=-18.8;u<30;u+=1.231)
-      k.face(0x7d7c79,[u,court+.002,-22.16],[u,court+.002,11.81],
-        [u+.012,court+.002,11.81],[u+.012,court+.002,-22.16],'stripe')
+  if(k.detail){
+    // The survey dips below the west return for a few decimetres.
+    // Extend a thin levelling course under the flush paving transition.
+    for(let j=14;j<plaza.length-1;j++){
+      const [x,z]=plaza[j],[u,v]=plaza[j+1]
+      k.face(0x858581,[x,court-.022,z-.06],[u,court-.022,v-.06],
+        [u,court-.121,v+1.09],[x,court-.121,z+1.09],'aggregate')
+    }
+    k.b.at(5.717,29.911,-10.96,Math.PI,()=>{
+      k.b.label('JOHN HOOD PLAZA',0,0,0,2.119,.16,0xb6bbba,0x353e43,'vinyl')
+    })
   }
   for(const [x,z,c] of tents){
     k.bar(x,court,z,32.64,.043,steel)
@@ -505,10 +530,10 @@ function grafton(k){
       }
     }
   }
-  for(let z=-361.4;z< -302;z+=7.82){
-    const [left,right]=terraceEdges(z)
+  for(const [x,z] of terraceColumns){
+    const [left]=terraceEdges(z)
     k.bar(left+1.61,18.53,z,35.11,.246,charcoal)
-    k.bar(right-1.05,top,z,40.4,.219,steel)
+    k.bar(x,top,z,40.4,.219,steel)
   }
   const facade=[[1882.66,-392.2],[1882.66,-375.21],[1882.78,-363.42],[1889.19,-339.32],[1897.71,-303.75]]
   for(let i=0;i<facade.length-1;i++){

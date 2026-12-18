@@ -51,7 +51,10 @@ function side(out,m,p,q){
     let lift=Infinity
     for(const s of spans)if(a>=s.a&&b<=s.b)lift=Math.min(lift,s.h)
     if(lift===0)continue
-    out.push({p:pos(a),q:pos(b),l,m,lift:Number.isFinite(lift)?lift:0})
+    // Bury the returns by the clipping tolerance so no slit opens
+    // between a sloped abutment and a perpendicular retaining wall.
+    const join=.043/len
+    out.push({p:pos(a-join),q:pos(b+join),l:l+.086,m,lift:Number.isFinite(lift)?lift:0})
   }
 }
 let cache

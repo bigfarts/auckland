@@ -443,3 +443,28 @@ https://www.auckland.ac.nz/assets/on-campus/our-campuses/campus-maps/city-campus
 The Wellesley Street East footbridge and Symonds Street crossing use original meshes and walkable surfaces fitted to the 2024 Auckland laser survey, NZTM tile BA32_1000_3704, and the Auckland orthophotos credited above. Framework, finishes, lights and interior details are interpretations. Reference photographs, not distributed with the scene, include the following views.
 https://commons.wikimedia.org/wiki/File:Wellesley_Street_East_Footbridge_20241102_144022.jpg
 https://commons.wikimedia.org/wiki/File:Wellesley_Street_East_Under_Symonds_Street_II.jpg
+
+Ferry wake, hull trim and livery references
+The spray and water disturbed by moving vessels are simulated. These photographs were used as visual references.
+https://www.marinelink.com/news/delivered-fullers-korara419663
+https://www.nzherald.co.nz/business/companies/construction/auckland-ferry-suspensions-raise-fresh-fears-around-housing-development/DVVH3TRUXFAIZCPYHVGSKOAAKU/
+https://www.exploregroup.co.nz/auckland/rotoroa-island-man-o-war-combo/
+https://www.tourismwaiheke.co.nz/ferry-information/ferry/fullers360-waiheke-reserve/
+
+Albert Park Bandstand
+The shape and height of the roof were estimated from tile BA32_1000_3604. The model uses the construction history from Heritage New Zealand Pouhere Taonga, List No. 538. Cast ironwork, colours, floor height, stair arrangement and detailing are approximations. Photographs served as visual references only.
+https://www.heritage.org.nz/list-details/538/538
+Ingolfson, Albert Park Auckland Rotunda, 2007
+https://commons.wikimedia.org/wiki/File:Albert_Park_Auckland_Rotunda.jpg
+russellstreet, Band Rotunda, Albert Park, 2009
+https://commons.wikimedia.org/wiki/File:Band_Rotunda,_Albert_Park.jpg
+Albert Park fan palms, New Zealand Tree Register
+https://www.treeregister.nz/tree/view/2017
+
+The Princes Street campus relies on the surveyed forms. Published external
+photographs, elevations and sections guided the modelling of joinery,
+architectural profiles and materials, including the former student wing and
+the historic and contemporary elements at Alfred Nathan House.
+https://www.structuredesign.co.nz/page697047d727ad910ccb1cd5a2
+https://architectus.com.au/projects/alfred-nathan-house/
+https://www.thermosash.co.nz/project-gallery/education/university-of-auckland-alfred-nathan-house/

@@ -18,6 +18,7 @@ export function glennPaving(g,b,pad=0){
   g.fillRect(-25.3,-33.12,78.5,48.82)
   g.fillRect(-37.67,-12.11,12.9,49.7)
   g.fillRect(-19.8,-50,72.9,19.4)
+  g.fillRect(14.69,14.8,16.01,22.34)
   g.fillStyle='#00e300'
   g.fillRect(-36.55,-55.24,11.6,7.24)
   g.restore()
@@ -53,24 +54,40 @@ export const columns=[[-32.51,-6.55],[-26.07,-6.55],[-19.8,-6.55],
   [38.7,-5.8],[43.82,-3.29],[35.96,.77],[41.41,3.3],[32.66,7.49],[29.44,14.09]]
 export const tents=[[-9.21,4.32,0xd55532],[-9.16,8.65,0xc3cd84],[9.54,4.3,0xe26540],[9.54,8.6,0xd5db8e],
   [-4.45,12.62,0x515761],[-.82,12.62,0xcdd990],[2.82,12.62,0xd85638],[6.58,12.62,0x485563]]
+export const cafe=[[-6.22,19.93],[-3.14,19.88],[12.86,19.89],[16.01,19.97],[19.06,19.83],
+  [-3.19,25.18],[12.96,25.22],[16.07,25.16]]
+// Restrict dry-weather reflections to the polished foyer and the few
+// metres immediately in front of its two glazed doors.
+export function nearGlennFloor(x,y,z,toRegion){
+  if(!toRegion||y< -26.1||y> -13.2||x<2044||x>2088||z<499||z>548)return false
+  const [u,v]=localPoint(...toRegion(x,z))
+  return v<17.18?v>12.5&&u> -12.58&&u<24.77:inRing(u,v,canopy)
+}
 export const plaza=[[-37.63,-11.47],[-25.32,-11.47],[-25.32,-33.05],[-19.62,-33.05],
   [-19.62,-22.18],[27.32,-22.18],[27.32,-48.7],[44.11,-48.7],[44.11,-22.6],
   [36.95,-22.6],[36.95,-11.52],[48.43,-6.1],[44.2,5.42],[30.09,17.18],
   [-12.25,17.18],[-20.02,12.02],[-27.92,9.9],[-32.78,12],[-37.63,12]]
-export const slips=[[-37.215,-25.32,-47.33,-23.04],[-25.06,-19.62,-47.33,-45.55]]
+export const slips=[[-37.215,-25.32,-47.33,-23.04],[-25.32,-19.62,-47.33,-45.55]]
+// Cut one continuous opening. The visible deck overlaps the boundary
+// slightly to hide the soft edge of the terrain mask at grazing angles.
+const outline=[plaza[0],[-37.215,-11.47],[-37.215,-47.33],[-19.62,-47.33],
+  ...plaza.slice(4,14),...canopy.slice().reverse(),...plaza.slice(15)]
+function inward([x,z],[u,v]){
+  const d=Math.hypot(x-u,z-v)
+  return [(z-v)/d,(u-x)/d]
+}
+const cut=outline.map((p,i)=>{
+  const n=outline.length
+  const [a,b]=inward(outline[(i+n-1)%n],p),[c,d]=inward(p,outline[(i+1)%n])
+  const t=.242/(1+a*c+b*d)
+  return [p[0]+t*(a+c),p[1]+t*(b+d)]
+})
 export function glennCut(g){
   paint(g)
-  // Cut only where a measured slab or tread replaces the heightfield.
   g.beginPath()
-  for(const [u,v] of plaza)g.lineTo(u,v)
+  for(const [u,v] of cut)g.lineTo(u,v)
   g.closePath()
   g.fill()
-  g.beginPath()
-  for(const [u,v] of canopy)g.lineTo(u,v)
-  g.closePath()
-  g.fill()
-  g.fillRect(-37.35,-47.29,12.15,35.91)
-  g.fillRect(-25.22,-47.29,5.6,14.3)
   g.restore()
 }
 function inRing(x,z,line){
@@ -113,12 +130,18 @@ function graftonGrade(x,z){
   }
   return null
 }
+export const terraceColumns=Array.from({length:8},(_,i)=>{
+  const z=-361.4+7.82*i
+  return [terraceEdges(z)[1]-1.05,z]
+})
 function graftonGuard(x,z,r){
   if(z< -375.03-r||z> -302.94+r)return false
   const [left,right]=terraceEdges(z)
   if(x<left-r-.76||x>right+r+.32)return false
   if(x<left+.165+r||x>right-.18-r||z> -303.68-r)return true
   if(z< -361.9+r&&(Math.abs(x-1874.04)<r+.034||Math.abs(x-1878.16)<r+.034))return true
+  if((x-1876.4)**2+(z+374.9)**2<(r+.228)**2||(x-1877.06)**2+(z+361.4)**2<(r+.231)**2)return true
+  for(const [a,b] of terraceColumns)if((x-a)**2+(z-b)**2<(r+.219)**2)return true
   return false
 }
 const here=(x,z)=>x>=1860&&x<=2008&&z>=-464&&z<=-295
@@ -139,7 +162,9 @@ function obstacle(u,v,r){
      box(27.1,44.27,-48.85,-48.57))return true
   if(box(-19.62,27.24,-22.48,-22.17)&&!(u>8.82+r&&u<12.73-r))return true
   for(const [x,z] of columns)if((u-x)**2+(v-z)**2<(.268+r)**2)return true
-  for(const [x,z] of tents)if((u-x)**2+(v-z)**2<(.938+r)**2)return true
+  for(const [x,z] of tents)if((u-x)**2+(v-z)**2<(1.115+r)**2)return true
+  if(v>=17)for(const [x,z] of cafe)if((u-x)**2+(v-z)**2<(1.017+r)**2)return true
+  if(box(3.04,11.96,30.25,31.72)||box(-6.07,-3.19,21.84,22.75)||box(14.82,17.7,21.84,22.75))return true
   if(box(-12.63,-.32,17.1,17.29)||box(3.08,6.92,17.1,17.29)||
      box(10.32,24.74,17.1,17.29)||box(4.12,5.87,19.87,20.86))return true
   return false
@@ -148,7 +173,7 @@ export function glennArcade(id,x,z,r=.218){
   if(id!==3972839||!here(x,z))return false
   const [u,v]=localPoint(x,z)
   if(graftonGrade(x,z)!=null)return !graftonGuard(x,z,r)
-  if(x<1882.66-r&&z> -392.24&&z< -374.64)return true
+  if(x<1882.66-r&&z> -392.24&&z< -374.64)return !graftonGuard(x,z,r)
   return height(u,v)!=null&&!obstacle(u,v,r)
 }
 export function glennBlocked(x,z,r=.218,current=null){

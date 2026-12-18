@@ -11,8 +11,12 @@ import {commonsBlocked,commonsFloor} from './university-library-access.js'
 
 const nearCommons=(x,z)=>x>1652&&x<1799&&z> -547&&z< -425
 const nearLibrary=(x,z)=>x>1691&&x<1785&&z> -611&&z< -531
+// Kiosks are supplied by streetscape-campus-quad including the serving
+// ledges, fitted corners and the corresponding pedestrian obstacles.
+const courtStall=id=>id===-1088704331||id===-1088704332
 
 export function libraryBuilding(b,m){
+  if(courtStall(m.id))return true
   if(m.id===library){
     generalLibrary(campusFrame(b,libraryAxes))
     return true
@@ -36,13 +40,17 @@ function occupied(u,v,r){
     u>26.704-r&&u<33.598+r&&v>=3.007-r&&v<4.781+r
 }
 export function libraryArcade(id,x,z,r=.218){
+  if(courtStall(id))return true
   if(id===commonsId)return !commonsBlocked(...campusLocal(commonsAxes,x,z),r,42.645)
   if(id===library)return !occupied(...campusLocal(libraryAxes,x,z),r)
   return false
 }
 export function libraryFloor(x,z,current){
+  if(nearLibrary(x,z)){
+    const h=lobbyFloor(...campusLocal(libraryAxes,x,z))
+    if(h!=null)return h
+  }
   if(nearCommons(x,z))return commonsFloor(...campusLocal(commonsAxes,x,z),current)
-  if(nearLibrary(x,z))return lobbyFloor(...campusLocal(libraryAxes,x,z))
   return null
 }
 export function libraryBlocked(x,z,r=.218,current=null){

@@ -1,7 +1,8 @@
 // Small lettering and safety plates. No destination or departure time
 // is implied by a vessel parked at one of the survey berths.
 const rows=['Fullers','AUCKLAND     NEW ZEALAND','EXIT','LIFEJACKETS',
-  'PLEASE  WAIT  FOR  CREW','MIND  THE  STEP','STAFF  ONLY','LIFE RING']
+  'PLEASE  WAIT  FOR  CREW','MIND  THE  STEP','STAFF  ONLY','LIFE RING',
+  'UPPER DECK','SUN DECK','MAIN DECK','PASSENGER LOUNGE']
 
 export function ferryLettering(){
   const canvas=document.createElement('canvas')
@@ -12,7 +13,8 @@ export function ferryLettering(){
   ctx.textBaseline='middle'
   rows.forEach((word,i)=>{
     const y=h*i
-    const background=['','','#24755f','#113c69','#1a405b','#efd368','#b43933','#c44a2e'][i]
+    const background=['','','#24755f','#113c69','#1a405b','#efd368','#b43933','#c44a2e',
+      '#124766','#155269','#114561','#0f364a'][i]
     if(background){
       ctx.fillStyle=background
       ctx.fillRect(0,y+4,w,h-8)

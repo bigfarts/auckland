@@ -16,7 +16,7 @@ const silt=enter(9.77,42.937)
 // Alfred Street stair has red-brown treads and bright metal handrails.
 const brick={...open,tint:0xaa6950,rail:0xc6cccb}
 both(passage(entrance,head,3.68,{...brick,warning:'end'}),'bank')
-both(passage(head,toe,3.68,{...brick,n:16}),'bank')
+both(passage(head,toe,3.68,{...brick,n:16,railLights:true}),'bank')
 both(passage(toe,silt,3.68,{...brick,warning:'start'}),'cheek')
 
 // OSM 1343431863. A separate deck across the lower corridor to the
@@ -68,24 +68,26 @@ guard(lower,1,0,lower.l,'cheek')
 // landing. OSM 1343431877 and 31755801, reaching the western mouth of
 // the Southern Underpass. The parallel path above remains at street level.
 const first=passage(lane(76.77,42.305),lane(81.224,40.023),2.31,tread(13))
-const landing=passage(lane(81.224,40.023),lane(84.383,40.023),2.31,open)
-const final=passage(lane(84.383,40.023),lane(88.09,37.875),2.31,tread(12))
+const landing=passage(lane(81.224,40.023),lane(83.258,40.023),2.31,open)
+const final=passage(lane(83.258,40.023),lane(87.042,37.875),2.31,tread(12))
 both(first,'bank')
 both(landing,'bank')
-guard(final,1,0,final.l,'bank')
-guard(final,-1,0,2.659,'bank')
+both(final,'bank')
 
 // Public walk beneath the Kate Edger frontage, in front of 315 on
-// OSM 27595376. The west edge is set clear of the wall at u=86.31.
-const flank=passage(pt(88.246,-32.13,38.031),pt(88.246,30.11,37.875),2.408,open)
-guard(flank,-1,0,flank.l,'bank')
-guard(flank,1,1.107,flank.l,'cheek')
-const foyer=passage(lane(88.09,37.875),lane(90.99,37.875),2.31,open)
-guard(foyer,-1,1.36,foyer.l,'cheek')
+// OSM 27595376. Take the pavement just beneath the actual façade at
+// u=86.292 to leave the glazed elevation visible behind the columns.
+const court=passage(pt(88.555,-51.2,38.03),pt(88.555,-32.13,38.03),2.39,open)
+guard(court,-1,0,court.l,'curtain')
+const flank=passage(pt(87.942,-32.13,38.03),pt(87.942,30.11,37.875),3.616,open)
+guard(flank,-1,0,flank.l,'curtain')
+guard(flank,1,1.355,flank.l,'cheek')
+const foyer=passage(lane(87.042,37.875),lane(90.99,37.875),2.31,open)
+guard(foyer,-1,2.708,foyer.l,'cheek')
 barrier(foyer,foyer.l,-foyer.w,foyer.l,foyer.w,'cheek')
 
 // The street path crosses the diagonal entrance at its very first bay.
 // Preserve a complete sidewalk from the upper stair to Symonds Street.
 const apron=passage(pt(76.81,33.74,42.37),pt(92.53,33.74,42.237),2.601,open)
 guard(apron,-1,2.044,13.321)
-guard(apron,1,0,apron.l,'cheek')
+guard(apron,1,0,13.321,'cheek')

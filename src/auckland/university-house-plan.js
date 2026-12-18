@@ -89,6 +89,10 @@ export function houseCut(g){
   g.transform(c,s,-s,c,x,z)
   g.fillRect(-porchWidth+.04,stairEnd+.041,2*porchWidth-.08,porchEnd-stairEnd-.061)
   g.fillRect(-terraceWidth+.052,terraceEdge+.067,2*terraceWidth-.104,porchEnd-.097-terraceEdge)
+  for(const side of [-1,1]){
+    const start=side<0?-terraceWidth+.052:porchWidth+.029
+    g.fillRect(start,porchEnd-.072,terraceWidth-porchWidth-.081,.311-porchEnd)
+  }
   g.restore()
 }
 

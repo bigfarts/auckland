@@ -19,7 +19,10 @@ function stores(k){
   }
   shop(k,F,'Uni Sushi',0x2d3132,3,45.6,48.896,{right:4.177})
   shop(k,F,'Campus Store',0x124a70,4,45.6,48.896,{left:4.191,right:16.94,style:'backlit'})
-  shop(k,F,'Nick’s Kitchen',0x843b34,3,45.6,48.896,{left:16.962})
+  F.box(16.947,F.span,45.46,48.949,-.087,.211,shadow)
+  F.glass(17.031,F.span-.086,45.737,48.334,-.021,2,5)
+  verticals(k,F,17.096,F.span-.158,45.589,48.332,.071,shadow,4)
+  F.label('Student Quad',19.32,48.608,.013,3.281,.384,pale,navy)
   F.box(0,F.span,44.182,45.515,.074,.349,plinth)
   F.box(.15,F.span-.15,48.918,49.767,.329,.442,navy,'metal')
   F.label('UNIVERSITY OF AUCKLAND',11.007,49.344,.352,12.114,.635,pale,navy,'shop')
@@ -31,6 +34,13 @@ function stores(k){
       [32.692,55.267,z+.128],[18.984,55.267,z+.128],27)
   }
   k.block(24.204,26.479,4.305,25.074,54.81,55.979,wall,flashing)
+  if(k.detail){
+    for(let j=0;j<5;j++){
+      const z=2.145+j*4.275
+      F.box(z-.883,z+.886,48.899,49.013,.712,.736,slate,'metal')
+      F.light(z,48.861,.589,1.342,45.601)
+    }
+  }
   if(k.detail)for(let j=0;j<6;j++){
     const z=a+.14+j*4.299
     k.block(18.426,18.893,z-.113,z+.113,45.416,54.629,wall)
@@ -62,7 +72,7 @@ function foodCourt(k){
   k.block(7.327,10.52,29.469,51.361,44.606,48.92,plinth)
   const f=facade(k,10.729,51.352,10.729,29.44)
   const g=facade(k,18.087,29.442,18.087,51.393)
-  shop(k,f,'Conscious Eats',0x28533b,3,low,y,{right:9.715})
+  shop(k,f,'Food Court',0x43554e,3,low,y,{right:9.715})
   shop(k,f,'Hello Chinese',0x962e23,3,low,y,{left:9.744})
   shop(k,g,'Boongs',0x8b4d36,3,low,y,{right:8.56})
   shop(k,g,'Nick’s Kitchen',0x2c3642,3,low,y,{left:8.594})
@@ -87,7 +97,27 @@ function foodCourt(k){
   for(let x of [-.867,3.882,8.789,18.313])k.block(x-.132,x+.132,26.105,26.369,45.522,48.822,wall)
   condenser(k,-7.23,.676,37.142,39.481,55.524,57.957)
   condenser(k,21.762,29.176,44.114,46.631,55.658,57.046)
-  if(k.detail)for(let x=1.113;x<25.614;x+=3.226)fascia.light(18.52-x,48.68,-1.94,1.452,low)
+  if(!k.detail)return
+  for(let x=1.113;x<25.614;x+=3.226)fascia.light(18.52-x,48.68,-1.94,1.452,low)
+  const room=k.interior()
+  for(let i=0;i<6;i++){
+    const z=31.271+i*3.644
+    for(const x of [13.348,15.516]){
+      k.line([x,49.697,z],[x,x<14?57.831:56.378,z],.029,aluminium)
+    }
+    k.block(12.867,15.891,z-.119,z+.124,49.581,49.717,slate)
+    facade(room,12.919,z,15.838,z).light(1.448,49.548,0,2.872,45.6)
+  }
+  // Cross cables carry lamps below the field of fabric, clear of the
+  // low corner anchors and the first gallery.
+  for(const z of [8.491,14.773,21.991]){
+    const x=z===14.773?-.741:3.97
+    k.line([x,48.967,z],[18.616,48.967,z],.029,slate)
+    for(const u of [7.403,13.372]){
+      k.block(u-.787,u+.787,z-.052,z+.051,48.888,48.988,slate)
+      facade(k,u-1,z,u+1,z).light(1,48.867,0,1.483,45.6)
+    }
+  }
 }
 export function studentQuad(k){
   stores(k)

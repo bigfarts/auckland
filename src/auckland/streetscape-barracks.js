@@ -8,8 +8,8 @@ import {barracks,doorwayHalf} from './streetscape-barracks-plan.js'
 import {groundAt} from './streetscape-height.js'
 import {seat} from './streetscape-seat.js'
 
-const depth=.321,mortar=0x908977
-const stone=[0x6b695d,0x74705e,0x706456,0x858474,0x6c6d5d,0x5f645d,0x5e5953]
+const depth=.321,mortar=0x504f46
+const stone=[0x706d64,0x6b6d61,0x655e56,0x696963,0x66685b,0x60645d,0x57594e]
 const cope=.184
 const blend=(a,b,t)=>a+(b-a)*t
 
@@ -19,14 +19,14 @@ function ashlar(b,e,k,x0,x1,y0,y1,h,hand){
   if(x1-x0<.025)return
   const r=(a,s)=>noise(k+a,e.j+hand,s),t=hand===1?x0:x1,u=hand===1?x1:x0
   const col=stone[Math.floor(r(1,630)*stone.length)]
-  const tone=shade(col,.811+r(11,77)*.522),z=hand*(depth+.017*r(55,112))
+  const tone=shade(col,.766+r(11,77)*.562),z=hand*(depth+.023*r(55,112))
   const ambient=Math.max(.46,Math.min(1,(y1-h+.66)*.651))
   const vw=r(22,43),vh=r(34,981)
-  const left=t+.007*hand,right=u-.007*hand
-  const low=y0+.004,high=y1-.006
+  const left=t+.002*hand,right=u-.003*hand
+  const low=y0+.001,high=y1-.003
   const outer=[[left,low],[right,low],[right,high],[left,high]]
   const sample=(p,d,j)=>{
-    const chip=d?(.014+.025*r(j,114)):.002
+    const chip=d?(.006+.029*r(j,114)):.001
     const x=p[0]+(j===0||j===3?1:-1)*chip*hand
     const y=p[1]+(j<2?1:-1)*chip
     return [x,y+e.top(x),d?z:hand*(depth-.018)]
@@ -34,7 +34,9 @@ function ashlar(b,e,k,x0,x1,y0,y1,h,hand){
   const bevel=outer.map((p,i)=>sample(p,false,i))
   const face=outer.map((p,i)=>sample(p,true,i))
   const uv=face.flatMap(([x,y])=>[x*.572+vw,y*.572+vh])
-  b.face('aggregate',tone,...face,uv,[ambient*.821,ambient*.846,ambient,.932*ambient])
+  const moss=(y1>-.613&&r(1,83)>.48)||r(3,414)>.913
+  const tint=moss?shade(0x71714a,.65+r(0,17)*.51):tone
+  b.face('aggregate',tint,...face,uv,[ambient*.821,ambient*.846,ambient,.932*ambient])
   if(b.level)return
   for(let j=0;j<4;j++){
     const n=(j+1)%4
@@ -63,7 +65,14 @@ function course(b,e,s,l,r,y0,y1,base,loop){
       let p=a
       for(let j=1;j<=columns;j++){
         const q=j===columns?d:blend(a,d,(j-.26+.52*noise(j+s,n,475))/columns)
-        ashlar(b,e,s*47+n*892+j,p,q,y0,y1,base,side)
+        const seed=s*47+n*892+j
+        // Some large basalt blocks split from a bed into two uneven
+        // stones. Stagger these seams independently on either face.
+        if(y1-y0>.295&&q-p>.346&&noise(seed,403)>.72){
+          const h=blend(y0,y1,.374+noise(seed,101)*.28)
+          ashlar(b,e,seed,p,q,y0,h,base,side)
+          ashlar(b,e,seed+271,p,q,h,y1,base,side)
+        }else ashlar(b,e,seed,p,q,y0,y1,base,side)
         p=q
       }
     }
@@ -91,7 +100,7 @@ function crown(b,e,l,r){
   const hands=b.level?3:6
   for(let i=0;i<n;i++){
     const a=blend(l,r,i/n),z=blend(l,r,(i+1)/n)
-    const col=shade(0x908f7c,.73+.39*noise(a,e.j,22))
+    const col=shade(0x84836f,.73+.39*noise(a,e.j,22))
     const get=(u,j,edge)=>{
       const t=Math.PI*j/hands
       const d=edge?.004:0
@@ -146,6 +155,19 @@ function span(b,e,l,r,upperOnly=false){
         course(b,e,Math.round(x*118)+j*955,l,r,y,h,base,j===4)
       }
       if(e.j===2&&r>20)marker(b,e,r-1.126)
+      // Return the dark facing stones around the corners and door.
+      const atDoor=e.j===2&&r>20?1:e.j===3&&l<1?-1:0
+      const end=atDoor||((e.j===0||e.j===2)&&l<=0?-1:e.j<2&&r>e.len?1:0)
+      if(end){
+        const t=end>0?r:l
+        for(let j=1;j<courses.length;j++){
+          const y=courses[j],h=courses[j-1]
+          if(h<base-.264)break
+          const off=atDoor?.032:.153
+          b.box(t+end*(off-.017)*.5,e.top(t)+(y+h)*.5,0,off+.027,h-y-.006,.642,
+            stone[j%stone.length],'aggregate')
+        }
+      }
     }
     if(!upperOnly)b.hit(x,0,r-l,.671)
   })

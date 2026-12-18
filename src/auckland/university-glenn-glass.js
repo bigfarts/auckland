@@ -11,6 +11,10 @@ const declarations=`
   float glennBar(float d,float halfWidth,float px){
     return 1.-smoothstep(halfWidth-px,halfWidth+px,abs(d));
   }
+  // Area under a unit-period square wave of duty cycle f.
+  float glennArea(float x,float f){
+    return f*floor(x)+min(f,fract(x));
+  }
 `
 const office=`
   {
@@ -18,7 +22,11 @@ const office=`
     vec2 px=clamp(.54*fwidth(bay),.00041,.23);
     // A room occupies a group of four panes behind the spandrel.
     float floorId=floor(bay.y);
-    bool lowLevel=floorId>=110.&&floorId<112.;
+    bool indoor=floorId>=140.;
+    bool lowLevel=(floorId>=110.&&floorId<112.)||indoor;
+    // The rear galleries face across the lobby. The exterior probe only
+    // reaches this glazing via the roof lights and the forecourt doors.
+    vec3 reflected=indoor?.081*capture+vec3(.163,.14,.115):capture;
     float group=glennHash(vec2(floor(bay.x*.25),floorId));
     float block=glennHash(vec2(floor(bay.x*.125),floorId+3.37));
     vec2 point=fract(bay*vec2(.25,1.))*vec2(6.06,3.87);
@@ -55,17 +63,26 @@ const office=`
     float hour=mod(localHours+22.,24.)+2.;
     float used=smoothstep(6.38,8.7,hour)*(1.-smoothstep(20.07,23.53,hour));
     float on=mix(.021+.182*step(.89,group),.072+1.089*step(.257,group),used);
-    if(lowLevel)on=max(on,.056+1.304*used);
+    if(lowLevel){
+      // Illuminated communal floors below the cellular offices.
+      float opened=smoothstep(5.92,7.68,hour)*(1.-smoothstep(21.46,23.54,hour));
+      on=max(on,.124+(1.817+1.135*group)*opened);
+      tint=mix(tint,vec3(.992,.987,.876),.575);
+    }
+    if(indoor){
+      tint=vec3(1.,.86,.72);
+      on=max(on,.187+1.52*used);
+    }
     vec3 lum=tint*on*(room*.742+lamp*1.362);
-    vec3 inside=.41*room+.227*lum+luminous(lum);
-    vec3 flatGlass=vec3(.827,.948,1.)*capture*(.183+.43*angle);
+    vec3 inside=.41*room+.189*lum+luminous(lum);
+    vec3 flatGlass=vec3(.827,.948,1.)*reflected*(.183+.43*angle);
     float rail=glennBar(fract(bay.y)-.895,.098,px.y);
-    vec3 spandrel=outgoingLight*.116+capture*vec3(.138,.179,.187);
+    vec3 spandrel=outgoingLight*.116+reflected*vec3(.138,.179,.187);
     float vertical=glennBar(min(fract(bay.x),1.-fract(bay.x)),.008,px.x);
     float gasket=glennBar(fract(bay.y)-.79,.009,px.y);
     vec3 glazed=.051*outgoingLight+flatGlass+(lowLevel?1.201:.702)*inside*(1.-angle);
     outgoingLight=mix(glazed,spandrel,rail);
-    outgoingLight=mix(outgoingLight,.117*outgoingLight+.083*capture,max(vertical,gasket));
+    outgoingLight=mix(outgoingLight,.117*outgoingLight+.083*reflected,max(vertical,gasket));
     diffuseColor.a=1.;
   }
   #include <opaque_fragment>
@@ -89,6 +106,27 @@ const screen=`
     outgoingLight=mix(scatter,.43*outgoingLight+.146*capture,frame);
     float pigment=metalBand?.572:clearFin?.105:.288;
     diffuseColor.a=clamp(pigment+.136*foil+.282*angle+.451*frame,.141,.981);
+    // The inclined glass roof carries a succession of narrow louvres.
+    // Project both edges of their metal section onto the glazing and
+    // integrate the visible fraction across each pixel, including very
+    // oblique views from the plaza where many blades can share a pixel.
+    vec3 E=transpose(mat3(viewMatrix))*eye;
+    float dv=dot(E.xz,vec2(-.718053,.696016));
+    float pitch=glennUV.y<59.61?.481:0.;
+    float crossfall=E.y-pitch*dv;
+    float denom=.476*(crossfall<0.?-1.:1.)*max(abs(crossfall),.002);
+    float phase=glennUV.y+.088*dv/denom;
+    float width=min(1.,(.196*abs(E.y)+.085*abs(dv))/abs(denom));
+    float footprint=clamp(fwidth(phase),.00032,6.);
+    float lo=phase+.5*(width-footprint);
+    float fraction=(glennArea(lo+footprint,width)-glennArea(lo,width))/footprint;
+    if(glennUV.y>=24.){
+      vec3 louvre=.542*outgoingLight+.161*capture;
+      vec3 roofGlass=.216*outgoingLight+.362*capture;
+      float a=mix(.241+.41*angle,1.,fraction);
+      outgoingLight=mix(roofGlass,louvre,fraction/a);
+      diffuseColor.a=a;
+    }
   }
   #include <opaque_fragment>
 `
@@ -110,6 +148,35 @@ export function glennMaterials(mat){
       `)
       s.fragmentShader=declarations+s.fragmentShader.replace('#include <opaque_fragment>',code)
     }
+  }
+  // Polished basalt in the foyer gives way to larger exterior courses
+  // at the threshold. Use the same rainy paving and indoor reflection
+  // channels as the rest of the city.
+  const stone=mat.glennPavers=mat.aggregate.clone()
+  stone.normalScale.set(.153,.153)
+  stone.customProgramCacheKey=()=>'John Hood Plaza'
+  stone.onBeforeCompile=s=>{
+    s.vertexShader='varying vec2 glennUV;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      glennUV=2.45*uv;
+    `)
+    s.fragmentShader=declarations+s.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      bool foyerFloor=glennUV.y>17.179;
+      vec2 pitch=foyerFloor?vec2(.514,.348):vec2(1.231,.6155);
+      vec2 pt=glennUV/pitch;
+      vec2 w=clamp(.544*fwidth(pt),.00023,.354);
+      vec2 edge=abs(fract(pt)-.5);
+      vec2 join=smoothstep(.499-w,.499+w,edge+.002);
+      float seam=max(join.x,join.y);
+      float guide=glennBar(fract(pt.y*.25)-.5,foyerFloor?.117:.023,w.y*.25);
+      diffuseColor.rgb*=.853+.267*glennHash(floor(pt));
+      diffuseColor.rgb*=1.+guide*(foyerFloor?1.264:.332);
+      diffuseColor.rgb*=1.+seam*(foyerFloor?.382:-.362);
+    `).replace('#include <opaque_fragment>',`
+      #include <opaque_fragment>
+      gl_FragColor.a=foyerFloor?.28125:.375;
+    `)
   }
   glazing('glennPane',office,false)
   glazing('glennScreen',screen,true)

@@ -8,6 +8,8 @@ const bindings=new WeakMap()
 const masks={
   glass:'1.',urbanGlass:'glaze',housePane:'1.',windows:'glass',
   stationGlass:'1.',podGlass:'1.',screenGlass:'1.',balustrade:'1.',
+  glennPane:'(glennUV.y<140.?1.:0.)',glennScreen:'1.',
+  ferryGlass:'1.',pierGlass:'1.',libraryPane:'1.',
   windscreen:'1.',
   coachPane:`(code==${Finish.pane}.?1.:code==${Finish.screen}.?screenWet:0.)`
 }
@@ -85,8 +87,8 @@ void glassRain(inout vec3 light,inout float opacity,vec3 normalEye,vec3 toEye,fl
   float roof=smoothstep(.637,1.274,top-point.y)*step(.001,beadBox.z);
   float tree=smoothstep(.042,.204,survey.b);
   float wind=clamp(-dot(N.xz,beadWind)*.118+max(0.,N.y),0.,1.);
-  #ifdef TRAIN_GLAZING
-    // A wet train retains its film as it enters a covered platform.
+  #if defined(TRAIN_GLAZING) || defined(FERRY_GLAZING)
+    // Moving glass retains its film as it enters a sheltered stop.
     // The light and number of newly sliding beads change first.
     float exposed=(.694+.293*wind)*(1.-.229*roof);
     float motion=1.-.837*roof;
@@ -153,6 +155,7 @@ export function rainPanes(mat){
       if(!inputs)return
       Object.assign(s.uniforms,inputs)
       if(id==='windscreen')s.defines={...s.defines,VEHICLE_GLAZING:1}
+      if(id==='ferryGlass')s.defines={...s.defines,FERRY_GLAZING:1}
       s.vertexShader='varying vec4 glassPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         #ifdef VEHICLE_GLAZING
@@ -168,7 +171,7 @@ export function rainPanes(mat){
       s.fragmentShader=beadShader+s.fragmentShader.replace('#include <opaque_fragment>',`
         #ifndef FLIP_SIDED
           glassRain(outgoingLight,diffuseColor.a,normal,vViewPosition,${mask});
-        #elif defined(TRAIN_GLAZING)
+        #elif defined(TRAIN_GLAZING) || defined(FERRY_GLAZING)
           glassRain(outgoingLight,diffuseColor.a,-normal,vViewPosition,.786*${mask});
         #endif
         #include <opaque_fragment>`)

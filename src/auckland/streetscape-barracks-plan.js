@@ -26,7 +26,10 @@ export function barrackBanks(put){
   for(const e of barracks.slice(0,3)){
     const {point,len,interpolate,j}=e
     function sample(u,strength=1){
-      const [x,z]=point(u)
+      // At the inside return, put the buried part of the footing
+      // toward the lower face. This keeps the higher ground in the
+      // 646 mm wall instead of a little wedge on the bench terrace.
+      const [x,z]=j===1&&u===len?barracks[2].point(0,-.18):point(u)
       const b={x,z,u,lo:interpolate('lo',u),hi:interpolate('hi',u),strength}
       if(prev){
         const dx=x-prev.x,dz=z-prev.z,l=Math.hypot(dx,dz)

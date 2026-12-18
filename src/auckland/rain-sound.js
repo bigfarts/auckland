@@ -133,13 +133,14 @@ export function rainSound(view,context,channel,layer){
     silent=false
     const {roof,crown:tree}=read(time)
     const aboard=view.region?.trains?.aboard
-    const shade=aboard?1:roof
+    const cover=view.info.rainCabin||0
+    const shade=aboard?1:Math.max(roof,cover)
     const wind=w.windVector.value
     const altitude=1-ramp((view.region?.flyHeight||0)/42)
     const side=-(wind.x*Math.cos(yaw)-wind.y*Math.sin(yaw))/Math.max(3.,wind.length())
     // The saloon lining damps roof impacts. An overhead platform
     // canopy and underground portals cut off the direct sound as well.
-    const wet=Math.pow(rain,.662)*(aboard?.422*(1-.943*roof):1)
+    const wet=Math.pow(rain,.662)*(aboard?.422*(1-.943*roof):1-.526*cover)
     const gusts=(.859+.271*gust)*(.814+.25*clamp(wind.length()/11))
     const wash=wet*gusts*(1-.716*shade)*(.452+.548*altitude)
     const foreground=wet*(1-.866*shade)*(1-.432*tree)*altitude
@@ -153,7 +154,8 @@ export function rainSound(view,context,channel,layer){
   function damp(time){
     if(w.wetness.value<.087||!w.weatherMode.value||underground(view)||view.region?.trains?.aboard)return 0
     const site=read(time)
-    return clamp(w.wetness.value*(1-.896*site.roof)*(.744+.781*site.storage))
+    const cover=Math.max(site.roof,view.info.rainCabin||0)
+    return clamp(w.wetness.value*(1-.896*cover)*(.744+.781*site.storage))
   }
   return {mix,damp}
 }

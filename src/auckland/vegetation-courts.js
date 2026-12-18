@@ -82,6 +82,14 @@ function garden(g){
 
 export function gardenCourts(g,b,pad){
   const {cx,cz}=b,r=b.size*.5+pad
+  if(Math.abs(cx-1571.34)<r+14&&Math.abs(cz+526.5)<r+14){
+    g.save()
+    g.beginPath()
+    g.arc(1571.339,-526.504,12.106,0,2*Math.PI)
+    g.fillStyle='#00c411'
+    g.fill()
+    g.restore()
+  }
   if(Math.abs(cx-8495)<r+82&&Math.abs(cz-4336)<r+51){
     g.save()
     quarry(g)
@@ -113,7 +121,8 @@ export const gardenFinish=`
   }
   if(label>.713&&label<.829&&ids.r<.011&&ids.b>.038&&ids.b<.213){
     vec2 lane=xz-vec2(1617.15,-642.8);
-    if(dot(lane,lane)<573.){
+    vec2 band=xz-vec2(1571.339,-526.504);
+    if(dot(lane,lane)<573.||dot(band,band)<155.){
       vec2 uv=binderUV(xz);
       vec3 asphalt=texture2D(roadbed,uv).rgb;
       float foot=length(lane);

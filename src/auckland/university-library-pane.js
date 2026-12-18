@@ -131,7 +131,46 @@ function interiorMaterial(mat){
   }
 }
 
+// Stainless cable cloth on Symonds Street. The outer wire and the
+// interior glazing have different depths. A footprint-filtered weave
+// keeps narrow threads from aliasing on the skyline and while walking.
+function sunshadeMaterial(mat){
+  const m=mat.libraryMesh=mat.archSign.clone()
+  m.customProgramCacheKey=()=> 'Kate Edger sunshade'
+  m.transparent=true
+  m.opacity=1
+  m.depthWrite=false
+  m.forceSinglePass=true
+  m.onBeforeCompile=s=>{
+    Object.assign(s.uniforms,mat.weather)
+    s.vertexShader='varying vec2 wireUV;\n'+s.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nwireUV=uv;')
+    s.fragmentShader='varying vec2 wireUV;\n'+lampExposure+s.fragmentShader.replace('#include <opaque_fragment>',`
+      vec2 pitch=wireUV*vec2(65.91,119.92);
+      vec2 px=clamp(fwidth(pitch),.0001,1.);
+      vec2 width=vec2(.146,.281);
+      vec2 fillet=abs(fract(pitch+.5)-.5);
+      vec2 strand=1.-smoothstep(width-.5*px,width+.5*px,fillet);
+      strand=mix(strand,2.*width,smoothstep(vec2(.351),vec2(1.),px));
+      float woven=1.-(1.-strand.x)*(1.-strand.y);
+      float angle=pow(1.-abs(dot(normal,normalize(vViewPosition))),1.73);
+      float dust=.043*sin(wireUV.x*11.+sin(wireUV.y*1.291))+
+                 .034*sin(wireUV.x*31.46+.594*sin(wireUV.y*2.54));
+      float rib=abs(fract(wireUV.x*8.91+.5)-.5);
+      float cable=(1.-smoothstep(.003,.009+min(.2,fwidth(wireUV.x)*5.),rib))*
+          (1.-smoothstep(.006,.068,fwidth(wireUV.x)));
+      float patina=.996+dust-.083*cable;
+      float sparkle=.16*angle+.053*abs(normal.y);
+      outgoingLight=outgoingLight*patina+diffuseColor.rgb*(sparkle+.018);
+      diffuseColor.a=clamp(.124+(.907-.351*nightLevel)*woven+
+        .107*cable+.167*angle,.056,.987);
+      #include <opaque_fragment>
+    `)
+  }
+}
+
 export function libraryMaterials(mat){
+  sunshadeMaterial(mat)
   interiorMaterial(mat)
   const pane=mat.balustrade,prepare=pane.onBeforeCompile
   const m=mat.libraryPane=pane.clone()

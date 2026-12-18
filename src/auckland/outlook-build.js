@@ -9,6 +9,7 @@ import {rooftop} from './architecture-rooftop.js'
 import {portStructure} from './architecture-port.js'
 import {railFronts} from './architecture-porters.js'
 import {distantGarden} from './vegetation-glasshouse-distance.js'
+import {bandShell} from './vegetation-rotunda-plan.js'
 import {missingStems,appendStems} from './vegetation-pit-fill.js'
 import {airportBuilding,airportOutlook} from './airport-build.js'
 import {ferryBuilding} from './ferry-architecture.js'
@@ -134,6 +135,7 @@ function building(b,s,r){
   const under=bridgeClearances.get(id)
   const base=Math.max(low,under??-1000)*.1
   if(distantGarden(b,id))return
+  if(bandShell(b,id))return
   if(portStructure(b,m,base))return
   if(railFronts(b,m,base))return
   if(airportBuilding(b,m))return

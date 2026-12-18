@@ -41,9 +41,14 @@ const surface=`
   float margin=smoothstep(.003,.024+sizePx,deepJoint);
   float lip=smoothstep(.003,.061+sizePx,deepJoint);
   float grit=.824+.363*grain;
-  float faceHeight=margin*.0025+roughWall*lip*(.0107+.021*relief+.0103*tooth+.0015*grain);
-  float tone=1.+(course-.5)*mix(.052,.141,roughWall)+roughWall*.079*relief;
-  float ageing=1.-.167*(1.-smoothstep(45.61,47.8,stone.y));
+  float faceHeight=margin*.0027+roughWall*lip*(.0173+.029*relief+.0096*tooth+.0017*grain);
+  float tone=1.+(course-.5)*mix(.058,.205,roughWall)+roughWall*(.136*relief+.063*tooth);
+  float dampness=stoneNoise(stone*vec2(1.46,.782));
+  float ageing=1.-(.129+.169*dampness)*(1.-smoothstep(45.58,47.71,stone.y));
+  float pitting=(1.-smoothstep(.009,.031,sizePx))*roughWall;
+  float brow=smoothstep(.134,.351,relief+.472*tooth);
+  ageing*=1.-pitting*.137*brow;
+  diffuseColor.rgb+=vec3(.008,.002,-.007)*(course-.5);
   diffuseColor.rgb*=mix(1.,grit,.73*nearness)*tone*ageing*(1.-nearness*(.234*joint+.096*(1.-margin)));
 `
 const chisel=`
@@ -56,7 +61,12 @@ const chisel=`
   // the perturbed normal here keeps distant quarry faces from flickering.
   vec3 delta=bump/max(abs(area),.00001);
   float tilt=length(delta);
-  normal=normalize(normal-nearness*delta/(1.+1.251*tilt));
+  float rake=.26+.74*smoothstep(.07,.46,abs(dot(normal,normalize(vViewPosition))));
+  #if NUM_DIR_LIGHTS > 0
+    float sunward=dot(normal,directionalLights[0].direction);
+    rake*=mix(.191,1.,smoothstep(-.063,.376,sunward));
+  #endif
+  normal=normalize(normal-nearness*rake*delta/(1.+.91*tilt));
 `
 export function stoneMaterial(mat){
   const face=mat.oldArtsStone=new T.MeshLambertMaterial({vertexColors:true})

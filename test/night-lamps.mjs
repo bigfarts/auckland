@@ -6,6 +6,7 @@ import {district} from './district.mjs'
 import {kind,decodeLamps,lampSelection,shopLights} from '../src/auckland/night-lamps-data.js'
 import {distantStreets,distanceSelection} from '../src/auckland/night-lamps-distance.js'
 import {apronPosts,edgeLights,fieldGrades} from '../src/auckland/night-lamps-airport.js'
+import {pathPosts} from '../src/auckland/night-lamps-campus-paths.js'
 import {princesPosts} from '../src/auckland/night-lamps-campus-sites.js'
 import {campusLampPosts,bronzeLantern,glennLights,houseLantern} from '../src/auckland/night-lamps-campus.js'
 import {princesParking} from '../src/auckland/streetscape-princes.js'
@@ -345,6 +346,7 @@ function checkCampus(){
       assert.ok(!princesParking(x,z,.612))
       assert.ok(Math.abs(groundAt(b,x,z)+.132-y)<.052,'Lamp column ground mismatch')
     }
+    for(const {x,z} of pathPosts)section(x,z)
     for(const [x,z] of [[1779,-552],[1778,-566],[1869,-722],[1854,-743],[1786,-489]])section(x,z)
     for(const b of sections.values()){
       const box=b.box.bind(b)
@@ -374,7 +376,14 @@ function checkCampus(){
       assert.equal(count,1,'Missing or duplicate Princes Street lens')
     }
     const lamps=Array.from(sections.values()).flatMap(b=>b.canopyLights||[])
-    assert.equal(lamps.length,4)
+    assert.equal(lamps.length,4+pathPosts.length)
+    for(const {x,z,yaw} of pathPosts){
+      const expected=groundAt(section(x,z),x,z)+3.94
+      const lenses=lamps.filter(a=>a[6]===9&&Math.hypot(a[0]-x,a[1]-z)<.1)
+      assert.equal(lenses.length,1,'Symonds Street lens missing or duplicated')
+      assert.ok(Math.abs(lenses[0][2]-expected)<.001)
+      assert.equal(lenses[0][4],yaw)
+    }
     const [a,d,t]=glennFrame
     const b=section(a,d)
     b.at(a,0,d,-t,()=>glennLights(b))
@@ -383,6 +392,7 @@ function checkCampus(){
     const pack=shopLights([lamps,b.canopyLights])
     assert.ok(pack.every(Number.isFinite))
     const types=Array.from(pack).filter((_,i)=>i%8===6)
+    assert.equal(types.filter(t=>t===kind.reflector).length,12)
     assert.equal(types.filter(t=>t===kind.opal).length,6)
     assert.equal(types.filter(t=>t===kind.bronze).length,2)
     assert.equal(types.filter(t=>t===kind.riser).length,15)

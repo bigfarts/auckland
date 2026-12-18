@@ -2,6 +2,7 @@
 // and the low garden between the Old Government House lawn and windows.
 import {hash,jitterSeed,nearSegment,pathBounds,within} from './world.js'
 import {libraryPoint} from './vegetation-campus.js'
+import {quadPots,quad} from './streetscape-campus-paving.js'
 import {princesBeds} from './streetscape-princes.js'
 
 function tuft(site,form,x,z,h,r,hue,span=r,yaw,bank=false){
@@ -103,6 +104,29 @@ function eastWing(site){
   }
 }
 
+function quadTubs(b){
+  const [x0,z0,a]=quad,c=Math.cos(a),s=Math.sin(a)
+  if(Math.abs(b.cx-x0)>b.size*.5+43||Math.abs(b.cz-z0)>b.size*.5+37)return
+  for(const [u,v,y,r] of quadPots){
+    const x=x0+c*u-s*v,z=z0+s*u+c*v
+    if(!b.covers(x,z))continue
+    const key=hash(x,z,8917),rnd=jitterSeed(key)
+    const plant=(form,x,z,h,w,hue)=>{
+      const g=form==='astelia'||form==='alyssum'||form==='hebe'||form==='hydrangea'||form==='iris'
+      b.crowns.push({form,x:x-b.ox,z:z-b.oz,y:y-(g?.132-.041*h:.055),
+        key:hash(x,z,key),h,rx:w,rz:w*.916,dx:0,dz:0,light:rnd(7.41,9.17),
+        hue,deck:true,vessel:true})
+    }
+    const bright=key%3===1
+    plant(bright?'hydrangea':key%2?'astelia':'iris',x,z,rnd(.711,1.106),r*1.446,
+      bright?[1.426,1.123,.914]:[.923,.859,.748])
+    for(let i=0;i<6;i++){
+      const t=i*Math.PI/3
+      plant(i%2===0?'alyssum':'hebe',x+Math.cos(t)*r*.72,z+Math.sin(t)*r*.72,rnd(.186,.323),.181,[1.164,1.067,1.171])
+    }
+  }
+}
+
 function library(site){
   const b=site.block
   if(Math.abs(b.cx-1781)>b.size*.5+5||Math.abs(b.cz+537)>b.size*.5+6)return
@@ -123,4 +147,5 @@ export function campusBeds(site){
   residence(site)
   library(site)
   eastWing(site)
+  quadTubs(site.block)
 }

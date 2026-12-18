@@ -34,6 +34,7 @@ export function pinnacle(f,x,z,y,h,r,main=false){
   taper(f,x,z,heel,tip,r*.987,r*.561,pale,n)
   taper(f,x,z,tip,y+h,r*.732,r*.491,cap,n,true)
   if(f.coarse)return
+  taper(f,x,z,tip-h*.049,tip,r*.57,r*.933,cut,n)
   const bands=main?4:h>1.7?3:2
   for(let i=0;i<bands;i++){
     const t=(i+.597)/bands,base=y+h*t
@@ -46,13 +47,14 @@ export function pinnacle(f,x,z,y,h,r,main=false){
       const phi=k*pi*.5
       const c=Math.cos(phi),s=Math.sin(phi)
       const p=(a,q,t)=>[x+c*a-s*q,t,z+s*a+c*q]
-      const l=p(w*.473,-w*.42,base-h*.041),a=p(w*.483,w*.42,base-h*.041)
+      const l=p(w*.281,-w*.334,base-h*.041),a=p(w*.281,w*.334,base-h*.041)
       const h1=p(w*1.143,w*.391,base+h*.049),h2=p(w*1.143,-w*.391,base+h*.049)
       const peak=p(w*.998,0,base+h*.083)
-      f.face(dress,l,a,h1,h2)
-      f.face(cap,h2,h1,peak)
-      f.face(reveal,h1,a,peak)
-      f.face(reveal,l,h2,peak)
+      f.face(dress,a,l,h2,h1)
+      f.face(cap,h1,h2,peak)
+      f.face(reveal,a,h1,peak)
+      f.face(reveal,h2,l,peak)
+      f.face(cut,l,a,peak)
     }
   }
 }
@@ -157,6 +159,11 @@ function crownFace(f,clock){
     for(const v of [60.894,63.037,66.259])
       f.string(-half-.04,half+.04,v,v+.135,.244,dress,-.043)
     f.insert(0,67.803,1.167,2.644,-.132,0x322e36)
+    if(!f.coarse){
+      for(const u of [-.985,-.375,.375,.985])
+        f.post(u,66.459,70.592,.064,-.089,0x5a5554,-.159)
+      f.string(-1.33,1.33,68.514,68.581,-.063,0x514d48,-.148)
+    }
   }
   if(clock)dial(f,77.441,1.16,.21)
   else{

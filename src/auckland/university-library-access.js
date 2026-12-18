@@ -1,4 +1,4 @@
-import {edgerWest,edgerEast,spine,ausa,bridgeV,raised,court} from './university-library-plan.js'
+import {edgerWest,edgerEast,spine,ausa,symondsPillars,bridgeV,raised,court} from './university-library-plan.js'
 
 // A walk underneath the Alfred Street gallery must not be snapped to
 // the suspended deck, nor blocked by its upstairs window mullions.
@@ -53,6 +53,9 @@ export function commonsBlocked(u,v,r,current){
     if(box(-22.554,29.294,7.515,51.298)||box(-7.797,51.221,1.853,55.509))return true
     if(box(7.441,29.419,10.721,51.339)||box(18.093,29.481,33.317,51.266))return true
     if(box(24.553,51.203,29.491,53.929))return true
+  }
+  if(u>85.91&&u<87.38&&v> -30.79&&v<28.217)for(const z of symondsPillars){
+    if((86.73-u)**2+(z-v)**2<(r+.236)**2)return true
   }
   if(u>35.638){
     if(u<=64&&v<25.98&&inWing(edgerWest,u,v,r))return true

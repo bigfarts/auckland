@@ -4,6 +4,7 @@
 import {species} from './vegetation-species.js'
 import {cutBounds,section,wellesleyAxis} from './terrain-wellesley-cut.js'
 import {wellesleySections as span} from './terrain-wellesley.js'
+import {terraceEdges} from './university-glenn-plan.js'
 import {campusGardenClear} from './university-levels.js'
 import {pavedCampus} from './streetscape-campus-paving.js'
 import {princesParking} from './streetscape-princes.js'
@@ -22,7 +23,7 @@ function crossesBridge(x,z,r){
 
 export function campusGardens(x,z,r){
   if(x<=1480||x>=2240||z<= -986||z>= -66)return false
-  if(pavedCampus(x,z,r))return true
+  if(pavedCampus(x,z,r)||(x-1571.339)**2+(z+526.504)**2<(12.1+r)**2)return true
   if(x>1818-r&&x<1930+r&&z> -808-r&&z< -695+r){
     const c=Math.cos(.94133),s=Math.sin(.94133)
     const u=(x-1852.735)*c+(z+725.825)*s,v=(z+725.825)*c-(x-1852.735)*s
@@ -61,7 +62,34 @@ function frameCloister(t){
   return scale<1?{...t,trim:{nx:-arcS,nz:arcC,scale}}:t
 }
 
+// West of OGGB a long terrace projects over the slope. Broad crowns
+// survey above and below this deck. Keep their stems and longitudinal
+// spread while reducing the shoulder on the walkway side only.
+function onTerrace(x,z,r){
+  if(x<=1866-r||x>=1902+r||z<=-374.72-r||z>=-303.28+r)return false
+  const [left,right]=terraceEdges(z)
+  return x>=left-r-.156&&x<=right+r
+}
+function trimTerrace(t){
+  const {x,z,y,h}=t
+  if(x<1847||x>1918||z< -394||z> -274||y+h<29||y>37)return t
+  const [left,right]=terraceEdges(z)
+  if(x>right+1.6)return t
+  const reach=Math.max(t.rx,t.rz)
+  const room=left-x
+  if(t.infill&&onTerrace(x,z,reach*1.028))return
+  if(room>reach*1.531+Math.abs(t.dx))return t
+  if(z> -303.28&&z+303.28>reach*1.46)return t
+  if(room<.618)return
+  const slope=.089,q=Math.hypot(1,slope)
+  const nx=1/q,nz=-slope/q
+  const available=(room-.456)/q
+  const scale=clamp(available/(reach*1.321+Math.max(0,t.dx*nx+t.dz*nz)*1.166),.13,1)
+  return {...t,raised:true,trim:{nx,nz,scale}}
+}
+
 function campusExtent(x,z,r){
+  if(onTerrace(x,z,r))return true
   if(inArts(x,z,r))return true
   // Keep the buttress of the big planes back from the walking surface
   // at the Symonds underpass mouth and the west Engineering stair.
@@ -109,6 +137,7 @@ export function clearFootbridge(t){
   // planting bed. Their buried taproots must end above the soffit.
   if(x>1858&&x<1895&&z> -558&&z< -516&&
      nearSegment(x,z,1885.1,-525.5,1861.19,-549.65)<6.25**2)return {...t,shallow:true}
+  if(x>1846&&x<1919&&z> -395&&z< -273)return trimTerrace(t)
   if(x<1483||x>1587||z< -490||z> -367)return frameCloister(t)
   const reach=Math.max(rx,rz)*1.52+Math.hypot(dx,dz)+.46
   if(!crossesBridge(x,z,reach))return t

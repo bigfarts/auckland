@@ -1,4 +1,5 @@
 import {princesPosts} from './night-lamps-campus-sites.js'
+import {campusPathLights} from './night-lamps-campus-paths.js'
 import {chevron} from './night-lamps-chevron.js'
 import {groundAt} from './streetscape-height.js'
 import {V,rgb} from '../mesh.js'
@@ -178,9 +179,10 @@ function opal(b,x,z,h,r){
 
 export function campusLampPosts(b){
   const pad=b.size*.5
-  if(b.cx<1630-pad||b.cx>1938+pad||b.cz< -839-pad||b.cz> -368+pad)return
+  if(b.cx<1630-pad||b.cx>1985+pad||b.cz< -839-pad||b.cz> -368+pad)return
   for(const p of princesPosts)if(b.covers(p.x,p.z))princesPost(b,p)
   for(const [x,z,h,r] of globes)if(b.covers(x,z))opal(b,x,z,h,r)
+  campusPathLights(b)
   chevron(b)
 }
 export {glennLights} from './night-lamps-glenn.js'

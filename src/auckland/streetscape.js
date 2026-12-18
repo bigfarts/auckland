@@ -12,6 +12,7 @@ import {campusPaths} from './university-levels.js'
 import {campusLampPosts} from './night-lamps-campus.js'
 import {princesDetail} from './streetscape-princes-side.js'
 import {campusStreet} from './streetscape-campus.js'
+import {campusQuad} from './streetscape-campus-quad.js'
 import {barrackWall} from './streetscape-barracks.js'
 import {railways} from './streetscape-track.js'
 import {station} from './streetscape-lynn-station.js'
@@ -33,6 +34,7 @@ export function streetscape(b){
   barrackWall(b)
   if(b.level<2){
     campusStreet(b)
+    campusQuad(b)
     campusPaths(b)
     campusLampPosts(b)
   }

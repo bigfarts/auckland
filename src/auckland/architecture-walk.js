@@ -2,6 +2,7 @@ import {airportArcade} from './airport-walk.js'
 import {ferryArcade} from './ferry-architecture.js'
 import {universityArcade} from './university.js'
 import {hallSide,walkSide} from './vegetation-glasshouse-plan.js'
+import {rotundaID} from './vegetation-rotunda-plan.js'
 import {wharfSites,wharfArcade} from './architecture-wharf-plans.js'
 import {marketPassage} from './architecture-fish.js'
 import {stationPart} from './streetscape-lynn-station.js'
@@ -121,7 +122,7 @@ export function retailWalk(m,world){
   return plans.get(m)
 }
 export function insideArcade(m,x,z,r,world){
-  if(hallSide(m.id)||walkSide(m.id))return true
+  if(m.id===rotundaID||hallSide(m.id)||walkSide(m.id))return true
   if(airportArcade(m.id,x,z,r))return true
   if(ferryArcade(m.id,x,z,r))return true
   if(universityArcade(m.id,x,z,r))return true

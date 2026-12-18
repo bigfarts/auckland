@@ -18,8 +18,10 @@ export function glassMaterial(mat){
         float facing=clamp(abs(dot(eye,normal)),0.,1.);
         vec3 ray=transpose(mat3(viewMatrix))*reflect(-eye,normal);
         float key=floor(opening.x*.5);
-        float fanlight=step(1.17,opening.y);
-        vec2 pane=vec2(opening.x-key*2.,opening.y-fanlight*2.);
+        float screenBay=step(3.76,opening.y);
+        float fanlight=step(1.17,opening.y)*(1.-screenBay);
+        vec2 pane=vec2(opening.x-key*2.,opening.y-fanlight*2.-screenBay*4.);
+        vec3 incident=outgoingLight;
         float seed=tenantRandom(vec2(key,96.57));
         vec2 bar=abs(pane-.5);
         float rim=pow(1.-facing,4.271);
@@ -27,19 +29,42 @@ export function glassMaterial(mat){
         vec3 env=min(vec3(2.672),paneReflection(ray,.007,vViewPosition));
         float width=clamp(length(fwidth(pane)),.001,.26);
         float edge=smoothstep(.0,.128,min(.5-bar.x,.5-bar.y));
-        float blind=smoothstep(.689+.355*seed-width,.689+.355*seed+width,pane.y);
+        float height=seed<.259?.062+seed*1.147:.56+.573*seed;
+        float blind=smoothstep(height-width,height+width,pane.y);
+        float cord=1.-smoothstep(.003,.008+width,abs(bar.x-.321));
         float cloth=.373+.167*sin(pane.y*227.)*(1.-smoothstep(.003,.033,width));
-        float shade=mix(.014+.015*seed,.116*cloth,blind);
+        float shade=mix(.013+.011*seed,cloth*(.124+.263*(1.-seed))*(1.-.491*cord),blind);
         vec3 transmitted=vec3(.751,.889,.996)*shade;
         vec3 amber=vec3(.998,.866,.677);
         transmitted+=tenancy(4.,key,vec2(0.),width)*amber*(.181+.146*seed);
-        vec3 daylight=env*(.143+.477*rim)*vec3(.881,.954,.991);
+        vec3 daylight=env*(.146+.474*rim)*vec3(.916,.952,.997);
+        float scratch=sin(40.13*pane.x)*sin(24.12*pane.y);
+        daylight*=1.+scratch*.044*(1.-smoothstep(.009,.029,width));
         outgoingLight=daylight+transmitted*(1.-.76*rim)+outgoingLight*.196;
         outgoingLight*=.494+.506*edge;
         if(fanlight>.5){
           vec2 lines=abs(fract((pane.x+vec2(-pane.y,pane.y)*.59)*8.)-.5);
           float leading=1.-smoothstep(.021,.039+width*3.,min(lines.x,lines.y));
           outgoingLight*=1.-.68*leading*(1.-smoothstep(.007,.046,width));
+        }
+        if(screenBay>.5){
+          // Tensioned metal mesh over the student centre's curved bays.
+          // Resolve its wires close up and filter to average transmission
+          // when the grid becomes smaller than the pixel footprint.
+          vec2 wire=pane*vec2(110.,80.);
+          vec2 extent=max(vec2(.001),fwidth(wire));
+          vec2 fine=1.-smoothstep(vec2(.23),vec2(.69),extent);
+          vec2 strand=1.-smoothstep(vec2(.041),vec2(.123)+extent*.29,abs(fract(wire)-.5));
+          strand=mix(vec2(.151,.092),strand,fine);
+          float band=1.-smoothstep(.164,.189,pane.y);
+          float vertical=1.-smoothstep(.013,.037+width,abs(fract(pane.x*5.)-.5));
+          float transmittance=(1.-strand.x)*(1.-strand.y)*(1.-.56*vertical);
+          vec3 aluminium=incident*.691+env*.067;
+          vec3 room=outgoingLight*.494+incident*.171;
+          room=mix(room,incident*1.957+env*.104,band);
+          outgoingLight=mix(aluminium,room,transmittance)*(.716+.284*edge);
+          float neutral=dot(outgoingLight,vec3(.213,.715,.072));
+          outgoingLight=mix(outgoingLight,vec3(neutral),.51);
         }
         #include <opaque_fragment>
       `)

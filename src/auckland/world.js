@@ -7,7 +7,7 @@ import {seatHeight} from './abutments.js'
 import {retainedTerrain} from './streetscape-retaining.js'
 import {trackGrade} from './streetscape-track-grade.js'
 import {northernBank} from './terrain-portals.js'
-import {quadGrade} from './university-grade.js'
+import {quadGrade,libraryGrade} from './university-grade.js'
 import {nearAlbert,albertTerrain} from './streetscape-albert-levels.js'
 import {winterFloor} from './vegetation-glasshouse-plan.js'
 import {SPAN,cellOf,keyOf,surfaceAt} from './archive.js'
@@ -127,7 +127,8 @@ export class Region{
     const grade=seats?seatHeight(seats,this,x,z,base):base
     const h=s&&s.retaining!==null?retainedTerrain(this,s,x,z,grade):grade
     if(s&&atPort(x,z))return quayGrade(x,z,h)
-    if(x>1675&&x<1814&&z> -518&&z< -452)return quadGrade(x,z,h)
+    if(x>1660&&x<1818&&z> -527&&z< -420)return quadGrade(x,z,h)
+    if(x>1764&&x<1778&&z> -553&&z< -539)return libraryGrade(x,z,h)
     if(x> -2074&&x< -2055&&z> -11956&&z< -11924)return northernBank(x,z,h)
     if(s&&x> -177&&x< -44&&z< -3214&&z> -3354){
       const y=x< -79&&z> -3312?stokesPoint(x,z,h):h

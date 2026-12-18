@@ -2,7 +2,8 @@ import {gateList,hullFor,shorePoint} from './ferry-slips.js'
 import {voyage,motion,wrap} from './ferry-motion.js'
 import {seawayAt,seawayBlocked} from './seaway-access.js'
 import {overlook} from './ferry-seaway.js'
-import {edgeAt,ferryPoint,ferryLocal,plateLevel,aftStair} from './quay-ferries.js'
+import {passengerBlocked,passengerLevel,promenade} from './ferry-passenger-access.js'
+import {edgeAt,ferryPoint,ferryLocal,plateLevel} from './quay-ferries.js'
 
 const clamp=(t,a,b)=>Math.min(b,Math.max(a,t))
 
@@ -43,7 +44,7 @@ function onBoard(boat,x,z,plate=false,deck=0){
   if(d<.33||d>f.l)return
   if(boat.berthed&&a>=-f.sill&&t<=f.open&&a<=(plate?f.heel:f.gap*.5))
     return {...p,y:plateLevel(f,a)}
-  if(Math.abs(u)<=edge)return {...p,y:f.y}
+  if(Math.abs(u)<=edge)return {...p,...passengerLevel(f,u,d,deck)}
 }
 
 export function vesselBlocked(boat,x,z,rider,deck=0){
@@ -56,6 +57,8 @@ export function vesselBlocked(boat,x,z,rider,deck=0){
   const p=local(f,x,z)
   if(!p)return false
   const {u,d,a,t,edge}=p,v=Math.abs(u)
+  const obstacle=passengerBlocked(f,u,d,rider===boat.id?deck:0)
+  if(obstacle!=null)return obstacle
   if(boat.berthed&&a>=-.481&&a<=f.heel+.03&&t<=f.open+.121){
     // The hinge stays open on a pickup-only or set-down-only call.
     // The midpoint is also the boundary used to attach a pedestrian.
@@ -65,8 +68,7 @@ export function vesselBlocked(boat,x,z,rider,deck=0){
   if(v>edge+.198)return false
   if(d<1.06||d>f.l-.377||v>edge-.344)return true
   if(d>f.aft-.207&&d<f.fore+.211&&v>f.aisle-.209)return true
-  const stair=aftStair(f)
-  return !!(stair&&Math.abs(u-stair.x)<stair.half+.225&&d>stair.from-.211&&d<stair.to+.21)
+  return false
 }
 function find(boats,x,z,rider,deck=0){
   if(rider!=null){
@@ -133,7 +135,8 @@ export class FerryService{
     if(!from||!to)return
     const key=[leg.trackId,leg.route,leg.from.id,from.slot,leg.to.id,to.slot].join('/')
     if(!this.paths.has(key)){
-      const f=hullFor(leg,from,to)
+      const hull=hullFor(leg,from,to)
+      const f=hull.vehicle?hull:{...hull,decks:promenade(hull)}
       const path=voyage(leg.track,from,to,f,leg.route)
       this.paths.set(key,path)
     }

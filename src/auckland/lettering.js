@@ -2,7 +2,7 @@ import * as T from '../../vendor/three/three.module.js'
 import {roadType,exitNumber,bearingType,destinationLines,inscriptionWidth} from './highway-type.js'
 import {regionalSun} from './daylight.js'
 import {trafficFace} from './streetscape-graphics.js'
-import {campusFace} from './streetscape-campus-map.js'
+import {campusFace,campusMural} from './streetscape-campus-map.js'
 import {stationFace,lightStationSigns} from './station-signs.js'
 import {shopFace} from './architecture-signs.js'
 import {illuminateLabels,signLight} from './architecture-light.js'
@@ -198,12 +198,14 @@ function wellesley(ctx,s,w,h){
 }
 
 function draw(ctx,s,w,h,colour,bg,mode){
+  if(mode==='mural')return campusMural(ctx,s,w,h)
   if(mode==='campus')return campusFace(ctx,s,w,h)
   if(mode==='wellesley')return wellesley(ctx,s,w,h)
   if(mode==='station')return stationFace(ctx,s,w,h)
   if(mode==='traffic')return trafficFace(ctx,s,w,h)
   if(mode==='shopfront')return shopFace(ctx,s,w,h,colour,bg)
   const col=hex(colour),base=hex(bg)
+  if(mode==='vinyl')return legend(ctx,col,s,w*.5,h*.5,h*.762,w*.946)
   if(mode==='railway'){
     if(s==='crossbuck'){
       ctx.save()
@@ -281,7 +283,7 @@ export function lettering(group,mat,labels,level){
     const traffic=label[9]==='traffic'||label[9]==='station'
     const density=traffic?[284,132,61][level]:
       label[9]==='exit'||label[9]==='plate'||label[9]==='fork'?[114,82,41][level]:[198,134,75][level]
-    const ppm=Math.min(density,1450/w)
+    const ppm=Math.min(density,(label[9]==='mural'?634:1450)/w)
     const dx=Math.ceil(ppm*w),dy=Math.ceil(ppm*h)
     const key=traffic?dx+'_'+dy+'_'+JSON.stringify(label[0]):null
     if(key&&copies.has(key)){copies.get(key).copies.push(label);continue}

@@ -2,6 +2,7 @@ import * as T from '../../vendor/three/three.module.js'
 import {wetGeometry,rainSites} from './rain-common.js'
 import {rainCoverGLSL} from './rain-cover.js'
 import {coachGLSL,coachCover} from './rain-coach.js'
+import {vesselGLSL} from './rain-vessel.js'
 
 // The render camera sees the rain. The road, glass and vehicle reflection
 // cameras must not each generate another eye-centred rain volume.
@@ -22,6 +23,7 @@ uniform float wetness;
 uniform float weatherTime;
 ${rainCoverGLSL}
 ${coachGLSL}
+${vesselGLSL}
 attribute vec4 site;
 attribute vec4 form;
 #ifdef SPLASH
@@ -43,6 +45,10 @@ void main(){
     if(hit.w<=.036||life>1.)return;
     vec4 floorMap=textureLod(rainCapture,showerUV(hit.xy),0.);
     vec3 centre=vec3(hit.x,heightAbove(floorMap),hit.y)-cameraPosition;
+    if(rainHulls>0){
+      vec3 deck=vesselRoof(centre.xz,hit.z);
+      if(deck.y>centre.y)centre=vec3(centre.x+deck.x,deck.y,centre.z+deck.z);
+    }
     float reach=length(centre);
     if(reach>abs(site.z))return;
     if(rainCars>0&&cabinClearance(centre)<.018)return;
@@ -73,6 +79,13 @@ void main(){
     hit.z-=lead;
     if(hit.w<=.025||hit.z>.293)return;
     float ground=showerHeight(showerUV(hit.xy));
+    if(rainHulls>0){
+      vec3 deck=vesselRoof(hit.xy-cameraPosition.xz,max(hit.z,0.));
+      if(deck.y+cameraPosition.y>ground){
+        ground=deck.y+cameraPosition.y;
+        hit.xy+=deck.xz;
+      }
+    }
     if(hit.z<0.){
       velocity=vec3(.389*windVector.x,-6.31-1.81*form.y,.389*windVector.y);
       positionM=vec3(hit.x,ground,hit.y)+velocity*hit.z-cameraPosition;
@@ -167,6 +180,7 @@ void main(){
     }
     float drip=smoothstep(.51,.92,form.y)*wetness;
     opacity*=1.-below*(.834-.416*drip);
+    if(rainHulls>0)clearance=min(clearance,corner.y-vesselRoof(corner.xz,0.).y);
   #endif
   if(rainCars>0)clearance=min(clearance,cabinClearance(corner));
   float sampleWeight=min(1.,.84*size/halfWidth);
@@ -340,9 +354,10 @@ export function precipitation(view,quality,cover){
     last=t
     const trains=view.region?.trains
     coaches.update(trains?.fleet,camera.position)
-    // Inside a train, glaze over the rain outside. On a platform rain
+    // Inside a cab or saloon, glaze over the exterior rain. On land it
     // is in front of the windows and must still pass over the glass.
-    drops.renderOrder=impacts.renderOrder=crowns.renderOrder=trains?.aboard?-1:470
+    const inside=trains?.aboard||info.rainCabin>.32
+    drops.renderOrder=impacts.renderOrder=crowns.renderOrder=inside?-1:470
     drops.visible=true
     impacts.visible=(view.region?.flyHeight||0)<14
     crowns.visible=(view.region?.flyHeight||0)<6

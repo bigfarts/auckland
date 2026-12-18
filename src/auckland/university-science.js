@@ -1,16 +1,27 @@
 // Symonds Street campus between Princes Street and Grafton Road. Each
 // current building plan is owned by one record of the LINZ survey.
 import {site,local} from './university-science-parts.js'
+import {hiwa} from './university-science-310.js'
+import {hallFloor,hallBlocked} from './university-science-hiwa-plan.js'
 import {science301,block301} from './university-science-301.js'
 import {science302,labFloor,labInside} from './university-science-302.js'
 
+import {science303,lectureWing} from './university-science-303.js'
+import {scienceSouth,westBlocked} from './university-science-303s.js'
+import {plazaBlocked} from './university-science-plaza.js'
+import {princesFloor} from './university-science-princes.js'
 import {engineering,engineeringBlocked,theatreFloor} from './university-science-engineering.js'
 import {steelMaterials} from './university-science-metal.js'
 import {theatreMaterials} from './university-science-foyer.js'
 
 const plans={
   3973026:engineering,
+  3973028:hiwa,
+  [-165254786273]:()=>{}, // Pre-redevelopment shed inside Hiwa
   3973030:science301,
+  3973032:scienceSouth,
+  3973034:lectureWing,
+  3973036:science303,
   3973038:science302
 }
 export function scienceBuilding(b,m){
@@ -28,13 +39,17 @@ const nearby=(x,z)=>x>=1562&&x<=1854&&z>=-476&&z<=-250
 export function scienceFloor(x,z,current){
   if(!nearby(x,z))return null
   const [u,v]=local(x,z)
-  return u>=29?theatreFloor(u,v):labFloor(u,v)
+  if(u< -95)return princesFloor(u,v)
+  return u>=29?theatreFloor(u,v):v< -67?hallFloor(u,v):labFloor(u,v)
 }
 
 export function scienceBlocked(x,z,r=.218){
   if(!nearby(x,z))return false
   const [u,v]=local(x,z)
-  return u>=29-r?engineeringBlocked(u,v,r):labInside(u,v,r)||block301(u,v,r)
+  if(u>=29-r)return engineeringBlocked(u,v,r)
+  if(u< -50+r&&(westBlocked(u,v,r)||plazaBlocked(u,v,r)))return true
+  if(v< -65)return hallBlocked(u,v,r)
+  return labInside(u,v,r)||block301(u,v,r)
 }
 
 // Keep the measured street trees while excluding returns on the folded
