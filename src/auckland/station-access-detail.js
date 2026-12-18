@@ -58,13 +58,6 @@ export function accessDetail(b,q,a,c,y,h){
       }
     }
   }
-  if(b.level===2)return
-  if(q.tactile&&a===0){
-    for(let j=0;j<5;j++){
-      const x=.219+j*.092
-      b.box(x,y+slope*x+.014,0,.046,.014,q.width-.177,0xf2c72f)
-    }
-  }
 }
 
 export function subwayJunction(b,q){

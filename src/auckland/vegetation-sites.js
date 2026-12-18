@@ -25,6 +25,7 @@ import {slopeRoot,ledgeTrees} from './vegetation-escarpment.js'
 import {coastalSupport} from './vegetation-tidal.js'
 import {civicTrees} from './vegetation-civic.js'
 import {onSharedStreet,streetGrates} from './vegetation-promenades.js'
+import {freyReturn,freyCanopy} from './vegetation-freyberg.js'
 import {terraceReturn,terraceRoot,cookCanopy} from './vegetation-terraces.js'
 import {groundStep,meshVertex,retainedHeight} from './streetscape-height.js'
 import {nearAlbert,across} from './streetscape-albert-levels.js'
@@ -259,7 +260,7 @@ export class PlantingSite{
     // Palm shafts and narrow leaders are almost plumb. Do not shear a
     // whole roadside palm over traffic to follow the centre of its fronds.
     const plumb=t.kind===4||t.form==='fan'||t.form==='fanTall'||t.form==='nikau'
-    const offset=plumb?t.h*(t.inferred?.031:.068):t.vault!==undefined?1.277:t.kind===6||t.form==='kauri'||t.form==='norfolk'||t.form==='cedar'||t.form==='podocarp'?t.h*.081:t.h*.247+.57
+    const offset=t.whorlProfile?t.h*.023:plumb?t.h*(t.inferred?.031:.068):t.vault!==undefined?1.277:t.kind===6||t.form==='kauri'||t.form==='norfolk'||t.form==='cedar'||t.form==='podocarp'?t.h*.081:t.h*.247+.57
     const correction=t.bankLean?1:Math.min(1,offset/Math.max(.01,Math.hypot(dx,dz)))
     const tree={...t,x,z,y,beside,dx:dx*correction,dz:dz*correction}
     if(root.well)tree.well=root.well
@@ -315,7 +316,7 @@ export function* resolvedTrees(site,pad=0,withPits=true){
     // An existing Jellicoe Street peak is registered to the tree well below.
     if(t.key===1839231754&&Math.abs(x-666.5)<2&&Math.abs(z+1726.5)<2)continue
     if(t.key===1293995519&&Math.abs(x-638.5)<2&&Math.abs(z+1736.5)<2)continue
-    if(onSharedStreet(t)||terraceReturn(t)||falsePeak(t)||nonTreeReturn(x,z,t.h)||onHarbour(x,z)||inWellesleyCut(x,z,.307))continue
+    if(onSharedStreet(t)||freyReturn(t)||terraceReturn(t)||falsePeak(t)||nonTreeReturn(x,z,t.h)||onHarbour(x,z)||inWellesleyCut(x,z,.307))continue
     const owned=x>=b.cx-r&&x<b.cx+r&&z>=b.cz-r&&z<b.cz+r
     const y=b.ground(x,z)
     // The western airfield also spans a low tidal inlet on the survey.
@@ -340,6 +341,7 @@ export function* resolvedTrees(site,pad=0,withPits=true){
   yield* libraryCanopy(site,r)
   yield* civicTrees(site,r)
   yield* streetGrates(site,r)
+  yield* freyCanopy(site,r)
   yield* cookCanopy(site,r)
   yield* plazaCanopy(site,r)
   yield* marketCanopy(site,r)

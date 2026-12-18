@@ -1,3 +1,4 @@
+import {whorledConifer} from './vegetation-norfolk.js'
 import {islandPalm} from './vegetation-island-palms.js'
 import {palmPeak,registeredPalms} from './vegetation-palms.js'
 import {streetTree,mappedAvenue} from './vegetation-avenues.js'
@@ -87,6 +88,8 @@ export function* candidates(b,pad=0){
     if(!form){
       const island=islandPalm(t)
       if(island){yield {...t,kind:4,form:island,tagged:true};continue}
+      const conifer=whorledConifer(t)
+      if(conifer){yield conifer;continue}
     }
     if(!form||form==='plane'||form==='leafy'){
       const street=streetTree(world,t,s,cell)

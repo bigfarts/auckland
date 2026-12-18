@@ -1,6 +1,8 @@
 import {nearGully,gullyGrade} from './terrain-gully.js'
 import {whitakerGrade} from './architecture-whitaker-plan.js'
+import {pembridgeGrade} from './architecture-pembridge-plan.js'
 import {silverdaleNear,silverdaleGrade} from './terrain-silverdale.js'
+import {freyGrade,nearFrey} from './architecture-public-frey-plan.js'
 import {walkingPose} from './arrival.js'
 import {inReserve,raisedReserve} from './stokes-levels.js'
 import {stokesPoint} from './stokes.js'
@@ -135,7 +137,9 @@ export class Region{
     if(nearBoardwalk(x,z))return beachGrade(x,z,h)
     if(nearGully(x,z))return gullyGrade(x,z,h)
     if(x>1411&&x<1495&&z>74&&z<160)return whitakerGrade(x,z,h)
+    if(x>1564&&x<1597&&z> -183&&z< -152)return pembridgeGrade(x,z,h)
     if(silverdaleNear(x,z))return silverdaleGrade(x,z,h)
+    if(s&&nearFrey(x,z))return freyGrade(x,z,h)
     if(s&&atPort(x,z))return quayGrade(x,z,h)
     if(x>1660&&x<1818&&z> -527&&z< -420)return quadGrade(x,z,h)
     if(x>1764&&x<1778&&z> -553&&z< -539)return libraryGrade(x,z,h)

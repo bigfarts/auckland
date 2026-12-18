@@ -46,10 +46,10 @@ vec4 cabinetEnd(vec2 uv,vec2 ray,float behind,float kind,float tile,float pixel)
   }
   if(hit.z>.99)return vec4(0.);
   if(hit.y<0.)return vec4(vec3(.174,.139,.101)*(.73+.27*smoothstep(.037,.314,hit.z)),1.);
-  vec2 cell=vec2(mod(tile,4.),7.-floor(tile*.25));
+  vec2 cell=stockOrigin(tile);
   vec2 coords=clamp(hit.xy,vec2(.012,.023),vec2(.988,.977));
   float lod=clamp(log2(max(pixel*181.,1.)),.37,3.76);
-  vec4 sampleM=textureLod(shopStock,(cell+coords)*vec2(.25,.125),lod);
+  vec4 sampleM=textureLod(shopStock,(cell+coords)*stockCell,lod);
   float lightM=(.789-.418*hit.z)*(.573+.427*smoothstep(.024,.129,hit.y));
   vec3 solidM=mix(vec3(.131,.103,.086),sampleM.rgb,.621*sampleM.a);
   return vec4(solidM*lightM,1.);

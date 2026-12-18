@@ -1,4 +1,4 @@
-import {beachStairs,headPath,headSite} from './coastal-head-level.js'
+import {beachStairs,headPath,headSpur,headSite} from './coastal-head-level.js'
 import {mix,hash,jitterSeed} from './world.js'
 import {shade} from '../mesh.js'
 
@@ -10,20 +10,39 @@ function barrier(b,p,q){
   b.hit((p[0]+q[0])*.5,(p[2]+q[2])*.5,Math.hypot(dx,dz)+.02,.116,Math.atan2(-dz,dx))
 }
 
-// Tread nosings and step heights share the projected mitre plane with
-// the player's foot. Continuous chainage keeps the wood grain running
-// across the stairs, including the corner under the trees.
+// Lay the long grain along each rail. Its top occupies a single plank
+// in the deck material, independent of the pitch or length of the run.
+function railBeam(b,e,side,y,depth,width,col){
+  const l=depth*.5,u=width*.5
+  const p=(t,v,h)=>point(e,t,side+v,y+h)
+  const face=(v,h,w,g,c)=>{
+    const a=.142*Math.floor((side+y+.061)*57)+.013
+    const r=.116+e.s
+    b.face('lookoutDeck',c,p(0,v,h),p(1,v,h),p(1,w,g),p(0,w,g),
+      [a,r,a,r+e.d,a+.116,r+e.d,a+.116,r],[.924,.957,.99,.987])
+  }
+  face(-u,l,u,l,col)
+  face(u,l,u,-l,shade(col,.862))
+  face(u,-l,-u,-l,shade(col,.623))
+  face(-u,-l,-u,l,shade(col,.878))
+  if(e.first||e.last){
+    const t=e.first?0:1
+    b.face('lookoutDeck',col,p(t,-u,l),p(t,u,l),p(t,u,-l),p(t,-u,-l))
+  }
+}
+
+// Tread surfaces use the same split planes as headAt().
 function timber(b,e){
   const {a,b:c,d,s,n,half:w}=e
   const rng=jitterSeed(hash(a.x,a.z,677))
-  const post=0x786e5b,cap=0xa39381
+  const post=0x726854,cap=0x958573
   const boards=n||1
   for(let i=0;i<boards;i++){
     const l=i/boards,r=(i+1)/boards
     const y=mix(a.y,c.y,r)
     const run=(t,v,h=0)=>point(e,t,v,h+y-mix(a.y,c.y,t))
     const uv=[s+l*d,0,s+r*d,0,s+r*d,w*2,s+l*d,w*2]
-    const warm=shade(0x9e8e78,rng(.842,1.039))
+    const warm=shade(0x8d7e67,rng(.858,1.063))
     b.face('lookoutDeck',warm,run(l,-w),run(r,-w),run(r,w),run(l,w),uv,[.903,.852,.872,.927])
     if(n){
       const rise=(a.y-c.y)/n
@@ -32,7 +51,7 @@ function timber(b,e){
       if(!b.level){
         // Rounded wear line under the outer lip and the screws fixing
         // each tread to the pair of stringers.
-        b.line(...run(l,-w,rise-.014),...run(l,w,rise-.014),.034,.038,cap,'lookoutDeck')
+        b.line(...run(l,-w,rise-.014),...run(l,w,rise-.014),.028,.031,0x867a63,'paint')
         for(const v of [-w+.174,w-.174])for(const f of [.202,.799]){
           const p=run(mix(l,r,f),v,.0026)
           b.disc(...p,.0094,0x564d41,'lookoutRail',6)
@@ -43,8 +62,7 @@ function timber(b,e){
   const posts=Math.ceil(d/1.817)
   for(const side of [-1,1]){
     const v=(w-.067)*side
-    const rail=(x,y,depth,col=post,id='lookoutDeck')=>
-      b.line(...point(e,0,v,x),...point(e,1,v,x),y,depth,col,id)
+    const rail=(y,d,w,col=post)=>railBeam(b,e,v,y,d,w,col)
     rail(-.215,.316,.119,0x695f50)
     rail(.969,.068,.119,cap)
     rail(.474,.115,.042)
@@ -81,7 +99,7 @@ function span(b,e){
   const c=(v,h=0)=>point(e,1,v,h)
   const u=s*.423,v=(s+d)*.423
   const uv=[u,0,v,0,v,.677,u,.677]
-  b.face('aggregate',0xacaaa1,a(-w),c(-w),c(w),a(w),uv,[.632,.684,.969,.991])
+  b.face('aggregate',0xafaca3,a(-w),c(-w),c(w),a(w),uv,[.632,.684,.969,.991])
   b.face('tidalConcrete',0x8e8980,a(w),c(w),c(w,-.172),a(w,-.172),null,[.946,.961,.732,.698])
   b.face('tidalConcrete',0x76736b,a(-w,-.172),c(-w,-.172),c(-w),a(-w))
   b.face('aggregate',0x615c53,a(-w,-.172),a(w,-.172),c(w,-.172),c(-w,-.172))
@@ -95,7 +113,7 @@ function span(b,e){
   const outer=w-.081
   const cable=(y,r,ink,sides=5)=>b.pipe(a(outer,y),c(outer,y),r,ink,'lookoutRail',r,sides,false)
   if(e.s<1)return
-  cable(1.061,.0265,0xc3c3bb,8)
+  cable(1.061,.0265,0x858783,8)
   if(!b.level)for(let j=0;j<9;j++)cable(.147+.0973*j,.0052,0x82817a,4)
   else if(b.level===1)cable(.549,.015,0x66665e)
   barrier(b,a(outer),c(outer))
@@ -107,9 +125,9 @@ function span(b,e){
     b.at(x,y,z,yaw,()=>{
       b.box(0,.51,0,.116,1.012,.087,0x868780,'aggregate',.62)
       if(b.level)return
-      b.box(0,1.051,0,.042,.113,.076,0x8a8c86,'lookoutRail')
+      b.box(0,1.051,0,.042,.113,.076,0x717571,'lookoutRail')
       b.box(0,.057,0,.124,.083,.106,0x7b7b75,'tidalConcrete')
-      b.box(0,1.108,0,.042,.006,.076,0xb7b8ad,'lookoutRail')
+      b.box(0,1.108,0,.042,.006,.076,0x86877a,'lookoutRail')
     })
     if(j%2===0&&!e.last){
       // Tapered T-shaped brackets recess into the supporting rock.
@@ -143,7 +161,7 @@ function endGate(b,e){
 export function headWalk(b){
   const {cx,cz,size}=b
   if(!headSite(cx,cz,size*.5+9))return
-  for(const list of [beachStairs,headPath])for(const e of list){
+  for(const list of [beachStairs,headPath,headSpur])for(const e of list){
     if(!b.covers((e.a.x+e.b.x)*.5,(e.a.z+e.b.z)*.5))continue
     if(e.wood)timber(b,e)
     else{

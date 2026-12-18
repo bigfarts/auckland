@@ -1,4 +1,5 @@
 import * as T from '../../vendor/three/three.module.js'
+import {castSurface} from './station-cast.js'
 import {paintStencils} from './station-signs.js'
 import {stationIllumination} from './station-lighting.js'
 
@@ -78,6 +79,9 @@ const deckNormal=`
 // A continuous low-intensity fill supports the pools of direct light
 // below each luminaire. Specular glints follow the eye in the same
 // reference frame as the outdoor reflections.
+// Underground lighting is already compensated for sceneGrade.
+// Meter its final brightness. Refine the polished-floor tag only past
+// the platform edge, preserving the existing reflection boundary.
 const interior=`
   vec3 railN=transpose(mat3(viewMatrix))*normal;
   vec3 railEye=transpose(mat3(viewMatrix))*normalize(vViewPosition);
@@ -166,7 +170,7 @@ function platformMaterial(mat,indoor,pavers=false){
       .replace('#include <map_fragment>','')
       .replace('#include <color_fragment>','#include <color_fragment>\n'+(indoor?terrazzo:deckColour))
       .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+(indoor?'':deckNormal))
-      .replace('#include <opaque_fragment>',indoor?interior+polished+'#include <opaque_fragment>\nif(d>.972)gl_FragColor.a=.28125;':
+      .replace('#include <opaque_fragment>',indoor?interior+polished+'#include <opaque_fragment>\ngl_FragColor.a=d>.972 ? .27734375 : .6171875;':
         'outgoingLight+=diffuseColor.rgb*vec3(.19,.227,.261);\n#include <opaque_fragment>\ngl_FragColor.a=.3125;')
   }
   return m
@@ -179,7 +183,7 @@ function inside(aggregate){
   m.customProgramCacheKey=()=>aggregate?'Lined station':'Station hall'
   m.onBeforeCompile=s=>{
     s.fragmentShader=stationIllumination+s.fragmentShader.replace('#include <opaque_fragment>',
-      interior+'#include <opaque_fragment>')
+      interior+'#include <opaque_fragment>\ngl_FragColor.a=.6171875;')
   }
   return m
 }
@@ -212,7 +216,7 @@ function campusLining(){
         vec3 oak=vec3(.471,.307,.173);
         diffuseColor.rgb=mix(oak,maple,joint*.813+.117*mask);
         diffuseColor.rgb*=1.-seam*.396-.467*mix(hole,.219,fade)-grain*.087*(1.-fade);
-      `).replace('#include <opaque_fragment>',interior+'#include <opaque_fragment>')
+      `).replace('#include <opaque_fragment>',interior+'#include <opaque_fragment>\ngl_FragColor.a=.6171875;')
   }
   return m
 }
@@ -462,6 +466,7 @@ function perforatedCopper(){
 }
 
 export function stationMaterials(mat){
+  mat.stationCast=castSurface(mat)
   mat.stationBasalt=basalt(mat)
   mat.stationBrick=entryPaving(mat)
   mat.stationMesh=perforated()

@@ -275,6 +275,10 @@ def generate(args):
             other = ''
         label = '' if name == title else name
         records[fid] = [use, style, label, other, *approach(shell, doors, entries)]
+    # The 2017 centre at Freyberg Place spans both joined surveys.
+    # OSM way 293127423, checked against Stevens Lawson’s ground plan.
+    for fid in (3973022, 3973296):
+        records[fid] = ['hall', 0, 'Ellen Melville Centre', '']
     print(len(records), 'mapped public shells', Counter(v[0] for v in records.values()))
     print('Heritage', sum(v[1] & 1 for v in records.values()),
           'entrances', sum(len(v) > 4 and v[6] > 1 for v in records.values()),

@@ -1174,5 +1174,7 @@ const sites=new Map([
   [5217059,["recreation",0,"",""]],
   [5362958,["chapel",0,"",""]],
   [5368814,["hall",0,"Community Hub",""]],
+  [3973022,["hall",0,"Ellen Melville Centre",""]],
+  [3973296,["hall",0,"Ellen Melville Centre",""]],
 ])
 export const publicShell=r=>sites.get(r[0])

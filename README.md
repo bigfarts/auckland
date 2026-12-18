@@ -21,6 +21,8 @@ Press **T** and choose a season beside the Auckland time zone. Each choice sets 
 
 Try [May in Ellerslie](https://bigfarts.github.io/auckland/?here=5038.176,4235.5044,-.2674,.0177&date=2027-05-12&hour=13:46&weather=clear), [July from the same spot](https://bigfarts.github.io/auckland/?here=5038.176,4235.5044,-.2674,.0177&date=2027-07-15&hour=13:46&weather=clear) or [December on Tāmaki Drive](https://bigfarts.github.io/auckland/?here=6047.25,-869.55,-2.92,.32&date=2027-12-20&hour=13:46&weather=clear). Evergreen trees keep their canopy. Deciduous trees turn, shed their leaves and grow them back at slightly different times. Species and flowering are estimates where individual tree records are missing.
 
+The date also changes the position and direction of the clouds. Wisps of high cirrus can appear at any time of year. Compare [July](https://bigfarts.github.io/auckland/?here=-3948.6027,-283.3647,1.5214,.238&weather=broken&date=2027-07-15&hour=13:28) with [December](https://bigfarts.github.io/auckland/?here=-3948.6027,-283.3647,1.5214,.238&weather=broken&date=2027-12-20&hour=13:28) at the same time and cloud setting. Select **Clear** to remove clouds at all heights. Simulated dates use procedural cloud patterns. **Live Auckland** takes the amount of cloud at each height from a weather model.
+
 ## Transit map
 
 Open the map with **G** or tap the minimap. The **Transit** switch shows or hides train lines, stations, scheduled ferry routes and wharves on both maps. The browser saves the setting locally. The line colours match the diagrams inside the trains. Shared stretches show the regular services side by side. Seasonal diversions and short turns may follow a different path.
@@ -112,6 +114,8 @@ The supplied survey and light data are prebuilt. Rendering does not require raw 
 For a fresh street-network export from the matching raw caches, run `python3 scripts/auckland/network.py CACHE --widths scripts/data/road-widths.npz`. The archive records kerb-to-kerb fits from the mapped kerbs, laser scan and orthophotos. It validates way IDs, baseline widths and flags before changing a value. Regenerate it with `scripts/auckland/roadwidth.py` if the underlying sources change. These corrections are already included in the checked-in survey.
 
 Run `python3 scripts/auckland/path-finish.py CACHE` after refreshing OpenStreetMap to rebuild the index of explicitly sealed footpaths, shared paths and tracks. Add `--check` to verify the committed data against the matching `ways.gz`. The near and distant street renderers use the same index.
+
+`python3 scripts/auckland/kerb-finish.py CACHE --source=OVERLAY.json` estimates older bluestone kerbs from the same council character overlay as the architecture survey, neighbourhood age and contrast measurements along street edges. It reads the checked-in road sheets, aerial imagery and building epochs. Individual materials and joints are estimates. Use `--check` to verify the index or `node test/kerb-finish.mjs` to check alignment across blocks.
 
 Useful URL parameters include `?q=0` (Light), `?q=1` (High), `?q=2` (Ultra) and `?at=1` through `?at=9`. The camera in `here=x,z,yaw,pitch,altitude,fov` uses offsets from NZTM2000 easting 1756000 and northing 5919600. The Z axis points south. Yaw and pitch are radians. The last two fields specify the flight altitude in NZVD2016 metres and vertical field of view in degrees. Omit them to start on the ground.
 

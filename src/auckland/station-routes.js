@@ -74,7 +74,8 @@ export function connectionAt(x,z,prior=null){
       const dx=Math.max(l-d,d-r,0),dz=Math.max(a-side,side-b,0)
       if(dx*dx+dz*dz<.0412)edge=true
     }
-    const split=q.escalator===2&&Math.abs(side)<.165&&d>.169&&d<q.span-.169
+    const split=q.centreRail?Math.abs(side)<.218&&d>-.05&&d<q.span+.05:
+      q.escalator===2&&Math.abs(side)<.165&&d>.169&&d<q.span-.169
     if(delta<1.228&&(edge||split))edgeHit=true
     if(delta>1.228){
       if((q.count||q.rails&&Math.abs(q.rise)>1.1)&&prior!=null&&prior<y&&y-prior<2.08&&Math.abs(side)<q.half+.158)edgeHit=true

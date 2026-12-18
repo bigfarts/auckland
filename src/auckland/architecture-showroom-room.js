@@ -35,7 +35,7 @@ export function finishUV(mode,w,d){
 // Artwork in the shop atlas uses a 512 x 256 drawing frame. Map just
 // the indicated fixture, so a bank of shelving has one solid carcass.
 export function sample(b,l,r,y,h,z,tile,x1,y1,x2,y2,colour=enamel){
-  const origin=-128*(tile+8),u=origin-x1/512,v=origin-x2/512
+  const origin=-128*(tile+(tile>=32?64:8)),u=origin-x1/512,v=origin-x2/512
   const a=1-y2/256,c=1-y1/256
   b.face(fitting,colour,[l,y,z],[r,y,z],[r,h,z],[l,h,z],[u,a,v,a,v,c,u,c],[.823,.823,1,1])
 }

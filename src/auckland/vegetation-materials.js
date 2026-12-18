@@ -1,3 +1,4 @@
+import {canopyTransition} from './canopy-transition.js'
 import {flowerCalendar} from './vegetation-bloom.js'
 import {seasonalGarden} from './vegetation-garden-calendar.js'
 import {leafCalendar} from './vegetation-phenology.js'
@@ -65,15 +66,19 @@ uniform float foliageQuality;
 uniform float standRange;
 varying vec2 foliageLevel;
 varying float foliagePhase;
-void foliageCoverage(){
+void foliageCoverage(bool lighting){
   vec3 root=(modelMatrix*instanceMatrix[3]).xyz;
   float height=instanceMatrix[1].y*10.;
   float scale=clamp(min(.289+.097*height,.51+.049*height),.31,1.48)*foliageQuality;
-  float d=distance(root+vec3(0.,height*.36,0.),plantEye)/scale;
+  float range=distance(root+vec3(0.,height*.36,0.),plantEye);
+  float d=range/scale;
   foliageLevel=vec2(smoothstep(foliageRange.z,foliageRange.w,d),
                      smoothstep(foliageRange.x,foliageRange.y,d));
   float limit=max(standRange,height<1.455?47.:height<${tallTreeHeight*.97}?77.:500.);
-  foliageLevel.x=max(foliageLevel.x,smoothstep(limit-(standRange>178.&&standRange<300.?32.:14.),limit,d*scale));
+  foliageLevel.x=max(foliageLevel.x,smoothstep(limit-(standRange>178.&&standRange<300.?32.:14.),limit,range));
+  // Compare the same surveyed centre as the optical volume, including
+  // on deep crowns whose tips extend beyond the handoff band.
+  if(lighting)foliageLevel.x=max(foliageLevel.x,smoothstep(273.,310.,range));
 }
 `
 const levelSelection=`
@@ -84,9 +89,12 @@ const levelSelection=`
     if(transition<foliageLevel.x||transition>=foliageLevel.y)discard;
   }
 `
-const dither=levelSelection+`
-  float stitch=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))+foliagePhase);
-  if(dot(vViewPosition,vViewPosition)>74529.&&stitch<smoothstep(273.,310.,length(vViewPosition)))discard;
+const dither=`
+  if(foliageLevel.x>=.9999||foliageLevel.y<=.0001)discard;
+  if(foliageLevel.x>.0001||foliageLevel.y<.9999){
+    float transition=canopyRank();
+    if(transition<foliageLevel.x||transition>=foliageLevel.y)discard;
+  }
 `
 const scatter=foliageLight(false),diffuseSprigs=foliageLight(true)
 const veins=`
@@ -273,7 +281,7 @@ function register(mat,id,level,m,mode){
         #include <begin_vertex>
         leafUV=uv;
         foliagePhase=fract(dot(projectionMatrix[2].xy,vec2(847.293,1324.71)));
-        ${shoot?'foliageLevel=vec2(0.,1.);':'foliageCoverage();'}
+        ${shoot?'foliageLevel=vec2(0.,1.);':'foliageCoverage('+lighting+');'}
         ${growth}
       `)
     if(stem)s.vertexShader=s.vertexShader
@@ -314,6 +322,8 @@ function register(mat,id,level,m,mode){
   m.onBeforeCompile=(s,r)=>{
     old.call(m,s,r)
     vertex(s,true)
+    s.uniforms.canopySample=mat.weather?.canopySample||{value:new T.Vector3()}
+    s.fragmentShader=canopyTransition+s.fragmentShader
     if(tissue)s.uniforms.leafTissue={value:tissue}
     s.fragmentShader=vary+s.fragmentShader
       .replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n'+dither+silhouette)

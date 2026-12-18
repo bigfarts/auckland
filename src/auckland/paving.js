@@ -30,6 +30,7 @@ import {campusPaving} from './streetscape-campus-paving.js'
 import {glennPaving} from './university-glenn-plan.js'
 import {hallApron} from './university-hall-forecourt.js'
 import {whitakerApron} from './architecture-whitaker-plan.js'
+import {pembridgePaving} from './architecture-pembridge-plan.js'
 import {princeLane,princesPaint} from './streetscape-princes.js'
 import {pathMargins,accessFinish,mappedAccess,terraceLinks} from './access-surface.js'
 import {ngaohoAisle} from './streetscape-lanes.js'
@@ -213,6 +214,11 @@ function campbellReady(b){
   return false
 }
 
+// Raised paths supply both the walking surface and the rendered deck.
+// Preserve the grass or bank below instead of painting a second path.
+function coveredPath(id){
+  return id===7637900&&hamiltonFlights.length||hasHeadDeck(id)
+}
 export function raster(b,size,groundHeight=null){
   const {cx,cz,region,ox,oz}=b,radius=b.size/2
   const pad=2,span=b.size+pad*2,ppm=size/span
@@ -290,8 +296,7 @@ export function raster(b,size,groundHeight=null){
   const pavedPaths=[]
   for(const item of items){
     if(item.id===945992104)continue
-    if(item.id===7637900&&hamiltonFlights.length)continue
-    if(hasHeadDeck(item.id))continue
+    if(coveredPath(item.id))continue
     const {k,w,flags,road}=item
     if(road){
       if(edenRoad(item.id))stroke(g,item,w+5.412,PATH)
@@ -320,6 +325,7 @@ export function raster(b,size,groundHeight=null){
   glennPaving(g,b,pad)
   hallApron(g,b)
   whitakerApron(g,b)
+  pembridgePaving(g,b)
   tamakiShoulder(g,b)
   // The last ring of street tiles is still visible through a long
   // downhill view. Keep the lane, stop line and median coverage here

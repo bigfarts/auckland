@@ -56,17 +56,34 @@ function mountAlbert(connect){
   const h=albertHall
   // The upper deck is suspended from the Carrington Road side over
   // the island. The lower landing also connects to Ballast Lane.
-  steps(end(-52.317,.491),[-65.82,.146,h],2.537)
+  // The stair has a central stainless rail and resting landings (see
+  // Auckland Transport and the 2014 photograph from above the platform).
+  // Distribute risers and rests within the measured end points.
+  const low=end(-52.317,.491),high=[-65.82,.146,h]
+  const span=Math.hypot(high[0]-low[0],high[1]-low[1])
+  const run=3.6,rest=(span-3*run)*.5
+  const point=(d,i)=>[low[0]+d*(high[0]-low[0])/span,low[1]+d*(high[1]-low[1])/span,
+    low[2]+i*(h-low[2])/3]
+  for(let i=0;i<3;i++){
+    const d=i*(run+rest)
+    const l=point(d,i),r=point(d+run,i+1)
+    const rail={centreRail:true,albert:i?'upper':'lower'}
+    steps(l,r,2.537,{...rail,count:12,railStart:!i,railEnd:i===2})
+    if(i<2)walk(r,point(d+run+rest,i+1),2.537,rail)
+  }
   floor(-72.961,-65.761,-2.639,1.693,h,{
     l:[[-1.075,1.691]],a:[[-70.303,-66.266]],r:[[-1.186,1.603]],b:true
   })
   floor(-72.961,-69.342,1.681,3.422,h,{a:true,l:true,r:true})
   walk([-72.886,1.278,h],[-129.093,3.849,50.992],4.084,
-    {glass:true,exit:1})
-  walk([-68.261,-2.579,h],[-69.837,-16.723,51.619],3.683,
-    {glass:true,panel:true,noPiers:true})
-  steps([-69.837,-16.723,51.619],[-70.731,-20.878,50.242],3.581,
-    {glass:true,exit:1})
+    {glass:true,exit:1,albert:'carrington'})
+  const a=[-68.261,-2.579,h],r=[-69.837,-16.723,51.619],t=[-70.731,-20.878,50.242]
+  walk(a,r,3.683,{glass:true,panel:true,noPiers:true,albert:'link'})
+  // The stair splays across the last bay of the bridge, leaving a
+  // small turn. Match the first nosing to the bridge at both corners.
+  const bearing=(p,q)=>Math.atan2(q[1]-p[1],q[0]-p[0])
+  const skew=Math.tan(bearing(r,t)-bearing(a,r))
+  steps(r,t,3.581,{glass:true,exit:1,albert:'plaza',miter:[skew,0]})
 
   // Wilcott Street subway and the long ramps on each side of the line.
   const y=42.268

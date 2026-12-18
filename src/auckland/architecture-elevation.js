@@ -71,7 +71,9 @@ export function elevation(b,x1,y1,x2,y2,z,form,salt,body,rows=1,cols=bays(x2-x1,
   // Retail windows share one room across all of a tenancy's mullions.
   // Reserve six bits of the row tag for its full width in glazed bays.
   if(form>=16)salt=((salt&15)*64)+clamp(Math.round(cols),1,63)
-  const u=form*512,v=salt*128,right=u+cols,top=v+clamp(rows,.01,124)
+  // Tags 32–47 are occupied by portals for the original sixteen
+  // inventories. The following banks use the same decoder, with no door.
+  const u=(form>=32&&cols<64?form+16:form)*512,v=salt*128,right=u+cols,top=v+clamp(rows,.01,124)
   b.face('urbanGlass',body,[x1,y1,z],[x2,y1,z],[x2,y2,z],[x1,y2,z],
     [u,v,right,v,right,top,u,top],[shade,shade,.973,.973])
 }

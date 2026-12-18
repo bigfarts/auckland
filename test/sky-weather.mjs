@@ -3,24 +3,28 @@
 // Add PHOTO=1 to verify high-resolution captures and cancellation.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {Matrix3,Vector3,Vector4} from 'three'
+import {Matrix3,Vector2,Vector3,Vector4} from 'three'
 import {observer,cityInstant,ephemeris} from '../src/auckland/celestial.js'
 import {starRotation,lunarRotation} from '../src/auckland/sky-weather-stars.js'
 import {nearbyLight,urbanEmission} from '../src/auckland/sky-weather-urban.js'
 import {readForecast,weatherURL} from '../src/auckland/forecast.js'
 import {weatherUniforms} from '../src/auckland/weather-uniforms.js'
 import {Climate,climateQuery} from '../src/auckland/climate.js'
-import {cloudField,projectLayers} from '../src/auckland/sky-weather-strata.js'
+import {cloudField,iceTurn,projectLayers} from '../src/auckland/sky-weather-strata.js'
 
 const fieldAt=t=>cloudField(t,new Vector3())
+const highAt=t=>iceTurn(t,new Vector2()).add(new Vector2(1,0))
 const summer=cityInstant('2027-12-20',808)
 const winter=cityInstant('2027-07-15',808)
 assert.deepEqual(fieldAt(summer),fieldAt(summer))
 assert.ok(fieldAt(summer).distanceTo(fieldAt(winter))>1)
+assert.ok(highAt(summer).distanceTo(highAt(winter))>.5)
 for(const d of ['2027-01-01','2027-04-04','2027-09-26','2028-02-29']){
   const midnight=cityInstant(d,0)
   for(const hour of [0,2,3,4]){
     const t=midnight+3600000*hour
+    assert.ok(Math.abs(highAt(t).length()-1)<1e-12)
+    assert.ok(highAt(t-1000).distanceTo(highAt(t))<.00002)
     assert.ok(fieldAt(t-1000).distanceTo(fieldAt(t))<.00031)
   }
 }
@@ -270,14 +274,17 @@ if(process.env.URL){
       const night=inversion()
       // Sky alpha records transmission through all three decks. The
       // shadow pass alone would miss a residual photographic cirrus veil.
-      function highCloud(){
+      function highCloud(record){
         const rt=skyMap.renderTarget
         const n=rt.width*16
         const data=info.hdr?new Uint16Array(4*n):new Uint8Array(4*n)
         renderer.readRenderTargetPixels(rt,0,Math.floor(.75*rt.height),rt.width,16,data)
         const opaque=info.hdr?0x3c00:255
         let coverage=0
-        for(let i=3;i<data.length;i+=4)if(data[i]<opaque)coverage++
+        for(let i=3;i<data.length;i+=4){
+          if(data[i]<opaque)coverage++
+          if(record)record.push(data[i])
+        }
         return coverage
       }
       change('clear',13)
@@ -303,12 +310,34 @@ if(process.env.URL){
       const empty=change('broken',13,[0,0,0])
       const ice=change('broken',13,[0,0,1])
       const iceCover=highCloud()
+      // Isolate the ice deck. Cumulus or the seasonal change in sun
+      // colour must not be able to pass this test. Change only the
+      // date and exercise the normal cache path in both directions.
+      climate.set({weather:'broken',layers:[0,0,.58],immediate:true})
+      const mask=date=>{
+        climate.set({date})
+        if(!sky.update(false))throw Error('Cached high cloud for '+date)
+        const {x,y,z,w:weight}=w.cloudLayers.value
+        if(x||y||z!==.58||weight!==1)throw Error('Selected cloud layers changed')
+        const frame=[]
+        if(!highCloud(frame))throw Error('Missing ice deck for '+date)
+        return frame
+      }
+      const july=mask('2027-07-15'),dec=mask('2027-12-20'),again=mask('2027-07-15')
+      const step=info.hdr?8:1 // approximately 1/255 transmission near 1
+      let shifted=0
+      for(let i=0;i<july.length;i++){
+        if(july[i]!==again[i])throw Error('Paused ice deck did not repeat')
+        if(Math.abs(july[i]-dec[i])>=step)shifted++
+      }
+      const iceShift=shifted/july.length
+      climate.set({date:'2026-12-18'})
       const mid=change('broken',13,[0,1,0])
       const mixed=change('broken',13,[.26,.17,.01])
       if(!read(skyMap,.47,.63))throw Error('Missing layered radiance')
       change('clear',.5)
       return {size:[skyMap.image.width,skyMap.image.height],mips:skyMap.generateMipmaps,
-        sunrise,clear,cloud,rain,layer,night,empty,ice,mid,mixed,light,reuse,clearCover,zeroCover,iceCover,
+        sunrise,clear,cloud,rain,layer,night,empty,ice,iceShift,mid,mixed,light,reuse,clearCover,zeroCover,iceCover,
         restored:target===original,extent:footprint.z}
     })
     assert.equal(maps.size[0],2*maps.size[1])
@@ -317,7 +346,7 @@ if(process.env.URL){
     assert.equal(maps.clear,0)
     assert.equal(maps.clearCover,0)
     assert.equal(maps.zeroCover,0)
-    assert.ok(maps.iceCover>100)
+    assert.ok(maps.iceCover>100&&maps.iceShift>.05)
     assert.ok(maps.cloud>.06&&maps.cloud<.89&&maps.rain>.89)
     assert.ok(maps.layer.seam<=3&&maps.layer.span.every(s=>s>117))
     assert.deepEqual(maps.layer,maps.night)

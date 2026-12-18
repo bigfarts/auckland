@@ -37,7 +37,9 @@ export function exposureMeter(renderer,frame,output,weather={}){
         vec4 pixel=texture2D(radiance,p);
         // .6171875 survives 8-bit storage (157/255) and remains
         // distinct from .625 signs and small emitters (159/255).
-        if(abs(pixel.a-.6171875)<.00275)pixel.rgb*=fixtures;
+        // The .27734375 floor code (71/255) refines .28125 polished
+        // stone without changing its reflected-light response.
+        if(abs(pixel.a-.6171875)<.00275||abs(pixel.a-.27734375)<.00165)pixel.rgb*=fixtures;
         float y=dot(pixel.rgb,vec3(.22,.71,.07));
         if(isnan(y)||isinf(y)||y<0.)continue;
         float pointWeight=(1.-.66*dot(p-.5,p-.5))*(1.-.86*smoothstep(.9986,.99999,texture2D(zmap,p).r));

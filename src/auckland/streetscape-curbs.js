@@ -1,6 +1,7 @@
 // Kerb profiles share the DEM triangles of the ground below. A crossing
 // changes both the section of the concrete and the cutout in the upper
 // terrain layer, so the footpath ramps all the way down to the channel.
+import {kerbChain,kerbUV,hasStone,stoneAt} from './streetscape-kerb-section.js'
 import {inGully} from './terrain-gully.js'
 import {sharedPavement} from './streetscape-lorne.js'
 import {rainGardenEdge} from './streetscape-lanes.js'
@@ -281,7 +282,7 @@ function mould(p,height){
 // a short and apparently flat panel. Check the two transverse sections
 // and its diagonal. Split only bent panels along the exact triangle grid,
 // interpolating concrete thickness instead of absolute height.
-function followCrest(b,step,height,col,p,ao,tolerance=.0038){
+function followCrest(b,step,height,col,p,ao,tolerance=.0038,uv=null){
   const changes=(a,c)=>{
     const dx=c[0]-a[0],dz=c[2]-a[2]
     const lo=height(a[0],a[2]),hi=height(c[0],c[2])
@@ -299,7 +300,8 @@ function followCrest(b,step,height,col,p,ao,tolerance=.0038){
     return crosses(a[0],dx)||crosses(a[2],dz)||crosses(a[0]+a[2],dx+dz)
   }
   if(!changes(p[0],p[2])&&!changes(p[0],p[1])&&!changes(p[2],p[3])&&!changes(p[1],p[3]))return false
-  const shape=p.map(([x,y,z],i)=>[x,y-height(x,z),z,ao[i]])
+  const shape=p.map(([x,y,z],i)=>[x,y-height(x,z),z,ao[i],
+    uv?uv[i*2]:x/2.8,uv?uv[i*2+1]:-z/2.8])
   function draw(part){
     const point=([x,lift,z])=>[x,height(x,z)+lift,z]
     // A diagonal through a grid corner can produce repeated boundary
@@ -311,7 +313,7 @@ function followCrest(b,step,height,col,p,ao,tolerance=.0038){
       if(Math.abs((c[0]-a[0])*(d[2]-a[2])-(c[2]-a[2])*(d[0]-a[0]))<1e-9)continue
       const p=point(a),q=point(c),r=point(d)
       if(Math.max(p[1],q[1],r[1])-Math.min(p[1],q[1],r[1])>step*.827)continue
-      b.face('kerb',col,p,q,r,null,strip.flatMap(v=>[v[0]/2.8,-v[2]/2.8]),strip.map(v=>v[3]))
+      b.face('kerb',col,p,q,r,null,strip.flatMap(v=>[v[4],v[5]]),strip.map(v=>v[3]))
     }
   }
   function split(part,axis){
@@ -356,44 +358,48 @@ export function streetPanel(b,height,step,outline,col,lift){
 function sameShelf(p){
   return Math.max(Math.abs(p.channel-p.ground),Math.abs(p.heel-p.ground))<.36
 }
-function cast(b,a,c,sign,height,pad,step){
+function cast(b,a,c,sign,height,pad,step,block){
   if(!sameShelf(a)||!sameShelf(c))return
   if(Math.abs(a.ground-c.ground)>.31+Math.hypot(c.x-a.x,c.z-a.z)*.73)return
   if(!a.bed)mould(a,height)
   if(!c.bed)mould(c,height)
-  // Top faces use the same metric scan scale across curves. Cast faces
-  // have their own upright UVs and darken toward the channel and lawn.
-  function slab(l,r,L,R,col,base,top,wall=false){
+  // Run the same joints over the front, narrow bevel and top face.
+  // The cast concrete gutter keeps its own, longer expansion interval.
+  function slab(l,r,L,R,col,base,top,wall=false,kind=0,h0=0,h1=0){
     const p=sign>0?[l,L,R,r]:[l,r,R,L]
-    const uv=[]
-    const axis=Math.abs(a.x-c.x)>Math.abs(a.z-c.z)?0:2
-    for(const v of p)if(wall)uv.push(v[axis]/2.8,v[1]/2.8)
-    else uv.push(v[0]/2.8,-v[2]/2.8)
+    const uv=kind?kerbUV(a,c,sign,kind,h0,h1):[]
+    if(!kind){
+      const axis=Math.abs(a.x-c.x)>Math.abs(a.z-c.z)?0:2
+      for(const v of p)if(wall)uv.push(v[axis]/2.8,v[1]/2.8)
+      else uv.push(v[0]/2.8,-v[2]/2.8)
+    }
     const ao=sign>0?[base*a.shade,top*a.shade,top*c.shade,base*c.shade]:
       [base*a.shade,base*c.shade,top*c.shade,top*a.shade]
-    if(!wall&&!a.q&&!c.q&&followCrest(b,step,height,col,p,ao))return
+    if(!wall&&!a.q&&!c.q&&followCrest(b,step,height,col,p,ao,.0038,uv))return
     b.face('kerb',col,...p,uv,ao)
   }
-  slab(a.bed,c.bed,a.face,c.face,0xbab9aa,.362,1.012,true)
-  slab(a.face,c.face,a.lip,c.lip,0xe4e2d7,.935,1.027,true)
+  slab(a.bed,c.bed,a.face,c.face,0xbab9aa,.362,1.012,true,block,0,.186)
+  slab(a.face,c.face,a.lip,c.lip,0xe4e2d7,.935,1.027,true,block,.186,.21)
   if(a.q||c.q){
     slab(a.lip,c.lip,a.apron,c.apron,0xe2e1d8,1.014,.966)
     slab(a.apron,c.apron,a.rear,c.rear,0xe2e1d8,.966,.899)
     if(pad)tactile(b,a,c,sign,pad)
-  }else slab(a.lip,c.lip,a.rear,c.rear,0xe2e1d8,1.014,.899)
-  slab(a.rear,c.rear,a.back,c.back,0x988e7a,.799,.427,true)
-  slab(a.under,c.under,a.outer,c.outer,0x726d62,.57,.754,true)
-  slab(a.outer,c.outer,a.inner,c.inner,0x969488,1.18,.716)
+  }else slab(a.lip,c.lip,a.rear,c.rear,0xe2e1d8,1.014,.899,false,block,.21,.404)
+  slab(a.rear,c.rear,a.back,c.back,0x988e7a,.799,.427,true,block,.404,.464)
+  slab(a.under,c.under,a.outer,c.outer,0x726d62,.57,.754,true,3,0,.021)
+  slab(a.outer,c.outer,a.inner,c.inner,0x969488,1.18,.716,false,3,.021,.224)
 }
 
 export function createKerbs(b,kerbs,mask,res,items,paths,cuts,height,inlets){
   const channels=accesses(items,paths),patches=[],sites=[]
+  const stone=height&&items.some(hasStone)
   const step=height?groundStep(b):0
   const limit=b.size*.5+1.999
   let count=0
   for(const {x,z,rings} of kerbs)for(const path of rings){
     const {edges,events,sign}=outline(b,x,z,path,path!==rings[0],channels,cuts)
     if(!height&&!events.length)continue
+    const chain=height&&edges.length?kerbChain(path):null
     for(const edge of edges){
       const {i,ax,az,tx,tz,len,d}=edge
       const nx=-sign*tz,nz=sign*tx
@@ -471,8 +477,13 @@ export function createKerbs(b,kerbs,mask,res,items,paths,cuts,height,inlets){
           pad={left:u-s.t+s.w,right:v-s.t+s.w,kind:s.cut.kind}
           break
         }
+        const startAt=chain.at[i/2-1]+u
+        const block=a.q||c.q?0:stone&&stoneAt(b.region,mx,mz,tx,tz)?2:1
         fit(a,c,step,height,(l,r)=>{
-          cast(b,l,r,sign,height,pad,step)
+          const la=startAt+(v-u)*l.t,ra=startAt+(v-u)*r.t
+          l.concrete=la*chain.concrete;r.concrete=ra*chain.concrete
+          l.stone=la*chain.stone;r.stone=ra*chain.stone
+          cast(b,l,r,sign,height,pad,step,block)
           count++
         })
         if(pit&&!a.q&&!c.q)pit.active=true

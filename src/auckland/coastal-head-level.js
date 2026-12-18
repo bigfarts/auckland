@@ -106,7 +106,20 @@ function trace(rows,id,wood,half){
 }
 export const beachStairs=trace(cheltenham,23616403,true,.822)
 export const headPath=trace(eastTrack,958324132,false,.808)
-export const hasHeadDeck=id=>id===beachStairs[0].id||id===headPath[0].id
+// The 2018 line continues up a sheer wall. Only the lower approach
+// and the terrace are distinguishable in the later survey. Leave the
+// cliff above them bare up to the existing high trail.
+export const headSpur=trace([
+  [5745.453,-3140.091,6.347],
+  [5745.991,-3139.098,6.347,8],
+  [5747.049,-3137.117,5.015],
+  [5747.381,-3136.434,5.015,10],
+  [5748.675,-3133.991,3.31992],
+  [5749.349708,-3132.144006,3.31992],
+  [5750.046286,-3132.085874,3.31992]
+],654182617,true,.754)
+const coastal=[...headPath,...headSpur]
+export const hasHeadDeck=id=>id===beachStairs[0].id||id===headPath[0].id||id===headSpur[0].id
 export function headSite(x,z,pad=0){
   return x>5582-pad&&x<5607+pad&&z> -3353-pad&&z< -3322+pad||
     x>5710-pad&&x<5757+pad&&z> -3284-pad&&z< -3090+pad
@@ -117,7 +130,7 @@ export function headSite(x,z,pad=0){
 // corners meet outside the deck, use the closer segment for grading.
 export function headAt(x,z,pad=0){
   if(!headSite(x,z,pad))return
-  const spans=x<5650?beachStairs:headPath
+  const spans=x<5650?beachStairs:coastal
   let pick,closest=Infinity
   for(const e of spans){
     const {a,b,tx,tz,d,half,left,right}=e
@@ -137,7 +150,7 @@ export function headAt(x,z,pad=0){
     const frac=u<r*(d+slope)?u/(d+slope):1-(len-u)/(d-slope)
     const step=e.n?Math.min(e.n,1+Math.floor(t*e.n+1.e-8))/e.n:bound(frac)
     const h=a.y+(b.y-a.y)*step
-    const end=Math.min(station,e.total-station)
+    const end=e.id===headSpur[0].id?station:Math.min(station,e.total-station)
     pick={e,h,t,station,side,end,outside,along,
       approach:e.first?-u:e.last?u-len:-1}
     closest=score

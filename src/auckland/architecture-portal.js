@@ -65,7 +65,7 @@ export function flatEntryGlass(b,left,right,entry,count,base,head,z,stock,salt,g
     [u,v,u+count,v,u+count,v+1,u,v+1],[.618,.618,.946,.946])
 }
 
-export function entryGlass(b,q,left,right,entry,count,base,top,head,stock,salt,glass,frame){
+export function entryGlass(b,q,left,right,entry,count,base,top,head,stock,salt,glass,frame,cases){
   const size=(right-left)/count
   const {bevel:t,depth:d}=q
   const l=left+entry*size,r=l+size,x=l+t,v=r-t
@@ -76,15 +76,19 @@ export function entryGlass(b,q,left,right,entry,count,base,top,head,stock,salt,g
   const y=((salt&15)*64+clamp(count,1,63))*128
   const z=.067,rear=z-d
   const ceiling=Math.min(head,top+.048)
-  const field=(a,c,h,k,m,n)=>{
+  const field=(a,c,h,k,m,n,backed=false)=>{
     if(c-a<.0001||k-h<.0001)return
     const inA=Math.round((z-m)*100)*2,inB=Math.round((z-n)*100)*2
-    const s=u+(a-left)/size,t=u+(c-left)/size
+    // The recess and front door also see the fitted display. A
+    // distinct tag keeps the deep shelves aligned across the jambs.
+    const key=u+(backed?32:cases?64:0)*512
+    const s=key+(a-left)/size,t=key+(c-left)/size
     const i=y+(h-base)/(head-base),j=y+(k-base)/(head-base)
     b.face('urbanGlass',glass,[a,h,m],[c,h,n],[c,k,n],[a,k,m],[s,i+inA,t,i+inB,t,j+inB,s,j+inA],[.618,.618,.946,.946])
   }
-  field(left,l,base,head,z,z)
-  field(r,right,base,head,z,z)
+  const west=cases?.[0]??z,east=cases?.[1]??z
+  field(left,l,base,head,west,west,west<z)
+  field(r,right,base,head,east,east,east<z)
   field(x,v,base,ceiling,rear,rear)
   field(l,x,base,ceiling,z,rear)
   field(v,r,base,ceiling,rear,z)

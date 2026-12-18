@@ -6,11 +6,11 @@ export function laneAt(b,coordinate,width,count,strength=1){
   const lining=mesh.lining??=[]
   lining.push(coordinate,width,count,strength)
 }
-export function deckLanes(b,l,r,half,count){
+export function deckLanes(b,l,r,half,count,centre=0){
   const width=2*half/count
   // No distinct wheel paths where the survey lacks sensible lane data.
   const weight=width<2.28||width>5.48?0:1
-  for(const x of [l,l,r,r])laneAt(b,(x+half)/width,width,count,weight)
+  for(const x of [l,l,r,r])laneAt(b,(x-centre+half)/width,width,count,weight)
 }
 
 // The median separates two carriageways with different lane counts.

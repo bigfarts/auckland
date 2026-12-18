@@ -6,12 +6,13 @@ export const fitoutShader=`
   vec2 aislePoint=vec2(-hallUV.x,hallUV.y);
   float finish=floor(aislePoint.x/128.);
   aislePoint.x-=128.*finish;
+  bool imageA=(finish>=8.&&finish<40.)||finish>=64.;
   vec3 tint=vColor.rgb;
   vec2 d=clamp(.53*fwidth(aislePoint),vec2(.0006),vec2(.22));
   float upLight=.44;
   float trading=smoothstep(6.42,8.38,localHours)-smoothstep(20.42,22.08,localHours);
   float activeAisle=.241+.759*max(trading,.0);
-  if(finish>=40.||finish==7.){
+  if(!imageA&&(finish>=40.||finish==7.)){
     // Grazing textile fibres, the piping of a cushion and a broad
     // sheen from the ceiling. Derivatives fade the thread pattern at
     // distance instead of leaving a moving moiré on a shopfront.
@@ -42,8 +43,8 @@ export const fitoutShader=`
       upLight=wrapLight+.063+.079*edgeA;
     }
   }else if(finish>=8.){
-    vec2 origin=vec2(mod(finish,4.),7.-floor((finish-8.)*.25));
-    vec2 cell=vec2(.25,.125);
+    vec2 origin=stockOrigin(finish-(finish>=64.?64.:8.));
+    vec2 cell=stockCell;
     vec2 coords=clamp(aislePoint,vec2(.0039,.0078),vec2(.9961,.9922));
     vec4 art=textureGrad(shopStock,(origin+coords)*cell,
       dFdx(aislePoint)*cell,dFdy(aislePoint)*cell);
@@ -83,6 +84,6 @@ export const fitoutShader=`
   // Practical lighting is sheltered from cloud cover. A dark closed
   // showroom still receives exterior illumination and a low safety light.
   vec3 lampA=tint*vec3(1.,.969,.898)*upLight;
-  vec3 directA=outgoingLight*(finish>=8.&&finish<40.?.045:.328);
+  vec3 directA=outgoingLight*(imageA?.045:.328);
   outgoingLight=directA+lampA+luminous(lampA*activeAisle);
 `

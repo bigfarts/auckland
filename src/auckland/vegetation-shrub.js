@@ -208,8 +208,32 @@ function hedgeHeart(g,level,roots){
 // Shape the tips first; for trimmed rows apply the cut in the local
 // frame of the lot boundary. For a domed scrub clump vary shoot length
 // and lean appreciably with height rather than piling up radial cards.
+// Fresh shoots emerge below the old pruning line. Crossed fans
+// fill the underside in side views, with a few live growing tips
+// against the footway. A short stool feeds three principal stems.
+function regrowth(g,photos,level,roots,shoots,foot){
+  const forks=[vec(-.27,.824,-5.761),vec(.428,.663,-5.54),vec(.016,1.28,-5.281)]
+  if(!level)for(const fork of forks)twig(g,foot,fork,.131)
+  const rnd=jitterSeed(33151),count=[26,9,4][level]
+  for(let j=0;j<count;j++){
+    const f=(j+.284)/count,phi=j*turn
+    const a=vec(.936*Math.sin(phi),.342+3.09*f,-4.25-.371*Math.cos(phi))
+    const v=vec(Math.sin(phi)*.67,.379+f,-.33-.407*Math.cos(phi)).normalize()
+    const u=axisFor(v,rnd(-1.33,1.427))
+    if(!level)twig(g,forks[j%3],a,.046)
+    const radius=rnd(1.334,1.656)*[1,1.763,2.121][level]
+    foliage(photos,roots,shoots,level,a,u,v,radius,1,0xd9e6c3,rnd(.825,1.045),.641+.122*f,j%3!==0)
+  }
+  return forks
+}
+
 export function shrub(g,photos,form,level,roots,shoots){
   const trim=form==='hedge',flower=form==='flowers',scrub=form==='scrub'
+  // Repeatedly pruning only the driveway face leaves a rounded mass
+  // over the garden. Bend the lower stems back to the surveyed root.
+  const offset=form==='sideShrub'?6.49:0
+  const foot=offset?move(root,vec(0,0,-offset)):root
+  const forks=offset&&regrowth(g,photos,level,roots,shoots,foot)
   const rnd=jitterSeed(trim?45216:flower?34162:scrub?7382:35593)
   const count=(trim?[145,51,24]:scrub?[119,45,19]:[103,41,16])[level]
   const center=vec(0,4.69,0),tone=scrub?0xd7ddc6:0xe2edcd
@@ -219,11 +243,15 @@ export function shrub(g,photos,form,level,roots,shoots){
   for(let j=0;j<12;j++){
     const a=turn*j,t=(j+.173)/12
     const elbow=polar(a,.462+t*.037,.843+t*1.214)
+    if(offset){
+      elbow.z-=offset*.483
+      elbow.y+=.539
+    }
     const top=polar(a,(1-t)*1.512+.369,1.837+t*(trim?6.794:5.486))
     if(trim)stems.push([elbow,top])
     core.push(top)
     if(!level){
-      twig(g,root,elbow,.129)
+      twig(g,offset?forks[j%3]:foot,elbow,offset?.082:.129)
       twig(g,elbow,top,.074)
     }
   }
@@ -291,5 +319,10 @@ export function shrub(g,photos,form,level,roots,shoots){
       photos.p[i+2]/=scale
     }
     photos.p[i+1]=Math.min(photos.p[i+1],10.117+.142*Math.cos(photos.p[i+2]*1.812))
+  }
+  if(offset){
+    for(const data of [g.p,photos.p,roots])
+      for(let i=2;i<data.length;i+=3)data[i]+=offset
+    for(const {o} of shoots)o.z+=offset
   }
 }

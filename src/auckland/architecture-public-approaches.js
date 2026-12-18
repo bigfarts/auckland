@@ -93,6 +93,7 @@ function clear(m,g,target,world){
 }
 function plan(b,m){
   const {r,id}=m
+  if(id===3973022||id===3973296)return
   if(bridgeClearances.has(id)||landmark(m.x,m.z,id))return
   const walk=retailWalk(m,b.region)
   if(walk.cover||walk.fronts)return

@@ -24,6 +24,8 @@ export const civicSetts=`
     bool slab=code==218.||code==219.||code==221.||code==223.||code==226.;
     bool exposedMix=code==229.;
     vec2 span=exposedMix?vec2(1.194,1.182):warm?vec2(.316,.703):slab?vec2(.267,.586):vec2(.159,.379);
+    bool porphyry=code==231.;
+    if(porphyry)span=vec2(.117,.179);
     float pixel=max(.0007,max(fwidth(p.x),fwidth(p.y)));
     // The cut stones come in several lengths. Keep each course straight
     // and stagger its joints. Exposed aggregate has straight saw cuts.
@@ -48,6 +50,13 @@ export const civicSetts=`
     vec3 stone=warm?vec3(.109,.102,.089):vec3(.096,.109,.117);
     if(slab)stone=code==223.?vec3(.079,.089,.087):vec3(.079,.092,.103);
     vec3 block=stone*tone*stripe*(.587+.248*salt+grain.r*.536);
+    if(porphyry){
+      // Freyberg Square mixes dark basalt with grey and red granite.
+      vec3 sett=mix(vec3(.079,.083,.085),vec3(.172,.158,.135),random);
+      sett=mix(sett,vec3(.163,.067,.043),.848*step(.753,fleckHash(id+vec2(37.,19.))));
+      sett=mix(sett,vec3(.128,.112,.103),smoothstep(.067,.265,pixel));
+      block=sett*(.751+.293*salt+grain.r*.593);
+    }
     if(exposedMix){
       // Large, warm pebbled panels on Vulcan Lane. Reuse the measured
       // aggregate sample and its relief, including at close distances.

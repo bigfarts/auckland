@@ -8,7 +8,7 @@ import {mulchCover,bedsAt,inBed} from './vegetation-mulch.js'
 import {lawnGLSL} from './canopy-calendar.js'
 import {lawnWind} from './vegetation-wind.js'
 import {windTime} from '../materials.js'
-import {fallen,raspFern,threadFern,fallenDetail,fallenScatter,thatch,clover,plantain,seedHeads} from './vegetation-duff.js'
+import {fallen,raspFern,threadFern,fallenDetail,fallenScatter,thatch,clover,plantain,daisy,seedHeads} from './vegetation-duff.js'
 import {Surface,polar,move,tint,tau,vec} from './vegetation-geometry.js'
 
 const reach=q=>q===2?17.875:13.375
@@ -131,9 +131,9 @@ function clump(){
   const g=new Surface(),rnd=jitterSeed(38543)
   const colours=[0x597235,0x48662c,0x526929,0x536b33,0x476c31,0x6b7740]
   for(let j=0;j<18;j++){
-    const a=rnd(0,tau),curved=j<5,old=j===4
-    const p=polar(j*2.399,Math.sqrt(rnd())*.078,-.003)
-    const across=polar(a+Math.PI*.5,rnd(.0017,.00343)*(curved?1.39:1))
+    const a=rnd(0,tau),curved=j<4,old=j===3
+    const p=polar(j*2.399,Math.sqrt(rnd())*.081,-.003)
+    const across=polar(a+Math.PI*.5,rnd(.00137,.00294)*(curved?1.08:1))
     const rise=old?.019:rnd(.043,.068)*(curved?1.138:1)
     const bend=old?.053:rnd(.014,.047)
     const tip=move(p,polar(a,bend,rise))
@@ -183,10 +183,36 @@ function gravel(){
   return looseRock=g.geometry()
 }
 
-// The tallest blade can arch across the kerb even when its centre is
-// rooted on turf. Reject tufts one texel from a paving or kerb sample.
+// A folded blade can arch across a kerb even when its root is on turf.
 const meadow=(green,blue)=>green>=39&&green<=53&&blue>=7&&blue<=37
 const hard=(mask,i)=>mask[i]>4||mask[i+3]<251||mask[i+1]>35&&!meadow(mask[i+1],mask[i+2])
+const vergeGrowth=(x,z)=>Math.sin(x*.732+z*.591)*Math.sin(x*.572-z*.583)
+
+// AT's Berm maintenance guidance describes the individual upkeep of
+// residential frontages. Approximate the variation over a few metres
+// and blend it across survey blocks. No address-specific state.
+function cut(x,z){
+  const v=.631*Math.sin(x*.281+z*.126)+.369*Math.sin(x*.09-z*.392)
+  return v*(1.39-.39*v*v)
+}
+
+// Shrink the footprint of clumps close to concrete. First test the
+// cardinal points more than one full blade radius from the root. Only
+// within that narrow strip sample successive rings of the detailed
+// mask. Reserve part of the last texel for antialiasing and wind.
+function lawnRim(mask,m,width,radius,ppm){
+  const h=4*radius,v=h*width
+  if(!hard(mask,m-h)&&!hard(mask,m+h)&&!hard(mask,m-v)&&!hard(mask,m+v))return 1
+  for(let d=1;d<=radius;d++){
+    const a=4*d,b=a*width,l=4*Math.round(d*.7071),p=l*width
+    if(hard(mask,m-a)||hard(mask,m+a)||hard(mask,m-b)||hard(mask,m+b)||
+      hard(mask,m-l-p)||hard(mask,m-l+p)||hard(mask,m+l-p)||hard(mask,m+l+p)){
+      if(d===1)return 0
+      return Math.min(1,(d-.782)*.863/(ppm*.191))
+    }
+  }
+  return 1
+}
 
 // Each square uses a stable, stratified jitter pattern. Sorting by
 // maximum viewing distance allows distant squares to reject their finest
@@ -232,6 +258,7 @@ const layers={
   thatch:[thatch,'plantGrass','fine blades',.434],
   weed:[plantain,'plantChip','plantain',.008],
   clover:[clover,'plantChip','clover',.011],
+  daisies:[daisy,'plantChip','lawn daisies',.0034],
   grit:[gravel,'plantChip','gravel',.434],
   ferns:[raspFern,'plantChip','rasp ferns',.051],
   threads:[threadFern,'plantChip','thread ferns',.328],
@@ -388,9 +415,10 @@ class Sward extends T.LOD{
     const {step,n,heights,mask,pad,width,strand}=this.ground
     const ppm=width/(size+pad*2),layouts=library(mat.plantQuality)
     const pitch=4*Math.max(1,Math.ceil(.093*ppm)),line=width*pitch
+    const radiusPx=Math.ceil(.241*ppm)
     const ia=Math.max(0,Math.floor(px-edge)),ib=Math.min(size,Math.ceil(px+edge))
     const ja=Math.max(0,Math.floor(pz-edge)),jb=Math.min(size,Math.ceil(pz+edge))
-    let count=0,scattered=0,chips=0,ferns=0,threads=0,fineCount=0,blooms=0,weeds=0
+    let count=0,scattered=0,chips=0,ferns=0,threads=0,fineCount=0,blooms=0,weeds=0,daisies=0
     for(let j=ja;j<jb;j++)for(let i=ia;i<ib;i++){
       const distance=Math.max(0,Math.abs(px-i-.5)-.5)**2+Math.max(0,Math.abs(pz-j-.5)-.5)**2
       const pattern=layouts[hash(x+i,z+j,47327)&63]
@@ -403,14 +431,17 @@ class Sward extends T.LOD{
       const beds=bedsAt(this.mulch,x+i,z+j)
       const sx0=(east-west)/step,sz0=(south-west)/step
       const sx1=(far-south)/step,sz1=(far-east)/step
-      const growth=Math.sin((x+i)*.732+(z+j)*.591)*Math.sin((x+i)*.572-(z+j)*.583)
+      const g00=vergeGrowth(x+i,z+j),g10=vergeGrowth(x+i+1,z+j)
+      const g01=vergeGrowth(x+i,z+j+1),g11=vergeGrowth(x+i+1,z+j+1)
+      const trim=cut(x+i+.5,z+j+.5)
       for(let idx=0;idx<pattern.length&&distance<=pattern[idx+3];idx+=8){
-        const a=i+pattern[idx],b=j+pattern[idx+1]
+        const u=pattern[idx],v=pattern[idx+1],a=i+u,b=j+v
         const d=(a-px)**2+(b-pz)**2
         if(d>pattern[idx+3])continue
         const m=(Math.floor((b+pad)*ppm)*width+Math.floor((a+pad)*ppm))*4
         if(mask[m]>4||mask[m+3]<251||this.inWell?.(a,b))continue
         const green=mask[m+1],blue=mask[m+2]
+        const growth=(1-v)*(g00+u*(g10-g00))+v*(g01+u*(g11-g01))
         // The feathered edge of the #000bcf pond mask can share the
         // blue values of forest or basalt, but never the turf green.
         // Leave the innermost half metre for the rooted sedge clumps.
@@ -429,7 +460,9 @@ class Sward extends T.LOD{
         // Under a tree on a public berm there are a few lost leaves
         // but still cut grass. Keep upright ferns in genuine woodland.
         const canopy=!pasture&&!stony&&!damp&&blue>6
-        if(!stony&&(hard(mask,m-pitch)||hard(mask,m+pitch)||hard(mask,m-line)||hard(mask,m+line)))continue
+        const lawn=!forest&&!stony&&!pasture&&!damp
+        const rim=lawn?lawnRim(mask,m,width,radiusPx,ppm):1
+        if(!rim||!lawn&&!stony&&(hard(mask,m-pitch)||hard(mask,m+pitch)||hard(mask,m-line)||hard(mask,m+line)))continue
         const basalt=blue>78
         // Let the gaps among the leaves vary with the light and slope.
         // On bare lava the ground remains visible between the clumps.
@@ -445,7 +478,7 @@ class Sward extends T.LOD{
         if(Math.abs(sx)+Math.abs(sz)>1.83)continue
         const hue=fern||shoots?shape:forest&&duff?roll*4.28:roll
         const spread=forest?.649+.623*shape+.147*growth:
-          (.871+shape*.322+growth*.09)*(stony?margin?1.328:.786:1)
+          (.901+shape*.313+growth*.088)*(stony?margin?1.328:.786:rim)
         const c=pattern[idx+4]*spread,s=pattern[idx+5]*spread
         const layer=duff?'duff':fern?'ferns':shoots?'threads':stony?'grit':'grass'
         const mesh=this[layer]||this.create(layer)
@@ -458,7 +491,15 @@ class Sward extends T.LOD{
         matrix[t+2]=-s
         const clipped=!stony&&!forest&&!duff&&!pasture
         const height=clipped?.693+.174*roll:margin?1.395:shoots?1.287:fern?.798+shape*.427:duff&&!forest?.933:1
-        matrix[t+5]=(.688+.597*shape+.191*growth)*height
+        const mown=lawn&&!duff
+        // The last pass misses a few long leaves beside the kerb.
+        // A lateral lean catches light across shortened blade ends.
+        const edgeHeight=rim<1?Math.min(1,rim+.414)*(.901+.392*shape):1
+        const ageFactor=mown?(.918+.283*trim+.068*growth)*edgeHeight:1
+        const lean=mown?(.119*growth-.084*trim)*rim:0
+        matrix[t+4]=lean
+        matrix[t+5]=(.688+.597*shape+.191*growth)*height*ageFactor
+        matrix[t+6]=lean*.754
         matrix[t+8]=s
         matrix[t+9]=sx*s+sz*c
         matrix[t+10]=c
@@ -482,15 +523,19 @@ class Sward extends T.LOD{
         }else if(!forest&&!stony){
           const band=Math.min(pattern[idx+2],.287+.089*shape)
           if(d+(py-y-.127)**2>(radius*band+.537)**2)continue
-          const flower=age<.521&&Math.abs(sx)+Math.abs(sz)<.583&&roll<.0036+.023*Math.max(0,growth)
+          const flower=rim>.72&&age<.521&&Math.abs(sx)+Math.abs(sz)<.583&&roll<.0046+.023*Math.max(0,growth)
           const broad=flower&&shape>.669
-          const layer=flower?broad?'weed':'clover':'thatch'
+          const white=flower&&mown&&shape<.247&&trim<.541
+          const layer=flower?broad?'weed':white?'daisies':'clover':'thatch'
           const fine=this[layer]||this.create(layer)
-          const slot=flower?broad?weeds++:blooms++:fineCount++
+          const slot=flower?broad?weeds++:white?daisies++:blooms++:fineCount++
           if(slot>=fine.instanceMatrix.count)continue
           const dst=fine.instanceMatrix.array,col=fine.instanceColor.array,k=slot*16
           dst[k]=c;dst[k+1]=sx*c-sz*s;dst[k+2]=-s
-          dst[k+5]=broad?.594+.205*shape:flower?.684+.41*shape:.722+.246*shape+.057*growth
+          dst[k+4]=lean*.71
+          dst[k+5]=broad?.594+.205*shape:white?.813+.77*shape:flower?.684+.41*shape:
+            (.722+.246*shape+.057*growth)*(.491+.509*ageFactor)
+          dst[k+6]=lean*.56
           dst[k+8]=s;dst[k+9]=sx*s+sz*c;dst[k+10]=c
           dst[k+12]=a;dst[k+13]=y+.129;dst[k+14]=b
           col[slot*3]=.721+.254*shape-.153*growth
@@ -506,6 +551,7 @@ class Sward extends T.LOD{
     if(this.grass)this.publish(this.grass,count,px,py,pz,edge)
     if(this.thatch)this.publish(this.thatch,fineCount,px,py,pz,edge*.39)
     if(this.clover)this.publish(this.clover,blooms,px,py,pz,edge*.39)
+    if(this.daisies)this.publish(this.daisies,daisies,px,py,pz,edge*.39)
     if(this.weed)this.publish(this.weed,weeds,px,py,pz,edge*.39)
     if(this.duff)this.publish(this.duff,scattered,px,py,pz,edge)
     if(this.grit)this.publish(this.grit,chips,px,py,pz,edge)

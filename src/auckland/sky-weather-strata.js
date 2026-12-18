@@ -46,12 +46,23 @@ export function cloudField(epoch,out){
     .52+.286*Math.cos(1.1791*d)+.194*Math.sin(2.2764*d))
 }
 
+// Independent slow changes in upper winds turn the high cloud streaks.
+// This is a continuous, deterministic field, not a seasonal colour or
+// cloud multiplier. Store the rotation minus identity so a zero uniform
+// in the offline coverage survey preserves the calibration orientation.
+export function iceTurn(epoch,out){
+  const d=epoch/86400000
+  const a=Math.sin(.97*d)+.58*Math.sin(.23*d)+.22*Math.cos(.373*d)
+  return out.set(Math.cos(a)-1,Math.sin(a))
+}
+
 // Open-Meteo cloud fractions are areas below 3 km, from 3–8 km and
 // above 8 km. They can overlap. Derive a separate optical path for
 // each deck so a thin cirrus veil never creates low-level cumulus.
 export const strata=`
   uniform vec4 cloudLayers;
   uniform sampler2D cirrus;
+  uniform vec2 iceTurn;
   uniform float fibreTable;
   float upperRange(float h,float y,float target){
     float k=max(.0,target-h)*(12742.+target+h);
@@ -133,6 +144,9 @@ export const strata=`
     if(ray.y<=.0||p.y>=8.02||(manual<=.0&&cloudLayers.z*cloudLayers.w<=.0))return vec2(.0);
     float t=upperRange(p.y,ray.y,8.02);
     vec2 xz=p.xz+ray.xz*t-.00188*windOffset+vec2(2.37,4.01)+cloudField.xy;
+    // Transform the *world* intercept of the ray. The same streak then
+    // aligns in the visible dome, reflections, sun mask and shadows.
+    xz+=mat2(iceTurn,vec2(-iceTurn.y,iceTurn.x))*xz;
     vec2 q=yaw*xz;
     vec4 high=cells(vec3(.033*q,.413),.0);
     vec2 swirl=vec2(high.ra-.5)*1.45;

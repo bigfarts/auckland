@@ -1,6 +1,8 @@
+import {canopyTransition} from './canopy-transition.js'
 import {hash} from './world.js'
 import {palmSites} from './vegetation-palm-survey.js'
 import {islandPalms} from './vegetation-island-palms.js'
+import {whorledCrowns} from './vegetation-norfolk.js'
 import {groveData} from './outlook-vegetation-data.js'
 import * as T from '../../vendor/three/three.module.js'
 import {broadDaylight} from './outlook-sun.js'
@@ -11,7 +13,7 @@ import {canopyGLSL} from './canopy-calendar.js'
 // Mean height of shoot density in each atlas cell, calculated by
 // scripts/auckland/canopy-stands.mjs and checked against stands.bin.
 export const canopyCentre=[
-  .624,.694,.574,.691,.547,.431,.534,.775,
+  .624,.694,.574,.691,.547,.426,.534,.775,
   .755,.547,.617,.456,.641,.614,.682,.637,
   .841,.880,.745,.722
 ]
@@ -55,7 +57,6 @@ varying vec3 lean;
 varying vec4 form;
 varying vec4 crown;
 varying float apron;
-varying float shrubVisibility;
 varying vec4 cycle;
 varying float treeSeed;
 #ifndef CASTER
@@ -64,6 +65,7 @@ varying float treeSeed;
 `
 const vertexShader=common+occupation+canopyGLSL+`
 #ifndef CASTER
+  uniform vec3 plantEye;
   uniform vec3 sunVector;
   uniform float weatherMode;
 #endif
@@ -98,30 +100,28 @@ void main(){
   }
   if(k!=9.)cycle.w=0.;
   float gap=distance(root.xz,cameraPosition.xz);
-  #ifndef CASTER
-    root.y-=min(18.,gap*gap*.000000059);
-  #endif
-  // Match vegetation-materials.js for the short-plant transition:
-  // canonical height in the local model is 97% of the survey height.
-  float range=distance(cameraPosition,root+vec3(0.,h*.3492,0.));
-  shrubVisibility=1.;
+  float visibility=1.;
   apron=.293+groundDrop*.25+.77*(1.-smoothstep(310.,961.,gap));
   float radius=clamp(.7*h+.3*max(spread.x,spread.y)*.1,1.,28.);
   float outer=groveLimit*mix(.724,1.,smoothstep(2.,7.,h));
   float keep=1.;
   #ifndef CASTER
+    // Match the walking model at 97% of survey height. Measure from
+    // the actual eye even when projecting the water reflection.
+    float range=distance(plantEye,root+vec3(0.,h*.3492,0.));
+    root.y-=min(18.,gap*gap*.000000059);
     // Continue to draw the measured silhouette while a district streams
     // in. Suppressing it before its walking mesh arrives leaves an empty
     // circle around a newly selected viewpoint.
     if(range<match+radius&&!resident(floor(stem.xz/60.)))match=-1.;
-    if(match>0.&&match<80.)shrubVisibility=smoothstep(match-14.,match,range);
+    if(match>0.)visibility=smoothstep(match-(match>80.?37.:14.),match,range);
     // Stagger the overlap with the 12 m stand layer in world space.
     // A screen-space threshold over a skyline reads as a mesh pattern
     // when a long lens resolves individual trees on the boundary.
     float fade=1.-smoothstep(outer*.832,outer,gap);
     float rank=fract(salt*5.487+.147)*.589;
     keep=sqrt(smoothstep(rank,rank+.411,fade));
-    if(keep<.078||range+radius<match-(match>80.?37.:14.)){
+    if(keep<.078||visibility<.0001){
       gl_Position=vec4(2.,2.,2.,1.);
       return;
     }
@@ -182,7 +182,7 @@ void main(){
     canopyPigment=vec4(green,daylight);
   #endif
   form=vec4(k,grade,salt,survey.y);
-  crown=vec4(h,center,match,keep);
+  crown=vec4(h,center,match,visibility);
   gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
 }
 `
@@ -260,6 +260,7 @@ ${forkSampling}
 uniform highp sampler3D tufts;
 #ifndef CASTER
   uniform float wetness;
+  ${canopyTransition}
   ${broadDaylight}
   ${lowSun}
 #endif
@@ -275,17 +276,9 @@ void main(){
     vec3 ray=-sunlight;
   #else
     vec3 ray=normalize(point-cameraPosition);
-    // Share the jitter phase of the walking mesh across both handoffs.
-    float foliagePhase=fract(dot(projectionMatrix[2].xy,vec2(847.293,1324.71)));
-    if(shrubVisibility<1.){
-      // Match the same projected jitter and dither as the near tree.
-      vec3 dither=fract(floor(gl_FragCoord.xyx)*.1031);
-      dither+=dot(dither,dither.yzx+33.33);
-      if(fract((dither.x+dither.y)*dither.z+foliagePhase)>=shrubVisibility)discard;
-    }
     float range=distance(point,cameraPosition);
-    if(crown.z>80.&&range<273.-max(extent.x,extent.z)*1.54)discard;
     float pixel=length(fwidth(point))*.548;
+    if(crown.w<.9999&&canopyRank()>=crown.w)discard;
   #endif
   float k=floor(form.x+.5);
   float seed=form.z;
@@ -495,8 +488,6 @@ void main(){
   #ifdef CASTER
     gl_FragColor=vec4(1.);
   #else
-    float stitch=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))+foliagePhase);
-    if(crown.z>80.&&stitch>=smoothstep(273.,310.,distance(surface,cameraPosition)))discard;
     vec3 q=p+v*contact;
     float top=clamp(.5+q.y,.0,1.);
     vec3 spot=q*vec3(.144,.293,.144)+salt.zxy;
@@ -668,28 +659,41 @@ export function groveMaterials(uniforms,range,active=true){
 // fan keeps its placement seed even when a verge moves its foot. Match
 // both height and bearing near the original return, then distinguish the
 // two feather-palm sizes using the survey or woodland generation key.
-const palmProfiles=new Map()
-function indexPalm(x,z,h,key,slot){
+const palmProfiles=new Map(),norfolkProfiles=new Map()
+function indexProfile(profiles,x,z,h,key,slot){
   const yaw=Math.round(key*.00421*128/Math.PI)&255
   const id=256*Math.round(h*4)+yaw
-  if(!palmProfiles.has(id))palmProfiles.set(id,[])
-  palmProfiles.get(id).push([x,z,slot])
+  if(!profiles.has(id))profiles.set(id,[])
+  profiles.get(id).push([x,z,slot])
 }
 for(const [x,z,h,,,,datePalm] of palmSites){
-  if(!datePalm)indexPalm(x*.01,z*.01,h*.1,hash(x*.01,z*.01,1193),h>165?17:16)
+  if(!datePalm)indexProfile(palmProfiles,x*.01,z*.01,h*.1,hash(x*.01,z*.01,1193),h>165?17:16)
 }
 // A sparse arching crown projects about the same area as the mature
 // feather palm. Reuse its distant stand without an extra atlas layer.
 for(const [i,j,h,form] of islandPalms){
   const x=i+.5,z=j+.5
-  indexPalm(x,z,h*.2,hash(x,z),form==='plume'?18:form==='fan'?16:7)
+  indexProfile(palmProfiles,x,z,h*.2,hash(x,z),form==='plume'?18:form==='fan'?16:7)
+}
+// The laser profile can distinguish an open upper whorl from a dense
+// upper tier on specimens of the same height. Preserve that assignment
+// through the single form byte and small trunk clearance shifts.
+for(const [i,j,h,slot] of whorledCrowns){
+  if(!slot)continue
+  const x=i+.5,z=j+.5
+  indexProfile(norfolkProfiles,x,z,h*.2,hash(x,z),slot)
+}
+
+function measuredProfile(profiles,x,z,h,turn){
+  // A quarter-metre height and an eight-bit packed bearing.
+  const sites=profiles.get(h*1024+turn)
+  if(sites)for(const [u,v,slot] of sites)
+    if(Math.abs(u-x)<4&&Math.abs(v-z)<4)return slot
 }
 
 function palmProfile(x,z,h,flags,turn,key){
-  // A quarter-metre height and an eight-bit packed bearing.
-  const sites=palmProfiles.get(h*1024+turn)
-  if(sites)for(const [u,v,slot] of sites)
-    if(Math.abs(u-x)<4&&Math.abs(v-z)<4)return slot
+  const slot=measuredProfile(palmProfiles,x,z,h,turn)
+  if(slot)return slot
   if(!(flags&16)&&!(key&&key%3))return 7
   if(!key){
     // Woodland infills kept the hash of their original 4 m cell.
@@ -725,7 +729,8 @@ export function crowns(section,material){
       }
     }
     // Recover the walking variants that share one packed form code.
-    survey[t+1]=form===4&&(flags&16)&&h>=20?12:form===5&&h>=28?13:
+    survey[t+1]=form===4&&(flags&16)&&h>=20?12:
+      form===5?measuredProfile(norfolkProfiles,x,z,h,trees.kind[k+2])??(h>=28?13:5):
       form===1&&h<7?14:form===9&&((measuredKey&1)||(flags&64))?15:
       form===7?palmProfile(x,z,h,flags,trees.kind[k+2],measuredKey):form
     low=Math.min(low,y);top=Math.max(top,y+h)

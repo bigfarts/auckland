@@ -44,7 +44,7 @@ for(const [i,q] of connections.entries()){
   const n=Math.ceil(q.span/.118)
   const pad=q.guards?.244:0
   assert.ok(q.span>pad*2&&q.width>.79,q.s.name+' walkway '+i)
-  const offsets=q.escalator===2?[.688,-.688]:[0]
+  const offsets=q.centreRail||q.escalator===2?[.688,-.688]:[0]
   for(const side of offsets)for(const reverse of [false,true]){
     let prior=reverse?q.y+q.rise:q.y
     for(let j=0;j<=n;j++){

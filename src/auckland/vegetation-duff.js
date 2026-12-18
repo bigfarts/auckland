@@ -163,16 +163,16 @@ export function threadFern(){
   return runner=g.geometry()
 }
 
-// Shorter blades form a finer layer down between the coarse grasses.
-// They grow in twos and threes from the same crown, with a prevailing
-// lean only within that small patch, not along the entire verge.
+// The lowest, most recently cut leaves grow in pairs and triples.
+// Faintly frayed square tips sit between the long, arching shoots.
+// NZPCN, Lolium perenne. Blades around 2–6 mm wide on mown turf.
 let mown
 export function thatch(){
   if(mown)return mown
   const g=new Surface(),rnd=jitterSeed(17042)
   const colours=[0x53702d,0x587430,0x6a793d,0x4b662a,0x877b44,0x557236]
-  for(let i=0;i<23;i++){
-    const foot=polar(i*turn,Math.sqrt(rnd())*.092,-.002)
+  for(let i=0;i<19;i++){
+    const foot=polar(i*turn,Math.sqrt(rnd())*.098,-.002)
     const heading=rnd(-2.106,3.874)
     const size=rnd(.771,1.185)
     const t=rnd(.722,1.062)
@@ -195,8 +195,16 @@ export function thatch(){
         g.vertex(move(mid,edge,.719),normal,c,1,.49,.719)
         g.quad(k,k+2)
       }
-      const top=g.vertex(tip,polar(lean,.153,.988),c,.5,.83,1.053)
-      g.i.push(top-2,top-1,top)
+      const head=polar(lean,.153,.988)
+      if(j===1&&i%3===0){
+        const k=g.vertex(move(tip,edge,-.647),head,c,0,.741,1.056)
+        tip.y+=i%2?.0016:-.0011
+        g.vertex(move(tip,edge,.671),head,c,1,.77,.968)
+        g.quad(k-2,k)
+      }else{
+        const top=g.vertex(tip,head,c,.5,.83,1.053)
+        g.i.push(top-2,top-1,top)
+      }
     }
   }
   return mown=g.geometry()
@@ -302,6 +310,68 @@ export function clover(){
     blade(g,heart,axis,transverse(a),.0071,polar(a,0,.0027),c,2,0)
   }
   return trefoil=g.geometry()
+}
+
+// Lawn daisy (Bellis perennis). A tight basal rosette of spoon-shaped
+// leaves, short stalk and white rays around a domed yellow disc.
+// Massey University, New Zealand Weeds Database, “Daisy”.
+let lawnDaisy
+export function daisy(){
+  if(lawnDaisy)return lawnDaisy
+  const g=new Surface(),rnd=jitterSeed(276239),root=polar(0,0,-.006)
+  for(let i=0;i<10;i++){
+    const a=i*turn,r=rnd(.028,.047),h=rnd(.015,.036)
+    const c=tint(i>7?0x71833b:i%3?0x42722b:0x3f5d22,rnd(.802,1.14))
+    const edge=transverse(a),w=rnd(.005,.0079)
+    let prev
+    for(let j=0;j<4;j++){
+      const f=[0,.472,.829,1][j],width=[.126,.47,1,.373][j]
+      const o=move(root,polar(a,f*r,f*h+.0083*Math.sin(f*Math.PI)))
+      const k=g.p.length/3
+      for(let p=-1;p<=1;p++){
+        const v=move(o,edge,p*w*width)
+        v.y-=p*p*w*width*.279
+        g.vertex(v,move(up,edge,p*.372).normalize(),c,.5+p*.5,f,
+          (.633+.419*f)*(p?.882:1.173))
+      }
+      if(j){g.quad(prev,k);g.quad(prev+1,k+1)}
+      prev=k
+    }
+  }
+  const centre=polar(.716,.021,.055)
+  const stalk=tint(0x698135)
+  const edge=transverse(.716)
+  const normal=cross(edge,move(centre,root,-1))
+  const k=g.vertex(move(root,edge,-.00118),normal,stalk,0,0,.511)
+  g.vertex(move(root,edge,.00118),normal,stalk,1,0,.624)
+  g.vertex(move(centre,edge,-.00079),normal,stalk,0,1,.881)
+  g.vertex(move(centre,edge,.00079),normal,stalk,1,1)
+  g.quad(k,k+2)
+  const disk=tint(0xe5a319)
+  const disc=g.vertex(move(centre,up,.0021),up,tint(0xf3c728),.5,.5)
+  const count=22
+  for(let j=0;j<count;j++){
+    const a=j*Math.PI*2/count
+    g.vertex(move(centre,polar(a,.0036,.00048)),polar(a,.508,.861),disk,j/count,0,rnd(.629,1.019))
+    g.i.push(disc,disc+1+(j+1)%count,disc+1+j)
+  }
+  for(let j=0;j<count;j++){
+    const a=j*turn,t=(j+.5)/count
+    const ray=tint(j%7?0xfffaf0:0xf9dbd8,rnd(.828,1.019))
+    const length=rnd(.0088,.0111),h=rnd(-.001,.0013)+.0032*t
+    const end=polar(a,length,h)
+    const near=move(centre,polar(a,.00297,.00023))
+    const dir=transverse(a)
+    const side=move(up,end,-t*19).normalize()
+    const tip=g.vertex(near,up,ray,.5,0,.648)
+    for(let sign=-1;sign<=1;sign+=2){
+      const v=move(centre,end,.741).addScaledVector(dir,.00112*sign)
+      g.vertex(v,move(side,dir,.238*sign).normalize(),ray,.5+sign*.5,.74)
+    }
+    g.vertex(move(centre,end),side,ray,.5,1)
+    g.i.push(tip,tip+2,tip+1,tip+1,tip+2,tip+3)
+  }
+  return lawnDaisy=g.geometry()
 }
 
 export const fallenScatter=`

@@ -4,7 +4,7 @@ import {District} from '../src/auckland/batch.js'
 import {groundStep,meshVertex} from '../src/auckland/streetscape-height.js'
 import {gridSampler} from '../src/auckland/paving.js'
 import {headWalk} from '../src/auckland/coastal-head-walk.js'
-import {headAt,headPath,beachStairs,hasHeadDeck} from '../src/auckland/coastal-head-level.js'
+import {headAt,headPath,beachStairs,headSpur,hasHeadDeck} from '../src/auckland/coastal-head-level.js'
 import {walkFloor,promenadeName} from '../src/auckland/coastal-boardwalk-level.js'
 import {Stream} from '../src/auckland/stream.js'
 import {toVilla,home} from '../src/auckland/archive.js'
@@ -57,10 +57,10 @@ path.apply(1)
 assert(triangles>12000&&triangles<55000)
 assert.equal(beachStairs.reduce((s,e)=>s+e.n,0),100)
 assert(hasHeadDeck(23616403)&&hasHeadDeck(958324132))
-assert(!hasHeadDeck(654182617))
+assert(hasHeadDeck(654182617)&&!hasHeadDeck(654182623))
 let count=0,checks=0,ascent=0,gap=0
 const eye=path.view.camera.position
-for(const list of [beachStairs,headPath]){
+for(const list of [beachStairs,headPath,headSpur]){
   for(const v of [-.4,-.26,-.079,0,.137,.287,.4]){
     const line=[]
     for(const e of list){
@@ -92,7 +92,7 @@ for(const list of [beachStairs,headPath]){
         const [u,v]=toVilla(x,z)
         const y=path.floor(u,v,last)
         assert(Math.abs(y+home.alt-h)<.00001,String([x,z,h,y+home.alt]))
-        assert(!path.blocked(u,v,last),String([x,z,h]))
+        assert(!path.blocked(u,v,last),String([x,z,h,list[0].id,v]))
         ascent=Math.max(ascent,Math.abs(y-(last??y)))
         last=y
         eye.x=u;eye.y=y+1.67;eye.z=v
@@ -103,6 +103,6 @@ for(const list of [beachStairs,headPath]){
 }
 assert.equal(promenadeName(5601.699,-3337.432),'Cheltenham Steps')
 assert.equal(promenadeName(5745.689,-3177.161),'Maungauika Coastal Track')
-assert(count>49000&&checks>3010&&ascent<.171)
+assert(count>55500&&checks>3890&&ascent<.171)
 console.log('Maungauika coastal walk and 100 Cheltenham steps',count,'walking samples,',
   checks,'deck projections, peak error',gap.toFixed(6),'m,',triangles,'triangles')

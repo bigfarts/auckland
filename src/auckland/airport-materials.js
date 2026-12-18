@@ -128,9 +128,9 @@ function indoor(mat,floor){
       outgoingLight*=1.+ceiling*(.111+shade*.043-.372*seam);
       `}
       #include <opaque_fragment>
-      // Joinery already includes the fitting's diffuse return. Tag it
-      // to keep that return out of the deferred lighting pass.
-      gl_FragColor.a=${floor?'.28125':'.625'};
+      // Keep the polished floor and joinery material families while
+      // telling the camera to meter this compensated light after grading.
+      gl_FragColor.a=${floor?'.27734375':'.6171875'};
     `)
   }
   return m

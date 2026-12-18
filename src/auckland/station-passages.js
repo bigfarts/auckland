@@ -1,4 +1,6 @@
 import {accessDetail,subwayJunction,accessBridge} from './station-access-detail.js'
+import {castStep,centreGrip,pourFloor} from './station-footing.js'
+import {approachWarning} from './station-warning.js'
 import {nearConnections,tread} from './station-routes.js'
 import {stationInterior} from './station-chambers.js'
 import {undergroundRooms} from './station-city-access.js'
@@ -60,18 +62,23 @@ function curvedSegment(b,q,l,r){
     const first=Math.round(l*q.count),end=Math.round(r*q.count)
     for(let j=first;j<end;j++){
       const y=q.y+dy*j,h=y+dy,t=Math.max(y,h)
+      if(!q.indoor&&!q.wood&&!q.escalator){
+        castStep(b,q,unit*(j+.5),t,unit,Math.abs(dy))
+        continue
+      }
       const k=dy<0?j+1:j
       b.face('paint',0xb2ada0,point(j,-w,t),point(j,w,t),point(j+1,w,t),point(j+1,-w,t))
       b.face('paint',0x756f68,point(k,-w,y),point(k,w,y),point(k,w,h),point(k,-w,h))
       b.line(...point(k,-w,t+.007),...point(k,w,t+.007),.015,.043,stripe)
     }
-  }else face(0,w,0xc5c1b7)
+  }else if(!q.indoor&&!q.wood&&b.level<2)pourFloor(b,q,a,c,p)
+  else face(0,w,0xc5c1b7)
   face(-.276,w,0x77756e)
   for(const z of [-w,w]){
     edge(z,-.276,0,'pierFace')
     if(z<0?q.rails&1:q.rails&2){
       guard(b,a+u*z,c+v*z,y+tilt(z),h+tilt(z),z,q.glass)
-      if(!b.level){
+      if(!b.level&&!q.albert){
         const n=Math.ceil((c+v*z-a-u*z)/.142)
         for(let j=1;j<n;j++){
           const t=j/n,x=(a+u*z)*(1-t)+(c+v*z)*t
@@ -112,6 +119,10 @@ function accessSegment(b,q,l,r){
     const unit=q.span/q.count,dy=Math.abs(q.rise/q.count)
     for(let j=start;j<end;j++){
       const x=unit*(j+.5),level=tread(q,x)
+      if(!q.indoor&&!q.wood&&!escalator){
+        castStep(b,q,x,level,unit,dy)
+        continue
+      }
       const front=x-Math.sign(q.rise)*unit*.5
       b.box(x,level-dy*.5-.011,0,unit,dy+.022,w,escalator?0x6a7171:0xaba99f,
         escalator?'metal':'pierFace',.481)
@@ -134,9 +145,11 @@ function accessSegment(b,q,l,r){
     }
     const material=q.paved?'stationBrick':basalt?'stationBasalt':q.wood?'stationTimber':q.indoor?'paint':'pierFace'
     const shade=q.paved?0xce8d66:basalt?0x777379:q.wood?0x967e62:blue?0x29789b:q.indoor?0x8e8680:tile
-    b.face(material,shade,[a,y+.005,-half],[a,y+.005,half],
+    const cast=!q.wood&&!q.indoor&&!basalt&&b.level<2
+    if(cast)pourFloor(b,q,a,c,(k,z)=>k?[c,h+.005,z]:[a,y+.005,z])
+    else b.face(material,shade,[a,y+.005,-half],[a,y+.005,half],
       [c,h+.005,half],[c,h+.005,-half],uv)
-    if(!b.level&&!q.count&&!basalt){
+    if(!cast&&!b.level&&!q.count&&!basalt){
       for(let j=Math.ceil(a/1.234);j*1.234<c;j++){
         const d=j*1.234
         b.box(d,q.y+d*slope+.008,0,.009,.011,w,0x7c7e7d)
@@ -152,13 +165,14 @@ function accessSegment(b,q,l,r){
     if(c>start&&q.rails&1)guard(b,start,c,base,h,-half,q.glass,escalator)
     if(c>start&&q.rails&2)guard(b,start,c,base,h,half,q.glass,escalator)
   }
+  if(q.centreRail)centreGrip(b,q,a,c,y,h)
   if(escalator===2){
     // Centre divider returns below the landing at each end. Match
     // connectionAt so a walker can cross the width of the approach.
     const l=Math.max(a,.169),r=Math.min(c,q.span-.169)
     if(r>l)guard(b,l,r,q.y+l*slope,q.y+r*slope,0,true,escalator)
   }
-  if(q.wood||q.panel||q.tactile)accessDetail(b,q,a,c,y,h)
+  if(q.wood||q.panel)accessDetail(b,q,a,c,y,h)
   if(q.covered)coveredSpan(b,q,a,c,y,h)
   if(q.shell)passageFinish(b,q,a,c,y,h)
 }
@@ -267,6 +281,7 @@ export function stationPassages(b){
   for(const o of undergroundRooms)roomMesh(b,o)
   for(const q of nearConnections(b.cx,b.cz)){
     if(q.hidden)continue
+    approachWarning(b,q)
     const path=q.indoor?stationInterior(b):b
     if(q.enclosed)subwayJunction(path,q)
     if(q.guards&&!q.enclosed&&!q.closed){

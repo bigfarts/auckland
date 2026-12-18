@@ -10,6 +10,7 @@ import {stadiumMaterials} from './architecture-membrane.js'
 import {sacredMaterials} from './architecture-sacred-material.js'
 import {parkingMaterial} from './architecture-park-material.js'
 import {inventories} from './architecture-interiors.js'
+import {stockCoordinates} from './architecture-stock-layout.js'
 import {printMaterial} from './architecture-print.js'
 import {universityMaterials} from './university.js'
 import {roomRay,retailCeiling,retailFloor} from './architecture-shop-light.js'
@@ -29,8 +30,12 @@ const decode=`
   if(tag.x>=32.){
     float bay=floor(elevation.x/64.);
     float recess=floor(elevation.y*.5);
-    elevation.xyz-=vec3(bay*64.,recess*2.,16.);
-    shopEntry=vec2(recess*.01,bay-.5);
+    // A showcase has a real front plate. A negative inset marks the
+    // projected wall behind it so only one surface can catch the sky.
+    bool displayCase=tag.x>=64.;
+    bool showcase=displayCase&&tag.x<96.;
+    elevation.xyz-=vec3(bay*64.,recess*2.,displayCase?(showcase?48.:80.):16.);
+    shopEntry=vec2(recess*(showcase?-.01:.01),bay-.5+(displayCase?64.:0.));
   }
 `
 const windows=`
@@ -40,9 +45,10 @@ uniform samplerCube reflectedStreet;
 uniform sampler2D castStone;
 uniform sampler2D clay;
 uniform sampler2D shopStock;
+${stockCoordinates}
 vec4 fittings(float index,vec2 uv){
-  vec2 tile=vec2(mod(index,4.),7.-floor(index*.25));
-  vec2 cell=vec2(.25,.125);
+  vec2 tile=stockOrigin(index);
+  vec2 cell=stockCell;
   vec2 inset=clamp(fwidth(uv)*.67,vec2(.0039,.0078),vec2(.127));
   vec2 inside=clamp(vec2(fract(uv.x),uv.y),inset,1.-inset);
   return textureGrad(shopStock,(tile+inside)*cell,
@@ -85,6 +91,7 @@ const exterior=`
   bool curtain=form<2.;
   bool heritage=form==4.||form==8.;
   bool retail=form>=16.;
+  bool backed=shopEntry.x<0.;
   bool deck=form==9.;
   bool apartment=form==5.||form==6.;
   bool house=form>=11.&&form<16.;
@@ -135,7 +142,7 @@ const exterior=`
   }
   vec2 axis=vec2(point.x-.5,point.y-sill);
   vec2 opening=halfPane-abs(axis);
-  float glaze=solid?0.:reveal(opening,aa);
+  float glaze=solid?0.:backed?1.:reveal(opening,aa);
   float jamb=solid||retail?0.:reveal(opening+bar,aa);
   // Paired casements, sash rails and the upper fanlights.
   if(!retail&&!solid&&!deck){
@@ -218,7 +225,7 @@ const interior=`
     // On ordinary punched windows, use the same depth-corrected plate
     // as the adjacent house and shop. Its open-sky test uses probe depth
     // so pale walls and foliage stay intact above the horizon.
-    vec3 environment=curtain?paneReflection(reflected,.00454,vViewPosition):
+    vec3 environment=backed?vec3(0.):curtain?paneReflection(reflected,.00454,vViewPosition):
       windowView(reflected,Nworld,vViewPosition,retail?.00293+.00094*key:.00493);
     environment=min(vec3(4.6),environment);
     vec3 skyTint=vec3(.34,.504,.713)*smoothstep(.028,.817,reflected.y);
@@ -261,7 +268,9 @@ const interior=`
       ${retailCeiling}
       // A shelf against a side wall is seen edge-on. The rear wall stops
       // at both corners instead of sliding through neighbouring tenancies.
-      float aisle=1./clamp(frontage/floor(frontage/6.14+1.),3.942,6.432);
+      float widthM=frontage/pitch.x;
+      float segments=max(1.,floor(widthM/5.814+.5));
+      float aisle=segments/frontage;
       if(form==24.)aisle=1./max(4.96,frontage);
       float flank=step(reach.x,min(stop,reach.y));
       float backU=mix(wall.x,sign(wall.x)*(halfWidth+depth-journey),flank);
@@ -285,9 +294,28 @@ const interior=`
       if(frontPart>.56)frontUV.x=-frontUV.x;
       float layers=16.+(form-24.)*2.;
       float stock=form>=24.?layers:index;
+      bool wing=flank>.5||abs(section)>.4;
+      // A reception desk belongs to the entrance, not every five
+      // metres of side wall. Alternate workrooms and mail alcoves.
+      if(form==16.){
+        if(wing)stock=parts>.47?32.:34.;
+        else if(key>.357)stock=key>.627?32.:34.;
+      }
+      if((form==32.||form==33.)&&wing)stock=parts>.64?0.:32.;
+      if(form==17.&&wing&&parts>.649)stock=parts>.794?26.:48.;
+      if(form==20.&&wing&&parts>.614)stock=parts>.751?44.:46.;
+      if(form==23.&&wing&&parts>.389)stock=5.;
+      if(form==30.&&wing)stock=2.;
+      if(form==36.&&wing)stock=32.;
+      if(form==38.&&wing)stock=4.;
       if(form==24.&&(flank>.5||key<.134))stock=key>.546?1.:0.;
       vec4 rear=fittings(stock,backUV);
       float frontTile=form>=24.?layers+1.:form-8.;
+      if(form==16.)frontTile=key>.357?(key>.627?33.:35.):8.;
+      if((form==16.||form==32.||form==33.)&&abs(aisleNumber)>.4)
+        frontTile=frontPart>.344?35.:33.;
+      if(form==17.&&frontPart>.841)frontTile=27.;
+      if(form==20.&&frontPart>.738)frontTile=45.;
       // A wide dining room has a single service counter. A food case
       // in every window bay makes the building look like a shop strip.
       if(form==18.&&frontage>5.5&&abs(aisleNumber)>.5)frontTile=11.;
@@ -300,6 +328,10 @@ const interior=`
       }
       float cover=step(0.,frontUV.y)*step(frontUV.y,1.)*step(nearZ,journey);
       float show=display.a*cover*(frontPart>.816&&form<26.?.0:1.);
+      // Furniture at the first half metre takes the place of the
+      // matching billboard. Retain tables, chairs and hanging lamps.
+      if(realFront&&form!=18.&&form!=19.&&form!=27.)show=0.;
+      if(realFront&&form==18.&&fract(frontUV.x)<.49&&frontUV.y<.61)show=0.;
       if(entrance>=0.&&frontUV.y<.743){
         // Test the ray at showcase depth, not the position of the
         // front glass. A side view can still reveal stock past a jamb.
@@ -365,11 +397,12 @@ const interior=`
       roomLight=mix(roomLight,palette*(.028+.068*row)*stripe,cloth*(curtain?.747:.863));
     }
     vec3 paneColour=.34*outgoingLight+mirror+roomLight*(1.-angle);
+    if(backed)paneColour=roomLight*1.174;
     if(curtain)paneColour+=vColor.rgb*vec3(.064,.089,.124);
     paneColour*=.55+.45*occlusion;
     if(deck)paneColour=roomLight*.82+vec3(.007,.009,.01)+.027*mirror;
     if(nightLevel>.002){
-      vec3 source=tenancy(form,mod(salt,59.),pane,max(aa.x,aa.y));
+      vec3 source=tenancy(min(form,31.),mod(salt,59.),pane,max(aa.x,aa.y));
       float direct=ceiling*lamp*(retail?1.719:4.34);
       vec3 reflectance=vec3(.651,.641,.628)*(.482+.321*tenant+.184*row);
       reflectance*=1.-.793*floorHit;
@@ -389,11 +422,12 @@ const interior=`
     }
     if(curtain)outgoingLight+=mirror*.239*(1.-jamb);
     outgoingLight=mix(outgoingLight,paneColour,glaze);
+    if(backed)glaze=0.;
   }
   #include <opaque_fragment>
 `
 
-export function architectureMaterials(mat){
+export function architectureMaterials(mat,quality=0){
   finishes(mat)
   roofMaterials(mat)
   paneMaterials(mat)
@@ -407,13 +441,13 @@ export function architectureMaterials(mat){
   universityMaterials(mat)
   mat.ferryDial=ferryDial()
   mat.quayEnsign=flagMaterial()
-  const shopStock={value:inventories()}
+  const shopStock={value:inventories(quality)}
   const aisle=mat.archAisle=new T.MeshLambertMaterial({vertexColors:true})
   aisle.customProgramCacheKey=()=> 'Diffused light along an indoor arcade'
   aisle.onBeforeCompile=s=>{
     s.uniforms.shopStock=shopStock
     s.vertexShader='varying vec2 hallUV;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nhallUV=uv;')
-    s.fragmentShader='varying vec2 hallUV;\nuniform sampler2D shopStock;\n'+lampExposure+s.fragmentShader.replace('#include <opaque_fragment>',`
+    s.fragmentShader='varying vec2 hallUV;\nuniform sampler2D shopStock;\n'+stockCoordinates+lampExposure+s.fragmentShader.replace('#include <opaque_fragment>',`
       if(hallUV.x<=-128.){
         ${fitoutShader}
       }else{

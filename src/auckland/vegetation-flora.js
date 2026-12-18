@@ -612,9 +612,9 @@ function cabbage(g,bark,level,ribbon=false){
   }
 }
 
-export const gardenForms=new Set([...gardenBedding,'camellia','citrus','dragon','fescue','raupo','pukio','karamu','horoeka','astelia','nest','creeper','basalt','stone','kiokio','kawakawa','fern','mamaku','nikau','nikauYoung','palm','plume','fan','fanTall','fanCompact','ti','lily','iris','flax','korari','toetoe','sedge','hedge','flowers','scrub','shrub','topiary','manawa','manawaTree'])
+export const gardenForms=new Set([...gardenBedding,'camellia','citrus','dragon','fescue','raupo','pukio','karamu','horoeka','astelia','nest','creeper','basalt','stone','kiokio','kawakawa','fern','mamaku','nikau','nikauYoung','palm','plume','fan','fanTall','fanCompact','ti','lily','iris','flax','korari','toetoe','sedge','hedge','flowers','scrub','shrub','sideShrub','topiary','manawa','manawaTree'])
 export const groundHugging=new Set([...gardenBedding,'fescue','raupo','pukio','kiokio','sedge','astelia','flax','korari','iris','lily','toetoe'])
-export const leafyShrub=new Set(['creeper','shrub','hedge','flowers','scrub','topiary','manawa','manawaTree'])
+export const leafyShrub=new Set(['creeper','shrub','sideShrub','hedge','flowers','scrub','topiary','manawa','manawaTree'])
 export function plant(form,level,cache){
   if(form==='cypress')return uprightCypress(level)
   if(form==='manawa'||form==='manawaTree')return manawa(form,level,cache)

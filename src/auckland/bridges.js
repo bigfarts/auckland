@@ -1,4 +1,5 @@
 import {deckLanes} from './terrain-lanes.js'
+import {applyPavement,bridgeKerb} from './terrain-sidewalks.js'
 import {cookBridge} from './terrain-parking.js'
 import {estuaryDeck,estuaryPlan,nearEstuary} from './terrain-estuary.js'
 import {estuaryMesh} from './terrain-estuary-mesh.js'
@@ -22,13 +23,15 @@ import {stationSpan} from './station-spans.js'
 import {clamp,mix} from './world.js'
 import {graftonLevel,graftonFootway} from './architecture-grafton-plan.js'
 import {graftonBridge,graftonApron} from './architecture-grafton.js'
+import {pembridgeLink} from './architecture-pembridge-plan.js'
+import {entranceDeck} from './architecture-pembridge.js'
 const hash=(i,j)=>i*32768+j
 const tile=(x,z)=>hash(Math.floor(x/60),Math.floor(z/60))
 
 // Store the two levels separately. An underpass never becomes a wall when
 // crossing the projected centreline of a bridge overhead.
 export class Bridges{
-  constructor(lines,motorways,fit=true){
+  constructor(lines,motorways,fit=true,sidewalks=true){
     this.motorways=motorways
     this.surveyed=fit
     this.estuary=[]
@@ -87,7 +90,9 @@ export class Bridges{
       if(points.length<2)continue
       alignDeck(id,points,fit)
       if(fit){
+        if(sidewalks)applyPavement(route,points)
         graftonLevel(route,points)
+        pembridgeLink(route,points)
         if(route.grafton)this.grafton=true
         if(id===291855485)cookBridge(route,points)
         if(symondsWay(id))route.symonds=true
@@ -172,6 +177,7 @@ export class Bridges{
       const u=x-a.x,v=z-a.z
       const f=u*tx+v*tz
       if(f<-.86||f>d+.86)continue
+      if(route.entry&&(f<-.009||f>d+.009))continue
       const off=u*tz-v*tx
       const westTerrace=route.id===8371382&&off<0&&a.len+f>=southeast
       const t=clamp(f/d,0,1)
@@ -183,9 +189,20 @@ export class Bridges{
       const height=mix(a.y,b.y,t)+(route.id===8371382&&Math.abs(off)>7.3?.162:(route.crossfall||0)*off)
       if(interval?height<ground||height>ceiling:height<ground-.43&&!preferred)continue
       const score=(prior===null?0:Math.abs(height-prior))+.5*Math.abs(off)/radius+Math.abs(f-d*t)
-      if(score>=cost)continue
+      // The closer road centreline can win on a kerb when arriving
+      // from a lower lane. Follow the actual upper surface only within
+      // the pavement, preserving footbridges and all lower crossings.
+      const overlap=!preferred&&!interval&&best&&Math.abs(best.height-height)<.49
+      // Another OSM segment can take over beneath the walk, including
+      // the separately mapped cycleway on Carrington Road.
+      if(overlap&&best.onWalk&&route.k<=11&&best.height>height)continue
+      const raised=overlap&&route.roadBelow&&best.route?.k<=11&&height>best.height&&
+        Math.abs(off)<=radius&&f>=-.025&&f<=d+.025
+      if(!raised&&score>=cost)continue
       cost=score
       best={height,route,off,radius,dist:f}
+      if(route.entry&&f>1.651)best.walk=true
+      if(route.roadBelow)best.onWalk=Math.abs(off)<=radius&&f>=-.025&&f<=d+.025
     }
     if(extra)best=spanAt(extra,x,z,ground,prior,best,preferred,ceiling)
     if(prior!==null&&best&&Math.abs(best.height-prior)>1.04&&Math.abs(ground-prior)<Math.abs(best.height-prior))return null
@@ -205,6 +222,7 @@ export function bridgeMeshes(b){
     const {a,b:end,d,x,z,route}=segment
     const {k,half,lanes,flags,ramp}=route
     if(route.grafton)continue
+    if(route.entry&&entranceDeck(b,segment))continue
     if(route.graftonLink){graftonApron(b,segment);continue}
     if(route.id===8371382){karangahape(b,segment);continue}
     if(route.symonds||route.gully||route.estuary)continue
@@ -221,13 +239,15 @@ export function bridgeMeshes(b){
       const w=mat==='bridgeRoad'?4.65:2.8
       const uv=[l/w,a.len/w,l/w,end.len/w,r/w,end.len/w,r/w,a.len/w]
       b.face(mat,col,pt(a,l,y),pt(end,l,y),pt(end,r,h),pt(a,r,h),uv,[shading,shading,1,1])
-      if(mat==='bridgeRoad')deckLanes(b,l,r,half*.94,Math.max(1,lanes))
+      if(mat==='bridgeRoad')deckLanes(b,l,r,route.lining?.half??half*.94,
+        Math.max(1,lanes),route.lining?.centre)
     }
     const radius=half+(road?.25:.04)
     if(route.pink)strip(-radius,radius,0,0,0xfefcf4,'resin',.85)
     else if(route.crossfall)strip(-radius,radius,0,0,0xb4b0a8,'path')
     else if(k!==14||!stairFlight(b,segment,radius))strip(-radius,radius,0,0,sealed?0xe7e6df:0xe7e4dd,sealed?'bridgeRoad':'path')
     strip(radius,-radius,-slab,-slab,0x686764,'plaster')
+    if(route.kerbSide)bridgeKerb(b,segment,radius,strip)
     for(const o of [-1,1]){
       const r=radius*o
       strip(r,r,o>0?0:-slab,o>0?-slab:0,concrete,'kerb',.57)
@@ -235,7 +255,8 @@ export function bridgeMeshes(b){
     if(sealed){
       for(let i=0;i<=lanes;i++){
         const outside=i===0||i===lanes
-        const r=outside?(i?.943:-.943)*half:(i/lanes*2-1)*half*.94
+        const r=route.lining?route.lining.centre+(2*i/Math.max(1,lanes)-1)*route.lining.half:
+          outside?(i?.943:-.943)*half:(i/lanes*2-1)*half*.94
         if(outside||Math.floor(a.len/4)%2===0)strip(r-.054,r+.054,.007,.007,0xe4e2d3,'stripe')
       }
     }

@@ -2,13 +2,16 @@ import * as T from '../../vendor/three/three.module.js'
 import {offices} from './architecture-offices.js'
 import {displays} from './architecture-displays.js'
 import {shopStock} from './architecture-shop-stock.js'
+import {roomDisplays} from './architecture-window-stock.js'
+import {stockSize,columns,rows} from './architecture-stock-layout.js'
 
 // Two planes of shop fittings, sampled at different depths in the parallax
 // room. One small shared atlas keeps the displays out of the geometry budget.
-export function inventories(){
+export function inventories(quality=0){
   const canvas=document.createElement('canvas')
-  canvas.width=1536
-  canvas.height=1536
+  const width=stockSize(quality)
+  canvas.width=width*columns
+  canvas.height=width*rows*.5
   const c=canvas.getContext('2d')
   let seed=18729
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -213,15 +216,17 @@ export function inventories(){
   const office=offices({rect,disc,fade,pick,random,plant,counter,stock})
   const shop=shopStock({c,rect,disc,fade,pick,random})
   const speciality=displays({c,rect,disc,fade,pick,random,goods,stock,lamps:shop.pendants,plant,cabinet,counter})
-  for(let i=0;i<32;i++){
+  const rooms=roomDisplays({c,rect,disc,fade,pick,random,goods,plant})
+  for(let i=0;i<columns*rows;i++){
     const s=i%8,back=i<8
     c.save()
-    c.translate((i%4)*384,Math.floor(i/4)*192)
-    c.scale(.75,.75)
+    c.translate((i%columns)*width,Math.floor(i/columns)*width*.5)
+    c.scale(width/512,width/512)
     c.beginPath()
     c.rect(0,0,512,256)
     c.clip()
-    if(i>=20)speciality(Math.floor((i-20)*.5),!!(i%2))
+    if(i>=32)rooms(Math.floor((i-32)*.5),!!(i%2))
+    else if(i>=20)speciality(Math.floor((i-20)*.5),!!(i%2))
     else if(i>=18)warehouse(i===19)
     else if(i>=16)classroom(i===17)
     else if(back){

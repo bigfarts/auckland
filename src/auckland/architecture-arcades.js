@@ -3,7 +3,9 @@ import {shade} from '../mesh.js'
 import {shopBays,shopNumbers} from './architecture-tenancies.js'
 import {displayGrid,entryBay,thresholdBase} from './architecture-shop-entry.js'
 import {portalPlan,entryGlass,flatEntryGlass} from './architecture-portal.js'
+import {windowDisplays} from './architecture-window-display.js'
 import {displayGlass} from './architecture-showroom-room.js'
+import {showroomKind} from './architecture-showroom-plan.js'
 import {printWindow} from './architecture-shop-print.js'
 import {awningLining,shopKick,kickColour} from './architecture-shop-fittings.js'
 import {lobbyPlan} from './architecture-lobby-plan.js'
@@ -159,9 +161,17 @@ function palette(label,seed){
   return [bg,bg>0xc00000?0x252626:0xfff9eb]
 }
 
-function inventory(label,shop,seed){
+const stockKind={beds:18,living:19,electrical:20,lighting:21,shoes:22,fabric:23,general:24}
+export function inventory(label,shop,seed){
   const d=label?.detail||'',name=label?.name||''
   if(!shop)return 0
+  const kind=showroomKind(name,d)
+  if(stockKind[kind]!=null)return stockKind[kind]
+  if(kind==='grocery')return 1
+  if(kind==='market')return 13
+  if(kind==='apparel')return 4
+  if(/hotel|apartment|lobby/.test(d))return 17
+  if(/bank|insurance|financial|office|estate_agent/.test(d))return 16
   if(/musical_instrument/.test(d)||/\b(?:musicworks|rockshop|guitars|music store)\b/i.test(name))return 6
   if(/\b(?:dentist|dental|physio(?:therapy)?|therapy|massage|doctor|medical|health|clinic|optometrist|podiatry|veterinary)\b/i.test(name))return 5
   if(/\b(?:pharmacy|chemist)\b/i.test(name))return 7
@@ -320,7 +330,8 @@ export function display(b,unit,cap,low,p,a,k,room=false){
     }
   }
   const portal=portalPlan(b,p,span,frame,seed,room&&doors&&shop)
-  const glass=portal&&entryGlass(b,portal,left,right,entry,count,base,split,head,stock,(seed>>>8)&1023,dark,metal)
+  const cases=portal&&windowDisplays(b,unit,grid,entry,stock,seed,sill,head,metal)
+  const glass=portal&&entryGlass(b,portal,left,right,entry,count,base,split,head,stock,(seed>>>8)&1023,dark,metal,cases)
   if(!glass){
     if(unit.showroom)displayGlass(b,left,right,base,head,.067)
     else if(doors&&entry<7&&count<64)

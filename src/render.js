@@ -206,6 +206,8 @@ export function rendererFor(canvas,quality){
   const weather=weatherUniforms(sunDir)
   // Angular radius of the solar disc in near-shadow UV per metre.
   const solarDisc={value:new T.Vector3(quality?.00465/(2*extent):0,4.1/194,0)}
+  // Keep the foliage handoff on the same sample as the shadow filter.
+  weather.canopySample=solarDisc
   const overview={...weather,worldSun:{value:null},sunClip:{value:wide.shadow.matrix},solarDisc}
   wide.target.position.set(83,0,-63)
   wide.position.copy(wide.target.position).addScaledVector(sunDir,221)

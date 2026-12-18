@@ -20,7 +20,11 @@ import {groundAt} from '../src/auckland/streetscape-height.js'
 import {lightpathLenses,underpassLights} from '../src/auckland/night-lamps-lightpath.js'
 import {home,toVilla,toRegion} from '../src/auckland/archive.js'
 import {graftonLamps,graftonUV,graftonLength} from '../src/auckland/architecture-grafton-plan.js'
-import {washSites} from '../src/auckland/night-lamps-wash.js'
+import {washSites,washFragment} from '../src/auckland/night-lamps-wash.js'
+import {freyPoint} from '../src/auckland/architecture-public-frey-plan.js'
+import {melvilleCentre} from '../src/auckland/architecture-public-melville.js'
+import {freyLedges,freySlot} from '../src/auckland/night-lamps-frey.js'
+import {hallRows} from '../src/auckland/night-lamps-frey-wash.js'
 import {capitol,festoonSpan} from '../src/auckland/architecture-public-capitol-plan.js'
 import {lampShadows} from '../src/auckland/night-lamps-shadows.js'
 import {movingOptics,vehicleShape} from '../src/auckland/night-lamps-vehicles.js'
@@ -372,6 +376,9 @@ for(const depth of [.977,1.666])for(const level of [0,1]){
   }
 }
 const wash=washSites()
+// In particular, subtracting the signed origin must never emit a GLSL
+// decrement operator in front of a numeric literal.
+assert.doesNotMatch(washFragment,/--\d|\+\+\d|NaN|undefined/)
 assert.ok(wash.length>=9*15&&wash.length%9===0&&wash.every(Number.isFinite))
 // Match the boundary between the two Capitol survey polygons, the
 // projecting marquee and the entrance recessed behind the front wall.
@@ -395,6 +402,51 @@ assert.ok(wash.length>=9*15&&wash.length%9===0&&wash.every(Number.isFinite))
   const [e,r]=toVilla(x+c*u-s*v,z+s*u+c*v)
   assert.ok(Math.hypot(e-wash[road],r-wash[road+2])<.0004)
   assert.ok(wash[road+7]>step*(count-1)&&wash[road+8]>span)
+}
+
+// Compare each deferred lamp with the worker's actual diffuser centre.
+// The four rill rows and the planter include a small casting offset.
+{
+  area(1531,-956,135)
+  for(const level of [0,1,2]){
+    const b=new District(world,1500,-960,60,level,1)
+    const bulbs=[],lines=[]
+    const pipe=b.pipe.bind(b),box=b.box.bind(b)
+    b.pipe=(a,d,r,c,id,...etc)=>{
+      if(id==='archLantern')bulbs.push(b.worldPoint(...a))
+      return pipe(a,d,r,c,id,...etc)
+    }
+    b.box=(x,y,z,w,h,d,c,id,...etc)=>{
+      if(id==='archLantern')lines.push(b.worldPoint(x,y,z))
+      return box(x,y,z,w,h,d,c,id,...etc)
+    }
+    melvilleCentre(b)
+    function lens(lights,x,y,z){
+      const k=lights.findIndex(p=>Math.hypot(x-p.x,y-p.y,z-p.z)<.005)
+      assert.ok(k>=0,'Missing Freyberg light at '+[x,y,z])
+      lights.splice(k,1)
+    }
+    assert.equal(b.canopyLights.length,12)
+    for(const [x,z,y,h,angle,power,k] of b.canopyLights){
+      assert.ok(k===9&&Number.isFinite(angle)&&h>4.8&&power>0)
+      lens(bulbs,x,y,z)
+    }
+    if(level<2){
+      for(const group of hallRows)for(const u of group.u)for(const v of group.v){
+        const [x,z]=freyPoint(u,v)
+        lens(bulbs,x,group.y,z)
+      }
+      for(const [[a,d],[c,e],y] of [...freyLedges,freySlot]){
+        const [x,z]=freyPoint(.5*(a+c),.5*(d+e))
+        lens(lines,x,y,z)
+        const [east,south]=toVilla(x,z)
+        const matched=wash.findIndex((v,i)=>i%9===6&&(v===17||v===18)
+          &&Math.hypot(wash[i-6]-east,wash[i-5]+home.alt+.423-y,wash[i-4]-south)<.0005)
+        assert.ok(matched>0)
+      }
+    }
+    assert.equal(bulbs.length+lines.length,0)
+  }
 }
 
 function checkCampus(){

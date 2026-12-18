@@ -767,7 +767,16 @@ https://heartofthecity.co.nz/dining/cheap-eats-auckland/elliott-stables
 https://www.oneroof.co.nz/news/prime-spot-near-auckland-cbd-train-station-45620
 https://www.oneroof.co.nz/property/auckland/auckland-central/lobby-39-41-elliott-street/qhglt
 
+Norfolk Island pines
+The renderer uses a tiered crown for 404 additional trees based on the Auckland 2024 height survey, LINZ aerial photographs and the Auckland Council Notable Trees overlay cited above. Upper and lower crown widths guide the choice of a narrow or broad profile. Species identification is approximate.
+North Carolina State Extension, Araucaria heterophylla, branch and foliage reference
+https://plants.ces.ncsu.edu/plants/araucaria-heterophylla/
+
 Grass verges, chipseal and kerbs
+OpenStreetMap surface tags identify ground-level asphalt and chipseal paths. The model estimates where older bluestone kerbs survive using the Auckland Council Special Character Areas Overlay, Schedule 15, the GHS-BUILT-S grid credited above and the brightness of street edges in the LINZ orthophotos. Individual kerb materials, block lengths, joint spacing and wear are illustrative.
+Auckland Transport, Kerb Design, joint and channel details, and Auckland City Kerb and Channel Policy, 2003, for local material practice.
+https://at.govt.nz/media/1990570/auckland-transport-kerb-design.pdf#page=4
+https://at.govt.nz/media/164238/0208-kerbs-and-channels-policy.pdf
 Small street trees are inferred from the LINZ 1 m surface heights and 60 cm samples of the urban aerial photos above. Crown sizes and the mix of deciduous and evergreen forms are estimates. A check on Bungalow Avenue in Point Chevalier used 2024 laser tile BA31_1000_3742 and KartaView contributor 40982’s frame 5 in sequence 3594877.
 Street photographs from KartaView contributors, 2019–20, CC BY-SA 4.0. Used to compare summer and winter verge colours, shade under trees, road contrast and edge wear. The simulation estimates moisture from local survey colour and time of year. No street photos are redistributed.
 KartaView contributor 40982
@@ -810,7 +819,7 @@ https://www.bayleys.co.nz/listings/residential/auckland/auckland/18d-15-whitaker
 https://www.oneroof.co.nz/property/auckland/grafton/13e-15-whitaker-place/1Zxhi
 
 Cheltenham Steps and Maungauika Coastal Track
-OpenStreetMap contributors, ways 23616403 and 958324132, and the Auckland 2024 laser returns inform the routes, material, step count and principal levels. Exact flights, edge clearances, supports and rails are reconstructed. The southern gate represents a historical closure. This simulation does not report current track conditions.
+OpenStreetMap contributors, ways 23616403, 958324132 and the lower segment of 654182617, and the Auckland 2024 laser returns inform the routes, material, step count and principal levels. Exact flights, edge clearances, supports and rails are reconstructed. The southern gate represents a historical closure. This simulation does not report current track conditions.
 Fort Projects, North Head Coastal Walkway. Photographs of the cantilevered slab, brackets, precast posts and rails were used as visual references.
 https://www.fortgroup.co.nz/Projects/WalkwayProjects_NorthHead.html
 Department of Conservation, North Head self-guided walk
@@ -818,3 +827,45 @@ https://www.doc.govt.nz/globalassets/documents/conservation/historic/by-region/n
 Tūpuna Maunga Authority, track and tunnel notices
 https://maunga.nz/news/maungauika-coastal-track-remains-closed-following-second-cliff-collapse
 https://maunga.nz/news/heritage-tunnel-closures-at-maungauika-north-head
+
+Pembridge Apartments, 38 Symonds Street
+Building 3919973 and the roof fit use LINZ Auckland 7.5 cm urban aerial
+imagery BA32_1000_3704 (2024–25) and the Auckland 1 m elevation surfaces.
+OpenStreetMap contributors mapped the entrance bridge 1196036982, rear
+canopy 1423867438 and shelters 433207789 and 433207850. Facade proportions,
+brick arches, parapets and the sloping rear court were interpreted from
+these 27 July 2025 photographs by Bjankuloski06 on Wikimedia Commons.
+https://commons.wikimedia.org/wiki/File:Pembridge_Apartments_from_NW_(front).jpg
+https://commons.wikimedia.org/wiki/File:Pembridge_Apartments_from_S.jpg
+https://commons.wikimedia.org/wiki/File:Pembridge_Apartments_from_SE_(rear).jpg
+Photos are licensed under CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+They were used as visual references. The mesh and architectural details are
+procedural reconstructions and no source photograph is embedded.
+
+Freyberg Place lighting
+Coolon LED Lighting’s Multo IP project photographs guided the strips below the cascade and along the planter. The 2024 laser returns for BA32_1000_3604 and photographs published by Isthmus and Stevens Lawson guided the lighting columns and portico. Output and aiming are approximate.
+https://www.coolon.com.au/architectural-led-lighting/project-gallery/freyberg-place
+https://isthmus.co.nz/project/freyberg-place/
+https://www.stevenslawson.co.nz/projects/ellenmelvillecentre/
+
+Railway station stairs and ramp approaches
+Auckland Transport’s Transport Design Manual, Public Transport – Rail Infrastructure, figures 22–23, and NZTA RTS 14 guided warning tile dimensions and placement. Concrete pours, landings, supports and stair layouts are approximations fitted to the network survey. They do not describe current access conditions.
+https://at.govt.nz/media/1985453/5794-tdm-engineering-design-code-auckland-transport-metro-rail-version-1.pdf
+https://nzta.govt.nz/assets/resources/road-traffic-standards/docs/rts-14-january-2026.pdf
+Mount Albert stair and bridge references from Sitedmambo (May 2014, CC0), Auckland Transport, Frosted Glass by Design, Structure Design and Greater Auckland
+https://commons.wikimedia.org/wiki/File:Mt_Albert_Railway_Station,_May_2014.jpg
+https://creativecommons.org/publicdomain/zero/1.0/
+https://haveyoursay.at.govt.nz/projects
+https://www.frostedglass.co.nz/projects/mt-albert-railway-station
+https://www.structuredesign.co.nz/page69d435b1dadd7c5f8d7a2f95
+https://www.greaterauckland.org.nz/2013/07/05/first-stage-of-mt-albert-upgrade-complete/
+Homai ramp references from Downer, RNZ and Auckland.Scoop. No reference photographs are embedded.
+https://downergroup.co.nz/case_studies/homai-pedestrian-level-crossing-removal-for-auckland-transport/
+https://www.rnz.co.nz/news/ldr/539856/south-auckland-train-station-ready-for-city-rail-link
+https://auckland.scoop.co.nz/2025/11/student-art-brings-homai-station-to-life/
+
+Freyberg Place and Ellen Melville Centre
+The 2017 plan and as-built views from Isthmus, Landezine and Stevens Lawson Architects informed the public steps, water, planting beds, frame, glazing and ground-floor layout. LINZ survey data supplies alignment and elevations. Photographs and drawings are reference only. The interior is an approximation.
+https://isthmus.co.nz/project/freyberg-place/
+https://landezine-award.com/freyberg-place/
+https://www.stevenslawson.co.nz/projects/ellenmelvillecentre/

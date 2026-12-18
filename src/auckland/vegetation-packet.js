@@ -91,8 +91,8 @@ function place(data,k,t,form,quality){
 
 export function treeForm(t){
   let kind=t.vault!==undefined&&!t.raised?'vault'+t.vault:t.avenue?'avenue':species(t)
-  if(kind==='verge'&&t.raised&&t.h<4.851&&!t.berm)kind=t.h<3.941?'young':'standard'
-  if(kind==='norfolk'&&t.h>=28)kind='norfolkTall'
+  if(kind==='verge'&&t.raised&&t.h<4.851&&!t.berm)kind=t.h<3.941||t.trained?'young':'standard'
+  if(kind==='norfolk'&&(t.whorlProfile?t.whorlProfile===13:t.h>=28))kind='norfolkTall'
   if(kind==='pine'&&t.grove&&t.h>=20)kind='pineGrove'
   const mamaku=kind==='fern'&&(t.h>7.711||(t.key>>>5)%5<2)
   return (t.raised&&!t.bank?'road-':'')+(mamaku?'mamaku':compactPalm(t)?'fanCompact':kind)

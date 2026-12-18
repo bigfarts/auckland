@@ -186,7 +186,7 @@ export function conifer(form){
   }
   const spray=(cluster,o,dir,roll,colour=1)=>{
     const r=dir.length(),v=dir.normalize()
-    const item={o,u:axisFor(v,roll),v,r,pendent:cedar,tall,bias:seed(.88,1.34)*colour}
+    const item={o,u:axisFor(v,roll),v,r,pendent:cedar,tall,fan:!cedar&&!tall,bias:seed(.88,1.34)*colour}
     cluster.push(item);shoots.push(item)
   }
   const leader=y=>cedar?
@@ -233,7 +233,9 @@ export function conifer(form){
     for(let k=0;k<3;k++){
       const sign=k===0?0:k===1?-1:1
       const o=between(root,tip,k===0?1:seed(.261,.74))
-      const dir=polar(axis+sign*.837,height*seed(.798,1.179),height*seed(.632,1.102)*(tall?.336:.878))
+      // The young upright form grows in overlapping, upswept fans.
+      // Its two outer shoots turn towards the next one on the shelf.
+      const dir=polar(axis+sign*(tall?.837:1.033),height*seed(.798,1.179)*(tall?1:1.189),height*seed(.632,1.102)*(tall?.336:.799))
       spray(cluster,o,dir,seed(-1.327,1.14),j%2?1.071:.924)
     }
     clusters.push(cluster)
@@ -270,7 +272,8 @@ export function conifer(form){
       wood(path,radii,1)
       const sideCount=tall?Math.round(11+.734*span):Math.ceil((cedar?12:19)*(1-(cedar?.798:.776)*t))
       for(let k=0;k<sideCount;k++){
-        const f=(k+.44)/sideCount,u=(cedar?.287:.173)+f*(cedar?.713:.827)
+        const start=cedar?.287:tall?.173:.113
+        const f=(k+.44)/sideCount,u=start+f*(cedar?.713:tall?.827:.887)
         const index=Math.floor(6*u)
         const root=between(path[index],path[index+1],u*6-index)
         const direction=heading+(k%2?1:-1)*(cedar?random(.723,1.627):random(.722,1.273))
@@ -301,7 +304,7 @@ export function conifer(form){
 // emerge farther along its axis and roll out of the leading plane.
 export function needleSpray(g,a,start,size,col,level){
   const {u,v}=a
-  const width=(a.tall?1.296:a.pendent?1.184:1.114)*(level===0?.314:level===1?.427:.627)
+  const width=(a.tall?1.296:a.fan?1.562:a.pendent?1.184:1.114)*(level===0?.314:level===1?.427:.627)
   const n=cross(u,v)
   const phase=Math.sin(a.o.x*32.1+a.o.y*6.74+a.o.z*.793)
   const sheltered=!level&&a.shade<.811
@@ -319,7 +322,7 @@ export function needleSpray(g,a,start,size,col,level){
     const d=v.clone().addScaledVector(n,.516*Math.cos(turn)).addScaledVector(u,.66*sign)
     d.y+=a.pendent?-.539+.229*phase:a.tall?.029+.173*phase:a.tuft?.056+.367*phase:.138+.252*phase
     d.normalize()
-    const len=(level?.733:.635)*(1-f*.539)*(1+phase*.129)
+    const len=(level?.733:.635)*(1-f*.539)*(1+phase*.129)*(a.fan?1.168:1)
     const w=cross(d,move(n,u,.293*sign))
     const folded=!level&&(!sheltered||k===0)
     spray(g,o,w,d,scale*(.671-.23*f),size*len,tint(col,k%2?.887:1.132),0,+folded,!level)

@@ -1,4 +1,4 @@
-import {projectLayers,cloudField} from './sky-weather-strata.js'
+import {projectLayers,cloudField,iceTurn} from './sky-weather-strata.js'
 import * as T from '../../vendor/three/three.module.js'
 import {asset} from '../materials.js'
 import {FullScreenQuad} from '../../vendor/three/Pass.js'
@@ -54,7 +54,7 @@ export function createSky(view,quality){
   let fov=0,aspect=1
   let scatter,lookup,air,picture,shade,focus
   let solarPass,multiPass,airPass,skyPass,shadePass
-  let ready=false,pending=false,closed=false,stamp=-1e5,serial=0
+  let ready=false,pending=false,closed=false,stamp=-1e5,serial=0,revision=-1
   let base=0,cover=0,rain=0,deferredShade
   const stars=starLight(view,inputs,asset('atmosphere/stars.bin'))
   const sampler=new T.TextureLoader(),surveys=[]
@@ -103,6 +103,7 @@ export function createSky(view,quality){
   const lastLayers=new T.Vector4(0,0,0,0),lowerCover={value:0}
   const sampled={
     windOffset:{value:lastWind},weatherTime:{value:0},cloudField:{value:new T.Vector3()},
+    iceTurn:{value:new T.Vector2()},
     sunVector:{value:lastSun},moonVector:{value:lastMoon},solarScale:{value:1},
     cloudBase:{value:0},cloudCover:{value:0},cloudLayers:{value:new T.Vector4(0,0,0,0)},
     rainLevel:{value:0},mistDensity:{value:0},fogHeight:{value:27.7}
@@ -304,7 +305,9 @@ export function createSky(view,quality){
       return false
     }
     const now=w.weatherTime.value,mist=w.mistDensity?.value??0
-    const jump=stamp<0||force||lastObserver.distanceToSquared(camera.position)>32400
+    // A clock edit can change the weather field even if the new
+    // sun and moon positions both fall inside the reuse threshold.
+    const jump=stamp<0||force||revision!==w.clockRevision.value||lastObserver.distanceToSquared(camera.position)>32400
     const wind=w.windOffset.value
     motion.subVectors(camera.position,lastObserver)
     const layers=w.cloudLayers.value
@@ -346,6 +349,8 @@ export function createSky(view,quality){
       observer.multiplyScalar(.001)
       sampled.weatherTime.value=now
       cloudField(w.epochMs.value,sampled.cloudField.value)
+      iceTurn(w.epochMs.value,sampled.iceTurn.value)
+      revision=w.clockRevision.value
       sampled.cloudBase.value=base=w.cloudBase.value
       sampled.cloudCover.value=cover=w.cloudCover.value
       lastLayers.copy(layers)

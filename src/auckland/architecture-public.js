@@ -33,6 +33,7 @@ import {albanChurch} from './architecture-public-alban.js'
 import {capitolCinema} from './architecture-public-capitol.js'
 import {capitol,capitolRow} from './architecture-public-capitol-plan.js'
 import {cinemaNeighbours} from './architecture-public-capitol-row.js'
+import {melvilleCentre} from './architecture-public-melville.js'
 
 const limestone=0xd4cebd,metal=0x777977,concrete=0x938f85
 
@@ -152,6 +153,8 @@ function high(b,m,p,e,low,layer,i){
 export function publicBuilding(b,m,outline,lines,low){
   const {r,s,id}=m
   if(federalBridge(b,id)||vulcanFront(b,id))return true
+  if(id===3973022&&lines.length===8)return melvilleCentre(b)
+  if(id===3973296&&lines.length===4)return true
   if(id===3972682&&lines.length===10)return elliottHotel(b)
   if(id===3967772&&lines.length===23)return albanChurch(b)
   if(id===capitol.north&&lines.length===6)return true

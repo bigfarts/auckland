@@ -9,14 +9,16 @@ import {forestMaterials} from './forest.js'
 import {courtMaterial} from './streetscape-court.js'
 import {twineMaterial} from './streetscape-twine.js'
 import {palingMaterial} from './streetscape-paling.js'
+import {kerbMaterial} from './streetscape-kerb-material.js'
 import {tactileMaterial} from './streetscape-tactile.js'
 import {stationMaterials} from './station-materials.js'
+import {cityRill} from './urban-rill.js'
 import {portersScreen} from './terrain-porters-screen.js'
 import {lightWellMaterials} from './terrain-daylight-finish.js'
 import {tunnelMaterials} from './night-lamps-tunnel-finish.js'
 import {curvedMaterials} from './night-lamps-curves.js'
 import {reflections,weathering} from '../materials.js'
-export function cityMaterials(mat){
+export function cityMaterials(mat,quality=0){
   weathering(mat)
   mat.diode=signalMaterial(mat.weather)
   mat.outcrop=coastalStone(mat)
@@ -45,7 +47,7 @@ export function cityMaterials(mat){
   mat.paling=palingMaterial(mat)
   mat.tactile=tactileMaterial(mat)
   mat.backboard=mat.court
-  mat.kerb=mat.path.clone()
+  mat.kerb=kerbMaterial(mat.path,mat.aggregate)
   mat.kerb.side=T.DoubleSide
   reflections(mat.glass,'house')
   const facade=mat.windows=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
@@ -68,9 +70,10 @@ export function cityMaterials(mat){
   }
   mat.bark.side=T.DoubleSide
   mat.siding.side=T.DoubleSide
-  architectureMaterials(mat)
+  architectureMaterials(mat,quality)
   airportMaterials(mat)
   stationMaterials(mat)
+  mat.cityRill=cityRill(mat)
   mat.portersScreen=portersScreen()
   tunnelMaterials(mat,T)
   lightWellMaterials(mat,T)

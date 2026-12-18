@@ -32,7 +32,7 @@ async function main(){
   mark('assets')
   mat.weather=view.weather
   mat.compact=true
-  const catalogue=cityMaterials(mat)
+  const catalogue=cityMaterials(mat,quality)
   catalogue.vehicles=vehicles
   progress(72,'Preparing the streets…')
   view.startAtmosphere(opts)

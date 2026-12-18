@@ -9,7 +9,7 @@ import {species,trunkSize} from './vegetation-species.js'
 import {clamp} from './world.js'
 
 const fields=16
-const dense=new Set(['scrub','hedge','shrub','flowers','karamu','kawakawa','creeper','citrus','camellia','griselinia'])
+const dense=new Set(['scrub','hedge','shrub','sideShrub','flowers','karamu','kawakawa','creeper','citrus','camellia','griselinia'])
 
 // Only ground-level trees with a well resolved stem have a matching
 // footprint in the worker's rolling high-resolution terrain layer.

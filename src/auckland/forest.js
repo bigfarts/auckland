@@ -1,7 +1,7 @@
 import {leafFall} from './vegetation-autumn.js'
 import {plantingBed,breathingRoots} from './vegetation-soil.js'
 import {parkingGarden,parkingBorders} from './vegetation-parking-kerbs.js'
-import {trimForFence} from './vegetation-hedgerows.js'
+import {trimForFence,trimForEntries} from './vegetation-hedgerows.js'
 import {fitCrown} from './vegetation-clearance.js'
 import {trimForTraffic} from './vegetation-banks.js'
 import {fittedGarden,raisedSkirt} from './vegetation-garden.js'
@@ -9,6 +9,7 @@ import {lightpathVerge} from './vegetation-lightpath.js'
 import {campusBeds} from './vegetation-campus-beds.js'
 import {civicBeds} from './vegetation-civic.js'
 import {nikauRing,stormBeds} from './vegetation-promenades.js'
+import {freyPlanting} from './vegetation-freyberg.js'
 import {terraceBeds} from './vegetation-terraces.js'
 import {fountains} from './vegetation-fountains.js'
 import {ponds} from './vegetation-ponds.js'
@@ -67,8 +68,9 @@ function juvenileSpan(t){
 // carriageway. The nearby terrain shadow must use that same transform.
 export function fittedTree(site,corrected){
   const verge=trimForFence(site,trimForTraffic(site.world,fittedGarden(corrected)))
-  return juvenileSpan(fitCrown(site,{...verge,raised:verge.raised||raisedSkirt(site,verge),
+  const fitted=juvenileSpan(fitCrown(site,{...verge,raised:verge.raised||raisedSkirt(site,verge),
     y:verge.deck?verge.y:site.elevation(verge.x,verge.z)}))
+  return trimForEntries(site,fitted)
 }
 
 export function treesIn(b,pack=false){
@@ -106,6 +108,7 @@ export function treesIn(b,pack=false){
   campusBeds(site)
   civicBeds(site)
   stormBeds(site)
+  freyPlanting(site)
   terraceBeds(site)
   portersBeds(b)
   wharfPlants(b)

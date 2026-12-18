@@ -4,6 +4,7 @@
 import {settPaint} from './architecture-public-setts.js'
 import {waitakerePaint} from './architecture-public-waitakere-lane.js'
 import {sharedPaint} from './architecture-public-shared.js'
+import {frey,freyFrame,freySquare,nearFrey} from './architecture-public-frey-plan.js'
 
 export const lorne={
   x:1368.65,z:-533.25,c:-.35158761710723,s:.9361549804903353,
@@ -70,9 +71,29 @@ export function lorneBlocked(x,z,r){
 }
 const bearing=Math.atan2(lorne.s,lorne.c)
 const stone=settPaint(bearing),band=settPaint(bearing,215),edge=settPaint(bearing,228)
+const plaza=settPaint(freyFrame[2],231),slot=settPaint(freyFrame[2],215)
+function freyPaint(g,b){
+  if(!nearFrey(b.cx,b.cz,b.size*.5+3.17))return
+  g.save()
+  g.transform(frey.c,frey.s,-frey.s,frey.c,frey.x,frey.z)
+  g.fillStyle=plaza
+  for(const ring of [freySquare,[[-37.94,18.966],[-5.867,15.677],[-5.611,27.155],
+    [-12.312,27.871],[-17.753,28.268],[-34.263,30.974]]]){
+    g.beginPath()
+    for(const [x,z] of ring)g.lineTo(x,z)
+    g.closePath()
+    g.fill()
+  }
+  g.fillStyle=slot
+  g.fillRect(-26.182,4.179,17.873,.139)
+  g.fillRect(-26.182,-2.752,.136,7.073)
+  g.fillRect(-8.444,-1.765,.136,6.086)
+  g.restore()
+}
 export function lornePaint(g,b){
   sharedPaint(g,b)
   waitakerePaint(g,b)
+  freyPaint(g,b)
   if(Math.abs(b.cx-lorne.x)>b.size*.5+47||Math.abs(b.cz-lorne.z)>b.size*.5+68)return
   const p=lorne
   g.save()

@@ -6,8 +6,9 @@ export const roomRay=`
     vec2 pitch=house?vec2(.438,.343):vec2(.464,.318);
     vec2 ray=travel*pitch;
     float back=1.;
-    float inset=shopEntry.x;
-    float entrance=shopEntry.y;
+    float inset=abs(shopEntry.x);
+    bool realFront=shopEntry.y>63.;
+    float entrance=shopEntry.y-(realFront?64.:0.);
     if(retail){
       // Derive metres per texture unit before applying the foreshortening.
       // View-space differences retain precision far from the map origin.

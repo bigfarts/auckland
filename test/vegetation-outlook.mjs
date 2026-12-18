@@ -9,11 +9,13 @@ import {gunzipSync} from 'node:zlib'
 import {amendedCanopy,readCanopyChanges} from '../src/auckland/canopy-changes.js'
 import {groveData,readGroveMix} from '../src/auckland/outlook-vegetation-data.js'
 import {coarseBranch} from '../src/auckland/vegetation-twiglets.js'
+import {canopyTransition} from '../src/auckland/canopy-transition.js'
 import {scaffoldTree} from '../src/auckland/vegetation-ramification.js'
 import {canopyCentre,coastalForks,groveMaterials,crowns} from '../src/auckland/outlook-canopy.js'
 import {forest} from '../src/auckland/outlook-build.js'
 import {hash} from '../src/auckland/world.js'
 import {palmSites} from '../src/auckland/vegetation-palm-survey.js'
+import {whorledCrowns} from '../src/auckland/vegetation-norfolk.js'
 import {treeAxes,treePacket} from '../src/auckland/vegetation-packet.js'
 import {tallTreeHeight} from '../src/auckland/vegetation-materials.js'
 
@@ -32,8 +34,9 @@ try{
     bytes+=data.length
     localAssets[id]=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}))
   }
-  const canopyDay={value:196},wetness={value:.65}
-  const {render,cast,ready}=groveMaterials({canopyDay,wetness},2260)
+  const canopyDay={value:196},wetness={value:.65},canopySample={value:{x:0,y:0,z:.7}}
+  const plantEye={value:{x:1,y:2,z:3}}
+  const {render,cast,ready}=groveMaterials({canopyDay,wetness,canopySample,plantEye},2260)
   await ready
   const packed=await groveData('seasons')
   const edits=updated&&await groveData('changes')
@@ -49,6 +52,11 @@ try{
   for(const name of ['canopyDay','stands','branches'])assert.equal(cast.uniforms[name],render.uniforms[name])
   assert.equal(render.uniforms.canopyDay,canopyDay)
   assert.equal(render.uniforms.wetness,wetness)
+  assert.equal(render.uniforms.canopySample,canopySample)
+  assert.equal(render.uniforms.plantEye,plantEye)
+  assert(!cast.uniforms.canopySample&&!cast.uniforms.plantEye)
+  assert(render.fragmentShader.includes(canopyTransition))
+  assert(render.fragmentShader.includes('canopyRank()>=crown.w'))
   const model=render.uniforms.stands.value.image
   const wood=render.uniforms.branches.value.image
   assert.deepEqual([model.width,model.height,model.depth],[240,96,96])
@@ -157,7 +165,13 @@ try{
       const model=survey.getY(k),bearing=survey.getX(k)
       const h=stand.stem[t+3],form=stand.kind[t],flags=stand.kind[t+1]
       if(form===4)assert.equal(model,(flags&16)&&h>=20?12:4)
-      else if(form===5)assert.equal(model,h>=28?13:5)
+      else if(form===5){
+        const site=whorledCrowns.find(([x,z,height])=>
+          Math.abs(x+.5-stand.stem[t])<4&&Math.abs(z+.5-stand.stem[t+2])<4&&
+          Math.round(height*.8)===4*h&&
+          (Math.round(hash(x+.5,z+.5)*.00421*128/Math.PI)&255)===stand.kind[t+2])
+        assert.equal(model,site?.[3]??(h>=28?13:5))
+      }
       else if(form===1)assert.equal(model,h<7?14:1)
       else if(form===7)assert(model===7||model>=16&&model<20)
       else if(form===9)assert.equal(model,(flags&64)||bearing&&(key&1)?15:9)
