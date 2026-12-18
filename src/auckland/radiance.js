@@ -19,7 +19,8 @@ export class Radiance{
     uniforms.cityLight={value:null}
     uniforms.fineGrid={value:new T.Vector4(0,0,0,0)}
     uniforms.wideGrid={value:new T.Vector4(0,0,0,0)}
-    this.options={...parameters[quality],quality}
+    const compute=opts.get('compute')
+    this.options={...parameters[quality],quality,webgpu:compute!=='wasm'&&compute!=='0',adaptive:compute!=='webgpu'}
     const {first,last,n,h}=this.options
     const sky=view.scene.children.find(v=>v.renderOrder===100&&v.material?.uniforms?.sky)?.material.uniforms.sky.value
     this.stats=view.info.bounces={enabled:false,count:0,grid:[n,n,h],directions:[first,last]}
@@ -62,7 +63,7 @@ export class Radiance{
     this.uniforms.fineGrid.value.w=0
     this.stats.enabled=false
   }
-  install({pixels,ms,build,near,far,centre,reused}){
+  install({pixels,ms,build,near,far,centre,reused,backend,gpuStatus,gpuError}){
     const {n,h}=this.options
     const {cityLight,fineGrid,wideGrid}=this.uniforms
     if(!cityLight.value){
@@ -74,7 +75,7 @@ export class Radiance{
     for(const [v,g] of [[fineGrid,near],[wideGrid,far]])v.value.set(g.x0,g.z0,g.y0,1/g.step)
     this.centre=centre
     this.changed=true
-    Object.assign(this.stats,{enabled:true,source:this.source,reused,ms:Math.round(ms),build:Math.round(build),centre,count:this.stats.count+1})
+    Object.assign(this.stats,{enabled:true,source:this.source,backend,gpuStatus,gpuError,reused,ms:Math.round(ms),build:Math.round(build),centre,count:this.stats.count+1})
   }
   async run(){
     await this.setup

@@ -13,7 +13,7 @@ import {deciduousTip} from './vegetation-deciduous.js'
 import {gardenTip} from './vegetation-shrub.js'
 import {conifer,needleSpray,needles,tornEnd} from './vegetation-conifers.js'
 import {jitterSeed} from './world.js'
-import {Surface,between,move,polar,vec,cross,axisFor,tint,limb,blade,spray,foldedSpray,lamina} from './vegetation-geometry.js'
+import {Surface,DenseLeaves,between,move,polar,vec,cross,axisFor,tint,limb,blade,spray,foldedSpray,lamina} from './vegetation-geometry.js'
 
 const angle=2.39996323
 
@@ -257,7 +257,8 @@ export function crown(form,level,cache,profile){
   const model=cache.get(form)
   const {limbs,cfg}=model
   const clusters=level===2&&model.tips?groupedCanopy(model):model.clusters
-  const bark=new Surface(),leaves=new Surface(),roots=[]
+  const reserve=model.shoots.length*(cfg.atlas===3?30:cfg.atlas===0?14:18)
+  const bark=new Surface(),leaves=level?new Surface():new DenseLeaves(reserve,cfg.atlas<2?4:3)
   const clear=form==='road-young'?7.524:form==='road-standard'?6.187:form==='road-verge'?5.057:0
   const sculpted=(cfg.vault||model.tips)&&level<2
   if(sculpted)grownForks(bark,cfg.vault?+form[5]:cfg.form,level,cfg,tint(cfg.bark??0xffffff))
@@ -321,7 +322,7 @@ export function crown(form,level,cache,profile){
     for(let i=0;i<n;i++){
       const a=cluster[i],size=a.r*scale
       const start=move(a.o,a.v,(a.r-size)*.477)
-      const startIndex=leaves.p.length
+      const startIndex=leaves.count*3
       const colour=leafColour(a,cfg.atlas)
       if(cfg.atlas===3)needleSpray(leaves,a,start,size,colour,level)
       else if(cfg.atlas===1)broadleaf(leaves,a,start,size,colour,level)
@@ -336,17 +337,11 @@ export function crown(form,level,cache,profile){
         const slide=(a.r-size)*(i?.19:level===1?.45:.39)
         seatSpray(leaves.p,startIndex,clear,a.v,slide,shape,extent)
       }
-      if(!level&&cfg.atlas<2){
-        // Every vertex of the folded spray follows its own attachment.
-        // The fourth component selects the same range as its 3D leaves.
-        const exterior=a.detail===false?0:1
-        for(let k=startIndex;k<leaves.p.length;k+=3)roots.push(a.o.x,a.o.y,a.o.z,exterior)
-      }else if(!level&&a.detail===false)while(roots.length<leaves.p.length)roots.push(leaves.p[roots.length])
-      else if(!level)while(roots.length<leaves.p.length)roots.push(a.o.x,a.o.y,a.o.z)
+      if(!level)leaves.anchor(startIndex,a)
     }
   }
   const g=shootVolume(leaves.geometry(),form,cache.get(form))
-  if(!level)g.setAttribute('shootRoot',new T.Float32BufferAttribute(roots,cfg.atlas<2?4:3))
+  if(!level)g.setAttribute('shootRoot',leaves.shootRoots())
   const timber=bark.geometry(),finish=finishFor(form==='pineGrove'?'pine':form)
   if(finish==='Plane'){
     const ids=new Uint8Array(timber.attributes.position.count)

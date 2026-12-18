@@ -176,6 +176,10 @@ void main(){
 export function rendererFor(canvas,quality){
   const renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance',antialias:false,alpha:false})
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(63,1,.072,19700)
+  // The world root stays at the origin. Rebuilding its identity matrix
+  // each pass forces every static descendant to multiply matrices too.
+  // Children continue to update, including cameras, lights and traffic.
+  scene.matrixAutoUpdate=false
   camera.rotation.order='YXZ'
   const sun=new T.DirectionalLight(0xfffaef,8.52)
   sun.castShadow=true

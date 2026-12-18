@@ -92,6 +92,12 @@ try{
       renderWidth:Math.min(...frames.map(f=>f.w)),idleWidth:width})
   }
   console.table(report)
+  const light=await page.evaluate(()=>view.info.bounces)
+  if(light?.enabled){
+    const {backend,gpuStatus,gpuError,ms,count,build}=light
+    console.log('Diffuse lighting',{backend,gpuStatus,gpuError,ms,count,build})
+    if(url.searchParams.get('compute')==='wasm')assert.equal(backend,'wasm')
+  }
   assert.ok(report[1].metres>0&&report[2].metres>report[1].metres)
   if(quality>0){
     assert.ok(data.frames.every(f=>f.history===width),'History stays on the full display grid')

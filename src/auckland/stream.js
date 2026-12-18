@@ -396,6 +396,11 @@ export class Stream{
     group.rotation.y=-home.angle
     group.position.set(x,-home.alt,z)
     group.updateMatrixWorld(true)
+    // Replacing a block creates a new group. Its coordinate frame, baked
+    // meshes and vegetation origins stay put. Animated gates have their
+    // own group and keep the normal per-frame transform updates.
+    group.matrixAutoUpdate=false
+    for(const node of group.children)if(node.isMesh||node.isLOD)node.matrixAutoUpdate=false
     const prev=this.groups.get(item.key)
     if(prev)dispose(prev.group)
     if(data.cars?.length||prev?.cars?.length)this.parkChanged=true

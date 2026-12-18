@@ -89,23 +89,29 @@ function crozier(g,apex,a,h,mamaku,rnd){
 // The two halves of each pinna have different droop, supported by
 // a continuous rachis. Each final pinnule has its own hinge and twist.
 // Its local UV spans the last, millimetre-scale rows of lobes and sori.
+// A detailed crown has about 19,000 pinnules. Reuse the same local
+// frame after each four vertices are copied to the surface.
+const rib=vec(),rim=vec(),end=vec(),upperRim=vec(),point=vec(),facing=vec()
 function leaflet(g,p,axis,normal,length,width,fold,twist,colour){
-  const side=cross(axis,normal)
-  const edge=side.clone().applyAxisAngle(axis,twist)
-  const end=move(p,axis,length)
-  const top=cross(edge,axis)
-  const first=g.p.length/3
-  for(const sign of [-1,1]){
-    const q=move(p,side,width*sign*.488)
-    g.vertex(q,move(normal,side,fold*sign).normalize(),colour,sign<0?0:1,0,.752)
+  rib.crossVectors(axis,normal).normalize()
+  rim.copy(rib).applyAxisAngle(axis,twist)
+  end.copy(p).addScaledVector(axis,length)
+  upperRim.crossVectors(rim,axis).normalize()
+  const first=g.count
+  for(let sign=-1;sign<=1;sign+=2){
+    point.copy(p).addScaledVector(rib,width*sign*.488)
+    facing.copy(normal).addScaledVector(rib,fold*sign).normalize()
+    g.vertex(point,facing,colour,sign<0?0:1,0,.752)
   }
-  for(const sign of [-1,1]){
-    const q=move(end,edge,width*sign*.567)
-    g.vertex(q,move(top,edge,fold*sign).addScaledVector(axis,.173).normalize(),colour,sign<0?0:1,1,1.123)
+  for(let sign=-1;sign<=1;sign+=2){
+    point.copy(end).addScaledVector(rim,width*sign*.567)
+    facing.copy(upperRim).addScaledVector(rim,fold*sign).addScaledVector(axis,.173).normalize()
+    g.vertex(point,facing,colour,sign<0?0:1,1,1.123)
   }
   g.quad(first,first+2)
 }
 
+const centre=vec(),along=vec(),upper=vec(),out=vec(),toward=vec(),shade=tint(0)
 function pinna(g,base,axis,edge,normal,l,sign,colour,level,rand){
   const right=edge.clone().multiplyScalar(sign)
   const aim=move(right,axis,rand(.23,.596)).normalize().multiplyScalar(l)
@@ -128,17 +134,17 @@ function pinna(g,base,axis,edge,normal,l,sign,colour,level,rand){
   for(let k=0;k<pairs;k++){
     const q=(k+.361)/pairs
     const length=spread*(.883+.151*Math.sin(6*q+.38))*(1-.93*q**3.71)
-    for(const dir of [-1,1]){
+    for(let dir=-1;dir<=1;dir+=2){
       const t=q+((dir>0?.291:0)+rand(-.092,.093))/pairs
-      const centre=move(base,aim,t).addScaledVector(fall,t*t)
-      const along=move(aim,fall,2*t).normalize()
-      const upper=normal.clone().applyAxisAngle(along,twist*t)
-      const out=cross(along,upper).multiplyScalar(dir)
+      centre.copy(base).addScaledVector(aim,t).addScaledVector(fall,t*t)
+      along.copy(aim).addScaledVector(fall,2*t).normalize()
+      upper.copy(normal).applyAxisAngle(along,twist*t)
+      out.crossVectors(along,upper).normalize().multiplyScalar(dir)
       const forward=angle+q*.493+rand(-.082,.092)
-      const toward=move(out,along,forward).addScaledVector(upper,rand(-.336,.153)).normalize()
-      const c=tint(colour,rand(.531,1.147)*(.633+.397*q))
+      toward.copy(out).addScaledVector(along,forward).addScaledVector(upper,rand(-.336,.153)).normalize()
+      shade.copy(colour).multiplyScalar(rand(.531,1.147)*(.633+.397*q))
       const width=l*rand(.703,.941)/pairs
-      leaflet(g,centre,toward,upper,length*rand(.782,1.237),width,rand(.111,.431),rand(-.421,.421),c)
+      leaflet(g,centre,toward,upper,length*rand(.782,1.237),width,rand(.111,.431),rand(-.421,.421),shade)
     }
   }
 }

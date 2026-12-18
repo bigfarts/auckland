@@ -13,7 +13,7 @@ import {manawa} from './vegetation-manawa.js'
 import {karamu,horoeka,astelia} from './vegetation-underleaf.js'
 import {scoria} from './vegetation-scoria.js'
 import {kiokio,kawakawa,creeper} from './vegetation-native.js'
-import {Surface,between,move,polar,vec,up,cross,tint,limb,blade,axisFor} from './vegetation-geometry.js'
+import {Surface,DenseLeaves,between,move,polar,vec,up,cross,tint,limb,blade,axisFor} from './vegetation-geometry.js'
 import {jitterSeed,clamp,mix} from './world.js'
 
 // Species with fronds, strap leaves or low, many-stemmed crowns use the
@@ -640,7 +640,8 @@ export function plant(form,level,cache){
     return [[stone.geometry(),'treeWoodStone'+level]]
   }
   const roots=[],shoots=[]
-  const bark=new Surface(),leaves=new Surface(),photos=new Surface()
+  const dense=!level&&(form==='fern'||form==='mamaku')
+  const bark=new Surface(),leaves=dense?new DenseLeaves(86016):new Surface(),photos=new Surface()
   if(form.startsWith('fan'))fanPalm(leaves,bark,level,form==='fanTall',form==='fanCompact')
   else if(form==='fern'||form==='mamaku')treeFern(leaves,bark,level,form==='mamaku')
   else if(form==='plume')plumePalm(leaves,bark,level)

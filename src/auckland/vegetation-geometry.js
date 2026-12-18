@@ -13,16 +13,9 @@ export const cross=(a,b)=>vec().crossVectors(a,b).normalize()
 export const tint=(n,v=1)=>new T.Color(n).multiplyScalar(v)
 export const axisFor=(axis,roll=0)=>cross(axis,Math.abs(axis.y)>.97?east:up).applyAxisAngle(axis,roll)
 
-export class Surface{
-  constructor(){this.p=[];this.c=[];this.n=[];this.uv=[];this.i=[]}
-  vertex(p,n,c,u,v,light=1){
-    this.p.push(p.x,p.y,p.z)
-    this.n.push(Math.round(n.x*127),Math.round(n.y*127),Math.round(n.z*127))
-    const f=255*light
-    this.c.push(Math.min(255,Math.round(c.r*f)),Math.min(255,Math.round(c.g*f)),Math.min(255,Math.round(c.b*f)))
-    this.uv.push(u,v)
-    return this.p.length/3-1
-  }
+// All surfaces share the same winding and final GPU attribute formats.
+class FoliageSurface{
+  constructor(){this.i=[]}
   quad(j,k){
     this.i.push(j,j+1,k+1,j,k+1,k)
   }
@@ -36,6 +29,90 @@ export class Surface{
     g.setIndex(this.i)
     g.computeBoundingSphere()
     return g
+  }
+}
+
+export class Surface extends FoliageSurface{
+  constructor(){super();this.p=[];this.c=[];this.n=[];this.uv=[]}
+  get count(){return this.p.length/3}
+  vertex(p,n,c,u,v,light=1){
+    this.p.push(p.x,p.y,p.z)
+    this.n.push(Math.round(n.x*127),Math.round(n.y*127),Math.round(n.z*127))
+    const f=255*light
+    this.c.push(Math.min(255,Math.round(c.r*f)),Math.min(255,Math.round(c.g*f)),Math.min(255,Math.round(c.b*f)))
+    this.uv.push(u,v)
+    return this.p.length/3-1
+  }
+}
+
+function reserve(Type,size,previous){
+  const a=new Type(size)
+  if(previous)a.set(previous)
+  return a
+}
+
+// A detailed crown can contain >100,000 vertices. Build these directly
+// into typed staging buffers on first sight. Keep full precision until
+// the final clearance lift and atlas adjustment. Only the exact used
+// range survives geometry(), including after a larger-than-usual shoot.
+export class DenseLeaves extends FoliageSurface{
+  constructor(size,rootSize=0){
+    super()
+    this.rootSize=rootSize
+    this.count=0
+    this.grow(Math.max(1,size))
+  }
+  grow(size){
+    this.size=size
+    this.pos=reserve(Float64Array,size*3,this.pos)
+    this.tex=reserve(Float64Array,size*2,this.tex)
+    this.normals=reserve(Int8Array,size*3,this.normals)
+    this.colors=reserve(Uint8Array,size*3,this.colors)
+    if(this.rootSize)this.roots=reserve(Float32Array,size*this.rootSize,this.roots)
+  }
+  // The branch and lamina builders use the current length as a cursor.
+  get p(){
+    if(this.points?.length!==this.count*3)this.points=this.pos.subarray(0,this.count*3)
+    return this.points
+  }
+  get uv(){
+    if(this.coords?.length!==this.count*2)this.coords=this.tex.subarray(0,this.count*2)
+    return this.coords
+  }
+  get n(){return this.normals.subarray(0,this.count*3)}
+  get c(){return this.colors.subarray(0,this.count*3)}
+  vertex(p,n,c,u,v,light=1){
+    const i=this.count
+    if(i===this.size)this.grow(i*2)
+    const k=i*3,f=255*light
+    this.pos[k]=p.x;this.pos[k+1]=p.y;this.pos[k+2]=p.z
+    this.normals[k]=Math.round(n.x*127)
+    this.normals[k+1]=Math.round(n.y*127)
+    this.normals[k+2]=Math.round(n.z*127)
+    this.colors[k]=Math.min(255,Math.round(c.r*f))
+    this.colors[k+1]=Math.min(255,Math.round(c.g*f))
+    this.colors[k+2]=Math.min(255,Math.round(c.b*f))
+    this.tex[i*2]=u;this.tex[i*2+1]=v
+    this.count++
+    return i
+  }
+  // Folded sprays follow their attachment. The fourth component selects
+  // the range of their 3D leaves. Interior needles use their own position.
+  anchor(start,a){
+    const r=this.roots,d=this.rootSize
+    if(d===3&&a.detail===false){
+      r.set(this.pos.subarray(start,this.count*3),start)
+      return
+    }
+    const {x,y,z}=a.o,k=a.detail===false?0:1
+    for(let j=start/3*d;j<this.count*d;j+=d){
+      r[j]=x;r[j+1]=y;r[j+2]=z
+      if(d===4)r[j+3]=k
+    }
+  }
+  shootRoots(){
+    const d=this.rootSize
+    return new T.Float32BufferAttribute(this.roots.subarray(0,this.count*d),d)
   }
 }
 
@@ -98,21 +175,25 @@ const boxes=[
   [.002,.532,.494,.998],[.504,.532,.998,.998],
   [.002,.003,.494,.524],[.504,.003,.998,.524]
 ]
+// Copy the completed vertex immediately. These working vectors never
+// escape or alias a branch point, even on the largest needle sprays.
+const basis=vec(),midpoint=vec(),acrossSpray=vec(),localNormal=vec(),vertexPoint=vec(),vertexFacing=vec()
 export function spray(surface,o,u,v,width,length,col,box,fold,twisted=false){
-  const [left,low,right,high]=boxes[box],normal=cross(u,v)
+  const [left,low,right,high]=boxes[box],normal=basis.crossVectors(u,v).normalize()
   const cols=fold?2:1,rows=fold>1?2:1
   for(let j=0;j<=rows;j++){
     const t=j/rows
-    const mid=move(o,v,length*t).addScaledVector(normal,width*fold*.078*t*t)
+    const mid=midpoint.copy(o).addScaledVector(v,length*t).addScaledVector(normal,width*fold*.078*t*t)
     // A small lateral keeps its rolling outer edge and a different
     // normal on either side, even when its centre crease is subpixel.
     const twist=(fold||twisted)?.38*t*Math.sin(o.x*2.43+o.y):0
-    const edge=move(u,normal,twist).normalize()
-    const n=move(normal,u,-twist).addScaledVector(v,-.17*fold*t)
+    const edge=acrossSpray.copy(u).addScaledVector(normal,twist).normalize()
+    const n=localNormal.copy(normal).addScaledVector(u,-twist).addScaledVector(v,-.17*fold*t)
     for(let i=0;i<=cols;i++){
       const x=i/cols-.5
-      const pt=move(mid,edge,width*x).addScaledVector(normal,-width*Math.abs(x)*.23*fold)
-      const k=surface.vertex(pt,move(n,edge,x*.96).normalize(),col,
+      const pt=vertexPoint.copy(mid).addScaledVector(edge,width*x).addScaledVector(normal,-width*Math.abs(x)*.23*fold)
+      const face=vertexFacing.copy(n).addScaledVector(edge,x*.96).normalize()
+      const k=surface.vertex(pt,face,col,
         mix(left,right,i/cols),mix(low,high,t),.69+.31*t)
       if(i&&j)surface.quad(k-cols-2,k-1)
     }
@@ -175,14 +256,14 @@ export function lamina(g,o,u,v,width,length,col,box,compact,near){
 // Keep the central rib and basal joint fixed. A side shoot joins that
 // rib before the outer leaves have reached their full twist.
 export function foldedSpray(g,o,u,v,width,length,col,box,fold){
-  const [left,low,right,high]=boxes[box],n=cross(u,v)
+  const [left,low,right,high]=boxes[box],n=basis.crossVectors(u,v).normalize()
   const cols=fold?2:1,rows=fold>1?2:1
   const phase=4.27*o.x+1.811*o.y-2.541*o.z+3.161*u.z
   const skew=.44*Math.sin(phase),wave=.283*Math.sin(phase*1.94+.616)
   const rake=.081*Math.sin(phase*.651+v.x*3.91)
   for(let j=0;j<=rows;j++){
     const t=j/rows,turn=skew*t+wave*4*t*(1-t)
-    const mid=move(o,v,length*t).addScaledVector(n,width*fold*.078*t*t)
+    const mid=midpoint.copy(o).addScaledVector(v,length*t).addScaledVector(n,width*fold*.078*t*t)
     // The plane tree photograph begins in the centre of its stalk,
     // 2.4% above the clear margin and slightly left of the axis.
     const root=box?t*.989+.011:t*.976+.024
@@ -195,9 +276,9 @@ export function foldedSpray(g,o,u,v,width,length,col,box,fold){
       // When there is no centre vertex, put the contact exactly on
       // the lower edge using the stalk's offset from the UV centre.
       const shift=free?x*(1.029+.093*curl+.041*Math.sin(phase+side)):(box?x:x+.018)
-      const pt=move(mid,u,width*shift*cs).addScaledVector(n,width*shift*sn)
+      const pt=vertexPoint.copy(mid).addScaledVector(u,width*shift*cs).addScaledVector(n,width*shift*sn)
         .addScaledVector(v,length*x*t*(rake+.151*curl))
-      const normal=n.clone().multiplyScalar(cs).addScaledVector(u,-.832*sn)
+      const normal=vertexFacing.copy(n).multiplyScalar(cs).addScaledVector(u,-.832*sn)
         .addScaledVector(v,-.156*fold*t-x*skew).normalize()
       const tex=box||x!==0?i/cols:(!j?.482:t<1?.461:.538)
       const k=g.vertex(pt,normal,col,mix(left,right,tex),mix(low,high,root),.69+.31*t)

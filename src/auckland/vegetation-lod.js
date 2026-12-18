@@ -24,6 +24,8 @@ function instances(group,geo,material,count,name){
   if(material.plantDepth)mesh.customDepthMaterial=material.plantDepth
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(count*3),3).setUsage(T.DynamicDrawUsage)
+  // The instance buffer moves independently of this local frame.
+  mesh.matrixAutoUpdate=false
   group.add(mesh)
   mesh.updateMatrixWorld(true)
   return mesh
@@ -219,7 +221,6 @@ function leafletMesh(tree,group,cache,atlas,count,compact,near=false){
     cache.patterns.set(tag,tips)
   }
   const mesh=instances(group,cache.patterns.get(tag),mat,count,compact?'tips':'leaflets')
-  mesh.matrixAutoUpdate=false
   mesh.matrix.copy(tree.m)
   const sphere=mesh.geometry.boundingSphere
   mesh.tipRadius2=(sphere.center.length()+sphere.radius)**2
