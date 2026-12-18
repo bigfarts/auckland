@@ -1,11 +1,12 @@
 // node test/house-rooms.mjs
+import {lampPool} from '../src/wgsl/lamps-pool.wgsl.js'
 import {finishSources} from './wgsl-finish.mjs'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
-import {ImageLoader} from '../vendor/three/three.module.js'
+import {CustomBlending,ImageLoader,OneFactor,OneMinusSrcAlphaFactor,SrcAlphaFactor,ZeroFactor} from '../vendor/three/three.module.js'
 import {District} from '../src/auckland/batch.js'
 import {columns,rows,stockSize} from '../src/auckland/architecture-stock-layout.js'
-import {homeFurnishings} from '../src/auckland/architecture-interiors.js'
+import {homeFurnishings,inventories} from '../src/auckland/architecture-interiors.js'
 import {paneMaterials} from '../src/auckland/architecture-panes.js'
 import {roomCoordinates} from '../src/auckland/architecture-rooms.js'
 import {recessedWindow} from '../src/auckland/architecture-casements.js'
@@ -75,6 +76,51 @@ materials.housePane.onBeforeCompile(shader)
 assert.equal(shader.uniforms.shopStock,shared)
 for(const {fragment} of finishSources('Auckland domestic casements')){
   assert.equal(fragment.match(/var shopStockMap: texture_2d<f32>/g)?.length,1)
+}
+
+// Recesses overlap the glass at jambs and sills. Keep the window tag
+// when blending contact shadows or a canopy lamp will light the room twice.
+const shade=materials.archRecess
+assert(shade.transparent&&!shade.depthWrite)
+assert.equal(shade.blending,CustomBlending)
+assert.deepEqual([shade.blendSrc,shade.blendDst],[SrcAlphaFactor,OneMinusSrcAlphaFactor])
+assert.deepEqual([shade.blendSrcAlpha,shade.blendDstAlpha],[ZeroFactor,OneFactor])
+const pool=lampPool({ENTRY_LIGHTS:1}).fragment
+const skip=pool.slice(pool.lastIndexOf('@fragment')).match(/abs\(film\.a - ([\d.]+)\) < ([\d.]+) \{ discard;/)
+assert(skip,'Missing lamp exclusion for self-lit surfaces')
+for(const {fragment} of finishSources('Auckland bays and shopfronts')){
+  const mark=fragment.match(/if \(retail && form != 25f && glaze > ([\d.]+)f\) \{\s*fragmentColor\.w = ([\d.]+)f;/)
+  assert(mark&&+mark[1]>0&&+mark[1]<1,'Tag the pane without masking opaque frames')
+  assert(mark.index>fragment.lastIndexOf('fragmentColor ='),'Glass tag lost in the output transform')
+  for(const alpha of [+mark[2],Math.round(mark[2]*255)/255]){
+    assert(Math.abs(alpha-skip[1])<+skip[2],'Lamp pass missed the shop tag')
+  }
+  assert.equal(fragment.match(/var shopStockMap: texture_2d<f32>/g)?.length,1)
+  assert.match(fragment,/let surfaces = roomSurfaces\(/)
+  assert.match(fragment,/let rear = fittings\(stock, backUV\)/)
+}
+
+// Trace image copies into the real stock canvas at both texture sizes.
+// The apartment walls and seats must not overwrite shop inventory.
+for(const quality of [0,1]){
+  const width=stockSize(quality),cells=[]
+  const gradient=()=>({addColorStop(){}})
+  const ctx={
+    createLinearGradient:gradient,createRadialGradient:gradient,
+    translate(x,y){this.tile=(x+2*y*columns)/width},
+    drawImage(source,x,y,w,h){
+      assert.equal(source,image)
+      assert(x===0&&y+h<=source.naturalHeight)
+      cells[y/h]=this.tile
+    }
+  }
+  const ops='save restore rotate scale clip rect fillRect clearRect strokeRect fillText beginPath moveTo lineTo ellipse roundRect fill'
+  for(const op of ops.split(' '))ctx[op]=()=>{}
+  const doc=globalThis.document
+  globalThis.document={createElement:()=>({getContext:()=>ctx})}
+  try{inventories(quality,image).dispose()}
+  finally{if(doc)globalThis.document=doc;else delete globalThis.document}
+  assert.deepEqual(cells,[55,56,57,58,59,1,7,26,27,20])
 }
 
 // All three parts of a raised sash carry the same full window dimensions

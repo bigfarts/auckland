@@ -1046,6 +1046,12 @@ fn paneReflectance(incident: f32, layers: f32) -> f32 {
 
 export const windowView=`
 fn windowView(ray: vec3f, outward: vec3f, toEye: vec3f, gloss: f32) -> vec3f {
+    return windowPlate(ray, outward, toEye, gloss, 0.487f);
+}
+
+// A clear, large shop window resolves a finer reflection than old float
+// glass. Even there, always filter the projected footprint of the probe.
+fn windowPlate(ray: vec3f, outward: vec3f, toEye: vec3f, gloss: f32, minLevel: f32) -> vec3f {
     let side = f32(vec2i(textureDimensions(reflectedStreetMap, 0i)).x);
     let delta = scene.cameraPosition - scene.probeOrigin - viewToWorldRotation() * toEye;
     let distance2_ = dot(delta, delta);
@@ -1066,7 +1072,7 @@ fn windowView(ray: vec3f, outward: vec3f, toEye: vec3f, gloss: f32) -> vec3f {
     let dx = dpdx(q);
     let dy = dpdy(q);
     let spread = sqrt(max(dot(dx, dx), dot(dy, dy)));
-    let mip = clamp(log2(max(1f, side * max(0.57f * spread, gloss))), 0.487f, 4.16f);
+    let mip = clamp(log2(max(1f, side * max(0.57f * spread, gloss))), minLevel, 4.16f);
     let capture = textureSampleLevel(reflectedStreetMap, reflectedStreetSampler, q, mip);
     var environment = capture.xyz;
     if (scene.weatherMode > 0.5f && r.y > -0.082f) {

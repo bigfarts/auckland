@@ -87,6 +87,8 @@ Up close, the viewer uses the distance to the nearest edge of each block to keep
 
 Where a mapped entrance lines up with a surveyed wall, the viewer uses its position for doors and steps. It can also infer a doorway from the end of a private path. Short links between terrace steps and the nearest mapped walkway are estimates. Aerial images help place driveway crossings. The garage doors behind them are estimates too.
 
+The viewer fits parking bays to the kerb where aerial imagery shows a recess. Individual spaces, vehicle models and occupancy are estimates. Turn arrows follow directional lane tags from OpenStreetMap where there is room between the lane edges and pedestrian crossings. Apartment rooms and shop displays use simulated depth, furnishings and lights.
+
 The viewer uses the same measured wall and ridge heights at street level and in the skyline. It omits an obsolete outline across a lane only when the road, ground heights and aerial imagery agree. Archived outlines remain intact.
 
 Mapped rooftop solar arrays use OpenStreetMap footprints. The viewer omits unsupported portions and estimates panel divisions where module counts are unavailable. It also checks for tree crowns, cables and cranes that can appear as upper floors in a height survey.

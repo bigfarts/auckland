@@ -1391,8 +1391,10 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
     let totalEmissiveRadiance = scene.emissive;
     diffuseColor *= fragmentIn.vColor;
     let pane = fragmentIn.elevation.xy;
-    let form = fragmentIn.elevation.z;
-    var salt = fragmentIn.elevation.w;
+    // These two components are integral tags, interpolated alongside
+    // the continuous UV. Keep divisions at bay boundaries deterministic.
+    let form = round(fragmentIn.elevation.z);
+    var salt = round(fragmentIn.elevation.w);
     var suiteSkin = 0f;
     if ((form == 5f || form == 6f) && salt < 0f) {
         suiteSkin = floor((-salt - 1f) / 236f) + 1f;
@@ -1403,7 +1405,9 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
     let bay = floor(pane);
     let point = fract(pane);
     let delta = abs(point - vec2(0.5f));
-    let aa = clamp(fwidth(pane) * 0.572f, vec2f(0.00017f), vec2f(0.23f));
+    let gradPane = fwidth(pane);
+    let footprint = fwidth(fragmentIn.glassPoint.xy);
+    let aa = clamp(gradPane * 0.572f, vec2f(0.00017f), vec2f(0.23f));
     let tenant = roomKey(vec2f(floor((bay.x + (salt - floor(salt / 2f) * 2f)) * 0.5f), bay.y) + vec2(salt));
     let panel = roomKey(bay + vec2(salt));
     let row = roomKey(vec2f(bay.y, salt));
@@ -1413,6 +1417,8 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
     let backed = fragmentIn.shopEntry.x < 0f;
     let deck = form == 9f;
     let apartment = form == 5f || form == 6f;
+    let furnished = form <= 6f || form == 8f;
+    let plate = furnished || retail;
     let house = form >= 11f && form < 16f;
     let timber = form == 11f || form == 13f;
     let metal = form == 7f || form == 14f || suiteSkin == 2f;
@@ -1488,6 +1494,7 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
         }
     }
     var glaze = choice;
+    var leaf = axis;
     var jamb: f32;
     if (solid || retail) {
         jamb = 0f;
@@ -1507,12 +1514,14 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
         var vert: f32;
         if (doubleLeaf) {
             vert = band(abs(seam) - select(0.009f, 0.012f, heritage), aa.x);
+            leaf.x -= 0.5f * (sign(seam) * halfPane.x - seamChoice);
         } else {
             vert = 1f;
         }
         if (apartment && key > 0.573f) {
             let wing = select(0.176f, 0.243f, form == 5f);
             vert = band(abs(abs(axis.x) - wing) - 0.008f, aa.x);
+            leaf.x = axis.x - 0.5f * (halfPane.x + wing) * sign(axis.x) * step(wing, abs(axis.x));
         }
         var railChoice: f32;
         if (heritage || timber) {
@@ -1529,6 +1538,7 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
         var horiz: f32;
         if (transom) {
             horiz = band(abs(axis.y - rail) - 0.008f, aa.y);
+            leaf.y -= 0.5f * (sign(axis.y - rail) * halfPane.y + rail);
         } else {
             horiz = 1f;
         }
@@ -1645,30 +1655,23 @@ ${Shading.distanceFade}
         let facing = max(0.053f, abs(dot(Nworld, eyeM)));
         let travel = -vec2f(dot(eyeM, Uworld), eyeM.y) / vec2(facing);
         var reflected = reflect(-eyeM, Nworld);
-        let ripple = vec2f(panel - 0.52f, row - 0.5f) + axis * 0.37f;
+        // Deflection changes across a pane, and starts again at each
+        // mullion. Use the same divisions as the actual sash.
+        let bow = select(axis * 0.37f, leaf * (1.17f + 0.87f * key), vec2(plate));
+        let ripple = vec2f(panel - 0.52f, row - 0.5f) + bow;
         reflected += Uworld * 0.009f * ripple.x + vec3f(0f, 0.008f * ripple.y, 0f);
         if (curtain) {
             reflected.y += 0.13f * smoothstep(14f, 75f, positionM.y - scene.cameraPosition.y);
         }
-        var choice2: vec3f;
-        if (backed) {
-            choice2 = vec3f(0f);
-        } else {
-            var choice3: vec3f;
-            if (curtain) {
-                choice3 = paneReflection(reflected, 0.00454f, fragmentIn.vViewPosition);
-            } else {
-                var choice4: f32;
-                if (retail) {
-                    choice4 = 0.00293f + 0.00094f * key;
-                } else {
-                    choice4 = 0.00493f;
-                }
-                choice3 = windowView(reflected, Nworld, fragmentIn.vViewPosition, choice4);
-            }
-            choice2 = choice3;
+        var environment = vec3f(0f);
+        if (!backed) {
+            // One stable projection for all facade glass. Curtain walls
+            // have a slightly broader lobe than small shopfront panes.
+            let fine = select(0.00169f + 0.00052f * key, 0.00218f, curtain);
+            let detail = select(0.083f, 0.317f, curtain);
+            environment = windowPlate(reflected, Nworld, fragmentIn.vViewPosition,
+                select(0.00493f, fine, plate), select(0.487f, detail, plate));
         }
-        var environment = choice2;
         environment = min(vec3f(4.6f), environment);
         let skyTint = vec3f(0.34f, 0.504f, 0.713f) * smoothstep(0.028f, 0.817f, reflected.y);
         if (scene.weatherMode < 0.5f) {
@@ -1689,7 +1692,7 @@ ${Shading.distanceFade}
         }
         var interfacesChoice: f32;
         if (retail) {
-            interfacesChoice = 1.92f + 0.214f * key;
+            interfacesChoice = 1.716f + 0.227f * key;
         } else {
             if (house || heritage) {
                 interfacesChoice = 2.06f;
@@ -1717,6 +1720,13 @@ ${Shading.distanceFade}
         let sunnyPaneResult = sunnyPane(reflected, facing, select(0.09f, 0.23f, retail), incidence * sunlitBay);
         mirror += sunnyPaneResult * select(0.734f, 1.053f, curtain);
         var pitch2 = select(vec2f(0.464f, 0.318f), vec2f(0.438f, 0.343f), vec2(house));
+        // The same facade can have a four metre slider beside a narrow
+        // bedroom. Both varyings follow the wall, one in bays, one in
+        // local metres. Their gradient ratio cancels perspective.
+        if (furnished) {
+            pitch2 = clamp(gradPane / max(vec2f(0.00001f), footprint),
+                vec2f(0.138f, 0.167f), vec2f(1.536f, 0.548f));
+        }
         var ray = travel * pitch2;
         var back = 1f;
         // Side elevations reuse shopEntry.x for siding courses. Only
@@ -1750,16 +1760,23 @@ ${Shading.distanceFade}
         } else {
             frontage = 2f;
         }
+        if (apartment) {
+            // One wide apartment bay opens into its own room. Leave room
+            // on both sides even for a half-width light on a return wall.
+            frontage = max(1.08f, 3.17f * pitch2.x);
+        }
         let halfWidth = frontage * 0.5f;
         var depth: f32;
         if (retail) {
             depth = 3.897f + 2.493f * key;
         } else {
-            depth = 4.24f;
+            depth = select(4.24f, 3.27f + 1.11f * tenant, apartment);
         }
         var roomChoice: f32;
         if (retail) {
             roomChoice = pane.x - halfWidth;
+        } else if (apartment) {
+            roomChoice = point.x - 0.5f;
         } else {
             let paneValue = pane.x + (salt - floor(salt / 2f) * 2f);
             roomChoice = paneValue - floor(paneValue / 2f) * 2f - 1f;
@@ -1792,7 +1809,12 @@ ${Shading.distanceFade}
         roomLight += palette * ceiling * (0.014f * (1f - 0.36f * grid) + lamp * on * select(0.241f, 0.76f,
                 retail));
         let blind = axis + ray * 0.129f;
+        var shutter = vec3f(0f);
         var coverM = 0f;
+        var nightFinish = vec3f(1f);
+        var lining = 1f;
+        var shelfReturn = 0f;
+        var shopFill = 1f;
         var pleatM = 1f;
         if (retail) {
             let warmRoom = form == 18f || form == 19f || form == 30f || form == 22f
@@ -1831,8 +1853,8 @@ ${Shading.distanceFade}
             let corner = smoothstep(0.009f, 0.429f, min((halfWidth - abs(wall.x)) / pitch2.x, depth - journey));
             let bulb = select(vec3f(0.92f, 0.942f, 0.914f), vec3f(1f, 0.755f, 0.467f), vec3(warmRoom));
             let soffit = mix(0.011f, 0.044f, corner) * select(1f, 0.542f, warmRoom);
-            let lining = bulb * (soffit * (1f - 0.38f * groove) + glow * 0.019f - bezel * 0.016f + lamp * 0.617f);
-            roomLight = mix(roomLight, max(vec3f(0.002f), lining), vec3(ceiling));
+            let bulbLining = bulb * (soffit * (1f - 0.38f * groove) + glow * 0.019f - bezel * 0.016f + lamp * 0.617f);
+            roomLight = mix(roomLight, max(vec3f(0.002f), bulbLining), vec3(ceiling));
             let widthM = frontage / pitch2.x;
             let segments = max(1f, floor(widthM / 5.814f + 0.5f));
             var aisle = segments / frontage;
@@ -1840,7 +1862,9 @@ ${Shading.distanceFade}
                 aisle = 1f / max(4.96f, frontage);
             }
             let flank = step(reach.x, min(stop, reach.y));
-            let backU = mix(wall.x, sign(wall.x) * (halfWidth + depth - journey), flank);
+            // Wrap to the side wall at the same physical scale. Scaling
+            // the depth as if a bay were one metre stretches the displays.
+            let backU = mix(wall.x, sign(wall.x) * (halfWidth + (depth - journey) * pitch2.x), flank);
             let offset = 0.5f + 0.28f * (key - 0.5f);
             var rearV: f32;
             if (form >= 24f && form < 26f) {
@@ -1989,8 +2013,28 @@ ${Shading.distanceFade}
                 let margin = clamp(0.467f / pitch2.x, 0.465f, 0.745f);
                 show *= smoothstep(margin - 0.019f - aaM, margin + 0.019f + aaM, lateral);
             }
-            let ambient = (0.152f + 0.139f * key) * (0.649f + 0.482f * parts) * (1f - 0.492f * flank);
+            // Shelving near the entrance sees more of the window. It
+            // also receives the same local lamp pools as the floor.
+            let fromFront = 1f - smoothstep(0.1f, depth, journey);
+            let wash = smoothstep(-0.452f, 0.132f, wall.y);
+            let shelfLight = 0.793f + 0.247f * wash + 0.47f * glow + 0.311f * fromFront * flank;
+            let ambient = (0.192f + 0.134f * key) * (0.733f + 0.385f * parts) * shelfLight;
             let shelf = (1f - ceiling) * (1f - floorHit);
+            shelfReturn = mix(flank * shelf, 0.231f, show);
+            if (scene.nightLevel > 0.002f && !backed && form != 25f) {
+                // A diffuse pool from the ceiling grid spreads with the
+                // drop. Locate the counter at its own depth, so the light
+                // stays fixed on the stock as we pass. Keep the ceiling
+                // and the emitting strips at their original radiance.
+                let counter = vec2f((room.x + ray.x * toShelf) / pitch2.x, nearZ);
+                let cell = counter / period + vec2f(0.371f * key, 0f);
+                let local = (fract(cell) - vec2(0.5f)) * period;
+                let r2 = mix(dot(sourceM, sourceM), dot(local, local), show);
+                let drop = (0.478f - mix(wall.y, frontUV.y - 0.5f, show)) / pitch2.y;
+                let width2 = 0.297f + 0.326f * drop * drop;
+                let pool = width2 / (width2 + r2);
+                shopFill += mix(1f - ceiling, 1f, show) * (0.617f + 0.781f * pool);
+            }
             let floorM = vec2f(wall.x / pitch2.x, journey);
             let boards = (warmRoom && form != 30f) || form == 27f || form == 20f;
             var tiles = floorM / select(vec2f(0.553f), vec2f(0.178f, 1.448f), vec2(boards));
@@ -2031,7 +2075,7 @@ ${Shading.distanceFade}
             roomLight = mix(roomLight, floorLight, vec3(floorHit));
             var fitted = mix(roomLight, rear.xyz * ambient, vec3(shelf));
             let plinth = 0.539f + 0.461f * smoothstep(0.017f, 0.194f, frontUV.y);
-            fitted = mix(fitted, display.xyz * (0.286f + 0.105f * key) * plinth, vec3(show));
+            fitted = mix(fitted, display.xyz * (0.304f + 0.133f * key) * plinth, vec3(show));
             if (form >= 26f) {
                 fitted *= mix(vec3f(0.91f, 0.931f, 1.064f), vec3f(1.131f, 0.966f, 0.862f), vec3(key));
             }
@@ -2047,7 +2091,9 @@ ${Shading.distanceFade}
                 let frosted = 0.93f + 0.07f * sin(pane.x * 125f) * (1f - smoothstep(0.003f, 0.031f, aa.x));
                 fitted = mix(fitted, vec3f(0.079f, 0.104f, 0.107f), vec3(0.41f)) * frosted;
             }
-            roomLight = fitted * (0.477f + 0.523f * smoothstep(0.054f, 0.659f, facing));
+            // Fresnel handles the falloff at grazing angles. Do not
+            // suppress the return wall a second time on the way out.
+            roomLight = fitted;
         } else {
             if (house || apartment) {
                 let treatment = fract(panel + 0.392f * row + 0.148f * key);
@@ -2078,6 +2124,14 @@ ${Shading.distanceFade}
                     if (house) {
                         let coarse = 1f - smoothstep(0.011f, 0.031f, aa.x);
                         pleatM += (0.158f * coarse - 0.054f * fine) * wave;
+                    } else {
+                        let scale = aa.x / pitch2.x;
+                        let gathers = 1f - smoothstep(0.047f, 0.142f, scale);
+                        let pleats = 1f - smoothstep(0.012f, 0.046f, scale);
+                        let distanceM = (seam3 - halfPane.x * gap2) / pitch2.x;
+                        let waveM = sin(distanceM * (11.9f + 4.17f * panel) - blind.y * 0.824f + 3.22f * row);
+                        let foldM = sin(44.61f * distanceM + 1.62f * waveM);
+                        pleatM = 0.713f + 0.204f * gathers * waveM + 0.198f * pleats * foldM;
                     }
                     coverM = band(seam3 - halfPane.x * gap2, aa.x);
                 }
@@ -2094,18 +2148,82 @@ ${Shading.distanceFade}
                     roomLight *= 0.916f + 0.282f * fill + 0.71f * beam;
                     spill *= revealLight * (0.694f + 0.338f * fill + 0.658f * beam);
                 }
-                roomLight = mix(roomLight, fabric * (pleatM * spill), vec3(coverM));
+                shutter = fabric * (pleatM * spill);
             } else {
                 let roll2 = mix(0.31f * panel + 0.54f * tenant, 0.1f + 0.86f * row, 0.46f) * smoothstep(0.29f,
                     0.619f, tenant);
                 let cloth = band(blind.y - (0.468f - roll2 * 0.84f), aa.y);
                 let stripe = 0.89f + 0.11f * sin(blind.y * 405f) * (1f - smoothstep(0.001f, 0.014f, aa.y));
-                roomLight = mix(roomLight, palette * (0.028f + 0.068f * row) * stripe,
-                    vec3(cloth * select(0.863f, 0.747f, curtain)));
+                coverM = cloth * select(0.863f, 0.747f, curtain);
+                shutter = palette * (0.028f + 0.068f * row) * stripe;
             }
         }
+        if (furnished) {
+            // Reuse the direct and indirect irradiance already measured
+            // at the opening, including eaves, trees and neighbours.
+            let invTint = 1f / max(0.022f, diffuseColor.y);
+            let fill = smoothstep(0.031f, 0.367f, reflectedLight.indirectDiffuse.y * invTint);
+            let beam = smoothstep(0.018f, 0.893f, reflectedLight.directDiffuse.y * invTint);
+            let pix = max(footprint.x, footprint.y);
+            let depthM = vec3f(halfWidth / pitch2.x, 0.956f / pitch2.y, depth);
+            let anchor = (room + vec2f(0f, 0.478f)) / pitch2;
+
+            // A single ceiling rose replaces the office grid in a flat.
+            // The lit pool and silhouette refer to the same light.
+            if (apartment) {
+                let emitter = vec2f((tenant - 0.5f) * 1.19f, depth * (0.412f + 0.211f * row));
+                let radius = distance(vec2f(wall.x / pitch2.x, journey), emitter);
+                let circle = 1f - smoothstep(0.119f - pix, 0.119f + pix, radius);
+                lamp = circle * min(1f, 0.031f / max(0.0001f, pix * pix));
+                if (ceiling > 0.5f) {
+                    let pool = 1f / (1f + radius * radius);
+                    roomLight = palette * (0.027f + 0.014f * pool + 0.086f * lamp);
+                    nightFinish = vec3(0.712f + 0.881f * pool);
+                }
+            }
+
+            let detail = 1f - smoothstep(0.081f, 0.177f, pix);
+            if (detail > 0f && coverM < 0.998f) {
+                let vertical = ceiling + floorHit < 0.5f;
+                let plan = fract(tenant + row * 0.667f + bay.y * 0.379f + key * 0.412f);
+                let surfaces = roomSurfaces(anchor, travel, depthM, journey, vertical, apartment, plan, pix);
+                let weight = vec3(surfaces.w * detail);
+                let indirect = vec3f(0.002f) + surfaces.xyz * select(0.146f, 0.106f, apartment);
+                roomLight = mix(roomLight, indirect, weight);
+                let fabricLight = min(vec3f(1.618f), vec3(0.213f) + surfaces.xyz * 2.238f);
+                nightFinish = mix(nightFinish, fabricLight, weight);
+            }
+            roomLight *= 0.712f + 0.427f * fill + 0.373f * beam;
+
+            // Offset the blind and inner seal from the outside glass.
+            // At an angle we see the painted return, not the next room.
+            let frameM = (halfPane - abs(axis + ray * 0.077f)) / pitch2;
+            let clearance = min(frameM.x, frameM.y);
+            let edge = min(0.131f, 0.58f * pix);
+            lining = smoothstep(0.008f - edge, 0.016f + edge, clearance);
+            let shade = smoothstep(0.008f, 0.326f, clearance);
+            var incident = 0f;
+            if (beam > 0f) {
+                let sun = vec2f(dot(Uworld, scene.sunVector), scene.sunVector.y);
+                let source = sun * (0.129f / max(0.04f, dot(Nworld, scene.sunVector)));
+                let gap = halfPane - abs(blind + source * pitch2);
+                incident = beam * reveal(gap, aa);
+            }
+            shutter *= (0.397f + 0.367f * fill + 0.586f * incident) * (0.516f + 0.484f * shade);
+            roomLight = mix(roomLight, shutter, vec3(coverM));
+            roomLight = mix(vec3(0.017f + 0.026f * fill), roomLight, vec3(lining));
+        } else if (!retail) {
+            roomLight = mix(roomLight, shutter, vec3(coverM));
+        }
+        // A dielectric returns the specular fraction once. Sum the
+        // transmitted interior and the small diffuse veil with that
+        // reflection, retaining opaque and translucent privacy finishes.
         let scatter = select(0.34f, 0.119f, house);
         var paneColour = outgoingLight * scatter + mirror + roomLight * (1f - angle);
+        if (plate) {
+            let haze = select(0.047f, 0.214f, form == 25f);
+            paneColour = mirror + (roomLight + outgoingLight * haze) * (1f - layer);
+        }
         if (backed) {
             paneColour = roomLight * 1.174f;
         }
@@ -2123,7 +2241,14 @@ ${Shading.distanceFade}
             reflectance *= 1f - 0.793f * floorHit;
             reflectance *= 0.73f + 0.27f * smoothstep(0.02f, 0.265f, halfWidth - abs(wall.x));
             if (retail) {
-                reflectance = vec3f(0.0063f) + min(vec3f(1.389f), roomLight * 2.629f);
+                reflectance = vec3f(0.0063f) + min(vec3f(1.389f),
+                    roomLight * mix(2.629f, 2.123f, (1f - ceiling) * (1f - floorHit)));
+                // The daylight gain near the window does not apply to
+                // lamps facing away from the side racks. Limit only
+                // reflected stock light, keeping direct emitters intact.
+                let flux = source * scene.sceneGrade * reflectance;
+                let peak = max(flux.x, max(flux.y, flux.z));
+                reflectance *= shopFill / (1f + shelfReturn * (0.241f + 1.253f * peak));
             } else {
                 if (house || apartment) {
                     reflectance = mix(reflectance, vec3(0.477f * pleatM), vec3(coverM));
@@ -2134,7 +2259,9 @@ ${Shading.distanceFade}
                     direct *= 1f - 0.907f * shade2;
                 }
             }
-            let cover2 = 1f - 0.683f * angle;
+            let roomFinish = mix(nightFinish, vec3f(1f), vec3(coverM));
+            reflectance *= roomFinish;
+            let cover2 = select(1f - 0.683f * angle, (1f - 0.743f * layer) * lining, plate && !backed);
             paneColour += source * (reflectance + vec3(select(0.292f, 0.017f, retail) * ceiling) + vec3(direct))
                 * cover2 * (0.516f + 0.484f * occlusion);
         }
@@ -2151,6 +2278,12 @@ ${Shading.distanceFade}
     diffuseColor.w = opacityResult;
     fragmentColor = vec4f(outgoingLight, 1f);
     fragmentColor = linearToOutputTexel(fragmentColor);
+    // The colour of a shop pane includes the illuminated room beyond.
+    // Treating that radiance as wall albedo would apply the lamps under
+    // the awning again. Tag only the glass; the frames still catch light.
+    if (retail && form != 25f && glaze > 0.42f) {
+        fragmentColor.w = 0.625f;
+    }
     return fragmentColor;
 }
 `

@@ -1,3 +1,4 @@
+import {recessAt,backOfBay} from './parking-recesses.js'
 import {airportArcade} from './airport-walk.js'
 import {porticoArcade} from './architecture-public-walk.js'
 import {ferryArcade} from './ferry-architecture.js'
@@ -47,6 +48,25 @@ const plans=new WeakMap()
 const road=r=>r.k>=3&&r.k<=9&&!(r.flags&6)
 const empty={cover:false,lines:null,path:null}
 
+// A wide parking apron can hide an arcade from the ordinary road
+// offset test. Require a surveyed through footpath under this eave,
+// parallel to both the shop and the back of the corrected parking bay.
+function arcadeDepth(world,e){
+  const {cx,cz,nx,nz}=e
+  const p=recessAt(world,cx,cz,2.5)
+  if(!p||p.nx*nx+p.nz*nz>-.973)return
+  const dx=cx-p.x,dz=cz-p.z,u=dx*p.tx+dz*p.tz
+  if(u<p.left||u>p.right)return
+  const margin=dx*p.nx+dz*p.nz-backOfBay(p,u)
+  if(margin<.47||margin>2.81)return
+  const walk=world.roadAt(cx,cz,2.8,a=>a.k===12&&!(a.flags&6)&&
+    Math.abs(a.tx*nx+a.tz*nz)<.18)
+  if(!walk||walk.road.len<3.9)return
+  const x=cx-walk.x,z=cz-walk.z,d=x*nx+z*nz
+  if(d<.184||d>2.19||Math.abs(x*nz-z*nx)>.65)return
+  return Math.min(3.63,d+walk.road.half+1.03)
+}
+
 function roadRoom(world,e){
   if(e.w<3.96)return null
   const {cx,cz,nx,nz}=e
@@ -83,9 +103,13 @@ function plan(m,world,front){
   const survey=inset[m.id]?null:surveyedAwnings[m.id]
   // A registered projection replaces the road-width estimate only along
   // its measured face. Keep ordinary office returns on the survey line.
-  const inward=walls.map((e,i)=>measured?measured[i]||0:
-    front?.inset&&i===front.edge?front.inset:
-    front?.inset&&m.r[6]!==4?0:roadRoom(world,e)||0)
+  const inward=walls.map((e,i)=>{
+    if(measured)return measured[i]||0
+    if(front?.inset&&i===front.edge)return front.inset
+    if(front?.inset&&m.r[6]!==4)return 0
+    const apron=m.r[6]===4&&m.s.recesses&&arcadeDepth(world,e)
+    return apron||roadRoom(world,e)||0
+  })
   if(survey)for(const [i,depth]of survey){
     if(!walls[i])continue
     inward[i]=Math.max(inward[i],depth*.1)

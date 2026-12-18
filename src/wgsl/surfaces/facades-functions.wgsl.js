@@ -153,7 +153,15 @@ fn tenancy(form: f32, key: f32, panes: vec2f, footprint: f32) -> vec3f {
     }
     let intensity = choice5 * (0.561f + 0.976f * value);
     var lamp = lampPalette(0.614f * choice + 0.214f * cluster + 0.172f * row, house);
-    if (deck) {
+    if (shop) {
+        // Commercial strips give a more neutral white than domestic
+        // lamps. Preserve the tint variation and warmer counter lighting.
+        // Adjust before exposure compensation so it holds through dusk.
+        let warm = form == 18f || form == 19f || form == 22f || form == 30f;
+        let luma = dot(lamp, vec3f(0.2126f, 0.7152f, 0.0722f));
+        let strip = vec3f(1.029f, 0.997f, 0.941f) * luma;
+        lamp = mix(lamp, strip, vec3(select(0.913f, 0.654f, warm))) * 0.562f;
+    } else if (deck) {
         lamp = vec3f(0.947f, 0.829f, 0.643f);
     }
     return luminous(lamp * level * intensity);
@@ -196,6 +204,90 @@ fn homeLayer(id: f32, metres: vec2f, footprint: f32) -> vec4f {
     let stockOriginResult = stockOrigin(id);
     return textureSampleLevel(shopStockMap, shopStockSampler, (stockOriginResult + q) * vec2f(0.2f, 0.083333336f),
         lod);
+}
+`
+
+// The last five tiles of the inventory hold three walls and two
+// alpha-matted furniture layers. The offices use their existing joinery
+// and reception desks from the same atlas. All planes are in metres.
+export const roomSurfaces=`
+fn roomSurfaces(origin: vec2f, slope: vec2f, extent: vec3f, stop: f32, vertical: bool,
+        apartment: bool, tenant: f32, pixel: f32) -> vec4f {
+    // A partition turns the ray onto a side wall. Reproject along depth
+    // there so that shelves stay attached as the camera passes the pane.
+    let flip = select(-1f, 1f, tenant < 0.531f);
+    let offset = fract(tenant * 19.317f) - 0.5f;
+    let suite = floor(tenant * 3f);
+    var finish = vec4f(0f);
+    if (vertical) {
+        let hit = origin + stop * slope;
+        let side = stop < extent.z;
+        let across = select(hit.x / extent.x, 2f * stop / extent.z - 1f, side);
+        var x = 2.31f * flip * across + 0.379f * offset;
+        let y = hit.y / extent.y;
+        let office = select(0f, 5f, tenant > 0.357f);
+        var plan = select(office, 55f + suite, apartment);
+        // Keep screens and cabinetry on one wall. One side return is
+        // painted; the other has a doorway or the narrow bookcase only.
+        var coverage = 1f;
+        if (side) {
+            if (hit.x * flip < 0f) {
+                coverage = 0f;
+            } else if (apartment) {
+                let bookcase = suite == 1f;
+                let local = stop - 0.57f * extent.z;
+                let span = select(0.893f, 1.029f, bookcase);
+                plan = select(56f, 57f, bookcase);
+                x = select(1.432f, -1.3f, bookcase) + local * flip;
+                coverage = 1f - smoothstep(span - 0.118f, span + pixel, abs(local));
+            } else {
+                plan = 5f - office;
+            }
+        }
+        var colour = mix(vec3f(0.262f, 0.233f, 0.217f), vec3f(0.422f, 0.444f, 0.43f), vec3(tenant));
+        if (coverage > 0f) {
+            let sampleM = vec2f(x, select(0.518f + 1.94f * y, 2.51f * y, apartment));
+            let rear = homeLayer(plan, sampleM, pixel);
+            colour = mix(colour, rear.xyz, vec3(coverage));
+        }
+        let corner = select(extent.x - abs(hit.x), extent.z - stop, side);
+        let join = smoothstep(0f, 0.43f, min(corner, min(hit.y, extent.y - hit.y)));
+        finish = vec4f(colour * (0.513f + 0.487f * join), 1f);
+    }
+
+    // A second depth, between the occupant and the back wall, is visible
+    // only through open blinds. Keep its base on the same floor plane.
+    let front = 1.16f + 0.827f * fract(tenant * 7.402f);
+    // Leave study floors open. Kitchens have a dining table, lounges
+    // either a table or upholstered seating at different scales.
+    if (front < stop && pixel < 0.127f && (!apartment || suite < 2f)) {
+        let at = origin + front * slope;
+        let width = select(1f, 0.931f + 0.183f * fract(tenant * 13.129f), apartment);
+        let x = at.x * flip * width - 1.031f * offset;
+        let y = at.y * (2.56f / extent.y);
+        // Some suites have the seat without the tall plants at the ends.
+        let span = select(2.47f, 1.432f, apartment && offset < 0.118f);
+        if (abs(x) < span && y < 2.38f) {
+            let office = select(8f, 13f, tenant > 0.357f);
+            let sofa = apartment && suite == 1f && tenant < 0.579f;
+            let plan = select(office, select(59f, 58f, sofa), apartment);
+            let seat = homeLayer(plan, vec2f(x, y), pixel);
+            let edge = min(span - abs(x), 2.38f - y);
+            let visible = smoothstep(0f, 0.171f, min(edge, stop - front));
+            let mask = seat.w * visible * (1f - smoothstep(0.081f, 0.127f, pixel));
+            // Carry coverage separately where the ray ends on the floor.
+            var surface = vec3f(0.014f) + seat.xyz * 1.272f;
+            if (sofa) {
+                let dye = mix(vec3f(0.52f, 0.621f, 0.716f), vec3f(1.517f, 0.951f, 0.672f),
+                    vec3(fract(tenant * 27.194f)));
+                let seatMask = 1f - smoothstep(1.311f, 1.566f, abs(x));
+                surface = mix(surface, dye * dot(surface, vec3f(0.21f, 0.715f, 0.075f)), vec3(0.843f * seatMask));
+            }
+            let tint = select(surface, mix(finish.xyz, surface, vec3(mask)), vec3(vertical));
+            finish = vec4f(tint, max(finish.w, mask));
+        }
+    }
+    return finish;
 }
 `
 

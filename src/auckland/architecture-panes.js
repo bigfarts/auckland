@@ -12,6 +12,10 @@ export function paneMaterials(mat,shopStock){
   mat.archRecess=new T.ShaderMaterial({
     wgslProgram:'architecture/recess',
     vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,
+    // Darken RGB only. Preserve the opaque surface tag under each
+    // contact shadow, especially over self-lit shop windows.
+    blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,
+    blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,
     polygonOffsetFactor:-.224,polygonOffsetUnits:-.586
   })
   const glass=mat.housePane=new T.MeshLambertMaterial({vertexColors:true})

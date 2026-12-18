@@ -84,6 +84,7 @@ import {sealedPath,bitumenPath} from './streetscape-path-finish.js'
 import {surfaceDetails} from './streetscape-surface.js'
 import {raisedTables} from './streetscape-tables.js'
 import {reservedPaint} from './streetscape-bay-paint.js'
+import {recessMarks} from './parking-recesses.js'
 import {centrePaint} from './streetscape-centre.js'
 import {priorityLanes} from './priority.js'
 import {weatherLayer} from './streetscape-weather.js'
@@ -413,6 +414,7 @@ export function raster(b,size,groundHeight=null){
     if(weather)weather(g)
     if(paint)lanes()
     centrePaint(g,x,z,b)
+    if(paint)recessMarks(g,region.at(x+600,z+600),WHITE,b)
     reservedPaint(g,b)
     if(paint){
       priorityLanes(g,b,items)

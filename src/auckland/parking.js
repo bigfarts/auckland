@@ -2,6 +2,8 @@
 // connections and signed restrictions. A candidate is keyed to survey
 // segment endpoints, never to worker, drawing distance or sheet order.
 import {halfLength} from './fleet.js'
+import {recessAt,recessSpace,rowVisible} from './parking-recesses.js'
+import {bayPose,bayCar} from './parking-bay.js'
 import {parkingCars} from './parking-cars.js'
 import {puhiParking} from './maungawhau-court-cars.js'
 import {waddonCars} from './streetscape-waddon-cars.js'
@@ -138,6 +140,24 @@ function campusParking(b){
     b.cars.push([uid,k,x,(a+c)*.5-.006,z,yaw,Math.atan(rate),bank])
   }
 }
+// The through lane remains clear at an open parking row. Occupancy,
+// body clearance and tyre contact use the same preflight as mapped spaces.
+function recessCars(b){
+  const sheet=b.region.at(b.cx,b.cz)
+  if(!sheet?.recesses)return
+  for(const p of sheet.recesses){
+    if(!p.occupied.length||!rowVisible(b,p))continue
+    for(const [i,code] of p.occupied){
+      const pose=bayPose(sheet,recessSpace(sheet,p,i),code)
+      if(!b.covers(pose.x,pose.z))continue
+      const car=bayCar(b,pose)
+      if(!car)continue
+      car[3]-=.132 // Street spaces sit at the carriageway's elevation.
+      b.cars.push(car)
+    }
+  }
+}
+
 export function streetParking(b){
   roadsideCars(b)
   parkingCars(b)
@@ -148,6 +168,7 @@ export function roadsideCars(b){
   const world=b.region
   const near=b.size/2+7
   campusParking(b)
+  recessCars(b)
   puhiParking(b)
   // Parking facing the shopfront, on the raised concrete rather than
   // on the road surface. Leave a varied fraction of the bays unoccupied.
@@ -187,7 +208,7 @@ export function roadsideCars(b){
     // beyond the crossing box, especially at a skewed multi-track site.
     if(rails.some(q=>crossingPatch(q,x,z,11.74)||q.rows.some(t=>(t.x-x)**2+(t.z-z)**2<14.13**2)))continue
     if(corners.some(j=>(j.x-x)**2+(j.z-z)**2<(j.branch?(p.timed?9.12:14):j.gate?11:7)**2))continue
-    if(!p.timed&&isRestricted(world,x,z,road))continue
+    if(!p.timed&&(isRestricted(world,x,z,road)||recessAt(world,x,z,1.63)))continue
     if(sealDistance(world,x,z)>-.975)continue
     if(world.roadAt(x,z,5.64,crossing,true)||blocksLane(world,p))continue
     if(drives.some(q=>nearSegment(x,z,q.ax,q.az,q.bx,q.bz)<((p.timed?2.75:3.41)+q.half)**2))continue

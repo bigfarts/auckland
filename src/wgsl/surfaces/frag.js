@@ -1049,10 +1049,11 @@ export const urbanGlass=[
   ...lambertTypes, Uniforms.housePaneFrag, Fragments.urbanGlass, Bindings.urbanGlassFrag,
   Variables.surfaceFrag, ...viewAndOutput, ...glassDrops, LightFunctions.luminous,
   FacadesFunctions.lampPalette, FacadesFunctions.tenantRandom, FacadesFunctions.tenancy,
-  FacadesFunctions.stockOrigin, FacadesFunctions.cabinetHit, FacadesFunctions.cabinetEnd,
+  FacadesFunctions.stockOrigin, FacadesFunctions.homeLayer, FacadesFunctions.roomSurfaces,
+  FacadesFunctions.cabinetHit, FacadesFunctions.cabinetEnd,
   FacadesFunctions.fittings, FacadesFunctions.discEnergy, FacadesFunctions.fresnelPower,
   FacadesFunctions.sunnyPane, LightFunctions.paneReflectance, LightFunctions.exteriorSky,
-  LightFunctions.windowView, LightFunctions.streetRay, LightFunctions.paneReflection,
+  LightFunctions.windowView,
   LightFunctions.transformNormalByInverseViewMatrix, ...irradiance, ...lambertLight, ...shadows,
   FacadesFunctions.band, FacadesFunctions.reveal, FacadesFunctions.roomKey, FacadesFrag.urbanGlass
 ]
@@ -2439,10 +2440,11 @@ export const urbanGlassUltra=[
   ...lambertTypes, Uniforms.housePaneFrag, Fragments.urbanGlass, Bindings.urbanGlassFrag,
   Variables.surfaceFrag, ...viewAndOutput, ...glassDrops, LightFunctions.luminous,
   FacadesFunctions.lampPalette, FacadesFunctions.tenantRandom, FacadesFunctions.tenancy,
-  FacadesFunctions.stockOrigin, FacadesFunctions.cabinetHit, FacadesFunctions.cabinetEnd,
+  FacadesFunctions.stockOrigin, FacadesFunctions.homeLayer, FacadesFunctions.roomSurfaces,
+  FacadesFunctions.cabinetHit, FacadesFunctions.cabinetEnd,
   FacadesFunctions.fittings, FacadesFunctions.discEnergy, FacadesFunctions.fresnelPower,
   FacadesFunctions.sunnyPane, LightFunctions.paneReflectance, LightFunctions.exteriorSky,
-  LightFunctions.windowView, LightFunctions.streetRay, LightFunctions.paneReflection,
+  LightFunctions.windowView,
   LightFunctions.transformNormalByInverseViewMatrix, ...irradiance, ...lambertLightUltra, ...shadows,
   FacadesFunctions.band, FacadesFunctions.reveal, FacadesFunctions.roomKey, FacadesFrag.urbanGlass
 ]

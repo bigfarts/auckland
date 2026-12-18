@@ -17,6 +17,7 @@ import {reefSheets} from './shore-relation-index.js'
 import {footwayGroup,footwayPacket,gradeFootways} from './terrain-footways.js'
 import {schoolGrade} from './school-levels.js'
 import {nativeGrid,onSlope,elevations} from './contours.js'
+import {fitRecesses} from './parking-recesses.js'
 import {restoreWestTerrace} from './streetscape-west-road.js'
 import {ngaohoKerb} from './streetscape-ngaoho.js'
 import {libraryLane,ngaohoLanes} from './streetscape-lanes.js'
@@ -224,6 +225,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
     objects.l=objects.l.filter(line=>!edgerWall(line))
   }
   if(!i&&!j)restoreWestTerrace(objects.c)
+  fitRecesses(objects,i,j)
   // Includes several high, flat survey returns which came from road
   // structures. The assembled road deck takes precedence over the infill.
   const pakuranga=activePakuranga(i,j,objects.r)

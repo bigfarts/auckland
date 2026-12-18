@@ -302,7 +302,13 @@ export function commercial(b,m,outline,lines,low,under,colour){
     })
     // A shared party wall stops just behind the shopfront. A projecting
     // domestic eave here would put two loose gutters over the cornice.
-    if(!screen&&!crown)fascia(b,outer,low+wall,height,p.body,p.trim,!p.characterRow)
+    if(!screen&&!crown){
+      // Only an inset that reaches the original roof exposes the inner
+      // face of the eave. Side returns still have a full wall below it.
+      const heel=shifted&&Math.abs(wall-storey)<.001&&
+        (outer.cx-e.cx)*outer.nx+(outer.cz-e.cz)*outer.nz>.016
+      fascia(b,heel?{...outer,exposedHeel:true}:outer,low+wall,height,p.body,p.trim,!p.characterRow)
+    }
   }
   for(const hole of cutouts){
     for(const e of edges(hole.reverse())){

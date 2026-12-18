@@ -1,6 +1,7 @@
 // World-space road paint. Use the same directed approaches as the traffic
 // graph. Positive local y is back up the approach and x < 0 is the near lane.
 import {edenBreaks,edenMedians,edenMedian,edenPitch,edenPanels,edenRoad,edenHydrant,medianSpacing} from './streetscape-eden.js'
+import {surveyedTurns,turnMask,turnPitch,turnCount,turnShapes,separatorTail} from './streetscape-arrows.js'
 import {sealDistance} from './road-footprint.js'
 import {acrossMerge} from './streetscape-merge.js'
 import {usableRoad} from './streetscape-access.js'
@@ -166,16 +167,11 @@ function giveWay(g,x,y,len){
   g.fill('evenodd')
 }
 
-function arrow(g,x,y,turn){
+function arrow(g,x,y,turn,mask=turn<0?1:turn>0?4:2){
   g.save()
   g.translate(x,y)
   g.beginPath()
-  if(turn){
-    g.scale(turn,1)
-    ring(g,[[-.105,4.36],[.105,4.36],[.105,1.74],[.405,1.263],[.405,1.876],
-      [1.02,.92],[.405,0],[.405,.65],[-.105,1.43]])
-  }else ring(g,[[-.11,4.49],[.11,4.49],[.11,1.72],[.424,1.72],
-    [0,0],[-.424,1.72],[-.11,1.72]])
+  ring(g,turnShapes[mask])
   g.fillStyle=white;g.fill()
   g.restore()
 }
@@ -200,27 +196,38 @@ function axisBehind(e,max=63,alignment=.932){
     const {tx,tz,b}=q.e
     return {x:b.x-tx*(d-q.d),z:b.z-tz*(d-q.d),tx,tz}
   }
-  function path(g,from,to,right,w,col,dash){
+  function path(g,from,to,right,w,col,dash,tail=right){
     if(to<=from+.001)return
     const points=[]
-    function add({x,z,tx,tz}){
-      points.push([x-tz*right,z+tx*right])
+    const start=to-5
+    let joining=false
+    function add({x,z,tx,tz},d){
+      let offset=right
+      if(tail!==right&&d>start){
+        if(!joining){
+          const p=at(start)
+          points.push([p.x-p.tz*right,p.z+p.tx*right])
+          joining=true
+        }
+        offset+=(tail-right)*((d-start)/5)
+      }
+      points.push([x-tz*offset,z+tx*offset])
     }
-    add(at(from))
+    add(at(from),from)
     for(let i=1;i<legs.length;i++){
       const {e,d}=legs[i]
       if(d<=from||d>=to)continue
       const p=legs[i-1].e
       const a=1+e.tx*p.tx+e.tz*p.tz
-      add({x:e.b.x,z:e.b.z,tx:(e.tx+p.tx)/a,tz:(e.tz+p.tz)/a})
+      add({x:e.b.x,z:e.b.z,tx:(e.tx+p.tx)/a,tz:(e.tz+p.tz)/a},d)
     }
-    add(at(to))
+    add(at(to),to)
     line(g,col,w,points,dash)
   }
   return {length,at,path}
 }
 
-function approaches(posts,nodes){
+export function approaches(posts,nodes){
   const controls=new Map()
   for(const p of surveyGroups(posts.filter(controlled))){
     const hit=controlAt(p,nodes)
@@ -452,9 +459,12 @@ function approach(g,b,a,clear){
   if(measured?.centrePocket)return paintedPocket(g,a,measured,clear)
   const {width,n,flags}=e
   const gate=kind==='signal',one=flags&1,urban=flags&128
-  const {count:total,pitch:lane,median,left:edge}=lanesAcross(width,n,flags,e.name,e.id)
+  const road=lanesAcross(width,n,flags,e.name,e.id)
+  const {count:total,median,left:edge}=road
   const left=-edge+.17,right=one?edge-.17:-median
-  const count=one?n:Math.max(1,Math.floor(total*.5))
+  const turns=gate&&a.j.branch&&length>11.3&&!measured&&surveyedTurns(e)
+  const count=turns?turnCount(turns):one?n:Math.max(1,Math.floor(total*.5))
+  const lane=turns?turnPitch(road,count):road.pitch
   const inside=one?total*.5*lane:-median
   const stop=kind==='stop'
   const permitted=Math.min(urban?25:39,length-.07)
@@ -481,9 +491,15 @@ function approach(g,b,a,clear){
   if(!one&&!median&&permitted>.4)along(white,0,.116)
   for(let i=0;i<count;i++){
     const x=inside-(i+.5)*lane
-    if(i>0)along(white,inside-i*lane,.112,Math.min(permitted,15))
+    if(i>0){
+      const end=inside-separatorTail(road,count,lane,i)
+      axis.path(g,distance,distance+Math.min(permitted,15),inside-i*lane,.112,white,[],end)
+    }
     if(gate){
-      if(length>11.3&&a.j.branch&&n>=3){
+      if(turns){
+        const mask=turnMask(turns,i)
+        if(mask)place(6.31,()=>arrow(g,x,-2.24,0,mask))
+      }else if(length>11.3&&a.j.branch&&n>=3){
         const l=e.tips.some(q=>q.angle<-.674),r=e.tips.some(q=>q.angle>.674)
         const turn=measured?.turns?.[i]??(count>1?i===0&&r?1:i===count-1&&l?-1:0:0)
         place(6.31,()=>arrow(g,x,-2.24,turn))
@@ -618,7 +634,20 @@ function busBay(g,q,w){
   g.restore()
 }
 
-function priorityLanes(g,b,posts,stops,nodes){
+function priorityLanes(g,b,posts,stops,nodes,arms){
+  // The green bus/T2 patch is 8.698 m long. A fixed radius around
+  // the junction centre can put it across arrows, especially when a
+  // wide cross street pushes the stop bar back.
+  function inApproach(x,z,tx,tz){
+    for(const {kind,e,j,length,distance} of arms){
+      if(kind!=='signal'||!j.branch||tx*e.tx+tz*e.tz<.87)continue
+      const dx=j.x-x,dz=j.z-z
+      if(Math.abs(dx*tz-dz*tx)>e.width*.5)continue
+      const d=dx*tx+dz*tz
+      if(d>=0&&d<distance+Math.min(15,length)+4.64)return true
+    }
+    return false
+  }
   const used=[]
   for(const p of posts){
     const plate=p.boards.find(a=>a.code==='RG 35'||a.code==='RG 35.1'||a.code==='RG35.1A')
@@ -634,7 +663,7 @@ function priorityLanes(g,b,posts,stops,nodes){
       const x=u+tx*shift,z=v+tz*shift
       if(closest(nodes,x,z,15.4,j=>j.gate||j.branch)||
         closest(stops,x,z,17,s=>s.tx*tx+s.tz*tz>.71)||
-        closest(used,x,z,26,a=>a.tx*tx+a.tz*tz>.74))continue
+        closest(used,x,z,26,a=>a.tx*tx+a.tz*tz>.74)||inApproach(x,z,tx,tz))continue
       const r=b.region.roadAt(x,z,.657,a=>a.name===road.name&&a.lanes===road.lanes&&
         Math.abs(a.tx*tx+a.tz*tz)>.988&&usableRoad(a),true)
       if(!r)continue
@@ -713,7 +742,7 @@ export function markings(b){
     islandSurface(g,islets,true)
     for(const p of places)if(p.kind==='zebra'&&p.road?.id!==874479618)advance(g,b,p,nodes,places)
     for(const p of places)crossing(g,p,b.region)
-    priorityLanes(g,b,posts,stops,nodes)
+    priorityLanes(g,b,posts,stops,nodes,arms)
     for(const q of stops)busBay(g,q,b.region)
     for(const p of markers)hydrant(g,p)
   }

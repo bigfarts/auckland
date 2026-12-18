@@ -323,6 +323,10 @@ export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth
       h.flashing??=flashing(h.colour,h.skin==='panTiles',1.014)
       b.face('paint',trim,[a.x,a.y-a.bottom,a.z],[d.x,d.y-d.bottom,d.z],
         [d.u,d.outer-d.bottom,d.v],[a.u,a.outer-a.bottom,a.v],null,[.226,.226,.672,.672])
+      // Above a recessed shopfront the wall starts at the ceiling.
+      // Return the back of the fascia up to the measured roof slope.
+      if(e.exposedHeel)b.face('paint',trim,[d.x,d.y-d.bottom,d.z],[a.x,a.y-a.bottom,a.z],
+        [a.x,a.y,a.z],[d.x,d.y,d.z],null,[.226,.226,.38,.38])
       b.face('paint',trim,[a.u,a.outer-a.bottom,a.v],[d.u,d.outer-d.bottom,d.v],
         [d.u,d.outer+H,d.v],[a.u,a.outer+H,a.v],null,[.48,.48,.739,.739])
       if(!pitched||!pitchedEave(b,e,a,d,h)){

@@ -8,6 +8,7 @@ import {clamp,nearSegment,noise} from './world.js'
 import {underCanopy} from './streetscape-cover.js'
 import {signalPads,padDistance} from './streetscape-signal-pads.js'
 import {signalColumns} from './traffic-lights.js'
+import {recessAt,backOfBay} from './parking-recesses.js'
 import {sealDistance} from './road-footprint.js'
 import {accessPaths,vergeLanes,usableRoad,vehicleAccess} from './streetscape-access.js'
 import {restoredWalks} from './streetscape-walkway.js'
@@ -299,6 +300,20 @@ export function signSite(ctx,p,q,items,blades){
     if(peg&&Math.abs(along)>2.25)continue
     if(q.approach&&(along>2.35||along< -3.814))continue
     test(q.x+tx*along+nx*inset,q.z+tz*along+nz*inset,cost)
+  }
+  // At a recessed parking row the back kerb can be much farther
+  // than the standard search from the through lane. Only look here
+  // for an otherwise lost parking sign, preserving all site tests.
+  if(!best&&!blades.length&&marker==='park'&&items.every(a=>a.face.type==='park')){
+    const r=recessAt(w,p.x,p.z)
+    if(r&&r.nx*nx+r.nz*nz>.9){
+      const t=(p.x-r.x)*r.tx+(p.z-r.z)*r.tz
+      for(const offset of [0,.61,-.61,1.28,-1.28]){
+        const u=t+offset,d=backOfBay(r,u)+ref
+        if(u>=r.left&&u<=r.right)
+          test(r.x+r.tx*u+r.nx*d,r.z+r.tz*u+r.nz*d,Math.abs(offset))
+      }
+    }
   }
   if(!items.length&&blades.length&&min>.873){
     const mounted=signalMount(ctx,p,blades)

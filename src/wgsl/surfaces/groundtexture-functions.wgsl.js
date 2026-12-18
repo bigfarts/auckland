@@ -29,11 +29,15 @@ fn stripeCorrection(uv: vec2f, du: vec2f, dv: vec2f, blue: f32, softness: f32) -
 
     // The four gathers bracket the bilinear cell. Fade the outer texels
     // as we cross a cell boundary so the fit moves continuously.
-    let a = textureGather(2, mapMap, mapSampler, uv, vec2i(-1, -1));
-    let b = textureGather(2, mapMap, mapSampler, uv, vec2i(1, -1));
-    let c = textureGather(2, mapMap, mapSampler, uv, vec2i(-1, 1));
-    let d = textureGather(2, mapMap, mapSampler, uv, vec2i(1, 1));
-    let f = fract(uv * size - 0.5f);
+    // Ask for the middle of that cell, never its threshold. Fractional
+    // sampler coordinates can have less precision than the shader.
+    let grid = uv * size - 0.5f;
+    let f = fract(grid);
+    let cell = (floor(grid) + 1f) / size;
+    let a = textureGather(2, mapMap, mapSampler, cell, vec2i(-1, -1));
+    let b = textureGather(2, mapMap, mapSampler, cell, vec2i(1, -1));
+    let c = textureGather(2, mapMap, mapSampler, cell, vec2i(-1, 1));
+    let d = textureGather(2, mapMap, mapSampler, cell, vec2i(1, 1));
     let wx = vec4f(1f - f.x, 1f, 1f, f.x);
     let top = vec4f(a.wz, b.wz) * wx * (1f - f.y);
     let bottom = vec4f(c.xy, d.xy) * wx * f.y;
