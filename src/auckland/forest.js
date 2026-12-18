@@ -3,6 +3,7 @@ import {trimForFence} from './vegetation-hedgerows.js'
 import {trimForTraffic} from './vegetation-banks.js'
 import {fittedGarden,raisedSkirt} from './vegetation-garden.js'
 import {lightpathVerge} from './vegetation-lightpath.js'
+import {campusBeds} from './vegetation-campus-beds.js'
 import {fountains} from './vegetation-fountains.js'
 import {ponds} from './vegetation-ponds.js'
 import {pondPacket} from './vegetation-pond-bank.js'
@@ -61,6 +62,7 @@ export function treesIn(b,pack=false){
     b.crowns.push(plant)
     if(tree.grove)perchedAstelia(site,plant)
   }
+  campusBeds(site)
   portersBeds(b)
   wharfPlants(b)
   quayBeds(b)

@@ -20,6 +20,14 @@ export function retainingFace(b,a,c){
       [c.x,c.hi+.157,c.z],[a.x,a.hi+.157,a.z])
     return
   }
+  // Covered Wellesley panels meet a continuous street slab. Keep
+  // barrier caps and street-level collision off this expansion joint.
+  if(kind==='symonds'){
+    const q=(p,h)=>[p.x,h,p.z]
+    b.face('pierFace',0xc3c1b7,q(a,a.lo-.135),q(c,c.lo-.135),q(c,c.hi),q(a,a.hi),
+      [a.u/3,a.lo/3,c.u/3,c.lo/3,c.u/3,c.hi/3,a.u/3,a.hi/3],[.54,.54,.42,.42])
+    return
+  }
   const timber=kind==='wood',stone=kind==='stone'||kind==='masonry'||kind==='concrete_block'
   const gabion=kind==='gabion',ramp=kind==='ramp',portal=kind==='abutment'
   const trench=kind==='lynn'||kind==='lynn-deck'

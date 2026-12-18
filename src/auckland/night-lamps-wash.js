@@ -1,5 +1,6 @@
 import {optics,surfaceNormal} from './night-lamps-common.js'
 import {home,toVilla} from './archive.js'
+import {campusProfiles,campusWash} from './night-lamps-campus-wash.js'
 import {portico} from './architecture-portico.js'
 import {clockLights,ferryHouse,ferryTower,facadeOf,toHarbour} from './quay-clock.js'
 
@@ -27,6 +28,7 @@ export function washSites(){
     const [east,south]=toHarbour(side,0,.5*(i%2?width:depth))
     site(east,south,ferryHouse.y-.22,-side.angle,i%2?5:4,(i%2?depth:width)+.48,24.42,9.37)
   }
+  campusWash(site)
   return new Float32Array(sites)
 }
 
@@ -244,7 +246,7 @@ vec3 ferryWash(vec3 p,vec3 n,bool shortSide){
 }
 `
 
-export const washFragment=optics+surfaceNormal+volume+profiles+`
+export const washFragment=optics+surfaceNormal+volume+profiles+campusProfiles+`
 uniform sampler2D lampScene;
 void main(){
   vec2 uv=gl_FragCoord.xy/lampSize;
@@ -260,9 +262,14 @@ void main(){
   vec3 N=litNormal(uv,ray,z);
   vec3 n=vec3(dot(N.xz,side),N.y,dot(N.xz,basis.xy));
   float kind=basis.z;
-  vec3 lamp=kind==0.?porticoWash(p,n):kind==1.?treadWash(p,n):kind==2.?memorialWash(p,n):
+  if(kind>=8.&&abs(film.a-.6875)<.012)discard;
+  vec3 incident=vec3(dot(worldRay.xz,side),worldRay.y,dot(worldRay.xz,basis.xy));
+  vec3 lamp=kind==8.?artsCrown(p,n):kind==9.?artsSteps(p,n):kind==10.?houseSteps(p,n):
+    kind==11.?glennCourt(p,n,normalize(incident)):kind==14.?chevronLight(p,n):
+    kind>=12.?glennApron(p,n,kind==13.):
+    kind==0.?porticoWash(p,n):kind==1.?treadWash(p,n):kind==2.?memorialWash(p,n):
     kind==3.?belfryWash(p,n):kind==7.?towerWash(p,n):kind==6.?
-      courtWater(p,n,normalize(vec3(dot(worldRay.xz,side),worldRay.y,dot(worldRay.xz,basis.xy)))):
+      courtWater(p,n,normalize(incident)):
       ferryWash(p,n,kind==5.);
   float Y=max(.0,dot(film.rgb,vec3(.213,.715,.072)));
   float exposed=1.-smoothstep(.87,2.74,Y);

@@ -55,6 +55,9 @@ export function joinDecks(bridges){
     const sections=spanPieces(ways,row)
     for(const s of sections){
       const {a,b,p,q,tx,tz,nx,nz,side,other}=s
+      // The full Symonds Street box also replaces the old infill
+      // between individual carriageway and crossing centre lines.
+      if(a.route.symonds||b.route.symonds)continue
       s.kind=row[5]
       s.start=s===sections[0]
       s.end=s===sections.at(-1)

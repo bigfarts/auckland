@@ -19,6 +19,7 @@ import {tableLift} from './streetscape-tables.js'
 import {mountGates} from './streetscape-gates.js'
 import {inPlaza} from './streetscape-plaza-layout.js'
 import {lynnFloor,lynnBlocked,atStation} from './streetscape-lynn-levels.js'
+import {campusPass} from './university-levels.js'
 import {universityFloor,universityBlocked} from './university.js'
 import {stationFloor,stationBlocked,stationLabel} from './station-walk.js'
 import {portersBlocked} from './terrain-porters.js'
@@ -28,6 +29,8 @@ import {GardenSteps} from './streetscape-stair-index.js'
 import {nearAlbert,across,along,stairFloor,wallBlocked} from './streetscape-albert-levels.js'
 import {sealDistance} from './road-footprint.js'
 import {vergeFloor} from './terrain-walk.js'
+import {lowerKerb,lowerRoad,wellesleyAxis,firstPortal,lastPortal} from './terrain-wellesley-cut.js'
+import {princesParking} from './streetscape-princes.js'
 import {insideArcade} from './architecture-walk.js'
 import {court,blockedCourt} from './architecture-signature.js'
 import {daylight} from './daylight.js'
@@ -473,11 +476,15 @@ export class Stream{
     if(floating!=null&&ground<=floating+.16&&(!deck||
        prior!=null&&Math.abs(floating-prior-home.alt)<1.21&&Math.abs(deck.height-prior-home.alt)>1.21))
       return floating-home.alt
+    if(!deck&&lowerRoad(u,v)){
+      const [s,side]=wellesleyAxis(u,v)
+      return ground+(side<lowerKerb(s,-1)||side>lowerKerb(s,1)?.132:0)-home.alt
+    }
     const bed=deck?ground:vergeFloor(this.world,u,v,ground)
     // On terminal hardstands, private truck guides share the walking
     // plane of the stacks. Only drop at an actual road carriageway.
     const aisle=p?.road.k===9&&privateAisle(p.road.id)&&sealDistance(this.world,u,v,.48)>0
-    return (deck?deck.height+.052:p&&!aisle&&p.d<p.road.half?bed+tableLift(this.world,u,v):
+    return (deck?deck.height+.052:p&&!aisle&&(p.d<p.road.half||princesParking(u,v,0))?bed+tableLift(this.world,u,v):
       Math.max(bed+.132,porchHeight(this.world,u,v)??-Infinity,this.gardenSteps.at(u,v)))-home.alt
   }
   blocked(x,z,prior=null){
@@ -501,9 +508,17 @@ export class Stream{
     if(rail!==undefined)return rail
     if(stokesBlocked(u,v,h))return true
     if(boardLevel(u,v,h)!=null)return false
-    if(wallBlocked(u,v,h)||universityBlocked(u,v,.22))return true
-    const ground=universityFloor(u,v,h)??stairFloor(u,v,h)??court(u,v,h)??this.world.terrain(u,v)
-    if(this.world.bridges.at(u,v,ground,prior===null?null:prior+home.alt))return false
+    if(wallBlocked(u,v,h)||universityBlocked(u,v,.22,h))return true
+    const academic=universityFloor(u,v,h)
+    if(academic!=null&&campusPass(u,v,h))return h!=null&&Math.abs(academic-h)>1.21
+    const ground=academic??stairFloor(u,v,h)??court(u,v,h)??this.world.terrain(u,v)
+    const crossing=this.world.bridges.at(u,v,ground,h)
+    if(crossing?.symonds){
+      const [s]=wellesleyAxis(u,v)
+      return s<firstPortal+.407||s>lastPortal-.407
+    }
+    if(crossing?.walk)return Math.abs(crossing.off)>crossing.radius-.224
+    if(crossing)return false
     const pier=this.marina.floor?.(u,v)
     if(pier!=null&&ground<=pier+.16)return h!=null&&Math.abs(pier-h)>1.21
     if(prior!==null&&Math.abs(Math.max(ground,porchHeight(this.world,u,v)??-Infinity)-home.alt-prior)>1.21)return true

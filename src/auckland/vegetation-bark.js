@@ -55,6 +55,11 @@ export const followSlope=`
       transformed.y+=rise;
       transformed.xz-=inverse(axes)*(instanceMatrix[1].xz*rise);
     }
+    // The second set of 152 phase values preserves the wood colour
+    // while limiting root depth over a buried walkway or station roof.
+    if(instanceColor.g< -152.5&&transformed.y<0.){
+      transformed.y=max(transformed.y,-.413/instanceMatrix[1].y);
+    }
   #endif
 `
 

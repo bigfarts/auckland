@@ -1,5 +1,6 @@
 import {hallFrame,gable,lantern,curtain,overhead,white,zinc,steel,ivory,coal,inside,light,navy} from './ferry-hall.js'
-import {devonTerminalWalls,devonY as y,devonSquare as square,devonGates} from './ferry-devon-site.js'
+import {devonTerminalWalls,devonY as y,devonSquare as square,devonGates,devonFittings} from './ferry-devon-site.js'
+import {furnish} from './ferry-landing-furniture.js'
 
 // Devonport's two square lanterns and the double bend between them
 // are especially clear in the one-metre LINZ surface model. The
@@ -24,6 +25,7 @@ export function devonWharf(b){
   if(f.far)return
   hallTiles(b)
   devonDetails(f)
+  furnish(f,devonFittings)
 }
 
 function hallTiles(b){
@@ -105,8 +107,8 @@ function devonDetails(f){
   overhead(b,4133.81,5.746,-2504.517,-Math.PI*.5,'Exit',2.83,'Town centre')
   overhead(b,4148.49,5.789,-2510.148,-Math.PI*.5,'Victoria Road',3.581,'Exit to Marine Square')
   overhead(b,4148.49,5.789,-2510.148,Math.PI*.5,'Ferries',3.581,'Piers 1 and 2')
-  overhead(b,4176.177,5.712,-2565.532,0,'Devonport',3.622,'Exit to Victoria Road')
-  overhead(b,4176.177,5.712,-2565.532,Math.PI,'Ferry terminal',3.622,'Piers 1 and 2')
+  overhead(b,4176.177,5.472,-2565.532,0,'Devonport',3.622,'Exit to Victoria Road',6.364)
+  overhead(b,4176.177,5.472,-2565.532,Math.PI,'Ferry terminal',3.622,'Piers 1 and 2',6.364)
   overhead(b,4176.001,5.438,-2609.399,Math.PI,'Devonport Wharf',4.561,'Ferries')
 }
 const silverMetal=0x8b9498

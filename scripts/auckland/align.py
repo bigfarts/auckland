@@ -140,6 +140,9 @@ def annotate(root):
     # surface returns and the two OSM tracks pass through this footprint.
     # Its front and wings belong to the rail tunnel.
     omit.add(4140388)
+    # A canopy shelters the City Campus Northern Underpass stair. Its
+    # shallow roof is modelled on posts, clear of the footpath below.
+    omit.add(-434843667)
     lift={}
     for fid,road,k,kind,ratio,area,running,base,top,x,z,title in obj:
         if fid in shelters or fid in plain or kind==11:

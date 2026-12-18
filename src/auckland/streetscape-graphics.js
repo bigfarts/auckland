@@ -439,7 +439,7 @@ export function trafficFace(g,face,w,h){
       panel(g,black,H,yellow)
       text(g,black,msg,300,H*.505,H*.977,510)
       break
-    case 'beacon':disk(g,amber,300,300,300);break
+    case 'beacon':disk(g,'#ff6519',300,300,300);break
     case 'edge':{
       box(g,white,0,0,600,H)
       box(g,'#c73023',0,H/6,600,H/6)

@@ -32,6 +32,20 @@ export function guard([x,y,z],[a,h,b]){
 export function wall([x,z],[a,b],w=.14){
   return span([x,z],[a,b],w,0)
 }
+const sizes={
+  seat:[.628,.696],tree:[.634,.634],kiosk:[.712,.585],
+  validator:[.194,.179],bin:[.449,.449],desk:[4.917,2.253],
+  table:[1.495,1.886],cafe:[5.976,2.931],bench:[3.776,.842],
+  board:[1.539,.287],post:[.227,.227]
+}
+// The harbour floor can take priority over the terrain and ordinary
+// building collisions. Keep each furnishing's footprint in the same
+// coordinate frame and at the same orientation as its visible mesh.
+export function fixture(type,x,z,y,yaw=0,n=1){
+  const [w,d]=sizes[type]
+  const u=Math.cos(yaw)*w*n*.5,v=-Math.sin(yaw)*w*n*.5
+  return {type,x,z,y,yaw,n,block:wall([x-u,z-v],[x+u,z+v],d)}
+}
 export function strikes(blockers,x,z,r=.216){
   for(const m of blockers)if(onSpan(m,x,z,r)!=null)return true
   return false

@@ -1,4 +1,5 @@
 import * as T from '../../vendor/three/three.module.js'
+import {offices} from './architecture-offices.js'
 import {displays} from './architecture-displays.js'
 
 // Two planes of shop fittings, sampled at different depths in the parallax
@@ -222,6 +223,7 @@ export function inventories(){
     for(let y of [36,174])rect(0,y,512,18,'#3d3f40')
     for(let i=0;i<3;i++)rect(i*186+34,22,88,8,'#c8c4a8')
   }
+  const office=offices({rect,disc,fade,pick,random,plant,counter,stock})
   const speciality=displays({c,rect,disc,fade,pick,random,goods,stock,lamps,plant,cabinet,counter})
   for(let i=0;i<32;i++){
     const s=i%8,back=i<8
@@ -264,14 +266,7 @@ export function inventories(){
         for(let k=0;k<4;k++)keyboard(9,65+k*36,109)
         for(let j=0;j<2;j++)for(let k=0;k<2;k++)speaker(385+k*51,56+j*71,49,69)
         for(let j=0;j<3;j++)rect(118+j*91,46,1,145,'#5c4635')
-      }else{
-        for(let k=0;k<4;k++){
-          rect(k*134,51,91,147,'#393530')
-          rect(k*134+2,53,87,137,s===5?'#b0bbb8':'#9b876f')
-          rect(k*134+7,55,38,132,'#15131247')
-        }
-        if(s===0)counter(141,152,196,54)
-      }
+      }else office(s===5,false)
       fade(0,0,512,75,'#0c0e10a5','#15121100')
       fade(0,186,512,70,'#0c0e1000','#151211b5')
       if(s!==1&&s!==6&&s!==7){
@@ -317,26 +312,7 @@ export function inventories(){
         keyboard(259,141,99)
         rect(269,153,5,69,'#363031')
         rect(339,153,5,69,'#363031')
-      }else{
-        c.translate(0,25)
-        plant(73,225)
-        if(s===5){
-          counter(263,149,115,75)
-          rect(179,187,8,39,'#464340')
-          disc(183,222,19,3,'#504e4b')
-          disc(183,184,24,7,'#383737')
-          rect(165,153,42,26,'#2b2b2a')
-        }else{
-          rect(263,174,107,9,'#76675b')
-          rect(273,181,6,42,'#3e3631')
-          rect(352,181,6,42,'#3e3631')
-          rect(312,151,32,21,'#232422')
-          rect(325,168,6,9,'#363734')
-          disc(251,194,13,5,'#323332')
-          rect(246,196,7,26,'#3c3833')
-          rect(232,161,8,34,'#423c39')
-        }
-      }
+      }else office(s===5,true)
     }
     c.restore()
   }

@@ -22,7 +22,12 @@ export function timberLink(f,m){
   }
   const roof=[c(0,w),c(l,w),c(l,-w),c(0,-w)]
   if(f.far)f.face(colour,...roof)
-  else b.face('stationSail',colour,...roof,[0,0,n*2,0,n*2,3,0,3])
+  else{
+    b.face('stationSail',colour,...roof,[0,0,n*2,0,n*2,3,0,3])
+    const d=w+.132
+    b.face('stationPavers',0xb6afa0,p(0,d,.024),p(l,d,.024),p(l,-d,.024),p(0,-d,.024),
+      [0,9+2*d,l,9+2*d,l,9,0,9])
+  }
   for(const d of [-w,0,w])bar(c(0,d,-.069),c(l,d,-.069),.138,d===0?pine:silver,.098)
   for(let i=0;i<=n;i++){
     const t=i*bay
@@ -85,13 +90,16 @@ export function timberLink(f,m){
     const center=t+bay*.513
     b.at(...p(center,.934),a,()=>{
       b.hit(0,0,1.015,.581)
-      b.box(0,.227,0,.987,.371,.533,0x865f3c,inside)
+      b.box(0,.245,0,.873,.363,.508,0x665140,inside)
+      b.box(0,.077,0,.551,.128,.378,steel,'metal')
       for(let j=0;j<9;j++){
         const u=(j-4)*.107
         const tint=j%3===0?beam:j%3===1?pine:pale
-        b.box(u,.451,0,.099,.064,.592,tint,inside)
-        if(!b.level)for(const side of [-1,1])b.box(u,.226,side*.278,.099,.403,.031,tint,inside)
+        b.box(u,.477,0,.099,.064,.592,tint,inside)
+        if(!b.level)for(const side of [-1,1])b.box(u,.259,side*.278,.099,.384,.031,tint,inside)
       }
+      if(!b.level)for(const side of [-1,1])for(let j=0;j<5;j++)
+        b.box(side*.452,.26,(j-2)*.104,.048,.388,.097,j%2===0?pine:pale,inside)
     })
   }
   if(f.far)return

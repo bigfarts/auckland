@@ -6,6 +6,11 @@ import {district} from './district.mjs'
 import {kind,decodeLamps,lampSelection,shopLights} from '../src/auckland/night-lamps-data.js'
 import {distantStreets,distanceSelection} from '../src/auckland/night-lamps-distance.js'
 import {apronPosts,edgeLights,fieldGrades} from '../src/auckland/night-lamps-airport.js'
+import {princesPosts} from '../src/auckland/night-lamps-campus-sites.js'
+import {campusLampPosts,bronzeLantern,glennLights,houseLantern} from '../src/auckland/night-lamps-campus.js'
+import {princesParking} from '../src/auckland/streetscape-princes.js'
+import {glennFrame} from '../src/auckland/university-glenn-plan.js'
+import {housePoint,angle as houseAngle} from '../src/auckland/university-house-plan.js'
 import {airportPoint} from '../src/auckland/airport-plan.js'
 import {groundAt} from '../src/auckland/streetscape-height.js'
 import {lightpathLenses,underpassLights} from '../src/auckland/night-lamps-lightpath.js'
@@ -322,6 +327,70 @@ for(const depth of [.977,1.666])for(const level of [0,1]){
 }
 const wash=washSites()
 assert.ok(wash.length>=9*15&&wash.length%9===0&&wash.every(Number.isFinite))
+
+function checkCampus(){
+  area(1740,-586,650)
+  const heads=princesPosts.flatMap(p=>p.heads)
+  assert.equal(heads.length,10)
+  for(const level of [0,1]){
+    const sections=new Map(),lenses=[]
+    const section=(x,z)=>{
+      const a=60*Math.floor(x/60),d=60*Math.floor(z/60)
+      const key=a+','+d
+      if(!sections.has(key))sections.set(key,new District(world,a,d,60,level,1))
+      return sections.get(key)
+    }
+    for(const {x,y,z} of princesPosts){
+      const b=section(x,z)
+      assert.ok(!princesParking(x,z,.612))
+      assert.ok(Math.abs(groundAt(b,x,z)+.132-y)<.052,'Lamp column ground mismatch')
+    }
+    for(const [x,z] of [[1779,-552],[1778,-566],[1869,-722],[1854,-743],[1786,-489]])section(x,z)
+    for(const b of sections.values()){
+      const box=b.box.bind(b)
+      b.box=(x,y,z,w,h,d,...args)=>{
+        if(w===.21&&h===.016&&d===.328)lenses.push(b.worldPoint(x,y-.008,z))
+        box(x,y,z,w,h,d,...args)
+      }
+      campusLampPosts(b)
+      for(const batch of b.batches.values()){
+        assert.ok(batch.p.every(Number.isFinite)&&batch.n.every(Number.isFinite))
+        assert.ok(batch.i.every(i=>i>=0&&i*3<batch.p.length))
+      }
+    }
+    assert.equal(lenses.length,heads.length)
+    for(const lens of heads){
+      assert.ok(lenses.some(p=>Math.hypot(lens.x-p.x,lens.y-p.y,lens.z-p.z)<.0001))
+      const [u,v]=toVilla(lens.x,lens.z)
+      const entries=full.entries
+      let count=0
+      for(let i=0;i<entries.length;i+=8){
+        if(Math.abs(entries[i]-u)>.012||Math.abs(entries[i+2]-v)>.012)continue
+        if(Math.abs(entries[i+1]+home.alt-lens.y)>.016)continue
+        assert.ok(Math.abs(entries[i+4]-Math.sin(lens.angle-home.angle))<.013)
+        assert.ok(Math.abs(entries[i+5]-Math.cos(lens.angle-home.angle))<.013)
+        count++
+      }
+      assert.equal(count,1,'Missing or duplicate Princes Street lens')
+    }
+    const lamps=Array.from(sections.values()).flatMap(b=>b.canopyLights||[])
+    assert.equal(lamps.length,4)
+    const [a,d,t]=glennFrame
+    const b=section(a,d)
+    b.at(a,0,d,-t,()=>glennLights(b))
+    b.at(...housePoint(0,0,0),-houseAngle,()=>houseLantern(b))
+    bronzeLantern(b,1743,49.84,-684,-1.938)
+    const pack=shopLights([lamps,b.canopyLights])
+    assert.ok(pack.every(Number.isFinite))
+    const types=Array.from(pack).filter((_,i)=>i%8===6)
+    assert.equal(types.filter(t=>t===kind.opal).length,6)
+    assert.equal(types.filter(t=>t===kind.bronze).length,2)
+    assert.equal(types.filter(t=>t===kind.riser).length,15)
+    assert.equal(types.filter(t=>t===kind.strip).length,8)
+  }
+  for(let type=8;type<=14;type++)assert.ok(wash.some((v,i)=>i%9===6&&v===type))
+}
+checkCampus()
 
 // WebGL checks shadow samplers even before the placement file arrives
 // and at high viewpoints where none of the local projectors are used.

@@ -139,6 +139,22 @@ https://xlntasia.com/projects/202502/bledisloe-wharf-project-showcase/
 https://www.poal.co.nz/news-media/three-new-cranes-for-ports-of-auckland
 https://www.maritimenz.govt.nz/media/vu5bafi0/part22-maritime-rule.pdf#page=17
 
+University of Auckland City Campus lighting
+The ClockTower illumination follows the evening photograph in the University archive credited below. Exterior light positions, colours, spill and dimming times are estimates. The Library globes, bronze entrance lanterns and Business School lights use the following visual references. Photographs are not redistributed.
+https://www.salmondreed.co.nz/projects/the-clocktower-entrance
+https://commons.wikimedia.org/wiki/File:University_of_Auckland_General_Library_from_beside_UBS.jpg
+https://trendsideas.com/stories/business-class
+
+Neil Dawson, Chevron (2003), University of Auckland Art Collection. A procedural interpretation of the folded steel structure and its evening illumination. Andrew Clifford’s account and Sam Hartnett’s photograph informed the profile, open lattice and colour.
+https://artcollection.auckland.ac.nz/essay/69045
+https://cdn.auckland.ac.nz/assets/creative/about/art-collection-and-galleries/university-art-collection/Neil%20Dawson%2C%20Chevron%2C%202003.pdf
+
+Princes Street brackets, parking and crossing lamps. KartaView contributor 40982, sequence 3315317, frames 252–298 including photos 1200377789, 1200377929, 1200378069 and 1200378357, December 2020, CC BY-SA 4.0. Visual references only. Waka Kotahi NZ Transport Agency pedestrian crossing specifications supplied the disc and band dimensions.
+https://kartaview.org/details/3315317/269
+https://kartaview.org/details/3315317/277
+https://creativecommons.org/licenses/by-sa/4.0/
+https://www.education.nzta.govt.nz/assets/Education-portal/Teacher-resources/School-policy-and-practices/specs-pedestrian-crossing.pdf
+
 Tunnel lighting, lining and appearance references. All interior geometry and shading are original. Reference photographs are not redistributed.
 Fan and cross-passage counts follow the Waterview project reports. Locations and dimensions are estimates. Doors and lane displays are static scenery.
 https://www.nzta.govt.nz/assets/projects/waterview-tunnel/waterview-tunnel-facts-and-figures.pdf
@@ -376,3 +392,54 @@ Deck layouts and positions are reconstructed from the surveys above. The tiers, 
 https://exportandtrade.co.nz/news/milestone-auckland-container-terminal
 https://www.shipspotting.com/photos/152464
 https://shipsandboatsnz.com/article.php?id=306
+
+SeaLink vehicle ferries to Kennedy Point
+Seaway II is the reference for the model on both routes. The vessel assignments, interiors, deck fittings and parked vehicles are illustrative. The service times come from the Auckland Transport feed above.
+https://www.sealink.co.nz/our-fleet
+https://www.shipspotting.com/photos/2856801
+https://www.mornpen.vic.gov.au/files/assets/public/v/1/new-website-documents/about-us/news-amp-media/news/images/discussion-paper-cowes-to-stony-point-car-ferry-nov-30-2017.pdf#page=31
+
+City Campus, ClockTower and East Wing
+Positions, sizes, roof sections and stair locations come from the Auckland survey data listed above. The model reconstructs Roy Lippincott’s design from those measurements and the following accounts and photographs. The tracery, colours, entrances and window layouts are approximations. The dials show the simulated local time. Source photographs served as visual references only.
+
+University of Auckland, the ClockTower history, centenary archive and account of the clock mechanism
+https://www.auckland.ac.nz/en/on-campus/our-campuses/landmarks-facilities/the-clocktower.html
+https://stories.auckland.ac.nz/the-university-clocktower/
+https://www.auckland.ac.nz/en/news/2026/03/12/A-century-in-stone-university-clocktower-turns-100.html
+
+Heritage New Zealand Pouhere Taonga, Old Arts Building, listing 25
+https://www.heritage.org.nz/list-details/25/25
+Architectus and Salmond Reed Architects, B119 refurbishment and cloister
+https://architectus.co.nz/work/the-university-of-auckland-building-119-refurbishment/
+
+Additional exterior and entrance views
+https://www.tripideas.nz/place/university-of-auckland
+https://www.flickr.com/photos/29293417%40N02/52453136675
+https://commons.wikimedia.org/wiki/Category:Clock_Tower,_University_of_Auckland
+https://commons.wikimedia.org/wiki/File:00_0495_Clock_Tower,_University_of_Auckland.jpg
+https://commons.wikimedia.org/wiki/File:Old_Arts_Building,_University_of_Auckland_(5936714196).jpg
+https://commons.wikimedia.org/wiki/File:University_of_Auckland_Clock_Tower_building_from_front.JPG
+
+University of Auckland City Campus and Albert Park trees
+Tree heights and crown outlines were estimated from the 2024 Auckland Part 1 point cloud cited above. The additional survey tiles are BA32_1000_3604, 3605, 3704 and 3705. OpenStreetMap tree locations and the 2024–25 LINZ orthoimagery helped distinguish overlapping canopies, clipped beds and palms. Individual species and lower branches are estimates.
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3604.laz
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3605.laz
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3704.laz
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3705.laz
+Auckland Council, Notable Trees and Notable Group of Trees overlays, CC BY 4.0. The tree names and avenue extents guided species selection.
+https://www.arcgis.com/home/item.html?id=583f5e99290b4adb9f7cc1196451f1e7
+https://www.arcgis.com/home/item.html?id=864f687d7d014aedb7e3dceaa797750e
+University of Auckland, City Campus gardens and Old Government House history
+https://www.auckland.ac.nz/en/on-campus/our-campuses/landmarks-facilities/university-auckland-gardens.html
+https://www.auckland.ac.nz/en/about-us/community-services/old-government-house/history-of-old-government-house.html
+Princes Street crossing gardens, KartaView contributors, sequence 3315317 photos 1200377929 and 1200378069, December 2020, CC BY-SA 4.0. Used as visual references only.
+https://kartaview.org/details/3315317/271
+https://kartaview.org/details/3315317/273
+
+City Campus walking map and Wellesley Street East
+Building names, public approaches and building numbers follow the University of Auckland City Campus map. The walking coordinates are positions in the reconstructed scene.
+https://www.auckland.ac.nz/en/on-campus/our-campuses/campus-maps.html
+https://www.auckland.ac.nz/assets/on-campus/our-campuses/campus-maps/city-campus-map.pdf
+The Wellesley Street East footbridge and Symonds Street crossing use original meshes and walkable surfaces fitted to the 2024 Auckland laser survey, NZTM tile BA32_1000_3704, and the Auckland orthophotos credited above. Framework, finishes, lights and interior details are interpretations. Reference photographs, not distributed with the scene, include the following views.
+https://commons.wikimedia.org/wiki/File:Wellesley_Street_East_Footbridge_20241102_144022.jpg
+https://commons.wikimedia.org/wiki/File:Wellesley_Street_East_Under_Symonds_Street_II.jpg

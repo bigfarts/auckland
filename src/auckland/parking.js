@@ -8,6 +8,7 @@ import {isRestricted} from './streetscape-survey.js'
 import {streetNodes} from './intersection.js'
 import {edenRoad} from './streetscape-eden.js'
 import {sealDistance} from './road-footprint.js'
+import {princesStalls,princeLane,nearPrinces} from './streetscape-princes.js'
 import {crossings,crossingPatch} from './streetscape-level.js'
 
 const types=[0,1,4,2,3,4,3,5,0,0,2,3,4,1,2,6,2,0,5]
@@ -103,9 +104,31 @@ function* slots(world,road){
     }
   }
 }
+// Measured transverse parking on Princes Street. Only the world-space
+// key of each bay controls the parked model, colour and small corrections
+// in heading. Keep the same clearance on both sides of a streaming seam.
+function campusParking(b){
+  if(!nearPrinces(b.cx,b.cz,b.size*.5+5))return
+  for(const {x,z,dx,dz,v,side} of princesStalls()){
+    if(!b.covers(x,z))continue
+    const uid=hash(side,v,86391)
+    if(noise(uid,31,6)>.792)continue
+    const k=[2,4,0,5,1,3,4,2,3,0,5,4,2][uid%13]
+    const yaw=Math.atan2(dx,dz)+(noise(uid,14,37)-.5)*.041
+    const tx=Math.sin(yaw),tz=Math.cos(yaw)
+    const at=(u,t)=>[x+tx*u+tz*t,z+tz*u-tx*t]
+    const h=(u,t)=>b.ground(...at(u,t))
+    const a=h(-1.33,0),c=h(1.33,0)
+    const rate=(c-a)/2.66,bank=(h(0,.807)-h(0,-.807))/1.614
+    if(Math.abs(rate)>.157||Math.abs(bank)>.128||Math.abs((a+c)*.5-h(0,0))>.112)continue
+    if([-.96,.96].some(t=>sealDistance(b.region,...at(halfLength(k),t),.537)>-.077))continue
+    b.cars.push([uid,k,x,(a+c)*.5-.006,z,yaw,Math.atan(rate),bank])
+  }
+}
 export function streetParking(b){
   const world=b.region
   const near=b.size/2+7
+  campusParking(b)
   // Parking facing the shopfront, on the raised concrete rather than
   // on the road surface. Leave a varied fraction of the bays unoccupied.
   for(const bay of forecourtBays(world,b.cx,b.cz,b.size*.5)){
@@ -123,6 +146,7 @@ export function streetParking(b){
   }
   const spots=new Map()
   for(const e of world.segments(b.cx,b.cz,near)){
+    if(princeLane(e.id))continue
     const timed=edenRoad(e.id)||e.id===1112250240
     if(!timed&&!candidate(e)||world.motorways?.ids.has(e.id))continue
     for(const p of timed?timedBays(e):slots(world,e)){

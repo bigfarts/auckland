@@ -9,6 +9,10 @@ import {underpasses} from './streetscape-underpasses.js'
 import {siloPlaza} from './streetscape-plaza.js'
 import {sportsGrounds} from './streetscape-court-kit.js'
 import {campusPaths} from './university-levels.js'
+import {campusLampPosts} from './night-lamps-campus.js'
+import {princesDetail} from './streetscape-princes-side.js'
+import {campusStreet} from './streetscape-campus.js'
+import {barrackWall} from './streetscape-barracks.js'
 import {railways} from './streetscape-track.js'
 import {station} from './streetscape-lynn-station.js'
 import {levelCrossings} from './streetscape-crossing.js'
@@ -25,7 +29,13 @@ export function streetscape(b){
   forkSigns(b)
   siloPlaza(b)
   sportsGrounds(b)
-  if(b.level<2)campusPaths(b)
+  princesDetail(b)
+  barrackWall(b)
+  if(b.level<2){
+    campusStreet(b)
+    campusPaths(b)
+    campusLampPosts(b)
+  }
   railways(b)
   levelCrossings(b)
   station(b)

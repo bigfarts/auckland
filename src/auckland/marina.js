@@ -129,7 +129,7 @@ export class Marina{
     this.mat=materials(this.view,mat)
     this.mat.marine=this.paint
     if(opts.get('ferries')!=='0'){
-      this.ferries=new FerryService(new FerrySchedule(),new FerryDisplay(this))
+      this.ferries=new FerryService(new FerrySchedule(),new FerryDisplay(this),{vehicles:opts.get('ropax')!=='0'})
       this.ferries.ready.then(()=>this.view.invalidate())
     }
     this.worker=new QuayWorker()
@@ -148,7 +148,7 @@ export class Marina{
       this.decks.push(plazaDeck(),westDeck(),...fleet,...landingDecks(this.decks))
       const atPontoon=railGuard(this.decks.find(d=>d.id===queensFloat)?.edges)
       this.blocked=(x,z,h=0)=>plazaBlocked(x,z)||pierBlocked(x,z)||atPontoon(x,z)||
-        ferryBlocked(x,z,!!sim)||landingBlocked(x,z)||(h<=6&&!!sim?.blocked(x,z))
+        ferryBlocked(x,z,!!sim)||landingBlocked(x,z)||((h<=6||sim?.rider!=null)&&!!sim?.blocked(x,z))
       this.plaza=overDeck
       const atDeck=deckIndex(this.decks)
       this.landing=landingLevel

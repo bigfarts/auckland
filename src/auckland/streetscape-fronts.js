@@ -6,6 +6,8 @@ import {bin,cap,point,frontGate} from '../joinery.js'
 import {clamp,mix,noise,hash} from './world.js'
 import {accessPaths,frontagePlan,vehicleAccess,usableRoad,vergeLanes} from './streetscape-access.js'
 import {meshFence,meshSpan} from './streetscape-mesh-fence.js'
+import {wellesleyEdge} from './terrain-wellesley-cut.js'
+import {clockLocal,nearPrinces} from './streetscape-princes.js'
 import {unsuitable,survey} from './streetscape-survey.js'
 import {motorwayWall} from './streetscape-motorway-edge.js'
 import {nearCut} from './streetscape-retaining.js'
@@ -655,13 +657,22 @@ function upperParapet(b,line,x,z){
 function mapped(b,all,paths){
   for(const line of all.lines){
     const {ax,az,tx,tz,length,k,spec,h}=line
+    if(k===5&&spec==='Albert Barracks Wall')continue
     if(k<4||k>10||k===7||k===9||k===6&&spec==='Bluestone Wall')continue
     const n=Math.max(1,Math.ceil(length/10.57))
     for(let i=0;i<n;i++){
       const x=ax+tx*length*(i+.5)/n,z=az+tz*length*(i+.5)/n
       if(!b.covers(x,z)||unsuitable(b,x,z,.034))continue
+      if((k===4||k===6)&&wellesleyEdge(x,z))continue
       // The suspended Te Wānanga promenade owns these parapets.
       if(k===4&&x>1430&&x<1508&&z> -1533&&z< -1497)continue
+      if(k===4&&nearPrinces(x,z)){
+        const [u,v]=clockLocal(x,z)
+        // Low bed edging on the ClockTower frontage, and wrought iron
+        // on the Albert Park boundary across the zebra.
+        if(u> -8.81&&u< -7.12&&v> -57&&v< -6||
+          u> -43&&u< -40.5&&v> -64&&v<81)continue
+      }
       if((k===4||k===8||k===10)&&upperParapet(b,line,x,z))continue
       const motorway=motorwayWall(b,line,x,z)
       if(motorway==='omit')continue

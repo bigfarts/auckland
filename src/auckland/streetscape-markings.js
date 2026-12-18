@@ -362,7 +362,7 @@ function planCrossings(b,points,posts,nodes,arms){
   const places=[],cuts=[]
   function add(x,z,tx,tz,half,kind,road,skew=0){
     if(closest(places,x,z,3.96))return
-    const width=kind==='zebra'?2.89:kind==='signal'?2.53:1.93
+    const width=kind==='zebra'?(road?.id===874479618?4.62:2.89):kind==='signal'?2.53:1.93
     for(const sign of [-1,1]){
       const a=x+(tz+tx*skew)*sign*half,c=z+(-tx+tz*skew)*sign*half
       cuts.push({x:a,z:c,tx,tz,nx:tz*sign,nz:-tx*sign,width,kind})
@@ -508,6 +508,7 @@ function kerbSpan(region,x,z,tx,tz,start,end){
 function crossing(g,p,w){
   const {x,z,tx,tz,width,half,kind}=p
   if(kind==='plain')return
+  if(kind==='zebra'&&p.road?.id===874479618)return
   g.save();orient(g,x,z,tx,tz)
   const radius=width*.5
   if(kind==='signal'){
@@ -647,7 +648,7 @@ export function markings(b){
     for(const a of fans)approachGuide(g,a)
     for(const a of arms)approach(g,b,a,false)
     islandSurface(g,islets,true)
-    for(const p of places)if(p.kind==='zebra')advance(g,b,p,nodes,places)
+    for(const p of places)if(p.kind==='zebra'&&p.road?.id!==874479618)advance(g,b,p,nodes,places)
     for(const p of places)crossing(g,p,b.region)
     priorityLanes(g,b,posts,stops,nodes)
     for(const q of stops)busBay(g,q,b.region)

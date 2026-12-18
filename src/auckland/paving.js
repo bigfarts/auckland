@@ -8,10 +8,14 @@ import {retain,cutSampler} from './streetscape-cut.js'
 import {naturalCover} from './vegetation-floor.js'
 import {gardenCourts} from './vegetation-courts.js'
 import {clamp,pathBounds} from './world.js'
+import {cutPaving} from './terrain-wellesley-cut.js'
 import {createKerbs} from './streetscape-curbs.js'
 import {edgeSeal} from './streetscape-margins.js'
 import {padPaving} from './streetscape-pads.js'
 import {sportPaving} from './streetscape-court-paint.js'
+import {campusPaving} from './streetscape-campus-paving.js'
+import {glennPaving} from './university-glenn-plan.js'
+import {princeLane,princesPaint} from './streetscape-princes.js'
 import {pathMargins,accessFinish} from './access-surface.js'
 import {accessPaths,footwaySides,forecourts,forecourtBays} from './streetscape-access.js'
 import {edenPaint,lanesAcross,markings,medianLine} from './streetscape-markings.js'
@@ -25,6 +29,7 @@ import {formationPaint} from './terrain-formation.js'
 import {nearJunctionCut,junctionPaving} from './terrain-trench.js'
 import {atFreightPortal,freightPaving} from './terrain-tamaki.js'
 import {atLambie,lambiePaving} from './terrain-lambie.js'
+import {campusCut,openCampus} from './university-levels.js'
 import {portRails} from './streetscape-port-rails.js'
 import {crossingSurface,crossingEdges} from './streetscape-level.js'
 import {airportPaint,airportPath} from './airport-paint.js'
@@ -143,7 +148,8 @@ export function raster(b,size,groundHeight=null){
   const trench=nearJunctionCut(cx,cz,radius+pad)
   const freight=atFreightPortal(cx,cz,radius+pad)
   const lambie=atLambie(cx,cz,radius+pad)
-  const cuts=trench||freight||lambie||cutStations(cx,cz,radius+pad)
+  const campus=b.level<2&&campusCut(cx,cz,radius+pad)
+  const cuts=campus||trench||freight||lambie||cutStations(cx,cz,radius+pad)
   const g=canvas.getContext('2d',{alpha:port||cuts,willReadFrequently:true})
   g.fillStyle=PASTURE;g.fillRect(0,0,size,size)
   g.setTransform(ppm,0,0,ppm,(pad-ox)*ppm,(pad-oz)*ppm)
@@ -196,6 +202,8 @@ export function raster(b,size,groundHeight=null){
     }
   }
   gardenCourts(g,b,pad)
+  campusPaving(g,b,pad)
+  glennPaving(g,b,pad)
   const paint=b.level<2&&kerbs.length?markings(b):null
   if(paint){
     paint.islands(g)
@@ -244,6 +252,7 @@ export function raster(b,size,groundHeight=null){
       lanes()
       priorityLanes(g,b,items)
       paint.paint(g)
+      princesPaint(g,b)
       crossingSurface(g,b,true)
     }else{g.fillStyle=ASPHALT;g.fill('evenodd')}
     g.restore()
@@ -254,7 +263,7 @@ export function raster(b,size,groundHeight=null){
       const {k,w,lanes,flags}=a
       if(k===1||region.motorways?.ids.has(a.id))continue
       if(k>6&&k!==16||k===6&&a.speed<61||flags&64)continue
-      if(edenPaint(g,a))continue
+      if(princeLane(a.id)||edenPaint(g,a))continue
       const urban=flags&128
       const {pitch,count,median,single}=lanesAcross(w,lanes,flags,a.name)
       if(median>0){
@@ -281,6 +290,8 @@ export function raster(b,size,groundHeight=null){
   if(trench)junctionPaving(g,trackIndex(region.at(cx,cz)))
   if(freight)freightPaving(g)
   if(lambie)lambiePaving(g)
+  if(campus)openCampus(g)
+  cutPaving(g,b)
   if(port){
     yardBays(g,b)
     openChannel(g)

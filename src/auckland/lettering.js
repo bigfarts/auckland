@@ -2,6 +2,7 @@ import * as T from '../../vendor/three/three.module.js'
 import {roadType,exitNumber,bearingType,destinationLines,inscriptionWidth} from './highway-type.js'
 import {regionalSun} from './daylight.js'
 import {trafficFace} from './streetscape-graphics.js'
+import {campusFace} from './streetscape-campus-map.js'
 import {stationFace,lightStationSigns} from './station-signs.js'
 import {shopFace} from './architecture-signs.js'
 import {illuminateLabels,signLight} from './architecture-light.js'
@@ -146,7 +147,59 @@ function fork(ctx,s,w,h,ink,base){
   roadType(ctx,'#262117',nelson?'EXIT  ONLY':'ONLY',w*.5,h*.853,h*.115,w*.768,'E')
 }
 
+// Approach to the AUT–Albert Park crossing. Only the fixed legends are
+// painted. The roadside parking inventory isn't part of the traffic feed.
+function wellesley(ctx,s,w,h){
+  const white='#f6f7ed',black='#191e22',blue='#155491'
+  if(s==='limit'){
+    round(ctx,0,0,w,h,h*.07,'#ffbd39',black,h*.027)
+    legend(ctx,black,'4.6m',w*.5,h*.337,h*.347,w*.856)
+    arrow(ctx,w*.5,h*.743,h*.327,0,black)
+    return
+  }
+  if(s==='fork'){
+    round(ctx,0,0,w,h,h*.061,blue,white,h*.026)
+    for(const [sign,a,b] of [[-1,'MAYORAL','DRIVE'],[1,'KITCHENER','STREET']]){
+      const x=w*(.5+sign*.34)
+      roadType(ctx,white,a,x,.219*h,.084*h,.285*w,'D')
+      roadType(ctx,white,b,x,.356*h,.084*h,.285*w,'D')
+      ctx.beginPath()
+      ctx.moveTo(w*(.5+sign*.049),.939*h)
+      ctx.quadraticCurveTo(w*(.5+sign*.048),h*.714,w*(.5+sign*.194),h*.588)
+      ctx.lineWidth=.053*h
+      ctx.strokeStyle=white
+      ctx.stroke()
+      arrow(ctx,w*(.5+sign*.207),h*.576,h*.234,sign*1.11+Math.PI,white)
+    }
+    ctx.beginPath()
+    ctx.arc(w*.5,.192*h,h*.123,0,Math.PI*2)
+    ctx.fillStyle='#bf3529'
+    ctx.fill()
+    ctx.fillStyle=white
+    ctx.fillRect(w*.5-.092*h,.164*h,.184*h,.055*h)
+    round(ctx,w*.41,.346*h,w*.18,h*.184,h*.012,white)
+    for(const [i,l] of ['EXCEPT','BUSES'].entries())legend(ctx,black,l,w*.5,(.397+.084*i)*h,.069*h,.168*w)
+    return
+  }
+  round(ctx,.012*w,.016*h,w*.976,h*.968,h*.059,white,black,h*.028)
+  round(ctx,.065*w,h*.097,h*.283,h*.277,h*.02,blue)
+  legend(ctx,white,'P',.065*w+h*.141,h*.233,h*.221,h*.236,660)
+  roadType(ctx,black,'SPACES',w*.772,h*.265,h*.114,w*.345,'D')
+  ctx.fillStyle='#272926'
+  ctx.fillRect(w*.62,h*.41,w*.312,h*(s==='civic'?.47:.37))
+  ctx.fillStyle='#93958f'
+  ctx.fillRect(w*.024,h*.408,w*.90,h*.005)
+  if(s==='civic'){
+    for(const [i,l] of ['Civic','Downtown'].entries())roadType(ctx,black,l,w*(i?.28:.181),h*(.532+i*.226),h*.12,w*.488,'D')
+  }else{
+    roadType(ctx,black,'Victoria St',w*.27,h*.526,h*.117,w*.422,'D')
+    arrow(ctx,w*.55,h*.525,h*.124,-Math.PI*.5,black)
+  }
+}
+
 function draw(ctx,s,w,h,colour,bg,mode){
+  if(mode==='campus')return campusFace(ctx,s,w,h)
+  if(mode==='wellesley')return wellesley(ctx,s,w,h)
   if(mode==='station')return stationFace(ctx,s,w,h)
   if(mode==='traffic')return trafficFace(ctx,s,w,h)
   if(mode==='shopfront')return shopFace(ctx,s,w,h,colour,bg)

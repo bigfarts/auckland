@@ -6,7 +6,7 @@ function sailingTime(seconds){
   const m=Math.floor(seconds/60)
   return pad((Math.floor(m/60)%24+24)%24)+':'+pad((m%60+60)%60)
 }
-export const portName=stop=>stop?.name?.replace(/\s+(Ferry Terminal|Wharf)(?: (?:Pier )?\d+)?$/i,'')||'the wharf'
+export const portName=stop=>stop?.name?.replace(/\s+(?:SeaLink\s+)?(?:Ferry Terminal|Wharf)(?: (?:Pier )?\d+)?$/i,'')||'the wharf'
 const colours=['#07657b','#f3fdff']
 
 // Display only actions that can actually be taken at the current gate.

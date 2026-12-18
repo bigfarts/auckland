@@ -2,7 +2,7 @@
 // carries the GTFS platform id, independently of the stop pin. A GTFS
 // point can land on a canopy, an upper ramp or the vessel itself.
 import {ferries,berthed,ferryPoint,scheduled} from './quay-ferries.js'
-import {outerBerths} from './ferry-landing.js'
+import {outerBerths,landingLevel} from './ferry-landing.js'
 import {vehicleGate,seaway,nose} from './ferry-seaway.js'
 
 const angle=(x,z)=>Math.atan2(x,-z)
@@ -84,6 +84,9 @@ export function tied(g,f){
 }
 export function shorePoint(g,n=1.224){
   const d=(g.landing??n)*g.side
-  if(g.vehicle)return {x:g.x+Math.sin(g.r)*d,z:g.z-Math.cos(g.r)*d,y:g.y,r:g.r}
+  if(g.vehicle){
+    const x=g.x+Math.sin(g.r)*d,z=g.z-Math.cos(g.r)*d
+    return {x,z,y:landingLevel(x,z)??g.y,r:g.r}
+  }
   return {x:g.x+Math.cos(g.r)*d,z:g.z+Math.sin(g.r)*d,y:g.y,r:g.r+Math.PI*.5*g.side}
 }

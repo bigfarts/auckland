@@ -4,6 +4,7 @@ import {District} from './batch.js'
 import {bridgeClearances} from './archive.js'
 import {airportVolumes} from './airport-grid.js'
 import {landingVolumes} from './ferry-volumes.js'
+import {campusVolumes,campusShelters} from './university-volumes.js'
 import {profile} from './architecture-elevation.js'
 import {correctedTrees} from './vegetation-sites.js'
 import {accessPaths,forecourts} from './streetscape-access.js'
@@ -123,7 +124,7 @@ export function lightGrid(region,grid,options,wide,centre){
         for(let k=a;k<=c;k++)grid[index+k*N]=k===high?finish:building
       }
     }
-    const volumes=airportVolumes(fid)??landingVolumes(fid)
+    const volumes=airportVolumes(fid)??landingVolumes(fid)??campusVolumes(fid)
     if(volumes){
       for(const v of volumes){
         if(v.east<x0||v.south<z0||v.x>x0+span||v.z>z0+span)continue
@@ -133,6 +134,14 @@ export function lightGrid(region,grid,options,wide,centre){
     }
     polygon(s.x,s.z,.1,[path,...holes],block(low,y))
     for(const [rise,layer] of layers)polygon(s.x,s.z,.1,[layer],block(y,id(ground+rise*.1)))
+  }
+  for(const v of campusShelters){
+    if(v.east<x0||v.south<z0||v.x>x0+span||v.z>z0+span)continue
+    const low=id(v.bottom),high=Math.min(h-1,id(v.top))
+    const clay=colour(0x9b5246,.91)
+    polygon(0,0,1,[v.path],index=>{
+      for(let k=Math.max(low,levels[index]+1);k<=high;k++)grid[index+k*N]=clay
+    })
   }
   if(!wide){
     streetParking(b)

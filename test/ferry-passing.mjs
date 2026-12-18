@@ -14,7 +14,8 @@ function read(name){
   return JSON.parse(gunzipSync(Buffer.from(text.split('"')[3],'base64')))
 }
 const schedule=await new FerrySchedule(read('ferries')).ready
-const sim=await new FerryService(schedule).ready
+const vehicles=process.argv.includes('--vehicles')
+const sim=await new FerryService(schedule,undefined,{vehicles}).ready
 assert.ok(sim?.loaded)
 
 const profiles=new Map(),pairs=new Map()
@@ -26,6 +27,7 @@ function profile(leg){
   const key=[leg.route,leg.trackId,leg.fromSlot,leg.toSlot,seconds].join('/')
   if(!profiles.has(key)){
     const end=seconds*step,pose=new Float64Array((end+1)*3)
+    const lip=route.f.projection??0
     let previous=-1
     for(let i=0;i<=end;i++){
       const d=travelled(route,i/step,seconds)
@@ -33,10 +35,13 @@ function profile(leg){
       previous=d
       const {x,z,r}=along(route,d)
       assert.ok(Number.isFinite(x+z+r),key)
-      pose[i*3]=x;pose[i*3+1]=z;pose[i*3+2]=r
+      // Include the car ferry's projecting bow ramp.
+      pose[i*3]=x+Math.sin(r)*lip*.5
+      pose[i*3+1]=z-Math.cos(r)*lip*.5
+      pose[i*3+2]=r
     }
     assert.equal(previous,route.total)
-    profiles.set(key,{key,pose,end,l:route.f.l,w:route.f.w*2})
+    profiles.set(key,{key,pose,end,l:route.f.l+lip,w:route.f.w*2})
   }
   return profiles.get(key)
 }
@@ -69,7 +74,7 @@ for(const {a,b,delta,lo,hi} of pairs.values()){
   const p={l:a.l,w:a.w},q={l:b.l,w:b.w}
   for(let i=lo;i<hi;i++){
     const u=Math.max(0,Math.min(i,a.end)),v=Math.max(0,Math.min(i-delta,b.end))
-    if(Math.abs(a.pose[u*3]-b.pose[v*3])>48||Math.abs(a.pose[u*3+1]-b.pose[v*3+1])>48)continue
+    if(Math.abs(a.pose[u*3]-b.pose[v*3])>55||Math.abs(a.pose[u*3+1]-b.pose[v*3+1])>55)continue
     p.x=a.pose[u*3];p.z=a.pose[u*3+1];p.r=a.pose[u*3+2]
     q.x=b.pose[v*3];q.z=b.pose[v*3+1];q.r=b.pose[v*3+2]
     const dock=Math.min(u,a.end-u,v,b.end-v)/step

@@ -1,5 +1,7 @@
 import {gateList,hullFor,shorePoint} from './ferry-slips.js'
 import {voyage,motion,wrap} from './ferry-motion.js'
+import {seawayAt,seawayBlocked} from './seaway-access.js'
+import {overlook} from './ferry-seaway.js'
 import {edgeAt,ferryPoint,ferryLocal,plateLevel,aftStair} from './quay-ferries.js'
 
 const clamp=(t,a,b)=>Math.min(b,Math.max(a,t))
@@ -29,8 +31,13 @@ function local(f,x,z){
   if(d<.119||d>f.l+.245)return
   return {u,d,a:f.side*u-f.w,t:Math.abs(d-f.gate),edge:edgeAt(f,d)}
 }
-function onBoard(boat,x,z,plate=false){
-  const f=boat.model,p=local(f,x,z)
+function onBoard(boat,x,z,plate=false,deck=0){
+  const f=boat.model
+  if(f.vehicle){
+    if(Math.abs(x-boat.x)>30||Math.abs(z-boat.z)>30)return
+    return seawayAt(f,...ferryLocal(f,x,z),deck,plate)
+  }
+  const p=local(f,x,z)
   if(!p)return
   const {u,d,a,t,edge}=p
   if(d<.33||d>f.l)return
@@ -39,8 +46,14 @@ function onBoard(boat,x,z,plate=false){
   if(Math.abs(u)<=edge)return {...p,y:f.y}
 }
 
-export function vesselBlocked(boat,x,z,rider){
-  const f=boat.model,p=local(f,x,z)
+export function vesselBlocked(boat,x,z,rider,deck=0){
+  const f=boat.model
+  if(f.vehicle){
+    if(Math.abs(x-boat.x)>30||Math.abs(z-boat.z)>30)return false
+    const riding=rider===boat.id
+    return seawayBlocked(f,...ferryLocal(f,x,z),riding?deck:0,riding?boat.alighting:boat.boarding)
+  }
+  const p=local(f,x,z)
   if(!p)return false
   const {u,d,a,t,edge}=p,v=Math.abs(u)
   if(boat.berthed&&a>=-.481&&a<=f.heel+.03&&t<=f.open+.121){
@@ -55,14 +68,14 @@ export function vesselBlocked(boat,x,z,rider){
   const stair=aftStair(f)
   return !!(stair&&Math.abs(u-stair.x)<stair.half+.225&&d>stair.from-.211&&d<stair.to+.21)
 }
-function find(boats,x,z,rider){
+function find(boats,x,z,rider,deck=0){
   if(rider!=null){
     const boat=boats.find(b=>b.id===rider)
-    const p=boat&&onBoard(boat,x,z)
+    const p=boat&&onBoard(boat,x,z,false,deck)
     if(p)return {boat,...p}
   }
   for(const b of boats){
-    if(Math.abs(x-b.x)>24||Math.abs(z-b.z)>24)continue
+    if(Math.abs(x-b.x)>30||Math.abs(z-b.z)>30)continue
     const p=onBoard(b,x,z)
     if(p)return {boat:b,...p}
   }
@@ -101,7 +114,7 @@ export class FerryService{
         if(this.lookup.get(leg.to.id)?.[1])this.path({...leg,toSlot:1})
         const {route,from,to}=leg
         const track=path.x.map((x,j)=>[x,path.z[j]])
-        this.tracks.push({route,from,to,track})
+        this.tracks.push({route,from,to,track,vehicle:!!leg.vehicle})
       }
       this.loaded=true
       return this
@@ -169,17 +182,17 @@ export class FerryService{
   }
   floor(x,z){
     for(const b of this.active){
-      const p=onBoard(b,x,z,true)
+      const p=onBoard(b,x,z,true,b.id===this.rider?this.deck:0)
       if(p)return p.y
     }
     return null
   }
   blocked(x,z){
-    for(const b of this.active)if(vesselBlocked(b,x,z,this.rider))return true
+    for(const b of this.active)if(vesselBlocked(b,x,z,this.rider,this.deck))return true
     return false
   }
   label(x,z){
-    const p=find(this.active,x,z,this.rider)
+    const p=find(this.active,x,z,this.rider,this.deck)
     return p?'Ferry · '+p.boat.route+' · '+p.boat.name:null
   }
   nearest(x,z){
@@ -194,14 +207,17 @@ export class FerryService{
   }
   context(x,z){
     if(this.second==null)return null
-    const here=find(this.active,x,z,this.rider)
+    const here=find(this.active,x,z,this.rider,this.deck)
     if(here)return context(here.boat,here.boat.gate,true)
     const gate=this.nearest(x,z)
     if(!gate)return null
     for(const b of this.active){
       if(b.gate===gate&&b.pickup!==false&&this.second<=b.departure)return context(b,gate,false)
     }
-    const outgoing=this.schedule.departures(gate.stop.id,this.second,12)
+    // At Kennedy Point many car sailings can intervene between two
+    // Pine Harbour departures. Search the full upcoming window there.
+    const limit=gate.stop.code==='9793'?Infinity:12
+    const outgoing=this.schedule.departures(gate.stop.id,this.second,limit)
     const sailing=outgoing.find(leg=>this.path(leg)?.from===gate&&leg.departure>=this.second)
     const until=sailing?Math.max(sailing.start??0,sailing.departure-6,this.second):null
     const offer={...sailing}
@@ -218,16 +234,26 @@ export class FerryService{
     if(!c.canBoard)return null
     const boat=this.active.find(b=>b.legId===c.legId)
     if(!boat)return null
-    const f=boat.model,[a,b]=ferryPoint(f,0,f.gate)
+    const f=boat.model,spot=f.vehicle?overlook:{u:0,d:f.gate,deck:0}
+    const [a,b]=ferryPoint(f,spot.u,spot.d)
+    this.deck=spot.deck
     this.rider=boat.id
     this.previous=this.active
-    return {x:a,z:b,y:f.y,r:f.r,aboard:true}
+    return {x:a,z:b,y:this.floor(a,b)??f.y,r:f.r,aboard:true}
   }
   carry(x,z){
-    const here=find(this.previous,x,z,this.rider)
+    const oldBoats=this.previous,here=find(oldBoats,x,z,this.rider,this.deck)
     this.previous=this.active
     if(!here){
       this.rider=null
+      this.deck=0
+      // If the gangplank lifts while the walker is on its shore end,
+      // return them to the threshold of that same pier.
+      for(const b of oldBoats){
+        if(!b.gate||!onBoard(b,x,z,true))continue
+        if(!this.active.some(q=>q.id===b.id&&q.gate===b.gate))
+          return {...shorePoint(b.gate),yaw:0}
+      }
       return null
     }
     const old=here.boat
@@ -236,12 +262,18 @@ export class FerryService{
       // On a time jump beyond the end of the service, finish on the
       // landing rather than dropping a passenger through the water.
       this.rider=null
+      this.deck=0
       const gate=old.skipGate||old.gate||old.path.to
       return {...shorePoint(gate),yaw:0}
     }
     const f=boat.model
     let u=here.u,d=here.d
-    if(!boat.berthed&&Math.abs(u)>edgeAt(f,d)-.394)u=Math.sign(u)*(edgeAt(f,d)-.487)
+    this.deck=here.deck??0
+    if(!boat.berthed){
+      if(f.vehicle){
+        if(d>f.l-.62){d=f.gate;u=f.lane}
+      }else if(Math.abs(u)>edgeAt(f,d)-.394)u=Math.sign(u)*(edgeAt(f,d)-.487)
+    }
     if(old.model.l!==f.l){
       u=clamp(u,-f.aisle+.287,f.aisle-.287)
       d=clamp(d,f.gate,f.fore)
@@ -253,6 +285,7 @@ export class FerryService{
   }
   detach(){
     this.rider=null
+    this.deck=0
     this.previous=[]
   }
   reset(){this.detach()}

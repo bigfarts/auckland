@@ -11,6 +11,7 @@ import {District} from '../../src/auckland/batch.js'
 import {survey,junctions} from '../../src/auckland/streetscape-survey.js'
 import {signposts} from '../../src/auckland/streetscape-signs.js'
 import {utilities} from '../../src/auckland/streetscape-power.js'
+import {princesPosts} from '../../src/auckland/night-lamps-campus-sites.js'
 import {motorwayMeshes} from '../../src/auckland/viaduct.js'
 
 const option=k=>process.argv.slice(2).find(x=>x.startsWith('--'+k+'='))?.split('=')[1]
@@ -63,6 +64,13 @@ class Meter extends District{
 
 function page(s){
   const rows=[]
+  // The paired road/path brackets and zebra poles use a measured
+  // street section. Include them in both the near and distant fields.
+  for(const post of princesPosts){
+    if(post.x<s.x||post.x>=s.x+1200||post.z<s.z||post.z>=s.z+1200)continue
+    const meter=new Meter(world,s.x,s.z,rows)
+    for(const {x,y,z,angle,h,type} of post.heads)meter.record(x,y,z,angle,h,types.indexOf(type))
+  }
   const lit=s.r.some(([id,k,w,lanes,f,v])=>k>=3&&k<=8&&(f&128)&&!(f&94)&&v<=65&&w>532)
   const points=s.p.filter(p=>p[0]===4||p[0]===15)
   report.sitesScanned+=points.reduce((n,p)=>n+(p[0]===4),0)

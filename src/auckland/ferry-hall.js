@@ -134,13 +134,14 @@ export function curtain(f,m,base,high,side,form=0){
   }
 }
 
-export function overhead(b,x,y,z,angle,word,width,sub){
+export function overhead(b,x,y,z,angle,word,width,sub,ceiling=y+.849){
   if(b.level>1)return
   b.at(x,y,z,angle,()=>{
     b.box(0,0,0,width,.622,.108,navy,inside)
     b.box(0,.296,.061,width,.036,.039,0x72cbd5,light)
     b.label(word,0,sub?.102:0,.066,width-.183,sub?.303:.391,white,navy,'backlit')
     if(sub)b.label(sub,0,-.166,.068,width-.152,.179,0xa3e9df,navy,'backlit')
-    for(const s of [-1,1])b.box(s*width*.371,.578,0,.041,.541,.036,coal,inside)
+    const stem=Math.max(.132,ceiling-y-.307)
+    for(const s of [-1,1])b.box(s*width*.371,.307+stem*.5,0,.041,stem,.036,coal,inside)
   })
 }

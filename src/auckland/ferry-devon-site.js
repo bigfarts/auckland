@@ -1,4 +1,4 @@
-import {span,rail,guard,wall,replaceDeck} from './ferry-walk.js'
+import {span,rail,guard,wall,replaceDeck,fixture} from './ferry-walk.js'
 import {landingPositions} from './ferry-berths.js'
 
 // The outer OSM ring includes Victoria Wharf and the entire inter-pier
@@ -74,12 +74,53 @@ const blocks=[
   wall([4198.52,-2551.4],[4175.76,-2505.94])
 ]
 export const devonTerminalWalls=blocks
+const right=Math.PI*.5
+const put=(type,x,z,yaw=0,n=1,y=devonY+.021)=>fixture(type,x,z,y,yaw,n)
+export const devonFittings=[
+  put('validator',4127.483,-2517.995,Math.PI),
+  put('validator',4131.224,-2517.995,Math.PI),
+  put('validator',4138.56,-2506.655),put('validator',4142.196,-2506.655),
+  put('tree',4121.17,-2516.236),put('tree',4121.09,-2507.643),
+  ...[-2515.21,-2511.889,-2508.597].map(z=>put('seat',4119.63,z,right,4)),
+  put('board',4122.267,-2507.034,Math.PI),
+  ...[4135.394,4139.597,4143.809,4148.03,4152.242,4156.47].map(x=>put('seat',x,-2516.957,0,5)),
+  ...[4145.737,4149.983,4154.205,4158.513,4162.724].map(x=>put('seat',x,-2504.223,Math.PI,5)),
+  ...[4147.29,4153.618,4159.931].flatMap(x=>[
+    put('seat',x,-2513.655,Math.PI,5),put('seat',x,-2512.921,0,5)
+  ]),
+  put('kiosk',4133.355,-2515.439,right),put('kiosk',4133.355,-2514.349,right),
+  put('bin',4143.203,-2504.063),put('tree',4161.813,-2516.367),
+  put('tree',4166.324,-2505.413),put('tree',4171.492,-2505.552),
+  put('board',4162.871,-2516.068,-right),put('post',4170.015,-2518.073),
+  put('desk',4181.336,-2524.153,-right-.459),
+  put('tree',4184.134,-2528.768),put('bin',4179.118,-2520.952),
+  put('table',4173.118,-2537.62),put('table',4173.118,-2540.059),
+  put('table',4173.118,-2542.565),put('table',4173.118,-2545.018),
+  put('cafe',4173.483,-2550.965,right),put('tree',4173.663,-2555.701),
+  ...[4183.091,4185.893,4188.721].flatMap(x=>[
+    put('table',x,-2547.644),put('table',x,-2550.328)
+  ]),
+  put('tree',4181.648,-2553.174),put('board',4183.09,-2553.32),
+  put('board',4172.184,-2568.727,right,1,2.998),
+  put('tree',4171.077,-2574.391,0,1,devonSquare),
+  put('tree',4180.246,-2575.631,0,1,devonSquare),
+  put('desk',4171.18,-2583.4,right,1,devonSquare),
+  put('kiosk',4170.656,-2587.73,right,1,devonSquare),
+  put('kiosk',4170.656,-2588.769,right,1,devonSquare),
+  put('bin',4170.761,-2591.148,0,1,devonSquare),
+  ...[-2595.044,-2599.241,-2603.483].map(z=>put('seat',4170.637,z,right,5,devonSquare+.02)),
+  ...[-2580.617,-2586.871,-2593.088,-2599.263].map(z=>put('seat',4180.576,z,-right,5,devonSquare+.02)),
+  put('tree',4172.041,-2605.281,0,1,devonSquare),
+  put('tree',4179.703,-2605.241,0,1,devonSquare),
+  ...[-2582.116,-2589.213,-2596.347].map(z=>put('bench',4188.959,z,right,1,devonSquare)),
+  ...[-2579.458,-2593.133,-2601.082].map(z=>put('post',4189.217,z,0,1,devonSquare))
+]
 export const devonSite={
   ids:[devonID],bounds:[4058,-2639,4248,-2437],
   superseded:[95639865,827785917],
   gates:[one,two],
   floors:[...devonGates,...forecourt,...boardwalk],
-  handrails,exterior,blocks,
+  handrails,exterior,blocks:[...blocks,...devonFittings.map(m=>m.block)],
   modify(m){
     // Trim only the gate slots from the existing wharf polygon. These
     // two passages descend below its nominal deck level.

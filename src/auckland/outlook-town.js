@@ -4,6 +4,7 @@ import {occupied,skyLobe} from './architecture-light.js'
 import {solarLobes,steelLobes} from './architecture-solar.js'
 import {roofFilm,roofUniforms} from './architecture-roof-shader.js'
 import {broadDaylight} from './outlook-sun.js'
+import {oldArtsDial} from './university-clock-dial.js'
 
 // One byte per block. Keep the farther silhouette until the exact street
 // mesh is in the scene, including on frames where the visitor outruns a job.
@@ -57,7 +58,7 @@ const vertexShader=occupation+`
     if(surface.a==21.)gl_Position.z-=gl_Position.w*.00000022*smoothstep(386.,1304.,range);
   }
 `
-const fragmentShader=broadDaylight+roofFilm+occupied+skyLobe+solarLobes+steelLobes+`
+const fragmentShader=broadDaylight+roofFilm+occupied+skyLobe+solarLobes+steelLobes+oldArtsDial+`
   uniform sampler2D sky;
   uniform vec3 diffuseFlux;
   uniform sampler2D downtown;
@@ -409,6 +410,8 @@ const fragmentShader=broadDaylight+roofFilm+occupied+skyLobe+solarLobes+steelLob
       vec3 metal=skyRadiance(ray,4.3);
       colour=(colour*.52+albedo*metal*.608+vec3(.884,.861,.792)*solarFlux*sun*lobe)*(.921+.091*patina);
       colour+=sunnyPane(ray,dot(norm,eye),.97,openSun*sun)*.631;
+    }else if(form==26.){
+      colour=opalClock(pane*2.-1.,colour);
     }else if(form==20.){
       colour+=albedo*vec3(2.7,1.17,1.17)+luminous(albedo*mix(5.06,14.6,smoothstep(508.,2417.,range)));
     }else if(form==21.){

@@ -1,7 +1,7 @@
 import {landingPositions as gates} from './ferry-berths.js'
 import {span,rail,guard,replaceDeck} from './ferry-walk.js'
 import {matiLinks} from './terrain-matiatia.js'
-import {matiWalls,matiWaterfront,splitMatiDeck} from './ferry-matiatia-site.js'
+import {matiWalls,matiWaterfront,matiFittings,splitMatiDeck} from './ferry-matiatia-site.js'
 
 // A gate's registered point is on the outside edge. Width is measured
 // back from that point and the central opening follows the gangplate.
@@ -25,7 +25,8 @@ export const matiSite={
   bounds:[21690,-8071,21825,-7992],ids:[24619527,1210231756,-24619527],
   detail:matiLinks.south.detail,
   floors:[matiRamp,matiHall,northRoom,shore,...matiLinks.south.floors],
-  handrails:[...pair(matiRamp),...matiLinks.south.handrails],blocks:matiWalls,gates:[main],
+  handrails:[...pair(matiRamp),...matiLinks.south.handrails],
+  blocks:[...matiWalls,...matiFittings.map(m=>m.block)],gates:[main],
   exterior:[
     ...matiWaterfront,
     edge([21700.11,-8015.24],[21702.91,-8001.82]),

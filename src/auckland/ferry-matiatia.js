@@ -1,5 +1,6 @@
 import {hallFrame,gable,curtain,overhead,white,steel,silver,zinc,coal,inside,light,navy,ivory} from './ferry-hall.js'
-import {mainRidge,axis,bay,datum,matiWalls} from './ferry-matiatia-site.js'
+import {mainRidge,axis,bay,datum,matiWalls,matiFittings} from './ferry-matiatia-site.js'
+import {furnish} from './ferry-landing-furniture.js'
 
 const point=(u,d,y)=>axis.point(u,d,y)
 const angle=-Math.atan2(axis.s,axis.c)
@@ -124,7 +125,9 @@ export function matiWharf(b){
   tile(.527,50.433,-6.247,6.187)
   tile(22.683,38.629,-19.774,-6.247)
   if(f.coarse)return
-  const sign=(t,d,y,word,w,sub,face=-Math.PI*.5)=>overhead(b,...point(t,d,y),angle+face,word,w,sub)
+  furnish(f,matiFittings)
+  const sign=(t,d,y,word,w,sub,face=-Math.PI*.5)=>
+    overhead(b,...point(t,d,y),angle+face,word,w,sub,d>6.3?8.82:6.521)
   sign(3.271,9.412,5.781,'Waiheke Island',3.723,'Mātiatia Wharf')
   sign(39.641,9.396,5.877,'Exit',2.753,'Buses and taxis')
   sign(44.932,3.134,5.648,'Mātiatia',3.465,'Buses and taxis')

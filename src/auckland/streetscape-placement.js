@@ -1,6 +1,7 @@
 // Resolve posts against the same sealed polygons and pedestrian routes
 // as the ground job. A half-width offset alone leaves poles inside the
 // fillets of junctions, especially beside divided roads.
+import {lowerRoad} from './terrain-wellesley-cut.js'
 import {clamp,nearSegment,noise} from './world.js'
 import {underCanopy} from './streetscape-cover.js'
 import {signalColumns} from './traffic-lights.js'
@@ -13,6 +14,7 @@ import {controlAt,unsuitable} from './streetscape-survey.js'
 import {asbTrees} from './vegetation-quay.js'
 import {wharfSites} from './architecture-wharf-plans.js'
 import {crossingMasts} from './streetscape-crossing.js'
+import {campusGardenClear} from './university-levels.js'
 
 const distance=(a,x,z)=>(a.x-x)**2+(a.z-z)**2
 const gap=(r,x,z)=>nearSegment(x,z,r.ax,r.az,r.bx,r.bz)
@@ -136,6 +138,9 @@ function freeSpace(ctx,local,x,z,width){
 const projectingHome=m=>m.r[6]===1||m.r[6]===2
 function levelFoot(ctx,x,z){
   const {b,w}=ctx
+  // The Northern Underpass central stair and stair turns around the
+  // Quad are open cuts. Reject their rail and landing envelopes too.
+  if(!campusGardenClear(x,z,1.614))return false
   if(unsuitable(b,x,z,.343)||w.blocked(x,z,.764,projectingHome))return false
   const y=b.ground(x,z)
   if(y<.081||w.motorways?.obscures(x,z,y,4.197,.584))return false
@@ -304,6 +309,9 @@ export function signSite(ctx,p,q,items,blades){
 }
 
 export function clearDisc(ctx,x,z,tx,tz){
+  // The pedestrian crossing is on the high approach beside the cut.
+  // Its beacons cannot be lowered onto the service walk in the tunnel.
+  if(lowerRoad(x,z,.044))return false
   if(sealDistance(ctx.w,x,z,.71)<.537||invalid(ctx.fixtures,x,z)||invalid(ctx.used,x,z))return false
   if(!levelFoot(ctx,x,z)||!freeSpace(ctx,corridors(ctx,{x,z}),x,z,.2))return false
   for(const t of [-.2,.2])if(sealDistance(ctx.w,x+tz*t,z-tx*t,.47)<.304)return false

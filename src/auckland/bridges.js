@@ -1,3 +1,6 @@
+import {symondsWay,symondsDeck} from './terrain-wellesley-cut.js'
+import {symondsMesh} from './terrain-wellesley-deck.js'
+import {footbridgePlan,footbridgeAt,footbridgeMesh} from './terrain-wellesley.js'
 import {seats} from './abutments.js'
 import {joinDecks,spanAt,spanMeshes} from './terrain-spans.js'
 import {joinEdges} from './terrain-span-geometry.js'
@@ -19,6 +22,7 @@ const tile=(x,z)=>hash(Math.floor(x/60),Math.floor(z/60))
 export class Bridges{
   constructor(lines,motorways,fit=true){
     this.motorways=motorways
+    this.surveyed=fit
     this.cells=new Map()
     this.owners=new Map()
     for(const [id,k,width,lanes,flags,speed,name,p] of lightpathLines(lines)){
@@ -31,9 +35,15 @@ export class Bridges{
       // It has no separate, raised footbridge across the two lanes.
       if(id===1095592795)continue
       if(id===1085529063||fit&&liftPath(id))continue
+      // The real Wellesley footbridge lands on the park path and the
+      // pavement. The old short transfer decks conflict with both ends.
+      if(fit&&(id===118775767||id===36224134))continue
       // Pier 4 uses the articulated deck in quay-pier-four.js.
       if(id===154260847||id===903724976||id===903724977)continue
       if(wharfWalk(id))continue
+      // Dedicated Student Commons gallery and upper Quad terrace. Their
+      // east and west landings cross independently walkable lower paths.
+      if(id===693448277||id===1343431863||id===1338980499)continue
       // Three hinged decks and their individual passenger lanes.
       if(k===12&&(id===903724961||id===903724964||id===903724966||id>=1212954156&&id<=1212954181))continue
       // The covered ramps under the two older sails have fixed landings,
@@ -61,12 +71,16 @@ export class Bridges{
       }
       if(points.length<2)continue
       alignDeck(id,points,fit)
-      if(fit)portersPlan(route,points)
+      if(fit){
+        if(symondsWay(id))route.symonds=true
+        portersPlan(route,points)
+        footbridgePlan(route,points)
+      }
       let length=0
       for(let i=0;i<points.length;i++){
         const a=points[Math.max(0,i-1)],b=points[i],c=points[Math.min(points.length-1,i+1)]
         const dx=c.x-a.x,dz=c.z-a.z,l=Math.max(.1,Math.hypot(dx,dz))
-        b.nx=dz/l;b.nz=-dx/l
+        b.nx=b.sideX??dz/l;b.nz=b.sideZ??-dx/l
         if(b.scale){b.nx*=b.scale;b.nz*=b.scale}
         b.len=length+=Math.hypot(b.x-a.x,b.z-a.z)
       }
@@ -96,6 +110,10 @@ export class Bridges{
   at(x,z,ground,prior=null,margin=.08,preferred=null){
     const bridge=onHarbour(x,z)
     if(bridge&&(prior===null||Math.abs(bridge.height-prior)<1.29||ground<-.1))return bridge
+    if(this.surveyed&&x>1622&&x<1666&&z> -301&&z< -249){
+      const upper=symondsDeck(x,z,prior,preferred,margin)
+      if(upper)return upper
+    }
     const key=tile(x,z),options=this.cells.get(key),extra=this.decks.cells.get(key)
     let best=preferred?null:this.motorways?.at(x,z,ground,prior,margin)??null
     if(!options)return extra?spanAt(extra,x,z,ground,prior,best,preferred):best
@@ -103,6 +121,13 @@ export class Bridges{
     for(const s of options){
       const {a,b,tx,tz,d,route}=s
       if(preferred&&route.id!==preferred.id&&!(route.name&&route.name===preferred.name&&route.k<10))continue
+      if(route.symonds)continue
+      if(route.wellesley){
+        const deck=footbridgeAt(s,x,z,prior,margin)
+        if(deck&&(!best||!best.walk||prior==null&&deck.height>best.height||
+            prior!=null&&Math.abs(deck.height+.052-prior)<Math.abs(best.height+.052-prior)))best=deck
+        continue
+      }
       if(a.flare){
         const deck=portersDeck(s,x,z,prior,margin)
         if(deck)return deck
@@ -133,6 +158,7 @@ export class Bridges{
 const concrete=0xa5a299,edgeColour=0xcfcabc
 export function bridgeMeshes(b){
   const bridges=b.region.bridges
+  if(bridges?.surveyed)symondsMesh(b)
   spanMeshes(b)
   const list=bridges?.owners.get(tile(b.cx,b.cz))
   if(!list)return
@@ -140,6 +166,8 @@ export function bridgeMeshes(b){
     const {a,b:end,d,x,z,route}=segment
     const {k,half,lanes,flags,ramp}=route
     if(route.id===8371382){karangahape(b,segment);continue}
+    if(route.symonds)continue
+    if(route.wellesley){footbridgeMesh(b,segment);continue}
     if(route.porters){portersMesh(b,segment);continue}
     const road=k<=9
     // The separate busways have a narrow deck and no sidewalk inside

@@ -13,6 +13,8 @@ import {onHarbour} from './crossing.js'
 import {clearBridgeCrown} from './vegetation-harbour.js'
 import {lincolnNorth} from './vegetation-turning.js'
 import {nearCut} from './streetscape-retaining.js'
+import {campusCanopy,libraryCanopy} from './vegetation-campus.js'
+import {campusHardscape,clearFootbridge,inWellesleyCut} from './vegetation-campus-paths.js'
 import {footpathTrees} from './vegetation-pits.js'
 import {groundStep,meshVertex,retainedHeight} from './streetscape-height.js'
 import {accessPaths,forecourts,forecourtBays} from './streetscape-access.js'
@@ -148,7 +150,7 @@ export class PlantingSite{
       if(this.vacant(x,z,t.wet?.19:Math.max(.38,.167*t.rx))&&this.clear(x,z,margin,margin+.492)&&!this.paved(x,z))return {x,z,beside:false}
       return null
     }
-    const radius=clamp(Math.min(t.rx,t.rz)*.087,t.direct?.487:.187,.638)
+    const radius=clamp(Math.min(t.rx,t.rz)*.087,t.direct&&!t.campus?.487:.187,.638)
     const street=this.world.roadAt(x,z,8.3,road)
     const gap=street?street.d-street.road.half:Infinity
     const beside=gap<4.13||t.h>4.376&&t.h<9.816&&!!this.world.roadAt(x,z,Math.min(4.149,.816*t.rx),foot)
@@ -157,6 +159,7 @@ export class PlantingSite{
     // avenue tree. A narrow verge may require a small lengthwise shift.
     const clearance=clamp(stem+.211,.562,.814)
     const free=(u,v)=>this.vacant(u,v,stem)&&this.clear(u,v,Math.max(radius,.86*stem),.57)&&
+      (!t.campus||!campusHardscape(u,v,stem+.23))&&
       (t.vault===undefined||!this.world.roadAt(u,v,clearance,road))
     if(free(x,z))return {x,z,beside}
     // Test the verge and the garden edge first. If the space is narrow,
@@ -241,6 +244,7 @@ export function* resolvedTrees(site,pad=0,withPits=true){
   const priority=t=>t.inferred?0:t.reference?3:t.tagged?2:1
   const trees=Array.from(fittedAvenues(b,pad+4.38,candidates))
   trees.push(...northcoteCanopy(b,r+4.38))
+  campusCanopy(b,r+4.38,trees)
   trees.sort((a,b)=>priority(b)-priority(a)||b.h-a.h||a.key-b.key)
   for(const raw of trees){
     const t=raw.avenue||raw.measuredTop?raw:northcoteTree(raw)
@@ -249,7 +253,7 @@ export function* resolvedTrees(site,pad=0,withPits=true){
     // An existing Jellicoe Street peak is registered to the tree well below.
     if(t.key===1839231754&&Math.abs(x-666.5)<2&&Math.abs(z+1726.5)<2)continue
     if(t.key===1293995519&&Math.abs(x-638.5)<2&&Math.abs(z+1736.5)<2)continue
-    if(nonTreeReturn(x,z,t.h)||onHarbour(x,z))continue
+    if(nonTreeReturn(x,z,t.h)||onHarbour(x,z)||inWellesleyCut(x,z,.307))continue
     const owned=x>=b.cx-r&&x<b.cx+r&&z>=b.cz-r&&z<b.cz+r
     const y=b.ground(x,z)
     // The western airfield also spans a low tidal inlet on the survey.
@@ -265,10 +269,13 @@ export function* resolvedTrees(site,pad=0,withPits=true){
     if(!corrected)continue
     site.reserve(corrected)
     if(owned){
-      const tree=headlandTree(corrected)
+      const rooted=headlandTree(corrected)
+      if(!rooted||campusHardscape(rooted.x,rooted.z,stemRadius(rooted)+.23))continue
+      const tree=clearFootbridge(rooted)
       if(tree&&!occupiesRail(world,tree.x,tree.z,tree.y,tree.h,stemRadius(tree)))yield deckTree(tree)
     }
   }
+  yield* libraryCanopy(site,r)
   yield* plazaCanopy(site,r)
   yield* marketCanopy(site,r)
   yield* asbCanopy(site,r)

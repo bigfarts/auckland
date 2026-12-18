@@ -4,6 +4,11 @@ import {meshFrom} from './materials.js'
 import {catamaran} from './quay-catamaran.js'
 import {ramp} from './quay-ferry-fittings.js'
 import {FerryWash} from './ferry-wake.js'
+import {regionalSun} from './daylight.js'
+import {linkPaint,linkSigns} from './seaway-finish.js'
+import {lowerDeck,bowRamp,blockedGate,seawayProxy,rampAngle} from './seaway-hull.js'
+import {upperWorks} from './seaway-house.js'
+import {deckCars} from './seaway-garage.js'
 
 const pale=0xd4d7d2,navy=0x162b4a,window=0x2e4758
 // A solid proxy keeps the pairs of hulls, bridge profile, mast and
@@ -39,6 +44,19 @@ function safetyGate(b,f,side){
 function build(variant,f){
   const b=new District(null,0,0,0,1,1)
   const m={...f,x:0,z:0,c:1,s:0,r:0,side:f.stairSide}
+  if(f.vehicle){
+    if(variant==='bow'||variant==='lip')bowRamp(b,variant==='bow')
+    else b.at(0,m.y,0,0,()=>{
+      if(variant==='far')seawayProxy(b)
+      else if(variant==='barrier')blockedGate(b)
+      else{
+        if(variant==='cabin')b.level=0
+        lowerDeck(b)
+        upperWorks(b)
+      }
+    })
+    return b.finish().parts
+  }
   if(variant==='far')distant(b,m)
   if(variant==='hull')catamaran(b,m)
   if(variant==='cabin'){
@@ -64,6 +82,11 @@ export class FerryDisplay{
     this.wash=new FerryWash(this.root,marina.view,marina.quality)
   }
   model(type,f,id){
+    if(f.vehicle&&!this.marina.mat.linkPaint){
+      const {view,mat}=this.marina
+      mat.linkPaint=regionalSun(linkPaint(view),view.overview)
+      mat.linkSigns=regionalSun(linkSigns(),view.overview)
+    }
     const name=id+'/'+type+(type==='ramp'?'/'+[f.shore,f.gap,f.side].join('/'):'')
     if(!this.models.has(name)){
       const nodes=[]
@@ -82,6 +105,15 @@ export class FerryDisplay{
     for(const n of this.models.get(name))group.add(n.clone())
     return group
   }
+  remove(ship){
+    ship.root.removeFromParent()
+    if(ship.bow)ship.root.traverse(m=>{if(m.isInstancedMesh)m.dispose()})
+  }
+  vehicles(level){
+    const cls='parked/'+level
+    if(!this.models.has(cls))this.models.set(cls,deckCars(this.marina.view.region?.traffic,level===0))
+    return this.models.get(cls).clone()
+  }
   ship(boat,dist){
     const q=this.marina.quality,f=boat.model,unit=boat.path.f
     const level=dist<[54,86,126][q]?0:dist<[390,687,946][q]?1:2
@@ -89,23 +121,35 @@ export class FerryDisplay{
     const key=[id,level,level<2&&boat.gate?[f.shore,f.gap,f.side].join('/'):''].join(':')
     let ship=this.visible.get(boat.id)
     if(!ship||ship.key!==key){
-      ship?.root.removeFromParent()
+      if(ship)this.remove(ship)
       const root=new T.Group()
       root.name='Ferry '+boat.route+' · '+boat.name
       root.matrixAutoUpdate=false
       const m={...f,y:unit.y}
+      let bow
       function add(display,type){root.add(display.model(type,m,id))}
       if(level===2)add(this,'far')
       else{
         add(this,'hull')
         if(level===0)add(this,'cabin')
-        if(!boat.gate||f.side!==-1)add(this,'left')
-        if(!boat.gate||f.side!==1)add(this,'right')
-        if(boat.gate)add(this,'ramp')
+        if(f.vehicle){
+          bow=this.model(level===0?'bow':'lip',m,id)
+          bow.position.set(0,m.y+.024,-m.l)
+          root.add(bow,this.vehicles(level))
+          if(!boat.gate)add(this,'barrier')
+        }else{
+          if(!boat.gate||f.side!==-1)add(this,'left')
+          if(!boat.gate||f.side!==1)add(this,'right')
+          if(boat.gate)add(this,'ramp')
+        }
       }
       this.root.add(root)
-      ship={key,root}
+      ship={key,root,bow}
       this.visible.set(boat.id,ship)
+    }
+    if(ship.bow){
+      ship.bow.rotation.x=rampAngle(boat)
+      ship.bow.updateMatrix()
     }
     ship.root.position.set(f.x,f.y-unit.y,f.z)
     ship.root.rotation.y=-boat.r
@@ -123,7 +167,7 @@ export class FerryDisplay{
       this.ship(b,d)
     }
     for(const [id,ship] of this.visible)if(!keep.has(id)){
-      ship.root.removeFromParent()
+      this.remove(ship)
       this.visible.delete(id)
       changed=true
     }

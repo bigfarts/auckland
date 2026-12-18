@@ -6,12 +6,14 @@ import {Region,clamp} from './world.js'
 import {coordinateQuery,coordinateText} from './coordinates.js'
 import {cartography,drawMap,nearestStreet} from './cartography.js'
 import {portName} from './ferry-ride.js'
+import {campusPlaces} from './campus-places.js'
 import {ferryNetwork} from './ferry-map.js'
 import {lineColours} from './station-signs.js'
 import {railPlaces,transitHit} from './transit-map.js'
 const el=id=>document.getElementById(id)
 const glyph=d=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>'
 const point=glyph('M19.45 10c0 5.4-7.45 11.2-7.45 11.2S4.55 15.4 4.55 10a7.45 7.45 0 1 1 14.9 0ZM14.4 10a2.4 2.4 0 1 0-4.8 0 2.4 2.4 0 1 0 4.8 0')
+const campusIcon=glyph('m1.5 9 10.5-5 10.5 5L12 14Zm4 2.5V17q6.5 5 13 0v-5.5M22 9v8')
 const railIcon=glyph('M6 18h12a2 2 0 0 0 2-2V6a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v10a2 2 0 0 0 2 2ZM4 11h16M4 5h16m-8 0v6m-4 3.6v.2m8-.2v.2M8 18l-3 4m11-4 3 4')
 const ferryIcon=glyph('M5 10V5h14v5M9 5V2h6v3M5 19 2 12l10-4 10 4-3 7m-7-11v9M2 21l5-2 5 2 5-2 5 2')
 function lineChip(line){
@@ -32,7 +34,7 @@ const [bridgeX,bridgeZ]=bridgePoint(crest-166,-4.721)
 const bridgePose=[-Math.atan2(sinA,cosA),.065]
 const crossing={name:'Auckland Harbour Bridge',sub:'Waitematā Harbour',x:bridgeX,z:bridgeZ,pose:bridgePose}
 const landings=[
-  crossing,outlook,onewa,northcotePanorama,
+  crossing,outlook,campusPlaces[0],onewa,northcotePanorama,
   {name:'Alma Street at Queen Street',sub:'Northcote Point',x:-105.4,z:-3563.13,pose:[-1.693,.104]},
   {name:'Te Ōnewa Pā · Stokes Point',sub:'Lookout · Northcote Point',x:-113.95,z:-3269.35,pose:[2.631,.096]},
   {name:'Queens Wharf',sub:'Auckland Central',x:1607,z:-1616,pose:[-.537,.106]},
@@ -53,7 +55,7 @@ const landings=[
   {name:'Spaghetti Junction',sub:'Central Motorway Junction',x:804.48,z:414.06,pose:[1.4786,.01]},
   {name:'Nelson Street exit',sub:'SH1 · Exit 427',x:651.3,z:360.94,pose:[.7902,.115]},
   {name:'Sky Tower',sub:'Auckland Central',x:1155,z:-915,pose:[2.101,.833]},
-  ...railPlaces.slice(1)
+  ...railPlaces.slice(1),...campusPlaces.slice(1)
 ]
 const favourites=[
   ...viewpoints.slice(0,3).map(asPlace),
@@ -80,18 +82,20 @@ function database(names,sim){
   const add=(name,sub,x,z,rank,extra={})=>{
     let key=plain(name)
     const type=extra.station?' train rail railway station':extra.pier?' ferry pier wharf':''
-    all.push({name,sub,x,z,rank,key,full:key+' '+plain(sub)+type,...extra})
+    const aliases=extra.aliases?' '+plain(extra.aliases):''
+    all.push({name,sub,x,z,rank,key,full:key+' '+plain(sub)+type+aliases,...extra})
   }
   for(const [name,k,x,z,count] of names.areas)add(name,'Auckland',x,z,count>0?230:105,{area:true,count})
   names.streets.forEach(([name,sub,x,z,count],id)=>add(name,sub||'Auckland',x,z,count>0?141:109,{street:true,id,count}))
   const piers=ferryNetwork(sim).places
   const known=new Map([...landings,...piers].map(p=>[plain(p.name),p]))
+  known.set('clock tower',campusPlaces[0])
   for(const [name,k,x,z] of names.landmarks){
     const exact=known.get(plain(name))
     if(exact&&Math.hypot(exact.x-x,exact.z-z)<350)continue
     add(name,'Landmark',x,z,103,{marker:true})
   }
-  for(const p of landings)add(p.name,p.sub,p.x,p.z,475,{marker:true,pose:p.pose,station:p.station,lines:p.lines})
+  for(const p of landings)add(p.name,p.sub,p.x,p.z,p===campusPlaces[0]?528:475,{marker:true,...p})
   for(const p of piers){
     add(p.name,p.sub,p.x,p.z,450,p)
   }
@@ -114,6 +118,7 @@ export function findPlaces(all,search,origin){
   for(const r of all){
     if(!tokens.every(t=>r.full.includes(t)))continue
     let score=r.rank
+    if(r.building&&input===r.building)score+=1100
     if(r.key===input)score+=1500
     else if(r.key.startsWith(input)||r.full.startsWith(input))score+=820
     else if(r.key.startsWith(tokens[0]))score+=230
@@ -305,7 +310,7 @@ export function locator(view,here,onWalk,heading){
     for(const r of destinations){
       const btn=document.createElement('button')
       btn.type='button'
-      btn.innerHTML=(r.station?railIcon:r.pier?ferryIcon:point)+'<span><b></b><small></small></span>'+arrow
+      btn.innerHTML=(r.campus?campusIcon:r.station?railIcon:r.pier?ferryIcon:point)+'<span><b></b><small></small></span>'+arrow
       btn.querySelector('b').textContent=r.name
       const caption=btn.querySelector('small')
       if(r.station){
@@ -316,14 +321,14 @@ export function locator(view,here,onWalk,heading){
         caption.append((r.sub&&r.name!==r.sub+' Station'?r.sub+' · ':'')+span)
       }else caption.textContent=r.area?'Locality':r.sub
       btn.onmouseenter=()=>setSelected(r)
-      btn.onfocus=()=>{setSelected(r);map?.fit(r.x,r.z,r.pier?1.4:r.station?.841:r.number?1.16:r.street?.513:.215)}
+      btn.onfocus=()=>{setSelected(r);map?.fit(r.x,r.z,r.zoom||(r.pier?1.4:r.station?.841:r.number?1.16:r.street?.513:.215))}
       btn.onclick=()=>visit(r)
       list.appendChild(btn)
     }
     list.scrollTop=0
     status.textContent=items.length?'':'No matches. Try a street or a nearby suburb.'
     setSelected(items[0]&&input.value.trim()?items[0]:null)
-    if(selected&&map)map.fit(selected.x,selected.z,selected.pier?1.4:selected.station?.841:selected.number?1.16:selected.street?.513:.172)
+    if(selected&&map)map.fit(selected.x,selected.z,selected.zoom||(selected.pier?1.4:selected.station?.841:selected.number?1.16:selected.street?.513:.172))
   }
   async function search(){
     if(!index)return
@@ -343,7 +348,7 @@ export function locator(view,here,onWalk,heading){
       map?.fit(x,z,1.21)
       return
     }
-    const match=/^(?:\d+[a-z]?\s*\/\s*)?(\d+[a-z]?)\s+(.+)$/i.exec(query)
+    const match=!/\b(?:uoa|campus|university|oggb|keic)\b/i.test(query)&&/^(?:\d+[a-z]?\s*\/\s*)?(\d+[a-z]?)\s+(.+)$/i.exec(query)
     let items=findPlaces(index,match?match[2]:query,here())
     if(match){
       const sub=items.filter(p=>p.street&&p.count).slice(0,13)

@@ -17,7 +17,7 @@ export const stairs=[
   {x:5.773,a:11.57,b:6.395,base:0,top:saloon,steps:17,w:.731},
   {x:-5.861,a:1.856,b:6.638,base:saloon,top:observation,steps:16,w:.721}
 ]
-export const overlook={u:.156,d:7.34,deck:2}
+export const overlook={u:.156,d:5.414,deck:2}
 export const roomLights=[6.692,9.787,12.882,15.977,19.072,22.167]
 export const roofLights=[7.889,12.036,16.183,20.33]
 export function seawayLighting(f){

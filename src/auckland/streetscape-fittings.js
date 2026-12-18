@@ -11,6 +11,7 @@ import {galleryClearance} from './streetscape-cover.js'
 import {closest,survey} from './streetscape-survey.js'
 import {nearLynn,lynnLocal} from './streetscape-lynn.js'
 import {trackNear} from './streetscape-track-grade.js'
+import {inLibraryCourt} from './streetscape-campus-paving.js'
 
 // Width, depth, greatest height, available movement, ground tolerance.
 // Bike racks can fall back to one hoop, or one hoop without an extended
@@ -246,6 +247,7 @@ export function fittedFurniture(b,all){
   const picks=[]
   for(const p of all.points){
     if(!sizes[p.k]||b.level&&p.k!==27||!inside(b,p,7))continue
+    if((p.k===22||p.k===23||p.k===32)&&inLibraryCourt(p.x,p.z))continue
     if(p.k===27&&closest(all.points,p.x,p.z,12,a=>a.k===3))continue
     if(p.k===22&&nearLynn(p.x,p.z)){
       // The seat and its planter share a single footing on the plaza.

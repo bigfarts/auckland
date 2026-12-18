@@ -2,6 +2,7 @@ import {groundAt} from './streetscape-height.js'
 import {clamp} from './world.js'
 import {closest,isIsland,stopDistance,unsuitable,verge} from './streetscape-survey.js'
 import {zebras} from './streetscape-markings.js'
+import {clockLocal,nearPrinces} from './streetscape-princes.js'
 import {edenRoad} from './streetscape-eden.js'
 import {usableRoad} from './streetscape-access.js'
 import {sealDistance} from './road-footprint.js'
@@ -142,6 +143,7 @@ function median(b,p,ctx,owner){
   const item=b.region.roadAt(p.x,p.z,14,usableRoad,true)
   if(!item)return
   const {road,side,d}=item
+  if(road.id===874479618&&Math.abs(clockLocal(p.x,p.z)[1]-10)<16)return
   if(road.flags&81||road.half<3.55||d>1.8||b.region.motorways?.ids.has(road.id))return
   const x=item.x,z=item.z
   if(unsuitable(b,x,z)||closest(all.nodes,x,z,5,j=>j.branch||j.gate))return
@@ -178,6 +180,7 @@ function crossingPoles(b,ctx){
     const {x,z,tx,tz,half}=c
     if(Math.abs(x-b.cx)>b.size*.5+half+15||Math.abs(z-b.cz)>b.size*.5+half+15)continue
     for(const p of c.nearby)consumed.add(p)
+    if(c.road.id===874479618&&Math.abs(clockLocal(x,z)[1]-11.7)<3)continue
     for(const side of [-1,1]){
       const nx=tz*side,nz=-tx*side
       const measured=closest(c.nearby,x+nx*half,z+nz*half,6.02,
@@ -358,7 +361,10 @@ export function signposts(b,all){
     const q=approachAt(ctx,p)
     if(!q)continue
     if(codes.includes('PW 65')&&!p.sources.some(a=>used.has(a))){
-      surveyedDisc(b,ctx,p,q,owner)
+      // Both poles at Old Arts combine the crossing disc with an
+      // overhead lantern. They are fitted together in campusLampPosts.
+      if(!nearPrinces(p.x,p.z)||Math.abs(clockLocal(p.x,p.z)[1]-10)>13)
+        surveyedDisc(b,ctx,p,q,owner)
     }
     const bus=codes.some(c=>c==='RP 5'||c==='RP 5.1')&&ctx.stops.some(s=>{
       const dx=p.x-s.x,dz=p.z-s.z

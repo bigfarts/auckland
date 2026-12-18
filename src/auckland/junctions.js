@@ -23,13 +23,16 @@ export function roadLevel(world,x,z,link){
   return ground+tableLift(world,x,z)
 }
 
-function stretch(name,width,flags,n,k,z){
+function stretch(name,width,flags,n,k,z,id){
   // The centre lane on odd-count one-way roads straddles the survey
   // axis. Only even counts put a painted separator along that axis.
   if(flags&1)return n>=2&&n%2===0?Math.min(width/(2*n),1.54):0
   // The surveyed Dominion Road bus lanes flank two driving lanes and a
   // flush median (KartaView 359426857, 363639461, checked February 2019).
   if(name==='Dominion Road'&&z>2747&&z<3155&&width>=12.95)return 2.365
+  // Opposite the University ClockTower, the refuge and flush median
+  // take up 1.8 m between the two lanes. The angled bays lie outside.
+  if(id===874479618||id===53197184)return 2.709
   if(n>=4)return Math.min(1.697,width*.162)
   if(n===3)return Math.min(2.165,width*.219)
   const parking=width>=9.25&&(flags&128)&&!(flags&4096)?width*.5-3.354:Infinity
@@ -127,7 +130,7 @@ export function streetsNear(world,cx,cz,radius=472){
     if(k<3||k>8||flags&12||half<1.41||(!(flags&1)&&half<2.305)||world.motorways?.ids.has(id))continue
     if(nearSegment(cx,cz,ax,az,bx,bz)>radius**2)continue
     const width=half*2
-    const r=stretch(name,width,flags,n,k,(az+bz)*.5)
+    const r=stretch(name,width,flags,n,k,(az+bz)*.5,id)
     const limit=Math.max(4.1,Math.min(k>=6?9.6:18.31,(speed||50)/3.6*.877))
     const desired=flags&64?5.57:limit
     const a=add(id,name,ax,az),b=add(id,name,bx,bz)

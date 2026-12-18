@@ -38,10 +38,12 @@ export function clearMoorings(boats,paths){
       const l=s[i]-s[i-1],n=Math.ceil(l/2.21)
       for(const b of near){
         if(remove.has(b.boat))continue
-        if(Math.hypot(x[i]-b.x,z[i]-b.z)>l+.5*(b.l+f.l)+2.7)continue
+        const ramp=f.projection??0
+        if(Math.hypot(x[i]-b.x,z[i]-b.z)>l+.5*(b.l+f.l)+2.7+ramp)continue
         for(let j=0;j<=n;j++){
           const p=along(path,s[i-1]+l*j/n)
-          p.l=f.l;p.w=f.w*2
+          p.l=f.l+ramp;p.w=f.w*2
+          p.x+=Math.sin(p.r)*ramp*.5;p.z-=Math.cos(p.r)*ramp*.5
           if(overlap(p,b,.416)){remove.add(b.boat);break}
         }
       }

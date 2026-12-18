@@ -43,12 +43,12 @@ function place(data,k,t,form,quality){
   }
   const tint=(t.key%19)*.017-.124
   const grain=stone?.819+t.key%17*.018:.864+t.key%8*.049
-  if(t.gradeX!==undefined){
+  if(t.gradeX!==undefined||t.shallow){
     // On a slope, carry two height gradients and the original seed.
     // The bark shader recovers both tint and grain from key % (8*19).
-    data[k+16]=t.gradeX
-    data[k+17]=-1-t.key%152
-    data[k+18]=t.gradeZ
+    data[k+16]=t.gradeX??0
+    data[k+17]=-1-t.key%152-(t.shallow?152:0)
+    data[k+18]=t.gradeZ??0
   }else{
     data[k+16]=grain*(stone?.917+.312*tint:1+tint)
     data[k+17]=grain*(stone?.928:1)

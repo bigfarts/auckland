@@ -60,7 +60,9 @@ vec3 lampColour(float kind,float salt){
   if(kind==23.)white=vec3(1.,.015,.004);
   if(kind==24.)white=mix(vec3(1.,.583,.279),vec3(1.,.832,.614),salt);
   #ifdef ENTRY_LIGHTS
-    if(kind==36.)return vec3(1.,.738,.423);
+    if(kind==36.)return vec3(1.,.738,.423)*salt;
+    if(kind==37.)return vec3(1.,.794,.527);
+    if(kind==38.)return vec3(.663,.781,1.);
     if(kind==32.){
       // Auckland Transport's solar shelter lamps maintain a low standby
       // output after dusk. Model the motion sensor's pickup area in the
@@ -119,6 +121,8 @@ vec3 footprint(float kind,float h){
   if(kind==32.)return vec3(.163,1.036,1.264);
   if(kind==35.)return h>14.?vec3(.747,1.792,2.693):vec3(.181,1.343,1.877);
   if(kind==36.)return vec3(.723,1.039,1.684);
+  if(kind==37.)return vec3(0.,1.954,1.954);
+  if(kind==38.)return vec3(.978,1.248,1.284);
   return vec3(.369,1.381,2.453);
 }
 `
@@ -166,6 +170,8 @@ void main(){
   #ifdef ENTRY_LIGHTS
     if(kind==18.||kind==19.)top=kind==18.?.36:1.543;
     if(kind==36.)top=2.971;
+    if(kind==37.)top=1.186*h;
+    if(kind==38.)top=.957;
   #endif
   vec3 p=fixture.xyz,shape=footprint(kind,h);
   vec2 offset=shape.yz*position.xz*1.248;
@@ -262,6 +268,8 @@ void main(){
   #ifdef ENTRY_LIGHTS
     if(kind==18.||kind==19.)top=kind==18.?-.339:-1.519;
     if(kind==36.)top=-2.934;
+    if(kind==37.)top=-1.162*h;
+    if(kind==38.)top=-.937;
   #endif
   if(drop<top||drop>h*1.55||(drop>0.&&dot(radius,radius)>(roadLED?13.29:6.52)))discard;
   vec4 film=textureLod(lampScene,uv,0.);
@@ -303,6 +311,38 @@ void main(){
     return;
   }
   #ifdef ENTRY_LIGHTS
+    if(kind==38.){
+      float f=dot(v.xz,aim.xy);
+      float side=dot(v.xz,vec2(aim.y,-aim.x));
+      float aperture=smoothstep(-.082,.127,f)*(1.-smoothstep(1.397,2.231,f));
+      aperture*=1.-smoothstep(.618,1.287,abs(side));
+      aperture*=smoothstep(-.918,-.087,drop)*(1.-smoothstep(.784,1.389,drop));
+      if(aperture<.001)discard;
+      vec3 lamp=-v*inversesqrt(max(.0001,d2));
+      float light=.042+max(0.,dot(N,lamp))*lampVisibility(viewP,-v,N);
+      vec3 finish=clamp(film.rgb,.024,.753);
+      vec3 reflectance=.768*finish+.375*sqrt(finish);
+      gl_FragColor=vec4(spectrum*reflectance*(.724*light*aperture/(.296+d2)),1.);
+      return;
+    }
+    if(kind==37.){
+      // An opal glass sphere radiates above and below the equator,
+      // with a small shadow cone behind the cap and stem.
+      float k=d2/(h*h);
+      float fade=(1.-smoothstep(1.26,3.719,k))*smoothstep(-1.16,-.697,drop/h);
+      fade*=1.-smoothstep(1.282,1.531,drop/h);
+      if(fade<.001)discard;
+      vec3 L=-v*inversesqrt(max(.0001,d2));
+      float stem=1.-.68*smoothstep(.898,.999,L.y);
+      float leaf=1.-step(.011,abs(film.a-.6875));
+      float direct=max(0.,dot(N,L))+.267*leaf*max(0.,-dot(N,L));
+      float flux=aim.w*aim.w*28./(.311+d2);
+      float shadow=lampVisibility(viewP,-v,N);
+      vec3 surface=clamp(film.rgb,.009,.637);
+      vec3 bounce=(.795*surface+.303*sqrt(surface))*(.091+direct*shadow);
+      gl_FragColor=vec4(spectrum*(stem*flux*fade)*bounce,1.);
+      return;
+    }
     if(kind==36.){
       // Frosted vertical panes, a dark bottom cap and a shallow upper
       // hood. The pointed doorway and the stone behind the mount take

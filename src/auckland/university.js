@@ -22,10 +22,10 @@ export function universityFloor(x,z,current){
   return clockFloor(x,z,current)??libraryFloor(x,z,current)??scienceFloor(x,z,current)??
     businessFloor(x,z,current)??campusFloor(x,z,current)
 }
-export function universityBlocked(x,z,r=.218){
+export function universityBlocked(x,z,r=.218,current=null){
   return onCampus(x,z)&&(
-    clockBlocked(x,z,r)||libraryBlocked(x,z,r)||scienceBlocked(x,z,r)||
-    businessBlocked(x,z,r)||campusBlocked(x,z,r))
+    clockBlocked(x,z,r)||libraryBlocked(x,z,r,current)||scienceBlocked(x,z,r)||
+    businessBlocked(x,z,r,current)||campusBlocked(x,z,r,current))
 }
 export function universityMaterials(mat){
   clockMaterials(mat)
