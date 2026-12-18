@@ -6,6 +6,7 @@ import {landing} from './architecture-steps.js'
 import {bead,lining} from './architecture-panelling.js'
 import {bayWindow} from './architecture-bays.js'
 import {bungalowPot} from './vegetation-pots.js'
+import {pavilionHood} from './architecture-pavilions.js'
 import {cottagePorch,cottageDoor} from './architecture-cottages.js'
 import {gallery,bungalowPosts,verandaTrim,hood} from './architecture-canopies.js'
 
@@ -163,6 +164,10 @@ function porch(b,p,s,detail){
   const tone=old?0xa39888:0xb4afa4
   b.box(c,y-.107,depth*.5,span,.201,depth,tone,'paint',.717)
   b.box(c,y-.127,depth,span,.168,.1,p.trim)
+  if(p.pavilion){
+    pavilionHood(b,p,s,head)
+    return
+  }
   if(p.cottage){
     cottagePorch(b,p,s,head)
     bungalowPot(b,s)

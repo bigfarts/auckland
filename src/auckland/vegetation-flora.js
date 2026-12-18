@@ -1,7 +1,7 @@
 import {standard} from './vegetation-standards.js'
 import {gardenBedding,beddingPlant} from './vegetation-bedding.js'
 import {pukio,raupo} from './vegetation-reeds.js'
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {harakeke} from './vegetation-harakeke.js'
 import {treeFern} from './vegetation-fern.js'
 import {manawa} from './vegetation-manawa.js'

@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {home,toRegion,toVilla} from './archive.js'
 import {doors,landing,lastCall,matches,platformFace} from './train-platform.js'
 import {carPose} from './train-position.js'

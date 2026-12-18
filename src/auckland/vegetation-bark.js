@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {measuredSurface} from '../surface.js'
 import {jitterSeed} from './world.js'
 

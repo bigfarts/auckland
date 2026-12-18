@@ -7,6 +7,18 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v
 const smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t)
 const ground=(world,x,z)=>surfaceAt(world.at(x,z),x,z)
 
+// The bare-earth grid follows the land below a few longer embankments.
+// These approaches were measured on the surface model instead. Allow
+// room for the bank to descend to the survey, rather than ending just
+// beyond the concrete abutment. Entries give the available run in m.
+const banks=new Map([
+  [617285221,29],[1561484713,28],[1522040771,38],  // Kaka Street, west
+  [1522040769,28],[1561484719,28],
+  [1502346183,24],[1502346186,28],[1502346188,26],[1286703796,14], // Bridge Street
+  [118781206,19],[118781208,19],[1000659766,22],[1000659755,26],   // Market Road
+  [1222393541,13],[1222393543,12]                                 // Carrington Road
+])
+
 export function seats(owners){
   const joints=new Map()
   function end(s,p,sign){
@@ -26,8 +38,9 @@ export function seats(owners){
     const max=road?.109:.191
     const grade=clamp(sign*(s.b.y-s.a.y)/s.d,-max,max)
     const radius=r.half+(road?.393:.29)
-    const reach=road?9.32:6.88
-    const pad={p,sign,road,kRoad,grade,radius,reach,id:r.id}
+    const bank=sign>0&&banks.get(r.id)
+    const reach=bank||(road?9.32:6.88)
+    const pad={p,sign,road,kRoad,grade,radius,reach,bank,id:r.id}
     p.seat={sign,grade}
     const extent=Math.hypot(radius+3.2,reach)
     for(let a=Math.floor((p.x-extent)/32);a<=Math.floor((p.x+extent)/32);a++)
@@ -54,7 +67,7 @@ function supported(world,pad){
 export function seatHeight(pads,world,x,z,h){
   const slots=pads.get(cell(x,z))
   if(!slots)return h
-  let best=0,y=h
+  let best=0,y=h,total=0,blend=0,covering=0
   for(const pad of slots){
     const {p,road,kRoad,grade,radius,reach}=pad
     const dx=x-p.x,dz=z-p.z
@@ -63,24 +76,34 @@ export function seatHeight(pads,world,x,z,h){
     const v=dx*p.nx+dz*p.nz
     const gap=Math.abs(v)-radius
     if(gap>3.2)continue
-    if(!supported(world,pad))continue
+    if(!pad.bank&&!supported(world,pad))continue
     // A skirt extends slightly under the slab to keep even the
     // coarsest triangles continuously supported at the expansion joint.
     const side=1-smooth((gap-.27)/2.93)
     const fit=smooth((u+4.84)/3.148)*(1-smooth((u-(road?2.81:1.98))/(reach-(road?2.81:1.98))))
     const weight=side*fit
-    if(weight<best)continue
+    if(weight<best&&!pad.bank)continue
     const cover=smooth((.39-u)*.653)
-    const target=p.y+grade*u+.041-cover*.192-(kRoad?.058:0)*(1-smooth((u-.83)/3))
+    const run=pad.bank&&u>0?u/(1+u/34):u
+    const target=p.y+grade*run+.041-cover*.192-(kRoad?.058:0)*(1-smooth((u-.83)/3))
     const lift=target-h
     if(!kRoad&&(lift>4.54||lift< -5.9))continue
     if(lift>.53){
       const lower=world.motorways?.at(x,z,h,null,.98)
       if(lower&&lower.height<target-1.32)continue
       if(lift>2.92&&u< -1.55)continue
-      if(lift>1.53&&!kRoad&&world.roadAt(x,z,1.1,a=>a.id!==pad.id&&a.k<=7&&!(a.flags&6)&&Math.abs(a.tx*p.nx+a.tz*p.nz)>.686))continue
+      if(lift>1.53&&!kRoad&&!pad.bank&&world.roadAt(x,z,1.1,a=>a.id!==pad.id&&a.k<=7&&!(a.flags&6)&&Math.abs(a.tx*p.nx+a.tz*p.nz)>.686))continue
+    }
+    if(pad.bank){
+      // Prefer the measured centre of each carriageway or footpath,
+      // meeting smoothly across their often overlapping shoulders.
+      const w=weight**3/(1+(Math.abs(v)/radius)**4)
+      total+=w
+      blend+=w*lift
+      covering=Math.max(covering,weight)
+      continue
     }
     best=weight;y=h+weight*lift
   }
-  return y
+  return total>0&&covering>=best?h+blend*covering/total:y
 }

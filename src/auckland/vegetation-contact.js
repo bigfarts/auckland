@@ -1,7 +1,7 @@
 // Roots occlude light from the lowest part of the sky, well below the
 // resolution of the regional irradiance grid. Keep the real sun shadow
 // independent. Each little footprint follows the supporting triangles.
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {groundHugging} from './vegetation-flora.js'
 import {sampleOffsets} from './vegetation-sites.js'
 import {species,trunkSize} from './vegetation-species.js'

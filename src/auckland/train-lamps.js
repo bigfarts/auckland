@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {optics,surfaceNormal} from './night-lamps-common.js'
 
 // Optical centres in car space, metres from the bogie midpoint. The

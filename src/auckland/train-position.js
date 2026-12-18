@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {railLift,BRIDGE,TUNNEL} from './streetscape-track-grade.js'
 import {wiredProfile} from './streetscape-track-wire.js'
 

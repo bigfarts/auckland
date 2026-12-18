@@ -1,7 +1,7 @@
 // The main pitch follows the dominant eave line. Intersect each measured
 // roof triangle with the competing slopes so ridges remain straight even
 // on deep, irregular plans and roofs with a central courtyard.
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {clamp} from './world.js'
 import {fold,flashing} from './architecture-crimp.js'
 import {measuredHeight,measuredRoof} from './architecture-ridges.js'

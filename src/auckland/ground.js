@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {strandVertices} from './strand.js'
 import {regionalSun} from './daylight.js'
 import {broadDaylight} from './outlook-sun.js'

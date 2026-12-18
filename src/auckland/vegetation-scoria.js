@@ -1,6 +1,6 @@
 // A fractured, flattened clast. Keep the same broad folds at each
 // distance, revealing smaller fractures and pitting close to the walker.
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {vec,move,cross,tint} from './vegetation-geometry.js'
 import {noise} from './world.js'
 

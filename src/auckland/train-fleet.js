@@ -1,9 +1,10 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {trainLabels} from './train-labels.js'
 import {formation} from './train-layout.js'
 import {carPose,contactHeight} from './train-position.js'
 import {stepTravel} from './train-platform.js'
 import {railModel} from './train-model.js'
+import {RailLighting} from './train-light.js'
 import {trainMaterial} from './train-surface.js'
 import {railShadow} from './train-contact.js'
 import {Passengers} from './train-passengers.js'
@@ -22,6 +23,7 @@ function span(a,n){
 class Bin{
   constructor(fleet,type,lod){
     const {opaque,glass}=railModel(type,lod)
+    fleet.lighting.register(type,lod,opaque)
     const count=type==='bogie'||type==='rider'||type==='reader'?192:96
     const channel=()=>new T.InstancedBufferAttribute(new Float32Array(4*count),4).setUsage(T.DynamicDrawUsage)
     this.duty=channel()
@@ -92,6 +94,7 @@ export class Fleet{
     panes.quaternion.copy(this.group.quaternion)
     this.group.parent.add(panes)
     this.shadow=railShadow(this.group)
+    this.lighting=new RailLighting(view,quality)
     const labels=this.labels=trainLabels(table)
     this.body=trainMaterial(view,labels,false)
     this.glass=trainMaterial(view,labels,true)

@@ -64,7 +64,7 @@ function park(g){
 
 function garden(g){
   g.fillStyle='#00c42a'
-  g.fillRect(-21.406,-10.731,42.812,21.13)
+  g.fillRect(-35.576,-15.807,71.152,31.238)
   g.beginPath()
   g.arc(0,10.24,9.433,0,Math.PI)
   g.fill()
@@ -88,7 +88,8 @@ export function gardenCourts(g,b,pad){
     g.restore()
   }
   for(const frame of [albert,winter]){
-    if(Math.abs(cx-frame.x)>r+26||Math.abs(cz-frame.z)>r+26)continue
+    const extent=r+(frame===albert?26:42)
+    if(Math.abs(cx-frame.x)>extent||Math.abs(cz-frame.z)>extent)continue
     g.save()
     g.translate(frame.x,frame.z)
     g.rotate(frame.angle)
@@ -125,7 +126,7 @@ export const gardenFinish=`
       return red;
     }
     vec2 court=xz-vec2(2146.9,437.6);
-    if(dot(court,court)<709.){
+    if(dot(court,court)<1742.){
       vec2 uv=mat2(.894273,.447525,-.447525,.894273)*court;
       vec2 slabs=uv/vec2(.761,.743);
       vec2 joint=abs(fract(slabs+.5)-.5);

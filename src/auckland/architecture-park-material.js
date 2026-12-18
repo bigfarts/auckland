@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 
 // Project the eye through the guard mesh onto the next deck. Bays have the
 // same 2.57 m parking pitch as the visible columns. One opaque draw call

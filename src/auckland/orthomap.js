@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {orthoPage,cellOf,keyOf,SPAN} from './archive.js'
 
 // Both the cadastral ground and the outer DEM sample the same 1.2 km

@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 
 // A moving carriage must not bake a dry rectangle into the standing
 // street survey. Clip individual streaks against the grade and curved

@@ -1,6 +1,6 @@
 // A continuously scrolling set of rooted grass tussocks. Use the same
 // painted mask and elevation triangles as the ground beneath every blade.
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {toRegion,home} from './archive.js'
 import {hash,jitterSeed} from './world.js'
 import {lawnWind} from './vegetation-wind.js'

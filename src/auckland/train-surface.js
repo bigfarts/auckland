@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {reflectedStreet} from '../materials.js'
 import {probeOrigin,localReflection} from '../reflections.js'
 import {regionalSun} from './daylight.js'
@@ -17,6 +17,10 @@ const attributes=sweep+`
 attribute vec4 surface;
 attribute vec4 duty;
 attribute vec4 details;
+#ifndef TRAIN_GLAZING
+  attribute vec4 railLight;
+  varying vec4 vRailLight;
+#endif
 varying vec4 vCoating;
 varying vec4 vDuty;
 varying vec4 vDetails;
@@ -59,6 +63,9 @@ const articulate=`
   vLocal=position;
   vDecal=uv;
   vCoating=surface;
+  #ifndef TRAIN_GLAZING
+    vRailLight=railLight;
+  #endif
   float mechanism=surface.w;
   if(mechanism>0.&&mechanism<4.&&position.x*duty.x>0.){
     float progress=abs(duty.x);
@@ -77,7 +84,22 @@ const articulate=`
   }
   if(mechanism==${motion.portrait}.){
     vec3 pivot=vec3(0.,.594,.014);
-    transformed=pivot+turnHead(transformed-pivot,details.zw);
+    vec3 q=transformed-pivot;
+    float seed=fract(duty.w*.318309886);
+    float crown=smoothstep(.084,.235,q.y);
+    q.y*=.953+.089*seed;
+    q.x*=.924+.165*fract(seed*5.37);
+    q.z*=.94+.097*fract(seed*6.84);
+    if(surface.x==${f.hairstyle}.){
+      q.y+=.025*crown*crown*details.x;
+      q.x+=.027*(details.x-.5)*crown;
+      q.z-=.004*smoothstep(.08,.17,q.y);
+    }else if(surface.x==${f.skin}.){
+      float covered=smoothstep(.137,.193,q.y);
+      q.xz*=1.-.147*covered;
+      q.y-=.011*covered;
+    }
+    transformed=pivot+turnHead(q,details.zw);
   }
   if(mechanism==${motion.driver}.&&duty.y<.5)transformed=vec3(0.);
   if(mechanism==${motion.guard}.&&duty.w<.5)transformed=vec3(0.);
@@ -111,10 +133,14 @@ const articulate=`
 
 const declarations=lampExposure+skyLobe+sweep+`
 uniform sampler2D trainSheet;
+uniform sampler2D trainNetwork;
 uniform samplerCube reflectedStreet;
 ${localReflection}
 uniform float wetness;
 uniform float cabinView;
+#ifndef TRAIN_GLAZING
+  varying vec4 vRailLight;
+#endif
 varying vec4 vCoating;
 varying vec4 vDuty;
 varying vec4 vDetails;
@@ -164,6 +190,7 @@ const colour=`
   vec3 colour=pow(vColor.rgb,vec3(2.2));
   vec3 emission=vec3(0.);
   bool steel=code==${f.steel}.;
+  bool routeMap=code==${f.decal}.&&vDecal.x>1.5;
   bool seat=code==${f.cloth}.||code==${f.moquette}.;
   bool person=vCoating.w==${motion.seated}.||vCoating.w==${motion.portrait}.;
   bool saloon=seat||person||code==${f.ceiling}.||code==${f.hairstyle}.||code==${f.lining}.||code==${f.rail}.||code==${f.floor}.||
@@ -171,7 +198,7 @@ const colour=`
   vec2 uvRail=vec2(vDecal.x,1.-vDecal.y);
   if(code==${f.passenger}.&&!gl_FrontFacing)uvRail.x=1.-uvRail.x;
   if(code==${f.decal}.){
-    vec4 printed=texture2D(trainSheet,vDecal);
+    vec4 printed=routeMap?texture2D(trainNetwork,vDecal-vec2(2.,0.),-.53):texture2D(trainSheet,vDecal);
     if(printed.a<.355)discard;
     colour=printed.rgb;
   }else if(code==${f.number}.){
@@ -223,21 +250,28 @@ const colour=`
     colour=mix(colour,vec3(.052,.189,.501),smoothstep(2.874,3.31,h)*.856);
     colour*=.648+.352*smoothstep(.69,1.389,h);
   }else if(code==${f.clothTop}.){
-    float fold=sin(71.*vLocal.y+11.*sin(vLocal.x*18.));
-    colour*=vDuty.xyz*(1.23+.092*fold);
+    float fold=sin(71.*vLocal.y+4.*sin(vLocal.x*18.+16.*vLocal.y));
+    float weave=trainGrain(floor(vLocal.xy*vec2(588.,624.)));
+    colour*=vDuty.xyz*(1.207+.116*fold+.102*weave);
+    colour+=vec3(.004,.005,.006);
   }else if(code==${f.hairstyle}.&&person){
-    colour*=mix(vec3(.39,.36,.33),vec3(4.25,3.35,2.93),pow(vDetails.x,2.25));
+    float angle=atan(vLocal.x,vLocal.z-.007)+sin(22.*vLocal.y)*.076;
+    float strands=trainGrain(vec2(floor(angle*97.),vDuty.w));
+    colour*=mix(vec3(.297,.268,.242),vec3(6.14,4.7,3.42),pow(vDetails.x,2.47));
+    colour*=1.+.32*(strands-.5)*(1.-smoothstep(.001,.022,fwidth(angle)));
   }else if(code==${f.phone}.){
     emission=vec3(.083,.132,.189);
   }else if(code==${f.skin}.){
-    colour*=mix(vec3(.48,.42,.394),vec3(1.326,1.38,1.361),trainGrain(vec2(vDuty.w,53.41)));
+    colour*=mix(vec3(.353,.298,.261),vec3(1.456,1.453,1.416),trainGrain(vec2(vDuty.w,53.41)));
     if(person&&vLocal.y>.546){
       float chin=smoothstep(.594,.687,vLocal.y);
       float fringe=smoothstep(.725,.813,vLocal.y);
       float cheeks=exp(-82.*length(vec2(abs(vLocal.x)-.051,vLocal.y-.688)));
       float socket=exp(-88.*length(vec2(abs(vLocal.x)-.031,vLocal.y-.705)));
-      colour*=.51+.49*chin-.173*fringe-.37*socket;
+      colour*=.63+.37*chin-.154*fringe-.37*socket;
       colour+=vec3(.062,.016,.014)*cheeks;
+      float screen=smoothstep(.318,.532,vDetails.w)*smoothstep(.031,.089,vLocal.z);
+      emission+=colour*vec3(.012,.016,.028)*screen;
     }
   }else if(code==${f.moquette}.){
     vec2 weave=vec2(vLocal.x+vLocal.z,vLocal.y+vLocal.z*.374);
@@ -246,8 +280,9 @@ const colour=`
     float yarn=trainGrain(floor(weave*vec2(103.,73.)));
     colour*=1.+focus*((fleck-.5)*.51+(yarn-.5)*.33);
   }else if(seat){
-    vec2 cloth=vec2((vLocal.x+vLocal.z)*28.,vLocal.y*35.+vLocal.z*14.);
-    colour*=mix(vec3(.28,.38,.38),vec3(1.47,1.56,1.67),loomed(cloth));
+    vec2 cloth=vec2((vLocal.x+vLocal.z)*25.,vLocal.y*29.+(vLocal.z-vLocal.x)*14.);
+    float diamond=loomed(cloth)*loomed(vec2(cloth.x,-cloth.y+.075));
+    colour*=mix(vec3(.265,.329,.38),vec3(1.739,1.816,1.94),diamond);
   }else if(code==${f.vent}.){
     float louvres=sin(vLocal.y*282.+vLocal.z*188.);
     colour*=1.03+.65*louvres*(1.-smoothstep(.04,.62,fwidth(vLocal.z)*25.));
@@ -274,6 +309,14 @@ const lighting=`
   float ci=clamp(abs(dot(normal,trainEye)),0.,1.);
   float fresnel=pow(1.-ci,4.);
   float lightFloor=smoothstep(.054,1.046,vLocal.y);
+  float access=1.,flux=0.,traced=0.;
+  #ifndef TRAIN_GLAZING
+    if(vRailLight.w>.001){
+      access=gl_FrontFacing?vRailLight.r:vRailLight.g;
+      flux=gl_FrontFacing?vRailLight.b:max(0.,(vRailLight.a*255.-1.)/254.);
+      traced=1.;
+    }
+  #endif
   if(saloon){
     float height=person?vLocal.y+1.545:vLocal.y;
     float sideShading=1.-.22*smoothstep(.95,1.32,abs(vLocal.x));
@@ -291,19 +334,33 @@ const lighting=`
     float distance2=lampHeight*lampHeight+nearest*nearest;
     float incidence=clamp(.62+.34*upDot,.18,.97);
     float spill=lampHeight/(distance2+.216);
-    vec3 lamps=colour*interiorLamps*(.198+.297*incidence*spill);
-    outgoingLight=occlusion*(outgoingLight*(.468-.424*exposureInside)+lamps);
+    float lit=.198+.297*incidence*spill;
+    float bounce=.063+.176*access;
+    if(person||code==${f.fabric}.||code==${f.skin}.||code==${f.hiVis}.)
+      lit*=.46+.54*access;
+    else lit=mix(lit,bounce+.363*flux*flux,traced);
+    vec3 lamps=colour*interiorLamps*lit;
+    float skyAccess=.267+.733*access;
+    outgoingLight=occlusion*(outgoingLight*(.468-.424*exposureInside)*skyAccess+lamps);
     if(code==${f.ceiling}.){
-      outgoingLight+=interiorLamps*colour*(.046+.072*fresnel);
-      outgoingLight+=trainSpecular(normal,.551)*(.067+.138*fresnel)*cabinView;
+      vec3 reflection=trainSpecular(normal,.217);
+      float silver=(.197+.392*fresnel)*cabinView;
+      outgoingLight=mix(outgoingLight,reflection,silver);
+      outgoingLight+=interiorLamps*colour*(.024+.046*fresnel);
+    }
+    if(code==${f.rail}.){
+      vec3 poleReflection=trainSpecular(normal,.269);
+      outgoingLight=mix(outgoingLight,poleReflection,(.067+.26*fresnel)*cabinView);
+      outgoingLight*=vec3(1.013,.898,.815);
     }
     if(person){
       vec3 wN=transpose(mat3(viewMatrix))*normal;
       float key=max(0.,dot(wN,vec3(.547,.759,.354)));
       float rim=pow(1.-ci,2.5);
       float reflected=clamp(dot(wN,vec3(-.612,.532,-.583)),0.,1.);
-      outgoingLight*=.534+.761*key+.18*reflected;
-      outgoingLight+=colour*interiorLamps*rim*.092;
+      outgoingLight*=.671+.721*key+.238*reflected;
+      outgoingLight+=colour*interiorLamps*rim*.121;
+      if(code==${f.skin}.)outgoingLight+=colour*vec3(.037,.024,.018)*interiorLamps;
       if(code==${f.hairstyle}.)outgoingLight+=vec3(.017,.013,.01)*key*rim;
     }
     if(vCoating.w==${motion.driver}.)outgoingLight*=mix(.69,.324,darkness);
@@ -315,6 +372,7 @@ const lighting=`
       outgoingLight+=trainSpecular(normal,finish)*(strength+.321*fresnel)*(1.-.914*exposureInside);
     }
     if(code==${f.cab}.||code==${f.driver}.)outgoingLight*=.48;
+    outgoingLight*=.329+.671*access;
   }
   #ifdef TRAIN_GLAZING
     float nt=1.519;
@@ -335,6 +393,11 @@ const lighting=`
     diffuseColor.a=1.-pow(transmittance,1./ct)*(1.-F);
     outgoingLight=vec3(.008,.014,.017)+reflectedTrain*vec3(.88,.968,.905)*F/diffuseColor.a;
   #endif
+  if(routeMap){
+    // Matt white stock lit from the nearby overhead diffuser. The
+    // narrow ink strokes stay readable in tunnels as well as daylight.
+    outgoingLight=colour*interiorLamps*.395+outgoingLight*.193;
+  }
   float screenWet=1.;
   #ifdef TRAIN_GLAZING
     if(code==${f.screen}.&&vLocal.z>11.&&vDuty.y>.5&&railRain>.025){
@@ -367,7 +430,8 @@ export function trainMaterial(view,labels,glazing){
   m.customProgramCacheKey=()=>glazing?'rail glazing':'rail finish'
   m.onBeforeCompile=s=>{
     if(glazing)s.defines={...s.defines,TRAIN_GLAZING:1}
-    Object.assign(s.uniforms,view.weather,{trainSheet:{value:labels.texture},probeOrigin,reflectedStreet,
+    Object.assign(s.uniforms,view.weather,{trainSheet:{value:labels.texture},trainNetwork:{value:labels.network},
+      probeOrigin,reflectedStreet,
       railTime:view.weather.weatherTime,railRain:view.weather.rainLevel,cabinView:cabin})
     s.vertexShader=attributes+s.vertexShader
       .replace('#include <begin_vertex>','#include <begin_vertex>\n'+articulate)

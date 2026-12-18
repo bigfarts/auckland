@@ -1,4 +1,4 @@
-import {gunzipSync} from 'three/addons/libs/fflate.module.js'
+import {gunzipSync} from '../../vendor/three/fflate.module.js'
 import {asset} from '../materials.js'
 import {lightpathLenses,underpassLights} from './night-lamps-lightpath.js'
 import {stationLights} from './station-lights.js'

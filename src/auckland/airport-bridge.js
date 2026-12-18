@@ -131,7 +131,7 @@ export function domesticLink(f){
       const y=deck+2.174
       f.box(mid,y-.222,v,3.341,.443,.137,ink)
       if(!f.coarse)f.place(mid,y,v+dir*.078,dir===1?0:Math.PI,()=>{
-        f.b.label(label,0,0,0,3.124,.31,0xffcb28,ink,'shopfront')
+        f.b.label(label,0,0,0,3.124,.31,0xffcb28,ink,'shop')
       })
     }
   }

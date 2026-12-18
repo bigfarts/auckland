@@ -1,6 +1,6 @@
 // A growth model is shared by all three distances. Shooting positions,
 // attachment points, and bends are fixed once, before mesh simplification.
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {vaultedCrown} from './vegetation-pollards.js'
 import {shootVolume} from './vegetation-transport.js'
 import {finishFor} from './vegetation-bark.js'

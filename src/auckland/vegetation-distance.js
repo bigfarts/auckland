@@ -2,7 +2,7 @@
 // projects to a few pixels, follow the measured surface of the canopy
 // instead. Small patches on the 12 m grid give way to stands in the
 // regional relief, retaining gaps over water, pasture and clearings.
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {payload,keyOf} from './archive.js'
 import {hash,clamp} from './world.js'
 import {nonTreeReturn} from './vegetation-quay.js'

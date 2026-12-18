@@ -1,6 +1,6 @@
 // Tinted saloon glass. Keep a clear view of the opposite shore from
 // the aisle and sample the same rolling street reflection as the city.
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {lampExposure} from './architecture-light.js'
 import {ferryLettering} from './quay-ferry-signs.js'
 import {glint} from './architecture-panes.js'

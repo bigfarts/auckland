@@ -19,7 +19,16 @@ export function guard(b,a,c,y,h,z,glass=true,escalator=0,post=true){
     beam(.208,.061,.162,0x8e959a)
     if(!b.level)beam(.179,.019,.185,0xeed57d,'stationLight')
   }
-  if(!glass)beam(.536,.052,.052,silver)
+  if(!glass){
+    beam(.536,.052,.052,silver)
+    if(!b.level){
+      const n=Math.ceil((c-a)/.123)
+      for(let i=1;i<n;i++){
+        const t=i/n,d=(h-y)*t
+        b.box(a+(c-a)*t,y+.608+d,z,.026,.917,.026,silver,'metal')
+      }
+    }
+  }
   if(post&&!escalator){
     const n=Math.max(1,Math.ceil(length/(b.level?2.41:1.675)))
     for(let j=0;j<=n;j++){
@@ -35,7 +44,8 @@ export function guard(b,a,c,y,h,z,glass=true,escalator=0,post=true){
 function curvedSegment(b,q,l,r){
   const y=q.y+q.rise*l,h=q.y+q.rise*r
   const a=q.span*l,c=q.span*r,u=l===0?q.miter[0]:0,v=r===1?q.miter[1]:0
-  const p=(k,z,d=0)=>k?[c+v*z,h+d,z]:[a+u*z,y+d,z]
+  const tilt=z=>(q.crossGrade||0)*z
+  const p=(k,z,d=0)=>k?[c+v*z,h+d+tilt(z),z]:[a+u*z,y+d+tilt(z),z]
   const edge=(z,d,t,k)=>b.face(k,0x999f9e,p(0,z,d),p(1,z,d),p(1,z,t),p(0,z,t))
   const face=(d,w,col)=>b.face('pierFace',col,p(0,-w,d),p(0,w,d),p(1,w,d),p(1,-w,d))
   const w=q.half
@@ -44,12 +54,12 @@ function curvedSegment(b,q,l,r){
   for(const z of [-w,w]){
     edge(z,-.276,0,'pierFace')
     if(z<0?q.rails&1:q.rails&2){
-      guard(b,a+u*z,c+v*z,y,h,z,q.glass)
+      guard(b,a+u*z,c+v*z,y+tilt(z),h+tilt(z),z,q.glass)
       if(!b.level){
         const n=Math.ceil((c+v*z-a-u*z)/.142)
         for(let j=1;j<n;j++){
           const t=j/n,x=(a+u*z)*(1-t)+(c+v*z)*t
-          b.box(x,y+(h-y)*t+.581,z,.023,.968,.023,silver,'metal')
+          b.box(x,y+tilt(z)+(h-y)*t+.581,z,.023,.968,.023,silver,'metal')
         }
       }
     }
@@ -232,8 +242,9 @@ export function stationPassages(b){
         const u=(l+r)*.5,v=(a+c)*.5
         if(!b.covers(q.x+q.tx*u-q.tz*v,q.z+q.tz*u+q.tx*v))continue
         path.at(q.x,0,q.z,q.yaw,()=>{
-          if(c===a)guard(path,l,r,q.y,q.y,a,q.glass)
-          else path.at(l,0,0,-Math.PI*.5,()=>guard(path,a,c,q.y,q.y,0,q.glass))
+          const y=q.y+a*(q.crossGrade||0),h=q.y+c*(q.crossGrade||0)
+          if(c===a)guard(path,l,r,y,h,a,q.glass)
+          else path.at(l,0,0,-Math.PI*.5,()=>guard(path,a,c,y,h,0,q.glass))
         })
       }
     }

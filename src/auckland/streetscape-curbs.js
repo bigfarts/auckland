@@ -1,6 +1,7 @@
 // Kerb profiles share the DEM triangles of the ground below. A crossing
 // changes both the section of the concrete and the cutout in the upper
 // terrain layer, so the footpath ramps all the way down to the channel.
+import {inlet,catchpits,grating} from './streetscape-drains.js'
 import {groundStep} from './streetscape-height.js'
 import {nearLynn,inTrench} from './streetscape-lynn.js'
 import {crossingPatch} from './streetscape-level.js'
@@ -185,22 +186,6 @@ function tactile(b,a,c,sign,pad){
   }
 }
 
-function drain(b,x,z,tx,tz,nx,nz,y){
-  const point=(u,v,r)=>{
-    const a=x+tx*u+nx*v,c=z+tz*u+nz*v
-    return [a,y(a,c)+r,c]
-  }
-  function plate(a,c,l,r,lift,col){
-    const face=[point(a,l,lift),point(c,l,lift),point(c,r,lift),point(a,r,lift)]
-    if(tx*nz-tz*nx>0)face.reverse()
-    b.face('metal',col,...face)
-  }
-  plate(-.335,.335,-.474,-.053,.019,0x4a4843)
-  plate(-.289,.289,-.439,-.089,.021,0x252620)
-  for(let i=0;i<9;i++)plate(-.267+i*.062,-.239+i*.062,-.44,-.088,.025,0x66655f)
-  plate(-.298,.298,-.267,-.241,.028,0x6a6962)
-}
-
 // All height changes of the rendered mesh lie on its grid lines and
 // diagonals. Sample those crossings at the channel, lip and heel, and
 // keep only stations needed to hold the concrete within 3.5 mm of grade.
@@ -363,8 +348,8 @@ function cast(b,a,c,sign,height,pad,step){
   slab(a.outer,c.outer,a.inner,c.inner,0x969488,1.18,.716)
 }
 
-export function createKerbs(b,kerbs,mask,res,items,paths,cuts,height){
-  const channels=accesses(items,paths),patches=[]
+export function createKerbs(b,kerbs,mask,res,items,paths,cuts,height,inlets){
+  const channels=accesses(items,paths),patches=[],sites=[]
   const step=height?groundStep(b):0
   const limit=b.size*.5+1.999
   let count=0
@@ -395,8 +380,13 @@ export function createKerbs(b,kerbs,mask,res,items,paths,cuts,height){
         const u=stations[k-1],v=stations[k]
         if(v-u<.000005)continue
         const mid=(u+v)*.5,mx=ax+tx*mid,mz=az+tz*mid
-        if(Math.abs(mx-b.cx)>limit||Math.abs(mz-b.cz)>limit||
-           mx<x||mz<z||mx>=x+1200||mz>=z+1200)continue
+        if(mx<x||mz<z||mx>=x+1200||mz>=z+1200)continue
+        let pit
+        if(height&&v-u>.927&&!profile(mid,list)){
+          pit=inlet(b,mx,mz,tx,tz,nx,nz,channels,cuts)
+          if(pit)sites.push(pit)
+        }
+        if(Math.abs(mx-b.cx)>limit||Math.abs(mz-b.cz)>limit)continue
         const m=b.region.motorways
         if(m?.near(mx,mz)?.length){
           // Keep the actual kerb beside a motorway. Removing it along
@@ -430,11 +420,11 @@ export function createKerbs(b,kerbs,mask,res,items,paths,cuts,height){
           cast(b,l,r,sign,height,pad,step)
           count++
         })
-        if(!a.q&&!c.q&&v-u>.895&&noise(mx,mz,177)<.031)
-          drain(b,mx,mz,tx,tz,nx,nz,height)
+        if(pit&&!a.q&&!c.q)pit.active=true
       }
     }
   }
+  for(const p of catchpits(sites))if(grating(b,p,height))inlets?.push(p)
   for(const quad of patches)punch(mask,res,b,quad)
   return count
 }

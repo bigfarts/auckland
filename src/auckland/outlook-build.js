@@ -5,6 +5,7 @@ import {corners,edges,fascia,houseWall,edgeLevel} from './roofs.js'
 import {hallRoof} from './architecture-podium.js'
 import {rooftop} from './architecture-rooftop.js'
 import {portStructure} from './architecture-port.js'
+import {distantGarden} from './vegetation-glasshouse-distance.js'
 import {airportBuilding,airportOutlook} from './airport-build.js'
 import {glenfield} from './architecture-glenfield.js'
 import {stationRoof} from './station-plans.js'
@@ -124,6 +125,7 @@ function building(b,s,r){
   b.cell(m.x,m.z)
   const under=bridgeClearances.get(id)
   const base=Math.max(low,under??-1000)*.1
+  if(distantGarden(b,id))return
   if(portStructure(b,m,base))return
   if(airportBuilding(b,m))return
   if(glenfield(b,m))return

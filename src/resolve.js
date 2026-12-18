@@ -1,5 +1,5 @@
-import * as T from 'three'
-import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js'
+import * as T from '../vendor/three/three.module.js'
+import {FullScreenQuad} from '../vendor/three/Pass.js'
 
 const vertexShader=`varying vec2 uv0;
 void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}`

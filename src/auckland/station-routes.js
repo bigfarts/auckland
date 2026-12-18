@@ -41,10 +41,10 @@ export function connect(s,from,to,width,options={}){
 export function nearConnections(x,z){
   return cells.get(key(Math.floor(x/60),Math.floor(z/60)))||empty
 }
-export function tread(q,d){
+export function tread(q,d,side=0){
   const t=Math.max(0,Math.min(1,d/q.span))
   const k=!q.count?t:q.rise>0?Math.ceil(t*q.count)/q.count:Math.floor(t*q.count)/q.count
-  return q.y+k*q.rise
+  return q.y+k*q.rise+(q.crossGrade?side*q.crossGrade:0)
 }
 
 export function connectionAt(x,z,prior=null){
@@ -58,7 +58,7 @@ export function connectionAt(x,z,prior=null){
       d=q.span*(d-a*side)/Math.max(.036,q.span+(b-a)*side)
     }
     if(d<-.261||d>q.span+.261||Math.abs(side)>q.half+.245)continue
-    const y=tread(q,d),delta=prior==null?0:Math.abs(prior-y)
+    const y=tread(q,d,side),delta=prior==null?0:Math.abs(prior-y)
     const opening=q.turn&&d>q.turn.after&&side*q.turn.side>0
     const rail=q.shell&&!q.landing&&!opening||(side<0?q.rails&1:q.rails&2)
     let edge=rail&&Math.abs(side)>q.half-.19&&d>.039&&d<q.span-.039

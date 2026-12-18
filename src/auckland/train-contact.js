@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 
 // Ambient underframe occlusion modulates the rendered ballast. It lives
 // outside the depth pass so a passing shadow cannot occlude its own sun.

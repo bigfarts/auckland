@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {toRegion} from './archive.js'
 import {kind} from './night-lamps-data.js'
 

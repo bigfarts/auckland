@@ -1,7 +1,7 @@
 // Inland ponds share the harbour's planar reflection target. Only the
 // most visible inland surface uses it, and only when the sea pass would
 // be idle. Shores and ponds share the same light and shadow coordinates.
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {broadDaylight} from './outlook-sun.js'
 import {ripples} from './vegetation-ripples.js'
 import {home,toVilla} from './archive.js'

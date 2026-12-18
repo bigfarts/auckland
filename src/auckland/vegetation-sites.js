@@ -6,6 +6,7 @@ import {northcoteCanopy,northcoteTree} from './vegetation-northcote.js'
 import {headland,headlandTree,besideBoardwalk} from './vegetation-onewa.js'
 import {nonTreeReturn,deckTree,plazaCanopy,marketCanopy,asbCanopy,wharfCanopy} from './vegetation-quay.js'
 import {occupiesRail,upperLip,stationPalms} from './vegetation-rail.js'
+import {airportTrees,airportHardstand} from './airport-landscape.js'
 import {onHarbour} from './crossing.js'
 import {clearBridgeCrown} from './vegetation-harbour.js'
 import {lincolnNorth} from './vegetation-turning.js'
@@ -248,6 +249,9 @@ export function* resolvedTrees(site,pad=0){
     if(nonTreeReturn(x,z,t.h)||onHarbour(x,z))continue
     const owned=x>=b.cx-r&&x<b.cx+r&&z>=b.cz-r&&z<b.cz+r
     const y=b.ground(x,z)
+    // The western airfield also spans a low tidal inlet on the survey.
+    // Ground there is below one metre, with continuous shrub returns.
+    if(y>1.24&&airportHardstand(x,z))continue
     const bridge=world.bridges.at(x,z,y,null,.79)
     if(bridge&&!bridge.freeway&&bridge.height<y+t.h+1.2)continue
     if(highMastReturn(world,t)){
@@ -267,6 +271,7 @@ export function* resolvedTrees(site,pad=0){
   yield* asbCanopy(site,r)
   yield* wharfCanopy(site,r)
   yield* stationPalms(site,r)
+  yield* airportTrees(site,r)
   yield* headland(site,r)
 }
 

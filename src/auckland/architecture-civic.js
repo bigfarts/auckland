@@ -1,4 +1,5 @@
 import {newLynn} from './streetscape-lynn-station.js'
+import {winterGarden} from './vegetation-glasshouse.js'
 import {stationRoof} from './station-plans.js'
 import {portStructure} from './architecture-port.js'
 import {airportBuilding} from './airport-build.js'
@@ -125,6 +126,7 @@ function obelisk(b,m,outline,lines,base){
 }
 export function civic(b,m,outline,lines,base){
   if(stationRoof(m.id))return true
+  if(winterGarden(b,m))return true
   if(newLynn(b,m))return true
   if(portStructure(b,m,base))return true
   if(airportBuilding(b,m))return true

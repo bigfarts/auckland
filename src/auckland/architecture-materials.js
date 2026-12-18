@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {reflectedStreet} from '../materials.js'
 import {paneMaterials,glint} from './architecture-panes.js'
 import {finishes} from './architecture-finishes.js'

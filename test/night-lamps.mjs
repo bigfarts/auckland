@@ -13,6 +13,10 @@ import {ferryLights} from '../src/auckland/quay-ferries.js'
 import {ships} from '../src/auckland/freighters.js'
 import {stationStrip} from '../src/auckland/night-lamps-strips.js'
 import {stationLights} from '../src/auckland/station-lights.js'
+import {roomCoordinates} from '../src/auckland/architecture-rooms.js'
+import {roomApertures,windowOptics} from '../src/auckland/night-lamps-rooms.js'
+import {District} from '../src/auckland/batch.js'
+import {hash} from '../src/auckland/world.js'
 
 const census=gunzipSync(readFileSync(new URL('../public/assets/light/night-lamps.bin',import.meta.url)))
 const table=decodeLamps(census)
@@ -141,6 +145,8 @@ const fixture=shopLights([worker.canopyLights])
 assert.equal(fixture[6],kind.strip)
 assert.ok(Math.abs(fixture[7]-3.74)<.0001&&Math.abs(fixture[4]-1)<.0001)
 assert.ok(Math.abs(fixture[1]-3.186)<.0001&&fixture[1]===fixture[3])
+stationStrip(worker,0,5.4,0,4.81,.037,.192,0xffffff,home.alt,true)
+assert.equal(shopLights([worker.canopyLights])[14],kind.covered)
 const wash=washSites()
 assert.ok(wash.length>=9*15&&wash.length%9===0&&wash.every(Number.isFinite))
 
@@ -252,5 +258,47 @@ function checkVehicleLamps(){
   assert.equal(mesh.visible,false)
 }
 checkVehicleLamps()
+// Read the exact same UV packing, world rotation and window width as
+// the room shader. A fanlight and a non-residential pane must not add
+// secondary sources, including when the block unloads and streams in.
+function checkRooms(){
+  const b=new District(world,0,0,60,0,1)
+  const id=9171,x=3,y=4,yaw=.96,rot=-.312
+  b.at(0,0,0,yaw,()=>{
+    b.face('housePane',0xffffff,[2,3,0],[4,3,0],[4,5,0],[2,5,0],[0,0,1,0,1,1,0,1])
+    b.face('housePane',0xffffff,[3,4,.036],[4,4,.036],[4,5,0],[3,5,0],[.5,.5,1,.5,1,1,.5,1])
+    roomCoordinates(b,0,{period:'villa',id},{x,y})
+    b.face('housePane',0xffffff,[7,3,0],[8,3,0],[8,5,0],[7,5,0],[0,0,1,0,1,1,0,1])
+  })
+  const {u,p}=b.finish().parts[0]
+  const g=new T.BufferGeometry(),group=new T.Group()
+  g.setAttribute('position',new T.BufferAttribute(p,3))
+  g.setAttribute('uv',new T.BufferAttribute(u,2))
+  const pane=new T.Mesh(g)
+  pane.name='Auckland housePane'
+  group.add(pane)
+  group.rotation.y=rot
+  group.position.set(8,-3,5)
+  group.updateMatrixWorld()
+  const a=roomApertures(group)
+  assert.equal(a.length,8)
+  const s=Math.sin(yaw+rot),c=Math.cos(yaw+rot)
+  const want=[8+3*c,1,5-3*s,hash(x,y,id+364)&1023,s,c,1,1]
+  assert.ok(a.every((v,i)=>Math.abs(v-want[i])<.00001))
+  const eye=new T.Vector3(),mesh=new T.Mesh(new T.InstancedBufferGeometry(),new T.ShaderMaterial())
+  let uploads=0
+  const select=windowOptics(mesh,points=>{uploads++;assert.deepEqual(points,a)},1)
+  const groups=new Map([['one',{group,level:0}]])
+  assert.equal(select(groups,eye),1)
+  assert.equal(select(groups,eye.set(2,1,2)),1)
+  assert.equal(uploads,1)
+  assert.equal(select(groups,eye.set(0,120,0)),0)
+  assert.equal(mesh.visible,false)
+  assert.equal(select(groups,eye.set(2,1,2)),1)
+  group.visible=false
+  assert.equal(select(groups,eye),0)
+  assert.equal(uploads,2)
+}
+checkRooms()
 console.log('Night lighting',table.count,'street and motorway lenses,',motorway,'overpass checks,',
   line.length,'Lightpath posts,',wash.length/9,'architectural lighting volumes')

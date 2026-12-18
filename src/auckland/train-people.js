@@ -1,4 +1,4 @@
-import {Body,Animation,Finish as f,paint,sides} from './train-body.js'
+import {Body,Animation,Finish as f,paint,sides,lerp} from './train-body.js'
 
 const skin=paint(0xb37c60,f.skin,.63,0)
 const shade=paint(0x6a3830,f.skin,.59,0)
@@ -33,32 +33,101 @@ function contour(b,point,profile,material,count){
   b.face(rings.at(-1),material)
 }
 
+// A single continuous surface carries the brow, cheekbones, sockets,
+// nose and jaw. Eye and lip contours sit on that same fitted surface.
+const skull=[
+  [.599,.024,.032,.048],[.607,.042,.05,.043],[.617,.054,.069,.03],
+  [.631,.061,.076,.025],[.643,.064,.082,.021],[.657,.067,.087,.015],
+  [.668,.07,.091,.013],[.676,.073,.094,.011],[.686,.075,.096,.009],
+  [.696,.077,.098,.008],[.705,.078,.099,.007],[.713,.079,.1,.007],
+  [.723,.08,.102,.006],[.735,.081,.104,.006],[.756,.081,.103,.006],
+  [.778,.078,.103,.004],[.809,.07,.091,.003],[.833,.052,.069,.001],
+  [.847,.032,.043,0],[.855,.009,.013,0]
+]
+const sclera=paint(0xb4a396,f.skin,.456,0)
+const lip=paint(0x99584a,f.skin,.56,0)
+function gaussian(x,y){return Math.exp(-x*x-y*y)}
+function sculpt(x,y,d){
+  const u=Math.abs(x)
+  return d+.0078*gaussian((u-.041)/.021,(y-.681)/.017)
+    -.0071*gaussian((u-.032)/.019,(y-.705)/.012)
+    +.0048*gaussian((u-.031)/.026,(y-.721)/.01)
+    +.0122*gaussian(x/.01,(y-.697)/.026)
+    +.0191*gaussian(x/.014,(y-.676)/.009)
+    +.0067*gaussian(x/.026,(y-.649)/.013)
+}
+function facePoint(x,y){
+  const index=skull.findIndex(row=>row[0]>y)
+  const lo=skull[Math.max(0,index-1)],hi=skull[Math.max(1,index)]
+  const [_,w,d,z]=lerp(lo,hi,(y-lo[0])/(hi[0]-lo[0]))
+  return sculpt(x,y,z+d*Math.sqrt(Math.max(0,1-x*x/(w*w))))
+}
+function portrait(b,p){
+  const count=30
+  const rows=skull.map(([h,w,d,z])=>Array.from({length:count},(_,i)=>{
+    const a=Math.PI*2*i/count,s=Math.sin(a),c=Math.cos(a)
+    const x=w*s,v=z+d*c
+    return p(x,h,c>0?sculpt(x,h,v):v)
+  }))
+  const normals=rows.map((row,k)=>row.map((_,i)=>{
+    const a=row[(i+count-1)%count],c=row[(i+1)%count]
+    const l=rows[Math.max(0,k-1)][i],r=rows[Math.min(k+1,rows.length-1)][i]
+    const x=c[0]-a[0],y=c[2]-a[2]
+    const dx=r[0]-l[0],dy=r[1]-l[1],dz=r[2]-l[2]
+    return normal(-y*dy,y*dx-x*dz,x*dy)
+  }))
+  b.loft(rows,normals,skin)
+  b.face(rows[0].slice().reverse(),skin)
+  for(const s of sides){
+    const pt=(x,y,h=.002)=>p(s*x,y,facePoint(x,y)+h)
+    // Narrow dark lashes and recessed pupils keep the gaze soft,
+    // including when seen across a bright platform at night.
+    const rim=[[.016,.703],[.022,.706],[.033,.708],[.041,.707],[.049,.704]]
+    const under=[[.016,.703],[.022,.701],[.033,.7],[.041,.701],[.049,.704]]
+    const top=rim.map(([x,y])=>pt(x,y)),bottom=under.map(([x,y])=>pt(x,y))
+    b.face([bottom[0],bottom[1],top[1]],sclera)
+    b.skin(bottom.slice(1,4),top.slice(1,4),sclera,false)
+    b.face([bottom[3],bottom[4],top[3]],sclera)
+    b.tube(top,[.0008,.0012,.0014,.0012,.0007],hair,4)
+    b.tube(bottom,[.0008,.0011,.0013,.0011,.0005],lip,4)
+    const iris=Array.from({length:8},(_,i)=>{
+      const v=i*Math.PI*.25
+      return pt(.032+.0051*Math.cos(v),.704+.00385*Math.sin(v),.0036)
+    })
+    b.face(iris,pupil)
+    b.tube([[.013,.718],[.024,.723],[.038,.725],[.049,.723],[.058,.719]]
+      .map(([x,y])=>pt(x,y,.0016)),[.0017,.0029,.0026,.002,.0008],hair,5)
+    const mouth=[[0,.645],[.007,.645],[.016,.646],[.022,.647]]
+    b.tube(mouth.map(([x,y])=>pt(x,y,.0018)),[.0015,.0018,.0012,.0006],shade,4)
+    b.tube(mouth.map(([x,y])=>pt(x,y-.002,.0017)),[.0022,.0023,.0016,.0005],lip,5)
+    b.rod(pt(.005,.67),pt(.012,.67),.0018,shade,5)
+    const ear=[[.07,.678,.017],[.078,.681,.018],[.082,.703,.024],
+      [.08,.719,.013],[.076,.707,-.004],[.073,.69,.002]]
+    b.tube(ear.map(([x,y,z])=>p(s*x,y,z)),[.007,.009,.009,.01,.008,.005],skin,6)
+    b.rod(p(s*.078,.685,.01),p(s*.08,.711,.012),.006,shade,6,.008)
+    b.rod(p(s*.071,.71,.009),p(s*.074,.78,.012),.007,hair,6,.015)
+  }
+}
 function head(b,p){
-  const n=b.close?16:6
-  b.rod(p(0,.531,-.009),p(0,.668,.011),.055,skin,n,.046,false)
-  contour(b,p,b.close?[
-    [.604,.018,.033,.072],[.615,.044,.061,.052],[.645,.066,.079,.037],
-    [.694,.078,.094,.022],[.731,.079,.097,.014],[.758,.081,.102,.013],
-    [.787,.078,.097,.01],[.824,.061,.074,.002],[.847,.019,.034,.003]
-  ]:[
+  const n=b.close?18:6
+  b.rod(p(0,.519,-.009),p(0,.671,.011),.056,skin,n,.046,false)
+  if(b.close)portrait(b,p)
+  else contour(b,p,[
     [.607,.048,.066,.052],[.696,.078,.094,.021],[.758,.081,.102,.013],[.823,.055,.067,.011]
   ],skin,n)
   contour(b,p,[
-    [.658,.064,.042,-.044],[.713,.081,.067,-.032],[.752,.084,.089,-.002],
-    [.789,.084,.102,.007],[.827,.068,.082,.004],[.846,.044,.056,.001],
-    [.854,.018,.028,.001]
+    [.657,.064,.042,-.044],[.712,.081,.069,-.032],[.752,.085,.092,-.002],
+    [.782,.086,.107,.006],[.82,.074,.091,.005],[.846,.052,.066,.002],
+    [.859,.018,.029,.001],[.861,.009,.016,0]
   ],hair,n)
   if(!b.close)return
-  b.rod(p(0,.716,.108),p(0,.682,.125),.006,skin,6,.013)
-  b.rod(p(0,.682,.119),p(0,.683,.124),.016,skin,6,.01)
   for(const s of sides){
-    b.rod(p(s*.073,.678,.014),p(s*.077,.722,.006),.011,skin,8,.015)
-    b.rod(p(s*.079,.69,.016),p(s*.08,.714,.01),.006,shade,6,.008)
-    b.rod(p(s*.047,.703,.097),p(s*.015,.705,.112),.0037,shade,5,.0026)
-    b.rod(p(s*.036,.703,.105),p(s*.033,.702,.11),.004,pupil)
-    b.rod(p(s*.055,.721,.09),p(s*.014,.719,.11),.002,hair,5,.0036)
-    b.rod(p(s*.072,.718,.008),p(s*.075,.785,.012),.006,hair,5,.016)
-    b.rod(p(s*.023,.649,.112),p(0,.65,.119),.0021,shade,5,.003)
+    for(let i=0;i<4;i++){
+      const x=.011+i*.015
+      const tip=.751+i*.004
+      b.tube([p(s*(x-.011),.822,.068-x*.361),p(s*x,.786,.114-x*.274),
+        p(s*(x+.006),tip,.113-x*.386)],[.011,.012,.002],hair,5)
+    }
   }
 }
 
@@ -126,15 +195,38 @@ function sitting(b,reading){
     const wrist=p(s*(reading?.052:.103),reading?.307:.094,reading?.234:.274)
     const hand=p(s*(reading?.028:.089),reading?.339:.081,reading?.252:.328)
     const knee=p(s*(reading?.064:.103),.029,.293),ankle=p(s*(reading?.089:.106),-.369,.252)
-    b.rod(p(s*.085,.012,-.034),knee,.093,material,n,.073,false)
-    b.rod(knee,ankle,.073,material,n,.046)
-    b.rod(shoulder,elbow,.061,top,n,.047)
-    b.rod(elbow,wrist,.045,top,n,.033)
-    b.rod(wrist,hand,.029,skin,n,.022)
-    if(!b.close)continue
-    b.rod(p(shoulder[0],.443,-.019),p(shoulder[0]*.946,.511,.007),.063,top,n,.046)
-    b.rod(knee,p(knee[0],.014,.321),.069,material,n,.048)
-    b.rod(p(knee[0],-.084,.283),p(ankle[0],-.277,.246),.071,material,n,.052)
+    const hip=p(s*.085,.012,-.034)
+    if(!b.close){
+      b.rod(hip,knee,.093,material,n,.073,false)
+      b.rod(knee,ankle,.073,material,n,.046)
+      b.rod(shoulder,elbow,.061,top,n,.047)
+      b.rod(elbow,wrist,.045,top,n,.033)
+      b.rod(wrist,hand,.029,skin,n,.022)
+      continue
+    }
+    const ankleCuff=p(ankle[0],-.349,.257)
+    b.tube([hip,lerp(hip,knee,.31),lerp(hip,knee,.68),lerp(hip,knee,.856),
+      p(knee[0],.022,.291),p(knee[0],-.023,.311),p(knee[0],-.088,.306),
+      p(knee[0],-.131,.286),p(ankle[0],-.249,.276),p(ankle[0],-.292,.267),
+      p(ankle[0],-.309,.267),p(ankle[0],-.323,.267),ankleCuff,ankle],
+      [.08,.088,.081,.079,.079,.07,.067,.069,.055,.051,.055,.053,.055,.046],material,9)
+    b.tube([p(shoulder[0]*.81,.506,-.031),shoulder,p(shoulder[0]*1.104,.441,.009),
+      lerp(shoulder,elbow,.551),lerp(shoulder,elbow,.784),
+      p(elbow[0],elbow[1]+.013,elbow[2]-.007),lerp(elbow,wrist,.19),
+      lerp(elbow,wrist,.351),lerp(elbow,wrist,.62),lerp(elbow,wrist,.793),
+      lerp(elbow,wrist,.872),lerp(elbow,wrist,.928),wrist],
+      [.026,.064,.066,.061,.058,.055,.052,.047,.044,.038,.04,.038,.033],top,8)
+    b.tube([lerp(elbow,wrist,.874),lerp(elbow,wrist,.931),wrist],
+      [.041,.039,.035],hem,8)
+    b.tube([lerp(elbow,wrist,.952),wrist,lerp(wrist,hand,.532),hand],
+      [.032,.029,.027,.024],skin,8)
+    for(let f=0;f<4;f++){
+      const gap=f*.009
+      const a=reading?p(s*.043,.349-gap,.25):p(s*(.105-gap),.081,.319)
+      const c=reading?p(s*.037,.35-gap,.262):p(s*(.107-gap),.067,.348)
+      const d=reading?p(s*(.014+.002*f),.348-gap,.266):p(s*(.107-gap),.046,.353)
+      b.tube([a,c,d],[.007,.0055,.004],skin,5)
+    }
     const shoe=(x,h,z)=>p(ankle[0]+x+.102*s*(z-.24),h,z)
     contour(b,shoe,[[-.461,.051,.114,.308],[-.44,.056,.12,.311]],sole,9)
     contour(b,shoe,[[-.44,.056,.119,.311],[-.413,.054,.112,.307],
@@ -148,6 +240,10 @@ function sitting(b,reading){
   }
   if(reading){
     b.box(0,.359,.246,.083,.143,.012,boot)
+    if(b.close){
+      b.box(-.024,.408,.253,.027,.039,.003,frames)
+      for(const y of [.399,.416])b.rod([-.024,y,.254],[-.024,y,.257],.006,jeans)
+    }
     b.box(0,.362,.239,.075,.123,.006,device)
     if(b.close)contour(b,p,[[.455,.136,.109,-.089],[.537,.143,.124,-.059],
       [.589,.107,.118,-.037],[.605,.072,.087,-.026]],top,10)

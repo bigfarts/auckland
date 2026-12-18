@@ -1,6 +1,7 @@
 import {clamp,hash,within} from './world.js'
 import {shade} from '../mesh.js'
 import {garageBays} from './architecture-access.js'
+import {topLight,tileBase} from './architecture-shop-cornice.js'
 import {insideArcade} from './architecture-walk.js'
 import {recess} from './architecture-recess.js'
 import {ledge,rib} from './architecture-trims.js'
@@ -261,11 +262,12 @@ export function display(b,unit,cap,low,p,a,k){
     const rail=frame>2.43&&(heritage||seed%5!==1)
     const barHeight=base+Math.min(frame-.169,seed%6===4?2.46:split-base)
     const fasciaColour=stock===5||stock===7?0xc0c4b9:dark
-    const tiled=heritage&&seed%5===1
+    const tiled=p.characterRow?seed%4!==2:heritage&&seed%5===1
     for(let i=0;i<count;i++){
       const l=left+i*span,r=l+span,x=l+span*.5
       stile(b,l,base,head,.065,.158,metal)
       recess(b,inset,l,base+frame*.5,.074,frame,.079,.494)
+      if(p.characterRow&&detail&&rail&&shop)topLight(b,l+.033,r-.034,barHeight+.023,head-.084,p,seed)
       if(doors&&i===entry){
         door(b,x,base,split,span,metal,sign,letter,label?.name,seed)
         continue
@@ -273,7 +275,8 @@ export function display(b,unit,cap,low,p,a,k){
       board(b,l,r,down,sill,.177,tiled?shade(sign,.637):fasciaColour,.489)
       if(!detail)continue
       bar(b,l+.023,r-.023,sill,.052,.232,metal)
-      if(tiled){
+      if(tiled&&p.characterRow)tileBase(b,l+.006,r-.006,base,sill,seed)
+      else if(tiled){
         for(let j=1;j<4;j++){
           const v=sill-j*.096
           board(b,l,r,v-.004,v+.004,.183,0x797672)

@@ -45,11 +45,12 @@ class Meter extends District{
     const type=height<5.85?2:height>11?3:height>=9?1:0
     this.record(q.x,q.y,q.z,Math.atan2(e[8],e[10]),height,type)
   }
-  line(x,y,z,u,v,w,width,depth,col,id){
-    // The motorway program emits long tubes along the tunnel's outer
-    // edges and separate lamp heads on the open viaducts.
-    if(id!=='fluoro'&&col!==0xd0cdc0)return
-    this.record(.5*(x+u),.5*(y+v-width),.5*(z+w),Math.atan2(u-x,w-z),id==='fluoro'?5.44:11.72,id==='fluoro'?4:3)
+  line(x,y,z,u,v,w,width,depth,col){
+    if(col!==0xd0cdc0)return
+    this.record(.5*(x+u),.5*(y+v-width),.5*(z+w),Math.atan2(u-x,w-z),11.72,3)
+  }
+  tunnelLight(x,y,z,yaw){
+    this.record(x,y,z,yaw,5.348,4)
   }
   record(x,y,z,yaw,height,type){
     if(!Number.isFinite(x+y+z+yaw+height))throw Error('Invalid lamp head')

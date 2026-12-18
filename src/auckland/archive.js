@@ -8,7 +8,7 @@ import {nativeGrid,onSlope,elevations} from './contours.js'
 import {restoreWestTerrace} from './streetscape-west-road.js'
 import {restoreAlbertMedian} from './streetscape-albert-levels.js'
 import structures from './structures.json' with {type:'json'}
-import {gunzipSync} from 'three/addons/libs/fflate.module.js'
+import {gunzipSync} from '../../vendor/three/fflate.module.js'
 
 const openStructures=new Set(structures.shelters),removed=new Set(structures.omit)
 export const bridgeClearances=new Map(structures.lift)
@@ -16,17 +16,44 @@ export const SPAN=1200,E=1756000,N=5919600
 export const keyOf=(i,j)=>i+'_'+j
 export const cellOf=(x,z)=>[Math.floor(x/SPAN),Math.floor(z/SPAN)]
 const pending=new Map()
-const section=path=>new URL(import.meta.env.BASE_URL+'Auckland-data/'+path+'.js',document.baseURI).href
+const section=path=>new URL((import.meta.env?.BASE_URL||'./')+'Auckland-data/'+path+'.js',document.baseURI).href
+// Pages serves the viewer. The same checked-in survey files are larger
+// than a Pages site, so get the requested files directly from this repo.
+// Cross-origin responses are read only as data and never executed.
+const remote=globalThis.location?.hostname==='bigfarts.github.io'&&location.pathname.startsWith('/auckland/')
+const source='https://raw.githubusercontent.com/bigfarts/auckland/main/Auckland-data/'
+async function published(path){
+  const prefix='globalThis.loadAuckland("'+path.split('/').at(-1)+'","'
+  for(let attempt=0;;attempt++){
+    const controller=new AbortController()
+    const timer=setTimeout(()=>controller.abort(),28000)
+    try{
+      const response=await fetch(source+path+'.js',{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'})
+      if(!response.ok)throw Error('Survey response '+response.status+' for '+path)
+      const data=(await response.text()).trim()
+      if(!data.startsWith(prefix)||!data.endsWith('");'))throw Error('Invalid Auckland data for '+path)
+      return data.slice(prefix.length,-3)
+    }catch(error){
+      if(attempt>=2)throw error
+    }finally{clearTimeout(timer)}
+    await new Promise(done=>setTimeout(done,700*3**attempt+Math.random()*160))
+  }
+}
 globalThis.loadAuckland=(id,data)=>{
   const key=globalThis.document?.currentScript?.dataset?.aucklandData||id
   const p=pending.get(key)
   if(p&&key.split('/').at(-1)===id){p.cleanup();p.resolve(data)}
 }
 function request(path){
-  if(!/^(guide|names|skyline|texture|distant|vegetation-ridge|iron|docks|reefs|bridges|freeways|journeys|transport|rail|services|numbers\/\d+|sheets\/-?\d+_-?\d+|(?:landform|hills|ortho|detail|outlook|roofs|grades|earth|pasture|parcels)\/-?\d+_-?\d+)$/.test(path))
+  if(!/^(guide|names|skyline|texture|distant|vegetation-ridge|iron|docks|reefs|bridges|freeways|journeys|transport|rail|rail-light|services|numbers\/\d+|sheets\/-?\d+_-?\d+|(?:landform|hills|ortho|detail|outlook|roofs|grades|earth|pasture|parcels)\/-?\d+_-?\d+)$/.test(path))
     return Promise.reject(new Error('Invalid local sheet '+path))
   const id=path
   if(pending.has(id))return pending.get(id).promise
+  if(remote){
+    const promise=published(path).finally(()=>pending.delete(id))
+    pending.set(id,{promise})
+    return promise
+  }
   let resolve,reject
   const promise=new Promise((yes,no)=>{resolve=yes;reject=no})
   const el=document.createElement('script')

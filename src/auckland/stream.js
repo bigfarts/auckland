@@ -1,5 +1,5 @@
-import * as T from 'three'
-import SurveyWorker from './build-worker.js?worker&inline'
+import * as T from '../../vendor/three/three.module.js'
+import {SurveyWorker} from './workers.js'
 import {cloudField} from './cloud-screen.js'
 import {ridgeMesh,markGround} from './ridge-mesh.js'
 import {Horizon} from './horizon.js'

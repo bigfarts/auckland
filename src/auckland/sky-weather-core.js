@@ -1,6 +1,6 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {asset} from '../materials.js'
-import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js'
+import {FullScreenQuad} from '../../vendor/three/Pass.js'
 import {airRows,atmosphere,multiple,transmittance} from './sky-weather-air.js'
 import {cloudShade,cloudySky} from './sky-weather-vapour.js'
 import {weatherNoise} from './sky-weather-noise.js'

@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../vendor/three/three.module.js'
 import {vanHandles,serviceTrim} from './service-van.js'
 import {windowSeals} from './glass.js'
 import {Build,V,PI,TAU,shade} from './mesh.js'

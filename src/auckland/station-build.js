@@ -1,3 +1,4 @@
+import {westernBridges} from './station-western-build.js'
 import {southernBridges} from './station-southern-build.js'
 import {nearbyPlatforms} from './station-index.js'
 import {platformDeck} from './station-deck.js'
@@ -19,6 +20,7 @@ export function stationMeshes(b){
   stationHalls(b)
   stationPassages(b)
   southernBridges(b)
+  westernBridges(b)
   lynnBoards(b)
   newmarket(b)
   puhinui(b)

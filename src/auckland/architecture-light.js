@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 
 // Emission is in exterior scene-linear units. The camera grades the incoming
 // daylight in post, including objects reflected by other surfaces. Cancel

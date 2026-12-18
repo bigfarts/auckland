@@ -1,5 +1,6 @@
 import {defineConfig} from 'vite'
 import {createReadStream,stat} from 'node:fs'
+import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
 
 // Survey scripts contain a single inert base64 string. Bypass module
@@ -7,6 +8,9 @@ import {join} from 'node:path'
 // same bytes as the development server.
 const regionData={
   name:'auckland-survey',
+  // Vite serves public at its web root. Plain static servers use the
+  // directory exactly as checked in, including its relative asset URLs.
+  transformIndexHtml:{order:'pre',handler:html=>html.replaceAll('./public/','./')},
   configureServer(server){
     server.middlewares.use((req,res,next)=>{
       const path=req.url.split('?')[0]
@@ -35,7 +39,7 @@ export default defineConfig({
   plugins:[regionData],
   base:'./',
   server:{hmr:false,host:'127.0.0.1',strictPort:true,watch:{ignored:['**/Auckland-data/**','**/screens/**','**/stills/**']}},
-  resolve:{dedupe:['three']},
+  resolve:{alias:[{find:/^\.\/workers\.js$/,replacement:fileURLToPath(new URL('./scripts/inline-workers.js',import.meta.url))}]},
   optimizeDeps:{noDiscovery:true,include:['three','three/addons/postprocessing/Pass.js','three/addons/libs/fflate.module.js']},
   // The standalone reader consumes one script. The five local survey
   // datasets embedded in it account for about 1.4 MB before compression.

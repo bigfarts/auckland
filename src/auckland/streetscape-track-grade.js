@@ -1,5 +1,6 @@
 import {tracks} from './streetscape-tracks-data.js'
 import {stationGrade} from './station-terrain.js'
+import {formationCut,separatedRail} from './terrain-formation.js'
 import {sealDistance} from './road-footprint.js'
 import {nearLynn,inTrench,lynnLocal} from './streetscape-lynn.js'
 
@@ -79,6 +80,7 @@ export function trackNear(world,x,z,r=2,y=null,ignore=null){
 // the running rails. Larger differences are crossings at another level,
 // not a reason to excavate through a road.
 export function crossingDistance(world,x,z){
+  if(separatedRail(x,z))return 5
   let best=sealDistance(world,x,z,2.77)
   if(best<=-.2)return best
   for(const e of world.segments(x,z)){
@@ -142,7 +144,7 @@ export function trackGrade(world,sheet,x,z,h){
   if(index)h=stationGrade(x,z,h)
   const list=index?.grid.get(key(x,z))
   if(!list||nearLynn(x,z)&&inTrench(x,z)&&lynnLocal(x,z)[0]<390)return h
-  let best=2.73**2,y=h
+  let best=4.58**2,y=h,cut=0
   for(const e of list){
     if(e.mask&(BRIDGE|TUNNEL|TRAM|COVER))continue
     const u=x-e.a.x,v=z-e.a.z
@@ -150,11 +152,12 @@ export function trackGrade(world,sheet,x,z,h){
     const d=(u-e.dx*f)**2+(v-e.dz*f)**2
     if(d>=best)continue
     const q=mix(e.a.y,e.b.y,f)
-    if(Math.abs(q-h)>.77)continue
-    best=d;y=q
+    const open=h>=q-.19?formationCut(e.id,z):0
+    if(d>=(2.73+open*1.85)**2||!open&&Math.abs(q-h)>.77)continue
+    best=d;y=q;cut=open
   }
-  if(best>=2.73**2)return h
-  const contact=ease((.77-Math.abs(h-y))/.355)
+  if(best>=4.58**2)return h
+  const contact=Math.max(cut,ease((.77-Math.abs(h-y))/.355))
   const d=crossingDistance(world,x,z)
   const lift=railLift(world,x,z,y)
   let low=y-.158*ease((d-.14)/2.22)
@@ -167,7 +170,7 @@ export function trackGrade(world,sheet,x,z,h){
     const transition=Math.min(ease((d-.324)/1.816),ease((side-1.73)/1.802))
     low=mix(low,mix(pavement,ballast,transition),ease((.328-lift)/.141))
   }
-  return mix(h,low,ease((2.73-Math.sqrt(best))/1.27)*contact)
+  return mix(h,low,ease((2.73+1.85*cut-Math.sqrt(best))/(1.27+.97*cut))*contact)
 }
 
 export function trackMask(g,b){

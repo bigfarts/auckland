@@ -43,8 +43,12 @@ function solar(f){
     const u=8.201+9.946*i,v=5.362+7.602*j
     const z=26.546+(.5+.5*Math.cos(i*.78))*1.431
     const h=z+(j%2===0?.614:-.614)
-    const shade=(j%2===0?0x24313e:0x455661)
+    const shade=j%2===0?(i%3===0?0x273b4b:0x223544):(i%4===1?0x475b6b:0x3b515e)
     f.face(shade,[u,z,v+7.35],[u+9.58,z,v+7.35],[u+9.58,h,v],[u,h,v])
+    const panel=(s,t)=>[u+s*9.58,h+(z-h)*t+.039,v+7.35*t]
+    for(const t of [.333,.667])
+      f.strip(panel(.001,t),panel(.999,t),.066,0x7b898e,[0,1,0])
+    if(f.far)f.strip(panel(.5,0),panel(.5,1),.109,steel,[0,1,0])
     if(!f.far){
       f.line([u,h,v],[u+9.58,h,v],.071,zinc)
       f.line([u,h,v],[u,z,v+7.35],.083,0x697376)
@@ -98,9 +102,21 @@ export function transportHub(f){
 export function novotel(f){
   // Sawtooth bays of the east face catch alternating reflections of
   // the plaza, while the west return is a single curtain wall.
-  f.box(-65.223,4.5,-4.1,21.952,7.044,72.154,0x9d978a,0xc1c1b8)
-  f.glass([-54.221,31.384],[-54.221,-39.873],6.57,11.267,0x778586,1)
-  f.glass([-76.28,-40.071],[-76.28,31.817],11.324,48.468,0x839294,0,11,2.664)
+  f.box(-65.223,4.5,-4.1,19.293,7.044,69.976,0x9d978a,0xc1c1b8)
+  f.glass([-55.517,31.384],[-55.517,-39.873],6.017,11.624,0x778586,1)
+  f.glass([-74.935,-39.873],[-74.935,31.384],6.017,11.624,0x7b8483,1)
+  f.glass([-76.28,-40.071],[-76.28,31.817],11.324,48.468,0x627b81,0,11,2.664)
+  // Ground-floor V columns, deep bronze fins between the curtain bays
+  // and braced concrete end panels. Reference photographs by Thermosash.
+  for(const x of [-76.614,-53.366]){
+    for(let i=0;i<=9;i++){
+      const v=-39.53+i*7.828
+      f.post(x,v,11.63,48.513,.379,0x554841)
+      if(i===9)continue
+      for(const s of [0,1])f.line([x,5.814,v+3.914],[x,13.923,v+s*7.828],.692,0xae9b80,.534)
+    }
+    if(x> -70)word(f,'NOVOTEL',[x+.156,14.314,26.716],1.017,6.216,0xf8f3e4,[0,-1])
+  }
   for(let i=0;i<10;i++){
     const v=-39.74+7.096*i
     f.glass([-54.697,v+7.096],[-53.61,v],11.373,48.468,0x626c70,1,11,1.723)
@@ -110,7 +126,15 @@ export function novotel(f){
     if(v>0)f.wall([-76.3,v],[-54.67,v],11.321,49.361,0xc7bda4)
     else f.wall([-53.6,v],[-76.3,v],11.321,49.361,0xb6afa6)
     f.box(-71.177,10.382,v,1.606,38.957,1.24,0x535e64)
+    const s=Math.sign(v),z=v+s*.346
+    f.glass([-72.08,z],[-70.311,z],6.213,48.417,0x374f59,1,11)
+    for(const [a,b]of [[-76.21,-71.71],[-70.38,-54.11]]){
+      for(const side of [0,1])
+        f.line([side?a:b,6.019,z],[side?b:a,48.717,z],.541,0xb0a084,.49)
+    }
   }
+  f.box(-78.174,10.951,-2.114,8.963,.318,21.116,steel,0x688089,true)
+  for(let k=0;k<8;k++)f.line([-82.655,11.274,-12.25+k*2.935],[-74.361,11.274,-12.25+k*2.935],.124,zinc)
   f.box(-65.1,48.468,-4.231,22.917,.947,72.08,0x96988f,silver,true)
   f.box(-66.217,49.41,-8.291,13.045,2.221,24.7,steel,0x999e9f)
   word(f,'NOVOTEL',[-64.15,42.78,31.253],1.963,11.48,0xf4f3e8,[1,0])

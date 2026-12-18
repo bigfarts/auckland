@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {jitterSeed,clamp} from './world.js'
 import {vec,up,move,polar,tint,tau} from './vegetation-geometry.js'
 import {vergeCoordinates} from './vegetation-lawn.js'

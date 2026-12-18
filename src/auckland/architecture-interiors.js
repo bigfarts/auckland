@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 
 // Two planes of shop fittings, sampled at different depths in the parallax
 // room. One small shared atlas keeps the displays out of the geometry budget.

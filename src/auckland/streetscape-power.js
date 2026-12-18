@@ -9,6 +9,8 @@ import {groundAt} from './streetscape-height.js'
 import {motorwayLamp} from './streetscape-motorway-edge.js'
 import {columnSite,infillSite} from './streetscape-columns.js'
 import {sealDistance} from './road-footprint.js'
+import {overhead} from './streetscape-supply.js'
+import {sockets,railOffset,streetSpan,streetWires} from './streetscape-conductors.js'
 
 const steel=0x868e8e,band=0x555e5f,wire=0x292829,iron=0x444a48,wood=0x82786a
 const beamCol=[0xb5b1a6,0xa7a79e,0x99978d,0xb8b7af]
@@ -179,7 +181,7 @@ function lamps(b,all){
   }
 }
 
-function supportData(b,x,z){
+export function supportData(b,x,z){
   const info=support(b.region,x,z)
   if(!info)return
   const {p,lines}=info
@@ -187,16 +189,22 @@ function supportData(b,x,z){
   const site=columnSite(b,p)
   if(!site)return
   const {x:u,z:v}=site
-  let nx=site.nx,nz=site.nz,major=false,longest=0
+  let nx=site.nx,nz=site.nz,major=false,longest=0,secondary=false
   for(const e of lines){
     if(!link(e))continue
     if(Math.abs(e.ax-x)+Math.abs(e.az-z)>.028&&Math.abs(e.bx-x)+Math.abs(e.bz-z)>.028)continue
     major||=e.k===14
-    if(e.length<=longest)continue
-    nx=e.tz;nz=-e.tx;longest=e.length
+    secondary||=e.spec===overhead
+    // Preserve the alignment of an existing through line where the
+    // added street span terminates on a measured pole.
+    const rank=e.length+(e.spec===overhead?0:80)
+    if(rank<=longest)continue
+    nx=e.tz;nz=-e.tx;longest=rank
   }
-  const h=clamp(p.h||(tower?31.5:major?12.53:8.72+noise(u,v,781)*.916),tower?16:6.8,tower?68:17)
-  const s={x:u,z:v,y:b.ground(u,v)+.132,nx,nz,tower,h,road:site.road?site:null,major}
+  secondary=secondary&&!tower&&!major
+  const min=p.note===overhead?8.46:tower?16:6.8
+  const h=clamp(p.h||(tower?31.5:major?12.53:8.72+noise(u,v,781)*.916),min,tower?68:17)
+  const s={x:u,z:v,y:b.ground(u,v)+.132,nx,nz,tower,h,road:site.road?site:null,major,secondary}
   return tower?towerFoundation(b,s):s
 }
 
@@ -295,6 +303,11 @@ function tower(b,s){
 }
 
 function cables(b,e,a,c){
+  if(e.spec===overhead){
+    const profile=streetSpan(b,a,c)
+    if(profile)streetWires(b,a,c,profile)
+    return
+  }
   const major=e.k===14
   const span=Math.hypot(c.x-a.x,c.z-a.z)
   if(span<1.86||span>(major?672:138))return
@@ -368,6 +381,8 @@ export function utilities(b,all){
     }
   }
   for(const e of all.lines)if(link(e)){
+    if(Math.max(e.ax,e.bx)<b.ox-11||Math.min(e.ax,e.bx)>b.ox+b.size+11||
+      Math.max(e.az,e.bz)<b.oz-11||Math.min(e.az,e.bz)>b.oz+b.size+11)continue
     const a=pole(e.ax,e.az),c=pole(e.bx,e.bz)
     if(a&&c)cables(b,e,a,c)
   }

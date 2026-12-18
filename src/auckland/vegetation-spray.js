@@ -1,7 +1,7 @@
 // A continuous core and several hundred visible drops per wide nozzle.
 // The endpoint and time of flight determine the launch velocity. Break
 // up the column near its apex without moving the point of emission.
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {sunDir,windTime} from '../materials.js'
 import {jitterSeed} from './world.js'
 

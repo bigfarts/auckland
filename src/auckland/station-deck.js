@@ -139,7 +139,7 @@ export function platformDeck(b,s){
     surfacing(b,s,p,q,slot&&p.u>=slot.l&&q.u<=slot.r?slot:null)
     for(const side of [-1,1])fascia(b,s,p,q,side)
     if(s.trench||s.enclosed)excavation(b,s,p,q)
-    if(i===1)endcap(b,p,-1)
+    if(i===1)endcap(b,p,-1,slot)
     if(i===rows.length-1)endcap(b,q,1,slot)
   }
   markings(b,s)

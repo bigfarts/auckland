@@ -4,7 +4,7 @@
 import {V} from '../mesh.js'
 import {hall} from './vegetation-glasshouse-plan.js'
 
-export const red=0xaa705b,stone=0xd7cebc
+export const red=0xc5b1a5,stone=0xd7cebc
 const sash=0xd5dadd,iron=0x3c4144,tin=0x8e9b9f,bronze=0x5c433c
 const {radius:d,eave:e,rise:h,half:w}=hall
 const pitch=2*(w-.361)/5
@@ -95,7 +95,7 @@ function entrance(b){
   pane(b,-1.091,1.091,2.517,4.517,4,2,front)
   b.box(0,3.448,front,pitch,.092,.123,sash)
   const y=4.539,peak=5.409,width=3.418
-  b.face('winterGlass',panes,[-width,y,front],[width,y,front],[0,peak,front],[0,0,12,0,6,1])
+  b.face('winterGlass',panes,[-width,y,front],[width,y,front],[0,peak,front],null,[0,0,12,0,6,1])
   for(const sign of [-1,1]){
     const x=sign*width
     b.face('metal',0x6a716f,[0,peak,d-.122],[0,peak,front+.277],
@@ -205,4 +205,3 @@ export function greenhouseShell(b){
   }
   entrance(b)
 }
-

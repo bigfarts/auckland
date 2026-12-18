@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../vendor/three/three.module.js'
 import {roadSurface} from './surface.js'
 import {V,PI} from './mesh.js'
 import {daylight} from './skylight.js'
@@ -6,7 +6,7 @@ import {daylight} from './skylight.js'
 // Estimated solar position 23:57:46 UTC, 27 October 2026 (photo GPS time).
 // 65.8° elevation, bearing 4.2° clockwise from true north.
 export const sunDir=V(.19126,.91201,-.36285).normalize()
-export const asset=name=>window.localAssets?.[name]||new URL(import.meta.env.BASE_URL+'assets/'+name,document.baseURI).href
+export const asset=name=>window.localAssets?.[name]||new URL((import.meta.env?.BASE_URL||'./public/')+'assets/'+name,document.baseURI).href
 
 export function pattern(w,h,paint){
   const canvas=document.createElement('canvas')

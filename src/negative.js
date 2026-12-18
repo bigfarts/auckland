@@ -1,7 +1,7 @@
 // Single-part scene-linear RGB OpenEXR. Assemble complete 16-line strips
 // from the camera tiles. Compress and release each strip as soon as its
 // final column arrives, keeping a writable full-frame buffer off the heap.
-import {zlibSync} from 'three/addons/libs/fflate.module.js'
+import {zlibSync} from '../vendor/three/fflate.module.js'
 
 const text=new TextEncoder()
 const string=s=>text.encode(s+'\0')

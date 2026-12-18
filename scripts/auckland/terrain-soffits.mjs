@@ -8,7 +8,7 @@ import {motorwayMeshes} from '../../src/auckland/viaduct.js'
 import {WIRE} from '../../src/auckland/streetscape-track-grade.js'
 import {nearTrack,clip,projected,gauge} from './terrain-clearance.mjs'
 
-const stations=new Set([121641637,1548342963,1548273776,1548273777,353382147,353379215,353379213,1343720878,1020828495,1548342955,1548342956,1020828380,90522012,23948920,636700944,1108472145,1122845280,719089220,37790416,705614864,989762083,376319920,82008942,348833812,118781205,1000659758])
+const stations=new Set([23948920,636700944,705614864,989762083,348833812])
 
 export function railSoffits(visit){
   const {world,area}=district(),roads=world.bridges,fw=world.motorways

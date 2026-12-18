@@ -5,6 +5,7 @@ import {pierOnTrack} from './terrain-rail.js'
 import {railSlab} from './terrain-deck-caps.js'
 import {junctionRamp} from './streetscape-junction-cut.js'
 import {hasPortal} from './streetscape-portals.js'
+import {tunnelLighting} from './night-lamps-tunnels.js'
 import {V} from '../mesh.js'
 function at(p,r=0,h=0){
   const extent=r<0?p.right:p.left
@@ -25,7 +26,8 @@ function traverse(a,b,step,offset,draw){
   }
 }
 function asphalt(b,a,c,covered){
-  const mesh=b.batch('motorway')
+  const id=covered?'tunnelRoad':'motorway'
+  const mesh=b.batch(id)
   const chain=mesh.chain??=[]
   const right=-a.right,farR=-c.right,left=a.left,farL=c.left
   const uv=[right,a.len,farR,c.len,farL,c.len,left,a.len].map(x=>x/4.65)
@@ -33,7 +35,7 @@ function asphalt(b,a,c,covered){
   const ny=(c.y-a.y)/Math.max(.1,c.len-a.len)
   const normal=p=>V(ny*p.nz-p.bank*p.nx,1,-ny*p.nx-p.bank*p.nz).normalize()
   const u=normal(a),v=normal(c)
-  b.face('motorway',0xfafafa,at(a,right),at(c,farR),at(c,farL),at(a,left),uv,[shade,shade,shade,shade],[u,v,v,u])
+  b.face(id,0xfafafa,at(a,right),at(c,farR),at(c,farL),at(a,left),uv,[shade,shade,shade,shade],[u,v,v,u])
   const lining=mesh.lining??=[],kerbs=mesh.kerbs??=[]
   for(const p of [a,c,c,a]){
     chain.push(forkPhase(p,0),forkPhase(p,1))
@@ -210,25 +212,13 @@ function reversibleBarrier(b,a,c){
     },Math.atan(slope))
   })
 }
-function tunnel(b,seg,section){
+function tunnel(b,seg){
   const {a,b:c}=seg
   const roof=5.58
-  b.face('pierFace',0x504e49,at(a,a.left,roof),at(c,c.left,roof),at(c,-c.right,roof),at(a,-a.right,roof))
   // Separate top cover prevents a see-through roof where the soil has
   // been clipped away at the edge of a cutting.
   b.face('pierFace',0x858578,at(a,-a.right,roof+.3),at(c,-c.right,roof+.3),at(c,c.left,roof+.3),at(a,a.left,roof+.3))
-  for(const sign of [-1,1]){
-    section(sign,-.1,-.326,-.12,1.1,0x606256,.242,.64)
-    section(sign,-.12,1.1,-.12,3.51,0xb3b3a6,.53,.74)
-    section(sign,-.12,3.51,-.121,roof+.1,0x4c4d48)
-    section(sign,-.141,1.1,-.141,1.26,0xb4a44a)
-    section(sign,-.141,1.57,-.141,1.604,0xa7a58c)
-    traverse(a,c,5.5,1,p=>{
-      const r=edge(p,sign)-1.22*sign
-      const [x,y,z]=at(p,r,roof-.14)
-      b.line(x-p.nz*.77,y,z+p.nx*.77,x+p.nz*.77,y,z-p.nx*.77,.087,.309,0xe8e4bc,'fluoro')
-    })
-  }
+  tunnelLighting(b,seg,at,traverse)
 }
 function mast(b,seg){
   const {a,b:c,route}=seg
@@ -277,7 +267,7 @@ export function motorwayMeshes(b){
     const deck=route.flags&2||a.lift>1.32||c.lift>1.32
     asphalt(b,a,c,covered)
     if(covered){
-      tunnel(b,seg,section)
+      tunnel(b,seg)
       continue
     }
     if(!open&&a.roof!==c.roof){

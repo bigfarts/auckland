@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {frame} from './architecture-frame.js'
 import {origin,airportPoint,localAirport} from './airport-plan.js'
 import {groundAt} from './streetscape-height.js'

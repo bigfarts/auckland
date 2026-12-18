@@ -154,7 +154,7 @@ function doorway(b,z,trailer){
   }
 }
 
-function lighting(b,a,z){
+function lighting(b,a,z,trailer){
   const length=z-a,mid=(z+a)*.5
   b.deck(0,3.291,mid,1.353,length,ceiling)
   for(const s of sides){
@@ -177,6 +177,7 @@ function lighting(b,a,z){
       b.box(s*.561,3.077,v,.069,.058,.039,brushed)
       b.rod([s*.842,3.187,v],[s*1.046,3.106,v],.007,latch,4)
       for(const u of [v-.389,v+.391]){
+        if((trailer?trailerDoors:cabDoors).some(door=>Math.abs(door-u)<.387))continue
         const h=s*.561
         b.rod([h,3.068,u-.014],[h,3.068,u+.014],.032,grip,8)
         b.wire([[h,3.049,u],[h,2.851,u-.089],[h,2.817,u-.066],
@@ -242,5 +243,5 @@ export function saloon(b,trailer){
     accessibleBay(b)
   }
   for(const p of [a,z])doorway(b,p,trailer)
-  lighting(b,start,end)
+  lighting(b,start,end,trailer)
 }

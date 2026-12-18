@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import chassis from './chassis.json' with {type:'json'}
 import {asset,reflectedStreet,sunDir} from '../materials.js'
 import {regionalSun} from './daylight.js'

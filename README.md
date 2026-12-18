@@ -1,6 +1,8 @@
 # Auckland · Tāmaki Makaurau
 
-Open [Auckland.html](Auckland.html) with a current desktop browser that supports WebGL 2. Keep the **Auckland-data** folder next to the HTML file. The viewer reads nearby parts of the survey as you move. The scene, search, street maps, simulated weather and train timetable work offline. **Live Auckland** makes an optional request to Open-Meteo.
+[Walk Auckland in your browser](https://bigfarts.github.io/auckland/). Use a current browser with WebGL 2. The viewer loads the neighbourhood around you as you move. **Live Auckland** makes an optional request to Open-Meteo.
+
+To run your local copy, serve the repository root with `python3 -m http.server 5196 --bind 127.0.0.1` and open [localhost](http://127.0.0.1:5196/). This runs the same checked-in browser modules with local survey data. The search, maps, simulated weather and train timetable also work without an internet connection.
 
 The loading image is a still from the renderer. The walk starts at street level in Freemans Bay. Press **6** or choose **Harbour Bridge outlook** on the map to fly at the camera position used for the opening image. Choose **Northcote Point panorama** to see the moorings and the wider waterfront.
 
@@ -38,7 +40,7 @@ Click to capture the mouse. You can also drag to look around. On touchscreens, d
 | T | Time, date, weather and wind |
 | 1–9 | Jump to a view across Auckland, including New Lynn Station (4), Harbour Bridge (6) and Auckland Airport (9). Press H for all nine destinations. |
 | C | Hold to zoom |
-| H | Viewpoints, graphics settings, audio and photo controls |
+| H | Places, controls and settings. Press / for shortcuts. |
 | M | Toggle sound |
 | F | Fullscreen where supported |
 | I | Hide or show the interface |
@@ -63,12 +65,17 @@ Street distribution alignments are adapted from [Vector Limited](https://www.arc
 
 See [credits and data licences](public/credits.txt) for source links and modifications.
 
-## Development
+## Publishing
 
-Run `npm ci` with a Node.js version supported by Vite 8. Run `npm run dev` and open [the local viewer](http://127.0.0.1:5196/). Refresh after edits.
+GitHub Pages publishes the root of `main`. Push your changes to publish. The browser loads the source directly through `index.html`. The checked-in Three.js modules and Web Workers use relative imports. Pages excludes `Auckland-data/` from the site using `_config.yml` and reads the same files as data from the repository on demand. No package installation or local build is needed for publishing. Keep the place data, vendor licences and credits in the repository.
+
+## Optional tools
+
+For the bundled desktop version and tests, run `npm ci` with a Node.js version supported by Vite 8. Run `npm run dev` and open [the local viewer](http://127.0.0.1:5196/). Refresh after edits.
 
 - `npm run build` creates the static site in `dist/` and copies the survey into it.
 - `npm run offline` also rebuilds `Auckland.html`. The neighbouring `Auckland-data/` directory is required. `Freemans Bay.html` redirects older bookmarks.
+- `node test/static.mjs` verifies the browser modules under a subdirectory and a trip to New Lynn. Set `URL=https://bigfarts.github.io/auckland/` to test the hosted site.
 - `npm test` checks walking surfaces and desktop and touch controls. Browser tests use local Chrome through Playwright.
 - `node test/harbour.mjs`, `node test/terrain.mjs`, `node test/terrain-joins.mjs` and `node test/ridge.mjs` check the bridge, coastline and terrain.
 - `node test/stills.mjs` renders the 4K examples and checks for unexpected network requests.

@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../vendor/three/three.module.js'
 import {V,TAU,mix,clamp} from './mesh.js'
 
 const ease=(a,b,x)=>{const k=clamp((x-a)/(b-a),0,1);return k*k*(3-2*k)}

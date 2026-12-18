@@ -88,3 +88,58 @@ export function glazedLift(b,x,z,base,h,yaw,opts={}){
     })
   })
 }
+
+// Sloping covered walk. The glass is cantilevered from the steel floor
+// beams. Open the top strip where the roofing drains into a gutter.
+export function gallery(b,s,from,to,width,h,options={}){
+  const [l,a,y]=from,[r,c,top]=to
+  const dx=r-l,dz=c-a,yaw=Math.atan2(-dz,dx)
+  const length=Math.hypot(dx,dz),k=(top-y)/length
+  const count=options.bays||Math.ceil(length/3.231),bay=length/count
+  const frame=options.frame||0x54646b,cap=options.cap||0x9ca3a4
+  const half=width*.5
+  for(let i=0;i<count;i++){
+    const t=(i+.5)/count,u=l+dx*t,v=a+dz*t
+    if(!b.covers(...groundPoint(s,u,v)))continue
+    b.at(u,y+(top-y)*t,v,yaw,()=>{
+      const L=-bay*.5,R=-L
+      const p=(x,z,d)=>[x,k*x+d,z]
+      const beam=(z,d,w,q,col,id='metal')=>b.line(...p(L,z,d),...p(R,z,d),w,q,col,id)
+      const skin=(l,r,t,d,col,id='pierFace')=>b.face(id,col,p(l,-t,d),p(l,t,d),p(r,t,d),p(r,-t,d))
+      if(!options.open){
+        const w=half+.278
+        skin(L,R,w,h+.084,cap)
+        skin(L,R,w,h-.013,options.soffit||0xdbd9d2)
+        b.box(L,k*L+h-.105,0,.158,.273,width+.637,frame,'metal')
+        if(b.level<2)b.box(L,k*L+h+.098,0,.048,.023,width+.586,cap,'metal')
+      }
+      for(const d of [-1,1]){
+        const z=d*(half+.056)
+        beam(z,-.158,.361,.196,frame)
+        b.box(L,k*L+h*.5,z,.119,h+.707,.137,frame,'metal')
+        beam(z,h-.12,.216,.155,frame)
+        beam(z,.094,.233,.128,silver)
+        if(!options.open)beam(z+d*.206,h+.046,.169,.126,cap)
+        if(b.level===2)continue
+        const low=options.full?.244:1.073,high=h-.294
+        if(!options.noGlass)b.face('screenGlass',0xbacdd1,
+          p(L,z,low),p(R,z,low),p(R,z,high),p(L,z,high))
+        beam(z,high,.053,.074,silver)
+        if(!b.level){
+          if(!options.noGlass){
+            b.box(0,(low+high)*.5,z,.056,high-low,.073,silver,'metal')
+            for(const x of [L+.133,R-.131])for(const y of [low+.152,high-.163]){
+              b.box(x,k*x+y,z,.071,.071,.097,silver,'metal')
+            }
+          }
+          b.line(...p(L,z,h-.648),...p(L,z-d*.515,h-.184),.072,.074,frame,'metal')
+          if(!options.open){
+            const f=z-d*.463
+            beam(f,h-.114,.122,.157,frame)
+            b.line(...p(L+.159,f,h-.182),...p(R-.159,f,h-.182),.036,.098,0xfff0d3,'stationLight')
+          }
+        }
+      }
+    })
+  }
+}

@@ -18,6 +18,8 @@ import {doors,landing,platformFace} from '../src/auckland/train-platform.js'
 import {TrainRide} from '../src/auckland/train-ride.js'
 import {trainSound} from '../src/auckland/train-sound.js'
 import {railOptics} from '../src/auckland/train-lamps.js'
+import {RailLighting,railTransfer,applyTransfer} from '../src/auckland/train-light.js'
+import {trainModels,railModel} from '../src/auckland/train-model.js'
 import {gateState} from '../src/auckland/streetscape-gate-clock.js'
 
 const source=readFileSync(new URL('../Auckland-data/rail.js',import.meta.url),'utf8')
@@ -60,6 +62,26 @@ for(const generate of models){
   }
 }
 assert.deepEqual(hardware,new Set(Object.values(Animation)))
+const archive=readFileSync(new URL('../Auckland-data/rail-light.js',import.meta.url),'utf8')
+const records=railTransfer(gunzipSync(Buffer.from(archive.split('"')[3],'base64')))
+const lighting=new RailLighting(null,0)
+assert.equal(records.size,trainModels.length)
+for(const name of trainModels){
+  const g=railModel(name,0).opaque
+  lighting.register(name,0,g)
+  assert.ok(applyTransfer(name,g,records),'Rebake local rail lighting for '+name)
+  const light=g.attributes.railLight
+  let shaded=0,open=0,lit=0
+  for(let i=0;i<light.count;i++){
+    if(Math.min(light.getX(i),light.getY(i))<.672)shaded++
+    if(Math.max(light.getX(i),light.getY(i))>.79)open++
+    if(Math.max(light.getZ(i),light.getW(i))>.037)lit++
+  }
+  assert.ok(shaded&&open,name+' has both sheltered and exposed vertices')
+  if(['cab','trailer','coach','driving','cafe'].includes(name))
+    assert.ok(lit>400,name+' has illuminated interior surfaces')
+  g.dispose()
+}
 const state=service(time),trip=state.trip
 const fleet=Object.create(Fleet.prototype)
 Object.assign(fleet,{consists:[],radius:480})

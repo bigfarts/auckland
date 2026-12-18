@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {toRegion,home} from './archive.js'
 import {shootVolume} from './vegetation-transport.js'
 import {jetMesh} from './vegetation-spray.js'

@@ -1,5 +1,5 @@
-import * as T from 'three'
-import WaveWorker from './wave-worker.js?worker&inline'
+import * as T from '../../vendor/three/three.module.js'
+import {WaveWorker} from './workers.js'
 import {frames,span,period,n} from './wave-spectrum.js'
 import {startE,startS,cosA,sinA,pier} from './crossing.js'
 import {toVilla,home} from './archive.js'

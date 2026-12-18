@@ -1,5 +1,5 @@
-import * as T from 'three'
-import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js'
+import * as T from '../vendor/three/three.module.js'
+import {FullScreenQuad} from '../vendor/three/Pass.js'
 import {solarAperture,sunlightGlare} from './auckland/sun-glare.js'
 import {Climate} from './auckland/climate.js'
 import {climateLight,celestialLighting} from './auckland/weather-light.js'

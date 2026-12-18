@@ -23,7 +23,7 @@ async function main(){
     commuterData(),survey
   ])
   if(!archive){
-    progress(0,'Auckland survey unavailable. Keep the Auckland-data folder beside Auckland.html, then reload.')
+    progress(0,location.protocol==='file:'?'Keep the Auckland-data folder beside Auckland.html, then reload.':'Unable to reach the survey. Check your connection and reload.')
     return
   }
   mark('assets')

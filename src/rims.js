@@ -1,5 +1,5 @@
 import {V,TAU,PI,Build,rgb,shade} from './mesh.js'
-import * as T from 'three'
+import * as T from '../vendor/three/three.module.js'
 
 // Lathed radial tyre, rim and brake profiles. The outside face is +X.
 // Fold the bottom of the tread onto a small contact patch.

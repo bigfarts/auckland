@@ -17,6 +17,7 @@ import {inPlaza} from './streetscape-plaza-layout.js'
 import {gardenWall,wallTone} from './streetscape-masonry.js'
 import {gardenPath} from './streetscape-garden.js'
 import {stationEdge} from './station-index.js'
+import {stationOpenings} from './station-openings.js'
 
 const chalk=0xf3f1e8,iron=0x303735,lead=0x505756
 const whites=[chalk,0xe9e6da,0xe3e6df,0xd8d6c9,0xece5d9]
@@ -500,6 +501,7 @@ function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out){
   const {x:X,z:Z}=e
   if(q.lot&&(unsuitable(b,X,Z,.17)||sealDistance(b.region,X,Z,.68)<.33))return
   const gaps=freeIntervals(e,lo,hi)
+  stationOpenings(e,gaps,Math.max(Math.abs(lo),Math.abs(hi)))
   rangeCuts(b,e,out?paths.filter(p=>p.drive):paths,all,gaps)
   for(const line of all.lines)if(line.k>=4&&line.k<=7)gaps.avoid(line,1.07)
   trimTraffic(b,e,gaps,style.h,true)
@@ -657,6 +659,7 @@ function mapped(b,all,paths){
         continue
       }
       const gap=freeIntervals(e,-half,half)
+      stationOpenings(e,gap,half)
       rangeCuts(b,e,paths,all,gap,k===4||k===5)
       if(k!==6)for(const wall of all.lines)if(wall.k===6){
         const parallel=Math.abs(tx*wall.tx+tz*wall.tz)>.982
@@ -838,7 +841,8 @@ function lotFence(b,p,l,r){
   b.at(x,0,z,Math.atan2(-tz,tx),()=>{
     for(let j=1;j<=n;j++){
       const c=mix(l,r,j/n),end=station(c),{y,h}=start,{y:v,h:t}=end
-      const safe=Math.abs(y-v)<.67*(c-a)+.15
+      const mid=(a+c)*.5
+      const safe=Math.abs(y-v)<.67*(c-a)+.15&&!stationEdge(x+mid*tx,z+mid*tz,.362)
       if(safe){
         if(!b.level)timberBay(b,a,c,y,v,h,t,col,hashKey+j*1453,first,hashKey%5===0)
         else{

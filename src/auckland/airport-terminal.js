@@ -1,6 +1,6 @@
 import {word} from './architecture-frame.js'
 import {bayFace,silver,white,steel,zinc,ink} from './airport-frame.js'
-import {internationalRoofs,domesticRoofs} from './airport-roofs.js'
+import {internationalRoofs,domesticRoofs,frontageRoof} from './airport-roofs.js'
 import {intBays,domBays} from './airport-plan.js'
 import {domesticLink} from './airport-bridge.js'
 import {entrance} from './airport-entrances.js'
@@ -50,10 +50,16 @@ export function concourse(f,bays,international,owner){
     const shallow=international&&(i===0||i>10)
     const edge=shallow?5.94:rim
     const tip=international?top-.143+(i%2)*.018:soffit+.397
-    strip(soffit,-edge,.01,international?0x92948e:0xafb6b8)
+    strip(soffit,.01,-edge,international?0x92948e:0xafb6b8)
     strip(top,-(international?edge:.16),back,roof,27)
     if(!international)strip(tip,-edge,-.075,white,27)
     f.face(international?0x52616b:white,R(soffit,-edge),L(soffit,-edge),L(tip,-edge),R(tip,-edge))
+    if(!f.coarse&&international){
+      const d=-edge-.026
+      const panel=[R(soffit,d),L(soffit,d),L(tip,d),R(tip,d)]
+      const a=tip-soffit
+      f.b.face('airportClad',0x596871,...panel.map(p=>f.top(...p)),[w,0,0,0,0,a,w,a])
+    }
     if(international){
       const p=L(soffit-.056,-edge-.271),q=R(soffit-.056,-edge-.271)
       f.line(p,q,.354,silver,.692)
@@ -67,6 +73,15 @@ export function concourse(f,bays,international,owner){
     f.face(0x9da29f,L(h,back),R(h,back),R(top,back),L(top,back))
     f.face(0x555f60,R(h,back-.072),L(h,back-.072),L(top,back-.072),R(top,back-.072))
     strip(soffit,back,-.04,0xc7ccc9)
+    if(!f.coarse){
+      // Close the return behind the fascia and the side reveals.
+      f.face(0xabb2ae,L(soffit,.123),R(soffit,.123),R(top,.123),L(top,.123))
+      if(i===0||i===bays.length-1||international&&(i===1||i===10)){
+        const side=i<2?L:R
+        f.face(silver,side(soffit,-edge),side(soffit,.01),side(tip,.01),side(tip,-edge))
+      }
+    }
+    frontageRoof(f,bay,top,international)
     if(international){
       // Sawtooth rooflights alternate with opaque bays along the curve.
       const triangle=(x,y,d)=>b.pt(w*.54+x,y,d)

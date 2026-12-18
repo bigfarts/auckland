@@ -1,6 +1,6 @@
 // All geometry here lives in a small library of reusable tree or shoot
 // coordinate frames. Keep the shared buffers compact even on a 4K display.
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {clamp,mix} from './world.js'
 
 export const tau=Math.PI*2

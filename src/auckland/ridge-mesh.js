@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {groundNormals,terrainGrain} from './ground-finish.js'
 import {broadDaylight} from './outlook-sun.js'
 import {aerialSample,flightLight} from './orthomap.js'

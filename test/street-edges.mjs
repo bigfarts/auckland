@@ -19,7 +19,7 @@ import {markings} from '../src/auckland/streetscape-markings.js'
 const {world,keys,area,get}=district()
 const all=process.argv.includes('--all'),diag=process.argv.includes('--diag')
 const seen=new Set(),failures={}
-const count={blocks:0,pairs:0,plain:0,zebra:0,signal:0,kerbs:0,paving:0,warning:0,contact:0,seals:0,islands:0,tapers:0}
+const count={blocks:0,catchpits:0,pairs:0,plain:0,zebra:0,signal:0,kerbs:0,paving:0,warning:0,contact:0,seals:0,islands:0,tapers:0}
 function issue(kind,x,z){
   const result=failures[kind]??={n:0,spots:[]}
   result.n++
@@ -86,9 +86,20 @@ function block(x,z){
     heights[i+j*n]=meshVertex(b,a+i*step,c+j*step,step)
   const packet=retain(b,heights,slopes,n,step)
   const h=gridSampler(b,heights,n,step,packet)
-  createKerbs(b,kerbs,new Uint8Array(512*512*4),512,items,paths,paint.cuts,h)
+  const pits=[]
+  createKerbs(b,kerbs,new Uint8Array(512*512*4),512,items,paths,paint.cuts,h,pits)
+  for(const p of pits){
+    const {x,z,nx,nz,tx,tz}=p
+    count.catchpits++
+    if(!b.covers(x,z)||!Number.isFinite(x+z+nx+nz+tx+tz)||
+       Math.abs(sealDistance(world,x,z,.2))>.018||
+       sealDistance(world,x-.35*nx,z-.35*nz,.35)>-.31)issue('grating',x,z)
+    if(pits.some(q=>q!==p&&(x-q.x)**2+(z-q.z)**2<9.72**2&&nx*q.nx+nz*q.nz>.386))
+      issue('spacing',x,z)
+    if(paint.cuts.some(q=>Math.hypot(q.x-x,q.z-z)<10))issue('approach',x,z)
+  }
   const walls=b.batches.get('kerb'),warning=b.batches.get('tactile')
-  for(const g of [walls,warning]){
+  for(const g of [walls,warning,b.batches.get('metal')]){
     if(!g)continue
     for(const key of ['p','u','n','c'])assert(g[key].every(Number.isFinite),'finite '+id)
     for(let i=0;i<g.n.length;i+=3){
@@ -134,5 +145,5 @@ if(all)for(const key of keys){
 }
 console.log(JSON.stringify({count,failures},null,diag?2:0))
 assert(count.kerbs>1200&&count.signal>=2&&count.plain>=1&&count.zebra>=2&&count.warning&&count.contact&&count.paving>4)
-assert(count.seals>4&&count.islands>3&&count.tapers>=2)
+assert(count.catchpits>8&&count.seals>4&&count.islands>3&&count.tapers>=2)
 assert.deepEqual(failures,{})

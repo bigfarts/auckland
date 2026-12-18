@@ -1,0 +1,72 @@
+// Serve the on-disk project exactly as browser modules, in a subdirectory.
+// URL overrides the local server to verify an actual deployment.
+import {createServer} from 'node:http'
+import {readFile} from 'node:fs/promises'
+import {extname} from 'node:path'
+import {chromium} from 'playwright-core'
+import assert from 'node:assert/strict'
+
+const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.json':'application/json',
+  '.wasm':'application/wasm','.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.mp3':'audio/mpeg'}
+const serve=createServer(async(req,res)=>{
+  const path=new URL(req.url,'http://localhost').pathname
+  const name=path==='/auckland/'?'index.html':path.slice('/auckland/'.length)
+  try{
+    if(!path.startsWith('/auckland/')||!(/^(?:(?:src|public|vendor|Auckland-data)\/[\w/.-]+|index\.html)$/.test(name))||name.includes('..'))throw Error()
+    const data=await readFile(new URL('../'+name,import.meta.url))
+    res.setHeader('Content-Type',types[extname(name)]||'application/octet-stream')
+    res.setHeader('Cache-Control','max-age=60')
+    res.end(data)
+  }catch{res.writeHead(404);res.end()}
+})
+if(!process.env.URL)await new Promise(done=>serve.listen(0,'127.0.0.1',done))
+const base=process.env.URL||'http://127.0.0.1:'+serve.address().port+'/auckland/'
+const errors=[]
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu','--ignore-gpu-blocklist']})
+try{
+  const page=await browser.newPage({viewport:{width:1320,height:850},reducedMotion:'reduce'})
+  page.setDefaultTimeout(100000)
+  page.on('pageerror',e=>{console.log('JS',e.message.slice(0,410));errors.push(e.message.slice(0,210))})
+  page.on('console',m=>{
+    if(m.type()==='error'&&errors.length<6){console.log('GL',m.text().slice(-510));errors.push(m.text().slice(-260))}
+    else if(m.type()==='warning'&&/unavailable|failed|Failed/.test(m.text()))console.log(m.text().slice(0,142))
+  })
+  let n=0,data=0
+  page.on('response',r=>{
+    n++
+    if(r.url().includes('/Auckland-data/'))data++
+    if(r.status()>=400&&errors.length<6)console.log(r.status(),r.url().slice(0,140))
+  })
+  const begin=Date.now()
+  await page.goto(base+'?debug&q=1&traffic=still',{waitUntil:'domcontentloaded'})
+  console.log('Modules',n,Date.now()-begin)
+  await page.waitForFunction(()=>window.pilot||document.querySelector('#percentage')?.textContent==='0%'&&document.querySelector('#status')?.textContent.includes('Unable')||document.querySelector('#loading')?.hidden)
+  assert.ok(await page.evaluate(()=>!!window.pilot),await page.evaluate(()=>document.querySelector('#status')?.textContent||'Missing pilot'))
+  await page.waitForSelector('#loading',{state:'detached'})
+  await page.waitForFunction(()=>view.info.sample>=view.samples)
+  console.log('First view',Date.now()-begin,'ms',n,'requests',data,'sheets',await page.locator('#street').textContent())
+  if(process.env.OUT)await page.screenshot({path:process.env.OUT+'Arrival.jpg',quality:95})
+  assert.equal(await page.locator('#openMini').isVisible(),true)
+  assert.equal(await page.locator('#find').isVisible(),false)
+  await page.keyboard.press('n')
+  await page.locator('#find').click()
+  await page.waitForSelector('#atlas[open]')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('n')
+  await page.click('#help')
+  for(const id of ['Keys','Options','Places']){
+    await page.click('#tab'+id)
+    await page.waitForSelector('#guide'+id+':visible')
+    if(process.env.OUT)await page.screenshot({path:process.env.OUT+id+'.jpg',quality:92})
+  }
+  await page.click('[data-place="3"]')
+  await page.waitForFunction(()=>document.getElementById('street').textContent==='New Lynn Station'&&view.info.sample>=view.samples)
+  if(process.env.OUT)await page.screenshot({path:process.env.OUT+'Train.jpg',quality:95})
+  const details=await page.evaluate(()=>[view.info.triangles,view.info.calls,view.renderer.getContext().getError()])
+  console.log('New Lynn',Date.now()-begin,'ms',n,'requests',data,'sheets',details)
+  assert.ok(details[0]>100000&&details[2]===0)
+  assert.deepEqual(errors,[])
+}finally{
+  await browser.close()
+  serve.close()
+}

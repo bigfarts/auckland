@@ -2,6 +2,8 @@ import {airportFrame} from './airport-frame.js'
 import {airportDetails} from './airport-details.js'
 import {aircraft,civilianAircraft} from './airport-aircraft.js'
 import {standObjects} from './airport-apron.js'
+import {airportParking} from './airport-lots.js'
+import {apronLighting,fieldLights} from './airport-lighting.js'
 import {airportPoint,withinAirport,internationalID,domesticID,hubID,novotelID,pullmanID,newPierID,canopyIDs,roofs,intBays,domBays} from './airport-plan.js'
 import {international,domestic,concourse} from './airport-terminal.js'
 import {newPier} from './airport-works.js'
@@ -43,6 +45,9 @@ function scenery(b,owns){
   for(const p of boardingBridges){
     if(owns(...airportPoint(p[0],p[1])))passengerBridge(frame(),p)
   }
+  airportParking(frame,owns)
+  apronLighting(frame,owns)
+  if(b.level!==3)fieldLights(b,frame)
 }
 
 export function airportObjects(b){

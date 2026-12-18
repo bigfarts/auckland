@@ -13,10 +13,11 @@ import {windowFrame,entrance,roller,projectingBay,doorOpening,garageOpening} fro
 import {windowRuns} from './architecture-openings.js'
 import {cutWall} from './architecture-panelling.js'
 import {composition} from './architecture-arrangement.js'
-import {barge} from './architecture-gables.js'
+import {barge,rafters} from './architecture-gables.js'
 import {deck} from './architecture-balcony.js'
 import {recessedWindow} from './architecture-casements.js'
 import {roomCoordinates} from './architecture-rooms.js'
+import {pavilionEdge,sunBaffles} from './architecture-pavilions.js'
 import {eyebrow} from './architecture-cottages.js'
 import {partyLevel,domesticFittings} from './architecture-household.js'
 
@@ -272,7 +273,13 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
         const ground=Math.max(grade(u-d,.148),grade(u,.127),grade(u+d,.148))
         const height=Math.min(opening,top-ground-(street&&ground>y-.311?.669:.402))
         if(height<.55)continue
-        const cy=top-height*.5
+        // Keep the upper transom level with the adjacent door head.
+        // Tall mid-century living rooms extend above it in a clear light.
+        const clear=street&&p.pavilion&&!sliding&&storey>3.086&&span>1.113?
+          Math.min(1.137,height*.737,Math.max(0,y+storey-.576-top)):0
+        const transom=clear>.222?height/(height+clear):null
+        const roomHeight=transom?height+clear:height
+        const cy=top-height+roomHeight*.5
         const wing=.5*Math.min(3.217,q.step,span+.841)
         const projected=j===0&&!bay&&q.bay&&rows<3&&storey>2.487&&
           (!main||!steps||u+wing<steps.l+.032||u-wing>steps.r-.032)&&
@@ -280,8 +287,8 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
           vacant(u,wing*2,.524)
         if(projected)bay=true
         const inset=detail&&!projected&&(street||!j&&q.seed<.437&&e.w>2.82)
-        const win={...q,x:u,y:cy,w:span,h:height,l:u-span*.5-.046,r:u+span*.5+.046,
-          a:cy-height*.5-.041,c:cy+height*.5+.043,sliding,short,inset,projected,storey,base:y}
+        const win={...q,x:u,y:cy,w:span,h:roomHeight,l:u-span*.5-.046,r:u+span*.5+.046,
+          a:cy-roomHeight*.5-.041,c:cy+roomHeight*.5+.043,transom,sliding,short,inset,projected,storey,base:y}
         windows.push(win)
         if(inset)cuts.push(win)
       }
@@ -300,6 +307,7 @@ function openings(b,e,p,layout,plan,grade,high,street){
     withSeed(hash(x,y,p.id),()=>{
       if(win.projected&&projectingBay(b,p,x,win.base,Math.min(win.step,w+.841),Math.min(3.438,win.storey)))return
       if(street&&p.bungalow)eyebrow(b,p,win,plan)
+      if(street&&p.pavilion)sunBaffles(b,p,win,steps)
       if(win.inset)recessedWindow(b,p,win)
       else windowFrame(b,p,x,y,w,h,!b.level&&(street||e.w>2.52&&win.seed<.352))
     })
@@ -331,7 +339,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const groundFloors=restored?fitted:original
   const room=clamp(fullHeight/groundFloors,2.262,4.442)
   const groundSteps=steps?{...steps,room:Math.min(room,Math.max(steps.room,principal-steps.y))}:null
-  const over=!skin.style?.088:p.modern?.209:p.shed?.14:p.old?.366:.392
+  const over=p.pavilion?.576:!skin.style?.088:p.modern?.209:p.shed?.14:p.craft?.508:p.cottage?.453:p.old?.366:.392
   for(const e of lines){
     const {w,cx,cz,nx,nz}=e
     const main=e.x===front?.x&&e.z===front?.z
@@ -362,8 +370,10 @@ export function residence(b,m,outline,lines,low,under,roofColour){
       openings(b,e,p,layout,plan,grade,height,street)
       if(street&&(!main||!steps||height-steps.y>2.624))barge(b,e,skin,low,p,height)
       if(party==null){
+        if(street)pavilionEdge(b,e,p,skin,low,height,over)
         domesticFittings(b,e,p,layout,plan,grade,height,street)
         gutter(b,e,p,grade,skin,low,over,height)
+        rafters(b,e,p,skin,low,height,over,street)
       }
     }))
     const lining=p.material==='siding'?'siding':p.modern?'batten':'plaster'

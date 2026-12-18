@@ -229,7 +229,7 @@ export function locator(view,here,onWalk,heading){
       if(dialog.open)dialog.close()
     }catch(e){
       console.warn('Auckland map',e)
-      status.textContent='This section could not be opened. Check that the Auckland-data folder is available and try again.'
+      status.textContent='This part of the map could not be opened. Please try again.'
     }finally{
       loading=false
       if(!view.region)archive.retain(...here(),1200)
@@ -351,6 +351,6 @@ export function locator(view,here,onWalk,heading){
       await search()
       const guide=await archive.index('guide')
       map.set(guide,names)
-    }catch(e){console.warn(e);status.textContent='Keep the Auckland-data folder beside the walk to use the map.'}
+    }catch(e){console.warn(e);status.textContent='Map data unavailable. Please try again.'}
   }
 }

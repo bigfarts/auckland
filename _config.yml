@@ -1,0 +1,23 @@
+# Serve the checked-in, browser-native application directly from main.
+# Survey sheets use GitHub's raw endpoint to stay within the Pages size limit.
+exclude:
+  - Auckland-data
+  - scripts
+  - test
+  - node_modules
+  - dist
+  - screens
+  - stills
+  - Auckland.html
+  - Freemans Bay.html
+  - README.md
+  - vite.config.js
+  - package.json
+  - package-lock.json
+  - Gemfile
+  - Gemfile.lock
+  - vendor/bundle
+  - vendor/cache
+  - vendor/gems
+  - vendor/ruby
+keep_files: []

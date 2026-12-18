@@ -1,7 +1,7 @@
 // One moving gust field for trunks, shoot tips, fronds and the sward.
 // Root and branch coordinates are in world metres, so changing between
 // instanced branch and individual leaf geometry does not restart a sway.
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 
 const zero={value:0}
 const still={value:new T.Vector2()}

@@ -1,7 +1,7 @@
 // Clip-on railings, signage and gantry fittings. Dimensions checked
 // against the processed southbound KartaView sequence 1353529 and the
 // WSP pole renewal. The inner steel frame and lane control are independent.
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {pattern} from '../materials.js'
 import {level,flare} from './crossing.js'
 

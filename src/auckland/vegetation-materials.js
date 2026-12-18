@@ -1,10 +1,11 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {woodFinish,finishes,woodColour,followSlope} from './vegetation-bark.js'
 import {pairedLeaves,broadleafSprigs} from './vegetation-sprig.js'
 import {soilMaterials} from './vegetation-soil.js'
 import {leafTransport,tissueFrame,tissueLight} from './vegetation-transport.js'
 import {lowSun,canopyDawn} from './vegetation-horizon-light.js'
 import {treeWind} from './vegetation-wind.js'
+import {winterGlass} from './vegetation-glasshouse-light.js'
 import {lawnMaterial} from './vegetation-lawn.js'
 import {windTime,pattern} from '../materials.js'
 import {clamp,jitterSeed} from './world.js'
@@ -335,6 +336,7 @@ function register(mat,id,level,m,mode){
 export function vegetationMaterials(mat){
   soilMaterials(mat)
   lawnMaterial(mat)
+  winterGlass(mat)
   const leaf=(map=null,alphaTest=0)=>new T.MeshLambertMaterial({map,vertexColors:true,alphaTest})
   // A very fine spray is mostly sky after minification. A gentler
   // alpha threshold on the smaller mips keeps the needle silhouettes.

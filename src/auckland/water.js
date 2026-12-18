@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {sunDir,windTime} from '../materials.js'
 import {surfaceMotion,waveSurface,seaNormals} from './water-motion.js'
 import {inlandReflection} from './vegetation-pond-reflection.js'

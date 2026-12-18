@@ -1,4 +1,4 @@
-import {ShapeUtils,Vector2} from 'three'
+import {ShapeUtils,Vector2} from '../../vendor/three/three.module.js'
 
 // A pitch meeting a concave footprint can be split by many temporary
 // triangulation edges. Join the coplanar fragments before upload, retaining

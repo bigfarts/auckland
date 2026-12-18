@@ -1,6 +1,6 @@
 // Metres, Y up. All the little pieces of each street section are drawn in
 // batches, preserving a single transform and culling volume per material.
-import * as T from 'three'
+import * as T from '../vendor/three/three.module.js'
 
 export const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 export const PI=Math.PI, TAU=PI*2, clamp=T.MathUtils.clamp, mix=T.MathUtils.lerp

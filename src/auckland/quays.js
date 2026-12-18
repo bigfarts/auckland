@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {ferries} from './quay-ferries.js'
 import {catamaran} from './quay-catamaran.js'
 import {oneWa} from './onewa-levels.js'

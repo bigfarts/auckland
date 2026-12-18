@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {toVilla,home} from './archive.js'
 import {displayedStations} from './station-lynn.js'
 import {layout} from './station-layout.js'

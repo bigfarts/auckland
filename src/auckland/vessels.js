@@ -1,7 +1,7 @@
 // Local X runs from the transom to the bow. Nominal hull size 12 x
 // 3.6 metres. Station widths, freeboard, keel and cabin shapes change
 // independently before fitting the hull to its measured slip.
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {Build,shade} from '../mesh.js'
 import {hash} from './world.js'
 import {regionalSun} from './daylight.js'

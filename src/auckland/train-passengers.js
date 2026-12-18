@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {seatBays,vestibule,highFloor,regionalBay} from './train-layout.js'
 
 // Interior occupants are illustrative. Their seat assignments are stable

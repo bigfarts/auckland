@@ -7,6 +7,7 @@ import {seatHeight} from './abutments.js'
 import {retainedTerrain} from './streetscape-retaining.js'
 import {trackGrade} from './streetscape-track-grade.js'
 import {nearAlbert,albertTerrain} from './streetscape-albert-levels.js'
+import {winterFloor} from './vegetation-glasshouse-plan.js'
 import {SPAN,cellOf,keyOf,surfaceAt} from './archive.js'
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 export const mix=(a,b,f)=>a+(b-a)*f
@@ -118,6 +119,7 @@ export class Region{
   terrain(x,z){
     const s=this.at(x,z),raw=surfaceAt(s,x,z)
     if(nearAlbert(x,z))return albertTerrain(x,z,raw)
+    if(x>2106&&x<2188&&z>403&&z<472)return winterFloor(x,z,raw)
     const seats=this.bridges?.seats
     const base=s&&s.trackIndex!==null?trackGrade(this,s,x,z,raw):raw
     const grade=seats?seatHeight(seats,this,x,z,base):base

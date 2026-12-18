@@ -157,7 +157,9 @@ export function survey(b,pad=27){
   if(Math.floor((cx-r)/1200)!==Math.floor((cx+r)/1200)||Math.floor((cz-r)/1200)!==Math.floor((cz+r)/1200)){
     const ids=new Set()
     segments=segments.filter(({k,ax,az,bx,bz})=>{
-      const key=k+':'+ax+':'+az+':'+bx+':'+bz
+      // Quantise back to survey units so that floating point sums
+      // on opposite sides of the origin have identical keys.
+      const key=k+':'+Math.round(ax*10)+':'+Math.round(az*10)+':'+Math.round(bx*10)+':'+Math.round(bz*10)
       if(ids.has(key))return false
       ids.add(key)
       return true

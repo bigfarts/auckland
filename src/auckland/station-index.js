@@ -128,13 +128,13 @@ export function stationPole(x,z){
 // Imported retaining boundaries can include the low return walls of
 // an accessible ramp. Do not build a second, solid road wall through
 // the registered station deck and its pedestrian opening.
-export function stationEdge(x,z){
+export function stationEdge(x,z,margin=.162){
   for(const s of nearbyPlatforms(x,z)){
     if(s.enclosed)continue
     const [u,v]=localPoint(s,x,z)
-    if(u<s.left-.272||u>s.right+.272)continue
+    if(u<s.left-.11-margin||u>s.right+.11+margin)continue
     const p=section(s,u)
-    if(v>=p.a-.162&&v<=p.b+.162)return true
+    if(v>=p.a-margin&&v<=p.b+margin)return true
   }
   return false
 }

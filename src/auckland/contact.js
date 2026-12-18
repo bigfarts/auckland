@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 
 // A low, broad penumbra under the chassis, with much narrower contact
 // patches under the four tyres. This term occludes the diffuse sky even

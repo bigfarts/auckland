@@ -1,6 +1,7 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {lightingTable,lampSelection,shopLights} from './night-lamps-data.js'
 import {washSites,washVertex,washFragment} from './night-lamps-wash.js'
+import {windowOptics,roomVertex,roomFragment} from './night-lamps-rooms.js'
 import {lampShadows} from './night-lamps-shadows.js'
 import {movingOptics,vehicleShape,vehicleVertex,vehicleFragment} from './night-lamps-vehicles.js'
 import {railOptics} from './train-lamps.js'
@@ -64,7 +65,8 @@ function projectors(view,quality){
     lampClip:{value:new T.Vector2()},lampDepth:{value:null},lampScene:{value:null},
     lampStone:{value:null},lampChips:{value:null},lampRelief:{value:0},
     lampRange:{value:new T.Vector2([1210,2150,3090][quality],[2310,4050,5580][quality])},
-    rainLevel:w.rainLevel,mistDensity:w.mistDensity,wetness:w.wetness,localHours:w.localHours
+    rainLevel:w.rainLevel,mistDensity:w.mistDensity,wetness:w.wetness,localHours:w.localHours,
+    nightLevel:w.nightLevel,sceneGrade:w.sceneGrade
   }
   const shape=new T.CylinderGeometry(1,1,1,8,1,false).translate(0,-.5,0)
   const visibility=lampShadows(view,quality,u)
@@ -83,11 +85,14 @@ function projectors(view,quality){
     scene.add(beams)
   }
   const roadBuffer=instanceWriter(roadBatch),shopBuffer=instanceWriter([shops])
-  let vehicles
+  let vehicles,windows
   if(quality){
     const moving=batch(vehicleShape(),u,vehicleVertex,vehicleFragment,quality===2?4:3,T.BackSide)
     vehicles=movingOptics(moving,quality)
     scene.add(moving)
+    const rooms=batch(new T.BoxGeometry(1,1,1),u,roomVertex,roomFragment,0,T.BackSide)
+    windows=windowOptics(rooms,instanceWriter([rooms]),quality)
+    scene.add(rooms)
   }
   const trains=quality?railOptics(scene,batch,u,quality):null
   const wash=batch(new T.BoxGeometry(1,1,1),u,washVertex,washFragment,0,T.BackSide)
@@ -105,6 +110,7 @@ function projectors(view,quality){
   const canopyGroups=[]
   function canopies(groups){
     if(!groups)return
+    if(windows)view.info.lampWindows=windows(groups,view.camera.position)
     let next=0,changed=false
     for(const {canopyLights:lights,group} of groups.values()){
       if(!lights?.length||group?.visible===false)continue
@@ -172,7 +178,7 @@ export function createLamps(view,quality){
   const power=uniforms.lampPower={value:0}
   const position=new T.Vector3(Infinity,Infinity,Infinity)
   const reset=()=>Object.assign(view.info,{
-    lampPools:0,lampCores:0,lampShops:0,lampVolumes:0,lampMaps:0,lampVehicles:0,lampTrains:0
+    lampPools:0,lampCores:0,lampShops:0,lampVolumes:0,lampMaps:0,lampVehicles:0,lampTrains:0,lampWindows:0
   })
   reset()
   const enabled=new URLSearchParams(location.search).get('lamps')!=='0'

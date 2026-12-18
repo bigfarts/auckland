@@ -75,7 +75,6 @@ function flank(b,s,a,z,windows,marked,trailer){
   if(marked){
     b.side(s*1.389,3.026,marked,.777,.212,ink)
     b.side(s*1.397,3.026,marked,.734,.172,sideboard)
-    if(b.close)b.side(s*1.237,2.941,marked,1.131,.208,decal,reverseUV(networkMap))
   }
 }
 function sideLabels(b,s,trailer){
@@ -158,6 +157,9 @@ function leaf(b,s,z,t,trailer){
     b.box(s*1.357,1.932,a,.076,2.325,.019,seal)
     b.box(s*1.357,1.932,c,.076,2.325,.029,seal)
     b.side(s*1.325,2.874,m,.47,.136,decal,reverseUV(destinationPlate))
+    b.side(s*1.326,2.773,z+t*.073,.077,.076,decal,
+      reverseUV(s===t?networkMap.camera:networkMap.hearing))
+    if(t===s)b.side(s*1.326,2.773,z+t*.667,.068,.072,decal,reverseUV(networkMap.door))
     const key=z+t*.086
     if(t===s){
       button(b,s,key,false)
@@ -169,7 +171,29 @@ function leaf(b,s,z,t,trailer){
   }
   b.motion=move.fixed
 }
+function cabinet(b,s,z){
+  // The map is on the inclined access cover above the door opening.
+  // +u follows the reader's right on either side of the car.
+  const p=(u,v,d=0)=>[s*(1.177-.151*v-d),2.803+.292*v,z+s*u]
+  const plate=(a,c,l,h,d,m,uv)=>b.face([p(a,l,d),p(c,l,d),p(c,h,d),p(a,h,d)],m,uv)
+  const front=[p(-.894,0),p(.894,0),p(.894,1),p(-.894,1)]
+  const back=front.map(([x,y,u])=>[s*1.281,y,u])
+  b.skin(front,back,lining)
+  b.face(front,ivory)
+  plate(-.886,.886,.016,.027,.002,brushed)
+  plate(-.882,.882,.975,.996,.002,moulding)
+  for(const t of sides){
+    plate(t*.781-.002,t*.781+.002,.026,.977,.002,brushed)
+    b.rod(p(t*.827,.772,.001),p(t*.827,.772,.009),.018,moulding,12)
+    b.rod(p(t*.827,.772,.009),p(t*.827,.772,.012),.01,stainless,9)
+    b.rod(p(t*.827,.772,.012),p(t*.827,.772,.013),.006,jamb,7)
+  }
+  plate(-.762,.762,.045,.965,.0035,decal,networkMap.paper)
+  b.box(s*1.233,2.809,z,.118,.024,1.776,lining)
+  b.box(s*1.184,2.802,z,.015,.008,1.77,brushed)
+}
 function doorway(b,s,z,trailer){
+  if(b.close)cabinet(b,s,z)
   b.side(s*1.365,3.115,z,well*2,.062,seal)
   if(b.near){
     for(const sign of sides){

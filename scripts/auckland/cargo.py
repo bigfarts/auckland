@@ -5,6 +5,7 @@ gantry dimensions and plausible stack heights, not an inventory of cargo.
 """
 import math
 import numpy as np
+from cargo_yards import grid,southern
 
 angle=-.187
 c=math.cos(angle)
@@ -22,15 +23,13 @@ def source(root):
 def rows():
     # Grid surveyed in the orthophoto by the period of the line markings.
     # Bay numbering along the northern block runs towards the sea.
-    for j in range(2):
-        for i in range(22 if j==0 else 20):
-            u=27.69+4.208*i+100.92*j
-            yield [(u,206.64-k*6.496,1) for k in range(32)]
-    for start,count in [(240.21,37),(416.84,40)]:
-        for j in range(2):
-            for i in range(count):
-                v=start+i*4.208-j*.18
-                yield [(32.57+k*6.523+j*125.16,v,0) for k in range(16)]
+    for u,v,k,n,m,pitch,bay in grid['northern']:
+        for i in range(n):
+            if k:
+                yield [(u+pitch*i,v+bay*j,k) for j in range(m)]
+            else:
+                yield [(u+bay*j,v+pitch*i,k) for j in range(m)]
+
 
 def roofs(img,row):
     # Median of a strip inset from the edges avoids counting the painted
@@ -95,6 +94,7 @@ def cargo(root,survey):
             y=max(2.42,min(4.14,ground))
             yield [round(x*10),round(z*10),round(y*100),k+int(both)*2,tiers,paint(rgb[j])]
             j+=1+int(both)
+    yield from southern(root,survey,img,paint)
 
 def floodlights(survey):
     # Isolated 30-32 m plateaux at the sides of the rows in the DSM.
@@ -109,4 +109,3 @@ def floodlights(survey):
         if g<1:continue
         height=round(np.max(h[j-3:j+4,i-3:i+4].astype(float)**2/128))
         yield [x,z,round(100*g),max(29,min(32,height))]
-

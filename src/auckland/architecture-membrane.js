@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {reflectedStreet} from '../materials.js'
 
 // Pillows carry continuous UVs from the perimeter model. The bulge changes

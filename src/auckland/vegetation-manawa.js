@@ -1,7 +1,7 @@
 // Mānawa (Avicennia) grows as low overlapping bushes on exposed flats
 // and as taller, branching trees where measured canopy permits. A single
 // clump may contain several stems and has a fairly flat upper surface.
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {jitterSeed} from './world.js'
 import {Surface,vec,move,polar,axisFor,between,up,limb,blade,spray,tint} from './vegetation-geometry.js'
 

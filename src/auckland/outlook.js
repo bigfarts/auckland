@@ -1,10 +1,10 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {sunDir} from '../materials.js'
 import {keyOf,cellOf,payload} from './archive.js'
 import {LongSun} from './outlook-sun.js'
 import {envelopeMesh,townMaterial} from './outlook-town.js'
 import {crowns,groveMaterials} from './outlook-canopy.js'
-import OutlookWorker from './outlook-worker.js?worker&inline'
+import {OutlookWorker} from './workers.js'
 
 const gap=(x,z,i,j)=>Math.hypot(Math.max(0,Math.abs(x-i*1200-600)-600),Math.max(0,Math.abs(z-j*1200-600)-600))
 

@@ -3,6 +3,7 @@ import {transferRoute,greenSegments} from './airport-access.js'
 import {deck} from './airport-finish.js'
 import {aircraft} from './airport-aircraft.js'
 import {runway} from './airport-runway.js'
+import {lotPaint} from './airport-lots.js'
 
 const {concrete,tar,old,white,amber,red,roadWhite,roadAmber,roadRed}=deck
 const turf='#002000',paths='#00ff00'
@@ -163,9 +164,7 @@ function precinct({fill,stroke,rect,stalls}){
       stroke(roadWhite,.124,[[u,v+3.22],[u+.741,v+5.18],[u+7.41,v+5.18]])
     }
   }
-  for(const v of [337,347,357,367,377,387]){
-    for(const u of [557,589,621])stalls(u,v,22.9,4.632,9)
-  }
+  lotPaint(stroke)
   rect(paths,345,451.04,330.766,4.965)
   for(const [u,v,x,z,w] of roofs)stroke(concrete,w+.247,[[u,v],[x,z]])
   stroke(paths,3.638,transferRoute,null,'round')

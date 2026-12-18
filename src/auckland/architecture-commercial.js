@@ -9,6 +9,7 @@ import {campus,schoolWings} from './architecture-campus.js'
 import {parkingDeck} from './architecture-decks.js'
 import {workshop,serviceFacade} from './architecture-works.js'
 import {arcades,storeys} from './architecture-arcades.js'
+import {characterFacade} from './architecture-shop-cornice.js'
 import {surveyedShop} from './architecture-awning.js'
 import {retailWalk} from './architecture-walk.js'
 import {shoppingBlock,floorCount,firstFloor,highStreet} from './architecture-mall.js'
@@ -201,6 +202,7 @@ export function commercial(b,m,outline,lines,low,under,colour){
       if(!crown)fascia(b,e,low+wall,height,p.body,p.trim,false)
       continue
     }
+    let screen=false
     if(shifted){
       b.at(e.cx,low,e.cz,e.yaw,()=>{
         if(a&&e.w>2.6)storeys(b,e,p,a,low,foot,storey)
@@ -216,6 +218,8 @@ export function commercial(b,m,outline,lines,low,under,colour){
         if(dx>.016)b.face('paint',0x888682,c,l,a)
       }
       b.at(outer.cx,low,outer.cz,outer.yaw,()=>{
+        screen=characterFacade(b,outer,p,a,low,storey,wall,height)
+        if(screen)return
         if(storey<wall-.04)envelope(b,outer,p,plain,low,storey,storey,wall,floors-count,crown)
         else if(crown)ledge(b,-outer.w*.5,outer.w*.5,wall-.09,.34,.257,p.trim)
       })
@@ -224,6 +228,8 @@ export function commercial(b,m,outline,lines,low,under,colour){
         const first=firstFloor(a,floors,wall,low)
         const cap=clamp(first*wall/floors,0,wall)
         storeys(b,e,p,a,low,foot,cap)
+        screen=characterFacade(b,e,p,a,low,cap,wall,height)
+        if(screen)return
         if(cap<wall-.04)envelope(b,e,p,plain,low,cap,cap,wall,floors-first,crown)
         else if(crown&&b.level<2)ledge(b,-e.w*.5,e.w*.5,wall-.09,.34,.257,p.trim)
       }else{
@@ -232,7 +238,9 @@ export function commercial(b,m,outline,lines,low,under,colour){
         if(service)serviceFacade(b,m,e,low,wall,p)
       }
     })
-    if(!crown)fascia(b,outer,low+wall,height,p.body,p.trim,true)
+    // A shared party wall stops just behind the shopfront. A projecting
+    // domestic eave here would put two loose gutters over the cornice.
+    if(!screen&&!crown)fascia(b,outer,low+wall,height,p.body,p.trim,!p.characterRow)
   }
   for(const hole of cutouts){
     for(const e of edges(hole.reverse())){

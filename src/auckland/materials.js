@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {weather} from './quay-finish.js'
 import {coastalStone} from './ground-finish.js'
 import {signalMaterial} from './signals.js'
@@ -10,6 +10,7 @@ import {courtMaterial} from './streetscape-court.js'
 import {palingMaterial} from './streetscape-paling.js'
 import {tactileMaterial} from './streetscape-tactile.js'
 import {stationMaterials} from './station-materials.js'
+import {tunnelMaterials} from './night-lamps-tunnel-finish.js'
 import {reflections,weathering} from '../materials.js'
 export function cityMaterials(mat){
   weathering(mat)
@@ -64,6 +65,7 @@ export function cityMaterials(mat){
   architectureMaterials(mat)
   airportMaterials(mat)
   stationMaterials(mat)
+  tunnelMaterials(mat,T)
   return mat
 }
 export function meshFrom(part,mat,district){

@@ -2,7 +2,7 @@
 // sprays into leaf area per cubic metre, then integrate extinction along
 // the sun ray in the tree's own frame. A tilted tree, a second instance
 // facing the other way, and a moving sun each get their own light paths.
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {sunDir} from '../materials.js'
 
 const species=['plane','avenue','verge','lime','poplar','broad','bush',

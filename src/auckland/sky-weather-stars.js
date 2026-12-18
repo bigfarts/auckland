@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {cloudAtlas} from './sky-weather-celestial.js'
 
 // The catalogue contains J2000 equatorial directions, V magnitude and

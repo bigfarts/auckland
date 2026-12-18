@@ -1,5 +1,5 @@
-import * as T from 'three'
-import LightingWorker from './lighting-worker.js?worker&inline'
+import * as T from '../../vendor/three/three.module.js'
+import {LightingWorker} from './workers.js'
 import {parameters,solarVector,skySamples} from './sky-samples.js'
 import {asset} from '../materials.js'
 

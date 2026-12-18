@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {lampExposure} from './architecture-light.js'
 
 // On the historic tower the opal glass is divided by twelve radial

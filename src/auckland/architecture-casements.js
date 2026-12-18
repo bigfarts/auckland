@@ -92,6 +92,7 @@ function fanlight(b,l,r,a,c,z,tint,frame,uv,angle){
 function partition(p,win){
   const {seed,w,lead}=win
   if(w<1.146)return [0,1]
+  if(p.pavilion&&w>1.967)return seed>.712?[0,.242,.684,.842,1]:[0,.206,.794,1]
   if(p.bungalow){
     if(w>2.62&&seed>.531)return [0,.204,.5,.796,1]
     return w>1.64?[0,.331,.669,1]:[0,.5,1]
@@ -110,12 +111,12 @@ function framedLight(b,p,win,z){
   const wood=p.bungalow||!p.modern&&p.salt%3===0
   const frame=p.bungalow&&p.salt%3===0?white:p.frame
   const parts=partition(p,win)
-  const meeting=(sliding||h<.721||p.modern&&p.salt%3!==0)?null:
-    p.bungalow?.721:wood?.698:.751
+  const meeting=win.transom??((sliding||h<.721||p.modern&&p.salt%3!==0)?null:
+    p.bungalow?.721:wood?.698:.751)
   const bar=wood?.062:.046
   const s=bar*.5
   const X=t=>x+w*(t-.5),Y=t=>y+h*(t-.5)
-  const tilt=meeting&&h>1.206&&seed>.696
+  const tilt=meeting&&h>1.206&&seed>.696&&(!win.transom||h*(1-meeting)<.617)
   const j=seed>.872?parts.length-2:0
   const divided=p.bungalow&&seed>.27
   const rail=meeting!=null?Y(meeting):0

@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 
 // Metres above the running rails, +Z towards the cab and +X to the
 // driver's left. Each shell uses a single opaque batch and a second

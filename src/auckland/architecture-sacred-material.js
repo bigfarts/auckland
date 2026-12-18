@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {reflectedStreet} from '../materials.js'
 
 // Leaded panes with tinted transmission are distinct from parallax rooms.

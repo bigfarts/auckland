@@ -15,11 +15,41 @@ function meet(s,sign,length){
   s[side]=(s[side]||0)+length
 }
 
+// Some mapped carriageway widths include an adjacent pavement or
+// cycle lane. These share an edge even when the polygons overlap and
+// there is no unmeshed interval to fill. Keep barriers off that inner
+// edge while preserving the outside edge of the footbridge.
+function overlappingRails(bridges){
+  for(const list of bridges.owners.values())for(const path of list){
+    const p=path.route
+    if(p.k<11||p.k>13||p.pink)continue
+    for(const road of bridges.cells.get(key(path.x,path.z))||[]){
+      const r=road.route
+      if(r.k>9&&!(r.k===11&&p.k===12)||r.pink||r.id===8371382)continue
+      const dot=road.tx*path.tx+road.tz*path.tz
+      if(Math.abs(dot)<.963)continue
+      const x=path.x-road.a.x,z=path.z-road.a.z
+      const t=road.tx*x+road.tz*z,v=road.tz*x-road.tx*z
+      const half=path.d*.5*Math.abs(dot)
+      const length=Math.min(road.d,t+half)-Math.max(0,t-half)
+      if(length<=.01)continue
+      const edge=r.half+(r.k>9?.04:.25)
+      if(Math.abs(v)<edge-p.half-.5||Math.abs(v)>edge+p.half+.09)continue
+      const y=mix(road.a.y,road.b.y,t/road.d)
+      if(Math.abs(y-(path.a.y+path.b.y)*.5)>.43)continue
+      const side=Math.sign(v)
+      meet(road,side,length)
+      meet(path,-side*Math.sign(dot),length)
+    }
+  }
+}
+
 // Profiles use the adjacent vertices themselves. There are no separate
 // samples to round or resnap at chunk boundaries. Both levels of an
 // overpass remain independently selectable after closing the upper slab.
 export function joinDecks(bridges){
   const ways=spanWays(bridges,ids)
+  overlappingRails(bridges)
   const owners=new Map(),cells=new Map()
   for(const row of joinedSpans){
     const sections=spanPieces(ways,row)

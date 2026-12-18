@@ -18,6 +18,7 @@ import {plazaPaint,courtSurface} from './streetscape-plaza-layout.js'
 import {lynnPaving} from './streetscape-lynn.js'
 import {cutStations,stationPaving} from './station-terrain.js'
 import {trackMask} from './streetscape-track-grade.js'
+import {formationPaint} from './terrain-formation.js'
 import {portRails} from './streetscape-port-rails.js'
 import {crossingSurface,crossingEdges} from './streetscape-level.js'
 import {airportPaint,airportPath} from './airport-paint.js'
@@ -260,6 +261,7 @@ export function raster(b,size,groundHeight=null){
     }
   }
   lynnPaving(g,b,true)
+  formationPaint(g,b)
   airportPath(g,b)
   if(cuts)stationPaving(g,b)
   if(port)openChannel(g)

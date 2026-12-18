@@ -41,7 +41,7 @@ vec3 lampColour(float kind,float salt){
   if(kind==3.||kind==5.)white=vec3(.992,.943,.857);
   if(kind==1.)white=mix(white,vec3(1.,.814,.602),.32);
   if(kind==2.||kind==7.)white=mix(vec3(1.,.481,.204),vec3(1.,.73,.452),salt);
-  if(kind==4.)white=vec3(1.,.826,.541);
+  if(kind==4.)white=vec3(1.,.955,.871);
   if(kind==6.||kind==11.)white=vec3(.901,.943,1.);
   if(kind==8.)white=vec3(1.,.018,.004);
   if(kind==9.)white=vec3(.059,1.,.536);
@@ -88,7 +88,7 @@ bool overhead(float kind){
 vec3 footprint(float kind,float h){
   if(kind==0.||kind==1.||kind==3.)return vec3(.391,1.576,3.071);
   if(kind==5.)return vec3(.743,1.76,2.453);
-  if(kind==4.)return vec3(0.,.986,1.46);
+  if(kind==4.)return vec3(0.,1.361,.874);
   if(kind==6.)return vec3(0.,2.19,2.453);
   if(kind==12.)return vec3(0.,1.039,2.453);
   if(kind==14.)return vec3(0.,1.039,1.46);
@@ -109,7 +109,7 @@ void main(){
   float d=length(v);
   float kind=direction.z;
   float range=kind==6.||kind==21.||kind==24.?max(lampRange.x,${portReach}.):lampRange.x;
-  if(d>range){
+  if(d>range||(kind==4.&&(cameraPosition.y>fixture.y+1.7||d>267.))){
     gl_Position=vec4(2.,2.,2.,1.);
     return;
   }
@@ -214,6 +214,9 @@ void main(){
   if(drop<top||drop>h*1.55||(drop>0.&&dot(radius,radius)>(roadLED?13.29:6.52)))discard;
   vec4 film=textureLod(lampScene,uv,0.);
   if(abs(film.a-.775)<.027||abs(film.a-.625)<.012)discard;
+  // The lining and dry chipseal already integrate the complete tray.
+  // Only occupied vehicles need the additional moving-surface pass.
+  if(kind==4.&&abs(film.a-.125)>.018)discard;
   vec3 N=litNormal(uv,ray,z);
   if(kind==26.){
     // One short row of paired saloon luminaires. Cut off at the hull,

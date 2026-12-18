@@ -1,4 +1,5 @@
 // node scripts/auckland/rail_light.mjs --write
+// Add --changed for a geometry-only edit to reuse identical models.
 // Recompute when train geometry changes. The single native worker is
 // built in a disposable directory. No native code ships with the app.
 import {fileURLToPath} from 'node:url'
@@ -6,7 +7,8 @@ import {mkdtempSync,writeFileSync,readFileSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {spawnSync} from 'node:child_process'
-import {gzipSync} from 'node:zlib'
+import {gzipSync,gunzipSync} from 'node:zlib'
+import {railTransfer} from '../../src/auckland/train-light.js'
 import {Finish as f,Animation as a} from '../../src/auckland/train-body.js'
 import {geometrySignature,railModel,trainModels} from '../../src/auckland/train-model.js'
 
@@ -51,14 +53,17 @@ function trace(type,g){
 }
 try{
   run(process.env.CXX||'c++',['-O3','-std=c++17',source,'-o',app])
+  const old=process.argv.includes('--changed')?
+    railTransfer(gunzipSync(Buffer.from(readFileSync(target,'utf8').split('"')[3],'base64'))):new Map()
   const entries=[],parts=[]
   let total=0
   for(const type of trainModels){
     const start=performance.now()
     const g=railModel(type,0).opaque
-    const value=trace(type,g)
+    const entry=old.get(type),id=geometrySignature(g)
+    const value=entry?.id===id?entry.data:trace(type,g)
     if(value.length!==g.attributes.position.count*3)throw Error('Short bake '+type)
-    entries.push([type,geometrySignature(g),total,value.length])
+    entries.push([type,id,total,value.length])
     total+=value.length
     parts.push(value)
     console.log(type,value.length/3,'vertices',((performance.now()-start)/1000).toFixed(2)+'s')

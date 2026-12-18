@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../vendor/three/three.module.js'
 
 // Decode a predictive RGBE stream with a table equivalent to HDRLoader's
 // linear half-float conversion. It includes the entire lower hemisphere.

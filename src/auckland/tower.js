@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {Build,TAU,shade,withSeed,rand,V} from '../mesh.js'
 import {home,toVilla} from './archive.js'
 import {towerLights} from './night-lamps-landmarks.js'

@@ -1,5 +1,5 @@
-import * as T from 'three'
-import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js'
+import * as T from '../../vendor/three/three.module.js'
+import {FullScreenQuad} from '../../vendor/three/Pass.js'
 
 // Measure the visible area of the solar disc, in screen space, once.
 // This is shared by every pixel and by all tiles of a still. Sampling

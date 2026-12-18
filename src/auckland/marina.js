@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {readIndex} from './archive.js'
 import {decodeDeck,deckIndex} from './quay-access.js'
 import {plazaDeck,plazaBlocked,overDeck,westDeck} from './quay-terraces.js'
@@ -14,7 +14,7 @@ import {weather} from './quay-finish.js'
 import {freightFinish,cargoIndex} from './freight.js'
 import {ships} from './freighters.js'
 import {walls} from './quay-profile.js'
-import QuayWorker from './quay-worker.js?worker&inline'
+import {QuayWorker} from './workers.js'
 
 // Tiling shore geometry independently keeps long fingers intact at the
 // water's edge, even when their owning terrain sheet has left memory.

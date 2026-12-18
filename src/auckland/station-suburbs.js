@@ -8,7 +8,7 @@ const slots={
   Morningside:{l:-64.136,r:-43.276,a:.972,b:1.104,w:2.077,y:31.919},
   'Glen Innes':{l:-74.011,r:-40.807,a:-1.368,b:-.363,w:2.687,y:18.926}
 }
-export const platformSlot=s=>slots[s.name]
+export const platformSlot=s=>s.order===0?slots[s.name]:null
 export const slotCentre=(slot,u)=>slot.a+(slot.b-slot.a)*(u-slot.l)/(slot.r-slot.l)
 
 function subway(connect,name){

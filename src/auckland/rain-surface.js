@@ -1,5 +1,5 @@
-import * as T from 'three'
-import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js'
+import * as T from '../../vendor/three/three.module.js'
+import {FullScreenQuad} from '../../vendor/three/Pass.js'
 import {wetGeometry,rainSites} from './rain-common.js'
 import {rainCoverGLSL} from './rain-cover.js'
 import {nearPolishedStation} from './station-reflect.js'

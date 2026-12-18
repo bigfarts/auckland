@@ -1,6 +1,7 @@
 import {clamp,hash} from './world.js'
 import {shade} from '../mesh.js'
 import {elevation} from './architecture-elevation.js'
+import {characterFacade} from './architecture-shop-cornice.js'
 import {storeys} from './architecture-arcades.js'
 import {ledge,rib} from './architecture-trims.js'
 import {field,line,pane} from './architecture-shop-parts.js'
@@ -129,7 +130,7 @@ export function surveyedShop(b,m,e,plan,front,p,low,foot,wall,colour,measured){
     elevation(b,-a,Math.max(foot,head-3.16),a,head,.059,16,p.salt,0x303334,1,Math.floor(w/1.483))
     b.box(0,h-thickness*.5,measured.depth*.5,w,thickness,measured.depth,tint,'paint',.624)
   }
-  upper(b,face,e,start,top,seed%5===1?'archBrick':'plaster')
+  if(!characterFacade(b,e,face,front,low,start,top))upper(b,face,e,start,top,seed%5===1?'archBrick':'plaster')
   if(b.level===2)return
   const d=measured.depth
   const n=Math.max(1,Math.round(w/3.189))

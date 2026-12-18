@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {optics,surfaceNormal} from './night-lamps-common.js'
 import {wetGeometry} from './rain-common.js'
 
@@ -242,7 +242,8 @@ void main(){
   if(q.z<=.084||q.z>=limit||abs(q.x)>1.17+.529*q.z)discard;
   if(front&&(q.y>.097+.048*q.z||q.y< -1.167-.042*q.z))discard;
   vec4 film=textureLod(lampScene,uv,0.);
-  if(abs(film.a-.775)<.027||abs(film.a-.625)<.012)discard;
+  bool tunnel=abs(film.a-.792)<.004;
+  if((!tunnel&&abs(film.a-.775)<.027)||abs(film.a-.625)<.012)discard;
   vec3 normal=litNormal(uv,ray,z);
   float wet=0.;
   if(wetness>.012&&normal.y>.777&&(abs(film.a-.3125)<.014||abs(film.a-.375)<.014)){
@@ -262,7 +263,7 @@ void main(){
   float fade=smoothstep(.084,front?.96:.556,q.z)*(1.-smoothstep(.666*limit,limit,q.z));
   if(front)fade*=smoothstep(-1.167-.042*q.z,-1.049-.034*q.z,q.y);
   float transmit=blocker(viewP,mat3(viewMatrix)*(-v));
-  vec3 base=clamp(film.rgb,.011,.588);
+  vec3 base=clamp(film.rgb,.011,.588)*(tunnel?.573:1.);
   float luma=dot(base,vec3(.213,.715,.072));
   base*=.854+.216/(.182+luma);
   vec3 diffuse=base*(1.-.441*wet)*flux.x;

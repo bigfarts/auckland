@@ -1,7 +1,7 @@
 // Four arrangements of paired leaves for the middle and distant tiers
 // of low mangrove. Bake them at startup alongside the needle sprays. No
 // screen-facing cards, each of these grows along its own curved shoot.
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 import {pattern} from '../materials.js'
 import {jitterSeed} from './world.js'
 

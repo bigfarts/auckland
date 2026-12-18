@@ -1,6 +1,6 @@
 import {exposureRange} from './exposure.js'
-import * as T from 'three'
-import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js'
+import * as T from '../vendor/three/three.module.js'
+import {FullScreenQuad} from '../vendor/three/Pass.js'
 import {negative} from './negative.js'
 import {dualJPEG} from './gain-map.js'
 import {filmCurve} from './resolve.js'

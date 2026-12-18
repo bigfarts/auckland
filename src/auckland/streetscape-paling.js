@@ -1,7 +1,7 @@
 // Exposed rough-sawn radiata pine. Coordinates follow each plank rather
 // than its compass bearing. The integer part of U chooses the grain, and
 // the high bits of V carry the finished height above grade for nail rows.
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 
 const timber=`
 varying vec2 pineUV;

@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 
 // One set of stable references across the street, landscape, water,
 // atmosphere and still-camera renderers. Mode zero retains the surveyed

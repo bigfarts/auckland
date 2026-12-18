@@ -7,8 +7,9 @@ import {bead} from './architecture-panelling.js'
 import {recess} from './architecture-recess.js'
 
 export function gableLaps(b,e,l,r,u,v,base,p,col){
-  const pitch=p.old?.151:p.salt%4===0?.183:.159
-  const offset=p.old?.029:.022
+  const shingle=p.craft&&e.w>3.21&&p.salt%4!==0
+  const pitch=shingle?.189:p.old?.151:p.salt%4===0?.183:.159
+  const offset=shingle?.026:p.old?.029:.022
   const A=u-base,C=v-base,high=Math.max(A,C)
   const rise=C-A,w=r-l
   if(high<.068||w<.017||high>8.75)return false
@@ -21,9 +22,10 @@ export function gableLaps(b,e,l,r,u,v,base,p,col){
   for(let j=0;j*pitch<high+lap;j++){
     const a=j*pitch-lap,c=Math.min(a+pitch,high),k=Math.min(A,C)
     const seed=noise(j,18,p.salt)
-    const tone=shade(col,.943+.104*seed)
+    const tone=shade(col,shingle?.834+.157*seed:.943+.104*seed)
     const depth=t=>.004+offset*(1-(t-a)/pitch)
-    const uv=(s,h)=>[(j+(h-a)/pitch)/21,seed+s/2.4]
+    // A new stagger each row, preserving grain across a change of slope.
+    const uv=(s,h)=>shingle?[s+(j%2)*.0675+j*.405,seed+h]:[(j+(h-a)/pitch)/21,seed+s/2.4]
     const strip=(m,n)=>{
       if(n-m<.0003)return
       const i=left(m),u=right(m),s=left(n),t=right(n)
@@ -32,7 +34,7 @@ export function gableLaps(b,e,l,r,u,v,base,p,col){
       const P=on(i,m,d),Q=on(u,m,d),R=on(t,n,f),S=on(s,n,f)
       const lighting=(q,h)=>.657+.294*clamp((A+rise*(q-l)/w-h)/.813,0,1)
       const light=[lighting(i,m),lighting(u,m),lighting(t,n)*.873,lighting(s,n)*.873]
-      b.face('siding',tone,P,Q,R,t-s<.0005?null:S,
+      b.face(shingle?'batten':'siding',tone,P,Q,R,t-s<.0005?null:S,
         [...uv(i,m),...uv(u,m),...uv(t,n),...uv(s,n)],light)
       if(m===a)b.face('paint',shade(tone,.476),on(i,m,.002),on(u,m,.002),Q,P)
     }
@@ -116,6 +118,82 @@ function crest(b,p,h,X,peak,span,head){
     vent(b,p,X,head+Math.min(.857,(y-head)*.523),gap>2.347?.877:.646,.387)
 }
 
+// Projecting outriggers sit just under the raking barge. Vary both the
+// spacing and the frieze with the depth of the gable, preserving the actual
+// ridge offset on a cross gable. The posts terminate at the sloping soffit.
+function craftsman(b,p,h,X,peak,span,head,w){
+  const tone=p.salt%4===2?p.frame:p.trim
+  const rail=p.cottage?head-.016:head-.072
+  const room=peak-rail
+  const half=room>1.376?.419:.314
+  const vented=room>1.218&&p.salt%5!==2
+  const lintel=peak-Math.min(1.306,.437*room)
+  const full=p.cottage||p.salt%4===0
+  const count=Math.min(6,Math.round(span/.768))
+  if(vented)vent(b,p,X,lintel,half*2,.257+.22*clamp((room-1.297)*.734,0,1))
+  for(const sign of [-1,1]){
+    const length=w*.5-sign*X-.054
+    let end=0
+    const step=.145
+    for(let t=step;t<length;t+=step){
+      if(h(X+t*sign)<rail+.303)break
+      end=t
+    }
+    if(end<.482)continue
+    // Keep the lower separating board continuous until the actual rake,
+    // even where a long measured slope meets an off-centre ridge.
+    const finish=h(X+sign*length)>rail+.051?length:Math.min(length,end+.288)
+    const jamb=X+sign*finish
+    if(full||room>1.393){
+      const l=Math.min(jamb,X),r=Math.max(jamb,X)
+      bead(b,l,r,rail-.049,rail+.069,.018,.144,tone)
+      if(!b.level)bead(b,l,r,rail+.057,rail+.095,.044,.191,p.trim)
+    }
+    const spacing=span/count
+    for(let i=1; i<=18&&i*spacing<end-.036; i++){
+      const u=X+sign*i*spacing
+      const cap=h(u)-.147
+      if(full&&cap>rail+.118){
+        bead(b,u-.042,u+.042,rail+.021,cap,.012,.107,tone)
+        if(!b.level&&i===1&&cap>rail+.719){
+          const v=u+sign*Math.min(spacing*.78,end-i*spacing)
+          b.beam(u,rail+.51,v,rail+.086,.111,.067,.065,tone)
+        }
+      }
+      if(p.cottage||i%2===0||cap<rail+.345||b.level)continue
+      const d=.498
+      b.box(u,cap-.106,d*.5,.127,.134,d+.026,p.frame)
+      b.line(u,cap-.433,.069,u,cap-.157,d-.126,.076,.079,p.trim)
+      bead(b,u-.078,u+.078,cap-.43,cap-.074,.006,.115,p.trim)
+    }
+  }
+  const y=vented?lintel+.346:rail+.04
+  if((p.cottage||full)&&y<peak-.217)bead(b,X-.054,X+.054,y,peak-.123,.026,.126,tone)
+  if(!b.level&&!p.cottage)b.box(X,peak-.298,.286,.159,.186,.554,p.frame)
+}
+
+// The visible tail of a rafter follows the same inward slope sample as its
+// outer fascia. On a gable skip the rake, leaving the outriggers above.
+export function rafters(b,e,p,skin,low,head,over,street){
+  if(b.level||!skin.style||e.w<1.536||!p.craft&&!p.cottage||!street&&p.salt%3===0)return
+  const {cx,cz,nx,nz,w}=e
+  const pitch=p.cottage?.716:.644
+  const n=clamp(Math.round(w/pitch),2,26)
+  const trim=p.salt%4===1?p.frame:p.trim
+  const tip=over+.026
+  for(let j=0;j<n;j++){
+    const t=((j+.5)/n-.5)*w
+    const x=cx+nz*t,z=cz-nx*t
+    const y=skin(x,z)
+    if(Math.abs(y-low-head)>.143)continue
+    const slope=clamp(2*(y-skin(x-.5*over*nx,z-.5*over*nz)),-.146,.08)
+    const y0=y-low-.232
+    b.line(t,y0,.018,t,y0+slope,tip,.107,.069,trim)
+    if(street&&p.craft&&p.salt%4===1)
+      b.box(t,y0+slope-.022,tip,.088,.102,.043,p.trim)
+  }
+}
+
 export function barge(b,e,skin,low,p,head){
   if(b.level===2||e.w<3.69||p.shed||!skin.style)return
   const h=x=>skin(e.cx+e.nz*x,e.cz-e.nx*x)-low
@@ -131,6 +209,10 @@ export function barge(b,e,skin,low,p,head){
   const span=Math.min(e.w*.5-Math.abs(X),3.17)
   const gap=peak-head
   if(span<1.306||gap<.612||peak-Math.max(h(X+span),h(X-span))<.492)return
+  if(p.craft||p.cottage){
+    craftsman(b,p,h,X,peak,span,head,e.w)
+    return
+  }
   if(p.period==='villa'){
     crest(b,p,h,X,peak,span,head)
     return

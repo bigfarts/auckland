@@ -1,4 +1,4 @@
-import {Vector3} from 'three'
+import {Vector3} from '../../vendor/three/three.module.js'
 import {airportPoint,origin} from './airport-plan.js'
 
 // Unbranded civilian silhouettes. The stands and orientations follow

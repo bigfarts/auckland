@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 
 // One small, seamless volume supplies smooth, cellular and stratified fields.
 // Generate the periodic gradients once. Baking the expensive Worley search

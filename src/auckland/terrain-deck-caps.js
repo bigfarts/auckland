@@ -92,6 +92,17 @@ const profiles=new Map([
 export const railSlab=id=>id===91374197||id===91374195||id===623889392?.35:(railDepth.get(id)||0)*.001
 
 export function alignDeck(id,points,fit=true){
+  // The outer walk beside Carrington Road remains on the same raised
+  // bank as the cycleway. The DTM touches only the inside verge, so
+  // the original extract stopped 32 m before the pedestrian landing.
+  if(id===1222393541&&points.length===3){
+    const a=points[2]
+    const top=[49.98,49.81,49.56,49.29,49.06,48.87,48.64,48.42,48.23]
+    for(let i=0;i<top.length;i++){
+      const t=(i+1)/top.length
+      points.push({x:a.x+(-3202.25-a.x)*t,z:a.z+(2904.30-a.z)*t,y:top[i]})
+    }
+  }
   const heights=profiles.get(id)
   if(heights?.length===points.length)points.forEach((p,i)=>p.y=heights[i])
   const fitted=fit&&railProfiles.get(id)

@@ -11,7 +11,6 @@ import math
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from functools import lru_cache
-from pathlib import Path
 
 import cv2
 import numpy as np
@@ -96,6 +95,7 @@ def frame(way, s):
     """Return x, z, left normal x, left normal z along the way."""
     def point(st):
         return np.column_stack([np.interp(st, way.s, v) for v in way.xy.T])
+    s = np.asarray(s)
     xy = point(s)
     delta = point(s + 2.5) - point(s - 2.5)
     side = delta[:, ::-1] * [1, -1] / np.maximum(.001, np.hypot(*delta.T)[:, None])
@@ -311,4 +311,3 @@ def survey(root, points, detail=None):
         for i,j in sorted(ground):
             photo(i*SPAN, j*SPAN, SPAN, SPAN, detail / (tag((i,j)) + '.js'), True)
     return Profiles(dem, occ, bgr, kerb, path, clear)
-

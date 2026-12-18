@@ -1,5 +1,5 @@
-import * as T from 'three'
-import {gunzipSync} from 'three/addons/libs/fflate.module.js'
+import * as T from '../../vendor/three/three.module.js'
+import {gunzipSync} from '../../vendor/three/fflate.module.js'
 
 // Relative upward light, one texel per square kilometre in the same world
 // frame as the clouds. Larger mip levels approximate wider footprints of

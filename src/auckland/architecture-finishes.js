@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from '../../vendor/three/three.module.js'
 
 // Interlocking concrete roof tiles, and narrow vertical battens on newer
 // homes. Generate the relief and the colour together so the overlap shadow
