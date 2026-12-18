@@ -2,6 +2,7 @@ import {clamp,hash,noise} from './world.js'
 import {landmark} from './architecture-landmarks.js'
 import {localCharacter} from './architecture-character.js'
 import {splitLevel} from './roof-levels.js'
+import {hallSites} from './architecture-hall-data.js'
 
 // Forms 0–3 curtain/ribbon/fin walls, 4 masonry, 5–6 apartments,
 // 7 industrial, 8 brick, 9 parking deck, 10 solid, 11–15 homes, 16 shop.
@@ -31,6 +32,9 @@ export function profile(m){
     return {...mark,podium,salt:((seed>>>13)&1023),height:mark.special==='vocoAnnex'?19.5:height,
       kind:usesShops?4:kind,title,central,residential:!mark.special&&kind===3,seed}
   }
+  const hall=kind===3&&r[15]!==false&&hallSites[id]
+  if(hall)return {form:10,podium:10,hall,body:0xc2c3c0,trim:0x424647,salt:(seed>>>13)&1023,
+    height,kind:4,title:hall.title,central,residential:false,seed,storey:5.541}
   const family=localCharacter(x,z)
   const characterRow=(family===7||family===8)&&height<16.4&&(kind===4||kind===5)
   const residential=kind===3||/apartments|residences|terraces|hotel/i.test(title)

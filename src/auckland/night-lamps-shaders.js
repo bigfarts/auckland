@@ -228,6 +228,9 @@ float lampVisibility(vec3 viewP,vec3 worldDelta,vec3 n){
   vec3 delta=mat3(viewMatrix)*worldDelta;
   vec3 start=viewP+mat3(viewMatrix)*n*.063;
   float blocked=0.;
+  // A distant blocker can span a metre of unresolved depth. Nearby,
+  // that tolerance projects a thin rail as a solid strip across a path.
+  float thickness=mix(.391,.923,smoothstep(5.,37.,range));
   // Finite receiver-to-lens rays. Suppress self-shadow and depths too
   // far in front of the ray to belong to a nearby branch or parked car.
   for(int j=0;j<LAMP_STEPS;j++){
@@ -239,7 +242,7 @@ float lampVisibility(vec3 viewP,vec3 worldDelta,vec3 n){
     if(rim>.498)break;
     float diff=-q.z-lampZ(uv);
     float gap=.071+.187*u+.00131*range;
-    float opacity=smoothstep(gap,2.4*gap,diff)*(1.-smoothstep(.81,2.42,diff));
+    float opacity=smoothstep(gap,2.08*gap,diff)*(1.-smoothstep(.93*thickness,1.947*thickness,diff));
     blocked=max(blocked,opacity*(1.-smoothstep(.419,.497,rim)));
   }
   return 1.-.72*blocked*(1.-smoothstep(30.,77.,range));

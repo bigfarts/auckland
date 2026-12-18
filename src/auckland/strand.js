@@ -124,16 +124,34 @@ export function strand(b){
   return hasCover?field:undefined
 }
 
-export function strandVertices(field,size,pos){
+export function strandVertices(field,size,pos,tone){
   const values=new Uint8Array(pos.length)
-  if(!field)return values
+  if(!field&&!tone)return values
   // Most vertices are on integer grid points. A small number of
   // additional points come from splitting the mesh at retaining walls.
-  for(let k=0;k<pos.length;k+=3){
+  if(field)for(let k=0;k<pos.length;k+=3){
     const i=Math.min(size,Math.max(0,Math.round(pos[k])))
     const j=Math.min(size,Math.max(0,Math.round(pos[k+2])))
     const v=(j*(size+1)+i)*3
     values[k]=field[v];values[k+1]=field[v+1];values[k+2]=field[v+2]
+  }
+  // Surveyed vertices carry two units of coverage. Native colour
+  // mixtures never exceed one. This preserves both the exact rock
+  // boundary and local seam contrast without another attribute.
+  if(tone)for(let i=0;i<tone.length;i++){
+    const t=tone[i]
+    if(!t)continue
+    const k=pos.length-3*(tone.length-i)
+    if(t<8){
+      const w=t*.125
+      values[k]=Math.round(values[k]+w*(255-values[k]))
+      values[k+1]=Math.round(values[k+1]+w*(128-values[k+1]))
+      values[k+2]=Math.round(values[k+2]+w*(127-values[k+2]))
+    }else{
+      values[k]=255
+      values[k+1]=Math.round((t-8)*255/55)
+      values[k+2]=255-values[k+1]
+    }
   }
   return values
 }

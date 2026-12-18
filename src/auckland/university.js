@@ -8,12 +8,13 @@ import {princesBuilding,princesArcade,princesFloor} from './university-princes.j
 import {nathanBuilding,nathanArcade,nathanFloor,nathanBlocked} from './university-nathan.js'
 import {campusBuilding,campusArcade,businessFloor,businessBlocked,businessMaterials} from './university-campus.js'
 import {campusFloor,campusBlocked} from './university-levels.js'
+import {hallBuilding} from './university-hall.js'
 
 const onCampus=(x,z)=>x>=1190&&x<=2460&&z>=-1160&&z<=240
 
 export function universityBuilding(b,m){
   return onCampus(m.x,m.z)&&(
-    clockBuilding(b,m)||nathanBuilding(b,m)||princesBuilding(b,m)||
+    clockBuilding(b,m)||nathanBuilding(b,m)||princesBuilding(b,m)||hallBuilding(b,m)||
     libraryBuilding(b,m)||scienceBuilding(b,m)||campusBuilding(b,m))
 }
 export function universityArcade(id,x,z,r){

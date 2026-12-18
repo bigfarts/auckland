@@ -15,6 +15,7 @@ import {trackNear} from './streetscape-track-grade.js'
 import {sealDistance} from './road-footprint.js'
 import {groundAt} from './streetscape-height.js'
 import {clinicX,clinicWalls} from './streetscape-eden.js'
+import {albanFront} from './streetscape-alban.js'
 import {localEdge,freeIntervals,lotLines} from './streetscape-lot-lines.js'
 import {inPlaza} from './streetscape-plaza-layout.js'
 import {gardenWall,wallTone} from './streetscape-masonry.js'
@@ -1099,6 +1100,7 @@ export function frontageFences(b,pad=0){
 export function boundaries(b,all){
   if(b.level===2&&!b.batches.has('far')&&!b.batches.has('paint'))return
   clinic(b)
+  albanFront(b)
   const paths=accessPaths(b,15)
   attachedSteps(b,paths)
   courtyards(b,paths)

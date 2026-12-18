@@ -1,4 +1,5 @@
 import * as T from '../../vendor/three/three.module.js'
+import {splitShore} from './shore-subdivide.js'
 import {strandVertices} from './strand.js'
 import {regionalSun} from './daylight.js'
 import {broadDaylight} from './outlook-sun.js'
@@ -244,11 +245,12 @@ export function landMesh(packet,chunk,mat){
   }
   let arrays={positions,uv,metric,raised,colour,normals,index}
   if(packet.retention)arrays=splitGround(arrays,packet.retention)
+  if(packet.ledges)arrays=splitShore(arrays,packet,chunk)
   const data=nearAlbert(chunk.x+s*.5,chunk.z+s*.5,s*.5)?splitAlbert(arrays,step):arrays
   const geo=new T.BufferGeometry()
   geo.setIndex(new T.BufferAttribute(data.index,1))
   geo.setAttribute('position',new T.BufferAttribute(data.positions,3))
-  geo.setAttribute('substrate',new T.BufferAttribute(strandVertices(packet.strand,s,data.positions),3,true))
+  geo.setAttribute('substrate',new T.BufferAttribute(strandVertices(packet.strand,s,data.positions,data.rockTone),3,true))
   geo.setAttribute('uv',new T.BufferAttribute(data.uv,2))
   geo.setAttribute('metric',new T.BufferAttribute(data.metric,2))
   geo.setAttribute('raised',new T.BufferAttribute(data.raised,1))

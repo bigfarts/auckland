@@ -2,6 +2,7 @@
 // motorway transfers, using the same surveys as the renderer.
 import assert from 'node:assert/strict'
 import {district} from './district.mjs'
+import {districtHeights} from './district-heights.mjs'
 import {District} from '../src/auckland/batch.js'
 import {spanMeshes} from '../src/auckland/terrain-spans.js'
 import {joinedSpans} from '../src/auckland/terrain-span-data.js'
@@ -13,6 +14,7 @@ import {groundAt} from '../src/auckland/streetscape-height.js'
 const {world,area}=district()
 const fw=world.motorways,bridges=world.bridges,ways=spanWays(bridges)
 let count=0,metres=0,walked=0,approaches=0,mitres=0,rendered=0,error=0
+let shared=0,dividers=0,profileError=0
 for(const row of joinedSpans){
   const parts=spanPieces(ways,row)
   assert(parts.length,'Missing paired edges '+row)
@@ -35,6 +37,7 @@ for(const pieces of bridges.decks.owners.values()){
   const x=mid*owner.tx+side*owner.nx,z=mid*owner.tz+side*owner.nz
   const b=new District(world,60*Math.floor(x/60),60*Math.floor(z/60),60,0,1)
   spanMeshes(b)
+  const surface=pieces.some(p=>p.kind>=4)?districtHeights([b]):null
   for(const batch of b.batches.values()){
     assert(batch.p.every(Number.isFinite)&&batch.n.every(Number.isFinite)&&batch.u.every(Number.isFinite))
     assert(batch.p.length===batch.n.length&&batch.p.length*2===batch.u.length*3)
@@ -45,6 +48,24 @@ for(const pieces of bridges.decks.owners.values()){
     assert(q.u>p.u&&Math.min(p.w,q.w)>-.00001&&Math.max(p.w,q.w)<9.401)
     count++
     metres+=q.u-p.u
+    if(s.kind>=4){
+      // Cast against the real surface in the middle of the interval.
+      // A path should be continuous, a busway separated by concrete.
+      const u=(p.u+q.u)*.5,v=(p.l+p.r+q.l+q.r)*.25
+      const x=u*tx+v*nx,z=u*tz+v*nz,y=(p.h+p.y+q.h+q.y)*.25
+      const hit=bridges.at(x,z,y-8,y,.01)
+      let highest=-Infinity
+      surface(x,z,(id,h)=>{highest=Math.max(highest,h)})
+      profileError=Math.max(profileError,Math.abs(hit.height+.052-highest))
+      if(s.kind===4){
+        assert.ok(Math.abs(highest-y)<.056,'Path crossfall '+[s.a.route.id,x,z,highest,y])
+        if(s.a.route.id===949121697)assert.ok(Math.abs(p.h-p.y)<.03,'Barrowcliffe footway dip')
+        shared+=q.u-p.u
+      }else{
+        assert.ok(highest>y+.77&&highest<y+1.04,'Missing divider '+[s.a.route.id,x,z,highest,y])
+        dividers+=q.u-p.u
+      }
+    }
     for(const t of [.05,.5,.95])for(const f of [.23,.51,.77]){
       const v=(p.l+p.w*f)*(1-t)+(q.l+q.w*f)*t
       const u=p.u*(1-t)+q.u*t
@@ -94,6 +115,10 @@ for(const [id,name] of Object.entries(streets)){
   }
 }
 assert(count>5500&&metres>13000&&mitres>5500&&walked>49000&&rendered>30000)
+assert.ok(shared>410&&dividers>628)
+assert.ok(profileError<.056,'Walking surface differs from the actual bridge by '+profileError)
+assert.ok(!joinedSpans.some(([a,b])=>a===763522261&&b===964808200||a===837306542),
+  'Double Northcote infill or an obstructed pontoon at Westhaven')
 assert(error<.042,'An elevated transfer is higher than the receiving road')
 
 // The south Newton Road junction has two curved arms over SH16.
@@ -169,4 +194,4 @@ for(const [x,z] of [[494,-405],[525,190],[7350,11203],[1113,-6338],[7864,6687],[
   }
 }
 assert(laneVertices>50)
-console.log({count,laneVertices,metres,mitres,rendered,walked,approaches,error,crossingStep})
+console.log({count,laneVertices,metres,mitres,rendered,walked,approaches,error,crossingStep,shared,dividers,profileError})

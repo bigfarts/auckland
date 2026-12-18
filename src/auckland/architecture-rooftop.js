@@ -1,4 +1,6 @@
 import {within,clamp,hash} from './world.js'
+import {coverTypes} from './roof-levels.js'
+import {roofCowl} from './roof-cowl.js'
 import {serviceRoof} from './architecture-plant.js'
 import {podium} from './architecture-podium.js'
 import {terrace,openDeck} from './architecture-terraces.js'
@@ -72,13 +74,14 @@ function daylight(b,q,width,depth,seed){
   }
 }
 
-function cabinet(b,q,width,depth,height,seed){
+function cabinet(b,q,width,depth,height,seed,sealed=false){
   const far=b.level===3
   if(far&&width*depth<7.7&&height<2.24)return
   if(q.curve>1.16||q.b-q.a>Math.max(1.348,height*1.147))return
   const {point:at,surface}=q
   const w=width*.5,d=depth*.5
-  const side=zinc[seed%5],lid=aluminium[(seed>>>9)%5]
+  const side=sealed?0xabb2b0:zinc[seed%5]
+  const lid=sealed?0xc9cecc:aluminium[(seed>>>9)%5]
   const wall=width*depth>62&&height>1.94
   const y=Math.max(q.b+.285,q.center+height)
   const l=q.a-.171
@@ -92,7 +95,7 @@ function cabinet(b,q,width,depth,height,seed){
   for(let k=0;k<4;k++){
     const j=(k+1)%4
     const length=k%2?depth:width
-    const grill=!wall&&((k%2===0)===(width>depth)||b.level<2&&(seed&1))
+    const grill=!sealed&&!wall&&((k%2===0)===(width>depth)||b.level<2&&(seed&1))
     const uv=far||!grill?null:[0,32,length,32,length,33,0,33]
     b.face(uv?'ventilation':'paint',side,bottom[k],bottom[j],top[j],top[k],uv,[.371,.371,.937,.937])
   }
@@ -100,7 +103,20 @@ function cabinet(b,q,width,depth,height,seed){
     b.face('paint',wall?lid:0x687072,...top)
     return
   }
-  const fans=!wall&&(seed%7!==1||height<1.95)
+  if(sealed&&b.level<2){
+    // Closed lids have a turned-down seam with a dark gap below it.
+    const seat=boundary(w+.012,d+.012,y-.092)
+    const edge=boundary(w+.029,d+.029,y-.073)
+    const cap=boundary(w+.029,d+.029,y+.019)
+    b.face('metal',lid,...cap)
+    for(let k=0;k<4;k++){
+      const j=(k+1)%4
+      b.face('paint',0x505456,seat[k],seat[j],edge[j],edge[k])
+      b.face('metal',lid,edge[k],edge[j],cap[j],cap[k])
+    }
+    return
+  }
+  const fans=!sealed&&!wall&&(seed%7!==1||height<1.95)
   if(fans){
     const m=clamp(Math.round(width/1.576),1,6)
     const n=clamp(Math.round(depth/1.576),1,6)
@@ -128,6 +144,7 @@ function measured(b,m,ring,holes,skin,layers,low,p){
   const units=m.r[13]
   const occupied=new Set()
   if(!units||p.special||m.r[6]===10)return occupied
+  const covers=coverTypes(m.s,m.r)
   const t=units[0]*Math.PI/720,c=Math.cos(t),s=Math.sin(t)
   const foot=ring.flat(),voids=holes.map(h=>h.flat())
   for(let k=1;k+4<units.length;k+=5){
@@ -138,7 +155,9 @@ function measured(b,m,ring,holes,skin,layers,low,p){
     const seed=hash(x,z,m.id)
     if(h){
       occupied.add(q.tier)
-      cabinet(b,q,w,d,h,seed)
+      const cover=covers[(k-1)/5]
+      if(cover==='r'||cover==='t')roofCowl(b,q,w,h,cover==='t')
+      else cabinet(b,q,w,d,h,seed,cover==='w')
     }else daylight(b,q,w,d,seed)
   }
   return occupied

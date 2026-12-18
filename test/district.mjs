@@ -8,6 +8,8 @@ import {Region} from '../src/auckland/world.js'
 import {District} from '../src/auckland/batch.js'
 import {unpackSheet} from '../src/auckland/archive.js'
 import {resetStreets} from '../src/auckland/intersection.js'
+import {decodeLedges} from '../src/auckland/shore-ledges.js'
+import {ledgeSheets} from '../src/auckland/shore-ledge-index.js'
 import {reefSheets} from '../src/auckland/shore-relation-index.js'
 
 const url=name=>new URL('../Auckland-data/'+name+'.js',import.meta.url)
@@ -25,6 +27,7 @@ export function district(){
       existsSync(url('earth/'+key))?read('earth/'+key):
       existsSync(url('grades/'+key))?read('grades/'+key):null)
     if(existsSync(url('parcels/'+key)))s.parcels=read('parcels/'+key)
+    if(ledgeSheets.has(key)&&existsSync(url('ledges/'+key)))s.ledges=decodeLedges(read('ledges/'+key))
     if(reefSheets.has(key)){
       reefs??=JSON.parse(read('reefs').toString())
       s.reefs=reefs[key]

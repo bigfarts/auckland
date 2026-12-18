@@ -8,16 +8,18 @@ import {district} from './district.mjs'
 import {outlook} from '../src/auckland/outlook-build.js'
 import {roofFixtures} from '../src/auckland/outlook-roof-fixtures.js'
 import {roofPages} from '../src/auckland/roof-levels-data.js'
-import {applyRoofLevels,oldRoofLevels,splitLevel} from '../src/auckland/roof-levels.js'
+import {applyRoofLevels,oldRoofLevels,splitLevel,coverTypes} from '../src/auckland/roof-levels.js'
 import {within,pathBounds} from '../src/auckland/world.js'
 import {roofUniforms} from '../src/auckland/architecture-roof-shader.js'
 import {profile} from '../src/auckland/architecture-elevation.js'
+import {rooftop} from '../src/auckland/architecture-rooftop.js'
+import {corners,edges} from '../src/auckland/roofs.js'
 import {packRoofs} from '../scripts/auckland/packed-roofs.mjs'
 
 const read=(key,folder)=>gunzipSync(Buffer.from(readFileSync(
   new URL('../Auckland-data/'+folder+'/'+key+'.js',import.meta.url),'utf8').split('"')[3],'base64'))
 const atlas=district()
-const stats={pages:0,sites:0,splits:0,panels:0,units:0,fitted:0,registration:0}
+const stats={pages:0,sites:0,splits:0,panels:0,units:0,cowls:0,lids:0,fitted:0,registration:0}
 for(const [key,[count,size,...records]] of Object.entries(roofPages)){
   const sheet=atlas.get(key)
   const {i,j}=sheet
@@ -55,7 +57,7 @@ for(const [key,[count,size,...records]] of Object.entries(roofPages)){
     }
     assert(added>0)
   }
-  for(const [id,,units,first,count,,shape,shift] of records){
+  for(const [id,,units,first,count,,shape,shift,covers] of records){
     const r=plan.get(id)
     assert(r,key+' '+id)
     stats.sites++
@@ -114,7 +116,43 @@ for(const [key,[count,size,...records]] of Object.entries(roofPages)){
       const isolated=r.slice()
       isolated[13]=units
       const fixtures=roofFixtures({x:sheet.x,z:sheet.z,b:[isolated]},city)
-      const support=(fixtures?.index.length||0)/30
+      if(covers){
+        assert.equal(covers.length,count)
+        assert.equal(coverTypes(sheet,isolated),covers)
+        assert.equal(coverTypes(sheet,r),covers.padStart((r[13].length-1)/5,'.'))
+        const stale=structuredClone(isolated)
+        stale[13][1]+=1
+        assert.equal(coverTypes(sheet,stale),'')
+        stats.lids+=covers.match(/w/g)?.length||0
+      }
+      const cowls=covers?.match(/[rt]/g)?.length||0
+      const support=((fixtures?.index.length||0)-54*cowls)/30
+      assert.equal(fixtures.position.length,36*count+18*cowls)
+      stats.cowls+=cowls
+      if(id===4101089){
+        // The two rows of round cowls are on the upper deck. The tighter
+        // mesh must clear the same plane, preserve the survey heights and
+        // retain the rounded silhouette without any fan graphics.
+        const ring=corners(r[1],sheet)
+        const layers=r[10].map(([h,path])=>({h:h*.1,path:corners(path,sheet).flat()}))
+        const m={id,r:isolated,s:sheet,...pathBounds(r[1],.1,sheet.x,sheet.z)}
+        const low=r[2]*.1
+        for(const level of [0,1,2,3]){
+          const tips=[]
+          const b={level,face(mat,col,a,d,c,e,uv,ao,n){
+            assert(['paint','metal'].includes(mat))
+            if(n)for(const v of n)assert(Math.abs(v.length()-1)<1e-6)
+            if(!e)tips.push(c)
+          }}
+          rooftop(b,m,edges(ring),ring,[],()=>low+r[3]*.1,layers,low,profile(m),true)
+          if(level===3){assert.equal(tips.length,0);continue}
+          for(let k=1;k<units.length;k+=5){
+            const x=sheet.x+units[k]*.1,z=sheet.z+units[k+1]*.1
+            const y=low+layers[0].h+units[k+4]*.1
+            assert(tips.some(([a,b,c])=>Math.hypot(a-x,b-y,c-z)<.001))
+          }
+        }
+      }
       assert.equal(support,count,'Unsupported rooftop equipment at '+id)
       stats.units+=count
       stats.fitted+=support
@@ -127,4 +165,5 @@ for(const [key,[count,size,...records]] of Object.entries(roofPages)){
 }
 assert(stats.panels>0&&stats.units>0&&stats.splits>0)
 assert.equal(stats.fitted,stats.units)
+assert(stats.cowls>=100&&stats.lids>=100)
 console.log(stats)

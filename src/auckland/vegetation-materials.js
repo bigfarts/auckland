@@ -55,6 +55,9 @@ export const needleRange=1.253
 // Connected swathes read as one silhouette well beyond the distance
 // at which a single shrub or clump can be resolved.
 export const bankRange=219
+// AKV2 stores the height in quarter metres. A 4.875 m tree rounds up
+// to 5 m and joins the long-range crowns, first visible at 273 m.
+export const tallTreeHeight=5-.25/2
 const levels=`
 uniform vec3 plantEye;
 uniform vec4 foliageRange;
@@ -69,7 +72,7 @@ void foliageCoverage(){
   float d=distance(root+vec3(0.,height*.36,0.),plantEye)/scale;
   foliageLevel=vec2(smoothstep(foliageRange.z,foliageRange.w,d),
                      smoothstep(foliageRange.x,foliageRange.y,d));
-  float limit=max(standRange,height<1.455?47.:height<4.753?77.:500.);
+  float limit=max(standRange,height<1.455?47.:height<${tallTreeHeight*.97}?77.:500.);
   foliageLevel.x=max(foliageLevel.x,smoothstep(limit-(standRange>178.&&standRange<300.?32.:14.),limit,d*scale));
 }
 `

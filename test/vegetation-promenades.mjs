@@ -71,7 +71,9 @@ for(const {x,z,street,pit,key} of sharedTrees){
     }
   }
 }
-assert.equal(keys.size,58)
+assert.equal(keys.size,59)
+assert.equal(sharedTrees.filter(t=>Math.hypot(t.x-1237,t.z+665)<4.84).length,2,
+  'Wellesley corner needs separate trees either side of Elliott Street')
 assert.equal(palms,4)
 const pots=[
   [1474.488,-1036.629,5.947],[1482.189,-1033.899,6.391],[1489.829,-1031.18,6.83],

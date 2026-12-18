@@ -169,9 +169,12 @@ https://www.greaterauckland.org.nz/2014/10/16/franklin-rd-upgrade-options/
 https://www.thestatesman.co.nz/work
 https://sites.bu.edu/cliveg/files/2023/10/leaf-optics-jacquemoud-ustin.pdf
 
-The appearance of pōhutukawa and kauri leaves follows the species descriptions and photographs in the New Zealand Plant Conservation Network.
+Pōhutukawa branches and aerial roots, and the foliage of pōhutukawa and kauri, draw on species descriptions and photographs from the New Zealand Plant Conservation Network.
 https://www.nzpcn.org.nz/flora/species/metrosideros-excelsa/
 https://www.nzpcn.org.nz/flora/species/agathis-australis/
+
+The fine growing tips of pōhutukawa aerial roots use photographs in the University of Auckland’s New Zealand Plants collection as visual references.
+https://www.nzplants.auckland.ac.nz/en/about/seed-plants-flowering/myrtaceae/metrosideros-excelsa.html
 
 The relative brightness of clipped grass, pasture and taller seed heads uses local photographs of Albert Park and Cornwall Park as visual references.
 https://www.myguideauckland.com/things-to-do/albert-park
@@ -679,3 +682,34 @@ https://www.flickr.com/photo.gne?id=52907140824
 Grafton Bridge lighting. The heritage listing describes the early electric street lights. The camera and colour checks use a photograph by waipushrink on Blipfoto as a visual reference. Lamp output and colour temperature are estimates.
 https://www.heritage.org.nz/list-details/16/Grafton%20Bridge
 https://www.blipfoto.com/entry/1932119
+
+Eastern Bays shared path and Kohimarama Yacht Club
+The Mission Bay and Kohimarama shoreline, launch ramp and club exterior use Auckland 2024 LiDAR and LINZ aerial overviews of BA32_1000_3616 to 3620. Wall and roof profiles, landings and decks interpolate between survey points. Individual blocks, sheltered openings, fittings, club signs and partly hidden details are inferred. These pages and photographs informed the reconstruction. No photographs are included.
+Kohimarama Beach and Tāmaki Drive
+https://www.tripideas.nz/place/kohimarama
+https://kohibeach.co.nz/
+https://www.saunacollective.co.nz/sauna-locations-list
+https://www.bayleys.co.nz/listings/residential/auckland/auckland/136a-kohimarama-road-kohimarama-1800788
+https://ourauckland.aucklandcouncil.govt.nz/news/2019/12/a-better-looking-beach-at-kohimarama/
+Kohimarama Yacht Club, including Live Sail Die photos on the club website
+https://kyc.org.nz/
+https://kyc.org.nz/club-hire/
+https://www.qsl.net/zl1aa/lhweekend.html
+https://sailone.co.nz/blogs/news/auckland-champs-2023-at-kohimarama-yacht-club
+https://www.yachtingnz.org.nz/clubs/yacht-club/kohimarama-yacht-club
+Proposed club extension, used to distinguish the proposal from the surveyed site
+https://www.landscapearchitecture.nz/landscape-architecture-aotearoa/2020/2/10/ccdiy4s31zpymgh294uoad8dxvaz9l
+https://nzila.co.nz/news/2020/02/consent-granted-for-kohimarama-yacht-club-upgrade
+
+Waipārūrū Hall, University of Auckland
+The two residential towers and shared podium use three surveyed footprints, LINZ 2024 Auckland surface elevations and 15 cm aerial photography. The wall treatment, 12 and 14 upper rows of bedroom windows, sloping white metal bays and entrance were interpreted from these published references. Glazing, room interiors, roof equipment, lighting and vehicle positions are estimates. No photographs are included.
+https://www.auckland.ac.nz/assets/on-campus/accommodation/resident-support/resident-handbooks/2024-resident-handbooks/Waiparuru%20Resident%20Handbook%202024.pdf#page=1
+https://www.ventuer.co/case-studies/waiparuru-hall-student-accommodation
+https://cdn.architecturenow.co.nz/articles/winners-of-the-2020-nz-building-industry-awards-announced/
+https://wam.studio/work/waiparuru-hall
+https://harrows.com.au/project/waiparuru-hall-au/
+
+Kohimarama intertidal ledge
+The raised stone platform uses classified ground returns from the Auckland 2024 LiDAR survey (Part 1, Woolpert via OpenTopography and LINZ, CC BY 4.0). Residual heights are interpolated at one-third metre intervals over the existing one-metre terrain. Small-scale variations in LINZ aerial lightness inform the joint shading. The tide, surface texture and fine fissures are simulated.
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3619.laz
+https://nz-imagery.s3.ap-southeast-2.amazonaws.com/auckland/auckland_2024_0.075m/rgb/2193/BA32_1000_3619.tiff

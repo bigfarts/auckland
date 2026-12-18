@@ -33,6 +33,20 @@ export function applyRoofLevels(i,j,buildings){
   }
 }
 
+// Keep the visual survey aligned to its exact suffix. A roof may already
+// have had older plant, so never address the additions by absolute index.
+export function coverTypes(sheet,r){
+  const plant=r[13]
+  if(!sheet||!plant||plant.length<16)return ''
+  const page=roofPages[sheet.x/1200+'_'+sheet.z/1200]
+  const change=page?.find((v,k)=>k>1&&v[0]===r[0])
+  if(!change?.[8])return ''
+  const units=change[2],start=plant.length-units.length
+  if(start<0||start%5||units[0]!==plant[0])return ''
+  for(let k=1;k<units.length;k++)if(plant[start+k]!==units[k])return ''
+  return change[8].padStart((plant.length-1)/5,'.')
+}
+
 export function splitLevel(sheet,row){
   if(!sheet||row[10]?.length!==1||row[8])return false
   const page=roofPages[sheet.x/1200+'_'+sheet.z/1200]

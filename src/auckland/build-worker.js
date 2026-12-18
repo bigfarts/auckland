@@ -32,6 +32,7 @@ self.onmessage=({data})=>{
       if(data.pasture)s.pasture=data.pasture
       if(data.parcels)s.parcels=data.parcels
       if(data.reefs)s.reefs=data.reefs
+      if(data.ledges)s.ledges=data.ledges
       region.tiles.set(keyOf(s.i,s.j),s)
       resetStreets(region)
       return
@@ -72,6 +73,7 @@ self.onmessage=({data})=>{
     if(base){
       obj.base=base
       if(base.strand)transfer.push(base.strand.buffer)
+      if(base.ledges)for(const a of Object.values(base.ledges))transfer.push(a.buffer)
       transfer.push(base.mask.buffer,base.heights.buffer,base.tint.buffer,base.slopes.buffer)
     }
     obj.ms=performance.now()-t

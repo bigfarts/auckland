@@ -31,7 +31,7 @@ assert(records.size>=160&&holes>100)
 
 // A local script envelope can be absent in an older offline survey.
 // Load two adjacent sheets in parallel, with and without the index.
-for(const missing of [false,true]){
+for(const [missing,missingLedges] of [[false,false],[true,true],[false,true]]){
   const archive=new Archive()
   const old=globalThis.document
   let requests=0
@@ -40,6 +40,7 @@ for(const missing of [false,true]){
     createElement:()=>({dataset:{},remove(){}}),
     head:{appendChild(el){
       queueMicrotask(()=>{
+        if(missingLedges&&el.dataset.aucklandData.startsWith('ledges/'))return el.onerror()
         if(el.dataset.aucklandData==='reefs'){
           requests++
           if(missing)return el.onerror()
@@ -56,12 +57,17 @@ for(const missing of [false,true]){
     assert.equal(requests,1)
     for(const s of pages){
       assert.equal(!!s.reefs,!missing)
+      if(s.i===7)assert.equal(!!s.ledges,!missingLedges)
       if(missing)continue
       // Worker rollovers must not consume the copy on the main thread.
       const send=()=>Stream.prototype.sendSheet.call({light:{}},{
         postMessage(value,transfer){
           const sheet=structuredClone(value,{transfer})
           assert(sheet.reefs.some(r=>r[1]===12822108))
+          if(s.i===7){
+            assert.equal(!!sheet.ledges,!missingLedges)
+            if(sheet.ledges)assert(sheet.ledges[0].field.some(v=>v>>6))
+          }
         }
       },s)
       send();send()

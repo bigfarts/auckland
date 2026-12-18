@@ -10,6 +10,9 @@ import {retailWalk} from './architecture-walk.js'
 import {canopyProfile} from './architecture-awning.js'
 import {publicShell} from './architecture-public-data.js'
 import {landmark} from './architecture-landmarks.js'
+import {hallSites} from './architecture-hall-data.js'
+import {hallLayout} from './architecture-hall-plan.js'
+import {localHall} from './architecture-hall-front.js'
 
 const shoppingBlocks=new WeakMap()
 const large=m=>m.r[6]===4&&m.id!==3831787&&m.id!==4679111&&m.id!==3674234&&Math.max(m.c-m.a,m.d-m.b)>95.6&&!bridgeClearances.has(m.id)
@@ -77,7 +80,13 @@ export function localShopfronts(b){
   // The world index stores buildings by centre. Include the opposite
   // side of a sheet boundary for the few especially deep footprints.
   for(const m of b.region.houses(b.cx,b.cz,b.size*.5+113,true)){
-    if(!large(m)||m.a>=farX||m.b>=farZ||m.c<b.ox||m.d<b.oz)continue
+    if(m.a>=farX||m.b>=farZ||m.c<b.ox||m.d<b.oz)continue
+    if(m.r[6]===3&&hallSites[m.id]){
+      const p=profile(m)
+      localHall(b,m,p,hallLayout(b,m,p))
+      continue
+    }
+    if(!large(m))continue
     const block=shoppingBlock(b,m)
     if(!block)continue
     const {fronts,low,p}=block

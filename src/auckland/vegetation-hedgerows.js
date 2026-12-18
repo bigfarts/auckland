@@ -23,7 +23,7 @@ export function touchesLotFence(site,x,z,r){
   return false
 }
 
-function gardenWalls(b,world){
+export function gardenWalls(b,world){
   const walls=Array.from(lotLines(world,b.cx,b.cz,b.size*.5+16,1))
   const sides=walls.length
   walls.push(...frontageFences(b,16))

@@ -21,6 +21,7 @@ import {station,townClock} from './architecture-heritage.js'
 import {railFronts} from './architecture-porters.js'
 import {neighbourhoodShop} from './architecture-neighbourhood.js'
 import {grandEntrance} from './architecture-public-grand.js'
+import {hallShell} from './architecture-hall-shell.js'
 
 import {ledge,rib} from './architecture-trims.js'
 
@@ -187,6 +188,7 @@ export function commercial(b,m,outline,lines,low,under,colour){
   const walk=retailWalk(m,b.region)
   if(walk.cover)return
   const p=apartmentProfile(m,profile(m))
+  if(p.hall)return hallShell(b,m,low,p,colour)
   if(kind===1||kind===2){
     const shops=neighbourhoodShop(b,m,outline,lines,low,under,colour,p)
     if(shops){

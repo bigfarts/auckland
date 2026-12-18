@@ -14,6 +14,7 @@ import {parkingSurface} from '../src/auckland/parking-surface.js'
 import {depotMesh} from '../src/auckland/terrain-depot.js'
 import {depotBlocked,depotFloor,tower,south} from '../src/auckland/terrain-depot-plan.js'
 import {parkingLip,aoteaParcel,cook,elliott,aotea} from '../src/auckland/terrain-parking.js'
+import {PlantingSite,resolvedTrees} from '../src/auckland/vegetation-sites.js'
 
 const {area,get,world}=district()
 area(1451,-689,942)
@@ -163,4 +164,39 @@ for(const lod of [0,1,2]){
   }
 }
 assert.ok(step<.11)
+
+// The same Mayoral Drive sheet contains the new pedestrian court.
+// Check the glass sill, both sides of the planter and the stair opening.
+// One close sample per centimetre across the final edge of each tread
+// catches any remaining projection of either retaining shelf.
+close(ground(1378.59,-413.57)+.132,26.97,.011,['UniLodge'])
+close(ground(1389.7845,-423.571125),26.89955,.012,['Campbell House'])
+close(ground(1375.85,-413),26.838,.018,['planter'])
+close(ground(1375.34,-413),25.934,.046,['Lorne Street'])
+const run=Math.hypot(2.55,1.55)
+const crown=[...resolvedTrees(new PlantingSite(grid(1389,-402)))].find(t=>t.key===2146379794)
+assert.ok(crown,'Missing tree overlooking the stair')
+assert.ok((crown.x-1385.15)*2.55+(crown.z+402.55)*1.55>run*7.24,'Tree on upper landing')
+close(crown.x+crown.dx,1391,.012,['canopy'])
+close(crown.z+crown.dz,-402.5,.012,['canopy'])
+for(let i=-1;i<=9;i++)for(let j=0;j<=492;j++){
+  const t=i===9?4.12:(i+1)*run/9-.001,v=j*.01
+  const x=1383.872+(2.55*t+1.55*v)/run
+  const z=-400.448+(1.55*t-2.55*v)/run
+  const y=27.383+Math.min(i+1,9)*1.429/9
+  const d=y-ground(x,z)-.132
+  assert.ok(d>(i<0?.016:.054)&&d<.208,'Lorne step '+[i,x,z,d])
+  probes++
+}
+for(let i=-6;i<=3;i++){
+  let last
+  for(let j=4;j<=95;j++){
+    const x=1387.5+(4*i+.1*j)/Math.sqrt(17),z=-423+(.4*j-i)/Math.sqrt(17)
+    const h=ground(x,z)
+    if(last!=null)close(h,last,.012,[i,j])
+    last=h
+    probes++
+  }
+}
+
 console.log({bays,probes,stairs,step:+step.toFixed(4)})

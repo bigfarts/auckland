@@ -20,6 +20,7 @@ import {portersBeds} from './vegetation-porters.js'
 import {stationGrasses} from './vegetation-rail.js'
 import {plantContacts} from './vegetation-contact.js'
 import {treePacket,treeForm} from './vegetation-packet.js'
+import {tallTreeHeight} from './vegetation-materials.js'
 import {trunkSize} from './vegetation-species.js'
 import {understory,perchedAstelia} from './vegetation-understory.js'
 import {PlantingSite,resolvedTrees} from './vegetation-sites.js'
@@ -73,7 +74,7 @@ export function fittedTree(site,corrected){
 export function treesIn(b,pack=false){
   const site=new PlantingSite(b)
   for(const corrected of resolvedTrees(site)){
-    if(b.level===2&&corrected.h<4.9&&!corrected.wet)continue
+    if(b.level===2&&corrected.h<tallTreeHeight&&!corrected.wet)continue
     if(corrected.mast){
       highMast(b,corrected,corrected.y)
       continue

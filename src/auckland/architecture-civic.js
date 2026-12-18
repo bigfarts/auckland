@@ -5,6 +5,7 @@ import {bandstand} from './vegetation-rotunda.js'
 import {stationRoof} from './station-plans.js'
 import {portStructure} from './architecture-port.js'
 import {airportBuilding} from './airport-build.js'
+import {kohimaramaClub} from './coastal-kohi-club.js'
 import {ferryBuilding} from './ferry-architecture.js'
 import {universityBuilding} from './university.js'
 import {publicBuilding} from './architecture-public.js'
@@ -137,6 +138,7 @@ export function civic(b,m,outline,lines,base){
   if(portStructure(b,m,base))return true
   if(airportBuilding(b,m))return true
   if(ferryBuilding(b,m))return true
+  if(m.id===3948189){kohimaramaClub(b);return true}
   if(universityBuilding(b,m))return true
   if(glenfield(b,m))return true
   if(m.id===3973441||m.id===3928810||m.id===3928808){
@@ -156,7 +158,7 @@ export function civic(b,m,outline,lines,base){
   else if(m.id===3951360||m.id===3951925||m.id===3951926) edenPark(b,m)
   else if(m.x>341&&m.x<528&&m.z>136&&m.z<298)return westernShops(b,m,lines,base)
   else if(m.x>560&&m.x<675&&m.z>78&&m.z<244)return easternShops(b,m,lines,base)
-  else if(m.x> -310&&m.x< -70&&m.z>2700&&m.z<3250)return dominion(b,m,outline,lines,base)
+  else if(m.id!==3967772&&m.x> -310&&m.x< -70&&m.z>2700&&m.z<3250)return dominion(b,m,outline,lines,base)
   else return publicBuilding(b,m,outline,lines,base)
   return true
 }

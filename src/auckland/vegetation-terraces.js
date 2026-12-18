@@ -31,6 +31,15 @@ const assigned=new Set([...road.map(a=>a.key),3636993158,
   912967529,1399719436,416247152,616867621])
 export const terraceReturn=t=>t.x>620&&t.x<1300&&t.z> -867&&t.z< -596&&assigned.has(t.key)
 
+// At the Lorne Street landing the BA32_1000_3703 crown spans the
+// stair, through sidewalk and upper verge. The entrance photograph
+// places the trunk on the kerb side. Keep the surveyed crown in place.
+export function terraceRoot(t,free){
+  if(t.key!==2146379794||t.x!==1390.5||t.z!==-400.5)return
+  const x=1393.37,z=-401.39
+  if(free(x,z))return {x,z,beside:true}
+}
+
 export function* cookCanopy(site,r){
   const b=site.block
   if(Math.abs(b.cx-684)>r+56||Math.abs(b.cz+638)>r+24)return

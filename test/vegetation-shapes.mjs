@@ -2,6 +2,9 @@
 // Check the geometry before instancing, then use the actual survey positions
 // and the worker's transforms to check clearance at street level.
 import assert from 'node:assert/strict'
+import {Ray,Vector3} from '../vendor/three/three.module.js'
+import {Surface,tint} from '../src/auckland/vegetation-geometry.js'
+import {grownForks} from '../src/auckland/vegetation-callus.js'
 import {district} from './district.mjs'
 import {treesIn} from '../src/auckland/forest.js'
 import {District} from '../src/auckland/batch.js'
@@ -100,6 +103,30 @@ function checkShoots(form,model){
   }
   assert(extended>0,form+' missing long laterals')
 }
+// A downward-growing aerial root may project against a bright sky.
+// Check that it starts inside the carved arm, even on the reduced
+// mesh and where the lower crown rises to clear a public footway.
+function checkAerialRoots(form,{cfg,limbs},level){
+  const out=new Surface()
+  grownForks(out,cfg.form,level,cfg,tint(cfg.bark))
+  const ray=new Ray(new Vector3(),new Vector3(.193,.59,.731).normalize())
+  const a=new Vector3(),b=a.clone(),c=a.clone(),hit=a.clone()
+  const roots=limbs.filter(m=>m.aerial)
+  assert(roots.length,form+' lost its aerial roots')
+  for(const {path} of roots){
+    for(let i=1;i<path.length;i++)assert(path[i].y<path[i-1].y&&path[i].y>0)
+    ray.origin.copy(path[0])
+    let crossings=0
+    for(let j=0;j<out.i.length;j+=3){
+      a.fromArray(out.p,3*out.i[j])
+      b.fromArray(out.p,3*out.i[j+1])
+      c.fromArray(out.p,3*out.i[j+2])
+      if(ray.intersectTriangle(a,b,c,false,hit))crossings++
+    }
+    assert.equal(crossings%2,1,form+' detached aerial root at LOD '+level)
+  }
+}
+
 function checkTree(form,parts,level){
   const [[wood],[leaves]]=parts,p=wood.attributes.position.array
   const q=leaves.attributes.position.array
@@ -117,6 +144,7 @@ function checkTree(form,parts,level){
   if(level===1&&form.startsWith('vault'))checkSupports(form,shapes.get(form).limbs,wood)
   const model=shapes.get(form)
   if(!level&&model?.cfg.atlas===1&&model.tips)checkShoots(form,model)
+  if(level<2&&model?.cfg.sea)checkAerialRoots(form,model,level)
   if(level||model?.cfg.atlas!==0)return
 
   // Seasonal buds use negative texture coordinates. A shared edge

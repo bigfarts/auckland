@@ -7,7 +7,7 @@ import {dwelling,housePeriod} from './architecture-front.js'
 import {attachedCandidate} from './architecture-attached.js'
 import {landmark} from './architecture-landmarks.js'
 import {terrace} from './architecture-terraces.js'
-import {splitLevel} from './roof-levels.js'
+import {coverTypes,splitLevel} from './roof-levels.js'
 
 const code=(i,j)=>i*65536+j
 function candidates(sheet){
@@ -20,13 +20,15 @@ function candidates(sheet){
     if(landmark(m.x,m.z,m.id)||terrace(m))continue
     const house=dwelling(r)
     if(house&&(!r[8]||r[4]-r[3]<2||plant.length!==6))continue
+    const covers=coverTypes(sheet,r)
     const i=Math.floor(m.x/60),j=Math.floor(m.z/60)
     const t=plant[0]*Math.PI/720,c=Math.cos(t),s=Math.sin(t)
     for(let k=1;k+4<plant.length;k+=5){
       const u=plant[k],v=plant[k+1],h=plant[k+4]*.1
       let w=plant[k+2]*.1,d=plant[k+3]*.1
       if(h<.4||!within(r[1],u,v))continue
-      let paint=0x848c8e
+      const cover=covers[(k-1)/5]
+      let paint=cover==='w'?0xaab2b2:0x848c8e
       if(house){
         // Same minimum clearance, chimney pot/steel flue choice and
         // section as the walking renderer's level 2 chimney().
@@ -50,7 +52,7 @@ function candidates(sheet){
       if(!byCell.has(key))byCell.set(key,{faces:[],objects:[]})
       byCell.get(key).objects.push({
         i,j,c,s,x:(u*.1-600)*32,z:(v*.1-600)*32,
-        w:w*16,d:d*16,h:h*32,house,paint,
+        w:w*16,d:d*16,h:h*32,house,paint,cover,
         bottom:32*((r[2]+low)*.1-.86),top:32*((r[2]+height)*.1+.4)
       })
     }
@@ -100,16 +102,34 @@ export function roofFixtures(sheet,city){
     }
     if(lo<obj.bottom||hi>obj.top||hi-lo>Math.max(29,.96*h)||hi>y+h-4)continue
     const m=pos.length/3
-    const ring=(level,tint,shade)=>{
-      for(const [px,pz] of plan){
-        pos.push(Math.round(px),Math.round(level),Math.round(pz))
-        owners.push(obj.i,obj.j)
-        rgb.push(Math.round((tint>>16)*shade),Math.round((tint>>8&255)*shade),Math.round((tint&255)*shade),18)
+    const emit=(px,pz,level,tint,shade)=>{
+      pos.push(Math.round(px),Math.round(level),Math.round(pz))
+      owners.push(obj.i,obj.j)
+      rgb.push(Math.round((tint>>16)*shade),Math.round((tint>>8&255)*shade),Math.round((tint&255)*shade),18)
+    }
+    if(obj.cover==='r'||obj.cover==='t'){
+      // Three rings retain the narrow collar and a rounded crown. No
+      // additional batch or texture is needed for the surveyed cowls.
+      const aged=obj.cover==='t'
+      const base=aged?0x65645f:0x8e9a9d,cap=aged?0x979487:0xc6cdce
+      const levels=[[.56,lo-5,base,.51],[1,y+.57*h,base,.86],[.74,y+h,cap,1]]
+      for(const [r,level,tint,shade] of levels)for(let k=0;k<6;k++){
+        const a=k*Math.PI/3
+        emit(x+r*w*Math.cos(a),z-r*d*Math.sin(a),level,tint,shade)
       }
+      for(let j=m;j<m+12;j+=6)for(let k=0;k<6;k++){
+        const l=j+k,n=j+(k+1)%6
+        idx.push(l,n,n+6,l,n+6,l+6)
+      }
+      for(let k=1;k<5;k++)idx.push(m+12,m+12+k,m+13+k)
+      continue
+    }
+    const ring=(level,tint,shade)=>{
+      for(const [px,pz] of plan)emit(px,pz,level,tint,shade)
     }
     ring(lo-7,paint,.46)
     ring(y+h,paint,.923)
-    ring(y+h,house?0x796457:0x565f61,1)
+    ring(y+h,house?0x796457:obj.cover==='w'?0xc9cecc:0x565f61,1)
     for(let k=0;k<4;k++){
       const l=m+k,n=m+(k+1)%4
       idx.push(l,n,n+4,l,n+4,l+4)

@@ -8,11 +8,12 @@ import {fileURLToPath} from 'node:url'
 import {gunzipSync} from 'node:zlib'
 import {amendedCanopy,readCanopyChanges} from '../src/auckland/canopy-changes.js'
 import {groveData,readGroveMix} from '../src/auckland/outlook-vegetation-data.js'
-import {groveMaterials,crowns} from '../src/auckland/outlook-canopy.js'
+import {canopyCentre,groveMaterials,crowns} from '../src/auckland/outlook-canopy.js'
 import {forest} from '../src/auckland/outlook-build.js'
 import {hash} from '../src/auckland/world.js'
 import {palmSites} from '../src/auckland/vegetation-palm-survey.js'
-import {treeAxes} from '../src/auckland/vegetation-packet.js'
+import {treeAxes,treePacket} from '../src/auckland/vegetation-packet.js'
+import {tallTreeHeight} from '../src/auckland/vegetation-materials.js'
 
 const localAssets=Object.create(null)
 const native=globalThis.DecompressionStream
@@ -73,10 +74,23 @@ try{
   // The forest pine carries its sprays higher than an open-grown pine.
   // Mature Norfolk pines also have a second, elevated whorl of branches.
   const centre=i=>moments[i]/densities[i]
+  assert.equal(canopyCentre.length,densities.length)
+  for(let i=0;i<canopyCentre.length;i++)assert(Math.abs(canopyCentre[i]-centre(i))<.00051,'Atlas profile '+i)
   assert(centre(12)>centre(4)+.05)
   assert(centre(13)>centre(5)+.1)
   assert(centre(17)>centre(16)&&centre(16)>centre(7))
   assert(centre(19)<centre(18)&&centre(18)<centre(7))
+
+  // Compare the unrounded survey height with the worker packet, the
+  // shader's .97-scaled frame and the quarter-metre skyline record.
+  for(const h of [4.75,4.87499,4.875,4.87501,4.89,4.9,5]){
+    const t={x:0,y:0,z:0,dx:0,dz:0,h,key:47,rx:2,rz:2,light:12,form:'thicket'}
+    const [{data}]=treePacket([t],1)
+    const short=Math.round(h*4)<20
+    assert.equal(h<tallTreeHeight,short)
+    assert.equal(Math.fround(data[5]*10)<Math.fround(tallTreeHeight*.97),short)
+    assert.equal(data[25],short?78**2:500**2)
+  }
 
   // Recover both sizes of fan palm from their real packed bearing
   // and height. These stems can move a little to clear a footway.

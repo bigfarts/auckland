@@ -121,7 +121,7 @@ export function replacedSeaWall(m){
 // at each headland. The isolated access at 8027 traverses a rock shelf.
 export function seaFace(x){
   const reach=(a,c)=>Math.max(0,Math.min(1,(x-a)*.09,(c-x)*.089))
-  return Math.max(reach(7586,8022),reach(8042,8149),reach(8792,9164))
+  return Math.max(reach(7586,8022),reach(8042,8149),reach(8800,9164))
 }
 
 

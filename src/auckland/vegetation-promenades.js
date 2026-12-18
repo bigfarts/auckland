@@ -9,6 +9,9 @@ import {hash,jitterSeed} from './world.js'
 const rows=[
   ['Elliott',[
     [6.6,-3.34,12.26,4.88,3.73,'broad'],
+    // At the Wellesley end a continuous crown spans both sides.
+    // The second stem stands outside the Stables and leans east.
+    [7.141,2.792,12.337,6.371,2.871,'lime',.962],
     [37.62,3.39,11.9,5.41,3.1,'lime'],
     [50.14,3.43,12.49,5.917,3.14,'plane'],
     [56.94,3.39,12.68,5.94,3.11,'lime'],
@@ -96,14 +99,15 @@ function frame(name,u,v){
   return {x:s.x+s.tx*t+s.tz*v,z:s.z+s.tz*t-s.tx*v,yaw:Math.atan2(-s.tz,s.tx)}
 }
 
-export const sharedTrees=rows.flatMap(([street,trees])=>trees.map(([u,v,h,rx,rz,form])=>{
+export const sharedTrees=rows.flatMap(([street,trees])=>trees.map(([u,v,h,rx,rz,form,lean])=>{
   const {x,z,yaw}=frame(street,u,v)
   const key=hash(x,z,99308),rand=jitterSeed(key)
   const palm=form==='nikau'
   const pit=palm?.858:h>10.2?1.414:h>7.75?1.242:1.084
   const radial=Math.min(.123*h,.237)
   return {x,z,h,rx,rz,form,key,street,reference:true,beside:true,
-    dx:rand(-radial,radial),dz:rand(-radial,radial),
+    dx:lean?lean*Math.sin(yaw):rand(-radial,radial),
+    dz:lean?lean*Math.cos(yaw):rand(-radial,radial),
     yaw:yaw+(key&1?Math.PI:0),light:rand(7.915,9.946),pit,
     kind:palm?4:1,raised:!palm}
 }))

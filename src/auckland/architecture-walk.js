@@ -19,6 +19,7 @@ import {kioskWall,kiosks} from './quay-plaza.js'
 import {clamp,within,nearSegment} from './world.js'
 import {surveyedAwnings} from './architecture-awning-data.js'
 import {commercialUse} from './architecture-retail-use.js'
+import {hallSites} from './architecture-hall-data.js'
 import {edges,corners} from './roofs.js'
 import {overhangWalk} from './architecture-overhang.js'
 
@@ -72,8 +73,8 @@ function offset(a,c,u,v){
 function plan(m,world){
   const p=corners(m.r[1],m.s),walls=edges(p)
   if(walls.length<3||walls.length!==p.length)return empty
-  const measured=inset[m.id]
-  const survey=measured?null:surveyedAwnings[m.id]
+  const measured=inset[m.id]||hallSites[m.id]?.inset
+  const survey=inset[m.id]?null:surveyedAwnings[m.id]
   const inward=walls.map((e,i)=>measured?measured[i]||0:roadRoom(world,e)||0)
   if(survey)for(const [i,depth]of survey){
     if(!walls[i])continue
@@ -119,7 +120,7 @@ function plan(m,world){
 }
 
 export function retailWalk(m,world){
-  if(m.r[6]!==4&&m.id!==3968089&&!inset[m.id]&&!surveyedAwnings[m.id]&&!commercialUse(m.r))return empty
+  if(m.r[6]!==4&&m.id!==3968089&&!inset[m.id]&&!surveyedAwnings[m.id]&&!hallSites[m.id]?.inset&&!commercialUse(m.r))return empty
   if(!plans.has(m))plans.set(m,plan(m,world))
   return plans.get(m)
 }

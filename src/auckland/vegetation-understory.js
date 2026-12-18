@@ -13,6 +13,7 @@ import {industrialBeds} from './vegetation-industrial.js'
 import {alongAvenue} from './vegetation-measured.js'
 import {species} from './vegetation-species.js'
 import {propertyHedges,touchesLotFence} from './vegetation-hedgerows.js'
+import {frontageHedges} from './vegetation-frontage.js'
 import {lowerCanopy} from './vegetation-lower-canopy.js'
 import {gardenAccents} from './vegetation-garden.js'
 import {riparian} from './vegetation-riparian.js'
@@ -394,7 +395,9 @@ function banks(site,islands){
       if(occupied&&form==='scrub')h=rnd(1.379,3.33)
       const r=h*shape[form]*rnd(.84,1.24)
       const light=(occupied?4:7)+rnd(-1,4)
-      const placed=place(site,form,x,z,h,r,{light,margin:deep?r*.65:r*.91})
+      // Keep incidental return estimates out of the established plants
+      // already resolved for a garden. Wild banks still grow together.
+      const placed=place(site,form,x,z,h,r,{light,margin:deep?r*.65:r*.91,exclusive:!deep})
       if(!placed||!deep||!b.quality)continue
       const extra=cut?3:rnd()<.624?1:2
       for(let j=0;j<extra;j++){
@@ -414,6 +417,7 @@ export function understory(site){
   reserveScrub(site,place)
   riparian(site,place)
   propertyHedges(site,place)
+  frontageHedges(site,place)
   if(b.level>=2)return
   mapped(site)
   lowerCanopy(site,place)

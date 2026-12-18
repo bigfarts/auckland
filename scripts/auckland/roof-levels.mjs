@@ -4,6 +4,7 @@
 import {readFileSync,writeFileSync} from 'node:fs'
 import {gunzipSync,gzipSync} from 'node:zlib'
 import {packRoofs} from './packed-roofs.mjs'
+import {roofCovers} from './roof-covers.mjs'
 import {pathBounds,hash,within,nearSegment} from '../../src/auckland/world.js'
 import {withSeed} from '../../src/mesh.js'
 import {roofColour} from '../../src/auckland/homes.js'
@@ -42,7 +43,7 @@ function locate(block,p,n){
   if(start>=0)return [start,count,shapeHash(p,n,start,count)]
 }
 
-const stats={pages:0,proposed:0,matches:0,splits:0,vents:0,sites:0,points:0,
+const stats={pages:0,proposed:0,matches:0,splits:0,vents:0,cowls:0,closed:0,sites:0,points:0,
   old:0,after:0,removed:0,inserted:0,skipped:0}
 function evaluate(m,skin,plan){
   const [lo,hi,upper,checks]=plan
@@ -126,7 +127,7 @@ for(const key of Object.keys(input).sort()){
     let plan=proposed
     const assessment=plan&&evaluate(m,skin,plan)
     if(!assessment)plan=null
-    const extra=measured(m,skin,plan,vents)
+    const [extra,covers]=roofCovers(id,measured(m,skin,plan,vents),shift)
     if(!plan&&!extra)continue
     const row=[id,source,extra||null]
     const colour=withSeed(hash(m.x,m.z,id),()=>roofColour(r[5]))
@@ -154,6 +155,11 @@ for(const key of Object.keys(input).sort()){
     if(extra){
       stats.vents+=(extra.length-1)/5
       row[7]=[...shift,colour]
+      if(covers){
+        row[8]=covers
+        stats.cowls+=covers.match(/[rt]/g)?.length||0
+        stats.closed+=covers.match(/w/g)?.length||0
+      }
     }
     stats.sites++
     page.push(row)

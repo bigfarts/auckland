@@ -77,6 +77,17 @@ def sweep(volume, origin, branch):
     ring = np.asarray(branch["profile"], dtype="f4")
     points, radii = ring[:, :3], ring[:, 3]
     base = branch["base"]
+    # The lower pōhutukawa limbs have a few deep, winding ribs that
+    # continue the buttresses out into the secondary stems. Measure angle
+    # around the long axis of each limb so oblique ribs remain aligned.
+    fluted = branch.get("fluted") and not base and radii.max() > .075
+    if fluted:
+        axis = points[-1]-points[0]
+        axis /= np.linalg.norm(axis)
+        ref = np.array([1,0,0] if abs(axis[0]) < .8 else [0,0,1], dtype="f4")
+        tangent = np.cross(axis, ref)
+        tangent /= np.linalg.norm(tangent)
+        side = np.cross(tangent, axis)
     phase = np.float32(branch["phase"])
     # Smooth-union only across distinct limbs. Successive samples of
     # one curve use nearest-distance to avoid inflating a sinuous elbow.
@@ -107,6 +118,14 @@ def sweep(volume, origin, branch):
             factor = 1+grain*(.77+1.27*np.exp(-np.maximum(h, 0)*3.29))
             signed = np.sqrt(dx*dx+dz*dz)-radius*factor+1.31*np.abs(dy)
         else:
+            if fluted:
+                angle = np.arctan2(side[0]*dx+side[1]*dy+side[2]*dz,
+                                   tangent[0]*dx+tangent[1]*dy+tangent[2]*dz)
+                h = a[1]+y
+                grain = (.078*np.cos(3*angle+phase+.924*h)
+                         + .074*np.sin(5*angle-phase+.873*h)
+                         + .033*np.cos(8*angle-.816*h))
+                radius = radius*(1+grain)
             signed = np.sqrt(dx*dx+dy*dy+dz*dz)-radius
         slab = own[block(start-low, finish-low)]
         np.minimum(slab, signed, out=slab)
@@ -219,6 +238,9 @@ def main():
                      4188 if key in {'fig','coast','plane','kauri','rock'} else 3396)
             targets = [count, round(count*.23)]
         else:targets = [13448,2520]
+        if args.canopies and key in {'coast','rock'}:
+            for branch in tree:
+                branch['fluted'] = True
         surf = extract(tree)
         lods = [lod(i, surf, n, precision) for n in targets]
         if args.canopies:data[key] = lods

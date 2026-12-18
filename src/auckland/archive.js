@@ -8,6 +8,8 @@ import {parcelSheets} from './streetscape-lot-index.js'
 import {addPoles} from './streetscape-supply.js'
 import distribution from './streetscape-distribution.js'
 import {pastureSheets} from './vegetation-maunga-sites.js'
+import {ledgeSheets} from './shore-ledge-index.js'
+import {decodeLedges} from './shore-ledges.js'
 import {reefSheets} from './shore-relation-index.js'
 import {nativeGrid,onSlope,elevations} from './contours.js'
 import {restoreWestTerrace} from './streetscape-west-road.js'
@@ -61,7 +63,7 @@ globalThis.loadAuckland=(id,data)=>{
   if(p&&key.split('/').at(-1)===id){p.cleanup();p.resolve(data)}
 }
 function request(path){
-  if(!/^(guide|names|skyline|texture|distant|vegetation-ridge|iron|docks|reefs|bridges|freeways|journeys|transport|rail|rail-light|ferries|services|numbers\/\d+|sheets\/-?\d+_-?\d+|(?:landform|hills|ortho|detail|outlook|roofs|grades|earth|pasture|parcels)\/-?\d+_-?\d+)$/.test(path))
+  if(!/^(guide|names|skyline|texture|distant|vegetation-ridge|iron|docks|reefs|bridges|freeways|journeys|transport|rail|rail-light|ferries|services|numbers\/\d+|sheets\/-?\d+_-?\d+|(?:landform|hills|ortho|detail|outlook|roofs|grades|earth|pasture|parcels|ledges)\/-?\d+_-?\d+)$/.test(path))
     return Promise.reject(new Error('Invalid local sheet '+path))
   const id=path
   if(pending.has(id))return pending.get(id).promise
@@ -228,13 +230,15 @@ export class Archive{
         this.native?payload('earth/'+id):gradeSurvey?payload('grades/'+id):null,
         pastureSheets.has(id)?payload('pasture/'+id):null,
         parcelSheets.has(id)?payload('parcels/'+id):null,
-        shoreline?this.reefs:null
-      ]).then(([raw,roofData,gradeData,pasture,parcels,reefs])=>{
+        shoreline?this.reefs:null,
+        this.native&&ledgeSheets.has(id)?payload('ledges/'+id).then(decodeLedges).catch(()=>null):null
+      ]).then(([raw,roofData,gradeData,pasture,parcels,reefs,ledges])=>{
         const t=performance.now()
         const sheet=unpackSheet(raw,false,roofData,gradeData)
         if(pasture)sheet.pasture=pasture
         if(parcels)sheet.parcels=parcels
         if(reefs?.[id])sheet.reefs=reefs[id]
+        if(ledges&&nativeGrid(sheet.mesh))sheet.ledges=ledges
         if(sheet.i!==i||sheet.j!==j)throw Error('Misplaced survey sheet')
         this.tiles.set(id,sheet)
         this.stats.decodes++

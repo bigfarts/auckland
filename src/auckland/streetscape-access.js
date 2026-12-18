@@ -6,6 +6,7 @@ import {sealDistance} from './road-footprint.js'
 import {turningFront} from './streetscape-turns.js'
 export {vehicleAccess,usableRoad,vergeDepth,footwaySides,footwayOffset,vergeLanes} from './streetscape-verge.js'
 import {edenAccess,edenFronts} from './streetscape-eden.js'
+import {albanCourt} from './streetscape-alban.js'
 import {lotFront} from './streetscape-lot-lines.js'
 import {trunkInPath} from './vegetation-measured.js'
 import {frontage} from './architecture-front.js'
@@ -622,6 +623,7 @@ function arcadeAprons(walk,points,pads){
   }
 }
 function apronPlan(region,m){
+  if(m.id===3967772)return albanCourt
   // The historic Sonoma and University House on Princes have gated
   // garden frontages. Their office/retail tags do not imply a car park.
   if(m.id===3973006||m.id===3973002)return

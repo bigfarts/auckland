@@ -8,6 +8,14 @@ import {lowSun} from './vegetation-horizon-light.js'
 import {occupation} from './outlook-town.js'
 import {canopyGLSL} from './canopy-calendar.js'
 
+// Mean height of shoot density in each atlas cell, calculated by
+// scripts/auckland/canopy-stands.mjs and checked against stands.bin.
+export const canopyCentre=[
+  .624,.694,.574,.691,.547,.431,.534,.775,
+  .755,.547,.617,.456,.641,.614,.682,.637,
+  .841,.880,.745,.722
+]
+
 // Each instance is a measured plant. A single conservative quad bounds
 // the camera or solar rays through a scaled and sheared 3D field of the
 // corresponding walking model. The field stores the actual shoot and
@@ -36,14 +44,7 @@ attribute vec4 spread;
 attribute vec4 kind;
 attribute float groundDrop;
 attribute vec2 survey;
-// Mean height of shoot density in each atlas cell, calculated by
-// scripts/auckland/canopy-stands.mjs. A mature forest pine carries
-// more of its foliage up high than an open-grown tree.
-const float canopyCentre[20]=float[20](
-  .624,.697,.574,.691,.548,.431,.536,.775,
-  .755,.548,.617,.456,.641,.614,.681,.637,
-  .841,.880,.745,.722
-);
+const float canopyCentre[20]=float[20](${canopyCentre.join(',')});
 void main(){
   float h=stem.w;
   float k=kind.x;

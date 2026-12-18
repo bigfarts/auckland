@@ -1,20 +1,20 @@
 // Street-level visual checks along Dominion Road, February 2019.
 // KartaView photos 363639457/459/461/463/465/473 and 359426849/853/857.
-// The named large stems keep their survey heights and radii. Low clipped
-// trees and garden outlines, below the larger crowns, are estimates.
+// Heights and radii are surveyed. Low clipped trees and garden
+// outlines beneath the main crowns are estimates.
 import {hash} from './world.js'
 const trees=[
   [-165.5,2992.5,'broad'],
   [-169.5,3009.5,'cedar',0],
   [-203.5,3019.5,'broad'],
-  [-205.5,3031.5,'coast',.38],
+  [-205.5,3031.5,'coast',2.213,{h:15.46,rx:10.47,rz:10.16}],
   [-181.5,3054.5,'lime'],
   [-205.5,3141.5,'norfolk',.353]
 ]
 export function edenTree(t){
   if(t.x< -206||t.x> -164||t.z<2992||t.z>3142)return
-  for(const [x,z,form,yaw] of trees){
-    if(t.x===x&&t.z===z)return {...t,form,yaw,tagged:true,reference:true}
+  for(const [x,z,form,yaw,size] of trees){
+    if(t.x===x&&t.z===z)return {...t,...size,form,yaw,tagged:true,reference:true}
   }
 }
 
@@ -42,7 +42,17 @@ const low=[
   return {x,z,h,rx:r,rz:r,form,kind:0,tagged:true,reference:true,inferred:true,
     key:hash(x,z,16814),light:8,grove:false,dx:0,dz:0}
 })
+// In CL2_BA31_2024_1000_4150 the paired pōhutukawa at St Alban's
+// have a continuous roof of foliage. Only the northern peak survives
+// downsampling. Fit both spreads to the upper returns in metre cells.
+// The southern base is estimated from the median of the 41 lower
+// vegetation returns beneath the crown. Its offset is towards the peak.
+const front=[...low,{
+  x:-203.73,z:3041.81,measuredTop:68.41,h:13.98,rx:9.93,rz:9.32,
+  dx:-.43,dz:-2.19,yaw:4.176,kind:2,form:'rock',tagged:true,reference:true,
+  light:9,grove:false,key:hash(-203.73,3041.81,16814)
+}]
 export function* edenGarden(b,r){
   if(Math.abs(b.cx-originX)>r+52||Math.abs(b.cz-originZ)>r+55)return
-  for(const t of low)if(t.x>=b.cx-r&&t.z>=b.cz-r&&t.x<b.cx+r&&t.z<b.cz+r)yield t
+  for(const t of front)if(t.x>=b.cx-r&&t.z>=b.cz-r&&t.x<b.cx+r&&t.z<b.cz+r)yield t
 }

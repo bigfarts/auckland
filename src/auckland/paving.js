@@ -1,3 +1,4 @@
+import {shoreCuts} from './shore-subdivide.js'
 import {outcrops} from './coastal-mesh.js'
 import {boardwalkPaint,tamakiShoulder} from './coastal-boardwalk-paint.js'
 import {strand} from './strand.js'
@@ -13,6 +14,8 @@ import {cutPaving} from './terrain-wellesley-cut.js'
 import {silverdaleNear} from './terrain-silverdale.js'
 import {depotNear} from './terrain-depot-plan.js'
 import {depotMesh} from './terrain-depot.js'
+import {campbellStairs} from './architecture-campbell-entry.js'
+import {campbellSteps} from './architecture-campbell-plan.js'
 import {silverdalePaint,silverdaleMesh} from './terrain-silverdale-mesh.js'
 import {createKerbs,streetPanel} from './streetscape-curbs.js'
 import {ngaohoPaint,ngaohoBays} from './streetscape-ngaoho.js'
@@ -21,6 +24,7 @@ import {padPaving} from './streetscape-pads.js'
 import {sportPaving} from './streetscape-court-paint.js'
 import {campusPaving} from './streetscape-campus-paving.js'
 import {glennPaving} from './university-glenn-plan.js'
+import {hallApron} from './university-hall-forecourt.js'
 import {princeLane,princesPaint} from './streetscape-princes.js'
 import {pathMargins,accessFinish,mappedAccess,terraceLinks} from './access-surface.js'
 import {ngaohoAisle} from './streetscape-lanes.js'
@@ -293,6 +297,7 @@ export function raster(b,size,groundHeight=null){
   ngaohoPaint(g,b)
   campusPaving(g,b,pad)
   glennPaving(g,b,pad)
+  hallApron(g,b)
   tamakiShoulder(g,b)
   // The last ring of street tiles is still visible through a long
   // downhill view. Keep the lane, stop line and median coverage here
@@ -501,11 +506,13 @@ export function paving(b){
   if(level<2)parkingRows(b,height)
   if(silverdaleNear(b.cx,b.cz,b.size*.5))silverdaleMesh(b)
   if(depotNear(b.cx,b.cz,b.size*.5))depotMesh(b)
+  if(level<2&&b.covers(campbellSteps.x,campbellSteps.z))campbellStairs(b)
   if(level<2)hamerLanes(b,height)
   const cleared=b.region.motorways?excavate(b,b.region.motorways,mask,width,heights,n,step,retention&&height):0
   const fringe=strand(b)
   outcrops(b,height,mask,width,pad,fringe)
-  return {mask,width,pad,heights,slopes,n,step,tint,min,max,cleared,retention,strand:fringe}
+  const ledges=shoreCuts(b,n,step,height,retention)
+  return {mask,width,pad,heights,slopes,n,step,tint,min,max,cleared,retention,strand:fringe,ledges}
 }
 
 // The bare-earth source still contains tunnel roofs and portal headwalls.

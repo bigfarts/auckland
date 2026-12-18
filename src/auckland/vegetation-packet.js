@@ -4,7 +4,7 @@
 import {clamp} from './world.js'
 import {species,compactPalm} from './vegetation-species.js'
 import {gardenForms,leafyShrub,groundHugging} from './vegetation-flora.js'
-import {treeScale,bankRange} from './vegetation-materials.js'
+import {treeScale,bankRange,tallTreeHeight} from './vegetation-materials.js'
 
 export const conifers=new Set(['cedar','norfolk','norfolkTall','pine','pineGrove'])
 const canopy=new Set(['coast','rock','broad','bush','fig','kauri','podocarp','thicket'])
@@ -85,7 +85,7 @@ function place(data,k,t,form,quality){
   data[k+22]=t.y+grade+h*3.6
   data[k+23]=t.h*.81+Math.max(t.rx,t.rz)
   data[k+24]=treeScale(10*h,quality)
-  const limit=t.bank?bankRange+1:t.wet?500:stone?78:t.h<1.5?48:t.h<4.9?78:500
+  const limit=t.bank?bankRange+1:t.wet?500:stone?78:t.h<1.5?48:t.h<tallTreeHeight?78:500
   data[k+25]=limit*limit
 }
 

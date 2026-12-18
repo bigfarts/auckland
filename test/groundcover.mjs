@@ -8,6 +8,7 @@ import {meshFrom} from '../src/auckland/materials.js'
 import {treesIn} from '../src/auckland/forest.js'
 import {vergeCover} from '../src/auckland/vegetation-floor.js'
 import {streetLawn} from '../src/auckland/vegetation-verge.js'
+import {PlantingSite} from '../src/auckland/vegetation-sites.js'
 import {woodlandCover} from '../src/auckland/vegetation-woodland.js'
 import {mulchCover,bindBeds,bedsAt,inBed} from '../src/auckland/vegetation-mulch.js'
 import * as T from '../vendor/three/three.module.js'
@@ -221,6 +222,23 @@ patch.view(30,30,false)
 assert.equal(patch.s.grass.count,before,'unloaded mulch left holes in turf')
 console.log(spans+' live ground cells, '+(before-after)+' buried tufts excluded')
 
+// The public lawn beside a tree is separate from the measured paving
+// around an entry. Keep the planted pocket and canopy at St Alban's
+// while leaving both the concrete drive and sealed court open.
+area(-206,3055)
+const frontage=new District(world,-240,3000,60,0,1),site=new PlantingSite(frontage)
+assert(site.paved(-211.4,3050.4)&&site.paved(-217.7,3056.53),'missing apron')
+assert(!site.paved(-206.01,3055.01),'missing pocket garden')
+treesIn(frontage)
+let low=0,high=0
+for(const t of frontage.crowns){
+  const x=t.x+frontage.ox,z=t.z+frontage.oz
+  if(Math.hypot(x+209,z-3049)>11)continue
+  assert(!site.paved(x,z),'plant in the sealed court')
+  if(t.h<1&&Math.hypot(x+206,z-3055)<2)low++
+  if(t.h>6)high++
+}
+assert(low>=3&&high>=1,'lost planting at canopy edge')
 
 // Each moving petal, leaf or spikelet must be attached to a single
 // packed pivot on all its vertices, at every detail level. A split

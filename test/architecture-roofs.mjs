@@ -12,7 +12,7 @@ import {envelopeMesh} from '../src/auckland/outlook-town.js'
 import {roofFixtures} from '../src/auckland/outlook-roof-fixtures.js'
 
 const atlas=district()
-const sites=['0_-1','-1_-1','-2_-1','-2_1','4_3','11_4','6_5','-1_6','1_-1','9_7','-9_1','3_3']
+const sites=['0_-1','-1_-1','-2_-1','-2_1','4_3','11_4','6_5','-1_6','1_-1','2_12','9_7','-9_1','3_3']
 // Wellington Street, looking east. The final roof level is measured
 // against the packed triangle, so only allow one quantisation interval.
 const expected=new Map([
@@ -43,28 +43,31 @@ for(const id of sites){
   self.onmessage({data:{id,roofs,raw}})
   const {city,fixtures}=reply
   const {position:p,owner,colour,index}=fixtures
-  assert.equal(index.length%30,0)
-  assert.equal(p.length,index.length/30*36)
-  for(let n=0;n<index.length;n+=30){
-    const a=n/30*12
-    const x=Math.round(6000+(p[a*3]+p[a*3+6])*10/64)
-    const z=Math.round(6000+(p[a*3+2]+p[a*3+8])*10/64)
+  let a=0
+  for(let n=0;n<index.length;){
+    const round=index[n+2]===a+7
+    const size=round?18:12,count=round?84:30,opposite=round?9:6
+    const x=Math.round(6000+(p[a*3]+p[a*3+opposite])*10/64)
+    const z=Math.round(6000+(p[a*3+2]+p[a*3+opposite+2])*10/64)
     const i=owner[a*2],j=owner[a*2+1]
     const id=source.get(key(i,j,x,z))
     assert(id!==undefined,'Unknown survey or wrong replacement block')
-    for(let k=a;k<a+12;k++){
+    for(let k=a;k<a+size;k++){
       assert.equal(owner[k*2],i)
       assert.equal(owner[k*2+1],j)
       assert.equal(colour[k*4+3],18)
     }
-    for(let k=n;k<n+30;k++)assert(index[k]>=a&&index[k]<a+12)
-    assert(p[a*3+13]>p[a*3+1])
+    for(let k=n;k<n+count;k++)assert(index[k]>=a&&index[k]<a+size)
+    assert(p[a*3+(round?37:13)]>p[a*3+1])
     if(expected.has(id)){
       assert(Math.abs(p[a*3+13]/32-expected.get(id))<.032,'Unsupported stack '+id)
       expected.delete(id)
     }
+    n+=count
+    a+=size
     stats.objects++
   }
+  assert.equal(a*3,p.length)
   stats.pages++
   stats.bytes+=Object.values(fixtures).reduce((n,a)=>n+a.byteLength,0)
 

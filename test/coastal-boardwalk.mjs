@@ -3,6 +3,8 @@ import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
 import {groundStep,meshVertex} from '../src/auckland/streetscape-height.js'
 import {gridSampler} from '../src/auckland/paving.js'
+import {kohimaramaClub} from '../src/auckland/coastal-kohi-club.js'
+import {clubSpot,clubSlip} from '../src/auckland/coastal-kohi-plan.js'
 import {boardwalk} from '../src/auckland/coastal-boardwalk.js'
 import {alongshore,crossSection,walkFloor,slipAt} from '../src/auckland/coastal-boardwalk-level.js'
 import {helierSlip} from '../src/auckland/coastal-boardwalk-sites.js'
@@ -17,6 +19,7 @@ function site(ox,oz,level){
   for(let j=0;j<n;j++)for(let i=0;i<n;i++)y[i+j*n]=meshVertex(b,b.ox+i*step,b.oz+j*step,step)
   const grid=gridSampler(b,y,n,step)
   boardwalk(b,grid)
+  if(b.covers(8775.25,-523.95))kohimaramaClub(b)
   return {b,grid}
 }
 const path=Object.assign(Object.create(Stream.prototype),{world,marina:{},obstacles:new Map(),
@@ -45,8 +48,28 @@ function surface(b,name){
 
 
 
-function routes(alongshore,crossSection,slip){
+function clubLines(clubSpot,clubSlip){
   const lines=[]
+  for(const side of [-1,0,1]){
+    const sweep=[[-.693,17.893],[-.693+side*.336,14.629]]
+    const deck=[...sweep,[-.532+side*.323,9.213],[-.768+side*.288,3.229]]
+    for(const [x,a,d] of clubSlip.slice().reverse())sweep.push([x,(a+d)*.5+(d-a)*side*.244])
+    sweep.push([-31.954,9.251+side*.948])
+    for(const [id,line] of [['rigging',deck],['launch',sweep]]){
+      const points=[]
+      for(let k=1;k<line.length;k++){
+        const [x,z]=line[k-1],[p,q]=line[k]
+        const n=Math.ceil(Math.hypot(p-x,q-z)*14)
+        for(let j=0;j<=n;j++)points.push(clubSpot(x+(p-x)*j/n,z+(q-z)*j/n))
+      }
+      lines.push([id+' '+side,points])
+    }
+  }
+  return lines
+}
+
+function routes(alongshore,crossSection,slip){
+  const lines=clubLines(clubSpot,clubSlip)
   for(const {segments,gates} of alongshore){
     for(const offset of [-.32,0,.32]){
       const line=[]
@@ -189,6 +212,16 @@ for(let i=1;i<helierSlip.length;i++){
   }
 }
 
+
+for(let i=1;i<clubSlip.length;i++){
+  const [u,a,d]=clubSlip[i-1],[v,c,t]=clubSlip[i]
+  for(const f of [.14,.5,.86]){
+    at(...clubSpot((u+v)*.5,(a+c+f*(d+t-a-c))*.5),['tidalConcrete'])
+  }
+}
+for(const v of [3.229,7.793,12.701,14.313,15.484,16.167]){
+  at(...clubSpot(-.724,v),['lookoutDeck'])
+}
 
 assert.equal(result.blocked,0,JSON.stringify(result.issues))
 assert.deepEqual(result.issues,[])

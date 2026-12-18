@@ -23,7 +23,7 @@ import {recoverStems} from './vegetation-recovery.js'
 import {slopeRoot} from './vegetation-escarpment.js'
 import {civicTrees} from './vegetation-civic.js'
 import {onSharedStreet,streetGrates} from './vegetation-promenades.js'
-import {terraceReturn,cookCanopy} from './vegetation-terraces.js'
+import {terraceReturn,terraceRoot,cookCanopy} from './vegetation-terraces.js'
 import {groundStep,meshVertex,retainedHeight} from './streetscape-height.js'
 import {nearAlbert,across} from './streetscape-albert-levels.js'
 import {accessPaths,forecourts,forecourtBays} from './streetscape-access.js'
@@ -210,7 +210,7 @@ export class PlantingSite{
       (!t.campus||!campusHardscape(u,v,stem+.23))&&
       (t.vault===undefined||!this.world.roadAt(u,v,clearance,road))
     const available=free(x,z)
-    const well=kohiStem(t,free)??surveyedWell(this,t,street,stem,available)
+    const well=kohiStem(t,free)??terraceRoot(t,free)??surveyedWell(this,t,street,stem,available)
     if(well)return well
     if(available)return {x,z,beside}
     // Test the verge and the garden edge first. If the space is narrow,

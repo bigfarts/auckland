@@ -190,6 +190,9 @@ export function nearCut(world,x,z,r){
 }
 
 export function shelf(e,t,upper,original,d=0){
+  // A return at an opening must not extend either ledge across the
+  // stair connecting those two grades.
+  if(e.stairEnd&&d>0)return original
   const {a,b}=e
   const ramp=e.spec==='ramp'
   const falloff=ramp?(upper?ease((1.69-d)/1.4):ease((5.55-d)/3.53)):e.west?(upper?ease((5.6-d)/3.35):ease((7.32-d)/2.44)):

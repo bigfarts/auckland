@@ -82,6 +82,11 @@ export function joinDecks(bridges){
 const verge=w=>Math.max(0,Math.min(w*.69,w-1.27))
 const island=(w,high)=>Math.max(0,Math.min(high?.251:.823,w*.5-.146))
 const kerb=(w,high)=>(high?.76:.125)*Math.min(1,w/.66)
+// The cycleways and public footways share their walking surface (4).
+// Retain a solid barrier where an adjacent bus lane or private access
+// has its own grade (5). Both sides meet the actual surveyed edge.
+const divider=w=>Math.min(.255,w*.423)
+const crest=(h,y)=>.5*(h+y)+Math.min(1.014,.832+.5*Math.abs(h-y))
 export function spanAt(list,x,z,ground,prior,best,preferred,ceiling=null){
   if(!list)return best
   for(const s of list){
@@ -105,6 +110,7 @@ export function spanAt(list,x,z,ground,prior,best,preferred,ceiling=null){
     if(preferred&&route.id!==preferred.id&&!(route.name&&route.name===preferred.name))continue
     let level=kind===3?path?y:h:mix(h,y,across/w)
     if((kind===1||high)&&Math.abs(across-w*.5)<=island(w,high))level+=kerb(w,high)
+    if(kind===5)level=Math.abs(across-w*.5)<divider(w)?crest(h,y):across<w*.5?h:y
     if(ceiling!=null?level-.052<ground||level-.052>ceiling:level<ground-.39)continue
     if(prior!=null){
       const delta=Math.abs(level-prior)
@@ -125,8 +131,8 @@ export function spanMeshes(b){
   for(const s of list){
     const {p,q,kind,tx,tz,nx,nz}=s
     const pos=(a,v,y)=>[tx*a.u+nx*v,y,tz*a.u+nz*v]
-    const slab=railSlab(s.a.route.id)||Math.min(1.45,.27+s.a.route.half*.161)
-    const other=kind===3?.287:railSlab(s.b.route.id)||Math.min(1.45,.27+s.b.route.half*.161)
+    const slab=railSlab(s.a.route.id)||(kind>=4?.287:Math.min(1.45,.27+s.a.route.half*.161))
+    const other=kind>=3?.287:railSlab(s.b.route.id)||Math.min(1.45,.27+s.b.route.half*.161)
     const high=kind===2
     const profile=a=>{
       const point=(d,y)=>pos(a,a.l+d,y)
@@ -135,6 +141,9 @@ export function spanMeshes(b){
         // A paved shoulder and an independent, surveyed pavement level.
         const edge=verge(a.w)
         row.push(point(edge,a.h),point(edge,a.y))
+      }else if(kind===5){
+        const m=divider(a.w),u=a.w*.5-m,v=a.w*.5+m,top=crest(a.h,a.y)
+        row.push(point(u,a.h),point(u+m*.43,top),point(v-m*.43,top),point(v,a.y))
       }else if(kind===1||high){
         const m=island(a.w,high),rise=kerb(a.w,high)
         const u=a.w*.5-m,v=a.w*.5+m
@@ -154,19 +163,21 @@ export function spanMeshes(b){
       b.face(id,col,...order,uv,tint)
     }
     strip(n,0,'plaster',0x686764,2.8,.72)
-    if(kind!==3||verge(p.w)>0||verge(q.w)>0)strip(1,2,'road',0xe7e6df,4.65)
+    if(kind===4||kind===5&&s.a.route.k===12)strip(1,2,'path',0xe7e4dd,2.8)
+    else if(kind!==3||verge(p.w)>0||verge(q.w)>0)strip(1,2,'road',0xe7e6df,4.65)
     if(kind===3){
       strip(2,3,'kerb',0x97928a,2.8,.67)
       strip(3,4,'path',0xe7e4dd,2.8)
-    }else if(kind){
+    }else if(kind&&kind!==4){
       strip(2,3,'pierFace',0xada69c,2.4,.78)
       strip(3,4,'path',0xc6bfb1,2.8)
       strip(4,5,'pierFace',0xada69c,2.4,.78)
-      strip(5,6,'road',0xe7e6df,4.65)
+      if(kind===5)strip(5,6,'path',0xe7e4dd,2.8)
+      else strip(5,6,'road',0xe7e6df,4.65)
     }
     if(s.start)b.face('kerb',0x948f85,l[0],l[1],l[n-1],l[n])
     if(s.end)b.face('kerb',0x948f85,r[0],r[1],r[n-1],r[n])
-    if(kind===1||high){
+    if(kind===1||high||kind===5){
       if(s.start)b.face('kerb',0x9c968d,l[2],l[3],l[4],l[5])
       if(s.end)b.face('kerb',0x9c968d,r[2],r[3],r[4],r[5])
     }

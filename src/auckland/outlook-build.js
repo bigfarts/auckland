@@ -8,6 +8,8 @@ import {oldEnvelopes,correctedBlocks} from './architecture-recovery-far.js'
 import {obsoleteShapes} from './architecture-clearance.js'
 import {oldTerraces,attachedOutlook} from './architecture-attached-far.js'
 import {oldRoofLevels} from './roof-levels.js'
+import {retailLevels} from './architecture-hall-mass.js'
+import {oldHalls} from './architecture-hall-far.js'
 import {hallRoof} from './architecture-podium.js'
 import {rooftop} from './architecture-rooftop.js'
 import {portStructure} from './architecture-port.js'
@@ -142,6 +144,7 @@ class Envelope{
 function building(b,s,r){
   if(r[0]===3674386)r=civicWing(r)
   if(Array.isArray(r[9]))r=recoverRoof(r)
+  if(r[6]===3)r=retailLevels(r)
   const [id,path,low,wallDm,topDm,tint,k,n,shape,facade,levels=[],holes=[]]=r
   if(graftonGlass(id)){
     if(id===-429541501)graftonBridge(b)
@@ -271,7 +274,7 @@ function unpack(i,j,b){
   const p=b.subarray(8)
   const s=new Int8Array(p.buffer,p.byteOffset,p.length)
   const prior=oldTerraces(i,j,p,n,len,oldEnvelopes(i,j,p,n))
-  const roofs=oldRoofLevels(i,j,p,n,len,prior)
+  const roofs=oldHalls(i,j,p,n,len,oldRoofLevels(i,j,p,n,len,prior))
   const rows=obsoleteShapes(i,j,p,n,len,roofs)
   let extra
   if(roofs){

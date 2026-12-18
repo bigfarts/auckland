@@ -3,6 +3,8 @@
 // both mature crowns and lower planting. These estimates are only for
 // the walk. Keep the surveyed root and the distant canopy unchanged.
 import {species} from './vegetation-species.js'
+import {albanGarden,albanPoint} from './streetscape-alban.js'
+import {albanBox} from './vegetation-entry-boxes.js'
 
 const frontage=-1.84545
 
@@ -45,6 +47,8 @@ function clinic(site,place){
 
 export function gardenAccents(site,place){
   const b=site.block
+  albanGarden(site,place)
+  albanBox(b,albanPoint)
   if(Math.abs(b.cx+205)<b.size*.5+16&&Math.abs(b.cz-3134)<b.size*.5+17)clinic(site,place)
   if(Math.abs(b.cx+182)>b.size*.5+21||Math.abs(b.cz-3004)>b.size*.5+19)return
   const lower=[

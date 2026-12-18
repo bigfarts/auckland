@@ -59,13 +59,15 @@ float contactOcclusion(vec3 d,vec3 n,float nl,float h,vec2 axis,float traced){
 // branch and crown silhouettes. They are not static shadow casters.
 const ground=/^Auckland (?:tips|leaflets|plantLitter|plantBed|stripe|road|asphalt|kerb|chipseal|lawn|aggregate|treeFlax|grass|stormwater)/
 const dockside=type=>type===kind.crane||type===kind.mast||type===kind.twin
-const staticLight=type=>type===kind.local||type===kind.arterial||type===kind.motorway||
-  type===kind.bridge||type===kind.station||dockside(type)
+// Public lanterns have a clear downward view between their brackets.
+// The shorter wall and balcony lights sit inside the canopy geometry.
+const staticLight=(type,h)=>type===kind.local||type===kind.arterial||type===kind.motorway||
+  type===kind.bridge||type===kind.station||type===kind.lantern&&h>=4||dockside(type)
 function candidates(table,eye,radius,n){
   const lights=[],data=table.entries
   for(let i=0;i<table.pools*8;i+=8){
     const type=data[i+6]
-    if(!staticLight(type))continue
+    if(!staticLight(type,data[i+3]))continue
     const x=data[i],y=data[i+1],z=data[i+2],h=data[i+3]
     if(eye.y>y+7||eye.y<y-h-12)continue
     const d=(x-eye.x)**2+(z-eye.z)**2

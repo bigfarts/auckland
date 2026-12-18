@@ -1,3 +1,4 @@
+import {ledgePost} from './shore-ledges.js'
 import {wrack} from './coastal-wrack.js'
 import {hash,jitterSeed,pathBounds,within,clamp,noise} from './world.js'
 import {bridgePoint,bridgeCoordinate,cosA,sinA} from './crossing.js'
@@ -188,6 +189,7 @@ export function outcrops(b,grid,mask,width,pad,field){
   const capacity=[879,541,219][level]
   function place(x,z,id,a,dip,outcrop=false){
     if(count>=capacity||!b.covers(x,z)||!open(x,z)||nearBrett(x,z))return
+    if(tile?.ledges&&ledgePost(tile.ledges,x,z))return
     if(pastureAt(region,x,z))return
     if(level===2&&a<.462||level===1&&a<.228)return
     const h=grid(x,z)

@@ -1,3 +1,4 @@
+import {clubFloor,clubGrade} from './coastal-kohi-plan.js'
 import {seaFace} from './coastal-tamaki-sites.js'
 import {promenades,helierSlip} from './coastal-boardwalk-sites.js'
 
@@ -10,6 +11,7 @@ export function nearBoardwalk(x,z,pad=0){
 }
 export function promenadeName(x,z){
   if(walkFloor(x,z)==null)return
+  if(clubFloor(x,z)!=null)return 'Kohimarama Yacht Club'
   if(x<7591)return 'Mission Bay Beach'
   if(x>9158)return 'St Heliers Beach'
   if(x>8138&&x<8755)return 'Kohimarama Beach'
@@ -103,6 +105,8 @@ export function slipAt(x,z){
 
 export function walkFloor(x,z){
   if(!nearBoardwalk(x,z))return
+  const club=clubFloor(x,z)
+  if(club!=null)return club
   const slip=slipAt(x,z)
   if(slip&&slip.side<=0)return slip.y
   const edge=edgeAt(x,z)
@@ -123,6 +127,10 @@ export function walkFloor(x,z){
 // Fit the near bank to the underside of the planking and the sloping
 // basalt face, keeping unmodified terrain beyond the join with the sand.
 export function beachGrade(x,z,raw){
+  const bank=bankGrade(x,z,raw)
+  return clubGrade(x,z,bank)??bank
+}
+function bankGrade(x,z,raw){
   const slip=slipAt(x,z)
   if(slip){
     // Leave room for the coarse terrain triangle at the sharp change

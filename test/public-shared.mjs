@@ -10,6 +10,8 @@ import {sharedPaving,sharedStreet} from '../src/auckland/architecture-public-sha
 import {federalFrame,hotelBridges,grand as g,grandGrade,doorFront} from '../src/auckland/architecture-public-federal-plan.js'
 import {federalBridge} from '../src/auckland/architecture-public-federal.js'
 import {grandEntrance} from '../src/auckland/architecture-public-grand.js'
+import {elliott,elliottGrade,entries,lip} from '../src/auckland/architecture-public-elliott-plan.js'
+import {sharedPlacements} from '../src/auckland/architecture-public-furniture.js'
 import {publicApproach,publicPaths} from '../src/auckland/architecture-public-approaches.js'
 import {stationDrive,fireStationDrives} from '../src/auckland/architecture-public-drives.js'
 import {publicBuilding} from '../src/auckland/architecture-public.js'
@@ -97,6 +99,40 @@ for(const level of [0,1,2]){
     const [floor]=intersect(b,x,h-.107,z)
     const [head]=intersect(b,x,h+.142,z)
     assert(Math.abs(floor-h)<.013&&head-h>3.64&&head<=g.head+.05,'lobby canopy')
+  }
+}
+const et=(u,v)=>[elliott.x+u*elliott.c-v*elliott.s,elliott.z+u*elliott.s+v*elliott.c]
+const hotel=[...world.houses(elliott.x,elliott.z,61)].find(m=>m.id===elliott.id)
+const plan=corners(hotel.r[1],hotel.s)
+const outside=sharedPlacements.filter(p=>p.name==='Elliott'&&p.u<35)
+for(const p of entries){
+  for(const back of [true,false]){
+    let prev=null
+    for(let i=0;i<=54;i++){
+      const t=(back?54-i:i)/54,v=(1-t)*5.56+t*(p.back+.332)
+      const [x,z]=et(p.centre,v),q=toVilla(x,z).slice(0,2)
+      const h=stream.floor(...q,prev)
+      assert(!stream.blocked(...q,prev),'public hall approach at '+p.centre+','+v)
+      for(const t of outside)assert(Math.hypot(t.x-x,t.z-z)>1.064,'outside table clearance')
+      if(prev!==null)assert(Math.abs(h-prev)<.098,'hall sill to pavement')
+      if(v<lip)assert(Math.abs(h+home.alt-elliottGrade(p,p.centre,v))<.016,'vestibule floor')
+      prev=h
+      probes++
+    }
+  }
+  assert(stream.blocked(...toVilla(...et(p.centre,p.back+.053)).slice(0,2),null),'inner door')
+}
+for(const level of [0,1]){
+  const b=new District(world,1200,-720,120,level,1)
+  assert(publicBuilding(b,hotel,plan,edges(plan),hotel.r[2]*.1))
+  assert.equal(b.labels.filter(q=>q[9]==='vertical').length,2,'the tower corner')
+  assert(b.labels.some(q=>q[0]==='LOWBROW'),'horizontal shop name')
+  for(const p of entries){
+    const v=-.735,[x,z]=et(p.centre,v),h=elliottGrade(p,p.centre,v)
+    const [floor]=intersect(b,x,h-.101,z)
+    const [light]=intersect(b,x,h+.138,z)
+    assert(Math.abs(floor-h)<.017,'sloping vestibule')
+    assert(light-h>2.157&&light<p.head+.08,'clear space below the light fitting')
   }
 }
 const civic=[

@@ -35,6 +35,7 @@ function opening(b,x1,x2,y0,y1,rows,finish,entry=false){
   b.face('archParking',0xb7b9b8,[x1,y0,z],[x2,y0,z],[x2,y1,z],[x1,y1,z],
     [u,v,right,v,right,top,u,top],[.749,.749,.938,.938])
 }
+export {opening as parkingOpening}
 function floorEdge(b,l,r,y,finish,end){
   const cap=end?finish.screen:finish.frame
   if(b.level===2){

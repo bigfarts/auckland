@@ -71,6 +71,12 @@ export function deckCaps(fw){
 // Follow the unoccluded street returns east of SH1 and the adjoining
 // pavement grades across the covered section to the west landing.
 const profiles=new Map([
+  // The dip in the Barrowcliffe footway follows the motorway under
+  // the bridge. The 2024 surface returns instead follow the adjacent
+  // cycleway. Carry that grade to the two existing approach segments.
+  [949121698,[28.393,28.593,28.811,29.047,29.288,29.54,29.797,30.045,30.301,30.579,30.85,31.137,31.412]],
+  [1169745893,[28.393,28.1]],
+  [1169745898,[31.412,31.57]],
   [617215588,[69.206,69.09,68.982,68.877,68.776,68.68]],
   [170559722,[69.206,69.37,69.552,69.716]],
   [617215591,[69.716,69.824,69.91]],
@@ -105,6 +111,22 @@ export function alignDeck(id,points,fit=true){
   }
   const heights=profiles.get(id)
   if(heights?.length===points.length)points.forEach((p,i)=>p.y=heights[i])
+  // At Upper Queen Street the west path forks into a gently descending
+  // cycleway and a rising sidewalk. The old end profiles diverged by
+  // half a metre while their two paved surfaces still shared a seam.
+  if(id===294267676&&points.length===26){
+    const y=[69.397,69.554,69.651,69.706,69.738,69.741,69.729,69.696,69.654,69.599]
+    y.forEach((h,i)=>points[i+16].y=h)
+  }
+  if(id===1095592804&&points.length===25){
+    const y=[69.662,69.71,69.762,69.787,69.758]
+    y.forEach((h,i)=>points[i].y=h)
+  }
+  if(id===302989574&&points.length===3){
+    points[0].y=69.599
+    points[1].y=69.364
+  }
+  if(id===1095592805&&points.length===2)points[0].y=69.662
   const fitted=fit&&railProfiles.get(id)
   if(fitted?.length===points.length)points.forEach((p,i)=>p.y=fitted[i]*.001)
   // Lincoln Road narrows from three mapped lanes to one at the exit.

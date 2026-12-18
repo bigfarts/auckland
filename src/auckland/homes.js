@@ -1,6 +1,7 @@
 import {pick,withSeed} from '../mesh.js'
 import {bridgeClearances} from './archive.js'
 import {graftonGlass} from './architecture-grafton-plan.js'
+import {hallParking} from './university-hall-forecourt.js'
 import {civic} from './architecture-civic.js'
 import {residence} from './architecture-residence.js'
 import {attachedHomes} from './architecture-attached-shell.js'
@@ -86,4 +87,5 @@ export function homes(b){
   }
   localShopfronts(b)
   sharedFurniture(b)
+  hallParking(b)
 }

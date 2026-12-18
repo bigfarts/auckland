@@ -24,8 +24,8 @@ const habits={
   podocarp: [ 2739,.154,3.944,4.728,3.193,7,1,0xc8b69d],
   kauri:    [ 9135,.308,4.873,6.184,3.553,6,1,0xe0c5a1],
   fig:      [11350,.322,.829, 2.856,3.677,7,1,0xc0bba9],
-  coast:    [31661,.241,.811, 2.214,3.831,6,1,0xa5998e],
-  rock:     [32186,.211,1.387,3.365,3.73, 7,1,0xb7a69a]
+  coast:    [31661,.241,.811, 2.214,3.831,6,1,0xb1c3d0],
+  rock:     [32186,.211,1.387,3.365,3.73, 7,1,0xb4c5d2]
 }
 
 const turn=2.39996323
@@ -180,14 +180,64 @@ function roots(cfg,rnd,wood){
   }
 }
 
+// Coastal pōhutukawa often have several fluted stems at ground level.
+// A supported arch is stout near the trunk, turns with the grain, then
+// reaches out again. Bend only the inner wood. Keep each branch's last
+// two sockets and all the measured terminal shoots in place.
+function arch(cfg,i,route,widths,heading){
+  const low=i<3
+  const rnd=jitterSeed(cfg.seed*31+i*511)
+  const [start,a,knee,b,u]=route
+  const axis=polar(heading,1),side=polar(heading+1.571,1)
+  const swing=rnd(.119,.213)*(i%2?-1:1)
+  const f=clamp(start.distanceTo(u)*.406,.42,1)
+  if(low){
+    a.lerp(start,.177).addScaledVector(axis,-.079*f)
+    a.y+=.131*f
+  }
+  a.addScaledVector(side,-swing*f*.376)
+  knee.addScaledVector(axis,(low?.062:-.091)*f)
+  knee.addScaledVector(side,swing*f)
+  knee.y+=rnd(-.087,.148)*f
+  const knuckle=between(a,knee,.465)
+  knuckle.addScaledVector(axis,rnd(-.127,-.044)*f)
+  knuckle.addScaledVector(side,swing*f*.318)
+  const neck=between(knee,b,.551)
+  neck.addScaledVector(axis,rnd(.019,.094)*f)
+  neck.addScaledVector(side,-swing*f*.201)
+  const [r0,r1,r2,r3,r4]=widths
+  const strength=low?rnd(1.185,1.409):rnd(1.037,1.197)
+  const radii=[r0*strength,r1*strength,r1*(.506+.428*strength),
+    r2*mix(1,strength,.716),r2*mix(.903,strength,.36),r3*mix(1,strength,.233),r4]
+  // Relax short, sharply flexed joints without letting a horizontal
+  // shelf collapse back onto the limb below.
+  const path=[start,a,knuckle,knee,neck,b,u]
+  const relaxed=path.slice(1,5).map((p,j)=>{
+    const left=path[j],right=path[j+2]
+    const l=p.distanceTo(left),r=p.distanceTo(right)
+    const centre=between(left,right,l/(l+r))
+    return between(p,centre,low?.268:.422)
+  })
+  return {path:[start,...relaxed,b,u],radii}
+}
+
+// Adventitious roots hang from the underside of sheltered elbows.
+// A few thicker ropes feed a broom of short, wiry ends.
 function tassels(path,rnd,wood){
-  const src=between(path[2],path[3],rnd(.184,.912))
-  const fall=rnd(.213,.949)
+  const f=rnd(.263,.772),fall=rnd(.32,.957)
+  const a=path[3],b=path[4]
+  const length=fall*clamp(.51+Math.hypot(a.x-b.x,a.z-b.z)*2.3,.52,1.11)
   for(let j=0;j<17;j++){
-    const start=src.clone().add(polar(j*turn,.033))
-    const end=move(start,vec(.042,-fall*rnd(.42,1.247),rnd(-.068,.137)))
-    const mid=between(start,end,.54).add(polar(j*turn,.058))
-    wood([start,mid,end],[.0069,.0032,.0016],3)
+    const spin=j*turn,d=rnd(.267,1.13),k=rnd(-.121,.141)
+    const start=between(a,b,f+k*1.354).add(polar(spin,.019))
+    const end=move(start,vec(k*.413,-Math.min(start.y-.317,length*d),k*.393))
+    const u=between(start,end,.367).add(polar(spin,.023))
+    const v=between(u,end,.461).add(polar(spin+.834,.019))
+    end.add(polar(spin+2.41,.046*d))
+    const r=j%5===0?.0112:.0058
+    const stain=tint(0x946859,.84+.223*Math.cos(2.136*j))
+    const root=wood([start,u,v,end],[r,r*.818,r*.512,.0009],3,false,stain)
+    root.aerial=true
   }
 }
 
@@ -291,10 +341,12 @@ export function scaffoldTree(form){
   const buds=survey(cfg),limbs=[],clusters=[],shoots=[],tips=[]
   const p0=trunk(cfg)
   const wiggle=(r,t=r)=>vec(rnd(-r,r),rnd(-t,t),rnd(-r,r))
-  const wood=(path,r,rank,root=false)=>{
+  const wood=(path,r,rank,root=false,colour=null)=>{
     const neutral=rank<=1?1:rank===2?.818:.692
-    const c=tint(cfg.bark,detail(.787,1.028)*neutral)
-    limbs.push({path,r,rank,root,c,phase:detail(0,tau)})
+    const shade=detail(.787,1.028)*neutral
+    const m={path,r,rank,root,c:colour??tint(cfg.bark,shade),phase:detail(0,tau)}
+    limbs.push(m)
+    return m
   }
   wood(p0.path,p0.radii,0,true)
   roots(cfg,rnd,wood)
@@ -375,8 +427,12 @@ export function scaffoldTree(form){
     const demand=Math.sqrt(n/buds.length)*cfg.trunk
     const r=clamp(demand*(spread?1.19:1.017),.027,radii[root+i]*.833)
     const r1=r*rnd(.548,.742)
-    wood(route,[r*1.164,r*1.021,r*.916,widthAt(r1,r,.409),r1],1)
-    if(cfg.sea&&i<3)tassels(route,detail,wood)
+    const widths=[r*1.164,r*1.021,r*.916,widthAt(r1,r,.409),r1]
+    if(cfg.sea){
+      const curved=arch(cfg,i,route,widths,heading)
+      wood(curved.path,curved.radii,1)
+      if(i<3)tassels(curved.path,detail,wood)
+    }else wood(route,widths,1)
     // Avoid a single spoke ending in a dense brush. Divide the load at
     // this bend and leave one trailing branch sprouting at the shoulder.
     const parts=separate(arm.buds,goal)

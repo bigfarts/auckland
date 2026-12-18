@@ -63,9 +63,14 @@ function masonry(b,a,c,style){
   const top=stone?.479:bank?.035:brick?.068:-.073
   const depth=stone?3.97:1.714
   const span=c.s-a.s
+  // The yacht club's rigging apron and beach trolley lane run right
+  // against a nearly upright wall. Match each end at the mitres.
+  const batter=x=>x>8733&&x<8805?.092+.997*Math.max(0,(8745-x)/12,(x-8793)/12):1.089
+  const left=batter(a.x),right=batter(c.x)
   const pos=(u,h,lift=0)=>{
-    const d=stone?-.029+1.089*Math.min(h,0)+lift:-.065+h*.769+lift
-    return [mix(a.x+a.nx*d,c.x+c.nx*d,u),mix(a.h,c.h,u)+h,mix(a.z+a.nz*d,c.z+c.nz*d,u)]
+    const d=stone?-.029+left*Math.min(h,0)+lift:-.065+h*.769+lift
+    const f=stone?-.029+right*Math.min(h,0)+lift:d
+    return [mix(a.x+a.nx*d,c.x+c.nx*f,u),mix(a.h,c.h,u)+h,mix(a.z+a.nz*d,c.z+c.nz*f,u)]
   }
   if(stone){
     // The upper face is vertical. The lower masonry slopes out
@@ -243,6 +248,7 @@ function stairs(b,g){
         b.line(a,-drop-.165,-run,a,-.199,.041,.295,.148,0x777267,'aggregate')
         b.line(a,-drop-.069,-run,a,-.076,.015,.048,.162,0xbfb9a9,'kerb')
         if(b.level!==2)b.hit(a,-run*.5,.117,run+.136)
+        if(wing===false)continue
         post(b,a,-drop,-run+.068)
       }
       const pipe=(p,q,r)=>b.pipe(p,q,r,silver,'lookoutRail',r,b.level?5:9,false)

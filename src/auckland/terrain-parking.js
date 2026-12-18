@@ -4,6 +4,7 @@
 // 3605 and 3703. These breaklines preserve the original drive grades
 // on each side of a wall, including the service lane under Cook St.
 import {headwall,ease} from './terrain-headwall.js'
+import {campbellBanks,campbellPosts} from './terrain-campbell.js'
 import {datum,edge} from './contours.js'
 
 function frame(x,z,dx,dz,origin=0){
@@ -180,12 +181,14 @@ wall(elliott,[
 export function parkingLine(s,p){
   const X=s.x+p[0]*.1,Z=s.z+p[1]*.1
   if(s.i===0)return Math.abs(X-1042.8)<.02&&Math.abs(Z+462.6)<.02
-  return Math.abs(X-1219.2)<.02&&Math.abs(Z+820.8)<.02||
+  return Math.abs(X-1407.5)<.02&&Math.abs(Z+444.1)<.02||
+    Math.abs(X-1219.2)<.02&&Math.abs(Z+820.8)<.02||
     Math.abs(X-2332.7)<.02&&Math.abs(Z+869.7)<.02||
     Math.abs(X-1205.6)<.02&&Math.abs(Z+801.4)<.02
 }
 
 export function parkingBanks(s,put){
+  if(s.i===1)campbellBanks(put)
   for(const e of bySheet[s.i])put(e)
 }
 
@@ -219,6 +222,7 @@ function faceAt(x,z,h,limit){
 export function parkingGrades(i,mesh){
   const step=mesh.length===edge*edge?1:2
   const width=1200/step+1
+  if(i===1)campbellPosts(mesh,width,step)
   for(const id of grid.keys()){
     const xi=Math.ceil(id/256),z0=(id-xi*256)*16,x0=xi*16
     if(x0<i*1200||x0>=(i+1)*1200)continue

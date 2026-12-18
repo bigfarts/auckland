@@ -508,17 +508,24 @@ function checkLampAtlas(quality){
   groups.set(block,{group:caster()})
   atlas.render(eye,renderer)
   assert.equal(draws,6)
+  // Grafton and the museum have free-standing tall lanterns. The small
+  // doorway lamps on the quays must not take a street projection slot.
+  const lanterns=[4.2,4.959,3.82,2.468].flatMap((h,i)=>[i,h,0,h,0,1,kind.lantern,.816])
+  atlas.select({entries:new Float32Array(lanterns),pools:4})
+  atlas.render(eye,renderer)
+  assert.equal(view.info.lampMaps,2)
+  assert.equal(draws,8)
   groups.clear()
   const dock=Math.floor(home.x/400)+'_'+Math.floor(home.z/400)+':1'
   view.region.marina={groups:new Map([[dock,{nodes:caster().children}]])}
   atlas.select({entries:new Float32Array([0,8,0,8,0,1,kind.mast,.74]),pools:1})
   atlas.render(eye,renderer)
-  assert.equal(draws,7)
+  assert.equal(draws,9)
   atlas.render(eye,renderer)
-  assert.equal(draws,7)
+  assert.equal(draws,9)
   view.region.marina.groups.set(dock,{nodes:caster().children})
   atlas.render(eye,renderer)
-  assert.equal(draws,8)
+  assert.equal(draws,10)
   atlas.dispose()
   assert.ok(disposed)
   assert.equal(view.info.lampMaps,0)

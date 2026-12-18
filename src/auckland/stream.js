@@ -145,7 +145,8 @@ export class Stream{
     const parcels=w===this.light.worker?null:s.parcels?.slice()
     if(parcels)send.push(parcels.buffer)
     const reefs=w===this.light.worker?null:s.reefs
-    w.postMessage({task:'insert',raw,roofData,gradeData,pasture,parcels,reefs},send)
+    const ledges=w===this.light.worker?null:s.ledges
+    w.postMessage({task:'insert',raw,roofData,gradeData,pasture,parcels,reefs,ledges},send)
   }
   startWorker(index,retry=false){
     const worker=new SurveyWorker()

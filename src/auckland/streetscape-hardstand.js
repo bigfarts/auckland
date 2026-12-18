@@ -1,5 +1,6 @@
 // Surveyed parking courts and the smaller concrete pours beside shops
 // and loading areas. Geometry stays in the same public ground atlas.
+import {campbell,campbellSteps,stepPoint} from './architecture-campbell-plan.js'
 import {retailEntrances} from './architecture-lobby-entry.js'
 import entrances from './streetscape-shop-data.js'
 import survey from './streetscape-hardstand-data.js'
@@ -102,6 +103,8 @@ export function shopAprons(id,pads,areas=entrances.get(id)){
 // paved court above the retaining wall and its route to the Lorne steps.
 const elevated=new Map([
   [3919944,[0,-372,-21,371,-21,371,389,-264,192,-372,113]], // 927596408, 433774639
+  [3961032,[0,-1028,-22,1028,-22,1028,309,-1028,269]], // 1214237323
+  [3987707,[0,-1186,-22,1186,-22,1186,254,-1186,323]], // 1024876179
   [3961768,[0,-794,-26,794,-26,794,358,-794,399]], // 1214657254
   [3972549,[0,-1378,-22,944,-22,472,541,226,849,-719,1931,
     -1156,1992,-1347,1992,-1513,238]] // 335302055, 1460689700
@@ -113,6 +116,10 @@ export function upperApproach(world,m){
   if(!door)return
   const {cx,cz,nx,nz}=door.e,pads=[]
   shopAprons(m.id,pads,[[cx,cz,nx,nz,ring]])
+  if(m.id===campbell.id){
+    const {half,apron,landing}=campbellSteps,h=half+.146
+    pads.push({points:[stepPoint(apron,-h),stepPoint(landing,-h),stepPoint(landing,h),stepPoint(apron,h)]})
+  }
   return {pads,stalls:[]}
 }
 

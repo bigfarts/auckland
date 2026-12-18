@@ -12,7 +12,7 @@ import {manawaTip} from './vegetation-manawa.js'
 import {gardenTip} from './vegetation-shrub.js'
 import {conifer,needleSpray,needles,tornEnd} from './vegetation-conifers.js'
 import {jitterSeed} from './world.js'
-import {Surface,between,move,vec,cross,axisFor,tint,limb,blade,spray} from './vegetation-geometry.js'
+import {Surface,between,move,polar,vec,cross,axisFor,tint,limb,blade,spray} from './vegetation-geometry.js'
 
 const angle=2.39996323
 
@@ -109,6 +109,75 @@ function clearWalk(surface,base,floor){
   for(let j=base+1;j<p.length;j+=3)p[j]+=floor-low
 }
 
+// Close view of a pōhutukawa root broom. The mature strands under a
+// horizontal branch divide repeatedly into finer red growing tips.
+// Ref. University of Auckland, New Zealand Plants, Metrosideros excelsa.
+const oldRoot=tint(0xe2dbdd),rootSide=tint(0xd8c0bd),rootHair=tint(0xf44863),rootCap=tint(0xffde94)
+const rootNormals=[polar(0,1,-.022),polar(2.0944,1,-.022),polar(4.18879,1,-.022)]
+
+// A narrow triangular tube tapers to a point. Its unobstructed lower
+// end catches more light than the attachment beneath the bark.
+function rootStrand(g,path,radius,light,base,tip){
+  const start=g.p.length/3,n=path.length-1
+  const colour=base.clone()
+  for(let j=0;j<n;j++){
+    const f=j/n,r=radius*(1-.59*f)
+    colour.copy(base).lerp(tip,f)
+    for(let k=0;k<3;k++){
+      const side=rootNormals[k]
+      g.vertex(move(path[j],side,r),side,colour,.28*k,f,light*(.886+.197*f))
+    }
+  }
+  const end=g.vertex(path[n],vec(0,-1,0),tip,.44,1,light)
+  for(let j=0;j<n;j++)for(let k=0;k<3;k++){
+    const i=start+3*j,a=i+k,b=i+(k+1)%3
+    if(j+1<n)g.i.push(a,b,b+3,a,b+3,a+3)
+    else g.i.push(a,b,end)
+  }
+}
+
+// The soft roots curve as they descend. Limit lateral deflection
+// relative to their drop so a short root cannot bend back on itself.
+function rootArc(a,b,bearing,count,span){
+  const path=[a]
+  for(let j=1;j<count;j++){
+    const t=j/count
+    const p=between(a,b,t),r=Math.sin(Math.PI*t)*span
+    path.push(p.add(polar(bearing+t*3.814,r)))
+  }
+  path.push(b)
+  return path
+}
+
+function aerialRoots(g,m){
+  const rnd=jitterSeed(16653+Math.floor(m.phase*17227))
+  const base=m.path[0],end=m.path.at(-1)
+  const drop=base.y-end.y
+  const light=rnd(.886,1.161)
+  const lobe=tint(0xcc7180,rnd(.865,1.272))
+  const tip=between(base,end,.632).setY(end.y)
+  const shaft=rootArc(base,tip,m.phase,8,Math.min(.009,drop*.021))
+  const radius=m.r[0]*.341
+  rootStrand(g,shaft,radius,light,oldRoot,lobe)
+  const count=radius>.003?6:4
+  for(let j=0;j<count;j++){
+    const bearing=m.phase+j*angle
+    const a=shaft[j%4+2]
+    const span=Math.min(.031,(a.y-tip.y)*.093)*rnd(.71,1.293)
+    const tail=move(tip,polar(bearing,span))
+    tail.y+=drop*rnd(.012,.192)
+    const path=rootArc(a,tail,bearing+1.782,5,span*.231)
+    const fibre=rnd(.00105,.00192)
+    rootStrand(g,path,fibre,light,rootSide,j===1?lobe:rootHair)
+    for(let k=0;k<3;k++){
+      const fork=path[2+k]
+      const spread=span*(.216+.461*(1-k*.5))
+      const head=move(between(tail,fork,rnd(-.016,.372)),polar(bearing+2.41*k,spread))
+      rootStrand(g,[fork,head],fibre*.827,light,k?rootHair:lobe,k===2&&j%3===0?rootCap:rootHair)
+    }
+  }
+}
+
 // Only insert intermediate rings where the knuckle deviates visibly
 // from a straight segment. Keep all three control points on thin stems
 // so a side shoot can never be left hanging after simplification.
@@ -136,6 +205,7 @@ export function crown(form,level,cache){
   const links=level===2?new Map():null
   for(const branch of limbs){
     if(sculpted&&branch.rank<=1)continue
+    if(!level&&branch.aerial){aerialRoots(bark,branch);continue}
     if(level&&branch.root&&branch.rank===1)continue
     if(support&&!support.keep.has(branch))continue
     if(links&&branch.rank>1&&!support){

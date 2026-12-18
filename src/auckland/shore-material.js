@@ -99,9 +99,10 @@ bool shoreFinish(vec2 p,float label,float beach,vec3 tint,vec3 grass,out vec3 co
   float grain=flecks(rot*2.41)+.57*flecks(p*13.12);
   float edge=.216*(grain-.746)+.461*(shelf-.721)+.148*(ripple-.513);
   float mapped=smoothstep(.231,.712,inBeach+.72*edge)*smoothstep(.017,.21,inBeach);
-  vec3 mixId=beachSection/max(.018,inBeach);
+  float ledge=clamp(inBeach-1.,0.,1.);
+  vec3 mixId=beachSection/max(.018,min(1.,inBeach));
   float stone=smoothstep(.336,.846,mixId.r+edge)*mapped;
-  float silt=clamp(mixId.g+edge*.464,0.,1.)*mapped;
+  float silt=clamp(max(0.,mixId.g-ledge)+edge*.464,0.,1.)*mapped;
   float pebbles=smoothstep(.033,.205,mixId.r)*(1.-stone)*mapped;
   float dune=smoothstep(.107,.186,beach)*(1.-smoothstep(.216,.314,beach))*mapped;
   float strand=y-.271+.117*(grain-.73)+.254*(shelf-.732);
@@ -297,6 +298,39 @@ bool shoreFinish(vec2 p,float label,float beach,vec3 tint,vec3 grass,out vec3 co
       }
       pigment=mix(pigment,vec3(.295,.277,.216),living*pupuke);
       pigment*=1.+.34*wet*pupuke;
+    }
+    // The laser-scale mesh supplies the platform's own bedding.
+    // Cool salt-bleached tops and darker joints follow local contrast.
+    if(ledge>.002){
+      float support=smoothstep(.03,.96,ledge);
+      float brightness=smoothstep(.18,.811,beachSection.g);
+      float seam=1.-smoothstep(.127,.413,beachSection.g);
+      vec3 waterline=mix(vec3(.624,.694,.747),vec3(1.095,1.269,1.447),1.-wet);
+      pigment*=mix(vec3(1.),(.409+1.108*brightness)*waterline,support);
+      pigment*=1.-.357*support*seam;
+      // Water finds cracks between the dense sandstone beds. Trace
+      // the narrow joints from roughened strata with a second set of
+      // shorter tension fractures. Let the scan supply the major breaks.
+      float show=support*(1.-smoothstep(21.,63.,dist));
+      if(show>.005){
+        vec2 st=mat2(.676,-.737,.737,.676)*p;
+        float warp=.19*flecks(st*.494)+.056*flecks(st*1.166)+.029*grain;
+        float bed=.342*y+.114*st.y+warp+.021*grit.b;
+        float line=fract(bed+.147)-.5;
+        float fault=flecks(st*vec2(.692,.186)+warp)+.044*grain-.511;
+        float weather=1.-smoothstep(.539,1.0,shelf-.11*layer);
+        float reach=1.-smoothstep(.427,.974,abs(line)*4.019);
+        float lip=1.-smoothstep(.002,.021,abs(line));
+        float split=(1.-smoothstep(.011,.054,abs(fault)))*weather;
+        float narrow=(1.-smoothstep(.006,.031,abs(fault)))*reach;
+        float fractures=max(lip,split*.91+narrow*.094);
+        float bandLip=1.-smoothstep(.002,.061,abs(line));
+        pigment*=1.-show*(.49*fractures+.18*bandLip);
+        pigment*=1.+show*(.28*(layer-.39)+.145*(grain-.74));
+        vec3 ridge=vec3(.254,-.1,-.248)*sign(line)*bandLip+
+                   vec3(.151,.173,.197)*sign(fault)*split;
+        ridges+=show*(ridge-n*dot(n,ridge));
+      }
     }
     micro=mix(micro,ridges*.912,rock);
     albedo=mix(albedo,pigment,rock);
