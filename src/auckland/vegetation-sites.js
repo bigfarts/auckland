@@ -1,6 +1,7 @@
 // Survey returns describe a canopy, sometimes directly above a footpath.
 // Find the nearest place its trunk can emerge without moving the canopy
 // with it. Use the same planned gate paths and pavement widths as the walk.
+import {fittedAvenues} from './vegetation-measured-rows.js'
 import {candidates,trunkSize} from './vegetation-species.js'
 import {northcoteCanopy,northcoteTree} from './vegetation-northcote.js'
 import {headland,headlandTree,besideBoardwalk} from './vegetation-onewa.js'
@@ -145,7 +146,7 @@ export class PlantingSite{
       if(this.vacant(x,z,t.wet?.19:Math.max(.38,.167*t.rx))&&this.clear(x,z,margin,margin+.492)&&!this.paved(x,z))return {x,z,beside:false}
       return null
     }
-    const radius=clamp(Math.min(t.rx,t.rz)*.087,.187,.638)
+    const radius=clamp(Math.min(t.rx,t.rz)*.087,t.direct?.487:.187,.638)
     const street=this.world.roadAt(x,z,8.3,road)
     const gap=street?street.d-street.road.half:Infinity
     const beside=gap<4.13||t.h>4.376&&t.h<9.816&&!!this.world.roadAt(x,z,Math.min(4.149,.816*t.rx),foot)
@@ -160,7 +161,7 @@ export class PlantingSite{
     // also test along the road to either side of the drive, without
     // shifting a trunk more than a few metres away from its measured site.
     // A wide avenue crown may straddle a double-width driveway.
-    const limit=t.reference&&t.inferred?.936:t.inferred?4.78:t.vault!==undefined?3.89:clamp(t.h*.3+.61,1.17,2.84)
+    const limit=t.direct?1.728:t.reference&&t.inferred?.936:t.inferred?4.78:t.vault!==undefined?3.89:clamp(t.h*.3+.61,1.17,2.84)
     const nx=street?street.road.tz*Math.sign(street.side||1):1
     const nz=street?-street.road.tx*Math.sign(street.side||1):0
     if(street){
@@ -236,7 +237,7 @@ export function highMastReturn(world,t){
 export function* resolvedTrees(site,pad=0){
   const {block:b,world}=site,r=b.size*.5+pad
   const priority=t=>t.inferred?0:t.reference?3:t.tagged?2:1
-  const trees=Array.from(candidates(b,pad+4.38))
+  const trees=Array.from(fittedAvenues(b,pad+4.38,candidates))
   trees.push(...northcoteCanopy(b,r+4.38))
   trees.sort((a,b)=>priority(b)-priority(a)||b.h-a.h||a.key-b.key)
   for(const raw of trees){

@@ -264,6 +264,7 @@ function coach(b,type){
     panels(b,s,r,d+.819,end,srv?1:2)
     b.side((r+.014)*s,1.348,-s*(d-(srv?2.14:2.673)),srv?1.911:2.719,.479,decal,huia)
     for(const q of [-d,d])door(b,s,q,r)
+    if(srv)b.side(s*(r+.022),2.961,d+1.14,.517,.231,decal,dlpSigns.cycles)
     const roof=[[r,3.243],[r-.087,3.379],[r-.263,3.514],[r-.71,3.594],[0,3.626]]
     const ring=z=>roof.map(([x,y])=>[x*s,y,z])
     b.skin(ring(-end),ring(end),steel,false)

@@ -13,6 +13,7 @@ import {kioskSteps} from './quay-kiosk.js'
 import {teWananga,overDeck,wharekura} from './quay-terraces.js'
 import {gantry,lampMast} from './gantry.js'
 import {freighter} from './freighters.js'
+import {alongside} from './freighter-plan.js'
 import {stack} from './freight.js'
 import {wagon} from './train-yard.js'
 import {District} from './batch.js'
@@ -137,7 +138,7 @@ function returns(b,{x,z,u,v,y,h,dx,dz,kind,length:l}){
   const nx=-dz/l,nz=dx/l
   const wharekura=x>1412&&x<1433&&z> -1532.5&&z< -1521
   const terminal=x>1496&&x<1585&&z> -1604&&z< -1502
-  const quiet=wharekura||terminal||onQueensRim((x+u)*.5,(z+v)*.5)
+  const quiet=wharekura||terminal||onQueensRim((x+u)*.5,(z+v)*.5)||alongside((x+u)*.5,(z+v)*.5)
   if(overDeck((x+u)*.5,(z+v)*.5)){
     // Preserve the seawall behind the suspended slab, with no bollards
     // or rubber fenders protruding through the pedestrian surface.

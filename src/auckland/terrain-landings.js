@@ -13,8 +13,7 @@ const openings=new Map([
   [1225302220,[[1,-1,1.88]]],                               // Mt Albert
   [1225302221,[[1,6.17,9]]],
   [1418768361,[[-1,6.156,33.465]]],                          // Panmure
-  [223210053,[[1,40.11,42.35],[1,64.12,66.22]]],             // Point Resolution
-  [724670382,[[1,3.62,7.78],[-1,41.73,46.9]]]                // Porters Avenue
+  [223210053,[[1,40.11,42.35],[1,64.12,66.22]]]              // Point Resolution
 ])
 function between(a,b,t){
   const p={}
@@ -38,7 +37,7 @@ export function landingRail(s,side){
 
 // Retain the continuous grade for walking. Build separately shaded
 // risers, treads and narrow nosings on the corrected stair flights.
-export function stairFlight(b,s,radius){
+export function stairFlight(b,s,radius,nosing=0x726f64,lip=0){
   if(!railProfiles.has(s.route.id)||b.level===2)return false
   const rise=Math.abs(s.b.y-s.a.y)
   if(rise<.13||rise/s.d<.11)return false
@@ -57,8 +56,13 @@ export function stairFlight(b,s,radius){
     b.face('kerb',0xa5a299,m,R,g)
     if(!b.level){
       const nose=between(p,q,.13)
-      b.face('paint',0x726f64,point(p,-r*.95,q.y+.002),point(nose,-r*.95,q.y+.002),
+      b.face('paint',nosing,point(p,-r*.95,q.y+.002),point(nose,-r*.95,q.y+.002),
         point(nose,r*.95,q.y+.002),point(p,r*.95,q.y+.002))
+      if(lip){
+        const front=between(p,q,-.009)
+        b.face('paint',nosing,point(front,-r*.95,q.y-lip),point(front,-r*.95,q.y+.002),
+          point(front,r*.95,q.y+.002),point(front,r*.95,q.y-lip))
+      }
     }
   }
   return true

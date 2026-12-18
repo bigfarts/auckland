@@ -2,6 +2,9 @@
 // All coordinates returned here are in regional metres, including across sheets.
 import {corners,edges} from './roofs.js'
 import {clamp,noise,within} from './world.js'
+import {evidence} from './architecture-evidence.js'
+import {neighbourhood} from './architecture-epochs.js'
+import {localStock} from './architecture-stock.js'
 import {entryPositions} from './architecture-threshold.js'
 import {localCharacter,characterPeriod,characterDetails} from './architecture-character.js'
 
@@ -38,56 +41,53 @@ function address(region,m){
   return best
 }
 
-// Surveyed heights and roof form take priority. Period is a neighbourhood
-// prior for finishes only, never a replacement footprint or storey height.
-const old=/^(Freemans Bay|Ponsonby|St Marys Bay|Saint Marys Bay|Herne Bay|Grey Lynn|Westmere|Mount Eden|Kingsland|Morningside|Sandringham|Mount Albert|Grafton|Parnell|Eden Terrace|Newmarket|Remuera|Epsom|Devonport|Stanley Point|Northcote Point|Onehunga|Arch Hill|Bayswater)$/i
-const recent=/^(Hobsonville|Flat Bush|Long Bay|Millwater|Milldale|Whenuapai|Westgate|Stonefields|Albany Heights|Northcross|Ormiston|Karaka|Hingaia|Waiata Shores|Takanini|Red Hills|Schnapper Rock|Pinehill|Silverdale)$/i
-// The main pitch is a useful distinction where there is no individual
-// construction date. BRANZ Renovate – Villas and Bungalows describe the
-// flatter bungalow gables and steeper villa roofs. Use the longest measured
-// ridge, falling back to the short side of the plan only if it is absent.
-const character=/^(Freemans Bay|Ponsonby|St Marys Bay|Saint Marys Bay|Grey Lynn|Kingsland|Arch Hill|Mount Eden|Devonport|Northcote Point|Parnell)$/i
-const midcentury=/^(Māngere|Mangere|Māngere East|Mangere East|Māngere Bridge|Mangere Bridge|Ōtara|Otara|Glen Innes|Point England|Panmure|Mount Roskill|Three Kings|New Windsor|Ōtāhuhu|Otahuhu|Te Atatū South|Te Atatu South|New Lynn|Glenfield|Birkdale|Beach Haven|Mount Wellington)$/i
-function mainPitch(m){
-  const r=m.r,planes=r[12]
-  if(planes?.length>=6){
-    let best=-1,pitch=.4
-    for(let i=1;i<planes.length;i+=5){
-      const length=planes[i+3]-planes[i+2]
-      const score=length+planes[i+1]*.78
-      if(score<=best)continue
-      pitch=Math.abs(planes[i])*.01
-      best=score
-    }
-    return pitch
-  }
-  return clamp((r[4]-r[3])*.222/Math.max(3.4,Math.min(m.c-m.a,m.d-m.b)),.17,1.)
-}
-function period(m,suburb){
-  const [, , ,wall,peak,tint,kind,n,style]=m.r
+// Read the regional evidence directly. The address is used to face the
+// correct road and label the front door, never to select an architecture.
+const ramp=(value,a,b)=>clamp((value-a)/(b-a),0,1)
+function period(m){
+  const [, , ,wall,peak,,kind,n,style]=m.r
   if(kind===9)return 'shed'
-  const r=noise(m.x,m.z,m.id+261),tile=noise(m.x,m.z,m.id+629)
-  const core=character.test(suburb),heritage=core||old.test(suburb)||m.x*m.x+m.z*m.z<9700000
-  const newer=recent.test(suburb)
-  const red=(tint>>16)-Math.max((tint>>8)&255,tint&255)>29
   if(n>3||wall>92||style===0&&wall>51)return 'modern'
+  const r=noise(m.x,m.z,m.id+261),tile=noise(m.x,m.z,m.id+629)
+  const q=evidence(m)
   const family=localCharacter(m.x,m.z)
   if(family){
-    const prior=characterPeriod(m,family,mainPitch(m),red,r,tile)
+    const prior=characterPeriod(m,family,q.pitch,q.red,r,tile)
     if(prior)return prior
   }
-  if(newer&&n>=2&&(kind===2||Math.min(m.c-m.a,m.d-m.b)<9.4)&&r<.62)return 'terrace'
-  if(newer&&r<.714)return 'modern'
-  if(!style||style===3)return r<(newer?.82:.534)?'modern':'bevel'
-  if(heritage&&wall>=24&&peak-wall>=9&&r<(core?.944:.786)){
-    const pitch=mainPitch(m)
-    const p=clamp((pitch-.279)*1.944+.048+(core?.16:0)+(peak>68&&n<=2?.107:0)-(red?.17:0),.113,.97)
+  const stock=localStock(m.x,m.z)
+  const epoch=neighbourhood(m.x,m.z)
+  const age=epoch?(epoch-1)%5+1:0
+  const pitched=style===1||style===2
+  // Broad development period, repeated multi-unit plans and the
+  // neighbouring mix of modern forms support infill and terrace forms.
+  const growth=age===5?1:age===4?.84:age===3?.384:0
+  const development=growth*(epoch>5&&kind===1?.414+.578*ramp(q.infill,.142,.531):.927)
+  const compact=kind===2||Math.min(m.c-m.a,m.d-m.b)<9.4
+  const renewal=ramp(stock.recent,.282,.553)*ramp(q.infill,.26,.558)
+  const recent=Math.max(development,renewal*.774)
+  if(n>=2&&compact&&r<recent*.622)return 'terrace'
+  if(r<recent*(.649+.213*q.infill))return 'modern'
+  if(!pitched)return r<.524+recent*.286?'modern':'bevel'
+  // Distinguish groups of tall narrow timber houses from later, lower
+  // roofs. An isolated chimney or ridge can indicate an older survivor
+  // within recent development, but neither attribute fixes its date.
+  const cluster=ramp(stock.old,.508,.659)
+  const stockWeight=family&&family!==5?.956:cluster
+  const context=age===1?1:age===2?.394:age===0?.337:.154
+  const survivor=ramp(q.heritage,.733,.922)*(.279+(q.chimney?.349:0))
+  const probability=clamp(.019+Math.max(stockWeight*context*.919,survivor)+
+    .065*stockWeight*(q.heritage-.438)-.144*renewal,0,.963)
+  if(wall>=24&&peak-wall>=9&&r<probability){
+    const p=clamp((q.pitch-.279)*1.944+.048+.152*stockWeight+
+      (peak>68&&n<=2?.107:0)-(q.red?.17:0),.113,.97)
     return tile<p?'villa':'bungalow'
   }
   if(kind===2&&r<.66&&(n>=2||Math.max(m.c-m.a,m.d-m.b)>24))return 'terrace'
-  if(!newer&&wall>29&&peak-wall>17&&r<.13)return 'bungalow'
-  if(n<=2&&!newer&&midcentury.test(suburb))return tile<(red?.512:.263)?'brick':tile<.902?'bevel':'modern'
-  if(tile<(red?.574:.384))return 'brick'
+  if(recent<.461&&wall>29&&peak-wall>17&&r<.118)return 'bungalow'
+  const modest=n<=2&&age===1&&stock.recent<.346&&q.infill<.347&&q.area<197
+  if(modest&&r<.637)return tile<(q.red?.512:.263)?'brick':tile<.902?'bevel':'modern'
+  if(tile<(q.red?.574:.384))return 'brick'
   return tile<.789?'bevel':'modern'
 }
 
@@ -102,7 +102,7 @@ export function dwelling(r){
 }
 
 export function housePeriod(region,m){
-  return period(m,address(region,m)?.suburb||'')
+  return period(m)
 }
 
 function bestWall(lines,near){
@@ -141,7 +141,7 @@ export function frontage(b,m,lines=undefined){
   const {cx,cz,nx,nz,w}=front
   const road=near?.road
   const kerb=near?{x:near.x+Math.sign(near.side)*road.tz*road.half,z:near.z-Math.sign(near.side)*road.tx*road.half}:null
-  const kind=period(m,a?.suburb||'')
+  const kind=period(m)
   const treatment=characterDetails(m,kind)
   const shed=kind==='shed',villa=kind==='villa',bungalow=kind==='bungalow'
   const modern=kind==='modern'||kind==='terrace'

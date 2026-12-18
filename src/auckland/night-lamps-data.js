@@ -1,3 +1,4 @@
+import {fetchAsset} from '../asset-load.js'
 import {gunzipSync} from '../../vendor/three/fflate.module.js'
 import {asset} from '../materials.js'
 import {lightpathLenses,underpassLights} from './night-lamps-lightpath.js'
@@ -9,6 +10,7 @@ import {gangwayLights,pierLevel} from './quay-pier-access.js'
 import {queenLights,queensLevel} from './quay-queen-levels.js'
 import {ferries,ferryLights,ferryPoint} from './quay-ferries.js'
 import {portal} from './gantry.js'
+import {freighterHouse,freighterMast} from './freighter-plan.js'
 import {plazaLevel} from './quay-terraces.js'
 import {boards,wharfX,wharfZ,wharfAngle,rampY,rampZ} from './onewa-levels.js'
 import {home,toVilla} from './archive.js'
@@ -41,7 +43,7 @@ function surveyed(x,z,y,h,a,type){
 }
 
 export async function lightingTable(){
-  const res=await fetch(asset('light/night-lamps.bin'))
+  const res=await fetchAsset(asset('light/night-lamps.bin'))
   if(!res.ok)throw Error('Missing night lamps')
   if(globalThis.DecompressionStream){
     const raw=await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
@@ -111,8 +113,9 @@ function handlingLights(fixed,record){
 
 // Representative work lights, not moving navigation signals. Keep
 // each one tucked under a real gallery, wing or foremast crossbar.
-function accommodationLights(fixed,{x,z,l,w,h,a,hold}){
-  const c=Math.cos(a),s=Math.sin(a),house=-l*.351,top=h+(hold===2?19.7:23.68)
+function accommodationLights(fixed,{x,z,w,h,a,hold}){
+  const c=Math.cos(a),s=Math.sin(a),top=h+(hold===2?19.7:23.68)
+  const house=freighterHouse(hold),mast=freighterMast(hold)
   const deck=(u,y,v,H,side)=>{
     fixed.push(surveyed(x+c*u-s*v,z+s*u+c*v,y,H,(side<0?Math.PI:0)-a,kind.ship))
   }
@@ -122,7 +125,7 @@ function accommodationLights(fixed,{x,z,l,w,h,a,hold}){
       deck(house+offset,h+level*2.849-.208,w*(level<4?.391:.331)*side,2.477,side)
     }
     deck(house+3.542,top-3.618,w*.437*side,6.433,side)
-    deck(l*.457,h+10.657,1.918*side,9.71,side)
+    deck(mast,h+10.657,1.918*side,9.71,side)
   }
 }
 

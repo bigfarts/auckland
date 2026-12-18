@@ -1,3 +1,4 @@
+import {loadImage} from './asset-load.js'
 import * as T from '../vendor/three/three.module.js'
 import {probeOrigin,localReflection} from './reflections.js'
 import {roadSurface} from './surface.js'
@@ -135,7 +136,7 @@ export async function materials(scene,quality,progress,relief=true){
   const loader=new T.TextureLoader(),mat={}
   let n=0
   async function image(file,normal=false){
-    const t=await loader.loadAsync(asset(file))
+    const t=await loadImage(loader,asset(file))
     if(!quality&&typeof createImageBitmap==='function'){
       const {width,height}=t.image
       const limit=/^(bark|road|plane)/.test(file)?1536:file.startsWith('detail/')?768:1024

@@ -180,7 +180,7 @@ function stairs(b){
       if(!b.level)for(let k=1;k<w/.139;k++)b.box(x,y+hi-.117,t-w*.5+k*.139,l-a,.048,.046,grey,'metal')
       for(const d of [-1,1]){
         b.box(x,y+hi-.05,t+w*.5*d,l-a,.271,.199,frame,'metal')
-        for(const u of [a,x,l])b.box(u,y+hi*.5,t+w*.5*d,.174,hi,.172,iron,'metal')
+        for(const u of [a<47?a:a+2.232,x,l])b.box(u,y+hi*.5,t+w*.5*d,.174,hi,.172,iron,'metal')
       }
       b.box(x,y+hi-.184,t,l-a-.527,.068,.143,0xfff9ed,'stationLight')
     }

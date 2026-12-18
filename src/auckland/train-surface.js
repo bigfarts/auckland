@@ -4,6 +4,7 @@ import {probeOrigin,localReflection} from '../reflections.js'
 import {regionalSun} from './daylight.js'
 import {lampExposure,skyLobe} from './architecture-light.js'
 import {Finish as f,Animation as motion} from './train-body.js'
+import {regionalSets} from './train-terminus.js'
 
 const sweep=`
 uniform float railRain;
@@ -108,7 +109,8 @@ const articulate=`
     }
     transformed=pivot+turnHead(q,details.zw);
   }
-  if(mechanism==${motion.driver}.&&duty.y<.5)transformed=vec3(0.);
+  float driving=duty.w<-.5?duty.y*sign(position.z):duty.y;
+  if(mechanism==${motion.driver}.&&driving<.5)transformed=vec3(0.);
   if(mechanism>=${motion.wiper}.&&mechanism<=${motion.blade}.&&railRain>.025&&duty.y>.5){
     // A pantograph-style wiper keeps the blade vertical on its arc.
     // Project the arm and rubber onto the doubly curved windscreen.
@@ -120,14 +122,14 @@ const articulate=`
     float dy=transformed.y-position.y,dx=transformed.x-position.x;
     transformed.z-=.126*dx*(position.x+transformed.x)+dy*(.069+.034*(position.y+transformed.y-2.406));
   }
-  if(mechanism==${motion.dieselWiper}.&&railRain>.025&&duty.y>.5){
+  if(mechanism==${motion.dieselWiper}.&&railRain>.025&&driving>.5){
     // Mirror the opposing radial blades and follow the two inclined
     // planes of the KiwiRail windscreen. Rear blades stay parked.
     float side=sign(position.x);
     vec2 pin=vec2(side*.216,2.413);
     transformed.xy=pin+dieselSwing(side,duty.w)*(position.xy-pin);
     vec2 delta=transformed.xy-position.xy;
-    transformed.z-=.043*side*delta.x+.054*delta.y;
+    transformed.z-=sign(position.z)*(.043*side*delta.x+.054*delta.y);
   }
   if(mechanism==${motion.pantograph}.||mechanism==${motion.upper}.){
     bool lower=mechanism==${motion.pantograph}.;
@@ -221,7 +223,9 @@ const colour=`
   vec2 uvRail=vec2(vDecal.x,1.-vDecal.y);
   if(code==${f.passenger}.&&!gl_FrontFacing)uvRail.x=1.-uvRail.x;
   if(code==${f.decal}.){
-    vec4 printed=routeMap?texture2D(trainNetwork,vDecal-vec2(2.,0.),-.53):texture2D(trainSheet,vDecal);
+    vec2 sticker=abs(vDecal);
+    if(vDecal.y<0.&&abs(vDuty.w)==${regionalSets[1].engine}.)sticker.x+=202./2048.;
+    vec4 printed=routeMap?texture2D(trainNetwork,vDecal-vec2(2.,0.),-.53):texture2D(trainSheet,sticker);
     if(printed.a<.355)discard;
     colour=printed.rgb;
   }else if(code==${f.number}.){
@@ -238,7 +242,9 @@ const colour=`
     }
   }else if(code==${f.head}.||code==${f.marker}.||code==${f.tail}.){
     bool red=code==${f.tail}.;
-    bool activeLamp=red?vDuty.y<-.5:vDuty.y>.5;
+    bool diesel=vDuty.w<-.5;
+    float endMarker=diesel?sign(vLocal.z)*vDuty.y:vDuty.y;
+    bool activeLamp=red?endMarker<(diesel?-1.5:-.5):endMarker>.5;
     if(activeLamp){
       vec3 white=vec3(1.,.874,.708);
       emission=red?vec3(4.215,.019,.005):white*(code==${f.head}.?9.367:5.16);
@@ -456,7 +462,7 @@ const lighting=`
                   (1.-smoothstep(.686,.71,abs(sinA)));
       float travel=abs(sin(sweepAngle(vDuty.w))-sinA);
       screenWet=mix(1.,.08+.165*travel*railRain,swept);
-    }else if(code==${f.screen}.&&vDuty.w<-.5&&vLocal.z>8.64&&vDuty.y>.5&&railRain>.025){
+    }else if(code==${f.screen}.&&vDuty.w<-.5&&abs(vLocal.z)>8.64&&vDuty.y*sign(vLocal.z)>.5&&railRain>.025){
       vec2 q=vec2(abs(vLocal.x)-.216,vLocal.y-2.413);
       float r=length(q);
       float a=atan(q.y,q.x)-asin(clamp((.151+.013*r)/max(r,.01),0.,1.));
@@ -496,7 +502,7 @@ export function trainMaterial(view,labels,glazing){
         if(surface.w==${motion.pantograph}.||surface.w==${motion.upper}.){
           objectNormal.yz=railSwing(surface.w,details.z)*objectNormal.yz;
         }
-        if(surface.w==${motion.dieselWiper}.&&railRain>.025&&duty.y>.5){
+        if(surface.w==${motion.dieselWiper}.&&railRain>.025&&duty.y*sign(position.z)>.5){
           objectNormal.xy=dieselSwing(sign(position.x),duty.w)*objectNormal.xy;
         }
         if(surface.w==${motion.wheel}.){

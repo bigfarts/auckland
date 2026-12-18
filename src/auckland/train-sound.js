@@ -7,11 +7,14 @@ const envelope=(x,width)=>Math.exp(-.5*(x/width)**2)
 // bogies. Computing Doppler at the midpoint of a six-car train would
 // put the pitch change many carriages away from the listener.
 function sourceAt(state,cars,x,y,z,yaw,aboard){
-  if(!aboard&&Math.hypot(state.x-x,state.z-z)>state.route.half+152)return
+  const shunt=state.shunt
+  if(!aboard&&!shunt&&Math.hypot(state.x-x,state.z-z)>state.route.half+152)return
   let nearest=Infinity,wheels=0,pan=0,radial=0,engine=0
+  let loco=false
   const c=Math.cos(yaw),s=Math.sin(yaw)
   for(const car of cars){
-    const p=state.route.point(state.s+car.offset)
+    const detached=car.type==='diesel'&&shunt
+    const p=detached||state.route.point(state.s+car.offset)
     const dx=p.x-x,dz=p.z-z,dot=dx*p.tx+dz*p.tz
     const d=clamp(dot,-car.size*.5,car.size*.5)
     const u=dx-d*p.tx,v=dz-d*p.tz
@@ -27,14 +30,15 @@ function sourceAt(state,cars,x,y,z,yaw,aboard){
     nearest=gap
     const radius=Math.max(2.5,gap)
     pan=.912*(u*c-v*s)/radius
-    radial=clamp(dot/radius,-1,1)
+    loco=!!detached
+    radial=clamp(dot/radius,-1,1)*(detached?shunt.direction:1)
   }
   if(nearest>151)return
   const tunnel=!!(state.mask&TUNNEL)
   const shield=tunnel&&Math.abs(state.y-y)>6.2?.019:1
   const gain=aboard?.684:shield/(1+(nearest/13.7)**1.49)
   if(gain<.032)return
-  return {state,pan:aboard?0:pan,radial:aboard?0:radial,weight:gain,aboard,wheels,tunnel,engine}
+  return {state,pan:aboard?0:pan,radial:aboard?0:radial,weight:gain,aboard,wheels,tunnel,engine,loco}
 }
 
 export function trainSound(context,channel,layer){
@@ -60,10 +64,11 @@ export function trainSound(context,channel,layer){
       return
     }
     const {state,weight,pan,radial,wheels,aboard,tunnel,engine}=item
-    const {speed,trip,route,seconds:t}=state
+    const {trip,route,seconds:t}=state
+    const speed=item.loco?state.shunt.speed:state.speed
     const moving=trains.mode==='on'
     const rate=moving?speed:0
-    const change=(speed-trip.move(t-.75).speed)/.75
+    const change=item.loco?state.shunt.acceleration:(speed-trip.move(t-.75).speed)/.75
     const acceleration=clamp(change,0,1),braking=clamp(-change,0,1)
     const hum=Math.min(1,rate*.184)
     const roll=Math.min(1,Math.sqrt(rate/22))

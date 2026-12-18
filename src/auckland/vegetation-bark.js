@@ -158,7 +158,7 @@ const albedo=`
   float fracture=smoothstep(.014,.092,grain*.734+wood.g*.517);
   wood*=mix(.679,1.163,fracture);
   if(plated>.5||scaly>.001){
-    vec3 p=barkPoint.xyz*(planeWood?vec3(5.47,5.13,5.47):vec3(4.181,3.311,4.181));
+    vec3 p=barkPoint.xyz*(planeWood?vec3(5.713,5.176,5.713):vec3(4.181,3.311,4.181));
     float grainA=cellsAt(p);
     float grainB=cellsAt(p*2.734);
     float grainC=cellsAt(p*6.311);
@@ -178,7 +178,7 @@ const albedo=`
       peelHeight=(.000846*lip-.00137*newGrowth)*scaly;
       if(planeWood){
         vec3 intact=wood*mix(vec3(.634,.771,.631),vec3(1.134,1.21,.997),oldGrowth);
-        wood=mix(intact,vec3(.247,.231,.119)+.334*intact,.814*newGrowth);
+        wood=mix(intact,vec3(.237,.225,.131)+.369*intact,.653*newGrowth);
         wood*=mix(vec3(.937,.912,.724),vec3(1.084,1.033,.856),newGrowth);
       }else wood=mix(wood,plates*(.734+.371*fracture),.739);
       wood*=1.-.186*lip*scaly;
@@ -198,7 +198,7 @@ const albedo=`
     wood*=mix(vec3(.731,.828,.911),vec3(1.083,.869,.741),barkType.w);
     wood*=.733+.357*fracture;
   }
-  if(planeWood)wood*=vec3(.474,.487,.481);
+  if(planeWood)wood*=vec3(.483,.539,.513);
   diffuseColor.rgb*=wood*cavity;
 `
 

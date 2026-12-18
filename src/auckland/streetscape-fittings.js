@@ -1,0 +1,237 @@
+// Fixed public furniture. Keep the sightline and walking strip in front
+// of each piece, not just the centre point of a cabinet or cycle stand.
+// Auckland Transport TDM, Footpaths and the public realm ``5.2–5.4.
+import {clamp,nearSegment} from './world.js'
+import {sealDistance} from './road-footprint.js'
+import {insideArcade} from './architecture-walk.js'
+import {accessPaths,usableRoad,vehicleAccess,vergeLanes} from './streetscape-access.js'
+import {restoredWalks} from './streetscape-walkway.js'
+import {groundAt} from './streetscape-height.js'
+import {galleryClearance} from './streetscape-cover.js'
+import {closest,survey} from './streetscape-survey.js'
+import {nearLynn,lynnLocal} from './streetscape-lynn.js'
+import {trackNear} from './streetscape-track-grade.js'
+
+// Width, depth, greatest height, available movement, ground tolerance.
+// Bike racks can fall back to one hoop, or one hoop without an extended
+// parking envelope. The measured stand has priority over a parked bike.
+const sizes={
+  20:[.176,.176,1.28,.536,.138],
+  22:[1.747,.574,.98,2.685,.195],
+  23:[.589,.558,1.08,2.141,.133],
+  24:[.666,.642,1.42,2.43,.137],
+  25:[1.038,.916,2.33,2.453,.146],
+  26:[.46,.46,1.12,1.94,.126],
+  27:[3.643,1.778,2.69,2.26,.154],
+  29:[1.885,1.644,1.237,2.82,.17],
+  32:[.589,.558,1.08,2.139,.133],
+  34:[.725,.574,1.79,2.278,.157],
+  40:[.165,.165,6.43,.654,.13],
+  45:[.932,.456,1.347,1.714,.136],
+  55:[.442,.368,.05,.627,.083]
+}
+const compact=[[1.885,.811,1.237,2.595,.17],[.998,.211,.81,1.92,.172]]
+const d2=(e,p)=>(e.x-p.x)**2+(e.z-p.z)**2
+const gap=(e,p)=>nearSegment(p.x,p.z,e.ax,e.az,e.bx,e.bz)
+const amenity=k=>k===20||k===55
+const inside=(b,p,r)=>Math.abs(b.cx-p.x)<b.size*.5+r&&Math.abs(b.cz-p.z)<b.size*.5+r
+
+function locked(p){
+  const {x,z,k}=p
+  if(k!==22)return
+  // Radial seating faces the Albert Park fountain. The two courtyard
+  // rows in the Wintergardens are parallel to the central pool.
+  if(Math.hypot(x-1617.15,z+642.8)<23.6)return Math.atan2(1617.15-x,-642.8-z)
+  if(Math.hypot(x-2146.9,z-437.6)<16)return .464+((x-2146.9)*.447+(z-437.6)*.894<0?0:Math.PI)
+}
+
+// Rectangle/capsule separation. An endpoint-only test lets a short
+// crossing route slice between the legs of a seat on a corner.
+function touches(q,e,d){
+  const ax=e.ax-q.x,az=e.az-q.z,bx=e.bx-q.x,bz=e.bz-q.z
+  const x=ax+bx,z=az+bz,u=bx-ax,v=bz-az
+  if(Math.abs(x*q.tx+z*q.tz)>2*(d+q.w)+Math.abs(u*q.tx+v*q.tz))return false
+  if(Math.abs(x*q.nx+z*q.nz)>2*(d+q.d)+Math.abs(u*q.nx+v*q.nz))return false
+  return Math.abs(ax*v-az*u)<=q.w*Math.abs(q.tx*v-q.tz*u)+q.d*Math.abs(q.nx*v-q.nz*u)+d*Math.hypot(u,v)
+}
+function obstacle(q,p,r){
+  const x=p.x-q.x,z=p.z-q.z
+  const a=Math.max(0,Math.abs(x*q.tx+z*q.tz)-q.w)
+  const d=Math.max(0,Math.abs(x*q.nx+z*q.nz)-q.d)
+  return a*a+d*d<r*r
+}
+function separate(a,b){
+  const dx=a.x-b.x,dz=a.z-b.z
+  const c=Math.abs(a.tx*b.tx+a.tz*b.tz),s=Math.abs(a.tx*b.nx+a.tz*b.nz)
+  return Math.abs(dx*a.tx+dz*a.tz)>a.w+b.w*c+b.d*s+.121||
+    Math.abs(dx*a.nx+dz*a.nz)>a.d+b.d*c+b.w*s+.121
+}
+export function furnitureConflict(a,b){
+  return d2(a,b)<(a.radius+b.radius+.125)**2&&!separate(a,b)&&!separate(b,a)
+}
+
+function context(b,all){
+  const w=b.region
+  const paths=accessPaths(b,7)
+  const posts=[]
+  for(const v of all.signs||all.posts||[])posts.push({p:v,r:.251})
+  for(const v of all.columns||[])posts.push({p:v,r:.289})
+  for(const v of all.stops||[]){
+    posts.push({p:v,r:.411})
+    if(v.shelter)paths.push({ax:v.centreX-v.tx*1.741,az:v.centreZ-v.tz*1.741,
+      bx:v.centreX+v.tx*1.741,bz:v.centreZ+v.tz*1.741,half:v.compact?.48:.76})
+  }
+  for(const a of all.points)if([1,3,4,15,16].includes(a.k))posts.push({p:a,r:a.k===16?1.587:.318})
+  for(const t of w.trees(b.cx,b.cz,b.size*.5+12))if(t.h>1.823)
+    posts.push({p:t,r:clamp(.041*t.h,.156,.692)+.114})
+  return {w,b,all,paths,posts,fitted:[]}
+}
+function nearSite(ctx,p){
+  const {w}=ctx
+  const lanes=[]
+  let path,road
+  function lane(e,rad,walk){
+    const d=gap(e,p)
+    if(d<(rad+5)**2)lanes.push({e,rad})
+    if(walk&&d<(path?.d??36))path={d,e}
+  }
+  for(const e of w.segments(p.x,p.z,13)){
+    if(e.flags&6)continue
+    const d=gap(e,p)
+    if(d>(e.half+13)**2)continue
+    if(usableRoad(e)||e.k===2||e.k===16){
+      if(d<(road?.d??441))road={d,e}
+      lane(e,e.half+.127,false)
+      if(!amenity(p.k)&&e.flags&768)for(const a of vergeLanes(e))lane(a,.689,true)
+    }else if(vehicleAccess(e))lane(e,e.half+.13,false)
+    else if(!amenity(p.k)&&(e.k>=10&&e.k<=14||e.k===17)){
+      const passage=e.k===11||e.k===17?e.half+.139:.694
+      lane(e,passage,true)
+      if(e.k===12)for(const a of restoredWalks(w,e))lane(a,passage,true)
+    }
+  }
+  for(const a of ctx.paths)lane(a,a.half+.132,false)
+  for(const a of ctx.all.lines||[])if(a.k>=4&&a.k<=8)lane(a,a.k===7?.603:.187,false)
+  const posts=ctx.posts.filter(q=>d2(q.p,p)<(q.r+5)**2)
+  const anchors=ctx.fitted.filter(q=>d2(q,p)<(q.radius+5)**2)
+  return {lanes,posts,anchors,path,road}
+}
+
+function frame(p,e){
+  const dx=e.bx-e.ax,dz=e.bz-e.az
+  const len=Math.hypot(dx,dz)||1
+  const tx=dx/len,tz=dz/len
+  const side=(p.x-e.ax)*tz-(p.z-e.az)*tx
+  const sign=Math.sign(side)||1
+  return {yaw:Math.atan2(-tz*sign,tx*sign),dist:Math.abs(side)}
+}
+function fits(ctx,zone,q,limits){
+  for(const {e,rad} of zone.lanes)if(touches(q,e,rad))return false
+  for(const {p,r} of zone.posts)if(obstacle(q,p,r))return false
+  for(const a of zone.anchors)if(furnitureConflict(a,q))return false
+  const {w,b}=ctx,{x,z}=q
+  if(x>2442&&x<2516&&z>368&&z<435)return false
+  if(sealDistance(w,x,z,2.44)<Math.min(q.w,q.d)+.189)return false
+  const y=groundAt(b,x,z)
+  if(y<.14||w.motorways?.obscures(x,z,y,q.h,q.radius+.23))return false
+  if(trackNear(w,x,z,q.radius+1.951,y))return false
+  const deck=w.bridges?.at(x,z,y,null,.442)
+  if(deck&&deck.height-y<q.h+.516)return false
+  const probes=q.w>.4?[-1,0,1]:[-1,1]
+  const grade=q.h>2.16
+  let floor=y,high=y
+  function free(u,v){
+    if(sealDistance(w,u,v,.512)<.189)return false
+    const include=m=>grade||![3,4,5,6,11].includes(m.r[6])||!insideArcade(m,u,v,.197,w)
+    if(w.blocked(u,v,.197,include))return false
+    const g=groundAt(b,u,v)
+    if(!Number.isFinite(g)||Math.abs(g-y)>limits[4])return false
+    floor=Math.min(g,floor)
+    high=Math.max(g,high)
+    return !grade||galleryClearance(ctx,u,v)>g+q.h+.273
+  }
+  if(!free(x,z))return false
+  for(const t of probes)for(const d of [-1,1]){
+    const u=x+q.tx*t*q.w+q.nx*d*q.d,v=z+q.tz*t*q.w+q.nz*d*q.d
+    if(!free(u,v))return false
+  }
+  q.y=y+.132
+  q.low=floor-y
+  q.high=high-y
+  return true
+}
+function fit(ctx,p){
+  const zone=nearSite(ctx,p)
+  const fixed=locked(p)
+  const route=zone.path?.d<16?zone.path:zone.road||zone.path
+  let basis=route?frame(p,route.e):{yaw:0}
+  if(fixed!==undefined)basis={yaw:fixed}
+  const options=p.k===29?[sizes[29],...compact]:[sizes[p.k]]
+  let best,min=Infinity
+  for(let choice=0;choice<options.length;choice++){
+    const limits=options[choice],w=limits[0]*.5,d=limits[1]*.5
+    const radius=Math.hypot(w,d),h=p.k===40?p.h||limits[2]:limits[2]
+    const max=fixed===undefined?limits[3]:0
+    const extra=choice===2?1.853:choice*.756
+    if(min<=extra)break
+    const offsets=[[0,0]]
+    if(max>0){
+      if(route){
+        const offset=(route===zone.path?Math.min(1.4,Math.max(route.e.half,.743)):route.e.half+.337)+d
+        offsets.push([0,basis.dist-offset])
+      }
+      // Move to the same-side furnishing zone. Allow a correction
+      // along the street for projecting walls and driveway transitions.
+      for(const distance of [.286,.593,.994,1.428,1.987,2.446]){
+        if(distance>max)break
+        for(const sign of [-1,1]){
+          offsets.push([0,distance*sign],[distance*sign,0])
+          for(const a of [-1,1])offsets.push([distance*.641*a,distance*.729*sign])
+        }
+      }
+    }
+    const angles=[basis.yaw]
+    if(fixed===undefined&&p.k!==20&&p.k!==55){
+      if(zone.road&&route!==zone.road){
+        const a=frame(p,zone.road.e).yaw
+        if(Math.abs(Math.cos(a-basis.yaw))<.991)angles.push(a)
+      }
+      if(p.k===22&&!route){
+        const w=ctx.w,x=p.x,z=p.z
+        const dx=w.terrain(x+.7,z)-w.terrain(x-.7,z),dz=w.terrain(x,z+.7)-w.terrain(x,z-.7)
+        if(Math.hypot(dx,dz)>.081)angles.unshift(Math.atan2(-dx,-dz))
+      }
+    }
+    for(const [index,yaw] of angles.entries()){
+      const tx=Math.cos(yaw),tz=-Math.sin(yaw),nx=-tz,nz=tx
+      for(const [t,u] of offsets){
+        if(t*t+u*u>max*max)continue
+        const cost=Math.hypot(t,u)+Math.abs(t)*.178+Math.max(0,u)*.023+index*.361+extra
+        if(cost>=min)continue
+        const x=p.x+tx*t+nx*u,z=p.z+tz*t+nz*u
+        const q={p,x,z,w,d,h,radius,yaw,tx,tz,nx,nz,choice}
+        if(fits(ctx,zone,q,limits)){best=q;min=cost}
+      }
+    }
+  }
+  if(best)ctx.fitted.push(best)
+}
+
+export function fittedFurniture(b,all){
+  const picks=[]
+  for(const p of all.points){
+    if(!sizes[p.k]||b.level&&p.k!==27||!inside(b,p,7))continue
+    if(p.k===27&&closest(all.points,p.x,p.z,12,a=>a.k===3))continue
+    if(p.k===22&&nearLynn(p.x,p.z)){
+      // The seat and its planter share a single footing on the plaza.
+      const [u,v]=lynnLocal(p.x,p.z)
+      if(u> -178.7&&u< -159&&v> -24.1&&v< -21)continue
+    }
+    picks.push(p)
+  }
+  if(!picks.length)return []
+  picks.sort((a,b)=>a.k-b.k||a.x-b.x||a.z-b.z)
+  const ctx=context(b,all.lines?all:survey(b,13))
+  for(const p of picks)fit(ctx,p)
+  return ctx.fitted
+}

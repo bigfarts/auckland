@@ -361,7 +361,7 @@ function trimTraffic(b,e,gaps,h,kerb,rail=false){
   }
 }
 
-function rangeCuts(b,e,paths,all,gaps,footways=true,reach=15){
+function rangeCuts(b,e,paths,all,gaps,footways=true,reach=15,poleGap=.53){
   for(const r of b.region.segments(e.x,e.z,reach)){
     if(r.flags&6)continue
     if(footways&&r.flags&768&&usableRoad(r))
@@ -380,6 +380,11 @@ function rangeCuts(b,e,paths,all,gaps,footways=true,reach=15){
     const t=e.distance(p.x,p.z)
     gaps.cut(t-.423,t+.423)
   }
+  for(const p of all.fittings||[]){
+    if(Math.abs(e.normal(p.x,p.z))>p.radius+.192)continue
+    const d=Math.max(.07,p.w-.12)
+    gaps.avoid({ax:p.x-p.tx*d,az:p.z-p.tz*d,bx:p.x+p.tx*d,bz:p.z+p.tz*d},p.d+.191)
+  }
   for(const p of all.stops||[]){
     if(Math.abs(e.normal(p.x,p.z))<.516){
       const t=e.distance(p.x,p.z)
@@ -390,7 +395,7 @@ function rangeCuts(b,e,paths,all,gaps,footways=true,reach=15){
       bx:p.centreX+p.tx*1.693,bz:p.centreZ+p.tz*1.693
     },p.compact?.766:1.053)
   }
-  for(const p of all.signs||all.posts)if(Math.abs(e.normal(p.x,p.z))<.53){
+  for(const p of all.signs||all.posts)if(Math.abs(e.normal(p.x,p.z))<poleGap){
     const t=e.distance(p.x,p.z)
     gaps.cut(t-.342,t+.342)
   }
@@ -508,7 +513,16 @@ function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out){
   if(q.lot&&(unsuitable(b,X,Z,.17)||sealDistance(b.region,X,Z,.68)<.33))return
   const gaps=freeIntervals(e,lo,hi)
   stationOpenings(e,gaps,Math.max(Math.abs(lo),Math.abs(hi)))
-  rangeCuts(b,e,out?paths.filter(p=>p.drive):paths,all,gaps)
+  rangeCuts(b,e,out?paths.filter(p=>p.drive):paths,all,gaps,true,15,.28)
+  // At oblique cottages the middle of a fence may be clear while
+  // its ends pass through a bay window or a projecting wall return.
+  const pts=m.r[1]
+  for(let i=0,j=pts.length-2;i<pts.length;j=i,i+=2){
+    const ax=m.s.x+pts[j]*.1,az=m.s.z+pts[j+1]*.1
+    const bx=m.s.x+pts[i]*.1,bz=m.s.z+pts[i+1]*.1
+    if(e.normal(ax,az)<-.709&&e.normal(bx,bz)<-.709)continue
+    gaps.avoid({ax,az,bx,bz},.709)
+  }
   for(const line of all.lines)if(line.k>=4&&line.k<=7)gaps.avoid(line,1.07)
   trimTraffic(b,e,gaps,style.h,true)
   if(!out&&q.foot&&!q.foot.joined)gaps.cut(t-.729,t+.729)
@@ -814,7 +828,7 @@ function timberBay(b,l,r,y,v,h,t,col,seed,post,capped,screen=false){
   for(const f of offsets)rail(y+h*f,v+t*f,-.047,.089,.055,seed+Math.round(f*458))
   if(screen){
     const a=Math.atan2(d-c,r-l)-Math.PI*.5,span=Math.hypot(r-l,d-c)
-    sawnTie(b,(l+r)*.5,(c+d)*.5-.016,.029,.039,span+.012,.031, a,shade(col,.76),seed+319)
+    sawnTie(b,(l+r)*.5,(c+d)*.5-.016,.029,.039,span+.012,.031,a,shade(col,.76),seed+319)
     sawnTie(b,(l+r)*.5,(c+d)*.5+.025,-.011,.051,span+.018,.139,a,shade(col,1.127),seed)
   }else if(capped)rail(c+.019,d+.019,0,.039,.078,seed)
   const pier=(u,a,q)=>{

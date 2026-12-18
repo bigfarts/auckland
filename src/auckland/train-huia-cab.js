@@ -214,14 +214,13 @@ export function drivingCab(b,end,r){
 
 // KiwiRail DLP, built from the end elevation and the Puhinui stop.
 // Both cabs have pitched brows, five-sided screens and an angled
-// lower nose. Positive Z is always the leading end of the instance.
-const dullLamp=paint(0x675e53,f.paint,.176,.235)
+// lower nose. Both ends have independently switched lights and wipers.
 const cover=paint(0x5a5652,f.steel,.459,.333)
 const grille=paint(0x44352b,f.vent,.396,.173)
-const light=paint(0xffdf9a,f.light,.135)
+const light=paint(0xffdf9a,f.marker,.135)
 const reflector=paint(0xebe7d7,f.paint,.42)
 const plug=paint(0x9a3123,f.paint,.421)
-function dlpScreen(b,s,leading){
+function dlpScreen(b,s){
   const p=([x,y],d=0)=>[s*x,y,8.813-.043*x-.054*(y-2.25)+d]
   const row=(list,d=0)=>list.map(v=>p(v,d))
   const outline=row([[0,2.248],[1.166,2.277],[1.391,2.316],[1.391,3.081],
@@ -247,7 +246,7 @@ function dlpScreen(b,s,leading){
   const w=(x,y,h=.061)=>p([x,y],h)
   const pin=w(.216,2.413,.029),tip=w(.656,2.563,.047)
   b.rod(pin,w(.216,2.413,.081),.036,gasket,7)
-  if(leading)b.motion=move.dieselWiper
+  b.motion=move.dieselWiper
   b.rod(w(.216,2.413,.079),tip,.014,vinyl)
   b.rod(w(.229,2.427,.068),w(.697,2.57,.051),.008,steel,5)
   b.rod(w(.368,2.565,.052),w(1.049,2.576,.052),.014,ink,6)
@@ -256,7 +255,7 @@ function dlpScreen(b,s,leading){
   if(!b.close)return
   b.wire([w(.17,3.294,.028),w(.711,3.312,.028),w(1.158,2.948,.028)],.009,iron)
 }
-function dlpCab(b,leading){
+function dlpCab(b){
   // Beneath the windscreen a shallow central crease continues right
   // down to the headstock. Leave the cab interior visible from the side.
   b.box(0,1.913,7.786,2.782,.742,1.833,body)
@@ -272,7 +271,7 @@ function dlpCab(b,leading){
   const rear=roof(6.866),front=roof(8.647)
   b.skin(front,rear,cover,false)
   b.face(rear,body)
-  b.box(0,2.279,6.921,2.782,1.602,.107,body)
+  b.end(6.866,0,2.6815,2.782,.795,body)
   b.box(0,2.718,6.986,2.608,1.345,.044,cab)
   plow(b,8.638,1.327,.932,.19,body)
   coupling(b,8.919,.746,1.084)
@@ -281,7 +280,7 @@ function dlpCab(b,leading){
   b.box(0,3.567,8.694,.541,.271,.155,safety)
   b.box(0,3.572,8.757,.478,.236,.029,umber)
   for(const s of sides){
-    dlpScreen(b,s,leading)
+    dlpScreen(b,s)
     const x=s*1.391
     b.face([[0,3.43,8.759],[s*.735,3.43,8.718],[s*.822,3.577,8.69],
       [s*.702,3.719,8.662],[0,3.719,8.668]],body)
@@ -303,8 +302,8 @@ function dlpCab(b,leading){
     b.box(s*.893,1.342,8.788,.306,.314,.159,body)
     b.box(s*.719,1.356,8.785,.142,.214,.132,s===1?plug:umber)
     b.box(s*.621,3.594,8.68,.386,.149,.091,body)
-    bezel(b,s*.124,3.571,8.778,.078,leading?amber:dullLamp)
-    bezel(b,s*.893,1.342,8.873,.09,leading?marker:dullLamp)
+    bezel(b,s*.124,3.571,8.778,.078,amber)
+    bezel(b,s*.893,1.342,8.873,.09,marker)
     bezel(b,s*.659,3.584,8.736,.046,red)
     bezel(b,s*.463,3.584,8.736,.047,soot)
     hoses(b,8.807,1.071,s,true)
@@ -340,7 +339,7 @@ function dlpCab(b,leading){
     b.rod([x,2.431,8.282],[x,2.604,8.216],.018,steel,7)
     b.rod([x,2.594,8.219],[x,2.646,8.203],.037,gasket,8)
   }
-  if(leading)operator(b,-.691,2.307,7.742)
+  operator(b,-.691,2.307,7.742)
   if(!b.close)return
   for(let i=0;i<12;i++){
     const x=.511+i*.04
@@ -357,11 +356,11 @@ function dlpCab(b,leading){
   b.rod([-.887,.474,8.778],[-.887,.887,8.826],.021,cover)
 }
 export function dieselCab(b){
-  dlpCab(b,true)
-  // Rotate the unoccupied cab through 180 degrees. This preserves
+  dlpCab(b)
+  // Rotate the second cab through 180 degrees. This preserves
   // glazing normals, lamp alignment, lettering and coupler handedness.
   const batches=[b.solid,b.windows],start=batches.map(g=>g.p.length)
-  dlpCab(b,false)
+  dlpCab(b)
   for(const [k,g] of batches.entries()){
     for(let i=start[k];i<g.p.length;i+=3){
       g.p[i]*=-1;g.p[i+2]*=-1

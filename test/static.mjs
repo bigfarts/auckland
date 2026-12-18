@@ -10,8 +10,16 @@ const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.jso
   '.wasm':'application/wasm','.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.mp3':'audio/mpeg'}
 let failures=0
 const interrupts=Number(process.env.RECOVERY)||0
+const unloaded=new Set(process.env.RETRY_ASSETS?['/auckland/public/assets/daylight.bin','/auckland/public/assets/road_diff.jpg']:[])
+const recovered=new Set()
 const serve=createServer(async(req,res)=>{
   const path=new URL(req.url,'http://localhost').pathname
+  if(unloaded.delete(path)){
+    res.writeHead(503)
+    res.end()
+    return
+  }
+  if(process.env.RETRY_ASSETS&&/public\/assets\/(?:daylight\.bin|road_diff\.jpg)$/.test(path))recovered.add(path)
   if(interrupts&&path==='/auckland/src/auckland/rain-sound.js'&&failures++<interrupts){
     res.writeHead(503)
     res.end()
@@ -35,7 +43,7 @@ try{
   page.setDefaultTimeout(100000)
   page.on('pageerror',e=>{console.log('JS',e.message.slice(0,410));errors.push(e.message.slice(0,210))})
   page.on('console',m=>{
-    if(interrupts&&failures<=interrupts&&m.text().includes('503'))return
+    if((interrupts&&failures<=interrupts||process.env.RETRY_ASSETS)&&m.text().includes('503'))return
     if(m.type()==='error'&&errors.length<6){console.log('GL',m.text().slice(-510));errors.push(m.text().slice(-260))}
     else if(m.type()==='warning'&&/unavailable|failed|Failed/.test(m.text()))console.log(m.text().slice(0,142))
   })
@@ -64,6 +72,11 @@ try{
   console.log('First view',Date.now()-begin,'ms',n,'requests',data,'sheets',await page.locator('#street').textContent())
   if(process.env.OUT)await page.screenshot({path:process.env.OUT+'Arrival.jpg',quality:95})
   if(interrupts)assert.equal(failures,interrupts+1)
+  if(process.env.RETRY_ASSETS){
+    assert.equal(unloaded.size,0)
+    assert.equal(recovered.size,2)
+    assert.equal(await page.evaluate(()=>performance.getEntriesByType('navigation')[0]?.type),'navigate')
+  }
   assert.equal(await page.locator('#openMini').isVisible(),true)
   assert.equal(await page.locator('#find').isVisible(),false)
   await page.keyboard.press('n')

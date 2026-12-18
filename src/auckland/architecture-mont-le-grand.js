@@ -182,7 +182,7 @@ function clinicSign(b,grade,x,z){
 }
 function villa472(b,m,outline,lines,base){
   const high=base+4.584,mid=base+2.071
-  const p={frame:ivory,trim:white,period:'villa',body:0xe8e6dc,roof:0x5d6668}
+  const p={salt:Math.abs(m.id),frame:ivory,trim:white,period:'villa',body:0xe8e6dc,roof:0x5d6668}
   const skin=roof(b,outline,[],lines,high,base+m.r[4]*.1+.543,1,p.roof,b.level<2,'panTiles')
   for(const [i,e] of lines.entries()){
     fascia(b,e,high,skin,p.body,p.trim,b.level<2,false,'siding',.331)

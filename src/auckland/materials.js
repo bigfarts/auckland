@@ -10,6 +10,7 @@ import {courtMaterial} from './streetscape-court.js'
 import {palingMaterial} from './streetscape-paling.js'
 import {tactileMaterial} from './streetscape-tactile.js'
 import {stationMaterials} from './station-materials.js'
+import {portersScreen} from './terrain-porters-screen.js'
 import {tunnelMaterials} from './night-lamps-tunnel-finish.js'
 import {reflections,weathering} from '../materials.js'
 export function cityMaterials(mat){
@@ -65,6 +66,7 @@ export function cityMaterials(mat){
   architectureMaterials(mat)
   airportMaterials(mat)
   stationMaterials(mat)
+  mat.portersScreen=portersScreen()
   tunnelMaterials(mat,T)
   return mat
 }

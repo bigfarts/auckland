@@ -2,6 +2,7 @@
 // and narrow street crowns. The survey supplies terminal clusters. Grow a
 // tapering structure backwards from them, preserving the larger forks at
 // every level. Orientation, spread and height come from each receiving site.
+import {laterals} from './vegetation-laterals.js'
 import {patterns} from './vegetation-clusters.js'
 import {jitterSeed,clamp,mix} from './world.js'
 import {axisFor,between,move,polar,tau,tint,vec} from './vegetation-geometry.js'
@@ -71,7 +72,7 @@ function divide(buds,mean){
 export function vaultedCrown(id){
   const buds=template(id),rand=jitterSeed(32101+1307*id)
   const cfg={trunk:rand(.236,.272),atlas:0,vault:true}
-  const limbs=[],clusters=[],shoots=[]
+  const limbs=[],clusters=[],shoots=[],attachments=[]
   const jitter=(s,y=s)=>vec(rand(-s,s),rand(-y,y),rand(-s,s))
   const wood=(path,r,rank,root=false)=>{
     const tone=rand(.847,1.143)*(rank===3?.718:.957)
@@ -95,7 +96,7 @@ export function vaultedCrown(id){
     const direction=p.clone().sub(source).normalize()
     const group=[],phase=rand(0,tau)
     const layers=clamp(Math.round(bud.n*.623),3,6)
-    const angle=rand(-.474,.547),sprout=scale*rand(.344,.451)
+    const angle=rand(-.474,.547),sprout=scale*rand(.308,.431)
     const end=move(p,direction,.109)
     for(let j=0;j<layers;j++){
       const f=j/(layers-1),a=phase+2.399963*j+rand(-.43,.43)
@@ -105,11 +106,12 @@ export function vaultedCrown(id){
       // terminal bud. Vary this internode length with stem elongation.
       const side=j===1&&layers>3||j===3&&layers>4
       const base=side?between(source,p,j===1?.419:.789):between(p,end,f)
-      const o=move(base,branch,.088)
+      const o=move(base,branch,.063)
+      attachments.push([o,base,side?source:p,side?p:end,side?(j===1?.419:.789):f])
       const v=branch.clone().add(jitter(.238)).normalize()
       const u=axisFor(v,angle+rand(-.773,.723))
       const r=rand(.757,1.187)*sprout*(side?.923:1)
-      const bias=rand(.768,1.277)*(.608+sky*1.146)
+      const bias=rand(.797,1.303)*(.697+sky*1.117)
       // Preserve the tiny woody attachment where a gap would otherwise
       // separate this sprig from its parent branch.
       if(j===0)wood([p,end],[.0061,.0023],3)
@@ -156,6 +158,7 @@ export function vaultedCrown(id){
         const bend=move(between(target,p,.54),vertical,.082).add(jitter(.057))
         const radius=Math.min(width*.746,rand(.0061,.0126))
         wood([target,bend,p],[radius,radius*.623,.0021],3)
+        limbs.at(-1).terminal=true
         crownTip(bud,bend)
       }
       return
@@ -173,12 +176,12 @@ export function vaultedCrown(id){
   const arms=[]
   for(let i=0;i<=count;i++){
     const axis=i===count
-    const a=(axis?(id%2?-1.361:1.734):phase+i*tau/count)+rand(-.216,.203)
+    const a=(axis?(id%2?-.361:2.865):phase+i*tau/count)+rand(-.216,.203)
     const start=move(root,polar(a,axis?.038:rand(.044,.132),rand(-.22,.185)))
     const low=(i+2*id)%4===0&&!axis
-    const throwM=axis?rand(.411,1.129):rand(1.417,2.347)
+    const throwM=axis?rand(.73,1.286):rand(1.417,2.347)
     const source=polar(a,throwM)
-    const height=axis?rand(2.881,4.037):low?rand(1.836,2.581):rand(2.397,3.629)
+    const height=axis?rand(3.541,4.341):low?rand(1.836,2.581):rand(2.397,3.629)
     const shoulder=source.setY(height)
     if(shoulder.z>.174)shoulder.y+=.474*clamp(shoulder.z,0,1)
     const heading=shoulder.clone().sub(start).normalize()
@@ -202,7 +205,7 @@ export function vaultedCrown(id){
   for(const arm of arms){
     const weight=arm.buds.length/buds.length
     if(weight<.001)continue
-    arm.width=d*clamp((weight+.024)**.469*rand(.906,1.27),.256,.599)
+    arm.width=d*clamp((weight+.021)**.469*rand(.838,1.164),arm.axis?.299:.238,.551)
     grow(arm.start,arm.buds,d,0,arm.heading,arm)
   }
 
@@ -289,7 +292,7 @@ export function vaultedCrown(id){
         tip.y=Math.max(tip.y,4.183)
         const prev=between(start,tip,.46).add(jitter(.049,.033))
         wood([start,prev,tip],[.0051,.0034,.0019],3)
-        crownTip({p:tip,n:spare(4.6,7.32),sky:spare(.155,.418)},prev,spare(.612,.893))
+        crownTip({p:tip,n:spare(4.6,7.32),sky:spare(.155,.418)},prev,spare(.546,.847))
       }
     }
     chosen.push(p)
@@ -346,7 +349,7 @@ export function vaultedCrown(id){
       const mid=move(between(p,tip,.513),dir,.129).add(jitter(.063))
       const radius=Math.min(.032,radii[k]*.667)
       wood([p,mid,tip],[radius,radius*.683,.0031],3)
-      const n=k>3?4:3
+      const n=k>4?4:3
       for(let q=0;q<n;q++){
         const base=q<2?between(p,mid,.523+.401*q):between(mid,tip,.476+.494*(q-2))
         const off=polar(angle+(q%2?1:-1)*spare(.716,1.371),spare(.176,.41),spare(-.201,.263))
@@ -355,10 +358,12 @@ export function vaultedCrown(id){
         if(Math.abs(leaf.x)>4.287)continue
         const joint=between(base,leaf,.466).add(jitter(.049,.031))
         wood([base,joint,leaf],[.0069,.0043,.0017],3)
-        crownTip({p:leaf,n:spare(4.791,8.273),sky:spare(.196,.604)},joint,spare(.656,.942))
+        crownTip({p:leaf,n:spare(4.791,8.273),sky:spare(.196,.604)},joint,spare(.594,.866))
       }
     }
   }
+
+  laterals(id,limbs,wood,crownTip)
 
   // A branch over a road is more likely to be pruned at its underside.
   // Raise the lowest limbs towards the asphalt (+z) without shifting the
@@ -370,12 +375,15 @@ export function vaultedCrown(id){
       if(lifted.has(p)||!limb.rank&&p===limb.path[0])continue
       lifted.add(p)
       const side=clamp(p.z+.147,0,1.594)
-      const underside=1.07+3.162*side-.756*side*side
+      const underside=1.07+3.162*side-.756*side*side+.191*Math.max(0,p.z-1.13)
       if(p.y<underside+.5){
         const rise=Math.max(0,.5-Math.abs(p.y-underside))
         p.y=Math.max(p.y,underside)+.5*rise*rise
       }
     }
+  }
+  for(const [o,base,p,q,k] of attachments){
+    o.sub(base).addScaledVector(p,1-k).addScaledVector(q,k)
   }
   return {cfg,limbs,clusters,shoots}
 }

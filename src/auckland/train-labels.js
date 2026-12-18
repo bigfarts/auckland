@@ -1,11 +1,12 @@
 import * as T from '../../vendor/three/three.module.js'
 import {lineColours} from './station-signs.js'
+import {regionalSets} from './train-terminus.js'
 
 const size=2048
 const rect=(x,y,w,h)=>[[x,y+h],[x+w,y+h],[x+w,y],[x,y]].map(q=>q.map(n=>n/size))
 // Local UV layouts match train-surface.js. Fixed signs share the same
 // sheet as route-specific LED messages and the 95 AM set identifiers.
-export const badge=rect(8,1580,396,396)
+export const badge=rect(8,1580,272,272)
 export const owner=rect(418,1588,368,158)
 export const access=rect(422,1768,122,124)
 export const bike=rect(558,1768,122,124)
@@ -18,19 +19,24 @@ export const instructions=rect(1012,1810,226,136)
 export const huia=rect(1246,1584,760,202)
 export const kiwirail=rect(1246,1800,770,216)
 export const routePanel=rect(1008,1957,216,68)
-export const engineNo=rect(418,1909,230,84)
+// A negative V identifies a plate. The second set's column is 202 px
+// to the right on the same sheet, so all numbers still share one draw.
+const plate=(y,h)=>rect(8,y,190,h).map(([u,v])=>[u,-v])
+export const engineNo=plate(1860,58)
 
 export const networkMap={paper:[[2,1],[3,1],[3,0],[2,0]],hearing:rect(8,1342,226,217),
   camera:rect(258,1342,226,217),door:rect(508,1342,226,217)}
 export const priority=rect(1204,1342,244,217)
 export const travelNotice=rect(1461,1342,282,217)
 export const doorGuide=rect(1757,1342,273,217)
-export const srvNumber=rect(8,1275,269,56)
+export const srvNumber=plate(2017,24)
 export const dlpSigns={
   noSmoke:rect(666,1909,107,128),fire:rect(925,1902,72,103),
   exitSheet:rect(288,1275,297,56),badge:rect(750,1342,221,101),
-  etcs:rect(750,1456,221,99),escape:rect(981,1342,209,39),
-  src:rect(983,1394,207,47),warning:rect(982,1452,207,93)
+  etcs:plate(1924,56),escape:rect(981,1342,209,39),
+  src:plate(1986,24),warning:rect(982,1452,207,93),
+  staff:rect(8,1275,269,56),cycles:rect(750,1456,221,99),
+  bikes:rect(418,1909,230,84),store:rect(983,1394,207,47)
 }
 export const brakeA=rect(603,1275,268,56)
 export const brakeB=rect(882,1275,268,56)
@@ -58,7 +64,8 @@ function logo(g){
     else{g.fillStyle=c;g.fill()}
   }
   g.save()
-  g.translate(206,1778)
+  g.translate(144,1716)
+  g.scale(272/396,272/396)
   a(196,0,2,'#f9fbf7')
   a(168,.02,.446,'#80c449',24)
   a(168,.446,.69,'#38abe0',24)
@@ -139,9 +146,32 @@ function signs(g){
   g.translate(1855,1993);g.transform(1,0,-.622,1,0,0)
   for(let i=0;i<6;i++)g.fillRect(-90+i*7,-168+i*30,139-i*7,21)
   g.restore()
-  g.fillStyle='#303037';g.fillRect(418,1909,230,84)
-  ink(g,'9786',533,1954,214,83,'#f7f5ed',890)
-  ink(g,'SRV5993',142,1304,256,54,'#201b27',600)
+  for(const [i,{engine,leading,cafe}] of regionalSets.entries()){
+    const x=103+i*202
+    g.fillStyle='#303037';g.fillRect(x-95,1860,190,58)
+    ink(g,String(engine),x,1891,168,58,'#f7f5ed',890)
+    ink(g,String(engine),x,1942,168,51,'#181b21',900)
+    ink(g,'ETCS FITTED',x,1973,139,15,'#181b21',800)
+    ink(g,cafe,x,1998,180,26)
+    ink(g,leading,x,2029,180,25,'#201b27',600)
+  }
+  g.fillStyle='#182536';g.fillRect(8,1275,269,56)
+  ink(g,'STAFF ONLY',142,1304,236,36)
+  g.fillStyle='#263851';g.fillRect(418,1909,230,84)
+  ink(g,'CYCLE STORAGE',533,1938,209,22)
+  ink(g,'Please secure bikes',533,1968,209,19)
+  g.fillStyle='#0e5380';g.fillRect(750,1456,221,99)
+  g.strokeStyle='#fff';g.lineWidth=4
+  for(const x of [821,902]){
+    g.beginPath();g.arc(x,1518,23,0,Math.PI*2);g.stroke()
+  }
+  g.beginPath()
+  for(const [x,y] of [[821,1518],[847,1486],[885,1486],[855,1518],[821,1518],
+                      [855,1518],[842,1475],[835,1475],[852,1475]])g.lineTo(x,y)
+  g.stroke()
+  g.beginPath();g.moveTo(902,1518);g.lineTo(881,1471);g.lineTo(895,1471);g.stroke()
+  g.fillStyle='#182536';g.fillRect(983,1394,207,47)
+  ink(g,'LUGGAGE',1086,1417,174,27)
   g.fillStyle='#ecece6';g.fillRect(666,1909,107,128)
   g.fillStyle='#ab2321';g.fillRect(669,1992,101,41)
   ink(g,'NO SMOKING',719,2004,93,15)
@@ -168,11 +198,8 @@ function signs(g){
   g.fillStyle='#252834';g.beginPath();g.ellipse(861,1391,88,45,0,0,Math.PI*2);g.fill()
   ink(g,'DL',860,1384,141,59,'#eceeea',700)
   ink(g,'CRRC',860,1420,147,23,'#e4e5df',550)
-  ink(g,'9786',860,1490,218,83,'#181b21',900)
-  ink(g,'ETCS FITTED',860,1541,162,24,'#181b21',800)
   g.fillStyle='#ac1f26';g.fillRect(981,1342,209,39)
   ink(g,'EMERGENCY EGRESS ONLY',1085,1362,198,18)
-  ink(g,'SRC3436',1086,1417,202,43)
   g.fillStyle='#f4d52c';g.fillRect(982,1452,207,93)
   g.strokeStyle='#272321';g.lineWidth=3;g.strokeRect(987,1457,197,83)
   g.fillStyle='#272321';g.beginPath()

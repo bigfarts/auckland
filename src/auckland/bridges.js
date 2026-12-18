@@ -4,6 +4,7 @@ import {joinEdges} from './terrain-span-geometry.js'
 import {alignDeck,railSlab} from './terrain-deck-caps.js'
 import {pierOnTrack} from './terrain-rail.js'
 import {landingRail,stairFlight} from './terrain-landings.js'
+import {portersPlan,portersMesh,portersDeck,liftPath} from './terrain-porters.js'
 import {karangahape,southeast,cycleRim} from './karangahape.js'
 import {onHarbour,isHarbour} from './crossing.js'
 import {lightpathLines,lightpathPosts} from './night-lamps-lightpath.js'
@@ -28,6 +29,7 @@ export class Bridges{
       // Newton's crossing traverses the asphalt of the split ramp.
       // It has no separate, raised footbridge across the two lanes.
       if(id===1095592795)continue
+      if(id===1085529063||fit&&liftPath(id))continue
       // Pier 4 uses the articulated deck in quay-pier-four.js.
       if(id===154260847||id===903724976||id===903724977)continue
       // Three hinged decks and their individual passenger lanes.
@@ -57,6 +59,7 @@ export class Bridges{
       }
       if(points.length<2)continue
       alignDeck(id,points,fit)
+      if(fit)portersPlan(route,points)
       let length=0
       for(let i=0;i<points.length;i++){
         const a=points[Math.max(0,i-1)],b=points[i],c=points[Math.min(points.length-1,i+1)]
@@ -98,6 +101,11 @@ export class Bridges{
     for(const s of options){
       const {a,b,tx,tz,d,route}=s
       if(preferred&&route.id!==preferred.id&&!(route.name&&route.name===preferred.name&&route.k<10))continue
+      if(a.flare){
+        const deck=portersDeck(s,x,z,prior,margin)
+        if(deck)return deck
+        continue
+      }
       const u=x-a.x,v=z-a.z
       const f=u*tx+v*tz
       if(f<-.86||f>d+.86)continue
@@ -130,6 +138,7 @@ export function bridgeMeshes(b){
     const {a,b:end,d,x,z,route}=segment
     const {k,half,lanes,flags,ramp}=route
     if(route.id===8371382){karangahape(b,segment);continue}
+    if(route.porters){portersMesh(b,segment);continue}
     const road=k<=9
     // The separate busways have a narrow deck and no sidewalk inside
     // the parapets, but carry the same painted asphalt as the street.

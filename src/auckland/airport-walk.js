@@ -19,7 +19,9 @@ function frontage(bays,u,v,r=0){
 }
 function room(bays,u,v,r){
   const hit=frontage(bays,u,v,r)
-  return !!hit&&hit.d> -18-r&&hit.d<hit.b.depth-.412-r
+  // Roof outlines include the long covered approaches, even beyond
+  // the forecourt. Only the rear wall is solid across an entire bay.
+  return !!hit&&hit.d<hit.b.depth-.412-r
 }
 export function airportArcade(id,x,z,r=.22){
   if(!terminalIDs.has(id))return false

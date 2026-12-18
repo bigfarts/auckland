@@ -105,14 +105,14 @@ const oldTree=`
       float branchY=max(.0,delta.y/girth);
       float lower=1.-smoothstep(4.42,9.13,branchY);
       float age=max(0.,girth-1.244);
-      windShift.y-=min(4.48,branchY)*lower*age*.788;
+      windShift.y-=min(4.48,branchY)*lower*age*.74;
       // Vary the lean of individual boughs along the avenue, keeping
       // the lower arms on their own side of the vehicle clearances.
       vec2 tangent=normalize(treeFrame[0].xz);
       float phase=dot(treeFrame[3].xz,vec2(2.341,1.697));
       float along=dot(delta.xz,tangent);
       float bend=sin(.611*along+phase+.831*branchY);
-      float shift=.286*bend*smoothstep(.476,3.163,branchY)*lower;
+      float shift=.404*bend*smoothstep(.476,3.163,branchY)*lower;
       windShift.xz+=shift*tangent;
     }
 `

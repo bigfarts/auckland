@@ -15,6 +15,7 @@ import {kioskWall,kiosks} from './quay-plaza.js'
 import {clamp,within,nearSegment} from './world.js'
 import {surveyedAwnings} from './architecture-awning-data.js'
 import {edges,corners} from './roofs.js'
+import {overhangWalk} from './architecture-overhang.js'
 
 // A planimetric retail outline may include the roof over a public pavement.
 // Offset the frontage under that roof, preserving the eave line. A second
@@ -131,6 +132,7 @@ export function insideArcade(m,x,z,r,world){
   if(ferryAccess(m.id)||yardClearance(m.id)||reefer(m.id))return true
   if(m.id===4034127)return underCloud(x,z,r)
   if(m.id===4033592)return underPrinces(x,z,r)
+  if(overhangWalk(m,x,z,r,world))return true
   const {cover,lines,path}=retailWalk(m,world)
   if(cover)return true
   if(!path||within(path,x,z))return false

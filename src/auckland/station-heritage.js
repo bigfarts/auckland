@@ -122,6 +122,8 @@ function veranda(b,m,overhang){
   const gap=m.w/m.bays
   for(let j=0;j<=m.bays;j++){
     const u=-m.w*.5+j*gap
+    // Brace either side of a public opening, never across its centre.
+    if(m.passage&&Math.abs(u)<m.passage*.5-.022)continue
     const y=m.continuous?m.h-.211:top-.141
     const z=a-.321
     b.line(u,y-.021,r,u,y-.178,z,.182,.128,iron,'metal')
@@ -147,6 +149,7 @@ function frontage(b,m,d){
   const gap=m.w/m.bays
   for(let i=0;i<m.bays;i++){
     const u=-m.w*.5+(i+.5)*gap
+    if(m.passage&&Math.abs(u)<m.passage*.5)continue
     if((i+1)%4===2)door(b,m,u,z)
     else sash(b,m,u,1.574,z,.948,1.517)
     if(m.truss&&i%3===1&&!b.level){
@@ -154,7 +157,15 @@ function frontage(b,m,d){
       for(let j=0;j<4;j++)b.box(u,m.h-.884+j*.064,z+.072,.422,.024,.041,iron)
     }
   }
-  b.box(0,.182,z,m.w,.354,.066,m.trim,'paint',.41)
+  if(!m.passage)b.box(0,.182,z,m.w,.354,.066,m.trim,'paint',.41)
+  else{
+    const width=(m.w-m.passage)*.5
+    for(const side of [-1,1]){
+      b.box(side*(m.passage+width)*.5,.18,z,width,.343,.063,m.trim)
+      b.box(side*m.passage*.5,1.533,z,.183,3.039,.154,iron,'metal')
+    }
+    namePlate(b,m,0,2.724,z+.104,2.731)
+  }
   if(!b.level){
     for(let k of [-1,1]){
       const u=k*(m.w*.5-.089)
@@ -163,10 +174,46 @@ function frontage(b,m,d){
   }
 }
 
+function stationFoyer(b,m){
+  const {w,h,d,passage}=m
+  const size=(w-passage)*.5
+  b.box(0,h-.446,0,passage,.892,d,m.wall,'siding')
+  b.box(0,h-.92,0,passage,.137,d-.217,white,'paint')
+  for(const k of [-1,1]){
+    b.box(k*(size+passage)*.5,h*.5,0,size,h,d,m.wall,'siding',.639)
+    b.at(k*passage*.5,0,0,-k*Math.PI*.5,()=>{
+      b.box(0,1.589,0,d-.083,2.813,.138,m.wall,'siding')
+      b.box(0,1.426,.115,3.893,2.312,.117,iron,'metal')
+      b.box(0,1.495,.176,3.641,2.035,.049,glass,'metal')
+      b.box(0,2.424,.182,3.732,.29,.117,m.trim,'paint')
+      b.box(0,2.609,.733,1.337,.087,.213,0xffe1bb,'stationLight')
+      if(k<0){
+        b.box(0,.46,.309,3.727,.977,.539,0x784c3a,'siding')
+        b.box(0,.972,.439,3.874,.112,.592,0x704838,'paint')
+        sign(b,'name','Tickets',0,0,2.43,.25,1.982,.298)
+        for(const x of [-.821,.821])b.box(x,1.61,.209,.077,1.427,.074,m.trim)
+      }else{
+        // Original mechanical signal levers behind the glazed exhibit.
+        b.box(0,.448,.246,3.815,.374,.434,0x342d2b,'metal')
+        b.face('screenGlass',0xb3c1bf,[-1.923,.551,.51],[1.923,.551,.51],[1.923,2.308,.51],[-1.923,2.308,.51])
+        sign(b,'name','Papakura railway history',0,0,2.43,.251,3.164,.264)
+        if(b.level===0)for(let i=0;i<22;i++){
+          const x=-1.675+i*.16
+          const colour=[0x81331c,0xb55c34,iron,0xb99f52][i%4]
+          b.line(x,.547,.353,x,1.611,.346+Math.sin(i)*.129,.048,.06,colour,'metal')
+          b.pipe([x,1.542,.346+Math.sin(i)*.129],[x,1.883,.346+Math.sin(i)*.129],.027,white,'metal',.041,8)
+          b.box(x,.61,.427,.105,.101,.118,iron,'metal')
+        }
+      }
+    })
+  }
+}
+
 function house(b,m){
   const {w,d,h}=m
-  b.box(0,-.916,0,w+.092,1.876,d+.119,0x6a5b50,'pierFace',.492)
-  b.box(0,h*.5,0,w,h,d,m.wall,'siding',.687)
+  b.box(0,m.passage?-.951:-.916,0,w+.092,1.876,d+.119,0x6a5b50,'pierFace',.492)
+  if(m.passage)stationFoyer(b,m)
+  else b.box(0,h*.5,0,w,h,d,m.wall,'siding',.687)
   for(const k of [-1,1]){
     b.at(0,0,0,k>0?0:Math.PI,()=>{
       roof(b,m,m.awning?.[k>0?1:0]||0)

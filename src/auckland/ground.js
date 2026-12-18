@@ -46,6 +46,7 @@ uniform vec3 focusPatch;
 uniform sampler2D roadbed;
 uniform sampler2D turf;
 float hardstand=0.;
+float sealedTar=0.;
 float constructed=0.;
 float reserveWeight=0.;
 float stemShade=0.;
@@ -116,7 +117,8 @@ vec3 groundTexture(vec2 xz,vec3 tint){
       vec2 uv=binderUV(xz);
       vec3 chip=texture2D(roadbed,uv).rgb*vec3(.367,.378,.383);
       vec3 court=weatheredChip(xz,uv,chip,fracture,1.,0.);
-      slab=mix(slab,court,smoothstep(.82,.98,ids.b)*.883);
+      sealedTar=smoothstep(.82,.98,ids.b);
+      slab=mix(slab,court,sealedTar*.883);
     }
     return deckPaint(xz,ids,slab,fracture);
   }

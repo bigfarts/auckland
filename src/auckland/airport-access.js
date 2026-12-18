@@ -21,6 +21,14 @@ export const greenSegments=[
   transferRoute.slice(32)
 ]
 
+// The western walking chord is in the street survey (13.835,19.207
+// to 15.219,63.087). The central crossing towards car rentals is
+// approximated from the public Transport Hub pedestrian map.
+export const hubCrossings=[
+  {u:15.219,v:63.087,slope:.03154},
+  {u:103.486,v:63.47,slope:0}
+]
+export const crossingU=(site,v)=>site.u+(v-site.v)*site.slope
 
 // Heights of the outer paved edge in millimetres above NZVD 5 m.
 // Four samples per bay, from the same ground grid as the public paths.

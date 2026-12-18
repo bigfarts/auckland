@@ -75,10 +75,10 @@ for(const name of trainModels){
       const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
       if(y<1)assert.ok(Math.abs(x)<(Math.abs(z)>=6.38?1.33:1.402),'Pilot inside platform cutaway')
       if(s.getW(i)!==Animation.dieselWiper)continue
-      assert.ok(z>8.64&&z<8.9,'Only the leading windscreen is swept')
-      sweep.add(Math.sign(x))
+      assert.ok(Math.abs(z)>8.64&&Math.abs(z)<8.9,'Wipers coincide with the cab windows')
+      sweep.add(Math.sign(x)+2*Math.sign(z))
     }
-    assert.equal(sweep.size,2)
+    assert.equal(sweep.size,4)
   }
   if(name==='cab'||name==='trailer'){
     // Four inclined network diagrams per AM carriage. Every image faces
@@ -232,6 +232,48 @@ for(const [seconds,request,expected] of [[trip.end+10,true,'Avondale'],[time+864
   assert.equal(platformFace(x,result.y+home.alt-1.67,z).name,expected)
 }
 
+// Walk both four-car Te Huia formations from the door at Puhinui.
+// The Strand and Pukekohe are the last passenger calls in this survey.
+for(const [id,index,last] of [[0,2,'The Strand'],[6,1,'Pukekohe']]){
+  const trip=table.services[id],route=trip.route,cars=formation(route)
+  const t0=trip.arrive[index]+13
+  const active=t=>table.set(date,t).find(v=>v.id===trip.id)
+  const start=landing(table,active(t0),doors(cars)[0].offset)
+  const [x,z]=toVilla(start.x,start.z)
+  const pos={x,z,y:start.y-home.alt+1.67}
+  const frame=(t,dz=0)=>{
+    trains.visible=[active(t)]
+    return ride.update(pos,ride.rider?.angle||0,0,dz,.05,false,3.6)
+  }
+  ride.reset()
+  trains.fleet.cars.set(route,cars)
+  frame(t0)
+  assert.equal(ride.action.kind,'board')
+  assert.ok(ride.press())
+  const rider=trains.aboard
+  assert.equal(rider.cars.length,4)
+  assert.ok(rider.cars.every(car=>car.type!=='diesel'))
+  frame(t0)
+  for(let i=0;i<120;i++)frame(t0,1)
+  near(rider.chain,rider.max)
+  const first=frame(t0)
+  let previous=first
+  for(let i=0;i<449;i++){
+    const p=frame(t0,-1)
+    assert.ok(Math.hypot(p.x-previous.x,p.y-previous.y,p.z-previous.z)<.26,'Regional gangway')
+    previous=p
+  }
+  near(rider.chain,rider.min)
+  assert.ok(Math.hypot(first.x-previous.x,first.z-previous.z)>72)
+  frame(trip.times[index]+100)
+  assert.equal(ride.action.kind,'next')
+  assert.ok(ride.press())
+  const out=frame(trip.arrive[index+1]+9)
+  assert.equal(trains.aboard,null)
+  const [u,v]=toRegion(out.x,out.z)
+  assert.equal(platformFace(u,out.y+home.alt-1.67,v).name,last)
+}
+
 // Lens pairs follow instance and regional transforms. Coupled cab
 // lamps remain dark. The tail emits one pair of reds.
 const rig=new T.Scene()
@@ -257,6 +299,7 @@ for(const [type,expected] of [
   ['diesel',[[.124,3.571,8.792,1],[.893,1.342,8.887,2]]],
   ['driving',[[1.017,2.931,7.72,3]]],['cafe',[[1.194,2.037,10.014,3]]]
 ]){
+  lampBin.duty.setY(2,type==='diesel'?0:-1)
   virtual.fleet.bins=new Map([[type+'0',lampBin]])
   assert.equal(lights(virtual,new T.Camera()),expected.length)
   for(const [i,[half,y,z,kind]] of expected.entries()){
@@ -266,6 +309,17 @@ for(const [type,expected] of [
     near(lamp.getZ(i),5+(kind===3?-1:1)*(54+z))
     near(lamp.getW(i),kind)
   }
+}
+
+virtual.fleet.bins=new Map([['diesel0',lampBin]])
+lampBin.duty.setY(2,0)
+for(const head of [-2,-1,1,2]){
+  lampBin.duty.setY(0,head)
+  const both=Math.abs(head)>1
+  assert.equal(lights(virtual,new T.Camera()),both?3:2)
+  near(lamp.getZ(0),59+8.792*Math.sign(head))
+  near(lamp.getZ(1),59+8.887*Math.sign(head))
+  if(both)near(lamp.getZ(2),59-8.75*Math.sign(head))
 }
 
 // Exercise the sound mix as the same train closes its doors, accelerates
@@ -288,6 +342,7 @@ trains.mode='on'
 let elapsed=0
 for(let t=48468;t<48506;t+=.11){
   const q=service(t)
+  trains.visible=[q]
   sample(trains,q.x+3,q.y+2,q.z,0,elapsed+=.11)
   assert.ok(voices.every(v=>v.gain.value>=0&&Math.abs(v.pan.value)<=1))
 }

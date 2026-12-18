@@ -2,13 +2,15 @@
 // walking model. Vertex colours are packed sRGB. The two signed integers
 // identify the 60 m street block that takes ownership when it is ready.
 import {corners,edges,fascia,houseWall,edgeLevel} from './roofs.js'
+import {recoverRoof} from './architecture-recovery.js'
+import {oldEnvelopes,correctedBlocks} from './architecture-recovery-far.js'
 import {hallRoof} from './architecture-podium.js'
 import {rooftop} from './architecture-rooftop.js'
 import {portStructure} from './architecture-port.js'
 import {distantGarden} from './vegetation-glasshouse-distance.js'
 import {airportBuilding,airportOutlook} from './airport-build.js'
 import {glenfield} from './architecture-glenfield.js'
-import {stationRoof} from './station-plans.js'
+import {stationRoof,civicWing} from './station-plans.js'
 import {signature} from './architecture-signature.js'
 import {profile,bays} from './architecture-elevation.js'
 import {upperFloors,towerSide,separated,podiumHeight} from './architecture-towerlines.js'
@@ -120,6 +122,8 @@ class Envelope{
 }
 
 function building(b,s,r){
+  if(r[0]===3674386)r=civicWing(r)
+  if(Array.isArray(r[9]))r=recoverRoof(r)
   const [id,path,low,wallDm,topDm,tint,k,n,shape,facade,levels=[],holes=[]]=r
   const m={...pathBounds(path,.1,s.x,s.z),id,r,s}
   b.cell(m.x,m.z)
@@ -209,10 +213,19 @@ function unpack(i,j,b){
   const n=v.getUint32(0,true),len=v.getUint32(4,true)
   if(b.byteLength!==8+n*16+len)throw Error('Invalid roof data')
   if(!n)return null
-  const position=new Int16Array(n*3),owner=new Int16Array(n*2),colour=new Uint8Array(n*4)
-  const uv=new Int16Array(n*2),index=n<=65535?new Uint16Array(len):new Uint32Array(len)
   const p=b.subarray(8)
   const s=new Int8Array(p.buffer,p.byteOffset,p.length)
+  const rows=oldEnvelopes(i,j,p,n)
+  let extra
+  if(rows){
+    const delta=new Envelope()
+    const sheet={x:1200*i,z:1200*j}
+    for(const q of rows)building(delta,sheet,q.r)
+    extra=delta.finish()
+  }
+  const count=n+(extra?extra.position.length/3:0),size=len+(extra?extra.index.length:0)
+  const position=new Int16Array(count*3),owner=new Int16Array(count*2),colour=new Uint8Array(count*4)
+  const uv=new Int16Array(count*2),index=count<=65535?new Uint16Array(size):new Uint32Array(size)
   for(let k=0;k<n;k++){
     position[k*3]=p[k]|p[n+k]<<8
     position[k*3+1]=p[2*n+k]|p[3*n+k]<<8
@@ -225,6 +238,10 @@ function unpack(i,j,b){
     colour[k*4+3]=p[11*n+k]
     uv[k*2]=p[12*n+k]|p[13*n+k]<<8
     uv[k*2+1]=p[14*n+k]|p[15*n+k]<<8
+  }
+  if(extra){
+    const kept=correctedBlocks(i,j,n,rows,extra,position,owner,colour,uv,index,s,len)
+    return {position,owner,colour,uv,index:kept}
   }
   let prev=0
   for(let k=0;k<len;k++)index[k]=prev+=s[16*n+k]

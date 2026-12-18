@@ -1,3 +1,4 @@
+import {strand} from './station-strand.js'
 import {otahuhu} from './station-otahuhu.js'
 import {panmure} from './station-panmure.js'
 import {mainLineBridges} from './station-main-build.js'
@@ -29,6 +30,7 @@ export function stationMeshes(b){
   mainLineBridges(b)
   panmure(b)
   otahuhu(b)
+  strand(b)
   lynnBoards(b)
   newmarket(b)
   puhinui(b)

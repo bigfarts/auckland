@@ -161,7 +161,8 @@ def transition(x,y):
         return radius,quality[j]
 
 
-def measurement(way, fit, cloud):
+def sections(way, cloud):
+    """Yield station, seal width, signed centre and weaker edge score."""
     if len(cloud) < 500:
         return
     s,d = cloud[:,:2].T
@@ -170,7 +171,6 @@ def measurement(way, fit, cloud):
     # tiles count against coverage, even if every visible section agrees.
     count = max(2,round((way.length-16)/20))
     stations = np.linspace(8,way.length-8,count+1)
-    samples = []
     for a,b in zip(stations,stations[1:]):
         mask = (s>=a) & (s<b)
         if mask.sum() < 350:
@@ -182,7 +182,12 @@ def measurement(way, fit, cloud):
             continue
         centre = .5*(left[0]-right[0])
         if abs(centre) <= 1.45:
-            samples.append((left[0]+right[0],centre,min(left[1],right[1])))
+            yield .5*(a+b),left[0]+right[0],centre,min(left[1],right[1])
+
+
+def measurement(way, fit, cloud):
+    count = max(2,round((way.length-16)/20))
+    samples = [row[1:] for row in sections(way,cloud)]
     if len(samples) < 3:
         return
     widths,offsets,quality = np.asarray(samples).T

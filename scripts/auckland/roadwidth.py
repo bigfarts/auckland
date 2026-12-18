@@ -114,18 +114,23 @@ class Fit:
     laser_sections: int = 0
 
 
-def segments(blocks, data):
+def sections(blocks, data):
     """Independent, roughly 30 m sections away from junction flares."""
-    owners, indices, counts = [], [], []
     for k, (i,j) in enumerate(blocks):
         cuts = i + np.rint(np.linspace(0, j-i, max(1, round((j-i)/20)) + 1)).astype('i4')
         for a,b in zip(cuts, cuts[1:]):
             select, = np.nonzero(data.clear[a:b])
             if len(select) < 8:
                 continue
-            owners.append(k)
-            counts.append(len(select))
-            indices.append(a + select)
+            yield k, a + select
+
+
+def segments(blocks, data):
+    owners, indices, counts = [], [], []
+    for k, rows in sections(blocks,data):
+        owners.append(k)
+        counts.append(len(rows))
+        indices.append(rows)
     if not indices:
         return
     n = np.array(counts)

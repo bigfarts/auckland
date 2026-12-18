@@ -35,7 +35,8 @@ export function overpassMouth(b,seg){
     const a=top[i-1],c=top[i]
     const t=(d-a.d)/(c.d-a.d)
     const start=a.u+t*(c.u-a.u),end=reach(d)
-    const crown=a.y+t*(c.y-a.y)+.109
+    // The adjacent grass plane is 132 mm above the raw earth sample.
+    const crown=a.y+t*(c.y-a.y)+.184
     const soffit=p.y+.052+5.58+d*p.bank+end*.041
     return {
       back:vertex(start-.035,d,crown),front:vertex(end,d,crown-.057),

@@ -28,8 +28,10 @@ function pivot(world,route,s,sign,axle,out,matrix){
   out.mask=a.mask
 }
 export function carPose(world,service,car,matrix,start,end){
-  const chain=service.s+car.offset
-  const {route}=service,{sign,bogies,axle}=car
+  const shunt=car.type==='diesel'?service.shunt:null
+  const chain=shunt?.s??service.s+car.offset
+  const route=shunt?.route||service.route
+  const {sign,bogies,axle}=car
   pivot(world,route,chain-bogies,sign,axle,pivA,start)
   pivot(world,route,chain+bogies,sign,axle,pivB,end)
   frame(pivA,pivB,sign,matrix)

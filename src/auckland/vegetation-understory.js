@@ -6,6 +6,7 @@ import {wetlandAt,MANGROVE,FLAT} from './vegetation-wetlands.js'
 import {occupiesRail} from './vegetation-rail.js'
 import {clearBridgeCrown} from './vegetation-harbour.js'
 import {perch} from './vegetation-growth.js'
+import {alongAvenue} from './vegetation-measured.js'
 import {species} from './vegetation-species.js'
 import {propertyHedges,touchesLotFence} from './vegetation-hedgerows.js'
 import {gardenAccents} from './vegetation-garden.js'
@@ -37,6 +38,7 @@ const noRoad=r=>!(r.flags&6)&&(r.k===1||r.k===2)
 
 function place(site,form,x,z,h,r,options={}){
   const {block:b,world}=site
+  if(options.grove&&alongAvenue(x,z))return
   if(!b.covers(x,z)||pavedApron(x,z)||freightYard(x,z)||inPlaza(x,z)||marketCourt(x,z))return
   const {span=r,yaw,light=8,margin=.77*r,wall=1.83+r*.31}=options
   const zone=world.zone(x,z)
@@ -96,7 +98,7 @@ function mapped(site){
           place(site,'hedge',x,z,h*(.98+.095*u),.387+.09*u,{yaw,span:length/n*.748,wall:.693})
         }else{
           const cover=world.canopy(x,z)
-          if(cover<1.74||[...world.trees(x,z,3.64)].length)continue
+          if(cover<1.74||alongAvenue(x,z)||!site.vacant(x,z,1.561)||!world.trees(x,z,3.64).next().done)continue
           const height=clamp(cover*1.063,2.04,4.751)
           place(site,height<3?'shrub':'verge',x,z,height,height*.42,{light:7+u*5,margin:.43})
         }
@@ -358,6 +360,7 @@ function banks(site,islands){
     const count=deep&&rnd()<.649?2:1
     for(let k=0;k<count;k++){
       const x=i+rnd(-1.72,1.72),z=j+rnd(-1.72,1.72)
+      if(!deep&&occupied&&alongAvenue(x,z))continue
       const chance=.649*patch+.351*rnd()
       let form
       if(cut)form=chance<.387?'sedge':chance<.747?'flax':'toetoe'

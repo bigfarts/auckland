@@ -201,5 +201,39 @@ class ReplacementTests(unittest.TestCase):
                 changes(root,current,make('partial.npz',[(1,1155),(2,1040),(3,996)]))
 
 
+class AxisTests(unittest.TestCase):
+    def test_quantized_plan_preserves_crossings(self):
+        from roadwidth_axis import proposal
+        _,p = section(width=6.4,offset=.83)
+        way = candidate(1,[[0,0],[9,0],[111,0],[120,0]],
+                        {'highway':'residential'},{1:(854,128)})
+        observed = (np.array([20.,40.,60.,80.,100.]),np.full(5,6.4),
+                    np.full(5,.80),np.full(5,.91),np.ones(5,bool),np.ones(5,bool))
+        fixed = np.ones(4,bool)
+        plan = proposal(way,fixed,observed,6.4,p,(0,len(p.clear)),True)
+        self.assertTrue(plan)
+        for i,j in plan['pinned']:
+            self.assertEqual(plan['original'][i],plan['candidate'][j])
+        self.assertLessEqual(plan['addedBendDegrees'],1.5)
+        self.assertLessEqual(plan['heightMax'],.1)
+        # The left sidewalk already sits on the existing clearance limit.
+        p.path[:,1] = 3.2+.42
+        self.assertIsNone(proposal(way,fixed,observed,6.4,p,(0,len(p.clear)),True))
+
+    def test_corroboration_and_height_gate(self):
+        from roadwidth_axis import proposal
+        way,p = section(width=6.4,offset=.83)
+        valid = np.ones(5,bool)
+        fixed = np.array([True,True])
+        obs = (np.array([20.,40.,60.,80.,100.]),np.full(5,6.4),
+               np.full(5,.80),np.full(5,.91),valid,valid)
+        pair = (0,len(p.clear))
+        self.assertTrue(proposal(way,fixed,obs,6.4,p,pair,True))
+        unverified = (*obs[:4],~valid,valid)
+        self.assertIsNone(proposal(way,fixed,unverified,6.4,p,pair,True))
+        p.ground[:] = np.rint(50*(30+DIST*.55))
+        self.assertIsNone(proposal(way,fixed,obs,6.4,p,pair,True))
+
+
 if __name__ == '__main__':
     unittest.main()

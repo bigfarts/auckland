@@ -5,6 +5,9 @@ import {guide,coveredLight} from './airport-wayfinding.js'
 // End posts belong on the open perimeter of a canopy junction. Avoid
 // dropping a second row across the adjoining path, kerb or terminal door.
 export function pathSupport(f,key,u,v){
+  // At the west end of the Transport Hub the last shelter span
+  // hangs from the concrete deck over the pick-up area.
+  if(u>0&&u<223&&v>.1&&v<69.88)return false
   for(const p of roofs){
     if(p===key)continue
     const [x,z,a,b,width]=p

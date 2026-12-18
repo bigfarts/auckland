@@ -48,7 +48,6 @@ controls = {
     # Porters Avenue pedestrian crossing and the head of either stair
     (537.45, 1336.65): 76.055, (511.10, 1297.35): 76.064,
     (513.60, 1293.65): 76.069, (535.05, 1340.15): 76.073,
-    (536.00, 1342.10): 76.073,
     # Kaka Street and Bridge Street now have made-up approach banks.
     (7222.80, 10423.60): 15.415, (7222.30, 10431.00): 15.528,
     (7232, 10415.30): 16.081, (7303.90, 10422.50): 16.872,

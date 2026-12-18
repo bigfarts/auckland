@@ -1,5 +1,6 @@
 import * as T from '../../vendor/three/three.module.js'
 import {trainLabels} from './train-labels.js'
+import {regionalSets} from './train-terminus.js'
 import {formation} from './train-layout.js'
 import {carPose,contactHeight} from './train-position.js'
 import {stepTravel} from './train-platform.js'
@@ -133,10 +134,14 @@ export class Fleet{
     const tracked=this.consists
     let count=0,changed=false
     for(const state of active){
-      const {route,s,doors,stop,next}=state
-      if((state.x-x)**2+(state.z-z)**2+(state.y-y)**2>(this.radius+route.half)**2)continue
+      const {route,s,doors,stop,next,shunt,awaiting}=state
+      if((state.x-x)**2+(state.z-z)**2+(state.y-y)**2>(this.radius+route.half)**2&&
+        (!shunt||(shunt.x-x)**2+(shunt.z-z)**2>(this.radius+10)**2))continue
       const last=tracked[count++]??={}
-      if(last.state!==state||last.s!==s||last.doors!==doors||last.stop!==stop||last.next!==next){
+      const engine=shunt?.s,head=shunt&&shunt.head*shunt.direction*(shunt.detached?2:1)
+      if(last.state!==state||last.s!==s||last.doors!==doors||last.stop!==stop||last.next!==next||
+        last.engine!==engine||last.head!==head||last.awaiting!==awaiting){
+        last.engine=engine;last.head=head;last.awaiting=awaiting
         changed=true
         last.state=state;last.s=s;last.doors=doors;last.stop=stop;last.next=next
       }
@@ -161,18 +166,24 @@ export class Fleet{
       const display=labels.stops.get(route.calls[next])??labels.arrived
       let visible=false
       for(const car of cars){
-        const at=route.point(state.s+car.offset)
+        const diesel=car.type==='diesel'
+        const shunt=diesel?state.shunt:null
+        const at=shunt||route.point(state.s+car.offset)
         const dist=Math.hypot(at.x-x,at.y+1.913-y,at.z-z)
         if(dist>=this.radius)continue
         visible=true
         const tier=dist<this.close?0:dist<this.medium?1:2
         const tunnel=carPose(this.world,state,car,pose,back,front)
-        const marker=car.index===0?1:car.index===cars.length-1?-1:0
+        let marker=car.index===0?1:car.index===cars.length-1?-1:0
+        if(diesel){
+          marker=shunt?(shunt.head?shunt.direction*(shunt.detached?2:1):0):state.awaiting?0:1
+          marker*=car.sign
+        }
         const doors=state.doors*state.side*car.sign
         const set=state.sets[car.unit]
         const role=car.type==='cab'?(car.sign>0?set.cab:2-set.cab):1
         // Negative fleet numbers identify diesel paint and fittings.
-        const id=set?set.id+96*role:car.type==='diesel'?-9786:car.index
+        const id=set?set.id+96*role:regionalSets[state.rake].engine*(diesel?-1:1)
         let a=0,b=0
         if(set&&tier<2&&doors){
           const side=Math.sign(doors)
@@ -180,13 +191,13 @@ export class Fleet{
           b=stepTravel(pose,car.doors[1],side)
         }
         this.bucket(car.type,tier).put(pose,doors,marker,destination,id,display,tunnel,a,b)
-        if(tier<2)stats.passengers+=this.passengers.put(this,state,car,pose,id,tunnel,x,y,z,dist)
+        if(tier<2&&!state.awaiting)stats.passengers+=this.passengers.put(this,state,car,pose,set?id:car.index,tunnel,x,y,z,dist)
         if(role===2){
           const lift=contactHeight(state,car,pose)
           this.bucket('collector',tier).put(pose,0,0,destination,id,display,tunnel,lift,0)
         }
         const wheels=this.bucket(car.type==='diesel'?'dieselBogie':'bogie',tier)
-        const angle=-car.sign*(state.s+car.offset)/car.wheel
+        const angle=-car.sign*(shunt?.s??state.s+car.offset)/car.wheel
         // Wheelset instances reuse the display and door travel channels
         // for radius and axle spacing.
         for(const axle of [back,front])wheels.put(axle,0,0,destination,id,car.wheel,tunnel,car.axle,angle)

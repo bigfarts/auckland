@@ -187,6 +187,9 @@ function check(b,p,all){
   const path=world.roadAt(x,z,.45,foot,true)
   if(!island&&path&&path.d<Math.min(.448,path.road.half*.621))issue('footway',p)
   if(!island&&!signal){
+    // The 492 mm projection plus head flashing of a residential bay
+    // can sit between a valid inventory point and the adjacent path.
+    if(world.blocked(x,z,.713,m=>m.r[6]===1||m.r[6]===2))issue('bayWindow',p)
     const near=world.roadAt(x,z,12,usableRoad)
     if(near){
       const {road:r,side}=near
@@ -236,7 +239,7 @@ if(full){
     [-11613,-12705],[-10824,-17149],[-11912,6092],[-11687,-1430],[-11860,-8154],[-12359,-16228],[-11983,-49466],
     [-13907,-917],[-1041,6011],[-4241,-28511],[-9373,-22881],[1155,-249],[12524,18644],
     [16103,25612],[17771,26573],[19675,32383],[1291,795],[4095,3673],[5511,5778],
-    [-273,-41],[-228,-157],[-181,-81],[-76,-115],[39,-161],[15895,4261]]){
+    [-273,-41],[-228,-157],[-181,-81],[-76,-115],[39,-161],[15895,4261],[-706,467]]){
     const todo=[]
     area(x,z)
     for(const i of [-60,0,60])for(const j of [-60,0,60])enqueue(todo,x+i,z+j)

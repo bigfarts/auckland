@@ -7,7 +7,8 @@ export async function openSurvey(opts){
   if(opts.has('dem'))archive.native=opts.get('dem')==='1'
   try{
     const [,bridges,freeways,transport,journeys]=await Promise.all([
-      archive.index('guide'),archive.index('bridges'),payload('freeways'),
+      archive.index('guide').then(()=>archive.around(...startPose(opts).slice(0,2),510)),
+      archive.index('bridges'),payload('freeways'),
       payload('transport').catch(()=>null),payload('journeys')
     ])
     Object.assign(archive,{bridges,freeways,transport,journeys,distant:payload('distant')})
@@ -24,15 +25,22 @@ function cameraFrom(opts,key){
   const pose=parts.map(Number)
   if(pose.every(Number.isFinite)&&Math.max(Math.abs(pose[0]),Math.abs(pose[1]))<180000)return pose
 }
-export async function connect(view,catalogue,quality,archive,progress,opts){
-  progress(89,'Connecting Auckland streets…')
+// Resolve the same arrival before the textures and before the first
+// mesh request. This overlaps the initial survey transfer with the sky,
+// surface materials and vehicle downloads, including for a shared link.
+function startPose(opts){
   const here=cameraFrom(opts,'here')
   // Older shared links use the scene frame. All visits use the survey frame.
   const local=cameraFrom(opts,'pose')
-  let where=here||(local?toRegion(...local):locations[Number(opts.get('at'))-1]||locations[0])
+  return here||(local?toRegion(...local):locations[Number(opts.get('at'))-1]||locations[0])
+}
+
+export async function connect(view,catalogue,quality,archive,progress,opts){
+  progress(89,'Connecting Auckland streets…')
+  const here=cameraFrom(opts,'here')
+  let where=startPose(opts)
   const snap=here&&opts.has('snap')&&{x:here[0],z:here[1],number:opts.get('snap')==='address',street:opts.get('road')||''}
   const stream=new Stream(view,catalogue,quality,archive,await catalogue.vehicles,opts)
-  await archive.around(where[0],where[1],510)
   if(snap)where=stream.world.spawn(snap.x,snap.z,snap.number,snap.street)
   await stream.populate(where[0],where[1],n=>progress(90+9*n))
   if(snap)where=stream.landing(where,snap)

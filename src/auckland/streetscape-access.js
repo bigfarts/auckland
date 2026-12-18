@@ -5,6 +5,7 @@ import {sidePath,vehicleAccess,usableRoad,vergeDepth} from './streetscape-verge.
 export {vehicleAccess,usableRoad,vergeDepth,footwaySides,vergeLanes} from './streetscape-verge.js'
 import {edenAccess,edenFronts} from './streetscape-eden.js'
 import {lotFront} from './streetscape-lot-lines.js'
+import {trunkInPath} from './vegetation-measured.js'
 import {frontage} from './architecture-front.js'
 import {stepPlan} from './architecture-steps.js'
 import {garageAccess} from './architecture-access.js'
@@ -164,6 +165,7 @@ function spaceForDrive(world,edge,sign){
   const u=x+tx*t,v=z+tz*t
   const len=depth+5.23
   const ax=u+len*nx,az=v+len*nz,bx=u-.586*nx,bz=v-.586*nz
+  if(trunkInPath(ax,az,bx,bz,half))return
   if(world.roadAt(u,v,3.692,r=>vehicleAccess(r)||r.k===17||
     usableRoad(r)&&Math.abs(r.tx*tx+r.tz*tz)<.83))return
   if(world.roadAt(ax,az,1.57,r=>vehicleAccess(r)||usableRoad(r)))return

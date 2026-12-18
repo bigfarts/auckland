@@ -1,3 +1,5 @@
+import {strandAccess} from './station-strand-access.js'
+import {hubAccess} from './station-hubs.js'
 import {easternAccess} from './station-eastern.js'
 import {mainLineAccess} from './station-main-line.js'
 import {accessibleCrossings} from './station-crossings.js'
@@ -132,3 +134,5 @@ westernAccess(connect)
 accessibleCrossings(connect)
 mainLineAccess(connect)
 easternAccess(connect)
+hubAccess(connect)
+strandAccess(connect)

@@ -31,6 +31,13 @@ add('Swanson',0,-63.834,-42.889,-9.126,-3.141,{
   wall:0xe5dfc4,trim:0x2c443c,roof:0x9a493b,h:3.17,rise:1.124,bays:7,
   awning:[2.276,2.419],truss:true,continuous:true})
 
+add('Papakura',0,16.126,40.273,28.878,34.591,{
+  wall:0xbcc5be,trim:0xebe9da,roof:0x34514b,h:3.627,rise:1.176,bays:10,
+  y:20.391,awning:[2.869,2.942],passage:4.813,truss:true})
+add('Henderson',1,44.584,70.116,-16.885,-12.343,{
+  wall:0xf1dfb7,trim:0x702a1e,roof:0x924136,h:3.021,rise:1.048,bays:8,
+  y:15.938,awning:[.651,3.016],continuous:true,truss:true})
+
 // Other enclosed service volumes with no pass-through. Each record
 // stores local horizontal bounds followed by floor and ceiling.
 const closedRooms=new Map()
@@ -87,6 +94,15 @@ block('Otahuhu',0,
   [76.574,79.261,-26.857,-24.555,11.232,21.359],
   [67.402,70.919,-77.838,-53.196,12.06,22.477],
   [80.113,88.321,-75.388,-56.795,12.06,21.93])
+block('The Strand',0,
+  [-74.621,-57.716,18.377,23.097,6.204,9.416],
+  [134.483,149.349,15.449,20.941,4.31,10.72],
+  [135.713,140.788,23.704,28.104,4.312,9.548],
+  [135.436,136.14,23.67,40.56,4.413,9.637],
+  [136.261,145.312,35.412,40.614,4.512,9.711],
+  [144.901,145.194,20.959,35.369,4.708,9.544],
+  [137.687,138.55,28.957,31.946,4.959,6.305],
+  [138.208,140.57,28.191,28.862,4.951,6.71])
 const none=[]
 export const heritageHouses=s=>sites.get(s)||none
 export function stationBuildingAt(x,z,prior){
@@ -99,6 +115,7 @@ export function stationBuildingAt(x,z,prior){
       if(u>l-.192&&u<r+.192&&v>a-.192&&v<c+.192)return true
     }
     for(const m of houses||none){
+      if(m.passage&&Math.abs(u-m.u)<m.passage*.5-.263)continue
       if(prior!=null&&Math.abs(prior-m.y)>m.h+.239)continue
       if(u>m.l-.235&&u<m.r+.235&&v>m.a-.235&&v<m.b+.235)return true
     }

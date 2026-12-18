@@ -4,6 +4,8 @@ import {coveredLight,hubDirections} from './airport-wayfinding.js'
 import {trolleyRow,recycling} from './airport-furniture.js'
 import {trim} from './airport-trim.js'
 import {hubStart as start,hubPitch as bay,hubStrips} from './airport-fixtures.js'
+import {hubCrossings,crossingU} from './airport-access.js'
+import {hubFaces} from './airport-hubfaces.js'
 
 const concrete=0xb9b9ac,paint=0xd6d6c8,oak=0xa97644
 const charcoal=0x212324,blue=0x143783,orange=0xf67d17
@@ -110,7 +112,7 @@ function walkway(f,k,a,z,span){
 }
 
 function bench(f,u,v){
-  const y=f.floor(u,v,.183)
+  const y=f.floor(u,v,v>61?.178:.132)
   const b=f.b
   f.place(u,y,v,Math.PI,()=>{
     b.hit(0,0,2.541,.696)
@@ -127,9 +129,11 @@ function bench(f,u,v){
   })
 }
 
-function crossing(f,u,v){
-  const b=f.b,y=f.floor(u,v,.183)
-  f.place(u,y,v,0,()=>{
+function crossing(f,site,v,side){
+  const b=f.b,u=crossingU(site,v)
+  const height=v>61||v>30.81&&v<34.08?.178:.132
+  const x=u-1.724*side,y=f.floor(x,v,height)
+  f.place(x,y,v,0,()=>{
     b.hit(0,0,.195,.195)
     b.box(0,.101,0,.241,.202,.241,paint,panel)
     for(let i=0;i<7;i++){
@@ -138,15 +142,20 @@ function crossing(f,u,v){
     b.pipe([-.044,2.514,0],[.044,2.514,0],.194,orange,'archSign',.194,15)
   })
   const w=2.401
-  const tick=(x,d)=>f.top(x,f.floor(x,d,.204),d)
-  const a=u+.297
-  b.face('tactile',gold,tick(a,v+.613),tick(a+w,v+.613),tick(a+w,v+.013),tick(a,v+.013),
+  const tick=(x,d)=>f.top(x,f.floor(x,d,height+.022),d)
+  const a=u-w*.5,lo=v+side*.351-.3
+  b.face('tactile',gold,tick(a,lo+.6),tick(a+w,lo+.6),tick(a+w,lo),tick(a,lo),
     [0,.9,w,.9,w,.3,0,.3])
 }
 
 export function hubDetails(b,frame){
   if(b.level>1||Math.abs(b.cx-2846)>b.size*.5+121||Math.abs(b.cz-16396)>b.size*.5+84)return
   const owns=(u,v)=>b.covers(...airportPoint(u,v))
+  hubFaces(owns,frame)
+  for(const site of hubCrossings){
+    for(const [v,side]of [[61.71,1],[53.31,-1],[47.88,1],[37.62,-1],[31.22,1],[23.54,-1]])
+      if(owns(crossingU(site,v),v))crossing(frame(),site,v,side)
+  }
   for(let k=0;k<=14;k++){
     const a=start+k*bay
     for(const [i,v]of rows.entries())if(owns(a,v))sleeve(frame(),a,v,i,k)
@@ -155,9 +164,7 @@ export function hubDetails(b,frame){
     if(owns(x,36))soffit(frame(),k,x)
     if(owns(x,32.454))walkway(frame(),k,a,32.454,3.246)
     if(owns(x,65.113)&&k<13)walkway(frame(),k,a,65.113,7.47)
-    if(k===0||k===6||k===9||k===11){
-      if(owns(x-2,61.77))crossing(frame(),x-2,61.77)
-    }else if(k<13&&owns(x,66.89)){
+    if(k!==0&&k!==6&&k!==9&&k!==11&&k<13&&owns(x,66.89)){
       const f=frame()
       if(k%3!==1)bench(f,x,66.89)
       else{

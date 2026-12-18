@@ -271,6 +271,14 @@ void main(){
       float chroma=max(concrete.r,max(concrete.g,concrete.b))-min(concrete.r,min(concrete.g,concrete.b));
       float grey=(1.-smoothstep(.021,.117,luma))*(1.-smoothstep(.016,.052,chroma));
       concrete=mix(concrete,vec3(.108,.105,.103),grey*.434);
+      // A sheltered drop-off lane can receive almost exclusively warm
+      // fill from timber soffits. Recover the neutral, dark aggregate
+      // for direct light, preserving bright traffic markings.
+      if(abs(film.a-.3125)<.012&&N.y>.714){
+        float dark=1.-smoothstep(.083,.19,luma);
+        float tone=max(.038,dot(concrete,vec3(.213,.715,.072)));
+        concrete=mix(concrete,vec3(tone)*vec3(.982,1.,1.012),dark*.816);
+      }
       vec3 point=cameraPosition+viewDelta;
       vec2 coord=point.xz+point.y*vec2(.671,.903);
       float fine=1.-smoothstep(5.,24.,z);

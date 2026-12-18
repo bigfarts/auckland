@@ -1,6 +1,8 @@
 // Auckland Transport timetable. All times in this module are local
 // service-day seconds, including departures after midnight such as 24:05.
 // Geographic distances follow the exact rail centre polylines in metres.
+import {Strand,allocateRegional} from './train-terminus.js'
+
 export const unitLength=72.03
 export const regionalDimensions={diesel:18.51,coach:20.377,cafe:20.377,driving:15.856}
 export const regionalLength=regionalDimensions.diesel+regionalDimensions.coach*3+regionalDimensions.driving
@@ -217,6 +219,8 @@ export class Timetable{
     const coords=points.map(([x,z,y,mask])=>({x:x*.001,y:y*.001,z:z*.001,mask}))
     const parts=legs.map(e=>new Segment(e,coords))
     this.routes=patterns.map(p=>new Route(p,coords,parts,labels))
+    const returnRoute=this.routes.find(r=>!r.units&&r.calls[0]==='9241')
+    if(data.strand&&returnRoute)this.strand=new Strand(data.strand,coords,returnRoute,regionalDimensions.diesel)
     this.services=trips.map((r,id)=>new Service(id,r,this.routes))
     this.schedules=schedules
     this.visible=[]
@@ -290,14 +294,16 @@ export class Timetable{
         if(u.tx*v.tx+u.tz*v.tz>-.988)continue
         b.previous=a
         b.start=a.end
-        q.arrival=a.end
+        q.arrival=last.calls[0]==='9241'&&this.strand?.reserve(b)?b.available:a.end
         a.following=b
       }
     }
     // Assign a set number once per linked run. When the crew changes
     // ends, the order of the sets and the pantograph car both reverse.
     const free=new Float64Array(95).fill(-Infinity)
-    for(const row of rows.sort((a,b)=>a.start-b.start)){
+    rows.sort((a,b)=>a.start-b.start)
+    allocateRegional(rows)
+    for(const row of rows){
       const {route,id}=row.trip
       const cars=row.sets=[]
       if(!route.units)continue
@@ -329,8 +335,13 @@ export class Timetable{
       if(row.start>seconds||row.end<=seconds)continue
       const state=row.trip.move(seconds-row.offset,row.state)
       state.sets=row.sets
+      if(!row.trip.route.units)state.rake=row.rake
+      if(row.shunt){state.shunt=null;state.awaiting=false}
       state.held=!!row.previous&&state.next===0
-      if(state.held)state.doors=ramp(3.72,6.36,row.trip.times[0]+row.offset-seconds)
+      if(state.held){
+        state.doors=ramp(3.72,6.36,row.trip.times[0]+row.offset-seconds)
+        if(row.shunt)this.strand.position(row,state,seconds)
+      }
       row.trip.route.point(state.s,state)
       visible.push(state)
     }

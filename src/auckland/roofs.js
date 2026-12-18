@@ -6,6 +6,7 @@ import {clamp} from './world.js'
 import {fold,flashing} from './architecture-crimp.js'
 import {measuredHeight,measuredRoof} from './architecture-ridges.js'
 import {gableLaps} from './architecture-gables.js'
+import {recoverRoof} from './architecture-recovery.js'
 
 // A few quantised rings fold back across a neighbour at a very narrow
 // return. Undo just those crossings by reversing the intervening chain.
@@ -134,7 +135,7 @@ export function edgeLevel(e,skin){
 // Return wall-relative height at an opening in a gable end. This uses
 // roof geometry only and does not require any worker batches.
 export function openingHeight(m,lines){
-  const r=m.r,peak=r[4]*.1
+  const r=recoverRoof(m.r),peak=r[4]*.1
   const outline=lines.map(e=>[e.x,e.z])
   const wall=houseWall(r,outline,lines)
   if(!r[8]||peak<=wall+.18)return ()=>wall

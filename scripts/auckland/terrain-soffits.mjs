@@ -8,13 +8,10 @@ import {motorwayMeshes} from '../../src/auckland/viaduct.js'
 import {WIRE} from '../../src/auckland/streetscape-track-grade.js'
 import {nearTrack,clip,projected,gauge} from './terrain-clearance.mjs'
 
-const stations=new Set([23948920,636700944,705614864,989762083,348833812])
-
 export function railSoffits(visit){
   const {world,area}=district(),roads=world.bridges,fw=world.motorways
   const blocks=new Map(),spans=new Set()
   for(const {s,e} of nearTrack(roads,fw)){
-    if(stations.has(s.route.id))continue
     const x=Math.floor(s.x/60)*60,z=Math.floor(s.z/60)*60
     const key=x+'_'+z
     if(!blocks.has(key))blocks.set(key,{x,z,tracks:new Set(),ways:new Set()})

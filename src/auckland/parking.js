@@ -1,6 +1,7 @@
 // Street parking follows the actual sealed width, kerb side, garage
 // connections and signed restrictions. A candidate is keyed to survey
 // segment endpoints, never to worker, drawing distance or sheet order.
+import {halfLength} from './fleet.js'
 import {nearSegment,hash,noise} from './world.js'
 import {accessPaths,vehicleAccess,forecourtBays} from './streetscape-access.js'
 import {isRestricted} from './streetscape-survey.js'
@@ -11,6 +12,17 @@ import {crossings,crossingPatch} from './streetscape-level.js'
 
 const types=[0,1,4,2,3,4,3,5,0,0,2,3,4,1,2,6,2,0,5]
 const crossing=r=>vehicleAccess(r)||r.k===17
+// Named service lanes can carry two-way traffic. Their mouths are wider
+// than driveways, and their centre lines often stop at the main road axis.
+// Ignore the round end of a lane on the opposite side of the carriageway.
+function blocksLane(world,p){
+  const {road:r,x,z,k}=p
+  const gap=halfLength(k)+1
+  const side=Math.sign((x-r.ax)*r.tz-(z-r.az)*r.tx)
+  const reach=(u,v)=>((u-r.ax)*r.tz-(v-r.az)*r.tx)*side
+  return world.roadAt(x,z,gap,e=>e.k===9&&e.name&&!(e.flags&6)&&
+    Math.max(reach(e.ax,e.az),reach(e.bx,e.bz))>r.half*.46)
+}
 const candidate=road=>road.k>=3&&road.k<=7&&road.speed<=60&&road.flags&128&&!(road.flags&(1|2|4|8|16|64|4096))&&
   road.lanes<=2&&road.half>=4.628&&road.name&&road.len>=6.58
 
@@ -37,22 +49,57 @@ function* timedBays(road){
     yield {x,z,dx:tx*sign,dz:tz*sign,uid,k:types[uid%types.length],road,timed:true}
   }
 }
-function* slots(road){
+// Typical occupancy follows nearby building frontage. A close run of
+// villas and small shops generates more demand than a park or an empty
+// section. Use the same local measurements in every overlapping block.
+const frontage=new WeakMap()
+function demand(world,road){
+  const prior=frontage.get(road)
+  if(prior)return prior
+  const {tx,tz,half}=road
+  const x=(road.ax+road.bx)*.5,z=(road.az+road.bz)*.5
+  const weights=[0,0]
+  for(const m of world.houses(x,z,58)){
+    const dx=m.x-x,dz=m.z-z
+    const along=Math.abs(dx*tx+dz*tz)
+    if(along>45)continue
+    const lateral=dx*tz-dz*tx
+    const w=m.c-m.a,h=m.d-m.b
+    if(w*h<25||Math.abs(lateral)<half)continue
+    const setback=Math.max(0,Math.abs(lateral)-half-.376*(Math.abs(tz)*w+Math.abs(tx)*h))
+    if(setback>24)continue
+    const mass=Math.min(w*h/88,1.45)
+    weights[Number(lateral>0)]+=mass*(1-(along/45)**2)*(1-(setback/24)**2)
+  }
+  const value=weights.map((a,i)=>Math.min(1,(a+.35*weights[1-i])/5.4))
+  frontage.set(road,value)
+  return value
+}
+function* slots(world,road){
   const {ax,az,bx,bz,tx,tz,len,id,half}=road
   const seed=hash(ax+bz,az+bx,id)
+  const weights=demand(world,road)
   for(const sign of [-1,1]){
-    const fill=noise(seed,sign,51)
+    const use=weights[Number(sign>0)]
+    const fill=.218+.368*noise(seed,sign,51)+.485*use*use*(3-2*use)
+    let prior=-1,previous=-1
     const pitch=6.035+noise(seed,sign,23)*.876
     const apron=half<4.96?6.326:3.68
     const n=1+Math.floor((len-apron*2)/pitch)
     const start=apron+(len-apron*2-(n-1)*pitch)*noise(seed,100+sign,181)
     for(let i=0;i<n;i++){
       const uid=hash(seed,sign*(i+1),573)
-      if(noise(uid,99,2)>.40+.515*fill)continue
+      if(noise(uid,99,2)>Math.min(.956,fill))continue
+      let k=types[uid%types.length]
+      if(k===previous)k=types[hash(uid,17,8)%types.length]
+      if(k===previous&&previous===prior)k=k===2?4:2
+      prior=previous
+      previous=k
       const offset=(half-1.043-.096*noise(uid,31,631))*sign
-      const d=start+i*pitch
+      const jitter=Math.min((pitch-5.951)*.45,.219)
+      const d=start+i*pitch+(noise(uid,21,840)*2-1)*jitter
       const x=ax+d*tx+offset*tz,z=az+d*tz-offset*tx
-      yield {x,z,dx:tx*sign,dz:tz*sign,uid,k:types[uid%types.length],road}
+      yield {x,z,dx:tx*sign,dz:tz*sign,uid,k,road}
     }
   }
 }
@@ -78,7 +125,7 @@ export function streetParking(b){
   for(const e of world.segments(b.cx,b.cz,near)){
     const timed=edenRoad(e.id)||e.id===1112250240
     if(!timed&&!candidate(e)||world.motorways?.ids.has(e.id))continue
-    for(const p of timed?timedBays(e):slots(e)){
+    for(const p of timed?timedBays(e):slots(world,e)){
       if(Math.abs(p.x-b.cx)>near||Math.abs(p.z-b.cz)>near)continue
       spots.set(p.uid,p)
     }
@@ -96,7 +143,7 @@ export function streetParking(b){
     if(corners.some(j=>(j.x-x)**2+(j.z-z)**2<(j.branch?(p.timed?9.12:14):j.gate?11:7)**2))continue
     if(!p.timed&&isRestricted(world,x,z,road))continue
     if(sealDistance(world,x,z)>-.975)continue
-    if(world.roadAt(x,z,5.64,crossing,true))continue
+    if(world.roadAt(x,z,5.64,crossing,true)||blocksLane(world,p))continue
     if(drives.some(q=>nearSegment(x,z,q.ax,q.az,q.bx,q.bz)<((p.timed?2.75:3.41)+q.half)**2))continue
     if(world.blocked(x,z,1.445))continue
     const bend=world.roadAt(x,z,8.127,r=>r.k>=3&&r.k<=8&&

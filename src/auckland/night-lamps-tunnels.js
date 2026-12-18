@@ -1,3 +1,5 @@
+import {boreFittings,waterviewBore,linerBand} from './night-lamps-bore-fittings.js'
+
 export const twinTrayOffset=1.81
 export const twinTrays=route=>route.id===100761682
 
@@ -7,7 +9,7 @@ export const twinTrays=route=>route.id===100761682
 export function tunnelLighting(b,seg,at,traverse){
   const {route,a,b:c}=seg
   const victoria=twinTrays(route)
-  const waterview=route.id===114361176||route.id===769746816
+  const waterview=waterviewBore(route.id)
   const northern=route.id===42332545||route.id===83571179
   const arch=waterview||northern
   const chain=.5*(a.len+c.len)
@@ -30,7 +32,8 @@ export function tunnelLighting(b,seg,at,traverse){
       [a.len,u0,c.len,u0,c.len,u1,a.len,u1])
   }
   for(const side of [-1,1]){
-    const panel=(l,y,r,z,col)=>strip(col,l,y,r,z,y,z,side)
+    const band=waterview?linerBand(route.id,side):0
+    const panel=(l,y,r,z,col)=>strip(col,l,y,r,z,y+band,z+band,side)
     const base=0xb1b1a9
     const paint=victoria?0xe6e1d7:0xe6e2cd
     panel(.391,-.15,.344,.28,base)
@@ -72,6 +75,14 @@ export function tunnelLighting(b,seg,at,traverse){
       }
     })
     return
+  }
+  if(waterview){
+    boreFittings(b,seg,at,traverse)
+    if(end>117&&b.level!==2){
+      // The service ladder descends to the right-hand cross passages.
+      strip(0x414247,.577,4.543,1.018,4.543,-5.45,-4.55,-1)
+      for(const offset of [.587,1.008])strip(0x626464,offset,4.483,offset,4.616,18,18.133,-1)
+    }
   }
   if(b.level!==2){
     // Suspended cable ladders, hangers and conduits break up the long

@@ -27,7 +27,7 @@ export function villaSash(b,p,win,z){
   const {x,y,w,h,l,r,a,c,seed}=win
   const frame=p.salt%3?linen:ivory
   const lock=p.salt%4===1?0xc8a66d:0x918474
-  const colour=glass[p.salt%glass.length]
+  const colour=glass[(p.salt>>>0)%glass.length]
   const opening=seed>.802&&h>1.26&&!win.sliding
   const gap=opening?h*(.037+.746*(seed-.802)):0
   const two=p.salt%5!==2&&w>.832
@@ -145,7 +145,7 @@ export function streetSash(b,p,x,y,w,h){
   front(b,l-.122,r+.122,a-.126,c+.121,.027,shade(trim,.592))
   front(b,l-.101,r+.101,a-.087,c+.114,.043,trim)
   front(b,l-.029,r+.029,a-.028,c+.028,.057,lead)
-  b.face('housePane',glass[p.salt%glass.length],[l,a,.069],[r,a,.069],[r,c,.069],[l,c,.069],
+  b.face('housePane',glass[(p.salt>>>0)%glass.length],[l,a,.069],[r,a,.069],[r,c,.069],[l,c,.069],
     [0,0,1,0,1,1,0,1])
   for(const u of [l,r]){
     front(b,u-.032,u+.035,a-.014,c+.021,.091,linen)

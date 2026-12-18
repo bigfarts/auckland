@@ -66,6 +66,24 @@ class Compiler:
         if not arcs:return []
         return [self.vertex(e.a,e.mask) for e in arcs]+[self.vertex(arcs[-1].b,arcs[-1].mask)]
 
+    def strand(self):
+        """Two surveyed paths sharing both leads at The Strand.
+
+        GTFS covers revenue trains only. Retain the non-passenger
+        loop alongside platform 1 for the locomotive to change ends.
+        """
+        ways=(387988211,37021676,87470311,1033360501)
+        segments={uid:[] for uid in ways}
+        for e in self.m.arcs:
+            if e.way in segments and e.uv[0]>0:segments[e.way].append(e)
+        west,platform,bypass,east=(sorted(segments[k],key=lambda e:e.a[0]) for k in ways)
+        through=west+platform
+        loop=west+bypass+east+[e for e in platform if e.a[0]>=east[-1].b[0]]
+        for path in (through,loop):
+            if any(a.b!=b.a or dot(a.uv,b.uv)<.96 for a,b in zip(path,path[1:])):
+                raise ValueError('Disconnected track in The Strand yard')
+        return [self.strip(through),self.strip(loop)]
+
     def leg(self,a,b,regional,expected):
         key=(a,b,regional)
         if key in self.leg_ids:return self.leg_ids[key]
@@ -186,7 +204,7 @@ class Compiler:
         if min(fallback)<0:raise ValueError('Missing service week')
         return dict(version=1,labels=self.labels,calendar=self.calendar,weekly=fallback,
             schedules=self.schedules,points=self.points,legs=self.legs,
-            patterns=self.patterns,trips=self.trips)
+            patterns=self.patterns,trips=self.trips,strand=self.strand())
 
     def report(self):
         print(len(self.labels)-2,'platforms,',len(self.legs),'movements,',len(self.patterns),

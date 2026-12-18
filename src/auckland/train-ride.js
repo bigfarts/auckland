@@ -49,7 +49,7 @@ function platformAction(trains,x,y,z){
   const table=trains.table
   for(const service of trains.visible){
     const {stop,route,side,next}=service
-    if(!stop||!side||next>=lastCall(route)||!matches(table,face,stop))continue
+    if(!stop||!side||service.awaiting||next>=lastCall(route)||!matches(table,face,stop))continue
     if(service.doors<.64){
       // At a still frame the doors cannot open without advancing time.
       if(trains.mode==='still')continue

@@ -16,6 +16,7 @@ import {stationLights} from '../src/auckland/station-lights.js'
 import {roomCoordinates} from '../src/auckland/architecture-rooms.js'
 import {roomApertures,windowOptics} from '../src/auckland/night-lamps-rooms.js'
 import {District} from '../src/auckland/batch.js'
+import {motorwayMeshes} from '../src/auckland/viaduct.js'
 import {survey,junctions} from '../src/auckland/streetscape-survey.js'
 import {signposts} from '../src/auckland/streetscape-signs.js'
 import {utilities} from '../src/auckland/streetscape-power.js'
@@ -314,6 +315,60 @@ function checkRooms(){
   assert.equal(uploads,2)
 }
 checkRooms()
+
+// Render the two bores with the same segment ownership and every
+// level of detail. Check hardware counts and clearance above the seal.
+function checkWaterview(){
+  const fw=world.motorways,blocks=new Set()
+  for(const id of [114361176,769746816]){
+    const route=fw.routes.get(id)
+    for(let i=1;i<route.count;i++){
+      const a=fw.station(route.first+i-1),b=fw.station(route.first+i)
+      blocks.add([60*Math.floor((a.x+b.x)/120),60*Math.floor((a.z+b.z)/120)].join(','))
+    }
+  }
+  for(const level of [0,1,2]){
+    const fans=[0,0],doors=[0,0],signs=[0,0],arrows=[0,0]
+    for(const key of blocks){
+      const [x,z]=key.split(',').map(Number)
+      const b=new District(world,x,z,60,level,1)
+      const pipe=b.pipe
+      b.pipe=function(a,c,r,col,id,...rest){
+        if(id==='tunnelLiner'&&r===.409){
+          const p=b.worldPoint(...a)
+          const {route}=fw.at(p.x,p.z,p.y-5,p.y-5.068,.2)
+          fans[+(route.id===769746816)]++
+        }
+        return pipe.call(this,a,c,r,col,id,...rest)
+      }
+      motorwayMeshes(b)
+      const g=b.batches.get('tunnelLiner')
+      if(!g)continue
+      const {u,p}=g
+      for(let i=0;i<p.length/3;i++){
+        const v=u[i*2+1]
+        if(v<30||v>38)continue
+        const X=p[i*3]+x,Y=p[i*3+1],Z=p[i*3+2]+z
+        const near=fw.at(X,Z,Y-5,Y-5,.5)||fw.at(X,Z,Y-3,Y-3,.5)||fw.at(X,Z,Y-1,Y-1,.5)
+        assert.ok(near?.inside)
+        const k=+(near.route.id===769746816)
+        if(u[i*2]===-.5&&u[i*2+3]===v){
+          if(v===31)signs[k]++
+          if(v===33)doors[k]++
+          if(v===37)arrows[k]++
+        }
+        if(Math.abs(near.off)>near.route.lanes*1.74)continue
+        const h=Y-near.height-.052
+        assert.ok(h>4.36&&h<5.58,'Tunnel fitting in lane or ceiling at '+[X,Y,Z])
+      }
+    }
+    assert.deepEqual(fans,[30,32])
+    assert.deepEqual(doors,[16,16])
+    assert.deepEqual(signs,[15,15])
+    assert.deepEqual(arrows,[30,30])
+  }
+}
+checkWaterview()
 
 // Check the rendered lens, including any new brackets on utility poles,
 // against the packed positions after changes to widths or footpaths.

@@ -128,7 +128,9 @@ function indoor(mat,floor){
       outgoingLight*=1.+ceiling*(.111+shade*.043-.372*seam);
       `}
       #include <opaque_fragment>
-      ${floor?'gl_FragColor.a=.28125;':''}
+      // Joinery already includes the fitting's diffuse return. Tag it
+      // to keep that return out of the deferred lighting pass.
+      gl_FragColor.a=${floor?'.28125':'.625'};
     `)
   }
   return m
@@ -154,7 +156,9 @@ function paving(mat,covered=false){
   m.onBeforeCompile=s=>{
     project(s)
     s.uniforms.pathAggregate={value:mat.path.map}
+    if(covered)s.uniforms.nightLevel=mat.weather.nightLevel
     const route=covered?`
+      uniform float nightLevel;
       float segmentDistance(vec2 p,vec2 a,vec2 b){
         vec2 t=b-a;
         return length(p-a-t*clamp(dot(p-a,t)/dot(t,t),0.,1.));
@@ -179,6 +183,10 @@ function paving(mat,covered=false){
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.114,.127,.136)*(1.-.81*slot),run);
       ${covered?canopy:''}
       `).replace('#include <opaque_fragment>',`
+      ${covered?`
+      // Hand the true aggregate and stripe colour to the enclosed
+      // strip lights as they take over from daylight in the grid.
+      outgoingLight=mix(outgoingLight,diffuseColor.rgb*.719,smoothstep(.264,.851,nightLevel));`:''}
       #include <opaque_fragment>
       gl_FragColor.a=.375;
     `)

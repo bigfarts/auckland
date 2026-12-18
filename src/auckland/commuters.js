@@ -1,3 +1,4 @@
+import {fetchAsset,loadImage} from '../asset-load.js'
 import * as T from '../../vendor/three/three.module.js'
 import chassis from './chassis.json' with {type:'json'}
 import {probeOrigin,localReflection} from '../reflections.js'
@@ -205,7 +206,7 @@ function geometry(data,offset,r){
 async function vehicleSurfaces(){
   const loader=new T.TextureLoader()
   const [headlights,...maps]=await Promise.all(['lights',...chassis.map(c=>c.f)].map(async id=>{
-    const t=await loader.loadAsync(asset('fleet/'+id+'.jpg'))
+    const t=await loadImage(loader,asset('fleet/'+id+'.jpg'))
     t.anisotropy=8
     t.wrapS=t.wrapT=T.RepeatWrapping
     return t
@@ -214,7 +215,7 @@ async function vehicleSurfaces(){
   return chassis.map((info,i)=>({info,headlights,map:maps[i]}))
 }
 async function vehicleGeometry(){
-  const response=await fetch(asset('fleet/commuters.bin'))
+  const response=await fetchAsset(asset('fleet/commuters.bin'))
   const bytes=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
   const size=new Uint32Array(bytes,0,1)[0],offset=4+Math.ceil(size/4)*4
   const records=JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,4,size)))

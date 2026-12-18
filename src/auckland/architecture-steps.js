@@ -7,6 +7,7 @@ import {clamp,noise} from './world.js'
 import {frontage,dwelling} from './architecture-front.js'
 import {footing} from './architecture-recess.js'
 import {vergeDepth} from './streetscape-verge.js'
+import {recoverRoof} from './architecture-recovery.js'
 
 const eligible=m=>dwelling(m.r)&&
   !bridgeClearances.has(m.id)&&m.id!==-166256927287
@@ -126,7 +127,8 @@ function plan(world,m,f){
   if(!f?.door)return null
   const e=f.front,{w}=e,door=f.door
   const {t:x,y,head}=door
-  const base=m.r[2]*.1,h=m.r[3]*.1
+  const profile=recoverRoof(m.r)
+  const base=profile[2]*.1,h=profile[3]*.1
   const grade=(x,z)=>{
     const u=e.cx+x*e.nz+z*e.nx,v=e.cz-x*e.nx+z*e.nz
     const a=world.terrain(u,v)
@@ -135,7 +137,8 @@ function plan(world,m,f){
   const villa=f.period==='villa',bungalow=f.period==='bungalow'
   const old=villa||bungalow,modern=f.period==='modern'||f.period==='terrace'
   const gap=head-y
-  const rows=clamp(Math.round((h-y)/3.016),1,Math.max(1,m.r[7]+1))
+  const rows=clamp(Math.round((h-y)/3.016),1,Math.max(1,Math.min(profile[7]+1,
+    Math.floor((h-y)/(old?2.498:2.316)))))
   const room=rows>1?Math.min(gap,(h-y)/rows):gap
   const broad=w>3.06&&room>(f.cottage?2.326:2.503)&&door.reach>1&&(old||noise(x,y,m.id)<.523)
   const span=!broad?1.589:villa?w-.246:f.cottage?Math.min(w-.267,2.863):

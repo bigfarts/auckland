@@ -28,6 +28,12 @@ function mast(b,s){
       const w=Math.max(2.106,Math.min(3.096,s.title.length*.165+.622))
       b.box(0,1.887,.128,w,.43,.066,navy)
       if(b.level<2)sign(b,'name',s.title,number(s,side),0,1.891,.164,w-.034,.397)
+      if(s.name==='The Strand'&&b.level<2){
+        b.at(0,1.888,-.129,Math.PI,()=>{
+          b.box(0,0,0,w,.423,.057,navy)
+          sign(b,'name','Platform '+number(s,side),0,0,0,.033,w-.051,.397)
+        })
+      }
       if(!b.level){
         for(const z of [-.406,.408]){
           b.box(z,1.88,.079,.051,.268,.052,rail,'metal')

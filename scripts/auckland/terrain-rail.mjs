@@ -17,10 +17,7 @@ const bytes=Buffer.from(readFileSync(archive,'utf8').split('"')[3],'base64')
 const bridges=new Bridges(JSON.parse(gunzipSync(bytes)),fw,false)
 const ways=new Map(),links=new Map()
 const key=p=>Math.round(p.x*20)+'_'+Math.round(p.z*20)
-// The station galleries are supplied separately during the station rebuild.
-const skip=new Set([23948920,636700944,705614864,989762083,348833812])
 for(const group of bridges.owners.values())for(const {route:r,a,b,end} of group){
-  if(skip.has(r.id))continue
   if(!ways.has(r.id))ways.set(r.id,{id:r.id,k:r.k,ramp:r.ramp,half:r.half,points:[],limits:[]})
   const way=ways.get(r.id)
   way.points.push(a)

@@ -4,18 +4,12 @@
 // Numerals are representative of the block, not operational slot numbers.
 import grid from './quay-yard-grid.json' with {type:'json'}
 import {deck} from './airport-finish.js'
+import {privateAisle} from './freight-parking.js'
 
 const white=deck.roadWhite,amber=deck.roadAmber
 const north=[3040,-1730,-.187]
 
-// The unnamed service tracks inside the fence denote routes for trucks
-// and straddles across the seal. Keep their finish close to the binder.
-const aisles=new Set([58866561,806396613,809867661,809867664,809867665,809867666,
-  809867668,809867669,809867670,809867671,809867672,809867673,809867674,809867675,
-  809867676,809867677,809867678,809867679,820157884,857496774,857496775,857496776,
-  863430739,1007204924,1007204927,1007204934,1007204939,1089426012,1153134786,
-  1153134787,1153134788,1323824048,1323824049,1323824051,1323824052,1323824091])
-export const yardAisle=id=>aisles.has(id)?deck.tar:null
+export const yardAisle=id=>privateAisle(id)?deck.tar:null
 const bars=[
   [-.2,-.422,.2,-.422],[.2,-.428,.2,0],[.2,0,.2,.428],
   [.2,.422,-.2,.422],[-.2,.428,-.2,0],[-.2,0,-.2,-.428],[-.2,0,.2,0]

@@ -1,5 +1,6 @@
 import {clamp} from './world.js'
 import {openingHeight} from './roofs.js'
+import {recoverRoof} from './architecture-recovery.js'
 
 // All elevations here are relative to the measured base of the footprint.
 // For a split-level house the street can meet either its lower or upper floor.
@@ -55,7 +56,7 @@ function garageFit(g,front,grade,wall){
 }
 export function entryPositions(world,m,lines,front,preferred,existing,period){
   if(!preferred&&!existing)return {front,door:null,garage:null}
-  const wall=m.r[3]*.1
+  const wall=recoverRoof(m.r)[3]*.1
   const step=site(world,m,front)
   let garage=garageFit(existing,front,step,wall)
   if(!preferred)return {front,door:null,garage}

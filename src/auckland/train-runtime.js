@@ -13,7 +13,7 @@ function railSheet(x,z,r){
 
 function inMotion(state){
   const {trip,next,stop,seconds,held}=state
-  if(!stop)return true
+  if(!stop||state.shunt?.motion||state.held&&state.doors>0&&state.doors<1)return true
   if(!held&&seconds-trip.arrive[next]<4.12)return true
   return next+1<trip.times.length&&trip.times[next]-seconds<10.7
 }

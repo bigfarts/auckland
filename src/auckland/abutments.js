@@ -36,7 +36,7 @@ export function seats(owners){
     const {route:r}=s
     const road=r.k<=9,kRoad=r.id===8371382
     const max=road?.109:.191
-    const grade=clamp(sign*(s.b.y-s.a.y)/s.d,-max,max)
+    const grade=p.approach??clamp(sign*(s.b.y-s.a.y)/s.d,-max,max)
     const radius=r.half+(road?.393:.29)
     const bank=sign>0&&banks.get(r.id)
     const reach=bank||(road?9.32:6.88)
@@ -85,7 +85,11 @@ export function seatHeight(pads,world,x,z,h){
     if(weight<best&&!pad.bank)continue
     const cover=smooth((.39-u)*.653)
     const run=pad.bank&&u>0?u/(1+u/34):u
-    const target=p.y+grade*run+.041-cover*.192-(kRoad?.058:0)*(1-smooth((u-.83)/3))
+    // A surveyed stair apron meets the raised pavement (.132) level
+    // with the bottom tread (.052). Do not project its flight grade
+    // into the adjacent footpath or carriageway.
+    const target=p.approach!=null?p.y+grade*run-.08:
+      p.y+grade*run+.041-cover*.192-(kRoad?.058:0)*(1-smooth((u-.83)/3))
     const lift=target-h
     if(!kRoad&&(lift>4.54||lift< -5.9))continue
     if(lift>.53){

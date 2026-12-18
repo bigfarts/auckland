@@ -1,19 +1,6 @@
-// Northcote Point. Resolve the joined crowns of Alma Street's plane
-// avenue against the road centreline and the two mapped paths. Together
-// the rows read as one continuous roof in the LINZ 2024 first returns.
-// Heights and spread come from those returns. Individual root locations
-// under the crowns are fitted to the centres of the available berms.
+// Northcote Point coast. Its avenue stems are supplied separately by
+// the region-wide fittedAvenues pass, wherever low LAZ returns permit.
 import {hash,jitterSeed} from './world.js'
-
-const rows=[
-  [[-99.4,13.9,5.54],[-86.5,16.2,7.44,3953146345],[-74.5,18.3,7.16],
-   [-64.4,18.6,6.94],[-54.5,20.7,7.43],[-46.4,20.5,7.11],
-   [-38.5,22.2,7.31,2045887988],[-29.5,22.2,6.79,587644503],[-24.8,22.2,5.31,1078276809]],
-  [[-99.6,13.4,5.58],[-90.4,14.7,6.72],[-80.3,15.2,6.69],
-   [-72.6,16.3,6.61],[-64.6,17.2,7.39],[-56.5,20.1,7.53],
-   [-47.9,19.6,7.89],[-37.5,21.1,7.71],[-26.6,20.5,6.81]]
-]
-const centre=x=>-3562.95+(x+105.45)*8.1/83.15
 
 // Gaps confirmed in the 1 m DSM and the colour overview BA31_1000_3250.
 // [peak easting, south, top NZVD, radius, site]. Several apparent shore
@@ -80,7 +67,6 @@ function near(x,z){
 }
 export function northcoteTree(t){
   if(!near(t.x,t.z))return t
-  if(t.x> -104.5&&t.x< -18&&Math.abs(t.z-centre(t.x))<10.66)return
   // Species cross-check with the notable trees recorded on the point.
   if(t.key===1550879702)return {...t,form:'coast',tagged:true}
   if(t.key===2110878384)return {...t,form:'palm',rx:4.32,rz:4.36,tagged:true}
@@ -95,19 +81,6 @@ export function northcoteTree(t){
 
 export function* northcoteCanopy(b,r){
   if(b.cx-r>=-12||b.cx+r< -220||b.cz-r>=-3355||b.cz+r< -3960)return
-  for(let i=0;i<2;i++){
-    const side=2*i-1
-    for(const [x,h,rx,key=hash(x,i,4106)] of rows[i]){
-      const east=i===0&&x> -40
-      const z=centre(x)+side*(east?4.827:5.008)
-      if(x<b.cx-r||x>=b.cx+r||z<b.cz-r||z>=b.cz+r)continue
-      const rnd=jitterSeed(key)
-      const rz=Math.min(east?4.96:6.81,rx*rnd(.846,.959))
-      yield {x,z,h,key,rx,rz,form:'plane',kind:1,tagged:true,reference:true,
-        avenue:true,raised:true,dx:rnd(-.661,.661),dz:-side*rnd(.36,.802),
-        light:rnd(10.34,12.66),hue:[1.13,1.07,.871]}
-    }
-  }
   for(const [x,z,top,rx,type] of peaks){
     if(x<b.cx-r||x>=b.cx+r||z<b.cz-r||z>=b.cz+r)continue
     const key=hash(x,z,817),rnd=jitterSeed(key)

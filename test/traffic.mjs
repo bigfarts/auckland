@@ -70,6 +70,13 @@ const duration=full?270:62
 for(const [x,z] of scenes){
   area(x,z)
   const parked=parking(x,z)
+  for(const p of parked){
+    // A named service lane can be a mapped entrance to a parking court.
+    // These have separate records from the unsigned driveway network.
+    const {x,z}=p.at
+    const lane=world.roadAt(x,z,.1,e=>e.k===9&&e.name&&!(e.flags&6))
+    assert.ok(!lane,'Vehicle parked inside '+lane?.road.name+' at '+x+','+z)
+  }
   const traffic=new StreetTraffic(world)
   traffic.plan(x,z,0)
   const history=new Map(),passes=new Set()

@@ -25,7 +25,7 @@ export function sheltered(s,u){
 // ranges in the same frame as the platform geometry.
 const openings={
   Ellerslie:[[[-98,-71],[72,99]]],'Glen Innes':[[[-78,-39],[12,42]]],
-  Greenlane:[[[-76,-70]]],Grafton:[[[-94,-30],[21,52],[76,93]]],Henderson:[[[-124,-91]],[[124,154]]],
+  Greenlane:[[[-76,-70]]],Grafton:[[[-94,-30],[21,52],[76,93]]],Henderson:[[[-127,-91]],[[119,142]]],
   Homai:[[[46,81]]],Kingsland:[[[-78,-69],[14,45]],[[-76,-69],[1,19]]],Manurewa:[[[-47,-31]],[[-49,-37]]],Manukau:[[[-81,-60],[41,90]],[[-80,-58],[41,90]]],
   Maungawhau:[[[-35,32],[44,72]],[[-74,-20],[97,116]]],
   Morningside:[[[-74,-42],[73,81]]],
@@ -33,9 +33,10 @@ const openings={
   Newmarket:[[[15,35],[52,91]],[[15,35],[52,91]]],Orakei:[[[36,76]]],
   Otahuhu:[[[-39,-23],[41,80]],[[-78,-54],[0,3],[24,46]]],
   Panmure:[[[-87,-56],[-27,-4],[31,53]],[[-85,-45],[-23,-2],[17,44]]],
-  Papakura:[[[-36,-15]],[[30,42]],[]],Papatoetoe:[[[32,80]]],
+  Papakura:[[[-37,-14]],[[-101,-96],[25,42],[69,79],[93,103]],[[-58,-52],[-26,-19]]],Papatoetoe:[[[32,80]]],
   Penrose:[[[-77,-34]],[[-54,-17],[33,47]]],Puhinui:[[[-88,-50]]],Pukekohe:[[[17,54]],[[-57,-28]]],
   Remuera:[[[27,74]]],Swanson:[[[10,26]],[[12,25]]],'Sylvia Park':[[[26,64]]],
+  'The Strand':[[[-77,-67],[68,77]],[[-71,-61],[5,13],[85,91]]],
   Takaanini:[[[53,87]]],'Te Mahia':[[[-98,-57]]],
   Waitemata:[[[-87,-54],[68,89]],[[-87,-54],[68,89]],[[-87,-54],[68,89]]],
   'Te Waihorotiu':[[[-89,-51],[-29,-4],[37,78]]],
@@ -57,6 +58,9 @@ export function layout(s){
   const light=(p,h,side)=>lights.push([p.x,p.z,p.y+h,h,s.yaw+(side>0?0:Math.PI)])
   const mast=(u,inset=0)=>{
     if(accessLane(s,u,.64))return
+    // The long Papakura ramp passes directly above the back of P3.
+    // Mount columns on its clear side without closing the boarding lane.
+    if(s.name==='Papakura'&&s.order===1&&u< -21)inset+=2.837
     const p=section(s,u)
     const v=s.island?deckMid(p):sideV(p,s.low?1:-1,.323+inset)
     const m=add('mast',u,v,s.low?-1:1)

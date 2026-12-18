@@ -16,7 +16,8 @@ import {freightFinish,cargoIndex} from './freight.js'
 import {carrierAt} from './freight-parking.js'
 import {parkedFleet,carrierBody,carrierFinish} from './freight-carriers.js'
 import {yardWagons,wagonAt} from './train-yard.js'
-import {ships} from './freighters.js'
+import {ships} from './freighter-plan.js'
+import {shipFinish} from './freighter-paint.js'
 import {walls} from './quay-profile.js'
 import {QuayWorker} from './workers.js'
 
@@ -96,6 +97,7 @@ function materials(view,shared){
   return {ferryType:regionalSun(ferryType(),view.overview),
     ferryGlass:regionalSun(ferryGlass(view),view.overview),archLantern:shared.archLantern,
     carrier:regionalSun(carrierFinish(marks),view.overview),
+    shipPlate:regionalSun(shipFinish(view),view.overview),
     shelf:lit('shelf',shared.aggregate.map,1.984),collar:regionalSun(collarMaterial(),view.overview),
     paint:lit(),freight:regionalSun(freight,view.overview),pierPrint:regionalSun(print,view.overview),pointStone:lit('point'),membrane:lit(null,null,1.377),
     pierSign:lit(null,pierMaps(),1.134),pierGlass:regionalSun(pierGlass,view.overview),harbourPile:lit('wall',shared.plaster.map,1.412),

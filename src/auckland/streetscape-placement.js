@@ -130,9 +130,13 @@ function freeSpace(ctx,local,x,z,width){
   for(const a of ctx.paths)if(gap(a,x,z)<(a.half+.199)**2)return
   return {walk}
 }
+// Timber houses may have a 49 cm canted bay and another 17 cm of
+// flashing projecting outside the supplied eave/wall polygon. A plate
+// must clear both the first-floor sill and the pole below it.
+const projectingHome=m=>m.r[6]===1||m.r[6]===2
 function levelFoot(ctx,x,z){
   const {b,w}=ctx
-  if(unsuitable(b,x,z,.343))return false
+  if(unsuitable(b,x,z,.343)||w.blocked(x,z,.764,projectingHome))return false
   const y=b.ground(x,z)
   if(y<.081||w.motorways?.obscures(x,z,y,4.197,.584))return false
   const deck=w.bridges?.at(x,z,y,null,.633)
@@ -142,7 +146,8 @@ function levelFoot(ctx,x,z){
 }
 
 function fitsFace(ctx,x,z,r,ignore){
-  return !ctx.w.blocked(x,z,r)&&!invalid(ctx.fixtures,x,z,true,ignore)&&!invalid(ctx.used,x,z,true)
+  return !ctx.w.blocked(x,z,r)&&!ctx.w.blocked(x,z,.723,projectingHome)&&
+    !invalid(ctx.fixtures,x,z,true,ignore)&&!invalid(ctx.used,x,z,true)
 }
 function bladeDirection(ctx,a,x,z,mount){
   for(const sign of [1,-1]){

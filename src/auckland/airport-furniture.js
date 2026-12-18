@@ -7,7 +7,7 @@ const tyre=0x27272a,azure=0x176396,metal='metal',anthracite=0x414645
 
 // Nested free luggage trolleys. A tubular frame folds around a short
 // rear basket and a lower platform that slides over the previous cart.
-function trolley(b,detail,first,index){
+function trolley(b,first,index){
   const wheel=(x,z,r)=>{
     b.pipe([x,r,z-.029],[x,r,z+.029],r,tyre,'paint',r,8)
     if(first)b.pipe([x,r,z-.034],[x,r,z+.034],r*.567,silver,metal,r*.567,6)
@@ -17,27 +17,21 @@ function trolley(b,detail,first,index){
     const z=.236*s
     rail([-.29,.188,z],[-.413,.997,z],.023)
     rail([-.288,.211,z],[.41,.211,z*.729],.018)
-    if(detail){
-      wheel(-.275,z,.094)
-      rail([-.279,.112,z],[-.276,.242,z],.039,steel)
-      rail([-.214,.67,z],[-.285,.237,z],.014,zinc)
-    }
+    wheel(-.275,z,.094)
+    rail([-.279,.112,z],[-.276,.242,z],.039,steel)
+    rail([-.214,.67,z],[-.285,.237,z],.014,zinc)
   }
-  if(first||detail){
-    if(first)wheel(.389,0,.085)
-    b.box(.056,.198,0,.694,.034,.349,zinc,metal)
-    if(first)for(let i=-2;i<=2;i++)b.box(.051,.222,.071*i,.68,.029,.029,aluminium,metal)
-  }
+  if(first)wheel(.389,0,.085)
+  b.box(.056,.198,0,.694,.034,.349,zinc,metal)
+  if(first)for(let i=-2;i<=2;i++)b.box(.051,.222,.071*i,.68,.029,.029,aluminium,metal)
   const colour=index%9===5?navy:azure
   rail([-.408,.99,-.276],[-.408,.99,.276],.029,ink)
   b.box(-.316,.752,0,.227,.206,.457,steel,metal)
   b.box(-.436,.768,0,.033,.163,.421,colour)
-  if(detail){
-    rail([-.355,.858,-.25],[-.355,.858,.25],.016)
-    b.box(-.423,.66,0,.032,.031,.447,aluminium,metal)
-    b.box(-.457,.787,0,.009,.023,.284,white)
-    b.box(-.453,.738,0,.012,.012,.147,white)
-  }
+  rail([-.355,.858,-.25],[-.355,.858,.25],.016)
+  b.box(-.423,.66,0,.032,.031,.447,aluminium,metal)
+  b.box(-.457,.787,0,.009,.023,.284,white)
+  b.box(-.453,.738,0,.012,.012,.147,white)
 }
 
 export function trolleyRow(f,b,t,d,height,count,sign=true){
@@ -57,7 +51,7 @@ export function trolleyRow(f,b,t,d,height,count,sign=true){
     if(b.full){
       for(let j=0;j<count;j++){
         const x=run*.5-j*pitch+.167
-        u.at(x,0,0,0,()=>trolley(u,true,j===0,j))
+        u.at(x,0,0,0,()=>trolley(u,j===0,j))
       }
     }else{
       u.box(.094,.221,0,run+.737,.128,.499,steel,metal)

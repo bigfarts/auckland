@@ -58,15 +58,15 @@ export function formation(route){
   }else{
     // Since August 2026 a passenger DL with ETCS leads in both
     // directions. The SRV is still in the rake but no longer leads.
-    // Model a locomotive run-round at The Strand, keeping the end
-    // with the SRC café towards the city on the return working.
+    // The cab facing the city stays at the western end of the engine
+    // after running around the rake via The Strand's parallel loop.
     const north=route.direction===0
     const rake=['cafe','coach','coach','driving']
     if(!north)rake.reverse()
     let s=route.half
     for(const type of ['diesel',...rake]){
       const length=regionalDimensions[type]
-      const sign=type==='diesel'?1:(north?1:-1)*(type==='driving'?-1:1)
+      const sign=(north?1:-1)*(type==='driving'?-1:1)
       const bogies=type==='diesel'?5.114:type==='driving'?5.29:7.172
       item(type,s-length*.5,sign,length,bogies)
       s-=length

@@ -136,6 +136,11 @@ https://www.poal.co.nz/news-media/three-new-cranes-for-ports-of-auckland
 
 Tunnel lighting, lining and appearance references. All interior geometry and shading are original. Reference photographs are not redistributed.
 https://www.nzta.govt.nz/assets/projects/waterview-tunnel/waterview-tunnel-facts-and-figures.pdf
+https://www.nzta.govt.nz/assets/projects/waterview-tunnel/technical-reports/Waterview-summary-report-of-waterview-tunnel-operation-july-2017-to-june-2018.pdf
+https://nzta.govt.nz/assets/projects/waterviewconnection/docs/project-update-201606.pdf
+https://www.nzta.govt.nz/assets/projects/waterview-tunnel/waterview-tunnel-frequently-asked-questions.pdf
+https://international-dr.fhwa.dot.gov/pubs/pl18030/fhwa_pl18030.pdf
+Fan and cross-passage counts follow the Waterview project reports. Locations and dimensions are estimates. Doors and lane displays are static scenery.
 https://www.nzta.govt.nz/assets/projects/victoria-park-tunnel/docs/fascinating-facts.pdf
 https://nzl.sika.com/dms/getdocument.get/44eabf3f-5252-3cdb-879b-48a53db8021d/Refurbishment%20-%20Project%20Reference%20-%20Waterview%20Tunnel%20-%20Sikagard%20Wallcoat%20T.pdf
 https://www.greaterauckland.org.nz/2017/06/12/light-end-waterview-tunnel/
@@ -298,6 +303,7 @@ https://doi.org/10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA
 https://creativecommons.org/licenses/by/4.0/
 https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_BUILT_S_GLOBE_R2023A/copyright.txt
 The Auckland layer reprojects and smooths five 100 m built-up surface grids from 1975 through 2020 to estimate neighbourhood development periods. Individual building ages are unknown.
+The viewer combines those periods with surrounding roof pitches, chimney returns, wall heights and footprint proportions from the LINZ surveys. A second fit of the elevation data estimates gables and hips where trees obscure the eaves.
 
 BRANZ Renovate guides to 1940s–1960s and 1970s housing, architectural reference.
 https://www2.eit.ac.nz/library/Documents/BK086_Renovate_1940-1960s.pdf
@@ -348,3 +354,9 @@ https://www.konecranes.com/system/files/2024-06/7583_konecranes_noell_straddle_c
 https://www.itfglobal.org/sites/default/files/node/resources/files/Lessons-in-Failure-Automation-at-the-Port-of-Auckland-%E2%80%93-ITF-Report.pdf#page=59
 https://www.poal.co.nz/news-media/media-gallery
 https://www.dealsonwheels.co.nz/special-feature-straddle-carrier/
+
+Moored commercial ships at Fergusson and Bledisloe
+Deck layouts and positions are reconstructed from the surveys above. The tiers, shipboard fittings and mooring arrangements are illustrative. Photographic references include Stephen Chester’s Kapitan Afanasyev image.
+https://exportandtrade.co.nz/news/milestone-auckland-container-terminal
+https://www.shipspotting.com/photos/152464
+https://shipsandboatsnz.com/article.php?id=306

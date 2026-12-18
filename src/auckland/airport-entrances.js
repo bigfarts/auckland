@@ -7,7 +7,7 @@ const night=0x171b22,carbon=0x3e4548,sill=0x6d777a,yellow=0xffcb28
 const ivory=0xd5d2c8,aluminium=0xb8bbba
 const arrival=b=>b.name==='International'&&b.door>=8
 
-function approach(f,b){
+function approach(b){
   const {w,y}=b,c=w*.5
   const length=b.name==='Domestic'?1.26:1.47
   // Brushed stainless steel bollards with flush plinths and rolled tops.
@@ -41,7 +41,7 @@ function planeSymbol(f,b,t,h,d,angle,scale,col){
 function doorway(f,b){
   const {w,y,door,full}=b,c=w*.5
   const domestic=b.name==='Domestic',inbound=arrival(b)
-  approach(f,b)
+  approach(b)
   // Full-width steel lintel and the two sliding leaves held open.
   b.box(c,y+2.989,-.098,6.773,.462,.527,carbon)
   b.box(c,y+2.744,-.144,6.588,.069,.487,sill)

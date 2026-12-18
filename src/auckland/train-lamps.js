@@ -7,7 +7,7 @@ const fixtures={
   cab:[[.157,0,3.731,11.392],[.873,0,1.643,11.682],[.873,0,1.785,11.668]],
   driving:[null,null,[1.017,0,2.931,7.72]],
   cafe:[null,null,[1.194,0,2.037,10.014]],
-  diesel:[[.124,0,3.571,8.792],[.893,0,1.342,8.887],null]
+  diesel:[[.124,0,3.571,8.792],[.893,0,1.342,8.887],[.659,0,3.584,8.75]]
 }
 const varyings=`
 flat varying mat3 frame;
@@ -199,13 +199,19 @@ export function railOptics(scene,batch,uniforms,quality){
         matrix.fromArray(m.instanceMatrix.array,i*16).premultiply(m.matrixWorld)
         const e=matrix.elements
         if((e[12]-v.x)**2+(e[13]-v.y)**2+(e[14]-v.z)**2>225**2)continue
-        for(let j=head>0?0:2;j<(head>0?2:3)&&n<data.count;j++){
+        // Both cabs of a DLP can lead. A running light engine also
+        // carries a red pair on the opposite end, clear of the rake.
+        const diesel=type==='diesel'
+        const begin=!diesel&&head<0?2:0
+        const end=diesel?(Math.abs(head)>1.5?3:2):head>0?2:3
+        for(let j=begin;j<end&&n<data.count;j++){
           if(!lights[j])continue
           const [sx,sy,h,d,x=0]=lights[j],k=12*n++
+          const facing=diesel?Math.sign(head)*(j===2?-1:1):1
           for(let axis=0;axis<3;axis++){
-            a[k+axis]=e[8+axis]
+            a[k+axis]=facing*e[8+axis]
             a[k+4+axis]=e[4+axis]
-            a[k+8+axis]=e[12+axis]+x*e[axis]+h*e[4+axis]+d*e[8+axis]
+            a[k+8+axis]=e[12+axis]+x*e[axis]+h*e[4+axis]+d*facing*e[8+axis]
           }
           a[k+3]=sx;a[k+7]=sy;a[k+11]=j+1
         }

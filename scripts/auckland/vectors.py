@@ -5,7 +5,8 @@ from collections import defaultdict,Counter
 import math
 import zlib
 
-# Stable numeric codes shared with src/auckland/streets.js
+# Stable road classes stored in the street sheets. The Region reader in
+# src/auckland/world.js keeps this value as road.k and reads names separately.
 roadCodes = {
     'motorway':1,'trunk':2,'primary':3,'secondary':4,'tertiary':5,
     'unclassified':6,'residential':7,'living_street':8,'service':9,

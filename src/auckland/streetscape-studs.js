@@ -47,13 +47,16 @@ export function reflectors(b,h,paint,mask,res){
     if(!b.covers(x,z))return
     const u=Math.floor((x-b.ox+2)*ppm),v=Math.floor((z-b.oz+2)*ppm)
     const i=(v*res+u)*4
-    if(mask[i]<155||mask[i+1]>68||mask[i+2]>54)return
+    // A blue marker straddles the base edge of the yellow hydrant
+    // triangle, so antialiased yellow at this sample is expected.
+    const hydrant=blue&&Math.abs(mask[i+1]-mask[i+2])<22
+    if(mask[i]<155||!hydrant&&(mask[i+1]>68||mask[i+2]>54))return
     if(closest(done,x,z,.485)||closest(paint.places||[],x,z,3.41))return
     marker(b,h,x,z,tx,tz,blue,face)
     done.push({x,z})
   }
   for(const {x,z,tx,tz,median} of paint.markers||[]){
-    const d=median?median-.189:.15
+    const d=median+.169
     put(x+tz*d,z-tx*d,tx,tz,true)
   }
   return function along(item,p,q){

@@ -1,60 +1,15 @@
 import {groundAt} from './streetscape-height.js'
-import {lynnLocal,nearLynn} from './streetscape-lynn.js'
+import {seat,receptacle,relativeGround,plinth} from './streetscape-seat.js'
+import {bicycleParking} from './streetscape-cycles.js'
+import {fittedFurniture} from './streetscape-fittings.js'
 import {hash,clamp} from './world.js'
-import {usableRoad} from './streetscape-access.js'
 import {busStop} from './streetscape-stops.js'
 import {services} from './streetscape-services.js'
-import {closest,unsuitable,verge} from './streetscape-survey.js'
 import {panel} from './streetscape-signs.js'
 
 const iron=0x383f40,steel=0xa1a6a5,charcoal=0x2c3331
 const red=0xc72a2d,ivory=0xe9e6db,pine=0x927154
-const foot=r=>r.k>=10&&r.k<=14&&!(r.flags&6)
-const wood=[0xa5805c,0x96704e,0xa17553,0x997957]
-const service=p=>p.k===45||p.k===25||p.k===24||p.k===22||p.k===23
-
-function seat(b,w=1.731,back=true){
-  const count=b.level?1:5
-  for(let i=0;i<count;i++){
-    const pitch=.47/count
-    b.box(0,.434,(i+.5)*pitch-.218,w,.052,pitch-.009,wood[i%4],'paint',.873)
-  }
-  for(const sign of [-1,1]){
-    const x=sign*w*.384
-    b.box(x,.362,0,.071,.087,.478,iron,'metal')
-    b.box(x,.156,0,.107,.421,.119,iron,'metal')
-    b.box(x,.026,0,.157,.052,.271,charcoal,'metal')
-    if(back)b.line(x,.388,-.163,x,.929,-.266,.041,.047,iron,'metal')
-    if(!b.level){
-      b.line(x,.431,.175,x,.669,.124,.029,.03,lead,'metal')
-      b.line(x,.665,.134,x,.684,-.226,.041,.045,lead,'metal')
-    }
-  }
-  if(back){
-    const n=b.level?1:4
-    for(let j=0;j<n;j++){
-      const y=(j+.5)*.358/n
-      b.box(0,.556+y,-.161-y*.179,w,.358/n-.012,.038,wood[(j+1)%4])
-    }
-  }
-  b.hit(0,0,w,.523)
-}
 const lead=0x555d5e
-
-function receptacle(b){
-  b.box(0,.501,0,.475,.934,.442,charcoal,'metal',.71)
-  b.box(0,.117,0,.508,.118,.463,iron,'metal')
-  b.box(0,.898,0,.526,.137,.496,lead,'metal')
-  b.box(0,.973,0,.573,.033,.543,steel,'metal')
-  for(const side of [-1,1]){
-    b.box(0,.864,.249*side,.391,.104,.012,0x161918)
-    for(let j=0;j<6;j++){
-      b.box((j-2.5)*.079,.464,.235*side,.071,.624,.032,wood[j%4])
-      b.box(.25*side,.464,(j-2.5)*.071,.029,.624,.065,wood[j%4])
-    }
-  }
-  b.hit(0,0,.545,.513)
-}
 
 function shelter(b,face,compact=false){
   // The smaller return keeps the through footpath open on narrow berms.
@@ -64,7 +19,8 @@ function shelter(b,face,compact=false){
   const depth=compact?.977:1.666
   for(const x of [-side,0,side]){
     b.box(x,top*.5-.131,rear,.081,top+.303,.107,iron,'metal')
-    b.box(x,.129,rear,.145,.367,.178,charcoal,'metal')
+    const pad=plinth(b,x,rear,.179,.189)
+    b.box(x,pad+.112,rear,.145,.236,.155,charcoal,'metal')
     b.box(x,top-.073,0,.081,.144,depth-.106,iron,'metal')
     if(!b.level)b.line(x,top-.468,rear+.03,x,top-.071,.092,.061,.051,lead,'metal')
   }
@@ -73,6 +29,7 @@ function shelter(b,face,compact=false){
   b.box(0,top-.053,depth*.5,3.622,.132,.072,iron,'metal')
   b.box(0,top-.036,-depth*.5,3.622,.171,.067,iron,'metal')
   for(const x of [-side,side]){
+    plinth(b,x,front,.128,.128)
     b.box(x,1.126,front,.049,2.624,.044,iron,'metal')
     b.box(x,.265,(front+rear)*.5,.049,.052,length,lead,'metal')
     b.face('screenGlass',0xffffff,[x,.291,rear],[x,.291,front],[x,top-.106,front],[x,top-.106,rear])
@@ -190,6 +147,7 @@ function stop(b,p){
 }
 
 function postBox(b){
+  plinth(b,0,0,.472,.409)
   b.box(0,.262,0,.352,.665,.317,iron,'metal')
   b.box(0,.942,0,.602,.862,.472,red,'paint',.667)
   b.box(0,1.368,0,.623,.084,.495,0xb5272d)
@@ -203,6 +161,7 @@ function postBox(b){
 
 function kiosk(b){
   for(const side of [-1,1]){
+    plinth(b,.465*side,-.308,.115,.142)
     b.box(.465*side,1.095,-.308,.057,2.341,.053,lead,'metal')
     const x=.465*side
     b.face('screenGlass',0xffffff,[x,.279,-.293],[x,.279,.378],[x,2.114,.378],[x,2.114,-.293])
@@ -222,7 +181,8 @@ function cabinet(b,ev,key){
   const col=ev?ivory:key%2?0x596c61:0x858980
   const h=ev?1.58:.928+.163*(key%3)
   const w=ev?.421:.864
-  b.box(0,.077,0,w+.032,.218,.423,iron,'kerb')
+  const base=plinth(b,0,0,w+.056,.445)
+  b.box(0,(.202+base)*.5,0,w+.032,.214-base,.423,iron,'metal')
   b.box(0,.137+h*.5,0,w,h,.392,col,'paint',.684)
   b.box(0,.141+h,0,w+.044,.042,.426,col,'metal')
   if(ev){
@@ -240,44 +200,12 @@ function cabinet(b,ev,key){
 }
 
 function tap(b){
+  plinth(b,0,0,.383,.381)
   b.pipe([0,-.123,0],[0,.963,0],.084,steel,'metal',.079,10)
   b.pipe([0,.918,0],[0,.986,0],.089,steel,'metal',.226,14)
   b.pipe([0,.991,0],[0,.998,0],.206,lead,'metal',.197,14)
   b.pipe([0,.979,-.118],[0,1.098,-.118],.047,steel,'metal',.026,7)
   b.hit(0,0,.168,.168)
-}
-
-function bicycle(b,z,key){
-  const col=[0xb54934,0x4f8076,0x37404d,0x302c29][key%4]
-  const pipe=(a,c,r=.023,tint=col)=>b.pipe([...a,z],[...c,z],r,tint,'paint',r,5,false)
-  for(const x of [-.543,.543]){
-    const point=i=>[x+.326*Math.cos(i*Math.PI/8),.347+.326*Math.sin(i*Math.PI/8)]
-    for(let i=1;i<=16;i++){
-      pipe(point(i-1),point(i),.022,0x28292b)
-      if(i%2===0)pipe(point(i),[x,.347],.004,steel)
-    }
-  }
-  const rear=[-.543,.347],front=[.543,.347],seat=[-.163,.832],pedal=[-.044,.283],handle=[.36,.846]
-  pipe(rear,seat,.016);pipe(seat,pedal);pipe(pedal,rear,.018)
-  pipe(pedal,handle);pipe(handle,seat);pipe(front,handle)
-  pipe(handle,[.327,.999],.018,lead);pipe(seat,[-.196,.949],.015,lead)
-  b.box(-.203,.946,z,.219,.053,.129,iron)
-  b.pipe([.327,.999,z-.278],[.327,.999,z+.278],.016,lead,'metal',.016,6)
-  b.pipe([-.044,.283,z-.05],[-.044,.283,z+.056],.087,iron,'metal',.087,8)
-}
-
-function bicycleParking(b,key){
-  for(const z of [-.423,.423]){
-    const p=(x,y)=>[x,y,z]
-    let last=p(-.41,-.159)
-    for(const q of [p(-.41,.684),p(-.353,.772),p(-.257,.821),p(.257,.821),
-      p(.353,.772),p(.41,.684),p(.41,-.159)]){
-      b.pipe(last,q,.031,steel,'metal',.031,7,false)
-      last=q
-    }
-    if((key+(z>0?1:0))%3)bicycle(b,z+.077,key+(z>0?0:1))
-  }
-  b.hit(0,0,.966,1.016)
 }
 
 function bollard(b,key,h){
@@ -288,79 +216,54 @@ function bollard(b,key,h){
     b.pipe([0,-.129,0],[0,h,0],.072,col,'metal',.068,9)
     b.pipe([0,h-.007,0],[0,h+.043,0],.072,col,'metal',.029,9)
   }
-  b.pipe([0,h-.149,0],[0,h-.075,0],.076,ivory,'paint',.076,9,false)
+  if(timber)b.box(0,h-.109,0,.135,.068,.135,ivory)
+  else b.pipe([0,h-.149,0],[0,h-.075,0],.076,ivory,'paint',.076,9,false)
   b.hit(0,0,.144,.144)
 }
 
 function hydrant(b){
-  b.box(0,-.015,0,.407,.078,.321,0x7d6b3c,'metal')
-  b.box(0,.024,0,.365,.019,.284,0xeab733)
-  for(let j=-2;j<=2;j++)b.box(0,.036,j*.039,.306,.007,.016,0xda9d25)
-  b.box(.13,.036,0,.039,.009,.051,iron)
+  // A recessed lid sits on the actual grade. Project the rim and ribs
+  // together so the small yellow mark cannot float off a steep berm.
+  const lid=(x,z,w,d,h,col)=>{
+    const corner=(a,c)=>{
+      const u=x+w*a*.5,v=z+d*c*.5
+      return [u,relativeGround(b,u,v)+h,v]
+    }
+    b.face('metal',col,corner(-1,1),corner(1,1),corner(1,-1),corner(-1,-1))
+  }
+  lid(0,0,.425,.338,.008,0x776941)
+  lid(0,0,.397,.317,.011,0x3b3e35)
+  lid(0,0,.366,.288,.014,0xe6b839)
+  lid(-.018,.003,.273,.221,.018,0xce9227)
+  for(let j=-3;j<=3;j++)lid(-.018,j*.031,.261,.014,.022,0xf0bd3c)
+  lid(.143,0,.023,.082,.022,0x594832)
+  lid(.143,0,.017,.061,.025,iron)
 }
 
-function fitting(b,p){
-  const world=b.region
-  let {x,z,k,h}=p
-  if(k===22){
-    // The radial benches ring Albert Park's fountain. Wintergardens
-    // seating aligns with the pool, not the nearest crossing path.
-    const fountain=Math.hypot(x-1617.15,z+642.8)<23.6
-    const pool=Math.hypot(x-2146.9,z-437.6)<16
-    if(fountain||pool){
-      const high=(x-2146.9)*.447+(z-437.6)*.894
-      const yaw=fountain?Math.atan2(1617.15-x,-642.8-z):.464+(high<0?0:Math.PI)
-      b.at(x,groundAt(b,x,z)+.132,z,yaw,()=>seat(b))
-      return
-    }
-  }
-  if(k===22&&nearLynn(x,z)){
-    // On the plaza the seat and its palm planter share a single footing.
-    const [u,v]=lynnLocal(x,z)
-    if(u> -178.7&&u< -159&&v> -24.1&&v< -21)return
-  }
-  const street=verge(b,p,.479,4.25)
-  const nearPath=world.roadAt(x,z,8.4,foot,true)
-  let yaw=street?Math.atan2(-street.nx,-street.nz):0
-  if(nearPath&&(!street||nearPath.d<3.23)){
-    const {road,side}=nearPath
-    const sign=Math.sign(side)||1
-    yaw=Math.atan2(-sign*road.tz,sign*road.tx)
-    if(service(p)&&nearPath.d<road.half+.351){
-      x=nearPath.x+road.tz*sign*(road.half+.386)
-      z=nearPath.z-road.tx*sign*(road.half+.386)
-    }
-  }
-  if(world.roadAt(x,z,.21,usableRoad)){
-    if(!street||k===20||k===21)return
-    x=street.x;z=street.z
-  }
-  if(unsuitable(b,x,z,.218))return
+function fitting(b,q){
+  const {x,y,z,p,yaw,choice}=q,{k,h}=p
   const key=hash(p.x,p.z,417)
-  const y=b.ground(x,z)+.132
   b.at(x,y,z,yaw,()=>{
     if(k===22)seat(b)
-    if(k===23||k===32)receptacle(b)
+    if(k===23||k===32)receptacle(b,key,k===32)
     if(k===24)postBox(b)
     if(k===25)kiosk(b)
     if(k===26)tap(b)
     if(k===27)shelter(b,'')
-    if(k===29)bicycleParking(b,key)
+    if(k===29)bicycleParking(b,key,choice)
     if(k===34||k===45)cabinet(b,k===34,key)
     if(k===20)bollard(b,key,clamp(h||.932,.475,1.28))
     if(k===55)hydrant(b)
-    if(k===40)b.pipe([0,-.146,0],[0,h||6.43,0],.057,ivory,'metal',.041,8)
+    if(k===40){
+      plinth(b,0,0,.172,.172)
+      b.pipe([0,-.146,0],[0,h||6.43,0],.057,ivory,'metal',.041,8)
+    }
   })
 }
 
 export function furniture(b,all){
   if(b.level===2)return
-  for(const p of all.points){
-    if(!b.covers(p.x,p.z))continue
-    if(p.k===3){stop(b,p);continue}
-    if(p.k===27&&closest(all.points,p.x,p.z,12,a=>a.k===3))continue
-    if(b.level&&p.k!==27)continue
-    if(![20,22,23,24,25,26,27,29,32,34,40,45,55].includes(p.k))continue
-    fitting(b,p)
-  }
+  for(const p of all.points)if(p.k===3&&b.covers(p.x,p.z))stop(b,p)
+  all.fittings=fittedFurniture(b,all)
+  for(const q of all.fittings)if(b.covers(q.p.x,q.p.z))fitting(b,q)
 }

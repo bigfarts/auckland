@@ -31,7 +31,7 @@ export function neighbourhood(x,z){
   return page?.[(v-j*12)*12+u-i*12]||0
 }
 
-function planArea(path){
+export function planArea(path){
   let twice=0
   for(let i=0,j=path.length-2;i<path.length;j=i,i+=2){
     twice+=path[j]*path[i+1]-path[i]*path[j+1]

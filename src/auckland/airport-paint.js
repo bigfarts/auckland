@@ -1,5 +1,5 @@
 import {origin,localAirport,withinAirport,roofs} from './airport-plan.js'
-import {transferRoute,greenSegments} from './airport-access.js'
+import {transferRoute,greenSegments,hubCrossings,crossingU} from './airport-access.js'
 import {deck} from './airport-finish.js'
 import {aircraft} from './airport-aircraft.js'
 import {runway} from './airport-runway.js'
@@ -176,10 +176,23 @@ function precinct({fill,stroke,rect,stalls}){
 export function airportPath(g,b){
   if(!withinAirport(b.cx,b.cz,b.size*.5+3))return
   const [x,z]=localAirport(b.cx,b.cz),d=b.size*.635+3
-  if(x+d< -24||x-d>403||z+d<61||z-d>457)return
+  if(x+d< -24||x-d>403||z+d<17||z-d>457)return
   const c=Math.cos(origin[2]),s=Math.sin(origin[2])
   g.save()
   g.transform(c,s,-s,c,origin[0],origin[1])
+  // Apply the same road paint mask as the city zebras. Keep the bars
+  // within each mapped carriageway, clear of its raised shoulders.
+  if(z-d<61&&x-d<111)for(const site of hubCrossings){
+    for(const [offset,slope]of [[26.92,.0052],[40.994,.0137],[56.224,.0074]]){
+      const v=offset+site.u*slope
+      const u=crossingU(site,v)
+      if(Math.abs(x-u)>d+2||Math.abs(z-v)>d+2)continue
+      g.fillStyle='#ff0000'
+      g.fillRect(u-1.66,v-1.936,3.32,3.872)
+      g.fillStyle='#ff00ff'
+      for(let i=-2;i<=2;i++)g.fillRect(u-1.437,v+i*.817-.202,2.874,.404)
+    }
+  }
   g.lineWidth=.236
   g.strokeStyle=deck.green
   g.lineJoin='round'

@@ -10,6 +10,7 @@ import {nativeGrid,onSlope,elevations} from './contours.js'
 import {restoreWestTerrace} from './streetscape-west-road.js'
 import {restoreAlbertMedian} from './streetscape-albert-levels.js'
 import {junctionBanks} from './terrain-trench.js'
+import {civicWing} from './station-plans.js'
 import structures from './structures.json' with {type:'json'}
 import {gunzipSync} from '../../vendor/three/fflate.module.js'
 
@@ -142,6 +143,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null){
     if(openStructures.has(r[0]))r[6]=13
     return true
   })
+  if(i===-9&&j===2)objects.b=objects.b.map(r=>r[0]===3674386?civicWing(r):r)
   if(roofData){
     const roof=JSON.parse(text.decode(roofData))
     for(const r of objects.b){
@@ -218,9 +220,9 @@ export class Archive{
         if(row!==j||col!==i)queue.push([col,row])
       }
     }
-    // Finish the sheet containing the eye first for address resolution.
-    const first=await this.load(i,j)
-    await Promise.all(queue.map(pair=>this.load(...pair)))
+    // Dispatch the eye position first, and overlap the network round
+    // trip for neighbouring tiles. All calls share the same in-flight jobs.
+    const [first]=await Promise.all([this.load(i,j),...queue.map(pair=>this.load(...pair))])
     return first
   }
   retain(x,z,radius=2450){

@@ -20,6 +20,8 @@ import {roomCoordinates} from './architecture-rooms.js'
 import {pavilionEdge,sunBaffles} from './architecture-pavilions.js'
 import {eyebrow} from './architecture-cottages.js'
 import {cornice} from './architecture-victorian.js'
+import {recoverRoof} from './architecture-recovery.js'
+import {shelter,soffit} from './architecture-overhang.js'
 import {partyLevel,domesticFittings} from './architecture-household.js'
 
 const offwhite=0xf2efe6
@@ -329,7 +331,7 @@ function openings(b,e,p,layout,plan,grade,high,street){
 }
 
 export function residence(b,m,outline,lines,low,under,roofColour){
-  const {r,s}=m
+  const s=m.s,r=recoverRoof(m.r)
   const full=b.level<2
   const layout=full?frontage(b,m,lines):null
   const period=layout?.period||housePeriod(b.region,m)
@@ -349,16 +351,22 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const original=clamp(Math.round(fullHeight/floorPitch),1,nominal+1)
   const fitted=clamp(Math.round(fullHeight/expected),1,Math.max(1,Math.floor(fullHeight/2.381)))
   const restored=principal>r[3]*.1+1.37||fullHeight/original>4.497
-  const groundFloors=restored?fitted:original
+  const maxFloors=Math.max(1,Math.floor(fullHeight/(p.old?2.498:2.316)))
+  const groundFloors=Math.min(restored?fitted:original,maxFloors)
   const room=clamp(fullHeight/groundFloors,2.262,4.442)
   const groundSteps=steps?{...steps,room:Math.min(room,Math.max(steps.room,principal-steps.y))}:null
   const over=p.pavilion?.576:!skin.style?.088:p.modern?.209:p.shed?.14:p.craft?.508:p.cottage?.453:p.old?.366:.392
-  for(const e of lines){
+  const overhang=layout&&shelter(m,b.region,lines,layout)
+  if(overhang)soffit(b,p,overhang,skin.wall)
+  for(let j=0;j<lines.length;j++){
+    const rim=lines[j]
+    const inset=overhang?.parts.has(j)
+    const e=inset?overhang.adjusted[j]:rim
     const {w,cx,cz,nx,nz}=e
     const main=e.x===front?.x&&e.z===front?.z
     const street=main||front&&nx*front.nx+nz*front.nz>.677
     const party=main||b.level===1&&!street?null:partyLevel(b,e,p,low)
-    const height=main?principal:edgeLevel(e,skin)-low
+    const height=inset?wallLevel:main?principal:edgeLevel(e,skin)-low
     const grade=(x,z)=>b.ground(cx+nz*x+nx*z,cz-nx*x+nz*z)-low
     const band=terrainBand(grade,w,under,b.level)
     const {foot}=band
@@ -382,8 +390,8 @@ export function residence(b,m,outline,lines,low,under,roofColour){
       composition(b,e,p,plan,level,height,rows,street)
       if(street)cornice(b,p,e,skin,low,height,plan)
       openings(b,e,p,layout,plan,grade,height,street)
-      if(street&&(!main||!steps||height-steps.y>2.624))barge(b,e,skin,low,p,height)
-      if(party==null){
+      if(street&&!inset&&(!main||!steps||height-steps.y>2.624))barge(b,e,skin,low,p,height)
+      if(!inset&&party==null){
         if(street)pavilionEdge(b,e,p,skin,low,height,over)
         domesticFittings(b,e,p,layout,plan,grade,height,street)
         gutter(b,e,p,grade,skin,low,over,height)
@@ -393,9 +401,9 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     const lining=p.material==='siding'?'siding':p.modern?'batten':'plaster'
     const tone=p.material==='siding'?p.body:p.modern?p.accent:offwhite
     const depth=party!=null&&party>=height-.226?.046:over
-    fascia(b,e,low+height,skin,tone,p.trim,full||!p.shed,!skin.style,lining,depth,street?p:null)
+    fascia(b,rim,low+height,skin,tone,p.trim,full||!p.shed,!skin.style,lining,depth,street?p:null)
   }
-  chimney(b,m,lines,skin,p)
+  if(r===m.r||r[13])chimney(b,m,lines,skin,p)
   upperReturn(b,m,p,front,low,wallLevel)
 }
 

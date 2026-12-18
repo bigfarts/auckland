@@ -8,6 +8,7 @@ import {rainMaterials} from './rain-tags.js'
 import {boardLevel,stokesBlocked,onPoint} from './stokes-levels.js'
 import {onewaBlocked} from './onewa-levels.js'
 import {Marina} from './marina.js'
+import {privateAisle} from './freight-parking.js'
 import {ocean} from './water.js'
 import {skyline} from './tower.js'
 import {harbour} from './harbour.js'
@@ -19,6 +20,7 @@ import {mountGates} from './streetscape-gates.js'
 import {inPlaza} from './streetscape-plaza-layout.js'
 import {lynnFloor,lynnBlocked,atStation} from './streetscape-lynn-levels.js'
 import {stationFloor,stationBlocked,stationLabel} from './station-walk.js'
+import {portersBlocked} from './terrain-porters.js'
 import {StationDisplays} from './station-displays.js'
 import {porchHeight} from './architecture-steps.js'
 import {GardenSteps} from './streetscape-stair-index.js'
@@ -462,7 +464,10 @@ export class Stream{
     const floating=this.marina.floor?.(u,v)
     if(floating!=null&&!deck&&ground<=floating+.16)return floating-home.alt
     const bed=deck?ground:vergeFloor(this.world,u,v,ground)
-    return (deck?deck.height+.052:p&&p.d<p.road.half?bed+tableLift(this.world,u,v):
+    // On terminal hardstands, private truck guides share the walking
+    // plane of the stacks. Only drop at an actual road carriageway.
+    const aisle=p?.road.k===9&&privateAisle(p.road.id)&&sealDistance(this.world,u,v,.48)>0
+    return (deck?deck.height+.052:p&&!aisle&&p.d<p.road.half?bed+tableLift(this.world,u,v):
       Math.max(bed+.132,porchHeight(this.world,u,v)??-Infinity,this.gardenSteps.at(u,v)))-home.alt
   }
   blocked(x,z,prior=null){
@@ -479,6 +484,7 @@ export class Stream{
       if(!this.marina.cargo(...toRegion(p.x,p.z)))return true
     }
     const h=prior==null?null:prior+home.alt
+    if(portersBlocked(this.world,u,v,h))return true
     const rail=lynnBlocked(u,v,h)??stationBlocked(u,v,h)
     if(rail!==undefined)return rail
     if(stokesBlocked(u,v,h))return true

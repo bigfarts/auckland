@@ -1,3 +1,4 @@
+import {fetchAsset} from '../asset-load.js'
 import * as T from '../../vendor/three/three.module.js'
 import {LightingWorker} from './workers.js'
 import {parameters,lightingSource,relight,skySamples} from './sky-samples.js'
@@ -40,7 +41,7 @@ export class Radiance{
       }
     }
     worker.onerror=e=>this.fail(e.message)
-    this.setup=fetch(asset('light/diffuse.wasm')).then(async response=>{
+    this.setup=fetchAsset(asset('light/diffuse.wasm')).then(async response=>{
       if(!response.ok)throw Error('Missing diffuse transport module')
       const module=await WebAssembly.compile(await response.arrayBuffer())
       const angles=skySamples(sky,first,last)

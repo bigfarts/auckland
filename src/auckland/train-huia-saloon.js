@@ -2,10 +2,10 @@ import {Finish as f,paint,sides,stainless,
   decal,clear,ink,roundRect,reverseUV} from './train-body.js'
 import {lining,brushed,ivory,rubber} from './train-palette.js'
 import {regionalBay} from './train-layout.js'
-import {coffee,hearing,emergency,priority,destinationPlate} from './train-labels.js'
+import {coffee,hearing,emergency,priority,destinationPlate,dlpSigns} from './train-labels.js'
 
 const denim=paint(0x3e5787,f.moquette,.789)
-const headrest=paint(0x353944,f.lining,.418)
+const headrest=paint(0x626e80,f.lining,.431)
 const shell=paint(0xb7b4b2,f.lining,.382)
 const hinge=paint(0x6a6a69,f.lining,.374,.339)
 const alloy=paint(0xa7a6a4,f.rail,.291,.426)
@@ -38,6 +38,9 @@ function seat(b,s,x,z,t){
   padded(b,x,1.83,z-t*.274,.432,.749,.079,.042,.182,t,shell)
   padded(b,x,2.099,z-t*.245,.426,.231,.074,.107,.163,t,headrest)
   b.box(x,1.415,z,.41,.062,.396,headrest)
+  const rear=z-t*.309
+  b.box(x,1.873,rear,.394,.027,.053,hinge)
+  b.box(x,1.878,rear-t*.031,.051,.041,.023,graphite)
   if(Math.abs(x)>.756)return
   const u=x-s*.216
   b.rod([u,1.486,z-t*.068],[u,1.674,z-t*.168],.038,hinge)
@@ -73,6 +76,57 @@ function bay(b,s,type){
   if(b.close)for(const z of tables)table(b,s,z)
 }
 
+function flyingHuia(b,x,y,z,w){
+  // Black silhouettes on the clear vestibule screens.
+  const p=(u,h)=>[x+w*u,y+Math.abs(w)*h,z]
+  const feather=row=>b.face(row.map(([u,h])=>p(u,h)),black)
+  feather([[-.5,-.09],[-.24,-.012],[-.052,.014],[.132,-.02],[.319,-.113],
+    [.461,-.12],[.33,-.172],[.035,-.135],[-.191,-.116]])
+  feather([[-.108,-.043],[-.024,.144],[-.164,.452],[-.247,.539],
+    [.002,.419],[.126,.268],[.16,.127],[.111,-.061]])
+  feather([[.011,-.087],[-.171,-.071],[-.321,-.211],[-.459,-.318],
+    [-.261,-.289],[-.112,-.208]])
+  feather([[-.39,-.093],[-.54,-.149],[-.59,-.217],[-.555,-.125],[-.463,-.073]])
+}
+function gearBay(b,end){
+  const wall=end-1.906
+  b.end(wall,0,2.135,2.4,2.137,cream)
+  b.box(-.051,2.036,wall-.016,.926,1.928,.028,hinge)
+  b.end(wall-.032,-.051,2.036,.903,1.909,black)
+  b.end(wall-.036,-.051,2.04,.887,1.89,shell)
+  for(const s of sides){
+    const x=s*.743
+    const pt=(w,h,off=0)=>[s*w,h,wall+off]
+    b.rod(pt(.637,1.07,-.117),pt(.637,3.139,-.117),.024,alloy)
+    b.box(s*1.035,1.243,wall-.692,.318,.331,1.224,hinge)
+    b.box(s*1.061,1.933,wall-.691,.26,1.095,1.229,shell)
+    b.side(s*.922,2.339,wall-.691,.488,.146,decal,reverseUV(dlpSigns.bikes))
+    b.end(wall-.062,x,2.736,.286,.117,decal,reverseUV(s>0?dlpSigns.cycles:dlpSigns.staff))
+    if(!b.close)continue
+    for(const z of [wall-.302,wall-.644,wall-.996]){
+      b.box(s*.892,1.801,z,.071,.71,.041,graphite)
+      b.box(s*.848,1.899,z,.055,.086,.064,hinge)
+      b.wire([[s*.83,1.917,z],[s*.769,1.878,z],[s*.795,1.666,z],
+        [s*.868,1.561,z]],.012,black,5)
+    }
+    b.rod(pt(.883,1.384,-.103),pt(.883,1.384,-1.283),.024,alloy,8)
+    b.rod(pt(.872,2.225,-.103),pt(.872,2.225,-1.283),.018,alloy,8)
+    b.end(wall-.125,s*.924,2.637,.498,.641,clear)
+    flyingHuia(b,s*.913,2.619,wall-.128,.259*s)
+  }
+  if(!b.close)return
+  b.end(wall-.041,-.052,2.532,.428,.093,decal,reverseUV(dlpSigns.staff))
+  b.end(wall-.044,-.052,2.192,.188,.219,decal,reverseUV(dlpSigns.noSmoke))
+  b.end(wall-.045,.521,2.611,.147,.225,decal,reverseUV(dlpSigns.fire))
+  b.box(-.051,1.178,wall-.047,.87,.137,.014,stainless)
+  for(const y of [1.241,1.917,2.791])b.box(.384,y,wall-.054,.034,.11,.038,alloy)
+  b.rod([-.412,1.94,wall-.036],[-.412,1.94,wall-.109],.031,hinge,9)
+  b.rod([-.412,1.94,wall-.109],[-.264,1.94,wall-.109],.017,alloy,8)
+  b.deck(0,1.074,wall-.483,1.221,.941,rubber)
+  b.box(.511,2.256,wall-.07,.086,.203,.077,graphite)
+  b.end(wall-.111,.511,2.257,.062,.109,green)
+}
+
 function arch(b,s,z,t,active){
   // Glazed orange vestibule divider. The radius follows the large
   // crescent cut-out between the stainless post and the outer skin.
@@ -102,14 +156,27 @@ function arch(b,s,z,t,active){
     const v=z+dir*.051
     b.end(v,.973*s,2.963,.149,.095,decal,Math.sign(v)===dir?emergency:reverseUV(emergency))
   }
-  if(active){
-    b.box(.942*s,1.986,z,.49,.136,.117,orange)
-    b.box(.942*s,1.986,z,.457,.107,.144,graphite)
-    for(const dir of sides)for(const i of sides){
-      const x=s*(.942+i*.111)
-      b.rod([x,1.984,z+dir*.072],[x,1.984,z+dir*.084],.051,orange,9)
-      b.rod([x,1.984,z+dir*.084],[x,1.984,z+dir*.097],.038,i<0?pointer:stop,9)
+  const faceZ=z+t*.053
+  flyingHuia(b,.948*s,2.331,faceZ,.248*s)
+  const x=s*.945
+  b.box(x,1.986,z,.489,.142,.118,orange)
+  b.box(x,1.986,z,.457,.111,.144,graphite)
+  // Only one side has the pair of illuminated release buttons.
+  // The opposite unit has an assistance button and a speaker grille.
+  for(const dir of sides){
+    const button=(u,r,m)=>{
+      const q=h=>[u*s,1.986,z+dir*h]
+      b.rod(q(.071),q(.082),r,orange,8)
+      b.rod(q(.083),q(.095),r*.69,m,8)
     }
+    button(1.071,.047,stop)
+    if(active)button(.832,.047,pointer)
+    else b.rod([.832*s,1.986,z+dir*.072],[.832*s,1.986,z+dir*.081],.043,hinge,8)
+  }
+  if(active){
+    b.box(s*1.12,2.791,z,.168,.241,.131,orange)
+    b.end(z-t*.071,s*1.119,2.792,.127,.194,ivory)
+    b.end(z+t*.071,s*1.119,2.792,.127,.194,hinge)
   }
 }
 
@@ -193,6 +260,7 @@ function galley(b){
   b.wire([[-1.118,2.117,1.71],[-1.118,2.349,1.71],[-1.046,2.435,1.71],
     [-.908,2.435,1.71],[-.88,2.325,1.71]],.018,stainless)
   b.side(-.304,2.948,.54,1.671,.222,decal,reverseUV(coffee))
+  for(const s of sides)b.side(.937,2.126,s*3.446,.394,.084,decal,reverseUV(dlpSigns.store))
   for(const s of sides){
     const z=3.446*s
     b.box(1.126,1.672,z,.297,1.199,1.712,cream)
@@ -219,6 +287,7 @@ export function regionalInterior(b,type,end,d){
       }
     }
   }
+  if(type==='driving')gearBay(b,end)
   if(!b.close)return
   for(const z of [-d,d]){
     b.deck(0,1.073,z,2.413,1.626,rubber)

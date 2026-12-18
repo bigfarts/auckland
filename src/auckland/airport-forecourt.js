@@ -20,26 +20,32 @@ export function approachSlabs(f,bay,L,R){
     f.b.face(material,col,...vertices.map(p=>f.top(...p)),[l,a,r,b,r,c,l,d])
   }
   const n=16
+  // Evaluate each survey point once. The mitred vertices at a bend
+  // must query the same terrain triangle from either adjacent bay.
+  function column(j){
+    const t=w*j/n,width=apronWidth(bay,t)
+    return Array.from({length:5},(_,k)=>{
+      const d=-.242-(width-.242)*k/4
+      const p=pt(t,d)
+      if(k)p[1]=Math.max(p[1],f.floor(p[0],p[2],.151))
+      return {p,vertex:f.top(...p),uv:[t,d]}
+    })
+  }
+  const low=p=>[p[0],p[1]-.384,p[2]]
+  let left=column(0)
   for(let j=0;j<n;j++){
-    const l=w*j/n,r=w*(j+1)/n
-    const da=apronWidth(bay,l),db=apronWidth(bay,r)
-    const K=(d,t)=>-.242-(d-.242)*t
-    const lift=(t,d)=>Math.max(0,f.floor(...bay.at(t,d),.151)-apronHeight(bay,d,t))
-    // Blend to the local scan at the edge, where a curved lane or truck
-    // crossing can deviate from a straight interpolation by centimetres.
-    const P=(t,d)=>pt(t,d,lift(t,d))
+    const right=column(j+1)
     for(let k=0;k<4;k++){
-      const a=K(da,k/4),b=K(db,k/4),c=K(db,(k+1)/4),d=K(da,(k+1)/4)
-      const q=[P(l,a),P(r,b),P(r,c),P(l,d)]
-      f.b.face('airportPavers',colour,...q.map(p=>f.top(...p)),[l,a,r,b,r,c,l,d])
+      const q=[left[k],right[k],right[k+1],left[k+1]]
+      f.b.face('airportPavers',colour,...q.map(p=>p.vertex),q.flatMap(p=>p.uv))
     }
-    const p=P(l,-da),q=P(r,-db),low=p=>[p[0],p[1]-.384,p[2]]
+    const p=left[4].p,q=right[4].p
     f.face(0x989893,p,q,low(q),low(p))
     if(j===0&&bay.i===0||j+1===n&&bay.i===(international?13:16)){
-      const t=j===0?l:r
-      const A=j===0?p:pt(t,-.242),B=j===0?pt(t,-.242):q
+      const A=j===0?p:right[0].p,B=j===0?left[0].p:q
       f.face(0x928f87,A,B,low(B),low(A))
     }
+    left=right
   }
   if(!door)return
   const c=w*.5

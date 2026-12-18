@@ -57,6 +57,10 @@ export function canopies(s){
 // Survey roof polygons already represented by the new three-dimensional
 // canopies. Do not extrude a solid ground-floor house below a canopy.
 const stationRoofs=new Set([
+  // Henderson and Papakura off-street bridges.
+  4202462,4203495,3674453,
+  // Open waiting shelter at the western end of The Strand.
+  3920535,3920527,3920529,-1231599723,
   // Ōtāhuhu Walmsley Road truss and Panmure plazas.
   -977084894,-1105484857,4110419,3926629,-171262590671,-171262757150,
   // Southern and Eastern line platform footbridges.
@@ -83,3 +87,30 @@ const stationRoofs=new Set([
   4012255,4012257,4012263
 ])
 export const stationRoof=id=>stationRoofs.has(id)
+
+// The survey joins 3 Smythe Road to the station overpass. Clip the
+// footprint and each raised level on the measured wall between the
+// civic wing and the glass bridge. Points are sheet-local decimetres.
+export function civicWing(record){
+  const keep=(x,z)=>231*(x-1295)+411*(z-512)
+  const cut=path=>{
+    const out=[]
+    const add=(x,z)=>{
+      if(out.length===0||Math.abs(x-out.at(-2))+Math.abs(z-out.at(-1))>.03)out.push(x,z)
+    }
+    for(let i=0,j=path.length-2;i<path.length;j=i,i+=2){
+      const x=path[j],z=path[j+1],u=path[i],v=path[i+1]
+      const a=keep(x,z),b=keep(u,v)
+      if((a<0)!==(b<0)){
+        const t=a/(a-b)
+        add(x+(u-x)*t,z+(v-z)*t)
+      }
+      if(b>=0)add(u,v)
+    }
+    return out
+  }
+  const r=record.slice()
+  r[1]=cut(r[1])
+  if(r[10])r[10]=r[10].map(([h,p])=>[h,cut(p)]).filter(([,p])=>p.length>=6)
+  return r
+}

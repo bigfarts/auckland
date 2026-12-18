@@ -43,6 +43,9 @@ function publicFace(b,m,e,p,retail){
     if(r.k<=9&&street)clear=Math.max(.12,out-r.half-.51)
   }
   if(!street&&!retail)return
+  // The back of the Papakura shops faces the station access ramp.
+  // Keep the shopfront, without an awning crossing the ramp.
+  if(m.id===4203497&&nx>.76&&nz<-.19)clear=.193
   const span=retail?(p.central?6.61:7.74):9.36
   const count=p.kind===10?garageBays(w):clamp(Math.round(w/span),1,34)
   const units=[]

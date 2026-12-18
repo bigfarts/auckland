@@ -1,3 +1,4 @@
+import {fetchAsset} from './asset-load.js'
 import * as T from '../vendor/three/three.module.js'
 
 // Decode a predictive RGBE stream with a table equivalent to HDRLoader's
@@ -46,7 +47,7 @@ export function unpackSky(planes,width,height,reduce=false){
 }
 
 export async function daylight(url,reduce=false){
-  const response=await fetch(url)
+  const response=await fetchAsset(url)
   if(!response.ok)throw Error('Unable to load the HDR sky')
   const bytes=new Uint8Array(await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
   const raw=unpackSky(bytes,4096,2048,reduce)
