@@ -1,6 +1,7 @@
 import {clamp,hash,within} from './world.js'
 import {shade} from '../mesh.js'
 import {shopBays,shopNumbers} from './architecture-tenancies.js'
+import {parkingFront} from './architecture-shop-aisle.js'
 import {orientShops,streetDirectory,directories,diningStock,wallCustomer,streetBays,signJoints,shopCourt,laneShop} from './architecture-shop-orientation.js'
 import {displayGrid,entryBay,thresholdBase} from './architecture-shop-entry.js'
 import {portalPlan,entryGlass,flatEntryGlass} from './architecture-portal.js'
@@ -86,9 +87,17 @@ export function arcades(b,m,lines,p,reserved=[]){
   if(b.level===2&&!p.distributed||![3,4,5,6,7,10].includes(p.kind))return result
   const labels=customers(b,m)
   const retail=p.kind===4||labels.length>0
+  const court=!labels.length&&!p.suite&&!p.special&&!p.distributed&&parkingFront(b.region,m,lines)
   for(const e of lines){
+    if(court&&court.e!==e)continue
     const a=publicFace(b,m,e,p,retail,labels)
-    if(a)result.set(e,a)
+    if(!a)continue
+    if(court){
+      a.court=court.name
+      const door=a.units[Math.floor(a.units.length*.5)]
+      if(door?.access)for(const unit of a.units)if(unit!==door)unit.access=false
+    }
+    result.set(e,a)
   }
   const candidates=[]
   for(const [e,a] of result){
@@ -190,17 +199,27 @@ export function inventory(label,shop,seed){
   if(!shop)return 0
   const menu=diningStock(label)
   if(menu)return menu
+  // A mapped use outranks words in a co-tenant or shopping centre name.
+  // Only actual grocers and pharmacies get their labelled product walls.
+  if(/^(?:pharmacy|chemist)$/.test(d))return 7
+  if(/^(?:optician|optometrist|optometry|eyewear|hearing_aids|medical_supply|doctors?|dentist|clinic|hospital|veterinary|physiotherapist|massage|pet_grooming|gallery|art|art_gallery)$/.test(d))return 5
+  if(/^(?:beauty|cosmetics|perfumery)$/.test(d))return /\bclinic\b/i.test(name)?5:11
+  if(/^(?:hairdresser|barber|nails)$/.test(d))return 11
+  if(/^(?:supermarket|convenience|dairy|grocery|grocer)(?:;|$)/.test(d))
+    return showroomKind(name,d)==='market'?13:1
+  if(/^(?:alcohol|wine|liquor|pet|tobacco|baby_goods|health_food|nutrition_supplements)$/.test(d))return 24
+  if(/^(?:laundry|dry_cleaning|butcher|seafood|fishmonger|travel_agency|car_repair|loading_dock)$/.test(d))return 0
+  const generic=!d||/^(?:building|yes|shop|retail)$/.test(d)
   const kind=showroomKind(name,d)
   if(stockKind[kind]!=null)return stockKind[kind]
-  if(kind==='grocery')return 1
+  if(generic&&kind==='grocery')return 1
   if(kind==='market')return 13
   if(kind==='apparel')return 4
   if(/hotel|apartment|lobby/.test(d))return 17
   if(/bank|insurance|financial|office|estate_agent/.test(d))return 16
   if(/musical_instrument/.test(d)||/\b(?:musicworks|rockshop|guitars|music store)\b/i.test(name))return 6
-  if(/\b(?:dentist|dental|physio(?:therapy)?|therapy|massage|doctor|medical|health|clinic|optometrist|podiatry|veterinary)\b/i.test(name))return 5
-  if(/\b(?:pharmacy|chemist)\b/i.test(name))return 7
-  if(/pharmacy|chemist|cosmetic|optician/.test(d))return 7
+  if(generic&&/\b(?:pharmacy|chemist)\b/i.test(name))return 7
+  if(/\b(?:dentist|dental|physio(?:therapy)?|therapy|massage|doctor|medical|health|clinic|optometr(?:y|ist)|opticians?|eyewear|podiatry|veterinary)\b/i.test(name))return 5
   if(/clothes|shoe|department_store|fashion|tailor|bag/.test(d))return 4
   if(/hardware|doityourself|car_parts|paint|tools/.test(d)||/hardware|mitre 10|^bunnings|^repco\b/i.test(name))return 10
   if(/hair|beauty|nail|barber/.test(d)||/hairdress|barbers?|nail spa/i.test(name))return 11
@@ -210,13 +229,13 @@ export function inventory(label,shop,seed){
   if(/books|stationery|newsagent|library/.test(d)||/^Paper Plus|bookshop|bookstore/i.test(name))return 15
   if(/\b(?:coffee|espresso|caf[eé]|roastery|tea house)\b/iu.test(name))return 2
   if(/\b(?:restaurant|takeaways?|pizzeria|pizza|kebab|noodles?|fish.bar|grill|kitchen|sushi|burgers?|eatery)\b/i.test(name))return 3
-  if(/\b(?:grocer|dairy|dairies|mini mart|supermarket|superette|convenience store)\b/i.test(name))return 1
+  if(generic&&/\b(?:grocer|dairy|dairies|mini mart|supermarket|superette|convenience store)\b/i.test(name))return 1
   if(/bank|building|office|travel_agency|hotel|agency|lawyer|financial|estate|service|centre|studio/.test(d))return 0
-  if(/doctor|dentist|medical|health|vet|clinic|laundry|massage|gallery|pet_grooming/.test(d))return 5
+  if(/doctor|dentist|medical|health|vet|clinic/.test(d))return 5
   if(/electronics|copyshop|computer|car|repair|parts|interior|kitchen|lighting|art/.test(d))return 0
   if(label?.k===1)return /cafe|coffee|ice_cream/.test(d)?2:3
-  if(label)return /supermarket|convenience|dairy|liquor|tobacco|grocer|alcohol|variety|gift|pet|butcher|tea/.test(d)?1:0
-  return [0,0,1,2,3,4,5][seed%7]
+  if(label)return 0
+  return [0,0,16,2,3,4,5][seed%7]
 }
 function board(b,l,r,y,top,z,col,shade=.72){
   if(r<=l||top<=y)return

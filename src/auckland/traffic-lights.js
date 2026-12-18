@@ -3,6 +3,7 @@ import {lens} from './signals.js'
 import {stopDistance} from './traffic-controls.js'
 import {streetNodes} from './intersection.js'
 import {measuredApproach} from './streetscape-control-survey.js'
+import {signalPads,padDistance} from './streetscape-signal-pads.js'
 import {sealDistance} from './road-footprint.js'
 import {vehicleAccess} from './streetscape-access.js'
 import {roadLevel,gullySignalPhase} from './junctions.js'
@@ -75,10 +76,12 @@ function cantilever(b,arm,phase,r){
     lantern(b,0,0,phase,true,true)
   })
 }
+const radius=arm=>arm?.133:.071
+const footing=arm=>radius(arm)+.056
 function column(b,x,y,z,angle,phase,arm,side,walk=true,measured=false){
   const high=arm!==0,top=high?7.022:4.12
   b.at(x,y,z,angle,()=>{
-    const r=high?.133:.071
+    const r=radius(arm)
     const curved=measured&&high
     b.pipe([0,-.278,0],[0,curved?4.34:top,0],r,high?metal:yellow,'metal',high?.088:.062,b.level?7:12)
     if(curved)b.pipe([0,.222,0],[0,2.929,0],.137,yellow,'paint',.107,10,false)
@@ -86,7 +89,7 @@ function column(b,x,y,z,angle,phase,arm,side,walk=true,measured=false){
     // span that gap on distant poles seen from a hill or a long street.
     for(const h of [2.765,3.791])b.box(side*.17,h,.014,.43,.068,.088,metal,'metal')
     if(b.level<2){
-      b.pipe([0,.01,0],[0,.231,0],r+.056,fastener,'metal',r+.026,12)
+      b.pipe([0,.01,0],[0,.231,0],footing(arm),fastener,'metal',r+.026,12)
       if(!curved)b.pipe([0,top,0],[0,top+.089,0],r*.87,0x515358,'metal',r*.69,9)
       if(high&&!curved){
         for(let i=0;i<5;i++)b.box(0,4.78+i*.27,.117,.11,.026,.146,fastener,'metal')
@@ -138,27 +141,48 @@ function continuous(w,e,x,z,side,left,edge){
 const walking=a=>!(a.flags&6)&&a.k>=12&&a.k<=14
 const crossing=a=>!(a.flags&6)&&a.k===17
 const cycleway=a=>!(a.flags&6)&&a.k===11
-const anchorCache=new WeakMap()
-function anchor(b,j,e,avoid=null,expand=false){
-  if(!avoid&&!expand&&anchorCache.has(e))return anchorCache.get(e)
+
+// Test only short moves on the same pavement, closest to the origin
+// first. Keep the original mast on confined sites with no clear option.
+const nearby=[]
+for(let i=-8;i<=8;i++)for(let j=-4;j<=4;j++){
+  const shift=i*.33,setback=j*.255
+  const cost=.62*Math.hypot(shift,setback)+.31*Math.abs(setback)
+  if(cost)nearby.push({shift,setback,cost})
+}
+nearby.sort((a,b)=>a.cost-b.cost)
+const anchorCache=new WeakMap(),pavement=new WeakMap()
+function anchor(b,j,e,avoid=null,expand=false,move=null){
+  if(!move&&!avoid&&!expand&&anchorCache.has(e))return anchorCache.get(e)
   const w=b.region
-  const back=stopDistance(e,j)-1.47
+  const back=move?(j.x-move.x)*e.tx+(j.z-move.z)*e.tz:stopDistance(e,j)-1.47
   const ref=roadLevel(w,j.x,j.z,e)
-  const lateral=e.width*.5
+  const lateral=move?((move.x-j.x)*e.tz-(move.z-j.z)*e.tx)*move.side:e.width*.5
+  const pads=move&&signalPads(w,j)
+  const tries=move?nearby:expand?outer:offsets
   const overhead=(j.branch||j.midblock)&&e.width>=13.74&&e.n>=4
   let best,min=Infinity
   // On constrained single-way approaches the left edge can be a
   // splitter or a vertical drop. Check the opposite kerb from the same
   // stop line before omitting a lamp from the driver’s approach.
-  for(const side of [1,-1])for(const {shift,setback,cost,along:far} of (expand?outer:offsets)){
+  for(const side of move?[move.side]:[1,-1])for(const {shift,setback,cost,along:far} of tries){
     if(cost>=min)break
     const along=far??back+shift,left=(lateral+setback)*side
     if((along<.72&&!far)||along>23.75)continue
     const x=j.x-e.tx*along+e.tz*left,z=j.z-e.tz*along-e.tx*left
-    if(avoid?.some(q=>(q.x-x)**2+(q.z-z)**2<2.15))continue
+    if(avoid?.some(q=>q!==move&&(q.x-x)**2+(q.z-z)**2<2.15))continue
     const edge=sealDistance(w,x,z,3.11)
     if(edge<.412||edge>3.1)continue
-    let bias=cost+Math.abs(edge-.629)*.753+(side<0?4.731:0)
+    let bias=cost+Math.abs(edge-.629)*.753+(!move&&side<0?4.731:0)
+    if(move){
+      // Prefer a button within 350 mm of the warning band and less
+      // than 1 m from the kerb face (NZTA RTS 14, section 6.4).
+      if(edge>1)bias+=.55
+      if(bias>=min)continue
+      const gap=padDistance(pads,x,z)
+      if(gap<footing(move.arm)+.055)continue
+      bias+=Math.min(1,Math.max(0,gap-.35)*3.1)
+    }
     if(bias>=min||w.blocked(x,z,.341)||w.roadAt(x,z,.301,vehicleAccess))continue
     // Tactile paving marks the path a pedestrian follows into the
     // crossing. Prefer an adjacent verge even on a wide paved corner.
@@ -169,7 +193,7 @@ function anchor(b,j,e,avoid=null,expand=false){
       bias+=Math.max(0,1.39-route.d)*2.53
       if(bias>=min)continue
     }
-    if(expand&&!continuous(w,e,x,z,side,left,edge))continue
+    if((expand||move)&&!continuous(w,e,x,z,side,left,edge))continue
     const y=b.ground(x,z)
     if(y<=0||Math.abs(y-ref)>2.8||trackNear(w,x,z,2.25,y)||w.motorways?.obscures(x,z,y,4.16,.46))continue
     // Reject a base balanced on a retaining wall, or above a lower deck.
@@ -177,17 +201,19 @@ function anchor(b,j,e,avoid=null,expand=false){
     for(const [dx,dz] of [[.441,0],[0,.441],[-.441,0],[0,-.441]])
       if(Math.abs(y-b.ground(x+dx,z+dz))>.154){ok=false;break}
     if(!ok)continue
-    let arm=overhead&&side>0||expand&&Math.abs(left)>6.86?Math.min(6.41,Math.abs(left)-1.23):0
+    const cantilever=move?move.arm:overhead&&side>0||expand&&Math.abs(left)>6.86
+    let arm=cantilever?Math.min(6.41,Math.abs(left)-1.23):0
     for(let d=0;d<=arm+.17;d+=.54){
       const u=x-side*d*e.tz,v=z+side*d*e.tx
       if(w.blocked(u,v,.216)||trackNear(w,u,v,1.87,y)||w.motorways?.obscures(u,v,y,7.05,.43)){arm=0;break}
     }
+    if(move?.arm&&!arm)continue
     const phase=j.offset+(e.axis?24:0)
     min=bias
     best={x,z,side,angle:Math.atan2(-e.tx,-e.tz),phase,arm:arm*side,e,j}
   }
-  if(!best&&!expand)best=anchor(b,j,e,avoid,true)
-  if(!avoid&&!expand)anchorCache.set(e,best)
+  if(!best&&!expand&&!move)best=anchor(b,j,e,avoid,true)
+  if(!move&&!avoid&&!expand)anchorCache.set(e,best)
   return best
 }
 export function* signalColumns(b,pad=0){
@@ -217,6 +243,22 @@ export function* signalColumns(b,pad=0){
       (q.x-p.x)**2+(q.z-p.z)**2<9))continue
     const shifted=anchor(b,p.j,p.e,clear)
     if(shifted)clear.push(shifted)
+  }
+  // Resolve competition for a corner first. Cache the short move,
+  // but recheck nearby columns when the next block shares the site.
+  for(let i=0;i<clear.length;i++){
+    const p=clear[i]
+    if(p.measured)continue
+    if(!pavement.has(p)){
+      const pads=signalPads(b.region,p.j)
+      const overlap=padDistance(pads,p.x,p.z)<footing(p.arm)+.022
+      const target=overlap&&anchor(b,p.j,p.e,null,false,p)
+      pavement.set(p,target||p)
+    }
+    const q=pavement.get(p)
+    if(q===p)continue
+    clear[i]=clear.some(a=>a!==p&&(a.x-q.x)**2+(a.z-q.z)**2<2.15)?
+      anchor(b,p.j,p.e,clear,false,p)||p:q
   }
   for(const p of clear){
     if(p.x<b.ox-pad||p.z<b.oz-pad||p.x>=b.ox+b.size+pad||p.z>=b.oz+b.size+pad)continue

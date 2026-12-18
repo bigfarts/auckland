@@ -1,11 +1,13 @@
 // The earliest AKV2 pages predate the second DSM pass. Their inferred
 // roofs carry metre UVs (19). Surveyed planes carry a direction (147)
-// and always take precedence. Reconstruct only the obsolete roof spans
+// and take precedence over inferred surfaces. Only a verified change
+// of level can replace a 147 roof. Reconstruct the obsolete spans
 // from the original decimetre wall coordinates, which round-trip through
 // the packed 1/32 m grid. The same Envelope builder supplies the update.
 // No city archive request, repack or scene-wide vertex lookup is needed.
 import {sites} from './architecture-recovery-sites.js'
 import {recovered} from './architecture-recovery-data.js'
+import {tierRows,tierStamp} from './architecture-tier-plan.js'
 import {returns} from './architecture-returns.js'
 import {pathBounds,hash} from './world.js'
 
@@ -28,11 +30,13 @@ function anchors(source){
 }
 
 export function oldEnvelopes(i,j,p,n){
+  const stepped=tierRows(i,j)
   const page=sites[i+'_'+j]
   const fitted=returns(i,j)
-  if(!page&&!fitted)return
+  if(!page&&!fitted&&!stepped)return
   const records=page?anchors(page):new Map()
   if(fitted)for(const q of fitted)records.set(atGrade(q.key,q.base),q)
+  if(stepped)for(const q of stepped.values())records.set(atGrade(q.key,q.base),q)
   const short=(k,a)=>(p[a*n+k]|p[(a+1)*n+k]<<8)<<16>>16
   const x=k=>Math.round(6000+short(k,0)*.3125)
   const z=k=>Math.round(6000+short(k,4)*.3125)
@@ -41,13 +45,14 @@ export function oldEnvelopes(i,j,p,n){
   const rows=[]
   let first=0
   for(let k=1;k<n;k++){
-    if(material[k-1]!==roof||material[k]===roof)continue
+    const code=material[k-1]
+    if((code!==roof&&(!stepped||code!==roof+128))||material[k]===code)continue
     const key=atGrade(x(k)*32768+z(k),Math.round((short(k,2)/32+6.86)*10))
     const q=records.get(key)
-    if(!q||Math.abs(short(k,2)/32-q.base*.1+6.86)>.033)continue
+    if(!q||(code!==roof&&!q.high)||Math.abs(short(k,2)/32-q.base*.1+6.86)>.033)continue
     first=k-1
-    while(first&&material[first-1]===roof)first--
-    if((k-first)%3)continue
+    while(first&&material[first-1]===code)first--
+    if(code===roof&&(k-first)%3)continue
     const ring=[]
     let end=k,body,form
     let closed=false
@@ -66,9 +71,17 @@ export function oldEnvelopes(i,j,p,n){
     const box=pathBounds(ring,.1,i*1200,j*1200)
     const salt=hash(box.x,box.z,q.id+91)&1023
     if((salt%59)+1!==short(k,12))continue
-    const plan=q.plan||recovered[q.id]
-    const r=[q.id,ring,q.base,plan[0],plan[0]+plan[3],tint(first),1,q.n,q.shape,[body,salt,form]]
-    if(q.plan)r[14]=q.plan
+    let r
+    if(q.high){
+      const outline=[]
+      for(let t=0;t<ring.length;t+=2)outline.push([.1*ring[t],.1*ring[t+1]])
+      if(tierStamp(outline,{x:0,z:0})!==q.stamp)continue
+      r=[q.id,ring,q.base,Math.round(q.low.wall*10),Math.round(q.high.peak*10),tint(first),1,q.n,q.shape,[body,salt,form]]
+    }else{
+      const plan=q.plan||recovered[q.id]
+      r=[q.id,ring,q.base,plan[0],plan[0]+plan[3],tint(first),1,q.n,q.shape,[body,salt,form]]
+      if(q.plan)r[14]=q.plan
+    }
     rows.push({first,end,r})
     records.delete(key)
     if(!records.size)break

@@ -678,6 +678,14 @@ function hydrant(g,{x,z,tx,tz,median}){
   g.restore()
 }
 
+// Reuse the same landing plan for the mast solver. Unlike markings(),
+// this never requests bus stop geometry (which itself needs the masts).
+export function crossingCuts(b){
+  const {points,posts}=survey(b,32),nodes=junctions(b,32)
+  const arms=approaches([],nodes.filter(j=>j.gate))
+  return planCrossings(b,points,posts,nodes,arms).cuts
+}
+
 export function markings(b){
   const {points,posts}=survey(b,66)
   const nodes=junctions(b,47)

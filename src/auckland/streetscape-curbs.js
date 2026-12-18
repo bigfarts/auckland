@@ -148,6 +148,9 @@ function corner(path,i,sign){
     channel:along<-.001?Math.min(.247,-bound/along):.247}
 }
 
+// Signal bases must clear the visible tile edges, including their mitres.
+export {outline as kerbOutline,corner as kerbCorner}
+
 // Some of the small traffic islands have several 10–15 cm chords at
 // the end of a rounded nose. Continue a tight return onto its neighbours
 // rather than abruptly widening it to a full driveway at the next point.

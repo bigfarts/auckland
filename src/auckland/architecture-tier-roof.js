@@ -1,0 +1,85 @@
+// A large change of level can belong to two roof surfaces sharing one
+// footprint. Do not stretch a continuous roof across the change of floor.
+// The exact same rings and wall endpoints are used by all detail levels.
+import {edges,roof,fascia} from './roofs.js'
+import {divideRoof} from './architecture-tier-plan.js'
+import {gableCourse} from './architecture-panelling.js'
+import {veneerUV} from './architecture-veneer.js'
+import {flashing} from './architecture-crimp.js'
+
+function abut(e,wall){
+  const dot=e.nx*wall.nx+e.nz*wall.nz
+  const length=1/Math.max(.376,1-dot*dot)
+  return [(e.nx-dot*wall.nx)*length,(e.nz-dot*wall.nz)*length]
+}
+
+export function tierRoof(b,row,outline,base,style,tint,skin='roof'){
+  const {high,low,distance}=divideRoof(row,outline)
+  function wing(part,plan){
+    const lines=edges(part)
+    const cover=skin==='panTiles'&&Math.abs(plan.survey?.[1]??0)<17?'roof':skin
+    const h=roof(b,part,[],lines,base+plan.wall,base+plan.peak,style,tint,b.level<2,cover,plan.survey,outline)
+    const wall=lines.pop()
+    for(const e of lines)e.tier=h
+    return {h,lines,wall}
+  }
+  const upper=wing(high,row.high),lower=wing(low,row.low)
+  // The lower barge ends at the face of the high wall. The upper
+  // barge instead wraps the corner like any other outside eave.
+  if(b.level<3){
+    lower.lines[0].left=abut(lower.lines[0],lower.wall)
+    lower.lines.at(-1).right=abut(lower.lines.at(-1),lower.wall)
+  }
+  const height=(x,z)=>(distance(x,z)>=0?upper:lower).h(x,z)
+  const sides=upper.lines.concat(lower.lines)
+  return Object.assign(height,upper.h,{sides,distance,upper,lower})
+}
+
+// The upper wall starts at the actual lower pitch, not its bounding box.
+// Include bends on both edges so neither a hip nor a valley leaves a hole.
+export function closeTier(b,tier,base,p,over){
+  const {upper,lower}=tier
+  const e=upper.wall
+  const cuts=upper.h.bends?.(e)||[0,1]
+  for(const t of lower.h.bends?.(e)??[]){
+    if(cuts.every(v=>Math.abs(t-v)*e.w>.001))cuts.push(t)
+  }
+  cuts.sort((a,b)=>a-b)
+  const local=b.level<2,trim=b.level<3
+  const lining=!local?'far':p.material==='archBrick'?'homeBrick':p.material
+  const lap=lining==='siding'?gableCourse(p):null
+  const clay=lining==='homeBrick'?veneerUV(p,0,0,0,0)[1]:0
+  const tile=lining==='plaster'?2.1:1
+  const sheet=local?flashing(lower.h.colour,lower.h.skin==='panTiles',1.003):0
+  function station(t){
+    const x=e.x+(e.u-e.x)*t,z=e.z+(e.v-e.z)*t
+    const h=upper.h(x,z),y=lower.h(x,z)
+    const u=x+e.nx*.158,v=z+e.nz*.158
+    const uv=height=>lap?[lap.first+(height-base)/lap.span,t*e.w/2.4]:[t*e.w/tile,clay+(height-base)/tile]
+    const near=Math.min(.457,.357*(h-y))
+    return {hi:[x,h,z],lo:[x,y,z],hu:uv(h),lu:uv(y),
+      mid:[x,h-near,z],mu:uv(h-near),
+      down:[u,lower.h(u,v)+.026,v],turn:[x+e.nx*.031,y+.037,z+e.nz*.031],
+      cover:[x+e.nx*.031,y+.167,z+e.nz*.031]}
+  }
+  let a=station(0)
+  for(let i=1;i<cuts.length;i++){
+    const c=station(cuts[i])
+    if(local){
+      b.face(lining,p.body,a.lo,c.lo,c.mid,a.mid,[...a.lu,...c.lu,...c.mu,...a.mu],[.724,.724,.954,.954])
+      b.face(lining,p.body,a.mid,c.mid,c.hi,a.hi,[...a.mu,...c.mu,...c.hu,...a.hu],[.954,.954,.548,.548])
+      b.face('paint',sheet,a.turn,c.turn,c.cover,a.cover,null,[.452,.452,.81,.81])
+      b.face('paint',sheet,a.down,c.down,c.turn,a.turn,null,[.875,.875,.579,.579])
+    }else b.face(lining,p.body,a.lo,c.lo,c.hi,a.hi,null,[.723,.723,.761,.761])
+    a=c
+  }
+  if(local&&!p.brick){
+    // Vertical boxed corners cover the ends of the weatherboards.
+    for(const t of [.052/e.w,1-.052/e.w]){
+      const edge=station(t)
+      const x=edge.lo[0]+e.nx*.029,z=edge.lo[2]+e.nz*.029
+      b.line(x,edge.lo[1]+.124,z,x,edge.hi[1]-.16,z,.095,.088,p.trim)
+    }
+  }
+  if(trim)fascia(b,e,upper.h.peak,upper.h,p.body,p.trim,true,!upper.h.style,lining,over)
+}

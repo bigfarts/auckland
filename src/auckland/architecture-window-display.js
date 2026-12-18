@@ -49,7 +49,9 @@ function casing(b,l,r,sill,base,head,material,seed){
 export function windowDisplays(b,unit,grid,entry,stock,seed,sill,head,metal){
   const {label}=unit
   if(b.level||!b.quality||!label?.name||label.detail==='building'||unit.showroom)return
-  if(!stock||stock===5||stock===6||stock>=8&&stock<=9||stock>=16&&stock<=19)return
+  if(!stock&&!/^(?:laundry|butcher|seafood|fishmonger)$/.test(label.detail))return
+  if(stock===5&&!/^(?:optician|optometrist|optometry|eyewear)$/.test(label.detail))return
+  if(stock===6||stock>=8&&stock<=9||stock>=16&&stock<=19)return
   const {left,right,count,span}=grid
   if(count>12||entry>=7||span<1.073||head-sill<1.536)return
   const hi=head-.051

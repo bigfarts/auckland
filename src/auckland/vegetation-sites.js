@@ -294,6 +294,7 @@ export class PlantingSite{
     const correction=t.bankLean?1:Math.min(1,offset/Math.max(.01,Math.hypot(dx,dz)))
     const tree={...t,x,z,y,beside,dx:dx*correction,dz:dz*correction}
     if(root.well)tree.well=root.well
+    if(root.well?.shop){tree.form='verge';tree.raised=true}
     if(t.measuredTop){
       if(Math.abs(t.measuredTop-y-t.h)>2.31||t.measuredTop-y<3.156||this.paved(x,z))return
       tree.h=t.measuredTop-y

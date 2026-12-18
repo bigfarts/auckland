@@ -85,25 +85,97 @@ function merchandise(b,w,k,i,main,label){
   }
 }
 
-// A shallow pharmacy or salon display includes a small solid tier of
-// bottles. Keep the jar tops and carrying handles above the counter.
-function products(b,w,i){
+function oval(b,x,y,z,w,h,c,n=8){
+  const p=j=>[x+w*.5*Math.cos((2*j+1)*Math.PI/n),y+h*.5*Math.sin((2*j+1)*Math.PI/n),z]
+  for(let j=1;j<n-1;j+=2)b.face(aisle,c,p(0),p(j),p(j+1),p(j+2),finishUV(40,w,h))
+}
+
+function sideboard(b,w,h,z,d,c){
+  stand(b,0,0,z-.028,w-.066,.068,d-.039,ink)
+  stand(b,0,.068,z,w,h-.068,d,c)
+  const seam=shade(c,.376)
+  panel(b,0,h-.043,z+.004,w,.022,seam)
+  panel(b,0,h*.5+.013,z+.004,.009,h-.081,seam)
+  for(const x of [-w*.25,w*.25])panel(b,x,h-.119,z+.009,.161,.017,ink)
+}
+
+// Real-size frames on a stepped optical plinth. The temples fold back
+// into the case, so the silhouettes hold together at oblique angles.
+function frames(b,w,i,main){
+  const width=Math.min(main?1.071:.73,w),height=main?.813:.679
+  sideboard(b,width,height,-.069,.368,timber[i%5])
+  stand(b,0,height,-.057,width+.022,.039,.394,enamel)
+  const y=height+.039
+  if(main)stand(b,0,y,-.147,.283,.19,.221,0xcbbda1)
+  for(const j of main?[-1,0,1]:[-1,1]){
+    const x=j*width*.316,a=y+(j?0:.19),c=[0x42322b,0x883e2e,ink][(i+j+1)%3]
+    b.at(x,a,j?-.122:-.188,-j*.228,()=>{
+      for(const d of [-1,1]){
+        const u=d*.069
+        oval(b,d*.037,.025,0,.068,.053,c)
+        oval(b,d*.037,.024,.003,.057,.042,j?0xadc1c1:0x415053)
+        const arm=[[u,.032,0],[u,.039,0],[d*.063,.011,-.13],[d*.063,0,-.13]]
+        b.face(aisle,c,...(d>0?arm.reverse():arm),finishUV(40,.13,.01))
+      }
+      panel(b,0,.031,0,.021,.006,c)
+    })
+  }
+  if(!main){
+    stand(b,0,y,-.191,.014,.25,.022,silver)
+    oval(b,0,y+.273,-.174,.241,.241,ink,16)
+    oval(b,0,y+.273,-.17,.222,.222,0x9aa8af,16)
+  }
+}
+
+function laundry(b,w,i){
+  const n=w>1.32?2:1
+  for(let k=0;k<n;k++){
+    const x=(k-(n-1)*.5)*.655
+    stand(b,x,0,-.073,.641,.901,.373,i%2?enamel:silver)
+    panel(b,x,.807,-.068,.611,.123,ink)
+    panel(b,x-.176,.811,-.063,.197,.081,silver)
+    panel(b,x+.193,.816,-.063,.103,.043,0x759092)
+    oval(b,x,.81,-.044,.087,.087,silver)
+    oval(b,x,.434,-.063,.559,.559,ink,16)
+    oval(b,x,.434,-.053,.496,.496,silver,16)
+    oval(b,x,.434,-.041,.417,.417,0x283339,16)
+    oval(b,x+.043,.482,-.033,.274,.257,0x424f52,12)
+    panel(b,x+.228,.431,-.037,.041,.114,0x575955)
+  }
+}
+
+// Products are staggered front to back. A salon keeps folded linen
+// beside a pair of pumps, while a bottle shop has taller narrow necks.
+function products(b,w,i,salon=false,wine=false){
   const width=Math.min(1.553,w),c=timber[i%5]
   const height=.51+.053*(i%4)
-  stand(b,0,0,-.097,width,height,.327,c)
+  sideboard(b,width,height,-.097,.327,c)
   stand(b,0,height,-.072,width+.043,.042,.373,enamel)
   stand(b,0,height+.042,-.298,width-.041,.177,.119,shade(c,.633))
-  panel(b,0,height-.166,-.09,width*.341,.021,shade(c,.326))
-  const n=Math.min(8,Math.floor(width/.142)),step=width/n
+  if(salon)for(let j=0;j<3;j++){
+    const x=-.195+j*.006
+    stand(b,x,height+.042+.061*j,-.108,.313-.009*j,.058,.173,j===1?0xc9baa5:enamel)
+    panel(b,x,height+.054+.061*j,-.104,.296,.005,silver)
+  }
+  const n=salon?2:Math.min(7,Math.floor(width/.142)),step=width/n
   for(let j=0;j<n;j++){
-    const x=(j-(n-1)*.5)*step
-    const tone=fabrics[(i+Math.floor(j/2)*2)%9]
-    const high=height+(j%2?.22:.043),h=.19+.026*((j+i)%4)
-    const z=j%2?-.311:-.124
+    const x=salon?.123+j*.135:(j-(n-1)*.5)*step
+    const tone=wine?(j%3?0x39352a:0x314635):fabrics[(i+Math.floor(j/2)*2)%9]
+    const back=!salon&&j%2
+    const high=height+(back?.22:.043),h=wine?.21:.19+.026*((j+i)%4)
+    const z=back?-.311:-.124
     stand(b,x,high,z,.081,h,.081,tone)
     panel(b,x,high+h*.443,z+.003,.067,h*.339,enamel)
     panel(b,x,high+h*.442,z+.009,.048,.019,ink)
     const cap=i%2?enamel:ink
+    if(wine||salon){
+      const neck=wine?.093:.038
+      if(wine)b.face(aisle,tone,[x-.04,high+h,z],[x+.04,high+h,z],
+        [x+.014,high+h+.027,z-.026],[x-.014,high+h+.027,z-.026],finishUV(40,.08,.036))
+      stand(b,x,high+h,z-.026,.029,neck,.029,wine?tone:ink)
+      panel(b,x-(salon?.018:0),high+h+neck-.009,z-.021,salon?.069:.035,.021,wine?0xa57349:cap)
+      continue
+    }
     stand(b,x,high+h,z-.015,.051,.049,.051,cap)
     panel(b,x,high+h+.013,z-.013,.049,.006,shade(cap,.742))
   }
@@ -132,9 +204,9 @@ function books(b,w,i,main){
   }
 }
 
-function bakeCase(b,w,k,i){
+function bakeCase(b,w,k,i,fish=false){
   const a=Math.min(1.623,w)
-  const c=timber[i%5],stone=i%3?silver:ink
+  const c=k?timber[i%5]:enamel,stone=!k||i%3?silver:ink
   const h=.373+.032*(i%3),top=h+.637
   stand(b,0,0,-.063,a,h,.383,c)
   stand(b,0,h-.017,-.042,a+.038,.033,.421,stone)
@@ -142,9 +214,24 @@ function bakeCase(b,w,k,i){
   // A brass pastry cabinet and a chilled cake display share the
   // counters pictured deeper in two different types of dining room.
   const u=i%3===1?129:i%3===2?379:3
-  const fresh=k===2||i%3===2
+  const fresh=k&&(k===2||i%3===2)
   const art=fresh?[10,55,128,190,208]:[29,u+1,133,u+116,206]
-  sample(b,-a*.5+.035,a*.5-.035,h+.026,top-.021,-.153,...art,0xfff0dc)
+  if(k)sample(b,-a*.5+.035,a*.5-.035,h+.026,top-.021,-.153,...art,0xfff0dc)
+  else{
+    // Sloped chilled trays behind the glass instead of grocery shelves.
+    const n=Math.floor(a/.278),pitch=(a-.086)/n
+    const col=fish?[0xd09067,0xadaea0,0xe0d9c4]:[0x893e36,0xb47360,0xe3b3a4]
+    for(let t=0;t<2;t++)for(let j=0;j<n;j++){
+      const x=(j+.5-n*.5)*pitch,y=h+.044+t*.317
+      stand(b,x,y,-.095,pitch-.013,.053,.061,enamel)
+      for(let k=-1;k<=1;k++){
+        const l=x+pitch*(k-.47)*.293,r=l+pitch*.24
+        const top=y+.142+.012*((t+j+k+1)%4)
+        b.face(aisle,col[(t+j)%3],[l,y+.053,-.106],[r,y+.053,-.106],
+          [r+.022,top,-.15],[l+.012,top,-.15],finishUV(40,pitch,.129),[.652,.863,1,.924])
+      }
+    }
+  }
   const cover=fresh?3:2
   for(let j=1;j<cover;j++){
     const y=h+.637*j/cover
@@ -364,12 +451,16 @@ function flowerStand(b,w,i,main){
 }
 
 export function stockWindow(b,width,height,stock,seed,main,label){
-  if(stock>=25)diningWindow(b,width,height,stock,seed,main)
+  if(!stock&&label.detail==='laundry')laundry(b,width,seed)
+  else if(!stock)bakeCase(b,width,0,seed,label.detail!=='butcher')
+  else if(stock===5)frames(b,width,seed,main)
+  else if(stock>=25)diningWindow(b,width,height,stock,seed,main)
   else if(stock===3||stock===2&&(!main||seed%3===1))counterSeat(b,width,height,stock,seed)
   else if(stock===14&&!main)counterSeat(b,width,height,stock,seed)
   else if(stock===14||stock===2)bakeCase(b,width,stock,seed)
   else if(stock===4)clothes(b,width,height,seed,main)
-  else if(stock===11||stock===7&&!main)products(b,width,seed)
+  else if(stock===11||stock===7&&!main)products(b,width,seed,stock===11)
+  else if(stock===24&&/^(?:alcohol|liquor|wine)$/.test(label?.detail))products(b,width,seed,false,true)
   else if(stock===15)books(b,width,seed,main)
   else if(stock===12)flowerStand(b,width,seed,main)
   else if(stock===20)electronics(b,width,seed)

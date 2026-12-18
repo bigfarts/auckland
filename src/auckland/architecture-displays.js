@@ -59,7 +59,7 @@ vec4 cabinetEnd(vec2 uv,vec2 ray,float behind,float kind,float tile,float pixel)
 // Extra retail fittings occupy the lower three rows of the existing shop
 // atlas. No extra samplers or draw calls. The counters are 0.75 to 1 m high
 // behind the window. Foreground silhouettes occlude the deeper wall.
-export function displays({c,rect,disc,fade,pick,random,goods,stock,lamps,plant,cabinet,counter}){
+export function displays({c,rect,disc,fade,pick,random,goods,lamps,plant,cabinet,counter}){
   const dark='#24231f',alloy='#a7a6a1'
   const gold=['#935024','#b07138','#ba803e','#d7a85c','#965530','#e2bb75']
   const tools=['#c66331','#ba8730','#b95335','#535d51','#565351','#335463','#647680']
@@ -148,13 +148,30 @@ export function displays({c,rect,disc,fade,pick,random,goods,stock,lamps,plant,c
       rect(x-6,151,97,53,'#866f57')
       rect(x+63,154,3,49,'#524338')
       rect(x-7,148,100,6,'#b4a595')
-      for(let i=0;i<5;i++){
-        const col=pick(mineral)
-        const y=128+random()*13
-        rect(x+4+i*7,y,5,148-y,col)
-        rect(x+5+i*7,y-3,3,4,dark)
+      // Pump bottles and a dryer holster at each mirror. Rolled and
+      // folded towels occupy the dark pigeonholes between stations.
+      for(let i=0;i<2;i++){
+        const u=x+6+i*11,y=128+random()*8
+        rect(u,y,7,148-y,pick(mineral))
+        rect(u+1,y+2,1,145-y,'#fff6d759')
+        rect(u+2,y-4,3,5,dark)
+        rect(u-2,y-5,7,2,dark)
       }
-      stock(x+92,87,22,6,18,mineral)
+      rect(x+69,139,4,19,dark)
+      rect(x+56,133,17,6,dark)
+      disc(x+71,136,7,7,'#4a4943')
+      disc(x+71,136,5,5,dark)
+      rect(x+93,77,22,117,dark)
+      for(let n=0;n<4;n++){
+        const y=190-28*n
+        rect(x+92,y,24,3,'#876d56')
+        if((n+j)%2)for(let k=0;k<2;k++){
+          disc(x+99+k*10,y-5,5,5,'#dbcfc0')
+          disc(x+99+k*10,y-5,2.7,2.7,'#8e8479')
+        }
+        else for(let k=0;k<2+(n+j)%3;k++)
+          fade(x+95,y-6-6*k,18,5,j===2?'#899b9e':'#efe6d8',j===2?'#485253':'#b6a897')
+      }
     }
   }
 

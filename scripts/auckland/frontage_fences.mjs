@@ -51,6 +51,7 @@ function frontages(m){
     const t=dx*q.nz-dz*q.nx,out=dx*q.nx+dz*q.nz
     if(t>0&&t<q.width&&out>.49&&out<4.88)q.canopy=out
   }
+  for(const q of found)connectAprons(m,q)
   cache.set(m,found)
   return found
 }
@@ -114,12 +115,50 @@ function crossing(p,e,pad,q){
   }
   if(gentle(p,l,r,q.y))register(p,l,r)
 }
+// A shared podium can span the slot between two surveyed upper floors.
+// Keep the gap open unless both sealed aprons face the same direction,
+// extend beyond the same fascia, and leave the observed door unpaved.
+// Interpolate their street ends instead of inventing a rectangular lot.
+const returns=new Map()
+function connectAprons(m,q){
+  if(!q.canopy||q.width<2.7)return
+  const {x,z,nx,nz,entry}=q
+  let left,right
+  for(const e of forecourts(world,x,z,18)){
+    if(e.points||e.loading||e.depth<8.1||e.nx*nx+e.nz*nz<.997)continue
+    const dx=e.cx-x,dz=e.cz-z
+    const u=dx*nz-dz*nx,v=dx*nx+dz*nz
+    if(v>-.75||v+e.depth<q.canopy+.137||v+e.depth>9.13)continue
+    const dot=e.nx*nx+e.nz*nz,cross=e.nx*nz-e.nz*nx
+    const sign=u<entry?1:-1
+    const a=u+sign*e.w*.5*dot,b=v-sign*e.w*.5*cross
+    const t=a-(b+.162)*cross/dot
+    if((entry-t)*sign<.219)return
+    const edge={t,end:a+e.depth*cross,d:b+e.depth*dot}
+    if(sign===1&&(!left||left.t<t))left=edge
+    if(sign===-1&&(!right||right.t>t))right=edge
+  }
+  if(!left||!right||Math.abs(left.d-right.d)>.825)return
+  const w=right.t-left.t
+  if(w<1.061||w>4.813||left.t<-.757||right.t>q.width+.757)return
+  const point=(u,v)=>[x+nz*u+nx*v,z-nx*u+nz*v]
+  for(let t=left.t+.279;t<right.t;t+=.616)for(let d=.171;d<q.canopy;d+=.617){
+    const [x,z]=point(t,d)
+    if(Math.abs(world.terrain(x,z)+.149-q.y)>.344||world.blocked(x,z,.11))return
+    for(const tree of world.trees(x,z,.54))if(tree.h>2.1)return
+  }
+  const p=[point(left.t-.134,-.162),point(right.t+.134,-.162),
+    point(right.end+.134,right.d),point(left.end-.134,left.d)]
+  if(!returns.has(m.id))returns.set(m.id,[])
+  returns.get(m.id).push([+m.x.toFixed(2),+m.z.toFixed(2),...p.flat().map(x=>+x.toFixed(3))])
+}
+
 function inspect(e,x,z){
   const {cx,cz,nx,nz,w,depth}=e
   if(e.loading||e.points||w<1.91||depth<1.19)return
   const reach=Math.hypot(w,depth)*.5+13.66
   for(const p of lotLines(world,cx+nx*depth*.5,cz+nz*depth*.5,reach,1)){
-    if(p.k!==2||Math.abs(p.x-x)>600||Math.abs(p.z-z)>600)continue
+    if(p.k!==2||p.height||Math.abs(p.x-x)>600||Math.abs(p.z-z)>600)continue
     const pad=clip(p,cx,cz,nx,nz,-w*.5+.093,w*.5-.093,.091,depth-.139)
     if(!pad||pad[1]-pad[0]<.298||world.blocked(p.x,p.z,.156))continue
     for(const m of world.houses(p.x,p.z,22,true)){
@@ -155,4 +194,8 @@ for(const [key,{dx,dz,list}] of [...cuts].sort(([u],[v])=>u-v)){
   }
   console.log('  '+JSON.stringify([key,line])+',')
 }
+console.log('])')
+console.log('// Doorways over joints in adjoining asphalt aprons, in local metres.')
+console.log('export const shopReturns=new Map([')
+for(const [id,rows] of [...returns].sort(([a],[b])=>a-b))console.log('  '+JSON.stringify([id,rows])+',')
 console.log('])')

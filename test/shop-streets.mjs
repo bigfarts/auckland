@@ -122,11 +122,19 @@ survey(3730642,-10580,-336,[
 ])
 // Rocklands is a single civic address serving a customer parking court.
 // All three doors must remain aligned with the entrance on that side.
-survey(4023577,-199,3521,[
+const rocklands=survey(4023577,-199,3521,[
   ['Jacks Bar',14,25,0,-210.70,3515.09],
   ['Dim Sum And Dumpling House',13,26,0,-199.46,3515.55],
-  ['Merchannts Liquor',12,1,0,-196.18,3509.79]
+  ['Merchannts Liquor',12,24,0,-196.18,3509.79]
 ])
+assert.equal(rocklands.get('Merchannts Liquor').u.label.detail,'alcohol')
+// Adjacent gallery and dairy must keep different contents on one wall.
+survey(4023993,-150,2848,[
+  ['Cabello','Dominion Road',5],['Domino Superette','Dominion Road',1]
+])
+survey(4023991,-150,2848,[['Flash - the dentists','Dominion Road',5]])
+survey(3968092,-212,3064,[['Majestic Cuts Barbershop','Dominion Road',11]])
+survey(3914478,-6743,-50799,[['Mahurangi Vision Centre','Neville Street',5]])
 
 // Kingsland's platforms pass a storey below the street. Check the
 // actual wall and roof vertices at every detail tier. No glazing or

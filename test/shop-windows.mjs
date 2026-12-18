@@ -1,7 +1,7 @@
 // node test/shop-windows.mjs --districts also checks the fitted mesh
 // budgets on real high streets around the city.
 import assert from 'node:assert/strict'
-import {display} from '../src/auckland/architecture-arcades.js'
+import {display,inventory} from '../src/auckland/architecture-arcades.js'
 import {displayGrid} from '../src/auckland/architecture-shop-entry.js'
 import {commercial} from '../src/auckland/architecture-commercial.js'
 import {commercialUse} from '../src/auckland/architecture-retail-use.js'
@@ -13,13 +13,24 @@ import {District} from '../src/auckland/batch.js'
 import {corners,edges} from '../src/auckland/roofs.js'
 import {district} from './district.mjs'
 
-const kinds=[1,2,3,4,7,10,11,12,13,14,15,20,21,22,23,24,25,26,27,28,29]
+const kinds=[0,1,2,3,4,5,7,10,11,12,13,14,15,20,21,22,23,24,25,26,27,28,29]
+for(const [detail,name,expected] of [
+  ['optician','Vision',5],['optometrist','Eyes',5],['dentist','Dental',5],
+  ['gallery','Gifts',5],['veterinary','Pet Care',5],['pharmacy','Health Clinic Pharmacy',7],
+  ['hairdresser','Hair Therapy',11],['car_repair','Auto Clinic',0],['laundry','Wash',0],
+  ['butcher','Meats',0],['convenience','Superette',1],['supermarket','Grocer',1],
+  ['travel_agency','Dairy',0],['alcohol','Liquor',24],['grocery','Market',1],
+  ['books','Books',15],['bakery','Bakery',14],['clothes','Fashion',4]
+])assert.equal(inventory({detail,name,k:2},true,0),expected,detail)
+for(let seed=0;seed<7;seed++)assert(![1,7].includes(inventory(null,true,seed)))
 const flats={terrain:()=>10}
 let trials=0
 
 function example(stock,entry,w,level,quality,world=flats){
   const p={seed:21894,body:0x857866,trim:0x444546,kind:4}
-  const label={name:'Tenancy',detail:'shop'}
+  const detail=!stock?w<6?'laundry':w<8?'butcher':'seafood':
+    stock===5?'optician':stock===24&&w>7?'alcohol':'shop'
+  const label={name:'Tenancy',detail}
   const unit={entry,t:0,w,x:118.7+w,z:13,grade:10,label,stock}
   const grid=displayGrid(unit,true,0)
   const a={retail:true,units:[unit],clear:.377}

@@ -8,8 +8,33 @@ import {sealDistance} from './road-footprint.js'
 import {touchesFurniture} from './vegetation-furniture.js'
 import {nearSegment} from './world.js'
 
+// A low, broad tree on a sealed shop forecourt can look like a hedge
+// in the metre canopy grid. Require an explicit stem and leaf type in
+// the same survey cell before raising it clear of the pedestrian route.
+function forecourtWell(site,t){
+  const sheet=site.world.at(t.x,t.z)
+  if(!sheet)return
+  for(const [k,u,v,,leaf] of sheet.p){
+    if(k!==11||leaf!=='broadleaved'||Math.floor(u/10)!==Math.floor(t.x-sheet.x)||
+       Math.floor(v/10)!==Math.floor(t.z-sheet.z))continue
+    const x=sheet.x+u*.1,z=sheet.z+v*.1
+    for(const p of site.forecourtPads()){
+      if(!p.shop||p.loading||p.depth>12.1)continue
+      const a=x-p.cx,c=z-p.cz,d=a*p.nx+c*p.nz
+      if(d<2.51||d>p.depth-.863||Math.abs(a*p.nz-c*p.nx)>p.w*.5-.87)continue
+      if(!site.clear(x,z,.827,1.067)||!site.vacant(x,z,.371)||touchesFurniture(site,x,z,.777))continue
+      return {x,z,beside:true,well:{shop:true,yaw:Math.atan2(p.nx,p.nz)}}
+    }
+  }
+}
+
 export function surveyedWell(site,t,street,stem,available=false){
-  if(!t.tagged||t.inferred||t.vault!==undefined||!street||stem>.347)return
+  if(!t.tagged||t.inferred||t.vault!==undefined||stem>.347)return
+  if(!t.kind&&!t.form&&!t.grove&&t.h>=3.27&&t.h<4.27){
+    const well=forecourtWell(site,t)
+    if(well)return well
+  }
+  if(!street)return
   const {world}=site,r=street.road
   // On a surveyed section where the duplicate strip has already been
   // removed, keep the decimetre trunk position instead of snapping it

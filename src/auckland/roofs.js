@@ -2,6 +2,7 @@
 // roof triangle with the competing slopes so ridges remain straight even
 // on deep, irregular plans and roofs with a central courtyard.
 import * as T from '../../vendor/three/three.module.js'
+import {tierRecord,tierHeight} from './architecture-tier-plan.js'
 import {clamp} from './world.js'
 import {fold,flashing} from './architecture-crimp.js'
 import {measuredHeight,measuredRoof} from './architecture-ridges.js'
@@ -65,7 +66,7 @@ export function edges(p){
   }
   return out
 }
-function ridge(p,lines,style){
+export function ridge(p,lines,style){
   let longest=0,c=1,s=0
   for(const a of lines){
     if(a.w<.91*longest)continue
@@ -165,6 +166,8 @@ export function edgeLevel(e,skin){
 export function openingHeight(m,lines){
   const r=recoverRoof(m.r),peak=r[4]*.1
   const outline=lines.map(e=>[e.x,e.z])
+  const parts=tierRecord(m,outline)
+  if(parts)return tierHeight(parts,outline)
   const wall=houseWall(r,outline,lines)
   if(!r[8]||peak<=wall+.18)return ()=>wall
   if(r[12]?.length>=6&&!r[11]?.length)return measuredHeight(r[12],outline,wall,eaveDrop(r))

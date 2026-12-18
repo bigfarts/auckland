@@ -1,7 +1,9 @@
 import {pick,rand,shade,withSeed} from '../mesh.js'
 import {shadeEave,recess} from './architecture-recess.js'
 import {clamp,noise,hash,within,nearSegment} from './world.js'
-import {corners,roof,fascia,houseWall,housePeak,edgeLevel,eaveDrop} from './roofs.js'
+import {corners,ridge,roof,fascia,houseWall,housePeak,edgeLevel,eaveDrop} from './roofs.js'
+import {tierRecord} from './architecture-tier-plan.js'
+import {tierRoof,closeTier} from './architecture-tier-roof.js'
 import {classroomWing} from './architecture-campus.js'
 import {frontage,housePeriod} from './architecture-front.js'
 import {characterDetails} from './architecture-character.js'
@@ -87,12 +89,19 @@ function chimney(b,m,lines,skin,p){
   if(!skin.style||p.shed||p.modern&&!measured)return
   const seed=noise(m.x,m.z,m.id+82)
   if(!measured&&seed>(p.old?.486:p.brick?.286:.221))return
-  const {s,c,xmin,xmax,zmin,zmax}=skin.basis
+  // Preserve the original inferred flue position. A newly separated
+  // return is not evidence for a second stack or one on the lean-to.
+  const axis=skin.distance?ridge(lines.map(e=>[e.x,e.z]),lines,m.r[8]):skin.basis
+  const {s,c,xmin,xmax,zmin,zmax}=axis
   const u=xmin+(xmax-xmin)*(seed<.348?.334:.683)
   const v=zmin+(zmax-zmin)*((p.id&2)?.362:.63)
   const x=measured?m.s.x+measured[1]*.1:u*c-v*s,z=measured?m.s.z+measured[2]*.1:u*s+v*c
   if(!within(m.r[1],x-m.s.x,z-m.s.z,.1)||lines.some(e=>nearSegment(x,z,e.x,e.z,e.u,e.v)<.94)||
      m.r[11]?.some(path=>within(path,x-m.s.x,z-m.s.z,.1)))return
+  if(skin.distance){
+    const side=skin.distance(x,z)
+    if(Math.abs(side)<.879||!measured&&side<0)return
+  }
   const base=skin(x,z)
   const rise=measured?measured[5]*.1:Math.min(skin.peak+1.087-base,1.733)
   const bottom=base-.794,top=base+rise
@@ -406,11 +415,15 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const p=finishes(m,period,roofColour)
   joineryPalette(p)
   const wallLevel=houseWall(r,outline,lines),rise=housePeak(r,outline,lines)
-  const skin=roof(b,outline,(r[11]||[]).map(q=>corners(q,s)),lines,low+wallLevel,low+rise,r[8],p.roof,full,p.skin,r[12],outline,eaveDrop(r))
+  const tiers=under==null&&tierRecord(m,outline)
+  const roofline=tiers?tierRoof(b,tiers,outline,low,r[8],p.roof,p.skin):
+    roof(b,outline,(r[11]||[]).map(q=>corners(q,s)),lines,low+wallLevel,low+rise,r[8],p.roof,full,p.skin,r[12],outline,eaveDrop(r))
   const front=layout?.front
-  if(under==null&&classroomWing(b,m,lines,low,skin))return upperReturn(b,m,p,front,low,wallLevel)
+  if(!tiers&&under==null&&classroomWing(b,m,lines,low,roofline))return upperReturn(b,m,p,front,low,wallLevel)
   const steps=full&&layout?stepPlan(b.region,m,layout):null
-  const principal=front?edgeLevel(front,skin)-low:wallLevel
+  const sides=roofline.sides??lines
+  const entry=tiers&&front?sides.find(e=>e.x===front.x&&e.z===front.z):null
+  const principal=front?edgeLevel(front,entry?.tier??roofline)-low:wallLevel
   const g=front?b.ground(front.cx,front.cz)-low:0
   const desired=steps?.y??clamp(.327,g+.199,g+.782)
   const floor=p.shed?Math.min(g+.04,.119):Math.min(principal-1.916,desired)
@@ -429,12 +442,14 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   // behind the jambs instead of covering a recessed fanlight.
   const gableEntry=steps&&groundFloors===1&&principal-steps.y<2.326&&steps.room>principal-steps.y+.142
   const groundSteps=steps?{...steps,room:gableEntry?steps.room:Math.min(room,Math.max(steps.room,principal-steps.y))}:null
-  const over=p.pavilion?.576:!skin.style?.088:p.modern?.209:p.shed?.14:p.craft?.508:p.cottage?.453:p.old?.366:.392
+  const projection=p.modern?.209:p.shed?.14:p.craft?.508:p.cottage?.453:p.old?.366:.392
+  if(tiers)closeTier(b,roofline,low,p,roofline.style?projection:.088)
   const course=full&&p.material==='siding'?gableCourse(p):null
-  const overhang=layout&&shelter(m,b.region,lines,layout)
-  if(overhang)soffit(b,p,overhang,skin.wall)
-  for(let j=0;j<lines.length;j++){
-    const rim=lines[j]
+  const overhang=tiers?null:layout&&shelter(m,b.region,lines,layout)
+  if(overhang)soffit(b,p,overhang,roofline.wall)
+  for(let j=0;j<sides.length;j++){
+    const rim=sides[j],skin=rim.tier??roofline
+    const over=p.pavilion?.576:!skin.style?.088:projection
     const inset=overhang?.parts.has(j)
     const e=inset?overhang.adjusted[j]:rim
     const {w,cx,cz,nx,nz}=e
@@ -491,7 +506,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
         half:layout.door.w*.5+.067}:null
     fascia(b,rim,low+height,skin,tone,p.trim,full||!p.shed,!skin.style,lining,depth,street?p:null,header,course)
   }
-  if(r===m.r||r[13])chimney(b,m,lines,skin,p)
+  if(r===m.r||r[13])chimney(b,m,lines,roofline,p)
   upperReturn(b,m,p,front,low,wallLevel)
 }
 

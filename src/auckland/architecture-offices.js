@@ -1,6 +1,6 @@
 // Raster artwork in the same 512 by 256 room frame as the other shops.
 // The rear reception counter and foreground chairs occupy separate depths.
-export function offices({rect,disc,fade,pick,random,plant,counter,stock}){
+export function offices({rect,disc,fade,pick,random,plant,counter}){
   const dark='#272724',wood='#84644d',oak='#ba916b',paper='#dfded2'
   const files=['#915043','#ded7c9','#b29b75','#63757b','#354955','#466469']
   function seat(x,y,w,c){
@@ -59,10 +59,26 @@ export function offices({rect,disc,fade,pick,random,plant,counter,stock}){
     rect(frame-23,20,161,178,health?'#92aaa8':'#835b43')
     if(!health)for(let x=frame-23;x<frame+134;x+=4.6)rect(x,21,1.4,174,'#48312c')
     else for(let k=0;k<3;k++)rect(frame-21+k*57,21,.8,174,'#536964')
-    picture(frame-5,53,108,59)
+    picture(frame-5,53,health?78:92,59)
     const left=health?49:382
-    rect(left-5,66,81,131,health?'#837969':dark)
-    stock(left,69,68,3,21,files)
+    // Two small framed prints above a filing cabinet, with a scanner
+    // on top. Leave the waiting room free of merchandise.
+    for(let i=0;i<2;i++){
+      const a=left-3+i*41
+      rect(a+1,60,35,49,'#251e1954')
+      rect(a,58,35,49,dark)
+      rect(a+2,60,31,45,paper)
+      rect(a+5,63,25,35,i?'#cebb96':'#88a5ab')
+      disc(a+15+i*6,74,7,7,i?'#934f35':'#efdcaf')
+      rect(a+5,89-i*5,25,9+i*5,i?'#796456':'#425e5c')
+    }
+    rect(left-5,132,81,65,dark)
+    rect(left-6,130,83,5,oak)
+    rect(left+13,117,37,13,'#999b94')
+    rect(left+16,122,31,6,dark)
+    rect(left+20,126,23,4,paper)
+    rect(left+12,115,39,4,'#343433')
+    rect(left+17,112,26,3,paper)
     for(let j=0;j<3;j++){
       rect(left-3,137+j*20,77,18,health?'#9caba9':wood)
       rect(left+24,140+j*20,20,2,'#424640')
@@ -74,12 +90,12 @@ export function offices({rect,disc,fade,pick,random,plant,counter,stock}){
     if(!health)for(let k=u+10;k<u+172;k+=6.12)rect(k,152,3.2,43,oak)
     else rect(u+9,156,169,7,'#d7ded2')
     rect(u-5,145,198,2,paper)
-    for(let k=0;k<5;k++){
-      const x=u+36+k*10
-      const y=127+random()*7
-      rect(x,y,9,140-y,pick(files))
-      rect(x+1,y+3,7,2,'#dedacc')
-    }
+    rect(u+44,143,27,2,dark)
+    rect(u+55,135,5,9,'#454942')
+    rect(u+34,112,47,26,'#222623')
+    fade(u+36,113,43,22,'#444745','#2a2d2b')
+    rect(u+37,114,41,1,'#90928d')
+    for(let j=0;j<6;j++)rect(u+40+j*2,128,1,5,dark)
     rect(u+147,133,21,7,dark)
     rect(u+148,127,19,6,paper)
     for(let j=0;j<4;j++){
@@ -87,8 +103,8 @@ export function offices({rect,disc,fade,pick,random,plant,counter,stock}){
       fade(x,27,42,96,'#ffda9352','#ffdc9200')
       rect(x+11,25,19,1.5,'#ffefc9')
     }
-    disc(u+161,72,13,dark)
-    disc(u+161,72,11,paper)
+    disc(u+161,72,13,13,dark)
+    disc(u+161,72,11,11,paper)
     rect(u+160,66,1.5,6,dark)
     rect(u+161,71,7,1.5,dark)
   }

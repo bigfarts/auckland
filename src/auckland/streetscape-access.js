@@ -14,6 +14,8 @@ import {frontage} from './architecture-front.js'
 import {stepPlan} from './architecture-steps.js'
 import {garageAccess} from './architecture-access.js'
 import {retailWalk} from './architecture-walk.js'
+import {parkingFront} from './architecture-shop-aisle.js'
+import {shopReturns} from './streetscape-shop-gaps.js'
 import {schoolBuilding} from './architecture-schools.js'
 import {publicShell} from './architecture-public-data.js'
 import {attachedCandidate,attachedPlan} from './architecture-attached.js'
@@ -100,7 +102,7 @@ function connector(world,m,edge,opening,drive){
   if(!joined){
     const side=world.roadAt(bx,bz,.6,a=>usableRoad(a)&&a.name!==road.name)
     if(side&&side.d<side.road.half+.38)return
-    if(drive&&world.roadAt(bx,bz,2.26,vehicleAccess,true))return
+    if(drive&&world.roadAt(bx,bz,2.26,edge.lane?r=>vehicleAccess(r)&&r.id!==road.id:vehicleAccess,true))return
   }
   return {ax,az,bx,bz,half,drive,joined,t:gateStation(edge.lot,tangent,depth,t,d,rim)}
 }
@@ -173,7 +175,7 @@ function avoidStem(world,q,p){
     if(lot&&(gate<lot.left+half+.117||gate>lot.right-half-.117))continue
     const bx=x+tx*end+nx*d,bz=z+tz*end+nz*d
     if(trunkInPath(ax,az,bx,bz,half+.029,world))continue
-    if(p.drive&&world.roadAt(bx,bz,2.26,vehicleAccess,true))continue
+    if(p.drive&&world.roadAt(bx,bz,2.26,q.lane?r=>vehicleAccess(r)&&r.id!==q.road.id:vehicleAccess,true))continue
     const side=world.roadAt(bx,bz,.6,r=>usableRoad(r)&&r.name!==q.road.name)
     if(side&&side.d<side.road.half+.38)continue
     const n=Math.ceil(Math.hypot(bx-ax,bz-az)/1.47)
@@ -318,9 +320,38 @@ function plan(b,m){
   return primary
 }
 
-function frontageAt(b,m,f,unit){
+// A service lane can run along the private frontage parallel to a
+// named arterial. End the path or garage apron on the house side of
+// that lane, before the median. A short driveway stub or a crossing
+// at the end of the block does not establish an alternative frontage.
+function parallelLane(world,front,x,z,nx,nz,depth){
+  const {cx,cz,w}=front
+  const lane=world.roadAt(x+nx*depth*.5,z+nz*depth*.5,depth*.5,r=>
+    r.k===9&&vehicleAccess(r)&&!r.name&&r.flags&128&&!(r.flags&80)&&r.len>=10.91&&
+    Math.abs(r.tx*nx+r.tz*nz)<.193&&Math.abs(r.tx*front.nx+r.tz*front.nz)<.408,true)
+  if(!lane)return
+  const {road:r}=lane
+  const dist=(cx-r.ax)*r.tx+(cz-r.az)*r.tz
+  const half=Math.min(3.946,w*.39)
+  if(dist<-.18||dist>r.len+.18)return
+  if(dist<half||dist>r.len-half){
+    // A split on the same straight survey way is not an end.
+    const path=r.r[7],i=dist<half?r.vertex-4:r.vertex
+    if(i<0||i+3>=path.length)return
+    const ax=path[i+2]-path[i],az=path[i+3]-path[i+1]
+    const length=Math.hypot(ax,az)
+    if(length*.05<half||ax*r.tx+az*r.tz<length*.991)return
+  }
+  const u=r.ax+r.tx*dist,v=r.az+r.tz*dist
+  const d=(u-x)*nx+(v-z)*nz
+  if(d<r.half+1.196||d>depth-r.half-1.473)return
+  const side=(cx-u)*r.tz-(cz-v)*r.tx
+  return {x:u,z:v,road:r,t:dist,d:Math.abs(side),side}
+}
+
+function frontageAt(b,m,f,unit,lane=false){
   const {front,near:{road}}=f,world=b.region
-  const shared=unit&&vehicleAccess(road)
+  const shared=lane||unit&&vehicleAccess(road)
   if(!shared&&!usableRoad(road)||road.flags&80||world.motorways?.ids.has(road.id)||road.speed>80)return
   const {ax,az,half}=road
   let {tx,tz}=road
@@ -336,11 +367,16 @@ function frontageAt(b,m,f,unit){
     ;({tx,tz,nx,nz,depth,x,z,path}=frame)
   }
   if(depth<1.47||depth>26||front.nx*nx+front.nz*nz>-.32)return
+  if(!unit&&!lane&&!past&&road.k<=6&&road.flags&128&&depth>7.08){
+    const near=parallelLane(world,front,x,z,nx,nz,depth)
+    if(near)return frontageAt(b,m,{...f,near},unit,true)
+  }
   path??=shared?0:vergeDepth(world,x,z,road,sign)
   const guess=path?path+1.24:clamp(depth*.287,1.32,4.84)
   const lot=m.r[6]===9||edenFronts.has(m.id)?null:lotFront(world,x,z,tx,tz,nx,nz,path,depth,guess)
   const rim=lot?.d??guess
   const edge={m,f,unit,shared,road,x,z,tx,tz,nx,nz,path,rim,lot,depth,paths:[]}
+  if(lane)edge.lane=true
   if(f.door)edge.foot=connector(world,m,edge,f.door,false)
   if(f.garage)edge.drive=connector(world,m,edge,f.garage,true)
   // Retain a foot link to a storage shed where no driveway can fit.
@@ -357,7 +393,7 @@ function frontageAt(b,m,f,unit){
     sharedApproach(world,edge)
     garageLanding(world,edge.drive,edge.foot)
   }
-  if(!unit&&!edge.drive&&!edge.observed&&!past)edge.drive=sideDrive(world,edge)
+  if(!unit&&!lane&&!edge.drive&&!edge.observed&&!past)edge.drive=sideDrive(world,edge)
   // Old shed and classroom footprints beside playgrounds must not
   // generate a private garden gate halfway through a playing area.
   if(!edge.observed&&(edge.foot&&crossesCourt(world,edge.foot)||
@@ -685,7 +721,12 @@ function apronPlan(region,m){
   const outer=edges(points)
   if(walk.lines)arcadeAprons(walk,points,pads)
   const shop=!deck&&(mappedShop||!!walk.lines||region.zone(m.x,m.z)===1)
-  if(works)pads.push(...loadingPads(region,points))
+  const court=parkingFront(region,m,walk.lines||outer)
+  if(court){
+    const {cx,cz,nx,nz,w}=court.e
+    pads.push({cx,cz,nx,nz,w,depth:Math.min(3.17,court.depth-.966),shop:true})
+  }
+  else if(works)pads.push(...loadingPads(region,points))
   else if(k===11||walk.cover)pads.push({points})
   else for(const [index,e] of (walk.lines||outer).entries()){
     if(e.w<1.34)continue
@@ -709,6 +750,13 @@ function apronPlan(region,m){
     pads.push(row)
     if(mappedShop)walkAprons(region,m,e,pads,walk.lines&&outer[index])
     if(depth>=13.56&&Math.abs(p.road.tx*nx+p.road.tz*nz)<.342&&(!longest||w>longest.w))longest=row
+  }
+  // Continuous glazed ground floors sometimes span a split between
+  // surveyed upper wings. The adjoining asphalt meets under the door.
+  const joins=shopReturns.get(m.id)
+  if(joins)for(const [x,z,a,b,c,d,f,g,h,i] of joins){
+    if(Math.abs(x-m.x)+Math.abs(z-m.z)<.012)
+      pads.push({points:[[a,b],[c,d],[f,g],[h,i]],sealed:true})
   }
   if(mappedShop)shopAprons(m.id,pads)
   if(k===4||k===5)customerAprons(m.id,pads)

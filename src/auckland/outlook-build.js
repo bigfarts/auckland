@@ -2,6 +2,8 @@
 // walking model. Vertex colours are packed sRGB. The two signed integers
 // identify the 60 m street block that takes ownership when it is ready.
 import {corners,edges,fascia,houseWall,housePeak,edgeLevel} from './roofs.js'
+import {tierRecord} from './architecture-tier-plan.js'
+import {tierRoof,closeTier} from './architecture-tier-roof.js'
 import {correctSheds,oldOutbuilding} from './architecture-shed-far.js'
 import {serviceOutlook} from './architecture-service-far.js'
 import {recoverRoof} from './architecture-recovery.js'
@@ -252,16 +254,19 @@ function building(b,s,r){
   const voids=holes.map(q=>corners(q,s)).filter(q=>q.length>=3)
   b.mode=top
   const summit=domestic?base+housePeak(r,outline,lines):museum?base+wall:base+wall+(topDm-wallDm)*.1
-  const height=hallRoof(b,m,outline,voids,lines,base+wall,summit,
-    museum?0:shape,museum?0x777778:tint)
+  const tiers=domestic&&tierRecord(m,outline)
+  const height=tiers?tierRoof(b,tiers,outline,base,shape,tint):
+    hallRoof(b,m,outline,voids,lines,base+wall,summit,museum?0:shape,museum?0x777778:tint)
   b.mode=solid
+  if(tiers)closeTier(b,height,base,p)
   if(height.nursery)return rooftop(b,m,lines,outline,voids,height,[],base,p,true)
-  const forms=[lines,...voids.map(q=>edges(q.reverse()))]
+  const forms=[height.sides??lines,...voids.map(q=>edges(q.reverse()))]
   for(const ring of forms)for(const e of ring){
-    const eave=domestic?edgeLevel(e,height)-base:wall
-    const rows=domestic&&eave>wallDm*.1+1.37?Math.max(1,Math.round(eave/3.098)):floors
+    const surface=e.tier??height
+    const eave=domestic?edgeLevel(e,surface)-base:wall
+    const rows=domestic&&(tiers||eave>wallDm*.1+1.37)?Math.max(1,Math.round(eave/3.098)):floors
     b.wall(e,base,0,eave,p,p.podium,rows,under==null?-6.86:.039)
-    if(height.style)fascia(b,e,base+eave,height,p.body,p.trim,false)
+    if(surface.style)fascia(b,e,base+eave,surface,p.body,p.trim,false)
   }
   const layers=!museum&&levels.length?upperFloors(s,p,wall,levels):[]
   for(const {ring,walls,start,h,rows} of layers){

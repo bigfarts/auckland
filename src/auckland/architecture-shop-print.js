@@ -155,6 +155,30 @@ function film(b,l,r,base,head,seed,kind,ink){
   return true
 }
 
+// A framed print on a pair of wires in the reveal nearest the entrance.
+// Other panes keep their open keyline, so the room is still visible.
+function gallery(b,l,r,base,head,seed){
+  const x=(l+r)*.5,w=Math.min(r-l-.262,.711)
+  const y=Math.min(base+1.75,head-.205),a=x-w*.5,c=a+w
+  for(const dx of [-.327,.327])panel(b,x+w*dx-.003,x+w*dx+.003,y,head-.068,.078,steel)
+  panel(b,a,c,y-w*1.216,y,.081,0x312c24)
+  panel(b,a+.017,c-.017,y-w*1.216+.017,y-.017,.086,0xeaddc8)
+  const warm=seed%2,lo=y-w*1.061,hi=y-w*.122
+  const v=a+w*.113,u=c-w*.113
+  panel(b,v,u,lo,hi,.089,warm?0xe3b579:0x8ab2bf)
+  const sun=x+(warm?.153:-.171)*w
+  const point=j=>[sun+w*.083*Math.cos(j*Math.PI/4),hi-w*.167+w*.083*Math.sin(j*Math.PI/4),.091]
+  for(let j=1;j<7;j+=2)b.face('paint',0xffe6af,point(0),point(j),point(j+1),point(j+2))
+  for(let j=0;j<3;j++){
+    const h=y-w*(.471+.146*j),d=(j%2?.102:-.086)*w
+    const tint=warm?[0xb0694a,0x784633,0x503f36]:[0x628689,0x395e6c,0x2f4243]
+    const z=.092+.004*j
+    b.face('paint',tint[j],[v,lo,z],[u,lo,z],[u,h+d,z],[v,h-d,z])
+  }
+  panel(b,v,u,lo,lo+w*.186,.105,warm?0xe3a76e:0x72a6a1)
+  return true
+}
+
 // Applied barber's stripes on the two fixed windows nearest a public
 // door. Use the actual occupant's name to distinguish a barber from
 // other hairdressers. The cuts meet the edge of the same white vinyl.
@@ -199,10 +223,11 @@ export function printWindow(b,l,r,base,head,seed,unit,stock,estate,i,entry,count
   const {name='',detail=''}=unit.label
   if(stock===1&&(detail==='convenience'||/\b(?:dairy|dairies|superette|mini mart|convenience store)\b/i.test(name)))
     return dairyWindow(b,l,r,base,head,seed,i,entry,count)
-  const clinic=/^(?:doctors?|dentist|clinic|massage|physiotherapist|healthcare|podiatrist|optometrist)$/.test(detail)||
+  const clinic=/^(?:doctors?|dentist|clinic|massage|physiotherapist|healthcare|podiatrist)$/.test(detail)||
     stock===5&&/\b(?:dentists?|dental|medical|massage|physio|clinic|doctors?)\b/i.test(name)
   if(clinic)return film(b,l,r,base,head,seed,'private',sign)
-  if(detail==='gallery')return film(b,l,r,base,head,seed,'border',sign)
+  if(/^(?:gallery|art|art_gallery)$/.test(detail))
+    return i===entry+(2*entry<count-1?1:-1)?gallery(b,l,r,base,head,seed):film(b,l,r,base,head,seed,'border',sign)
   if(stock===11&&(detail==='barber'||/\bbarber(?:s|shop|s shop)?\b/i.test(name))){
     stripes(b,l,r,base+.939,gap===1)
     return true

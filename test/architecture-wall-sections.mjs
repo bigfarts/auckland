@@ -15,7 +15,7 @@ const cases=[
   [8142,12649,-170277441360,9.85],
   [8142,12649,-170277441360,5.00],
   [4704,-3180,3802131,11.56],
-  [4704,-3180,3802137,17.45],
+  [4704,-3180,3802137,17.45,2],
   [-1421,1091,3963867,12.82]
 ]
 function faces(m,e,outline,lines,level){
@@ -46,21 +46,31 @@ function faces(m,e,outline,lines,level){
   return groups
 }
 
-for(const [x,z,id,w] of cases){
+for(const [x,z,id,w,sections=1] of cases){
   area(x,z,150)
   const m=[...world.houses(x,z,75,true)].find(h=>h.id===id)
   assert(m,'Expected survey building '+id)
   const outline=corners(m.r[1],m.s),lines=edges(outline)
   const e=lines.find(t=>Math.abs(t.w-w)<.018&&t.nx*(x-t.cx)+t.nz*(z-t.cz)>0)
   assert(e,'Expected study wall on '+id)
-  const near=faces(m,e,outline,lines,0)
+  const close=faces(m,e,outline,lines,0)
   const reduced=faces(m,e,outline,lines,1)
-  assert.equal(reduced.urbanGlass.length,1)
-  const {a,c,uv}=reduced.urbanGlass[0]
+  assert.equal(reduced.urbanGlass.length,sections)
+  const width=reduced.urbanGlass.reduce((sum,q)=>sum+q.r-q.l,0)
+  assert(Math.abs(width-e.w)<.01,'Missing wall at a split level')
+  assert(close.housePane.length>=2*sections)
+  let panes=0
+  for(const panel of reduced.urbanGlass)panes+=checkSection(close,panel)
+  assert.equal(panes,close.housePane.length,'Pane crosses a level change')
+}
+
+function checkSection(close,{a,c,uv,l,r}){
+  const part=q=>q.l>=l-.01&&q.r<=r+.01
+  const near={housePane:close.housePane.filter(part),siding:close.siding.filter(part)}
   const count=Math.floor(uv[1]/(128*1024))
   assert(count>0&&count<127)
   assert(Number.isInteger(uv[5]-uv[1])&&uv[5]-uv[1]>=1)
-  assert(near.housePane.length>=2&&near.siding.length)
+  assert(near.housePane.length&&near.siding.length)
   const first=Math.min(...near.siding.map(q=>q.uv[0]))
   assert(first>=-96&&first<=-57&&Number.isInteger(first))
   // The reduced foundation extends farther below the DEM. Check pitch
@@ -87,5 +97,6 @@ for(const [x,z,id,w] of cases){
     assert(c-q.c>.245,'Soffit clips the head')
     assert(q.c-q.a>.72||q.r-q.l<1.4,'Service window spans the whole bay')
   }
+  return near.housePane.length
 }
-console.log({alignedWallSections:cases.length})
+console.log({alignedWallSections:cases.reduce((sum,c)=>sum+(c[4]||1),0)})

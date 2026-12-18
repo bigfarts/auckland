@@ -1,0 +1,91 @@
+// Small page-local records fitted to measured jumps in the LINZ surface.
+// Decode only pages in use. In particular, do not unpack the entire
+// survey in every worker at startup.
+import {tiers} from './architecture-tier-data.js'
+import {measuredHeight} from './architecture-ridges.js'
+
+const cache=new Map()
+export function tierRows(i,j){
+  const page=(i+128)*256+j+128
+  const source=tiers[page]
+  if(!source)return
+  if(cache.has(page))return cache.get(page)
+  const raw=atob(source)
+  let k=0,code=0
+  const byte=()=>raw.charCodeAt(k++)
+  const short=()=>(byte()|byte()<<8)<<16>>16
+  const rows=new Map()
+  function surface(angle){
+    const wall=byte(),slope=byte()<<24>>24
+    const survey=slope?[angle,slope,byte()-wall,short(),short(),short()]:null
+    return {wall:wall*.1,peak:(wall+(survey?.[2]||0))*.1,survey}
+  }
+  while(k<raw.length){
+    // Some survey infills have negative identifiers outside Int32.
+    let b,unit=1
+    do{
+      b=byte()
+      code+=(b&127)*unit
+      unit*=128
+    }while(b&128)
+    const id=code%2?-(code+1)*.5:code*.5
+    const x=short(),z=short(),base=short(),stamp=short()
+    const a=short(),b2=short(),angle=short()
+    const high=surface(angle),low=surface(angle)
+    rows.set(id,{id,key:x*32768+z,base,stamp,n:a>>13,shape:b2>>13,
+      a:a&8191,b:b2&8191,high,low})
+  }
+  if(cache.size>=16)cache.delete(cache.keys().next().value)
+  cache.set(page,rows)
+  return rows
+}
+
+// Fractional indices refer to the clockwise, untangled perimeter. A
+// changed survey must never reapply a seam to an unrelated wall.
+export function tierStamp(outline,s){
+  let sum=outline.length
+  for(const p of outline){
+    sum=31*sum+Math.round((p[0]-s.x)*10)|0
+    sum=31*sum+Math.round((p[1]-s.z)*10)|0
+  }
+  return sum<<16>>16
+}
+export function tierRecord(m,outline){
+  const s=m.s
+  if(!s)return
+  // The survey verifier passes a page of proposed records while it
+  // checks existing doorways. Runtime pages use the compiled layer.
+  const q=(s.tierRecords??tierRows(s.x/1200,s.z/1200))?.get(m.r[0])
+  if(q&&q.base===m.r[2]&&tierStamp(outline,s)===q.stamp)return q
+}
+
+// One seam from B to A closes the upper ring. Each endpoint is an
+// existing vertex, or is interpolated once and shared by both shells.
+export function divideRoof(row,outline){
+  const {a,b}=row,n=outline.length
+  function point(k){
+    const i=k>>8,t=(k&255)/256
+    const p=outline[i]
+    if(!t)return p
+    const q=outline[(i+1)%n]
+    return [p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])]
+  }
+  const A=point(a),B=point(b)
+  function ring(l,r,p,q){
+    if(r<l)r+=256*n
+    const part=[p]
+    for(let i=1+(l>>8);i<=((r-1)>>8);i++)part.push(outline[i%n])
+    part.push(q)
+    return part
+  }
+  const dx=A[0]-B[0],dz=A[1]-B[1],span=Math.hypot(dx,dz)
+  const distance=(x,z)=>((x-A[0])*dz-(z-A[1])*dx)/span
+  return {high:ring(a,b,A,B),low:ring(b,a,B,A),distance}
+}
+
+export function tierHeight(row,outline){
+  const {distance}=divideRoof(row,outline)
+  const sample=p=>p.survey?measuredHeight(p.survey,outline,p.wall):()=>p.wall
+  const high=sample(row.high),low=sample(row.low)
+  return (x,z)=>distance(x,z)>=0?high(x,z):low(x,z)
+}
