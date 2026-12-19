@@ -231,5 +231,27 @@ for(const quality of [0,1,2]){
   assert(shrub.near.geometry.index.count>tipPattern(4).index.count)
   observe(-49,16)
   assert(!shrub.near.visible)
+  // The same stem is close along its forward axis and farther away on
+  // the opposite side. Measure the transformed segment, including lean.
+  const sample=mat.vegetation.tips.get('shrub').matrices.subarray(0,16)
+  const line=new T.Matrix4().fromArray(sample).premultiply(shrub.m)
+  const stem=new T.Vector3().setFromMatrixColumn(line,1)
+  const reach=.88+Math.min(.24,stem.length()*.5)
+  stem.normalize()
+  for(const side of [1,-1]){
+    const eye=first.clone().addScaledVector(stem,reach*side)
+    const [a,b]=toVilla(x+eye.x,z+eye.z)
+    mat.plantEye.set(a,eye.y-home.alt,b)
+    trees.update()
+    const included=mesh=>{
+      if(!mesh?.visible)return false
+      for(let j=0;j<mesh.count;j++){
+        if(sample.every((v,k)=>mesh.instanceMatrix.array[16*j+k]===v))return true
+      }
+      return false
+    }
+    assert.equal(included(shrub.near),quality>0&&side>0)
+    assert.equal([shrub.tips,shrub.detail,shrub.near].filter(included).length,1)
+  }
 }
 console.log('Lens transitions, folded leaf tips, culling and buffer reuse passed at all three quality levels.')

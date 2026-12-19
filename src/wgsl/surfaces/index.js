@@ -272,6 +272,10 @@ export const surfaces={
     "tinted colour both sky256 smooth CROWN_SCATTER":[V.canopyTinted,F.canopyTreeFlax0],
     "tinted colour both sky512 smooth CROWN_SCATTER":[V.canopyTinted,F.canopyTreeFlax0Ultra]
   },
+  "lambert/Auckland daylight Auckland vegetation strap tissue":{
+    "tinted colour both sky256 smooth CROWN_SCATTER":[V.canopyTinted,F.gardenTissue],
+    "tinted colour both sky512 smooth CROWN_SCATTER":[V.canopyTinted,F.gardenTissueUltra]
+  },
   "lambert/Auckland daylight Auckland verge grass":{
     "tinted colour both sky256 smooth CROWN_SCATTER":[V.plantGrass,F.plantGrass],
     "tinted colour both sky512 smooth CROWN_SCATTER":[V.plantGrass,F.plantGrassUltra]

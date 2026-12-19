@@ -1463,7 +1463,35 @@ ${Shading.finishColour}
 }
 `
 
-export const canopyTreeFlax0=`
+const gardenTissue=`
+    // The mapped patches lie inside the scanned blade. Use only local
+    // luminance variation. The geometry supplies its own margin and hue.
+    let pigment = fragmentIn.vColor.xyz;
+    let tissueGreen = smoothstep(0.02f, 0.24f, (pigment.y - max(pigment.x, pigment.z)) / max(0.01f, pigment.y));
+    let tissueGain = tissueGreen * fine * (1f - smoothstep(7.5f, 15f, length(fragmentIn.vViewPosition)));
+    let uvTissue = vec2f(0.249f, 0.59f) + vec2f(leaf.x - 0.5f, leaf.y) * vec2f(0.175f, 0.287f);
+    let gradU = dpdx(uvTissue);
+    let gradV = dpdy(uvTissue);
+    let tangent = getTangentFrame(-fragmentIn.vViewPosition, normalize(fragmentIn.vNormal), leaf);
+    var relief = vec2f(0f);
+    if (tissueGain > 0.001f && all(leaf >= vec2f(0f)) && all(leaf <= vec2f(1f))) {
+        let cells = textureSampleGrad(leafTissueMap, leafTissueSampler, uvTissue, gradU, gradV);
+        let fleck = clamp(2.8f * (cells.y - 0.182f), -0.26f, 0.39f) * cells.w;
+        let stalk = centre * (1f - 0.57f * leaf.y);
+        let luminance = 1f + tissueGain * (fleck + 0.167f * stalk - 0.045f * secondary);
+        diffuseColor = vec4f(diffuseColor.xyz * luminance, diffuseColor.w);
+        // Rounded midrib and shallow valleys between the side veins.
+        let fall = (leaf.x - 0.5f) / (0.02f + span);
+        let ripple = (leaf.y - rib * (0.32f + rib * 0.22f)) * 62.83185f;
+        let crease = sin(ripple) * (1f - smoothstep(0.018f, 0.089f, span));
+        relief = tissueGain * vec2f(
+            0.37f * fall * centre + 0.037f * sign(fall) * crease - 0.16f * fleck,
+            -0.079f * crease + 0.13f * fleck);
+    }
+`
+
+function gardenLeaves(detail){
+  return `
 @fragment
 fn main(stageData: FragmentInput) -> @location(0) vec4f {
     var fragmentColor: vec4f;
@@ -1576,9 +1604,10 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
         diffuseColor = vec4f(diffuseColor.xyz * mix(vec3(1f + ridges), vec3f(1.394f, 0.699f, 0.447f),
                 vec3(0.873f * browned)), diffuseColor.w);
     }
+${detail?gardenTissue:''}
     let specularStrength = 1f;
     let faceDirection = select(-1f, 1f, fragmentIn.frontFacing);
-    var normal = normalize(fragmentIn.vNormal);
+    var normal = normalize(fragmentIn.vNormal${detail?' + tangent[0] * relief.x + tangent[1] * relief.y':''});
     normal *= faceDirection;
     let material = LambertMaterial(diffuseColor.xyz, specularStrength);
 ${Shading.safeNormal}
@@ -1651,6 +1680,11 @@ ${Shading.localIrradiance}
     return fragmentColor;
 }
 `
+
+}
+
+export const canopyTreeFlax0=gardenLeaves(false)
+export const gardenTissueFragment=gardenLeaves(true)
 
 export const treeFlaxPalm0=`
 @fragment

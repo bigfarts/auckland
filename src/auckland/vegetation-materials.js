@@ -22,6 +22,13 @@ export const ranges=[
   [83,105,2000,2001]
 ]
 
+// The two phases of a close hedge partition the same canopyRank value.
+// Interleave them over about a metre on a typical 2.7 m planting.
+export const hedgeBands=[
+  new T.Vector4(5.1,7.1,ranges[0][2],ranges[0][3]),
+  new T.Vector4(ranges[0][0],ranges[0][1],5.1,7.1)
+]
+
 // Keep both sides of a transition in sync on CPU, screen and shadows.
 // A narrow lens can make a distant tree fill the frame. Retain its
 // middle model for longer, leaving visibility and the close range alone.
@@ -107,7 +114,7 @@ function needleSheet(){
 // The shadow passes use the same hand-off between a branch and its
 // individual blades. Otherwise close foliage casts an oversized flat shadow.
 
-function register(mat,id,level,m,mode){
+function register(mat,id,level,m,mode,band){
   const old=m.onBeforeCompile
   const shoot=mode==='blade'||mode==='lamina'||mode==='bushBlade'||mode==='spines'
   const planeLeaf=mode==='plane'||mode==='lamina'
@@ -120,8 +127,9 @@ function register(mat,id,level,m,mode){
   const shrub=mode==='bush'||mode==='bushBlade'||mode==='manawa'
   const compact=shrub||mode==='crown'||mode==='blade'
   const tipScale=mode==='needle'||mode==='spines'?needleRange:1
-  const tissue=shoot&&mode!=='spines'&&!m.map&&(mat.lamina||mat.garden.map)
-  const key='Auckland vegetation '+mode+(spreading?' mature':'')+(cutBack?' core':'')+(tissue&&!mat.lamina?' garden texture':'')
+  const bedding=mode==='strap'&&level===0&&!!mat.lamina
+  const tissue=bedding?mat.lamina:shoot&&mode!=='spines'&&!m.map&&(mat.lamina||mat.garden.map)
+  const key='Auckland vegetation '+mode+(spreading?' mature':'')+(cutBack?' core':'')+(bedding?' tissue':tissue&&!mat.lamina?' garden texture':'')
   const vertex=(s,lighting=false)=>{
     const quality=mat.plantQuality??1
     s.uniforms.plantEye={value:mat.plantEye||new T.Vector3()}
@@ -131,7 +139,7 @@ function register(mat,id,level,m,mode){
     s.uniforms.windTime=windTime
     s.uniforms.standRange={value:id.startsWith('treeBank')?bankRange:mode==='manawa'?500:mode==='stone'?77:0}
     s.uniforms.foliageQuality={value:treeScale(10,quality)}
-    s.uniforms.foliageRange={value:plantBands(mat)[level]}
+    s.uniforms.foliageRange={value:band??plantBands(mat)[level]}
     if(moving||stem)treeWind(s,mat)
     if(filtered)leafCalendar(s,mat)
     if(mode==='flower')flowerCalendar(s,mat)
@@ -198,6 +206,10 @@ export function vegetationMaterials(mat){
     }
     register(mat,'treeSilver'+level,level,leaf(),'silver')
     register(mat,'treeNeedles'+level,level,leaf(needles,[.293,.236,.196][level]),'needle')
+  }
+  if(mat.lamina){
+    register(mat,'treeGriselinia',0,leaf(),'strap',hedgeBands[0])
+    register(mat,'treeGriseliniaClose',0,leaf(),'strap',hedgeBands[1])
   }
   register(mat,'treeBushBlade',0,leaf(),'bushBlade')
   register(mat,'treeBush',0,leaf(mat.garden.map,.491),'bush')

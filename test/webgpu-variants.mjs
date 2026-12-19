@@ -42,6 +42,24 @@ try{
     has('stationPavers',q,'STATION_PAVERS')
     has('treeWoodPine2',q,'tinted')
     has('treeGarden0-depth',q,'cutout')
+    // The macro photograph is only resident above the mobile setting.
+    // Distant foliage and shadow draws must never sample it.
+    for(const tier of [0,1,2])for(const side of ['','-depth']){
+      const id='treeFlax'+tier+side
+      const tissue=q>0&&tier===0&&!side
+      assert.equal(modules[row(id,q).fragment].textures.some(t=>t.name==='leafTissue'),tissue)
+      assert.equal(frag(id,q).includes('textureSampleGrad(leafTissueMap'),tissue)
+    }
+    for(const model of ['treeGriselinia','treeGriseliniaClose']){
+      for(const pass of ['','-depth']){
+        const id=model+pass
+        if(q===0)assert(!recipes.some(r=>r.quality===q&&r.id===id))
+        else{
+          assert.equal(row(id,q).vertex,row('treeFlax0'+pass,q).vertex)
+          assert.equal(row(id,q).fragment,row('treeFlax0'+pass,q).fragment)
+        }
+      }
+    }
     has('coachPane-back',q,'back')
     has('coachPane',q,'instanced')
     has('coachPane',q,'TRAIN_GLAZING')

@@ -10,41 +10,59 @@ const turn=2.39996323
 const root=vec(0,-.861,0)
 const bark=tint(0x534434),branch=tint(0x604a34),bud=tint(0x805e42)
 
+// For ordinary garden shoots keep four samples on each margin and two
+// along the midrib. Every retained vertex falls on the same point of
+// the finer blade. The two outer pairs round the shoulders at either end.
+const stations=[0,.065,.198,.35,.45,.55,.65,.802,.935,1]
+const outline=[0,1,3,6,8,9]
+const compactOutline=[0,3,7,9]
+const facets=[
+  0,2,4, 0,4,1, 1,4,3, 2,5,4,
+  3,4,7, 3,7,6, 4,5,8, 4,8,7,
+  6,7,9, 7,8,10, 9,7,11, 7,10,11
+]
+
 // The same growth points support both close and simplified leaves.
 // A short grooved petiole runs into the midrib. A reticulated pair
 // of margins ripples and curls around the central arch independently.
-function leaf(g,o,d,width,c,angle,fall,wave,compact,near){
+function leaf(g,socket,o,d,width,c,angle,fall,wave,compact,near){
   const length=d.length(),axis=d.clone().normalize()
   const edge=axisFor(axis,angle)
   const normal=cross(edge,axis)
-  const n=compact?3:near?9:4,sides=compact?1:2
+  const reduced=!near&&!compact,base=g.count
+  const samples=compact?compactOutline:reduced?outline:null
+  const n=(samples??stations).length-1,sides=compact?1:2
   const curl=wave*.288
   let previous
   for(let i=0;i<=n;i++){
-    const t=i/n,f=Math.PI*t,bow=Math.sin(f)
+    const t=stations[samples?samples[i]:i],f=Math.PI*t,bow=Math.sin(f)
     const p=move(o,d,t).addScaledVector(normal,length*fall*bow)
     const tangent=move(axis,normal,fall*Math.PI*Math.cos(f)).normalize()
     const lateral=move(edge,normal,curl*t)
     const across=move(lateral,tangent,-lateral.dot(tangent)).normalize()
     const facing=cross(across,tangent)
-    const size=width*Math.pow(bow,.612)*(.86+.319*t)
+    const size=width*1.838*Math.sqrt(t*(1-t))*(.86+.319*t)
     const first=g.p.length/3
     const light=.623+.437*Math.sqrt(t)
-    if(!i||i===n)g.vertex(p,facing,c,.5,t,light)
+    // The folded blade starts at the twig. Only its base moves back
+    // along the missing petiole, leaving the leaf tip in register.
+    if(!i||i===n)g.vertex(!i&&compact?socket:p,facing,c,.5,t,light)
     else for(let j=0;j<=sides;j++){
+      if(reduced&&j===1&&(i===1||i===4))continue
       const x=j/sides-.5
       const ripple=wave*Math.sin(t*13.17+x*2.51)
       const pt=move(p,across,size*x*(1+.078*ripple))
       pt.addScaledVector(facing,-size*Math.abs(x)*(.172+.093*ripple))
       g.vertex(pt,move(facing,across,x*(.72+.37*ripple)).normalize(),c,x+.5,t,light)
     }
-    if(i)for(let j=0;j<sides;j++){
+    if(!reduced&&i)for(let j=0;j<sides;j++){
       if(i===1)g.i.push(previous,first+j+1,first+j)
       else if(i===n)g.i.push(previous+j,previous+j+1,first)
       else g.quad(previous+j,first+j)
     }
     previous=first
   }
+  if(reduced)for(const index of facets)g.i.push(base+index)
 }
 
 // An outer shoot is instanced once per branch. Only its last two
@@ -52,15 +70,21 @@ function leaf(g,o,d,width,c,angle,fall,wave,compact,near){
 // the lamina. Scaled by planted height this resolves 2–7 cm leaves.
 export function gardenTip(compact=false,near=false){
   const g=new Surface(),rnd=jitterSeed(93718)
-  const wood=(a,b,r,shade)=>{
+  const wood=(a,b,r,shade,petiole=false)=>{
     // These twigs are a few millimetres wide. Preserve the round
     // profile within arm's reach and a two-sided strip farther back.
-    if(!near||r<.0045){
+    if(!near||petiole||r<.0045){
       const v=b.clone().sub(a).normalize()
       const across=axisFor(v,.467)
       const n=cross(across,v)
       const i=g.vertex(move(a,across,-r),n,shade,-1,0,.754)
       g.vertex(move(a,across,r),n,shade,-1,0,.754)
+      // The narrow leaf stem extends under the blade. Taper to a point
+      // inside its base so the petiole keeps crossing the attachment.
+      if(petiole){
+        g.i.push(i,i+1,g.vertex(b,n,shade,-1,1,.894))
+        return
+      }
       g.vertex(move(b,across,-r*.72),n,shade,-1,1,.894)
       g.vertex(move(b,across,r*.72),n,shade,-1,1,.894)
       g.quad(i,i+2)
@@ -73,12 +97,12 @@ export function gardenTip(compact=false,near=false){
   let prior=vec(),seq=0
   const grow=(origin,dir,t,sun)=>{
     const reach=rnd(.13,.218)*(.996+.028*sun)
-    const span=reach*rnd(.476,.718)*(compact?1.157:1)
+    const span=reach*rnd(.476,.718)*(compact?1.04:1)
     const tangent=dir.normalize()
     const petiole=move(origin,tangent,.027)
-    if(!compact)wood(origin,move(petiole,tangent,.012),.0041,branch)
+    if(!compact)wood(origin,move(petiole,tangent,.012),.0041,branch,true)
     const col=seq++%7===0?0x769044:sun>.892?0x72893d:seq%3?0x4d6e3c:0x536536
-    leaf(g,compact?origin:petiole,tangent.multiplyScalar(reach),span,
+    leaf(g,origin,petiole,tangent.multiplyScalar(reach),span,
       tint(col,rnd(.73,1.211)*(.628+.47*sun)),t+rnd(-.64,.647),
       rnd(-.125,.149),rnd(-.886,.967),compact,near)
   }

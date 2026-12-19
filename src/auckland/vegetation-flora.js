@@ -633,7 +633,7 @@ function dragon(g,bark,level){
 }
 
 export {gardenForms,groundHugging,leafyShrub} from './vegetation-habits.js'
-export function plant(form,level,cache){
+export function plant(form,level,cache,close=false){
   if(form==='cypress')return uprightCypress(level)
   if(form==='manawa'||form==='manawaTree')return manawa(form,level,cache)
   if(form==='basalt'||form==='stone'){
@@ -642,14 +642,15 @@ export function plant(form,level,cache){
     return [[stone.geometry(),'treeWoodStone'+level]]
   }
   const roots=[],shoots=[]
-  const dense=!level&&(form==='fern'||form==='mamaku')
-  const bark=new Surface(),leaves=dense?new DenseLeaves(86016):new Surface(),photos=new Surface()
+  const fern=!level&&(form==='fern'||form==='mamaku')
+  const dense=fern?86016:close?26624:0
+  const bark=new Surface(),leaves=dense?new DenseLeaves(dense):new Surface(),photos=new Surface()
   if(form.startsWith('fan'))fanPalm(leaves,bark,level,form==='fanTall',form==='fanCompact')
   else if(form==='fern'||form==='mamaku')treeFern(leaves,bark,level,form==='mamaku')
   else if(form==='plume')plumePalm(leaves,bark,level)
   else if(form.startsWith('nikau')||form==='palm')featherPalm(leaves,bark,form,level)
   else if(form==='citrus'||form==='camellia')standard(leaves,level,form==='citrus')
-  else if(gardenBedding.includes(form))beddingPlant(leaves,form,level)
+  else if(gardenBedding.includes(form))beddingPlant(leaves,form,level,close)
   else if(form==='creeper')creeper(leaves,photos,level,roots,shoots)
   else if(form==='kiokio')kiokio(leaves,level)
   else if(form==='kawakawa')kawakawa(leaves,level)

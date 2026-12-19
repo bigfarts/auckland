@@ -544,6 +544,17 @@ export const canopyTreeFlax0=[
   VegetationFrag.canopyTreeFlax0
 ]
 
+function gardenBlade(light){
+  return [
+    ...lambertTypes, Uniforms.canopyFragTinted, Fragments.canopyTinted, Bindings.treeBushBladeFrag,
+    Variables.surfaceFrag, ...viewAndOutput, ...transmission, LightFunctions.districtPosition,
+    LightFunctions.grazingDaylight, LightFunctions.transformNormalByInverseViewMatrix,
+    ...leafIrradiance, ...light, ...leafShadows, LightFunctions.canopyRank, LightFunctions.getTangentFrame,
+    VegetationFrag.gardenTissueFragment
+  ]
+}
+export const gardenTissue=gardenBlade(lambertLightTinted)
+
 export const depthTreeFlax0=[
   Types.sampling, Uniforms.depthFrag, Fragments.depthTreeFlax0, Bindings.surfaceFragFluoro,
   DepthFrag.depthTreeFlax0
@@ -1956,6 +1967,8 @@ export const treeManawa1Ultra=[
   ...leafIrradiance, ...lambertLightTreeBushUltra, ...leafShadows, LightFunctions.canopyRank,
   VegetationFrag.treeManawa1
 ]
+
+export const gardenTissueUltra=gardenBlade(lambertLightTintedUltra)
 
 export const canopyTreeFlax0Ultra=[
   ...lambertTypes, Uniforms.canopyFragTinted, Fragments.canopyTinted, Bindings.surfaceFrag,

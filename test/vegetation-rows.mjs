@@ -32,16 +32,24 @@ assert.equal(orientations.size,4)
 // Reducing the shoot cost outside arm's reach must retain all blades
 // and the same terminal positions on each one, including the midrib.
 const tips=[gardenTip(false,true),gardenTip(false),gardenTip(true)]
-function ends(g){
-  const {position:p,uv}=g.attributes
-  const handles=[]
-  for(let k=0;k<p.count;k++)if(uv.getX(k)===.5&&uv.getY(k)===1)
-    handles.push([p.getX(k),p.getY(k),p.getZ(k)])
-  return handles
+function blades(g){
+  const {position:p,normal,uv,color}=g.attributes
+  const ends=[],corners=new Set()
+  for(let k=0;k<p.count;k++){
+    const u=uv.getX(k),v=uv.getY(k)
+    if(u<0)continue
+    const point=[p.getX(k),p.getY(k),p.getZ(k)]
+    if(u===.5&&v===1)ends.push(point)
+    corners.add([...point,u,v,normal.getX(k),normal.getY(k),normal.getZ(k),
+      color.getX(k),color.getY(k),color.getZ(k)].join(','))
+  }
+  return {ends,corners}
 }
-assert.equal(ends(tips[0]).length,32)
-assert.deepEqual(ends(tips[0]),ends(tips[1]))
-assert.equal(ends(tips[2]).length,32)
+const [close,ordinary,compact]=tips.map(blades)
+assert.equal(close.ends.length,32)
+assert.deepEqual(ordinary.ends,close.ends)
+assert.deepEqual(compact.ends,close.ends)
+for(const corner of ordinary.corners)assert(close.corners.has(corner),'garden blade moved during refinement')
 const costs=tips.map(g=>g.index.count/3)
 assert.ok(costs[1]<=512&&costs[2]<=172)
 

@@ -12,7 +12,7 @@ import {vec} from './vegetation-geometry.js'
 import {gardenForms,plant,leafyShrub} from './vegetation-flora.js'
 import {profiles} from './vegetation-profiles.js'
 import {crown,tipMatrices,tipPattern} from './vegetation-growth.js'
-import {plantBands,leafRange,needleRange,innerFraction} from './vegetation-materials.js'
+import {plantBands,hedgeBands,leafRange,needleRange,innerFraction} from './vegetation-materials.js'
 import {conifers,stride,treePacket} from './vegetation-packet.js'
 
 function instances(group,geo,material,count,name){
@@ -83,14 +83,18 @@ function seen(data,k,d,box){
 // Reuse one set of buffers per block, species and distance. When a tree
 // crosses into the overlap band only that species needs to be rebatched.
 class Cohort{
-  constructor({form,data,bank}){
+  constructor({form,data,bank},mat){
     this.form=form;this.data=data;this.bank=bank
     this.habit=floweringForm(form)
     this.count=data.length/stride
     this.distance=new Float32Array(this.count)
     this.parts=[];this.active=[];this.shoots=[]
-    this.sizes=new Uint32Array(3)
-    this.prefix=new Uint32Array(3)
+    // An extra batch shares the close material, wind and shadow pass.
+    // Partition the existing instances so even a long hedge only needs
+    // curved blades for the plants within a few metres of the lens.
+    this.detail=form==='griselinia'&&mat.plantQuality>0&&!!mat.treeGriseliniaClose
+    this.sizes=new Uint32Array(this.detail?4:3)
+    this.prefix=new Uint32Array(this.sizes.length)
   }
   measure(eye){
     const {data,distance}=this
@@ -100,10 +104,12 @@ class Cohort{
       distance[i]=d>data[k+25]?Infinity:Math.sqrt(d)/data[k+24]
     }
   }
-  update(group,cache,level){
+  update(group,cache,slot){
+    const close=slot===3,level=close?0:slot
+    const detail=this.detail&&level===0
     const {form,active,distance,data}=this
-    const {x:lo,w:hi}=group.bands[level]
-    const list=active[level]??=new Uint32Array(this.count)
+    const {x:lo,w:hi}=detail?hedgeBands[close?1:0]:group.bands[level]
+    const list=active[slot]??=new Uint32Array(this.count)
     if(!cache.extra||cache.extra.length<this.count)cache.extra=new Uint32Array(this.count)
     let n=0,extra=0,dirty=false,box
     for(let i=0;i<this.count;i++){
@@ -112,7 +118,7 @@ class Cohort{
       const apron=Math.max(.95,.426/data[i*stride+24])
       if(distance[i]<lo-apron||distance[i]>hi+apron)continue
       if(group.cropping&&this.count>1){
-        box??=envelope(model(form,level,cache),form)
+        box??=envelope(model(form,level,cache,close),form)
         if(!seen(data,i*stride,distance[i]*data[i*stride+24],box)){
           cache.extra[extra++]=i*stride
           continue
@@ -127,16 +133,17 @@ class Cohort{
       list[n++]=cache.extra[i]
     }
     const flowers=this.habit&&n&&bloomWindow(this.habit,group.day)
-    if(!dirty&&this.sizes[level]===n&&!(this.habit&&n&&group.newDate)){
-      if(this.prefix[level]!==prefix){
-        for(const [mesh] of this.parts[level])mesh.viewCount=prefix
-        this.prefix[level]=prefix
+    if(!dirty&&this.sizes[slot]===n&&!(this.habit&&n&&group.newDate)){
+      if(this.prefix[slot]!==prefix){
+        for(const [mesh] of this.parts[slot])mesh.viewCount=prefix
+        this.prefix[slot]=prefix
       }
       return
     }
-    this.sizes[level]=n;this.prefix[level]=prefix
-    const parts=this.parts[level]??=model(form,level,cache).map(([g,id])=>{
-      const name=this.bank&&level?id.replace('tree','treeBank'):id
+    this.sizes[slot]=n;this.prefix[slot]=prefix
+    const parts=this.parts[slot]??=model(form,level,cache,close).map(([g,id])=>{
+      const name=detail?(close?'treeGriseliniaClose':'treeGriselinia'):
+        this.bank&&level?id.replace('tree','treeBank'):id
       return [instances(group,g,cache.mat[name],this.count,name),id.startsWith('treeWood')?16:19]
     })
     if(flowers&&!parts.at(-1)[2]){
@@ -189,10 +196,10 @@ class Cohort{
   }
 }
 
-function model(form,level,cache){
-  const key=form+level
+function model(form,level,cache,close=false){
+  const key=form+level+(close?' near':'')
   if(!cache.models.has(key)){
-    const parts=gardenForms.has(form)?plant(form,level,cache.forms):
+    const parts=gardenForms.has(form)?plant(form,level,cache.forms,close):
       crown(form,level,cache.forms,profiles[form])
     for(const [g,id] of parts)if(/^tree(Plane|Crown)/.test(id))seasonalShoots(g,form)
     cache.models.set(key,parts)
@@ -256,6 +263,16 @@ function hide(tree){
   if(tree?.near)tree.near.visible=false
 }
 
+// The leaf fan extends almost one unit along its local Y axis. A branch
+// behind a hedge can still put its last leaves within reach of the eye.
+// Use the closest point on the stem, after the instance's stretch and lean.
+function nearFoliage(e,m,k,u,v,w){
+  const a=m[k+4],b=m[k+5],c=m[k+6]
+  const x=e[0]*a+e[4]*b+e[8]*c,y=e[1]*a+e[5]*b+e[9]*c,z=e[2]*a+e[6]*b+e[10]*c
+  const s=Math.min(1,Math.max(0,-(x*u+y*v+z*w)/Math.max(1e-8,x*x+y*y+z*z)))
+  return (u+x*s)**2+(v+y*s)**2+(w+z*s)**2<.88*.88
+}
+
 function detail(tree,group,cache,eye,radius){
   const {form,interior=false}=tree
   if(!cache.forms.has(form))return
@@ -264,6 +281,7 @@ function detail(tree,group,cache,eye,radius){
   const {count,atlas,matrices,colours,extent}=cache.tips.get(key)
   const {leaves,m}=tree,e=m.elements
   const dx=e[12]-eye.x,dy=e[13]-eye.y,dz=e[14]-eye.z
+  const garden=atlas===4&&cache.mat.plantQuality>0
   const limit=(radius+.49)**2
   const scale=Math.max(Math.abs(e[5])*.816,Math.hypot(e[0],e[2]),Math.hypot(e[8],e[10]))
   if(tree.near)tree.near.count=0
@@ -285,7 +303,8 @@ function detail(tree,group,cache,eye,radius){
     const broad=atlas===0&&cache.mat.plantQuality!==0
     const fine=broad?1.298+Math.min(.666,scale*extent[i]*.535):
       atlas===1&&cache.mat.plantQuality!==0?1.334+Math.min(.738,scale*extent[i]*.517):.88
-    const near=distance<fine*fine&&(broad||atlas===1||atlas===4)
+    const near=distance<fine*fine&&(broad||atlas===1||atlas===4)||
+      garden&&!compact&&nearFoliage(e,matrices,k,u,v,w)
     const mesh=near?(tree.near??=leafletMesh(tree,group,cache,atlas,count,false,true)):
       compact?(tree.tips??=leafletMesh(tree,group,cache,atlas,count,true)):
       (tree.detail??=leafletMesh(tree,group,cache,atlas,count,false))
@@ -383,7 +402,7 @@ class Copse extends T.LOD{
       if(packet.form==='contacts')this.add(contactMesh(packet,mat))
       else if(packet.form==='jets')this.add(jetMesh(packet,mat))
       else if(packet.form==='pond')this.add(pondMesh(packet,mat,chunk))
-      else this.cohorts.push(new Cohort(packet))
+      else this.cohorts.push(new Cohort(packet,mat))
     }
   }
   update(camera){
@@ -420,7 +439,7 @@ class Copse extends T.LOD{
     for(const cohort of cohorts){
       if(!refresh&&cohort.count<2)continue
       if(refresh)cohort.measure(eye)
-      for(let level=0;level<3;level++)cohort.update(this,cache,level)
+      for(let slot=0;slot<cohort.sizes.length;slot++)cohort.update(this,cache,slot)
       if(!refresh||!cohort.sizes[0]&&!cohort.shoots.length)continue
       const radius=leafyShrub.has(cohort.form)?this.shrubRadius:gardenForms.has(cohort.form)?0:
         this.radius*(conifers.has(cohort.form)?needleRange:1)

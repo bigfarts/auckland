@@ -191,10 +191,10 @@ export function uprightCypress(level){
 }
 
 export {gardenBedding} from './vegetation-habits.js'
-export function beddingPlant(g,form,level){
+export function beddingPlant(g,form,level,close=false){
   if(form==='hydrangea')hydrangea(g,level)
   else if(form==='hebe')hebe(g,level)
-  else if(form==='griselinia')griselinia(g,level)
+  else if(form==='griselinia')griselinia(g,level,close)
   else if(form==='strelitzia')strelitzia(g,level)
   else if(form==='salvia')salvia(g,level)
   else bedding(g,level,form==='alyssum')
