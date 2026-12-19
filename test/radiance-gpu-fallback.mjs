@@ -39,6 +39,14 @@ for(const source of sources){
   await request(source)
   expected.push(result('disabled').pixels)
 }
+// A fixed grid can be reused for new sunlight but not for a change
+// in tree cover. The original summer voxels must be recoverable.
+for(const [day,reuse] of [[46,true],[193,false],[193,true],[46,false]]){
+  await post({task:'light',centre,day,source:sources[0],id:++id})
+  const reply=result('disabled')
+  assert.equal(reply.reused,reuse)
+  if(day===46)assert.deepEqual(reply.pixels,expected[0])
+}
 async function verify(i,status){
   await request(sources[i])
   const reply=result(status)

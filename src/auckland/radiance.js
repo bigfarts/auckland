@@ -2,6 +2,7 @@ import {fetchAsset} from '../asset-load.js'
 import * as T from '../../vendor/three/three.module.js'
 import {LightingWorker} from './workers.js'
 import {parameters,lightingSource,relight,skySamples} from './sky-samples.js'
+import {lightDay} from './canopy-calendar.js'
 import {asset} from '../materials.js'
 
 const refreshRange=8.2
@@ -33,6 +34,7 @@ export class Radiance{
       if(!job||job.id!==data.id)return
       this.active=null
       if(!this.next||Math.hypot(this.next.centre.x-data.centre.x,this.next.centre.z-data.centre.z)<32){
+        this.day=job.day
         this.source=job.source
         this.install(data)
       }
@@ -75,13 +77,13 @@ export class Radiance{
     for(const [v,g] of [[fineGrid,near],[wideGrid,far]])v.value.set(g.x0,g.z0,g.y0,1/g.step)
     this.centre=centre
     this.changed=true
-    Object.assign(this.stats,{enabled:true,source:this.source,backend,gpuStatus,gpuError,reused,ms:Math.round(ms),build:Math.round(build),centre,count:this.stats.count+1})
+    Object.assign(this.stats,{enabled:true,day:this.day,source:this.source,backend,gpuStatus,gpuError,reused,ms:Math.round(ms),build:Math.round(build),centre,count:this.stats.count+1})
   }
   async run(){
     await this.setup
     if(!this.active||!this.worker)return
-    const {centre,id,source}=this.active
-    this.worker.postMessage({task:'light',centre,id,source})
+    const {centre,id,source,day}=this.active
+    this.worker.postMessage({task:'light',centre,id,source,day})
   }
   update(x,z,y,wait=false,aheadX=0,aheadZ=0){
     if(!this.worker)return
@@ -92,12 +94,14 @@ export class Radiance{
     const old=last?.centre||this.centre
     const same=old&&Math.abs(x-old.x)<(wait?step:refreshRange)&&Math.abs(z-old.z)<(wait?step:refreshRange)&&Math.abs(y-old.y)<(wait?step:4.6)
     const source=lightingSource(this.uniforms)
-    if(same&&!relight(last?.source||this.source,source))return wait?last?.ready:undefined
+    const day=lightDay(this.uniforms.canopyDay?.value)
+    if(same&&(last?.day??this.day??46)===day&&!relight(last?.source||this.source,source))
+      return wait?last?.ready:undefined
     // Centre the next light field a short way along the route. The
     // current eye stays inside the same 8.2 m refresh threshold even
     // after rounding the centre to the coarse lattice.
     const lead=Math.min(.32,(refreshRange-.1-step*.5)/Math.max(1,Math.hypot(aheadX,aheadZ)))
-    const job={id:++this.id,source,centre:same?old:{
+    const job={id:++this.id,source,day,centre:same?old:{
       x:snap(x+lead*aheadX),z:snap(z+lead*aheadZ),y:snap(y)
     }}
     job.ready=new Promise(resolve=>job.done=resolve)

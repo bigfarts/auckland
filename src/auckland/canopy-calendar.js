@@ -18,3 +18,19 @@ export function seasonalFamily(form){
     kind==='plane'||kind==='avenue'||kind.startsWith('vault')?1:
     kind==='coast'||kind==='rock'?5:0
 }
+
+// Quantise in the same world frame as WGSL treePhase. Both the fallen
+// leaves and the diffuse light grid need the same phase as the canopy.
+const fract=x=>x-Math.floor(x)
+const f=Math.fround
+export function treePhase(u,v){
+  const a=fract(f(Math.round(u*2)*f(.1031))),b=fract(f(Math.round(v*2)*f(.11369)))
+  return fract(f(f(a*f(6.731))+f(b*f(8.731))))
+}
+
+// All deciduous cohorts are in the same state on these plateaus, even
+// at the two extremes of the thirteen-day phase shift.
+export function lightDay(day){
+  if(!Number.isFinite(day)||day<=90||day>=343)return 46
+  return day>=182&&day<=239?193:Math.floor(day)
+}

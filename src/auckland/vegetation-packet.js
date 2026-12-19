@@ -22,7 +22,7 @@ export function treeAxes(data,k,t,form){
   // Adjacent clipped plants expose different faces. A quarter turn of
   // the square template exchanges its two local scales, so the actual
   // clearance and row direction are unchanged even on narrow hedges.
-  const turn=form==='hedge'&&t.yaw!==undefined?t.key&3:0
+  const turn=form==='hedge'&&t.yaw!==undefined?t.face??(t.key&3):0
   const a=(t.yaw??t.key*.00421)+turn*(Math.PI*.5),c=Math.cos(a),s=Math.sin(a)
   const width=t.wet?.232:form==='shrub'||form==='scrub'||form==='flowers'?.201:form.startsWith('nikau')?.31:.259
   const x=(turn&1?t.rz:t.rx)*width,z=(turn&1?t.rx:t.rz)*width,h=t.h*.097

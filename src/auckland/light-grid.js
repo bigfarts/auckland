@@ -3,6 +3,7 @@
 import {surveyRoof} from './architecture-roof-survey.js'
 import {appearanceFor} from './architecture-appearance.js'
 import {surveyTone} from './architecture-colour.js'
+import {canopyCell} from './canopy-light.js'
 import {boundaryGrid} from './boundary-light.js'
 import {District} from './batch.js'
 import {bridgeClearances,keyOf,unpackSheet} from './archive.js'
@@ -46,7 +47,7 @@ function colour(hex,exposure){
   return paint(rgb(hex>>16),rgb(hex>>8),rgb(hex))
 }
 
-export function lightGrid(region,grid,options,wide,centre){
+export function lightGrid(region,grid,options,wide,centre,day=46){
   const {n,h,below,quality,spacing,ratio}=options
   const step=spacing*(wide?ratio:1)
   const {x:cx,z:cz,y:cy}=centre
@@ -198,8 +199,7 @@ export function lightGrid(region,grid,options,wide,centre){
     const y=t.y??b.ground(x,z)
     const rx=.938*t.rx,rz=.938*t.rz,ry=.359*rise
     if(rx<.19||rz<.19||ry<.09)continue
-    const opacity=Math.round(250*(1-Math.exp(-step*(t.grove?.52:.401))))
-    const leaf=paint(17,31,8,opacity)
+    const leaf=canopyCell(t,day,step,rx*rz*ry)
     const ax=x+dx-x0,az=z+dz-z0
     const start=clip((ax-rx)/step),end=clip((ax+rx)/step)
     const first=clip((az-rz)/step),last=clip((az+rz)/step)

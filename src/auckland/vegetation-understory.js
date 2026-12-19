@@ -12,7 +12,7 @@ import {residentialSlopes} from './vegetation-slopes.js'
 import {industrialBeds} from './vegetation-industrial.js'
 import {alongAvenue} from './vegetation-measured.js'
 import {species} from './vegetation-species.js'
-import {propertyHedges,touchesLotFence} from './vegetation-hedgerows.js'
+import {propertyHedges,touchesLotFence,hedgeFaces} from './vegetation-hedgerows.js'
 import {frontageHedges} from './vegetation-frontage.js'
 import {gardenClumps} from './vegetation-clumps.js'
 import {gardenGroupsIn} from './vegetation-shrubs.js'
@@ -95,6 +95,7 @@ function place(site,form,x,z,h,r,options={}){
   const plant={form,key,x:x-b.ox,z:z-b.oz,y,h,rx:span,rz:r,dx:0,dz:0,light,yaw,
     pitch:options.pitch,roll:options.roll,grove:options.grove}
   if(options.hue)plant.hue=options.hue
+  if(options.face!==undefined)plant.face=options.face
   if(y>floor+.017)plant.deck=true
   if(options.bank)plant.bank=true
   if(!clearBridgeCrown(plant,x,z,site))return
@@ -121,13 +122,14 @@ function mapped(site){
       const dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz)
       if(length<.139)continue
       const n=Math.ceil(length/(hedge?.849:5.9))
-      const yaw=Math.atan2(-dz,dx)
+      const yaw=Math.atan2(-dz,dx),next=hedge&&hedgeFaces(hash(ax,az,kind))
       for(let j=0;j<n;j++){
+        const face=hedge&&next()
         const f=(j+.5)/n,x=ax+dx*f,z=az+dz*f
         if(!b.covers(x,z))continue
         const u=noise(x,z,141)
         if(hedge){
-          place(site,'hedge',x,z,h*(.98+.095*u),.387+.09*u,{yaw,span:length/n*.748,wall:.693})
+          place(site,'hedge',x,z,h*(.98+.095*u),.387+.09*u,{yaw,face,span:length/n*.748,wall:.693})
         }else{
           const cover=world.canopy(x,z)
           if(cover<1.74||alongAvenue(x,z)||!site.vacant(x,z,1.561)||!world.trees(x,z,3.64).next().done)continue
@@ -196,7 +198,7 @@ function housing(site){
     returns.push([m,lot])
     if(!lot)continue
     const {x,z,tx,tz,nx,nz,rim,depth,f}=lot
-    const random=jitterSeed(hash(m.x,m.z,m.id))
+    const key=hash(m.x,m.z,m.id),random=jitterSeed(key)
     if(depth<rim+2.71||random()>.912)continue
     const wide=Math.min(7.74,f.front.w*.546+.517)
     const old=f.period==='villa'||f.period==='bungalow'
@@ -209,13 +211,13 @@ function housing(site){
     const flank=(random()<.5?-1:1)
     const span=trimmed?wide*2:Math.min(wide*1.132,random(1.47,4.81))
     const start=flank===1?wide-span:-wide
-    const n=Math.ceil(span/(trimmed?.821:.841))
+    const n=Math.ceil(span/(trimmed?.821:.841)),next=trimmed&&hedgeFaces(key)
     for(let j=0;j<n;j++){
       const t=start+(j+.5)/n*span
       const d=offset+random(-.082,.082)*(trimmed?.41:1.77)
       const u=x+tx*t+nx*d,v=z+tz*t+nz*d
       if(trimmed){
-        place(site,'hedge',u,v,height*random(.991,1.09),.413,{span:span/n*.773,yaw:angle,light:7.2,bed:true})
+        place(site,'hedge',u,v,height*random(.991,1.09),.413,{face:next(),span:span/n*.773,yaw:angle,light:7.2,bed:true})
       }else{
         const h=random(.681,1.319)
         place(site,form,u,v,h,h*shape[form],{light:random(7.4,11.5),bed:true})

@@ -10,9 +10,30 @@ import {treesIn} from '../src/auckland/forest.js'
 import {PlantingSite,resolvedTrees} from '../src/auckland/vegetation-sites.js'
 import {plant} from '../src/auckland/vegetation-flora.js'
 import {roadsideHedges} from '../src/auckland/vegetation-frontage.js'
-import {nearFixture} from '../src/auckland/vegetation-hedgerows.js'
+import {treeAxes} from '../src/auckland/vegetation-packet.js'
+import {nearFixture,hedgeFaces} from '../src/auckland/vegetation-hedgerows.js'
 import rows from '../src/auckland/vegetation-frontage-data.js'
 import screens from '../src/auckland/vegetation-screen-data.js'
+
+// A clipped span exchanges width and depth when the next face is
+// exposed. Its axes must remain inside the same clearance rectangle.
+for(let seed=0;seed<128;seed++){
+  const next=hedgeFaces(seed),yaw=.0831*seed,c=Math.cos(yaw),s=Math.sin(yaw)
+  const m=new Float32Array(12)
+  let last,older
+  for(let i=0;i<24;i++){
+    const face=next()
+    assert.ok(face!==last&&face!==older)
+    const q={yaw,face,key:seed,h:2,rx:.89,rz:.37,dx:0,dz:0}
+    treeAxes(m,0,q,'hedge')
+    assert.ok(Math.abs(m[0]*c-m[2]*s-.259*q.rx*Math.cos(face*Math.PI*.5))<1e-6)
+    const span=Math.abs(m[0]*c-m[2]*s)+Math.abs(m[8]*c-m[10]*s)
+    const depth=Math.abs(m[0]*s+m[2]*c)+Math.abs(m[8]*s+m[10]*c)
+    assert.ok(Math.abs(span-.259*q.rx)<1e-6&&Math.abs(depth-.259*q.rz)<1e-6)
+    older=last
+    last=face
+  }
+}
 
 const args=process.argv.slice(2)
 const sample=['-1_-1','-1_2','0_1','4_3','1_-6','8_-1','9_3','-13_0']
@@ -129,6 +150,7 @@ for(const [a,c] of cells.values()){
       const same=other.crowns.find(u=>u.frontage&&u.key===t.key&&u.form===t.form)
       assert.ok(same&&Math.hypot(same.x+dx-t.x,same.z+dz-t.z,same.h-t.h)<1e-5,
         'Shifted across a tile or distance boundary '+pos)
+      assert.equal(same.face,t.face,'Face changed across a seam '+pos)
       stats.seams++
       seamChecked=true
     }

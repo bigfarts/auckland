@@ -38,19 +38,20 @@ function disable(owner,error){
   owner.gpuStatus='fallback'
   owner.gpuError=String(error.message||error).slice(0,256)
 }
-async function render(centre,id,source){
+async function render(centre,id,source,day=46){
   const {solver,options,pointer,angles}=state
   const {n,h,first,last}=options,count=n*n*h
   const t=performance.now()
   const geometry=level=>new Uint32Array(solver.memory.buffer,solver.geometry(level),count)
   // Reuse both voxel volumes for a stationary time lapse.
   const old=state.cached
-  const reused=!!old&&centre.x===old.x&&centre.z===old.z&&centre.y===old.y
+  const reused=!!old&&state.day===day&&centre.x===old.x&&centre.z===old.z&&centre.y===old.y
   if(!reused){
     state.inner=geometry(0)
     state.outer=geometry(1)
-    state.near=lightGrid(region,state.inner,options,false,centre)
-    state.far=lightGrid(region,state.outer,options,true,centre)
+    state.near=lightGrid(region,state.inner,options,false,centre,day)
+    state.far=lightGrid(region,state.outer,options,true,centre,day)
+    state.day=day
     state.cached=centre
   }
   const {near,far}=state
@@ -105,7 +106,7 @@ self.onmessage=async({data})=>{
         resetStreets(region)
       }
       if(data.task==='free'){region.tiles.delete(data.key);resetStreets(region)}
-      if(data.task==='light')await render(data.centre,data.id,data.source)
+      if(data.task==='light')await render(data.centre,data.id,data.source,data.day)
     }catch(e){self.postMessage({error:String(e.stack||e)})}
     data=queue.shift()
   }while(data)

@@ -217,6 +217,21 @@ const tones=[
   [.832,.887,.672], [.886,.953,.832], [1.107,.948,.687], [1.056,.781,.693]
 ]
 
+// Vary the exposed sides of a square clipped bush. Pick a quarter turn
+// or the opposite face if that would repeat the preceding neighbour.
+// Walk all stations before tile and gate exclusions in each caller.
+export function hedgeFaces(seed){
+  const rnd=jitterSeed(seed^27471)
+  let previous=-1,face=seed&3
+  return ()=>{
+    const current=face
+    face=(current+(rnd()<.5?1:-1))&3
+    if(face===previous)face=current^2
+    previous=current
+    return current
+  }
+}
+
 export function propertyHedges(site,place){
   const b=site.block
   // Neighbour cells own the centres of long spans. Sample the full
@@ -232,15 +247,16 @@ export function propertyHedges(site,place){
     const key=hash(ax,az,6181),rnd=jitterSeed(key)
     const hue=tones[key%tones.length],light=rnd(6.11,9.11)
     const undulation=rnd(.015,.048)
-    const offset=rnd(0,6.283)
+    const offset=rnd(0,6.283),next=hedgeFaces(key)
     for(let i=0;i<n;i++){
+      const face=next()
       const f=(i+.5)/n,x=ax+dx*f,z=az+dz*f
       if(!b.covers(x,z)||!site.vacant(x,z,.071))continue
       const u=jitterSeed(key+3391*i)
       const r=base*u(.954,1.046)
       const h=height*(1.051+Math.sin(i*.93+offset)*undulation+u(-.017,.018))
       const margin=Math.max(r*1.21,span*1.017)
-      if(place(site,'hedge',x,z,h,r,{span,yaw,hue,light:light+u(-.407,.449),
+      if(place(site,'hedge',x,z,h,r,{span,yaw,hue,face,light:light+u(-.407,.449),
         bank:true,wall:margin+.14,margin})){
         const crown=b.crowns[b.crowns.length-1]
         crown.parcel=true

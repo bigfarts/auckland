@@ -2,7 +2,7 @@
 // larger lawn meshes. Index the actual bed ring in metre cells. A tree
 // just outside a ground block can therefore clear the grass on both
 // sides of its edge, and unload in either order.
-import {within} from './world.js'
+import {within,nearSegment} from './world.js'
 
 const fields=new WeakMap()
 const key=(i,j)=>i*262144+j
@@ -48,7 +48,13 @@ export function bindBeds(mesh,chunk,mat){
     }
     if(ring.length<6)continue
     j+=2*ring.length
-    const t={x,z,ring,inner:inner*.811,outer}
+    // On a narrow strip the closest edge can be considerably nearer
+    // than the closest corner. Bound the fast circular test once here.
+    if(row){
+      for(let i=0,k=ring.length-2;i<ring.length;k=i,i+=2)
+        inner=Math.min(inner,nearSegment(x,z,ring[k],ring[k+1],ring[i],ring[i+1]))
+    }else inner*=.811
+    const t={x,z,ring,inner,outer}
     const r=Math.sqrt(outer)
     for(let u=Math.floor(x-r);u<=Math.floor(x+r);u++)for(let v=Math.floor(z-r);v<=Math.floor(z+r);v++){
       const id=key(u,v)

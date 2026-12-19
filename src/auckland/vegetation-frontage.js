@@ -7,7 +7,7 @@ import screens from './vegetation-screen-data.js'
 import {hash,clamp,jitterSeed,nearSegment} from './world.js'
 import {usableRoad} from './streetscape-verge.js'
 import {survey} from './streetscape-survey.js'
-import {gardenWalls,nearFixture} from './vegetation-hedgerows.js'
+import {gardenWalls,nearFixture,hedgeFaces} from './vegetation-hedgerows.js'
 
 const decoded=new WeakMap()
 
@@ -138,8 +138,9 @@ export function frontageHedges(site,place){
     // Isolated returns can be a vine on a fence. Require room for an
     // adjacent plant on this same surveyed line. Check the neighbour
     // across block boundaries too, so a row does not disappear there.
-    const occupied=[],ready=[]
+    const occupied=[],ready=[],next=!natural&&hedgeFaces(key)
     for(let i=0;i<n;i++){
+      const face=natural?undefined:next()
       const t=(i+.5)*step-length*.5
       const X=cx+tx*t,Z=cz+tz*t
       if(Math.abs(X-b.cx)>band||Math.abs(Z-b.cz)>band)continue
@@ -158,13 +159,13 @@ export function frontageHedges(site,place){
       // The denser broadleaf has longer lateral shoots. Fit its full
       // crown inside the same clearance disc at every distance.
       const cap=form==='griselinia'?extent/1.163:Infinity
-      ready[i]={X,Z,span:Math.min(span,cap),r:Math.min(r,cap),h,margin,shade:light+u(-.33,.345)}
+      ready[i]={X,Z,face,span:Math.min(span,cap),r:Math.min(r,cap),h,margin,shade:light+u(-.33,.345)}
     }
     for(let i=0;i<n;i++){
       if(!ready[i]||!ready[i-1]&&!ready[i+1])continue
-      const {X,Z,h,r,span,margin,shade}=ready[i]
+      const {X,Z,h,r,span,margin,shade,face}=ready[i]
       const angle=natural?yaw+phase+2.4*i:yaw
-      if(!b.covers(X,Z)||!place(site,form,X,Z,h,r,{span,yaw:angle,hue,light:shade,bed:natural,
+      if(!b.covers(X,Z)||!place(site,form,X,Z,h,r,{span,face,yaw:angle,hue,light:shade,bed:natural,
         bank:true,wall:margin+.09,margin}))continue
       b.crowns.at(-1).frontage=true
       if(row.laser){

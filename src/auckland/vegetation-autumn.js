@@ -2,7 +2,7 @@
 // trees. The worker keeps one geometry for the whole year. Each leaf
 // carries a date, lifetime and surface coordinates in a single UV.
 import {toVilla} from './archive.js'
-import {seasonalFamily} from './canopy-calendar.js'
+import {seasonalFamily,treePhase} from './canopy-calendar.js'
 import {treeForm} from './vegetation-packet.js'
 import {sealDistance} from './road-footprint.js'
 import {jitterSeed,clamp} from './world.js'
@@ -11,14 +11,8 @@ import {vec,tint,tau} from './vegetation-geometry.js'
 const bronze=[0x926135,0xab6926,0x9e5533,0xbc8841,0xbd9539,0x8b452b,0xb8945c,0x77503b]
 const gold=[0xa48d32,0x99853b,0xc59939,0xad8336,0xceaa41,0xb17a25,0xb49736,0x978338]
 const red=[0xac773c,0xc36e28,0x983b2b,0xa64f2e,0xc2963f,0x7f3c2d,0xb8834c,0x894633]
-const fract=x=>x-Math.floor(x)
-const f=Math.fround
-// One half-metre cell and the same single-precision operations as the
-// GPU treePhase function. All the leaves of a tree share its local season.
 export function treeOffset(x,z){
-  const [u,v]=toVilla(x,z)
-  const a=fract(f(Math.round(u*2)*f(.1031))),b=fract(f(Math.round(v*2)*f(.11369)))
-  return 26*(fract(f(f(a*f(6.731))+f(b*f(8.731))))-.5)
+  return 26*(treePhase(...toVilla(x,z))-.5)
 }
 
 function leaf(site,g,x,z,base,length,angle,day,life,family,rnd){
