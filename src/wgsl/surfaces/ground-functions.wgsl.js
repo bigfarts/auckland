@@ -1023,11 +1023,19 @@ fn turfSurface(p: vec2f, tint: vec3f, exposed: f32, mown: bool) -> vec3f {
 `
 
 export const cutEdge=`
+// A filtered G32 B0..38 lawn and G216 B255 bitumen path form a
+// narrow band in the atlas. Leave G237 yards and unrelated blue
+// paints alone. Allow two bytes for rounding at the filtered edge.
+fn bitumenFringe(ink: vec3f) -> bool {
+    let t = (ink.y * 255f - 32f) / 184f;
+    return ink.x < 0.008f && ink.z >= t - 0.008f && ink.z <= t + 0.15f * (1f - t) + 0.008f;
+}
+
 fn cutEdge(ids: ptr<function, vec3f>, p: vec2f, st: vec2f, eye: vec2f, range: f32) {
     // The access atlas encodes five path finishes in blue 8..48
     // and concrete slabs as G196 B0. Skip hardstands, stripes,
     // carriageways and gravel. Confirm lawn on the low side below.
-    if ((*ids).y < 0.119f || (*ids).x > 0.182f || (*ids).z > 0.191f || range > 14f) {
+    if ((*ids).y < 0.119f || (*ids).x > 0.182f || ((*ids).z > 0.191f && !bitumenFringe(*ids)) || range > 14f) {
         return;
     }
     let pitch = scene.focusPatch.z * f32(vec2i(textureDimensions(finePaintMap, 0i)).x);
@@ -1037,7 +1045,7 @@ fn cutEdge(ids: ptr<function, vec3f>, p: vec2f, st: vec2f, eye: vec2f, range: f3
     let view = eye * inverseSqrt(1f + 0.021f * dot(eye, eye));
     let reach = clamp(0.052f + 0.031f * length(view), 0.075f, 0.177f);
     let avg = textureSampleLevel(finePaintMap, finePaintSampler, st, log2(max(1f, 1.43f * reach * pitch))).xyz;
-    if (avg.y < 0.139f || avg.z > 0.191f || avg.x > 0.137f
+    if (avg.y < 0.139f || (avg.z > 0.191f && !bitumenFringe(*ids)) || avg.x > 0.137f
         || ((*ids).y > 0.744f && avg.y > (*ids).y - 0.064f)) {
         return;
     }
@@ -1052,8 +1060,14 @@ fn cutEdge(ids: ptr<function, vec3f>, p: vec2f, st: vec2f, eye: vec2f, range: f3
     let hi = select(back, front, front.y > back.y);
     let soil = select(low, lo, lo.y < low.y);
     let slab = select(high, hi, hi.y > high.y);
-    if (soil.y < 0.117f || soil.y > 0.139f || soil.x > 0.019f || soil.z > 0.15f
-        || slab.y < 0.745f || slab.x > 0.182f || slab.z > 0.191f || (slab.y < 0.837f && slab.z > 0.012f)) {
+    if (soil.y < 0.117f || soil.y > 0.139f || soil.x > 0.019f || soil.z > 0.15f) {
+        return;
+    }
+    // A mixed sample is only evidence when the same seal is intact
+    // across the edge. Blue in a partial pixel alone is ambiguous.
+    let sealed = slab.z > 0.99f && abs(slab.y - 216f / 255f) < 0.008f && slab.x < 0.008f && bitumenFringe(*ids);
+    if (!sealed && ((*ids).z > 0.191f || avg.z > 0.191f
+        || slab.y < 0.745f || slab.x > 0.182f || slab.z > 0.191f || (slab.y < 0.837f && slab.z > 0.012f))) {
         return;
     }
     let close = 1f - smoothstep(7.5f, 14f, range);
@@ -1071,7 +1085,8 @@ fn cutEdge(ids: ptr<function, vec3f>, p: vec2f, st: vec2f, eye: vec2f, range: f3
     let offset = (view - 0.861f * across * dir) * lifted - dir * (0.022f * tufts);
     let sampleAt = st + offset * scene.focusPatch.z;
     let support = textureSampleLevel(finePaintMap, finePaintSampler, sampleAt, 0f);
-    if (support.x > 0.026f || support.y < 0.117f || support.z > 0.151f || support.w < 0.48f) {
+    if (support.x > 0.026f || support.y < 0.117f || support.w < 0.48f
+        || (support.z > 0.151f && !(sealed && bitumenFringe(support.xyz)))) {
         return;
     }
     let lip = support.y;

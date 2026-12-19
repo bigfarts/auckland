@@ -9,6 +9,7 @@
 //
 // --retirements=1 accepts architecture-overlap.py with optional architecture-row-survey.py additions.
 // --access=1 registers only the dispositions from architecture-access.py.
+// --lanes=1 requires full ownership of the additional dated through lanes.
 // All edits must match the current plan and, if present, its replacement.
 // --use and --roof accept { "i_j": [fid,...] }. They are independent
 // selectors; geometry comes from the same archive as the street model.
@@ -17,7 +18,7 @@ import {gunzipSync,gzipSync} from 'node:zlib'
 import {join,resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
-import {structureStamp as stamp} from '../../src/auckland/architecture-plan-stamp.js'
+import {laneFallback,laneStamp,structureStamp as stamp} from '../../src/auckland/architecture-plan-stamp.js'
 
 const args=Object.fromEntries(process.argv.slice(2).map(q=>q.replace(/^--/,'').split('=')))
 const required=name=>{
@@ -50,7 +51,8 @@ const get=(folder,key)=>{
   if(existsSync(name))return gunzipSync(Buffer.from(readFileSync(name,'utf8').split('"')[3],'base64'))
 }
 const retirements=args.retirements==='1'
-const access=args.access==='1'
+const lanes=args.lanes==='1'
+const access=args.access==='1'||lanes
 assert(!(access&&retirements),'Expected one disposition type')
 const changes=read(required('changes'))
 const uses=args.use?read(args.use):{}
@@ -164,7 +166,7 @@ for(const key of pages){
       // Match the current road polyline and its actual width. Never remove
       // a titled building or a roof carrying a measured ridge or plant.
       const [way,kind,width,flags,path]=edit[4]
-      const link=sheet.r.some(q=>q[0]===way&&q[1]===kind&&q[2]===width&&q[4]===flags&&
+      const link=sheet.r.find(q=>q[0]===way&&q[1]===kind&&q[2]===width&&q[4]===flags&&
         q[7].join(',')===path.join(','))
       if(!link||flags&6||![8,9,21].includes(kind)){
         miss('lane changed')
@@ -173,6 +175,10 @@ for(const key of pages){
       if(id<=0||r[5]||![1,9].includes(r[6])||r.slice(9).some(q=>q?.length)){
         miss('protected structure')
         continue
+      }
+      if(lanes){
+        assert(edit[3]==='crossing'&&laneFallback(r,r[6]),'Lane crosses a revised plan '+id)
+        owner=[r[6],way,laneStamp(link)]
       }
     }else if(retirements){
       assert(edit.length===5&&edit[2]===null,'Expected an overlap disposition')
@@ -302,7 +308,16 @@ function table(key,object,pack){
   out.push('}','')
   return out.join('\n')
 }
-if(access){
+if(lanes){
+  for(const [key,rows] of Object.entries(changes)){
+    assert(rows.length&&adjustments[key]?.length===rows.length&&registrations[key]?.length===rows.length+2,
+      'Expected one distinct plan and one historical span per through lane on '+key)
+  }
+  assert(!towers.length&&!overrides.length&&!reserved.length&&!walkOnly.length&&!skipped.length,
+    'Every reviewed lane must have its own unchanged original span')
+  const data=table('lanePlans',adjustments,false)+table('laneRanges',registrations,false)
+  writeFileSync(join(target,'architecture-lane-data.js'),header+data)
+}else if(access){
   const data=table('accessPlans',adjustments,false)+table('accessRanges',registrations,false)
   writeFileSync(join(target,'architecture-access-data.js'),header+data)
 }else if(retirements){

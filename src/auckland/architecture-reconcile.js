@@ -1,12 +1,13 @@
 // Source rings are in local decimetres. Reconcile them before constructing
 // the spatial index so collision, vegetation, frontage and street geometry
 // all share one owner and the same entrances.
+import {lanePlans} from './architecture-lane-data.js'
 import {crownPlans} from './architecture-crown-data.js'
 import {applyOverhead} from './architecture-overhead.js'
 import {accessPlans} from './architecture-access-data.js'
 import {retiredPlans} from './architecture-overlap-data.js'
 import {outlinePages} from './architecture-reconcile-data.js'
-import {structureStamp} from './architecture-plan-stamp.js'
+import {laneFallback,laneStamp,structureStamp} from './architecture-plan-stamp.js'
 import {applyInfill} from './architecture-infill.js'
 import {recoverRoof} from './architecture-recovery.js'
 
@@ -43,12 +44,13 @@ function rebase(r,p){
 
 // Edits are accepted only against the contour and base actually audited.
 // A newer survey, an already-repaired plan or a different courtyard wins.
-export function applyReconciliation(i,j,rows,partial=false){
+export function applyReconciliation(i,j,rows,partial=false,roads){
   applyInfill(i,j,rows,rebase)
   applyOverhead(i,j,rows,partial)
   const key=i+'_'+j,page=outlinePages[key],retired=retiredPlans[key]
   const access=accessPlans[key],crowns=crownPlans[key]
-  if(!page&&!retired&&!access&&!crowns)return
+  const lanes=lanePlans[key]
+  if(!page&&!retired&&!access&&!crowns&&!lanes)return
   const byId=new Map(page?.map(q=>[q[0],q]))
   if(access)for(const change of access)byId.set(change[0],change)
   // Recheck the host when it belongs to this sheet. Cross-sheet hosts
@@ -61,6 +63,15 @@ export function applyReconciliation(i,j,rows,partial=false){
       if(!other||structureStamp(other)!==digest)continue
     }
     byId.set(id,change)
+  }
+  // A 2017 outline crossed by measured open pavement. The full survey
+  // must still carry exactly that lane, with the same width and level.
+  // A skyline has no roads and uses the audited plan or AKV2 span.
+  if(lanes)for(const [id,stamp,,kind,way,digest] of lanes){
+    if(byId.has(id)||!partial&&!roads?.some(q=>q[0]===way&&laneStamp(q)===digest))continue
+    const r=rows.find(q=>q[0]===id)
+    if(!r||!laneFallback(r,kind))continue
+    byId.set(id,[id,stamp,null])
   }
   let kept=0,parts
   for(const r of rows){

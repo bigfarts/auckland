@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import * as T from '../vendor/three/three.module.js'
 import {finishSources} from './wgsl-finish.mjs'
+import {bitumenPath} from '../src/auckland/streetscape-path-finish.js'
 import {accessFinish} from '../src/auckland/access-surface.js'
 import {toVilla,home} from '../src/auckland/archive.js'
 import {lawnMesh} from '../src/auckland/vegetation-lawn.js'
@@ -16,12 +17,28 @@ for(const drive of [false,true])for(let i=0;i<128;i++){
 }
 assert.equal(access.size,11)
 const limits=(text,regex)=>Array.from(text.match(regex)?.[0].matchAll(/(\d+(?:\.\d+)?)f/g)||[],m=>Number(m[1]))
+const bitumen=bitumenPath.slice(1).match(/../g).map(n=>parseInt(n,16))
 const grounds=finishSources('Auckland roads').filter(({fragment})=>fragment.includes('fn cutEdge('))
 assert(grounds.length)
 for(const {fragment} of grounds){
   assert.match(fragment,/leafLustre\(&material\)/)
   const [g,r,b]=limits(fragment,/if \(\(\*ids\).y < [^\n]+range > /)
   const [target,R,B,slab,plain]=limits(fragment,/slab.y < [^\n]+/)
+  // The antialiased transition is a segment from the turf to the
+  // bitumen code. Its interior must not select a third material.
+  const [scale,soil,width]=limits(fragment,/let t = \(ink\.y .+/)
+  const [red,lower,blue,,upper]=limits(fragment,/return ink\.x < .+/)
+  const [Bmin,seal,Gmax,Gtol,Rmax]=limits(fragment,/let sealed = slab\.z .+/)
+  const paved=([r,g,b])=>b/255>Bmin&&Math.abs(g/255-seal/Gmax)<Gtol&&r/255<Rmax
+  assert(paved(bitumen))
+  for(const ink of [[0,237,255],[0,237,191],[255,0,0],[0,196,0],[0,216,48]])assert(!paved(ink))
+  const [r0,g0,b0]=bitumen
+  for(const grassBlue of [0,38])for(let j=0;j<=255;j++){
+    const t=(Math.round(32+(g0-32)*j/255)/255*scale-soil)/width
+    const z=Math.round(grassBlue+(b0-grassBlue)*j/255)/255
+    assert(r0/255<red&&z>=t-lower&&z<=t+blue*(1-t)+upper,'lost bitumen transition '+j)
+  }
+  assert.match(fragment,/support\.z > [^\n]+sealed && bitumenFringe\(support\.xyz\)/)
   for(const ink of access){
     const [red,green,blue]=ink.split(',').map(n=>Number(n)/255)
     assert(green>=g&&red<=r&&blue<=b,'skipped approach '+ink)

@@ -259,7 +259,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   applyRoofLevels(i,j,objects.b)
   for(const r of objects.b)applyOutbuilding(r)
   applyInstitution(i,j,objects.b)
-  applyReconciliation(i,j,objects.b)
+  applyReconciliation(i,j,objects.b,false,objects.r)
   applyHipEnds(i,j,objects.b)
   if(i===1&&j===-1)objects.b=objects.b.flatMap(r=>r[0]===skyWorld?splitBledisloe(r):[r])
   let mesh=null
