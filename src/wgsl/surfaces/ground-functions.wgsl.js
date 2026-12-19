@@ -1072,17 +1072,19 @@ fn cutEdge(ids: ptr<function, vec3f>, p: vec2f, st: vec2f, eye: vec2f, range: f3
     }
     let close = 1f - smoothstep(7.5f, 14f, range);
     let dir = normalize(vec2f(right.y - left.y, front.y - back.y) + vec2f(0.000001f));
-    let root = p + view * 0.025f;
+    let root = p + view * 0.011f;
     let clump = flecks(root * 11.9f);
     // The base and mid-height silhouettes are anchored in survey
     // metres. Lose individual tips below a pixel before the clumps.
     let tip = mix(flecks(root * vec2f(95f, 13f)), flecks(root * vec2f(13f, 95f)), dir.x * dir.x);
     let whiskers = (tip - 0.5f) * (1f - smoothstep(3.5f, 8.5f, range));
     let tufts = clamp(0.051f + clump * 0.923f + whiskers, 0.057f, 1f);
-    let lifted = (0.006f + 0.041f * tufts) * close;
-    // Looking back from the path, only the low folded blades reach it.
-    let across = max(0f, dot(view, dir));
-    let offset = (view - 0.861f * across * dir) * lifted - dir * (0.022f * tufts);
+    // These folded leaves lie low across the cut. Project their
+    // 3–20 mm height along the actual viewing ray. The four taps can
+    // saturate on diagonals, so keep their direction for the short
+    // overhang only. Using it to project the ray shears one edge flat.
+    let lifted = (0.003f + 0.017f * tufts) * close;
+    let offset = view * lifted - dir * (0.031f * tufts);
     let sampleAt = st + offset * scene.focusPatch.z;
     let support = textureSampleLevel(finePaintMap, finePaintSampler, sampleAt, 0f);
     if (support.x > 0.026f || support.y < 0.117f || support.w < 0.48f

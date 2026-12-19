@@ -118,6 +118,47 @@ function neighbour(world,m,lim){
   return false
 }
 
+// Set out upstairs joinery from the common eave. The thresholds follow
+// the local paving and can differ slightly even under one level roof.
+// Keep actual steps, returns and balcony doors. Never infer a higher
+// storey count than the same uninterrupted elevation already supports.
+function upstairs(parts){
+  const step=.21
+  const exposed=q=>q.w>=3.05&&(!q.side||q.w>3.91)&&q.h-q.y>=2.31
+  for(let i=0;i<parts.length;){
+    const first=parts[i++]
+    if(!exposed(first))continue
+    const start=i-1
+    let lo=first.y,hi=first.y,n=first.floors
+    while(i<parts.length){
+      const a=parts[i-1],b=parts[i]
+      if(b.wall!==a.wall||!exposed(b)||Math.abs(b.left-a.right)>.002||Math.abs(b.y-a.y)>step)break
+      lo=Math.min(lo,b.y);hi=Math.max(hi,b.y)
+      n=Math.max(n,b.floors)
+      i++
+    }
+    if(n<2||i-start===1)continue
+    // Leave the sectional door (2.127 m) and its head clearance (.13 m)
+    // below the first sill. A long sloped run keeps its local datums.
+    const clear=2.27
+    const fits=first.h-hi>=clear*n
+    const common=fits&&hi-lo<=step?
+      {n,pitch:Math.min((first.h-(lo+hi)*.5)/n,(first.h-hi-clear)/(n-1))}:null
+    for(let k=start;k<i;k++){
+      const q=parts[k]
+      if(q.french)continue
+      if(common)q.upper=common
+      else if(q.floors<n&&q.h-q.y>=clear*n){
+        // Where not all bays have room, require direct support from
+        // the adjoining bay. Restored openings cannot propagate.
+        if(fits||k>start&&parts[k-1].floors===n||k+1<i&&parts[k+1].floors===n)
+          q.upper={n,pitch:(q.h-q.y)/n}
+      }
+    }
+  }
+  return parts
+}
+
 function estimate(world,m){
   const {r}=m
   const span=Math.hypot(m.c-m.a,m.d-m.b)
@@ -196,7 +237,7 @@ function estimate(world,m){
       number,limit,clearance,wall,left,right,depth:d})
   }
   if(parts.length<3||parts.length<all.length*.712||area/parts.length>111||area/parts.length<32)return null
-  return parts
+  return upstairs(parts)
 }
 
 export function attachedPlan(world,m){
@@ -251,12 +292,12 @@ function otherWalls(world,m,parts){
         for(const t of [-a,a])for(const d of [.36,1.215])
           if(world.blocked(cx+nz*t+nx*d,cz-nx*t+nz*d,.122))french=false
       }
-      result.push({...q,e,w,wall,left,right,front:false,side,index:i,count,y,floors,limit,clearance:limit,french,
+      result.push({...q,e,w,wall,left,right,upper:null,front:false,side,index:i,count,y,floors,limit,clearance:limit,french,
         number:'',door:null,garage:null,seed:hash(cx,cz,m.id-i)})
       left=right
     }
   }
-  return result
+  return upstairs(result)
 }
 
 export function attachedSides(world,m){

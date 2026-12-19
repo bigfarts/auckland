@@ -27,13 +27,13 @@ function thresholds(q,left,right){
   return list
 }
 
-function gallery(q,code){
+function gallery(q,code,floors=q.floors){
   // Repeated ventilation banks and white joinery occur on the darker,
   // low-pitch three-storey rows. Cedar liners suit the broad lighter bays.
   const dark=(((q.body>>16)&255)*.24+((q.body>>8)&255)*.61+(q.body&255)*.15)<149
-  const bank=q.floors>=3&&(q.style==='metal'||dark||code%5===1)
+  const bank=floors>=3&&(q.style==='metal'||dark||code%5===1)
   const cedar=!bank&&q.front&&(q.style==='board'||q.style==='render')&&code%4!==1
-  const slatted=bank||q.floors===2&&q.style==='metal'&&code%3===1
+  const slatted=bank||floors===2&&q.style==='metal'&&code%3===1
   return {code,bank,cedar,slatted,dark}
 }
 
@@ -59,7 +59,10 @@ function light(list,f,q,storey,low,high,zone,accent){
       (cedar&&storey===1||!bank&&code%5===2)&&c-low>1.814
     const sill=slide?.097:guard?.187:narrow?1.114:bank?.908:
       ground?.662:minor?.981:.769
-    const bottom=Math.min(c-.476,low+sill)
+    // A restored Juliet opening may sit above a full-height sliding
+    // panel. Clear its 2.27 m head, brick course and both sill trims.
+    const stop=guard&&storey===1?q.y+2.54:low
+    const bottom=Math.min(c-.476,Math.max(low+sill,stop))
     if(bottom<low+.06)continue
     const slats=f.slatted&&!minor&&!ground&&span>2.382&&c-bottom>.827
     const shade=slats?(mirror?-1:1)*(code%2===0?-1:1):0
@@ -93,14 +96,20 @@ export function terracePattern(m,q){
   for(const zone of ground){
     light(openings,form,q,0,q.y,q.y+step,zone,!baseCount)
   }
-  for(let i=1;i<q.floors;i++){
+  const n=q.upper?.n??q.floors
+  const upper=n===q.floors?form:gallery(q,code,n)
+  for(let i=1;i<n;i++){
     if(i===1&&q.french){
       // A pair of doors and two fixed sidelights serve the first-floor
       // balcony. Its deck and sunhood use these exact vertical datums.
       const w=Math.min(2.861,q.w-.917),floor=q.y+step
       openings.push({kind:'light',l:-w*.5,r:w*.5,x:0,storey:1,
         a:floor+.058,c:floor+Math.min(2.201,step-.281),slide:true,french:true})
-    }else light(openings,form,q,i,q.y+i*step,q.y+(i+1)*step,[left,right],false)
+    }else{
+      const low=q.upper?q.h-(n-i)*q.upper.pitch:q.y+i*step
+      const high=q.upper?q.h-(n-i-1)*q.upper.pitch:q.y+(i+1)*step
+      light(openings,upper,q,i,low,high,[left,right],false)
+    }
   }
   return {openings,form}
 }

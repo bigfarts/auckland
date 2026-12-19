@@ -39,6 +39,19 @@ for(const {fragment} of grounds){
     assert(r0/255<red&&z>=t-lower&&z<=t+blue*(1-t)+upper,'lost bitumen transition '+j)
   }
   assert.match(fragment,/support\.z > [^\n]+sealed && bitumenFringe\(support\.xyz\)/)
+  // A saturated pair of axis taps can point at 45° to a surveyed
+  // edge. A 1.56 m footpath seen from eye height must still show the
+  // low folded tips, with no projection beyond the search radius.
+  const [rise,length]=limits(fragment,/let lifted = .+/)
+  const [lay]=limits(fragment,/let offset = view \* lifted .+/)
+  const [base,spread,min,max]=limits(fragment,/let reach = clamp.+/)
+  for(let m=1;m<=14;m++){
+    const ratio=Math.hypot(.78,m)/1.65
+    const view=ratio/Math.sqrt(1+.021*ratio**2)
+    const inward=view*.78/Math.hypot(.78,m)
+    assert(lay/Math.SQRT2-(rise+length)*inward>.007,'flat diagonal fringe')
+    assert(lay+(rise+length)*view<Math.min(max,Math.max(min,base+spread*view)),'overreaches the verge')
+  }
   for(const ink of access){
     const [red,green,blue]=ink.split(',').map(n=>Number(n)/255)
     assert(green>=g&&red<=r&&blue<=b,'skipped approach '+ink)

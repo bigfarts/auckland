@@ -161,13 +161,26 @@ function lawnRim(mask,m,width,radius,ppm,u,v){
 const turf=(mask,m)=>mask[m]<=4&&mask[m+1]===32&&mask[m+2]<=38&&mask[m+3]>=201
 const paved=(mask,m)=>mask[m]>104||mask[m+1]>178
 
-// A partially covered concrete pixel between grass and a solid footpath
-// locates the border more accurately than the nominal centre spacing.
-// Shift only on a confirmed, single-channel path. Never over red asphalt.
+// The partially covered pixel bordering a path gives a setback from
+// the next solid sample. Accept scored concrete (red is the joint)
+// and the G216 B255 footway when it blends with G32 B0..38 turf.
+// Red road surfacing and unrelated blue inks never move a tuft.
 function fringeOffset(mask,m,step){
-  const g=mask[m+1],next=mask[m+step+1]
-  if(g<=35||next<208||g>=next-6||mask[m]+mask[m+2]+mask[m+step]+mask[m+step+2]>4)return 0
-  return Math.min(.46,(next-g)/(next-32))
+  const n=m+step,g=mask[m+1],next=mask[n+1]
+  if(g<=35||next<208||g>=next-6||mask[m]>4)return 0
+  const free=(next-g)/(next-32)
+  if(next===216&&!mask[n]&&mask[n+2]===255){
+    const ink=1-free,b=mask[m+2]
+    if(b<255*ink-2||b>38+217*ink+2)return 0
+  }else if(next===255&&mask[n]<=44&&!mask[n+2]){
+    if(mask[m+2]>4)return 0
+  }else{
+    if(mask[m]+mask[m+2]+mask[n]+mask[n+2]>4)return 0
+    return Math.min(.46,free)
+  }
+  // Along a straight edge the border is 1 + free pixels away from
+  // the root. Keep at least .87 pixels and cap the shift on corners.
+  return Math.min(.68,.13+.87*free)
 }
 
 // A tuft at the first clear pixel centre needs a clear ring around it.
@@ -209,9 +222,8 @@ function edgeSeeds(mask,width,ppm,pad,i,j,seed,radius){
   return roots?new Float32Array(roots):null
 }
 
-// Blending a green 32 verge into a green 237 path passes through the
-// value 86 used for gravel. Do not turn that fractional coverage into
-// loose stones over concrete.
+// Antialiasing at a footpath also crosses G86 gravel or the blue
+// channel used for loose stones. Both need the same two-sided test.
 function pathFringe(mask,m,width){
   const line=4*width
   return turf(mask,m-4)&&paved(mask,m+4)||turf(mask,m+4)&&paved(mask,m-4)||
@@ -481,7 +493,7 @@ class Sward extends T.LOD{
         if(age>.81&&pattern[idx+7]<(age-.81)*4.673)continue
         const margin=green>=57&&green<=82&&blue>14
         const stony=margin||green>=83&&green<=87&&blue<13
-        if(stony&&!margin&&pathFringe(mask,m,width))continue
+        if(stony&&pathFringe(mask,m,width))continue
         if(green>35&&!stony&&!pasture||stony&&pattern[idx+7]>(margin?.837:.402))continue
         const forest=!damp&&!stony&&blue>38,roll=pattern[idx+7]
         const shape=pattern[idx+6]

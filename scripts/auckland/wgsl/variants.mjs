@@ -133,6 +133,7 @@ const {contactMesh}=await city('vegetation-contact-mesh')
 const {inlandReflection}=await city('vegetation-pond-reflection')
 const {conductorShadow}=await city('conductor-shadow')
 const {contact}=await city('contact')
+const {walkingContact}=await city('walking-contact')
 const {starLight}=await city('sky-weather-stars')
 const {exposureMeter}=await load('src/exposure.js')
 const {procedural}=await import('./procedural.mjs')
@@ -306,6 +307,10 @@ async function assemble(quality,relief){
   contact(roots)
   const carShade=scene.children.at(-1)
   compile('car-contact',carShade.material,instance,carShade.geometry)
+  const footprints=walkingContact(roots)
+  const soles=scene.children.at(-1)
+  compile('walker-contact',soles.material,instance,soles.geometry)
+  footprints.dispose()
 
   if(quality===1){
     // Preserve historical initialization keys emitted by imported views

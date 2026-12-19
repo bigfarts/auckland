@@ -31,7 +31,7 @@ function style(m,q,form){
     body:q.body,roof:q.roof,brick:q.style==='brick'}
 }
 
-function rainhood(b,p,q,f){
+function rainhood(b,p,q,f,openings){
   if(!q.front||p.clearance<.368)return false
   const {x,a,c}=f
   const projection=Math.min(p.clearance-.041,p.timber?.969:p.bank?.818:.733)
@@ -48,16 +48,22 @@ function rainhood(b,p,q,f){
   b.box(u,top,.033,r-l+.022,.068,.067,p.roof)
   b.box(u,top-.077,projection*.5,r-l-.057,.026,projection-.066,
     p.timber?p.cedar:shade(trim,.849))
-  // Short steel stays end on the structure above the door, clear of
-  // the adjacent unit and the next row of windows.
+  // Both anchors must land on solid wall below the drip and lining.
+  // If there is no room for a pair of stays, seat the hood on its
+  // underside rails. The fasteners must never attach to the sash.
+  let y=Math.min(q.h-.31,top+.291)
+  for(const g of openings){
+    if(g.storey!==1||g.r+(g.shade>0?.567:.129)<l||g.l-(g.shade<0?.567:.129)>r)continue
+    const sill=g.a-(g.timber?.106:.069)
+    y=Math.min(y,sill-.058)
+  }
   for(const s of [l+.112,r-.112]){
     const z=projection-.092
-    const y=Math.min(q.h-.31,top+.291)
     if(y>top+.13){
       b.pipe([s,top-.018,z],[s,y,.047],.013,steel,'metal',.013,5,false)
       b.box(s,y,.045,.068,.077,.088,trim)
     }else{
-      b.box(s,top-.134,z*.5,.039,.057,z,p.roof)
+      b.box(s,top-.116,z*.5,.039,.057,z,p.roof)
     }
   }
   if(projection>.297)lamp(b,x,top-.091,projection*.5,a)
@@ -72,7 +78,7 @@ function numberPlate(b,number,x,y,z,w){
   b.label(String(number),x,y,z+.019,width-.029,h*.863,white,0,'vinyl')
 }
 
-function entrance(b,p,q,f){
+function entrance(b,p,q,f,openings){
   const {l,r,a,c}=f
   const w=r-l,back=b.level?.079:p.cut?-.147:.077
   const metal=p.frame
@@ -85,7 +91,7 @@ function entrance(b,p,q,f){
   const x=(left+end)*.5
   frame(b,p,f,.067,back,.118,metal)
   plate(b,l,r,a,c,back,ink)
-  rainhood(b,p,q,f)
+  rainhood(b,p,q,f,openings)
   if(light){
     const u=right?l+.042:end+.039,v=right?left-.039:r-.042
     glass(b,p,f,u,v,a+.074,c-.075,back+.014)
@@ -189,7 +195,7 @@ export function terraceOpenings(b,m,q){
   const {openings,form}=terracePattern(m,q)
   const p=style(m,q,form)
   for(const f of openings){
-    if(f.kind==='door')entrance(b,p,q,f)
+    if(f.kind==='door')entrance(b,p,q,f,openings)
     else if(f.kind==='garage')parking(b,p,q,f)
     else terraceLight(b,p,f)
   }

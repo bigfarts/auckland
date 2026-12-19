@@ -1,7 +1,7 @@
 import {archRecess} from './architecture-panes.wgsl.js'
 import {canopyContact} from './canopy-contact.wgsl.js'
 import {city} from './city.wgsl.js'
-import {carContact, conductorShadow, trainContact} from './contact.wgsl.js'
+import {carContact, conductorShadow, trainContact, walkerContact} from './contact.wgsl.js'
 import {cube, filter, integrate} from './environment.wgsl.js'
 import {adapt, aperture, meter, meterByteAdapt} from './exposure.wgsl.js'
 import {ferrySpray} from './ferry-spray.wgsl.js'
@@ -27,6 +27,7 @@ export const passes={
   'architecture/recess':archRecess,
   'conductor/cast':conductorShadow,
   'contact/receiver':carContact,
+  'contact/walker':walkerContact,
   'environment/cube':cube,
   'environment/filter':filter,
   'environment/integrate':integrate,

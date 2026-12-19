@@ -116,6 +116,47 @@ fn main(
   return {vertex, fragment}
 }
 
+// Each plane follows the local grade under one trainer. Contact is
+// darkest at the planted end and lightens as that end leaves the ground.
+export function walkerContact(){
+  const vertex=/* wgsl */ `
+${receiver}
+
+struct Sole {
+  @builtin(position) clip: vec4f,
+  @location(0) ground: vec2f,
+  @location(1) height: vec2f,
+  @location(2) visibility: f32,
+}
+
+@vertex
+fn main(body: Instance, @location(7) clearance: vec2f) -> Sole {
+  let ground = body.position.xy * vec2f(0.365, 0.476) - vec2f(0.0, 0.0535);
+  let view = receiverPoint(body, ground, 0.015);
+  let visibility = 1.0 - smoothstep(14.0, 27.0, -view.z);
+  return Sole(clipSpace(scene.projectionMatrix * view), ground, clearance, visibility);
+}
+`
+  const fragment=/* wgsl */ `
+@fragment
+fn main(
+  @location(0) ground: vec2f,
+  @location(1) height: vec2f,
+  @location(2) visibility: f32,
+) -> @location(0) vec4f {
+  let along = clamp((0.076 - ground.y) / 0.259, 0.0, 1.0);
+  let lift = mix(height.x, height.y, along);
+  let sole = vec2f(ground.x, ground.y - clamp(ground.y, -0.137, 0.031));
+  let edge = length(sole) - mix(0.039, 0.050, along);
+  let tight = 0.58 * (1.0 - smoothstep(-0.020, 0.051 + lift * 0.38, edge));
+  let soft = 0.22 * (1.0 - smoothstep(-0.048, 0.282, edge));
+  let shade = tight * exp2(-lift * 32.0) + soft * exp2(-lift * 7.0);
+  return vec4f(vec3f(1.0 - visibility * shade), 1.0);
+}
+`
+  return {vertex,fragment}
+}
+
 // A wire only 16.8 mm across can miss whole rows of a 36 mm shadow map.
 // Rasterise a conservative strip and distribute its actual coverage along
 // the line so parallel conductors share the same shadow-filter footprint.

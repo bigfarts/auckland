@@ -485,7 +485,7 @@ export function createVisitor(styleIndex,coatRGB,material){
     work.addScaledVector(delta.setFromMatrixColumn(lower,1),length)
     lower.setPosition(work)
   }
-  function animate(dt,speed,pitch,airborne=false){
+  function animate(dt,speed,pitch,airborne=false,plane=null){
     if(disposed)return
     dt=clamp(dt||0,0,.25)
     pitch=clamp(pitch||0,-1.25,1.25)
@@ -521,9 +521,17 @@ export function createVisitor(styleIndex,coatRGB,material){
       tilt=lerp(tilt*move,-.38,jump)
       // Rotate about the actual toe or heel instead of the ankle.
       const end=tilt>0?heel:toe
-      shoe.rotation.x=tilt
+      shoe.rotation.set(tilt,0,0)
+      pair.heelRise=lift+(end-heel)*sin(tilt)
+      pair.toeRise=lift+(end-toe)*sin(tilt)
       shoe.position.set(side*lerp(.111,.078,move),end*sin(tilt)+lift+(airborne?.078+.04*side*reach:0),
         z+end*(1-cos(tilt))+side*.024*(1-move)+move*(.056-.014*run))
+      if(plane){
+        shoe.quaternion.premultiply(plane.rotation)
+        // Vertical clearance projects onto the inclined surface normal.
+        shoe.position.y*=plane.rise
+        shoe.position.y+=shoe.position.x*plane.across+shoe.position.z*plane.along
+      }
       target.set(0,ankle,0).applyQuaternion(shoe.quaternion).add(shoe.position)
       const dx=x+side*.091*style.build*cos(twist)-target.x,dz=-side*.091*style.build*sin(twist)-target.z
       // Bring the pelvis down to the reachable workspace of the ankle.
@@ -570,5 +578,7 @@ export function createVisitor(styleIndex,coatRGB,material){
     for(const part of parts)part.geometry.dispose()
     if(!material)surface.dispose()
   }
-  return {root,animate,dispose}
+  return {root,animate,dispose,feet:pairs,
+    get settling(){return pace>.006||jump>.002&&jump<.998}
+  }
 }
