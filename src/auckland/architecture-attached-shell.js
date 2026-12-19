@@ -4,7 +4,7 @@ import {shade} from '../mesh.js'
 import {attachedPlan,attachedSides,edgePart} from './architecture-attached.js'
 import {attachedRoof} from './architecture-attached-roofs.js'
 import {terraceOpenings,terraceCuts} from './architecture-terrace-openings.js'
-import {cutWall} from './architecture-panelling.js'
+import {bead,cutWall} from './architecture-panelling.js'
 import {balcony,distantOpening} from './architecture-loggia.js'
 import {fascia} from './roofs.js'
 
@@ -31,11 +31,15 @@ function shell(b,m,q,skin){
       if(q.french)balcony(b,q,cuts.find(t=>t.french))
       return
     }
-    cutWall(b,e,p,l,r,bottom,h,(front||q.french)&&!b.level,false,full.cut?cuts:[])
+    const boarded=cutWall(b,e,p,l,r,bottom,h,(front||q.french)&&!b.level,false,full.cut?cuts:[])
     if(usable)terraceOpenings(b,m,full)
     if(q.french)balcony(b,q,cuts.find(t=>t.french))
     if(w<.24)return
     b.box(l+.035,(bottom+h)*.5,.024,.081,h-bottom,.081,shade(body,.777))
+    // Return the boxing over the sawn ends at an outside corner.
+    // A straight join between flats already has the next unit's trim.
+    if(boarded&&q.right>=q.wall.w-.002)
+      bead(b,r-.0755,r+.0055,bottom,h,0,.059,shade(body,.777),.721,'stile')
     b.box(0,bottom-.058,.016,w,.128,.059,shade(body,.638))
     if(compound&&usable){
       const high=skin(e.x,e.z)

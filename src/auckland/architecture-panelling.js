@@ -106,6 +106,7 @@ export function weatherSkin(b,p,l,r,bottom,high,colour,cuts,relief){
   }
 }
 
+// Tell the corner trim whether this face has projecting board ends.
 export function cutWall(b,e,p,l,r,bottom,high,street,accent,cuts,folded=false){
   const h=high-bottom
   const id=accent?'batten':p.material,col=accent?p.accent:p.body
@@ -117,7 +118,7 @@ export function cutWall(b,e,p,l,r,bottom,high,street,accent,cuts,folded=false){
   }
   if(id==='siding'&&street&&r-l>.963&&h>.21){
     weatherSkin(b,p,l,r,bottom,high,col,cuts,relief)
-    return
+    return true
   }
   // Stretcher courses and vertical sheets are tied to their datum. A
   // window aperture cannot reset the texture phase on the far jamb.
@@ -140,6 +141,7 @@ export function cutWall(b,e,p,l,r,bottom,high,street,accent,cuts,folded=false){
         brick?veneerUV(p,x,u,a,c):uv,[low,low,top,top])
     })
   }
+  return false
 }
 
 // cutWall sorts the reveals from left to right. Carry that same

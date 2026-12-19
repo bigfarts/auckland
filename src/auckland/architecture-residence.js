@@ -167,8 +167,9 @@ function wall(b,e,p,l,r,bottom,high,street,accent,cuts){
   const w=r-l,h=high-bottom
   const material=accent?'batten':p.material
   const colour=accent?p.accent:p.body
+  let boarded=false
   if(cuts?.length||b.level===0&&material==='siding'&&street)
-    cutWall(b,e,p,l,r,bottom,high,street&&!b.level,accent,cuts||[],!!b.level)
+    boarded=cutWall(b,e,p,l,r,bottom,high,street&&!b.level,accent,cuts||[],!!b.level)
   else if(material==='archBrick'){
     b.face('homeBrick',colour,[l,bottom,0],[r,bottom,0],[r,high,0],[l,high,0],
       veneerUV(p,l,r,bottom,high),[.701,.701,.92,.92])
@@ -182,6 +183,11 @@ function wall(b,e,p,l,r,bottom,high,street,accent,cuts){
   if(b.level===2||w<.48)return
   const trim=material==='archBrick'?0x9b8270:p.trim
   if(!p.brick||p.modern)bead(b,l-.017,l+.085,bottom,high,0,.0875,trim,.721,p.shed?null:'stile')
+  // Physical weatherboards stand 27–34 mm proud. The next wall's
+  // corner trim extends just 17 mm onto this face and may start higher
+  // on a slope. Cap the exposed sawn ends with the other boxing board.
+  // Step behind the next trim where two units share a straight run.
+  if(boarded)bead(b,r-.085,r+.017,bottom,high,0,.081,trim,.721,p.shed?null:'stile')
   if(!p.shed){
     const skirt=(a,c)=>{
       if(c-a>.008)bead(b,a,c,bottom-.046,bottom+.088,0,.107,shade(trim,.807),.834)

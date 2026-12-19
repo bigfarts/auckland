@@ -1044,17 +1044,19 @@ fn paneReflectance(incident: f32, layers: f32) -> f32 {
 }
 `
 
-export const windowView=`
-fn windowView(ray: vec3f, outward: vec3f, toEye: vec3f, gloss: f32) -> vec3f {
-    return windowPlate(ray, outward, toEye, gloss, 0.487f);
-}
-
+// Only domestic windows have a measured opening offset. Other materials
+// keep their existing five-argument shader with no additional calculations.
+function plate(casement){
+  const extra=casement?', offset: vec3f':''
+  const anchor=casement?`let centre = delta - offset;
+    let distance2_ = dot(centre, centre);`:'let distance2_ = dot(delta, delta);'
+  return `
 // A clear, large shop window resolves a finer reflection than old float
 // glass. Even there, always filter the projected footprint of the probe.
-fn windowPlate(ray: vec3f, outward: vec3f, toEye: vec3f, gloss: f32, minLevel: f32) -> vec3f {
+fn windowPlate(ray: vec3f, outward: vec3f, toEye: vec3f, gloss: f32, minLevel: f32${extra}) -> vec3f {
     let side = f32(vec2i(textureDimensions(reflectedStreetMap, 0i)).x);
     let delta = scene.cameraPosition - scene.probeOrigin - viewToWorldRotation() * toEye;
-    let distance2_ = dot(delta, delta);
+    ${anchor}
     let r = normalize(ray);
     var q = r;
     if (distance2_ < 1521f) {
@@ -1084,6 +1086,14 @@ fn windowPlate(ray: vec3f, outward: vec3f, toEye: vec3f, gloss: f32, minLevel: f
     return environment;
 }
 `
+}
+
+export const casementView=plate(true)
+export const windowView=`
+fn windowView(ray: vec3f, outward: vec3f, toEye: vec3f, gloss: f32) -> vec3f {
+    return windowPlate(ray, outward, toEye, gloss, 0.487f);
+}
+`+plate(false)
 
 export const paneReflection=`
 fn paneReflection(ray: vec3f, roughness: f32, toEye: vec3f) -> vec3f {

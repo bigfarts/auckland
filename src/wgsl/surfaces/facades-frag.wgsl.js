@@ -726,7 +726,17 @@ ${Shading.distanceFade}
         colour = mix(colour, fragmentIn.vColor.xyz * (0.216f + 0.091f * sunlit), vec3(0.833f)) * patterned;
         gloss2 = 0.0031f + 0.0032f * dye;
     }
-    var glow = min(vec3f(4.1f), windowView(reflection, outM, fragmentIn.vViewPosition, gloss2));
+    // The angular width of a clear pane’s specular lobe is smaller than a
+    // street probe texel. Filter its projected footprint, retaining extra
+    // diffusion on privacy glass and around bright lamps after dark.
+    let haze = select(scene.nightLevel, 1f, obscureM);
+    // Fade the parallax correction at one distance for this whole opening.
+    // A per-fragment fade across an oblique pane can stretch a roofline or
+    // even reverse the sweep of the image. Keep the reflection ray local.
+    let offset = (spanM * (st.x * opening.x) + upM * (st.y * opening.y))
+        * select(0f, 1f - haze, measured);
+    var glow = min(vec3f(4.1f), windowPlate(reflection, outM, fragmentIn.vViewPosition,
+        gloss2 * haze, 0.487f * haze, offset));
     if (scene.weatherMode < 0.5f) {
         glow = max(glow, vec3f(0.176f, 0.264f, 0.335f) * smoothstep(0.03f, 0.69f, reflection.y));
     }

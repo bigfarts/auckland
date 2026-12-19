@@ -817,7 +817,7 @@ export const housePane=[
   Variables.surfaceFrag, ...viewAndOutput, ...glassDrops, LightFunctions.luminous,
   FacadesFunctions.lampPalette, FacadesFunctions.tenantRandom, FacadesFunctions.tenancy,
   FacadesFunctions.discEnergy, FacadesFunctions.fresnelPower, FacadesFunctions.sunnyPane,
-  LightFunctions.paneReflectance, LightFunctions.exteriorSky, LightFunctions.windowView,
+  LightFunctions.paneReflectance, LightFunctions.exteriorSky, LightFunctions.casementView,
   FacadesFunctions.stockOrigin, FacadesFunctions.homeLayer, FacadesFunctions.furnitureBox,
   FacadesFunctions.fitWall, LightFunctions.transformNormalByInverseViewMatrix, ...irradiance,
   ...lambertLight, ...shadows, FacadesFrag.housePane
@@ -2220,7 +2220,7 @@ export const housePaneUltra=[
   Variables.surfaceFrag, ...viewAndOutput, ...glassDrops, LightFunctions.luminous,
   FacadesFunctions.lampPalette, FacadesFunctions.tenantRandom, FacadesFunctions.tenancy,
   FacadesFunctions.discEnergy, FacadesFunctions.fresnelPower, FacadesFunctions.sunnyPane,
-  LightFunctions.paneReflectance, LightFunctions.exteriorSky, LightFunctions.windowView,
+  LightFunctions.paneReflectance, LightFunctions.exteriorSky, LightFunctions.casementView,
   FacadesFunctions.stockOrigin, FacadesFunctions.homeLayer, FacadesFunctions.furnitureBox,
   FacadesFunctions.fitWall, LightFunctions.transformNormalByInverseViewMatrix, ...irradiance,
   ...lambertLightUltra, ...shadows, FacadesFrag.housePane

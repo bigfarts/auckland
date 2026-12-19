@@ -76,6 +76,11 @@ materials.housePane.onBeforeCompile(shader)
 assert.equal(shader.uniforms.shopStock,shared)
 for(const {fragment} of finishSources('Auckland domestic casements')){
   assert.equal(fragment.match(/var shopStockMap: texture_2d<f32>/g)?.length,1)
+  // Keep night and privacy diffusion, and filter at the actual projected
+  // footprint on clear glass. The fade distance belongs to the opening.
+  assert.match(fragment,/let haze = select\(scene\.nightLevel, 1f, obscureM\)/)
+  assert.match(fragment,/gloss2 \* haze, 0\.487f \* haze, offset\)/)
+  assert.match(fragment,/let centre = delta - offset;\s*let distance2_ = dot\(centre, centre\)/)
 }
 
 // Recesses overlap the glass at jambs and sills. Keep the window tag
@@ -132,6 +137,16 @@ villaSash(b,p,win,-.16)
 roomCoordinates(b,0,p,win)
 const {parts}=b.finish()
 const {u,p:positions}=parts.find(item=>item.id==='housePane')
+// One point on the street must not stretch or reverse across a pane as
+// the probe fades. Reconstruct the shared centre from all three sections
+// using the vertex shader’s dimensions (1/24 m) and fractional UVs.
+for(let i=0,j=0;i<u.length;i+=2,j+=3){
+  const code=Math.floor(u[i+1]/2)-1
+  const width=code%128/24,height=(code>>7)%128/24
+  const x=positions[j]+(.5-u[i]%2)*width
+  const y=positions[j+1]+(.5-u[i+1]%2)*height
+  assert(Math.abs(x-win.x)<.012&&Math.abs(y-win.y)<.012)
+}
 assert.equal(u.length,24)
 assert.equal(u[0],u[8]+32768)
 assert.equal(u[8],u[16])
