@@ -31,6 +31,16 @@ export function treeAxes(data,k,t,form){
   data[k+4]=t.dx*.124;data[k+5]=h;data[k+6]=t.dz*.124
   data[k+8]=(t.yaw===undefined?x:z)*s
   data[k+10]=z*c
+  if(t.branchAngle&&form.startsWith('vault')){
+    // Rotate the scaffold inside the measured ellipse. Rotating the
+    // ellipse itself would push wider crowns off the planting line.
+    const c=Math.cos(t.branchAngle),s=Math.sin(t.branchAngle)
+    for(const i of [k,k+2]){
+      const u=data[i],v=data[i+8]
+      data[i]=c*u-s*v
+      data[i+8]=s*u+c*v
+    }
+  }
   if(t.trim){
     const {nx,nz,scale}=t.trim
     for(let j=k;j<k+12;j+=4){

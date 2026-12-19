@@ -6,10 +6,15 @@ const stands=new Map()
 const index=(x,z)=>Math.floor(x/32)*32768+Math.floor(z/32)
 for(const [id,list] of Object.entries(stemSurvey)){
   const [i,j]=id.split('_').map(Number)
-  for(const [u,v,h,rx,rz,a,dx,dz] of list){
+  for(const [u,v,h,rx,rz,a,dx,dz,branchForm,angle] of list){
     const x=i*1200+u*.01,z=j*1200+v*.01,key=index(x,z)
     if(!stands.has(key))stands.set(key,[])
-    stands.get(key).push({x,z,h:h*.1,rx:rx*.1,rz:rz*.1,yaw:a*.001,dx:dx*.01,dz:dz*.01})
+    const stem={x,z,h:h*.1,rx:rx*.1,rz:rz*.1,yaw:a*.001,dx:dx*.01,dz:dz*.01}
+    if(branchForm!==undefined){
+      stem.branchForm=branchForm
+      stem.branchAngle=angle*(Math.PI/180)
+    }
+    stands.get(key).push(stem)
   }
 }
 

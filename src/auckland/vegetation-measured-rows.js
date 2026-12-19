@@ -55,7 +55,7 @@ export function* fittedAvenues(b,pad,candidates){
     const prior=source.get(root)?.t
     const key=prior?.key??hash(root.x,root.z,6283)
     const ratio=root.rx/root.h
-    const vault=prior?.vault??(ratio>.572?(key>>>5)&1:ratio<.497?4+(key&1):2+((key>>>2)&1))
+    const vault=root.branchForm??prior?.vault??(ratio>.572?(key>>>5)&1:ratio<.497?4+(key&1):2+((key>>>2)&1))
     yield {...root,key,vault,form:'plane',kind:1,light:clamp(prior?.light??10,7,13),
       tagged:true,reference:true,direct:true,beside:true,grove:false}
   }
