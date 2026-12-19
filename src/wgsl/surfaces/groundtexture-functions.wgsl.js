@@ -4,10 +4,12 @@ var<private> mownCover: f32;
 fn leafLustre(surface: ptr<function, PhysicalMaterial>) {
     // A ray skimming a stand of upright blades usually meets another
     // leaf first. Only the exposed tips retain the full grazing glint.
-    let specular = 1f - 0.307f * mownCover;
+    // In bare chipseal, neighbouring stone also screens the sky in
+    // the gaps and cracks. Paint and green lane surfaces cover the pores.
+    let specular = 1f - 0.307f * mownCover - 0.657f * sealOcclusion;
     (*surface).specularColor *= specular;
     (*surface).specularColorBlended *= specular;
-    (*surface).specularF90_ *= 1f - 0.716f * mownCover;
+    (*surface).specularF90_ *= 1f - 0.716f * mownCover - 0.924f * sealOcclusion;
 }
 
 // Road blue is area coverage, not opacity. A lane stripe can be narrower

@@ -390,7 +390,7 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
         body = mix(body, akuAverage, vec3(smoothstep(0.18f, 0.74f, sampleSpan)));
         let toe = (1f - smoothstep(0.06f, 0.179f, around)) * (1f - gutter);
         let seam = 1f - smoothstep(0.006f, 0.057f, min(abs(around - 0.021f), abs(around - 0.224f)));
-        let silt = gutter * (0.096f + 0.307f * seam);
+        let silt = gutter * (0.258f + 0.204f * seam + 0.032f * (0.5f - h.y) * closeUp);
         let damp = mix(vec3f(1f), vec3f(0.76f, 0.74f, 0.673f), vec3(silt));
         body *= damp * (1f - toe * 0.212f - silt);
         reliefMix = 1f - 0.572f * stone;
@@ -408,6 +408,19 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
             let deposit = (0.49f + 0.54f * film) * (0.534f * streak + 0.351f * toe + 0.192f * gutter * seep);
             body *= mix(vec3f(1f), vec3f(0.428f, 0.377f, 0.318f), vec3(deposit * closeUp));
             body *= 1f + 0.166f * (film - 0.545f) * closeUp;
+            // Only kind 3 carries the cast water table. The developed
+            // profile runs from the asphalt seam at 21 mm to the low
+            // point at 224 mm. Slab and driveway tops are untagged.
+            if (gutter > 0f) {
+                let retained = clamp(0.304f + 4.2f * (0.114f - stain) + 0.685f * (0.36f - film)
+                    + 0.297f * seep - 0.421f * chip + 0.171f * (0.5f - h.y), 0f, 1f);
+                let tar = 1f - smoothstep(0.006f, 0.043f, around - 0.021f
+                    + 0.021f * chip - 0.028f * retained);
+                let flow = 1f - smoothstep(0.014f, 0.159f, 0.224f - around
+                    - 0.053f * retained + 0.044f * chip);
+                let residue = min(1f, tar * 0.619f + retained * (0.551f + 0.55f * flow));
+                body *= mix(vec3f(1f), vec3f(0.461f, 0.427f, 0.378f), vec3(residue * closeUp));
+            }
             reliefMix += gutter * closeUp * 0.127f;
             body *= 1f + chip * (0.253f + 0.314f * stone) * closeUp;
             body *= mix(vec3f(1f), vec3f(0.681f, 0.728f, 0.529f), vec3(moss * closeUp));

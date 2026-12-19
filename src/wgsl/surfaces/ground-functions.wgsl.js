@@ -1120,6 +1120,8 @@ fn binderGain_roadbed(uv: vec2f) -> vec3f {
 // Both road finishes share the aggregate and wheel wear model. The
 // lighter variant has no measured height/roughness texture bound.
 const roadFinish=(scan='')=>/* wgsl */ `
+var<private> sealOcclusion: f32;
+
 fn weatheredChip(p: vec2f, uv: vec2f, colour: vec3f, old: vec3f, coating: f32,
                  paint: f32, bareRoad: f32) -> vec3f {
     var binder = colour;
@@ -1127,9 +1129,11 @@ fn weatheredChip(p: vec2f, uv: vec2f, colour: vec3f, old: vec3f, coating: f32,
     let chips = p * 0.534f;
     let grit = stoneLayer(chips, 7f);
     let flecksResult = flecks(p * 0.295f);
-    let patchTone = flecksResult + 0.31f * flecks(p * 0.751f) + 0.117f * flecks(p * 4.684f);
+    let fleckClusters = flecks(p * 4.684f);
+    let patchTone = flecksResult + 0.31f * flecks(p * 0.751f) + 0.117f * fleckClusters;
     let fade = smoothstep(0.418f, 0.946f, patchTone);
-    let weathering = flecks(p * 0.074f) + 0.31f * flecks(p * 0.801f);
+    let mottling = flecks(p * 0.801f);
+    let weathering = flecks(p * 0.074f) + 0.31f * mottling;
     let split = 1f - smoothstep(0.024f, 0.061f, old.y);
     let fleck = wornBinder(grit);
     let rut = 1f - smoothstep(0.723f, 0.984f, coating);
@@ -1155,7 +1159,20 @@ fn weatheredChip(p: vec2f, uv: vec2f, colour: vec3f, old: vec3f, coating: f32,
     let craze = split * smoothstep(0.424f, 0.769f, patchTone) * (0.179f + 0.821f * fine);
     binder *= 1f - 0.684f * craze;
     binder *= clamp(1.765f * coating - 0.765f, 0.511f, 1f);
-    landRoughness = 0.924f - 0.076f * fade - 0.123f * rut;
+
+    // The broad pattern follows the red mask at kerbs, wheel tracks
+    // and patches. Break it into smaller clusters using the depressions
+    // in the scans so that a whole wheel path never fills in uniformly.
+    let pockets = mix(mottling, fleckClusters, 0.32f) + 0.245f * (roadPits - 0.31f);
+    let deposit = smoothstep(0.642f, 0.928f, pockets + 3.125f * (0.095f - old.y)
+        - 0.136f * (fade - 0.5f));
+    let swept = clamp((1f - coating) * 12.7f, 0f, 1f);
+    let polish = swept * (0.46f + 0.54f * fade) * (1f - 0.53f * deposit);
+    let residue = deposit * (0.156f + 0.102f * swept + 0.106f * rut);
+    binder *= 1f + bareRoad * (0.123f * fade - 0.049f - residue);
+    sealOcclusion = bareRoad * clamp(0.19f + 0.173f * roadPits - 0.109f * fade
+        + 0.384f * craze + 0.136f * swept + 0.221f * deposit, 0f, 1f);
+    landRoughness = 0.924f - 0.076f * fade - 0.123f * rut - 0.062f * bareRoad * polish;
 ${scan}
     landSlope = relief(uv, 0f) * mix(0.749f - 0.208f * rut, 0.255f, paint);
     landSlope += relief(chips, 4f) * ((0.118f + 0.302f * roadPits + 0.362f * craze) * fine * (1f - paint));

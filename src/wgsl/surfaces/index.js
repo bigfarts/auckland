@@ -442,8 +442,8 @@ export const surfaces={
     "colour mapped both sky512 smooth CROSSING_CONCRETE":[V.bridgePierFace,F.bridgePierFaceUltra]
   },
   "lambert/Auckland daylight crossing steel lights steel":{
-    "colour both sky256 smooth":[V.bridgePaint,F.bridgeBridgeBox],
-    "colour both sky512 smooth":[V.bridgePaint,F.bridgeBridgeBoxUltra],
+    "colour both sky256 smooth":[V.bridgeBox,F.bridgeBridgeBox],
+    "colour both sky512 smooth":[V.bridgeBox,F.bridgeBridgeBoxUltra],
     "colour sky256 smooth":[V.bridgePaint,F.bridgePaint],
     "colour sky512 smooth":[V.bridgePaint,F.bridgePaintUltra]
   },

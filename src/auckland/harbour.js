@@ -218,12 +218,24 @@ function deck(b,s,t){
     top(Math.min(inner,outer),Math.max(inner,outer),'bridgeSurf',0xd3d7da,0,Math.min(inner,end),Math.max(inner,end))
     const edge=o=>sign*o
     const cap=girderDepth(s),after=girderDepth(t)
-    const band=(outside,a,c,d,e,f,g,k,col)=>{
+    const band=(outside,a,c,d,e,f,g,web,col)=>{
       const points=[p(s,a,d),p(s,c,e),p(t,c===outer?end:c,g),p(t,a===outer?end:a,f)]
       if(outside)points.reverse()
-      b.face('bridgeBox',col,...points,[0,s*.111,1,s*.111,1,t*.111,0,t*.111],[.79,.983,.992,.745])
+      // On the outer web encode the vector to the bottom edge of the
+      // overhang at the same local Z. This also follows the bank, bend
+      // and flared ends. Negative U distinguishes these from plain steel.
+      let uv
+      if(web){
+        const start=p(s,outer,-.47),stop=p(t,end,-.47)
+        uv=[]
+        for(const v of points){
+          const w=(v.z-start.z)/(stop.z-start.z)
+          uv.push(mix(start.x,stop.x,w)-v.x-8,mix(start.y,stop.y,w)-v.y)
+        }
+      }
+      b.face('bridgeBox',col,...points,uv,[.79,.983,.992,.745])
     }
-    band(sign>0,edge(16.33),edge(16.57),-cap,-.479,-after,-.479,0,0x80847d)
+    band(sign>0,edge(16.33),edge(16.57),-cap,-.479,-after,-.479,1,0x80847d)
     band(sign>0,edge(8.12),edge(16.33),-cap,-cap,-after,-after,0,0x555959)
     band(sign>0,edge(7.91),edge(8.12),-.478,-cap,-.48,-after,0,0x858781)
     band(sign>0,outer,outer,-.47,.118,-.47,.118,0,0x989b94)

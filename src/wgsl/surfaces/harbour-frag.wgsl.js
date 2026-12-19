@@ -667,6 +667,51 @@ ${Shading.basis}
     let material = LambertMaterial(diffuseColor.xyz, specularStrength);
 ${Shading.safeNormal}
 ${Shading.directionalSun}
+    // The broad sun map resolves a deck lip only every 20–40 cm. On
+    // the outer webs intersect the light ray with its projected edge
+    // instead. Offsets to the same edge line interpolate across a panel.
+    let offset = fragmentIn.lipOffset;
+    let eye = -(viewToWorldRotation() * fragmentIn.vViewPosition);
+    let dx = dpdx(eye);
+    let dy = dpdy(eye);
+    let edgeX = dx + dpdx(offset);
+    let edgeY = dy + dpdy(offset);
+    let range = length(eye);
+    if (scene.receiveShadow != 0u && range > 17f && dot(offset, offset) > 0f) {
+        let axis = select(edgeX, edgeY, dot(edgeX, edgeX) < dot(edgeY, edgeY));
+        let tangent = axis * inverseSqrt(max(1e-14f, dot(axis, axis)));
+        let ray = scene.solarAxis - tangent * dot(tangent, scene.solarAxis);
+        let projected = cross(tangent, scene.solarAxis);
+        let scale = max(0.0001f, length(projected));
+        let upright = projected * (sign(projected.y) / scale);
+        let gap = dot(offset, upright);
+        let reach = dot(offset, ray) / (scale * scale);
+        let clip = scene.sunClip * vec4f(scene.cameraPosition + eye, 1f);
+        let bound = max(max(abs(clip.x - 0.5f), abs(clip.y - 0.5f)), abs(clip.z - 0.5f));
+        let texels = vec2f(textureDimensions(worldSunMap, 0i));
+        let footprint = (scene.sunClip * vec4f(upright, 0f)).xy * texels;
+        let cell = 1f / max(1f, length(footprint));
+        // The whole strip between that edge and the soffit is behind
+        // solid decking. Fade to the depth map only on its sunlit side.
+        let blend = smoothstep(17f, 23.87f, range) * (1f - smoothstep(0.415f, 0.488f, bound))
+            * (1f - smoothstep(cell, 2f * cell, gap)) * smoothstep(0.11f, 0.28f, abs(projected.y));
+        if (blend > 0f && reach > 0f) {
+            // A finite solar disc, integrated over the receiver pixel.
+            let pixel = 0.6f * (abs(dot(upright, dx)) + abs(dot(upright, dy)));
+            let width = max(0.001f, length(vec2f(pixel, 0.00465f * reach)));
+            let light = smoothstep(-width, width, gap);
+            var clear = 0f;
+            if (light > 0f) {
+                // Retest from just beyond the lip so trees, other structures
+                // and moving vehicles still cast shadows on the steel.
+                let step = (scene.sunClip * vec4f(scene.solarAxis, 0f)).z;
+                let limit = clip.z + step * (reach + 2f * cell / scale);
+                let visible = textureSampleCompareLevel(worldSunMap, worldSunSampler, clip.xy, limit);
+                clear = vehicleShadow(visible * light, scene.cameraPosition + eye, geometryNormal);
+            }
+            directLight.color = directionalLight.color * mix(shadowFactor, clear, blend);
+        }
+    }
     RE_Direct_Lambert(directLight, geometryNormal, material, &reflectedLight);
 ${Shading.diffuseSky}
 ${Shading.localIrradiance}

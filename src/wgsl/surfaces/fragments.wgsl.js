@@ -1432,6 +1432,7 @@ struct FragmentInput {
     @location(2) spanIrradiance: vec4f,
     @location(3) spanPoint: vec3f,
     @location(4) vViewPosition: vec3f,
+    @location(5) lipOffset: vec3f,
     @location(6) vColor: vec4f,
     @location(7) vNormal: vec3f,
     @location(8) vDirectionalShadowCoord: vec4f,

@@ -124,7 +124,7 @@ ${Projection.clipSpace}
 }
 `
 
-export const bridgePaint=`
+const crossingMetal=position=>`
 @vertex
 fn main(vertexIn: VertexInput) -> VertexOutput {
     var vertexOut: VertexOutput;
@@ -138,11 +138,18 @@ fn main(vertexIn: VertexInput) -> VertexOutput {
     vertexOut.spanIrradiance = vertexIn.transfer;
 ${Projection.vertexToView}
     let worldPosition = scene.modelMatrix * vec4f(transformed, 1f);
-    vertexOut.vWorldPosition = worldPosition.xyz;
+    vertexOut.vWorldPosition = ${position};
 ${Projection.sunProjection}
 ${Projection.clipSpace}
 }
 `
+
+export const bridgePaint=crossingMetal('worldPosition.xyz')
+// The spare world-space varying carries the offset to the overhang for
+// box girders only. Rotate the vector without the scene translation.
+export const bridgeBox=crossingMetal(`select(vec3f(0f),
+        (scene.modelMatrix * vec4f(vertexIn.uv.x + 8f, vertexIn.uv.y, 0f, 0f)).xyz,
+        vertexIn.uv.x < 0f)`)
 
 export const bridgePierFace=`
 @vertex

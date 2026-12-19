@@ -834,6 +834,12 @@ export const bridgePaint=[
   HarbourVert.bridgePaint
 ]
 
+export const bridgeBox=[
+  Types.directionalLightShadowSurface, Uniforms.surfaceVert, Attributes.bridgePierFace,
+  Varyings.bridgePaint, Bindings.surfaceVert, LightFunctions.transformNormalByInverseViewMatrix,
+  HarbourVert.bridgeBox
+]
+
 export const bridgePierFace=[
   Types.directionalLightShadowSurface, Uniforms.surfaceVertRock, Attributes.bridgePierFace,
   Varyings.bridgePierFace, Bindings.surfaceVert, LightFunctions.transformNormalByInverseViewMatrix,
