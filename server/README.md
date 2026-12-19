@@ -66,7 +66,7 @@ A shared server is optional. To prefill the field for a deployment, put the endp
 - Treat the entire invitation as private. It contains an initial simulation view and a random 128-bit room ID in the fragment. Anyone with the link can join or reopen the room. Display names are unverified. Origin checks limit browser clients and do not authenticate people.
 - The relay sees network addresses, display names and simulated poses. Other walkers receive names, coat colours, simulated positions and view directions. No GPS, microphone or camera access is needed. There is no built-in account system or persistent movement log.
 - Each person controls their own time, weather and vehicle simulation. Riders show up on maps. Nearby walkers and flyers have animated figures. A distant player stays on the map until you get closer.
-- A single bidirectional stream carries a small introduction and reliable roster changes. Unreliable datagrams carry 28-byte motion samples. The relay attaches player IDs, skips stale updates and batches the latest changes at 20 Hz. Idle clients send a heartbeat. The server disconnects inactive clients after 40 seconds.
+- A single bidirectional stream carries a small introduction and reliable roster changes. Unreliable datagrams carry 28-byte motion samples. The relay attaches player IDs, skips stale updates and batches the latest changes at 20 Hz. The map uses the most recent sample. For smoother motion on screen, the viewer buffers about 100 ms of movement for nearby visitors. It stops at the last known position during a network interruption. Idle clients send a heartbeat. The server disconnects inactive clients after 40 seconds.
 
 ## Verify changes
 
@@ -75,6 +75,8 @@ Run `cargo test --locked` and `cargo clippy --locked --all-targets -- -D warning
 ```sh
 node test/visitor.mjs
 node test/visitor-map.mjs
+node test/visitor-grade.mjs
+node test/visitor-motion.mjs
 URL=http://127.0.0.1:5196/ node test/walk-transport.mjs
 URL=http://127.0.0.1:5196/ node test/walk-multiplayer.mjs
 ```

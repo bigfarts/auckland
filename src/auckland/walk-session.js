@@ -94,7 +94,7 @@ export function readPoses(bytes,known,self,apply){
     const yaw=d.getFloat32(k+24,true),pitch=d.getFloat32(k+28,true)
     if(!(Math.abs(x)<=150000&&Math.abs(z)<=150000&&Math.abs(alt)<=1200&&Math.abs(yaw)<=3.142&&Math.abs(pitch)<=1.571))continue
     member.last=seq
-    apply(id,{x,z,alt,yaw,pitch,mode})
+    apply(id,{x,z,alt,yaw,pitch,mode},seq)
   }
 }
 
@@ -108,6 +108,7 @@ export function walkConnection({url,room,name,pin},{roster,moved,ended}){
   }
   const transport=new WebTransport(url,options)
   let active=true,self,writer,known=new Map(),sending=false,seq=0
+  const started=performance.now()
   const deadline=setTimeout(()=>finish('No response. Check the server address and UDP access.'),14000)
   function finish(reason){
     if(!active)return
@@ -165,10 +166,13 @@ export function walkConnection({url,room,name,pin},{roster,moved,ended}){
   start().catch(failed)
   return {
     leave:()=>finish(''),
-    send(pose){
+    send(pose,time=performance.now()){
       if(!active||!self||sending)return false
       sending=true
-      writer.write(encodePose(++seq,pose)).then(()=>{sending=false},failed)
+      // Use elapsed milliseconds as the sequence. It orders datagrams
+      // across wrap, without sending a wall clock or adding more bytes.
+      seq=Math.max(seq+1,Math.round(time-started))
+      writer.write(encodePose(seq,pose)).then(()=>{sending=false},failed)
       return true
     }
   }

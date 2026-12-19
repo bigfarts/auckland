@@ -133,5 +133,10 @@ try{
   assert.deepEqual(issues,[])
   console.log('Two WebGPU clients passed invitation, opt-in, movement, map, meeting, mobile layout, departure, rejoin and zero WebSockets.')
 }finally{
-  await browser.close()
+  // Close both active WebGPU pages before shutting down the browser.
+  try{
+    await Promise.all(browser.contexts().map(context=>context.close()))
+  }finally{
+    await browser.close()
+  }
 }

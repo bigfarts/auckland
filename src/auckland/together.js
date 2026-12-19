@@ -128,20 +128,20 @@ export function together({view,pose,meet,placeLink,open,redraw,notify}){
     publish(true)
     redraw()
   }
-  function publish(force){
+  function publish(force,now){
     if(!person)return
     const p=pose(),old=lastPose
     if(force||!old||old.mode!==p.mode||Math.abs(old.yaw-p.yaw)+Math.abs(old.pitch-p.pitch)>.001||
         Math.abs(old.alt-p.alt)+range(p,old)>.004){
-      if(connection.send(p))lastPose=p
+      if(connection.send(p,now))lastPose=p
     }
   }
   let nextSend=0,nextList=0
   function frame(now,dt){
     if(!person)return false
-    if(now>=nextSend){publish(false);nextSend=now+50}
+    if(now>=nextSend){publish(false,now);nextSend=now+50}
     if(active()&&now>=nextList){sync();nextList=now+240}
-    return group.people.size||region.traffic.visibleVisitors?group.step(pose(),dt):false
+    return group.people.size||region.traffic.visibleVisitors?group.step(pose(),dt,now):false
   }
   function leave(){
     connection?.leave()
