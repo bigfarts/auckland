@@ -6,7 +6,7 @@ import {noise} from './world.js'
 export function concreteRun(b,mask,size,wide=false){
   const ppm=size/(b.size+4),pixel=1/ppm
   const ox=b.ox-2+.5*pixel,oz=b.oz-2+.5*pixel
-  const apron=.51*pixel
+  const halfCut=.0085*ppm
   return (ax,az,bx,bz,station,pitch,width,way,green=255)=>{
     const dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz)
     const extension=green===255?1.187:.107
@@ -29,17 +29,27 @@ export function concreteRun(b,mask,size,wide=false){
       shades[i]=Math.round(mark<.084?2.5+mark*23:base+
         2.88*noise(way,Math.floor(n/5),126)+2.3*mark)
     }
-    const ix=Math.round(tz*.067*ppm),iz=Math.round(-tx*.067*ppm)
-    const across=(ix+size*iz)*4
-    const ix2=Math.round(tz*.156*ppm),iz2=Math.round(-tx*.156*ppm)
-    const shoulder=(ix2+size*iz2)*4
+    // Project the texel square onto the normal of a 17 mm joint.
+    // Its integrated area is linear in the middle with triangular ends.
+    // Use both edges even when the entire cut fits inside one texel.
+    const major=Math.max(Math.abs(tx),Math.abs(tz)),minor=Math.min(Math.abs(tx),Math.abs(tz))
+    const extent=(major+minor)*.5,flat=(major-minor)*.5
+    const centre=1/major,tip=minor>0?.5*centre/minor:0
+    const edge=(extent+halfCut)*pixel
+    function area(d){
+      if(d>=extent)return 1
+      if(d<=-extent)return 0
+      if(d>flat)return 1-(extent-d)*(extent-d)*tip
+      if(d< -flat)return (extent+d)*(extent+d)*tip
+      return .5+d*centre
+    }
+    const shoulder=berm?4*(Math.round(tz*.156*ppm)+size*Math.round(-tx*.156*ppm)):0
     // Scan only the span between the two side edges of this chord.
     // A boundary or a drive can widen the pour. Follow it to the
     // actual material change, avoiding kerbs, grass and private paving.
     const horizontal=Math.abs(tz)<1e-8,vertical=Math.abs(tx)<1e-8
     const u0=ppm/tx,v0=ppm/tz
     const start=station-first*pitch
-    const edge=apron+.0085
     for(let j=lo;j<=hi;j++){
       const x=ox-ax,z=oz+j*pixel-az
       let left=0,right=size-1
@@ -67,27 +77,22 @@ export function concreteRun(b,mask,size,wide=false){
         const gap=Math.abs(f-n-.5)
         let join=(.5-gap)*pitch
         let tone=shades[n]
-        const side=d<0?-1:1
         // A wide shopfront is cast in bays parallel to the walking
         // line. Carry the transverse scores to the actual parking
         // edge and add only the longitudinal joints within that pour.
-        if(berm&&away>width*.5-.117&&(poured||mask[k+1+side*shoulder]===254)){
+        if(berm&&away>width*.5-.117&&(poured||mask[k+1+(d<0?-shoulder:shoulder)]===254)){
           const strip=away-width*.5
           join=Math.min(join,Math.abs(strip-width*Math.round(strip/width)))
           if(strip>.022)tone+=strip>width?-1:2
         }
-        if(join<.136){
-          // Store the coverage of the saw cut and its trowelled border.
-          // Near the observer one fine texel spans about two centimetres.
-          if(join<edge)tone+=Math.min(30,Math.round((edge-join)*ppm*31))
-          else if(join<edge+.033)tone-=2
-          else tone+=1
+        // Reserve the top 30 codes for coverage. Edge weathering
+        // comes from the existing wider sample of the material boundary.
+        tone=Math.min(14,tone)
+        if(join<edge){
+          const c=join*ppm
+          tone+=Math.round(30*(area(c+halfCut)-area(c-halfCut)))
         }
-        if(away>width*.5-.28){
-          if(mask[k+1+side*across]<green-9)tone+=8
-          else if(mask[k+1+side*shoulder]<green-9)tone+=3
-        }
-        mask[k]=Math.max(1,Math.min(44,tone))
+        mask[k]=Math.max(1,tone)
       }
     }
   }

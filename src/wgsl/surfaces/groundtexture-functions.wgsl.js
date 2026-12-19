@@ -666,24 +666,39 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
         return accessMaterial(xz, path, ids, crack, soil2);
     }
     if (label > 0.745f && ids.z < 0.012f && ids.x < 0.188f) {
-        let tone3 = ids.x * 255f;
+        // The red sample stores the pour tint plus thirty times
+        // the area of a cut. Estimate the surrounding paste with the
+        // boundary mip so a groove does not also age and stain the slab.
+        let scored = ids.x * 255f;
+        let poured = smoothstep(0.08f, 1.51f, scored);
+        var tintBase = min(scored, 14f);
+        var border2 = 0f;
+        if (sharp > 0.83f && scene.focusPatch.z > 0f && poured > 0.001f) {
+            let level2 = log2(max(1f, f32(vec2i(textureDimensions(finePaintMap, 0i)).x) * scene.focusPatch.z
+                    * 0.419f));
+            let across = textureSampleLevel(finePaintMap, finePaintSampler, fineUV + vec2(0.5f), level2).xyz;
+            let close = smoothstep(0.83f, 0.99f, sharp);
+            // A neighbouring driveway can have nearly the same green
+            // value. Its blue finish tag also marks the material change.
+            let border = across.y + across.x - min(0.093f, 4f * across.z);
+            border2 = (1f - smoothstep(0.613f, 0.974f, border)) * close;
+            // A centred cut contributes about 30 * .017 / .419 to this mip.
+            // Unscored pours reach 14. Fade the correction through this
+            // overlap to keep a pale repair from bleaching its neighbour.
+            let tintMean = clamp(across.x * 255f - 1.2f * smoothstep(14f, 19f, scored), 2f, 14f);
+            let trust = close * smoothstep(0.66f, 0.996f, across.y) * smoothstep(10f, 19f, scored);
+            tintBase = mix(tintBase, min(tintBase, tintMean), trust);
+        }
+        let cut = clamp((scored - tintBase) * (1f / 30f), 0f, 1f);
+        let tone3 = tintBase;
         let aged = flecks(xz * 0.397f) + 0.328f * flecks(xz * 2.745f);
         let stain2 = smoothstep(0.713f, 1.19f, aged + 0.116f * soil2 + 0.13f * stemShade);
-        let poured = smoothstep(0.08f, 1.51f, tone3);
-        let cut = smoothstep(14.3f, 35f, tone3);
         let change = clamp((9.6f - tone3) * 0.029f, -0.276f, 0.203f) * poured;
         let oldPour = smoothstep(3.5f, 12f, tone3) * poured;
         let lime = flecks(xz * 0.114f) + 0.438f * flecks(xz * 0.792f);
         let openStone = smoothstep(0.43f, 1.12f, 0.61f * lime + 0.48f * oldPour + 0.22f * aged);
         let sheltered = smoothstep(0.014f, 0.501f, stemShade);
         let wash = clamp(0.34f * stain2 + 0.63f * cut + 0.77f * sheltered, 0f, 1f);
-        var border2 = 0f;
-        if (sharp > 0.83f && scene.focusPatch.z > 0f && poured > 0.001f) {
-            let level2 = log2(max(1f, f32(vec2i(textureDimensions(finePaintMap, 0i)).x) * scene.focusPatch.z
-                    * 0.419f));
-            let across = textureSampleLevel(finePaintMap, finePaintSampler, fineUV + vec2(0.5f), level2).xyz;
-            border2 = (1f - smoothstep(0.613f, 0.974f, across.y + across.x)) * smoothstep(0.83f, 0.99f, sharp);
-        }
         var paste = path * vec3f(0.813f, 0.877f, 0.963f);
         let stone2 = stoneLayer(xz * 0.761f, 7f);
         let washed = clamp(0.48f * openStone + 0.52f * smoothstep(0.411f, 1.066f, 0.467f * soil2 + 0.368f * aged
@@ -707,7 +722,7 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
         paste *= mix(vec3f(1f), vec3f(0.49f, 0.542f, 0.405f), vec3(wash * (0.51f + 0.32f * soil2)));
         paste *= mix(vec3f(1f), vec3f(0.661f, 0.712f, 0.564f), vec3(stain2 * 0.718f));
         paste *= mix(1f, 0.568f + 0.377f * speckle2, washed * reliefWeight);
-        paste *= 1f + change - 0.189f * washed - 0.384f * cut;
+        paste *= (1f + change - 0.189f * washed) * (1f - 0.735f * cut);
         let soaking = smoothstep(0.512f, 1.289f, 0.626f * aged + 0.412f * lime + 0.176f * soil2);
         let edgePatina = border2 * (0.31f + 0.46f * soaking + 0.312f * mineral);
         let dried = mix(0.184f, 0.442f, soaking) * smoothstep(0.714f, 1.043f, soil2);
@@ -717,9 +732,11 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
         paste *= mix(vec3f(1.071f, 1.059f, 1.021f), vec3f(0.893f, 0.874f, 0.863f), vec3(oldPour));
         paste *= 1f - 0.144f * soaking * stain2;
         landSlope += relief(xz * 0.83f, 4f) * (0.224f + 0.537f * washed + 0.22f * fissure) * reliefWeight;
-        var edge4 = vec2f(sy.y, -sy.x) * dpdx(tone3) + vec2f(-sx2.y, sx2.x) * dpdy(tone3);
-        edge4 *= 0.00017f * sign(area) / max(0.0000007f, abs(area));
-        landSlope += clamp(edge4, vec2f(-0.139f), vec2f(0.139f));
+        // Recess the joint, not the transition between two pours.
+        // Limit steepness by magnitude so diagonal edges match axial ones.
+        var groove = vec2f(sy.y, -sy.x) * dpdx(cut) + vec2f(-sx2.y, sx2.x) * dpdy(cut);
+        groove *= 0.0048f * sign(area) / max(0.0000007f, abs(area));
+        landSlope += groove * reliefWeight * inverseSqrt(1f + 24f * dot(groove, groove));
         landRoughness = clamp(0.811f + 0.074f * stain2 + 0.14f * cut - 0.076f * old - 0.092f * inclusions
             * strength, 0.594f, 0.988f);
         return paste;

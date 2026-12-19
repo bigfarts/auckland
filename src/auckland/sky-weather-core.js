@@ -1,3 +1,4 @@
+import {turnWindow,paintColumns,gentlePitch} from './sky-turn.js'
 import {projectLayers,cloudField,iceTurn} from './sky-weather-strata.js'
 import * as T from '../../vendor/three/three.module.js'
 import {asset} from '../materials.js'
@@ -33,6 +34,7 @@ export function createSky(view,quality){
   const pupil=new T.Vector4(),directionGrid=new T.Matrix3(),windowMatrix=new T.Matrix3().multiplyScalar(0)
   const inputs={...w,observer:{value:observer},pathLight,cityGlow,directionGrid:{value:directionGrid},
     mirrorGain:{value:new T.Vector3(1,1,1)},
+    turnAngles:{value:new T.Vector4(0,0,0,0)},turnOffset:{value:0},
     skyWindow:{value:windowMatrix},skyFocus:{value:null},windowShift:{value:pupil},detailedView:{value:false}}
   const type=view.info.hdr?T.HalfFloatType:T.UnsignedByteType
   const n=[1024,1440,1856][quality],size=[256,384,512][quality]
@@ -163,10 +165,18 @@ export function createSky(view,quality){
   // camera's solid angle gets a second pass with longer ray integrations
   // and a full-resolution grid cropped just below the apparent horizon.
   let releaseExposure
-  function drawFocus(still){
-    const look=camera.quaternion
+  let rolling,lastYaw,lastPitch,frameYaw,turning
+  function drawFocus(still,reuse=false){
+    const look=camera.quaternion,{y:yaw,x:pitch}=camera.rotation
+    const turn=Math.abs(Math.sin((yaw-lastYaw)*.5)),tilt=Math.abs(pitch-lastPitch)
+    const rollingView=!still&&(reuse||rolling&&turning)&&cover>.066&&turn>.004&&turn<.24&&
+      tilt<gentlePitch&&camera.fov===fov&&camera.aspect===aspect
+    inputs.turnAngles.value.set(0,0,0,0)
+    inputs.turnOffset.value=0
     if(!still){
       lastLook.copy(look)
+      lastYaw=yaw
+      lastPitch=pitch
       fov=camera.fov
       aspect=camera.aspect
     }
@@ -177,6 +187,7 @@ export function createSky(view,quality){
     z.set(0,0,-1).applyQuaternion(look)
     const crop=y.y>.01?T.MathUtils.clamp(.5-.5*(z.y+Math.abs(x.y)+.032)/y.y,0,1):z.y<0?1:0
     if(crop>.987){
+      if(!still)rolling=undefined
       windowMatrix.multiplyScalar(0)
       return
     }
@@ -205,20 +216,28 @@ export function createSky(view,quality){
       const pixels=Math.min(cap,physical.x*physical.y*density*density*fraction)
       const width=Math.max(64,Math.round(Math.sqrt(pixels*aspect/fraction)))
       const height=Math.max(36,Math.round(pixels/width))
-      if(!focus)focus=surface(width,height,type,'Sky detail')
+      if(!focus)focus=surface(width,height,type,'Sky detail',false,true)
       else if(Math.abs(width-focus.width)>.17*width||Math.abs(height-focus.height)>.17*height){
         focus.setSize(width,height)
       }
       target=focus
+      rolling=rollingView?turnWindow(camera,target.width,target.height,reuse?rolling:null,guardAngle()):undefined
+      if(rolling&&tilt>=rolling.pitchRoom)rolling=undefined
+      if(rolling){
+        const {centre,bottom,span,vertical,first}=rolling
+        inputs.turnAngles.value.set(centre,bottom,span,vertical)
+        inputs.turnOffset.value=first/target.width
+      }
     }
     inputs.skyFocus.value=target.texture
     inputs.detailedView.value=true
-    try{draw(target,skyPass)}
+    try{paintColumns(renderer,target,still?null:rolling,()=>draw(target,skyPass))}
     finally{inputs.detailedView.value=false}
   }
   function photograph(width,height){
     if(closed||!ready||releaseExposure||w.weatherMode.value<.5)return
     const still={width,height}
+    const angles=inputs.turnAngles.value.clone(),offset=inputs.turnOffset.value
     const matrix=windowMatrix.clone(),grid=directionGrid.clone(),texture=inputs.skyFocus.value
     function release(){
       if(releaseExposure!==release)return
@@ -227,6 +246,8 @@ export function createSky(view,quality){
         w.sunOcclusion.value=deferredShade
         deferredShade=undefined
       }
+      inputs.turnAngles.value.copy(angles)
+      inputs.turnOffset.value=offset
       windowMatrix.copy(matrix)
       directionGrid.copy(grid)
       inputs.skyFocus.value=texture
@@ -289,6 +310,9 @@ export function createSky(view,quality){
       shadowEye.copy(eye)
     }
   }
+  function guardAngle(){
+    return .084*Math.min(1,aspect)*Math.sin(Math.min(90,fov)*Math.PI/180)
+  }
   function update(force=false){
     if(closed||releaseExposure)return false
     stars.update()
@@ -330,13 +354,16 @@ export function createSky(view,quality){
       lastMoon.distanceToSquared(w.moonVector.value)>.000017
     const quiet=!jump&&!climateChanged&&motion.lengthSq()<threshold*threshold&&Math.abs(now-stamp)<1.65
     const angle=1.-Math.abs(lastLook.dot(camera.quaternion))
-    const spare=.084*Math.min(1,aspect)*Math.sin(Math.min(90,fov)*Math.PI/180)
+    turning=camera.rotation.y!==frameYaw
+    frameYaw=camera.rotation.y
+    const spare=guardAngle()
     const aligned=angle<spare*spare*.125&&Math.abs(fov-camera.fov)<fov*.034&&Math.abs(aspect-camera.aspect)<aspect*.043
-    if(quiet&&aligned)return false
+    if(quiet&&aligned&&(!rolling||camera.fov===fov&&camera.aspect===aspect&&
+      Math.abs(camera.rotation.x-rolling.pitch)<rolling.pitchRoom&&Math.abs(camera.rotation.z)<=.006))return false
     return offscreen(()=>{
       if(!ready)prepare()
       if(quiet){
-        drawFocus()
+        drawFocus(undefined,true)
         return true
       }
       observer.copy(camera.position)

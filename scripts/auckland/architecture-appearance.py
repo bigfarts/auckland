@@ -237,6 +237,23 @@ def roof_sample(root, p):
     return tuple(map(int, pix)), float(hit.sum() / n), int(high - low), int(n)
 
 
+def core_agrees(root, p, rgb):
+    """Check raw 60 cm pixel centres well inside the registered roof."""
+    core = p.buffer(-2.8)
+    if core.is_empty:
+        return False
+    image, x, z = photo(root, p.bounds)
+    xs = x + (np.arange(image.shape[1]) + 0.5) * 0.6
+    zs = z + (np.arange(image.shape[0]) + 0.5) * 0.6
+    inside = sh.contains_xy(core, xs[None, :], zs[:, None])
+    pixels = image[inside]
+    # Only remove the no-data sentinel. Keep both slopes and their shadows.
+    pixels = pixels[np.any(pixels != 0, axis=1)]
+    if len(pixels) < 32:
+        return False
+    return bool(np.max(np.abs(np.median(pixels, axis=0) - rgb)) <= 10)
+
+
 def split(n):
     return (n >> 16 & 255, n >> 8 & 255, n & 255)
 

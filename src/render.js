@@ -163,7 +163,7 @@ export function rendererFor(canvas,quality,gpu){
     scene.environmentIntensity=.7
   }
   const last=V(9999)
-  const info={hdr,webgpu:gpu.stats}
+  const info={hdr,webgpu:gpu.stats,photographing:false}
   const previousClip=new T.Matrix4(),previousPosition=V(),previousRotation=new T.Quaternion()
   let valid=false,current=0,phase=0
   // High keeps full-resolution history through motion. Light resolves
@@ -187,7 +187,9 @@ export function rendererFor(canvas,quality,gpu){
     const scale=travelTicks>=3?Math.min(1,Math.sqrt((quality?1.6e6:.88e6)/(w*h))):1
     workingSize(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)))
   }
+  let deferredSize
   function resize(factor=1){
+    if(info.photographing){deferredSize=factor;return}
     const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight)
     const dpr=Math.min(window.devicePixelRatio,[1.65,1.65,2][quality],Math.sqrt([1.5e6,3.8e6,8.3e6][quality]/(w*h)))*factor
     const W=Math.max(1,Math.round(w*dpr)),H=Math.max(1,Math.round(h*dpr))
@@ -383,7 +385,23 @@ export function rendererFor(canvas,quality,gpu){
     return history[current]
   }
   // The camera shares framing and aperture sampling across EXR and JPEG.
-  const photo=options=>photograph({renderer,gpu,camera,target,history,draw,quality,hdr,lens,uniforms,sky:view.sky},options)
+  // Direct captures and toolbar saves both borrow the history targets.
+  // A display refresh while a film tile is mapping would resize its
+  // attachment before EXR readback and spoil the remaining exposure.
+  async function photo(options){
+    if(info.photographing)throw Error('A photograph is already in progress')
+    info.photographing=true
+    try{
+      return await photograph({renderer,gpu,camera,target,history,draw,quality,hdr,lens,uniforms,sky:view.sky},options)
+    }finally{
+      info.photographing=false
+      if(deferredSize!=null){
+        const factor=deferredSize
+        deferredSize=undefined
+        resize(factor)
+      }
+    }
+  }
   const view={renderer,gpu,scene,camera,overview,weather,photo,draw,resize,prepareShadow,invalidate:()=>{valid=false},info,uniforms,samples,animate,meter}
   resize()
   let pendingPrograms

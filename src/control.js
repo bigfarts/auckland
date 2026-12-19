@@ -304,7 +304,7 @@ export function controls(view,quality,initial){
     else document.documentElement.requestFullscreen?.().catch(()=>notify('Fullscreen is unavailable'))
   }
   async function capture(format,options={}){
-    if(exporting)return
+    if(exporting||view.info.photographing)return
     const task=new AbortController()
     exporting=task
     if(guide.open)guide.close()
@@ -500,7 +500,7 @@ export function controls(view,quality,initial){
   const drift=V()
   function update(now){
     if(!view.gpu.stats.active)return
-    if(exporting||travelling||atlas.open){last=now;requestAnimationFrame(update);return}
+    if(exporting||view.info.photographing||travelling||atlas.open){last=now;requestAnimationFrame(update);return}
     const dt=clamp((now-last)*.001,0,.09)
     if(view.climate.advance(clamp((now-last)*.001,0,.36)))dirty=true
     climateUI.sync()

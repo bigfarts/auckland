@@ -2,6 +2,7 @@
 // are NZVD metres. Grid columns are x+z*n; the vertical stride is n*n.
 import {surveyRoof} from './architecture-roof-survey.js'
 import {appearanceFor} from './architecture-appearance.js'
+import {surveyTone} from './architecture-colour.js'
 import {boundaryGrid} from './boundary-light.js'
 import {District} from './batch.js'
 import {bridgeClearances,keyOf,unpackSheet} from './archive.js'
@@ -137,7 +138,7 @@ export function lightGrid(region,grid,options,wide,centre){
     const home=kind===1||kind===2||kind===9
     const style=home?null:profile(m)
     const building=home?house:colour(style.body,style.form<=1?.52:.74)
-    const finish=colour(appearanceFor(fid)?.roof??tone,.91)
+    const finish=colour(appearanceFor(fid)?.roof??surveyTone(r,s)??tone,.91)
     const y=id(ground+(wall*.66+top*.34)*.1)
     const low=canopy?y:raised!=null?id(ground):0
     function block(l,high){

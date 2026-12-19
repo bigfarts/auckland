@@ -78,6 +78,8 @@ struct Scene {${weatherFields}
   cityGlow: f32,
   directionGrid: mat3x3f,
   detailedView: u32,
+  turnAngles: vec4f,
+  turnOffset: f32,
   galaxyTable: f32,
   pole: mat3x3f,
 }
@@ -436,7 +438,17 @@ fn seaMist(ray: vec3f) -> SkyLayer {
 }
 
 fn skyRay(coord: vec2f) -> vec3f {
-  if (detailedView()) { return normalize(scene.directionGrid*vec3f(coord, 1.0)); }
+  if (detailedView()) {
+    let band = scene.turnAngles;
+    if (band.z > 0.0) {
+      // Follow the logical left edge as it wraps around the texture.
+      let uv = vec2f(fract(coord.x - scene.turnOffset) - 0.5, coord.y);
+      let a = band.xy + uv*band.zw;
+      let h = cos(a.y);
+      return vec3f(h*cos(a.x), sin(a.y), h*sin(a.x));
+    }
+    return normalize(scene.directionGrid*vec3f(coord, 1.0));
+  }
   let angle = (coord - vec2f(0.5)) * vec2f(6.283185307, 3.141592654);
   let h = cos(angle.y);
   return vec3f(h*cos(angle.x), sin(angle.y), h*sin(angle.x));

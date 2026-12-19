@@ -28,6 +28,7 @@ import {hallRoof} from './architecture-podium.js'
 import {surveyShell} from './architecture-survey-shell.js'
 import {finishNativeRoof,finishPackedRoofs} from './architecture-native.js'
 import {appearanceFor} from './architecture-appearance.js'
+import {surveyTone,finishPackedTones} from './architecture-colour.js'
 import {drawCrowns} from './architecture-roof-crowns.js'
 import {rooftop} from './architecture-rooftop.js'
 import {portStructure} from './architecture-port.js'
@@ -206,7 +207,7 @@ function building(b,s,r){
     if(id===-429541501)graftonBridge(b)
     return
   }
-  const tint=appearanceFor(id)?.roof??swatch
+  const tint=appearanceFor(id)?.roof??surveyTone(r,s)??swatch
   const m={...pathBounds(path,.1,s.x,s.z),id,r,s}
   b.cell(m.x,m.z)
   if(pembridgeHouse(b,id)||waikohanga(b,id)||atkinCorner(b,id)||fickling(b,id))return
@@ -398,6 +399,7 @@ function unpack(i,j,b){
   correctSheds(position,p,n)
   adjustPackedEaves(i,j,p,n,position,uv,rows)
   finishPackedRoofs(i,j,p,n,len,colour,uv,rows)
+  finishPackedTones(i,j,p,n,len,colour,rows)
   if(rows||extra){
     const kept=correctedBlocks(i,j,n,rows||[],extra,position,owner,colour,uv,index,s,len)
     return {position,owner,colour,uv,index:kept}

@@ -1,5 +1,6 @@
 import {nativeRoofs} from './architecture-native-data.js'
 import {appearanceFor} from './architecture-appearance.js'
+import {surveyTone} from './architecture-colour.js'
 import {pick,rand,shade,withSeed} from '../mesh.js'
 import {shadeEave,recess} from './architecture-recess.js'
 import {clamp,noise,hash,within,nearSegment} from './world.js'
@@ -78,7 +79,12 @@ export function finishes(m,period,roof,archive=false){
     material,roof,skin:tiled?'panTiles':'roof'}
   const q=archive?p:coordinatedPaint(m,p)
   const data=appearanceFor(m.id)
-  if(!data)return q
+  // Apply a measured roof only after drawing the original trim and door palette.
+  if(!data){
+    const measured=surveyTone(m.r,m.s)
+    if(measured!=null)q.roof=measured
+    return q
+  }
   const mat={brick:'archBrick',wood:'siding',metal:'batten',concrete:'plaster',stone:'rock'}[data.finish]??q.material
   return {...q,body:data.wall??q.body,material:mat,brick:mat==='archBrick',roof:data.roof??q.roof,
     skin:data.cover==='tile'?'panTiles':data.cover==='iron'?'roof':q.skin}

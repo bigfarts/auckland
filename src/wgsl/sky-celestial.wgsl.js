@@ -27,10 +27,20 @@ fn skySample(d: vec3f) -> vec4f {
   let uv = vec2f(0.5 + atan2(ray.z, ray.x)*0.15915494,
                  0.5 + asin(clamp(ray.y, -1.0, 1.0))*0.31830989);
   let panorama = textureSampleLevel(weatherSky, weatherSkySampler, uv, 0.0);
-  let window = scene.skyWindow * ray;
-  if (window.z <= 0.001) { return panorama; }
-  let q = window.xy / window.z;
-  let edge = min(q, vec2f(1.0) - q);
+  let band = scene.turnAngles;
+  var local: vec2f;
+  if (band.z > 0.0) {
+    // Use the nearest longitude across the panorama seam. Blend out at
+    // the logical edge, never at the physical wrap inside the texture.
+    let azimuth = (fract(uv.x - band.x*0.15915494) - 0.5)*6.283185307;
+    local = vec2f(0.5 + azimuth/band.z, ((uv.y - 0.5)*3.141592654 - band.y)/band.w);
+  } else {
+    let window = scene.skyWindow * ray;
+    if (window.z <= 0.001) { return panorama; }
+    local = window.xy / window.z;
+  }
+  let q = local + vec2f(scene.turnOffset, 0.0);
+  let edge = min(local, vec2f(1.0) - local);
   let margin = min(edge.x, edge.y);
   if (margin <= 0.0) { return panorama; }
 
@@ -69,6 +79,8 @@ const domeFragment = /* wgsl */ `
 struct Scene {
   @align(16) skyWindow: mat3x3f,
   windowShift: vec4f,
+  turnAngles: vec4f,
+  turnOffset: f32,
   lunarTable: f32,
   moonBody: mat3x3f,
   weatherMode: f32,
@@ -178,6 +190,8 @@ struct Scene {
   viewMatrix: mat4x4f,
   skyWindow: mat3x3f,
   windowShift: vec4f,
+  turnAngles: vec4f,
+  turnOffset: f32,
   starPixel: vec2f,
   pole: mat3x3f,
   sunVector: vec3f,

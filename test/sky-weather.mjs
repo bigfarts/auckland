@@ -398,6 +398,8 @@ if(process.env.URL){
         })
         let live,disposed=0,samples=0,aborted=false
         const watch=()=>{
+          if(!info.photographing)throw Error('Frame loop resumed before film readback')
+          if(!samples)view.resize()
           const t=fields.skyFocus.value
           if(t===original||t.name!=='Photographic sky')throw Error('Missing film sky')
           if(!live){
@@ -408,7 +410,12 @@ if(process.env.URL){
           samples++
         }
         const options={edge:580,samples:1,limit:480,progress:watch}
-        const file=await photo(options)
+        const saving=photo(options)
+        // The first exposure owns the tile buffers from metering through
+        // readback. A second request must leave those attachments alone.
+        const second=await photo(options).then(()=>null,error=>error.message)
+        if(second!=='A photograph is already in progress')throw Error('Overlapping exposures')
+        const file=await saving
         const width=live.image.width
         live=null
         const exr=info.hdr?await encoded(await photo({...options,exr:true})):null
@@ -419,7 +426,7 @@ if(process.env.URL){
           if(error.name!=='AbortError')throw error
           aborted=true
         }
-        const restored=fields.skyFocus.value===original&&projection.equals(fields.skyWindow.value)
+        const restored=!info.photographing&&fields.skyFocus.value===original&&projection.equals(fields.skyWindow.value)
         const jpeg=info.hdr?await encoded(file):null
         climate.set({weather:'clear',hours:.5,immediate:true})
         sky.update(true)
