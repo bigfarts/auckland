@@ -8,6 +8,7 @@ import {localStock} from './architecture-stock.js'
 import garageSides from './architecture-garage-data.js'
 import {structureStamp} from './architecture-plan-stamp.js'
 import {adjoiningShells} from './architecture-opening-clearance.js'
+import {drivewayEntry} from './architecture-driveways.js'
 import {courtyardEntry} from './architecture-courts.js'
 import {entryPositions} from './architecture-threshold.js'
 import {localCharacter,characterPeriod,characterDetails} from './architecture-character.js'
@@ -184,6 +185,7 @@ export function frontage(b,m,lines=undefined){
   const result={...fitted,...treatment,neighbours,near,kerb,period:kind,
     number:no?a.number:'',street:road?.name||a?.street||'',suburb:a?.suburb||''}
   if(a)addressRow(region,m,result,lines,addresses)
+  if(result.garage)drivewayEntry(region,m,lines,result)
   cache.set(m.id,result)
   return result
 }

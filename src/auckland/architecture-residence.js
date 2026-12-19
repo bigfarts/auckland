@@ -596,7 +596,8 @@ export function residence(b,m,outline,lines,low,under,roofColour){
         half:layout.door.w*.5+.067}:null
     const depth=party!=null&&party>=height-.226?.046:over
     const wing=layout?.wing?.front
-    const eaves=full&&!inset&&(main||wing&&wing.x===e.x&&wing.z===e.z)?
+    const wingFace=wing&&wing.x===e.x&&wing.z===e.z
+    const eaves=full&&!inset&&(main||wingFace)?
       {e:rim,skin,over:depth,low,high:height,water,header,cuts:pitchStations(rim,skin,header),offset:0}:null
     const accent=p.modern&&!main&&w>=1.14&&noise(cx,cz,p.id+403)<.413
     b.at(cx,low,cz,e.yaw,()=>withSeed(hash(e.cx,e.cz,p.id),()=>{
@@ -612,11 +613,15 @@ export function residence(b,m,outline,lines,low,under,roofColour){
         return
       }
       if((!facade&&!p.shed)&&w>1.384){
-        if(bottom>foot)b.face('far',shade(p.body,.506),[l,foot,0],[r,foot,0],[r,bottom,0],[l,bottom,0])
-        if(b.level===1&&w<=17.6&&visibleReturn(b,e,p,layout)){
+        // Keep the opening and the walkable sill at the mapped end of
+        // a driveway even when it approaches a return from behind.
+        const drive=wingFace&&layout.wing.driveway
+        if(!drive&&bottom>foot)b.face('far',shade(p.body,.506),[l,foot,0],[r,foot,0],[r,bottom,0],[l,bottom,0])
+        if(b.level===1&&(drive||w<=17.6&&visibleReturn(b,e,p,layout))){
           const end=openingPlan(b,e,p,layout,grade,level,height,rows,false,false,null,party,true,eaves)
           visible=true
           service=end
+          if(drive)foundation(b,p,band,l,r,bottom,grade,end.garage,null,false,end.roller)
           cutWall(b,e,p,l,r,bottom,height,false,accent,end.cuts,true)
           openings(b,e,p,layout,end,grade,height,false)
         }else reducedWall(b,p,l,r,bottom,height,rows,accent)
