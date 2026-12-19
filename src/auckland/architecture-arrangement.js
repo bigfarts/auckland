@@ -5,7 +5,7 @@
 // https://construkt.nz/projects/nugget-avenue-terraces
 import {shade} from '../mesh.js'
 import {noise} from './world.js'
-import {bead,facingPanel} from './architecture-panelling.js'
+import {bead,facingPanel,trimBetween} from './architecture-panelling.js'
 import {recess} from './architecture-recess.js'
 
 const cedar=[0x9c7554,0xb5835b,0x94674d,0xbf9268,0xaf7848,0x835d43,0x9f825d]
@@ -81,8 +81,10 @@ function splitBands(b,e,p,plan,base,head,threshold,span,seed){
   // Keep the underlying paint at wall depth until the revealed frame loads.
   if(!b.level&&span>.593)facingPanel(b,divisions,l,r,a,c,id,tone,.037,seed>.53,p)
   const y=upper&&p.brick?a:c
-  bead(b,l-.04,r+.04,y-.063,y+.028,.038,.107,p.trim)
-  if(!b.level)rectangle(b,l,r,y-.088,y-.056,.045,line)
+  trimBetween(divisions,l-.04,r+.04,y-.09,y+.03,.121,(u,v)=>{
+    bead(b,u,v,y-.063,y+.028,.038,.107,p.trim)
+    if(!b.level&&v>l&&u<r)rectangle(b,Math.max(l,u),Math.min(r,v),y-.088,y-.056,.045,line)
+  })
 }
 
 function entryPanels(b,p,e,plan,base,ceiling,seed){
@@ -102,7 +104,7 @@ function entryPanels(b,p,e,plan,base,ceiling,seed){
   if(l>x-.693||r<x+.693||r-l<1.891)return
   facingPanel(b,plan.cuts,l,r,base-.173,head,vertical?'batten':'plaster',shadeA,.041)
   for(const y of [l,r])bead(b,y-.037,y+.037,base-.182,head,.034,.128,p.frame)
-  bead(b,l,r,head-.041,head,.034,.134,p.frame)
+  if(!plan.entry||plan.entry.c<head-.041)bead(b,l,r,head-.041,head,.034,.134,p.frame)
   if(seed>.642){
     const side=x-l>r-x?-1:1
     const room=side<0?x-l:r-x

@@ -4,6 +4,7 @@
 import {shade} from '../mesh.js'
 import {noise} from './world.js'
 import {bead} from './architecture-panelling.js'
+import {wallBracket} from './architecture-entry-fixtures.js'
 import {lamp} from './architecture-canopies.js'
 
 const shell=0xe5e2d6
@@ -117,6 +118,7 @@ export function pavilionHood(b,p,s,head){
     const u=dir===1?r-.114:l+.114
     if(pierced&&dir===sign&&Math.abs(x-u)>.723&&!b.level){
       const d=depth-.277
+      wallBracket(s,u,.074,y,cut)
       b.at(u,0,d*.5+.117,dir*Math.PI*.5,()=>hollowScreen(b,y,cut,d,p.salt,dir))
       b.hit(u,d*.5+.117,.167,d)
     }else{

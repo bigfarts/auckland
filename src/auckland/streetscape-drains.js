@@ -67,28 +67,64 @@ export function grating(b,{x,z,tx,tz,nx,nz},height){
   // table, with a 60 degree contraction cut visible on both slopes.
   // A continuous terrain skin below limits the depth of the sump.
   const cement=noise(x,z,584)>.759?0xa39d8f:0xa7a599
-  panel('kerb',cement,point(-.352,-.632,.008),point(-.352,-.516,.030),
-    point(.352,-.516,.030),point(.352,-.632,.008))
-  // Close the raised collar down into the street skin on all three
-  // exposed edges, preserving the saw cuts across both slopes.
-  panel('kerb',0x716d63,point(-.677,-.632,-.006),point(-.652,-.632,.008),
-    point(.652,-.632,.008),point(.677,-.632,-.006))
+  // Match each concrete bay to its front fascia. A single chord over
+  // the 1.35 m mouth can float above a hollow or cut into a crown.
+  const nose=.008,bed=-.014
+  const rim=[point(-.352,-.632,nose)]
+  function apron(col,p,q,s,t,side){
+    // Preserve the rear edge shared with the grate and saw cuts.
+    // Only subdivide the exposed lip where the seal bends under it.
+    if((p[0]-t[0])**2+(p[2]-t[2])**2>.09**2){
+      const x=(p[0]+t[0])*.5,z=(p[2]+t[2])*.5,y=height(x,z)+nose
+      if(Math.abs(y-(p[1]+t[1])*.5)>.0015){
+        const a=[x,y,z],back=q.map((v,i)=>(v+s[i])*.5)
+        apron(col,p,q,back,a,side)
+        apron(col,a,back,s,t,side)
+        return
+      }
+    }
+    if(side>0){
+      panel('kerb',col,p,q,s,t)
+      rim.push(t)
+    }else{
+      panel('kerb',col,t,s,q,p)
+      rim.unshift(t)
+    }
+  }
+  apron(cement,rim[0],point(-.352,-.516,.030),
+    point(.352,-.516,.030),point(.352,-.632,nose),1)
   for(const side of [-1,1]){
     const cast=(l,r,col,returnEdge=false)=>{
       const edge=(u,v,h)=>point(side*(u===.352?u:u+.57735*(v+.632)),v,h)
       const wing=(a,c,lo,hi)=>{
         const p=edge(l,a,lo),q=edge(l,c,hi)
-        const s=edge(r,c,returnEdge?-.006:hi),t=edge(r,a,returnEdge?-.006:lo)
-        if(side>0)panel('kerb',col,p,q,s,t)
+        const s=edge(r,c,returnEdge?bed:hi),t=edge(r,a,returnEdge?bed:lo)
+        if(a===-.632&&!returnEdge)apron(col,p,q,s,t,side)
+        else if(side>0)panel('kerb',col,p,q,s,t)
         else panel('kerb',col,t,s,q,p)
       }
-      wing(-.632,-.516,.008,.030)
+      wing(-.632,-.516,nose,.030)
       wing(-.516,-.338,.030,.022)
     }
     cast(.352,.401,cement)
     cast(.401,.410,0x504e43)
     cast(.410,.652,cement)
     cast(.652,.677,0x797365,true)
+  }
+
+  // Merge straight runs. Carry the foot below the seal and join the
+  // splayed sides without a slit between adjacent panels.
+  let start=rim[0],foot=point(-.677,-.632,bed)
+  const axis=Math.abs(tx)>Math.abs(tz)?0:2
+  for(let i=1;i<rim.length;i++){
+    const end=rim[i],next=rim[i+1]
+    if(next){
+      const t=(end[axis]-start[axis])/(next[axis]-start[axis])
+      if(Math.abs(end[1]-start[1]-(next[1]-start[1])*t)<1e-7)continue
+    }
+    const toe=next?[end[0],end[1]+bed-nose,end[2]]:point(.677,-.632,bed)
+    panel('kerb',0x716d63,foot,start,end,toe)
+    start=end;foot=toe
   }
 
   // Seat the frame in the channel slot, below the lip of the apron.

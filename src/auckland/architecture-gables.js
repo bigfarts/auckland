@@ -174,7 +174,7 @@ function craftsman(b,p,h,X,peak,span,head,w){
 
 // The visible tail of a rafter follows the same inward slope sample as its
 // outer fascia. On a gable skip the rake, leaving the outriggers above.
-export function rafters(b,e,p,skin,low,head,over,street){
+export function rafters(b,e,p,skin,low,head,over,street,heads){
   if(b.level||!skin.style||e.w<1.536||!p.craft&&!p.cottage||!street&&p.salt%3===0)return
   const {cx,cz,nx,nz,w}=e
   const pitch=p.cottage?.716:.644
@@ -187,6 +187,7 @@ export function rafters(b,e,p,skin,low,head,over,street){
     const y=skin(x,z)
     if(Math.abs(y-low-head)>.143)continue
     const slope=clamp(2*(y-skin(x-.5*over*nx,z-.5*over*nz)),-.146,.08)
+    if(heads?.some(h=>(j+.5)/n>=h.a&&(j+.5)/n<=h.d&&y+Math.min(0,slope)-.305<h.top))continue
     const y0=y-low-.232
     b.line(t,y0,.018,t,y0+slope,tip,.107,.069,trim)
     if(street&&p.craft&&p.salt%4===1)

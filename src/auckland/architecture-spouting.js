@@ -122,7 +122,7 @@ function channel(b,e,a,d,L,R,trim,street,water){
 // of pitch. Keep a true mitred corner open where the next eave meets it.
 function stopEnds(b,water){
   const {runs,profile}=water
-  const lip=profile===round?6:profile===box?5:4
+  const lip=profile.length===round.length?6:profile.length===box.length?5:4
   const g=b.batch('paint'),vertex=V(),normal=V()
   function cap(p,n,sign,tone){
     // A flat pressed end. Share the fan centre and each fold with
@@ -295,6 +295,10 @@ export function outlet(b,e,p,grade,low,water,from,plan,visible){
 
 export function finishSpouting(b,water){
   if(!water?.runs.length)return
+  // A very low eave needs a shallower section. Keep the top fold
+  // and the mitres, lifting every matching outlet with the invert.
+  const lift=water.shallow?(water.invert-.017)*.352:0
+  if(lift)water={...water,profile:water.profile.map(([r,y,v])=>[r,(y+.017)*.648-.017,v])}
   for(const q of water.runs)
     channel(b,q.e,q.a,q.d,q.L,q.R,q.trim,q.street,water)
   if(!b.level)stopEnds(b,water)
@@ -304,7 +308,7 @@ export function finishSpouting(b,water){
   for(const visible of [true,false])for(const run of water.sockets){
     if(run.visible!==visible)continue
     const {e,low,best,receiver}=run
-    const {x,z,t,u,y,h,d}=best
+    const {x,z,t,u,y,d}=best,h=best.h+lift
     if(placed.some(q=>(x-q.x)**2+(z-q.z)**2<.573**2))continue
     placed.push(best)
     b.at(e.cx,low,e.cz,e.yaw,()=>{

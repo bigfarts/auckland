@@ -246,7 +246,18 @@ ${Shading.standardFinish}
 }
 `
 
+export const ribSlope=`
+// Nominal 25 mm flat, 65 mm foot and 29 mm rise. Integrate the two
+// sloping webs over the pixel so subpixel ribs cancel in the distance.
+fn ribSlope(phase: f32, span: f32) -> f32 {
+    let left = sheetJoin(phase + 32.5f/190f, 20f/190f, span);
+    let right = sheetJoin(phase - 12.5f/190f, 20f/190f, span);
+    return (29f / 20f) * (right - left);
+}
+`
+
 export const archIron=`
+${ribSlope}
 @fragment
 fn main(stageData: FragmentInput) -> @location(0) vec4f {
     var fragmentColor: vec4f;
@@ -256,8 +267,17 @@ ${Shading.clearcoat}
     let totalEmissiveRadiance = scene.emissive;
     let sampledDiffuseColor = textureSample(mapMap, mapSampler, fragmentIn.vMapUv);
     diffuseColor *= sampledDiffuseColor;
-    let roofFinishResult = roofFinish(fragmentIn.vColor.xyz, fragmentIn.pitchCoords.xy, fragmentIn.pitchCoords.zw,
-        false);
+    // Use a nominal NZ five-rib cross-section only when the optical
+    // spacing agrees to within 5%. Four repeats make one sheet cover.
+    let ribMM = fragmentIn.vColor.w;
+    let folded = abs(ribMM - 190f) < 9.5f;
+    let phase = fragmentIn.pitchCoords.z * (1000f / select(190f, ribMM, folded));
+    let span = max(0.0001f, fwidth(phase));
+    // Panel wear and laps share the 762 mm mapping used by corrugated iron.
+    let panelX = select(fragmentIn.pitchCoords.z, phase * (0.762f / 4f), folded);
+    let atRoof = vec2f(panelX, fragmentIn.pitchCoords.w);
+    let roofFinishResult = roofFinish(fragmentIn.vColor.xyz, fragmentIn.pitchCoords.xy, atRoof,
+        false, folded);
     diffuseColor = vec4f(diffuseColor.xyz * roofFinishResult, diffuseColor.w);
     let roughnessFactor = scene.roughness;
     let metalnessFactor = scene.metalness;
@@ -271,6 +291,12 @@ ${Shading.clearcoat}
     var mapN = textureSample(normalMapTexture, normalMapSampler, fragmentIn.vNormalMapUv).xyz * 2f - vec3(1f);
     mapN = vec3f(mapN.xy * scene.normalScale, mapN.z);
     normal = normalize(tbn * mapN);
+    if (folded) {
+        let tangent = tbn[0] * inverseSqrt(max(1e-8f, dot(tbn[0], tbn[0])));
+        let foldSlope = ribSlope(phase, span);
+        let textureWear = mapN.y * tbn[1] + 0.045f * mapN.x * tangent;
+        normal = normalize(nonPerturbedNormal + tangent * foldSlope + textureWear);
+    }
 ${Shading.surfaceProperties}
 ${Shading.safeNormalLawn}
 ${Shading.eyeDirection}
@@ -285,8 +311,7 @@ ${Shading.distanceFade}
     var outgoingLight = totalDiffuse + totalSpecular + totalEmissiveRadiance;
     let eyeRoof = normalize(viewToWorldRotation() * fragmentIn.vViewPosition);
     let nRoof = normalize(viewToWorldRotation() * normalize(mix(fragmentIn.vNormal, normal, vec3(0.29f))));
-    let atRoof = fragmentIn.pitchCoords.zw;
-    let crest = sheetJoin(atRoof.x / 0.762f, 0.064f, max(0.0003f, fwidth(atRoof.x) / 0.762f));
+    let crest = sheetJoin(panelX / 0.762f + select(0f, 0.032f, folded), 0.064f, max(0.0003f, fwidth(panelX) / 0.762f));
     let crimp = sheetJoin(atRoof.y / 7.196f, 0.022f, max(0.0003f, fwidth(atRoof.y) / 7.196f));
     let inputLux = dot(reflectedLight.directDiffuse, vec3f(0.225f, 0.68f, 0.095f));
     let expected = dot(max(vec3f(0.001f), diffuseColor.xyz) * scene.solarFlux, vec3f(0.225f, 0.68f, 0.095f))

@@ -1,9 +1,11 @@
-// Exercise the same WGSL functions as the sea and film passes with small,
+// Exercise the same WGSL functions as scene materials and film passes with small,
 // deterministic input textures. No downloaded shader library or build step.
 import {fileURLToPath} from 'node:url'
 import {waveField,waveHeight,waveSlopes} from '../src/wgsl/waves.wgsl.js'
 import {contactLight,depthNormal} from '../src/wgsl/contact-light.wgsl.js'
 import {viewDepth} from '../src/wgsl/film.wgsl.js'
+import {sheetJoin} from '../src/wgsl/surfaces/street-functions.wgsl.js'
+import {ribSlope} from '../src/wgsl/surfaces/facades-frag.wgsl.js'
 
 const vertex=/* wgsl */`
 @vertex
@@ -113,8 +115,27 @@ fn main(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
   return {vertex,fragment,block,textures}
 }
 
+function foldedIron(){
+  const fragment=/* wgsl */`
+struct CrossSection {
+  span: f32,
+}
+@group(0) @binding(1) var<uniform> section: CrossSection;
+${sheetJoin}
+${ribSlope}
+@fragment
+fn main(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
+  let phase = (pixel.x - 380.0) / 190.0;
+  let slope = ribSlope(phase, section.span / 190.0);
+  return vec4f(0.5 + slope * 0.3, 0.0, 0.0, 1.0);
+}
+`
+  const block={binding:1,byteLength:4,fields:[{name:'span',offset:0}]}
+  return {vertex,fragment,block,textures:[]}
+}
+
 export function shaders(prefix=''){
-  const cases={water,contact6:()=>contact(6),contact12:()=>contact(12),contact16:()=>contact(16)}
+  const cases={water,contact6:()=>contact(6),contact12:()=>contact(12),contact16:()=>contact(16),foldedIron}
   const result={}
   for(const [name,make] of Object.entries(cases))if(name.startsWith(prefix))result[name]=make()
   if(!Object.keys(result).length)throw Error('Unknown WebGPU probe '+prefix)

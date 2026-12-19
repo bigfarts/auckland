@@ -44,6 +44,9 @@ In selected areas the original 7.5 cm imagery and LiDAR support adjustments to b
 
 The residential roof colour study uses the same 2024–25 Auckland Council imagery resampled at 60 cm, checked against the original 7.5 cm source where available. Matching uses LINZ NZ Building Outlines and building classifications that include OpenStreetMap contributions.
 
+The shader uses the dimensions in Metalcraft Roofing’s MC760 drawing as a reference for folded steel when the observed rib pitch is close to 190 mm. This approximates the surface and does not identify a particular product on a building.
+https://www.metalcraftgroup.co.nz/media/544146/loadspan-and-fixing-tables-mc760_19sept25.pdf
+
 Local street centre lines use these aerial photographs sampled at 60 cm, aligned with OpenStreetMap roads. The viewer estimates continuous and dashed sections from their contrast, width and spacing. Shadows, worn markings, changes to the street and the mapped road axis can all affect the result. The nominal 3 m stroke and 7 m gap follow the NZ Transport Agency Traffic Control Devices Manual, part 5.
 https://www.nzta.govt.nz/assets/resources/traffic-control-devices-manual/docs/part-5-traffic-control-devices-for-use-between-intersections.pdf#page=81
 

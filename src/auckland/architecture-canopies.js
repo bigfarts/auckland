@@ -3,6 +3,7 @@
 // of the building. All roof pieces use metre scale and close at the ends.
 import {clamp,shade} from '../mesh.js'
 import {spandrel,turned} from '../porch.js'
+import {wallBracket} from './architecture-entry-fixtures.js'
 import {recess} from './architecture-recess.js'
 import {bead} from './architecture-panelling.js'
 
@@ -151,8 +152,10 @@ export function leanVeranda(b,p,s){
   const {x,y,l,r,depth:d,room}=s
   const span=r-l,c=(l+r)*.5,edge=d+.194
   const detail=!b.level
-  const ridge=y+Math.min(3.239,room-.046)
-  const top=Math.min(y+2.739,ridge-.363)
+  // The top flashing rises above the ridge and the front bearer hangs
+  // 271 mm below the fall. Shallow the pitch between the two on low walls.
+  const ridge=y+Math.min(3.239,room-.158)
+  const top=Math.min(y+2.739,Math.max(y+(s.leaf??0)+.288,ridge-.363))
   const frame=top-.096
   const a=l-.159,q=r+.159
   const hip=p.salt%5!==0&&span>=4.176
@@ -296,14 +299,14 @@ export function hood(b,p,s){
   const c=(l+r)*.5,span=r-l
   const width=span+.223
   const frame=old?p.trim:p.frame
-  const high=y+clamp(room-.233,2.094,old?2.699:2.441)
+  const high=y+Math.max(clamp(room-.233,2.094,old?2.699:2.441),(s.leaf??0)+(p.modern?.178:.144))
   const rise=clamp(room-(high-y)-.067,.163,old?.617:.498)
   const gable=!p.modern&&room>=2.715&&p.salt%4!==3
   const outer=d+.138
   recess(b,p.receiver,c,high-.031,width,.113,.39,.467)
   if(gable)pitched(b,p,c-width*.5,c+width*.5,high,y,outer,rise,detail)
   else{
-    const thick=p.modern?.204:.128
+    const thick=Math.min(p.modern?.204:.128,2*(room-(high-y)-.043))
     b.box(c,high,outer*.5,width,thick,outer+.076,frame)
     if(detail){
       const lining=p.modern?p.accent:p.trim
@@ -317,6 +320,7 @@ export function hood(b,p,s){
     if(!p.modern){
       if(detail){
         const a=high-.106,v=.142
+        wallBracket(s,u,.048,a-.531)
         b.box(u,a-.253,v,.09,.508,.099,p.trim)
         b.line(u,a-.482,v,u,a-.013,outer-.079,.077,.089,p.trim)
         b.box(u,a-.016,outer*.5,.094,.079,outer-.037,p.trim)
@@ -324,6 +328,7 @@ export function hood(b,p,s){
     }else if(Math.abs(u-x)>.736&&p.salt%5!==2&&!s.turn){
       // A framed entrance, recessed in a cedar or painted metal return.
       const h=high-y-.017
+      if(detail)wallBracket(s,u,.045,y)
       const colour=p.salt%2?p.frame:p.accent
       b.box(u,y+h*.5,.219,.089,h,.428,colour)
       b.box(u,y+h*.5,outer-.083,.094,h,.097,p.frame)

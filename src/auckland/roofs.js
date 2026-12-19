@@ -7,6 +7,7 @@ import {clamp} from './world.js'
 import {fold,flashing} from './architecture-crimp.js'
 import {measuredHeight,measuredRoof,pitchedEave,vergeCap} from './architecture-ridges.js'
 import {gableLaps} from './architecture-gables.js'
+import {rimPoint,lintelReturn} from './architecture-lintels.js'
 import {gutterRun,catchment} from './architecture-spouting.js'
 import {nativeProjection} from './architecture-native.js'
 import {recoverRoof} from './architecture-recovery.js'
@@ -273,11 +274,9 @@ export function roof(b,outline,voids,lines,wall,peak,style,colour,detail,skin='r
   }
   return height
 }
-export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth=null,home=null,header=null,course=null,water=null){
-  const {x,z,u,v,w,nx,nz}=e
+export function pitchStations(e,h,header){
+  const w=e.w
   let split=e.pitchBreaks??(h.bends?h.bends(e):breaks(e,h.planes))
-  const over=depth??(flat?.063:.264)
-  const left=e.left||[nx,nz],right=e.right||[nx,nz]
   // A door near the low end of a raking fascia may fit the actual
   // gable but intersect the standard 198 mm board. Taper only the
   // board return over the jambs. The surveyed roof stays continuous.
@@ -289,27 +288,29 @@ export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth
     }
     split.sort((a,b)=>a-b)
   }
-  const at=t=>{
-    const ax=x+(u-x)*t,az=z+(v-z)*t
-    const dx=over*(left[0]+t*(right[0]-left[0]))
-    const dz=over*(left[1]+t*(right[1]-left[1]))
-    const y=h(ax,az)
-    // Continue the slope past its measured wall. On a convex corner the
-    // same miter and inward sample on either edge give a single eave point.
-    const slope=enable&&!flat?clamp(2*(y-h(ax-dx*.5,az-dz*.5)),-.146,.08):0
-    const outer=y+slope
+  return split
+}
+export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth=null,home=null,header=null,course=null,water=null,eaves=null){
+  const {w,nx,nz}=e
+  const split=eaves?.cuts??pitchStations(e,h,header),heads=eaves?.heads
+  const over=depth??(flat?.063:.264)
+  const at=i=>{
+    const t=split[i]
+    const point=eaves?.points?.[i]??rimPoint(e,h,over,t,enable&&!flat)
+    const {y,outer}=point
     let bottom=flat?.147:.198
     if(header&&t>0&&t<1){
       const alpha=clamp(1-(Math.abs((t-.5)*w-header.x)-header.half)/.267,0,1)
       const slim=clamp(Math.min(y,outer)-header.top,.034,bottom)
       bottom+=alpha*(slim-bottom)
     }
-    return {x:ax,z:az,y,u:ax+dx,v:az+dz,outer,bottom}
+    point.bottom=bottom
+    return point
   }
   const pitched=enable&&!flat&&over>.16&&h.eaveCover
   let a=at(0),previous
   for(let i=1;i<split.length;i++){
-    const d=at(split[i])
+    const d=at(i)
     if(a.y>y+.001||d.y>y+.001){
       const l=split[i-1]*w,r=split[i]*w
       const physical=home&&lining==='siding'&&!b.level&&gableLaps(b,e,l,r,a.y,d.y,y,home,col)
@@ -324,14 +325,17 @@ export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth
     if(enable){
       const H=flat?.131:0
       h.flashing??=flashing(h.colour,h.skin==='panTiles',1.014)
-      b.face('paint',trim,[a.x,a.y-a.bottom,a.z],[d.x,d.y-d.bottom,d.z],
-        [d.u,d.outer-d.bottom,d.v],[a.u,a.outer-a.bottom,a.v],null,[.226,.226,.672,.672])
-      // Above a recessed shopfront the wall starts at the ceiling.
-      // Return the back of the fascia up to the measured roof slope.
-      if(e.exposedHeel)b.face('paint',trim,[d.x,d.y-d.bottom,d.z],[a.x,a.y-a.bottom,a.z],
-        [a.x,a.y,a.z],[d.x,d.y,d.z],null,[.226,.226,.38,.38])
-      b.face('paint',trim,[a.u,a.outer-a.bottom,a.v],[d.u,d.outer-d.bottom,d.v],
-        [d.u,d.outer+H,d.v],[a.u,a.outer+H,a.v],null,[.48,.48,.739,.739])
+      const tapered=heads&&lintelReturn(b,trim,a,d,split[i-1],split[i],heads,H)
+      if(!tapered){
+        b.face('paint',trim,[a.x,a.y-a.bottom,a.z],[d.x,d.y-d.bottom,d.z],
+          [d.u,d.outer-d.bottom,d.v],[a.u,a.outer-a.bottom,a.v],null,[.226,.226,.672,.672])
+        // Above a recessed shopfront the wall starts at the ceiling.
+        // Return the back of the fascia up to the measured roof slope.
+        if(e.exposedHeel)b.face('paint',trim,[d.x,d.y-d.bottom,d.z],[a.x,a.y-a.bottom,a.z],
+          [a.x,a.y,a.z],[d.x,d.y,d.z],null,[.226,.226,.38,.38])
+        b.face('paint',trim,[a.u,a.outer-a.bottom,a.v],[d.u,d.outer-d.bottom,d.v],
+          [d.u,d.outer+H,d.v],[a.u,a.outer+H,a.v],null,[.48,.48,.739,.739])
+      }
       if(!pitched||!pitchedEave(b,e,a,d,h)){
         b.face('paint',h.flashing,[a.u,a.outer+H,a.v],[d.u,d.outer+H,d.v],
           [d.x,d.y+H+.007,d.z],[a.x,a.y+H+.007,a.z],null,[.76,.76,1,1])
@@ -347,9 +351,11 @@ export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth
         if(gutter){
           gutterRun(b,e,a,d,i===1,i+1===split.length,h.flashing,!!home,water)
         }else if(!b.level){
-          const size=Math.min(.061,.67*Math.min(a.bottom,d.bottom))
-          b.line(a.u+nx*.031,a.outer-a.bottom*.56,a.v+nz*.031,
-            d.u+nx*.031,d.outer-d.bottom*.56,d.v+nz*.031,size,.073,trim)
+          // Keep the cover strip within the shallower fascia board.
+          const size=Math.min(tapered?.036:.061,.67*Math.min(a.bottom,d.bottom))
+          const drop=tapered?.184:.56
+          b.line(a.u+nx*.031,a.outer-a.bottom*drop,a.v+nz*.031,
+            d.u+nx*.031,d.outer-d.bottom*drop,d.v+nz*.031,size,.073,trim)
         }
       }
     }

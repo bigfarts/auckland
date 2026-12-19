@@ -67,9 +67,25 @@ only the small generated JS module.
   attributes and the indirect lighting grid read the same result.
 * `nativeRoofs` stores signed millimetres and optional cross-rib orientation
   and colour. A reserved U band in `archIron` separates the measured map
-  frequency from the panel, join and screw coordinates. It adds no samplers,
+  frequency from the panel coordinates. It adds no samplers,
   attributes or shader variants. The generator limits the plan diameter so
   the unscaled U never crosses into an adjacent band. Tiles follow the
   measured slope with a row repeat in metres. Distant tile roofs keep the
   shared aerial shading and skip steel highlights. Packed corrections only
   touch verified roof attribute ranges and require the original XYZ digest.
+
+## Folded steel shading
+
+For measured metal spacing within 5% of 190 mm, the close roof shader
+estimates the surface normals from a trapezoidal profile. The dimensional
+reference is the [Metalcraft MC760 drawing](https://www.metalcraftgroup.co.nz/media/544146/loadspan-and-fixing-tables-mc760_19sept25.pdf).
+A nominal period has a 25 mm flat crest, 65 mm base and a 29 mm rise.
+The four repeats per sheet scale together to the observed pitch so that
+fasteners and laps stay on the crests. This is an approximation. The imagery
+cannot establish the installed product, fastener positions or exact rib shape.
+Unmeasured roofs and other pitches retain their existing shading.
+
+The normal calculation integrates the sloping faces over a pixel. Run
+`node test/folded-iron.mjs` in a WebGPU-capable environment to check the
+shader against height differences across the same footprint, from a
+quarter of a millimetre up to a whole sheet.

@@ -44,11 +44,19 @@ function bulkhead(b,x,y,z,body,diffuser,guard){
   if(guard)for(let i=-1;i<=1;i++)block(b,x,y+i*.043,z+.011,.173-.022*Math.abs(i),.009,.023,body)
 }
 
-function sconce(b,p,x,y,base){
+// Outside width and height above the optical axis for each housing.
+const lightWidth=[.194,.196,.095,.152]
+const lightHeight=[.157,.098,.137,.121]
+function sconceStyle(p){
   const key=(p.salt>>2)%8
   const old=p.old&&!p.pavilion
-  const form=old&&key<4?0:!p.modern&&(key===5||key===4||!old&&key<2)?1:
+  return old&&key<4?0:!p.modern&&(key===5||key===4||!old&&key<2)?1:
     p.modern&&key%2?2:3
+}
+
+function sconce(b,p,x,y,base,form){
+  const key=(p.salt>>2)%8
+  const old=p.old&&!p.pavilion
   const tone=(!old&&key===6)?nickel:steel[(p.salt>>3)%steel.length]
   const diffuser=opal[(p.salt>>1)%opal.length]
   const z=form===0?.204:form===1?.174:.21
@@ -115,9 +123,52 @@ function button(b,p,x,y){
   }
 }
 
+// Wall brackets occupy the same strip as lamps and house numbers. Record
+// only the wall return of an actual support, leaving outer posts alone.
+export function wallBracket(s,x,half,low,high=Infinity){
+  s.brackets??=[]
+  s.brackets.push({l:x-half,r:x+half,low,high})
+}
+
+// Stay on the intended pier where possible. A horizontal shift clears a
+// post and a lower fixing point can tuck the fitting beneath a knee brace.
+// The other pier is a fallback when the first is entirely occupied.
+function fitFixture(brackets,x,reach,want,other,shape){
+  let best
+  for(const q of [want,other]){
+    const f=shape(q)
+    if(!f)continue
+    const {d,h,minY,halfHeight,w}=f
+    const k=w*.5,side=q.side
+    const start=reach+k,stop=Math.min(1.219,reach+q.width-k)
+    if(stop<start)continue
+    const aim=x+side*clamp(reach+d,start,stop)
+    if(!brackets)return {x:aim,y:h,width:w,slot:q}
+    const tryAt=u=>{
+      const radius=(u-x)*side
+      if(radius<start-1e-7||radius>stop+1e-7)return
+      let y=h
+      for(const b of brackets){
+        if(b.r<=u-k-.028||b.l>=u+k+.028||b.high<=y-halfHeight-.047)continue
+        y=Math.min(y,b.low-halfHeight-.05)
+      }
+      if(y<minY)return
+      const score=Math.abs(u-aim)+(h-y)*.77+(q===want?0:.164)
+      if(!best||score<best.score)best={x:u,y,width:w,slot:q,score}
+    }
+    tryAt(aim)
+    if(best?.score===0)break
+    for(const b of brackets){
+      tryAt(b.l-k-.033)
+      tryAt(b.r+k+.033)
+    }
+  }
+  return best
+}
+
 // Keep a safe margin at corners and window architraves. A narrow terrace
 // often only has a bell, leaving the address on the front letter box.
-export function entryFurniture(b,p,front,s,hole,cuts=[]){
+export function entryFurniture(b,p,front,s,hole,cuts=[],brackets){
   if(b.level)return
   const {x,y,room}=s
   const reach=hole?.high?.84:hole?p.old?.661:.626:p.old?.831:.692
@@ -139,21 +190,26 @@ export function entryFurniture(b,p,front,s,hole,cuts=[]){
   // The falling side of a gable can be lower than the lintel by the
   // time it reaches the sconce. Keep the fixture and its bracket below
   // the fascia, and omit it on low returns and narrow recesses.
-  const fitted=wall&&light.width>.223&&room>2.187
-  if(fitted){
-    const u=x+light.side*(reach+Math.min(light.width*.5,.146+.027*(p.salt%4)))
-    const h=Math.min(room-.437,1.784+.086*((p.salt>>4)%5))
-    sconce(b,p,u,y+h,y)
-  }
+  const style=sconceStyle(p)
+  const lamp=wall&&light.width>.223&&room>2.187&&fitFixture(brackets,x,reach,light,light===larger?smaller:larger,q=>{
+    if(q.width<=.223)return
+    const h=y+Math.min(room-.437,1.784+.086*((p.salt>>4)%5))
+    return {h,w:lightWidth[style],d:Math.min(q.width*.5,.146+.027*(p.salt%4)),minY:y+1.538,halfHeight:lightHeight[style]}
+  })
+  if(lamp)sconce(b,p,lamp.x,lamp.y,y,style)
   const number=front.number
   if(number&&number.length<=6&&larger.width>.18){
     const slot=only||p.salt%4||smaller.width<.212?larger:smaller
-    const width=Math.min(slot.width-.014,.493)
-    const u=x+slot.side*(reach+Math.min(slot.width*.5,Math.max(.16,.074+.0395*number.length)))
-    if(width>.169&&width/number.length>.054){
-      const h=Math.min(room-.531,fitted&&slot===light?1.373+.021*(p.salt%6):1.503+.048*(p.salt%5))
-      plate(b,p,u,y+h,width,String(number))
-    }
+    const fit=limit=>fitFixture(brackets,x,reach,slot,slot===larger?smaller:larger,q=>{
+      const n=number.length
+      const w=Math.min(q.width-.014,limit,.126+.079*n)
+      if(w<=.169||w/n<=.054)return
+      const same=lamp&&lamp.slot===q
+      const h=y+Math.min(room-.531,lamp&&q===light?1.373+.021*(p.salt%6):1.503+.048*(p.salt%5))
+      return {h:same?Math.min(h,lamp.y-.289):h,w,d:Math.min(q.width*.5,Math.max(.16,.074+.0395*n)),minY:y+1.176,halfHeight:.081}
+    })
+    const board=fit(.493)||fit(Math.max(.174,.048+.057*number.length))
+    if(board)plate(b,p,board.x,board.y,board.width,String(number))
   }
   if(hole)button(b,p,hole.r+.032,y+1.237+.027*((p.salt>>1)%4))
 }

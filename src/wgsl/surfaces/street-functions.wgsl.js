@@ -521,7 +521,7 @@ fn roofPosition(p: vec2f) -> vec2f {
 `
 
 export const roofFinish=`
-fn roofFinish(base: vec3f, place: vec2f, q: vec2f, tiles: bool) -> vec3f {
+fn roofFinish(base: vec3f, place: vec2f, q: vec2f, tiles: bool, folded: bool) -> vec3f {
     var adjustedBase_2 = base;
     let p = roofPosition(place);
     let px = clamp(fwidth(q), vec2(0.0003f), vec2(16f));
@@ -535,7 +535,7 @@ fn roofFinish(base: vec3f, place: vec2f, q: vec2f, tiles: bool) -> vec3f {
     let pitch = sheetNoise(vec2f(floor(q.x / 0.762f), q.y * 0.16f));
     var age = 0.897f + 0.282f * (worn - 0.5f) + 0.188f * (section - 0.5f);
     if (!tiles) {
-        let panel = sheetJoin(q.x / 0.762f, 0.046f, px.x / 0.762f);
+        let panel = sheetJoin(q.x / 0.762f + select(0f, 0.023f, folded), 0.046f, px.x / 0.762f);
         let lap = sheetJoin(q.y / 7.196f, 0.022f, px.y / 7.196f);
         let hem = sheetJoin(q.y / 7.196f + 0.022f, 0.01f, px.y / 7.196f);
         let seam = sheetJoin(q.x / 4.572f, 0.013f, px.x / 4.572f);
@@ -546,8 +546,9 @@ fn roofFinish(base: vec3f, place: vec2f, q: vec2f, tiles: bool) -> vec3f {
         if (closeUp > 0f) {
             let run = sheetNoise(q * vec2f(16.17f, 0.475f));
             let oxidized = sheetNoise(q * vec2f(75.14f, 3.259f));
-            let screw = sheetJoin(q.x / 0.2286f, 0.082f, px.x / 0.2286f) * sheetJoin(q.y / 1.171f, 0.016f,
-                px.y / 1.171f);
+            let spacing = select(0.2286f, 0.762f / 4f, folded);
+            let screw = sheetJoin(q.x / spacing + select(0f, 0.041f, folded), 0.082f, px.x / spacing)
+                * sheetJoin(q.y / 1.171f, 0.016f, px.y / 1.171f);
             age += closeUp * (0.162f * (run - 0.5f) + 0.104f * (oxidized - 0.5f) - 0.363f * screw);
             adjustedBase_2 = mix(adjustedBase_2, vec3f(0.203f, 0.085f, 0.036f) * (0.471f + luma),
                 vec3(closeUp * 0.28f * smoothstep(1.21f, 1.54f, run + 0.614f * oxidized

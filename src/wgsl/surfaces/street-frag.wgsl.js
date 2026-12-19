@@ -1351,7 +1351,7 @@ ${Shading.clearcoat}
     let sampledDiffuseColor = textureSample(mapMap, mapSampler, fragmentIn.vMapUv);
     diffuseColor *= sampledDiffuseColor;
     let roofFinishResult = roofFinish(fragmentIn.vColor.xyz, fragmentIn.pitchCoords.xy, fragmentIn.pitchCoords.zw,
-        true);
+        true, false);
     diffuseColor = vec4f(diffuseColor.xyz * roofFinishResult, diffuseColor.w);
     let roughnessFactor = scene.roughness;
     let metalnessFactor = scene.metalness;

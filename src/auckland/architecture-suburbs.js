@@ -5,6 +5,7 @@ import {shade} from '../mesh.js'
 import {noise,clamp} from './world.js'
 import {bead,facingPanel} from './architecture-panelling.js'
 import {recess} from './architecture-recess.js'
+import {wallBracket} from './architecture-entry-fixtures.js'
 import {lamp} from './architecture-canopies.js'
 
 const enamel=[0xebe9d9,0xf2efe4,0xe7e6dc,0xe8eadf,0xf8f7f2]
@@ -180,8 +181,12 @@ function flatCap(b,p,s,h,d){
   const graphite=smooth?iron:p.frame
   const timber=smooth||p.eraStyle==='ranch'
   const soffit=timber?p.stain:p.trim
-  b.box(c,h-.011,d*.5,w,.174,d+.072,graphite)
-  b.box(c,h+.076,d*.5,w+.072,.036,d+.124,shade(graphite,.81))
+  // Fit the top fold under a sloping barge while keeping the soffit
+  // datum, recessed light and bracket positions fixed.
+  const top=s.capLimit<h+.094?Math.max(h-.057,s.capLimit-.068):h+.094
+  const base=h-.098
+  b.box(c,(base+top-.018)*.5,d*.5,w,top-base-.018,d+.072,graphite)
+  b.box(c,top-.018,d*.5,w+.072,.036,d+.124,shade(graphite,.81))
   b.box(c,h-.104,d*.5,w-.074,.042,d-.036,soffit)
   if(b.level)return
   if(timber)for(let u=l+.093;u<r;u+=.101){
@@ -189,7 +194,10 @@ function flatCap(b,p,s,h,d){
       [u+.009,h-.127,d-.06],[u,h-.127,d-.06])
   }
   bead(b,l-.161,r+.161,h-.091,h-.067,d,d+.067,shade(graphite,.692))
-  if(!smooth)for(let t=l+.119;t<r;t+=.471)b.box(t,h-.167,d*.531,.082,.096,d,soffit)
+  if(!smooth){
+    const size=Math.min(.096,h-.144-y-(s.leaf??0))
+    for(let t=l+.119;t<r;t+=.471)b.box(t,h-.119-size*.5,d*.531,.082,size,d,soffit)
+  }
   lamp(b,x,h-.127,d*.514,y)
 }
 
@@ -204,6 +212,7 @@ function post(b,p,s,u,base,top,left){
   if(b.level)return
   const leg=left?1:-1
   if(modern){
+    wallBracket(s,u,.061,base)
     b.box(u,base+H*.5,.093,.121,H,.147,iron)
     if(left===!!(p.salt&1))for(let j=t-.121;j>.198;j-=.091){
       b.box(u,base+H*.5,j,.061,H,.041,shade(p.stain,.948+.119*noise(j,17,p.id)))
@@ -229,7 +238,7 @@ function post(b,p,s,u,base,top,left){
 export function suburbanHood(b,p,s,posted){
   if(!p.eraStyle||s.covered||s.turn||s.flush||s.room<2.23)return false
   const {l,r,y,depth,room}=s
-  const top=y+Math.min(room-.162,p.eraStyle==='recent'?2.551:2.512)
+  const top=y+Math.max(Math.min(room-.162,p.eraStyle==='recent'?2.551:2.512),(s.leaf??0)+.185)
   const truss=(p.eraStyle==='country'||p.eraStyle==='colonial'||p.eraStyle==='postwar'&&p.salt%3===1)&&room>2.494
   const h=truss?Math.min(y+room-.223,top):top
   const d=depth+(posted?.223:.164)
@@ -240,12 +249,14 @@ export function suburbanHood(b,p,s,posted){
   if(posted)for(const [u,left] of [[l+.108,true],[r-.108,false]])post(b,p,s,u,y,h-.088,left)
   if(!b.level){
     if(!posted)for(const u of [l+.079,r-.079]){
+      wallBracket(s,u,.034,h-.56)
       b.line(u,h-.538,.102,u,h-.114,d-.096,.048,.058,modern?iron:p.frame)
       b.box(u,h-.312,.112,.067,.454,.086,modern?iron:p.frame)
     }
     if((metal||p.eraStyle==='postwar')&&posted){
       const u=p.salt%2?l+.109:r-.109
       const length=depth-.217
+      wallBracket(s,u,.027,y,metal?h:y+1.467)
       b.box(u,y+.344,length*.5+.094,.087,.708,length,p.trim)
       b.box(u,y+.766,length*.5+.094,.138,.107,length,p.frame)
       if(metal)for(let z=.124;z<depth-.158;z+=.105)b.box(u,(y+h)*.5,z,.051,h-y-.154,.043,p.stain)

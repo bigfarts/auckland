@@ -11,7 +11,17 @@ const steel=0x303538,steelTip=0x878c89,glassEdge=0x467572
 const timber=[0xa97b53,0x785841,0x9d7659,0x8a694d,0xb08d69]
 const canvas=[0xbab2a5,0xc3c1b5,0x515851,0x644239,0xb2935b,0x4c6063]
 
-function deckFloor(b,p,w,d,tint){
+// Resolve the exposed underside below the floor joists. The diagonal
+// brace is an option only where there is solid wall for its lower end.
+function clearBelow(plan,x,y){
+  const s=plan?.steps,g=plan?.roller
+  let gap=Infinity
+  if(s?.leaf!=null&&Math.abs(x-s.x)<.718)gap=y-s.y-s.leaf
+  if(g&&x>g.l-.14&&x<g.r+.14)gap=Math.min(gap,y-g.c+.017)
+  return gap
+}
+
+function deckFloor(b,p,w,d,tint,plan,cx,y){
   const l=-w*.5,r=w*.5
   const edge=p.modern?p.frame:p.trim
   const pale=p.modern?.774:.695
@@ -29,14 +39,20 @@ function deckFloor(b,p,w,d,tint){
   bead(b,l,r,-depth,-depth+.037,d-.029,d+.011,edge)
   // Box-section support arms, tied into joists in the adjacent floor.
   for(const x of [l+.065,r-.065]){
-    b.box(x,-.151,d*.5,.101,.149,d,edge,'paint',.669)
-    b.box(x,-.142,.072,.157,.19,.068,steel)
-    b.box(x,-.151,d+.011,.061,.084,.012,shade(edge,.731))
-    b.line(x,-.425,.071,x,-.207,.487,.04,.064,edge)
+    const gap=clearBelow(plan,cx+x,y)
+    const lift=Math.min(.046,Math.max(0,.252-gap))
+    b.box(x,lift-.151,d*.5,.101,.149,d,edge,'paint',.669)
+    b.box(x,lift-.142,.072,.157,.19,.068,steel)
+    b.box(x,lift-.151,d+.011,.061,.084,.012,shade(edge,.731))
+    if(gap>.486)b.line(x,-.425,.071,x,-.207,.487,.04,.064,edge)
   }
   if(w>5.167||!wood){
     const n=Math.ceil(w/(wood?1.961:1.249))
-    for(let i=1;i<n;i++)b.box(l+w*i/n,-.189,d*.5,.057,.049,d-.062,edge,'paint',.57)
+    for(let i=1;i<n;i++){
+      const x=l+w*i/n
+      const lift=Math.min(.027,Math.max(0,.22-clearBelow(plan,cx+x,y)))
+      b.box(x,lift-.189,d*.5,.057,.049,d-.062,edge,'paint',.57)
+    }
   }
 }
 
@@ -107,7 +123,7 @@ function setting(b,p,w){
   b.box(origin,.041,.576,.331,.057,.31,steel)
 }
 
-export function deck(b,p,x,y,w){
+export function deck(b,p,x,y,w,plan){
   const d=1.164
   const salt=p.rowSalt??p.salt
   const tint=timber[salt%timber.length]
@@ -118,7 +134,7 @@ export function deck(b,p,x,y,w){
   const frameless=glass&&salt%4===1
   recess(b,p.receiver,x,y-.115,w,.18,.563,.549)
   b.at(x,y,0,0,()=>{
-    deckFloor(b,p,w,d,tint)
+    deckFloor(b,p,w,d,tint,plan,x,y)
     b.at(0,0,d-.054,0,()=>panel(b,w,line,glass,frameless))
     for(const s of [-1,1]){
       const u=s*(w-.091)*.5

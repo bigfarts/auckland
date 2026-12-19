@@ -142,6 +142,22 @@ export function cutWall(b,e,p,l,r,bottom,high,street,accent,cuts,folded=false){
   }
 }
 
+// cutWall sorts the reveals from left to right. Carry that same
+// order into the projecting trim, allowing room for the architraves.
+export function trimBetween(cuts,l,r,a,c,allowance,piece){
+  let begin=l
+  if(cuts)for(const q of cuts){
+    // Stop a course against the outside edge of its own casing.
+    // The horizontal head flashing can project beyond that edge.
+    const margin=c<q.c?(q.casing??allowance):allowance
+    if(q.a>=c||q.c<=a||q.r+margin<=begin||q.l-margin>=r)continue
+    const edge=q.l-margin
+    if(edge>begin+.034)piece(begin,edge)
+    begin=q.r+margin
+  }
+  if(r>begin+.034)piece(begin,r)
+}
+
 // The frieze immediately under the eave is one continuous moulding.
 // Follow its bevels through both returns without overlapping solid boxes.
 export function frieze(b,l,r,high,body,trim){

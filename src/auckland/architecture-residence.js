@@ -1,10 +1,11 @@
 import {nativeRoofs} from './architecture-native-data.js'
+import {fitLeaf} from './architecture-lintels.js'
 import {appearanceFor} from './architecture-appearance.js'
 import {surveyTone} from './architecture-colour.js'
 import {pick,rand,shade,withSeed} from '../mesh.js'
 import {shadeEave,recess} from './architecture-recess.js'
 import {clamp,noise,hash,within,nearSegment} from './world.js'
-import {corners,edges,eaveCorners,ridge,roof,fascia,houseWall,housePeak,edgeLevel,eaveDrop} from './roofs.js'
+import {corners,edges,eaveCorners,ridge,roof,fascia,pitchStations,houseWall,housePeak,edgeLevel,eaveDrop} from './roofs.js'
 import {spoutPlan,outlet,finishSpouting} from './architecture-spouting.js'
 import {tierRecord} from './architecture-tier-plan.js'
 import {tierRoof,closeTier} from './architecture-tier-roof.js'
@@ -18,7 +19,7 @@ import {upperFloors} from './architecture-towerlines.js'
 import {windowFrame,entrance,roller,projectingBay,doorOpening,garageOpening} from './architecture-joinery.js'
 import {coveredSills,clearOpening} from './architecture-opening-clearance.js'
 import {windowRuns} from './architecture-openings.js'
-import {bead,boardCount,cutWall,frieze,gableCourse,sidingSpan,sidingOrigin} from './architecture-panelling.js'
+import {bead,boardCount,cutWall,frieze,trimBetween,gableCourse,sidingSpan,sidingOrigin} from './architecture-panelling.js'
 import {veneerUV} from './architecture-veneer.js'
 import {composition} from './architecture-arrangement.js'
 import {joineryPalette,periodWindows} from './architecture-suburbs.js'
@@ -194,8 +195,10 @@ function wall(b,e,p,l,r,bottom,high,street,accent,cuts){
     skirt(begin,r+.031)
   }
   if(b.level===0){
-    if(material==='siding')frieze(b,l,r,high,colour,p.trim)
-    else bead(b,l,r,high-.242,high-.086,0,.08,shade(colour,.761),.861)
+    trimBetween(cuts,l,r,high-.255,high,.116,(a,c)=>{
+      if(material==='siding')frieze(b,a,c,high,colour,p.trim)
+      else bead(b,a,c,high-.242,high-.086,0,.08,shade(colour,.761),.861)
+    })
   }
 }
 // The centre of a 60 m street block sets its detail level. The first
@@ -220,7 +223,7 @@ function visibleReturn(b,e,p,layout){
 // Plan the openings once, before cutting the cladding. Preserve the actual
 // street entry and level landing on a crossfall. Side rooms fall in small
 // groups, leaving unglazed service and party-wall sections between groups.
-function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party=null,exposed=false){
+function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party=null,exposed=false,eaves=null){
   const storey=(high-bottom)/rows,detail=!b.level
   const door=main?layout.door:null,wing=layout?.wing
   const garage=main?layout.garage||layout.service:
@@ -230,7 +233,12 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
   const result={cuts,windows,decks,base,garage,door,steps}
   if(garage){
     const cut=garageOpening(garage,base,rows>1?bottom+storey-.036:high)
-    if(cut){cuts.push(cut);result.roller=cut}
+    if(cut){
+      cut.h=fitLeaf(eaves,garage.t,garage.w,base,cut.h,1.53)
+      cut.c=base+cut.h+.017
+      cuts.push(cut)
+      result.roller=cut
+    }
   }
   if(door&&steps){
     const room=rows>1?Math.min(storey-.035,steps.room):steps.room
@@ -246,15 +254,8 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
       else if(villa&&width>2.539&&room>2.788&&(rows>1||room<3.17||p.salt%4===2))
         result.steps.lean=true
     }
-    if(detail){
-      const hole=doorOpening(p,result.steps)
-      if(hole.c<=high-.017){
-        result.entry=hole
-        cuts.push(hole)
-      }
-    }
   }
-  if(p.shed||e.w<1.235||storey<1.53)return result
+  if(p.shed||e.w<1.235||storey<1.53)return fitDoor(result,p,high,eaves,detail)
   const old=p.old
   let bay=false
   const service=noise(e.cx,e.cz,p.id+197)
@@ -379,7 +380,24 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
       }
     }
   }
-  return result
+  return fitDoor(result,p,high,eaves,detail)
+}
+
+// Fit after the upper windows. A balcony over the landing replaces
+// the entrance canopy and leaves the whole storey available.
+function fitDoor(plan,p,high,eaves,detail){
+  const s=plan.steps
+  if(!plan.door||!s)return plan
+  const wanted=clamp(s.room-.166,1.803,2.183)
+  s.leaf=fitLeaf(eaves,s.x,.948,s.y,wanted,1.803,s,p.eraStyle)
+  if(detail){
+    const hole=doorOpening(p,s)
+    if(hole.c<=high-.017){
+      plan.entry=hole
+      plan.cuts.push(hole)
+    }
+  }
+  return plan
 }
 // A powder-coated eyebrow sheds rain clear of a wider living-room
 // return. Fold the top and soffit back into the casing. The outward
@@ -402,7 +420,7 @@ function openings(b,e,p,layout,plan,grade,high,street){
   const {base,garage,door,steps,decks,windows}=plan
   if(garage)roller(b,p,garage,base,high,grade,plan.roller)
   if(door)entrance(b,p,layout,steps,grade,plan.entry,plan.cuts)
-  for(const {x,y,width} of decks)deck(b,p,x,y,width)
+  for(const {x,y,width} of decks)deck(b,p,x,y,width,plan)
   for(const win of windows){
     const {x,y,w,h}=win
     const from=b.batches.get('housePane')?.u.length??0
@@ -422,7 +440,7 @@ function openings(b,e,p,layout,plan,grade,high,street){
 // Separate entrances, landing levels and living bays follow actual
 // address rows under one surveyed roof. Keep the colours, cornice,
 // roof edges and storey count coordinated across adjoining homes.
-function rowElevation(b,p,layout,grade,under,low,high,rows,skin){
+function rowElevation(b,p,layout,grade,under,low,high,rows,skin,eaves){
   const rowDeck=noise(layout.front.cx,layout.front.cz,p.id+78)
   for(let i=0;i<layout.units.length;i++){
     const {local:f,localSteps:s,mid}=layout.units[i]
@@ -434,7 +452,8 @@ function rowElevation(b,p,layout,grade,under,low,high,rows,skin){
     const salt=(p.salt+(i%2)*93+Math.floor(i/2)*8)&1023
     const q={...p,receiver:null,salt,roomSalt:(i+1)*2741,rowDeck,rowSalt:p.salt}
     b.at(mid,0,0,0,()=>withSeed(hash(e.cx,e.cz,p.id),()=>{
-      const plan=openingPlan(b,e,q,f,field,level,high,rows,true,true,s)
+      if(eaves)eaves.offset=mid
+      const plan=openingPlan(b,e,q,f,field,level,high,rows,true,true,s,null,false,eaves)
       foundation(b,q,band,l,r,bottom,field,f.garage,s,true,plan.roller)
       wall(b,e,q,l,r,bottom,high,true,false,plan.cuts)
       shadeEave(b,q,e,band.foot,bottom,high,q.material==='siding',field)
@@ -566,23 +585,30 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     const level=main?floor:clamp(height-room*rows,foot+.122,height-1.912)
     const facade=full&&(b.level===0||street)
     let service,visible=!!street
+    const header=main&&!inset&&skin.style&&gableEntry&&layout.door&&steps.room<2.461?
+      {x:layout.door.t,top:low+steps.y+Math.min(2.211,steps.room-.017),
+        half:layout.door.w*.5+.067}:null
+    const depth=party!=null&&party>=height-.226?.046:over
+    const wing=layout?.wing?.front
+    const eaves=full&&!inset&&(main||wing&&wing.x===e.x&&wing.z===e.z)?
+      {e:rim,skin,over:depth,low,high:height,water,header,cuts:pitchStations(rim,skin,header),offset:0}:null
     const accent=p.modern&&!main&&w>=1.14&&noise(cx,cz,p.id+403)<.413
     b.at(cx,low,cz,e.yaw,()=>withSeed(hash(e.cx,e.cz,p.id),()=>{
       const l=-w*.5,r=w*.5,bottom=Math.min(level-.209,height-.546)
       if(main&&layout.units){
-        rowElevation(b,p,layout,grade,under,low,height,rows,skin)
+        rowElevation(b,p,layout,grade,under,low,height,rows,skin,eaves)
         if(!inset){
           barge(b,e,skin,low,p,height)
-          pavilionEdge(b,e,p,skin,low,height,over)
+          if(!(eaves?.highest>height-.441))pavilionEdge(b,e,p,skin,low,height,over)
           service=null
-          rafters(b,e,p,skin,low,height,over,true)
+          rafters(b,e,p,skin,low,height,over,true,eaves?.heads)
         }
         return
       }
       if((!facade&&!p.shed)&&w>1.384){
         if(bottom>foot)b.face('far',shade(p.body,.506),[l,foot,0],[r,foot,0],[r,bottom,0],[l,bottom,0])
         if(b.level===1&&w<=17.6&&visibleReturn(b,e,p,layout)){
-          const end=openingPlan(b,e,p,layout,grade,level,height,rows,false,false,null,party,true)
+          const end=openingPlan(b,e,p,layout,grade,level,height,rows,false,false,null,party,true,eaves)
           visible=true
           service=end
           cutWall(b,e,p,l,r,bottom,height,false,accent,end.cuts,true)
@@ -591,7 +617,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
         return
       }
       const exposed=facade&&!street&&party==null&&!inset&&visibleReturn(b,e,p,layout)
-      const plan=facade?openingPlan(b,e,p,layout,grade,level,height,rows,main,street,main?groundSteps:null,party,exposed):null
+      const plan=facade?openingPlan(b,e,p,layout,grade,level,height,rows,main,street,main?groundSteps:null,party,exposed,eaves):null
       foundation(b,p,band,l,r,bottom,grade,plan?.garage,main?steps:null,street,plan?.roller)
       wall(b,e,p,l,r,bottom,height,street,accent,plan?.cuts)
       shadeEave(b,p,e,foot,bottom,height,p.material==='siding'&&street&&!accent,grade)
@@ -603,22 +629,18 @@ export function residence(b,m,outline,lines,low,under,roofColour){
       if(street&&!inset&&(!main||!steps||height-steps.y>2.624))barge(b,e,skin,low,p,height)
       if(exposed&&p.old)barge(b,e,skin,low,p,height,true)
       if(!inset&&party==null){
-        if(street)pavilionEdge(b,e,p,skin,low,height,over)
+        if(street&&!(eaves?.highest>height-.441))pavilionEdge(b,e,p,skin,low,height,over)
         domesticFittings(b,e,p,layout,plan,grade,height,street)
         if(exposed&&w<=17.6)visible=true
         service=plan
-        rafters(b,e,p,skin,low,height,over,street)
+        rafters(b,e,p,skin,low,height,over,street,eaves?.heads)
       }
     }))
     const lining=p.material==='siding'?'siding':p.modern?'batten':'plaster'
     const tone=p.material==='siding'?p.body:p.modern?p.accent:offwhite
-    const depth=party!=null&&party>=height-.226?.046:over
     if(depth<over)(shortEaves??=new Set()).add(j)
-    const header=main&&!inset&&skin.style&&gableEntry&&layout.door&&steps.room<2.461?
-      {x:layout.door.t,top:low+steps.y+Math.min(2.211,steps.room-.017),
-        half:layout.door.w*.5+.067}:null
     const first=water?.runs.length
-    fascia(b,rim,low+height,skin,tone,p.trim,full||!p.shed,!skin.style,lining,depth,street?p:null,header,course,water)
+    fascia(b,rim,low+height,skin,tone,p.trim,full||!p.shed,!skin.style,lining,depth,street?p:null,header,course,water,eaves)
     if(water&&service!==undefined&&!inset&&party==null)
       outlet(b,e,p,grade,low,water,first,service,visible)
   }

@@ -159,7 +159,8 @@ function porch(b,p,s,detail){
   }
   const span=r-l,c=(l+r)*.5
   const old=p.old
-  const head=y+clamp(high-.4,2.104,old?2.626:2.484)
+  const lift=(s.leaf??0)+(p.pavilion?.261:old?.323:.151)
+  const head=y+Math.max(clamp(high-.4,2.104,old?2.626:2.484),Math.min(high-.117,lift))
   const tone=old?0xa39888:0xb4afa4
   b.box(c,y-.107,depth*.5,span,.201,depth,tone,'paint',.717)
   b.box(c,y-.127,depth,span,.168,.1,p.trim)
@@ -174,7 +175,7 @@ function porch(b,p,s,detail){
   }
   if(suburbanHood(b,p,s,true))return
   const outer=depth+.124
-  const top=head+(p.modern?.132:.397)
+  const top=Math.min(head+(p.modern?.132:.397),y+high-.074)
   b.face('roof',p.roof,[l-.157,head+.028,outer],[r+.157,head+.028,outer],
       [r+.157,top,0],[l-.157,top,0])
   b.box(c,head-.036,outer,span+.394,.167,.147,p.frame)
@@ -208,10 +209,10 @@ function porch(b,p,s,detail){
 }
 
 export function doorOpening(p,s){
-  const high=p.old&&!p.cottage&&s.room>=2.835
+  const high=p.old&&!p.cottage&&s.room>=2.835&&(s.shelter??s.room)>=2.739
   const half=high?.736:.557
-  const height=clamp(s.room-.166,1.803,2.183)
-  return {l:s.x-half,r:s.x+half,a:s.y-.008,c:s.y+(high?2.624:height+.059),high,height}
+  const height=s.leaf??clamp(s.room-.166,1.803,2.183)
+  return {l:s.x-half,r:s.x+half,a:s.y-.008,c:s.y+(high?2.624:height+.059),high,height,casing:p.old?.106:.067}
 }
 
 function recessedDoor(b,p,x,y,hole,depth){
@@ -224,7 +225,7 @@ function recessedDoor(b,p,x,y,hole,depth){
   rectangle(b,'paint',x,(c+a)*.5,-d-.061,r-l+.078,c-a+.096,0x202328)
   if(p.cottage)cottageDoor(b,p,x,y,height,-d)
   else entryDoor(b,p,x,y,-d,high?2.15:height,high,true,pick(paint))
-  const w=old?.106:.067
+  const w=hole.casing
   for(const u of [l-w*.5,r+w*.5]){
     bead(b,u-w*.5,u+w*.5,a,c+.069,.009,.081,trim)
     if(old)bead(b,u-.013,u+.013,a+.168,c-.169,.081,.103,p.trim)
@@ -243,14 +244,15 @@ export function entrance(b,p,front,s,grade,hole=null,cuts){
   if(!s)return
   const {x,y,l,r,depth,canopy,room}=s
   const detail=b.level===0
-  const height=clamp(room-.166,1.803,2.183)
+  const height=s.leaf??clamp(room-.166,1.803,2.183)
   if(!hole)recess(b,p.receiver,x,y+height*.5,1.239,height+.181,.231,.419)
   if(hole)recessedDoor(b,p,x,y,hole,depth)
-  else if(b.level===1&&p.period==='villa')streetDoor(b,p,x,y,room)
-  else if(detail&&p.old&&room>=2.835)entryDoor(b,p,x,y,.059,2.15,true,true,pick(paint))
+  else if(b.level===1&&p.period==='villa'&&height>=2.154)streetDoor(b,p,x,y,room)
+  else if(detail&&p.old&&room>=2.835&&height>=2.15)entryDoor(b,p,x,y,.059,2.15,true,true,pick(paint))
   else panelDoor(b,p,x,y,height,detail)
+  const cover=s.shelter==null?s:{...s,room:s.shelter}
   if(canopy&&!s.covered){
-    porch(b,p,s,detail)
+    porch(b,p,cover,detail)
     skirt(b,p,l,r,depth,y,grade)
     for(const post of [l+.116,r-.116])if(Math.abs(post-x)>.789)b.hit(post,depth-.13,.129,.129)
   }else{
@@ -260,16 +262,16 @@ export function entrance(b,p,front,s,grade,hole=null,cuts){
     const gap=y-min
     if(gap>.152)b.box(center,y-gap*.5-.021,depth*.479,r-l-.076,gap,depth*.921,0x68665e,'plaster',.453)
     footing(b,grade,l+.022,r-.022,depth-.028,.265,.432)
-    if(!s.flush&&!suburbanHood(b,p,s,false))hood(b,p,s)
+    if(!s.flush&&!suburbanHood(b,p,cover,false))hood(b,p,cover)
   }
   landing(b,p,s,grade)
-  entryFurniture(b,p,front,s,hole,cuts)
+  entryFurniture(b,p,front,s,hole,cuts,cover.brackets)
 }
 
 export function garageOpening(garage,base,head){
   const {t:x,w}=garage,h=Math.min(garage.service?2.041:2.337,head-base-.147)
   if(h<1.53)return null
-  return {l:x-w*.5-.014,r:x+w*.5+.014,a:base-.012,c:base+h+.017,h}
+  return {l:x-w*.5-.014,r:x+w*.5+.014,a:base-.012,c:base+h+.017,h,casing:garage.service?.027:.097}
 }
 
 export function roller(b,p,g,base,head,grade,hole=null){

@@ -70,18 +70,20 @@ export const archIron=`
 fn main(vertexIn: VertexInput) -> VertexOutput {
     var vertexOut: VertexOutput;
     // architecture-native.js reserves U bands 32..98 for 176..242 mm
-    // ribs. Adjust only the scan (61 crests per 4.65 m). Keep panel
-    // seams, screws and glare in the unscaled physical coordinates.
+    // ribs. The spare colour component carries the measured rib spacing
+    // in millimetres. Zero keeps the ordinary 61-crest corrugated scan.
     var panel = vertexIn.uv;
     var scan = panel;
+    var ribMM = 0f;
     if (panel.x >= 8064f && panel.x < 25216f) {
         let band = round(panel.x / 256f);
         panel.x -= band * 256f;
-        scan.x = panel.x * (4.65f / (0.061f * (band + 144f)));
+        ribMM = band + 144f;
+        scan.x = panel.x * (4.65f / (0.061f * ribMM));
     }
     vertexOut.vMapUv = (scene.mapTransform * vec3f(scan, 1f)).xy;
     vertexOut.vNormalMapUv = (scene.normalMapTransform * vec3f(scan, 1f)).xy;
-    vertexOut.vColor = vec4f(vertexIn.color, 1f);
+    vertexOut.vColor = vec4f(vertexIn.color, ribMM);
     let transformedNormal = scene.normalMatrix * vertexIn.normal;
     vertexOut.vNormal = normalize(transformedNormal);
     let transformed = vertexIn.position;
