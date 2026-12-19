@@ -7,6 +7,8 @@ import {roof} from './roofs.js'
 import {clamp} from './world.js'
 import {rowDepth} from './architecture-attached.js'
 import {flashing} from './architecture-crimp.js'
+import {structureStamp} from './architecture-plan-stamp.js'
+import {crossPitches} from './architecture-terrace-pitches.js'
 
 function planes(parts){
   const runs=[]
@@ -154,14 +156,25 @@ function seams(b,lines,parts,skin,profile){
   }
 }
 
-export function attachedRoof(b,m,outline,lines,parts,colour){
+// Some long housing blocks have repeated transverse ridges even where the
+// original survey pass supplied no planes. Prefer any later survey, and
+// only restore these fits against the same footprint and roof levels.
+export function attachedPitch(r){
+  if(r[12]?.length||r[15]===false)return r[12]
+  const a=crossPitches[r[0]]
+  if(!a||a[1]!==r[3]||a[2]!==r[4]||a[3]!==r[6]||a[4]!==r[7]||
+    a[5]!==r[8]||a[0]!==structureStamp(r))return r[12]
+  return a[6]
+}
+
+export function attachedRoof(b,m,outline,lines,parts,colour,pitch=attachedPitch(m.r)){
   const {h,style}=parts[0]
   const r=m.r,peak=(r[2]+r[4])*.1
-  const measured=r[12]?.length>=6
+  const measured=pitch?.length>=6
   const shallow=style==='metal'&&r[7]>1&&peak>h+.34&&peak-h<1.841&&!measured
   const runs=shallow?planes(parts):null
   const skin=runs?mono(b,outline,runs,h,peak,colour):
-    roof(b,outline,[],lines,h,peak,r[8],colour,b.level<2,'roof',r[12])
+    roof(b,outline,[],lines,h,peak,r[8],colour,b.level<2,'roof',pitch)
   if(b.level===3)b.mode=18
   if(runs||!skin.style&&b.level<2)seams(b,lines,parts,skin,!!runs)
   return skin
