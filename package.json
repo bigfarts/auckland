@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 5196",
+    "multiplayer": "cd server && cargo run --locked -- --dev",
     "build": "vite build && node scripts/distribute.mjs",
     "radiance": "rustc scripts/auckland/radiance.rs --edition=2021 --crate-type cdylib --target wasm32-unknown-unknown -C opt-level=3 -C lto=fat -C target-feature=+simd128 -C panic=abort -C strip=symbols -o public/assets/light/diffuse.wasm",
     "preview": "vite preview",

@@ -6,6 +6,12 @@ To run your local copy, serve the repository root with `python3 -m http.server 5
 
 The loading image is a still from the renderer. The walk starts at street level in Freemans Bay. Press **6** or choose **Harbour Bridge outlook** on the map to fly at the camera position used for the opening image. Choose **Northcote Point panorama** to see the moorings and the wider waterfront.
 
+## Walk together
+
+Press **U** or choose **Together** in the menu. Up to 16 people can explore one shared walk over WebTransport. Start a walk, copy the invitation, then have your friends open the link and choose **Join walk**. Use **Meet** or select a coloured marker on the map to go to a walker. Weather and timetables stay under each player's control.
+
+To try two tabs on the same computer, run `npm run multiplayer` in a second terminal with Rust installed, then open [the local viewer](http://127.0.0.1:5196/). For different computers, enter the HTTPS address of a [public Rust relay](server/README.md#host-a-walk-for-friends) in the online viewer. This repository has no default public relay. [Server setup and privacy](server/README.md)
+
 ## Sunrise over the harbour
 
 1. Open the **Harbour Bridge outlook** or **Northcote Point panorama** in the map.
@@ -48,6 +54,7 @@ Click to capture the mouse. You can also drag to look around. On touchscreens, d
 | W A S D | Move |
 | Mouse or arrow keys | Look around |
 | Esc | Release the mouse, close a dialog or cancel an export |
+| U | Start, join or leave a shared walk. |
 | G | Open the Auckland map. Search by address, road, suburb, station, ferry terminal, landmark or latitude and longitude. Zoom in for street names. |
 | B | Board a train or ferry, skip the wait or get off. Follow the prompt at your platform or wharf. |
 | N | Show or hide the minimap. Click it to open the street map. |

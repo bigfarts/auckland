@@ -10,6 +10,7 @@ import {campusPlaces} from './campus-places.js'
 import {ferryNetwork} from './ferry-map.js'
 import {lineColours} from './station-signs.js'
 import {railPlaces,transitHit} from './transit-map.js'
+import {visitorMap,visitorTarget} from './visitor-map.js'
 const el=id=>document.getElementById(id)
 const glyph=d=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>'
 const point=glyph('M19.45 10c0 5.4-7.45 11.2-7.45 11.2S4.55 15.4 4.55 10a7.45 7.45 0 1 1 14.9 0ZM14.4 10a2.4 2.4 0 1 0-4.8 0 2.4 2.4 0 1 0 4.8 0')
@@ -129,7 +130,10 @@ export function findPlaces(all,search,origin){
   return ranked.sort((a,b)=>b.score-a.score).slice(0,30).map(p=>p.r)
 }
 
-function makeMap(canvas,here,selected,changed,archive,heading,marina){
+const visitorText=p=>p.name+' · '+(['Walking','Flying','Riding'][p.mode]||'Visitor')
+
+function makeMap(canvas,here,selected,changed,archive,heading,region){
+  const marina=region?.marina
   // Distant map pans have their own small cache and cannot evict or start
   // generating geometry under the walker. Reuse visible survey sheets.
   const local=new Archive()
@@ -161,6 +165,22 @@ function makeMap(canvas,here,selected,changed,archive,heading,marina){
   let x=here()[0],z=here()[1],scale=.2,chart,areas
   let frame=0,w=0,h=0
   const schedule=()=>{if(!frame)frame=requestAnimationFrame(draw)}
+  let pointer
+  function hover(){
+    if(!pointer)return
+    const hit=visitors?.hit(...pointer)||transitHit(transitHits,...pointer)
+    canvas.style.cursor=hit?'pointer':''
+    canvas.title=hit?.visitor?visitorText(hit):hit?.name||''
+  }
+  const visitors=visitorMap(region,canvas,false,users=>{
+    if(!el('atlas').open||!chart||!w||!h)return
+    const pick=selected()
+    if(pick?.visitor){
+      const p=visitorTarget(users?.find(p=>p.id===pick.visitor))
+      if(!p||p.x!==pick.x||p.z!==pick.z||p.name!==pick.name||p.mode!==pick.mode)changed(p,false)
+    }
+    return {x,z,w,h,scale,here:here(),yaw:heading(),pick:selected(),hits:transitHits}
+  },hover)
   const pointers=new Map()
   const aim=(u,v)=>[x+(u-w*.5)/scale,z+(v-h*.5)/scale]
   function zoom(k,u=w*.5,v=h*.5){
@@ -178,15 +198,17 @@ function makeMap(canvas,here,selected,changed,archive,heading,marina){
   const spread=()=>{const [a,b]=pointers.values();return Math.hypot(a.p[0]-b.p[0],a.p[1]-b.p[1])}
   canvas.onpointerdown=e=>{
     canvas.setPointerCapture(e.pointerId)
-    pointers.set(e.pointerId,{p:grab(e),moved:0})
+    pointer=null
+    const p=grab(e)
+    // Hold the tapped identity while a moving visitor crosses the pointer.
+    pointers.set(e.pointerId,{p,moved:0,visitor:visitors?.hit(...p)?.visitor})
     if(pointers.size>1)for(const a of pointers.values())a.moved=100
   }
   canvas.onpointermove=e=>{
     const a=pointers.get(e.pointerId)
     if(!a){
-      const hit=transitHit(transitHits,...grab(e))
-      canvas.style.cursor=hit?'pointer':''
-      canvas.title=hit?.name||''
+      pointer=grab(e)
+      hover()
       return
     }
     const dist=pointers.size===2?spread():null
@@ -199,7 +221,10 @@ function makeMap(canvas,here,selected,changed,archive,heading,marina){
   }
   canvas.onpointerup=e=>{
     const a=pointers.get(e.pointerId)
-    if(a?.moved<5){
+    if(a?.moved<5&&a.visitor){
+      const p=region.visitors?.find(p=>p.id===a.visitor)
+      if(p)changed(visitorTarget(p))
+    }else if(a?.moved<5){
       const [x,z]=aim(...a.p)
       const hit=transitHit(transitHits,...a.p)
       const street=nearestStreet(chart,x,z,clamp(12/scale,7,38))
@@ -209,7 +234,7 @@ function makeMap(canvas,here,selected,changed,archive,heading,marina){
     pointers.delete(e.pointerId)
   }
   canvas.onpointercancel=e=>pointers.delete(e.pointerId)
-  canvas.onpointerleave=()=>{canvas.style.cursor='';canvas.title=''}
+  canvas.onpointerleave=()=>{pointer=null;canvas.style.cursor='';canvas.title=''}
   canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-clamp(e.deltaY*.003,-.55,.55)),...grab(e))}
   el('closer').onclick=()=>zoom(1.86)
   el('farther').onclick=()=>zoom(1/1.86)
@@ -219,15 +244,16 @@ function makeMap(canvas,here,selected,changed,archive,heading,marina){
     frame=0
     w=canvas.clientWidth;h=canvas.clientHeight
     if(!w||!h)return
-    const pick=selected()
+    const choice=selected(),pick=choice?.visitor?null:choice
     const current=pick?.street?pick.streetName||pick.name:pick?.name==='Auckland Harbour Bridge'?pick.name:pick?'':el('street').textContent
     details(w,h)
     transitHits.length=0
     const names=drawMap(canvas,chart,{x,z,scale,world,areas,marina,transitHits,transit:layer.checked,current,here:here(),pick,yaw:heading()})
     canvas.dataset.roads=names.join('|')
+    if(region?.visitors?.length)visitors.update()
   }
   new ResizeObserver(schedule).observe(canvas)
-  return {draw,schedule,fit,set(guide,names){
+  return {draw,schedule,fit,clearVisitors:visitors?.clear,set(guide,names){
     chart=cartography(guide)
     areas=names.areas
     schedule()
@@ -252,13 +278,13 @@ export function locator(view,here,onWalk,heading){
     input.placeholder=input.clientWidth<188?'Address, place or GPS':input.clientWidth<231?'Street, suburb or GPS':'Street, suburb, address or coordinates'
   }
   new ResizeObserver(fitPrompt).observe(input)
-  const setSelected=r=>{
+  const setSelected=(r,redraw=true)=>{
     selected=r
     el('walkHere').hidden=!r
-    el('mapChoice').textContent=r?.name||''
-    el('mapAction').textContent=r?.station?'Go to platform':r?.pose?.length===4?'Fly here':'Walk here'
+    el('mapChoice').textContent=r?.visitor?visitorText(r):r?.name||''
+    el('mapAction').textContent=r?.visitor?'Walk nearby':r?.station?'Go to platform':r?.pose?.length===4?'Fly here':'Walk here'
     el('coordinates').firstElementChild.textContent=r?coordinateText(r.x,r.z):coordinateText(...here())
-    if(map)map.schedule()
+    if(redraw)map?.schedule()
   }
   async function visit(r){
     if(!r||loading)return
@@ -267,6 +293,15 @@ export function locator(view,here,onWalk,heading){
     status.textContent=r.pose?.length===4?'Preparing the view…':'Finding a place to stand…'
     setSelected(r)
     try{
+      if(r.visitor){
+        const p=view.region?.visitors?.find(p=>p.id===r.visitor)
+        if(!p)return
+        if(p.target&&p.mode!==2){
+          await onWalk({pose:[p.x,p.z,p.yaw,0],companion:{...p.target}})
+          if(dialog.open)dialog.close()
+          return
+        }
+      }
       const {x,z}=r
       await archive.index('guide')
       await archive.around(x,z,498)
@@ -394,7 +429,7 @@ export function locator(view,here,onWalk,heading){
     }
   }
   el('walkHere').onclick=()=>visit(selected)
-  dialog.addEventListener('close',()=>{revision++;status.textContent=''})
+  dialog.addEventListener('close',()=>{revision++;status.textContent='';map?.clearVisitors?.()})
   dialog.addEventListener('click',e=>{
     const box=dialog.getBoundingClientRect()
     if(e.target===dialog&&(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom))dialog.close()
@@ -407,7 +442,7 @@ export function locator(view,here,onWalk,heading){
     fitPrompt()
     if(!matchMedia('(pointer:coarse)').matches)input.focus()
     else el('atlasTitle').focus({preventScroll:true})
-    if(!map)map=makeMap(el('aucklandMap'),here,()=>selected,setSelected,archive,heading,view.region?.marina)
+    if(!map)map=makeMap(el('aucklandMap'),here,()=>selected,setSelected,archive,heading,view.region)
     map.fit(...here(),closeUp?.907:.347)
     if(index){show(favourites);return}
     status.textContent='Loading the Auckland map…'

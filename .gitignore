@@ -14,3 +14,5 @@ __pycache__/
 *.key
 *.pem
 *.log
+/server/target/
+/server/walk.local.json

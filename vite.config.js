@@ -14,14 +14,22 @@ const regionData={
   }
 }
 
+// The viewer refreshes its module graph on reload. Vite 8 still embeds
+// its development client with HMR off, which tries to open a socket.
+const staticViewer={
+  name:'auckland-static-viewer',apply:'serve',
+  transformIndexHtml:{order:'post',handler:html=>html.replace(
+    /<script type="module" src="\/@vite\/client"><\/script>/g,'')}
+}
+
 export default defineConfig({
-  plugins:[devModules(),regionData],
+  plugins:[devModules(),regionData,staticViewer],
   base:'./',
   // File URLs need classic blob workers. Preserve module scoping in
   // the inline scripts too. Otherwise a block-scoped function can
   // overwrite an unrelated helper with the same minified name.
   worker:{format:'iife',rolldownOptions:{output:{banner:'"use strict";'}}},
-  server:{hmr:false,host:'127.0.0.1',strictPort:true,watch:{ignored:['**/Auckland-data/**','**/screens/**','**/stills/**']}},
+  server:{hmr:false,ws:false,host:'127.0.0.1',strictPort:true,watch:{ignored:['**/Auckland-data/**','**/screens/**','**/stills/**']}},
   resolve:{alias:[{find:/^\.\/workers\.js$/,replacement:fileURLToPath(new URL('./scripts/inline-workers.js',import.meta.url))}]},
   optimizeDeps:{noDiscovery:true,include:['three','three/addons/postprocessing/Pass.js','three/addons/libs/fflate.module.js']},
   // The standalone reader consumes one script. The five local survey

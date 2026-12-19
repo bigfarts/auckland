@@ -293,7 +293,10 @@ export class Commuters{
     const travel=this.flow?.active.length||this.local?.cars.length||this.local?.sources?.length
     this.view.trafficActive=!!travel&&this.mode==='on'&&!film
     const movement=this.view.trafficActive&&dt>0
-    if(!movement&&!this.dirty&&Math.hypot(this.x-u,this.z-v)<1.4)return
+    if(!movement&&!this.dirty&&Math.hypot(this.x-u,this.z-v)<1.4){
+      if(this.visitorsChanged)this.sunlight()
+      return
+    }
     this.dirty=false
     if(movement)this.time+=Math.min(.146,dt)
     this.x=u;this.z=v;this.y=this.view.camera.position.y+home.alt
@@ -334,6 +337,12 @@ export class Commuters{
     }
     this.view.info.traffic=count
     this.contacts.finish()
-    this.expose(this.cast||this.trains?.cast)
+    this.sunlight()
+  }
+  sunlight(){
+    // Remote walkers share this moving depth pass. A single person can
+    // cross the scene while both the camera and every car are stationary.
+    this.visitorsChanged=false
+    this.expose(this.cast||this.trains?.cast||this.visibleVisitors)
   }
 }

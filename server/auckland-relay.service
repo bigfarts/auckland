@@ -1,0 +1,22 @@
+[Unit]
+Description=Auckland shared walks over WebTransport
+After=network.target
+
+[Service]
+Type=exec
+DynamicUser=yes
+LoadCredential=chain:/etc/letsencrypt/live/walk.example.org/fullchain.pem
+LoadCredential=key:/etc/letsencrypt/live/walk.example.org/privkey.pem
+ExecStart=/usr/local/bin/auckland-relay --listen 0.0.0.0:4433 --origins https://bigfarts.github.io --cert %d/chain --key %d/key
+Restart=on-failure
+RestartSec=4s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

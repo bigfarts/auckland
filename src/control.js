@@ -10,6 +10,7 @@ import {toRegion,toVilla,home as origin} from './auckland/archive.js'
 import {V,PI,clamp,mix} from './mesh.js'
 import {locations} from './auckland/viewpoints.js'
 import {asset} from './materials.js'
+import {together} from './auckland/together.js'
 import {guideMenu} from './guide.js'
 import {ambience} from './ambience.js'
 import {outputSize} from './photograph.js'
@@ -49,7 +50,7 @@ export function controls(view,quality,initial){
   function setLocation(){
     try{history.replaceState(null,'',currentURL())}catch{/* Local file access can be read-only. */}
   }
-  async function visit({pose,sub,arrival}){
+  async function visit({pose,sub,arrival,companion}){
     if(exporting||travelling)return
     const dest=pose
     const local=[...toVilla(...dest),...dest.slice(4)]
@@ -69,7 +70,8 @@ export function controls(view,quality,initial){
       }
       region.lastPlace=null
       region.locality=sub||''
-      if(arrival)arrive(...toVilla(...region.landing(pose,arrival)))
+      if(companion)arrive(...nearVisitor(companion))
+      else if(arrival)arrive(...toVilla(...region.landing(pose,arrival)))
       else arrive(...local)
       setLocation()
       view.draw(0)
@@ -282,7 +284,11 @@ export function controls(view,quality,initial){
     if(exporting)return
     const {width,height}=outputSize(camera.aspect,edge)
     $('jpeg').textContent=(view.info.hdr?'HDR JPEG · ':'JPEG · ')+Math.max(width,height)+' px'
-    if(guide.open){guide.close();return}
+    if(guide.open){
+      if(shortcuts==='together'&&$('guideTogether').hidden)$('tabTogether').click()
+      else guide.close()
+      return
+    }
     if(follow)setFollow(false)
     if(locked())document.exitPointerLock()
     keys.clear()
@@ -291,6 +297,7 @@ export function controls(view,quality,initial){
         button.style.backgroundImage='url("'+asset('views/'+(+button.dataset.place+1)+'.jpg')+'")'
     }
     openGuide(shortcuts===true)
+    if(shortcuts==='together')$('tabTogether').click()
   }
   const climateUI=climatePanel(view,()=>{
     if(exporting||travelling||atlas.open)return false
@@ -448,7 +455,7 @@ export function controls(view,quality,initial){
     view.resize();dirty=true
   })
   window.addEventListener('keydown',e=>{
-    if(travelling||atlas.open||e.metaKey||e.ctrlKey||e.altKey||e.target.tagName==='SELECT')return
+    if(travelling||atlas.open||e.metaKey||e.ctrlKey||e.altKey||/^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName))return
     const k=e.code
     if(!e.repeat&&k==='KeyT'&&!exporting){
       e.preventDefault()
@@ -466,6 +473,7 @@ export function controls(view,quality,initial){
         return
       }
       if(!guide.open&&travel.key(k)){e.preventDefault();return}
+      if(k==='KeyU'){e.preventDefault();return help('together')}
       if(k==='KeyG'){e.preventDefault();return explore()}
       if(k==='KeyH'||k==='Slash'){e.preventDefault();return help(k==='Slash')}
       if(k==='KeyF')return fullscreen()
@@ -497,6 +505,46 @@ export function controls(view,quality,initial){
     }
     return Math.hypot(p.x-x,p.z-z)
   }
+  function myPosition(){
+    const [x,z,a]=toRegion(p.x,p.z,yaw)
+    return {x,z,alt:elevation+origin.alt,yaw:a,pitch,
+      mode:travel.flying?1:trainRide?.rider||ferryRide?.aboard?2:0}
+  }
+  // Place the visitor within sight of their companion. Prefer the same
+  // footpath and level, even at a bridge over another road.
+  function nearVisitor(person){
+    const [x,z,a]=toVilla(person.x,person.z,person.yaw)
+    const ground=person.alt-origin.alt
+    if(person.mode===1)return [x+3.6*Math.sin(a),z+3.6*Math.cos(a),a,-.12,person.alt+1.67,44.85]
+    for(const radius of [3.8,2.6,1.55]){
+      for(const delta of [0,.41,-.41,.91,-.91,1.57,-1.57,2.35,-2.35,PI]){
+        const b=a+delta,u=Math.sin(b),v=Math.cos(b)
+        let clear=true
+        for(let d=radius;d>.15;d-=.44){
+          const px=x+d*u,pz=z+d*v,level=grade(px,pz,ground)
+          if(Math.abs(level-ground)>.4+.295*d||blocked(px,pz,level)){clear=false;break}
+        }
+        if(clear)return [x+radius*u,z+radius*v,b,-Math.atan2(.648+grade(x+radius*u,z+radius*v,ground)-ground,radius)]
+      }
+    }
+    return toVilla(...region.landing([person.x,person.z,person.yaw,0],person))
+  }
+  const party=together({view,pose:myPosition,notify,
+    open(){if(!atlas.open&&!climateUI.open)help('together')},
+    redraw(){dirty=true;view.invalidate()},
+    meet(visitor){
+      return visit({pose:[visitor.x,visitor.z,visitor.yaw,0],companion:{...visitor.target}})
+    },
+    placeLink(){
+      const link=new URL(location.pathname,location.origin)
+      const visitor=myPosition()
+      if(visitor.mode!==2){
+        const values=nearVisitor(visitor)
+        link.searchParams.set('here',[...toRegion(...values),...values.slice(4)].map(x=>x.toFixed(4)).join(','))
+      }
+      return view.climate.url(link)
+    }
+  })
   const drift=V()
   function update(now){
     if(!view.gpu.stats.active)return
@@ -611,6 +659,7 @@ export function controls(view,quality,initial){
     }
     framing()
     camera.rotation.set(pitch,yaw,smooth?pace*.0029*Math.cos(walked*PI):0,'YXZ')
+    if(party.frame(now,dt))dirty=true
     if(!locked()&&!hidden&&(!lastInput||now-lastInput>2150))hud.classList.remove('away')
     if(dirty){navigation.update(p.x,p.z,yaw,street.textContent);dirty=false;idle=0;phase=0;view.draw(0,dt);lastWind=now}
     else if(idle<view.samples){idle++;view.draw(idle,dt);lastWind=now}

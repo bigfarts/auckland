@@ -1,6 +1,7 @@
 import {cartography,drawMap} from './cartography.js'
 import {gridConvergence} from './coordinates.js'
 import {toRegion} from './archive.js'
+import {visitorMap} from './visitor-map.js'
 
 const byId=id=>document.getElementById(id)
 const directions=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW']
@@ -13,6 +14,8 @@ export function minimap(region,open){
   }
   showMap(false)
   let chart,previous=null,show=true,station=null,dirty=true
+  // Project against the canvas position, including its sub-pixel pan threshold.
+  const visitors=visitorMap(region,canvas,true,()=>show&&previous)
   let lastBoats=0
   let baseX=Infinity,baseZ=Infinity,convergence=0
   button.onclick=()=>open(true)
@@ -28,9 +31,10 @@ export function minimap(region,open){
       lastBoats=now
     }
     if(!dirty&&previous&&previous.scale===scale&&previous.current===current&&Math.hypot(previous.x-x,previous.z-z)*scale<.37)return
-    previous={x,z,current,scale}
+    previous={x,z,current,scale,w:canvas.clientWidth,h:canvas.clientHeight}
     const displayed=drawMap(canvas,chart,{x,z,scale,mini:true,transit:layer.checked,world:region.world,marina:region.marina,current})
     canvas.dataset.roads=displayed.join('|')
+    if(region.visitors?.length)visitors.update()
     dirty=false
   }
   layer.addEventListener('change',()=>{dirty=true;refresh()})

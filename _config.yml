@@ -3,6 +3,7 @@
 exclude:
   - Auckland-data
   - scripts
+  - server
   - test
   - node_modules
   - dist

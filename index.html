@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#15231e">
   <title>Auckland · Tāmaki Makaurau</title>
+  <meta name="walk-server" content="">
   <meta name="description" content="Walk Auckland in 3D. Find a street, search for a place or explore the city around the Waitematā Harbour.">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./src/style.css">
@@ -64,8 +65,9 @@
         <svg viewBox="0 0 24 24"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m-14.14 0 1.42-1.42m11.3-11.3 1.42-1.42"/><circle cx="12" cy="12" r="4.8"/></svg>
         <span id="clockBadge" hidden></span>
       </button>
-      <button id="help" aria-label="Places, controls and settings" aria-haspopup="dialog" title="Menu (H)">
+      <button id="help" aria-label="Places, controls, settings and multiplayer" aria-haspopup="dialog" title="Menu (H)">
         <svg viewBox="0 0 24 24"><path d="M3.5 6H20.5M3.5 12H20.5M3.5 18H20.5"/></svg>
+        <span id="partyBadge" hidden></span>
       </button>
     </div>
   </div>
@@ -164,6 +166,7 @@
       <button id="tabPlaces" role="tab" aria-selected="true" aria-controls="guidePlaces">Places</button>
       <button id="tabKeys" role="tab" aria-selected="false" aria-controls="guideKeys" tabindex="-1">Controls</button>
       <button id="tabOptions" role="tab" aria-selected="false" aria-controls="guideOptions" tabindex="-1">Settings</button>
+      <button id="tabTogether" role="tab" aria-selected="false" aria-controls="guideTogether" tabindex="-1">Together</button>
     </div>
     <section class="guidePane" id="guidePlaces" role="tabpanel" aria-labelledby="tabPlaces">
       <nav aria-label="Viewpoints">
@@ -203,6 +206,7 @@
               <dt>Minimap</dt><dd><kbd>N</kbd></dd>
               <dt>Places</dt><dd><kbd>1</kbd> – <kbd>9</kbd></dd>
               <dt>Time and weather</dt><dd><kbd>T</kbd></dd>
+              <dt>Walk together</dt><dd><kbd>U</kbd></dd>
               <dt>Sound</dt><dd><kbd>M</kbd></dd>
               <dt>Hold to zoom</dt><dd><kbd>C</kbd></dd>
               <dt>Hide controls</dt><dd><kbd>I</kbd></dd>
@@ -259,6 +263,41 @@
       <p>Explore Auckland on foot. Open the map to choose a starting point, then walk between suburbs. The streets, landforms and buildings follow public surveys and mapping. Façades, gardens and traffic are reconstructed. Press T to move between sunrise, daylight, dusk and night. The optional Live Auckland setting uses current model estimates for central Auckland from <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>. The same survey, lighting and detail system follows you across the region.</p>
       <p>Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>. Survey and imagery © Auckland Council and Regional Software Holdings Limited, via LINZ and OpenTopography. Contains data from LINZ, Auckland Transport and Stats NZ, CC BY 4.0. Street distribution alignments adapted from <a href="https://www.arcgis.com/home/item.html?id=45a165ecd0aa432484bedf1e9de9cf9d" target="_blank" rel="noreferrer">Vector Limited</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>. Birdsong © Crown, Department of Conservation (NZ). Materials by Poly Haven. Vehicles adapted from Comrade1280, CC BY 4.0. <a href="./public/credits.txt" target="_blank" rel="noreferrer">Full credits</a></p>
     </details>
+    </section>
+    <section class="guidePane" id="guideTogether" role="tabpanel" aria-labelledby="tabTogether" hidden>
+      <div class="partyTitle">
+        <div class="partyGlyph" aria-hidden="true">
+          <svg viewBox="0 0 26 26"><circle cx="10" cy="8.5" r="3.8"/><path d="M2.8 21v-1.4a7.2 5.4 0 0 1 14.4 0V21M17 5a3.8 3.8 0 0 1 .4 7.2m2 3.2c2.5.8 3.8 2.3 3.8 4.6v1"/></svg>
+        </div>
+        <h2 id="partyTitle">Walk together</h2>
+        <span id="partyState">Solo</span>
+      </div>
+      <div id="partySetup">
+        <p id="partyIntro">Start a walk for up to 16 people, or paste an invitation to join friends.</p>
+        <form id="partyForm" autocomplete="off">
+          <label for="partyName">Display name <span>Optional</span></label>
+          <input id="partyName" type="text" spellcheck="false" maxlength="20" placeholder="Walker">
+          <label for="partyAddress">Invitation link or server</label>
+          <input id="partyAddress" type="text" inputmode="url" autocapitalize="none" spellcheck="false" maxlength="2400" placeholder="https://…" aria-describedby="partyTarget">
+          <small id="partyTarget"></small>
+          <div class="partyActions">
+            <button class="partyMain" id="partyJoin">Start a walk</button>
+            <a id="partySetupLink" href="https://github.com/bigfarts/auckland/tree/main/server" target="_blank" rel="noopener noreferrer">Server setup ↗</a>
+          </div>
+        </form>
+        <p class="partyNote">Joining shares your name and position in the simulation with the server and everyone in the walk. Anyone with the invitation can join.</p>
+      </div>
+      <div id="partyLive" hidden>
+        <p id="partyServer"></p>
+        <div class="partyActions">
+          <button class="partyMain" id="partyCopy">Copy invite</button>
+          <button id="partyLeave">Leave walk</button>
+        </div>
+        <input readonly hidden id="partyLink" aria-label="Invitation link">
+        <ul id="partyMembers" aria-label="People in this walk"></ul>
+        <p class="partyNote" id="partyNote"></p>
+      </div>
+      <p id="partyFeedback" role="status" hidden></p>
     </section>
   </dialog>
   <script>
