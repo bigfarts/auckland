@@ -333,13 +333,19 @@ export function branchSpray(g,o,u,v,width,length,col,box,fold){
   const first=g.uv.length
   spray(g,o,u,v,width,length,col,box,fold)
   const [left,low,right,high]=boxes[box]
-  const cut=box?.011:fold?.024:.062
   const reverse=u.x+v.z<0
   const uv=g.uv
   for(let k=first;k<uv.length;k+=2){
-    if(!box&&uv[k]===.5)uv[k]=uv[k+1]?.543:.482
+    const crease=fold&&uv[k]>left&&uv[k]<right
+    if(!box&&crease&&uv[k+1]===high)uv[k]=.543
     else if(reverse)uv[k]=right+left-uv[k]
-    if(uv[k+1]===low)uv[k+1]=low+(high-low)*cut
+    if(uv[k+1]===low){
+      // Map the joint to the thicker base of the first fork. The
+      // narrow stalk alone vanishes as soon as it spans <1 texel.
+      // Keep the outer corners low to retain open sky between leaves.
+      const cut=(crease||(!box&&!fold)) ? .065 : .031
+      uv[k+1]=low+(high-low)*cut
+    }
   }
 }
 

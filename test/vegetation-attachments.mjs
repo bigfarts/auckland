@@ -32,10 +32,34 @@ function opacity(){
       a[i]=bytes[src+3]+add
     }
   }
-  return (u,v)=>a[Math.floor((1-v)*h)*w+Math.floor(u*w)]/255
+  // Sample just the required points in each lower resolution. The GPU
+  // reads the middle of each new texel with a bilinear sampler and
+  // rounds into a fresh RGBA8 texture, including at the odd-sized mips.
+  function sample(u,v,level){
+    const width=w>>level,height=h>>level
+    const x=u*width-.5,y=v*height-.5,i=Math.floor(x),j=Math.floor(y)
+    const texel=(p,q)=>{
+      if(!level)return a[(height-1-q)*width+p]
+      return Math.round(sample((p+.5)/width,(q+.5)/height,level-1))
+    }
+    const low=texel(i,j)*(1-x+i)+texel(i+1,j)*(x-i)
+    const high=texel(i,j+1)*(1-x+i)+texel(i+1,j+1)*(x-i)
+    return low*(1-y+j)+high*(y-j)
+  }
+  return (u,v,level=0)=>sample(u,v,level)/255
 }
 
 const alpha=opacity()
+// When a spray spans roughly 20 pixels its root should still overlap
+// the carrier. The middle tier creases through the stem, the last
+// tier joins by the midpoint of its unsplit lower edge.
+for(const level of [1,2]){
+  const {uv}=crown('plane',level,new Map())[1][0].attributes
+  const u=level===1?uv.getX(1):.5*(uv.getX(0)+uv.getX(1))
+  const v=level===1?uv.getY(1):.5*(uv.getY(0)+uv.getY(1))
+  for(let mip=0;mip<=6;mip++)assert(alpha(u,v,mip)>.553,'stalk lost at mip '+mip)
+}
+
 const position=new Vector3(),origin=new Vector3(),axis=new Vector3(),arm=new Vector3()
 let connected=0,pairs=0,arms=0
 const forms=['plane','lime','verge','avenue','road-plane','road-lime','road-verge','road-avenue',

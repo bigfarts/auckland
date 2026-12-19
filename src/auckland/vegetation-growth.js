@@ -259,6 +259,36 @@ function rounded(path){
   return f*span-projected*projected>span*.003281
 }
 
+// Each fork can have two bare internodes, each terminal just one.
+// Put the extra rings where a long unsupported stem would look rigid.
+// On leaf-bearing ends retain every point on the original arc so the
+// buds, side shoots and their winter silhouette stay connected.
+function fineTwig({path,r,phase,terminal},curved){
+  const [a,b,c]=path
+  const lower=r[0]*(terminal ? .842 : .953),mid=r[1]*(terminal ? .724 : .872)
+  const end=r[2]*(terminal?1:.937)
+  const p=[a],width=[lower]
+  function bend(from,to,r0,r1,threshold,bearing){
+    const span=from.distanceTo(to)
+    if(span<=threshold)return
+    const t=.477+.079*Math.cos(bearing*2.182)
+    const turn=axisFor(to.clone().sub(from).normalize(),bearing)
+    p.push(move(between(from,to,t),turn,Math.min(.071,.09*span)))
+    width.push(r0+(r1-r0)*Math.sqrt(t))
+  }
+  bend(a,b,lower,mid,terminal ? .336 : .265,phase)
+  p.push(b)
+  width.push(mid)
+  if(!terminal)bend(b,c,mid,end,.265,phase+angle)
+  else if(curved){
+    p.push(new T.CatmullRomCurve3(path).getPoint(.75))
+    width.push(.5*(mid+end))
+  }
+  p.push(c)
+  width.push(end)
+  return {path:p,r:width}
+}
+
 // Reject a translation if any part of the sprig leaves the original
 // clearance envelope. Most points fit its inscribed circle, so only
 // the rim needs all 16 directional tests. See vegetation-profiles.mjs.
@@ -355,11 +385,13 @@ export function crown(form,level,cache,profile){
       continue
     }
     const short=thin&&path.length===3&&path[0].distanceToSquared(path[2])<.148
-    const steps=level===0?[3,3,short?1:2,curved?2:1][m.rank]:1
+    const detail=!level&&deciduous&&model.tips&&m.rank===3&&path.length===3
+    const branchRun=detail?fineTwig(m,curved):m
+    const steps=level===0?[3,3,short?1:2,!detail&&curved?2:1][m.rank]:1
     const wood=!level&&m.rank<3&&radii[0]>.018&&!m.scar
     const first=bark.count,stem=m.rank===1?leader:null
     const closed=(cfg.vault||model.tips)&&m.rank<3&&!m.root&&!m.scar
-    const points=limb(bark,path,radii,sides,m.c,{root:m.root,phase:m.phase,steps,wood,stem,closed})
+    const points=limb(bark,branchRun.path,branchRun.r,sides,m.c,{root:m.root,phase:m.phase,steps,wood,stem,closed})
     if(!level&&m.laterals)sideShoots(bark,m,points)
     if(wood&&m.rank===0&&m.root)leader={points,first,sides}
     if(m.scar)tornEnd(bark,points,radii.at(-1),sides,m.phase,level)

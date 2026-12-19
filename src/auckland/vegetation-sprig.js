@@ -88,10 +88,10 @@ export function broadleafSprigs(){
       ctx.lineWidth=width;ctx.strokeStyle=colour
       ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke()
     }
-    const leaf=(x,y,a,len,light,thin)=>{
-      const hue=random(76,101),s=random(30,49),l=random(21,40)*light
-      const width=random(.335,.581)*(thin?.932:.983),bow=random(-.148,.148)
-      const roll=random(-.141,.139),curl=random(.629,.857)
+    const leaf=(x,y,a,len,light,thin,rnd=random)=>{
+      const hue=rnd(76,101),s=rnd(30,49),l=rnd(21,40)*light
+      const width=rnd(.335,.581)*(thin?.932:.983),bow=rnd(-.148,.148)
+      const roll=rnd(-.141,.139),curl=rnd(.629,.857)
       // Keep the free tips clear of adjacent cells through mip filtering.
       const fx=Math.abs(Math.cos(a)),fy=Math.abs(Math.sin(a))
       len=Math.min(len,(.489-Math.abs(x-.5))/(fx+.249*fy),
@@ -164,6 +164,16 @@ export function broadleafSprigs(){
         const base=curve*Math.sin(Math.PI*(y-first)/step)
         const tip=Math.sin(i*.816+k*.54)*.031+bend*f
         const x=.5+base+(tip-base)*Math.min(1,Math.max(0,(y-.44)*6))
+        // A few smaller blades clasp the lower twig. Seed them separately
+        // so none of the surrounding branches change when a tip is added.
+        if(!i){
+          const rnd=jitterSeed(64170+k)
+          for(let j=0;j<5;j++){
+            const t=.348+.138*j,a=rnd(.061,.444)
+            leaf(.5+(x-.5)*t,y*t,(j+k)%2?a:Math.PI-a,rnd(.089,.134),rnd(.57,.81),k===2,rnd)
+          }
+          leaf(.5,first-.014,Math.PI*.5+rnd(-.177,.177),.121,.731,k===2,rnd)
+        }
         line(px,py,x,y,.019-.014*f,'#786347')
         px=x;py=y
         const side=(i+k)%2?1:-1
