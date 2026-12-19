@@ -45,18 +45,26 @@ fn segmentDistance(p: vec2f, a: vec2f, b: vec2f) -> f32 {
 }
 `
 
+// Shared centreline for the fitted steel, directional fixtures and the
+// ambient fallback while the baked bridge transport is in flight.
+// Keep this section in sync with level(s, 0) in auckland/crossing.js.
+export const bridgeDatum=`
+fn bridgeDatum(s: f32) -> f32 {
+    let d = abs(s - 792.1f);
+    let grade = select(43.21f - 0.05f * (d - 122f),
+        46.26f - 0.05f * d * d / 244f, d < 122f);
+    let t = clamp((s - 1450f) / 147f, 0f, 1f);
+    return grade + 0.635f * smoothstep(792.1f, 914.1f, s)
+        - 0.265f * t * t * (1.4f - 0.4f * t);
+}
+`
+
 export const fixtureLight=`
 fn fixtureLight(q: vec3f, n: vec3f, albedo: vec3f) -> vec3f {
     let s = -q.z;
     let r = abs(q.x);
     let d = abs(s - 792.1f);
-    var level: f32;
-    if (d < 122f) {
-        level = 46.26f - 0.05f * d * d / 244f;
-    } else {
-        level = 43.21f - 0.05f * (d - 122f);
-    }
-    let y = q.y - level + 0.0163f * r;
+    let y = q.y - bridgeDatum(s) + 0.0163f * r;
     let fall = 64.463f - 0.000642f * d * d - q.y;
     let face = n.x * sign(q.x);
     let radial = max(face, 0f);

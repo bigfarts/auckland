@@ -18,11 +18,19 @@ export function bend(s){
   return -51.2-(s-1618)*.559
 }
 export const slope=s=>s<1389?0:(bend(s+.2)-bend(s-.2))/.4
+const smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t)
+// The wearing course on the northern viaduct is 635 mm above the
+// reflected southern profile. Blend through the north half of the
+// vertical curve. On the bend, ease into the measured landfall height
+// and bank. See scripts/auckland/harbour-grade.md for the lane checks.
 export function level(s,r=0){
   const d=Math.abs(s-crest)
   const grade=d<122?46.26-.05*d*d/244:43.21-.05*(d-122)
   const curve=Math.min(1,Math.max(0,(s-1390)/140))
-  return grade-.0163*Math.abs(r)+curve*(.044*r+.0163*Math.abs(r))
+  const surface=grade-.0163*Math.abs(r)+curve*(.044*r+.0163*Math.abs(r))
+  if(s<=crest)return surface
+  const t=Math.min(1,Math.max(0,(s-1450)/147))
+  return surface+.635*smooth((s-crest)/122)-.265*t*t*(1.4-.4*t)+.037*r*smooth((s-1320)/230)
 }
 export function bridgePoint(s,r=0){
   const tangent=slope(s)

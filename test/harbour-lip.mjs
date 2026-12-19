@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {Vector3} from '../vendor/three/three.module.js'
+import {bend,slope,pier} from '../src/auckland/crossing.js'
+import {Ray,Vector3} from '../vendor/three/three.module.js'
 import {crossingGeometry} from '../src/auckland/harbour.js'
 import {spanSignature} from '../src/auckland/span-layout.js'
 import {ephemeris,observer,cityInstant} from '../src/auckland/celestial.js'
@@ -88,5 +89,47 @@ for(const m of group.children){
 }
 assert.equal(panels,1024)
 assert.ok(probes>900)
-assert.ok(Math.abs(almashadow-.58834)<.0001)
-console.log({panels,probes,maxError,almashadow})
+// The 17:48 sun projects the rim onto the banked west web.
+assert.ok(Math.abs(almashadow-.59165)<.0001)
+
+// On the banked viaduct the crossheads must touch both flanges, while
+// each upright still ends inside the cap. Probe the actual intersections.
+const caps=[group.children.find(n=>n.name.endsWith('pierFace')).geometry]
+const boxes=group.children.filter(n=>n.name.endsWith('bridgeBox')).map(n=>n.geometry)
+const ray=new Ray(new Vector3(),new Vector3(0,-1,0))
+const a=new Vector3(),b=new Vector3(),c=new Vector3(),hit=new Vector3()
+function layers(meshes,s,r){
+  const across=r/Math.hypot(1,slope(s))
+  ray.origin.set(bend(s)+across,80,-s+slope(s)*across)
+  const heights=[]
+  for(const g of meshes){
+    const p=g.attributes.position,idx=g.index.array
+    for(let i=0;i<idx.length;i+=3){
+      a.fromBufferAttribute(p,idx[i])
+      if(Math.abs(a.z-ray.origin.z)>6)continue
+      b.fromBufferAttribute(p,idx[i+1])
+      c.fromBufferAttribute(p,idx[i+2])
+      if(ray.intersectTriangle(a,b,c,false,hit))heights.push(hit.y)
+    }
+  }
+  return heights.sort((u,v)=>v-u).filter((y,i,h)=>!i||h[i-1]-y>.001)
+}
+let contacts=0,posts=0
+for(const [from,to,count] of [[pier[7],1356,12],[1356,1597,16]]){
+  for(let j=1;j<=(to===1356?count:count-1);j++){
+    const s=from+(to-from)*j/count
+    for(const r of [-16.25,16.25]){
+      const overlap=layers(caps,s,r)[0]-layers(boxes,s,r).at(-1)
+      assert.ok(overlap>.012&&overlap<.026,'Flange contact at '+s+'/'+r)
+      contacts++
+    }
+    for(const r of [-13,-4.676,4.676,13]){
+      const [head,post,bottom]=layers(caps,s,r)
+      assert.ok(head-post>.85&&post>bottom,'Column contact at '+s+'/'+r)
+      posts++
+    }
+  }
+}
+assert.equal(contacts,54)
+assert.equal(posts,108)
+console.log({panels,probes,maxError,almashadow,contacts,posts,signature:spanSignature(group)})

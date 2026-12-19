@@ -135,7 +135,8 @@ const interiors=[
 ]
 
 const shadowsBridgePaint=[
-  HarbourFunctions.staticBeam, LightFunctions.districtBeam, LightFunctions.vogelDiskSample,
+  HarbourFunctions.bridgeDatum, HarbourFunctions.staticBeam,
+  LightFunctions.districtBeam, LightFunctions.vogelDiskSample,
   LightFunctions.interleavedGradientNoise, LightFunctions.contactSun, LightFunctions.filteredSun,
   LightFunctions.getDirectionalLightInfo
 ]

@@ -359,14 +359,24 @@ function abutments(b){
   }
   for(const [from,to,count] of [[0,pier[0],5],[pier[7],1356,12],[1356,1597,16]]){
     for(let j=1;j<count+(count===12?1:0);j++){
-      const s=mix(from,to,j/count),y=level(s)-2.594
+      const s=mix(from,to,j/count)
       const loc=point(s,0,0)
       const modern=s>1355,colour=modern?0xaaa897:0x8d9087
+      // Keep the original column centres and the width of each cap.
+      // On the north approach seat its top against both bottom flanges.
+      const west=level(s,-16.33),east=level(s,16.33),north=s>pier[7]
+      const bank=north?(east-west)/32.66:0
+      const factor=Math.hypot(1,bank)
+      const y=north?(west+east)/2-girderDepth(s)+.019:level(s)-2.594
       b.at(loc.x,0,loc.z,angle(s),()=>{
-        b.box(0,y-.52,0,33.71,1.031,1.63,colour,'pierFace')
+        if(north){
+          b.at(0,y-.5155*factor,0,0,()=>{
+            b.box(0,0,0,33.71*factor,1.031,1.63,colour,'pierFace')
+          },0,Math.atan(bank))
+        }else b.box(0,y-.52,0,33.71,1.031,1.63,colour,'pierFace')
         for(const r of [-13,-4.676,4.676,13]){
           const baseY=-3.07
-          const span=y-1-baseY
+          const span=y-1-baseY+bank*r+Math.abs(bank)*.815
           b.box(r,baseY+span*.5,0,modern?1.63:.789,span,1.028,colour,'pierFace')
           if(!modern)b.beam(r,y-5.8,r-Math.sign(r)*3.53,y-.987,0,.431,.581,iron)
         }

@@ -437,15 +437,7 @@ ${Shading.directionalSun}
 ${Shading.diffuseSky}
 ${Shading.localIrradiance}
 ${Shading.distanceFade}
-    let chain = -fragmentIn.spanPoint.z;
-    let db = abs(chain - 792.1f);
-    var road: f32;
-    if (db < 122f) {
-        road = 46.26f - 0.05f * db * db / 244f;
-    } else {
-        road = 43.21f - 0.05f * (db - 122f);
-    }
-    let below = road - fragmentIn.spanPoint.y;
+    let below = bridgeDatum(-fragmentIn.spanPoint.z) - fragmentIn.spanPoint.y;
     let rim = abs(fragmentIn.spanPoint.x);
     let centre = 1f - smoothstep(6f, 18f, rim);
     let shade = smoothstep(0.16f, 1.28f, below) * (1f - smoothstep(4f, 31f, below));
@@ -555,15 +547,7 @@ ${Shading.directionalSun}
 ${Shading.diffuseSky}
 ${Shading.localIrradiance}
 ${Shading.distanceFade}
-    let chain = -fragmentIn.spanPoint.z;
-    let db = abs(chain - 792.1f);
-    var road: f32;
-    if (db < 122f) {
-        road = 46.26f - 0.05f * db * db / 244f;
-    } else {
-        road = 43.21f - 0.05f * (db - 122f);
-    }
-    let below = road - fragmentIn.spanPoint.y;
+    let below = bridgeDatum(-fragmentIn.spanPoint.z) - fragmentIn.spanPoint.y;
     let rim = abs(fragmentIn.spanPoint.x);
     let centre = 1f - smoothstep(6f, 18f, rim);
     let shade = smoothstep(0.16f, 1.28f, below) * (1f - smoothstep(4f, 31f, below));
@@ -716,15 +700,7 @@ ${Shading.directionalSun}
 ${Shading.diffuseSky}
 ${Shading.localIrradiance}
 ${Shading.distanceFade}
-    let chain = -fragmentIn.spanPoint.z;
-    let db = abs(chain - 792.1f);
-    var road: f32;
-    if (db < 122f) {
-        road = 46.26f - 0.05f * db * db / 244f;
-    } else {
-        road = 43.21f - 0.05f * (db - 122f);
-    }
-    let below = road - fragmentIn.spanPoint.y;
+    let below = bridgeDatum(-fragmentIn.spanPoint.z) - fragmentIn.spanPoint.y;
     let rim = abs(fragmentIn.spanPoint.x);
     let centre = 1f - smoothstep(6f, 18f, rim);
     let shade = smoothstep(0.16f, 1.28f, below) * (1f - smoothstep(4f, 31f, below));
@@ -833,15 +809,7 @@ ${Shading.directionalSun}
 ${Shading.diffuseSky}
 ${Shading.localIrradiance}
 ${Shading.distanceFade}
-    let chain = -fragmentIn.spanPoint.z;
-    let db = abs(chain - 792.1f);
-    var road: f32;
-    if (db < 122f) {
-        road = 46.26f - 0.05f * db * db / 244f;
-    } else {
-        road = 43.21f - 0.05f * (db - 122f);
-    }
-    let below = road - fragmentIn.spanPoint.y;
+    let below = bridgeDatum(-fragmentIn.spanPoint.z) - fragmentIn.spanPoint.y;
     let rim = abs(fragmentIn.spanPoint.x);
     let centre = 1f - smoothstep(6f, 18f, rim);
     let shade = smoothstep(0.16f, 1.28f, below) * (1f - smoothstep(4f, 31f, below));
@@ -962,15 +930,7 @@ ${Shading.directionalSun}
 ${Shading.physicalSky}
 ${Shading.localIrradianceRoad}
 ${Shading.distanceFade}
-    let chain = -fragmentIn.spanPoint.z;
-    let db = abs(chain - 792.1f);
-    var road: f32;
-    if (db < 122f) {
-        road = 46.26f - 0.05f * db * db / 244f;
-    } else {
-        road = 43.21f - 0.05f * (db - 122f);
-    }
-    let below = road - fragmentIn.spanPoint.y;
+    let below = bridgeDatum(-fragmentIn.spanPoint.z) - fragmentIn.spanPoint.y;
     let rim = abs(fragmentIn.spanPoint.x);
     let centre = 1f - smoothstep(6f, 18f, rim);
     let shade = smoothstep(0.16f, 1.28f, below) * (1f - smoothstep(4f, 31f, below));
@@ -1067,15 +1027,7 @@ ${Shading.directionalSun}
 ${Shading.physicalSky}
 ${Shading.localIrradianceRoad}
 ${Shading.distanceFade}
-    let chain = -fragmentIn.spanPoint.z;
-    let db = abs(chain - 792.1f);
-    var road: f32;
-    if (db < 122f) {
-        road = 46.26f - 0.05f * db * db / 244f;
-    } else {
-        road = 43.21f - 0.05f * (db - 122f);
-    }
-    let below = road - fragmentIn.spanPoint.y;
+    let below = bridgeDatum(-fragmentIn.spanPoint.z) - fragmentIn.spanPoint.y;
     let rim = abs(fragmentIn.spanPoint.x);
     let centre = 1f - smoothstep(6f, 18f, rim);
     let shade = smoothstep(0.16f, 1.28f, below) * (1f - smoothstep(4f, 31f, below));
@@ -1162,15 +1114,7 @@ ${Shading.directionalSun}
 ${Shading.physicalSky}
 ${Shading.localIrradianceRoad}
 ${Shading.distanceFade}
-    let chain = -fragmentIn.spanPoint.z;
-    let db = abs(chain - 792.1f);
-    var road: f32;
-    if (db < 122f) {
-        road = 46.26f - 0.05f * db * db / 244f;
-    } else {
-        road = 43.21f - 0.05f * (db - 122f);
-    }
-    let below = road - fragmentIn.spanPoint.y;
+    let below = bridgeDatum(-fragmentIn.spanPoint.z) - fragmentIn.spanPoint.y;
     let rim = abs(fragmentIn.spanPoint.x);
     let centre = 1f - smoothstep(6f, 18f, rim);
     let shade = smoothstep(0.16f, 1.28f, below) * (1f - smoothstep(4f, 31f, below));

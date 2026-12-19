@@ -1,3 +1,4 @@
+import {fitHarbourApproach} from './terrain-harbour.js'
 import {fitMotorwayBanks,cutSupport} from './terrain-link-walls.js'
 import {fitGullyRamps,gullyExit} from './terrain-gully.js'
 import {junctionShoulders} from './streetscape-ramps.js'
@@ -44,6 +45,7 @@ export class Freeways{
         }
     }
     this.shoulders=junctionShoulders(this)
+    fitHarbourApproach(this)
     fitJunctions(this)
     fitGullyRamps(this)
     fitMotorwayBanks(this)
