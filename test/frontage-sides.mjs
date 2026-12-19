@@ -2,6 +2,9 @@
 // Replay each surveyed partial side in its street owner's 60 m block.
 import assert from 'node:assert/strict'
 import {district} from './district.mjs'
+import {dwelling,frontage} from '../src/auckland/architecture-front.js'
+import {streetParking} from '../src/auckland/parking.js'
+import {body,overlaps} from '../scripts/auckland/parking_rules.mjs'
 import {District} from '../src/auckland/batch.js'
 import {nearSegment} from '../src/auckland/world.js'
 import {sealDistance} from '../src/auckland/road-footprint.js'
@@ -16,7 +19,7 @@ import bands from '../src/auckland/streetscape-side-bands.js'
 
 const {world,area,get}=district()
 const blocks=new Map(),active=new Set()
-const counts={records:0,guides:0,blocks:0,spans:0,metres:0,probes:0}
+const counts={records:0,guides:0,blocks:0,spans:0,metres:0,probes:0,drives:0,walks:0,parked:0,doors:0,garages:0}
 for(const [key,data] of Object.entries(bands)){
   const bytes=Buffer.from(data,'base64'),s=get(key)
   assert.equal(bytes.length%6,4)
@@ -45,6 +48,31 @@ for(const [key,data] of Object.entries(bands)){
 }
 
 const near=(e,x,z,margin)=>nearSegment(x,z,e.ax,e.az,e.bx,e.bz)<margin*margin
+function opening(door,depth){
+  const {x,z,nx,nz,w}=door,d=depth*.5
+  return {x:x+nx*d,z:z+nz*d,tx:nx,tz:nz,w:w*.5+.02,d}
+}
+function thresholds(b){
+  const boxes=[]
+  function check(door,garage=false){
+    if(!door)return
+    boxes.push(opening(door,garage?5.22:2.57))
+    if(garage)counts.garages++
+    else counts.doors++
+  }
+  for(const m of world.houses(b.cx,b.cz,73,true)){
+    if(!dwelling(m.r)&&m.r[6]!==9)continue
+    const f=frontage(b,m)
+    if(!f)continue
+    for(const unit of f.units||[f]){
+      check(unit.door)
+      check(unit.service)
+      check(unit.garage,true)
+    }
+    check(f.wing?.garage,true)
+  }
+  return boxes
+}
 for(const {x,z,key} of blocks.values()){
   area(x+30,z+30,251)
   const b=new District(world,x,z,60,0,1)
@@ -53,7 +81,13 @@ for(const {x,z,key} of blocks.values()){
   if(!panels.length)continue
   active.add(key)
   counts.blocks++
-  const approaches=accessPaths(b,30)
+  const approaches=accessPaths(b,37)
+  for(const p of approaches)p.drive?counts.drives++:counts.walks++
+  approaches.push(...approaches.garageCuts||[])
+  const parking=new District(world,x-37,z-37,134,0,1)
+  streetParking(parking)
+  const cars=parking.cars.map(body),entries=thresholds(b)
+  counts.parked+=cars.length
   for(const r of world.segments(b.cx,b.cz,78)){
     if(r.flags&6)continue
     if(vehicleAccess(r)||[10,11,12,13,14,17].includes(r.k))approaches.push(r)
@@ -84,6 +118,21 @@ for(const {x,z,key} of blocks.values()){
       const u=(p.apron&127)*.25,half=p.apron&128?1.74:1.48
       assert(end<u-half||start>u+half)
     }
+    // Check the complete solid interval. Include the timber supports
+    // on the garden side, direct garage doors and the full envelopes of
+    // parked models. A centreline probe alone can miss a short crossing.
+    const m=(l+r)*.5
+    const slab={x:p.x+p.tx*m+p.tz*.046,z:p.z+p.tz*m-p.tx*.046,
+      tx:p.tx,tz:p.tz,w:.106,d:(r-l)*.5}
+    assert(!entries.some(entry=>overlaps(slab,entry,.007)),'threshold '+key+' '+p.x+','+p.z)
+    assert(!cars.some(car=>overlaps(slab,car)),'parked body '+key+' '+p.x+','+p.z)
+    for(const path of approaches){
+      const dx=path.bx-path.ax,dz=path.bz-path.az,length=Math.hypot(dx,dz)
+      if(length<.001)continue
+      const run={x:(path.ax+path.bx)*.5,z:(path.az+path.bz)*.5,
+        tx:dx/length,tz:dz/length,w:path.half,d:length*.5}
+      assert(!overlaps(slab,run,.007),'approach '+key+' '+p.x+','+p.z+' '+JSON.stringify(run))
+    }
     counts.spans++
     counts.metres+=r-l
     const n=Math.ceil((r-l)/.263)
@@ -103,7 +152,7 @@ for(const {x,z,key} of blocks.values()){
 }
 counts.metres=Math.round(counts.metres)
 console.log({...counts,sheets:active.size})
-assert(active.size>=45&&counts.metres>1100)
+assert(active.size>=85&&counts.metres>1500&&counts.garages>150&&counts.parked>500)
 
 // Verify three levels in real render batches. Include an exposed slope,
 // a long house frontage, an orthophoto-only case, and a corner return.
@@ -141,6 +190,32 @@ for(const [x,z,h] of [[-45.75,-3565.875,1.52],[-3110.9,2746.675,1.64],
         return Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))<w+.01&&
           Math.abs(dx*Math.sin(yaw)+dz*Math.cos(yaw))<d+.01
       }))
+    }
+  }
+}
+
+// Replay all neighbouring obstacle owners where a complete private
+// driveway could not be fitted. Test the current door, including changes
+// to its width or side, against the actual oriented collision boxes.
+for(const [id,x,z] of [[3960918,2699.57,834.7],[3881072,3659.29,-4639.52],[3761526,-9595.12,2923.4]]){
+  area(x,z,310)
+  const home=[...world.houses(x,z,12,true)].find(t=>t.id===id)
+  assert(home)
+  for(const level of [0,1]){
+    const size=level?120:60
+    const host=new District(world,x-size*.5,z-size*.5,size,level,1)
+    const g=frontage(host,home)?.garage
+    if(!g)continue
+    const apron=opening(g,5.22)
+    for(let i=Math.floor((g.x-38)/size);i<=Math.floor((g.x+38)/size);i++){
+      for(let j=Math.floor((g.z-38)/size);j<=Math.floor((g.z+38)/size);j++){
+        const b=new District(world,i*size,j*size,size,level,1)
+        boundaries(b,survey(b,34))
+        for(const [a,c,dx,dz,yaw] of b.obstacles){
+          const box={x:a,z:c,tx:Math.sin(yaw),tz:Math.cos(yaw),d:dz,w:dx}
+          assert(!overlaps(apron,box,.003),'blocked garage '+id+' L'+level)
+        }
+      }
     }
   }
 }

@@ -608,8 +608,12 @@ function busBay(g,q,w){
   const a=(q.x-road.ax)*road.tx+(q.z-road.az)*road.tz
   const x=road.ax+road.tx*a,z=road.az+road.tz*a
   const side=nx*tz-nz*tx
-  const left=(road.name==='Karangahape Road'?-6.51:-road.half+.318)*side,width=2.5
-  const px=q.kerbX-nx*.318,pz=q.kerbZ-nz*.318
+  // Width starts at the kerb face. The existing lead-in is already
+  // inset over the channel. Keep separated cycleway islands independent.
+  const inset=.318,island=road.name==='Karangahape Road'
+  const left=(island?-6.51:-road.half+inset)*side
+  const width=island?2.5:2.5-(inset-.044)
+  const px=q.kerbX-nx*inset,pz=q.kerbZ-nz*inset
   const begin=kerbSpan(w,px,pz,tx,tz,7.5,-9)
   const end=kerbSpan(w,px,pz,tx,tz,7.5,30)
   // At a kerb flare the traffic side of the bay still fits on the
@@ -625,12 +629,26 @@ function busBay(g,q,w){
   const mid=(head+tail)*.5
   g.save();orient(g,x,z,tx,tz)
   g.translate(left,0)
-  // TDM fig. 22. The sign is at the head, with the bus stopping
-  // upstream of it. The long edge next to the kerb is broken yellow.
-  line(g,yellow,.114,[[0,head],[width*side,head],[width*side,tail],[0,tail]])
-  line(g,yellow,.116,[[0,begin],[0,end]],[1,1])
-  letters(g,'BUS',yellow,width*.5*side,mid-.801,1.681,1.27)
-  letters(g,'STOP',yellow,width*.5*side,mid+.767,2.118,1.27)
+  // AT TDM Bus Infrastructure §6, figs 22–23. Fit roughly 1 m
+  // marks and gaps to the traffic edge. The first and last marks
+  // wrap around the corners to form the solid transverse ends.
+  const n=2*Math.round((tail-head-1)*.5)+1
+  const outline=Array(n+1).fill((tail-head)/n)
+  outline[0]+=width
+  outline[n-1]+=width
+  line(g,yellow,.114,[[0,head],[width*side,head],[width*side,tail],[0,tail]],outline)
+  // Keep the existing clipped kerb runs and their original phase.
+  // They lead into the bay, never along the inside of the box.
+  if(begin<head)line(g,yellow,.116,[[0,begin],[0,head]],[1,1])
+  if(end>tail){
+    g.lineDashOffset=(tail-begin)%2
+    line(g,yellow,.116,[[0,tail],[0,end]],[1,1])
+  }
+  // Leave 300 mm on the channel side for the kerb to taper in,
+  // and 200 mm beside the traffic stripe.
+  const centre=(width*.5+.05)*side,label=width-.5
+  letters(g,'BUS',yellow,centre,mid-.801,label*.8,1.27)
+  letters(g,'STOP',yellow,centre,mid+.767,label,1.27)
   g.restore()
 }
 

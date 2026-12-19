@@ -13,13 +13,14 @@ from argparse import ArgumentParser
 import base64
 from collections import defaultdict
 from pathlib import Path
+import re
 import struct
 
 import cv2
 import numpy as np
 
 from frontage_laser import frontage_points
-from frontage_profiles import pages, parcel, sample
+from frontage_profiles import estimates, observed_caps, pages, parcel, sample
 
 TARGET = Path("src/auckland/streetscape-side-bands.js")
 
@@ -161,6 +162,35 @@ def scan(city, key, raw):
         yield k, length, h, img
 
 
+def thin_crest(rows, span, height):
+    # A parking bay, van or broad trimmed shrub can have a pale, stable
+    # top. Reject a sustained platform between the two inner shoulders
+    # (1.66 m apart). A diagonal one-cell ridge can hit both in one bin.
+    mid = rows[:, 2:5].max(1)
+    both = (rows[:, [1, 5]].min(1) > 0.68 * mid) & (mid > 0.55)
+    if both.mean() > 0.20 or (both[:-2] & both[1:-1] & both[2:]).any():
+        return False
+    # Demand more continuous relief for a low, possibly masonry edge.
+    # Do not promote an isolated garden bed or low retaining lip.
+    if height < 1.26:
+        sharp = mid > rows[:, [0, 6]].max(1) + 0.26
+        if height < 1 or sharp.mean() < 0.72 or span < 5.5:
+            return False
+    return True
+
+
+def drive_crossing(light):
+    # A broad, evenly lit strip of seal can be an unrecorded drive.
+    # Do not connect the two sides of the fence over its mouth.
+    axes = light[:, 1:4]
+    left, right = light[:, 0], light[:, 4]
+    pale = axes.max(1) > np.maximum(left, right) + 12
+    shade = axes.min(1) < np.minimum(left, right) - 10
+    seal = (light.min(1) > 88) & (np.ptp(light, axis=1) < 35) & ~(shade | pale)
+    seal |= (light.min(1) > 153) & (np.ptp(light, axis=1) < 53)
+    return seal & (np.r_[False, seal[:-1]] | np.r_[seal[1:], False]), pale, shade
+
+
 # Require a pale, neutral linear trace in the photograph as independent
 # support for relief. The alignment must hold in each half of the run.
 def bright(length, height, image):
@@ -188,7 +218,11 @@ def bright(length, height, image):
     supported = face & (sharp | pale)
     # Dark or unraised interruptions can be a foot gate or drive.
     missing = (entire < 0.28) & (side < 0.32) & ~pale
-    ids = np.flatnonzero(supported)
+    bare = (mid < 0.26) & (side < 0.45)
+    missing |= bare & (np.r_[False, bare[:-1]] | np.r_[bare[1:], False])
+    flat, _, _ = drive_crossing(light)
+    missing |= flat
+    ids = np.flatnonzero(supported & ~missing)
     if len(ids) < 7:
         return []
     cut = np.diff(ids) > 3
@@ -221,14 +255,102 @@ def bright(length, height, image):
         half = (a + b) // 2
         if min(pale[a:half].mean(), pale[half:b].mean()) < 0.31:
             continue
+        if not thin_crest(height[sl], (b - a) * length / n, h + 0.08):
+            continue
+        start = a + (0.98 if a > 0 and flat[a - 1] else 0.42)
+        end = b - (0.98 if b < n and flat[b] else 0.42)
         picked.append(
             [
-                round((a + 0.42) * length * 10 / n),
-                round((b - 0.42) * length * 10 / n),
+                round(start * length * 10 / n),
+                round(end * length * 10 / n),
                 min(56, round((h + 0.08) / 0.04)),
             ]
         )
     return picked
+
+
+def repeated(length, height, image, code):
+    predicted = (code & 63) * 0.04 - 0.17
+    if predicted < 0.82:
+        return []
+    # Recheck a previous whole-guide crest against the shifted 48 cm
+    # stations. Retain the observed upright sub-runs only.
+    mid = height[:, 2:5].max(1)
+    top = height[:, 1:6].max(1)
+    low = height[:, [0, 6]].min(1)
+    high = height[:, [0, 6]].max(1)
+    crest = (abs(mid - predicted) < 0.22) & (mid >= top - 0.23) & (mid > low + 0.425)
+    sharp = crest & (mid > high + 0.264) & (high < 0.638)
+    if sharp.sum() < 6:
+        return []
+    # Compare the narrow band to both flanks. Pale and shaded edges are
+    # admissible, but the same polarity has to repeat in each half.
+    light = image.mean(2)
+    flat, pale, shade = drive_crossing(light)
+    b, g, r = image[:, 1:4].astype("i2").transpose(2, 0, 1)
+    clear = ~((g > r + 2) & (g > b + 5)).any(axis=1) & (light[:, 2] > 36)
+    ids = np.flatnonzero(crest & ((high < mid - 0.14) | clear))
+    if len(ids) < 8:
+        return []
+    missing = ((top < 0.24) & (low < 0.32)) | flat
+    ids = ids[~missing[ids]]
+    cuts = (np.diff(ids) > 3) | (np.diff(np.cumsum(missing)[ids]) > 0)
+    n = len(height)
+    result = []
+    for group in np.split(ids, 1 + np.flatnonzero(cuts)):
+        if len(group) < 8:
+            continue
+        a, b = group[0], group[-1] + 1
+        if length * (b - a) / n < 5.1:
+            continue
+        s = slice(a, b)
+        if crest[s].mean() < 0.72 or sharp[s].mean() < 0.49 or clear[s].mean() < 0.59:
+            continue
+        if (height[s, 3] > mid[s] - 0.26).mean() < 0.53:
+            continue
+        if np.mean(low[s] < 0.53) < 0.73 or np.mean(high[s] < 0.86) < 0.59:
+            continue
+        half = (a + b) // 2
+        edge = pale if (pale[s] & clear[s]).sum() > (shade[s] & clear[s]).sum() else shade
+        trace = edge & clear
+        if trace[s].mean() < 0.305 or min(trace[a:half].mean(), trace[half:b].mean()) < 0.19:
+            continue
+        if min(sharp[a:half].mean(), sharp[half:b].mean()) < 0.34:
+            continue
+        if min(clear[a:half].mean(), clear[half:b].mean()) < 0.34:
+            continue
+        start = a + (0.98 if a > 0 and flat[a - 1] else 0.42)
+        end = b - (0.98 if b < n and flat[b] else 0.42)
+        if not thin_crest(height[s], (b - a) * length / n, (code & 63) * 0.04):
+            continue
+        result.append([round(start * length * 10 / n), round(end * length * 10 / n), code & 63])
+    return result
+
+
+def planted_guides():
+    # Keep the existing 5-byte surveyed hedge strips ahead of this inference.
+    result = defaultdict(set)
+    for filename in ("vegetation-frontage-data.js", "vegetation-screen-data.js"):
+        text = (TARGET.parent / filename).read_text()
+        for key, raw in re.findall(r'"(-?\d+_-?\d+)":\s*"([^"]+)"', text):
+            selected = result[tuple(map(int, key.split("_")))]
+            for k, _, _ in struct.iter_unpack("<HHB", base64.b64decode(raw)):
+                selected.add(k & 8191)
+    return result
+
+
+def recheck(city, key, raw, candidates):
+    if not candidates:
+        return
+    # Compute the original 53 cm whole-guide fit on just these candidates.
+    # It uses wider shoulders and its own profile stability test. Only use
+    # it if the second, finer pass finds a continuous part of the crest.
+    ids = list(candidates)
+    for i, code, _ in estimates(city, key, raw[ids], {}):
+        k = ids[i]
+        runs = repeated(*candidates[k], code)
+        if runs:
+            yield k, code >> 6 == 1, runs
 
 
 # Six bytes per run. Pack the parcel ordinal, decimetre stations,
@@ -273,13 +395,21 @@ def main():
                 known.add((key, k))
                 records[key].append((k, False, runs))
     print(len(seen), "tiles", len(known), "laser guides", flush=True)
+    hedges, caps = planted_guides(), observed_caps()
     for i, key in enumerate(pages()):
-        for k, length, height, image in scan(args.city, key, parcel(key)):
+        raw = parcel(key)
+        skip = hedges.get(key, set()) | set(caps.get(key, {}))
+        candidates = {}
+        for k, length, height, image in scan(args.city, key, raw):
             if (key, k) in known:
                 continue
             runs = bright(length, height, image)
             if runs:
                 records[key].append((k, True, runs))
+            elif k not in skip and length <= 30:
+                candidates[k] = (length, height, image)
+        for run in recheck(args.city, key, raw, candidates):
+            records[key].append(run)
         if i % 200 == 199:
             print(i + 1, "parcel pages", len(records), "with matches", flush=True)
     if not records:

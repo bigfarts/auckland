@@ -11,6 +11,7 @@ import {picketBoard} from './streetscape-pickets.js'
 import {letterbox} from './streetscape-letterboxes.js'
 import {yardGate} from './streetscape-yard-gate.js'
 import {clamp,mix,noise,hash} from './world.js'
+import {dwelling,frontage} from './architecture-front.js'
 import {accessPaths,frontagePlan,vehicleAccess,usableRoad,vergeLanes} from './streetscape-access.js'
 import {fenceKind,fenceTint,fenceHeight} from './streetscape-fence-record.js'
 import {mappedPanel,stockSpan,palisade} from './streetscape-stock-fence.js'
@@ -1148,6 +1149,28 @@ export function* propertySpans(b,all,paths,pad=0){
   }
 }
 
+// A fitted entrance can survive without a complete paved route to the
+// street, e.g. on a short, steep or oblique drive. Leave manoeuvring room
+// at the opening itself, even if the property faces a different road.
+function reserveDoors(b,e,gaps,half){
+  function clear(door,reach){
+    if(!door)return
+    const {x,z,nx,nz,w}=door
+    gaps.avoid({ax:x,az:z,bx:x+nx*reach,bz:z+nz*reach},w*.5+.178)
+  }
+  for(const m of b.region.houses(e.x,e.z,half+9,true)){
+    if(!dwelling(m.r)&&m.r[6]!==9)continue
+    const f=frontage(b,m)
+    if(!f)continue
+    for(const part of f.units||[f]){
+      clear(part.door,2.66)
+      clear(part.service,2.66)
+      clear(part.garage,5.49)
+    }
+    clear(f.wing?.garage,5.49)
+  }
+}
+
 // A home can face one street and have a second long privacy screen
 // along the other. Require a continuous measured crest at the parcel
 // boundary. A street frontage with a gate already owns its treatment.
@@ -1184,6 +1207,7 @@ export function* secondaryScreens(b,all,paths,pad=0,peers=frontPeers(b,pad),phys
     }
     if(used||unsuitable(b,x,z,.257))continue
     if(edge.sideBands){
+      reserveDoors(b,e,gaps,half)
       // Reserve both independently measured gaps. The direction in
       // the survey is fixed, even where the road reverses direction.
       const hint=edge.frontHint>>>8
