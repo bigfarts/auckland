@@ -552,21 +552,23 @@ function garden(b,q,peers,paths,all,out,fixtures,physical=false){
 // Only cut a finished panel if the actual bole would meet it.
 const stems=new WeakMap()
 function stemGaps(b,e,lo,hi,style,gaps){
-  let raw=stems.get(b)
-  if(!raw){
-    raw=[]
-    for(const p of b.region.trees(b.cx,b.cz,b.size*.5+18)){
-      if(p.h>2.88&&Math.max(p.rx,p.rz)>1.052)raw.push(p)
+  if(!style.measured){
+    let raw=stems.get(b)
+    if(!raw){
+      raw=[]
+      for(const p of b.region.trees(b.cx,b.cz,b.size*.5+18)){
+        if(p.h>2.88&&Math.max(p.rx,p.rz)>1.052)raw.push(p)
+      }
+      stems.set(b,raw)
     }
-    stems.set(b,raw)
+    // A canopy cell can be offset from its corrected base. Longer
+    // surveyed sides can reach outside this normal frontage window.
+    if(!raw.some(p=>{
+      if(Math.abs(e.normal(p.x,p.z))>.719)return false
+      const t=e.distance(p.x,p.z)
+      return t>=lo-.843&&t<=hi+.843
+    }))return false
   }
-  // A canopy cell can be offset from its corrected base. Use a
-  // generous initial window, then resolve the roots locally.
-  if(!raw.some(p=>{
-    if(Math.abs(e.normal(p.x,p.z))>.719)return false
-    const t=e.distance(p.x,p.z)
-    return t>=lo-.843&&t<=hi+.843
-  }))return false
   const mid=.5*(lo+hi),r=4+.5*(hi-lo)
   const cx=e.x+mid*e.tx,cz=e.z+mid*e.tz
   const local=Object.assign(Object.create(b),{cx,cz,ox:cx-r,oz:cz-r,size:2*r})
@@ -575,7 +577,7 @@ function stemGaps(b,e,lo,hi,style,gaps){
   for(const tree of correctedTrees(local)){
     const {x,z,rx,rz}=tree
     const w=Math.max(rx,rz)*trunkSize(tree)
-    const radius=fenceClearance(w),d=e.normal(x,z)
+    const radius=style.measured?Math.max(.196,w+.095):fenceClearance(w),d=e.normal(x,z)
     if(Math.abs(d)>=radius)continue
     const t=e.distance(x,z),beside=Math.max(lo-t,t-hi,0)
     if(d*d+beside*beside>=radius*radius)continue
@@ -1039,12 +1041,13 @@ function lotFence(b,p,l,r){
   })
   const station=t=>{
     const x0=x+t*tx,z0=z+t*tz
-    const base=(!b.level?groundAt(b,x0,z0):b.ground(x0,z0))+.132
+    const base=(!b.level||p.sideBands?groundAt(b,x0,z0):b.ground(x0,z0))+.132
     // A metre DEM smooths the sharp top of a retaining board. The
     // street-side ground immediately behind the fence gives the top
     // of this lost step. Embed a plinth back into the sloping bank.
+    // The local bands are already measured above the ground here.
     let y=base
-    if(p.screen){
+    if(p.screen&&!p.sideBands){
       const a=x0-tz*1.275,c=z0+tx*1.275
       const path=b.ground(a,c)*.5+.25*(b.ground(a-tx*1.316,c-tz*1.316)+b.ground(a+tx*1.316,c+tz*1.316))
       y+=clamp(path+.125-base,0,1.197)
@@ -1057,7 +1060,9 @@ function lotFence(b,p,l,r){
       fullHeight-Math.max(0,fullHeight-1.153)*clamp((9.54-road)/3.54,0,1)
     return {y,h,base}
   }
-  const n=Math.max(1,Math.ceil((r-l)/(b.level===2?5.84:p.screen?2.087:2.493)))
+  // Shorter chords keep a measured low panel seated on the coarse mesh.
+  const step=b.level===2?(p.sideBands?3.1:5.84):p.screen?2.087:2.493
+  const n=Math.max(1,Math.ceil((r-l)/step))
   let a=l,start=station(a)
   const id=b.batches.has('far')?'far':'paint'
   let first=true
@@ -1146,11 +1151,11 @@ export function* propertySpans(b,all,paths,pad=0){
 // A home can face one street and have a second long privacy screen
 // along the other. Require a continuous measured crest at the parcel
 // boundary. A street frontage with a gate already owns its treatment.
-export function* secondaryScreens(b,all,paths,pad=0,peers=frontPeers(b,pad)){
+export function* secondaryScreens(b,all,paths,pad=0,peers=frontPeers(b,pad),physical=true){
   const w=b.region
   let extra
   for(const edge of lotLines(w,b.cx,b.cz,b.size*.5+pad,0)){
-    if(!edge.height)continue
+    if(!edge.height&&(!edge.sideBands||(edge.frontHint&255)===1))continue
     const {x,z,tx,tz,length}=edge
     const road=w.roadAt(x,z,13.66,r=>usableRoad(r)&&Math.abs(tx*r.tx+tz*r.tz)>.838)
     if(!road||road.d<road.road.half+.411||road.road.flags&80||road.road.speed>80)continue
@@ -1158,16 +1163,39 @@ export function* secondaryScreens(b,all,paths,pad=0,peers=frontPeers(b,pad)){
     const e=localEdge(b,x,z,dir*tx,dir*tz)
     const half=length*.5
     let used=false
+    const gaps=freeIntervals(e,-half+.05,half-.05)
     for(const q of peers){
-      if(edge===q.lot?.guide){used=true;break}
-      if(Math.abs(q.tx*tx+q.tz*tz)<.866)continue
+      const own=edge===q.lot?.guide
+      if(own&&(!edge.sideBands||length<=28||q.unit)){used=true;break}
+      if(!own&&Math.abs(q.tx*tx+q.tz*tz)<.866)continue
       const a=q.x+q.rim*q.nx,c=q.z+q.rim*q.nz
-      if(Math.abs(e.distance(a,c))>half+1.337||Math.abs(e.normal(a,c))>2.784)continue
-      used=true
-      break
+      const t=Math.abs(e.distance(a,c)),n=Math.abs(e.normal(a,c))
+      if(!own&&t<=half+1.337&&n<=2.784){used=true;break}
+      if(!edge.sideBands||t>half+18.6||n>11.93)continue
+      // A garden may own just part of a long corner frontage. A
+      // neighbouring frontage can also project into this parcel from
+      // beyond its end. Reserve their actual chords, gates included.
+      const axis=localEdge(b,a,c,-q.nz,q.nx)
+      const span=extent(q,axis,peers,palette(b,axis,q))
+      if(!span)continue
+      for(const {e:v,lo,hi} of frontSections(b,q,axis,...span)){
+        gaps.avoid({ax:v.x+v.tx*lo,az:v.z+v.tz*lo,bx:v.x+v.tx*hi,bz:v.z+v.tz*hi},own?.147:.59)
+      }
     }
     if(used||unsuitable(b,x,z,.257))continue
-    const gaps=freeIntervals(e,-half+.05,half-.05)
+    if(edge.sideBands){
+      // Reserve both independently measured gaps. The direction in
+      // the survey is fixed, even where the road reverses direction.
+      const hint=edge.frontHint>>>8
+      if(hint){
+        const a=dir*((hint&255)/8-half),c=dir*((hint>>>8)/8-half)
+        gaps.cut(Math.min(a,c)-.18,Math.max(a,c)+.18)
+      }
+      if(edge.apron){
+        const t=dir*((edge.apron&127)*.25-half),width=edge.apron&128?1.75:1.49
+        gaps.cut(t-width,t+width)
+      }
+    }
     const reach=half+5
     all??=survey(b,pad+29)
     paths??=accessPaths(b,pad+15)
@@ -1182,7 +1210,7 @@ export function* secondaryScreens(b,all,paths,pad=0,peers=frontPeers(b,pad)){
       const u=e.distance(t.x,t.z)
       gaps.cut(u-r-.107,u+r+.107)
     }
-    trimTraffic(b,e,gaps,edge.height,true,true)
+    trimTraffic(b,e,gaps,edge.height||2.24,true,true)
     for(const [a,c] of gaps.result()){
       const n=Math.ceil((c-a)/.56)
       for(let i=0;i<=n;i++){
@@ -1190,8 +1218,21 @@ export function* secondaryScreens(b,all,paths,pad=0,peers=frontPeers(b,pad)){
         if(w.blocked(X,Z,.38)||nearCut(w,X,Z,.41)||b.ground(X,Z)<.16)gaps.cut(u-.487,u+.487)
       }
     }
+
+    // The dry pass supplies the initial foliage exclusion. Only after
+    // planting has a position can a finished run fit around each stem.
+    if(physical&&edge.sideBands&&gaps.result().length)
+      stemGaps(b,e,-half,half,{kind:'timber',measured:true},gaps)
     const p={...edge,tx:e.tx,tz:e.tz,screen:true}
-    for(const [l,r] of gaps.result())if(r-l>1.618)yield {p,l,r}
+    for(const [l,r] of gaps.result()){
+      if(r-l<=1.618)continue
+      if(!edge.sideBands){yield {p,l,r};continue}
+      for(const {a,b,h,pale} of edge.sideBands){
+        const lo=Math.max(l,dir>0?a-half:half-b)
+        const hi=Math.min(r,dir>0?b-half:half-a)
+        if(hi-lo>2.63)yield {p:{...p,height:h,coping:p.coping||(pale?1:0)},l:lo,r:hi}
+      }
+    }
   }
 }
 
@@ -1267,7 +1308,7 @@ export function frontageFences(b,pad=0){
     paths??=accessPaths(b,pad+15)
     garden(b,q,peers,paths,all,out)
   }
-  for(const {p,l,r} of secondaryScreens(b,all,paths,pad,peers)){
+  for(const {p,l,r} of secondaryScreens(b,all,paths,pad,peers,false)){
     const {x,z,tx,tz}=p
     const m=(l+r)*.5
     out.push({x:x+tx*m,z:z+tz*m,ax:x+tx*l,az:z+tz*l,bx:x+tx*r,bz:z+tz*r,

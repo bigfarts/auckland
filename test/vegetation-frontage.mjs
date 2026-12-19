@@ -1,4 +1,4 @@
-// node test/vegetation-frontage.mjs [--all | i_j ...]
+// node test/vegetation-frontage.mjs [--all | --laser | i_j ...]
 // Check the complete index, then exercise the street, fence, path and
 // tree placement solvers together on representative or all city blocks.
 import assert from 'node:assert/strict'
@@ -12,12 +12,14 @@ import {plant} from '../src/auckland/vegetation-flora.js'
 import {roadsideHedges} from '../src/auckland/vegetation-frontage.js'
 import {nearFixture} from '../src/auckland/vegetation-hedgerows.js'
 import rows from '../src/auckland/vegetation-frontage-data.js'
+import screens from '../src/auckland/vegetation-screen-data.js'
 
 const args=process.argv.slice(2)
 const sample=['-1_-1','-1_2','0_1','4_3','1_-6','8_-1','9_3','-13_0']
-const keys=Object.keys(rows)
-const chosen=new Set(args.includes('--all')?keys:args.length?args:sample)
-const stats={sheets:keys.length,strips:0,uneven:0,screened:0,seams:0,metres:0,blocks:0,trees:0,active:0,leaves:0}
+const laserOnly=args.includes('--laser')
+const keys=[...new Set([...Object.keys(rows),...Object.keys(screens)])]
+const chosen=new Set(laserOnly?Object.keys(screens):args.includes('--all')?keys:args.length?args:sample)
+const stats={sheets:keys.length,laser:0,returns:0,strips:0,uneven:0,screened:0,seams:0,metres:0,blocks:0,trees:0,active:0,leaves:0}
 const cells=new Map()
 for(const key of keys){
   const url=new URL('../Auckland-data/parcels/'+key+'.js',import.meta.url)
@@ -26,9 +28,12 @@ for(const key of keys){
   const [i,j]=key.split('_').map(Number)
   const s={parcels,i,j,x:i*1200,z:j*1200}
   const records=roadsideHedges(s)
-  assert.equal(records.length*5,atob(rows[key]).length,key+' mismatched parcel inventory')
+  const count=records.filter(r=>r.laser).length
+  assert.equal(count*5,atob(screens[key]||'').length,key+' mismatched low return inventory')
+  assert.equal((records.length-count)*5,atob(rows[key]||'').length,key+' mismatched parcel inventory')
+  stats.laser+=count
   assert.equal(roadsideHedges(s),records)
-  for(const {x,z,tx,tz,length,depth,height,shift,natural,screen} of records){
+  for(const {x,z,tx,tz,length,depth,height,shift,natural,screen,laser} of records){
     assert.ok(length>5.24&&length<51)
     assert.ok(depth>=1&&depth<2.3&&height>.95&&height<3.17&&Math.abs(shift)<=1.051)
     assert.ok(Math.abs(Math.hypot(tx,tz)-1)<1e-9)
@@ -39,7 +44,7 @@ for(const key of keys){
     if(natural)stats.uneven++
     stats.strips++
     stats.metres+=length
-    if(!chosen.has(key))continue
+    if(!chosen.has(key)||laserOnly&&!laser)continue
     const half=length*.5,dx=1.39+half*Math.abs(tx),dz=1.39+half*Math.abs(tz)
     for(let a=Math.floor((x-dx)/60);a<=Math.floor((x+dx)/60);a++)
       for(let c=Math.floor((z-dz)/60);c<=Math.floor((z+dz)/60);c++)
@@ -76,7 +81,7 @@ for(const [a,c] of cells.values()){
   const b=new District(world,a,c,60,0,1)
   treesIn(b)
   stats.blocks++
-  const hedge=b.crowns.filter(t=>t.frontage)
+  const hedge=b.crowns.filter(t=>t.frontage&&(!laserOnly||t.screenReturn))
   if(!hedge.length)continue
   stats.active++
   const site=new PlantingSite(b)
@@ -92,6 +97,20 @@ for(const [a,c] of cells.values()){
     const pos=x.toFixed(3)+','+z.toFixed(3)
     assert.ok(!seen.has(pos),'Duplicate position '+pos)
     seen.add(pos)
+    if(t.screenReturn){
+      stats.returns++
+      // No inferred low plant centred inside a measured hedge.
+      const tx=Math.cos(t.yaw),tz=-Math.sin(t.yaw)
+      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+        const u=1.107*i*t.rx,v=1.107*j*t.rz
+        assert.ok(!site.paved(x+u*tx-v*tz,z+u*tz+v*tx),'Hedge on forecourt '+pos)
+      }
+      for(const q of b.crowns){
+        if(q===t||q.balcony||q.h>3.5)continue
+        const u=q.x-t.x,v=q.z-t.z
+        assert.ok(Math.abs(u*tx+v*tz)>t.rx||Math.abs(v*tx-u*tz)>t.rz,'Overlap at '+pos)
+      }
+    }
     names.add(world.roadAt(x,z,19,r=>r.k>=3&&r.k<=8)?.road.name)
     assert.ok(bounds.has(t.form),'Unknown frontage form '+t.form)
     const limit=bounds.get(t.form)*(t.form==='hedge'?Math.hypot(t.rx,t.rz):Math.max(t.rx,t.rz))
@@ -115,5 +134,6 @@ for(const [a,c] of cells.values()){
     }
   }
 }
+if(laserOnly)assert.ok(stats.laser>100&&stats.returns>100&&stats.active>20&&stats.seams>0)
 if(!args.length)assert.ok(stats.active>28&&seen.size>201&&stats.trees>110&&stats.seams>0)
 console.log('Street-facing hedges',stats,seen.size,'plants on',names.size,'roads')

@@ -31,12 +31,17 @@ export function bindBeds(mesh,chunk,mat){
   for(let j=0;j<uv.length;j+=2){
     if(uv[j]||uv[j+1])continue
     const x=p[1.5*j]+chunk.x,z=p[1.5*j+2]+chunk.z
+    // Row beds start on the long axis, with a reduced U to keep
+    // the seam dark. Their edge fade is measured across the hedge.
+    const row=Math.abs(uv[j+4]-.704)<.001&&uv[j+5]===0
     let inner=Infinity,outer=0
     const ring=[]
     for(let k=j+2;k+3<uv.length;k+=4){
-      const inUV=uv[k]**2+uv[k+1]**2,outUV=uv[k+2]**2+uv[k+3]**2
-      if(Math.abs(inUV-.267289)>.001||Math.abs(outUV-1)>.001)break
-      const q=1.5*(k+2),dx=(p[q]+chunk.x-x)*.807,dz=(p[q+2]+chunk.z-z)*.807
+      const u=uv[k+2],v=uv[k+3]
+      if(Math.abs(uv[k]-.517*u)>.001||Math.abs(uv[k+1]-.517*v)>.001)break
+      if(row?ring.length===20:Math.abs(u*u+v*v-1)>.001)break
+      const scale=row?.807/Math.max(.807,Math.abs(v)):.807
+      const q=1.5*(k+2),dx=(p[q]+chunk.x-x)*scale,dz=(p[q+2]+chunk.z-z)*scale
       inner=Math.min(inner,dx*dx+dz*dz)
       outer=Math.max(outer,dx*dx+dz*dz)
       ring.push(x+dx,z+dz)

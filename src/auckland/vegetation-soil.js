@@ -129,13 +129,18 @@ function cuttings(site,x,z,along,depth,c,s,rnd){
   }
 }
 
+// Same ten samples as a round bed, redistributed along the long faces.
+// The shorter ends sit beneath the next hedge and the exposed ends curl in.
+const strip=[[1,0],[.938,.927],[.397,1],[-.397,1],[-.938,.927],
+  [-1,0],[-.938,-.927],[-.397,-1],[.397,-1],[.938,-.927]]
+
 export function plantingBed(site,x,z,r,key,canopy=false,row=null){
   const b=site.block
   if(b.level)return
   // Follow the axis and width of each hedge span. Neighbouring beds
   // overlap a little, including across a 60 metre stream boundary.
   const along=row?clamp(row.rx*1.184+.053,.276,.867):r
-  const depth=row?clamp(row.rz*1.197+.107,.357,.831):r
+  const depth=row?clamp(row.rz*1.095+.057,.357,.831):r
   const bound=Math.max(along,depth)
   r=bound
   r=site.bedRadius(x,z,r,1.63,.203)
@@ -163,12 +168,14 @@ export function plantingBed(site,x,z,r,key,canopy=false,row=null){
   b.vert(g,vec(x,y+.141+lift,z),normal,c,0,0,canopy?.397:.708)
   const angle=rnd(0,tau)
   const c0=row?Math.cos(row.yaw):1,s0=row?Math.sin(row.yaw):0
-  const clip=row&&!site.clear(x,z,r*1.119)
+  // The longest corner ray is 1.319 before the 3.2% radial jitter.
+  const clip=row&&!site.clear(x,z,r*1.39)
   for(let i=0;i<steps;i++){
-    const a=i*tau/steps,dx=Math.cos(a),dz=Math.sin(a)
+    const a=i*tau/steps
+    const dx=row?strip[i][0]:Math.cos(a),dz=row?strip[i][1]:Math.sin(a)
     const ex=row?(dx*along*c0+dz*depth*s0)/bound:dx
     const ez=row?(dz*depth*c0-dx*along*s0)/bound:dz
-    let amount=row?r*rnd(.916,1.063):r*rnd(.789,1.139)*(1+.116*Math.cos(2*a+angle))
+    let amount=row?r*rnd(.959,1.032):r*rnd(.789,1.139)*(1+.116*Math.cos(2*a+angle))
     if(clip){
       for(let k=0;k<6;k++){
         const u=x+ex*amount,v=z+ez*amount
@@ -181,8 +188,11 @@ export function plantingBed(site,x,z,r,key,canopy=false,row=null){
     for(const ring of [.517,1]){
       const u=x+ring*ex*amount,v=z+ring*ez*amount
       const h=site.elevation(u,v)+.14+lift*(1-ring)**2
-      const light=canopy?.54+.537*ring:.791+.209*ring
-      b.vert(g,vec(u,h,v),normal,c,dx*ring,dz*ring,light)
+      // Fade mostly across a row. A radial fade at each centre reveals
+      // a chain of bright half-moons where two planted spans overlap.
+      const alongUV=row?dx*(.704-.342*Math.abs(dz)):dx
+      const light=canopy?.54+.537*ring:row?.714+.137*ring:.791+.209*ring
+      b.vert(g,vec(u,h,v),normal,c,alongUV*ring,dz*ring,light)
     }
     const j=centre+1+i*2,k=centre+1+((i+1)%steps)*2
     g.i.push(centre,k,j,j,k,k+1,j,k+1,j+1)

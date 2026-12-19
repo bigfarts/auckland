@@ -57,6 +57,10 @@ function place(site,form,x,z,h,r,options={}){
   const {block:b,world}=site
   if(options.grove&&alongAvenue(x,z))return
   if(!b.covers(x,z)||pavedApron(x,z)||freightYard(x,z)||inPlaza(x,z)||marketCourt(x,z))return
+  if(site.screens)for(const s of site.screens){
+    const dx=x-s.x,dz=z-s.z
+    if(Math.abs(dx*s.tx+dz*s.tz)<s.along&&Math.abs(dz*s.tx-dx*s.tz)<s.across)return
+  }
   // The stair court extends underneath the lobby glazing.
   if(x>1411&&x<1495&&z>85&&z<160){
     const p=x<1470?empire:columbia

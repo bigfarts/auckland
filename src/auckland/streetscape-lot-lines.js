@@ -10,6 +10,30 @@ import profiles from './streetscape-profile-data.js'
 import crossings from './streetscape-apron-data.js'
 import pads from './streetscape-pad-data.js'
 import laser from './streetscape-laser-data.js'
+import sideBands from './streetscape-side-bands.js'
+
+// Each record selects one observed run on a street-facing parcel line.
+// Fit several runs to one line without closing the gaps in between.
+// Station endpoints are decimetres, height is in steps of four cm.
+function measuredSides(s){
+  const packed=sideBands[s.i+'_'+s.j]
+  if(!packed)return
+  const raw=atob(packed),out=new Map(),data=s.parcels
+  if(raw.length%6!==4)return
+  const expected=raw.charCodeAt(0)|raw.charCodeAt(1)<<8|raw.charCodeAt(2)<<16|raw.charCodeAt(3)<<24
+  let stamp=2166136261
+  for(let i=4;i<raw.length;i+=6){
+    const k=(raw.charCodeAt(i)|raw.charCodeAt(i+1)<<8)*10
+    if(k+10>data.length||data[k+8]!==1||data[k+9]!==0)return
+    for(let j=k;j<k+10;j++)stamp=Math.imul(stamp^data[j],16777619)
+    const value=raw.charCodeAt(i+2)|raw.charCodeAt(i+3)<<8|raw.charCodeAt(i+4)<<16|raw.charCodeAt(i+5)<<24
+    const a=(value&1023)*.1,b=(value>>10&1023)*.1,h=(value>>20&63)*.04
+    if(b<=a||h<.5||h>2.3)return
+    if(!out.has(k))out.set(k,[])
+    out.get(k).push({a,b,h,pale:!!(value&1<<26)})
+  }
+  if(stamp===expected)return out
+}
 
 // Positive deltas select particular ten-byte survey chords. Check their
 // endpoints and flags as a group, before attaching any of the observations.
@@ -83,6 +107,7 @@ function bins(s){
   const records=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
   const caps=paleCaps(s,records),hints=frontageProfiles(s,profiles),aprons=frontageProfiles(s,crossings)
   const crests=frontageProfiles(s,laser),runs=measuredRuns(s,aprons)
+  const sides=measuredSides(s)
   const cells=new Map()
   for(let i=0;i+9<bytes.length;i+=10){
     const ax=s.x+records.getInt16(i,true)*.05,az=s.z+records.getInt16(i+2,true)*.05
@@ -106,6 +131,7 @@ function bins(s){
     if(k===1&&caps?.has(i))p.coping=caps.get(i)
     else if(k===1&&hints?.has(i))p.frontHint=hints.get(i)
     else if(k===1&&crests?.has(i))p.crest=crests.get(i)
+    if(k===1&&sides?.has(i))p.sideBands=sides.get(i)
     if(k===1&&aprons?.has(i)){
       p.apron=aprons.get(i)
       p.trace=runs?.get(i)

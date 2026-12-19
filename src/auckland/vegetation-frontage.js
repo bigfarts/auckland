@@ -3,6 +3,7 @@
 // Rebuild the small index with scripts/auckland/vegetation-frontage.py
 // when regenerating the underlying parcels.
 import rows from './vegetation-frontage-data.js'
+import screens from './vegetation-screen-data.js'
 import {hash,clamp,jitterSeed,nearSegment} from './world.js'
 import {usableRoad} from './streetscape-verge.js'
 import {survey} from './streetscape-survey.js'
@@ -14,10 +15,15 @@ export function roadsideHedges(tile){
   if(!tile.parcels?.length)return []
   let result=decoded.get(tile)
   if(result)return result
-  const code=rows[tile.i+'_'+tile.j]
+  const key=tile.i+'_'+tile.j
   result=[]
   decoded.set(tile,result)
-  if(!code)return result
+  if(rows[key])decode(rows[key],tile,result,false)
+  if(screens[key])decode(screens[key],tile,result,true)
+  return result
+}
+
+function decode(code,tile,result,laser){
   const packet=atob(code),read=i=>packet.charCodeAt(i)
   const bytes=tile.parcels
   const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
@@ -40,9 +46,8 @@ export function roadsideHedges(tile){
     // A measured screen must still leave room for the offset crown.
     const screen=(bytes[k+9]>>2)*.04
     if(screen&&(height<screen+.255||depth<1.59||Math.abs(shift)<.299))continue
-    result.push({x,z,tx,tz,shift,length:b-a,depth,height,natural,screen})
+    result.push({x,z,tx,tz,shift,length:b-a,depth,height,natural,screen,laser})
   }
-  return result
 }
 
 // A row runs parallel to the frontage. Grow it immediately inside the
@@ -58,6 +63,14 @@ function alignment(world,row){
   // Leave a return on the public side of a solid screen unassigned.
   // For the looser rows require overlap with the private garden.
   if(row.screen&&inside*shift<=0||row.natural&&inside*shift<-.391*depth)return
+  // Low-level laser profiles resolve the horizontal shelf separately
+  // from the taller canopy. Preserve its offset and depth, even if the
+  // outer trim projects a little past the lot line onto the berm.
+  if(row.laser){
+    if(inside*shift<-.23)return
+    const d=inside*Math.max(inside*shift,.112)
+    return {cx:x-tz*d,cz:z+tx*d,rz:depth*.446}
+  }
   const rz=clamp(depth*.347,.352,.728)
   const d=inside*Math.max(inside*shift,rz*1.094+.332)
   return {cx:x-tz*d,cz:z+tx*d,rz}
@@ -74,6 +87,18 @@ function overlaps(obstacles,x,z,tx,tz,span,depth){
     const r=m*m+span*span*.251
     for(let i=-1;i<=1;i++)
       if(nearSegment(x+i*tx*span,z+i*tz*span,e.ax,e.az,e.bx,e.bz)<r)return true
+  }
+  return false
+}
+
+// A shop apron can extend beyond the cut through the footpath. Keep
+// the ends and corners of a measured clipped row off those paved pads.
+function overApron(site,x,z,tx,tz,span,depth){
+  if(!site.pads?.length)return false
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+    if(!i&&!j)continue
+    const u=span*1.107*i,v=depth*1.107*j
+    if(site.paved(x+tx*u-tz*v,z+tz*u+tx*v))return true
   }
   return false
 }
@@ -107,7 +132,7 @@ export function frontageHedges(site,place){
     const form=!natural?'hedge':!tall?'hebe':depth>=1.68?'griselinia':'karamu'
     // Griselinia reaches 92–94% of its height parameter across LODs.
     const top=form==='griselinia'?1.092:1.024
-    const yaw=Math.atan2(-tz,tx),pitch=natural?.862+rz*.587:.77+rz*.432
+    const yaw=Math.atan2(-tz,tx),pitch=row.laser?.66+rz*.823:natural?.862+rz*.587:.77+rz*.432
     const n=Math.ceil(length/pitch),step=length/n
     const phase=rnd(0,6.283)
     // Isolated returns can be a vine on a fence. Require room for an
@@ -119,7 +144,7 @@ export function frontageHedges(site,place){
       const X=cx+tx*t,Z=cz+tz*t
       if(Math.abs(X-b.cx)>band||Math.abs(Z-b.cz)>band)continue
       const u=jitterSeed(key+i*7541)
-      const span=step*(tall?u(.688,.745):u(.602,.647)),r=rz*u(.959,1.031)
+      const span=step*(row.laser?u(.572,.598):tall?u(.688,.745):u(.602,.647)),r=rz*u(.959,1.031)
       // The clipped templates have square corners. The open shrubs
       // have a measured radial bound, including the outer leaf tips.
       const extent=natural?(tall?.947:1.107)*Math.max(span,r):1.107*Math.hypot(span,r)
@@ -127,6 +152,7 @@ export function frontageHedges(site,place){
       if(!site.vacant(X,Z,Math.max(r,span))||
          overlaps(obstacles,X,Z,tx,tz,natural?0:span*1.09,natural?extent:r*1.094)||
          !site.clear(X,Z,margin,margin+.09)||site.paved(X,Z)||nearFixture(site,X,Z,margin))continue
+      if(row.laser&&overApron(site,X,Z,tx,tz,span,r))continue
       const h=natural?Math.min(3.36,height*(top+Math.sin(i*1.173+phase)*.097+u(-.083,.062))):
         height*(1.014+Math.sin(i*.947+phase)*.021+u(-.013,.009))
       // The denser broadleaf has longer lateral shoots. Fit its full
@@ -141,6 +167,12 @@ export function frontageHedges(site,place){
       if(!b.covers(X,Z)||!place(site,form,X,Z,h,r,{span,yaw:angle,hue,light:shade,bed:natural,
         bank:true,wall:margin+.09,margin}))continue
       b.crowns.at(-1).frontage=true
+      if(row.laser){
+        b.crowns.at(-1).screenReturn=true
+        // Do not superimpose inferred under-canopy shrubs on a resolved strip.
+        const resolved=site.screens??=[]
+        resolved.push({x:X,z:Z,tx,tz,along:span*1.08,across:r*1.08})
+      }
       occupied.push({x:X,z:Z,ax:X-span*tx,az:Z-span*tz,bx:X+span*tx,bz:Z+span*tz,
         length:2*span,kind:'hedge',height:h})
     }

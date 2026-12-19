@@ -85,7 +85,14 @@ def profile(points, length):
     return min(55, round((observed[1] - 4) / 4))
 
 
-def tile(path, seen):
+def frontage_points(path, seen, *, limit=30, hedge=False):
+    """Local centimetres along, across and above a parcel edge, then LAS class.
+
+    The hedge survey needs wider transects and the return order and intensity.
+    Keep the narrower crest survey's mask and ground neighbourhood unchanged.
+    """
+    minimum, maximum = (5.6, 50.8) if hedge else (6.4, limit)
+    width, reach = (2.21, 1.72) if hedge else (1.35, 1.43)
     with laspy.open(path, laz_backend=laspy.LazBackend.Lazrs) as src:
         header = src.header
         x, z = round(header.x_min - 1756000), round(5919600 - header.y_max)
@@ -103,18 +110,23 @@ def tile(path, seen):
                 if not (ROOT / ('%d_%d.js' % key)).exists():
                     continue
                 rec = parcel(key)
-                shapes = rec['points'] * .05 + np.array(key) * 1200 - [x, z]
+                if hedge:
+                    # The compact shrub records have a 13-bit ordinal.
+                    rec = rec[:8192]
+                    shapes = rec['points'] * .05 + [i * 1200 - x, j * 1200 - z]
+                else:
+                    shapes = rec['points'] * .05 + np.array(key) * 1200 - [x, z]
                 length = np.linalg.norm(shapes[:, 1] - shapes[:, 0], axis=1)
                 ids = np.flatnonzero(
                     (rec['kind'] == 1) & (rec['flags'] == 0)
-                    & (length >= 6.4) & (length <= 30)
+                    & (length >= minimum) & (length <= maximum)
                     & (shapes.min(axis=1) > [3, 3]).all(axis=1)
                     & (shapes.max(axis=1) < [477, 717]).all(axis=1)
                 )
                 for k in ids:
                     segment = shapes[k]
                     lines.append((key, int(k), segment, length[k]))
-                    cv2.line(mask, *np.rint(segment).astype('i4'), 1, 6)
+                    cv2.line(mask, *np.rint(segment).astype('i4'), 1, 8 if hedge else 6)
         if not lines:
             return
         samples = []
@@ -124,8 +136,13 @@ def tile(path, seen):
             cls = np.asarray(cloud.classification)
             use = mask[v.astype('i4').clip(0, 719), u.astype('i4').clip(0, 479)] != 0
             use &= (cls >= 1) & (cls <= 6) & ~np.asarray(cloud.withheld, dtype=bool)
+            if hedge:
+                use &= (cls == 2) | (cls >= 4)
             if use.any():
-                samples.append(np.stack((u[use], v[use], np.asarray(cloud.z)[use], cls[use]), axis=1))
+                columns = [u[use], v[use], np.asarray(cloud.z)[use], cls[use]]
+                if hedge:
+                    columns.extend((np.asarray(cloud.return_number)[use], np.asarray(cloud.intensity)[use]))
+                samples.append(np.column_stack(columns))
     if not samples:
         return
     pts = np.vstack(samples)
@@ -133,21 +150,35 @@ def tile(path, seen):
     index = cKDTree(pts[:, :2])
     for key, k, line, length in lines:
         tx, tz = (line[1] - line[0]) / length
-        ids = index.query_ball_point(np.mean(line, axis=0), length * .5 + 4.1)
+        ids = index.query_ball_point(np.mean(line, axis=0), length * .5 + (4 if hedge else 4.1))
         block = pts[ids]
         uv = (block[:, :2] - line[0]) @ np.array([[tx, -tz], [tz, tx]])
-        ground = block[(block[:, 3] == 2) & (np.abs(uv[:, 1]) < 4)]
+        across = np.abs(uv[:, 1])
+        ground = block[(block[:, 3] == 2) & (across <= 4 if hedge else across < 4)]
         if len(ground) < 16:
             continue
-        inside = (uv[:, 0] >= 0) & (uv[:, 0] <= length) & (np.abs(uv[:, 1]) <= 1.35)
+        inside = (uv[:, 0] >= 0) & (uv[:, 0] <= length) & (across <= width)
+        if hedge:
+            inside &= block[:, 3] != 2
+            if inside.sum() < 45:
+                continue
         q = block[inside]
         d, near = cKDTree(ground[:, :2]).query(q[:, :2], 3)
         # Normalise against the nearest ground returns at each station,
         # including steep and laterally sloping verges.
-        valid = d[:, 1] < 1.43
+        valid = d[:, 1] < reach
         h = q[:, 2] - np.median(ground[near, 2], axis=1)
-        data = np.column_stack([np.rint(uv[inside] * 100), np.rint(h * 100), q[:, 3]])
-        value = profile(data[valid].astype('i4'), length)
+        if hedge:
+            valid &= (h > .4) & (h < 4)
+            if valid.sum() < 45:
+                continue
+        data = np.column_stack((uv[inside][valid] * 100, h[valid] * 100, q[valid, 3:]))
+        yield key, k, float(length), np.rint(data).astype('i4')
+
+
+def tile(path, seen):
+    for key, k, length, data in frontage_points(path, seen):
+        value = profile(data, length)
         if value:
             yield key, k, value
 
