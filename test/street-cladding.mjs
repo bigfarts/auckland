@@ -11,7 +11,7 @@ import {roofColour} from '../src/auckland/homes.js'
 import {finishes,residence} from '../src/auckland/architecture-residence.js'
 import {attachedHomes} from '../src/auckland/architecture-attached-shell.js'
 import {frontage} from '../src/auckland/architecture-front.js'
-import {measuredSides,sideFinish,measuredShell,measuredWindows} from '../src/auckland/architecture-street-cladding.js'
+import {measuredSides,sideFinish,measuredShell,measuredWindows,windowBlocksEntry} from '../src/auckland/architecture-street-cladding.js'
 import {observedFaces as streetCladding} from '../src/auckland/architecture-band-plan.js'
 import {cutWall,boardCount} from '../src/auckland/architecture-panelling.js'
 import {veneerUV} from '../src/auckland/architecture-veneer.js'
@@ -20,7 +20,7 @@ import {blocks,outlook} from '../src/auckland/outlook-build.js'
 
 const {world,area}=district()
 const pages=new Set()
-const total={homes:0,faces:0,gables:0,mixed:0,split:0,measured:0,direct:0,packed:0,windows:0,mullions:0,rails:0}
+const total={homes:0,faces:0,gables:0,mixed:0,split:0,measured:0,direct:0,packed:0,windows:0,mullions:0,rails:0,ground:0}
 function shell(city){
   let count=0
   // Replaced AKV2 rows can retain unused vertices. Only indexed quads
@@ -69,12 +69,13 @@ function checkLights(batch,m,records){
       }
       return false
     }
-    for(const [l,r,a,c,posts,rails] of slots){
+    for(const [l,r,a,c,posts,rails,divider] of slots){
       const low=a*.01,top=c*.01
       assert(find('housePane',l*.01-.01,r*.01+.01,low,top),`Glass ${m.id} at level ${batch.level}`)
       for(const x of posts){
         const t=x*.01
-        assert([.023,.031].some(s=>find('paint',t-s,t+s,low,top)),`Mullion ${m.id} at ${t}`)
+        const halves=divider?[divider*.01]:[.023,.031]
+        assert(halves.some(s=>find('paint',t-s,t+s,low,top)),`Mullion ${m.id} at ${t}`)
       }
       for(const y of rails){
         const t=y*.01
@@ -126,7 +127,8 @@ for(const [id,,i,j] of streetCladding){
   changed[1][0]++
   assert.equal(measuredSides({...m,r:changed}),undefined)
   const seed=hash(m.x,m.z,m.id)
-  const period=frontage({region:world},m,edges(outline))?.period
+  const layout=frontage({region:world},m,edges(outline))
+  const period=layout?.period
   const swatch=roofColour(m.r[5])
   let base
   withSeed(seed,()=>base=finishes(m,period,swatch))
@@ -141,7 +143,20 @@ for(const [id,,i,j] of streetCladding){
     assert.equal(sideFinish(walls,{...e,x:e.u,z:e.v,u:e.x,v:e.z},base),undefined)
     if(!q.wall){gables++;continue}
     const p=q.wall
-    if(p.observedWindows){
+    if(p.observedWindows?.ground){
+      const slots=p.observedWindows.ground
+      records.push([e,slots])
+      total.ground+=slots.length
+      const verify=(line=e,grade=0)=>measuredWindows(p,line,.3,2.82,()=>grade,true,true)
+      assert.equal(verify()?.length,slots.length)
+      assert.equal(verify({...e,x:e.x+.1}),undefined)
+      assert.equal(verify(e,1.5),undefined)
+      const centre=(slots[0][0]+slots[0][1])*.005-e.w*.5
+      assert(windowBlocksEntry(walls,e,centre,1.1))
+      assert(!windowBlocksEntry(walls,{...e,x:e.x+.1},centre,1.1))
+      if(layout?.door)assert(!windowBlocksEntry(walls,layout.front,layout.door.t,1.506))
+    }
+    if(p.observedWindows?.windows){
       records.push([e,p.observedWindows.windows])
       const verify=(paint=p,line=e,high=5.2,ground=0)=>measuredWindows(paint,line,2.5,high,()=>ground,true)
       assert.equal(verify()?.length,p.observedWindows.windows.length)
@@ -242,6 +257,7 @@ for(const page of pages){
   total.packed+=shell(outlook(raw).city)
 }
 console.log(total)
+assert(total.ground>=3)
 assert(total.mixed&&total.split&&total.measured&&total.windows&&total.mullions&&total.rails)
 assert.equal(total.direct,total.faces-total.gables)
 assert.equal(total.packed,total.direct)

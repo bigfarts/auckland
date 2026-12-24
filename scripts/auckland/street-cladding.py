@@ -153,14 +153,21 @@ def verify_split(wall, source, photos, panel):
     return [round(height * 100), round(eave * 100), kind, tint, pitch]
 
 
-def verify_windows(row, source, photos, frames, boxes):
+def verify_windows(row, source, photos, frames, boxes, registered=False):
     """Check both views of the traced frame and each internal bar."""
     if len(set(frames)) < 2 or not boxes:
         raise ValueError('Incomplete window observations')
     result = []
     last = -.12
     for box in boxes:
-        left, right, sill, head, posts, rails = box if len(box) == 6 else [*box, []]
+        left, right, sill, head, posts = box[:5]
+        rails = box[5] if len(box) > 5 else []
+        # A broad white divider can show opposite edges in the two views.
+        # When measured, verify both sides independently. The published
+        # centre is halfway between them.
+        half, panes = box[6:] if registered and len(box) > 6 else (0, [])
+        if not 0 <= half <= .105:
+            raise ValueError('Invalid post half-width')
         if min(np.diff([sill, *rails, head])) < .20:
             raise ValueError('Horizontal bars cross or approach the frame')
         if left-last < .28 or head-sill < .55 or right-left < .48 or min(np.diff([left, *posts, right])) < .25:
@@ -175,18 +182,78 @@ def verify_windows(row, source, photos, frames, boxes):
             offsets = np.arange(-7, 8)
             q = 10 + round(100*x) + offsets
             a = strip[:, 20:-20, :]
-            score = abs(np.median(a[:, :, q+2] - a[:, :, q-2], axis=1))
+            delta = np.median(a[:, :, q+2] - a[:, :, q-2], axis=1)
+            score = abs(delta)
             k = (score*np.exp(-.5*(offsets/5)**2)).argmax(1)
             if score[np.arange(len(k)), k].min() < 6 or np.ptp(offsets[k]) > 8:
                 raise ValueError(f'Unconfirmed frame on {row[0]}, edge {row[5]}')
 
-        for x in [left, right, *posts]:
+            return q[k], delta[np.arange(len(k)), k]
+
+        for x in [left, right]:
             edge(grey, x-left)
-        for y in [sill, head, *rails]:
-            edge(grey.transpose(0, 2, 1), head-y)
+        for x in posts:
+            if not half:
+                edge(grey, x-left)
+                continue
+            a, da = edge(grey, x-left-half)
+            b, db = edge(grey, x-left+half)
+            if min(b-a) < 7 or max(da*db) >= 0:
+                raise ValueError('The two sides of a post do not agree')
+        vertical = grey.transpose(0, 2, 1)
+        for y in [sill, *rails]:
+            edge(vertical, head-y)
+        if not panes:
+            edge(vertical, 0)
+        else:
+            # A deep eave can leave the head legible above only some
+            # lights. Require the same preselected lights in both views.
+            bars = [left, *posts, right]
+            length = 0
+            for i in set(panes):
+                if not 0 <= i < len(bars)-1:
+                    raise ValueError('Invalid light index')
+                a, b = bars[i:i+2]
+                length += b-a
+                edge(vertical[:, round(100*(a-left)):round(100*(b-left))+20], 0)
+            if length < max(.55, .3*(right-left)):
+                raise ValueError('Insufficient visible head')
         result.append([round(100*v) for v in (left, right, sill, head)] +
                       [[round(100*v) for v in offsets] for offsets in (posts, rails)])
     return result
+
+
+def ground_windows(row, source, photos, frames, line, boxes):
+    # The wall inferred under a roof overhang can have a different
+    # origin and bearing to the archived outline. Project in metres,
+    # retaining the opening width even when the archive includes a wing.
+    observed = np.array(line, float).reshape(2, 2) * .1
+    archive = np.array(row[6:10], float).reshape(2, 2) * .1
+    axis = archive[1] - archive[0]
+    length = np.linalg.norm(axis)
+    axis /= length
+    span = observed[1] - observed[0]
+    span_length = np.linalg.norm(span)
+    if (span_length < 1 or np.dot(span, axis) < .99*span_length
+            or np.max(np.linalg.norm(observed-archive, axis=1)) > 1.6):
+        raise ValueError('Observation on a different wall')
+    controls = [*row[:6], *line, row[10], 0]
+    cameras = source['frames'].copy()
+    for f in frames:
+        key = str(f)
+        if key in source.get('windowCameras', {}):
+            cameras[key] = [cameras[key][0], *source['windowCameras'][key]]
+    slots = verify_windows(controls, {'frames': cameras}, photos, frames, boxes, True)
+    start = np.dot(observed.mean(axis=0)-archive[0], axis) - span_length*.5
+    raw = round(start*100)
+    # Up to ten centimetres of uncertainty at the end of the fitted
+    # wall. Move the complete row together, never trim a pane or bar.
+    shift = max(18-slots[0][0], min(raw, round(length*100)-slots[-1][1]-18))
+    if abs(raw-shift) > 10 or shift+slots[-1][1] > round(length*100)-18:
+        raise ValueError('The ground openings no longer fit')
+    return [[l+shift, r+shift, a, c, [x+shift for x in posts], rails,
+             round(box[6]*100) if len(box) > 6 else 0]
+            for (l, r, a, c, posts, rails), box in zip(slots, boxes)]
 
 
 def audit(data, photos, entries):
@@ -226,7 +293,9 @@ def compile_walls(data, photos):
     entries = {}
     for source in data['sequences'].values():
         traced = {(fid, k): (frames, boxes) for fid, k, frames, boxes in source.get('windows', [])}
-        if len(traced) != len(source.get('windows', [])):
+        measured = source.get('groundWindows', [])
+        ground = {(fid, k): record for fid, k, *record in measured}
+        if len(traced) != len(source.get('windows', [])) or len(ground) != len(measured):
             raise ValueError('Duplicate window measurements')
         for row in source['walls']:
             key = tuple(row[:5])
@@ -250,8 +319,11 @@ def compile_walls(data, photos):
                 raise ValueError('Incomplete panel')
             windows = traced.pop((row[0], row[5]), None)
             slots = verify_windows(row, source, photos, *windows) if windows else None
+            lower = ground.pop((row[0], row[5]), None)
+            if lower:
+                slots = {'upper': slots, 'ground': ground_windows(row, source, photos, *lower)}
             entries.setdefault(key, []).append((row[6:10], marks, slots))
-        if traced:
+        if traced or ground:
             raise ValueError('Window without a measured wall')
     return entries
 

@@ -6,6 +6,7 @@ import {schoolBuilding} from './architecture-schools.js'
 import {hasEntry,recordedEntry,recordedRow} from './architecture-entrances.js'
 import {entryConflicts} from './architecture-opening-clearance.js'
 import {serviceRole} from './architecture-service-plan.js'
+import {measuredSides,windowBlocksEntry} from './architecture-street-cladding.js'
 
 // All elevations here are relative to the measured base of the footprint.
 // For a split-level house the street can meet either its lower or upper floor.
@@ -214,7 +215,9 @@ export function entryPositions(world,m,lines,front,preferred,existing,period,nei
   // A provisional position can clear both sill slices but open directly
   // into a projecting wing or a shed just beyond the top tread.
   const boxed=d=>world.blocked(d.x+d.nx*.722,d.z+d.nz*.722,.649)
-  const retry=preferred.inferred&&first&&!hasEntry(m)&&boxed(first)
+  const glazing=preferred.inferred&&!bounds&&measuredSides(m)
+  const conflict=glazing&&first&&windowBlocksEntry(glazing,front,first.t,landingWidth)
+  const retry=conflict||preferred.inferred&&first&&!hasEntry(m)&&boxed(first)
   if(first&&!retry&&first.head-first.y>=2.208)return {front,door:first,garage}
   let best=null,cost=Infinity
   // When an adjoining building masks the whole preferred door, search
@@ -229,7 +232,7 @@ export function entryPositions(world,m,lines,front,preferred,existing,period,nei
     const n=clamp(Math.ceil((e.w-1.58)/.424),2,28)
     for(let j=0;j<=n;j++){
       const x=(j/n-.5)*(e.w-1.58),door=test(e,x,grade,blocked)
-      if(!door)continue
+      if(!door||glazing&&windowBlocksEntry(glazing,e,x,landingWidth))continue
       const clearance=door.head-door.y
       if(clearance<(masked?1.933:1.978))continue
       if(retry&&own&&(Math.abs(x-preferred.t)>4.4||clearance<2.101||boxed(door)))continue
@@ -245,7 +248,7 @@ export function entryPositions(world,m,lines,front,preferred,existing,period,nei
     }
   }
   alternatives(front)
-  if(!best&&(!first||first.head-first.y<1.988))for(const e of lines)if(e!==front)alternatives(e)
+  if(!best&&(!first||conflict||first.head-first.y<1.988))for(const e of lines)if(e!==front)alternatives(e)
   if(best)return best
   // Never cut an entry into a bank or through a low roof. The real
   // access for such a lot can be around the turn of a rear boundary.

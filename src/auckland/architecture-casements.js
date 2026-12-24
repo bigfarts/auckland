@@ -336,10 +336,11 @@ function framedLight(b,p,win,z){
   glassFace(b,x,y,z,w+.02,h+.02,tint)
   // Narrow putty bead or dry glazing gasket behind the moving section.
   for(const t of parts){
-    const u=X(t)
+    const u=X(t),post=t>0&&t<1
+    const half=post&&win.postHalf||s
     if(compact){
-      if(t>0&&t<1)front(b,u-s,u+s,a,c,z+.029,frame,[.872,.942,.874,.794])
-    }else glazingBar(b,true,u,s,Y(0),Y(1),z,.038,frame,wood?putty:seal,t===0?-1:t===1?1:0)
+      if(post)front(b,u-half,u+half,a,c,z+.029,frame,[.872,.942,.874,.794])
+    }else glazingBar(b,true,u,half,Y(0),Y(1),z,.038,frame,wood?putty:seal,t===0?-1:t===1?1:0)
   }
   if(!compact)for(const t of [0,1]){
     const v=Y(t)

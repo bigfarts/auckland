@@ -12,7 +12,9 @@ function paint(kind,body,mm){
 }
 
 function survey(raw){
-  const [x,z,u,v,spans,windows]=raw
+  const [x,z,u,v,spans,lights]=raw
+  const windows=Array.isArray(lights)?lights:lights?.upper
+  const ground=lights?.ground
   let last=0,centre,red=0,green=0,blue=0
   const bands=[]
   const mix=(tint,weight)=>{
@@ -36,7 +38,7 @@ function survey(raw){
     last=end
   }
   const tone=(Math.round(red)<<16)|(Math.round(green)<<8)|Math.round(blue)
-  return {x:x*.1,z:z*.1,u:u*.1,v:v*.1,tone,centre,bands,windows,gable:spans[0][1]==='g'}
+  return {x:x*.1,z:z*.1,u:u*.1,v:v*.1,tone,centre,bands,windows,ground,gable:spans[0][1]==='g'}
 }
 
 for(const [id,stamp,i,j,salt,raw] of observedFaces){
@@ -66,7 +68,7 @@ export function sideFinish(sides,e,base){
   if(!q)return
   const p={...base,...q.centre}
   if(q.gable)return {gable:p}
-  if(q.windows)p.observedWindows=q
+  if(q.windows||q.ground)p.observedWindows=q
   if(q.bands.length>1||q.bands[0].upper){
     p.claddingBands=q.bands.map(({end,finish,upper})=>({
       end,paint:{...base,...finish},
@@ -77,14 +79,23 @@ export function sideFinish(sides,e,base){
   return {wall:p,gable:p}
 }
 
-// A trace describes a complete upper row. If an updated roof, basement,
+// Keep an inferred entrance and its landing clear of the measured glass.
+// The same wall test applies again if a recorded entrance or garage was
+// fitted later. Those take priority over a conflicting window row.
+export function windowBlocksEntry(sides,e,t,width){
+  const windows=face(sides,e.x,e.z,e.u,e.v,.002)?.ground
+  const x=t+e.w*.5,d=width*.5+.14
+  return windows?.some(([l,r])=>l*.01<x+d&&r*.01>x-d)
+}
+
+// A trace describes a complete window row. If an updated roof, basement,
 // subdivided frontage or raised ground no longer fits, keep the ordinary
 // layout for that whole row. Never replay one window onto a shorter wing.
-export function measuredWindows(p,e,floor,high,grade,detail){
-  const q=p.observedWindows
-  if(!q||p.roomSalt!=null||p.old||p.cottage||!face([q],e.x,e.z,e.u,e.v,.002))return
+export function measuredWindows(p,e,floor,high,grade,detail,lower=false){
+  const q=p.observedWindows,slots=lower?q?.ground:q?.windows
+  if(!slots||p.roomSalt!=null||p.old||p.cottage||!face([q],e.x,e.z,e.u,e.v,.002))return
   const result=[]
-  for(const [left,right,sill,head,posts,rails] of q.windows){
+  for(const [left,right,sill,head,posts,rails,divider] of slots){
     const x=(left+right)*.005-e.w*.5,w=(right-left)*.01,d=w*.5+.176
     const bottom=sill*.01,top=Math.min(head*.01,high-.181)
     const ground=Math.max(grade(x-d,.148),grade(x,.127),grade(x+d,.148))
@@ -94,6 +105,7 @@ export function measuredWindows(p,e,floor,high,grade,detail){
     const win={x,y:(bottom+top)*.5,w,h:top-bottom,l:x-w*.5-.046,r:x+w*.5+.046,
       a:bottom-.041,c:top+.043,base:floor,storey:high-floor,inset:true,compact:!detail,
       t:x,step:w+.39,seed:noise(e.cx+x,e.cz,p.id+371),panes}
+    if(divider)win.postHalf=divider*.01
     if(rails.length)win.rails=rails.map(t=>t*.01)
     if(!detail&&p.material==='siding')win.fold={l:win.l-.076,r:win.r+.076,a:win.a,c:win.c+.065}
     result.push(win)

@@ -29,7 +29,7 @@ import {coveredSills,clearOpening} from './architecture-opening-clearance.js'
 import {windowRuns} from './architecture-openings.js'
 import {bead,boardCount,cutWall,frieze,trimBetween,gableCourse,sidingSpan,sidingOrigin} from './architecture-panelling.js'
 import {veneerUV} from './architecture-veneer.js'
-import {measuredSides,sideFinish,measuredWindows} from './architecture-street-cladding.js'
+import {measuredSides,sideFinish,measuredWindows,windowBlocksEntry} from './architecture-street-cladding.js'
 import {composition} from './architecture-arrangement.js'
 import {joineryPalette,periodWindows} from './architecture-suburbs.js'
 import {barge,rafters} from './architecture-gables.js'
@@ -309,8 +309,12 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
   for(let j=0;j<rows;j++){
     const y=bottom+j*storey
     if(party!=null&&y+.376<party)continue
-    if(p.observedWindows&&j===1&&rows===2&&party==null&&!occupied&&!result.steps?.gallery){
-      const row=measuredWindows(p,e,y,high,grade,detail)
+    if(p.observedWindows&&party==null&&!occupied&&!result.steps?.gallery){
+      const lower=j===0&&p.observedWindows.ground
+      const conflict=lower&&((door&&windowBlocksEntry([p.observedWindows],e,door.t,Math.max(door.w,1.628)))||
+        (garage&&windowBlocksEntry([p.observedWindows],e,garage.t,garage.w)))
+      const row=(j===1&&rows===2||lower&&!conflict)&&
+        measuredWindows(p,e,y,y+storey,grade,detail,j===0)
       if(row){
         for(const win of row){
           windows.push(win)
