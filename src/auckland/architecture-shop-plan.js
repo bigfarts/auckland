@@ -4,6 +4,7 @@
 import {clamp} from './world.js'
 import {edgeLevel} from './roofs.js'
 import {entryBay,thresholdSite} from './architecture-shop-entry.js'
+import {shopSurvey} from './architecture-shop-survey.js'
 
 // The public opening in the old brick Post Office is under its original
 // segmental arch. Its reveal is noticeably offset from the gable centre.
@@ -133,7 +134,8 @@ function setHeights(f,m,units,left,right){
 
 export function shopPlan(b,m,p,lines,street,low,skin,data){
   const faces=street.map((e,i)=>frontage(b,m,p,e,lines[i],low,skin,i))
-  const candidates=faces.filter(a=>Number.isFinite(a.score))
+  const observed=shopSurvey(m.r)
+  const candidates=faces.filter(a=>Number.isFinite(a.score)&&(!observed||a.index===observed.edge))
   candidates.sort((a,c)=>c.score-a.score)
   if(!candidates.length)return faces
   const food=p.role==='food'||p.role==='cafe'
@@ -154,8 +156,14 @@ export function shopPlan(b,m,p,lines,street,low,skin,data){
     }
     if(!best)continue
     const name=tenant[2]||(list.length===1?data[1]:'')
-    best.f.tenants.push({u:best.u,label:name?{name,detail,k:food?1:2}:null})
+    best.f.tenants.push({u:best.u,label:name?{name,detail,k:food?1:2}:null,stock:tenant[3]})
   }
-  for(const f of faces)if(f.tenants.length)fitBays(b,m,p,f)
+  for(const f of faces)if(f.tenants.length){
+    fitBays(b,m,p,f)
+    if(observed){
+      f.observed=observed
+      for(let j=0;j<f.units.length;j++)f.units[j].stock=f.tenants[j].stock
+    }
+  }
   return faces
 }

@@ -13,6 +13,7 @@ import {surveyTone} from './architecture-colour.js'
 import {appearanceFor} from './architecture-appearance.js'
 import {attachedHomes} from './architecture-attached-shell.js'
 import {dwelling} from './architecture-front.js'
+import {commercialUse} from './architecture-retail-use.js'
 import {clamp,hash} from './world.js'
 import {commercial} from './architecture-commercial.js'
 import {localShopfronts} from './architecture-mall.js'
@@ -88,7 +89,7 @@ function building(b,m){
   const commercialRoof=kind===4||kind===6?surveyTone(r,s):undefined
   const colour=appearanceFor(id)?.roof??commercialRoof??fallback
   if(underside==null&&attachedHomes(b,m,outline,lines,colour))return
-  const build=kind===9||dwelling(r)?residence:commercial
+  const build=kind===9&&!commercialUse(r)||dwelling(r)?residence:commercial
   // finishes() applies the measured roof after the original palette
   // draw. Keep an improved roof tone from reseeding the door and trim.
   const original=colour!==fallback&&build===residence&&nativeRoofs[id]

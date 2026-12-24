@@ -206,7 +206,7 @@ export function commercial(b,m,outline,lines,low,under,colour){
   const p=apartmentProfile(m,profile(m))
   if(under==null&&surveyShell(b,m,outline,lines,low,p))return
   if(p.hall)return hallShell(b,m,low,p,colour)
-  if(kind===1||kind===2){
+  if(kind===1||kind===2||kind===9){
     const shops=neighbourhoodShop(b,m,outline,lines,low,under,colour,p)
     if(shops){
       if(levels.length)stacked(b,m,low,shops.wall,p,levels,colour)

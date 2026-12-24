@@ -19,6 +19,7 @@ import {cutWall,bead} from './architecture-panelling.js'
 import {shadeEave,footing} from './architecture-recess.js'
 import {recessedWindow} from './architecture-casements.js'
 import {roomCoordinates} from './architecture-rooms.js'
+import {adjoiningShells,coveredSills,clearOpening} from './architecture-opening-clearance.js'
 import {elevation} from './architecture-elevation.js'
 
 const clay=[0xa4634b,0x945348,0xba9064,0xb68b67,0x7d5949]
@@ -65,6 +66,16 @@ function front(b,m,p,f,grade,foot){
   const thickness=clamp((room-2.118)*.68,.246,.541)
   const a={retail:true,units:row,street:true,clear,depth,frame:p.frame,
     thickness,head:Math.min(cap-thickness-.038,high+2.693)}
+  // Some of the cover lies in the original plan, some outside it.
+  // Offset the wall and collision path together, then restore the
+  // observed drip line and deck elevation relative to that wall.
+  if(f.observed){
+    a.depth=f.observed.depth
+    if(a.depth){
+      a.thickness=.238
+      a.head=f.observed.deck-.154
+    }
+  }
   b.at(centre,0,0,0,()=>storeys(b,{w:width},p,a,low,foot,cap))
   if(b.level<2){
     for(const u of [l,r])rib(b,u,foot,cap,.133,.228,p.body)
@@ -108,8 +119,11 @@ function flank(b,m,p,f,l,r,bottom,high,grade,rows,entry=false){
       const head=Math.min(high-.247,bottom+storey*(j+1)-.387,k+2.481)
       const sill=k+(j||entry?.751:street?.883:1.383)
       if(head-sill<.527)continue
-      const w=Math.min(pitch-.698,street?2.219:1.504)
-      const win={l:x-.5*w,r:x+.5*w,a:sill,c:head,x,y:.5*(sill+head),
+      const width=Math.min(pitch-.698,street?2.219:1.504)
+      const slot=f.sills?clearOpening(f.sills,x,width,sill):{x,w:width}
+      if(!slot)continue
+      const {x:u,w}=slot
+      const win={l:u-.5*w,r:u+.5*w,a:sill,c:head,x:u,y:.5*(sill+head),
         w,h:head-sill,seed,step:pitch,storey,base:k}
       cuts.push(win)
     }
@@ -182,8 +196,10 @@ export function neighbourhoodShop(b,m,outline,lines,low,under,colour,p){
   const wall=houseWall(r,outline,lines)
   const skin=roof(b,outline,inner,lines,low+wall,low+r[4]*.1,r[8],colour,b.level<2,'roof',r[12])
   const faces=shopPlan(b,m,sign,lines,sides,low,skin,data)
+  const neighbours=b.level<2&&adjoiningShells(b.region,m,low)
   for(const f of faces){
     const {e,rim}=f
+    if(neighbours)f.sills=coveredSills(neighbours,e)
     const {cx,cz,nx,nz}=e
     const grade=(x,z)=>b.ground(cx+x*nz+nx*z,cz-x*nx+nz*z)-low
     const floor=gradeFloor(e,grade,f.wall)

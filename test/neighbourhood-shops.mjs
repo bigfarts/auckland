@@ -15,6 +15,7 @@ import {dwelling} from '../src/auckland/architecture-front.js'
 import {commercialUse,commercialSites} from '../src/auckland/architecture-retail-use.js'
 import {neighbourhoodShop} from '../src/auckland/architecture-neighbourhood.js'
 import {shopEntries} from '../src/auckland/architecture-shop-entries.js'
+import {adjoiningShells,coveredSills} from '../src/auckland/architecture-opening-clearance.js'
 import {shoppingBlock} from '../src/auckland/architecture-mall.js'
 
 const {world,area}=district()
@@ -29,6 +30,24 @@ function blocked(hits,x,z){
     return Math.abs((x-u)*c-(z-v)*s)<w+.231&&Math.abs((z-v)*c+(x-u)*s)<d+.231
   })
 }
+
+function checkWindows(b,m,faces,part){
+  const base=m.r[2]*.1,neighbours=adjoiningShells(world,m,base)
+  if(!neighbours)return
+  const p=part.p
+  for(const {e}of faces){
+    const spans=coveredSills(neighbours,e)
+    if(!spans)continue
+    // Midpoint of each glazing quad in the facade frame.
+    for(let i=0;i<p.length;i+=12){
+      const x=b.ox+.5*(p[i]+p[i+6])-e.cx,z=b.oz+.5*(p[i+2]+p[i+8])-e.cz
+      if(Math.abs(x*e.nx+z*e.nz)>.158)continue
+      const u=x*e.nz-z*e.nx,y=.5*(p[i+1]+p[i+7])-base
+      assert(!spans.some(q=>y<q.top&&u>q.l&&u<q.r),'Glazed party wall '+m.id)
+    }
+  }
+}
+
 for(const [id,site]of commercialSites()){
   const points=site.slice(3)
   const x=points.reduce((s,p)=>s+p[0],0)/points.length
@@ -81,6 +100,7 @@ for(const [id,site]of commercialSites()){
       if(kind==='vinyl')assert(bg!=null)
     }
     for(const part of b.finish().parts){
+      if(part.id==='housePane'&&level<2)checkWindows(b,m,result.faces,part)
       assert(part.p.every(Number.isFinite)&&part.u.every(Number.isFinite),id+' '+part.id)
       for(let i=0;i<part.n.length;i+=3)
         assert(part.n[i]||part.n[i+1]||part.n[i+2],'Collapsed face at '+id+' '+part.id)

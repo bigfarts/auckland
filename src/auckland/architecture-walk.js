@@ -25,6 +25,7 @@ import {kioskWall,kiosks} from './quay-plaza.js'
 import {clamp,within,nearSegment} from './world.js'
 import {surveyedAwnings} from './architecture-awning-data.js'
 import {commercialUse} from './architecture-retail-use.js'
+import {shopSurvey} from './architecture-shop-survey.js'
 import {hallSites} from './architecture-hall-data.js'
 import {edges,corners} from './roofs.js'
 import {overhangWalk} from './architecture-overhang.js'
@@ -101,10 +102,12 @@ function plan(m,world,front){
   if(walls.length<3||walls.length!==p.length)return empty
   const measured=inset[m.id]||hallSites[m.id]?.inset
   const survey=inset[m.id]?null:surveyedAwnings[m.id]
+  const shop=shopSurvey(m.r)
   // A registered projection replaces the road-width estimate only along
   // its measured face. Keep ordinary office returns on the survey line.
   const inward=walls.map((e,i)=>{
     if(measured)return measured[i]||0
+    if(shop)return i===shop.edge?shop.inset:0
     if(front?.inset&&i===front.edge)return front.inset
     if(front?.inset&&m.r[6]!==4)return 0
     const apron=m.r[6]===4&&m.s.recesses&&arcadeDepth(world,e)
