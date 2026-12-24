@@ -1,3 +1,4 @@
+import {surveyedSpread} from './vegetation-spread.js'
 import {leafFall} from './vegetation-autumn.js'
 import {plantingBed,breathingRoots} from './vegetation-soil.js'
 import {parkingGarden,parkingBorders} from './vegetation-parking-kerbs.js'
@@ -65,11 +66,15 @@ function juvenileSpan(t){
 
 // A roadside stem can turn or narrow as the crown clears a roof or
 // carriageway. The nearby terrain shadow must use that same transform.
-export function fittedTree(site,corrected){
+export function originalTree(site,corrected){
   const verge=trimForFence(site,trimForTraffic(site.world,fittedGarden(corrected)))
   const fitted=juvenileSpan(fitCrown(site,{...verge,raised:verge.raised||raisedSkirt(site,verge),
     y:verge.deck?verge.y:site.elevation(verge.x,verge.z)}))
   return trimForEntries(site,fitted)
+}
+
+export function fittedTree(site,corrected){
+  return surveyedSpread(originalTree(site,corrected),treeForm)
 }
 
 export function treesIn(b,pack=false){

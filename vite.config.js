@@ -25,10 +25,12 @@ const staticViewer={
 export default defineConfig({
   plugins:[devModules(),regionData,staticViewer],
   base:'./',
-  // File URLs need classic blob workers. Preserve module scoping in
-  // the inline scripts too. Otherwise a block-scoped function can
-  // overwrite an unrelated helper with the same minified name.
-  worker:{format:'iife',rolldownOptions:{output:{banner:'"use strict";'}}},
+  // Vite prepends URL revocation to classic blob workers. That statement
+  // ends the script's directive prologue. Scope strict mode inside a
+  // function so a loop-local function cannot overwrite a minified helper.
+  worker:{format:'iife',rolldownOptions:{output:{
+    banner:'(function(){"use strict";',footer:'})();'
+  }}},
   server:{hmr:false,ws:false,host:'127.0.0.1',strictPort:true,watch:{ignored:['**/Auckland-data/**','**/screens/**','**/stills/**']}},
   resolve:{alias:[{find:/^\.\/workers\.js$/,replacement:fileURLToPath(new URL('./scripts/inline-workers.js',import.meta.url))}]},
   optimizeDeps:{noDiscovery:true,include:['three','three/addons/postprocessing/Pass.js','three/addons/libs/fflate.module.js']},

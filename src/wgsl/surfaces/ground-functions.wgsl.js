@@ -905,6 +905,8 @@ fn turfSurface(p: vec2f, tint: vec3f, exposed: f32, mown: bool) -> vec3f {
     let thatch = deep * 0.46f + strip * 0.26f + leaf * 0.37f;
     var moist = clamp((tint.y - tint.x) * 8.6f + 0.55f - 0.21f * exposed, 0f, 1f);
     var sand = 0f;
+    var hay = 0f;
+    var fresh = 0f;
     if (scene.photoArea.z > 0f) {
         let st = ((p - scene.photoArea.xy) / vec2(1200f) - vec2(0.5f)) * scene.photoArea.z + vec2(0.5f);
         let lod = clamp(log2(max(1f, 0.0018f / max(0.00005f, 1f - scene.photoArea.z))), 0f, 1.35f);
@@ -915,6 +917,14 @@ fn turfSurface(p: vec2f, tint: vec3f, exposed: f32, mown: bool) -> vec3f {
         let ochre = (nearRGB.x - nearRGB.z) / max(0.08f, nearRGB.x);
         let greenShare = smoothstep(0.059f, 0.327f, ratio);
         let sheltered = 1f - smoothstep(0.046f, 0.149f, nearRGB.y);
+        // The red and green channels separate straw from fresh growth.
+        // Ignore concrete, tree shadows and highlights. Carry colour
+        // ratios only so a photographed shadow never fixes the sun.
+        let rg = (nearRGB.x - nearRGB.y) / max(0.053f, nearRGB.x + nearRGB.y);
+        let lit = smoothstep(0.033f, 0.097f, nearRGB.y) * (1f - smoothstep(0.339f, 0.57f, nearRGB.y));
+        let grassTone = lit * smoothstep(0.173f, 0.494f, 1f - nearRGB.z / max(0.071f, nearRGB.y));
+        hay = grassTone * smoothstep(-0.111f, 0.082f, rg);
+        fresh = grassTone * (1f - smoothstep(-0.257f, -0.064f, rg));
         moist = mix(moist, greenShare, green * 0.847f);
         moist += 0.271f * sheltered * (0.66f + 0.34f * greenShare);
         sand = smoothstep(0.134f, 0.62f, ochre) * smoothstep(0.052f, 0.197f, nearRGB.x) * (1f - green);
@@ -973,7 +983,12 @@ fn turfSurface(p: vec2f, tint: vec3f, exposed: f32, mown: bool) -> vec3f {
         pigment = cutPigment(season.x, leafGreen, cured * (1.132f - 0.264f * tillers));
         // Retain a little light through the fine, upright leaves even
         // where the larger mesh has already faded into the ground.
-        pigment *= mix(vec3f(1.041f, 0.962f, 1.057f), vec3f(1.027f, 1.106f, 1.187f), vec3(tillers));
+        // Blend the summer signal out as the grass recovers. Keep the
+        // green layer under the tips consistent with the upright leaves.
+        let bleached = hay * (0.144f + 0.856f * season.x);
+        pigment *= mix(vec3f(1.021f, 0.957f, 0.944f), vec3f(1.109f, 0.938f, 0.927f), vec3(tillers));
+        pigment *= mix(vec3f(1f), vec3f(1.36f, 0.919f, 0.811f), vec3(bleached));
+        pigment *= mix(vec3f(1f), vec3f(0.843f, 0.917f, 0.861f), vec3(fresh));
     } else {
         pigment = mix(vec3f(0.166f, 0.281f, 0.064f), vec3f(0.086f, 0.257f, 0.061f), vec3(green2));
     }
@@ -986,6 +1001,13 @@ fn turfSurface(p: vec2f, tint: vec3f, exposed: f32, mown: bool) -> vec3f {
     grass *= mix(vec3f(1f), vec3f(1.722f, 1.213f, 1.408f), vec3(dry * select(1f, 0.671f, mown)));
     let straw = smoothstep(0.173f, 0.893f, dry + 0.223f * cured);
     grass *= mix(vec3f(1f), vec3f(0.935f, 0.957f, 1.115f), vec3(straw));
+    if (mown) {
+        // Broad, irregular gaps follow the same tillers as the mesh.
+        // Allow the smaller shoots to break up the edge of dry patches.
+        let litter = 0.44f * thatch + 0.42f * (1f - tillers) + 0.31f * cured + 0.22f * apronDust;
+        let sparse = smoothstep(0.486f, 1.08f, litter + 0.099f * (leaf - 0.738f));
+        grass *= mix(vec3f(1f), vec3f(1.057f, 0.764f, 0.674f), vec3(sparse));
+    }
     grass *= 0.631f + 0.431f * leaf;
     grass *= 0.745f + 0.285f * exposed;
     let eye = vergeEye();

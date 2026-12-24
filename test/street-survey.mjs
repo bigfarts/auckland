@@ -86,12 +86,13 @@ if(!process.argv.includes('--list')){
       const state=await page.evaluate(()=>{
         const {x,y,z}=view.camera.position,{triangles,calls}=view.info
         const h=region.floor(x,z)
-        return {x,y,z,blocked:region.blocked(x,z,h),label:region.label(x,z),calls,triangles,
+        return {x,y,z,missing:[...region.horizon.outlook.failed],blocked:region.blocked(x,z,h),label:region.label(x,z),calls,triangles,
           error:view.gpu.stats.active?view.gpu.stats.errors.length+view.gpu.stats.missed:-1,url:location.search}
       })
       const [u,v]=toRegion(state.x,state.z)
       row.observation=state
       assert.equal(state.error,0)
+      assert.deepEqual(state.missing,[],street+' has incomplete horizon tiles')
       assert(Number.isFinite(state.y))
       assert(Math.hypot(u-x,v-z)<450)
       console.log('Rendered',i,state.label,state.blocked?'blocked':'clear',state.triangles,state.calls)

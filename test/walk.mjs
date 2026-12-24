@@ -11,7 +11,7 @@ await mkdir('screens',{recursive:true})
 async function start(settings={},quality=1){
   const page=await browser.newPage({viewport:{width:1536,height:960},...settings})
   page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+  page.on('console',m=>{if(m.type()==='error'||m.text().includes('Could not prepare the view of '))errors.push(m.text())})
   page.on('response',r=>{if(r.status()>=400)errors.push(r.url()+': '+r.status())})
   const begin=Date.now()
   await page.goto(root+'?debug&q='+quality)

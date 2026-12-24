@@ -1,3 +1,4 @@
+import {regionalSpread} from './vegetation-spread.js'
 // Isolated elevated returns at bridge lights, gantries and OSM power
 // poles. LINZ Auckland DSM: at most four 1 m pixels reach 70% of the
 // peak in a 9 m square. No mapped tree. Other narrow trees are retained.
@@ -58,6 +59,7 @@ export function falsePeak(t){
 // An old regional buffer stores the resolved, sometimes shifted base
 // rather than the raw survey point. Work in its original 2 cm grid.
 export function filterReturns(i,j,trees){
+  regionalSpread(i,j,trees)
   const exclusions=pages.get(tile(i,j))
   if(!exclusions)return trees
   const {stem,spread,kind}=trees

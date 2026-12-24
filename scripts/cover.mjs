@@ -1,4 +1,4 @@
-// The loading view is a reduced-size still of the current scene. It is
+// The loading view is a 4K still of the current scene. It is
 // removed as soon as the first real frames of the walk have resolved.
 import {chromium} from 'playwright-core'
 import {writeFile,rename,mkdir} from 'node:fs/promises'
@@ -10,8 +10,10 @@ try{
   const errors=[]
   const page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'})
   page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error'||/Local lighting unavailable|Bridge illumination unavailable|Berth survey unavailable/.test(m.text()))errors.push(m.text().slice(0,240))})
-  await page.goto((process.env.URL||'http://127.0.0.1:5196/')+'?debug&q=2'+(process.env.OPTIONS||'')+(only?'&here='+frame.slice(0,4).join(','):''))
+  page.on('console',m=>{if(m.type()==='error'||/Could not prepare the view|Local lighting unavailable|Bridge illumination unavailable|Berth survey unavailable/.test(m.text()))errors.push(m.text().slice(0,240))})
+  const light=process.env.OPTIONS||(only?'&weather=broken&date=2027-02-11&hour=17:48':'')
+  const start=only?'&here='+frame.join(','):''
+  await page.goto((process.env.URL||'http://127.0.0.1:5196/')+'?debug&q=2'+light+start)
   await page.waitForFunction(()=>window.view,null,{timeout:90000})
   await page.addStyleTag({content:'#hud,#notice{display:none !important}'})
   await page.waitForSelector('#loading',{state:'detached'})
@@ -49,7 +51,7 @@ try{
   // Render the Auckland-wide cover over the Waitematā. Keep the street
   // camera and its street-level walking constraints unchanged in the app.
   if(!process.env.FIRST||+process.env.FIRST===1){
-    await page.setViewportSize({width:3584,height:2250})
+    await page.setViewportSize({width:3840,height:2160})
     await page.evaluate(async pose=>{
       view.samples=47
       await pilot.visit({pose})
@@ -58,11 +60,12 @@ try{
     await settle()
     const status=await page.evaluate(()=>({
       triangles:view.info.triangles,skyline:view.info.landmarks,boats:view.info.boats,
-      crossing:view.info.bridgeSamples,missing:region.horizon.outlook.failed.size
+      crossing:view.info.bridgeSamples,missing:[...region.horizon.outlook.failed]
     }))
     console.log('Opening scene',status)
-    assert.ok(status.crossing>1000000&&status.boats>850&&status.skyline>20000&&!status.missing)
-    const image=await page.screenshot({type:'jpeg',quality:95})
+    assert.deepEqual(status.missing,[],errors.join('\n'))
+    assert.ok(status.crossing>1000000&&status.boats>850&&status.skyline>20000)
+    const image=await page.screenshot({type:'jpeg',quality:91})
     assert.ok(image.length>90000)
     files.set('opening.jpg',image)
   }

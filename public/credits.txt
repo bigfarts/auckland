@@ -24,6 +24,8 @@ https://nz-elevation.s3.ap-southeast-2.amazonaws.com/auckland/auckland-part-2_20
 Auckland Part 1, New Zealand 2024 point cloud, CC BY 4.0
 Ministry for the Environment, Regional Software Holdings Limited and Toitū Te Whenua Land Information New Zealand (LINZ), 2025. Captured by Woolpert and distributed via OpenTopography and LINZ. Classified vegetation returns were filtered and grouped to model the trees and back gardens.
 https://doi.org/10.5069/G9HH6H8T
+Laser returns beneath the northern bridge span supplied elevations and extents for the intertidal remains.
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA31_2024_1000_3350.laz
 https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA31_2024_1000_3750.laz
 https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3701.laz
 

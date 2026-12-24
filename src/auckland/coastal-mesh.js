@@ -116,38 +116,40 @@ function stokesWall(b){
   }
 }
 
-// Remains of the broad foundation offshore (OSM 1165070745). The two
-// short faces and the pile stubs are still above the water at mid tide.
-function oldBase(b){
+// OSM 1165070745 gives the outside envelope beneath the northern
+// span. BA31 3350 resolves three separate footings and a narrow
+// connection on the eastern one. Heights are NZVD2016 metres.
+// The area occluded by the road deck has no usable returns.
+export function oldBase(b){
   const [x,z]=bridgePoint(999.5,1.23)
   if(!b.covers(x,z))return
   b.at(x,0,z,-Math.atan2(sinA,cosA),()=>{
-    const rng=jitterSeed(1165070745)
-    // Span is the outside envelope. There is daylight between the footings.
-    for(const [u,length] of [[-15.68,8.997],[-5.62,6.381],[5.49,6.727],[15.612,8.906]]){
-      b.box(u,-.639,0,length,2.197,9.176,0x474236,'tidalConcrete',.204)
-      b.box(u,.405,0,length+.163,.172,9.266,0x453b2d,'tidalConcrete',.342)
-      b.box(u,.533,0,length-.042,.154,9.084,0x665a45,'tidalConcrete',.445)
-      for(const t of [-1,1]){
-        const x=u+t*(length*.5-1.275)
-        const h=rng(.954,1.295)
-        for(const z of [-3.022,.027,3.046]){
-          const y=h+rng(-.057,.084)
-          b.box(x,(.525+y)*.5,z,1.589,y-.525,1.647,0x4a4137,'tidalConcrete',.319)
-          b.box(x,y,z,1.633,.112,1.735,0x797059,'tidalConcrete',.773)
-          if(!b.level)for(const d of [-.661,.591]){
-            b.box(x+d,y+.091,z,.048,.102,.052,0x433a2e,'metal')
-          }
-        }
-        if(b.level===2)continue
-        for(let j=0;j<113;j++){
-          const c=rng(-4.543,4.543)
-          const pos=t*(length*.5+rng(.008,.106))
-          b.box(u+pos,rng(.33,.58),c,rng(.067,.119),rng(.048,.189),rng(.067,.213),
-            shade(rng()<.5?0x473925:0x83826a,rng(.46,.968)),'aggregate')
-        }
-      }
+    // r increases across the bridge, s along it. The tops of the
+    // broad bases are underwater at the viewer's +0.271 m tide.
+    for(const [r,top] of [[-18.97,-.36],[-8.96,-.56],[16.03,-.65]]){
+      b.box(r,top-.91,-.91,3.58,1.82,9.52,0x474236,'tidalConcrete',.41)
     }
+    function crown(r,s,w,d,top,colour){
+      const h=top+.75
+      b.box(r,top-h*.5-.028,-s,w,h-.056,d,0x484537,'tidalConcrete',.34)
+      b.box(r,top-.028,-s,w-.048,.056,d-.048,colour,'tidalConcrete',.69)
+      if(b.level)return
+      // A wet band along the sides and a short chamfer at the lip.
+      const pts=(u,v,y)=>[[r-u,y,-s+v],[r+u,y,-s+v],[r+u,y,-s-v],[r-u,y,-s-v]]
+      const outer=pts(w*.5,d*.5,top-.056),inner=pts(w*.5-.024,d*.5-.024,top)
+      for(let i=0;i<4;i++){
+        const j=(i+1)%4
+        b.face('tidalConcrete',colour,outer[i],outer[j],inner[j],inner[i])
+      }
+      b.box(r,.277,-s,w+.015,.119,d+.015,0x332d21,'tidalConcrete',.56)
+    }
+    crown(-18.91,-2.08,1.86,1.8,.62,0x6e6958)
+    crown(-18.93,4.04,1.84,1.82,.61,0x656050)
+    crown(-8.93,-1.99,1.86,1.86,.60,0x6b6354)
+    crown(-8.99,3.94,1.78,1.99,.58,0x716857)
+    crown(15.97,-1.89,1.87,2.01,.61,0x696658)
+    crown(15.98,.93,1.18,3.78,.68,0x6b685c)
+    crown(16.03,3.88,1.82,2.12,.63,0x645e4f)
   })
 }
 

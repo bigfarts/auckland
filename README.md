@@ -4,7 +4,7 @@
 
 To run your local copy, serve the repository root with `python3 -m http.server 5196 --bind 127.0.0.1` and open [localhost](http://127.0.0.1:5196/). This runs the same checked-in browser modules with local survey data. The search, maps, simulated weather and train timetable also work without an internet connection.
 
-The loading image is a still from the renderer. The walk starts at street level in Freemans Bay. Press **6** or choose **Harbour Bridge outlook** on the map to fly at the camera position used for the opening image. Choose **Northcote Point panorama** to see the moorings and the wider waterfront.
+The opening [4K view](https://bigfarts.github.io/auckland/?q=2&here=-458,-3346,-2.518,-.154,97.7,39.8&date=2027-02-11&hour=17:48&weather=broken) comes from the renderer itself. The walk starts at street level in Freemans Bay. Press **6** or choose **Harbour Bridge outlook** on the map to fly at the camera position used for the opening image. Choose **Northcote Point panorama** to see the moorings and the wider waterfront.
 
 ## Walk together
 
@@ -90,7 +90,7 @@ The map joins 4,223 survey sheets in a single metric coordinate system. **G** ca
 
 Street and railway alignments come from OpenStreetMap and Auckland Transport. The viewer uses LINZ building outlines, addresses and parcel lines, Stats NZ boundaries, Auckland LiDAR, and urban and rural aerial photography. Local terrain adapts to sharp changes in the elevation survey. Where the scan sees the top of a bridge, the renderer reconstructs the road and ground below it separately. Wharves, platforms, tunnels and bridge decks have their own walking surfaces. Survey dates and coverage vary.
 
-Up close, the viewer uses the distance to the nearest edge of each block to keep houses, gardens and road surfaces detailed on both sides of the street. Aerial colour and laser heights help locate planting, gaps in property boundaries and missing sections of footpath. The viewer estimates the shape of individual plants, access points and kerb drains.
+Up close, the viewer uses the distance to the nearest edge of each block to keep houses, gardens and road surfaces detailed on both sides of the street. Aerial colour and laser heights help locate planting, gaps in property boundaries and missing sections of footpath. A [second pass](scripts/auckland/vegetation-spread.md) checks the width of roadside trees against metre-scale laser returns. The model carries those widths into the distance. Individual branches, access points and kerb drains are estimates.
 
 Where a mapped entrance lines up with a surveyed wall, the viewer uses its position for doors and steps. It can also infer a doorway from the end of a private path. Short links between terrace steps and the nearest mapped walkway are estimates. Aerial images help place driveway crossings. For six [garage rows](scripts/auckland/garage-rows.md) the survey also fixes the height of the roof deck and the slope of the approach. A street photograph shows four of the doors. The remaining openings are estimates.
 

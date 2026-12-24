@@ -1,0 +1,59 @@
+// Close and distant instances share the same 2 cm stem coordinates.
+// Match the original footprint before shrinking it. This also prevents
+// narrowing an already corrected regional page a second time.
+import {spreadPages} from './vegetation-spread-data.js'
+
+const seen=new Map()
+function page(i,j){
+  const key=i*1024+j
+  if(seen.has(key))return seen.get(key)
+  const text=spreadPages[i+'_'+j]
+  let cells
+  if(text){
+    cells=new Map()
+    const bits=atob(text)
+    const word=n=>bits.charCodeAt(n)+256*bits.charCodeAt(n+1)
+    for(let n=0;n<bits.length;n+=8){
+      const address=word(n)+65536*word(n+2)
+      cells.set(address,word(n+4)+65536*word(n+6))
+    }
+  }
+  if(seen.size>=64)seen.delete(seen.keys().next().value)
+  seen.set(key,cells)
+  return cells
+}
+
+const signature=(h,x,z)=>h+(x<<8)+(z<<16)
+const scale=entry=>entry&0x4000000?.9:.8
+const forms=['road-verge','road-plane','road-lime']
+
+// A hedge, a roof edge or the next tree can inflate the apparent radius
+// of a roadside canopy. Retain the original root, lean, top and branch
+// form. Apply only the confirmed contraction after clearance fitting.
+export function surveyedSpread(t,treeForm){
+  if(!t.raised||!t.beside||t.kind!==0||t.h<4.9||t.h>=13||t.form||t.tagged||
+      t.reference||t.grove||t.berm||t.avenue||t.pit!==undefined||t.vault!==undefined||t.well)return t
+  const x=Math.round(t.x*50),z=Math.round(t.z*50)
+  const i=Math.floor(x/60000),j=Math.floor(z/60000)
+  const entry=page(i,j)?.get((x-i*60000)*65536+(z-j*60000))
+  if(!entry||(entry&0xffffff)!==signature(Math.round(t.h*4),Math.round(t.rx*10),Math.round(t.rz*10)))return t
+  if(treeForm(t)!==forms[entry>>24&3])return t
+  const f=scale(entry),fittedAxes=t.fittedAxes?.slice()
+  if(fittedAxes)for(const k of [0,2,8,10])fittedAxes[k]*=f
+  return {...t,rx:t.rx*f,rz:t.rz*f,fittedAxes}
+}
+
+export function regionalSpread(i,j,{stem,spread,kind}){
+  const cells=page(i,j)
+  if(!cells)return
+  for(let k=0;k<stem.length;k+=4){
+    if(kind[k]!==1||stem[k+3]<5||stem[k+3]>=13)continue
+    const u=Math.round(stem[k]*50)-i*60000,v=Math.round(stem[k+2]*50)-j*60000
+    if(u<0||u>=60000||v<0||v>=60000)continue
+    const entry=cells.get(u*65536+v)
+    if(!entry||(entry&0xffffff)!==signature(stem[k+3]*4,spread[k],spread[k+1]))continue
+    const f=scale(entry)
+    spread[k]=Math.round(spread[k]*f)
+    spread[k+1]=Math.round(spread[k+1]*f)
+  }
+}
