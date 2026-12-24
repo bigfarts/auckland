@@ -1,4 +1,4 @@
-// node test/street-poles.mjs [--all] [--dense]
+// node test/street-poles.mjs [--all] [--dense] [--profiles]
 // Compare the actual ends of the rendered wires to the mesh of their
 // support, after fitting against kerbs, driveways and other fixtures.
 import assert from 'node:assert/strict'
@@ -8,13 +8,16 @@ import distribution from '../src/auckland/streetscape-distribution.js'
 import {utilityPost} from '../src/auckland/streetscape-power.js'
 import {streetWires} from '../src/auckland/streetscape-conductors.js'
 import {trackNear} from '../src/auckland/streetscape-track-grade.js'
+import profiles from '../src/auckland/streetscape-arm-data.js'
+import {inspectProfiles} from '../scripts/auckland/pole-profiles.mjs'
 import {inspect} from '../scripts/auckland/wire-fit.mjs'
 
 const input=process.argv.find(s=>s.startsWith('--staged='))?.slice(9)
 const staged=input?JSON.parse(readFileSync(input,'utf8')):null
-const data=staged||distribution
+const fitting=process.argv.includes('--profiles')
+const data=fitting?profiles:staged||distribution
 const all=process.argv.includes('--all'),dense=process.argv.includes('--dense')||!all
-const keys=all?Object.keys(data):['-1_2','-1_-1','-2_0','-2_-7','13_3','3_10','-10_1','8_-1']
+const keys=all?Object.keys(data):fitting?['13_3','18_2','-1_5','-1_6','0_-10','0_3','0_-9'].filter(k=>profiles[k]):['-1_2','-1_-1','-2_0','-2_-7','13_3','3_10','-10_1','8_-1']
 const metrics={contacts:0,samples:0,wires:0,headers:0,brackets:0,maxError:0}
 const errors={}
 function issue(kind,x,z){
@@ -72,7 +75,7 @@ function contacts(b,e,a,c,profile){
   const hardware=new Pole(b)
   utilityPost(hardware,a,false)
   utilityPost(hardware,c,false)
-  const expected=profile.lowWire?18:16
+  const expected=a.single?8:profile.lowWire?18:16
   if(net.size!==expected)issue('continuity',a.x,a.z)
   for(const [x,y,z] of net.values()){
     const error=Math.min(...hardware.ends.map(([u,h,v])=>Math.hypot(x-u,y-h,z-v)))
@@ -82,8 +85,14 @@ function contacts(b,e,a,c,profile){
   }
   metrics.wires+=expected/2
 }
-const {count,rejected}=inspect(keys,staged,contacts,all)
+const result=fitting?inspectProfiles(keys,contacts):inspect(keys,staged,contacts,all)
+const count=fitting?result.counts:result.count
+const {rejected}=result
 console.log(JSON.stringify({count,metrics,rejected,errors}))
-assert(count.accepted>32&&count.supports>32&&metrics.contacts===metrics.wires*2)
+if(fitting){
+  assert(count.local>0&&count.cloud>count.local)
+  if(all)assert(count.fitted>1000&&count.posts>2000)
+}else assert(count.accepted>32&&count.supports>32)
+assert.equal(metrics.contacts,metrics.wires*2)
 assert.deepEqual(errors,{})
 assert.deepEqual(rejected,{})

@@ -8,7 +8,7 @@ import {taggedSides} from './streetscape-tags.js'
 import {measuredWalks} from './streetscape-measured-walks.js'
 import {medianWalks} from './streetscape-medians.js'
 import {parcelSheets} from './streetscape-lot-index.js'
-import {addPoles} from './streetscape-supply.js'
+import {addPoles,fitCrossarms} from './streetscape-supply.js'
 import distribution from './streetscape-distribution.js'
 import {pastureSheets} from './vegetation-maunga-sites.js'
 import {ledgeSheets} from './shore-ledge-index.js'
@@ -211,6 +211,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   objects.l=outdoorWalls(i,j,objects.l)
   laneRail(i,j,objects)
   addPoles(objects,distribution[keyOf(i,j)])
+  fitCrossarms(objects,keyOf(i,j))
   fitReservePaths(objects,i,j)
   fitSurveyLandings(objects.r,i,j)
   measuredWalks(objects.r)

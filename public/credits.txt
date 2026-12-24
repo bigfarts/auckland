@@ -65,6 +65,7 @@ https://data.linz.govt.nz/layer/50772-nz-primary-parcels/
 https://creativecommons.org/licenses/by/4.0/
 
 Street distribution alignments adapted from Vector Limited, CC BY 4.0. Rendered poles and overhead wires are estimates based on simplified public street alignments and survey heights. Do not use this reconstruction to locate services.
+The 2024 Auckland surface and ground surveys cited above provide height estimates for mapped OpenStreetMap street poles. Placement of a second crossarm is inferred where mapped spans also agree with the public Vector geometry and measured tops, or the 2024 point cloud shows two bars. A small number of additional short spans are inferred between repeated transverse returns in that point cloud. Fittings, lamps, wire count and sag are approximate. The derived map data in src/auckland/streetscape-pole-heights.js and streetscape-arm-data.js are available under ODbL 1.0.
 https://www.arcgis.com/home/item.html?id=45a165ecd0aa432484bedf1e9de9cf9d
 https://creativecommons.org/licenses/by/4.0/
 

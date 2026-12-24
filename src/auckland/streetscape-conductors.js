@@ -20,6 +20,8 @@ export function pin(s,offset,row){
 // buffer includes the outermost conductor and half the sampling period.
 export function streetSpan(b,a,c){
   if(!a?.secondary||!c?.secondary)return
+  if(!!a.single!==!!c.single)return
+  const lower=a.single?0:railOffset
   const w=b.region,span=Math.hypot(a.x-c.x,a.z-c.z)
   if(span<7.5||span>72)return
   const len=Math.ceil(span/1.225)
@@ -32,12 +34,22 @@ export function streetSpan(b,a,c){
     if(w.bridges?.at(x,z,y,null,1.52)||w.motorways?.obscures(x,z,y,height+.167,1.536))return
     const gap=height-(w.roadAt(x,z,1.33,road)?5.797:4.134)
     const curve=Math.max(.02,4*t*(1-t))
-    sag=Math.min(sag,(gap+head-railOffset)/curve)
+    sag=Math.min(sag,(gap+head-lower)/curve)
     lowSag=Math.min(lowSag,(gap+clampHeight)/(curve*1.296))
     if(sag<.095)return
   }
-  const lowWire=lowSag>.137
+  const lowWire=!a.single&&lowSag>.137
   return {sag:lowWire?Math.min(lowSag,sag):sag,lowWire,span}
+}
+
+// Pack direction times radius in the colour attribute. The WebGPU
+// conductor shader integrates the projected circular edge over a pixel.
+const wire=new Color()
+export function conductor(b,p,q,radius){
+  const x=q[0]-p[0],y=q[1]-p[1],z=q[2]-p[2]
+  const scale=radius/Math.hypot(x,y,z)
+  wire.setRGB(x*scale,y*scale,z*scale)
+  b.pipe(p,q,radius,wire,'conductor',radius,4,false)
 }
 
 export function streetWires(b,a,c,profile){
@@ -47,22 +59,16 @@ export function streetWires(b,a,c,profile){
   function strand(offset,row){
     const start=pin(a,offset,row),end=pin(c,offset*reverse,row)
     const radius=row===2?.0147:row?.0103:.0084
-    const wire=new Color()
     let p=start
     for(let i=1;i<=steps;i++){
       const t=i/steps
       const q=[mix(start[0],end[0],t),mix(start[1],end[1],t)-sag*4*t*(1-t)*(row===2?1.296:1),
         mix(start[2],end[2],t)]
-      if(b.covers((p[0]+q[0])*.5,(p[2]+q[2])*.5)){
-        const x=q[0]-p[0],y=q[1]-p[1],z=q[2]-p[2]
-        const scale=radius/Math.hypot(x,y,z)
-        wire.setRGB(x*scale,y*scale,z*scale)
-        b.pipe(p,q,radius,wire,'conductor',radius,4,false)
-      }
+      if(b.covers((p[0]+q[0])*.5,(p[2]+q[2])*.5))conductor(b,p,q,radius)
       p=q
     }
   }
-  for(let row=0;row<(b.level===2?1:2);row++){
+  for(let row=0;row<(b.level===2||a.single?1:2);row++){
     for(const offset of sockets)if(!b.level||Math.abs(offset)>1)strand(offset,row)
   }
   if(lowWire&&b.level<2)strand(0,2)
