@@ -43,6 +43,7 @@ import {eyebrow} from './architecture-cottages.js'
 import {cornice} from './architecture-victorian.js'
 import {surveyedEaves} from './architecture-eaves.js'
 import {recoverRoof} from './architecture-recovery.js'
+import {joinReturns} from './architecture-dripline.js'
 import {shelter,soffit,wallReturn} from './architecture-overhang.js'
 import {partyLevel,domesticFittings} from './architecture-household.js'
 import {coordinatedPaint} from './architecture-home-colour.js'
@@ -637,6 +638,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const gableEntry=steps&&groundFloors===1&&principal-steps.y<2.326&&steps.room>principal-steps.y+.142
   const groundSteps=steps?{...steps,room:gableEntry?steps.room:Math.min(room,Math.max(steps.room,principal-steps.y))}:null
   const projection=p.modern?.209:p.shed?.14:p.craft?.508:p.cottage?.453:p.old?.366:.392
+  if(insetWalls&&roofline.style)joinReturns(wallLines,p.pavilion?.576:projection)
   if(tiers)closeTier(b,roofline,low,p,roofline.style?projection:.088)
   const course=full&&p.material==='siding'?gableCourse(p):null
   const overhang=tiers||cap||folded?null:layout&&shelter(m,b.region,lines,layout)
@@ -648,7 +650,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     const rim=sides[j],skin=rim.tier??roofline
     const local=observed&&sideFinish(observed,rim,house)
     const p=local?.wall??house
-    const over=p.pavilion?.576:!skin.style?.088:projection
+    const over=rim.coverDepth??(p.pavilion?.576:!skin.style?.088:projection)
     const inset=overhang?.parts.has(j)
     const combined=rim===joined?.lower,upper=rim===joined?.upper
     const e=combined?front:inset?overhang.adjusted[j]:rim

@@ -1,19 +1,22 @@
-// node test/architecture-drip.mjs [--mesh] [--all]
+// node test/architecture-drip.mjs [--mesh] [--all] [--focus registrations.json]
+import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {Ray,Vector3} from '../vendor/three/three.core.js'
 import {insideArcade} from '../src/auckland/architecture-walk.js'
 import {wallBlocked} from '../src/auckland/architecture-opening-clearance.js'
 import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
+import {dripStrips} from '../src/auckland/architecture-drip-strips.js'
+import {rimPoint} from '../src/auckland/architecture-lintels.js'
 import {dripPages} from '../src/auckland/architecture-drip-data.js'
-import {dripMask,innerWalls,serviceFree,dripInset} from '../src/auckland/architecture-dripline.js'
+import {dripMask,dripRecord,joinReturns,innerWalls,serviceFree,dripInset} from '../src/auckland/architecture-dripline.js'
 import {wallReturn,overhangWalk} from '../src/auckland/architecture-overhang.js'
 import {frontage} from '../src/auckland/architecture-front.js'
 import {stepPlan} from '../src/auckland/architecture-steps.js'
 import {residence} from '../src/auckland/architecture-residence.js'
 import {hash,pathBounds,within} from '../src/auckland/world.js'
 import {withSeed} from '../src/mesh.js'
-import {corners,edges,openingHeight,eaveDrop,roof} from '../src/auckland/roofs.js'
+import {corners,edges,eaveCorners,openingHeight,eaveDrop,roof} from '../src/auckland/roofs.js'
 
 const square=[[0,0],[0,6],[12,6],[12,0]],sides=edges(square)
 const front=sides[2]
@@ -38,8 +41,12 @@ assert(wallBlocked(fence,wall,.205,1.2,.055))
 assert(wallBlocked(fence,wall,2,1.2,.055))
 
 const all=process.argv.includes('--all'),mesh=process.argv.includes('--mesh')
-const pages=Object.keys(dripPages)
-const stats={pages:0,plans:0,lines:0,meshes:0,thresholds:0,garages:0,walk:0,footings:0,pipes:0}
+const focus=process.argv.indexOf('--focus')
+const targeted=focus<0?null:JSON.parse(readFileSync(process.argv[focus+1]))
+const measured=targeted?.filter(q=>q[5])
+const examples=new Set(measured?.map(q=>q[1]))
+const pages=[...new Set(measured?measured.map(q=>q[0]):[...Object.keys(dripPages),...Object.keys(dripStrips)])]
+const stats={pages:0,plans:0,lines:0,meshes:0,thresholds:0,garages:0,walk:0,footings:0,pipes:0,measured:0}
 const {area,get,world}=district()
 const same=(a,b)=>a.x===b.x&&a.z===b.z&&a.u===b.u&&a.v===b.v
 
@@ -120,7 +127,7 @@ function compare(m,lines,mask){
     changed[key]=key>9?[1]:key===9?'different use':r[key]+1
     assert.equal(dripMask({...m,r:changed}),0)
   }
-  const active=plan.sides
+  const active=plan.sides,detail=dripRecord(m).detail
   const first=lines.findIndex((_,i)=>mask&1<<i)
   assert.equal(serviceFree(lines,{front:lines[first]},1<<first),0)
   for(const e of [f.front,f.wing?.front])if(e)assert(active.some(q=>same(e,q)))
@@ -140,12 +147,27 @@ function compare(m,lines,mask){
   }}
   const skin=roof(stub,plan.outline,[],active,r[3]*.1,r[4]*.1,r[8],r[5],false,'roof',
     r[12],outline,eaveDrop(r),null,lines)
+  if(detail?.some(q=>q?.cover)){
+    for(const standard of [.209,.366,.508,.576]){
+      eaveCorners(active)
+      joinReturns(active,standard)
+      for(let i=0;i<active.length;i++){
+        const a=active[i],e=active[(i+1)%active.length]
+        if(!a.coverDepth&&!e.coverDepth)continue
+        const p=rimPoint(a,skin,a.coverDepth??standard,1,true)
+        const q=rimPoint(e,skin,e.coverDepth??standard,0,true)
+        assert(Math.hypot(p.u-q.u,p.v-q.v,p.outer-q.outer)<1e-6,'open fascia '+id)
+      }
+    }
+  }
   const expected=Math.abs(active.reduce((total,e)=>total+e.x*e.v-e.u*e.z,0))
   assert(Math.abs(covered-expected)<.035,'open surface '+id)
   for(let j=0;j<lines.length;j++){
     const a=lines[j],e=active[j],moved=mask&1<<j
     const distance=(e.cx-a.cx)*a.nx+(e.cz-a.cz)*a.nz
-    assert(Math.abs(distance+(moved?dripInset:0))<.0001)
+    const depth=detail?.[j]?.depth??dripInset
+    if(e.coverDepth)stats.measured++
+    assert(Math.abs(distance+(moved?depth:0))<.0001)
     if(!moved)continue
     stats.lines++
     assert(within(r[1],e.cx-s.x,e.cz-s.z,.1))
@@ -155,22 +177,28 @@ function compare(m,lines,mask){
       assert(low+skin(x,z)-world.terrain(x,z)>2.32,'air gap '+id)
     }
     const test=d=>overhangWalk(m,a.cx+d*a.nx,a.cz+d*a.nz,.22,world)
-    assert(!test(-.25)&&!test(-.015)&&!test(.132),'wall penetrated '+id)
-    assert(test(.196),'excess collision '+id)
-    if(mesh)for(const d of [-.25,-.015,.132,.196]){
-      const x=a.cx+d*a.nx,z=a.cz+d*a.nz
-      const hit=world.blocked(x,z,.22,q=>!insideArcade(q,x,z,.22,world))
-      assert.equal(hit,d<.153,'walk path '+id+' '+d)
+    for(const offset of [-.014,.221,.364,.432]){
+      const d=offset-depth,x=a.cx+d*a.nx,z=a.cz+d*a.nz
+      assert.equal(test(d),offset>.389,'wall clearance '+id)
+      if(mesh){
+        const hit=world.blocked(x,z,.22,q=>!insideArcade(q,x,z,.22,world))
+        assert.equal(hit,offset<.389,'walk path '+id+' '+d)
+      }
+      stats.walk++
     }
-    stats.walk+=4
   }
   if(mesh){
     const baseline={...m,s:{...s}}
     const key=s.i+'_'+s.j,saved=dripPages[key]
+    const supplement=dripStrips[key]
     try{
       delete dripPages[key]
+      delete dripStrips[key]
       assert.equal(dripMask(baseline),0)
-    }finally{dripPages[key]=saved}
+    }finally{
+      if(saved)dripPages[key]=saved
+      if(supplement)dripStrips[key]=supplement
+    }
     for(const level of [0,1,2]){
       const previous=building(baseline,level)
       const current=building(m,level,active.filter((_,j)=>mask&1<<j))
@@ -194,20 +222,22 @@ function compare(m,lines,mask){
 }
 
 for(const [i,key] of pages.entries()){
-  if(!all&&i%Math.max(1,Math.floor(pages.length/21)))continue
+  if(!all&&!measured&&i%Math.max(1,Math.floor(pages.length/21)))continue
   const s=get(key)
   area(s.x+600,s.z+600,750)
   let count=0
   for(const r of s.b){
+    if(measured&&!examples.has(r[0]))continue
     const m={s,r,id:r[0],...pathBounds(r[1],.1,s.x,s.z)}
     const mask=dripMask(m)
     if(!mask)continue
     compare(m,edges(corners(r[1],s)),mask)
-    if(++count>=6&&!all)break
+    if(++count>=6&&!all&&!measured)break
   }
   assert(count>0,'missing page '+key)
   stats.pages++
 }
 assert(stats.plans&&stats.lines>=stats.plans&&stats.walk===4*stats.lines)
 if(mesh)assert(stats.pipes&&stats.footings===3*stats.lines)
+if(measured)assert.equal(stats.measured,measured.length)
 console.log(stats)

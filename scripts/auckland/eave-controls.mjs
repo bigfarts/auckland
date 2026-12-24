@@ -37,7 +37,7 @@ for(const [name,[x,z,a,b]] of Object.entries(tiles)){
       const top=openingHeight(m,walls)
       const height=walls.map(e=>Array.from({length:13},(_,i)=>+top(e.x+i/12*(e.u-e.x),e.z+i/12*(e.v-e.z)).toFixed(3)))
       const ring=shape.map(p=>p.map(x=>+x.toFixed(2)))
-      rows.push({id,ring,stamp:pitchStamp(r),base:r[2]*.1,over,height})
+      rows.push({id,key,ring,stamp:pitchStamp(r),base:r[2]*.1,over,height})
     }
   }
   out[name]=rows

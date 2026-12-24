@@ -1,7 +1,7 @@
 // A planimetric outline may include a small projecting roof above a
 // public footway. Recess only the walls below a short, square-sided
 // projection. Preserve both the surveyed roof and the front entrance.
-import {dripMask,innerWalls,serviceFree} from './architecture-dripline.js'
+import {dripRecord,innerWalls,serviceFree} from './architecture-dripline.js'
 import {edges,corners} from './roofs.js'
 import {nearSegment,within} from './world.js'
 import {schoolBuilding} from './architecture-schools.js'
@@ -72,12 +72,12 @@ export function shelter(m,world,lines,layout){
 // driveway survey. The original plan remains the site clearance bound.
 export function wallReturn(m,world,lines,layout){
   if(!world?.roadAt)return
-  const mask=dripMask(m)
+  const fit=dripRecord(m),mask=fit?.mask
   if(!mask)return
   lines??=edges(corners(m.r[1],m.s))
   layout??=frontage({region:world},m,lines)
   if(serviceFree(lines,layout,mask)!==mask||shelter(m,world,lines,layout))return
-  return innerWalls(lines,mask)
+  return innerWalls(lines,mask,fit.detail)
 }
 
 export function overhangWalk(m,x,z,r,world){
