@@ -1,7 +1,8 @@
-// Retire only an unchanged default whose entire former pad is now at
-// ground level. Keep later roofs, named buildings and changed accesses.
+// Require the exact plan and context for a reviewed open space.
+// Keep later roof surveys, named buildings and changed accesses.
 import {within} from './world-math.js'
 import {groundPlans} from './architecture-ground-data.js'
+import {plazaPlans,plazaUses} from './architecture-plaza-data.js'
 import {pavingPlans} from './architecture-paving-data.js'
 import {laneFallback,laneStamp,structureStamp} from './architecture-plan-stamp.js'
 
@@ -25,15 +26,33 @@ export function openPaving(i,j,objects){
 // those checks have run, then require the reviewed route or open area.
 export function openGround(i,j,objects){
   open(objects,groundPlans[i+'_'+j])
+  openPlazas(i,j,objects)
+}
+
+function openPlazas(i,j,objects){
+  const key=i+'_'+j
+  open(objects,plazaPlans[key])
+  // Preserve occupied kiosks, their measured roofs and their collisions.
+  for(const [id,stamp,signature,source,digest,name] of plazaUses[key]||[]){
+    const r=objects.b.find(q=>q[0]===id)
+    if(!r||structureStamp(r)!==stamp||!signature.every((v,k)=>r[k+3]===v))continue
+    if(r.length>13||r[9]||r[10]?.length||r[11]?.length)continue
+    if(!objects.a?.some(a=>surfaceStamp(a,source)===digest))continue
+    r[6]=4
+    r[9]=name
+  }
 }
 
 function open(objects,page){
   if(!page)return
-  for(const [id,stamp,kind,way,digest,source=7] of page){
+  for(const [id,stamp,kind,way,digest,source=7,signature] of page){
     const index=objects.b.findIndex(r=>r[0]===id)
     if(index<0)continue
     const r=objects.b[index]
-    if(!laneFallback(r,kind)||structureStamp(r)!==stamp)continue
+    if(signature){
+      if(r.length!==9||r[6]!==kind||!signature.every((v,k)=>r[k+3]===v))continue
+    }else if(!laneFallback(r,kind))continue
+    if(structureStamp(r)!==stamp)continue
     if(objects.d?.some(([x,z])=>within(r[1],x,z,.1)))continue
     const matched=way?objects.r?.some(q=>q[0]===way&&laneStamp(q)===digest):
       objects.a?.some(q=>surfaceStamp(q,source)===digest)
