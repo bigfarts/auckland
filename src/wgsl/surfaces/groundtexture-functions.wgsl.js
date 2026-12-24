@@ -146,7 +146,12 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
         let wearLayer = textureSample(roadbedMap, roadbedSampler, d * 0.758f).xyz;
         let textureColour = mix(tar, wearLayer, vec3(0.185f)) * vec3f(0.299f, 0.314f, 0.307f);
         let lanePaint = ids.z;
-        let white = 1f - smoothstep(0.24f, 0.74f, ids.y / max(lanePaint, 0.002f));
+        // Matte binder trades red for green in the survey mask. The
+        // signed excess above their neutral sum identifies coloured
+        // paint, while a deficit identifies traffic over the stone.
+        let excess = ids.y - (1f - ids.x);
+        let tyre = clamp(-excess, 0f, 0.064f);
+        let white = 1f - smoothstep(0.24f, 0.74f, excess / max(lanePaint, 0.002f));
         let footprint = length(fwidth(xz));
         let softness = clamp(footprint * 7.123f, 0f, 1f);
         var stroke = roadInk(lanePaint, softness);
@@ -159,9 +164,12 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
         var wear = mix(0.64f, 1f, smoothstep(0.027f, 0.118f, tar.x)) * (0.627f + 0.305f * old);
         var mark = mix(vec3f(0.678f, 0.428f, 0.042f), vec3f(0.732f, 0.725f, 0.642f), vec3(white));
         var chipseal = textureColour * (0.81f + 0.225f * old);
-        let busZone = smoothstep(0.12f, 0.91f, ids.y - ids.z - (1f - ids.x));
+        let busZone = smoothstep(0.12f, 0.91f, excess - lanePaint);
         let bareRoad = (1f - stroke) * (1f - busZone);
-        chipseal = weatheredChip(xz, uv, chipseal, fracture, ids.x, stroke, bareRoad);
+        // Most tyre wear polishes the exposed faces. Very little
+        // fresh binder is laid down in comparison with a tar repair.
+        let coating = ids.x + 0.739f * tyre;
+        chipseal = weatheredChip(xz, uv, chipseal, fracture, coating, tyre, stroke, bareRoad);
         var sealTone = 0.776f;
         var contrast = 0f;
         if (scene.photoArea.z > 0f) {
@@ -179,8 +187,8 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
                 contrast = sealContrast(photoUV, size, road.y) * clean * bareRoad * visible;
             }
         }
-        let bind = clamp((0.961f - ids.x) * 4.83f, 0f, 1f);
-        let shoulder = 1f - smoothstep(0.788f, 0.936f, ids.x);
+        let bind = clamp((0.961f - coating) * 4.83f, 0f, 1f);
+        let shoulder = 1f - smoothstep(0.788f, 0.936f, coating);
         let oldSeal = smoothstep(0.571f, 0.935f, sealTone);
         let sunBleach = 0.52f * oldSeal + 0.48f * sealAge;
         let film = smoothstep(0.107f, 0.166f, fracture.y + 0.035f * roadPits);
@@ -253,7 +261,7 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
             let foot = length(lane);
             let worn = flecks(xz * 0.249f) + 0.421f * flecks(xz * 1.837f);
             let sweep = 1f - smoothstep(0.033f, 0.161f, abs(foot - 5.12f));
-            var red = weatheredChip(xz, uv3, asphalt * vec3f(0.369f, 0.226f, 0.212f), fracture, 1f, 0f, 0f);
+            var red = weatheredChip(xz, uv3, asphalt * vec3f(0.369f, 0.226f, 0.212f), fracture, 1f, 0f, 0f, 0f);
             red *= 0.796f + 0.281f * worn - 0.165f * sweep;
             landSlope = relief(uv3, 0f) * 0.713f;
             landRoughness = 0.858f;
@@ -690,7 +698,7 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
         if (ids.z > 0.82f) {
             let uv7 = binderUV(xz);
             let chip3 = textureSample(roadbedMap, roadbedSampler, uv7).xyz * vec3f(0.367f, 0.378f, 0.383f);
-            var court2 = weatheredChip(xz, uv7, chip3, fracture, 1f, 0f, 0f);
+            var court2 = weatheredChip(xz, uv7, chip3, fracture, 1f, 0f, 0f, 0f);
             sealedTar = smoothstep(0.82f, 0.98f, ids.z);
             let walk = (1f - smoothstep(0.012f, 0.049f, abs(label - 0.84706f))) * smoothstep(0.94f, 0.99f, ids.z);
             court2 *= mix(vec3f(1f), vec3f(0.561f, 0.583f, 0.608f), vec3(walk));

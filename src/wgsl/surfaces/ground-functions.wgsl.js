@@ -1232,7 +1232,7 @@ const roadFinish=(scan='')=>/* wgsl */ `
 var<private> sealOcclusion: f32;
 
 fn weatheredChip(p: vec2f, uv: vec2f, colour: vec3f, old: vec3f, coating: f32,
-                 paint: f32, bareRoad: f32) -> vec3f {
+                 tyre: f32, paint: f32, bareRoad: f32) -> vec3f {
     var binder = colour;
     binder *= binderGain_roadbed(uv);
     let chips = p * 0.534f;
@@ -1275,22 +1275,22 @@ fn weatheredChip(p: vec2f, uv: vec2f, colour: vec3f, old: vec3f, coating: f32,
     let pockets = mix(mottling, fleckClusters, 0.32f) + 0.245f * (roadPits - 0.31f);
     let deposit = smoothstep(0.642f, 0.928f, pockets + 3.125f * (0.095f - old.y)
         - 0.136f * (fade - 0.5f));
-    let swept = clamp((1f - coating) * 12.7f, 0f, 1f);
+    // Exclude one code of rounding in the two 8-bit channels.
+    // Even a heavy pass only buffs the proud stone. A hairline
+    // joint must not become a polished mirror in grazing light.
+    let swept = clamp((tyre - 0.004f) * 16f, 0f, 1f);
     let polish = swept * (0.46f + 0.54f * fade) * (1f - 0.53f * deposit);
-    // The weak and intermediate coats are broad tyre tracks. The
-    // stronger coats are usually silt at kerbs or a sealed trench.
-    // Traffic smooths proud stone but leaves the recesses rough.
     let rolled = bareRoad * polish * smoothstep(0.79f, 0.94f, coating)
         * (1f - 0.76f * craze) * (1f - 0.42f * roadPits);
-    let residue = deposit * (0.156f + 0.102f * swept + 0.106f * rut);
+    let residue = deposit * (0.156f + 0.035f * swept + 0.106f * rut);
     binder *= 1f + bareRoad * (0.123f * fade - 0.049f - residue);
     sealOcclusion = bareRoad * clamp(0.19f + 0.173f * roadPits - 0.109f * fade
-        + 0.384f * craze + 0.136f * swept + 0.221f * deposit - 0.258f * rolled, 0f, 1f);
-    landRoughness = 0.924f - 0.076f * fade - 0.123f * rut - 0.062f * bareRoad * polish - 0.087f * rolled;
+        + 0.384f * craze + 0.084f * rut + 0.221f * deposit - 0.047f * rolled, 0f, 1f);
+    landRoughness = 0.924f - 0.076f * fade - 0.039f * rut - 0.043f * rolled;
 ${scan}
     landSlope = relief(uv, 0f) * mix(0.749f - 0.208f * rut, 0.255f, paint);
     landSlope += relief(chips, 4f) * ((0.118f + 0.302f * roadPits + 0.362f * craze) * fine * (1f - paint));
-    landSlope *= 1f - 0.337f * rolled;
+    landSlope *= 1f - 0.165f * rolled;
     return binder;
 }
 `

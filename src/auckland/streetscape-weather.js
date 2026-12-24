@@ -1,8 +1,10 @@
-// Slow, directional variation in the binder is stored in red. The shader
-// supplies the small-scale aggregate, so the mask only needs the features
-// tied to a particular road alignment. Overlapping coats stay above .66.
 import {clamp,noise} from './world.js'
 import {lanesAcross} from './streetscape-markings.js'
+
+// A matte coat trades red for green. Only wheel wear reduces their
+// sum below 255, even after a mip blend or another coat. Yellow and bus
+// paint raise the sum, white preserves it. Blue stays pure line coverage.
+const residue='#ac5300',seamTar='#de2100',wear='#d00000'
 
 function layer(g,width,alpha){
   g.globalAlpha=alpha
@@ -78,7 +80,42 @@ function wheelOffsets(item){
 function usable(w,a){
   return a.k>=3&&a.k<=8&&a.w>=4&&!(a.flags&6)&&!w.motorways?.ids.has(a.id)
 }
-function samples(item){
+// On a turning head vehicles fan out over the apron. Do not carry
+// straight wheel paths or paving joints to the point at its centre.
+// The measured local bulbs have radii of 7.5–11.1 m. Only clip a true
+// match between a 5 cm road endpoint and a 10 cm turning marker.
+const turningHeads=new WeakMap()
+function stopAtApron(world,p,first){
+  const q=first?p[0]:p.at(-1)
+  const tile=world.at?.(q.x,q.z)
+  if(!tile?.p)return
+  let heads=turningHeads.get(tile)
+  if(!heads){
+    heads=new Set()
+    for(const [kind,x,z] of tile.p)if(kind===8){
+      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)heads.add((2*x+i)*65536+2*z+j)
+    }
+    turningHeads.set(tile,heads)
+  }
+  if(!heads.has(Math.round((q.x-tile.x)*20)*65536+Math.round((q.z-tile.z)*20)))return
+  let distance=11.5
+  while(p.length>1){
+    const a=first?p[0]:p.at(-2)
+    if(a.len>distance+.036){
+      const end=first?p[0]:p.at(-1)
+      end.x+=a.tx*(first?distance:-distance)
+      end.z+=a.tz*(first?distance:-distance)
+      a.len-=distance
+      return
+    }
+    distance-=a.len
+    if(first)p.shift()
+    else p.pop()
+    if(distance<=0)return
+  }
+}
+
+function samples(item,world){
   const points=[]
   const {x,z,p}=item
   for(let i=0;i<p.length;i+=2){
@@ -91,6 +128,10 @@ function samples(item){
       prev.len=len
     }
     points.push({x:u,z:v,drift:(noise(u,v,732)-.5)*.162})
+  }
+  if(points.length>1){
+    stopAtApron(world,points,true)
+    if(points.length>1)stopAtApron(world,points,false)
   }
   if(points.length<2)return []
   for(let i=0;i<points.length;i++){
@@ -114,7 +155,7 @@ export function weatherLayer(b,items,kerbs){
   g.fillStyle='#ff0000'
   g.fillRect(0,0,size,size)
   g.setTransform(ppm,0,0,ppm,-ox*ppm,-oz*ppm)
-  g.strokeStyle=g.fillStyle='#ac0000'
+  g.strokeStyle=residue
   g.lineJoin='round'
   g.lineCap='round'
   const outside=(ax,az,bx,bz,d)=>ax<ox-d&&bx<ox-d||az<oz-d&&bz<oz-d||
@@ -162,15 +203,19 @@ export function weatherLayer(b,items,kerbs){
     layer(g,.393,.166*strength)
   }
   let arterial=false
+  g.strokeStyle=wear
   g.beginPath()
   for(const a of items){
-    if(!usable(b.region,a))continue
-    const p=samples(a)
+    // A circular centreline describes connectivity. Following it with
+    // both wheels draws complete rings across every exit. Leave the
+    // actual variation of the surveyed seal visible in the junction.
+    if(a.flags&64||!usable(b.region,a))continue
+    const p=samples(a,b.region)
     if(!p.length)continue
-    if(a.k>=6&&a.flags&128&&!(a.flags&80)&&a.speed<=60&&a.lanes<=2)local.push(a,p)
+    if(a.k>=6&&a.flags&128&&!(a.flags&16)&&a.speed<=60&&a.lanes<=2)local.push(a,p)
     else{tracks(a,p);arterial=true}
-    if(a.flags&64)continue
-    for(const s of p){
+    for(let i=0;i+1<p.length;i++){
+      const s=p[i]
       if(!(s.len>8.4)||outside(s.x,s.z,s.x+s.tx*s.len,s.z+s.tz*s.len,a.w*.5+4.3))continue
       // Older seal is often laid in parallel passes. The faint cold
       // joint does not run through every intersection or bend.
@@ -199,7 +244,7 @@ export function weatherLayer(b,items,kerbs){
     target.drawImage(layerMap,ox,oz,span,span)
     if(!repairs.length&&!joints.length)return
     target.save()
-    target.strokeStyle=target.fillStyle='#ac0000'
+    target.strokeStyle=seamTar
     for(const {points,width,weight} of joints){
       target.beginPath()
       target.moveTo(points[0],points[1])
@@ -207,6 +252,7 @@ export function weatherLayer(b,items,kerbs){
       layer(target,width*3.6,weight*.19)
       layer(target,width,weight)
     }
+    target.strokeStyle=target.fillStyle=residue
     for(const patch of repairs)repair(target,...patch)
     target.restore()
   }
