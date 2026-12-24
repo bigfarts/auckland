@@ -1,5 +1,6 @@
 import {pick,withSeed} from '../mesh.js'
 import {bridgeClearances} from './archive.js'
+import {retractableShell} from './architecture-retractable.js'
 import {graftonGlass} from './architecture-grafton-plan.js'
 import {pembridgeHouse} from './architecture-pembridge.js'
 import {waikohanga} from './architecture-waikohanga.js'
@@ -45,6 +46,7 @@ function frontLine(b,m,lines){
 }
 function shelter(b,m,outline,lines){
   const r=m.r,awning=r[6]===11
+  if(awning&&retractableShell(b,m))return
   const low=Math.max(r[2],bridgeClearances.get(r[0])??-1000)*.1
   const h=awning?clamp((r[2]+r[3])*.1-low,2.88,13.8):clamp(r[3]*.1,2.42,3.2)
   const colour=roofColour(r[5]),skirt=0x505453

@@ -87,10 +87,50 @@ def container(site, osm, p, points, above, images):
     print('Container', r[0], 'way', site['way'], 'median held-out error', round(np.median(residuals), 3))
 
 
+def awning(site, osm, p, points, roof, images):
+    r = site['r']
+    assert len(points) == 124 and abs(p.area - 123) < .01
+    # One venue lies behind the canvas and an unrelated long covered
+    # walk runs along the east edge. Neither overlaps the new cover.
+    for way in (28899360, 464283850):
+        ring, tags = osm[way]
+        nearby = sh.Polygon((np.array(ring) - [1756000, 5919600]) * [1, -1])
+        assert nearby.is_valid and p.distance(nearby) > .5
+    a, b, c, d = np.asarray(p.exterior.coords[:-1])
+    assert np.allclose(b - a, c - d)
+    inv = np.linalg.inv(np.vstack([b - a, d - a]))
+    depth = ((points - a) @ inv)[:, 1]
+    fit = (points[:, 0] + 3 * points[:, 1]) % 5 != 2
+    # Joint fit of the two edge elevations, clipped against the
+    # overhanging tree canopy. Test all cells, including tree returns.
+    low, high = np.triu_indices(25, k=1)
+    low, high = low + 55, high + 55
+    slope = low[:, None] + (high - low)[:, None] * depth
+    residuals = abs(roof - .1 * slope)
+    i = np.argmin(np.mean(np.minimum(residuals[:, fit], .35) ** 2, axis=1))
+    assert [low[i], high[i]] == [r[2] + r[3], r[2] + r[4]]
+    err = residuals[i, ~fit]
+    assert err.size == 25 and np.median(err) < .035 and (err < .3).sum() >= 23
+    if images:
+        rgb, pix = images
+        along, depth = ((pix - a) @ inv).T
+        folds = site['awning']['folds']
+        keep = (along > .1) & (along < .96)
+
+        def value(k):
+            return np.median(rgb[keep & (abs(depth * folds - k) < .11)])
+
+        light = [value(k + .08) for k in range(1, folds)]
+        shade = [value(k + .58) for k in range(folds)]
+        assert min(light) > 228 and max(shade) < 198 and min(shade) > 148
+    print('Awning', r[0], 'median held-out error', round(np.median(err), 3), 'maximum', round(max(err), 2))
+
+
 def verify(args):
     query = "import {pavilionPages} from './src/auckland/architecture-pavilion-data.js';console.log(JSON.stringify(pavilionPages))"
     pages = json.loads(subprocess.check_output(['node', '--input-type=module', '-e', query]))
     ids = {site['way'] for page in pages.values() for site in page['sites'] if site.get('way')}
+    ids.update((28899360, 464283850))
     with gzip.open(args.ways) as data:
         ways = {fid:(ring, tags) for fid, ring, tags in map(json.loads, data) if fid in ids}
     for key, page in pages.items():
@@ -106,6 +146,10 @@ def verify(args):
             images = photo(args.work, r[0], p) if args.images else None
             if 'container' in site:
                 container(site, ways, p, points, roof - r[2] * .1, images)
+            elif 'awning' in site:
+                _, g, h = heights(args.survey, old)
+                assert len(g) == 689 and (abs(h - g) < .35).sum() == 470 and (h - g > 2.25).sum() == 192
+                awning(site, ways, p, points, roof, images)
 
 
 if __name__ == '__main__':
