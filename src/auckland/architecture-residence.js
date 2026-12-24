@@ -589,6 +589,10 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     cap?setbackRoof(b,cap,outline,lines,low,r[8],p.roof,p.skin):
     tiers?tierRoof(b,tiers,outline,low,r[8],p.roof,p.skin):
     roof(b,outline,voids,lines,low+wallLevel,low+rise,r[8],p.roof,full,p.skin,r[12],outline,drop,nativeRoofs[m.id])
+  if(roofline.eaveCover&&!tiers&&!cap&&!folded){
+    roofline.eaveCover.owner=m.id
+    roofline.eaveCover.outline=outline
+  }
   rooftopSolar(b,m,roofline)
   if(!tiers&&!cap&&under==null&&classroomWing(b,m,lines,low,roofline))return upperReturn(b,m,p,layout?.front,low,wallLevel)
   let steps=full&&layout?stepPlan(b.region,m,layout):null

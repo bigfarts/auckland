@@ -1,5 +1,5 @@
 import {shade} from '../mesh.js'
-import {clamp} from './world.js'
+import {clamp,nearSegment} from './world.js'
 
 // A cap made out of the same iron as the slope should have the same
 // reflectance even on its horizontal folded lip. The paint batch has no
@@ -14,7 +14,7 @@ export function flashing(colour,tiles,scale=1){
 // Half-round concrete ridge tiles have a larger socket at one end. The
 // socket faces down the hip, so the upper course drains over the next.
 // Use the same basis on a level ridge or a descending corner of a hip.
-function caps(b,a,d,width,trim){
+function caps(b,a,d,width,trim,terminal){
   if(a[1]<d[1]){const q=a;a=d;d=q}
   const x=d[0]-a[0],y=d[1]-a[1],z=d[2]-a[2]
   const length=Math.hypot(width,y),nx=-z/width,nz=x/width
@@ -29,11 +29,15 @@ function caps(b,a,d,width,trim){
   // at each lap casts a narrow shadow without an extra band of geometry.
   const extend=Math.min(.087,.017/length)
   for(let k=0;k<count;k++){
-    const u=end(k/count,.089),v=end((k+1)/count+extend,.108)
+    const last=terminal&&k+1===count
+    const u=end(k/count,.089),v=end((k+1)/count+(last?0:extend),.108)
     for(let j=0;j+1<u.length;j++){
       const l=capPoints[j][2],r=capPoints[j+1][2]
       b.face('paint',trim,u[j],v[j],v[j+1],u[j+1],null,[l*.657,l,r,r*.657])
     }
+    // A cut end at a gutter exposes the inside of the last socket.
+    if(last)for(let j=1;j+1<v.length;j++)
+      b.face('paint',trim,v[0],v[j+1],v[j],null,null,[.39,.72,.72])
   }
 }
 const capPoints=[[.82,-.623,.33],[1,.081,.69],[.638,.789,.95],
@@ -41,24 +45,41 @@ const capPoints=[[.82,-.623,.33],[1,.081,.69],[.638,.789,.95],
 
 // A valley gutter sits below two rising sheets. Its visible waterway is
 // considerably narrower than the folded cap above a convex ridge.
-export function fold(b,a,d,tile,trim,h){
+export function fold(b,a,d,tile,trim,h,join=null){
   const dx=d[0]-a[0],dz=d[2]-a[2],width=Math.hypot(dx,dz)
   if(width<(b.level===0?.09:b.level===1?.238:.832))return
   const x=(a[0]+d[0])*.5,z=(a[2]+d[2])*.5,y=(a[1]+d[1])*.5
   const u=-dz/width,v=dx/width
-  const sample=t=>clamp(h(x+u*t,z+v*t)-y,-.147,.147)
+  const sample=join?t=>Math.abs(t)*(t>0?join.left:join.right):
+    t=>clamp(h(x+u*t,z+v*t)-y,-.147,.147)
   const change=sample(.058)+sample(-.058)
   if(Math.abs(change)<.0038)return
   const valley=change>0
+  const w=valley?.048:tile?.116:.101
+  if(!join&&!valley&&h.eaveCover&&Math.abs(a[1]-d[1])>.048*width){
+    // Retain only drawn, descending caps. A later eave must touch
+    // this exact end, on a compatible pair of sloping aprons.
+    const s=a[1]>d[1]?1:-1
+    const hips=h.eaveCover.hips??=[]
+    hips.push({p:s>0?d:a,tx:v*s,tz:-u*s,tile,trim,
+      a:sample(s*w),d:sample(-s*w),rolled:width>.324})
+  }
   if(tile&&!valley&&b.level===0){
-    caps(b,a,d,width,trim)
+    caps(b,a,d,width,trim,join)
     return
   }
-  const w=valley?.048:tile?.116:.101
   const left=sample(w),right=sample(-w)
   const rise=valley?.009:tile?.094:.033
   const lift=b.level===2?.043:valley?.01:.014
-  const at=(p,n,dh)=>[p[0]+n*u*w,p[1]+dh,p[2]+n*v*w]
+  const at=(p,n,dh)=>{
+    // Match both original lip vertices even when the mitre changes
+    // direction slightly on its way out from the wall.
+    if(join&&p===a){
+      if(Math.abs(n)===1)dh=(n>0?join.a:join.d)+lift
+      return [p[0]-n*join.tz*w,p[1]+dh,p[2]+n*join.tx*w]
+    }
+    return [p[0]+n*u*w,p[1]+dh,p[2]+n*v*w]
+  }
   if(b.level===2){
     const top=lift+(valley?Math.max(left,right):.011)
     b.face('paint',trim,at(a,1,top),at(d,1,top),at(d,-1,top),at(a,-1,top),
@@ -70,11 +91,66 @@ export function fold(b,a,d,tile,trim,h){
     null,[lip,lip,centre,centre])
   b.face('paint',trim,at(a,0,rise),at(d,0,rise),at(d,-1,right+lift),at(a,-1,right+lift),
     null,[centre,centre,lip,lip])
-  if(!b.level&&!valley&&width>.324){
+  if(join)b.face('paint',trim,at(d,-1,right+lift),at(d,0,rise),at(d,1,left+lift),null,null,[.53,.79,.53])
+  if(!b.level&&!valley&&(join?join.rolled:width>.324)){
     // Rolled centre bead on longrun steel flashing.
     b.face('paint',trim,at(a,.171,.025),at(d,.171,.025),at(d,0,.055),at(a,0,.055),
       null,[.671,.671,1.21,1.21])
     b.face('paint',trim,at(a,0,.055),at(d,0,.055),at(d,-.171,.025),at(a,-.171,.025),
       null,[1.21,1.21,.671,.671])
+  }
+}
+
+// Each apron is a pair of triangles. Its starting mitre shares the
+// triangle with the other *inner* corner. Its ending mitre shares it
+// with the other *outer* corner. Measure slope across that triangle
+// directly since the outer fall can be limited for door clearance.
+function contact(b,cover,hip,a,other,first,n){
+  const dx=a.u-a.x,dz=a.v-a.z,span=Math.hypot(dx,dz)
+  if(span<(b.level?.238:.18)||span>.92||a.outer>=a.y-.008)return
+  const tx=dx/span,tz=dz/span
+  if(hip.tx*tx+hip.tz*tz<.885)return
+  const x=(first?other.x:other.u)-a.x,z=(first?other.z:other.v)-a.z
+  const width=z*tx-x*tz
+  if(Math.abs(width)<.158)return
+  const rise=(first?other.y:other.outer)-a.y-(x*tx+z*tz)*(a.outer-a.y)/span
+  const slope=rise/Math.abs(width)
+  if(slope>-.005||slope<-.91)return
+  const before=hip.contact
+  if(!before){
+    hip.contact={a,first,n,width,slope}
+    return
+  }
+  if(before.first===first||before.width*width>=0||before.slope+slope>-.066||
+     Math.hypot(before.a.u-a.u,before.a.v-a.v,before.a.outer-a.outer)>.001)return
+  const m=before.n
+  if(Math.abs(n.x*m.x+n.z*m.z)>.12*Math.hypot(n.x,n.z)*Math.hypot(m.x,m.z))return
+  hip.done=true
+  // The owner's other wing can enter a narrow return. Test the
+  // whole strip at 140 mm either side. The radius accounts for the
+  // half step between checks. Ignore only the walls at the joint.
+  const ring=cover.outline,r=.14**2+(span*.125)**2
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+    const [x,z]=ring[i],[u,v]=ring[j]
+    if(nearSegment(a.x,a.z,x,z,u,v)<=1e-6)continue
+    for(let t=0;t<=1;t+=.25){
+      if(nearSegment(a.x+t*dx,a.z+t*dz,x,z,u,v)<r)return
+    }
+  }
+  if(b.region?.blocked?.((a.x+a.u)*.5,(a.z+a.v)*.5,.75+span*.5,q=>q.id!==cover.owner))return
+  hip.left=width>0?slope:before.slope
+  hip.right=width>0?before.slope:slope
+  fold(b,hip.p,[a.u,a.outer,a.v],hip.tile,hip.trim,null,hip)
+}
+
+export function hipEnds(b,cover,a,d,n){
+  if(!cover.hips||cover.owner==null||!cover.outline||n.y>.999)return
+  for(const hip of cover.hips){
+    if(hip.done)continue
+    const [x,y,z]=hip.p
+    if(Math.abs(a.x-x)+Math.abs(a.y-y)+Math.abs(a.z-z)<.001)
+      contact(b,cover,hip,a,d,true,n)
+    if(Math.abs(d.x-x)+Math.abs(d.y-y)+Math.abs(d.z-z)<.001)
+      contact(b,cover,hip,d,a,false,n)
   }
 }

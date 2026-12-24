@@ -1,6 +1,6 @@
 import {nativeProjection} from './architecture-native.js'
 import {patches} from './architecture-patches.js'
-import {fold,flashing} from './architecture-crimp.js'
+import {fold,flashing,hipEnds} from './architecture-crimp.js'
 
 // A wing is the lower envelope of up to four pitches from its ridge.
 // Cross-gables, returns and differing hip heights are the upper envelope of
@@ -232,6 +232,7 @@ export function pitchedEave(b,e,a,d,h){
       ...uv(a.u-x0,a.v-z0),...uv(d.u-x0,d.v-z0),
       ...uv(d.x-x0,d.z-z0),...uv(a.x-x0,a.z-z0)
     ],null,[null,null,n,n])
+  hipEnds(b,cover,a,d,n)
   return true
 }
 
