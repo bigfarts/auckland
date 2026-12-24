@@ -6,6 +6,7 @@ import {Region,clamp} from './world.js'
 import {coordinateQuery,coordinateText} from './coordinates.js'
 import {cartography,drawMap,nearestStreet} from './cartography.js'
 import {portName} from './ferry-ride.js'
+import {memorialPlaces} from './memorial-places.js'
 import {campusPlaces} from './campus-places.js'
 import {ferryNetwork} from './ferry-map.js'
 import {lineColours} from './station-signs.js'
@@ -49,8 +50,9 @@ const landings=[
   {name:'Airport panorama',sub:'Auckland Airport · Māngere',x:2521.32866,z:16107.40053,pose:[-2.73138,-.34088,197,52]},
   {name:'Onslow Avenue',sub:'Papatoetoe',x:9522.2177,z:15521.4806,pose:[.2245,-.0037]},
   {name:'Eden Park',sub:'Mount Eden',x:-498.294,z:2022.83,pose:[2.88,.128]},
-  {name:'Auckland Museum',sub:'Auckland Domain · Parnell',x:2479.6,z:370,pose:[3.127,.146]},
-  {name:'Maungakiekie',sub:'One Tree Hill',x:2862,z:4840,pose:[-2.75,.333]},
+  {name:'Auckland Museum',sub:'Auckland Domain · Parnell',x:2479.6,z:367.8,pose:[3.14,.146],
+    aliases:'Tāmaki Paenga Hira Auckland War Memorial Museum'},
+  ...memorialPlaces,
   {name:'Karangahape Road',sub:'Auckland Central',x:844,z:147,pose:[-1.707,.018]},
   {name:'Te Ara I Whiti',sub:'The Lightpath · Nelson Street',x:531.4,z:85.6,pose:[-2.851,.04]},
   {name:'Spaghetti Junction',sub:'Central Motorway Junction',x:804.48,z:414.06,pose:[1.4786,.01]},
@@ -91,9 +93,10 @@ function database(names,sim){
   const piers=ferryNetwork(sim).places
   const known=new Map([...landings,...piers].map(p=>[plain(p.name),p]))
   known.set('clock tower',campusPlaces[0])
+  for(const p of memorialPlaces)for(const s of p.synonyms)known.set(plain(s),p)
   for(const [name,k,x,z] of names.landmarks){
     const exact=known.get(plain(name))
-    if(exact&&Math.hypot(exact.x-x,exact.z-z)<350)continue
+    if(exact&&Math.hypot(exact.x-x,exact.z-z)<(exact.memorial?95:350))continue
     add(name,'Landmark',x,z,103,{marker:true})
   }
   for(const p of landings)add(p.name,p.sub,p.x,p.z,p===campusPlaces[0]?528:475,{marker:true,...p})
@@ -120,7 +123,7 @@ export function findPlaces(all,search,origin){
     if(!tokens.every(t=>r.full.includes(t)))continue
     let score=r.rank
     if(r.building&&input===r.building)score+=1100
-    if(r.key===input)score+=1500
+    if(r.key===input||r.synonyms?.some(s=>plain(s)===input))score+=1500
     else if(r.key.startsWith(input)||r.full.startsWith(input))score+=820
     else if(r.key.startsWith(tokens[0]))score+=230
     else if(r.key.indexOf(tokens[0])<0)score-=120
@@ -308,7 +311,7 @@ export function locator(view,here,onWalk,heading){
       const over=onHarbour(x,z)
       const pierDeck=view.region?.marina.floor?.(x,z)
       const exact=pierDeck!=null||r.coordinate&&world.terrain(x,z)>.04&&!world.blocked(x,z,.38)
-      let pose=r.pose?[x,z,...r.pose]:over?[x,z,...bridgePose]:exact?[x,z,heading(),.015]:world.spawn(x,z,!!r.number,r.street?r.streetName||r.name:'')
+      let pose=r.pose?[...(r.standing||[x,z]),...r.pose]:over?[x,z,...bridgePose]:exact?[x,z,heading(),.015]:world.spawn(x,z,!!r.number,r.street?r.streetName||r.name:'')
       if(pose.length===4&&!over&&pierDeck==null&&world.terrain(pose[0],pose[1])<-.04){
         status.textContent='Choose a point on land.'
         return

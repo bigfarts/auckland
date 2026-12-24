@@ -206,6 +206,17 @@ https://www.bvn.com.au/project/asb-north-wharf/
 https://architecturenow.co.nz/articles/cedar-crucible-asb-waterfront-theatre/
 https://www.aucklandmuseum.com/your-museum/museum-lighting-schemes
 
+AUCKLAND DOMAIN, CENOTAPH AND COURT OF HONOUR
+
+Auckland 2024 Part 1 LiDAR and the 7.5 cm Auckland Council orthophoto, BA32_1000_3806, are credited above. The memorial model uses measured terraces, ramp alignments, lighting positions, stone patterns and monument heights. Individual courses, fittings and inlay are estimates. The top landing meets the modelled museum threshold.
+Heritage New Zealand Pouhere Taonga, Cenotaph, list entry 122. Auckland Museum and Manatū Taonga provide the historical context and material references. No reference photograph or artwork is embedded.
+https://www.heritage.org.nz/list-details/122/Listing
+https://www.aucklandmuseum.com/war-memorial/galleries/auckland-cenotaph
+https://nzhistory.govt.nz/memorial/auckland-cenotaph
+https://nzhistory.govt.nz/memorial/auckland-war-memorial-museum
+Motuihe Trust, heritage walk, historical context for the two naval displays
+https://www.motuihe.org.nz/media/5426/heritage-walk-pamphlet.pdf
+
 STREET, LANDMARK AND TUNNEL LIGHTING
 
 OpenStreetMap pole locations are supplemented by estimated street and motorway lighting layouts. Fixture types, intensity, colours, occupancy and operating times are simulated. The lighting model does not represent a live utility or building inventory.
@@ -1037,12 +1048,27 @@ https://concreteplayground.com/auckland/travel-leisure/a-new-visitor-boardwalk-a
 Maungakiekie / One Tree Hill
 The memorial terrace and two turning staircases use the 2024 Auckland laser and aerial surveys, BA32_1000_4406 and 4407. The survey also locates the shaft relative to LINZ footprint 3969914. The stone courses, landing heights between returns and metalwork are approximations.
 The sealed road loops, pedestrian openings and former parking markings follow the same survey and OpenStreetMap ways 11907601, 12268084, 193831488, 1251036425, 1251036426, 188726507 and 188726510. The wall and coping profiles follow the laser returns, with gaps under vegetation interpolated. The former bays are left empty.
-Heritage New Zealand Pouhere Taonga, One Tree Hill Obelisk, list entry 4601. The recorded 30.8 m overall height and 7.6 m base are used for the monument and distant skyline.
+Heritage New Zealand Pouhere Taonga, One Tree Hill Obelisk, list entry 4601. The recorded 30.8 m overall height and the approximate height of the 2.3 m bronze guide the reconstruction. The base profile uses the surveyed side and diagonal sections. The bronze is a simplified figure. Tablets, drapery, individual joints and finishes are approximations.
 https://www.heritage.org.nz/list-details/4601/One_Tree_Hill_Obelisk
 Tūpuna Maunga Authority, Maungakiekie. Historic context, care of sensitive archaeological features and vehicle access.
 https://maunga.nz/maunga/maungakiekie
 Journey Rambler, One Tree Hill Auckland. Visitor photographs informed the basalt walls, stair profiles, terrace finish and memorial enclosure.
 https://journeyrambler.com/one-tree-hill-auckland-obelisk-stump-view/
+The photo of Sir John Logan Campbell’s grave supplies the name and dates. The lettering is a partial transcription. The memorial tablets omit relief and inscriptions.
+The four shaft faces were fitted to 2024 laser returns. See scripts/auckland/measure-shaft.py for the fitting and evaluation split.
+The summit planting follows the 2024 survey for the grassy bank, circular steel guard and roughly 4.9 m canopy above it. Two overlapping crowns represent the pōhutukawa group. The lower tōtara and kiekie use approximate podocarp and strap-leaf forms. The survey cannot resolve individual stems or establish how many trees survive today.
+Tūpuna Maunga Authority and the New Zealand Tree Register document the 2016 planting and guard. The Auckland Botanical Society recorded the removal of the Olearia shelter in 2020.
+https://maunga.nz/news/trees-rise-again-on-the-summit-of-mighty-maungakiekie
+https://www.treeregister.nz/tree/view/1484
+https://bts.nzpcn.org.nz/site/assets/files/0/24/580/ak_bot_soc_journal_76_1_jun_2021_3-9.pdf
+E James Bowman, Maungakiekie tōtara and pōhutukawa 2022, Wikimedia Commons, CC BY-SA 4.0. Reference for the fence panels, catches and ground cover.
+https://commons.wikimedia.org/wiki/File:Maungakiekie_t%C5%8Dtara_and_p%C5%8Dhutukawa_2022.JPG
+
+Michael Joseph Savage Memorial, Takaparawhau
+The 2024 Auckland laser and aerial surveys, BA32_1000_3615, support the court, tower, pool and garden layout at building 4034989. Access paths are aligned to OpenStreetMap. The materials and architectural history use Manatū Taonga. Te Ara and the Wikimedia Commons photographs informed the design. Sculpture is represented by plain panels. Planting and masonry detail are indicative. More details and photo credits are in scripts/auckland/savage-memorial.md.
+https://nzhistory.govt.nz/memorial/savage-memorial
+https://teara.govt.nz/mi/photograph/32556/savage-memorial-auckland
+https://commons.wikimedia.org/wiki/Category:Michael_Joseph_Savage_Memorial
 
 Waikohanga House, 44 Symonds Street
 The two apartment wings and shared stair are reconstructed from LINZ footprint

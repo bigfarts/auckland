@@ -1,3 +1,4 @@
+import {savagePaving,savagePath} from './savage-plan.js'
 import {shoulderPaint} from './streetscape-shoulder.js'
 import {surveyedDivider} from './streetscape-centre-gaps.js'
 import {shoreCuts} from './shore-subdivide.js'
@@ -320,7 +321,7 @@ export function raster(b,size,groundHeight=null){
   const pavedPaths=[]
   for(const item of items){
     if(item.id===945992104)continue
-    if(coveredPath(item.id))continue
+    if(coveredPath(item.id)||savagePath(item.id))continue
     const {k,w,flags,road}=item
     if(road){
       if(edenRoad(item.id))stroke(g,item,w+5.412,PATH)
@@ -346,6 +347,7 @@ export function raster(b,size,groundHeight=null){
   courtWalks(g,b,STONE)
   tihiGround(g,b,STONE)
   summitPaving(g,b)
+  savagePaving(g,b)
   gardenCourts(g,b,pad)
   ngaohoPaint(g,b)
   druryMarkings(g,b,pad,deck)

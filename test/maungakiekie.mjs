@@ -64,9 +64,11 @@ const m=world.houses(2875,4871,61).find(m=>m.id===3969914)
 assert(m)
 assert.equal(court(2877,4861),obeliskSite.top)
 assert.equal(court(2888,4894),null)
-for(const p of [[0,0],[0,-10],[-3.5,-3.1],[5.77,.03],[0,10.02]]){
+for(const p of [[0,0],[0,-10],[-2.9,-2.4],[5.77,.03],[0,10.02]]){
   assert(blockedCourt(...monumentPoint(...p)))
 }
+// Outside the surveyed north-west buttress but inside the old proxy.
+assert(!blockedCourt(...monumentPoint(-3.5,-3.1)))
 for(const {p,q}of parapets){
   assert(blockedCourt(...monumentPoint((p[0]+q[0])*.5,(p[1]+q[1])*.5)))
 }

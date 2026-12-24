@@ -1,0 +1,62 @@
+import * as Shading from './shading.wgsl.js'
+
+// Weathering of cut stone. Keep the tooling in the individual block's
+// frame and the rain trails in a continuous gravity-aligned projection.
+export const ashlar=`
+@fragment
+fn main(stageData: FragmentInput) -> @location(0) vec4f {
+    var fragmentColor: vec4f;
+${Shading.clearcoat}
+    var reflectedLight: ReflectedLight;
+    let totalEmissiveRadiance = scene.emissive;
+    let st = fragmentIn.vMapUv;
+    let p = scene.cameraPosition - (vec4f(fragmentIn.vViewPosition, 0f) * scene.viewMatrix).xyz;
+    let face = vec2f((p.x + 0.842f * p.z), p.y);
+    let grain = textureSample(mapMap, mapSampler, st * 1.08f).xyz;
+    let rotated = mat2x2f(vec2f(0.652f, -0.758f), vec2f(0.758f, 0.652f)) * st;
+    let cut = textureSample(vesiclesMap, vesiclesSampler, rotated * 1.37f).g;
+    let pits = textureSample(mapMap, mapSampler, rotated * 3.628f).z;
+    // Blend local and building coordinates to desynchronise stacked returns.
+    let stoneUV = st * vec2f(1.183f, 1.276f) + p.xy * vec2f(0.344f, 0.442f) + p.zy * vec2f(0.231f, -0.073f);
+    let spore = textureSample(lichenMap, lichenSampler, stoneUV).g;
+    let streak = textureSample(vesiclesMap, vesiclesSampler, face * vec2f(0.331f, 0.072f)).g;
+    let drip = textureSample(mapMap, mapSampler, face * vec2f(0.926f, 0.076f)).z;
+    let film = clamp(1.082f - streak * 0.92f - drip * 0.323f, 0.57f, 1.01f);
+    let dark = 1f - smoothstep(0.078f, 0.283f, fragmentIn.vColor.g);
+    let microRelief = clamp(0.519f + grain.z * 0.43f + pits * 0.36f + cut * 0.85f, 0.49f, 1.52f);
+    let speck = smoothstep(0.12f, 0.138f, spore * 0.681f + cut * 0.16f + pits * 0.041f + grain.z * 0.017f);
+    let lichen = speck * (0.17f + 0.94f * dark);
+    let shade = mix(1f, film, 0.62f + 0.32f * dark);
+    let mineral = vec3f(1.008f, 1f, 0.98f) * mix(1f, microRelief, 0.55f + 0.43f * dark) * shade;
+    let rain = clamp(1.01f - (1f - film) * 0.877f - (0.45f - pits) * 0.276f, 0.53f, 1.165f);
+    let cleaned = mineral * (vec3f(1f) + vec3f(2.05f, 2.18f, 1.39f) * lichen);
+    var pigment = fragmentIn.vColor.xyz * cleaned * mix(1f, rain, 0.3f + 0.7f * dark);
+    // Oxidised bronze shares the dampness field but burnishes where the
+    // finish wears away from high points. The branch is uniform by draw.
+    if (scene.metalness > 0.5f) {
+        let oxide = smoothstep(0.14f, 0.42f, cut + spore * 0.81f + 0.095f * grain.z - 0.13f * film);
+        let verdigris = vec3f(0.091f, 0.209f, 0.17f) * (0.66f + 0.83f * grain.z);
+        pigment = mix(fragmentIn.vColor.xyz * rain, verdigris, vec3(oxide * 0.82f));
+    }
+    var diffuseColor = vec4f(scene.diffuse * pigment, scene.opacity);
+    let roughnessFactor = min(0.962f, scene.roughness + dark * 0.093f + 0.075f * (grain.z - 0.5f));
+    let metalnessFactor = scene.metalness;
+${Shading.basisLawn}
+    let mapN = textureSample(normalMapTexture, normalMapSampler, fragmentIn.vNormalMapUv * 2.13f).xyz
+        * 2f - vec3(1f);
+    let relief = (grain.xy * 2f - vec2(1f)) * (0.266f + 0.422f * dark) * (1f - scene.metalness);
+    normal = normalize(tbn * vec3f(mapN.xy * scene.normalScale + relief, mapN.z));
+${Shading.surfaceProperties}
+${Shading.safeNormalLawn}
+${Shading.eyeDirection}
+${Shading.dotNVmsBlock}
+${Shading.directionalSun}
+    RE_Direct_Physical(directLight, geometryNormal, geometryViewDir, material, &reflectedLight);
+${Shading.physicalSky}
+${Shading.localIrradianceRoad}
+${Shading.distanceFade}
+${Shading.standardFinish}
+    fragmentColor = vec4f(outgoingLight, 0.375f);
+    return linearToOutputTexel(fragmentColor);
+}
+`

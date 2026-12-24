@@ -1,3 +1,6 @@
+import {landmark} from './architecture-landmarks.js'
+import {domainCourt,summitBase} from './memorial-outlook.js'
+import {savageMemorial,oldSavage} from './savage-memorial.js'
 // Triangulation and height intervals use the same NZTM rings as the
 // walking model. Vertex colours are packed sRGB. The two signed integers
 // identify the 60 m street block that takes ownership when it is ready.
@@ -212,7 +215,7 @@ function building(b,s,r){
   const tint=appearanceFor(id)?.roof??surveyTone(r,s)??swatch
   const m={...pathBounds(path,.1,s.x,s.z),id,r,s}
   b.cell(m.x,m.z)
-  if(pembridgeHouse(b,id)||waikohanga(b,id)||atkinCorner(b,id)||fickling(b,id))return
+  if(savageMemorial(b,id)||pembridgeHouse(b,id)||waikohanga(b,id)||atkinCorner(b,id)||fickling(b,id))return
   if(completedCampbell(r))return campbellOutlook(b)
   const under=bridgeClearances.get(id)
   const base=Math.max(low,under??-1000)*.1
@@ -226,12 +229,18 @@ function building(b,s,r){
   if(glenfield(b,m))return
   if(stationRoof(id))return
   if(attachedOutlook(b,m))return
-  const domestic=Array.isArray(facade)
+  // Some old skyline swatches mark public landmarks as dwellings.
+  // The registered architecture takes precedence over a palette hint.
+  const domestic=Array.isArray(facade)&&!landmark(m.x,m.z,id)
   const p=domestic?{body:facade[0],salt:facade[1],form:facade[2],podium:facade[2],residential:true}:profile(m)
   // Direct skyline towers share the room plan with the walking mesh.
   // Already packed midrise cells continue to use integrated window bays.
   if(!domestic&&p.height>22)apartmentProfile(m,p)
-  if(p.special==='obelisk'){signature(b,p,179.9);return}
+  if(p.special==='obelisk'){
+    signature(b,p,base)
+    summitBase(b)
+    return
+  }
   if(p.special==='patrick'||p.special==='trinity'||p.special==='mary'){signature(b,p,base);return}
   if(p.special==='stadium'){signature(b,p,37.8);return}
   if(id===4014979||id===4014975)return
@@ -304,6 +313,7 @@ function building(b,s,r){
   if(!domestic)rooftop(b,m,lines,outline,voids,height,layers,base,p,id===bledisloeHouse)
   if(id===bledisloeHouse)bledisloePlant(b)
   if(p.special)signature(b,p,base,layers)
+  if(museum)domainCourt(b)
 }
 
 export function blocks(items){
@@ -362,7 +372,7 @@ function unpack(i,j,b){
   const halls=oldHalls(i,j,p,n,len,oldRoofLevels(i,j,p,n,len,prior))
   const sheds=serviceOutlook(i,j,p,n,len,oldOutbuilding(i,j,p,n,len,halls))
   const priorRoofs=oldFolds(i,j,p,n,len,oldFickling(i,j,p,n,len,sheds))
-  const roofs=registeredBuildings(i,j,p,n,len,priorRoofs)
+  const roofs=registeredBuildings(i,j,p,n,len,oldSavage(i,j,p,n,len,priorRoofs))
   const priorShapes=pakurangaRanges(i,j,p,n,len,obsoleteShapes(i,j,p,n,len,roofs),shapeHash)
   const rows=stationRanges(i,j,p,n,len,priorShapes)
   const flyover=j===5&&(i===8||i===9)

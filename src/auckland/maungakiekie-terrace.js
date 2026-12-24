@@ -1,4 +1,4 @@
-import {obeliskSite,grave,terrace,parapets} from './maungakiekie-plan.js'
+import {obeliskSite,monumentPoint,summitFloor,grave,terrace,parapets} from './maungakiekie-plan.js'
 
 const {x,z,yaw,top}=obeliskSite
 const stone=0x777565
@@ -59,6 +59,16 @@ function wall(b,{p,q,y,h,w,len,tx,tz},seed){
         const l=start(m,1)+gap,r=start(m+1,1)-gap
         const depth=d+Math.sign(d)*(.021+.015*Math.cos(k*51))
         const upper=-.134-t,lower=upper-.283
+        // Leave the structural wall intact. Only skip relief below
+        // the walking surface, on the side facing that surface.
+        if(upper<-.61){
+          const below=x=>{
+            const [u,,v]=a(x,depth+Math.sign(d)*.012,0)
+            const y=summitFloor(...monumentPoint(u,v))
+            return y!=null&&y>height(x)+upper+.078
+          }
+          if(below(left)&&below(right)&&below((left+right)*.5))continue
+        }
         const color=basalt[k%basalt.length]
         const face=[high(l,depth,bed(l,lower)),high(r,depth,bed(r,lower)+.011*Math.sin(k)),
           high(right,depth,bed(right,upper)),high(left,depth,bed(left,upper)-.018*Math.sin(k+2))]
@@ -98,31 +108,49 @@ function wall(b,{p,q,y,h,w,len,tx,tz},seed){
 function enclosure(b){
   const [l,n,r,f]=grave
   const cx=(l+r)/2,cz=(n+f)/2,w=r-l,d=f-n
-  const iron=0x393d3b
-  b.box(cx,top+.026,cz,w,.056,d,0x765d50,'aggregate')
-  b.box(cx,top+.053,cz,w-.344,.037,d-.337,0xb2907d,'aggregate')
+  const iron=0x292b2b
+  const edge=0x343636
+  b.box(cx,top+.026,cz,w,.056,d,0x896759,'aggregate')
+  b.box(cx,top+.053,cz,w-.344,.037,d-.337,0xb59480,'aggregate')
   for(let i=0;i<4;i++){
     const len=i%2?d:w,half=(i%2?w:d)*.5
     b.at(cx,top,cz,i*Math.PI*.5,()=>{
-      b.box(0,.425,half,len,.051,.043,iron,'metal')
-      b.box(0,.144,half,len,.022,.021,iron,'metal')
-      b.box(-len/2,.245,half,.061,.438,.061,iron,'metal')
+      b.box(0,.47,half,len,.029,.033,edge,'metal')
+      b.box(0,.291,half,len,.018,.024,iron,'metal')
+      b.box(0,.063,half,len,.022,.021,iron,'metal')
+      b.box(-len/2,.252,half,.043,.491,.043,iron,'metal')
       if(b.level>1)return
-      const num=Math.round(len/.206),width=len/num
+      // Flat wrought bands form open circles between the two upper
+      // rails. Double-sided strips keep the wrought iron thin on edge.
+      const num=Math.round(len/.172),width=len/num
+      const pieces=b.level===0?12:8
+      const ro=width*.506,ri=ro-.013
+      const arc=(u,q,r)=>{
+        const a=q*2*Math.PI/pieces
+        return [u+r*Math.cos(a),.38+r*Math.sin(a),half]
+      }
       for(let m=0;m<num;m++){
         const u=-len*.5+width*(m+.5)
-        b.box(u,.206,half,.018,.357,.017,iron,'metal')
-        if(b.level===0){
-          b.line(u-width*.5,.389,half,u,.222,half,.014,.011,iron,'metal')
-          b.line(u+width*.5,.389,half,u,.222,half,.014,.011,iron,'metal')
-        }
+        const x=u-width*.5
+        if(m%6===0&&m)b.box(x,.252,half,.026,.456,.028,iron,'metal')
+        b.face('lookoutRail',iron,[u-.008,.06,half],[u+.008,.06,half],[u+.008,.295,half],[u-.008,.295,half])
+        for(let j=0;j<pieces;j++)
+          b.face('lookoutRail',j%3?iron:edge,arc(u,j,ri),arc(u,j,ro),arc(u,j+1,ro),arc(u,j+1,ri))
       }
     })
   }
-  b.box(cx,top+.082,cz,2.516,.095,1.166,0x969795,'tidalConcrete')
-  b.box(cx,top+.128,cz,1.992,.042,.789,0x706c58,'metal')
-  if(b.level===0)for(let j=0;j<4;j++){
-    b.box(cx,top+.151,cz-.252+j*.153,j===1?1.251:.817,.008,.029,0x918f77,'metal')
+  b.box(cx,top+.086,cz,2.604,.079,1.329,0x82837b,'aggregate')
+  b.box(cx,top+.145,cz,2.429,.112,1.168,0x9b9a8c,'aggregate')
+  b.box(cx,top+.209,cz,2.162,.042,.942,0x68766d,'metal')
+  if(b.level===0){
+    b.box(cx,top+.231,cz,2.079,.013,.872,0x727969,'patina')
+    b.at(cx,top+.24,cz,Math.PI,()=>{
+      for(const [t,v,w,h] of [['SIR JOHN LOGAN CAMPBELL Kt.',-.25,1.884,.129],
+        ['BORN   3rd   NOVEMBER   1817',-.064,1.27,.093],['DIED   22nd   JUNE   1912',.083,1.184,.093]])
+        b.label(t,0,0,v,w,h,0x363932,0xa7aa97,'slab')
+    })
+    for(const side of [-1,1])for(const end of [-1,1])
+      b.box(cx+.969*side,top+.241,cz+.38*end,.037,.016,.037,0x8e9882,'metal')
   }
 }
 

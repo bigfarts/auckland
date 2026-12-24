@@ -1,29 +1,9 @@
-// Shared museum lit silhouette and forecourt section. A rigid frame follows
+// Shared museum lit silhouette. A rigid frame follows
 // the actual north portico. Its rooftop was sampled by the survey as two
 // jagged contours of identical height, one over the rear Grand Atrium.
 export const portico={x:2479,z:434.7,yaw:Math.PI-Math.atan2(.8,30.4)}
 const cos=Math.cos(portico.yaw),sin=Math.sin(portico.yaw)
 const limestone=0xd7d2c4
-export const forecourt=[
-  // from, to, half-width, absolute height at each end, tread count
-  [-.15,.86,15.26,78.721,78.721,1],
-  [.86,6.14,16,78.721,77.221,12],
-  [6.14,13.81,29.39,77.221,77.206,0],
-  [13.81,22.38,27.12,77.206,75.201,16],
-  [22.38,47.14,33.21,75.201,74.453,0],
-  [47.14,53.62,14,74.453,73.191,7],
-  [53.62,66.05,14,73.191,73.013,0]
-]
-export function museumCourt(x,z){
-  const u=Math.abs((x-portico.x)*cos-(z-portico.z)*sin)
-  const v=(x-portico.x)*sin+(z-portico.z)*cos
-  for(const [a,c,w,low,high,n] of forecourt){
-    if(u>w||v<a||v>=c)continue
-    const t=(v-a)/(c-a)
-    return low+(high-low)*(n?Math.floor(t*n)/n:t)
-  }
-  return null
-}
 export function museumCrown(b,base,detail){
   const pos=(u,h,v)=>[portico.x+cos*u+sin*v,base+h,portico.z-sin*u+cos*v]
   function tier(w,z,d,y,h,col,roof){

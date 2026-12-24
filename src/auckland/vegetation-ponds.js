@@ -1,3 +1,4 @@
+import {savagePond} from './savage-plan.js'
 // K11 includes lock basins, docks and marinas as well as ponds. Use
 // closed, compact basins with level interiors. A sloping bank is useful
 // evidence and must not enter the estimate of the water surface.
@@ -13,6 +14,8 @@ function rings(tile){
     if(/\b(dock|marina|yacht|harbour|lock|wharf|bay|estuary|river)\b/i.test(title))continue
     const {a,b,c,d,x,z}=pathBounds(p,.1,tile.x,tile.z)
     if(Math.max(c-a,d-b)>194||Math.min(c-a,d-b)<4.03||atPort(x,z))continue
+    // The geometrically recessed memorial basin supplies its own water.
+    if(savagePond(x,z))continue
     let area=0
     for(let i=2;i<p.length;i+=2)area+=p[i-2]*p[i+1]-p[i-1]*p[i]
     area=Math.abs(area)*.005

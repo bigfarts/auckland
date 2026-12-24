@@ -590,6 +590,10 @@ export const surfaces={
     "colour both sky256 smooth":[V.airportScreen,F.airportScreen],
     "colour both sky512 smooth":[V.airportScreen,F.airportScreenUltra]
   },
+  "physical/Auckland daylight Auckland ashlar rain 0.375":{
+    "colour mapped normals sky256 smooth":[V.physicalResin,F.ashlar],
+    "colour mapped normals sky512 smooth":[V.physicalResin,F.ashlarUltra]
+  },
   "physical/Auckland daylight Auckland basalt masonry rain 0.375":{
     "colour mapped normals sky256 smooth":[V.physicalResin,F.basaltWall],
     "colour mapped normals sky512 smooth":[V.physicalResin,F.basaltWallUltra]

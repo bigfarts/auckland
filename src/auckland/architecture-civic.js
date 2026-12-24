@@ -1,3 +1,4 @@
+import {savageMemorial} from './savage-memorial.js'
 import {newLynn} from './streetscape-lynn-station.js'
 import {winterGarden} from './vegetation-glasshouse.js'
 import {rotundaID} from './vegetation-rotunda-plan.js'
@@ -22,100 +23,16 @@ import {dominion} from './architecture-dominion.js'
 import {museum} from './architecture-museum.js'
 import {landmark} from './architecture-landmarks.js'
 import {monumentTerrace} from './maungakiekie-terrace.js'
-import {signature,obeliskSite} from './architecture-signature.js'
+import {signature} from './architecture-signature.js'
+import {monumentStone} from './maungakiekie-stone.js'
 
-const tau=Math.PI*2
-const basalt=0x70716e,bronze=0x495247
-
-// This is a deliberately small symbolic figure. The model contains neither
-// portrait geometry nor copies of the bronze or its memorial tablets.
-function figure(b){
-  const turned=(a,c,r,s=r,col=bronze)=>b.pipe(a,c,r,col,'metal',s,8)
-  b.at(0,2.657,3.366,0,()=>{
-    b.box(0,.062,0,1.056,.153,.707,bronze)
-    turned([0,.794,0],[0,1.701,0],.262,.368)
-    turned([0,1.666,0],[0,1.871,0],.335,.127)
-    turned([0,1.882,.053],[0,2.148,.051],.153,.184,0x46473e)
-    turned([0,2.131,.031],[0,2.307,.016],.192,.092,0x30312c)
-    turned([0,2.028,-.068],[.04,2.259,-.16],.124,.044)
-    for(const side of [-1,1]){
-      const z=side<0?.153:-.111
-      const foot=[side*.203,.206,z],knee=[side*.134,.611,z+.047]
-      turned(foot,knee,.063,.113)
-      turned(knee,[side*.122,1.096,0],.116,.135)
-      turned([side*.195,.179,z-.065],[side*.195,.167,z+.174],.085,.063)
-      const elbow=[side*.43,1.326,.09]
-      turned([side*.269,1.722,.056],elbow,.123,.081)
-      turned(elbow,[side*.29,side<0?1.146:1.623,.319],.083,.064)
-    }
-    turned([-.472,.854,.327],[-.219,1.299,.37],.123,.037)
-    turned([0,.709,-.03],[0,1.197,-.042],.401,.293)
-    for(let j=0;j<10;j++){
-      const a=tau*j/20
-      turned([.45*Math.cos(a),.716,-.397*Math.sin(a)-.09],[.34*Math.cos(a),1.779,-.259*Math.sin(a)-.068],.101,.069,0x465448)
-    }
-  })
-}
-
-function memorialSide(b,front){
-  // The basalt face is inclined with the plinth. Narrow recessed courses
-  // interrupt the face while the corner buttresses butt into the smooth shaft.
-  const half=y=>3.195-.1162*y
-  for(let j=0;j<11;j++){
-    const y=.73+j*.459,top=y+.444
-    const a=half(y)+.039,c=half(top)+.039
-    b.face('rock',j%3===0?0x777773:0x85837d,[-a,y,a],[a,y,a],[c,top,c],[-c,top,c],null,[.756,.756,.966,.966])
-    if(b.level<2)b.line(-a+.11,y+.019,a+.021,a-.11,y+.019,a+.021,.045,.041,0x535454)
-  }
-  b.box(0,6.08,2.731,5.48,.479,.19,0x807e77,'rock',.764)
-  if(!front){
-    b.at(0,3.662,2.862,0,()=>{
-      b.box(0,0,.018,2.217,2.989,.106,0x54544a,'metal')
-      b.box(0,0,.081,2.025,2.801,.046,0x433f33,'metal')
-      if(b.level===2)return
-      for(let i=0;i<17;i++){
-        const w=i%7===0?.824:1.777-i%5*.08
-        b.box(0,1.121-i*.138,.118,w,.026,.012,0x817455)
-      }
-    },-.116)
-  }else{
-    b.box(0,1.258,3.031,1.912,2.553,1.546,basalt,'rock',.633)
-    for(let j=0;j<3;j++)b.box(0,2.26+j*.159,3.062,1.93+j*.147,.179,1.57+j*.092,0x817d74)
-    if(b.level<2)figure(b)
-  }
-  if(b.level<2){
-    const a=1.754,c=.921
-    for(const side of [-1,1]){
-      b.line(side*(a-.071),7.605,a,side*(c-.071),29.438,c,.038,.025,0x797a75)
-      for(let i=1;i<15;i++){
-        const y=7.6+21.85*i/15
-        const d=1.755-.835*i/15
-        b.line(0,y,d,side*d,y,d,.02,.02,0x979893)
-      }
-    }
-  }
-}
-
-function buttress(b){
-  for(let i=0;i<6;i++){
-    const d=5.121-i*.203,y=i*.997
-    const w=1.683-i*.066
-    const tone=i%2?0x888781:0x77756d
-    b.box(0,y+.48,d-.772,w,.98,1.586,tone,'rock',.716)
-    b.box(0,y+.936,d-.79,w+.086,.113,1.681,tone)
-  }
-}
 function obelisk(b,m,base){
-  const {x,z,yaw,top}=obeliskSite
   monumentTerrace(b)
   signature(b,landmark(m.x,m.z,m.id),base)
-  for(let i=0;i<4;i++){
-    b.at(x,top,z,yaw+i*tau*.25,()=>memorialSide(b,i===0))
-    b.at(x,top,z,yaw+(i+.5)*tau*.25,()=>buttress(b))
-  }
+  monumentStone(b)
 }
 export function civic(b,m,outline,lines,base){
-  if(fickling(b,m.id))return true
+  if(savageMemorial(b,m.id)||fickling(b,m.id))return true
   if(stationRoof(m.id))return true
   if(winterGarden(b,m))return true
   if(m.id===rotundaID){bandstand(b);return true}

@@ -1,3 +1,4 @@
+import {savageBeds} from './savage-gardens.js'
 import {surveyedSpread,scaledCrown,habitWidth} from './vegetation-spread.js'
 import {leafFall} from './vegetation-autumn.js'
 import {plantingBed,breathingRoots} from './vegetation-soil.js'
@@ -140,6 +141,7 @@ export function treesIn(b,pack=false){
   parkingBorders(site)
   campusBeds(site)
   civicBeds(site)
+  savageBeds(site)
   stormBeds(site)
   freyPlanting(site)
   terraceBeds(site)

@@ -1,7 +1,8 @@
 import {clamp,pathBounds} from './world.js'
 import {atPort,portChart} from './quay-profile.js'
 import {railwayLines} from './rail-map.js'
-import {campusSymbols} from './campus-places.js'
+import {memorialPlaces} from './memorial-places.js'
+import {campusSymbols,placeSymbols} from './campus-places.js'
 import {transitSymbols} from './transit-map.js'
 import {sailingLines} from './ferry-map.js'
 import {onHarbour} from './crossing.js'
@@ -439,6 +440,8 @@ export function drawMap(canvas,map,options){
   }
   if(options.transit!==false)transitSymbols(ctx,ferries,point,w,h,scale,mini,layout)
   if(x+rx>1590&&x-rx<1960&&z+rz> -750&&z-rz< -250)campusSymbols(ctx,point,w,h,scale,mini,layout)
+  if(scale>=(mini?.53:.122)&&memorialPlaces.some(p=>Math.abs(x-p.x)<rx&&Math.abs(z-p.z)<rz))
+    placeSymbols(ctx,memorialPlaces,point,w,h,scale,mini,layout)
   const stops=transit.join('|')
   if(canvas.dataset.transit!==stops)canvas.dataset.transit=stops
   const displayed=labels(ctx,shown,areas,point,scale,w,h,mini,col,current,reserved,transitNames)

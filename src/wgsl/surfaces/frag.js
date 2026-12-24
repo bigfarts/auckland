@@ -1,3 +1,4 @@
+import {ashlar as ashlarFragment} from './ashlar.wgsl.js'
 import * as Bindings from './bindings.wgsl.js'
 import * as DepthFrag from './depth-frag.wgsl.js'
 import * as FacadesFrag from './facades-frag.wgsl.js'
@@ -384,6 +385,12 @@ export const basaltWall=[
   ...physicalTypes, Uniforms.physicalFrag, Fragments.physical, Bindings.basaltWallFrag,
   Variables.surfaceFrag, ...viewAndOutput, ...irradiance, ...physicalLight, ...shadows,
   LightFunctions.getTangentFrame, GroundFrag.basaltWall
+]
+
+export const ashlar=[
+  ...physicalTypes, Uniforms.physicalFrag, Fragments.physical, Bindings.basaltWallFrag,
+  Variables.surfaceFrag, ...viewAndOutput, ...irradiance, ...physicalLight, ...shadows,
+  LightFunctions.getTangentFrame, ashlarFragment
 ]
 
 export const lookoutRail=[
@@ -1830,6 +1837,12 @@ export const basaltWallUltra=[
   ...physicalTypes, Uniforms.physicalFrag, Fragments.physical, Bindings.basaltWallFrag,
   Variables.surfaceFrag, ...viewAndOutput, ...irradiance, ...physicalLightUltra, ...shadows,
   LightFunctions.getTangentFrame, GroundFrag.basaltWall
+]
+
+export const ashlarUltra=[
+  ...physicalTypes, Uniforms.physicalFrag, Fragments.physical, Bindings.basaltWallFrag,
+  Variables.surfaceFrag, ...viewAndOutput, ...irradiance, ...physicalLightUltra, ...shadows,
+  LightFunctions.getTangentFrame, ashlarFragment
 ]
 
 export const lookoutRailUltra=[

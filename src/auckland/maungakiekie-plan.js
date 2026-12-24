@@ -6,7 +6,13 @@ import {atSummitRoad,loopGrade,roadWall} from './maungakiekie-road.js'
 // sits above the bare-earth model. Both entrance stairs turn at a landing.
 const a=.05718,c=Math.cos(a),s=Math.sin(a)
 export const obeliskSite={x:2875.642,z:4876.434,yaw:Math.PI-a,top:182.355}
+// Keep the origin of the measured terrace. Fitting the four vertical
+// faces independently locates the shaft slightly south-west of it.
 const {x:x0,z:z0,top}=obeliskSite
+const shaftAngle=.0664
+export const shaftSite={x:2875.487,z:4876.785,yaw:Math.PI-shaftAngle,top}
+export const shaftRadius=y=>1.283-(y-7)*.01962
+const cosine=Math.cos(shaftAngle),sine=Math.sin(shaftAngle)
 export const monumentPoint=(u,v)=>[x0+u*c-v*s,z0+u*s+v*c]
 const local=(x,z)=>[(x-x0)*c+(z-z0)*s,(z-z0)*c-(x-x0)*s]
 export const summitSite=atSummitRoad
@@ -104,11 +110,11 @@ export function summitWall(x,z,r){
   if(x<2863-r||x>2889+r||z<4848-r||z>4889+r)return false
   if((x-enclosure.x)**2+(z-enclosure.z)**2<(enclosure.r+.036+r)**2)return true
   const [u,v]=local(x,z)
-  const side=Math.abs(u),end=Math.abs(v)
-  if(side<3.445+r&&end<3.445+r||side<1.117+r&&v<0&&end<3.897+r)return true
-  // Keep the gap between the projecting corner buttresses and the
-  // small viewing plates open on both sides of the plinth.
-  if(Math.abs(side-end)*Math.SQRT1_2<.917+r&&(side+end)*Math.SQRT1_2<5.202+r)return true
+  const dx=x-shaftSite.x,dz=z-shaftSite.z
+  const side=Math.abs(dx*cosine+dz*sine),end=Math.abs(dz*cosine-dx*sine)
+  if(side<2.84+r&&end<2.84+r)return true
+  // The braces project diagonally through the corners of the plinth.
+  if(Math.abs(side-end)*Math.SQRT1_2<.839+r&&(side+end)*Math.SQRT1_2<4.165+r)return true
   if(Math.abs(u)<.53+r&&(Math.abs(v+6.394)<.453+r||Math.abs(v-10.053)<.453+r))return true
   if(Math.abs(v-.033)<.502+r&&Math.abs(Math.abs(u)-5.75)<.45+r)return true
   const [l,n,w,f]=grave
@@ -132,5 +138,7 @@ export function summitGrade(x,z,raw){
   const along=east?dv:.486*du+.874*dv
   const across=east?du:.874*du-.486*dv
   const w=sat((3.27-Math.abs(along))*.66)*sat((3.21-Math.abs(across))*.61)
-  return raw+((east?179.672:179.232)-raw)*w
+  // Stop the western asphalt apron before the rise to the planting.
+  const shoulder=east?1:sat(2869-x)
+  return raw+((east?179.672:179.232)-raw)*w*shoulder
 }

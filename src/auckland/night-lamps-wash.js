@@ -4,6 +4,7 @@ import {theatreWash} from './night-lamps-capitol.js'
 import {freyWash} from './night-lamps-frey-wash.js'
 import {ocWash} from './night-lamps-oconnell.js'
 import {portico} from './architecture-portico.js'
+import {memorialPoint,memorialFrame,monumentV} from './architecture-memorial-plan.js'
 import {clockLights,ferryHouse,ferryTower,facadeOf,toHarbour} from './quay-clock.js'
 
 // A small set of oriented light volumes. Profile each installation in
@@ -19,9 +20,9 @@ export function washSites(){
   }
   const {x,z,yaw}=portico
   site(x,z,77.41,yaw,0,87.2,25.74,12.58)
-  site(x+18.11*Math.sin(yaw),z+18.11*Math.cos(yaw),74.97,yaw,1,52.4,2.83,9.7)
-  site(2479.55,399.5,74.79,yaw,2,8.61,10.68,9.38)
-  site(2480.1,375.8,73.139,yaw,6,11.2,1.95,9.521)
+  site(...memorialPoint(0,19.11),74.58,memorialFrame[3],1,36.91,2.83,7.4)
+  site(...memorialPoint(0,monumentV),74.28,memorialFrame[3],2,8.61,10.68,9.38)
+  site(...memorialPoint(0,58.63),72.966,memorialFrame[3],6,11.2,1.95,9.521)
   site(ferryTower.x,ferryTower.z,ferryTower.y+21.93,-ferryTower.angle,7,10.94,21.04,10.94)
   for(const [east,south,level,normal] of clockLights)site(east,south,level,normal,3,4.72,6.99,7.36)
   for(let i=0;i<4;i++){

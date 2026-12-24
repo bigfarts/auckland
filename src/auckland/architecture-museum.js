@@ -1,10 +1,12 @@
 import {roof} from './roofs.js'
 import {elevation} from './architecture-elevation.js'
 import {signature} from './architecture-signature.js'
-import {portico,forecourt} from './architecture-portico.js'
+import {portico} from './architecture-portico.js'
+import {memorialFrame} from './architecture-memorial-plan.js'
+import {memorialPaving} from './architecture-memorial-paving.js'
+import {cenotaph,pool} from './architecture-memorial.js'
 
 const pi=Math.PI,white=0xe2ddce,cream=0xd9d4c6,grey=0x86877e,metal=0x484943,roofing=0x727471
-const steps=0xaaa69a
 
 function strip(b,x,y,z,w,h,col){
   const l=x-w*.5,r=x+w*.5,d=y-h*.5,e=y+h*.5
@@ -114,8 +116,8 @@ function entrance(b){
       for(let j=-2;j<=2;j++)b.box(x+j*.16,13.58,.353,.124,.17,.277,cream)
       for(let j=-4;j<=4;j++)b.box(x+j*.201,15.305,.577,.133,.236,.175,white)
     }
-    b.label('MCMXIV      MCMXVIII',0,18.573,.039,5.816,.547,0x827c6f,0xd7d2c4,'shop')
-    b.label('THE WHOLE EARTH IS THE SEPULCHRE OF FAMOUS MEN',0,17.987,.041,15.098,.537,0x83796d,0xd7d2c4,'shop')
+    b.label('MCMXIV      MCMXVIII',0,18.573,.039,5.816,.547,0x827c6f,0xd7d2c4,'vinyl')
+    b.label('THE WHOLE EARTH IS THE SEPULCHRE OF FAMOUS MEN',0,17.987,.041,15.098,.537,0x83796d,0xd7d2c4,'vinyl')
     for(let j=0;j<3;j++){
       const w=[23.91,21.684,12.21][j]
       let x=-w*.5
@@ -155,137 +157,15 @@ function flag(b){
   }
 }
 
-function lamp(b,x,y,z){
-  b.at(x,y,z,0,()=>{
-    b.hit(0,0,.49,.49)
-    b.box(0,.21,0,.61,.446,.61,white)
-    b.pipe([0,.419,0],[0,.778,0],.271,white,'paint',.217,8)
-    b.pipe([0,.728,0],[0,4.66,0],.18,white,'paint',.086,8)
-    b.pipe([0,4.514,0],[0,5.091,0],.128,metal,'metal',.066,8)
-    for(const side of [-1,1]){
-      const x=side*.489
-      b.line(0,4.896,0,x,4.896,0,.042,.049,metal)
-      b.line(0,4.491,0,x,4.584,0,.057,.058,metal)
-      b.pipe([x,4.521,0],[x,4.768,0],.096,white,'paint',.151,9)
-      b.pipe([x,4.741,0],[x,5.057,0],.152,white,'paint',.211,9)
-      b.pipe([x,5.054,0],[x,5.234,0],.218,white,'paint',.09,9)
-      b.pipe([x,5.228,0],[x,5.339,0],.213,metal,'metal',.092,9)
-      b.pipe([x,5.332,0],[x,5.526,0],.039,metal,'metal',.016,7)
-    }
-  })
-}
-function cenotaph(b){
-  const bronze=0x70634f
-  b.at(2479.55,74.841,399.5,portico.yaw,()=>{
-    b.box(0,-.066,0,5.618,.386,7.648,steps,'plaster',.539)
-    for(let i=0;i<3;i++)b.box(0,.113+.197*i,0,5.296-i*.954,.265,7.32-i*.99,steps,'plaster',.622)
-    b.box(0,1.471,0,2.847,1.746,4.499,white,'plaster',.707)
-    b.box(0,2.419,0,2.973,.196,4.614,cream)
-    b.box(0,2.572,0,2.623,.169,4.151,white)
-    b.box(0,5.411,0,2.271,5.642,3.489,cream,'plaster',.823)
-    b.box(0,8.491,0,2.056,1.198,3.268,white)
-    b.box(0,9.116,0,2.174,.156,3.411,white)
-    b.box(0,9.638,0,1.31,.978,3.019,cream)
-    b.box(0,10.103,0,1.514,.155,3.257,cream)
-    for(const side of [-1,1])b.at(0,0,0,side<0?pi:0,()=>{
-      for(let k=0;k<3;k++){
-        const w=k===1?1.13:.658
-        b.label(['THE','GLORIOUS','DEAD'][k],0,4.22-.297*k,1.751,w,.243,0x988c77,0xc0b9aa,'shop')
-      }
-      for(const s of [-1,1]){
-        b.box(s*1.037,5.161,1.761,.07,5.091,.106,white)
-        b.pipe([s*1.14,5.213,1.39],[s*1.247,8.398,1.39],.026,bronze,'metal',.018,7)
-      }
-      const n=b.level===2?10:26
-      for(let i=0;i<n;i++){
-        const a=i*2*pi/n,c=(i+1)*2*pi/n
-        const p=v=>[Math.cos(v)*.704,7.138+.704*Math.sin(v),1.803]
-        b.line(...p(a),...p(c),.213,.196,white)
-        if(b.level<2){
-          const u=p(a),v=p(c)
-          b.pipe([u[0]*.889,7.138+.891*(u[1]-7.138),1.928],[v[0]*1.213,7.138+1.221*(v[1]-7.138),1.985],.083,white,'paint',.022,5)
-        }
-      }
-      for(const s of [-1,1])b.box(s*.041,5.999,1.802,.031,.942,.047,white)
-    })
-  })
-}
-function waterWall(b){
-  b.at(2480.1,73.139,375.8,portico.yaw,()=>{
-    const w=5.037,h=1.223
-    const stone=0x252830
-    b.box(0,.131,0,10.387,.298,5.312,0xada899,'plaster')
-    b.face('metal',stone,[-w,.272,2.3],[w,.272,2.3],[w,h,-2.231],[-w,h,-2.231])
-    b.face('metal',stone,[w,.256,-2.23],[-w,.256,-2.23],[-w,h,-2.23],[w,h,-2.23])
-    for(const s of [-1,1])b.face('paint',metal,[w*s,.27,2.3],[w*s,h,-2.227],[w*s,.27,-2.227])
-    // Ellipse of brass leaves set into the sloping dark stone.
-    b.at(0,.775,0,0,()=>{
-      for(let i=0;i<38;i++){
-        const a=i*pi*2/38,c=(i+1)*pi*2/38
-        const x=Math.cos(a),y=Math.sin(a)
-        b.face('paint',0x5f5b4d,[x*1.605,y*1.525,.016],[x*1.301,y*1.19,.016],
-          [Math.cos(c)*1.69,Math.sin(c)*1.607,.016])
-      }
-    },-1.364)
-    for(let i=-1;i<=1;i++){
-      const x=i*3.541
-      b.box(x,.22,4.138,2.812,.429,.824,0xbcb5a3,'plaster',.661)
-      b.box(x,.436,4.138,2.896,.067,.849,0x424546)
-      b.box(x,.473,4.139,.966,.028,.378,0x8f8a79,'metal')
-      b.hit(x,4.138,2.896,.849)
-    }
-  })
-}
-function paving(b){
-  for(const [a,c,w,low,high,n] of forecourt){
-    const length=c-a
-    const stride=n?length/n:length
-    const base=low-.959
-    for(let i=0;i<Math.max(1,n);i++){
-      const z=a+i*stride,r=z+stride
-      const y=n?low+(high-low)*i/n:low
-      const end=n?y:high
-      b.face('path',n?0xb4b1a8:0xcac7bd,[-w,end,r],[w,end,r],[w,y,z],[-w,y,z])
-      const next=n?low+(high-low)*(i+1)/n:high-.729
-      b.face('plaster',0x9e9b93,[-w,next-.026,r],[w,next-.026,r],[w,end,r],[-w,end,r],null,[.617,.617,.877,.877])
-      if(n>1)b.line(-w,y-.01,r,w,y-.01,r,.043,.061,0xa29c8c)
-      for(const s of [-1,1]){
-        const x=w*s
-        b.face('plaster',steps,[x,base-1.5,z],[x,base-1.5,r],[x,end,r],[x,y,z])
-      }
-    }
-    if(n>1)for(const s of [-1,1]){
-      const x=s*(w+.309)
-      b.line(x,low+.08,a,x,high+.08,c,.891,.63,0xb4b0a3)
-      b.line(x,low+.563,a,x,high+.563,c,.129,.747,cream)
-      for(const [y,z] of [[low,a],[high,c]])b.box(x,y+.298,z,.77,.853,.88,cream,'plaster',.74)
-    }
-    if(n===0&&length>7.2&&b.level<2){
-      for(let j=-Math.floor(w/2);j<=Math.floor(w/2);j++){
-        const x=j*2
-        b.face('paint',0xa69f91,[x-.013,high+.013,c],[x+.013,high+.013,c],[x+.013,low+.013,a],[x-.013,low+.013,a])
-      }
-      for(let q=1;q<length/2;q++){
-        const z=a+q*2,y=low+(high-low)*q*2/length+.013
-        b.face('paint',0xa69f91,[-w,y,z+.011],[w,y,z+.011],[w,y,z-.011],[-w,y,z-.011])
-      }
-    }
-  }
-  for(const s of [-1,1]){
-    lamp(b,28.331*s,75.207,22.597)
-    lamp(b,32.71*s,74.544,45.796)
-  }
-}
-
 export function museum(b,m,outline,lines,base){
-  if(m.id===4014979){cenotaph(b);return}
-  if(m.id===4014975){waterWall(b);return}
+  if(m.id===4014979)return b.at(...memorialFrame,()=>cenotaph(b))
+  if(m.id===4014975)return b.at(...memorialFrame,()=>pool(b))
   roof(b,outline,[],lines,base+15.003,base+15.003,0,roofing,b.level<2)
   for(const e of lines){
     if(e.cz<437.8&&Math.abs(e.cx-portico.x)<15.441)continue
     b.at(e.cx,base,e.cz,e.yaw,()=>wing(b,e,base))
   }
-  b.at(portico.x,0,portico.z,portico.yaw,()=>paving(b))
+  b.at(...memorialFrame,()=>memorialPaving(b))
   b.at(portico.x,base,portico.z,portico.yaw,()=>entrance(b))
   signature(b,{special:'museum'},base,[],true)
 }

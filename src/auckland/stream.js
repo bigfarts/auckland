@@ -44,6 +44,7 @@ import {reefFloor} from './coastal-reef-level.js'
 import {lowerKerb,lowerRoad,wellesleyAxis,firstPortal,lastPortal} from './terrain-wellesley-cut.js'
 import {princesParking} from './streetscape-princes.js'
 import {insideArcade} from './architecture-walk.js'
+import {atSavage,savageFloor} from './savage-plan.js'
 import {court,blockedCourt} from './architecture-signature.js'
 import {daylight} from './daylight.js'
 import {Transport} from './transport.js'
@@ -744,7 +745,9 @@ export class Stream{
     if(u> -260&&u< -217&&v> -3349&&v< -3307&&(this.marina.floor?.(u,v)!=null||Math.hypot(u+221.68,v+3345.61)<3.19))return 'Te Onewa Northcote Point Wharf'
     if(Math.hypot(u-openingFrame[0],v-openingFrame[1])<106)return 'Harbour Bridge outlook'
     if(Math.hypot(u+497,v-2018)<92)return 'Eden Park'
-    if(Math.hypot(u-2875.7,v-4873.7)<55)return 'Maungakiekie'
+    if(atSavage(u,v)&&savageFloor(u,v)!=null)return 'Michael Joseph Savage Memorial'
+    if(Math.hypot(u-2875.487,v-4876.785)<55)return 'Maungakiekie'
+    if(Math.hypot(u-2479.61,v-399.294)<22.5)return 'Auckland Cenotaph'
     if(u>2444&&u<2516&&v>367&&v<435&&court(u,v)!=null)return 'Auckland Museum'
     const h=this.view.camera.position.y+home.alt-1.67
     const over=this.world.bridges.at(u,v,this.world.terrain(u,v),h)

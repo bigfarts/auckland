@@ -28,6 +28,11 @@ export function cityMaterials(mat,quality=0,home=null){
   mat.diode=signalMaterial(mat.weather)
   mat.outcrop=coastalStone(mat)
   mat.basaltWall=basaltWall(mat)
+  mat.ashlar=basaltWall(mat,true)
+  mat.patina=basaltWall(mat,true)
+  mat.patina.metalness=.61
+  mat.patina.roughness=.484
+  mat.patina.normalScale.set(.092,.092)
   mat.lookoutRail=new T.MeshStandardMaterial({color:new T.Color(1.14,1.12,1.076),vertexColors:true,
     side:T.DoubleSide,metalness:.237,roughness:.403,envMapIntensity:.989})
   mat.lookoutDeck=weather(new T.MeshStandardMaterial({vertexColors:true,roughness:.86,side:T.DoubleSide}),'boards')

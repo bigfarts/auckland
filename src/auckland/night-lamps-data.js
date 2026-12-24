@@ -6,7 +6,7 @@ import {apronPosts,edgeLights,fieldGrades} from './night-lamps-airport.js'
 import {airportPoint,origin as airport} from './airport-plan.js'
 import {stationLights} from './station-lights.js'
 import {bracketLights} from './night-lamps-oconnell.js'
-import {portico} from './architecture-portico.js'
+import {lampBase,standards,memorialFrame,memorialPoint} from './architecture-memorial-plan.js'
 import {graftonLamps,graftonUV,graftonXY} from './architecture-grafton-plan.js'
 import {deckTop,plazaLights,west,westLight} from './quay-plaza.js'
 import {ferryHouse,facadeOf,toHarbour} from './quay-clock.js'
@@ -223,12 +223,11 @@ function landmarks(tiles,bridges,sailing){
   }
   // The paired lanterns are part of the modelled museum court. Keep
   // them on the actual stair landings rather than the bare-earth grid.
-  const {x:cx,z:cz,yaw}=portico
-  const c=Math.cos(yaw),s=Math.sin(yaw)
-  for(const sign of [-1,1])for(const [x,y,z] of [[28.331,75.207,22.597],[32.71,74.544,45.796]]){
-    for(const d of [-.489,.489]){
-      const u=x*sign+d
-      fixed.push(surveyed(cx+c*u+s*z,cz-s*u+c*z,y+4.959,4.959,yaw,kind.lantern))
+  for(const sign of [-1,1])for(const [u,v] of standards){
+    const y=lampBase(u,v)
+    for(const d of [-.631,.631]){
+      const [x,z]=memorialPoint(sign*u+d,v)
+      fixed.push(surveyed(x,z,y+5.078,5.078,memorialFrame[3],kind.lantern))
     }
   }
   // Each bronze head casts across the footpath towards the lane.

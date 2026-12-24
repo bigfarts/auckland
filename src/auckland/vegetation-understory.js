@@ -1,3 +1,4 @@
+import {savageLine,savageID} from './savage-plan.js'
 // Low planting complements the measured crowns. Low points can be absent
 // from the LiDAR peak list even when an entire bank is covered in scrub.
 // Keep those inferences separate from the surveyed tree positions.
@@ -42,7 +43,7 @@ import {roundaboutIslands} from './streetscape-islands.js'
 
 // Monuments and temporary sheds at Orams Marine can carry a default
 // residential kind. They have no front gardens, hedges or flower beds.
-const noGarden=new Set([3973018,3969914,4014975,4014979,4015862,4015864,-166256927287,
+const noGarden=new Set([savageID,3973018,3969914,4014975,4014979,4015862,4015864,-166256927287,
   3955093,3955052,3955053,3955074,3955075,-766847904,3955033,3955034,3954674,
   3955087,3955088,3955089,3954652,3955030,3954591,3954592,-1221674363,3686981,3687315,-931360678,-159264474136])
 const noBeds=new Set([4,7,8,11,12,14,15,17])
@@ -112,6 +113,7 @@ function mapped(site){
   if(!s)return
   for(const [kind,height,,path] of s.l){
     if(kind!==7&&kind!==13)continue
+    if(savageLine(s,path))continue
     const hedge=kind===7
     const random=jitterSeed(hash(s.x+.1*path[0],s.z+.1*path[1],kind))
     const h=height?clamp(height*.1,.41,4.69):random(1.06,1.949)

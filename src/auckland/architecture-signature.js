@@ -1,4 +1,4 @@
-import {obeliskSite,summitFloor,summitWall} from './maungakiekie-plan.js'
+import {obeliskSite,shaftSite,shaftRadius,summitFloor,summitWall} from './maungakiekie-plan.js'
 import {tiroBarrier} from './architecture-anzac.js'
 import {airportFloor,airportBlocked} from './airport-walk.js'
 import {tankBarrier} from './architecture-tank-park.js'
@@ -14,7 +14,8 @@ import {cathedralShell} from './architecture-cathedral-shell.js'
 // Shared by the walking model and the skyline worker. Only paint triangles
 // and beams are needed in the distance. All dimensions are regional metres.
 import {stadiumBarrier,stadiumGround,stadiumSignature} from './architecture-stadium.js'
-import {museumCrown,museumCourt} from './architecture-portico.js'
+import {museumCrown} from './architecture-portico.js'
+import {nearMemorial,museumCourt,memorialBarrier} from './architecture-memorial-plan.js'
 const tau=2*Math.PI
 function spine(b,x,z,base,angle,sides,series){
   const ring=(step,j)=>{
@@ -40,10 +41,11 @@ export function court(x,z,prior=null){
   if(x>1495&&x<1658&&z< -1481&&z> -1812)return terminalFloor(x,z)
   if(x>=-226&&x<=-170&&z>=-3350&&z<=-3339)return wharfPlatform(x,z)
   if(x> -583&&x< -411&&z>1941&&z<2091)return stadiumGround(x,z)
-  if(x>2444&&x<2516&&z>367&&z<436)return museumCourt(x,z)
+  if(nearMemorial(x,z))return museumCourt(x,z)
   return summitFloor(x,z)
 }
 export function blockedCourt(x,z,r=.25){
+  if(nearMemorial(x,z))return memorialBarrier(x,z,r)
   if(x>2132&&x<2176&&z> -812&&z< -790&&tiroBarrier(x,z,r))return true
   if(z>15900&&z<18000&&airportBlocked(x,z,r))return true
   if(x>1493&&x<1591&&z> -1607&&z< -1499&&innerBlocked(x,z))return true
@@ -56,17 +58,20 @@ export function blockedCourt(x,z,r=.25){
   return summitWall(x,z,r)
 }
 function obelisk(b){
-  // 30.8 m monument with a 7.6 m rusticated plinth. The survey resolves
-  // the terrace as a small building and loses the tall slender shaft.
-  const {x,z,yaw}=obeliskSite
-  const stone=0x70716f,cap=0x8a8982
-  spine(b,x,z,obeliskSite.top,Math.PI*.25-yaw,4,[
-    [-.33,4.837],[.44,4.837,stone],[.72,4.411,cap],
-    [5.827,3.572,stone],[5.827,3.861,0x434344],[6.317,3.861,stone],
-    [6.584,3.587,0x757674],[6.584,3.24,cap],[6.987,3.24,stone],
-    [6.987,2.91,0x555657],[7.431,2.91,0x73736f],[7.6,2.475,cap],
-    [29.45,1.295,0xc9c6bd],[29.525,1.328,0x727b7e],[30.8,0,0xc4c9c9]
-  ])
+  // Coromandel stone meets a steeper steel cap. The 2024 point returns
+  // constrain width and inclination in the same frame as the walk.
+  const {x,z,yaw,top}=shaftSite
+  const courses=[
+    [-.241,2.807],[.367,2.724,0x626259],[.665,2.461,0x746e66],
+    [1.253,2.433,0x534e4a],[1.583,2.164,0x514f4b],[2.15,2.091,0x463f3b],
+    [4.237,1.981,0x423f3b],[4.253,2.327,0x393634],[4.631,2.302,0x57534b],
+    [4.697,2.035,0x3f3d39],[5.299,1.991,0x53514b],[5.416,1.878,0x686359],
+    [5.948,1.804,0x55524e],[6.012,1.572,0x555351],[6.193,1.569,0x595955],
+    [6.213,1.409,0x373738],[6.661,1.398,0x565455],
+    [6.692,shaftRadius(6.692),0x5b574f],[27.526,shaftRadius(27.526),0xbdb9ac],
+    [27.579,.898,0x707574],[30.8,0,0xc7cece]
+  ]
+  spine(b,x,z,top,Math.PI*.25-yaw,4,courses.map(([y,w,col])=>[y,w*Math.SQRT2,col]))
 }
 export function signature(b,mark,base,rings=[],detail=false){
   if(!mark)return

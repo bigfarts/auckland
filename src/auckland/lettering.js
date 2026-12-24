@@ -210,6 +210,15 @@ function draw(ctx,s,w,h,colour,bg,mode){
   if(mode==='shopfront')return shopFace(ctx,s,w,h,colour,bg)
   const col=hex(colour),base=hex(bg)
   if(mode==='vinyl')return legend(ctx,col,s,w*.5,h*.5,h*.762,w*.946)
+  if(mode==='slab'){
+    ctx.font='600 '+h*.873+'px Georgia, serif'
+    ctx.textAlign='center'
+    ctx.textBaseline='middle'
+    ctx.fillStyle=base
+    ctx.fillText(s,w*.5+1,h*.546+1,w*.953)
+    ctx.fillStyle=col
+    return ctx.fillText(s,w*.5,h*.546,w*.953)
+  }
   if(mode==='vertical'){
     ctx.fillStyle=col
     ctx.font='bold '+h*.938+'px Georgia, serif'
@@ -306,7 +315,7 @@ export function lettering(group,mat,labels,level,quality=0,plate=plateDensity(la
     const w=label[5],h=label[6]
     const traffic=label[9]==='traffic'||label[9]==='station'
     const meter=label[9]==='meter'
-    const density=meter?618:label[9]==='maunga'?[396,142,71][level]:traffic?[284,132,61][level]:
+    const density=label[9]==='slab'?430:meter?618:label[9]==='maunga'?[396,142,71][level]:traffic?[284,132,61][level]:
       label[9]==='exit'||label[9]==='plate'||label[9]==='fork'?[114,82,41][level]:[198,134,75][level]
     const boosted=plate>density&&smallPlate(label)
     const ppm=Math.min(boosted?plate:density,(label[9]==='mural'?634:1450)/w)
@@ -357,8 +366,14 @@ export function lettering(group,mat,labels,level,quality=0,plate=plateDensity(la
         // the face in its own plane so its baseline reads bottom to top.
         const vertical=kind==='vertical'
         const d=vertical?(.5-t)*h:(u-.5)*w
-        v.push(x+c*d,y+(vertical?(u-.5)*w:(t-.5)*h),z-f*d)
-        n.push(f,0,c)
+        if(kind==='slab'){
+          const q=(.5-t)*h
+          v.push(x+c*d+f*q,y,z-f*d+c*q)
+          n.push(0,1,0)
+        }else{
+          v.push(x+c*d,y+(vertical?(u-.5)*w:(t-.5)*h),z-f*d)
+          n.push(f,0,c)
+        }
         uv.push((ox+dx*u)/width,1-(oy+dy*(1-t))/height)
         lights.push(flux)
       }

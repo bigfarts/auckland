@@ -6,6 +6,12 @@ To run your local copy, serve the repository root with `python3 -m http.server 5
 
 The opening [4K view](https://bigfarts.github.io/auckland/?q=2&here=-458,-3346,-2.518,-.154,97.7,39.8&date=2027-02-11&hour=17:48&weather=broken) comes from the renderer itself. The walk starts at street level in Freemans Bay. Press **6** or choose **Harbour Bridge outlook** on the map to fly at the camera position used for the opening image. Choose **Northcote Point panorama** to see the moorings and the wider waterfront.
 
+## Memorial walks
+
+Press **G** and search for **One Tree Hill**, **Cenotaph** or **Savage Memorial**. The map pins mark the monuments. **Walk here** places you on a clear approach. Try the [western summit stairs at Maungakiekie](https://bigfarts.github.io/auckland/?here=2862,4840,-2.778,.357&date=2027-03-08&hour=11:52&weather=broken), the [Court of Honour at Auckland Museum](https://bigfarts.github.io/auckland/?here=2472.55,379.3,-2.802,.154&date=2027-02-11&hour=17:48&weather=broken) or the [reflecting pool at Takaparawhau](https://bigfarts.github.io/auckland/?here=6804.948,-1054.613,-.175,.158&date=2027-02-18&hour=11:07&weather=broken).
+
+The laser survey and aerial imagery constrain the [obelisk](scripts/auckland/measure-shaft.py), [Cenotaph court](scripts/auckland/measure_memorial.py) and [Savage Memorial](scripts/auckland/savage-memorial.md). Sculpture, inscriptions, planting and material finishes are simplified. The public approaches depict the survey period. The simulation does not establish present-day access.
+
 ## Walk together
 
 Press **U** or choose **Together** in the menu. Up to 16 people can explore one shared walk over WebTransport. Start a walk, copy the invitation, then have your friends open the link and choose **Join walk**. Use **Meet** or select a coloured marker on the map to go to a walker. Weather and timetables stay under each player's control.

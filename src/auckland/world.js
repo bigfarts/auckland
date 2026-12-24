@@ -1,3 +1,4 @@
+import {atSavage,savageGrade,savageID,savageBlocked} from './savage-plan.js'
 import {nearGully,gullyGrade} from './terrain-gully.js'
 import {whitakerGrade} from './architecture-whitaker-plan.js'
 import {pembridgeGrade} from './architecture-pembridge-plan.js'
@@ -21,6 +22,7 @@ import {approachGrade} from './station-earthworks.js'
 import {northernBank} from './terrain-portals.js'
 import {quadGrade,libraryGrade} from './university-grade.js'
 import {nearAlbert,albertTerrain} from './streetscape-albert-levels.js'
+import {nearMemorial,memorialGrade} from './architecture-memorial-plan.js'
 import {winterFloor} from './vegetation-glasshouse-plan.js'
 import {SPAN,cellOf,keyOf,surfaceAt} from './archive.js'
 import {clamp,hash,pathBounds,within,nearSegment} from './world-math.js'
@@ -138,12 +140,14 @@ export class Region{
     const s=this.at(x,z),raw=surfaceAt(s,x,z)
     if(nearAlbert(x,z))return albertTerrain(x,z,raw)
     if(x>2106&&x<2188&&z>403&&z<472)return winterFloor(x,z,raw)
+    if(nearMemorial(x,z))return memorialGrade(x,z,raw)
     const seats=this.bridges?.seats
     const base=s&&s.trackIndex!==null?trackGrade(this,s,x,z,raw):raw
     const grade=seats?seatHeight(seats,this,x,z,base):base
     const baseHeight=s&&s.retaining!==null?retainedTerrain(this,s,x,z,grade):grade
     const full=s?.ledges?baseHeight+ledgeOffset(s.ledges,x,z):baseHeight
     const h=s?.trackIndex?approachGrade(this,x,z,full):full
+    if(s&&atSavage(x,z))return savageGrade(x,z,h)
     if(nearBoardwalk(x,z))return beachGrade(x,z,h)
     if(nearGully(x,z))return gullyGrade(x,z,h)
     if(x>1411&&x<1495&&z>74&&z<160)return whitakerGrade(x,z,h)
@@ -238,7 +242,9 @@ export class Region{
     return {road,t,d,side:(x-px)*road.tz-(z-pz)*road.tx,x:px,z:pz}
   }
   blocked(x,z,margin=.18,include=null){
+    if(atSavage(x,z)&&savageBlocked(x,z,margin))return true
     for(const m of this.houses(x,z,margin,true)){
+      if(m.id===savageID)continue
       const {s,r}=m
       if(r[6]===11||r[6]===13||include&&!include(m))continue
       if(within(r[1],x-s.x,z-s.z,.1)&&!r[11]?.some(h=>within(h,x-s.x,z-s.z,.1)))return true

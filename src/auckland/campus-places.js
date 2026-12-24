@@ -36,13 +36,15 @@ export const campusPlaces=sites.map(([name,caption,building,street,[x,z,...pose]
 // Place symbols on actual public approaches, leaving the current road,
 // selected pin, rail stops and controls priority. Labels and symbols are
 // independently tappable parts of one destination.
-export function campusSymbols(ctx,project,w,h,scale,mini,{reserve,hits,pick,font}){
+export function campusSymbols(ctx,project,w,h,scale,mini,layout){
   if(scale<(mini?.53:.122))return
+  placeSymbols(ctx,campusPlaces.filter((p,i)=>p.campus&&(!i||scale>=(mini?.55:.483))),project,w,h,scale,mini,layout)
+}
+export function placeSymbols(ctx,places,project,w,h,scale,mini,{reserve,hits,pick,font}){
   const icons=[]
   const r=mini?6.7:9.2
   ctx.save()
-  for(const place of campusPlaces){
-    if(!place.campus||place!==campusPlaces[0]&&scale<(mini?.55:.483))continue
+  for(const place of places){
     const [x,y]=project(place.x,place.z)
     const selected=place.name===pick?.name
     if(x<r+3||x>w-r-3||y<r+3||y>h-r-3)continue
@@ -53,13 +55,22 @@ export function campusSymbols(ctx,project,w,h,scale,mini,{reserve,hits,pick,font
     ctx.save()
     ctx.translate(x,y)
     ctx.scale(r,r)
-    ctx.fillStyle=mini?'#b7d4fc':'#385887'
+    ctx.fillStyle=place.memorial?(mini?'#efdbbc':'#805537'):(mini?'#b7d4fc':'#385887')
     ctx.strokeStyle=mini?'#202f42':'#fff'
     ctx.lineWidth=.172
     ctx.beginPath()
     ctx.arc(0,0,1,0,Math.PI*2)
     ctx.fill();ctx.stroke()
     ctx.fillStyle=mini?'#202f42':'#fff'
+    if(place.memorial){
+      ctx.beginPath()
+      ctx.moveTo(-.23,.234);ctx.lineTo(-.151,-.437);ctx.lineTo(0,-.665)
+      ctx.lineTo(.151,-.437);ctx.lineTo(.23,.234);ctx.closePath();ctx.fill()
+      ctx.fillRect(-.33,.233,.66,.134)
+      ctx.fillRect(-.521,.431,1.042,.129)
+      ctx.restore()
+      continue
+    }
     ctx.beginPath()
     ctx.moveTo(-.81,-.205);ctx.lineTo(0,-.597);ctx.lineTo(.81,-.205);ctx.lineTo(0,.18)
     ctx.closePath();ctx.fill()
@@ -76,12 +87,12 @@ export function campusSymbols(ctx,project,w,h,scale,mini,{reserve,hits,pick,font
   ctx.lineJoin='round'
   ctx.lineWidth=mini?3:3.75
   ctx.strokeStyle=mini?'#142b33':'#f9f9f5'
-  ctx.fillStyle=mini?'#c6dffa':'#274873'
+  ctx.fillStyle=places[0]?.memorial?(mini?'#f5e3c9':'#6c462d'):(mini?'#c6dffa':'#274873')
   let count=0
   icons.sort((a,b)=>Number(b.selected)-Number(a.selected))
   for(const {place,x,y} of icons){
     if(mini&&count>0)break
-    const label=scale<.483?place.name:place.caption
+    const label=place.memorial||scale>=.483?place.caption:place.name
     const l=ctx.measureText(label).width*.5+3
     const gap=r+4
     for(const [a,b] of [[x+gap+l,y],[x-gap-l,y],[x,y-gap-7],[x,y+gap+7]]){

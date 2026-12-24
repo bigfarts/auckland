@@ -164,7 +164,7 @@ function fits(ctx,zone,q,limits){
   for(const a of zone.anchors)if(furnitureConflict(a,q))return false
   const {w,b}=ctx,{x,z}=q
   if(libraryTerrace(x,z,q.radius)||campbellKeepClear(x,z,q.radius))return false
-  if(x>2442&&x<2516&&z>368&&z<435)return false
+  if(x>2435&&x<2524&&z>365&&z<435)return false
   if(sealDistance(w,x,z,2.44)<Math.min(q.w,q.d)+.189)return false
   const y=groundAt(b,x,z)
   if(y<.14||w.motorways?.obscures(x,z,y,q.h,q.radius+.23))return false
