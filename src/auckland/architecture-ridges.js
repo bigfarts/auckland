@@ -127,6 +127,39 @@ function convex(q){
   }
   return true
 }
+// A low interior quantile limits the geometry over occupied rooms. When
+// it clips a single narrow strip off a surveyed pitch, carry its covering
+// and phase to the wall. Do not infer a pitch on a broad flat roof, a
+// triangular corner or a shelf between two different wings.
+function clippedReturn(p,wings,outline){
+  if(p.length!==4)return
+  const floor=wings.flatPlane[2]
+  for(let i=0;i<4;i++){
+    const a=p[i],b=p[(i+1)%4],c=p[(i+2)%4],d=p[(i+3)%4]
+    const dx=b[0]-a[0],dz=b[1]-a[1],span=Math.hypot(dx,dz)
+    if(span<2.6)continue
+    const ratio=(dx*(c[0]-d[0])+dz*(c[1]-d[1]))/(span*span)
+    if(ratio<.78||ratio>1.22)continue
+    const sign=facing(a,b,c)>0?1:-1
+    const at=t=>plane(wings,a[0]+dx*t+sign*dz*.007/span,a[1]+dz*t-sign*dx*.007/span)
+    const f=at(.25)
+    if(!f[3]||at(.5)!==f||at(.75)!==f)continue
+    const gap=q=>floor-value(f,q[0],q[1])
+    const mag=Math.hypot(f[0],f[1])
+    if(mag<.16||mag>.62||Math.abs(gap(a))+Math.abs(gap(b))>.0001)continue
+    const lo=Math.min(gap(c),gap(d)),hi=Math.max(gap(c),gap(d))
+    if(lo<.58*hi||lo<.016||hi>.36||hi>mag*Math.min(1.02,span*.269))continue
+    // The other long edge must be on the actual wall, not a valley.
+    const x=(c[0]+d[0])*.5,z=(c[1]+d[1])*.5
+    if(outline.some((q,j)=>onRim(q,outline[(j+1)%outline.length],x,z)))return {f,a,b,c,d}
+  }
+}
+
+function onRim(a,b,x,z){
+  const dx=b[0]-a[0],dz=b[1]-a[1],l=x-a[0],r=z-a[1],t=l*dx+r*dz
+  return t>0&&t<dx*dx+dz*dz&&Math.abs(l*dz-r*dx)<.0001
+}
+
 function edgeCuts(e,wings){
   const cuts=[0,1],planes=wings.bank
   const a=[],d=[]
@@ -174,7 +207,8 @@ export function pitchedEave(b,e,a,d,h){
   if((d.v-a.v)*dx-(d.u-a.u)*dz<.0001||dz*(a.x-a.u)-dx*(a.z-a.v)<.0001)return false
   const {wings,x0,z0,scale,material,native}=h.eaveCover
   const x=(a.x+d.x)*.5,z=(a.z+d.z)*.5
-  const f=plane(wings,x-.000001*e.nx,z-.000001*e.nz)
+  const inner=plane(wings,x-.000001*e.nx,z-.000001*e.nz)
+  const f=inner[3]?inner:h.eaveCover.strips?.find(q=>onRim(q.c,q.d,x,z))?.f??inner
   const mag=Math.hypot(f[0],f[1])
   if(mag<.05)return false
   const u=f[1]/mag,v=-f[0]/mag,stretch=Math.hypot(1,mag)
@@ -183,7 +217,7 @@ export function pitchedEave(b,e,a,d,h){
   // The fascia can limit the fall at the gutter for opening clearance.
   // Begin the apron with the surveyed pitch normal at the wall and let
   // it ease into the actual return normal at the two outside vertices.
-  const n={x:-f[0]/stretch,y:1/stretch,z:-f[1]/stretch}
+  const n=inner[3]?{x:-f[0]/stretch,y:1/stretch,z:-f[1]/stretch}:{x:0,y:1,z:0}
   b.face(material,h.colour,[a.u,a.outer,a.v],[d.u,d.outer,d.v],
     [d.x,d.y,d.z],[a.x,a.y,a.z],[
       ...uv(a.u-x0,a.v-z0),...uv(d.u-x0,d.v-z0),
@@ -223,8 +257,12 @@ export function measuredRoof(b,data,outline,idx,wall,basis,colour,detail,skin,st
   const caps=b.level<3,trim=caps?flashing(colour,skin==='panTiles',1.049):0
   for(const {p,f} of patches(pieces,wings.bank.length)){
     const point=q=>[q[0],wall+value(f,q[0],q[1]),q[1]]
-    const mag=Math.hypot(f[0],f[1]),stretch=Math.hypot(1,mag)
-    const u=mag?f[1]/mag:basis.c,v=mag?-f[0]/mag:basis.s
+    const strip=h.eaveCover&&!f[3]&&clippedReturn(p,wings,outline)
+    if(strip)(h.eaveCover.strips??=[]).push(strip)
+    const axis=strip?strip.f:f
+    const mag=Math.hypot(axis[0],axis[1]),stretch=Math.hypot(1,mag)
+    const u=mag?axis[1]/mag:basis.c,v=mag?-axis[0]/mag:basis.s
+    const pitch=strip?{x:-axis[0]/stretch,y:1/stretch,z:-axis[1]/stretch}:null
     // The long-range pack stores a direction per plane. Its metre UVs
     // can be projected from the survey coordinates in the shader.
     const direction=b.level===3?[u,v]:null
@@ -244,7 +282,8 @@ export function measuredRoof(b,data,outline,idx,wall,basis,colour,detail,skin,st
       if(n&&Math.abs(facing(a,d,n))>.000001&&facing(a,q,n)*area>1e-12){
         const l=area<0?d:n,r=area<0?n:d
         const map=direction||[...uv(a),...uv(l),...uv(q),...uv(r)]
-        b.face(material,colour,point(a),point(l),point(q),point(r),map)
+        b.face(material,colour,point(a),point(l),point(q),point(r),map,null,
+          strip?[a,l,q,r].map(v=>v===strip.a||v===strip.b?pitch:null):null)
         i++
       }else{
         const l=area<0?d:q,r=area<0?q:d

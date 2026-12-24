@@ -112,6 +112,35 @@ for(const key of ['-1_-1','0_-4','3_-3','-3_1','2_6','11_4','6_10','-9_2']){
     if(++count>=110&&!process.argv.includes('--all'))break
   }
 }
+// A 40% plane can meet the allowed headroom before the wall. Match UVs
+// and normals at that break but leave the actual room height unchanged.
+// A two metre shelf has no such evidence and keeps its original finish.
+for(const skin of ['roof','panTiles'])for(const rise of [13,7])for(const level of [0,1,2,3]){
+  const outline=[[0,0],[0,8],[16,8],[16,0]],walls=edges(outline)
+  const strips=[],faces=[]
+  const b={level,line(){},face(material,tone,a,b,c,d,uv,ao,n){
+    if(material!==(skin==='roof'?'archIron':skin))return
+    const points=[a,b,c,d].filter(Boolean)
+    const row=points.map((p,k)=>({p,uv:uv.slice(2*k,2*k+2),n:n?.[k]}))
+    if(n)strips.push(row)
+    else faces.push(...row)
+  }}
+  const h=roof(b,outline,[],walls,3,3+rise*.1,2,0x887766,true,skin,
+    [0,40,rise,0,160,40],outline,.1,skin==='panTiles'?[-345]:[192])
+  assert(Math.abs(h(7,.1)-2.9)<1e-6)
+  assert.equal(strips.length,level<2&&rise===13?2:0)
+  for(const row of strips){
+    assert.equal(row.filter(q=>q.n).length,2)
+    for(const {p,uv,n} of row){
+      assert(Math.abs(p[1]-2.9)<1e-6)
+      if(!n)continue
+      const mag=Math.hypot(1,.4)
+      assert(Math.abs(mag*n.y-1)<1e-6&&Math.abs(mag*n.z-(p[2]<4?-.4:.4))<1e-6)
+      assert(faces.some(r=>Math.hypot(...r.p.map((v,i)=>v-p[i]))<1e-6&&
+        Math.hypot(r.uv[0]-uv[0],r.uv[1]-uv[1])<1e-6),'UV phase at inner strip edge')
+    }
+  }
+}
 assert(totals.seams>1000)
 assert(totals.rolled>100,'Exercise the transition onto shallower gutter returns')
 assert(totals.extraTriangles>0&&totals.extraTriangles<totals.roofs*9)
