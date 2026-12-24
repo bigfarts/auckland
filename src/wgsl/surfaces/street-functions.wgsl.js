@@ -1,3 +1,5 @@
+import {roofPigment} from '../architecture-roof.wgsl.js'
+
 export const directLambert=`
 fn RE_Direct_Lambert(
     directLight: IncidentLight,
@@ -493,7 +495,8 @@ fn roofOffset(p: vec2f, paint: vec3f) -> vec2f {
 `
 
 export const aerialRoof=`
-fn aerialRoof(p: vec2f, paint: vec3f, distanceM: f32) -> vec3f {
+${roofPigment}
+fn aerialRoof(p: vec2f, paint: vec3f, distanceM: f32) -> vec4f {
     var adjustedP_5 = p;
     let luma = dot(paint, vec3f(0.225f, 0.68f, 0.095f));
     let dx = dpdx(adjustedP_5);
@@ -510,7 +513,7 @@ fn aerialRoof(p: vec2f, paint: vec3f, distanceM: f32) -> vec3f {
     let high = max(length(dx), length(dy));
     visible *= 1f - smoothstep(2.1f, 6.8f, max(low, high * 0.263f));
     if (scene.roofPage.z <= 0f || visible <= 0f) {
-        return vec3f(1f);
+        return vec4f(1, 1, 1, 0);
     }
     let uv = (borderChoice - vec2(0.5f)) * scene.roofPage.z + vec2(0.5f);
     let texels = f32(vec2i(textureDimensions(roofSurveyMap, 0i)).x) * stepM;
@@ -530,10 +533,9 @@ fn aerialRoof(p: vec2f, paint: vec3f, distanceM: f32) -> vec3f {
     let influence = 0.423f + 0.577f * smoothstep(37f, 141f, distanceM);
     var ratio = 1f + detail * influence * (relief * 1.461f + swatch * 0.648f);
     ratio = mix(0.937f, clamp(ratio, 0.396f, 1.537f), clear * sunlit);
-    let dye = clamp((value + vec3(0.03f)) / vec3(point + 0.03f), vec3(0.641f), vec3(1.371f));
-    var tone = mix(vec3f(1f), dye, vec3(clear * sunlit * 0.519f));
-    tone *= ratio * (0.727f + 0.273f * backing);
-    return mix(vec3f(1f), tone, vec3(visible));
+    let tint = roofPigment(paint, value, luma, point, clear*sunlit);
+    let gain = ratio*(0.727 + 0.273*backing);
+    return vec4f(mix(vec3f(1.0), tint.rgb*gain, visible), tint.a*visible);
 }
 `
 
@@ -587,8 +589,9 @@ fn roofFinish(base: vec3f, place: vec2f, q: vec2f, tiles: bool, wide: bool) -> v
     let reflectance = 0.552f / (1f + 2.07f * luma);
     let variation = mix(vec3f(1.039f, 0.991f, 0.953f), vec3f(0.93f, 0.986f, 1.053f), vec3(key));
     let film = aerialRoof(p, adjustedBase_2, distanceM);
-    adjustedBase_2 = max(vec3f(0.009f), mix(vec3(luma), adjustedBase_2, vec3(1.149f)));
-    return adjustedBase_2 * reflectance * age * variation * film;
+    let variationWeight = 1.0 - 0.8*film.a;
+    adjustedBase_2 = max(vec3f(0.009), mix(vec3f(luma), adjustedBase_2, 1.149 - 0.149*film.a));
+    return adjustedBase_2 * reflectance * age * mix(vec3f(1), variation, variationWeight) * film.rgb;
 }
 `
 

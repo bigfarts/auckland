@@ -1,3 +1,19 @@
+// Both roof meshes already carry a photographed or selected base hue.
+// Compare chromaticities in linear light. An aerial pixel the same hue
+// as that paint should not tint it a second time. The scalar relief
+// pass handles luminance and retains the original sheet and tile wear.
+export const roofPigment=`
+fn roofPigment(paint: vec3f, value: vec3f, luma: f32, point: f32, clear: f32) -> vec4f {
+  // Limit chroma changes where the image is dominated by glare, or
+  // where a light area falls on a much darker neighbouring surface.
+  let exposed = (point + 0.02) / (luma*1.21 + 0.04);
+  let support = clear*(1.0 - smoothstep(1.76, 3.42, exposed))*(1.0 - smoothstep(0.84, 0.99, point));
+  let ratio = (value + vec3f(0.03))*(luma + 0.03) / ((paint + vec3f(0.03))*(point + 0.03));
+  let residual = clamp(ratio - vec3f(1.0), vec3f(-0.36), vec3f(0.40));
+  return vec4f(vec3f(1.0) + residual*(0.62*support), support);
+}
+`
+
 // The street mesh and skyline share renderer-space positions after
 // modelMatrix. The 1.2 km colour survey uses the local NZTM grid.
 export function roofFilm(binding) {
@@ -62,7 +78,8 @@ fn roofOffset(p: vec2f, paint: vec3f) -> vec2f {
   return shift;
 }
 
-fn aerialRoof(p: vec2f, paint: vec3f, distanceM: f32) -> vec3f {
+${roofPigment}
+fn aerialRoof(p: vec2f, paint: vec3f, distanceM: f32) -> vec4f {
   // A pixel can cover metres along the pitch and only a fraction of
   // a sheet across it. Carry that anisotropy into the aerial lookup.
   let luma = dot(paint, roofWeights);
@@ -80,7 +97,7 @@ fn aerialRoof(p: vec2f, paint: vec3f, distanceM: f32) -> vec3f {
   let low = min(length(dx), length(dy));
   let high = max(length(dx), length(dy));
   visible *= 1.0 - smoothstep(2.1, 6.8, max(low, high*0.263));
-  if (scene.roofPage.z <= 0.0 || visible <= 0.0) { return vec3f(1); }
+  if (scene.roofPage.z <= 0.0 || visible <= 0.0) { return vec4f(1, 1, 1, 0); }
 
   let uv = (local - vec2f(0.5))*scene.roofPage.z + vec2f(0.5);
   let texels = f32(textureDimensions(roofSurvey, 0).x)*stepM;
@@ -105,10 +122,9 @@ fn aerialRoof(p: vec2f, paint: vec3f, distanceM: f32) -> vec3f {
   let influence = 0.423 + 0.577*smoothstep(37.0, 141.0, distanceM);
   var ratio = 1.0 + detail*influence*(relief*1.461 + swatch*0.648);
   ratio = mix(0.937, clamp(ratio, 0.396, 1.537), clear*sunlit);
-  let dye = clamp((value + vec3f(0.03))/(point + 0.03), vec3f(0.641), vec3f(1.371));
+  let tint = roofPigment(paint, value, luma, point, clear*sunlit);
   let gain = ratio*(0.727 + 0.273*backing);
-  let tone = mix(vec3f(1.0), dye, clear*sunlit*0.519)*gain;
-  return mix(vec3f(1.0), tone, visible);
+  return vec4f(mix(vec3f(1.0), tint.rgb*gain, visible), tint.a*visible);
 }
 
 fn roofFinish(colour: vec3f, place: vec2f, q: vec2f, tiles: bool) -> vec3f {
@@ -149,8 +165,9 @@ fn roofFinish(colour: vec3f, place: vec2f, q: vec2f, tiles: bool) -> vec3f {
   let reflectance = 0.552/(1.0 + 2.07*luma);
   let variation = mix(vec3f(1.039, 0.991, 0.953), vec3f(0.93, 0.986, 1.053), key);
   let film = aerialRoof(p, base, distanceM);
-  base = max(vec3f(0.009), mix(vec3f(luma), base, 1.149));
-  return base * reflectance * age * variation * film;
+  let variationWeight = 1.0 - 0.8*film.a;
+  base = max(vec3f(0.009), mix(vec3f(luma), base, 1.149 - 0.149*film.a));
+  return base * reflectance * age * mix(vec3f(1), variation, variationWeight) * film.rgb;
 }
 `
 }
