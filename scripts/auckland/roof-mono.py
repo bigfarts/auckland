@@ -10,7 +10,7 @@ import rasterio
 import shapely as sh
 
 
-def profile(ring, xy, y):
+def profile(ring, xy, y, shed=False):
     # No roof classification or street name supplies a pitch or an aspect.
     # Refit only once, to limit leverage from a few vents at the high side.
     x = np.column_stack((xy, np.ones(len(y))))
@@ -37,9 +37,9 @@ def profile(ring, xy, y):
     if length[aligned].sum() < .65 * length.sum():
         return
     u, v = ring @ along, ring @ up
-    if min(np.ptp(u), np.ptp(v)) < 4.2:
+    if min(np.ptp(u), np.ptp(v)) < (3.08 if shed else 4.2):
         return
-    if not .68 <= np.ptp(v) * slope <= 6.44:
+    if not (.46 if shed else .68) <= np.ptp(v) * slope <= 6.44:
         return
     # In the shared envelope encoding, a crest beyond the uphill edge
     # leaves only the rising face. Neither hip lies inside the outline.
@@ -54,23 +54,28 @@ def profile(ring, xy, y):
     return plan, up, along, u, v
 
 
-def fit(row, grid, ox, oz, stats):
+def fit(row, grid, ox, oz, stats, dem=None):
     ident, raw, base, old_wall, old_peak, kind, levels, shape, _, _, stamp, planes, prior = row
+    shed = kind == 9
+    workshop = kind in (4, 6)
+    if (shed or workshop) != (dem is not None):
+        raise ValueError("Use --dem only with the --workshops catalogue")
     polygon = np.asarray(raw).reshape(-1, 2) * .1
     low = polygon.min(axis=0)
     i, j = np.floor(low - 2).astype(int)
     a, b = np.ceil(polygon.max(axis=0) + 2).astype(int)
     if min(ox + i, oz + j) < 0 or ox + a > grid.shape[1] or oz + b > grid.shape[0]:
         return
-    if min(a - i, b - j) < 9 or max(a - i, b - j) > 52:
+    if min(a - i, b - j) < (7 if shed else 9) or max(a - i, b - j) > (85 if workshop else 52):
         return
     plan = sh.Polygon(polygon)
-    if not plan.is_valid or not 60 <= plan.area <= 560:
+    extent = 140 if shed else 1650 if workshop else 560
+    if not plan.is_valid or not (21 if shed else 60) <= plan.area <= extent:
         return
     heights = grid[oz+j:oz+b, ox+i:ox+a]
     z, x = np.mgrid[j:b, i:a]
     inner = sh.contains_xy(plan.buffer(-.62), x + .5, z + .5)
-    if inner.sum() < 48 or heights[inner].min() < -990:
+    if inner.sum() < (15 if shed else 48) or heights[inner].min() < -990:
         return
     stats['interiors'] += 1
     # Ensure the blind lattice never contributes an elevation to a fit,
@@ -78,21 +83,32 @@ def fit(row, grid, ox, oz, stats):
     group = (x + 3 * z) % 5
     folds = group[inner]
     train, guard, test = folds < 3, folds == 3, folds == 4
-    if min(guard.sum(), test.sum()) < 9:
+    if min(guard.sum(), test.sum()) < (3 if shed else 9) or (shed and train.sum() < 9):
         return
     p = np.column_stack([x[inner], z[inner]]) + .5
     y = heights[inner].astype(float) - .1 * base
-    result = profile(polygon - low, p[train] - low, y[train])
+    if dem is not None:
+        terrain = dem[oz+j:oz+b, ox+i:ox+a][inner]
+        if terrain.min() < -990:
+            return
+        grade = terrain.astype(float) - .1 * base
+        if abs(np.median(grade)) > (.57 if shed else 1.2):
+            return
+        if np.min(y[train] - grade[train]) < (2.12 if shed else 2.25):
+            return
+    result = profile(polygon - low, p[train] - low, y[train], shed)
     if result is None:
         return
     roof, up, along, u, v = result
     wall, peak, _, percent, _, _, _, offset = roof
     stats['planes'] += 1
-    if not 2.38 * levels + .18 <= wall * .1 <= levels * 3.32 + 1.2:
+    max_wall = 4.42 if shed else levels * 5.4 + 2.7 if workshop else levels * 3.32 + 1.2
+    if not (2.24 if shed else 2.38 * levels + .18) <= wall * .1 <= max_wall:
         return
     if abs(old_wall - wall) > 18 or abs(old_peak - peak) > 28:
         return
-    if peak - wall > 67 or peak * .1 > levels * 3.46 + 4.42:
+    max_peak = 5.6 if shed else levels * 5.46 + 4.42 if workshop else levels * 3.46 + 4.42
+    if peak - wall > 67 or peak * .1 > max_peak:
         return
     # Avoid a plausible middle strip in an otherwise different roof.
     run = (p - low) @ up
@@ -100,10 +116,20 @@ def fit(row, grid, ox, oz, stats):
     width = ((p - low) @ along - u.min()) / np.ptp(u)
     estimate = peak * .1 + percent * .01 * (run - offset * .1)
     new = np.abs(y - estimate)
+    if shed:
+        # Small plans need close support on every sample in the training
+        # and guard folds. A plate tilted by a single tree is inadequate.
+        residual = y[train] - estimate[train]
+        if residual @ residual > .144 * np.var(y[train]) * train.sum():
+            return
+        if np.max(new[~test]) > .172 or np.mean(new[~test]) > .07:
+            return
+        if np.min(estimate - grade) < 2.21 or np.max(estimate - grade) > 5.45:
+            return
     for axis in (direction, width):
-        for edge in (axis < .30, axis > .70):
+        for edge in (axis < (.36 if shed else .30), axis > (.64 if shed else .70)):
             support = new[edge & train]
-            if len(support) < 4 or np.minimum(support, .6).mean() > .139:
+            if len(support) < (2 if shed else 4) or np.minimum(support, .6).mean() > .139:
                 return
     stats['edges'] += 1
     first = np.column_stack([p, np.ones(len(y))]) @ np.asarray(planes).T
@@ -134,8 +160,19 @@ def fit(row, grid, ox, oz, stats):
     outside = np.column_stack([x[collar], z[collar]]) + .5 - low
     extension = peak * .1 + percent * .01 * (outside @ up - offset * .1)
     drop = extension + .1 * base - heights[collar]
-    if np.mean(drop > .98) < .59:
+    if np.mean(drop > .98) < (.68 if shed else .59):
         return
+    if dem is not None:
+        # Check the original outline too. A stable inner plate can be
+        # smaller than its recorded perimeter. Use only non-reporting
+        # cells with the same 1.6 m cutoff as the outline inventory.
+        inside = sh.contains_xy(plan, x + .5, z + .5) & (group < 4)
+        ground = dem[oz+j:oz+b, ox+i:ox+a]
+        valid = inside & (ground > -990) & (heights > -990)
+        if valid.sum() < .9 * inside.sum():
+            return
+        if np.mean(heights[valid] - ground[valid] >= 1.6) < .8:
+            return
     stats['registered'] += 1
     # Report only. Holdout heights do not choose records or dimensions.
     metrics.extend([int(test.sum()), float(old[test].sum()), float(new[test].sum()),
@@ -149,6 +186,7 @@ def main():
     parser.add_argument('plans', type=Path)
     parser.add_argument('dsm', type=Path)
     parser.add_argument('output', type=Path)
+    parser.add_argument('--dem', type=Path)
     args = parser.parse_args()
     pages = {}
     for key, rows in map(json.loads, args.plans.open()):
@@ -162,10 +200,17 @@ def main():
                 left = round(src.bounds.left - 1756000)
                 top = round(5919600 - src.bounds.top)
                 grid = src.read(1, out_dtype="float32")
+                transform = src.transform
+            dem = None
+            if args.dem:
+                with rasterio.open(args.dem / path.name) as ground:
+                    if transform != ground.transform or grid.shape != ground.shape or ground.crs.to_epsg() != 2193:
+                        raise ValueError(path)
+                    dem = ground.read(1, out_dtype="float32")
             for (x, z), (key, rows) in pages.items():
                 if left <= x < left + grid.shape[1] and top <= z < top + grid.shape[0]:
                     stats['plans'] += len(rows)
-                    result = [fit(row, grid, x - left, z - top, stats) for row in rows]
+                    result = [fit(row, grid, x - left, z - top, stats, dem) for row in rows]
                     accepted = [q for q in result if q]
                     if accepted:
                         print(json.dumps([key, accepted], separators=(',', ':')), file=out)

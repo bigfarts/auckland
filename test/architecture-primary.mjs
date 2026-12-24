@@ -11,6 +11,10 @@ import {withSeed} from '../src/mesh.js'
 import {unpackSheet} from '../src/auckland/archive.js'
 import {profilePages} from '../src/auckland/architecture-profile-data.js'
 import {primaryPages} from '../src/auckland/architecture-primary-data.js'
+import {workshopPages} from '../src/auckland/architecture-workshop-data.js'
+import {commercial} from '../src/auckland/architecture-commercial.js'
+import {profile} from '../src/auckland/architecture-elevation.js'
+import {floorCount} from '../src/auckland/architecture-mall.js'
 import {monoPages} from '../src/auckland/architecture-mono-data.js'
 import {primaryRoofs,monoRoofs,applyPrimaryRoofs} from '../src/auckland/architecture-primary.js'
 import {pitchStamp} from '../src/auckland/architecture-hips.js'
@@ -24,7 +28,7 @@ import {stepPlan} from '../src/auckland/architecture-steps.js'
 const mesh=process.argv.includes('--mesh')
 const all=mesh||process.argv.includes('--all')
 const mono=process.argv.includes('--mono')
-const pages=mono?Object.keys(monoPages):[...new Set([...Object.keys(primaryPages),...Object.keys(profilePages)])]
+const pages=Object.keys(mono?{...monoPages,...workshopPages}:{...primaryPages,...profilePages})
 const sample=pages.filter((_,i)=>all||!(i%Math.max(1,Math.floor(pages.length/16))))
 const live=district()
 const stats={pages:0,houses:0,newRidges:0,triangles:0,openings:0,meshes:0,faces:0}
@@ -99,15 +103,20 @@ function surface(r,s,previous,record,city,n,used){
   const {world}=live
   const m={s,r,id:r[0],...pathBounds(r[1],.1,s.x,s.z)}
   live.area(m.x,m.z,135)
+  const workshop=r[6]===4||r[6]===6
   const access=house=>{
+    if(workshop){
+      const p=profile(house)
+      return [p.form,p.podium,floorCount(p,house.r[3]*.1,r[7])]
+    }
     const f=frontage({region:world},house)
     const stair=stepPlan(world,house,f)
     const entry=q=>q&&[q.x,q.y,q.z,q.w,q.nx,q.nz]
     return [entry(f.door),entry(f.garage||f.wing?.garage),stair&&[stair.count,stair.run,stair.rise,stair.turn,stair.depth,stair.y]]
   }
   assert.deepEqual(access(m),access({...m,r:previous}),'access '+m.id)
-  const f=frontage({region:world},m)
-  for(const q of [f.door,f.garage||f.wing?.garage])if(q){
+  const f=!workshop&&frontage({region:world},m)
+  if(f)for(const q of [f.door,f.garage||f.wing?.garage])if(q){
     for(const t of [-.5,0,.5]){
       const h=level(q.x+q.w*t*q.nz,q.z-q.w*t*q.nx)-q.y
       assert(h>=1.93,'headroom '+m.id+' '+h)
@@ -116,14 +125,24 @@ function surface(r,s,previous,record,city,n,used){
   }
   for(const detail of [0,1,2]){
     const b=new District(world,m.x-.01,m.z-.01,.02,detail,1)
-    withSeed(hash(m.x,m.z,m.id),()=>residence(b,m,shape,lines,r[2]*.1,null,r[5]))
+    const build=workshop?commercial:residence
+    withSeed(hash(m.x,m.z,m.id),()=>build(b,m,shape,lines,r[2]*.1,null,r[5]))
     let count=0
+    const missing=new Set(mono?shape:[])
     for(const block of b.finish().parts){
       for(const attrs of [block.p,block.n,block.u,block.c])assert(attrs.every(Number.isFinite))
       assert(block.i.every(k=>k<block.p.length/3))
+      if(missing.size&&(block.id==='archIron'||block.id==='panTiles')){
+        for(let k=0;k<block.p.length;k+=3)for(const point of missing){
+          const [x,z]=point
+          if(Math.abs(x-b.ox-block.p[k])<.001&&Math.abs(z-b.oz-block.p[k+2])<.001&&
+             Math.abs(level(x,z)+r[2]*.1-block.p[k+1])<.001)missing.delete(point)
+        }
+      }
       count+=block.i.length/3
     }
     assert(count>0)
+    assert.equal(missing.size,0,'roof vertices '+r[0]+' detail '+detail)
     stats.faces+=count
     stats.meshes++
   }
@@ -134,17 +153,20 @@ for(const key of sample){
   const livePage=live.get(key),byId=new Map(livePage.b.map(r=>[r[0],r]))
   const page=mono?monoRoofs(i,j):primaryRoofs(i,j),saved=primaryPages[key]
   const refined=profilePages[key]
-  const slopes=monoPages[key]
+  const slopes=monoPages[key],shops=workshopPages[key]
   let before
   try{
-    if(mono)delete monoPages[key]
-    else{
+    if(mono){
+      delete monoPages[key]
+      delete workshopPages[key]
+    }else{
       delete profilePages[key]
       delete primaryPages[key]
     }
     before=unpackSheet(source(key,'sheets'),false,source(key,'roofs'))
   }finally{
     if(slopes)monoPages[key]=slopes
+    if(shops)workshopPages[key]=shops
     if(saved)primaryPages[key]=saved
     if(refined)profilePages[key]=refined
   }

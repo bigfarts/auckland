@@ -1,5 +1,13 @@
 // Register whole-plane corrections against the street and historic meshes.
 // Run from the repository root. Page selection never depends on a name.
+import {workshopPages} from '../../src/auckland/architecture-workshop-data.js'
+import {packRoofs} from './packed-roofs.mjs'
+import {profile} from '../../src/auckland/architecture-elevation.js'
+import {floorCount} from '../../src/auckland/architecture-mall.js'
+import {retailWalk} from '../../src/auckland/architecture-walk.js'
+import {cuttingRoof} from '../../src/auckland/architecture-rail-walls.js'
+import {arcades} from '../../src/auckland/architecture-arcades.js'
+import {schoolBuilding} from '../../src/auckland/architecture-schools.js'
 import {monoPages} from '../../src/auckland/architecture-mono-data.js'
 import {previous} from './roof-spans.mjs'
 import {pack} from './packed-pitches.mjs'
@@ -10,7 +18,7 @@ import {isDeepStrictEqual} from 'node:util'
 import {district} from '../../test/district.mjs'
 import {oldEnvelopes} from '../../src/auckland/architecture-recovery-far.js'
 import {shapeHash} from '../../src/auckland/architecture-clearance.js'
-import {surveyedEaves} from '../../src/auckland/architecture-eaves.js'
+import {flatSheds,surveyedEaves} from '../../src/auckland/architecture-eaves.js'
 import {nativeRoofs} from '../../src/auckland/architecture-native-data.js'
 import {crownProfiles} from '../../src/auckland/architecture-roof-crowns.js'
 import {solarPage} from '../../src/auckland/architecture-solar.js'
@@ -20,20 +28,66 @@ import {stepPlan} from '../../src/auckland/architecture-steps.js'
 import {pathBounds} from '../../src/auckland/world.js'
 import {corners,edges,openingHeight} from '../../src/auckland/roofs.js'
 
+const workshops=process.argv.includes('--workshops')
+const target=workshops?workshopPages:monoPages
 const {world,area,get}=district()
-const stats={proposed:0,occupied:0,unmatched:0,overlap:0,entrances:0,pages:0,registered:0}
-const data=['// Generated from the Auckland 2024 1 m DSM. See roof-mono.md.','export const monoPages={']
+const stats={proposed:0,occupied:0,unmatched:0,overlap:0,entrances:0,span:0,shared:0,pages:0,registered:0}
+const data=['// Generated from the Auckland 2024 1 m DSM. See roof-mono.md.',
+  workshops?'export const workshopPages={':'export const monoPages={']
 const diagnostics=[]
 const observed=new Set()
 const pages=readFileSync(process.argv[2],'utf8').trim().split('\n').filter(Boolean).map(q=>JSON.parse(q))
-for(const key of Object.keys(monoPages))delete monoPages[key]
+for(const key of Object.keys(target))delete target[key]
 const numeric=([a],[b])=>{
   const [x,z]=a.split('_').map(Number),[u,v]=b.split('_').map(Number)
   return x-u||z-v
 }
 
+// A garage can touch a taller dwelling. Keep shared plates and
+// boundaries out of the independent single-slope pass.
+function separate(s,r){
+  const m={...pathBounds(r[1],.1,s.x,s.z),id:r[0],s,r}
+  if(schoolBuilding(m,world))return false
+  const points=corners(r[1],s)
+  for(const e of edges(points)){
+    const steps=Math.ceil(e.w/.25)
+    for(let i=0;i<=steps;i++){
+      const x=e.x+(e.u-e.x)*i/steps,z=e.z+(e.v-e.z)*i/steps
+      if(world.blocked(x,z,.46,q=>q.id!==m.id))return false
+    }
+  }
+  return true
+}
+
+function commercial(m){
+  const {r,s}=m,wall=r[3]*.1,p=profile(m),walk=retailWalk(m,world)
+  if(wall<(r[6]===6?2.9:3.1)||p.hall||p.special||p.use||p.characterRow||
+     cuttingRoof(m)||walk.cover||walk.lines||walk.fronts)return
+  const b={region:world,level:0,ground:(x,z)=>world.terrain(x,z)}
+  const lines=edges(corners(r[1],s))
+  if(arcades(b,m,lines,p).size)return
+  for(const e of lines)for(let k=0;k<=Math.ceil(e.w);k++){
+    const a=k/Math.ceil(e.w)
+    if(wall+r[2]*.1-b.ground(e.x+(e.u-e.x)*a,e.z+(e.v-e.z)*a)<2.63)return
+  }
+  return [p.form,p.podium,floorCount(p,wall,r[7])]
+}
+
+// Require the whole old stream, including any service roof surfaces,
+// to match the range being retired. No floating old vents can remain.
+function sameSpan(s,r,facade,p,n,first,end){
+  const old=r.slice()
+  old[9]=facade
+  const block=packRoofs(s.i,s.j,[old]),count=block.readUInt32LE(0)
+  if(count!==end-first)return false
+  for(let k=0;k<6;k++)if(!block.subarray(8+count*k,8+count*(k+1))
+      .equals(p.subarray(k*n+first,k*n+end)))return false
+  return true
+}
+
 function access(s,r,previous=null){
   const m={...pathBounds(r[1],.1,s.x,s.z),id:r[0],s,r}
+  if(r[6]===4||r[6]===6)return commercial(m)
   const f=frontage({region:world},m)
   if(!f||f.units||f.court)return null
   const e=f.front
@@ -84,10 +138,11 @@ for(const [key,rows] of pages.sort(numeric)){
   const selected=new Map()
   const solar=solarPage(s.x,s.z)
   for(const [id,stamp,base,priorWall,priorPeak,kind,levels,shape,,ring,profile,metrics] of rows){
+    assert.equal(workshops,kind>2)
     const r=existing.get(id)
     assert(r&&pitchStamp(r)===stamp)
     assert.deepEqual([r[2],r[3],r[4],r[6],r[7],r[8],r[12]?.length??0],[base,priorWall,priorPeak,kind,levels,shape,0])
-    if(nativeRoofs[id]||solar?.has(id)||crownProfiles(r)||surveyedEaves(s,r)!==r){
+    if(nativeRoofs[id]||flatSheds(i,j)?.has(id)||solar?.has(id)||crownProfiles(r)||surveyedEaves(s,r)!==r){
       stats.occupied++
       continue
     }
@@ -110,6 +165,10 @@ for(const [key,rows] of pages.sort(numeric)){
     current[3]=q.wall;current[4]=q.peak;current[8]=q.shape;current[12]=q.pitch
     const {x,z}=pathBounds(current[1],.1,s.x,s.z)
     area(x,z,135)
+    if(workshops){
+      if(!sameSpan(s,original,r[9],p,n,first,end)){stats.span++;continue}
+      if(!separate(s,original)){stats.shared++;continue}
+    }
     const before=access(s,original),after=access(s,current,original)
     if(!before||!isDeepStrictEqual(before,after)){stats.entrances++;continue}
     const packed=shapeHash(p,n,first,end-first)
@@ -117,7 +176,7 @@ for(const [key,rows] of pages.sort(numeric)){
     assert(!observed.has(q.id))
     observed.add(q.id)
     stats.registered++
-    diagnostics.push({id:q.id,key,x,z,old:[original[3],original[4],original[8]],wall:q.wall,peak:q.peak,pitch:q.pitch,metrics:q.metrics,access:after})
+    diagnostics.push({id:q.id,kind:q.kind,key,x,z,old:[original[3],original[4],original[8]],wall:q.wall,peak:q.peak,pitch:q.pitch,metrics:q.metrics,access:after})
   }
   stats.unmatched+=selected.size
   if(!accepted.length)continue

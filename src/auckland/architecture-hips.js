@@ -42,8 +42,12 @@ export function decodePitches(source,primary=false){
     const stamp=digest(),packed=digest()
     const wall=byte(),peak=byte(),code=byte()
     // Bit 7 distinguishes a measured single slope from hips and gables.
-    const n=code&3,shape=code&128?3:1+(code>>2&1),kind=1+(code>>3&1)
-    const pitch=[short()],count=1+((code>>4)&3)
+    const n=code&3,shape=code&128?3:1+(code>>2&1)
+    // Single planes have no wing count. A set shape bit in that layout
+    // reuses the three remaining bits for non-dwelling building kinds.
+    const other=shape===3&&(code&4)
+    const kind=other?3+((code>>3)&7):1+(code>>3&1)
+    const pitch=[short()],count=other?1:1+((code>>4)&3)
     for(let w=0;w<count;w++){
       pitch.push(byte()<<24>>24,byte(),short(),short(),short())
     }

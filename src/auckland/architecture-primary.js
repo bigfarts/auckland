@@ -1,6 +1,7 @@
 // Retain only the evidence matched to this exact prior envelope. Street
 // and AKV2 pages are independent requests and each validates its own data.
 import {primaryPages} from './architecture-primary-data.js'
+import {workshopPages} from './architecture-workshop-data.js'
 import {monoPages} from './architecture-mono-data.js'
 import {profilePages} from './architecture-profile-data.js'
 import {pitchStamp,decodePitches} from './architecture-hips.js'
@@ -16,8 +17,11 @@ export function primaryRoofs(i,j,source=primaryPages[i+'_'+j],extra=profilePages
 }
 
 export function monoRoofs(i,j){
-  const page=monoPages[i+'_'+j]
-  if(page)return decodePitches(page,true)
+  const key=i+'_'+j,source=monoPages[key],workshops=workshopPages[key]
+  if(!workshops)return source&&decodePitches(source,true)
+  const records=decodePitches(workshops,true)
+  if(source)for(const [id,q] of decodePitches(source,true))records.set(id,q)
+  return records
 }
 
 // A newly measured plane is not evidence about the wall material,

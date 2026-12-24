@@ -77,9 +77,11 @@ export function oldEnvelopes(i,j,p,n,hips=hipEnds(i,j),primary=primaryRoofs(i,j)
       while(end+3<n&&material[end]===side)end+=4
       if(closed)break
     }
-    if(!closed||ring.length<6||form<10||form>15||form==null)continue
+    const commercial=q.pitch&&(q.kind===4||q.kind===6)
+    if(!closed||ring.length<6||form==null)continue
+    if(commercial?form>8:form<10||form>15)continue
     const box=pathBounds(ring,.1,i*1200,j*1200)
-    const salt=hash(box.x,box.z,q.id+91)&1023
+    const salt=(commercial?hash(box.x,box.z,q.id)>>>13:hash(box.x,box.z,q.id+91))&1023
     if((salt%59)+1!==short(k,12))continue
     let r
     if(q.pitch){
@@ -89,7 +91,9 @@ export function oldEnvelopes(i,j,p,n,hips=hipEnds(i,j),primary=primaryRoofs(i,j)
       if(q.ring){
         if(q.ring.length!==ring.length||q.ring.some((v,t)=>v!==ring[t]))continue
       }else if(shapeHash(p,n,first,end-first)!==q.packed)continue
-      r=[q.id,ring,q.base,q.wall,q.peak,tint(first),q.kind,q.n,q.shape,[body,salt,form],[],[],q.pitch]
+      // Nonresidential walls use the same profile as the street building.
+      const facade=commercial?'':[body,salt,form]
+      r=[q.id,ring,q.base,q.wall,q.peak,tint(first),q.kind,q.n,q.shape,facade,[],[],q.pitch]
     }else if(q.high){
       const outline=[]
       for(let t=0;t<ring.length;t+=2)outline.push([.1*ring[t],.1*ring[t+1]])
