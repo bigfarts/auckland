@@ -136,20 +136,25 @@ for(const [key,page] of Object.entries(bandPages)){
       const {count,run,rise,e,depth,y,base}=s
       assert(Math.abs(s.x-door.t)<1e-6)
       const point=(t,a=0)=>[door.x+e.nx*t+e.nz*a,door.z+e.nz*t-e.nx*a]
+      // Follow the tread axis on a turning landing. The straight-ahead
+      // line passes through the front rail of a side-entry court.
+      const turn=s.turn||0
+      const at=(t,side=0)=>turn?point(s.originZ-turn*side,turn*t):point(t,side)
+      const start=turn?(s.originX-s.x)*turn:depth
       for(let k=0;k<=count;k++){
-        const [x,z]=point(depth+(k?k-.5:-.5)*(run||.2))
+        const [x,z]=at(start+(k?k-.5:-.5)*(run||.2))
         const h=base+y-k*rise
         assert(Math.abs(stoopHeight(world,m,x,z)-h)<.001)
         const paint=data.parts.filter(q=>q.id==='paint')
         assert(Math.abs(height(paint,x-b.ox,z-b.oz)-h)<.021,'Missing tread '+door.x)
         stats.stairs++
       }
-      const end=depth+count*run+.13
+      const entry=turn?0:.435,end=start+count*run+.13
       for(const sign of [1,-1])for(const side of [0,-.163,.163]){
         let prior=null
-        const count=Math.ceil((end-.435)/.041)
+        const count=Math.ceil((end-entry)/.041)
         for(let t=0;t<=count;t++){
-          const [x,z]=point(.435+(end-.435)*(sign===1?t:count-t)/count,side)
+          const [x,z]=at(entry+(end-entry)*(sign===1?t:count-t)/count,side)
           const [u,v]=toVilla(x,z)
           const h=app.floor(u,v,prior),walking=stoopHeight(world,m,x,z)
           if(walking!=null)assert(Math.abs(h+home.alt-walking)<.018,'Landing height '+[x,z])

@@ -5,6 +5,7 @@ import {bandRoof,closeBands} from './architecture-band-roof.js'
 import {rectangle,reveal,bandLight,leaf} from './architecture-band-joinery.js'
 import {measuredSides,sideFinish} from './architecture-street-cladding.js'
 import {terrainBand} from './architecture-foundation.js'
+import {entryMasonry} from './architecture-entry-masonry.js'
 import {landing} from './architecture-steps.js'
 import {veneerUV} from './architecture-veneer.js'
 import {fascia,edgeLevel} from './roofs.js'
@@ -52,12 +53,14 @@ function sill(data,x,y){
 
 function landingBase(b,p,steps,grade){
   if(!steps)return
-  const {l,r,x,y,depth,width}=steps
+  const {l,r,x,y,depth}=steps
   const bottom=Math.min(grade(l,0),grade(l,depth),grade(r,0),grade(r,depth),y-.128)-.254
-  b.box(x,(bottom+y-.06)*.5,depth*.5,width,y-.06-bottom,depth,0x978d7e,'plaster',.58)
-  b.box(x,y-.03,depth*.5,width+.026,.06,depth+.044,0xb8b4aa,'paint',.74)
+  const centre=(l+r)*.5
+  b.box(centre,(bottom+y-.06)*.5,depth*.5,r-l,y-.06-bottom,depth,0x978d7e,'plaster',.58)
+  b.box(centre,y-.03,depth*.5,r-l+.026,.06,depth+.044,0xb8b4aa,'paint',.74)
   if(b.level<2){
     landing(b,{...p,eraStyle:'postwar'},steps,grade)
+    if(steps.court)return entryMasonry(b,p,steps,grade)
     if(y-grade(x,depth)>.531)for(const u of [l+.061,r-.061]){
       b.box(u,y+.46,.082,.042,.931,.042,steel)
       b.box(u,y+.92,depth/2,.049,.052,depth,steel)

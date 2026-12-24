@@ -269,7 +269,7 @@ function sides(b,q,p,path,brick,key){
   }
 }
 export function gardenPath(b,q){
-  if(b.level||!q.foot||q.foot.joined&&!q.foot.courtLink||q.observed)return
+  if(b.level||q.unit?.steps?.court||!q.foot||q.foot.joined&&!q.foot.courtLink||q.observed)return
   const key=hash(q.m.x,q.m.z,q.m.id)
   const old=q.f.period==='villa'||q.f.period==='bungalow'
   const roll=noise(q.x,q.z,183)

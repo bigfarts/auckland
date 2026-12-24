@@ -321,6 +321,7 @@ export function landing(b,p,s,grade){
   const {turn,originX:u,originZ:v,y,l,r,depth}=s
   const across=(a,z)=>grade(u+z*turn,v-a*turn)
   b.at(u,0,v,turn*Math.PI*.5,()=>flight(b,p,{...s,x:0,depth:0},across))
+  if(s.court)return
   const tint=p.modern?0x373b3b:p.trim
   const back=turn>0?l+.046:r-.046
   const exposed=y-grade(back,depth)>.571
@@ -428,7 +429,7 @@ function flight(b,p,s,grade){
       b.line(t,y-.066,depth-.054,t,end-.051,finishZ+.025,.043,.076,p.trim)
     }
   }
-  if(count<3)return
+  if(count<3||s.court)return
   if(!b.level&&(p.eraStyle==='postwar'||p.eraStyle==='ranch'&&p.salt%3!==0))return steelRails(b,p,s)
   const trim=p.modern?0x373b3b:p.trim
   for(const side of [-1,1]){

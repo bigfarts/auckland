@@ -7,6 +7,7 @@ import {followsStones} from './maungawhau-court-plan.js'
 import {originalSummitEdge} from './maungakiekie-road.js'
 import {shade,withSeed} from '../mesh.js'
 import {bin,cap} from '../joinery.js'
+import {courtWalls} from './architecture-entry-courts.js'
 import {axisGuide} from './streetscape-axis.js'
 import {trimGarden,hedgePost} from './streetscape-edges.js'
 import {picketBoard} from './streetscape-pickets.js'
@@ -541,6 +542,12 @@ export function frontSections(b,q,axis,lo,hi,span){
 function garden(b,q,peers,paths,all,out,fixtures,physical=false){
   const {x,z,nx,nz,rim,depth,m}=q
   if(m.id===4024200)return
+  // The building pass already owns this measured entrance and its
+  // letterbox. Pass its actual wall location to planting and sky masks.
+  if(q.unit?.steps?.court){
+    if(out)courtWalls(b,q.unit.steps,out)
+    return
+  }
   const X=x+nx*rim,Z=z+nz*rim
   const axis=localEdge(b,X,Z,-nz,nx)
   if(!out&&!fixtures)gardenPath(b,q)

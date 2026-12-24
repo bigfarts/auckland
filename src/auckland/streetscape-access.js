@@ -228,6 +228,18 @@ function porchAccess(world,q){
   const y=s.base+s.y-s.rise*count
   const offset=nearSegment(ax,az,p.ax,p.az,p.bx,p.bz)
   q.entry={x:ax,z:az,y,depth,width:s.width,turn:turn||0}
+  if(s.court){
+    // The flat bays turn across the wall before joining the footway.
+    // Follow the outside edge of the last riser to the paved opening.
+    const u=s.court.runout
+    p.ax=e.cx+e.nz*u
+    p.az=e.cz-e.nx*u
+    const span=((p.bx-p.ax)*nx+(p.bz-p.az)*nz)/(e.nx*nx+e.nz*nz)
+    p.bx=p.ax+e.nx*span
+    p.bz=p.az+e.nz*span
+    p.half=turn?.57:s.width*.5
+    return
+  }
   if(depth>=rim+.534&&offset<.119**2&&!turn)return
   const beginX=turn?e.cx+e.nz*s.originX+e.nx*v:p.ax
   const beginZ=turn?e.cz-e.nx*s.originX+e.nz*v:p.az

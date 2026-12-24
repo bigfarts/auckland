@@ -2,6 +2,7 @@
 // addresses are attached to a single roof. All public paths and walking
 // tests consume the same set of landings as the detailed mesh.
 import {bandSurvey} from './architecture-band-plan.js'
+import {entryCourt} from './architecture-entry-courts.js'
 import {stairRun} from './architecture-steps.js'
 
 export function tracedEntries(world,m,layout,lines){
@@ -37,6 +38,7 @@ export function tracedEntries(world,m,layout,lines){
       }
       const steps={e,x:t,y,base,l:t-width*.5,r:t+width*.5,width,depth,room:door.head-y,
         ...stairRun(grade,t,y,width,depth,limit)}
+      entryCourt(group,index,opening,steps,grade,limit)
       // Preserve only a previously supported, nearby address. A photograph
       // of a coloured door doesn't establish a street number.
       const prior=layout.units?.find(q=>Math.hypot(x-q.door.x,z-q.door.z)<.49)
@@ -45,6 +47,7 @@ export function tracedEntries(world,m,layout,lines){
         cx:cx+nz*mid,cz:cz-nx*mid,w:r-l}
       const local={front,door:{...door,t:t-mid},number,garage:null,period:layout.period}
       const localSteps={...steps,e:front,x:t-mid,l:steps.l-mid,r:steps.r-mid}
+      if(steps.turn)localSteps.originX-=mid
       units.push({door,number,steps,localSteps,local,l,r,mid,garage:null,opening})
     }
   }
