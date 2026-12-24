@@ -29,6 +29,9 @@ function page(i,j){
 
 const signature=(h,x,z)=>h+(x<<8)+(z<<16)
 const scale=entry=>entry&0x8000000?.7:entry&0x4000000?.9:.8
+// The top two bits of a habit record encode a separate size only when
+// no earlier contraction was accepted for that tree.
+export const habitWidth=code=>1-.1*(code>>>6)
 const forms=['road-verge','road-plane','road-lime']
 
 // A hedge, a roof edge or the next tree can inflate the apparent radius
@@ -49,7 +52,12 @@ export function surveyedSpread(t,treeForm){
   if(shape&&(shape&0xffffff)===size&&form===forms[shape&0x20000000?2:1])
     t={...t,streetHabit:shape>>>24}
   if(!width||(width&0xffffff)!==size||form!==forms[width>>24&3])return t
-  const f=scale(width),fittedAxes=t.fittedAxes?.slice()
+  return scaledCrown(t,scale(width))
+}
+
+export function scaledCrown(t,f){
+  if(f===1)return t
+  const fittedAxes=t.fittedAxes?.slice()
   if(fittedAxes)for(const k of [0,2,8,10])fittedAxes[k]*=f
   return {...t,rx:t.rx*f,rz:t.rz*f,fittedAxes}
 }
@@ -69,10 +77,16 @@ export function regionalSpread(i,j,{stem,spread,kind}){
     if(kind[k]!==1||stem[k+3]<5||stem[k+3]>=13)continue
     const u=Math.round(stem[k]*50)-i*60000,v=Math.round(stem[k+2]*50)-j*60000
     if(u<0||u>=60000||v<0||v>=60000)continue
-    if(habit&&keepsLeaves(habit,u,v,stem[k+3]*4,spread[k],spread[k+1]))kind[k]=0
-    const entry=cells?.get(u*65536+v)
-    if(!entry||(entry&0xffffff)!==signature(stem[k+3]*4,spread[k],spread[k+1]))continue
-    const f=scale(entry)
+    const key=u*65536+v,shape=habit?.get(key),entry=cells?.get(key)
+    if(!shape&&!entry)continue
+    const size=signature(stem[k+3]*4,spread[k],spread[k+1])
+    let f=1
+    if(shape&&(shape&0xffffff)===size){
+      if(shape&0x10000000)kind[k]=0
+      f=habitWidth(shape>>>24)
+    }
+    if(entry&&(entry&0xffffff)===size)f*=scale(entry)
+    if(f===1)continue
     spread[k]=Math.round(spread[k]*f)
     spread[k+1]=Math.round(spread[k+1]*f)
   }

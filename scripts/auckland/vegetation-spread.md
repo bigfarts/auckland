@@ -146,11 +146,18 @@ cell in either training or confirmation. Rank surviving trials by
 training footprint and height error with a penalty for overlap.
 The final fifth of the cells is reserved for reporting.
 
-The recorded run retained 214 evergreen and 113 hanging crowns across
-244 road names. On the reserved cells footprint disagreements fell
-from 1,670 to 1,416. Pooled intersection over union rose from 0.685
-to 0.722. The observations share a survey and cover these selected
-crowns only. The eight-byte records include the original stem signature,
-form and chosen orientation. The regional calendar checks that signature
+Prefer the existing width when any trial passes. If no trial passes
+and the tree did not already receive a width correction, also test
+0.9, 0.8 and 0.7 of the current spread. Bound these contractions by
+the segmented diameter as in the previous pass. For a narrower trial
+both training height and footprint must improve.
+
+The recorded run retained 310 evergreen and 146 hanging crowns across
+323 named roads. Of those, 129 needed a narrower fit. On the reserved
+cells footprint disagreements fell from 2,451 to 1,982. Pooled
+intersection over union rose from 0.674 to 0.715. The observations
+share a survey and cover these selected crowns only. The eight-byte
+records include the original stem signature, form, chosen orientation
+and width. The regional calendar checks that signature
 before assigning the evergreen family. Regenerate `seasons.bin` after
 updating the packed forms or the underlying street layout.

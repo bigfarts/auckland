@@ -1,4 +1,4 @@
-import {surveyedSpread} from './vegetation-spread.js'
+import {surveyedSpread,scaledCrown,habitWidth} from './vegetation-spread.js'
 import {leafFall} from './vegetation-autumn.js'
 import {plantingBed,breathingRoots} from './vegetation-soil.js'
 import {parkingGarden,parkingBorders} from './vegetation-parking-kerbs.js'
@@ -73,12 +73,14 @@ export function originalTree(site,corrected){
   return trimForEntries(site,fitted)
 }
 
-// The high bit selects a distinct evergreen scaffold. A trailing
+// Flag 16 selects a distinct evergreen scaffold. A trailing
 // deciduous crown keeps the same annual cycle and stem as its parent.
-// Modes 0 and 13 refit the two initial leans. The other twelve turn the
+// Store mode plus one to keep zero reserved. Modes 0 and 13
+// refit the two initial leans. The other twelve turn the
 // scaffold inside the existing ellipse without moving its measured base.
 export function fitHabit(site,source,t,code){
-  const mode=code&15,trailing=!(code&16)
+  const mode=(code&15)-1,trailing=!(code&16)
+  t=scaledCrown(t,habitWidth(code))
   const shape={...t,form:trailing?'plane':'broad',trailing}
   if(mode===0||mode===13){
     shape.fittedAxes=undefined

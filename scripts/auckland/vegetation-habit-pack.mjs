@@ -5,7 +5,7 @@ import {amendedCanopy} from '../../src/auckland/canopy-changes.js'
 import {loadChanges,treePage} from './canopy-tables.mjs'
 const pages=new Map(),changes=loadChanges(),streets=new Set()
 const prior=[0,0,0,0],next=[0,0,0,0]
-let broad=0,trailing=0,skipped=0
+let broad=0,trailing=0,narrowed=0,skipped=0
 function sheet(id){
   const v=amendedCanopy(treePage(id),changes),stems=new Map(),records=new Map()
   for(let k=0;k<v.getUint32(8,true);k++){
@@ -25,8 +25,11 @@ for(const line of readFileSync(process.argv[2],'utf8').trim().split('\n')){
     const [a,b]=candidate.after
     if(candidate.worse>.026||candidate.over>.35)continue
     if(a[3]>train[3]*1.02||a[1]>train[1]+1||b[3]>check[3]+1||b[1]>check[1]+1)continue
+    // Prefer a passing rotation at the existing width. A smaller spread
+    // must also improve both footprint and height in the training cells.
+    if(candidate.size&&(a[3]>=train[3]||a[1]>=train[1]||winner&&!winner.size))continue
     const cost=a[1]+a[3]+candidate.over*1.6
-    if(cost<best){best=cost;winner=candidate}
+    if(cost<best||(!candidate.size&&winner?.size)){best=cost;winner=candidate}
   }
   if(!winner)continue
   const i=Math.floor(t.x/1200),j=Math.floor(t.z/1200),id=i+'_'+j
@@ -39,14 +42,15 @@ for(const line of readFileSync(process.argv[2],'utf8').trim().split('\n')){
   const record=Buffer.alloc(8)
   record.writeUInt32LE(key)
   record.set(stem,4)
-  record[7]=64+winner.mode+(t.style==='broad'?16:0)+(t.form==='road-lime'?32:0)
+  if(winner.size)narrowed++
+  record[7]=winner.size+winner.mode+1+(t.style==='broad'?16:0)+(t.form==='road-lime'?32:0)
   records.set(key,record)
   if(t.road)streets.add(t.road)
   if(t.style==='broad')broad++
   else trailing++
   for(let k=0;k<4;k++){prior[k]+=t.before[2][k];next[k]+=winner.after[2][k]}
 }
-console.error({broad,trailing,skipped,streets:streets.size,prior,next})
+console.error({broad,trailing,narrowed,skipped,streets:streets.size,prior,next})
 console.log('// Derived from ALTO 6.5 and LINZ Auckland 2024 LiDAR. CC BY 4.0.')
 console.log('// Better Places Lab, University of Auckland. https://alto.org.nz/')
 console.log('export const habitPages={')

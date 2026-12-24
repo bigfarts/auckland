@@ -8,7 +8,7 @@ import {PlantingSite,resolvedTrees} from '../../src/auckland/vegetation-sites.js
 import {originalTree,fitHabit} from '../../src/auckland/forest.js'
 import {crown} from '../../src/auckland/vegetation-growth.js'
 import {treePacket,treeForm} from '../../src/auckland/vegetation-packet.js'
-import {surveyedSpread} from '../../src/auckland/vegetation-spread.js'
+import {surveyedSpread,habitWidth} from '../../src/auckland/vegetation-spread.js'
 import {profiles} from '../../src/auckland/vegetation-profiles.js'
 import {crownLimits} from '../../src/auckland/vegetation-limits.js'
 import {spreadPages} from '../../src/auckland/vegetation-spread-data.js'
@@ -128,12 +128,20 @@ function compareHabits(site,raw,tree,m){
   const cuts=crownLimits(site,t),window=mask(site,t,m)
   const before=check(t,form,a,m,window,1),blocked=clearance(cuts,form,a)
   const choices=[],style=m.tree.style
-  for(let mode=0;mode<=13;mode++){
-    const test=fitHabit(site,raw,t,mode+(style==='broad'?16:0))
-    const [{data:b,form:next}]=treePacket([test],2)
-    const errors=clearance(cuts,next,b)
-    const after=check(test,next,b,m,window,1)
-    choices.push({mode,after,over:Math.max(0,...errors),worse:Math.max(0,...errors.map((x,k)=>x-blocked[k]))})
+  // Compare the segmented diameter with each alternative template at
+  // its current scale. Never stack two diameter contractions.
+  const projected=(style==='broad'?7.73:7.95)*Math.sqrt(Math.abs(a[0]*a[10]-a[2]*a[8]))
+  const ratio=m.tree.diameter/projected
+  const sizes=tree.rx===t.rx&&tree.rz===t.rz?[0,64,128,192]:[0]
+  for(const size of sizes){
+    if(size&&(!(ratio>=.37)||habitWidth(size)<ratio-.045))continue
+    for(let mode=0;mode<=13;mode++){
+      const test=fitHabit(site,raw,t,size+mode+1+(style==='broad'?16:0))
+      const [{data:b,form:next}]=treePacket([test],2)
+      const errors=clearance(cuts,next,b)
+      const after=check(test,next,b,m,window,1)
+      choices.push({size,mode,after,over:Math.max(0,...errors),worse:Math.max(0,...errors.map((x,k)=>x-blocked[k]))})
+    }
   }
   const road=world.roadAt(t.x,t.z,8,r=>r.k>=3&&r.k<=8&&!(r.flags&6))
   console.log(JSON.stringify({form,x:t.x,z:t.z,h:t.h,before,choices,style,road:road?.road.name}))
