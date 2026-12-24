@@ -114,8 +114,11 @@ export function measuredWindows(p,e,floor,high,grade,detail,lower=false){
     // A surveyed low sill can sit just above the slab. The casing and
     // drip must clear the base of the wall and the highest ground sample.
     const limit=lower?Math.max(floor+.08,ground+.37):Math.max(floor+.255,ground+.669)
+    // The short height applies only to a measured, wide single light.
+    // Clipping an ordinary opening cannot turn it into a clerestory.
+    const narrow=head-sill<55&&!posts.length&&!rails.length&&right-left>=2.5*(head-sill)
     if(Math.abs(x)+w*.5>e.w*.5-.17||bottom<limit||
-       top-bottom<.55||head*.01-top>.215||high-head*.01>1.12||rails.some(t=>t*.01>top-.12))return
+       top-bottom<(narrow?.42:.55)||head*.01-top>.215||high-head*.01>1.12||rails.some(t=>t*.01>top-.12))return
     const panes=[0,...posts.map(t=>(t-left)/(right-left)),1]
     const win={x,y:(bottom+top)*.5,w,h:top-bottom,l:x-w*.5-.046,r:x+w*.5+.046,
       a:bottom-.041,c:top+.043,base:floor,storey:high-floor,inset:true,compact:!detail,

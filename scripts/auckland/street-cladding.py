@@ -170,10 +170,23 @@ def verify_windows(row, source, photos, frames, boxes, registered=False):
             raise ValueError('Invalid post half-width')
         if min(np.diff([sill, *rails, head])) < .20:
             raise ValueError('Horizontal bars cross or approach the frame')
-        if left-last < .28 or head-sill < .55 or right-left < .48 or min(np.diff([left, *posts, right])) < .25:
+        # A wide, undivided light above a garage can be less than
+        # half a metre high. Keep the ordinary cutoff for divided frames.
+        high_light = not posts and not rails and right-left >= 2.5*(head-sill)
+        if (left-last < .28 or head-sill < (.42 if high_light else .55)
+                or right-left < .48 or min(np.diff([left, *posts, right])) < .25):
             raise ValueError('Invalid or overlapping apertures')
         last = right
-        points = plane(row, [left-.1, right+.1, sill-.1, head+.1], 100)
+        reference = row
+        if not registered and len(box) == 7:
+            # A small return can put two openings on slightly different
+            # planes. Move the sampling plane along the same normal.
+            shift = box[6]
+            if not math.isfinite(shift) or abs(shift) > 1:
+                raise ValueError('Window too far from the recorded panel')
+            inset, along = row[11] if isinstance(row[11], list) else (row[11], 0)
+            reference = [*row[:11], [inset + shift, along]]
+        points = plane(reference, [left-.1, right+.1, sill-.1, head+.1], 100)
         grey = np.stack([view(source['frames'][str(f)], points, photos) for f in frames]) @ [.299, .587, .114]
 
         def edge(strip, x):

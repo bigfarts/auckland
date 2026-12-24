@@ -167,6 +167,13 @@ for(const [id,,i,j] of streetCladding){
       records.push([e,p.observedWindows.windows])
       const verify=(paint=p,line=e,high=5.2,ground=0)=>measuredWindows(paint,line,2.5,high,()=>ground,true)
       assert.equal(verify()?.length,p.observedWindows.windows.length)
+      for(const [left,right,sill,head] of p.observedWindows.windows){
+        if(head-sill>=55)continue
+        const reject=slot=>verify({...p,observedWindows:{...p.observedWindows,windows:[slot]}})
+        assert.equal(reject([left,left+65,sill,head,[],[]]),undefined)
+        assert.equal(reject([left,right,sill,head,[(left+right)/2],[]]),undefined)
+        assert.equal(reject([left,right,sill,head,[],[(sill+head)/2]]),undefined)
+      }
       assert.equal(verify({...p,roomSalt:127}),undefined)
       assert.equal(verify(p,{...e,x:e.x+1}),undefined)
       assert.equal(verify(p,e,4),undefined)
