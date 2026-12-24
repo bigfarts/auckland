@@ -886,6 +886,7 @@ North Carolina State Extension, Araucaria heterophylla, branch and foliage refer
 https://plants.ces.ncsu.edu/plants/araucaria-heterophylla/
 
 Grass verges, chipseal and kerbs
+Some local road axes and widths use paired kerb estimates from 60 cm samples of the LINZ Auckland 2024–25 urban aerial photos. The adjustments follow OpenStreetMap ways and keep their shared junctions. The edges and transitions are approximations.
 OpenStreetMap surface tags identify ground-level asphalt and chipseal paths. The model estimates where older bluestone kerbs survive using the Auckland Council Special Character Areas Overlay, Schedule 15, the GHS-BUILT-S grid credited above and the brightness of street edges in the LINZ orthophotos. Individual kerb materials, block lengths, joint spacing and wear are illustrative.
 Auckland Transport, Kerb Design, joint and channel details, and Auckland City Kerb and Channel Policy, 2003, for local material practice.
 https://at.govt.nz/media/1990570/auckland-transport-kerb-design.pdf#page=4
