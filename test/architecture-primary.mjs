@@ -1,0 +1,142 @@
+// node test/architecture-primary.mjs [--all] [--mesh]
+// Every changed street and skyline must share the normalized footprint,
+// pitch, heights and owner. Simulate stale on-disk records independently.
+import assert from 'node:assert/strict'
+import {gunzipSync} from 'node:zlib'
+import {readFileSync,existsSync} from 'node:fs'
+import {district} from './district.mjs'
+import {District} from '../src/auckland/batch.js'
+import {pathBounds,hash} from '../src/auckland/world.js'
+import {withSeed} from '../src/mesh.js'
+import {unpackSheet} from '../src/auckland/archive.js'
+import {primaryPages} from '../src/auckland/architecture-primary-data.js'
+import {primaryRoofs,applyPrimaryRoofs} from '../src/auckland/architecture-primary.js'
+import {pitchStamp} from '../src/auckland/architecture-hips.js'
+import {oldEnvelopes} from '../src/auckland/architecture-recovery-far.js'
+import {corners,edges,openingHeight,edgeLevel,eaveDrop,roof} from '../src/auckland/roofs.js'
+import {outlook} from '../src/auckland/outlook-build.js'
+import {residence} from '../src/auckland/architecture-residence.js'
+import {frontage} from '../src/auckland/architecture-front.js'
+import {stepPlan} from '../src/auckland/architecture-steps.js'
+
+const mesh=process.argv.includes('--mesh')
+const all=mesh||process.argv.includes('--all')
+const pages=Object.keys(primaryPages)
+const sample=pages.filter((_,i)=>all||!(i%Math.max(1,Math.floor(pages.length/16))))
+const live=district()
+const stats={pages:0,houses:0,newRidges:0,triangles:0,openings:0,meshes:0,faces:0}
+const source=(key,folder)=>{
+  const fname='Auckland-data/'+folder+'/'+key+'.js'
+  if(existsSync(fname))return gunzipSync(Buffer.from(readFileSync(fname,'utf8').split('"')[3],'base64'))
+}
+const area=(a,b,c)=>Math.abs((b[0]-a[0])*(c[2]-a[2])-(b[2]-a[2])*(c[0]-a[0]))
+function surface(r,s,previous){
+  const shape=corners(r[1],s),lines=edges(shape)
+  const level=openingHeight({r,s},lines)
+  let sum=0
+  const stub={level:3,face(type,colour,a,b,c,d){
+    for(const q of d?[a,b,c,d]:[a,b,c]){
+      assert(q.every(Number.isFinite))
+      assert(Math.abs(level(q[0],q[2])-q[1])<.001,'pitch planes '+r[0])
+    }
+    sum+=area(a,b,c)+(d?area(a,c,d):0)
+    stats.triangles+=d?2:1
+  }}
+  const height=roof(stub,shape,[],lines,r[3]*.1,r[4]*.1,r[8],r[5],false,'roof',r[12],shape,eaveDrop(r))
+  const footprint=Math.abs(lines.reduce((v,e)=>v+e.x*e.v-e.u*e.z,0))
+  assert(sum>0&&Math.abs(sum-footprint)<.025,'open roof '+r[0])
+  for(const e of lines){
+    const low=edgeLevel(e,height)
+    for(const t of e.pitchBreaks||[0,.5,1]){
+      const x=e.x+(e.u-e.x)*t,z=e.z+(e.v-e.z)*t
+      assert(level(x,z)>=low-.001&&Math.abs(level(x,z)-height(x,z))<.001)
+    }
+  }
+  if(!mesh)return
+  const {world}=live
+  const m={s,r,id:r[0],...pathBounds(r[1],.1,s.x,s.z)}
+  live.area(m.x,m.z,135)
+  const access=house=>{
+    const f=frontage({region:world},house)
+    const stair=stepPlan(world,house,f)
+    const entry=q=>q&&[q.x,q.y,q.z,q.w,q.nx,q.nz]
+    return [entry(f.door),entry(f.garage||f.wing?.garage),stair&&[stair.count,stair.run,stair.rise,stair.turn,stair.depth,stair.y]]
+  }
+  assert.deepEqual(access(m),access({...m,r:previous}),'access '+m.id)
+  const f=frontage({region:world},m)
+  for(const q of [f.door,f.garage||f.wing?.garage])if(q){
+    for(const t of [-.5,0,.5]){
+      const h=level(q.x+q.w*t*q.nz,q.z-q.w*t*q.nx)-q.y
+      assert(h>=1.93,'headroom '+m.id+' '+h)
+    }
+    stats.openings++
+  }
+  for(const detail of [0,1,2]){
+    const b=new District(world,m.x-.01,m.z-.01,.02,detail,1)
+    withSeed(hash(m.x,m.z,m.id),()=>residence(b,m,shape,lines,r[2]*.1,null,r[5]))
+    let count=0
+    for(const block of b.finish().parts){
+      for(const attrs of [block.p,block.n,block.u,block.c])assert(attrs.every(Number.isFinite))
+      assert(block.i.every(k=>k<block.p.length/3))
+      count+=block.i.length/3
+    }
+    assert(count>0)
+    stats.faces+=count
+    stats.meshes++
+  }
+}
+const ids=new Set()
+for(const key of sample){
+  const [i,j]=key.split('_').map(Number)
+  const livePage=live.get(key),byId=new Map(livePage.b.map(r=>[r[0],r]))
+  const page=primaryRoofs(i,j),saved=primaryPages[key]
+  let before
+  try{
+    delete primaryPages[key]
+    before=unpackSheet(source(key,'sheets'),false,source(key,'roofs'))
+  }finally{primaryPages[key]=saved}
+  const prior=new Map(before.b.map(r=>[r[0],r]))
+  const raw=source(key,'outlook'),start=16+14*raw.readUInt32LE(8)
+  const n=raw.readUInt32LE(start),p=raw.subarray(start+8)
+  const historic=new Map(oldEnvelopes(i,j,p,n).map(q=>[q.r[0],q]))
+  const city=outlook(raw).city,used=new Uint8Array(city.position.length/3)
+  assert.equal(city.index.length%3,0)
+  for(const k of city.index){
+    if(k>=used.length)assert.fail('invalid skyline index')
+    used[k]=1
+  }
+  let first=true
+  for(const [id,q] of page){
+    assert(!ids.has(id))
+    ids.add(id)
+    const r=byId.get(id),old=prior.get(id),span=historic.get(id)
+    assert(r&&old&&span&&!used.subarray(span.first,span.end).includes(1),'missing or duplicate '+id)
+    assert.equal(pitchStamp(old),q.stamp)
+    assert.deepEqual(corners(r[1],livePage),corners(span.r[1],livePage))
+    assert.deepEqual(r[1],old[1])
+    for(const k of [2,3,4,6,7,8,12])assert.deepEqual(r[k],span.r[k])
+    assert.deepEqual([r[3],r[4],r[12]],[q.wall,q.peak,q.pitch])
+    surface(r,livePage,old)
+    if(first){
+      const stale=[1,2,3,4,6,7,8,10,11,12,13,14].map(k=>{
+        const copy=old.slice()
+        if(k===1){copy[1]=old[1].slice();copy[1][0]++}
+        else if(k<9)copy[k]++
+        else copy[k]=[123]
+        return copy
+      })
+      const snapshot=structuredClone(stale)
+      applyPrimaryRoofs(i,j,stale)
+      assert.deepEqual(stale,snapshot)
+      p[span.first]^=1
+      assert(!oldEnvelopes(i,j,p,n)?.some(q=>q.r[0]===id))
+      p[span.first]^=1
+      first=false
+    }
+    stats.houses++
+    stats.newRidges+=q.implicit
+  }
+  stats.pages++
+}
+assert(stats.houses>0)
+console.log(stats)

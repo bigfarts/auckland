@@ -43,6 +43,10 @@ fn broken() -> f32 {
   return 1.0 - smoothstep(0.465, 0.814, scene.cloudCover);
 }
 
+fn convection() -> f32 {
+  return smoothstep(0.174, 0.422, scene.sunVector.y);
+}
+
 fn coupling() -> f32 {
   return (1.0 - smoothstep(0.042, 0.323, scene.sunVector.y)) *
          (1.0 - smoothstep(0.45, 0.77, scene.cloudCover));
@@ -80,12 +84,14 @@ struct Droplets {
 }
 
 fn smallDroplets(q: vec3f, billow: vec4f, lod: f32, evolution: f32, cool: f32,
-                 h: f32, structure: f32, connected: f32, cumulus: f32) -> Droplets {
+                 h: f32, structure: f32, connected: f32, cumulus: f32, updraft: f32) -> Droplets {
+  // Match the filter footprint to the scale of each octave. A step
+  // across a dense top can cover many strands of the smallest field.
   var fine = vec3f(yaw*q.xz, q.y) + cool*vec3f(0.124, 0.088, 0.082)*(billow.gra - vec3f(0.5));
   fine.z *= 1.0 + 0.437*cool;
-  let tufts = cells(fine*0.614 + vec3f(0.172, 0.684, 0.717-evolution*2.71), lod-1.501);
+  let tufts = cells(fine*0.614 + vec3f(0.172, 0.684, 0.717-evolution*2.71), lod-1.501 + 0.351*updraft);
   let curl = fine.yzx + 0.096*cool*(tufts.arg - vec3f(0.5));
-  let wisps = cells(curl*2.72 + vec3f(0.47-evolution*1.46, 0.563, 0.71), lod-0.216);
+  let wisps = cells(curl*2.72 + vec3f(0.47-evolution*1.46, 0.563, 0.71), lod-0.216 + 0.563*updraft);
   var erosion = (0.153+0.044*cool)*(tufts.r-0.49) + (0.129+0.035*cool)*(tufts.g-0.53) + 0.092*(tufts.a-0.53);
   erosion += (0.078+0.038*cool)*(wisps.r-0.57) + 0.062*(wisps.g-0.58) + 0.044*(wisps.a-0.552);
 
@@ -95,6 +101,12 @@ fn smallDroplets(q: vec3f, billow: vec4f, lod: f32, evolution: f32, cool: f32,
   let fringe = 1.0 - smoothstep(0.046, 0.192, abs(structure));
   let edge = 0.098*(tufts.g-0.522) + 0.059*(wisps.a-0.535);
   erosion += edge*fringe*cumulus;
+  // The two cellular channels describe nested billows. Weight them
+  // more strongly than the fine turbulence near a rising cap.
+  let lobe = 0.81*tufts.g + 0.19*tufts.a;
+  let cap = updraft*(0.28 + 0.27*height);
+  let rounded = 0.354*(lobe - 0.53) + 0.113*(tufts.r - 0.5) + 0.113*(wisps.a - 0.54);
+  erosion = mix(erosion, rounded, cap);
   erosion *= mix(0.63, 0.889, cool) + mix(0.37, 0.111, cool)*height;
   erosion *= 1.0 - connected*(0.266-0.182*height);
 
@@ -113,7 +125,7 @@ fn smallDroplets(q: vec3f, billow: vec4f, lod: f32, evolution: f32, cool: f32,
     if (wispy > 0.104) {
       let thread = fine + vec3f(0.026, 0.032, 0.019)*(wisps.agr - vec3f(0.5));
       let address = thread*vec3f(11.214, 11.214, 3.01) + vec3f(0.361, 0.719, 0.27-evolution);
-      let droplets = cells(address, lod-0.734);
+      let droplets = cells(address, lod-0.734 + 1.778*updraft);
       let liquid = dot(droplets.rga, vec3f(0.462, 0.263, 0.275));
       let curls = smoothstep(0.296, 0.752, liquid) - 0.5;
       erosion += (0.124 + 0.038*cumulus*fringe)*curls*wispy;
@@ -184,19 +196,23 @@ fn vapour(p: vec3f, lod: f32, detailed: bool) -> f32 {
   h = mix(h, condensation, connected*(0.721 - 0.552*smoothstep(0.118, 0.447, condensation)));
   let bank = (0.329+0.048*cool-0.148*lift) * pow(max(0.0, (h-0.19)*1.242), 1.87);
   let foot = 0.54 * (1.0 - smoothstep(-0.01 + 0.024*cool + 0.04*connected, 0.143 + 0.044*cool - 0.021*connected, h));
-  let structure = layer - bank - foot;
+  // Deep updrafts support taller domes than the surrounding cloud.
+  let updraft = connected*convection();
+  let tower = updraft*smoothstep(0.221, 0.672, h)*smoothstep(0.046, 0.22, layer);
+  let structure = layer - bank*(1.0 - 0.398*tower) - foot;
   if (structure < -0.108) { return 0.0; }
 
   let cumulus = connected * (1.0 - coupling());
   var droplets = Droplets(0.0, 1.0);
   if (detailed) {
     cool = max(cool, 0.754*broken());
-    droplets = smallDroplets(q, billow, lod, evolution, cool, h, structure, connected, cumulus);
+    droplets = smallDroplets(q, billow, lod, evolution, cool, h, structure, connected, cumulus, updraft);
   }
   var density = clamp((structure + droplets.erosion)*(5.81 + 1.94*connected) + 0.029, 0.0, 1.0);
   density *= mix(1.0, 0.748*droplets.optics*pow(density, 0.385), cool);
   density *= smoothstep(-0.108, -0.053, structure);
   density *= 1.0 + cumulus*(smoothstep(0.0, 0.358, density)*0.443 - 0.157);
+  density *= 1.0 + 0.127*updraft*smoothstep(0.1, 0.61, density);
   density *= smoothstep(-0.044, 0.042, h) * (1.0 - smoothstep(0.896, 1.012, h));
   return density;
 }

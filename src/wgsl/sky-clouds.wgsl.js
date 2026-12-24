@@ -119,15 +119,17 @@ fn milkyWay(ray: vec3f) -> vec3f {
 struct Visibility {
   tau: f32,
   upper: f32,
+  relief: f32,
 }
 
 fn firstBeam(p: vec3f, toward: vec3f, density: f32) -> Visibility {
   // Near samples retain the frayed boundary seen by the eye. Far samples
   // use wider footprints to integrate a soft penumbra.
   let fine = detailedView() && broken() > 0.217;
+  let near = vapour(p + toward*0.032, 0.16, true);
+  let lobe = vapour(p + toward*0.088, 1.58, fine);
   var direct = 0.014*density
-             + 0.043*vapour(p + toward*0.032, 0.16, true)
-             + 0.087*vapour(p + toward*0.088, 1.58, fine)
+             + 0.043*near + 0.087*lobe
              + 0.196*vapour(p + toward*0.227, 2.18, fine)
              + 0.394*vapour(p + toward*0.518, 1.16, false)
              + 0.524*vapour(p + toward*1.063, 1.63, false)
@@ -148,7 +150,10 @@ fn firstBeam(p: vec3f, toward: vec3f, density: f32) -> Visibility {
               + 0.196*vapour(p + vec3f(-0.028, 0.183, 0.055), 0.836, false);
     upper = exp(-depth*12.46);
   }
-  return Visibility(direct*opticalScale(), upper);
+  // The two nearest samples estimate how quickly the cloud thins
+  // towards the sun, even if a distant cell obscures the direct beam.
+  let slope = density - (0.42*near + 0.58*lobe);
+  return Visibility(direct*opticalScale(), upper, slope);
 }
 
 fn solarVisibility(p: vec3f, density: f32, h: f32, solarY: f32) -> Visibility {
@@ -158,11 +163,11 @@ fn solarVisibility(p: vec3f, density: f32, h: f32, solarY: f32) -> Visibility {
   let thickness = max(0.0, 1.0-h)*depthKm();
   let tau = thickness*opticalScale()*0.52 / max(0.146, solarY);
   let upper = exp(-5.0*thickness);
-  if (scene.cloudCover >= 0.926) { return Visibility(tau, upper); }
+  if (scene.cloudCover >= 0.926) { return Visibility(tau, upper, 0.0); }
 
   let brokenSky = firstBeam(p, scene.sunVector, density);
   let t = smoothstep(0.881, 0.926, scene.cloudCover);
-  return Visibility(mix(brokenSky.tau, tau, t), mix(brokenSky.upper, upper, t));
+  return Visibility(mix(brokenSky.tau, tau, t), mix(brokenSky.upper, upper, t), brokenSky.relief*(1.0-t));
 }
 
 fn dawnLight(sunlight: vec3f, dome: vec3f, visibility: Visibility,
@@ -204,14 +209,20 @@ fn layerLight(h: f32, level: f32, d: vec3f, sunlight: vec3f,
   // the local 45 m of droplets and the column above. The second
   // and third scattering orders need one and two additional flights
   // inside the cloud. The first beam can still light a thin rim.
-  let daylight = broken()*smoothstep(0.174, 0.422, scene.sunVector.y);
+  let daylight = broken()*convection();
   let escape = upper*exp(-0.045*opticalScale()*density);
   let retained = mix(1.0, 0.925*(1.0 - escape), daylight);
   let rim = upper*attenuation.x*(0.27 + 0.21*smoothstep(0.39, 0.94, mu));
   let primary = mix(1.48, 1.0 + rim, daylight);
   let weight = vec3f(forward*primary, 0.668*hg(0.292, mu)*retained,
                      0.389*0.07957747*retained*retained);
-  let direct = dot(attenuation, weight);
+  let relief = clamp(2.13*visibility.relief, -1.0, 1.0);
+  let backlit = smoothstep(0.493, 0.981, mu);
+  // Direct sunlight favours an exposed edge. Multiple bounces fill in
+  // the interior so its shape is lit more softly than the first beam.
+  let response = daylight*(0.313*relief - 0.225 - 0.354*backlit);
+  let phaseScale = vec3f(1.0) + response*vec3f(1.0, 0.73, 0.51);
+  let direct = dot(attenuation*phaseScale, weight);
   let bounce = dot(sunlight, vec3f(0.221, 0.69, 0.089));
   let floorLight = vec3f(0.134, 0.126, 0.128)*bounce;
   let dome = diffuseLight(h, scene.sunVector.y) * incidentSun() * 2.25;
@@ -324,13 +335,16 @@ fn bank(direction: vec3f, background: vec3f, through: f32, pattern: f32) -> SkyL
   }
 
   let km = end - start;
-  var count = min(envSteps, i32(14.0 + 10.0*sqrt(km) + km*2.4));
+  // Keep march planes continuous when the path changes by a fraction
+  // of a step. The last interval gets only its share of optical depth.
+  var divisions = min(f32(envSteps), 14.0 + 10.0*sqrt(km) + km*2.4);
   if (detailedView()) {
-    count = min(traceSteps, i32(29.0 + 22.0*sqrt(km) + km*4.5 + 18.0*smoothstep(0.277, 0.837, y)));
+    divisions = min(f32(traceSteps), 29.0 + 22.0*sqrt(km) + km*4.5 + 18.0*smoothstep(0.277, 0.837, y));
   }
-  count = max(12, i32(f32(count) * mix(0.347, 1.0, smoothstep(0.018, 0.721, through))));
-  let dither = pattern - 0.5;
-  let stepKm = km/f32(count);
+  divisions = max(12.0, divisions * mix(0.347, 1.0, smoothstep(0.018, 0.721, through)));
+  let count = i32(ceil(divisions));
+  let stepKm = km/divisions;
+  let dither = (pattern - 0.5)*0.619;
   let lod = max(0.0, log2(max(0.0001, stepKm)*88.71));
   var viewer = 1.0;
   var scatter = vec3f(0.0);
@@ -338,7 +352,8 @@ fn bank(direction: vec3f, background: vec3f, through: f32, pattern: f32) -> SkyL
   var direct = -1.0;
   for (var i = 0; i < traceSteps; i++) {
     if (i >= count || viewer < 0.008) { break; }
-    let t = start + stepKm*(f32(i) + 0.5 + dither*0.619);
+    let span = stepKm*min(1.0, divisions - f32(i));
+    let t = start + stepKm*f32(i) + span*(0.5 + dither);
     var p = observer + direction*t;
     p.y = altitude(observer.y, y, t);
     let density = vapour(p, lod, true);
@@ -354,12 +369,12 @@ fn bank(direction: vec3f, background: vec3f, through: f32, pattern: f32) -> SkyL
     }
     sun *= direct;
     let h = (p.y - base)/depthKm();
-    var visibility = Visibility(0.0, 1.0);
+    var visibility = Visibility(0.0, 1.0, 0.0);
     if (sun.g + sun.r > 0.009) {
       visibility = solarVisibility(p, density, h, solarY);
     }
     let light = layerLight(p.y, h, direction, sun, density, visibility);
-    let energy = viewer * (1.0 - exp(-density*stepKm*opticalScale()));
+    let energy = viewer * (1.0 - exp(-density*span*opticalScale()));
     scatter += energy*light;
     firstMoment += energy*t;
     viewer -= energy;

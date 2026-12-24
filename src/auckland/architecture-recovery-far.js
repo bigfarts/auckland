@@ -9,6 +9,7 @@ import {sites} from './architecture-recovery-sites.js'
 import {recovered} from './architecture-recovery-data.js'
 import {tierRows,tierStamp} from './architecture-tier-plan.js'
 import {returns} from './architecture-returns.js'
+import {primaryRoofs} from './architecture-primary.js'
 import {hipEnds} from './architecture-hips.js'
 import {shapeHash} from './architecture-clearance.js'
 import {pathBounds,hash} from './world.js'
@@ -31,12 +32,13 @@ function anchors(source){
   return records
 }
 
-export function oldEnvelopes(i,j,p,n,hips=hipEnds(i,j)){
+export function oldEnvelopes(i,j,p,n,hips=hipEnds(i,j),primary=primaryRoofs(i,j)){
   const stepped=tierRows(i,j)
   const page=sites[i+'_'+j]
   const fitted=returns(i,j)
-  if(!page&&!fitted&&!stepped&&!hips)return
+  if(!page&&!fitted&&!stepped&&!hips&&!primary)return
   const records=page?anchors(page):new Map()
+  if(primary)for(const q of primary.values())records.set(atGrade(q.key,q.base),q)
   if(hips)for(const q of hips.values())records.set(atGrade(q.key,q.base),q)
   if(fitted)for(const q of fitted)records.set(atGrade(q.key,q.base),q)
   if(stepped)for(const q of stepped.values())records.set(atGrade(q.key,q.base),q)
@@ -46,7 +48,7 @@ export function oldEnvelopes(i,j,p,n,hips=hipEnds(i,j)){
   const tint=k=>p[8*n+k]*65536+p[9*n+k]*256+p[10*n+k]
   const material=p.subarray(11*n,12*n)
   const rows=[]
-  const measured=!!(stepped||hips)
+  const measured=!!(stepped||hips||primary)
   let first=0
   for(let k=1;k<n;k++){
     const code=material[k-1]
@@ -79,7 +81,7 @@ export function oldEnvelopes(i,j,p,n,hips=hipEnds(i,j)){
     if(q.pitch){
       // The generator passes the surveyed ring itself to find a span.
       // At runtime verify its entire old AKV2 position stream instead.
-      if(code!==roof+128)continue
+      if(code!==(q.implicit?roof:roof+128))continue
       if(q.ring){
         if(q.ring.length!==ring.length||q.ring.some((v,t)=>v!==ring[t]))continue
       }else if(shapeHash(p,n,first,end-first)!==q.packed)continue
