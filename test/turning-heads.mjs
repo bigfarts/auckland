@@ -11,8 +11,9 @@ import {accessPaths} from '../src/auckland/streetscape-access.js'
 import {roadLayers} from '../src/auckland/paving.js'
 import {createKerbs} from '../src/auckland/streetscape-curbs.js'
 import {groundAt} from '../src/auckland/streetscape-height.js'
-import {markings} from '../src/auckland/streetscape-markings.js'
-import {junctions} from '../src/auckland/streetscape-survey.js'
+import {turnPaint,observedYield} from '../src/auckland/streetscape-turn-paint.js'
+import {markings,approaches} from '../src/auckland/streetscape-markings.js'
+import {junctions,survey as surveyRoads} from '../src/auckland/streetscape-survey.js'
 import {ringSigns,roundaboutIslands} from '../src/auckland/streetscape-islands.js'
 
 const {world,area,get}=district()
@@ -31,6 +32,56 @@ function mesh(x,z){
     stats.drains++
   }
   return b
+}
+
+// Collect the near and distant ground masks in the same metric frame.
+function strokes(sheet,b){
+  let dx=b?0:sheet.x,dz=b?0:sheet.z,lines,active,dash
+  const result=[]
+  const g={
+    save(){},restore(){},closePath(){},beginPath(){lines=[]},
+    translate(x,z){dx+=x;dz+=z},
+    setLineDash(p){dash=p.join()},
+    moveTo(x,z){lines.push(active=[]);this.lineTo(x,z)},
+    lineTo(x,z){active.push([x+dx,z+dz])},
+    stroke(){result.push([dash,lines])},
+    fill(){result.push(['triangle',lines])}
+  }
+  turnPaint(g,sheet,b)
+  return result
+}
+
+function controls(s,b){
+  const near=strokes(s,b)
+  assert.equal(near.length,6)
+  assert.deepEqual(near,strokes(s))
+  assert.deepEqual(strokes({...s,pavedCentres:[]},b),[])
+  const {posts}=surveyRoads(b,66)
+  const arms=approaches(posts,junctions(b,47))
+  assert.equal(arms.filter(a=>a.e.circle&&observedYield(world,a.e)).length,3)
+  const [u,v]=s.pavedCentres[0]
+  const cuts=markings(b).cuts.filter(p=>Math.hypot(p.x-u,p.z-v)<20)
+  assert.equal(cuts.length,6)
+  const tactile=b.batches.get('tactile').p
+  for(const {x,z} of cuts){
+    assert(Math.abs(sealDistance(world,x,z))<.01)
+    let best=Infinity
+    for(let i=0;i<tactile.length;i+=3){
+      best=Math.min(best,Math.hypot(tactile[i]+b.ox-x,tactile[i+2]+b.oz-z))
+    }
+    assert(best<.65,[x,z,best])
+  }
+  for(const [kind,paths] of near){
+    for(const path of paths)for(let k=1;k<path.length;k++){
+      const [x,z]=path[k-1],[u,v]=path[k]
+      const steps=Math.ceil(Math.hypot(u-x,v-z)/.18)
+      for(let i=0;i<=steps;i++){
+        const d=-sealDistance(world,x+(u-x)*i/steps,z+(v-z)*i/steps)
+        assert(d>.17,[kind,x,z,d])
+        if(kind==='1,1')assert(d>.35&&d<.65,d)
+      }
+    }
+  }
 }
 
 function graph(roads){
@@ -125,6 +176,7 @@ for(const [key,[roads,rings,markers,centres]] of Object.entries(survey)){
       extent=Math.max(extent,Math.hypot(points[k]+b.ox-x,points[k+2]+b.oz-z))
     }
     assert(Math.abs(extent-r+.23)<.01)
+    controls(s,b)
     stats.centres++
   }
 }

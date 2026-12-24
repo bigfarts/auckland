@@ -62,6 +62,7 @@ import {druryMarkings} from './station-drury-markings.js'
 import {terracePaint} from './terrain-parking-paint.js'
 import {deck} from './airport-finish.js'
 import {hardstandTypes,apronFinish,courtFinish,thresholdFinish} from './streetscape-hardstand.js'
+import {turnPaint} from './streetscape-turn-paint.js'
 import {footwaySides,footwayOffset,footwayWidth} from './streetscape-verge.js'
 import {accessPaths,forecourts,forecourtBays} from './streetscape-access.js'
 import {edenPaint,lanesAcross,markings,medianLine} from './streetscape-markings.js'
@@ -434,6 +435,7 @@ export function raster(b,size,groundHeight=null){
     if(weather)weather(g)
     if(paint)lanes()
     centrePaint(g,x,z,b)
+    turnPaint(g,owner,b)
     if(paint)recessMarks(g,owner,WHITE,b)
     reservedPaint(g,b)
     if(paint){

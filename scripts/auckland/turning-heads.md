@@ -63,6 +63,23 @@ scheme or short names such as `BA31_3631.laz`. It uses local files only.
    clearance, every participating lane signature and the original markers.
    New source geometry disables the whole dependent edit on that sheet.
 
+## Registered markings
+
+The priority lines, hatching and give-way triangles in
+`src/auckland/streetscape-turn-paint-data.js` follow the 15 cm urban
+aerial sample at the three-way junction. High-intensity ground returns
+confirm the painted splitter positions. Each triangle records its tip
+and the midpoint of its base. Broken yellow runs use curves offset
+44–55 cm into the seal along the two southern returns and around the
+western bulb. Stroke weights, lengths and dash phases are estimates.
+The same data drives the near and distant surfaces. The identified
+incoming approaches skip their generic markings only on an exact
+match to the verified paved centre.
+
+The six ramp anchors intersect OSM crossing ways 1220423615–1220423617
+with the new kerbs. The model uses the standard local tactile width.
+The marking and crossing control data is also available under ODbL 1.0.
+
 ## Sources
 
 © OpenStreetMap contributors, ODbL 1.0, for roads, footways and tagged

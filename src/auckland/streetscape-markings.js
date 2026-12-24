@@ -1,3 +1,4 @@
+import {observedYield,observedRamp} from './streetscape-turn-paint.js'
 import {controlCentre} from './streetscape-control-line.js'
 // World-space road paint. Use the same directed approaches as the traffic
 // graph. Positive local y is back up the approach and x < 0 is the near lane.
@@ -400,6 +401,8 @@ function planCrossings(b,points,posts,nodes,arms){
   for(const p of zebras(b,points,posts))add(p.x,p.z,p.tx,p.tz,p.half,'zebra',p.road,0,p)
   for(const p of points){
     if(p.k!==2||p.note==='zebra')continue
+    const ramp=observedRamp(b.region,p.x,p.z)
+    if(ramp){add(...ramp,'plain');continue}
     const a=b.region.roadAt(p.x,p.z,3.42,usableRoad,true)
     if(!a||a.road.flags&64||b.region.motorways?.ids.has(a.road.id))continue
     const {x,z,road:{tx,tz,half}}=a
@@ -456,6 +459,7 @@ function paintedPocket(g,a,plan,clear){
 
 function approach(g,b,a,clear){
   const {e,distance,kind,length,axis}=a
+  if(e.circle&&kind==='yield'&&observedYield(b.region,e))return
   const measured=kind==='signal'&&measuredApproach(a.j,e)
   if(measured?.centrePocket)return paintedPocket(g,a,measured,clear)
   const {width,n,flags}=e

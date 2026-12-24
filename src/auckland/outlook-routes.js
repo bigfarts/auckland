@@ -5,6 +5,7 @@ import {lanesAcross} from './streetscape-markings.js'
 import {driveFinish} from './streetscape-drive-finish.js'
 import {sealedPath} from './streetscape-path-finish.js'
 import {strokeWalk} from './streetscape-sections.js'
+import {turnPaint} from './streetscape-turn-paint.js'
 import {footwaySides,footwayOffset,footwayWidth} from './streetscape-verge.js'
 import {unpackSheet} from './archive.js'
 import {cutoutCover} from './parking-cutouts.js'
@@ -133,6 +134,7 @@ export function roadPage(raw,n,integrated=false){
     g.stroke()
     g.clip('evenodd')
     centrePaint(g,s.x,s.z)
+    turnPaint(g,s)
     g.lineCap='butt'
     const drawn=new Set(),shoulders=new Set()
     for(const [id,k,size,lanes,flags,speed,name,path] of roads){
