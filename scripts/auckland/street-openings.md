@@ -51,10 +51,10 @@ their collisions. The walking worker tests the longest crossing of each
 plan in both directions on three tracks, for a combined 1,676 m of
 crossings counted once. The standard approach here extends 10 cm past
 each old wall. The seven initial regression cases also have 1.4 m
-approaches. Unrelated barriers can persist beyond these passages. In
-particular a surveyed building on the Northern Pathway and a plan next
-to an address on Hapori Whānui Lane require further evidence. The test
-does not certify an entire route.
+approaches. Unrelated barriers can persist beyond these passages. The
+[street replacement survey](street-replacements.md) later resolved the
+former warehouse on Northern Pathway and the terrace site on Hapori
+Whānui Lane. These tests do not certify entire routes.
 
 There are 158 matching, unclaimed historical meshes. Three small sheds
 were absent from the original distant export. Verify the signatures of

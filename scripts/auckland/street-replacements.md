@@ -1,9 +1,9 @@
 # Buildings at mapped street crossings
 
-The [reviewed sites](street-replacements.json) cover 30 street and path
-crossings on 21 walking sheets. Thirty-two 2017 LINZ plans and three
+The [reviewed sites](street-replacements.json) cover 32 street and path
+crossings on 23 walking sheets. Thirty-four 2017 LINZ plans and three
 inferred shapes formerly occupied these sites. Twenty-three sites retain
-34 separately mapped buildings. The remaining seven have paved access,
+34 separately mapped buildings. The remaining nine have paved access,
 parking or open verges in place of the older structures.
 
 ## Evidence and limits
@@ -21,12 +21,13 @@ Each site was inspected against the 15 cm overview of the Auckland
 2024–25 urban aerial survey. Additional 7.5 cm crops were checked on the
 three sites above. The original unnamed LINZ outlines are compared with
 the archived decimetre rings. The maximum allowed boundary disagreement
-is 75 mm. An inferred shape can only be retired as part of a reviewed
+is 75 mm, measured after replaying the original exterior simplification
+for two curved outlines. An inferred shape can only be retired as part of a reviewed
 group with overlapping current buildings. The checks protect address
 points, existing measured roofs, entrances, servicing information,
 previous registrations and adjacent structures. An open site also
-requires no OSM building near the archive shape, no address within 80 cm
-of it, a through route and independent laser confirmation. No bridge,
+requires no OSM building near the archive shape, no address on the source sheet within
+80 cm of it, a through route and independent laser confirmation. No bridge,
 tunnel, covered route or address record was removed.
 
 The replacement rings use closed, mapped building ways. Each site's
@@ -55,6 +56,32 @@ across through routes with parking, planting and street obstacles loaded.
 It also changes a road layer, a prior building, an address, a neighbour
 and the skyline data separately to check that stale registrations fail
 as whole groups.
+
+## Bridge approach and curved outlines
+
+At Northern Pathway and Parish Drive the source rings have curved returns.
+The earlier export [simplified](buildings.py) exteriors by 14 cm before
+decimetre quantisation. Replaying this step brings the discrepancy down
+from 141 to 50 mm at the former warehouse and from 119 to 58 mm at the
+former house. Both sites were also reviewed at the native 7.5 cm scale.
+
+The old hall at Northern Pathway crosses 75.09 m of ground path and
+5.15 m of the bridge. All 151 cells in the path transect lie within
+47 mm of the terrain. The raised returns at the north end join the
+elevated approach. The address point inside the former site lies on the
+adjacent sheet, over 30 m from the old centroid. The aerial image shows
+open hardstand there. All sampled heights within three metres of the
+point agree with the ground within ten centimetres. The address remains
+in its original position. The test verifies the duplicated road clips,
+address, surveyed deck and lower terrain independently, then walks across
+the abutment. The correction leaves the bridge and adjoining busway intact.
+
+For these additional sites the LINZ check also stores the unsimplified
+ring error. The final field records the SHA-256 of the native blocks
+in the [estate survey](estate_grounds.py) order. On a bridge approach
+it includes the adjacent sheet, duplicate clip stamp, raised way and
+stamp, and a digest of the adjoining address records. The cached
+outlines.json must contain all 34 historical IDs.
 
 ## Sources
 

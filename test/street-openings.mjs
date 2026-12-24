@@ -102,6 +102,20 @@ assert(metres>1500&&probes>60000)
 
 // The aerial still shows two large roofs despite completely flat laser
 // samples. Other controls are a measured house and a plan near an address.
-for(const [key,id] of [['10_27',4171406],['10_28',4171409],['-8_-6',3657579],['-8_-6',3657996]])
+for(const [key,id] of [['10_27',4171406],['10_28',4171409],['-8_-6',3657579]])
   assert(get(key).b.some(r=>r[0]===id))
+
+// The street test alone must still preserve the plan near an address.
+// A later survey registered all four adjoining roofs behind the parking
+// bays, replacing it in the complete sheet only.
+{
+  const raw=read('sheets/-8_-6')
+  const before=JSON.parse(raw.subarray(-raw.readUInt32LE(16)))
+  openGround(-8,-6,before)
+  assert(before.b.some(r=>r[0]===3657996))
+  const after=get('-8_-6').b
+  assert(!after.some(r=>r[0]===3657996))
+  for(const id of [-1123767369,-1123767370,-1123767371,-1123767409])
+    assert.equal(after.filter(r=>r[0]===id).length,1)
+}
 console.log({plans:seen.size,spans,checks,kept,metres,probes,maxStep})

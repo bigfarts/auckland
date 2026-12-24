@@ -1,0 +1,26 @@
+# Verifying three building positions near Couldrey Crescent
+
+The positions below are translations of existing OpenStreetMap outlines. Each change preserves the original ID, vertex order, wall lengths, roofing and ground datum. Where the archive has a surveyed roof profile, the viewer rebases its local reference so the measured ridge stays at its original world coordinates.
+
+| OSM way | East / south (m) | 1 m surface fit, before → after | Projected eave contrast, before → after |
+|---|---|---|---|
+| [886342452](https://www.openstreetmap.org/way/886342452) | +1.8 / +0.7 | .858 → .980 | .142 → .537 |
+| [1106729308](https://www.openstreetmap.org/way/1106729308) | −0.2 / +1.0 | .919 → .974 | .289 → .496 |
+| [1106771052](https://www.openstreetmap.org/way/1106771052) | −0.1 / +1.1 | .928 → .967 | .121 → .739 |
+
+A 1 m surface scan proposed misplaced roofs. The final fit uses classified laser returns directly. First roof hits above the local terrain favour the interior. Low ground hits favour the exterior. A shared eave margin is a nuisance parameter and never enlarges the outline. Scoring on a 10 cm grid gives the exact stored translation. Holding out each of five interleaved groups of 2.3 m ground squares kept the alternative estimates within 23 cm, 10 cm and 20 cm of the chosen positions respectively. The table’s surface scores use area-weighted roof occupancy. They share the 2024 laser acquisition with the raw returns.
+
+For the photo check, the target and proposed plan were masked while fitting the apparent displacement of nearby roofs per metre of height. Each target edge was then projected using heights from its own nearby laser returns. Directional contrast was measured along the projected edges and compared with the unchanged plan using the same projection. Five of seven, seven of eight and nine of nine sufficiently sampled edges had strong contrast at the new locations. These numbers measure roof alignment. Overhang, partial coverage and the single dominant laser pass limit claims about the underlying wall planes. A 10 cm storage increment does not establish 10 cm survey accuracy.
+
+## Reproduction
+
+[alignment-returns.json](alignment-returns.json) rows hold the sheet name, signed viewer ID, original structure stamp and east/south translation in decimetres. Use a local cache containing the two point files and the DEM below. The offline Python check needs NumPy, OpenCV, Shapely, rasterio, laspy and lazrs. Use the original unadjusted checkout as BASE for registration. The merged table preserves existing entries.
+
+```sh
+python3 scripts/auckland/alignment-returns.py CACHE
+node scripts/auckland/refit-shifts.mjs --baseline=BASE --moves=scripts/auckland/alignment-returns.json --work=WORK
+cmp WORK/merged/architecture-alignment-data.js src/auckland/architecture-alignment-data.js
+node test/architecture-infill.mjs --alignment
+```
+
+The 2024 [Auckland Part 1 LiDAR](https://doi.org/10.5069/G9HH6H8T) files [AZ31 4941](https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_AZ31_2024_1000_4941.laz) and [AZ31 4942](https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_AZ31_2024_1000_4942.laz) are from OpenTopography. Copyright in the underlying dataset from which this work has been derived is owned by Regional Software Holdings Ltd (RSHL). The Ministry for the Environment, RSHL and Toitū Te Whenua Land Information New Zealand provided the dataset under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Use [2024 DEM](https://nz-elevation.s3.ap-southeast-2.amazonaws.com/auckland/auckland-part-1_2024/dem_1m/2193/collection.json) and DSM sheet AZ31_10000_0505. The [2024–25 urban photographs](https://data.linz.govt.nz/layer/121752-auckland-0075m-urban-aerial-photos-2024-2025/) are from Auckland Council via LINZ, CC BY 4.0. Outlines © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. No photographs or point files are bundled with the viewer.

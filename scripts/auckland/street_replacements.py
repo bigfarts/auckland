@@ -14,7 +14,7 @@ import rasterio as rio
 import shapely as sh
 import tifffile
 
-from estate_grounds import alignment, check_history
+from estate_grounds import alignment, check_history, native
 from open_ground import signature
 from open_paving import outlines, sheet
 from replacement_sites import TYPES, envelope, ridge
@@ -130,11 +130,72 @@ def check_routes(page, guard, old, new, origin):
     return target
 
 
+def shortened_boundary(feature, old, r, origin):
+    # Reproduce the original buildings.py exterior simplification before
+    # measuring the 75 mm agreement threshold on curved source outlines.
+    ring, = feature['geometry']['rings']
+    xy = (np.asarray(ring) - [1756000, 5919600]) * [1, -1]
+    source = sh.Polygon(xy)
+    assert source.is_valid and source.intersection(old).area > .99 * source.union(old).area
+    gap = round(1000 * source.hausdorff_distance(old))
+    assert 75 < gap <= 210
+    reduced = cv2.approxPolyDP((xy[:-1] - origin).astype('f4'), .14, True)[:, 0]
+    xyz = (reduced.astype(float) + origin) * [1, -1] + [1756000, 5919600]
+    simplified = dict(feature, geometry=dict(rings=[xyz.tolist()]))
+    date, chord = check_history(r[0], simplified, old)
+    return [date, chord, gap]
+
+
+def bridge_approach(check, page, origin, old, guard, line, x, z, depth, corridor):
+    # The same approach can be clipped into two pages. The address is a
+    # surveyed land point, on the adjoining page, outside the busway.
+    key, stamp, deck, layer, address = check
+    adjacent = sheet(key)
+    offset = np.asarray(key.split('_'), int) * 1200
+
+    def route(rows, offset, way, digest, raised):
+        r, = [r for r in rows['r'] if r[0] == way and
+              signature([r[1], r[2], r[4], len(r[7]), *r[7]]) == digest]
+        assert r[6] and (r[4] & 14) == (2 if raised else 0)
+        return sh.LineString(np.reshape(r[7], (-1, 2)) * .05 + offset)
+
+    copy = route(adjacent, offset, guard[0], stamp, False)
+    bridge = route(page, origin, deck, layer, True)
+    assert line.equals_exact(copy, .001) and line.distance(bridge) < .001
+    assert old.intersection(bridge).length > 4 and old.intersection(line).length > 70
+    assert corridor.sum() > 130 and np.max(abs(depth[corridor])) < .05
+    points = [r for r in adjacent['d'] if old.distance(sh.Point(offset + r[:2])) <= .8]
+    assert sha256(json.dumps(points, separators=(',', ':')).encode()).hexdigest() == address
+    record, = points
+    pt = sh.Point(offset + record[:2])
+    assert pt.distance(old.centroid) > 30 and pt.distance(line) > 10
+    near = sh.contains_xy(pt.buffer(3), x, z)
+    assert near.sum() >= 24 and np.max(abs(depth[near])) < .1
+    # Separate the elevated span by connectivity to the exterior. No
+    # isolated core comparable to an occupied building may be discarded.
+    high = depth > 2.15
+    inside = sh.contains_xy(old, x, z)
+    count, labels = cv2.connectedComponents(high.astype('u1'))
+    joined = np.bincount(labels[~inside], minlength=count)[labels] >= 100
+    assert (inside & high & ~joined).sum() <= 8
+    assert (inside & high & joined).sum() >= 130
+
+
 def fit_site(item, survey, imagery, features, ways):
-    key, ids, mapped, shift, guard, tile, digest, photo, scores, route, checks, probes, dates, _ = item
+    key, ids, mapped, shift, guard, tile, digest, photo, scores, route, checks, probes, dates, _ = item[:14]
+    detail = item[14] if len(item) > 14 else None
     origin = np.asarray(key.split('_'), int) * 1200
     old_rows = prior(key, ids)
-    assert [list(check_history(r[0], features[r[0]], p)) for p, r in old_rows if r[0] > 0] == dates
+    if detail:
+        (p, r), = old_rows
+        assert not mapped and r[0] > 0 and r[5] == 0
+        assert [shortened_boundary(features[r[0]], p, r, origin)] == dates
+        reader = alignment.api.Native(imagery.path, imagery.remaining)
+        assert native(reader, imagery.path.parent, key, [r[0]] + [None]*7 + [r[1]]) == detail[0]
+        imagery.used += reader.used
+        imagery.remaining -= reader.used
+    else:
+        assert [list(check_history(r[0], features[r[0]], p)) for p, r in old_rows if r[0] > 0] == dates
     old = sh.union_all([p for p, _ in old_rows])
     assert math.hypot(*shift) <= 24 and photo
     paths, plans = [], []
@@ -183,7 +244,12 @@ def fit_site(item, survey, imagery, features, ways):
     assert [gap, round(float(low[corridor].mean()), 3), int(corridor.sum())] == route
     if new.is_empty:
         assert old.buffer(-.45).intersection(line).length > 4
-        assert low[start].mean() > .75 and high[start].mean() < .01 and low[corridor].mean() > .9
+        assert low[start].mean() > .75 and low[corridor].mean() > .9
+        if detail and len(detail) > 1:
+            assert old_rows[0][1][6] == 6 and low[start].mean() > .91 and high[start].mean() < .05
+            bridge_approach(detail[1], page, origin, old, guard, line, x, z, depth, corridor)
+        else:
+            assert high[start].mean() < .01
     else:
         changed = inside ^ start
         assert scores == [int(np.count_nonzero(sample & changed & (high != pred)))

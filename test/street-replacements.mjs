@@ -1,6 +1,8 @@
 // Check the original route, addresses, packed skyline and detailed walking mesh.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+import {addresses} from '../src/auckland/architecture-front.js'
 import {gunzipSync} from 'node:zlib'
 import {district} from './district.mjs'
 import {districtHeights} from './district-heights.mjs'
@@ -71,6 +73,42 @@ function crossing(s,old,road){
   if(!end&&inside>20)walk.walk(s,old,road,1.2,.12)
 }
 
+// An old industrial plan spans the end of a real bridge and the
+// beginning of a path clipped into two sheets. Traverse it as one line.
+function approach(s,old,road,[key,stamp,deck,layer,digest]){
+  const other=get(key)
+  const duplicate=other.r.find(r=>r[0]===road[0]&&laneStamp(r)===stamp)
+  const raised=s.r.find(r=>r[0]===deck&&laneStamp(r)===layer)
+  assert(raised[4]&2)
+  assert.equal(raised[6],road[6])
+  assert.deepEqual(duplicate[7].map((v,i)=>v+20*(i%2?other.z-s.z:other.x-s.x)),road[7])
+  assert.deepEqual(raised[7].slice(-2),road[7].slice(0,2))
+  const joined=road.slice()
+  joined[7]=[...raised[7].slice(0,-2),...road[7]]
+  walk.walk(s,old,joined,79,1.5)
+  const original=new Region()
+  original.tiles.set(s.i+'_'+s.j,{i:s.i,j:s.j,x:s.x,z:s.z,b:[old]})
+  const rows=other.d.filter(([x,z])=>original.blocked(other.x+x,other.z+z,.8))
+  assert.equal(createHash('sha256').update(JSON.stringify(rows)).digest('hex'),digest)
+  const [[a,b,number,street]]=rows
+  const x=other.x+a,z=other.z+b
+  assert([...addresses(world,x,z,1)].some(r=>r.x===x&&r.z===z&&r.number===number&&r.street===street))
+  assert(!world.blocked(x,z,.8))
+  let above=0
+  for(let i=0;i<raised[7].length;i+=2){
+    const x=s.x+raised[7][i]*.05,z=s.z+raised[7][i+1]*.05
+    if(Math.abs(z-(s.z+road[7][1]*.05))>100)continue
+    const grade=world.terrain(x,z)
+    const span=world.bridges.at(x,z,grade,null,.08,{id:deck})
+    assert(span?.route.id===deck)
+    if(span.height>grade+7){
+      assert.notEqual(world.bridges.at(x,z,grade,grade)?.route.id,deck)
+      above++
+    }
+  }
+  assert(above>1)
+}
+
 function meshes(s,r,far,observations){
   const {x,z}=pathBounds(r[1],.1,s.x,s.z)
   area(x,z,115)
@@ -129,6 +167,7 @@ for(const [key,data] of Object.entries(passagePages)){
   for(const [previous,rows,,guard] of groups){
     const id=previous[0][0]
     const [tile,old,ways,,route,,,,[a,b,c,d],[gap,grade],evidence,points]=sites.get(id)
+    const approachCheck=sites.get(id)[14]?.[1]
     sites.delete(id)
     assert.equal(tile,key)
     assert.deepEqual(route,guard.slice(0,2))
@@ -152,7 +191,9 @@ for(const [key,data] of Object.entries(passagePages)){
       const conflict={first:start,end:start+count}
       assert(!passageOutlook(s.i,s.j,p,n,size,[conflict]).some(c=>c!==conflict&&previous.some(q=>q[2]===c.first)))
     }
-    crossing(s,original.b.find(r=>r[0]===id),road)
+    const source=original.b.find(r=>r[0]===id)
+    crossing(s,source,road)
+    if(approachCheck)approach(s,source,road,approachCheck)
     const span=spans.find(q=>q.first===first)
     const farRows=span.r?[span.r,...span.parts||[]]:[]
     assert.equal(farRows.length,rows.length)
