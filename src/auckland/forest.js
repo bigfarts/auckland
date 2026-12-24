@@ -49,8 +49,10 @@ function highMast(b,t,y){
 // neighbouring hedge. Bound the width of the raised crown against its
 // live depth. Keep the original top, root and lean, and never enlarge
 // the directional envelope already fitted to a building or road.
+// Isolated classified returns already exclude neighbouring hedges. Keep
+// the measured spread after the usual clearance and branch fitting.
 function juvenileSpan(t){
-  if(!t.raised||t.h>=4.851||t.deck||t.pit!==undefined)return t
+  if(t.classified||!t.raised||t.h>=4.851||t.deck||t.pit!==undefined)return t
   const form=treeForm(t)
   if(form!=='road-young'&&form!=='road-standard')return t
   const age=Math.max(0,t.h-3.27)

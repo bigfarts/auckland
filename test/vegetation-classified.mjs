@@ -7,6 +7,9 @@ import {PlantingSite,resolvedTrees} from '../src/auckland/vegetation-sites.js'
 import {sealDistance} from '../src/auckland/road-footprint.js'
 import {touchesFurniture} from '../src/auckland/vegetation-furniture.js'
 import {missingCanopies} from '../src/auckland/vegetation-recovery.js'
+import {fittedTree} from '../src/auckland/forest.js'
+import {treePacket} from '../src/auckland/vegetation-packet.js'
+import {canopyCell} from '../src/auckland/canopy-light.js'
 import {forest} from '../src/auckland/outlook-build.js'
 import {bakeTrees} from '../scripts/auckland/canopy-bake.mjs'
 import {amendedCanopy} from '../src/auckland/canopy-changes.js'
@@ -32,8 +35,19 @@ function checkWalk({world,area},row){
   const nearby=[...resolvedTrees(site,7)].filter(t=>Math.hypot(t.x-x,t.z-z)<2)
   assert.equal(nearby.length,1,'Missing or duplicate tree at '+[x,z])
   const [t]=nearby
-  assert(t.recovered&&Math.abs(t.y-y)<.006)
+  assert(t.classified&&t.recovered&&Math.abs(t.y-y)<.006)
   assert.deepEqual([t.x,t.z,t.h,t.rx,t.rz],[x,z,h,rx,rz])
+
+  // Measure the actual horizontal transform. The clearance solver can
+  // rotate and prune it while leaving the nominal radii untouched.
+  const tree=fittedTree(site,t)
+  const [{form,data:m}]=treePacket([tree],1)
+  if(form==='road-young'||form==='road-standard'){
+    const area=Math.abs(m[0]*m[10]-m[2]*m[8])/(rx*rz*.259**2)
+    assert(area>.8&&area<1.001,'Distorted measured crown at '+[x,z])
+    const opacity=day=>canopyCell(tree,day,1.23,h*rx*rz)>>>24
+    assert(opacity(193)>0&&opacity(193)<opacity(46),'Deciduous winter skeleton')
+  }
 }
 
 // Both an old page with recovery and the regenerated page must show

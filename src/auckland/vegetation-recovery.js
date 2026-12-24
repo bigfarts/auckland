@@ -32,7 +32,7 @@ const pages=new Map()
 
 // Additional inferred cores carry the checked root coordinates only if
 // the crown centre lies over a path. Retain the measured tip in both LODs.
-for(const [u,v,h,rx,rz,y,bx,bz] of crowns.concat(canopyRows,surveyCrowns)){
+for(const rows of [crowns,canopyRows,surveyCrowns])for(const [u,v,h,rx,rz,y,bx,bz] of rows){
   const [x,z,g]=bases.get(u+','+v)??[bx??u,bz??v,y]
   const index=page(Math.floor(x/1200),Math.floor(z/1200))
   if(!pages.has(index))pages.set(index,[])
@@ -43,7 +43,7 @@ for(const [u,v,h,rx,rz,y,bx,bz] of crowns.concat(canopyRows,surveyCrowns)){
   const scale=Math.min(1,1.08*h/Math.max(rx,rz))
   const tilt=bx!==undefined?1:Math.min(1,h*.101/Math.max(.01,Math.hypot(x-u,z-v)))
   pages.get(index).push({x,z,y:g,h,rx:rx*scale,rz:rz*scale,form,kind:1,
-    dx:(u-x)*tilt,dz:(v-z)*tilt,key,light:8+key%4,recovered:true})
+    dx:(u-x)*tilt,dz:(v-z)*tilt,key,light:8+key%4,recovered:true,classified:rows===surveyCrowns})
 }
 
 export function recoverStems(b,pad,trees){
