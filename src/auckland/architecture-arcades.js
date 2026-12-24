@@ -343,6 +343,17 @@ function fasciaPanel(b,t,w,y,ht,z,boardCol,sign,letter,label,seed,large,unit,dai
   const end=r-(unit.mitreRight?unit.mitreRight*front+.052:0)
   const free=end-start
   if(free<.833)return
+  if(unit.fascia){
+    const q=unit.fascia
+    const words=q.lines===2?name.split(/ (?=& )/):[name]
+    const x=start+free*(q.start+q.end)*.5
+    const h=ht*(words.length>1?.458:.843)
+    for(const [i,text] of words.entries()){
+      const v=y+h*(.5*(words.length-1)-i)*.951
+      b.label(text,x,v,front+.009,free*(q.end-q.start),h,letter,boardCol,'vinyl')
+    }
+    return
+  }
   const enamel=dairy&&alpha
   const height=enamel?Math.min(ht*.941,free*.91/(.386*name.length)):ht*(tall?.958:.866)
   const width=clamp(name.length*height*(enamel?.551:large?.504:.461)+.188,.739,free*.91)
@@ -403,7 +414,7 @@ export function display(b,unit,cap,low,p,a,k,room=false,wall){
     unit.access&&w<=14&&a.retail
   const heritage=p.podium===4||p.podium===8
   const dark=heritage?0x392d24:0x272c2f
-  const metal=a.frame??((seed&1)||!shop?p.trim:heritage?0x503e30:0x7d8081)
+  const metal=unit.fascia?.frame??a.frame??((seed&1)||!shop?p.trim:heritage?0x503e30:0x7d8081)
   const depth=a.depth??Math.min(a.clear,shop?(heritage?2.58:2.318):1.169)
   const canopy=!short&&depth>.59&&(shop||!!label||!k)
   const head=short?cap-.019:a.head==null?base+clamp(h-.53,2.04,shop?2.79:3.24):clamp(a.head,base+2.116,cap-.14)
@@ -451,7 +462,7 @@ export function display(b,unit,cap,low,p,a,k,room=false,wall){
     const rail=frame>2.43&&(heritage||seed%5!==1)
     const barHeight=base+Math.min(frame-.169,seed%6===4?2.46:split-base)
     const corner=dairy||stock===1&&p.role==='corner'
-    const fasciaColour=corner?kickColour(seed):stock===5||stock===7?0xc0c4b9:dark
+    const fasciaColour=unit.fascia?.plinth??(corner?kickColour(seed):stock===5||stock===7?0xc0c4b9:dark)
     const tiled=p.characterRow?seed%4!==2:heritage&&seed%5===1
     const estate=label&&(/estate|realty|barfoot|harcourts|bayleys|ray white|LJ Hooker|Harcourts/i.test(label.name)||label.detail==='estate_agent')
     for(let i=0;i<count;i++){
@@ -470,8 +481,13 @@ export function display(b,unit,cap,low,p,a,k,room=false,wall){
       board(b,l,r,toe,top,.177,tiled&&!dairy?shade(sign,.637):fasciaColour,.489)
       if(!detail)continue
       bar(b,l+.023,r-.023,top,.052,.232,metal)
-      const occupied=printWindow(b,l,r,base,barHeight,seed,unit,stock,estate,i,entry,count,sign,metal,top)
-      if(corner)shopKick(b,l+.004,r-.004,kick,top,seed)
+      const occupied=printWindow(b,l,r,base,barHeight,seed,unit,stock,estate,i,entry,count,sign,metal,
+        unit.fascia?.strip?Math.max(top,base+.99):top)
+      if(unit.fascia?.strip&&top<base+.62){
+        board(b,l+.033,r-.033,top+.024,base+.674,.085,0x9cb1b2)
+        board(b,l+.033,r-.033,base+.674,base+.965,.085,unit.fascia.strip)
+      }else if(unit.fascia?.plinth)bar(b,l+.026,r-.026,top-.049,.059,.195,metal)
+      else if(corner)shopKick(b,l+.004,r-.004,kick,top,seed)
       else if(tiled&&p.characterRow)tileBase(b,l+.006,r-.006,kick,top,seed)
       else if(tiled){
         for(let j=1;j<4;j++){

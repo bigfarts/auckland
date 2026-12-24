@@ -13,6 +13,7 @@ import {loggia,entries,crossGable} from './architecture-survey-arcade.js'
 import {surveyFrontage} from './architecture-survey-front.js'
 import {marketVenue} from './architecture-market-venue.js'
 import {containerShell} from './architecture-container.js'
+import {surveyedRow} from './architecture-shop-shell.js'
 import {retractableShell} from './architecture-retractable.js'
 
 function scheme(m,base,lines,profileData){
@@ -217,6 +218,7 @@ export function surveyShell(b,m,outline,lines,base,p){
   if(m.r[6]===3||p?.special||p?.hall)return false
   if(m.id===4034183&&marketVenue(b,m,outline,lines,base))return true
   if(m.r[6]===4&&containerShell(b,m,outline,lines,base))return true
+  if(m.r[6]===4&&surveyedRow(b,m,p))return true
   if(m.r[6]===11&&retractableShell(b,m))return true
   const roof=surveyRoof(m)
   if(!roof)return false

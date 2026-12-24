@@ -1206,6 +1206,19 @@ The orientation of the shopping rows on Wingate Street and Sunnynook Road also u
 Shop approaches and shared parking courts
 The shop entrances are estimates from the mapped buildings and businesses. The viewer joins them to mapped paths and car parks using the LINZ aerial imagery and elevation data credited above. The survey uses 60 cm samples and accounts for shadows cast by awnings. Concrete joints, surface finishes and gaps in inferred parcel fencing are reconstructions. The angled court at Rocklands uses Auckland Council aerial tile BA31 4250.
 
+Sections of 63 Williamson Avenue and 638 and 706 Dominion Road use the 2024 DSM and building data credited above. The adapted street observations in src/auckland/architecture-shop-colours.js estimate paint, window groups and awning profiles. These numerical observations are shared under CC BY-SA 4.0. See scripts/auckland/shop-plates.md for image IDs and limitations. No photographs or sponsor artwork are redistributed.
+KartaView contributor 17953 and Grab, 9 November 2017
+https://kartaview.org/details/3673537/29
+https://kartaview.org/details/3673537/30
+KartaView contributor 40982 and Grab, 4 December 2020
+https://kartaview.org/details/3315569/51
+https://kartaview.org/details/3315569/56
+https://kartaview.org/details/3315569/63
+https://kartaview.org/details/3315569/98
+https://kartaview.org/details/3315569/99
+https://kartaview.org/terms
+https://creativecommons.org/licenses/by-sa/4.0/
+
 Commercial shop canopy projections use the 2024 Auckland surface and terrain © Regional Software Holdings Limited (CC BY 4.0), NZ Building Outlines and NZ Addresses via LINZ (CC BY 4.0), and public shop and street points © OpenStreetMap contributors (ODbL). The method and coverage limits are in scripts/auckland/shop-canopies.md.
 
 Kiwi International Hotel, Queen Street

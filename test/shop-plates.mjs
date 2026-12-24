@@ -79,7 +79,13 @@ for(const key of review){
       const dairy=daily(q)
       if(!unit.plate&&!dairy)continue
       const item=cases.find(v=>v[2]===label.name)
-      const fascia=labels.find(a=>a[9]==='shopfront'&&a[0]===label.name&&a[6]>.25)
+      const fascia=labels.find((a,i)=>{
+        if(a[9]==='shopfront')return a[0]===label.name&&a[6]>.25
+        if(a[9]!=='vinyl'||a[6]<.23)return false
+        const next=labels[i+1]
+        return a[0]===label.name||next?.[9]==='vinyl'&&a[1]===next[1]&&a[3]===next[3]&&
+          a[0]+' '+next[0]===label.name
+      })
       if(!fascia){stats.absent++;continue}
       assert(unit.access&&unit.threshold)
       assert(Math.hypot(q.x-unit.threshold.x,q.z-unit.threshold.z)<.002)

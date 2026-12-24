@@ -4,6 +4,7 @@
 // sources changed. Never discover a building from its new centre.
 import {renewOutlook,passageOutlook} from './architecture-renewed.js'
 import {warehouseRanges} from './architecture-warehouse-data.js'
+import {shopSpans} from './architecture-shop-sections.js'
 import {rowRanges} from './architecture-row-pitch-data.js'
 import {ringSpans} from './architecture-ring-data.js'
 import {bandSpans} from './architecture-band-index.js'
@@ -62,7 +63,8 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const sheds=applyRanges(shedSpans(i,j,pavilions),i,j,p,n,size,pavilions)
   const rows=applyRanges(rowRanges[i+'_'+j],i,j,p,n,size,sheds,true)
   const warehouses=applyRanges(warehouseRanges[i+'_'+j],i,j,p,n,size,rows,true)
-  return passageOutlook(i,j,p,n,size,warehouses)
+  const shops=applyRanges(shopSpans[i+'_'+j],i,j,p,n,size,warehouses,true)
+  return passageOutlook(i,j,p,n,size,shops)
 }
 
 function applyRanges(page,i,j,p,n,size,prior,preserve=false){

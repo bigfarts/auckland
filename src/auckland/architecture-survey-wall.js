@@ -2,6 +2,16 @@ import {shade} from '../mesh.js'
 import {clamp} from './world.js'
 import {elevationUV} from './architecture-elevation.js'
 
+// Use only the clear area of a furnished bay. The surrounding reveal
+// and sash are already modelled. Form 24 would also paint a shop aisle.
+export function roomUV(seed,width,height){
+  const wide=width>height*1.27
+  const x=(wide?2:3)*512,y=(seed&511)*128
+  const l=x+(wide?.032:.153),r=x+(wide?.968:.847)
+  const bottom=y+(wide?.282:.131),top=y+(wide?.788:.899)
+  return [l,bottom,r,bottom,r,top,l,top]
+}
+
 // Metres along the observed edge, NZVD2016 elevation, offset out of
 // the wall. This convention also works on interior courts and roof steps.
 export function facade(b,e,p,inset=0){
@@ -92,14 +102,15 @@ export function facade(b,e,p,inset=0){
     if(alcove||far)fill(l-.004,r+.004,bottom-.004,head+.004,back,unlit,'paint')
     else{
       const count=options.lights??clamp(Math.round(w/(old?.905:1.122)),1,9)
-      const tex=elevationUV(door?16:24,seed,1,count)
+      const tex=options.room?roomUV(seed,w,H):elevationUV(door?16:24,seed,1,count)
       b.face('urbanGlass',0x333a3b,pos(l,bottom,back),pos(r,bottom,back),
         pos(r,head,back),pos(l,head,back),tex,[.66,.66,round?.62:.93,round?.62:.93])
       if(b.level<2){
         const thick=door?.069:old?.045:.055,z=back+.037,light=shade(sash,.87)
         const panes=old&&close?Math.max(count,Math.round(w/.425)):count
         const pitch=w/panes
-        const transom=door?Math.min(jamb-.2,sill+2.11):jamb-Math.min(.49,(jamb-sill)*.259)
+        const transom=options.meeting?sill+(jamb-sill)*options.meeting:
+          door?Math.min(jamb-.2,sill+2.11):jamb-Math.min(.49,(jamb-sill)*.259)
         for(let k=0;k<=panes;k++){
           const m=l+k*pitch
           const t=round?Math.sqrt(Math.max(0,1-((m-a)/radius)**2))*round:0
