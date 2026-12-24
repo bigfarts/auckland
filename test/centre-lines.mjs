@@ -50,13 +50,16 @@ function distance(x,z,near){
   centrePaint(g,ox,oz,block)
   return closest
 }
+// Nīkau, Anglesea and Prospect control points are on the bright ridge
+// in the 7.5 cm aerial. The Elizabeth sample includes the snapped point
+// plus a second check against the native centre of its worn stripe.
 for(const [name,x,z,marked] of [
-  ['Nīkau Street',-6790.335,5550.784,true],
+  ['Nīkau Street',-6790.066,5550.901,true],
   ['Nīkau Street gap',-6792.320,5555.373,false],
-  ['Elizabeth Street',-260.347,2774.099,true],
+  ['Elizabeth Street',-260.433,2774.392,true],
   ['Elizabeth Street gap',-265.156,2772.731,false],
-  ['Anglesea Street',-135.693,-306.334,true],
-  ['Prospect Terrace',13511.124,37871.507,true],
+  ['Anglesea Street',-135.683,-306.317,true],
+  ['Prospect Terrace',13510.402,37871.618,true],
   ['Johnstone Street',-3947.925,-291.522,false],
   ['Bungalow Avenue',-4010.516,-268.797,false]
 ]){
@@ -65,4 +68,5 @@ for(const [name,x,z,marked] of [
     assert(marked?d<.045:d>2,name+' '+d)
   }
 }
+for(const near of [true,false])assert(distance(-260.409,2774.311,near)<.10)
 console.log('Local centre lines',{sheets:Object.keys(data).length,solid,dash,metres:Math.round(solidLength+dashLength)})

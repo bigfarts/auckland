@@ -7,7 +7,8 @@ geometry and the paired 2024–25 orthophotos in Auckland-data are needed.
 Sample brightness every 50 cm along a mapped carriageway. Test the ridge
 against asphalt on BOTH sides, then test its continuity or the periodicity
 of independent strokes. This is an estimate at 60 cm image resolution.
-The road axis is shared with the scene's lane and intersection geometry.
+The road axis limits the search. Fit each supported stroke to its observed
+crest and keep the mapped alignment under uncertain occlusion.
 The nominal 3 m stripe / 7 m gap comes from NZTA TCD manual, part 5.
 Output contains local 5 cm polyline vertices, never the image pixels.
 """
@@ -202,23 +203,109 @@ def find_paint(x):
     return solid, dash
 
 
-def traced(path, solid, dash):
-    p, v, length, dist = frame(path)
+def lateral(profile):
+    # Estimate the crest within the 60 cm source texel. Subtract the
+    # asphalt gradient across the line before taking a local centroid.
+    e = ridge(profile)
+    k = np.argmax(e, axis=1) + 5
+    i = np.arange(len(e))
+    step = np.arange(-2, 3)
+    c = profile.astype("f4")
+    left = 0.5 * (c[i, k - 4] + c[i, k - 3])
+    right = 0.5 * (c[i, k + 4] + c[i, k + 3])
+    floor = ((left + right) * 0.5)[:, None] + ((right - left) / 7)[:, None] * step
+    y = np.maximum(0.0, c[i[:, None], k[:, None] + step] - floor - 1.9)
+    offset = 0.3 * (k - 9 + y @ step / np.maximum(y.sum(axis=1), 0.01))
+    return offset, e.max(axis=1)
 
-    def along(a):
-        if a <= 0:
-            return p[0]
-        if a >= dist[-1]:
-            return p[-1]
-        i = np.searchsorted(dist, a, side="right") - 1
-        return p[i] + v[i] * ((a - dist[i]) / length[i])
+
+def fit(points, cross, weight, index, dash):
+    good = np.flatnonzero(weight > 0.081)
+    if len(good) < (3 if dash else max(11, 0.48 * len(points))):
+        return
+    w, c, at = weight[good], cross[good], points[good]
+    soft = w * np.clip(1.27 - 2 * np.abs(c - np.median(c)), 0.03, 1.0)
+    base = np.average(c, weights=soft)
+    if abs(base) > 1.06:
+        return
+    if dash:
+        if np.average((c - base) ** 2, weights=w) > 0.021 or w.mean() < 0.35:
+            return
+        return np.full(len(index), base)
+    if np.average((c - base) ** 2, weights=soft) > 0.09:
+        return
+
+    def predict(q):
+        # Local linear fit with a second pass downweighting outliers.
+        # Limit the slope so a stop bar or parked car cannot bend an end.
+        t = at - q
+        local = w * np.maximum(0.0, 1.0 - (t / 11.0) ** 2) ** 2
+        if local.sum() < 1.5:
+            return base
+        estimate, slope = base, 0.0
+        for _ in range(2):
+            f = local * np.clip(1.5 - 2.6 * abs(c - estimate - slope * t), 0.025, 1.0)
+            total = f.sum()
+            if total < 0.55:
+                return base
+            u, v = (f @ t) / total, (f @ c) / total
+            slope = np.clip((f @ (c * (t - u))) / ((f @ ((t - u) ** 2)) + 6.0), -0.068, 0.068)
+            estimate = v - u * slope
+        return estimate
+
+    out = np.clip([predict(q) for q in index], -1.14, 1.14)
+    if np.average((np.interp(at, index, out) - c) ** 2, weights=w) <= 0.0365:
+        return out
+
+
+def traced(path, solid, dash, profile):
+    p, v, length, dist = frame(path)
+    if profile is not None:
+        cross, weight = lateral(profile)
+
+    def position(t):
+        k = np.clip(np.searchsorted(dist, t, side="right") - 1, 0, len(length) - 1)
+        e = v[k] / length[k, None]
+        return p[k] + e * (t - dist[k])[:, None], k, e
+
+    def aligned(start, stop, original, broken):
+        first, end = round(start * 2), min(len(profile), round(stop * 2))
+        index = np.linspace(start, stop, 1 + int(np.ceil((stop - start) / 7.5)))
+        offset = fit(np.arange(first, end) * 0.5 + 0.25, cross[first:end], weight[first:end], index, broken)
+        if offset is None or np.max(np.abs(offset)) < 0.072:
+            return
+        t = original if broken else np.unique(np.r_[original, index])
+        xy, k, e = position(t)
+        # Both sides of a sheet cut share the map edge, but not the image.
+        # Ease long lines back to it. Never split a dash between two fits.
+        room = np.minimum(xy, 1200.0 - xy).min(axis=1)
+        if broken and np.min(room) < 1.1:
+            return
+        shift = np.interp(t, index, offset)
+        if not broken:
+            shift *= np.clip((room - 0.4) / 6.0, 0.0, 1.0)
+        side = e[:, ::-1] * [1.0, -1.0]
+        corner = (dist[k] == t) & (k > 0)
+        if np.any(corner):
+            previous = k[corner] - 1
+            incoming = v[previous] / length[previous, None]
+            side[corner] += incoming[:, ::-1] * [1.0, -1.0]
+            side[corner] /= np.maximum(1.7, 1.0 + (e[corner] * incoming).sum(1))[:, None]
+        xy += side * shift[:, None]
+        if not broken:
+            xy = cv2.approxPolyDP(xy.astype("f4"), 0.056, False).reshape(-1, 2)
+        points = np.rint(xy * 20).astype(int)
+        size = np.linalg.norm(np.diff(points, axis=0), axis=1).sum() * 0.05
+        if (broken and abs(size - 3) < 0.08) or (not broken and size >= 8):
+            return points
 
     for broken, intervals in ((False, solid), (True, [(a - 3, a + 3) for a in dash])):
         for a, b in intervals:
-            a = max(0.0, a * 0.5)
-            b = min(dist[-1], b * 0.5)
-            xy = np.vstack((along(a), p[(dist > a + 0.016) & (dist < b - 0.016)], along(b)))
-            points = np.rint(xy * 20).astype(int)
+            start, stop = max(0.0, a * 0.5), min(dist[-1], b * 0.5)
+            original = np.r_[start, dist[(dist > start + 0.016) & (dist < stop - 0.016)], stop]
+            points = None if profile is None else aligned(start, stop, original, broken)
+            if points is None:
+                points = np.rint(position(original)[0] * 20).astype(int)
             points = points[np.r_[True, np.any(np.diff(points, axis=0) != 0, axis=1)]]
             if len(points) > 1:
                 yield broken, points
@@ -257,7 +344,9 @@ def totals(groups):
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--audit", help="Output local coordinates before and after fitting for review")
     args = parser.parse_args()
+    report = []
     groups = defaultdict(list)
     inspected = marked = 0
     for page in sorted(detail.glob("*.js")):
@@ -279,7 +368,16 @@ def main():
             if not (solid or dash):
                 continue
             marked += 1
-            groups[page.stem].extend(traced(way[7], solid, dash))
+            strokes = list(traced(way[7], solid, dash, values))
+            groups[page.stem].extend(strokes)
+            if args.audit:
+                x, z = [1200 * int(v) for v in page.stem.split("_")]
+                old = traced(way[7], solid, dash, None)
+                for (broken, points), (_, prior) in zip(strokes, old, strict=True):
+                    report.append([way[0], broken, x, z, prior.tolist(), points.tolist()])
+    if args.audit:
+        with open(args.audit, "w") as f:
+            json.dump(report, f, separators=(",", ":"))
     text = encode(groups)
     print(f"{marked:,} of {inspected:,} road sections have measured paint")
     totals(groups)
