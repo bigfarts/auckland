@@ -3,6 +3,7 @@
 // Sealed street begins above 50 in R. Industrial hardstands start at 59 in B.
 import {sealDistance} from './road-footprint.js'
 import {hash,noise} from './world.js'
+import {pocketMargins} from './streetscape-pockets.js'
 import {frontageFootways} from './streetscape-fronts.js'
 import {returnPaths} from './streetscape-turns.js'
 import {trunkInPath} from './vegetation-measured.js'
@@ -42,6 +43,7 @@ function turnMargin(emit,a,turn){
 // The walking surface often continues past the mapped centreline
 // out to a front fence. Share the same outlines with garden planting.
 export function marginQuads(b,pad,emit){
+  pocketMargins(b,pad,emit)
   const ends=[]
   for(const a of frontageFootways(b,pad+1.3,emit)){
     // A forecourt bounded by the back of a public footpath and a fence

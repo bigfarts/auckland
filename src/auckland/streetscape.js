@@ -1,6 +1,7 @@
 import {survey,junctions} from './streetscape-survey.js'
 import {signposts} from './streetscape-signs.js'
 import {utilities} from './streetscape-power.js'
+import {pocketPlanting} from './streetscape-pockets.js'
 import {boundaries} from './streetscape-fronts.js'
 import {furniture} from './streetscape-furniture.js'
 import {streetMonuments} from './streetscape-monuments.js'
@@ -26,6 +27,7 @@ export function streetscape(b){
   utilities(b,all)
   furniture(b,all)
   boundaries(b,all)
+  if(!b.level)pocketPlanting(b)
   streetMonuments(b)
   bluestone(b)
   underpasses(b)

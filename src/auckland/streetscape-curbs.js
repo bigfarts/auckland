@@ -1,6 +1,7 @@
 // Kerb profiles share the DEM triangles of the ground below. A crossing
 // changes both the section of the concrete and the cutout in the upper
 // terrain layer, so the footpath ramps all the way down to the channel.
+import {pocketDrops} from './streetscape-pockets.js'
 import {kerbChain,kerbUV,crossingUV,hasStone,stoneAt} from './streetscape-kerb-section.js'
 import {inGully} from './terrain-gully.js'
 import {sharedPavement} from './streetscape-lorne.js'
@@ -518,6 +519,7 @@ function cast(b,a,c,sign,height,pad,step,block,slot,half){
 
 export function createKerbs(b,kerbs,mask,res,items,paths,cuts,height,inlets){
   const channels=accesses(items,paths,cuts),patches=[],sites=[],frames=[]
+  pocketDrops(b,channels)
   const stone=height&&items.some(hasStone)
   const step=height?groundStep(b):0
   const limit=b.size*.5+1.999

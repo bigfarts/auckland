@@ -51,6 +51,7 @@ import {atkinPaving} from './architecture-atkin-plan.js'
 import {dividerDash,dividerWidth,laneSeam,offsetPath} from './streetscape-lane-seams.js'
 import {princeLane,princesPaint} from './streetscape-princes.js'
 import {driveFinish} from './streetscape-drive-finish.js'
+import {pocketSurface} from './streetscape-pockets.js'
 import {pathMargins,accessFinish,mappedAccess,trackInfill,terraceLinks} from './access-surface.js'
 import {ngaohoAisle} from './streetscape-lanes.js'
 import {berms} from './streetscape-berms.js'
@@ -324,7 +325,10 @@ export function raster(b,size,groundHeight=null){
     else stroke(g,item,item.w,finish?.mask??DRIVE)
     if(finish?.centre)trackInfill(g,item,finish.centre,b.region)
   }
-  if(b.level<2)pathMargins(g,b,pad)
+  if(b.level<2){
+    pathMargins(g,b,pad)
+    pocketSurface(g,b,pad,detail,groundHeight,accessFinish)
+  }
   restoreWalks?.()
   const pavedPaths=[]
   for(const item of items){
