@@ -17,6 +17,7 @@ import {lotFront} from './streetscape-lot-lines.js'
 import {trunkInPath} from './vegetation-measured.js'
 import {crossingObservation,reading} from './streetscape-vehicle-survey.js'
 import {measuredApproach} from './streetscape-measured-approaches.js'
+import {measuredPedestrianGate} from './streetscape-foot-gates.js'
 import {sharedApproach} from './streetscape-shared-approach.js'
 import {courtyardPad} from './architecture-courts.js'
 import {frontage} from './architecture-front.js'
@@ -814,6 +815,7 @@ function frontageAt(b,m,f,unit,lane=false){
     }
   }
   reachKerb(world,edge)
+  if(!past)measuredPedestrianGate(world,edge)
   if(edge.foot)edge.paths.push(edge.foot)
   if(edge.drive)edge.paths.push(edge.drive)
   return edge

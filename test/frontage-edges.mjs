@@ -77,7 +77,7 @@ for(const [id,x,z,expect,median] of sites){
       const row=b.crowns.filter(t=>t.edgeReturn&&nearSegment(t.x+b.ox,t.z+b.oz,ax,az,bx,bz)<2.4)
       assert(row.length>=2,id+' planting')
       // The 7.5 cm photographs on the two audited streets show clipped
-      // rows. Keep foliage on both sides and a freestanding post clear of
+      // rows. Keep foliage on each usable side and a freestanding post clear of
       // the walking route, even when there are no fence panels left.
       if(median){
         assert(row.every(t=>t.form==='hedge'&&Math.abs(.995*t.h-.077-median)<.29),id+' hedge height')
@@ -107,7 +107,11 @@ for(const [id,x,z,expect,median] of sites){
           for(const i of [12,14,22,23,24,25])assert.equal(m[i],m[stride+i])
           sides.add(Math.sign((X-u.x)*tx+(Z-u.z)*tz))
         }
-        assert.equal(sides.size,2,id+' continuous frontage')
+        const gate=q.foot.gateStation
+        // A surveyed opening can leave just a narrow end by the drive.
+        const shortEnd=gate!==undefined&&Math.min(gate,p.length-gate)<1.53
+        assert.equal(sides.size,shortEnd?1:2,id+' continuous frontage')
+        if(shortEnd)assert(row.length>=4,id+' long side')
       }
       plants+=row.length
     }else if(expect==='gap'){
