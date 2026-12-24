@@ -10,7 +10,7 @@ import {bin,cap} from '../joinery.js'
 import {gatePartition} from './architecture-entry-gates.js'
 import {courtWalls,courtPaving} from './architecture-entry-courts.js'
 import {axisGuide} from './streetscape-axis.js'
-import {clearSpans} from './streetscape-open.js'
+import {clearSpans,trimCurve} from './streetscape-open.js'
 import {trimGarden,hedgePost} from './streetscape-edges.js'
 import {picketBoard} from './streetscape-pickets.js'
 import {boxPlan,letterbox} from './streetscape-letterboxes.js'
@@ -766,11 +766,15 @@ function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out,fixtures,ph
     return wide(a,c)&&!b.region.blocked(x,z,.274)
   })
   if(!pieces.length&&post===undefined)return
+  const curves=style.kind!=='open'&&q.lot?.outline?.curves
   if(out){
     if(physical&&stemGaps(b,e,lo,hi,style,gaps)){
       const remaining=gaps.result().filter(([a,c])=>wide(a,c)&&pieces.some(([u,v])=>a>=u&&c<=v))
       pieces.splice(0,pieces.length,...remaining)
     }
+    // The dry planting pass still protects the original line. Opening
+    // a measured lawn must not replace the old boards with a new hedge.
+    if(physical&&curves)trimCurve(q,e,curves,pieces,gaps,wide)
     for(const [a,c] of pieces){
       const mid=(a+c)*.5
       out.push({ax:X+e.tx*a,az:Z+e.tz*a,bx:X+e.tx*c,bz:Z+e.tz*c,
@@ -808,6 +812,10 @@ function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out,fixtures,ph
     if(!standalone&&box!==undefined&&!pieces.some(([a,c])=>box>a+.307&&box<c-.307))box=undefined
     if(wheelie!==undefined&&!pieces.some(([a,c])=>wheelie>a+.369&&wheelie<c-.369))wheelie=undefined
   }
+  // Keep the original gate-side fittings. Change the mailbox to its
+  // freestanding form if the panel supporting it has been removed.
+  if(curves&&trimCurve(q,e,curves,pieces,gaps,wide)&&box!==undefined&&
+      !pieces.some(([a,c])=>box>a+.307&&box<c-.307))standalone=true
   b.at(X,0,Z,e.yaw,()=>{
     for(const [a,c] of pieces){
       const shared=prev&&Math.hypot(X+e.tx*a-prev.x,Z+e.tz*a-prev.z)<.044

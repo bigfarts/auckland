@@ -1,10 +1,12 @@
-// Only unmeasured shared divisions and the seeded house-garden hedge
-// use these clearances. Each survey is bound to its own source geometry.
+// Each survey of unmeasured segments is bound to its source geometry.
+// Never extend a clear interval past the end of a title chord.
+import curves from './streetscape-curve-data.js'
 import pages from './streetscape-open-data.js'
 import {gardenAxis} from './vegetation-garden-axis.js'
 
-export function clearDivisions(tile){
-  const source=pages[tile.i+'_'+tile.j]?.[0]
+export function clearDivisions(tile,joined=false){
+  const page=tile.i+'_'+tile.j
+  const source=joined?curves[page]:pages[page]?.[0]
   if(!source)return
   const raw=atob(source),view=tile.parcels,cuts=new Map()
   const read=i=>raw.charCodeAt(i)
@@ -21,7 +23,8 @@ export function clearDivisions(tile){
     const step=delta>>>2
     if(step){
       k+=step*10
-      if(k+10>view.length||view[k+8]!==2||view[k+9]!==0)return
+      if(k+10>view.length||view[k+8]!==(joined?1:2))return
+      if(joined?view[k+9]===0||view[k+9]>3:view[k+9]!==0)return
       for(let j=k;j<k+10;j++)stamp=Math.imul(stamp^view[j],16777619)
       cuts.set(k,[])
     }else if(k<0)return
@@ -46,6 +49,30 @@ export function* clearSpans(p,l,r){
     if(l>=r)return
   }
   if(r-l>.854)yield {p,l,r}
+}
+
+// A curved street front can cross several source chords. Match both
+// endpoints to this exact wall plane before projecting the cut. Stem,
+// driveway and passage gaps already carved into the wall cannot shrink.
+export function trimCurve(q,e,links,pieces,gaps,wide){
+  const guide=q.lot.guide
+  if(q.yard||q.unit||q.observed||q.f.slab||guide.height||guide.coping||
+     guide.crest||guide.frontHint||guide.sideBands||guide.profile)return
+  let changed=false
+  for(const p of links){
+    if(Math.abs(e.normal(p.ax,p.az))>.025||Math.abs(e.normal(p.bx,p.bz))>.025)continue
+    const origin=e.distance(p.ax,p.az),step=e.tx*p.tx+e.tz*p.tz
+    if(Math.abs(step)<.999)continue
+    for(let i=0;i<p.curve.length;i+=2){
+      const a=origin+step*p.curve[i],c=origin+step*Math.min(p.length,p.curve[i+1])
+      gaps.cut(Math.min(a,c),Math.max(a,c))
+      changed=true
+    }
+  }
+  if(!changed)return
+  const kept=gaps.result().filter(([a,c])=>wide(a,c)&&pieces.some(([l,r])=>l<=a&&r>=c))
+  pieces.splice(0,pieces.length,...kept)
+  return true
 }
 
 const masks=new WeakMap()

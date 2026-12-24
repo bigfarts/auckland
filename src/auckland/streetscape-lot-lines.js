@@ -112,7 +112,8 @@ function bins(s){
   const caps=paleCaps(s,records),hints=frontageProfiles(s,profiles),aprons=frontageProfiles(s,crossings)
   const crests=frontageProfiles(s,laser),runs=measuredRuns(s,aprons)
   const sides=measuredSides(s),edges=gardenEdges(s)?.guides
-  const cells=new Map(),runs3d=laserRuns(s),clear=clearDivisions(s)
+  const cells=new Map(),runs3d=laserRuns(s)
+  const clear=clearDivisions(s),curves=clearDivisions(s,true)
   for(let i=0;i+9<bytes.length;i+=10){
     const ax=s.x+records.getInt16(i,true)*.05,az=s.z+records.getInt16(i+2,true)*.05
     const bx=s.x+records.getInt16(i+4,true)*.05,bz=s.z+records.getInt16(i+6,true)*.05
@@ -143,6 +144,7 @@ function bins(s){
       p.trace=runs?.get(i)
     }
     if(k===2&&clear?.has(i))p.clear=clear.get(i)
+    if(k===1&&join&&curves?.has(i))p.curve=curves.get(i)
     const correction=runs3d?.get(i)
     if(correction){
       // Keep frontage guides for routing. A measured hedge occupies
@@ -185,6 +187,7 @@ function guide(world,x,z,tx,tz,nx,nz,e,a,c){
   const B=[c,(e.bx-x)*nx+(e.bz-z)*nz]
   const outline=a<c?[A,B]:[B,A]
   if(!e.join)return outline
+  if(e.curve)outline.curves=[e]
   const seen=new Set([e])
   for(const dir of [-1,1]){
     let p=e,j=dir<0?a<c?1:2:a<c?2:1
@@ -208,6 +211,7 @@ function guide(world,x,z,tx,tz,nx,nz,e,a,c){
       }
       if(!next)break
       seen.add(p)
+      if(p.curve)(outline.curves??=[]).push(p)
       if(dir<0)outline.unshift(next)
       else outline.push(next)
     }

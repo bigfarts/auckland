@@ -45,3 +45,16 @@ Compare bins of up to one metre along each candidate. A bin is raised if a non-g
 | Seeded hedge rows | 4,193 / 7,444 | 36 / 1,471 | 226 / 229 |
 
 The grids and points come from the same campaign. These are checks against the underlying returns. The three less consistent hedge intervals and any current planting changes require further evidence.
+
+## Linked street fronts
+
+Curved street fronts use a series of short surveyed chords. A house can use part of a chord or approach it in reverse. A separate pass applies the shared-division test to linked chords up to 31.75 m long. Skip previously measured screens, heights and planted strips. Each accepted opening stops at the bounds of its own chord.
+
+```sh
+python3 scripts/auckland/open-gardens.py "$SURVEY" --curves --check
+node test/curved-gardens.mjs
+```
+
+There are 12,868 clear intervals on 12,561 chords across 786 pages, covering 80.3 km before fitting. The viewer checks both endpoints against the fitted wall plane and applies the opening after driveway, gate and building cuts. The original planting exclusions remain in force, so a cleared screen cannot be replaced by a generated hedge. A letterbox stays at its gate with a freestanding post where needed. The Node checks compare original and updated pedestrian approaches at both walking levels.
+
+The same 18 point files can be passed with `--control`. Sixteen contain relevant samples. Of 12,412 source bins, 7,541 had a raised return. The 73 proposed gaps contained 451 bins with ground coverage in every bin. Two bins had raised returns. Every gap had fewer than 40% raised bins. This measures location and height evidence only.
