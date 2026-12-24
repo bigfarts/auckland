@@ -26,6 +26,7 @@ import {treePacket,treeForm,treeAxes} from './vegetation-packet.js'
 import {tallTreeHeight} from './vegetation-habits.js'
 import {trunkSize,fittedGirth} from './vegetation-species.js'
 import {understory,perchedAstelia,frontGardens} from './vegetation-understory.js'
+import {summitPlanting} from './maungakiekie-planting.js'
 import {PlantingSite,resolvedTrees} from './vegetation-sites.js'
 
 function highMast(b,t,y){
@@ -146,6 +147,7 @@ export function treesIn(b,pack=false){
   wharfPlants(b)
   quayBeds(b)
   headlandSkirt(site)
+  summitPlanting(site)
   understory(site)
   siteGardens(site)
   frontGardens(site)

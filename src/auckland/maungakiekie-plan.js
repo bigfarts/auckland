@@ -1,3 +1,4 @@
+import {enclosure,plantingGrade} from './maungakiekie-garden.js'
 import {atSummitRoad,loopGrade,roadWall} from './maungakiekie-road.js'
 
 // Maungakiekie memorial terrace, measured in the rectified BA32 4406/07
@@ -101,6 +102,7 @@ export function summitFloor(x,z){
 export function summitWall(x,z,r){
   if(atSummitRoad(x,z)&&roadWall(x,z,r))return true
   if(x<2863-r||x>2889+r||z<4848-r||z>4889+r)return false
+  if((x-enclosure.x)**2+(z-enclosure.z)**2<(enclosure.r+.036+r)**2)return true
   const [u,v]=local(x,z)
   const side=Math.abs(u),end=Math.abs(v)
   if(side<3.445+r&&end<3.445+r||side<1.117+r&&v<0&&end<3.897+r)return true
@@ -123,7 +125,7 @@ export function summitWall(x,z,r){
 // adjacent uphill approach at their surveyed levels outside the blend.
 const sat=t=>Math.min(1,Math.max(0,t))
 export function summitGrade(x,z,raw){
-  raw=loopGrade(x,z,raw)
+  raw=loopGrade(x,z,plantingGrade(x,z,raw))
   if(x<2860||x>2892||z<4844||z>4871)return raw
   const [u,v]=local(x,z)
   const east=u>0,du=u-(east?9.401:-10.753),dv=v-(east?-11.062:-25.277)

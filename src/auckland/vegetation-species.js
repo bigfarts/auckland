@@ -1,3 +1,4 @@
+import {summitCrowns} from './maungakiekie-planting.js'
 import {streetGirth} from './vegetation-habits.js'
 import {whorledConifer} from './vegetation-norfolk.js'
 import {islandPalm} from './vegetation-island-palms.js'
@@ -86,6 +87,7 @@ export function* candidates(b,pad=0){
   yield* mangroveInfills(b,pad)
   yield* woodlandInfills(b,pad)
   for(const t of world.trees(b.cx,b.cz,r)){
+    if(t.x===2875.5&&t.z===4852.5){yield* summitCrowns(t);continue}
     const known=edenTree(t)
     if(known){yield known;continue}
     const s=world.at(t.x,t.z)
