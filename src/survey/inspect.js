@@ -1,0 +1,100 @@
+import {coordinateText} from '../auckland/coordinates.js'
+import {interior,nearby} from './geometry.js'
+import {layers,style} from './layers.js'
+
+const el=id=>document.getElementById(id)
+const icon=i=>'<svg aria-hidden="true"><use href="#i-'+i+'"/></svg>'
+const metric=(label,n,unit)=>'<div><dt>'+label+'</dt><dd>'+n+' <span>'+unit+'</span></dd></div>'
+const number=n=>n.toLocaleString('en-NZ')
+const row=(name,value)=>'<div><dt>'+name+'</dt><dd>'+value+'</dd></div>'
+const source={osm:'OpenStreetMap',linz:'LINZ',inferred:'Inferred plan'}
+
+export function approach(x,z,building,road){
+  const url=new URL('./',document.baseURI)
+  url.searchParams.set('here',[x.toFixed(3),z.toFixed(3),0,0].join(','))
+  url.searchParams.set('snap',building?'address':'walk')
+  if(road)url.searchParams.set('road',road)
+  return url.href
+}
+
+function section(title,[label,,colour],children){
+  return '<section class="source"><div class="head"><h3>'+title+'</h3>'+
+    '<span class="badge"><i class="dot" style="--color:'+colour+'"></i>'+label+'</span></div>'+children+'</section>'
+}
+
+function observations(f,coords){
+  const e=f.evidence
+  const outline=style(layers.outline,e),laser=style(layers.laser,e)
+  const date=e.year?' · '+e.year:''
+  const density=e.state==='sparse'||!e.valid
+  const readings=density?'The survey has too few readings to estimate a height.':
+    number(e.high)+' of '+number(e.valid)+' readings reach at least 1.6 m above ground.'
+  const height=density||e.height==null?'—':e.height.toFixed(1)+' m'
+  const sourceNote=e.agreement==='close'?'The model follows the linked LINZ outline.':
+    e.agreement==='different'?'The linked LINZ outline and the model differ in shape.':
+    e.agreement==='invalid'?'An outline could not be measured.':'No comparable LINZ outline is linked.'
+  const walls=e.walls?number(e.walls)+' '+(e.walls===1?'wall':'walls')+' · '+number(e.windows)+' '+(e.windows===1?'window':'windows'):'No wall records'
+  const reference=e.landmark?'<p>The 3D viewer adds landmark geometry to the mapped plan.</p>':''
+  return section('Laser survey · 2024',laser,'<p>'+readings+'</p>'+
+    '<dl class="rows">'+row('Median height',height)+row('Edge drops',e.pairs?e.edges+' of '+e.pairs+' pairs':'—')+'</dl>')+
+    section('Footprint',outline,'<dl class="rows">'+row('Plan source',source[e.source]+date)+
+      (e.difference==null?'':row('Max. sampled gap',e.difference.toFixed(2)+' m'))+'</dl>')+
+    '<section class="source"><h3>Model detail</h3><dl class="rows">'+
+      row('Roof',style(layers.roof,e)[0])+row('KartaView',walls)+'</dl>'+reference+'</section>'+
+    '<details><summary>Survey record'+icon('down')+'</summary><p>'+sourceNote+'</p><dl class="rows">'+
+      row('Building ID',f.id)+(e.modified?row('LINZ edit year',e.modified):'')+
+      (e.iou==null?'':row('Area overlap',e.iou.toFixed(4)+' / 1'))+
+      row('Valid grid cells',e.total?number(e.valid)+' of '+number(e.total):'—')+
+      '</dl><p class="coordinates">'+coords+'</p></details>'
+}
+
+function summary(caption,name,location,link){
+  el('caption').textContent=caption
+  el('place').textContent=name
+  el('location').textContent=location
+  el('walk').href=link
+}
+
+export function describe(f,pages,failed,address,layer){
+  const [x,z]=interior(f),coords=coordinateText(x,z)
+  const {numbers,road}=nearby(f,pages)
+  const first=numbers.find(n=>n.name===address)||numbers[0]
+  const name=f.name||first?.name||(road?'Near '+road:'Building '+f.id)
+  const subtitle=first?[f.name&&first.name,first.sub,numbers.length>1&&numbers.length+' addresses'].filter(Boolean).join(' · '):coords
+  const e=f.evidence
+  summary('Building '+f.id,name,subtitle,approach(x,z,true,first?.road))
+  if(e){
+    const verdict=document.createElement('span')
+    verdict.className='outcome'
+    verdict.textContent=style(layers[layer],e)[0]+' · '
+    el('location').prepend(verdict)
+  }
+  const body=el('record')
+  body.innerHTML='<dl class="metrics">'+metric('Footprint',number(Math.round(f.area)),'m²')+
+    metric('Model height',f.height>0?f.height.toFixed(1):'—',f.height>0?'m':'')+'</dl>'
+  if(e)body.insertAdjacentHTML('beforeend',observations(f,coords))
+  else{
+    const text=document.createElement('p')
+    text.className='intro'
+    text.textContent=failed?'The evidence packet could not be loaded. Use Retry to try again.':
+      f.raw?'Checking the survey record…':'No evidence record matches this version of the footprint. Only model dimensions are available.'
+    body.append(text)
+  }
+  el('close').hidden=false
+}
+
+export function instructions(point,v,loading){
+  const active=point||v
+  const label=point?.name||(v.close?'Choose a building':'Zoom in to see buildings')
+  const note=point?.sub||coordinateText(active.x,active.z)
+  summary(point?'Map location':'Auckland',label,note,approach(active.x,active.z,false,point?.road))
+  el('close').hidden=!point
+  const p=document.createElement('p')
+  p.className='intro'
+  p.textContent=loading?'Loading building outlines…':
+    point?.mismatch?'The linked footprint has changed or is unavailable. Choose a current outline to inspect it.':
+    point?.type==='address'?'This address point lies outside the mapped footprints. Choose a nearby building to inspect its evidence.':
+    !v.close?'Zoom in on a street, or search by address to inspect a building.':
+    'Select a footprint to compare the model with the aerial image and laser survey. Use the colour key to explore roof shapes, street photos and outline differences.'
+  el('record').replaceChildren(p)
+}

@@ -1,0 +1,42 @@
+// Export exterior and inner rings exactly as supplied to the walking
+// builders, after archive updates, untangling and terrain registration.
+// Units in the output are decimetres relative to the 1,200 m sheet.
+import {readFileSync,existsSync,readdirSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {unpackSheet} from '../../src/auckland/archive.js'
+import {corners} from '../../src/auckland/roofs.js'
+import {structureStamp} from '../../src/auckland/architecture-plan-stamp.js'
+import {recoverRoof} from '../../src/auckland/architecture-recovery.js'
+import {tierRecord} from '../../src/auckland/architecture-tier-plan.js'
+import {setbackRecord} from '../../src/auckland/architecture-setback-plan.js'
+import {landmark} from '../../src/auckland/architecture-landmarks.js'
+
+const source=new URL('../../Auckland-data/',import.meta.url)
+function read(layer,sheet){
+  const file=new URL(layer+'/'+sheet+'.js',source)
+  if(existsSync(file))return gunzipSync(Buffer.from(readFileSync(file,'utf8').split('"')[3],'base64'))
+}
+const counts={pages:0,outlines:0,named:0,planes:0,stepped:0}
+for(const file of readdirSync(new URL('sheets/',source)).sort()){
+  if(!file.endsWith('.js'))continue
+  const key=file.slice(0,-3)
+  const s=unpackSheet(read('sheets',key),false,read('roofs',key))
+  const ring=path=>path.flatMap(([x,z])=>[Math.round((x-s.x)*10),Math.round((z-s.z)*10)])
+  const page=[]
+  for(const raw of s.b){
+    const r=recoverRoof(raw),id=r[0]
+    const path=corners(r[1],s)
+    const holes=r[11]?.map(q=>ring(corners(q,s)))
+    const stepped=!!(r[10]?.length||tierRecord({r,s},path)||setbackRecord({r,s},path))
+    const named=!!landmark(path[0]?.[0],path[0]?.[1],id)
+    const shape=stepped?2:r[12]?.length?1:0
+    page.push([id,structureStamp(raw),r[6],r[2],r[3],r[4],shape,+named,ring(path),holes])
+    counts.outlines++
+    if(named)counts.named++
+    if(shape===1)counts.planes++
+    if(stepped)counts.stepped++
+  }
+  counts.pages++
+  process.stdout.write(JSON.stringify([key,page])+'\n')
+}
+console.error(counts)

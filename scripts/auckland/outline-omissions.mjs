@@ -1,0 +1,52 @@
+// Explain absences in the same archived data used for outline-rows.mjs.
+// A table hit alone does not prove a removal. Check pre- and post-state
+// for each candidate. Leave unrelated or unrecorded IDs unexplained.
+import {readFileSync,existsSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {unpackSheet} from '../../src/auckland/archive.js'
+import {drurySite} from '../../src/auckland/station-drury-site.js'
+import {reviewed} from '../../src/auckland/architecture-clearance-data.js'
+import {retiredPlans} from '../../src/auckland/architecture-overlap-data.js'
+import {lanePlans} from '../../src/auckland/architecture-lane-data.js'
+import {pavingPlans} from '../../src/auckland/architecture-paving-data.js'
+import {groundPlans} from '../../src/auckland/architecture-ground-data.js'
+import {outlinePages} from '../../src/auckland/architecture-reconcile-data.js'
+import {accessPlans} from '../../src/auckland/architecture-access-data.js'
+import {formerSites} from '../../src/auckland/architecture-renewed.js'
+import {formerPakuranga,activePakuranga} from '../../src/auckland/terrain-pakuranga-survey.js'
+import structures from '../../src/auckland/structures.json' with {type:'json'}
+
+function bytes(layer,key){
+  const file=new URL('../../Auckland-data/'+layer+'/'+key+'.js',import.meta.url)
+  if(existsSync(file))return gunzipSync(Buffer.from(readFileSync(file,'utf8').split('"')[3],'base64'))
+}
+
+const causes={overlap:retiredPlans,lane:lanePlans,paved:pavingPlans,ground:groundPlans,
+  plan:outlinePages,access:accessPlans}
+const result={}
+for(const [key,ids] of Object.entries(JSON.parse(readFileSync(0,'utf8')))){
+  const data=bytes('sheets',key)
+  if(!data)continue
+  const {b}=JSON.parse(data.subarray(-data.readUInt32LE(16)))
+  const existing=new Map(b.map(r=>[r[0],r]))
+  const s=unpackSheet(data,false,bytes('roofs',key))
+  const active=new Set(s.b.map(r=>r[0]))
+  const renewed=formerSites(s.i,s.j)
+  for(const id of ids){
+    const original=existing.get(id)
+    if(!original)continue
+    if(active.has(id))throw Error('Input plans out of date or duplicate ID '+id)
+    const why=result[id]=[]
+    if(reviewed[key]?.includes(id))why.push('clearance')
+    if(structures.omit.includes(id))why.push('omitted')
+    if(formerPakuranga(id)&&activePakuranga(s.i,s.j,s.r))why.push('motorway')
+    if(renewed.some(r=>r[0]===id))why.push('redevelopment')
+    for(const [name,table] of Object.entries(causes)){
+      if(table[key]?.some(r=>r[0]===id))why.push(name)
+    }
+    const probe={b:[original],l:[]}
+    drurySite(probe)
+    if(!probe.b.length)why.push('Drury')
+  }
+}
+process.stdout.write(JSON.stringify(result))

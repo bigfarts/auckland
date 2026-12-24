@@ -1328,3 +1328,8 @@ https://publicart.nz/artworks/james-turkington-1957
 https://www.yourhomeandgarden.co.nz/inspiration/people-and-places/parnell-baths/
 https://www.parnell.net.nz/parnell-baths-reopens-for-the-summer/
 https://www.clmnz.co.nz/parnell-baths/pools/
+
+Building atlas. Derived plan agreement, source dates and relative height samples. NZ Building Outlines © Toitū Te Whenua Land Information New Zealand, Auckland selection from the 18 November 2026 layer revision. Auckland 2024 terrain and surface grids © Regional Software Holdings Limited. Licensed under CC BY 4.0. OSM-derived building IDs and plans © OpenStreetMap contributors, ODbL. Source plans may precede the 2024 survey.
+https://data.linz.govt.nz/layer/101290-nz-building-outlines/
+https://creativecommons.org/licenses/by/4.0/
+https://www.openstreetmap.org/copyright

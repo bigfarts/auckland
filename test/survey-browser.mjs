@@ -1,0 +1,158 @@
+// Run directly with Node. The default server exposes only the map and its
+// checked-in dependencies on a temporary loopback port.
+import assert from 'node:assert/strict'
+import {createServer} from 'node:http'
+import {readFile} from 'node:fs/promises'
+import {chromium} from 'playwright-core'
+
+const root=new URL('../',import.meta.url)
+const types={html:'text/html',css:'text/css',svg:'image/svg+xml',js:'text/javascript',
+  json:'application/json',bin:'application/octet-stream'}
+const server=createServer(async (req,res)=>{
+  try{
+    const path=new URL(req.url,'http://localhost').pathname
+    if(!/^\/(?:survey\.html|(?:src|vendor|Auckland-data|survey-data)\/[\w/.-]+)$/.test(path))throw Error()
+    const file=new URL('.'+path,root)
+    if(!file.href.startsWith(root.href))throw Error()
+    const payload=await readFile(file)
+    res.setHeader('Content-Type',types[path.split('.').pop()]||'application/octet-stream')
+    res.end(payload)
+  }catch{res.writeHead(404).end()}
+})
+const url=process.env.ATLAS_URL||await new Promise((resolve,reject)=>{
+  server.on('error',reject).listen(0,'127.0.0.1',()=>resolve('http://127.0.0.1:'+server.address().port+'/survey.html'))
+})
+const captures=process.env.ATLAS_CAPTURES
+let browser
+try{
+  browser=await chromium.launch({headless:true,channel:'chrome',args:['--disable-gpu']})
+  for(const phone of [false,true]){
+    const viewport=phone?{width:390,height:844}:{width:1440,height:917}
+    const page=await browser.newPage({viewport,hasTouch:phone,isMobile:phone,reducedMotion:'reduce'})
+    const errors=[],assets=[]
+    page.setDefaultTimeout(35000)
+    page.on('pageerror',e=>errors.push(String(e)))
+    page.on('response',r=>{if(!r.ok()&&r.status()!==304)errors.push(r.status()+' '+r.url());assets.push(r.url())})
+    page.on('console',m=>{if(m.type()==='error')console.error(m.text().slice(0,180))})
+    // Keep a test link in this context without touching the OS clipboard.
+    await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{
+      value:{writeText:async value=>{window.copied=value}}
+    }))
+    const capture=async name=>{
+      if(captures)await page.screenshot({path:captures+'/'+name+'.png'})
+    }
+    const ready=async ()=>{
+      await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+      await page.waitForFunction(()=>document.querySelector('#atlas')?.dataset.ready==='true')
+    }
+    const summary=page.locator('#place'),map=page.locator('#atlas')
+    try{
+      await page.goto(url,{waitUntil:'domcontentloaded'})
+      await ready()
+      await capture(phone?'phone':'desktop')
+      console.log(phone?'Phone':'Desktop',await summary.textContent(),await map.getAttribute('data-buildings'),'footprints')
+      assert.equal(await summary.textContent(),'5 Victoria Road')
+      assert.ok(+(await map.getAttribute('data-buildings'))>10)
+      assert.ok(assets.some(t=>t.includes('Auckland-data/detail/')))
+      assert.ok(!assets.some(t=>t.includes('/three.core.js')))
+      assert.match(await page.locator('#record').textContent(),/Median height/)
+      assert.match(await page.locator('#walk').getAttribute('href'),/snap=address/)
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      if(phone){
+        await page.locator('#expand').tap()
+        await capture('phone-detail')
+        await page.locator('#expand').tap()
+        const bounds=await map.boundingBox()
+        const cdp=await page.context().newCDPSession(page)
+        const touch=(type,r)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:r?
+          [-r,r].map((d,i)=>({id:i,x:bounds.x+bounds.width/2+d,y:bounds.y+bounds.height*.5})):[]})
+        const count=+(await map.getAttribute('data-buildings'))
+        await touch('touchStart',39)
+        await touch('touchMove',83)
+        await touch('touchEnd',0)
+        await ready()
+        assert.ok(+(await map.getAttribute('data-buildings'))<count)
+        await capture('phone-pinch')
+        const centre=async ()=>{
+          await page.locator('#share').tap()
+          return new URL(await page.evaluate(()=>window.copied)).searchParams.get('here')
+        }
+        const start=await centre()
+        const drag=(type,x)=>cdp.send('Input.dispatchTouchEvent',{type,
+          touchPoints:x?[{id:0,x,y:bounds.y+bounds.height*.4}]:[]})
+        await drag('touchStart',110)
+        await drag('touchMove',210)
+        await drag('touchEnd',0)
+        await ready()
+        assert.notEqual(await centre(),start)
+        await page.setViewportSize({width:320,height:568})
+        await page.goto(url)
+        await ready()
+        await capture('phone-small')
+        assert.ok(await page.locator('#scale').isVisible())
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      }else{
+        await page.locator('#help').click()
+        assert.ok(await page.locator('#guide').isVisible())
+        await page.keyboard.press('Escape')
+        await page.locator('#share').click()
+        const link=new URL(await page.evaluate(()=>window.copied))
+        assert.equal(link.searchParams.get('id'),'3802335')
+        assert.ok(link.searchParams.has('stamp'))
+        await page.locator('#close').click()
+        await map.click({position:{x:Math.round((await map.boundingBox()).width/2-25),
+          y:Math.round((await map.boundingBox()).height/2+129)}})
+        await page.waitForFunction(()=>document.querySelector('#place').textContent==='5 Victoria Road')
+        await page.locator('#layer').selectOption('roof')
+        await page.locator('#streets').click()
+        await ready()
+        await capture('street')
+        assert.match(await page.locator('#key').innerText(),/Fitted slopes/)
+        await page.locator('#visible').click()
+        assert.equal(await page.locator('#visible').getAttribute('aria-pressed'),'false')
+        await page.locator('#aerial').click()
+        await page.locator('#query').fill('3 Picton St Freemans Bay')
+        await page.keyboard.press('Enter')
+        await page.waitForFunction(()=>document.querySelector('#place').textContent==='3 Picton Street')
+        await ready()
+        assert.match(await page.locator('#caption').textContent(),/^Building -?\d+/)
+        assert.match(await page.locator('#record').textContent(),/Median height/)
+        await capture('address')
+        await page.locator('#query').fill('Alma Street')
+        await page.waitForSelector('#results li')
+        await page.keyboard.press('ArrowDown')
+        await page.keyboard.press('Enter')
+        await page.waitForFunction(()=>document.querySelector('#place').textContent==='Alma Street')
+        await ready()
+        await page.locator('#query').fill('Mt Eden')
+        await page.locator('#results li').first().click()
+        await page.waitForFunction(()=>document.querySelector('#place').textContent==='Mount Eden')
+        await ready()
+        await page.keyboard.press('-')
+        await ready()
+        await capture('overview')
+        const stale=new URL(link)
+        stale.searchParams.set('stamp','0')
+        await page.goto(stale.href)
+        await ready()
+        assert.match(await page.locator('#record').textContent(),/linked footprint has changed/)
+        assert.doesNotMatch(await page.locator('#record').textContent(),/Median height/)
+        const regional=new URL(link)
+        regional.searchParams.set('scale','0.08')
+        await page.goto(regional.href)
+        await ready()
+        assert.equal(await summary.textContent(),'5 Victoria Road')
+        await page.goto(link.href)
+        await ready()
+        assert.equal(await summary.textContent(),'5 Victoria Road')
+      }
+      assert.deepEqual(errors,[])
+    }catch(e){
+      console.error(errors,await page.locator('#summary').textContent().catch(()=>''));await capture('failed')
+      throw e
+    }finally{await page.close()}
+  }
+}finally{
+  await browser?.close()
+  if(server.listening)server.close()
+}

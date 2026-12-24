@@ -1,0 +1,77 @@
+// node test/survey-evidence.mjs [--all]
+// Decode the checked-in packets, then look each ID up on its actual current
+// sheet, through the same archive and ring revision used by the browser.
+import {readFileSync,existsSync,readdirSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import assert from 'node:assert/strict'
+import {decodeEvidence} from '../src/survey/evidence.js'
+import {unpackSheet} from '../src/auckland/archive.js'
+
+const root=new URL('../',import.meta.url)
+const bin=p=>new URL('survey-data/'+p+'.bin',root)
+const archive=key=>new URL('Auckland-data/'+key,root)
+const read=key=>{
+  const path=archive(key+'.js')
+  if(existsSync(path))return gunzipSync(Buffer.from(readFileSync(path,'utf8').split('"')[3],'base64'))
+}
+const all=process.argv.includes('--all')
+const stats=JSON.parse(readFileSync(new URL('survey-data/coverage.json',root)))
+const group=key=>key.split('_').map(q=>Math.floor(+q/5)).join('_')
+const selection=all?readdirSync(archive('sheets/')).filter(n=>n.endsWith('.js')).map(n=>n.slice(0,-3)):
+  ['0_0','3_-3','-7_-7','-12_-1','11_11','12_11','-1_-5']
+const totals={sheets:0,plans:0,interior:0,pairs:0,walls:0,windows:0}
+const classes={source:{},outline:{},laser:{},roofs:{}}
+function count(category,label){
+  const group=classes[category]
+  group[label]=(group[label]||0)+1
+}
+let packet,cache
+const visited=new Set()
+for(const key of selection.sort((a,b)=>group(a).localeCompare(group(b)))){
+  const s=unpackSheet(read('sheets/'+key),false,read('roofs/'+key))
+  totals.sheets++
+  if(!s.b.length)continue
+  if(packet!==group(key)){
+    packet=group(key)
+    cache=decodeEvidence(readFileSync(bin(packet)))
+    visited.add(packet)
+  }
+  const lookup=cache.get(key)
+  assert(lookup,key)
+  for(const r of s.b){
+    const q=lookup(r)
+    assert(q&&q.id===r[0],'No current evidence for '+key+' '+r[0])
+    assert(q.total>=q.valid&&q.valid>=q.high&&q.pairs>=q.edges)
+    assert.equal(q.height==null,q.valid===0)
+    if(q.agreement==='unknown')assert(q.year===null&&q.iou===null)
+    else if(q.agreement==='invalid')assert.equal(q.difference,null)
+    else{
+      assert(q.source==='linz'&&q.year>1900&&q.difference>=0&&q.iou>=0&&q.iou<=1)
+      assert.equal(q.agreement,q.difference<=.3&&q.iou>=.95?'close':'different')
+    }
+    if(q.state==='edges')assert(q.edges>=.6*q.pairs&&q.pairs>=12&&q.high>=.8*q.valid)
+    if(q.state==='low')assert(q.high<.22*q.valid)
+    if(q.state!=='sparse')assert(q.total>=15&&q.valid>=.9*q.total)
+    totals.plans++
+    totals.interior+=q.valid
+    totals.pairs+=q.pairs
+    totals.walls+=q.walls
+    totals.windows+=q.windows
+    count('outline',q.agreement)
+    count('laser',q.state)
+    count('roofs',q.roof)
+    count('source',q.source)
+  }
+  const changed=s.b[0].slice()
+  changed[1]=changed[1].slice()
+  changed[1][0]++
+  assert.equal(lookup(changed),undefined)
+}
+if(all){
+  assert.equal(visited.size,stats.groups)
+  for(const key of ['sheets','plans','interior','pairs'])assert.equal(totals[key],stats[key],key)
+  for(const key of Object.keys(classes))assert.deepEqual(classes[key],stats[key],key)
+}
+assert(totals.plans>0&&totals.walls>0)
+assert.throws(()=>decodeEvidence(new Uint8Array([0])))
+console.log('Building atlas',totals,classes)

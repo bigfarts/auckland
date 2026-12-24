@@ -6,6 +6,12 @@ To run your local copy, serve the repository root with `python3 -m http.server 5
 
 The opening [4K view](https://bigfarts.github.io/auckland/?q=2&here=-458,-3346,-2.518,-.154,97.7,39.8&date=2027-02-11&hour=17:48&weather=broken) comes from the renderer itself. The walk starts at street level in Freemans Bay. Press **6** or choose **Harbour Bridge outlook** on the map to fly at the camera position used for the opening image. Choose **Northcote Point panorama** to see the moorings and the wider waterfront.
 
+## Check a building
+
+Open the [building atlas](https://bigfarts.github.io/auckland/survey.html), search for an address, then select a building. Compare the footprint with the aerial photograph, toggle the coloured outlines with the eye and use **Open in 3D** to visit. **Share** saves the selection and map position.
+
+The atlas shows two different checks. A close match to LINZ means the model follows the recorded outline. Even a perfect match can describe an older building. The 2024 height map helps identify changes, trees and neighbouring roofs. Most windows, doors and wall finishes are inferred. The atlas identifies the small subset with street-level observations. [Measurements and limits](scripts/auckland/outline-audit.md) · [Coverage counts](survey-data/coverage.json).
+
 ## Memorial walks
 
 Press **G** and search for **One Tree Hill**, **Cenotaph** or **Savage Memorial**. The map pins mark the monuments. **Walk here** places you on a clear approach. Try the [western summit stairs at Maungakiekie](https://bigfarts.github.io/auckland/?here=2862,4840,-2.778,.357&date=2027-03-08&hour=11:52&weather=broken), the [Court of Honour at Auckland Museum](https://bigfarts.github.io/auckland/?here=2472.55,379.3,-2.802,.154&date=2027-02-11&hour=17:48&weather=broken) or the [reflecting pool at Takaparawhau](https://bigfarts.github.io/auckland/?here=6804.948,-1054.613,-.175,.158&date=2027-02-18&hour=11:07&weather=broken).
