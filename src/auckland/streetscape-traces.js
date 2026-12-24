@@ -1,12 +1,13 @@
 import data from './streetscape-trace-data.js'
+import arterials from './streetscape-arterial-data.js'
 
-// Orthophoto strokes are encoded once per full two-way collector. Decode
+// Orthophoto strokes are encoded once per full two-way street. Decode
 // only nearby IDs. The little-endian stream has a sheet/clip index,
 // a 100 m origin, decimetre suppression intervals and 5 cm coordinates.
 const cache=new Map()
 export function roadTrace(id){
   if(cache.has(id))return cache.get(id)
-  const encoded=data[id]
+  const encoded=data[id]??arterials[id]
   if(!encoded)return
   const entry=decodeTrace(encoded)
   if(cache.size>=128)cache.delete(cache.keys().next().value)

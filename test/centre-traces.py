@@ -47,4 +47,16 @@ assert len(quads) == 10
 for i, q in enumerate(quads):
     assert abs(q[:, 0].mean() - (56 + 67 * i)) < 1.25
     assert np.max(abs(abs(q[:, 1]) - 0.9)) < 0.08
+# A shoulder beside the dashed median can satisfy an apparent pair
+# even when it sits across a whole traffic lane. Retain the actual
+# dashes after excluding the separately measured side stripe.
+channel = asphalt.copy()
+channel[10:420, 37] = 198
+for s in [40, 104, 168, 232, 296]:
+    channel[s:s+22, 16] = 201
+assert measured(channel)[1]
+lines, pairs = measured(channel, lambda rows, offset: offset > 2)
+assert not pairs and len(lines) == 5
+assert all(p.dash and abs(p.offset.mean() + 0.9) < 0.02 for p in lines)
+
 print("Collector paint respects blank asphalt, short interruptions, dashes and paired rails.")

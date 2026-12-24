@@ -97,7 +97,7 @@ export function reflectors(b,h,paint,mask,res){
     const step=k===3&&flags&128?10:20
     if(checked!==item){
       checked=item
-      plan=k===5&&centreSurvey(item)
+      plan=(k===4||k===5)&&centreSurvey(item)
       if(plan?.trace&&!projected.has(id)){
         projected.add(id)
         for(const p of tracedReflectors(plan.trace))put(p.x,p.z,p.tx,p.tz)

@@ -138,7 +138,7 @@ export function roadPage(raw,n,integrated=false){
       const {count,pitch,median,single}=lanesAcross(w,lanes,flags,name,id)
       for(let j=1;j<count;j++){
         const centre=!single&&j*2===count
-        if(centre&&k===5&&lanes===2&&surveyedDivider(g,
+        if(centre&&(k===4||k===5)&&lanes===2&&surveyedDivider(g,
           {id,k,w,lanes,flags,speed,p:path,x:s.x,z:s.z},.149,'#ffdf00',true,drawn))continue
         if(centre&&median>.05){
           for(const side of [-1,1])line(path,.05,.141,'#ffde00',side*median)

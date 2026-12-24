@@ -6,7 +6,7 @@ import {laneStamp} from './architecture-plan-stamp.js'
 // directional dividers, turning pockets and measured strokes draw separately.
 export function centreSurvey(item){
   const {x,z,p,k,w,lanes,flags,speed}=item
-  if(k!==5||lanes!==2||speed>60||!(flags&128)||flags&95)return
+  if(k!==4&&k!==5||lanes!==2||speed>60||!(flags&128)||flags&95)return
   const row=gaps.get(item.id),trace=roadTrace(item.id)
   if(!row&&!trace)return
   const stamp=laneStamp([item.id,k,Math.round(w*100),lanes,flags&255,speed,null,p])

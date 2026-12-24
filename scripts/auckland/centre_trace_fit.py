@@ -23,7 +23,7 @@ def rowruns(mask):
     return np.flatnonzero(np.diff(np.r_[False, mask, False])).reshape(-1, 2)
 
 
-def line_paths(scan):
+def line_paths(scan, shoulder=None):
     """Output single-stripe candidates and independently supported pairs."""
     g = scan.astype("f4")
     # Thin ridges brighter than both wheel tracks, measured in a ±2.55m corridor.
@@ -47,6 +47,16 @@ def line_paths(scan):
     hit = peak & (support >= 7)
     if not hit.any():
         return [], []
+    # Two central dashes and a shoulder can otherwise look like the
+    # parallel rails of a painted median. Remove only hits coincident
+    # with the separate edge survey. Leave true wide medians intact.
+    if shoulder is not None:
+        row, col = np.nonzero(hit)
+        outer = abs(col - 17) >= 13
+        row, col = row[outer], col[outer]
+        if len(row):
+            covered = shoulder(row, (col - 17) * 0.15)
+            hit[row[covered], col[covered]] = False
     pairs = paired_rails(g, hit, lift)
     filled = cv2.morphologyEx(
         hit.astype("u1"),
@@ -227,8 +237,8 @@ def hatches(g, a, b, left, right):
     return [p for s, p in marks if any(36 < abs(s - t) < 146 for t, q in marks)]
 
 
-def measured(scan):
-    singles, pairs = line_paths(scan)
+def measured(scan, shoulder=None):
+    singles, pairs = line_paths(scan, shoulder)
     used = candidates(singles)
     protected = np.zeros(len(scan), bool)
     lines = []

@@ -15,6 +15,7 @@ import cv2
 import numpy as np
 from scipy.ndimage import gaussian_filter1d
 from centre_trace_fit import hatches, measured
+from paint_packets import white_shoulders
 
 # Share the same checked TIFF block reader, road eligibility, sampling
 # grid and sheet-collar reconciliation as the unmarked centre survey.
@@ -24,14 +25,16 @@ spec.loader.exec_module(survey)
 dest = survey.project / "src/auckland/streetscape-trace-data.js"
 
 
-def prepare(raw, fetch):
+def prepare(raw, fetch, arterial=False):
     ways = {}
     need = set()
     for fid, clips in raw.items():
-        path = survey.merge(clips)
+        path = survey.merge(clips, (4,) if arterial else (5,))
         if path is None:
             continue
         extent = float(np.linalg.norm(np.diff(path, axis=0), axis=1).sum())
+        if arterial and (clips[0][2][2] < 738 or extent < 400):
+            continue
         if extent < 10:
             continue
         ways[fid] = (path, extent)
@@ -87,8 +90,19 @@ def project_line(path, stroke):
     return q
 
 
-def measure(scan, path):
-    lines, pairs = measured(scan)
+def measure(scan, path, shoulders=None):
+    def covered(row, lateral):
+        points = world_points(path, row, lateral)
+        blocked = np.zeros(len(points), bool)
+        for stroke in shoulders:
+            for p, q in zip(stroke, stroke[1:]):
+                v = q - p
+                along = np.clip((points - p) @ v / (v @ v), 0, 1)
+                delta = points - p - along[:, None] * v
+                blocked |= np.sum(delta**2, axis=1) < 0.19**2
+        return blocked
+
+    lines, pairs = measured(scan, covered if shoulders else None)
     open_runs = survey.intervals(scan)
     coverage = list(open_runs)
     shapes = []
@@ -123,15 +137,35 @@ def measure(scan, path):
     return shapes, merged, open_runs, sum((b - a) * 0.15 for a, b, *_ in pairs)
 
 
+def lane_stamp(r):
+    h = 2166136261
+    for v in (r[1], r[2], r[4] & 255, len(r[7]), *r[7]):
+        h = ((h ^ (v & 0xFFFFFFFF)) * 16777619) & 0xFFFFFFFF
+    return h
+
+
+def apply_widths(raw):
+    # The shoulder pass can update a full road on a single sheet.
+    # Its original lane stamp must match before measuring against
+    # the width read by both live draw paths.
+    source = dest.with_name("streetscape-shoulder-kerbs.js")
+    kerbs = json.loads(source.read_text().split("export default ")[1])
+    for key, (fid, old, width, _) in kerbs.items():
+        if len(raw[fid]) != 1:
+            raise ValueError(f"Refresh the shoulder survey for way {fid}")
+        x, z, r = raw[fid][0]
+        if key != f"{x//1200}_{z//1200}" or lane_stamp(r) != old:
+            raise ValueError(f"Stale kerb width on way {fid}")
+        r[2] = width
+
+
 def packet(clips, path, shapes, coverage):
     distance = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
     index = {tuple(key): i for i, key in enumerate(np.rint(path * 20).astype(int))}
     data = bytearray(struct.pack("<H", len(clips)))
     for x, z, r in clips:
         start = (x * 20 + r[7][0], z * 20 + r[7][1])
-        h = 2166136261
-        for v in (r[1], r[2], r[4] & 255, len(r[7]), *r[7]):
-            h = ((h ^ (v & 0xFFFFFFFF)) * 16777619) & 0xFFFFFFFF
+        h = lane_stamp(r)
         offset = round(distance[index[start]] * 1e6)
         data.extend(struct.pack("<hhII", x // 1200, z // 1200, h, offset))
     origin = np.rint((path.min(0) + path.max(0)) / 200).astype(int)
@@ -148,21 +182,26 @@ def packet(clips, path, shapes, coverage):
     return base64.b64encode(data).decode("ascii")
 
 
-def source(rows):
+def source(rows, arterial=False):
+    category = "arterials" if arterial else "collectors"
     return (
-        "// Urban two-way collectors measured on the 15 cm LINZ overviews.\n"
+        f"// Urban two-way {category} measured on the 15 cm LINZ overviews.\n"
         "// Regenerate with scripts/auckland/centre-traces.py. Visual use only.\n"
         "export default {\n" + ",\n".join(f'{i}:"{rows[i]}"' for i in sorted(rows)) + "\n}\n"
     )
 
 
-def run(cache, fetch, check):
+def run(cache, fetch, check, arterial=False):
+    output = dest.with_name("streetscape-arterial-data.js") if arterial else dest
     survey.cache = cache
     if fetch:
         cache.mkdir(parents=True, exist_ok=True)
     survey.native = survey.catalogue(fetch)
-    raw = survey.roads()
-    ways = prepare(raw, fetch)
+    raw = survey.roads((4,) if arterial else (5,))
+    if arterial:
+        apply_widths(raw)
+    ways = prepare(raw, fetch, arterial)
+    sides = white_shoulders()
     stats = Counter()
     rows = {}
     names = set()
@@ -170,7 +209,7 @@ def run(cache, fetch, check):
         v = survey.high(path, [(0, extent)])
         if not np.any(v):
             continue
-        shapes, mask, opens, pairs = measure(v, path)
+        shapes, mask, opens, pairs = measure(v, path, sides.get(key))
         if not mask:
             continue
         rows[key] = packet(raw[key], path, shapes, mask)
@@ -185,17 +224,17 @@ def run(cache, fetch, check):
                 stats["paint metres"] += b - a
         if i % 200 == 0:
             print(i, len(rows), flush=True)
-    result = source(rows)
+    result = source(rows, arterial)
     print(len(rows), "ways", len(names), "street names", len(result), "bytes")
     print({k: round(float(v), 1) for k, v in sorted(stats.items())})
     if check:
-        if result != dest.read_text():
-            raise SystemExit("Collector traces are stale")
-        print("Collector traces match.")
+        if result != output.read_text():
+            raise SystemExit(f"{output.name} is stale")
+        print(output.name, "matches.")
     else:
         if not rows:
             raise ValueError("No survey coverage")
-        dest.write_text(result)
+        output.write_text(result)
 
 
 if __name__ == "__main__":
@@ -203,5 +242,6 @@ if __name__ == "__main__":
     parser.add_argument("cache", type=Path)
     parser.add_argument("--fetch", action="store_true")
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--arterial", action="store_true", help="Fit longer urban two-lane arterials")
     args = parser.parse_args()
-    run(args.cache, args.fetch, args.check)
+    run(args.cache, args.fetch, args.check, args.arterial)

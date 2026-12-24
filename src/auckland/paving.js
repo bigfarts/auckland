@@ -440,7 +440,7 @@ export function raster(b,size,groundHeight=null){
       for(let j=1;j<count;j++){
         const mid=!single&&j===count*.5
         if(mid&&median>0)continue
-        if(mid&&k===5&&surveyedDivider(g,a,dividerWidth,WHITE,false,drawn))continue
+        if(mid&&(k===4||k===5)&&surveyedDivider(g,a,dividerWidth,WHITE,false,drawn))continue
         stroke(g,a,dividerWidth,WHITE,dividerDash,(j-count*.5)*pitch,mid?null:seam)
       }
       if(a.speed>65||k<=2){
