@@ -125,14 +125,20 @@ function gravel(){
 const meadow=(green,blue)=>green>=39&&green<=53&&blue>=7&&blue<=37
 // Opaque ground stores local sky shelter in alpha 201..255.
 const hard=(mask,i)=>mask[i]>4||mask[i+3]<201||mask[i+1]>35&&!meadow(mask[i+1],mask[i+2])
-const vergeGrowth=(x,z)=>Math.sin(x*.732+z*.591)*Math.sin(x*.572-z*.583)
+const vergeGrowth=(x,z,a=0,b=0)=>Math.sin(x*.732+z*.591+a)*Math.sin(x*.572-z*.583-b)
 
 // AT's Berm maintenance guidance describes the individual upkeep of
 // residential frontages. Approximate the variation over a few metres
 // and blend it across survey blocks. No address-specific state.
-function cut(x,z){
-  const v=.631*Math.sin(x*.281+z*.126)+.369*Math.sin(x*.09-z*.392)
-  return v*(1.39-.39*v*v)
+function growthCorner(field,k,x,z){
+  if(Number.isNaN(field[k])){
+    // Bend the five-metre growth pattern along the slower variations
+    // in mowing height. Match the ground shader down to the roots.
+    const a=Math.sin(x*.281+z*.126),b=Math.sin(x*.09-z*.392)
+    const v=.631*a+.369*b
+    field[k]=vergeGrowth(x,z,1.69*a,1.54*b)
+    field[k+1]=v*(1.39-.39*v*v)
+  }
 }
 
 // Shrink the footprint of clumps close to concrete. First test the
@@ -230,6 +236,42 @@ function pathFringe(mask,m,width){
     turf(mask,m-line)&&paved(mask,m+line)||turf(mask,m+line)&&paved(mask,m-line)
 }
 
+// At walking distance only a fraction of each square's tufts are
+// tall enough to see. Random thinning left isolated islands. Keep the
+// same jittered roots and distance budget, assigning the longest reach
+// first to roots separated from the previous ones. Wrap the distance
+// across a metre so the selection has no bias towards the perimeter.
+function distributed(pattern){
+  const out=new Float32Array(pattern.length)
+  const gaps=new Float32Array(pattern.length/8).fill(2)
+  let k=0
+  for(let i=0;i<out.length;i+=8){
+    const x=pattern[k],z=pattern[k+1]
+    for(let j=0;j<8;j++)out[i+j]=pattern[k+j]
+    out[i+2]=pattern[i+2]
+    out[i+3]=pattern[i+3]
+    let best=-1
+    for(let j=0;j<pattern.length;j+=8){
+      const u=Math.abs(x-pattern[j]),v=Math.abs(z-pattern[j+1])
+      const a=Math.min(u,1-u),b=Math.min(v,1-v)
+      const gap=Math.min(gaps[j>>3],a*a+b*b)
+      gaps[j>>3]=gap
+      if(gap>best){k=j;best=gap}
+    }
+  }
+  return out
+}
+
+// A layout is only interchangeable on clipped turf. Keep ordinary seed
+// order wherever a square includes a bank, wetland, pasture or garden.
+function lawnOnly(pattern,mask,width,ppm,x,z){
+  for(let i=0;i<pattern.length;i+=8){
+    const u=Math.floor((x+pattern[i])*ppm),v=Math.floor((z+pattern[i+1])*ppm)
+    if(!turf(mask,(v*width+u)*4))return false
+  }
+  return true
+}
+
 // Each square uses a stable, stratified jitter pattern. Sorting by
 // maximum viewing distance allows distant squares to reject their finest
 // blades before reading the surface texture or sampling the height field.
@@ -256,6 +298,7 @@ function library(quality){
       a[i*8+4]=Math.cos(angle);a[i*8+5]=Math.sin(angle)
       a[i*8+6]=rnd();a[i*8+7]=rnd()
     }
+    a.lawn=distributed(a)
     return a
   })
 }
@@ -435,11 +478,12 @@ class Sward extends T.LOD{
     const radiusPx=Math.ceil(.307*ppm),edgeRim=.5*.847/(ppm*.268)
     const ia=Math.max(0,Math.floor(px-edge)),ib=Math.min(size,Math.ceil(px+edge))
     const ja=Math.max(0,Math.floor(pz-edge)),jb=Math.min(size,Math.ceil(pz+edge))
+    const order=this.lawnOrder??=new Uint8Array(size*size)
     let count=0,scattered=0,chips=0,ferns=0,threads=0,fineCount=0,blooms=0,weeds=0,daisies=0
     for(let j=ja;j<jb;j++)for(let i=ia;i<ib;i++){
       const distance=Math.max(0,Math.abs(px-i-.5)-.5)**2+Math.max(0,Math.abs(pz-j-.5)-.5)**2
-      const seed=hash(x+i,z+j,47327),base=layouts[seed&63]
-      if(distance>base[3])continue
+      const seed=hash(x+i,z+j,47327),template=layouts[seed&63]
+      if(distance>template[3])continue
       const row=Math.floor(j/step),col=Math.floor(i/step),k=row*n+col
       const replaced=this.replaced?.[k-row]||0
       if(replaced===3)continue
@@ -448,10 +492,11 @@ class Sward extends T.LOD{
       const beds=bedsAt(this.mulch,x+i,z+j)
       const sx0=(east-west)/step,sz0=(south-west)/step
       const sx1=(far-south)/step,sz1=(far-east)/step
-      const g00=vergeGrowth(x+i,z+j)
-      let g10,g01,g11,trim,extra
+      const key=j*size+i
+      if(!order[key])order[key]=lawnOnly(template,mask,width,ppm,i+pad,j+pad)?2:1
+      const base=order[key]===2?template.lawn:template
+      let g00,g10,g01,g11,t00,t10,t01,t11,ordinary,extra
       if(distance<(radius*edgeRange+.562)**2&&ppm>=12){
-        const key=j*size+i
         extra=this.edges.get(key)
         if(extra===undefined){
           extra=edgeSeeds(mask,width,ppm,pad,i,j,seed,radius)
@@ -473,18 +518,26 @@ class Sward extends T.LOD{
         // blue values of forest or basalt, but never the turf green.
         // Leave the innermost half metre for the rooted sedge clumps.
         const damp=green>=16&&green<32&&blue>=(32-green)*7
-        let growth=g00
+        let growth,trim
         if(green<=35&&blue<=38&&!damp){
           // Interpolate along the two turf axes. Retain the existing
           // woodland, pasture and wetland seed distribution.
-          if(trim===undefined){
-            trim=cut(x+i+.5,z+j+.5)
-            g10=vergeGrowth(x+i+1,z+j)
-            g01=vergeGrowth(x+i,z+j+1)
-            g11=vergeGrowth(x+i+1,z+j+1)
+          if(t00===undefined){
+            const stride=2*(size+1),left=j*stride+2*i,right=left+stride
+            const field=this.mowing??=new Float32Array(stride*(size+1)).fill(NaN)
+            growthCorner(field,left,x+i,z+j)
+            growthCorner(field,left+2,x+i+1,z+j)
+            growthCorner(field,right,x+i,z+j+1)
+            growthCorner(field,right+2,x+i+1,z+j+1)
+            g00=field[left];t00=field[left+1]
+            g10=field[left+2];t10=field[left+3]
+            g01=field[right];t01=field[right+1]
+            g11=field[right+2];t11=field[right+3]
           }
+          // Continuous blade heights across the borders of metre cells.
+          trim=(1-v)*(t00+u*(t10-t00))+v*(t01+u*(t11-t01))
           growth=(1-v)*(g00+u*(g10-g00))+v*(g01+u*(g11-g01))
-        }
+        }else growth=ordinary??=vergeGrowth(x+i,z+j)
         if(blue>94&&!damp||damp&&pattern[idx+7]>.183+.059*(green-16)+.144*growth)continue
         if(strand&&beach(strand,size,a,b))continue
         if(beds&&inBed(beds,x+a,z+b))continue
@@ -517,8 +570,11 @@ class Sward extends T.LOD{
         const sx=first?sx0:sx1,sz=first?sz0:sz1
         if(Math.abs(sx)+Math.abs(sz)>1.83)continue
         const hue=fern||shoots?shape:forest&&duff?roll*4.28:roll
+        // The longest visible fans spread a little further on open
+        // ground. Keep the original reach on the clipped edge rows.
+        const open=lawn&&!duff&&rim===1?.962+.168*pattern[idx+2]:1
         const spread=forest?.649+.623*shape+.147*growth:
-          (.901+shape*.313+growth*.088)*(stony?margin?1.328:.786:rim)
+          (.901+shape*.313+growth*.088)*(stony?margin?1.328:.786:rim*open)
         const c=pattern[idx+4]*spread,s=pattern[idx+5]*spread
         const layer=duff?'duff':fern?'ferns':shoots?'threads':stony?'grit':'grass'
         const mesh=this[layer]||this.create(layer)

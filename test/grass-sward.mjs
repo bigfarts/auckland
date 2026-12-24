@@ -75,6 +75,34 @@ for(const plantQuality of [1,2]){
     cover.update(null)
     assert.equal(mesh.instanceMatrix.version,fixed,'calendar regenerated resting blades')
   }
+  // Check the nearest spacing of surviving tufts using the horizontal
+  // footprint of each fan. Keep ordinary height variation in the result.
+  const roots=cover.grass.instanceMatrix.array,range=cover.grass.instanceColor.array
+  const reach=s.uniforms.lawnReach.value
+  let points=0,voids=0
+  const columns=192
+  const field=new Uint8Array(columns*columns)
+  for(let j=0;j<cover.grass.count;j++){
+    const i=16*j,x=roots[i+12]-30,z=roots[i+14]-30
+    if(Math.abs(x)>6.2||Math.abs(z)>6.2)continue
+    // Half-height in the vertex fade. Ignore shoots already flattening.
+    if(Math.hypot(x,z,1.82-.127)>-range[j*3+2]*reach*.8385)continue
+    const radius=Math.hypot(roots[i],roots[i+2])*.1
+    const u=x*16+96,v=z*16+96,r=radius*16
+    for(let row=Math.max(0,Math.ceil(v-r));row<=v+r&&row<columns;row++){
+      for(let col=Math.max(0,Math.ceil(u-r));col<=u+r&&col<columns;col++){
+        if((row-v)**2+(col-u)**2<r*r)field[row*columns+col]=1
+      }
+    }
+  }
+  for(let k=0;k<field.length;k++){
+    const d=(k%columns-96)**2+((k/columns|0)-96)**2
+    if(d<64**2||d>96**2)continue
+    points++
+    if(!field[k])voids++
+  }
+  assert(voids/points<(plantQuality===1?.37:.14),'visible tufts clustered in isolated patches')
+
   assert(triangles<(plantQuality===1?696000:1563000))
   console.log({plantQuality,triangles,roots:cover.grass.count,thatch:cover.thatch.count})
 }

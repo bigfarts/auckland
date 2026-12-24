@@ -272,17 +272,21 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
         // the whole fan falls below a pixel. Keep those groups anchored
         // to the leaf coordinates when the walker turns.
         let groups = 1f - smoothstep(1.39f, 3.68f, fibreWidth);
-        let split = abs(fract(across * 2.77f + part) - 0.5f);
-        let tuftHeight = 0.372f + 0.217f * tuft + 0.114f * part + 0.183f * (split - 0.25f) * groups;
+        let split = abs(fract(across * (2.34f + 1.11f * part) + part) - 0.5f);
+        let tuftHeight = 0.416f + 0.194f * tuft + 0.108f * part + 0.408f * (split - 0.25f) * groups;
         let full = select(0.43f + 0.565f * trait_.x, 0.487f + 0.512f * trait_.x, mown);
         let height = mix(select(0.474f, tuftHeight, mown), full, single);
-        v /= height * mix(select(0.511f, 0.632f, mown), 1f, rim);
+        v /= height * mix(select(0.511f, 0.402f, mown), 1f, rim);
         let width = mix(0.501f, (0.296f + 0.214f * trait_.y) * (1f - 0.976f * smoothstep(0.41f, 1f, v)), single);
         let bend = (trait_.z - 0.5f) * v * 0.51f * single;
         let rib = fract(x) - 0.5f + bend;
         if (v > 1f || abs(rib) > width) {
             discard;
         }
+        // As the individual gaps become too fine to resolve, retain
+        // their shade between the surviving groups of short shoots.
+        let gaps = (0.106f + (0.25f - split) * 0.544f * groups) * (1f - single);
+        diffuseColor = vec4f(diffuseColor.xyz * select(1f, 1f - max(0f, gaps), mown), diffuseColor.w);
         u = clamp(0.5f + rib * 0.85f, 0f, 1f);
         diffuseColor = vec4f(diffuseColor.xyz * mix(vec3f(0.891f, 0.891f, 0.914f), vec3f(1.117f, 1.099f, 1.053f),
                 vec3(mix(0.5f, trait_.z, single))), diffuseColor.w);

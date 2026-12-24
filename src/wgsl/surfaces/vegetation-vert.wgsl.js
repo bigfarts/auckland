@@ -178,6 +178,13 @@ fn main(vertexIn: VertexInput) -> VertexOutput {
         vertexOut.vColor = vec4f(cutPigmentResult * light, vertexOut.vColor.w);
         vertexOut.vColor = vec4f(vertexOut.vColor.xyz * mix(vec3f(1f), vec3f(1.469f, 0.914f, 0.978f), vec3(old)),
             vertexOut.vColor.w);
+        if (vertexIn.uv.x > 1.5f) {
+            // The lower fans contain old cut ends mixed through the
+            // fresh tips. Vary curing by stand, constant across a fan.
+            let fan = floor((vertexIn.uv.x + 0.5f) * 0.5f);
+            let dry = straw * (0.37f + 0.846f * fract(fan * 0.38197f + 6.39f * vertexIn.instanceColor.x));
+            vertexOut.vColor *= vec4f(1f + 0.283f * dry, 1f - 0.239f * dry, 1f - 0.133f * dry, 1f);
+        }
         vertexOut.turfCover = -0.927f - 0.083f * vertexIn.instanceColor.y;
     } else {
         vertexOut.vColor = vec4f(vertexOut.vColor.xyz * mix(vec3f(0.966f, 0.962f, 0.814f), vec3f(1.336f, 0.967f,

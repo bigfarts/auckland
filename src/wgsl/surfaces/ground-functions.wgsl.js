@@ -966,7 +966,11 @@ fn turfSurface(p: vec2f, tint: vec3f, exposed: f32, mown: bool) -> vec3f {
     // Dry straw and exposed soil collect where the short stems are sparse.
     var tillers = 0.5f;
     if (mown) {
-        let growth = sin(dot(p, vec2f(0.732f, 0.591f))) * sin(dot(p, vec2f(0.572f, -0.583f)));
+        // Use the mowing field from growthCorner to break up the
+        // repeating bands while keeping the raised tips registered.
+        let bend = sin(mat2x2f(vec2f(0.281f, 0.09f), vec2f(0.126f, -0.392f)) * p);
+        let growth = sin(dot(p, vec2f(0.732f, 0.591f)) + 1.69f * bend.x)
+            * sin(dot(p, vec2f(0.572f, -0.583f)) - 1.54f * bend.y);
         let vigour = 0.423f * growth + 0.34f * water + 0.219f * (leaf - 0.746f);
         let shelterStrip = smoothstep(0.017f, 0.424f, stemShade) * (1f - smoothstep(0.496f, 0.861f, stemShade));
         tillers = smoothstep(-0.369f, 0.666f, vigour + 0.216f * shelterStrip);
