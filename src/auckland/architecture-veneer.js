@@ -8,7 +8,10 @@ export function veneerUV(p,l,r,a,c){
   // Reserve a 128 metre vertical range per finish so the shader can
   // distinguish different firing lots without splitting a mesh batch.
   const phase=32+128*(((p?.rowSalt??p?.salt??0)&15)+(p?.modern?16:0))
-  return [l,a+phase,r,a+phase,r,c+phase,l,c+phase]
+  // The shader's nominal vertical cell is 86 mm. Scale only a verified
+  // course height, leaving the phase bits and unknown width unchanged.
+  const scale=p?.brick&&p.wallCourse ? .086/p.wallCourse : 1
+  return [l,a*scale+phase,r,a*scale+phase,r,c*scale+phase,l,c*scale+phase]
 }
 
 export function veneerMaterial(map,clay){

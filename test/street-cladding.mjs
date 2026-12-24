@@ -1,0 +1,135 @@
+// node test/street-cladding.mjs
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {district} from './district.mjs'
+import {District} from '../src/auckland/batch.js'
+import {hash} from '../src/auckland/world.js'
+import {withSeed} from '../src/mesh.js'
+import {corners,edges} from '../src/auckland/roofs.js'
+import {roofColour} from '../src/auckland/homes.js'
+import {finishes,residence} from '../src/auckland/architecture-residence.js'
+import {frontage} from '../src/auckland/architecture-front.js'
+import {measuredSides,sideFinish,measuredShell} from '../src/auckland/architecture-street-cladding.js'
+import {streetCladding} from '../src/auckland/architecture-street-cladding-data.js'
+import {cutWall,boardCount} from '../src/auckland/architecture-panelling.js'
+import {veneerUV} from '../src/auckland/architecture-veneer.js'
+import {streetPaint} from '../src/auckland/architecture-home-colour.js'
+import {blocks,outlook} from '../src/auckland/outlook-build.js'
+
+const {world,area}=district()
+const pages=new Set()
+const total={homes:0,faces:0,gables:0,mixed:0,measured:0,direct:0,packed:0}
+function shell(city){
+  let count=0
+  // Replaced AKV2 rows can retain unused vertices. Only indexed quads
+  // contribute to the visible skyline after a setback or tier repair.
+  const active=new Uint8Array(city.colour.length/4)
+  for(const i of city.index)active[i]=1
+  for(let k=0;k+15<city.colour.length;k+=4){
+    const code=city.colour[k+3]
+    if(![139,140,141,143].includes(code)||city.colour[k+7]!==code+32)continue
+    const salt=city.uv[k>>1]-1
+    const tone=measuredShell(city,k,salt)
+    if(tone==null)continue
+    if(!active[k/4])continue
+    const rgb=t=>(city.colour[t]<<16)+(city.colour[t+1]<<8)+city.colour[t+2]
+    for(let j=k;j<k+16;j+=4)assert.equal(rgb(j),tone)
+    assert.equal(measuredShell(city,k,(salt+1)%59),undefined)
+    const t=k/4*3,prior=city.position[t]
+    city.position[t]+=1
+    assert.equal(measuredShell(city,k,salt),undefined)
+    city.position[t]=prior
+    count++
+  }
+  return count
+}
+
+for(const [id,,i,j] of streetCladding){
+  const x=i*60+30,z=j*60+30
+  area(x,z,176)
+  const m=[...world.houses(x,z,84)].find(q=>q.id===id)
+  assert(m,id)
+  pages.add(m.s.i+'_'+m.s.j)
+  const outline=corners(m.r[1],m.s)
+  const walls=measuredSides(m)
+  const changed=m.r.slice()
+  changed[1]=changed[1].slice()
+  changed[1][0]++
+  assert.equal(measuredSides({...m,r:changed}),undefined)
+  const seed=hash(m.x,m.z,m.id)
+  const period=frontage({region:world},m,edges(outline))?.period
+  const swatch=roofColour(m.r[5])
+  let base
+  withSeed(seed,()=>base=finishes(m,period,swatch))
+  const before={...base}
+  let faces=0,gables=0
+  for(const e of edges(outline)){
+    const q=sideFinish(walls,e,base)
+    if(!q)continue
+    faces++
+    assert.equal(sideFinish(walls,{...e,v:e.v+.1},base),undefined)
+    assert.equal(sideFinish(walls,{...e,x:e.u,z:e.v,u:e.x,v:e.z},base),undefined)
+    if(!q.wall){gables++;continue}
+    const p=q.wall
+    const parts=p.claddingBands??[{end:1,paint:p}]
+    for(const {paint} of parts){
+      const cover=paint.wallCourse
+      if(!cover)continue
+      total.measured++
+      if(!paint.brick)assert.equal(boardCount(paint,3),Math.round(3/cover))
+      else{
+        const uv=veneerUV(paint,0,4,1,4)
+        assert(Math.abs((uv[5]-uv[1])*cover-3*.086)<1e-9)
+      }
+    }
+    if(p.claddingBands){
+      total.mixed++
+      // An aperture across a material join is excluded on both surfaces.
+      const at=(parts[0].end-.5)*e.w,opening={l:at-.27,r:at+.27,a:.75,c:2.1}
+      let area=0
+      const b={level:1,face:(name,colour,A,B,C)=>{
+        const [l,a]=A,[r,c]=C
+        assert(l<r&&a<c)
+        assert(l>=opening.r||r<=opening.l||a>=opening.c||c<=opening.a)
+        area+=(r-l)*(c-a)
+      }}
+      cutWall(b,e,p,-e.w/2,e.w/2,0,3,false,false,[opening],true)
+      assert(Math.abs(area-3*e.w+.54*1.35)<1e-6)
+    }
+  }
+  assert.deepEqual(base,before)
+  assert.equal(faces,walls.length,id)
+  total.homes++
+  total.faces+=faces
+  total.gables+=gables
+  for(const level of [0,1,2]){
+    const batch=new District(world,m.x-30,m.z-30,60,level,1)
+    withSeed(seed,()=>residence(batch,m,outline,edges(outline),m.r[2]*.1,null,swatch))
+    const {parts}=batch.finish()
+    assert(parts.length)
+    for(const part of parts){
+      assert(part.p.every(Number.isFinite)&&part.u.every(Number.isFinite))
+      assert(part.i.every(k=>k<part.p.length/3))
+    }
+  }
+  const data=m.r.slice(0,15)
+  data[5]=swatch
+  withSeed(seed,()=>{
+    const p=finishes(m,period,swatch,true)
+    data[9]=[p.body,p.salt,p.period==='villa'?11:p.brick?15:p.bungalow?13:12]
+  })
+  const city=blocks([[m.s.i,m.s.j,[data]]])
+  streetPaint(city)
+  total.direct+=shell(city)
+}
+
+for(const page of pages){
+  const file=new URL('../Auckland-data/outlook/'+page+'.js',import.meta.url)
+  const raw=gunzipSync(Buffer.from(readFileSync(file,'utf8').split('"')[3],'base64'))
+  total.packed+=shell(outlook(raw).city)
+}
+console.log(total)
+assert(total.mixed&&total.measured)
+assert.equal(total.direct,total.faces-total.gables)
+assert.equal(total.packed,total.direct)

@@ -24,6 +24,7 @@ import {coveredSills,clearOpening} from './architecture-opening-clearance.js'
 import {windowRuns} from './architecture-openings.js'
 import {bead,boardCount,cutWall,frieze,trimBetween,gableCourse,sidingSpan,sidingOrigin} from './architecture-panelling.js'
 import {veneerUV} from './architecture-veneer.js'
+import {measuredSides,sideFinish} from './architecture-street-cladding.js'
 import {composition} from './architecture-arrangement.js'
 import {joineryPalette,periodWindows} from './architecture-suburbs.js'
 import {barge,rafters} from './architecture-gables.js'
@@ -174,7 +175,7 @@ function wall(b,e,p,l,r,bottom,high,street,accent,cuts){
   const material=accent?'batten':p.material
   const colour=accent?p.accent:p.body
   let boarded=false
-  if(cuts?.length||b.level===0&&material==='siding'&&street)
+  if(p.claddingBands||cuts?.length||b.level===0&&material==='siding'&&street)
     boarded=cutWall(b,e,p,l,r,bottom,high,street&&!b.level,accent,cuts||[],!!b.level)
   else if(material==='archBrick'){
     b.face('homeBrick',colour,[l,bottom,0],[r,bottom,0],[r,high,0],[l,high,0],
@@ -489,7 +490,7 @@ function reducedWall(b,p,l,r,bottom,high,rows,accent){
   const form=p.period==='villa'?11:p.brick?15:p.bungalow?13:12
   const count=!accent&&p.material==='siding'?Math.min(126,boardCount(p,high-bottom)):0
   const baysWide=bays(r-l,form,p.salt)
-  elevation(b,l,bottom,r,high,0,form,p.salt+1024*count,accent?p.accent:p.body,rows,baysWide)
+  elevation(b,l,bottom,r,high,0,form,p.salt+1024*count,accent?p.accent:p.shellTone??p.body,rows,baysWide)
 }
 
 // Where a wall meets a neighbour we shorten the overhang. The two
@@ -585,8 +586,11 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   if(overhang)soffit(b,p,overhang,roofline.wall)
   let shortEaves
   const water=spoutPlan(p,b.level)
+  const house=p,observed=measuredSides(m)
   for(let j=0;j<sides.length;j++){
     const rim=sides[j],skin=rim.tier??roofline
+    const local=observed&&sideFinish(observed,rim,house)
+    const p=local?.wall??house
     const over=p.pavilion?.576:!skin.style?.088:projection
     const inset=overhang?.parts.has(j)
     const combined=rim===joined?.lower,upper=rim===joined?.upper
@@ -611,7 +615,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     const wingFace=wing&&wing.x===e.x&&wing.z===e.z
     const eaves=full&&!inset&&!combined&&(main||wingFace)?
       {e:rim,skin,over:depth,low,high:height,water,header,cuts:pitchStations(rim,skin,header),offset:0}:null
-    const accent=p.modern&&!main&&w>=1.14&&noise(cx,cz,p.id+403)<.413
+    const accent=!local?.wall&&p.modern&&!main&&w>=1.14&&noise(cx,cz,p.id+403)<.413
     b.at(cx,low,cz,e.yaw,()=>withSeed(hash(e.cx,e.cz,p.id),()=>{
       const l=-w*.5,r=w*.5,bottom=Math.min(level-.209,height-.546)
       if(upper){
@@ -670,7 +674,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
       wall(b,e,p,l,r,bottom,height,street,accent,plan?.cuts)
       if(!combined)shadeEave(b,p,e,foot,bottom,height,p.material==='siding'&&street&&!accent,grade)
       if(!facade)return
-      composition(b,e,p,plan,level,height,rows,street)
+      if(!local?.wall)composition(b,e,p,plan,level,height,rows,street)
       if(street)periodWindows(b,p,e,plan,level,height)
       if(street&&!combined)cornice(b,p,e,skin,low,height,plan)
       openings(b,e,p,layout,plan,grade,height,street)
@@ -686,11 +690,13 @@ export function residence(b,m,outline,lines,low,under,roofColour){
       }
     }))
     if(layout?.shutters)continue
-    const lining=p.material==='siding'?'siding':p.modern?'batten':'plaster'
-    const tone=p.material==='siding'?p.body:p.modern?p.accent:offwhite
+    const gable=local?.gable??p
+    const lining=local?gable.material:p.material==='siding'?'siding':p.modern?'batten':'plaster'
+    const tone=local?gable.body:p.material==='siding'?p.body:p.modern?p.accent:offwhite
+    const laps=local?(full&&lining==='siding'?gableCourse(gable):null):course
     if(depth<over)(shortEaves??=new Set()).add(j)
     const first=water?.runs.length
-    fascia(b,rim,low+height,skin,tone,p.trim,full||!p.shed,!skin.style,lining,depth,street?p:null,header,course,water,eaves)
+    fascia(b,rim,low+height,skin,tone,p.trim,full||!p.shed,!skin.style,lining,depth,street?gable:null,header,laps,water,eaves)
     if(water&&service!==undefined&&!inset&&party==null)
       outlet(b,e,p,grade,low,water,first,service,visible)
   }

@@ -1,0 +1,36 @@
+# Photographic observations of exterior walls
+
+The first survey covers 21 houses along Flat Bush School Road. It records 31 walls and three garage gables. Twelve walls have separate bands of brick and horizontal siding. The roof, footprint, doors and window layout retain their own sources. There is no adjustment for a street name, district or camera position.
+
+## Sources and terms
+
+[Sequence 3587601](https://kartaview.org/details/3587601/55) by KartaView contributor 40982 and Grab, 6 October 2020. The numerical controls in `street-cladding.json` and the corresponding adapted measurements in `src/auckland/architecture-street-cladding-data.js` are distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). [KartaView terms](https://kartaview.org/terms) apply to the source photos. Only public, processed, automatically blurred frames were used. The repository excludes photographs and image features.
+
+New Zealand Building Outlines © LINZ, 2024 elevation © Regional Software Holdings Limited, and Auckland Council orthophotography supplied the geometric controls. Source years, attributions and licences are in [the viewer credits](../../public/credits.txt).
+
+## Recording another survey
+
+1. Register adjacent views against ground surveyed in the same coordinate frame as the viewer. The first run used frames 10–65, matched features in pairs up to three frames apart, triangulation, vertical lines and road paint located on the aerial survey. The calibrated poses are inputs to the replay. It does not solve camera positions again.
+2. Project the archived exterior edges back into the photographs. Correct the sampling plane along each wall normal to align repeated features in neighbouring views. Inspect the aligned images and the foreground geometry. Reject uncertain house identities, surfaces hidden by another building and samples obscured by vegetation, parked vehicles or glazing. This review is manual.
+3. Record material boundaries and sample boxes in metres. Ensure that two views show each sampled region. Use a separate neutral reference for surfaces in sun and in open shade. The replay rejects pairs with more than 12 levels of disagreement in any median RGB channel. Colours are approximate because exposure, camera processing and illumination vary. Paintwork may have changed since capture.
+4. The replay estimates the vertical repeat from the median horizontal strip profile, checks for harmonics and requires at least four cycles in both views. A disagreement above 9 mm leaves the material's default spacing in place. Accepted repeats are rounded to 5 mm. Camera and registration uncertainty can exceed that interval.
+5. Rebuild the observations locally and run the geometry checks. The viewer loads the released module directly. There is no network lookup or build step in the viewer.
+
+## Control format
+
+The keys of `frames` are sequence indices. Each array holds the public photo ID, camera east, south and elevation in viewer metres, yaw clockwise from grid north, pitch up, roll, focal length divided by image width, first radial coefficient and vertical centre divided by image width. Angles are in radians. The horizontal centre is at half width.
+
+Each wall record holds the building ID, plan stamp, owner cell, tenant remainder, edge index, oriented endpoints and datum in decimetres, sampling-plane inset in metres, frame indices, illumination class and panels. Each panel ends at the stated distance along the edge. A null end means the far end. The material codes are `w` for siding, `b` for masonry and `g` for siding on a gable alone. Four following numbers bound the sample along the edge and above the datum. A numeric material field repeats a sample from the same wall. The packed skyline has a single colour per face, so mixed faces use a width-weighted colour.
+
+The optional `checks` records contain the building ID, edge index, material, a separate photo index and the original generated wall colour before individual measurements. The additional frame can contribute to camera registration and visual review. Its pixels do not contribute to the fitted colour. An audit compares the two palettes against the same white-balanced sample in that frame. Foreground occlusion remains possible. This is a check of colour inputs, independent of the renderer and its lighting.
+
+## Local replay
+
+Use Python 3 with NumPy and OpenCV, and a local cache of public processed photos, named by numeric photo ID. The existing [reference helper](reference.py) can obtain the specified frames from KartaView where they remain public. Inspect the metadata and source licence before acquiring new views.
+
+```sh
+python3 scripts/auckland/street-cladding.py /path/to/cache --check --audit
+node test/street-cladding.mjs
+```
+
+Omit `--check` to write the reviewed measurements. JPEG decoder rounding can shift median channel values slightly. The test exercises changed outlines, window apertures crossing material boundaries, measured board and brick heights, all three walking detail levels and both skyline encodings.

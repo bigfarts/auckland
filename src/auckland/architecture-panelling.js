@@ -37,6 +37,7 @@ function rusticated(p){
   return p.period==='villa'?p.salt%5!==1:p.bungalow&&p.salt%4===2
 }
 function boardCover(p){
+  if(p.wallCourse&&p.material==='siding')return p.wallCourse
   const variant=(p.salt>>>4)%8
   let cover
   if(rusticated(p))cover=variant<2?.171:variant===5?.219:.185
@@ -108,6 +109,24 @@ export function weatherSkin(b,p,l,r,bottom,high,colour,cuts,relief){
 
 // Tell the corner trim whether this face has projecting board ends.
 export function cutWall(b,e,p,l,r,bottom,high,street,accent,cuts,folded=false){
+  // A measured material change runs between the surviving parts of the
+  // cladding. Use the complete aperture list in both materials. The narrow
+  // transition strip closes the ends of the raised boards at the join.
+  if(p.claddingBands){
+    let first=l,boarded=false
+    for(const {end,paint} of p.claddingBands){
+      const last=end===1?r:l+(r-l)*end
+      const raised=cutWall(b,e,paint,first,last,bottom,high,street,false,cuts,folded)
+      if(raised||boarded){
+        if(first>l)sections(first-.014,first+.014,bottom,high,cuts,(x,u,a,c)=>{
+          if(u-x>.004)bead(b,x,u,a,c,0,.036,p.trim,.816)
+        })
+      }
+      first=last
+      boarded=raised
+    }
+    return boarded
+  }
   const h=high-bottom
   const id=accent?'batten':p.material,col=accent?p.accent:p.body
   cuts.sort((a,b)=>a.l-b.l)

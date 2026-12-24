@@ -1,8 +1,9 @@
 // Colour families for ordinary Auckland housing. The survey provides
-// roof colours and character districts, not individual wall finishes.
+// roof colours and character districts. A few faces have direct readings.
 // Use one deterministic scheme per address block and keep the original
 // packed colour in the skyline archive as an input to this function.
 import {hash} from './world.js'
+import {measuredShell} from './architecture-street-cladding.js'
 
 const shell=[0xeeeae1,0xe7e4d8,0xebe9df,0xe6e8e6,0xdadbd2,0xe1e2dd,0xd3d4cc,0xf4f1e6]
 const coast=[0xb8c3c7,0xb7c7c6,0x9eadaf,0x869a9f,0xb2b9b7,0xcad6d4,0x879694,0xa4afaa]
@@ -81,7 +82,7 @@ export function streetPaint(city){
     const j=k>>1,salt=uv[j]-1
     if(salt<0||salt>58)continue
     const body=(colour[k]<<16)|(colour[k+1]<<8)|colour[k+2]
-    const tint=paintAt(owner[j],owner[j+1],body,salt,code-128)
+    const tint=measuredShell(city,k,salt)??paintAt(owner[j],owner[j+1],body,salt,code-128)
     for(let q=k;q<k+16;q+=4){
       colour[q]=tint>>16
       colour[q+1]=tint>>8&255

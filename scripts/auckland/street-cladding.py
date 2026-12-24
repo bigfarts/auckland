@@ -1,0 +1,187 @@
+"""Reproduce street-facing cladding observations using local, processed KartaView frames.
+
+The checked-in controls are numerical observations under CC BY-SA 4.0.
+See street-cladding.md for the field layout, attribution and manual review.
+"""
+import argparse
+from functools import lru_cache
+import json
+import math
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+
+here = Path(__file__).resolve().parent
+release = here.parents[1] / 'src/auckland/architecture-street-cladding-data.js'
+
+
+@lru_cache(maxsize=4)
+def photograph(file):
+    image = cv2.imread(str(file), cv2.IMREAD_COLOR)
+    if image is None:
+        raise FileNotFoundError(file)
+    return image
+
+
+def view(frame, points, photos):
+    number, x, z, h, yaw, pitch, roll, focal, radial, cy = frame
+    image = photograph(next((f / f'{number}.jpg' for f in photos if (f / f'{number}.jpg').is_file()),
+                            photos[0] / f'{number}.jpg'))
+    c, s = math.cos(yaw), math.sin(yaw)
+    a, b = math.cos(pitch), math.sin(pitch)
+    r, k = math.cos(roll), math.sin(roll)
+    right, down, forward = np.array([[c, s, 0], [s*b, -c*b, -a], [s*a, -c*a, b]])
+    camera = (points - [x, z, h]) @ np.stack([right*r-down*k, right*k+down*r, forward]).T
+    if np.min(camera[..., 2]) < 3:
+        raise ValueError('Sample behind or too close to the camera')
+    uv = camera[..., :2] / camera[..., 2:]
+    uv = ([.5, cy] + focal * uv * (1 + radial * (uv * uv).sum(axis=-1, keepdims=True))) * image.shape[1]
+    if np.any(uv < 1) or np.any(uv > np.array(image.shape[1::-1]) - 2):
+        raise ValueError('Off-frame sample')
+    return cv2.remap(image, uv.astype('f4'), None, cv2.INTER_LINEAR)[:, :, ::-1]
+
+
+def plane(wall, box, scale):
+    x, z, u, v, base = np.array(wall[6:11]) * .1
+    inset = wall[11]
+    width = math.hypot(u-x, v-z)
+    left, right, low, high = box
+    if not (0 <= left < right <= width and 0 <= low < high):
+        raise ValueError('Invalid wall sample')
+    s, t = np.meshgrid(np.arange(left, right, 1 / scale), np.arange(high, low, -1 / scale))
+    return np.stack([x + ((u-x)*s + (v-z)*inset) / width,
+                     z + ((v-z)*s - (u-x)*inset) / width, base+t], -1)
+
+
+def cycle(swatch, kind, scale):
+    # Take the median across the panel to suppress vertical mortar joints.
+    # A bevel-back shadow and its bright lip often strengthen the second
+    # harmonic. Pick the fundamental only when present in its own right.
+    grey = swatch @ [.299, .587, .114]
+    strip = np.median(grey, axis=1)
+    if len(strip) < .42 * scale:
+        return
+    low = cv2.GaussianBlur(strip[:, None], (1, 0), 4.8).ravel()
+    signal = strip - low
+    if np.std(signal) < .65:
+        return
+    weight = np.hanning(len(signal))
+    spectrum = np.abs(np.fft.rfft(signal * weight, n=2048))
+    f = np.fft.rfftfreq(2048, d=1 / scale)
+    bounds = (.076, .182) if kind == 'b' else (.106, .225)
+    candidates = np.flatnonzero((f >= 1 / bounds[1]) & (f <= 1 / bounds[0]))
+    k = candidates[spectrum[candidates].argmax()]
+    half = round(k * .5)
+    if half in candidates and spectrum[half] > spectrum[k] * .52:
+        k = half
+    strength = spectrum[k] / np.sqrt((weight * signal**2).sum() * weight.sum() * .5)
+    if strength >= .45 and f[k] * len(strip) >= 4 * scale:
+        return 1 / f[k]
+
+
+def measure(wall, source, photos, kind, box):
+    frames, exposure = wall[12:14]
+    if len(set(frames)) < 2:
+        raise ValueError('A second observation is required')
+    scale = 100
+    points = plane(wall, box, scale)
+    samples = [view(source['frames'][str(f)], points, photos) for f in frames]
+    colours = np.array([np.median(s, axis=(0, 1)) for s in samples])
+    if np.ptp(colours, axis=0).max() > 12:
+        raise ValueError(f'Inconsistent colours on {wall[0]}, edge {wall[5]}')
+    # Approximate reflectance from a local neutral of comparable orientation.
+    # This cannot recover the camera tone curve or resolve an unknown paint.
+    rgb = np.median(colours, axis=0) * [233, 232, 226] / source['white'][exposure]
+    rgb = np.rint(rgb.clip(16, 242)).astype(int)
+    body = int(rgb @ [65536, 256, 1])
+    pitch = [cycle(s, kind, scale) for s in samples]
+    mm = 0
+    if all(pitch) and np.ptp(pitch) <= .009:
+        mm = 5 * round(200 * np.median(pitch))
+    return body, mm
+
+
+def audit(data, photos, entries):
+    """Compare separately sampled views against both unlit palettes."""
+    def rgb(t):
+        return np.array([t >> 16, (t >> 8) & 255, t & 255])
+
+    errors = []
+    for source in data['sequences'].values():
+        walls = {(q[0], q[5]): q for q in source['walls']}
+        for fid, edge, kind, frame, prior in source.get('checks', []):
+            row = walls[fid, edge]
+            if frame in row[12]:
+                raise ValueError('The comparison view was used for fitting colour')
+            index, part = next((i, p) for i, p in enumerate(row[-1]) if p[1] == kind)
+            marks = next(m for line, m in entries[tuple(row[:5])] if line == row[6:10])
+            obs = view(source['frames'][str(frame)], plane(row, part[2:], 100), photos)
+            target = np.median(obs, axis=(0, 1)) * [233, 232, 226] / source['white'][row[13]]
+            target = target.clip(16, 242)
+            errors.append([np.mean(abs(target - rgb(tint))) for tint in (prior, marks[index][2])])
+    if errors:
+        errors = np.array(errors)
+        print('Sample comparisons', len(errors), 'improved', sum(errors[:, 1] < errors[:, 0]))
+        print('Absolute RGB difference, original and measured')
+        print('Mean', errors.mean(axis=0).round(2), 'median', np.median(errors, axis=0).round(2))
+
+
+def compile_walls(data, photos):
+    entries = {}
+    for source in data['sequences'].values():
+        for row in source['walls']:
+            key = tuple(row[:5])
+            marks = []
+            length = math.hypot(row[8]-row[6], row[9]-row[7]) * .1
+            for band in row[-1]:
+                end = 1000 if band[0] is None else round(1000*band[0]/length)
+                if end <= (marks[-1][0] if marks else 0) or end > 1000:
+                    raise ValueError('Invalid panel order')
+                if len(band) == 2:
+                    marks.append([end, *marks[band[1]][1:]])
+                    continue
+                kind = band[1]
+                body, mm = measure(row, source, photos, kind, band[2:])
+                marks.append([end, kind, body, mm])
+            if marks[-1][0] != 1000:
+                raise ValueError('Incomplete panel')
+            entries.setdefault(key, []).append((row[6:10], marks))
+    return entries
+
+
+def write(entries):
+    lines = [
+        '// Generated by scripts/auckland/street-cladding.py. See street-cladding.md.',
+        '// Adapted observations © KartaView contributors and Grab, CC BY-SA 4.0.',
+        '// https://creativecommons.org/licenses/by-sa/4.0/  Sources in public/credits.txt.',
+        'export const streetCladding=['
+    ]
+    for key, walls in sorted(entries.items()):
+        lines.append('  [' + ','.join(map(str, key)) + ',[')
+        for edge, marks in walls:
+            bands = ','.join(f"[{stop},'{kind}',0x{rgb:06x},{pitch}]" for stop, kind, rgb, pitch in marks)
+            lines.append('    [' + ','.join(map(str, edge)) + ',[' + bands + ']],')
+        lines.append('  ]],')
+    return '\n'.join(lines + [']', ''])
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('photos', type=Path, nargs='+', help='Local processed frame directories')
+    parser.add_argument('--check', action='store_true')
+    parser.add_argument('--audit', action='store_true', help='Also check additional registered views')
+    args = parser.parse_args()
+    cv2.setNumThreads(1)
+    observations = json.loads((here / 'street-cladding.json').read_text())
+    grouped = compile_walls(observations, args.photos)
+    if args.audit:
+        audit(observations, args.photos, grouped)
+    generated = write(grouped)
+    if args.check:
+        if generated != release.read_text():
+            raise SystemExit('Cladding differs from the checked-in observations')
+    else:
+        release.write_text(generated)
+    print(f'{len(grouped)} houses, {sum(map(len, grouped.values()))} observed faces')
