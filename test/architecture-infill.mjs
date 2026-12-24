@@ -29,6 +29,7 @@ function area(path){
 const peak=q=>Math.max(...q.filter((_,k)=>k%5===2))
 const aligning=process.argv.includes('--alignment')
 const keys=Object.keys(aligning?alignmentPages:infillPages),all=aligning||process.argv.includes('--all')
+const replacements=JSON.parse(readFileSync('scripts/auckland/alignment-ridges.json'))
 let rotated=0,mapped=0,removed=0
 const seen=new Set(),examples=[]
 let probes=0,schools=0,houses=0,refitted=0,heights=0,pages=0,beforeFaces=0,afterFaces=0
@@ -101,7 +102,12 @@ for(let keyIndex=0;keyIndex<keys.length;keyIndex++){
     assert.equal(active[0].end,first+count)
     for(const k of [0,1,2,3,4,6,7,8,12])assert.deepEqual(active[0].r[k],r[k])
     if(fit){
-      assert.equal(peak(old[12]),peak(fit))
+      if(moved){
+        const survey=replacements.find(q=>q.id===id)
+        assert(survey&&survey.stamp===structureStamp(r))
+        assert.deepEqual(old[12],survey.prior)
+        assert.deepEqual(fit,survey.ridges)
+      }else assert.equal(peak(old[12]),peak(fit))
       assert.deepEqual(fit,r[12])
       refitted++
     }
@@ -160,7 +166,7 @@ for(let keyIndex=0;keyIndex<keys.length;keyIndex++){
 }
 assert(schools>0&&houses>0&&refitted>0&&heights>100)
 if(aligning){
-  assert.deepEqual([pages,rotated,mapped,refitted],[37,28,12,3])
+  assert.deepEqual([pages,rotated,mapped,refitted],[37,28,12,4])
   assert(removed>100)
 }else if(all){
   assert.equal(pages,348)

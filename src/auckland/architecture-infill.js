@@ -43,8 +43,8 @@ export function applyInfill(i,j,rows,rebase){
     if(r[10]?.length||r[13]?.length||r[14]?.length||
        r[3]!==source[3]||r[4]!==source[4]||r[6]!==source[6]||
        r[7]!==source[7]||r[8]!==source[8])continue
-    // Preserve any newer survey. Both sides of a fitted ridge replacement
-    // use the same measured peak, but the new origin is already rebased.
+    // Preserve any newer survey. An explicit profile is already fitted
+    // to the replacement origin and may include newly measured ridges.
     const shape=source[12]
     if(r[12]?.length&&(r[12].length!==shape?.length||r[12].some((v,k)=>v!==shape[k])))continue
     if(shape){

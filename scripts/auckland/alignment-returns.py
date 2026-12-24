@@ -140,9 +140,28 @@ def vote(q, h, p, lo, hi):
     )
 
 
-def main(cache, root):
+def reserve(points, ring, edge):
+    # Keep two groups of 70 cm squares out of the ridge fit. This uses
+    # the original ring order and only classified first building returns.
+    x, z, _, building, ordinal = points.T
+    inside = sh.contains_xy(sh.Polygon(ring).buffer(-0.15), x, z)
+    use = inside & (building == 6) & (ordinal == 1)
+    q = points[use, :3].astype(float)
+    delta = ring[(edge + 1) % len(ring)] - ring[edge]
+    c, s = delta / np.linalg.norm(delta)
+    u, w = ((q[:, :2] - ring[edge]) @ [[c, s], [s, -c]]).T
+    part = (np.floor(u * 1.4) + np.floor(w * 1.4) * 2) % 5
+    held = np.isin(part, [2, 4])
+    assert held.sum() >= 140 and (~held).sum() >= 240
+    return q[held].round(6).tolist()
+
+
+def main(cache, root, checks):
     data = json.loads(Path(__file__).with_suffix(".json").read_text())
     jobs = defaultdict(dict)
+    sites = json.loads(Path(__file__).with_name("alignment-ridges.json").read_text()) if checks else []
+    edges = {site["id"]: site["edge"] for site in sites}
+    controls = {}
     rings = {}
     expected = {}
     for page, fid, stamp, east, south in data:
@@ -175,6 +194,9 @@ def main(cache, root):
                 coords = np.floor(q[:, :2] - lo).astype(int)
                 h = q[:, 2] - surface[coords[:, 1], coords[:, 0]]
                 result = vote(q, h, rings[fid], lo, hi)
+                if fid in edges:
+                    translated = rings[fid] + np.array(result["fit"]) * 0.1
+                    controls[fid] = reserve(q, translated, edges[fid])
                 assert result["fit"] == expected.pop(fid), (fid, result)
                 assert result["worst_net"] >= 8 and result["max_spread"] <= 3
                 assert result["gap"] >= 15
@@ -185,11 +207,15 @@ def main(cache, root):
                     round(result["worst_net"], 1),
                 )
     assert not expected, expected
+    if checks:
+        assert controls.keys() == edges.keys()
+        checks.write_text(json.dumps(controls, separators=(",", ":")) + "\n")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cache", type=Path)
     parser.add_argument("--root", type=Path, default=Path.cwd())
+    parser.add_argument("--checks", type=Path, help="Write reserved roof returns for the mesh test")
     options = parser.parse_args()
-    main(options.cache, options.root)
+    main(options.cache, options.root, options.checks)
