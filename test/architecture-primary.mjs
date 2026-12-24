@@ -1,4 +1,4 @@
-// node test/architecture-primary.mjs [--all] [--mesh] [--mono | --flare]
+// node test/architecture-primary.mjs [--all] [--mesh] [--mono | --flare | --compound]
 // Every changed street and skyline must share the normalized footprint,
 // pitch, heights and owner. Simulate stale on-disk records independently.
 import assert from 'node:assert/strict'
@@ -9,6 +9,7 @@ import {District} from '../src/auckland/batch.js'
 import {pathBounds,hash} from '../src/auckland/world.js'
 import {withSeed} from '../src/mesh.js'
 import {unpackSheet} from '../src/auckland/archive.js'
+import {compoundPages} from '../src/auckland/architecture-compound-data.js'
 import {flarePages} from '../src/auckland/architecture-flare-data.js'
 import {profilePages} from '../src/auckland/architecture-profile-data.js'
 import {primaryPages} from '../src/auckland/architecture-primary-data.js'
@@ -31,7 +32,8 @@ const mesh=process.argv.includes('--mesh')
 const all=mesh||process.argv.includes('--all')
 const mono=process.argv.includes('--mono')
 const flare=process.argv.includes('--flare')
-const pages=Object.keys(flare?flarePages:mono?{...monoPages,...workshopPages}:{...primaryPages,...profilePages,...flarePages})
+const compound=process.argv.includes('--compound')
+const pages=Object.keys(compound?compoundPages:flare?flarePages:mono?{...monoPages,...workshopPages}:{...primaryPages,...profilePages,...flarePages,...compoundPages})
 const sample=pages.filter((_,i)=>all||!(i%Math.max(1,Math.floor(pages.length/16))))
 const live=district()
 const stats={pages:0,houses:0,newRidges:0,triangles:0,openings:0,meshes:0,faces:0}
@@ -88,6 +90,15 @@ function surface(r,s,previous,record,city,n,used){
     for(const q of d?[a,b,c,d]:[a,b,c]){
       assert(q.every(Number.isFinite))
       assert(Math.abs(level(q[0],q[2])-q[1])<.001,'pitch planes '+r[0])
+    }
+    if(compound){
+      // A triangle across a valley may have valid endpoints but a raised centre.
+      const centre=(u,v,w)=>{
+        const x=(u[0]+v[0]+w[0])/3,z=(u[2]+v[2]+w[2])/3
+        assert(Math.abs(level(x,z)-(u[1]+v[1]+w[1])/3)<.001,'pitch junction '+r[0])
+      }
+      centre(a,b,c)
+      if(d)centre(a,c,d)
     }
     sum+=area(a,b,c)+(d?area(a,c,d):0)
     stats.triangles+=d?2:1
@@ -156,6 +167,7 @@ for(const key of sample){
   const livePage=live.get(key),byId=new Map(livePage.b.map(r=>[r[0],r]))
   const page=mono?monoRoofs(i,j):primaryRoofs(i,j),saved=primaryPages[key]
   const refined=profilePages[key],outer=flarePages[key]
+  const groups=compoundPages[key]
   const slopes=monoPages[key],shops=workshopPages[key]
   let before
   try{
@@ -163,6 +175,7 @@ for(const key of sample){
       delete monoPages[key]
       delete workshopPages[key]
     }else{
+      delete compoundPages[key]
       delete flarePages[key]
       delete profilePages[key]
       delete primaryPages[key]
@@ -171,12 +184,14 @@ for(const key of sample){
   }finally{
     if(slopes)monoPages[key]=slopes
     if(shops)workshopPages[key]=shops
+    if(groups)compoundPages[key]=groups
     if(outer)flarePages[key]=outer
     if(saved)primaryPages[key]=saved
     if(refined)profilePages[key]=refined
   }
   const low=outer&&decodePitches(outer,true)
-  if(!mono)assert.equal(page.size,(saved?.length??0)+(refined?decodePitches(refined,true).size:0)+(low?.size??0))
+  const wings=groups&&decodePitches(groups,true)
+  if(!mono)assert.equal(page.size,(wings?.size??0)+(saved?.length??0)+(refined?decodePitches(refined,true).size:0)+(low?.size??0))
   const prior=new Map(before.b.map(r=>[r[0],r]))
   const raw=source(key,'outlook'),start=16+14*raw.readUInt32LE(8)
   const n=raw.readUInt32LE(start),p=raw.subarray(start+8)
@@ -189,7 +204,7 @@ for(const key of sample){
   }
   let first=true
   for(const [id,q] of page){
-    if(flare&&!low.has(id))continue
+    if((compound&&!wings.has(id))||(flare&&!low.has(id)))continue
     assert(!ids.has(id))
     ids.add(id)
     const r=byId.get(id),old=prior.get(id),span=historic.get(id)
@@ -199,6 +214,11 @@ for(const key of sample){
     assert.deepEqual(r[1],old[1])
     for(const k of [2,3,4,6,7,8,12])assert.deepEqual(r[k],span.r[k])
     assert.deepEqual([r[3],r[4],r[12]],[q.wall,q.peak,q.pitch])
+    if(compound){
+      assert.deepEqual(r.slice(1,9),old.slice(1,9))
+      assert.equal(r[6],1)
+      assert(q.pitch.length<=21&&q.pitch.length%5===1)
+    }
     if(!mono&&low?.has(id)){
       assert.equal(old[12].length,6)
       assert.equal(r[12].length,11)

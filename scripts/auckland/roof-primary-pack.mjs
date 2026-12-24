@@ -1,5 +1,10 @@
 // Register new profiles in both the live survey and historical AKV2.
 // Run from the repository root. Page selection never depends on a name.
+import {compoundPages} from '../../src/auckland/architecture-compound-data.js'
+import {observations,geometryCheck} from './roof-compound-surface.mjs'
+import {dripMask} from '../../src/auckland/architecture-dripline.js'
+import {shelter} from '../../src/auckland/architecture-overhang.js'
+import {nativeRoofs as coverings} from '../../src/auckland/architecture-native.js'
 import {splitPages} from '../../src/auckland/architecture-split-data.js'
 import {previous} from './roof-spans.mjs'
 import {pack} from './packed-pitches.mjs'
@@ -32,18 +37,22 @@ import {pathBounds} from '../../src/auckland/world.js'
 import {corners,edges,openingHeight} from '../../src/auckland/roofs.js'
 
 const flare=process.argv.includes('--flare')
-const refine=flare||process.argv.includes('--refine')
+const compound=process.argv.includes('--compound')
+const refine=compound||flare||process.argv.includes('--refine')
 const {world,area,get}=district()
 const stats={proposed:0,occupied:0,unmatched:0,overlap:0,entrances:0,pages:0,registered:0,implicit:0,cloud:0}
-const data=flare?['// Measured low outer slopes. See roof-flare.md.','export const flarePages={']:
+const data=compound?['// Intersecting hip and gable planes. See scripts/auckland/roof-compound.md.','export const compoundPages={']:
+  flare?['// Measured low outer slopes. See roof-flare.md.','export const flarePages={']:
   refine?['// Registered 2024 LINZ roof planes. See roof-primary.md.','export const profilePages={']:
   ['// Generated from the LINZ 2024 DSM and single-return building points. See roof-primary.md.','export const primaryPages={']
 const points=[0,0,0,0],diagnostics=[]
 const observed=new Set()
+const controls=compound&&observations(process.argv[process.argv.indexOf('--compound')+1])
 const pages=readFileSync(process.argv[2],'utf8').trim().split('\n').filter(Boolean).map(q=>JSON.parse(q))
-for(const key of Object.keys(flarePages))delete flarePages[key]
-if(!flare)for(const key of Object.keys(splitPages))delete splitPages[key]
-if(!flare)for(const key of Object.keys(profilePages))delete profilePages[key]
+for(const key of Object.keys(compoundPages))delete compoundPages[key]
+if(!compound)for(const key of Object.keys(flarePages))delete flarePages[key]
+if(!compound&&!flare)for(const key of Object.keys(splitPages))delete splitPages[key]
+if(!compound&&!flare)for(const key of Object.keys(profilePages))delete profilePages[key]
 if(!refine)for(const key of Object.keys(primaryPages))delete primaryPages[key]
 const numeric=([a],[b])=>{
   const [x,z]=a.split('_').map(Number),[u,v]=b.split('_').map(Number)
@@ -54,6 +63,7 @@ function access(s,r,previous=null){
   const m={...pathBounds(r[1],.1,s.x,s.z),id:r[0],s,r}
   const f=frontage({region:world},m)
   if(!f||f.units||f.court)return null
+  if(compound&&(shelter(m,world,null,f)||dripMask(m)||coverings[r[0]]))return null
   const e=f.front
   const opening=q=>q&&[q.x,q.y,q.z,q.nx,q.nz,q.w]
   const door=f.door,bay=f.garage||f.wing?.garage
@@ -86,12 +96,13 @@ function access(s,r,previous=null){
       }
     }
   }
-  return [e.x,e.z,e.nx,e.nz,opening(door),opening(bay),
+  return [e.x,e.z,e.nx,e.nz,opening(door),opening(bay),...(compound?[f.period]:[]),
           step&&[step.y,step.depth,step.width,step.l,step.r,step.run,step.rise,step.turn,step.count]]
 }
 for(const [key,rows] of pages.sort(numeric)){
   const [i,j]=key.split('_').map(Number)
   const file='Auckland-data/outlook/'+key+'.js'
+  if(process.env.VERBOSE&&compound)console.error(key,stats.proposed,stats.registered)
   stats.proposed+=rows.length
   if(!existsSync(file)){stats.unmatched+=rows.length;continue}
   const raw=gunzipSync(Buffer.from(readFileSync(file,'utf8').split('"')[3],'base64'))
@@ -101,11 +112,18 @@ for(const [key,rows] of pages.sort(numeric)){
   const p=raw.subarray(offset+8)
   const s=get(key)
   const existing=new Map(s.b.map(r=>[r[0],r]))
-  const retained=flare&&primaryRoofs(i,j)
+  const retained=(compound||flare)&&primaryRoofs(i,j)
   const selected=new Map()
   const solar=solarPage(s.x,s.z)
   for(const [id,stamp,base,priorWall,priorPeak,kind,levels,shape,old,ring,profile,metrics,cloud] of rows){
     const r=existing.get(id)
+    if(compound){
+      if(!r||r[9]||pitchStamp(r)!==stamp||retained?.has(id)){stats.occupied++;continue}
+      assert.equal(kind,1)
+      assert.equal(profile[0],priorWall)
+      assert.equal(profile[1],priorPeak)
+      assert(profile.length>=8&&profile.length<=23)
+    }
     if(flare){
       const outline=r&&corners(r[1],s),m={s,r,id}
       if(!r||pitchStamp(r)!==stamp||retained?.has(id)||r[9]||attachedCandidate(r)||
@@ -133,6 +151,7 @@ for(const [key,rows] of pages.sort(numeric)){
   const prior=refine?previous(i,j,p,n,size):registeredBuildings(i,j,p,n,size,oldEnvelopes(i,j,p,n))??[]
   const proposed=oldEnvelopes(i,j,p,n,undefined,selected)??[]
   const accepted=[]
+  const check=compound&&geometryCheck(controls,world,s,raw,proposed)
   for(const {first,end,r} of proposed){
     const q=selected.get(r?.[0])
     if(!q||r[12]!==q.pitch)continue
@@ -145,6 +164,8 @@ for(const [key,rows] of pages.sort(numeric)){
     area(x,z,135)
     const before=access(s,original),after=access(s,current,original)
     if(!before||!isDeepStrictEqual(before,after)){stats.entrances++;continue}
+    const tested=check&&check(original,current,r)
+    if(compound&&!tested){stats.surface=(stats.surface||0)+1;continue}
     const packed=shapeHash(p,n,first,end-first)
     accepted.push({...q,packed})
     assert(!observed.has(q.id))
@@ -154,6 +175,7 @@ for(const [key,rows] of pages.sort(numeric)){
     stats.cloud+=q.cloud
     for(let k=0;k<4;k++)points[k]+=q.metrics[12+k]
     diagnostics.push({id:q.id,key,x,z,old:[original[3],original[4],original[12]],wall:q.wall,peak:q.peak,pitch:q.pitch,cloud:q.cloud,check:q.metrics.slice(12,16),access:after})
+    if(compound)diagnostics.at(-1).tested=tested
     if(flare)diagnostics.at(-1).outer=q.metrics.slice(16)
   }
   stats.unmatched+=selected.size

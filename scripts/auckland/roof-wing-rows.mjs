@@ -30,7 +30,14 @@ import {wingPages} from '../../src/auckland/architecture-wing-data.js'
 import {primaryRoofs,monoRoofs} from '../../src/auckland/architecture-primary.js'
 import {attachedCandidate} from '../../src/auckland/architecture-attached.js'
 
-for(const k of Object.keys(wingPages))delete wingPages[k]
+import {dripMask} from '../../src/auckland/architecture-dripline.js'
+import {nativeRoofs} from '../../src/auckland/architecture-native.js'
+import {hasEntry} from '../../src/auckland/architecture-entrances.js'
+import {compoundPages} from '../../src/auckland/architecture-compound-data.js'
+
+const compounds=process.argv.includes('--compound')
+for(const k of Object.keys(compoundPages))delete compoundPages[k]
+if(!compounds)for(const k of Object.keys(wingPages))delete wingPages[k]
 // Exclude pages with low laser support, and mapped services, historical
 // corrections and independently registered plans or measured finishes.
 const reserved=new Set()
@@ -60,6 +67,8 @@ for(const key of keys){
   const hips=hipEnds(s.i,s.j),primary=primaryRoofs(s.i,s.j),mono=monoRoofs(s.i,s.j)
   for(const r of s.b){
     const [id,path,base,wall,peak,,kind,levels,form]=r
+    if(compounds&&(kind!==1||wall<24*levels||peak-wall<7||path.length>48||nativeRoofs[id]||
+       hasEntry({id})||dripMask({s,r,id})))continue
     if(id<=0||kind===9&&r[12]?.length||kind!==9&&!dwelling(r)||r[9]||!r[5]||
        levels<1||levels>2||wall<20||wall>69||peak<32||peak>107||
        form!==1&&form!==2||path.length<12||path.length>58||

@@ -1,5 +1,6 @@
 // Retain only the evidence matched to this exact prior envelope. Street
 // and AKV2 pages are independent requests and each validates its own data.
+import {compoundPages} from './architecture-compound-data.js'
 import {primaryPages} from './architecture-primary-data.js'
 import {workshopPages} from './architecture-workshop-data.js'
 import {monoPages} from './architecture-mono-data.js'
@@ -10,8 +11,10 @@ import {pitchStamp,decodePitches} from './architecture-hips.js'
 export function primaryRoofs(i,j,source=primaryPages[i+'_'+j],extra=profilePages[i+'_'+j]){
   const refined=extra&&decodePitches(extra,true)
   const flare=flarePages[i+'_'+j]
-  if(!source&&!flare)return refined
+  const compound=compoundPages[i+'_'+j]
+  if(!source&&!flare&&!compound)return refined
   const records=refined||new Map()
+  if(compound)for(const [id,q] of decodePitches(compound,true))if(!records.has(id))records.set(id,q)
   if(flare)for(const [id,q] of decodePitches(flare,true))records.set(id,q)
   for(const [id,stamp,packed,x,z,base,wall,peak,kind,n,shape,implicit,pitch] of source||[]){
     records.set(id,{id,stamp,packed,key:x*32768+z,base,wall,peak,kind,n,shape,implicit,pitch})
