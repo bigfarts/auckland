@@ -20,6 +20,29 @@ fn roadInk(blue: f32, softness: f32) -> f32 {
     return mix(smoothstep(0.158f, 0.714f, blue), min(blue * 1.163f, 1f), softness);
 }
 
+// Recover changes of seal narrower than the 2.5 m colour footprint.
+// Compare the four 60 cm samples with their own local mean in linear
+// green. Reject deep shade, paint and outliers *before* interpolation.
+// A white car and its shadow can average to road grey at their edge.
+fn sealContrast(uv: vec2f, size: vec2f, broad: f32) -> f32 {
+    let grid = uv * size - 0.5f;
+    let f = fract(grid);
+    let cell = (floor(grid) + 1f) / size;
+    let taps = textureGather(1, aerialImageMap, aerialImageSampler, cell);
+    let delta = taps - broad;
+    let weights = vec4f(1f - f.x, f.x, f.x, 1f - f.x) * vec4f(f.y, f.y, 1f - f.y, 1f - f.y);
+    let neutral = smoothstep(vec4f(0.054f), vec4f(0.083f), taps)
+        * (1f - smoothstep(vec4f(0.21f), vec4f(0.278f), taps));
+    let valid = weights * neutral * (1f - smoothstep(vec4f(0.028f), vec4f(0.068f), abs(delta)));
+    // Keep the missing weight at zero contrast. Renormalising it
+    // would stretch the last plausible sample into masked areas.
+    let support = smoothstep(0.32f, 0.94f, dot(valid, vec4f(1f)));
+    // The adjacent sheet may still have only the coarse aerial map.
+    let margin = size * (0.5f - abs(uv - 0.5f));
+    let interior = smoothstep(1f, 3.5f, min(margin.x, margin.y));
+    return interior * support * dot(valid, clamp(5.14f * delta, vec4f(-0.153f), vec4f(0.153f)));
+}
+
 fn stripeCorrection(uv: vec2f, du: vec2f, dv: vec2f, blue: f32, softness: f32) -> f32 {
     let size = vec2f(textureDimensions(mapMap, 0));
     let dx = du * size;
@@ -124,7 +147,8 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
         let textureColour = mix(tar, wearLayer, vec3(0.185f)) * vec3f(0.299f, 0.314f, 0.307f);
         let lanePaint = ids.z;
         let white = 1f - smoothstep(0.24f, 0.74f, ids.y / max(lanePaint, 0.002f));
-        let softness = clamp(length(fwidth(xz)) * 7.123f, 0f, 1f);
+        let footprint = length(fwidth(xz));
+        let softness = clamp(footprint * 7.123f, 0f, 1f);
         var stroke = roadInk(lanePaint, softness);
         let coarse = select(1f, 1f - sharp, scene.focusPatch.z > 0f) * smoothstep(0.57f, 0.67f, sampleLayer.x);
         if (coarse > 0.001f && sampleLayer.z > 0.012f && sampleLayer.z < 0.998f) {
@@ -139,15 +163,21 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
         let bareRoad = (1f - stroke) * (1f - busZone);
         chipseal = weatheredChip(xz, uv, chipseal, fracture, ids.x, stroke, bareRoad);
         var sealTone = 0.776f;
+        var contrast = 0f;
         if (scene.photoArea.z > 0f) {
             let photoUV = ((xz - scene.photoArea.xy) / vec2(1200f) - vec2(0.5f)) * scene.photoArea.z + vec2(0.5f);
-            let lod = log2(max(1f, (f32(vec2i(textureDimensions(aerialImageMap, 0i)).x) - 2f) / 480f));
+            let size = vec2f(textureDimensions(aerialImageMap, 0));
+            let lod = log2(max(1f, (size.x - 2f) / 480f));
             let road = textureSampleLevel(aerialImageMap, aerialImageSampler, photoUV, lod).xyz;
             let level = dot(road, vec3f(0.229f, 0.692f, 0.079f));
             let spread = max(abs(road.y - road.x), abs(road.y - road.z));
             var clean = smoothstep(0.045f, 0.094f, level) * (1f - smoothstep(0.229f, 0.332f, level));
             clean *= 1f - smoothstep(0.023f, 0.067f, spread);
             sealTone = mix(sealTone, mix(0.568f, 0.924f, smoothstep(0.088f, 0.196f, level)), clean);
+            if (size.x > 1202f && footprint < 0.77f && clean > 0f) {
+                let visible = 1f - smoothstep(0.23f, 0.77f, footprint);
+                contrast = sealContrast(photoUV, size, road.y) * clean * bareRoad * visible;
+            }
         }
         let bind = clamp((0.961f - ids.x) * 4.83f, 0f, 1f);
         let shoulder = 1f - smoothstep(0.788f, 0.936f, ids.x);
@@ -157,11 +187,15 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
         let dampSilt = shoulder * (0.147f + 0.211f * film + 0.284f * roadPits);
         let freshSeal = mix(vec3f(0.676f, 0.782f, 0.896f), vec3f(0.837f, 0.901f, 0.964f), vec3(sunBleach));
         chipseal *= freshSeal * sealTone;
+        // Let darker repairs cover the aggregate, with less relief
+        // and a cooler, smoother return than the exposed stone.
+        chipseal *= 1f + contrast * vec3f(1.19f, 1f, 0.81f);
+        landSlope *= 1f + 1.37f * contrast;
         chipseal *= mix(vec3f(1f), vec3f(0.738f, 0.642f, 0.511f), vec3(dampSilt));
         chipseal *= 1f - (0.059f + 0.196f * film) * bind;
-        landRoughness = clamp(landRoughness - 0.051f * bind - 0.063f * (1f - sunBleach) + 0.118f * dampSilt,
-            0.631f, 0.987f);
-        let close = 1f - smoothstep(0.032f, 0.181f, length(fwidth(xz)));
+        landRoughness = clamp(landRoughness - 0.051f * bind - 0.063f * (1f - sunBleach)
+            + 0.118f * dampSilt + 0.433f * contrast, 0.631f, 0.987f);
+        let close = 1f - smoothstep(0.032f, 0.181f, footprint);
         if (stroke > 0.001f || busZone > 0.001f) {
             let margin = 1f - smoothstep(0.382f, 0.96f, lanePaint);
             let chips = 0.657f * flecks(xz * 7.14f) + 0.343f * flecks(xz * 34.3f);

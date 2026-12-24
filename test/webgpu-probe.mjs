@@ -7,6 +7,8 @@ import {viewDepth} from '../src/wgsl/film.wgsl.js'
 import {sheetJoin} from '../src/wgsl/surfaces/street-functions.wgsl.js'
 import {ribSlope} from '../src/wgsl/surfaces/facades-frag.wgsl.js'
 
+import {contactSun,filteredSun,vogelDiskSample,interleavedGradientNoise} from '../src/wgsl/surfaces/light-functions.wgsl.js'
+
 const vertex=/* wgsl */`
 @vertex
 fn main(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
@@ -115,6 +117,38 @@ fn main(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
   return {vertex,fragment,block,textures}
 }
 
+// Cover the same soft shadow code as the house and ground materials.
+// One shadow texel spans 15.14 mm. Sample the receiver at 1/4 texel.
+// Integrate the changing solar-disc angle across 32 camera samples.
+function penumbra(){
+  const fragment=/* wgsl */`
+struct Sun {
+  solarDisc: vec3f,
+}
+@group(0) @binding(1) var<uniform> scene: Sun;
+@group(1) @binding(32) var directionalShadowMapTexture: texture_depth_2d;
+@group(1) @binding(33) var directionalShadowMapSampler: sampler_comparison;
+struct Receiver {
+  vViewPosition: vec3f,
+  position: vec4f,
+}
+var<private> fragmentIn: Receiver;
+${vogelDiskSample}
+${interleavedGradientNoise}
+${contactSun}
+${filteredSun}
+@fragment
+fn main(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
+  fragmentIn = Receiver(vec3f(0, 0, 4), pixel);
+  let uv = vec2f(pixel.x / 512.0, 0.5);
+  let v = filteredSun(vec2f(128), 1.0, -0.00882 / scene.solarDisc.y, vec4f(uv, 0.75, 1.0));
+  return vec4f(v, v, v, 1.0);
+}
+`
+  const block={binding:1,byteLength:16,fields:[{name:'solarDisc',offset:0}]}
+  return {vertex,fragment,block,textures:[{name:'directionalShadowMapTexture',binding:32,sampler:33,comparison:true}]}
+}
+
 function foldedIron(){
   const fragment=/* wgsl */`
 struct CrossSection {
@@ -135,7 +169,7 @@ fn main(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
 }
 
 export function shaders(prefix=''){
-  const cases={water,contact6:()=>contact(6),contact12:()=>contact(12),contact16:()=>contact(16),foldedIron}
+  const cases={water,contact6:()=>contact(6),contact12:()=>contact(12),contact16:()=>contact(16),foldedIron,penumbra}
   const result={}
   for(const [name,make] of Object.entries(cases))if(name.startsWith(prefix))result[name]=make()
   if(!Object.keys(result).length)throw Error('Unknown WebGPU probe '+prefix)

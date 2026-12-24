@@ -57,14 +57,19 @@ export function picketBoard(b,x,low,high,w,col,key,i,nominal){
   const offset=1+Math.abs(key+i*71)%231
   const u=offset+.005,v=offset+.995
   const base=1536+4*Math.round((nominal||1)*48)+.25,top=base+high-low
-  const side=shade(col,.823)
+  const side=shade(col,.908)
   const front=nominal?1:-1
   b.face('paling',col,[a,low,.01],[c,low,.01],[c,high,.01],[a,high,.01],
     [front*u,base,front*v,base,front*v,top,front*u,top],[.636,.65,1,1])
   b.face('paling',col,[c,low,-.01],[a,low,-.01],[a,high,-.01],[c,high,-.01],
     [-v,base,-u,base,-u,top,-v,top],[.621,.617,.948,.953])
-  b.face('paint',side,[c,low,.01],[c,low,-.01],[c,high,-.01],[c,high,.01])
-  b.face('paint',side,[a,low,-.01],[a,low,.01],[a,high,.01],[a,high,-.01])
+  // Unfold the two 20 mm returns into the same upright grain bands.
+  // Each has a separate cut. Negative U excludes the face fasteners.
+  const ends=[.756,.844,.996,.978]
+  b.face('paling',side,[c,low,.01],[c,low,-.01],[c,high,-.01],[c,high,.01],
+    [-256-u,base,-256-v,base,-256-v,top,-256-u,top],ends)
+  b.face('paling',side,[a,low,-.01],[a,low,.01],[a,high,.01],[a,high,-.01],
+    [-512-u,base,-512-v,base,-512-v,top,-512-u,top],ends)
   b.face('paint',side,[a,low,-.01],[c,low,-.01],[c,low,.01],[a,low,.01])
   head(b,x,high,half,col,key)
 }

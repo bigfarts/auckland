@@ -4,6 +4,7 @@
 import {shade} from '../mesh.js'
 import {cap} from '../joinery.js'
 import {mix,noise} from './world.js'
+import {veneerUV} from './architecture-veneer.js'
 
 const clay=[0x9c5947,0xa35f46,0x965143,0x804c43,0xac7150,0x995f51,0x854636]
 const buff=[0xcfab84,0xad8159,0xba8d65,0xae7964,0xb88d69]
@@ -14,8 +15,35 @@ export function wallTone(key,kind){
   return palette[(key>>>9)%palette.length]
 }
 
-function upright(b,x,y,top,d,id,col,datum){
+// Use the same fired clay, filtered joints and tooled mortar as house
+// walls. One firing lot and course datum apply to both faces and the
+// piers. Damp shading follows the soil while the beds remain horizontal.
+function brickFace(b,bond,a,c,low,top){
+  const [x,z,u,left]=a,[s,t,v,right]=c
+  const {datum,col}=bond
+  function band(l,r,p,q,foot,head){
+    const uv=veneerUV(bond,u,v,l-datum,p-datum)
+    uv[3]+=r-l
+    uv[5]+=q-p
+    b.face('homeBrick',col,[x,l,z],[s,r,t],[s,q,t],[x,p,z],uv,[foot,foot,head,head])
+  }
+  if(b.level)return band(low,low,top,top,.534,.971)
+  const l=Math.min(top-.027,left+.195),r=Math.min(top-.027,right+.195)
+  band(low,low,l,r,.246,.879)
+  band(l,r,top,top,.879,.971)
+}
+
+function upright(b,x,y,top,d,id,col,datum,bond,grade){
   const half=d*.5
+  if(bond){
+    // Unwrap the square pier, tucking the seam behind the wall.
+    const a=x-half,c=x+half,k=half,u=x+bond.offset
+    const ring=[[a,0,u-d*2],[a,k,u-d*1.5],[c,k,u-d*.5],[c,-k,u+d*.5],
+      [a,-k,u+d*1.5],[a,0,u+d*2]]
+    for(const p of ring)p.push(grade)
+    for(let j=1;j<ring.length;j++)brickFace(b,bond,ring[j-1],ring[j],y,top)
+    return
+  }
   const v=y-datum,h=top-datum
   const uv=[0,v,d,v,d,h,0,h]
   for(const side of [-1,1]){
@@ -90,7 +118,7 @@ export function gardenWall(b,e,lo,hi,s,join,scoria){
   const stone=kind==='basalt',brick=kind==='brick',block=kind==='block'
   const rail=s.rail||0
   const pier=stone?.293:brick?.282:block?.278:.273
-  const id=stone?'aggregate':brick?'archBrick':block?'archBlock':'plaster'
+  const id=stone?'aggregate':brick?'homeBrick':block?'archBlock':'plaster'
   const w=stone?.226:brick?.211:block?.191:.197
   const paint=stone?shade(col,.761):col
   const brickCap=brick&&key%4!==1
@@ -102,10 +130,11 @@ export function gardenWall(b,e,lo,hi,s,join,scoria){
   const pitch=stone?1.941:rail?2.348:2.722
   const n=Math.max(1,Math.min(Math.ceil(span/.843),
     Math.ceil(Math.max(span/pitch,Math.abs(R-L)/.236))))
-  // The brick texture carries 14 horizontal courses every 1.154 m.
-  const course=brick?1.154/14:block?.2:.046
+  // 76 mm stretchers plus 10 mm of mortar.
+  const course=brick?.086:block?.2:.046
   const datum=ground((lo+hi)*.5)+h-cope-rail
-  const offset=.242*(key%5)
+  const offset=(brick?.24:.242)*(key%5)
+  const bond=brick?{salt:key,modern:s.legacy===false,datum,col,offset}:null
   const posts=[]
   for(let j=0;j<=n;j++){
     const x=mix(lo,hi,j/n),y=j===0?L:j===n?R:ground(x)
@@ -129,8 +158,13 @@ export function gardenWall(b,e,lo,hi,s,join,scoria){
     const j=(lower-datum)*scale,t=(top-datum)*scale
     const u=a*scale+offset,v=c*scale+offset
     const ao=stone?[.621,.621,.82,.82]:[.497,.517,.948,.946]
-    b.face(id,paint,[a,lower,z],[c,lower,z],[c,top,z],[a,top,z],[u,j,v,j,v,t,u,t],ao)
-    b.face(id,paint,[c,lower,-z],[a,lower,-z],[a,top,-z],[c,top,-z],[v,j,u,j,u,t,v,t],ao)
+    if(brick){
+      brickFace(b,bond,[a,z,u,p.y],[c,z,v,q.y],lower,top)
+      brickFace(b,bond,[c,-z,v,q.y],[a,-z,u,p.y],lower,top)
+    }else{
+      b.face(id,paint,[a,lower,z],[c,lower,z],[c,top,z],[a,top,z],[u,j,v,j,v,t,u,t],ao)
+      b.face(id,paint,[c,lower,-z],[a,lower,-z],[a,top,-z],[c,top,-z],[v,j,u,j,u,t,v,t],ao)
+    }
     if(!b.level&&stone)scoria(b,a,c,lower,top,key+Math.floor(m*2))
     if(stone&&!rail){
       // Stone walls use only end piers. The short returns close the
@@ -159,10 +193,10 @@ export function gardenWall(b,e,lo,hi,s,join,scoria){
     const {x,y,high}=posts[i]
     const top=high+(stone?.061:.073)
     const foot=Math.min(y-.194,top-.28)
-    upright(b,x,foot,top,pier,stone?'rock':id,col,datum)
+    upright(b,x,foot,top,pier,stone?'rock':id,col,datum,bond,y)
     if(b.level)b.box(x,top+.032,0,pier+.048,.071,pier+.048,trim)
     else if(brickCap&&(key&4)){
-      b.box(x,top+.028,0,pier+.024,.058,pier+.024,shade(col,.904),'archBrick',.692)
+      b.box(x,top+.028,0,pier+.024,.058,pier+.024,shade(col,.904),'aggregate',.692)
       b.box(x,top+.079,0,pier+.049,.058,pier+.049,shade(col,.648),'aggregate')
     }else cap(b,x,top,pier,trim,true)
   }

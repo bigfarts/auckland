@@ -12,8 +12,8 @@ const present=new Set()
 let canopy
 function volume(){
   if(!canopy){
-    canopy=new T.Data3DTexture(new Uint8Array(plane*n*3),w,w,n*3)
-    canopy.format=T.RedFormat
+    canopy=new T.Data3DTexture(new Uint8Array(plane*n*3*2),w,w,n*3)
+    canopy.format=T.RGFormat
     canopy.minFilter=canopy.magFilter=T.LinearFilter
     canopy.needsUpdate=true
   }
@@ -26,6 +26,42 @@ function index(form){
   const high=form.startsWith('road-')
   const which=species.indexOf(high?form.slice(5):form)
   return which<0?-1:which+(high?16:0)
+}
+
+// Integrate diffuse skylight once per growth model. A sample at the
+// centre of a voxel sees half its thickness and all the voxels above
+// it. Sweep from the sky down along nine directions, reusing the
+// transmittance at the previous face. Open borders isolate each crown.
+// Red stores extinction in units of 1/21.25 per metre. Green stores
+// the fraction of the sky blocked by this tree under full leaf cover.
+const skyRays=[]
+for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){
+  const halfStep=Math.hypot(1,dx,dz)*6/(n*21.25)
+  skyRays.push({
+    offset:n+dx+dz*n*n,
+    weight:dx&&dz?.08:dx||dz?.10:.28,
+    half:Float32Array.from({length:256},(_,i)=>Math.exp(-i*halfStep))
+  })
+}
+
+function scatterSky(density,out,origin){
+  const ray=new Float32Array(n**3).fill(1),sky=new Float32Array(n**3)
+  for(const {offset,weight,half} of skyRays){
+    for(let y=n-2;y>0;y--)for(let z=1;z<n-1;z++){
+      let i=1+n*(y+n*z)
+      for(let x=1;x<n-1;x++,i++){
+        const h=half[density[i]]
+        const centre=ray[i+offset]*h
+        sky[i]+=weight*centre
+        ray[i]=centre*h
+      }
+    }
+  }
+  for(let z=1;z<n-1;z++)for(let y=1;y<n-1;y++)for(let x=1;x<n-1;x++){
+    const i=x+n*(y+n*z),p=(origin+x+w*y+plane*z)*2
+    out[p]=density[i]
+    out[p+1]=Math.round(255*(1-sky[i]))
+  }
 }
 
 function accumulate(id,shoots){
@@ -54,13 +90,15 @@ function accumulate(id,shoots){
       }
     }
   }
+  const density=new Uint8Array(n**3)
   // Empty border voxels keep oblique rays from sampling another species.
   for(let z=1;z<n-1;z++)for(let y=1;y<n-1;y++)for(let x=1;x<n-1;x++){
     const i=x+n*(y+n*z)
     const nearby=field[i-1]+field[i+1]+field[i-n]+field[i+n]+field[i-n*n]+field[i+n*n]
     const v=.538*field[i]+.077*nearby
-    out[origin+x+w*y+plane*z]=Math.min(255,Math.round(21.25*v))
+    density[i]=Math.min(255,Math.round(21.25*v))
   }
+  scatterSky(density,out,origin)
   present.add(id)
   atlas.needsUpdate=true
 }

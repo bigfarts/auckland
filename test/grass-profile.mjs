@@ -22,6 +22,29 @@ const grounds=finishSources('Auckland roads').filter(({fragment})=>fragment.incl
 assert(grounds.length)
 for(const {fragment} of grounds){
   assert.match(fragment,/leafLustre\(&material\)/)
+  // An upright shoot on the same bank as the walker should project
+  // equally far uphill and downhill. Use the actual view basis and
+  // the limits in the ground program, including its grazing cap.
+  assert.match(fragment,/let clearance = dot\(n, fragmentIn\.vViewPosition\).*dot\(n, scene\.viewMatrix\[1\]\.xyz\)/)
+  assert.match(fragment,/place \+ swath \* ray, swath \* dx, swath \* dy/)
+  const [near]=limits(fragment,/max\([\d.]+f, clearance\)/)
+  const [,falloff]=limits(fragment,/let ray = eye \* lift .+/)
+  const [height,range,rest,leaf]=limits(fragment,/let lift = select.+/).slice(-4)
+  const tallest=(height+range)*(rest+1.49*leaf)
+  assert(tallest>0.03&&tallest/Math.sqrt(falloff)<0.35,'projected clump overreach')
+  for(const grade of [-.41,-.19,0,.19,.41]){
+    const n=new T.Vector3(-grade,1,.067).normalize()
+    const rotation=new T.Euler(-.42,1.79,.21)
+    const up=new T.Vector3(0,1,0).applyEuler(rotation)
+    n.applyEuler(rotation)
+    for(const d of [1,3,6,9,14,21]){
+      const v=new T.Vector3(-d,1.65-grade*d+.067, -1).applyEuler(rotation)
+      const clearance=Math.max(near,n.dot(v)/n.dot(up))
+      assert(Math.abs(clearance-1.65)<1e-6)
+      const projected=tallest*Math.hypot(d,1)/Math.sqrt(clearance**2+falloff*(d*d+1))
+      assert(projected>0&&projected<tallest/Math.sqrt(falloff))
+    }
+  }
   const [g,r,b]=limits(fragment,/if \(\(\*ids\).y < [^\n]+range > /)
   const [target,R,B,slab,plain]=limits(fragment,/slab.y < [^\n]+/)
   // The antialiased transition is a segment from the turf to the
@@ -69,6 +92,7 @@ for(const {vertex:v,fragment} of blades){
   assert.match(fragment,/let height = mix\(select\(.+tuftHeight, mown\), full, single\)/)
 }
 const [low,high]=limits(vertex,/let missed = .+/).slice(-2)
+const [,cut]=limits(vertex,/let clipped = .+/)
 const [base,green,dry]=limits(vertex,/let leaf = .+/)
 const [cap,edge]=limits(vertex,/growth = min\(.+/)
 const clamp=x=>Math.min(1,Math.max(0,x))
@@ -95,10 +119,11 @@ for(const plantQuality of [1,2]){
   cover.update(null)
   const m=cover.grass,d=m.instanceMatrix.array,p=m.geometry.attributes.position.array
   let crowns=0,points=0,open=0,fringe=0
+  const rim=[],inside=[]
   for(let i=0;i<m.count;i++){
     const k=i*16,x=d[k+12],y=d[k+13],z=d[k+14]
     if(Math.hypot(x-30,z-30)>2.2)continue
-    const narrow=1-smooth(low,high,d[k]**2+d[k+2]**2)
+    const narrow=Math.max(0,cut-d[k+5])*(1-smooth(low,high,d[k]**2+d[k+2]**2))
     const hue=m.instanceColor.getX(i)
     const lift=(h,t)=>{
       const vigour=Math.min(1,Math.max(.07,.73+.62*(.929-hue)-.194*t))
@@ -120,8 +145,17 @@ for(const plantQuality of [1,2]){
     if(gap(x,z)<.16){
       crowns++
       if(top>.025)fringe++
-    }else if(top>.025)open++
+    }else{
+      if(gap(x,z)<.32)rim.push(top)
+      if(gap(x,z)>.42)inside.push(top)
+      if(top>.025)open++
+    }
   }
   assert(crowns>15&&fringe>crowns*.74&&open>40,'missing leaves above the soil')
-  console.log({plantQuality,points,crowns,fringe,open})
+  // The first full-height strip used to grow much taller than the
+  // rest of the lawn, tracing a dotted line along the path.
+  const mean=values=>values.reduce((a,b)=>a+b,0)/values.length
+  const ratio=mean(rim)/mean(inside)
+  assert(rim.length>15&&inside.length>15&&ratio>.75&&ratio<1.25,'ridge along the mown edge')
+  console.log({plantQuality,points,crowns,fringe,open,ratio})
 }

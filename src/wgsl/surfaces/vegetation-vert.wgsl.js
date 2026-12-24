@@ -162,14 +162,15 @@ fn main(vertexIn: VertexInput) -> VertexOutput {
     if (span < 0f) {
         let vigour = clamp(0.73f + 0.62f * (0.929f - vertexIn.instanceColor.x) - 0.194f * season.x, 0.07f, 1f);
         let straw = season.y * (0.927f - 0.795f * vigour);
-        // About 8 mm of root sits below the soil. Narrower
-        // clumps fitted to a path or fence lose most of their leaf to
-        // that layer. Let the missed shoots stand up along the cut.
+        // The last row of roots is narrow enough to lose part of its
+        // height to the edge clearance limit. Restore only that loss.
+        // The next row still has its full height despite a narrow base.
         let radius2 = dot(instanceMatrix[0].xz, instanceMatrix[0].xz);
-        let missed = 1f - smoothstep(0.06f, 0.831f, radius2);
+        let clipped = max(0f, 0.675f - instanceMatrix[1].y);
+        let missed = clipped * (1f - smoothstep(0.023f, 0.32f, radius2));
         let tip = max(0f, vertexIn.position.y);
         let leaf = 0.025f + 0.079f * vigour - 0.016f * straw;
-        growth = min(0.034f, tip * (leaf + missed * 0.622f));
+        growth = min(0.031f, tip * (leaf + missed * 0.967f));
         let old = smoothstep(-0.024f, 0.056f, vertexIn.color.x - vertexIn.color.y);
         let light = clamp(0.223f + 5.59f * vertexIn.color.y, 0.427f, 1.229f) * vertexIn.instanceColor.y;
         let cutPigmentResult = cutPigment(season.x, vigour, straw);

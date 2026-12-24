@@ -215,7 +215,7 @@ function picketSpan(b,a,c,s,y,v,col,h){
     if(b.level){
       const l=u-w*.5,r=u+w*.5
       b.face('far',colour,[l,low,0],[r,low,0],[r,high,0],[l,high,0],null,[.68,.68,1,1])
-    }else picketBoard(b,u,low,high,w,colour,s.key,k,h)
+    }else picketBoard(b,u,low,high,w,colour,s.key,k+Math.round(a*100),h)
   }
 }
 
@@ -329,8 +329,9 @@ function fence(b,e,lo,hi,s,join=false){
     if(kind==='palisade'){
       b.box(x,(y-.154+top)*.5,0,size,top-y+.154,size,col,'metal',.64)
       if(!b.level)for(const t of [y+.087,top-.032])b.box(x,t,0,.158,.078,.158,col,'metal')
-    }else if(timberPost&&!b.level)
-      sawnTie(b,x,(y-.142+top)*.5,-.022,size,top-y+.142,size,0,colour,s.key+i*137,true)
+    }else if((timberPost||kind==='picket')&&!b.level)
+      sawnTie(b,x,(y-.142+top)*.5,timberPost?-.022:0,size,top-y+.142,size,0,colour,
+        s.key+i*137,true,kind==='picket')
     else b.box(x,(y-.142+top)*.5,timberPost?-.022:0,size,top-y+.142,size,colour,'paint',.59)
     if(!b.level&&kind==='picket')cap(b,x,top,size,colour)
     else if(!b.level&&timberPost)timberCap(b,x,top,-.022,size,colour,s.key+i*137,kind==='slat')
@@ -963,8 +964,11 @@ function sawnTie(b,x,y,z,w,h,d,angle,col,seed,post=false,painted=false){
     const tint=post?[.559,.541,.918,.96]:[.89,.884,1,.983]
     const face=(s,t,f,g,start,depth)=>{
       const low=post?768.11:railV(depth,painted),top=low+h
-      const left=1.5+Math.abs(seed+start*767)%233-Math.min(.148,depth)/.298
-      const right=left+Math.min(.148,depth)/.149
+      // Negative U marks a painted post. Its vertical datum still
+      // follows the soil, independent of the height of the top rail.
+      const sign=post&&painted?-1:1
+      const left=sign*(1.5+Math.abs(seed+start*767)%233-Math.min(.148,depth)/.298)
+      const right=left+sign*Math.min(.148,depth)/.149
       b.face('paling',col,[s,-u,t],[f,-u,g],[f,u,g],[s,u,t],
         [left,low,right,low,right,top,left,top],tint)
     }

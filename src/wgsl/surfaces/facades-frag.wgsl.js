@@ -327,7 +327,70 @@ ${Shading.distanceFade}
 }
 `
 
+export const roomDaylight=`
+// All distances are in the opening's local coordinates, in metres. A
+// narrow sash and a wide living-room window admit different amounts of
+// light even with the same room behind them.
+struct RoomAperture {
+    size: vec2f,
+    bays: f32,
+    offset: f32,
+    rail: f32,
+}
+
+fn apertureBeam(window: RoomAperture, xy: vec2f, radius: f32) -> f32 {
+    let edge = window.size * 0.5f - abs(xy);
+    let uv = xy / window.size + vec2f(0.5f);
+    let post = abs(fract(uv.x * window.bays - window.offset + 0.5f) - 0.5f)
+        * window.size.x / window.bays;
+    let bar = abs(uv.y - window.rail) * window.size.y;
+    // Blur a thin bar by integrating its two edges independently. The
+    // shadow gets wider and lighter as it crosses the room.
+    let gap = min(edge.x, edge.y);
+    let width = 0.028f;
+    let blocked = clamp((width + radius - min(post, bar)) / (2f * radius), 0f, min(1f, width / radius));
+    return smoothstep(0.025f - radius, 0.025f + radius, gap) * (1f - blocked);
+}
+
+struct RoomLight {
+    opening: RoomAperture,
+    sky: vec3f,
+    bounce: vec3f,
+    beam: vec3f,
+    slope: vec2f,
+    cloth: vec4f,
+    through: f32,
+    pixel: f32,
+}
+
+// Trace the point on the wall, cupboard or seat back towards the sun.
+// The cloth bounds already include the gap between the curtain and the
+// pane. Both the shadow and the object stay put when the eye moves.
+fn roomIrradiance(light: RoomLight, point: vec2f, depth: f32) -> vec3f {
+    // Approximate the projected solid angle / pi from the signed
+    // distances to all four edges. The pi/4 factor matches area/(pi*d²)
+    // at depth. The cross-axis term accounts for off-centre receivers.
+    let halfSize = light.opening.size * 0.5f;
+    let edges = vec4f(halfSize - point, halfSize + point);
+    let spread = vec2f(0.785398f * depth * depth) + 0.125f * point.yx * point.yx;
+    let extent = edges * inverseSqrt(edges * edges + spread.xyxy);
+    let area = extent.xy + extent.zw;
+    let sky = area.x * area.y * 0.25f;
+    var flux = light.bounce + light.sky * sky;
+    if (light.beam.x > 0.001f) {
+        let atGlass = point + light.slope * depth;
+        let radius = light.pixel + 0.007f * depth;
+        let margin = min(atGlass - light.cloth.xy, light.cloth.zw - atGlass);
+        let uncovered = smoothstep(-radius, radius, min(margin.x, margin.y));
+        let clear = apertureBeam(light.opening, atGlass, radius);
+        flux += light.beam * clear * mix(light.through, 1f, uncovered);
+    }
+    return flux;
+}
+`
+
 export const housePane=`
+${roomDaylight}
 @fragment
 fn main(stageData: FragmentInput) -> @location(0) vec4f {
 ${Shading.surfaceColour}
@@ -451,25 +514,26 @@ ${Shading.distanceFade}
     }
     let depthC = choice;
     let cloth = st + ray * depthC / opening;
+    let pane = RoomAperture(opening, baysM, offsetM, railM);
+    let sunRay = vec2f(dot(spanM, scene.sunVector), scene.sunVector.y) / max(0.053f, NdotL);
     var beam2 = 0f;
     if (sunlit > 0f && NdotL > 0.001f) {
-        let sunRay = vec2f(dot(spanM, scene.sunVector), scene.sunVector.y) / vec2(max(0.053f, NdotL));
-        let screenPos = cloth + sunRay * (depthC + 0.025f) / opening;
-        let beamM = (vec2(0.5f) - abs(screenPos)) * opening;
-        let shadowX = abs(fract((screenPos.x + 0.5f) * baysM - offsetM + 0.5f) - 0.5f) * opening.x / baysM;
-        let shadowY = abs(screenPos.y + 0.5f - railM) * opening.y;
-        let stripM = min(min(beamM.x, beamM.y), min(shadowX, shadowY));
-        beam2 = smoothstep(0.011f - pix, 0.043f + pix, stripM) * sunlit * smoothstep(0.001f, 0.19f, NdotL);
+        let screenPos = cloth * opening + sunRay * (depthC + 0.025f);
+        beam2 = apertureBeam(pane, screenPos, 0.012f + pix) * sunlit * smoothstep(0.001f, 0.19f, NdotL);
     }
     // Eaves and neighbouring trees affect the sky available to the room.
     // Remove the pane tint from the irradiance already in the light grid.
     let luma = vec3f(0.26f, 0.663f, 0.077f);
     let indirect = dot(reflectedLight.indirectDiffuse, luma) / max(0.039f, dot(fragmentIn.vColor.xyz, luma));
-    let diffuseDay = smoothstep(0.033f, 0.376f, indirect);
     let fine = 1f - smoothstep(0.006f, 0.054f, pix);
     let phase = (48f + 16f * seed) * opening.x;
     var translucency = 0.923f;
     var scrim = 0f;
+    var foldSun = 1f;
+    // The clear area between the curtains or below the blind is shared
+    // by all the receiving surfaces in the room.
+    var uncovered = vec4f(-0.5f, -0.5f, 0.5f, 0.5f);
+    var through = 0.065f;
     var linen = mix(vec3f(0.087f, 0.085f, 0.077f), vec3f(0.223f, 0.211f, 0.198f), vec3(seed));
     if (weave < 0.133f) {
         linen *= vec3f(0.532f, 0.629f, 0.682f);
@@ -489,6 +553,8 @@ ${Shading.distanceFade}
         let edge = (0.516f - seed * 0.963f) * opening.y;
         let tilt = 0.47f + 0.319f * weave;
         let coverage = clamp(1.11f * abs(tilt - ray.y * sqrt(1f - tilt * tilt)), 0.113f, 1f);
+        uncovered.w = edge / opening.y;
+        through = clamp(1f - 1.11f * abs(tilt + sunRay.y * sqrt(1f - tilt * tilt)), 0.034f, 0.86f);
         let slat = mix(1f - smoothstep(coverage * 0.5f - 0.055f, coverage * 0.5f + 0.055f, abs(rho - 0.5f)),
             coverage, soft);
         let blind = smoothstep(edge - pix, edge + pix, height);
@@ -517,6 +583,12 @@ ${Shading.distanceFade}
             let q = fract(run / 0.1016f);
             let soft2 = smoothstep(0.018f, 0.073f, aa.x * opening.x);
             let edge2 = opening.x * (0.291f - 0.818f * weave);
+            if (seed > 0.5f) {
+                uncovered.z = edge2 / opening.x;
+            } else {
+                uncovered.x = -edge2 / opening.x;
+            }
+            through = 0.112f;
             let vane = mix(smoothstep(0.001f, 0.051f, q) * (1f - smoothstep(0.902f, 0.938f, q)), 0.89f, soft2);
             fabric = vane * smoothstep(edge2 - pix, edge2 + pix, run);
             fold = mix(0.566f + 0.49f * q, 0.788f, soft2);
@@ -525,6 +597,7 @@ ${Shading.distanceFade}
         } else {
             if (roller) {
                 let draw = (cloth.y - (0.448f - 0.876f * seed)) * opening.y;
+                uncovered.w = 0.448f - 0.876f * seed;
                 fabric = smoothstep(-pix, pix, draw);
                 let hem = 1f - smoothstep(0.007f, 0.008f + pix, abs(draw - 0.012f));
                 let stitch = 1f - smoothstep(0.001f, 0.002f + pix, abs(draw - 0.031f));
@@ -534,6 +607,9 @@ ${Shading.distanceFade}
             } else {
                 if (oldNet) {
                     let across = abs(cloth.x + 0.011f * (seed - 0.5f));
+                    uncovered.x = -0.217f;
+                    uncovered.z = 0.217f;
+                    through = 0.34f;
                     let down = 0.5f - cloth.y;
                     let anchor = 0.423f + 0.039f * weave;
                     let drop = 0.52f + 0.18f * seed + 0.047f * (weave - 0.5f) * sign(cloth.x);
@@ -557,11 +633,22 @@ ${Shading.distanceFade}
                     translucency = 0.683f;
                 } else {
                     let gather = smoothstep(-0.41f, 0.46f, cloth.y);
-                    let pulled = abs(cloth.x - 0.191f * (dye - 0.616f)) + 0.033f * (1f - gather);
+                    // Each panel hangs from its own gathers. The pull at
+                    // the hem, broad folds and fine pleats should not be a
+                    // mirrored copy of the cloth on the other rail.
+                    let drawCentre = 0.123f * (dye - 0.616f) + 0.097f * (seed - 0.5f);
+                    let hand = sign(cloth.x - drawCentre);
+                    let pulled = abs(cloth.x - drawCentre) + (0.032f + 0.024f * hand * seed) * (1f - gather);
                     let centreM = -0.027f + 0.507f * weave;
-                    let seam2 = phase * (pulled - centreM) * (1f + 0.073f * cloth.y);
-                    let fall = sin(seam2 * 0.287f + 7.81f * seed - 0.668f * cloth.y);
-                    let wave2 = sin(seam2 + 1.12f * fall + 0.586f * sin(seam2 * 0.742f + weave));
+                    uncovered.x = drawCentre - centreM;
+                    uncovered.z = drawCentre + centreM;
+                    let seam2 = phase * (pulled - centreM) * (1f + 0.073f * cloth.y + 0.052f * hand);
+                    let fall = sin(seam2 * 0.287f + 7.81f * seed - 0.668f * cloth.y + 1.45f * hand);
+                    let pleat = seam2 + 1.12f * fall + 0.586f * sin(seam2 * 0.742f + weave);
+                    let wave2 = sin(pleat);
+                    let slope = 0.78f * hand * cos(pleat);
+                    let cosine = (1f - slope * sunRay.x) * inverseSqrt(1f + slope * slope);
+                    foldSun = mix(1f, clamp(cosine, 0.13f, 1.45f), fine);
                     let hem3 = 1f - smoothstep(0.016f, 0.018f + pix, abs((pulled - centreM) * opening.x
                             - 0.017f));
                     // The larger gathers survive well beyond individual pleats. Filter
@@ -587,17 +674,31 @@ ${Shading.distanceFade}
     let jamb = smoothstep(-0.018f, 2.47f * depthC + pix, min(gap.x, gap.y));
     let head = smoothstep(0.006f, 3.17f * depthC + pix, (0.5f - cloth.y) * opening.y);
     let aperture = 0.429f + 0.304f * jamb + 0.267f * head;
-    let spill = (0.286f + 0.268f * diffuseDay + 0.128f * sunlit) * aperture;
-    let clothLight = linen * fold * (spill + 0.697f * beam2);
+    let skyLight = reflectedLight.indirectDiffuse / max(vec3f(0.039f), fragmentIn.vColor.xyz);
+    let skyTint = clamp(mix(vec3f(indirect), skyLight, vec3f(0.68f)), vec3f(0f), vec3f(0.72f));
+    let sunTint = clamp(daylight / max(0.027f, dot(daylight, luma)), vec3f(0f), vec3f(1.55f));
+    let spill = (vec3f(0.132f + 0.109f * sunlit) + skyTint * 1.02f) * aperture;
+    let clothLight = linen * fold * (spill + 0.697f * beam2 * sunTint * foldSun);
 
     // The shelf and furniture atlas is already mip filtered. Keep its
     // broad shapes at street scale without extending the sample radius.
     let roomDetail = 1f - smoothstep(0.046f, 0.065f, pix);
-    let areaM = opening.x * opening.y;
-    let fromWindow = hit - origin;
-    let skyAngle = areaM / (areaM + back * back + dot(fromWindow, fromWindow));
-    let roomDay = (0.872f + 0.304f * diffuseDay) * (0.871f + 0.347f * smoothstep(0.024f, 0.413f, skyAngle));
-    colour *= roomDay;
+    let span = clamp(uncovered.zw - uncovered.xy, vec2f(0f), vec2f(1f));
+    let areaOpen = mix(through, 1f, span.x * span.y);
+    let daylightGain = 0.33f + 0.67f * areaOpen;
+    let diffuseFlux = skyTint * (0.746f * daylightGain);
+    let roomBounce = vec3f(0.009f + 0.007f * seed) + (skyTint * 0.067f + daylight * 0.014f) * daylightGain;
+    let throughGlass = smoothstep(0.031f, 0.24f, NdotL) * smoothstep(0f, 0.051f, scene.sunVector.y);
+    let direct = min(daylight, vec3f(1.49f)) * (0.596f * throughGlass);
+    let projected = uncovered * opening.xyxy + sunRay.xyxy * depthC;
+    let room = RoomLight(pane, diffuseFlux, roomBounce, direct, sunRay, projected, through, pix);
+    // Illuminate the rear lining. The ceiling and floor are perpendicular
+    // to it, so they get the bounce and a small fraction of the sky.
+    var roomDay = roomBounce + 0.048f * diffuseFlux;
+    if (wallHit > 0.5f && side < 0.5f && fabric < 1f) {
+        roomDay = roomIrradiance(room, hit - origin, back);
+    }
+    colour *= roomDay / 0.081f;
     var furnishing = vec3f(1f);
     let roomDetailValue = roomDetail > 0.006f && !obscureM;
     var condition4 = roomDetailValue;
@@ -605,22 +706,28 @@ ${Shading.distanceFade}
         condition4 = fabric < 1f || scene.nightLevel > 0.002f;
     }
     if (condition4) {
-        var plan = floor(3f * fract(keyM * 0.618034f));
-        let seatingM = select(59f, 58f, weave < 0.247f || plan == 1f);
+        // The fourth arrangement looks across a living room. Keep its
+        // shelving against a side wall and leave the rear plaster clear.
+        var plan = floor(4f * fract(keyM * 0.754877666f));
+        let acrossRoom = plan == 3f;
+        let seatingM = select(59f, 58f, weave < 0.247f || plan == 1f || acrossRoom);
         let flipM = select(-1f, 1f, seed < 0.5f);
         let translation = (fract(keyM * 0.87635f) - 0.5f) * 0.813f;
         let anchor2 = vec2f(metric.x * flipM + translation, metric.y + interiorHalf.y);
         let slope = ray * vec2f(flipM, 1f);
-        var fitM = fitWall(plan, anchor2, slope, depthM, back);
+        var fitM = vec4f(0f, 0f, back, 0f);
+        if (!acrossRoom) {
+            fitM = fitWall(plan, anchor2, slope, depthM, back);
+        }
         let cabinetM = fitM.w > 0.5f;
         var rearM: f32;
         if (cabinetM) {
             rearM = 1f;
         } else {
-            rearM = wallHit * (1f - side);
+            rearM = select(wallHit * (1f - side), 0f, acrossRoom);
         }
         var rearSpan = pix * (0.919f + 0.279f * length(ray));
-        if (!cabinetM && side > 0.5f && wallHit > 0.5f && dye > 0.331f) {
+        if (!cabinetM && side > 0.5f && wallHit > 0.5f && (dye > 0.331f || acrossRoom)) {
             let nearEnd = depthM - back;
             plan = select(2f, 1f, dye > 0.751f);
             var choice3: f32;
@@ -652,8 +759,12 @@ ${Shading.distanceFade}
             }
             let edgeM = 1f - smoothstep(2.43f, 2.565f, abs(fitM.x));
             let blendM = roomDetail * rearM * edgeM;
-            let wallsM = (vec3f(0.0021f) + albedoM * 0.081f) * (1f - 0.249f * side) * paintLight;
-            colour = mix(colour, wallsM * roomDay, vec3(blendM));
+            var receiver = roomDay;
+            if (cabinetM) {
+                receiver = roomIrradiance(room, st * opening + ray * fitM.z, fitM.z);
+            }
+            let wallsM = (vec3f(0.026f) + albedoM) * (1f - 0.249f * side) * paintLight;
+            colour = mix(colour, wallsM * receiver, vec3(blendM));
             furnishing = mix(furnishing, vec3f(0.088f) + albedoM * 1.267f, vec3(blendM));
         }
         let frontD = 1.118f + 0.888f * dye;
@@ -667,7 +778,7 @@ ${Shading.distanceFade}
             let fabricTone = mix(vec3f(0.711f, 0.939f, 1.081f), vec3f(1.131f, 0.821f, 0.602f), vec3(seed));
             let frontFinish = piece.xyz * fabricTone + vec3f(0.017f);
             // The front layer receives more window light than the rear wall.
-            let frontDay = (0.092f + 0.028f * weave) * (0.921f + 0.429f * diffuseDay);
+            let frontDay = roomIrradiance(room, st * opening + ray * frontD, frontD);
             colour = mix(colour, frontFinish * frontDay, vec3(maskM));
             furnishing = mix(furnishing, frontFinish * 1.147f, vec3(maskM));
         }
@@ -691,7 +802,7 @@ ${Shading.distanceFade}
         light = coverM * (0.56f + 0.674f * (1f - smoothstep(-0.101f, -0.022f, lampM.y)));
     }
     colour = mix(colour, clothLight, vec3(fabric));
-    colour = mix(colour, vec3f(0.127f, 0.124f, 0.118f) * (1.28f * spill + 0.516f * beam2), vec3(scrim));
+    colour = mix(colour, vec3f(0.127f, 0.124f, 0.118f) * (1.28f * spill + 0.516f * beam2 * sunTint), vec3(scrim));
     var roomView = 1f;
     if (measured && !obscureM) {
         let atLining = st * opening + ray * min(0.098f, depthC - 0.008f);

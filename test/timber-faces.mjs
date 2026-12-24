@@ -8,7 +8,7 @@ import {survey} from '../src/auckland/streetscape-survey.js'
 import {finishSources} from './wgsl-finish.mjs'
 
 const {world,area}=district()
-let faces=0,rails=0,bevels=0
+let faces=0,rails=0,bevels=0,pickets=0,returns=0,paintedPosts=0
 for(const [x,z] of [[6504,1932],[12738,15659],[7494,6125],[8142,12649],[-1420,1091],[4703,-3180]]){
   area(x,z,376)
   const b=new District(world,x-52,z-52,104,0,1)
@@ -26,6 +26,20 @@ for(const [x,z] of [[6504,1932],[12738,15659],[7494,6125],[8142,12649],[-1420,10
       assert.equal(Math.floor(u[j+2*k+1]*.25),band)
       assert(Math.abs(Math.hypot(...n.slice(i+k*3,i+k*3+3))-1)<1e-5)
     }
+    const widthM=Math.hypot(p[i]-p[i+3],p[i+1]-p[i+4],p[i+2]-p[i+5])
+    if(band>=384){
+      if(base<256)pickets++
+      else{
+        returns++
+        assert(u[j]<0&&base<768)
+        assert(Math.abs(widthM-.02)<1e-6)
+      }
+    }
+    if(band===192&&u[j]<0){
+      paintedPosts++
+      assert(Math.abs(widthM-.122)<1e-6)
+      assert(Math.abs(Math.abs(u[j]-u[j+2])*.149-widthM)<1e-6)
+    }
     if(band<193||band>=288)continue
     const width=Math.floor((band-193)/2)/300
     if(!width)continue
@@ -37,9 +51,10 @@ for(const [x,z] of [[6504,1932],[12738,15659],[7494,6125],[8142,12649],[-1420,10
   }
 }
 assert(faces>500&&rails>200&&bevels>15)
+assert(pickets>200&&pickets===returns&&paintedPosts>40)
 for(const {fragment} of finishSources('Weathered garden paling')){
   assert.equal(fragment.match(/textureSample\(fibreMap/g)?.length,1)
   assert.match(fragment,/SawnTimber\(colour, normalize\(baseNormal - bump\)\)/)
   assert.match(fragment,/districtBeam\(sunVisibility, geometryNormal, nonPerturbedNormal\)/)
 }
-console.log({faces,rails,bevels})
+console.log({faces,rails,bevels,pickets,returns,paintedPosts})

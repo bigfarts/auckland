@@ -268,7 +268,12 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
         let mown = fragmentIn.turfCover < 0f;
         let part = fract(phase + fan * 0.381966f);
         let tuft = 1f - abs(across - (0.22f + 0.56f * part));
-        let tuftHeight = 0.372f + 0.217f * tuft + 0.114f * part;
+        // Individual tips merge into narrow overlapping groups before
+        // the whole fan falls below a pixel. Keep those groups anchored
+        // to the leaf coordinates when the walker turns.
+        let groups = 1f - smoothstep(1.39f, 3.68f, fibreWidth);
+        let split = abs(fract(across * 2.77f + part) - 0.5f);
+        let tuftHeight = 0.372f + 0.217f * tuft + 0.114f * part + 0.183f * (split - 0.25f) * groups;
         let full = select(0.43f + 0.565f * trait_.x, 0.487f + 0.512f * trait_.x, mown);
         let height = mix(select(0.474f, tuftHeight, mown), full, single);
         v /= height * mix(select(0.511f, 0.632f, mown), 1f, rim);
@@ -338,11 +343,17 @@ ${Shading.localIrradiance}
     outgoingLight *= mix(vec3f(1f), vec3f(1.054f, 1.065f, 1.016f), vec3(sunlit));
     outgoingLight += diffuseColor.xyz * vec3f(0.056f, 0.051f, 0.037f) * skyFill * soft;
     if (fragmentIn.turfCover < 0f) {
-        let skim = 1f - clamp(dot(normal, normalize(fragmentIn.vViewPosition)), 0f, 1f);
+        let eye = normalize(fragmentIn.vViewPosition);
+        let skim = 1f - clamp(dot(normal, eye), 0f, 1f);
         let lit = clamp(16f * reflectedLight.directDiffuse[1u], 0f, 1f);
-        let through = reflectedLight.directDiffuse * vec3f(0.181f, 0.213f, 0.173f) * soft;
-        let sky = skyFill * vec3f(0.011f, 0.013f, 0.012f) * (0.27f + 0.73f * lit);
-        outgoingLight += through + sky * (0.27f + 0.73f * soft) * (1f + 1.18f * skim * skim);
+        // Light passing through a blade peaks toward the sun. Gaps at
+        // the roots receive less skylight than the exposed cut ends.
+        let forward = smoothstep(-0.14f, 0.96f, -dot(directLight.direction, eye));
+        let through = reflectedLight.directDiffuse * vec3f(0.164f, 0.203f, 0.119f)
+            * ((0.38f + 1.39f * forward) * tips);
+        let sky = skyFill * vec3f(0.009f, 0.011f, 0.009f) * (0.29f + 0.71f * lit);
+        outgoingLight *= 0.832f + 0.168f * tips;
+        outgoingLight += through + sky * (0.16f + 0.84f * tips) * (1f + 1.18f * skim * skim);
     }
     outgoingLight *= abs(fragmentIn.turfCover);
     fragmentColor = vec4f(outgoingLight, 1f);
@@ -1027,6 +1038,76 @@ const sprayReflectance=`
         let highlight = clamp(2.17f * (photo.y * fragmentIn.vColor.y - 0.117f), 0f, 0.226f);
         diffuseColor *= vec4f(photo.xyz * (1f - highlight), photo.w);`
 
+// Use the same extinction for the folded sprays and the resolved
+// leaves. The direct beam follows the moving sun, while diffuse fill
+// and wet sky reflections depend on how much sky the shoot can see.
+// Retain some diffuse light under the canopy for multiple scattering.
+const crownLight=spectrum=>`
+    var outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;
+    if (fragmentIn.leafUV.x >= 0f || fragmentIn.leafUV.x < -2.99f) {
+        let n = viewToWorldRotation() * normal;
+        let crownHeight = clamp(fragmentIn.leafLayer.y / max(fragmentIn.leafLayer.w, 1f), 0f, 1f);
+        let skylight = 0.748f + 0.344f * crownHeight + 0.152f * n.y;
+        let fill = diffuseColor.xyz * vec3f(0.143f, 0.158f, 0.156f) * scene.canopyFill;
+        var ambient = fill * skylight;
+        if (scene.leafWetness > 0.001f) {
+            let V = normalize(fragmentIn.vViewPosition);
+            let mirror = dot(scene.viewMatrix[1].xyz, reflect(-V, normal));
+            let incidence = 1f - clamp(dot(normal, V), 0f, 1f);
+            let sky = smoothstep(0.05f, 0.84f, mirror) * skylight;
+            let edge = incidence * incidence;
+            ambient += scene.canopyFill * vec3f(0.76f, 0.873f, 1f) * (0.004f + 0.022f * edge * edge) * sky
+                * scene.leafWetness;
+        }
+        if (fragmentIn.leafUV.x >= 0f) {
+            let daylight = smoothstep(0.013f, 0.274f, scene.sunBearing.y);
+            let sunWindow = daylight * smoothstep(0.017f, 0.138f, scene.transmittedSun.y);
+            let rangeWeight = 1f - smoothstep(74f, 158f, length(fragmentIn.vViewPosition));
+            let traceSun = rangeWeight > 0.001f && sunWindow > 0.001f;
+            var roof = 0.738f;
+            var path = vec3f(1f, 0f, 0f);
+            if (rangeWeight * daylight > 0.000001f) {
+                path = opticalPath(traceSun);
+            }
+            if (traceSun) {
+                let carry = max(0f, fragmentIn.leafLayer.w - fragmentIn.leafLayer.y);
+                let top = districtPosition() + scene.sunBearing * min(0.65f * fragmentIn.leafLayer.w,
+                    0.671f + carry / max(0.353f, scene.sunBearing.y));
+                var test = (scene.sunClip * vec4f(top, 1f)).xyz;
+                let bound = abs(test - vec3(0.5f));
+                let cover = max(max(bound.x, bound.y), bound.z);
+                if (cover < 0.5f) {
+                    test.z -= 0.000122f;
+                    let open = textureSampleCompareLevel(worldSunMap, worldSunSampler, test.xy, test.z);
+                    roof = mix(roof, open, (1f - smoothstep(0.461f, 0.5f, cover)) * rangeWeight);
+                }
+            }
+            let thick = mix(1f, path.x, rangeWeight);
+            let openBeam = exp(-thick);
+            let age = smoothstep(4.61f, 10.62f, fragmentIn.leafLayer.w);
+            let through = exp(-0.423f * thick);
+            var filtered = (through - openBeam) * (0.141f + 0.859f * roof);
+            let forward = max(0f, -dot(geometryViewDir, mat3x3f(scene.viewMatrix[0].xyz, scene.viewMatrix[1].xyz,
+                        scene.viewMatrix[2].xyz) * scene.sunBearing));
+            filtered *= 0.606f + 0.863f * forward * forward;
+            let spectrum = ${spectrum};
+            let sunThrough = diffuseColor.xyz * spectrum * filtered * scene.transmittedSun * mix(0.572f, 1f, age);
+            let highSun = smoothstep(0.142f, 0.595f, scene.sunBearing.y) * sunWindow * rangeWeight;
+            let cluster = smoothstep(0.153f, 0.754f, path.y);
+            let shelter = highSun * (0.305f - 0.422f * openBeam + 0.376f * cluster);
+            let blocked = smoothstep(0.17f, 0.93f, path.z);
+            let enclosure = (0.43f * (1f - through) * sunWindow + (0.68f * blocked - 0.11f) * daylight)
+                * rangeWeight;
+            outgoingLight -= reflectedLight.indirectDiffuse * vec3f(0.479f, 0.422f, 0.241f) * enclosure;
+            ambient *= 1f + rangeWeight * daylight * (0.18f - 0.48f * blocked);
+            outgoingLight -= reflectedLight.directDiffuse * shelter;
+            outgoingLight += sunThrough * (sunWindow - 0.717f * shelter);
+        }
+        outgoingLight += ambient;
+    }`
+const planeLight=crownLight('vec3f(1.037f, 1.067f, 0.483f)')
+const broadleafLight=crownLight('vec3f(0.775f, 0.923f, 0.539f)')
+
 export const treePlane1=`
 @fragment
 fn main(stageData: FragmentInput) -> @location(0) vec4f {
@@ -1076,64 +1157,7 @@ ${Shading.directionalSunTreeBush}
     RE_Direct_Lambert(directLight, geometryNormal, geometryViewDir, material, &reflectedLight);
 ${Shading.diffuseSky}
 ${Shading.localIrradiance}
-    var outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;
-    if (fragmentIn.leafUV.x >= 0f || fragmentIn.leafUV.x < -2.99f) {
-        let n = viewToWorldRotation() * normal;
-        let upper = clamp(fragmentIn.leafLayer.y / max(fragmentIn.leafLayer.w, 1f), 0f, 1f);
-        let skylight = 0.748f + 0.344f * upper + 0.152f * n.y;
-        let fill = diffuseColor.xyz * vec3f(0.143f, 0.158f, 0.156f) * scene.canopyFill;
-        outgoingLight += fill * skylight;
-        if (scene.leafWetness > 0.001f) {
-            let V = normalize(fragmentIn.vViewPosition);
-            let mirror = dot(scene.viewMatrix[1].xyz, reflect(-V, normal));
-            let incidence = 1f - clamp(dot(normal, V), 0f, 1f);
-            let sky = smoothstep(0.05f, 0.84f, mirror) * skylight;
-            let edge = incidence * incidence;
-            outgoingLight += scene.canopyFill * vec3f(0.76f, 0.873f, 1f) * (0.004f + 0.022f * edge * edge) * sky
-                * scene.leafWetness;
-        }
-    }
-    if (fragmentIn.leafUV.x >= 0f) {
-        var sunWindow = smoothstep(0.013f, 0.274f, scene.sunBearing.y);
-        sunWindow *= smoothstep(0.017f, 0.138f, scene.transmittedSun.y);
-        let distanceM = length(fragmentIn.vViewPosition);
-        let fine = 1f - smoothstep(74f, 158f, distanceM);
-        var roof = 0.738f;
-        var thick = 1f;
-        var nearby = 0f;
-        if (fine > 0.001f && sunWindow > 0.001f) {
-            let path = opticalPath();
-            thick = mix(1f, path.x, fine);
-            nearby = path.y;
-            let carry = max(0f, fragmentIn.leafLayer.w - fragmentIn.leafLayer.y);
-            let top = districtPosition() + scene.sunBearing * min(0.65f * fragmentIn.leafLayer.w,
-                0.671f + carry / max(0.353f, scene.sunBearing.y));
-            var test = (scene.sunClip * vec4f(top, 1f)).xyz;
-            let bound = abs(test - vec3(0.5f));
-            let cover = max(max(bound.x, bound.y), bound.z);
-            if (cover < 0.5f) {
-                test.z -= 0.000122f;
-                let open = textureSampleCompareLevel(worldSunMap, worldSunSampler, test.xy, test.z);
-                roof = mix(roof, open, (1f - smoothstep(0.461f, 0.5f, cover)) * fine);
-            }
-        }
-        let openBeam = exp(-thick);
-        let age = smoothstep(4.61f, 10.62f, fragmentIn.leafLayer.w);
-        let through = exp(-0.423f * thick);
-        var filtered = (through - openBeam) * (0.141f + 0.859f * roof);
-        let forward = max(0f, -dot(geometryViewDir, mat3x3f(scene.viewMatrix[0].xyz, scene.viewMatrix[1].xyz,
-                    scene.viewMatrix[2].xyz) * scene.sunBearing));
-        filtered *= 0.606f + 0.863f * forward * forward;
-        let spectrum = vec3f(1.037f, 1.067f, 0.483f);
-        let sunThrough = diffuseColor.xyz * spectrum * filtered * scene.transmittedSun * mix(0.572f, 1f, age);
-        let highSun = smoothstep(0.142f, 0.595f, scene.sunBearing.y) * sunWindow * fine;
-        let cluster = smoothstep(0.153f, 0.754f, nearby);
-        let shelter = highSun * (0.305f - 0.422f * openBeam + 0.376f * cluster);
-        let enclosure = (1f - through) * fine * sunWindow;
-        outgoingLight -= reflectedLight.indirectDiffuse * vec3f(0.479f, 0.422f, 0.241f) * enclosure;
-        outgoingLight -= reflectedLight.directDiffuse * shelter;
-        outgoingLight += sunThrough * (sunWindow - 0.717f * shelter);
-    }
+${planeLight}
     let amber = grazingDaylight();
     if (amber > 0.001f) {
         let rotation = viewToWorldRotation();
@@ -1251,64 +1275,7 @@ ${Shading.directionalSunTreeBush}
     RE_Direct_Lambert(directLight, geometryNormal, geometryViewDir, material, &reflectedLight);
 ${Shading.diffuseSky}
 ${Shading.localIrradiance}
-    var outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;
-    if (fragmentIn.leafUV.x >= 0f || fragmentIn.leafUV.x < -2.99f) {
-        let n = viewToWorldRotation() * normal;
-        let upper2 = clamp(fragmentIn.leafLayer.y / max(fragmentIn.leafLayer.w, 1f), 0f, 1f);
-        let skylight = 0.748f + 0.344f * upper2 + 0.152f * n.y;
-        let fill = diffuseColor.xyz * vec3f(0.143f, 0.158f, 0.156f) * scene.canopyFill;
-        outgoingLight += fill * skylight;
-        if (scene.leafWetness > 0.001f) {
-            let V = normalize(fragmentIn.vViewPosition);
-            let mirror = dot(scene.viewMatrix[1].xyz, reflect(-V, normal));
-            let incidence = 1f - clamp(dot(normal, V), 0f, 1f);
-            let sky = smoothstep(0.05f, 0.84f, mirror) * skylight;
-            let edge = incidence * incidence;
-            outgoingLight += scene.canopyFill * vec3f(0.76f, 0.873f, 1f) * (0.004f + 0.022f * edge * edge) * sky
-                * scene.leafWetness;
-        }
-    }
-    if (fragmentIn.leafUV.x >= 0f) {
-        var sunWindow = smoothstep(0.013f, 0.274f, scene.sunBearing.y);
-        sunWindow *= smoothstep(0.017f, 0.138f, scene.transmittedSun.y);
-        let distanceM = length(fragmentIn.vViewPosition);
-        let fine = 1f - smoothstep(74f, 158f, distanceM);
-        var roof = 0.738f;
-        var thick = 1f;
-        var nearby = 0f;
-        if (fine > 0.001f && sunWindow > 0.001f) {
-            let path = opticalPath();
-            thick = mix(1f, path.x, fine);
-            nearby = path.y;
-            let carry = max(0f, fragmentIn.leafLayer.w - fragmentIn.leafLayer.y);
-            let top = districtPosition() + scene.sunBearing * min(0.65f * fragmentIn.leafLayer.w,
-                0.671f + carry / max(0.353f, scene.sunBearing.y));
-            var test = (scene.sunClip * vec4f(top, 1f)).xyz;
-            let bound = abs(test - vec3(0.5f));
-            let cover = max(max(bound.x, bound.y), bound.z);
-            if (cover < 0.5f) {
-                test.z -= 0.000122f;
-                let open = textureSampleCompareLevel(worldSunMap, worldSunSampler, test.xy, test.z);
-                roof = mix(roof, open, (1f - smoothstep(0.461f, 0.5f, cover)) * fine);
-            }
-        }
-        let openBeam = exp(-thick);
-        let age = smoothstep(4.61f, 10.62f, fragmentIn.leafLayer.w);
-        let through = exp(-0.423f * thick);
-        var filtered = (through - openBeam) * (0.141f + 0.859f * roof);
-        let forward = max(0f, -dot(geometryViewDir, mat3x3f(scene.viewMatrix[0].xyz, scene.viewMatrix[1].xyz,
-                    scene.viewMatrix[2].xyz) * scene.sunBearing));
-        filtered *= 0.606f + 0.863f * forward * forward;
-        let spectrum = vec3f(0.775f, 0.923f, 0.539f);
-        let sunThrough = diffuseColor.xyz * spectrum * filtered * scene.transmittedSun * mix(0.572f, 1f, age);
-        let highSun = smoothstep(0.142f, 0.595f, scene.sunBearing.y) * sunWindow * fine;
-        let cluster = smoothstep(0.153f, 0.754f, nearby);
-        let shelter = highSun * (0.305f - 0.422f * openBeam + 0.376f * cluster);
-        let enclosure = (1f - through) * fine * sunWindow;
-        outgoingLight -= reflectedLight.indirectDiffuse * vec3f(0.479f, 0.422f, 0.241f) * enclosure;
-        outgoingLight -= reflectedLight.directDiffuse * shelter;
-        outgoingLight += sunThrough * (sunWindow - 0.717f * shelter);
-    }
+${broadleafLight}
     let amber = grazingDaylight();
     if (amber > 0.001f) {
         let rotation = viewToWorldRotation();
@@ -2262,64 +2229,7 @@ ${Shading.directionalSunTreeBush}
     RE_Direct_Lambert(directLight, geometryNormal, geometryViewDir, material, &reflectedLight);
 ${Shading.diffuseSky}
 ${Shading.localIrradiance}
-    var outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;
-    if (fragmentIn.leafUV.x >= 0f || fragmentIn.leafUV.x < -2.99f) {
-        let n = viewToWorldRotation() * normal;
-        let upper2 = clamp(fragmentIn.leafLayer.y / max(fragmentIn.leafLayer.w, 1f), 0f, 1f);
-        let skylight = 0.748f + 0.344f * upper2 + 0.152f * n.y;
-        let fill = diffuseColor.xyz * vec3f(0.143f, 0.158f, 0.156f) * scene.canopyFill;
-        outgoingLight += fill * skylight;
-        if (scene.leafWetness > 0.001f) {
-            let V = normalize(fragmentIn.vViewPosition);
-            let mirror = dot(scene.viewMatrix[1].xyz, reflect(-V, normal));
-            let incidence = 1f - clamp(dot(normal, V), 0f, 1f);
-            let sky = smoothstep(0.05f, 0.84f, mirror) * skylight;
-            let edge = incidence * incidence;
-            outgoingLight += scene.canopyFill * vec3f(0.76f, 0.873f, 1f) * (0.004f + 0.022f * edge * edge) * sky
-                * scene.leafWetness;
-        }
-    }
-    if (fragmentIn.leafUV.x >= 0f) {
-        var sunWindow = smoothstep(0.013f, 0.274f, scene.sunBearing.y);
-        sunWindow *= smoothstep(0.017f, 0.138f, scene.transmittedSun.y);
-        let distanceM = length(fragmentIn.vViewPosition);
-        let fine2 = 1f - smoothstep(74f, 158f, distanceM);
-        var roof = 0.738f;
-        var thick = 1f;
-        var nearby = 0f;
-        if (fine2 > 0.001f && sunWindow > 0.001f) {
-            let path = opticalPath();
-            thick = mix(1f, path.x, fine2);
-            nearby = path.y;
-            let carry = max(0f, fragmentIn.leafLayer.w - fragmentIn.leafLayer.y);
-            let top = districtPosition() + scene.sunBearing * min(0.65f * fragmentIn.leafLayer.w,
-                0.671f + carry / max(0.353f, scene.sunBearing.y));
-            var test = (scene.sunClip * vec4f(top, 1f)).xyz;
-            let bound = abs(test - vec3(0.5f));
-            let cover = max(max(bound.x, bound.y), bound.z);
-            if (cover < 0.5f) {
-                test.z -= 0.000122f;
-                let open = textureSampleCompareLevel(worldSunMap, worldSunSampler, test.xy, test.z);
-                roof = mix(roof, open, (1f - smoothstep(0.461f, 0.5f, cover)) * fine2);
-            }
-        }
-        let openBeam = exp(-thick);
-        let age = smoothstep(4.61f, 10.62f, fragmentIn.leafLayer.w);
-        let through = exp(-0.423f * thick);
-        var filtered = (through - openBeam) * (0.141f + 0.859f * roof);
-        let forward = max(0f, -dot(geometryViewDir, mat3x3f(scene.viewMatrix[0].xyz, scene.viewMatrix[1].xyz,
-                    scene.viewMatrix[2].xyz) * scene.sunBearing));
-        filtered *= 0.606f + 0.863f * forward * forward;
-        let spectrum = vec3f(0.775f, 0.923f, 0.539f);
-        let sunThrough = diffuseColor.xyz * spectrum * filtered * scene.transmittedSun * mix(0.572f, 1f, age);
-        let highSun = smoothstep(0.142f, 0.595f, scene.sunBearing.y) * sunWindow * fine2;
-        let cluster = smoothstep(0.153f, 0.754f, nearby);
-        let shelter = highSun * (0.305f - 0.422f * openBeam + 0.376f * cluster);
-        let enclosure = (1f - through) * fine2 * sunWindow;
-        outgoingLight -= reflectedLight.indirectDiffuse * vec3f(0.479f, 0.422f, 0.241f) * enclosure;
-        outgoingLight -= reflectedLight.directDiffuse * shelter;
-        outgoingLight += sunThrough * (sunWindow - 0.717f * shelter);
-    }
+${broadleafLight}
     let amber = grazingDaylight();
     if (amber > 0.001f) {
         let rotation = viewToWorldRotation();
@@ -2460,64 +2370,7 @@ ${Shading.directionalSunTreeBush}
     RE_Direct_Lambert(directLight, geometryNormal, geometryViewDir, material, &reflectedLight);
 ${Shading.diffuseSky}
 ${Shading.localIrradiance}
-    var outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;
-    if (fragmentIn.leafUV.x >= 0f || fragmentIn.leafUV.x < -2.99f) {
-        let n = viewToWorldRotation() * normal;
-        let upper = clamp(fragmentIn.leafLayer.y / max(fragmentIn.leafLayer.w, 1f), 0f, 1f);
-        let skylight = 0.748f + 0.344f * upper + 0.152f * n.y;
-        let fill = diffuseColor.xyz * vec3f(0.143f, 0.158f, 0.156f) * scene.canopyFill;
-        outgoingLight += fill * skylight;
-        if (scene.leafWetness > 0.001f) {
-            let V = normalize(fragmentIn.vViewPosition);
-            let mirror = dot(scene.viewMatrix[1].xyz, reflect(-V, normal));
-            let incidence = 1f - clamp(dot(normal, V), 0f, 1f);
-            let sky = smoothstep(0.05f, 0.84f, mirror) * skylight;
-            let edge = incidence * incidence;
-            outgoingLight += scene.canopyFill * vec3f(0.76f, 0.873f, 1f) * (0.004f + 0.022f * edge * edge) * sky
-                * scene.leafWetness;
-        }
-    }
-    if (fragmentIn.leafUV.x >= 0f) {
-        var sunWindow = smoothstep(0.013f, 0.274f, scene.sunBearing.y);
-        sunWindow *= smoothstep(0.017f, 0.138f, scene.transmittedSun.y);
-        let distanceM = length(fragmentIn.vViewPosition);
-        let fine = 1f - smoothstep(74f, 158f, distanceM);
-        var roof = 0.738f;
-        var thick = 1f;
-        var nearby = 0f;
-        if (fine > 0.001f && sunWindow > 0.001f) {
-            let path = opticalPath();
-            thick = mix(1f, path.x, fine);
-            nearby = path.y;
-            let carry = max(0f, fragmentIn.leafLayer.w - fragmentIn.leafLayer.y);
-            let top = districtPosition() + scene.sunBearing * min(0.65f * fragmentIn.leafLayer.w,
-                0.671f + carry / max(0.353f, scene.sunBearing.y));
-            var test = (scene.sunClip * vec4f(top, 1f)).xyz;
-            let bound = abs(test - vec3(0.5f));
-            let cover = max(max(bound.x, bound.y), bound.z);
-            if (cover < 0.5f) {
-                test.z -= 0.000122f;
-                let open = textureSampleCompareLevel(worldSunMap, worldSunSampler, test.xy, test.z);
-                roof = mix(roof, open, (1f - smoothstep(0.461f, 0.5f, cover)) * fine);
-            }
-        }
-        let openBeam = exp(-thick);
-        let age = smoothstep(4.61f, 10.62f, fragmentIn.leafLayer.w);
-        let through = exp(-0.423f * thick);
-        var filtered = (through - openBeam) * (0.141f + 0.859f * roof);
-        let forward = max(0f, -dot(geometryViewDir, mat3x3f(scene.viewMatrix[0].xyz, scene.viewMatrix[1].xyz,
-                    scene.viewMatrix[2].xyz) * scene.sunBearing));
-        filtered *= 0.606f + 0.863f * forward * forward;
-        let spectrum = vec3f(1.037f, 1.067f, 0.483f);
-        let sunThrough = diffuseColor.xyz * spectrum * filtered * scene.transmittedSun * mix(0.572f, 1f, age);
-        let highSun = smoothstep(0.142f, 0.595f, scene.sunBearing.y) * sunWindow * fine;
-        let cluster = smoothstep(0.153f, 0.754f, nearby);
-        let shelter = highSun * (0.305f - 0.422f * openBeam + 0.376f * cluster);
-        let enclosure = (1f - through) * fine * sunWindow;
-        outgoingLight -= reflectedLight.indirectDiffuse * vec3f(0.479f, 0.422f, 0.241f) * enclosure;
-        outgoingLight -= reflectedLight.directDiffuse * shelter;
-        outgoingLight += sunThrough * (sunWindow - 0.717f * shelter);
-    }
+${planeLight}
     let amber = grazingDaylight();
     if (amber > 0.001f) {
         let rotation = viewToWorldRotation();
@@ -3077,64 +2930,7 @@ ${Shading.directionalSunTreeBush}
     RE_Direct_Lambert(directLight, geometryNormal, geometryViewDir, material, &reflectedLight);
 ${Shading.diffuseSky}
 ${Shading.localIrradiance}
-    var outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;
-    if (fragmentIn.leafUV.x >= 0f || fragmentIn.leafUV.x < -2.99f) {
-        let n = viewToWorldRotation() * normal;
-        let upper2 = clamp(fragmentIn.leafLayer.y / max(fragmentIn.leafLayer.w, 1f), 0f, 1f);
-        let skylight = 0.748f + 0.344f * upper2 + 0.152f * n.y;
-        let fill = diffuseColor.xyz * vec3f(0.143f, 0.158f, 0.156f) * scene.canopyFill;
-        outgoingLight += fill * skylight;
-        if (scene.leafWetness > 0.001f) {
-            let V = normalize(fragmentIn.vViewPosition);
-            let mirror = dot(scene.viewMatrix[1].xyz, reflect(-V, normal));
-            let incidence = 1f - clamp(dot(normal, V), 0f, 1f);
-            let sky = smoothstep(0.05f, 0.84f, mirror) * skylight;
-            let edge = incidence * incidence;
-            outgoingLight += scene.canopyFill * vec3f(0.76f, 0.873f, 1f) * (0.004f + 0.022f * edge * edge) * sky
-                * scene.leafWetness;
-        }
-    }
-    if (fragmentIn.leafUV.x >= 0f) {
-        var sunWindow = smoothstep(0.013f, 0.274f, scene.sunBearing.y);
-        sunWindow *= smoothstep(0.017f, 0.138f, scene.transmittedSun.y);
-        let distanceM = length(fragmentIn.vViewPosition);
-        let fine2 = 1f - smoothstep(74f, 158f, distanceM);
-        var roof = 0.738f;
-        var thick = 1f;
-        var nearby = 0f;
-        if (fine2 > 0.001f && sunWindow > 0.001f) {
-            let path = opticalPath();
-            thick = mix(1f, path.x, fine2);
-            nearby = path.y;
-            let carry = max(0f, fragmentIn.leafLayer.w - fragmentIn.leafLayer.y);
-            let top = districtPosition() + scene.sunBearing * min(0.65f * fragmentIn.leafLayer.w,
-                0.671f + carry / max(0.353f, scene.sunBearing.y));
-            var test = (scene.sunClip * vec4f(top, 1f)).xyz;
-            let bound = abs(test - vec3(0.5f));
-            let cover = max(max(bound.x, bound.y), bound.z);
-            if (cover < 0.5f) {
-                test.z -= 0.000122f;
-                let open = textureSampleCompareLevel(worldSunMap, worldSunSampler, test.xy, test.z);
-                roof = mix(roof, open, (1f - smoothstep(0.461f, 0.5f, cover)) * fine2);
-            }
-        }
-        let openBeam = exp(-thick);
-        let age = smoothstep(4.61f, 10.62f, fragmentIn.leafLayer.w);
-        let through = exp(-0.423f * thick);
-        var filtered = (through - openBeam) * (0.141f + 0.859f * roof);
-        let forward = max(0f, -dot(geometryViewDir, mat3x3f(scene.viewMatrix[0].xyz, scene.viewMatrix[1].xyz,
-                    scene.viewMatrix[2].xyz) * scene.sunBearing));
-        filtered *= 0.606f + 0.863f * forward * forward;
-        let spectrum = vec3f(0.775f, 0.923f, 0.539f);
-        let sunThrough = diffuseColor.xyz * spectrum * filtered * scene.transmittedSun * mix(0.572f, 1f, age);
-        let highSun = smoothstep(0.142f, 0.595f, scene.sunBearing.y) * sunWindow * fine2;
-        let cluster = smoothstep(0.153f, 0.754f, nearby);
-        let shelter = highSun * (0.305f - 0.422f * openBeam + 0.376f * cluster);
-        let enclosure = (1f - through) * fine2 * sunWindow;
-        outgoingLight -= reflectedLight.indirectDiffuse * vec3f(0.479f, 0.422f, 0.241f) * enclosure;
-        outgoingLight -= reflectedLight.directDiffuse * shelter;
-        outgoingLight += sunThrough * (sunWindow - 0.717f * shelter);
-    }
+${broadleafLight}
     let amber = grazingDaylight();
     if (amber > 0.001f) {
         let rotation = viewToWorldRotation();
@@ -3246,64 +3042,7 @@ ${Shading.directionalSunTreeBush}
     RE_Direct_Lambert(directLight, geometryNormal, geometryViewDir, material, &reflectedLight);
 ${Shading.diffuseSky}
 ${Shading.localIrradiance}
-    var outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;
-    if (fragmentIn.leafUV.x >= 0f || fragmentIn.leafUV.x < -2.99f) {
-        let n = viewToWorldRotation() * normal;
-        let upper = clamp(fragmentIn.leafLayer.y / max(fragmentIn.leafLayer.w, 1f), 0f, 1f);
-        let skylight = 0.748f + 0.344f * upper + 0.152f * n.y;
-        let fill = diffuseColor.xyz * vec3f(0.143f, 0.158f, 0.156f) * scene.canopyFill;
-        outgoingLight += fill * skylight;
-        if (scene.leafWetness > 0.001f) {
-            let V = normalize(fragmentIn.vViewPosition);
-            let mirror = dot(scene.viewMatrix[1].xyz, reflect(-V, normal));
-            let incidence = 1f - clamp(dot(normal, V), 0f, 1f);
-            let sky = smoothstep(0.05f, 0.84f, mirror) * skylight;
-            let edge = incidence * incidence;
-            outgoingLight += scene.canopyFill * vec3f(0.76f, 0.873f, 1f) * (0.004f + 0.022f * edge * edge) * sky
-                * scene.leafWetness;
-        }
-    }
-    if (fragmentIn.leafUV.x >= 0f) {
-        var sunWindow = smoothstep(0.013f, 0.274f, scene.sunBearing.y);
-        sunWindow *= smoothstep(0.017f, 0.138f, scene.transmittedSun.y);
-        let distanceM = length(fragmentIn.vViewPosition);
-        let fine2 = 1f - smoothstep(74f, 158f, distanceM);
-        var roof = 0.738f;
-        var thick = 1f;
-        var nearby = 0f;
-        if (fine2 > 0.001f && sunWindow > 0.001f) {
-            let path = opticalPath();
-            thick = mix(1f, path.x, fine2);
-            nearby = path.y;
-            let carry = max(0f, fragmentIn.leafLayer.w - fragmentIn.leafLayer.y);
-            let top = districtPosition() + scene.sunBearing * min(0.65f * fragmentIn.leafLayer.w,
-                0.671f + carry / max(0.353f, scene.sunBearing.y));
-            var test = (scene.sunClip * vec4f(top, 1f)).xyz;
-            let bound = abs(test - vec3(0.5f));
-            let cover = max(max(bound.x, bound.y), bound.z);
-            if (cover < 0.5f) {
-                test.z -= 0.000122f;
-                let open = textureSampleCompareLevel(worldSunMap, worldSunSampler, test.xy, test.z);
-                roof = mix(roof, open, (1f - smoothstep(0.461f, 0.5f, cover)) * fine2);
-            }
-        }
-        let openBeam = exp(-thick);
-        let age = smoothstep(4.61f, 10.62f, fragmentIn.leafLayer.w);
-        let through = exp(-0.423f * thick);
-        var filtered = (through - openBeam) * (0.141f + 0.859f * roof);
-        let forward = max(0f, -dot(geometryViewDir, mat3x3f(scene.viewMatrix[0].xyz, scene.viewMatrix[1].xyz,
-                    scene.viewMatrix[2].xyz) * scene.sunBearing));
-        filtered *= 0.606f + 0.863f * forward * forward;
-        let spectrum = vec3f(1.037f, 1.067f, 0.483f);
-        let sunThrough = diffuseColor.xyz * spectrum * filtered * scene.transmittedSun * mix(0.572f, 1f, age);
-        let highSun = smoothstep(0.142f, 0.595f, scene.sunBearing.y) * sunWindow * fine2;
-        let cluster = smoothstep(0.153f, 0.754f, nearby);
-        let shelter = highSun * (0.305f - 0.422f * openBeam + 0.376f * cluster);
-        let enclosure = (1f - through) * fine2 * sunWindow;
-        outgoingLight -= reflectedLight.indirectDiffuse * vec3f(0.479f, 0.422f, 0.241f) * enclosure;
-        outgoingLight -= reflectedLight.directDiffuse * shelter;
-        outgoingLight += sunThrough * (sunWindow - 0.717f * shelter);
-    }
+${planeLight}
     let amber = grazingDaylight();
     if (amber > 0.001f) {
         let rotation = viewToWorldRotation();

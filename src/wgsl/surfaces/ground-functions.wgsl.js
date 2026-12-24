@@ -847,8 +847,13 @@ fn shortLeaves(st: vec2f, eye: vec2f, scale: f32, height: f32, dx: vec2f, dy: ve
 export const vergeEye=`
 fn vergeEye() -> vec2f {
     let v = viewToWorldRotation() * fragmentIn.vViewPosition;
-    return vec2f(v.x * 0.9240774f + v.z * 0.38220546f, v.z * 0.9240774f - v.x * 0.38220546f) / vec2(max(0.93f,
-            v.y));
+    // Project upright leaves back onto the sloping berm. The vertical
+    // clearance to its tangent plane stays constant along a steady hill,
+    // even when the grass ahead is already higher than the walker.
+    let n = fragmentIn.vNormal;
+    let clearance = dot(n, fragmentIn.vViewPosition) / max(0.25f, dot(n, scene.viewMatrix[1].xyz));
+    return vec2f(v.x * 0.9240774f + v.z * 0.38220546f, v.z * 0.9240774f - v.x * 0.38220546f)
+        / max(0.93f, clearance);
 }
 `
 
@@ -949,16 +954,47 @@ fn turfSurface(p: vec2f, tint: vec3f, exposed: f32, mown: bool) -> vec3f {
     grass *= mix(vec3f(1f), vec3f(0.935f, 0.957f, 1.115f), vec3(straw));
     grass *= 0.631f + 0.431f * leaf;
     grass *= 0.745f + 0.285f * exposed;
+    let eye = vergeEye();
+    let lift = select(0f, (0.012f + 0.023f * tillers) * (0.81f + 0.25f * leaf), mown);
+    let ray = eye * lift * inverseSqrt(1f + 0.015f * dot(eye, eye));
     let middle = (0.415f + 0.585f * smoothstep(0.014f, 0.071f, scale)) * reachLand;
     if (middle > 0.001f) {
         let swath = mat2x2f(vec2f(0.113f, 0.077f), vec2f(-0.077f, 0.113f));
         let place = swath * p + vec2f(deep, stand) * 0.133f;
+        let mean = vec3f(0.3234f, 0.2387f, 0.1088f);
         let tones = textureSampleGrad(turfMap, turfSampler, place, swath * dx, swath * dy).xyz;
-        let variation = tones / vec3f(0.3234f, 0.2387f, 0.1088f) - vec3(1f);
+        let variation = tones / mean - vec3(1f);
         let textureShade = clamp(variation.y, -0.5f, 0.591f);
         let mixedGrass = clamp(variation.x - variation.y, -0.263f, 0.267f);
         let stalk = 1.08f * textureShade + 0.267f * mixedGrass;
-        grass *= vec3f(1f) + (vec3(stalk) + vec3f(0.792f, 0.035f, -0.537f) * mixedGrass) * middle;
+        var stems = vec3(stalk) + vec3f(0.792f, 0.035f, -0.537f) * mixedGrass;
+        if (mown && fibreScale < 0.16f) {
+            // The upper shoots hide part of the thatch when seen from
+            // the street. Use two heights of the same registered stand.
+            // Keep the anisotropic footprint at both levels so thin
+            // clusters stay distinct along the contour of a steep bank.
+            let upper = textureSampleGrad(turfMap, turfSampler, place + swath * ray, swath * dx, swath * dy).xyz;
+            let blade = upper / mean - vec3(1f);
+            let tipShade = clamp(blade.y, -0.54f, 0.6f);
+            let spent = clamp(blade.x - blade.y, -0.27f, 0.27f);
+            let density = smoothstep(-0.291f, 0.321f, tipShade - 0.781f * spent + 0.152f * (tillers - 0.5f));
+            let transmission = mix(-0.169f + 0.865f * textureShade, 0.117f + 0.641f * tipShade, density);
+            let tintShift = vec3f(0.561f, 0.039f, -0.327f) * mix(mixedGrass, spent, density);
+            let resolved = 1f - smoothstep(0.051f, 0.16f, fibreScale);
+            stems = mix(stems, vec3(transmission) + tintShift, vec3(resolved));
+
+            // Convert the visible profile to a slope in survey metres.
+            // Bound the change near silhouettes and leave the contact
+            // strip clear where only soil and isolated stems remain.
+            let h = lift * density;
+            let dh = vec2f(dpdx(h), dpdy(h));
+            let det = dx.x * dy.y - dx.y * dy.x;
+            let grad = vec2f(dy.y * dh.x - dx.y * dh.y, dx.x * dh.y - dy.x * dh.x)
+                * (sign(det) / max(0.0000003f, abs(det)));
+            landSlope -= grad * (resolved * middle * (1f - 0.73f * margin)
+                * inverseSqrt(1f + 7.5f * dot(grad, grad)));
+        }
+        grass *= vec3f(1f) + stems * middle;
     }
     let blades = 1f - smoothstep(0.017f, 0.103f, scale);
     var loose = 0f;
@@ -967,9 +1003,6 @@ fn turfSurface(p: vec2f, tint: vec3f, exposed: f32, mown: bool) -> vec3f {
         // Offset the rooted group only along the sightline. Height
         // varies by stand, leaving the much finer scan to resolve the
         // short leaves. Fade relief below the projected group size.
-        let lift = select(0f, (0.012f + 0.023f * tillers) * (0.81f + 0.25f * leaf), mown);
-        let eye = vergeEye();
-        let ray = eye * lift * inverseSqrt(1f + 0.031f * dot(eye, eye));
         let combAt = sweep + mat2x2f(vec2f(0.719f, 0.695f), vec2f(-0.695f, 0.719f)) * ray;
         let cutAt = cut + mat2x2f(vec2f(0.848f, -0.529f), vec2f(0.529f, 0.848f)) * ray;
         let clump = flecks(cutAt * vec2f(10.1f, 17.6f) + vec2(0.359f * leaf));
@@ -1013,8 +1046,7 @@ fn turfSurface(p: vec2f, tint: vec3f, exposed: f32, mown: bool) -> vec3f {
     landSlope += normalMapValue.xy / vec2(max(0.42f, normalMapValue.z)) * (0.917f + loose * 0.531f);
     if (mown && fibreScale < 0.095f) {
         let close = (1f - smoothstep(0.033f, 0.095f, fibreScale)) * (1f - 0.813f * trampled);
-        let vergeEyeResult = vergeEye();
-        let bladesBelow = shortLeaves(detail, vergeEyeResult, fibreScale, turfSample.w, dx, dy, close);
+        let bladesBelow = shortLeaves(detail, eye, fibreScale, turfSample.w, dx, dy, close);
         grass *= mix(vec3f(1f), bladesBelow, vec3(close));
     }
     landRoughness = 0.986f;
@@ -1168,14 +1200,20 @@ fn weatheredChip(p: vec2f, uv: vec2f, colour: vec3f, old: vec3f, coating: f32,
         - 0.136f * (fade - 0.5f));
     let swept = clamp((1f - coating) * 12.7f, 0f, 1f);
     let polish = swept * (0.46f + 0.54f * fade) * (1f - 0.53f * deposit);
+    // The weak and intermediate coats are broad tyre tracks. The
+    // stronger coats are usually silt at kerbs or a sealed trench.
+    // Traffic smooths proud stone but leaves the recesses rough.
+    let rolled = bareRoad * polish * smoothstep(0.79f, 0.94f, coating)
+        * (1f - 0.76f * craze) * (1f - 0.42f * roadPits);
     let residue = deposit * (0.156f + 0.102f * swept + 0.106f * rut);
     binder *= 1f + bareRoad * (0.123f * fade - 0.049f - residue);
     sealOcclusion = bareRoad * clamp(0.19f + 0.173f * roadPits - 0.109f * fade
-        + 0.384f * craze + 0.136f * swept + 0.221f * deposit, 0f, 1f);
-    landRoughness = 0.924f - 0.076f * fade - 0.123f * rut - 0.062f * bareRoad * polish;
+        + 0.384f * craze + 0.136f * swept + 0.221f * deposit - 0.258f * rolled, 0f, 1f);
+    landRoughness = 0.924f - 0.076f * fade - 0.123f * rut - 0.062f * bareRoad * polish - 0.087f * rolled;
 ${scan}
     landSlope = relief(uv, 0f) * mix(0.749f - 0.208f * rut, 0.255f, paint);
     landSlope += relief(chips, 4f) * ((0.118f + 0.302f * roadPits + 0.362f * craze) * fine * (1f - paint));
+    landSlope *= 1f - 0.337f * rolled;
     return binder;
 }
 `
@@ -1184,6 +1222,11 @@ export const weatheredChip=roadFinish(/* wgsl */ `
     let surface = textureSample(reliefMapTexture, reliefMapSampler, uv).xyz;
     landRoughness = clamp(landRoughness + 1.876f * (surface.z - 0.931f), 0.682f, 0.985f);
     binder *= clamp(1f + 1.08f * (surface.x - 0.966f), 0.74f, 1.065f);
+    // The darkest pores of the measured occlusion map follow the same
+    // displaced UVs as the road normal. Restrict them to resolved stone.
+    let cavity = (1f - smoothstep(0.879f, 0.951f, surface.x)) * fine * bareRoad * mineral;
+    binder *= 1f - 0.48f * cavity;
+    sealOcclusion = mix(sealOcclusion, 1f, 0.735f * cavity);
 `)
 
 export const alignedGroundGroundEdge=`

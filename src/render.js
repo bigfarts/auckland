@@ -45,8 +45,8 @@ export function rendererFor(canvas,quality,gpu){
   const wide=new T.DirectionalLight()
   wide.castShadow=true
   const weather=weatherUniforms(sunDir)
-  // Angular radius of the solar disc in near-shadow UV per metre.
-  const solarDisc={value:new T.Vector3(quality?.00465/(2*extent):0,4.1/194,0)}
+  // Solar radius in UV per metre, depth range in metres and sample angle.
+  const solarDisc={value:new T.Vector3(quality?.00465/(2*extent):0,194,0)}
   // Keep the foliage handoff on the same sample as the shadow filter.
   weather.canopySample=solarDisc
   const overview={...weather,worldSun:{value:null},sunClip:{value:wide.shadow.matrix},solarDisc}
@@ -324,7 +324,7 @@ export function rendererFor(canvas,quality,gpu){
       // Keep tall buildings between the sun and a pedestrian in the
       // inner cascade, even at the foot of a downtown tower.
       const depth=465
-      solarDisc.value.y=4.1/(depth-sun.shadow.camera.near)
+      solarDisc.value.y=depth-sun.shadow.camera.near
       if(sun.shadow.camera.far!==depth){
         sun.shadow.camera.far=depth
         sun.shadow.camera.updateProjectionMatrix()

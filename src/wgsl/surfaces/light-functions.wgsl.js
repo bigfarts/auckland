@@ -270,39 +270,54 @@ fn filteredSun(size: vec2f, strength: f32, bias: f32, proj: vec4f) -> f32 {
     let lo = (centre - left / (vec2(1f) - w)) / size;
     let hi = (centre + vec2(1f) + right / w) / size;
     let visible = contactSun(lo, hi, w, q.z);
-    if (fast) {
-        return mix(1f, visible, strength);
-    } else {
-        let distant = q.z - scene.solarDisc.y;
-        let contactSunResult = contactSun(lo, hi, w, distant);
-        var open = 1f - (contactSunResult - visible);
-        let phi = scene.solarDisc.z + (interleavedGradientNoise(fragmentIn.position.xy) - 0.5f) * 0.13f;
-        if (open > 0.004f) {
-            var sky = visible;
-            var samples = open;
-            var i = 0i;
-            loop {
-                if (i < 6i) {
-                    let uv = q.xy + vogelDiskSample(i, 6i, phi) * (scene.solarDisc.x * 12.5f);
-                    let uvValue = vec3f(uv, q.z);
-                    let ray = textureSampleCompareLevel(directionalShadowMapTexture, directionalShadowMapSampler,
-                        uvValue.xy, uvValue.z);
-                    sky += ray;
-                    let uvValue2 = vec3f(uv, distant);
-                    samples += 1f - (textureSampleCompareLevel(directionalShadowMapTexture,
-                            directionalShadowMapSampler, uvValue2.xy, uvValue2.z) - ray);
-                    continue;
-                } else {
-                    break;
-                }
-                continuing {
-                    i += 1i;
-                }
-            }
-            open *= sky / samples;
-        }
-        return mix(1f, open, strength);
+    if (fast) { return mix(1f, visible, strength); }
+
+    // Read the actual distance to the occluder along the light ray.
+    // Near and high-rise projections have different depth ranges. The
+    // apparent solar radius converts each metre of separation to shadow UV.
+    let range = scene.solarDisc.y;
+    let angle = scene.solarDisc.x;
+    let phi = scene.solarDisc.z + (interleavedGradientNoise(fragmentIn.position.xy) - 0.5f) * 0.41f;
+    let centreUV = q.xy * size;
+    var sum = 0f;
+    var count = 0f;
+    for (var i = 0i; i < 7i; i++) {
+        // The innermost two probes straddle contact. Outer probes can
+        // find a distant blocker even on the lit side of its silhouette.
+        let d = f32(i);
+        let offset = vogelDiskSample(i, 7i, phi) * (angle * (1f + 0.91f * d * d));
+        let pixel = clamp(vec2i(centreUV + offset * size), vec2i(0), vec2i(size) - vec2i(1));
+        let depth = textureLoad(directionalShadowMapTexture, pixel, 0);
+        let separation = (q.z - depth) * range;
+        // Taper to half the probe distance, plus one texel. The search
+        // must cover both sides of the edge of the lighting disc, even
+        // when the closest point is on its illuminated side.
+        let r = length(offset) / angle;
+        let weight = smoothstep(1.55f, 3.4f, separation) * smoothstep(0.46f * r - 3f, r, separation);
+        sum += weight * min(41f, separation);
+        count += weight;
     }
+    if (count < 0.001f) { return mix(1f, visible, strength); }
+
+    // Filter the distant layer only. The local contact test keeps a
+    // fence foot sharp even inside a dappled tree shadow.
+    let farZ = q.z - 1.55f / range;
+    let through = contactSun(lo, hi, w, farZ);
+    let open = 1f - (through - visible);
+    if (open < 0.001f) { return mix(1f, visible, strength); }
+    let metres = sum / count;
+    let radius = angle * metres;
+    var light = 0.0f;
+    for (var i = 0i; i < 7i; i++) {
+        let uv = q.xy + vogelDiskSample(i, 7i, phi + 1.311f) * radius;
+        // Occlusion in front of the cut is already in 'open'. Moving
+        // the receiver back to the cut also avoids re-shadowing a sloped
+        // surface with itself when the solar cone spans several texels.
+        light += textureSampleCompareLevel(directionalShadowMapTexture, directionalShadowMapSampler, uv, farZ);
+    }
+    let soft = open * light * (1f / 7f);
+    let resolved = mix(visible, soft, smoothstep(1.55f, 4.2f, metres));
+    return mix(1f, resolved, strength);
 }
 `
 

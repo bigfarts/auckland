@@ -35,7 +35,7 @@ const p=new T.Vector3(),plate=new T.MeshBasicMaterial()
 // cases, where a split shoulder could produce a zero or inverted normal.
 {
   const u=new T.Vector3(),v=u.clone()
-  let n=0,grain=0
+  let n=0,grain=0,returns=0
   for(let key=0;key<8;key++){
     const b=new District(world,0,0,60,0,1)
     picketBoard(b,0,.036,1,.07,0xffffff,key<<4,2,1.018)
@@ -51,12 +51,15 @@ const p=new T.Vector3(),plate=new T.MeshBasicMaterial()
       if(id==='paling'){
         for(let j=1;j<uv.length;j+=2){
           assert(uv[j]>=1536&&uv[j]<1920)
-          grain++
+          if(Math.abs(uv[j-1])>=256){
+            assert(uv[j-1]<0,'No head or screw on a narrow return')
+            returns++
+          }else grain++
         }
       }
     }
   }
-  assert(n<220&&grain===64)
+  assert(n<220&&grain===64&&returns===grain)
 }
 let skipped=0,gates=0,rising=0,vertices=0,gap=Infinity,clear=Infinity
 for(const [x,z,street,expected,west=0] of examples){

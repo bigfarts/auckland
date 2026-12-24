@@ -192,17 +192,19 @@ fn timberFinish(p: vec2f, baseNormal: vec3f) -> SawnTimber {
     let board = floor(abs(p.x));
     let w = fract(abs(p.x));
     let picket = p.y >= 1536.0;
+    let cheek = picket && board >= 256.0;
     let front = p.y >= 1152.0;
     let support = p.y >= 768.0 && !front;
     let rail = support && p.y >= 772.0;
+    let paintedPost = support && !rail && p.x < 0.0;
     // Pairs of rail bands encode cut width. Within each pair the
     // second band has a smoother painted finish.
     let cut = max(0.0, (p.y - 772.0) * 0.125);
-    let coated = picket || (rail && fract(cut) >= 0.5);
+    let coated = picket || paintedPost || (rail && fract(cut) >= 0.5);
     let divisor = select(select(40.0, 20.0, front), 48.0, picket);
     let h = select(max(0.1, floor(fract(p.y / 384.0) * 96.0) / divisor), 2.54, support);
     let y = fract(p.y * 0.25) * 4.0 - 0.25;
-    let width = select(0.149, 0.07, picket);
+    let width = select(0.149, select(0.07, 0.02, cheek), picket);
     let uv = vec2f(w * width, y);
     let footprint = max(fwidth(uv), vec2f(0.00001));
     let pixel = length(footprint);
@@ -235,7 +237,7 @@ fn timberFinish(p: vec2f, baseNormal: vec3f) -> SawnTimber {
     let saw = sawnNoise(vec2f(a * 83.0, pos.y * 452.0));
     let broad = 0.635 + 0.161 * bend + 0.117 * tide + 0.332 * sap;
     let detail = 0.126 * ring + 0.28 * (strand - 0.47) + split * 0.69 + 0.144 * (saw - 0.46);
-    let faceWidth = select(width, floor(cut) / 300.0, rail && cut >= 1.0);
+    let faceWidth = select(select(width, 0.122, paintedPost), floor(cut) / 300.0, rail && cut >= 1.0);
     let edgeWidth = max(0.0, 0.5 * faceWidth - abs(w - 0.5) * width);
     let edge = 1.0 - smoothstep(0.0005, 0.0042, edgeWidth + footprint.x * 0.31);
     let shade = (broad + fine * detail) * (1.0 - 0.23 * edge) * (1.0 - 0.611 * knot);
@@ -252,8 +254,15 @@ fn timberFinish(p: vec2f, baseNormal: vec3f) -> SawnTimber {
     let stain = mix(vec3f(1.0), vec3f(0.55, 0.511, 0.451), damp)
         * mix(vec3f(1.0), vec3f(0.72, 0.982, 0.484), moss);
     var colour = silver * stain * shade;
-    let surface = select(select(1.0, 0.766, support), select(0.493, 0.202, picket), coated);
+    let enamel = picket || paintedPost;
+    let surface = select(select(1.0, 0.766, support), select(0.493, 0.294, enamel), coated);
     colour = mix(vec3f(0.964), colour, surface);
+    // Splash follows the lower end of each plank. Accumulation is
+    // strongest on the exposed end grain and the narrow returns.
+    if (enamel) {
+        let wetFoot = 1.0 - smoothstep(-0.026, splash + 0.055, rise + select(0.0, 0.034, picket));
+        colour *= mix(vec3f(1.0), vec3f(0.776, 0.764, 0.684), wetFoot * (0.64 + weather));
+    }
 
     // Two fixings per rail on a wide paling, one on a narrow picket.
     var line = min(abs(y / h - 0.164), min(abs(y / h - 0.518), abs(y / h - 0.877))) * h;
@@ -279,8 +288,23 @@ fn timberFinish(p: vec2f, baseNormal: vec3f) -> SawnTimber {
     let du = cross(vy, baseNormal);
     let dv = cross(baseNormal, vx);
     let det = dot(vx, du);
-    let grad = (du * dpdx(height) + dv * dpdy(height)) * sign(det) / max(abs(det), 1e-9);
-    let bump = grad * (1.0 - smoothstep(0.005, 0.024, pixel)) / max(1.0, 3.4 * length(grad));
+    let invDet = sign(det) / max(abs(det), 1e-9);
+    let grad = (du * dpdx(height) + dv * dpdy(height)) * invDet;
+    var bump = grad * (1.0 - smoothstep(0.005, 0.024, pixel)) / max(1.0, 3.4 * length(grad));
+    // Eased edges turn independently of the amplitude of the painted
+    // wood grain. Integrate a 2.2 mm arris across the pixel in board
+    // space. The UV derivative on the narrow side points around the
+    // corner, so both faces turn towards the same outward diagonal.
+    let across = (du * dpdx(uv.x) + dv * dpdy(uv.x)) * invDet;
+    if (enamel) {
+        let extent = min(0.0022, 0.5 * faceWidth);
+        let halfPixel = 0.5 * footprint.x;
+        let lo = max(0.0, edgeWidth - halfPixel);
+        let hi = min(extent, edgeWidth + halfPixel);
+        let roll = max(0.0, hi - lo) * (1.0 - (hi + lo) * (0.5 / extent)) / footprint.x;
+        let slope = 0.88 * sign(0.5 - w) * roll * (1.0 - smoothstep(0.007, 0.021, footprint.x));
+        bump += slope * across * inverseSqrt(max(1e-6, dot(across, across)));
+    }
     return SawnTimber(colour, normalize(baseNormal - bump));
 }
 `

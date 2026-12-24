@@ -224,6 +224,7 @@ fn writeVertex() {
 export const writeVertexTreePlane0=`
 fn writeVertex() {
     var seasonalTint = vec3f(1f);
+    var leafArea = 1f;
     if (vertexIn.leafOrder.y > 0.5f && vertexIn.leafOrder.y < 4.5f) {
         let treeBase = (scene.modelMatrix * instanceMatrix[3]).xz;
         let phase = treePhase(treeBase);
@@ -240,6 +241,7 @@ fn writeVertex() {
             vertexOut.position = vec4f(2f, 2f, 2f, 1f);
             return;
         }
+        leafArea = canopy.x;
         let young = step(3.5f, vertexIn.leafOrder.y);
         let gold = step(2.5f, vertexIn.leafOrder.y) - young;
         let colour = smoothstep(0.05f, 0.95f, canopy.y + 0.5f * (shootRank - 0.5f) * canopy.y);
@@ -284,7 +286,7 @@ fn writeVertex() {
     if (dot(upRay, crownY) < 0f) {
         strand = -strand;
     }
-    vertexOut.tissueRay = vec4f((normalize(strand) * 0.083333336f), vertexIn.standLayer);
+    vertexOut.tissueRay = vec4f((normalize(strand) * 0.083333336f), vertexIn.standLayer + 0.25f * (1f - leafArea));
     if (vertexIn.uv.x >= 0f) {
         let seed = fract(treeFrame[3].xz * vec2f(0.713f, 0.427f));
         let family = fract(dot(seed, vec2f(5.067f, 7.341f))) - 0.5f;
@@ -367,19 +369,30 @@ fn leafOvercast(colour: vec3f, pigment: vec3f, wet: f32) -> vec3f {
 `
 
 export const leafThickness=`
-fn leafThickness(p: vec3f, cell: vec3f) -> f32 {
+fn leafVolume(p: vec3f, cell: vec3f) -> vec2f {
     let uv = cell + clamp(p, vec3f(0.0181f), vec3f(0.9819f));
-    return textureSampleLevel(densityFieldMap, densityFieldSampler, uv * vec3f(0.25f, 0.25f, 0.33333334f), 0f).x;
+    return textureSampleLevel(densityFieldMap, densityFieldSampler, uv * vec3f(0.25f, 0.25f, 0.33333334f), 0f).xy;
+}
+fn leafThickness(p: vec3f, cell: vec3f) -> f32 {
+    return leafVolume(p, cell).x;
 }
 `
 
+// The fractional quarter of the layer selector carries the fraction
+// of leaves lost. Use the same budburst, leaf fall and tree phase as
+// geometry without another varying or a second calendar in the fragment.
 export const opticalPath=`
-fn opticalPath() -> vec2f {
+fn opticalPath(traceSun: bool) -> vec3f {
     let id = floor(fragmentIn.tissueRay.w + 0.5f);
     let floorResult = floor(id * 0.25f);
     let cell = vec3f(id - floor(id / 4f) * 4f, floorResult - floor(floorResult / 4f) * 4f, floor(id * 0.0625f));
     let d = fragmentIn.tissueRay.xyz;
     let p = fragmentIn.tissueBase;
+    let area = clamp(1f - 4f * (fragmentIn.tissueRay.w - id), 0f, 1f);
+    let shelter = leafVolume(p, cell).y * area;
+    if (!traceSun) {
+        return vec3f(1f, 0f, shelter);
+    }
     let nearby = 0.357f * leafThickness(p + d * 0.327291f, cell) + 0.559f * leafThickness(p + d * 0.777817f,
         cell);
     var amount = nearby + 0.761f * leafThickness(p + d * 1.430343f, cell) + 0.963f * leafThickness(p
@@ -390,7 +403,7 @@ fn opticalPath() -> vec2f {
         amount += 1.165f * leafThicknessResult3 + 1.367f * leafThicknessResult4 + 1.569f * leafThickness(p
             + d * 6.060447f, cell);
     }
-    return vec2f(amount, nearby) * 12f;
+    return vec3f(vec2f(amount, nearby) * (12f * area), shelter);
 }
 `
 
@@ -516,6 +529,7 @@ fn writeVertex() {
 export const writeVertexTreeCrown0=`
 fn writeVertex() {
     var seasonalTint = vec3f(1f);
+    var leafArea = 1f;
     if (vertexIn.leafOrder.y > 0.5f && vertexIn.leafOrder.y < 4.5f) {
         let treeBase = (scene.modelMatrix * instanceMatrix[3]).xz;
         let phase = treePhase(treeBase);
@@ -532,6 +546,7 @@ fn writeVertex() {
             vertexOut.position = vec4f(2f, 2f, 2f, 1f);
             return;
         }
+        leafArea = canopy.x;
         let young = step(3.5f, vertexIn.leafOrder.y);
         let gold = step(2.5f, vertexIn.leafOrder.y) - young;
         let colour = smoothstep(0.05f, 0.95f, canopy.y + 0.5f * (shootRank - 0.5f) * canopy.y);
@@ -576,7 +591,7 @@ fn writeVertex() {
     if (dot(upRay, crownY) < 0f) {
         strand = -strand;
     }
-    vertexOut.tissueRay = vec4f((normalize(strand) * 0.083333336f), vertexIn.standLayer);
+    vertexOut.tissueRay = vec4f((normalize(strand) * 0.083333336f), vertexIn.standLayer + 0.25f * (1f - leafArea));
     if (vertexIn.uv.x >= 0f) {
         let seed = fract(treeFrame[3].xz * vec2f(0.713f, 0.427f));
         let family = fract(dot(seed, vec2f(5.067f, 7.341f))) - 0.5f;
@@ -675,6 +690,7 @@ fn gardenWindow(edges: vec4f, d: f32) -> f32 {
 export const writeVertexTreePlane1=`
 fn writeVertex() {
     var seasonalTint = vec3f(1f);
+    var leafArea = 1f;
     if (vertexIn.leafOrder.y > 0.5f && vertexIn.leafOrder.y < 4.5f) {
         let treeBase = (scene.modelMatrix * instanceMatrix[3]).xz;
         let phase = treePhase(treeBase);
@@ -691,6 +707,7 @@ fn writeVertex() {
             vertexOut.position = vec4f(2f, 2f, 2f, 1f);
             return;
         }
+        leafArea = canopy.x;
         let young = step(3.5f, vertexIn.leafOrder.y);
         let gold = step(2.5f, vertexIn.leafOrder.y) - young;
         let colour = smoothstep(0.05f, 0.95f, canopy.y + 0.5f * (shootRank - 0.5f) * canopy.y);
@@ -730,7 +747,7 @@ fn writeVertex() {
     if (dot(upRay, crownY) < 0f) {
         strand = -strand;
     }
-    vertexOut.tissueRay = vec4f((normalize(strand) * 0.083333336f), vertexIn.standLayer);
+    vertexOut.tissueRay = vec4f((normalize(strand) * 0.083333336f), vertexIn.standLayer + 0.25f * (1f - leafArea));
     if (vertexIn.uv.x >= 0f) {
         let seed = fract(treeFrame[3].xz * vec2f(0.713f, 0.427f));
         let family = fract(dot(seed, vec2f(5.067f, 7.341f))) - 0.5f;
@@ -876,6 +893,7 @@ fn writeVertex() {
 export const writeVertexTreeCrown1=`
 fn writeVertex() {
     var seasonalTint = vec3f(1f);
+    var leafArea = 1f;
     if (vertexIn.leafOrder.y > 0.5f && vertexIn.leafOrder.y < 4.5f) {
         let treeBase = (scene.modelMatrix * instanceMatrix[3]).xz;
         let phase = treePhase(treeBase);
@@ -892,6 +910,7 @@ fn writeVertex() {
             vertexOut.position = vec4f(2f, 2f, 2f, 1f);
             return;
         }
+        leafArea = canopy.x;
         let young = step(3.5f, vertexIn.leafOrder.y);
         let gold = step(2.5f, vertexIn.leafOrder.y) - young;
         let colour = smoothstep(0.05f, 0.95f, canopy.y + 0.5f * (shootRank - 0.5f) * canopy.y);
@@ -931,7 +950,7 @@ fn writeVertex() {
     if (dot(upRay, crownY) < 0f) {
         strand = -strand;
     }
-    vertexOut.tissueRay = vec4f((normalize(strand) * 0.083333336f), vertexIn.standLayer);
+    vertexOut.tissueRay = vec4f((normalize(strand) * 0.083333336f), vertexIn.standLayer + 0.25f * (1f - leafArea));
     if (vertexIn.uv.x >= 0f) {
         let seed = fract(treeFrame[3].xz * vec2f(0.713f, 0.427f));
         let family = fract(dot(seed, vec2f(5.067f, 7.341f))) - 0.5f;
@@ -1019,6 +1038,7 @@ fn writeVertex() {
 export const writeVertexTreeBlade=`
 fn writeVertex() {
     var seasonalTint = vec3f(1f);
+    var leafArea = 1f;
     if (vertexIn.leafOrder.y > 0.5f && vertexIn.leafOrder.y < 4.5f) {
         let treeBase = scene.modelMatrix[3].xz;
         let phase = treePhase(treeBase);
@@ -1041,6 +1061,7 @@ fn writeVertex() {
             vertexOut.position = vec4f(2f, 2f, 2f, 1f);
             return;
         }
+        leafArea = canopy.x;
         let young = step(3.5f, vertexIn.leafOrder.y);
         let gold = step(2.5f, vertexIn.leafOrder.y) - young;
         let colour = smoothstep(0.05f, 0.95f, canopy.y + 0.5f * (shootRank - 0.5f) * canopy.y);
@@ -1083,7 +1104,7 @@ fn writeVertex() {
     if (dot(upRay, crownY) < 0f) {
         strand = -strand;
     }
-    vertexOut.tissueRay = vec4f((normalize(strand) * 0.083333336f), vertexIn.standLayer);
+    vertexOut.tissueRay = vec4f((normalize(strand) * 0.083333336f), vertexIn.standLayer + 0.25f * (1f - leafArea));
     if (vertexIn.uv.x >= 0f) {
         let seed = fract(treeFrame[3].xz * vec2f(0.713f, 0.427f));
         let family = fract(dot(seed, vec2f(5.067f, 7.341f))) - 0.5f;
@@ -1180,6 +1201,7 @@ fn writeVertex() {
 export const writeVertexTreeLamina=`
 fn writeVertex() {
     var seasonalTint = vec3f(1f);
+    var leafArea = 1f;
     if (vertexIn.leafOrder.y > 0.5f && vertexIn.leafOrder.y < 4.5f) {
         let treeBase = scene.modelMatrix[3].xz;
         let phase = treePhase(treeBase);
@@ -1202,6 +1224,7 @@ fn writeVertex() {
             vertexOut.position = vec4f(2f, 2f, 2f, 1f);
             return;
         }
+        leafArea = canopy.x;
         let young = step(3.5f, vertexIn.leafOrder.y);
         let gold = step(2.5f, vertexIn.leafOrder.y) - young;
         let colour = smoothstep(0.05f, 0.95f, canopy.y + 0.5f * (shootRank - 0.5f) * canopy.y);
@@ -1245,7 +1268,7 @@ fn writeVertex() {
     if (dot(upRay, crownY) < 0f) {
         strand = -strand;
     }
-    vertexOut.tissueRay = vec4f((normalize(strand) * 0.083333336f), vertexIn.standLayer);
+    vertexOut.tissueRay = vec4f((normalize(strand) * 0.083333336f), vertexIn.standLayer + 0.25f * (1f - leafArea));
     if (vertexIn.uv.x >= 0f) {
         let seed = fract(treeFrame[3].xz * vec2f(0.713f, 0.427f));
         let family = fract(dot(seed, vec2f(5.067f, 7.341f))) - 0.5f;
@@ -1432,6 +1455,7 @@ fn surfaceUV(uv: vec2f, ray: vec2f, gx: vec2f, gy: vec2f) -> vec2f {
 export const writeVertexNoRelief=`
 fn writeVertex() {
     var seasonalTint = vec3f(1f);
+    var leafArea = 1f;
     if (vertexIn.leafOrder.y > 0.5f && vertexIn.leafOrder.y < 4.5f) {
         let treeBase = scene.modelMatrix[3].xz;
         let phase = treePhase(treeBase);
@@ -1454,6 +1478,7 @@ fn writeVertex() {
             vertexOut.position = vec4f(2f, 2f, 2f, 1f);
             return;
         }
+        leafArea = canopy.x;
         let young = step(3.5f, vertexIn.leafOrder.y);
         let gold = step(2.5f, vertexIn.leafOrder.y) - young;
         let colour = smoothstep(0.05f, 0.95f, canopy.y + 0.5f * (shootRank - 0.5f) * canopy.y);
@@ -1496,7 +1521,7 @@ fn writeVertex() {
     if (dot(upRay, crownY) < 0f) {
         strand = -strand;
     }
-    vertexOut.tissueRay = vec4f((normalize(strand) * 0.083333336f), vertexIn.standLayer);
+    vertexOut.tissueRay = vec4f((normalize(strand) * 0.083333336f), vertexIn.standLayer + 0.25f * (1f - leafArea));
     if (vertexIn.uv.x >= 0f) {
         let seed = fract(treeFrame[3].xz * vec2f(0.713f, 0.427f));
         let family = fract(dot(seed, vec2f(5.067f, 7.341f))) - 0.5f;

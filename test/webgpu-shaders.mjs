@@ -8,7 +8,7 @@ import {viewDepth} from '../src/wgsl/film.wgsl.js'
 import {waveField,waveHeight,waveSlopes} from '../src/wgsl/waves.wgsl.js'
 
 const cases=shaders()
-assert.deepEqual(Object.keys(cases),['water','contact6','contact12','contact16','foldedIron'])
+assert.deepEqual(Object.keys(cases),['water','contact6','contact12','contact16','foldedIron','penumbra'])
 assert.deepEqual(shaders('water'),{water:cases.water})
 assert.throws(()=>shaders('missing'),/Unknown WebGPU probe/)
 
@@ -37,7 +37,7 @@ for(const {vertex,fragment,textures,block} of Object.values(cases)){
   for(const {name,binding,sampler,comparison} of textures){
     const type=comparison?'texture_depth_2d':name==='spectrum'?'texture_2d_array<f32>':'texture_2d<f32>'
     expected.set(binding,[name,type])
-    expected.set(sampler,[name+'Sampler',comparison?'sampler_comparison':'sampler'])
+    expected.set(sampler,[name.replace(/Texture$/,'')+'Sampler',comparison?'sampler_comparison':'sampler'])
   }
   assert.equal(bindings.length,1+2*textures.length)
   for(const [,group,num,name,type] of bindings){
@@ -75,4 +75,4 @@ for(const samples of [6,12,16]){
 }
 const panels=uniformBytes(cases.foldedIron.block,{span:190})
 assert.equal(new Float32Array(panels)[0],190)
-console.log('WebGPU water, contact and roofing probe sources, texture slots and uniform buffers passed')
+console.log('WebGPU water, contact, roofing and shadow probe sources, texture slots and uniform buffers passed')
