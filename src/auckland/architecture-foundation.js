@@ -119,30 +119,75 @@ function solid(b,p,grade,l,r,top,low){
     }
   }
 }
-function bank(b,p,l,r,grade,top,steps,garage){
-  const n=Math.max(2,Math.ceil((r-l)/.853))
-  const pitch=(r-l)/n
+// The bottom room may daylight at one end and be cut into the bank at
+// the other. Carry masonry up to the grade before the weatherboards
+// resume. Keep a common 200 mm course datum as the floor changes from
+// one room to the next. Leave the openings and floor heights alone.
+function bank(b,p,edge,top,grade,plan,head){
+  const {steps,garage,windows}=plan
   const colour=p.brick?0x938779:p.modern?0x888783:0x9a958a
   const cap=p.modern?0x666760:0x858375
-  for(let i=0;i<n;i++){
-    const a=l+i*pitch,c=a+pitch
-    if(steps&&c>steps.l-.143&&a<steps.r+.143)continue
-    if(garage&&c>garage.t-garage.w*.5-.17&&a<garage.t+garage.w*.5+.17)continue
-    const u=(a+c)*.5
-    const y=grade(a,.258),z=grade(c,.258),h=grade(u,.26)
-    const high=Math.max(y,z,h)+.132
-    if(high<top+.108)continue
-    const bottom=Math.min(y,z,h)-.117
-    // Step in full courses, keeping each section in contact with the bank.
-    const level=top+Math.ceil((high+.079-top)/.19)*.19
-    b.box(u,(level+bottom)*.5,.135,pitch-.005,level-bottom,.216,colour,'archBlock',.433)
-    b.box(u,level+.026,.149,pitch+.002,.059,.269,cap,'paint',.708)
+  // Sit ahead of the 126 mm timber drip below a picture panel.
+  // Keep the outer bevel inside the walking clearance of the wall.
+  const depth=.131
+  const runs=[]
+  let last
+  function course(a,c){
+    const l=a.x,r=c.x
+    if(Math.max(a.y,c.y)+.132<top+.158)return
+    if(steps&&r>steps.l-.157&&l<steps.r+.157)return
+    if(garage&&r>garage.t-garage.w*.5-.209&&l<garage.t+garage.w*.5+.209)return
+    let limit=head-.374
+    for(const w of windows){
+      if(r<=w.l-.181||l>=w.r+.181)continue
+      limit=Math.min(limit,w.projected?w.base-.167:w.a-.174)
+    }
+    // Both edges of the toe must bear and the coping must clear the
+    // sill, including its projecting trim, on the uphill end.
+    const u=grade(l,depth),v=grade(r,depth)
+    const high=Math.max(a.y,c.y,u,v,grade((l+r)*.5,depth))+.132
+    // Split steep banks before a panel becomes a tall parapet at
+    // its downhill end. Avoid one-course jumps on nearly flat lawns.
+    if(r-l>.409&&high-Math.min(u,v)>.438){
+      const x=(l+r)*.5,m={x,y:grade(x,0)}
+      course(a,m)
+      course(m,c)
+      return
+    }
+    let y=Math.min(Math.ceil((high+.043)*5)*.2,limit-.039)
+    if(y<high+.018)return
+    if(last&&last.r===l&&last.y>=high+.019&&last.y<=Math.min(high+.272,limit-.039))y=last.y
+    const foot=Math.min(u,v,a.y,c.y)-.147
+    if(last&&last.r===l&&last.y===y){
+      last.r=r
+      last.foot=Math.min(last.foot,foot)
+    }else runs.push(last={l,r,y,foot})
+  }
+  for(let i=1;i<edge.length;i++)course(edge[i-1],edge[i])
+  // Share one face along a constant course, closing only the exposed
+  // part of each riser. Continue the bond through the changes of level.
+  for(let i=0;i<runs.length;i++){
+    const {l,r,y,foot:a}=runs[i],c=y+.037
+    b.face('archBlock',colour,[l,a,depth],[r,a,depth],[r,y,depth],[l,y,depth],
+      [l,a,r,a,r,y,l,y],[.431,.431,.817,.817])
+    b.face('paint',cap,[l,y,depth],[r,y,depth],[r,c,.135],[l,c,.135],null,[.682,.682,.894,.894])
+    b.face('paint',cap,[l,c,.135],[r,c,.135],[r,c,0],[l,c,0],null,[1,1,.714,.714])
+    function close(x,next,f,d){
+      const h=next&&next.l<=x&&next.r>=x?next.y+.037:a
+      if(h>=c)return
+      b.face('paint',colour,[x,h,f],[x,h,d],[x,c,d],[x,c,f],null,[.514,.514,.817,.817])
+      const edge=[x,c,depth],u=[x,c,.135]
+      b.face('paint',cap,[x,y,depth],f?edge:u,f?u:edge)
+    }
+    close(l,runs[i-1],0,depth)
+    close(r,runs[i+1],depth,0)
   }
 }
-export function foundation(b,p,band,l,r,top,grade,garage,steps,street,opening){
+export function foundation(b,p,band,l,r,top,grade,plan,head){
   const {foot,edge,low}=band
-  if(!b.level&&street&&!p.shed&&band.high-low>.89&&band.high>top+.084&&r-l>2.613){
-    bank(b,p,l,r,grade,top,steps,garage)
+  const garage=plan?.garage,opening=plan?.roller
+  if(!b.level&&head!=null&&plan&&!p.shed&&band.high+.132>top+.209&&r-l>1.23){
+    bank(b,p,edge,top,grade,plan,head)
   }
   if(foot>top-.005||r-l<.01)return
   const gap=top-low-.132

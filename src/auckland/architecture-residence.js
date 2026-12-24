@@ -494,7 +494,7 @@ function rowElevation(b,p,layout,grade,under,low,high,rows,skin,eaves){
     b.at(mid,0,0,0,()=>withSeed(hash(e.cx,e.cz,p.id),()=>{
       if(eaves)eaves.offset=mid
       const plan=openingPlan(b,e,q,f,field,level,high,rows,true,true,s,null,false,eaves)
-      foundation(b,q,band,l,r,bottom,field,f.garage,s,true,plan.roller)
+      foundation(b,q,band,l,r,bottom,field,plan,under==null?high:null)
       wall(b,e,q,l,r,bottom,high,true,false,plan.cuts)
       shadeEave(b,q,e,band.foot,bottom,high,q.material==='siding',field)
       composition(b,e,q,plan,level,high,rows,true)
@@ -655,7 +655,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
         const base=main?Math.min(bottom,sill-.045):bottom
         const lip=clamp(.442-Math.max(.13,height-sill-2.354),.098,.312)
         const top=height+lip
-        foundation(b,p,band,l,r,base,grade,main?layout.garage:null,null,main)
+        foundation(b,p,band,l,r,base,grade,main?layout:null)
         cutWall(b,e,p,l,r,base,top,true,false,holes,!!b.level)
         b.box(0,height+lip*.5,-.119,w-.008,lip,.23,p.body,'plaster')
         b.box(0,top+.009,-.114,w+.037,.021,.265,p.trim)
@@ -685,7 +685,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
           const end=openingPlan(b,e,p,layout,grade,level,height,rows,false,false,null,party,true,eaves)
           visible=true
           service=end
-          if(drive)foundation(b,p,band,l,r,bottom,grade,end.garage,null,false,end.roller)
+          if(drive)foundation(b,p,band,l,r,bottom,grade,end)
           cutWall(b,e,p,l,r,bottom,height,false,accent,end.cuts,true)
           openings(b,e,p,layout,end,grade,height,false)
         }else reducedWall(b,p,l,r,bottom,height,rows,accent)
@@ -699,7 +699,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
         const prior=main?stack.prior:wingStoreys(stack.prior,stack.plate,band)
         plan.originalDeckY=prior.level+(stack.plate-prior.level)/prior.rows
       }
-      foundation(b,p,band,l,r,bottom,grade,plan?.garage,main?steps:null,street,plan?.roller)
+      foundation(b,p,band,l,r,bottom,grade,plan,party==null&&under==null?height:null)
       wall(b,e,p,l,r,bottom,height,street,accent,plan?.cuts)
       if(!combined)shadeEave(b,p,e,foot,bottom,height,p.material==='siding'&&street&&!accent,grade)
       if(!facade)return

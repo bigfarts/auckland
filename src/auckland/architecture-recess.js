@@ -21,11 +21,22 @@ export function footing(b,grade,l,r,z=0,reach=.374,strength=.397){
   const count=Math.max(1,Math.ceil((r-l)/1.605)),colour=term(1,0,strength)
   // Match the raised verge and footpath sheet in ground.landMesh.
   const at=(x,z)=>[x,grade(x,z)+.147,z]
+  // A quad spanning several survey triangles can rise off the lawn
+  // or disappear into it. Test the diagonal actually used by face()
+  // and fit short returns only where the receiving plane changes.
+  function strip(a,f,k,c){
+    const x=(a[0]+c[0])*.5
+    if(c[0]-a[0]>.433&&Math.abs(grade(x,z+reach*.5)+.147-(a[1]+k[1])*.5)>.012){
+      const m=at(x,z),n=at(x,z+reach)
+      strip(a,f,n,m)
+      strip(m,n,k,c)
+    }else b.face('archRecess',colour,a,f,k,c,[0,0,0,1,1,1,1,0])
+  }
   let a=at(l,z),f=at(l,z+reach)
   for(let i=1;i<=count;i++){
     const x=l+(r-l)*i/count
     const c=at(x,z),k=at(x,z+reach)
-    b.face('archRecess',colour,a,f,k,c,[0,0,0,1,1,1,1,0])
+    strip(a,f,k,c)
     a=c;f=k
   }
 }
