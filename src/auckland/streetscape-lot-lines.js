@@ -4,6 +4,7 @@
 import {groundAt} from './streetscape-height.js'
 import {serviceRailAt} from './terrain-service-ridges.js'
 import {aoteaParcel} from './terrain-parking.js'
+import {marketOpening} from './market-paving.js'
 import {druryParcel} from './station-drury-site.js'
 import coats from './streetscape-lot-caps.js'
 import profiles from './streetscape-profile-data.js'
@@ -115,6 +116,7 @@ function bins(s){
     const bx=s.x+records.getInt16(i+4,true)*.05,bz=s.z+records.getInt16(i+6,true)*.05
     const x=(ax+bx)*.5,z=(az+bz)*.5
     const k=bytes[i+8],code=bytes[i+9]
+    if(k===2&&!code&&s.i===0&&s.j===-2&&marketOpening(s,records,i))continue
     if(k===2&&s.i===0&&s.j===-1&&aoteaParcel(x,z))continue
     if(s.i===14&&s.j===23&&druryParcel(x,z,k,ax,az))continue
     // Waikohanga House has a solid white parapet and handrail either

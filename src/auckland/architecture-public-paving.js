@@ -1,4 +1,5 @@
 import {eden,remuera,mary,birkenhead,teAtatu,panmure,fireCourt as fire} from './architecture-public-walk.js'
+import {marketPaving} from './market-paving.js'
 import {paintApproaches} from './architecture-public-approaches.js'
 import {balmoralFrame} from './streetscape-control-survey.js'
 import {serviceCells,serviceRole} from './architecture-service-plan.js'
@@ -76,6 +77,7 @@ function ancillaryPaving(g,b){
 }
 
 export function paintPublic(g,b){
+  marketPaving(g,b)
   if(b.level<2)ancillaryPaving(g,b)
   if(b.level<2||b.quality>0)paintApproaches(g,b)
   if(near(b,balmoralFrame,61)){
