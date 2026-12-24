@@ -1,0 +1,27 @@
+// A run of tenants perpendicular to its postal street. Parking stripes
+// and lane polygons establish the public side. Coupled wall offsets
+// keep the roofs, sheltered walk, signage and collision edges together.
+// See scripts/auckland/shop-rows.md. Distances are in metres.
+import {eaveStamp} from './architecture-eaves.js'
+
+const courts=new Map([
+  [3681610,{stamp:2593561051,edge:3,end:4,turn:2,street:29175878,aisle:985100901,
+    units:4,inset:{2:1.67,3:2.31},deck:3.78,returnDeck:3.73}],
+  [3821716,{stamp:1393667194,edge:4,end:3,street:147835737,aisle:517197965,
+    units:4,inset:{4:1.82},deck:3.84,apron:3.12}]
+])
+
+export function surveyedCourt(r){
+  const row=courts.get(r[0])
+  if(row&&eaveStamp(r)===row.stamp&&!r[9]&&!r[10]?.length&&!r[11]?.length)return row
+}
+
+// The existing hardstand stops at the edge of the marked stalls.
+// Seal the observed gap to the eave over the public walkway.
+export function courtApron(m,outer,pads){
+  const q=surveyedCourt(m.r)
+  if(!q?.apron)return
+  const {x,z,u,v,nx,nz}=outer[q.edge]
+  const point=(x,z,d)=>[x+nx*d,z+nz*d]
+  pads.push({points:[point(x,z,-.12),point(u,v,-.12),point(u,v,q.apron),point(x,z,q.apron)],sealed:true})
+}

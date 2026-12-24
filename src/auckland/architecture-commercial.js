@@ -22,6 +22,7 @@ import {workshop,serviceFacade} from './architecture-works.js'
 import {arcades,storeys} from './architecture-arcades.js'
 import {characterFacade} from './architecture-shop-cornice.js'
 import {surveyedShop} from './architecture-awning.js'
+import {fitShopCanopies} from './architecture-shop-canopy.js'
 import {retailWalk} from './architecture-walk.js'
 import {officeEnvelope} from './architecture-link-office.js'
 import {shoppingBlock,floorCount,firstFloor,highStreet} from './architecture-mall.js'
@@ -252,6 +253,7 @@ export function commercial(b,m,outline,lines,low,under,colour){
   const street=block?.street||shifted||lines
   const active=!designed&&under==null&&!(p.special&&['post','ferry','town'].includes(p.special))
   const fronts=block?.fronts||(active?arcades(b,m,street,p):new Map())
+  if(!block&&fronts.size&&!p.special&&!p.suite)fitShopCanopies(m,street,fronts,surveyed)
   const crown=top-wall<.18
   const count=block?.count||(shifted?highStreet(fronts,wall,low,floors):1)
   const storey=wall*count/floors

@@ -28,6 +28,7 @@ import {survey} from './streetscape-survey.js'
 import {garageAccess} from './architecture-access.js'
 import {retailWalk} from './architecture-walk.js'
 import {parkingFront} from './architecture-shop-aisle.js'
+import {courtApron} from './architecture-shop-rows.js'
 import {shopReturns} from './streetscape-shop-gaps.js'
 import {passages} from './streetscape-passages.js'
 import {schoolBuilding} from './architecture-schools.js'
@@ -1176,7 +1177,10 @@ function apronPlan(region,m){
   const pads=[]
   let longest
   const outer=edges(points)
-  if(walk.lines)arcadeAprons(walk,points,pads)
+  if(walk.lines){
+    arcadeAprons(walk,points,pads)
+    courtApron(m,outer,pads)
+  }
   const shop=!deck&&(mappedShop||!!walk.lines||region.zone(m.x,m.z)===1)
   const court=parkingFront(region,m,walk.lines||outer)
   if(court){

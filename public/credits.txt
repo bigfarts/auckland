@@ -1179,8 +1179,12 @@ https://www.esarnwok.co.nz/
 Neighbourhood shop fronts and street covers
 The matched shop observations in src/auckland/architecture-shop-survey.js use © OpenStreetMap contributors, Geofabrik New Zealand extract, under ODbL 1.0. The footprint, address and cover checks use the LINZ outlines, NZ addresses and Auckland 2024 elevation data credited above. Source feature IDs and limits are in scripts/auckland/shop-survey.md. Store layouts, fittings and canopy construction are estimates.
 
+The orientation of the shopping rows on Wingate Street and Sunnynook Road also uses Auckland Council 2024–25 urban aerial imagery (CC BY 4.0). The observed parking geometry, canopy evidence and estimated wall setbacks are documented in scripts/auckland/shop-rows.md.
+
 Shop approaches and shared parking courts
 The shop entrances are estimates from the mapped buildings and businesses. The viewer joins them to mapped paths and car parks using the LINZ aerial imagery and elevation data credited above. The survey uses 60 cm samples and accounts for shadows cast by awnings. Concrete joints, surface finishes and gaps in inferred parcel fencing are reconstructions. The angled court at Rocklands uses Auckland Council aerial tile BA31 4250.
+
+Commercial shop canopy projections use the 2024 Auckland surface and terrain © Regional Software Holdings Limited (CC BY 4.0), NZ Building Outlines and NZ Addresses via LINZ (CC BY 4.0), and public shop and street points © OpenStreetMap contributors (ODbL). The method and coverage limits are in scripts/auckland/shop-canopies.md.
 
 Kiwi International Hotel, Queen Street
 The 2024 LINZ surface model and aerial imagery inform the entrance, canopy and tree arrangement. The entrance details use exterior photographs as visual references. The interior, lighting and secondary entrance from Scotia Place are estimates.

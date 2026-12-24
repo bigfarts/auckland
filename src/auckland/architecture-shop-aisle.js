@@ -5,6 +5,9 @@
 import {addresses} from './architecture-front.js'
 import {within} from './world.js'
 import {publicShell} from './architecture-public-data.js'
+import {surveyedCourt} from './architecture-shop-rows.js'
+import {markedStreet} from './architecture-shop-street.js'
+import {entryBay} from './architecture-shop-entry.js'
 
 function facing(world,e){
   const {cx,cz,nx,nz,w}=e
@@ -65,4 +68,62 @@ export function parkingFront(world,m,lines){
     if(road&&(road.x-e.cx)*e.nx+(road.z-e.cz)*e.nz>.643*road.d)return
   }
   return match
+}
+
+// An address can refer to the end of a strip, while all its entrances
+// open along the adjacent car park. Keep the original window returns.
+// Reorient only a single street's intact row, with a distinct accessible
+// opening for every tenant and a parallel customer aisle outside.
+export function courtDoors(b,m,lines,p,labels,fronts,inventory){
+  const row=surveyedCourt(m.r)
+  if(!row||labels.length!==row.units)return
+  const e=lines[row.edge],end=lines[row.end],a=fronts.get(e)
+  if(!a||!end||!fronts.has(end))return
+  const world=b.region,{cx,cz,nx,nz,w}=e
+  const road=world.roadAt(end.cx,end.cz,18,r=>r.id===row.street&&!(r.flags&6))
+  const aisle=world.roadAt(cx,cz,14,r=>r.id===row.aisle&&!(r.flags&6)&&
+    Math.abs(nx*r.tx+nz*r.tz)<.18)
+  if(!road?.road.name||!aisle||(aisle.x-cx)*nx+(aisle.z-cz)*nz<6.2)return
+  const depth=row.inset[row.edge]+3.49
+  if(!m.s.a.some(([k,,path])=>k===7&&[-.31,0,.31].every(f=>
+    within(path,cx+nz*w*f+nx*depth-m.s.x,cz-nx*w*f+nz*depth-m.s.z,.1))))return
+  const street=road.road.name
+  const order=[]
+  for(const label of labels){
+    const mark=markedStreet(label)
+    if(mark?.street!==street||mark.level)return
+    const x=label.x-cx,z=label.z-cz
+    const t=x*nz-z*nx,d=-x*nx-z*nz
+    if(Math.abs(t)>w*.5-.98||d<1.25||d>6.82)return
+    order.push({t,d,label:{...label,food:mark.food}})
+  }
+  order.sort((a,c)=>a.t-c.t)
+  const depths=order.map(q=>q.d)
+  if(Math.max(...depths)-Math.min(...depths)>2.5||order.at(-1).t-order[0].t<w*.55)return
+  const units=[]
+  let left=-w*.5
+  for(let i=0;i<order.length;i++){
+    const {t,label}=order[i],next=order[i+1]
+    if(next&&next.t-t<3.1)return
+    const right=next?.5*(t+next.t):w*.5
+    if(right-left<3.24)return
+    const mid=.5*(left+right),x=cx+mid*nz,z=cz-mid*nx
+    const unit={x,z,t:mid,w:right-left,label,grade:b.ground(x+nx*.3,z+nz*.3)}
+    const door=entryBay(b,m,e,unit,p,true,m.r[2]*.1+row.deck-.43)
+    if(!door)return
+    units.push({...unit,entry:door.index,access:true,threshold:door,grade:door.grade})
+    left=right
+  }
+  for(const [edge,face] of fronts){
+    if(edge===e)continue
+    const turn=edge===lines[row.turn]
+    if(!turn&&edge!==end&&!face.units.some(u=>u.label))continue
+    const neighbour=order[turn||row.end<row.edge?0:order.length-1]
+    const {cx:x,cz:z}=edge
+    face.units=[{x,z,t:0,w:edge.w,grade:b.ground(x,z),access:false,
+      stock:inventory(neighbour.label,true,p.seed)}]
+    face.depth=turn?row.inset[row.turn]:0
+    if(turn){face.head=row.returnDeck-.41;face.thickness=.41;face.sheltered=true}
+  }
+  Object.assign(a,{court:street,units,depth:row.inset[row.edge],head:row.deck-.41,thickness:.41,sheltered:true})
 }

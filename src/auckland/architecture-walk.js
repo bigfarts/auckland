@@ -26,6 +26,7 @@ import {clamp,within,nearSegment} from './world.js'
 import {surveyedAwnings} from './architecture-awning-data.js'
 import {commercialUse} from './architecture-retail-use.js'
 import {shopSurvey} from './architecture-shop-survey.js'
+import {surveyedCourt} from './architecture-shop-rows.js'
 import {hallSites} from './architecture-hall-data.js'
 import {edges,corners} from './roofs.js'
 import {overhangWalk} from './architecture-overhang.js'
@@ -100,7 +101,7 @@ function offset(a,c,u,v){
 function plan(m,world,front){
   const p=corners(m.r[1],m.s),walls=edges(p)
   if(walls.length<3||walls.length!==p.length)return empty
-  const measured=inset[m.id]||hallSites[m.id]?.inset
+  const measured=inset[m.id]||hallSites[m.id]?.inset||surveyedCourt(m.r)?.inset
   const survey=inset[m.id]?null:surveyedAwnings[m.id]
   const shop=shopSurvey(m.r)
   // A registered projection replaces the road-width estimate only along

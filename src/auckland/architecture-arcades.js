@@ -1,7 +1,7 @@
 import {clamp,hash,within} from './world.js'
 import {shade} from '../mesh.js'
 import {shopBays,shopNumbers} from './architecture-tenancies.js'
-import {parkingFront} from './architecture-shop-aisle.js'
+import {parkingFront,courtDoors} from './architecture-shop-aisle.js'
 import {orientShops,streetDirectory,directories,diningStock,wallCustomer,streetBays,signJoints,shopCourt,laneShop} from './architecture-shop-orientation.js'
 import {displayGrid,entryBay,thresholdBase} from './architecture-shop-entry.js'
 import {portalPlan,entryGlass,flatEntryGlass} from './architecture-portal.js'
@@ -150,6 +150,8 @@ export function arcades(b,m,lines,p,reserved=[]){
     title.label={name:p.title,detail:'building'}
   }
   if(title&&p.suite)title.primary=true
+  if(labels.length&&!reserved.length&&!p.special&&!p.suite&&!p.distributed)
+    courtDoors(b,m,lines,p,labels,result,inventory)
   if(labels.length&&!p.distributed)signJoints(result,lines)
   if(p.suite){
     lobbyPlan(b,m,p,result,lines)
@@ -501,6 +503,8 @@ export function display(b,unit,cap,low,p,a,k,room=false,wall){
   b.face('paint',0xbebbad,[l,head-.029,0],[r,head-.029,0],[r,head-.029,projection],[l,head-.029,projection],null,[.398,.398,.941,.941])
   fasciaPanel(b,t,w-.008,y,fasciaH,projection,finish,sign,letter,label,seed,a.distributed,unit)
   if(!canopy||b.level>=2)return
+  if(a.sheltered&&cap>y+fasciaH*.5)
+    board(b,l,r,y+fasciaH*.5,cap,projection,p.body)
   const lamps=w>5.4?[-.293,.293]:[0]
   const z=projection*.536
   const basis=b.m.elements
@@ -518,7 +522,14 @@ export function display(b,unit,cap,low,p,a,k,room=false,wall){
     b.face('archLantern',0xfbf4cd,[x-width*.5,head-.051,z-.056],[x+width*.5,head-.051,z-.056],[x+width*.5,head-.051,z+.056],[x-width*.5,head-.051,z+.056])
   }
   if(!detail)return
-  for(const x of [l,r])b.face('paint',metal,[x,head-.03,0],[x,head-.03,projection],[x,head+.121,projection],[x,head+.121,0])
+  // Close both exposed ends up to the fascia. A glazed corner can
+  // leave the underside and an isolated upright visible in profile.
+  for(const x of [l,r]){
+    const exposed=x===l?!k&&!unit.mitreLeft:k===a.units.length-1&&!unit.mitreRight
+    const edge=exposed?a.sheltered?cap:y+fasciaH*.5:head+.121
+    const from=x===l?0:projection,to=projection-from
+    b.face('paint',exposed?finish:metal,[x,head-.03,from],[x,head-.03,to],[x,edge,to],[x,edge,from])
+  }
   const edge=shade(metal,.634)
   board(b,l,r,head-.071,head+.014,projection+.038,edge)
   if(shop&&label&&projection>1.06&&head-base>2.092)
