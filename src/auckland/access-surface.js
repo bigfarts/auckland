@@ -271,10 +271,33 @@ export function accessFinish(g,path,close){
   const green=drive?219:255,blue=finishes[kind]
   const colour=wear=>'rgb('+wear+','+green+','+blue+')'
   g.save()
+  // The surveyed private slab can be wider near the house. Clip the
+  // jointed finish to both measured ends, including after a rotation.
+  if(path.slab){
+    g.beginPath()
+    const [a,b,c,d]=path.slab
+    const corner=(p,q,r)=>{
+      // Keep the step connection square. Ease the two outer corners
+      // inside the surveyed outline where the narrower walk joins.
+      const to=other=>{
+        const dx=other[0]-q[0],dz=other[1]-q[1]
+        const inset=.247/Math.hypot(dx,dz)
+        return [q[0]+dx*inset,q[1]+dz*inset]
+      }
+      g.lineTo(...to(p))
+      g.quadraticCurveTo(...q,...to(r))
+    }
+    g.moveTo(...d)
+    corner(d,a,b)
+    corner(a,b,c)
+    g.lineTo(...c)
+    g.closePath()
+    g.clip()
+  }
   g.transform(tz,-tx,tx,tz,ax,az)
   g.fillStyle=colour(0)
-  const start=drive?-.172:-.235
-  const stop=length+(path.slot?.056:joined?half*.412:.16)
+  const start=path.slab?-half:drive?-.172:-.235
+  const stop=length+(path.slab?half:path.slot?.056:joined?half*.412:.16)
   if(path.courtLane)clipApron(g,path.courtLane,ax,az,tx,tz,half,start,stop)
   g.fillRect(-half,start,2*half,stop-start)
   if(path.landing){

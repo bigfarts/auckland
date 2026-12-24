@@ -1,3 +1,4 @@
+import {measuredWalk} from './streetscape-entrance-walks.js'
 import {slabLinks} from './architecture-slab-links.js'
 import {laneLinks} from './architecture-lane-aprons.js'
 import {directApron} from './architecture-garage-grade.js'
@@ -459,7 +460,7 @@ function frontPad(world,q,strip,trace){
 
 // A pale surface may be interrupted by a mapped fence, utility pole or
 // bus stop. Check the full proposed width even if the laser missed it.
-function blockedCrossing(world,path){
+export function blockedCrossing(world,path){
   const {ax,az,bx,bz,half}=path
   const end=Math.hypot(ax-bx,az-bz),nx=(ax-bx)/end,nz=(az-bz)/end
   const side=(x,z)=>(x-bx)*nz-(z-bz)*nx
@@ -847,6 +848,7 @@ function frontageAt(b,m,f,unit,lane=false){
   reachKerb(world,edge)
   if(!past)measuredPedestrianGate(world,edge)
   if(edge.foot)edge.paths.push(edge.foot)
+  if(!past&&!unit&&edge.foot&&m.r[6]===1)measuredWalk(world,edge,blockedCrossing)
   if(edge.drive)edge.paths.push(edge.drive)
   return edge
 }
