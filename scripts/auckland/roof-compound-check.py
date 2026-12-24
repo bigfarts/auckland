@@ -26,7 +26,7 @@ def sites(path, fits):
                     yield (ring.min(0), ring.max(0), origin, row, match)
 
 
-def scan(path, records):
+def scan(path, records, compare=control.compare):
     with laspy.open(path, laz_backend=laspy.LazBackend.Lazrs) as stream:
         x0, y0, _ = stream.header.mins
         x1, y1, _ = stream.header.maxs
@@ -52,7 +52,7 @@ def scan(path, records):
             if row[0] not in points:
                 continue
             cloud = np.concatenate(points[row[0]])
-            result = control.compare(row, candidate, cloud, True)
+            result = compare(row, candidate, cloud, True)
             if result is not None:
                 yield row[0], result
 

@@ -5,6 +5,7 @@
 // from the original decimetre wall coordinates, which round-trip through
 // the packed 1/32 m grid. The same Envelope builder supplies the update.
 // No city archive request, repack or scene-wide vertex lookup is needed.
+import {steppedRows,bindStep} from './architecture-stepped-plan.js'
 import {sites} from './architecture-recovery-sites.js'
 import {recovered} from './architecture-recovery-data.js'
 import {setbackRows,bindSetback} from './architecture-setback-plan.js'
@@ -33,16 +34,16 @@ function anchors(source){
   return records
 }
 
-export function oldEnvelopes(i,j,p,n,hips=hipEnds(i,j),primary=primaryRoofs(i,j),stepped=tierRows(i,j),upper=setbackRows(i,j),mono=monoRoofs(i,j)){
+export function oldEnvelopes(i,j,p,n,hips=hipEnds(i,j),primary=primaryRoofs(i,j),stepped=tierRows(i,j),upper=setbackRows(i,j),mono=monoRoofs(i,j),split=steppedRows(i,j)){
   const page=sites[i+'_'+j]
   const fitted=returns(i,j)
-  if(!page&&!fitted&&!stepped&&!upper&&!hips&&!primary&&!mono)return
+  if(!page&&!fitted&&!stepped&&!upper&&!hips&&!primary&&!mono&&!split)return
   const records=page?anchors(page):new Map()
   if(primary)for(const q of primary.values())records.set(atGrade(q.key,q.base),q)
   if(hips)for(const q of hips.values())records.set(atGrade(q.key,q.base),q)
   if(fitted)for(const q of fitted)records.set(atGrade(q.key,q.base),q)
   if(stepped)for(const q of stepped.values())records.set(atGrade(q.key,q.base),q)
-  for(const rows of [upper,mono])if(rows)for(const q of rows.values()){
+  for(const rows of [upper,mono,split])if(rows)for(const q of rows.values()){
     const key=atGrade(q.key,q.base)
     if(!records.has(key))records.set(key,q)
   }
@@ -52,14 +53,14 @@ export function oldEnvelopes(i,j,p,n,hips=hipEnds(i,j),primary=primaryRoofs(i,j)
   const tint=k=>p[8*n+k]*65536+p[9*n+k]*256+p[10*n+k]
   const material=p.subarray(11*n,12*n)
   const rows=[]
-  const measured=!!(stepped||upper||hips||primary)
+  const measured=!!(stepped||upper||hips||primary||split)
   let first=0
   for(let k=1;k<n;k++){
     const code=material[k-1]
     if(material[k]===code||code!==roof&&(!measured||code!==roof+128))continue
     const key=atGrade(x(k)*32768+z(k),Math.round((short(k,2)/32+6.86)*10))
     const q=records.get(key)
-    if(!q||(code!==roof&&!q.high&&!q.pitch)||Math.abs(short(k,2)/32-q.base*.1+6.86)>.033)continue
+    if(!q||(code!==roof&&!q.high&&!q.pitch&&!q.sections)||Math.abs(short(k,2)/32-q.base*.1+6.86)>.033)continue
     first=k-1
     while(first&&material[first-1]===code)first--
     if(code===roof&&(k-first)%3)continue
@@ -84,7 +85,7 @@ export function oldEnvelopes(i,j,p,n,hips=hipEnds(i,j),primary=primaryRoofs(i,j)
     const salt=(commercial?hash(box.x,box.z,q.id)>>>13:hash(box.x,box.z,q.id+91))&1023
     if((salt%59)+1!==short(k,12))continue
     let r
-    if(q.pitch){
+    if(q.pitch||q.sections){
       // The generator passes the surveyed ring itself to find a span.
       // At runtime verify its entire old AKV2 position stream instead.
       if(code!==(q.implicit?roof:roof+128))continue
@@ -94,6 +95,7 @@ export function oldEnvelopes(i,j,p,n,hips=hipEnds(i,j),primary=primaryRoofs(i,j)
       // Nonresidential walls use the same profile as the street building.
       const facade=commercial?'':[body,salt,form]
       r=[q.id,ring,q.base,q.wall,q.peak,tint(first),q.kind,q.n,q.shape,facade,[],[],q.pitch]
+      if(q.sections)bindStep({x:i*1200,z:j*1200},r,q,true)
     }else if(q.high){
       const outline=[]
       for(let t=0;t<ring.length;t+=2)outline.push([.1*ring[t],.1*ring[t+1]])

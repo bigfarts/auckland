@@ -1,0 +1,90 @@
+// Rectangular roof sections above existing, unmodified wall coordinates.
+// Both distance requests validate their own archived source. Neither
+// depends on the other having finished or even been requested.
+import {steppedPages} from './architecture-stepped-data.js'
+import {pitchStamp} from './architecture-hips.js'
+import {corners} from './architecture-rings.js'
+
+const bound=new WeakMap()
+
+// Infer each shared step from the two adjacent rectangles. The exposed
+// face points towards the low side, (dw,-du) in the local frame.
+function contact(joints,i,j,[x,u,z,w],[a,c,b,d]){
+  const l=Math.max(x,a),r=Math.min(u,c),p=Math.max(z,b),q=Math.min(w,d)
+  if(q>p){
+    if(u===a)joints.push([i,j,u,p,u,q])
+    if(x===c)joints.push([i,j,x,q,x,p])
+  }
+  if(r>l){
+    if(w===b)joints.push([i,j,r,w,l,w])
+    if(z===d)joints.push([i,j,l,z,r,z])
+  }
+}
+
+export function steppedRows(i,j,source=steppedPages[i+'_'+j]){
+  if(!source)return
+  const data=atob(source)
+  let at=0
+  const byte=()=>data.charCodeAt(at++)
+  const short=()=>(byte()|byte()<<8)<<16>>16
+  const word=()=>((short()&65535)|short()<<16)>>>0
+  const rows=new Map()
+  while(at<data.length){
+    const id=word(),x=short(),z=short(),base=short(),stamp=word(),packed=word()
+    const wall=byte(),peak=byte(),flags=byte(),angle=short()*Math.PI/18000
+    const kind=1+(flags&1),n=1+(flags>>1&1),shape=flags>>2&3,implicit=flags>>4
+    const origin=[i*1200+x*.1,j*1200+z*.1,Math.cos(angle),Math.sin(angle)]
+    const planes=Array.from({length:byte()},()=>Array.from({length:byte()},
+      ()=>[short()*.001,short()*.001,short()*.001]))
+    const roofs=Array.from({length:byte()},()=>{
+      const k=byte(),box=[short()*.01,short()*.01,short()*.01,short()*.01]
+      return [box,planes[k]]
+    })
+    const joints=[]
+    for(let a=0;a<roofs.length;a++)if(roofs[a][1]===planes[0]){
+      for(let b=0;b<roofs.length;b++)if(roofs[b][1]!==planes[0])
+        contact(joints,a,b,roofs[a][0],roofs[b][0])
+    }
+    const sections={base:origin,levels:2,roofs,joints}
+    rows.set(id,{id,key:x*32768+z,base,stamp,packed,wall,peak,kind,n,shape,implicit,sections})
+  }
+  return rows
+}
+
+// Preserve a continuous eave on a single plane set, even where the
+// footprint required several adjacent spans. Split only at real jumps.
+function coverage(s,r,{base:[x,z,c,d],roofs}){
+  const points=corners(r[1],s).map(([u,v])=>[c*(u-x)+d*(v-z),d*(u-x)-c*(v-z)])
+  return points.map(([a,b],index)=>{
+    const [u,w]=points[(index+1)%points.length]
+    const hits=[]
+    for(let t=0;t<roofs.length;t++){
+      const [l,h,p,q]=roofs[t][0]
+      if(Math.min(a,u)<=h&&Math.max(a,u)>=l&&Math.min(b,w)<=q&&Math.max(b,w)>=p)hits.push(t)
+    }
+    return hits.length&&hits.every(k=>roofs[k][1]===roofs[hits[0]][1])?hits[0]:hits
+  })
+}
+
+const matches=(r,stamp)=>!r[9]&&!r[10]?.length&&!r[14]?.length&&pitchStamp(r)===stamp
+
+export function bindStep(s,r,q,far=false){
+  if(!q||r[0]!==q.id||!far&&!matches(r,q.stamp))return
+  const edge=coverage(s,r,q.sections)
+  if(edge.some(part=>Array.isArray(part)&&!part.length))return
+  const model={id:q.id,r,edge,sections:q.sections,volumes:true}
+  bound.set(r,{stamp:far?null:q.stamp,model})
+}
+
+export function storeySurvey(r){
+  const record=bound.get(r)
+  if(record&&(record.stamp===null||r[0]===record.model.id&&matches(r,record.stamp)))
+    return record.model
+}
+
+export function applyStoreys(i,j,buildings){
+  const page=steppedRows(i,j)
+  if(!page)return
+  const s={x:i*1200,z:j*1200}
+  for(const r of buildings)if(page.has(r[0]))bindStep(s,r,page.get(r[0]))
+}

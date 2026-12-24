@@ -635,7 +635,7 @@ function steppedReturn(b,p,low,a,d,left,right,width,trim){
 // floor can end above a garage or doorway partway along that same wall.
 function surveyedResidence(b,m,group,layout,p,lines,low){
   const full=b.level<2,front=layout?.front
-  const roof=wingRoof(b,group,lines,p.roof,group.sections.material)
+  const roof=wingRoof(b,group,lines,p.roof,group.sections.material??(p.skin==='roof'?'archIron':p.skin))
   roof.join(b,p.body,(...args)=>steppedReturn(b,p,low,...args))
   rooftopSolar(b,m,roof)
   const steps=full&&layout?stepPlan(b.region,m,layout):null

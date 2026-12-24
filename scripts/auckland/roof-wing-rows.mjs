@@ -35,9 +35,11 @@ import {nativeRoofs} from '../../src/auckland/architecture-native.js'
 import {hasEntry} from '../../src/auckland/architecture-entrances.js'
 import {compoundPages} from '../../src/auckland/architecture-compound-data.js'
 
+const stepped=process.argv.includes('--steps')
 const compounds=process.argv.includes('--compound')
-for(const k of Object.keys(compoundPages))delete compoundPages[k]
-if(!compounds)for(const k of Object.keys(wingPages))delete wingPages[k]
+const houses=stepped||compounds
+if(!stepped)for(const k of Object.keys(compoundPages))delete compoundPages[k]
+if(!houses)for(const k of Object.keys(wingPages))delete wingPages[k]
 // Exclude pages with low laser support, and mapped services, historical
 // corrections and independently registered plans or measured finishes.
 const reserved=new Set()
@@ -67,18 +69,20 @@ for(const key of keys){
   const hips=hipEnds(s.i,s.j),primary=primaryRoofs(s.i,s.j),mono=monoRoofs(s.i,s.j)
   for(const r of s.b){
     const [id,path,base,wall,peak,,kind,levels,form]=r
-    if(compounds&&(kind!==1&&kind!==2||wall<24*levels||peak-wall<7||path.length>48||nativeRoofs[id]||
+    if(stepped&&(peak<48||wall<21||path.length>40))continue
+    if(compounds&&(wall<24*levels||peak-wall<7||path.length>48))continue
+    if(houses&&(kind!==1&&kind!==2||nativeRoofs[id]||
        hasEntry({id})||dripMask({s,r,id})))continue
     if(id<=0||kind===9&&r[12]?.length||kind!==9&&!dwelling(r)||r[9]||!r[5]||
        levels<1||levels>2||wall<20||wall>69||peak<32||peak>107||
-       form!==1&&form!==2||path.length<(compounds?8:12)||path.length>58||
+       form!==1&&form!==2&&(!stepped||form!==0)||path.length<(houses?8:12)||path.length>58||
        r[10]?.length||r[11]?.length||r[13]?.length||r[14]?.length)continue
     if(surveyFacets[id]||bridgeClearances.has(id)||terrace({id})||recoverRoof(r)!==r||
        flat?.has(id)||reserved.has(id)||corrected.has(id)||hips?.has(id)||mono?.has(id)||primary?.has(id)||
        approaches.has(id)||serviceRole(id)||publicShell(r)||garageRow(r)||ridgeProfiles.has(id)||
        stationRoof(id)||attachedCandidate(r))continue
     const p=corners(path,s),m={s,r,id}
-    if(p.length<(compounds?4:6)||tierRecord(m,p)||setbackRecord(m,p)||surveyedEaves(s,r)!==r||
+    if(p.length<(houses?4:6)||tierRecord(m,p)||setbackRecord(m,p)||surveyedEaves(s,r)!==r||
        solar?.has(id)||crownProfiles(r)||measuredSides(m)||surveyTone(r,s)!=null||roofHistory(m)||
        appearanceFor(id))continue
     const lines=edges(p)

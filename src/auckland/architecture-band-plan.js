@@ -1,5 +1,6 @@
 // Geometry and wall observations are joined by survey ID and exact plan.
 // A sheet can acquire newer surveys independently of its skyline packet.
+import {storeySurvey,applyStoreys} from './architecture-stepped-plan.js'
 import {sectionData} from './architecture-section-data.js'
 import {bandPages} from './architecture-band-index.js'
 import {streetCladding} from './architecture-street-cladding-data.js'
@@ -13,7 +14,7 @@ for(const data of Object.values(bandPages))for(const q of data.plans)rows.set(q.
 const volumes=new Map(sectionData.map(q=>[q.id,q]))
 export function volumeSurvey(r){
   const q=volumes.get(r[0])
-  if(!q)return
+  if(!q)return storeySurvey(r)
   const [floor,eaves,peak,type,count,style,planes]=q.source
   if(r[2]===floor&&r[3]===eaves&&r[4]===peak&&r[6]===type&&r[7]===count&&r[8]===style&&
      !r[10]?.length&&!r[11]?.length&&!r[13]?.length&&!r[14]?.length&&r[12]?.length===planes.length&&
@@ -31,6 +32,7 @@ export function bandSurvey(r){
 // Install after applying older site inventories. All associated controls
 // must still match before moving a single wall or clearing an obsolete shed.
 export function applyBands(i,j,list){
+  applyStoreys(i,j,list)
   const page=bandPages[i+'_'+j]
   if(!page)return
   const source=new Map(list.map((r,k)=>[r[0],k]))

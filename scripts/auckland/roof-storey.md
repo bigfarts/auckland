@@ -1,0 +1,59 @@
+# High and low roofs on a single dwelling
+
+A single ridge across a garage and the taller house next to it can hide a whole strip of upper wall. A garage roof can also end midway along a single mapped wall. This survey finds those jumps in Auckland's 2024 surface model and fits the adjoining roof sections separately.
+
+The [published overlay](../../src/auckland/architecture-stepped-data.js) contains **884 houses on 387 sheets**. Of these, 331 had a single storey in the earlier model. The other 553 already had two storeys but now have separate low and high eaves. The median observed height difference across a step was 2.403 m. The 111,601 byte overlay compresses to 72,204 bytes with gzip.
+
+## Geometry
+
+The [inventory](roof-wing-rows.mjs) starts with 138,479 positive-ID dwelling plans. It skips prior roof, outline, eave, entrance and material registrations, attached rows, service structures and named buildings. This includes excluding the separate [Red Beach measurements](roof-sections.md). The building's original ring, ground datum, stored roof parameters, opening layout and colour remain intact. The source material selection still determines which close roof is tiled and which uses sheet metal.
+
+1. Use the [1 m surface grids](street-surveys.md) in NZTM2000 and NZVD2016. Of 121,428 plans with a usable window and area, 40,467 have enough preliminary evidence at two levels. Exclude the outer 53 cm of each building. As in the [other pitch tests](roof-compound.md), assign cells to five interleaved groups using `(column + 3 * row) % 5`.
+2. Use groups 0–2 to orient the building and find a connected high area. A partly mixed cell near a transition gets a smaller vote. Prefer the wall coordinates at a projecting wing whenever both locations have similar support. Require observations on both sides of a step and a median rise of at least 1.52 m. Reject slivers and unsupported transitions.
+3. The [solver](roof-storey.py) partitions the footprint into non-overlapping rectangles with a small eave projection. It fits a common surface to adjacent rectangles at the same level. Each connected part can be flat, single pitch, gabled, hipped or half hipped. The two sides of a ridge may have different eave heights. The high part and up to two independent lower roofs share the same local axes. Both the training group and the separate group 3 must improve on the previous surface by at least 14.7 cm in mean absolute error.
+4. A metre cell can carry an upper roof beyond a real step. The [laser comparison](roof-storey-calibrate.py) tests moving the transition up to 45 cm towards the high side in 5 cm steps. A cut attached to a mapped return stays fixed. Moving a cut never changes an exterior edge or height plane. Use the number of houses with a smaller mean error minus the number with a larger one, allowing a 3 mm tolerance. Weight each occupied half-metre square equally within a house and use mean error to break ties.
+5. Register the complete prior walking record by its [pitch stamp](../../src/auckland/architecture-hips.js), then check the old skyline separately by footprint, original roof encoding, ground datum and digest of all its packed positions. Derive each interior wall from a high and a low rectangle sharing a boundary. The [section renderer](../../src/auckland/architecture-wing-roof.js) splits eaves at real changes in height while the ground-floor opening remains on its original wall.
+6. Keep the entrance, garage, landing, steps and period only if they still match. Check clearance along the wall pieces, at each roof bend and over each opening. Require a lower error at each address on group 4, including more than 7.5 cm improvement in **both** the full walking mesh and the quantised skyline. Recheck individual laser returns where available, requiring at least 3.1 cm improvement by point and by occupied half-metre square. The walking test measures the uppermost triangles, including trim and fittings.
+
+## Measurements and limits
+
+The first geometric screen produced 1,565 proposals. The initial group 4 check across 45,230 cells gave 49.13 cm prior mean absolute error and 16.58 cm for the fitted planes. Thirteen proposals increased that error and were excluded. These are the initial estimates before the small horizontal adjustment.
+
+Classified single building returns were available for 45 proposals on 18 tiles. The [reader](roof-storey-check.py) excludes the bins of group 4 and requires at least 140 points per control. Of the 37 houses with a free step, 16 were on the first nine tiles taken in alternating filename order. These selected a 20 cm correction, reducing mean error from 28.17 to 26.28 cm. On the other 21 houses the corresponding result was 29.68 to 28.22 cm. Eighteen improved by more than 3 mm, one worsened by more than 3 mm and two were within that tolerance. At any directly observed house, a loss over 3 mm by either point or cell vetoes the adjustment. The following results include this veto.
+
+| Mesh comparison | Houses | Samples | Walking before | Walking after | Skyline before | Skyline after |
+|---|---:|---:|---:|---:|---:|---:|
+| Individual returns before the final screen | 45 | 69,018 | 57.29 cm | 27.36 cm | 57.84 cm | 27.13 cm |
+| Group 4 at selected houses | 884 | 25,622 | 46.20 cm | 15.14 cm | 46.48 cm | 15.27 cm |
+| Individual returns at selected houses | 28 | 48,030 | 55.62 cm | 25.21 cm | 56.14 cm | 25.01 cm |
+| Occupied half-metre squares at selected houses | 28 | 14,841 | 58.89 cm | 25.73 cm | 59.53 cm | 25.45 cm |
+
+The raw points and the 1 m grids come from the same acquisition. The tile comparison is a calibration check within that survey. Group 4 and the dense checks influenced acceptance, so the final rows report selected buildings only. A discontinuity supports a change of roof height. It cannot identify the use of a room below, the extent of a habitable floor, the exact window positions or any later alterations.
+
+## Replay
+
+Use the [shared survey grids](street-surveys.md) in `SURVEY/dsm`, the [outline audit](outline-audit.md) in `OUTLINES`, and the Auckland 2024 Part 1 and Part 2 laser files in `LAS` with the [short local names](eave-lines.md). The scripts require Node.js, Python, NumPy, Rasterio, Shapely 2, SciPy, laspy and lazrs. They stream one laser tile at a time. Run from the project root.
+
+```sh
+work=$(mktemp -d)
+set --
+for tile in AZ31_4936 BA31_2734 BA31_2735 BA31_2832 BA31_3742 BA31_4238 BA31_4433 BA31_4931 \
+            BA32_2202 BA32_4218 BA32_4248 BA32_4249 BA32_4301 BA32_4333 BA32_4435 \
+            BB32_0531 BB32_0631 BB32_2231
+do
+  set -- "$@" "$LAS/$tile.laz"
+done
+node scripts/auckland/roof-wing-rows.mjs "$OUTLINES" --steps | gzip -1 > "$work/plans.gz"
+python3 -B scripts/auckland/roof-storey-grid.py "$work/plans.gz" "$SURVEY/dsm" "$work/cells.gz"
+python3 -B scripts/auckland/roof-storey.py "$work/cells.gz" "$work/fits.jsonl"
+python3 -B scripts/auckland/roof-storey-check.py "$work/fits.jsonl" "$work/cells.gz" "$work/control.gz" "$work/las.gz" "$@" > "$work/laser.log"
+python3 -B scripts/auckland/roof-storey-calibrate.py "$work/fits.jsonl" "$work/las.gz" "$work/laser.log" "$work/centred.jsonl"
+node scripts/auckland/roof-storey-pack.mjs "$work/centred.jsonl" "$work/control.gz" "$work/las.gz" "$work/stepped.js" "$work/results.json"
+cmp "$work/stepped.js" src/auckland/architecture-stepped-data.js
+python3 -B test/architecture-stepped.py "$work/centred.jsonl" "$work/results.json"
+node test/architecture-stepped.mjs --mesh
+```
+
+The mesh test covers the original 884 door layouts and 233 garage openings. It verifies triangle centres, 1,568 roof junctions, 9,456 wall sections, every active replacement skyline, rejection of stale source data and all 2,652 walking meshes.
+
+Auckland 2024 [Part 1](https://doi.org/10.5069/G9HH6H8T) and [Part 2](https://doi.org/10.5069/G9M906V9) were provided by the Ministry for the Environment, Regional Software Holdings Ltd (RSHL), Auckland Council and Toitū Te Whenua Land Information New Zealand. Captured by Woolpert, published by LINZ and OpenTopography under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Copyright in the underlying datasets from which this work has been derived is owned by RSHL for Part 1 and Auckland Council for Part 2. See [credits](../../public/credits.txt). The viewer includes no raw point clouds.
