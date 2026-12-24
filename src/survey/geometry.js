@@ -1,6 +1,8 @@
 import {corners} from '../auckland/architecture-rings.js'
 import {structureStamp} from '../auckland/architecture-plan-stamp.js'
 import {landmark} from '../auckland/architecture-landmarks.js'
+import {volumeSurvey} from '../auckland/architecture-band-plan.js'
+import {boatSurvey} from '../auckland/coastal-boatshed-plan.js'
 import {recoverRoof} from '../auckland/architecture-recovery.js'
 import {clamp,pathBounds,within,nearSegment} from '../auckland/world-math.js'
 
@@ -40,10 +42,14 @@ export function interior(f){
 export function footprint(r,s){
   const path=corners(r[1],s).flat(),holes=(r[11]||[]).map(q=>corners(q,s).flat()).filter(q=>q.length>=6)
   if(path.length<6)return
-  const id=r[0]
+  // Compare the actual roof against the occupied floor. At a marine
+  // shed the original terrain datum may be under water.
+  const id=r[0],shed=boatSurvey(r),section=volumeSurvey(r)
+  const base=shed?.floor??r[2]*.1
+  const height=shed?shed.peak-base:section?.sections.peakHeight??recoverRoof(r)[4]*.1
   return {id,stamp:structureStamp(r),name:landmark(null,null,id)?.name,owner:s.i+'_'+s.j,
     ...pathBounds(path),path,holes,area:Math.max(0,area(path)-holes.reduce((n,q)=>n+area(q),0)),
-    height:recoverRoof(r)[4]*.1,base:r[2]*.1}
+    height,base}
 }
 
 export function locate(items,x,z,pad=0){
