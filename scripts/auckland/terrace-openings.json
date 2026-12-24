@@ -1,0 +1,731 @@
+{
+  "sequence": 3595337,
+  "attribution": "KartaView contributor 40982 and Grab, CC BY-SA 4.0",
+  "date": "2020-05-17",
+  "origin": [
+    -7572.280856581794,
+    -7239.498503145636
+  ],
+  "forward": [
+    0.8994546206060011,
+    0.4370141707891346
+  ],
+  "right": [
+    -0.4370141707891346,
+    0.8994546206060011
+  ],
+  "id": -827789818,
+  "source": "https://kartaview.org/details/3595337/15",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "credit": "Numerical observations adapted from public processed KartaView frames by contributor 40982 and Grab. The 2024 lidar survey is credited to Regional Software Holdings Limited. Preserve the project survey credits. No photographs or raw scans included.",
+  "coordinates": "Metres. Viewer XZ = origin + (centreU+du)*forward + V*right. Looking from the road, increasing U is right. Street is on positive V side. All dy values are relative to floorY, a working reference of ridgeY - 9.65. It approximately coincides with the raised paving and lies below the sill of the door.",
+  "geometry": "Use one centred gable per panel. Geometry uncertainty exceeds small panel-to-panel variations. Avoid displacing windows arbitrarily. Median traced bounds are suitable for a shared opening layout.",
+  "measured": "Direct measurements use absolute survey coordinates. roofV is the near edge of the roof return. frontV is estimated from vertical laser returns. photoV and doorPhotoV are separate rectification planes for reproducing the photo samples. Do not move the surveyed walls to the photo planes.",
+  "uncertainty": "The visible openings on all eight units agree within about 0.10 m vertically and 0.13 m horizontally after allowing for perspective. Sizes are approximate, particularly the oblique door recess and colour. This is a photographic record from 2020. Curtains, dates, foliage and parked vehicles affect visibility.",
+  "views": "The three window frame lists are in ground-to-roof order, then the entry. A one-frame list means a single clean measurement. Two or more frames allow a cross-check. The top lights follow the roof slope to the right. Top left half has the only clearly repeated horizontal bar. No entry glazing type, room function or paint code is asserted.",
+  "rectification": "Camera arrays are [public photo ID, x,z, y, yaw,pitch,roll, focal,radial, principalY]. The local refined cameras use the eight ridge controls. Apply view() from scripts/auckland/street-cladding.py. Some roof controls and adjacent visibility constraints use extra frames.",
+  "camera": {
+    "11": [
+      1302401921,
+      -7667.78555004,
+      -7287.08990883,
+      18.95076811,
+      2.14550059,
+      0.11646701,
+      0.05667545,
+      0.51121668,
+      -0.00744972,
+      0.3706404
+    ],
+    "12": [
+      1302401945,
+      -7661.36597185,
+      -7283.89503063,
+      18.9606406,
+      2.14276177,
+      0.1087345,
+      0.05253,
+      0.51121668,
+      -0.00744972,
+      0.3706404
+    ],
+    "13": [
+      1302401973,
+      -7654.63101461,
+      -7280.58014785,
+      18.94649884,
+      2.13582003,
+      0.10447538,
+      0.05611595,
+      0.51121668,
+      -0.00744972,
+      0.3706404
+    ],
+    "14": [
+      1302402001,
+      -7647.28869045,
+      -7277.08941121,
+      18.89130465,
+      2.1277072,
+      0.10067716,
+      0.0581217,
+      0.51121668,
+      -0.00744972,
+      0.3706404
+    ],
+    "15": [
+      1302402025,
+      -7639.80887936,
+      -7273.50854225,
+      18.80348243,
+      2.13132843,
+      0.10298725,
+      0.05572663,
+      0.51121668,
+      -0.00744972,
+      0.3706404
+    ],
+    "16": [
+      1302402057,
+      -7632.27707292,
+      -7269.88514243,
+      18.74956831,
+      2.13381202,
+      0.09802818,
+      0.06395516,
+      0.51121668,
+      -0.00744972,
+      0.3706404
+    ],
+    "17": [
+      1302402081,
+      -7624.66516244,
+      -7266.19316121,
+      18.6565604,
+      2.13246449,
+      0.09864364,
+      0.06509087,
+      0.51121668,
+      -0.00744972,
+      0.3706404
+    ],
+    "18": [
+      1302402109,
+      -7616.94131653,
+      -7262.42904417,
+      18.58271664,
+      2.13102081,
+      0.10017863,
+      0.06185309,
+      0.51121668,
+      -0.00744972,
+      0.3706404
+    ],
+    "19": [
+      1302402133,
+      -7608.9690994,
+      -7258.54971743,
+      18.51657323,
+      2.13252261,
+      0.09854742,
+      0.05565263,
+      0.51121668,
+      -0.00744972,
+      0.3706404
+    ],
+    "20": [
+      1302402153,
+      -7601.05986091,
+      -7254.66615472,
+      18.42231595,
+      2.12771747,
+      0.09706224,
+      0.05589592,
+      0.51121668,
+      -0.00744972,
+      0.3706404
+    ]
+  },
+  "profile": {
+    "frontNormal": "positive V",
+    "wallDU": [
+      -2.32,
+      2.32
+    ],
+    "windowDU": [
+      0,
+      1.34
+    ],
+    "windowMullionDU": 0.67,
+    "lowerDY": [
+      1.24,
+      2.47
+    ],
+    "middleDY": [
+      3.82,
+      5.24
+    ],
+    "upperDY": [
+      6.61,
+      9.14,
+      8.43
+    ],
+    "upperHeights": "sill, head at left, head at right",
+    "upperTransomDY": 7.63,
+    "upperTransomDU": [
+      0,
+      0.67
+    ],
+    "trim": "Charcoal metal frames and dark centre bar. The lower and middle openings have a single central division. The upper centre bar appears deeper or wider. Thin projecting sills match the adjacent brick.",
+    "recessDU": [
+      -2.32,
+      -0.77
+    ],
+    "recessHeadDY": 2.5,
+    "recessDepth": 0.78,
+    "recessConfidence": "moderate. Matched door reveals in five pairs support about 0.75 to 0.9 m.",
+    "postDU": -2.38,
+    "postNote": "Dark vertical support near the left edge of the pocket. Dark sloping metal rails and low steps on the raised approaches.",
+    "doorLeafDU": [
+      -2.06,
+      -1.26
+    ],
+    "doorLeafDY": [
+      0.19,
+      2.14
+    ],
+    "doorHeadDY": 2.44,
+    "entryNote": "Slab with latch on higher-U side. Dark top panel or overlight between slab and soffit. Threshold near +0.18 is seen most clearly in panels 1, 3 and 6. It is approximate elsewhere.",
+    "sideVisibility": "Left returns are brick and have no visible openings above the recess. The recessed bays behind the front edges, right walls and rear elevations are unverified."
+  },
+  "panelFormat": "Each panel supplies measured dy, selected frame indices, door hue and the registered door sample as [frame, minDU, maxDU, minDY, maxDY, median raw R,G,B]. The raw RGB values include heavy porch shade. Use only as hue guidance. Do not use as unlit reflectance.",
+  "panels": [
+    {
+      "panel": 1,
+      "oldEdge": 2,
+      "centreU": -75.369,
+      "ridgeY": 27.203,
+      "roofV": -8.472,
+      "floorY": 17.553,
+      "frontV": -8.79,
+      "photoV": -8.61,
+      "doorPhotoV": -9.39,
+      "brick": "cream",
+      "doorHue": "yellow",
+      "frames": [
+        [
+          12
+        ],
+        [
+          12,
+          13
+        ],
+        [
+          12,
+          13,
+          14
+        ],
+        [
+          12,
+          13
+        ]
+      ],
+      "dy": [
+        [
+          1.24,
+          2.48
+        ],
+        [
+          3.81,
+          5.25
+        ],
+        [
+          6.62,
+          9.14,
+          8.43
+        ]
+      ],
+      "doorSwatches": [
+        [
+          12,
+          -1.86,
+          -1.57,
+          1.54,
+          1.94,
+          106,
+          86,
+          37
+        ],
+        [
+          13,
+          -1.86,
+          -1.57,
+          1.54,
+          1.94,
+          103,
+          83,
+          31
+        ]
+      ],
+      "notes": "Tree across low glass from 13 onward. 12 resolves the lower frame above a vehicle."
+    },
+    {
+      "panel": 2,
+      "oldEdge": 6,
+      "centreU": -67.85,
+      "ridgeY": 27.313,
+      "roofV": -8.458,
+      "floorY": 17.663,
+      "frontV": -8.79,
+      "photoV": -8.61,
+      "doorPhotoV": -9.39,
+      "brick": "red",
+      "doorHue": "cool grey",
+      "frames": [
+        [
+          13
+        ],
+        [
+          13,
+          14
+        ],
+        [
+          13,
+          14
+        ],
+        [
+          14
+        ]
+      ],
+      "dy": [
+        [
+          1.23,
+          2.45
+        ],
+        [
+          3.84,
+          5.22
+        ],
+        [
+          6.61,
+          9.14,
+          8.43
+        ]
+      ],
+      "doorSwatches": [
+        [
+          14,
+          -1.86,
+          -1.57,
+          1.54,
+          1.94,
+          55,
+          58,
+          57
+        ]
+      ],
+      "notes": "Lower opening clear in 13. A vehicle hides the base of the door in 14. Entry colour is uncertain in deep shade."
+    },
+    {
+      "panel": 3,
+      "oldEdge": 10,
+      "centreU": -60.456,
+      "ridgeY": 27.368,
+      "roofV": -8.497,
+      "floorY": 17.718,
+      "frontV": -8.79,
+      "photoV": -8.61,
+      "doorPhotoV": -9.39,
+      "brick": "red",
+      "doorHue": "burnt orange",
+      "frames": [
+        [
+          14
+        ],
+        [
+          14,
+          15
+        ],
+        [
+          14,
+          15
+        ],
+        [
+          15
+        ]
+      ],
+      "dy": [
+        [
+          1.24,
+          2.48
+        ],
+        [
+          3.85,
+          5.23
+        ],
+        [
+          6.61,
+          9.14,
+          8.43
+        ]
+      ],
+      "doorSwatches": [
+        [
+          15,
+          -1.86,
+          -1.57,
+          1.54,
+          1.94,
+          92,
+          40,
+          21
+        ]
+      ],
+      "notes": "Tree hides the door in 14 and lower window in 15. Other openings clear across both."
+    },
+    {
+      "panel": 4,
+      "oldEdge": 14,
+      "centreU": -52.937,
+      "ridgeY": 27.455,
+      "roofV": -8.512,
+      "floorY": 17.805,
+      "frontV": -8.79,
+      "photoV": -8.61,
+      "doorPhotoV": -9.39,
+      "brick": "cream",
+      "doorHue": "blue-grey",
+      "frames": [
+        [
+          15,
+          16
+        ],
+        [
+          15,
+          16
+        ],
+        [
+          15,
+          16
+        ],
+        [
+          15,
+          16
+        ]
+      ],
+      "dy": [
+        [
+          1.23,
+          2.45
+        ],
+        [
+          3.78,
+          5.21
+        ],
+        [
+          6.58,
+          9.14,
+          8.43
+        ]
+      ],
+      "doorSwatches": [
+        [
+          15,
+          -1.86,
+          -1.57,
+          0.58,
+          0.81,
+          78,
+          85,
+          86
+        ],
+        [
+          16,
+          -1.86,
+          -1.57,
+          1.36,
+          1.77,
+          63,
+          77,
+          81
+        ]
+      ],
+      "notes": "Entry is partly hidden in 15. Use 16 for door hue and divisions."
+    },
+    {
+      "panel": 5,
+      "oldEdge": 18,
+      "centreU": -45.503,
+      "ridgeY": 27.513,
+      "roofV": -9.089,
+      "floorY": 17.863,
+      "frontV": -9.37,
+      "photoV": -9.19,
+      "doorPhotoV": -9.97,
+      "brick": "red",
+      "doorHue": "cool grey",
+      "frames": [
+        [
+          15,
+          16
+        ],
+        [
+          15,
+          16
+        ],
+        [
+          16,
+          17
+        ],
+        [
+          16,
+          17
+        ]
+      ],
+      "dy": [
+        [
+          1.26,
+          2.48
+        ],
+        [
+          3.88,
+          5.27
+        ],
+        [
+          6.65,
+          9.14,
+          8.43
+        ]
+      ],
+      "doorSwatches": [
+        [
+          16,
+          -1.86,
+          -1.57,
+          1.49,
+          1.8,
+          61,
+          62,
+          59
+        ],
+        [
+          17,
+          -1.86,
+          -1.57,
+          1.49,
+          1.8,
+          56,
+          60,
+          62
+        ]
+      ],
+      "notes": "Tree and vehicle hide lower door panel. Both upper door views show low saturation in heavy shade."
+    },
+    {
+      "panel": 6,
+      "oldEdge": 22,
+      "centreU": -38.025,
+      "ridgeY": 27.629,
+      "roofV": -9.089,
+      "floorY": 17.979,
+      "frontV": -9.37,
+      "photoV": -9.19,
+      "doorPhotoV": -9.97,
+      "brick": "cream",
+      "doorHue": "burnt orange",
+      "frames": [
+        [
+          17
+        ],
+        [
+          16,
+          17
+        ],
+        [
+          17,
+          18
+        ],
+        [
+          16,
+          17
+        ]
+      ],
+      "dy": [
+        [
+          1.22,
+          2.44
+        ],
+        [
+          3.79,
+          5.22
+        ],
+        [
+          6.59,
+          9.14,
+          8.43
+        ]
+      ],
+      "doorSwatches": [
+        [
+          16,
+          -1.86,
+          -1.57,
+          1.54,
+          1.94,
+          98,
+          54,
+          45
+        ],
+        [
+          17,
+          -1.86,
+          -1.57,
+          0.38,
+          0.72,
+          118,
+          57,
+          39
+        ]
+      ],
+      "notes": "Lower and middle cells clearest in 17. Leaves cover parts of the door."
+    },
+    {
+      "panel": 7,
+      "oldEdge": 26,
+      "centreU": -30.57,
+      "ridgeY": 27.703,
+      "roofV": -9.067,
+      "floorY": 18.053,
+      "frontV": -9.37,
+      "photoV": -9.19,
+      "doorPhotoV": -9.97,
+      "brick": "red",
+      "doorHue": "yellow",
+      "frames": [
+        [
+          18,
+          19
+        ],
+        [
+          18,
+          19
+        ],
+        [
+          18,
+          19
+        ],
+        [
+          17,
+          18
+        ]
+      ],
+      "dy": [
+        [
+          1.26,
+          2.45
+        ],
+        [
+          3.83,
+          5.21
+        ],
+        [
+          6.59,
+          9.14,
+          8.43
+        ]
+      ],
+      "doorSwatches": [
+        [
+          17,
+          -1.86,
+          -1.57,
+          1.24,
+          1.64,
+          94,
+          73,
+          33
+        ],
+        [
+          18,
+          -1.86,
+          -1.57,
+          1.24,
+          1.64,
+          100,
+          77,
+          28
+        ]
+      ],
+      "notes": "Entry partly screened in 17. 18 supplies the better hue sample."
+    },
+    {
+      "panel": 8,
+      "oldEdge": 30,
+      "centreU": -23.175,
+      "ridgeY": 27.727,
+      "roofV": -9.037,
+      "floorY": 18.077,
+      "frontV": -9.37,
+      "photoV": -9.19,
+      "doorPhotoV": -9.97,
+      "brick": "red",
+      "doorHue": "blue-grey",
+      "frames": [
+        [
+          18,
+          19
+        ],
+        [
+          18,
+          19
+        ],
+        [
+          18,
+          19
+        ],
+        [
+          18,
+          19
+        ]
+      ],
+      "dy": [
+        [
+          1.31,
+          2.5
+        ],
+        [
+          3.88,
+          5.26
+        ],
+        [
+          6.65,
+          9.14,
+          8.43
+        ]
+      ],
+      "doorSwatches": [
+        [
+          18,
+          -1.86,
+          -1.57,
+          1.54,
+          1.94,
+          61,
+          63,
+          66
+        ],
+        [
+          19,
+          -1.86,
+          -1.57,
+          1.54,
+          1.94,
+          58,
+          67,
+          72
+        ]
+      ],
+      "notes": "The adjacent building hides part of the porch in the distant view. 19 resolves all windows and confirms the door."
+    }
+  ]
+}

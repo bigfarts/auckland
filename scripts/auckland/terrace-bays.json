@@ -1,0 +1,495 @@
+{
+  "origin": [
+    -7572.280856581794,
+    -7239.498503145636
+  ],
+  "forward": [
+    0.8994546206060011,
+    0.4370141707891346
+  ],
+  "right": [
+    -0.4370141707891346,
+    0.8994546206060011
+  ],
+  "attribution": "KartaView contributor 40982 and Grab, CC BY-SA 4.0",
+  "sequence": 3595337,
+  "date": "2020-05-17",
+  "id": -827789815,
+  "source": "https://kartaview.org/details/3595337/10",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "credit": "Numeric controls adapted from public processed KartaView frames. Survey controls use the Regional Software Holdings 2024 scan and the viewer credits. No photographs or raw survey points.",
+  "coordinates": "Same local metres as neighbouring -827789818. U increases toward the right when facing the front from the road. XZ = origin + U*forward + V*right. Heights Y are absolute. du is U minus the centre of each bay.",
+  "confidence": "Five visible bays across the whole block. Four regular dark divider strips. Local camera nuisance adjustment against the four strips, end corners and eave. Small variations in widths are unresolved. Common dimensions are supported to about 0.12 m. The second entry is partly hidden in foliage and the lowest panes are partly obscured by parked vehicles. Rear and far-end walls are unknown.",
+  "planes": "The front, return and recess measurements refer to projected faces. Recesses are shallow. Door leaf hue estimates are uncertain in porch shade. Do not use raw medians as unlit reflectance.",
+  "cameraFormat": "As for onekiritea-openings.json. The local poses are conditional on this facade, independent of the eight gable controls.",
+  "camera": {
+    "8": [
+      1302401841,
+      -7685.29042788,
+      -7295.49329151,
+      18.42789587,
+      2.13250106,
+      0.13866716,
+      0.04958979,
+      0.51121668,
+      -0.00744972,
+      0.3706404
+    ],
+    "9": [
+      1302401865,
+      -7680.32919178,
+      -7293.11243634,
+      18.54199417,
+      2.13602777,
+      0.129144,
+      0.04752948,
+      0.51121668,
+      -0.00744972,
+      0.3706404
+    ],
+    "10": [
+      1302401897,
+      -7674.50352893,
+      -7290.35581094,
+      18.66330548,
+      2.13502593,
+      0.12966959,
+      0.05179778,
+      0.51121668,
+      -0.00744972,
+      0.3706404
+    ],
+    "11": [
+      1302401921,
+      -7668.29777675,
+      -7287.37279393,
+      18.78076811,
+      2.14550059,
+      0.11646701,
+      0.05667545,
+      0.51121668,
+      -0.00744972,
+      0.3706404
+    ],
+    "12": [
+      1302401945,
+      -7661.88357126,
+      -7284.1265474,
+      18.8206406,
+      2.14276177,
+      0.1087345,
+      0.05253,
+      0.51121668,
+      -0.00744972,
+      0.3706404
+    ]
+  },
+  "block": {
+    "frontU": [
+      -104.79,
+      -81.67
+    ],
+    "frontV": -8.82,
+    "nearEndU": -104.76,
+    "floorY": 17.94,
+    "roofV": [
+      -18.5,
+      -14.7,
+      -8.82
+    ],
+    "roofY": [
+      24.0,
+      24.65,
+      26.28,
+      27.4
+    ],
+    "roofNote": "Two shallow planar roofs rising toward the street. Upward step at V=-14.7, two values at the same V. Charcoal edge capping. Small dish and aerial visible from the near end at the step.",
+    "upperField": "Red brick including ends. There is a cream brick upright to the left and an arm extending to the right between each pair of upper windows.",
+    "dividers": {
+      "centresU": [
+        -99.98,
+        -95.48,
+        -90.98,
+        -86.48
+      ],
+      "width": 0.27,
+      "Y": [
+        17.95,
+        27.22
+      ],
+      "appearance": "Dark charcoal reveal or downpipe strip. Width includes shadow."
+    },
+    "endOpening": {
+      "planeU": -104.76,
+      "V": [
+        -14.23,
+        -12.67
+      ],
+      "Y": [
+        21.58,
+        22.25
+      ],
+      "frames": [
+        8,
+        9
+      ],
+      "note": "A single horizontal unbarred light on the low-U end. Reflections change between frames. The near end is otherwise mostly bare red brick."
+    },
+    "rear": "Unseen."
+  },
+  "profile": {
+    "creamUpright": {
+      "du": [
+        -1.64,
+        -0.48
+      ],
+      "Y": [
+        21.85,
+        26.08
+      ]
+    },
+    "creamBridge": {
+      "du": [
+        -0.48,
+        1.24
+      ],
+      "Y": [
+        23.2,
+        24.54
+      ]
+    },
+    "upperOpeningDU": [
+      -0.48,
+      1.24
+    ],
+    "upperMullionDU": 0.36,
+    "middleY": [
+      21.85,
+      23.2
+    ],
+    "topY": [
+      24.54,
+      26.08
+    ],
+    "sillNote": "Thin pale projecting sill below the top window, dark sill on middle. The metal window frames have a single upright, no horizontal bars visible. One pane in bay 3 was tilted open in both middle and far views.",
+    "lowerRecessDU": [
+      -1.87,
+      1.5
+    ],
+    "lowerRecessY": [
+      17.94,
+      20.36
+    ],
+    "doorDU": [
+      -1.87,
+      -1.05
+    ],
+    "doorLeafY": [
+      18.02,
+      20.0
+    ],
+    "doorTopY": 20.36,
+    "lowerOpeningDU": [
+      -0.18,
+      1.43
+    ],
+    "lowerOpeningY": [
+      19.05,
+      20.34
+    ],
+    "lowerMullionDU": 0.8,
+    "lowerNote": "Small overlight above the door. The window has a wider left pane. Solid coloured vertical boards occupy the space between door and window and under the window. Dark shallow recess or reveal, about 0.1 m. Low masonry front wall and dark handrails.",
+    "accent": "A small hood or vent is visible near Y26.78, slightly to the right of each top opening centre. Compact dark fittings at Y20.92 above the entries."
+  },
+  "sampleFormat": "Each swatch is [frame, minDu, maxDu, minY, maxY, raw median RGB] on the registered plane. Compare the windowed cream inserts and the red field using the same lighting and exposure.",
+  "panels": [
+    {
+      "index": 1,
+      "centreU": -102.23,
+      "frames": [
+        8,
+        9,
+        10
+      ],
+      "doorHue": "burnt orange",
+      "entryPanel": "charcoal",
+      "notes": "Left vehicle occludes door base in 8. Hue confirmed in 10.",
+      "doorSample": [
+        8,
+        -1.71,
+        -1.48,
+        19.24,
+        19.72,
+        [
+          126,
+          64,
+          42
+        ]
+      ],
+      "infillSample": [
+        10,
+        -0.85,
+        -0.48,
+        19.11,
+        19.65,
+        [
+          50,
+          50,
+          47
+        ]
+      ],
+      "creamSample": [
+        8,
+        -1.47,
+        -0.69,
+        24.42,
+        25.9,
+        [
+          144,
+          140,
+          129
+        ]
+      ],
+      "brickSample": [
+        8,
+        -1.79,
+        -1.12,
+        26.34,
+        27.04,
+        [
+          99,
+          73,
+          61
+        ]
+      ]
+    },
+    {
+      "index": 2,
+      "centreU": -97.73,
+      "frames": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "doorHue": "warm grey",
+      "entryPanel": "pale buff",
+      "notes": "Foliage over parts of the door and lower window. Frame 8 gives a partial sample on the left. Frame 11 resolves only the right end of the pale panel. Lower dimensions are the shared profile.",
+      "doorSample": [
+        8,
+        -1.71,
+        -1.48,
+        19.24,
+        19.72,
+        [
+          96,
+          96,
+          87
+        ]
+      ],
+      "creamSample": [
+        8,
+        -1.47,
+        -0.69,
+        24.42,
+        25.9,
+        [
+          144,
+          140,
+          127
+        ]
+      ],
+      "brickSample": [
+        8,
+        -1.79,
+        -1.12,
+        26.34,
+        27.04,
+        [
+          96,
+          70,
+          59
+        ]
+      ]
+    },
+    {
+      "index": 3,
+      "centreU": -93.23,
+      "frames": [
+        10,
+        11
+      ],
+      "doorHue": "blue-grey",
+      "entryPanel": "charcoal",
+      "notes": "The centre sash on the middle window appears ajar.",
+      "doorSample": [
+        11,
+        -1.71,
+        -1.48,
+        19.24,
+        19.72,
+        [
+          80,
+          98,
+          103
+        ]
+      ],
+      "infillSample": [
+        10,
+        -0.85,
+        -0.48,
+        19.11,
+        19.65,
+        [
+          59,
+          59,
+          57
+        ]
+      ],
+      "creamSample": [
+        11,
+        -1.47,
+        -0.69,
+        24.42,
+        25.9,
+        [
+          143,
+          140,
+          133
+        ]
+      ],
+      "brickSample": [
+        11,
+        -1.79,
+        -1.12,
+        26.34,
+        27.04,
+        [
+          89,
+          68,
+          64
+        ]
+      ]
+    },
+    {
+      "index": 4,
+      "centreU": -88.73,
+      "frames": [
+        10,
+        11,
+        12
+      ],
+      "doorHue": "burnt orange",
+      "entryPanel": "pale buff",
+      "notes": "Door hue seen in 10 and 11. Lower window visible over the car.",
+      "doorSample": [
+        10,
+        -1.71,
+        -1.48,
+        19.24,
+        19.72,
+        [
+          125,
+          69,
+          50
+        ]
+      ],
+      "infillSample": [
+        11,
+        -0.85,
+        -0.48,
+        19.11,
+        19.65,
+        [
+          128,
+          127,
+          120
+        ]
+      ],
+      "creamSample": [
+        10,
+        -1.47,
+        -0.69,
+        24.42,
+        25.9,
+        [
+          147,
+          142,
+          131
+        ]
+      ],
+      "brickSample": [
+        10,
+        -1.79,
+        -1.12,
+        26.34,
+        27.04,
+        [
+          98,
+          76,
+          65
+        ]
+      ]
+    },
+    {
+      "index": 5,
+      "centreU": -84.23,
+      "frames": [
+        10,
+        11,
+        12
+      ],
+      "doorHue": "grey",
+      "entryPanel": "warm grey",
+      "notes": "The ground-level pane is clear in 12. Lower door partly hidden by vehicle.",
+      "doorSample": [
+        12,
+        -1.71,
+        -1.48,
+        19.24,
+        19.72,
+        [
+          86,
+          95,
+          93
+        ]
+      ],
+      "infillSample": [
+        10,
+        -0.85,
+        -0.48,
+        19.11,
+        19.65,
+        [
+          104,
+          104,
+          97
+        ]
+      ],
+      "creamSample": [
+        12,
+        -1.47,
+        -0.69,
+        24.42,
+        25.9,
+        [
+          145,
+          142,
+          134
+        ]
+      ],
+      "brickSample": [
+        11,
+        -1.79,
+        -1.12,
+        26.34,
+        27.04,
+        [
+          98,
+          76,
+          66
+        ]
+      ]
+    }
+  ]
+}

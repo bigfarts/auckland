@@ -1,0 +1,209 @@
+// Wall layout for connected terraces with registered photographs. Opposite
+// elevations are deliberately kept separate from the photographed record.
+import {shade} from '../mesh.js'
+import {bandRoof,closeBands} from './architecture-band-roof.js'
+import {rectangle,reveal,bandLight,leaf} from './architecture-band-joinery.js'
+import {measuredSides,sideFinish} from './architecture-street-cladding.js'
+import {terrainBand} from './architecture-foundation.js'
+import {landing} from './architecture-steps.js'
+import {veneerUV} from './architecture-veneer.js'
+import {fascia,edgeLevel} from './roofs.js'
+
+const steel=0x343639
+function strip(b,p,l,r,a,c,d,f,tone=p.body,z=0){
+  const material=b.level===2?'far':p.brick?'homeBrick':'batten'
+  if(r-l<.0001||Math.max(d-a,f-c)<.0001)return
+  const uv=p.brick?veneerUV(p,l,r,a,d):[l,a,r,c,r,f,l,d]
+  if(p.brick&&(a!==c||d!==f)){
+    const side=veneerUV(p,l,r,c,f)
+    uv[3]=side[3]
+    uv[5]=side[5]
+  }
+  b.face(material,tone,[l,a,z],[r,c,z],[r,f,z],[l,d,z],uv)
+}
+
+// Partition the real elevation only at jambs, ridge changes and colour
+// joins. This leaves actual openings and continuous brick courses around
+// windows with unequal heads. y is relative to the surveyed datum.
+function elevation(b,p,l,r,foot,top,bends,cuts,tint){
+  const path=[l,r,...bends]
+  for(const q of cuts)path.push(q.l,q.r)
+  const points=[...new Set(path)].sort((x,y)=>x-y)
+  for(let k=1;k<points.length;k++){
+    const x=Math.max(l,points[k-1]),u=Math.min(r,points[k])
+    if(u-x<.0001)continue
+    const inner=cuts.filter(q=>q.l<u-.0001&&q.r>x+.0001).sort((a,d)=>a.a-d.a)
+    let a=foot,c=foot
+    for(const q of inner){
+      const slope=(q.d-q.c)/(q.r-q.l)
+      strip(b,p,x,u,a,c,q.a,q.a,tint)
+      a=q.c+(x-q.l)*slope
+      c=q.c+(u-q.l)*slope
+    }
+    strip(b,p,x,u,a,c,top(x),top(u),tint)
+  }
+}
+
+function sill(data,x,y){
+  const [l,r,a,c,d,bar,rail]=data
+  return {l:x+l*.01,r:x+r*.01,a:y+a*.01,c:y+c*.01,d:y+(d??c)*.01,
+    bar:bar==null?null:x+bar*.01,rail:rail==null?null:y+rail*.01}
+}
+
+function landingBase(b,p,steps,grade){
+  if(!steps)return
+  const {l,r,x,y,depth,width}=steps
+  const bottom=Math.min(grade(l,0),grade(l,depth),grade(r,0),grade(r,depth),y-.128)-.254
+  b.box(x,(bottom+y-.06)*.5,depth*.5,width,y-.06-bottom,depth,0x978d7e,'plaster',.58)
+  b.box(x,y-.03,depth*.5,width+.026,.06,depth+.044,0xb8b4aa,'paint',.74)
+  if(b.level<2){
+    landing(b,{...p,eraStyle:'postwar'},steps,grade)
+    if(y-grade(x,depth)>.531)for(const u of [l+.061,r-.061]){
+      b.box(u,y+.46,.082,.042,.931,.042,steel)
+      b.box(u,y+.92,depth/2,.049,.052,depth,steel)
+      b.box(u,y+.32,depth/2,.029,.031,depth,steel)
+      if(!b.level)for(let z=.183;z<depth;z+=.118)b.box(u,y+.62,z,.019,.596,.02,steel)
+    }
+  }
+}
+
+function entry(b,p,o,s,x,y,Q,inside){
+  const {l,r,a,c}=Q,z=-o.recess[4]*.01
+  const [left,right,low,leafY,over,colour]=o.door
+  const door=[x+left*.01,x+right*.01,y+low*.01,y+leafY*.01,y+over*.01,colour]
+  const doorCut={l:door[0],r:door[1],a:door[2],c:door[4],d:door[4]}
+  const body=o.board??p.body
+  const base=s?.y??door[2]-.037
+  reveal(b,p,l,r,a,c,c,z,o.post!=null)
+  b.at(0,0,z,0,()=>{
+    const trim={...p,brick:!o.board,body,material:o.board?'batten':p.material}
+    elevation(b,trim,l,r,a,()=>c,[],[doorCut,...inside],shade(body,.67))
+    if(o.board&&!b.level){
+      // Narrow vertical boards stop at each surveyed reveal.
+      for(let u=door[1]+.07;u<r-.02;u+=.108){
+        const window=inside.find(q=>u>q.l-.012&&u<q.r+.012)
+        rectangle(b,u,u+.009,a,window?.a??c,.007,shade(body,.32))
+      }
+    }
+    leaf(b,p,door,0)
+    for(const q of inside)bandLight(b,trim,q)
+    b.box((l+r)*.5,base-.023,-z*.5,r-l,.046,-z+.018,0xa39d93)
+  })
+  if(o.post!=null&&b.level<2){
+    const u=x+o.post*.01
+    b.box(u,(c+base)*.5,.004,.106,c-base+.053,.102,steel)
+    b.box((u+r)*.5,c-.036,.004,r-u+.092,.076,.099,steel)
+    if(!b.level)b.box((door[0]+door[1])*.5,c-.053,z*.54,.22,.044,.14,0xe7ddc2)
+  }else if(b.level<2){
+    const u=x+.543
+    b.box(u,c+.523,.064,.246,.116,.15,0x37383b)
+    b.box(u,c+.512,.147,.187,.076,.024,0xc9c9bc)
+    b.box(u,c+6.405,.083,.326,.127,.19,steel)
+    if(!b.level)b.box(u,c+6.465,.106,.372,.036,.246,0x757472)
+  }
+}
+
+function details(b,p,e,row,layout,grade,base,cuts){
+  for(const o of row){
+    const x=o.x*.01,y=o.y*.01-base
+    const Q=o.recess&&sill(o.recess.slice(0,4),x,y)
+    const inside=[]
+    if(Q){
+      Q.l=Math.max(Q.l,-e.w/2)
+      cuts.push(Q)
+    }
+    for(const data of o.windows){
+      const q=sill(data,x,y)
+      if(Q&&q.a>=Q.a&&q.d<=Q.d)inside.push(q)
+      else{
+        cuts.push(q)
+        bandLight(b,p,q)
+      }
+    }
+    for(const band of o.bands||[]){
+      const q=sill(band,x,y)
+      cuts.push(q)
+      strip(b,p,q.l,q.r,q.a,q.a,q.c,q.c,o.cream)
+    }
+    if(Q){
+      const steps=layout?.units?.find(q=>q.opening===o)?.steps
+      entry(b,p,o,steps,x,y,Q,inside)
+      landingBase(b,p,steps,grade)
+    }
+    if(o.divider){
+      const [at,low,high]=o.divider,u=x+at*.01,h=(high-low)*.01,v=y+low*.01+h*.5
+      b.box(u,v,.052,.164,h,.12,steel)
+      if(!b.level){
+        b.pipe([u,v-h*.5,.148],[u,v+h*.5,.148],.057,0x414241,'paint',.057,7)
+        for(let dy=1;dy<h;dy+=2.4)b.box(u,v-h*.5+dy,.133,.164,.046,.165,0x515351)
+      }
+    }
+  }
+}
+
+// Openings on unseen garden sides are estimates. Never replay an observed
+// doorway, projecting balcony or window row on a neighbouring elevation.
+function rear(b,p,e,high,start,cuts){
+  if(e.w<2.3||high-start<2.15)return
+  const n=Math.max(1,Math.round(e.w/4.59)),rows=Math.max(1,Math.round((high-start)/2.92))
+  const span=(high-start)/rows
+  const width=Math.min(1.716,e.w/n-.864)
+  for(let j=0;j<n;j++)for(let k=0;k<rows;k++){
+    const x=e.w*((j+.5)/n-.5)
+    const a=start+k*span+Math.min(span*.315,.918),c=start+k*span+Math.min(span-.361,2.291)
+    const q={l:x-width/2,r:x+width/2,a,c,d:c,bar:x}
+    cuts.push(q)
+    bandLight(b,{...p,roomSalt:p.roomSalt+j*4+k},q)
+  }
+}
+
+export function bandResidence(b,m,group,layout,p,outline,lines,base){
+  const roof=bandRoof(b,group,m.s,outline,lines,p.roof)
+  const observed=measuredSides(m)
+  const brick=observed?.[0].centre??p
+  const trims={...p,...brick,material:'archBrick',brick:true,modern:true,trim:steel,
+    period:'terrace',eraStyle:'recent',frame:0x2a2c2b,old:false,cottage:false,bungalow:false}
+  closeBands(b,roof,trims.body)
+  const site=new Map(group.trace)
+  // Side eaves only mitre into the same volume. The lower side of a
+  // discontinuity is captured between two adjoining masonry walls.
+  for(const [j,e] of lines.entries()){
+    for(const [key,i] of [['left',(j+lines.length-1)%lines.length],['right',(j+1)%lines.length]]){
+      const next=lines[i]
+      if(next.tier!==e.tier)continue
+      const div=Math.max(.56,1+e.nx*next.nx+e.nz*next.nz)
+      e[key]=[(e.nx+next.nx)/div,(e.nz+next.nz)/div]
+    }
+  }
+  const tones=new Map()
+  for(const e of lines){
+    const wall=observed&&sideFinish(observed,e,trims)?.wall
+    if(wall)tones.set(e.tier,wall)
+  }
+  for(const [j,e] of lines.entries()){
+    const h=e.tier,{w,nx,nz,cx,cz}=e
+    const tone=observed&&sideFinish(observed,e,trims)?.wall||tones.get(h)||trims
+    const paint={...tone,roomSalt:p.salt+67*j}
+    const grade=(x,z)=>b.ground(cx+x*nz+z*nx,cz-x*nx+z*nz)-base
+    const foot=terrainBand(grade,w,null,b.level).foot
+    const top=t=>h(cx+t*nz,cz-t*nx)-base
+    const high=edgeLevel(e,h)-base
+    const points=h.bends(e).slice(1,-1).map(t=>(t-.5)*w)
+    const row=site.get(j)
+    const next=site.get((j+1)%lines.length)?.[0]
+    const cuts=[]
+    b.at(cx,base,cz,e.yaw,()=>{
+      if(row)details(b,paint,e,row,layout,grade,base,cuts)
+      else if(e.bandFace===2)rear(b,paint,e,high,Math.max(.135,grade(0,.16)+.102),cuts)
+      // A deep entrance wraps the street corner and has a post in lieu of
+      // the last section of brick. Remove the side return only up to its head.
+      if(e.bandFace===3&&next?.post!=null){
+        const [, ,a,c,d]=next.recess,y=next.y*.01-base
+        cuts.push({l:w*.5-d*.01,r:w*.5,a:y+a*.01,c:y+c*.01,d:y+c*.01})
+      }
+      elevation(b,paint,-w/2,w/2,foot,top,points,cuts)
+    })
+    const over=h.spine ? .296:e.bandFace===0?.159:.103
+    if(b.level<2)fascia(b,e,h.peak+.12,h,paint.body,steel,true,false,'archBrick',over,paint)
+  }
+}

@@ -3,6 +3,7 @@
 // Register one exact span per building, regardless of how many of those
 // sources changed. Never discover a building from its new centre.
 import {renewOutlook} from './architecture-renewed.js'
+import {bandSpans} from './architecture-band-data.js'
 import {groundRanges} from './architecture-ground-data.js'
 import {plazaRanges} from './architecture-plaza-data.js'
 import {estateRanges} from './architecture-estate-data.js'
@@ -47,7 +48,8 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const sites=renewOutlook(i,j,p,n,size,paving)
   const ground=applyRanges(groundRanges[i+'_'+j],i,j,p,n,size,sites,true)
   const plazas=applyRanges(plazaRanges[i+'_'+j],i,j,p,n,size,ground,true)
-  return applyRanges(estateRanges[i+'_'+j],i,j,p,n,size,plazas,true)
+  const estates=applyRanges(estateRanges[i+'_'+j],i,j,p,n,size,plazas,true)
+  return applyRanges(bandSpans[i+'_'+j],i,j,p,n,size,estates,true)
 }
 
 function applyRanges(page,i,j,p,n,size,prior,preserve=false){

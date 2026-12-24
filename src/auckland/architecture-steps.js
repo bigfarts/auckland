@@ -16,7 +16,7 @@ const eligible=m=>dwelling(m.r)&&
   !bridgeClearances.has(m.id)&&m.id!==-166256927287
 const plans=new WeakMap()
 const additionalPlans=new WeakMap()
-function stairRun(grade,x,y,width,depth,space){
+export function stairRun(grade,x,y,width,depth,space){
   const level={count:0,run:0,rise:0}
   const initial=y-grade(x,depth+.182)-.161
   if(Math.abs(initial)<.105||space<.219)return level

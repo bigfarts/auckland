@@ -2,6 +2,7 @@
 // parallel edge cannot carry that observation around a corner or to a wing.
 import {noise} from './world-math.js'
 import {structureStamp} from './architecture-plan-stamp.js'
+import {registeredWalls} from './architecture-band-plan.js'
 import {streetCladding} from './architecture-street-cladding-data.js'
 
 const byHouse=new Map(),byCell=new Map()
@@ -25,7 +26,7 @@ function survey(raw){
   return {x:x*.1,z:z*.1,u:u*.1,v:v*.1,tone,centre,bands,windows,gable:spans[0][1]==='g'}
 }
 
-for(const [id,stamp,i,j,salt,raw] of streetCladding){
+for(const [id,stamp,i,j,salt,raw] of streetCladding.map(registeredWalls)){
   const walls=raw.map(survey)
   byHouse.set(id,{stamp,walls})
   const key=i*65536+j

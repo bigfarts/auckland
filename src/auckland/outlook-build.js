@@ -7,6 +7,8 @@ import {savageMemorial,oldSavage} from './savage-memorial.js'
 import {corners,edges,fascia,houseWall,housePeak,edgeLevel} from './roofs.js'
 import {setbackRecord} from './architecture-setback-plan.js'
 import {setbackRoof,setbackWall} from './architecture-setback-roof.js'
+import {bandSurvey} from './architecture-band-plan.js'
+import {bandRoof,closeBands} from './architecture-band-roof.js'
 import {tierRecord} from './architecture-tier-plan.js'
 import {tierRoof,closeTier} from './architecture-tier-roof.js'
 import {adjustPackedEaves,adjustPackedSheds} from './architecture-eaves.js'
@@ -280,18 +282,20 @@ function building(b,s,r){
   const summit=domestic?base+housePeak(r,outline,lines):museum?base+wall:base+wall+(topDm-wallDm)*.1
   const tiers=domestic&&tierRecord(m,outline)
   const cap=domestic&&!tiers&&setbackRecord(m,outline)
-  const height=cap?setbackRoof(b,cap,outline,lines,base,shape,tint):
+  const bands=domestic&&bandSurvey(r)
+  const height=bands?bandRoof(b,bands,s,outline,lines,tint):cap?setbackRoof(b,cap,outline,lines,base,shape,tint):
     tiers?tierRoof(b,tiers,outline,base,shape,tint):
     hallRoof(b,m,outline,voids,lines,base+wall,summit,museum?0:shape,museum?0x777778:tint)
   finishNativeRoof(id,firstRoof,b.vertices,b.colour,b.uv)
   b.mode=solid
+  if(bands)closeBands(b,height,p.body)
   if(tiers)closeTier(b,height,base,p)
   if(height.nursery)return rooftop(b,m,lines,outline,voids,height,[],base,p,true)
   const forms=[height.sides??lines,...voids.map(q=>edges(q.reverse()))]
   for(const ring of forms)for(const e of ring){
     const surface=e.tier??height
     const eave=domestic?edgeLevel(e,surface)-base:wall
-    const rows=domestic&&(tiers||eave>wallDm*.1+1.37)?Math.max(1,Math.round(eave/3.098)):floors
+    const rows=domestic&&(bands||tiers||eave>wallDm*.1+1.37)?Math.max(1,Math.round(eave/3.098)):floors
     b.wall(e,base,0,eave,p,p.podium,rows,under==null?-6.86:.039)
     if(surface.style)fascia(b,e,base+eave,surface,p.body,p.trim,false)
   }

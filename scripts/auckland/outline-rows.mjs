@@ -5,6 +5,7 @@ import {readFileSync,existsSync,readdirSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {unpackSheet} from '../../src/auckland/archive.js'
 import {corners} from '../../src/auckland/roofs.js'
+import {bandSurvey} from '../../src/auckland/architecture-band-plan.js'
 import {structureStamp} from '../../src/auckland/architecture-plan-stamp.js'
 import {recoverRoof} from '../../src/auckland/architecture-recovery.js'
 import {tierRecord} from '../../src/auckland/architecture-tier-plan.js'
@@ -27,7 +28,7 @@ for(const file of readdirSync(new URL('sheets/',source)).sort()){
     const r=recoverRoof(raw),id=r[0]
     const path=corners(r[1],s)
     const holes=r[11]?.map(q=>ring(corners(q,s)))
-    const stepped=!!(r[10]?.length||tierRecord({r,s},path)||setbackRecord({r,s},path))
+    const stepped=!!(bandSurvey(r)||r[10]?.length||tierRecord({r,s},path)||setbackRecord({r,s},path))
     const named=!!landmark(path[0]?.[0],path[0]?.[1],id)
     const shape=stepped?2:r[12]?.length?1:0
     page.push([id,structureStamp(raw),r[6],r[2],r[3],r[4],shape,+named,ring(path),holes])

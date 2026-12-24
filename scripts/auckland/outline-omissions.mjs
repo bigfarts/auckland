@@ -9,6 +9,7 @@ import {reviewed} from '../../src/auckland/architecture-clearance-data.js'
 import {retiredPlans} from '../../src/auckland/architecture-overlap-data.js'
 import {lanePlans} from '../../src/auckland/architecture-lane-data.js'
 import {pavingPlans} from '../../src/auckland/architecture-paving-data.js'
+import {bandPages} from '../../src/auckland/architecture-band-data.js'
 import {groundPlans} from '../../src/auckland/architecture-ground-data.js'
 import {plazaPlans} from '../../src/auckland/architecture-plaza-data.js'
 import {estatePlans} from '../../src/auckland/architecture-estate-data.js'
@@ -39,6 +40,7 @@ for(const [key,ids] of Object.entries(JSON.parse(readFileSync(0,'utf8')))){
     if(!original)continue
     if(active.has(id))throw Error('Input plans out of date or duplicate ID '+id)
     const why=result[id]=[]
+    if(bandPages[key]?.drop.some(q=>q[0]===id))why.push('terrace')
     if(reviewed[key]?.includes(id))why.push('clearance')
     if(structures.omit.includes(id))why.push('omitted')
     if(formerPakuranga(id)&&activePakuranga(s.i,s.j,s.r))why.push('motorway')

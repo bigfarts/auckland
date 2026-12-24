@@ -9,6 +9,8 @@ import {corners,edges,eaveCorners,ridge,roof,fascia,pitchStations,houseWall,hous
 import {spoutPlan,outlet,finishSpouting} from './architecture-spouting.js'
 import {setbackRecord} from './architecture-setback-plan.js'
 import {setbackRoof,setbackWall} from './architecture-setback-roof.js'
+import {bandSurvey} from './architecture-band-plan.js'
+import {bandResidence} from './architecture-band-front.js'
 import {tierRecord} from './architecture-tier-plan.js'
 import {tierRoof,closeTier,tierApproach} from './architecture-tier-roof.js'
 import {classroomWing} from './architecture-campus.js'
@@ -573,6 +575,8 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const p=datedDetails(source,baseFinish)
   p.neighbours=layout?.neighbours
   joineryPalette(p)
+  const bands=under==null&&bandSurvey(m.r)
+  if(bands)return bandResidence(b,m,bands,layout||frontage(b,m,lines),p,outline,lines,low)
   const tiers=under==null&&tierRecord(m,outline)
   const cap=under==null&&!tiers?setbackRecord(m,outline):null
   const wallLevel=cap?.low.wall??houseWall(r,outline,lines),rise=housePeak(r,outline,lines)

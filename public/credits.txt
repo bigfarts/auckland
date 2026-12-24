@@ -152,6 +152,9 @@ Street-facing cladding and windows. KartaView contributor 40982 and Grab, sequen
 https://kartaview.org/details/3587601/55
 https://kartaview.org/details/3315569/207
 https://kartaview.org/details/3595337/15
+Onekiritea door positions, window outlines and finishes adapted from sequence 3595337 above. KartaView contributor 40982 and Grab, 17 May 2020, CC BY-SA 4.0. The derived observations in scripts/auckland/terrace-openings.json, terrace-bays.json and the façade records in src/auckland/architecture-band-data.js share these terms. Roof and wall placement use the Auckland 2024 laser survey, Regional Software Holdings Limited, CC BY 4.0, and OpenStreetMap ways 827789815 and 827789818.
+https://kartaview.org/details/3595337/10
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA31_2024_1000_2735.laz
 https://kartaview.org/details/3595337/63
 https://kartaview.org/terms
 https://creativecommons.org/licenses/by-sa/4.0/

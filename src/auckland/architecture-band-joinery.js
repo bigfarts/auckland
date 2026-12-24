@@ -1,0 +1,84 @@
+// Reuse the standard domestic glazing, including reflections and warm
+// room lighting. Measured dimensions refer to the outside of the reveals.
+import {shade} from '../mesh.js'
+import {noise} from './world-math.js'
+import {recessedWindow} from './architecture-casements.js'
+import {roomCoordinates} from './architecture-rooms.js'
+
+const metal=0x2c2d2c,rubber=0x181e21
+export function rectangle(b,l,r,a,c,z,colour,id='paint',tones){
+  if(r-l>.001&&c-a>.001)b.face(id,colour,[l,a,z],[r,a,z],[r,c,z],[l,c,z],
+    [0,0,r-l,0,r-l,c-a,0,c-a],tones)
+}
+
+export function reveal(b,p,l,r,a,c,d,back,open=false){
+  // Faces point into the opening. A post can replace one return at
+  // the open side of a deeply recessed porch.
+  const trim=p.brick?p.body:p.trim
+  if(!open)b.face('paint',trim,[l,a,0],[l,a,back],[l,c,back],[l,c,0],null,[.71,.39,.33,.63])
+  b.face('paint',trim,[r,a,back],[r,a,0],[r,d,0],[r,d,back],null,[.39,.71,.63,.33])
+  b.face('paint',trim,[l,c,back],[r,d,back],[r,d,0],[l,c,0],null,[.32,.32,.73,.73])
+  b.face('paint',trim,[l,a,0],[r,a,0],[r,a,back],[l,a,back],null,[.98,.98,.49,.49])
+}
+
+function sloping(b,p,q){
+  const {l,r,a,c,d,bar,rail}=q
+  const z=-.142,w=r-l
+  const head=x=>c+(d-c)*(x-l)/w
+  const u=bar??(l+r)/2
+  reveal(b,p,l,r,a,c,d,z-.014)
+  b.face('housePane',0x4b585c,[l,a,z],[r,a,z],[r,d,z],[l,c,z],[0,0,1,0,1,1,0,1])
+  // The transom is only in the left-hand light. A full-width bar in
+  // the room mask would illuminate the other half incorrectly.
+  q.glassBars=bar!=null&&Math.abs(u-l-w*.5)<.02?1:0
+  for(const x of [l+.029,r-.029,...(bar==null?[]:[bar])]){
+    const H=head(x)-a,width=x===bar?.084:.063
+    b.box(x,a+H*.5,z+.024,width,H,.086,p.frame)
+    if(!b.level)b.box(x,a+H*.5,z+.002,width+.024,H,.031,rubber)
+  }
+  b.line(l,c-.038,z+.03,r,d-.038,z+.03,.068,.092,p.frame)
+  b.line(l-.032,c+.024,.018,r+.031,d+.024,.018,.051,.111,p.frame)
+  b.box(q.x,a+.031,z+.033,w,.066,.108,p.frame)
+  if(rail!=null)b.box((u+l)*.5,rail,z+.038,u-l,.065,.083,p.frame)
+  b.box(q.x,a-.038,-.013,w+.142,.074,.284,shade(p.body,.86))
+  if(!b.level){
+    b.line(l,c-.078,z+.009,r,d-.078,z+.009,.021,.041,rubber)
+    for(let x=l;x<r;x+=.094)b.box(x,a-.038,.13,.007,.075,.008,0x8b847a)
+  }
+}
+
+export function bandLight(b,p,q){
+  const {l,r,a,c,d,bar}=q
+  const x=(r+l)*.5,y=(a+c)*.5
+  const win={...q,x,y,w:r-l-.093,h:c-a-.087,compact:b.level>0,
+    panes:bar==null?[0,1]:[0,(bar-l-.046)/(r-l-.092),1],
+    seed:noise(x,y,p.roomSalt)}
+  const from=b.batches.get('housePane')?.u.length||0
+  if(b.level===2){
+    b.face('housePane',0x4b5859,[l,a,.012],[r,a,.012],[r,d,.012],[l,c,.012],[0,0,1,0,1,1,0,1])
+    if(bar!=null)rectangle(b,bar-.034,bar+.034,a,(c+d)*.5,.024,p.frame)
+  }else if(Math.abs(c-d)>.001)sloping(b,p,win)
+  else recessedWindow(b,p,win)
+  roomCoordinates(b,from,p,win)
+}
+
+export function leaf(b,p,o,z){
+  const [l,r,a,h,t,body]=o
+  const x=(l+r)/2,width=r-l
+  rectangle(b,l,r,a,t,z-.014,rubber)
+  rectangle(b,l+.024,r-.024,a+.019,h-.01,z+.013,body,'paint',[.75,.75,.88,.86])
+  // The high light belongs to the same entry at every distance.
+  const from=b.batches.get('housePane')?.u.length||0
+  b.face('housePane',0x3c494a,[l,h,z],[r,h,z],[r,t,z],[l,t,z],[0,0,1,0,1,1,0,1])
+  roomCoordinates(b,from,p,{x,y:(h+t)/2,obscure:true})
+  if(b.level===2)return
+  for(const u of [l,r])b.box(u,(a+t)/2,z+.01,.052,t-a+.026,.096,metal)
+  for(const v of [h,t])b.box(x,v,z+.01,width,.048,.083,metal)
+  b.box(x,a,z+.035,width+.028,.056,.135,0x7e8280)
+  const u=r-.132,v=a+.973
+  b.box(u,v,z+.034,.056,.185,.031,0x757474,'metal')
+  if(b.level)return
+  for(const y of [v,v+.077])b.pipe([u,y,z+.047],[u,y,z+.068],.018,0xc0bdb2,'metal',.02,7)
+  b.box(u-.047,v,z+.078,.142,.026,.024,0xa2a7a8,'metal')
+  b.box(x,a+.042,z+.024,width-.074,.027,.014,shade(body,.43))
+}

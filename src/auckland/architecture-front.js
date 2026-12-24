@@ -17,6 +17,7 @@ import {facadeModel} from './architecture-primary.js'
 import {localCharacter,characterPeriod,characterDetails} from './architecture-character.js'
 import {commercialUse} from './architecture-retail-use.js'
 import {publicShell} from './architecture-public-data.js'
+import {tracedEntries} from './architecture-band-entries.js'
 import {addressRow} from './architecture-rowhouses.js'
 
 const indices=new WeakMap()
@@ -225,6 +226,7 @@ export function frontage(b,m,lines=undefined){
     number:no?a.number:'',street:road?.name||a?.street||'',suburb:a?.suburb||''}
   if(a)addressRow(region,m,result,lines,addresses)
   drivewayEntry(region,m,lines,result)
+  tracedEntries(region,m,result,lines)
   cache.set(m.id,result)
   return result
 }

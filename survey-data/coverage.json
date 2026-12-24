@@ -1,38 +1,38 @@
 {
-  "bytes": 13426152,
+  "bytes": 13424926,
   "groups": 215,
-  "interior": 132584458,
+  "interior": 132579878,
   "landmarks": 83,
   "laser": {
-    "edges": 94853,
-    "low": 19468,
-    "mixed": 26520,
-    "sparse": 47637,
-    "volume": 540421
+    "edges": 94854,
+    "low": 19412,
+    "mixed": 26514,
+    "sparse": 47628,
+    "volume": 540420
   },
   "outline": {
-    "close": 692712,
+    "close": 692641,
     "different": 130,
     "invalid": 3,
     "unknown": 36054
   },
-  "pairs": 26475998,
-  "plans": 728899,
-  "readings": 710798,
+  "pairs": 26474503,
+  "plans": 728828,
+  "readings": 710727,
   "roofs": {
-    "fitted": 458912,
-    "modelled": 261342,
-    "stepped": 8645
+    "fitted": 458911,
+    "modelled": 261270,
+    "stepped": 8647
   },
   "sheets": 4223,
   "source": {
     "inferred": 24659,
-    "linz": 692845,
+    "linz": 692774,
     "osm": 11395
   },
   "vintage": {
     "2016": 14,
-    "2017": 614890,
+    "2017": 614819,
     "2019": 51,
     "2020": 27719,
     "2022": 42702,
