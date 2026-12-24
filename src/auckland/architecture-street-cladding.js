@@ -38,7 +38,8 @@ function survey(raw){
     last=end
   }
   const tone=(Math.round(red)<<16)|(Math.round(green)<<8)|Math.round(blue)
-  return {x:x*.1,z:z*.1,u:u*.1,v:v*.1,tone,centre,bands,windows,ground,trim:lights?.trim,entry:lights?.entry,gable:spans[0][1]==='g'}
+  return {x:x*.1,z:z*.1,u:u*.1,v:v*.1,tone,centre,bands,windows,ground,trim:lights?.trim,visible:lights?.visible,
+    entry:lights?.entry,gable:spans[0][1]==='g'}
 }
 
 for(const [id,stamp,i,j,salt,raw] of observedFaces){
@@ -106,7 +107,7 @@ export function windowLanding(sides,e,x,l,r){
   return [l,r]
 }
 
-// A trace describes a complete window row. If an updated roof, basement,
+// A trace describes a complete window run. If an updated roof, basement,
 // subdivided frontage or raised ground no longer fits, keep the ordinary
 // layout for that whole row. Never replay one window onto a shorter wing.
 export function measuredWindows(p,e,floor,high,grade,detail,lower=false,entry=null){
@@ -115,6 +116,7 @@ export function measuredWindows(p,e,floor,high,grade,detail,lower=false,entry=nu
   // A partially hidden repeat is an estimate tied to the surveyed
   // entrance layout. Keep it outside the inventory of measured glass.
   if(lower&&entry?.repeat&&entry===q?.entry)slots=[...(slots||[]),entry.repeat]
+  if(lower&&q?.visible?.repeat)slots=[q.visible.repeat]
   if(!slots||p.roomSalt!=null||p.old||p.cottage||!face([q],e.x,e.z,e.u,e.v,.002))return
   const result=[]
   for(const [left,right,sill,head,posts,rails,divider,sideRail] of slots){
@@ -123,7 +125,10 @@ export function measuredWindows(p,e,floor,high,grade,detail,lower=false,entry=nu
     const ground=Math.max(grade(x-d,.148),grade(x,.127),grade(x+d,.148))
     // A surveyed low sill can sit just above the slab. The casing and
     // drip must clear the base of the wall and the highest ground sample.
-    const limit=lower?Math.max(floor+.08,ground+.37):Math.max(floor+.255,ground+.669)
+    // A tall, narrowly divided stair light can cross a floor. Only
+    // allow that when both levels of its visible run are checked.
+    const stair=!lower&&q.visible&&head-sill>175&&right-left<125&&rails.length>=3
+    const limit=lower?Math.max(floor+.08,ground+.37):Math.max(floor+(stair?-.42:.255),ground+.669)
     // The short height applies only to a measured, wide single light.
     // Clipping an ordinary opening cannot turn it into a clerestory.
     const narrow=head-sill<55&&!posts.length&&!rails.length&&right-left>=2.5*(head-sill)

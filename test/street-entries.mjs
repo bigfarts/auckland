@@ -100,6 +100,21 @@ for(const [id,x,z,u,y]of checks){
   if(reading.canopy){
    assert(tr.some(t=>near(t.l,4.82)&&near(t.r,6.49)&&near(t.a,2.39)&&near(t.c,2.85)&&near(t.d,.79)))
   }
+  const returnWall=sides.find(q=>q.visible)
+  if(returnWall){
+   const e=lines.find(k=>near(k.x,returnWall.x)&&near(k.z,returnWall.z))
+   const {extent:[a,c],cap:[u,y],repeat:[l,r,lo,hi]}=returnWall.visible
+   const visible=[...triangles(b,e,base)]
+   const windows=visible.filter(t=>t.name==='housePane'&&t.h<0)
+   assert(windows.some(t=>t.r<a*.01), 'No windows left on the unseen return')
+   // A fence hides the lower sill. Keep the matching unit separate
+   // from observed glass and confirm the exposed wall at its right.
+   assert(windows.some(t=>near(t.l,l*.01-.01)&&near(t.r,r*.01+.01)&&
+     near(t.a,lo*.01-.01)&&near(t.c,hi*.01+.01)))
+   assert(!windows.some(t=>t.l<c*.01&&t.r>r*.01+.05&&t.a<y*.01+.1))
+   if(!level)assert(visible.some(t=>t.name==='paint'&&near((t.l+t.r)*.5,u*.01)&&
+     near((t.c+t.a)*.5,y*.01+.121)&&near(t.r-t.l,.216)&&t.d>.17))
+  }
   if(reading.sheet){
    const panels=tr.filter(t=>t.name==='plaster'&&t.d>.25&&t.d<.392)
    assert(panels.some(t=>near(t.r,5.68)&&near(t.a,2.85)&&near(t.c,3.641)))

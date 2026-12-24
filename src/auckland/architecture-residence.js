@@ -28,6 +28,7 @@ import {bays,elevation} from './architecture-elevation.js'
 import {upperFloors} from './architecture-towerlines.js'
 import {windowFrame,entrance,roller,projectingBay,doorOpening,garageOpening,garageApron} from './architecture-joinery.js'
 import {coveredSills,clearOpening,wallBlocked} from './architecture-opening-clearance.js'
+import {cappedFitting} from './architecture-entry-fixtures.js'
 import {windowRuns} from './architecture-openings.js'
 import {bead,boardCount,cutWall,frieze,trimBetween,gableCourse,sidingSpan,sidingOrigin} from './architecture-panelling.js'
 import {veneerUV} from './architecture-veneer.js'
@@ -317,11 +318,29 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
     const lintel={l:l-.15,r:r+.15,top:c+.33}
     occupied=occupied?[...occupied,lintel].sort((a,b)=>a.l-b.l):[lintel]
   }
-  let openings
+  let openings,partial
+  const seen=p.observedWindows
+  const clearWall=seen&&party==null&&!occupied&&!result.steps?.gallery
+  // A confirmed interval down the return of the house can have a
+  // stair light spanning floors and no lower window underneath it.
+  // Keep the rest of the side rooms on their ordinary runs.
+  if(clearWall&&seen.visible&&rows===2&&!door&&!garage){
+    const upper=measuredWindows(p,e,bottom+storey,high,grade,detail)
+    const lower=seen.visible.repeat?measuredWindows(p,e,bottom,bottom+storey,grade,detail,true):[]
+    if(upper&&lower){
+      const {extent:[l,r],cap}=seen.visible
+      partial={l:l*.01-e.w*.5,r:r*.01-e.w*.5}
+      for(const win of [...upper,...lower]){
+        windows.push(win)
+        cuts.push(win.fold??win)
+      }
+      if(detail&&cap)result.cap=[cap[0]*.01-e.w*.5,cap[1]*.01]
+    }
+  }
   for(let j=0;j<rows;j++){
     const y=bottom+j*storey
     if(party!=null&&y+.376<party)continue
-    if(p.observedWindows&&party==null&&!occupied&&!result.steps?.gallery){
+    if(clearWall&&!seen.visible){
       const {ground,entry}=p.observedWindows
       const lower=j===0&&(entry?.repeat?entry===door?.observed:ground)
       const conflict=lower&&((door&&windowBlocksEntry([p.observedWindows],e,door.t,Math.max(door.w,1.628)))||
@@ -343,7 +362,7 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
       // Allow for the deck joists below the first floor and a full
       // door head with casing underneath. Avoid inventing a sliding
       // balcony door on a short upper wall.
-      const outdoor=street&&j===1&&width>3.657&&!old&&!splitGarage&&(!p.lowEaves||storey>2.55)&&
+      const outdoor=!partial&&street&&j===1&&width>3.657&&!old&&!splitGarage&&(!p.lowEaves||storey>2.55)&&
         (p.rowDeck??noise(reference.cx,reference.cz,p.id+78))<(p.modern?.69:.22)&&
         Math.max(grade(x-spanDeck*.5,1.083),grade(x+spanDeck*.5,1.083))<y-.467&&
         vacant(x,spanDeck,1.103)&&vacant(x,spanDeck,.433)
@@ -382,6 +401,7 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
           u=q.t
           span=Math.min(3.49,q.step-.596,q.step*(.648+.102*seed))
         }
+        if(partial&&u+span*.5>partial.l-.14&&u-span*.5<partial.r+.14)continue
         // Keep the lower sash on its sill. Use a little of a tall
         // single-storey wall for the upper sash, never a guessed floor.
         const lift=old&&exposed&&rows===1&&!short&&storey>3.496?
@@ -416,6 +436,7 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
         const covered=main&&result.steps?.lean&&steps.depth>1.33&&storey>2.893&&
           Math.abs(u-steps.x)>wing+.886&&u-wing>steps.l&&u+wing<steps.r
         const projected=j===0&&!bay&&q.bay&&!narrowed&&rows<3&&storey>2.487&&
+          (!partial||u+wing<partial.l-.14||u-wing>partial.r+.14)&&
           (covered||!main||!steps||u+wing<steps.l+.032||u-wing>steps.r-.032)&&
           Math.max(grade(u-wing,.569),grade(u+wing,.569))<y+.137&&
           vacant(u,wing*2,.524)
@@ -482,6 +503,7 @@ function returnCap(b,p,q){
 
 function openings(b,e,p,layout,plan,grade,high,street){
   const {base,garage,door,steps,decks,windows}=plan
+  if(plan.cap)cappedFitting(b,p,...plan.cap,plan.cuts)
   if(garage)roller(b,p,garage,base,high,grade,plan.roller)
   if(door)entrance(b,p,layout,steps,grade,plan.entry,plan.cuts)
   for(const {x,y,width} of decks)deck(b,p,x,y,width,plan)

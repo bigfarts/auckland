@@ -14,9 +14,9 @@ function include(id,sequence,date,list){
   photos.set(id,row)
 }
 const sequences=read('street-cladding').sequences
-for(const {sequence,date,walls,entries=[]} of Object.values(sequences)){
+for(const {sequence,date,walls,entries=[],windowReturns=[]} of Object.values(sequences)){
   for(const w of walls)include(w[0],sequence,date,w[12])
-  for(const [id,,frames] of entries)include(id,sequence,date,frames)
+  for(const [id,,frames] of [...entries,...windowReturns])include(id,sequence,date,frames)
 }
 for(const name of ['terrace-bays','terrace-openings']){
   const {id,sequence,date,panels}=read(name)

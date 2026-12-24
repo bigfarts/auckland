@@ -153,7 +153,7 @@ def verify_split(wall, source, photos, panel):
     return [round(height * 100), round(eave * 100), kind, tint, pitch]
 
 
-def verify_windows(row, source, photos, frames, boxes, registered=False, visible=False):
+def verify_windows(row, source, photos, frames, boxes, registered=False, visible=False, jamb=None):
     """Check both views of the traced frame and each internal bar."""
     if len(set(frames)) < 2 or not boxes:
         raise ValueError('Incomplete window observations')
@@ -210,7 +210,7 @@ def verify_windows(row, source, photos, frames, boxes, registered=False, visible
                 raise ValueError('Inconsistent edge polarity on a proposed repeat')
             return q[k], strength
 
-        for x in [left, right]:
+        for x in ([left, right] if jamb is None else [[left, right][jamb]]):
             edge(grey, x-left)
         for x in posts:
             if not half:
@@ -342,10 +342,9 @@ def window_trim(row, source, photos, frames, samples):
     return int(np.rint(colour) @ [65536, 256, 1])
 
 
-def verify_entry(row, source, photos, frames, record):
-    """The two edges of a dark entrance can lie on different returns."""
+def strip_reader(row, source, photos, frames):
     if len(set(frames)) < 2:
-        raise ValueError('Incomplete entry observations')
+        raise ValueError('Incomplete edge observations')
 
     def strip(inset, box, orientation, horizontal=False, minimum=9):
         points = plane([*row[:11], inset], box, 100)
@@ -360,7 +359,13 @@ def verify_entry(row, source, photos, frames, record):
         k = (score * np.exp(-.5 * (offsets / 6)**2)).argmax(axis=1)
         if (max(abs(offsets[k])) > 7 or np.ptp(k) > 8
                 or score[np.arange(len(k)), k].min() < minimum):
-            raise ValueError(f'Unconfirmed entry on {row[0]}, edge {row[5]}')
+            raise ValueError(f'Unconfirmed feature on {row[0]}, edge {row[5]}')
+    return strip
+
+
+def verify_entry(row, source, photos, frames, record):
+    """The two edges of a dark entrance can lie on different returns."""
+    strip = strip_reader(row, source, photos, frames)
 
     def jambs(left, right, lo, hi):
         if hi-lo < .15:
@@ -432,6 +437,66 @@ def verify_entry(row, source, photos, frames, record):
     return result
 
 
+def verify_return(row, source, photos, frames, record):
+    """A partly visible wall can retain its ordinary unseen openings."""
+    left, right = record['extent']
+    depth = record['inset']
+    length = math.hypot(row[8]-row[6], row[9]-row[7]) * .1
+    if not (0 <= left < right <= length and abs(depth) <= 1.6):
+        raise ValueError('Invalid visible portion of side wall')
+    reference = [*row[:11], depth]
+    units = []
+    used = set()
+    last = left-.28
+    for box, views, *other in record['upper']:
+        l, r, a, c, posts, rails = box
+        if l-last < .28 or r > right:
+            raise ValueError('Overlapping or off-wall side opening')
+        last = r
+        used.update(views)
+        if not other:
+            units.extend(verify_windows(reference, source, photos, views, [box]))
+            continue
+        # A tree obscuring a different jamb in each view. One complete
+        # view must overlap both pairs. Independently verify each jamb
+        # with the adjacent half of the head and sill.
+        if (posts or rails or len(other) != 1 or not set(views).intersection(other[0])):
+            raise ValueError('Missing shared view of an undivided light')
+        used.update(other[0])
+        mid = (l+r)*.5
+        for j, (x, z, group) in enumerate([(l, mid, views), (mid, r, other[0])]):
+            verify_windows(reference, source, photos, group, [[x, z, a, c, [], []]], jamb=j)
+        units.append([round(100*v) for v in box[:4]]+[[], []])
+    part = {'extent': [round(100*v) for v in (left, right)]}
+    if 'repeat' in record:
+        # A fence masks the sill. Retain the upper width and height as
+        # estimates only after checking the exposed head and right jamb.
+        index, dx, dy, group = record['repeat']
+        used.update(group)
+        l, r, a, c, posts, rails = record['upper'][index][0]
+        l, r, a, c = l+dx, r+dx, a+dy, c+dy
+        if posts or rails or not (left <= l < r <= right and a > 0 and
+                                   all(c+.25 < unit[2]*.01 for unit in units)):
+            raise ValueError('Invalid repeat on side wall')
+        strip = strip_reader(row, source, photos, group)
+        strip(depth, [r-.57, r-.13, c-.14, c+.14], 1, True)
+        strip(depth, [r-.14, r+.14, c-.26, c-.12], -1)
+        part['repeat'] = [round(100*v) for v in (l, r, a, c)]+[[], []]
+    if 'cap' in record:
+        u, y, group = record['cap']
+        if not left < u < right or y < .6:
+            raise ValueError('Invalid fitting position')
+        used.update(group)
+        strip = strip_reader(row, source, photos, group)
+        for x, sign in [(u-.06, 1), (u+.06, -1)]:
+            strip(depth, [x-.14, x+.14, y-.045, y+.045], sign)
+        strip(depth, [u-.038, u+.038, y-.07, y+.21], 1, True)
+        part['cap'] = [round(100*v) for v in (u, y)]
+    if used != set(frames) or not units:
+        raise ValueError('Invalid side views')
+    return {'upper': units, 'visible': part}
+
+
 def audit(data, photos, entries):
     """Compare separately sampled views against both unlit palettes."""
     def rgb(t):
@@ -475,6 +540,10 @@ def compile_walls(data, photos):
         colours = {(fid, k): (frames, boxes) for fid, k, frames, boxes in trims}
         if len(colours) != len(trims):
             raise ValueError('Duplicate window trim observations')
+        returns = source.get('windowReturns', [])
+        sides = {(fid, k): (frames, record) for fid, k, frames, record in returns}
+        if len(sides) != len(returns):
+            raise ValueError('Duplicate side observation')
         entrances = source.get('entries', [])
         doors = {(fid, k): (frames, record) for fid, k, frames, record in entrances}
         if len(doors) != len(entrances):
@@ -506,8 +575,11 @@ def compile_walls(data, photos):
             lower = ground.pop((row[0], row[5]), None)
             entry = doors.pop((row[0], row[5]), None)
             tint = colours.pop((row[0], row[5]), None)
-            if lower or entry or tint:
-                slots = {'upper': slots}
+            partial = sides.pop((row[0], row[5]), None)
+            if partial and (lower or entry or windows):
+                raise ValueError('Side observation overlaps a complete wall')
+            if lower or entry or tint or partial:
+                slots = verify_return(row, source, photos, *partial) if partial else {'upper': slots}
                 if tint:
                     slots['trim'] = window_trim(row, source, photos, *tint)
                 if lower:
@@ -519,7 +591,7 @@ def compile_walls(data, photos):
                         slots['entry']['repeat'] = estimated_repeat(row, source, photos, frames,
                                                                     record['repeat'], slots)
             entries.setdefault(key, []).append((row[6:10], marks, slots))
-        if traced or ground or doors or colours:
+        if traced or ground or doors or colours or sides:
             raise ValueError('Opening without a measured wall')
     return entries
 

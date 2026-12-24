@@ -111,6 +111,19 @@ function twinSpot(b,p,s,cuts){
   return true
 }
 
+// A capped fitting seen in profile. The photo resolves the light body
+// and dark hood, but does not establish what it does. No light source.
+export function cappedFitting(b,p,x,y,cuts){
+  if(cuts.some(q=>q.l<x+.15&&q.r>x-.15&&q.a<y+.19&&q.c>y-.14))return
+  recess(b,p.receiver,x,y,.154,.206,.11,.53)
+  const tone=0xd9dbd4
+  block(b,x,y+.055,.049,.092,.109,.118,nickel)
+  block(b,x,y+.121,.081,.216,.025,.201,ink)
+  block(b,x,y+.141,.081,.191,.019,.174,0x71716c)
+  b.pipe([x,y+.109,.117],[x,y-.049,.117],.063,tone,'paint',.06,8)
+  b.pipe([x,y-.049,.117],[x,y-.094,.117],.06,ink,'paint',.036,8)
+}
+
 function plate(b,p,x,y,width,number,post){
   const type=(p.salt>>1)%6
   const dark=type===0||type===3||type===5
