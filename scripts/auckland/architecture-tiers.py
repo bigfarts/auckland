@@ -8,15 +8,11 @@ clearance and improvement over the current geometry before encoding.
 import argparse
 import math
 import json
-import sys
 from pathlib import Path
 from importlib import import_module
 import numpy as np
-import cv2
-
-sys.path.insert(0,'scripts/auckland')
-survey=import_module('architecture-roofs')
-cv2.setNumThreads(1)
+# The grid compositor and image masks are only used by the original
+# survey reader. Keep the clipped two-plane model usable with GeoTIFFs.
 
 def eligible(r):
     return (r[6] in (1,2) and 1<=r[7]<=3 and r[8] in (1,2,3)
@@ -36,6 +32,8 @@ def orient(poly):
     return round(np.angle(m)*180/math.pi)
 
 def sample(r,y,mask):
+    import cv2
+    survey=import_module('architecture-roofs')
     path=np.asarray(r[1],float).reshape(-1,2)*.1
     ref=path.min(0)
     local=path-ref
@@ -156,7 +154,8 @@ def ends(poly,angle,cut,v0,v1):
         if len(r)<3:return
         d=(r[1:-1]-A)@normal*sign
         if d.min()<.085 or d.max()<2.08:return
-        if cv2.contourArea(r.astype(np.float32))<13.4:return
+        v=r.astype(np.float32).astype(float)
+        if abs(v[:,0]@np.roll(v[:,1],-1)-v[:,1]@np.roll(v[:,0],-1))<26.8:return
     return a,b,A,B,normal,upper,lower
 
 def model(samples,values,ring):
@@ -214,6 +213,7 @@ def predict(xy,data):
     return np.maximum(h*.1-abs(slope)*.01*d,wall*.1)
 
 def fit(row,g):
+    import cv2
     poly,pairs,p,Y,area=g
     if cv2.contourArea(poly.astype(np.float32),oriented=True)>0:
         poly=poly[::-1]
@@ -252,6 +252,9 @@ def fit(row,g):
         return [a,b,angle,*models],np.rint(np.array(val)*100).astype(int).ravel().tolist()
 
 def inspect(args):
+    import cv2
+    cv2.setNumThreads(1)
+    survey=import_module('architecture-roofs')
     from time import monotonic
     start=monotonic()
     total=0

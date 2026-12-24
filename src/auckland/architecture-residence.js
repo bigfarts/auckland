@@ -8,7 +8,7 @@ import {clamp,noise,hash,within,nearSegment} from './world.js'
 import {corners,edges,eaveCorners,ridge,roof,fascia,pitchStations,houseWall,housePeak,edgeLevel,eaveDrop} from './roofs.js'
 import {spoutPlan,outlet,finishSpouting} from './architecture-spouting.js'
 import {tierRecord} from './architecture-tier-plan.js'
-import {tierRoof,closeTier} from './architecture-tier-roof.js'
+import {tierRoof,closeTier,tierApproach} from './architecture-tier-roof.js'
 import {classroomWing} from './architecture-campus.js'
 import {garageRow} from './architecture-garage-rows.js'
 import {frontage,housePeriod} from './architecture-front.js'
@@ -535,7 +535,7 @@ function courtyard(b,ring,p,low,skin){
 export function residence(b,m,outline,lines,low,under,roofColour){
   const s=m.s,r=surveyedEaves(s,recoverRoof(m.r))
   const full=b.level<2
-  const layout=full?frontage(b,m,lines):null
+  let layout=full?frontage(b,m,lines):null
   const period=layout?.period||housePeriod(b.region,m)
   const p=finishes(m,period,roofColour)
   p.neighbours=layout?.neighbours
@@ -546,11 +546,13 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const roofline=tiers?tierRoof(b,tiers,outline,low,r[8],p.roof,p.skin):
     roof(b,outline,voids,lines,low+wallLevel,low+rise,r[8],p.roof,full,p.skin,r[12],outline,eaveDrop(r),nativeRoofs[m.id])
   rooftopSolar(b,m,roofline)
-  const front=layout?.front
-  if(!tiers&&under==null&&classroomWing(b,m,lines,low,roofline))return upperReturn(b,m,p,front,low,wallLevel)
-  const steps=full&&layout?stepPlan(b.region,m,layout):null
+  if(!tiers&&under==null&&classroomWing(b,m,lines,low,roofline))return upperReturn(b,m,p,layout?.front,low,wallLevel)
+  let steps=full&&layout?stepPlan(b.region,m,layout):null
   const sides=roofline.sides??lines
-  const entry=tiers&&front?sides.find(e=>e.x===front.x&&e.z===front.z):null
+  let joined
+  if(tiers&&layout)({layout,steps,joined}=tierApproach(layout,steps,sides))
+  const front=layout?.front
+  const entry=tiers&&front?joined?.lower??sides.find(e=>e.x===front.x&&e.z===front.z):null
   const principal=front?edgeLevel(front,entry?.tier??roofline)-low:wallLevel
   const g=front?b.ground(front.cx,front.cz)-low:0
   const desired=steps?.y??clamp(.327,g+.199,g+.782)
@@ -581,9 +583,10 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     const rim=sides[j],skin=rim.tier??roofline
     const over=p.pavilion?.576:!skin.style?.088:projection
     const inset=overhang?.parts.has(j)
-    const e=inset?overhang.adjusted[j]:rim
+    const combined=rim===joined?.lower,upper=rim===joined?.upper
+    const e=combined?front:inset?overhang.adjusted[j]:rim
     const {w,cx,cz,nx,nz}=e
-    const main=e.x===front?.x&&e.z===front?.z
+    const main=!upper&&e.x===front?.x&&e.z===front?.z
     const street=main||front&&nx*front.nx+nz*front.nz>.677
     const party=main?null:partyLevel(e,p.neighbours)
     const height=inset?wallLevel:main?principal:edgeLevel(e,skin)-low
@@ -600,11 +603,18 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     const depth=party!=null&&party>=height-.226?.046:over
     const wing=layout?.wing?.front
     const wingFace=wing&&wing.x===e.x&&wing.z===e.z
-    const eaves=full&&!inset&&(main||wingFace)?
+    const eaves=full&&!inset&&!combined&&(main||wingFace)?
       {e:rim,skin,over:depth,low,high:height,water,header,cuts:pitchStations(rim,skin,header),offset:0}:null
     const accent=p.modern&&!main&&w>=1.14&&noise(cx,cz,p.id+403)<.413
     b.at(cx,low,cz,e.yaw,()=>withSeed(hash(e.cx,e.cz,p.id),()=>{
       const l=-w*.5,r=w*.5,bottom=Math.min(level-.209,height-.546)
+      if(upper){
+        const n=Math.max(1,Math.round((height-principal)/room))
+        const plan=openingPlan(b,e,p,layout,grade,principal,height,n,false,true,null)
+        wall(b,e,p,l,r,principal,height,true,false,plan.cuts)
+        openings(b,e,p,layout,plan,grade,height,true)
+        return
+      }
       if(layout?.shutters){
         // One concrete lintel and plain piers, all flush with the
         // perimeter parapet. The surveyed deck remains at its own level.
@@ -652,12 +662,13 @@ export function residence(b,m,outline,lines,low,under,roofColour){
       const plan=facade?openingPlan(b,e,p,layout,grade,level,height,rows,main,street,main?groundSteps:null,party,exposed,eaves):null
       foundation(b,p,band,l,r,bottom,grade,plan?.garage,main?steps:null,street,plan?.roller)
       wall(b,e,p,l,r,bottom,height,street,accent,plan?.cuts)
-      shadeEave(b,p,e,foot,bottom,height,p.material==='siding'&&street&&!accent,grade)
+      if(!combined)shadeEave(b,p,e,foot,bottom,height,p.material==='siding'&&street&&!accent,grade)
       if(!facade)return
       composition(b,e,p,plan,level,height,rows,street)
       if(street)periodWindows(b,p,e,plan,level,height)
-      if(street)cornice(b,p,e,skin,low,height,plan)
+      if(street&&!combined)cornice(b,p,e,skin,low,height,plan)
       openings(b,e,p,layout,plan,grade,height,street)
+      if(combined)return
       if(street&&!inset&&(!main||!steps||height-steps.y>2.624))barge(b,e,skin,low,p,height)
       if(exposed&&p.old)barge(b,e,skin,low,p,height,true)
       if(!inset&&party==null){

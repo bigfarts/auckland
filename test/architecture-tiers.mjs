@@ -8,9 +8,11 @@ import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
 import {hash,pathBounds} from '../src/auckland/world.js'
 import {withSeed} from '../src/mesh.js'
+import {splitPages} from '../src/auckland/architecture-split-data.js'
 import {tiers} from '../src/auckland/architecture-tier-data.js'
 import {tierRows,tierRecord} from '../src/auckland/architecture-tier-plan.js'
-import {tierRoof,closeTier} from '../src/auckland/architecture-tier-roof.js'
+import {stepPlan} from '../src/auckland/architecture-steps.js'
+import {tierRoof,closeTier,tierApproach} from '../src/auckland/architecture-tier-roof.js'
 import {frontage} from '../src/auckland/architecture-front.js'
 import {roofColour} from '../src/auckland/homes.js'
 import {residence} from '../src/auckland/architecture-residence.js'
@@ -19,7 +21,7 @@ import {oldEnvelopes} from '../src/auckland/architecture-recovery-far.js'
 import {outlook} from '../src/auckland/outlook-build.js'
 
 const {area,world,get}=district()
-const keys=Object.keys(tiers)
+const keys=[...new Set([...Object.keys(tiers),...Object.keys(splitPages)])]
 const all=process.argv.includes('--all')
 const span=Math.max(1,Math.ceil(keys.length/13))
 const counts=[0,0,0]
@@ -108,6 +110,19 @@ for(let t=0;t<keys.length;t++){
     assert(!tierRecord(m,changed),'Stale anchor '+id)
     const skin=mesh(m,outline,row)
     const q=prior.find(v=>v.r[0]===id)
+    if(row.original!=null){
+      assert(q,'Unregistered split '+id)
+      assert.equal(tierRecord({r:q.r,s},outline),row)
+      for(const k of [3,4,6,7,8,10,11,12,13,14]){
+        const stale=r.slice()
+        stale[k]=k<9?r[k]+1:[1]
+        assert(!tierRecord({...m,r:stale},outline),'Stale survey '+id)
+      }
+      const packed=raw.subarray(offset+8)
+      packed[q.first]^=1
+      assert(!oldEnvelopes(i,j,packed,n)?.some(v=>v.r[0]===id),'Stale silhouette '+id)
+      packed[q.first]^=1
+    }
     if(q){
       assert.deepEqual(corners(q.r[1],s),outline)
       assert(!used.subarray(q.first,q.end).includes(1),'Overlapping old skyline '+id)
@@ -127,12 +142,29 @@ for(let t=0;t<keys.length;t++){
     }
     assert(matched,'Missing split level in skyline '+id)
     area(m.x,m.z,126)
-    const f=frontage({region:world},m,edges(outline))
+    const source=frontage({region:world},m,edges(outline))
+    const landing=stepPlan(world,m,source)
+    const {layout:f,steps,joined}=tierApproach(source,landing,skin.sides)
+    if(row.original!=null)assert.equal(f,source,'New split at entrance '+id)
+    if(f!==source){
+      const unchanged=(e,u,v,t)=>near(e.cx+e.nz*u,v.cx+v.nz*t)&&near(e.cz-e.nx*u,v.cz-v.nx*t)
+      for(const name of ['door','garage','service'])if(source[name]){
+        assert(unchanged(source.front,source[name].t,f.front,f[name].t),'Moved opening '+id)
+      }
+      if(landing)for(const name of ['x','l','r','originX'])if(landing[name]!=null){
+        assert(unchanged(landing.e,landing[name],steps.e,steps[name]),'Moved landing '+id)
+      }
+    }
     const front=skin.sides.find(e=>e.x===f.front.x&&e.z===f.front.z)
-    assert(front&&front.u===f.front.u&&front.v===f.front.v,'Split entrance '+id)
+    if(joined){
+      assert(row.original==null)
+      assert(!joined.lower.tier.style&&near(joined.lower.w+joined.upper.w,f.front.w))
+    }else assert(front&&front.u===f.front.u&&front.v===f.front.v,'Split entrance '+id)
     for(const o of [f.door,f.garage])if(o){
-      const head=front.tier(o.x,o.z)-r[2]*.1-o.y
-      assert(head>2.1,'Short door '+id)
+      for(const t of [-.5,0,.5]){
+        const head=skin(o.x+t*o.w*o.nz,o.z-t*o.w*o.nx)-r[2]*.1-o.y
+        assert(head>2.1,'Short door '+id)
+      }
       links++
     }
     for(let level=0;level<3;level++){

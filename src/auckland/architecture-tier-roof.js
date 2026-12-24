@@ -7,6 +7,40 @@ import {gableCourse} from './architecture-panelling.js'
 import {veneerUV} from './architecture-veneer.js'
 import {flashing} from './architecture-crimp.js'
 
+// The entrance survey can be newer than a measured step in the roof.
+// Its offsets belong to the complete original edge. Translate the local
+// origin of the opening and landing together, keeping world coordinates.
+export function tierApproach(layout,steps,sides){
+  const edge=layout.front
+  const same=sides.find(q=>q.x===edge.x&&q.z===edge.z&&q.u===edge.u&&q.v===edge.v)
+  if(same||layout.units)return {layout,steps}
+  const openings=[layout.door,layout.garage,layout.service]
+  const parts=[]
+  for(const part of sides){
+    const x=edge.cx-part.cx,z=edge.cz-part.cz
+    if(part.w>=edge.w||edge.nx*part.nx+edge.nz*part.nz<.999999||
+       Math.abs(x*part.nx+z*part.nz)>.001)continue
+    const delta=x*part.nz-z*part.nx
+    if(Math.abs(delta)+part.w*.5>edge.w*.5+.001)continue
+    parts.push(part)
+    if(openings.some(q=>q&&Math.abs(q.t+delta)+q.w*.5>part.w*.5))continue
+    if(steps&&Math.max(Math.abs(steps.l+delta),Math.abs(steps.r+delta))>part.w*.5)continue
+    const [door,garage,service]=openings.map(q=>q&&{...q,t:q.t+delta})
+    const local=steps&&{...steps,e:part,x:steps.x+delta,l:steps.l+delta,r:steps.r+delta}
+    if(local?.originX!=null)local.originX+=delta
+    return {layout:{...layout,front:part,door,garage,service},steps:local}
+  }
+  // A landing can straddle the step itself. With a flat lower roof,
+  // the ground floor is a continuous wall. Only the upper floor stops
+  // at the step. The two actual roof edges retain separate fascias.
+  if(parts.length===2&&Math.abs(parts[0].w+parts[1].w-edge.w)<.001){
+    const [lower,upper]=parts.sort((a,b)=>a.tier.wall-b.tier.wall)
+    if(!lower.tier.style&&upper.tier.wall>lower.tier.wall)
+      return {layout,steps,joined:{lower,upper}}
+  }
+  return {layout,steps}
+}
+
 function abut(e,wall){
   const dot=e.nx*wall.nx+e.nz*wall.nz
   const length=1/Math.max(.376,1-dot*dot)

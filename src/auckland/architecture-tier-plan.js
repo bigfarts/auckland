@@ -1,16 +1,34 @@
 // Small page-local records fitted to measured jumps in the LINZ surface.
 // Decode only pages in use. In particular, do not unpack the entire
 // survey in every worker at startup.
+import {splitPages} from './architecture-split-data.js'
+import {pitchStamp} from './architecture-hips.js'
 import {tiers} from './architecture-tier-data.js'
 import {measuredHeight} from './architecture-ridges.js'
+
+// Keep the original roof survey and the historical skyline independently
+// verifiable. The latter carries no pitch data after reconstruction.
+const packed=new WeakMap()
+export function bindTier(r,row){
+  packed.set(r,row.packed)
+}
+
+export function splitProfile(data){
+  const [id,key,base,stamp,original,packed,kind,n,shape,a,b,angle,upper,lower]=data
+  const level=([wall,slope,peak,x,y,c])=>({
+    wall:wall*.1,peak:peak*.1,survey:slope?[angle,slope,peak-wall,x,y,c]:null
+  })
+  return {id,key,base,stamp,original,packed,kind,n,shape,a,b,high:level(upper),low:level(lower)}
+}
 
 const cache=new Map()
 export function tierRows(i,j){
   const page=(i+128)*256+j+128
   const source=tiers[page]
-  if(!source)return
+  const extra=splitPages[page]
+  if(!source&&!extra)return
   if(cache.has(page))return cache.get(page)
-  const raw=atob(source)
+  const raw=source?atob(source):''
   let k=0,code=0
   const byte=()=>raw.charCodeAt(k++)
   const short=()=>(byte()|byte()<<8)<<16>>16
@@ -35,6 +53,10 @@ export function tierRows(i,j){
     rows.set(id,{id,key:x*32768+z,base,stamp,n:a>>13,shape:b2>>13,
       a:a&8191,b:b2&8191,high,low})
   }
+  if(extra)for(const data of extra){
+    const q=splitProfile(data)
+    if(!rows.has(q.id))rows.set(q.id,q)
+  }
   if(cache.size>=16)cache.delete(cache.keys().next().value)
   cache.set(page,rows)
   return rows
@@ -56,7 +78,12 @@ export function tierRecord(m,outline){
   // The survey verifier passes a page of proposed records while it
   // checks existing doorways. Runtime pages use the compiled layer.
   const q=(s.tierRecords??tierRows(s.x/1200,s.z/1200))?.get(m.r[0])
-  if(q&&q.base===m.r[2]&&tierStamp(outline,s)===q.stamp)return q
+  if(!q||q.base!==m.r[2]||tierStamp(outline,s)!==q.stamp)return
+  if(q.original!=null&&packed.get(m.r)!==q.packed){
+    const r=m.r
+    if(r[10]?.length||r[11]?.length||r[14]?.length||pitchStamp(r)!==q.original)return
+  }
+  return q
 }
 
 // One seam from B to A closes the upper ring. Each endpoint is an

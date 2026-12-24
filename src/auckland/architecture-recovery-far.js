@@ -7,7 +7,7 @@
 // No city archive request, repack or scene-wide vertex lookup is needed.
 import {sites} from './architecture-recovery-sites.js'
 import {recovered} from './architecture-recovery-data.js'
-import {tierRows,tierStamp} from './architecture-tier-plan.js'
+import {tierRows,tierStamp,bindTier} from './architecture-tier-plan.js'
 import {returns} from './architecture-returns.js'
 import {primaryRoofs} from './architecture-primary.js'
 import {hipEnds} from './architecture-hips.js'
@@ -32,8 +32,7 @@ function anchors(source){
   return records
 }
 
-export function oldEnvelopes(i,j,p,n,hips=hipEnds(i,j),primary=primaryRoofs(i,j)){
-  const stepped=tierRows(i,j)
+export function oldEnvelopes(i,j,p,n,hips=hipEnds(i,j),primary=primaryRoofs(i,j),stepped=tierRows(i,j)){
   const page=sites[i+'_'+j]
   const fitted=returns(i,j)
   if(!page&&!fitted&&!stepped&&!hips&&!primary)return
@@ -90,7 +89,9 @@ export function oldEnvelopes(i,j,p,n,hips=hipEnds(i,j),primary=primaryRoofs(i,j)
       const outline=[]
       for(let t=0;t<ring.length;t+=2)outline.push([.1*ring[t],.1*ring[t+1]])
       if(tierStamp(outline,{x:0,z:0})!==q.stamp)continue
-      r=[q.id,ring,q.base,Math.round(q.low.wall*10),Math.round(q.high.peak*10),tint(first),1,q.n,q.shape,[body,salt,form]]
+      if(q.packed!=null&&shapeHash(p,n,first,end-first)!==q.packed)continue
+      r=[q.id,ring,q.base,Math.round(q.low.wall*10),Math.round(q.high.peak*10),tint(first),q.kind??1,q.n,q.shape,[body,salt,form]]
+      if(q.packed!=null)bindTier(r,q)
     }else{
       const plan=q.plan||recovered[q.id]
       r=[q.id,ring,q.base,plan[0],plan[0]+plan[3],tint(first),1,q.n,q.shape,[body,salt,form]]

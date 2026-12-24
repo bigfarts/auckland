@@ -1,16 +1,9 @@
 // Register new profiles in both the live survey and historical AKV2.
 // Run from the repository root. Page selection never depends on a name.
+import {splitPages} from '../../src/auckland/architecture-split-data.js'
+import {previous} from './roof-spans.mjs'
 import {pack} from './packed-pitches.mjs'
 import {profilePages} from '../../src/auckland/architecture-profile-data.js'
-import {oldTerraces} from '../../src/auckland/architecture-attached-far.js'
-import {oldRoofLevels} from '../../src/auckland/roof-levels.js'
-import {oldHalls} from '../../src/auckland/architecture-hall-far.js'
-import {oldOutbuilding} from '../../src/auckland/architecture-shed-far.js'
-import {serviceOutlook} from '../../src/auckland/architecture-service-far.js'
-import {oldFickling} from '../../src/auckland/architecture-link-fickling.js'
-import {oldFolds} from '../../src/auckland/architecture-fold-plan.js'
-import {pakurangaRanges} from '../../src/auckland/terrain-pakuranga-survey.js'
-import {stationRanges} from '../../src/auckland/outlook-station-ranges.js'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync,writeFileSync} from 'node:fs'
 import {gunzipSync,gzipSync} from 'node:zlib'
@@ -18,7 +11,7 @@ import {isDeepStrictEqual} from 'node:util'
 import {district} from '../../test/district.mjs'
 import {oldEnvelopes} from '../../src/auckland/architecture-recovery-far.js'
 import {registeredBuildings} from '../../src/auckland/architecture-registration.js'
-import {shapeHash,obsoleteShapes} from '../../src/auckland/architecture-clearance.js'
+import {shapeHash} from '../../src/auckland/architecture-clearance.js'
 import {surveyedEaves} from '../../src/auckland/architecture-eaves.js'
 import {nativeRoofs} from '../../src/auckland/architecture-native-data.js'
 import {crownProfiles} from '../../src/auckland/architecture-roof-crowns.js'
@@ -39,21 +32,12 @@ const data=refine?['// Registered 2024 LINZ roof planes. See roof-primary.md.','
 const points=[0,0,0,0],diagnostics=[]
 const observed=new Set()
 const pages=readFileSync(process.argv[2],'utf8').trim().split('\n').filter(Boolean).map(q=>JSON.parse(q))
+for(const key of Object.keys(splitPages))delete splitPages[key]
 for(const key of Object.keys(profilePages))delete profilePages[key]
 if(!refine)for(const key of Object.keys(primaryPages))delete primaryPages[key]
 const numeric=([a],[b])=>{
   const [x,z]=a.split('_').map(Number),[u,v]=b.split('_').map(Number)
   return x-u||z-v
-}
-
-function previous(i,j,p,n,size){
-  const first=oldTerraces(i,j,p,n,size,oldEnvelopes(i,j,p,n))
-  const halls=oldHalls(i,j,p,n,size,oldRoofLevels(i,j,p,n,size,first))
-  const sheds=serviceOutlook(i,j,p,n,size,oldOutbuilding(i,j,p,n,size,halls))
-  const folded=oldFolds(i,j,p,n,size,oldFickling(i,j,p,n,size,sheds))
-  const roofs=registeredBuildings(i,j,p,n,size,folded)
-  const cleared=pakurangaRanges(i,j,p,n,size,obsoleteShapes(i,j,p,n,size,roofs),shapeHash)
-  return stationRanges(i,j,p,n,size,cleared)||[]
 }
 
 function access(s,r,previous=null){
