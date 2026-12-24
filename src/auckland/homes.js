@@ -8,6 +8,7 @@ import {hallParking} from './university-hall-forecourt.js'
 import {civic} from './architecture-civic.js'
 import {residence} from './architecture-residence.js'
 import {nativeRoofs} from './architecture-native.js'
+import {surveyTone} from './architecture-colour.js'
 import {appearanceFor} from './architecture-appearance.js'
 import {attachedHomes} from './architecture-attached-shell.js'
 import {dwelling} from './architecture-front.js'
@@ -82,7 +83,8 @@ function building(b,m){
   const underside=bridgeClearances.get(id)
   const low=Math.max(h,underside??-1000)*.1
   const fallback=roofColour(col)
-  const colour=appearanceFor(id)?.roof??fallback
+  const commercialRoof=kind===4||kind===6?surveyTone(r,s):undefined
+  const colour=appearanceFor(id)?.roof??commercialRoof??fallback
   if(underside==null&&attachedHomes(b,m,outline,lines,colour))return
   const build=kind===9||dwelling(r)?residence:commercial
   // finishes() applies the measured roof after the original palette

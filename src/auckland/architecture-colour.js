@@ -1,6 +1,7 @@
 // One record serves a dwelling in the walking mesh, diffuse light grid,
 // direct skyline and packed AKV2 pages. Each consumer decodes the sheet
 // it has loaded. The two representations have independent geometry stamps.
+import {interiorPages} from './architecture-interior-data.js'
 import {tonePages} from './architecture-colour-data.js'
 import {structureStamp} from './architecture-plan-stamp.js'
 import {shapeHash} from './architecture-clearance.js'
@@ -32,26 +33,54 @@ function records(page){
   return rows
 }
 
+// A changed use or footprint invalidates the measured roof. Street rows
+// and direct skyline rows have different palette encodings by design.
+export function interiorPlan(r){
+  return Math.imul(structureStamp(r)^r[6],16777619)>>>0
+}
+
+// Also reserve the packed swatch and surface tags. Geometry alone would
+// allow a revised survey with new materials to inherit a stale colour.
+export function interiorShape(p,n,first,count){
+  let h=shapeHash(p,n,first,count)
+  for(let a=8;a<=11;a++){
+    const from=a*n+first
+    for(let i=from;i<from+count;i++)h=Math.imul(h^p[i],16777619)
+  }
+  return h>>>0
+}
+
 export function surveyTone(r,s){
-  if(!s||r[0]<=0||r[6]!==1&&r[6]!==2)return
-  const page=tonePages[(s.x/1200)+'_'+(s.z/1200)]
-  if(!page)return
-  const q=records(page).get(r[0])
-  if(q&&q.plan===structureStamp(r))return q.tone
+  const kind=r[6]
+  if(!s||r[0]<=0||kind!==1&&kind!==2&&kind!==4&&kind!==6&&kind!==9)return
+  const key=(s.x/1200)+'_'+(s.z/1200)
+  if(kind===1||kind===2){
+    const page=tonePages[key]
+    const q=page&&records(page).get(r[0])
+    if(q&&q.plan===structureStamp(r))return q.tone
+  }
+  const page=interiorPages[key]
+  const q=page&&records(page).get(r[0])
+  if(q&&q.plan===interiorPlan(r))return q.tone
 }
 
 export function finishPackedTones(i,j,p,n,size,colour,replaced){
-  const page=tonePages[i+'_'+j]
+  const key=i+'_'+j
+  apply(tonePages[key],p,n,size,colour,replaced,shapeHash)
+  apply(interiorPages[key],p,n,size,colour,replaced,interiorShape)
+}
+
+function apply(page,p,n,size,colour,replaced,digest){
   if(!page||n!==page[0]||size!==page[1])return
   for(const {first,count,shape,tone} of records(page).values()){
     const end=first+count
     if(end>n||replaced?.some(row=>row.first<end&&row.end>first))continue
-    if(shapeHash(p,n,first,count)!==shape)continue
+    if(digest(p,n,first,count)!==shape)continue
     for(let k=first;k<end;k++){
       const j=k*4
       if((colour[j+3]&31)!==19)continue
       colour[j]=tone>>16
-      colour[j+1]=tone>>8
+      colour[j+1]=tone>>8&255
       colour[j+2]=tone
     }
   }
