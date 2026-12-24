@@ -316,7 +316,119 @@ function lamps(b,m){
   }
 }
 
-const builders={lamps,beacon,howick,manurewa,clevedon,drury,waiuku}
+// Two detached granite seats flank Waikumete's obelisk. The tops are
+// level. Their exposed heights change substantially around the slope.
+function crescents(b,m){
+  const n=b.level===3?12:b.level?24:48
+  for(const side of [-1,1]){
+    const point=(i,r,h)=>{
+      const a=m.arc*(2*i/n-1)
+      return monumentPoint(m,side*r*Math.sin(a),h,side*r*Math.cos(a))
+    }
+    const {inner,outer}=m
+    const stone=0xb5b4b1
+    const face=(t,...p)=>b.face('ashlar',t,...p,null,[.68,.68,1,1])
+    for(const [l,r,base,top,col] of [
+      [inner+.045,outer-.045,-.612,.582,stone],
+      [inner,outer,.582,.653,0xaaa8a6]
+    ]){
+      for(let i=0;i<n;i++){
+        const j=i+1
+        face(col,point(i,r,base),point(j,r,base),point(j,r,top),point(i,r,top))
+        face(col,point(j,l,base),point(i,l,base),point(i,l,top),point(j,l,top))
+        if(r===outer)b.face('ashlar',stone,point(i,r,top),point(j,r,top),point(j,l,top),point(i,l,top))
+      }
+      face(col,point(0,l,base),point(0,r,base),point(0,r,top),point(0,l,top))
+      face(col,point(n,r,base),point(n,l,base),point(n,l,top),point(n,r,top))
+    }
+    if(b.level<2)for(let i=1;i<n;i+=2){
+      const a=point(i,inner,.652),c=point(i,outer,.652)
+      b.line(...a,...c,.005,.008,shadow,'kerb')
+    }
+  }
+}
+function waikumete(b,m){
+  const granite=0x737376,shaft=0x88888a
+  section(b,m,[
+    [-.462,m.foot],[.62,2.351,cut],[.655,2.336,cream],[.655,1.263,cut],
+    [1.003,1.263,cut],[1.003,1.313,grey],[1.084,1.313,cream],
+    [1.084,.798,cut],[1.911,.798,granite],[2.018,.708,shaft],[2.052,.564,grey],
+    [3.413,.544,granite],[3.457,.593,shadow],[3.552,.593,shaft],
+    [3.678,.44,grey],[m.top-.132,.252,shaft],[m.top,0,grey]
+  ])
+  if(b.level<2)for(const sign of [-1,1])b.at(m.x,m.y,m.z,m.yaw+sign*pi*.5,()=>{
+    b.at(0,2.738,.555,0,()=>plate(b,0,0,.784,1.092,0xd5d0c2,true),-.015)
+  })
+  crescents(b,m)
+}
+
+function warkworth(b,m){
+  const body=0x757675,slab=0xbcbab5
+  section(b,m,[
+    [-.365,m.foot],[.528,1.232,slab],[.754,.491,cut],[1.007,.491,body],
+    [1.029,.458,shadow],[1.115,.384,grey],[2.014,.342,body],
+    [2.073,.394,shadow],[2.152,.433,grey],[2.168,.468,shadow],
+    [2.231,.468,body],[2.231,.319,grey],[2.373,.319,body],
+    [2.438,.233,grey],[3.017,.195,body],[3.067,.228,shadow],
+    [3.166,.228,grey],[3.213,.182,grey],[m.top-.11,.108,body],[m.top,0,grey]
+  ])
+  if(b.level<2)for(const sign of [-1,1])b.at(m.x,m.y,m.z,m.yaw+sign*pi*.5,()=>{
+    b.at(0,.642,.878,0,()=>b.box(0,0,0,.791,.016,.435,iron,'metal'),.296)
+  })
+}
+
+function portAlbert(b,m){
+  const stone=0x797979
+  section(b,m,[
+    [-.272,m.foot],[.329,m.foot,grey],[.329,.902,granite],
+    [.748,.902,granite],[.748,.307,cut],[1.046,.307,stone],
+    [1.046,.264,grey],[1.145,.264,stone],[1.651,.207,stone],
+    [1.686,.151,grey],[1.862,.151,stone],[1.893,.119,grey],
+    [m.top-.048,.072,stone],[m.top,0,grey]
+  ])
+  // Four iron railings surround a raised plinth. Omit the reliefs,
+  // lettering and scroll decoration. Keep the narrow bars at street level.
+  if(b.level===3)return
+  const fence=0x393837
+  b.at(m.x,m.y,m.z,m.yaw,()=>{
+    for(let side=0;side<4;side++)b.at(0,0,0,side*pi*.5,()=>{
+      const d=1.155
+      b.box(-d,.61,d,.033,.568,.033,fence,'metal')
+      for(const y of [.371,.866])b.box(0,y,d,2*d,.023,.024,fence,'metal')
+      for(let i=1;i<28;i++)b.box(d*(i/14-1),.619,d,.012,.518,.012,fence,'metal')
+    })
+  })
+}
+
+function wellsford(b,m){
+  const rock=0x646365
+  for(const sign of [-1,1]){
+    const y0=sign<0?0:-m.fall
+    const [x,y,z]=monumentPoint(m,sign*m.span,y0,0)
+    const pier={...m,x,y,z}
+    section(b,pier,[
+      [-.257,m.foot],[m.top-.162,m.foot,rock],[m.top-.162,.609,shadow],
+      [m.top-.045,.609,grey,'ashlar'],[m.top,.562,granite,'ashlar'],[m.top,0,grey,'ashlar']
+    ],4,'basaltWall')
+    if(b.level<3)b.at(x,y,z,m.yaw+pi,()=>{
+      b.box(0,.685,.588,.475,.944,.025,0x38383a,'ashlar')
+      b.box(0,1.614,.588,.505,.386,.025,0x535052,'metal')
+    })
+    const path=m.walls[sign<0?0:1]
+    const [u,v,t]=path.at(-1)
+    const [a,h,c]=monumentPoint(m,u,t,v)
+    section(b,{...m,x:a,y:h,z:c},[
+      [-.846,.313],[.591,.313,rock],[.591,.346,shadow],[.693,.346,granite,'ashlar'],[.693,0,cut,'ashlar']
+    ],4,'basaltWall')
+    for(let j=1;j<path.length;j++){
+      const end=(i,d)=>monumentPoint(m,path[i][0],path[i][2]+d,path[i][1])
+      b.line(...end(j-1,-.48),...end(j,-.48),.836,m.wing*2,rock,'basaltWall')
+      b.line(...end(j-1,-.056),...end(j,-.056),.122,m.wing*2+.034,grey,'ashlar')
+    }
+  }
+}
+
+const builders={lamps,beacon,howick,manurewa,clevedon,drury,waiuku,waikumete,warkworth,portAlbert,wellsford}
 function monument(b,m){
   if(m.steps.length)steps(b,m)
   builders[m.kind](b,m)

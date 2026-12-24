@@ -65,3 +65,19 @@ node test/night-lamps.mjs
 ```
 
 This removes the former generic arterial head from the packed table. Three permanent lantern sources share the positions used for the geometry.
+
+## West Auckland and Rodney
+
+Use the same Auckland 2024 LiDAR workflow above. Waikumete is in NZ24_Auckland, the other three in NZ24_Auckland2. The 7.5 cm orthophotos cover the first three. No high-resolution aerial was used for Port Albert. All four sites have both walkable and packed geometry. The nearby cube at Waikumete and the separate brick gates at Port Albert are excluded.
+
+| Site | Grid | Tile | Nearby OSM feature | Central height above the median ground within 4 m | Model height |
+|---|---|---|---|---:|---:|
+| Waikumete Cenotaph | BA31 | 4433 | w1210444132 | 8.136 m flagged | 8.212 m |
+| Warkworth | AZ31 | 1736 | n10200937355 | 5.286 m | 5.391 m |
+| Port Albert | AY30 | 4850 | n12728429107 | 3.065 m | 3.247 m |
+| Wellsford | AZ31 | 0110 | n12728532044 | 2.135 and 1.972 m, pier medians | 2.134 and 1.967 m |
+
+* [Waikumete Cenotaph](https://corfe.co.nz/portfolio/memorial-parks/cenotaph-waikumete-cemetery). The landscape architect confirms the two separate granite seats around the obelisk. The OSM way carries the name of the [Auckland Provincial Memorial](https://www.nzwargraves.org.nz/cemeteries/auckland-provincial-memorial). That is the nearby white cube in this [wide view](https://commons.wikimedia.org/wiki/File:Auckland_Provincial_Memorial_20230319_102428.jpg). The [closer view](https://commons.wikimedia.org/wiki/File:Auckland_Provincial_Memorial_20230319_102359.jpg) shows the light veneer, stepped base and older granite. Five isolated class 18 returns cluster within 0.3 m of the shaft between 7.768 and 8.136 m. Their position and the tower proportions support a tip above the 6.942 m ordinary return. Both seat walls have a median top 0.618 m above the datum. Each runs roughly 140 degrees between radii of 5 and 6.2 m, keeping the lateral approaches open.
+* [Warkworth](https://nzhistory.govt.nz/memorial/warkworth-war-memorial). [Views from ENE](https://commons.wikimedia.org/wiki/File:Warkworth_War_Memorial_from_ENE.jpg) and [SSE](https://commons.wikimedia.org/wiki/File:Warkworth_War_Memorial_from_SSE.jpg) show the sloping concrete plinth and granite shaft on Church Hill. The laser labels the upper stone as vegetation. A tight 0.24 m axis retains the group around 5.2 m and excludes offset branches at 8 m.
+* [Port Albert](https://nzhistory.govt.nz/memorial/port-albert-war-memorial). [Front](https://commons.wikimedia.org/wiki/File:Obelisk,_Port_Albert_War_Memorial.jpg) and [corner](https://commons.wikimedia.org/wiki/File:Obelisk_from_SE,_Port_Albert_War_Memorial.jpg) views show the square concrete surround, iron fence and two levels of the plinth. Their laser footprint puts the centre approximately a metre east of the OSM node. Only two returns above 2.5 m lie within 0.24 m of the axis below the canopy. The apex and orientation are less certain here. The viewer uses a plain railing in place of the detailed ironwork.
+* [Wellsford](https://nzhistory.govt.nz/memorial/wellsford-war-memorial). The [present gate](https://commons.wikimedia.org/wiki/File:Wellsford_War_Memorial.jpg) has two relocated bluestone pillars without the original arch. Follow the two independent coping lines in the aerial to the western and northern end posts. The pillar tops lie about 6 m apart and have a 0.16 m difference in elevation. Each pier and each bend of the low return walls has collision. The centre stays open to the library.

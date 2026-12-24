@@ -1,4 +1,4 @@
-"""Review the Auckland 2024 LiDAR sections for the six measured sites.
+"""Review the Auckland 2024 LiDAR sections for the measured memorials.
 
 Pass a folder containing the CL2_*.laz tiles listed in monuments.md.
 Requires laspy[lazrs] and NumPy. No downloads or changes to runtime data.
@@ -11,6 +11,10 @@ import numpy as np
 
 # Sheet, tile, fitted centre relative to E1756000/N5919600, viewer yaw.
 sites = {
+    'waikumete': ('BA31', '4433', -8563, 4890.47, .065),
+    'warkworth': ('AZ31', '1736', -6774.81, -50651.29, .235),
+    'portAlbert': ('AY30', '4850', -24105.26, -64490.414, .115),
+    'wellsford': ('AZ31', '0110', -19301.28, -62386.4, .908),
     'beacon': ('BA32', '3504', 1454.69, -1501.13, -.327),
     'howick': ('BA32', '4333', 15777.72, 4248.94, .347),
     'manurewa': ('BB32', '1327', 12638.02, 18460.03, -.281),
@@ -25,12 +29,13 @@ def measure(root, name):
     path = root / f'CL2_{block}_2024_1000_{tile}.laz'
     if not path.exists():
         path = root / f'{block}_{tile}.laz'
+    window = 11 if name in {'waikumete', 'wellsford'} else 5
     chunks = []
     with laspy.open(path, laz_backend=laspy.LazBackend.Lazrs) as reader:
         for record in reader.chunk_iterator(400000):
             dx = np.asarray(record.x) - (1756000+x)
             dz = 5919600-z - np.asarray(record.y)
-            keep = (abs(dx) < 5) & (abs(dz) < 5)
+            keep = (abs(dx) < window) & (abs(dz) < window)
             if keep.any():
                 chunks.append(np.column_stack((dx[keep], dz[keep], np.asarray(record.z)[keep],
                                                np.asarray(record.classification)[keep])))
@@ -46,9 +51,27 @@ def measure(root, name):
         radius = np.hypot(u, v-v.clip(-.318, .649))
     ground = np.median(y[(np.hypot(u, v) < 4) & (classes == 2)])
     h = y-ground
+    if name == 'wellsford':
+        print(name, 'ground NZVD2016', round(ground, 3))
+        for sign in [-1, 1]:
+            pier = (abs(u-sign*2.992) < .75) & (abs(v) < .75) & (h > 1.65) & (h < 2.5)
+            end = (np.hypot(u-sign*9.45, v+(4.46 if sign < 0 else 3.9)) < .42) & (h < 2)
+            print('    pier [along, setback, top]', np.median(np.c_[u, v, h][pier], 0).round(3),
+                  'end post upper return', round(h[end].max(), 3))
+        return
+    if name == 'waikumete':
+        r = np.hypot(u, v)
+        for sign in [-1, 1]:
+            seat = (v*sign > 1.65) & (r > 4.6) & (r < 6.4) & (h > .48) & (h < .83)
+            print('    seat side', sign, 'radii 1-99%', np.percentile(r[seat], [1, 99]).round(3),
+                  'median', round(np.median(h[seat]), 3))
     # Sparse tips can be classified as isolated high returns. Report
     # these separately. Never promote them automatically to a height.
     axis = (abs(u) < .45) & (abs(v) < .45) & (h > 1) & (h < 9)
+    # Outer sites beneath a canopy have branches offset from the narrow
+    # granite shaft. Print only its inner 240 mm radius at these two sites.
+    if name in {'portAlbert', 'warkworth'}:
+        axis &= np.hypot(u, v) < .24
     main = axis & ~np.isin(classes, [7, 18])
     print(name, 'ground NZVD2016', round(ground, 3), 'upper returns above ground', sorted(h[main].round(3).tolist())[-5:])
     print('    flagged near axis', sorted(h[axis & ~main].round(3).tolist())[-5:])

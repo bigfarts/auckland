@@ -14,6 +14,8 @@ import {outlook} from '../src/auckland/outlook-build.js'
 
 const {world,area}=district()
 const measured={
+  waikumete:[-8563,4890.47,8.136],warkworth:[-6774.81,-50651.29,5.286],
+  portAlbert:[-24105.26,-64490.414,3.065],wellsford:[-19301.28,-62386.4,2.133],
   lamps:[-503.947,-1032.046,10.93],
   beacon:[1454.69,-1501.13,5.805],howick:[15777.72,4248.94,5.912],
   manurewa:[12638.02,18460.03,4.648],clevedon:[25210.13,15865.05,5.274],
@@ -62,18 +64,40 @@ for(const m of monumentSites){
     return [x,z]
   }
   assert(monumentSheet(i,j).includes(m))
-  assert(blockedCourt(x,z))
-  assert(blockedCourt(...point(foot+.12,0)))
-  assert(!blockedCourt(...point(foot+.31,0)))
+  const gate=kind==='wellsford'
+  if(!gate){
+    assert(blockedCourt(x,z))
+    assert(blockedCourt(...point(foot+.12,0)))
+    assert(!blockedCourt(...point(foot+.31,0)))
+  }
   if(m.tablet){
     assert(blockedCourt(...point(m.tablet.u,m.tablet.v)))
     assert(!blockedCourt(...point(-.25,-2.413)))
   }
   area(x,z,210)
   assert(!world.blocked(x,z,.25),'conflicting building '+kind)
+  if(gate){
+    for(const sign of [-1,1]){
+      assert(blockedCourt(...point(sign*m.span,0)))
+      for(const [u,v] of m.walls[sign<0?0:1])assert(blockedCourt(...point(u,v)))
+    }
+    for(let u=-2;u<=2;u+=.25)for(let v=-3;v<=3;v+=.25){
+      const p=point(u,v)
+      assert(!blockedCourt(...p)&&!world.blocked(...p,.24),'closed library walk')
+    }
+  }
+  if(kind==='waikumete'){
+    for(const sign of [-1,1]){
+      for(let t=-m.arc;t<=m.arc;t+=.04){
+        const polar=r=>point(Math.sin(t)*r,sign*Math.cos(t)*r)
+        assert(blockedCourt(...polar(5.35))&&!blockedCourt(...polar(4.47)))
+      }
+      for(let r=3;r<7;r+=.1)assert(!blockedCourt(...point(sign*r,0)))
+    }
+  }
   for(let k=0;k<20;k++){
     // The Ponsonby post is on a narrow footpath beside an awning.
-    const a=k*Math.PI*.1,r=Math.min(foot+1.255,2.492)
+    const a=k*Math.PI*.1,r=Math.min(foot+1.255,foot>2?3.85:2.492)
     const p=point(Math.cos(a)*r,Math.sin(a)*r)
     assert(!blockedCourt(...p)&&!world.blocked(...p,.24),'blocked perimeter '+kind)
   }
@@ -116,7 +140,7 @@ for(const m of monumentSites){
   for(const k of index){
     if(used.has(k)||owner[2*k]!==gx/60||owner[2*k+1]!==gz/60)continue
     const u=position[3*k]/32+i*1200+600,v=position[3*k+2]/32+j*1200+600,t=position[3*k+1]/32
-    if(Math.hypot(u-x,v-z)>.84||t<y+1.5||t>y+top+.022)continue
+    if(Math.hypot(u-x,v-z)>(gate?4:.84)||t<y+1.5||t>y+top+.022)continue
     used.add(k)
     points.push(t)
   }

@@ -6,6 +6,20 @@ export const threeLamps={kind:'lamps',x:-503.947,z:-1032.046,y:53.966,yaw:-.016,
   steps:[],foot:.196,reach:1.097,lens:8.574}
 export const monumentSites=[
   threeLamps,
+  {kind:'waikumete',x:-8563,z:4890.47,y:23.891,yaw:.065,top:8.212,
+    steps:[],foot:2.425,reach:7,inner:4.962,outer:6.177,arc:1.218},
+  {kind:'warkworth',x:-6774.81,z:-50651.29,y:32.341,yaw:.235,top:5.391,
+    steps:[],foot:1.248},
+  {kind:'portAlbert',x:-24105.26,z:-64490.414,y:24.571,yaw:.115,top:3.247,
+    steps:[],foot:1.233},
+  {kind:'wellsford',x:-19301.28,z:-62386.4,y:80.741,yaw:.908,top:2.134,
+    steps:[],foot:.575,reach:11,span:2.992,fall:.167,wing:.187,
+    // [along the gate, setback, coping elevation]. The wall tops follow
+    // different curves on each side of the entrance to the library.
+    walls:[
+      [[-3.39,-.366,.613],[-4.98,-1.79,.671],[-6.35,-2.81,.72],[-7.7,-3.56,.761],[-9.35,-4.46,.803]],
+      [[3.39,-.341,.427],[4.81,-1.43,.348],[6.23,-2.54,.267],[7.95,-3.51,.186],[9.55,-3.9,.116]]
+    ]},
   {kind:'beacon',x:1454.69,z:-1501.13,y:3.058,yaw:-.327,top:5.87,
     sides:8,steps:[[1.747,.157],[1.411,.311],[1.071,.465],[.728,.619]],foot:.463},
   {kind:'howick',x:15777.72,z:4248.94,y:78.965,yaw:.347,top:6.04,
@@ -41,7 +55,7 @@ export const hangingLamps=[0,1,2].map(i=>{
 function at(x,z){
   const sites=monumentSheet(Math.floor(x/1200),Math.floor(z/1200))
   if(sites)for(const site of sites)
-    if(Math.abs(x-site.x)<5&&Math.abs(z-site.z)<5)return site
+    if(Math.max(Math.abs(x-site.x),Math.abs(z-site.z))<(site.reach??5))return site
 }
 export const apronRise=(site,r)=>-.024*Math.max(0,r-site.steps[0][0])
 export function monumentFloor(x,z){
@@ -61,6 +75,25 @@ export function monumentBlocked(x,z,r=.22){
   const m=at(x,z)
   if(!m)return false
   const u=(x-m.x)*m.c-(z-m.z)*m.s,v=(x-m.x)*m.s+(z-m.z)*m.c
+  if(m.kind==='waikumete'){
+    // Nearest point on either finite arc, including both exposed ends.
+    const a=Math.abs(u),b=Math.abs(v),t=Math.min(m.arc,Math.atan2(a,b))
+    const s=Math.sin(t),c=Math.cos(t),d=Math.min(m.outer,Math.max(m.inner,a*s+b*c))
+    if(Math.hypot(a-d*s,b-d*c)<=r)return true
+  }
+  if(m.kind==='wellsford'){
+    if(inside(Math.abs(u)-m.span,v,m.foot,m.foot,r))return true
+    for(const path of m.walls){
+      for(let i=1;i<path.length;i++){
+        const [x,z]=path[i-1],dx=path[i][0]-x,dz=path[i][1]-z
+        const t=Math.max(0,Math.min(1,((u-x)*dx+(v-z)*dz)/(dx*dx+dz*dz)))
+        if(Math.hypot(u-x-t*dx,v-z-t*dz)<=r+m.wing)return true
+      }
+      const [x,z]=path.at(-1)
+      if(inside(u-x,v-z,.313,.313,r))return true
+    }
+    return false
+  }
   if(m.tablet){
     const t=m.tablet
     return Math.hypot(u,v-Math.min(m.to,Math.max(m.from,v)))<=r+m.foot||

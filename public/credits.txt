@@ -215,6 +215,12 @@ https://www.holidify.com/places/auckland/ponsonby-sightseeing-1255073.html
 
 QUAY STREET AND DISTRICT WAR MEMORIALS
 
+Waikumete Cenotaph, Warkworth, Wellsford and Port Albert. Auckland 2024 LiDAR and Council imagery as above, with OpenStreetMap for discovery. Architectural references include Patrick Corfe Landscape Architects, Manatū Taonga and Wikimedia Commons. Measurements, photographic sources and limitations are in scripts/auckland/monuments.md.
+https://corfe.co.nz/portfolio/memorial-parks/cenotaph-waikumete-cemetery
+https://nzhistory.govt.nz/memorial/warkworth-war-memorial
+https://nzhistory.govt.nz/memorial/wellsford-war-memorial
+https://nzhistory.govt.nz/memorial/port-albert-war-memorial
+
 Quay Street, Howick, Manurewa, Clevedon, Drury-Runciman and Waiuku. Surveyed positions and profiles use the Auckland Council 7.5 cm ortho and Auckland 2024 Part 1 and 2 LiDAR credited above. OpenStreetMap provides location hints. Manatū Taonga, Auckland Council, DPA Architects and Wikimedia Commons provide historical and photographic references. The model omits inscriptions and reliefs. Source tiles, individual photographs and measurement limits are documented in scripts/auckland/monuments.md.
 https://nzhistory.govt.nz/memorial/auckland-harbour-board-war-memorial
 https://ourauckland.aucklandcouncil.govt.nz/news/2022/11/glorious-1915-orb-returns-to-quay-street-a-beacon-for-safe-journeys-home/

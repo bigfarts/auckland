@@ -13,7 +13,11 @@ const sites=[
   ['Clevedon War Memorial','Clevedon Memorial','Monument Road · Clevedon',25210.13,15865.05,[25211.5,15858.4,2.938,0.133],['Clevedon Monument']],
   ['Drury-Runciman War Memorial','Drury Memorial','Drury Hall · Drury',17530.35,27634.77,[17529.3,27640.9,-0.17,0.05],['Drury Memorial','Drury War Memorial']],
   ['Waiuku War Memorial','Waiuku Memorial','Queen Street · Waiuku',-2490.96,44212.36,[-2493.8,44205.3,-2.759,0.204],['Waiuku Cenotaph']],
-  ['Three Lamps','Three Lamps','College Hill · Ponsonby',-503.947,-1032.046,[-505.05,-1018.5,-.0813,.31],['Ponsonby Three Lamps','Three Lamps Post'],'lamp']
+  ['Three Lamps','Three Lamps','College Hill · Ponsonby',-503.947,-1032.046,[-505.05,-1018.5,-.0813,.31],['Ponsonby Three Lamps','Three Lamps Post'],'lamp'],
+  ['Waikumete Cenotaph','Waikumete Cenotaph','Waikumete Cemetery · Glen Eden',-8563,4890.47,[-8551.251,4894.244,1.26,0.205],['Waikumete Memorial','Waikumete War Memorial']],
+  ['Warkworth War Memorial','Warkworth Memorial','Warkworth',-6774.81,-50651.29,[-6765.675,-50646.641,1.1,0.104],['Warkworth Monument']],
+  ['Wellsford War Memorial','Wellsford Memorial','Memorial Gates · Wellsford',-19301.28,-62386.4,[-19309.576,-62391.353,-2.109,-0.06],['Wellsford Memorial Gates','Wellsford Memorial']],
+  ['Port Albert War Memorial','Port Albert Memorial','Port Albert',-24105.26,-64490.414,[-24096.946,-64489.006,1.403,-0.018],['Port Albert Monument']]
 ]
 
 export const memorialPlaces=sites.map(([name,caption,sub,x,z,[u,v,yaw,pitch],synonyms,symbol])=>({
