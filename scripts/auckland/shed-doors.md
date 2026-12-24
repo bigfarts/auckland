@@ -7,12 +7,13 @@ the same rule can give a small garden shed an unnecessary concrete strip.
 
 The viewer corrects 251 openings on 171 sheets. It moves 78 single
 garage openings to the paved end of the same structure and paints a
-short apron within the measured hardstanding. The former side walls had
+short apron within the measured hardstanding. Six of these have a
+[longer approach](#continuing-to-a-road-or-lane). The former side walls had
 only 2.81–3.86 m depth. At 173 smaller structures it fits a pedestrian
 door instead. A separate building obstructs the inferred vehicle approach
 at 104. The other 69 open onto grass. The access planner also retires 21
-generated drives. No mapped street, private lane, building outline,
-roof height or adjacent house doorway changes.
+generated drives. The mapped streets and private lanes, building outlines, roof heights
+and adjacent house doorways keep their original geometry.
 
 ## Selection and independent checks
 
@@ -35,8 +36,7 @@ roof height or adjacent house doorway changes.
    approach axes. The garage case requires a single stronger paved end,
    usable width and depth, a low apron with hard surface at the inner and
    outer samples, and no conflicting mapped use. Four of these 78 aprons
-   also have a nearby mapped vehicle lane. No inference extends across
-   a public kerb.
+   also have a nearby mapped vehicle lane. An apron alone cannot request a public kerb cut.
 4. [Test the active site](../../test/yard-clearance.mjs). Require the
    new apron to clear parcel lines, buildings, fence runs, other walks
    and fixed vegetation. Sample the painted surface at the sill, centre
@@ -80,3 +80,71 @@ node test/yard-doors.mjs
 [Source credits](../../public/credits.txt) cover the mapped outlines,
 streets and Auckland surveys. The derived database is available under
 ODbL 1.0. No additional source imagery is distributed.
+
+## Continuing to a road or lane
+
+Review the 78 turned garage doors in the frame of each new opening.
+Of these, 25 lack a usable nearby road or lane within 40 m. Other
+possible connections run into neighbouring parcels, fences or plants,
+or have no clearly paved approach. A pale patch in front of a shutter
+alone does not determine where a vehicle crosses the footpath.
+
+The [survey table](../../src/auckland/architecture-turnout-data.js)
+records six reviewed continuations. Measure U along the wall in the
+direction (nz, −nx) and V outward along (nx, nz), both from the centre
+of the aperture. Each record holds the opening checksum, mapped way,
+way checksum, destination (1 street, 2 private lane), length of the
+initial slab and any further sections. A section holds the start U,V,
+end U,V, half width and surface (1 concrete, 2 aggregate). Dimensions
+are in cm. The working kerb contact follows the actual carriageway
+polygon. Internal sections reserve space along their full width for
+fences, plants and parking. Only the final street crossing drops a kerb.
+
+| Site | Evidence for the connection |
+| --- | --- |
+| Vera Road 3709511 | Aerial sheet BA31_1000_3832 shows the concrete turning to the road about 9 m beyond the garage. The planted edge beside it can stay. |
+| Solar Road 3664677 | BA31_1000_4628 shows a broader turnout with a light strip on one side of the darker court. |
+| Vina Place 2612658 | A narrow diagonal band meets a full-width break along the verge. It runs through the opening below the higher fence returns. |
+| Larnoch Road 3736913 | The paved strip turns toward a crossing about 17.5 m from the beginning of the front-boundary chord. The crossing estimate on that chord supports the same position. |
+| Harbutt Avenue area 4016276 | An extra 66 cm of paving runs onto the existing private lane. |
+| Botany Road and Union Road 4134792 | BA32_1000_4532 shows the broad court and its continuation past the rear wall. The same site in 2010–11 also has a vehicle on that court. A hedge and intact grass berm face Union Road. Access follows the observed strip to Botany Road. |
+
+The optional point check uses [Auckland 2024 Part 1](https://doi.org/10.5069/G9HH6H8T)
+on BA32_4532. Median intensities of single ground returns on flight line
+2199 were 2,126 in the open court, 1,891 by the rear wall and 2,125 at
+the bend. The patch of lawn returned 3,905, the Union Road verge 4,163
+and the road 987. Under the trees 69 ground returns supported the
+approach. The 33 single returns had a median of 1,940. No points fell
+between 35 cm and 2.12 m above local ground in the tested corridor.
+Coverage thins under the tree crown, so the final bend, crossing and
+surface are estimates. The first 12.67 m of the Union Road frontage
+yielded 204 elevated samples within 90 cm of the boundary, with a
+median height of 2.93 m. A clipped hedge represents this observed edge.
+The [survey record](../../src/auckland/streetscape-laser-runs.js)
+requires both the original plan and the unchanged parcel chord.
+
+The plan, widths and surface classes are visual interpretations. They
+do not establish legal access or how a car can manoeuvre. The test
+walks the rendered surface and checks openings, vegetation, dropped
+kerbs and barriers, including the far end of the longest strip.
+
+Run the following from the project root. After the route test, export
+the geometry and use Python to remeasure the surveyed portions.
+The optional last command requires SciPy and laspy with lazrs. Use the
+[public classified tile](https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_4532.laz).
+
+```sh
+node test/turnout.mjs
+node scripts/auckland/turnout-rows.mjs > "$WORK/routes.jsonl"
+python3 scripts/auckland/turnouts.py "$WORK/routes.jsonl" "$SURVEY"
+python3 scripts/auckland/turnouts.py "$WORK/routes.jsonl" --laser "$LAS/CL2_BA32_2024_1000_4532.laz"
+```
+
+The script measures the added strips once, excluding the original
+apron and a 13 cm edge margin. The two groups give paving and
+near-ground returns. Each reports matching and total cells, then the
+same counts on the original one-fifth subset. Across all six,
+692 of 764 colour samples are consistent with paving and 254 of 278
+surface returns lie near ground. The subset gives 140 of 153 and 48 of
+53 respectively. Manual review included the same imagery. These are
+consistency checks on the chosen alignments.

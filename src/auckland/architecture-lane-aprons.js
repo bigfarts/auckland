@@ -1,18 +1,20 @@
-// Short private connections only. Keep the surveyed entrance, lane,
-// parcel layout and public kerbs independent of the garden frontage.
+// Keep private links separate from garden frontage. Only a measured
+// approach to a public street can request a kerb crossing.
 import {frontage} from './architecture-front.js'
 import {structureStamp,laneStamp} from './architecture-plan-stamp.js'
 import {vehicleAccess,usableRoad} from './streetscape-verge.js'
 import {trunkInPath} from './vegetation-measured.js'
+import {yardTurnout} from './architecture-turnouts.js'
 import yardDoors from './architecture-yard-doors.js'
 import approaches from './architecture-entry-bays.js'
 import aprons from './architecture-lane-apron-data.js'
 
 export function laneLinks(b,m,record=aprons.get(m.id)){
   if(!record){
-    if(!approaches.has(m.id)&&!(m.r[6]===9&&yardDoors.get(m.id)?.[1]>=0))return
+    const yard=m.r[6]===9&&yardDoors.get(m.id)
+    if(!approaches.has(m.id)&&!(yard?.[1]>=0))return
     const pad=frontage(b,m)?.approach
-    if(pad)return [pad]
+    if(pad)return (yard&&yardTurnout(b.region,m.id,pad,yard[0]))||[pad]
     return
   }
   const [stamp,service,source,face,...runs]=record
