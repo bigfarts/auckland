@@ -1,6 +1,7 @@
 import {shade} from '../mesh.js'
 import {clamp} from './world.js'
 import {elevationUV} from './architecture-elevation.js'
+import {roomUV} from './architecture-survey-wall.js'
 
 // A panel keeps its measured outer dimensions. The sash sits at the
 // back of the opening. Split lights can change count across a transom.
@@ -10,7 +11,9 @@ function insert(w,q,f,l,r,sill,head,back,jamb){
   const frame=p.frame,dark=shade(frame,.54)
   const tint=f.door?0x373837:f.stock!=null?0x3d4241:0x343d42
   const count=f.below
-  const tex=elevationUV(f.stock!=null?16+f.stock:24,p.salt+f.i,1,count)
+  // Explicit shop and lobby inventories stay with their own openings.
+  const tex=f.stock!=null?elevationUV(16+f.stock,p.salt+f.i,1,count):
+    roomUV(p.salt+f.i,width,head-sill,p)
   b.face('urbanGlass',tint,pos(l,sill,back),pos(r,sill,back),pos(r,head,back),pos(l,head,back),
     tex,[.54,.54,.827,.827])
   if(b.level>=2)return

@@ -212,7 +212,7 @@ fn homeLayer(id: f32, metres: vec2f, footprint: f32) -> vec4f {
 // and reception desks from the same atlas. All planes are in metres.
 export const roomSurfaces=`
 fn roomSurfaces(origin: vec2f, slope: vec2f, extent: vec3f, stop: f32, vertical: bool,
-        apartment: bool, tenant: f32, pixel: f32) -> vec4f {
+        apartment: bool, classroom: bool, tenant: f32, pixel: f32) -> vec4f {
     // A partition turns the ray onto a side wall. Reproject along depth
     // there so that shelves stay attached as the camera passes the pane.
     let flip = select(-1f, 1f, tenant < 0.531f);
@@ -230,7 +230,16 @@ fn roomSurfaces(origin: vec2f, slope: vec2f, extent: vec3f, stop: f32, vertical:
         // Keep screens and cabinetry on one wall. One side return is
         // painted; the other has a doorway or the narrow bookcase only.
         var coverage = 1f;
-        if (side) {
+        if (classroom) {
+            // The board occupies a single wall. Scale it in metres so
+            // the clock remains round in narrow or angled openings.
+            plan = 16f;
+            let onSide = tenant < 0.327f;
+            let visible = side == onSide && (!side || hit.x * flip > 0f);
+            let span = select(extent.x, 0.5f * extent.z, side);
+            x = 2.56f * flip * across * span / extent.y + 0.17f * offset;
+            coverage = select(0f, 1f - smoothstep(2.31f, 2.54f, abs(x)), visible);
+        } else if (side) {
             if (hit.x * flip < 0f) {
                 coverage = 0f;
             } else if (apartment) {
@@ -246,7 +255,8 @@ fn roomSurfaces(origin: vec2f, slope: vec2f, extent: vec3f, stop: f32, vertical:
         }
         var colour = mix(vec3f(0.262f, 0.233f, 0.217f), vec3f(0.422f, 0.444f, 0.43f), vec3(tenant));
         if (coverage > 0f) {
-            let sampleM = vec2f(x, select(0.518f + 1.94f * y, 2.51f * y, apartment));
+            let v = select(0.518f + 1.94f * y, 2.51f * y, apartment);
+            let sampleM = vec2f(x, select(v, 2.56f * y, classroom));
             let rear = homeLayer(plan, sampleM, pixel);
             colour = mix(colour, rear.xyz, vec3(coverage));
         }
@@ -268,7 +278,7 @@ fn roomSurfaces(origin: vec2f, slope: vec2f, extent: vec3f, stop: f32, vertical:
         // Some suites have the seat without the tall plants at the ends.
         let span = select(2.47f, 1.432f, apartment && offset < 0.118f);
         if (abs(x) < span && y < 2.38f) {
-            let office = select(8f, 13f, tenant > 0.357f);
+            let office = select(select(8f, 13f, tenant > 0.357f), 17f, classroom);
             let sofa = apartment && suite == 1f && tenant < 0.579f;
             let plan = select(office, select(59f, 58f, sofa), apartment);
             let seat = homeLayer(plan, vec2f(x, y), pixel);

@@ -1,7 +1,7 @@
 import {shade} from '../mesh.js'
 import {clamp} from './world.js'
 import {inventory} from './architecture-arcades.js'
-import {elevationUV} from './architecture-elevation.js'
+import {roomUV} from './architecture-survey-wall.js'
 
 const opening=(u,width,sill,head,fields={})=>({u,l:u-width*.5,r:u+width*.5,sill,head,...fields})
 const named=unit=>unit?.label?.name
@@ -95,7 +95,7 @@ export function skylights(w,q){
   const bronze=0x8e8068,oxide=0x36312d
   for(const [a,c,y,h,n,k] of q.clerestories??[]){
     const l=a+.183,r=c-.183,v=h-.249
-    const tex=elevationUV(24,w.p.salt+n,1,n)
+    const tex=roomUV(w.p.salt+n,r-l,v-y,w.p)
     b.face('urbanGlass',0x363532,pos(l,y),pos(r,y),pos(r,v),pos(l,v),tex,[.55,.55,.821,.821])
     band(a,l,y,h,.091,-.292,bronze)
     band(r,c,y,h,.091,-.292,bronze)

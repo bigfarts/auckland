@@ -1564,6 +1564,14 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
     // the continuous UV. Keep divisions at bay boundaries deterministic.
     let form = round(fragmentIn.elevation.z);
     var salt = round(fragmentIn.elevation.w);
+    // These two window forms are cut into measured walls. Decode
+    // their room use before deriving light and blind variation.
+    let institution = (form == 2f || form == 3f) && salt < 0f;
+    let hall = institution && salt < -512f;
+    let classroom = institution && !hall;
+    if (institution) {
+        salt = -salt - select(1f, 513f, hall);
+    }
     var suiteSkin = 0f;
     if ((form == 5f || form == 6f) && salt < 0f) {
         suiteSkin = floor((-salt - 1f) / 236f) + 1f;
@@ -1934,12 +1942,18 @@ ${Shading.distanceFade}
             // on both sides even for a half-width light on a return wall.
             frontage = max(1.08f, 3.17f * pitch2.x);
         }
+        if (hall) {
+            frontage = max(frontage, 9.5f * pitch2.x);
+        }
         let halfWidth = frontage * 0.5f;
         var depth: f32;
         if (retail) {
             depth = 3.897f + 2.493f * key;
         } else {
             depth = select(4.24f, 3.27f + 1.11f * tenant, apartment);
+        }
+        if (hall) {
+            depth = 8.6f + 4.3f * tenant;
         }
         var roomChoice: f32;
         if (retail) {
@@ -2105,9 +2119,6 @@ ${Shading.distanceFade}
                     stock = 50f + form - 41f;
                 }
             }
-            if (form == 24f && (flank > 0.5f || key < 0.134f)) {
-                stock = select(0f, 1f, key > 0.546f);
-            }
             if (parts > 0.56f) {
                 if (stock == 1f || stock == 7f || stock == 20f) {
                     backUV.x += 0.4f;
@@ -2130,7 +2141,13 @@ ${Shading.distanceFade}
                 let extent = select(104f, 96f, sourceBay > 3.5f);
                 backUV.x = (104f * sourceBay + 1.9f + (extent - 3.8f) * fract(rack)) / 512f;
             }
-            let rear = fittings(stock, backUV);
+            var rear = fittings(stock, backUV);
+            if (form == 24f && flank > 0.5f) {
+                // The board is at the end of the classroom. Its side
+                // returns are painted, never a retail inventory.
+                rear = vec4f(vec3f(0.354f, 0.359f, 0.333f) *
+                    (0.73f + 0.42f * smoothstep(-0.42f, 0.31f, wall.y)), 1f);
+            }
             var frontTile: f32;
             if (form >= 24f) {
                 frontTile = layers + 1f;
@@ -2329,7 +2346,7 @@ ${Shading.distanceFade}
                     spill *= revealLight * (0.694f + 0.338f * fill + 0.658f * beam);
                 }
                 shutter = fabric * (pleatM * spill);
-            } else {
+            } else if (!hall) {
                 let roll2 = mix(0.31f * panel + 0.54f * tenant, 0.1f + 0.86f * row, 0.46f) * smoothstep(0.29f,
                     0.619f, tenant);
                 let cloth = band(blind.y - (0.468f - roll2 * 0.84f), aa.y);
@@ -2363,10 +2380,18 @@ ${Shading.distanceFade}
             }
 
             let detail = 1f - smoothstep(0.081f, 0.177f, pix);
-            if (detail > 0f && coverM < 0.998f) {
+            if (hall) {
+                // Light spill into a deep, open room. Leave the glazing
+                // reflection intact and omit small-office fixtures.
+                lamp = 0f;
+                roomLight = vec3f(0.024f, 0.022f, 0.019f) *
+                    (0.22f + 0.54f * fill + 0.36f * beam) *
+                    (0.97f - 0.45f * floorHit - 0.32f * ceiling);
+                nightFinish = vec3f(0.357f, 0.313f, 0.254f);
+            } else if (detail > 0f && coverM < 0.998f) {
                 let vertical = ceiling + floorHit < 0.5f;
                 let plan = fract(tenant + row * 0.667f + bay.y * 0.379f + key * 0.412f);
-                let surfaces = roomSurfaces(anchor, travel, depthM, journey, vertical, apartment, plan, pix);
+                let surfaces = roomSurfaces(anchor, travel, depthM, journey, vertical, apartment, classroom, plan, pix);
                 let weight = vec3(surfaces.w * detail);
                 let indirect = vec3f(0.002f) + surfaces.xyz * select(0.146f, 0.106f, apartment);
                 roomLight = mix(roomLight, indirect, weight);

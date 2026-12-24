@@ -2,13 +2,19 @@ import {shade} from '../mesh.js'
 import {clamp} from './world.js'
 import {elevationUV} from './architecture-elevation.js'
 
-// Use only the clear area of a furnished bay. The surrounding reveal
-// and sash are already modelled. Form 24 would also paint a shop aisle.
-export function roomUV(seed,width,height){
-  const wide=width>height*1.27
-  const x=(wide?2:3)*512,y=(seed&511)*128
-  const l=x+(wide?.032:.153),r=x+(wide?.968:.847)
-  const bottom=y+(wide?.282:.131),top=y+(wide?.788:.899)
+// The reveal, sash and meeting rail are modelled in metres. Sample
+// only the clear opening inside a furnished bay. Preserve its scale
+// on narrow or short lights instead of shrinking the room to fit.
+export function roomUV(seed,width,height,p){
+  const wide=width>height*1.27&&height<2.12
+  // Negative tags are local to forms 2 and 3. Reserve one bank for
+  // teaching rooms and the other for assembly halls and churches.
+  const salt=seed&511
+  const tag=p?.kind===8||p?.hall?-513-salt:p?.teaching?-1-salt:salt
+  const x=(wide?2:3)*512+.5,y=tag*128+(wide?.535:.515)
+  const u=Math.min(wide?.468:.347,width*.157)
+  const v=Math.min(wide?.253:.384,height*.151)
+  const l=x-u,r=x+u,bottom=y-v,top=y+v
   return [l,bottom,r,bottom,r,top,l,top]
 }
 
@@ -102,7 +108,10 @@ export function facade(b,e,p,inset=0){
     if(alcove||far)fill(l-.004,r+.004,bottom-.004,head+.004,back,unlit,'paint')
     else{
       const count=options.lights??clamp(Math.round(w/(old?.905:1.122)),1,9)
-      const tex=options.room?roomUV(seed,w,H):elevationUV(door?16:24,seed,1,count)
+      // A generic display also shows retail stock on its side walls.
+      // Reserve it for low commercial openings and the fitted portals.
+      const room=options.room||p.kind===7||p.kind===8||!door&&sill>p.base+2.75
+      const tex=room?roomUV(seed,w,H,p):elevationUV(door?16:24,seed,1,count)
       b.face('urbanGlass',0x333a3b,pos(l,bottom,back),pos(r,bottom,back),
         pos(r,head,back),pos(l,head,back),tex,[.66,.66,round?.62:.93,round?.62:.93])
       if(b.level<2){
