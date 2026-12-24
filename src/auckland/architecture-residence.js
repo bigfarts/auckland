@@ -1,4 +1,5 @@
 import {nativeRoofs} from './architecture-native.js'
+import {continuousRoof} from './architecture-stack-survey.js'
 import {fitLeaf} from './architecture-lintels.js'
 import {appearanceFor} from './architecture-appearance.js'
 import {mappedWall} from './architecture-house-wall.js'
@@ -143,6 +144,7 @@ function chimney(b,m,lines,skin,p){
   const x=measured?m.s.x+measured[1]*.1:u*c-v*s,z=measured?m.s.z+measured[2]*.1:u*s+v*c
   if(!within(m.r[1],x-m.s.x,z-m.s.z,.1)||lines.some(e=>nearSegment(x,z,e.x,e.z,e.u,e.v)<.94)||
      m.r[11]?.some(path=>within(path,x-m.s.x,z-m.s.z,.1)))return
+  if(!measured&&!skin.distance&&continuousRoof(m,x,z))return
   if(skin.distance){
     const side=skin.distance(x,z)
     if(Math.abs(side)<.879||!measured&&side<0)return
