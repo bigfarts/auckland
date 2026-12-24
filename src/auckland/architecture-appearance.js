@@ -1,4 +1,4 @@
-import {nativeRoofs} from './architecture-native-data.js'
+import {nativeRoofs} from './architecture-native.js'
 import {paints,mixed,ribs} from './architecture-appearance-data.js'
 
 // RGB values are unlit survey inputs in the same space as m.r[5].

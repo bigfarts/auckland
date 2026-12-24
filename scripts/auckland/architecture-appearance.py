@@ -480,10 +480,10 @@ def spectral():
 fx, fz, mag, take, win = spectral()
 
 
-def texture(root, source, k, step=26, min_inband=0):
+def texture(root, source, k, step=26, min_inband=0, field=None):
     img = source.chip(*k)
     x, z = corner(*k)
-    data = slope_field(root, x, z)
+    data = slope_field(root, x, z) if field is None else field
     g = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY).astype("f")
     hp = g - cv2.GaussianBlur(g, (0, 0), 1.15)
     for v in range(32, 481, step):

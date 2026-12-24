@@ -1,4 +1,4 @@
-import {nativeRoofs} from './architecture-native-data.js'
+import {nativeRoofs} from './architecture-native.js'
 import {fitLeaf} from './architecture-lintels.js'
 import {appearanceFor} from './architecture-appearance.js'
 import {surveyTone} from './architecture-colour.js'

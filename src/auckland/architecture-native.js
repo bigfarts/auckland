@@ -1,5 +1,16 @@
-import {nativeRoofs,nativeRanges} from './architecture-native-data.js'
+import {nativeRoofs as original,nativeRanges as pages} from './architecture-native-data.js'
+import {courseRoofs,courseRanges} from './architecture-courses-data.js'
 import {shapeHash} from './architecture-clearance.js'
+
+// Keep the first survey intact. Additional course measurements change
+// only covering and repeat. Reject a different generation of a packed page.
+export const nativeRoofs={...courseRoofs,...original}
+export const nativeRanges={...pages}
+for(const [key,extra] of Object.entries(courseRanges)){
+  const prior=pages[key]
+  if(!prior)nativeRanges[key]=extra
+  else if(prior[0]===extra[0]&&prior[1]===extra[1])nativeRanges[key]=prior.concat(extra.slice(2))
+}
 
 // tx,tz is the horizontal constant-height direction, across each sheet.
 // Positive pitches are rib spacings in mm, negative ones are tile laps.

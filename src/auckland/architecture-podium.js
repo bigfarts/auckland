@@ -1,4 +1,4 @@
-import {nativeRoofs} from './architecture-native-data.js'
+import {nativeRoofs} from './architecture-native.js'
 import {hash,noise,within} from './world.js'
 import {frame} from './architecture-frame.js'
 import {terrace,openDeck} from './architecture-terraces.js'

@@ -6,8 +6,9 @@ import {gunzipSync} from 'node:zlib'
 import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
 import {homes} from '../src/auckland/homes.js'
-import {nativeRoofs,nativeRanges} from '../src/auckland/architecture-native-data.js'
-import {nativeProjection,finishPackedRoofs} from '../src/auckland/architecture-native.js'
+import {nativeRoofs as original} from '../src/auckland/architecture-native-data.js'
+import {courseRoofs} from '../src/auckland/architecture-courses-data.js'
+import {nativeProjection,finishPackedRoofs,nativeRoofs,nativeRanges} from '../src/auckland/architecture-native.js'
 import {appearanceFor} from '../src/auckland/architecture-appearance.js'
 import {mixed,paints} from '../src/auckland/architecture-appearance-data.js'
 import {shapeHash} from '../src/auckland/architecture-clearance.js'
@@ -43,6 +44,10 @@ for(const [key,record] of Object.entries(nativeRoofs)){
   stats.roofs++
 }
 assert(stats.tile&&stats.iron&&stats.axis&&stats.colour)
+for(const [id,q] of Object.entries(courseRoofs)){
+  assert(!original[id])
+  assert(q.length<=2,'Unexpected colour change '+id)
+}
 for(let mm=176;mm<=242;mm++){
   const project=nativeProjection([mm],.8,.6,1.2)
   for(let i=-112;i<=112;i++){
@@ -108,7 +113,8 @@ for(const [id,q] of Object.entries(nativeRoofs))assert.equal(ranges.has(+id),pac
 
 if(process.argv[2]){
   const report=JSON.parse(readFileSync(process.argv[2]))
-  assert.equal(report.length,stats.roofs)
+  const checked=process.argv.includes('--courses')?courseRoofs:original
+  assert.deepEqual(new Set(report.map(q=>String(q[1]))),new Set(Object.keys(checked)))
   const atlas=district()
   let previous
   for(const [key,id,kind,mm,axis,tint,,,,audit,x,z,,,,swatch,,,near,far] of report){
