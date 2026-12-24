@@ -1,16 +1,18 @@
 // Close and distant instances share the same 2 cm stem coordinates.
 // Match the original footprint before shrinking it. This also prevents
 // narrowing an already corrected regional page a second time.
+import {altoPages} from './vegetation-alto-data.js'
 import {spreadPages} from './vegetation-spread-data.js'
 
 const seen=new Map()
 function page(i,j){
   const key=i*1024+j
   if(seen.has(key))return seen.get(key)
-  const text=spreadPages[i+'_'+j]
+  const id=i+'_'+j
   let cells
-  if(text){
-    cells=new Map()
+  for(const text of [spreadPages[id],altoPages[id]]){
+    if(!text)continue
+    cells??=new Map()
     const bits=atob(text)
     const word=n=>bits.charCodeAt(n)+256*bits.charCodeAt(n+1)
     for(let n=0;n<bits.length;n+=8){
@@ -24,7 +26,7 @@ function page(i,j){
 }
 
 const signature=(h,x,z)=>h+(x<<8)+(z<<16)
-const scale=entry=>entry&0x4000000?.9:.8
+const scale=entry=>entry&0x8000000?.7:entry&0x4000000?.9:.8
 const forms=['road-verge','road-plane','road-lime']
 
 // A hedge, a roof edge or the next tree can inflate the apparent radius
@@ -33,9 +35,11 @@ const forms=['road-verge','road-plane','road-lime']
 export function surveyedSpread(t,treeForm){
   if(!t.raised||!t.beside||t.kind!==0||t.h<4.9||t.h>=13||t.form||t.tagged||
       t.reference||t.grove||t.berm||t.avenue||t.pit!==undefined||t.vault!==undefined||t.well)return t
-  const x=Math.round(t.x*50),z=Math.round(t.z*50)
-  const i=Math.floor(x/60000),j=Math.floor(z/60000)
-  const entry=page(i,j)?.get((x-i*60000)*65536+(z-j*60000))
+  const i=Math.floor(t.x/1200),j=Math.floor(t.z/1200)
+  // Match canopy-records.mjs exactly, including half cells on negative
+  // coordinates. Rounding the world coordinate first can shift a stem.
+  const x=Math.round((t.x-i*1200+24)*50)-1200,z=Math.round((t.z-j*1200+24)*50)-1200
+  const entry=page(i,j)?.get(x*65536+z)
   if(!entry||(entry&0xffffff)!==signature(Math.round(t.h*4),Math.round(t.rx*10),Math.round(t.rz*10)))return t
   if(treeForm(t)!==forms[entry>>24&3])return t
   const f=scale(entry),fittedAxes=t.fittedAxes?.slice()

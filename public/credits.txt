@@ -854,6 +854,10 @@ https://at.govt.nz/media/807660/ATCOP-Drawing-set-Chapter-17-Road-Drainage.pdf#p
 Driveway positions use mapped access lines and strips of hard surface in the aerial photos. The estimates leave room for mapped footpaths. Low screens under trees use repeated elevations in the 2024 point clouds. Additional tall garden trees follow distinct canopy peaks with clearance from houses and other stems. The trunk positions, species, gate type, surfacing, garage openings and property access are reconstructions.
 Garden groups and fence openings are estimates based on the LINZ colour imagery and surface heights credited above. Additional footpaths use mapped alignments, aerial surface evidence and terrain slopes. Their widths and joins are reconstructed.
 Small street trees are inferred from the LINZ 1 m surface heights and 60 cm samples of the urban aerial photos above. Crown sizes and the mix of deciduous and evergreen forms are estimates. A check on Bungalow Avenue in Point Chevalier used 2024 laser tile BA31_1000_3742 and KartaView contributor 40982’s frame 5 in sequence 3594877.
+Selected street crown widths and shared trunk proportions use derived estimates from ALTO (Aotearoa Long-term Tree Observatory), Better Places Lab, University of Auckland, release 6.5, CC BY 4.0. Built from LINZ LiDAR and aerial imagery (CC BY 4.0). ALTO's trunk diameter and position models were fitted or trained on Auckland Council's 2025 street-tree scans. The viewer uses estimated dimensions and retains the original stem positions. It contains no Council scan measurements.
+https://alto.org.nz/
+https://doi.org/10.5281/zenodo.25375627
+https://creativecommons.org/licenses/by/4.0/
 Street photographs from KartaView contributors, 2019–20, CC BY-SA 4.0. Used to compare summer and winter verge colours, shade under trees, road contrast and edge wear. The simulation estimates moisture from local survey colour and time of year. No street photos are redistributed.
 KartaView contributor 40982
 https://kartaview.org/details/3594877/5

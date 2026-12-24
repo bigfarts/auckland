@@ -2,7 +2,7 @@
 // resolution of the regional irradiance grid. Keep the real sun shadow
 // independent. Each little footprint follows the supporting triangles.
 import {groundHugging,contactStride as fields} from './vegetation-habits.js'
-import {species,trunkSize} from './vegetation-species.js'
+import {species,trunkSize,fittedGirth} from './vegetation-species.js'
 import {gardenWalls} from './vegetation-hedgerows.js'
 import {trunkMargin,fenceClearance} from './vegetation-root-edge.js'
 import {clamp} from './world.js'
@@ -141,7 +141,8 @@ export function plantContacts(site,trees){
     // only. A ground-level pot also supplies its measured base radius.
     if(t.wet||t.deck&&!t.vessel?.r||t.form==='nest'||t.y<.076)continue
     const width=Math.sqrt(t.rx*t.rz)
-    const diameter=trunkSize(t),stem=width*diameter*.61
+    // Keep the same conservative kerb constraints as the ground mask.
+    const diameter=trunkSize(t),stem=width*fittedGirth(t,diameter)*.61
     const rock=t.form==='basalt'||t.form==='stone'
     const shrub=dense.has(t.form||species(t)),low=groundHugging.has(t.form)
     if(!stem&&!shrub&&!low&&t.h<(rock?.311:b.quality?.622:1.497))continue

@@ -1,6 +1,7 @@
 // A growth model is shared by all three distances. Shooting positions,
 // attachment points, and bends are fixed once, before mesh simplification.
 import * as T from '../../vendor/three/three.module.js'
+import {streetGirth} from './vegetation-habits.js'
 import {grownForks} from './vegetation-callus.js'
 import {streetStandard} from './vegetation-saplings.js'
 import {scaffoldTree,raiseCanopy,groupedCanopy} from './vegetation-ramification.js'
@@ -322,10 +323,36 @@ function seatSpray(p,first,floor,v,slide,shape,extent){
   }
 }
 
+// The largest crowns used to inflate the bole in proportion to the full
+// canopy width. Narrow the shared shell about its own curved centreline,
+// including its root flare, and ease back out through the first forks.
+// This stops below even the lowest leaves of the coarse models. Every
+// distance, including shadow geometry, uses exactly the same transform.
+function taperStreetStem({p,n},axis,girth){
+  const start=2.13,end=3.72
+  for(let i=0;i<p.length;i+=3){
+    const y=p[i+1]
+    if(y>=end)continue
+    let j=1
+    while(j<axis.length-1&&axis[j].y<y)j++
+    const a=axis[j-1],b=axis[j],dy=b.y-a.y
+    const dx=(b.x-a.x)/dy,dz=(b.z-a.z)/dy
+    const x=p[i]-a.x-dx*(y-a.y),z=p[i+2]-a.z-dz*(y-a.y)
+    const t=Math.max(0,(y-start)/(end-start))
+    const f=(1-girth)*(1-t*t*(3-2*t)),df=6*(1-girth)*t*(t-1)/(end-start)
+    p[i]-=x*f;p[i+2]-=z*f
+    // Inverse transpose of the same taper and lateral shift.
+    const u=n[i],v=n[i+2],h=n[i+1]*(1-f)+u*(x*df-dx*f)+v*(z*df-dz*f)
+    const unit=127/Math.max(1,Math.hypot(u,v,h))
+    n[i]=Math.round(u*unit);n[i+1]=Math.round(h*unit);n[i+2]=Math.round(v*unit)
+  }
+}
+
 export function crown(form,level,cache,profile){
   if(!cache.has(form))cache.set(form,tree(form))
   const model=cache.get(form)
   const {limbs,cfg}=model
+  const girth=cfg.lifted?streetGirth(cfg.form):1
   const clusters=level===2&&model.tips?groupedCanopy(model):model.clusters
   const reserve=model.shoots.length*(cfg.atlas===3?30:cfg.atlas===0?14:18)
   const bark=new Surface(),leaves=level?new Surface():new DenseLeaves(reserve,cfg.atlas<2?4:3)
@@ -349,6 +376,14 @@ export function crown(form,level,cache,profile){
       if(!deciduous||branch.rank>2&&(branch.terminal||branch.r[0]<=.0143))continue
     }
     const m=links?coarseBranch(branch,links,deciduous):branch
+    if(level===2&&girth<1&&m.rank===0&&m.path.length===3){
+      // Retain one diameter below the fork. A straight line from the
+      // buried flare to the fork would thicken the whole distant stem.
+      m.path.splice(1,0,branch.path[4])
+      // A pentagonal ring needs a larger radius to enclose a circle’s area.
+      const angle=2*Math.PI/5
+      m.r.splice(1,0,branch.r[4]*Math.sqrt(angle/Math.sin(angle)))
+    }
     if(level===2&&m.rank>1){
       wire(bark,m,2,support)
       continue
@@ -432,6 +467,7 @@ export function crown(form,level,cache,profile){
   }
   const g=shootVolume(leaves.geometry(),form,cache.get(form))
   if(!level)g.setAttribute('shootRoot',leaves.shootRoots())
+  if(girth<1)taperStreetStem(bark,limbs[0].path,girth)
   const timber=bark.geometry(),finish=finishFor(form==='pineGrove'?'pine':form)
   if(finish==='Plane'){
     const ids=new Uint8Array(timber.attributes.position.count)

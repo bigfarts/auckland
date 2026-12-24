@@ -24,7 +24,7 @@ import {stationGrasses} from './vegetation-rail.js'
 import {plantContacts} from './vegetation-contact.js'
 import {treePacket,treeForm} from './vegetation-packet.js'
 import {tallTreeHeight} from './vegetation-habits.js'
-import {trunkSize} from './vegetation-species.js'
+import {trunkSize,fittedGirth} from './vegetation-species.js'
 import {understory,perchedAstelia,frontGardens} from './vegetation-understory.js'
 import {PlantingSite,resolvedTrees} from './vegetation-sites.js'
 
@@ -90,9 +90,9 @@ export function treesIn(b,pack=false){
     const diameter=trunkSize(tree)
     const island=b.level<2&&parkingGarden(site,corrected)
     if(diameter*Math.min(rx,rz)>.2&&b.level<2){
-      const lean=Math.min(.133,1.08/h)
-      b.hit(x+dx*lean,z+dz*lean,rx*diameter,rz*diameter)
-      if(!island&&!corrected.wet&&!corrected.grove&&!corrected.deck&&!corrected.market&&!corrected.well&&corrected.pit===undefined)plantingBed(site,x,z,Math.min(1.391,.13+1.27*Math.sqrt(rx*rz)*diameter),corrected.key,true)
+      const lean=Math.min(.133,1.08/h),girth=fittedGirth(tree,diameter)
+      b.hit(x+dx*lean,z+dz*lean,rx*girth,rz*girth)
+      if(!island&&!corrected.wet&&!corrected.grove&&!corrected.deck&&!corrected.market&&!corrected.well&&corrected.pit===undefined)plantingBed(site,x,z,Math.min(1.391,.13+1.27*Math.sqrt(rx*rz)*girth),corrected.key,true)
     }
     leafFall(site,tree)
     if(tree.well)treeGrate(site,{...tree,pit:1.042,yaw:tree.well.yaw})

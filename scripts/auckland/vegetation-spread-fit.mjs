@@ -8,22 +8,34 @@ import {PlantingSite,resolvedTrees} from '../../src/auckland/vegetation-sites.js
 import {originalTree} from '../../src/auckland/forest.js'
 import {crown} from '../../src/auckland/vegetation-growth.js'
 import {treePacket} from '../../src/auckland/vegetation-packet.js'
+import {spreadPages} from '../../src/auckland/vegetation-spread-data.js'
 import {within} from '../../src/auckland/world.js'
 
 const {world,area}=district(),models=new Map(),shoots=new Map()
 const data=readFileSync(process.argv[2])
+// An optional ALTO index supplies 0.5 m peaks, equivalent diameters and
+// immediate neighbours. Do not refit a previously corrected street tree.
+const crowns=process.argv[3]?readFileSync(process.argv[3],'utf8').trim().split('\n').map(JSON.parse):null
 const sites=new Map()
-const size=33*33,stride=12+4*size
+const diameter={'road-plane':8.06,'road-lime':7.44,'road-verge':7.46}
+const prior=new Set()
+if(crowns)for(const [id,code] of Object.entries(spreadPages)){
+  const page=Buffer.from(code,'base64')
+  for(let i=0;i<page.length;i+=8)prior.add(id+','+page.readUInt32LE(i))
+}
+const size=33*33,stride=(crowns?0:12)+4*size
+if(crowns&&crowns.length*stride!==data.length)throw Error('Unmatched crowns')
 if(data.length%stride)throw Error('Incomplete survey')
 for(let k=0;k<data.length;k+=stride){
-  const x=data.readFloatLE(k),z=data.readFloatLE(k+4),key=data.readUInt32LE(k+8)
+  const tree=crowns?.[k/stride]
+  const [x,z,key]=tree?[...tree.source,tree.k]:[data.readFloatLE(k),data.readFloatLE(k+4),data.readUInt32LE(k+8)]
   const page=Math.floor(x/1200)+'_'+Math.floor(z/1200)
   if(!sites.has(page))sites.set(page,new Map())
   const list=sites.get(page),ox=Math.floor(x/60)*60,oz=Math.floor(z/60)*60
   const id=ox+','+oz
   if(!list.has(id))list.set(id,new Map())
   const cells=list.get(id)
-  cells.set(key,{x,z,chip:new Float32Array(data.buffer,data.byteOffset+k+12,size)})
+  cells.set(key,{x,z,tree,chip:new Float32Array(data.buffer,data.byteOffset+k+(crowns?0:12),size)})
 }
 
 function mask(site,t,m){
@@ -36,6 +48,7 @@ function mask(site,t,m){
     peers.push([u,v])
   }
   const reach=Math.max(t.rx,t.rz)+2.12
+  const centre=m.tree&&[(t.x+m.tree.peak[0])*.5,(t.z+m.tree.peak[1])*.5]
   const tags=new Int8Array(size),surface=new Float32Array(size)
   const homes=site.houses.filter(b=>b.r[6]!==11&&b.r[6]!==13&&
     b.a<t.x+reach&&b.b<t.z+reach&&b.c>t.x-reach&&b.d>t.z-reach)
@@ -48,6 +61,12 @@ function mask(site,t,m){
       const y=chip[k]-t.y
       if(!Number.isFinite(y)||chip[k]===-9999||y>1.25*h)continue
       for(const [u,v] of peers)if((u-X)**2+(v-Z)**2<=.865*r)continue ring
+      if(centre){
+        // Where the old survey merged crowns, compare cells nearer the
+        // halfway point between this root and its peak than a rival top.
+        const d=(centre[0]-X)**2+(centre[1]-Z)**2
+        for(const [u,v] of m.tree.peers)if((u-X)**2+(v-Z)**2<=d)continue ring
+      }
       for(const a of homes)if(X>=a.a&&X<=a.c&&Z>=a.b&&Z<=a.d&&within(a.r[1],X-a.s.x,Z-a.s.z,.1))continue ring
       const part=((Math.floor(X)+3*Math.floor(Z))%5+5)%5
       tags[k]=part<3?0:part-2
@@ -108,12 +127,20 @@ for(const page of [...sites.keys()].sort((a,b)=>{
       const t=originalTree(site,raw)
       const [{data:a,form}]=treePacket([t],2)
       if(!['road-plane','road-lime','road-verge'].includes(form)||t.form||t.h<4.9)continue
+      let ratio
+      if(crowns){
+        const u=Math.round((t.x-i*1200+24)*50)-1200,v=Math.round((t.z-j*1200+24)*50)-1200
+        if(prior.has(page+','+(u*65536+v))||m.tree.form!==form)continue
+        ratio=m.tree.diameter/(diameter[form]*Math.sqrt(Math.abs(a[0]*a[10]-a[2]*a[8])))
+        if(!(ratio>=.37&&ratio<=.93))continue
+      }
       tested++
       const window=mask(site,t,m)
       const previous=check(t,form,a,m,window,1)
       if(previous[0][2]<6||previous[1][2]<2||Math.min(previous[0][0],previous[1][0])<4)continue
       let best=previous,scale
-      for(const q of [.9,.8]){
+      for(const q of crowns?[.9,.8,.7]:[.9,.8]){
+        if(crowns&&q<ratio-.045)continue
         const sample=check(t,form,a,m,window,q)
         if(!improve(previous,sample))continue
         if(sample[0][1]+sample[0][3]<best[0][1]+best[0][3]){scale=q;best=sample}

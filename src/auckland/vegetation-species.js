@@ -1,3 +1,4 @@
+import {streetGirth} from './vegetation-habits.js'
 import {whorledConifer} from './vegetation-norfolk.js'
 import {islandPalm} from './vegetation-island-palms.js'
 import {palmPeak,registeredPalms} from './vegetation-palms.js'
@@ -37,6 +38,12 @@ export const compactPalm=t=>t.form==='fan'&&t.h<9.8&&Math.min(t.rx,t.rz)>.178*t.
 export function trunkSize(t){
   if(t.deck&&compactPalm(t))return .224
   return t.vault!==undefined?.122:t.avenue?.081:diameters[species(t)]||0
+}
+
+// Keep the full precautionary envelope when placing candidate trees.
+// Use the final raised form for collisions and close contact shadows.
+export function fittedGirth(t,diameter=trunkSize(t)){
+  return t.raised&&!t.bank&&!t.avenue?diameter*streetGirth(species(t)):diameter
 }
 
 // The compact crown record has only three bits for species. Where the

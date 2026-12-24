@@ -7,6 +7,11 @@ export const gardenForms=new Set([...gardenBedding,'camellia','citrus','dragon',
 export const groundHugging=new Set([...gardenBedding,'fescue','raupo','pukio','kiokio','sedge','astelia','flax','korari','iris','lily','toetoe'])
 export const leafyShrub=new Set(['creeper','shrub','sideShrub','hedge','flowers','scrub','topiary','manawa','manawaTree'])
 
+// Median modelled/meshed diameter was 0.73–0.76 in these two street
+// forms against ALTO 6.5. Apply a smaller correction to the shared
+// models. Short verge trees and measured avenue forms keep their girths.
+export const streetGirth=form=>form==='plane'||form==='lime'?.8:1
+
 // Resolve the many folds of small herbs closer to the camera than
 // high branches. The two profiles meet at a plant height of about 4.6 m.
 export const treeScale=(height,quality)=>

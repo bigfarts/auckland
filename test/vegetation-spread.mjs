@@ -5,6 +5,7 @@ import {District} from '../src/auckland/batch.js'
 import {PlantingSite,resolvedTrees} from '../src/auckland/vegetation-sites.js'
 import {fittedTree,originalTree} from '../src/auckland/forest.js'
 import {treeForm,treePacket} from '../src/auckland/vegetation-packet.js'
+import {altoPages} from '../src/auckland/vegetation-alto-data.js'
 import {spreadPages} from '../src/auckland/vegetation-spread-data.js'
 import {regionalSpread,surveyedSpread} from '../src/auckland/vegetation-spread.js'
 import {amendedCanopy} from '../src/auckland/canopy-changes.js'
@@ -13,6 +14,8 @@ import {loadChanges,treePage} from '../scripts/auckland/canopy-tables.mjs'
 
 const {area,world}=district()
 const sites=[
+  [8.5,3894.5,2241946530,.7],
+  [-2352.5,-10479.93,2311018374,.7],
   [1868.5,3117.5,388153105,.8],
   [2081.5,5685.5,1771445394,.8],
   [-961.5,4512.5,852902108,.8],
@@ -48,15 +51,18 @@ for(const [x,z,k,ratio] of sites){
 
 const changes=loadChanges()
 let expected=0,matched=0,total=0
-for(const [id,code] of Object.entries(spreadPages)){
+const addresses=new Set()
+for(const pages of [spreadPages,altoPages])for(const [id,code] of Object.entries(pages)){
   const data=Buffer.from(code,'base64')
   assert.equal(data.length%8,0)
   const [i,j]=id.split('_').map(Number)
   const cells=new Map()
   for(let n=0;n<data.length;n+=8){
     const address=data.readUInt32LE(n),shape=data[n+7]
-    assert.ok(address%65536<60000&&(address>>>16)<60000&&[0,1,2,4,5,6].includes(shape))
-    assert.ok(!cells.has(address))
+    assert.ok(address%65536<60000&&(address>>>16)<60000&&[0,1,2,4,5,6,8,9,10].includes(shape))
+    const key=id+','+address
+    assert.ok(!addresses.has(key),'Duplicate crown on '+key)
+    addresses.add(key)
     cells.set(address,n)
     total++
   }
@@ -69,7 +75,7 @@ for(const [id,code] of Object.entries(spreadPages)){
     const u=Math.round(stem[k]*50)-i*60000,v=Math.round(stem[k+2]*50)-j*60000
     const n=cells.get(u*65536+v)
     if(n===undefined||stem[k+3]*4!==data[n+4])continue
-    const factor=data[n+7]&4?.9:.8
+    const factor=data[n+7]&8?.7:data[n+7]&4?.9:.8
     for(let m=0;m<2;m++)assert.equal(spread[k+m],Math.round(data[n+5+m]*factor),id+' old regional radius')
     matched++
   }

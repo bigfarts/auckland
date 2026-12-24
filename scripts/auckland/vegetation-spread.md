@@ -52,3 +52,59 @@ measured specimens, unresolved cases and the distant stand surface retain
 their original dimensions. The correction leaves stem position, height,
 lean, seasonal family and number of leaves unchanged. It also contracts
 the corresponding estimated trunk diameter and contact footprint.
+
+## Segmented crowns and trunk proportions
+
+The second pass uses [ALTO release 6.5](https://doi.org/10.5281/zenodo.25375627)
+from the Better Places Lab, University of Auckland, under
+[CC BY 4.0](https://alto.org.nz/terms.html). Its crown segmentation
+uses LINZ LiDAR and aerial imagery. Its trunk models were trained or
+fitted on Auckland Council's 2025 street-tree scans. See the
+[ALTO method](https://alto.org.nz/v65-methods.html). The position
+and diameter estimates carry uncertainty. They are useful for
+disambiguating nearby peaks and calibrating the shared walking models.
+No register entries or individual Council scan measurements are shipped.
+
+Use the same street index as above. Set `ALTO` to a directory containing
+`akl_2026-11-06_crowns.csv.gz` and `akl_2026-11-06_estimates-v65.csv.gz`
+from the linked deposit. Use complete 2024 one-metre Auckland DSM grids
+in `DSM`, including adjacent grids along sheet boundaries. Keep extracted
+windows and the line index together in the same order.
+
+```sh
+python3 scripts/auckland/vegetation-alto.py "$WORK/trees.jsonl" "$DSM" "$ALTO" "$WORK/alto.f32" > "$WORK/crowns.jsonl"
+node scripts/auckland/vegetation-spread-fit.mjs "$WORK/alto.f32" "$WORK/crowns.jsonl" > "$WORK/extra.jsonl"
+node scripts/auckland/vegetation-spread-pack.mjs "$WORK/extra.jsonl" --alto > "$WORK/extra.js"
+diff -u src/auckland/vegetation-alto-data.js "$WORK/extra.js"
+node test/vegetation-spread.mjs --all
+node test/vegetation-girth.mjs
+node scripts/auckland/vegetation-profiles.mjs --check
+node scripts/auckland/vegetation-roots.mjs --check
+```
+
+The match requires a distinct best pairing in both directions, a likely
+broadleaf crown and consistent height. A neighbouring crown can explain
+elevated cells previously attributed to a single street tree. Mask cells
+nearer those competing peaks than the centre between the current stem and
+its matched top. Use ALTO's area-equivalent diameter as a lower bound
+with a small allowance for mesh sampling. Candidate scales are 0.9,
+0.8 and 0.7. Keep the same split and improvement tests as the first pass.
+Existing corrections and mapped or individually surveyed trees are
+excluded from this second pass.
+
+In this run 809 additional trees qualified across 640 road names.
+On the evaluation cells the footprint disagreement count fell from
+5,627 to 3,540. Pooled intersection over union rose from 0.636 to
+0.715. The count fell on 644 trees and rose on 66. These scores
+measure agreement with the same LiDAR survey that informed ALTO
+and the viewer. They cannot verify how a tree looks today.
+
+For the two raised plane and lime templates, the projected stem widths
+also exceeded ALTO's unflagged diameter estimates on comparable
+Albert-Eden street trees. Scaling the lower shell to 80% about its curved
+axis retains all branch junctions. The taper ends below the lowest leaf.
+In 853 matched cases the mean absolute difference in diameter dropped
+from 16.5 cm to 9.5 cm after both corrections. The comparison uses a
+horizontal mesh section near 1.35 m and the geometric mean horizontal
+scale of the fitted instance. It is a calibration check against a model,
+with no field verification of that relationship outside Albert-Eden.
