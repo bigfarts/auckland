@@ -1,0 +1,149 @@
+# Roof colours from the interior of each outline
+
+This supplement to the [earlier residential measurements](architecture-colour.md)
+uses the colour of the same roof across the walking mesh, light grid and
+packed skyline. It adds 36,395 matches on 1,654 sheets, including 31,223
+homes, 3,594 outbuildings and 1,578 commercial or industrial buildings.
+The prior 21,796 residential matches and the [native finish
+survey](architecture-courses.md) retain priority.
+
+A single table adds 832,063 bytes before compression, about 619 kB with
+gzip. The browser decodes records for the page in use. No new images,
+material instances or geometry are required. The normal palette draw runs
+before the measured tone is applied, so the correction cannot reseed the
+house style, joinery, door or trim.
+
+## Inputs and registration
+
+Use the checked-in `Auckland-data` archive, including the collars on the
+aerial WebP pages, and the `bad.json` and `empty.json` files from the
+[outline survey](outline-report.py). The images come from Auckland Council
+[2024–25 urban aerial photographs](https://data.linz.govt.nz/layer/121752-auckland-0075m-urban-aerial-photos-2024-2025/)
+and the adjoining NIWA 2024 rural mosaic via LINZ. Also uses the 2024
+Auckland LiDAR and NZ Building Outlines from LINZ, CC BY 4.0. Building
+uses include © OpenStreetMap contributors, ODbL. See
+[credits](../../public/credits.txt).
+
+1. Start with the current walking plans. Reserve attached housing candidates,
+   previously measured finishes, solar arrays, custom structures, plans with
+   internal courtyards or extra levels and the low-confidence outlines.
+   At `fa34122d` the inventory contained 728,899 plans, including 34,553 with
+   zero RGB and 1,078 rejected as potential foliage by the palette.
+2. Use actual pixel centres in NZTM. Five of seven interleaved pixels
+   contribute to the fit. Reserve `(column + 3 * row) % 7 >= 5`, counted
+   from the outer collar, for evaluation. Require complete colour coverage
+   inside both the 1 m and 1.8 m insets and at least 48 and 18 observations
+   respectively. Require the medians to agree within eight levels in each
+   channel. Where the 2.6 m inset has at least 16 samples, require agreement
+   there within ten. Reject mixtures of hues, large brightness spreads and
+   foliage. All three insets include shadows, bright surfaces and both slopes.
+3. Require a change of at least seven rendered levels on one channel and
+   four on average. Keep disagreements above 42 raw levels unresolved, except
+   when the original had no usable swatch. In that case require at least
+   85 samples, low spread and no foliage or extreme exposure. Narrow
+   outbuildings need a compatible prior, a 60 cm page, at least 18 samples
+   at 1 m, no foliage and a stronger hue consensus. Reject changes smaller
+   than ten displayed levels or larger than 32 raw levels in this group.
+4. Retain the existing palette transformation. On bright, consistent
+   surfaces with two near-white measurements and little clipping, preserve
+   half of the remaining contrast above 203. This gently separates pale
+   roofs that previously all mapped to the same grey. It does not identify
+   their paint brand or their material.
+5. Of 510,174 eligible plans, 39,524 received proposals. Reject 3,080
+   overlapping earlier registrations, 48 without a complete AKV2 match
+   and one separately modelled public volume. Require the original
+   swatch, owner, wall ring, complete roof triangles and plan area.
+   On load, independently verify the plan and use class, or the packed
+   page dimensions, vertices, source swatches and surface tags.
+6. The 35,794 accepted matches on the 60 cm pages and 601 on the 1.2 m
+   pages comprise 27,378 ordinary fits, 5,516 highlight adjustments,
+   3,404 narrow-roof measurements and 97 recovered procedural colours.
+
+## Reproduce the survey
+
+Run from the repository root using Node, a C++17 compiler, Python, NumPy
+and OpenCV. `OUTLINES` is the offline outline report directory. Keep the
+observations and build products outside the published site. Later changes
+to the building survey can change the eligible plans and results.
+
+```sh
+mkdir -p "$OUT"
+node scripts/auckland/roof-tone-rows.mjs "$OUTLINES" > "$OUT/plans.jsonl"
+c++ -std=c++17 -O3 -fPIC -shared scripts/auckland/roof-interior.cpp -o "$OUT/interior.so"
+python3 -B scripts/auckland/roof-interior.py "$OUT/plans.jsonl" "$OUT/interior.so" \
+  "$OUT/candidates.jsonl" --hues "$OUT/hues.txt"
+node scripts/auckland/roof-interior.mjs "$OUT/candidates.jsonl" "$OUT/interior.js" "$OUT/report.json"
+cmp "$OUT/interior.js" src/auckland/architecture-interior-data.js
+python3 -B test/roof-interior.py "$OUT/interior.so"
+node test/architecture-colour.mjs --interior --report="$OUT/report.json"
+node test/architecture-colour.mjs
+node test/roof-interior.mjs --all
+node test/roof-pigment.mjs
+```
+
+The walking test intercepts the first main roof face in all three levels.
+The packed comparison replays the report over 1,688,100 roof vertices.
+It verifies that only the recorded RGB bytes changed, including checks
+against altered geometry, changed paint and replaced ranges.
+
+## Reference checks
+
+Use the cached 2024 urban TIFF blocks from the [roof course
+survey](architecture-courses.md), including both 15 cm manifests and
+the 971 additional 7.5 cm blocks. `RGB` can be followed by other cache
+directories. The high-resolution comparison also uses Shapely 2, SciPy,
+rasterio, tifffile and requests from the offline survey environment.
+
+```sh
+python3 -B test/roof-interior-reference.py "$OUT/report.json" --plans "$OUT/plans.jsonl" \
+  --rgb "$RGB" --native --pigment --hues "$OUT/hues.txt"
+```
+
+Each roof counts once. The local comparison needs at least five withheld
+pixels inside 1.8 m, or in the 1.0–1.8 m band for narrow roofs. The two
+finer comparisons require at least 7 m² of interior and 95% coverage.
+Apply the same continuous highlight scale to the reference for both
+alternatives. The table reports mean absolute error per 8-bit channel
+before lighting. All resolutions derive from the same photography.
+They check consistency within the survey and cannot establish current
+paint colour or reflectance under outdoor lighting.
+
+| Reference | Roofs | Before | After | Better | Worse | Tied |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Reserved page pixels | 36,212 | 7.34 | 2.24 | 31,833 | 4,088 | 291 |
+| 15 cm, all | 6,903 | 8.21 | 2.74 | 6,415 | 424 | 64 |
+| 15 cm, diagnostic sheets | 3,510 | 8.32 | 2.78 | 3,262 | 212 | 36 |
+| 15 cm, reserved sheets | 3,393 | 8.10 | 2.69 | 3,153 | 212 | 28 |
+| 7.5 cm | 32 | 8.85 | 2.76 | 28 | 3 | 1 |
+
+For the 6,893 roofs with a usable raw swatch and 15 cm coverage, unadjusted
+RGB error fell from 8.47 to 2.97. The 424 adverse rendered-tone cases had
+a median loss of 2.33 levels and a maximum loss of 14.67. All 19 losses
+of eight or more occurred with fewer than 96 fitting pixels. Where two
+slopes differ in illumination but have similar areas, small shifts may
+move the median from one slope to the other.
+
+After the first aggregate comparison, even `i+j` sheets were used to
+investigate these errors. The other 301 sheets and the native comparison
+remained separate from the investigation. Reducing the adjustment on
+uncertain medians or blending in a second, coarser measurement increased
+mean error on the diagnostic sheets. The original estimator was retained.
+
+## Shared WGSL pigment calculation
+
+The surface already carries a base hue. The street and skyline shaders
+now use the relative chromaticity of the photographed pixel and paint
+in linear light, so the same hue no longer multiplies itself. The same
+three aerial texture reads still supply local changes in lightness and
+the patterns of wear. Valid exposures reduce the extra seeded tint.
+Out-of-page and unavailable imagery retain the prior procedural response.
+
+The optional pigment comparison gives the two alternatives equal
+luminance to isolate hue. It samples the warm, midpoint and cool values
+of the colour variation. It excludes lighting, local specular glints
+and tone mapping, so it cannot measure the error of a rendered frame.
+On 3,379 reserved roofs with sufficient observations, midpoint hue error
+fell from 2.96 to 1.37 levels for walking and 3.06 to 1.39 for the skyline.
+On 322,091 additional roofs with unchanged swatches, testing separate
+subsets of the local image pixels gave 3.02 to 1.13 and 3.17 to 1.20
+respectively. All three variation settings improved in aggregate.

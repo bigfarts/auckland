@@ -8,14 +8,20 @@ import {outlook} from '../src/auckland/outlook-build.js'
 import {structureStamp} from '../src/auckland/architecture-plan-stamp.js'
 import {shapeHash} from '../src/auckland/architecture-clearance.js'
 import {appearanceFor} from '../src/auckland/architecture-appearance.js'
-import {surveyTone,finishPackedTones} from '../src/auckland/architecture-colour.js'
-import {tonePages} from '../src/auckland/architecture-colour-data.js'
+import {surveyTone,finishPackedTones,interiorPlan,interiorShape} from '../src/auckland/architecture-colour.js'
+import {interiorPages} from '../src/auckland/architecture-interior-data.js'
+import {tonePages as priorPages} from '../src/auckland/architecture-colour-data.js'
 import {finishes} from '../src/auckland/architecture-residence.js'
 import {dwelling,housePeriod} from '../src/auckland/architecture-front.js'
 import {hash,pathBounds} from '../src/auckland/world.js'
 import {roofColour} from '../src/auckland/homes.js'
 import {withSeed} from '../src/mesh.js'
 
+// Exercise each independent report by disabling the other table.
+const interior=process.argv.includes('--interior')
+const tonePages=interior?interiorPages:priorPages
+const disabled=interior?priorPages:interiorPages
+for(const key of Object.keys(disabled))delete disabled[key]
 const read=(kind,key)=>{
   const url=new URL('../Auckland-data/'+kind+'/'+key+'.js',import.meta.url)
   if(existsSync(url))return gunzipSync(Buffer.from(readFileSync(url,'utf8').split('"')[3],'base64'))
@@ -41,13 +47,17 @@ for(const key of keys.filter((_,i)=>full||!(i%Math.max(1,Math.floor(keys.length/
   for(const r of s.b){
     const id=r[0],tone=surveyTone(r,s)
     if(tone==null)continue
-    assert(dwelling(r)&&!seen.has(id)&&!appearanceFor(id))
+    assert((dwelling(r)||interior&&[4,6,9].includes(r[6]))&&!seen.has(id)&&!appearanceFor(id))
     seen.add(id)
     const moved=r.slice()
     moved[1]=r[1].slice()
     moved[1][1]++
     assert.equal(surveyTone(moved,s),undefined)
     const m={...pathBounds(r[1],.1,s.x,s.z),id,r,s}
+    if(r[6]===4||r[6]===6){
+      changes.push({id,r,tone})
+      continue
+    }
     const period=housePeriod(null,m)
     const paint=()=>{
       let palette
@@ -64,6 +74,7 @@ for(const key of keys.filter((_,i)=>full||!(i%Math.max(1,Math.floor(keys.length/
     delete tonePages[key]
     original=outlook(raw).city
     for(const {paint,tone,palette} of changes){
+      if(!paint)continue
       const prior=paint()
       assert.notEqual(prior.roof,tone)
       assert.deepEqual({...prior,roof:tone},palette)
@@ -74,18 +85,29 @@ for(const key of keys.filter((_,i)=>full||!(i%Math.max(1,Math.floor(keys.length/
     const stale=Buffer.from(p)
     for(const {id,r,tone} of changes){
       const q=expected.get(id)
-      assert(q&&q.key===key&&q.tone===tone&&q.previous===r[5])
-      assert.equal(q.plan,structureStamp(r))
-      assert.equal(q.stamp,shapeHash(p,n,q.first,q.count))
-      assert(q.delta>=12&&q.delta<=42&&q.fraction>=.73&&q.spread<68&&q.change>=8)
-      const [red,green,blue]=q.rgb
-      assert.equal(roofColour(red<<16|green<<8|blue),tone)
+      assert(q&&q.key===key&&q.tone===tone)
+      if(interior){
+        assert.equal(q.raw,r[5])
+        assert.equal(q.plan,interiorPlan(r))
+        assert.equal(q.shape,interiorShape(p,n,q.first,q.count))
+        const [a,b]=q.observations
+        assert(a[0]>=18&&a[0]===a[1])
+        if(q.reason!=='narrow')assert(b[0]>=18&&b[0]===b[1])
+        assert(Math.max(...[0,8,16].map(k=>Math.abs((q.swatch>>k&255)-(tone>>k&255))))>=7)
+      }else{
+        assert.equal(q.previous,r[5])
+        assert.equal(q.plan,structureStamp(r))
+        assert.equal(q.stamp,shapeHash(p,n,q.first,q.count))
+        assert(q.delta>=12&&q.delta<=42&&q.fraction>=.73&&q.spread<68&&q.change>=8)
+        const [red,green,blue]=q.rgb
+        assert.equal(roofColour(red<<16|green<<8|blue),tone)
+      }
       for(let k=q.first;k<q.first+q.count;k++){
         assert.equal(original.colour[k*4+3]&31,19)
         original.colour.set([tone>>16,tone>>8&255,tone&255],k*4)
         stats.vertices++
       }
-      stale[q.first]^=1
+      stale[q.first+(interior&&stats.shapes%2?8*n:0)]^=1
       stats.shapes++
     }
     assert(same(original.colour,tinted.colour),key+' unexpected surface change')
