@@ -7,6 +7,10 @@ import {structureStamp} from './architecture-plan-stamp.js'
 import {sealDistance} from './road-footprint.js'
 
 const concrete=1,aggregate=2,tar=3
+// About thirteen horizontal courses over the screen, with flush
+// uprights. The angled white fence has level, pointed pickets.
+const louvres={pitch:.092,open:.257,flush:true}
+const pales={pitch:.117,level:true,head:0}
 // The crossing starts at the inner end of the apron. Its second point
 // supplies a heading toward the street, not an inferred kerb location.
 // Additional strips and fence runs share that frame and may turn corners.
@@ -21,12 +25,12 @@ const surveys=new Map([
     walk:[[-4.89,7.29,.68]],
     side:[[5.27,-.072,5.27,-1.72,.618,aggregate],[5.41,-1.67,-.58,-1.67,.536,aggregate]],
     clear:[-5.35,6.08],
-    walls:[[-7.68,-2.74,-3.65,-2.78,'slat',1.27,0xac9064],
-      [.49,-2.91,7.42,-2.97,'slat',1.26,0xa58961],
+    walls:[[-7.68,-2.74,-3.65,-2.78,'slat',1.27,0xac9064,louvres],
+      [.49,-2.91,7.42,-2.97,'slat',1.26,0xa58961,louvres],
       [-7.75,4.89,-7.72,7.91,'timber',1.477,0x847262],
       [-3.04,5.58,-.68,5.58,'skirt',16.98,0xa4865d],
       [-3.04,6.29,-3.04,5.58,'skirt',16.98,0xa4865d]],
-    box:[.17,-2.62,0x3b3732]
+    box:[.225,-2.79,0x302e29,.457]
   }],
   [-156254765136,{
     stamp:2307541600,road:814224708,gate:[-1.6,-1.47],
@@ -43,8 +47,8 @@ const surveys=new Map([
     drives:[[4.59,-1.11,4.59,-7.62,3.849,aggregate],
       [4.48,-5.65,6.46,-9.81,2.086,aggregate]],
     walk:[[2.05,-1.82,.616]],
-    walls:[[-2.11,-5.03,6.57,-14.44,'picket',.779,0xe2e1d5],
-      [10.3,-11.78,12.49,-11.02,'picket',.872,0xe2e1d5]],
+    walls:[[-2.11,-5.03,6.57,-14.44,'picket',.779,0xe2e1d5,pales],
+      [10.3,-11.78,12.49,-11.02,'picket',.872,0xe2e1d5,pales]],
     box:[6.69,-14.12,0x345846]
   }],
   [3728274,{
@@ -143,8 +147,8 @@ export function surveyedYard(world,m,f){
   const rim=(X-drive.bx)*nx+(Z-drive.bz)*nz
   const depth=rim+(f.door.x-X)*nx+(f.door.z-Z)*nz
   for(const p of paths)p.t=(p.bz-Z)*nx-(p.bx-X)*nz
-  const walls=(q.walls||[]).map(([a,h,d,k,kind,height,col])=>({...segment(a,h,d,k),kind,height,col}))
-  const box=q.box&&[...xy(q.box[0],q.box[1]),q.box[2]]
+  const walls=(q.walls||[]).map(([a,h,d,k,kind,height,col,boards])=>({...segment(a,h,d,k),kind,height,col,boards}))
+  const box=q.box&&[...xy(q.box[0],q.box[1]),q.box[2],q.box[3]]
   return {m,f,drive,foot,paths,road,x:X-nx*rim,z:Z-nz*rim,tx:-nz,tz:nx,nx,nz,
     path:0,rim,depth,yard:{walls,box}}
 }

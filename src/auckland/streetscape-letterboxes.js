@@ -42,7 +42,8 @@ export function boxPlan(t,e,q,s){
   // A mailbox must not narrow an already tight walking corridor.
   if(z<(open?-.215:distance-.004))return
   const front=z+depth+.035,grade=e.ground(t,front)
-  const aim=grade+1.073+seed*.086
+  // A photographed box can be older and much lower than a new fitting.
+  const aim=open&&s.observedSlot?grade+s.observedSlot:grade+1.073+seed*.086
   const crest=open?-Infinity:base+h+(kind==='picket'?.106:.084)+slope*.17
   const slot=mounted?aim:Math.min(grade+1.184,Math.max(aim,crest+.259))
   const rear=!mounted&&slot>crest+.241
@@ -112,14 +113,14 @@ export function letterbox(b,t,e,q,style,metal){
   const key=style.key
   if(p.insert)return insert(b,p,t,key,id)
   const {z,mounted,depth:front,rear,open}=p
-  const cottage=style.legacy&&key%3!==1
-  const body=cottage?chalk:key%5===2?0x884b41:key%7===1?0x35564a:metal
-  const roof=key%4===3?0x794337:metal
+  const cottage=style.gable||style.legacy&&key%3!==1
+  const body=style.finish??(cottage?chalk:key%5===2?0x884b41:key%7===1?0x35564a:metal)
+  const roof=style.finish??(key%4===3?0x794337:metal)
   const height=p.slot-.059
   b.at(t,height,z,0,()=>{
     if(!mounted){
       const low=e.ground(t,z-.014)-height-.172,high=-.15
-      b.box(0,(low+high)*.5,-.014,.102,high-low,.102,cottage?chalk:lead,'paint',.47)
+      b.box(0,(low+high)*.5,-.014,.102,high-low,.102,cottage?body:lead,'paint',.47)
       if(open)b.hit(0,0,.128,.123)
     }else{
       // A backing block bears on the fence face or, for an open
@@ -155,7 +156,7 @@ export function letterbox(b,t,e,q,style,metal){
     }
     b.box(0,-.139,front,.398,.013,.014,roof)
     flap(b,.059,front+.003,.298,roof)
-    mark(b,id,-.05,front+(rear?.008:.016),cottage,.222)
+    mark(b,id,-.05,front+(rear?.008:.016),cottage&&!style.finish,.222)
     if(!cottage&&key%3===0&&open){
       // Newspaper tube beside the post, accessible from both sides.
       b.pipe([-.117,-.235,-.172],[-.117,-.235,.176],.061,roof,'paint',.061,10,false)

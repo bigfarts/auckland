@@ -264,7 +264,7 @@ for(const page of pages){
   total.packed+=shell(outlook(raw).city)
 }
 console.log(total)
-assert(total.ground>=6)
+assert(total.ground>=8)
 assert(total.mixed&&total.split&&total.measured&&total.windows&&total.mullions&&total.rails)
 assert.equal(total.direct,total.faces-total.gables)
 assert.equal(total.packed,total.direct)

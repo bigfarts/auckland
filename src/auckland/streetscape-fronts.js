@@ -210,10 +210,10 @@ function picketSpan(b,a,c,s,y,v,col,h){
   const inset=.061
   const run=c-a-2*inset
   if(run<.056)return
-  const pitch=[.099,.112,.114,.123][(s.key>>>11)&3]
+  const pitch=s.boards?.pitch??[.099,.112,.114,.123][(s.key>>>11)&3]
   const n=Math.max(1,Math.round(run/pitch))
   const step=run/n,w=Math.min(.07,.792*step)
-  const profile=(s.key>>>8)&3
+  const profile=s.boards?.level?1:(s.key>>>8)&3
   for(let k=0;k<n;k++){
     const u=a+inset+(k+.5)*step
     const t=(u-a)/(c-a),x=(k+.5)/n
@@ -224,7 +224,7 @@ function picketSpan(b,a,c,s,y,v,col,h){
     if(b.level){
       const l=u-w*.5,r=u+w*.5
       b.face('far',colour,[l,low,0],[r,low,0],[r,high,0],[l,high,0],null,[.68,.68,1,1])
-    }else picketBoard(b,u,low,high,w,colour,s.key,k+Math.round(a*100),h)
+    }else picketBoard(b,u,low,high,w,colour,s.key,k+Math.round(a*100),h,s.boards?.head)
   }
 }
 
@@ -238,10 +238,18 @@ function slats(b,a,c,y,v,s,grade,kind,col,h){
       Math.atan2(v-y,c-a)-Math.PI*.5,color,s.key+Math.round(low*841),false,kind==='slat'||kind==='picket')
   }
   if(kind==='slat'){
-    const n=b.level?5:Math.ceil(h/.117)
+    const {boards}=s,flush=boards?.flush
+    const n=b.level?5:boards?Math.max(1,Math.round((h-.077)/boards.pitch)):Math.ceil(h/.117)
+    const step=(h-.077)/n,gap=boards?step*boards.open:b.level?.023:.014
     for(let i=0;i<n;i++){
-      const step=(h-.077)/n
-      bar(.056+(i+.5)*step,step-(b.level?.023:.014),.042,.017,shade(col,.84+.244*noise(m,i,s.key)))
+      const colour=shade(col,.84+.244*noise(m,i,s.key))
+      bar(.056+(i+.5)*step,step-gap,flush?.022:.042,flush?.044:.017,colour)
+    }
+    // Narrow cleats behind the open boards, between the structural posts.
+    if(flush&&!b.level){
+      const count=Math.max(1,Math.round(span/.702))
+      for(let j=1;j<count;j++)sawnTie(b,mix(a,c,j/count),mix(y,v,j/count)+h*.5,.006,
+        .078,h-.083,.052,0,shade(col,.941),s.key+29*j,true)
     }
     return
   }
@@ -333,7 +341,8 @@ function fence(b,e,lo,hi,s,join=false){
     if(i)slats(b,a,x,y,v,s,grade,kind,col,h)
     a=x;y=v
     if(join&&i===0)continue
-    const top=y+h+.064
+    const flush=s.boards?.flush
+    const top=y+h+(flush?-.035:.064)
     const colour=timberPost?shade(col,.81):col
     if(kind==='palisade'){
       b.box(x,(y-.154+top)*.5,0,size,top-y+.154,size,col,'metal',.64)
@@ -342,6 +351,7 @@ function fence(b,e,lo,hi,s,join=false){
       sawnTie(b,x,(y-.142+top)*.5,timberPost?-.022:0,size,top-y+.142,size,0,colour,
         s.key+i*137,true,kind==='picket')
     else b.box(x,(y-.142+top)*.5,timberPost?-.022:0,size,top-y+.142,size,colour,'paint',.59)
+    if(flush)continue
     if(!b.level&&kind==='picket')cap(b,x,top,size,colour)
     else if(!b.level&&timberPost)timberCap(b,x,top,-.022,size,colour,s.key+i*137,kind==='slat')
     else b.box(x,top+.022,0,size+.021,.042,size+.018,colour)
@@ -593,7 +603,7 @@ function settledGarden(b,q,out,fixtures){
     if(box)fixtures.push({kind:'letterbox',x:box[0],z:box[1],r:.354})
     return
   }
-  for(const {ax,az,bx,bz,kind,height,col} of walls){
+  for(const {ax,az,bx,bz,kind,height,col,boards} of walls){
     const length=Math.hypot(bx-ax,bz-az)
     const x=(ax+bx)*.5,z=(az+bz)*.5
     const h=kind==='skirt'?height-b.ground(x,z)-.132:height
@@ -606,12 +616,13 @@ function settledGarden(b,q,out,fixtures){
     b.at(ax,0,az,e.yaw,()=>{
       if(kind==='skirt')verandahRail(b,e,length,height,col,key)
       else if(kind==='mesh')meshSpan(b,e,0,length,h,false)
-      else fence(b,e,0,length,{kind,h,col,key})
+      else fence(b,e,0,length,{kind,h,col,key,boards})
     })
   }
   if(!out&&box&&!b.level){
-    const [x,z,col]=box,e=localEdge(b,x,z,q.tx,q.tz)
-    b.at(x,0,z,e.yaw,()=>letterbox(b,0,e,q,{kind:'open',h:0,key:hash(x,z,q.m.id)},col))
+    const [x,z,col,observedSlot]=box,e=localEdge(b,x,z,q.tx,q.tz)
+    const style={kind:'open',h:0,key:hash(x,z,q.m.id),finish:col,observedSlot,gable:true}
+    b.at(x,0,z,e.yaw,()=>letterbox(b,0,e,q,style,col))
   }
 }
 

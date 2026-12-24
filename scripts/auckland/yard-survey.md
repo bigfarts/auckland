@@ -36,6 +36,13 @@ No images are packaged. Frame numbers follow the processed sequence.
 | 3728301 and 3728302 | The grass between two wheel tracks has higher median return intensity on each drive. Left, centre and right medians are 1659, 3328, 1631 and 2307, 3493, 2220 respectively. Leave the open lawns clear of inferred paths and tall timber dividers. |
 | 3728310 | Sparse lines on the corner follow the 2024 change from lawn to footway, with 80th percentile heights of 1.17 and 1.21 m. The light mesh treatment is an inference. [Older views](https://kartaview.org/details/3592545/99) show the front lawn and do not resolve these lines. |
 
+The bright gaps between horizontal boards in [frame 60](https://kartaview.org/details/3592545/60)
+are about two to three pixels on an eleven-pixel pitch. The two stretches use
+thirteen courses, 91–92 mm pitch and approximately 23.5 mm clear between
+boards. A support or oblique view reduces visibility. The same frame shows
+a low, dark peaked box. Its height is estimated from its position against
+the boards. The two white picket runs use a pointed head as in [frame 80](https://kartaview.org/details/3592545/80).
+
 These are support checks on the same flight used to interpret the yards.
 Height above grade uses the median of five nearby ground returns. Each line
 has a declared width and height window to exclude other surfaces. A gap
@@ -58,3 +65,5 @@ The Node test checks the actual road polygon, kerb drops, ground finishes,
 plant clearance, fixtures, three detail levels and stale-record rejection.
 It walks each approach in both directions against the emitted obstacles and
 stairs, including the recessed entry, side door and passage beyond the garage.
+On both slatted runs the near mesh is checked for crest elevation, board
+count, pitch and open fraction.

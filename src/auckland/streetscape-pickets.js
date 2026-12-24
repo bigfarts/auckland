@@ -27,8 +27,7 @@ function notch(b,x,y,half,col,grain){
   return y
 }
 
-function head(b,x,y,half,col,key,u,top,front){
-  const shape=(key>>>4)&7
+function head(b,x,y,half,col,shape,u,top,front){
   const row=profiles[shape]
   if(!row){
     b.face('paint',col,[x-half,y,.01],[x+half,y,.01],[x+half,y,-.01],[x-half,y,-.01])
@@ -59,7 +58,7 @@ function head(b,x,y,half,col,key,u,top,front){
   }
 }
 
-export function picketBoard(b,x,low,high,w,col,key,i,nominal){
+export function picketBoard(b,x,low,high,w,col,key,i,nominal,shape=(key>>>4)&7){
   const half=w*.5,a=x-half,c=x+half
   // Each plank follows its own grain. Encode the rail height separately
   // from the cut line so the nail heads slope with the rails even on
@@ -81,5 +80,5 @@ export function picketBoard(b,x,low,high,w,col,key,i,nominal){
   b.face('paling',side,[a,low,-.01],[a,low,.01],[a,high,.01],[a,high,-.01],
     [-512-u,base,-512-v,base,-512-v,top,-512-u,top],ends)
   b.face('paint',side,[a,low,-.01],[c,low,-.01],[c,low,.01],[a,low,.01])
-  head(b,x,high,half,col,key,u,top,front)
+  head(b,x,high,half,col,shape,u,top,front)
 }

@@ -30,6 +30,26 @@ const probes=[
   [-156254765136,814224708,[[-1.57,-5.47],[-1.63,-1.02],[-2.62,.05],[-2.69,3.21]],['basalt','basalt','steel']],
   [-156254832326,30860571,[[-1.62,-.47],[-5.19,2.49],[-5.13,7.32],[-3.94,7.32]],['slat','slat','timber','skirt','skirt']]
 ]
+// Read the slat ends from the actual cut faces. The timber screen in
+// frame 60 has about thirteen courses and three clear pixels per eleven.
+function panel(data,w){
+  const length=Math.hypot(w.bx-w.ax,w.bz-w.az)
+  const tx=(w.bx-w.ax)/length,tz=(w.bz-w.az)/length
+  const ys=new Set()
+  for(const {id,p} of data.parts)if(id==='paling')for(let i=0;i<p.length;i+=3){
+    const x=p[i]+data.x-w.ax,z=p[i+2]+data.z-w.az
+    const t=tx*x+tz*z,d=tx*z-tz*x
+    if(Math.abs(t)<.005&&d>.051&&d<.06)ys.add(p[i+1])
+  }
+  const rows=[...ys].sort((a,b)=>a-b)
+  assert(Math.abs(rows.at(-1)-15.08)<.19)
+  assert.equal(rows.length,26)
+  const pitch=(rows[24]-rows[0])/12
+  for(let i=2;i<rows.length;i+=2){
+    const gap=(rows[i]-rows[i-1])/pitch
+    assert(pitch>.086&&pitch<.098&&gap>.213&&gap<.285)
+  }
+}
 const camera={position:{}}
 const app=Object.assign(Object.create(Stream.prototype),{
   world,marina:{},traffic:{used:false},trains:{},obstacles:new Map(),groups:new Map(),
@@ -105,6 +125,7 @@ for(const [id,road,route,kinds,ref] of probes){
     if(i===2)local.box(0,0,0,.1,.1,.1,0x111111,'far')
     boundaries(local,survey(local,31))
     const data=local.finish()
+    if(!i&&id===-156254832326)for(const edge of q.yard.walls.slice(0,2))panel(data,edge)
     for(const part of data.parts){
       for(const a of [part.p,part.c,part.n,part.u])assert(a.every(Number.isFinite))
       assert(part.i.every(k=>k>=0&&k*3<part.p.length))
