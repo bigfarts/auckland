@@ -20,7 +20,7 @@ def read(files):
             for block in tile.chunk_iterator(190000):
                 x = np.asarray(block.x) - 1756000
                 z = 5919600 - np.asarray(block.y)
-                use = (x > -9254) & (x < -9040) & (z > -590) & (z < -465)
+                use = (x > -9254) & (x < -8940) & (z > -590) & (z < -465)
                 if use.any():
                     records.append(np.column_stack([
                         x[use], z[use], np.asarray(block.z)[use],
@@ -67,6 +67,21 @@ class Sample:
               '80th percentile height', round(crest, 3))
         assert centre < min(.2, width*.75) and abs(crest-top) < .265, (a, b)
 
+    def taper(self):
+        # Compare the two shoulders of the apron against the middle
+        # and a narrow strip following the adjacent planted edge.
+        u, v = self.u, -self.w-7.65
+        valid = self.ground & (v > .02) & (v < 2.51)
+        groups = [(1.72+1.07*v, 4.43), (4.5, 7.5), (7.57, 8.44),
+                  (1.12+.92*v, 1.78+.92*v)]
+        medians = []
+        for a, b in groups:
+            values = self.intensity[valid & (u > a) & (u < b)]
+            assert len(values) > 25
+            medians.append(round(float(np.median(values))))
+        print('  median left, centre, right and planted edge intensities', medians)
+        assert max(medians[:3]) < .8*medians[3]
+
     def wheel_tracks(self, centre, near, far):
         local = self.ground & (self.w < near) & (self.w > far)
         medians = []
@@ -83,8 +98,11 @@ def main():
     parser.add_argument('las', type=Path, nargs=2)
     data = read(parser.parse_args().las)
     controls = Path(__file__).with_name('house-frontages.json')
-    positions = {r['id']: r['base'] for r in json.loads(controls.read_text())}
-    positions.update({3728301: [-9105.95, -561.45, .9938876, -.1103965],
+    registered = {r['id']: r['base'] for r in json.loads(controls.read_text())}
+    positions = {k: registered[k] for k in (3728257, -156254765136, -156254832326, 3728274)}
+    positions.update({3704262: [-8970.1, -559.5, .996414887, -.084601264],
+                      3728264: [-9163.6, -510, -.997630328, .068802092],
+                      3728301: [-9105.95, -561.45, .9938876, -.1103965],
                       3728302: [-9119.55, -563.3, .9938876, -.1103965],
                       3728310: [-9067.65, -512.45, .9938876, -.1103965]})
     for house, frame in positions.items():
@@ -100,11 +118,25 @@ def main():
             p.section((-.73, -.79), (6.05, -.8), .28, .22, .57, .95, 29)
             p.section((6.63, -.57), (6.63, 8.59), .27, .58, None, 2, 0)
         elif house == 3728257:
+            p.taper()
             p.section((-4, -9.6), (-.02, -13), .22, .5, None, 1.92, 0)
             p.section((-2.11, -5.03), (6.57, -14.44), .29, .10, .33, .71, 22)
         elif house == 3728274:
             p.section((2.06, -2.02), (11.53, -.511), .33, .46, 1.05, 1.35, 31)
             p.section((15.6, 1.57), (15.6, 6), .26, .56, None, 1.93, 0)
+        elif house == 3704262:
+            p.section((-3.92, -3.064), (-2.824, -3.035), .29, .5, 1.72, 2.12, 12)
+            p.section((4.17, -2.932), (12.37, -2.687), .31, .5, 1.86, 2.13, 80)
+            p.section((-2.57, -3.02), (3.91, -2.94), .33, .45, None, 2.12, 0)
+            p.section((-1.42, -3.09), (-1.96, 18.23), .27, .55, None, 2.04, 0)
+        elif house == 3728264:
+            p.section((-1.036, -8.132), (9.623, -7.73), .28, .47, 1.6, 1.95, 112)
+            p.section((9.623, -7.73), (9.55, -4.71), .32, .47, 1.58, 1.95, 20)
+            p.section((9.55, -4.71), (10.427, -.107), .34, .5, 1.76, 2.16, 37)
+            lawn = p.ground & (abs(p.u-4.58) < .53) & (p.w < -8.33) & (p.w > -10.85)
+            values = p.intensity[lawn]
+            assert len(values) > 65 and np.median(values) > 3050
+            print('  frontage median lawn intensity', round(float(np.median(values))))
         elif house == 3728301:
             p.wheel_tracks(6.52, -13.58, -22.3)
             p.section((-6.37, -4.3), (-6.37, -17.15), .28, .56, None, 1.95, 0)

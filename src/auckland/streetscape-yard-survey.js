@@ -44,8 +44,10 @@ const surveys=new Map([
   [3728257,{
     stamp:3069086527,road:814224708,gate:[8.42,-13.21],
     crossing:[5.46,-8.7,9.91,-15.44,1.676,aggregate],
-    drives:[[4.59,-1.11,4.59,-7.62,3.849,aggregate],
-      [4.48,-5.65,6.46,-9.81,2.086,aggregate]],
+    // The pad narrows along the angled pickets. Join both edges of
+    // the diagonal lane at W -10.17 to avoid triangles of unpaved turf.
+    drives:[[4.59,-1.11,4.59,-6.75,3.849,aggregate],
+      [6.435,-6.64,6.435,-10.11,2.005,aggregate,{sign:-1,l:.012,r:3.526,a:3.69,c:0}]],
     walk:[[2.05,-1.82,.616]],
     walls:[[-2.11,-5.03,6.57,-14.44,'picket',.779,0xe2e1d5,pales],
       [10.3,-11.78,12.49,-11.02,'picket',.872,0xe2e1d5,pales]],
@@ -72,6 +74,30 @@ const surveys=new Map([
     base:[-9119.55,-563.3,.9938876,-.1103965],
     crossing:[-5.89,-3.44,-5.8,-26.21,1.207,aggregate],
     grass:[.514,10.71,.817]
+  }],
+  [3704262,{
+    stamp:1336154396,road:30860571,gate:[.61,-2.978],entry:5.62,bay:3.22,
+    base:[-8970.1,-559.5,.996414887,-.084601264],
+    // The shared lane on the left is clear. Store the photographed
+    // sliding leaf behind the panel to preserve the newer opening.
+    crossing:[.55,-2.56,.73,-8.77,3.238,concrete],
+    drives:[[1.42,-.108,1.42,-2.815,5.08,concrete],
+      [-2.525,-2.64,-3.04,20.92,1.172,concrete]],
+    walls:[[-3.92,-3.064,-2.824,-3.035,'timber',1.543,0x39332d],
+      [4.17,-2.932,12.37,-2.687,'timber',1.634,0x403c38],
+      [4.27,-2.735,10.746,-2.542,'steel',1.454,0x2c2d2c]],
+    box:[-3.106,-3.044,0x948064,null,1.543]
+  }],
+  [3728264,{
+    stamp:387920158,road:814224708,gate:[4.58,-7.918],entry:4.60,
+    base:[-9163.6,-510,-.997630328,.068802092],
+    // The lawn meets a continuous fence. Keep a pedestrian passage
+    // to the deck, without inventing a road cut or paving the grass.
+    clearance:[4.58,-3.39,4.58,-15,.547],swing:[0,1],
+    walls:[[-1.036,-8.132,3.887,-7.944,'timber',1.449,0x8e7964],
+      [5.273,-7.892,9.623,-7.73,'timber',1.492,0x8e7964],
+      [9.623,-7.73,9.55,-4.71,'timber',1.511,0x8e7964],
+      [9.55,-4.71,10.427,-.107,'timber',1.602,0x8e7964]]
   }],
   [3728310,{
     stamp:1314846987,road:35156381,gate:[-12.23,3.65],
@@ -113,6 +139,10 @@ export function surveyedYard(world,m,f){
   if(!base)return
   const [x,z,c,s]=base
   const xy=(u,w)=>[x+u*c+w*s,z+u*s-w*c]
+  if(q.entry!=null){
+    const onWall=(p,u)=>p&&Math.hypot(p.x-x-c*u,p.z-z-s*u)<.091
+    if(!f.door.observed||!onWall(f.door,q.entry)||q.bay!=null&&!onWall(f.garage,q.bay))return
+  }
   if(q.clear&&world.blocked(...xy(...q.clear),.52))return
   const segment=(a,h,d,k)=>{
     const [ax,az]=xy(a,h),[bx,bz]=xy(d,k)
@@ -120,17 +150,20 @@ export function surveyedYard(world,m,f){
   }
   const run=([a,h,d,k,half,driveTone])=>({...segment(a,h,d,k),half,driveTone,
     observed:true,drive:true,joined:true,slot:true,fullPaving:true})
-  const drive=run(q.crossing)
-  if(!meetStreet(world,drive))return
-  const road=world.roadAt(drive.bx,drive.bz,15,r=>r.id===q.road,true)?.road
+  const outer=run(q.crossing??q.clearance)
+  if(!meetStreet(world,outer))return
+  const road=world.roadAt(outer.bx,outer.bz,15,r=>r.id===q.road,true)?.road
   if(!road||!(road.flags&128)||road.flags&80)return
-  drive.joined=false
-  drive.yard=m.id
-  if(q.grass)drive.grassCentre=q.grass
-  const paths=[drive]
-  for(const row of q.drives||[])paths.push({...run(row),deck:true})
+  outer.yard=m.id
+  if(q.clearance){
+    outer.drive=false
+    outer.maskOnly=true
+  }else outer.joined=false
+  if(q.grass)outer.grassCentre=q.grass
+  const paths=[outer]
+  for(const row of q.drives||[])paths.push({...run(row),deck:true,landing:row[6]})
   for(const row of q.side||[])paths.push({...run(row),drive:false})
-  let foot
+  let foot=q.clearance&&outer
   if(q.walk){
     let {x:ax,z:az}=f.door
     for(const [u,w,half] of q.walk){
@@ -142,21 +175,22 @@ export function surveyedYard(world,m,f){
     }
   }
   const [X,Z]=xy(...q.gate)
-  const len=Math.hypot(drive.ax-drive.bx,drive.az-drive.bz)
-  const nx=(drive.ax-drive.bx)/len,nz=(drive.az-drive.bz)/len
-  const rim=(X-drive.bx)*nx+(Z-drive.bz)*nz
+  const len=Math.hypot(outer.ax-outer.bx,outer.az-outer.bz)
+  const nx=(outer.ax-outer.bx)/len,nz=(outer.az-outer.bz)/len
+  const rim=(X-outer.bx)*nx+(Z-outer.bz)*nz
   const depth=rim+(f.door.x-X)*nx+(f.door.z-Z)*nz
   for(const p of paths)p.t=(p.bz-Z)*nx-(p.bx-X)*nz
   const walls=(q.walls||[]).map(([a,h,d,k,kind,height,col,boards])=>({...segment(a,h,d,k),kind,height,col,boards}))
-  const box=q.box&&[...xy(q.box[0],q.box[1]),q.box[2],q.box[3]]
-  return {m,f,drive,foot,paths,road,x:X-nx*rim,z:Z-nz*rim,tx:-nz,tz:nx,nx,nz,
-    path:0,rim,depth,yard:{walls,box}}
+  const box=q.box&&[...xy(q.box[0],q.box[1]),...q.box.slice(2)]
+  return {m,f,drive:outer.drive?outer:null,foot,paths,road,x:X-nx*rim,z:Z-nz*rim,tx:-nz,tz:nx,nx,nz,
+    path:0,rim,depth,yard:{walls,box,swing:q.swing}}
 }
 
 // Existing parcel centres are in 25 mm units. Recheck both endpoints,
 // unmeasured status and the matched yard before replacing any part of a
 // divider. Keep the rear span where the observed frontage ends.
 const replaced=new Map([
+  [-3010646268052,[3704262,47,424,-11,11]],
   [-3093089505111,[3728257,177,-193,-7,7]],
   [-3091965431562,[3728257,151,-214,-4.65,7]],
   [-3063326725374,[-156254765136,23,206,-6,6]],

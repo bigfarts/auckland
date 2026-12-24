@@ -19,9 +19,13 @@ import {toVilla} from '../src/auckland/archive.js'
 import {GardenSteps} from '../src/auckland/streetscape-stair-index.js'
 
 const {world,area}=district()
-area(-9160,-520,260)
-const b=new District(world,-9250,-611,204,0,1)
+area(-9090,-520,300)
+const b=new District(world,-9250,-668,306,0,1)
 const probes=[
+  [3704262,30860571,[[.6,-2.46],[3.21,-1.42],[5.6,-1.25]],['timber','timber','steel'],
+    [-8970.1,-559.5,.996414887,-.084601264]],
+  [3728264,814224708,[[4.58,-7.93],[4.58,-3.49]],['timber','timber','timber','timber'],
+    [-9163.6,-510,-.997630328,.068802092]],
   [3728257,814224708,[[6.41,-9.63],[4,-6],[2.05,-1.46]],['picket','picket']],
   [3728274,35156381,[[10.55,4.29],[8.81,2.59],[8.27,1.26]],['slat']],
   [3728301,814224708,[[6.53,-13.93],[4.44,-13.27],[-.66,-13.27]],[],[-9105.95,-561.45]],
@@ -57,8 +61,8 @@ const app=Object.assign(Object.create(Stream.prototype),{
 })
 const {kerbs}=roadLayers(b,3)
 const walls=boundaryRuns(b,2),dry=frontageFences(b,2),fixtures=frontageFixtures(b,2)
-const paths=accessPaths(b,2),routes=[],solid=[]
-const buildings=new Map([...world.houses(b.cx,b.cz,118,true)].map(m=>[m.id,m]))
+const paths=accessPaths(b,2),routes=[],solid=[],stairs=[]
+const buildings=new Map([...world.houses(b.cx,b.cz,168,true)].map(m=>[m.id,m]))
 const stats={yards:0,links:0,fences:0,grass:0,routes:0,points:0,rise:0,triangles:[0,0,0]}
 const find=(rows,p)=>rows.some(t=>Math.hypot(t.ax-p.ax,t.az-p.az,t.bx-p.bx,t.bz-p.bz)<.035)
 assert(!buildings.has(3728311))
@@ -66,6 +70,11 @@ for(const [id,road,route,kinds,ref] of probes){
   const m=buildings.get(id),q=frontagePlan(b,m)
   assert(q?.yard,id)
   assert.equal(q.road.id,road)
+  if(id===3704262||id===3728264){
+    const door={...q.f.door,observed:null}
+    assert(!surveyedYard(world,m,{...q.f,door}))
+    assert(!surveyedYard(world,m,{...q.f,door:{...q.f.door,x:door.x+.31}}))
+  }
   const altered=structuredClone(m.r)
   altered[1][0]++
   assert(!surveyedYard(world,{...m,r:altered},q.f))
@@ -80,19 +89,41 @@ for(const [id,road,route,kinds,ref] of probes){
     const [x,z]=q.yard.box
     assert(fixtures.some(p=>p.kind==='letterbox'&&Math.hypot(p.x-x,p.z-z)<.02))
   }
-  const d=q.drive
-  assert.equal(q.paths.filter(p=>!p.joined).length,1)
+  const d=q.drive??q.foot
+  assert.equal(q.paths.filter(p=>!p.joined).length,id===3728264?0:1)
   assert.equal(d.yard,id)
   assert(sealDistance(world,d.bx,d.bz,2)<-.12)
-  assert(kerbs.some(({x,z,rings})=>rings.some((path,j)=>
+  if(id===3728264){
+    assert(!q.drive&&d.maskOnly&&!d.drive)
+    const [a,c]=q.yard.walls
+    const leaf={ax:a.bx,az:a.bz,bx:c.ax,bz:c.az}
+    assert(find(dry,leaf)&&!find(walls,leaf))
+  }else assert(kerbs.some(({x,z,rings})=>rings.some((path,j)=>
     kerbOutline(b,x,z,path,!!j,[d],[]).events.some(v=>v.w>d.half))),'No kerb drop '+id)
   for(const p of q.paths){
     assert(paths.includes(p)&&p.observed)
     assert(!trunkInPath(p.ax,p.az,p.bx,p.bz,p.half,world))
-    const turf=[]
-    accessFinish({save(){},transform(){},restore(){},fillRect(...rect){
+    const turf=[],join=[]
+    let painted=false
+    accessFinish({save(){},transform(){},restore(){},beginPath(){},closePath(){},fill(){},
+      moveTo(x,y){join.push([x,y])},lineTo(x,y){join.push([x,y])},fillRect(...rect){
+      painted=true
       if(this.fillStyle==='#002000')turf.push(rect)
     }},p,false)
+    assert.equal(painted,!p.maskOnly)
+    if(id===3728257&&p===q.paths[2]){
+      assert.equal(join.length,4)
+      assert(join[1][0]<-5.6&&join[2][0]>-2.1)
+      const len=Math.hypot(d.bx-d.ax,d.bz-d.az)
+      const dx=(d.bx-d.ax)/len,dz=(d.bz-d.az)/len
+      const length=Math.hypot(p.bx-p.ax,p.bz-p.az)
+      const tx=(p.bx-p.ax)/length,tz=(p.bz-p.az)/length
+      for(const offset of [-p.half,p.half]){
+        const x=p.ax+tx*join[2][1]+tz*offset,z=p.az+tz*join[2][1]-tx*offset
+        const gap=Math.abs((x-d.ax)*dz-(z-d.az)*dx)
+        assert(Math.abs(gap-d.half)<.042)
+      }
+    }
     const expected=p===d&&(id===3728301||id===3728302)
     assert.equal(finishFor(p).strips,expected)
     assert.equal(turf.length,+expected)
@@ -111,6 +142,11 @@ for(const [id,road,route,kinds,ref] of probes){
   const prev=way.at(-1),end=Math.hypot(door[0]-prev[0],door[1]-prev[1])
   way.push(door.map((v,i)=>v+(prev[i]-v)*.365/end))
   routes.push([id,way])
+  if(id===3704262){
+    assert(!surveyedYard(world,m,{...q.f,garage:null}))
+    routes.push([id,[start,...[[.57,-2.47],[3.19,-.59]].map(xy)]])
+    routes.push([id,[start,...[[-2.08,-2.06],[-2.78,10.53],[-3.03,19.42]].map(xy)]])
+  }
   if(id===-156254832326){
     routes.push([id,[start,...[[-1.79,-.66],[-5.51,2.48],[-5.62,18.99]].map(xy)]])
     routes.push([id,[start,...[[-1.44,-1.55],[5.17,-1.55],[5.24,-.44]].map(xy)]])
@@ -118,13 +154,16 @@ for(const [id,road,route,kinds,ref] of probes){
   }
   const body=new District(world,m.x-.01,m.z-.01,.02,0,1)
   homes(body)
-  solid.push(...body.finish().solids)
+  const built=body.finish()
+  solid.push(...built.solids)
+  if(built.gardenSteps)stairs.push({gardenSteps:built.gardenSteps})
   for(let i=0;i<3;i++){
     const x=q.x+q.nx*q.rim,z=q.z+q.nz*q.rim
     const local=new District(world,x-.01,z-.01,.02,i,1)
     if(i===2)local.box(0,0,0,.1,.1,.1,0x111111,'far')
     boundaries(local,survey(local,31))
     const data=local.finish()
+    if(!i&&id===3728264)assert.equal(data.decor.filter(d=>d.kind==='gardenGate').length,1)
     if(!i&&id===-156254832326)for(const edge of q.yard.walls.slice(0,2))panel(data,edge)
     for(const part of data.parts){
       for(const a of [part.p,part.c,part.n,part.u])assert(a.every(Number.isFinite))
@@ -136,7 +175,7 @@ for(const [id,road,route,kinds,ref] of probes){
 }
 boundaries(b,survey(b,32))
 const data=b.finish()
-app.gardenSteps.rebuild([data])
+app.gardenSteps.rebuild([data,...stairs])
 solid.push(...data.solids)
 const solids=solid.map(([x,z,w,d,a])=>({x,z,w,d,s:Math.sin(a),c:Math.cos(a)}))
 for(const [id,way] of routes)for(const path of [way,way.slice().reverse()]){
@@ -161,5 +200,5 @@ for(const [id,way] of routes)for(const path of [way,way.slice().reverse()]){
   stats.routes++
 }
 console.log('Surveyed front yards',stats)
-assert(stats.points>7000&&stats.rise<.211)
-assert(stats.triangles[0]<11000&&stats.triangles[1]<4500&&stats.triangles[2]<640)
+assert(stats.points>10500&&stats.rise<.211)
+assert(stats.triangles[0]<16000&&stats.triangles[1]<7500&&stats.triangles[2]<640)

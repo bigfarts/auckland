@@ -82,9 +82,9 @@ function door(b,width,height,col){
   }
 }
 
-function insert(b,p,t,key,id){
+function insert(b,p,t,key,id,finish){
   const steel=key%3===0
-  const col=steel?silver:black
+  const col=finish??(steel?silver:black)
   const {wall,slot,face}=p
   const w=wall?.274:.277,h=wall?.174:.391
   // Extend to the far side of the fence. The collection door and lock
@@ -111,7 +111,7 @@ export function letterbox(b,t,e,q,style,metal){
   if(!p)return
   const id=String(q.f.number||'')
   const key=style.key
-  if(p.insert)return insert(b,p,t,key,id)
+  if(p.insert)return insert(b,p,t,key,id,style.finish)
   const {z,mounted,depth:front,rear,open}=p
   const cottage=style.gable||style.legacy&&key%3!==1
   const body=style.finish??(cottage?chalk:key%5===2?0x884b41:key%7===1?0x35564a:metal)

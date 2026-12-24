@@ -597,8 +597,8 @@ function verandahRail(b,e,len,top,col,key){
   b.hit(len*.5,0,len,.105)
 }
 
-function settledGarden(b,q,out,fixtures){
-  const {walls,box}=q.yard
+function settledGarden(b,q,out,fixtures,physical){
+  const {walls,box,swing}=q.yard
   if(fixtures){
     if(box)fixtures.push({kind:'letterbox',x:box[0],z:box[1],r:.354})
     return
@@ -619,15 +619,25 @@ function settledGarden(b,q,out,fixtures){
       else fence(b,e,0,length,{kind,h,col,key,boards})
     })
   }
+  if(swing&&!physical){
+    const {bx:ax,bz:az,kind,col,height}=walls[swing[0]],{ax:bx,az:bz}=walls[swing[1]]
+    const length=Math.hypot(bx-ax,bz-az),half=length*.5,x=(ax+bx)*.5,z=(az+bz)*.5
+    if(out)out.push({ax,az,bx,bz,x,z,length,kind,height})
+    else if(!b.level){
+      const e=localEdge(b,x,z,(bx-ax)/length,(bz-az)/length)
+      const style={kind,col,h:height,key:hash(x,z,q.m.id)}
+      b.at(x,0,z,e.yaw,()=>yardGate(b,q,e,0,[-length,-half],[half,length],style,sawnTie))
+    }
+  }
   if(!out&&box&&!b.level){
-    const [x,z,col,observedSlot]=box,e=localEdge(b,x,z,q.tx,q.tz)
-    const style={kind:'open',h:0,key:hash(x,z,q.m.id),finish:col,observedSlot,gable:true}
+    const [x,z,col,observedSlot,h]=box,e=localEdge(b,x,z,q.tx,q.tz)
+    const style={kind:h?'timber':'open',h:h||0,key:hash(x,z,q.m.id),finish:col,observedSlot,gable:true}
     b.at(x,0,z,e.yaw,()=>letterbox(b,0,e,q,style,col))
   }
 }
 
 function garden(b,q,peers,paths,all,out,fixtures,physical=false){
-  if(q.yard)return settledGarden(b,q,out,fixtures)
+  if(q.yard)return settledGarden(b,q,out,fixtures,physical)
   const {x,z,nx,nz,rim,depth,m}=q
   if(m.id===4024200)return
   // The building pass already owns this measured entrance and its
