@@ -119,7 +119,7 @@ for(const [key,rows] of pages.sort(numeric)){
     const r=existing.get(id)
     if(compound){
       if(!r||r[9]||pitchStamp(r)!==stamp||retained?.has(id)){stats.occupied++;continue}
-      assert.equal(kind,1)
+      assert(kind===1||kind===2)
       assert.equal(profile[0],priorWall)
       assert.equal(profile[1],priorPeak)
       assert(profile.length>=8&&profile.length<=23)

@@ -78,20 +78,21 @@ for(const level of [0,1])for(const type of [{},{old:true},{modern:true}]){
 
 // Actual measured edges including a long eave at ~2.1% fall, stepped
 // walls and both old and new housing. The expected shaft axes and
-// receiving points are in regional metres, heights in NZVD2016.
+// receivers are in regional metres. Heights are NZVD2016 at the
+// socket axis on the underside of each channel profile.
 const samples=[
-  [-170277441360,8150.3138,12675.4503,10.5634,8150.1765,12675.1415,18.5773,-.4061,-.9138],
-  [3978808,-217.5889,-78.329,55.7238,-217.4637,-78.0432,60.3872,.4012,.916],
-  [3676594,-3812.8569,6775.8291,38.308,-3812.6709,6776.0121,41.2273,.9876,-.1571],
-  [4224600,13488.7686,37853.941,66.0539,13488.8164,37854.2756,68.2089,.1414,.9899],
-  [4261592,22966.6591,-8051.1834,50.803,22966.41,-8051.5631,52.9622,-.5485,-.8361]
+  [-170277441360,8150.3138,12675.4503,10.5634,8150.1765,12675.1415,18.5468,-.4061,-.9138],
+  [3978808,-217.5889,-78.329,55.7238,-217.4637,-78.0432,60.3661,.4012,.916],
+  [3676594,-3812.8569,6775.8291,38.308,-3812.6709,6776.0121,41.2113,.9876,-.1571],
+  [4224600,13488.7686,37853.941,66.0539,13488.8164,37854.2756,68.0791,.1414,.9899,68.1799],
+  [4261592,22966.6591,-8051.1834,50.803,22966.41,-8051.5631,52.9412,-.5485,-.8361]
 ]
 const triangles=[0,0]
-for(const [id,x,z,y,u,v,h,nx,nz] of samples){
+for(const [id,x,z,y,u,v,height,nx,nz,prior] of samples){
   area(x,z,216)
   const m=[...world.houses(x,z,35,true)].find(m=>m.id===id)
   assert(m)
-  for(const level of [0,1]){
+  function render(h,level){
     const b=new District(world,m.x-.01,m.z-.01,.02,level,1)
     homes(b)
     const {parts}=b.finish()
@@ -99,7 +100,21 @@ for(const [id,x,z,y,u,v,h,nx,nz] of samples){
     triangles[level]+=parts.reduce((s,p)=>s+p.i.length/3,0)
     for(const at of [y+.34,h-.932])
       hit(b,paint,[x+nx*.16,at,z+nz*.16],[-nx,0,-nz],.083,.13,'downpipe '+id)
-    hit(b,paint,[u,h-.063,v],[0,1,0],.032,.061,'gutter joint '+id)
+    hit(b,paint,[u,h-.063,v],[0,1,0],.062,.064,'gutter joint '+id)
+    // The neck has to pass up through the underside, even where the
+    // simplified block profile replaces an eight-sided collar.
+    for(const at of [h-.004,h+.003])
+      hit(b,paint,[u+nx*.16,at,v+nz*.16],[-nx,0,-nz],.1,.109,'socket neck '+id)
+  }
+  for(const level of [0,1]){
+    render(height,level)
+    if(prior==null)continue
+    // Replay the implicit envelope on the same unmodified walls. The
+    // recovered compound pitch lowers this outlet by 101 mm.
+    const r=m.r
+    assert(r[12]?.length>6)
+    m.r=r.slice(0,9)
+    try{render(prior,level)}finally{m.r=r}
   }
 }
 console.log({sites:samples.length,triangles})

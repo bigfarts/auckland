@@ -1,12 +1,12 @@
 # Intersecting hip and gable roofs
 
-A second roof can change the silhouette over a kitchen return, garage wing or front gable. The 2024 1 m Auckland surface grid supports **2,460** additional profiles across **536** walking sheets. Of these, 796 had only a footprint-based roof. There are 73 profiles with one ridge, 1,280 with two, 780 with three and 327 with four.
+A second roof can change the silhouette over a kitchen return, garage wing or front gable. The 2024 1 m Auckland surface grid supports **2,995** additional profiles across **638** walking sheets. Of these, 1,261 had only a footprint-based roof. There are 528 profiles with one ridge, 1,335 with two, 803 with three and 329 with four.
 
 ## What changes
 
-The [published data](../../src/auckland/architecture-compound-data.js) uses the standard decimetre ridge format. The browser needs only the occupied pages and the existing pitch decoder. The download is 144,720 bytes of JavaScript, 99,827 bytes gzipped. The two old height quantiles, ground datum, wall coordinates, storeys, material and usage fields remain intact. As with earlier surveys, the fitted peak can differ from the upper height quantile. The renderer combines the wings and clips their surfaces to the surveyed ring.
+The [published data](../../src/auckland/architecture-compound-data.js) uses the standard decimetre ridge format. The existing pitch decoder reads each occupied page when needed. The download is 168,269 bytes of JavaScript, 115,919 bytes gzipped. The two old height quantiles, ground datum, wall coordinates, storeys, material and usage fields remain intact. As with earlier surveys, the fitted peak can differ from the upper height quantile. The renderer combines the wings and clips their surfaces to the surveyed ring.
 
-The reader starts with the [projecting-wing inventory](roof-wing.md) and considers 151,340 simple detached plans. It excludes weak outlines and existing corrections including measured coverings, roof equipment, registered eaves and observed walls. Each replacement requires a matching street plan and prior pitches and a separate match to the complete packed skyline position range. A newer or changed profile takes precedence.
+The reader applies the [projecting-wing inventory](roof-wing.md) filters to 204,816 one- and two-storey dwelling plans, including rectangular footprints. Of the accepted roofs, 447 cover four-sided plans. It excludes weak outlines and existing corrections including measured coverings, roof equipment, registered eaves and observed walls. Each replacement requires a matching street plan and prior pitches and a separate match to the complete packed skyline position range. A newer or changed profile takes precedence.
 
 ## Measurement and rejection
 
@@ -20,13 +20,13 @@ The reader starts with the [projecting-wing inventory](roof-wing.md) and conside
 
 | Comparison | Homes | Samples | Previous mean absolute error | Updated |
 |---|---:|---:|---:|---:|
-| Initial proposals, group 4 | 7,651 | 217,302 | 17.46 cm | 6.98 cm |
-| Initial proposals, individual returns | 112 | 189,789 | 21.31 cm | 12.30 cm |
-| Registered close walking meshes | 2,460 | 70,640 | 19.08 cm | 7.12 cm |
-| Registered skyline meshes | 2,460 | 70,640 | 18.73 cm | 6.76 cm |
-| Registered homes with dense controls | 33 | 66,421 | 25.08 cm | 12.98 cm |
+| Initial proposals, group 4 | 9,840 | 266,062 | 17.09 cm | 6.80 cm |
+| Initial proposals, individual returns | 149 | 243,463 | 20.47 cm | 11.63 cm |
+| Registered close walking meshes | 2,995 | 82,559 | 18.67 cm | 6.93 cm |
+| Registered skyline meshes | 2,995 | 82,559 | 18.36 cm | 6.56 cm |
+| Registered homes with dense controls | 46 | 87,591 | 23.44 cm | 11.88 cm |
 
-Five initial proposals had greater error on group 4. Eleven failed the dense check. The registration and mesh checks then removed 5,175 more. The final rows describe selected homes and use the same cells that screened the meshes. The grid and individual returns come from the same survey campaign. They cannot establish wall colour, occupied floor area or changes since the flight.
+Seven initial proposals had greater error on group 4. Thirteen failed the dense check. The registration and mesh checks then removed 6,825 more. The final rows describe selected homes and use the same cells that screened the meshes. The grid and individual returns come from the same survey campaign. They cannot establish wall colour, occupied floor area or changes since the flight.
 
 ## Offline replay
 
@@ -36,9 +36,11 @@ Use the [shared surface grids](street-surveys.md) under `SURVEY/dsm`, the [outli
 work=$(mktemp -d)
 set --
 for tile in AZ31_0110 AZ31_1736 AZ31_4936 AZ31_4941 AZ31_4942 \
-            BA31_2832 BA31_3631 BA31_3632 BA31_3649 BA31_3742 BA31_4238 BA31_4433 BA31_4750 \
+            BA31_2832 BA31_3049 BA31_3631 BA31_3632 BA31_3649 BA31_3742 BA31_4238 BA31_4433 BA31_4750 \
             BA32_2202 BA32_4248 BA32_4249 BA32_4301 BA32_4303 BA32_4333 BA32_4335 BA32_4435 \
-            BB31_4945 BB32_0531 BB32_0627 BB32_0631 BB32_1327 BB32_2231 BB33_0903
+            BB31_4945 \
+            BB32_0531 BB32_0627 BB32_0631 BB32_1327 BB32_2231 \
+            BB33_0903
 do
   set -- "$@" "$LAS/$tile.laz"
 done
@@ -52,6 +54,6 @@ python3 -B test/architecture-compound.py "$work/fits.jsonl" "$work/laser.log" "$
 node test/architecture-primary.mjs --compound --mesh
 ```
 
-The mesh test checks every active span, vertex heights, triangle centres, projected area, stale data rejection, three walking levels per house and 2,982 entrance and garage openings.
+The mesh test checks every active span, vertex heights, triangle centres, projected area, stale data rejection, three walking levels per house and 3,651 entrance and garage openings.
 
 The Auckland 2024 datasets were provided by the Ministry for the Environment, Regional Software Holdings Ltd (RSHL), Auckland Council and Toitū Te Whenua Land Information New Zealand. Captured by Woolpert, published by LINZ and OpenTopography under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Copyright in the underlying datasets from which this work has been derived is owned by RSHL for Part 1 and Auckland Council for Part 2. See [credits](../../public/credits.txt). No raw survey files accompany the viewer.

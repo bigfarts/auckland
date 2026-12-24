@@ -9,6 +9,7 @@ import {District} from '../src/auckland/batch.js'
 import {pathBounds,hash} from '../src/auckland/world.js'
 import {withSeed} from '../src/mesh.js'
 import {unpackSheet} from '../src/auckland/archive.js'
+import {dripMask} from '../src/auckland/architecture-dripline.js'
 import {compoundPages} from '../src/auckland/architecture-compound-data.js'
 import {flarePages} from '../src/auckland/architecture-flare-data.js'
 import {profilePages} from '../src/auckland/architecture-profile-data.js'
@@ -126,7 +127,8 @@ function surface(r,s,previous,record,city,n,used){
     const f=frontage({region:world},house)
     const stair=stepPlan(world,house,f)
     const entry=q=>q&&[q.x,q.y,q.z,q.w,q.nx,q.nz]
-    return [entry(f.door),entry(f.garage||f.wing?.garage),stair&&[stair.count,stair.run,stair.rise,stair.turn,stair.depth,stair.y]]
+    return [entry(f.door),entry(f.garage||f.wing?.garage),...(compound?[f.period]:[]),
+            stair&&[stair.count,stair.run,stair.rise,stair.turn,stair.depth,stair.y]]
   }
   assert.deepEqual(access(m),access({...m,r:previous}),'access '+m.id)
   const f=!workshop&&frontage({region:world},m)
@@ -216,7 +218,8 @@ for(const key of sample){
     assert.deepEqual([r[3],r[4],r[12]],[q.wall,q.peak,q.pitch])
     if(compound){
       assert.deepEqual(r.slice(1,9),old.slice(1,9))
-      assert.equal(r[6],1)
+      assert(r[6]===1||r[6]===2)
+      assert.equal(dripMask({s:livePage,id,r:old}),0,'registered eave replaced '+id)
       assert(q.pitch.length<=21&&q.pitch.length%5===1)
     }
     if(!mono&&low?.has(id)){
