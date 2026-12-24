@@ -57,3 +57,25 @@ above. Refresh the affected 1200 m pages with the existing canopy and
 night-light tools. Use `node test/vegetation-classified.mjs --packed`
 to check the delivered regional edits. The default test rebuilds the
 affected canopy pages in memory and prints their identifiers.
+
+## Low garden crowns
+
+Use the same diagnostic scanner on the tiles below. Select a small window
+around each centre and review the height distribution and aerial shadows.
+
+| Auckland 2024 tile | Centre east, south (m) | Top NZVD (m) | First returns | Multiple returns | Vegetation |
+| --- | --- | --- | --- | --- | --- |
+| BA31_2832 | −8690.33, −6728.98 | 25.45 | 117 | 73 | 65 |
+| BA31_3548 | −1091.90, −1738.42 | 22.21 | 46 | 39 | 46 |
+| BA32_4301 | 317.24, 3960.95 | 56.92 | 90 | 87 | 90 |
+
+The measured tops stand 2.55 to 2.66 m above local ground. The lower
+returns are broad and ambiguous. Each patch gets a single evergreen
+garden form at walking distance. The number of plants, species, root
+and arrangement of leaves are estimates. The radii in
+[vegetation-lower-canopy.js](../../src/auckland/vegetation-lower-canopy.js)
+fit the rendered geometry against each observed width along the garden.
+At Ringa Matau the footprint extends over the [public path](terrace-courts.md).
+Bring the planted axis about 73 cm back towards the wall to leave a
+clear walking route. Check every detail level with
+`node test/vegetation-low-beds.mjs`.

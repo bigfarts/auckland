@@ -154,4 +154,24 @@ console.log('Te Rito separated walk',street.length,'road segments')
     }
   }
   console.log('Te Rito driveway clearance around three surveyed stems')
+
+  // The side strip joins the Te Rito path at the front and a shared
+  // lane at the rear. Walk the centre and both shoulders of the strip.
+  const side=r=>r.id===1227475526
+  for(const [x,z] of [[-8700.85,-6727.7],[-8676.95,-6730]]){
+    assert(world.roadAt(x,z,.1,side,true)?.d<.002,'Lost footway junction')
+  }
+  for(const offset of [-.38,0,.38]){
+    let prior=null
+    for(let i=0;i<=384;i++){
+      const x=-8699.1+i*.05,z=-6726.74-i*.00515+offset
+      const walk=world.roadAt(x,z,.5,side,true)
+      assert(walk&&Math.abs(walk.d-Math.abs(offset))<.035,'Misaligned side walk')
+      const [u,v]=toVilla(x,z),h=app.floor(u,v,prior)
+      if(prior!=null)assert(Math.abs(h-prior)<.21&&!app.blocked(u,v,prior),'Blocked path at '+[x,z])
+      prior=h
+      eye.x=u
+      eye.z=v
+    }
+  }
 }

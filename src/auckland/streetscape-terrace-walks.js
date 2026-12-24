@@ -17,6 +17,11 @@ export function terraceWalks(roads,i,j){
     // A second strip inferred from the road tag crosses the tree berm.
     const walk=roads.find(r=>r[0]===1227475506)
     const road=roads.find(r=>r[0]===627010693)
+    // Ringa Matau. A straight chord between the junctions runs through
+    // the side planting. Preserve the back lane and both shared nodes.
+    const side=roads.find(r=>r[0]===1227475526)
+    if(matches(side,12,156,1184,[19693,7936,19753,8496,19798,9261,19722,9277,18461,9400,17983,9446]))
+      side[7].splice(10,0,18409,9425,18011,9466)
     if(matches(road,5,677,896,[17463,8670,17539,8855,17649,9115,17813,9494,17855,9590])&&
        matches(walk,11,265,1153,[17486,8160,17479,8225,17543,8390,17710,8786,17983,9446])){
       walk[7].splice(8,0,17726,8864,17956,9415)

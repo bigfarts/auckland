@@ -20,6 +20,8 @@ The two end entrances, turn behind the last letterbox, thresholds, hidden planti
 
 [Terrace walks](../../src/auckland/streetscape-terrace-walks.js) adjusts interior nodes of the mapped paths while preserving the junctions. Te Rito Road has a separate path at V ≈ 4.82 m measured from (−8708.7, −6757.4), increasing U along (11.3, 27.2) normalised, with V perpendicular towards the street. The apparent second walk lies on the planted verge. Suppress the generated strip on that side only when the surveyed path and the original road still match the input nodes.
 
+On the Ringa Matau Road return, measure perpendicular to the original 24.01 m path chord from (−8700.85, −6727.70) towards (−8676.95, −6730.00). The 2024 aerial shows a concrete strip offset about one metre towards the road. In the shaded section, compare the intensity and level of the ground returns with the more variable verge. Two intermediate points give offsets of 1.13 m and 1.00 m while keeping both shared junctions in place. The line through the junctions alone crossed the planted bed.
+
 Use [Auckland urban aerial photos 2024–2025](https://data.linz.govt.nz/layer/121752-auckland-0075m-urban-aerial-photos-2024-2025/) from LINZ and Auckland Council and [Auckland 2024 Part 1 classified returns](https://doi.org/10.5069/G9HH6H8T) from OpenTopography, tiles CL2_BA31_2024_1000_2735 and CL2_BA31_2024_1000_2832. Copyright in the underlying point dataset from which this work has been derived is owned by Regional Software Holdings Ltd. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Road and building records © OpenStreetMap contributors, ODbL. See [credits](../../public/credits.txt).
 
 ## Checks
