@@ -12,6 +12,7 @@ import {plant} from '../src/auckland/vegetation-flora.js'
 import {roadsideHedges} from '../src/auckland/vegetation-frontage.js'
 import {treeAxes} from '../src/auckland/vegetation-packet.js'
 import {nearFixture,hedgeFaces} from '../src/auckland/vegetation-hedgerows.js'
+import measured from '../src/auckland/streetscape-edge-data.js'
 import rows from '../src/auckland/vegetation-frontage-data.js'
 import screens from '../src/auckland/vegetation-screen-data.js'
 
@@ -38,7 +39,7 @@ for(let seed=0;seed<128;seed++){
 const args=process.argv.slice(2)
 const sample=['-1_-1','-1_2','0_1','4_3','1_-6','8_-1','9_3','-13_0']
 const laserOnly=args.includes('--laser')
-const keys=[...new Set([...Object.keys(rows),...Object.keys(screens)])]
+const keys=[...new Set([...Object.keys(rows),...Object.keys(screens),...Object.keys(measured)])]
 const chosen=new Set(laserOnly?Object.keys(screens):args.includes('--all')?keys:args.length?args:sample)
 const stats={sheets:keys.length,laser:0,returns:0,strips:0,uneven:0,screened:0,seams:0,metres:0,blocks:0,trees:0,active:0,leaves:0}
 const cells=new Map()
@@ -50,12 +51,13 @@ for(const key of keys){
   const s={parcels,i,j,x:i*1200,z:j*1200}
   const records=roadsideHedges(s)
   const count=records.filter(r=>r.laser).length
+  const added=records.filter(r=>r.edge).length
   assert.equal(count*5,atob(screens[key]||'').length,key+' mismatched low return inventory')
-  assert.equal((records.length-count)*5,atob(rows[key]||'').length,key+' mismatched parcel inventory')
+  assert.equal((records.length-count-added)*5,atob(rows[key]||'').length,key+' mismatched parcel inventory')
   stats.laser+=count
   assert.equal(roadsideHedges(s),records)
-  for(const {x,z,tx,tz,length,depth,height,shift,natural,screen,laser} of records){
-    assert.ok(length>5.24&&length<51)
+  for(const {x,z,tx,tz,length,depth,height,shift,natural,screen,laser,edge} of records){
+    assert.ok(length>(edge?4.4:5.24)&&length<51)
     assert.ok(depth>=1&&depth<2.3&&height>.95&&height<3.17&&Math.abs(shift)<=1.051)
     assert.ok(Math.abs(Math.hypot(tx,tz)-1)<1e-9)
     if(screen){

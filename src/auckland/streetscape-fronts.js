@@ -7,6 +7,7 @@ import {followsStones} from './maungawhau-court-plan.js'
 import {originalSummitEdge} from './maungakiekie-road.js'
 import {shade,withSeed} from '../mesh.js'
 import {bin,cap} from '../joinery.js'
+import {trimGarden} from './streetscape-edges.js'
 import {picketBoard} from './streetscape-pickets.js'
 import {letterbox} from './streetscape-letterboxes.js'
 import {yardGate} from './streetscape-yard-gate.js'
@@ -86,7 +87,8 @@ function palette(b,e,f){
   const stone=bank&&(!modern||base>.389)
   // Raw returns can retain a low, repeated edge underneath a tree.
   // The alignment and height are observed, the materials are inferred.
-  const hint=!f.unit&&(guide?.frontHint||guide?.crest)
+  const edge=guide?.profile
+  const hint=!f.unit&&(guide?.frontHint||guide?.crest||(edge?.open?1:edge?.hint))
   if(hint){
     if((hint&255)===1)return {kind:'open',h:0,col:lead,key,legacy,steep,base}
     const h=(hint&63)*.04,tone=(hint>>6)&3
@@ -628,6 +630,8 @@ function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out,fixtures,ph
   }
   stationOpenings(e,gaps,Math.max(Math.abs(lo),Math.abs(hi)))
   rangeCuts(b,e,out&&!physical?paths.filter(p=>p.drive):paths,all,gaps,true,Math.max(15,3-lo,hi+3),.28)
+  const profile=q.lot?.guide?.profile
+  if(profile&&!profile.open&&!q.unit&&!q.observed)trimGarden(e,q.lot.guide,gaps,lo,hi)
   buildingCuts(b,e,gaps,lo,hi,m)
   for(const line of all.lines)if(line.k>=4&&line.k<=7)gaps.avoid(line,1.07)
   trimTraffic(b,e,gaps,style.h,true)

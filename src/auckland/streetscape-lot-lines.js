@@ -10,6 +10,7 @@ import profiles from './streetscape-profile-data.js'
 import crossings from './streetscape-apron-data.js'
 import pads from './streetscape-pad-data.js'
 import laser from './streetscape-laser-data.js'
+import {gardenEdges} from './streetscape-edges.js'
 import sideBands from './streetscape-side-bands.js'
 
 // Each record selects one observed run on a street-facing parcel line.
@@ -107,7 +108,7 @@ function bins(s){
   const records=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
   const caps=paleCaps(s,records),hints=frontageProfiles(s,profiles),aprons=frontageProfiles(s,crossings)
   const crests=frontageProfiles(s,laser),runs=measuredRuns(s,aprons)
-  const sides=measuredSides(s)
+  const sides=measuredSides(s),edges=gardenEdges(s)?.guides
   const cells=new Map()
   for(let i=0;i+9<bytes.length;i+=10){
     const ax=s.x+records.getInt16(i,true)*.05,az=s.z+records.getInt16(i+2,true)*.05
@@ -131,6 +132,7 @@ function bins(s){
     if(k===1&&caps?.has(i))p.coping=caps.get(i)
     else if(k===1&&hints?.has(i))p.frontHint=hints.get(i)
     else if(k===1&&crests?.has(i))p.crest=crests.get(i)
+    else if(k===1&&edges?.has(i))p.profile=edges.get(i)
     if(k===1&&sides?.has(i))p.sideBands=sides.get(i)
     if(k===1&&aprons?.has(i)){
       p.apron=aprons.get(i)
