@@ -444,6 +444,9 @@ function foldedLight(b,p,win,z,old){
 }
 
 export function recessedWindow(b,p,win){
+  // A measured frame colour is local to this group of lights. It must
+  // not alter the wall, barge boards or another elevation.
+  if(win.measuredFrame!=null)p={...p,frame:win.measuredFrame,trim:win.measuredFrame}
   const {x,y,w,h,l,r,a,c}=win
   const classic=p.period==='villa'||p.cottage
   const old=classic||p.bungalow

@@ -87,6 +87,30 @@ function sconce(b,p,x,y,base,form){
   b.canopyLights.push([at.x,at.z,at.y,y-base,yaw,w,2])
 }
 
+// The backplate, two adjustable hoods and one shared light source
+// occupy the same observed location on the pier beside the shutter.
+function twinSpot(b,p,s,cuts){
+  const [u,h]=s.observed.spots
+  const x=u*.01-s.e.w*.5,y=h*.01
+  if(Math.abs(x)+.18>s.e.w*.5||cuts.some(q=>q.l<x+.18&&q.r>x-.18&&q.a<y+.14&&q.c>y-.14))return
+  recess(b,p.receiver,x,y,.191,.153,.117,.57)
+  const body=0xbcbcb3
+  b.pipe([x,y,.002],[x,y,.089],.068,body,'paint',.074,10)
+  block(b,x,y-.047,.106,.048,.068,.066,body)
+  for(const a of [-1,1]){
+    const arm=[x+.071*a,y+.049,.109]
+    b.pipe([x,y,.067],arm,.022,nickel,'metal',.021,6)
+    const at=d=>[arm[0]+.042*d*a,arm[1]-.073*d,arm[2]+.102*d]
+    b.pipe(arm,at(.9),.035,body,'paint',.063,10)
+    b.pipe(at(.9),at(1),.065,nickel,'metal',.063,10)
+    b.pipe(at(1),at(1.04),.053,ivory,'archSign',.048,10)
+  }
+  const at=b.worldPoint(x,y-.024,.211)
+  b.canopyLights??=[]
+  b.canopyLights.push([at.x,at.z,at.y,y-.024-s.y,Math.atan2(b.m.elements[8],b.m.elements[0]),.239,2])
+  return true
+}
+
 function plate(b,p,x,y,width,number,post){
   const type=(p.salt>>1)%6
   const dark=type===0||type===3||type===5
@@ -223,7 +247,8 @@ export function entryFurniture(b,p,front,s,hole,cuts=[],cover=s){
   // time it reaches the sconce. Keep the fixture and its bracket below
   // the fascia, and omit it on low returns and narrow recesses.
   const style=sconceStyle(p)
-  const lamp=wall&&light.width>.223&&room>2.187&&fitFixture(brackets,x,reach,light,light===larger?smaller:larger,q=>{
+  const observed=s.observed?.spots&&twinSpot(b,p,s,cuts)
+  const lamp=!observed&&wall&&light.width>.223&&room>2.187&&fitFixture(brackets,x,reach,light,light===larger?smaller:larger,q=>{
     if(q.width<=.223)return
     const h=y+Math.min(room-.437,1.784+.086*((p.salt>>4)%5))
     return {h,w:lightWidth[style],d:Math.min(q.width*.5,.146+.027*(p.salt%4)),minY:y+1.538,halfHeight:lightHeight[style]}

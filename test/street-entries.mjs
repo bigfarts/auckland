@@ -64,7 +64,19 @@ for(const [id,x,z,u,y]of checks){
  }
  for(const level of [0,1]){
   const b=new District(world,m.x-30,m.z-30,60,level,1)
+  // Verify the measured metal actually reaches the window profiles.
+  const tint=sides.find(q=>q.entry===reading).trim
+  const face=b.face.bind(b)
+  let frame=false
+  b.face=(kind,colour,...args)=>{
+   if(kind==='paint'&&colour===tint&&args.slice(0,4).every(a=>{
+      const v=b.worldPoint(...a)
+      return (v.x-e.x)*e.nx+(v.z-e.z)*e.nz<-.014
+   }))frame=true
+   return face(kind,colour,...args)
+  }
   withSeed(hash(m.x,m.z,m.id),()=>residence(b,m,outline,lines,base,null,roofColour(m.r[5])))
+  assert(tint&&frame)
   const tr=[...triangles(b,e,base)]
   assert(tr.some(t=>t.name==='paint'&&near(t.a,y)&&near(t.l,u-.558)&&near(t.r,u+.558)&&
     near(t.d,-.091)&&near(t.h,t.d)&&t.c>y+1.85&&(!reading.head||Math.abs(t.c-2.73)<.01)))
@@ -87,6 +99,17 @@ for(const [id,x,z,u,y]of checks){
     near(t.l,l*.01-.046)&&near(t.r,r*.01+.046)&&t.h<0))
   if(reading.canopy){
    assert(tr.some(t=>near(t.l,4.82)&&near(t.r,6.49)&&near(t.a,2.39)&&near(t.c,2.85)&&near(t.d,.79)))
+  }
+  if(reading.sheet){
+   const panels=tr.filter(t=>t.name==='plaster'&&t.d>.25&&t.d<.392)
+   assert(panels.some(t=>near(t.r,5.68)&&near(t.a,2.85)&&near(t.c,3.641)))
+   assert(panels.some(t=>near(t.l,5.68)&&near(t.a,3.659)&&t.c>5.55))
+   if(!level){
+    for(const x of [1.44,1.66])assert(tr.some(t=>t.name==='archSign'&&
+      Math.abs(t.l-x)<.05&&Math.abs(t.a-2.19)<.055&&t.d>.16))
+    const [a,c]=at(1.55,.211)
+    assert(b.canopyLights.some(([x,z,height])=>Math.hypot(x-a,z-c)<.01&&near(height-base,2.186)))
+   }
   }
   if(reading.garage){
    assert(near(garage.t+e.w*.5,3.22)&&near(garage.w,2.68)&&near(garage.y+garage.height,1.92))

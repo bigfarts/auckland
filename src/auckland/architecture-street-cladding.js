@@ -38,7 +38,7 @@ function survey(raw){
     last=end
   }
   const tone=(Math.round(red)<<16)|(Math.round(green)<<8)|Math.round(blue)
-  return {x:x*.1,z:z*.1,u:u*.1,v:v*.1,tone,centre,bands,windows,ground,entry:lights?.entry,gable:spans[0][1]==='g'}
+  return {x:x*.1,z:z*.1,u:u*.1,v:v*.1,tone,centre,bands,windows,ground,trim:lights?.trim,entry:lights?.entry,gable:spans[0][1]==='g'}
 }
 
 for(const [id,stamp,i,j,salt,raw] of observedFaces){
@@ -133,6 +133,7 @@ export function measuredWindows(p,e,floor,high,grade,detail,lower=false,entry=nu
     const win={x,y:(bottom+top)*.5,w,h:top-bottom,l:x-w*.5-.046,r:x+w*.5+.046,
       a:bottom-.041,c:top+.043,base:floor,storey:high-floor,inset:true,compact:!detail,
       t:x,step:w+.39,seed:noise(e.cx+x,e.cz,p.id+371),panes}
+    if(q.trim!=null)win.measuredFrame=q.trim
     if(divider)win.postHalf=divider*.01
     if(rails.length)win.rails=rails.map(t=>t*.01)
     if(sideRail)win.sideRail=sideRail*.01

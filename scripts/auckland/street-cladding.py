@@ -324,12 +324,30 @@ def estimated_repeat(row, source, photos, frames, repeat, slots):
     return out
 
 
+def window_trim(row, source, photos, frames, samples):
+    """Estimate the common finish on thin, separately observed frame members."""
+    if len(set(frames)) < 2 or len(samples) < 2:
+        raise ValueError('Insufficient joinery observations')
+    values = []
+    for offset, *box in samples:
+        points = plane([*row[:11], offset], box, 100)
+        colours = np.stack([np.median(view(source['frames'][str(f)], points, photos),
+                                      axis=(0, 1)) for f in frames])
+        if np.ptp(colours, axis=0).max() > 12:
+            raise ValueError('Inconsistent joinery across views')
+        values.append(reflectance(row, source, photos, frames, colours))
+    if np.ptp(values, axis=0).max() > 36:
+        raise ValueError('Inconsistent joinery across members')
+    colour = np.median(values, axis=0).clip(16, 242)
+    return int(np.rint(colour) @ [65536, 256, 1])
+
+
 def verify_entry(row, source, photos, frames, record):
     """The two edges of a dark entrance can lie on different returns."""
     if len(set(frames)) < 2:
         raise ValueError('Incomplete entry observations')
 
-    def strip(inset, box, orientation, horizontal=False):
+    def strip(inset, box, orientation, horizontal=False, minimum=9):
         points = plane([*row[:11], inset], box, 100)
         views = np.stack([view(source['frames'][str(f)], points, photos) for f in frames])
         grey = views @ [.299, .587, .114]
@@ -341,7 +359,7 @@ def verify_entry(row, source, photos, frames, record):
         offsets = np.arange(score.shape[1]) - 12
         k = (score * np.exp(-.5 * (offsets / 6)**2)).argmax(axis=1)
         if (max(abs(offsets[k])) > 7 or np.ptp(k) > 8
-                or score[np.arange(len(k)), k].min() < 9):
+                or score[np.arange(len(k)), k].min() < minimum):
             raise ValueError(f'Unconfirmed entry on {row[0]}, edge {row[5]}')
 
     def jambs(left, right, lo, hi):
@@ -374,6 +392,27 @@ def verify_entry(row, source, photos, frames, record):
             raise ValueError('Invalid entrance canopy')
         strip(b[1], [x-.30, x+.43, y-.14, y+.14], -1, True)
         result['canopy'] = [round(100*n) for n in (l, r, depth, y, top)]
+    if 'sheet' in record:
+        band, face, back, seam, level = record['sheet']
+        panels = row[-1]
+        if not (0 < band < len(panels)-1 and 'canopy' in record and 0 < back-face < .9):
+            raise ValueError('Invalid projecting sheet')
+        left, right = panels[band-1][0], panels[band][0]
+        start = record['canopy'][4]
+        if not left+.15 < seam < right-.15 or level <= start+.15:
+            raise ValueError('Sheet seam outside the panel')
+        strip(face, [left+.26, right-.21, level-.14, level+.14], -1, True)
+        # The vertical butt joint is much finer than the horizontal
+        # flashing. Require the same narrow line in three views.
+        if len(set(frames)) < 3:
+            raise ValueError('Unconfirmed vertical seam')
+        strip(face, [seam-.14, seam+.14, level+.17, level+1.37], 1, minimum=4)
+        result['sheet'] = [band, round(100*(back-face)), round(100*seam), round(100*level)]
+    if 'spots' in record:
+        u, y, inset = record['spots']
+        strip(inset, [u-.14, u+.14, y-.11, y+.17], -1, True)
+        strip(inset, [u-.05, u+.23, y-.07, y+.07], -1)
+        result['spots'] = [round(100*u), round(100*y)]
     if 'garage' in record:
         left, right, inset, low, high, head = record['garage']
         if right-left < 2.3 or left-.85 < x < right+.85:
@@ -432,6 +471,10 @@ def compile_walls(data, photos):
         traced = {(fid, k): (frames, boxes) for fid, k, frames, boxes in source.get('windows', [])}
         measured = source.get('groundWindows', [])
         ground = {(fid, k): record for fid, k, *record in measured}
+        trims = source.get('windowTrim', [])
+        colours = {(fid, k): (frames, boxes) for fid, k, frames, boxes in trims}
+        if len(colours) != len(trims):
+            raise ValueError('Duplicate window trim observations')
         entrances = source.get('entries', [])
         doors = {(fid, k): (frames, record) for fid, k, frames, record in entrances}
         if len(doors) != len(entrances):
@@ -462,8 +505,11 @@ def compile_walls(data, photos):
             slots = verify_windows(row, source, photos, *windows) if windows else None
             lower = ground.pop((row[0], row[5]), None)
             entry = doors.pop((row[0], row[5]), None)
-            if lower or entry:
+            tint = colours.pop((row[0], row[5]), None)
+            if lower or entry or tint:
                 slots = {'upper': slots}
+                if tint:
+                    slots['trim'] = window_trim(row, source, photos, *tint)
                 if lower:
                     slots['ground'] = ground_windows(row, source, photos, *lower)
                 if entry:
@@ -473,7 +519,7 @@ def compile_walls(data, photos):
                         slots['entry']['repeat'] = estimated_repeat(row, source, photos, frames,
                                                                     record['repeat'], slots)
             entries.setdefault(key, []).append((row[6:10], marks, slots))
-        if traced or ground or doors:
+        if traced or ground or doors or colours:
             raise ValueError('Opening without a measured wall')
     return entries
 

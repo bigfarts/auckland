@@ -243,6 +243,44 @@ function recessedDoor(b,p,x,y,hole,depth){
     for(let j=-3;j<=3;j++)strip(b,x+j*.097,y+.028,.617,.012,.018,0x67513d)
   }
 }
+// Project a surveyed panel from the cap over the door. Its depth must
+// fit under the current soffit. Follow each end of the roof section,
+// including its pitch and the fall from the wall to the drip edge.
+function entrySheet(b,p,s,cuts){
+  const roof=s.soffit
+  const [i,d,vertical,horizontal]=s.observed.sheet
+  const bands=p.claddingBands
+  if(!roof?.points||!bands?.[i]||roof.header||!roof.skin.style)return
+  const w=s.e.w,depth=Math.min(d*.01,roof.over-.054)
+  const l=w*(bands[i-1].end-.5),r=w*(bands[i].end-.5)
+  const mid=vertical*.01-w*.5,h=horizontal*.01,y=s.observed.canopy[4]*.01
+  if(depth<.133||cuts.some(q=>q.r>l-.09&&q.l<r+.09&&q.c>y-.08))return
+  const top=(x,z)=>{
+    const t=x/w+.5,k=roof.cuts.findIndex(u=>u>=t)
+    const a=roof.points[k-1],c=roof.points[k]
+    const level=q=>q.y+(q.outer-q.y)*z/roof.over
+    return level(a)+(level(c)-level(a))*(t-roof.cuts[k-1])/(roof.cuts[k]-roof.cuts[k-1])-roof.low-.18
+  }
+  if(Math.min(top(l,depth),top(r,depth))<=h+.1)return
+  const tint=bands[i].paint.body
+  const edge=shade(tint,.433)
+  const panel=(a,c,za,zc,low,highA,highC)=>{
+    const u=Math.hypot(a-c,za-zc)
+    b.face('plaster',tint,[a,low,za],[c,low,zc],[c,highC,zc],[a,highA,za],
+      [0,low,u,low,u,highC,0,highA],[.881,.941,.732,.692])
+  }
+  const sections=[[l,l,0,depth],[l,mid,depth,depth],[mid,r,depth,depth],[r,r,depth,0]]
+  for(const [a,c,za,zc] of sections){
+    panel(a,c,za,zc,y,h-.009,h-.009)
+    panel(a,c,za,zc,h+.009,top(a,za),top(c,zc))
+    b.face('paint',edge,[a,h-.009,za],[c,h-.009,zc],[c,h+.009,zc],[a,h+.009,za])
+  }
+  bead(b,l-.011,r+.011,h+.006,h+.024,depth-.003,depth+.014,shade(tint,.871))
+  const a=mid-.006,c=mid+.006,z=depth+.002
+  for(const [lo,hi] of [[y,h-.009],[h+.024,top(mid,depth)]])
+    b.face('paint',shade(tint,.607),[a,lo,z],[c,lo,z],[c,hi,z],[a,hi,z])
+}
+
 export function entrance(b,p,front,s,grade,hole=null,cuts){
   if(!s)return
   const {x,y,l,r,depth,canopy,room}=s
@@ -275,6 +313,7 @@ export function entrance(b,p,front,s,grade,hole=null,cuts){
       const trim=p.trim
       b.box(u,(a+c)*.5,reach*.5,width,c-a,reach,trim)
       b.box(u,c-.03,reach*.5,width+.06,.067,reach+.045,shade(trim,.754))
+      if(s.observed.sheet)entrySheet(b,p,s,cuts)
       if(detail)b.box(u,a+.072,reach*.5,width+.025,.024,reach+.017,shade(trim,.655))
     }else if(!s.flush&&!s.observed?.platform&&!suburbanHood(b,p,cover,false))hood(b,p,cover)
   }

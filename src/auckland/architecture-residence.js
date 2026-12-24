@@ -452,6 +452,7 @@ function fitDoor(plan,p,high,eaves,detail){
   const clear=s.observed?.head!=null?s.observed.head*.01-s.y-.059:2.183
   const wanted=clamp(Math.min(s.room-.166,clear),1.803,2.183)
   s.leaf=fitLeaf(eaves,s.x,.948,s.y,wanted,1.803,s,p.eraStyle)
+  if(s.observed?.sheet&&eaves?.points)s.soffit=eaves
   // Keep a traced entrance recessed at both walking levels.
   if(detail||s.observed){
     const hole=doorOpening(p,s)
