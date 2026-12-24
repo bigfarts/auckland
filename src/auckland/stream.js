@@ -421,7 +421,7 @@ export class Stream{
       if(part.id==='plantBed')bindBeds(mesh,data,this.mat)
       group.add(mesh)
     }
-    if(data.labels.length)lettering(group,this.mat,data.labels,data.level)
+    if(data.labels.length)lettering(group,this.mat,data.labels,data.level,this.quality)
     if(data.decor?.length)mountGates(this,group,data)
     if(data.trees.length)treeMeshes(group,this.mat,data)
     const [x,z]=toVilla(data.x,data.z)

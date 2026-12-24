@@ -278,7 +278,7 @@ export function roller(b,p,g,base,head,grade,hole=null){
   const {t:x,w}=g,h=hole?.h??Math.min(2.337,head-base-.147)
   if(h<1.53)return
   if(g.service)return serviceDoor(b,p,g,base,Math.min(h,2.041),hole)
-  const metal=p.modern?p.frame:pick([0xd8d7cd,0xe9e7df,0xb8b8b1,0x70716f,0x465053])
+  const metal=g.leaf??(p.modern?p.frame:pick([0xd8d7cd,0xe9e7df,0xb8b8b1,0x70716f,0x465053]))
   const cy=base+h*.5
   const offset=hole?-.359:0
   if(hole){
@@ -286,10 +286,16 @@ export function roller(b,p,g,base,head,grade,hole=null){
     const tint=p.brick?p.body:p.modern?p.accent:p.trim
     // The sloping concrete already closes the reveal at the sill.
     // A second horizontal lining would cut through its downhill end.
-    lining(b,l,r,a,c,-.306,.091,tint,p.brick?'homeBrick':'paint',p.trim,p,true)
+    lining(b,l,r,a,c,-.306,g.leaf!=null?0:.091,tint,p.brick?'homeBrick':'paint',p.trim,p,true)
     if(!b.level)for(const u of [l+.03,r-.03])bead(b,u-.033,u+.033,a,c,-.236,-.163,0x2c3130)
   }else recess(b,p.receiver,x,base+h*.5,w+.139,h+.209,.281,.518)
   b.at(0,0,offset,0,()=>garageLeaf(b,p,x,base,w,h,metal))
+  // In a masonry bank the reveals are the frame. A single concrete
+  // slab and lintel span the full opening, including the piers.
+  if(g.leaf!=null){
+    strip(b,x,base+.036,.208+offset,w,.068,0x40403d)
+    return
+  }
   if(b.level&&hole){
     // Hold the same opening, rebates and roller depth across the block
     // transition. The distant jambs meet the wall and the head flashing,
@@ -305,31 +311,33 @@ export function roller(b,p,g,base,head,grade,hole=null){
     b.box(x,base+h+.097,.127,w+.29,.14,.181,p.trim)
     b.box(x,base+.036,.171+offset,w,.068,.074,0x40403d)
   }
-  if(!b.level||hole){
-    // Apron blends the level door threshold into the driveway crossfall.
-    const n=b.level?2:Math.max(3,Math.ceil(w/.816))
-    const rear=offset+.145,y=base+.043
-    // The sill is level, but the other edge follows the drive. Pass
-    // those same offsets to the existing pedestrian surface index.
-    const at=b.worldPoint(x,y,0),e=b.m.elements,half=(w+.121)*.5
-    const toe=apronReach(b.region,at,e[8],e[10],half)
-    if(toe-rear<.003)return
-    const lip=[]
-    if(toe>0)(b.gardenSteps??=[]).push({x:at.x+e[8]*rear,z:at.z+e[10]*rear,
-      tx:e[8],tz:e[10],half,steps:[toe-rear,at.y],lip})
-    for(let i=0;i<n;i++){
-      const l=x+(w+.121)*(i/n-.5),r=l+(w+.121)/n
-      const a=grade(l,toe)+.148,c=grade(r,toe)+.148
-      if(!i)lip.push(a-y)
-      lip.push(c-y)
-      b.face('plaster',0x99988f,[l,a,toe],[r,c,toe],[r,y,rear],[l,y,rear],null,[.914,.923,.714,.708])
-      if(i===0||i===n-1){
-        const u=i===0?l:r,g=i===0?a:c
-        const low=Math.min(g-.247,grade(u,Math.min(.19,toe))-.209)
-        // Paint is single-sided. Wind each cheek out toward its verge.
-        if(i===0)b.face('paint',0x75726a,[u,low,rear],[u,low,toe],[u,g,toe],[u,y,rear],null,[.318,.411,.953,.883])
-        else b.face('paint',0x75726a,[u,low,toe],[u,low,rear],[u,y,rear],[u,g,toe],null,[.411,.318,.883,.953])
-      }
+  if(!b.level||hole)garageApron(b,x,base,w,offset,grade)
+}
+
+// Blend the level door threshold into the driveway crossfall.
+export function garageApron(b,x,base,w,offset,grade,bank=false){
+  const n=bank?Math.ceil(w/.58):b.level?2:Math.max(3,Math.ceil(w/.816))
+  const rear=offset+.145,y=base+.043
+  // The sill is level, but the other edge follows the drive. Pass
+  // those same offsets to the existing pedestrian surface index.
+  const at=b.worldPoint(x,y,0),e=b.m.elements,half=(w+.121)*.5
+  const toe=apronReach(b.region,at,e[8],e[10],half)
+  if(toe-rear<.003)return
+  const lip=[]
+  if(toe>0)(b.gardenSteps??=[]).push({x:at.x+e[8]*rear,z:at.z+e[10]*rear,
+    tx:e[8],tz:e[10],half,steps:[toe-rear,at.y],lip})
+  for(let i=0;i<n;i++){
+    const l=x+(w+.121)*(i/n-.5),r=l+(w+.121)/n
+    const a=grade(l,toe)+.148,c=grade(r,toe)+.148
+    if(!i)lip.push(a-y)
+    lip.push(c-y)
+    b.face('plaster',bank?0x898984:0x99988f,[l,a,toe],[r,c,toe],[r,y,rear],[l,y,rear],null,[.914,.923,.714,.708])
+    if(i===0||i===n-1){
+      const u=i===0?l:r,g=i===0?a:c
+      const low=Math.min(g-.247,grade(u,Math.min(.19,toe))-.209)
+      // Paint is single-sided. Wind each cheek out toward its verge.
+      if(i===0)b.face('paint',0x75726a,[u,low,rear],[u,low,toe],[u,g,toe],[u,y,rear],null,[.318,.411,.953,.883])
+      else b.face('paint',0x75726a,[u,low,toe],[u,low,rear],[u,y,rear],[u,g,toe],null,[.411,.318,.883,.953])
     }
   }
 }

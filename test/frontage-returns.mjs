@@ -40,9 +40,11 @@ function frontage(x,z,yaw,offset){
 const {near,across,along,panels}=frontage(6504.3145,1932.038,-2.7042,-3.9)
 const join=panels[1][0]-panels[0][1]
 assert(join>.108&&join<.155)
-const {p,u}=near.batches.get('paling')
+const {p,u,i:indices}=near.batches.get('paling')
 let boards=0,daylight=-Infinity
-for(let i=0;i<u.length;i+=8){
+for(let t=0;t<indices.length;t+=3){
+  if(indices[t]===indices[t-3])continue
+  const i=indices[t]*2
   if(u[i]<0||u[i+1]<1152||u[i+1]>=1536)continue
   const j=i*1.5
   const x=(p[j]+p[j+3])*.5+near.ox,z=(p[j+2]+p[j+5])*.5+near.oz

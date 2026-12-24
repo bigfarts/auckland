@@ -31,7 +31,13 @@ for(const slope of [-.173,0,.164]){
         assert(Math.abs(Math.abs(u[k]-u[k+2])-w)<.00001)
         assert(p[j+7]>p[j+4]&&p[j+10]>p[j+1])
         assert(c[j+6]>c[j])
-        if(w<.3){piers++;continue}
+        if(w<.3){
+          const offset=Math.abs(u[k]/.24-Math.round(u[k]/.24))
+          assert(Math.abs(w-.23)<.00001)
+          assert(Math.abs(offset-(Math.abs(n[j])>.5?.5:0))<.00001)
+          piers++
+          continue
+        }
         assert(n[j+2]*p[j+2]>0,'One-sided clay must face the street and garden')
         if(!level&&j%24===0){
           assert.equal(p[j+7],p[j+16])

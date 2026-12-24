@@ -86,24 +86,43 @@ fn developLight(light: vec3f) -> vec3f {
   return light * mix(vec3f(1.0), lift * vec3f(0.986, 1.073, 1.058), u.twilightResponse);
 }
 
-fn curve(light: vec3f) -> vec3f {
-  // A smooth shoulder preserves white timber and bright cloud texture.
-  let x = max(vec3f(0.0), developLight(light) - vec3f(0.0021));
-  let y = x * (2.39 * x + vec3f(0.142)) / (x * (2.21 * x + vec3f(0.85)) + vec3f(0.227));
-  let luminance = dot(y, vec3f(0.2126, 0.7152, 0.0722));
-  return mix(vec3f(luminance), y, 0.992);
+// Keep the shoulder monotone through white. The old curve crossed 1.0
+// at about four times diffuse white and lost the remaining cloud layers.
+// Share the linear result with both display paths and the JPEG gain map.
+fn printLight(light: vec3f, extended: bool) -> vec3f {
+  let linear = max(developLight(light), vec3f(0.0));
+  let y = dot(linear, vec3f(0.2126, 0.7152, 0.0722));
+  // Allow a little spectral overlap before the nonlinear response.
+  // Proportional overlap in deep shade preserves colour in dark greens.
+  let x = mix(linear, vec3f(y), 0.058);
+  let base = x * (2.245 * x + vec3f(0.142)) / (x * (2.245 * x + vec3f(0.761)) + vec3f(0.241));
+  if (!extended) { return base; }
+  // Reserve the two stops above paper white for specular reflections
+  // and the sky. At low luminance both displays get the same signal.
+  let h = max(x - vec3f(0.42), vec3f(0.0));
+  return base + 2.93 * (h / (h + vec3f(6.73))) * (h / (h + vec3f(1.342)));
 }
 
-// Preserve the calibrated darks and middle tones. Extend the shoulder
-// in linear light for the sky, sunlit leaves and car glints.
-fn shoulder(light: vec3f) -> vec3f {
-  let h = max(developLight(light) - vec3f(0.42), vec3f(0.0));
-  return 2.83 * (h / (h + vec3f(6.73))) * (h / (h + vec3f(1.342)));
+fn encodeDisplay(linear: vec3f) -> vec3f {
+  let toe = 12.92 * linear;
+  let high = 1.055 * pow(linear, vec3f(1.0 / 2.4)) - vec3f(0.055);
+  return select(high, toe, linear <= vec3f(0.0031308));
 }
 
 fn display(light: vec3f, extended: bool) -> vec3f {
-  var value = curve(light);
-  if (extended) { value += shoulder(light); }
-  return pow(max(value, vec3f(0.0)), vec3f(0.45454545));
+  return encodeDisplay(printLight(light, extended));
+}
+`
+
+// Use the same reconstruction optics on saved photos and settled views.
+// Raise small texture contrasts without outlining dark twigs against
+// bright sky. One limiter for RGB keeps the hue at a coloured edge.
+export const lensDetail=/* wgsl */`
+fn resolveDetail(colour: vec3f, surround: vec3f, amount: f32) -> vec3f {
+  let diff = colour - surround;
+  let magnitude = abs(diff);
+  let peak = max(max(magnitude.x, magnitude.y), magnitude.z);
+  let response = amount / (1.0 + peak * (3.1 + 102.0 * peak));
+  return max(vec3f(0.0), colour + diff * response);
 }
 `

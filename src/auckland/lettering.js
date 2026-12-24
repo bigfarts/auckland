@@ -284,7 +284,20 @@ function draw(ctx,s,w,h,colour,bg,mode){
 
 // All the painted faces in one city block use a single texture. The
 // signposts, backs, frames and railings use the ordinary material batches.
-export function lettering(group,mat,labels,level){
+// Letterbox numbers can fill the frame when the walker
+// reaches a gate. Limit their total footprint per 60 m block so dense
+// rows of doors do not multiply the cost of the larger traffic signs.
+const smallPlate=label=>label[9]==='traffic'&&label[0]?.type==='house'
+function plateDensity(labels,level,quality){
+  if(level||!quality)return 0
+  let area=0
+  for(const row of labels)if(smallPlate(row))area+=(row[5]+.018)*(row[6]+.018)
+  if(!area)return 0
+  const ultra=quality===2
+  return Math.min(ultra?960:632,Math.sqrt((ultra?128000:57000)/area))
+}
+
+export function lettering(group,mat,labels,level,quality=0,plate=plateDensity(labels,level,quality)){
   if(!labels.length)return
   const pad=5
   const board=[],copies=new Map()
@@ -295,7 +308,8 @@ export function lettering(group,mat,labels,level){
     const meter=label[9]==='meter'
     const density=meter?618:label[9]==='maunga'?[396,142,71][level]:traffic?[284,132,61][level]:
       label[9]==='exit'||label[9]==='plate'||label[9]==='fork'?[114,82,41][level]:[198,134,75][level]
-    const ppm=Math.min(density,(label[9]==='mural'?634:1450)/w)
+    const boosted=plate>density&&smallPlate(label)
+    const ppm=Math.min(boosted?plate:density,(label[9]==='mural'?634:1450)/w)
     const dx=Math.ceil(ppm*w),dy=Math.ceil(ppm*h)
     const key=meter?'meter_'+dx+'_'+dy+'_'+label[0]:traffic?dx+'_'+dy+'_'+JSON.stringify(label[0]):null
     if(key&&copies.has(key)){copies.get(key).copies.push(label);continue}
@@ -320,8 +334,8 @@ export function lettering(group,mat,labels,level){
   height+=rowHeight
   if(height>3072&&labels.length>1){
     const n=Math.ceil(labels.length*.5)
-    lettering(group,mat,labels.slice(0,n),level)
-    lettering(group,mat,labels.slice(n),level)
+    lettering(group,mat,labels.slice(0,n),level,quality,plate)
+    lettering(group,mat,labels.slice(n),level,quality,plate)
     return
   }
   const source=document.createElement('canvas')

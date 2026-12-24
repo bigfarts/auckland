@@ -3,7 +3,7 @@
 import {fileURLToPath} from 'node:url'
 import {waveField,waveHeight,waveSlopes} from '../src/wgsl/waves.wgsl.js'
 import {contactLight,depthNormal} from '../src/wgsl/contact-light.wgsl.js'
-import {viewDepth} from '../src/wgsl/film.wgsl.js'
+import {filmCurve,lensDetail,viewDepth} from '../src/wgsl/film.wgsl.js'
 import {sheetJoin} from '../src/wgsl/surfaces/street-functions.wgsl.js'
 import {ribSlope} from '../src/wgsl/surfaces/facades-frag.wgsl.js'
 
@@ -168,8 +168,37 @@ fn main(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
   return {vertex,fragment,block,textures:[]}
 }
 
+function cameraRamp(){
+  const fragment=/* wgsl */`
+struct Response {
+  twilightResponse: f32,
+}
+@group(0) @binding(1) var<uniform> u: Response;
+${filmCurve}
+${lensDetail}
+
+@fragment
+fn main(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
+  let light = vec3f(exp2((pixel.x - 0.5) / 16.0 - 12.0));
+  let base = printLight(light, false);
+  let hdr = printLight(light, true);
+  let black = vec3f(0.015625);
+  let gain = 0.5 * log2((hdr + black) / (base + black));
+  if (pixel.y < 1.0) { return vec4f(encodeDisplay(base), gain.x); }
+  if (pixel.y < 2.0) { return vec4f(0.25 * hdr, base.x); }
+  let mid = vec3f(0.5);
+  let detail = resolveDetail(mid, mid - vec3f(0.02), 0.554);
+  let edge = resolveDetail(mid, vec3f(0.0), 0.554);
+  let flat = resolveDetail(mid, mid, 0.554);
+  return vec4f(32.0 * (vec3f(detail.x, edge.x, flat.x) - mid), 1.0);
+}
+`
+  const block={binding:1,byteLength:4,fields:[{name:'twilightResponse',offset:0}]}
+  return {vertex,fragment,block,textures:[]}
+}
+
 export function shaders(prefix=''){
-  const cases={water,contact6:()=>contact(6),contact12:()=>contact(12),contact16:()=>contact(16),foldedIron,penumbra}
+  const cases={water,contact6:()=>contact(6),contact12:()=>contact(12),contact16:()=>contact(16),foldedIron,penumbra,cameraRamp}
   const result={}
   for(const [name,make] of Object.entries(cases))if(name.startsWith(prefix))result[name]=make()
   if(!Object.keys(result).length)throw Error('Unknown WebGPU probe '+prefix)

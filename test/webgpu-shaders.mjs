@@ -8,7 +8,7 @@ import {viewDepth} from '../src/wgsl/film.wgsl.js'
 import {waveField,waveHeight,waveSlopes} from '../src/wgsl/waves.wgsl.js'
 
 const cases=shaders()
-assert.deepEqual(Object.keys(cases),['water','contact6','contact12','contact16','foldedIron','penumbra'])
+assert.deepEqual(Object.keys(cases),['water','contact6','contact12','contact16','foldedIron','penumbra','cameraRamp'])
 assert.deepEqual(shaders('water'),{water:cases.water})
 assert.throws(()=>shaders('missing'),/Unknown WebGPU probe/)
 
@@ -75,4 +75,4 @@ for(const samples of [6,12,16]){
 }
 const panels=uniformBytes(cases.foldedIron.block,{span:190})
 assert.equal(new Float32Array(panels)[0],190)
-console.log('WebGPU water, contact, roofing and shadow probe sources, texture slots and uniform buffers passed')
+console.log('WebGPU water, contact, roofing, camera and shadow probe sources, texture slots and uniform buffers passed')

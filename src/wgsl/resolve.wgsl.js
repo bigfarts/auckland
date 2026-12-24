@@ -1,4 +1,4 @@
-import {screenPass,finiteColour} from './film.wgsl.js'
+import {screenPass,finiteColour,lensDetail} from './film.wgsl.js'
 
 const screenImage=/* wgsl */`
 @group(1) @binding(32) var image: texture_2d<f32>;
@@ -39,6 +39,7 @@ struct Presentation {
 }
 @group(0) @binding(1) var<uniform> u: Presentation;
 ${screenImage}
+${lensDetail}
 @fragment
 fn main(@location(0) uv: vec2f) -> @location(0) vec4f {
   let colour = textureSample(image, imageSampler, uv).rgb;
@@ -52,9 +53,7 @@ fn main(@location(0) uv: vec2f) -> @location(0) vec4f {
 
   // Correct acutance after resolving history. This detail never feeds
   // back into the next frame or the OpenEXR.
-  let diff = colour - (x + y) * 0.25;
-  let detail = diff * u.acutance / (vec3f(1.0) + 5.34 * abs(diff));
-  return vec4f(colour + detail, 1.0);
+  return vec4f(resolveDetail(colour, (x + y) * 0.25, u.acutance), 1.0);
 }
 `)
 }

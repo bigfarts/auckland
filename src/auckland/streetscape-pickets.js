@@ -12,13 +12,13 @@ const profiles=[pointed,clipped,round,null,pointed,pointed,round,clipped]
 
 // Surround a narrow lozenge cut with two sloping shoulders. Splitting
 // the concave outlines here keeps each cheek a convex quadrilateral.
-function notch(b,x,y,half,col){
+function notch(b,x,y,half,col,grain){
   let w=half
   for(const next of [.651*half,half]){
     const right=x+w,left=x-w,r=x+next,l=x-next
     const top=y+.0146
-    b.face('paint',col,[left,y,.01],[right,y,.01],[r,top,.01],[l,top,.01])
-    b.face('paint',col,[right,y,-.01],[left,y,-.01],[l,top,-.01],[r,top,-.01])
+    grain([left,y,.01],[right,y,.01],[r,top,.01],[l,top,.01])
+    grain([right,y,-.01],[left,y,-.01],[l,top,-.01],[r,top,-.01])
     b.face('paint',col,[right,y,.01],[right,y,-.01],[r,top,-.01],[r,top,.01])
     b.face('paint',col,[left,y,-.01],[left,y,.01],[l,top,.01],[l,top,-.01])
     y=top
@@ -27,14 +27,24 @@ function notch(b,x,y,half,col){
   return y
 }
 
-function head(b,x,y,half,col,key){
+function head(b,x,y,half,col,key,u,top,front){
   const shape=(key>>>4)&7
   const row=profiles[shape]
   if(!row){
     b.face('paint',col,[x-half,y,.01],[x+half,y,.01],[x+half,y,-.01],[x-half,y,-.01])
     return
   }
-  if(shape===4)y=notch(b,x,y,half,col)
+  // The exposed end grain is sealed. Keep the grain and the eased
+  // arris continuous across the two broad faces, including the notch.
+  const mid=u+.495,scale=.495/half
+  const high=y
+  function grain(a,c,d,e){
+    const sign=a[2]>0?front:-1
+    const uv=[]
+    for(const p of e?[a,c,d,e]:[a,c,d])uv.push(sign*(mid+(p[0]-x)*scale),top+p[1]-high)
+    b.face('paling',col,a,c,d,e,uv,a[2]>0?null:[.95,.95,.95,.95])
+  }
+  if(shape===4)y=notch(b,x,y,half,col,grain)
   const a=[x-half,y,.01],c=[x-half,y,-.01]
   let left=a,rear=c
   for(let i=1;i<row.length;i++){
@@ -42,8 +52,8 @@ function head(b,x,y,half,col,key){
     const right=[x+u*half,y+v,.01],back=[x+u*half,y+v,-.01]
     b.face('paint',col,left,right,back,rear)
     if(i>1){
-      b.face('paint',col,a,right,left)
-      b.face('paint',col,c,rear,back)
+      grain(a,right,left)
+      grain(c,rear,back)
     }
     left=right;rear=back
   }
@@ -71,5 +81,5 @@ export function picketBoard(b,x,low,high,w,col,key,i,nominal){
   b.face('paling',side,[a,low,-.01],[a,low,.01],[a,high,.01],[a,high,-.01],
     [-512-u,base,-512-v,base,-512-v,top,-512-u,top],ends)
   b.face('paint',side,[a,low,-.01],[c,low,-.01],[c,low,.01],[a,low,.01])
-  head(b,x,high,half,col,key)
+  head(b,x,high,half,col,key,u,top,front)
 }

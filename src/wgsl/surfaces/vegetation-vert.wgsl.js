@@ -1,3 +1,4 @@
+import {treeNormal} from './vegetation-functions.wgsl.js'
 import * as Projection from './projection.wgsl.js'
 
 export const garden=`
@@ -311,12 +312,7 @@ fn main(vertexIn: VertexInput) -> VertexOutput {
         vertexOut.vColor = vec4f(vertexOut.vColor.xyz * mix(vec3f(0.72f, 0.49f, 0.313f),
                 vec3f(2.13f, 3.57f, 1.19f), vec3(spring)), vertexOut.vColor.w);
     }
-    var transformedNormal = vertexIn.normal;
-    let im = mat3x3f(instanceMatrix[0].xyz, instanceMatrix[1].xyz, instanceMatrix[2].xyz);
-    transformedNormal /= vec3f(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2]));
-    transformedNormal = im * transformedNormal;
-    transformedNormal = scene.normalMatrix * transformedNormal;
-    vertexOut.vNormal = normalize(transformedNormal);
+${treeNormal}
     var transformed = vertexIn.position;
     let result3 = vertexIn.instanceColor.y < 0f;
     var condition = result3;
@@ -441,12 +437,7 @@ fn main(vertexIn: VertexInput) -> VertexOutput {
         vertexOut.vColor = vec4f(vertexOut.vColor.xyz * mix(vec3f(0.72f, 0.49f, 0.313f),
                 vec3f(2.13f, 3.57f, 1.19f), vec3(spring)), vertexOut.vColor.w);
     }
-    var transformedNormal = vertexIn.normal;
-    let im = mat3x3f(instanceMatrix[0].xyz, instanceMatrix[1].xyz, instanceMatrix[2].xyz);
-    transformedNormal /= vec3f(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2]));
-    transformedNormal = im * transformedNormal;
-    transformedNormal = scene.normalMatrix * transformedNormal;
-    vertexOut.vNormal = normalize(transformedNormal);
+${treeNormal}
     var transformed = vertexIn.position;
     let result3 = vertexIn.instanceColor.y < 0f;
     var condition = result3;
@@ -592,12 +583,7 @@ fn main(vertexIn: VertexInput) -> VertexOutput {
     } else {
         vertexOut.vColor = vec4f(vertexOut.vColor.xyz * vertexIn.instanceColor, vertexOut.vColor.w);
     }
-    var transformedNormal = vertexIn.normal;
-    let im = mat3x3f(instanceMatrix[0].xyz, instanceMatrix[1].xyz, instanceMatrix[2].xyz);
-    transformedNormal /= vec3f(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2]));
-    transformedNormal = im * transformedNormal;
-    transformedNormal = scene.normalMatrix * transformedNormal;
-    vertexOut.vNormal = normalize(transformedNormal);
+${treeNormal}
     var transformed = vertexIn.position;
     let result3 = vertexIn.instanceColor.y < 0f;
     var condition = result3;
@@ -980,12 +966,7 @@ fn main(vertexIn: VertexInput) -> VertexOutput {
         vec4f(vertexIn.instanceMatrix_col_2_), vec4f(vertexIn.instanceMatrix_col_3_));
     vertexOut.vColor = vec4f(vertexIn.color, 1f);
     vertexOut.vColor = vec4f(vertexOut.vColor.xyz * vertexIn.instanceColor, vertexOut.vColor.w);
-    var transformedNormal = vertexIn.normal;
-    let im = mat3x3f(instanceMatrix[0].xyz, instanceMatrix[1].xyz, instanceMatrix[2].xyz);
-    transformedNormal /= vec3f(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2]));
-    transformedNormal = im * transformedNormal;
-    transformedNormal = scene.normalMatrix * transformedNormal;
-    vertexOut.vNormal = normalize(transformedNormal);
+${treeNormal}
     let transformed = vertexIn.position;
     vertexOut.leafUV = vertexIn.uv;
     if (vertexIn.uv.x < 3f) {
@@ -1138,12 +1119,7 @@ fn main(vertexIn: VertexInput) -> VertexOutput {
     vertexOut.vMapUv = (scene.mapTransform * vec3f(vertexIn.uv, 1f)).xy;
     vertexOut.vColor = vec4f(vertexIn.color, 1f);
     vertexOut.vColor = vec4f(vertexOut.vColor.xyz * vertexIn.instanceColor, vertexOut.vColor.w);
-    var transformedNormal = vertexIn.normal;
-    let im = mat3x3f(instanceMatrix[0].xyz, instanceMatrix[1].xyz, instanceMatrix[2].xyz);
-    transformedNormal /= vec3f(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2]));
-    transformedNormal = im * transformedNormal;
-    transformedNormal = scene.normalMatrix * transformedNormal;
-    vertexOut.vNormal = normalize(transformedNormal);
+${treeNormal}
     vertexOut.leafUV = vertexIn.uv;
     vertexOut.foliagePhase = fract(dot(scene.projectionMatrix[2].xy, vec2f(847.293f, 1324.71f)));
     foliageCoverage(true);

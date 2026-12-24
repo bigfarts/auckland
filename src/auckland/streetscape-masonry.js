@@ -36,12 +36,16 @@ function brickFace(b,bond,a,c,low,top){
 function upright(b,x,y,top,d,id,col,datum,bond,grade){
   const half=d*.5
   if(bond){
-    // Unwrap the square pier, tucking the seam behind the wall.
-    const a=x-half,c=x+half,k=half,u=x+bond.offset
-    const ring=[[a,0,u-d*2],[a,k,u-d*1.5],[c,k,u-d*.5],[c,-k,u+d*.5],
-      [a,-k,u+d*1.5],[a,0,u+d*2]]
-    for(const p of ring)p.push(grade)
-    for(let j=1;j<ring.length;j++)brickFace(b,bond,ring[j-1],ring[j],y,top)
+    // One 230 mm stretcher turns into two headers on the next face.
+    // Offset by half a course horizontally at each return to avoid
+    // thin slivers at the corners of a pier.
+    const a=x-half,c=x+half
+    const ring=[[a,half],[c,half],[c,-half],[a,-half]]
+    const start=Math.round((x+bond.offset)/.24)*.24
+    for(let j=0;j<4;j++){
+      const u=start+.36*j
+      brickFace(b,bond,[...ring[j],u,grade],[...ring[(j+1)%4],u+d,grade],y,top)
+    }
     return
   }
   const v=y-datum,h=top-datum
@@ -117,7 +121,7 @@ export function gardenWall(b,e,lo,hi,s,join,scoria){
   const {kind,h,col,key}=s
   const stone=kind==='basalt',brick=kind==='brick',block=kind==='block'
   const rail=s.rail||0
-  const pier=stone?.293:brick?.282:block?.278:.273
+  const pier=stone?.293:brick?.23:block?.278:.273
   const id=stone?'aggregate':brick?'homeBrick':block?'archBlock':'plaster'
   const w=stone?.226:brick?.211:block?.191:.197
   const paint=stone?shade(col,.761):col
@@ -200,5 +204,6 @@ export function gardenWall(b,e,lo,hi,s,join,scoria){
       b.box(x,top+.079,0,pier+.049,.058,pier+.049,shade(col,.648),'aggregate')
     }else cap(b,x,top,pier,trim,true)
   }
-  b.hit((lo+hi)*.5,0,hi-lo,Math.max(pier,w+.032))
+  // Retain the full clearance of the overhanging pier caps.
+  b.hit((lo+hi)*.5,0,hi-lo,brick?.282:Math.max(pier,w+.032))
 }

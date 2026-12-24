@@ -1,4 +1,4 @@
-import {screenPass,filmCurve,filmGrain,neighbourTaps,lensSpill,lensResponse,viewDepth} from './film.wgsl.js'
+import {screenPass,filmCurve,filmGrain,neighbourTaps,lensDetail,lensSpill,lensResponse,viewDepth} from './film.wgsl.js'
 
 // Develop linear light once, after integrating the aperture and pixel
 // samples. A scene-linear EXR bypasses this pass.
@@ -24,10 +24,7 @@ ${lensSpill}
 ${filmGrain}
 ${neighbourTaps}
 
-fn toLinear(v: vec3f) -> vec3f {
-  let nonlinear = pow((v + vec3f(0.055)) * (1.0f / 1.055f), vec3f(2.4));
-  return select(nonlinear, v * (1.0f / 12.92f), v <= vec3f(0.04045));
-}
+${lensDetail}
 
 @fragment
 fn main(@location(0) uv: vec2f) -> @location(0) vec4f {
@@ -35,17 +32,17 @@ fn main(@location(0) uv: vec2f) -> @location(0) vec4f {
   let gain = lensGain(full, 1.0);
   let spill = u.highlightAmount * lightSpill(uv, u.fullSize.y * (1.0 / 1080.0));
   let light = (textureSample(picture, pictureSampler, uv).rgb + spill) * gain;
-  let colour = display(light, false);
+  let base = printLight(light, false);
   if (u.recordGain != 0u) {
     // Record the extra HDR stops separately for each channel. Leave
     // grain and sharpening on the shared base image.
-    let base = toLinear(min(colour, vec3f(1.0)));
-    let high = toLinear(display(light, true));
+    let high = printLight(light, true);
     let black = vec3f(0.015625);
     let stops = log2((high + black) / (base + black));
     return vec4f(clamp(stops * 0.5, vec3f(0.0), vec3f(1.0)), 1.0);
   }
 
+  let colour = encodeDisplay(base);
   let pixel = vec2f(1.0) / vec2f(textureDimensions(picture, 0));
   var surround = vec3f(0.0);
   for (var j = 0; j < 4; j++) {
@@ -53,11 +50,10 @@ fn main(@location(0) uv: vec2f) -> @location(0) vec4f {
     let sampleLight = textureSample(picture, pictureSampler, sampleUV).rgb;
     surround += display((sampleLight + spill) * gain, false);
   }
-  let diff = colour - surround * 0.25;
-  let detail = diff * 0.554 / (vec3f(1.0) + 6.2 * abs(diff));
+  let detailed = resolveDetail(colour, surround * 0.25, 0.554);
   // Anchor the grain to full-image pixels so adjacent tiles meet exactly.
   let grain = grainAt(floor(full * u.fullSize));
-  return vec4f(colour + detail + vec3f((grain - 0.5) * 0.0054), 1.0);
+  return vec4f(detailed + vec3f((grain - 0.5) * 0.0054), 1.0);
 }
 `)
 }

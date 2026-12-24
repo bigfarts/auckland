@@ -15,17 +15,23 @@ for(const [x,z] of [[6504,1932],[12738,15659],[7494,6125],[8142,12649],[-1420,10
   boundaries(b,survey(b,31))
   const batch=b.batches.get('paling')
   if(!batch)continue
-  const {p,n,u}=batch
-  assert.equal(u.length%8,0)
-  for(let j=0;j<u.length;j+=8){
+  const {p,n,u,i:indices}=batch
+  for(let t=0;t<indices.length;t+=3){
+    if(indices[t]===indices[t-3])continue
+    const count=indices[t]===indices[t+3]?4:3
+    const j=indices[t]*2
     faces++
     const i=j*1.5,base=Math.floor(Math.abs(u[j]))
     const band=Math.floor(u[j+1]*.25)
-    for(let k=0;k<4;k++){
+    for(let k=0;k<count;k++){
       assert.equal(Math.floor(Math.abs(u[j+2*k])),base)
       assert.equal(Math.floor(u[j+2*k+1]*.25),band)
       assert(Math.abs(Math.hypot(...n.slice(i+k*3,i+k*3+3))-1)<1e-5)
     }
+    // Picket tips and notches share the board's UV band. All other
+    // front, return and rail cuts are still complete quadrilaterals.
+    if(count===3)assert(band>=384&&base<256)
+    if(band>=384&&Math.abs(p[i+7]-p[i+1])<.08)continue
     const widthM=Math.hypot(p[i]-p[i+3],p[i+1]-p[i+4],p[i+2]-p[i+5])
     if(band>=384){
       if(base<256)pickets++

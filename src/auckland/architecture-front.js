@@ -8,6 +8,7 @@ import {localStock} from './architecture-stock.js'
 import garageSides from './architecture-garage-data.js'
 import {structureStamp} from './architecture-plan-stamp.js'
 import {adjoiningShells} from './architecture-opening-clearance.js'
+import {garageRow} from './architecture-garage-rows.js'
 import {drivewayEntry} from './architecture-driveways.js'
 import {courtyardEntry} from './architecture-courts.js'
 import {entryPositions} from './architecture-threshold.js'
@@ -132,6 +133,34 @@ function opening(e,t,w){
   const {nx,nz}=e
   return {x:e.cx+nz*t,z:e.cz-nx*t,nx,nz,t,w}
 }
+// The full bank shares one vehicle approach. Fit each roller separately
+// against the grade. Reject the whole arrangement if an opening would
+// slide along the wall or lose its original lane or headroom.
+function parkingRow(region,m,lines,record){
+  const {face,count,way,drive,leaf}=record
+  const front=lines[face]
+  const {cx,cz,w}=front
+  const near=region.roadAt(cx,cz,20,a=>a.id===way&&street(a),true)
+  if(!near)return
+  const step=(w-.31)/count,width=Math.min(2.73,step-.363)
+  const shutters=[]
+  for(let k=0;k<count;k++){
+    const t=(k+.5-count*.5)*step
+    const preferred=opening(front,t,width)
+    const fit=entryPositions(region,m,lines,front,null,preferred,'shed',null)
+    const g=fit.garage
+    if(fit.front!==front||!g||g.w!==width||Math.abs(g.t-t)>.001||m.r[3]*.1-g.y<1.97)return
+    shutters.push({...g,leaf})
+  }
+  // A shared slab needs a single level sill. Allow a gentle fall to
+  // the footpath but reject banks that would need a step between bays.
+  const y=Math.max(...shutters.map(g=>g.y))
+  if(shutters.some(g=>y-g.y>.08))return
+  for(const g of shutters)g.y=y
+  const garage={...opening(front,0,w-.44),y}
+  return {front,garage,shutters,drive,near,door:null,period:'shed',street:near.road.name,number:'',suburb:''}
+}
+
 const layouts=new WeakMap()
 export function frontage(b,m,lines=undefined){
   let cache=layouts.get(b)
@@ -140,6 +169,11 @@ export function frontage(b,m,lines=undefined){
   lines??=edges(corners(m.r[1],m.s))
   if(!lines.length)return null
   const region=b.region
+  const row=m.r[6]===9&&garageRow(m.r)
+  if(row){
+    const layout=parkingRow(region,m,lines,row)
+    if(layout){cache.set(m.id,layout);return layout}
+  }
   const a=address(region,m)
   let near=region.roadAt(m.x,m.z,52,street)
   if(near&&a?.street&&a.street!==near.road.name&&Math.hypot(m.x-a.x,m.z-a.z)<16){

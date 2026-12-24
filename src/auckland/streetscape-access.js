@@ -94,7 +94,7 @@ function connector(world,m,edge,opening,drive){
   if(depth<.92||Math.abs(tangent)>14.5)return
   if(depth>26&&(drive||depth>26+pairedReach(road,nx,nz,path)))return
   const court=edge.f.court
-  const half=drive?court?.half||clamp(w*.5+.22,1.42,2.48):.548
+  const half=drive?edge.f.shutters?w*.5+.142:court?.half||clamp(w*.5+.22,1.42,2.48):.548
   const facing=-opening.nx*nx-opening.nz*nz
   if(facing<(drive?.706:.33))return
   const skew=clamp((opening.nx*tx+opening.nz*tz)*depth,-1.1,1.1)
@@ -649,6 +649,13 @@ function frontageAt(b,m,f,unit,lane=false){
   if(f.door)edge.foot=connector(world,m,edge,f.door,false)
   const bay=f.garage||f.wing?.garage
   if(bay)edge.drive=connector(world,m,edge,bay,true)
+  if(f.shutters&&edge.drive&&!edge.drive.joined){
+    // One continuous surveyed slab, one kerb cut. Independent paths
+    // would generate strips of lawn or parking between adjacent bays.
+    Object.assign(edge.drive,{driveTone:f.drive,fullPaving:true})
+    edge.paths.push(edge.drive)
+    return edge
+  }
   // Retain a foot link to a storage shed where no driveway can fit.
   if(f.garage&&!edge.drive&&!edge.foot&&m.r[6]===9&&
      (serviceRole(m.id)==='shed'||serviceRole(m.id)==='greenhouse')&&

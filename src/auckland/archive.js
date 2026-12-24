@@ -33,6 +33,7 @@ import {civicWing,stationRoof} from './station-plans.js'
 import {drurySite} from './station-drury-site.js'
 import structures from './structures.json' with {type:'json'}
 import {reviewed} from './architecture-clearance-data.js'
+import {applyGarageRows} from './architecture-garage-rows.js'
 import {applyReconciliation} from './architecture-reconcile.js'
 import {applyPrimaryRoofs} from './architecture-primary.js'
 import {applyHipEnds} from './architecture-hips.js'
@@ -261,6 +262,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   for(const r of objects.b)applyOutbuilding(r)
   applyInstitution(i,j,objects.b)
   applyReconciliation(i,j,objects.b,false,objects.r)
+  applyGarageRows(i,j,objects.b,objects.r)
   applyHipEnds(i,j,objects.b)
   applyPrimaryRoofs(i,j,objects.b)
   if(i===1&&j===-1)objects.b=objects.b.flatMap(r=>r[0]===skyWorld?splitBledisloe(r):[r])

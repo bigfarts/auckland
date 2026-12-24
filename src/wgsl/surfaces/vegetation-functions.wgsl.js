@@ -116,6 +116,27 @@ fn treePhase(worldRoot: vec2f) -> f32 {
 }
 `
 
+// Fitted crowns can lean or shear as the measured ellipse is fitted
+// to adjoining roofs. Apply the inverse transpose with cofactors. Its
+// common scale cancels when the lighting and shadow normals are normalised.
+export const treeNormal=`
+    let axisX = instanceMatrix[0].xyz;
+    let axisY = instanceMatrix[1].xyz;
+    let axisZ = instanceMatrix[2].xyz;
+    let cofactor = mat3x3f(cross(axisY, axisZ), cross(axisZ, axisX), cross(axisX, axisY));
+    let signedNormal = cofactor * vertexIn.normal;
+    let outward = select(signedNormal, -signedNormal, dot(axisX, cofactor[0]) < 0f);
+    let transformedNormal = scene.normalMatrix * outward;
+    vertexOut.vNormal = normalize(transformedNormal);`
+
+// The separate terminal shoots already inherit the fitted tree's
+// normal matrix. tipMatrices uses a rotation and one isotropic scale
+// per shoot. Normalising drops that scale without three divisions.
+const shootNormal=`
+    let shoot = mat3x3f(instanceMatrix[0].xyz, instanceMatrix[1].xyz, instanceMatrix[2].xyz);
+    let transformedNormal = scene.normalMatrix * (shoot * vertexIn.normal);
+    vertexOut.vNormal = normalize(transformedNormal);`
+
 export const writeVertex=`
 fn writeVertex() {
     let foot = (scene.modelMatrix * instanceMatrix[3]).xz;
@@ -135,12 +156,7 @@ fn writeVertex() {
     }
     vertexOut.vColor = vec4f(vertexIn.color, 1f);
     vertexOut.vColor = vec4f(vertexOut.vColor.xyz * vertexIn.instanceColor, vertexOut.vColor.w);
-    var transformedNormal = vertexIn.normal;
-    let im = mat3x3f(instanceMatrix[0].xyz, instanceMatrix[1].xyz, instanceMatrix[2].xyz);
-    transformedNormal /= vec3f(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2]));
-    transformedNormal = im * transformedNormal;
-    transformedNormal = scene.normalMatrix * transformedNormal;
-    vertexOut.vNormal = normalize(transformedNormal);
+${treeNormal}
     let transformed = vertexIn.position;
     vertexOut.leafUV = vertexIn.uv;
     vertexOut.foliagePhase = fract(dot(scene.projectionMatrix[2].xy, vec2f(847.293f, 1324.71f)));
@@ -255,12 +271,7 @@ fn writeVertex() {
     vertexOut.vColor = vec4f(vertexIn.color, 1f);
     vertexOut.vColor = vec4f(vertexOut.vColor.xyz * vertexIn.instanceColor, vertexOut.vColor.w);
     vertexOut.vColor = vec4f(vertexOut.vColor.xyz * seasonalTint, vertexOut.vColor.w);
-    var transformedNormal = vertexIn.normal;
-    let im = mat3x3f(instanceMatrix[0].xyz, instanceMatrix[1].xyz, instanceMatrix[2].xyz);
-    transformedNormal /= vec3f(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2]));
-    transformedNormal = im * transformedNormal;
-    transformedNormal = scene.normalMatrix * transformedNormal;
-    vertexOut.vNormal = normalize(transformedNormal);
+${treeNormal}
     vertexOut.leafUV = vertexIn.uv;
     vertexOut.foliagePhase = fract(dot(scene.projectionMatrix[2].xy, vec2f(847.293f, 1324.71f)));
     foliageCoverage(true);
@@ -560,12 +571,7 @@ fn writeVertex() {
     vertexOut.vColor = vec4f(vertexIn.color, 1f);
     vertexOut.vColor = vec4f(vertexOut.vColor.xyz * vertexIn.instanceColor, vertexOut.vColor.w);
     vertexOut.vColor = vec4f(vertexOut.vColor.xyz * seasonalTint, vertexOut.vColor.w);
-    var transformedNormal = vertexIn.normal;
-    let im = mat3x3f(instanceMatrix[0].xyz, instanceMatrix[1].xyz, instanceMatrix[2].xyz);
-    transformedNormal /= vec3f(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2]));
-    transformedNormal = im * transformedNormal;
-    transformedNormal = scene.normalMatrix * transformedNormal;
-    vertexOut.vNormal = normalize(transformedNormal);
+${treeNormal}
     vertexOut.leafUV = vertexIn.uv;
     vertexOut.foliagePhase = fract(dot(scene.projectionMatrix[2].xy, vec2f(847.293f, 1324.71f)));
     foliageCoverage(true);
@@ -721,12 +727,7 @@ fn writeVertex() {
     vertexOut.vColor = vec4f(vertexIn.color, 1f);
     vertexOut.vColor = vec4f(vertexOut.vColor.xyz * vertexIn.instanceColor, vertexOut.vColor.w);
     vertexOut.vColor = vec4f(vertexOut.vColor.xyz * seasonalTint, vertexOut.vColor.w);
-    var transformedNormal = vertexIn.normal;
-    let im = mat3x3f(instanceMatrix[0].xyz, instanceMatrix[1].xyz, instanceMatrix[2].xyz);
-    transformedNormal /= vec3f(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2]));
-    transformedNormal = im * transformedNormal;
-    transformedNormal = scene.normalMatrix * transformedNormal;
-    vertexOut.vNormal = normalize(transformedNormal);
+${treeNormal}
     let transformed = vertexIn.position;
     vertexOut.leafUV = vertexIn.uv;
     vertexOut.foliagePhase = fract(dot(scene.projectionMatrix[2].xy, vec2f(847.293f, 1324.71f)));
@@ -924,12 +925,7 @@ fn writeVertex() {
     vertexOut.vColor = vec4f(vertexIn.color, 1f);
     vertexOut.vColor = vec4f(vertexOut.vColor.xyz * vertexIn.instanceColor, vertexOut.vColor.w);
     vertexOut.vColor = vec4f(vertexOut.vColor.xyz * seasonalTint, vertexOut.vColor.w);
-    var transformedNormal = vertexIn.normal;
-    let im = mat3x3f(instanceMatrix[0].xyz, instanceMatrix[1].xyz, instanceMatrix[2].xyz);
-    transformedNormal /= vec3f(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2]));
-    transformedNormal = im * transformedNormal;
-    transformedNormal = scene.normalMatrix * transformedNormal;
-    vertexOut.vNormal = normalize(transformedNormal);
+${treeNormal}
     let transformed = vertexIn.position;
     vertexOut.leafUV = vertexIn.uv;
     vertexOut.foliagePhase = fract(dot(scene.projectionMatrix[2].xy, vec2f(847.293f, 1324.71f)));
@@ -1074,12 +1070,7 @@ fn writeVertex() {
     vertexOut.vColor = vec4f(vertexIn.color, 1f);
     vertexOut.vColor = vec4f(vertexOut.vColor.xyz * vertexIn.instanceColor, vertexOut.vColor.w);
     vertexOut.vColor = vec4f(vertexOut.vColor.xyz * seasonalTint, vertexOut.vColor.w);
-    var transformedNormal = vertexIn.normal;
-    let im = mat3x3f(instanceMatrix[0].xyz, instanceMatrix[1].xyz, instanceMatrix[2].xyz);
-    transformedNormal /= vec3f(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2]));
-    transformedNormal = im * transformedNormal;
-    transformedNormal = scene.normalMatrix * transformedNormal;
-    vertexOut.vNormal = normalize(transformedNormal);
+${shootNormal}
     var transformed = vertexIn.position;
     vertexOut.leafUV = vertexIn.uv;
     vertexOut.foliagePhase = fract(dot(scene.projectionMatrix[2].xy, vec2f(847.293f, 1324.71f)));
@@ -1238,12 +1229,7 @@ fn writeVertex() {
     vertexOut.vColor = vec4f(vertexIn.color, 1f);
     vertexOut.vColor = vec4f(vertexOut.vColor.xyz * vertexIn.instanceColor, vertexOut.vColor.w);
     vertexOut.vColor = vec4f(vertexOut.vColor.xyz * seasonalTint, vertexOut.vColor.w);
-    var transformedNormal = vertexIn.normal;
-    let im = mat3x3f(instanceMatrix[0].xyz, instanceMatrix[1].xyz, instanceMatrix[2].xyz);
-    transformedNormal /= vec3f(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2]));
-    transformedNormal = im * transformedNormal;
-    transformedNormal = scene.normalMatrix * transformedNormal;
-    vertexOut.vNormal = normalize(transformedNormal);
+${shootNormal}
     var transformed = vertexIn.position;
     vertexOut.leafUV = vertexIn.uv;
     vertexOut.foliagePhase = fract(dot(scene.projectionMatrix[2].xy, vec2f(847.293f, 1324.71f)));
@@ -1491,12 +1477,7 @@ fn writeVertex() {
     vertexOut.vColor = vec4f(vertexIn.color, 1f);
     vertexOut.vColor = vec4f(vertexOut.vColor.xyz * vertexIn.instanceColor, vertexOut.vColor.w);
     vertexOut.vColor = vec4f(vertexOut.vColor.xyz * seasonalTint, vertexOut.vColor.w);
-    var transformedNormal = vertexIn.normal;
-    let im = mat3x3f(instanceMatrix[0].xyz, instanceMatrix[1].xyz, instanceMatrix[2].xyz);
-    transformedNormal /= vec3f(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2]));
-    transformedNormal = im * transformedNormal;
-    transformedNormal = scene.normalMatrix * transformedNormal;
-    vertexOut.vNormal = normalize(transformedNormal);
+${shootNormal}
     var transformed = vertexIn.position;
     vertexOut.leafUV = vertexIn.uv;
     vertexOut.foliagePhase = fract(dot(scene.projectionMatrix[2].xy, vec2f(847.293f, 1324.71f)));

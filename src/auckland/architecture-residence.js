@@ -10,13 +10,14 @@ import {spoutPlan,outlet,finishSpouting} from './architecture-spouting.js'
 import {tierRecord} from './architecture-tier-plan.js'
 import {tierRoof,closeTier} from './architecture-tier-roof.js'
 import {classroomWing} from './architecture-campus.js'
+import {garageRow} from './architecture-garage-rows.js'
 import {frontage,housePeriod} from './architecture-front.js'
 import {characterDetails} from './architecture-character.js'
 import {stepPlan} from './architecture-steps.js'
 import {terrainBand,foundation} from './architecture-foundation.js'
 import {bays,elevation} from './architecture-elevation.js'
 import {upperFloors} from './architecture-towerlines.js'
-import {windowFrame,entrance,roller,projectingBay,doorOpening,garageOpening} from './architecture-joinery.js'
+import {windowFrame,entrance,roller,projectingBay,doorOpening,garageOpening,garageApron} from './architecture-joinery.js'
 import {coveredSills,clearOpening} from './architecture-opening-clearance.js'
 import {windowRuns} from './architecture-openings.js'
 import {bead,boardCount,cutWall,frieze,trimBetween,gableCourse,sidingSpan,sidingOrigin} from './architecture-panelling.js'
@@ -79,6 +80,8 @@ export function finishes(m,period,roof,archive=false){
     id:m.id,salt,body,frame,trim,accent,
     material,roof,skin:tiled?'panTiles':'roof'}
   const q=archive?p:coordinatedPaint(m,p)
+  const row=shed&&garageRow(m.r)
+  if(row)return {...q,body:row.body,trim:row.body,material:'plaster'}
   const data=appearanceFor(m.id)
   // Apply a measured roof only after drawing the original trim and door palette.
   if(!data){
@@ -602,6 +605,24 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     const accent=p.modern&&!main&&w>=1.14&&noise(cx,cz,p.id+403)<.413
     b.at(cx,low,cz,e.yaw,()=>withSeed(hash(e.cx,e.cz,p.id),()=>{
       const l=-w*.5,r=w*.5,bottom=Math.min(level-.209,height-.546)
+      if(layout?.shutters){
+        // One concrete lintel and plain piers, all flush with the
+        // perimeter parapet. The surveyed deck remains at its own level.
+        const gates=main?layout.shutters:[]
+        const sill=layout.garage.y
+        const holes=gates.map(g=>garageOpening(g,sill,height))
+        const base=main?Math.min(bottom,sill-.045):bottom
+        const lip=clamp(.442-Math.max(.13,height-sill-2.354),.098,.312)
+        const top=height+lip
+        foundation(b,p,band,l,r,base,grade,main?layout.garage:null,null,main)
+        cutWall(b,e,p,l,r,base,top,true,false,holes,!!b.level)
+        b.box(0,height+lip*.5,-.119,w-.008,lip,.23,p.body,'plaster')
+        b.box(0,top+.009,-.114,w+.037,.021,.265,p.trim)
+        if(!main)return
+        for(let k=0;k<gates.length;k++)roller(b,p,gates[k],sill,height,grade,holes[k])
+        garageApron(b,0,sill,w-.179,-.359,grade,true)
+        return
+      }
       if(main&&layout.units){
         rowElevation(b,p,layout,grade,under,low,height,rows,skin,eaves)
         if(!inset){
@@ -647,6 +668,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
         rafters(b,e,p,skin,low,height,over,street,eaves?.heads)
       }
     }))
+    if(layout?.shutters)continue
     const lining=p.material==='siding'?'siding':p.modern?'batten':'plaster'
     const tone=p.material==='siding'?p.body:p.modern?p.accent:offwhite
     if(depth<over)(shortEaves??=new Set()).add(j)
