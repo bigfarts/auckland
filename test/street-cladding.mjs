@@ -10,7 +10,7 @@ import {corners,edges} from '../src/auckland/roofs.js'
 import {roofColour} from '../src/auckland/homes.js'
 import {finishes,residence} from '../src/auckland/architecture-residence.js'
 import {frontage} from '../src/auckland/architecture-front.js'
-import {measuredSides,sideFinish,measuredShell} from '../src/auckland/architecture-street-cladding.js'
+import {measuredSides,sideFinish,measuredShell,measuredWindows} from '../src/auckland/architecture-street-cladding.js'
 import {streetCladding} from '../src/auckland/architecture-street-cladding-data.js'
 import {cutWall,boardCount} from '../src/auckland/architecture-panelling.js'
 import {veneerUV} from '../src/auckland/architecture-veneer.js'
@@ -19,7 +19,7 @@ import {blocks,outlook} from '../src/auckland/outlook-build.js'
 
 const {world,area}=district()
 const pages=new Set()
-const total={homes:0,faces:0,gables:0,mixed:0,measured:0,direct:0,packed:0}
+const total={homes:0,faces:0,gables:0,mixed:0,measured:0,direct:0,packed:0,windows:0,mullions:0}
 function shell(city){
   let count=0
   // Replaced AKV2 rows can retain unused vertices. Only indexed quads
@@ -45,6 +45,41 @@ function shell(city){
   return count
 }
 
+// Locate the emitted glass and metal strips in wall coordinates. Both
+// walking levels should use the same centre, sill and internal post axes.
+function checkLights(batch,m,records){
+  for(const [e,slots] of records){
+    function find(name,left,right,sill,head){
+      const {p,i}=batch.batches.get(name)
+      for(let k=0;k<i.length;k+=3){
+        let l=Infinity,r=-Infinity,a=Infinity,c=-Infinity
+        for(let j=k;j<k+3;j++){
+          const n=3*i[j]
+          const x=p[n]+batch.ox-e.x,z=p[n+2]+batch.oz-e.z
+          const d=x*e.nx+z*e.nz
+          if(d>=0||d<-.21)continue
+          const u=x*e.nz-z*e.nx,y=p[n+1]-m.r[2]*.1
+          l=Math.min(l,u);r=Math.max(r,u)
+          a=Math.min(a,y);c=Math.max(c,y)
+        }
+        if(Math.abs(l-left)<.001&&Math.abs(r-right)<.001&&
+           Math.abs(a-sill)<.06&&c>=head-.275&&c<=head+.06)return true
+      }
+      return false
+    }
+    for(const [l,r,a,c,...posts] of slots){
+      const low=a*.01,top=c*.01
+      assert(find('housePane',l*.01-.01,r*.01+.01,low,top),`Glass ${m.id} at level ${batch.level}`)
+      for(const x of posts){
+        const t=x*.01
+        assert([.023,.031].some(s=>find('paint',t-s,t+s,low,top)),`Mullion ${m.id} at ${t}`)
+      }
+      total.windows++
+      total.mullions+=posts.length
+    }
+  }
+}
+
 for(const [id,,i,j] of streetCladding){
   const x=i*60+30,z=j*60+30
   area(x,z,176)
@@ -63,6 +98,7 @@ for(const [id,,i,j] of streetCladding){
   let base
   withSeed(seed,()=>base=finishes(m,period,swatch))
   const before={...base}
+  const records=[]
   let faces=0,gables=0
   for(const e of edges(outline)){
     const q=sideFinish(walls,e,base)
@@ -72,6 +108,15 @@ for(const [id,,i,j] of streetCladding){
     assert.equal(sideFinish(walls,{...e,x:e.u,z:e.v,u:e.x,v:e.z},base),undefined)
     if(!q.wall){gables++;continue}
     const p=q.wall
+    if(p.observedWindows){
+      records.push([e,p.observedWindows.windows])
+      const verify=(paint=p,line=e,high=5.2,ground=0)=>measuredWindows(paint,line,2.5,high,()=>ground,true)
+      assert.equal(verify()?.length,p.observedWindows.windows.length)
+      assert.equal(verify({...p,roomSalt:127}),undefined)
+      assert.equal(verify(p,{...e,x:e.x+1}),undefined)
+      assert.equal(verify(p,e,4),undefined)
+      assert.equal(verify(p,e,5.2,3.75),undefined)
+    }
     const parts=p.claddingBands??[{end:1,paint:p}]
     for(const {paint} of parts){
       const cover=paint.wallCourse
@@ -106,6 +151,7 @@ for(const [id,,i,j] of streetCladding){
   for(const level of [0,1,2]){
     const batch=new District(world,m.x-30,m.z-30,60,level,1)
     withSeed(seed,()=>residence(batch,m,outline,edges(outline),m.r[2]*.1,null,swatch))
+    if(level<2)checkLights(batch,m,records)
     const {parts}=batch.finish()
     assert(parts.length)
     for(const part of parts){
@@ -130,6 +176,6 @@ for(const page of pages){
   total.packed+=shell(outlook(raw).city)
 }
 console.log(total)
-assert(total.mixed&&total.measured)
+assert(total.mixed&&total.measured&&total.windows&&total.mullions)
 assert.equal(total.direct,total.faces-total.gables)
 assert.equal(total.packed,total.direct)

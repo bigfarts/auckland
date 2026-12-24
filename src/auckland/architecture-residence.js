@@ -16,6 +16,7 @@ import {garageRow} from './architecture-garage-rows.js'
 import {frontage,housePeriod} from './architecture-front.js'
 import {characterDetails} from './architecture-character.js'
 import {stepPlan} from './architecture-steps.js'
+import {houseStoreys,wingStoreys} from './architecture-storeys.js'
 import {terrainBand,foundation} from './architecture-foundation.js'
 import {bays,elevation} from './architecture-elevation.js'
 import {upperFloors} from './architecture-towerlines.js'
@@ -24,7 +25,7 @@ import {coveredSills,clearOpening} from './architecture-opening-clearance.js'
 import {windowRuns} from './architecture-openings.js'
 import {bead,boardCount,cutWall,frieze,trimBetween,gableCourse,sidingSpan,sidingOrigin} from './architecture-panelling.js'
 import {veneerUV} from './architecture-veneer.js'
-import {measuredSides,sideFinish} from './architecture-street-cladding.js'
+import {measuredSides,sideFinish,measuredWindows} from './architecture-street-cladding.js'
 import {composition} from './architecture-arrangement.js'
 import {joineryPalette,periodWindows} from './architecture-suburbs.js'
 import {barge,rafters} from './architecture-gables.js'
@@ -244,8 +245,13 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
   const cuts=[],windows=[],decks=[]
   const base=garage?garage.y??grade(garage.t,.083)+.144:0
   const result={cuts,windows,decks,base,garage,door,steps}
+  // A drive on the uphill side can enter almost a storey above the
+  // front walk. Keep that opening at its own sill and reserve the
+  // lintel across the new row if a normal roller would be squeezed.
+  const under=bottom+storey-.036
+  const splitGarage=garage&&p.lowEaves&&rows>1&&under-base-.147<1.95
   if(garage){
-    const cut=garageOpening(garage,base,rows>1?bottom+storey-.036:high)
+    const cut=garageOpening(garage,base,rows>1&&!splitGarage?under:high)
     if(cut){
       cut.h=fitLeaf(eaves,garage.t,garage.w,base,cut.h,1.53)
       cut.c=base+cut.h+.017
@@ -287,16 +293,35 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
     }
     return true
   }
-  const occupied=p.neighbours&&coveredSills(p.neighbours,e)
+  let occupied=p.neighbours&&coveredSills(p.neighbours,e)
+  if(splitGarage&&result.roller){
+    const {l,r,c}=result.roller
+    const lintel={l:l-.15,r:r+.15,top:c+.33}
+    occupied=occupied?[...occupied,lintel].sort((a,b)=>a.l-b.l):[lintel]
+  }
   let openings
   for(let j=0;j<rows;j++){
     const y=bottom+j*storey
     if(party!=null&&y+.376<party)continue
+    if(p.observedWindows&&j===1&&rows===2&&party==null&&!occupied&&!result.steps?.gallery){
+      const row=measuredWindows(p,e,y,high,grade,detail)
+      if(row){
+        for(const win of row){
+          windows.push(win)
+          cuts.push(win.fold??win)
+        }
+        continue
+      }
+    }
     if(!openings||j===1&&(door||garage))openings=windowRuns(p.id,p.period,e,j?null:door,j?null:garage,street,p.cottage,p.pavilion)
     for(const {l,r,windows:centres} of openings){
       const width=r-l,x=(l+r)*.5
       const spanDeck=Math.min(width,8.117)
-      const outdoor=street&&j===1&&width>3.657&&!old&&(p.rowDeck??noise(e.cx,e.cz,p.id+78))<(p.modern?.69:.22)&&
+      // Allow for the deck joists below the first floor and a full
+      // door head with casing underneath. Avoid inventing a sliding
+      // balcony door on a short upper wall.
+      const outdoor=street&&j===1&&width>3.657&&!old&&!splitGarage&&(!p.lowEaves||storey>2.55)&&
+        (p.rowDeck??noise(e.cx,e.cz,p.id+78))<(p.modern?.69:.22)&&
         Math.max(grade(x-spanDeck*.5,1.083),grade(x+spanDeck*.5,1.083))<y-.467&&
         vacant(x,spanDeck,1.103)&&vacant(x,spanDeck,.433)
       if(outdoor){
@@ -549,9 +574,10 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const cap=under==null&&!tiers?setbackRecord(m,outline):null
   const wallLevel=cap?.low.wall??houseWall(r,outline,lines),rise=housePeak(r,outline,lines)
   const voids=tiers?null:(r[11]||[]).map(q=>corners(q,s))
+  const drop=tiers||cap?0:eaveDrop(r)
   const roofline=cap?setbackRoof(b,cap,outline,lines,low,r[8],p.roof,p.skin):
     tiers?tierRoof(b,tiers,outline,low,r[8],p.roof,p.skin):
-    roof(b,outline,voids,lines,low+wallLevel,low+rise,r[8],p.roof,full,p.skin,r[12],outline,eaveDrop(r),nativeRoofs[m.id])
+    roof(b,outline,voids,lines,low+wallLevel,low+rise,r[8],p.roof,full,p.skin,r[12],outline,drop,nativeRoofs[m.id])
   rooftopSolar(b,m,roofline)
   if(!tiers&&!cap&&under==null&&classroomWing(b,m,lines,low,roofline))return upperReturn(b,m,p,layout?.front,low,wallLevel)
   let steps=full&&layout?stepPlan(b.region,m,layout):null
@@ -564,16 +590,9 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const g=front?b.ground(front.cx,front.cz)-low:0
   const desired=steps?.y??clamp(.327,g+.199,g+.782)
   const floor=p.shed?Math.min(g+.04,.119):Math.min(principal-1.916,desired)
-  const fullHeight=principal-floor
-  const expected=p.old?3.327:p.modern?2.832:2.952
-  const nominal=clamp(r[7],1,Math.max(1,Math.floor(principal/2.383)))
-  const floorPitch=clamp(wallLevel/r[7],2.486,expected+.32)
-  const original=clamp(Math.round(fullHeight/floorPitch),1,nominal+1)
-  const fitted=clamp(Math.round(fullHeight/expected),1,Math.max(1,Math.floor(fullHeight/2.381)))
-  const restored=principal>r[3]*.1+1.37||fullHeight/original>4.497
-  const maxFloors=Math.max(1,Math.floor(fullHeight/(p.old?2.498:2.316)))
-  const groundFloors=Math.min(restored?fitted:original,maxFloors)
-  const room=clamp(fullHeight/groundFloors,2.262,4.442)
+  const stack=houseStoreys(p,r,wallLevel,principal,floor,drop)
+  const {rows:groundFloors,room}=stack
+  p.lowEaves=stack.recovered||stack.raised!==Infinity
   // A gable end can carry the full entry above its lower eaves. Keep
   // a projecting vestibule there so the sloping upper boards continue
   // behind the jambs instead of covering a recessed fanlight.
@@ -603,8 +622,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     const grade=(x,z)=>b.ground(cx+nz*x+nx*z,cz-nx*x+nz*z)-low
     const band=terrainBand(grade,w,under,b.level)
     const {foot}=band
-    const rows=main?groundFloors:clamp(Math.round((height-band.mean-.211)/room),1,Math.max(groundFloors,nominal)+1)
-    const level=main?floor:clamp(height-room*rows,foot+.122,height-1.912)
+    const {rows,level}=main?stack:wingStoreys(stack,height,band)
     const facade=full&&(b.level===0||street)
     let service,visible=!!street
     const header=main&&!inset&&skin.style&&gableEntry&&layout.door&&steps.room<2.461?
@@ -658,7 +676,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
         // a driveway even when it approaches a return from behind.
         const drive=wingFace&&layout.wing.driveway
         if(!drive&&bottom>foot)b.face('far',shade(p.body,.506),[l,foot,0],[r,foot,0],[r,bottom,0],[l,bottom,0])
-        if(b.level===1&&(drive||w<=17.6&&visibleReturn(b,e,p,layout))){
+        if(b.level===1&&(drive||p.observedWindows||w<=17.6&&visibleReturn(b,e,p,layout))){
           const end=openingPlan(b,e,p,layout,grade,level,height,rows,false,false,null,party,true,eaves)
           visible=true
           service=end

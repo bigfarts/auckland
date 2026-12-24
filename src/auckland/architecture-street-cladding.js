@@ -1,11 +1,12 @@
 // Each measurement belongs to one oriented exterior wall. An address or a
 // parallel edge cannot carry that observation around a corner or to a wing.
+import {noise} from './world-math.js'
 import {structureStamp} from './architecture-plan-stamp.js'
 import {streetCladding} from './architecture-street-cladding-data.js'
 
 const byHouse=new Map(),byCell=new Map()
 function survey(raw){
-  const [x,z,u,v,spans]=raw
+  const [x,z,u,v,spans,windows]=raw
   let last=0,centre,red=0,green=0,blue=0
   const bands=[]
   for(const [end,kind,body,mm] of spans){
@@ -20,7 +21,7 @@ function survey(raw){
     last=end
   }
   const tone=(Math.round(red)<<16)|(Math.round(green)<<8)|Math.round(blue)
-  return {x:x*.1,z:z*.1,u:u*.1,v:v*.1,tone,centre,bands,gable:spans[0][1]==='g'}
+  return {x:x*.1,z:z*.1,u:u*.1,v:v*.1,tone,centre,bands,windows,gable:spans[0][1]==='g'}
 }
 
 for(const [id,stamp,i,j,salt,raw] of streetCladding){
@@ -50,11 +51,35 @@ export function sideFinish(sides,e,base){
   if(!q)return
   const p={...base,...q.centre}
   if(q.gable)return {gable:p}
+  if(q.windows)p.observedWindows=q
   if(q.bands.length>1){
     p.claddingBands=q.bands.map(({end,finish})=>({end,paint:{...base,...finish}}))
     p.shellTone=q.tone
   }
   return {wall:p,gable:p}
+}
+
+// A trace describes a complete upper row. If an updated roof, basement,
+// subdivided frontage or raised ground no longer fits, keep the ordinary
+// layout for that whole row. Never replay one window onto a shorter wing.
+export function measuredWindows(p,e,floor,high,grade,detail){
+  const q=p.observedWindows
+  if(!q||p.roomSalt!=null||p.old||p.cottage||!face([q],e.x,e.z,e.u,e.v,.002))return
+  const result=[]
+  for(const [left,right,sill,head,...posts] of q.windows){
+    const x=(left+right)*.005-e.w*.5,w=(right-left)*.01,d=w*.5+.176
+    const bottom=sill*.01,top=Math.min(head*.01,high-.181)
+    const ground=Math.max(grade(x-d,.148),grade(x,.127),grade(x+d,.148))
+    if(Math.abs(x)+w*.5>e.w*.5-.17||bottom<Math.max(floor+.255,ground+.669)||
+       top-bottom<.55||head*.01-top>.215||high-head*.01>1.12)return
+    const panes=[0,...posts.map(t=>(t-left)/(right-left)),1]
+    const win={x,y:(bottom+top)*.5,w,h:top-bottom,l:x-w*.5-.046,r:x+w*.5+.046,
+      a:bottom-.041,c:top+.043,base:floor,storey:high-floor,inset:true,compact:!detail,
+      t:x,step:w+.39,seed:noise(e.cx+x,e.cz,p.id+371),panes}
+    if(!detail&&p.material==='siding')win.fold={l:win.l-.076,r:win.r+.076,a:win.a,c:win.c+.065}
+    result.push(win)
+  }
+  return result
 }
 
 // Legacy panoramas use absolute floats. AKV2 positions are signed 1/32 m

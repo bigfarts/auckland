@@ -148,7 +148,7 @@ https://kartaview.org/terms
 https://kartaview.org/details/1353529/3664
 https://creativecommons.org/licenses/by-sa/4.0/
 
-Street-facing cladding. KartaView contributor 40982 and Grab, sequence 3587601, frames 10–65, 6 October 2020. Registered views of Flat Bush support approximate material, colour and course spacing on individual visible walls. Adapted measurements in scripts/auckland/street-cladding.json and src/auckland/architecture-street-cladding-data.js are licensed under CC BY-SA 4.0. The photographs are excluded. Footprints, ground and overhead controls use the LINZ, Regional Software Holdings and Auckland Council sources listed above.
+Street-facing cladding and windows. KartaView contributor 40982 and Grab, sequence 3587601, frames 10–65, 6 October 2020. Registered views of Flat Bush support approximate material, colour, course spacing and a subset of upper window positions and divisions on individual visible walls. Adapted measurements in scripts/auckland/street-cladding.json and src/auckland/architecture-street-cladding-data.js are licensed under CC BY-SA 4.0. The photographs are excluded. Footprints, ground and overhead controls use the LINZ, Regional Software Holdings and Auckland Council sources listed above.
 https://kartaview.org/details/3587601/55
 https://kartaview.org/terms
 https://creativecommons.org/licenses/by-sa/4.0/

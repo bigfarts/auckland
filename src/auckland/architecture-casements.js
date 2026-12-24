@@ -106,6 +106,7 @@ function fanlight(b,l,r,a,c,z,tint,frame,uv,angle){
 }
 
 function partition(p,win){
+  if(win.panes)return win.panes
   const {seed,w,lead}=win
   if(w<1.146)return [0,1]
   if(!win.sliding){
@@ -269,7 +270,7 @@ function framedLight(b,p,win,z){
   const compact=win.compact
   const sash=compact&&(p.cottage||p.period==='villa')
   const parts=sash?[0,1]:partition(p,win)
-  const meeting=win.transom??((sliding||h<.721||p.modern&&p.salt%3!==0)?null:sash?.5:
+  const meeting=win.panes?null:win.transom??((sliding||h<.721||p.modern&&p.salt%3!==0)?null:sash?.5:
     p.bungalow?.721:colonial?.5:postwar?.678:wood?.698:.751)
   const bar=wood?.062:.046
   const s=bar*.5

@@ -103,6 +103,38 @@ def measure(wall, source, photos, kind, box):
     return body, mm
 
 
+def verify_windows(row, source, photos, frames, boxes):
+    """Check both views of the traced frame and each internal mullion."""
+    if len(set(frames)) < 2 or not boxes:
+        raise ValueError('Incomplete window observations')
+    result = []
+    last = -.12
+    for left, right, sill, head, posts in boxes:
+        if left-last < .28 or head-sill < .55 or right-left < .48 or min(np.diff([left, *posts, right])) < .25:
+            raise ValueError('Invalid or overlapping apertures')
+        last = right
+        points = plane(row, [left-.1, right+.1, sill-.1, head+.1], 100)
+        grey = np.stack([view(source['frames'][str(f)], points, photos) for f in frames]) @ [.299, .587, .114]
+
+        def edge(strip, x):
+            # Compare 4 cm apart, omitting corners. Prefer the nearest
+            # sustained edge to reject reflections and curtains.
+            offsets = np.arange(-7, 8)
+            q = 10 + round(100*x) + offsets
+            a = strip[:, 20:-20, :]
+            score = abs(np.median(a[:, :, q+2] - a[:, :, q-2], axis=1))
+            k = (score*np.exp(-.5*(offsets/5)**2)).argmax(1)
+            if score[np.arange(len(k)), k].min() < 6 or np.ptp(offsets[k]) > 8:
+                raise ValueError(f'Unconfirmed frame on {row[0]}, edge {row[5]}')
+
+        for x in [left, right, *posts]:
+            edge(grey, x-left)
+        for y in [sill, head]:
+            edge(grey.transpose(0, 2, 1), head-y)
+        result.append([round(100*v) for v in [left, right, sill, head, *posts]])
+    return result
+
+
 def audit(data, photos, entries):
     """Compare separately sampled views against both unlit palettes."""
     def rgb(t):
@@ -116,7 +148,7 @@ def audit(data, photos, entries):
             if frame in row[12]:
                 raise ValueError('The comparison view was used for fitting colour')
             index, part = next((i, p) for i, p in enumerate(row[-1]) if p[1] == kind)
-            marks = next(m for line, m in entries[tuple(row[:5])] if line == row[6:10])
+            marks = next(m for line, m, _ in entries[tuple(row[:5])] if line == row[6:10])
             obs = view(source['frames'][str(frame)], plane(row, part[2:], 100), photos)
             target = np.median(obs, axis=(0, 1)) * [233, 232, 226] / source['white'][row[13]]
             target = target.clip(16, 242)
@@ -131,6 +163,9 @@ def audit(data, photos, entries):
 def compile_walls(data, photos):
     entries = {}
     for source in data['sequences'].values():
+        traced = {(fid, k): (frames, boxes) for fid, k, frames, boxes in source.get('windows', [])}
+        if len(traced) != len(source.get('windows', [])):
+            raise ValueError('Duplicate window measurements')
         for row in source['walls']:
             key = tuple(row[:5])
             marks = []
@@ -147,7 +182,11 @@ def compile_walls(data, photos):
                 marks.append([end, kind, body, mm])
             if marks[-1][0] != 1000:
                 raise ValueError('Incomplete panel')
-            entries.setdefault(key, []).append((row[6:10], marks))
+            windows = traced.pop((row[0], row[5]), None)
+            slots = verify_windows(row, source, photos, *windows) if windows else None
+            entries.setdefault(key, []).append((row[6:10], marks, slots))
+        if traced:
+            raise ValueError('Window without a measured wall')
     return entries
 
 
@@ -160,9 +199,10 @@ def write(entries):
     ]
     for key, walls in sorted(entries.items()):
         lines.append('  [' + ','.join(map(str, key)) + ',[')
-        for edge, marks in walls:
+        for edge, marks, slots in walls:
             bands = ','.join(f"[{stop},'{kind}',0x{rgb:06x},{pitch}]" for stop, kind, rgb, pitch in marks)
-            lines.append('    [' + ','.join(map(str, edge)) + ',[' + bands + ']],')
+            extra = ',' + json.dumps(slots, separators=(',', ':')) if slots else ''
+            lines.append('    [' + ','.join(map(str, edge)) + ',[' + bands + ']' + extra + '],')
         lines.append('  ]],')
     return '\n'.join(lines + [']', ''])
 
