@@ -96,24 +96,34 @@ for(const [first,count,,raw] of boathouses){
   const street=lines[q.street],sea=lines[q.bay]
   assert(street.nx>.5&&sea.nx<-.5)
   const forecourt=shedApron(world,m)
-  if(q.index===10)assert(!forecourt)
-  else{
-    assert(forecourt&&!forecourt.stalls.length,id)
-    assert.equal(forecourt.pads.length,lines.length===5?2:1)
-    for(const pad of forecourt.pads){
-      const [a,c,v,u]=pad.points
-      assert(pavement.some(q=>q.sealed&&JSON.stringify(q.points)===JSON.stringify(pad.points)))
-      for(const [x,z] of [u,v])assert(world.roadAt(x,z,3,r=>r.id===1208003096).d<.75)
-      assert(Math.abs(planArea([a,c,v,u]))>2)
-    }
-    assert(!shedApron(world,{...m,s:{...s,r:[]}}))
+  if(q.index===10){
+    const levels=[1,2,3,4,5].map(d=>{
+      const [x,,z]=at(street,0,0,d)
+      return world.terrain(x,z)
+    })
+    assert(levels.every((v,i)=>!i||v>levels[i-1]))
+    assert(Math.abs(levels[0]-q.floor)<.15&&levels.at(-1)-levels[0]>.76)
   }
+  assert(forecourt&&!forecourt.stalls.length,id)
+  assert.equal(forecourt.pads.length,lines.length===5?2:1)
+  for(const pad of forecourt.pads){
+    const [a,c,v,u]=pad.points
+    assert(pavement.some(q=>q.sealed&&JSON.stringify(q.points)===JSON.stringify(pad.points)))
+    for(const [x,z] of [u,v])assert(world.roadAt(x,z,3,r=>r.id===1208003096).d<.75)
+    assert(Math.abs(planArea([a,c,v,u]))>2)
+  }
+  assert(!shedApron(world,{...m,s:{...s,r:[]}}))
   const endpoints=[at(street,q.front,q.peak),at(sea,-q.back,q.peak)]
   for(const level of [0,1,2]){
     const b=new District(world,m.x-30,m.z-30,60,level,1)
-    let roof=0
+    let roof=0,lip=0
     const face=b.face.bind(b),ridges=new Set()
     b.face=(name,col,a,u,v,w,...more)=>{
+      if(name==='tidalConcrete'&&w&&a[1]>1.8&&u[1]>1.8){
+        lip++
+        assert(Math.abs(a[1]-q.floor)<.06)
+        for(const [x,y,z] of [u,v])assert(Math.abs(y-world.terrain(x,z))<.18)
+      }
       if(name==='archIron'||name==='metal'){
         const points=(w?[a,u,v,w]:[a,u,v])
         const surface=planArea(points.map(([x,,z])=>[x,z]))
@@ -127,6 +137,7 @@ for(const [first,count,,raw] of boathouses){
       face(name,col,a,u,v,w,...more)
     }
     assert(civic(b,m,ring,lines,r[2]*.1))
+    assert.equal(lip,q.index===10?1:0)
     const mesh=b.finish()
     assert.equal(mesh.labels.length+mesh.solids.length,0)
     assert.equal(ridges.size,2)

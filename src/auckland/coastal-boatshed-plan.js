@@ -67,16 +67,18 @@ export function privateSlips(i,j,s){
 
 // On the road side, sealed access runs from each street threshold
 // into the shared path. The smaller recessed shed is below path grade.
+// Its longer approach follows the surveyed slope down between its neighbours.
 // Use the actual nearest path point at each end of the curve.
 export function shedApron(region,m){
   const q=boatSurvey(m.r)
-  if(!q||q.index===10||m.s.i!==4||m.s.j!==-1)return
+  if(!q||m.s.i!==4||m.s.j!==-1)return
   const path=m.s.r.find(r=>r[0]===1208003096)
   if(!path||laneStamp(path)!==25275126)return
   const ring=corners(m.r[1],m.s),n=ring.length,pads=[]
+  const recessed=q.index===10
   const next=([x,z])=>{
-    const p=region.roadAt(x,z,5,r=>r.id===path[0])
-    if(!p||p.d<1.53||p.d>4.5)return
+    const p=region.roadAt(x,z,recessed?7.5:5,r=>r.id===path[0])
+    if(!p||p.d<(recessed?6.47:1.53)||p.d>(recessed?7.16:4.5))return
     const step=1-.66/p.d
     return [x+step*(p.x-x),z+step*(p.z-z)]
   }

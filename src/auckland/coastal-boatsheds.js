@@ -119,7 +119,23 @@ function gates(b,e,q,sea,y,body){
       at(e,x-.012,h,.012),at(e,x,h-.012,.012),at(e,x+.012,h,.012),at(e,x,h+.012,.012))
 }
 
+// The bare-earth ramp at the inside of the bend is already sloped.
+// A short retaining lip closes the last gap to the timber threshold
+// above terrain interpolated down beneath the piles.
+function rampLip(b,e,y){
+  const w=e.w*.5-.024,base=y-.875
+  const point=(x,d,h)=>at(e,x*w,h,d)
+  const l=point(-1,0,y-.049),r=point(1,0,y-.049)
+  const a=point(-1,.936,y-.092),c=point(1,.936,y-.092)
+  const u=point(-1,.936,base),v=point(1,.936,base)
+  b.face('tidalConcrete',0x74726b,l,a,c,r,[0,0,0,.71,4.155,.71,4.155,0],[.687,.913,.928,.651])
+  b.face('tidalConcrete',0x5c5851,u,v,c,a)
+  b.face('tidalConcrete',0x676562,point(-1,0,base),u,a,l)
+  b.face('tidalConcrete',0x676562,v,point(1,0,base),r,c)
+}
+
 function below(b,street,sea,y,num){
+  if(num===11&&b.level<3)rampLip(b,street,y)
   const x=sea.w*.5-.18,low=y-.222
   const pile=c=>{
     const a=[c[0],-1.94,c[2]]
