@@ -222,7 +222,7 @@ export function frontage(b,m,lines=undefined){
   const result={...fitted,...treatment,neighbours,near,kerb,period:kind,
     number:no?a.number:'',street:road?.name||a?.street||'',suburb:a?.suburb||''}
   if(a)addressRow(region,m,result,lines,addresses)
-  if(result.garage)drivewayEntry(region,m,lines,result)
+  drivewayEntry(region,m,lines,result)
   cache.set(m.id,result)
   return result
 }
