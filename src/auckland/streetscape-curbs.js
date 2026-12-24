@@ -1,7 +1,7 @@
 // Kerb profiles share the DEM triangles of the ground below. A crossing
 // changes both the section of the concrete and the cutout in the upper
 // terrain layer, so the footpath ramps all the way down to the channel.
-import {kerbChain,kerbUV,hasStone,stoneAt} from './streetscape-kerb-section.js'
+import {kerbChain,kerbUV,crossingUV,hasStone,stoneAt} from './streetscape-kerb-section.js'
 import {inGully} from './terrain-gully.js'
 import {sharedPavement} from './streetscape-lorne.js'
 import {gateEnd} from './maungawhau-court-plan.js'
@@ -446,7 +446,7 @@ function arris(p,side,up){
   const k=-side/Math.max(.001,Math.hypot(p.nx,p.nz))
   return {x:p.nx*k,y:up,z:p.nz*k}
 }
-function cast(b,a,c,sign,height,pad,step,block,slot){
+function cast(b,a,c,sign,height,pad,step,block,slot,half){
   if(!sameShelf(a,height)||!sameShelf(c,height))return
   if(Math.abs(a.ground-c.ground)>.31+Math.hypot(c.x-a.x,c.z-a.z)*.73)return
   if(!a.bed)mould(a,height)
@@ -456,8 +456,10 @@ function cast(b,a,c,sign,height,pad,step,block,slot){
   // The cast concrete gutter keeps its own, longer expansion interval.
   function slab(l,r,L,R,col,base,top,wall=false,kind=0,h0=0,h1=0){
     const p=sign>0?[l,L,R,r]:[l,r,R,L]
-    const uv=kind?kerbUV(a,c,sign,kind,h0,h1):[]
-    if(!kind){
+    const drive=half&&!wall&&!kind
+    const uv=kind?kerbUV(a,c,sign,kind,h0,h1):drive?
+      crossingUV(a.across,c.across,sign,half,l===a.lip?0:.49,L===a.rear?1:.49):[]
+    if(!kind&&!drive){
       const axis=Math.abs(a.x-c.x)>Math.abs(a.z-c.z)?0:2
       for(const v of p)if(wall)uv.push(v[axis]/2.8,v[1]/2.8)
       else uv.push(v[0]/2.8,-v[2]/2.8)
@@ -615,13 +617,27 @@ export function createKerbs(b,kerbs,mask,res,items,paths,cuts,height,inlets){
           pad={left:u-s.t+s.w,right:v-s.t+s.w,kind:s.cut.kind}
           break
         }
+        // Follow the event that actually controls the ramp. Keep
+        // pedestrian cuts and tactile landings on their original UVs.
+        let vehicle
+        if(!pad&&(a.drop||c.drop)){
+          let extent=0
+          for(const e of list){
+            const cover=e.w+.665-Math.abs(mid-e.t)
+            if(cover>extent){extent=cover;vehicle=e.cut?null:e}
+          }
+        }
         const origin=chain.at[i/2-1]
         const block=a.q||c.q?0:stone&&stoneAt(b.region,mx,mz,tx,tz)?2:1
         const castRange=(l,r,left,right,slot=false)=>fit(l,r,step,height,(j,k)=>{
           const la=origin+left+(right-left)*j.t,ra=origin+left+(right-left)*k.t
           j.concrete=la*chain.concrete;k.concrete=ra*chain.concrete
           j.stone=la*chain.stone;k.stone=ra*chain.stone
-          cast(b,j,k,sign,height,pad,step,block,slot)
+          if(vehicle){
+            j.across=la-origin-vehicle.t
+            k.across=ra-origin-vehicle.t
+          }
+          cast(b,j,k,sign,height,pad,step,block,slot,vehicle?.w)
           count++
         })
         // Keep the real channel under rejected sites. Slot only where

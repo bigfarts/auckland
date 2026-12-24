@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
-import {kerbChain,kerbUV,stripBase,stripScale,hasStone} from '../src/auckland/streetscape-kerb-section.js'
+import {kerbChain,kerbUV,crossingUV,stripBase,stripScale,hasStone} from '../src/auckland/streetscape-kerb-section.js'
 import {createKerbs,streetPanel} from '../src/auckland/streetscape-curbs.js'
 import {accessPaths} from '../src/auckland/streetscape-access.js'
 import {markings} from '../src/auckland/streetscape-markings.js'
@@ -30,7 +30,22 @@ for(const sign of [1,-1]){
 }
 
 const {world,area}=district()
-const count=[0,0,0,0]
+// A negative tag carries the vehicle opening through interpolation on
+// both winding orders. Keep the width code separate from the heel mix.
+for(const sign of [1,-1]){
+  const uv=Float32Array.from(crossingUV(-1.7,1.7,sign,1.702,0,.49))
+  const decode=v=>(-v-stripBase)/stripScale
+  const heel=x=>(x-Math.floor(x)-.125)/.75
+  assert.equal(uv[0],Math.fround(-1.7))
+  assert.equal(uv[4],Math.fround(1.7))
+  for(const t of [0,.37,.65,1]){
+    const k=decode(Math.fround(uv[1]*(1-t)+uv[5]*t))
+    assert.equal(Math.floor(k),170)
+    assert(Math.abs(heel(k)-.49*t)<.0001)
+  }
+}
+
+const count=[0,0,0,0,0]
 function sample(x,z,level){
   const b=new District(world,x,z,120,level,1)
   const height=(x,z)=>groundAt(b,x,z)
@@ -41,12 +56,21 @@ function sample(x,z,level){
   const points=new Map()
   const kinds=new Set()
   for(let j=0;j<i.length;j+=3){
-    let material
+    let material,half
     for(let k=0;k<3;k++){
       const n=i[j+k],along=Math.fround(u[2*n]),around=Math.fround(u[2*n+1])
       assert(Number.isFinite(along+around))
-      const code=around>stripBase?Math.floor((around-stripBase)/stripScale):0
-      assert(code>=0&&code<=3)
+      const crossing=around< -stripBase
+      const code=crossing?4:around>stripBase?Math.floor((around-stripBase)/stripScale):0
+      if(crossing){
+        const band=(-around-stripBase)/stripScale,width=Math.floor(band)
+        const depth=(band-width-.125)/.75
+        if(!k)half=width
+        assert.equal(width,half,'Width changed within triangle')
+        assert(width>0&&width<=386)
+        assert(depth>=-.0001&&depth<=1.0001,'Outside the heel')
+        assert(Math.abs(along)<=width*.01+.686,'Outside the shoulder')
+      }else assert(code>=0&&code<=3)
       if(k===0){
         material=code
         count[code]++

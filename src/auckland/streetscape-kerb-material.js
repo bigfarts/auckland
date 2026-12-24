@@ -1,6 +1,6 @@
 // The vertex stage unwraps the metric arc carried on the public edge.
-// Other meshes in this batch (station structures, bridge abutments and
-// driveways) still use their ordinary two-dimensional texture coordinates.
+// Vehicle ramps carry an opening width. Station structures and bridge
+// abutments keep ordinary two-dimensional texture coordinates.
 
 export function kerbMaterial(path,aggregate){
   const material=path.clone()

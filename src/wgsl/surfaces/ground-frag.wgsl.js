@@ -369,7 +369,35 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
     var kerbBevel = 0f;
     var reliefMix = 1f;
     let sampleSpan = fwidth(fragmentIn.kerbSection.x);
-    if (fragmentIn.kerbSection.z > 0.5f) {
+    if (fragmentIn.kerbSection.z < 0f) {
+        // The existing path scan supplies the fine paste and a broader
+        // wash. Wheel polish and exposed margins follow the actual cut,
+        // including the 665 mm transition on each side of the opening.
+        let halfWidth = -fragmentIn.kerbSection.z;
+        let width = abs(fragmentIn.kerbSection.x);
+        let depth = fragmentIn.kerbSection.y;
+        let closeUp = 1f - smoothstep(0.032f, 0.168f, sampleSpan);
+        let coarse = textureSample(mapMap, mapSampler, fragmentIn.vMapUv * 0.218f).y;
+        let grain = clamp(6.4f * (sampledDiffuseColor.y - 0.136f), -0.7f, 0.8f);
+        let age = clamp(0.51f + 5.27f * (0.135f - coarse) - 0.18f * grain, 0f, 1f);
+        let lane = abs(width - select(0f, 0.5f * halfWidth, halfWidth > 2.53f));
+        let tyre = (1f - smoothstep(0.041f, 0.371f, abs(lane - 0.755f))) * smoothstep(0.8f, 1.2f, halfWidth);
+        let toe = 1f - smoothstep(0.012f, 0.214f, depth + grain * 0.053f);
+        let heel = smoothstep(0.84f, 1.01f, depth + grain * 0.043f);
+        let soil = smoothstep(0.294f, 0.675f, width - halfWidth + grain * 0.083f);
+        let deposit = (0.181f * toe + 0.113f * heel + 0.175f * soil) * (0.45f + age);
+        var body = vec3f(0.807f, 0.827f, 0.855f) * (0.969f - 0.241f * age - 0.064f * tyre);
+        body *= vec3f(1f) - vec3f(0.822f, 0.942f, 1.119f) * deposit;
+        // Score the flare where the cast slope changes. Only split
+        // the middle on broad openings. Filter the cut below a pixel.
+        let d = min(abs(width - halfWidth), select(9f, width, halfWidth > 2.15f));
+        let aa = 0.54f * sampleSpan + 0.00047f;
+        let joint = (1f - smoothstep(0.0039f - aa, 0.0039f + aa, abs(d + 0.002f * grain)))
+            * min(1f, 0.0097f / aa) * closeUp;
+        body *= 1f - joint * (0.348f + 0.135f * age);
+        diffuseColor = vec4f(diffuseColor.xyz * body, diffuseColor.w);
+        reliefMix = 0.614f + 0.199f * age;
+    } else if (fragmentIn.kerbSection.z > 0.5f) {
         let stone = 1f - step(0.5f, abs(fragmentIn.kerbSection.z - 2f));
         let gutter = step(2.5f, fragmentIn.kerbSection.z);
         let pitch = mix(2.94f, 0.914f, stone);
@@ -390,7 +418,7 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
         body = mix(body, akuAverage, vec3(smoothstep(0.18f, 0.74f, sampleSpan)));
         let toe = (1f - smoothstep(0.06f, 0.179f, around)) * (1f - gutter);
         let seam = 1f - smoothstep(0.006f, 0.057f, min(abs(around - 0.021f), abs(around - 0.224f)));
-        let silt = gutter * (0.258f + 0.204f * seam + 0.032f * (0.5f - h.y) * closeUp);
+        let silt = gutter * (0.192f + 0.158f * seam + 0.032f * (0.5f - h.y) * closeUp);
         let damp = mix(vec3f(1f), vec3f(0.76f, 0.74f, 0.673f), vec3(silt));
         body *= damp * (1f - toe * 0.212f - silt);
         reliefMix = 1f - 0.572f * stone;
@@ -401,11 +429,11 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
             let stain = textureSample(mapMap, mapSampler, vec2f(0.194f, 0.785f) * uv).y;
             let aged = 1f - smoothstep(0.042f, 0.167f, stain + 0.027f * chip);
             let seep = smoothstep(0.473f, 0.965f, aged + 0.141f * seam + 0.089f * h.y);
-            let moss = clamp(seep * (0.179f * stone + 0.161f + 0.55f * gutter + 0.19f * toe), 0f, 1f);
+            let moss = clamp(seep * (0.179f * stone + 0.161f + 0.345f * gutter + 0.19f * toe), 0f, 1f);
             let strip = textureSample(mapMap, mapSampler, vec2f(uv.x * 0.032f + 1.872f, uv.y * 0.21f + 0.574f)).y;
             let film = smoothstep(0.079f, 0.171f, strip + 0.036f * chip);
             let streak = gutter * (1f - smoothstep(0.012f, 0.096f, 0.224f - around + 0.013f * chip));
-            let deposit = (0.49f + 0.54f * film) * (0.534f * streak + 0.351f * toe + 0.192f * gutter * seep);
+            let deposit = (0.49f + 0.54f * film) * (0.412f * streak + 0.351f * toe + 0.136f * gutter * seep);
             body *= mix(vec3f(1f), vec3f(0.428f, 0.377f, 0.318f), vec3(deposit * closeUp));
             body *= 1f + 0.166f * (film - 0.545f) * closeUp;
             // Only kind 3 carries the cast water table. The developed
@@ -418,11 +446,17 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
                     + 0.021f * chip - 0.028f * retained);
                 let flow = 1f - smoothstep(0.014f, 0.159f, 0.224f - around
                     - 0.053f * retained + 0.044f * chip);
-                let residue = min(1f, tar * 0.619f + retained * (0.551f + 0.55f * flow));
+                let residue = min(1f, tar * 0.521f + retained * (0.427f + 0.426f * flow));
                 body *= mix(vec3f(1f), vec3f(0.461f, 0.427f, 0.378f), vec3(residue * closeUp));
             }
-            reliefMix += gutter * closeUp * 0.127f;
-            body *= 1f + chip * (0.253f + 0.314f * stone) * closeUp;
+            // Water polish softens the table. The top arris remains
+            // exposed and the lawn side traps small patches of soil.
+            let crown = (1f - stone) * (1f - gutter);
+            let back = smoothstep(0.332f, 0.412f, around + 0.026f * chip);
+            let nose = 1f - smoothstep(0.006f, 0.041f, abs(around - 0.208f + 0.008f * chip));
+            body *= 1f + crown * closeUp * (0.115f * nose - back * (0.074f + 0.253f * aged));
+            reliefMix -= gutter * closeUp * 0.298f;
+            body *= 1f + chip * (0.199f + 0.368f * stone - 0.076f * gutter) * closeUp;
             body *= mix(vec3f(1f), vec3f(0.681f, 0.728f, 0.529f), vec3(moss * closeUp));
             var edge = (fract(along + 0.5f) - 0.5f) * pitch;
             edge -= offset;

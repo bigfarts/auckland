@@ -38,7 +38,7 @@ export function kerbChain(path){
   return chain
 }
 
-// The kerb batch also carries unmodified driveway and bridge panels.
+// The kerb batch also carries unmodified parking and bridge panels.
 // Put developed profile coordinates above all regional map UVs. U counts
 // consecutive pours or stone blocks. V is the material and the distance
 // around the profile in metres. Decode in the vertex shader before mixing.
@@ -48,4 +48,13 @@ export function kerbUV(a,b,sign,kind,h0,h1){
   const tag=stripBase+kind*stripScale
   const lo=tag+h0*stripScale,hi=tag+h1*stripScale
   return sign>0?[u,lo,u,hi,v,hi,v,lo]:[u,lo,v,lo,v,hi,u,hi]
+}
+
+// Vehicle cutdowns have a negative tag. Store U in metres either side
+// of the opening centre, V as lip-to-heel fraction inside the width
+// code. Reserve headroom for interpolation at terrain clip vertices.
+export function crossingUV(a,c,sign,half,near,far){
+  const tag=-stripBase-Math.round(half*100)*stripScale
+  const lo=tag-(.125+.75*near)*stripScale,hi=tag-(.125+.75*far)*stripScale
+  return sign>0?[a,lo,a,hi,c,hi,c,lo]:[a,lo,c,lo,c,hi,a,hi]
 }

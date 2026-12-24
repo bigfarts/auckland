@@ -739,13 +739,12 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
         let tone3 = tintBase;
         let aged = flecks(xz * 0.397f) + 0.328f * flecks(xz * 2.745f);
         let stain2 = smoothstep(0.713f, 1.19f, aged + 0.116f * soil2 + 0.13f * stemShade);
-        let change = clamp((9.6f - tone3) * 0.029f, -0.276f, 0.203f) * poured;
+        let change = clamp((9.6f - tone3) * 0.018f, -0.12f, 0.131f) * poured;
         let oldPour = smoothstep(3.5f, 12f, tone3) * poured;
         let lime = flecks(xz * 0.114f) + 0.438f * flecks(xz * 0.792f);
         let openStone = smoothstep(0.43f, 1.12f, 0.61f * lime + 0.48f * oldPour + 0.22f * aged);
         let sheltered = smoothstep(0.014f, 0.501f, stemShade);
-        let wash = clamp(0.34f * stain2 + 0.63f * cut + 0.77f * sheltered, 0f, 1f);
-        var paste = path * vec3f(0.813f, 0.877f, 0.963f);
+        var paste = path * vec3f(0.841f, 0.89f, 0.958f);
         let stone2 = stoneLayer(xz * 0.761f, 7f);
         let washed = clamp(0.48f * openStone + 0.52f * smoothstep(0.411f, 1.066f, 0.467f * soil2 + 0.368f * aged
                 + 0.019f * tone3), 0f, 1f);
@@ -756,6 +755,10 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
         let reliefWeight = 1f - smoothstep(0.012f, 0.076f, footprint);
         let aggregate2 = stoneLayer(xz * 0.83f, 5f);
         let mineral = smoothstep(0.115f, 0.324f, aggregate2.y);
+        // Sand and chips interrupt the dark joint in a cast slab.
+        // Keep its full coverage for the measured groove normal below.
+        let joint = cut * (0.816f + 0.109f * oldPour + 0.075f * stain2 - 0.132f * mineral * reliefWeight);
+        let wash = clamp(0.34f * stain2 + 0.514f * joint + 0.77f * sheltered, 0f, 1f);
         let broken = smoothstep(0.068f, 0.152f, stone2.x);
         let speckle2 = clamp(0.611f + 1.61f * mineral + 0.932f * broken, 0.517f, 2.117f);
         paste *= 0.621f + 0.394f * aged + 0.847f * stone2.x;
@@ -768,14 +771,14 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
         paste *= mix(vec3f(1f), vec3f(0.49f, 0.542f, 0.405f), vec3(wash * (0.51f + 0.32f * soil2)));
         paste *= mix(vec3f(1f), vec3f(0.661f, 0.712f, 0.564f), vec3(stain2 * 0.718f));
         paste *= mix(1f, 0.568f + 0.377f * speckle2, washed * reliefWeight);
-        paste *= (1f + change - 0.189f * washed) * (1f - 0.735f * cut);
+        paste *= (1f + change - 0.173f * washed) * (1f - 0.735f * joint);
         let soaking = smoothstep(0.512f, 1.289f, 0.626f * aged + 0.412f * lime + 0.176f * soil2);
-        let edgePatina = border2 * (0.31f + 0.46f * soaking + 0.312f * mineral);
+        let edgePatina = border2 * (0.17f + 0.61f * soaking + 0.281f * (1f - mineral));
         let dried = mix(0.184f, 0.442f, soaking) * smoothstep(0.714f, 1.043f, soil2);
         let fissure = (1f - smoothstep(0.024f, 0.057f, fracture.y)) * reliefWeight * oldPour;
-        paste *= 1f - 0.213f * cut * (1f - mineral) - fissure * (0.397f + dried);
+        paste *= 1f - 0.213f * joint * (1f - mineral) - fissure * (0.397f + dried);
         paste *= mix(vec3f(1f), vec3f(0.528f, 0.554f, 0.418f), vec3(edgePatina));
-        paste *= mix(vec3f(1.071f, 1.059f, 1.021f), vec3f(0.893f, 0.874f, 0.863f), vec3(oldPour));
+        paste *= mix(vec3f(1.046f, 1.036f, 1.017f), vec3f(0.943f, 0.924f, 0.911f), vec3(oldPour));
         paste *= 1f - 0.144f * soaking * stain2;
         landSlope += relief(xz * 0.83f, 4f) * (0.224f + 0.537f * washed + 0.22f * fissure) * reliefWeight;
         // Recess the joint, not the transition between two pours.

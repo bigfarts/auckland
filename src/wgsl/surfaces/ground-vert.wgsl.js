@@ -65,8 +65,21 @@ fn main(vertexIn: VertexInput) -> VertexOutput {
     var vertexOut: VertexOutput;
     vertexOut.vMapUv = (scene.mapTransform * vec3f(vertexIn.uv, 1f)).xy;
     vertexOut.vNormalMapUv = (scene.normalMapTransform * vec3f(vertexIn.uv, 1f)).xy;
+    let worldPosition = scene.modelMatrix * vec4f(vertexIn.position, 1f);
     vertexOut.kerbSection = vec3f(0f);
-    if (vertexIn.uv.y > 65536f) {
+    if (vertexIn.uv.y < -65536f) {
+        // Crossing coordinates in the worker's opening frame. Keep
+        // texture grain in a fixed plane even on the triangular flares.
+        let code = (-vertexIn.uv.y - 65536f) / 1024f;
+        let depth = (fract(code) - 0.125f) / 0.75f;
+        vertexOut.kerbSection = vec3f(vertexIn.uv.x, depth, -floor(code) * 0.01f);
+        // Match the footpath's survey metric UV, including its origin.
+        let site = mat2x2f(vec2f(0.9240774f, -0.38220546f), vec2f(0.38220546f, 0.9240774f))
+            * worldPosition.xz + vec2f(-199.74371f, -67.51509f);
+        let planar = site / vec2(2.812f);
+        vertexOut.vMapUv = planar;
+        vertexOut.vNormalMapUv = planar;
+    } else if (vertexIn.uv.y > 65536f) {
         let section = (vertexIn.uv.y - 65536f) / 1024f;
         let kind = floor(section);
         let along = vertexIn.uv.x;
@@ -84,7 +97,6 @@ fn main(vertexIn: VertexInput) -> VertexOutput {
     vertexOut.vNormal = normalize(transformedNormal);
     let transformed = vertexIn.position;
 ${Projection.vertexToView}
-    let worldPosition = scene.modelMatrix * vec4f(transformed, 1f);
     vertexOut.vWorldPosition = worldPosition.xyz;
 ${Projection.sunProjection}
 ${Projection.clipSpace}

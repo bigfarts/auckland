@@ -534,9 +534,12 @@ fn accessMaterial(xz: vec2f, path: vec3f, mask: vec3f, crack: f32, weather: f32,
     let cut = smoothstep(0.207f, 0.799f, ink);
     let sx = dpdx(cut);
     let sy = dpdy(cut);
-    let st = xz * 0.914f;
+    // Cast driveways continue the same stone grain through the public
+    // path. Keep the larger chip and block finishes at their own scale.
+    let concrete = kind < 12.8f;
+    let st = xz * select(0.914f, 0.83f, concrete);
     let mineral = stoneLayer(st, 5f);
-    let sand = stoneLayer(xz * 0.747f, 7f);
+    let sand = stoneLayer(xz * select(0.747f, 0.761f, concrete), 7f);
     let seed = clamp(0.354f + mineral.y * 1.45f, 0f, 1f);
     let inclusions = clamp(4.85f * (mineral.y - 0.202f) + 4.94f * (sand.x - 0.065f), -0.643f, 1.26f);
     let stain = smoothstep(0.45f, 1.27f, 0.41f * age + 0.54f * weather + 0.268f * stemShade);
@@ -544,9 +547,9 @@ fn accessMaterial(xz: vec2f, path: vec3f, mask: vec3f, crack: f32, weather: f32,
     var finish = path;
     var grain = 0.27f;
     var depth = 0.0041f;
-    if (kind < 12.8f) {
-        finish *= vec3f(0.949f, 0.93f, 0.877f);
-        grain = 0.283f + 0.443f * porous;
+    if (concrete) {
+        finish *= vec3f(0.891f, 0.904f, 0.907f);
+        grain = 0.327f + 0.464f * porous;
         landSlope += relief(st, 4f) * (0.114f + 0.431f * porous) * near;
     } else if (kind < 23f) {
         finish = mix(path * 0.844f, mineral * vec3f(0.948f, 1.038f, 1.104f), vec3(0.416f));
@@ -568,12 +571,13 @@ fn accessMaterial(xz: vec2f, path: vec3f, mask: vec3f, crack: f32, weather: f32,
     }
     // The red mask also encodes tyre tracks. Keep these worn patches
     // flat. Recess only a narrow cut or a joint between adjacent pavers.
-    let joint = cut * near;
+    let packing = select(0f, 0.091f + 0.239f * seed - 0.132f * stain, concrete);
+    let joint = cut * near * (1f - packing);
     let gradient = vec2f(dy.y, -dy.x) * sx + vec2f(-dx.y, dx.x) * sy;
     let groove = gradient * (depth * sign(det) / max(0.0000007f, abs(det)));
     landSlope += groove * near * inverseSqrt(1f + 24f * dot(groove, groove));
     finish *= 1f + inclusions * grain * near;
-    finish *= (1f - 0.22f * soot) * (1f - ink * (0.512f + 0.127f * fade));
+    finish *= (1f - 0.22f * soot) * (1f - ink * (0.512f + 0.127f * fade - 0.381f * packing * cut * near));
     finish *= 1f - crack * (0.241f * soot + 0.182f * near * porous);
     finish *= mix(vec3f(1.031f, 1.021f, 0.993f), vec3f(0.689f, 0.741f, 0.566f),
         vec3(clamp(0.59f * lichen + 0.47f * stain + 0.247f * joint, 0f, 1f)));
@@ -1104,6 +1108,19 @@ fn turfSurface(p: vec2f, tint: vec3f, exposed: f32, mown: bool) -> vec3f {
         let close = (1f - smoothstep(0.033f, 0.095f, fibreScale)) * (1f - 0.813f * trampled);
         let bladesBelow = shortLeaves(detail, eye, fibreScale, turfSample.w, dx, dy, close);
         grass *= mix(vec3f(1f), bladesBelow, vec3(close));
+    }
+    if (mown) {
+        // Exposed thatch sits below the upright leaves. Compress the
+        // green peaks in the gaps between tufts while retaining straw,
+        // the aerial colour variation and the seasonal changes above.
+        let greenGap = max(0f, grass.y - 0.82f * grass.x - 0.32f * grass.z);
+        let bright = smoothstep(0.039f, 0.167f, grass.y);
+        let cover = reachLand * (0.354f + 0.646f * blades);
+        let root = cover * greenGap * (0.414f + 0.586f * bright);
+        grass += vec3f(0.104f, -0.609f, 0.071f) * root;
+        // Worn shoulders expose a broken fringe of lighter cuttings.
+        let fringe = margin * smoothstep(0.413f, 1.18f, runnel + 0.289f * loose + 0.264f * cured);
+        grass *= vec3(1f) + vec3f(0.367f, 0.128f, 0.063f) * (fringe * (1f - 0.557f * water));
     }
     landRoughness = 0.986f;
     return grass;
