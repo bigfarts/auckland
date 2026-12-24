@@ -1,3 +1,4 @@
+import {tracedReflectors} from './streetscape-traces.js'
 import {centreSurvey,openReflector} from './streetscape-centre-gaps.js'
 // Low-profile two-way raised pavement markers. Positions follow NZTA
 // TCD Manual 5 figs 2-11, 2-28, 2-29, and table 6-16. KartaView 359426853
@@ -62,6 +63,7 @@ export function reflectors(b,h,paint,mask,res){
   }
   // Consecutive segments share the same validated polyline.
   let checked,plan
+  const projected=new Set()
   return function along(item,p,q){
     const {k,id,w,lanes,flags,speed,name}=item
     if(k>5||k<3||lanes<2||flags&80)return
@@ -93,7 +95,14 @@ export function reflectors(b,h,paint,mask,res){
     // The painted pattern starts with 3 metres of white, then 7 clear.
     // In a multi-lane direction only the approaching side has a lens.
     const step=k===3&&flags&128?10:20
-    if(checked!==item){checked=item;plan=k===5&&centreSurvey(item)}
+    if(checked!==item){
+      checked=item
+      plan=k===5&&centreSurvey(item)
+      if(plan?.trace&&!projected.has(id)){
+        projected.add(id)
+        for(const p of tracedReflectors(plan.trace))put(p.x,p.z,p.tx,p.tz)
+      }
+    }
     const origin=6.5-(plan?.start??0)
     for(let u=origin+Math.max(0,Math.ceil((p.d-origin)/step))*step;u<q.d;u+=step){
       if(plan&&openReflector(plan,u))continue

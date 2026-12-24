@@ -62,3 +62,36 @@ export function tracePaint(g,trace,item,colour,local){
     g.fill()
   }
 }
+
+// Keep the existing one-in-two marker cadence on verified broken paint.
+// A lens belongs between two visible strokes on the same alignment.
+// Never project it through an occlusion, on a solid or past a turn.
+export function tracedReflectors(trace){
+  if(trace.reflectors)return trace.reflectors
+  const result=[]
+  let previous,skip=false
+  for(const p of trace.lines){
+    const n=p.length
+    const dx=(p[n-2]-p[0])*.05,dz=(p[n-1]-p[1])*.05
+    const length=Math.hypot(dx,dz)
+    if(length<1.65||length>4.43){
+      previous=null
+      continue
+    }
+    const x=trace.x+(p[0]+p[n-2])*.025,z=trace.z+(p[1]+p[n-1])*.025
+    const tx=dx/length,tz=dz/length
+    let fitted=false
+    if(previous){
+      const a=x-previous.x,b=z-previous.z,d=Math.hypot(a,b)
+      if(d>8&&d<12.13&&(a*tx+b*tz)>.993*d&&
+        (a*previous.tx+b*previous.tz)>.993*d){
+        if(!skip)result.push({x:x-a*.5,z:z-b*.5,tx:a/d,tz:b/d})
+        fitted=!skip
+      }
+    }
+    previous={x,z,tx,tz}
+    skip=fitted
+  }
+  trace.reflectors=result
+  return result
+}

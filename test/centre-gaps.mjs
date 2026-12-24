@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {unpackSheet} from '../src/auckland/archive.js'
+import {tracedReflectors} from '../src/auckland/streetscape-traces.js'
 import {reflectors} from '../src/auckland/streetscape-studs.js'
 import {centreSurvey,surveyedDivider} from '../src/auckland/streetscape-centre-gaps.js'
 import gaps from '../src/auckland/streetscape-centre-gap-data.js'
@@ -100,6 +101,10 @@ for(const key of sheets){
         assert(lens.some(([x,z])=>Math.hypot(u-x,v-z)<.00001),name)
         count++
       }
+    }
+    if(plan.trace)for(const p of tracedReflectors(plan.trace)){
+      assert(lens.some(([x,z])=>Math.hypot(x-p.x,z-p.z)<.00001))
+      count++
     }
     assert.equal(lens.length,count,name)
     markers+=count
