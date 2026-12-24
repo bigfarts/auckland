@@ -210,7 +210,12 @@ export function entryPositions(world,m,lines,front,preferred,existing,period,nei
     if(match)return {front:match.front,door:match.door,garage:match.front===front?garage:null}
   }
   const first=test(front,preferred.t,step,occupied)
-  if(first&&first.head-first.y>=2.208)return {front,door:first,garage}
+  // Keep mapped entries, crossing fits and unit boundaries authoritative.
+  // A provisional position can clear both sill slices but open directly
+  // into a projecting wing or a shed just beyond the top tread.
+  const boxed=d=>world.blocked(d.x+d.nx*.722,d.z+d.nz*.722,.649)
+  const retry=preferred.inferred&&first&&!hasEntry(m)&&boxed(first)
+  if(first&&!retry&&first.head-first.y>=2.208)return {front,door:first,garage}
   let best=null,cost=Infinity
   // When an adjoining building masks the whole preferred door, search
   // right to the returns of even a long row. Keep the same minimum head
@@ -227,8 +232,10 @@ export function entryPositions(world,m,lines,front,preferred,existing,period,nei
       if(!door)continue
       const clearance=door.head-door.y
       if(clearance<(masked?1.933:1.978))continue
+      if(retry&&own&&(Math.abs(x-preferred.t)>4.4||clearance<2.101||boxed(door)))continue
       const room=clamp(2.403-clearance,0,.4)
-      const score=(own?0:1.252+d*.112)+room*1.22+
+      const short=retry&&world.blocked(door.x+door.nx*1.762,door.z+door.nz*1.762,.55)
+      const score=(own?0:1.252+d*.112)+room*1.22+(short?.228:0)+
         Math.abs(x-(own?preferred.t:0))*.116+Math.abs(door.y-grade(x)-.243)*.341
       if(score>=cost)continue
       const u=door.x+door.nx*1.029,v=door.z+door.nz*1.029

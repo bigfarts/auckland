@@ -6,6 +6,7 @@ import {bridgeClearances} from './archive.js'
 import {clamp,noise} from './world.js'
 import {schoolBuilding} from './architecture-schools.js'
 import {porchLimits} from './architecture-opening-clearance.js'
+import {landingLimits} from './architecture-landing.js'
 import {frontage,dwelling} from './architecture-front.js'
 import {footing} from './architecture-recess.js'
 import {vergeDepth} from './streetscape-verge.js'
@@ -166,7 +167,7 @@ function setback(world,f){
   const margin=walk?walk+.924:.297
   return t=>clamp((near+t*skew-margin)/normal,.023,5.799)
 }
-function plan(world,m,f){
+function proposed(world,m,f,limit=Infinity,across=true){
   if(!f?.door)return null
   const e=f.front,{w}=e,door=f.door
   const {t:x,y,head}=door
@@ -194,7 +195,7 @@ function plan(world,m,f){
   }
   if(f.neighbours)[l,r]=porchLimits(f,l,r)
   const clearAt=setback(world,f)
-  let available=Math.min(clearAt(x-.785),clearAt(x+.785))
+  let available=Math.min(clearAt(x-.785),clearAt(x+.785),limit)
   const blocked=z=>world.blocked(door.x+e.nx*z,door.z+e.nz*z,.36,a=>a.id!==m.id)
   if(blocked(available))while(available>.782&&blocked(available))available-=.221
   if(available<.822){
@@ -218,7 +219,7 @@ function plan(world,m,f){
   let stairs=stairRun(grade,x,y,width,depth,Math.min(4.259,available-depth))
   let out={e,x,y,l,r,depth,width:stairs.narrow?Math.min(width,1.232):width,canopy,room,base,...stairs}
   if(lastRise(out,grade)<.204){
-    if(out.narrow&&!canopy&&available>=1.19)return sideExit(world,m,f,grade,out,clearAt)||out
+    if(across&&out.narrow&&!canopy&&available>=1.19)return sideExit(world,m,f,grade,out,clearAt)||out
     return out
   }
   // First preserve the straight approach with a shallower landing.
@@ -226,13 +227,28 @@ function plan(world,m,f){
   stairs=stairRun(grade,x,level,width,reach,Math.min(4.259,available-reach))
   const reduced={...out,...stairs,y:level,depth:reach,l:x-.774,r:x+.774,room:room+y-level,canopy:false}
   if(lastRise(reduced,grade)<lastRise(out,grade))out=reduced
-  if(lastRise(out,grade)>.204)out=sideways(world,m,f,grade,out,available,clearAt)||out
+  if(across&&lastRise(out,grade)>.204)out=sideways(world,m,f,grade,out,available,clearAt)||out
   if(!out.turn&&lastRise(out,grade)>.234){
     const depth=Math.min(.469,available)
     const level=grade(x,depth)+.216
     out={...out,l:x-.74,r:x+.74,y:level,depth,canopy:false,count:0,run:0,rise:0,flush:true,room:room+y-level}
   }
   return out
+}
+function plan(world,m,f){
+  let p=proposed(world,m,f)
+  if(!p)return null
+  let clip=landingLimits(world,m,p)
+  if(!clip)return p
+  if(clip.across||clip.room!==Infinity){
+    // Re-solve the grade and all risers using the shorter run. A second
+    // flight across a narrowed landing could meet a different wall.
+    p=proposed(world,m,f,clip.room,false)
+    clip=landingLimits(world,m,p)
+    if(!clip)return p
+  }
+  const {l,r}=clip
+  return {...p,l,r,canopy:p.canopy&&r-l>1.765}
 }
 // A row under one roof has a separate threshold for each unit. Solve
 // in the width of each unit so a sideways stair or a full veranda stops

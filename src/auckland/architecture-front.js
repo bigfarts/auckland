@@ -211,6 +211,7 @@ export function frontage(b,m,lines=undefined){
       t=side*Math.min(w*(bungalow?.26:.18),2.8)
     }
     door=opening(front,t,size)
+    door.inferred=true
   }
   const no=a&&(a.street===road?.name||!road)&&Math.hypot(a.x-m.x,a.z-m.z)<Math.hypot(m.c-m.a,m.d-m.b)*.5+11
   const neighbours=shed?null:adjoiningShells(region,m,m.r[2]*.1)
