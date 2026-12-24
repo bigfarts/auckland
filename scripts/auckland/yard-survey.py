@@ -1,0 +1,119 @@
+"""Audit interpreted yard controls against 2024 NZTM / NZVD2016 LAS returns.
+
+python scripts/auckland/yard-survey.py BA31_3631.laz BA31_3632.laz
+Requires laspy with lazrs, numpy and scipy. No imagery or network required.
+See yard-survey.md for control sources and uncertainty.
+"""
+import argparse
+import json
+from pathlib import Path
+
+import laspy
+import numpy as np
+from scipy.spatial import cKDTree
+
+
+def read(files):
+    records = []
+    for path in files:
+        with laspy.open(path, laz_backend=laspy.LazBackend.Lazrs) as tile:
+            for block in tile.chunk_iterator(190000):
+                x = np.asarray(block.x) - 1756000
+                z = 5919600 - np.asarray(block.y)
+                use = (x > -9254) & (x < -9040) & (z > -590) & (z < -465)
+                if use.any():
+                    records.append(np.column_stack([
+                        x[use], z[use], np.asarray(block.z)[use],
+                        np.asarray(block.classification)[use], np.asarray(block.intensity)[use]
+                    ]))
+    if not records:
+        raise ValueError('No observations in the control area')
+    return np.concatenate(records)
+
+
+class Sample:
+    def __init__(self, points, frame):
+        x, z, c, s = frame
+        near = points[np.sum((points[:, :2]-[x, z])**2, axis=1) < 34**2]
+        self.u, self.w = ((near[:, :2]-[x, z]) @ [[c, s], [s, -c]]).T
+        self.y, self.category, self.intensity = near[:, 2:].T
+        self.ground = self.category == 2
+        xy = near[:, :2]
+        if self.ground.sum() < 500:
+            raise ValueError('Insufficient local ground support')
+        _, ix = cKDTree(xy[self.ground]).query(xy, k=5)
+        self.height = self.y - np.median(self.y[self.ground][ix], axis=1)
+
+    def section(self, a, b, width, minimum, top, limit, required, absolute=False):
+        # A narrow corridor around a chosen segment, excluding high wires
+        # and deep canopy. The intensity measurement is independent of hue.
+        x, z = a
+        dx, dz = np.subtract(b, a)
+        length = np.hypot(dx, dz)
+        t = ((self.u-x)*dx+(self.w-z)*dz)/length
+        v = ((self.w-z)*dx-(self.u-x)*dz)/length
+        h = self.y if absolute else self.height
+        region = (t >= 0) & (t < length) & (abs(v) < width)
+        ok = region & (self.category < 7) & (h > minimum) & (h < limit)
+        n = int(ok.sum())
+        if required == 0:
+            assert n <= 2 and self.ground[region].sum() > 22, (a, b, n)
+            print('  opening', a, b, n, 'elevated returns')
+            return
+        assert n >= required, (a, b, n)
+        centre = np.median(abs(v[ok]))
+        crest = np.quantile(h[ok], .8)
+        print('  edge', a, b, n, 'median plan distance', round(centre, 3),
+              '80th percentile height', round(crest, 3))
+        assert centre < min(.2, width*.75) and abs(crest-top) < .265, (a, b)
+
+    def wheel_tracks(self, centre, near, far):
+        local = self.ground & (self.w < near) & (self.w > far)
+        medians = []
+        for delta in (-.80, 0, .80):
+            samples = self.intensity[local & (abs(self.u-centre-delta) < .211)]
+            assert len(samples) > 32
+            medians.append(round(float(np.median(samples))))
+        print('  median left, centre, right intensities', medians)
+        assert medians[1] > max(medians[0], medians[2])*1.21
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('las', type=Path, nargs=2)
+    data = read(parser.parse_args().las)
+    controls = Path(__file__).with_name('house-frontages.json')
+    positions = {r['id']: r['base'] for r in json.loads(controls.read_text())}
+    positions.update({3728301: [-9105.95, -561.45, .9938876, -.1103965],
+                      3728302: [-9119.55, -563.3, .9938876, -.1103965],
+                      3728310: [-9067.65, -512.45, .9938876, -.1103965]})
+    for house, frame in positions.items():
+        p = Sample(data, frame)
+        print(house)
+        if house == -156254832326:
+            p.section((-7.3, -2.75), (-3.7, -2.78), .27, .5, 1.43, 1.9, 28)
+            p.section((.6, -2.91), (7.26, -2.96), .27, .5, 1.40, 1.9, 66)
+            p.section((-3.39, -2.84), (.13, -2.84), .26, .47, None, 1.86, 0)
+            p.section((-3.03, 5.55), (-3.03, 7.53), .36, 16.04, 16.98, 17.26, 10, True)
+            p.section((-7.74, 4.95), (-7.73, 7.89), .26, .45, 1.61, 1.85, 12)
+        elif house == -156254765136:
+            p.section((-.73, -.79), (6.05, -.8), .28, .22, .57, .95, 29)
+            p.section((6.63, -.57), (6.63, 8.59), .27, .58, None, 2, 0)
+        elif house == 3728257:
+            p.section((-4, -9.6), (-.02, -13), .22, .5, None, 1.92, 0)
+            p.section((-2.11, -5.03), (6.57, -14.44), .29, .10, .33, .71, 22)
+        elif house == 3728274:
+            p.section((2.06, -2.02), (11.53, -.511), .33, .46, 1.05, 1.35, 31)
+            p.section((15.6, 1.57), (15.6, 6), .26, .56, None, 1.93, 0)
+        elif house == 3728301:
+            p.wheel_tracks(6.52, -13.58, -22.3)
+            p.section((-6.37, -4.3), (-6.37, -17.15), .28, .56, None, 1.95, 0)
+        elif house == 3728302:
+            p.wheel_tracks(-5.87, -4.6, -13.33)
+        elif house == 3728310:
+            p.section((-12.24, 5.4), (-12.18, 10.8), .21, .5, 1.19, 1.46, 9)
+            p.section((-7.48, 14.4), (-3.33, 15.76), .39, .65, 1.16, 1.36, 5)
+
+
+if __name__ == '__main__':
+    main()

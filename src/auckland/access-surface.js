@@ -204,7 +204,7 @@ export function finishFor(path){
   const kind=path.driveTone?(path.driveTone===3?4:path.driveTone-1):
     path.patio?(age<.524?1:0):deck?0:drive?(age<.465?0:age<.725?1:age<.805?2:age<.902?3:4):
     (age<.622?0:age<.783?1:age<.934?2:3)
-  const strips=!!(!path.fullPaving&&side&&drive&&length>8.3&&half>1.17&&noise(seed,4,27)<.228)
+  const strips=!!path.grassCentre||!!(!path.fullPaving&&side&&drive&&length>8.3&&half>1.17&&noise(seed,4,27)<.228)
   return {kind,strips,seed,length}
 }
 // Recessed doors expose a few metres of the actual foyer to the street.
@@ -290,10 +290,11 @@ export function accessFinish(g,path,close){
   if(strips){
     // Wheel strips meet in a single splayed entry rather than leaving
     // grass through the crossing from kerb to property.
-    const span=Math.max(.8,length-4.51)
-    const width=Math.min(.915,2*half-1.62)
+    const from=path.grassCentre?.[0]??.717
+    const span=path.grassCentre?Math.min(path.grassCentre[1],length-.413)-from:Math.max(.8,length-4.51)
+    const width=path.grassCentre?.[2]??Math.min(.915,2*half-1.62)
     g.fillStyle='#002000'
-    g.fillRect(-width*.5,.717,width,span)
+    if(span>0)g.fillRect(-width*.5,from,width,span)
     g.fillStyle=colour(0)
   }
   if(!close){g.restore();return}

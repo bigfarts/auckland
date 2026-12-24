@@ -18,6 +18,7 @@ import {albanCourt} from './streetscape-alban.js'
 import {lotFront} from './streetscape-lot-lines.js'
 import {trunkInPath} from './vegetation-measured.js'
 import {crossingObservation,reading} from './streetscape-vehicle-survey.js'
+import {surveyedYard} from './streetscape-yard-survey.js'
 import {measuredApproach} from './streetscape-measured-approaches.js'
 import {measuredPedestrianGate} from './streetscape-foot-gates.js'
 import {sharedApproach} from './streetscape-shared-approach.js'
@@ -671,6 +672,8 @@ function plan(b,m){
   if(![1,2,9].includes(m.r[6])||publicShell(m.r)||commercialUse(m.r)||schoolBuilding(m,b.region))return
   if(attachedCandidate(m.r)&&attachedPlan(b.region,m))return
   const f=frontage(b,m)
+  const yard=surveyedYard(b.region,m,f)
+  if(yard)return yard
   if(f?.near&&f.service&&f.front&&m.r[6]===9){
     const use=serviceRole(m.id)
     if(use==='garage'||use==='shed'||use==='greenhouse')return frontageAt(b,m,{...f,door:f.service})

@@ -13,6 +13,7 @@ import {axisGuide} from './streetscape-axis.js'
 import {trimGarden,hedgePost} from './streetscape-edges.js'
 import {picketBoard} from './streetscape-pickets.js'
 import {boxPlan,letterbox} from './streetscape-letterboxes.js'
+import {yardPartition} from './streetscape-yard-survey.js'
 import {yardGate} from './streetscape-yard-gate.js'
 import {clamp,mix,noise,hash} from './world.js'
 import {dwelling,frontage} from './architecture-front.js'
@@ -565,7 +566,57 @@ function apronPost(b,q,style,paths,fixtures){
   b.at(x,0,z,e.yaw,()=>letterbox(b,0,e,q,style,from(dark,style.key)))
 }
 
+// A timber skirt below a raised verandah, with vertical open balusters
+// above it. Keep the rail level even when the drive climbs underneath.
+function verandahRail(b,e,len,top,col,key){
+  const y=top-1.086,bottom=Math.min(e.ground(0),e.ground(len))-.14
+  if(b.level===2)return distantFence(b,0,len,e.ground,'slat',y-bottom,col)
+  const count=Math.max(1,Math.ceil((y-bottom)/.116)),span=(y-bottom)/count
+  b.box(len*.5,(bottom+y)*.5,-.036,len,y-bottom,.054,shade(col,.364))
+  for(let i=0;i<count;i++){
+    const level=bottom+(i+.5)*span,paint=shade(col,.83+noise(i,len,key)*.216)
+    if(b.level)b.box(len*.5,level,0,len,span-.013,.04,paint)
+    else sawnTie(b,len*.5,level,0,span-.013,len,.04,-Math.PI*.5,paint,key+13*i)
+  }
+  for(const h of [y+.081,top-.035])b.box(len*.5,h,0,len+.013,.076,.088,col)
+  const n=Math.max(2,Math.ceil(len/.143))
+  for(let j=0;j<=n;j++){
+    const w=j&&j<n?.046:.092
+    b.box(len*j/n,(y+top)*.5,0,w,1.065,w,shade(col,.899+noise(j,len,key)*.125))
+  }
+  b.hit(len*.5,0,len,.105)
+}
+
+function settledGarden(b,q,out,fixtures){
+  const {walls,box}=q.yard
+  if(fixtures){
+    if(box)fixtures.push({kind:'letterbox',x:box[0],z:box[1],r:.354})
+    return
+  }
+  for(const {ax,az,bx,bz,kind,height,col} of walls){
+    const length=Math.hypot(bx-ax,bz-az)
+    const x=(ax+bx)*.5,z=(az+bz)*.5
+    const h=kind==='skirt'?height-b.ground(x,z)-.132:height
+    if(out){
+      out.push({ax,az,bx,bz,x,z,length,kind:kind==='skirt'?'slat':kind,height:h})
+      continue
+    }
+    const e=localEdge(b,ax,az,(bx-ax)/length,(bz-az)/length)
+    const key=hash(ax,az,q.m.id)
+    b.at(ax,0,az,e.yaw,()=>{
+      if(kind==='skirt')verandahRail(b,e,length,height,col,key)
+      else if(kind==='mesh')meshSpan(b,e,0,length,h,false)
+      else fence(b,e,0,length,{kind,h,col,key})
+    })
+  }
+  if(!out&&box&&!b.level){
+    const [x,z,col]=box,e=localEdge(b,x,z,q.tx,q.tz)
+    b.at(x,0,z,e.yaw,()=>letterbox(b,0,e,q,{kind:'open',h:0,key:hash(x,z,q.m.id)},col))
+  }
+}
+
 function garden(b,q,peers,paths,all,out,fixtures,physical=false){
+  if(q.yard)return settledGarden(b,q,out,fixtures)
   const {x,z,nx,nz,rim,depth,m}=q
   if(m.id===4024200)return
   // The building pass already owns this measured entrance and its
@@ -1184,6 +1235,7 @@ export function* propertySpans(b,all,paths,pad=0){
     // Crossings are clipped to the actual sealed approach in the survey.
     // Match both the 25 mm parcel centre key and the span's type/length.
     const key=Math.round(x*40)*8388608+Math.round(z*40)
+    yardPartition(paths,key,p,gaps)
     const cuts=shopCrossings.get(key)
     if(cuts)for(const [kind,size,a,c] of cuts){
       if(kind===p.k&&Math.round(length*100)===size)gaps.cut(a*.01,c*.01)

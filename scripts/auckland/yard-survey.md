@@ -1,0 +1,60 @@
+# Yards and openings on Toru and Titoki
+
+[Walk to the side garage](https://bigfarts.github.io/auckland/?here=-9091,-526,-.3174,.1825)
+or inspect the [registered house frames](house-frontages.md). Controls for seven
+yards are stored in `src/auckland/streetscape-yard-survey.js`. U runs along the
+first wall and W inward, both in metres. Relative heights use the same local
+grade as the ordinary fences. The raised verandah has a level top in NZVD2016.
+
+An approach is active only for its recorded building, unchanged structure stamp,
+wall frame, entrance and mapped road. The outer apron meets the first sealed edge
+on the observed bearing. Interior branches and footpaths share it without making
+extra road cuts. Six old parcel spans are shortened or replaced only when the
+matching approach is active and an unmeasured span has the recorded type, centre
+and vector. The remaining property boundaries keep their normal treatment.
+
+## Evidence
+
+[Auckland 2024 Part 1 LiDAR](https://doi.org/10.5069/G9HH6H8T), Regional Software
+Holdings Limited, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Sheets BA31_3631 and BA31_3632 use NZTM2000 and NZVD2016. The horizontal
+interpretation also uses [Auckland Council urban aerial photography, 2024–25](https://data.linz.govt.nz/layer/121752-auckland-0075m-urban-aerial-photos-2024-2025/)
+at 15 cm overview resolution, [NZ Building Outlines](https://data.linz.govt.nz/layer/101290-nz-building-outlines/)
+and © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+
+KartaView contributor 40982 and Grab, [sequence 3592545](https://kartaview.org/details/3592545/79),
+17 November 2019. Adapted observations in `streetscape-yard-survey.js` are
+shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+No images are packaged. Frame numbers follow the processed sequence.
+
+| Record | Observed support and interpretation |
+| --- | --- |
+| −156254832326 | [51–61](https://kartaview.org/details/3592545/57) and [98–100](https://kartaview.org/details/3592545/100) show horizontal slats, a side garage, an open balustrade above a timber skirt and a low letterbox. The front runs have 56 and 133 returns within 27 cm of the two lines. Median offsets are 8.7 and 10.4 cm. The centre cut has no elevated returns. The 80th percentile of the side rail returns is 16.949 m NZVD2016. The porch return stops before the stair. |
+| −156254765136 | [63–66](https://kartaview.org/details/3592545/65) and [91–94](https://kartaview.org/details/3592545/93) show a low stone base along the open front and a dark railing next to the side approach. The front line has 52 returns with a median offset of 10 cm. The passage on the other side is clear. |
+| 3728257 | [78–80](https://kartaview.org/details/3592545/80) show angled white picket runs and an open paved court. The 2024 returns support the low edge line. The selected low returns have an 80th percentile height of only 36.5 cm, so the boards and their full height follow the older images. |
+| 3728274 | [49–51](https://kartaview.org/details/3592545/50) show the set-back side screen. Its 50 returns have a median offset of 7.9 cm. The driveway remains open near the street. |
+| 3728301 and 3728302 | The grass between two wheel tracks has higher median return intensity on each drive. Left, centre and right medians are 1659, 3328, 1631 and 2307, 3493, 2220 respectively. Leave the open lawns clear of inferred paths and tall timber dividers. |
+| 3728310 | Sparse lines on the corner follow the 2024 change from lawn to footway, with 80th percentile heights of 1.17 and 1.21 m. The light mesh treatment is an inference. [Older views](https://kartaview.org/details/3592545/99) show the front lawn and do not resolve these lines. |
+
+These are support checks on the same flight used to interpret the yards.
+Height above grade uses the median of five nearby ground returns. Each line
+has a declared width and height window to exclude other surfaces. A gap
+check requires ground support with at most two elevated returns in the
+tested window. Intensity comparisons are local to the two driveways.
+Boards, finish, letterbox details and paving extents are estimates. The
+2019 and 2024 records can represent different conditions.
+
+## Replay
+
+Use the two classified LAZ tiles with laspy, lazrs, NumPy and SciPy to
+repeat the support checks. The Node test needs only the local viewer assets.
+
+```sh
+python3 scripts/auckland/yard-survey.py "$LAS/BA31_3631.laz" "$LAS/BA31_3632.laz"
+node test/yard-survey.mjs
+```
+
+The Node test checks the actual road polygon, kerb drops, ground finishes,
+plant clearance, fixtures, three detail levels and stale-record rejection.
+It walks each approach in both directions against the emitted obstacles and
+stairs, including the recessed entry, side door and passage beyond the garage.
