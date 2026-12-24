@@ -118,6 +118,11 @@ if(process.argv[2]){
   const atlas=district()
   let previous
   for(const [key,id,kind,mm,axis,tint,,,,audit,x,z,,,,swatch,,,near,far] of report){
+    if(audit.length>8){
+      assert.equal(audit[8],'density')
+      assert.equal(kind,'tile')
+      assert(axis==null&&tint==null)
+    }
     assert(near>=800&&far>=800,'Misaligned image and roof '+id)
     assert(audit[4]>=2&&audit[3]<=3.5,'Insufficient independent samples '+id)
     const expected=kind==='iron'?'archIron':'panTiles'

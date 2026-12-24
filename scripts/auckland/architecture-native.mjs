@@ -39,6 +39,23 @@ if(second>=0){
     for(const q of items)if(!high.has(q[0][0]))page.push(q)
   }
 }
+// Later image batches may contribute another side of a building that
+// already had a proposal. Keep the earlier decision in either case.
+const density=process.argv.indexOf('--density')
+if(density>=0){
+  assert(second>=0)
+  const known=new Set(Object.values(selected).flat().map(([r])=>r[0]))
+  const next=JSON.parse(readFileSync(process.argv[density+1]))
+  for(const [key,items] of Object.entries(next)){
+    const page=selected[key]??=[]
+    for(const q of items)if(!known.has(q[0][0])){
+      assert(q[1]==='tile'&&q[5].length===8)
+      q[5].push('density')
+      page.push(q)
+      known.add(q[0][0])
+    }
+  }
+}
 const read=name=>{
   const file=new URL('../../Auckland-data/'+name+'.js',import.meta.url)
   if(existsSync(file))return gunzipSync(Buffer.from(readFileSync(file,'utf8').split('"')[3],'base64'))

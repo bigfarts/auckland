@@ -28,16 +28,26 @@ def patches(p):
                         yield key, col, row
 
 
-def choose(report, source):
+def choose(report, source, density=False):
     known = set(courses.blocks()).union(native.blocks(), map(tuple, survey.NATIVE_BLOCKS))
     headers = set(json.loads(courses.MANIFEST.read_bytes())) | set(
         json.loads(overview.MANIFEST.read_bytes())
     )
-    sample = sorted((q for q in report if len(q[9]) > 7), key=lambda q: (q[0], q[1]))
+    if density:
+        # Keep the two random samples disjoint, including adjacent homes
+        # that could share a validation image. Do not use the old labels.
+        prior, _ = choose(report, source)
+        for _, chips in prior.values():
+            known.update(chips)
+        headers.update(json.loads(Path(__file__).with_name("architecture-density.json").read_bytes()))
+    sample = sorted(
+        (q for q in report if len(q[9]) > 7 and (q[9][-1] == "density") == density),
+        key=lambda q: (q[0], q[1]),
+    )
     data = {}
     ranges = set()
     total = 0
-    for i in np.random.default_rng(20241203).permutation(len(sample)):
+    for i in np.random.default_rng(20241204 if density else 20241203).permutation(len(sample)):
         key, fid = sample[i][:2]
         r = survey.rows(Path("Auckland-data/sheets"), key)[fid]
         p = survey.shape(key, r)
@@ -50,7 +60,7 @@ def choose(report, source):
             if (name, off, n) not in ranges:
                 parts.add((name, off, n))
         total += sum(t[2] for t in parts)
-        if total > 47_500_000:
+        if total > (59_500_000 if density else 47_500_000):
             break
         ranges.update(parts)
         data[str(fid)] = [key, chips]
@@ -109,10 +119,11 @@ if __name__ == "__main__":
     parser.add_argument("report", type=Path)
     parser.add_argument("sources", nargs="+", type=Path)
     parser.add_argument("--ranges", type=Path)
+    parser.add_argument("--density", action="store_true")
     args = parser.parse_args()
     source = courses.Source(args.sources)
     report = json.loads(args.report.read_bytes())
-    data, parts = choose(report, source)
+    data, parts = choose(report, source, args.density)
     if args.ranges:
         args.ranges.write_text(json.dumps(parts) + "\n")
     else:

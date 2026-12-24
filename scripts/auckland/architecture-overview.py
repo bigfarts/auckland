@@ -213,8 +213,8 @@ def candidates(path, key, a):
             yield r, p, near
 
 
-def generate(root, source, path=Path("Auckland-data/sheets")):
-    blocks = json.loads(MANIFEST.read_text())
+def pages(manifest, path):
+    blocks = json.loads(manifest.read_text())
     sheets = defaultdict(list)
     for name, keys in blocks.items():
         if len(keys) != len(set(keys)) or not all(0 <= k < 70 for k in keys):
@@ -231,6 +231,11 @@ def generate(root, source, path=Path("Auckland-data/sheets")):
         i, j = map(int, key.split("_"))
         return survey.tile(i * 1200 + 600, j * 1200 + 600, 10)[0], i, j
 
+    for key in sorted(sheets, key=order):
+        yield key, sheets[key]
+
+
+def generate(root, source, manifest=MANIFEST, path=Path("Auckland-data/sheets")):
     stats = Counter()
 
     @lru_cache(maxsize=180)
@@ -246,13 +251,13 @@ def generate(root, source, path=Path("Auckland-data/sheets")):
         return a
 
     result = defaultdict(list)
-    ordered = sorted(sheets, key=order)
+    ordered = list(pages(manifest, path))
     print(len(ordered), "pages", flush=True)
-    for h, key in enumerate(ordered):
+    for h, (key, group) in enumerate(ordered):
         stats["page"] += 1
         if h % 40 == 0:
             print(stats, flush=True)
-        chunks = [a for name, k in sheets[key] if (a := extract(name, k)) is not None]
+        chunks = [a for name, k in group if (a := extract(name, k)) is not None]
         if not chunks:
             continue
         for r, p, samples in candidates(path, key, np.vstack(chunks)):
@@ -270,6 +275,7 @@ if __name__ == "__main__":
     parser.add_argument("survey", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("sources", nargs="+", type=Path)
+    parser.add_argument("--manifest", type=Path, default=MANIFEST)
     args = parser.parse_args()
-    rows = generate(args.survey, Source(args.sources))
+    rows = generate(args.survey, Source(args.sources), args.manifest)
     args.out.write_text(json.dumps(rows, separators=(",", ":")) + "\n")

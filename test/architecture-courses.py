@@ -37,6 +37,23 @@ def image(period, tilt, angle, tile):
 
 
 class Overview(unittest.TestCase):
+    def test_density(self):
+        import json
+
+        density = import_module("architecture-density")
+        likelihood = density.feasible()
+        self.assertEqual(likelihood.shape, (181, 86))
+        self.assertTrue(np.all((likelihood >= 0) & (likelihood <= 1)))
+        self.assertFalse(likelihood[:, :19].any())
+        self.assertTrue(likelihood[:, 35].any())
+
+        old = json.loads(overview.MANIFEST.read_bytes())
+        new = json.loads(overview.MANIFEST.with_name("architecture-density.json").read_bytes())
+        for key, values in new.items():
+            self.assertEqual(values, sorted(set(values)))
+            self.assertFalse(set(values).intersection(old.get(key, [])))
+            self.assertTrue(all(0 <= i < 70 for i in values))
+
     def test_replicas(self):
         for degree in range(0, 180, 5):
             angle = np.radians(degree + 1.25)

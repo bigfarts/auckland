@@ -1,7 +1,7 @@
 # Additional measured roof courses
 
 These records extend the [native imagery survey](architecture-native.md)
-using already cached 2024–25 LINZ Auckland urban aerial imagery (121752),
+using 2024–25 LINZ Auckland urban aerial imagery (121752),
 Auckland Council 2024 LiDAR via LINZ and NZ Building Outlines, CC BY 4.0.
 The plans also include © OpenStreetMap contributors, ODbL. Each match
 describes a visible repeat across sheet ribs or down tile courses. A
@@ -19,9 +19,10 @@ Each source is `KEY.tiff`. Either use complete TIFFs or cache the first
 native 512-pixel blocks on page zero, indexed from zero in row-major
 order with 13 across. [The 15 cm manifest](architecture-overview.json)
 contains 13,249 blocks from page one, with seven across. Other than
-the header, cache exact TIFF tile offsets and byte counts. The same
-cache can be reused for different surveys. Additional cache directories
-can follow `RGB`.
+the header, cache exact TIFF tile offsets and byte counts. The
+[density supplement](architecture-density.md) adds a third manifest of
+overview blocks. The same cache can be reused for different surveys.
+Additional cache directories can follow `RGB`.
 
 Run from the repository root with Node, Python, NumPy, SciPy, Shapely,
 OpenCV, rasterio, tifffile and requests. The processing commands do not
@@ -30,15 +31,19 @@ download imagery or require a browser.
 ```sh
 python3 -B scripts/auckland/architecture-courses.py "$SURVEY" "$OUT"/native.json "$RGB"
 python3 -B scripts/auckland/architecture-overview.py "$SURVEY" "$OUT"/overview.json "$RGB"
+python3 -B scripts/auckland/architecture-overview.py "$SURVEY" "$OUT"/density.json "$RGB" \
+  --manifest scripts/auckland/architecture-density.json
 node scripts/auckland/architecture-native.mjs "$OUT"/native.json "$OUT"/courses.js \
-  "$OUT"/courses.json --courses --overview "$OUT"/overview.json
+  "$OUT"/courses.json --courses --overview "$OUT"/overview.json --density "$OUT"/density.json
 cmp "$OUT"/courses.js src/auckland/architecture-courses-data.js
 python3 -B test/architecture-courses.py
 python3 -B test/architecture-native.py
 node test/architecture-native.mjs "$OUT"/courses.json --courses
 ```
 
-The last, independent check selects further 7.5 cm chips after packing.
+The independent check below covers the original overview selection.
+Use the [additional check](architecture-density.md) for the density sample.
+Both select previously unused 7.5 cm chips after packing.
 The first command emits the required `[KEY, OFFSET, BYTES]` ranges.
 Populate those in `RGB` before running the second command.
 
@@ -49,7 +54,7 @@ python3 -B scripts/auckland/architecture-course-control.py "$SURVEY" \
   "$OUT"/courses.json "$RGB"
 ```
 
-## Coverage and limitations
+## First two manifests and limitations
 
 The native path uses separate ground and surface grids at their actual
 centres and retains the previous spectral gates. The 15 cm path considers
