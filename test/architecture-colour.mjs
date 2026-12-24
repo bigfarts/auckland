@@ -142,6 +142,14 @@ for(const key of keys.filter((_,i)=>full||!(i%Math.max(1,Math.floor(keys.length/
       const q=expected.get(id)
       assert(q&&q.key===key&&q.tone===tone)
       if(interior){
+        assert.equal(!!q.replacement,!!live)
+        if(live){
+          const e=replaced.get(id)
+          assert.equal(e.first,q.first)
+          assert(e.end>q.first+q.count&&!e.parts)
+          assert.equal(e.r[5],q.swatch)
+          assert.deepEqual(e.r[12],r[12])
+        }
         assert.equal(q.raw,r[5])
         assert.equal(q.plan,interiorPlan(r))
         assert.equal(q.shape,interiorShape(p,n,q.first,q.count))

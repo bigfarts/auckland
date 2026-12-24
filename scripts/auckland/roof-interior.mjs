@@ -26,6 +26,24 @@ const read=name=>{
   if(existsSync(file))return gunzipSync(Buffer.from(readFileSync(file,'utf8').split('"')[3],'base64'))
 }
 
+// A fitted pitch can replace the historical envelope. Accept only its
+// exact, independently registered building and the same measured pitch
+// as the current walking model. The wall ring may be wound in reverse.
+function equivalent(entry,r,swatch,first,end){
+  const v=entry.r
+  if(!v||entry.parts||entry.first!==first||entry.end<=end||v[5]!==swatch)return false
+  if([0,2,3,4,6,7,8].some(k=>v[k]!==r[k]))return false
+  if(!v[12]?.length||v[10]?.length||v[11]?.length||v[13]?.length||v[14]?.length)return false
+  if(JSON.stringify(v[12])!==JSON.stringify(r[12]))return false
+  const a=r[1],b=v[1]
+  if(a.length!==b.length)return false
+  if(a.every((x,i)=>x===b[i]))return true
+  for(let i=0,j=b.length-2;i<a.length;i+=2,j-=2){
+    if(a[i]!==b[j]||a[i+1]!==b[j+1])return false
+  }
+  return true
+}
+
 const counts={},accepted=[],fitted=new Set()
 const miss=k=>counts[k]=(counts[k]||0)+1
 const pages=new Map()
@@ -59,14 +77,20 @@ for(const line of readFileSync(source,'utf8').trim().split('\n')){
     const match=registeredRoof(m,p,n,swatch,null,indices,domestic)
     if(!match){miss('unmatched '+r[6]);continue}
     const [first,count]=match,end=first+count
-    if(active.some(q=>q.first<end&&q.end>first)){miss('other registration');continue}
+    const reserved=active.filter(q=>q.first<end&&q.end>first)
+    if(reserved.length){
+      if(reserved.length!==1||!equivalent(reserved[0],r,swatch,first,end)){
+        miss('other registration')
+        continue
+      }
+    }else active.push({first,end})
     if(fitted.has(id))throw Error('Ambiguous roof '+id)
-    active.push({first,end})
     fitted.add(id)
     const plan=interiorPlan(r),shape=interiorShape(p,n,first,count)
     if(!pages.has(key))pages.set(key,{n,size,roofs:[]})
     pages.get(key).roofs.push({id,tone,first,count,shape,plan})
     if(report)accepted.push({key,id,tone,first,count,shape,plan,kind:r[6],reason,swatch,raw:r[5],
+      replacement:reserved.length>0,
       colour,resolution,observations})
   }
 }

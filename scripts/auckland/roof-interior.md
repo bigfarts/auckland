@@ -2,12 +2,12 @@
 
 This supplement to the [earlier residential measurements](architecture-colour.md)
 uses the colour of the same roof across the walking mesh, light grid and
-packed skyline. It adds 36,395 matches on 1,654 sheets, including 31,223
-homes, 3,594 outbuildings and 1,578 commercial or industrial buildings.
+packed skyline. It adds 38,837 matches on 1,678 sheets, including 33,657
+homes, 3,601 outbuildings and 1,579 commercial or industrial buildings.
 The prior 21,796 residential matches and the [native finish
 survey](architecture-courses.md) retain priority.
 
-A single table adds 832,063 bytes before compression, about 619 kB with
+A single table adds 884,525 bytes before compression, about 659 kB with
 gzip. The browser decodes records for the page in use. No new images,
 material instances or geometry are required. The normal palette draw runs
 before the measured tone is applied, so the correction cannot reseed the
@@ -49,15 +49,22 @@ uses include © OpenStreetMap contributors, ODbL. See
    half of the remaining contrast above 203. This gently separates pale
    roofs that previously all mapped to the same grey. It does not identify
    their paint brand or their material.
-5. Of 510,174 eligible plans, 39,524 received proposals. Reject 3,080
-   overlapping earlier registrations, 48 without a complete AKV2 match
-   and one separately modelled public volume. Require the original
-   swatch, owner, wall ring, complete roof triangles and plan area.
-   On load, independently verify the plan and use class, or the packed
-   page dimensions, vertices, source swatches and surface tags.
-6. The 35,794 accepted matches on the 60 cm pages and 601 on the 1.2 m
-   pages comprise 27,378 ordinary fits, 5,516 highlight adjustments,
-   3,404 narrow-roof measurements and 97 recovered procedural colours.
+5. Of 510,174 eligible plans, 39,524 received proposals. Require the
+   original swatch, owner, wall ring, complete roof triangles and plan
+   area. Reject 48 without a complete AKV2 match and one separately
+   modelled public volume. On load, independently verify the plan and
+   use class, or the packed page dimensions, vertices, source swatches
+   and surface tags.
+6. The first survey reserved all 3,080 overlaps with prior registrations.
+   The [skyline winding check](architecture-colour.md#reconstructed-skyline-roofs)
+   allows 2,442 of those where the replacement starts at the same vertex,
+   has the same ID, base, wall, peak, class, floor count, form, prior RGB
+   and measured pitch array, and reproduces the exact ring in either
+   direction. The obsolete triangles stay unreferenced. Leave the other
+   638 overlaps alone.
+7. The 38,195 accepted matches on the 60 cm pages and 642 on the 1.2 m
+   pages comprise 29,438 ordinary fits, 5,891 highlight adjustments,
+   3,411 narrow-roof measurements and 97 recovered procedural colours.
 
 ## Reproduce the survey
 
@@ -82,7 +89,8 @@ node test/roof-pigment.mjs
 ```
 
 The walking test intercepts the first main roof face in all three levels.
-The packed comparison replays the report over 1,688,100 roof vertices.
+The packed comparison replays the report over 1,801,830 roof vertices,
+including 113,730 on replacement roofs.
 It verifies that only the recorded RGB bytes changed, including checks
 against altered geometry, changed paint and replaced ranges.
 
@@ -110,14 +118,14 @@ paint colour or reflectance under outdoor lighting.
 
 | Reference | Roofs | Before | After | Better | Worse | Tied |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Reserved page pixels | 36,212 | 7.34 | 2.24 | 31,833 | 4,088 | 291 |
-| 15 cm, all | 6,903 | 8.21 | 2.74 | 6,415 | 424 | 64 |
-| 15 cm, diagnostic sheets | 3,510 | 8.32 | 2.78 | 3,262 | 212 | 36 |
-| 15 cm, reserved sheets | 3,393 | 8.10 | 2.69 | 3,153 | 212 | 28 |
-| 7.5 cm | 32 | 8.85 | 2.76 | 28 | 3 | 1 |
+| Reserved page pixels | 38,654 | 7.29 | 2.21 | 34,006 | 4,334 | 314 |
+| 15 cm, all | 7,434 | 8.14 | 2.71 | 6,909 | 458 | 67 |
+| 15 cm, diagnostic sheets | 3,784 | 8.24 | 2.75 | 3,513 | 233 | 38 |
+| 15 cm, reserved sheets | 3,650 | 8.045 | 2.67 | 3,396 | 225 | 29 |
+| 7.5 cm | 36 | 9.08 | 2.79 | 32 | 3 | 1 |
 
-For the 6,893 roofs with a usable raw swatch and 15 cm coverage, unadjusted
-RGB error fell from 8.47 to 2.97. The 424 adverse rendered-tone cases had
+For the 7,424 roofs with a usable raw swatch and 15 cm coverage, unadjusted
+RGB error fell from 8.385 to 2.95. The 458 adverse rendered-tone cases had
 a median loss of 2.33 levels and a maximum loss of 14.67. All 19 losses
 of eight or more occurred with fewer than 96 fitting pixels. Where two
 slopes differ in illumination but have similar areas, small shifts may
@@ -128,6 +136,9 @@ investigate these errors. The other 301 sheets and the native comparison
 remained separate from the investigation. Reducing the adjustment on
 uncertain medians or blending in a second, coarser measurement increased
 mean error on the diagnostic sheets. The original estimator was retained.
+The additional 531 comparisons made possible by the winding check were
+first run after fixing the eligibility rule. Of these, 494 improved, 34
+worsened and three tied.
 
 ## Shared WGSL pigment calculation
 
@@ -142,8 +153,8 @@ The optional pigment comparison gives the two alternatives equal
 luminance to isolate hue. It samples the warm, midpoint and cool values
 of the colour variation. It excludes lighting, local specular glints
 and tone mapping, so it cannot measure the error of a rendered frame.
-On 3,379 reserved roofs with sufficient observations, midpoint hue error
-fell from 2.96 to 1.37 levels for walking and 3.06 to 1.39 for the skyline.
-On 322,091 additional roofs with unchanged swatches, testing separate
+On 3,636 reserved roofs with sufficient observations, midpoint hue error
+fell from 2.98 to 1.35 levels for walking and 3.07 to 1.38 for the skyline.
+On 319,655 additional roofs with unchanged swatches, testing separate
 subsets of the local image pixels gave 3.02 to 1.13 and 3.17 to 1.20
 respectively. All three variation settings improved in aggregate.
