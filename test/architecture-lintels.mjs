@@ -10,6 +10,7 @@ import {stepPlan} from '../src/auckland/architecture-steps.js'
 import {trimBetween} from '../src/auckland/architecture-panelling.js'
 import {fitLeaf,lintelReturn} from '../src/auckland/architecture-lintels.js'
 import {homes} from '../src/auckland/homes.js'
+import {roofHistory} from '../src/auckland/architecture-history.js'
 
 // Opening cuts already sorted by cutWall, including overlapping jamb
 // margins, a high-level light and a short gap at the right corner.
@@ -68,17 +69,18 @@ const cases=[
   [-88,-3581,3835677,true,2.298],
   [13441,37884,4224596,true,.195],
   [14919,4096,4069192,true,2.035],
-  [-208,672,3989408,false,.704],
+  [-208,672,3989408,false,.704,true],
   [-5281,-11532,3876268,false,.704],
   [22362,4003,4112707,false,1.889],
   [4734,-3164,3802133,false,1.787],
   [15523,9350,4055598,false,1.854]
 ]
 let probes=0
-for(const [x,z,id,garage,h]of cases){
+for(const [x,z,id,garage,h,villa]of cases){
   area(x,z,225)
   const m=[...world.houses(x,z,7,true)].find(q=>q.id===id)
   assert(m,'Missing house '+id)
+  if(villa)assert.equal(roofHistory(m),1,'The villa control retains its pre-1950 plan')
   for(const level of [0,1]){
     const d=new District(world,m.x-.01,m.z-.01,.02,level,1)
     const f=frontage(d,m)
@@ -96,8 +98,10 @@ for(const [x,z,id,garage,h]of cases){
       const u=delta*(garage?q.w:.92)
       const at=new Vector3(q.x-d.ox+nz*u+.812*nx,y,q.z-d.oz-nx*u+.812*nz)
       const depth=first(parts,at,new Vector3(-nx,0,-nz))
-      const within=garage?depth>-.27&&depth<-.138:
-        level?depth>.188&&depth<.224:depth>-.22&&depth<.012
+      // The villa street mesh has two 97 mm raised panels. At walking
+      // distance both door types sit in their recessed openings.
+      const within=garage?depth>-.27&&depth<-.138:!level?depth>-.22&&depth<.012:
+        villa?Math.abs(depth-.097)<.001:depth>.188&&depth<.224
       assert(within,`Obstruction at ${id} detail ${level} at ${h} m, depth ${depth}`)
       probes++
     }

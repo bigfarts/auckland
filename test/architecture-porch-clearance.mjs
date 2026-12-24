@@ -50,7 +50,7 @@ function house(x,z,id){
 
 let plaques=0,approaches=0
 for(const [x,z,id,number,trim,postSetback] of [
-  [-208,672,3989408,'4',true],[-5281,-11532,3876268,'21',true],[13441,37884,4224596,'52',true],
+  [-208,672,3989408,'4','villa'],[-5281,-11532,3876268,'21',true],[13441,37884,4224596,'52',true],
   [-6440,8054,3769170,'69',true,.064],[22946,-8166,4261410,'33A',false,.064],
   [-10945.05,431.25,3715226,'16',false,.068]
 ]){
@@ -59,8 +59,14 @@ for(const [x,z,id,number,trim,postSetback] of [
   // The horizontal strip should run right into each casing. Check the
   // last few millimetres, and stay on the outside of the painted jamb.
   if(trim)for(const side of [-1,1]){
-    const d=depth(q,side*.629,entry+.704,.178)
-    assert(Math.abs(d-.107)<.001,'Missing trim at casing '+id)
+    const at=x=>depth(q,side*x,entry+.704,.178)
+    if(trim==='villa'){
+      // The surveyed older plan now has a 736 mm half-opening and
+      // 106 mm casing. Sample inside and outside the timber jamb.
+      assert(Math.abs(at(.629)+.086)<.001,'Blocked villa sidelight '+id)
+      assert(Math.abs(at(.837)-.081)<.001,'Missing villa casing '+id)
+      assert(Math.abs(at(.847)-.034)<.001,'Missing siding at villa casing '+id)
+    }else assert(Math.abs(at(.629)-.107)<.001,'Missing trim at casing '+id)
   }
   const board=mesh.labels.find(([text,,,,,,,,,type])=>text===number&&type==='vinyl')
   assert(board)
