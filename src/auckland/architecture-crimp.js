@@ -15,7 +15,7 @@ export function flashing(colour,tiles,scale=1){
 // socket faces down the hip, so the upper course drains over the next.
 // Use the same basis on a level ridge or a descending corner of a hip.
 function caps(b,a,d,width,trim,terminal){
-  if(a[1]<d[1]){const q=a;a=d;d=q}
+  if(!terminal&&a[1]<d[1]){const q=a;a=d;d=q}
   const x=d[0]-a[0],y=d[1]-a[1],z=d[2]-a[2]
   const length=Math.hypot(width,y),nx=-z/width,nz=x/width
   const ux=-x*y/(length*width),uy=width/length,uz=-z*y/(length*width)
@@ -35,7 +35,7 @@ function caps(b,a,d,width,trim,terminal){
       const l=capPoints[j][2],r=capPoints[j+1][2]
       b.face('paint',trim,u[j],v[j],v[j+1],u[j+1],null,[l*.657,l,r,r*.657])
     }
-    // A cut end at a gutter exposes the inside of the last socket.
+    // A cut end at a gutter or verge exposes the inside of the last socket.
     if(last)for(let j=1;j+1<v.length;j++)
       b.face('paint',trim,v[0],v[j+1],v[j],null,null,[.39,.72,.72])
   }
@@ -56,21 +56,29 @@ export function fold(b,a,d,tile,trim,h,join=null){
   if(Math.abs(change)<.0038)return
   const valley=change>0
   const w=valley?.048:tile?.116:.101
-  if(!join&&!valley&&h.eaveCover&&Math.abs(a[1]-d[1])>.048*width){
-    // Retain only drawn, descending caps. A later eave must touch
-    // this exact end, on a compatible pair of sloping aprons.
-    const s=a[1]>d[1]?1:-1
-    const hips=h.eaveCover.hips??=[]
-    hips.push({p:s>0?d:a,tx:v*s,tz:-u*s,tile,trim,
-      a:sample(s*w),d:sample(-s*w),rolled:width>.324})
+  const left=sample(w),right=sample(-w)
+  if(!join&&!valley&&h.eaveCover){
+    // A continuation over the eave must meet a real, already-drawn
+    // ridge. A descending hip has one low end, a gable can have two.
+    const record=(ends,p,s)=>ends.push({p,tx:v*s,tz:-u*s,tile,trim,
+      a:s>0?left:right,d:s>0?right:left,rolled:width>.324})
+    if(Math.abs(a[1]-d[1])>.048*width){
+      const s=a[1]>d[1]?1:-1
+      record(h.eaveCover.hips??=[],s>0?d:a,s)
+    }else if(h.eaveCover.wings||h.style===2){
+      const crests=h.eaveCover.crests??=[]
+      record(crests,a,-1)
+      record(crests,d,1)
+    }
   }
   if(tile&&!valley&&b.level===0){
     caps(b,a,d,width,trim,join)
     return
   }
-  const left=sample(w),right=sample(-w)
   const rise=valley?.009:tile?.094:.033
-  const lift=b.level===2?.043:valley?.01:.014
+  // Seat the two long edges just into their supporting pitches.
+  // A raised lip leaves a band of sky under a silhouetted metal fold.
+  const lift=b.level===2?.043:valley?.01:-.004
   const at=(p,n,dh)=>{
     // Match both original lip vertices even when the mitre changes
     // direction slightly on its way out from the wall.
@@ -87,18 +95,23 @@ export function fold(b,a,d,tile,trim,h,join=null){
     return
   }
   const centre=valley?.573:1.142,lip=valley?.886:.769
-  b.face('paint',trim,at(a,1,left+lift),at(d,1,left+lift),at(d,0,rise),at(a,0,rise),
-    null,[lip,lip,centre,centre])
-  b.face('paint',trim,at(a,0,rise),at(d,0,rise),at(d,-1,right+lift),at(a,-1,right+lift),
-    null,[centre,centre,lip,lip])
-  if(join)b.face('paint',trim,at(d,-1,right+lift),at(d,0,rise),at(d,1,left+lift),null,null,[.53,.79,.53])
-  if(!b.level&&!valley&&(join?join.rolled:width>.324)){
-    // Rolled centre bead on longrun steel flashing.
-    b.face('paint',trim,at(a,.171,.025),at(d,.171,.025),at(d,0,.055),at(a,0,.055),
-      null,[.671,.671,1.21,1.21])
-    b.face('paint',trim,at(a,0,.055),at(d,0,.055),at(d,-.171,.025),at(a,-.171,.025),
-      null,[1.21,1.21,.671,.671])
-  }
+  const rolled=!b.level&&!valley&&(join?join.rolled:width>.324)
+  // A single continuous profile. Meet the bead at both shoulders
+  // instead of intersecting a second, sometimes floating strip.
+  const n=rolled?.171:0,k=rolled?.025:rise
+  const al=at(a,n,k),dl=at(d,n,k),ar=at(a,-n,k),dr=at(d,-n,k)
+  const l=at(d,1,left+lift),r=at(d,-1,right+lift)
+  b.face('paint',trim,at(a,1,left+lift),l,dl,al,null,[lip,lip,centre,centre])
+  b.face('paint',trim,ar,dr,r,at(a,-1,right+lift),null,[centre,centre,lip,lip])
+  if(rolled){
+    const top=at(a,0,.055),tip=at(d,0,.055)
+    b.face('paint',trim,al,dl,tip,top,null,[.671,.671,1.21,1.21])
+    b.face('paint',trim,top,tip,dr,ar,null,[1.21,1.21,.671,.671])
+    if(join){
+      b.face('paint',trim,r,dr,dl,l,null,[.53,.71,.71,.53])
+      b.face('paint',trim,dr,tip,dl,null,null,[.71,.81,.71])
+    }
+  }else if(join)b.face('paint',trim,r,dr,l,null,null,[.53,.79,.53])
 }
 
 // Each apron is a pair of triangles. Its starting mitre shares the
@@ -152,5 +165,30 @@ export function hipEnds(b,cover,a,d,n){
       contact(b,cover,hip,a,d,true,n)
     if(Math.abs(d.x-x)+Math.abs(d.y-y)+Math.abs(d.z-z)<.001)
       contact(b,cover,hip,d,a,false,n)
+  }
+}
+
+// A pronounced peak on the fascia can also be a mitre, a clipped
+// return or a change of pitch. Continue only an actual ridge from
+// its cut end. Use the two outer slopes of the apron at the stop.
+export function vergeCap(b,a,prev,next,h){
+  const ends=h.eaveCover.crests
+  if(!ends||Math.abs(h(a.u,a.v)-a.outer)>.012||Math.abs(a.outer-a.y)>.024)return
+  const dx=a.u-a.x,dz=a.v-a.z,span=Math.hypot(dx,dz)
+  if(span<(b.level?.238:.16)||span>.85)return
+  const tx=dx/span,tz=dz/span
+  const slope=(q,side)=>{
+    const x=q.u-a.u,z=q.v-a.v,w=(z*tx-x*tz)*side
+    // Require both aprons to support the full 116 mm half width.
+    if(w<.12)return 0
+    return (q.outer-a.outer-(x*tx+z*tz)*(a.outer-a.y)/span)/w
+  }
+  const left=slope(prev,1),right=slope(next,-1)
+  if(Math.max(left,right)>-.106||Math.min(left,right)<-.91)return
+  for(const ref of ends){
+    const [x,y,z]=ref.p
+    if(Math.abs(x-a.x)+Math.abs(y-a.y)+Math.abs(z-a.z)>.001||tx*ref.tx+tz*ref.tz<.988)continue
+    fold(b,ref.p,[a.u,a.outer,a.v],ref.tile,h.flashing,null,{...ref,left,right})
+    return
   }
 }

@@ -236,17 +236,6 @@ export function pitchedEave(b,e,a,d,h){
   return true
 }
 
-// A true gable may leave the corrugated or tiled cap ending at the wall.
-// Continue only where the measured planes also meet at the outside of
-// the verge. Skip hips, valleys and acute overhang mitres.
-export function vergeCap(b,e,a,h){
-  const x=a.u,z=a.v
-  if(Math.abs(h(x,z)-a.outer)>.012||Math.abs(a.outer-a.y)>.024)return
-  const left=h(x+.084*e.nz,z-.084*e.nx),right=h(x-.084*e.nz,z+.084*e.nx)
-  if(Math.max(left,right)>a.outer-.009)return
-  fold(b,[a.x,a.y,a.z],[x,a.outer,z],h.skin==='panTiles',h.flashing,h)
-}
-
 export function measuredRoof(b,data,outline,idx,wall,basis,colour,detail,skin,style,source=outline,drop=0,native=null,origin=outline[0]){
   // A measured shop awning can move the wall in from the plan eave.
   // Keep ridge origins in the original survey frame when clipping to it.

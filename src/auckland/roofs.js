@@ -8,8 +8,8 @@ import {bandSurvey} from './architecture-band-plan.js'
 import {bandRoof} from './architecture-band-roof.js'
 import {tierRecord,tierHeight} from './architecture-tier-plan.js'
 import {clamp} from './world.js'
-import {fold,flashing} from './architecture-crimp.js'
-import {measuredHeight,measuredRoof,pitchedEave,vergeCap} from './architecture-ridges.js'
+import {fold,flashing,vergeCap} from './architecture-crimp.js'
+import {measuredHeight,measuredRoof,pitchedEave} from './architecture-ridges.js'
 import {gableLaps} from './architecture-gables.js'
 import {rimPoint,lintelReturn} from './architecture-lintels.js'
 import {gutterRun,catchment} from './architecture-spouting.js'
@@ -323,7 +323,7 @@ export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth
         b.face('paint',h.flashing,[a.u,a.outer+H,a.v],[d.u,d.outer+H,d.v],
           [d.x,d.y+H+.007,d.z],[a.x,a.y+H+.007,a.z],null,[.76,.76,1,1])
       }
-      if(pitched&&h.eaveCover.wings&&previous&&a.y>Math.max(previous.y,d.y)+.033)vergeCap(b,e,a,h)
+      if(pitched&&h.eaveCover.crests&&previous&&a.y>Math.max(previous.y,d.y)+.033)vergeCap(b,a,previous,d,h)
       if(flat){
         b.face('paint',h.flashing,[a.x,a.y-.016,a.z],[a.x,a.y+H+.007,a.z],
           [d.x,d.y+H+.007,d.z],[d.x,d.y-.016,d.z],null,[.321,.79,.79,.321])

@@ -87,13 +87,13 @@ function check(r,s,level,skin,over,control=false,native=null){
     triangles=0
     drawEdges()
     assert(now>=triangles)
-    if(!r[12])assert.equal(now,triangles,'Plain apron replacement preserves the triangle count')
+    if(!r[12]&&r[8]!==2)assert.equal(now,triangles,'Plain apron replacement preserves the triangle count')
     totals.extraTriangles+=now-triangles
   }
   totals.roofs++
   if(control){
     assert.equal(Boolean(strips),level<2&&over>.16)
-    if(r[12])assert.equal(capped,level<2&&over>.16&&r[8]===2)
+    if(r[12]||r[8]===2)assert.equal(capped,level<2&&over>.16&&r[8]===2)
     assert.equal(seams,strips*2)
   }
 }
