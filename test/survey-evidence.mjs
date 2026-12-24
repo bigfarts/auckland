@@ -4,7 +4,8 @@
 import {readFileSync,existsSync,readdirSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
-import {decodeEvidence} from '../src/survey/evidence.js'
+import {photographs} from '../src/survey/photos.js'
+import {decodeEvidence,recordedWalls} from '../src/survey/evidence.js'
 import {unpackSheet} from '../src/auckland/archive.js'
 
 const root=new URL('../',import.meta.url)
@@ -27,6 +28,8 @@ function count(category,label){
 }
 let packet,cache
 const observed=new Map([[3728302,1],[-156254832326,9],[-156254765136,6]])
+const references=new Set(photographs.map(q=>q[0]))
+assert.equal(references.size,photographs.length)
 const visited=new Set()
 for(const key of selection.sort((a,b)=>group(a).localeCompare(group(b)))){
   const s=unpackSheet(read('sheets/'+key),false,read('roofs/'+key))
@@ -57,6 +60,20 @@ for(const key of selection.sort((a,b)=>group(a).localeCompare(group(b)))){
     totals.interior+=q.valid
     totals.pairs+=q.pairs
     totals.walls+=q.walls
+    if(q.walls){
+      const f={id:q.id,stamp:q.stamp,evidence:q}
+      const record=recordedWalls(f)
+      assert.equal(record.lines.length,q.walls)
+      assert.equal(record.glass.length,q.windows)
+      assert(record.photo?.frames.length>0&&record.photo.frames.every(Number.isInteger))
+      assert(references.delete(q.id))
+      assert.equal(recordedWalls({...f,stamp:q.stamp+1}),undefined)
+      assert.equal(recordedWalls({...f,evidence:undefined}),undefined)
+      for(const [x,z,u,v] of [...record.lines,...record.glass]){
+        assert(Math.hypot(x-u,z-v)>.05)
+        assert(Math.hypot(x-s.x-600,z-s.z-600)<1010)
+      }
+    }
     totals.windows+=q.windows
     if(observed.has(r[0])){
       assert.equal(q.windows,observed.get(r[0]),'Count both storeys, excluding estimated windows on '+r[0])
@@ -74,6 +91,7 @@ for(const key of selection.sort((a,b)=>group(a).localeCompare(group(b)))){
 }
 assert.equal(observed.size,0,'Missing photographic regression samples '+[...observed.keys()])
 if(all){
+  assert.equal(references.size,0)
   assert.equal(visited.size,stats.groups)
   for(const key of ['sheets','plans','interior','pairs'])assert.equal(totals[key],stats[key],key)
   for(const key of Object.keys(classes))assert.deepEqual(classes[key],stats[key],key)

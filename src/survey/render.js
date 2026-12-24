@@ -1,7 +1,8 @@
 import {SPAN} from '../auckland/archive.js'
 import {clamp} from '../auckland/world-math.js'
 import {inBox,interior,toScreen} from './geometry.js'
-import {style,pending} from './layers.js'
+import {style,pending,layers} from './layers.js'
+import {recordedWalls} from './evidence.js'
 
 const font='system-ui, sans-serif'
 function ring(ctx,p,close=true){
@@ -14,6 +15,33 @@ function outline(ctx,f){
   ctx.beginPath()
   ring(ctx,f.path)
   for(const p of f.holes)ring(ctx,p)
+}
+
+function streetEvidence(ctx,f,scale,selected){
+  const record=recordedWalls(f)
+  if(!record)return
+  const stroke=(lines,px,colour)=>{
+    ctx.beginPath()
+    for(const [a,b,c,d] of lines){
+      ctx.moveTo(a,b)
+      ctx.lineTo(c,d)
+    }
+    ctx.lineWidth=px/scale
+    ctx.strokeStyle=colour
+    ctx.stroke()
+  }
+  const width=selected?6.8:4.5
+  ctx.save()
+  ctx.lineCap='butt'
+  stroke(record.lines,width+2.4,'#0d3433')
+  stroke(record.lines,width,'#21c7a2')
+  if(scale>=3.2&&record.glass.length){
+    // The plan collapses storeys onto one another. Keep overlapping
+    // openings in one stroke so their coverage is never exaggerated.
+    stroke(record.glass,width*.71,'#084736')
+    stroke(record.glass,width*.46,'#ffffff')
+  }
+  ctx.restore()
 }
 
 function vector(ctx,v,guide,pages,roads){
@@ -200,6 +228,10 @@ export function draw(canvas,v,data,options){
     ctx.strokeStyle='#172424d9';ctx.stroke()
     ctx.lineWidth=(f===focus?3.65:2.25)/v.scale
     ctx.strokeStyle=f===focus?'#ffe48e':'#fff';ctx.stroke()
+  }
+  if(!hidden&&layer===layers.street&&v.close){
+    for(const f of buildings)if(f!==focus&&f.evidence?.walls)streetEvidence(ctx,f,v.scale,false)
+    if(focus&&inBox(focus,v))streetEvidence(ctx,focus,v.scale,true)
   }
   ctx.restore()
   if(!hidden||!v.close)names(ctx,v,air,roads,pages,areas,keep,focus,point)

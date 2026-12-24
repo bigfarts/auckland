@@ -74,6 +74,9 @@ h1{font:normal 29px/1.05 Georgia,serif;letter-spacing:-.038em}
 .rows>div{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:6px}
 .rows dt{color:var(--muted)}
 .rows dd{text-align:right;font-weight:530}
+.source-photos{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--muted);margin-top:6px}
+.source-photos span{margin-right:auto}
+.source-photos a{font-weight:570;padding:5px 0}
 details{border-top:1px solid var(--rule);padding-bottom:8px}
 summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-size:13px;color:var(--teal);font-weight:640;padding-top:15px}
 summary::-webkit-details-marker{display:none}

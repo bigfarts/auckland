@@ -146,6 +146,21 @@ try{
         await ready()
         assert.equal(await summary.textContent(),'5 Victoria Road')
       }
+      const views=new URL(url)
+      views.search='here=-9084,-551&id=-156254832326&layer=street&scale=11'
+      await page.goto(views.href)
+      await ready()
+      const record=page.locator('#record')
+      await record.locator('.source-photos').waitFor({state:'attached'})
+      assert.match(await record.textContent(),/3 walls · 9 windows/)
+      assert.match(await record.textContent(),/17 Nov 2019/)
+      const photos=record.locator('.source-photos a')
+      assert.equal(await photos.count(),2)
+      assert.equal(await photos.last().getAttribute('href'),'https://kartaview.org/details/3592545/100')
+      assert(!assets.some(t=>/kartaview\.org/i.test(t)))
+      if(phone)await page.locator('#expand').tap()
+      await capture(phone?'walls-phone':'walls')
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
       assert.deepEqual(errors,[])
     }catch(e){
       console.error(errors,await page.locator('#summary').textContent().catch(()=>''));await capture('failed')

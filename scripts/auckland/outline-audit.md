@@ -13,6 +13,15 @@ The map uses the walking viewer's decoded exterior rings and internal courtyards
 * **Roof treatment** distinguishes stepped model geometry and fitted roof planes from simpler forms. The 2024 elevations also inform the model, so the laser test is a consistency check. It does not supply independent precision for every house.
 * **Street observations** count specific [KartaView controls](street-cladding.md). A measured material on one wall leaves other walls unverified. Missing measurements are common. Door colours, windows, trim, landscaping and interior detail can still be estimates.
 
+When you select a building on the street layer, the dated frame links lead
+to KartaView. Opening the atlas itself fetches no street imagery. The
+thick green lines follow the specific walls matched to photos. White
+segments mark the plan position of observed windows. Several storeys
+can coincide in plan. A painted wall or gable can appear without any
+recorded windows. Neither the coloured line nor the number of sampled
+features indicates how much cladding is visible in a particular photograph.
+[See an example in Te Atatū Peninsula](https://bigfarts.github.io/auckland/survey.html?here=-9084,-551&id=-156254832326&layer=street&scale=11).
+
 ## Reproduce the checks
 
 Use a recent Node installation with the project dependencies, a C++17 compiler, Python 3.11 with requests, numpy, rasterio and Shapely 2. The inputs are the checked-in archive, the Auckland portion of the public [outlines service](https://services.arcgis.com/xdsHIIxuCWByZiCB/arcgis/rest/services/LINZ_NZ_Building_Outlines/FeatureServer/0), and the Auckland 2024 1 m DSM and DEM in NZTM2000. Place corresponding TIFFs in `$ELEVATION/dsm` and `$ELEVATION/dem` using the same basename, as in the [credits](../../public/credits.txt). The snapshot used here is the 18 November 2026 layer revision with 694,127 source IDs. Later service updates can change results. Keep a snapshot intact to rerun comparisons.
@@ -27,6 +36,7 @@ python3 scripts/auckland/outline-laser.py "$work/pages.jsonl" "$ELEVATION" "$wor
 python3 scripts/auckland/outline-omissions.py "$work/pages.jsonl" "$work/matched.jsonl" "$work/source" "$ELEVATION" "$work/omissions.jsonl"
 python3 scripts/auckland/outline-report.py "$work" survey-data
 python3 test/outline-controls.py
+node scripts/auckland/survey-photos.mjs --check
 node test/survey-evidence.mjs --all
 node test/survey-browser.mjs
 ```

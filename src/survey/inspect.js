@@ -1,3 +1,4 @@
+import {recordedWalls} from './evidence.js'
 import {coordinateText} from '../auckland/coordinates.js'
 import {interior,nearby} from './geometry.js'
 import {layers,style} from './layers.js'
@@ -25,7 +26,20 @@ function section(title,[label,,colour],children){
     '<span class="badge"><i class="dot" style="--color:'+colour+'"></i>'+label+'</span></div>'+children+'</section>'
 }
 
-function observations(f,coords){
+function streetPhotos(f,layer){
+  const source=recordedWalls(f)?.photo
+  if(!source)return ''
+  const {sequence,date,frames}=source
+  const links=frames.map(n=>'<a href="https://kartaview.org/details/'+sequence+'/'+n+
+    '" target="_blank" rel="noopener noreferrer" aria-label="Open KartaView frame '+n+' in a new tab">Frame '+n+'</a>')
+  const when=new Date(date+'T00:00:00Z').toLocaleDateString('en-NZ',{
+    day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
+  const note=layer==='street'?'<p>Green lines mark photographed walls.'+
+    (f.evidence.windows?' Zoom in to see the window spans in white. Floors overlap in plan.':'')+'</p>':''
+  return '<div class="source-photos"><span>'+when+'</span>'+links.join('')+'</div>'+note
+}
+
+function observations(f,coords,layer){
   const e=f.evidence
   const outline=style(layers.outline,e),laser=style(layers.laser,e)
   const date=e.year?' · '+e.year:''
@@ -47,7 +61,7 @@ function observations(f,coords){
       (measured?row('Compared with',source[e.source]+date):'')+
       (e.difference==null?'':row('Max. sampled gap',e.difference.toFixed(2)+' m'))+'</dl>')+
     '<section class="source"><h3>Model detail</h3><dl class="rows">'+
-      row('Roof',style(layers.roof,e)[0])+row('KartaView',walls)+'</dl>'+reference+'</section>'+
+      row('Roof',style(layers.roof,e)[0])+row('KartaView',walls)+'</dl>'+streetPhotos(f,layer)+reference+'</section>'+
     '<details><summary>Survey record'+icon('down')+'</summary><p>'+sourceNote+'</p><dl class="rows">'+
       row('Building ID',f.id)+
       (measured?.way?row('OSM way','<a href="https://www.openstreetmap.org/way/'+measured.way+'">'+measured.way+'</a>'):'')+
@@ -81,7 +95,7 @@ export function describe(f,pages,failed,address,layer){
   const body=el('record')
   body.innerHTML='<dl class="metrics">'+metric('Footprint',number(Math.round(f.area)),'m²')+
     metric('Model height',f.height>0?f.height.toFixed(1):'—',f.height>0?'m':'')+'</dl>'
-  if(e)body.insertAdjacentHTML('beforeend',observations(f,coords))
+  if(e)body.insertAdjacentHTML('beforeend',observations(f,coords,layer))
   else{
     const text=document.createElement('p')
     text.className='intro'

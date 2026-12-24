@@ -1,27 +1,60 @@
 // Optional, independent of the walk. The five-by-five sheet packets contain
 // only test results. Geometry comes from the exact same unpacked archive.
 import {gunzipSync} from '../../vendor/three/fflate.module.js'
+import {corners} from '../auckland/architecture-rings.js'
 import {structureStamp} from '../auckland/architecture-plan-stamp.js'
 import {observedFaces} from '../auckland/architecture-band-plan.js'
 import {bandPages} from '../auckland/architecture-band-index.js'
-
+import {photographs} from './photos.js'
 const states=['sparse','low','mixed','volume','edges']
 const matches=['unknown','invalid','different','close']
 const shapes=['modelled','fitted','stepped']
-// Older records store an upper row directly. Later records separate
-// the upper and lower lights and may contain just one of the two.
-function lights(row){
-  return Array.isArray(row)?row.length:(row?.upper?.length??0)+(row?.ground?.length??0)
+// Store the projected segments for documented elevations only. A coloured
+// swatch represents its supporting wall, with no inference about other
+// floors or a parallel return around the corner.
+function elevation(record,x,z,u,v,slots,offset=0){
+  const dx=u-x,dz=v-z,w=Math.hypot(dx,dz)
+  if(!w)return
+  if(!record.lines.some(([a,b,c,d])=>Math.abs(x-a)+Math.abs(z-b)+Math.abs(u-c)+Math.abs(v-d)<.01))
+    record.lines.push([x,z,u,v])
+  for(const [l,r] of slots){
+    const a=(offset+l*.01)/w,b=(offset+r*.01)/w
+    record.glass.push([x+a*dx,z+a*dz,x+b*dx,z+b*dz])
+  }
 }
-const wallTable=new Map(observedFaces.map(([id,stamp,,,,rows])=>[id,{
-  stamp,walls:rows.length,windows:rows.reduce((n,a)=>n+lights(a[5]),0)
-}]))
-for(const page of Object.values(bandPages))for(const plan of page.plans){
+
+const wallTable=new Map()
+for(const [id,stamp,,,,rows] of observedFaces){
+  const q={stamp,walls:rows.length,lines:[],glass:[]}
+  for(const [x,z,u,v,,s] of rows){
+    const slots=Array.isArray(s)?s:[...(s?.upper||[]),...(s?.ground||[])]
+    elevation(q,x*.1,z*.1,u*.1,v*.1,slots)
+  }
+  wallTable.set(id,q)
+}
+for(const [key,page] of Object.entries(bandPages))for(const plan of page.plans){
   const observation=wallTable.get(plan.id)
   if(!observation||observation.stamp!==plan.stamp)continue
   observation.walls+=plan.extraFaces
-  for(const [,row] of plan.trace)for(const p of row)observation.windows+=p.windows.length
+  const [i,j]=key.split('_').map(Number)
+  const points=corners(plan.r[1],{x:i*1200,z:j*1200})
+  for(const [k,row] of plan.trace){
+    const [x,z]=points[k],[u,v]=points[(k+1)%points.length]
+    for(const o of row)if(o.windows.length){
+      elevation(observation,x,z,u,v,o.windows,o.x*.01+Math.hypot(u-x,v-z)*.5)
+    }
+  }
 }
+for(const [id,stamp,sequence,date,...frames] of photographs){
+  const q=wallTable.get(id)
+  if(q&&q.stamp===stamp)q.photo={sequence,date,frames}
+}
+
+export function recordedWalls(f){
+  const q=wallTable.get(f.id)
+  if(q&&f.evidence?.stamp===q.stamp&&f.stamp===q.stamp)return q
+}
+
 const packets=new Map()
 const empty=()=>undefined
 const bytesPerPlan=37
@@ -37,7 +70,7 @@ function entry(v,p,id,stamp){
     difference:distance===65535?null:distance/100,
     total:v.getUint32(p+19,true),valid:v.getUint32(p+23,true),high:v.getUint32(p+27,true),
     pairs:v.getUint16(p+31,true),edges:v.getUint16(p+33,true),height:height===-32768?null:height/100,
-    walls:walls?.stamp===stamp?walls.walls:0,windows:walls?.stamp===stamp?walls.windows:0}
+    walls:walls?.stamp===stamp?walls.walls:0,windows:walls?.stamp===stamp?walls.glass.length:0}
 }
 
 // Per-page ID binary search avoids a second city-sized map and keeps the
