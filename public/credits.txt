@@ -148,6 +148,8 @@ https://download.geofabrik.de/australia-oceania/new-zealand.html
 https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
 
+Residential roof returns. Missing roof plans are estimates fitted to the 2024 Auckland LiDAR and 2024–25 Auckland Council urban aerial imagery sampled at 60 cm. NZ Addresses, NZ Building Outlines and NZ Primary Parcels © LINZ, CC BY 4.0. The OpenStreetMap building survey above excludes already mapped homes. See scripts/auckland/residual-homes.md for the comparison against withheld outlines.
+
 Open paths, lanes and parking. Selected unnamed 2017 building outlines were compared with the original 2024 ground and surface models, the 2024–25 Auckland Council urban imagery at 7.5 cm and OpenStreetMap crossings and paved areas. The affected outlines and visual observations are listed in scripts/auckland/open-paving.json. New Zealand Building Outlines © LINZ, CC BY 4.0.
 https://services.arcgis.com/xdsHIIxuCWByZiCB/arcgis/rest/services/LINZ_NZ_Building_Outlines/FeatureServer/0
 

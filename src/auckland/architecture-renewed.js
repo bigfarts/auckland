@@ -3,6 +3,7 @@
 // Walking sheets and AKV2 pages arrive separately and check their own data.
 import {canopyCRC as positionCRC} from './canopy-changes.js'
 import {renewedPages} from './architecture-renewed-data.js'
+import {residualPages} from './architecture-residual-data.js'
 import {structureStamp} from './architecture-plan-stamp.js'
 import {shapeHash} from './architecture-clearance.js'
 import {readRegistration} from './architecture-infill.js'
@@ -33,8 +34,7 @@ export function newDevelopment(r){
 }
 
 const cache=new Map()
-function page(i,j){
-  const source=renewedPages[i+'_'+j]
+function page(source){
   if(!source)return
   if(!cache.has(source)){
     if(cache.size>=24)cache.delete(cache.keys().next().value)
@@ -44,12 +44,18 @@ function page(i,j){
 }
 
 export function formerSites(i,j){
-  const data=page(i,j)
+  const data=page(renewedPages[i+'_'+j])
   return data?data.slice(2).flatMap(group=>group[0]):[]
 }
 
 export function installSites(i,j,rows){
-  const data=page(i,j)
+  const key=i+'_'+j
+  replaceSites(rows,page(renewedPages[key]))
+  // Aerial fits are checked against the inventory after mapped changes.
+  replaceSites(rows,page(residualPages[key]))
+}
+
+function replaceSites(rows,data){
   if(!data)return
   const source=new Map(rows.map(r=>[r[0],r]))
   const replacements=new Map()
@@ -60,10 +66,11 @@ export function installSites(i,j,rows){
     if(previous.some(([id,,,,,stamp])=>originalStamp(source.get(id))!==stamp))continue
     if(houses.some(r=>source.has(r[0])))continue
     for(const [id] of previous)replacements.set(id,[])
-    const group=houses.map(r=>{
+    const group=houses.map((r,index)=>{
       const q=r.slice(0,9)
       q[1]=q[1].slice()
-      if(recent)developments.add(q)
+      // A page of standalone fits can contain several unrelated sites.
+      if(Array.isArray(recent)?recent[index]:recent)developments.add(q)
       return q
     })
     if(previous.length)replacements.set(previous[0][0],group)
@@ -91,7 +98,12 @@ function distant(r){
 }
 
 export function renewOutlook(i,j,p,n,size,prior){
-  const data=page(i,j)
+  const key=i+'_'+j
+  const current=appendOutlook(page(renewedPages[key]),p,n,size,prior)
+  return appendOutlook(page(residualPages[key]),p,n,size,current)
+}
+
+function appendOutlook(data,p,n,size,prior){
   if(!data||n!==data[0]||size!==data[1])return prior
   let rows
   next:for(let k=2;k<data.length;k++){
