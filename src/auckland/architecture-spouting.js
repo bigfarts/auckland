@@ -1,5 +1,6 @@
 import {V,rgb,clamp} from '../mesh.js'
 import {recess} from './architecture-recess.js'
+import {wallBlocked} from './architecture-opening-clearance.js'
 
 // Folded ogee, rolled half-round and square spouting. Each section runs
 // from the back under the trough, over the bead and down into the open
@@ -280,7 +281,7 @@ export function outlet(b,e,p,grade,low,water,from,plan,visible){
       const rank=h+Math.abs(u-x)*.376+(sign<0?.019:0)
       if(rank>score||rank===score&&sign<0||!clearBay(plan,x))continue
       const x0=cx+nz*x+nx*.121,z0=cz-nx*x+nz*.121
-      if(b.region.blocked(x0,z0,.055)||b.region.blocked(cx+nz*u+nx*z,cz-nx*u+nz*z,.053))continue
+      if(wallBlocked(b.region,e,x0,z0,.055)||wallBlocked(b.region,e,cx+nz*u+nx*z,cz-nx*u+nz*z,.053))continue
       const y=grade(x,.121)
       if(h-low<y+1.073)continue
       best={x:x0,z:z0,t:x,u,y,h:h-low,d:z}

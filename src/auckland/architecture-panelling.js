@@ -151,7 +151,7 @@ export function cutWall(b,e,p,l,r,bottom,high,street,accent,cuts,folded=false){
   }
   // Stretcher courses and vertical sheets are tied to their datum. A
   // window aperture cannot reset the texture phase on the far jamb.
-  const tile=id==='archBrick'||id==='batten'||id==='siding'?1:2.1
+  const tile=id==='archBrick'||id==='archBlock'||id==='batten'||id==='siding'?1:2.1
   // The vertical board texture has a nominal 135 mm repeat in U.
   const width=id==='batten'&&p.material===id&&p.wallCourse?p.wallCourse/.135:tile
   const spans=id==='siding'?sidingSpan(p,h)/h:0

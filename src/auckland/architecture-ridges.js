@@ -247,7 +247,7 @@ export function vergeCap(b,e,a,h){
   fold(b,[a.x,a.y,a.z],[x,a.outer,z],h.skin==='panTiles',h.flashing,h)
 }
 
-export function measuredRoof(b,data,outline,idx,wall,basis,colour,detail,skin,style,source=outline,drop=0,native=null){
+export function measuredRoof(b,data,outline,idx,wall,basis,colour,detail,skin,style,source=outline,drop=0,native=null,origin=outline[0]){
   // A measured shop awning can move the wall in from the plan eave.
   // Keep ridge origins in the original survey frame when clipping to it.
   const wings=envelope(data,source,drop)
@@ -262,7 +262,7 @@ export function measuredRoof(b,data,outline,idx,wall,basis,colour,detail,skin,st
     pieces=result
   }
   const scale=skin==='panTiles'?1:.615
-  const x0=outline[0][0],z0=outline[0][1],material=skin==='roof'?'archIron':skin
+  const x0=origin[0],z0=origin[1],material=skin==='roof'?'archIron':skin
   if(b.level<2&&(skin==='roof'||skin==='panTiles'))h.eaveCover={wings,x0,z0,scale,material,native}
   const caps=b.level<3,trim=caps?flashing(colour,skin==='panTiles',1.049):0
   for(const {p,f} of patches(pieces,wings.bank.length)){

@@ -186,10 +186,12 @@ function breaks(e,planes){
   }
   return cuts.sort((a,c)=>a-c)
 }
-export function roof(b,outline,voids,lines,wall,peak,style,colour,detail,skin='roof',survey=null,source=outline,drop=0,native=null){
+export function roof(b,outline,voids,lines,wall,peak,style,colour,detail,skin='roof',survey=null,source=outline,drop=0,native=null,surveyWalls=null){
   if(peak<=wall+.18)style=0
   const pitch=style===0?0:clamp(peak-wall,.24,6.85)
-  const basis=ridge(outline,lines,style)
+  // A supported wall setback may clip the planes lower down without
+  // changing the measured ridge, flue basis or phase of the roof sheet.
+  const basis=surveyWalls?ridge(source,surveyWalls,style):ridge(outline,lines,style)
   const {c,s,planes,span}=basis
   const height=riseAt(planes,wall,pitch)
   const vec=p=>p.map(([x,z])=>new T.Vector2(x,z))
@@ -203,7 +205,7 @@ export function roof(b,outline,voids,lines,wall,peak,style,colour,detail,skin='r
   Object.assign(height,{basis,planes,style,colour,skin,wall,peak:wall+pitch})
   if(b.level<3)eaveCorners(lines)
   if(style&&survey?.length>=6&&!inner.length)
-    return measuredRoof(b,survey,outline,idx,wall,basis,colour,detail,skin,style,source,drop,native)
+    return measuredRoof(b,survey,outline,idx,wall,basis,colour,detail,skin,style,source,drop,native,surveyWalls?source[0]:undefined)
   // The main triangles and the projecting cover share one projection
   // per pitch. This also preserves a surveyed rib axis on a roof that
   // has a measured finish but no recovered ridge set.

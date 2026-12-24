@@ -5,6 +5,7 @@ import {shade} from '../mesh.js'
 import {noise,within} from './world.js'
 import {bead} from './architecture-panelling.js'
 import {recess} from './architecture-recess.js'
+import {wallBlocked} from './architecture-opening-clearance.js'
 import {measuredStems} from './vegetation-sites.js'
 import {trunkSize} from './vegetation-species.js'
 
@@ -151,7 +152,8 @@ function vent(b,p,x,y){
 export function domesticFittings(b,e,p,layout,plan,grade,head,street){
   if(street||b.level||p.shed||!layout?.front||e.w<1.946)return
   const {front,garage}=layout
-  const seed=noise(e.cx,e.cz,p.id+137)
+  const source=e.surveyEdge??e
+  const seed=noise(source.cx,source.cz,p.id+137)
   const side=e.nx*front.nx+e.nz*front.nz
   const toward=(e.cx-front.cx)*e.nz-(e.cz-front.cz)*e.nx
   const sign=toward<0?1:-1
@@ -176,7 +178,7 @@ export function domesticFittings(b,e,p,layout,plan,grade,head,street){
   if(sign>0)open.reverse()
   const clear=(x,z,r)=>{
     const u=e.cx+x*e.nz+e.nx*z,v=e.cz-x*e.nx+e.nz*z
-    if(b.region.blocked(u,v,Math.min(z-.074,r)))return false
+    if(wallBlocked(b.region,e,u,v,Math.min(z-.074,r)))return false
     if(z>.3&&b.region.roadAt(u,v,.249,a=>a.k===21||a.k>=10&&a.k<=14))return false
     return !garage||Math.hypot(u-garage.x,v-garage.z)>garage.w*.5+.703
   }

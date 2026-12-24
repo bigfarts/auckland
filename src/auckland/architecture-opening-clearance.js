@@ -1,7 +1,21 @@
 // A terrace can meet a neighbour along only part of a long wall. A shed
 // against the kitchen should not blank the bedroom windows above it.
 // Collect the candidate shells once per detailed home, in its height datum.
+import {within,nearSegment} from './world-math.js'
 import {surveyedEaves} from './architecture-eaves.js'
+
+// The regional site mask intentionally reserves the surveyed footprint
+// for neighbouring buildings and vegetation. A fitting on an inset wall
+// must test its own house against the actual, possibly concave wall ring.
+export function wallBlocked(world,e,x,z,r){
+  const site=e.wallSite
+  if(!site)return world.blocked(x,z,r)
+  const q=site.path
+  if(within(q,x,z))return true
+  for(let i=0,j=q.length-2;i<q.length;j=i,i+=2)
+    if(nearSegment(x,z,q[j],q[j+1],q[i],q[i+1])<r*r)return true
+  return world.blocked(x,z,r,m=>m.id!==site.id)
+}
 
 const approach=.61
 export function adjoiningShells(world,m,low){

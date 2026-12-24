@@ -1,6 +1,7 @@
 import {nativeRoofs} from './architecture-native.js'
 import {fitLeaf} from './architecture-lintels.js'
 import {appearanceFor} from './architecture-appearance.js'
+import {mappedWall} from './architecture-house-wall.js'
 import {surveyTone} from './architecture-colour.js'
 import {pick,rand,shade,withSeed} from '../mesh.js'
 import {shadeEave,recess} from './architecture-recess.js'
@@ -25,7 +26,7 @@ import {terrainBand,foundation} from './architecture-foundation.js'
 import {bays,elevation} from './architecture-elevation.js'
 import {upperFloors} from './architecture-towerlines.js'
 import {windowFrame,entrance,roller,projectingBay,doorOpening,garageOpening,garageApron} from './architecture-joinery.js'
-import {coveredSills,clearOpening} from './architecture-opening-clearance.js'
+import {coveredSills,clearOpening,wallBlocked} from './architecture-opening-clearance.js'
 import {windowRuns} from './architecture-openings.js'
 import {bead,boardCount,cutWall,frieze,trimBetween,gableCourse,sidingSpan,sidingOrigin} from './architecture-panelling.js'
 import {veneerUV} from './architecture-veneer.js'
@@ -42,7 +43,7 @@ import {eyebrow} from './architecture-cottages.js'
 import {cornice} from './architecture-victorian.js'
 import {surveyedEaves} from './architecture-eaves.js'
 import {recoverRoof} from './architecture-recovery.js'
-import {shelter,soffit} from './architecture-overhang.js'
+import {shelter,soffit,wallReturn} from './architecture-overhang.js'
 import {partyLevel,domesticFittings} from './architecture-household.js'
 import {coordinatedPaint} from './architecture-home-colour.js'
 import {facadeModel} from './architecture-primary.js'
@@ -87,12 +88,20 @@ export function finishes(m,period,roof,archive=false){
     body=[0xd5d2c0,0xede8d9,0x9db1ae,0xc4d2cd,0xd3be9d,0xd6d6d3][salt%6]
   if(treatment.pavilion&&treatment.family===5&&material==='siding'&&pattern<.483)
     body=[0x808276,0x5b6866,0x847868,0xd9d7cb][salt%4]
+  // Keep the same roof, door and hardware draws. Select the appropriate
+  // paint family before applying an optional explicit wall colour.
+  const mapped=mappedWall(m)
+  if(mapped?.material)material=mapped.material
   const p={...treatment,period,old,modern,brick:material==='archBrick',shed,bungalow:period==='bungalow',compact,
     id:m.id,salt,body,frame,trim,accent,
     material,roof,skin:tiled?'panTiles':'roof'}
   const q=archive?p:coordinatedPaint(m,p)
   const row=shed&&garageRow(m.r)
   if(row)return {...q,body:row.body,trim:row.body,material:'plaster'}
+  if(mapped){
+    q.mappedWall=true
+    q.body=mapped.tone??q.body
+  }
   const data=appearanceFor(m.id)
   // Apply a measured roof only after drawing the original trim and door palette.
   if(!data){
@@ -188,7 +197,7 @@ function wall(b,e,p,l,r,bottom,high,street,accent,cuts){
     b.face('homeBrick',colour,[l,bottom,0],[r,bottom,0],[r,high,0],[l,high,0],
       veneerUV(p,l,r,bottom,high),[.701,.701,.92,.92])
   }else{
-    const tile=material==='batten'?1:2.1
+    const tile=material==='batten'||material==='archBlock'?1:2.1
     const first=material==='siding'?sidingOrigin(p):0
     const end=material==='siding'?first+sidingSpan(p,h):0
     const uv=material==='siding'?[first,0,first,w/2.4,end,w/2.4,end,0]:[0,0,w/tile,0,w/tile,h/tile,0,h/tile]
@@ -235,7 +244,7 @@ function visibleReturn(b,e,p,layout){
   const x=e.cx+e.nz*t,z=e.cz-e.nx*t
   const setback=Math.abs((x-road.ax)*road.tz-(z-road.az)*road.tx)-road.half
   if(setback>17.38||Math.abs((x-f.cx)*f.nx+(z-f.cz)*f.nz)>9.78)return false
-  const clear=(x,z,d)=>!b.region.blocked(x+e.nx*d,z+e.nz*d,.128)
+  const clear=(x,z,d)=>!wallBlocked(b.region,e,x+e.nx*d,z+e.nz*d,.128)
   return clear(x,z,.39)&&clear(x,z,2.65)&&clear(x,z,6.82)&&clear(e.cx,e.cz,.38)&&
     (e.w>16||clear(e.cx,e.cz,3.45))
 }
@@ -283,19 +292,20 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
   if(p.shed||e.w<1.235||storey<1.53)return fitDoor(result,p,high,eaves,detail)
   const old=p.old
   let bay=false
-  const service=noise(e.cx,e.cz,p.id+197)
+  const reference=e.surveyEdge??e
+  const service=noise(reference.cx,reference.cz,p.id+197)
   const front=layout?.front
   const toward=front?e.nz*front.nx-e.nx*front.nz:0
   // Keep stacked bathrooms together and limit the small, high-sill
   // openings to one bay in a run of rooms.
-  const plumbing=street?-1:Math.floor(5*noise(e.cx,e.cz,p.id+219))
+  const plumbing=street?-1:Math.floor(5*noise(reference.cx,reference.cz,p.id+219))
   // A room can face a narrow return of the same house or a neighbouring
   // unit. Only project a balcony or bay where there is real clearance.
   const vacant=(t,w,d)=>{
     const n=Math.max(2,Math.ceil(w/.812))
     for(let i=0;i<=n;i++){
       const x=t+w*(i/n-.5)
-      if(b.region.blocked(e.cx+e.nz*x+e.nx*d,e.cz-e.nx*x+e.nz*d,.175))return false
+      if(wallBlocked(b.region,e,e.cx+e.nz*x+e.nx*d,e.cz-e.nx*x+e.nz*d,.175))return false
     }
     return true
   }
@@ -331,7 +341,7 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
       // door head with casing underneath. Avoid inventing a sliding
       // balcony door on a short upper wall.
       const outdoor=street&&j===1&&width>3.657&&!old&&!splitGarage&&(!p.lowEaves||storey>2.55)&&
-        (p.rowDeck??noise(e.cx,e.cz,p.id+78))<(p.modern?.69:.22)&&
+        (p.rowDeck??noise(reference.cx,reference.cz,p.id+78))<(p.modern?.69:.22)&&
         Math.max(grade(x-spanDeck*.5,1.083),grade(x+spanDeck*.5,1.083))<y-.467&&
         vacant(x,spanDeck,1.103)&&vacant(x,spanDeck,.433)
       if(outdoor){
@@ -352,7 +362,7 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
           const pair=old&&exposed&&centres.length>=4&&
             (toward<0?k===1:k===centres.length-2)&&vacant(u,span,1.18)
           if(!corner&&!pair&&centres.length>2&&(!k&&service<.261||k===centres.length-1&&service>.83||
-              noise(e.cx+k,e.cz,p.id+478)<.126))continue
+              noise(reference.cx+k,reference.cz,p.id+478)<.126))continue
           // Return the sitting-room bay around the public corner. Farther
           // back use narrower paired or single lights for smaller rooms.
           const width=short?(p.period==='villa'?.76:.826+.478*seed):
@@ -589,18 +599,27 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const wallLevel=folded?folded.wall-low:cap?.low.wall??houseWall(r,outline,lines),rise=housePeak(r,outline,lines)
   const voids=tiers?null:(r[11]||[]).map(q=>corners(q,s))
   const drop=tiers||cap||folded?0:eaveDrop(r)
+  const insetWalls=under==null&&!tiers&&!cap&&!folded&&r===m.r&&wallReturn(m,b.region,lines,layout)
+  const rimPlan=insetWalls?.outline??outline,wallLines=insetWalls?.sides??lines
+  const site=insetWalls&&{id:m.id,path:insetWalls.path}
+  if(site)for(let i=0;i<wallLines.length;i++){
+    const e=wallLines[i],prior=lines[i]
+    if(e.x===prior.x&&e.z===prior.z&&e.u===prior.u&&e.v===prior.v)wallLines[i]=prior
+    else{e.surveyEdge=prior;e.wallSite=site}
+  }
   const roofline=folded?drawFold(b,m,outline,lines,folded,p.roof):
     cap?setbackRoof(b,cap,outline,lines,low,r[8],p.roof,p.skin):
     tiers?tierRoof(b,tiers,outline,low,r[8],p.roof,p.skin):
-    roof(b,outline,voids,lines,low+wallLevel,low+rise,r[8],p.roof,full,p.skin,r[12],outline,drop,nativeRoofs[m.id])
+    roof(b,rimPlan,voids,wallLines,low+wallLevel,low+rise,r[8],p.roof,full,p.skin,r[12],
+      outline,drop,nativeRoofs[m.id],insetWalls?lines:null)
   if(roofline.eaveCover&&!tiers&&!cap&&!folded){
     roofline.eaveCover.owner=m.id
-    roofline.eaveCover.outline=outline
+    roofline.eaveCover.outline=rimPlan
   }
   rooftopSolar(b,m,roofline)
   if(!tiers&&!cap&&under==null&&classroomWing(b,m,lines,low,roofline))return upperReturn(b,m,p,layout?.front,low,wallLevel)
   let steps=full&&layout?stepPlan(b.region,m,layout):null
-  const sides=roofline.sides??lines
+  const sides=roofline.sides??wallLines
   let joined
   if(tiers&&layout)({layout,steps,joined}=tierApproach(layout,steps,sides))
   const front=layout?.front
@@ -652,8 +671,9 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     const wingFace=wing&&wing.x===e.x&&wing.z===e.z
     const eaves=full&&!inset&&!combined&&(main||wingFace)?
       {e:rim,skin,over:depth,low,high:height,water,header,cuts:pitchStations(rim,skin,header),offset:0}:null
-    const accent=!local?.wall&&p.modern&&!main&&w>=1.14&&noise(cx,cz,p.id+403)<.413
-    b.at(cx,low,cz,e.yaw,()=>withSeed(hash(e.cx,e.cz,p.id),()=>{
+    const reference=e.surveyEdge??e
+    const accent=!local?.wall&&!p.mappedWall&&p.modern&&!main&&w>=1.14&&noise(reference.cx,reference.cz,p.id+403)<.413
+    b.at(cx,low,cz,e.yaw,()=>withSeed(hash(reference.cx,reference.cz,p.id),()=>{
       const l=-w*.5,r=w*.5,bottom=Math.min(level-.209,height-.546)
       if(upper){
         const n=Math.max(1,Math.round((height-principal)/room))
@@ -768,7 +788,7 @@ function upperReturn(b,m,p,front,low,nominal,lower=null){
       const quiet=()=>start-.201
       const {w,cx,cz}=e
       const street=front&&e.nx*front.nx+e.nz*front.nz>.62
-      const accent=p.modern&&noise(cx,cz,p.id+391)<.453
+      const accent=!p.mappedWall&&p.modern&&noise(cx,cz,p.id+391)<.453
       const q={...p,receiver:null}
       const l=-w*.5,r=w*.5,a=foot??start-.039
       b.at(cx,low,cz,e.yaw,()=>withSeed(hash(cx,cz,p.id),()=>{

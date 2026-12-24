@@ -4,6 +4,7 @@
 // packed colour in the skyline archive as an input to this function.
 import {hash} from './world.js'
 import {measuredShell} from './architecture-street-cladding.js'
+import {mappedPanel} from './architecture-house-wall.js'
 
 const shell=[0xeeeae1,0xe7e4d8,0xebe9df,0xe6e8e6,0xdadbd2,0xe1e2dd,0xd3d4cc,0xf4f1e6]
 const coast=[0xb8c3c7,0xb7c7c6,0x9eadaf,0x869a9f,0xb2b9b7,0xcad6d4,0x879694,0xa4afaa]
@@ -77,12 +78,22 @@ export function streetPaint(city){
   const {colour,owner,uv}=city
   for(let k=0;k+15<colour.length;k+=4){
     const code=colour[k+3]
-    if(code!==139&&code!==140&&code!==141&&code!==143)continue
+    if(code!==139&&code!==140&&code!==141&&code!==143&&code!==146)continue
     if(colour[k+7]!==code+32||colour[k+11]!==code+96||colour[k+15]!==code+64)continue
     const j=k>>1,salt=uv[j]-1
     if(salt<0||salt>58)continue
+    // A short solid return (18) has no windows. Keep it solid even on a
+    // brick wall. Photographed panels take priority over whole-house tags.
+    const mapped=mappedPanel(city,k,salt)
+    if(code===146&&mapped?.tone==null)continue
+    const observed=measuredShell(city,k,salt)
+    const form=observed==null&&code!==146&&mapped?.form!=null?mapped.form:code-128
     const body=(colour[k]<<16)|(colour[k+1]<<8)|colour[k+2]
-    const tint=measuredShell(city,k,salt)??paintAt(owner[j],owner[j+1],body,salt,code-128)
+    const tint=observed??mapped?.tone??paintAt(owner[j],owner[j+1],body,salt,form)
+    if(form!==code-128){
+      colour[k+3]=128+form;colour[k+7]=160+form
+      colour[k+11]=224+form;colour[k+15]=192+form
+    }
     for(let q=k;q<k+16;q+=4){
       colour[q]=tint>>16
       colour[q+1]=tint>>8&255

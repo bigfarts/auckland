@@ -1,0 +1,213 @@
+// node test/architecture-drip.mjs [--mesh] [--all]
+import assert from 'node:assert/strict'
+import {Ray,Vector3} from '../vendor/three/three.core.js'
+import {insideArcade} from '../src/auckland/architecture-walk.js'
+import {wallBlocked} from '../src/auckland/architecture-opening-clearance.js'
+import {district} from './district.mjs'
+import {District} from '../src/auckland/batch.js'
+import {dripPages} from '../src/auckland/architecture-drip-data.js'
+import {dripMask,innerWalls,serviceFree,dripInset} from '../src/auckland/architecture-dripline.js'
+import {wallReturn,overhangWalk} from '../src/auckland/architecture-overhang.js'
+import {frontage} from '../src/auckland/architecture-front.js'
+import {stepPlan} from '../src/auckland/architecture-steps.js'
+import {residence} from '../src/auckland/architecture-residence.js'
+import {hash,pathBounds,within} from '../src/auckland/world.js'
+import {withSeed} from '../src/mesh.js'
+import {corners,edges,openingHeight,eaveDrop,roof} from '../src/auckland/roofs.js'
+
+const square=[[0,0],[0,6],[12,6],[12,0]],sides=edges(square)
+const front=sides[2]
+assert.equal(serviceFree(sides,{front},15),1)
+assert.equal(serviceFree(sides,{front,wing:{front:sides[0]}},15),0)
+assert.equal(serviceFree(sides,{front,court:true},15),0)
+assert.equal(serviceFree(sides,{front,units:[1,2]},15),0)
+assert.equal(innerWalls(sides,32),undefined)
+assert.equal(innerWalls(edges([[0,0],[0,8],[3,12],[7,0]]),1),undefined)
+assert.deepEqual(innerWalls(sides,1).outline,[[dripInset,0],[dripInset,6],[12,6],[12,0]])
+assert.deepEqual(square,[[0,0],[0,6],[12,6],[12,0]])
+
+// Fittings may use the gap under their own eave, but stop at the
+// inner wall, a short return or any neighbouring property.
+const site={id:1,path:innerWalls(sides,1).path}
+const fence={blocked:(x,z,r,include)=>!include||include({id:1})||z<1&&include({id:2})}
+const wall={wallSite:site}
+assert(wallBlocked(fence,{},.09,1.2,.055))
+assert(!wallBlocked(fence,wall,.09,1.2,.055))
+assert(wallBlocked(fence,wall,.09,.9,.055))
+assert(wallBlocked(fence,wall,.205,1.2,.055))
+assert(wallBlocked(fence,wall,2,1.2,.055))
+
+const all=process.argv.includes('--all'),mesh=process.argv.includes('--mesh')
+const pages=Object.keys(dripPages)
+const stats={pages:0,plans:0,lines:0,meshes:0,thresholds:0,garages:0,walk:0,footings:0,pipes:0}
+const {area,get,world}=district()
+const same=(a,b)=>a.x===b.x&&a.z===b.z&&a.u===b.u&&a.v===b.v
+
+// Require a real worker triangle where the translated wall meets
+// the grade, including foundations on steep and piled sites.
+function supports(b,parts,e){
+  const x=e.cx+.083*e.nz,z=e.cz-.083*e.nx
+  const p=new Vector3(x+.41*e.nx-b.ox,b.ground(x,z)+.153,z+.41*e.nz-b.oz)
+  const ray=new Ray(p,new Vector3(-e.nx,0,-e.nz))
+  const a=new Vector3(),d=new Vector3(),c=new Vector3(),hit=new Vector3()
+  for(const {p,i} of parts)for(let j=0;j<i.length;j+=3){
+    a.fromArray(p,i[j]*3)
+    d.fromArray(p,i[j+1]*3)
+    c.fromArray(p,i[j+2]*3)
+    if(ray.intersectTriangle(a,d,c,false,hit)&&Math.abs(ray.origin.distanceTo(hit)-.41)<.19)return true
+  }
+  return false
+}
+
+function building(m,detail,moved=[]){
+  const {s,r}=m
+  const path=corners(r[1],s),lines=edges(path)
+  const b=new District(world,m.x-.02,m.z-.02,.04,detail,1)
+  const layout=frontage(b,m,lines)
+  const boundary=[layout.front,layout.wing?.front].filter(Boolean)
+  const threshold=new Map()
+  const hits=new Set()
+  const at=b.at
+  b.at=function(x,y,z,yaw,fn,...extra){
+    const shifted=moved.find(e=>e.cx===x&&e.cz===z&&e.yaw===yaw&&y===r[2]*.1)
+    if(shifted){
+      if(hits.has(shifted))stats.pipes++
+      hits.add(shifted)
+    }
+    const side=boundary.findIndex(e=>e.cx===x&&e.cz===z&&e.yaw===yaw&&y===r[2]*.1)
+    // finishSpouting can reuse the transform later for a downpipe
+    // whose position depends on which neighbouring run gets the corner.
+    if(side<0||threshold.has(side))return at.call(this,x,y,z,yaw,fn,...extra)
+    // Capture all emitted surfaces inside the locked entrance and
+    // garage transforms. Compare in world space, offset-free.
+    const starts=new Map([...this.batches].map(([id,q])=>[id,q.p.length/3]))
+    at.call(this,x,y,z,yaw,fn,...extra)
+    const samples=new Map()
+    for(const [id,q] of this.batches){
+      const i=starts.get(id)||0
+      if(q.p.length>3*i)samples.set(id,[q.p.slice(i*3),q.n.slice(i*3),q.u.slice(i*2),q.c.slice(i*3)])
+    }
+    threshold.set(side,samples)
+  }
+  withSeed(hash(m.x,m.z,m.id),()=>residence(b,m,path,lines,r[2]*.1,null,r[5]))
+  const built=b.finish()
+  for(const {p,n,u,c,i} of built.parts){
+    assert(p.every(Number.isFinite)&&n.every(Number.isFinite)&&u.every(Number.isFinite)&&c.every(Number.isFinite))
+    assert(i.every(k=>k<p.length/3))
+  }
+  assert.equal(hits.size,moved.length)
+  for(const e of moved){
+    assert(supports(b,built.parts,e),'foundation '+m.id+' level '+detail)
+    stats.footings++
+  }
+  assert.equal(threshold.size,boundary.length)
+  stats.meshes++
+  return threshold
+}
+
+function compare(m,lines,mask){
+  const {s,r,id}=m
+  const f=frontage({region:world},m,lines)
+  const plan=wallReturn(m,world,lines,f)
+  assert(plan,'protected '+id)
+  assert.equal(serviceFree(lines,f,mask),mask)
+  const stale=r.slice()
+  stale[1]=r[1].slice()
+  stale[1][0]++
+  assert.equal(dripMask({...m,r:stale}),0)
+  for(const key of [3,4,6,7,8,9,10,11,12,13,14]){
+    const changed=r.slice()
+    changed[key]=key>9?[1]:key===9?'different use':r[key]+1
+    assert.equal(dripMask({...m,r:changed}),0)
+  }
+  const active=plan.sides
+  const first=lines.findIndex((_,i)=>mask&1<<i)
+  assert.equal(serviceFree(lines,{front:lines[first]},1<<first),0)
+  for(const e of [f.front,f.wing?.front])if(e)assert(active.some(q=>same(e,q)))
+  if(f.door){
+    const steps=stepPlan(world,m,f)
+    if(steps)stats.thresholds++
+  }
+  if(f.garage||f.wing?.garage)stats.garages++
+  const prior=openingHeight(m,lines)
+  const outline=lines.map(e=>[e.x,e.z])
+  const low=r[2]*.1
+  let covered=0
+  const section=(a,b,c)=>Math.abs((b[0]-a[0])*(c[2]-a[2])-(c[0]-a[0])*(b[2]-a[2]))
+  const stub={level:3,face(kind,tint,a,b,c,d){
+    covered+=section(a,b,c)+(d?section(a,c,d):0)
+    for(const p of d?[a,b,c,d]:[a,b,c])assert(Math.abs(p[1]-prior(p[0],p[2]))<.001)
+  }}
+  const skin=roof(stub,plan.outline,[],active,r[3]*.1,r[4]*.1,r[8],r[5],false,'roof',
+    r[12],outline,eaveDrop(r),null,lines)
+  const expected=Math.abs(active.reduce((total,e)=>total+e.x*e.v-e.u*e.z,0))
+  assert(Math.abs(covered-expected)<.035,'open surface '+id)
+  for(let j=0;j<lines.length;j++){
+    const a=lines[j],e=active[j],moved=mask&1<<j
+    const distance=(e.cx-a.cx)*a.nx+(e.cz-a.cz)*a.nz
+    assert(Math.abs(distance+(moved?dripInset:0))<.0001)
+    if(!moved)continue
+    stats.lines++
+    assert(within(r[1],e.cx-s.x,e.cz-s.z,.1))
+    for(const t of [0,.25,.5,.75,1,...skin.bends(e)]){
+      const x=e.x+t*(e.u-e.x),z=e.z+t*(e.v-e.z)
+      assert(Math.abs(skin(x,z)-prior(x,z))<.00001)
+      assert(low+skin(x,z)-world.terrain(x,z)>2.32,'air gap '+id)
+    }
+    const test=d=>overhangWalk(m,a.cx+d*a.nx,a.cz+d*a.nz,.22,world)
+    assert(!test(-.25)&&!test(-.015)&&!test(.132),'wall penetrated '+id)
+    assert(test(.196),'excess collision '+id)
+    if(mesh)for(const d of [-.25,-.015,.132,.196]){
+      const x=a.cx+d*a.nx,z=a.cz+d*a.nz
+      const hit=world.blocked(x,z,.22,q=>!insideArcade(q,x,z,.22,world))
+      assert.equal(hit,d<.153,'walk path '+id+' '+d)
+    }
+    stats.walk+=4
+  }
+  if(mesh){
+    const baseline={...m,s:{...s}}
+    const key=s.i+'_'+s.j,saved=dripPages[key]
+    try{
+      delete dripPages[key]
+      assert.equal(dripMask(baseline),0)
+    }finally{dripPages[key]=saved}
+    for(const level of [0,1,2]){
+      const previous=building(baseline,level)
+      const current=building(m,level,active.filter((_,j)=>mask&1<<j))
+      assert.equal(current.size,previous.size)
+      for(const [edge,before] of previous){
+        const after=current.get(edge)
+        assert.equal(after.size,before.size,'entrance material '+id)
+        for(const [material,columns] of before){
+          const now=after.get(material)
+          assert(now,material+' '+id)
+          for(const [index,samples] of columns.entries()){
+            const column=now[index]
+            assert.equal(column.length,samples.length,'entrance samples '+id+' level '+level)
+            assert(samples.every((v,k)=>Math.abs(v-column[k])<1e-6),'entrance geometry '+id+' level '+level)
+          }
+        }
+      }
+    }
+  }
+  stats.plans++
+}
+
+for(const [i,key] of pages.entries()){
+  if(!all&&i%Math.max(1,Math.floor(pages.length/21)))continue
+  const s=get(key)
+  area(s.x+600,s.z+600,750)
+  let count=0
+  for(const r of s.b){
+    const m={s,r,id:r[0],...pathBounds(r[1],.1,s.x,s.z)}
+    const mask=dripMask(m)
+    if(!mask)continue
+    compare(m,edges(corners(r[1],s)),mask)
+    if(++count>=6&&!all)break
+  }
+  assert(count>0,'missing page '+key)
+  stats.pages++
+}
+assert(stats.plans&&stats.lines>=stats.plans&&stats.walk===4*stats.lines)
+if(mesh)assert(stats.pipes&&stats.footings===3*stats.lines)
+console.log(stats)

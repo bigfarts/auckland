@@ -58,6 +58,10 @@ https://creativecommons.org/licenses/by/4.0/
 
 In selected areas the original 7.5 cm imagery and LiDAR support adjustments to building positions and estimates of roof pattern, direction and colour. In a separate review, 122 inferred buildings corresponded to tree crowns. The viewer restores vegetation at these locations. The number, shape and species of individual trees are estimates.
 
+Selected detached wall positions are inferred from the 2024 LINZ surface transitions cited above and checked against classified laser returns. Actual wall positions, overhang widths and fittings remain estimates. See scripts/auckland/eave-lines.md.
+
+Whole-building wall colours and materials. The registered wall table uses NZ Building Outlines © LINZ, CC BY 4.0 and building observations © OpenStreetMap contributors, ODbL 1.0. The source way IDs and matching rules appear in src/auckland/architecture-house-wall-data.js and scripts/auckland/house-wall-tags.md. Unrecorded paint, board and masonry dimensions are estimates.
+
 The residential roof colour study uses the same 2024–25 Auckland Council imagery resampled at 60 cm, checked against the original 7.5 cm source where available. Matching uses LINZ NZ Building Outlines and building classifications that include OpenStreetMap contributions.
 
 The shader uses the dimensions in Metalcraft Roofing’s MC760 drawing as a reference for folded steel when the observed rib pitch is close to 190 mm. This approximates the surface and does not identify a particular product on a building.
@@ -157,6 +161,12 @@ https://kartaview.org/details/3587601/55
 https://kartaview.org/details/3315569/207
 https://kartaview.org/details/3595337/15
 https://kartaview.org/details/3592545/65
+Toru Street and Titoki Street roofs and façades. KartaView contributor 40982 and Grab, 17 November 2019, sequence 3592545 frames 49–80, 91–94 and 98–100. The adapted observations in scripts/auckland/house-frontages.json, src/auckland/architecture-frontage-data.js and src/auckland/streetscape-yard-survey.js are shared under CC BY-SA 4.0. No photographs are distributed. Ground, orientation, clearances and roof surfaces use Auckland 2024 LiDAR, Regional Software Holdings Limited, CC BY 4.0, tiles BA31_3631 and BA31_3632, the 2024–25 Auckland Council orthophoto, NZ Building Outlines and © OpenStreetMap contributors as above.
+https://kartaview.org/details/3592545/79
+https://kartaview.org/details/3592545/93
+https://kartaview.org/details/3592545/100
+https://creativecommons.org/licenses/by-sa/4.0/
+https://doi.org/10.5069/G9HH6H8T
 Onekiritea door positions, window outlines and finishes adapted from sequence 3595337 above. KartaView contributor 40982 and Grab, 17 May 2020, CC BY-SA 4.0. The derived observations in scripts/auckland/terrace-openings.json, terrace-bays.json, the façade records in src/auckland/architecture-band-data.js and the approach observations in src/auckland/architecture-entry-courts.js share these terms. Roof and wall placement use the Auckland 2024 laser survey, Regional Software Holdings Limited, CC BY 4.0, and OpenStreetMap ways 827789815 and 827789818.
 https://kartaview.org/details/3595337/10
 https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA31_2024_1000_2735.laz
