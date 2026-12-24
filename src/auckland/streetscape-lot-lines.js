@@ -12,6 +12,7 @@ import crossings from './streetscape-apron-data.js'
 import pads from './streetscape-pad-data.js'
 import laser from './streetscape-laser-data.js'
 import {laserRuns} from './streetscape-laser-runs.js'
+import {clearDivisions} from './streetscape-open.js'
 import {gardenEdges} from './streetscape-edges.js'
 import sideBands from './streetscape-side-bands.js'
 
@@ -111,7 +112,7 @@ function bins(s){
   const caps=paleCaps(s,records),hints=frontageProfiles(s,profiles),aprons=frontageProfiles(s,crossings)
   const crests=frontageProfiles(s,laser),runs=measuredRuns(s,aprons)
   const sides=measuredSides(s),edges=gardenEdges(s)?.guides
-  const cells=new Map(),runs3d=laserRuns(s)
+  const cells=new Map(),runs3d=laserRuns(s),clear=clearDivisions(s)
   for(let i=0;i+9<bytes.length;i+=10){
     const ax=s.x+records.getInt16(i,true)*.05,az=s.z+records.getInt16(i+2,true)*.05
     const bx=s.x+records.getInt16(i+4,true)*.05,bz=s.z+records.getInt16(i+6,true)*.05
@@ -141,6 +142,7 @@ function bins(s){
       p.apron=aprons.get(i)
       p.trace=runs?.get(i)
     }
+    if(k===2&&clear?.has(i))p.clear=clear.get(i)
     const correction=runs3d?.get(i)
     if(correction){
       // Keep frontage guides for routing. A measured hedge occupies

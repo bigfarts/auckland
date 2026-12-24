@@ -13,6 +13,7 @@ import {residentialSlopes} from './vegetation-slopes.js'
 import {industrialBeds} from './vegetation-industrial.js'
 import {alongAvenue} from './vegetation-measured.js'
 import {species} from './vegetation-species.js'
+import {clearGarden} from './streetscape-open.js'
 import {propertyHedges,touchesLotFence,hedgeFaces} from './vegetation-hedgerows.js'
 import {frontageHedges} from './vegetation-frontage.js'
 import {gardenClumps} from './vegetation-clumps.js'
@@ -194,6 +195,7 @@ function cornerBed(site,m,lot){
 
 function housing(site){
   const {block:b,world}=site,returns=[]
+  const surveyed=site.screens?.length??0
   for(const m of world.houses(b.cx,b.cz,b.size*.5+34)){
     if(noGarden.has(m.id)||m.r[6]!==1&&m.r[6]!==2||schoolBuilding(m,world)||isAttached(world,m))continue
     const lot=frontagePlan(b,m)
@@ -214,6 +216,7 @@ function housing(site){
     const span=trimmed?wide*2:Math.min(wide*1.132,random(1.47,4.81))
     const start=flank===1?wide-span:-wide
     const n=Math.ceil(span/(trimmed?.821:.841)),next=trimmed&&hedgeFaces(key)
+    if(trimmed)clearGarden(site,lot,offset,wide,n)
     for(let j=0;j<n;j++){
       const t=start+(j+.5)/n*span
       const d=offset+random(-.082,.082)*(trimmed?.41:1.77)
@@ -245,6 +248,7 @@ function housing(site){
   for(const [m,lot] of returns)if(lot)cornerBed(site,m,lot)
   for(const [m,lot] of returns)windowBeds(site,place,m,lot)
   terraceBeds(site,place)
+  if(site.screens)site.screens.length=surveyed
 }
 
 // Some central islands are flush aprons or brick paving. Restrict beds

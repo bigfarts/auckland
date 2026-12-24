@@ -10,6 +10,7 @@ import {bin,cap} from '../joinery.js'
 import {gatePartition} from './architecture-entry-gates.js'
 import {courtWalls,courtPaving} from './architecture-entry-courts.js'
 import {axisGuide} from './streetscape-axis.js'
+import {clearSpans} from './streetscape-open.js'
 import {trimGarden,hedgePost} from './streetscape-edges.js'
 import {picketBoard} from './streetscape-pickets.js'
 import {boxPlan,letterbox} from './streetscape-letterboxes.js'
@@ -1278,7 +1279,8 @@ export function* propertySpans(b,all,paths,pad=0){
       const m=(l+r)*.5
       const sx=x+tx*m,sz=z+tz*m
       if(b.region.blocked(sx,sz,.272)||nearCut(b.region,sx,sz,.653))continue
-      yield {p,l,r}
+      if(p.clear)yield* clearSpans(p,l,r)
+      else yield {p,l,r}
     }
   }
 }
