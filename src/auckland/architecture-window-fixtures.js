@@ -450,9 +450,81 @@ function flowerStand(b,w,i,main){
   }
 }
 
+// A compact upright cooler within the existing half-metre window recess.
+// Row crops retain the package proportions of the stock sheet. Vary the
+// shelf order independently of the general store wall behind the case.
+function cooler(b,w,h,i){
+  const pair=w>1.427
+  const width=Math.min(w-.069,pair?1.784:.972)
+  const height=Math.min(h-.133,1.487+.072*(i%5))
+  const trim=[0x344142,0xbdb6a7,0x244866,0x893e31,0x20383b][(i>>>8)%5]
+  const edge=shade(trim,.532),wall=-.119
+  const base=.151,cap=height-.181
+  const n=pair?2:1,span=(width-.057)/n
+  stand(b,0,.013,wall,width,height-.013,.327,edge)
+  stand(b,0,cap,wall+.067,width+.024,height-cap,.399,trim)
+  panel(b,0,.084,wall+.026,width-.016,.138,ink)
+  for(const y of [.049,.076,.103])panel(b,0,y,wall+.033,width*.73,.01,silver)
+  const title=i%2?104:208
+  const text=Math.min(.83,width-.11)*.5
+  sample(b,-text,text,cap+.039,height-.039,wall+.07,1,title+3,45.7,title+99,57.4)
+  illuminated(b,0,cap+.014,wall+.068,width-.043,.008,0xdddaca)
+  const shelves=Math.min(6,Math.max(4,Math.round((cap-base)/.234)))
+  const dy=(cap-base)/shelves
+  for(let side=0;side<n;side++){
+    const x=(side-.5*(n-1))*span,l=x-span*.5+.014,r=x+span*.5-.014
+    const right=pair?side:((i>>>5)&1)
+    for(let j=0;j<shelves;j++){
+      const row=(i+side*2+j*5)%6,low=base+j*dy
+      const start=[104,416,208][((i>>>4)+side+j)%3]
+      const y=61.3+22.5*row
+      sample(b,l,r,low,low+dy,wall+.009,1,start+3,y,Math.min(510,start+100),y+22.5,
+        j%3===1?0xe0e2ea:0xeaeae6)
+      panel(b,x,low,wall+.019,r-l,.012,silver)
+    }
+    const mid=(cap+base)*.5,u=right?l:r
+    for(const s of [l,r])panel(b,s,mid,wall+.035,.034,cap-base,ink)
+    illuminated(b,right?r-.022:l+.022,mid,wall+.024,.014,cap-base-.029,0xf4f7ff)
+    illuminated(b,x,cap-.013,wall+.023,r-l-.04,.019,0xeceef8)
+    const handle=u+(right?.041:-.041)
+    stand(b,handle,mid-.182,wall+.105,.021,.364,.022,silver)
+    for(const y of [mid-.17,mid+.15])stand(b,handle,y,wall+.086,.021,.018,.073,ink)
+    panel(b,x,base-.012,wall+.037,r-l+.031,.018,silver)
+  }
+}
+
+// Short bays leave a sightline over the counter. The two ranks of
+// goods differ from both each other and the wall display.
+function grocerStand(b,w,i){
+  const width=Math.min(w-.032,1.798)
+  const count=width>1.291?2:1,dx=(width-.046)/count
+  const h=.537+.084*(i%4),y=.12,dy=(h-y)/3
+  const tint=timber[i%5],dark=shade(tint,.579)
+  stand(b,0,0,-.141,width,h,.293,dark)
+  for(let j=0;j<3;j++){
+    const low=y+j*dy
+    for(let side=0;side<count;side++){
+      const x=(side-.5*(count-1))*dx
+      const g=104*(((i>>>4)+side*2+j*3)%5)
+      const top=61.3+22.5*((i+j+side*3)%6)
+      sample(b,x-dx*.5,x+dx*.5,low,low+dy,-.133,1,g+2,top,Math.min(510,g+101),top+22.5)
+    }
+    stand(b,0,low-.029,-.056,width,.033,.096,tint)
+    const x=width*.104*((i+j*3)%7-3)
+    panel(b,x,low-.029,-.052,.142,.058,j===1?enamel:0xeeda83)
+    panel(b,x,low-.018,-.049,.084,.009,ink)
+  }
+  stand(b,0,h,-.081,width+.023,.035,.354,tint)
+}
+
 export function stockWindow(b,width,height,stock,seed,main,label){
   if(!stock&&label.detail==='laundry')laundry(b,width,seed)
   else if(!stock)bakeCase(b,width,0,seed,label.detail!=='butcher')
+  else if(stock===1&&label?.k===2&&/^(convenience|dairy)$/.test(label.detail)){
+    if(main&&/\bflowers?\b/i.test(label.name))flowerStand(b,Math.min(1.498,width),seed,true)
+    else if(main&&seed%4!==2||!main&&seed%4===1)cooler(b,width,height,seed)
+    else grocerStand(b,width,seed)
+  }
   else if(stock===5)frames(b,width,seed,main)
   else if(stock>=25)diningWindow(b,width,height,stock,seed,main)
   else if(stock===3||stock===2&&(!main||seed%3===1))counterSeat(b,width,height,stock,seed)

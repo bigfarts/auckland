@@ -67,7 +67,7 @@ export function flatEntryGlass(b,left,right,entry,count,base,head,z,stock,salt,g
 
 export function entryGlass(b,q,left,right,entry,count,base,top,head,stock,salt,glass,frame,cases){
   const size=(right-left)/count
-  const {bevel:t,depth:d}=q
+  const {bevel:t,depth:d}=q||{bevel:0,depth:0}
   const l=left+entry*size,r=l+size,x=l+t,v=r-t
   // Spare UV lanes retain each vertex's depth in centimetres and identify
   // the entrance bay. This keeps counters aligned across angled returns.
@@ -89,6 +89,10 @@ export function entryGlass(b,q,left,right,entry,count,base,top,head,stock,salt,g
   const west=cases?.[0]??z,east=cases?.[1]??z
   field(left,l,base,head,west,west,west<z)
   field(r,right,base,head,east,east,east<z)
+  if(!q){
+    field(l,r,base,head,z,z)
+    return {width:size,shift:0}
+  }
   field(x,v,base,ceiling,rear,rear)
   field(l,x,base,ceiling,z,rear)
   field(v,r,base,ceiling,rear,z)

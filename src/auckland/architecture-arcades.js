@@ -1,6 +1,7 @@
 import {clamp,hash,within} from './world.js'
 import {shade} from '../mesh.js'
 import {shopBays,shopNumbers} from './architecture-tenancies.js'
+import {pairShopNumbers} from './architecture-shop-numbers.js'
 import {parkingFront,courtDoors} from './architecture-shop-aisle.js'
 import {orientShops,streetDirectory,directories,diningStock,wallCustomer,streetBays,signJoints,shopCourt,laneShop} from './architecture-shop-orientation.js'
 import {displayGrid,entryBay,thresholdBase} from './architecture-shop-entry.js'
@@ -9,7 +10,7 @@ import {windowDisplays} from './architecture-window-display.js'
 import {displayGlass} from './architecture-showroom-room.js'
 import {showroomKind} from './architecture-showroom-plan.js'
 import {printWindow} from './architecture-shop-print.js'
-import {awningLining,shopKick,kickColour} from './architecture-shop-fittings.js'
+import {awningLining,shopKick,kickColour,civicTrim,dairyTrim} from './architecture-shop-fittings.js'
 import {lobbyPlan} from './architecture-lobby-plan.js'
 import {apartmentLobby} from './architecture-lobby.js'
 import {topLight,tileBase} from './architecture-shop-cornice.js'
@@ -150,8 +151,10 @@ export function arcades(b,m,lines,p,reserved=[]){
     title.label={name:p.title,detail:'building'}
   }
   if(title&&p.suite)title.primary=true
-  if(labels.length&&!reserved.length&&!p.special&&!p.suite&&!p.distributed)
+  if(labels.length&&!reserved.length&&!p.special&&!p.suite&&!p.distributed){
     courtDoors(b,m,lines,p,labels,result,inventory)
+    pairShopNumbers(b.region,m,p,result,labels)
+  }
   if(labels.length&&!p.distributed)signJoints(result,lines)
   if(p.suite){
     lobbyPlan(b,m,p,result,lines)
@@ -253,7 +256,7 @@ function stile(b,x,y,h,w,z,col){
   if(!b.level)rib(b,x,y,h,w,z,col)
   else board(b,x-w*.5,x+w*.5,y,h,z,col)
 }
-function door(b,x,base,head,w,metal,sign,letter,name,seed,number){
+function door(b,x,base,head,w,metal,sign,letter,name,seed,number,plate){
   const l=x-w*.5,r=x+w*.5
   bar(b,l,r,base+.063,.126,.19,metal)
   bar(b,l,r,head,.096,.185,metal)
@@ -266,8 +269,11 @@ function door(b,x,base,head,w,metal,sign,letter,name,seed,number){
   for(const v of [.812,1.243])b.pipe([handle,base+v,.084],[handle,base+v,.227],.014,0xbeb69d,'metal',.014,5,false)
   const other=x-hinge*(w*.5-.114)
   board(b,other-.084,other+.084,head-.126,head-.042,.17,metal)
-  if(number&&head-base>1.927&&w>.79){
+  // Short commercial openings can leave 1.924 m below the transom.
+  // Check measured plates against the top of the lower vinyl name.
+  if(number&&w>.79&&(plate?head-.183-.085>base+1.582+.055+.014:head-base>1.927)){
     const y=head-.183,width=.113+number.length*.079
+    if(plate)civicTrim(b,x,y,width)
     board(b,x-width*.5,x+width*.5,y-.078,y+.078,.091,0x232a2a)
     b.label(number,x,y,.095,width-.033,.137,0xf4efda,0x232a2a,'number')
   }
@@ -309,10 +315,10 @@ function blade(b,x,y,z,d,bg,fg,name){
     b.at(x+side*.049,lo,z,side*Math.PI*.5,()=>b.label(name,0,0,0,d*.948,.237,fg,bg,'shopfront'))
   }
 }
-function fasciaPanel(b,t,w,y,ht,z,boardCol,sign,letter,label,seed,large,unit){
+function fasciaPanel(b,t,w,y,ht,z,boardCol,sign,letter,label,seed,large,unit,dairy){
   const l=t-w*.5,r=t+w*.5
   const alpha=boardCol===sign
-  const tall=!!label&&alpha&&seed%5===1&&ht>.398&&w>4.318
+  const tall=!dairy&&!!label&&alpha&&seed%5===1&&ht>.398&&w>4.318
   const y0=y-ht*.5,y1=y+ht*.5
   const front=z+.072
   // Dark lettering is cut out of a larger backlit fascia. Draw the
@@ -333,14 +339,16 @@ function fasciaPanel(b,t,w,y,ht,z,boardCol,sign,letter,label,seed,large,unit){
   }
   if(!label||b.level===2)return
   const name=label.name
-  const height=ht*(tall?.958:.866)
   const start=l+(unit.mitreLeft?unit.mitreLeft*front+.052:0)
   const end=r-(unit.mitreRight?unit.mitreRight*front+.052:0)
   const free=end-start
   if(free<.833)return
-  const width=clamp(name.length*height*(large?.504:.461)+.188,.739,free*.91)
-  const shifted=!large&&free-width>1.487&&seed%7===6
+  const enamel=dairy&&alpha
+  const height=enamel?Math.min(ht*.941,free*.91/(.386*name.length)):ht*(tall?.958:.866)
+  const width=clamp(name.length*height*(enamel?.551:large?.504:.461)+.188,.739,free*.91)
+  const shifted=!enamel&&!large&&free-width>1.487&&seed%7===6
   const anchor=shifted?start+.431+width*.5:.5*(start+end)
+  if(!b.level&&enamel)dairyTrim(b,start,end,y0,y1,front,width,letter,sign,seed)
   const plaque=!alpha||tall
   if(plaque){
     const margin=tall?.154:.089
@@ -390,6 +398,9 @@ export function display(b,unit,cap,low,p,a,k,room=false,wall){
   const shop=a.retail||!!label
   const [sign,letter]=unit.sign||palette(label,seed)
   const stock=unit.stock??(unit.above&&!label?17:inventory(label,shop,seed))
+  const dairy=stock===1&&label?.k===2&&/^(convenience|dairy)$/.test(label.detail)&&
+    (p.kind===4||p.kind===5)&&!p.role&&!p.suite&&!p.special&&!p.hall&&!p.distributed&&
+    unit.access&&w<=14&&a.retail
   const heritage=p.podium===4||p.podium===8
   const dark=heritage?0x392d24:0x272c2f
   const metal=a.frame??((seed&1)||!shop?p.trim:heritage?0x503e30:0x7d8081)
@@ -402,7 +413,7 @@ export function display(b,unit,cap,low,p,a,k,room=false,wall){
   // Below door height a low return can only take a display window.
   const doors=unit.access!==false&&(!lowTenant||h>=2.026)&&(shop||!!label||k===Math.floor(a.units.length*.5))
   const frame=head-base
-  const sill=base+(shop?heritage&&seed%3===1?.436:.183:.279)
+  const sill=base+(dairy?seed%3===1?.336:.259:shop?heritage&&seed%3===1?.436:.183:.279)
   const plinth=wall&&shopPlinth(b,wall,grid,base,sill,head,low)
   const down=plinth?.foot??base-.44
   const split=base+Math.min(2.173,frame-(short?.031:.116))
@@ -418,8 +429,11 @@ export function display(b,unit,cap,low,p,a,k,room=false,wall){
     }
   }
   const portal=portalPlan(b,p,span,frame,seed,room&&doors&&shop)
-  const cases=portal&&windowDisplays(b,unit,grid,entry,stock,seed,sill,head,metal)
-  const glass=portal&&entryGlass(b,portal,left,right,entry,count,base,split,head,stock,(seed>>>8)&1023,dark,metal,cases)
+  // A short lintel can prevent a recessed entry while leaving full
+  // display windows either side. Preserve the surveyed flat entrance.
+  const flat=!portal&&dairy&&room&&doors&&frame>=2.037
+  const cases=(portal||flat)&&windowDisplays(b,unit,grid,entry,stock,seed,sill,head,metal)
+  const glass=(portal||cases)&&entryGlass(b,portal,left,right,entry,count,base,split,head,stock,(seed>>>8)&1023,dark,metal,cases)
   if(!glass){
     if(unit.showroom)displayGlass(b,left,right,base,head,.067)
     else if(doors&&entry<7&&count<64)
@@ -436,7 +450,7 @@ export function display(b,unit,cap,low,p,a,k,room=false,wall){
     const inset={left,right,base,head,z:.073}
     const rail=frame>2.43&&(heritage||seed%5!==1)
     const barHeight=base+Math.min(frame-.169,seed%6===4?2.46:split-base)
-    const corner=stock===1&&p.role==='corner'
+    const corner=dairy||stock===1&&p.role==='corner'
     const fasciaColour=corner?kickColour(seed):stock===5||stock===7?0xc0c4b9:dark
     const tiled=p.characterRow?seed%4!==2:heritage&&seed%5===1
     const estate=label&&(/estate|realty|barfoot|harcourts|bayleys|ray white|LJ Hooker|Harcourts/i.test(label.name)||label.detail==='estate_agent')
@@ -446,17 +460,17 @@ export function display(b,unit,cap,low,p,a,k,room=false,wall){
       recess(b,inset,l,base+frame*.5,.074,frame,.079,.494)
       if(p.characterRow&&detail&&rail&&shop)topLight(b,l+.033,r-.034,barHeight+.023,head-.084,p,seed)
       if(doors&&i===entry){
-        const opening=()=>door(b,x,base,split,glass?.width||span,metal,sign,letter,label?.name,seed,unit.number)
+        const opening=()=>door(b,x,base,split,glass?.width||span,metal,sign,letter,label?.name,seed,unit.number,unit.plate)
         if(glass)b.at(0,0,-glass.shift,0,opening)
         else opening()
         continue
       }
       const top=plinth?.tops?.[i]??sill
       const kick=base+(top-sill)
-      board(b,l,r,toe,top,.177,tiled?shade(sign,.637):fasciaColour,.489)
+      board(b,l,r,toe,top,.177,tiled&&!dairy?shade(sign,.637):fasciaColour,.489)
       if(!detail)continue
       bar(b,l+.023,r-.023,top,.052,.232,metal)
-      const occupied=printWindow(b,l,r,base,barHeight,seed,unit,stock,estate,i,entry,count,sign,metal)
+      const occupied=printWindow(b,l,r,base,barHeight,seed,unit,stock,estate,i,entry,count,sign,metal,top)
       if(corner)shopKick(b,l+.004,r-.004,kick,top,seed)
       else if(tiled&&p.characterRow)tileBase(b,l+.006,r-.006,kick,top,seed)
       else if(tiled){
@@ -493,7 +507,9 @@ export function display(b,unit,cap,low,p,a,k,room=false,wall){
   }
   if(!canopy&&!label)return
   const projection=canopy?depth:.194
-  const fasciaH=a.thickness??clamp(h*.134,.36,.666)
+  const ordinary=clamp(h*.134,.36,.666)
+  const fasciaH=a.thickness??(dairy&&!a.sheltered&&canopy?
+    Math.max(ordinary,Math.min(cap-head-.035,.491+.023*(seed%4))):ordinary)
   const y=head+.014+fasciaH*.48
   const finish=a.board??(shop||label?sign:metal)
   const mask={left:t-w*.5,right:t+w*.5,base:down,head:cap,z:.126}
@@ -501,7 +517,7 @@ export function display(b,unit,cap,low,p,a,k,room=false,wall){
   const l=t-w*.5,r=t+w*.5
   b.face('paint',metal,[l,head+.121,projection],[r,head+.121,projection],[r,head+.121,0],[l,head+.121,0])
   b.face('paint',0xbebbad,[l,head-.029,0],[r,head-.029,0],[r,head-.029,projection],[l,head-.029,projection],null,[.398,.398,.941,.941])
-  fasciaPanel(b,t,w-.008,y,fasciaH,projection,finish,sign,letter,label,seed,a.distributed,unit)
+  fasciaPanel(b,t,w-.008,y,fasciaH,projection,finish,sign,letter,label,seed,a.distributed,unit,dairy)
   if(!canopy||b.level>=2)return
   if(a.sheltered&&cap>y+fasciaH*.5)
     board(b,l,r,y+fasciaH*.5,cap,projection,p.body)

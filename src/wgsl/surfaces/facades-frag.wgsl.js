@@ -2119,6 +2119,17 @@ ${Shading.distanceFade}
                     }
                 }
             }
+            if (stock == 1f) {
+                // Five 104 px shelf bays share the grocery tile. Pick a
+                // stable order per store, preserving upright lettering and
+                // continuity over the door and both recessed returns.
+                let rack = 5f * backUV.x;
+                let stride = 1f + floor(4f * fract(salt * 0.317839f));
+                let position = floor(rack) * stride + floor(key * 5f);
+                let sourceBay = position - 5f * floor(position * 0.2f);
+                let extent = select(104f, 96f, sourceBay > 3.5f);
+                backUV.x = (104f * sourceBay + 1.9f + (extent - 3.8f) * fract(rack)) / 512f;
+            }
             let rear = fittings(stock, backUV);
             var frontTile: f32;
             if (form >= 24f) {

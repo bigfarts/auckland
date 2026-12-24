@@ -76,14 +76,19 @@ function tapedCard(b,id,x,y,w,tilt){
     b.face(material,col,point(l,a,d),point(r,a,d),point(r,h,d),point(l,h,d),uv)
   }
   const a=w*.5,t=w*.75
-  patch('paint',0xd8d2b9,-a-.006,a+.006,-t-.007,t+.007,z)
-  patch('archPrint',white,-a,a,-t,t,z+.0028,printUV(id))
+  const worn=id%3===1
+  patch('paint',worn?0xd8d2b9:0xf1eddd,-a-.008,a+.008,-t-.011,t+.012,z)
+  patch('archPrint',worn?0xe8dfce:white,-a,a,-t,t,z+.0028,printUV(id))
   for(const u of [-a+.034,a-.034]){
     patch('paint',0xc8bc92,u-.023,u+.023,t-.012,t+.018,z+.0043)
   }
+  if(worn){
+    patch('paint',0xc3b997,-.021,.023,-t-.017,-t+.014,z+.0043)
+    patch('paint',0xcabda3,a-.004,a+.006,-t-.007,t-.006,z+.0043)
+  }
 }
 
-function dairyWindow(b,l,r,base,head,seed,i,entry,count){
+function dairyWindow(b,l,r,base,head,seed,i,entry,count,sill){
   const gap=Math.abs(entry-i),wide=r-l
   if(count>8&&gap>3||gap>1&&i>0&&i<count-1)return false
   const key=(seed>>>8)+i*5
@@ -92,20 +97,26 @@ function dairyWindow(b,l,r,base,head,seed,i,entry,count){
   const order=i===entry-1?0:i===entry+1?1:i===0?2:3
   const art=j=>48+(((seed>>>8)+(order*2+j)*3)%8)
   const side=i-entry>0?1:-1
-  const w=Math.min(wide*.419,key%3===0?.447:.382)
+  const single=wide<1.24||key%3===2
+  const w=Math.min(wide*(single?.514:.398),single?.568:key%3===0?.482:.417)
   const x=(l+r)*.5
-  const lean=.004*(key%9-4)
+  const lean=.006*(key%9-4)
+  const low=Math.max(base+.506,sill+.081)
+  function notice(j,x,y,w,lean){
+    const min=low+w*.75,max=head-.084-w*.75
+    if(min<=max)tapedCard(b,art(j),x,clamp(y,min,max),w,lean)
+  }
   if(gap===1){
-    const u=x-side*(wide-w)*.251
+    const u=x-side*(wide-w)*(single?.154:.308)
     const y=Math.min(base+1.538,head-.126-w*.75)
-    tapedCard(b,art(0),u,y,w,lean)
-    if(wide>1.147&&key%3!==2)tapedCard(b,art(1),u+side*(w+.061),y-.086,w*.76,-lean*.657)
+    notice(0,u,y,w,lean)
+    if(!single)notice(1,u+side*(w+.049),y-.086,w*.76,-lean*.657)
   }else{
-    const n=wide>1.189&&key%3===1?2:1
+    const n=wide>1.246&&key%3===1?2:1
     for(let j=0;j<n;j++){
-      const u=x+side*((j-.5*(n-1))*(w+.091)+.103)
-      const y=base+.765+.009*j
-      tapedCard(b,art(j),u,y,w*.68,lean+.002*j)
+      const u=x+side*((j-.5*(n-1))*(w+.084)+.076)
+      const y=base+.867+.016*j
+      notice(j,u,y,w*.747,lean+.002*j)
     }
   }
   return false
@@ -208,10 +219,13 @@ function rim(b,x,y,width,col){
   b.face('paint',col,[l,a,f],[r,a,f],[r,a,z],[l,a,z])
 }
 
-export function printWindow(b,l,r,base,head,seed,unit,stock,estate,i,entry,count,sign,frame){
+export function printWindow(b,l,r,base,head,seed,unit,stock,estate,i,entry,count,sign,frame,sill=base){
   const gap=Math.abs(i-entry)
   if(estate)return gap<=2&&listings(b,l,r,base,head,i,seed,sign)
-  if(i===entry||r-l<.71||head-base<1.933)return false
+  if(i===entry||r-l<.71)return false
+  if(stock===1&&unit.label?.detail==='convenience'&&head-base>=1.782)
+    return dairyWindow(b,l,r,base,head,seed,i,entry,count,sill)
+  if(head-base<1.933)return false
   const design=(seed>>>8)%7
   if(!unit.label){
     // An unassigned shopping bay can have unlettered safety film.
@@ -221,8 +235,8 @@ export function printWindow(b,l,r,base,head,seed,unit,stock,estate,i,entry,count
     return film(b,l,r,base,head,seed,kind,frame)
   }
   const {name='',detail=''}=unit.label
-  if(stock===1&&(detail==='convenience'||/\b(?:dairy|dairies|superette|mini mart|convenience store)\b/i.test(name)))
-    return dairyWindow(b,l,r,base,head,seed,i,entry,count)
+  if(stock===1&&/\b(?:dairy|dairies|superette|mini mart|convenience store)\b/i.test(name))
+    return dairyWindow(b,l,r,base,head,seed,i,entry,count,sill)
   const clinic=/^(?:doctors?|dentist|clinic|massage|physiotherapist|healthcare|podiatrist)$/.test(detail)||
     stock===5&&/\b(?:dentists?|dental|medical|massage|physio|clinic|doctors?)\b/i.test(name)
   if(clinic)return film(b,l,r,base,head,seed,'private',sign)

@@ -10,6 +10,49 @@ function front(b,l,r,a,c,z,tone,v=.86){
   b.face('paint',tone,[l,a,z],[r,a,z],[r,c,z],[l,c,z],null,[v,v,1,1])
 }
 
+// A small enamel plate is fixed to the door leaf, including when the
+// entry is recessed behind the adjacent shop windows. Allow for a dark
+// return and the two through-fixings at opposite ends of the plate.
+export function civicTrim(b,x,y,w){
+  const l=x-w*.5,r=x+w*.5
+  front(b,l-.011,r+.011,y-.095,y+.084,.081,0x353836)
+  front(b,l-.009,r+.009,y-.085,y+.085,.086,0xc1bcaa)
+  for(const u of [l+.008,r-.008]){
+    front(b,u-.005,u+.005,y-.006,y+.006,.097,aluminium)
+  }
+}
+
+// Sheet metal returns, slip joints and retaining strips on a small
+// neighbourhood shop lightbox. Leave the middle clear for the one
+// mapped name. No additional supplier names, prices or logos.
+export function dairyTrim(b,l,r,low,high,z,span,ink,colour,seed){
+  const ht=high-low
+  const width=r-l
+  if(width<1.78||ht<.277)return
+  const edge=shade(colour,.554)
+  const metal=seed&1?aluminium:shade(colour,.793)
+  const border=seed%3===1?ink:metal
+  const rail=Math.min(.039,ht*.067)
+  front(b,l,r,high-rail-.009,high-rail,z+.009,edge)
+  front(b,l,r,high-rail,high,z+.012,metal)
+  front(b,l,r,low,low+rail,z+.012,border)
+  front(b,l,r,low-.016,low,z+.008,edge)
+  const n=Math.ceil(width/2.45)
+  for(let j=1;j<n;j++){
+    const x=l+width*j/n
+    front(b,x-.004,x+.005,low+rail,high-rail,z+.003,shade(colour,.727))
+    front(b,x-.014,x+.014,high-rail,high,z+.016,edge)
+  }
+  const gap=(width-span)*.5
+  if(gap<.355||seed%4===2)return
+  const stripe=seed%3===1?.118:.183
+  for(const a of [l+.053,r-gap+.105]){
+    const end=a+gap-.158
+    front(b,a,end,low+ht*stripe,low+ht*(stripe+.062),z+.008,ink)
+    if(seed%3)front(b,a,end,low+ht*(stripe+.088),low+ht*(stripe+.11),z+.008,ink)
+  }
+}
+
 export function kickColour(seed){
   return palette[(seed>>>13)%palette.length]
 }
