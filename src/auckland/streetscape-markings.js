@@ -1,3 +1,4 @@
+import {controlCentre} from './streetscape-control-line.js'
 // World-space road paint. Use the same directed approaches as the traffic
 // graph. Positive local y is back up the approach and x < 0 is the near lane.
 import {edenBreaks,edenMedians,edenMedian,edenPitch,edenPanels,edenRoad,edenHydrant,medianSpacing} from './streetscape-eden.js'
@@ -461,11 +462,14 @@ function approach(g,b,a,clear){
   const gate=kind==='signal',one=flags&1,urban=flags&128
   const road=lanesAcross(width,n,flags,e.name,e.id)
   const {count:total,median,left:edge}=road
-  const left=-edge+.17,right=one?edge-.17:-median
+  // Reuse the same measured centre in the erase and paint passes.
+  if(clear)a.observed=controlCentre(b.region,a)
+  const centre=a.observed
+  const left=-edge+.17,right=centre??(one?edge-.17:-median)
   const turns=gate&&a.j.branch&&length>11.3&&!measured&&surveyedTurns(e)
   const count=turns?turnCount(turns):one?n:Math.max(1,Math.floor(total*.5))
   const lane=turns?turnPitch(road,count):road.pitch
-  const inside=one?total*.5*lane:-median
+  const inside=one?total*.5*lane:-median+(centre??0)*.5
   const stop=kind==='stop'
   const permitted=Math.min(urban?25:39,length-.07)
   const along=(col,x,w,len=permitted,dash,from=0)=>{
@@ -475,7 +479,7 @@ function approach(g,b,a,clear){
     // Clear only on our half. A slight overlap permits the new solid
     // centre to replace the dashed edge, even on a sloping curve.
     if(gate)along(tar,0,width-.24,.07,[],-distance)
-    if(!one&&!median)along(tar,0,1.026)
+    if(!one&&!median&&centre==null)along(tar,0,1.026)
     if(count>1)along(tar,(left+right)*.5,right-left-.49,Math.min(permitted,15))
     return
   }
@@ -488,7 +492,7 @@ function approach(g,b,a,clear){
   }
   const thick=urban?.324:.45
   place(0,()=>mark(g,stop?yellow:white,left,-thick*.5,right-left,thick))
-  if(!one&&!median&&permitted>.4)along(white,0,.116)
+  if(!one&&!median&&centre==null&&permitted>.4)along(white,0,.116)
   for(let i=0;i<count;i++){
     const x=inside-(i+.5)*lane
     if(i>0){
