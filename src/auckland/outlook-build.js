@@ -6,7 +6,7 @@ import {setbackRecord} from './architecture-setback-plan.js'
 import {setbackRoof,setbackWall} from './architecture-setback-roof.js'
 import {tierRecord} from './architecture-tier-plan.js'
 import {tierRoof,closeTier} from './architecture-tier-roof.js'
-import {adjustPackedEaves} from './architecture-eaves.js'
+import {adjustPackedEaves,adjustPackedSheds} from './architecture-eaves.js'
 import {correctSheds,oldOutbuilding} from './architecture-shed-far.js'
 import {serviceOutlook} from './architecture-service-far.js'
 import {recoverRoof} from './architecture-recovery.js'
@@ -406,6 +406,8 @@ function unpack(i,j,b){
     uv[k*2]=p[12*n+k]|p[13*n+k]<<8
     uv[k*2+1]=p[14*n+k]|p[15*n+k]<<8
   }
+  // Fit measured flat sheds before the steep-gable fallback.
+  adjustPackedSheds(i,j,p,n,position,uv,rows)
   correctSheds(position,p,n)
   adjustPackedEaves(i,j,p,n,position,uv,rows)
   finishPackedRoofs(i,j,p,n,len,colour,uv,rows)

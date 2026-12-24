@@ -1,8 +1,10 @@
-// Both views retain the original footprint, ground level and ridge direction.
+// Both views retain the original footprint and ground level. Ordinary
+// eave fits also retain the ridge direction.
 // A measured plane, a changed foundation or a new building record takes
 // precedence over the height fit. Nothing modifies the shared street atlas.
 import {shapeHash} from './architecture-clearance.js'
 import {structureStamp} from './architecture-plan-stamp.js'
+import {flatShedPages} from './architecture-flat-shed-data.js'
 import {eavePages} from './architecture-eaves-data.js'
 
 export function eaveStamp(r){
@@ -14,9 +16,10 @@ export function eaveStamp(r){
 // A sheet typically has only a handful of corrections. Keep the encoded
 // collection compact and unpack only the pages in the active neighbourhood.
 const cache=new Map()
-function page(i,j){
-  const key=i+'_'+j
-  const source=eavePages[key]
+function page(i,j,flats=false){
+  const tile=i+'_'+j
+  const key=flats?'flat'+tile:tile
+  const source=(flats?flatShedPages:eavePages)[tile]
   if(!source)return
   let records=cache.get(key)
   if(records)return records
@@ -48,6 +51,25 @@ function page(i,j){
   if(cache.size>=24)cache.delete(cache.keys().next().value)
   cache.set(key,records)
   return records
+}
+
+// Low ancillary roofs can inherit a steep gable from returns on nearby
+// trees. Apply the measured low plane to all workers on the same page.
+export function flatSheds(i,j){
+  return page(i,j,true)
+}
+
+export function applyFlatSheds(i,j,rows){
+  const fits=flatSheds(i,j)
+  if(!fits)return
+  for(const r of rows){
+    if(r[6]!==9||r.length!==9)continue
+    const q=fits.get(r[0])
+    if(!q||eaveStamp(r)!==q.stamp)continue
+    r[3]+=q.wall
+    r[4]+=q.peak
+    r[8]=0
+  }
 }
 
 export function surveyedEaves(sheet,r){
@@ -102,7 +124,14 @@ export function fitPackedEaves(q,p,n,position,uv){
 }
 
 export function adjustPackedEaves(i,j,p,n,position,uv,replaced,audit){
-  const data=page(i,j)
+  return fitPage(page(i,j),p,n,position,uv,replaced,audit)
+}
+
+export function adjustPackedSheds(i,j,p,n,position,uv,replaced){
+  return fitPage(flatSheds(i,j),p,n,position,uv,replaced)
+}
+
+function fitPage(data,p,n,position,uv,replaced,audit){
   if(!data)return 0
   let changed=0
   for(const q of data.values()){

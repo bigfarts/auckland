@@ -258,7 +258,7 @@ function packed(key){
     position[3*k+2]=short(p,n,4,k)
     uv[2*k+1]=short(p,n,14,k)
   }
-  correctSheds(position,p,n)
+  if(task!=='flat-sheds')correctSheds(position,p,n)
   return {i,j,n,p,prior,position,uv}
 }
 
@@ -363,3 +363,7 @@ function align(){
   console.log({count,pages:result.length,bytes:text.length,maxDrift,reject})
 }
 if(task==='align')align()
+if(task==='flat-sheds'){
+  const {registerFlatSheds}=await import('./register-flat-sheds.mjs')
+  registerFlatSheds({district,packRoofs,packed,contiguous,checkOpenings,encode,work})
+}

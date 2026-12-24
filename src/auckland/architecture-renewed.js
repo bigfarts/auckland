@@ -4,6 +4,7 @@
 import {canopyCRC as positionCRC} from './canopy-changes.js'
 import {renewedPages} from './architecture-renewed-data.js'
 import {residualPages} from './architecture-residual-data.js'
+import {applyFlatSheds} from './architecture-eaves.js'
 import {structureStamp} from './architecture-plan-stamp.js'
 import {shapeHash} from './architecture-clearance.js'
 import {readRegistration} from './architecture-infill.js'
@@ -53,6 +54,7 @@ export function installSites(i,j,rows){
   replaceSites(rows,page(renewedPages[key]))
   // Aerial fits are checked against the inventory after mapped changes.
   replaceSites(rows,page(residualPages[key]))
+  applyFlatSheds(i,j,rows)
 }
 
 function replaceSites(rows,data){
