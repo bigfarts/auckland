@@ -9,6 +9,8 @@ import {corners,edges,eaveCorners,ridge,roof,fascia,pitchStations,houseWall,hous
 import {spoutPlan,outlet,finishSpouting} from './architecture-spouting.js'
 import {setbackRecord} from './architecture-setback-plan.js'
 import {setbackRoof,setbackWall} from './architecture-setback-roof.js'
+import {measuredRow} from './architecture-row-pitch.js'
+import {drawFold} from './architecture-folds.js'
 import {bandSurvey} from './architecture-band-plan.js'
 import {bandResidence} from './architecture-band-front.js'
 import {tierRecord} from './architecture-tier-plan.js'
@@ -579,10 +581,12 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   if(bands)return bandResidence(b,m,bands,layout||frontage(b,m,lines),p,outline,lines,low)
   const tiers=under==null&&tierRecord(m,outline)
   const cap=under==null&&!tiers?setbackRecord(m,outline):null
-  const wallLevel=cap?.low.wall??houseWall(r,outline,lines),rise=housePeak(r,outline,lines)
+  const folded=under==null&&!cap&&!tiers&&measuredRow(m)
+  const wallLevel=folded?folded.wall-low:cap?.low.wall??houseWall(r,outline,lines),rise=housePeak(r,outline,lines)
   const voids=tiers?null:(r[11]||[]).map(q=>corners(q,s))
-  const drop=tiers||cap?0:eaveDrop(r)
-  const roofline=cap?setbackRoof(b,cap,outline,lines,low,r[8],p.roof,p.skin):
+  const drop=tiers||cap||folded?0:eaveDrop(r)
+  const roofline=folded?drawFold(b,m,outline,lines,folded,p.roof):
+    cap?setbackRoof(b,cap,outline,lines,low,r[8],p.roof,p.skin):
     tiers?tierRoof(b,tiers,outline,low,r[8],p.roof,p.skin):
     roof(b,outline,voids,lines,low+wallLevel,low+rise,r[8],p.roof,full,p.skin,r[12],outline,drop,nativeRoofs[m.id])
   rooftopSolar(b,m,roofline)
@@ -608,7 +612,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const projection=p.modern?.209:p.shed?.14:p.craft?.508:p.cottage?.453:p.old?.366:.392
   if(tiers)closeTier(b,roofline,low,p,roofline.style?projection:.088)
   const course=full&&p.material==='siding'?gableCourse(p):null
-  const overhang=tiers||cap?null:layout&&shelter(m,b.region,lines,layout)
+  const overhang=tiers||cap||folded?null:layout&&shelter(m,b.region,lines,layout)
   if(overhang)soffit(b,p,overhang,roofline.wall)
   let shortEaves
   const water=spoutPlan(p,b.level)
@@ -736,7 +740,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   finishSpouting(b,water)
   if(shortEaves)eaveStops(b,sides,roofline,shortEaves,projection,p)
   if(voids?.length)for(const ring of voids)courtyard(b,ring,p,low,roofline)
-  if((r===m.r&&source.r[8])||r[13]?.length)chimney(b,m,lines,roofline.setback?.top??roofline,baseFinish)
+  if(!folded&&((r===m.r&&source.r[8])||r[13]?.length))chimney(b,m,lines,roofline.setback?.top??roofline,baseFinish)
   upperReturn(b,m,p,front,low,wallLevel,roofline)
 }
 

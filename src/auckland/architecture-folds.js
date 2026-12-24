@@ -116,7 +116,10 @@ function strips(b,h,ring,tone){
 
 export function foldedRoof(b,m,ring,lines,wall,peak,colour,section=null){
   const h=ridgePlan(m,wall,peak,section)
-  if(!h)return
+  if(h)return drawFold(b,m,ring,lines,h,colour)
+}
+
+export function drawFold(b,m,ring,lines,h,colour){
   h.colour=colour
   if(h.nursery){
     const q=glassFrame(h,ring)

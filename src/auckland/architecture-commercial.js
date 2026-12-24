@@ -6,6 +6,8 @@ import {rooftop} from './architecture-rooftop.js'
 import {surveyedEaves} from './architecture-eaves.js'
 import {shade} from '../mesh.js'
 import {corners,edges,fascia} from './roofs.js'
+import {measuredRow} from './architecture-row-pitch.js'
+import {drawFold} from './architecture-folds.js'
 import {hallRoof} from './architecture-podium.js'
 import {upperFloors,towerSide,separated,podiumHeight} from './architecture-towerlines.js'
 import {upperFront} from './architecture-lobby-retail.js'
@@ -212,8 +214,9 @@ export function commercial(b,m,outline,lines,low,under,colour){
     }
   }
   const cutting=cuttingRoof(m)
-  const wall=cutting?cutting.wall-low:podiumHeight(p,wallDm*.1)
-  const top=cutting?cutting.top-low:wall+(topDm-wallDm)*.1
+  const folded=under==null&&!cutting&&measuredRow(m)
+  const wall=folded?folded.wall-low:cutting?cutting.wall-low:podiumHeight(p,wallDm*.1)
+  const top=folded?folded.peak-low:cutting?cutting.top-low:wall+(topDm-wallDm)*.1
   if(under==null&&kind===7&&schoolWings(b,m,outline,lines,low,p,colour))return
   if(station(b,m,p,outline,lines,low)){
     signature(b,p,low,[],true)
@@ -227,7 +230,8 @@ export function commercial(b,m,outline,lines,low,under,colour){
     outline=lines.map(e=>[e.x,e.z])
   }
   const kiwi=kiwiHotel(m,lines)
-  const height=kiwi?{wall:low+wall,top:low+top,style:0}:
+  const height=folded?drawFold(b,m,outline,lines,folded,colour):
+    kiwi?{wall:low+wall,top:low+top,style:0}:
     hallRoof(b,cutting?.m||m,outline,cutouts,lines,low+wall,low+top,cutting?.style??shape,colour,0,original)
   if(height.nursery)return rooftop(b,m,lines,outline,cutouts,height,[],low,p,true)
   if(kiwi)kiwiHotelMesh(b,lines)

@@ -3,6 +3,7 @@
 // on deep, irregular plans and roofs with a central courtyard.
 import * as T from '../../vendor/three/three.module.js'
 import {setbackRecord,setbackHeight} from './architecture-setback-plan.js'
+import {measuredRow} from './architecture-row-pitch.js'
 import {bandSurvey} from './architecture-band-plan.js'
 import {bandRoof} from './architecture-band-roof.js'
 import {tierRecord,tierHeight} from './architecture-tier-plan.js'
@@ -128,6 +129,8 @@ export function edgeLevel(e,skin){
 export function openingHeight(m,lines){
   const r=recoverRoof(m.r),peak=r[4]*.1
   const outline=lines.map(e=>[e.x,e.z])
+  const folded=measuredRow(m)
+  if(folded)return (x,z)=>folded(x,z)-r[2]*.1
   const bands=bandSurvey(r)
   if(bands){
     const height=bandRoof(null,bands,m.s,outline)

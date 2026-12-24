@@ -7,6 +7,8 @@ import {savageMemorial,oldSavage} from './savage-memorial.js'
 import {corners,edges,fascia,houseWall,housePeak,edgeLevel} from './roofs.js'
 import {setbackRecord} from './architecture-setback-plan.js'
 import {setbackRoof,setbackWall} from './architecture-setback-roof.js'
+import {measuredRow} from './architecture-row-pitch.js'
+import {drawFold} from './architecture-folds.js'
 import {bandSurvey} from './architecture-band-plan.js'
 import {bandRoof,closeBands} from './architecture-band-roof.js'
 import {tierRecord} from './architecture-tier-plan.js'
@@ -272,7 +274,8 @@ function building(b,s,r){
       return
     }
   }
-  const wall=museum?15.1:domestic?houseWall(r,outline,lines):podiumHeight(p,wallDm*.1)
+  const folded=under==null&&measuredRow(m,true)
+  const wall=folded?folded.wall-base:museum?15.1:domestic?houseWall(r,outline,lines):podiumHeight(p,wallDm*.1)
   const pitch=p.storey||(k===6?5.8:p.residential?3.181:3.563)
   const floors=domestic?clamp(n,1,Math.max(1,Math.floor(wall/2.383))):
     !p.storey&&n>0&&wall/n>2.52&&wall/n<4.7?n:Math.max(1,Math.round(wall/pitch))
@@ -283,7 +286,8 @@ function building(b,s,r){
   const tiers=domestic&&tierRecord(m,outline)
   const cap=domestic&&!tiers&&setbackRecord(m,outline)
   const bands=domestic&&bandSurvey(r)
-  const height=bands?bandRoof(b,bands,s,outline,lines,tint):cap?setbackRoof(b,cap,outline,lines,base,shape,tint):
+  const height=folded?drawFold(b,m,outline,lines,folded,tint):
+    bands?bandRoof(b,bands,s,outline,lines,tint):cap?setbackRoof(b,cap,outline,lines,base,shape,tint):
     tiers?tierRoof(b,tiers,outline,base,shape,tint):
     hallRoof(b,m,outline,voids,lines,base+wall,summit,museum?0:shape,museum?0x777778:tint)
   finishNativeRoof(id,firstRoof,b.vertices,b.colour,b.uv)
