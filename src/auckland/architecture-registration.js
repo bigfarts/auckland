@@ -2,6 +2,7 @@
 // walking sheet has a different outline, building class or fitted roof.
 // Register one exact span per building, regardless of how many of those
 // sources changed. Never discover a building from its new centre.
+import {renewOutlook} from './architecture-renewed.js'
 import {pavingRanges} from './architecture-paving-data.js'
 import {garageRanges} from './architecture-garage-row-data.js'
 import {laneRanges} from './architecture-lane-data.js'
@@ -39,7 +40,8 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const crowns=applyRanges(crownRanges[i+'_'+j],i,j,p,n,size,overhead)
   const lanes=applyRanges(laneRanges[i+'_'+j],i,j,p,n,size,crowns)
   const garages=applyRanges(garageRanges[i+'_'+j],i,j,p,n,size,lanes)
-  return applyRanges(pavingRanges[i+'_'+j],i,j,p,n,size,garages)
+  const paving=applyRanges(pavingRanges[i+'_'+j],i,j,p,n,size,garages)
+  return renewOutlook(i,j,p,n,size,paving)
 }
 
 function applyRanges(page,i,j,p,n,size,prior){

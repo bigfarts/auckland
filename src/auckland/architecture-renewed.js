@@ -1,0 +1,122 @@
+// A replacement is a whole site. Validate all previous footprints or
+// leave every one intact. The corrected homes keep their own mapped IDs.
+// Walking sheets and AKV2 pages arrive separately and check their own data.
+import {canopyCRC as positionCRC} from './canopy-changes.js'
+import {renewedPages} from './architecture-renewed-data.js'
+import {structureStamp} from './architecture-plan-stamp.js'
+import {shapeHash} from './architecture-clearance.js'
+import {readRegistration} from './architecture-infill.js'
+
+export function originalStamp(r){
+  if(!r||r.length!==9)return
+  let h=structureStamp(r)
+  for(let k=3;k<9;k++)h=Math.imul(h^r[k],16777619)
+  return h>>>0
+}
+
+// A completely unrepresented building has no old ID to test. Pin the
+// whole footprint inventory for additions while allowing new roof details.
+export function inventory(rows){
+  let h=2166136261
+  for(const r of rows){
+    h=Math.imul(h^r[0],16777619)
+    h=Math.imul(h^structureStamp(r),16777619)
+  }
+  return h>>>0
+}
+
+// An early mapped home replaced by a materially different development
+// is stronger age evidence than the style of its older neighbours.
+const developments=new WeakSet()
+export function newDevelopment(r){
+  return developments.has(r)
+}
+
+const cache=new Map()
+function page(i,j){
+  const source=renewedPages[i+'_'+j]
+  if(!source)return
+  if(!cache.has(source)){
+    if(cache.size>=24)cache.delete(cache.keys().next().value)
+    cache.set(source,readRegistration(source))
+  }
+  return cache.get(source)
+}
+
+export function formerSites(i,j){
+  const data=page(i,j)
+  return data?data.slice(2).flatMap(group=>group[0]):[]
+}
+
+export function installSites(i,j,rows){
+  const data=page(i,j)
+  if(!data)return
+  const source=new Map(rows.map(r=>[r[0],r]))
+  const replacements=new Map()
+  let extra
+  for(let k=2;k<data.length;k++){
+    const [previous,houses,recent,stamp]=data[k]
+    if(!previous.length&&inventory(rows)!==stamp)continue
+    if(previous.some(([id,,,,,stamp])=>originalStamp(source.get(id))!==stamp))continue
+    if(houses.some(r=>source.has(r[0])))continue
+    for(const [id] of previous)replacements.set(id,[])
+    const group=houses.map(r=>{
+      const q=r.slice(0,9)
+      q[1]=q[1].slice()
+      if(recent)developments.add(q)
+      return q
+    })
+    if(previous.length)replacements.set(previous[0][0],group)
+    else extra=group
+  }
+  if(!replacements.size&&!extra)return
+  const result=[]
+  for(const r of rows){
+    const group=replacements.get(r[0])
+    if(!group)result.push(r)
+    else result.push(...group)
+  }
+  if(extra)result.push(...extra)
+  rows.length=0
+  for(const r of result)rows.push(r)
+}
+
+function distant(r){
+  const q=r.slice(0,9)
+  const [tone,...paint]=r[9]
+  q[5]=tone
+  q[1]=q[1].slice()
+  if(paint.length)q[9]=paint
+  return q
+}
+
+export function renewOutlook(i,j,p,n,size,prior){
+  const data=page(i,j)
+  if(!data||n!==data[0]||size!==data[1])return prior
+  let rows
+  next:for(let k=2;k<data.length;k++){
+    const [previous,houses,,,checksum]=data[k]
+    if(!previous.length){
+      // No triangle is removed. Only append to the matching city page.
+      if(positionCRC(p.subarray(0,n*6))!==checksum)continue
+      rows??=prior?.slice()||[]
+      rows.push({first:n,end:n,r:distant(houses[0]),parts:houses.slice(1).map(distant)})
+      continue
+    }
+    for(const [,,first,count,digest] of previous){
+      const end=first+count
+      if(first<0||!count||end>n||shapeHash(p,n,first,count)!==digest||
+         prior?.some(q=>q.first<end&&q.end>first))continue next
+    }
+    // Remove each old span, then append the replacement group only
+    // once even when several buildings occupied this part of the site.
+    rows??=prior?.slice()||[]
+    for(let h=0;h<previous.length;h++){
+      const [,,first,count]=previous[h]
+      const change={first,end:first+count,r:h===0?distant(houses[0]):null}
+      if(h===0&&houses.length>1)change.parts=houses.slice(1).map(distant)
+      rows.push(change)
+    }
+  }
+  return rows?rows.sort((a,b)=>a.first-b.first):prior
+}

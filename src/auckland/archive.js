@@ -35,6 +35,7 @@ import structures from './structures.json' with {type:'json'}
 import {reviewed} from './architecture-clearance-data.js'
 import {applyGarageRows} from './architecture-garage-rows.js'
 import {applyReconciliation} from './architecture-reconcile.js'
+import {installSites} from './architecture-renewed.js'
 import {openPaving} from './architecture-paving.js'
 import {applyPrimaryRoofs} from './architecture-primary.js'
 import {applyHipEnds} from './architecture-hips.js'
@@ -267,6 +268,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   applyHipEnds(i,j,objects.b)
   applyPrimaryRoofs(i,j,objects.b)
   openPaving(i,j,objects)
+  installSites(i,j,objects.b)
   if(i===1&&j===-1)objects.b=objects.b.flatMap(r=>r[0]===skyWorld?splitBledisloe(r):[r])
   let mesh=null
   if(gradeData?.length){

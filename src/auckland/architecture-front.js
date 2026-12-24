@@ -8,6 +8,7 @@ import {localStock} from './architecture-stock.js'
 import garageSides from './architecture-garage-data.js'
 import {structureStamp} from './architecture-plan-stamp.js'
 import {adjoiningShells} from './architecture-opening-clearance.js'
+import {newDevelopment} from './architecture-renewed.js'
 import {garageRow} from './architecture-garage-rows.js'
 import {drivewayEntry} from './architecture-driveways.js'
 import {courtyardEntry} from './architecture-courts.js'
@@ -56,6 +57,7 @@ const ramp=(value,a,b)=>clamp((value-a)/(b-a),0,1)
 function period(m){
   const [, , ,wall,peak,,kind,n,style]=m.r
   if(kind===9)return 'shed'
+  if(newDevelopment(m.r))return kind===2?'terrace':'modern'
   if(n>3||wall>92||style===0&&wall>51)return 'modern'
   const r=noise(m.x,m.z,m.id+261),tile=noise(m.x,m.z,m.id+629)
   const q=evidence(m)
