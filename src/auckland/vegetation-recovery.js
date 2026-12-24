@@ -2,6 +2,7 @@
 // mask covered them. Keep one shared placement for street and skyline.
 import {canopyRows} from './architecture-crown-data.js'
 import {crowns} from './architecture-crowns.js'
+import {surveyCrowns} from './vegetation-classified.js'
 import {hash} from './world.js'
 import {absentSummits} from './vegetation-summits.js'
 
@@ -31,7 +32,7 @@ const pages=new Map()
 
 // Additional inferred cores carry the checked root coordinates only if
 // the crown centre lies over a path. Retain the measured tip in both LODs.
-for(const [u,v,h,rx,rz,y,bx,bz] of crowns.concat(canopyRows)){
+for(const [u,v,h,rx,rz,y,bx,bz] of crowns.concat(canopyRows,surveyCrowns)){
   const [x,z,g]=bases.get(u+','+v)??[bx??u,bz??v,y]
   const index=page(Math.floor(x/1200),Math.floor(z/1200))
   if(!pages.has(index))pages.set(index,[])
