@@ -3,6 +3,7 @@
 import {within} from './world-math.js'
 import {groundPlans} from './architecture-ground-data.js'
 import {plazaPlans,plazaUses} from './architecture-plaza-data.js'
+import {estatePlans} from './architecture-estate-data.js'
 import {pavingPlans} from './architecture-paving-data.js'
 import {laneFallback,laneStamp,structureStamp} from './architecture-plan-stamp.js'
 
@@ -27,6 +28,25 @@ export function openPaving(i,j,objects){
 export function openGround(i,j,objects){
   open(objects,groundPlans[i+'_'+j])
   openPlazas(i,j,objects)
+  clearEstates(i,j,objects)
+}
+
+// A former plan can now cross several parking spaces or an entire
+// residential street. Require its own unchanged fallback and the distinct
+// occupied neighbour that was checked in the same LiDAR and OSM surveys.
+function clearEstates(i,j,objects){
+  const page=estatePlans[i+'_'+j]
+  if(!page)return
+  for(const [id,stamp,kind,owner,digest,use,paths] of page){
+    const k=objects.b.findIndex(q=>q[0]===id)
+    if(k<0)continue
+    const r=objects.b[k]
+    if(!laneFallback(r,kind)||structureStamp(r)!==stamp)continue
+    if(objects.d?.some(([x,z])=>within(r[1],x,z,.1)))continue
+    if(paths&&!paths.every(([id,sig])=>objects.r?.some(q=>q[0]===id&&laneStamp(q)===sig)))continue
+    if(!objects.b.some(q=>q[0]===owner&&q[6]===use&&structureStamp(q)===digest))continue
+    objects.b.splice(k,1)
+  }
 }
 
 function openPlazas(i,j,objects){

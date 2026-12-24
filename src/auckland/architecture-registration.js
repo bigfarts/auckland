@@ -5,6 +5,7 @@
 import {renewOutlook} from './architecture-renewed.js'
 import {groundRanges} from './architecture-ground-data.js'
 import {plazaRanges} from './architecture-plaza-data.js'
+import {estateRanges} from './architecture-estate-data.js'
 import {pavingRanges} from './architecture-paving-data.js'
 import {garageRanges} from './architecture-garage-row-data.js'
 import {laneRanges} from './architecture-lane-data.js'
@@ -45,7 +46,8 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const paving=applyRanges(pavingRanges[i+'_'+j],i,j,p,n,size,garages)
   const sites=renewOutlook(i,j,p,n,size,paving)
   const ground=applyRanges(groundRanges[i+'_'+j],i,j,p,n,size,sites,true)
-  return applyRanges(plazaRanges[i+'_'+j],i,j,p,n,size,ground,true)
+  const plazas=applyRanges(plazaRanges[i+'_'+j],i,j,p,n,size,ground,true)
+  return applyRanges(estateRanges[i+'_'+j],i,j,p,n,size,plazas,true)
 }
 
 function applyRanges(page,i,j,p,n,size,prior,preserve=false){
