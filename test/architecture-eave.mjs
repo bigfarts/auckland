@@ -11,7 +11,7 @@ function read(key,kind){
   const path=new URL('../Auckland-data/'+kind+'/'+key+'.js',import.meta.url)
   return gunzipSync(Buffer.from(readFileSync(path,'utf8').split('"')[3],'base64'))
 }
-const totals={roofs:0,strips:0,seams:0,extraTriangles:0}
+const totals={roofs:0,strips:0,rolled:0,seams:0,extraTriangles:0}
 function check(r,s,level,skin,over,control=false){
   const outline=corners(r[1],s),walls=edges(outline)
   const colour=0x8d7263
@@ -21,7 +21,13 @@ function check(r,s,level,skin,over,control=false){
   function winding(a,b,c){
     return (b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2])
   }
-  const b={level,line(){},face(material,tone,a,d,c,f,uv){
+  function dot(a,b,c,n){
+    const x=(b[1]-a[1])*(c[2]-a[2])-(b[2]-a[2])*(c[1]-a[1])
+    const y=winding(a,b,c)
+    const z=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+    return (x*n.x+y*n.y+z*n.z)/Math.hypot(x,y,z)
+  }
+  const b={level,line(){},face(material,tone,a,d,c,f,uv,ao,normals){
     if(phase)triangles+=f?2:1
     if(material===mat){
       assert.equal(tone,colour)
@@ -36,6 +42,12 @@ function check(r,s,level,skin,over,control=false){
       assert(winding(a,d,c)>-1e-7&&winding(a,c,f)>-1e-7,'Reversed verge '+r[0])
       strips++
       totals.strips++
+      const [outerA,outerD,innerD,innerA]=normals
+      assert(outerA==null&&outerD==null,'Outer apron retains the actual gutter normal')
+      assert.deepEqual(innerD,innerA)
+      const n=innerA
+      assert(Math.abs(Math.hypot(n.x,n.y,n.z)-1)<1e-6&&n.y>0)
+      if(dot(a,d,f,n)<.999)totals.rolled++
       for(const t of [.3,.7]){
         // Compare a point on the shared wall edge with the actual
         // triangulated roof. The same point must have identical UVs.
@@ -49,7 +61,7 @@ function check(r,s,level,skin,over,control=false){
           const dh=x[1]*p+y[1]*q+z[1]*r-mid[1]
           const du=a[0]*p+a[2]*q+a[4]*r-u
           const dv=a[1]*p+a[3]*q+a[5]*r-v
-          return Math.abs(dh)<.002&&Math.hypot(du,dv)<.002
+          return Math.abs(dh)<.002&&Math.hypot(du,dv)<.002&&dot(x,y,z,n)>.99999
         })
         assert(shared,'Pitch phase mismatch '+r[0]+' '+JSON.stringify({mid,u,v}))
         totals.seams++
@@ -101,5 +113,6 @@ for(const key of ['-1_-1','0_-4','3_-3','-3_1','2_6','11_4','6_10','-9_2']){
   }
 }
 assert(totals.seams>1000)
+assert(totals.rolled>100,'Exercise the transition onto shallower gutter returns')
 assert(totals.extraTriangles>0&&totals.extraTriangles<totals.roofs*9)
 console.log(totals)

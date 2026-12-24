@@ -180,11 +180,15 @@ export function pitchedEave(b,e,a,d,h){
   const u=f[1]/mag,v=-f[0]/mag,stretch=Math.hypot(1,mag)
   const uv=native?nativeProjection(native,u,v,stretch):
     (x,z)=>[(x*u+z*v)/scale,(z*u-x*v)*stretch/scale]
+  // The fascia can limit the fall at the gutter for opening clearance.
+  // Begin the apron with the surveyed pitch normal at the wall and let
+  // it ease into the actual return normal at the two outside vertices.
+  const n={x:-f[0]/stretch,y:1/stretch,z:-f[1]/stretch}
   b.face(material,h.colour,[a.u,a.outer,a.v],[d.u,d.outer,d.v],
     [d.x,d.y,d.z],[a.x,a.y,a.z],[
       ...uv(a.u-x0,a.v-z0),...uv(d.u-x0,d.v-z0),
       ...uv(d.x-x0,d.z-z0),...uv(a.x-x0,a.z-z0)
-    ])
+    ],null,[null,null,n,n])
   return true
 }
 
