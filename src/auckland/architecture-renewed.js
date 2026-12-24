@@ -4,6 +4,7 @@
 import {canopyCRC as positionCRC} from './canopy-changes.js'
 import {renewedPages} from './architecture-renewed-data.js'
 import {residualPages} from './architecture-residual-data.js'
+import {neighboursPages} from './architecture-neighbours-data.js'
 import {applyFlatSheds} from './architecture-eaves.js'
 import {structureStamp} from './architecture-plan-stamp.js'
 import {shapeHash} from './architecture-clearance.js'
@@ -54,6 +55,9 @@ export function installSites(i,j,rows){
   replaceSites(rows,page(renewedPages[key]))
   // Aerial fits are checked against the inventory after mapped changes.
   replaceSites(rows,page(residualPages[key]))
+  // Closely spaced houses must still have a measured gap to every
+  // existing plan, including those inferred from the aerial imagery.
+  replaceSites(rows,page(neighboursPages[key]))
   applyFlatSheds(i,j,rows)
 }
 
@@ -102,7 +106,8 @@ function distant(r){
 export function renewOutlook(i,j,p,n,size,prior){
   const key=i+'_'+j
   const current=appendOutlook(page(renewedPages[key]),p,n,size,prior)
-  return appendOutlook(page(residualPages[key]),p,n,size,current)
+  const fits=appendOutlook(page(residualPages[key]),p,n,size,current)
+  return appendOutlook(page(neighboursPages[key]),p,n,size,fits)
 }
 
 function appendOutlook(data,p,n,size,prior){

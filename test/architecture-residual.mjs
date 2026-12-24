@@ -1,4 +1,4 @@
-// Aerial and elevation fits have no matching historical wall to remove.
+// Standalone fits have no matching historical wall to remove.
 // Verify both append guards and the exact geometry consumed by workers.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -13,6 +13,8 @@ import {corners,edges,openingHeight} from '../src/auckland/roofs.js'
 import {registeredBuildings} from '../src/auckland/architecture-registration.js'
 import {installSites,renewOutlook,newDevelopment} from '../src/auckland/architecture-renewed.js'
 import {residualPages} from '../src/auckland/architecture-residual-data.js'
+import {neighboursPages} from '../src/auckland/architecture-neighbours-data.js'
+import {frontagePlan} from '../src/auckland/streetscape-access.js'
 import {readRegistration} from '../src/auckland/architecture-infill.js'
 import {outlook,forest} from '../src/auckland/outlook-build.js'
 import {correctedTrees} from '../src/auckland/vegetation-sites.js'
@@ -20,14 +22,19 @@ import {amendedCanopy} from '../src/auckland/canopy-changes.js'
 import {treePage,loadChanges} from '../scripts/auckland/canopy-tables.mjs'
 import {within,pathBounds} from '../src/auckland/world.js'
 import records from '../scripts/auckland/residual-references.json' with {type:'json'}
+import mapped from '../scripts/auckland/neighbours-references.json' with {type:'json'}
 
 const read=(dir,key)=>gunzipSync(Buffer.from(readFileSync('Auckland-data/'+dir+'/'+key+'.js','utf8').split('"')[3],'base64'))
 const {world,get,area}=district()
-const selected=new Map(records.map(r=>[r[1],r]))
+const selected=new Map([...records,...mapped].map(r=>[r[1],r]))
+assert.equal(selected.size,records.length+mapped.length)
 const changes=loadChanges()
 const totals={homes:0,grouped:0,sheets:0,probes:0,triangles:0,residual:0,checks:0,checkMM:0}
 
-for(const [key,page] of Object.entries(residualPages)){
+const extra={...totals,paths:0,walks:0,labels:0}
+for(const [key,page] of [...Object.entries(residualPages),...Object.entries(neighboursPages)]){
+  const adjacent=neighboursPages[key]===page
+  const score=adjacent?extra:totals
   const s=get(key)
   const {i,j}=s
   const quick=new Set(unpackSheet(read('sheets',key)).b.map(r=>r[0]))
@@ -55,27 +62,42 @@ for(const [key,page] of Object.entries(residualPages)){
   assert(!stale.some(r=>plans.some(q=>q[0]===r[0])))
   const view=amendedCanopy(treePage(key),changes)
   const trees=forest(i,j,view.getUint32(8,true),view)?.stem
-  totals.sheets++
+  score.sheets++
   for(const [k,plan] of plans.entries()){
     const id=plan[0]
     const r=s.b.find(r=>r[0]===id)
     assert(quick.has(id)&&dwelling(r))
     assert.deepEqual(r,plan.slice(0,9))
     for(const field of [0,1,2,3,4,6,7,8])assert.deepEqual(skyline[k][field],r[field])
-    const [tile,,[u,v],,units,cost,[support,cover,core,tone,opt,weak,surf],[fit,check,q94],count,probes,recent]=selected.get(id)
+    const evidence=selected.get(id)
+    const [tile,,[u,v]]=evidence
+    const [probes,recent]=evidence.slice(-2)
     assert.equal(+newDevelopment(r),recent)
-    totals.grouped+=recent
+    score.grouped+=recent
     selected.delete(id)
     assert.equal(tile,key)
-    assert(units>=1&&units<=6&&cost<=1028)
-    assert(support>=952&&cover>=872&&core>=952&&tone>=731&&opt>=550&&weak>=240&&surf>=610)
-    assert(count>=4&&fit<=320&&check<=410&&q94<=840)
-    totals.checks+=count
-    totals.checkMM+=check*count
-    totals.homes++
+    if(adjacent){
+      const [,,,kind,support]=evidence
+      assert(['yes','house','detached'].includes(kind))
+      const [collar,step,contrast,both,weak]=support
+      const [cells,roof,tone,count,error,units]=evidence[5]
+      assert(collar>=460&&collar<=670&&step>=500&&contrast>=620&&both>=400&&weak>=140)
+      assert(cells>=24&&roof>=970&&tone>=687&&count>=4&&error<=330*count&&units===1)
+      assert(s.d.some(a=>a[0]===u&&a[1]===v&&a[2]&&a[3]))
+      score.checks+=count
+      score.checkMM+=error
+    }else{
+      const [,,,,units,cost,[support,cover,core,tone,opt,weak,surf],[fit,check,q94],count]=evidence
+      assert(units>=1&&units<=6&&cost<=1028)
+      assert(support>=952&&cover>=872&&core>=952&&tone>=731&&opt>=550&&weak>=240&&surf>=610)
+      assert(count>=4&&fit<=320&&check<=410&&q94<=840)
+      score.checks+=count
+      score.checkMM+=check*count
+    }
+    score.homes++
     const rect=pathBounds(r[1],.1,s.x,s.z)
     const inside=(x,z)=>within(r[1],x-s.x,z-s.z,.1)
-    area(rect.x,rect.z,86)
+    area(rect.x,rect.z,adjacent?250:86)
     const m=[...world.houses(rect.x,rect.z,.01)].find(m=>m.id===id)
     assert(m&&inside(s.x+u,s.z+v))
     const height=openingHeight(m,edges(corners(r[1],s)))
@@ -89,12 +111,12 @@ for(const [key,page] of Object.entries(residualPages)){
         let residual=Infinity
         sample(x,z,(_,h)=>residual=Math.min(residual,Math.abs(h-expected)))
         assert(residual<.06,'Mesh error at '+[id,level,x,z,residual])
-        totals.triangles++
+        score.triangles++
         if(level!==0)continue
         assert(inside(x,z)&&world.blocked(x,z,.01))
         assert(!world.blocked(x,z,.18,q=>q.id!==id))
-        totals.residual+=Math.abs(expected-mm*.001)
-        totals.probes++
+        score.residual+=Math.abs(expected-mm*.001)
+        score.probes++
       }
     }
     compare(far,3)
@@ -108,6 +130,28 @@ for(const [key,page] of Object.entries(residualPages)){
       if(recent)assert(['modern','terrace'].includes(f.period))
       const {x,z,nx,nz}=f.door
       assert(!world.blocked(x+nx*.37,z+nz*.37,.18),'Blocked door '+id)
+      if(adjacent){
+        const [,,number,street]=s.d.find(a=>a[0]===u&&a[1]===v)
+        assert.equal(f.street,street)
+        if(f.number){
+          assert.equal(f.number,number)
+          extra.labels++
+        }
+        const [px,pz]=world.spawn(s.x+u,s.z+v,true,street)
+        assert(!world.blocked(px,pz,.48),'Blocked arrival '+id)
+        const edge=frontagePlan(b,m)
+        if(edge?.foot)extra.walks++
+        for(const path of edge?.paths||[]){
+          const {ax,az,bx,bz}=path
+          const samples=Math.max(1,Math.ceil(Math.hypot(ax-bx,az-bz)*3))
+          assert(Number.isFinite(samples))
+          for(let j=0;j<=samples;j++){
+            const a=j/samples
+            assert(!world.blocked(ax+(bx-ax)*a,az+(bz-az)*a,.18,q=>q.id!==id),'Crossed house '+id)
+          }
+          extra.paths++
+        }
+      }
     }
   }
 }
@@ -115,3 +159,7 @@ assert.equal(selected.size,0)
 assert(totals.checkMM/totals.checks<230)
 assert(totals.residual/totals.probes<.24)
 console.log(totals)
+assert.equal(extra.homes,mapped.length)
+assert(extra.checkMM/extra.checks<260)
+assert(extra.residual/extra.probes<.27)
+console.log(extra)

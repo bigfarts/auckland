@@ -322,7 +322,7 @@ def envelope(inputs, heights, train, ground):
     return best
 
 
-def analyse(q, dem, dsm, work):
+def analyse(q, dem, dsm, work, *, edge_test=None):
     key = q['key']
     page = sheet(work / 'sources' / (key + '.json.gz'))
     px, pz = (int(k) * 1200 for k in key.split('_'))
@@ -400,7 +400,12 @@ def analyse(q, dem, dsm, work):
         ring = asmask(new.buffer(2.10), X, Z) & ~asmask(new.buffer(0.88), X, Z)
         if ((top - ground)[core] > 2.34).mean() < 0.988 or ((top - ground)[inside] > 2.34).mean() < 0.92:
             return 'roof'
-        if ((top - ground)[ring] < 2.34).mean() < 0.67:
+        # A separate survey of closely spaced, detached homes requires
+        # a measured drop on every side in lieu of a wide open collar.
+        collar = ((top - ground)[ring] < 2.34).mean()
+        if collar < 0.67 and edge_test is None:
+            return 'halo'
+        if edge_test is not None and not (0.46 <= collar < 0.67):
             return 'halo'
         if not 2.75 < np.median((top - ground)[core]) < 10.6 or np.ptp(ground[core]) > 1.72:
             return 'floor'
@@ -556,6 +561,10 @@ def analyse(q, dem, dsm, work):
         return 'edge'
     if not q['old'] and (possible < 22 or hits < possible * 0.59):
         return 'edge'
+    if edge_test is not None:
+        assert not q['old'] and len(forms) == 1
+        if not edge_test(q, new, top, ground, x, z, image, collar):
+            return 'paired'
     q.update(probes=probes, heights=checks, scores=scores, rows=shapes, edge=[hits, possible])
     return None
 
