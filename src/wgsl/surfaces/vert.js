@@ -154,10 +154,11 @@ export const winterPetal=[
 ]
 
 export const canopy=[
-  Types.directionalLightShadowSurface, Uniforms.canopyVert, Attributes.lambert, Varyings.canopy,
+  Types.directionalLightShadowSurface, Uniforms.canopyVert, Attributes.timber, Varyings.canopy,
   Bindings.surfaceVert, Variables.canopyVert, LightFunctions.transformNormalByInverseViewMatrix,
   LightFunctions.gustPressure, LightFunctions.bentShoot, LightFunctions.foliageCoverage,
-  VegetationFunctions.akuInverse2, VegetationVert.canopy
+  VegetationFunctions.akuInverse2, VegetationFunctions.canopyCycle, VegetationFunctions.treePhase,
+  VegetationVert.woodShelter, VegetationVert.canopy
 ]
 
 export const depthTinted=[
@@ -171,6 +172,7 @@ export const treeWoodPlane0=[
   Varyings.canopy, Bindings.surfaceVert, Variables.canopyVert,
   LightFunctions.transformNormalByInverseViewMatrix, LightFunctions.gustPressure,
   LightFunctions.bentShoot, LightFunctions.foliageCoverage, VegetationFunctions.akuInverse2,
+  VegetationFunctions.canopyCycle, VegetationFunctions.treePhase, VegetationVert.woodShelter,
   VegetationVert.treeWoodPlane0
 ]
 

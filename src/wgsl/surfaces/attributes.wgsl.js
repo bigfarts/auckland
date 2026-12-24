@@ -67,7 +67,7 @@ struct VertexInput {
 }
 `
 
-export const treeWoodPlane0=`
+const timberInput=layer=>`
 struct VertexInput {
     @location(0) instanceMatrix_col_0_: vec4f,
     @location(1) instanceMatrix_col_1_: vec4f,
@@ -77,10 +77,12 @@ struct VertexInput {
     @location(5) position: vec3f,
     @location(6) normal: vec3f,
     @location(7) uv: vec2f,
-    @location(8) color: vec3f,
-    @location(9) standLayer: f32,
+    @location(8) color: vec4f,
+    ${layer}
 }
 `
+export const timber=timberInput('')
+export const treeWoodPlane0=timberInput('@location(9) standLayer: f32,')
 
 export const treeWoodPlane0Depth=`
 struct VertexInput {

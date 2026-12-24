@@ -285,6 +285,23 @@ ${Projection.clipSpace}
 }
 `
 
+// Decode the fourth colour byte prepared by vegetation-transport.
+// Match the exact seasonal phase of the foliage above each trunk.
+export const woodShelter=`
+fn woodShelter(code: f32, root: vec2f) -> f32 {
+    if (code > 0.5f) {
+        return (1f - code) * (255f / 127f);
+    }
+    let young = code > 0.25f;
+    let day = scene.budDay + 26f * (treePhase(root) - 0.5f);
+    var area = canopyCycle(day).x;
+    if (young && day > 218f && treePhase(root.yx + vec2f(0.5f, 1.5f)) > 0.62f) {
+        area = smoothstep(269f, 302f, day);
+    }
+    return area * (255f * code - select(0f, 64f, young)) / 63f;
+}
+`
+
 export const canopy=`
 @vertex
 fn main(vertexIn: VertexInput) -> VertexOutput {
@@ -304,7 +321,7 @@ fn main(vertexIn: VertexInput) -> VertexOutput {
     }
     vertexOut.vMapUv = coord + seed.xy;
     vertexOut.vNormalMapUv = vertexOut.vMapUv;
-    vertexOut.vColor = vec4f(vertexIn.color, 1f);
+    vertexOut.vColor = vec4f(vertexIn.color.xyz, woodShelter(vertexIn.color.w, heart.xz));
     if (vertexIn.instanceColor.y < 0f) {
         let phase = -1f - vertexIn.instanceColor.y;
         let grain = 0.864f + (phase - floor(phase / 8f) * 8f) * 0.049f;
@@ -429,7 +446,7 @@ fn main(vertexIn: VertexInput) -> VertexOutput {
     }
     vertexOut.vMapUv = coord + seed.xy;
     vertexOut.vNormalMapUv = vertexOut.vMapUv;
-    vertexOut.vColor = vec4f(vertexIn.color, 1f);
+    vertexOut.vColor = vec4f(vertexIn.color.xyz, woodShelter(vertexIn.color.w, heart.xz));
     if (vertexIn.instanceColor.y < 0f) {
         let phase = -1f - vertexIn.instanceColor.y;
         let grain = 0.864f + (phase - floor(phase / 8f) * 8f) * 0.049f;

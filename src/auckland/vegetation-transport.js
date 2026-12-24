@@ -22,6 +22,7 @@ function volume(){
 function index(form){
   if(form==='road-young')return 32
   if(form==='road-standard')return 33
+  if(form==='road-trailing')return 34
   if(form.startsWith('vault'))return [13,14,15,29,30,31][+form[5]]
   const high=form.startsWith('road-')
   const which=species.indexOf(high?form.slice(5):form)
@@ -64,10 +65,12 @@ function scatterSky(density,out,origin){
   }
 }
 
+const base=id=>(id%4+Math.floor(id/4)%4*w+Math.floor(id/16)*plane)*n
+
 function accumulate(id,shoots){
   if(present.has(id))return
   const atlas=volume(),out=atlas.image.data
-  const origin=(id%4+Math.floor(id/4)%4*w+Math.floor(id/16)*plane)*n
+  const origin=base(id)
   const field=new Float32Array(n**3)
   // Project both faces of the leaf onto each axis. The mean
   // interception coefficient of randomly oriented blades is one half.
@@ -117,6 +120,33 @@ export function shootVolume(g,form,source,shared=false){
   const slot=new Uint8Array(g.attributes.position.count).fill(id)
   result.setAttribute('standLayer',new T.BufferAttribute(slot,1))
   return result
+}
+
+// Reuse the canopy's integrated sky visibility at each wood vertex.
+// WebGPU already fetches byte RGB as unorm8x4. Store the blocked sky
+// and leaf cycle in that fourth lane, leaving RGB and opacity alone.
+// 0..63 is deciduous, 64..127 late spring, 128..255 evergreen with
+// 255 fully exposed so existing three-channel stems need no conversion.
+export function woodShelter(wood,form,family){
+  const id=index(form)
+  if(id<0)return
+  const {position,color}=wood.attributes
+  const count=position.count,packed=new Uint8Array(count*4)
+  const p=position.array,c=color.array,sky=volume().image.data
+  const start=base(id),scale=n/12
+  const coord=x=>Math.max(0,Math.min(n-1.001,x*scale-.5))
+  for(let i=0,j=0;i<count*3;i+=3,j+=4){
+    const x=coord(6+p[i]),y=coord(1+p[i+1]),z=coord(6+p[i+2])
+    const u=Math.floor(x),v=Math.floor(y),t=Math.floor(z)
+    const a=x-u,b=y-v,d=z-t
+    const k=2*(start+u+v*w+t*plane)+1,m=k+2*plane
+    const low=(1-b)*((1-a)*sky[k]+a*sky[k+2])+b*((1-a)*sky[k+2*w]+a*sky[k+2*w+2])
+    const high=(1-b)*((1-a)*sky[m]+a*sky[m+2])+b*((1-a)*sky[m+2*w]+a*sky[m+2*w+2])
+    const cover=((1-d)*low+d*high)/255
+    packed[j]=c[i];packed[j+1]=c[i+1];packed[j+2]=c[i+2]
+    packed[j+3]=family===0?255-Math.round(cover*127):(family===4?64:0)+Math.round(63*cover)
+  }
+  wood.setAttribute('color',new T.BufferAttribute(packed,4,true))
 }
 
 export function leafTransport(s,mat){

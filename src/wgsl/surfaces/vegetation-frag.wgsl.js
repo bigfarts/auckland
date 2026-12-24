@@ -708,6 +708,9 @@ ${Shading.distanceFade}
         outgoingLight *= 1f - soak * (0.281f - 0.107f * relief);
         outgoingLight += reflected * fresnel * film * (0.396f + 0.544f * relief);
     }
+    // The sun already casts a directional shadow. Attenuate only the
+    // diffuse sky, retaining bounced green light beneath the crown.
+    outgoingLight -= reflectedLight.indirectDiffuse * fragmentIn.vColor.w * vec3f(0.73f, 0.64f, 0.77f);
     let shelter = 1f - smoothstep(0.008f, 0.13f, outgoingLight.x);
     var scatter = vec3f(0.014f, 0.011f, 0.005f);
     if (scene.woodAxis.y > -0.061f && rangeM < 24f) {
@@ -1108,6 +1111,10 @@ const crownLight=spectrum=>`
             outgoingLight += sunThrough * (sunWindow - 0.717f * shelter);
         }
         outgoingLight += ambient;
+        // Mix a neutral sky return into green blades. Limit the change
+        // by available green and leave senescent or woody tissue alone.
+        let excess = max(0f, min(1.3f * (outgoingLight.g - outgoingLight.r), outgoingLight.g - outgoingLight.b));
+        outgoingLight += vec3f(0.096f, -0.054f, 0.243f) * excess;
     }`
 const planeLight=crownLight('vec3f(1.037f, 1.067f, 0.483f)')
 const broadleafLight=crownLight('vec3f(0.775f, 0.923f, 0.539f)')
@@ -2688,6 +2695,9 @@ ${Shading.distanceFade}
         outgoingLight *= 1f - soak * (0.281f - 0.107f * relief);
         outgoingLight += reflected * fresnel * film * (0.396f + 0.544f * relief);
     }
+    // The sun already casts a directional shadow. Attenuate only the
+    // diffuse sky, retaining bounced green light beneath the crown.
+    outgoingLight -= reflectedLight.indirectDiffuse * fragmentIn.vColor.w * vec3f(0.73f, 0.64f, 0.77f);
     let shelter = 1f - smoothstep(0.008f, 0.13f, outgoingLight.x);
     var scatter = vec3f(0.014f, 0.011f, 0.005f);
     if (scene.woodAxis.y > -0.061f && rangeM < 24f) {

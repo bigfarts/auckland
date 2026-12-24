@@ -7,7 +7,8 @@ import {streetStandard} from './vegetation-saplings.js'
 import {scaffoldTree,raiseCanopy,groupedCanopy} from './vegetation-ramification.js'
 import {winterTwigs,supportingBranches,coarseBranch,wire,taper,elbow,sideShoots,leafJoint} from './vegetation-twiglets.js'
 import {vaultedCrown} from './vegetation-pollards.js'
-import {shootVolume} from './vegetation-transport.js'
+import {shootVolume,woodShelter} from './vegetation-transport.js'
+import {seasonalFamily} from './canopy-calendar.js'
 import {finishFor} from './vegetation-bark.js'
 import {manawaTip} from './vegetation-manawa.js'
 import {deciduousTip} from './vegetation-deciduous.js'
@@ -511,6 +512,7 @@ export function crown(form,level,cache,profile){
   if(!level)g.setAttribute('shootRoot',leaves.shootRoots())
   if(girth<1)taperStreetStem(bark,limbs[0].path,girth)
   const timber=bark.geometry(),finish=finishFor(form==='pineGrove'?'pine':form)
+  woodShelter(timber,form,deciduous?seasonalFamily(form):0)
   if(finish==='Plane'){
     const ids=new Uint8Array(timber.attributes.position.count)
     if(cfg.vault)ids.fill(13)
