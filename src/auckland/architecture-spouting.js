@@ -119,11 +119,61 @@ function channel(b,e,a,d,L,R,trim,street,water){
   }
 }
 
+// Resolve the cut only after all the fascia strips are known. A
+// mitre turning away from a gable leaves a pointed, unsupported tip.
+// Square those exposed ends. Retain a recessed cut against a return.
+function finishCuts(water){
+  const {runs,invert}=water
+  function edge(run,left){
+    const {e}=run,n=left?run.L:run.R
+    const turn=n[0]*e.nz-n[1]*e.nx
+    if((left?-turn:turn)>.01&&Math.abs(n[0]*e.nx+n[1]*e.nz-1)<.0001)return [e.nx,e.nz]
+  }
+  let previous=runs.at(-1)
+  for(const run of runs){
+    const a=previous.d,b=run.a
+    if(Math.abs(a.u-b.u)+Math.abs(a.v-b.v)+Math.abs(a.outer-b.outer)<.001){
+      const n=previous.R,m=run.L
+      if(Math.abs(n[0]-m[0])+Math.abs(n[1]-m[1])>.002){
+        // Different eave depths have different wall-to-rim vectors.
+        // The gutter itself has a uniform width on the two fascias.
+        const p=previous.e,q=run.e
+        const det=1+p.nx*q.nx+p.nz*q.nz
+        if(det>.56)previous.end=run.start=[(p.nx+q.nx)/det,(p.nz+q.nz)/det]
+      }
+    }else{
+      previous.end=edge(previous,false)
+      run.start=edge(run,true)
+    }
+    previous=run
+  }
+  const at=(p,n)=>[p.u+n[0]*.067,p.outer-invert,p.v+n[1]*.067]
+  for(const run of runs){
+    if(!run.start&&!run.end)continue
+    const {e,a,d}=run,L=run.start??run.L,R=run.end??run.R
+    const l=at(a,L),r=at(d,R)
+    const width=(r[0]-l[0])*e.nz-(r[2]-l[2])*e.nx
+    const turn=(R[0]-L[0])*e.nz-(R[1]-L[1])*e.nx
+    if(width<.103||width+turn*.091<.019)continue
+    const start=(l[0]-e.cx)*e.nz-(l[2]-e.cz)*e.nx
+    // The outlet must retain a clear landing on the underside.
+    if(run.first!=null&&(run.first-start<.060||start+width-run.last<.060))continue
+    run.L=L;run.R=R;run.l=l;run.r=r
+  }
+  for(const {run,e,low,best} of water.sockets){
+    if(!run.start&&!run.end)continue
+    const {l,r}=run
+    const s=(l[0]-e.cx)*e.nz-(l[2]-e.cz)*e.nx
+    const w=(r[0]-l[0])*e.nz-(r[2]-l[2])*e.nx
+    best.h=l[1]+(best.u-s)/w*(r[1]-l[1])-low
+  }
+}
+
 // A stop end closes a channel terminating at a gable, step or change
 // of pitch. Keep a true mitred corner open where the next eave meets it.
 function stopEnds(b,water){
   const {runs,profile}=water
-  const lip=profile.length===round.length?6:profile.length===box.length?5:4
+  const lip=b.level?2:profile.length===round.length?6:profile.length===box.length?5:4
   const g=b.batch('paint'),vertex=V(),normal=V()
   function cap(p,n,sign,tone){
     // A flat pressed end. Share the fan centre and each fold with
@@ -262,7 +312,7 @@ function pipe(b,p,x,y,u,h,z){
 export function outlet(b,e,p,grade,low,water,from,plan,visible){
   const {w,cx,cz,nx,nz}=e
   if(w<1.714||water.runs.length===from)return
-  let best,score=Infinity
+  let best,run,score=Infinity
   for(let i=from;i<water.runs.length;i++){
     const {l,r}=water.runs[i]
     const a=(l[0]-cx)*nz-(l[2]-cz)*nx,width=(r[0]-l[0])*nz-(r[2]-l[2])*nx
@@ -285,24 +335,28 @@ export function outlet(b,e,p,grade,low,water,from,plan,visible){
       const y=grade(x,.121)
       if(h-low<y+1.073)continue
       best={x:x0,z:z0,t:x,u,y,h:h-low,d:z}
+      run=water.runs[i]
       score=rank
     }
   }
   if(!best)return
   // Store the receiving surface as well as the wall. The next facade
   // in the loop has a different base, aperture layout and shadow plane.
-  water.sockets.push({e,low,best,visible,receiver:plan?p.receiver:null})
+  run.first=Math.min(best.u,run.first??Infinity)
+  run.last=Math.max(best.u,run.last??-Infinity)
+  water.sockets.push({run,e,low,best,visible,receiver:plan?p.receiver:null})
 }
 
 export function finishSpouting(b,water){
   if(!water?.runs.length)return
+  finishCuts(water)
   // A very low eave needs a shallower section. Keep the top fold
   // and the mitres, lifting every matching outlet with the invert.
   const lift=water.shallow?(water.invert-.017)*.352:0
   if(lift)water={...water,profile:water.profile.map(([r,y,v])=>[r,(y+.017)*.648-.017,v])}
   for(const q of water.runs)
     channel(b,q.e,q.a,q.d,q.L,q.R,q.trim,q.street,water)
-  if(!b.level)stopEnds(b,water)
+  stopEnds(b,water)
   // An outlet on a return must not steal the corner from the more
   // visible wall, then hand it back when that return loses detail.
   const placed=[]
