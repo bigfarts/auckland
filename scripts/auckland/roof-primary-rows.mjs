@@ -13,6 +13,7 @@ import {outlinePages} from '../../src/auckland/architecture-reconcile-data.js'
 import {hipEnds,pitchStamp} from '../../src/auckland/architecture-hips.js'
 import {primaryPages} from '../../src/auckland/architecture-primary-data.js'
 import {splitPages} from '../../src/auckland/architecture-split-data.js'
+import {flarePages} from '../../src/auckland/architecture-flare-data.js'
 import {profilePages} from '../../src/auckland/architecture-profile-data.js'
 const data=new URL('../../Auckland-data/',import.meta.url)
 const raw=(part,key)=>{
@@ -30,6 +31,7 @@ const supplemental=process.argv.includes('--refine')
 const stats={pages:0,eligible:0}
 for(const key of Object.keys(splitPages))delete splitPages[key]
 for(const key of keys){
+  delete flarePages[key]
   delete profilePages[key]
   const preserve=new Set(supplemental?primaryPages[key]?.map(row=>row[0]):[])
   delete primaryPages[key]

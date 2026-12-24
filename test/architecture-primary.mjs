@@ -1,4 +1,4 @@
-// node test/architecture-primary.mjs [--all] [--mesh] [--mono]
+// node test/architecture-primary.mjs [--all] [--mesh] [--mono | --flare]
 // Every changed street and skyline must share the normalized footprint,
 // pitch, heights and owner. Simulate stale on-disk records independently.
 import assert from 'node:assert/strict'
@@ -9,6 +9,7 @@ import {District} from '../src/auckland/batch.js'
 import {pathBounds,hash} from '../src/auckland/world.js'
 import {withSeed} from '../src/mesh.js'
 import {unpackSheet} from '../src/auckland/archive.js'
+import {flarePages} from '../src/auckland/architecture-flare-data.js'
 import {profilePages} from '../src/auckland/architecture-profile-data.js'
 import {primaryPages} from '../src/auckland/architecture-primary-data.js'
 import {workshopPages} from '../src/auckland/architecture-workshop-data.js'
@@ -17,7 +18,8 @@ import {profile} from '../src/auckland/architecture-elevation.js'
 import {floorCount} from '../src/auckland/architecture-mall.js'
 import {monoPages} from '../src/auckland/architecture-mono-data.js'
 import {primaryRoofs,monoRoofs,applyPrimaryRoofs} from '../src/auckland/architecture-primary.js'
-import {pitchStamp} from '../src/auckland/architecture-hips.js'
+import {mainPitch} from '../src/auckland/architecture-evidence.js'
+import {pitchStamp,decodePitches} from '../src/auckland/architecture-hips.js'
 import {oldEnvelopes} from '../src/auckland/architecture-recovery-far.js'
 import {corners,edges,openingHeight,edgeLevel,eaveDrop,roof} from '../src/auckland/roofs.js'
 import {outlook,blocks} from '../src/auckland/outlook-build.js'
@@ -28,7 +30,8 @@ import {stepPlan} from '../src/auckland/architecture-steps.js'
 const mesh=process.argv.includes('--mesh')
 const all=mesh||process.argv.includes('--all')
 const mono=process.argv.includes('--mono')
-const pages=Object.keys(mono?{...monoPages,...workshopPages}:{...primaryPages,...profilePages})
+const flare=process.argv.includes('--flare')
+const pages=Object.keys(flare?flarePages:mono?{...monoPages,...workshopPages}:{...primaryPages,...profilePages,...flarePages})
 const sample=pages.filter((_,i)=>all||!(i%Math.max(1,Math.floor(pages.length/16))))
 const live=district()
 const stats={pages:0,houses:0,newRidges:0,triangles:0,openings:0,meshes:0,faces:0}
@@ -152,7 +155,7 @@ for(const key of sample){
   const [i,j]=key.split('_').map(Number)
   const livePage=live.get(key),byId=new Map(livePage.b.map(r=>[r[0],r]))
   const page=mono?monoRoofs(i,j):primaryRoofs(i,j),saved=primaryPages[key]
-  const refined=profilePages[key]
+  const refined=profilePages[key],outer=flarePages[key]
   const slopes=monoPages[key],shops=workshopPages[key]
   let before
   try{
@@ -160,6 +163,7 @@ for(const key of sample){
       delete monoPages[key]
       delete workshopPages[key]
     }else{
+      delete flarePages[key]
       delete profilePages[key]
       delete primaryPages[key]
     }
@@ -167,10 +171,12 @@ for(const key of sample){
   }finally{
     if(slopes)monoPages[key]=slopes
     if(shops)workshopPages[key]=shops
+    if(outer)flarePages[key]=outer
     if(saved)primaryPages[key]=saved
     if(refined)profilePages[key]=refined
   }
-  if(!mono)assert.equal(page.size,(saved?.length??0)+(refined?primaryRoofs(i,j,null,refined).size:0))
+  const low=outer&&decodePitches(outer,true)
+  if(!mono)assert.equal(page.size,(saved?.length??0)+(refined?decodePitches(refined,true).size:0)+(low?.size??0))
   const prior=new Map(before.b.map(r=>[r[0],r]))
   const raw=source(key,'outlook'),start=16+14*raw.readUInt32LE(8)
   const n=raw.readUInt32LE(start),p=raw.subarray(start+8)
@@ -183,6 +189,7 @@ for(const key of sample){
   }
   let first=true
   for(const [id,q] of page){
+    if(flare&&!low.has(id))continue
     assert(!ids.has(id))
     ids.add(id)
     const r=byId.get(id),old=prior.get(id),span=historic.get(id)
@@ -192,6 +199,20 @@ for(const key of sample){
     assert.deepEqual(r[1],old[1])
     for(const k of [2,3,4,6,7,8,12])assert.deepEqual(r[k],span.r[k])
     assert.deepEqual([r[3],r[4],r[12]],[q.wall,q.peak,q.pitch])
+    if(!mono&&low?.has(id)){
+      assert.equal(old[12].length,6)
+      assert.equal(r[12].length,11)
+      assert.deepEqual(r[12].slice(0,6),old[12])
+      assert.deepEqual(r[12].slice(8),old[12].slice(3))
+      assert.deepEqual(r.slice(1,12),old.slice(1,12))
+      assert.equal(mainPitch({r}),mainPitch({r:old}))
+      const lines=edges(corners(r[1],livePage))
+      const revised=openingHeight({r,s:livePage},lines),prior=openingHeight({r:old,s:livePage},lines)
+      for(const e of lines)for(const t of [0,.5,1,...revised.bends(e),...prior.bends(e)]){
+        const x=e.x+(e.u-e.x)*t,z=e.z+(e.v-e.z)*t
+        assert(revised(x,z)>=prior(x,z)-.0001,'headroom loss '+id)
+      }
+    }
     surface(r,livePage,old,span.r,city,n,used)
     if(first){
       const stale=[1,2,3,4,6,7,8,10,11,12,13,14].map(k=>{

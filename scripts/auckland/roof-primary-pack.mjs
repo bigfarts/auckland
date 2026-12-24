@@ -3,6 +3,13 @@
 import {splitPages} from '../../src/auckland/architecture-split-data.js'
 import {previous} from './roof-spans.mjs'
 import {pack} from './packed-pitches.mjs'
+import {flarePages} from '../../src/auckland/architecture-flare-data.js'
+import {attachedCandidate} from '../../src/auckland/architecture-attached.js'
+import {surveyTone} from '../../src/auckland/architecture-colour.js'
+import {appearanceFor} from '../../src/auckland/architecture-appearance.js'
+import {serviceRole} from '../../src/auckland/architecture-service-plan.js'
+import {setbackRecord} from '../../src/auckland/architecture-setback-plan.js'
+import {tierRecord} from '../../src/auckland/architecture-tier-plan.js'
 import {profilePages} from '../../src/auckland/architecture-profile-data.js'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync,writeFileSync} from 'node:fs'
@@ -24,16 +31,19 @@ import {stepPlan} from '../../src/auckland/architecture-steps.js'
 import {pathBounds} from '../../src/auckland/world.js'
 import {corners,edges,openingHeight} from '../../src/auckland/roofs.js'
 
-const refine=process.argv.includes('--refine')
+const flare=process.argv.includes('--flare')
+const refine=flare||process.argv.includes('--refine')
 const {world,area,get}=district()
 const stats={proposed:0,occupied:0,unmatched:0,overlap:0,entrances:0,pages:0,registered:0,implicit:0,cloud:0}
-const data=refine?['// Registered 2024 LINZ roof planes. See roof-primary.md.','export const profilePages={']:
+const data=flare?['// Measured low outer slopes. See roof-flare.md.','export const flarePages={']:
+  refine?['// Registered 2024 LINZ roof planes. See roof-primary.md.','export const profilePages={']:
   ['// Generated from the LINZ 2024 DSM and single-return building points. See roof-primary.md.','export const primaryPages={']
 const points=[0,0,0,0],diagnostics=[]
 const observed=new Set()
 const pages=readFileSync(process.argv[2],'utf8').trim().split('\n').filter(Boolean).map(q=>JSON.parse(q))
-for(const key of Object.keys(splitPages))delete splitPages[key]
-for(const key of Object.keys(profilePages))delete profilePages[key]
+for(const key of Object.keys(flarePages))delete flarePages[key]
+if(!flare)for(const key of Object.keys(splitPages))delete splitPages[key]
+if(!flare)for(const key of Object.keys(profilePages))delete profilePages[key]
 if(!refine)for(const key of Object.keys(primaryPages))delete primaryPages[key]
 const numeric=([a],[b])=>{
   const [x,z]=a.split('_').map(Number),[u,v]=b.split('_').map(Number)
@@ -91,10 +101,24 @@ for(const [key,rows] of pages.sort(numeric)){
   const p=raw.subarray(offset+8)
   const s=get(key)
   const existing=new Map(s.b.map(r=>[r[0],r]))
+  const retained=flare&&primaryRoofs(i,j)
   const selected=new Map()
   const solar=solarPage(s.x,s.z)
   for(const [id,stamp,base,priorWall,priorPeak,kind,levels,shape,old,ring,profile,metrics,cloud] of rows){
     const r=existing.get(id)
+    if(flare){
+      const outline=r&&corners(r[1],s),m={s,r,id}
+      if(!r||pitchStamp(r)!==stamp||retained?.has(id)||r[9]||attachedCandidate(r)||
+         serviceRole(id)||setbackRecord(m,outline)||tierRecord(m,outline)||surveyTone(r,s)!=null||appearanceFor(id)){
+        stats.occupied++
+        continue
+      }
+      assert.equal(old?.length,6)
+      assert.equal(profile.length,13)
+      assert.deepEqual(profile.slice(0,8),[priorWall,priorPeak,...old])
+      assert.deepEqual(profile.slice(10),old.slice(3))
+      assert(profile[8]>0&&profile[8]<old[1]&&profile[9]>0&&profile[9]<old[2])
+    }
     assert(r&&pitchStamp(r)===stamp)
     assert.deepEqual([r[2],r[3],r[4],r[6],r[7],r[8],r[12]??null],[base,priorWall,priorPeak,kind,levels,shape,old])
     if(nativeRoofs[id]||solar?.has(id)||crownProfiles(r)||surveyedEaves(s,r)!==r){
@@ -130,6 +154,7 @@ for(const [key,rows] of pages.sort(numeric)){
     stats.cloud+=q.cloud
     for(let k=0;k<4;k++)points[k]+=q.metrics[12+k]
     diagnostics.push({id:q.id,key,x,z,old:[original[3],original[4],original[12]],wall:q.wall,peak:q.peak,pitch:q.pitch,cloud:q.cloud,check:q.metrics.slice(12,16),access:after})
+    if(flare)diagnostics.at(-1).outer=q.metrics.slice(16)
   }
   stats.unmatched+=selected.size
   if(!accepted.length)continue
@@ -149,5 +174,18 @@ for(const [key,rows] of pages.sort(numeric)){
 const code=data.join('\n')+'\n}\n'
 assert(stats.registered>0)
 console.log({...stats,bytes:code.length,gzip:gzipSync(code).length,points})
+if(flare){
+  const sample=slot=>{
+    let cells=0,old=0,next=0,worse=0
+    for(const entry of diagnostics){
+      const [count,...data]=entry[slot]
+      const [a,b]=slot==='check'?data.slice(1):data
+      cells+=count;old+=a;next+=b
+      if(b>a)worse++
+    }
+    return {cells,prior:old/cells,updated:next/cells,worse}
+  }
+  console.log({whole:sample('check'),outer:sample('outer')})
+}
 writeFileSync(process.argv[3],code)
 if(process.argv[4]&&!process.argv[4].startsWith('--'))writeFileSync(process.argv[4],JSON.stringify(diagnostics))
