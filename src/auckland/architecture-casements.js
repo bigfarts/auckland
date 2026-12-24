@@ -320,16 +320,16 @@ function framedLight(b,p,win,z){
   const compact=win.compact
   const sash=compact&&(p.cottage||p.period==='villa')
   const parts=sash?[0,1]:partition(p,win)
-  const meeting=win.panes?null:win.transom??((sliding||h<.721||p.modern&&p.salt%3!==0)?null:sash?.5:
+  const meeting=win.sideRail?(win.sideRail-y)/h+.5:win.panes?null:win.transom??((sliding||h<.721||p.modern&&p.salt%3!==0)?null:sash?.5:
     p.bungalow?.721:colonial?.5:postwar?.678:wood?.698:.751)
   const bar=wood?.062:p.aluminium?.034:.046
   const s=bar*.5
   const X=t=>x+w*(t-.5),Y=t=>y+h*(t-.5)
-  const tilt=!compact&&!colonial&&meeting&&h>1.206&&seed>.696&&(!win.transom||h*(1-meeting)<.617)
+  const tilt=!compact&&!colonial&&!win.sideRail&&meeting&&h>1.206&&seed>.696&&(!win.transom||h*(1-meeting)<.617)
   const j=seed>.872?parts.length-2:0
   const divided=p.bungalow&&seed>.27||postwar&&p.salt%5===1&&seed>.482
   const rail=meeting!=null?Y(meeting):0
-  const picture=ranch&&!sliding&&parts.length===4&&!win.transom
+  const picture=(ranch||!!win.sideRail)&&!sliding&&parts.length===4&&!win.transom
   // The light mask stores one horizontal division. Keep the bottom
   // measured rail in that mask and model every rail on the frame.
   traceBars(win,parts,win.rails?(win.rails[0]-y)/h+.5:picture?null:meeting)
@@ -373,6 +373,9 @@ function framedLight(b,p,win,z){
         front(b,left,right,rail-s,rail+s,z+.044,frame,[.748,.748,.976,.976])
       }else glazingBar(b,false,rail,s,left,right,z,.057,frame,wood?putty:seal)
     }
+    // A measured rail belongs to the two side lights only. Exclude
+    // any extra divisions inferred from the broad style of the house.
+    if(win.sideRail)return
     if(colonial&&h>.831){
       const m=.013
       for(let i=1;i<parts.length;i++){

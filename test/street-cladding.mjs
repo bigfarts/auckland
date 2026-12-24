@@ -70,7 +70,7 @@ function checkLights(batch,m,records){
       }
       return false
     }
-    for(const [l,r,a,c,posts,rails,divider] of slots){
+    for(const [l,r,a,c,posts,rails,divider,sideRail] of slots){
       const low=a*.01,top=c*.01
       assert(find('housePane',l*.01-.01,r*.01+.01,low,top),`Glass ${m.id} at level ${batch.level}`)
       for(const x of posts){
@@ -82,6 +82,15 @@ function checkLights(batch,m,records){
         const t=y*.01
         assert([.023,.031].some(s=>find('paint',l*.01-.046,r*.01+.046,t-s,t+s,true)),
           `Rail ${m.id} at ${t} on level ${batch.level}`)
+      }
+      if(sideRail){
+        assert.equal(posts.length,2)
+        const t=sideRail*.01
+        const bar=(left,right)=>[.017,.023,.031].some(s=>find('paint',left,right,t-s,t+s,true))
+        assert(bar(l*.01-.046,posts[0]*.01))
+        assert(bar(posts[1]*.01,r*.01+.046))
+        assert(!bar(l*.01-.046,r*.01+.046))
+        total.rails+=2
       }
       total.rails+=rails.length
       total.windows++
@@ -159,7 +168,12 @@ for(const [id,,i,j] of streetCladding){
       if(layout?.door){
         assert(!windowBlocksEntry(walls,layout.front,layout.door.t,1.628))
         const steps=stepPlan(world,m,layout)
-        if(steps)assert(!windowBlocksEntry(walls,layout.front,(steps.l+steps.r)*.5,steps.r-steps.l-1e-5))
+        if(steps?.observed?.platform){
+          // A low, post-free deck can extend underneath the window.
+          assert(!steps.canopy)
+          assert(slots.every(([,,sill])=>sill*.01>steps.y+.15))
+          assert(!windowBlocksEntry(walls,layout.front,steps.x,steps.width))
+        }else if(steps)assert(!windowBlocksEntry(walls,layout.front,(steps.l+steps.r)*.5,steps.r-steps.l-1e-5))
       }
       if(layout?.garage)assert(!windowBlocksEntry(walls,layout.front,layout.garage.t,layout.garage.w))
     }
@@ -271,7 +285,7 @@ for(const page of pages){
   total.packed+=shell(outlook(raw).city)
 }
 console.log(total)
-assert(total.ground>=8)
+assert(total.ground>=9)
 assert(total.mixed&&total.split&&total.measured&&total.windows&&total.mullions&&total.rails)
 assert.equal(total.direct,total.faces-total.gables)
 assert.equal(total.packed,total.direct)

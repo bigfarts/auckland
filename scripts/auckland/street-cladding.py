@@ -153,7 +153,7 @@ def verify_split(wall, source, photos, panel):
     return [round(height * 100), round(eave * 100), kind, tint, pitch]
 
 
-def verify_windows(row, source, photos, frames, boxes, registered=False):
+def verify_windows(row, source, photos, frames, boxes, registered=False, visible=False):
     """Check both views of the traced frame and each internal bar."""
     if len(set(frames)) < 2 or not boxes:
         raise ValueError('Incomplete window observations')
@@ -165,7 +165,8 @@ def verify_windows(row, source, photos, frames, boxes, registered=False):
         # A broad white divider can show opposite edges in the two views.
         # When measured, verify both sides independently. The published
         # centre is halfway between them.
-        half, panes = box[6:] if registered and len(box) > 6 else (0, [])
+        half, panes = box[6:8] if registered and len(box) > 6 else (0, [])
+        side = box[8] if registered and len(box) > 8 else None
         if not 0 <= half <= .105:
             raise ValueError('Invalid post half-width')
         if min(np.diff([sill, *rails, head])) < .20:
@@ -173,7 +174,10 @@ def verify_windows(row, source, photos, frames, boxes, registered=False):
         # A wide, undivided light above a garage can be less than
         # half a metre high. Keep the ordinary cutoff for divided frames.
         high_light = not posts and not rails and right-left >= 2.5*(head-sill)
-        if (left-last < .28 or head-sill < (.42 if high_light else .55)
+        # A repeat can be checked against one visible light. It does
+        # not enter the inventory of complete windows.
+        minimum = .36 if visible else (.42 if high_light else .55)
+        if (left-last < .28 or head-sill < minimum
                 or right-left < .48 or min(np.diff([left, *posts, right])) < .25):
             raise ValueError('Invalid or overlapping apertures')
         last = right
@@ -201,7 +205,10 @@ def verify_windows(row, source, photos, frames, boxes, registered=False):
             if score[np.arange(len(k)), k].min() < 6 or np.ptp(offsets[k]) > 8:
                 raise ValueError(f'Unconfirmed frame on {row[0]}, edge {row[5]}')
 
-            return q[k], delta[np.arange(len(k)), k]
+            strength = delta[np.arange(len(k)), k]
+            if visible and np.ptp(np.sign(strength)):
+                raise ValueError('Inconsistent edge polarity on a proposed repeat')
+            return q[k], strength
 
         for x in [left, right]:
             edge(grey, x-left)
@@ -216,6 +223,14 @@ def verify_windows(row, source, photos, frames, boxes, registered=False):
         vertical = grey.transpose(0, 2, 1)
         for y in [sill, *rails]:
             edge(vertical, head-y)
+        if side:
+            height, span = side
+            if (len(posts) != 2 or rails or span not in (0, 2)
+                    or not sill+.2 <= height <= head-.2):
+                raise ValueError('Invalid picture window rail')
+            bars = [left, *posts, right]
+            start, end = [round(100*(x-left)) for x in bars[span:span+2]]
+            edge(vertical[:, start:end+20], head-height)
         if not panes:
             edge(vertical, 0)
         else:
@@ -242,17 +257,20 @@ def ground_windows(row, source, photos, frames, line, boxes):
     # retaining the opening width even when the archive includes a wing.
     if line is None:
         return verify_windows(row, source, photos, frames, boxes)
-    observed = np.array(line, float).reshape(2, 2) * .1
     archive = np.array(row[6:10], float).reshape(2, 2) * .1
     axis = archive[1] - archive[0]
     length = np.linalg.norm(axis)
     axis /= length
+    if isinstance(line, (float, int)):
+        observed = archive + np.array([axis[1], -axis[0]]) * line
+    else:
+        observed = np.array(line, float).reshape(2, 2) * .1
     span = observed[1] - observed[0]
     span_length = np.linalg.norm(span)
     if (span_length < 1 or np.dot(span, axis) < .99*span_length
             or np.max(np.linalg.norm(observed-archive, axis=1)) > 1.6):
         raise ValueError('Observation on a different wall')
-    controls = [*row[:6], *line, row[10], 0]
+    controls = [*row[:6], *(10*observed.ravel()), row[10], 0]
     cameras = source['frames'].copy()
     for f in frames:
         key = str(f)
@@ -266,9 +284,44 @@ def ground_windows(row, source, photos, frames, line, boxes):
     shift = max(18-slots[0][0], min(raw, round(length*100)-slots[-1][1]-18))
     if abs(raw-shift) > 10 or shift+slots[-1][1] > round(length*100)-18:
         raise ValueError('The ground openings no longer fit')
-    return [[l+shift, r+shift, a, c, [x+shift for x in posts], rails,
-             round(box[6]*100) if len(box) > 6 else 0]
-            for (l, r, a, c, posts, rails), box in zip(slots, boxes)]
+    result = []
+    for (l, r, a, c, posts, rails), box in zip(slots, boxes):
+        unit = [l+shift, r+shift, a, c, [x+shift for x in posts], rails,
+                round(box[6]*100) if len(box) > 6 else 0]
+        if len(box) > 8:
+            unit.append(round(box[8][0]*100))
+        result.append(unit)
+    return result
+
+
+def estimated_repeat(row, source, photos, frames, repeat, slots):
+    """Check a visible part of an otherwise obscured matching window."""
+    level, index, dx, dy, inset, light, views = repeat
+    if (not set(views).issubset(frames) or level not in ('upper', 'ground')
+            or not 0 <= index < len(slots.get(level) or []) or abs(inset) > 1.6):
+        raise ValueError('Invalid repeat registration')
+    dx, dy = round(dx*100), round(dy*100)
+    l, r, a, c, bars, rails, *extra = slots[level][index]
+    l, r, a, c = l+dx, r+dx, a+dy, c+dy
+    bars, rails = [x+dx for x in bars], [t+dy for t in rails]
+    out = [l, r, a, c, bars, rails]
+    if light == 'top' and not bars and rails:
+        visible = [l, r, rails[-1], c]
+        cross = []
+    elif light in ('left', 'right') and len(extra) == 2 and len(bars) == 2:
+        half, side = extra
+        cross = [side+dy]
+        out.extend([half, side+dy])
+        x, z = (l, bars[0]-half) if light == 'left' else (bars[1]+half, r)
+        visible = [x, z, a, c]
+    else:
+        raise ValueError('Missing controls for a repeat')
+    if any(not (r+28 <= x or l >= z+28) for x, z, *_ in slots.get('ground', [])):
+        raise ValueError('Repeat overlaps a measured window')
+    check = [v*.01 for v in visible] + [[], [t*.01 for t in cross]]
+    verify_windows([*row[:11], inset], source, photos, views, [check], visible=True)
+    # Leave these estimates out of the measured opening inventory.
+    return out
 
 
 def verify_entry(row, source, photos, frames, record):
@@ -415,6 +468,10 @@ def compile_walls(data, photos):
                     slots['ground'] = ground_windows(row, source, photos, *lower)
                 if entry:
                     slots['entry'] = verify_entry(row, source, photos, *entry)
+                    frames, record = entry
+                    if 'repeat' in record:
+                        slots['entry']['repeat'] = estimated_repeat(row, source, photos, frames,
+                                                                    record['repeat'], slots)
             entries.setdefault(key, []).append((row[6:10], marks, slots))
         if traced or ground or doors:
             raise ValueError('Opening without a measured wall')

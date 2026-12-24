@@ -321,11 +321,12 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
     const y=bottom+j*storey
     if(party!=null&&y+.376<party)continue
     if(p.observedWindows&&party==null&&!occupied&&!result.steps?.gallery){
-      const lower=j===0&&p.observedWindows.ground
+      const {ground,entry}=p.observedWindows
+      const lower=j===0&&(entry?.repeat?entry===door?.observed:ground)
       const conflict=lower&&((door&&windowBlocksEntry([p.observedWindows],e,door.t,Math.max(door.w,1.628)))||
         (garage&&windowBlocksEntry([p.observedWindows],e,garage.t,garage.w)))
       const row=(j===1&&rows===2||lower&&!conflict)&&
-        measuredWindows(p,e,y,y+storey,grade,detail,j===0)
+        measuredWindows(p,e,y,y+storey,grade,detail,j===0,door?.observed)
       if(row){
         for(const win of row){
           windows.push(win)

@@ -70,6 +70,21 @@ for(const [id,x,z,u,y]of checks){
     near(t.d,-.091)&&near(t.h,t.d)&&t.c>y+1.85&&(!reading.head||Math.abs(t.c-2.73)<.01)))
   assert(tr.some(t=>near(t.l,s.l+e.w*.5)&&near(t.r,s.r+e.w*.5)&&near(t.d,0)&&
     near(t.h,s.depth)&&Math.abs(t.c-y)<.01), 'Missing landing '+id)
+  // The paired opening is an estimate. Check the mesh at the exposed
+  // light without adding that estimate to the measured glass inventory.
+  assert(reading.repeat)
+  const [l,r,a,c,posts,rails,,side]=reading.repeat
+  const pane=t=>t.name==='housePane'&&near(t.l,l*.01-.01)&&near(t.r,r*.01+.01)&&
+    near(t.a,a*.01-.01)&&near(t.c,c*.01+.01)&&t.h<0
+  assert(tr.some(pane))
+  if(side){
+   const bar=t=>t.name==='paint'&&t.h<0&&t.r-t.l>.5&&near((t.a+t.c)*.5,side*.01)
+   assert(tr.some(t=>bar(t)&&near(t.r,posts[0]*.01)))
+   assert(tr.some(t=>bar(t)&&near(t.l,posts[1]*.01)))
+   assert(!tr.some(t=>bar(t)&&t.l<posts[0]*.01+.2&&t.r>posts[1]*.01-.2))
+  }
+  for(const rail of rails)assert(tr.some(t=>t.name==='paint'&&near((t.a+t.c)*.5,rail*.01)&&
+    near(t.l,l*.01-.046)&&near(t.r,r*.01+.046)&&t.h<0))
   if(reading.canopy){
    assert(tr.some(t=>near(t.l,4.82)&&near(t.r,6.49)&&near(t.a,2.39)&&near(t.c,2.85)&&near(t.d,.79)))
   }

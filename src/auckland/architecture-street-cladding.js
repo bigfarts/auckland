@@ -68,7 +68,7 @@ export function sideFinish(sides,e,base){
   if(!q)return
   const p={...base,...q.centre}
   if(q.gable)return {gable:p}
-  if(q.windows||q.ground)p.observedWindows=q
+  if(q.windows||q.ground||q.entry?.repeat)p.observedWindows=q
   if(q.bands.length>1||q.bands[0].upper){
     p.claddingBands=q.bands.map(({end,finish,upper})=>({
       end,paint:{...base,...finish},
@@ -109,11 +109,15 @@ export function windowLanding(sides,e,x,l,r){
 // A trace describes a complete window row. If an updated roof, basement,
 // subdivided frontage or raised ground no longer fits, keep the ordinary
 // layout for that whole row. Never replay one window onto a shorter wing.
-export function measuredWindows(p,e,floor,high,grade,detail,lower=false){
-  const q=p.observedWindows,slots=lower?q?.ground:q?.windows
+export function measuredWindows(p,e,floor,high,grade,detail,lower=false,entry=null){
+  const q=p.observedWindows
+  let slots=lower?q?.ground:q?.windows
+  // A partially hidden repeat is an estimate tied to the surveyed
+  // entrance layout. Keep it outside the inventory of measured glass.
+  if(lower&&entry?.repeat&&entry===q?.entry)slots=[...(slots||[]),entry.repeat]
   if(!slots||p.roomSalt!=null||p.old||p.cottage||!face([q],e.x,e.z,e.u,e.v,.002))return
   const result=[]
-  for(const [left,right,sill,head,posts,rails,divider] of slots){
+  for(const [left,right,sill,head,posts,rails,divider,sideRail] of slots){
     const x=(left+right)*.005-e.w*.5,w=(right-left)*.01,d=w*.5+.176
     const bottom=sill*.01,top=Math.min(head*.01,high-.181)
     const ground=Math.max(grade(x-d,.148),grade(x,.127),grade(x+d,.148))
@@ -131,6 +135,7 @@ export function measuredWindows(p,e,floor,high,grade,detail,lower=false){
       t:x,step:w+.39,seed:noise(e.cx+x,e.cz,p.id+371),panes}
     if(divider)win.postHalf=divider*.01
     if(rails.length)win.rails=rails.map(t=>t*.01)
+    if(sideRail)win.sideRail=sideRail*.01
     if(!detail&&p.material==='siding')win.fold={l:win.l-.076,r:win.r+.076,a:win.a,c:win.c+.065}
     result.push(win)
   }
