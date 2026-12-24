@@ -40,7 +40,9 @@ export function bindBeds(mesh,chunk,mat){
       const u=uv[k+2],v=uv[k+3]
       if(Math.abs(uv[k]-.517*u)>.001||Math.abs(uv[k+1]-.517*v)>.001)break
       if(row?ring.length===20:Math.abs(u*u+v*v-1)>.001)break
-      const scale=row?.807/Math.max(.807,Math.abs(v)):.807
+      // A few short shoots penetrate the loose chips on the outside
+      // of a circular well. Leave the long faces of a hedge continuous.
+      const scale=row?.807/Math.max(.807,Math.abs(v)):.717
       const q=1.5*(k+2),dx=(p[q]+chunk.x-x)*scale,dz=(p[q+2]+chunk.z-z)*scale
       inner=Math.min(inner,dx*dx+dz*dz)
       outer=Math.max(outer,dx*dx+dz*dz)

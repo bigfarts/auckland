@@ -1193,7 +1193,11 @@ fn cutEdge(ids: ptr<function, vec3f>, p: vec2f, st: vec2f, eye: vec2f, range: f3
     // saturate on diagonals, so keep their direction for the short
     // overhang only. Using it to project the ray shears one edge flat.
     let lifted = (0.003f + 0.017f * tufts) * close;
-    let offset = view * lifted - dir * (0.031f * tufts);
+    // On the far bank the projected upper leaves lean away from
+    // the path. Short folded tips still cross the concrete at ground
+    // level. Limit the shift along that axis, preserving the tangent.
+    let fold = max(0f, dot(view, dir) * lifted - 0.01f * tufts);
+    let offset = view * lifted - dir * (0.031f * tufts + fold);
     let sampleAt = st + offset * scene.focusPatch.z;
     let support = textureSampleLevel(finePaintMap, finePaintSampler, sampleAt, 0f);
     if (support.x > 0.026f || support.y < 0.117f || support.w < 0.48f
@@ -1203,9 +1207,13 @@ fn cutEdge(ids: ptr<function, vec3f>, p: vec2f, st: vec2f, eye: vec2f, range: f3
     let lip = support.y;
     let edge = 0.43f - 0.274f * tufts;
     let live = min((*ids)[1u], lip + edge * 0.346f);
-    let contact = smoothstep(0.149f, 0.478f, (*ids).y) * (1f - smoothstep(0.546f, 0.907f, (*ids).y));
-    lipShade = close * contact * (0.116f + 0.277f * (1f - tufts));
-    if (live < mix(0.165f, 0.473f, close)) {
+    let cut = mix(0.165f, 0.473f, close);
+    // The narrow shade belongs under the projected leaves. Keep only
+    // a weak, broken pocket of damp soil in the actual cut beneath.
+    let margin = smoothstep(0.174f, 0.467f, (*ids).y) * (1f - smoothstep(0.546f, 0.907f, (*ids).y));
+    let contact = smoothstep(-0.248f, 0.035f, live - cut) * (1f - smoothstep(0.041f, 0.312f, live - cut));
+    lipShade = close * (margin * (0.127f - 0.092f * tufts) + contact * (0.083f + 0.182f * tufts));
+    if (live < cut) {
         (*ids) = vec3f(0f, 0.12549f, 0f);
     } else {
         if ((*ids).y < slab.y - 0.007f && close > 0.002f) {

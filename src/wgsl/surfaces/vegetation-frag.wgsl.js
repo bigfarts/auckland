@@ -85,6 +85,52 @@ ${Shading.distanceFade}
 }
 `
 
+const bedCover=`
+    var rootShade = 0f;
+    var slab = 0f;
+    var contact = mix(0.432f + 0.235f * shallow, 0.982f, smoothstep(0.264f - 0.093f * shallow,
+            0.901f - 0.201f * shallow, edge + 0.054f * rough));
+    if (scene.focusPatch.z > 0f) {
+        let uv = (fragmentIn.bedPosition - scene.focusPatch.xy) * scene.focusPatch.z;
+        let reach = 1f - smoothstep(10.5f, 18.5f, length(fragmentIn.vViewPosition));
+        let fade = reach * (1f - smoothstep(0.337f, 0.466f, max(abs(uv.x), abs(uv.y))));
+        if (fade > 0.0001f) {
+            let layer = textureSample(rootMaskMap, rootMaskSampler, uv + vec2(0.5f));
+            slab = fade * smoothstep(0.217f, 0.614f, max(layer.x, layer.y));
+            if (shallow < 0.5f && fragmentIn.vColor.y > 0.837f * fragmentIn.vColor.x) {
+                rootShade = 2f * (1f - layer.w) * smoothstep(0.48f, 0.524f, layer.w) * fade;
+                contact = mix(contact, 0.848f + 0.159f * smoothstep(0.179f, 0.879f, edge), fade);
+            }
+        }
+    }
+    // Grass grows between chips. Let islands of real lawn through
+    // where the scanned thatch is thick, retaining the smooth return
+    // inside a paved tree well. All three textures are world anchored.
+    let thatch = clamp(0.521f + 4.89f * (turf.y - 0.229f) + 1.76f * (0.092f - earth.y), 0f, 1f);
+    let brokenEdge = 0.216f * (scatter - 0.509f) - 0.29f * (thatch - 0.5f);
+    var rim = clamp(0.802f - 0.092f * shallow + brokenEdge, 0.53f, 0.959f);
+    rim = mix(rim, 0.817f + 0.138f * scatter, slab);
+    if (edge > rim) {
+        discard;
+    }
+    let broken = clamp(0.401f + 2.21f * chips.y + 1.037f * fine.y, 0.361f, 1f);
+    let close = 1f - smoothstep(0.342f, 0.815f, edge);
+    let exposed = clamp(0.089f + 0.689f * close + 0.362f * shallow + 0.203f * slab, 0f, 1f);
+    var soil = mix(earth * vec3f(0.812f, 0.812f, 0.774f), chips * vec3f(0.94f, 0.83f, 0.794f), vec3(exposed));
+    soil *= clamp(0.764f + 2.531f * fine.y, 0.729f, 1.264f);
+    let damp = 1f - smoothstep(0.046f, 0.174f, earth.y + 0.328f * chips.y);
+    soil *= mix(vec3f(1.026f, 0.988f, 0.978f), vec3f(0.739f, 0.79f, 0.817f), vec3(damp));
+    var pigment = mix(vec3f(0.078f, 0.243f, 0.063f), vec3f(0.157f, 0.264f, 0.069f), vec3(fragmentIn.bedSeason.x));
+    pigment.x *= 1f + 0.338f * fragmentIn.bedSeason.y;
+    let lawn = turf * pigment * (0.694f + 0.394f * broken);
+    // Taper the soil to a narrow tangle of bark, straw and grass.
+    // A flat disc of replacement turf would obscure the actual lawn.
+    let bare = edge + 0.07f * (0.498f - scatter);
+    let blend = (1f - slab) * smoothstep(0.457f - 0.052f * shallow, rim, bare);
+    diffuseColor = vec4f(diffuseColor.xyz * (mix(soil, lawn, vec3(blend)) * contact), diffuseColor.w);
+    diffuseColor *= fragmentIn.vColor;
+`
+
 export const plantBed=`
 @fragment
 fn main(stageData: FragmentInput) -> @location(0) vec4f {
@@ -108,43 +154,7 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
     let delta = vec2f(dpdx(ridges), dpdy(ridges));
     let dx = dpdx(-fragmentIn.vViewPosition);
     let dy = dpdy(-fragmentIn.vViewPosition);
-    var rootShade = 0f;
-    var slab = 0f;
-    var contact = mix(0.397f + 0.142f * shallow, 0.982f, smoothstep(0.264f - 0.093f * shallow,
-            0.901f - 0.201f * shallow, edge + 0.054f * rough));
-    if (scene.focusPatch.z > 0f) {
-        let uv = (fragmentIn.bedPosition - scene.focusPatch.xy) * scene.focusPatch.z;
-        let reach = 1f - smoothstep(10.5f, 18.5f, length(fragmentIn.vViewPosition));
-        let fade = reach * (1f - smoothstep(0.337f, 0.466f, max(abs(uv.x), abs(uv.y))));
-        if (fade > 0.0001f) {
-            let layer = textureSample(rootMaskMap, rootMaskSampler, uv + vec2(0.5f));
-            slab = fade * smoothstep(0.217f, 0.614f, max(layer.x, layer.y));
-            if (shallow < 0.5f && fragmentIn.vColor.y > 0.837f * fragmentIn.vColor.x) {
-                rootShade = 2f * (1f - layer.w) * smoothstep(0.48f, 0.524f, layer.w) * fade;
-                contact = mix(contact, 0.848f + 0.159f * smoothstep(0.179f, 0.879f, edge), fade);
-            }
-        }
-    }
-    var rim = mix(0.761f + 0.218f * rough, 0.629f + 0.353f * scatter, shallow);
-    rim = mix(rim, 0.817f + 0.138f * scatter, slab);
-    if (edge > rim) {
-        discard;
-    }
-    let broken = clamp(0.401f + 2.21f * chips.y + 1.037f * fine.y, 0.361f, 1f);
-    let close = 1f - smoothstep(0.342f, 0.815f, edge);
-    let exposed = clamp(0.089f + 0.689f * close + 0.362f * shallow + 0.203f * slab, 0f, 1f);
-    var soil = mix(earth * vec3f(0.812f, 0.812f, 0.774f), chips * vec3f(0.94f, 0.83f, 0.794f), vec3(exposed));
-    soil *= clamp(0.764f + 2.531f * fine.y, 0.729f, 1.264f);
-    let damp = 1f - smoothstep(0.046f, 0.174f, earth.y + 0.328f * chips.y);
-    soil *= mix(vec3f(1.026f, 0.988f, 0.978f), vec3f(0.739f, 0.79f, 0.817f), vec3(damp));
-    var pigment = mix(vec3f(0.078f, 0.243f, 0.063f), vec3f(0.157f, 0.264f, 0.069f), vec3(fragmentIn.bedSeason.x));
-    pigment.x *= 1f + 0.338f * fragmentIn.bedSeason.y;
-    let lawn = turf * pigment * (0.694f + 0.394f * broken);
-    let bare = edge + (0.146f + 0.164f * shallow) * (0.557f - scatter);
-    let blend = (1f - slab) * smoothstep(0.526f - 0.117f * shallow, 0.766f + 0.154f * rough - 0.147f * shallow,
-        bare);
-    diffuseColor = vec4f(diffuseColor.xyz * (mix(soil, lawn, vec3(blend)) * contact), diffuseColor.w);
-    diffuseColor *= fragmentIn.vColor;
+${bedCover}
     let specularStrength = 1f;
     var normal = normalize(fragmentIn.vNormal);
     let nonPerturbedNormal = normal;
@@ -2459,43 +2469,7 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
     let rough = clamp(earth.y * 2.57f + chips.y * 1.16f + fine.y * 2.46f, 0.11f, 1f);
     let shallow = step(fragmentIn.vColor.x, fragmentIn.vColor.y);
     let scatter = clamp(rough * 0.729f + fine.y * 2.37f, 0f, 1f);
-    var rootShade = 0f;
-    var slab = 0f;
-    var contact = mix(0.397f + 0.142f * shallow, 0.982f, smoothstep(0.264f - 0.093f * shallow,
-            0.901f - 0.201f * shallow, edge + 0.054f * rough));
-    if (scene.focusPatch.z > 0f) {
-        let uv = (fragmentIn.bedPosition - scene.focusPatch.xy) * scene.focusPatch.z;
-        let reach = 1f - smoothstep(10.5f, 18.5f, length(fragmentIn.vViewPosition));
-        let fade = reach * (1f - smoothstep(0.337f, 0.466f, max(abs(uv.x), abs(uv.y))));
-        if (fade > 0.0001f) {
-            let layer = textureSample(rootMaskMap, rootMaskSampler, uv + vec2(0.5f));
-            slab = fade * smoothstep(0.217f, 0.614f, max(layer.x, layer.y));
-            if (shallow < 0.5f && fragmentIn.vColor.y > 0.837f * fragmentIn.vColor.x) {
-                rootShade = 2f * (1f - layer.w) * smoothstep(0.48f, 0.524f, layer.w) * fade;
-                contact = mix(contact, 0.848f + 0.159f * smoothstep(0.179f, 0.879f, edge), fade);
-            }
-        }
-    }
-    var rim = mix(0.761f + 0.218f * rough, 0.629f + 0.353f * scatter, shallow);
-    rim = mix(rim, 0.817f + 0.138f * scatter, slab);
-    if (edge > rim) {
-        discard;
-    }
-    let broken = clamp(0.401f + 2.21f * chips.y + 1.037f * fine.y, 0.361f, 1f);
-    let close = 1f - smoothstep(0.342f, 0.815f, edge);
-    let exposed = clamp(0.089f + 0.689f * close + 0.362f * shallow + 0.203f * slab, 0f, 1f);
-    var soil = mix(earth * vec3f(0.812f, 0.812f, 0.774f), chips * vec3f(0.94f, 0.83f, 0.794f), vec3(exposed));
-    soil *= clamp(0.764f + 2.531f * fine.y, 0.729f, 1.264f);
-    let damp = 1f - smoothstep(0.046f, 0.174f, earth.y + 0.328f * chips.y);
-    soil *= mix(vec3f(1.026f, 0.988f, 0.978f), vec3f(0.739f, 0.79f, 0.817f), vec3(damp));
-    var pigment = mix(vec3f(0.078f, 0.243f, 0.063f), vec3f(0.157f, 0.264f, 0.069f), vec3(fragmentIn.bedSeason.x));
-    pigment.x *= 1f + 0.338f * fragmentIn.bedSeason.y;
-    let lawn = turf * pigment * (0.694f + 0.394f * broken);
-    let bare = edge + (0.146f + 0.164f * shallow) * (0.557f - scatter);
-    let blend = (1f - slab) * smoothstep(0.526f - 0.117f * shallow, 0.766f + 0.154f * rough - 0.147f * shallow,
-        bare);
-    diffuseColor = vec4f(diffuseColor.xyz * (mix(soil, lawn, vec3(blend)) * contact), diffuseColor.w);
-    diffuseColor *= fragmentIn.vColor;
+${bedCover}
     let specularStrength = 1f;
     var normal = normalize(fragmentIn.vNormal);
     let nonPerturbedNormal = normal;

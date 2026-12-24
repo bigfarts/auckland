@@ -101,6 +101,8 @@ export function meshFrom(part,mat,district){
   mesh.name='Auckland '+part.id
   if(part.id==='conductor')conductorShadow(mesh)
   mesh.receiveShadow=true
-  mesh.castShadow=!['autumnLeaf','stripe','kerb','tactile','glass','screenGlass','winterGlass','balustrade','diode','archRecess','court','twine','stationGlass','airportPane','stationMark'].includes(part.id)
+  // Low mulch follows the lawn. The depth pass cannot see its cut
+  // edges and would cast the whole supporting polygon into the grass.
+  mesh.castShadow=!['autumnLeaf','plantBed','stripe','kerb','tactile','glass','screenGlass','winterGlass','balustrade','diode','archRecess','court','twine','stationGlass','airportPane','stationMark'].includes(part.id)
   return mesh
 }
