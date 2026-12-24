@@ -24,8 +24,15 @@ import {nativeRoofs,nativeRanges} from '../../src/auckland/architecture-native.j
 import {surveyTone} from '../../src/auckland/architecture-colour.js'
 import {previous} from './roof-spans.mjs'
 import {nativeRoofs as initial,nativeRanges as pages} from '../../src/auckland/architecture-native-data.js'
+import {courseRoofs,courseRanges} from '../../src/auckland/architecture-courses-data.js'
+import {airportVolumes} from '../../src/auckland/airport-grid.js'
+import {landingVolumes} from '../../src/auckland/ferry-volumes.js'
+import {campusVolumes} from '../../src/auckland/university-volumes.js'
+import {attachedCandidate} from '../../src/auckland/architecture-attached.js'
+import {solarPage} from '../../src/auckland/architecture-solar.js'
 
-const extra=process.argv.includes('--courses')
+const exposure=process.argv.includes('--exposure')
+const extra=exposure||process.argv.includes('--courses')
 const [source,output,report]=process.argv.slice(2)
 assert(source&&output,'Expected measurements JSON and output module')
 const selected=JSON.parse(readFileSync(source))
@@ -65,6 +72,14 @@ for(const list of [nativeRoofs,nativeRanges])for(const key in list)delete list[k
 if(extra){
   Object.assign(nativeRoofs,initial)
   Object.assign(nativeRanges,pages)
+  if(exposure){
+    Object.assign(nativeRoofs,courseRoofs)
+    for(const [key,layer] of Object.entries(courseRanges)){
+      const prior=pages[key]
+      if(prior)assert.deepEqual(prior.slice(0,2),layer.slice(0,2))
+      nativeRanges[key]=prior?prior.concat(layer.slice(2)):layer
+    }
+  }
 }
 
 // A correct plan axis modulo a quarter turn is insufficient. Project
@@ -123,6 +138,50 @@ function ordinary(m,swatch,check){
   if(main&&main[1]>=44&&main[0]!=='special')return main[0]
 }
 
+// Some otherwise ordinary homes have a measured chimney. Require
+// independent support outside its entire footprint plus the 4.8 m
+// sampling window and filter halo. Do not admit plant or extensions.
+function clearOfStack(r,s,probes){
+  const fixture=r[13]
+  if(!dwelling(r)||fixture.length!==6)return false
+  const [,a,b,w,d,rise]=fixture
+  if(w!==9||d!==7||rise<=0)return false
+  const x=s.x+a*.1,z=s.z+b*.1,limit=2.86+.05*Math.hypot(w,d)
+  const clear=probes.filter(([u,v])=>Math.max(Math.abs(u-x),Math.abs(v-z))>limit)
+  if(clear.length<10)return false
+  return [0,1].some(k=>{
+    const axis=clear.map(pt=>pt[k]).sort((a,b)=>a-b)
+    return axis[axis.length-2]-axis[1]>=5.7
+  })
+}
+
+// Bespoke walls can dispatch an ordinary-looking roof without accepting
+// a measured projection. Inspect the rendered metric repeat before packing.
+function projects(m,swatch,data){
+  const mm=data[0],expected=mm<0?'panTiles':'archIron'
+  const b=new District(atlas.world,m.x-.05,m.z-.05,.1,2,0)
+  const emit=b.face
+  let valid=true,seen=false
+  b.face=function(material,tone,a,c,d,e,uv,...args){
+    if(tone===swatch&&(material==='archIron'||material==='panTiles')){
+      if(material!==expected||!uv){valid=false;return}
+      seen=true
+      for(const [k,v] of (e?[a,c,d,e]:[a,c,d]).entries()){
+        const u=uv[k*2]
+        if(mm>0&&Math.round(Math.fround(u)/256)+144!==mm)valid=false
+        const x=(u-uv[0])*(mm<0?1:.615)
+        const z=(uv[k*2+1]-uv[1])*(mm<0?-mm/326:.615)
+        const length=Math.hypot(v[0]-a[0],v[1]-a[1],v[2]-a[2])
+        if(Math.abs(length-Math.hypot(x,z))>=1e-6)valid=false
+      }
+    }
+    return emit.call(this,material,tone,a,c,d,e,uv,...args)
+  }
+  nativeRoofs[m.id]=data
+  try{homes(b)}finally{delete nativeRoofs[m.id]}
+  return valid&&seen
+}
+
 for(const [key,items] of Object.entries(selected)){
   const [i,j]=key.split('_').map(Number)
   const sheet=atlas.get(key)
@@ -133,9 +192,10 @@ for(const [key,items] of Object.entries(selected)){
   const n=raw.readUInt32LE(head),size=raw.readUInt32LE(head+4)
   const p=raw.subarray(head+8,head+8+n*16+size)
   const active=extra?previous(i,j,p,n,size):registeredBuildings(i,j,p,n,size)||[]
-  if(extra)for(let k=2;k<pages[key]?.length;k+=4){
-    const first=pages[key][k+1]
-    active.push({first,end:first+pages[key][k+2]})
+  const solar=exposure&&solarPage(sheet.x,sheet.z)
+  if(extra)for(let k=2;k<nativeRanges[key]?.length;k+=4){
+    const first=nativeRanges[key][k+1]
+    active.push({first,end:first+nativeRanges[key][k+2]})
   }
   let indices
   for(const [source,cover,spacing,angle,tone,audit,probes] of items){
@@ -143,10 +203,14 @@ for(const [key,items] of Object.entries(selected)){
     const miss=why=>skipped[why]=(skipped[why]||0)+1
     if(!r||JSON.stringify(r.slice(0,9))!==JSON.stringify(source.slice(0,9))){miss('changed plan');continue}
     if(extra&&(tone!=null||surveyTone(r,sheet)!=null)){miss('survey colour');continue}
+    if(exposure&&(solar?.has(id)||attachedCandidate(r)||airportVolumes(id)||campusVolumes(id)||landingVolumes(id))){
+      miss('specialized');continue
+    }
     if(appearanceFor(id)||fitted[id]){miss('previous survey');continue}
     const m={...pathBounds(r[1],.1,sheet.x,sheet.z),id,r,s:sheet}
     if(landmark(m.x,m.z,id)||hallSites[id]||surveyRoof(m)||tierRecord(m,corners(r[1],sheet))||
-        r[10]?.length||r[11]?.length||r[13]?.length||r[14]?.length){
+        r[10]?.length||r[11]?.length||r[14]?.length||
+        r[13]?.length&&!(exposure&&clearOfStack(r,sheet,probes))){
       miss('specialized');continue
     }
     if(Math.hypot(m.c-m.a,m.d-m.b)>67){miss('extent');continue}
@@ -167,10 +231,11 @@ for(const [key,items] of Object.entries(selected)){
     if(close<800||distant<800){miss('direction');continue}
     const [first,count,stamp]=match,end=first+count
     if(active.some(q=>q.first<end&&q.end>first)){miss('other registration');continue}
-    active.push({first,end})
     const data=[cover==='tile'?-spacing:spacing]
     if(axis!=null||color!=null)data.push(axis)
     if(color!=null)data.push(color)
+    if(exposure&&!projects(m,swatch,data)){miss('projection');continue}
+    active.push({first,end})
     fitted[id]=data
     if(data[0]<0||data.length>1){
       const page=ranges[key]??=[n,size]
@@ -185,13 +250,14 @@ function emit(name,object){
   const rows=Object.entries(object).map(([k,value])=>'  '+JSON.stringify(k)+':'+JSON.stringify(value))
   return 'export const '+name+'={\n'+rows.join(',\n')+'\n}\n'
 }
-const generator=extra?'architecture-courses.py and architecture-native.mjs --courses':'architecture-native.{py,mjs}'
+const generator=exposure?'architecture-exposure.py and architecture-native.mjs --exposure':
+  extra?'architecture-courses.py and architecture-native.mjs --courses':'architecture-native.{py,mjs}'
 const data='// Generated by scripts/auckland/'+generator+'.\n'+
   '// LINZ Auckland 2024 imagery, building outlines and LiDAR, CC BY 4.0.\n'+
   '// Signed millimetres (+sheet, -tile), optional axis in 1e-4 radians, sRGB.\n'+
-  emit(extra?'courseRoofs':'nativeRoofs',fitted)+
+  emit(exposure?'exposureRoofs':extra?'courseRoofs':'nativeRoofs',fitted)+
   '// AKV2 vertices, indices, then [building, first, count, XYZ hash] per finish.\n'+
-  emit(extra?'courseRanges':'nativeRanges',ranges)
+  emit(exposure?'exposureRanges':extra?'courseRanges':'nativeRanges',ranges)
 writeFileSync(output,data)
 if(report)writeFileSync(report,JSON.stringify(accepted))
 console.log({matches:accepted.length,pages:Object.keys(ranges).length,bytes:data.length,skipped})

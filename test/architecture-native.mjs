@@ -8,6 +8,8 @@ import {District} from '../src/auckland/batch.js'
 import {homes} from '../src/auckland/homes.js'
 import {nativeRoofs as original} from '../src/auckland/architecture-native-data.js'
 import {courseRoofs} from '../src/auckland/architecture-courses-data.js'
+import {exposureRoofs} from '../src/auckland/architecture-exposure-data.js'
+import {surveyTone} from '../src/auckland/architecture-colour.js'
 import {nativeProjection,finishPackedRoofs,nativeRoofs,nativeRanges} from '../src/auckland/architecture-native.js'
 import {appearanceFor} from '../src/auckland/architecture-appearance.js'
 import {mixed,paints} from '../src/auckland/architecture-appearance-data.js'
@@ -46,6 +48,10 @@ for(const [key,record] of Object.entries(nativeRoofs)){
 assert(stats.tile&&stats.iron&&stats.axis&&stats.colour)
 for(const [id,q] of Object.entries(courseRoofs)){
   assert(!original[id])
+  assert(q.length<=2,'Unexpected colour change '+id)
+}
+for(const [id,q] of Object.entries(exposureRoofs)){
+  assert(!original[id]&&!courseRoofs[id],'Prior finish '+id)
   assert(q.length<=2,'Unexpected colour change '+id)
 }
 for(let mm=176;mm<=242;mm++){
@@ -111,14 +117,52 @@ for(const [key,page] of Object.entries(nativeRanges)){
 }
 for(const [id,q] of Object.entries(nativeRoofs))assert.equal(ranges.has(+id),packedNeeded(q))
 
+// Inspect the emitted stack separately. A roof material can change
+// ridge flashing but must leave measured chimney placement, meshes,
+// colours and openings alone.
+function recordedStack(b,s,r){
+  const [,u,v]=r[13],x=s.x+u*.1,z=s.z+v*.1
+  let inside=false
+  const result=[],place=b.at,face=b.face
+  b.at=function(a,y,c,yaw,...rest){
+    if(a!==x||c!==z||inside)return place.call(this,a,y,c,yaw,...rest)
+    inside=true
+    result.push([a,y,c,yaw])
+    try{return place.call(this,a,y,c,yaw,...rest)}finally{inside=false}
+  }
+  b.face=function(...args){
+    if(inside)result.push(args)
+    return face.apply(this,args)
+  }
+  return result
+}
+
 if(process.argv[2]){
   const report=JSON.parse(readFileSync(process.argv[2]))
-  const checked=process.argv.includes('--courses')?courseRoofs:original
+  const exposure=process.argv.includes('--exposure')
+  const checked=exposure?exposureRoofs:process.argv.includes('--courses')?courseRoofs:original
   assert.deepEqual(new Set(report.map(q=>String(q[1]))),new Set(Object.keys(checked)))
   const atlas=district()
   let previous
   for(const [key,id,kind,mm,axis,tint,,,,audit,x,z,,,,swatch,,,near,far] of report){
-    if(audit.length>8){
+    let stack
+    if(exposure){
+      assert(tint==null)
+      if(audit.length!==7){
+        const [,,,,,,,phase,size]=audit
+        assert.equal(kind,'tile')
+        assert(axis==null&&phase>=.81&&phase<=1)
+        assert(size===32||size===24&&audit[2]<=.08&&audit[3]<=3)
+      }
+      const s=atlas.get(key)
+      const plan=s.b.find(q=>q[0]===id)
+      assert(plan&&surveyTone(plan,s)==null,'Conflict with a tint '+id)
+      if(plan[13]?.length){
+        stack=plan
+        assert.equal(stack[13].length,6)
+        stats.chimneys=(stats.chimneys||0)+1
+      }
+    }else if(audit.length>8){
       assert.equal(audit[8],'density')
       assert.equal(kind,'tile')
       assert(axis==null&&tint==null)
@@ -157,7 +201,20 @@ if(process.argv[2]){
         }
         return emit.call(this,material,colour,a,d,c,e,uv,...rest)
       }
-      homes(b)
+      if(stack){
+        const s=atlas.get(key)
+        const visible=recordedStack(b,s,stack)
+        const prior=new District(atlas.world,x-.05,z-.05,.1,level,level===2?0:1)
+        const expected=recordedStack(prior,s,stack)
+        const data=nativeRoofs[id]
+        try{
+          delete nativeRoofs[id]
+          homes(prior)
+        }finally{nativeRoofs[id]=data}
+        homes(b)
+        assert.deepEqual(visible,expected,'Chimney changed '+id)
+        if(visible.length>1)stats.stackMeshes=(stats.stackMeshes||0)+1
+      }else homes(b)
       assert(stats.vertices>start,'Missing measured roof '+id+' at L'+level)
       stats.meshes++
     }

@@ -214,7 +214,7 @@ def candidates(path, key, a):
 
 
 def pages(manifest, path):
-    blocks = json.loads(manifest.read_text())
+    blocks = manifest if isinstance(manifest, dict) else json.loads(manifest.read_text())
     sheets = defaultdict(list)
     for name, keys in blocks.items():
         if len(keys) != len(set(keys)) or not all(0 <= k < 70 for k in keys):

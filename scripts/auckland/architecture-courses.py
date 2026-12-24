@@ -39,9 +39,10 @@ class Source(native.Cached):
         return super().read(key, i, n)
 
 
-def blocks():
+def blocks(manifest=MANIFEST):
     existing = set(native.blocks()).union(map(tuple, survey.NATIVE_BLOCKS))
-    for key, indices in json.loads(MANIFEST.read_bytes()).items():
+    data = manifest if isinstance(manifest, dict) else json.loads(manifest.read_bytes())
+    for key, indices in data.items():
         for k in indices:
             block = key, k % 13, k // 13
             if not 0 <= k < 247 or block in existing:
@@ -79,13 +80,13 @@ def field(root, x, z, span=52):
     return result, a, b
 
 
-def extract(root, source):
+def extract(root, source, manifest=MANIFEST):
     def order(k):
         x, z = survey.corner(*k)
         return survey.tile(x + 19, z + 19, 10)[0], k
 
     chunks = []
-    for i, k in enumerate(sorted(blocks(), key=order)):
+    for i, k in enumerate(sorted(blocks(manifest), key=order)):
         h = field(root, *survey.corner(*k))
         if not h[0].any():
             continue
