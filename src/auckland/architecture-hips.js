@@ -41,7 +41,8 @@ export function decodePitches(source,primary=false){
     const key=short()*32768+short(),base=short()
     const stamp=digest(),packed=digest()
     const wall=byte(),peak=byte(),code=byte()
-    const n=code&3,shape=1+(code>>2&1),kind=1+(code>>3&1)
+    // Bit 7 distinguishes a measured single slope from hips and gables.
+    const n=code&3,shape=code&128?3:1+(code>>2&1),kind=1+(code>>3&1)
     const pitch=[short()],count=1+((code>>4)&3)
     for(let w=0;w<count;w++){
       pitch.push(byte()<<24>>24,byte(),short(),short(),short())

@@ -1,4 +1,4 @@
-// node test/architecture-primary.mjs [--all] [--mesh]
+// node test/architecture-primary.mjs [--all] [--mesh] [--mono]
 // Every changed street and skyline must share the normalized footprint,
 // pitch, heights and owner. Simulate stale on-disk records independently.
 import assert from 'node:assert/strict'
@@ -11,7 +11,8 @@ import {withSeed} from '../src/mesh.js'
 import {unpackSheet} from '../src/auckland/archive.js'
 import {profilePages} from '../src/auckland/architecture-profile-data.js'
 import {primaryPages} from '../src/auckland/architecture-primary-data.js'
-import {primaryRoofs,applyPrimaryRoofs} from '../src/auckland/architecture-primary.js'
+import {monoPages} from '../src/auckland/architecture-mono-data.js'
+import {primaryRoofs,monoRoofs,applyPrimaryRoofs} from '../src/auckland/architecture-primary.js'
 import {pitchStamp} from '../src/auckland/architecture-hips.js'
 import {oldEnvelopes} from '../src/auckland/architecture-recovery-far.js'
 import {corners,edges,openingHeight,edgeLevel,eaveDrop,roof} from '../src/auckland/roofs.js'
@@ -22,7 +23,8 @@ import {stepPlan} from '../src/auckland/architecture-steps.js'
 
 const mesh=process.argv.includes('--mesh')
 const all=mesh||process.argv.includes('--all')
-const pages=[...new Set([...Object.keys(primaryPages),...Object.keys(profilePages)])]
+const mono=process.argv.includes('--mono')
+const pages=mono?Object.keys(monoPages):[...new Set([...Object.keys(primaryPages),...Object.keys(profilePages)])]
 const sample=pages.filter((_,i)=>all||!(i%Math.max(1,Math.floor(pages.length/16))))
 const live=district()
 const stats={pages:0,houses:0,newRidges:0,triangles:0,openings:0,meshes:0,faces:0}
@@ -58,6 +60,21 @@ function farRoof(r,s,record,city,n,used,level){
 function surface(r,s,previous,record,city,n,used){
   const shape=corners(r[1],s),lines=edges(shape)
   const level=openingHeight({r,s},lines)
+  if(mono){
+    assert(!previous[12]?.length)
+    assert.equal(r[8],3)
+    assert.equal(r[12].length,6)
+    const [angle,slope,rise,,,offset]=r[12]
+    const x0=Math.min(...shape.map(q=>q[0])),z0=Math.min(...shape.map(q=>q[1]))
+    const theta=angle*Math.PI/720
+    assert.equal(r[3]+rise,r[4])
+    for(const [x,z] of shape){
+      const run=(z-z0)*Math.cos(theta)-(x-x0)*Math.sin(theta)-offset*.1
+      assert(run<0)
+      const y=.1*r[4]+run*slope*.01
+      assert(Math.abs(y-level(x,z))<.001,'clipped plane '+r[0])
+    }
+  }
   farRoof(r,s,record,city,n,used,level)
   let sum=0
   const stub={level:3,face(type,colour,a,b,c,d){
@@ -115,18 +132,23 @@ const ids=new Set()
 for(const key of sample){
   const [i,j]=key.split('_').map(Number)
   const livePage=live.get(key),byId=new Map(livePage.b.map(r=>[r[0],r]))
-  const page=primaryRoofs(i,j),saved=primaryPages[key]
+  const page=mono?monoRoofs(i,j):primaryRoofs(i,j),saved=primaryPages[key]
   const refined=profilePages[key]
+  const slopes=monoPages[key]
   let before
   try{
-    delete profilePages[key]
-    delete primaryPages[key]
+    if(mono)delete monoPages[key]
+    else{
+      delete profilePages[key]
+      delete primaryPages[key]
+    }
     before=unpackSheet(source(key,'sheets'),false,source(key,'roofs'))
   }finally{
+    if(slopes)monoPages[key]=slopes
     if(saved)primaryPages[key]=saved
     if(refined)profilePages[key]=refined
   }
-  assert.equal(page.size,(saved?.length??0)+(refined?primaryRoofs(i,j,null,refined).size:0))
+  if(!mono)assert.equal(page.size,(saved?.length??0)+(refined?primaryRoofs(i,j,null,refined).size:0))
   const prior=new Map(before.b.map(r=>[r[0],r]))
   const raw=source(key,'outlook'),start=16+14*raw.readUInt32LE(8)
   const n=raw.readUInt32LE(start),p=raw.subarray(start+8)

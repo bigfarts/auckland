@@ -30,8 +30,8 @@ export function pack(rows){
     byte(q.peak)
     const count=(q.pitch.length-1)/5
     assert(Number.isInteger(count)&&count>0&&count<=4)
-    assert(q.n>=1&&q.n<=3&&[1,2].includes(q.shape)&&[1,2].includes(q.kind))
-    byte(q.n+((q.shape-1)<<2)+((q.kind-1)<<3)+((count-1)<<4)+(q.implicit?64:0))
+    assert(q.n>=1&&q.n<=3&&[1,2,3].includes(q.shape)&&[1,2].includes(q.kind))
+    byte(q.n+(q.shape===3?128:(q.shape-1)<<2)+((q.kind-1)<<3)+((count-1)<<4)+(q.implicit?64:0))
     const d=q.pitch
     short(d[0])
     for(let t=1;t<d.length;t+=5){

@@ -10,7 +10,7 @@ import {recovered} from './architecture-recovery-data.js'
 import {setbackRows,bindSetback} from './architecture-setback-plan.js'
 import {tierRows,tierStamp,bindTier} from './architecture-tier-plan.js'
 import {returns} from './architecture-returns.js'
-import {primaryRoofs} from './architecture-primary.js'
+import {primaryRoofs,monoRoofs} from './architecture-primary.js'
 import {hipEnds} from './architecture-hips.js'
 import {shapeHash} from './architecture-clearance.js'
 import {pathBounds,hash} from './world.js'
@@ -33,16 +33,16 @@ function anchors(source){
   return records
 }
 
-export function oldEnvelopes(i,j,p,n,hips=hipEnds(i,j),primary=primaryRoofs(i,j),stepped=tierRows(i,j),upper=setbackRows(i,j)){
+export function oldEnvelopes(i,j,p,n,hips=hipEnds(i,j),primary=primaryRoofs(i,j),stepped=tierRows(i,j),upper=setbackRows(i,j),mono=monoRoofs(i,j)){
   const page=sites[i+'_'+j]
   const fitted=returns(i,j)
-  if(!page&&!fitted&&!stepped&&!upper&&!hips&&!primary)return
+  if(!page&&!fitted&&!stepped&&!upper&&!hips&&!primary&&!mono)return
   const records=page?anchors(page):new Map()
   if(primary)for(const q of primary.values())records.set(atGrade(q.key,q.base),q)
   if(hips)for(const q of hips.values())records.set(atGrade(q.key,q.base),q)
   if(fitted)for(const q of fitted)records.set(atGrade(q.key,q.base),q)
   if(stepped)for(const q of stepped.values())records.set(atGrade(q.key,q.base),q)
-  if(upper)for(const q of upper.values()){
+  for(const rows of [upper,mono])if(rows)for(const q of rows.values()){
     const key=atGrade(q.key,q.base)
     if(!records.has(key))records.set(key,q)
   }
