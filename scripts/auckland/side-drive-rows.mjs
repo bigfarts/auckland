@@ -20,9 +20,11 @@ import aprons from '../../src/auckland/architecture-lane-apron-data.js'
 import corrections from '../../src/auckland/architecture-garden-data.js'
 import records from '../../src/auckland/streetscape-vehicle-data.js'
 import {crossingObservation,crossingStamp} from '../../src/auckland/streetscape-vehicle-survey.js'
+import paving from '../../src/auckland/streetscape-side-paving.js'
 import gardens from '../../src/auckland/streetscape-side-gardens.js'
 
 gardens.clear()
+paving.clear()
 const root=process.argv[2]
 const omit=new Set()
 for(const name of ['bad','empty']){

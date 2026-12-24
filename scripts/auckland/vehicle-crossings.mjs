@@ -5,12 +5,14 @@ import {district} from '../../test/district.mjs'
 import {frontagePlan,observedDrive} from '../../src/auckland/streetscape-access.js'
 import {crossingStamp,crossingKinds} from '../../src/auckland/streetscape-vehicle-survey.js'
 import records from '../../src/auckland/streetscape-vehicle-data.js'
+import paving from '../../src/auckland/streetscape-side-paving.js'
 import gardens from '../../src/auckland/streetscape-side-gardens.js'
 
 const source=process.argv[2]
 const output=process.argv[3]||'src/auckland/streetscape-vehicle-data.js'
 const {world,sheet}=district()
 gardens.clear()
+paving.clear()
 for(const key of Object.keys(records))delete records[key]
 const counts={}
 const count=k=>counts[k]=(counts[k]||0)+1

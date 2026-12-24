@@ -4,9 +4,11 @@ import {readdirSync} from 'node:fs'
 import {district} from '../../test/district.mjs'
 import {frontagePlan} from '../../src/auckland/streetscape-access.js'
 import records from '../../src/auckland/streetscape-vehicle-data.js'
+import paving from '../../src/auckland/streetscape-side-paving.js'
 import gardens from '../../src/auckland/streetscape-side-gardens.js'
 
 gardens.clear()
+paving.clear()
 for(const key of Object.keys(records))delete records[key]
 const keys=readdirSync('Auckland-data/detail').filter(k=>k.endsWith('.js')).map(k=>k.slice(0,-3)).sort((a,b)=>{
   const [i,j]=a.split('_').map(Number),[x,z]=b.split('_').map(Number)

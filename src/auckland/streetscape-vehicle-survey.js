@@ -2,6 +2,7 @@
 // A change to the shell, road, street frame, gate or inferred approach
 // invalidates its observation instead of transferring it to another lot.
 import {structureStamp,laneStamp} from './architecture-plan-stamp.js'
+import paving from './streetscape-side-paving.js'
 import gardens from './streetscape-side-gardens.js'
 import records from './streetscape-vehicle-data.js'
 
@@ -20,7 +21,7 @@ export function crossingStamp(q){
 
 // The 16-bit reading is a 3-bit action, 2-bit paving tone, 3-bit
 // length above 5 m in 20 cm steps and a signed eighth-metre station.
-export const crossingKinds=['','grass','tone','pad','lane','align']
+export const crossingKinds=['','grass','tone','pad','lane','align','pave']
 export function reading(code){
   return {kind:crossingKinds[code>>>13],tone:code>>>11&3,
     length:5+(code>>>8&7)*.2,t:(code<<24>>24)*.125}
@@ -53,5 +54,7 @@ export function crossingObservation(q){
   if(!pick&&q.drive?.side&&q.foot&&!q.foot.observed&&!q.drive.fullPaving){
     const record=gardens.get(q.m.id)
     if(record&&record[0]===crossingStamp(q))return 1<<13
+    const surface=paving.get(q.m.id)
+    if(surface&&surface[0]===crossingStamp(q))return 6<<13|surface[2]<<11
   }
 }

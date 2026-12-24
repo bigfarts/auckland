@@ -551,6 +551,13 @@ export function observedDrive(world,q,code){
     if(p?.side&&!gap&&!f.garage&&!f.wing?.garage)return null
     return
   }
+  if(kind==='pave'){
+    // The private strip has uninterrupted paving. Tone zero keeps
+    // its existing finish where the colour evidence is ambiguous.
+    if(p?.side&&!p.fullPaving&&!p.driveTone&&!p.grassCentre)
+      return {...p,fullPaving:true,driveTone:tone}
+    return
+  }
   if(kind==='tone'){
     if(p&&tone&&!p.driveTone)return {...p,fullPaving:true,driveTone:tone}
     return
