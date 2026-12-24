@@ -5,10 +5,11 @@ import {gunzipSync} from 'node:zlib'
 import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
 import {hash} from '../src/auckland/world.js'
-import {withSeed} from '../src/mesh.js'
+import {rgb,withSeed} from '../src/mesh.js'
 import {corners,edges} from '../src/auckland/roofs.js'
 import {roofColour} from '../src/auckland/homes.js'
 import {finishes,residence} from '../src/auckland/architecture-residence.js'
+import {attachedHomes} from '../src/auckland/architecture-attached-shell.js'
 import {frontage} from '../src/auckland/architecture-front.js'
 import {measuredSides,sideFinish,measuredShell,measuredWindows} from '../src/auckland/architecture-street-cladding.js'
 import {streetCladding} from '../src/auckland/architecture-street-cladding-data.js'
@@ -80,6 +81,30 @@ function checkLights(batch,m,records){
   }
 }
 
+// Verify the actual walking meshes. A correctly painted skyline alone
+// would miss a side wall replaced by a simplified elevation at level 1.
+function trackWalls(batch,planes){
+  const remaining=new Set(planes)
+  const face=batch.face.bind(batch)
+  batch.face=(name,tint,...args)=>{
+    if(name==='homeBrick'||name==='siding'){
+      for(const panel of remaining){
+        const {e,paint}=panel
+        if(name!==(paint.brick?'homeBrick':'siding'))continue
+        const got=rgb(tint),want=rgb(paint.body)
+        // Physical bevel-back boards are varied by up to 4.4% in linear light.
+        if(['r','g','b'].some(c=>Math.abs(got[c]-want[c])>want[c]*.045+.0002))continue
+        if(args.slice(0,4).every(p=>{
+          const pt=batch.worldPoint(...p),x=pt.x-e.cx,z=pt.z-e.cz
+          return Math.abs(x*e.nx+z*e.nz)<.04&&Math.abs(x*e.nz-z*e.nx)<=e.w*.5+.015
+        }))remaining.delete(panel)
+      }
+    }
+    return face(name,tint,...args)
+  }
+  return remaining
+}
+
 for(const [id,,i,j] of streetCladding){
   const x=i*60+30,z=j*60+30
   area(x,z,176)
@@ -98,7 +123,7 @@ for(const [id,,i,j] of streetCladding){
   let base
   withSeed(seed,()=>base=finishes(m,period,swatch))
   const before={...base}
-  const records=[]
+  const records=[],planes=[]
   let faces=0,gables=0
   for(const e of edges(outline)){
     const q=sideFinish(walls,e,base)
@@ -119,6 +144,7 @@ for(const [id,,i,j] of streetCladding){
     }
     const parts=p.claddingBands??[{end:1,paint:p}]
     for(const {paint} of parts){
+      planes.push({e,paint})
       const cover=paint.wallCourse
       if(!cover)continue
       total.measured++
@@ -150,7 +176,13 @@ for(const [id,,i,j] of streetCladding){
   total.gables+=gables
   for(const level of [0,1,2]){
     const batch=new District(world,m.x-30,m.z-30,60,level,1)
-    withSeed(seed,()=>residence(batch,m,outline,edges(outline),m.r[2]*.1,null,swatch))
+    const remaining=level<2&&trackWalls(batch,planes)
+    withSeed(seed,()=>{
+      const lines=edges(outline)
+      if(!attachedHomes(batch,m,outline,lines,swatch))
+        residence(batch,m,outline,lines,m.r[2]*.1,null,swatch)
+    })
+    if(remaining)assert.equal(remaining.size,0,`Measured cladding on ${m.id} at level ${level}`)
     if(level<2)checkLights(batch,m,records)
     const {parts}=batch.finish()
     assert(parts.length)

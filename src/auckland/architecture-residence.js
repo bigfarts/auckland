@@ -679,7 +679,9 @@ export function residence(b,m,outline,lines,low,under,roofColour){
         // a driveway even when it approaches a return from behind.
         const drive=wingFace&&layout.wing.driveway
         if(!drive&&bottom>foot)b.face('far',shade(p.body,.506),[l,foot,0],[r,foot,0],[r,bottom,0],[l,bottom,0])
-        if(b.level===1&&(drive||p.observedWindows||w<=17.6&&visibleReturn(b,e,p,layout))){
+        // Preserve the measured courses on an exposed return, including
+        // short side walls that the road-facing heuristic can miss.
+        if(b.level===1&&(drive||local?.wall||w<=17.6&&visibleReturn(b,e,p,layout))){
           const end=openingPlan(b,e,p,layout,grade,level,height,rows,false,false,null,party,true,eaves)
           visible=true
           service=end

@@ -45,12 +45,16 @@ def view(frame, points, photos):
 
 def plane(wall, box, scale):
     x, z, u, v, base = np.array(wall[6:11]) * .1
-    inset = wall[11]
+    # An oblique roof outline can be displaced along a terrace. Keep the
+    # image-plane registration separate from the oriented survey edge.
+    offset = wall[11]
+    inset, along = offset if isinstance(offset, list) else (offset, 0)
     width = math.hypot(u-x, v-z)
     left, right, low, high = box
     if not (0 <= left < right <= width and 0 <= low < high):
         raise ValueError('Invalid wall sample')
     s, t = np.meshgrid(np.arange(left, right, 1 / scale), np.arange(high, low, -1 / scale))
+    s += along
     return np.stack([x + ((u-x)*s + (v-z)*inset) / width,
                      z + ((v-z)*s - (u-x)*inset) / width, base+t], -1)
 
