@@ -1,6 +1,7 @@
 // Close and distant instances share the same 2 cm stem coordinates.
 // Match the original footprint before shrinking it. This also prevents
 // narrowing an already corrected regional page a second time.
+import {habitPages} from './vegetation-habit-data.js'
 import {altoPages} from './vegetation-alto-data.js'
 import {spreadPages} from './vegetation-spread-data.js'
 
@@ -9,9 +10,8 @@ function page(i,j){
   const key=i*1024+j
   if(seen.has(key))return seen.get(key)
   const id=i+'_'+j
-  let cells
-  for(const text of [spreadPages[id],altoPages[id]]){
-    if(!text)continue
+  function unpack(text,cells){
+    if(!text)return cells
     cells??=new Map()
     const bits=atob(text)
     const word=n=>bits.charCodeAt(n)+256*bits.charCodeAt(n+1)
@@ -19,7 +19,9 @@ function page(i,j){
       const address=word(n)+65536*word(n+2)
       cells.set(address,word(n+4)+65536*word(n+6))
     }
+    return cells
   }
+  const cells={spread:unpack(altoPages[id],unpack(spreadPages[id])),habit:unpack(habitPages[id])}
   if(seen.size>=64)seen.delete(seen.keys().next().value)
   seen.set(key,cells)
   return cells
@@ -39,22 +41,36 @@ export function surveyedSpread(t,treeForm){
   // Match canopy-records.mjs exactly, including half cells on negative
   // coordinates. Rounding the world coordinate first can shift a stem.
   const x=Math.round((t.x-i*1200+24)*50)-1200,z=Math.round((t.z-j*1200+24)*50)-1200
-  const entry=page(i,j)?.get(x*65536+z)
-  if(!entry||(entry&0xffffff)!==signature(Math.round(t.h*4),Math.round(t.rx*10),Math.round(t.rz*10)))return t
-  if(treeForm(t)!==forms[entry>>24&3])return t
-  const f=scale(entry),fittedAxes=t.fittedAxes?.slice()
+  const {spread,habit}=page(i,j),key=x*65536+z
+  const width=spread?.get(key),shape=habit?.get(key)
+  if(!width&&!shape)return t
+  const size=signature(Math.round(t.h*4),Math.round(t.rx*10),Math.round(t.rz*10))
+  const form=treeForm(t)
+  if(shape&&(shape&0xffffff)===size&&form===forms[shape&0x20000000?2:1])
+    t={...t,streetHabit:shape>>>24}
+  if(!width||(width&0xffffff)!==size||form!==forms[width>>24&3])return t
+  const f=scale(width),fittedAxes=t.fittedAxes?.slice()
   if(fittedAxes)for(const k of [0,2,8,10])fittedAxes[k]*=f
   return {...t,rx:t.rx*f,rz:t.rz*f,fittedAxes}
 }
 
+// The same evergreen test drives the mid-range instances and the
+// distant calendar. Widths are compared before any spread correction.
+export const regionalHabits=(i,j)=>page(i,j).habit
+export function keepsLeaves(habits,x,z,h,rx,rz){
+  const shape=habits.get(x*65536+z)
+  return !!(shape&0x10000000)&&(shape&0xffffff)===signature(h,rx,rz)
+}
+
 export function regionalSpread(i,j,{stem,spread,kind}){
-  const cells=page(i,j)
-  if(!cells)return
+  const {spread:cells,habit}=page(i,j)
+  if(!cells&&!habit)return
   for(let k=0;k<stem.length;k+=4){
     if(kind[k]!==1||stem[k+3]<5||stem[k+3]>=13)continue
     const u=Math.round(stem[k]*50)-i*60000,v=Math.round(stem[k+2]*50)-j*60000
     if(u<0||u>=60000||v<0||v>=60000)continue
-    const entry=cells.get(u*65536+v)
+    if(habit&&keepsLeaves(habit,u,v,stem[k+3]*4,spread[k],spread[k+1]))kind[k]=0
+    const entry=cells?.get(u*65536+v)
     if(!entry||(entry&0xffffff)!==signature(stem[k+3]*4,spread[k],spread[k+1]))continue
     const f=scale(entry)
     spread[k]=Math.round(spread[k]*f)

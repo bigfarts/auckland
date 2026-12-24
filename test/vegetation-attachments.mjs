@@ -62,7 +62,7 @@ for(const level of [1,2]){
 
 const position=new Vector3(),origin=new Vector3(),axis=new Vector3(),arm=new Vector3()
 let connected=0,pairs=0,arms=0
-const forms=['plane','lime','verge','avenue','road-plane','road-lime','road-verge','road-avenue',
+const forms=['plane','lime','verge','avenue','road-plane','road-trailing','road-lime','road-verge','road-avenue',
   'road-standard','road-young','poplar',...Array.from({length:6},(_,i)=>'vault'+i)]
 for(const form of forms){
   const g=seasonalShoots(crown(form,0,new Map())[1][0],form)

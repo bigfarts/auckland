@@ -1,8 +1,8 @@
 """Match anonymous street peaks with ALTO 6.5 and extract LINZ DSM windows.
 
 See vegetation-spread.md for inputs, reproducibility and attribution.
-Only widths survive the subsequent 3D fit. Trunk estimates disambiguate
-matches and never move stems.
+The subsequent fit retains only widths or template choices. Trunk
+estimates disambiguate matches and never move stems.
 """
 import argparse
 import csv
@@ -27,7 +27,7 @@ def columns(path, names):
             yield pick(row)
 
 
-def survey(directory, cache):
+def survey(directory, cache, habits):
     # ALTO, Better Places Lab, University of Auckland (CC BY 4.0).
     # Use the derived estimates only. No register or scan records.
     stems = {}
@@ -48,6 +48,15 @@ def survey(directory, cache):
         # uncertain or the crown too elongated to fit as a single tree.
         match = (form in broadleaf and float(green)+float(bare) >= .83 and float(d) >= 2.61
                  and float(ratio) <= 2 and float(gaps) <= .41)
+        if match and habits:
+            # Preserve all rival peaks for the pairing and exclusion tests.
+            # The class is a model estimate. Do not infer a particular species.
+            if form == 'evergreen_high' and float(green) >= .95:
+                match = 1
+            elif form.startswith('deciduous') and float(bare) >= .62 and float(gaps) > .13:
+                match = 2
+            else:
+                match = 0
         out.writerow([float(x)-1756000, 5919600-float(y), h, d, int(match), *stems.get(key, ())])
 
 
@@ -66,7 +75,7 @@ def neighbours(x, z, step):
             yield i, j
 
 
-def pairs(trees, cache):
+def pairs(trees, cache, habits):
     # Require a clear nearest neighbour in both directions. Normalise by
     # height so the positional tolerance does not swamp small street trees.
     index, found = defaultdict(list), defaultdict(list)
@@ -102,9 +111,14 @@ def pairs(trees, cache):
         if not good or (len(options) > 1 and options[1][0]-loss < .57):
             continue
         x, z, key, h, rx, rz, form = trees[i]
-        width = widths[form]*.259*math.sqrt(rx*rz)
-        if .34 <= diameter/width <= .93:
-            yield dict(source=[x, z], k=key, h=h, form=form, peak=[u, v], diameter=diameter, peers=[])
+        tree = dict(source=[x, z], k=key, h=h, form=form, peak=[u, v], diameter=diameter, peers=[])
+        if habits:
+            if h >= 7 and (good == 1 or h > 1.07*diameter):
+                yield dict(tree, style='broad' if good == 1 else 'trailing')
+        else:
+            width = widths[form]*.259*math.sqrt(rx*rz)
+            if .34 <= diameter/width <= .93:
+                yield tree
 
 
 def separate(rows, cache):
@@ -158,10 +172,11 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ['rows', 'dsm', 'alto', 'chips']:
         parser.add_argument(name, type=Path)
+    parser.add_argument('--habits', action='store_true')
     args = parser.parse_args()
     with TemporaryFile(mode='w+t') as data, args.rows.open() as index:
-        survey(args.alto, data)
-        batch = list(pairs(list(candidates(index)), data))
+        survey(args.alto, data, args.habits)
+        batch = list(pairs(list(candidates(index)), data, args.habits))
         separate(batch, data)
     with args.chips.open('wb') as output:
         for row, chip in windows(batch, args.dsm):

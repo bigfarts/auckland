@@ -5,9 +5,12 @@ import {readFileSync} from 'node:fs'
 import {district} from '../../test/district.mjs'
 import {District} from '../../src/auckland/batch.js'
 import {PlantingSite,resolvedTrees} from '../../src/auckland/vegetation-sites.js'
-import {originalTree} from '../../src/auckland/forest.js'
+import {originalTree,fitHabit} from '../../src/auckland/forest.js'
 import {crown} from '../../src/auckland/vegetation-growth.js'
-import {treePacket} from '../../src/auckland/vegetation-packet.js'
+import {treePacket,treeForm} from '../../src/auckland/vegetation-packet.js'
+import {surveyedSpread} from '../../src/auckland/vegetation-spread.js'
+import {profiles} from '../../src/auckland/vegetation-profiles.js'
+import {crownLimits} from '../../src/auckland/vegetation-limits.js'
 import {spreadPages} from '../../src/auckland/vegetation-spread-data.js'
 import {within} from '../../src/auckland/world.js'
 
@@ -99,6 +102,44 @@ function check(t,form,a,m,windows,scale){
   }
   return counts
 }
+// Compare the supports below every wall top, sidewalk, deck or road
+// against the same height intervals as the walking clearance solver.
+const table=new Map()
+function clearance(cuts,form,m){
+  if(!table.has(form))table.set(form,Buffer.from(profiles[form],'base64'))
+  const data=table.get(form)
+  return cuts.map(({x,z,room,low,high})=>{
+    const a=x*m[0]+z*m[2],b=x*m[8]+z*m[10],lean=x*m[4]+z*m[6]
+    const theta=Math.atan2(b,a)*8/Math.PI+16,bin=Math.floor(theta)
+    const f=theta-bin,r=Math.hypot(a,b)/32
+    let excess=0
+    for(let j=low;j<=high;j++){
+      const width=r*((1-f)*data[j*16+(bin&15)]+f*data[j*16+((bin+1)&15)])
+      if(width)excess=Math.max(excess,width+lean*(j+.5)*.5-room)
+    }
+    return excess
+  })
+}
+
+function compareHabits(site,raw,tree,m){
+  const t=surveyedSpread(tree,treeForm)
+  const [{data:a,form}]=treePacket([t],2)
+  if(t.h<7||t.form||form!==m.tree.form)return
+  const cuts=crownLimits(site,t),window=mask(site,t,m)
+  const before=check(t,form,a,m,window,1),blocked=clearance(cuts,form,a)
+  const choices=[],style=m.tree.style
+  for(let mode=0;mode<=13;mode++){
+    const test=fitHabit(site,raw,t,mode+(style==='broad'?16:0))
+    const [{data:b,form:next}]=treePacket([test],2)
+    const errors=clearance(cuts,next,b)
+    const after=check(test,next,b,m,window,1)
+    choices.push({mode,after,over:Math.max(0,...errors),worse:Math.max(0,...errors.map((x,k)=>x-blocked[k]))})
+  }
+  const road=world.roadAt(t.x,t.z,8,r=>r.k>=3&&r.k<=8&&!(r.flags&6))
+  console.log(JSON.stringify({form,x:t.x,z:t.z,h:t.h,before,choices,style,road:road?.road.name}))
+  return true
+}
+
 function improve(previous,current){
   for(let j=0;j<2;j++){
     const [agree,miss,,loss]=previous[j]
@@ -125,6 +166,11 @@ for(const page of [...sites.keys()].sort((a,b)=>{
       if(!m||raw.kind!==0||!raw.beside||raw.form||raw.grove||raw.tagged||
         raw.reference||raw.berm||raw.avenue||raw.pit!==undefined||raw.vault!==undefined||raw.well)continue
       const t=originalTree(site,raw)
+      if(m.tree?.style){
+        tested++
+        if(compareHabits(site,raw,t,m))kept++
+        continue
+      }
       const [{data:a,form}]=treePacket([t],2)
       if(!['road-plane','road-lime','road-verge'].includes(form)||t.form||t.h<4.9)continue
       let ratio

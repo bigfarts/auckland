@@ -76,9 +76,50 @@ function walkingTips(clusters){
   }
 }
 
+// Lower only the outermost flexible shoots of porous, narrow crowns.
+// Each cluster follows its own terminal internode. Keep both parents
+// of the twig, its winter extension and every attached spray together.
+function trailingShoots({tips,clusters}){
+  const random=jitterSeed(38492),rotation=new T.Quaternion()
+  for(let i=0;i<tips.length;i++){
+    const {knuckle,p,reach,outward}=tips[i]
+    const radial=Math.hypot(p.x,p.z)
+    const edge=Math.max(0,Math.min(1,(radial-.93)*.631))
+    const side=.5+.5*Math.cos(2.71*p.x+1.954*p.z)
+    const sector=Math.max(0,Math.min(1,.29+.482*p.x))
+    const weight=edge*random(.57,1)*(.713+.287*side)*sector
+    const drop=Math.max(0,Math.min(p.y-3.47,3.22))*weight
+    const stem=p.clone().sub(knuckle),tip=reach.clone().sub(p)
+    const move=vec(0,-drop,0)
+    const change=outward.clone().setY(outward.y-2.12*weight).normalize()
+    const end=change.clone().multiplyScalar(tip.length()).sub(tip)
+    for(const shoot of clusters[i]){
+      const v=shoot.o.clone().sub(p)
+      const t=v.dot(tip)/tip.lengthSq()
+      if(t>0&&v.distanceToSquared(tip.clone().multiplyScalar(t))<1e-8){
+        shoot.o.add(move).addScaledVector(end,t)
+      }else{
+        const f=Math.max(0,Math.min(1,-v.dot(stem)/stem.lengthSq()))
+        shoot.o.addScaledVector(move,1-f*.821)
+      }
+      const lower=shoot.v.clone()
+      lower.y-=weight*random(.86,2.061)
+      lower.normalize()
+      rotation.setFromUnitVectors(shoot.v,lower)
+      shoot.u.applyQuaternion(rotation)
+      shoot.v.copy(lower)
+      shoot.r*=1-weight*random(.108,.347)
+    }
+    knuckle.addScaledVector(move,.179)
+    p.add(move);reach.add(move).add(end)
+    outward.copy(change)
+  }
+}
+
 function tree(name){
   const raised=name.startsWith('road-')
-  const form=raised?name.slice(5):name
+  const trailing=name==='road-trailing'
+  const form=trailing?'plane':raised?name.slice(5):name
   let model
   if(form.startsWith('vault'))model=vaultedCrown(+form[5])
   else if(form==='cedar'||form==='norfolk'||form==='norfolkTall'||form==='pine'||form==='pineGrove')
@@ -86,6 +127,7 @@ function tree(name){
   else if(form==='young'||form==='standard')model=streetStandard(form==='young')
   else{
     model=scaffoldTree(form)
+    if(trailing)trailingShoots(model)
     if(raised&&!model.cfg.juvenile)raiseCanopy(model)
   }
   skyAccess(model.shoots)

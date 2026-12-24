@@ -32,7 +32,11 @@ for(const [x,z,k,ratio] of sites){
     const site=new PlantingSite(block)
     const tree=[...resolvedTrees(site)].find(t=>t.key===k)
     assert.ok(tree,'Missing source '+k)
-    const before=originalTree(site,tree),after=fittedTree(site,tree)
+    const before=originalTree(site,tree),fitted=fittedTree(site,tree)
+    // Check the width-only transform before any separately validated
+    // replacement growth habit reorients the scaffold.
+    const after=fitted.streetHabit?surveyedSpread(before,treeForm):fitted
+    for(const field of ['x','y','z','h','key','light','rx','rz'])assert.equal(fitted[field],after[field])
     for(const field of ['x','y','z','h','key','light','dx','dz'])assert.equal(before[field],after[field])
     for(const flag of ['tagged','reference','grove','berm']){
       const tagged={...before,[flag]:true}

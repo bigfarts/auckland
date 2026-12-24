@@ -2,6 +2,7 @@ import {readFileSync,readdirSync,existsSync} from 'node:fs'
 import {gunzipSync,gzipSync} from 'node:zlib'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {regionalHabits,keepsLeaves} from '../../src/auckland/vegetation-spread.js'
 import {readCanopyChanges} from '../../src/auckland/canopy-changes.js'
 
 export const groves=fileURLToPath(new URL('../../public/assets/groves/',import.meta.url))
@@ -36,6 +37,7 @@ export function seasonalTable(){
     if(!offsets.delete(id))throw Error('Unexpected tree sheet '+id)
     const count=view.getUint32(8,true)
     const b=Buffer.from(view.buffer,view.byteOffset,view.byteLength)
+    const habits=regionalHabits(b.readInt16LE(4),b.readInt16LE(6))
     const cover=new Float32Array(400),deciduous=new Float32Array(400),flowering=new Float32Array(400)
     for(let s=16,k=0;k<count;k++,s+=14){
       const x=Math.max(0,Math.min(19,Math.floor((b.readUInt16LE(s)-1200)/3000)))
@@ -44,7 +46,9 @@ export function seasonalTable(){
       const h=b[s+6]*.25,r=Math.sqrt(b[s+7]*b[s+8])*.1
       const w=r*(.65*h+.7*r)
       cover[cell]+=w
-      if(kind===1||kind===6)deciduous[cell]+=w
+      const evergreen=kind===1&&habits&&keepsLeaves(habits,b.readUInt16LE(s)-1200,b.readUInt16LE(s+2)-1200,
+        b[s+6],b[s+7],b[s+8])
+      if(kind===1&&!evergreen||kind===6)deciduous[cell]+=w
       if(kind===9)flowering[cell]+=w
     }
     trees+=count

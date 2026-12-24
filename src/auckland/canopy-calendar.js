@@ -13,7 +13,7 @@ export const fallenLeavesVisible=day=>day>=99&&day<256
 // below. The coastal flowering forms keep their leaves in winter.
 export function seasonalFamily(form){
   const kind=form.startsWith('road-')?form.slice(5):form
-  return kind==='lime'?2:kind==='poplar'?3:
+  return kind==='lime'||kind==='trailing'?2:kind==='poplar'?3:
     kind==='young'||kind==='standard'||kind==='verge'?4:
     kind==='plane'||kind==='avenue'||kind.startsWith('vault')?1:
     kind==='coast'||kind==='rock'?5:0

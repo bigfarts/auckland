@@ -108,3 +108,49 @@ from 16.5 cm to 9.5 cm after both corrections. The comparison uses a
 horizontal mesh section near 1.35 m and the geometric mean horizontal
 scale of the fitted instance. It is a calibration check against a model,
 with no field verification of that relationship outside Albert-Eden.
+
+## Street tree forms and seasonal appearance
+
+After both width passes, reuse the same street index, 2024 grids and
+ALTO release to test alternate tree models. Keep the current clearance
+profiles, street layout and `changes.bin` together for this step.
+
+```sh
+python3 scripts/auckland/vegetation-alto.py --habits "$WORK/trees.jsonl" "$DSM" "$ALTO" "$WORK/habits.f32" > "$WORK/habits.jsonl"
+node scripts/auckland/vegetation-spread-fit.mjs "$WORK/habits.f32" "$WORK/habits.jsonl" > "$WORK/trials.jsonl"
+node scripts/auckland/vegetation-habit-pack.mjs "$WORK/trials.jsonl" > "$WORK/habits.js"
+diff -u src/auckland/vegetation-habit-data.js "$WORK/habits.js"
+node scripts/auckland/canopy-seasons.mjs
+node test/vegetation-street-habits.mjs --all
+node test/vegetation-attachments.mjs
+node test/vegetation-spread.mjs --all
+```
+
+Only anonymous raised street crowns at least 7 m tall can change form.
+The existing model is deciduous. Use the evergreen broadleaf model for
+peaks that ALTO assigns to its high evergreen class with a broadleaf
+probability of at least 0.95. Test a model with hanging outer shoots
+for narrow deciduous peaks whose height exceeds 1.07 times their
+equivalent diameter, deciduous broadleaf probability reaches 0.62 and
+gap filling exceeds 13%. Gap filling describes interpolation in the
+source segmentation. The precise branch pattern remains an inference.
+Neither test identifies a species or moves the base of the trunk.
+
+Test twelve rotations and two clearance fits per alternative, using
+the same neighbour masks and split as the width passes. Reject trials
+that increase the clearance profile overlap at an edge by more than
+2.6 cm, or exceed 35 cm of total penetration at any one edge. This
+uses the worker's approximate angular profiles. Limit the increase in
+training height error to 2% and allow at most one additional missed
+cell in either training or confirmation. Rank surviving trials by
+training footprint and height error with a penalty for overlap.
+The final fifth of the cells is reserved for reporting.
+
+The recorded run retained 214 evergreen and 113 hanging crowns across
+244 road names. On the reserved cells footprint disagreements fell
+from 1,670 to 1,416. Pooled intersection over union rose from 0.685
+to 0.722. The observations share a survey and cover these selected
+crowns only. The eight-byte records include the original stem signature,
+form and chosen orientation. The regional calendar checks that signature
+before assigning the evergreen family. Regenerate `seasons.bin` after
+updating the packed forms or the underlying street layout.

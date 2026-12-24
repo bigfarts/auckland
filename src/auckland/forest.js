@@ -22,7 +22,7 @@ import {treeGrate} from './vegetation-pits.js'
 import {portersBeds} from './vegetation-porters.js'
 import {stationGrasses} from './vegetation-rail.js'
 import {plantContacts} from './vegetation-contact.js'
-import {treePacket,treeForm} from './vegetation-packet.js'
+import {treePacket,treeForm,treeAxes} from './vegetation-packet.js'
 import {tallTreeHeight} from './vegetation-habits.js'
 import {trunkSize,fittedGirth} from './vegetation-species.js'
 import {understory,perchedAstelia,frontGardens} from './vegetation-understory.js'
@@ -73,8 +73,34 @@ export function originalTree(site,corrected){
   return trimForEntries(site,fitted)
 }
 
+// The high bit selects a distinct evergreen scaffold. A trailing
+// deciduous crown keeps the same annual cycle and stem as its parent.
+// Modes 0 and 13 refit the two initial leans. The other twelve turn the
+// scaffold inside the existing ellipse without moving its measured base.
+export function fitHabit(site,source,t,code){
+  const mode=code&15,trailing=!(code&16)
+  const shape={...t,form:trailing?'plane':'broad',trailing}
+  if(mode===0||mode===13){
+    shape.fittedAxes=undefined
+    if(!mode){shape.dx=source.dx;shape.dz=source.dz}
+    return fitCrown(site,shape)
+  }
+  if(mode===1)return shape
+  const a=new Float32Array(12)
+  treeAxes(a,0,t,treeForm(t))
+  const angle=(mode-1)*Math.PI/6,c=Math.cos(angle),s=Math.sin(angle)
+  for(const k of [0,2]){
+    const x=a[k],z=a[k+8]
+    a[k]=x*c-z*s
+    a[k+8]=x*s+z*c
+  }
+  shape.fittedAxes=a
+  return shape
+}
+
 export function fittedTree(site,corrected){
-  return surveyedSpread(originalTree(site,corrected),treeForm)
+  const t=surveyedSpread(originalTree(site,corrected),treeForm)
+  return t.streetHabit?fitHabit(site,corrected,t,t.streetHabit):t
 }
 
 export function treesIn(b,pack=false){

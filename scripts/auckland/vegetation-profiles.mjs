@@ -9,7 +9,7 @@ import {plant,gardenForms} from '../../src/auckland/vegetation-flora.js'
 const output=new URL('../../src/auckland/vegetation-profiles.js',import.meta.url)
 const forms=[
   'broad','plane','verge','lime','bush','coast','rock','thicket','avenue',
-  'road-broad','road-plane','road-verge','road-lime','road-bush','road-coast',
+  'road-trailing','road-broad','road-plane','road-verge','road-lime','road-bush','road-coast',
   'road-rock','road-thicket','road-avenue','road-standard','road-young',
   'pine','pineGrove','norfolk','norfolkTall','cedar','fig','kauri','poplar','podocarp',
   'vault0','vault1','vault2','vault3','vault4','vault5',

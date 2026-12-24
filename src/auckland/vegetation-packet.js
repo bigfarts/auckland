@@ -117,6 +117,7 @@ function place(data,k,t,form,quality){
 }
 
 export function treeForm(t){
+  if(t.trailing)return 'road-trailing'
   let kind=t.vault!==undefined&&!t.raised?'vault'+t.vault:t.avenue?'avenue':species(t)
   if(kind==='verge'&&t.raised&&t.h<4.851&&!t.berm)kind=t.h<3.941||t.trained?'young':'standard'
   if(kind==='norfolk'&&(t.whorlProfile?t.whorlProfile===13:t.h>=28))kind='norfolkTall'
