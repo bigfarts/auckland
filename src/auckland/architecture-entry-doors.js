@@ -213,6 +213,20 @@ function original(b,p,tone,h){
   leadlights(b,p,0,0,0)
 }
 
+// The closing stop is proud of the leaf. Fold the outer jamb, the
+// narrow stop face and the weather seal through both head mitres.
+function doorStop(b,h,frame){
+  const section=(w,top,z)=>[[-w,0,z],[-w,h+top,z],[w,h+top,z],[w,0,z]]
+  const fold=(a,c,col,outer,inner)=>{
+    for(let i=0;i<3;i++)b.face('paint',col,a[i],c[i],c[i+1],a[i+1],null,
+      [outer,inner,inner,outer])
+  }
+  const rim=section(.494,.026,.182),face=section(.479,.009,.19)
+  fold(section(.501,.031,.116),rim,frame,.483,.892)
+  fold(rim,face,frame,.873,.972)
+  fold(face,section(.469,-.002,.165),iron,.864,.421)
+}
+
 export function entryDoor(b,p,x,y,z,h,tall,detail,choice){
   const key=p.salt
   const style=(key>>2)%4
@@ -228,8 +242,13 @@ export function entryDoor(b,p,x,y,z,h,tall,detail,choice){
   b.at(x,y,z,0,()=>{
     const w=tall?.728:.558
     const c=tall?2.611:h+.062
-    bead(b,-w,w,0,c,-.074,.116,post)
-    skin(b,-.497,.497,.003,h+.021,.12,iron)
+    // A recessed single leaf sits inside a smaller wall cut. The
+    // lining and threshold already enclose all four outside edges.
+    if(z<0&&!tall) b.face('paint',post,[-w,0,.116],[w,0,.116],[w,c,.116],[-w,c,.116],
+      null,[.69,.69,.973,.973])
+    else bead(b,-w,w,0,c,-.074,.116,post)
+    if(detail)doorStop(b,h,post)
+    else skin(b,-.497,.497,.003,h+.021,.12,iron)
     if(detail)finishedFace(b,-.471,.471,.017,h,.166,body,surface,key)
     else skin(b,-.471,.471,.017,h,.166,body)
     if(classic)original(b,p,body,h)

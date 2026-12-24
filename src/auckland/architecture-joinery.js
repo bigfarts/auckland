@@ -221,14 +221,16 @@ function recessedDoor(b,p,x,y,hole,depth){
   const old=p.old,trim=old?p.trim:p.frame
   const d=old?.248:p.modern?.334:.207
   const shadeSide=p.brick?p.body:p.modern?p.accent:p.trim
-  lining(b,l,r,a,c,-d-.08,.049,shadeSide,p.brick?'homeBrick':'paint',trim,p)
+  // End at the casing so the two jambs never have coincident faces.
+  const casingBack=.009
+  lining(b,l,r,a,c,-d-.08,casingBack,shadeSide,p.brick?'homeBrick':'paint',trim,p)
   // A concealed stop closes the reveal behind the door and the fanlight.
   rectangle(b,'paint',x,(c+a)*.5,-d-.061,r-l+.078,c-a+.096,0x202328)
   if(p.cottage)cottageDoor(b,p,x,y,height,-d)
   else entryDoor(b,p,x,y,-d,high?2.15:height,high,true,pick(paint))
   const w=hole.casing
   for(const u of [l-w*.5,r+w*.5]){
-    bead(b,u-w*.5,u+w*.5,a,c+.069,.009,.081,trim)
+    bead(b,u-w*.5,u+w*.5,a,c+.069,casingBack,.081,trim)
     if(old)bead(b,u-.013,u+.013,a+.168,c-.169,.081,.103,p.trim)
   }
   bead(b,l-w-.039,r+w+.039,c+.003,c+.09,.002,.117,trim)

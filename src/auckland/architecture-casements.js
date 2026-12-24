@@ -15,28 +15,66 @@ function glassFace(b,x,y,z,w,h,tint,region=[0,0,1,1]){
 }
 const front=(b,l,r,a,c,z,col,tones=null)=>b.face('paint',col,[l,a,z],[r,a,z],[r,c,z],[l,c,z],null,tones)
 
+// A single sill slopes away from the glazing. The arris
+// along the nose catches skylight. Turn the underside up into a drip
+// before it meets the apron and close both exposed horns to that line.
+function weatherSill(b,win,trim,framed){
+  const {l,r,a}=win
+  const horn=framed?.131:.042,d=framed?.218:.121
+  const end=x=>[
+    [x,a+.012,-.031],[x,a-.011,d-.011],[x,a-.022,d],[x,a-.062,d],
+    [x,a-.048,d-.023],[x,a-.076,d-.035],[x,a-.089,-.031]
+  ]
+  const L=end(l-horn),R=end(r+horn)
+  const fold=(i,j,inside,outside)=>b.face('paint',trim,L[j],R[j],R[i],L[i],null,
+    [outside,outside,inside,inside])
+  fold(0,1,.681,.978)
+  fold(1,2,1,.948)
+  fold(2,3,.937,.772)
+  fold(3,4,.611,.279)
+  fold(4,5,.297,.712)
+  fold(5,6,.641,.313)
+  const endTone=[.575,.911,.961,.804,.656,.712,.541]
+  for(const [i,j,k,m] of [[0,1,4,6],[1,2,3,4]]){
+    b.face('paint',trim,L[m],L[k],L[j],L[i],null,[endTone[m],endTone[k],endTone[j],endTone[i]])
+    b.face('paint',trim,R[i],R[j],R[k],R[m],null,[endTone[i],endTone[j],endTone[k],endTone[m]])
+  }
+  b.face('paint',trim,L[6],L[5],L[4],null,null,[endTone[6],endTone[5],endTone[4]])
+  b.face('paint',trim,R[4],R[5],R[6],null,null,[endTone[4],endTone[5],endTone[6]])
+  if(framed)bead(b,l-.088,r+.088,a-.151,a-.078,.017,.093,shade(trim,.859))
+}
+
 // The head has a projecting weather cap, a narrow drip and the lip of
 // the head flashing. A brick sill is sloped and projects past its jambs.
-function surrounds(b,p,win,old){
+function surrounds(b,p,win,old,back,tint){
   const {l,r,a,c}=win
   const trim=old?p.trim:p.frame,classic=p.period==='villa'||p.cottage
   const framed=old||p.material==='siding'
   const width=old?.112:framed?.077:p.brick?.032:.042
   const z=old?.086:framed?.061:.042
+  // The lining and the back edge of the moulding or weather flange
+  // must meet exactly. Overlapping returns shimmer in oblique views.
+  const face=framed?.003:p.brick?.018:.028
+  lining(b,l,r,a,c,back,face,tint,p.brick?'homeBrick':'paint',p.trim,p)
   if(framed){
     for(const x of [l-width*.5,r+width*.5]){
-      bead(b,x-width*.5,x+width*.5,a-.046,c+.078,.003,z,trim)
-      if(old)bead(b,x-.016,x+.016,a,c+.066,z,z+.021,classic?p.trim:white)
+      // Capture both ends between the head flashing and the sill.
+      bead(b,x-width*.5,x+width*.5,a-.046,c+(old?.078:.026),face,z,trim,.69,'stile')
+      if(old)bead(b,x-.016,x+.016,a-.037,c+.066,z,z+.021,classic?p.trim:white,.69,'stile')
     }
   }else{
-    for(const x of [l-width*.5,r+width*.5])front(b,x-width*.5,x+width*.5,a,c+.031,.018,trim)
+    // The outer flange meets the face of the lining and dies into
+    // the cladding. A free strip would let light in across the edge.
+    const h=c+.031
+    b.face('paint',trim,[l-width,a,0],[l,a,face],[l,h,face],[l-width,h,0],null,[.621,.894,.861,.53])
+    b.face('paint',trim,[r,a,face],[r+width,a,0],[r+width,h,0],[r,h,face],null,[.894,.621,.53,.861])
   }
   if(old){
     const ornate=classic||p.salt%4===2
-    bead(b,l-.122,r+.122,c-.014,c+.088,.009,.118,trim)
+    bead(b,l-.122,r+.122,c-.014,c+.088,face,.118,trim)
     bead(b,l-.159,r+.159,c+.068,c+.112,.053,.145,ornate?trim:p.frame)
     if(ornate){
-      bead(b,l-.175,r+.175,c+.117,c+.15,.012,.168,white)
+      bead(b,l-.175,r+.175,c+.108,c+.15,.012,.168,white)
       for(const x of [l-.054,r+.054])bead(b,x-.049,x+.049,c-.029,c+.067,.084,.132,p.trim)
     }
   }else{
@@ -70,16 +108,7 @@ function surrounds(b,p,win,old){
           null,[.581,.581,.916,.916])
       }
     },.173)
-  }else{
-    const extending=framed?.113:.028
-    const colour=framed?p.trim:p.frame
-    const d=framed?.191:.121
-    bead(b,l-extending,r+extending,a-.09,a+.012,-.031,d,colour)
-    if(framed){
-      bead(b,l-.088,r+.088,a-.151,a-.096,.017,.093,shade(colour,.859))
-      bead(b,l-extending-.018,r+extending+.018,a-.024,a+.021,d-.047,d+.027,colour)
-    }
-  }
+  }else weatherSill(b,win,framed?p.trim:p.frame,framed)
   recess(b,p.receiver,(l+r)*.5,a-.124,r-l+.116,.062,.233,.451)
 }
 
@@ -260,6 +289,27 @@ function closedLight(b,p,win,parts,s,meeting,open,z){
   return true
 }
 
+// Carry the putty or dry gasket up from the actual pane, leaving a
+// separate painted return. A flat strip behind the mullion could show
+// daylight under its edges at walking distance. At the perimeter, meet
+// the dark backing directly on the side with no glass.
+function glazingBar(b,vertical,at,s,lo,hi,z,d,frame,bedding,outer=0){
+  const point=vertical?(x,y,v)=>[at+x,y,z+v]:(x,y,v)=>[y,at-x,z+v]
+  const web=(u,v,x,y,col,tones)=>b.face('paint',col,
+    point(u,lo,v),point(x,lo,y),point(x,hi,y),point(u,hi,v),null,tones)
+  if(outer<0)web(-s,-.011,-s,d,frame,[.374,.786,.881,.487])
+  else{
+    web(-s-.008,.001,-s,.014,bedding,[.452,.921,.848,.388])
+    web(-s,.014,-s,d,frame,[.553,.821,.876,.561])
+  }
+  web(-s,d,s,d,frame,vertical?[.69,.69,.973,.973]:[.973,.69,.69,.973])
+  if(outer>0)web(s,d,s,-.011,frame,[.786,.374,.487,.881])
+  else{
+    web(s,d,s,.014,frame,[.821,.553,.561,.876])
+    web(s,.014,s+.008,.001,bedding,[.921,.452,.388,.848])
+  }
+}
+
 function framedLight(b,p,win,z){
   const {x,y,w,h,seed,sliding,l,r,a,c}=win
   const tint=shade(pick(glass),.914+seed*.222)
@@ -287,24 +337,21 @@ function framedLight(b,p,win,z){
     const u=X(t)
     if(compact){
       if(t>0&&t<1)front(b,u-s,u+s,a,c,z+.029,frame,[.872,.942,.874,.794])
-    }
-    else{
-      front(b,u-s-.008,u+s+.008,a,c,z+.009,wood?putty:seal)
-      bead(b,u-s,u+s,Y(0),Y(1),z+.011,z+.038,frame,.69,'stile')
-    }
+    }else glazingBar(b,true,u,s,Y(0),Y(1),z,.038,frame,wood?putty:seal,t===0?-1:t===1?1:0)
   }
   if(!compact)for(const t of [0,1]){
     const v=Y(t)
-    bead(b,l,r,v-s,v+s,z+.009,z+.051,frame,.69,'rail')
+    glazingBar(b,false,v,s,l,r,z,.051,frame,wood?putty:seal,t?-1:1)
   }
   if(meeting){
     // On a ranch picture-window the upper lights pivot independently
     // at both ends. Leave the large fixed pane in the centre unbroken.
     const spans=picture?[[l,X(parts[1])],[X(parts[2]),r]]:[[l,r]]
     for(const [left,right] of spans){
-      if(!b.level)front(b,left,right,rail-s-.008,rail+s+.008,z+.013,wood?putty:seal)
-      if(compact)front(b,left,right,rail-s,rail+s,z+.044,frame,[.748,.748,.976,.976])
-      else bead(b,left,right,rail-s,rail+s,z+.012,z+.057,frame,.69,'rail')
+      if(compact){
+        if(!b.level)front(b,left,right,rail-s-.008,rail+s+.008,z+.013,wood?putty:seal)
+        front(b,left,right,rail-s,rail+s,z+.044,frame,[.748,.748,.976,.976])
+      }else glazingBar(b,false,rail,s,left,right,z,.057,frame,wood?putty:seal)
     }
     if(colonial&&h>.831){
       const m=.013
@@ -381,9 +428,7 @@ export function recessedWindow(b,p,win){
   const z=classic?-.167:p.brick?-.149:p.modern?-.118:-.083
   if(b.level&&win.compact)return foldedLight(b,p,win,z,old)
   if(win.compact)return sideLight(b,p,win,z,old)
-  const face=old?.073:p.brick?.004:.028
-  lining(b,l,r,a,c,z-.049,face,tint,p.brick?'homeBrick':'paint',p.trim,p)
-  surrounds(b,p,win,old)
+  surrounds(b,p,win,old,z-.049,tint)
   if(p.period==='villa'&&w>.608&&h>.823){
     villaSash(b,p,win,z)
   }else if(classic){
