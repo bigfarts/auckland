@@ -13,15 +13,24 @@ import time
 import numpy as np
 import rasterio
 
-def build(d):
+def build(d,refine=False):
     lib=Path(d)/'roof.dylib'
-    subprocess.run(['c++','-O3','-std=c++17','-shared','-fPIC',str(Path(__file__).with_suffix('.cpp')),'-o',str(lib)],check=True)
-    func=ct.CDLL(str(lib)).primary_roof
+    files=[Path(__file__).with_suffix('.cpp')]
+    if refine:
+        files.append(Path(__file__).with_name('roof-primary-ends.cpp'))
+    subprocess.run(['c++','-O3','-std=c++17','-shared','-fPIC',*files,'-o',lib],check=True)
+    kernel=ct.CDLL(str(lib))
+    func=kernel.primary_roof
     f=ct.c_float
     i=ct.c_int
     ptr=ct.c_void_p
-    func.argtypes=[ptr,i,i,i,i,ptr,i,f,i,i,i,f,ptr,i,f,ptr,i,ptr,ptr]
+    func.argtypes=[ptr,i,i,i,i,ptr,i,f,i,i,i,f,ptr,i,f,ptr,i,ptr,ptr,i]
     func.restype=i
+    func.refine=refine
+    if refine:
+        func.end=kernel.survey_end
+        func.end.argtypes=[ptr,i,i,i,i,ptr,i,ct.c_double,ptr,i,ct.c_double,ptr,ptr]
+        func.end.restype=i
     return func
 
 def rows(directory):
@@ -35,13 +44,27 @@ def solve(f,row,source,width,height,x,z):
     polygon=np.asarray(ring,dtype='i4')
     pitches=np.asarray(pitch or [],dtype='i4')
     flat=np.asarray(planes or [],dtype='f8')
-    stats=np.zeros(28,dtype='f4')
-    result=np.zeros(13,dtype='i4')
+    stats=np.zeros(44 if f.refine else 28,dtype='f4')
+    result=np.zeros(23 if f.refine else 13,dtype='i4')
     size=f(source.ctypes.data,width,height,x,z,polygon.ctypes.data,len(ring)//2,base*.1,wall,peak,n,wa,
-           pitches.ctypes.data,len(pitches),drop*.0001,flat.ctypes.data,len(flat),result.ctypes.data,stats.ctypes.data)
+           pitches.ctypes.data,len(pitches),drop*.0001,flat.ctypes.data,len(flat),result.ctypes.data,stats.ctypes.data,int(f.refine))
     if size:
-        return [fid,stamp,base,wall,peak,kind,n,shape,pitch,ring,result[:size].tolist(),
+        record=[fid,stamp,base,wall,peak,kind,n,shape,pitch,ring,result[:size].tolist(),
                 np.round(stats.astype(float),4).tolist(),int(width==0)]
+        if not f.refine or trusted(record):
+            return record
+    if not f.refine or not pitch or wall<24*n:
+        return
+    # Local endpoint test. This cannot move the wall, apex or any other
+    # ridge. Its metrics keep the three separate sets of six statistics.
+    data=np.zeros(18,dtype='f8')
+    if f.end(source.ctypes.data,width,height,x,z,polygon.ctypes.data,len(ring)//2,
+             (base+wall)*.1,pitches.ctypes.data,len(pitch),drop*.0001,
+             result.ctypes.data,data.ctypes.data):
+        revised=pitch.copy()
+        revised[result[0]]=int(result[1])
+        return [fid,stamp,base,wall,peak,kind,n,shape,pitch,ring,
+                [wall,peak,*revised],data.round(4).tolist(),0]
 
 def raster(path,inventory,f):
     with rasterio.open(path) as src:
@@ -139,16 +162,20 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('rows',type=Path)
     parser.add_argument('files',nargs='*',type=Path)
+    parser.add_argument('--refine',action='store_true',
+                        help='Refine the existing pitched profiles with the DSM alone')
     parser.add_argument('--blocks',type=Path,help='Cache from roof_primary_blocks.py')
     parser.add_argument('--output',required=True,type=Path)
     args=parser.parse_args()
     if not args.files and not args.blocks:
         parser.error('Supply the original DSM and point files or the cached blocks')
+    if args.refine and (args.blocks or any(p.suffix.lower()=='.laz' for p in args.files)):
+        parser.error('Use surface GeoTIFFs for --refine, keeping point tiles separate')
     start=time.monotonic()
     selected=defaultdict(dict)
     inventory=list(rows(args.rows))
     with TemporaryDirectory() as temp:
-        f=build(temp)
+        f=build(temp,args.refine)
         if args.blocks:
             from roof_primary_blocks import groups,surface
             for name,parts in groups():
@@ -164,7 +191,9 @@ def main():
             print(path,count,round(time.monotonic()-start,1),flush=True)
     with args.output.open('w') as out:
         for key,v in sorted(selected.items()):
-            accepted=[q for q in v.values() if trusted(q)]
+            # The refinement applies trusted() inside solve so a failed
+            # whole profile can still be tested for a single local end.
+            accepted=list(v.values()) if args.refine else [q for q in v.values() if trusted(q)]
             if accepted:
                 out.write(json.dumps([key,accepted],separators=(',',':'))+'\n')
 

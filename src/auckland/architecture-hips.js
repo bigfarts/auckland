@@ -20,7 +20,10 @@ export function pitchStamp(r){
 // cannot consult street sheets, so store each whole corrected slope set
 // alongside its original wall corner and packed position digest.
 export function hipEnds(i,j,source=ends[i+'_'+j]){
-  if(!source)return
+  if(source)return decodePitches(source)
+}
+
+export function decodePitches(source,primary=false){
   let k=0,id=0
   const data=atob(source)
   const byte=()=>data.charCodeAt(k++)
@@ -39,11 +42,13 @@ export function hipEnds(i,j,source=ends[i+'_'+j]){
     const stamp=digest(),packed=digest()
     const wall=byte(),peak=byte(),code=byte()
     const n=code&3,shape=1+(code>>2&1),kind=1+(code>>3&1)
-    const pitch=[short()],count=1+(code>>4)
+    const pitch=[short()],count=1+((code>>4)&3)
     for(let w=0;w<count;w++){
       pitch.push(byte()<<24>>24,byte(),short(),short(),short())
     }
-    records.set(id,{id,key,base,stamp,packed,wall,peak,n,shape,kind,pitch})
+    const q={id,key,base,stamp,packed,wall,peak,n,shape,kind,pitch}
+    if(primary)q.implicit=(code>>6)&1
+    records.set(id,q)
   }
   return records
 }

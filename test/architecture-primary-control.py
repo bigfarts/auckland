@@ -26,6 +26,13 @@ class Controls(unittest.TestCase):
         self.assertEqual(previous,compare(original,trial,poisoned))
         self.assertFalse(compare(original,trial,points+[0,0,.5])[0])
 
+    def test_local_change(self):
+        # A local end can have little effect on the mean over the
+        # complete roof. In the refinement pass even a small loss vetoes it.
+        shifted=points+[0,0,.24]
+        self.assertFalse(compare(original,trial,shifted)[0])
+        self.assertTrue(compare(original,trial,shifted,True)[0])
+
     def test_density(self):
         revised=points+[0,0,.5]
         duplicated=np.repeat(points[:100],40,axis=0)

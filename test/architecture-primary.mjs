@@ -9,19 +9,20 @@ import {District} from '../src/auckland/batch.js'
 import {pathBounds,hash} from '../src/auckland/world.js'
 import {withSeed} from '../src/mesh.js'
 import {unpackSheet} from '../src/auckland/archive.js'
+import {profilePages} from '../src/auckland/architecture-profile-data.js'
 import {primaryPages} from '../src/auckland/architecture-primary-data.js'
 import {primaryRoofs,applyPrimaryRoofs} from '../src/auckland/architecture-primary.js'
 import {pitchStamp} from '../src/auckland/architecture-hips.js'
 import {oldEnvelopes} from '../src/auckland/architecture-recovery-far.js'
 import {corners,edges,openingHeight,edgeLevel,eaveDrop,roof} from '../src/auckland/roofs.js'
-import {outlook} from '../src/auckland/outlook-build.js'
+import {outlook,blocks} from '../src/auckland/outlook-build.js'
 import {residence} from '../src/auckland/architecture-residence.js'
 import {frontage} from '../src/auckland/architecture-front.js'
 import {stepPlan} from '../src/auckland/architecture-steps.js'
 
 const mesh=process.argv.includes('--mesh')
 const all=mesh||process.argv.includes('--all')
-const pages=Object.keys(primaryPages)
+const pages=[...new Set([...Object.keys(primaryPages),...Object.keys(profilePages)])]
 const sample=pages.filter((_,i)=>all||!(i%Math.max(1,Math.floor(pages.length/16))))
 const live=district()
 const stats={pages:0,houses:0,newRidges:0,triangles:0,openings:0,meshes:0,faces:0}
@@ -30,9 +31,34 @@ const source=(key,folder)=>{
   if(existsSync(fname))return gunzipSync(Buffer.from(readFileSync(fname,'utf8').split('"')[3],'base64'))
 }
 const area=(a,b,c)=>Math.abs((b[0]-a[0])*(c[2]-a[2])-(b[2]-a[2])*(c[0]-a[0]))
-function surface(r,s,previous){
+// Match each replacement against the active, fully decoded skyline. The
+// far mesh carries its own origin and is quantised to a 1/32 metre grid.
+function farRoof(r,s,record,city,n,used,level){
+  const model=blocks([[s.i,s.j,[record]]])
+  const x=s.x+600,z=s.z+600,roof=[]
+  for(let k=0;k<model.position.length/3&&model.colour[4*k+3]===147;k++){
+    const p=model.position
+    roof.push(Math.round((p[3*k]-x)*32),Math.round(p[3*k+1]*32),Math.round((p[3*k+2]-z)*32))
+  }
+  assert(roof.length>=9,'missing packed roof '+r[0])
+  const p=city.position
+  let matches=0
+  search:for(let start=p.indexOf(roof[0],3*n);start!==-1;start=p.indexOf(roof[0],start+1)){
+    if(start%3)continue
+    for(let t=0;t<roof.length;t++)if(p[start+t]!==roof[t])continue search
+    for(let t=0;t<roof.length;t+=3){
+      assert(used[(start+t)/3])
+      const y=level(x+p[start+t]/32,z+p[start+t+2]/32)+r[2]*.1
+      assert(Math.abs(y-p[start+t+1]/32)<.05,'street and skyline disagree '+r[0])
+    }
+    matches++
+  }
+  assert.equal(matches,1,'active far roof '+r[0])
+}
+function surface(r,s,previous,record,city,n,used){
   const shape=corners(r[1],s),lines=edges(shape)
   const level=openingHeight({r,s},lines)
+  farRoof(r,s,record,city,n,used,level)
   let sum=0
   const stub={level:3,face(type,colour,a,b,c,d){
     for(const q of d?[a,b,c,d]:[a,b,c]){
@@ -90,11 +116,17 @@ for(const key of sample){
   const [i,j]=key.split('_').map(Number)
   const livePage=live.get(key),byId=new Map(livePage.b.map(r=>[r[0],r]))
   const page=primaryRoofs(i,j),saved=primaryPages[key]
+  const refined=profilePages[key]
   let before
   try{
+    delete profilePages[key]
     delete primaryPages[key]
     before=unpackSheet(source(key,'sheets'),false,source(key,'roofs'))
-  }finally{primaryPages[key]=saved}
+  }finally{
+    if(saved)primaryPages[key]=saved
+    if(refined)profilePages[key]=refined
+  }
+  assert.equal(page.size,(saved?.length??0)+(refined?primaryRoofs(i,j,null,refined).size:0))
   const prior=new Map(before.b.map(r=>[r[0],r]))
   const raw=source(key,'outlook'),start=16+14*raw.readUInt32LE(8)
   const n=raw.readUInt32LE(start),p=raw.subarray(start+8)
@@ -116,7 +148,7 @@ for(const key of sample){
     assert.deepEqual(r[1],old[1])
     for(const k of [2,3,4,6,7,8,12])assert.deepEqual(r[k],span.r[k])
     assert.deepEqual([r[3],r[4],r[12]],[q.wall,q.peak,q.pitch])
-    surface(r,livePage,old)
+    surface(r,livePage,old,span.r,city,n,used)
     if(first){
       const stale=[1,2,3,4,6,7,8,10,11,12,13,14].map(k=>{
         const copy=old.slice()
@@ -137,6 +169,7 @@ for(const key of sample){
     stats.newRidges+=q.implicit
   }
   stats.pages++
+  if(process.env.VERBOSE&&!(stats.pages%100))console.error({...stats})
 }
 assert(stats.houses>0)
 console.log(stats)

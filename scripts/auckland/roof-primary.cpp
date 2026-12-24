@@ -182,7 +182,7 @@ struct RoofTest{
     shape.peak=0;
     for(const auto& a:shape.wings)shape.peak=max(shape.peak,shape.base+a.peak);
   }
-  int fit(int* result,float* stats){
+  int fit(int* result,float* stats,Shape* solution=nullptr){
     vector<float> levelsY;
     float loss=0;
     int count=0;
@@ -242,6 +242,154 @@ struct RoofTest{
     }
     if(answer.wings.empty())return 0;
     settle(answer);
+    if(solution)*solution=answer;
+    return evaluate(answer,result,stats);
+  }
+  // Optimise the actual quantised profile, preserving the peak as the
+  // eave moves. A global base translation also moves the fitted planes.
+  // Most houses only need the top or pitch changed by a few units.
+  void adjust(Shape& m){
+    const float old=oldWall;
+    const int floor=24*levels;
+    auto objective=[&](){
+      float loss=0;
+      for(const auto& q:obs)if(q.group<3){
+        float d=std::abs(m.elevation(q.pos)-q.pos.altitude);
+        loss+=min(d,1.f)+.088f*d*d/(d*d+.046f);
+      }
+      return loss+.001f*obs.size()*std::abs(m.base-old);
+    };
+    float best=objective();
+    auto trial=[&](float& field,float step,float left,float right){
+      float start=field,result=field;
+      for(int side:{1,-1}){
+        field=start+step*side;
+        if(field<left||field>right)continue;
+        float loss=objective();
+        if(loss<best-.0001f){best=loss;result=field;}
+      }
+      field=result;
+    };
+    auto moveWall=[&](bool preserve,int step){
+      int start=std::lround(m.base*10),chosen=start;
+      auto set=[&](int wall){
+        float base=wall*.1f;
+        if(preserve)for(auto& w:m.wings)w.peak+=m.base-base;
+        m.base=base;
+        m.drop=clamp(base-2.38f*levels-.186f,0.f,clamp(.178f+(base-2.78f*levels)*.24f,.15f,.416f));
+      };
+      for(int side:{1,-1}){
+        int wall=start+side*step;
+        if(wall<floor||std::abs(wall-std::lround(oldWall*10))>7)continue;
+        set(wall);
+        float loss=objective();
+        if(loss<best-.0001f){chosen=wall;best=loss;}
+      }
+      set(chosen);
+    };
+    for(int i:{3,2,1,1}){
+      moveWall(false,i);
+      moveWall(true,i);
+      for(auto& w:m.wings){
+        const auto& box=s.boxes[w.turn];
+        trial(w.peak,.1f*i,.695f,5.61f);
+        trial(w.pitch,i==1?.01f:.02f*i,.159f,.91f);
+        trial(w.c,.1f*i,box.left+1.f,box.right-1.f);
+        trial(w.a,.3f*i,box.a-.05f,w.b-1.9f);
+        trial(w.b,.3f*i,w.a+1.9f,box.b+.05f);
+        trial(w.peak,.1f,.695f,5.61f);
+        // Pitch and crest height are correlated. Joint moves preserve
+        // elevation on an outer course while changing the ridge.
+        float rise=w.peak,slope=w.pitch,keep=0;
+        for(int side:{1,-1}){
+          w.peak=rise+side*.1f;
+          w.pitch=slope+side*.04f;
+          if(w.peak<.695f||w.pitch<.159f||w.pitch>.91f)continue;
+          float loss=objective();
+          if(loss<best-.0001f){keep=side;best=loss;}
+        }
+        w.peak=rise+keep*.1f;
+        w.pitch=slope+keep*.04f;
+        trial(w.pitch,.01f,.159f,.91f);
+      }
+      moveWall(true,i);
+    }
+    // A ridge can hide the entire low wall. Return to the surveyed wall
+    // when that produces the identical visible heights on all samples.
+    moveWall(true,std::abs(int(std::lround(10*(old-m.base)))));
+    m.peak=0;
+    for(const auto& w:m.wings)m.peak=max(m.peak,m.base+w.peak);
+  }
+  // A quantised shift of the crest should not introduce an arbitrary
+  // bevel on a gable. Restore the original end unless the changed cells
+  // support that particular move with all other planes fixed.
+  bool ends(Shape& m)const{
+    for(size_t i=0;i<m.wings.size();i++)for(bool start:{true,false}){
+      auto& w=m.wings[i];
+      const auto& prev=original.wings[i];
+      float& field=start?w.a:w.b;
+      const float before=start?prev.a:prev.b,after=field;
+      if(std::abs(before-after)<.01f)continue;
+      Evidence train,guard;
+      for(const auto& q:obs){
+        if(q.group==4)continue;
+        float high=m.elevation(q.pos);
+        field=before;
+        float prior=m.elevation(q.pos);
+        field=after;
+        if(std::abs(high-prior)>.045f)
+          (q.group<3?train:guard).add(q.pos.altitude,prior,high);
+      }
+      if(train.n<3||train.before-train.loss<.045f*train.n)field=before;
+      else if(guard.n&&guard.loss>guard.before+.025f*guard.n)return false;
+      if(w.b-w.a<1.899f)return false;
+    }
+    return true;
+  }
+  // Re-score the perimeter and the high part separately. Lower returns
+  // can sit under an overhang, while an elevated crown can cross the ridge.
+  bool supported(const Shape& answer,float* stats)const{
+    Evidence outer,crest;
+    int improved=0,observed=0;
+    for(const auto& q:obs){
+      if(q.group==4)continue;
+      float y=answer.elevation(q.pos),h=q.pos.altitude;
+      float dx=q.pos.u*s.c-q.pos.v*s.s,dz=q.pos.u*s.s+q.pos.v*s.c;
+      if(!s.interior(dx,dz,1.46f))outer.add(h,q.before,y);
+      if(y>answer.peak-.47f)crest.add(h,q.before,y);
+      improved+=std::abs(h-y)+.05f<std::abs(h-q.before);
+      observed++;
+    }
+    int t=38;
+    for(const auto& e:{outer,crest}){
+      if(e.n<4||e.loss>e.before+.015f*e.n)return false;
+      stats[t++]=e.n;stats[t++]=e.prior;stats[t++]=e.current;
+    }
+    return improved>=.55f*observed;
+  }
+  int refine(int* result,float* stats){
+    Shape answer;
+    if(measured){
+      if(original.angle!=s.angle)return 0;
+      float prior=0;
+      int count=0;
+      for(const auto& q:obs)if(q.group<3){
+        prior+=min(std::abs(q.before-q.pos.altitude),1.f);
+        count++;
+      }
+      // No possible solution can pass the 9.1 cm reduction check below
+      // this bound. Very large residuals suggest a changed building.
+      if(count<32||prior<.091f*count||prior>.67f*count)return 0;
+      answer=original;
+    }else{
+      if(!fit(result,stats,&answer))return 0;
+    }
+    adjust(answer);
+    if(measured&&!ends(answer))return 0;
+    if(!supported(answer,stats))return 0;
+    return evaluate(answer,result,stats);
+  }
+  int evaluate(const Shape& answer,int* result,float* stats){
     Evidence train,guard,held;
     for(auto& q:obs){
       float y=answer.elevation(q.pos);
@@ -282,7 +430,8 @@ extern "C" int primary_roof(
   const float* source,int width,int height,int offx,int offz,
   const int* polygon,int vertices,float base,int wall,int peak,int n,float oldBase,
   const int* pitch,int npitch,float drop,const double* planes,int nplanes,
-  int* result,float* stats){
+  int* result,float* stats,int refine){
+  if(npitch>21)return 0;
   RoofTest site;
   site.levels=n;
   site.oldWall=wall*.1f;site.oldPeak=peak*.1f;site.oldBase=oldBase;
@@ -310,8 +459,9 @@ extern "C" int primary_roof(
     if(s.left+offx<0||s.top+offz<0||s.left+offx+s.nx>width||s.top+offz+s.nz>height)return 0;
     for(int z=s.top;z<s.top+s.nz;z++)for(int x=s.left;x<s.left+s.nx;x++){
       float y=source[(offz+z)*width+x+offx];
+      if(refine&&(!std::isfinite(y)||y< -999.f))return 0;
       site.add(x+.5f,z+.5f,y-base);
     }
   }
-  return site.fit(result,stats);
+  return refine?site.refine(result,stats):site.fit(result,stats);
 }

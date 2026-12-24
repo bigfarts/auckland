@@ -1,11 +1,13 @@
 // Retain only the evidence matched to this exact prior envelope. Street
 // and AKV2 pages are independent requests and each validates its own data.
 import {primaryPages} from './architecture-primary-data.js'
-import {pitchStamp} from './architecture-hips.js'
+import {profilePages} from './architecture-profile-data.js'
+import {pitchStamp,decodePitches} from './architecture-hips.js'
 
-export function primaryRoofs(i,j,source=primaryPages[i+'_'+j]){
-  if(!source)return
-  const records=new Map()
+export function primaryRoofs(i,j,source=primaryPages[i+'_'+j],extra=profilePages[i+'_'+j]){
+  const refined=extra&&decodePitches(extra,true)
+  if(!source)return refined
+  const records=refined||new Map()
   for(const [id,stamp,packed,x,z,base,wall,peak,kind,n,shape,implicit,pitch] of source){
     records.set(id,{id,stamp,packed,key:x*32768+z,base,wall,peak,kind,n,shape,implicit,pitch})
   }

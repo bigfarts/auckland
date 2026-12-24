@@ -12,6 +12,7 @@ import {surveyFacets} from '../../src/auckland/architecture-roof-survey-data.js'
 import {outlinePages} from '../../src/auckland/architecture-reconcile-data.js'
 import {hipEnds,pitchStamp} from '../../src/auckland/architecture-hips.js'
 import {primaryPages} from '../../src/auckland/architecture-primary-data.js'
+import {profilePages} from '../../src/auckland/architecture-profile-data.js'
 const data=new URL('../../Auckland-data/',import.meta.url)
 const raw=(part,key)=>{
   const path=new URL(part+'/'+key+'.js',data)
@@ -24,8 +25,11 @@ const group=k=>{
   return Math.floor(i/4)*1000+Math.floor((j+22)/6)
 }
 keys.sort((a,b)=>group(a)-group(b)||a.localeCompare(b,'en'))
+const supplemental=process.argv.includes('--refine')
 const stats={pages:0,eligible:0}
 for(const key of keys){
+  delete profilePages[key]
+  const preserve=new Set(supplemental?primaryPages[key]?.map(row=>row[0]):[])
   delete primaryPages[key]
   const correctedHips=hipEnds(...key.split('_').map(Number))
   const s=unpackSheet(raw('sheets',key),false,raw('roofs',key))
@@ -33,7 +37,8 @@ for(const key of keys){
   const corrected=new Set(outlinePages[key]?.map(r=>r[0]))
   for(const r of s.b){
     const [id,path,base,wall,peak,,kind,levels,form]=r
-    if(kind!==1&&kind!==2||levels<1||levels>3||wall<24||peak>156||peak-wall<7||
+    if(preserve.has(id))continue
+    if(kind!==1&&kind!==2||levels<1||levels>3||wall<(supplemental?17:24)||peak>156||peak-wall<7||
        form!==1&&form!==2||id<=0||correctedHips?.has(id)||path.length>72||
        r[13]?.length||r[10]?.length||r[11]?.length||r[14]?.length||corrected.has(id))continue
     if(surveyFacets[id]||bridgeClearances.has(id)||!dwelling(r)||terrace({id})||recoverRoof(r)!==r)continue

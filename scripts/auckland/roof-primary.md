@@ -52,7 +52,7 @@ has precedence. The fit can instead read your own full source COGs
 stored under `BLOCKS` as `SHEET_10000_INDEX-PART.tiff`, for example
 `AZ31_10000_0504-1.tiff`. The original block list still applies.
 
-## Rebuild
+## Rebuild the original profiles
 
 Run in the project root with Node, Python, NumPy, Rasterio, SciPy,
 laspy with lazrs, Shapely and a C++17 compiler available. Both Node passes clear
@@ -86,7 +86,7 @@ python3 -B test/architecture-primary.py "$OUT"/houses.jsonl \
   "$OUT"/sites.json "$SRC"/BB32_0627.laz
 ```
 
-## Evidence and limits
+## Original evidence and limits
 
 The fitter excludes holes, roof fixtures, corrections to existing hip
 ends, separately measured tiers and heritage geometry with its own survey.
@@ -136,3 +136,80 @@ tree-contaminated profile. On the separate BB32 0627 check, all four
 intersecting DSM fits improved, from 30.7 to 16.3 cm across 3,469
 returns. These figures apply only to accepted profiles. The survey
 does not establish wall colours, window layouts or construction dates.
+
+## Further refinement across the region
+
+The second table preserves the original 2,220 registrations. It starts
+with the 198 full or partial 1 m DSM sheets in the
+[shared survey manifest](street-surveys.md). A missing pixel in the
+plan bounds excludes the building. The refinement uses only surface
+tiles and the existing terrain in the walking viewer. Keep the control
+LAZs separate as above. Set `SURVEY` to a directory for the shared
+cache. The first command can be skipped with a populated cache.
+
+```sh
+python3 -B scripts/auckland/street-surveys.py "$SURVEY" --layers dsm
+node scripts/auckland/roof-primary-rows.mjs --refine > "$OUT"/plans.jsonl
+python3 -B scripts/auckland/roof-primary.py "$OUT"/plans.jsonl \
+  "$SURVEY"/dsm/*.tiff --refine --output "$OUT"/refined.jsonl
+python3 -B scripts/auckland/roof-primary-control.py "$OUT"/plans.jsonl \
+  "$OUT"/refined.jsonl "$CONTROL"/*.laz --refine --output "$OUT"/checked.jsonl
+node scripts/auckland/roof-primary-pack.mjs "$OUT"/checked.jsonl \
+  "$OUT"/architecture-profile-data.js "$OUT"/registered.json --refine
+cmp "$OUT"/architecture-profile-data.js src/auckland/architecture-profile-data.js
+python3 -B test/architecture-profile.py
+python3 -B test/architecture-primary-control.py
+python3 -B test/architecture-profile-report.py "$OUT"/checked.jsonl "$OUT"/registered.json
+python3 -B test/architecture-primary.py "$OUT"/plans.jsonl \
+  "$OUT"/registered.json "$SRC"/BB32_0627.laz
+node test/architecture-primary.mjs --mesh
+```
+
+For a previously measured house, start from its fitted planes and keep
+the existing axis. Jointly adjust eave height, pitch, crest, ridge ends
+and offset on the exact grid stored by the browser. The cheaper search
+can consider smaller initial discrepancies than the original two-wing
+search. All final whole-profile acceptance checks still apply. The new
+checks also require separate agreement at the perimeter and crest, an
+improvement over 5 cm across at least 55% of non-reserved cells and
+local support for moving each ridge end. The inventory includes some
+previously undersized walls. Whole profiles need at least 2.4 m of wall
+per recorded storey. No storey count is rewritten.
+
+A second, local test can change one endpoint of an already measured
+ridge while preserving all other parameters. It fits the affected cells
+against both the archived height and a local offset estimated on
+unchanged slopes. It requires agreement in a separate acceptance group.
+Lengthening a ridge needs stronger support, since a tree can look like a
+taller roof. The dense control check for both kinds of change requires
+improvement by point count and by occupied half-metre cell. It retained
+one original roof. All 52 registered profiles with dense controls
+improved across 61,395 qualifying single returns.
+
+The packer rejects any conflict with an existing skyline change. It
+checks new low eaves against street grade and tests the entrance and
+garage at their centres and edges. It stores each accepted profile
+once in a page-local binary record. The tests locate its actual indexed
+vertices in the decoded skyline and compare their heights with the
+walking roof to 5 cm including position quantisation.
+
+The new table contains 19,000 additional homes on 1,601 pages. This
+includes 54 first fits. The two tables together cover 21,220 homes on
+1,635 pages. These are supplements to the existing roof survey.
+
+| Added profiles | Homes | Reserved cells | Previous MAE | Updated MAE | Homes worse |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Whole profile | 18,817 | 483,916 | 19.21 cm | 8.63 cm | 6 |
+| Local end only | 183 | 7,384 | 32.51 cm | 30.93 cm | 34 |
+| Combined | 19,000 | 491,300 | 19.41 cm | 8.96 cm | 40 |
+
+MAE measures mean absolute vertical error. One local result tied.
+The largest increases per home were 1.53 cm for whole profiles and
+5.41 cm for local corrections. Over the 591 reserved cells whose local
+end moved vertically by more than 2 cm, MAE fell from 44.83 to 25.06 cm.
+The reserved errors were computed after fitting and did not decide
+which profiles to keep. On BB32 0627, excluded from fitting and the
+control gate, all 49 intersecting new profiles improved, from 19.29 cm
+to 8.83 cm across 44,039 class 6 single returns. The DSM and point
+checks share a survey acquisition. Neither measures an interior floor
+layout, and the results describe only the accepted roofs.

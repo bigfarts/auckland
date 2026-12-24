@@ -35,7 +35,7 @@ def elevation(record,xy,pitch,wall):
     return height
 
 
-def compare(record,candidate,points):
+def compare(record,candidate,points,refine=False):
     if (record[0]!=candidate[0] or record[1]!=candidate[9] or
             record[2:9]!=candidate[2:9] or record[10]!=candidate[1]):
         raise ValueError('Candidate does not match its original building survey')
@@ -64,10 +64,15 @@ def compare(record,candidate,points):
     difference=new-old
     area=np.bincount(bins,difference)/count
     worse=difference.mean()>.04 and area.mean()>.04 and (area>0).mean()>.55
+    # A local endpoint change may affect only a few square metres.
+    # Require both return-weighted and area-weighted improvement in this
+    # pass even when the whole-roof difference is just a few centimetres.
+    if refine:
+        worse=difference.mean()>=0 or area.mean()>=0
     return bool(worse),len(y),float(old.mean()),float(new.mean()),float(area.mean())
 
 
-def examine(path,sites):
+def examine(path,sites,refine=False):
     data=laspy.read(path)
     keep=(data.classification==6)&(data.number_of_returns==1)
     points=np.column_stack((np.asarray(data.x)[keep]-1756000,5919600-np.asarray(data.y)[keep],
@@ -83,7 +88,7 @@ def examine(path,sites):
         chosen=tree.query_ball_point(.5*(a+b),.51*np.linalg.norm(b-a))
         sample=points[chosen]
         sample[:,:2]-=origin
-        check=compare(record,candidate,sample)
+        check=compare(record,candidate,sample,refine)
         if check:
             yield candidate[0],check
 
@@ -93,6 +98,7 @@ def main():
     p.add_argument('rows',type=Path)
     p.add_argument('proposals',type=Path)
     p.add_argument('tiles',nargs='+',type=Path)
+    p.add_argument('--refine',action='store_true',help='Require improvement for smaller local changes')
     p.add_argument('--output',required=True,type=Path)
     args=p.parse_args()
     pages={k:{q[0]:q for q in rows} for k,rows in map(json.loads,args.proposals.open())}
@@ -104,7 +110,7 @@ def main():
         raise ValueError('Missing site in the input inventory')
     rejected=set()
     for path in sorted(args.tiles):
-        for fid,(worse,n,old,new,delta) in examine(path,sites):
+        for fid,(worse,n,old,new,delta) in examine(path,sites,args.refine):
             print(path.name,fid,n,round(old,4),round(new,4),round(delta,4),
                   'retain original' if worse else 'supported',flush=True)
             if worse:

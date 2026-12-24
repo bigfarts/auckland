@@ -1,6 +1,7 @@
 // node scripts/auckland/roof-shape-pack.mjs pitches.jsonl OUTPUT.js
 // Require a normalized contour in the existing AKV2 file before recording
 // either version. This avoids changing the walking mesh on its own.
+import {pack} from './packed-pitches.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync,existsSync} from 'node:fs'
 import {gunzipSync,gzipSync} from 'node:zlib'
@@ -16,49 +17,6 @@ function read(directory,key){
   const file=new URL('../../Auckland-data/'+directory+'/'+key+'.js',import.meta.url)
   if(existsSync(file))return gunzipSync(Buffer.from(readFileSync(file,'utf8').split('"')[3],'base64'))
 }
-function pack(rows){
-  const bytes=[]
-  const byte=n=>{
-    assert(Number.isInteger(n)&&n>=0&&n<256)
-    bytes.push(n)
-  }
-  const short=n=>{
-    assert(Number.isInteger(n)&&n>=-32768&&n<32768)
-    byte(n&255)
-    byte((n>>8)&255)
-  }
-  const digest=n=>{short(n<<16>>16);short(n>>16)}
-  let last=0
-  for(const q of rows){
-    let delta=q.id-last
-    assert(delta>0&&delta<0x80000000)
-    last=q.id
-    while(delta>127){byte((delta&127)|128);delta>>>=7}
-    byte(delta)
-    short(q.ring[0])
-    short(q.ring[1])
-    short(q.base)
-    digest(q.stamp)
-    digest(q.packed)
-    byte(q.wall)
-    byte(q.peak)
-    const count=(q.pitch.length-1)/5
-    assert(Number.isInteger(count)&&count>0&&count<=4)
-    byte(q.n+((q.shape-1)<<2)+((q.kind-1)<<3)+((count-1)<<4))
-    const d=q.pitch
-    short(d[0])
-    for(let t=1;t<d.length;t+=5){
-      assert(d[t]>=-127&&d[t]<128)
-      byte(d[t]&255)
-      byte(d[t+1])
-      short(d[t+2])
-      short(d[t+3])
-      short(d[t+4])
-    }
-  }
-  return Buffer.from(bytes).toString('base64')
-}
-
 const pages=readFileSync(process.argv[2],'utf8').trim().split('\n').filter(Boolean).map(s=>JSON.parse(s))
 pages.sort(([a],[b])=>a.localeCompare(b,'en'))
 const lines=['// Reproducible via scripts/auckland/roof-shape-pack.mjs from the LINZ 1 m DSM.', 'export const ends={']
