@@ -1,3 +1,4 @@
+import {laneLinks} from './architecture-lane-aprons.js'
 import {directApron} from './architecture-garage-grade.js'
 // Reconcile building entrances and the footway at the road edge. These are
 // only the short, inferred connectors. Surveyed vehicle crossings and paths
@@ -919,7 +920,11 @@ export function accessPaths(b,padMetres=0){
     const cut=!lot&&doorCuts.get(m)
     if(cut&&Math.abs(cut.ax-b.cx)<r+12&&Math.abs(cut.az-b.cz)<r+12)
       (paths.garageCuts??=[]).push(cut)
-    const links=lot?(lot.allPaths||lot.paths):rowWalks(b,m)
+    let links=lot?(lot.allPaths||lot.paths):rowWalks(b,m)
+    if(!cut&&!lot?.drive&&!lot?.observed&&!lot?.shared&&!lot?.unit&&!lot?.terraces){
+      const extra=laneLinks(b,m)
+      if(extra)links=links?[...links,...extra]:extra
+    }
     if(!links)continue
     for(const path of links){
       if(nearSegment(b.cx,b.cz,path.ax,path.az,path.bx,path.bz)<(r*1.415+path.half)**2)paths.push(path)

@@ -143,6 +143,8 @@ https://kartaview.org/details/3315569/197
 https://api.kartaview.org/2.0/photo/1200421461
 https://creativecommons.org/licenses/by-sa/4.0/
 
+Private lane approaches. Selected links between doorways and mapped service lanes or private drives use the Auckland 2024 LiDAR and 2024–25 Auckland Council urban imagery credited above. The Mountain Road visual check used aerial sheet BA32_1000_4318. Door positions, paving width, joints and finishes are estimates. Contains © OpenStreetMap contributors. The converted database in src/auckland/architecture-lane-apron-data.js and review table in scripts/auckland/lane-apron-references.json are available under ODbL 1.0.
+
 Residential footprint survey. The viewer compares New Zealand Building Outlines © LINZ, earlier inferred buildings and later mapped outlines with the 2024 Auckland LiDAR and 2024–25 Auckland Council aerial photographs sampled at 60 cm. Floor counts, façades, roof planes and entrances are estimates. Building ways © OpenStreetMap contributors, from the 23 December 2026 Geofabrik extract. The converted database in src/auckland/architecture-renewed-data.js and its way list in scripts/auckland/renewed-references.json are available under ODbL 1.0.
 https://download.geofabrik.de/australia-oceania/new-zealand.html
 https://www.openstreetmap.org/copyright

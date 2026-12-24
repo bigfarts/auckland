@@ -313,7 +313,7 @@ export function accessFinish(g,path,close){
   if(drive&&!deck){
     g.beginPath()
     for(const sign of [-1,1]){
-      const u=sign*Math.min(half-.211,.765)
+      const u=(path.wheel||0)+sign*Math.min(half-.211,.765)
       g.moveTo(u,start)
       g.bezierCurveTo(u-.067,length*.38,u+.08,length*.77,u,stop)
     }
@@ -342,7 +342,13 @@ export function accessFinish(g,path,close){
         g.moveTo(u,s);g.lineTo(u,Math.min(s+pitch,stop))
       }
     }
-    if(half>1.95&&!across&&!deck){g.moveTo(0,start);g.lineTo(0,stop)}
+    if(half>1.95&&!across&&!deck){
+      const panels=path.courtHouse?Math.max(2,Math.round(half*2/2.8)):2
+      for(let i=1;i<panels;i++){
+        const u=half*(2*i/panels-1)
+        g.moveTo(u,start);g.lineTo(u,stop)
+      }
+    }
     if(!across)rule(13,.048)
     rule(44,across?.013:.017)
   }

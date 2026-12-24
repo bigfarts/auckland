@@ -1,0 +1,47 @@
+// Short private connections only. Keep the surveyed entrance, lane,
+// parcel layout and public kerbs independent of the garden frontage.
+import {frontage} from './architecture-front.js'
+import {structureStamp,laneStamp} from './architecture-plan-stamp.js'
+import {vehicleAccess,usableRoad} from './streetscape-verge.js'
+import {trunkInPath} from './vegetation-measured.js'
+import aprons from './architecture-lane-apron-data.js'
+
+export function laneLinks(b,m,record=aprons.get(m.id)){
+  if(!record)return
+  const [stamp,service,source,face,...runs]=record
+  if(stamp!==structureStamp(m.r))return
+  const f=frontage(b,m),road=f?.near?.road
+  if(!road||road.id!==service||laneStamp(road.r)!==source||(!vehicleAccess(road)&&!usableRoad(road))||
+    f.units||f.court||f.shutters||f.wing||f.service)return
+  const e=f.front
+  if(face!==Math.round((e.cx-m.s.x)*20)*65536+Math.round((e.cz-m.s.z)*20))return
+  const world=b.region,{nx,nz}=e
+  const paths=[]
+  for(const [kind,id,digest,t,r,d,tone] of runs){
+    const centre=t*.01,half=r*.01
+    const drive=!!(kind&1),walk=!!(kind&2)
+    if(drive&&(!f.garage||Math.abs(f.garage.t-centre)+f.garage.w*.5>half+.01))continue
+    if(!walk&&f.door&&Math.abs(f.door.t-centre)<half+.615)continue
+    if(walk&&(!f.door||Math.abs(f.door.t-centre)>.01+Math.max(0,half-.49)))continue
+    const ax=e.cx+nz*centre,az=e.cz-nx*centre
+    const bx=ax+nx*d*.01,bz=az+nz*d*.01
+    // A private drive may run between a house and its nominal lane.
+    // Both shoulders must meet the same measured way.
+    const reach=u=>world.roadAt(bx+nz*u,bz-nx*u,.01,a=>a.id===id&&vehicleAccess(a))
+    const lane=reach(0)
+    if(!lane||laneStamp(lane.road.r)!==digest||!reach(half)||!reach(-half))continue
+    if(trunkInPath(ax,az,bx,bz,half,world))continue
+    // The placement survey tests the entire width. Recheck the centre
+    // against nearby buildings in case a different sheet was revised.
+    const steps=Math.ceil(d/125)
+    let clear=true
+    for(let j=1;j<=steps;j++){
+      const v=j/steps
+      if(world.blocked(ax+(bx-ax)*v,az+(bz-az)*v,.31,p=>p.id!==m.id)){clear=false;break}
+    }
+    if(!clear)continue
+    paths.push({ax,az,bx,bz,half,drive,driveTone:tone,fullPaving:true,joined:true,slot:true,
+      courtHouse:m.id,wheel:drive?f.garage.t-centre:0})
+  }
+  return paths.length?paths:undefined
+}
