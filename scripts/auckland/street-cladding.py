@@ -122,13 +122,35 @@ def measure(wall, source, photos, kind, box):
     # window can otherwise imprint false horizontal lines.
     if kind == 'p':
         return body, 0
-    if kind not in ('b', 'w', 'g'):
+    if kind not in ('b', 'w', 'g', 'v'):
         raise ValueError(f'Unknown material code {kind}')
+    if kind == 'v':
+        samples = [s.transpose(1, 0, 2) for s in samples]
     pitch = [cycle(s, kind, scale) for s in samples]
     mm = 0
     if all(pitch) and np.ptp(pitch) <= .009:
         mm = 5 * round(200 * np.median(pitch))
     return body, mm
+
+
+def verify_split(wall, source, photos, panel):
+    """Measure both sides of a storey transition and check the joint in each image."""
+    height, eave, start, stop, kind, *box = panel[6]
+    if not (panel[5] < height < box[2] and .5 < height < eave-.5 and stop-start >= .45):
+        raise ValueError('Unseparated cladding samples')
+    points = plane(wall, [start, stop, height-.14, height+.14], 100)
+    shifts = []
+    for frame in wall[12]:
+        grey = view(source['frames'][str(frame)], points, photos) @ [.299, .587, .114]
+        gradient = np.median(grey[:-6] - grey[6:], axis=1)
+        offset = int(np.abs(gradient).argmax())
+        if abs(gradient[offset]) < 12 or abs(offset-11) > 7:
+            raise ValueError(f'Unconfirmed storey joint on {wall[0]}, edge {wall[5]}')
+        shifts.append((offset, np.sign(gradient[offset])))
+    if np.ptp(shifts, axis=0)[0] > 8 or np.ptp(shifts, axis=0)[1]:
+        raise ValueError('Inconsistent joint position or colour order')
+    tint, pitch = measure(wall, source, photos, kind, box)
+    return [round(height * 100), round(eave * 100), kind, tint, pitch]
 
 
 def verify_windows(row, source, photos, frames, boxes):
@@ -179,12 +201,20 @@ def audit(data, photos, entries):
             row = walls[fid, edge]
             if frame in row[12]:
                 raise ValueError('The comparison view was used for fitting colour')
-            index, part = next((i, p) for i, p in enumerate(row[-1]) if p[1] == kind)
             marks = next(m for line, m, _ in entries[tuple(row[:5])] if line == row[6:10])
-            obs = view(source['frames'][str(frame)], plane(row, part[2:], 100), photos)
+            for part, mark in zip(row[-1], marks):
+                if part[1] == kind:
+                    box, tint = part[2:6], mark[2]
+                    break
+                if len(part) == 7 and part[6][4] == kind:
+                    box, tint = part[6][5:], mark[4][3]
+                    break
+            else:
+                raise ValueError('No corresponding sample')
+            obs = view(source['frames'][str(frame)], plane(row, box, 100), photos)
             target = reflectance(row, source, photos, [frame], np.median(obs, axis=(0, 1))[None])
             target = target.clip(16, 242)
-            errors.append([np.mean(abs(target - rgb(tint))) for tint in (prior, marks[index][2])])
+            errors.append([np.mean(abs(target - rgb(t))) for t in (prior, tint)])
     if errors:
         errors = np.array(errors)
         print('Sample comparisons', len(errors), 'improved', sum(errors[:, 1] < errors[:, 0]))
@@ -210,8 +240,12 @@ def compile_walls(data, photos):
                     marks.append([end, *marks[band[1]][1:]])
                     continue
                 kind = band[1]
-                body, mm = measure(row, source, photos, kind, band[2:])
+                if len(band) not in (6, 7):
+                    raise ValueError('Invalid cladding sample')
+                body, mm = measure(row, source, photos, kind, band[2:6])
                 marks.append([end, kind, body, mm])
+                if len(band) == 7:
+                    marks[-1].append(verify_split(row, source, photos, band))
             if marks[-1][0] != 1000:
                 raise ValueError('Incomplete panel')
             windows = traced.pop((row[0], row[5]), None)
@@ -220,6 +254,14 @@ def compile_walls(data, photos):
         if traced:
             raise ValueError('Window without a measured wall')
     return entries
+
+
+def pack(stop, kind, rgb, pitch, upper=None):
+    extra = ''
+    if upper:
+        height, eave, material, tint, cover = upper
+        extra = f",[{height},{eave},'{material}',0x{tint:06x},{cover}]"
+    return f"[{stop},'{kind}',0x{rgb:06x},{pitch}{extra}]"
 
 
 def write(entries):
@@ -232,7 +274,7 @@ def write(entries):
     for key, walls in sorted(entries.items()):
         lines.append('  [' + ','.join(map(str, key)) + ',[')
         for edge, marks, slots in walls:
-            bands = ','.join(f"[{stop},'{kind}',0x{rgb:06x},{pitch}]" for stop, kind, rgb, pitch in marks)
+            bands = ','.join(pack(*mark) for mark in marks)
             extra = ',' + json.dumps(slots, separators=(',', ':')) if slots else ''
             lines.append('    [' + ','.join(map(str, edge)) + ',[' + bands + ']' + extra + '],')
         lines.append('  ]],')

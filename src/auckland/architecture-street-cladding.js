@@ -6,20 +6,34 @@ import {registeredWalls} from './architecture-band-plan.js'
 import {streetCladding} from './architecture-street-cladding-data.js'
 
 const byHouse=new Map(),byCell=new Map()
+function paint(kind,body,mm){
+  const brick=kind==='b'
+  const material=brick?'archBrick':kind==='p'?'plaster':kind==='v'?'batten':'siding'
+  return {body,brick,material,wallCourse:mm*.001}
+}
+
 function survey(raw){
   const [x,z,u,v,spans,windows]=raw
   let last=0,centre,red=0,green=0,blue=0
   const bands=[]
-  for(const [end,kind,body,mm] of spans){
-    const brick=kind==='b'
-    const material=brick?'archBrick':kind==='p'?'plaster':'siding'
-    const finish={body,brick,material,wallCourse:mm*.001}
-    if(last<=500&&end>500)centre=finish
+  const mix=(tint,weight)=>{
+    red+=weight*(tint>>16)
+    green+=weight*(tint>>8&255)
+    blue+=weight*(tint&255)
+  }
+  for(const [end,kind,body,mm,top] of spans){
+    const finish=paint(kind,body,mm)
     const weight=(end-last)*.001
-    red+=weight*(body>>16)
-    green+=weight*(body>>8&255)
-    blue+=weight*(body&255)
-    bands.push({end:end*.001,finish})
+    let upper
+    if(top){
+      const [line,wall,type,tint,pitch]=top
+      upper={line:line*.01,finish:paint(type,tint,pitch)}
+      // The skyline has a single tint per surveyed wall quad.
+      mix(body,weight*line/wall)
+      mix(tint,weight*(1-line/wall))
+    }else mix(body,weight)
+    if(last<=500&&end>500)centre=upper?.finish??finish
+    bands.push({end:end*.001,finish,upper})
     last=end
   }
   const tone=(Math.round(red)<<16)|(Math.round(green)<<8)|Math.round(blue)
@@ -54,8 +68,11 @@ export function sideFinish(sides,e,base){
   const p={...base,...q.centre}
   if(q.gable)return {gable:p}
   if(q.windows)p.observedWindows=q
-  if(q.bands.length>1){
-    p.claddingBands=q.bands.map(({end,finish})=>({end,paint:{...base,...finish}}))
+  if(q.bands.length>1||q.bands[0].upper){
+    p.claddingBands=q.bands.map(({end,finish,upper})=>({
+      end,paint:{...base,...finish},
+      upper:upper&&{line:upper.line,paint:{...base,...upper.finish}}
+    }))
     p.shellTone=q.tone
   }
   return {wall:p,gable:p}

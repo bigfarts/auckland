@@ -20,7 +20,7 @@ import {blocks,outlook} from '../src/auckland/outlook-build.js'
 
 const {world,area}=district()
 const pages=new Set()
-const total={homes:0,faces:0,gables:0,mixed:0,measured:0,direct:0,packed:0,windows:0,mullions:0,rails:0}
+const total={homes:0,faces:0,gables:0,mixed:0,split:0,measured:0,direct:0,packed:0,windows:0,mullions:0,rails:0}
 function shell(city){
   let count=0
   // Replaced AKV2 rows can retain unused vertices. Only indexed quads
@@ -94,7 +94,7 @@ function trackWalls(batch,planes){
   const remaining=new Set(planes)
   const face=batch.face.bind(batch)
   batch.face=(name,tint,...args)=>{
-    if(name==='homeBrick'||name==='siding'||name==='plaster'){
+    if(name==='homeBrick'||name==='siding'||name==='plaster'||name==='batten'){
       for(const panel of remaining){
         const {e,paint}=panel
         if(name!==(paint.brick?'homeBrick':paint.material))continue
@@ -103,6 +103,7 @@ function trackWalls(batch,planes){
         if(['r','g','b'].some(c=>Math.abs(got[c]-want[c])>want[c]*.045+.0002))continue
         if(args.slice(0,4).every(p=>{
           const pt=batch.worldPoint(...p),x=pt.x-e.cx,z=pt.z-e.cz
+          if(pt.y<panel.low-.001||pt.y>panel.top+.001)return false
           return Math.abs(x*e.nx+z*e.nz)<.04&&Math.abs(x*e.nz-z*e.nx)<=e.w*.5+.015
         }))remaining.delete(panel)
       }
@@ -150,19 +151,44 @@ for(const [id,,i,j] of streetCladding){
       assert.equal(verify(p,e,5.2,3.75),undefined)
     }
     const parts=p.claddingBands??[{end:1,paint:p}]
-    for(const {paint} of parts){
-      planes.push({e,paint})
+    const baseY=m.r[2]*.1
+    const paintRows=parts.flatMap(({paint,upper})=>upper?[
+      {paint,top:baseY+upper.line},{paint:upper.paint,low:baseY+upper.line}
+    ]:[{paint}])
+    for(const {paint,low=-Infinity,top=Infinity} of paintRows){
+      planes.push({e,paint,low,top})
       const cover=paint.wallCourse
       if(paint.material==='plaster')assert.equal(cover,0)
       if(!cover)continue
       total.measured++
-      if(!paint.brick)assert.equal(boardCount(paint,3),Math.round(3/cover))
+      if(paint.material==='batten')assert(cover>=.1&&cover<=.23)
+      else if(!paint.brick)assert.equal(boardCount(paint,3),Math.round(3/cover))
       else{
         const uv=veneerUV(paint,0,4,1,4)
         assert(Math.abs((uv[5]-uv[1])*cover-3*.086)<1e-9)
       }
     }
-    if(p.claddingBands){
+    for(const {paint,upper} of parts){
+      if(!upper)continue
+      total.split++
+      const opening={l:-.48,r:.76,a:upper.line-.24,c:upper.line+.72}
+      let area=0,flashing=0
+      const b={level:1,face(name,col,A,B,C,D,uv){
+        const xs=[A[0],B[0],C[0],D[0]],ys=[A[1],B[1],C[1],D[1]]
+        const l=Math.min(...xs),r=Math.max(...xs),a=Math.min(...ys),c=Math.max(...ys)
+        assert(r<=opening.l||l>=opening.r||c<=opening.a||a>=opening.c)
+        if(name==='paint'){flashing++;return}
+        assert(l<r&&a<c)
+        assert((col===paint.body&&c<=upper.line)||(col===upper.paint.body&&a>=upper.line))
+        if(name==='batten'&&upper.paint.wallCourse)
+          assert(Math.abs((uv[2]-uv[0])*upper.paint.wallCourse/.135-(r-l))<1e-6)
+        area+=(r-l)*(c-a)
+      }}
+      cutWall(b,e,p,-2,2,0,6,false,false,[opening],true)
+      assert(flashing>0)
+      assert(Math.abs(area-(24-1.24*.96))<1e-6)
+    }
+    if(parts.length>1){
       total.mixed++
       // An aperture across a material join is excluded on both surfaces.
       const at=(parts[0].end-.5)*e.w,opening={l:at-.27,r:at+.27,a:.75,c:2.1}
@@ -216,6 +242,6 @@ for(const page of pages){
   total.packed+=shell(outlook(raw).city)
 }
 console.log(total)
-assert(total.mixed&&total.measured&&total.windows&&total.mullions&&total.rails)
+assert(total.mixed&&total.split&&total.measured&&total.windows&&total.mullions&&total.rails)
 assert.equal(total.direct,total.faces-total.gables)
 assert.equal(total.packed,total.direct)

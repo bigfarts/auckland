@@ -114,9 +114,19 @@ export function cutWall(b,e,p,l,r,bottom,high,street,accent,cuts,folded=false){
   // transition strip closes the ends of the raised boards at the join.
   if(p.claddingBands){
     let first=l,boarded=false
-    for(const {end,paint} of p.claddingBands){
+    for(const {end,paint,upper} of p.claddingBands){
       const last=end===1?r:l+(r-l)*end
-      const raised=cutWall(b,e,paint,first,last,bottom,high,street,false,cuts,folded)
+      const line=upper?clamp(upper.line,bottom,high):high
+      let raised=line>bottom&&cutWall(b,e,paint,first,last,bottom,line,street,false,cuts,folded)
+      if(line<high){
+        raised=cutWall(b,e,upper.paint,first,last,line,high,street,false,cuts,folded)||raised
+        // The flashing at a material change stops at the reveal, including
+        // doors or windows that straddle the measured joint.
+        if(line>bottom+.021&&line<high-.021)
+          sections(first,last,line-.018,line+.018,cuts,(x,u,a,c)=>{
+            if(u-x>.004)bead(b,x,u,a,c,0,.039,upper.paint.body,.69,'rail')
+          })
+      }
       if(raised||boarded){
         if(first>l)sections(first-.014,first+.014,bottom,high,cuts,(x,u,a,c)=>{
           if(u-x>.004)bead(b,x,u,a,c,0,.036,p.trim,.816)
@@ -142,6 +152,8 @@ export function cutWall(b,e,p,l,r,bottom,high,street,accent,cuts,folded=false){
   // Stretcher courses and vertical sheets are tied to their datum. A
   // window aperture cannot reset the texture phase on the far jamb.
   const tile=id==='archBrick'||id==='batten'||id==='siding'?1:2.1
+  // The vertical board texture has a nominal 135 mm repeat in U.
+  const width=id==='batten'&&p.material===id&&p.wallCourse?p.wallCourse/.135:tile
   const spans=id==='siding'?sidingSpan(p,h)/h:0
   const first=id==='siding'?sidingOrigin(p):0
   const origin=e.x*e.nz-e.z*e.nx
@@ -151,7 +163,7 @@ export function cutWall(b,e,p,l,r,bottom,high,street,accent,cuts,folded=false){
   if(h>1.54&&!folded)row.splice(1,0,bottom+.473,high-.492)
   for(let j=1;j<row.length;j++){
     sections(l,r,row[j-1],row[j],cuts,(x,u,a,c)=>{
-      const s=(x-l+offset)/tile,d=(u-l+offset)/tile
+      const s=(x-l+offset)/width,d=(u-l+offset)/width
       const A=(a-bottom)/tile,C=(c-bottom)/tile
       const uv=id==='siding'?[first+A*spans,s/2.4,first+A*spans,d/2.4,first+C*spans,d/2.4,first+C*spans,s/2.4]:[s,A,d,A,d,C,s,C]
       const low=relief(a),top=relief(c)
