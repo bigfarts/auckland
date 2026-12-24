@@ -9,12 +9,20 @@ import {touchesFurniture} from '../src/auckland/vegetation-furniture.js'
 import {missingCanopies} from '../src/auckland/vegetation-recovery.js'
 import {forest} from '../src/auckland/outlook-build.js'
 import {bakeTrees} from '../scripts/auckland/canopy-bake.mjs'
-import {treePage} from '../scripts/auckland/canopy-tables.mjs'
+import {amendedCanopy} from '../src/auckland/canopy-changes.js'
+import {treePage,loadChanges} from '../scripts/auckland/canopy-tables.mjs'
 
 const review=JSON.parse(readFileSync(new URL('../scripts/auckland/classified-crowns.json',import.meta.url)))
 assert.deepEqual(surveyCrowns.map(([x,z])=>[Math.floor(x),Math.floor(z)]),Object.values(review).flat())
-const {world,area}=district(),pages=new Map()
+const pages=new Map()
 for(const row of surveyCrowns){
+  const [x,z]=row
+  const id=Math.floor(x/1200)+'_'+Math.floor(z/1200)
+  if(!pages.has(id))pages.set(id,[])
+  pages.get(id).push(row)
+}
+
+function checkWalk({world,area},row){
   const [x,z,h,rx,rz,y]=row
   area(x,z,180)
   const b=new District(world,Math.floor(x/60)*60,Math.floor(z/60)*60,60,0,1)
@@ -26,9 +34,6 @@ for(const row of surveyCrowns){
   const [t]=nearby
   assert(t.recovered&&Math.abs(t.y-y)<.006)
   assert.deepEqual([t.x,t.z,t.h,t.rx,t.rz],[x,z,h,rx,rz])
-  const id=Math.floor(x/1200)+'_'+Math.floor(z/1200)
-  if(!pages.has(id))pages.set(id,[])
-  pages.get(id).push(row)
 }
 
 // Both an old page with recovery and the regenerated page must show
@@ -47,11 +52,25 @@ function checkPage(id,page){
     assert.equal(count,1,'Skyline placement at '+[x,z])
   }
 }
-for(const id of pages.keys())checkPage(id,treePage(id))
-await bakeTrees([...pages.keys()],1,({id,page})=>{
+// A recovered tree must also be present in the compiled canopy once
+// the regional edits have been regenerated.
+function checkBake({id,page}){
   const [i,j]=id.split('_').map(Number)
   const missing=missingCanopies(i,j,page.getUint32(8,true),page)
   for(const [x,z] of pages.get(id))assert(!missing.some(t=>Math.hypot(t.x-x,t.z-z)<.02))
   checkPage(id,page)
-})
+}
+
+// Release the walk cache before rebuilding the skyline. Use --packed
+// to verify the delivered regional edits without rebuilding them.
+function walk(){
+  const atlas=district()
+  for(const row of surveyCrowns)checkWalk(atlas,row)
+}
+walk()
+for(const id of pages.keys())checkPage(id,treePage(id))
+if(process.argv.includes('--packed')){
+  const edits=loadChanges(process.env.CANOPY_DIR)
+  for(const id of pages.keys())checkBake({id,page:amendedCanopy(treePage(id),edits)})
+}else await bakeTrees([...pages.keys()],1,checkBake)
 console.log({surveyCrowns:surveyCrowns.length,pages:[...pages.keys()]})

@@ -18,9 +18,15 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
 
-def returns(tile, lo, hi):
+def returns(tile, lo, hi, cells):
     # Use first returns for independent pulses. Ground may be the last
     # echo under a tree. Keep edge neighbours until fitting is complete.
+    # Reviewed sites can span an entire sheet. Read it once, retaining
+    # the same eight-metre neighbourhood around each checked cell.
+    if cells:
+        active = np.zeros(hi-lo+16, dtype=bool)
+        for i, j in np.array(cells)-lo:
+            active[i:i+17, j:j+17] = True
     parts = []
     with laspy.open(tile) as source:
         for records in source.chunk_iterator(200000):
@@ -31,6 +37,10 @@ def returns(tile, lo, hi):
             first = (records.return_number == 1) & ((c == 1) | ((c >= 3) & (c <= 6)))
             keep = (ground | first) & (records.withheld == 0)
             keep &= (x >= lo[0]-8) & (x < hi[0]+8) & (z >= lo[1]-8) & (z < hi[1]+8)
+            if cells and keep.any():
+                i = np.floor(x[keep]).astype(int)-lo[0]+8
+                j = np.floor(z[keep]).astype(int)-lo[1]+8
+                keep[keep] = active[i, j]
             if keep.any():
                 parts.append(np.column_stack([x[keep], z[keep], np.asarray(records.z)[keep],
                                               c[keep], np.asarray(records.number_of_returns)[keep]]))
@@ -50,8 +60,8 @@ def groups(positions):
             yield positions[group]
 
 
-def measure(tile, lo, hi):
-    ground, pulses = returns(tile, lo, hi)
+def measure(tile, lo, hi, cells=None):
+    ground, pulses = returns(tile, lo, hi, cells)
     if len(ground) < 8 or len(pulses) < 12:
         return
     distance, index = cKDTree(ground[:, :2]).query(pulses[:, :2], 8)
@@ -116,10 +126,12 @@ def main():
     for tile, cells in approved.items():
         if cells:
             lo, hi = np.min(cells, axis=0), np.max(cells, axis=0)+1
-        if np.any(hi <= lo) or np.any(hi-lo > 140):
+        if cells and np.any(hi-lo > [480, 720]):
+            parser.error(f'Review exceeds the source sheet {tile}')
+        if not cells and (np.any(hi <= lo) or np.any(hi-lo > 140)):
             parser.error('Use a survey window up to 140 m on each side')
         found = {}
-        for row in measure(args.directory/(tile+'.laz'), lo, hi):
+        for row in measure(args.directory/(tile+'.laz'), lo, hi, cells):
             key = tuple(np.floor(row[:2]).astype(int))
             if key in found:
                 raise ValueError(f'Ambiguous cell {key} in {tile}')

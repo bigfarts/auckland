@@ -4,17 +4,29 @@ Crown estimates from the [Auckland Part 1, New Zealand 2024 point cloud](https:/
 Ministry for the Environment, Regional Software Holdings Limited and Toitū Te Whenua Land Information New Zealand,
 captured by Woolpert, distributed via OpenTopography and LINZ, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 Checked against the [Auckland 7.5 cm urban aerial photos 2024–2025](https://data.linz.govt.nz/layer/121752-auckland-0075m-urban-aerial-photos-2024-2025/),
-© Auckland Council, Aerial Surveys via LINZ, CC BY 4.0. The older
-[Onekiritea street views](https://kartaview.org/details/3595337/15) by KartaView
-contributor 40982 and Grab, 17 May 2020, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/),
-were a visual comparison only. The crown measurements come from the point cloud.
+© Auckland Council, Aerial Surveys via LINZ, CC BY 4.0. The crown measurements
+come from the point cloud. Visual comparisons included KartaView contributor
+40982 and Grab, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/),
+[Onekiritea and Wallace roads](https://kartaview.org/details/3595337/59),
+17 May 2020 and [Flat Bush School Road](https://kartaview.org/details/3587601/40),
+6 October 2020.
+
+The wider review adds 92 isolated crowns. Each was inspected on the original
+imagery or its 15 cm overview, with at least 27 first returns, 15 penetrating
+pulses, and 80% of first returns classified as vegetation. The top estimates
+from alternating samples agreed within 37 cm. Adjacent walls, vehicles,
+poles, low hedges, possible palms and groups that could not be resolved
+into distinct crowns were grounds for exclusion. These checks are local
+to the reviewed sites. Gaps are not evidence of treeless ground.
 
 ## Reproduce
 
-Use Python with laspy, lazrs, NumPy and SciPy. In a working directory
-name the original [Onekiritea](https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA31_2024_1000_2735.laz)
-and [Te Rito](https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA31_2024_1000_2832.laz)
-tiles BA31_2735.laz and BA31_2832.laz.
+Use Python with laspy, lazrs, NumPy and SciPy. The keys in
+classified-crowns.json identify the required Auckland Part 1 LAZ tiles.
+For example, put [the Onekiritea tile](https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA31_2024_1000_2735.laz)
+in WORK/BA31_2735.laz. Substitute the sheet and tile numbers for the
+other keys. The scanner streams each file once and retains only points
+near reviewed cells.
 
 ```sh
 python scripts/auckland/classified-crowns.py WORK WORK/fit.json
@@ -42,4 +54,6 @@ leaf retention cannot be identified reliably from these returns.
 
 After updating the table, check walking and skyline placement with the test
 above. Refresh the affected 1200 m pages with the existing canopy and
-night-light tools. The current review touches -7_-7 and -8_-6.
+night-light tools. Use `node test/vegetation-classified.mjs --packed`
+to check the delivered regional edits. The default test rebuilds the
+affected canopy pages in memory and prints their identifiers.
