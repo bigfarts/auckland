@@ -7,6 +7,8 @@ import {shadeEave,recess} from './architecture-recess.js'
 import {clamp,noise,hash,within,nearSegment} from './world.js'
 import {corners,edges,eaveCorners,ridge,roof,fascia,pitchStations,houseWall,housePeak,edgeLevel,eaveDrop} from './roofs.js'
 import {spoutPlan,outlet,finishSpouting} from './architecture-spouting.js'
+import {setbackRecord} from './architecture-setback-plan.js'
+import {setbackRoof,setbackWall} from './architecture-setback-roof.js'
 import {tierRecord} from './architecture-tier-plan.js'
 import {tierRoof,closeTier,tierApproach} from './architecture-tier-roof.js'
 import {classroomWing} from './architecture-campus.js'
@@ -542,13 +544,15 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const p=datedDetails(m,baseFinish)
   p.neighbours=layout?.neighbours
   joineryPalette(p)
-  const wallLevel=houseWall(r,outline,lines),rise=housePeak(r,outline,lines)
   const tiers=under==null&&tierRecord(m,outline)
+  const cap=under==null&&!tiers?setbackRecord(m,outline):null
+  const wallLevel=cap?.low.wall??houseWall(r,outline,lines),rise=housePeak(r,outline,lines)
   const voids=tiers?null:(r[11]||[]).map(q=>corners(q,s))
-  const roofline=tiers?tierRoof(b,tiers,outline,low,r[8],p.roof,p.skin):
+  const roofline=cap?setbackRoof(b,cap,outline,lines,low,r[8],p.roof,p.skin):
+    tiers?tierRoof(b,tiers,outline,low,r[8],p.roof,p.skin):
     roof(b,outline,voids,lines,low+wallLevel,low+rise,r[8],p.roof,full,p.skin,r[12],outline,eaveDrop(r),nativeRoofs[m.id])
   rooftopSolar(b,m,roofline)
-  if(!tiers&&under==null&&classroomWing(b,m,lines,low,roofline))return upperReturn(b,m,p,layout?.front,low,wallLevel)
+  if(!tiers&&!cap&&under==null&&classroomWing(b,m,lines,low,roofline))return upperReturn(b,m,p,layout?.front,low,wallLevel)
   let steps=full&&layout?stepPlan(b.region,m,layout):null
   const sides=roofline.sides??lines
   let joined
@@ -577,7 +581,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const projection=p.modern?.209:p.shed?.14:p.craft?.508:p.cottage?.453:p.old?.366:.392
   if(tiers)closeTier(b,roofline,low,p,roofline.style?projection:.088)
   const course=full&&p.material==='siding'?gableCourse(p):null
-  const overhang=tiers?null:layout&&shelter(m,b.region,lines,layout)
+  const overhang=tiers||cap?null:layout&&shelter(m,b.region,lines,layout)
   if(overhang)soffit(b,p,overhang,roofline.wall)
   let shortEaves
   const water=spoutPlan(p,b.level)
@@ -693,31 +697,35 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   finishSpouting(b,water)
   if(shortEaves)eaveStops(b,sides,roofline,shortEaves,projection,p)
   if(voids?.length)for(const ring of voids)courtyard(b,ring,p,low,roofline)
-  if(r===m.r||r[13])chimney(b,m,lines,roofline,baseFinish)
-  upperReturn(b,m,p,front,low,wallLevel)
+  if(r===m.r||r[13])chimney(b,m,lines,roofline.setback?.top??roofline,baseFinish)
+  upperReturn(b,m,p,front,low,wallLevel,roofline)
 }
 
-// A low silhouette over the road can have a second measured roof on a
-// return above the back garden. Build every contour in its own place.
-// Bounds and heights are shared with the broad skyline, while recessed
-// joinery and weathered cladding are reserved for the walking levels.
-function upperReturn(b,m,p,front,low,nominal){
-  if(!m.r[10]?.length)return
-  const levels=upperFloors(m.s,{residential:true},nominal,m.r[10])
-  for(const {ring,walls,start,h,rows} of levels){
+// A surveyed upper level may be set back behind the low garage, side
+// roof and rear extension at once. Reuse the small upper-storey openings
+// but keep the ridges, fascia and roof clearances of each wall segment.
+function upperReturn(b,m,p,front,low,nominal,lower=null){
+  const cap=lower?.setback
+  if(!cap&&!m.r[10]?.length)return
+  const levels=cap?[{walls:cap.walls,rows:1}]:upperFloors(m.s,{residential:true},nominal,m.r[10])
+  for(const level of levels){
+    const {ring,walls,rows}=level
     if(walls.length<3)continue
-    const quiet=()=>start-.201
-    const skin=roof(b,ring,[],walls,low+h,low+h,0,p.roof,b.level<2)
+    const skin=cap?.upper??roof(b,ring,[],walls,low+level.h,low+level.h,0,p.roof,b.level<2)
     for(const e of walls){
+      const {h,start,foot}=cap?setbackWall(lower,e,low):level
+      const quiet=()=>start-.201
       const {w,cx,cz}=e
       const street=front&&e.nx*front.nx+e.nz*front.nz>.62
       const accent=p.modern&&noise(cx,cz,p.id+391)<.453
       const q={...p,receiver:null}
-      const l=-w*.5,r=w*.5,a=start-.039
+      const l=-w*.5,r=w*.5,a=foot??start-.039
       b.at(cx,low,cz,e.yaw,()=>withSeed(hash(cx,cz,p.id),()=>{
         if(b.level===2||w<1.212||h-start<1.611){
-          if(h-start>=1.817&&w>1.212)reducedWall(b,p,l,r,a,h,rows,accent)
-          else b.face('paint',p.body,[l,a,0],[r,a,0],[r,h,0],[l,h,0])
+          if(h-start>=1.817&&w>1.212){
+            if(cap&&a<start-.04)b.face('far',p.body,[l,a,0],[r,a,0],[r,start-.04,0],[l,start-.04,0])
+            reducedWall(b,p,l,r,cap?start-.04:a,h,rows,accent)
+          }else b.face('paint',p.body,[l,a,0],[r,a,0],[r,h,0],[l,h,0])
           return
         }
         const plan=openingPlan(b,e,q,null,quiet,start,h,rows,false,street,null)
@@ -726,7 +734,12 @@ function upperReturn(b,m,p,front,low,nominal){
         recess(b,q.receiver,0,h-.051,w,.132,.426,.443)
         openings(b,e,q,null,plan,quiet,h,street)
       }))
-      fascia(b,e,low+h,skin,p.body,p.trim,b.level<2,true)
+      if(cap){
+        const lining=q.material==='siding'?'siding':'plaster'
+        const over=Math.min(.394,.152+.062*w)
+        fascia(b,e,low+h,skin,q.body,q.trim,true,!skin.style,lining,over,q,null,
+          lining==='siding'?gableCourse(q):null)
+      }else fascia(b,e,low+h,skin,p.body,p.trim,b.level<2,true)
     }
   }
 }

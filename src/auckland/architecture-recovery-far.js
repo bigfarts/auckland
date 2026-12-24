@@ -7,6 +7,7 @@
 // No city archive request, repack or scene-wide vertex lookup is needed.
 import {sites} from './architecture-recovery-sites.js'
 import {recovered} from './architecture-recovery-data.js'
+import {setbackRows,bindSetback} from './architecture-setback-plan.js'
 import {tierRows,tierStamp,bindTier} from './architecture-tier-plan.js'
 import {returns} from './architecture-returns.js'
 import {primaryRoofs} from './architecture-primary.js'
@@ -32,22 +33,26 @@ function anchors(source){
   return records
 }
 
-export function oldEnvelopes(i,j,p,n,hips=hipEnds(i,j),primary=primaryRoofs(i,j),stepped=tierRows(i,j)){
+export function oldEnvelopes(i,j,p,n,hips=hipEnds(i,j),primary=primaryRoofs(i,j),stepped=tierRows(i,j),upper=setbackRows(i,j)){
   const page=sites[i+'_'+j]
   const fitted=returns(i,j)
-  if(!page&&!fitted&&!stepped&&!hips&&!primary)return
+  if(!page&&!fitted&&!stepped&&!upper&&!hips&&!primary)return
   const records=page?anchors(page):new Map()
   if(primary)for(const q of primary.values())records.set(atGrade(q.key,q.base),q)
   if(hips)for(const q of hips.values())records.set(atGrade(q.key,q.base),q)
   if(fitted)for(const q of fitted)records.set(atGrade(q.key,q.base),q)
   if(stepped)for(const q of stepped.values())records.set(atGrade(q.key,q.base),q)
+  if(upper)for(const q of upper.values()){
+    const key=atGrade(q.key,q.base)
+    if(!records.has(key))records.set(key,q)
+  }
   const short=(k,a)=>(p[a*n+k]|p[(a+1)*n+k]<<8)<<16>>16
   const x=k=>Math.round(6000+short(k,0)*.3125)
   const z=k=>Math.round(6000+short(k,4)*.3125)
   const tint=k=>p[8*n+k]*65536+p[9*n+k]*256+p[10*n+k]
   const material=p.subarray(11*n,12*n)
   const rows=[]
-  const measured=!!(stepped||hips||primary)
+  const measured=!!(stepped||upper||hips||primary)
   let first=0
   for(let k=1;k<n;k++){
     const code=material[k-1]
@@ -91,7 +96,10 @@ export function oldEnvelopes(i,j,p,n,hips=hipEnds(i,j),primary=primaryRoofs(i,j)
       if(tierStamp(outline,{x:0,z:0})!==q.stamp)continue
       if(q.packed!=null&&shapeHash(p,n,first,end-first)!==q.packed)continue
       r=[q.id,ring,q.base,Math.round(q.low.wall*10),Math.round(q.high.peak*10),tint(first),q.kind??1,q.n,q.shape,[body,salt,form]]
-      if(q.packed!=null)bindTier(r,q)
+      if(q.packed!=null){
+        if(q.ring)bindSetback(r,q)
+        else bindTier(r,q)
+      }
     }else{
       const plan=q.plan||recovered[q.id]
       r=[q.id,ring,q.base,plan[0],plan[0]+plan[3],tint(first),1,q.n,q.shape,[body,salt,form]]

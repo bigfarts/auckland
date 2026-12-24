@@ -2,6 +2,7 @@
 // roof triangle with the competing slopes so ridges remain straight even
 // on deep, irregular plans and roofs with a central courtyard.
 import * as T from '../../vendor/three/three.module.js'
+import {setbackRecord,setbackHeight} from './architecture-setback-plan.js'
 import {tierRecord,tierHeight} from './architecture-tier-plan.js'
 import {clamp} from './world.js'
 import {fold,flashing} from './architecture-crimp.js'
@@ -170,6 +171,8 @@ export function openingHeight(m,lines){
   const outline=lines.map(e=>[e.x,e.z])
   const parts=tierRecord(m,outline)
   if(parts)return tierHeight(parts,outline)
+  const cap=setbackRecord(m,outline)
+  if(cap)return setbackHeight(cap,outline)
   const wall=houseWall(r,outline,lines)
   if(!r[8]||peak<=wall+.18)return ()=>wall
   if(r[12]?.length>=6&&!r[11]?.length)return measuredHeight(r[12],outline,wall,eaveDrop(r))

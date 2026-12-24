@@ -34,6 +34,16 @@ Auckland Council and Toitū Te Whenua Land Information New Zealand (LINZ), 2025.
 https://doi.org/10.5069/G9M906V9
 https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland2/CL2_BA32_2024_1000_4446.laz
 
+The upper-storey check compares additional home profiles against building returns in eight tiles from the two Auckland 2024 surveys above. Distances and the accepted upper rings are derived from the accompanying 1 m surface models.
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BB32_2024_1000_0631.laz
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BB32_2024_1000_0531.laz
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BB32_2024_1000_2231.laz
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA31_2024_1000_2734.laz
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA31_2024_1000_3742.laz
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_4218.laz
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland2/CL2_BA32_2024_1000_4249.laz
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_AZ31_2024_1000_4936.laz
+
 Palm groups are inferred from the shapes and heights of individual crowns, their shadows in aerial imagery and vegetation returns in selected tiles of both point clouds. The survey recovers some separate stems within merged crowns. Parking island palms were also reviewed in the original 7.5 cm imagery for fan-shaped and feather-shaped fronds. These observations do not identify exact species or cover every palm.
 
 Aerial imagery reference © Auckland Council, CC BY 4.0

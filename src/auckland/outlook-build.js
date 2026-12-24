@@ -2,6 +2,8 @@
 // walking model. Vertex colours are packed sRGB. The two signed integers
 // identify the 60 m street block that takes ownership when it is ready.
 import {corners,edges,fascia,houseWall,housePeak,edgeLevel} from './roofs.js'
+import {setbackRecord} from './architecture-setback-plan.js'
+import {setbackRoof,setbackWall} from './architecture-setback-roof.js'
 import {tierRecord} from './architecture-tier-plan.js'
 import {tierRoof,closeTier} from './architecture-tier-roof.js'
 import {adjustPackedEaves} from './architecture-eaves.js'
@@ -265,7 +267,9 @@ function building(b,s,r){
   const firstRoof=b.vertices
   const summit=domestic?base+housePeak(r,outline,lines):museum?base+wall:base+wall+(topDm-wallDm)*.1
   const tiers=domestic&&tierRecord(m,outline)
-  const height=tiers?tierRoof(b,tiers,outline,base,shape,tint):
+  const cap=domestic&&!tiers&&setbackRecord(m,outline)
+  const height=cap?setbackRoof(b,cap,outline,lines,base,shape,tint):
+    tiers?tierRoof(b,tiers,outline,base,shape,tint):
     hallRoof(b,m,outline,voids,lines,base+wall,summit,museum?0:shape,museum?0x777778:tint)
   finishNativeRoof(id,firstRoof,b.vertices,b.colour,b.uv)
   b.mode=solid
@@ -278,6 +282,12 @@ function building(b,s,r){
     const rows=domestic&&(tiers||eave>wallDm*.1+1.37)?Math.max(1,Math.round(eave/3.098)):floors
     b.wall(e,base,0,eave,p,p.podium,rows,under==null?-6.86:.039)
     if(surface.style)fascia(b,e,base+eave,surface,p.body,p.trim,false)
+  }
+  if(cap)for(const e of height.setback.walls){
+    const {start,h,foot}=setbackWall(height,e,base)
+    b.wall(e,base,start,h,p,h-start<1.611?solid:p.form,1,foot)
+    const skin=height.setback.upper
+    if(skin.style)fascia(b,e,base+h,skin,p.body,p.trim,false)
   }
   const layers=!museum&&levels.length?upperFloors(s,p,wall,levels):[]
   for(const {ring,walls,start,h,rows} of layers){
