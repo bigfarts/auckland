@@ -1,45 +1,38 @@
+import {tileRelief} from './architecture-tile-relief.js'
 import * as T from '../../vendor/three/three.module.js'
 import {veneerMaterial} from './architecture-veneer.js'
 import {joineryMaterial} from './architecture-joinery-finish.js'
 
-// Interlocking concrete roof tiles, and narrow vertical battens on newer
-// homes. Generate the relief and the colour together so the overlap shadow
-// lands under each lip. UVs are physical metres on the finished surface.
-function finish(tile){
-  const n=512
-  const colour=new Uint8Array(n*n*4),normal=new Uint8Array(n*n*4)
+function battenRelief(n,colour,normal){
   let state=45277
   const grain=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
   const cells=Float32Array.from({length:128},()=>grain()-.5)
-  const u=tile?8:16,v=tile?8:1
-  const dx=n/u,dy=n/v
-  const section=[],lap=[]
+  const dx=n/16,section=[]
   for(let j=0;j<dx;j++){
     const t=(j+.5)/dx
-    const angle=2*Math.PI*t
-    const lip=tile?Math.cos(angle)*.083-.047*Math.cos(2*angle):Math.min(t,1-t)<.043?-.479:0
-    const slope=tile?.438*Math.sin(angle)-.287*Math.sin(2*angle):t<.065?-.736:t>.935?.736:0
+    const lip=Math.min(t,1-t)<.043?-.479:0
+    const slope=t<.065?-.736:t>.935?.736:0
     section.push({lip,slope,weather:grain()-.5})
   }
-  for(let j=0;j<dy;j++){
-    const t=(j+.5)/dy
-    const shade=tile?.106*(1-t)-.413*Math.max(0,(t-.87)/.13):0
-    const slope=tile?t<.057?-.689:t>.979?.38:.093:0
-    lap.push({shade,slope})
-  }
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-    const i=4*(y*n+x)
-    const s=section[x%dx],r=lap[y%dy]
-    const key=cells[Math.floor(y/dy)*u+Math.floor(x/dx)]
+    const i=4*(y*n+x),s=section[x%dx]
+    const key=cells[Math.floor(x/dx)]
     const grit=grain()-.5
-    const patina=tile?key*.171+grit*.216+s.weather*.075:key*.292+grit*.084+s.weather*.159
-    const pigment=Math.max(.059,Math.min(1,.821+patina+s.lip+r.shade))
-    const gx=s.slope+grit*.079,gy=r.slope+(grain()-.5)*.077
+    const patina=key*.292+grit*.084+s.weather*.159
+    const pigment=Math.max(.059,Math.min(1,.821+patina+s.lip))
+    const gx=s.slope+grit*.079,gy=(grain()-.5)*.077
     const a=127/Math.hypot(gx,gy,1)
     normal[i]=128+a*gx;normal[i+1]=128+a*gy;normal[i+2]=128+a
     colour[i]=colour[i+1]=colour[i+2]=Math.round(pigment*255)
     normal[i+3]=colour[i+3]=255
   }
+}
+
+function finish(tile){
+  const n=512,u=tile?8:16,v=tile?8:1
+  const colour=new Uint8Array(n*n*4),normal=new Uint8Array(n*n*4)
+  if(tile)tileRelief(n,colour,normal)
+  else battenRelief(n,colour,normal)
   const texture=data=>{
     const t=new T.DataTexture(data,n,n,T.RGBAFormat)
     t.wrapS=t.wrapT=T.RepeatWrapping
@@ -51,7 +44,10 @@ function finish(tile){
     t.needsUpdate=true
     return t
   }
+  // The shader scales both tangents by the longest map gradient.
+  // Correct the reference map aspect while retaining per-roof spacing.
   return new T.MeshStandardMaterial({map:texture(colour),normalMap:texture(normal),
+    normalScale:new T.Vector2(1,tile?.326/.273:1),
     side:tile?T.DoubleSide:T.FrontSide,roughness:tile?.749:.715,vertexColors:true})
 }
 // The wall scan contains five stretchers across and fourteen courses up.

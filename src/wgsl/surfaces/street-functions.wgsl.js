@@ -556,9 +556,9 @@ fn roofFinish(base: vec3f, place: vec2f, q: vec2f, tiles: bool, folded: bool) ->
     let key = sheetKey(floor(adjustedBase_2.xy * 277f + vec2(adjustedBase_2.z * 482f)));
     let worn = sheetNoise(p * 0.0826f + vec2(key * 41.345f));
     let section = sheetNoise(q * vec2f(0.417f, 0.16f) + vec2(key * 73.74f));
-    let pitch = sheetNoise(vec2f(floor(q.x / 0.762f), q.y * 0.16f));
     var age = 0.897f + 0.282f * (worn - 0.5f) + 0.188f * (section - 0.5f);
     if (!tiles) {
+        let pitch = sheetNoise(vec2f(floor(q.x / 0.762f), q.y * 0.16f));
         let panel = sheetJoin(q.x / 0.762f + select(0f, 0.023f, folded), 0.046f, px.x / 0.762f);
         let lap = sheetJoin(q.y / 7.196f, 0.022f, px.y / 7.196f);
         let hem = sheetJoin(q.y / 7.196f + 0.022f, 0.01f, px.y / 7.196f);
@@ -579,7 +579,10 @@ fn roofFinish(base: vec3f, place: vec2f, q: vec2f, tiles: bool, folded: bool) ->
                         + 0.447f * (worn - 0.5f))));
         }
     } else {
-        age += 0.076f * useJoint * (pitch - 0.5f);
+        // Break the map repeat with a small firing variation per unit.
+        let unit = floor(q / vec2f(0.273f, 0.326f));
+        let tint = sheetKey(unit + vec2f(key * 53f, key * 113f));
+        age += 0.088f * closeUp * (tint - 0.5f);
     }
     let reflectance = 0.552f / (1f + 2.07f * luma);
     let variation = mix(vec3f(1.039f, 0.991f, 0.953f), vec3f(0.93f, 0.986f, 1.053f), vec3(key));

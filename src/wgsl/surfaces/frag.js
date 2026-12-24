@@ -789,8 +789,8 @@ export const homeBrick=[
 
 export const panTiles=[
   ...physicalTypes, Uniforms.panTilesFrag, Fragments.panTiles, Bindings.panTilesFrag,
-  Variables.surfaceFrag, ...viewAndOutput, ...interiorsPanTiles, StreetFunctions.metalLobe,
-  StreetFunctions.sheetKey, StreetFunctions.sheetNoise, StreetFunctions.enamelGlint,
+  Variables.surfaceFrag, ...viewAndOutput,
+  StreetFunctions.sheetKey, StreetFunctions.sheetNoise,
   StreetFunctions.sheetJoin, ...irradiance, ...physicalLight, ...shadows,
   LightFunctions.getTangentFrame, StreetFunctions.photoOffset, StreetFunctions.roofOffset,
   StreetFunctions.aerialRoof, StreetFunctions.roofPosition, StreetFunctions.roofFinish,
@@ -2192,8 +2192,8 @@ export const homeBrickUltra=[
 
 export const panTilesUltra=[
   ...physicalTypes, Uniforms.panTilesFrag, Fragments.panTiles, Bindings.panTilesFrag,
-  Variables.surfaceFrag, ...viewAndOutput, ...interiorsPanTiles, StreetFunctions.metalLobe,
-  StreetFunctions.sheetKey, StreetFunctions.sheetNoise, StreetFunctions.enamelGlint,
+  Variables.surfaceFrag, ...viewAndOutput,
+  StreetFunctions.sheetKey, StreetFunctions.sheetNoise,
   StreetFunctions.sheetJoin, ...irradiance, ...physicalLightUltra, ...shadows,
   LightFunctions.getTangentFrame, StreetFunctions.photoOffset, StreetFunctions.roofOffset,
   StreetFunctions.aerialRoof, StreetFunctions.roofPosition, StreetFunctions.roofFinish,

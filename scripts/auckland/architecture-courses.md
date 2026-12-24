@@ -6,7 +6,8 @@ Auckland Council 2024 LiDAR via LINZ and NZ Building Outlines, CC BY 4.0.
 The plans also include © OpenStreetMap contributors, ODbL. Each match
 describes a visible repeat across sheet ribs or down tile courses. A
 surface pattern cannot establish the manufacturer's profile, age or the
-material beneath it.
+material beneath it. The [tile relief comparison](architecture-tile-relief.md)
+uses native windows from this survey to calibrate the shared material.
 
 ## Inputs and workflow
 

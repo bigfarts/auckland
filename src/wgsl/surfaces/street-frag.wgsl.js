@@ -1353,7 +1353,10 @@ ${Shading.clearcoat}
     let roofFinishResult = roofFinish(fragmentIn.vColor.xyz, fragmentIn.pitchCoords.xy, fragmentIn.pitchCoords.zw,
         true, false);
     diffuseColor = vec4f(diffuseColor.xyz * roofFinishResult, diffuseColor.w);
-    let roughnessFactor = scene.roughness;
+    // Rain on a mineral finish still catches the sun. Keep recessed
+    // parts of each interlock rougher than the broad crown.
+    let roughnessFactor = clamp(scene.roughness - 0.206f * scene.wetness
+        + 0.07f * (0.82f - sampledDiffuseColor.x), 0.48f, 0.94f);
     let metalnessFactor = scene.metalness;
     let faceDirection = select(-1f, 1f, fragmentIn.frontFacing);
     var normal = normalize(fragmentIn.vNormal);
@@ -1374,21 +1377,7 @@ ${Shading.directionalSun}
 ${Shading.physicalSky}
 ${Shading.localIrradianceRoad}
 ${Shading.distanceFade}
-    let totalDiffuse = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
-    let totalSpecular = reflectedLight.directSpecular + reflectedLight.indirectSpecular;
-    var outgoingLight = totalDiffuse + totalSpecular + totalEmissiveRadiance;
-    let eyeRoof = normalize(viewToWorldRotation() * fragmentIn.vViewPosition);
-    let nRoof = normalize(viewToWorldRotation() * normalize(mix(fragmentIn.vNormal, normal, vec3(0.29f))));
-    let atRoof = fragmentIn.pitchCoords.zw;
-    let crest = sheetJoin(atRoof.x / 0.762f, 0.064f, max(0.0003f, fwidth(atRoof.x) / 0.762f));
-    let crimp = sheetJoin(atRoof.y / 7.196f, 0.022f, max(0.0003f, fwidth(atRoof.y) / 7.196f));
-    let inputLux = dot(reflectedLight.directDiffuse, vec3f(0.225f, 0.68f, 0.095f));
-    let expected = dot(max(vec3f(0.001f), diffuseColor.xyz) * scene.solarFlux, vec3f(0.225f, 0.68f, 0.095f))
-        * max(0.009f, dot(nRoof, scene.sunVector));
-    let unblocked = smoothstep(0.031f, 0.812f, inputLux / max(0.000001f, expected));
-    let enamelGlintResult = enamelGlint(nRoof, eyeRoof, fragmentIn.vColor.xyz, atRoof, max(crest, crimp), 0.083f,
-        unblocked, 0.87f);
-    outgoingLight += enamelGlintResult * (0.608f + 0.392f * scene.twilightResponse);
+${Shading.standardFinish}
     fragmentColor = vec4f(outgoingLight, 1f);
     fragmentColor.w = 0.5f;
     fragmentColor = linearToOutputTexel(fragmentColor);
