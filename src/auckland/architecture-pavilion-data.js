@@ -2,6 +2,13 @@
 // are local dm. See scripts/auckland/pavilion-survey.md and public/credits.txt.
 // © OpenStreetMap contributors, Auckland Council and LINZ.
 const kiosk='Container in the Square Café'
+// Footprint and ownership of the adjoining single-storey restaurant.
+// The unmodified record keys both its original use and 2024 roof fit.
+export const marketHost={
+  stamp:37058045,span:[32768,131,1517057069],
+  r:[4034183,[11315,9439,11280,9427,11266,9466,11090,9402,11131,9288,11307,9352,11294,9388,11328,9401],
+    34,44,85,7896701,4,1,1]
+}
 export const pavilionPages={
   '0_-1':{size:[89236,118104],sites:[{
     way:1089409204,pad:534257493,prior:true,span:[76904,166,4113201428],
@@ -12,7 +19,7 @@ export const pavilionPages={
     container:{edge:1,paint:0xc42432,lettering:'BAR & CAFE',width:4.48,bays:2}
   }]},
   '0_-2':{size:[43698,62178],sites:[{
-    pad:1684674881,host:[4034183,37058045],span:[32899,54,2473184459],
+    pad:1684674881,host:[marketHost.r[0],marketHost.stamp],span:[32899,54,2473184459],
     before:1799110220,original:[32,26,86,13026490,1,1,2],
     stamp:2866574373,
     r:[4034185,[11146,9217,11341,9286,11321,9342,11126,9273],32,29,36,0xd4c9c1,11,1,3,'',[],[]],

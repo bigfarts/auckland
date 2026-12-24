@@ -4,7 +4,7 @@
 import {structureStamp} from './architecture-plan-stamp.js'
 import {pathBounds,within} from './world-math.js'
 import {padStamp} from './architecture-paving.js'
-import {pavilionPages} from './architecture-pavilion-data.js'
+import {pavilionPages,marketHost} from './architecture-pavilion-data.js'
 
 const records=new Map()
 for(const page of Object.values(pavilionPages))for(const site of page.sites)records.set(site.r[0],site)
@@ -59,6 +59,10 @@ export function pavilionRanges(i,j,prior){
       if(!old||old.first!==first||old.end!==end||old.parts||!source(old.r,site))continue
     }else if(old)continue
     ranges.push([...site.span,site.r])
+    if(site.host?.[0]===marketHost.r[0]){
+      const [start,length]=marketHost.span
+      if(!prior?.some(q=>q.first<start+length&&q.end>start))ranges.push([...marketHost.span,marketHost.r])
+    }
   }
   return ranges
 }
