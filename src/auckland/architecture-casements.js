@@ -1,5 +1,6 @@
 import {shade,pick,rand} from '../mesh.js'
 import {sash} from '../villa.js'
+import {noise} from './world-math.js'
 import {bead,lining} from './architecture-panelling.js'
 import {recess} from './architecture-recess.js'
 import {villaSash} from './architecture-victorian.js'
@@ -218,6 +219,46 @@ function sideLight(b,p,win,z,old){
   framedLight(b,p,win,z)
 }
 
+// A closed aluminium sash sits proud of the fixed lights. Fold a single
+// section around all four mitres, from the dark clearance joint through
+// the powder-coated face to the rubber wedge against the original pane.
+function closedLight(b,p,win,parts,s,meeting,open,z){
+  const last=parts.length-2
+  const width=i=>win.w*(parts[i+1]-parts[i])-2*s
+  // A narrow opening beside a picture window takes precedence. On an
+  // even pair, mirror neighbouring units and leave tilted vents clear.
+  let right=p.roomSalt!=null?p.roomSalt&1:win.seed>.5
+  if(open!=null)right=open===0
+  if(Math.abs(width(0)-width(last))>.026)right=width(0)>width(last)
+  const i=right?last:0,w=width(i)
+  if(w<.355||w>1.106)return false
+  const l=win.x+win.w*(parts[i]-.5)+s,r=l+w
+  const base=win.y-win.h*.5,top=base+win.h
+  const split=base+win.h*(meeting??1)
+  const upper=top-split-2*s>.238&&
+    (open!=null?i!==open:noise(win.seed*11,win.y,p.roomSalt??p.salt)<.461)
+  const a=(upper?split:base)+s,c=(upper?top:split)-s
+  if(c-a<.238||c-a>1.859)return false
+  const loop=(u,v,d)=>[[l+u,a+v,z+d],[r-u,a+v,z+d],[r-u,c-u,z+d],[l+u,c-u,z+d]]
+  const fold=(outside,inside,col,tones,start=0)=>{
+    for(let k=start;k<4;k++){
+      const next=(k+1)%4
+      b.face('paint',col,outside[k],outside[next],inside[next],inside[k],null,tones)
+    }
+  }
+  const lip=loop(.009,.009,.061),face=loop(.038,.046,.047)
+  fold(loop(.001,.001,.015),lip,seal,[.546,.546,.919,.919])
+  fold(lip,face,p.frame,[.884,.884,1,1],1)
+  // Fold the bottom rail over a projecting drip with mitred ends.
+  const L=[l+.027,a+.021,z+.075],R=[r-.027,a+.021,z+.075]
+  b.face('paint',p.frame,lip[0],lip[1],R,L,null,[.518,.518,.891,.891])
+  b.face('paint',p.frame,L,R,face[1],face[0],null,[1,1,.856,.856])
+  b.face('paint',p.frame,lip[0],L,face[0])
+  b.face('paint',p.frame,R,lip[1],face[1])
+  fold(face,loop(.047,.055,.001),seal,[.918,.918,.418,.418])
+  return true
+}
+
 function framedLight(b,p,win,z){
   const {x,y,w,h,seed,sliding,l,r,a,c}=win
   const tint=shade(pick(glass),.914+seed*.222)
@@ -296,7 +337,12 @@ function framedLight(b,p,win,z){
     const u=X(parts[1])
     bead(b,u+.022,u+.079,y-.31,y+.193,z+.038,z+.09,0x676b69)
     bead(b,l,r,a,a+.034,.018,.118,frame)
-  }else if(!compact&&h>.991&&seed>.348){
+    return
+  }
+  if(compact)return
+  // A closed leaf fastens from inside. Leave its outer jamb clear.
+  if(!wood&&!b.level&&closedLight(b,p,win,parts,s,meeting,tilt?j:null,z))return
+  if(h>.991&&seed>.348){
     const u=X(parts[seed>.711?0:parts.length-1])
     const latch=frame===white?0xa49a7c:0x434749
     bead(b,u-.033,u+.033,y-.12,y+.036,z+.041,z+.067,latch)
