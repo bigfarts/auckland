@@ -4,13 +4,16 @@ import {frontage} from './architecture-front.js'
 import {structureStamp,laneStamp} from './architecture-plan-stamp.js'
 import {vehicleAccess,usableRoad} from './streetscape-verge.js'
 import {trunkInPath} from './vegetation-measured.js'
-import {yardTurnout} from './architecture-turnouts.js'
+import {garageLinks} from './architecture-turnout-data.js'
+import {garageToLane,yardTurnout} from './architecture-turnouts.js'
 import yardDoors from './architecture-yard-doors.js'
 import approaches from './architecture-entry-bays.js'
 import aprons from './architecture-lane-apron-data.js'
 
 export function laneLinks(b,m,record=aprons.get(m.id)){
   if(!record){
+    const lane=m.r[6]===9&&garageLinks.get(m.id)
+    if(lane)return garageToLane(b.region,m,frontage(b,m),lane)
     const yard=m.r[6]===9&&yardDoors.get(m.id)
     if(!approaches.has(m.id)&&!(yard?.[1]>=0))return
     const pad=frontage(b,m)?.approach

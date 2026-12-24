@@ -5,6 +5,7 @@ import {laneStamp} from './architecture-plan-stamp.js'
 import {usableRoad,vehicleAccess} from './streetscape-verge.js'
 import {sealDistance} from './road-footprint.js'
 import {trunkInPath} from './vegetation-measured.js'
+import {yardStamp} from './architecture-yard-opening.js'
 import turns from './architecture-turnout-data.js'
 
 function crossing(world,p){
@@ -56,4 +57,21 @@ export function yardTurnout(world,id,pad,mark,record=turns.get(id)){
   }else if(gate.d>gate.road.half-.14)return
   for(const p of paths)if(p!==pad&&!clear(world,id,p))return
   return paths
+}
+
+// Rear garages can have no public frontage at all. Require the same
+// registered opening and full-width contact with its actual private lane.
+export function garageToLane(world,m,f,record){
+  if(!record||!f?.garage||f.service||f.door||f.approach||f.shutters||f.court||f.wing||
+    f.period!=='shed'||m.r[6]!==9||yardStamp(m,f)!==record[0])return
+  const [,way,stamp,length]=record
+  const {x:ax,z:az,nx,nz,w}=f.garage
+  const bx=ax+nx*length*.01,bz=az+nz*length*.01,half=Math.ceil(w*50+8)*.01
+  const lane=r=>r.id===way&&vehicleAccess(r)&&laneStamp(r.r)===stamp
+  for(const t of [-half,0,half]){
+    if(!world.roadAt(bx+t*nz,bz-t*nx,-.02,lane))return
+  }
+  const p={ax,az,bx,bz,half,drive:true,fullPaving:true,driveTone:1,
+    joined:true,slot:true,courtHouse:m.id}
+  if(clear(world,m.id,p))return [p]
 }

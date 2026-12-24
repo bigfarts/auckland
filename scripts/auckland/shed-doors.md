@@ -148,3 +148,33 @@ same counts on the original one-fifth subset. Across all six,
 surface returns lie near ground. The subset gives 140 of 153 and 48 of
 53 respectively. Manual review included the same imagery. These are
 consistency checks on the chosen alignments.
+
+## Private lanes beyond the street frontage
+
+Some garages face a shared lane at the rear of the lot. The usual lane
+test needs a recognised street frontage. The [second scan](garage-link-rows.mjs)
+instead starts at the existing door. It keeps the opening and width,
+excludes busy and elevated lanes, checks both shoulders
+against the same lane and excludes parcel lines, trunks and other walls.
+The source snapshot contained 25,538 suitable detached shells near houses.
+Of these 18,018 had no known path or direct apron. The scan found 440
+nearly transverse private lanes and 153 potential uninterrupted links.
+
+[Survey checks](garage_links.py) retained six. Each requires an elevated
+roof behind the opening, clear low returns all the way to the lane,
+a bright strip with at least 89% mineral cover and support on both
+sides. The other cases include shaded access, vegetation and uncertain
+surfaces. The withheld cells have a paving response in 70 of 70 colour
+samples and a low return in 25 of 25 height samples. The longest fit
+extends 16.63 m in the Prangley Avenue area. The checks use the same
+survey dates and cannot verify the opening or the exact pavement edges.
+These links cannot request a public crossing or relocate a door.
+A record in `garageLinks` carries the opening checksum, lane identifier,
+lane checksum and length in centimetres.
+
+```sh
+node scripts/auckland/garage-link-rows.mjs "$OUTLINES" > "$WORK/garages.jsonl"
+python3 scripts/auckland/garage_links.py "$WORK/garages.jsonl" "$SURVEY" "$WORK/links.js"
+sed -n '/^export const garageLinks=/,$p' src/auckland/architecture-turnout-data.js | cmp "$WORK/links.js" -
+node test/turnout.mjs
+```

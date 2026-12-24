@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
 import {frontage} from '../src/auckland/architecture-front.js'
-import {yardTurnout} from '../src/auckland/architecture-turnouts.js'
+import {garageToLane,yardTurnout} from '../src/auckland/architecture-turnouts.js'
 import {laneLinks} from '../src/auckland/architecture-lane-aprons.js'
 import {accessPaths} from '../src/auckland/streetscape-access.js'
 import {accessFinish} from '../src/auckland/access-surface.js'
@@ -16,10 +16,16 @@ import {roadLayers} from '../src/auckland/paving.js'
 import {sealDistance} from '../src/auckland/road-footprint.js'
 import {vehicleAccess} from '../src/auckland/streetscape-verge.js'
 import {nearSegment} from '../src/auckland/world.js'
-import turns from '../src/auckland/architecture-turnout-data.js'
+import turns,{garageLinks} from '../src/auckland/architecture-turnout-data.js'
 import doors from '../src/auckland/architecture-yard-doors.js'
 
 const cases=[
+  [1021261,"-2_35",[]],
+  [3680350,"-9_-3",[]],
+  [3958916,"0_4",[]],
+  [3959250,"0_4",[]],
+  [4067559,"5_10",[]],
+  [4070446,"4_11",[]],
   [2612658,'-10_-3',[[0,3.1],[-1,4.81]]],
   [3664677,'-9_5',[[0,2.29],[1.13,3.85]]],
   [3709511,'-8_0',[[0,6.91],[1.25,8.88]]],
@@ -53,15 +59,22 @@ for(const [id,key,via]of cases){
   const b=new District(world,m.x-40,m.z-40,80,0,1)
   const f=frontage(b,m)
   const {garage:g,approach:pad}=f
-  const turn=turns.get(id)
-  assert.equal(doors.get(id)[0],turn[0])
+  const link=garageLinks.get(id),turn=link??turns.get(id)
   const segments=laneLinks(b,m),last=segments.at(-1)
-  assert.equal(segments.length,turn.length-4)
-  assert(segments[0].half===pad.half&&segments[0].ax===g.x&&segments[0].az===g.z)
-  assert(!yardTurnout(world,id,pad,turn[0]+1))
+  assert(segments[0].ax===g.x&&segments[0].az===g.z)
   const stale=turn.slice()
   stale[2]++
-  assert(!yardTurnout(world,id,pad,turn[0],stale))
+  if(link){
+    assert(segments.length===1&&segments[0].half>g.w*.5&&!pad)
+    assert(!garageToLane(world,m,f,stale))
+    assert(!garageToLane(world,m,{...f,garage:{...g,w:g.w+.14}},link))
+  }else{
+    assert.equal(doors.get(id)[0],turn[0])
+    assert.equal(segments.length,turn.length-4)
+    assert(segments[0].half===pad.half)
+    assert(!yardTurnout(world,id,pad,turn[0]+1))
+    assert(!yardTurnout(world,id,pad,turn[0],stale))
+  }
   const p=accessPaths(b,1).filter(v=>v.courtHouse===id)
   assert.deepEqual(p,segments)
   const all=survey(b,17)
@@ -86,7 +99,7 @@ for(const [id,key,via]of cases){
     assert(accessPaths(endpoint,1).some(q=>q.courtHouse===id&&q.bx===a.bx&&q.bz===a.bz))
     stats.sections++
   }
-  if(turn[3]===1){
+  if(!link&&turn[3]===1){
     assert.equal(segments.filter(t=>!t.joined).length,1)
     assert(!last.joined&&sealDistance(world,last.bx,last.bz,1)<-.18)
     const {kerbs}=roadLayers(b,3)
@@ -121,5 +134,5 @@ for(const [id,key,via]of cases){
   }
   stats.yards++
 }
-assert(stats.yards===turns.size&&stats.kerbs===5&&stats.lanes===1&&stats.rise<.041)
+assert(stats.yards===turns.size+garageLinks.size&&stats.kerbs===5&&stats.lanes===1+garageLinks.size&&stats.rise<.041)
 console.log(stats)
