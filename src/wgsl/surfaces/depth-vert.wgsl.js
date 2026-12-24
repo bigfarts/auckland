@@ -1,3 +1,4 @@
+import {forkProfile,lowerFork} from './vegetation-fork.wgsl.js'
 import * as Projection from './projection.wgsl.js'
 
 export const depth=`
@@ -121,6 +122,7 @@ export const treeWoodPlane0Depth=`
 @vertex
 fn main(vertexIn: VertexInput) -> VertexOutput {
     vertexOut.position = vec4f(0f, 0f, 0f, 1f);
+${forkProfile}
     instanceMatrix = mat4x4f(vec4f(vertexIn.instanceMatrix_col_0_), vec4f(vertexIn.instanceMatrix_col_1_),
         vec4f(vertexIn.instanceMatrix_col_2_), vec4f(vertexIn.instanceMatrix_col_3_));
     vertexOut.vMapUv = (scene.mapTransform * vec3f(vertexIn.uv, 1f)).xy;
@@ -149,7 +151,7 @@ fn main(vertexIn: VertexInput) -> VertexOutput {
         let radial = crossSection + instanceMatrix[1].xz * vertexIn.position.y;
         var slide = vec2f(0f);
         var bury = 0f;
-        var grade = vertexIn.instanceColor.xz;
+        var grade = woodData.xz;
         if (mode == 2f) {
             let taper = smoothstep(0.068f, 0.384f, -vertexIn.position.y);
             slide = radial * (-0.794f * taper);
@@ -228,6 +230,7 @@ fn main(vertexIn: VertexInput) -> VertexOutput {
         windShift.x = windShiftValue2.x;
         windShift.z = windShiftValue2.y;
         windShift.y += freeEnd * (0.316f * sin(0.367f * across + phase * 0.763f) + 0.166f * wave);
+${lowerFork(false)}
     }
     mvPosition = scene.modelViewMatrix * mvPosition;
     mvPosition = vec4f(mvPosition.xyz + mat3x3f(scene.viewMatrix[0].xyz, scene.viewMatrix[1].xyz,

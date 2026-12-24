@@ -602,7 +602,15 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
         let grainC = cellsAt(p * 6.311f);
         let cells = grainA * 0.563f + grainB * 0.246f + grainC * 0.118f + cellsAt(p * 15.73f) * 0.073f;
         let blur = select(0.024f, 0.015f, planeWood) + 0.083f * (1f - scaly);
-        let threshold = 0.543f + 0.054f * scene.barkType.y;
+        let weathering = cellsAt(p * 0.416f);
+        var threshold = 0.543f + 0.054f * scene.barkType.y;
+        if (planeWood) {
+            // Bark point carries a continuous per-stem phase through the
+            // forks. More of the rough outer plates persist near the ground.
+            let phase = clamp((fragmentIn.barkPoint.y - fragmentIn.barkPoint.w) / 17f, 0f, 1f);
+            let trunk = 1f - smoothstep(0.53f, 3.61f, fragmentIn.barkPoint.w + 0.8f * weathering);
+            threshold += 0.108f * trunk - 0.048f + 0.127f * (phase - 0.5f) + 0.131f * (weathering - 0.5f);
+        }
         let newGrowth = smoothstep(threshold - blur, threshold + blur, cells);
         let oldGrowth = smoothstep(0.396f - blur, 0.396f + blur, cells);
         if (plated > 0.5f) {
@@ -619,7 +627,7 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
                 let lime = smoothstep(0.581f, 0.713f, grainB * 0.564f + grainC * 0.307f + grainA * 0.129f
                     + 0.03f * flakes);
                 intact = mix(intact, vec3f(0.152f, 0.17f, 0.147f), vec3(0.49f * lime * scaly));
-                wood = mix(intact, vec3f(0.239f, 0.223f, 0.157f) + intact * 0.316f, vec3(0.655f * newGrowth));
+                wood = mix(intact, vec3f(0.238f, 0.229f, 0.19f) + intact * 0.333f, vec3(0.614f * newGrowth));
                 wood *= mix(vec3f(0.948f, 0.959f, 0.893f), vec3f(1.061f, 1.043f, 0.957f), vec3(newGrowth));
                 fibreNormal *= 1f - 0.625f * newGrowth;
             } else {
@@ -632,7 +640,7 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
             wood = mix(wood, vec3f(0.163f, 0.179f, 0.167f), vec3(0.69f * colony));
         }
         let base = 1f - smoothstep(0.028f, 1.732f, fragmentIn.barkPoint.w);
-        let patchy = cellsAt(p * 0.416f) + 0.338f * grainB + 0.184f * grainC + 0.201f * base;
+        let patchy = weathering + 0.338f * grainB + 0.184f * grainC + 0.201f * base;
         let velvet = smoothstep(0.973f, 1.279f, patchy) * scaly * (1f - 0.734f * scene.barkType.y);
         let mossScale = select(vec2f(0.761f), vec2f(1f, 0.761f), vec2(projected));
         let damp = textureSampleGrad(mossMapTexture, mossMapSampler, atlas * mossScale, du * mossScale,
@@ -645,7 +653,7 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
         wood *= 0.733f + 0.357f * fracture;
     }
     if (planeWood) {
-        wood *= vec3f(0.527f, 0.591f, 0.593f);
+        wood *= vec3f(0.557f, 0.634f, 0.696f);
     }
     let oldBark = 1f - smoothstep(0.053f, 0.216f, wood.y);
     wood *= 1f + fineWood * (flakes - 0.526f) * (0.272f + 0.317f * oldBark);
@@ -2589,7 +2597,15 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
         let grainC = cellsAt(p * 6.311f);
         let cells = grainA * 0.563f + grainB * 0.246f + grainC * 0.118f + cellsAt(p * 15.73f) * 0.073f;
         let blur = select(0.024f, 0.015f, planeWood) + 0.083f * (1f - scaly);
-        let threshold = 0.543f + 0.054f * scene.barkType.y;
+        let weathering = cellsAt(p * 0.416f);
+        var threshold = 0.543f + 0.054f * scene.barkType.y;
+        if (planeWood) {
+            // Bark point carries a continuous per-stem phase through the
+            // forks. More of the rough outer plates persist near the ground.
+            let phase = clamp((fragmentIn.barkPoint.y - fragmentIn.barkPoint.w) / 17f, 0f, 1f);
+            let trunk = 1f - smoothstep(0.53f, 3.61f, fragmentIn.barkPoint.w + 0.8f * weathering);
+            threshold += 0.108f * trunk - 0.048f + 0.127f * (phase - 0.5f) + 0.131f * (weathering - 0.5f);
+        }
         let newGrowth = smoothstep(threshold - blur, threshold + blur, cells);
         let oldGrowth = smoothstep(0.396f - blur, 0.396f + blur, cells);
         if (plated > 0.5f) {
@@ -2606,7 +2622,7 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
                 let lime = smoothstep(0.581f, 0.713f, grainB * 0.564f + grainC * 0.307f + grainA * 0.129f
                     + 0.03f * flakes);
                 intact = mix(intact, vec3f(0.152f, 0.17f, 0.147f), vec3(0.49f * lime * scaly));
-                wood = mix(intact, vec3f(0.239f, 0.223f, 0.157f) + intact * 0.316f, vec3(0.655f * newGrowth));
+                wood = mix(intact, vec3f(0.238f, 0.229f, 0.19f) + intact * 0.333f, vec3(0.614f * newGrowth));
                 wood *= mix(vec3f(0.948f, 0.959f, 0.893f), vec3f(1.061f, 1.043f, 0.957f), vec3(newGrowth));
                 fibreNormal *= 1f - 0.625f * newGrowth;
             } else {
@@ -2619,7 +2635,7 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
             wood = mix(wood, vec3f(0.163f, 0.179f, 0.167f), vec3(0.69f * colony));
         }
         let base = 1f - smoothstep(0.028f, 1.732f, fragmentIn.barkPoint.w);
-        let patchy = cellsAt(p * 0.416f) + 0.338f * grainB + 0.184f * grainC + 0.201f * base;
+        let patchy = weathering + 0.338f * grainB + 0.184f * grainC + 0.201f * base;
         let velvet = smoothstep(0.973f, 1.279f, patchy) * scaly * (1f - 0.734f * scene.barkType.y);
         let mossScale = select(vec2f(0.761f), vec2f(1f, 0.761f), vec2(projected));
         let damp = textureSampleGrad(mossMapTexture, mossMapSampler, atlas * mossScale, du * mossScale,
@@ -2632,7 +2648,7 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
         wood *= 0.733f + 0.357f * fracture;
     }
     if (planeWood) {
-        wood *= vec3f(0.527f, 0.591f, 0.593f);
+        wood *= vec3f(0.557f, 0.634f, 0.696f);
     }
     let oldBark = 1f - smoothstep(0.053f, 0.216f, wood.y);
     wood *= 1f + fineWood * (flakes - 0.526f) * (0.272f + 0.317f * oldBark);

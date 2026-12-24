@@ -87,6 +87,11 @@ function place(data,k,t,form,quality){
     data[k+18]=grain*(stone?.963-.25*tint:1-tint*.37)
   }
 
+  // A fitted lower fork needs one of eight profiles on the wood draw
+  // only. Grade X with a secondary kerb is in [-1.08,261.08]. Leave
+  // those values in place to within 0.13 mm/m in a float32 instance.
+  if(t.fork&&form.startsWith('vault'))data[k+16]+=320*t.fork
+
   let light=clamp(.58+t.light*.027,.63,.963)*(t.grove?.96:1)
   // The high returns in the orthophotos trend cooler in darker crowns.
   // Use the existing two-metre sample as a weak pigment cue. Clip the

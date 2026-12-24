@@ -1,3 +1,4 @@
+import {forkProfile,lowerFork} from './vegetation-fork.wgsl.js'
 import {treeNormal} from './vegetation-functions.wgsl.js'
 import * as Projection from './projection.wgsl.js'
 
@@ -431,6 +432,7 @@ export const treeWoodPlane0=`
 @vertex
 fn main(vertexIn: VertexInput) -> VertexOutput {
     vertexOut.position = vec4f(0f, 0f, 0f, 1f);
+${forkProfile}
     instanceMatrix = mat4x4f(vec4f(vertexIn.instanceMatrix_col_0_), vec4f(vertexIn.instanceMatrix_col_1_),
         vec4f(vertexIn.instanceMatrix_col_2_), vec4f(vertexIn.instanceMatrix_col_3_));
     let heart = (scene.modelMatrix * instanceMatrix[3]).xyz;
@@ -454,7 +456,7 @@ fn main(vertexIn: VertexInput) -> VertexOutput {
         vertexOut.vColor = vec4f(vertexOut.vColor.xyz * (vec3f(1f + tint, 1f, 1f - tint * 0.37f) * grain),
             vertexOut.vColor.w);
     } else {
-        vertexOut.vColor = vec4f(vertexOut.vColor.xyz * vertexIn.instanceColor, vertexOut.vColor.w);
+        vertexOut.vColor = vec4f(vertexOut.vColor.xyz * woodData, vertexOut.vColor.w);
     }
     if (vertexIn.uv.y < -10f) {
         let spring = smoothstep(239f, 273f, scene.budDay) * (1f - smoothstep(284f, 294f, scene.budDay));
@@ -487,7 +489,7 @@ ${treeNormal}
         let radial = crossSection + instanceMatrix[1].xz * vertexIn.position.y;
         var slide = vec2f(0f);
         var bury = 0f;
-        var grade = vertexIn.instanceColor.xz;
+        var grade = woodData.xz;
         if (mode == 2f) {
             let taper = smoothstep(0.068f, 0.384f, -vertexIn.position.y);
             slide = radial * (-0.794f * taper);
@@ -566,6 +568,7 @@ ${treeNormal}
         windShift.x = windShiftValue2.x;
         windShift.z = windShiftValue2.y;
         windShift.y += freeEnd * (0.316f * sin(0.367f * across + phase2 * 0.763f) + 0.166f * wave);
+${lowerFork(true)}
     }
     mvPosition = scene.modelViewMatrix * mvPosition;
     mvPosition = vec4f(mvPosition.xyz + mat3x3f(scene.viewMatrix[0].xyz, scene.viewMatrix[1].xyz,
