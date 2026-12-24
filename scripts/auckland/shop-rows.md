@@ -11,6 +11,8 @@ In the original body of each plan all four mapped tenants face the same street b
 
 At Sunnynook, the generic entrance survey painted part of the parking side in concrete from the original roof edge. The fitted door plane now sits 1.82 m behind that edge. The registered row now owns the full seal. From the centre of the original 29.04 m eave, follow the aisle towards its far corner at 14.52 m. The 15 cm aerial shows a continuous mineral surface beyond the end. The 60 cm projection and low surface returns confirm the strip through the rest of the gap to the mapped parking lot at about 17.5 m. Extend the 3.12 m sealed apron by 3.08 m along that end, with 22 cm overlap beneath the covered walk. Sample the new seal and all eight shop approaches in the row test. The generic court collector skips rows while their survey still matches.
 
+At the street end of Sunnynook the light pavement meets the first stall, with no lawn between the corner window and footpath. In the same frame, at distances 4.4–7.6 m outwards, the 15 cm overview steps from light to dark 16.3–16.4 m towards the street. It changes again near the roadside at 21.1 m. The 60 cm survey carries the light band along the end wall beyond the edge of the finer tile. Fit the tapered corner to those breaks and continue the dark shoulder to the existing carriageway. The kerb in the viewer lies about 2 m streetward of the colour break. This pass changes ground cover only and leaves the surveyed path and roadway in their own layers.
+
 The imagery establishes the parking sides and roof extents. Shop signs come from the existing map inventory. No trading names were added. Hidden wall lines, access widths, doors, stock, sign designs and the boundaries between businesses are inferred.
 
 ## Local review

@@ -93,6 +93,19 @@ for(const [id,x,z,footway,names]of rows){
       paving++
     }
   }
+  if(row.returns){
+    // The skewed street wall meets a pale public crossing. Sample the
+    // final surface, including its dark roadside and car park edges.
+    for(let d=-7.8;d<=7.98;d+=.31)for(let t=-22.9;t<=-13.6;t+=.17){
+      const walk=t>-20.9&&t< -16.55||t>=-16.55&&t< -14.56&&d>-.91&&d<3.08
+      const seal=t< -21.21||t> -16.24&&d>4.02
+      if(!walk&&!seal)continue
+      const x=raw.cx+raw.nz*t+raw.nx*d,z=raw.cz-raw.nx*t+raw.nz*d
+      const finish=pads.findLast(p=>onPad(p,x,z))
+      assert(finish&&finish.sealed===seal,'Unpaved turn '+[id,t,d])
+      paving++
+    }
+  }
   const sign=row.end<row.edge?-1:1
   const d=row.inset[row.edge]*.56
   const [u,v]=at(sign*.5*e.w,d)

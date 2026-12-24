@@ -1197,10 +1197,7 @@ function apronPlan(region,m){
   const pads=[]
   let longest
   const outer=edges(points)
-  if(walk.lines){
-    arcadeAprons(walk,points,pads)
-    courtApron(m,outer,pads)
-  }
+  if(walk.lines)arcadeAprons(walk,points,pads)
   const shop=!deck&&(mappedShop||!!walk.lines||region.zone(m.x,m.z)===1)
   const court=parkingFront(region,m,walk.lines||outer)
   if(court){
@@ -1232,6 +1229,9 @@ function apronPlan(region,m){
     if(mappedShop)walkAprons(region,m,e,pads,walk.lines&&outer[index])
     if(depth>=13.56&&Math.abs(p.road.tx*nx+p.road.tz*nz)<.342&&(!longest||w>longest.w))longest=row
   }
+  // Let a measured return override the generic corner apron finish.
+  // The public footway and carriageway are still drawn over both.
+  if(walk.lines)courtApron(m,outer,pads)
   // Continuous glazed ground floors sometimes span a split between
   // surveyed upper wings. The adjoining asphalt meets under the door.
   const joins=shopReturns.get(m.id)
