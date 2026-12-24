@@ -1,4 +1,4 @@
-// node test/architecture-tiers.mjs [--all]
+// node test/architecture-tiers.mjs [--all | --wings]
 // The two planes need a common, closed step. Check every vertex in the
 // worker mesh against that plane, not just the bounding box elevations.
 import assert from 'node:assert/strict'
@@ -8,6 +8,7 @@ import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
 import {hash,pathBounds} from '../src/auckland/world.js'
 import {withSeed} from '../src/mesh.js'
+import {wingPages} from '../src/auckland/architecture-wing-data.js'
 import {splitPages} from '../src/auckland/architecture-split-data.js'
 import {tiers} from '../src/auckland/architecture-tier-data.js'
 import {tierRows,tierRecord} from '../src/auckland/architecture-tier-plan.js'
@@ -21,8 +22,9 @@ import {oldEnvelopes} from '../src/auckland/architecture-recovery-far.js'
 import {outlook} from '../src/auckland/outlook-build.js'
 
 const {area,world,get}=district()
-const keys=[...new Set([...Object.keys(tiers),...Object.keys(splitPages)])]
-const all=process.argv.includes('--all')
+const wings=process.argv.includes('--wings')
+const keys=wings?Object.keys(wingPages):[...new Set([...Object.keys(tiers),...Object.keys(splitPages),...Object.keys(wingPages)])]
+const all=wings||process.argv.includes('--all')
 const span=Math.max(1,Math.ceil(keys.length/13))
 const counts=[0,0,0]
 let retained=0,unpacked=0,panels=0,joins=0,sw=0,ch=0,links=0
@@ -99,7 +101,14 @@ for(let t=0;t<keys.length;t++){
     used[index]=1
   }
   const current=new Map(s.b.map(r=>[r[0],r]))
+  const ids=new Set(wingPages[k]?.map(row=>row[0]))
+  if(wings)for(const id of ids)assert(rows.has(id)&&rows.get(id).original!=null)
   for(const row of rows.values()){
+    if(wings&&!ids.has(row.id))continue
+    if(ids.has(row.id)){
+      assert(row.id>0&&page!=='-7_-7'&&[1,2,9].includes(row.kind))
+      assert(row.a%256===0||row.b%256===0)
+    }
     const id=row.id,r=current.get(id)
     assert(r,'Missing survey '+id)
     const m={...pathBounds(r[1],.1,s.x,s.z),id,s,r}
@@ -179,5 +188,7 @@ for(let t=0;t<keys.length;t++){
     retained++
   }
 }
-assert(retained>0&&sw&&ch)
+assert(retained>0)
+if(wings)assert.equal(retained,Object.values(wingPages).flat().length)
+else assert(sw&&ch)
 console.log({retained,unpacked,joins,panels,links,counts})

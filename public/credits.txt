@@ -44,6 +44,8 @@ https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_4218
 https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland2/CL2_BA32_2024_1000_4249.laz
 https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_AZ31_2024_1000_4936.laz
 
+Lower roofs on projecting wings. The 1 m surface check uses the Auckland 2024 LiDAR and New Zealand Building Outlines from LINZ, and Auckland Council 2024–25 urban imagery resampled to 60 cm. Dense comparisons use the two point clouds cited above, tiles AZ31 4936, BA32 4333, 4335 and 4249, BB32 0531 and 0631. © OpenStreetMap contributors for mapped land use and building classes. The converted geometry in src/auckland/architecture-wing-data.js is available under ODbL 1.0. The type of room or shelter under the eaves remains uncertain. See scripts/auckland/roof-wing.md.
+
 Palm groups are inferred from the shapes and heights of individual crowns, their shadows in aerial imagery and vegetation returns in selected tiles of both point clouds. The survey recovers some separate stems within merged crowns. Parking island palms were also reviewed in the original 7.5 cm imagery for fan-shaped and feather-shaped fronds. These observations do not identify exact species or cover every palm.
 
 Aerial imagery reference © Auckland Council, CC BY 4.0

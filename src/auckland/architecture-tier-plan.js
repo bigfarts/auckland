@@ -1,6 +1,7 @@
 // Small page-local records fitted to measured jumps in the LINZ surface.
 // Decode only pages in use. In particular, do not unpack the entire
 // survey in every worker at startup.
+import {wingPages} from './architecture-wing-data.js'
 import {splitPages} from './architecture-split-data.js'
 import {pitchStamp} from './architecture-hips.js'
 import {tiers} from './architecture-tier-data.js'
@@ -25,8 +26,8 @@ const cache=new Map()
 export function tierRows(i,j){
   const page=(i+128)*256+j+128
   const source=tiers[page]
-  const extra=splitPages[page]
-  if(!source&&!extra)return
+  const extra=splitPages[page],wings=wingPages[page]
+  if(!source&&!extra&&!wings)return
   if(cache.has(page))return cache.get(page)
   const raw=source?atob(source):''
   let k=0,code=0
@@ -53,7 +54,8 @@ export function tierRows(i,j){
     rows.set(id,{id,key:x*32768+z,base,stamp,n:a>>13,shape:b2>>13,
       a:a&8191,b:b2&8191,high,low})
   }
-  if(extra)for(const data of extra){
+  // Keep earlier levels when independent later checks found the same ID.
+  for(const list of [extra,wings])if(list)for(const data of list){
     const q=splitProfile(data)
     if(!rows.has(q.id))rows.set(q.id,q)
   }
