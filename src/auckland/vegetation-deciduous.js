@@ -13,6 +13,7 @@ export function deciduousHabit(form){
 // Distance along the midrib, half width and rake toward the twig.
 // A broad, unevenly heart-shaped base on lime, a rhombic poplar leaf
 // and a narrower ovate blade on the small flowering street trees.
+const shoulder=[.279,.461,-.087]
 const sections={
   lime:[[.113,.314,-.171],[.389,.5,-.056],[.704,.331,-.04]],
   poplar:[[.246,.421,-.053],[.548,.393,-.057]],
@@ -23,27 +24,30 @@ function blade(g,rows,base,u,v,width,length,col,box,phase,compact,near){
   const n=cross(u,v),curl=.163+.074*Math.cos(phase*1.772),roll=.37*Math.sin(phase)
   const dish=.164*Math.cos(phase*1.82),bias=.107*Math.sin(phase*2.58)
   const lime=rows===sections.lime,cols=compact?1:2
+  // Slight sideways sweep of the free tip, continuous at the petiole.
+  const sweep=.083*Math.sin(phase*2.81)
   function vertex(t,x,rake){
     const side=Math.abs(x),wave=.086*Math.sin(phase+5.871*t)
     const arc=roll*(t-.192)-Math.sign(x)*(curl+wave)
     const bow=dish*t*(.64+.36*t)
     const r=x*(1+bias*Math.sign(x)*(1-.879*t))
-    const p=move(base,u,width*r).addScaledVector(v,length*(t+rake+side*bias*.293+.83*x*bias))
+    const p=move(base,u,width*(r+sweep*t*t)).addScaledVector(v,length*(t+rake+side*bias*.293+.83*x*bias))
       .addScaledVector(n,width*(r*arc+bow))
-    const normal=move(n,u,-arc).addScaledVector(v,-width/length*(r*roll+dish*(.64+.72*t))).normalize()
+    const slope=r*roll+dish*(.64+.72*t)-arc*2*t*sweep
+    const normal=move(n,u,-arc).addScaledVector(v,-width/length*slope).normalize()
     const [a,b]=leafTissue(box,x,t)
     return g.vertex(p,normal,col,a,b,.732+.268*t)
   }
   const root=vertex(0,0,0)
-  // The heart-shaped lime needs both lobes of its base. On the
-  // smaller oval blades, use the reduced twig budget for two more
-  // margin points and fan them to the midrib. All six outer points
-  // and the rib are also sampled at the finer resolution.
-  if(!lime&&!compact&&!near){
+  // Place the spare pair of vertices at the broad shoulder on limes
+  // and the long tip on narrower blades. Fan the margin to the main
+  // vein. The closer mesh retains these points and samples the folds.
+  if(!compact&&!near){
     const [t,x,rake]=rows[1]
     const hub=vertex(t,0,0)
     let left=root,right=root
-    for(const [h,w,cut] of [...rows,[.5*(t+1),x*.528,rake*.44]]){
+    const margin=lime?[rows[0],shoulder,rows[1],rows[2]]:[...rows,[.5*(t+1),x*.528,rake*.44]]
+    for(const [h,w,cut] of margin){
       const a=vertex(h,-w,cut),b=vertex(h,w,cut)
       g.i.push(left,hub,a,right,b,hub)
       left=a;right=b
@@ -71,7 +75,8 @@ function blade(g,rows,base,u,v,width,length,col,box,phase,compact,near){
     prior=start;at=t;x0=x;r0=rake
   }
   for(const [t,x,rake] of rows){
-    if(near)row(mix(at,t,.5),.514*(x0+x),.5*(r0+rake))
+    if(near&&lime&&t===rows[1][0])row(...shoulder)
+    else if(near)row(mix(at,t,.5),.514*(x0+x),.5*(r0+rake))
     row(t,x,rake)
   }
   if(near)row(.5*(at+1),x0*(lime?.504:.528),r0*.44)

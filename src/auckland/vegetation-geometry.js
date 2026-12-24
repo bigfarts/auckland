@@ -357,13 +357,13 @@ const laminaUV=[
   [.2504,.023,.247,.501],[.7472,.023,.744,.501]
 ]
 
-// On smaller leaves keep the central part of the photographed blade.
-// Stop inside the side lobes of all four photographs so the mesh
-// supplies the outline, including the notch at the base.
+// The central 9–56% of each image is clear of large side lobes.
+// Let the widest part of the mesh reach the photographed margin
+// to pick up fine edge detail. Keep the stalk and tip well inside.
 export function leafTissue(box,x,t){
   const [root,low,tip,high]=laminaUV[box]
   const v=.094+.464*t
-  const span=(.153+.047*Math.min(1,2.63*t))*Math.min(1,Math.abs(x)*2.181)
+  const span=(.15+.064*Math.min(1,2.83*t))*Math.min(1,Math.abs(x)*2.61)
   return [mix(root,tip,v)+Math.sign(x)*span,mix(low,high,v)]
 }
 export function lamina(g,o,u,v,width,length,col,box,compact,near){

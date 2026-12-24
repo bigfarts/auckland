@@ -45,6 +45,13 @@ for(const [habit,[count,vertices,triangles]] of Object.entries(limits)){
       avg.set(0,0,0)
       for(const n of [a,b,c])avg.add(new Vector3().fromBufferAttribute(normal,n))
       assert.ok(t.getNormal(face).dot(avg)>0,habit+' inverted blade')
+      if(habit==='lime'||habit==='cherry'||habit==='poplar'){
+        // The edge of the photographed leaf should only meet the
+        // outline. A UV fold carries the cutout into the blade.
+        const u=uv.getX(a),v=uv.getY(a)
+        const det=(uv.getX(b)-u)*(uv.getY(c)-v)-(uv.getX(c)-u)*(uv.getY(b)-v)
+        assert.ok(det>1e-7,habit+' folded leaf texture')
+      }
       area+=t.getArea()
     }
     const roots=new Map(),tips=new Map()
