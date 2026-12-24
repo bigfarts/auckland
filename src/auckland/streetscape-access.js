@@ -15,6 +15,7 @@ import {edenAccess,edenFronts} from './streetscape-eden.js'
 import {albanCourt} from './streetscape-alban.js'
 import {lotFront} from './streetscape-lot-lines.js'
 import {trunkInPath} from './vegetation-measured.js'
+import {crossingObservation,reading} from './streetscape-vehicle-survey.js'
 import {measuredApproach} from './streetscape-measured-approaches.js'
 import {sharedApproach} from './streetscape-shared-approach.js'
 import {courtyardPad} from './architecture-courts.js'
@@ -337,16 +338,22 @@ export function surveyedApron(world,q,short=false){
   // Do not continue an inferred run through sustained grass on the
   // house side. A small margin allows for a parked car or a hedge.
   if(!short&&reach&&d+reach*.125+1.27<q.depth+(q.f.garage?0:5.23))return
+  if(sharedTitle(world,q,d))return
+  return {t,d}
+}
+
+function sharedTitle(world,q,d){
   // An undivided title with several dwellings can share a crossing.
   // Keep all existing connections there, including mapped rear units.
+  const {m,nx,nz}=q,p=q.lot.guide
   const back=q.depth-d+7
   for(const other of world.houses(p.x+nx*back*.5,p.z+nz*back*.5,17)){
     if(other.id===m.id||other.r[6]!==1&&other.r[6]!==2)continue
     const a=(other.x-p.ax)*p.tx+(other.z-p.az)*p.tz
     const h=(other.x-p.x)*nx+(other.z-p.z)*nz
-    if(a>1.114&&a<p.length-1.114&&h>1&&h<back)return
+    if(a>1.114&&a<p.length-1.114&&h>1&&h<back)return true
   }
-  return {t,d}
+  return false
 }
 
 // The garage end stays exactly on its shutter. Project a straight line
@@ -427,19 +434,28 @@ function frontPad(world,q,strip,trace){
       if(world.blocked(X+tx*off,Z+tz*off,.628))return
     }
   }
+  const path={ax,az,bx,bz,half,drive:true,joined:false,t,pad:true}
+  if(!blockedCrossing(world,path)&&!crossesCourt(world,path))return path
+}
+
+// A pale surface may be interrupted by a mapped fence, utility pole or
+// bus stop. Check the full proposed width even if the laser missed it.
+function blockedCrossing(world,path){
+  const {ax,az,bx,bz,half}=path
+  const end=Math.hypot(ax-bx,az-bz),nx=(ax-bx)/end,nz=(az-bz)/end
+  const side=(x,z)=>(x-bx)*nz-(z-bz)*nx
   const cx=(ax+bx)*.5,cz=(az+bz)*.5
-  const {points,posts,lines}=survey({cx,cz,region:world,size:end+1.16},half+.52)
+  const {points,posts,lines}=survey({cx,cz,region:world,size:end+.58},half+.52)
   const blocked=(p,r)=>nearSegment(p.x,p.z,ax,az,bx,bz)<(half+r)**2
-  if(posts.some(p=>blocked(p,.188))||points.some(p=>blocked(p,.318)))return
+  if(posts.some(p=>blocked(p,.188))||points.some(p=>blocked(p,.318)))return true
   for(const e of lines){
     if(e.k<4||e.k>10)continue
     const l=side(e.ax,e.az),r=side(e.bx,e.bz)
     if(l*r>0&&Math.min(Math.abs(l),Math.abs(r))>half+.11)continue
-    const a=(e.ax-u)*nx+(e.az-v)*nz,b=(e.bx-u)*nx+(e.bz-v)*nz
-    if(Math.max(a,b)>-.58&&Math.min(a,b)<end+.11)return
+    const a=(e.ax-bx)*nx+(e.az-bz)*nz,b=(e.bx-bx)*nx+(e.bz-bz)*nz
+    if(Math.max(a,b)>0&&Math.min(a,b)<end+.11)return true
   }
-  const path={ax,az,bx,bz,half,drive:true,joined:false,t,pad:true}
-  if(!crossesCourt(world,path))return path
+  return false
 }
 
 function driveSurface(world,q,strip){
@@ -458,6 +474,110 @@ function driveSurface(world,q,strip){
       Math.abs(strip.t-p.t)>.39||Math.abs(strip.t-t)>.72)return
   p.driveTone=trace.tone
   if(trace.full)p.fullPaving=true
+}
+
+// A frontage and its vehicle crossing can project onto different
+// chords at a bend. Extend along the existing drive until the centre
+// and both shoulders overlap the actual seal. The door, gate station
+// and walking line must stay fixed. Never seek out another road.
+function reachKerb(world,q){
+  const {road:r,drive:p}=q
+  if(!p||p.joined||p.observed||q.observed||q.shared||q.unit||q.f.court||!(r.flags&128))return
+  const {ax,az,bx,bz,half}=p
+  const at=(bx-r.ax)*r.tx+(bz-r.az)*r.tz
+  if(at>half+.36&&at<r.len-half-.36)return
+  const dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz)
+  if(len<1.09)return
+  const tx=dx/len,tz=dz/len
+  let x=bx,z=bz,run=0
+  for(let i=0;i<6;i++){
+    const centre=sealDistance(world,x,z,4)
+    const gap=Math.max(centre+.17,sealDistance(world,x+tz*half,z-tx*half,4),
+      sealDistance(world,x-tz*half,z+tx*half,4))
+    if(gap<.06){
+      // Keep the outer corners on the same carriageway. At a tight
+      // hairpin a straight extension can point towards a second lane.
+      if(!run||centre< -2.08||len+run>26.96)return
+      const near=world.roadAt(x,z,.45,usableRoad)
+      if(!near||near.road.id!==r.id&&(!r.name||r.name!==near.road.name)||
+         Math.abs(tx*near.road.tz-tz*near.road.tx)<.657||
+         world.roadAt(x,z,2.26,vehicleAccess,true)||
+         Math.abs(world.terrain(x,z)-world.terrain(bx,bz))>.27*run+.16||
+         world.blocked((bx+x)*.5,(bz+z)*.5,Math.hypot(half,run*.5))||
+         trunkInPath(bx,bz,x,z,half+.068,world))return
+      p.bx=x
+      p.bz=z
+      return
+    }
+    run+=gap+.076
+    if(run>3.68)return
+    x=bx+tx*run
+    z=bz+tz*run
+  }
+}
+
+// A second pass over the 60 cm imagery and the 1 m height difference
+// measures the ramp on the street side. No edits to mapped approaches,
+// attached units, surveyed gates, or the door and threshold locations.
+// Return null only for a synthetic side drive over confirmed lawn.
+export function observedDrive(world,q,code){
+  const {m,road,lot,drive:p,foot,f,x,z,tx,tz,nx,nz}=q
+  const guide=lot?.guide
+  if(m.r[6]!==1||q.observed||q.lane||q.shared||q.unit||q.terraces||f.court||f.shutters||
+      f.units||p?.joined||p?.observed||p?.pad||foot?.joined||guide?.apron||guide?.trace||
+      !(road.flags&128)||road.k<5||road.speed>60)return
+  const {kind,tone,t,length}=reading(code)
+  const gap=guide?.frontHint>>>8
+  if(kind==='grass'){
+    if(p?.side&&!gap&&!f.garage&&!f.wing?.garage)return null
+    return
+  }
+  if(kind==='tone'){
+    if(p&&tone&&!p.driveTone)return {...p,fullPaving:true,driveTone:tone}
+    return
+  }
+  if(!guide||guide.height||guide.join||!foot)return
+  // Keep a garage end on the shutter. Side drives and pads run normal
+  // to the street. In each case intersect the sloping title chord.
+  let gate=t
+  if(kind==='align'){
+    if(!p||p.side||p.landing||!f.garage&&!f.wing?.garage)return
+    const start=(p.ax-x)*tx+(p.az-z)*tz,h=(p.ax-x)*nx+(p.az-z)*nz
+    const end=(p.bx-x)*nx+(p.bz-z)*nz
+    if(Math.abs(end+.68)>.01)return
+    gate=gateStation(lot,start,h,t,end,q.rim)
+  }
+  const a=(guide.ax-x)*tx+(guide.az-z)*tz
+  const u=(gate-a)/(guide.tx*tx+guide.tz*tz)
+  const X=guide.ax+guide.tx*u,Z=guide.az+guide.tz*u
+  const d=(X-x)*nx+(Z-z)*nz
+  if(u<1.2||u>guide.length-1.2||d<1.22||d>q.depth-1.21||sharedTitle(world,q,d)||
+      world.roadAt(X,Z,3.72,vehicleAccess,true))return
+  if(gap&&(u<(gap&255)*.125+.93||u>(gap>>>8)*.125-.93))return
+  let path
+  if(kind==='align'){
+    path={...p}
+    alignApron(world,{...q,drive:path},{t:gate,d})
+    if(Math.abs(path.t-gate)>.001)return
+    garageLanding(world,path,foot)
+  }else if(kind==='pad'||kind==='lane'){
+    if(p&&!p.side||f.garage||f.wing?.garage)return
+    if(kind==='lane'){
+      path=spaceForDrive(world,q,Math.sign(t),t)
+      if(path&&Math.abs(path.t-t)>.31)path=undefined
+    }
+    if(!path)path=frontPad(world,q,{t,d},{length:length+q.rim-d,full:true})
+    else for(const walk of [foot,...q.paths]){
+      const l=(walk.ax-x)*tx+(walk.az-z)*tz-path.t
+      const r=(walk.bx-x)*tx+(walk.bz-z)*tz-path.t
+      if(l*r<=0||Math.min(Math.abs(l),Math.abs(r))<path.half+walk.half+.155)return
+    }
+  }
+  if(!path||!path.pad&&(blockedCrossing(world,path)||crossesCourt(world,path))||
+      sealDistance(world,path.bx,path.bz,2)>-.094)return
+  path.fullPaving=true
+  if(tone)path.driveTone=tone
+  return path
 }
 
 // On older lots without an attached garage, use one side for the drive.
@@ -686,6 +806,14 @@ function frontageAt(b,m,f,unit,lane=false){
   // generate a private garden gate halfway through a playing area.
   if(!edge.observed&&(edge.foot&&crossesCourt(world,edge.foot)||
     edge.drive&&crossesCourt(world,edge.drive)))return
+  if(!past&&!unit&&!lane&&!f.court&&!edge.observed&&m.r[6]===1){
+    const code=crossingObservation(edge)
+    if(code){
+      const drive=observedDrive(world,edge,code)
+      if(drive!==undefined)edge.drive=drive??undefined
+    }
+  }
+  reachKerb(world,edge)
   if(edge.foot)edge.paths.push(edge.foot)
   if(edge.drive)edge.paths.push(edge.drive)
   return edge
