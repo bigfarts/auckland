@@ -50,18 +50,30 @@ export function interiorShape(p,n,first,count){
   return h>>>0
 }
 
-export function surveyTone(r,s){
+// Replacement envelopes reconstruct their ring from the packed walls.
+// Those walls are wound clockwise even when the recorded street ring
+// ran the other way. Accept only that exact reversal on a skyline row.
+function matches(r,stamp,digest,skyline){
+  if(stamp===digest(r))return true
+  if(!skyline||r[11]?.length)return false
+  const path=r[1],reversed=r.slice()
+  reversed[1]=[]
+  for(let i=path.length-2;i>=0;i-=2)reversed[1].push(path[i],path[i+1])
+  return stamp===digest(reversed)
+}
+
+export function surveyTone(r,s,skyline=false){
   const kind=r[6]
   if(!s||r[0]<=0||kind!==1&&kind!==2&&kind!==4&&kind!==6&&kind!==9)return
   const key=(s.x/1200)+'_'+(s.z/1200)
   if(kind===1||kind===2){
     const page=tonePages[key]
     const q=page&&records(page).get(r[0])
-    if(q&&q.plan===structureStamp(r))return q.tone
+    if(q&&matches(r,q.plan,structureStamp,skyline))return q.tone
   }
   const page=interiorPages[key]
   const q=page&&records(page).get(r[0])
-  if(q&&q.plan===interiorPlan(r))return q.tone
+  if(q&&matches(r,q.plan,interiorPlan,skyline))return q.tone
 }
 
 export function finishPackedTones(i,j,p,n,size,colour,replaced){

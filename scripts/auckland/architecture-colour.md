@@ -48,6 +48,20 @@ run `node test/architecture-colour.mjs`. Add `--all` to check every page.
 4. Verify that only roof RGB changes on the packed page. The report check
    tests every changed vertex, plus stale pages and altered footprints.
 
+## Reconstructed skyline roofs
+
+Later pitch measurements replace some original AKV2 roof spans. The
+replacement builder reads the ring back from the packed walls. This can
+reverse the order of the walking polygon. Only the skyline loader accepts
+that exact reversal. The same ID, full ring and base must still match, and
+a courtyard prevents the alternate comparison.
+
+The full replay (`node test/architecture-colour.mjs --all`) checks 2,025
+of these homes and 104,827 replacement roof vertices within the original
+21,796 matches. It rebuilds each replacement separately, checks the
+old and new RGB on its complete packed face range and verifies the result
+against the direct skyline. A one-decimetre plan edit must fail.
+
 ## Compare with the original imagery
 
 Pass the same local TIFF files and block caches as the

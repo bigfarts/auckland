@@ -215,7 +215,7 @@ function building(b,s,r){
     if(id===-429541501)graftonBridge(b)
     return
   }
-  const tint=appearanceFor(id)?.roof??surveyTone(r,s)??swatch
+  const tint=appearanceFor(id)?.roof??surveyTone(r,s,true)??swatch
   const m={...pathBounds(path,.1,s.x,s.z),id,r,s}
   b.cell(m.x,m.z)
   if(savageMemorial(b,id)||pembridgeHouse(b,id)||waikohanga(b,id)||atkinCorner(b,id)||fickling(b,id))return

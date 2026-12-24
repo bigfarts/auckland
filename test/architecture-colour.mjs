@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {unpackSheet} from '../src/auckland/archive.js'
-import {outlook} from '../src/auckland/outlook-build.js'
+import {previous} from '../scripts/auckland/roof-spans.mjs'
+import {outlook,blocks} from '../src/auckland/outlook-build.js'
 import {structureStamp} from '../src/auckland/architecture-plan-stamp.js'
 import {shapeHash} from '../src/auckland/architecture-clearance.js'
 import {appearanceFor} from '../src/auckland/architecture-appearance.js'
@@ -22,6 +23,52 @@ const interior=process.argv.includes('--interior')
 const tonePages=interior?interiorPages:priorPages
 const disabled=interior?priorPages:interiorPages
 for(const key of Object.keys(disabled))delete disabled[key]
+// Later roof geometry can replace a recorded AKV2 range. In that case
+// its former vertices are inactive. Independently rebuild the stand-alone
+// roof and locate *every* appended triangle by exact packed coordinates.
+function liveRoof(entry,row,s,city,original,n){
+  const {tone,r,id}=row
+  const live=entry.r
+  assert.equal(live[0],id)
+  assert.equal(live[2],r[2])
+  assert.equal(live[6],r[6])
+  const flip=[]
+  for(let i=r[1].length-2;i>=0;i-=2)flip.push(r[1][i],r[1][i+1])
+  if(surveyTone(live,s)==null)assert.deepEqual(live[1],flip)
+  else assert.deepEqual(live[1],r[1])
+  assert.equal(surveyTone(live,s,true),tone)
+  const changed=live.slice()
+  changed[1]=live[1].slice()
+  changed[1][2]++
+  assert.equal(surveyTone(changed,s,true),undefined)
+  const direct=blocks([[s.i,s.j,[live]]])
+  const points=[]
+  for(let t=0;t<direct.position.length/3&&(direct.colour[4*t+3]&31)===19;t++){
+    points.push(Math.round((direct.position[t*3]-s.x-600)*32),
+      Math.round(direct.position[t*3+1]*32),Math.round((direct.position[t*3+2]-s.z-600)*32))
+  }
+  assert(points.length>=9)
+  let first=-1
+  outer:for(let a=n*3;a<=city.position.length-points.length;a+=3){
+    if(city.position[a]!==points[0])continue
+    for(let b=1;b<points.length;b++)if(points[b]!==city.position[a+b])continue outer
+    assert.equal(first,-1,'duplicate replacement '+id)
+    first=a/3
+  }
+  const count=points.length/3
+  assert(first>=n,'missing replacement '+id)
+  const rgb=(c,k)=>c[k*4]<<16|c[k*4+1]<<8|c[k*4+2]
+  for(let k=first;k<first+count;k++){
+    assert.equal(city.colour[k*4+3]&31,19)
+    assert.equal(rgb(original.colour,k),live[5])
+    assert.equal(rgb(city.colour,k),tone)
+    assert.notEqual(tone,live[5])
+  }
+  stats.replacements++
+  stats.liveVertices+=count
+  return {first,count}
+}
+
 const read=(kind,key)=>{
   const url=new URL('../Auckland-data/'+kind+'/'+key+'.js',import.meta.url)
   if(existsSync(url))return gunzipSync(Buffer.from(readFileSync(url,'utf8').split('"')[3],'base64'))
@@ -30,7 +77,7 @@ const file=process.argv.find(x=>x.startsWith('--report='))?.slice(9)
 const expected=file?new Map(JSON.parse(readFileSync(file)).map(r=>[r.id,r])):null
 const full=!!file||process.argv.includes('--all')
 const bytes=v=>Buffer.from(v.buffer,v.byteOffset,v.byteLength)
-const stats={pages:0,roofs:0,vertices:0,shapes:0}
+const stats={pages:0,roofs:0,vertices:0,shapes:0,replacements:0,liveVertices:0}
 const seen=new Set(),keys=Object.keys(tonePages)
 assert(keys.length)
 const same=(a,b)=>bytes(a).equals(bytes(b))
@@ -81,9 +128,17 @@ for(const key of keys.filter((_,i)=>full||!(i%Math.max(1,Math.floor(keys.length/
     }
   }finally{tonePages[key]=page}
   for(const k of ['owner','position','index','uv'])assert(same(original[k],tinted[k]),key+' '+k)
+  const replaced=new Map(previous(s.i,s.j,p,n,size).filter(q=>q.r).map(q=>[q.r[0],q]))
+  let extra=0
+  for(const row of changes){
+    const entry=replaced.get(row.id)
+    if(!entry)continue
+    row.live=liveRoof(entry,row,s,tinted,original,n)
+    extra+=row.live.count
+  }
   if(expected){
     const stale=Buffer.from(p)
-    for(const {id,r,tone} of changes){
+    for(const {id,r,tone,live} of changes){
       const q=expected.get(id)
       assert(q&&q.key===key&&q.tone===tone)
       if(interior){
@@ -102,7 +157,8 @@ for(const key of keys.filter((_,i)=>full||!(i%Math.max(1,Math.floor(keys.length/
         const [red,green,blue]=q.rgb
         assert.equal(roofColour(red<<16|green<<8|blue),tone)
       }
-      for(let k=q.first;k<q.first+q.count;k++){
+      const {first,count}=live??q
+      for(let k=first;k<first+count;k++){
         assert.equal(original.colour[k*4+3]&31,19)
         original.colour.set([tone>>16,tone>>8&255,tone&255],k*4)
         stats.vertices++
@@ -117,14 +173,16 @@ for(const key of keys.filter((_,i)=>full||!(i%Math.max(1,Math.floor(keys.length/
     finishPackedTones(s.i,s.j,p,n,size+1,flags)
     assert(flags.every(t=>t===19))
   }else{
-    let count=0
+    let count=0,appended=0
     for(let i=0;i<original.colour.length;i+=4){
       assert.equal(original.colour[i+3],tinted.colour[i+3])
       const rgb=c=>c[i]<<16|c[i+1]<<8|c[i+2]
       if(rgb(original.colour)===rgb(tinted.colour))continue
       assert.equal(original.colour[i+3]&31,19)
       count++
+      if(i>=n*4)appended++
     }
+    assert.equal(appended,extra,key+' unexpected replacement tint')
     assert(count>=changes.length*3)
     stats.vertices+=count
   }
