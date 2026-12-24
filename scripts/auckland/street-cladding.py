@@ -81,8 +81,26 @@ def cycle(swatch, kind, scale):
         return 1 / f[k]
 
 
+def reflectance(wall, source, photos, frames, colours):
+    reference = wall[13]
+    if isinstance(reference, list):
+        # On shaded streets with changing exposure, use a second rectangle
+        # containing pale trim on this same plane. A high percentile finds
+        # narrow painted bars without relying on a single bright pixel.
+        points = plane(wall, reference, 100)
+        whites = np.stack([np.percentile(view(source['frames'][str(f)], points, photos),
+                                         98, axis=(0, 1)) for f in frames])
+        if np.min(whites) < 48 or np.max(whites) > 250:
+            raise ValueError('Unusable trim exposure')
+        samples = colours * [233, 232, 226] / whites
+        if np.ptp(samples, axis=0).max() > 18:
+            raise ValueError(f'Inconsistent trim balance on {wall[0]}, edge {wall[5]}')
+        return np.median(samples, axis=0)
+    return np.median(colours, axis=0) * [233, 232, 226] / source['white'][reference]
+
+
 def measure(wall, source, photos, kind, box):
-    frames, exposure = wall[12:14]
+    frames = wall[12]
     if len(set(frames)) < 2:
         raise ValueError('A second observation is required')
     scale = 100
@@ -93,7 +111,7 @@ def measure(wall, source, photos, kind, box):
         raise ValueError(f'Inconsistent colours on {wall[0]}, edge {wall[5]}')
     # Approximate reflectance from a local neutral of comparable orientation.
     # This cannot recover the camera tone curve or resolve an unknown paint.
-    rgb = np.median(colours, axis=0) * [233, 232, 226] / source['white'][exposure]
+    rgb = reflectance(wall, source, photos, frames, colours)
     rgb = np.rint(rgb.clip(16, 242)).astype(int)
     body = int(rgb @ [65536, 256, 1])
     pitch = [cycle(s, kind, scale) for s in samples]
@@ -150,7 +168,7 @@ def audit(data, photos, entries):
             index, part = next((i, p) for i, p in enumerate(row[-1]) if p[1] == kind)
             marks = next(m for line, m, _ in entries[tuple(row[:5])] if line == row[6:10])
             obs = view(source['frames'][str(frame)], plane(row, part[2:], 100), photos)
-            target = np.median(obs, axis=(0, 1)) * [233, 232, 226] / source['white'][row[13]]
+            target = reflectance(row, source, photos, [frame], np.median(obs, axis=(0, 1))[None])
             target = target.clip(16, 242)
             errors.append([np.mean(abs(target - rgb(tint))) for tint in (prior, marks[index][2])])
     if errors:
