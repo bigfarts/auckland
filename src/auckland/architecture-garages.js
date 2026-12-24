@@ -44,8 +44,10 @@ function clerestory(b,p,x,base,w,h,tint){
   roomCoordinates(b,from,p,{x,y:base,obscure:true})
 }
 
-export function garageLeaf(b,p,x,base,w,h,original){
-  const key=(p.salt>>2)%12,detail=b.level===0
+export function garageLeaf(b,p,x,base,w,h,original,sectional=false){
+  // The plain steel profile keeps measured sectional leaves free of
+  // decorative pressed inserts, cedar slats and speculative glazing.
+  const key=sectional?4:(p.salt>>2)%12,detail=b.level===0
   const tilt=!p.shed&&!p.modern&&w<3.746&&key>7
   const embossed=!p.shed&&!tilt&&key<(p.modern?1:4)
   const slatted=!p.shed&&!tilt&&!embossed&&(key===5||key===6||key===9)
@@ -55,7 +57,7 @@ export function garageLeaf(b,p,x,base,w,h,original){
     oxide[(p.salt>>5)%oxide.length]:original
   const n=roller||tilt?1:clamp(Math.round(h/.502),4,6)
   const pitch=h/n,left=x-w*.5+.046,right=x+w*.5-.046,cy=base+h*.5
-  const windows=!roller&&!tilt&&pitch>.399&&p.salt%5===1&&w>2.23
+  const windows=!sectional&&!roller&&!tilt&&pitch>.399&&p.salt%5===1&&w>2.23
   b.box(x,cy,.054,w+.168,h+.118,.131,stop)
   if(!detail){
     line(b,left,right,base+.015,h-.036,.161,shade(coating,.874))

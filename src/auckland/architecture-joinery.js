@@ -265,23 +265,34 @@ export function entrance(b,p,front,s,grade,hole=null,cuts){
     const gap=y-min
     if(gap>.152)b.box(center,y-gap*.5-.021,depth*.479,r-l-.076,gap,depth*.921,0x68665e,'plaster',.453)
     footing(b,grade,l+.022,r-.022,depth-.028,.265,.432)
-    if(!s.flush&&!suburbanHood(b,p,cover,false))hood(b,p,cover)
+    const canopy=s.observed?.canopy
+    if(canopy){
+      // Three views and elevated returns put this flat fascia over
+      // the entrance. No invented posts across the shutter aperture.
+      const [left,right,d,low,high]=canopy
+      const u=(left+right)*.005-s.e.w*.5
+      const width=(right-left)*.01,a=.01*low,c=.01*high,reach=.01*d
+      const trim=p.trim
+      b.box(u,(a+c)*.5,reach*.5,width,c-a,reach,trim)
+      b.box(u,c-.03,reach*.5,width+.06,.067,reach+.045,shade(trim,.754))
+      if(detail)b.box(u,a+.072,reach*.5,width+.025,.024,reach+.017,shade(trim,.655))
+    }else if(!s.flush&&!s.observed?.platform&&!suburbanHood(b,p,cover,false))hood(b,p,cover)
   }
   landing(b,p,s,grade)
   entryFurniture(b,p,front,s,hole,cuts,cover)
 }
 
 export function garageOpening(garage,base,head){
-  const {t:x,w}=garage,h=Math.min(garage.service?2.041:2.337,head-base-.147)
+  const {t:x,w}=garage,h=Math.min(garage.service?2.041:garage.height??2.337,head-base-.147)
   if(h<1.53)return null
   return {l:x-w*.5-.014,r:x+w*.5+.014,a:base-.012,c:base+h+.017,h,casing:garage.service?.027:.097}
 }
 
 export function roller(b,p,g,base,head,grade,hole=null){
-  const {t:x,w}=g,h=hole?.h??Math.min(2.337,head-base-.147)
+  const {t:x,w}=g,h=hole?.h??Math.min(g.height??2.337,head-base-.147)
   if(h<1.53)return
   if(g.service)return serviceDoor(b,p,g,base,Math.min(h,2.041),hole)
-  const metal=g.leaf??(p.modern?p.frame:pick([0xd8d7cd,0xe9e7df,0xb8b8b1,0x70716f,0x465053]))
+  const metal=g.sectional??g.leaf??(p.modern?p.frame:pick([0xd8d7cd,0xe9e7df,0xb8b8b1,0x70716f,0x465053]))
   const cy=base+h*.5
   const offset=hole?-.359:0
   if(hole){
@@ -292,7 +303,7 @@ export function roller(b,p,g,base,head,grade,hole=null){
     lining(b,l,r,a,c,-.306,g.leaf!=null?0:.091,tint,p.brick?'homeBrick':'paint',p.trim,p,true)
     if(!b.level)for(const u of [l+.03,r-.03])bead(b,u-.033,u+.033,a,c,-.236,-.163,0x2c3130)
   }else recess(b,p.receiver,x,base+h*.5,w+.139,h+.209,.281,.518)
-  b.at(0,0,offset,0,()=>garageLeaf(b,p,x,base,w,h,metal))
+  b.at(0,0,offset,0,()=>garageLeaf(b,p,x,base,w,h,metal,g.sectional!=null))
   // In a masonry bank the reveals are the frame. A single concrete
   // slab and lintel span the full opening, including the piers.
   if(g.leaf!=null){

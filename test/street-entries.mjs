@@ -1,0 +1,89 @@
+// node test/street-entries.mjs
+import assert from 'node:assert/strict'
+import {entryPositions} from '../src/auckland/architecture-threshold.js'
+import {district} from './district.mjs'
+import {District} from '../src/auckland/batch.js'
+import {hash} from '../src/auckland/world.js'
+import {withSeed} from '../src/mesh.js'
+import {corners,edges} from '../src/auckland/roofs.js'
+import {roofColour} from '../src/auckland/homes.js'
+import {residence} from '../src/auckland/architecture-residence.js'
+import {stepPlan,stoopHeight} from '../src/auckland/architecture-steps.js'
+import {frontage} from '../src/auckland/architecture-front.js'
+import {measuredEntry,measuredSides} from '../src/auckland/architecture-street-cladding.js'
+const {world,area}=district()
+const near=(a,b)=>Math.abs(a-b)<.001
+// Inspect the emitted triangles in metres along and out from the
+// registered facade, independent of the worker's district origin.
+function* triangles(b,e,y){
+  for(const [name,{p,i}] of b.batches)for(let k=0;k<i.length;k+=3){
+    let l=Infinity,r=-Infinity,a=Infinity,c=-Infinity,d=Infinity,h=-Infinity
+    for(let j=k;j<k+3;j++){
+      const n=i[j]*3
+      const u=p[n]+b.ox-e.x,w=p[n+2]+b.oz-e.z,level=p[n+1]-y
+      const x=u*e.nz-w*e.nx,z=u*e.nx+w*e.nz
+      l=Math.min(l,x);r=Math.max(r,x);a=Math.min(a,level);c=Math.max(c,level)
+      d=Math.min(d,z);h=Math.max(h,z)
+    }
+    if(h<-.45||d>4||l<-.05||r>e.w+.05)continue
+    yield {name,l,r,a,c,d,h}
+  }
+}
+const checks=[[3704262,-8965,-564,5.62,.02],[3728264,-9169,-504,4.6,.76]]
+for(const [id,x,z,u,y]of checks){
+ area(x,z,180)
+ const m=[...world.houses(x,z,42)].find(q=>q.id===id)
+ const base=m.r[2]*.1,outline=corners(m.r[1],m.s),lines=edges(outline)
+ const f=frontage({region:world},m,lines)
+ const {door,garage,front:e}=f
+ const sides=measuredSides(m)
+ const reading=measuredEntry(sides,e)
+ assert(reading&&door.observed===reading)
+ assert(near(door.t+e.w*.5,u)&&near(door.y,y))
+ assert.equal(measuredEntry(sides,{...e,z:e.z+.1}),undefined)
+ const other={...m,r:m.r.slice()}
+ other.r[1]=other.r[1].slice()
+ other.r[1][0]++
+ const candidate={...door,observed:undefined,inferred:true}
+ const solve=(region,home)=>entryPositions(region,home,lines,e,candidate,null,f.period,f.neighbours)
+ assert(!solve(world,other).door?.observed)
+ const bank=Object.create(world)
+ bank.terrain=()=>base+1.27
+ assert(!solve(bank,m).door?.observed)
+ const s=stepPlan(world,m,f)
+ const at=(t,z)=>[e.x+e.nz*t+e.nx*z,e.z-e.nx*t+e.nz*z]
+ assert(near(s.y,y)&&near(s.x+e.w*.5,u)&&!s.canopy)
+ assert(s.count>0&&s.rise>0&&s.rise<.2)
+ for(let n=0;n<=s.count;n++){
+  const d=n?s.depth+s.run*(n-.5):s.depth*.5
+  assert(near(stoopHeight(world,m,...at(u,d)),base+y-s.rise*n))
+ }
+ if(reading.platform){
+  assert(near(s.depth,2.74))
+  for(const t of [.23,6])assert(near(stoopHeight(world,m,...at(t,2.64)),base+y))
+ }
+ for(const level of [0,1]){
+  const b=new District(world,m.x-30,m.z-30,60,level,1)
+  withSeed(hash(m.x,m.z,m.id),()=>residence(b,m,outline,lines,base,null,roofColour(m.r[5])))
+  const tr=[...triangles(b,e,base)]
+  assert(tr.some(t=>t.name==='paint'&&near(t.a,y)&&near(t.l,u-.558)&&near(t.r,u+.558)&&
+    near(t.d,-.091)&&near(t.h,t.d)&&t.c>y+1.85&&(!reading.head||Math.abs(t.c-2.73)<.01)))
+  assert(tr.some(t=>near(t.l,s.l+e.w*.5)&&near(t.r,s.r+e.w*.5)&&near(t.d,0)&&
+    near(t.h,s.depth)&&Math.abs(t.c-y)<.01), 'Missing landing '+id)
+  if(reading.canopy){
+   assert(tr.some(t=>near(t.l,4.82)&&near(t.r,6.49)&&near(t.a,2.39)&&near(t.c,2.85)&&near(t.d,.79)))
+  }
+  if(reading.garage){
+   assert(near(garage.t+e.w*.5,3.22)&&near(garage.w,2.68)&&near(garage.y+garage.height,1.92))
+   const panels=tr.filter(t=>near(t.l,1.926)&&near(t.r,4.514)&&t.c-t.a>.4&&
+     t.d>-.205&&t.h<-.19)
+   assert(panels.length>=(level?2:8))
+   assert(Math.abs(Math.min(...panels.map(t=>t.a))-garage.y)<.02)
+   assert(Math.abs(Math.max(...panels.map(t=>t.c))-1.92)<.03)
+   // Exclude the sloping concrete apron up to the 43 mm sill lip.
+   assert(!tr.some(t=>['siding','homeBrick','plaster','housePane'].includes(t.name)&&
+     t.r>1.93&&t.l<4.51&&t.a<1.89&&t.c>garage.y+.055&&t.h>-.185&&t.d<.18))
+  }
+ }
+}
+console.log(checks.length,'registered entrances, landing heights and shutters at both walking levels')

@@ -6,7 +6,7 @@ import {schoolBuilding} from './architecture-schools.js'
 import {hasEntry,recordedEntry,recordedRow} from './architecture-entrances.js'
 import {entryConflicts} from './architecture-opening-clearance.js'
 import {serviceRole} from './architecture-service-plan.js'
-import {measuredSides,windowBlocksEntry} from './architecture-street-cladding.js'
+import {measuredSides,measuredEntry,windowBlocksEntry} from './architecture-street-cladding.js'
 
 // All elevations here are relative to the measured base of the footprint.
 // For a split-level house the street can meet either its lower or upper floor.
@@ -139,10 +139,53 @@ function lockup(world,m,lines,wall,first){
   return best
 }
 
+// A photographed recess can extend a little wider than its leaf. Keep
+// ordinary casing and landing clearances, and test any accompanying
+// shutter on its own grade before moving either opening.
+function observedEntry(world,m,lines,e,preferred,period,neighbours,step,reading){
+  const origin=e.w*.5
+  const x=reading.u*.01-origin,y=reading.sill*.01
+  let bay
+  if(reading.garage){
+    const [l,r]=reading.garage
+    const t=(l+r)*.005-origin,w=(r-l)*.01
+    if(Math.abs(t)+w*.5+.22>origin)return
+    bay=opening(e,t,w)
+  }
+  const door=opening(e,x,preferred.w)
+  const fit=entryPositions(world,m,lines,e,door,bay,period,neighbours)
+  if(fit.front!==e||!fit.door||Math.abs(fit.door.t-x)>.005||fit.door.head-y<2.1||
+     Math.abs(fit.door.y-y)>.38)return
+  if(reading.canopy&&fit.door.head<reading.canopy[4]*.01+.12)return
+  const {nx,nz}=e
+  if(world.blocked(door.x+nx*.79,door.z+nz*.79,.585)||
+     trunkInPath(door.x+nx*.21,door.z+nz*.21,door.x+nx*1.15,door.z+nz*1.15,.493,world))return
+  for(const t of [x-.65,x,x+.65])if(step(t)+.088>y||y-step(t)>.69)return
+  if(bay){
+    if(world.roadAt(bay.x+nx,bay.z+nz,3,r=>r.k===21,true))return
+    const g=fit.garage
+    if(!g||Math.abs(g.t-bay.t)>.005||Math.abs(g.w-bay.w)>.005)return
+    const [,,head,finish]=reading.garage
+    const height=head*.01-g.y
+    if(height<1.84||height>2.67)return
+    g.height=height
+    g.sectional=finish
+  }
+  fit.door.y=y
+  fit.door.observed=reading
+  return fit
+}
+
 export function entryPositions(world,m,lines,front,preferred,existing,period,neighbours,bounds=null){
   if(!preferred&&!existing&&period!=='shed')return {front,door:null,garage:null}
   const wall=recoverRoof(m.r)[3]*.1
   const step=site(world,m,front)
+  const glazing=preferred?.inferred&&!bounds&&measuredSides(m)
+  const observed=glazing&&!existing&&m.r[6]===1&&measuredEntry(glazing,front)
+  if(observed&&!hasEntry(m)){
+    const fit=observedEntry(world,m,lines,front,preferred,period,neighbours,step,observed)
+    if(fit)return fit
+  }
   const occupied=entryConflicts(neighbours,front)
   const garage=garageFit(existing,front,step,wall,occupied)
   if(period==='shed'){
@@ -215,7 +258,6 @@ export function entryPositions(world,m,lines,front,preferred,existing,period,nei
   // A provisional position can clear both sill slices but open directly
   // into a projecting wing or a shed just beyond the top tread.
   const boxed=d=>world.blocked(d.x+d.nx*.722,d.z+d.nz*.722,.649)
-  const glazing=preferred.inferred&&!bounds&&measuredSides(m)
   const conflict=glazing&&first&&windowBlocksEntry(glazing,front,first.t)
   const retry=conflict||preferred.inferred&&first&&!hasEntry(m)&&boxed(first)
   if(first&&!retry&&first.head-first.y>=2.208)return {front,door:first,garage}

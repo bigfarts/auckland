@@ -16,6 +16,8 @@ The return trip shows the same house around the corner. Frames 97–100 constrai
 
 One sloping roof covers two upper wall planes. On the side above the garage, two successive baselines both place the siding 1.31 m inside the archived edge. At the tall window the estimated inset is 82 to 89 cm. The two frames show a wide, shallow light on the recessed section and a taller unit with two horizontal rails on the other section. The projection uses a separate depth for each opening. The viewer retains the existing wall plane, so the recess itself remains approximate.
 
+Two Toru Street entries can be located from the returns beside their openings. At 3704262 the jambs of the garage span approximately 2.68 m under the narrow upper light. Three views agree on the roughly 1.92 m lintel above the survey datum, the smooth pale shutter, and the dark porch to its right. The low fascia above the porch is visible in all three. Elevated points in BA31_3632 place its cap around 2.85 m above datum. At 3728264 two views show a dark recess between the ground windows. The 2024 BA31_3631 point cloud indicates a later raised platform, about 5.9 by 2.74 m, at 13.86 m elevation. The viewer uses that level for the landing and walking surface. Both leaf centres are estimates within the measured bays. The 2019 photographs cannot establish today's door hardware, colour, exact tread count or the shape of a concealed threshold. Allow approximately 15–25 cm for absolute alignment.
+
 The replay counts source observations. The walking model can subdivide one observed face across a revised survey ring. The building atlas counts the resulting faces and includes any additional independently measured terrace faces. Multiple materials on the same face still count as one wall.
 
 ## Sources and terms
@@ -47,6 +49,8 @@ Each optional `groundWindows` record gives an ID, edge index, image indices, the
 
 A registered row preserves distances between bars and projects the centre of its wall onto the plan. The whole row can shift by up to 10 cm for corner trim clearance. A ground sill needs at least 8 cm above the floor and 37 cm above the highest ground sample for the casing and drip to clear the base. The viewer keeps inferred entrances clear of the fitted windows where there is room and stops broad landings 14 cm before the jamb. A recorded entry, conflicting vehicle opening or covered wall takes precedence. The viewer never moves a mapped driveway to make a window fit.
 
+The optional `entries` records give building ID, edge, source frame indices and measurements in metres. Each jamb has its own along-wall position and inset. The vertical strip is chosen above any foreground obstruction. The replay checks consistent dark-to-light transitions with at least nine brightness levels and no more than 8 cm shift across registered views. A measured head or the underside of a canopy requires a horizontal edge as well. Garage records include both jambs, inset, visible checking strip, head level and a separate finish sample. The front canopy and the landing dimensions use the same along-wall axis and an outward depth. Entry and garage measurements are kept together. A changed footprint, mapped entrance, insufficient landing clearance or failed grade check retains the ordinary access solver. Ordinary dimensions and appearance remain in use for unseen details.
+
 The optional `checks` records contain the building ID, edge index, material, a separate photo index and the original generated wall colour before individual measurements. The additional frame can contribute to camera registration and visual review. Its pixels do not contribute to the fitted colour. An audit compares the two palettes against the same white-balanced sample in that frame. Foreground occlusion remains possible. This is a check of colour inputs, independent of the renderer and its lighting.
 
 ## Local replay
@@ -56,6 +60,7 @@ Use Python 3 with NumPy and OpenCV, and a local cache of public processed photos
 ```sh
 python3 scripts/auckland/street-cladding.py /path/to/cache --check --audit
 node test/street-cladding.mjs
+node test/street-entries.mjs
 ```
 
 Omit `--check` to write the reviewed measurements. JPEG decoder rounding can shift median channel values slightly. The test checks the paint and material emitted on each measured wall at both walking levels. It exercises changed outlines, window apertures crossing material boundaries, measured board and brick heights, the actual measured glass, mullion and rail positions at both walking levels, the reduced wall mesh and both skyline encodings.

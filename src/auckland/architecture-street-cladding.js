@@ -38,7 +38,7 @@ function survey(raw){
     last=end
   }
   const tone=(Math.round(red)<<16)|(Math.round(green)<<8)|Math.round(blue)
-  return {x:x*.1,z:z*.1,u:u*.1,v:v*.1,tone,centre,bands,windows,ground,gable:spans[0][1]==='g'}
+  return {x:x*.1,z:z*.1,u:u*.1,v:v*.1,tone,centre,bands,windows,ground,entry:lights?.entry,gable:spans[0][1]==='g'}
 }
 
 for(const [id,stamp,i,j,salt,raw] of observedFaces){
@@ -77,6 +77,12 @@ export function sideFinish(sides,e,base){
     p.shellTone=q.tone
   }
   return {wall:p,gable:p}
+}
+
+// An observed entry is tied to the same pair of surveyed corners as
+// its cladding. A porch on the next wall cannot supply a door here.
+export function measuredEntry(sides,e){
+  return face(sides,e.x,e.z,e.u,e.v,.002)?.entry
 }
 
 // Keep an inferred entrance and its landing clear of the measured glass.

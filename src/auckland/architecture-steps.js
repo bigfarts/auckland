@@ -185,10 +185,15 @@ function proposed(world,m,f,limit=Infinity,across=true){
   const rows=clamp(Math.round((h-y)/3.016),1,Math.max(1,Math.min(profile[7]+1,
     Math.floor((h-y)/(old?2.498:2.316)))))
   const room=rows>1?Math.min(gap,(h-y)/rows):gap
-  const broad=w>3.06&&room>(f.cottage?2.326:2.503)&&door.reach>1&&(old||noise(x,y,m.id)<.523)
+  const platform=door.observed?.platform
+  const broad=!door.observed&&w>3.06&&room>(f.cottage?2.326:2.503)&&door.reach>1&&(old||noise(x,y,m.id)<.523)
   const span=!broad?1.589:villa?w-.246:f.cottage?Math.min(w-.267,2.863):
     bungalow?Math.min(w-.237,4.98):modern?2.418:2.081
   let l=clamp(x-span*.5,-w*.5+.113,w*.5-span-.113),r=l+span
+  if(platform){
+    l=platform[0]*.01-w*.5
+    r=platform[1]*.01-w*.5
+  }
   if(f.garage){
     const g=f.garage
     if(g.t>x)r=Math.min(r,g.t-g.w*.5-.115)
@@ -209,7 +214,10 @@ function proposed(world,m,f,limit=Infinity,across=true){
     return {e,x,y:level,l:x-.736,r:x+.736,depth,width:1.369,canopy:false,
       room:room+y-level,base,count:0,run:0,rise:0,flush:true}
   }
-  const depth=Math.min(broad?door.reach:.704,available)
+  // A surveyed deck can continue across the wall below a high sill.
+  // It has no posts. Keep the same grade and setback checks and retain
+  // the true stair centre even when the deck is asymmetric.
+  const depth=Math.min(platform?platform[2]*.01:broad?door.reach:.704,available)
   // A veranda may clear the slope at its outer edge but disappear
   // into the bank at the wall. Keep the full doorway, clipping only
   // the sides where the raised ground crosses the landing itself.
@@ -221,6 +229,7 @@ function proposed(world,m,f,limit=Infinity,across=true){
   const width=clamp(2*Math.min(r-x,x-l)-.044,1.212,1.491)
   let stairs=stairRun(grade,x,y,width,depth,Math.min(4.259,available-depth))
   let out={e,x,y,l,r,depth,width:stairs.narrow?Math.min(width,1.232):width,canopy,room,base,...stairs}
+  if(door.observed)out.observed=door.observed
   if(lastRise(out,grade)<.204){
     if(across&&out.narrow&&!canopy&&available>=1.19)return sideExit(world,m,f,grade,out,clearAt)||out
     return out

@@ -271,6 +271,75 @@ def ground_windows(row, source, photos, frames, line, boxes):
             for (l, r, a, c, posts, rails), box in zip(slots, boxes)]
 
 
+def verify_entry(row, source, photos, frames, record):
+    """The two edges of a dark entrance can lie on different returns."""
+    if len(set(frames)) < 2:
+        raise ValueError('Incomplete entry observations')
+
+    def strip(inset, box, orientation, horizontal=False):
+        points = plane([*row[:11], inset], box, 100)
+        views = np.stack([view(source['frames'][str(f)], points, photos) for f in frames])
+        grey = views @ [.299, .587, .114]
+        if horizontal:
+            grey = grey.transpose(0, 2, 1)
+        # Read the strongest nearby transition of the same polarity in
+        # every frame. This ignores a foreground fence below the strip.
+        score = orientation * np.median(grey[:, :, 4:] - grey[:, :, :-4], axis=1)
+        offsets = np.arange(score.shape[1]) - 12
+        k = (score * np.exp(-.5 * (offsets / 6)**2)).argmax(axis=1)
+        if (max(abs(offsets[k])) > 7 or np.ptp(k) > 8
+                or score[np.arange(len(k)), k].min() < 9):
+            raise ValueError(f'Unconfirmed entry on {row[0]}, edge {row[5]}')
+
+    def jambs(left, right, lo, hi):
+        if hi-lo < .15:
+            raise ValueError('Incomplete jamb')
+        for (x, d), sign in [(left, -1), (right, 1)]:
+            strip(d, [x-.14, x+.14, lo, hi], sign)
+
+    a, b = record['jambs']
+    jambs(a, b, *record['strip'])
+    if not 1.02 <= b[0]-a[0] <= 1.82:
+        raise ValueError('Implausible door span')
+    x = (a[0]+b[0]) * .5
+    sill = record['sill']
+    result = {'u': round(100*x), 'sill': round(100*sill)}
+    if 'head' in record:
+        head = record['head']
+        if head-sill < 1.88:
+            raise ValueError('Insufficient entry height')
+        strip(b[1], [x-.42, x+.42, head-.14, head+.14], -1, True)
+        result['head'] = round(100*head)
+    if 'platform' in record:
+        l, r, depth = record['platform']
+        if not (0 < l < x-.75 and r > x+.75 and .63 <= depth <= 4):
+            raise ValueError('Invalid entrance platform')
+        result['platform'] = [round(100*n) for n in (l, r, depth)]
+    if 'canopy' in record:
+        l, r, depth, y, top = record['canopy']
+        if not (l < x-.56 and r > x+.56 and .35 < depth < 2 and sill+2.1 < y < top):
+            raise ValueError('Invalid entrance canopy')
+        strip(b[1], [x-.30, x+.43, y-.14, y+.14], -1, True)
+        result['canopy'] = [round(100*n) for n in (l, r, depth, y, top)]
+    if 'garage' in record:
+        left, right, inset, low, high, head = record['garage']
+        if right-left < 2.3 or left-.85 < x < right+.85:
+            raise ValueError('Invalid garage or overlapping doorway')
+        jambs((left, inset), (right, inset), low, high)
+        strip(inset, [left+.23, right-.30, head-.14, head+.14], 1, True)
+        # The comparison strip stays on the wall, even when the shutter
+        # lies back from it. Check exposure against that original plane.
+        samples = plane([*row[:11], inset], record['finish'], 100)
+        colours = np.stack([np.median(view(source['frames'][str(f)], samples, photos),
+                                      axis=(0, 1)) for f in frames])
+        if np.ptp(colours, axis=0).max() > 12:
+            raise ValueError('Inconsistent garage colour')
+        rgb = reflectance(row, source, photos, frames, colours)
+        tint = int(np.rint(rgb.clip(16, 242)) @ [65536, 256, 1])
+        result['garage'] = [round(100*n) for n in (left, right, head)] + [tint]
+    return result
+
+
 def audit(data, photos, entries):
     """Compare separately sampled views against both unlit palettes."""
     def rgb(t):
@@ -310,6 +379,10 @@ def compile_walls(data, photos):
         traced = {(fid, k): (frames, boxes) for fid, k, frames, boxes in source.get('windows', [])}
         measured = source.get('groundWindows', [])
         ground = {(fid, k): record for fid, k, *record in measured}
+        entrances = source.get('entries', [])
+        doors = {(fid, k): (frames, record) for fid, k, frames, record in entrances}
+        if len(doors) != len(entrances):
+            raise ValueError('Duplicate entries')
         if len(traced) != len(source.get('windows', [])) or len(ground) != len(measured):
             raise ValueError('Duplicate window measurements')
         for row in source['walls']:
@@ -335,11 +408,16 @@ def compile_walls(data, photos):
             windows = traced.pop((row[0], row[5]), None)
             slots = verify_windows(row, source, photos, *windows) if windows else None
             lower = ground.pop((row[0], row[5]), None)
-            if lower:
-                slots = {'upper': slots, 'ground': ground_windows(row, source, photos, *lower)}
+            entry = doors.pop((row[0], row[5]), None)
+            if lower or entry:
+                slots = {'upper': slots}
+                if lower:
+                    slots['ground'] = ground_windows(row, source, photos, *lower)
+                if entry:
+                    slots['entry'] = verify_entry(row, source, photos, *entry)
             entries.setdefault(key, []).append((row[6:10], marks, slots))
-        if traced or ground:
-            raise ValueError('Window without a measured wall')
+        if traced or ground or doors:
+            raise ValueError('Opening without a measured wall')
     return entries
 
 
