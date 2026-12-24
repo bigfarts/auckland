@@ -3,7 +3,7 @@
 // template is a mixture of broad glossy blades and smaller undulate tips.
 // Do not assign species to unlabelled survey records.
 import {jitterSeed,clamp,mix} from './world.js'
-import {Surface,vec,tint,up,move,polar,tau,between,limb,cross,axisFor,spray} from './vegetation-geometry.js'
+import {Surface,vec,tint,up,move,polar,tau,between,limb,cross,axisFor,spray,foldedSpray} from './vegetation-geometry.js'
 import {blossom} from './vegetation-hydrangea.js'
 
 const turn=2.39996323
@@ -123,12 +123,13 @@ export function gardenTip(compact=false,near=false){
   return g.geometry()
 }
 
-function foliage(geo,roots,shoots,level,o,u,v,r,box,tone,bias,shade,outer=true){
+function foliage(geo,roots,shoots,level,o,u,v,r,box,tone,bias,shade,outer=true,trim=false){
   const color=tint(tone,shade*bias)
   if(!level&&outer){
     shoots.push({o,u,v,r,bias,shade})
   }
-  spray(geo,o,u,v,r*(box===4?1.216:1.124),r,color,box,2-level)
+  if(trim)foldedSpray(geo,o,u,v,r*(1.14+.104*Math.sin(o.y+o.z)),r,color,box,2-level)
+  else spray(geo,o,u,v,r*(box===4?1.216:1.124),r,color,box,2-level)
   // Shrink a sheltered fan around its own stem near the lens. Anchoring
   // each corner separately would leave a flat sheet across the view.
   if(!level)while(roots.length<geo.p.length)roots.push(o.x,o.y,o.z)
@@ -229,9 +230,6 @@ function hedgeHeart(g,level,roots){
   }
 }
 
-// Shape the tips first; for trimmed rows apply the cut in the local
-// frame of the lot boundary. For a domed scrub clump vary shoot length
-// and lean appreciably with height rather than piling up radial cards.
 // Fresh shoots emerge below the old pruning line. Crossed fans
 // fill the underside in side views, with a few live growing tips
 // against the footway. A short stool feeds three principal stems.
@@ -251,6 +249,57 @@ function regrowth(g,photos,level,roots,shoots,foot){
   return forks
 }
 
+// Grow in the open spaces around all four faces. A regular spiral
+// projected onto a clipped row leaves a repeating diagonal lattice.
+// Reuse the same leading shoots at each resolution of this template.
+function hedgeShoots(count){
+  const rnd=jitterSeed(807224),points=[]
+  for(let i=0;i<count;i++){
+    let best=-1,t,f
+    for(let k=0;k<8;k++){
+      const a=rnd(0,4),y=rnd()
+      let gap=Infinity
+      for(const p of points){
+        const d=Math.abs(a-p.t)
+        gap=Math.min(gap,Math.min(d,4-d)**2+((y-p.f)*1.12)**2)
+      }
+      if(gap>best){best=gap;t=a;f=y}
+    }
+    points.push({t,f})
+  }
+  return points
+}
+
+// The close blades on a shoot unfold inside a tapered volume, wider
+// at the base than the leader. Set back the twig itself where the
+// growing tips would reach into a gate, before attaching either mesh.
+function hedgeSetback(tip,v,r){
+  for(const axis of ['x','z']){
+    const d=Math.abs(v[axis]),w=Math.sqrt(Math.max(0,1-d*d))
+    const limit=4.13-r*Math.max(.58*w+.012,1.07*d+.322*w)
+    tip[axis]=clamp(tip[axis],-limit,limit)
+  }
+}
+
+// Let fresh leaves roll just past the pruning line without flattening
+// every outside vertex onto one plane. A rounded corner eases into the
+// narrower crown. Keep the widest spread inside the surveyed clearance.
+function soften(value,limit,span){
+  const d=value-limit+span
+  return d>0?limit-span*span/(span+d):value
+}
+function hedgeClip(p,i){
+  const x=p[i],y=p[i+1],z=p[i+2]
+  const r=(x**6+z**6)**(1/6)
+  const top=clamp((y-7.7)*.385,0,1)
+  const cut=4.087+.054*Math.sin(x*.75+z*1.87+y*1.28)-.317*top*top
+  const scale=r?soften(r,cut,.473)/r:1
+  p[i]=x*scale
+  p[i+2]=z*scale
+  const crest=10.274+.134*Math.sin(x*1.42-z*.56)+.105*Math.cos(z*1.25+x*.61)
+  p[i+1]=y<0?-soften(-y,.95,.65):soften(y,crest-.53*clamp((r-2.46)*.527,0,1)**2,.38)
+}
+
 export function shrub(g,photos,form,level,roots,shoots){
   const trim=form==='hedge',flower=form==='flowers',scrub=form==='scrub'
   // Repeatedly pruning only the driveway face leaves a rounded mass
@@ -262,6 +311,7 @@ export function shrub(g,photos,form,level,roots,shoots){
   const count=(trim?[145,51,24]:scrub?[119,45,19]:[103,41,16])[level]
   const center=vec(0,4.69,0),tone=scrub?0xd7ddc6:0xe2edcd
   const row=Math.round(Math.sqrt(count*.246)),sideCount=count-row*row
+  const sides=trim&&hedgeShoots(sideCount)
   const R=trim?3.712:scrub?4.781:4.51
   const core=[],stems=[],fork=jitterSeed(37543)
   for(let j=0;j<12;j++){
@@ -286,29 +336,31 @@ export function shrub(g,photos,form,level,roots,shoots){
     const r=rnd(1.739,2.417)*(scrub?1.18:1)*[1,1.652,2.29][level]
     if(trim&&j>=sideCount){
       const k=j-sideCount
-      const x=((k%row+rnd(.271,.719))/row-.5)*6.846
-      const z=((Math.floor(k/row)+rnd(.27,.735))/row-.5)*6.862
-      end=vec(x,9.993+rnd(-.166,.094),z)
-      v=polar(k*turn,rnd(.139,.551),1).normalize()
+      const x=((k%row+rnd(.094,.909))/row-.5)*6.846
+      const z=((Math.floor(k/row)+rnd(.103,.903))/row-.5)*6.862
+      const rim=Math.max(0,Math.hypot(x,z)-2.56)
+      end=vec(x,9.941+rnd(-.245,.206)-.24*rim*rim,z)
+      v=polar(k*turn,rnd(.121,.619),1).normalize()
+    }else if(trim){
+      const {t,f}=sides[j],side=Math.floor(t)
+      const a=side*tau/4+Math.atan(2*(t-side)-1)+rnd(-.072,.076)
+      const shape=(Math.sin(a)**6+Math.cos(a)**6)**(-1/6)
+      const radius=R*shape*rnd(.912,1.055)*(1.045-.083*f)
+      end=polar(a,radius,1.246+f*8.202+rnd(-.151,.13))
+      v=polar(a+rnd(-1.027,1.021),1.079-.564*f,
+        .276+.556*f+rnd(-.342,.312)).normalize()
     }else{
-      const f=(j+.516)/(trim?sideCount:count)
-      // Space successive shoots around the actual trimmed perimeter.
-      const t=4*((j*.38196601125+.041)%1)
-      const side=Math.floor(t)
-      const a=trim?side*tau/4+Math.atan(2*(t-side)-1)+rnd(-.072,.076):turn*j+rnd(-.113,.151)
-      const nz=trim?.556:1.023
-      const m=trim?Math.pow(Math.abs(Math.sin(a))**8+Math.abs(Math.cos(a))**8,-.125):
-        Math.sqrt(Math.max(.01,1-Math.pow((f-.386)*1.61,2)))
-      const radius=R*m*rnd(trim?.931:.793,1.042)*(trim?1.031-.063*f:1)
-      const y=trim?1.423+f*7.995:1.302+f*8.713
-      end=polar(a,radius,y+rnd(-.173,.181))
+      const f=(j+.516)/count,a=turn*j+rnd(-.113,.151)
+      const m=Math.sqrt(Math.max(.01,1-Math.pow((f-.386)*1.61,2)))
+      end=polar(a,R*m*rnd(.793,1.042),1.302+f*8.713+rnd(-.173,.181))
       v=polar(a+rnd(-.587,.584),1.079-.564*f,
-        (trim?.276:.174)+nz*f+rnd(-.284,.182)).normalize()
+        .174+1.023*f+rnd(-.284,.182)).normalize()
     }
     const u=axisFor(v,rnd(-1.52,1.524))
     const tip=move(end,v,-r*.959)
     const shade=.482+.0534*end.y,bias=rnd(.759,1.123)
     if(!level&&trim){
+      hedgeSetback(tip,v,r)
       const base=hedgeFork(stems,tip,fork)
       twig(g,base,tip,fork(.023,.038))
     }else if(!level){
@@ -316,7 +368,7 @@ export function shrub(g,photos,form,level,roots,shoots){
       for(const point of core)if(tip.distanceToSquared(point)<tip.distanceToSquared(base))base=point
       twig(g,base,tip,.045)
     }
-    foliage(photos,roots,shoots,level,tip,u,v,r,1,tone,bias,shade)
+    foliage(photos,roots,shoots,level,tip,u,v,r,1,tone,bias,shade,true,trim)
   }
   if(flower){
     // An atlas of summer flowers would remain blue well into winter.
@@ -333,15 +385,10 @@ export function shrub(g,photos,form,level,roots,shoots){
   // Do not let the reduced-detail sprays, which span several small
   // shoots, extend into a path that was clear at walking distance.
   for(let i=0;i<photos.p.length;i+=3){
-    if(trim){
-      const edge=4.033+.102*Math.sin(photos.p[i+1]*2.153)
-      photos.p[i]=clamp(photos.p[i],-edge,edge)
-      photos.p[i+2]=clamp(photos.p[i+2],-edge,edge)
-    }else{
-      const scale=Math.max(1,Math.hypot(photos.p[i],photos.p[i+2])/(scrub?6.71:6.281))
-      photos.p[i]/=scale
-      photos.p[i+2]/=scale
-    }
+    if(trim){hedgeClip(photos.p,i);continue}
+    const scale=Math.max(1,Math.hypot(photos.p[i],photos.p[i+2])/(scrub?6.71:6.281))
+    photos.p[i]/=scale
+    photos.p[i+2]/=scale
     photos.p[i+1]=Math.min(photos.p[i+1],10.117+.142*Math.cos(photos.p[i+2]*1.812))
   }
   if(offset){
