@@ -1,5 +1,6 @@
 // Address points indicate separate homes beneath a continuous roof in
-// Auckland's terraced streets. Only split a wall when the points actually
+// Auckland's terraced streets. Use distinct measured parcels where they
+// cut the wall into regular units. Otherwise the points themselves must
 // lie inside that outline, face the same street and form a single row.
 // Stacked apartments, units down a driveway and ambiguous clusters keep
 // their existing shared entrance. Door and party-wall positions between
@@ -9,6 +10,7 @@ import {noise,within} from './world.js'
 import {entryPositions} from './architecture-threshold.js'
 import {recordedRow} from './architecture-entrances.js'
 import {unitStairs} from './architecture-steps.js'
+import {parcelFront} from './architecture-parcel-front.js'
 
 function positions(m,f,points){
   const e=f.front,w=e.w
@@ -82,28 +84,39 @@ function localEntrance(world,m,f,lines,a,l,r,side){
 
 export function addressRow(world,m,f,lines,addresses){
   const e=f.front
-  if(!f.door||f.period==='shed'||!f.near||m.r[7]>3||m.r[3]>107||e.w<8.3||e.w>94)return
+  if(!f.door||f.period==='shed'||m.r[7]>3||m.r[3]>107)return
+  const site=parcelFront(world,m,f,lines,addresses)
+  if(site?.number)f.number=site.number
+  if(!f.near||e.w<7.2||e.w>94)return
   const road=f.near.road
   const observed=!f.garage&&recordedRow(m,e)
   const parallel=f.street&&road.name===f.street&&Math.abs(road.tx*e.nz-road.tz*e.nx)>=.695
+  // A civic point can be in its own front yard. Trust the parcel join
+  // only if every door and any existing vehicle entrance fit as a group.
+  if(site?.homes&&parallel&&!observed&&fitRow(world,m,f,lines,site.homes,'parcel'))return
+  if(e.w<8.3)return
   if(!observed&&!parallel)return
   const reach=.51*Math.hypot(m.c-m.a,m.d-m.b)
   const numbered=parallel&&positions(m,f,addresses(world,m.x,m.z,reach))
-  const points=numbered||observed
-  if(!points)return
+  if(numbered||observed)fitRow(world,m,f,lines,numbered||observed,numbered?'address':'recorded')
+}
+
+function fitRow(world,m,f,lines,points,source){
+  const e=f.front
   const pick=noise(m.x,m.z,m.id+172)
   const units=[]
   let l=-e.w*.5
   for(let j=0;j<points.length;j++){
     const a=points[j]
-    const r=j<points.length-1?(a.t+points[j+1].t)*.5:e.w*.5
+    const r=j===points.length-1?e.w*.5:a.r??(a.t+points[j+1].t)*.5
     const side=(pick<.5?-1:1)*(pick>.218&&pick<.858&&j%2?-1:1)
     const unit=localEntrance(world,m,f,lines,a,l,r,side)||
       localEntrance(world,m,f,lines,a,l,r,-side)
-    if(!unit||!numbered&&Math.abs(a.t-unit.door.t)>.01)return
+    if(!unit||source==='recorded'&&Math.abs(a.t-unit.door.t)>.01)return
     units.push(unit)
     l=r
   }
+  if(source==='parcel'&&f.garage&&!units.some(q=>q.garage))return
   const shared=units[0].number===units[1].number
   const chosen=units.find(q=>q.garage)||!shared&&units.find(q=>q.number===f.number)||
     units.reduce((a,q)=>Math.abs(q.door.t-f.door.t)<Math.abs(a.door.t-f.door.t)?q:a)
@@ -112,4 +125,5 @@ export function addressRow(world,m,f,lines,addresses){
   f.door=chosen.door
   f.garage=chosen.garage
   f.number=chosen.number
+  return true
 }
