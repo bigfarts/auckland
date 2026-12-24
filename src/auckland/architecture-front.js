@@ -19,6 +19,7 @@ import {facadeModel} from './architecture-primary.js'
 import {localCharacter,characterPeriod,characterDetails} from './architecture-character.js'
 import {commercialUse} from './architecture-retail-use.js'
 import {publicShell} from './architecture-public-data.js'
+import {boatSurvey} from './coastal-boatshed-plan.js'
 import {tracedEntries} from './architecture-band-entries.js'
 import {addressRow} from './architecture-rowhouses.js'
 
@@ -111,7 +112,7 @@ function period(m){
 // the additional survey levels describe a large or named civic building.
 export function dwelling(r){
   if(r[6]!==1&&r[6]!==2)return false
-  if(publicShell(r)||commercialUse(r))return false
+  if(publicShell(r)||commercialUse(r)||boatSurvey(r))return false
   if(!r[10]?.length)return true
   if(typeof r[9]==='string'&&/school|hall|offices?|church|temple|hotel|lodge|gallery|centre|apartments|college|club|museum|health|hospital/i.test(r[9]))return false
   return r[3]<=110&&r[10].every(level=>level[0]<=165)
@@ -169,6 +170,7 @@ function parkingRow(region,m,lines,record){
 
 const layouts=new WeakMap()
 export function frontage(b,m,lines=undefined){
+  if(boatSurvey(m.r))return null
   let cache=layouts.get(b)
   if(!cache)layouts.set(b,cache=new Map())
   if(cache.has(m.id))return cache.get(m.id)

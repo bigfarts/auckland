@@ -8,6 +8,7 @@ import {terraceWalks} from './streetscape-terrace-walks.js'
 import {fitReservePaths} from './stokes-levels.js'
 import {taggedSides} from './streetscape-tags.js'
 import {measuredWalks} from './streetscape-measured-walks.js'
+import {privateSlips} from './coastal-boatshed-plan.js'
 import {medianWalks} from './streetscape-medians.js'
 import {parcelSheets} from './streetscape-lot-index.js'
 import {addPoles,fitCrossarms} from './streetscape-supply.js'
@@ -285,6 +286,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   openGround(i,j,objects)
   applyBands(i,j,objects.b)
   applyPavilions(i,j,objects)
+  privateSlips(i,j,objects)
   installPassages(i,j,objects)
   if(i===1&&j===-1)objects.b=objects.b.flatMap(r=>r[0]===skyWorld?splitBledisloe(r):[r])
   let mesh=null

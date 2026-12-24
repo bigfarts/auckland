@@ -6,6 +6,7 @@ import {queensFloat,pontoonEdges} from './quay-queen-levels.js'
 import {oneWa,landingLevel,onewaRing} from './onewa-levels.js'
 import {ferryLevel} from './quay-ferries.js'
 import {within,pathBounds} from './world.js'
+import {shedLevel} from './coastal-boatshed-piers.js'
 
 const key=(i,j)=>i*65536+j
 const cell=x=>Math.floor(x/48)
@@ -36,7 +37,7 @@ export function deckIndex(decks){
     for(const m of sections){
       if(x<m.a||x>m.c||z<m.b||z>m.d||!within(m.ring,x,z))continue
       if(m.holes.some(p=>within(p,x,z)))continue
-      const height=m.voyage!=null?ferryLevel(m.voyage,x,z,h):m.id===oneWa?landingLevel(x,z):m.id===pier4?pierLevel(x,z):
+      const height=m.shed?shedLevel(m,x,z):m.voyage!=null?ferryLevel(m.voyage,x,z,h):m.id===oneWa?landingLevel(x,z):m.id===pier4?pierLevel(x,z):
         m.id===teWananga?plazaLevel(x,z):m.id===wharekura?westLevel(x,z):m.y
       if(height==null)continue
       if(top===null||height>top)top=height

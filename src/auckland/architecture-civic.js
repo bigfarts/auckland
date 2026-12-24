@@ -8,6 +8,7 @@ import {stationRoof} from './station-plans.js'
 import {portStructure} from './architecture-port.js'
 import {airportBuilding} from './airport-build.js'
 import {kohimaramaClub} from './coastal-kohi-club.js'
+import {boatshed} from './coastal-boatsheds.js'
 import {ferryBuilding} from './ferry-architecture.js'
 import {universityBuilding} from './university.js'
 import {publicBuilding} from './architecture-public.js'
@@ -43,6 +44,7 @@ export function civic(b,m,outline,lines,base){
   if(airportBuilding(b,m))return true
   if(ferryBuilding(b,m))return true
   if(m.id===3948189){kohimaramaClub(b);return true}
+  if(boatshed(b,m,lines))return true
   if(universityBuilding(b,m))return true
   if(glenfield(b,m))return true
   if(m.id===3973441||m.id===3928810||m.id===3928808){

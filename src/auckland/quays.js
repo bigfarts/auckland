@@ -6,6 +6,7 @@ import {oneWa} from './onewa-levels.js'
 import {onewaPier} from './onewa.js'
 import {suspendedWharf} from './quay-tewananga.js'
 import {pierFour} from './quay-pier-four.js'
+import {shedPier} from './coastal-boatshed-jetty.js'
 import {pontoon,pontoonDeck,innerPontoon,boothFenders} from './quay-pontoon.js'
 import {pontoonRun} from './quay-inner-levels.js'
 import {onQueensRim,queensFloat} from './quay-queen-levels.js'
@@ -225,6 +226,7 @@ export function buildPier(data){
   const {decks,walls,marks,level,x,z}=data
   const b=new District(null,x,z,400,level,1)
   for(const m of decks){
+    if(m.shed){shedPier(b,m);continue}
     if(m.voyage!=null){catamaran(b,ferries[m.voyage]);continue}
     if(landingGeometry(b,m,apron,fittings))continue
     const inner=pontoonRun(m.id)

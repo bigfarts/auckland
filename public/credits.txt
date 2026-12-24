@@ -60,6 +60,8 @@ In selected areas the original 7.5 cm imagery and LiDAR support adjustments to b
 
 Selected detached wall positions are inferred from the 2024 LINZ surface transitions cited above and checked against classified laser returns. Actual wall positions, overhang widths and fittings remain estimates. See scripts/auckland/eave-lines.md.
 
+Ngāpipi Road boatsheds. Registered outlines from NZ Building Outlines © LINZ, fitted heights from Auckland 2024 LiDAR and details from Auckland Council urban aerial imagery, CC BY 4.0. The converted building and pier records in src/auckland/coastal-boatshed-data.js, coastal-boatshed-plan.js and coastal-boatshed-piers.js include © OpenStreetMap contributors and are available under ODbL 1.0. Other photographs were consulted for visual facts only. See scripts/auckland/boatsheds.md for their sources and the limits on door and landing estimates.
+
 Whole-building wall colours and materials. The registered wall table uses NZ Building Outlines © LINZ, CC BY 4.0 and building observations © OpenStreetMap contributors, ODbL 1.0. The source way IDs and matching rules appear in src/auckland/architecture-house-wall-data.js and scripts/auckland/house-wall-tags.md. Unrecorded paint, board and masonry dimensions are estimates.
 
 The residential roof colour study uses the same 2024–25 Auckland Council imagery resampled at 60 cm, checked against the original 7.5 cm source where available. Matching uses LINZ NZ Building Outlines and building classifications that include OpenStreetMap contributions.

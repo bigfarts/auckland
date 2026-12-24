@@ -62,6 +62,7 @@ import {apartmentOutlook} from './architecture-apartment-far.js'
 import {upperFloors,towerSide,separated,podiumHeight} from './architecture-towerlines.js'
 import {clamp,pathBounds} from './world.js'
 import {streetPaint} from './architecture-home-colour.js'
+import {boatshed} from './coastal-boatsheds.js'
 import {cityHeights} from './architecture-canyon.js'
 import {bridgeClearances} from './archive.js'
 import {graftonBridge} from './architecture-grafton.js'
@@ -254,6 +255,7 @@ function building(b,s,r){
   const museum=p.special==='museum'
   const outline=corners(path,s),lines=edges(outline)
   if(lines.length<3)return
+  if(boatshed(b,m,lines))return
   if(under==null&&surveyShell(b,m,outline,lines,base,p))return
   // As in the walking geometry, a long narrow covered pavement has a
   // roof but no walls. The tall contour at a shop canopy belongs to the
