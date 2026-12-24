@@ -131,6 +131,22 @@ export function treeForm(t){
   const mamaku=kind==='fern'&&(t.h>7.711||(t.key>>>5)%5<2)
   return (t.raised&&!t.bank?'road-':'')+(mamaku?'mamaku':compactPalm(t)?'fanCompact':kind)
 }
+
+// On tall, narrow clipped fronts the usual shrub would stretch each
+// small leaf vertically. Overlap two shorter sprays in the same prism
+// and turn the upper branches around the stem. Both use the original
+// view distance and LOD so they fade together.
+function hedgeTiers(data,k,t){
+  const top=k+stride,h=data[k+5]
+  data.copyWithin(top,k,top)
+  const split=.422+(t.key%17)*.006
+  data[k+5]=h*(split+.172)
+  data[top+5]=h*(1-split)
+  data[top+13]+=h*10.255*split
+  for(const i of [0,2,8,10])data[top+i]*=-1
+  for(let i=19;i<=21;i++)data[k+i]*=.887
+}
+
 export function treePacket(trees,quality){
   const groups=new Map()
   for(const t of trees){
@@ -142,9 +158,19 @@ export function treePacket(trees,quality){
   for(const [key,records] of groups){
     const bank=key.startsWith('bank-')
     const form=bank?key.slice(5):key
-    const data=new Float32Array(records.length*stride)
     const base=form.startsWith('road-')?form.slice(5):form
-    for(let i=0;i<records.length;i++)place(data,i*stride,records[i],base,quality)
+    let count=records.length
+    if(base==='hedge')for(const t of records)if(t.twoTiers)count++
+    const data=new Float32Array(count*stride)
+    let k=0
+    for(const t of records){
+      place(data,k,t,base,quality)
+      if(base==='hedge'&&t.twoTiers){
+        hedgeTiers(data,k,t)
+        k+=stride
+      }
+      k+=stride
+    }
     packet.push({form,data,bank})
   }
   return packet

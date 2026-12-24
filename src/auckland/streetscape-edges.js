@@ -59,7 +59,13 @@ function decode(source,tile){
     // Its mere presence is not evidence that the fence is missing.
     const behind=Math.abs(shiftBy)>=depth*.4
     if(behind)item.runs.pop()
-    hedges.push({x,z,tx,tz,length:b-a,height,shift:shiftBy,depth,natural:!!(shape&128),edge:true,behind})
+    else (item.planted??=[]).push([a,b])
+    // A wide, high shelf can include the palms and trees immediately
+    // behind a clipped hedge. Use a continuous face where that shelf
+    // stays centred on the front line, with room for the lower leaves.
+    const clipped=!behind&&height>=1.9&&depth>=1.96&&Math.abs(shiftBy)<.68
+    hedges.push({x,z,tx,tz,length:b-a,height,shift:shiftBy,depth,natural:!!(shape&128)&&!clipped,
+      edge:true,behind,clipped})
   }
   if(stamp===expected)return {guides,hedges}
 }
@@ -91,4 +97,35 @@ export function trimGarden(edge,p,gaps,lo,hi){
     const centre=start+(apron&127)*.25*step,half=apron&128?1.75:1.49
     gaps.cut(centre-half,centre+half)
   }
+}
+
+// A planted edge may have a freestanding letterbox. Intersect the
+// planted interval with the drive, path, building and street clearances
+// before the inferred panels disappear. Prefer the roomier gate side.
+export function hedgePost(world,edge,p,free,t){
+  const start=edge.distance(p.ax,p.az),step=p.tx*edge.tx+p.tz*edge.tz
+  let best,score=-Infinity
+  for(const [a,b] of p.profile.planted){
+    const left=start+(step<0?b:a)*step,right=start+(step<0?a:b)*step
+    for(const [lo,hi] of free){
+      const l=Math.max(lo,left),r=Math.min(hi,right)
+      if(r-l<.875)continue
+      const u=Math.max(l+.367,Math.min(r-.367,t)),d=Math.abs(u-t)
+      if(d<.969||d>1.63)continue
+      if(p.apron&&Math.abs(u-start-(p.apron&127)*.25*step)<(p.apron&128?2.098:1.847))continue
+      const rank=Math.min(r-l,4.2)-d*2
+      if(rank<=score)continue
+      const x=edge.x+edge.tx*u,z=edge.z+edge.tz*u
+      if(world.blocked(x,z,.405))continue
+      let blocked=false
+      for(const v of world.trees(x,z,1.1))if(v.h>2.88&&Math.hypot(v.x-x,v.z-z)<.737){
+        blocked=true
+        break
+      }
+      if(blocked)continue
+      best=u
+      score=rank
+    }
+  }
+  return best
 }

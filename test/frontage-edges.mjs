@@ -5,9 +5,10 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
+import {stride,treePacket} from '../src/auckland/vegetation-packet.js'
 import {treesIn} from '../src/auckland/forest.js'
 import {frontagePlan} from '../src/auckland/streetscape-access.js'
-import {boundaries,boundaryRuns} from '../src/auckland/streetscape-fronts.js'
+import {boundaries,boundaryRuns,frontageFixtures} from '../src/auckland/streetscape-fronts.js'
 import {gardenEdges} from '../src/auckland/streetscape-edges.js'
 import {survey} from '../src/auckland/streetscape-survey.js'
 import {nearSegment} from '../src/auckland/world.js'
@@ -42,11 +43,11 @@ assert.deepEqual({guides,open,panels,hedges},{guides:57510,open:2412,panels:4002
 // openings and planted strips. Exercise the two parcel directions.
 const sites=[
   [3802133,4724.67,-3159.37,1.68],
-  [3802092,4590.07,-2820.96,'plants'],
+  [3802092,4590.07,-2820.96,'plants',2.51],
   [3802076,4592.54,-2785.75,0],
   [3977543,-277.55,402.94,'gap'],
   [3977551,-290.38,385.83,1.2],
-  [3962536,-370.67,-1178.33,'plants'],
+  [3962536,-370.67,-1178.33,'plants',2.61],
   [3947593,70.10,3807.09,.96],
   [3947595,52.46,3801.90,'gap'],
   [3690543,-11343.99,3351.12,0],
@@ -60,7 +61,7 @@ const sites=[
 ]
 const {world,area}=district()
 let paths=0,aprons=0,plants=0
-for(const [id,x,z,expect] of sites){
+for(const [id,x,z,expect,median] of sites){
   area(x,z,350)
   const m=[...world.houses(x,z,70)].find(m=>m.id===id)
   for(const level of [0,1]){
@@ -75,6 +76,39 @@ for(const [id,x,z,expect] of sites){
       treesIn(b)
       const row=b.crowns.filter(t=>t.edgeReturn&&nearSegment(t.x+b.ox,t.z+b.oz,ax,az,bx,bz)<2.4)
       assert(row.length>=2,id+' planting')
+      // The 7.5 cm photographs on the two audited streets show clipped
+      // rows. Keep foliage on both sides and a freestanding post clear of
+      // the walking route, even when there are no fence panels left.
+      if(median){
+        assert(row.every(t=>t.form==='hedge'&&Math.abs(.995*t.h-.077-median)<.29),id+' hedge height')
+        const post=frontageFixtures(b).filter(f=>f.kind==='letterbox'&&nearSegment(f.x,f.z,ax,az,bx,bz)<.01)
+        assert.equal(post.length,1,id+' letterbox')
+        const u=post[0],foot=q.foot
+        const d=Math.sqrt(nearSegment(u.x,u.z,foot.ax,foot.az,foot.bx,foot.bz))
+        assert(d>.94&&d<1.68,id+' gate clearance')
+        const sides=new Set()
+        for(const t of row){
+          const X=t.x+b.ox,Z=t.z+b.oz
+          assert(Math.hypot(X-u.x,Z-u.z)>1.107*Math.hypot(t.rx,t.rz)+u.r,id+' hedge clearance')
+          const [{data:m}]=treePacket([t],1)
+          const [{data:control}]=treePacket([{...t,twoTiers:false}],1)
+          assert.equal(control.length,stride)
+          assert.equal(m.length,2*stride)
+          assert(m.every(Number.isFinite))
+          // Check the leaf tip, overlap, unchanged root and opposite
+          // horizontal axes through the actual packed worker transforms.
+          assert(Math.abs(m[stride+13]+10.255*m[stride+5]-control[13]-10.255*control[5])<.001)
+          assert(m[13]+9.98*m[5]-m[stride+13]>.22)
+          assert.equal(m[13],control[13])
+          for(const i of [0,2,8,10]){
+            assert.equal(m[i],control[i])
+            assert.equal(m[i],-m[stride+i])
+          }
+          for(const i of [12,14,22,23,24,25])assert.equal(m[i],m[stride+i])
+          sides.add(Math.sign((X-u.x)*tx+(Z-u.z)*tz))
+        }
+        assert.equal(sides.size,2,id+' continuous frontage')
+      }
       plants+=row.length
     }else if(expect==='gap'){
       for(const [a,c] of profile.runs)for(let t=a+.79;t<c-.79;t+=.18)clear(ax+tx*t,az+tz*t)

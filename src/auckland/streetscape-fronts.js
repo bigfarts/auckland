@@ -7,7 +7,8 @@ import {followsStones} from './maungawhau-court-plan.js'
 import {originalSummitEdge} from './maungakiekie-road.js'
 import {shade,withSeed} from '../mesh.js'
 import {bin,cap} from '../joinery.js'
-import {trimGarden} from './streetscape-edges.js'
+import {axisGuide} from './streetscape-axis.js'
+import {trimGarden,hedgePost} from './streetscape-edges.js'
 import {picketBoard} from './streetscape-pickets.js'
 import {letterbox} from './streetscape-letterboxes.js'
 import {yardGate} from './streetscape-yard-gate.js'
@@ -72,7 +73,7 @@ function palette(b,e,f){
   // Pale, narrow tops in the ortho often belong to painted coping.
   // Keep the measured height and any existing path or garage cuts.
   // Material and pier details beneath the cap are still inferred.
-  const guide=f.lot?.guide,code=guide?.coping
+  const guide=f.lot?.guide||axisGuide(f),code=guide?.coping
   if(code&&(guide.height||f.foot||f.drive)){
     const h=guide.height||(code&63)*.04
     const kind=legacy&&!steep&&h<1.16&&key%3===1?'picket':'wall'
@@ -92,6 +93,7 @@ function palette(b,e,f){
   if(hint){
     if((hint&255)===1)return {kind:'open',h:0,col:lead,key,legacy,steep,base}
     const h=(hint&63)*.04,tone=(hint>>6)&3
+    if(edge?.pale)return {kind:'timber',h,col:from(whites,key),key,legacy,steep,base}
     // The measured crest governs the section. Infer the construction
     // underneath from the roof age, setback, terrain and strip tone.
     const low=h<=1.24,shallow=f.depth-f.rim<3.2
@@ -630,12 +632,20 @@ function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out,fixtures,ph
   }
   stationOpenings(e,gaps,Math.max(Math.abs(lo),Math.abs(hi)))
   rangeCuts(b,e,out&&!physical?paths.filter(p=>p.drive):paths,all,gaps,true,Math.max(15,3-lo,hi+3),.28)
-  const profile=q.lot?.guide?.profile
-  if(profile&&!profile.open&&!q.unit&&!q.observed)trimGarden(e,q.lot.guide,gaps,lo,hi)
+  const guide=q.lot?.guide||axisGuide(q)
+  const profile=guide?.profile
+  const trim=profile&&!profile.open&&!q.unit&&!q.observed
+  if(trim&&!profile.planted)trimGarden(e,guide,gaps,lo,hi)
   buildingCuts(b,e,gaps,lo,hi,m)
   for(const line of all.lines)if(line.k>=4&&line.k<=7)gaps.avoid(line,1.07)
   trimTraffic(b,e,gaps,style.h,true)
   if((!out||physical)&&q.foot&&!q.foot.joined)gaps.cut(t-.729,t+.729)
+  const fittings=gate&&(!b.level||fixtures)&&m.id!==4023813
+  let post
+  if(trim&&profile.planted){
+    if(!out&&fittings&&q.foot&&!q.foot.joined)post=hedgePost(b.region,e,guide,gaps.result(),t)
+    trimGarden(e,guide,gaps,lo,hi)
+  }
   // Drop isolated fragments beside drives. Retain short returns
   // at gates, between units and along measured barriers.
   const inferred=q.lot?.guide&&!q.unit&&!q.lot.guide.height&&!q.lot.guide.coping
@@ -645,7 +655,7 @@ function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out,fixtures,ph
     const x=X+e.tx*(a+c)*.5,z=Z+e.tz*(a+c)*.5
     return wide(a,c)&&!b.region.blocked(x,z,.274)
   })
-  if(!pieces.length)return
+  if(!pieces.length&&post===undefined)return
   if(out){
     if(physical&&stemGaps(b,e,lo,hi,style,gaps)){
       const remaining=gaps.result().filter(([a,c])=>wide(a,c)&&pieces.some(([u,v])=>a>=u&&c<=v))
@@ -660,29 +670,32 @@ function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out,fixtures,ph
   }
   // The geometry and the planting pass use identical gate cuts and
   // offsets. Reserve the whole lid and rear wheel bar on a rotated bin.
-  let box,wheelie
-  if(gate&&(!b.level||fixtures)&&m.id!==4023813){
+  let box,wheelie,standalone=false
+  if(fittings){
     const positions=pieces.filter(([a,c])=>c-a>.845).map(([a,c])=>clamp(t,a+.375,c-.375))
     positions.sort((a,c)=>Math.abs(a-t)-Math.abs(c-t))
     box=positions[0]
-    if(box!==undefined&&noise(m.x,m.z,43)<.188&&q.depth>rim+3.635){
+    if(post!==undefined&&(box===undefined||Math.abs(box-t)>1.718)){
+      box=post
+      standalone=true
+    }else if(box!==undefined&&noise(m.x,m.z,43)<.188&&q.depth>rim+3.635){
       const v=box+(Math.sign(box-t)||1)*.656
       if(pieces.some(([a,c])=>v>a+.369&&v<c-.369)&&
          !b.region.blocked(X+e.tx*v+q.nx*.829,Z+e.tz*v+q.nz*.829,.396))wheelie=v
     }
   }
   if(fixtures){
-    if(box!==undefined)fixtures.push({kind:'letterbox',x:X+e.tx*box,z:Z+e.tz*box,r:.524})
+    if(box!==undefined)fixtures.push({kind:'letterbox',x:X+e.tx*box,z:Z+e.tz*box,r:standalone?.361:.524})
     if(wheelie!==undefined)fixtures.push({kind:'bin',
       x:X+e.tx*wheelie+e.tz*.829,z:Z+e.tz*wheelie-e.tx*.829,r:.536})
     return
   }
-  if(style.kind!=='open'&&stemGaps(b,e,lo,hi,style,gaps)){
+  if(pieces.length&&style.kind!=='open'&&stemGaps(b,e,lo,hi,style,gaps)){
     const clear=gaps.result().filter(([a,c])=>wide(a,c)&&
       pieces.some(([u,v])=>a>=u&&c<=v))
-    if(!clear.length)return
+    if(!clear.length&&!standalone)return
     pieces.splice(0,pieces.length,...clear)
-    if(box!==undefined&&!pieces.some(([a,c])=>box>a+.307&&box<c-.307))box=undefined
+    if(!standalone&&box!==undefined&&!pieces.some(([a,c])=>box>a+.307&&box<c-.307))box=undefined
     if(wheelie!==undefined&&!pieces.some(([a,c])=>wheelie>a+.369&&wheelie<c-.369))wheelie=undefined
   }
   b.at(X,0,Z,e.yaw,()=>{
@@ -696,9 +709,11 @@ function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out,fixtures,ph
     if(q.foot&&!q.foot.joined&&(!q.entry||q.entry.depth>rim+.644)&&left&&right&&style.kind!=='open'&&noise(X,Z,581)<.686){
       yardGate(b,q,e,t,left,right,style,sawnTie)
     }
-    if(box!==undefined)letterbox(b,box,e,q,style,from(dark,style.key))
+    if(box!==undefined)letterbox(b,box,e,q,
+      standalone?{...style,kind:'open',h:0,rail:false}:style,from(dark,style.key))
     if(wheelie!==undefined)withSeed(style.key,()=>bin(b,wheelie,e.ground(wheelie,-.829),-.829))
   })
+  if(!pieces.length)return
   const end=pieces.at(-1)[1]
   return {x:X+e.tx*end,z:Z+e.tz*end}
 }

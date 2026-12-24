@@ -72,7 +72,8 @@ function alignment(world,row){
   if(row.edge){
     // A measured garden strip gets its own space in the fence run.
     // Keep its centre on the garden side of the walking surface.
-    const rz=depth*.369,d=inside*Math.max(inside*shift,row.behind?rz*1.12+.34:rz*.89+.144)
+    const rz=depth*(row.clipped?.254:.369)
+    const d=inside*Math.max(inside*shift,row.behind?rz*1.12+.34:row.clipped?rz+.384:rz*.89+.144)
     return {cx:x-tz*d,cz:z+tx*d,rz}
   }
   if(row.laser){
@@ -141,9 +142,13 @@ export function frontageHedges(site,place){
     const form=!natural?'hedge':!tall?'hebe':depth>=1.68?'griselinia':'karamu'
     // Griselinia reaches 92–94% of its height parameter across LODs.
     const top=form==='griselinia'?1.092:1.024
-    const yaw=Math.atan2(-tz,tx),pitch=row.edge?.717+rz*.388:row.laser?.66+rz*.823:natural?.862+rz*.587:.77+rz*.432
+    const yaw=Math.atan2(-tz,tx)
+    const pitch=row.clipped?.834:row.edge?.717+rz*.388:row.laser?.66+rz*.823:natural?.862+rz*.587:.77+rz*.432
     const n=Math.ceil(length/pitch),step=length/n
     const phase=rnd(0,6.283)
+    // The dense template reaches its full height. A broad measured
+    // shelf already includes the outer growth at the top of the row.
+    const trimHeight=row.clipped?height-.127:height
     // Isolated returns can be a vine on a fence. Require room for an
     // adjacent plant on this same surveyed line. Check the neighbour
     // across block boundaries too, so a row does not disappear there.
@@ -154,17 +159,25 @@ export function frontageHedges(site,place){
       const X=cx+tx*t,Z=cz+tz*t
       if(Math.abs(X-b.cx)>band||Math.abs(Z-b.cz)>band)continue
       const u=jitterSeed(key+i*7541)
-      const span=step*(row.laser?u(.572,.598):tall?u(.688,.745):u(.602,.647)),r=rz*u(.959,1.031)
+      let span=step*(row.laser?u(.572,.598):tall?u(.688,.745):u(.602,.647)),r=rz*u(.959,1.031)
       // The clipped templates have square corners. The open shrubs
       // have a measured radial bound, including the outer leaf tips.
-      const extent=natural?(tall?.947:1.107)*Math.max(span,r):1.107*Math.hypot(span,r)
-      const margin=extent+.067
-      if(!site.vacant(X,Z,Math.max(r,span))||
-         overlaps(obstacles,X,Z,tx,tz,natural?0:span*1.09,natural?extent:r*1.094)||
-         !site.clear(X,Z,margin,margin+.09)||site.paved(X,Z)||nearFixture(site,X,Z,margin))continue
-      if((row.laser||row.edge)&&overApron(site,X,Z,tx,tz,span,r))continue
+      let extent,margin
+      for(let pass=0;pass<=(row.clipped?1:0);pass++){
+        // Clip the ends back from gates and posts. Keep both the
+        // original root and the full clearance of the reduced crown.
+        if(pass){span*=.816;r*=.688}
+        extent=natural?(tall?.947:1.107)*Math.max(span,r):1.107*Math.hypot(span,r)
+        margin=extent+.067
+        if(site.vacant(X,Z,Math.max(r,span))&&
+           !overlaps(obstacles,X,Z,tx,tz,natural?0:span*1.09,natural?extent:r*1.094)&&
+           site.clear(X,Z,margin,margin+.09)&&!site.paved(X,Z)&&!nearFixture(site,X,Z,margin)&&
+           (!(row.laser||row.edge)||!overApron(site,X,Z,tx,tz,span,r)))break
+        margin=0
+      }
+      if(!margin)continue
       const h=natural?Math.min(3.36,height*(top+Math.sin(i*1.173+phase)*.097+u(-.083,.062))):
-        height*(1.014+Math.sin(i*.947+phase)*.021+u(-.013,.009))
+        trimHeight*(1.014+Math.sin(i*.947+phase)*.021+u(-.013,.009))
       // The denser broadleaf has longer lateral shoots. Fit its full
       // crown inside the same clearance disc at every distance.
       const cap=form==='griselinia'?extent/1.163:Infinity
@@ -179,7 +192,10 @@ export function frontageHedges(site,place){
       b.crowns.at(-1).frontage=true
       if(row.laser||row.edge){
         if(row.laser)b.crowns.at(-1).screenReturn=true
-        else b.crowns.at(-1).edgeReturn=true
+        else {
+          b.crowns.at(-1).edgeReturn=true
+          if(row.clipped)b.crowns.at(-1).twoTiers=true
+        }
         // Do not superimpose inferred under-canopy shrubs on a resolved strip.
         const resolved=site.screens??=[]
         resolved.push({x:X,z:Z,tx,tz,along:span*1.08,across:r*1.08})
