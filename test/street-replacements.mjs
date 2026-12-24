@@ -12,9 +12,10 @@ import {homes} from '../src/auckland/homes.js'
 import {frontage,dwelling} from '../src/auckland/architecture-front.js'
 import {corners,edges,openingHeight} from '../src/auckland/roofs.js'
 import {pathBounds} from '../src/auckland/world-math.js'
-import {Region} from '../src/auckland/world.js'
+import {Region,within} from '../src/auckland/world.js'
 import {unpackSheet} from '../src/auckland/archive.js'
 import {laneStamp} from '../src/auckland/architecture-plan-stamp.js'
+import {passageStep} from '../src/auckland/architecture-passage-stamp.js'
 import {passagePages} from '../src/auckland/architecture-passage-data.js'
 import {originalStamp,passageOutlook} from '../src/auckland/architecture-renewed.js'
 import {readRegistration} from '../src/auckland/architecture-infill.js'
@@ -167,7 +168,7 @@ for(const [key,data] of Object.entries(passagePages)){
   for(const [previous,rows,,guard] of groups){
     const id=previous[0][0]
     const [tile,old,ways,,route,,,,[a,b,c,d],[gap,grade],evidence,points]=sites.get(id)
-    const approachCheck=sites.get(id)[14]?.[1]
+    const detail=sites.get(id)[14],approachCheck=detail?.[1]
     sites.delete(id)
     assert.equal(tile,key)
     assert.deepEqual(route,guard.slice(0,2))
@@ -194,6 +195,31 @@ for(const [key,data] of Object.entries(passagePages)){
     const source=original.b.find(r=>r[0]===id)
     crossing(s,source,road)
     if(approachCheck)approach(s,source,road,approachCheck)
+    if(detail?.full)walk.fullRoute(s,road)
+    if(detail?.adjacent){
+      const [sheet,stamp]=detail.adjacent
+      const neighbour=get(sheet)
+      assert(neighbour.r.some(t=>t[0]===road[0]&&laneStamp(t)===stamp))
+      for(const way of ways)assert(!neighbour.b.some(r=>r[0]===-way))
+    }
+    if(detail?.post){
+      assert.equal(rows.length,0)
+      for(const [x,z] of detail.post)assert(!world.blocked(x+.5,z+.5,.22))
+    }
+    if(detail?.controls){
+      const [plan]=rows
+      assert.equal(rows.length,1)
+      assert(plan[10]?.length===6&&evidence[0][5]===1)
+      assert.equal(s.d.filter(([x,z])=>within(plan[1],x,z,.1)).length,1)
+      let kept=0
+      for(const [way] of detail.controls){
+        const before=original.b.find(r=>r[0]===-way)
+        if(!before)continue
+        assert.deepEqual(s.b.find(r=>r[0]===-way)?.[1],before[1])
+        kept++
+      }
+      assert(kept>=6)
+    }
     const span=spans.find(q=>q.first===first)
     const farRows=span.r?[span.r,...span.parts||[]]:[]
     assert.equal(farRows.length,rows.length)
@@ -201,8 +227,16 @@ for(const [key,data] of Object.entries(passagePages)){
       assert(!updated.has(r[0]))
       updated.add(r[0])
       const active=s.b.find(q=>q[0]===r[0])
-      assert.deepEqual(active,r.slice(0,9))
+      assert.deepEqual(active.slice(0,9),r.slice(0,9))
+      for(const row of [active,fast.b.find(q=>q[0]===r[0]),farRows[j]]){
+        assert.deepEqual(row[12]??passageStep(row),r[10])
+      }
       assert.deepEqual(fast.b.find(q=>q[0]===r[0]),active)
+      if(passageStep(active)){
+        const copy=fast.b.find(q=>q[0]===r[0])
+        copy[1][0]++
+        assert.equal(passageStep(copy),undefined)
+      }
       for(const k of [0,1,2,3,4,6,7,8])assert.deepEqual(farRows[j][k],r[k])
       const [cells,support,tone,count,mm]=evidence[j]
       assert(cells>=22&&support>=970&&tone>=500&&count>=4&&mm<=540*count)

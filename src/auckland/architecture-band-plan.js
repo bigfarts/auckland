@@ -21,11 +21,14 @@ export function applyBands(i,j,list){
   const source=new Map(list.map((r,k)=>[r[0],k]))
   for(const q of page.plans){
     const r=list[source.get(q.id)]
-    if(!r||structureStamp(r)!==q.before||JSON.stringify(r.slice(2))!==JSON.stringify(q.original))return
+    if(!r||structureStamp(r)!==q.before)return
+    const fields=JSON.stringify(r.slice(2))
+    if(fields!==JSON.stringify(q.original)&&(!q.coarse||fields!==JSON.stringify(q.coarse)))return
   }
-  for(const [id,digest] of page.drop){
+  for(const [id,digest,fields] of page.drop){
     const r=list[source.get(id)]
     if(!r||structureStamp(r)!==digest||r[6]!==9||r.slice(9).some(q=>q?.length))return
+    if(fields&&JSON.stringify(r.slice(2))!==JSON.stringify(fields))return
   }
   for(const q of page.plans){
     const r=q.r.slice()
@@ -41,6 +44,7 @@ export function applyBands(i,j,list){
 function registeredWalls(raw){
   const q=rows.get(raw[0])
   if(!q||raw[1]!==q.before)return raw
+  if(q.surface)return [q.id,q.stamp,...q.owner,q.surface]
   return [q.id,q.stamp,...q.owner,q.links.map(([i,...edge])=>edge.concat(raw[5][i].slice(4)))]
 }
 

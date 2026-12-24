@@ -300,7 +300,9 @@ function building(b,s,r){
     const surface=e.tier??height
     const eave=domestic?edgeLevel(e,surface)-base:wall
     const rows=domestic&&(bands||tiers||eave>wallDm*.1+1.37)?Math.max(1,Math.round(eave/3.098)):floors
-    b.wall(e,base,0,eave,p,p.podium,rows,under==null?-6.86:.039)
+    if(e.suspended!=null)b.wall(e,base,e.suspended,eave,p,p.podium,
+      Math.max(1,Math.round((eave-e.suspended)/3.098)),e.suspended)
+    else b.wall(e,base,0,eave,p,p.podium,rows,under==null?-6.86:.039)
     if(surface.style)fascia(b,e,base+eave,surface,p.body,p.trim,false)
   }
   if(cap)for(const e of height.setback.walls){

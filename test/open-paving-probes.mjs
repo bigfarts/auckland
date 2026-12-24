@@ -54,6 +54,7 @@ function course(s,r,road,minLength,extra){
     const [x,z,u,v,a]=legs.find(q=>t<=q[5])??legs.at(-1)
     return [x+(t-a)*u+w*v,z+(t-a)*v-w*u]
   }
+  if(!r)return {at,from:0,to:length}
   const cuts=[]
   let open=null
   for(let t=0;t<length;t+=.065){
@@ -79,7 +80,8 @@ export function walkingProbe(world,area){
     const {at,from,to}=course(s,r,road,minLength,extra)
     area(...at((from+to)*.5),235)
     app.groups.clear()
-    const {a,b,c,d}=pathBounds(r[1],.1,s.x,s.z)
+    const {a,b,c,d}=r?pathBounds(r[1],.1,s.x,s.z):pathBounds(road[7],.05,s.x,s.z)
+    const id=r?.[0]??road[0]
     const cars=[],trees=[]
     for(let i=Math.floor((a-7)/60);i<=Math.floor((c+7)/60);i++)
       for(let j=Math.floor((b-7)/60);j<=Math.floor((d+7)/60);j++){
@@ -94,25 +96,28 @@ export function walkingProbe(world,area){
     app.reindex=true
     app.apply(1)
     // Sample just beyond both old walls, at the centre and on either side.
-    for(const side of [-.38,0,.38])for(const sign of [-1,1]){
+    // A whole clip follows the actual centreline to both endpoints.
+    const sides=r?[-.38,0,.38]:[0]
+    for(const side of sides)for(const sign of [-1,1]){
       let prior=null
       for(let d=0;d<=to-from+2*extra;d+=.152){
         const [x,z]=at(sign<0?to+extra-d:from-extra+d,side)
         const [u,v]=toVilla(x,z),floor=app.floor(u,v,prior)
         if(prior!=null){
-          assert(!app.blocked(u,v,prior),'Blocked lane '+[r[0],x,z])
+          assert(!app.blocked(u,v,prior),'Blocked lane '+[id,x,z])
           maxStep=Math.max(maxStep,Math.abs(floor-prior))
         }
         eye.x=u;eye.z=v;prior=floor
         for(const [,,xx,,zz,yaw] of cars){
           const c=Math.cos(yaw),s=Math.sin(yaw),dx=x-xx,dz=z-zz
-          assert(Math.abs(dx*c-dz*s)>=1.03||Math.abs(dx*s+dz*c)>=2.45,'Parked car '+r[0])
+          assert(Math.abs(dx*c-dz*s)>=1.03||Math.abs(dx*s+dz*c)>=2.45,'Parked car '+id)
         }
-        for(const t of trees)assert(Math.hypot(t.x-x,t.z-z)>=.53,'Trunk '+r[0])
+        for(const t of trees)assert(Math.hypot(t.x-x,t.z-z)>=.53,'Trunk '+id)
         probes++
       }
     }
     metres+=to-from
   }
-  return {walk,stats:()=>({probes,metres,maxStep})}
+  const fullRoute=(s,road)=>walk(s,null,road,0,0)
+  return {walk,fullRoute,stats:()=>({probes,metres,maxStep})}
 }

@@ -1,0 +1,112 @@
+"""Refine the planes in house-frontages.json from local 2024 NZTM LAS tiles.
+
+Run from the project root. See house-frontages.md for input licensing and
+the limits of same-flight checks. No point clouds go in the viewer.
+"""
+import argparse
+import importlib
+import json
+from pathlib import Path
+
+import numpy as np
+from scipy.optimize import least_squares
+from shapely import Polygon, contains_xy
+
+
+def surface(roofs, u, w):
+    heights, facets = [], []
+    for (l, r, a, d), planes in roofs:
+        h = np.array([z+b*u+c*w for z,b,c in planes])
+        visible = (l <= u) & (u <= r) & (a <= w) & (w <= d)
+        heights.append(np.where(visible, h.min(axis=0), -np.inf))
+        facets.append(h.argmin(axis=0))
+    return np.max(heights, axis=0), np.argmax(heights, axis=0), facets
+
+
+def fit(row, points):
+    # The older garage must be clear at grade before the porch can
+    # become walkable. Require the actual ground class in the old ring.
+    if row.get('clear'):
+        pad = Polygon(row['clear']['ring']).buffer(-.15)
+        q = points[contains_xy(pad,points[:,0],points[:,1])]
+        ground = q[q[:,3]==2,2]
+        assert len(ground)>=200 and len(ground)>.72*len(q)
+        # A narrow line of elevated hits survives at the porch beside
+        # the drive. It must not extend across the old roof. Class 18
+        # (high noise) cannot establish an occupied building.
+        roof = q[(q[:,2] > np.median(ground)+.58)&(q[:,3]!=18)]
+        if len(roof):
+            x,z,c,s = row['base']
+            u = (roof[:,0]-x)*c+(roof[:,1]-z)*s
+            assert len(roof)<len(q)*.08 and np.ptp(u)<.81 and u.min()>-3.5
+        core = q[contains_xy(pad.buffer(-.35),q[:,0],q[:,1])]
+        assert len(core)>120 and np.quantile(core[:,2],.95)-np.median(ground)<.35
+        print('clear site', row['clear']['id'], len(ground), 'of', len(q))
+    x, z, c, s = row['base']
+    A = np.array([[c,s],[s,-c]])
+    sub = points[np.sum((points[:,:2]-[x,z])**2, axis=1) < 30**2]
+    u, w = ((sub[:,:2]-[x,z]) @ A).T
+    y = sub[:,2]-row['datum']
+    mask = (sub[:,3]==6) & (sub[:,4]==1)
+    u, w, y = u[mask], w[mask], y[mask]
+    roofs = row['roofs']
+    # Choose one group of contiguous 70 cm squares as a consistency check.
+    held = (np.floor(1.4*u)+np.floor(1.4*w)*2)%5 == 2
+    expected, block, part = surface(roofs,u,w)
+    for i, (_, planes) in enumerate(roofs):
+        for k, p in enumerate(planes):
+            # Keep sparse hips or low canopies at the interpreted pitch.
+            use = (block==i)&(part[i]==k)&(np.abs(expected-y)<.14)&~held
+            if use.sum()<90:
+                continue
+            M = np.asarray([np.ones(use.sum()),u[use],w[use]]).T
+            if np.linalg.cond(M)>210:
+                continue
+            def residual(b):
+                return M @ b-y[use]
+            sol = least_squares(residual,p,loss='cauchy',f_scale=.034)
+            if abs(M@(sol.x-p)).max()<.078:
+                planes[k] = sol.x.round(5).tolist()
+    actual = surface(roofs,u,w)[0]
+    footprint = Polygon(row['path'])
+    assert footprint.is_valid
+    inside = contains_xy(footprint.buffer(-.15),u,w)
+    assert np.isfinite(actual[inside]).all(), row['id']
+    check = held & inside
+    err = abs(actual[check]-y[check])
+    print(row['id'], 'interior check', check.sum(), 'median / P80 / P95 m',
+          np.round(np.quantile(err,[.5,.8,.95]),3), 'within 15cm', np.mean(err<.15).round(3))
+    assert len(err)>140 and np.quantile(err,.8)<.18
+    prior = row.get('flue')
+    if prior:
+        fx, fz, width, depth, rise = prior
+        a, b = ([fx,fz]-np.array([x,z])) @ A
+        # A high isolated classification or an offset object is ambiguous.
+        # Require that even the highest pulse near the suspected stack is
+        # well below the old cap, and lies directly on the registered roof.
+        nearby = ((u-a)**2+(w-b)**2 < (width**2+depth**2)*.34)
+        deltas = y[nearby]-actual[nearby]
+        print('old stack', nearby.sum(), 'highest excess', round(deltas.max(),3))
+        assert nearby.sum()>=6 and deltas.max()<min(.24,rise*.4)
+    xx, zz = (np.stack([u[check],w[check]],axis=1) @ A.T + [x,z]).T
+    return np.column_stack([xx,zz,y[check]+row['datum'],actual[check]+row['datum']]).round(5).tolist()
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('out',type=Path)
+    ap.add_argument('las',type=Path,nargs='+')
+    args = ap.parse_args()
+    args.out.mkdir(parents=True,exist_ok=True)
+    rows = json.loads(Path(__file__).with_suffix('.json').read_text())
+    centre = np.array([-9157,-529])
+    samples = importlib.import_module('terrace-bands').samples
+    pts = np.concatenate([samples(f,centre,np.eye(2)) for f in args.las])
+    pts[:,:2] += centre
+    tests = {row['id']:fit(row,pts) for row in rows}
+    for name,o in [('frontage-checks',tests),('frontages',rows)]:
+        (args.out/(name+'.json')).write_text(json.dumps(o,separators=(',',':'))+'\n')
+
+
+if __name__=='__main__':
+    main()

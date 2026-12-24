@@ -6,7 +6,7 @@ import {renewedPages} from './architecture-renewed-data.js'
 import {residualPages} from './architecture-residual-data.js'
 import {neighboursPages} from './architecture-neighbours-data.js'
 import {passagePages} from './architecture-passage-data.js'
-import {passageStamp} from './architecture-passage-stamp.js'
+import {passageStamp,bindPassageStep} from './architecture-passage-stamp.js'
 import {applyFlatSheds} from './architecture-eaves.js'
 import {structureStamp} from './architecture-plan-stamp.js'
 import {shapeHash} from './architecture-clearance.js'
@@ -90,8 +90,7 @@ function replaceSites(rows,data,objects){
     }
     for(const [id] of previous)replacements.set(id,[])
     const group=houses.map((r,index)=>{
-      const q=r.slice(0,9)
-      q[1]=q[1].slice()
+      const q=copyPlan(r)
       // A page of standalone fits can contain several unrelated sites.
       if(Array.isArray(recent)?recent[index]:recent)developments.add(q)
       return q
@@ -111,11 +110,19 @@ function replaceSites(rows,data,objects){
   for(const r of result)rows.push(r)
 }
 
-function distant(r){
+function copyPlan(r){
   const q=r.slice(0,9)
+  q[1]=q[1].slice()
+  const profile=r[10]
+  if(profile?.length===6)q.push('',[],[],profile.slice())
+  if(profile?.length===5)bindPassageStep(q,profile)
+  return q
+}
+
+function distant(r){
+  const q=copyPlan(r)
   const [tone,...paint]=r[9]
   q[5]=tone
-  q[1]=q[1].slice()
   if(paint.length)q[9]=paint
   return q
 }

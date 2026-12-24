@@ -1,6 +1,7 @@
 // Continuous planar bands share an outside ring and internal party lines.
 // A ridge may run across the narrow dimension of just one dwelling. Never
 // choose the orientation of an entire block from its longest edge.
+import {wingRoof} from './architecture-wing-roof.js'
 import {crossRoof} from './architecture-cross-roof.js'
 
 const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2]
@@ -49,6 +50,7 @@ function covers(plate,x,z){
 // Door calipers, ground contacts and the rendered surface all evaluate
 // the same planes. Either side of a shared line can have its own eave.
 export function bandRoof(b,group,s,outline,lines,colour){
+  if(group.sections)return wingRoof(b,group,lines,colour)
   if(group.cross)return crossRoof(b,group,lines,colour)
   const {extra,wing,edge,joint}=group
   const points=outline.slice()
@@ -83,6 +85,7 @@ export function bandRoof(b,group,s,outline,lines,colour){
 }
 
 export function closeBands(b,roof,paint){
+  if(roof.join)return roof.join(b,paint)
   const {plates,points,joint}=roof
   for(const [i,j,a,d] of joint){
     const [x,z]=points[a],[u,v]=points[d]

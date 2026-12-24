@@ -1,6 +1,7 @@
 // Small page-local records fitted to measured jumps in the LINZ surface.
 // Decode only pages in use. In particular, do not unpack the entire
 // survey in every worker at startup.
+import {passageStep} from './architecture-passage-stamp.js'
 import {wingPages} from './architecture-wing-data.js'
 import {splitPages} from './architecture-split-data.js'
 import {pitchStamp} from './architecture-hips.js'
@@ -77,12 +78,14 @@ export function tierStamp(outline,s){
 export function tierRecord(m,outline){
   const s=m.s
   if(!s)return
+  const r=m.r
+  const seam=r[0]<0&&passageStep(r)
+  if(seam)return splitProfile([r[0],0,r[2],tierStamp(outline,s),null,null,r[6],r[7],r[8],...seam])
   // The survey verifier passes a page of proposed records while it
   // checks existing doorways. Runtime pages use the compiled layer.
   const q=(s.tierRecords??tierRows(s.x/1200,s.z/1200))?.get(m.r[0])
   if(!q||q.base!==m.r[2]||tierStamp(outline,s)!==q.stamp)return
   if(q.original!=null&&packed.get(m.r)!==q.packed){
-    const r=m.r
     if(r[10]?.length||r[11]?.length||r[14]?.length||pitchStamp(r)!==q.original)return
   }
   return q

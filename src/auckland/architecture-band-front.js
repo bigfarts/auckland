@@ -1,5 +1,6 @@
-// Wall layout for connected terraces with registered photographs. Opposite
+// Wall layout for houses and terraces with registered photographs. Opposite
 // elevations are deliberately kept separate from the photographed record.
+import {wingFittings,downpipes} from './architecture-wing-fittings.js'
 import {shade} from '../mesh.js'
 import {bandRoof,closeBands} from './architecture-band-roof.js'
 import {rectangle,reveal,bandLight,leaf} from './architecture-band-joinery.js'
@@ -41,7 +42,7 @@ function strip(b,p,l,r,a,c,d,f,tone=p.body,z=0){
   if(p.lower&&Math.min(a,c)<p.lower.top){
     const {top,body}=p.lower
     const upper={...p,lower:null}
-    strip(b,upper,l,r,a,c,Math.min(d,top),Math.min(f,top),body,z)
+    strip(b,p.lower.paint??upper,l,r,a,c,Math.min(d,top),Math.min(f,top),body,z)
     if(Math.max(d,f)>top)strip(b,upper,l,r,top,top,d,f,tone,z)
     return
   }
@@ -58,6 +59,10 @@ function strip(b,p,l,r,a,c,d,f,tone=p.body,z=0){
       return weatherboards(b,p,l,r,a,d,f,tone)
     const {first,span}=gableCourse(p)
     uv.splice(0,8,first+a/span,l/2.4,first+c/span,r/2.4,first+f/span,r/2.4,first+d/span,l/2.4)
+  }
+  if(!p.brick&&p.material==='batten'&&p.wallCourse){
+    const repeat=.135/p.wallCourse
+    for(let i=0;i<uv.length;i+=2)uv[i]*=repeat
   }
   b.face(material,tone,[l,a,z],[r,c,z],[r,f,z],[l,d,z],uv)
 }
@@ -196,12 +201,16 @@ function details(b,p,e,row,layout,grade,base,cuts,top){
       Q.l=o.post!=null?-e.w/2:Math.max(Q.l,-e.w/2)
       cuts.push(Q)
     }
-    for(const data of o.windows){
+    if(e.registeredWing)wingFittings(b,p,o,x,e.w,cuts,top,grade)
+    const lights=o.secondary?[...o.windows,...o.secondary]:o.windows
+    for(const [i,data] of lights.entries()){
       const q=sill(data,x,y)
+      if(o.tilt?.[i])q.vented=o.tilt[i]
       if(Q&&q.a>=Q.a&&q.d<=Q.d)inside.push(q)
       else{
         cuts.push(q)
-        bandLight(b,p,q)
+        const finish=p.lower?.paint&&q.c<=p.lower.top+.011?p.lower.paint:p
+        bandLight(b,finish,q)
       }
     }
     for(const band of o.bands||[]){
@@ -269,6 +278,9 @@ export function bandResidence(b,m,group,layout,p,outline,lines,base){
     period:'terrace',eraStyle:'recent',frame:0x2a2c2b,old:false,cottage:false,bungalow:false}
   if(group.cross)Object.assign(trims,{material:'plaster',body:group.cross.unseen,brick:false,
     frame:0xd7d5cb,trim:0xdfdbce,old:false})
+  const section=group.sections
+  if(section)Object.assign(trims,brick,{trim:section.trim,frame:section.frame,brick:brick.brick,
+    material:brick.material,period:'modern',eraStyle:'recent',old:false})
   closeBands(b,roof,trims.body)
   const site=new Map(group.trace)
   // Side eaves only mitre into the same volume. The lower side of a
@@ -282,20 +294,36 @@ export function bandResidence(b,m,group,layout,p,outline,lines,base){
     }
   }
   const tones=new Map()
+  let observedFront
   for(const e of lines){
     const wall=observed&&sideFinish(observed,e,trims)?.wall
-    if(wall)tones.set(e.tier,wall)
+    if(wall){
+      tones.set(e.tier,wall)
+      observedFront??=wall
+    }
   }
   for(const [j,e] of lines.entries()){
     if(e.bandFace===-1)continue
     const h=e.tier,{w,nx,nz,cx,cz}=e
-    const tone=observed&&sideFinish(observed,e,trims)?.wall||tones.get(h)||trims
+    const tone=observed&&sideFinish(observed,e,trims)?.wall||tones.get(h)||(section&&observedFront)||trims
     const paint={...tone,roomSalt:p.salt+67*j}
+    if(section){
+      e.registeredWing=true
+      paint.aluminium=true
+      const first=paint.claddingBands?.[0]
+      if(first?.upper){
+        const low={...paint,...first.paint,roomSalt:paint.roomSalt}
+        Object.assign(paint,first.upper.paint,{roomSalt:paint.roomSalt})
+        paint.lower={body:low.body,top:first.upper.line,paint:low}
+      }
+    }
     const grade=(x,z)=>b.ground(cx+x*nz+z*nx,cz-x*nx+z*nz)-base
     const foot=terrainBand(grade,w,null,b.level).foot
     const top=t=>h(cx+t*nz,cz-t*nx)-base
     const high=edgeLevel(e,h)-base
-    const points=h.bends(e).slice(1,-1).map(t=>(t-.5)*w)
+    const l=-w/2-(e.suspendStart?.[0]??0),r=w/2+(e.suspendEnd?.[0]??0)
+    const full=e.suspendStart||e.suspendEnd?{x:cx+l*nz,z:cz-l*nx,u:cx+r*nz,v:cz-r*nx}:e
+    const points=h.bends(full).slice(1,-1).map(t=>l+t*(r-l))
     const row=site.get(j)
     const next=site.get((j+1)%lines.length)?.[0]
     const cuts=[]
@@ -308,7 +336,16 @@ export function bandResidence(b,m,group,layout,p,outline,lines,base){
         const [, ,a,c,d]=next.recess,y=next.y*.01-base
         cuts.push({l:w*.5-d*.01,r:w*.5,a:y+a*.01,c:y+c*.01,d:y+c*.01})
       }
-      elevation(b,paint,-w/2,w/2,foot,top,points,cuts)
+      if(e.suspendStart){
+        const [,c]=e.suspendStart
+        cuts.push({l,r:-w/2,a:foot,c,d:c})
+      }
+      if(e.suspendEnd){
+        const [,c,d=c]=e.suspendEnd
+        cuts.push({l:w/2,r,a:foot,c,d})
+      }
+      elevation(b,paint,l,r,foot,top,points,cuts)
+      if(section)downpipes(b,paint,section.pipes,j,w,top,grade)
       if(group.cross&&cuts.length&&b.level<2){
         // Recesses are opaque rooms. Stop thin rays around an aluminium
         // frame from projecting its silhouette onto the opposite return.
@@ -316,6 +353,6 @@ export function bandResidence(b,m,group,layout,p,outline,lines,base){
       }
     })
     const over=h.spine ? .296:e.bandFace===0?.159:.103
-    if(b.level<2&&!group.cross)fascia(b,e,h.peak+.12,h,paint.body,steel,true,false,'archBrick',over,paint)
+    if(b.level<2&&!group.cross&&!section)fascia(b,e,h.peak+.12,h,paint.body,steel,true,false,'archBrick',over,paint)
   }
 }

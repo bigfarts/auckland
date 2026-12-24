@@ -1,9 +1,9 @@
 # Buildings at mapped street crossings
 
-The [reviewed sites](street-replacements.json) cover 32 street and path
-crossings on 23 walking sheets. Thirty-four 2017 LINZ plans and three
-inferred shapes formerly occupied these sites. Twenty-three sites retain
-34 separately mapped buildings. The remaining nine have paved access,
+The [reviewed sites](street-replacements.json) cover 44 street and path
+crossings on 24 walking sheets. Forty-six 2017 LINZ plans and three
+inferred shapes formerly occupied these sites. Thirty-two sites retain
+49 separately mapped buildings. The remaining twelve have paved access,
 parking or open verges in place of the older structures.
 
 ## Evidence and limits
@@ -25,23 +25,24 @@ is 75 mm, measured after replaying the original exterior simplification
 for two curved outlines. An inferred shape can only be retired as part of a reviewed
 group with overlapping current buildings. The checks protect address
 points, existing measured roofs, entrances, servicing information,
-previous registrations and adjacent structures. An open site also
-requires no OSM building near the archive shape, no address on the source sheet within
-80 cm of it, a through route and independent laser confirmation. No bridge,
-tunnel, covered route or address record was removed.
+previous registrations and adjacent structures. An open site requires
+no address on the source sheet within 80 cm of it, a through route and
+independent laser confirmation. Nine require an 80 cm buffer to all OSM
+buildings. The other three use the stricter lane transect and neighbouring
+building checks described below. No bridge, tunnel, covered route or address record was removed.
 
-The replacement rings use closed, mapped building ways. Each site's
-translation was selected on a decimetre grid within 2.4 m of the original
-geometry. Fit was measured by comparing the proposed union with 2024
-surface heights above terrain, excluding every fifth grid cell. The
+The replacement rings use closed, mapped building ways. Translations use a
+decimetre grid within 2.4 m of the original geometry, except at the
+independently checked gable on Gordon Alexander Lane. Fit was measured by
+comparing the proposed union with 2024 surface heights above terrain, excluding every fifth grid cell. The
 selected translation and its source IDs are retained in the review.
 Adjoining units move together. Where separately rounded party walls
 overlap by a sliver, the common return corner is included on both
 outlines within a half grid diagonal. The resulting plans cannot overlap.
 
-Checks on the changed area at replacement sites found 1,177 disagreement
-cells in the previous plans and 177 after fitting. The fitted roof
-envelopes have 0.199 m mean absolute error over 615 separate height
+Checks on the changed area at replacement sites found 1,488 disagreement
+cells in the previous plans and 227 after fitting. The fitted roof
+envelopes have 0.212 m mean absolute error over 772 separate height
 checks. These are screening results for accepted sites. Control cells
 participated in selection and the figures cannot be extrapolated to
 unreviewed buildings. The surfaces, photography and mapping have
@@ -81,7 +82,80 @@ ring error. The final field records the SHA-256 of the native blocks
 in the [estate survey](estate_grounds.py) order. On a bridge approach
 it includes the adjacent sheet, duplicate clip stamp, raised way and
 stamp, and a digest of the adjoining address records. The cached
-outlines.json must contain all 34 historical IDs.
+outlines.json must contain all 46 historical IDs.
+
+## Through lanes
+
+After reviewing individual crossings, the follow-up traced both directions
+to the end of each signed road clip on Whakaute Lane, Orona Way, Ngakau
+Aroha Lane, Mioweka Lane and Hapori Whānui Lane. The full-length tests
+use the centreline. The other tracks remain local to former walls.
+The two Ngakau Aroha clips overlap. The home straddling their sheet edge
+is emitted once, on its centroid sheet. The offline survey checks plans,
+addresses, access and the duplicate road on the adjoining sheet.
+
+Whakaute Lane has returns above parked vehicles and trees on the north
+side. Across two old lots just 24 of 45 cells within one metre of the
+centreline are at ground level. The native aerial shows the passage on
+the south side. A 1.3 m strip offset 1.5 m inside the same carriageway
+has 30 of 31 cells within 35 cm of ground and none above two metres.
+Both sites require replacement roofs and the original transect statistics.
+The eastern elbow has a very tight clearance by a different building.
+The test only certifies a 22 cm radius along that line.
+
+The [roof fit](street_roofs.py) reuses the tier survey to check both
+orientations for a gable or slope. A height discontinuity above 1.25 m
+can also divide the footprint into two adjoining roofs. The wall must
+span the footprint with at least 1.1 m vertical separation along its
+sampled length. Two lower returns are represented this way. A single
+cut approximates an irregular step around an attached garage. No extra
+building or address is created. All roof profiles are checked against
+the same samples at walking and skyline distances.
+
+Native 7.5 cm images show asphalt through the former shed on Hapori
+Whānui Lane and a concrete junction on Ngakau Aroha Lane. All 25 route
+cells are within four centimetres of terrain. Both sites must pass the
+[open lane](street_openings.py) laser and nearby-way checks. The latter
+junction has two bordering residential ways, occupying under 3% of the
+historical outline in total.
+
+For these lanes the optional last field is an object. Its native entry
+is the hash of the native photo blocks. The strip entry preserves the
+original central count, ground-level count and peak in mm. The ground
+and owners entries use the [street openings](street-openings.md) laser
+statistics and neighbouring building IDs. The adjacent entry gives the
+adjoining key and route stamp. The roof and full flags request the
+measured pitch fit and full-clip walk respectively.
+
+## Local image displacement and isolated returns
+
+The gable beside Gordon Alexander Lane illustrates a limit of aerial
+evidence. All four mapped eaves agree with lines in the native photo,
+but just 39 of the 73 surface cells in that position are high enough to
+be a building. A common displacement of 3.7 m east and 20 cm south
+fits the laser heights of nine surrounding mapped dwellings. On those
+controls the fraction above 2.15 m rises from 463 of 653 to 648 of 649
+cells. All nine improve independently. None of the control houses move
+in the viewer. The signed shift applies only to the missing gable,
+where the new height model differs from eight withheld laser cells by
+41 mm on average. Colour uses the photographed location. The adjacent
+address remains inside the registered plan. The cause of the local
+difference between photography and measured heights is uncertain.
+
+The `controls` field gives the OSM IDs and total and elevated cell
+counts before and after translation. The `edges` field records the native edge
+strength and offset in metres multiplied by 10,000, in polygon order.
+The check requires the same native image blocks for the historical
+site and proposed roof.
+
+The old house on Mirahau Way partly occupied a concrete parking court.
+All eight centre strip cells are within 17 mm of ground. The only two
+isolated tall samples match an upright and shadow visible in the native
+photography. The `post` entry preserves their cell indices and heights
+above terrain in millimetres. The remaining tall return connects to the
+adjacent roof. The correction leaves street furniture and parking to
+the existing street survey. Both reviewed lane clips are walked in
+full in the regression test.
 
 ## Sources
 
@@ -114,8 +188,8 @@ Set BASELINE to the viewer before the street replacements, including
 its original Auckland-data and vendor directories. SURVEY contains the
 one-metre dem and dsm files. WORK is a separate writable cache. The
 Python command expects cached outlines.json and native TIFF blocks.
-On first use pass --download-bytes 12000000 to allow one LINZ outline
-query and up to 12 MB of missing public aerial blocks. A later revision
+On first use pass --download-bytes 20000000 to allow one LINZ outline
+query and up to 20 MB of missing public aerial blocks. A later revision
 of either source can fail the evidence checks.
 
 ```sh

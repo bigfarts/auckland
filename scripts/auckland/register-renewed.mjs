@@ -118,6 +118,9 @@ function appearance(s,r,recent){
     const p=finishes(m,period,paint[0],true)
     paint.push(p.body,p.salt,p.period==='villa'?11:p.brick?15:p.bungalow?13:12)
   })
+  // Keep palette position 9 for existing proposals. A measured street
+  // roof, where supplied, travels in the next field.
+  if(passages&&r[9])return [...r.slice(0,9),paint,r[9]]
   return [...r,paint]
 }
 

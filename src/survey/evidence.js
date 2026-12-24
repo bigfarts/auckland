@@ -8,8 +8,13 @@ import {bandPages} from '../auckland/architecture-band-index.js'
 const states=['sparse','low','mixed','volume','edges']
 const matches=['unknown','invalid','different','close']
 const shapes=['modelled','fitted','stepped']
+// Older records store an upper row directly. Later records separate
+// the upper and lower lights and may contain just one of the two.
+function lights(row){
+  return Array.isArray(row)?row.length:(row?.upper?.length??0)+(row?.ground?.length??0)
+}
 const wallTable=new Map(observedFaces.map(([id,stamp,,,,rows])=>[id,{
-  stamp,walls:rows.length,windows:rows.reduce((n,a)=>n+(a[5]?.length||0),0)
+  stamp,walls:rows.length,windows:rows.reduce((n,a)=>n+lights(a[5]),0)
 }]))
 for(const page of Object.values(bandPages))for(const plan of page.plans){
   const observation=wallTable.get(plan.id)

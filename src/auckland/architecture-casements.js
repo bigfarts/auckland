@@ -49,8 +49,8 @@ function weatherSill(b,win,trim,framed){
 function surrounds(b,p,win,old,back,tint){
   const {l,r,a,c}=win
   const trim=old?p.trim:p.frame,classic=p.period==='villa'||p.cottage
-  const framed=old||p.material==='siding'
-  const width=old?.112:framed?.077:p.brick?.032:.042
+  const framed=old||!p.aluminium&&p.material==='siding'
+  const width=old?.112:framed?.077:p.aluminium?.023:p.brick?.032:.042
   const z=old?.086:framed?.061:.042
   // The lining and the back edge of the moulding or weather flange
   // must meet exactly. Overlapping returns shimmer in oblique views.
@@ -322,7 +322,7 @@ function framedLight(b,p,win,z){
   const parts=sash?[0,1]:partition(p,win)
   const meeting=win.panes?null:win.transom??((sliding||h<.721||p.modern&&p.salt%3!==0)?null:sash?.5:
     p.bungalow?.721:colonial?.5:postwar?.678:wood?.698:.751)
-  const bar=wood?.062:.046
+  const bar=wood?.062:p.aluminium?.034:.046
   const s=bar*.5
   const X=t=>x+w*(t-.5),Y=t=>y+h*(t-.5)
   const tilt=!compact&&!colonial&&meeting&&h>1.206&&seed>.696&&(!win.transom||h*(1-meeting)<.617)
@@ -346,6 +346,15 @@ function framedLight(b,p,win,z){
     const v=Y(t)
     glazingBar(b,false,v,s,l,r,z,.051,frame,wood?putty:seal,t?-1:1)
   }
+  // A photographed top-hung light can be on either side of a post.
+  // Its lower edge follows the actual transom, including low kick panels.
+  if(win.vented&&!compact){
+    const low=win.rails?.[0]??Y(0)
+    for(const k of win.vented){
+      fanlight(b,X(parts[k])+s,X(parts[k+1])-s,low+s,Y(1)-s,z+.039,
+        tint,frame,[parts[k],(low-Y(0))/h,parts[k+1],1],.127)
+    }
+  }
   if(win.rails){
     for(const at of win.rails){
       if(compact)front(b,l,r,at-s,at+s,z+.044,frame,[.748,.748,.976,.976])
@@ -353,6 +362,7 @@ function framedLight(b,p,win,z){
     }
     return
   }
+  if(win.vented)return
   if(meeting){
     // On a ranch picture-window the upper lights pivot independently
     // at both ends. Leave the large fixed pane in the centre unbroken.
@@ -435,7 +445,7 @@ export function recessedWindow(b,p,win){
   const classic=p.period==='villa'||p.cottage
   const old=classic||p.bungalow
   const tint=old?p.trim:p.brick?p.body:p.frame
-  const z=classic?-.167:p.brick?-.149:p.modern?-.118:-.083
+  const z=classic?-.167:p.aluminium?(p.brick?-.102:-.064):p.brick?-.149:p.modern?-.118:-.083
   if(b.level&&win.compact)return foldedLight(b,p,win,z,old)
   if(win.compact)return sideLight(b,p,win,z,old)
   surrounds(b,p,win,old,z-.049,tint)

@@ -4,6 +4,18 @@
 import {laneStamp,structureStamp} from './architecture-plan-stamp.js'
 import {pathBounds} from './world-math.js'
 
+// An upper and lower wing can belong to one continuous mapped house.
+// Bind the split to the actual survey row, including the separately
+// checked skyline row. It cannot survive a replacement of the plan.
+const steps=new WeakMap()
+export function bindPassageStep(r,profile){
+  steps.set(r,{stamp:structureStamp(r),profile})
+}
+export function passageStep(r){
+  const q=steps.get(r)
+  return q&&q.stamp===structureStamp(r)?q.profile:undefined
+}
+
 export function passageStamp(objects,old,incoming,[way,digest]){
   if(!objects.r?.some(r=>r[0]===way&&r[6]&&!(r[4]&14)&&laneStamp(r)===digest))return
   let l=Infinity,t=Infinity,u=-Infinity,v=-Infinity
