@@ -3,7 +3,8 @@
 // sealed cut ends only where a drawn ridge reaches a gable.
 import assert from 'node:assert/strict'
 import {district} from './district.mjs'
-import {fold} from '../src/auckland/architecture-crimp.js'
+import {rakeBoards} from '../src/auckland/architecture-gables.js'
+import {fold,vergeCap} from '../src/auckland/architecture-crimp.js'
 import {corners,edges,roof,fascia,edgeLevel,eaveDrop,housePeak,houseWall} from '../src/auckland/roofs.js'
 
 const unit=[[0,0],[0,8],[16,8],[16,0]]
@@ -12,7 +13,7 @@ function normal(a,b,c){
   return [u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]]
 }
 const dist=(a,d)=>Math.hypot(...a.map((v,k)=>v-d[k]))
-const stats={roofs:0,lips:0,gap:0,deep:0,metal:0,sockets:0,plain:0,measured:0}
+const stats={roofs:0,lips:0,gap:0,deep:0,metal:0,sockets:0,plain:0,measured:0,rakes:0,rakeTriangles:0}
 function profile(level,w,fall){
   const strips=[]
   const b={level,face(mat,tone,a,d,c,f){
@@ -49,7 +50,7 @@ function gable({skin,level,style=2,survey=null,over=.392,erase=false}){
     const end=k*(x+z)>8?1:-1
     for(const [x,y,z] of [a,d,c]){
       const axis=k*(x-16904+z+32327)
-      assert(Math.abs(axis-(end>0?16+over:-over))<1e-5,'Socket crosses the barge')
+      assert(Math.abs(axis-(end>0?16+over:-over)-end*.009)<1e-5,'Socket needs a proud edge')
       assert(y>4.45&&y<4.72)
     }
     const [u,,v]=normal(a,d,c)
@@ -71,6 +72,42 @@ for(const level of [0,1,2])for(const skin of ['roof','panTiles']){
   for(const style of [0,1,3])gable({level,skin,style})
 }
 
+// An off-axis ridge should finish parallel to the actual fascia. A
+// coplanar stop flickers, a square cut across the ridge crosses it.
+for(const tile of [false,true])for(const level of [0,1]){
+  const h=Object.assign(x=>4-.31*Math.abs(x),{style:2,eaveCover:{},flashing:1})
+  let ends=0
+  const b={level,face(mat,tone,a,d,c,f){
+    if(f)return
+    for(const [x,,z] of [a,d,c]){
+      const depth=(z-.4-.087*x)/Math.hypot(1,.087)
+      assert(Math.abs(depth-.009)<1e-7)
+    }
+    ends++
+  }}
+  fold(b,[0,4,-2],[0,4,0],tile,1,h)
+  vergeCap(b,{x:0,z:0,y:4,u:0,v:.4,outer:4},
+    {u:-1,v:.313,outer:3.69},{u:1,v:.487,outer:3.69},h)
+  assert.equal(ends,tile&&!level?5:1)
+}
+
+// Both edges at a mitre must agree, even for unequal slopes. The
+// distance perpendicular to the upper and lower cuts is constant.
+for(const [p,q] of [[.31,-.72],[-.4,.53],[1.17,-1.22]]){
+  const point=(u,outer)=>({u,v:0,outer,bottom:.198})
+  const a=point(-1,4-p),d=point(0,4),u=point(1,4+q)
+  const fronts=[]
+  const b={line(){assert.fail('Missing joint')},face(mat,tone,...v){
+    if(v.every(p=>Math.abs(p[2]-.0675)<1e-6))fronts.push(v)
+  }}
+  rakeBoards(b,{nx:0,nz:1},1,[{a,d},{a:d,d:u}])
+  assert.equal(fronts.length,2)
+  assert.deepEqual(fronts[0][1],fronts[1][0])
+  assert.deepEqual(fronts[0][2],fronts[1][3])
+  const [x,y]=fronts[0][1],[i,j]=fronts[0][2]
+  for(const slope of [p,q])assert(Math.abs((j-y-(i-x)*slope)/Math.hypot(1,slope)-.061)<1e-6)
+}
+
 const {get}=district()
 for(const key of ['-7_5','-3_2','3_-22','9_5','-1_-1','6_10','-9_2','11_4','-6_-24','12_10']){
   const s=get(key)
@@ -80,10 +117,17 @@ for(const key of ['-7_5','-3_2','3_-22','9_5','-1_-1','6_10','-9_2','11_4','-6_-
     const outline=corners(r[1],s),walls=edges(outline),lips=[]
     if(walls.length<3)continue
     const level=count%2,skin=count%4<2?'roof':'panTiles'
-    let h
+    let h,wallLine
     const b={level,line(){},face(mat,tone,a,d,c,f,uv,ao){
       if(mat!=='paint')return
       if(h){
+        if(f&&!ao&&tone===0xb1a491){
+          assert.equal(level,0)
+          const [x,y,z]=normal(a,d,c),n=normal(a,c,f)
+          assert(x*n[0]+y*n[1]+z*n[2]>0,'Reversed rake')
+          if(x*wallLine.nx+z*wallLine.nz>.999*Math.hypot(x,y,z))stats.rakes++
+          stats.rakeTriangles+=2
+        }
         if(tone!==h.flashing||f)return
         assert(Math.hypot(...normal(a,d,c))>1e-7,'Degenerate stop')
         stats[!level&&skin==='panTiles'?'sockets':'metal']++
@@ -108,11 +152,15 @@ for(const key of ['-7_5','-3_2','3_-22','9_5','-1_-1','6_10','-9_2','11_4','-6_-
       }
     }
     const over=[.209,.392,.508][count%3]
-    for(const e of walls)fascia(b,e,edgeLevel(e,h),h,0x222222,0xb1a491,true,false,'plaster',over)
+    for(const e of walls){
+      wallLine=e
+      fascia(b,e,edgeLevel(e,h),h,0x222222,0xb1a491,true,false,'plaster',over)
+    }
     stats.roofs++
     if(++count>=125&&!process.argv.includes('--all'))break
   }
 }
+assert(stats.rakes>50&&stats.rakeTriangles<=stats.rakes*10)
 assert(stats.metal&&stats.sockets&&stats.plain&&stats.measured)
 assert(stats.lips>15000&&stats.gap<stats.lips*.02&&stats.deep<stats.lips*.03)
 console.log(stats)

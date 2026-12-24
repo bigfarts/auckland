@@ -10,7 +10,7 @@ import {tierRecord,tierHeight} from './architecture-tier-plan.js'
 import {clamp} from './world.js'
 import {fold,flashing,vergeCap} from './architecture-crimp.js'
 import {measuredHeight,measuredRoof,pitchedEave} from './architecture-ridges.js'
-import {gableLaps} from './architecture-gables.js'
+import {gableLaps,rakeBoards} from './architecture-gables.js'
 import {rimPoint,lintelReturn} from './architecture-lintels.js'
 import {gutterRun,catchment} from './architecture-spouting.js'
 import {nativeProjection} from './architecture-native.js'
@@ -291,7 +291,7 @@ export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth
     return point
   }
   const pitched=enable&&!flat&&over>.16&&h.eaveCover
-  let a=at(0),previous
+  let a=at(0),previous,rakes
   for(let i=1;i<split.length;i++){
     const d=at(i)
     if(a.y>y+.001||d.y>y+.001){
@@ -333,6 +333,9 @@ export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth
         const gutter=water?catchment(a,d,header):dh<.126&&(!header||dh<(split[i]-split[i-1])*w*.065)
         if(gutter){
           gutterRun(b,e,a,d,i===1,i+1===split.length,h.flashing,!!home,water)
+        }else if(!b.level&&split.length>2&&over>.16&&!header&&!heads?.length&&!tapered){
+          rakes??=[]
+          rakes.push({a,d})
         }else if(!b.level){
           // Keep the cover strip within the shallower fascia board.
           const size=Math.min(tapered?.036:.061,.67*Math.min(a.bottom,d.bottom))
@@ -345,4 +348,5 @@ export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth
     previous=a
     a=d
   }
+  if(rakes)rakeBoards(b,e,trim,rakes)
 }

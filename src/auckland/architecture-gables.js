@@ -235,3 +235,44 @@ export function barge(b,e,skin,low,p,head,secondary=false){
     if(!b.level)b.line(x,H-.548,.057,x,H-.302,.323,.066,.08,p.trim)
   }
 }
+
+// Cut matching ends in the plane of the bargeboard. Two square-cut
+// lengths overlap below the apex and leave a V-shaped hole above it.
+// Keep the existing cuts elsewhere, including shortened door returns.
+export function rakeBoards(b,e,trim,runs){
+  const {nx,nz}=e
+  const section=(q,t,u)=>{
+    const at=(side,depth)=>[q.u+side*t*nz+depth*nx,q.outer-q.bottom*.56+side*u,
+      q.v-side*t*nx+depth*nz]
+    return [at(-1,.0675),at(1,.0675),at(1,-.0055),at(-1,-.0055)]
+  }
+  let prev
+  for(const run of runs){
+    const {a,d}=run
+    const x=d.u-a.u,z=d.v-a.v,y=d.outer-a.outer
+    const w=x*nz-z*nx
+    if(w<.12||Math.abs(y)>w*1.25||Math.abs(nx*x+nz*z)>.001){prev=null;continue}
+    const len=Math.hypot(w,y)
+    run.c=w/len;run.s=y/len
+    if(prev?.d===a){
+      const k=.0305/(1+prev.c*run.c+prev.s*run.s)
+      prev.right=run.left=section(a,-k*(prev.s+run.s),k*(prev.c+run.c))
+    }
+    prev=run
+  }
+  const face=(a,d,c,f)=>b.face('paint',trim,a,d,c,f)
+  for(const {a,d,c,s,left,right} of runs){
+    if(!left&&!right){
+      b.line(a.u+nx*.031,a.outer-a.bottom*.56,a.v+nz*.031,
+        d.u+nx*.031,d.outer-d.bottom*.56,d.v+nz*.031,.061,.073,trim)
+      continue
+    }
+    const l=left??section(a,-s*.0305,c*.0305),r=right??section(d,-s*.0305,c*.0305)
+    for(let j=0;j<4;j++){
+      const k=(j+1)%4
+      face(l[j],r[j],r[k],l[k])
+    }
+    if(!left)face(l[3],l[0],l[1],l[2])
+    if(!right)face(r[0],r[3],r[2],r[1])
+  }
+}

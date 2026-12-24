@@ -11,6 +11,12 @@ export function flashing(colour,tiles,scale=1){
   return c.multiplyScalar(tone*scale)
 }
 
+// A small drip edge projects beyond the fascia. Cut its end square
+// to the barge, even where the ridge meets it slightly off axis.
+function stop(d,{nx,nz},s,h,proud=.009){
+  return [d[0]+nx*proud-nz*s,d[1]+h,d[2]+nz*proud+nx*s]
+}
+
 // Half-round concrete ridge tiles have a larger socket at one end. The
 // socket faces down the hip, so the upper course drains over the next.
 // Use the same basis on a level ridge or a descending corner of a hip.
@@ -30,10 +36,19 @@ function caps(b,a,d,width,trim,terminal){
   const extend=Math.min(.087,.017/length)
   for(let k=0;k<count;k++){
     const last=terminal&&k+1===count
-    const u=end(k/count,.089),v=end((k+1)/count+(last?0:extend),.108)
+    const u=end(k/count,.089),rim=last&&terminal.rim
+    let v=rim?capPoints.map(([l,h])=>stop(d,rim,l*.108,.006+h*.108,-.002)):
+      end((k+1)/count+(last?0:extend),.108)
     for(let j=0;j+1<u.length;j++){
       const l=capPoints[j][2],r=capPoints[j+1][2]
       b.face('paint',trim,u[j],v[j],v[j+1],u[j+1],null,[l*.657,l,r,r*.657])
+    }
+    if(rim){
+      // Return the moulded edge to a smaller closed end face.
+      const lip=capPoints.map(([l,h])=>stop(d,rim,l*.099,.006+h*.099))
+      for(let j=0;j+1<v.length;j++)
+        b.face('paint',trim,v[j],lip[j],lip[j+1],v[j+1],null,[.82,.74,.74,.82])
+      v=lip
     }
     // A cut end at a gutter or verge exposes the inside of the last socket.
     if(last)for(let j=1;j+1<v.length;j++)
@@ -86,6 +101,7 @@ export function fold(b,a,d,tile,trim,h,join=null){
       if(Math.abs(n)===1)dh=(n>0?join.a:join.d)+lift
       return [p[0]-n*join.tz*w,p[1]+dh,p[2]+n*join.tx*w]
     }
+    if(join?.rim)return stop(d,join.rim,n*w,dh)
     return [p[0]+n*u*w,p[1]+dh,p[2]+n*v*w]
   }
   if(b.level===2){
@@ -188,7 +204,9 @@ export function vergeCap(b,a,prev,next,h){
   for(const ref of ends){
     const [x,y,z]=ref.p
     if(Math.abs(x-a.x)+Math.abs(y-a.y)+Math.abs(z-a.z)>.001||tx*ref.tx+tz*ref.tz<.988)continue
-    fold(b,ref.p,[a.u,a.outer,a.v],ref.tile,h.flashing,null,{...ref,left,right})
+    const width=Math.hypot(next.u-prev.u,next.v-prev.v)
+    const rim={nx:(prev.v-next.v)/width,nz:(next.u-prev.u)/width}
+    fold(b,ref.p,[a.u,a.outer,a.v],ref.tile,h.flashing,null,{...ref,left,right,rim})
     return
   }
 }
