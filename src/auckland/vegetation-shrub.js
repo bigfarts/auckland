@@ -349,6 +349,20 @@ export function shrub(g,photos,form,level,roots,shoots){
       end=polar(a,radius,1.246+f*8.202+rnd(-.151,.13))
       v=polar(a+rnd(-1.027,1.021),1.079-.564*f,
         .276+.556*f+rnd(-.342,.312)).normalize()
+    }else if(scrub){
+      // Wild scrub has a few taller leaders with sprays at their sides.
+      // Group the outer tips around these branches, leaving gaps between
+      // adjacent heads and arching the lowest stems back towards soil.
+      const f=(j+.516)/count,a=turn*j+rnd(-.167,.152)
+      const head=Math.sin(a*3+.43*f),arm=Math.cos(a*5-1.26*f)
+      const reach=.8+.16*head+.121*arm
+      const width=R*Math.sqrt(Math.max(.082,1-(f-.284)**2*1.883))
+      const y=.96+f*(7.44+1.261*head+.845*Math.sin(a+.26))+rnd(-.437,.396)
+      end=polar(a-.147*arm,width*reach*rnd(.946,1.12),y)
+      end.x+=1.431*f*f
+      end.z-=.828*f
+      v=polar(a+rnd(-.517,.603),1.21-.669*f,
+        -.347+1.517*f+.228*arm+rnd(-.281,.26)).normalize()
     }else{
       const f=(j+.516)/count,a=turn*j+rnd(-.113,.151)
       const m=Math.sqrt(Math.max(.01,1-Math.pow((f-.386)*1.61,2)))

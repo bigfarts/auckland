@@ -334,18 +334,18 @@ export function woodedBank(site,x,z,canopy,place){
   if(!site.vacant(u,v,.391))return
   const outside=world.canopy(x-nx*4.41,z-nz*4.41)
   const skirt=outside<.64*canopy
-  const tilt=Math.min(rnd(.638,1.009),rnd(.633,1.066)/grade)
+  const tilt=Math.min(rnd(.713,1.117),rnd(.762,1.154)/grade)
   const tone=swath(x,z),light=rnd(2.68,5.328)
-  const hue=[.616+.241*tone,.681+.156*tone,.779-.081*tone]
+  const hue=[.508+.241*tone,.574+.184*tone,.799-.154*tone]
   const height=Math.min(4.797,.48*canopy+rnd(.343,1.128))*rnd(.618,1)
-  const yaw=face+rnd(-.613,.69)+(rnd()<.5?Math.PI:0)
-  const span=rnd(2.407,3.961),depth=rnd(1.91,3.117)
+  const yaw=face+rnd(-.967,.979)+(rnd()<.5?Math.PI:0)
+  const span=rnd(2.581,4.172),depth=rnd(1.978,3.187)
   // Include the wider tips of the distant model. Contract the last
   // branches near a track without moving their roots up the bank.
   const reach=Math.max(span,depth)*1.351
   const width=site.clear(u,v,reach+.029,reach+.245)?1:.801
   const margin=reach*width+.029
-  const ok=place(site,rnd()<.746?'scrub':'shrub',u,v,height,depth*width,
+  const ok=place(site,'scrub',u,v,height,depth*width,
     {span:span*width,light,yaw,grove:true,bank:true,hue,pitch:dx*tilt,roll:dz*tilt,margin,wall:margin+.216})
   if(!skirt||site.block.level>=2)return ok
   // The last high return frequently overhangs shorter growth on the
