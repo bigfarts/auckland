@@ -2,6 +2,7 @@
 // Look across the real triangles, including the portions between the
 // old spokes. A height at a vertex alone cannot detect a floating chord.
 import assert from 'node:assert/strict'
+import {home} from '../src/auckland/archive.js'
 import {District} from '../src/auckland/batch.js'
 import {plantingBed} from '../src/auckland/vegetation-soil.js'
 import {meshFrom} from '../src/auckland/materials.js'
@@ -71,5 +72,22 @@ for(const key of ['Auckland root relief','Auckland root wells']){
 for(const {fragment} of finishSources('Auckland roads')){
   assert.match(fragment,/dot\(view, dir\) \* lifted/)
   assert.match(fragment,/contact = .*live - cut/)
+  // Rotate a 20% grade into the viewer basis. Saturating the edge
+  // samples may turn the estimated bearing by up to 45 degrees.
+  assert.match(fragment,/let across = dot\(dir, fall\) - abs\(dot\(vec2f\(-dir.y, dir.x\), fall\)\)/)
+  const pair=re=>[...fragment.match(re)[0].matchAll(/(\d+\.\d+)f/g)].map(m=>+m[1])
+  const [c,s]=pair(/let fall = vec2f\(n.x .+/)
+  const [on,full]=pair(/let runoff = smoothstep\(.+/)
+  assert(on>0&&full>on)
+  for(let a=0;a<6.28;a+=.1){
+    const x=Math.cos(a+home.angle)*.196,z=Math.sin(a+home.angle)*.196
+    const R=x*c+z*s,S=z*c-x*s
+    const flow=b=>R*Math.cos(b)+S*Math.sin(b)-Math.abs(S*Math.cos(b)-R*Math.sin(b))
+    assert(flow(a)>full)
+    for(let i=-4;i<=4;i++){
+      const err=i*Math.PI/16
+      for(const side of [Math.PI,-Math.PI/2,Math.PI/2])assert(flow(a+err+side)<on)
+    }
+  }
 }
 console.log({faces,samples,worst})

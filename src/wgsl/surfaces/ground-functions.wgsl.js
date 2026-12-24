@@ -1198,6 +1198,16 @@ fn cutEdge(ids: ptr<function, vec3f>, p: vec2f, st: vec2f, eye: vec2f, range: f3
     // level. Limit the shift along that axis, preserving the tangent.
     let fold = max(0f, dot(view, dir) * lifted - 0.01f * tufts);
     let offset = view * lifted - dir * (0.031f * tufts + fold);
+    // Fine soil reaches the paving from a higher bank. A saturated
+    // pair of taps can miss the actual bearing by 45 degrees. Require
+    // the fall across the cut to exceed that along it before adding
+    // sediment, so a steep path stays clean along both parallel sides.
+    let n = viewToWorldRotation() * fragmentIn.vNormal;
+    let fall = vec2f(n.x * 0.9240774f + n.z * 0.38220546f, n.z * 0.9240774f - n.x * 0.38220546f);
+    let across = dot(dir, fall) - abs(dot(vec2f(-dir.y, dir.x), fall));
+    let runoff = smoothstep(0.019f, 0.167f, across);
+    let trace = smoothstep(0.103f, 0.394f, (slab.y - avg.y) / (slab.y - soil.y));
+    lipShade = close * trace * runoff * smoothstep(0.553f, 0.765f, (*ids).y) * (0.039f + 0.134f * clump);
     let sampleAt = st + offset * scene.focusPatch.z;
     let support = textureSampleLevel(finePaintMap, finePaintSampler, sampleAt, 0f);
     if (support.x > 0.026f || support.y < 0.117f || support.w < 0.48f
@@ -1212,7 +1222,8 @@ fn cutEdge(ids: ptr<function, vec3f>, p: vec2f, st: vec2f, eye: vec2f, range: f3
     // a weak, broken pocket of damp soil in the actual cut beneath.
     let margin = smoothstep(0.174f, 0.467f, (*ids).y) * (1f - smoothstep(0.546f, 0.907f, (*ids).y));
     let contact = smoothstep(-0.248f, 0.035f, live - cut) * (1f - smoothstep(0.041f, 0.312f, live - cut));
-    lipShade = close * (margin * (0.127f - 0.092f * tufts) + contact * (0.083f + 0.182f * tufts));
+    let pocket = margin * (0.127f - 0.092f * tufts) + contact * (0.083f + 0.182f * tufts);
+    lipShade = max(lipShade, close * pocket);
     if (live < cut) {
         (*ids) = vec3f(0f, 0.12549f, 0f);
     } else {
