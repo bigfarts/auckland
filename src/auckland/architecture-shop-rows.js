@@ -8,7 +8,7 @@ const courts=new Map([
   [3681610,{stamp:2593561051,edge:3,end:4,turn:2,street:29175878,aisle:985100901,
     units:4,inset:{2:1.67,3:2.31},deck:3.78,returnDeck:3.73}],
   [3821716,{stamp:1393667194,edge:4,end:3,street:147835737,aisle:517197965,
-    units:4,inset:{4:1.82},deck:3.84,apron:3.12}]
+    units:4,inset:{4:1.82},deck:3.84,apron:3.12,apronEnd:3.08}]
 ])
 
 export function surveyedCourt(r){
@@ -23,5 +23,8 @@ export function courtApron(m,outer,pads){
   if(!q?.apron)return
   const {x,z,u,v,nx,nz}=outer[q.edge]
   const point=(x,z,d)=>[x+nx*d,z+nz*d]
-  pads.push({points:[point(x,z,-.12),point(u,v,-.12),point(u,v,q.apron),point(x,z,q.apron)],sealed:true})
+  // The seal runs around the far corner and meets the mapped lot three
+  // metres beyond the roof. Keep the standing surface under that return.
+  const end=q.apronEnd||0,a=u+nz*end,b=v-nx*end
+  pads.push({points:[point(x,z,-.22),point(a,b,-.22),point(a,b,q.apron),point(x,z,q.apron)],sealed:true})
 }

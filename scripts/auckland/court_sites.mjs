@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {district} from '../../test/district.mjs'
 import {District} from '../../src/auckland/batch.js'
+import {surveyedCourt} from '../../src/auckland/architecture-shop-rows.js'
 import {streetEntrances} from '../../src/auckland/architecture-lobby-entry.js'
 import {insideArcade} from '../../src/auckland/architecture-walk.js'
 import {forecourts} from '../../src/auckland/streetscape-access.js'
@@ -135,6 +136,9 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   const keys=JSON.parse(readFileSync(0,'utf8'))
   let n=0,missing=0,count=0
   for(const f of customerSites(keys)){
+    // A surveyed shop row already has a dedicated sheltered walk and
+    // parking interface. Do not pour an additional automatic court.
+    if(surveyedCourt(f.m.r))continue
     n+=f.doors.length
     if(!f.missing.length)continue
     missing+=f.missing.length

@@ -8,6 +8,8 @@ import {streetscape} from '../src/auckland/streetscape.js'
 import {streetParking} from '../src/auckland/parking.js'
 import {treesIn} from '../src/auckland/forest.js'
 import {streetEntrances} from '../src/auckland/architecture-lobby-entry.js'
+import {forecourts} from '../src/auckland/streetscape-access.js'
+import {onPad} from '../scripts/auckland/shop_sites.mjs'
 import {surveyedCourt} from '../src/auckland/architecture-shop-rows.js'
 import {edges,corners} from '../src/auckland/roofs.js'
 import {retailWalk} from '../src/auckland/architecture-walk.js'
@@ -20,7 +22,7 @@ const app=Object.assign(Object.create(Stream.prototype),{
   world,groups:new Map(),marina:{},traffic:{used:false},trains:{},obstacles:new Map(),
   gardenSteps:new GardenSteps(),view:{camera:{position:eye}},ready:[],stats:{compile:0}
 })
-let doors=0,probes=0,worst=0
+let doors=0,probes=0,worst=0,paving=0
 function check(points,id){
   let prior
   for(const [x,z]of points){
@@ -68,6 +70,29 @@ for(const [id,x,z,footway,names]of rows){
     }
   }
   const at=(t,d)=>[e.cx+e.nz*t+e.nx*d,e.cz-e.nx*t+e.nz*d]
+  // No stale concrete rectangle beneath a measured seal. Test the
+  // covered walk at each shop and the seal out to its measured edge.
+  const pads=[...forecourts(world,e.cx,e.cz,16)]
+  assert(!pads.some(p=>p.court&&p.entrance===id))
+  for(const target of targets){
+    for(const shift of [-.37,0,.37]){
+      const t=target.t+shift
+      for(let depth=.16;depth<row.inset[row.edge]+(row.apron||0)-.06;depth+=.1){
+        const [x,z]=at(t,depth)
+        const exposed=depth>row.inset[row.edge]+.05
+        assert(pads.some(p=>(!exposed||p.sealed)&&onPad(p,x,z)),'Bare shop walk '+[id,x,z])
+        paving++
+      }
+    }
+  }
+  if(row.apronEnd){
+    // Sample the turning strip beyond the end of the eave separately.
+    for(let t=.05;t<3;t+=.19)for(let d=-.17;d<3.1;d+=.18){
+      const x=raw.u+raw.nz*t+raw.nx*d,z=raw.v-raw.nx*t+raw.nz*d
+      assert(pads.some(p=>p.sealed&&onPad(p,x,z)),'Open seam at corner '+[id,x,z])
+      paving++
+    }
+  }
   const sign=row.end<row.edge?-1:1
   const d=row.inset[row.edge]*.56
   const [u,v]=at(sign*.5*e.w,d)
@@ -98,4 +123,4 @@ for(const [id,x,z,footway,names]of rows){
   for(const course of courses)check(course,id)
 }
 assert(doors===8&&worst<.21)
-console.log({doors,probes,worst})
+console.log({doors,probes,worst,paving})
