@@ -9,11 +9,11 @@
 // has a right turn and a raised front landing, unlike the gabled row.
 const courts=new Map([
   [-827789815,[727520555,[
-    [2,-904,1794,244,88,1853],
-    [2,-454,1794,244,88,1853],
-    [2,-4,1794,244,88,1853],
-    [2,446,1794,244,88,1853],
-    [2,896,1794,244,88,1853]
+    [2,-904,1794,254,88,1853],
+    [2,-454,1794,254,88,1853],
+    [2,-4,1794,254,88,1853],
+    [2,446,1794,254,88,1853],
+    [2,896,1794,254,88,1853]
   ]]],
   [-827789818,[3650797147,[
     [1,-2,1755,112,84,1842,0,0],
@@ -27,7 +27,7 @@ const courts=new Map([
   ]]]
 ])
 
-export function entryCourt(group,index,opening,s,grade,limit){
+export function entryCourt(group,index,opening,s,grade,limit,lines){
   const record=courts.get(group.id)
   if(!record||record[0]!==group.stamp)return
   const row=record[1].find(([edge,x,y])=>edge===index&&opening.x===x&&opening.y===y)
@@ -50,12 +50,40 @@ export function entryCourt(group,index,opening,s,grade,limit){
   }
   if(rise<.03||n>7||n&&run<.195)return
   const wall={x:x+u*.01,z:v*.01,y:head*.01-base,width:.906,depth:.415}
-  const court={wall,runout:side?x+1.546:x}
+  const court={wall,runout:side?x+1.668:x}
+  // The recess on the right belongs to the surveyed paved approach.
+  // Its rear edge and depth follow the plan, including staggered gables.
+  if(side?opening.x===896:index<29)court.recess=lines[index+2]
   if(bed)court.bed={l:wall.x+wall.width*.5,r:s.e.w*.5-.055,z:bed*.01,y:top*.01-base}
   if(side){
     Object.assign(s,{turn:1,originX,originZ,l:x-.823,r:originX})
   }
   Object.assign(s,{court,depth,width,count:n,run,rise})
+}
+
+// Continue the actual pavement up to the stairs and letterbox. The
+// shallow beds remain open. Cover only the exposed parking recess,
+// without assigning a garage, vehicle, driveway or new kerb cut.
+export function courtPaving(q,emit){
+  const s=q.unit.steps
+  const {e,court:{wall,bed,recess}}=s,{foot}=q
+  if(!foot)return
+  const depth=(foot.bx-e.cx)*e.nx+(foot.bz-e.cz)*e.nz
+  if(depth<1.53||depth>3.26)return
+  const point=(x,z)=>[e.cx+e.nz*x+e.nx*z,e.cz-e.nx*x+e.nz*z]
+  const left=s.turn?Math.max(-e.w*.5,s.x-.89):-e.w*.5
+  const right=s.turn&&!recess?s.x+3.67:e.w*.5
+  const bedEdge=wall.x+wall.width*.5
+  function strip(a,b,d){
+    emit(...point(a,d),...point(b,d),...point(b,depth),...point(a,depth))
+  }
+  strip(left,bedEdge,-.064)
+  strip(bedEdge-.044,right,bed?bed.z+.312:wall.z-.05)
+  if(recess){
+    const width=(recess.u-e.cx)*e.nz-(recess.v-e.cz)*e.nx
+    emit(recess.x,recess.z,recess.u,recess.v,...point(width+.074,depth),...point(right-.06,depth))
+  }
+  return true
 }
 
 // Reserve the masonry in the same frame used to draw it. Keep the open

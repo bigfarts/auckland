@@ -7,7 +7,7 @@ import {followsStones} from './maungawhau-court-plan.js'
 import {originalSummitEdge} from './maungakiekie-road.js'
 import {shade,withSeed} from '../mesh.js'
 import {bin,cap} from '../joinery.js'
-import {courtWalls} from './architecture-entry-courts.js'
+import {courtWalls,courtPaving} from './architecture-entry-courts.js'
 import {axisGuide} from './streetscape-axis.js'
 import {trimGarden,hedgePost} from './streetscape-edges.js'
 import {picketBoard} from './streetscape-pickets.js'
@@ -1312,11 +1312,12 @@ function frontPeers(b,pad=0){
 // U and V fall back onto that surface. The returned gap excludes the
 // width of the path, leaving broad tree berms distinct from short strips
 // of paving where a city villa opens directly onto the pavement.
-export function frontageFootways(b,pad=0){
+export function frontageFootways(b,pad=0,emit){
   const peers=frontPeers(b,pad),result=[]
   const r=b.size*.5+pad+15
   for(const q of peers){
     const {x,z,nx,nz,rim,path,road}=q
+    if(emit&&q.unit?.steps?.court&&courtPaving(q,emit))continue
     if(!path||q.observed||q.depth<rim+.514)continue
     const X=x+nx*rim,Z=z+nz*rim
     if(Math.abs(X-b.cx)>r||Math.abs(Z-b.cz)>r)continue

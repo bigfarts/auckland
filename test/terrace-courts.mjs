@@ -1,0 +1,123 @@
+// Walk from the public pavement to all 13 surveyed thresholds, including
+// the dogleg around the end of each rail, then reverse each route.
+import assert from 'node:assert/strict'
+import {district} from './district.mjs'
+import {District} from '../src/auckland/batch.js'
+import {home,toVilla} from '../src/auckland/archive.js'
+import {marginQuads} from '../src/auckland/access-surface.js'
+import {accessPaths,frontagePlan} from '../src/auckland/streetscape-access.js'
+import {frontageFixtures,boundaryRuns} from '../src/auckland/streetscape-fronts.js'
+import {vergeLanes} from '../src/auckland/streetscape-verge.js'
+import {GardenSteps} from '../src/auckland/streetscape-stair-index.js'
+import {homes} from '../src/auckland/homes.js'
+import {streetscape} from '../src/auckland/streetscape.js'
+import {stoopHeight} from '../src/auckland/architecture-steps.js'
+import {nearSegment} from '../src/auckland/world-math.js'
+import {Stream} from '../src/auckland/stream.js'
+
+const {world,area}=district()
+const eye={},data=[]
+const app=Object.assign(Object.create(Stream.prototype),{
+  world,view:{camera:{position:eye}},marina:{},traffic:{used:false},trains:{},
+  groups:new Map(),gardenSteps:new GardenSteps()
+})
+area(-7624,-7278,262)
+const block=new District(world,-7680,-7320,120,0,1)
+const plans=[...world.houses(-7624,-7278,95)].filter(m=>[-827789818,-827789815].includes(m.id))
+const fences=boundaryRuns(block),fixtures=frontageFixtures(block)
+homes(block)
+streetscape(block)
+data.push(block.finish())
+app.gardenSteps.rebuild(data)
+const solids=data.flatMap(b=>b.solids).map(([x,z,w,d,a])=>({x,z,w,d,c:Math.cos(a),s:Math.sin(a)}))
+app.obstacles={get:()=>solids}
+const concrete=[]
+marginQuads(block,2,(...coords)=>concrete.push(coords))
+const stats={recesses:0,courts:0,turns:0,beds:0,steps:0,probes:0,maxRise:0}
+for(const m of plans){
+  const plan=frontagePlan(block,m)
+  for(const q of [plan,...plan.terraces]){
+    const {door,steps:s}=q.unit,{e,court}=s
+    assert(court&&q.foot&&!q.drive)
+    const xy=(u,v)=>[door.x+e.nz*u+e.nx*v,door.z-e.nx*u+e.nz*v]
+    const at=(u,v)=>xy(u-s.x,v)
+    const {wall,bed,runout}=court
+    const [x,z]=at(wall.x,wall.z-wall.depth*.5)
+    assert(fences.some(q=>q.kind==='brick'&&nearSegment(x,z,q.ax,q.az,q.bx,q.bz)<.001))
+    assert(!fixtures.some(f=>Math.hypot(f.x-x,f.z-z)<1.644))
+    assert(solids.some(p=>Math.hypot(p.x-x,p.z-z)<.004))
+    const path=world.roadAt(q.foot.bx,q.foot.bz,.44,r=>r.id===1509418321,true)
+    assert(path&&path.d<.038)
+    if(court.recess){
+      const edge=court.recess
+      assert(concrete.some(([x,z,u,v])=>x===edge.x&&z===edge.z&&u===edge.u&&v===edge.v))
+      stats.recesses++
+    }
+    stats.courts++
+    stats.turns+=s.turn||0
+    stats.beds+=Number(!!bed)
+    stats.steps+=s.count
+    for(const side of [-.163,0,.163]){
+      const route=[[q.foot.bx+side*e.nz,q.foot.bz-side*e.nx]]
+      if(s.turn){
+        route.push(at(runout+side,s.originZ-side))
+        route.push(xy(0,s.originZ-side))
+      }else route.push(xy(side,.321))
+      for(const points of [route,route.slice().reverse()]){
+        let prior=null
+        for(let i=1;i<points.length;i++){
+          const [ax,az]=points[i-1],[bx,bz]=points[i]
+          const n=Math.ceil(Math.hypot(ax-bx,az-bz)/.039)
+          for(let k=0;k<=n;k++){
+            const x=ax+(bx-ax)*k/n,z=az+(bz-az)*k/n
+            const [u,v]=toVilla(x,z)
+            const h=app.floor(u,v,prior),level=stoopHeight(world,m,x,z)
+            if(level!=null)assert(Math.abs(level-h-home.alt)<.018)
+            if(prior!=null){
+              const rise=Math.abs(h-prior)
+              assert(rise<.21,['rise',x,z,side,rise].join(' '))
+              assert(!app.blocked(u,v,prior),['blocked',x,z,side,s.x].join(' '))
+              stats.maxRise=Math.max(stats.maxRise,rise)
+            }
+            stats.probes++
+            prior=h
+            eye.x=u
+            eye.z=v
+          }
+        }
+      }
+    }
+  }
+}
+assert.equal(stats.courts,13)
+assert.equal(stats.recesses,8)
+assert.equal(stats.turns,5)
+assert.equal(stats.beds,4)
+console.log('Onekiritea courts',stats)
+area(-8705,-6743,151)
+const street=[...world.segments(-8705,-6743,40)].filter(q=>q.id===627010693)
+assert(street.length>=3)
+for(const edge of street){
+  const lanes=vergeLanes(edge)
+  assert.equal(lanes.length,1)
+  assert((lanes[0].ax-edge.ax)*edge.tz-(lanes[0].az-edge.az)*edge.tx<0)
+}
+const P=[-8708.7,-6757.4],d=Math.hypot(11.3,27.2)
+for(let i=0;i<29;i++){
+  const x=P[0]+(i*11.3-4.83*27.2)/d,z=P[1]+(i*27.2+4.83*11.3)/d
+  const walk=world.roadAt(x,z,.5,r=>r.id===1227475506,true)
+  assert(walk&&walk.d<.058)
+}
+console.log('Te Rito separated walk',street.length,'road segments')
+
+if(process.argv.includes('--te')){
+  const b=new District(world,-8760,-6840,120,0,1)
+  const drives=accessPaths(b,6).filter(q=>q.drive)
+  for(const [x,z] of [[-8713.61,-6748.77],[-8710.71,-6742.1],[-8707.77,-6735.23]]){
+    for(const p of drives){
+      const distance=nearSegment(x,z,p.ax,p.az,p.bx,p.bz)
+      assert(distance>(p.half+.219)**2,['Te Rito drive',x,z,Math.sqrt(distance)-p.half].join(' '))
+    }
+  }
+  console.log('Te Rito driveway clearance around three surveyed stems')
+}

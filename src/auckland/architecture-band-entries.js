@@ -38,7 +38,7 @@ export function tracedEntries(world,m,layout,lines){
       }
       const steps={e,x:t,y,base,l:t-width*.5,r:t+width*.5,width,depth,room:door.head-y,
         ...stairRun(grade,t,y,width,depth,limit)}
-      entryCourt(group,index,opening,steps,grade,limit)
+      entryCourt(group,index,opening,steps,grade,limit,lines)
       // Preserve only a previously supported, nearby address. A photograph
       // of a coloured door doesn't establish a street number.
       const prior=layout.units?.find(q=>Math.hypot(x-q.door.x,z-q.door.z)<.49)

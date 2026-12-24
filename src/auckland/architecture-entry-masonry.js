@@ -76,15 +76,21 @@ function planting(b,s,grade){
     b.hit((l+r)*.5,z*.5,r-l,z)
   }
   if(b.level||!b.crowns)return
-  const count=Math.max(1,Math.round((r-l)/.539))
+  const count=Math.max(1,Math.round((r-l)/.432))
   for(let i=0;i<count;i++){
     const t=l+(r-l)*(i+.5)/count
     const key=hash(s.e.cx,s.e.cz,Math.round(t*42))
-    const d=z*(.39+.021*(key%8))
+    const d=z*(.235+.053*(key%8))
     const a=b.local(t,bed?y-.14:grade(t,d),d)
-    const size=.263+(key%8)*.012
+    const size=.304+(key%8)*.017
     b.crowns.push({x:a.x,z:a.z,y:a.y,key,deck:true,form:'sedge',h:size,
-      rx:size*.828,rz:size*.786,light:6.83+(key%6)*.272,dx:0,dz:0})
+      rx:size*.921,rz:size*.837,light:6.83+(key%6)*.272,dx:0,dz:0})
+    if(!bed)continue
+    // A narrow second tufted strip at the foot of the retaining wall.
+    const toe=z+.128+(key%5)*.015
+    const g=b.local(t,grade(t,toe),toe)
+    b.crowns.push({x:g.x,z:g.z,y:g.y,key:key^71,deck:true,form:'sedge',h:size*.813,
+      rx:size*.875,rz:size*.622,light:6.57+(key%7)*.193,dx:0,dz:0})
   }
 }
 

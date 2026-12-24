@@ -43,7 +43,7 @@ function turnMargin(emit,a,turn){
 // out to a front fence. Share the same outlines with garden planting.
 export function marginQuads(b,pad,emit){
   const ends=[]
-  for(const a of frontageFootways(b,pad+1.3)){
+  for(const a of frontageFootways(b,pad+1.3,emit)){
     // A forecourt bounded by the back of a public footpath and a fence
     // often contains a sliver of turf too narrow to support any planting.
     if(Math.max(a.gapA,a.gapB)>1.078||Math.min(a.gapA,a.gapB)<-.859)continue
