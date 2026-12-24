@@ -15,6 +15,8 @@ The [inventory](roof-wing-rows.mjs) starts with 138,479 positive-ID dwelling pla
 5. Register the complete prior walking record by its [pitch stamp](../../src/auckland/architecture-hips.js), then check the old skyline separately by footprint, original roof encoding, ground datum and digest of all its packed positions. Derive each interior wall from a high and a low rectangle sharing a boundary. The [section renderer](../../src/auckland/architecture-wing-roof.js) splits eaves at real changes in height while the ground-floor opening remains on its original wall.
 6. Keep the entrance, garage, landing, steps and period only if they still match. Check clearance along the wall pieces, at each roof bend and over each opening. Require a lower error at each address on group 4, including more than 7.5 cm improvement in **both** the full walking mesh and the quantised skyline. Recheck individual laser returns where available, requiring at least 3.1 cm improvement by point and by occupied half-metre square. The walking test measures the uppermost triangles, including trim and fittings.
 
+The [inner wall](../../src/auckland/architecture-stepped-wall.js) above a lower wing follows both pitches, even if the ridge crosses a window. The room spacing and frames use the same period rules as the exterior, with room for the lower flashing, projecting sill and head trim. The window positions are inferred only on steps facing the frontage. The doorway and garage stay on the ground floor. No interior room layout or additional facade observations were available.
+
 ## Measurements and limits
 
 The first geometric screen produced 1,565 proposals. The initial group 4 check across 45,230 cells gave 49.13 cm prior mean absolute error and 16.58 cm for the fitted planes. Thirteen proposals increased that error and were excluded. These are the initial estimates before the small horizontal adjustment.
@@ -23,10 +25,10 @@ Classified single building returns were available for 45 proposals on 18 tiles. 
 
 | Mesh comparison | Houses | Samples | Walking before | Walking after | Skyline before | Skyline after |
 |---|---:|---:|---:|---:|---:|---:|
-| Individual returns before the final screen | 45 | 69,018 | 57.29 cm | 27.36 cm | 57.84 cm | 27.13 cm |
-| Group 4 at selected houses | 884 | 25,622 | 46.20 cm | 15.14 cm | 46.48 cm | 15.27 cm |
-| Individual returns at selected houses | 28 | 48,030 | 55.62 cm | 25.21 cm | 56.14 cm | 25.01 cm |
-| Occupied half-metre squares at selected houses | 28 | 14,841 | 58.89 cm | 25.73 cm | 59.53 cm | 25.45 cm |
+| Individual returns before the final screen | 45 | 69,018 | 57.29 cm | 27.43 cm | 57.84 cm | 27.13 cm |
+| Group 4 at selected houses | 884 | 25,622 | 46.20 cm | 15.12 cm | 46.48 cm | 15.27 cm |
+| Individual returns at selected houses | 28 | 48,030 | 55.62 cm | 25.26 cm | 56.14 cm | 25.01 cm |
+| Occupied half-metre squares at selected houses | 28 | 14,841 | 58.89 cm | 25.84 cm | 59.53 cm | 25.45 cm |
 
 The raw points and the 1 m grids come from the same acquisition. The tile comparison is a calibration check within that survey. Group 4 and the dense checks influenced acceptance, so the final rows report selected buildings only. A discontinuity supports a change of roof height. It cannot identify the use of a room below, the extent of a habitable floor, the exact window positions or any later alterations.
 
@@ -54,6 +56,6 @@ python3 -B test/architecture-stepped.py "$work/centred.jsonl" "$work/results.jso
 node test/architecture-stepped.mjs --mesh
 ```
 
-The mesh test covers the original 884 door layouts and 233 garage openings. It verifies triangle centres, 1,568 roof junctions, 9,456 wall sections, every active replacement skyline, rejection of stale source data and all 2,652 walking meshes.
+The mesh test covers the original 884 door layouts and 233 garage openings. It verifies triangle centres, 1,568 roof junctions, 9,456 wall sections, every active replacement skyline, rejection of stale source data and all 2,652 walking meshes. It also checks the exposed area of a weatherboard return and tests the actual glazing for sealed apertures and changes between the two nearest levels.
 
 Auckland 2024 [Part 1](https://doi.org/10.5069/G9HH6H8T) and [Part 2](https://doi.org/10.5069/G9M906V9) were provided by the Ministry for the Environment, Regional Software Holdings Ltd (RSHL), Auckland Council and Toitū Te Whenua Land Information New Zealand. Captured by Woolpert, published by LINZ and OpenTopography under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Copyright in the underlying datasets from which this work has been derived is owned by RSHL for Part 1 and Auckland Council for Part 2. See [credits](../../public/credits.txt). The viewer includes no raw point clouds.

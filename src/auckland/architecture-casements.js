@@ -20,7 +20,7 @@ const front=(b,l,r,a,c,z,col,tones=null)=>b.face('paint',col,[l,a,z],[r,a,z],[r,
 // before it meets the apron and close both exposed horns to that line.
 function weatherSill(b,win,trim,framed){
   const {l,r,a}=win
-  const horn=framed?.131:.042,d=framed?.218:.121
+  const horn=framed?.131:.042,d=win.overRoof?.091:framed?.218:.121
   const end=x=>[
     [x,a+.012,-.031],[x,a-.011,d-.011],[x,a-.022,d],[x,a-.062,d],
     [x,a-.048,d-.023],[x,a-.076,d-.035],[x,a-.089,-.031]
@@ -81,7 +81,9 @@ function surrounds(b,p,win,old,back,tint){
     bead(b,l-width-.028,r+width+.028,c-.011,c+.042,.001,z+.037,trim)
     front(b,l-width-.02,r+width+.02,c-.021,c-.012,z+.026,seal)
   }
-  if(p.brick){
+  // Above a roof use a short folded sill returning inside the apron.
+  // Keep the deeper projecting row of brickwork on ordinary walls.
+  if(p.brick&&!win.overRoof){
     // Sill bricks are laid on edge. Mitre the leading arris so the
     // sky catches it and keep a continuous, recessed mortar bed under
     // the rolled noses, including the exposed return at each end.
@@ -434,10 +436,10 @@ function foldedLight(b,p,win,z,old){
   b.face('paint',frame,F,B,C,G,null,[.442,.914,.871,.354])
   b.face('paint',frame,H,G,C,D,null,[.331,.331,.681,.681])
   b.face('paint',frame,A,B,F,E,null,[.963,.963,.559,.559])
-  const d=old?.167:p.brick?.113:.128
+  const d=win.overRoof?.091:old?.167:p.brick?.113:.128
   const u=win.l-.083,v=win.r+.083
   const U=[u,a-.017,d],V=[v,a-.017,d]
-  const sill=p.brick?shade(p.body,.84):old||p.material==='siding'?p.trim:frame
+  const sill=p.brick&&!win.overRoof?shade(p.body,.84):old||p.material==='siding'?p.trim:frame
   b.face('paint',sill,A,U,V,B,null,[.746,.988,.988,.746])
   b.face('paint',sill,[u,a-.082,0],[v,a-.082,0],V,U,null,[.39,.39,.914,.914])
   framedLight(b,p,win,z)

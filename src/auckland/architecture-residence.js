@@ -13,6 +13,7 @@ import {setbackRoof,setbackWall} from './architecture-setback-roof.js'
 import {measuredRow} from './architecture-row-pitch.js'
 import {drawFold} from './architecture-folds.js'
 import {bandSurvey,surveyedProjection} from './architecture-band-plan.js'
+import {steppedWalls} from './architecture-stepped-wall.js'
 import {wingRoof} from './architecture-wing-roof.js'
 import {bandResidence} from './architecture-band-front.js'
 import {tierRecord} from './architecture-tier-plan.js'
@@ -636,11 +637,12 @@ function steppedReturn(b,p,low,a,d,left,right,width,trim){
 function surveyedResidence(b,m,group,layout,p,lines,low){
   const full=b.level<2,front=layout?.front
   const roof=wingRoof(b,group,lines,p.roof,group.sections.material??(p.skin==='roof'?'archIron':p.skin))
-  roof.join(b,p.body,(...args)=>steppedReturn(b,p,low,...args))
+  if(!group.stepped)roof.join(b,p.body,(...args)=>steppedReturn(b,p,low,...args))
   rooftopSolar(b,m,roof)
   const steps=full&&layout?stepPlan(b.region,m,layout):null
   const g=front?b.ground(front.cx,front.cz)-low:0
   const floor=steps?.y??clamp(.327,g+.199,g+.782)
+  if(group.stepped)steppedWalls(b,p,low,roof,front,floor)
   const course=full&&p.material==='siding'?gableCourse(p):null
   const gradeAt=e=>(x,z)=>b.ground(e.cx+e.nz*x+e.nx*z,e.cz-e.nx*x+e.nz*z)-low
   for(const e of lines){
@@ -669,7 +671,8 @@ function surveyedResidence(b,m,group,layout,p,lines,low){
       if(top-high>.001)b.at(d.cx,low,d.cz,d.yaw,()=>withSeed(hash(d.cx,d.cz,p.id),()=>{
         const a=d.w*.5
         if(top-high<.41){
-          b.face(p.material,p.body,[-a,high,0],[a,high,0],[a,top,0],[-a,top,0])
+          if(group.stepped)cutWall(b,d,p,-a,a,high,top,!b.level,false,[],!!b.level)
+          else b.face(p.material,p.body,[-a,high,0],[a,high,0],[a,top,0],[-a,top,0])
           return
         }
         const grade=gradeAt(d)

@@ -72,7 +72,7 @@ export function bindStep(s,r,q,far=false){
   if(!q||r[0]!==q.id||!far&&!matches(r,q.stamp))return
   const edge=coverage(s,r,q.sections)
   if(edge.some(part=>Array.isArray(part)&&!part.length))return
-  const model={id:q.id,r,edge,sections:q.sections,volumes:true}
+  const model={id:q.id,r,edge,sections:q.sections,volumes:true,stepped:true}
   bound.set(r,{stamp:far?null:q.stamp,model})
 }
 

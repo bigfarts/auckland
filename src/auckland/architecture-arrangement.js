@@ -16,7 +16,7 @@ function rectangle(b,l,r,a,c,z,col){
   b.face('paint',col,[l,a,z],[r,a,z],[r,c,z],[l,c,z],null,[.731,.731,.984,.984])
 }
 
-function surround(b,p,run,lower,base,head,seed){
+export function surround(b,p,run,lower,base,head,seed){
   if(run.length<1)return
   const dark=p.modern?p.frame:oxide[p.salt%oxide.length],oak=p.cedar??cedar[p.salt%cedar.length]
   const timber=seed<.46&&!p.brick&&p.material!=='batten'

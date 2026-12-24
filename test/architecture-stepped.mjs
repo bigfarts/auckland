@@ -12,6 +12,7 @@ import {steppedRows,storeySurvey,applyStoreys} from '../src/auckland/architectur
 import {pitchStamp} from '../src/auckland/architecture-hips.js'
 import {volumeSurvey} from '../src/auckland/architecture-band-plan.js'
 import {dripMask} from '../src/auckland/architecture-dripline.js'
+import {steppedWalls} from '../src/auckland/architecture-stepped-wall.js'
 import {wingRoof} from '../src/auckland/architecture-wing-roof.js'
 import {residence} from '../src/auckland/architecture-residence.js'
 import {frontage} from '../src/auckland/architecture-front.js'
@@ -23,9 +24,44 @@ const mesh=process.argv.includes('--mesh')
 const all=mesh||process.argv.includes('--all')
 const live=district()
 const ids=new Set()
-const stats={pages:0,houses:0,restored:0,joints:0,triangles:0,walls:0,doors:0,bays:0,meshes:0,metal:0,tiles:0}
+const stats={pages:0,houses:0,restored:0,joints:0,triangles:0,walls:0,doors:0,bays:0,meshes:0,metal:0,tiles:0,lights:0,lit:0}
 const raw=key=>gunzipSync(Buffer.from(readFileSync('Auckland-data/outlook/'+key+'.js','utf8').split('"')[3],'base64'))
 const match=(x,y,z)=>[x,y,z].map(Math.fround).join(',')
+
+// An oblique wall with a different break on each side of the room.
+// No glass on a blind return. Clipped board faces must cover exactly
+// the area between the lower and upper pitches at both walking levels.
+function clippedWall(){
+  const row=[[-3,2.81,6.03],[-1.3,3.32,6.37],[1,3.021,6.83],[3,2.761,5.91]]
+  const p={id:15,material:'siding',body:0xaca092,trim:0x563e3a,salt:4}
+  const roof={join(b,col,visit){
+    const at=(q,k)=>[q[0]*.8,q[k],q[0]*.6]
+    for(let k=1;k<row.length;k++){
+      const a=row[k-1],d=row[k]
+      visit(at(a,1),at(d,1),at(a,2),at(d,2),d[0]-a[0],p.trim)
+    }
+  }}
+  let area=0
+  for(let k=1;k<row.length;k++){
+    const [x,a,c]=row[k-1],[u,d,g]=row[k]
+    area+=(u-x)*((c-a)+(g-d))*.5
+  }
+  for(const level of [0,1]){
+    const b=new District(live.world,0,0,.2,level,1)
+    steppedWalls(b,p,0,roof,{nx:.6,nz:-.8},.3)
+    const {i,p:v}=b.batches.get('siding')
+    assert(!b.batches.has('housePane'))
+    assert.equal(v.some((x,k)=>k%3===0&&v[k+2]*.8-x*.6>.01),level===0)
+    let sum=0
+    for(let k=0;k<i.length;k+=3){
+      const [a,d,g]=i.slice(k,k+3).map(t=>t*3)
+      const dx=t=>.8*(v[t]-v[a])+.6*(v[t+2]-v[a+2])
+      sum+=.5*(dx(d)*(v[g+1]-v[a+1])-dx(g)*(v[d+1]-v[a+1]))
+    }
+    assert(Math.abs(sum-area)<1e-5,'cladding coverage')
+  }
+}
+clippedWall()
 
 function checkCover(s,r,group,shape){
   const lines=edges(shape)
@@ -43,12 +79,12 @@ function checkCover(s,r,group,shape){
     assert(Math.abs(roof(x,z)-(a[1]+b[1]+c[1])/3)<.003,'crossed plane '+r[0])
   }
   stats.triangles+=surfaces.length
-  let joins=0
+  const walls=[]
   roof.join({level:3,face(_,colour,a,b,c,d){
     assert(d[1]-a[1]>.16&&c[1]-b[1]>.16,'inverted roof joint '+r[0])
-    joins++
+    walls.push([a,b,c,d])
   }},0)
-  assert(joins>=group.sections.joints.length&&joins>0,'missing step '+r[0])
+  assert(walls.length>=group.sections.joints.length&&walls.length>0,'missing step '+r[0])
   stats.joints+=group.sections.joints.length
   for(const e of lines){
     assert(Math.abs(e.pieces.reduce((v,q)=>v+q.w,0)-e.w)<.001)
@@ -61,7 +97,7 @@ function checkCover(s,r,group,shape){
       stats.walls++
     }
   }
-  return surfaces
+  return {surfaces,walls}
 }
 
 function checkAccess(m){
@@ -83,12 +119,59 @@ function checkAccess(m){
   if(after[4])stats.bays++
 }
 
-function geometry(m,shape,surfaces){
+// Inspect actual glass in the measured step plane. Window cutouts must
+// survive the coarser walking mesh as well as the detailed weatherboards.
+function upperRooms(b,walls,id){
+  const pane=b.batches.get('housePane'),rooms=new Set()
+  if(!pane)return []
+  for(let k=0;k<pane.p.length;k+=12){
+    const {p,n,u}=pane
+    const x=b.ox+(p[k]+p[k+6])*.5,y=(p[k+1]+p[k+7])*.5,z=b.oz+(p[k+2]+p[k+8])*.5
+    for(const [a,d,r,l] of walls){
+      const w=Math.hypot(d[0]-a[0],d[2]-a[2]),nx=(a[2]-d[2])/w,nz=(d[0]-a[0])/w
+      const depth=(x-a[0])*nx+(z-a[2])*nz
+      const t=((x-a[0])*nz-(z-a[2])*nx)/w
+      if(depth>-.022||depth<-.32||t<0||t>1||n[k]*nx+n[k+2]*nz<.97)continue
+      const foot=a[1]+(d[1]-a[1])*t,head=l[1]+(r[1]-l[1])*t
+      if(y<=foot||y>=head)continue
+      assert(Math.min(y-foot,head-y)>.21,'glass intersects cap '+id)
+      rooms.add(Math.floor(u[k*2/3]/2)%16384)
+      for(const material of ['homeBrick','siding','archBlock','batten','rock','plaster']){
+        const face=b.batches.get(material)
+        if(!face)continue
+        const project=i=>{
+          const j=3*face.i[i],X=face.p[j]+b.ox-x,Z=face.p[j+2]+b.oz-z
+          return [X*nz-Z*nx,face.p[j+1]-y,X*nx+Z*nz+depth]
+        }
+        const turn=(u,v)=>u[0]*v[1]-u[1]*v[0]
+        for(let j=0;j<face.i.length;j+=3){
+          const a=project(j)
+          if(Math.abs(a[2])>.038)continue
+          const d=project(j+1),h=project(j+2)
+          if(Math.max(Math.abs(d[2]),Math.abs(h[2]))>.038)continue
+          const cut=[turn(a,d),turn(d,h),turn(h,a)]
+          assert(Math.min(...cut)<-1e-7||Math.max(...cut)<1e-7,'sealed opening '+[id,material])
+        }
+      }
+      break
+    }
+  }
+  return [...rooms].sort()
+}
+
+function geometry(m,shape,{surfaces,walls}){
+  let rooms
   const {r,x,z,id}=m
   for(const level of [0,1,2]){
     const b=new District(live.world,x-.01,z-.01,.02,level,1)
     const missing=new Set(surfaces.flat().map(([x,y,z])=>match(x-b.ox,y,z-b.oz)))
     withSeed(hash(x,z,id),()=>residence(b,m,shape,edges(shape),r[2]*.1,null,r[5]))
+    if(level===0){
+      rooms=upperRooms(b,walls,id)
+      if(rooms.length)stats.lit++
+      stats.lights+=rooms.length
+      if(id===3720826)assert(rooms.length,'blank upper wall over garage')
+    }else if(level===1)assert.deepEqual(upperRooms(b,walls,id),rooms,'missing upper room '+id)
     let metal=0,tile=0
     for(const part of b.finish().parts){
       for(const a of [part.p,part.n,part.u,part.c])assert(a.every(Number.isFinite),'nonfinite '+id)
