@@ -249,10 +249,15 @@ ${Shading.standardFinish}
 export const ribSlope=`
 // Nominal 25 mm flat, 65 mm foot and 29 mm rise. Integrate the two
 // sloping webs over the pixel so subpixel ribs cancel in the distance.
-fn ribSlope(phase: f32, span: f32) -> f32 {
+fn ribWeb(phase: f32, span: f32) -> vec2f {
     let left = sheetJoin(phase + 32.5f/190f, 20f/190f, span);
     let right = sheetJoin(phase - 12.5f/190f, 20f/190f, span);
-    return (29f / 20f) * (right - left);
+    return vec2f(left, right);
+}
+
+fn ribSlope(phase: f32, span: f32) -> f32 {
+    let web = ribWeb(phase, span);
+    return (29f / 20f) * (web.y - web.x);
 }
 `
 
@@ -271,13 +276,26 @@ ${Shading.clearcoat}
     // spacing agrees to within 5%. Four repeats make one sheet cover.
     let ribMM = fragmentIn.vColor.w;
     let folded = abs(ribMM - 190f) < 9.5f;
-    let phase = fragmentIn.pitchCoords.z * (1000f / select(190f, ribMM, folded));
+    // The scan contains 61 cycles. Its U includes the measured spacing
+    // when available. Anchor sheet edges and fasteners to actual crests.
+    let phase = fragmentIn.vNormalMapUv.x * 61f;
     let span = max(0.0001f, fwidth(phase));
-    // Panel wear and laps share the 762 mm mapping used by corrugated iron.
-    let panelX = select(fragmentIn.pitchCoords.z, phase * (0.762f / 4f), folded);
+    let wide = ribMM > 0f;
+    // The scan normal crosses zero 0.0217 cycles after the nominal
+    // crest. A folded profile has its own analytic crest at phase zero.
+    let crestPhase = select(phase - 0.0217f, phase, folded);
+    let panelX = crestPhase * select(0.762f / 10f, 0.762f / 4f, wide);
+    if (folded) {
+        // Reduce the corrugated scan's first colour harmonic on a flat
+        // pan. Preserve its fine grain, wear and some crest weathering.
+        let angle = 6.2831853f * phase;
+        let ridgeTint = vec3f(0.1526f, 0.0717f, 0.0353f) * cos(angle) - vec3f(0.0322f * sin(angle));
+        let resolved = 1f - smoothstep(0f, 1.08f, span);
+        diffuseColor = vec4f(diffuseColor.xyz / (vec3f(1f) + 0.72f * resolved * ridgeTint), diffuseColor.w);
+    }
     let atRoof = vec2f(panelX, fragmentIn.pitchCoords.w);
     let roofFinishResult = roofFinish(fragmentIn.vColor.xyz, fragmentIn.pitchCoords.xy, atRoof,
-        false, folded);
+        false, wide);
     diffuseColor = vec4f(diffuseColor.xyz * roofFinishResult, diffuseColor.w);
     let roughnessFactor = scene.roughness;
     let metalnessFactor = scene.metalness;
@@ -294,8 +312,13 @@ ${Shading.clearcoat}
     if (folded) {
         let tangent = tbn[0] * inverseSqrt(max(1e-8f, dot(tbn[0], tbn[0])));
         let foldSlope = ribSlope(phase, span);
+        // Average the flat and sloping unit normals over the footprint.
+        // A resolved web keeps the full 29/20 slope. Its contribution to
+        // an unresolved pixel is reduced by its normal's vertical cosine.
+        let coverage = clamp(dot(ribWeb(phase, span), vec2f(1f)), 0f, 1f);
+        let mixedSlope = foldSlope / mix(sqrt(1f + 1.45f * 1.45f), 1f, coverage);
         let textureWear = mapN.y * tbn[1] + 0.045f * mapN.x * tangent;
-        normal = normalize(nonPerturbedNormal + tangent * foldSlope + textureWear);
+        normal = normalize(nonPerturbedNormal + tangent * mixedSlope + textureWear);
     }
 ${Shading.surfaceProperties}
 ${Shading.safeNormalLawn}
@@ -311,7 +334,7 @@ ${Shading.distanceFade}
     var outgoingLight = totalDiffuse + totalSpecular + totalEmissiveRadiance;
     let eyeRoof = normalize(viewToWorldRotation() * fragmentIn.vViewPosition);
     let nRoof = normalize(viewToWorldRotation() * normalize(mix(fragmentIn.vNormal, normal, vec3(0.29f))));
-    let crest = sheetJoin(panelX / 0.762f + select(0f, 0.032f, folded), 0.064f, max(0.0003f, fwidth(panelX) / 0.762f));
+    let crest = sheetJoin(panelX / 0.762f + 0.032f, 0.064f, max(0.0003f, fwidth(panelX) / 0.762f));
     let crimp = sheetJoin(atRoof.y / 7.196f, 0.022f, max(0.0003f, fwidth(atRoof.y) / 7.196f));
     let inputLux = dot(reflectedLight.directDiffuse, vec3f(0.225f, 0.68f, 0.095f));
     let expected = dot(max(vec3f(0.001f), diffuseColor.xyz) * scene.solarFlux, vec3f(0.225f, 0.68f, 0.095f))

@@ -12,15 +12,15 @@ courses = import_module("architecture-courses")
 survey = courses.survey
 
 
-def observations(report, samples):
+def observations(report, samples, cover="tile", min_slope=0.18):
     # Only results from the native pass have seven audit entries. The
     # overview, and its unused 7.5 cm control blocks, stay independent.
-    roofs = {r[1]: r[3] for r in report if r[2] == "tile" and len(r[9]) == 7}
+    roofs = {r[1]: r[3] for r in report if r[2] == cover and len(r[9]) == 7}
     for _, row, outline, a in courses.native.candidates(Path("Auckland-data/sheets"), samples):
         if row[0] not in roofs:
             continue
         # Do not reselect only the survey's strongest spectral peaks.
-        keep = (a[:, 5] > 0.18) & (a[:, 6] < 0.13) & (a[:, 14] + a[:, 17] > 0.05)
+        keep = (a[:, 5] > min_slope) & (a[:, 6] < 0.13) & (a[:, 14] + a[:, 17] > 0.05)
         keep &= sh.contains_xy(outline.buffer(-1.72), *a[:, :2].T)
         gray = a[:, 7:10] @ [0.299, 0.587, 0.114]
         keep &= (gray > 35) & (gray < 242)
@@ -45,13 +45,17 @@ def sample_map(signal, pitch, slope):
         u = ((dx * x + dz * z) * sx + 23).astype("f")
         v = ((-dz * x + dx * z) * sy + 61).astype("f")
         gray = cv2.remap(filtered, u, v, cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
-        hp = gray - cv2.GaussianBlur(gray, (0, 0), 1.15)
-        crop = hp * survey.win
-        power = abs(np.fft.rfft2(crop, (96, 96))[survey.take]) ** 2
-        power /= power.sum()
-        dot = np.abs(survey.fx * (-dz) + survey.fz * dx) / survey.mag
-        rows, ribs = power[dot > 0.977].sum(), power[dot < 0.21].sum()
-        yield rows, ribs, rows / (ribs + 0.001), crop.std() / np.median(gray[22:42, 22:42])
+        yield metrics(gray, dx, dz)
+
+
+def metrics(gray, dx, dz):
+    hp = gray - cv2.GaussianBlur(gray, (0, 0), 1.15)
+    crop = hp * survey.win
+    power = abs(np.fft.rfft2(crop, (96, 96))[survey.take]) ** 2
+    power /= power.sum()
+    dot = np.abs(survey.fx * (-dz) + survey.fz * dx) / survey.mag
+    rows, ribs = power[dot > 0.977].sum(), power[dot < 0.21].sum()
+    return rows, ribs, rows / (ribs + 0.001), crop.std() / np.median(gray[22:42, 22:42])
 
 
 def synthetic(path, sites, old=False):

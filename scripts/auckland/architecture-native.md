@@ -83,9 +83,49 @@ A nominal period has a 25 mm flat crest, 65 mm base and a 29 mm rise.
 The four repeats per sheet scale together to the observed pitch so that
 fasteners and laps stay on the crests. This is an approximation. The imagery
 cannot establish the installed product, fastener positions or exact rib shape.
-Unmeasured roofs and other pitches retain their existing shading.
+Unmeasured roofs and other pitches retain the scanned corrugated normals.
 
 The normal calculation integrates the sloping faces over a pixel. Run
 `node test/folded-iron.mjs` in a WebGPU-capable environment to check the
 shader against height differences across the same footprint, from a
 quarter of a millimetre up to a whole sheet.
+
+## Scan registration and response
+
+The 61-cycle normal scan has a fundamental crest at phase 0.0217,
+including the half-texel offset. Five-rib sheets use the analytic crest
+at phase zero. The walking shader registers the side laps and screw
+grid to these centres. Use ten scan cycles per nominal 762 mm sheet
+on ordinary corrugation and four on measured wide ribs. The 75 mm
+imagery cannot resolve the common 76 mm profile. Sheet and fixing
+layouts are modelled, including where a rib spacing was measured.
+
+On the 190 mm family the shader averages projected **unit** normals,
+retaining the 29/20 slope on a fully resolved web. It also removes
+72% of the first colour harmonic inherited from the corrugated scan
+while that harmonic remains resolved. The source scan still supplies
+paint variation and wear. Reproduce the colour coefficients, crest
+phase and calibration with the [native samples and packed report](architecture-tile-relief.md).
+
+```sh
+python3 -B scripts/auckland/architecture-sheet-check.py "$OUT"/courses.json "$OUT"/samples.npy
+node test/architecture-sheet-finish.mjs
+```
+
+At least five stable interior windows with slope above 0.055 were
+available on 16 measured roofs inside the folded pitch range, giving
+841 photo windows. The model uses the same Fourier bands, headings,
+lighting and aggregation as the tile study, with the local scan averaged
+over an approximate 75 mm pixel footprint. It compares diffuse shading
+on the roof plane. Glare, fasteners, larger weathering fields and camera
+post-processing are outside this calculation.
+
+| Median per roof | Rib power | Row / rib ratio | High-pass RMS / grey |
+| --- | ---: | ---: | ---: |
+| Native imagery | 0.570 | 0.121 | 0.72% |
+| Earlier profile | 0.893 | 0.013 | 1.20% |
+| Revised profile | 0.832 | 0.033 | 0.72% |
+
+The revised RMS was closer on 11 of 16 roofs. These are calibration
+samples. The shared profile remains more strongly directional than the
+reference and the model's contrast varies less between roofs.
