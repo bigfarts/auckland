@@ -2,6 +2,7 @@
 // A change to the shell, road, street frame, gate or inferred approach
 // invalidates its observation instead of transferring it to another lot.
 import {structureStamp,laneStamp} from './architecture-plan-stamp.js'
+import gardens from './streetscape-side-gardens.js'
 import records from './streetscape-vehicle-data.js'
 
 export function crossingStamp(q){
@@ -47,4 +48,10 @@ export function crossingObservation(q){
   }
   const pick=page?.get(r)
   if(pick&&pick.stamp===crossingStamp(q))return pick.code
+  // Secondary evidence only for unrecorded, synthetic parking strips.
+  // Keep even a stale primary reading out of this pass.
+  if(!pick&&q.drive?.side&&q.foot&&!q.foot.observed&&!q.drive.fullPaving){
+    const record=gardens.get(q.m.id)
+    if(record&&record[0]===crossingStamp(q))return 1<<13
+  }
 }
