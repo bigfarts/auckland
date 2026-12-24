@@ -1,3 +1,4 @@
+import {northcoteID} from './monument-sites.js'
 import {savageMemorial} from './savage-memorial.js'
 import {newLynn} from './streetscape-lynn-station.js'
 import {winterGarden} from './vegetation-glasshouse.js'
@@ -32,6 +33,7 @@ function obelisk(b,m,base){
   monumentStone(b)
 }
 export function civic(b,m,outline,lines,base){
+  if(m.id===northcoteID)return true // owned by streetMonuments
   if(savageMemorial(b,m.id)||fickling(b,m.id))return true
   if(stationRoof(m.id))return true
   if(winterGarden(b,m))return true

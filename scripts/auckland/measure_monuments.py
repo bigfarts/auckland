@@ -11,6 +11,7 @@ import numpy as np
 
 # Sheet, tile, fitted centre relative to E1756000/N5919600, viewer yaw.
 sites = {
+    'northcote': ('BA31', '3049', -486.985, -5093.051, .7463),
     'waikumete': ('BA31', '4433', -8563, 4890.47, .065),
     'warkworth': ('AZ31', '1736', -6774.81, -50651.29, .235),
     'portAlbert': ('AY30', '4850', -24105.26, -64490.414, .115),
@@ -29,7 +30,7 @@ def measure(root, name):
     path = root / f'CL2_{block}_2024_1000_{tile}.laz'
     if not path.exists():
         path = root / f'{block}_{tile}.laz'
-    window = 11 if name in {'waikumete', 'wellsford'} else 5
+    window = 11 if name in {'waikumete', 'wellsford', 'northcote'} else 5
     chunks = []
     with laspy.open(path, laz_backend=laspy.LazBackend.Lazrs) as reader:
         for record in reader.chunk_iterator(400000):
@@ -51,6 +52,17 @@ def measure(root, name):
         radius = np.hypot(u, v-v.clip(-.318, .649))
     ground = np.median(y[(np.hypot(u, v) < 4) & (classes == 2)])
     h = y-ground
+    if name == 'northcote':
+        roof = (classes == 6) & (np.hypot(u, v) < 4.4) & (y > 34.569) & (y < 36.029)
+        surface = 35.909 - .5847*np.maximum(abs(u), abs(v)-.641)
+        print(name, 'ground NZVD2016', round(ground, 3), 'roof returns', int(roof.sum()))
+        print('    highest', round(y[roof].max(), 3), 'median absolute residual',
+              round(np.median(abs(surface[roof]-y[roof])), 3))
+        beams = (h > 2.68) & (h < 3.38) & (abs(u) < 7.8)
+        for row in (-3.154, -5.928):
+            q = beams & (abs(v-row) < .18)
+            print('    pergola [setback, top]', np.median(np.c_[v, h][q], 0).round(3))
+        return
     if name == 'wellsford':
         print(name, 'ground NZVD2016', round(ground, 3))
         for sign in [-1, 1]:

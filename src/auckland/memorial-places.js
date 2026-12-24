@@ -17,7 +17,8 @@ const sites=[
   ['Waikumete Cenotaph','Waikumete Cenotaph','Waikumete Cemetery · Glen Eden',-8563,4890.47,[-8551.251,4894.244,1.26,0.205],['Waikumete Memorial','Waikumete War Memorial']],
   ['Warkworth War Memorial','Warkworth Memorial','Warkworth',-6774.81,-50651.29,[-6765.675,-50646.641,1.1,0.104],['Warkworth Monument']],
   ['Wellsford War Memorial','Wellsford Memorial','Memorial Gates · Wellsford',-19301.28,-62386.4,[-19309.576,-62391.353,-2.109,-0.06],['Wellsford Memorial Gates','Wellsford Memorial']],
-  ['Port Albert War Memorial','Port Albert Memorial','Port Albert',-24105.26,-64490.414,[-24096.946,-64489.006,1.403,-0.018],['Port Albert Monument']]
+  ['Port Albert War Memorial','Port Albert Memorial','Port Albert',-24105.26,-64490.414,[-24096.946,-64489.006,1.403,-0.018],['Port Albert Monument']],
+  ['Northcote War Memorial','Northcote Memorial','Onewa Road · Northcote',-486.985,-5093.051,[-482.282,-5084.408,0.498,0.132],['Northcote Memorial','Northcote Memorial Pavilion','Northcote Loggia']]
 ]
 
 export const memorialPlaces=sites.map(([name,caption,sub,x,z,[u,v,yaw,pitch],synonyms,symbol])=>({

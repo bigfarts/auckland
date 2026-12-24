@@ -1,3 +1,4 @@
+import {coveredMonument} from './monument-sites.js'
 import {savageLine} from './savage-plan.js'
 // The AT inventory stores a record per board. OSM has separate rows for
 // fixtures. Group once per survey sheet, keeping the measured coordinates
@@ -203,6 +204,7 @@ export function verge(b,p,clear=.46,maxShift=5.2){
 export function unsuitable(b,x,z,margin=.19,include=null){
   // The museum court has its own benches, lamp standards and steps.
   if(x>2435&&x<2524&&z>365&&z<435)return true
+  if(coveredMonument(x,z,margin))return true
   const w=b.region
   if(w.blocked(x,z,margin,include))return true
   const h=b.ground(x,z)

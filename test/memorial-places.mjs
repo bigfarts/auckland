@@ -63,7 +63,7 @@ if(process.argv.includes('--browser')){
     await page.waitForSelector('#loading',{state:'detached'})
     const searches=['One Tree Hill','Cenotaph','Savage Memorial','Quay Street Beacon',
       'Howick War Memorial','Manurewa War Memorial','Clevedon Monument','Drury Memorial','Waiuku War Memorial','Three Lamps',
-      'Waikumete Cenotaph','Warkworth War Memorial','Wellsford Memorial Gates','Port Albert Monument']
+      'Waikumete Cenotaph','Warkworth War Memorial','Wellsford Memorial Gates','Port Albert Monument','Northcote Memorial Pavilion']
     assert.equal(searches.length,memorialPlaces.length)
     for(const [i,term] of searches.entries()){
       const p=memorialPlaces[i]

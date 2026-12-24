@@ -20,7 +20,7 @@ import {surveyBuildings,registeredBuildings} from './architecture-registration.j
 import {pakurangaRanges} from './terrain-pakuranga-survey.js'
 import {pakurangaOutlook} from './outlook-pakuranga.js'
 import {inletOutlook} from './outlook-taurarua.js'
-import {monumentSheet} from './monument-sites.js'
+import {monumentSheet,northcoteID} from './monument-sites.js'
 import {distantMonuments} from './streetscape-monuments.js'
 import {stationOutlook,stationSheet} from './outlook-stations.js'
 import {stationRanges} from './outlook-station-ranges.js'
@@ -205,6 +205,7 @@ class Envelope{
 }
 
 function building(b,s,r){
+  if(r[0]===northcoteID)return
   if(r[0]===3674386)r=civicWing(r)
   if(Array.isArray(r[9]))r=recoverRoof(r)
   if(r[6]===3)r=retailLevels(r)
@@ -377,7 +378,13 @@ function unpack(i,j,b){
   const priorRoofs=oldFolds(i,j,p,n,len,oldFickling(i,j,p,n,len,sheds))
   const roofs=registeredBuildings(i,j,p,n,len,oldSavage(i,j,p,n,len,priorRoofs))
   const priorShapes=pakurangaRanges(i,j,p,n,len,obsoleteShapes(i,j,p,n,len,roofs),shapeHash)
-  const rows=stationRanges(i,j,p,n,len,priorShapes)
+  let rows=stationRanges(i,j,p,n,len,priorShapes)
+  // Original Northcote shelter box. Verify the full position stream
+  // before replacing its triangles with the open monument below.
+  if(i===-1&&j===-5&&n===191940&&len===252366&&shapeHash(p,n,189340,30)===2231323160){
+    const first=189340,end=first+30
+    if(!rows?.some(q=>q.first<end&&q.end>first))rows=[...(rows??[]),{first,end}].sort((a,b)=>a.first-b.first)
+  }
   const flyover=j===5&&(i===8||i===9)
   const taurarua=i===3&&j===-1
   let extra

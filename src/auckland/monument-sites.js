@@ -2,10 +2,24 @@
 // notes in scripts/auckland/monuments.md. Y is the pavement datum in the
 // viewer, including the local curb correction. Radii are half-widths to
 // the flats, not circumradii. The terraces and collisions share this plan.
+export const northcoteID=-1347029538
 export const threeLamps={kind:'lamps',x:-503.947,z:-1032.046,y:53.966,yaw:-.016,top:10.93,
   steps:[],foot:.196,reach:1.097,lens:8.574}
 export const monumentSites=[
   threeLamps,
+  {kind:'northcote',x:-486.985,z:-5093.051,y:30.174,yaw:.7463,top:5.851,
+    steps:[],foot:2.167,depth:2.786,wall:.437,door:.924,apse:1.448,reach:11,
+    // 2024 returns show level paving under the colonnade, where the
+    // gridded terrain drops away early on the Lake Road side.
+    apronCorners:[[2.729,-.112,.106],[5.551,-.112,.106],[5.551,-.643,2.04],[2.729,-.29,2.04]],
+    edges:[[5.619,-1.34,.076,1.446],[6.984,-4.507,.076,1.721],[6.301,-2.74,.759,.076]],
+    posts:[1.879,2.672,6.048,6.829],rows:[-3.154,-5.928],post:.271,
+    // Marble landing, outer thresholds and the extra tread towards Lake Road.
+    // Each entry is [centre u, centre v, half width, half depth, height].
+    pads:[[0,0,2.167,2.786,0],[0,2.893,1.118,.107,0],[-2.303,0,.136,1.118,0],
+      [2.303,0,.136,1.118,0],[2.584,0,.145,1.118,-.112],
+      [.542,-4.507,6.53,1.721,-.035],[4.14,-1.34,1.411,1.446,-.112],
+      [2.448,-1.952,.281,.834,-.112]]},
   {kind:'waikumete',x:-8563,z:4890.47,y:23.891,yaw:.065,top:8.212,
     steps:[],foot:2.425,reach:7,inner:4.962,outer:6.177,arc:1.218},
   {kind:'warkworth',x:-6774.81,z:-50651.29,y:32.341,yaw:.235,top:5.391,
@@ -60,6 +74,16 @@ function at(x,z){
 export const apronRise=(site,r)=>-.024*Math.max(0,r-site.steps[0][0])
 export function monumentFloor(x,z){
   const m=at(x,z)
+  if(m?.pads){
+    const u=(x-m.x)*m.c-(z-m.z)*m.s,v=(x-m.x)*m.s+(z-m.z)*m.c
+    for(const [a,b,w,d,h] of m.pads)
+      if(Math.abs(u-a)<=w&&Math.abs(v-b)<=d)return m.y+h
+    // Same two triangles as the sloped approach, cut along B-D.
+    const [a,b,c,d]=m.apronCorners
+    const s=(u-a[0])/(b[0]-a[0]),t=(v-a[2])/(d[2]-a[2])
+    if(s>=0&&s<=1&&t>=0&&t<=1)
+      return m.y+a[1]+t*(d[1]-a[1])+Math.max(0,s+t-1)*(c[1]-d[1])
+  }
   if(!m?.steps.length)return
   const u=Math.abs((x-m.x)*m.c-(z-m.z)*m.s),v=Math.abs((x-m.x)*m.s+(z-m.z)*m.c)
   const r=m.sides===8?Math.max(u,v,(u+v)*Math.SQRT1_2):Math.max(u,v)
@@ -71,10 +95,32 @@ export function monumentFloor(x,z){
 function inside(u,v,w,d,r){
   return Math.hypot(Math.max(0,Math.abs(u)-w),Math.max(0,Math.abs(v)-d))<=r
 }
+// Opening the shelter to pedestrians must not let the sign placer move
+// a kerbside mast into a doorway or one of the freestanding columns.
+export function coveredMonument(x,z,margin){
+  const m=at(x,z)
+  if(!m?.pads)return false
+  const u=(x-m.x)*m.c-(z-m.z)*m.s,v=(x-m.x)*m.s+(z-m.z)*m.c
+  const [a,,e]=m.apronCorners
+  return u>=a[0]-margin&&u<=e[0]+margin&&v>=a[2]-margin&&v<=e[2]+margin||
+    m.pads.some(([x,z,w,d])=>inside(u-x,v-z,w,d,margin))||monumentBlocked(x,z,margin)
+}
 export function monumentBlocked(x,z,r=.22){
   const m=at(x,z)
   if(!m)return false
   const u=(x-m.x)*m.c-(z-m.z)*m.s,v=(x-m.x)*m.s+(z-m.z)*m.c
+  if(m.kind==='northcote'){
+    const {foot:w,depth:d,wall,door}=m,a=Math.abs(u),b=Math.abs(v)
+    // Three open arches, a screened rear apse and two colonnades.
+    if(inside(a-(w+door)/2,b-d+wall/2,(w-door)/2,wall/2,r)||
+      inside(a-w+wall/2,b-(d+door)/2,wall/2,(d-door)/2,r)||
+      inside(u,v+d-wall/2,w,wall/2,r)||
+      v< -d&&Math.hypot(u,v+d)<=m.apse+r)return true
+    for(const [x,z,w,d] of m.edges)if(inside(u-x,v-z,w,d,r))return true
+    for(const x of m.posts)for(const z of m.rows)
+      if(inside(a-x,v-z,m.post,m.post,r))return true
+    return inside(u,v-m.rows[1],m.posts.at(-1),.033,r)
+  }
   if(m.kind==='waikumete'){
     // Nearest point on either finite arc, including both exposed ends.
     const a=Math.abs(u),b=Math.abs(v),t=Math.min(m.arc,Math.atan2(a,b))

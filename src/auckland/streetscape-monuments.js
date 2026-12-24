@@ -1,6 +1,7 @@
 // The same sections produce the packed skyline and the close-up solids.
 // The narrowest components are fitted to ground photographs. Rosters,
 // reliefs, dedications and figurative sculpture are deliberately omitted.
+import {northcote} from './streetscape-loggia.js'
 import {monumentSites,monumentPoint,apronRise,hangingLamps} from './monument-sites.js'
 
 const pi=Math.PI,tau=pi*2
@@ -428,7 +429,7 @@ function wellsford(b,m){
   }
 }
 
-const builders={lamps,beacon,howick,manurewa,clevedon,drury,waiuku,waikumete,warkworth,portAlbert,wellsford}
+const builders={northcote,lamps,beacon,howick,manurewa,clevedon,drury,waiuku,waikumete,warkworth,portAlbert,wellsford}
 function monument(b,m){
   if(m.steps.length)steps(b,m)
   builders[m.kind](b,m)

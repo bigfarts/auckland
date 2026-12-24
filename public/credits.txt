@@ -215,6 +215,10 @@ https://www.holidify.com/places/auckland/ponsonby-sightseeing-1255073.html
 
 QUAY STREET AND DISTRICT WAR MEMORIALS
 
+Northcote War Memorial, Lake Road and Onewa Road. Auckland Council imagery and Auckland 2024 Part 1 LiDAR BA31_1000_3049, with OpenStreetMap way 1347029538. Arch, apse and pergola proportions follow public photographs and the account by Manatū Taonga. No artwork or inscriptions are reproduced.
+https://nzhistory.govt.nz/memorial/northcote-war-memorial
+https://commons.wikimedia.org/wiki/Category:Northcote_War_Memorial
+
 Waikumete Cenotaph, Warkworth, Wellsford and Port Albert. Auckland 2024 LiDAR and Council imagery as above, with OpenStreetMap for discovery. Architectural references include Patrick Corfe Landscape Architects, Manatū Taonga and Wikimedia Commons. Measurements, photographic sources and limitations are in scripts/auckland/monuments.md.
 https://corfe.co.nz/portfolio/memorial-parks/cenotaph-waikumete-cemetery
 https://nzhistory.govt.nz/memorial/warkworth-war-memorial

@@ -1,3 +1,4 @@
+import {northcoteID} from './monument-sites.js'
 import {laneRail} from './terrain-service-ridges.js'
 // Local, seekable sheets. A script envelope also works from a double-clicked
 // file where fetch() of a sibling binary is ordinarily blocked. All payloads
@@ -50,6 +51,8 @@ import {skyWorld,splitBledisloe} from './architecture-bledisloe-plan.js'
 import {gunzipSync} from '../../vendor/three/fflate.module.js'
 
 const openStructures=new Set(structures.shelters),removed=new Set(structures.omit)
+// Retain the survey outline. The loggia has three open portals.
+openStructures.add(northcoteID)
 for(const ids of Object.values(reviewed))for(const id of ids)removed.add(id)
 export const bridgeClearances=new Map(structures.lift)
 export const SPAN=1200,E=1756000,N=5919600
