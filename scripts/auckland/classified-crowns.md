@@ -69,10 +69,15 @@ around each centre and review the height distribution and aerial shadows.
 | BA31_3548 | −1091.90, −1738.42 | 22.21 | 46 | 39 | 46 |
 | BA32_4301 | 317.24, 3960.95 | 56.92 | 90 | 87 | 90 |
 
-The measured tops stand 2.55 to 2.66 m above local ground. The lower
-returns are broad and ambiguous. Each patch gets a single evergreen
-garden form at walking distance. The number of plants, species, root
-and arrangement of leaves are estimates. The radii in
+The measured tops stand 2.55 to 2.66 m above local ground. To check
+density independently of the crown filter, count all first returns
+below 3.2 m above local ground in oriented boxes of 3.40 × 2.32,
+2.66 × 2.46 and 2.36 × 2.36 m around the listed centres, with the same
+yaw as the planting. Respectively 148 of 164, 59 of 61 and 156 of 183
+were above 30 cm. Some returns are unclassified. These counts support
+a broad, dense form but do not measure leaf area or identify a species.
+Use a single evergreen kāpuka model to represent each crown. Plant
+count, species, root and arrangement of leaves are estimates. The radii in
 [vegetation-lower-canopy.js](../../src/auckland/vegetation-lower-canopy.js)
 fit the rendered geometry against each observed width along the garden.
 At Ringa Matau the footprint extends over the [public path](terrace-courts.md).

@@ -9,9 +9,9 @@ import {hash,clamp} from './world.js'
 // x,z, NZVD top, model half-axes in metres and yaw in radians. The
 // model is an estimate. See scripts/auckland/classified-crowns.md.
 const beds={
-  '-8_-6':[[-8690.39,-6729.71,25.45,2.06,1.18,.096]],
-  '-1_-2':[[-1091.9,-1738.42,22.21,1.42,1.2,.204]],
-  '0_3':[[317.24,3960.95,56.92,1.47,1.42,-.289]]
+  '-8_-6':[[-8690.39,-6729.71,25.45,1.82,1.11,.096]],
+  '-1_-2':[[-1091.9,-1738.42,22.21,1.43,1.088,.204]],
+  '0_3':[[317.24,3960.95,56.92,1.27,1.22,-.289]]
 }
 
 const decoded=new WeakMap()
@@ -64,12 +64,14 @@ export function lowerCanopy(site,place){
   if(!oriented)return
   for(const [x,z,top,span,r,yaw] of oriented){
     if(!b.covers(x,z)||!site.vacant(x,z,span))continue
-    const h=top-site.elevation(x,z)-.055
-    if(!place(site,'karamu',x,z,h,r,{span,yaw,margin:r,wall:span,spread:span,
+    // This dense form reaches 93% of its nominal height and width
+    // across the walking models. Keep a common root and top.
+    const h=(top-site.elevation(x,z)-.055)*1.072
+    if(!place(site,'griselinia',x,z,h,r,{span,yaw,margin:r,wall:span,spread:span,
       light:8.974,exclusive:true,bed:true}))continue
     // Reserve the strip only after successful placement. Otherwise a
     // narrower inferred plant can still grow where the walk permits.
     const occupied=site.screens??=[]
-    occupied.push({x,z,tx:Math.cos(yaw),tz:-Math.sin(yaw),along:span*1.5,across:r})
+    occupied.push({x,z,tx:Math.cos(yaw),tz:-Math.sin(yaw),along:span*1.78,across:r})
   }
 }

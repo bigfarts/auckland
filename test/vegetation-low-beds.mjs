@@ -23,12 +23,29 @@ for(const [x,z,top,diameter] of [
     const near=b.crowns.filter(t=>Math.hypot(t.x+b.ox-x,t.z+b.oz-z)<1.16)
     assert.equal(near.length,1,'Missing or duplicate planting at '+[x,z])
     const [t]=near,[{form,data:m}]=treePacket([t],2)
-    assert.equal(form,'karamu')
+    assert.equal(form,'griselinia')
     assert(Math.hypot(t.x+b.ox-x,t.z+b.oz-z)<.001)
     assert.equal(canopyCell(t,193,1,1),canopyCell(t,46,1,1))
-    for(const lod of [0,1,2]){
+    for(const lod of [0,1,2,3]){
       let peak=-Infinity,lo=Infinity,hi=-Infinity
-      for(const [mesh] of plant(form,lod)){
+      const close=lod===3
+      for(const [mesh] of plant(form,close?0:lod,undefined,close)){
+        if(lod===0||close){
+          // A few leaves on the right outer contour can still give the
+          // correct width. Check the amount of projected foliage too.
+          const {position:p,uv}=mesh.attributes
+          const index=mesh.index.array
+          let side=0
+          for(let i=0;i<index.length;i+=3){
+            const a=index[i],b=index[i+1],c=index[i+2]
+            if(uv.getX(a)<0)continue
+            side+=Math.abs((p.getX(b)-p.getX(a))*(p.getY(c)-p.getY(a))-
+              (p.getX(c)-p.getX(a))*(p.getY(b)-p.getY(a)))*.5
+          }
+          const projected=side*Math.hypot(m[0],m[2])*m[5]
+          assert(projected>1.5*diameter*(top-m[13]),'Sparse garden crown')
+          assert(p.count<=(close?27000:11000),'Oversized garden mesh')
+        }
         const p=mesh.attributes.position
         for(let k=0;k<p.count;k++){
           const u=p.getX(k),v=p.getZ(k)
@@ -43,7 +60,7 @@ for(const [x,z,top,diameter] of [
         }
       }
       assert(Math.abs(peak-top)<.12,[x,z,lod,peak,top].join(' '))
-      assert(Math.abs(hi-lo-diameter)<diameter*.23,'Narrow side crown')
+      assert(Math.abs(hi-lo-diameter)<diameter*(lod===2?.13:.05),'Narrow side crown')
     }
   }
 }
