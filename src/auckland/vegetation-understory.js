@@ -21,7 +21,7 @@ import {lowerCanopy} from './vegetation-lower-canopy.js'
 import {gardenAccents} from './vegetation-garden.js'
 import {riparian} from './vegetation-riparian.js'
 import {flaxBank} from './vegetation-junction.js'
-import {embankment,roadsideCanopy,reserveScrub} from './vegetation-banks.js'
+import {embankment,roadsideCanopy,reserveScrub,woodedBank} from './vegetation-banks.js'
 import {trackSides} from './vegetation-tracks.js'
 import {woodlandAt,volcanic} from './vegetation-woodland.js'
 import {plantingBed} from './vegetation-soil.js'
@@ -367,10 +367,13 @@ function banks(site,islands){
   const {block:b,world}=site
   for(let i=b.ox+2;i<b.ox+b.size;i+=4)for(let j=b.oz+2;j<b.oz+b.size;j+=4){
     const zone=world.zone(i,j)
+    if(b.level>=2&&zone!==3&&zone!==5)continue
     if(noBeds.has(zone)||islands.some(a=>(i-a.x)**2+(j-a.z)**2<(a.radius+1.67)**2))continue
     const cover=wetlandAt(world,i,j)
     if(cover===MANGROVE||cover===FLAT)continue
     const c=world.canopy(i,j),density=woodlandAt(world,i,j),wet=zone===13
+    if((zone===3||zone===5)&&c>5.5&&density>.418&&woodedBank(site,i,j,c,place))continue
+    if(b.level>=2)continue
     if(!wet&&embankment(site,i,j,c,density,zone,place))continue
     if(zone===5||density>.418){
       woodPocket(site,i,j,c,density)
@@ -436,7 +439,8 @@ export function understory(site){
   riparian(site,place)
   propertyHedges(site,place)
   frontageHedges(site,place)
-  if(b.level>=2)return
+  // The low woody layer shares the longer bank sight distance.
+  if(b.level>=2)return banks(site,[])
   mapped(site)
   lowerCanopy(site,place)
   housing(site)

@@ -6,6 +6,25 @@ import {canopyMask,wetlandMask} from './vegetation-wetlands.js'
 
 const masks=new WeakMap()
 
+// At the foot of a wooded bank, blue skylight in deep shadow can
+// overwhelm the green signal. Accept those park cells only when a
+// steep 4 m DEM face and a continuous high crown agree. Fourteen
+// samples reaching 8.8 m within 20 × 20 m exclude most isolated crowns.
+function shadedBank(tile,u,v){
+  const k=u+v*300,index=k+v
+  if(tile.cover[k]<20)return false
+  const h=tile.heights
+  const a=h[index],b=h[index+1],c=h[index+301],d=h[index+302]
+  // Elevations are in 1/32 m. Average the two 4 m edge gradients.
+  const x=b+d-a-c,z=c+d-a-b
+  if(x*x+z*z<(.72*256)**2)return false
+  let tall=0
+  for(let j=Math.max(0,v-2);j<=Math.min(v+2,299);j++)
+    for(let i=Math.max(0,u-2);i<=Math.min(u+2,299);i++)
+      if(tile.cover[j*300+i]>=22&&++tall>=14)return true
+  return false
+}
+
 export function woodlandCover(tile){
   if(masks.has(tile))return masks.get(tile)
   const {cover,zone,colour}=tile
@@ -33,7 +52,10 @@ export function woodlandCover(tile){
     const rgb=colour[(u>>1)+150*(v>>1)]
     const r=(rgb>>11)*8+4,g=(rgb>>5&63)*4+2,b=(rgb&31)*8+4
     const green=g>r+2&&g>b*.888
-    if(t!==5&&!green)continue
+    if(t!==5&&!green){
+      const shadow=t===3&&g>r+2&&g<=78&&g>=b*.711
+      if(!shadow||!shadedBank(tile,u,v))continue
+    }
     const min=t===5?.289:t===16?.691:.477
     const amount=clamp((density-min)/(.899-min),0,1)
     mask[k]=Math.round(255*amount*(cover[k]||t===5?1:.817))

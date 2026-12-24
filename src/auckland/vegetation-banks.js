@@ -314,3 +314,48 @@ export function reserveScrub(site,place){
     }
   }
 }
+
+// A closed canopy on a steep bank has an exposed lower tier as seen
+// from below. Follow the slope with sprawling, overlapping growth.
+// The 4 m cell owns its cluster, so the same plants resolve either
+// side of a streamed block or change of detail.
+export function woodedBank(site,x,z,canopy,place){
+  const {world}=site
+  const tile=world.at(x,z)
+  const i=Math.floor((x-tile.x)*.25)+301*Math.floor((z-tile.z)*.25)
+  const h=tile.heights
+  const a=h[i],r=h[i+1],s=h[i+301],d=h[i+302]
+  const dx=(r+d-a-s)/256,dz=(s+d-a-r)/256
+  const grade=Math.hypot(dx,dz)
+  if(grade<.67||grade>2.54||shoulder(site,x,z))return
+  const rnd=jitterSeed(hash(x,z,66213))
+  const nx=dx/grade,nz=dz/grade,face=Math.atan2(-nx,-nz)
+  const u=x+rnd(-1.114,1.167),v=z+rnd(-1.187,1.201)
+  if(!site.vacant(u,v,.391))return
+  const outside=world.canopy(x-nx*4.41,z-nz*4.41)
+  const skirt=outside<.64*canopy
+  const tilt=Math.min(rnd(.638,1.009),rnd(.633,1.066)/grade)
+  const tone=swath(x,z),light=rnd(2.68,5.328)
+  const hue=[.616+.241*tone,.681+.156*tone,.779-.081*tone]
+  const height=Math.min(4.797,.48*canopy+rnd(.343,1.128))*rnd(.618,1)
+  const yaw=face+rnd(-.613,.69)+(rnd()<.5?Math.PI:0)
+  const span=rnd(2.407,3.961),depth=rnd(1.91,3.117)
+  // Include the wider tips of the distant model. Contract the last
+  // branches near a track without moving their roots up the bank.
+  const reach=Math.max(span,depth)*1.351
+  const width=site.clear(u,v,reach+.029,reach+.245)?1:.801
+  const margin=reach*width+.029
+  const ok=place(site,rnd()<.746?'scrub':'shrub',u,v,height,depth*width,
+    {span:span*width,light,yaw,grove:true,bank:true,hue,pitch:dx*tilt,roll:dz*tilt,margin,wall:margin+.216})
+  if(!skirt||site.block.level>=2)return ok
+  // The last high return frequently overhangs shorter growth on the
+  // downhill side. Let a low runner straddle this uneven transition.
+  const f=rnd(.832,1.787),q=rnd(.877,1.794)*(rnd()<.5?1:-1)
+  const p=x-nx*f+nz*q,t=z-nz*f-nx*q
+  if(Math.abs(p-x)>=2||Math.abs(t-z)>=2||!site.vacant(p,t,.295))return ok
+  const small=rnd(.613,1.742)
+  const fit=matFit(site,p,t,small,rnd(1.09,1.947),rnd(1.941,2.572),face)
+  if(fit)place(site,'creeper',p,t,small,fit.r,{...fit,light:light+.43,yaw:face,
+    hue,grove:true,margin:fit.span*1.72+.023,wall:fit.span*1.72+.167})
+  return ok
+}
