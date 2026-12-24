@@ -1,3 +1,4 @@
+import {surveyedDivider} from './streetscape-centre-gaps.js'
 import {centrePaint} from './streetscape-centre.js'
 import {lanesAcross} from './streetscape-markings.js'
 import {driveFinish} from './streetscape-drive-finish.js'
@@ -134,6 +135,8 @@ export function roadPage(raw,n,integrated=false){
       const {count,pitch,median,single}=lanesAcross(w,lanes,flags,name,id)
       for(let j=1;j<count;j++){
         const centre=!single&&j*2===count
+        if(centre&&k===5&&lanes===2&&surveyedDivider(g,
+          {id,k,w,lanes,flags,speed,p:path,x:s.x,z:s.z},.149,'#ffdf00',true))continue
         if(centre&&median>.05){
           for(const side of [-1,1])line(path,.05,.141,'#ffde00',side*median)
         }else line(path,.05,.149,'#ffdf00',(j-.5*count)*pitch,centre?[3.22,6.83]:[2.55,5.21])

@@ -1,3 +1,4 @@
+import {centreSurvey,openReflector} from './streetscape-centre-gaps.js'
 // Low-profile two-way raised pavement markers. Positions follow NZTA
 // TCD Manual 5 figs 2-11, 2-28, 2-29, and table 6-16. KartaView 359426853
 // and 359426857 show the pairs inside Dominion Road's painted median.
@@ -90,7 +91,10 @@ export function reflectors(b,h,paint,mask,res){
     // The painted pattern starts with 3 metres of white, then 7 clear.
     // In a multi-lane direction only the approaching side has a lens.
     const step=k===3&&flags&128?10:20
-    for(let u=6.5+Math.max(0,Math.ceil((p.d-6.5)/step))*step;u<q.d;u+=step){
+    const plan=k===5&&centreSurvey(item)
+    const origin=6.5-(plan?.start??0)
+    for(let u=origin+Math.max(0,Math.ceil((p.d-origin)/step))*step;u<q.d;u+=step){
+      if(plan&&openReflector(plan,u))continue
       for(let j=1;j<count;j++){
         const r=(j-count*.5)*pitch
         const travel=single?(flags&8192?-1:1):Math.sign(r)

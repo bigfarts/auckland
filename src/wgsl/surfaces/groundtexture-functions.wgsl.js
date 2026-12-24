@@ -699,7 +699,17 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
         return deckPaint(xz, ids, slab2, fracture);
     }
     if (label > 0.837f && ids.z > 0.012f && ids.z < 0.222f) {
-        return accessMaterial(xz, path, ids, crack, soil2);
+        // Measure how much of the ground beside this point is lawn
+        // or soil. A second pour or the footpath has a high green
+        // channel too and should not grow a dark line along the join.
+        var margin = 0f;
+        if (sharp > 0.72f && scene.focusPatch.z > 0f) {
+            let width = f32(textureDimensions(finePaintMap, 0).x) * scene.focusPatch.z;
+            let level = log2(max(1f, width * 0.463f));
+            let apron = textureSampleLevel(finePaintMap, finePaintSampler, fineUV + vec2(0.5f), level).xyz;
+            margin = (1f - smoothstep(0.51f, 0.858f, apron.y + apron.x)) * smoothstep(0.72f, 1f, sharp);
+        }
+        return accessMaterial(xz, path, ids, crack, soil2, margin);
     }
     if (label > 0.745f && ids.z < 0.012f && ids.x < 0.188f) {
         // The red sample stores the pour tint plus thirty times

@@ -138,6 +138,9 @@ https://kartaview.org/details/3315569/197
 https://api.kartaview.org/2.0/photo/1200421461
 https://creativecommons.org/licenses/by-sa/4.0/
 
+Open paths, lanes and parking. Selected unnamed 2017 building outlines were compared with the original 2024 ground and surface models, the 2024–25 Auckland Council urban imagery at 7.5 cm and OpenStreetMap crossings and paved areas. The affected outlines and visual observations are listed in scripts/auckland/open-paving.json. New Zealand Building Outlines © LINZ, CC BY 4.0.
+https://services.arcgis.com/xdsHIIxuCWByZiCB/arcgis/rest/services/LINZ_NZ_Building_Outlines/FeatureServer/0
+
 Selected architectural and landscape references. The viewer uses original geometry.
 https://uceap.universityofcalifornia.edu/life-in-auckland-new-zealand
 https://www.wsp.com/en-nz/projects/auckland-harbour-bridge-road-lighting-renewal

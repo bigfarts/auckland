@@ -18,6 +18,7 @@ import {pitchStamp} from '../../src/auckland/architecture-hips.js'
 import {frontage} from '../../src/auckland/architecture-front.js'
 import {stepPlan} from '../../src/auckland/architecture-steps.js'
 import {pathBounds} from '../../src/auckland/world.js'
+import {corners,edges,openingHeight} from '../../src/auckland/roofs.js'
 
 const {world,area,get}=district()
 const stats={proposed:0,occupied:0,unmatched:0,overlap:0,entrances:0,pages:0,registered:0,implicit:0,cloud:0}
@@ -31,7 +32,7 @@ const numeric=([a],[b])=>{
   return x-u||z-v
 }
 
-function access(s,r){
+function access(s,r,verify=false){
   const m={...pathBounds(r[1],.1,s.x,s.z),id:r[0],s,r}
   const f=frontage({region:world},m)
   if(!f||f.units||f.court)return null
@@ -40,6 +41,17 @@ function access(s,r){
   const door=f.door,bay=f.garage||f.wing?.garage
   const step=stepPlan(world,m,f)
   if(door&&door.head-door.y<1.95||step&&step.room<1.95)return null
+  if(verify){
+    // A wide garage or return can straddle a valley. Check the corners
+    // as well as the centre, independently of the door's own lintel.
+    const level=openingHeight(m,edges(corners(r[1],s)))
+    for(const q of [door,bay])if(q){
+      for(const t of [-.5,0,.5]){
+        const top=level(q.x+q.w*t*q.nz,q.z-q.w*t*q.nx)
+        if(!(top-q.y>=1.93))return null
+      }
+    }
+  }
   return [e.x,e.z,e.nx,e.nz,opening(door),opening(bay),
           step&&[step.y,step.depth,step.width,step.l,step.r,step.run,step.rise,step.turn,step.count]]
 }
@@ -83,7 +95,7 @@ for(const [key,rows] of pages.sort(numeric)){
     current[3]=q.wall;current[4]=q.peak;current[12]=q.pitch
     const {x,z}=pathBounds(current[1],.1,s.x,s.z)
     area(x,z,135)
-    const before=access(s,original),after=access(s,current)
+    const before=access(s,original),after=access(s,current,true)
     if(!before||!isDeepStrictEqual(before,after)){stats.entrances++;continue}
     const packed=shapeHash(p,n,first,end-first)
     accepted.push([q.id,q.stamp,packed,q.ring[0],q.ring[1],q.base,q.wall,q.peak,q.kind,q.n,q.shape,q.implicit,q.pitch])

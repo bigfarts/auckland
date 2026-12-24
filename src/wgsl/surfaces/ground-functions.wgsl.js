@@ -515,42 +515,76 @@ fn stoneLayer(uv: vec2f, layer: f32) -> vec3f {
 `
 
 export const accessMaterial=`
-fn accessMaterial(xz: vec2f, path: vec3f, mask: vec3f, crack: f32, weather: f32) -> vec3f {
+fn accessMaterial(xz: vec2f, path: vec3f, mask: vec3f, crack: f32, weather: f32,
+    edge: f32) -> vec3f {
     let ink = clamp(mask.x * 5.796f, 0f, 1f);
     let kind = mask.z * 255f;
     let fade = 1f - smoothstep(0.132f, 0.544f, length(fwidth(xz)));
     let age = flecks(xz * 0.226f) + 0.34f * flecks(xz * 1.329f);
     let soot = smoothstep(0.56f, 0.852f, age);
     let lichen = smoothstep(0.894f, 1.153f, age + 0.136f * weather);
-    let dark = 1f - 0.22f * soot;
+    // The public path, private drive and exposed chip use the same rock
+    // samples. Preserve the survey's choice of finish. Fade by footprint
+    // area so a drive viewed along the ground keeps detail across its width.
+    let dx = dpdx(xz);
+    let dy = dpdy(xz);
+    let det = dx.x * dy.y - dx.y * dy.x;
+    let footprint = sqrt(abs(det));
+    let near = 1f - smoothstep(0.014f, 0.079f, footprint);
+    let cut = smoothstep(0.207f, 0.799f, ink);
+    let sx = dpdx(cut);
+    let sy = dpdy(cut);
+    let st = xz * 0.914f;
+    let mineral = stoneLayer(st, 5f);
+    let sand = stoneLayer(xz * 0.747f, 7f);
+    let seed = clamp(0.354f + mineral.y * 1.45f, 0f, 1f);
+    let inclusions = clamp(4.85f * (mineral.y - 0.202f) + 4.94f * (sand.x - 0.065f), -0.643f, 1.26f);
+    let stain = smoothstep(0.45f, 1.27f, 0.41f * age + 0.54f * weather + 0.268f * stemShade);
+    let porous = smoothstep(0.29f, 1.11f, 0.38f * weather + 0.41f * age + 0.35f * sand.y);
     var finish = path;
-    if (kind > 12.8f) {
-        let st = xz * 0.914f;
-        let mineral = stoneLayer(st, 5f);
-        let seed = clamp(0.354f + mineral.y * 1.45f, 0f, 1f);
-        if (kind < 23f) {
-            finish = mix(path * 0.844f, mineral * vec3f(0.948f, 1.038f, 1.104f), vec3(0.416f));
-            finish *= 0.645f + 0.52f * seed;
-            landSlope += relief(st, 4f) * 0.415f;
-        } else {
-            if (kind < 43f) {
-                let oxide = select(vec3f(0.452f, 0.433f, 0.423f), vec3f(0.71f, 0.315f, 0.197f), vec3(kind < 33f));
-                finish = mix(path, vec3f(0.292f), vec3(0.36f)) * oxide * (0.784f + 0.341f * seed);
-                finish *= 0.896f + 0.17f * flecks(xz * 6.4f);
-                landSlope += relief(st * 0.44f, 4f) * 0.242f;
-            } else {
-                finish = textureSample(roadbedMap, roadbedSampler, binderUV(xz)).xyz * vec3f(0.313f, 0.333f,
-                    0.331f);
-                finish *= 0.844f + 0.233f * seed;
-                landSlope = relief(xz / vec2(4.65f), 0f) * 0.446f;
-            }
-        }
-    } else {
+    var grain = 0.27f;
+    var depth = 0.0041f;
+    if (kind < 12.8f) {
         finish *= vec3f(0.949f, 0.93f, 0.877f);
+        grain = 0.283f + 0.443f * porous;
+        landSlope += relief(st, 4f) * (0.114f + 0.431f * porous) * near;
+    } else if (kind < 23f) {
+        finish = mix(path * 0.844f, mineral * vec3f(0.948f, 1.038f, 1.104f), vec3(0.416f));
+        finish *= 0.645f + 0.52f * seed;
+        landSlope += relief(st, 4f) * (0.415f + 0.359f * near);
+        grain = 0.712f;
+    } else if (kind < 43f) {
+        let oxide = select(vec3f(0.452f, 0.433f, 0.423f), vec3f(0.71f, 0.315f, 0.197f), kind < 33f);
+        finish = mix(path, vec3f(0.292f), vec3(0.36f)) * oxide * (0.784f + 0.341f * seed);
+        finish *= 0.896f + 0.17f * flecks(xz * 6.4f);
+        landSlope += relief(st * 0.44f, 4f) * 0.242f;
+        depth = 0.006f;
+    } else {
+        finish = textureSample(roadbedMap, roadbedSampler, binderUV(xz)).xyz * vec3f(0.313f, 0.333f, 0.331f);
+        finish *= 0.844f + 0.233f * seed;
+        landSlope = relief(xz / vec2(4.65f), 0f) * (0.446f + 0.154f * near);
+        grain = 0.421f;
+        depth = 0f;
     }
-    finish *= dark * (1f - ink * (0.512f + 0.127f * fade)) * (1f - crack * 0.241f * soot);
-    finish *= mix(vec3f(1f), vec3f(0.719f, 0.773f, 0.544f), vec3(lichen * 0.782f));
-    landRoughness = clamp(0.921f - 0.095f * age + 0.171f * ink, 0.67f, 0.986f);
+    // The red mask also encodes tyre tracks. Keep these worn patches
+    // flat. Recess only a narrow cut or a joint between adjacent pavers.
+    let joint = cut * near;
+    let gradient = vec2f(dy.y, -dy.x) * sx + vec2f(-dx.y, dx.x) * sy;
+    let groove = gradient * (depth * sign(det) / max(0.0000007f, abs(det)));
+    landSlope += groove * near * inverseSqrt(1f + 24f * dot(groove, groove));
+    finish *= 1f + inclusions * grain * near;
+    finish *= (1f - 0.22f * soot) * (1f - ink * (0.512f + 0.127f * fade));
+    finish *= 1f - crack * (0.241f * soot + 0.182f * near * porous);
+    finish *= mix(vec3f(1.031f, 1.021f, 0.993f), vec3f(0.689f, 0.741f, 0.566f),
+        vec3(clamp(0.59f * lichen + 0.47f * stain + 0.247f * joint, 0f, 1f)));
+    // Water carries fines down the exposed shoulder. Vary the buildup
+    // with aggregate and shade. The paired wheel bands stay much lighter.
+    let mottling = flecks(xz * 2.397f) * 0.47f + 0.24f * soot + 0.29f * weather;
+    let dust = smoothstep(0.104f, 0.815f, edge * (1.31f + 0.4f * mottling) + 0.204f * mottling
+        - 0.247f * inclusions * near);
+    finish *= mix(vec3f(1f), vec3f(0.46f, 0.481f, 0.344f), vec3(dust * (0.46f + 0.47f * mottling) * near));
+    finish *= 1f + (0.161f - 0.27f * mottling - 0.254f * joint) * near;
+    landRoughness = clamp(0.921f - 0.095f * age + 0.171f * ink - 0.105f * grain * near * inclusions, 0.63f, 0.986f);
     return finish;
 }
 `

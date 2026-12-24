@@ -49,13 +49,29 @@ def raster(path,inventory,f):
         left,top=src.bounds.left-1756000,5919600-src.bounds.top
         assert left%1200==top%1200==0
         image=src.read(1,out_dtype='float32')
+    yield from raster_fits(image,left,top,inventory,f)
+
+
+def raster_fits(image,left,top,inventory,f,partial=False):
     h,w=image.shape
+    candidates=0
     for key,x,z,records in inventory:
         i,j=int(x-left),int(z-top)
         if i<0 or j<0 or i>=w or j>=h:continue
         for rec in records:
+            if partial:
+                # Require the full bounding box, including every boundary
+                # block. A clipped roof must never favour a different fit.
+                xx,zz=rec[1][::2],rec[1][1::2]
+                x0,x1=i+min(xx)//10,i+(max(xx)+9)//10
+                z0,z1=j+min(zz)//10,j+(max(zz)+9)//10
+                if x0<0 or x1>w or z0<0 or z1>h or (image[z0:z1,x0:x1]==-9999).any():
+                    continue
+                candidates+=1
             answer=solve(f,rec,image,w,h,i,j)
             if answer:yield key,answer
+    if partial:
+        print('complete bounds',candidates,flush=True)
 
 def cloud(path,inventory,f):
     import laspy
@@ -122,14 +138,24 @@ def trusted(record):
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('rows',type=Path)
-    parser.add_argument('files',nargs='+',type=Path)
+    parser.add_argument('files',nargs='*',type=Path)
+    parser.add_argument('--blocks',type=Path,help='Cache from roof_primary_blocks.py')
     parser.add_argument('--output',required=True,type=Path)
     args=parser.parse_args()
+    if not args.files and not args.blocks:
+        parser.error('Supply the original DSM and point files or the cached blocks')
     start=time.monotonic()
     selected=defaultdict(dict)
     inventory=list(rows(args.rows))
     with TemporaryDirectory() as temp:
         f=build(temp)
+        if args.blocks:
+            from roof_primary_blocks import groups,surface
+            for name,parts in groups():
+                left,top,grid=surface(args.blocks,name,parts)
+                for key,q in raster_fits(grid,left,top,inventory,f,partial=True):
+                    selected[key][q[0]]=q
+                del grid
         for path in sorted(args.files,key=lambda p:(p.suffix.lower()=='.laz',p.name)):
             method=cloud if path.suffix.lower()=='.laz' else raster
             count=0

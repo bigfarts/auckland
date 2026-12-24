@@ -302,6 +302,26 @@ export function accessFinish(g,path,close){
     g.strokeStyle=colour(wear)
     g.stroke()
   }
+  // Grime on borders and the two tyre tracks. Keep these on the drive
+  // rather than carrying their orientation onto an intersecting path.
+  g.beginPath()
+  for(const sign of [-1,1]){
+    const at=sign*(half-.021)
+    g.moveTo(at,start);g.lineTo(at,stop)
+  }
+  rule(9,.04)
+  if(drive&&!deck){
+    g.beginPath()
+    for(const sign of [-1,1]){
+      const u=sign*Math.min(half-.211,.765)
+      g.moveTo(u,start)
+      g.bezierCurveTo(u-.067,length*.38,u+.08,length*.77,u,stop)
+    }
+    rule(4,.385)
+    rule(7,.224)
+  }
+  // The atlas has a single red channel for wear and cut coverage. Lay
+  // the joints last so a wheel passing over them cannot fill the cuts.
   const pitch=kind===2?.113:kind===3?.407:(drive?2.5:1.27)+noise(seed,3,18)*.52
   const across=kind===2?.222:kind===3?.611:0
   const end=Math.floor(stop/pitch)
@@ -325,24 +345,6 @@ export function accessFinish(g,path,close){
     if(half>1.95&&!across&&!deck){g.moveTo(0,start);g.lineTo(0,stop)}
     if(!across)rule(13,.048)
     rule(44,across?.013:.017)
-  }
-  // Grime on borders and the two tyre tracks. Keep these on the drive
-  // rather than carrying their orientation onto an intersecting path.
-  g.beginPath()
-  for(const sign of [-1,1]){
-    const at=sign*(half-.021)
-    g.moveTo(at,start);g.lineTo(at,stop)
-  }
-  rule(9,.04)
-  if(drive&&!deck){
-    g.beginPath()
-    for(const sign of [-1,1]){
-      const u=sign*Math.min(half-.211,.765)
-      g.moveTo(u,start)
-      g.bezierCurveTo(u-.067,length*.38,u+.08,length*.77,u,stop)
-    }
-    rule(4,.385)
-    rule(7,.224)
   }
   if(path.unit){
     // Small amount of weathering below the cladding and sill.
