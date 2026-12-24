@@ -508,6 +508,7 @@ const na=new T.Vector3(),nb=new T.Vector3(),nc=new T.Vector3()
 let faces=0,perforated=0
 for(const [form,reach] of Object.entries(plantEnvelopes))for(let level=0;level<3;level++){
   let count=0,flips=0
+  const projected=new T.Vector3()
   for(const [g,id] of plant(form,level,garden)){
     const {position,normal,uv}=g.attributes
     for(let i=0;i<position.count;i++){
@@ -529,6 +530,11 @@ for(const [form,reach] of Object.entries(plantEnvelopes))for(let level=0;level<3
       pb.fromBufferAttribute(position,k).sub(pa)
       pc.fromBufferAttribute(position,m).sub(pa)
       pb.cross(pc)
+      if(form==='karamu'&&uv.getX(i)>=0){
+        projected.x+=.5*Math.abs(pb.x)
+        projected.y+=.5*Math.abs(pb.y)
+        projected.z+=.5*Math.abs(pb.z)
+      }
       assert(pb.lengthSq()>1e-18,form+' degenerate face')
       na.fromBufferAttribute(normal,i)
       nb.fromBufferAttribute(normal,k)
@@ -538,6 +544,12 @@ for(const [form,reach] of Object.entries(plantEnvelopes))for(let level=0;level<3
     }
   }
   assert(flips<count*.023,form+' reversed leaf or bloom faces')
+  if(form==='karamu'){
+    // Opposite leaves must still have a broad profile from the path,
+    // including on the two simpler models seen across the road.
+    assert(projected.y>12&&Math.min(projected.x,projected.z)>.82*projected.y,
+      'Karamu turned edge-on at level '+level)
+  }
   faces+=count
 }
 

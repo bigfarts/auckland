@@ -102,12 +102,15 @@ export function karamu(g,level){
         if(!level&&i%2===0&&(j===4&&k===2||j===3&&k===3))cluster(g,p,axis,d)
         const radial=axisFor(axis,d+k*Math.PI*.5+detail(-.241,.216))
         for(const sign of [-1,1]){
-          const elevation=detail(.092,.673)+(fresh?.463:0)
+          // Older pairs hang out to either side of the stem while the
+          // youngest cup the tip. Vary the roll of each thick blade so
+          // the whole shoot never turns edge-on at walking height.
+          const elevation=detail(-1.018,.213)+t*1.216+(fresh?.387:0)
           const dir=move(radial.clone().multiplyScalar(sign),axis,elevation).normalize()
-          const roll=detail(-.594,.606)+sign*.082
-          const len=detail(.329,.567)*[1,1.674,2.621][level]
+          const roll=detail(-1.008,1.016)+sign*.163
+          const len=detail(.348,.589)*[1,1.723,2.533][level]
           const colour=tint(fresh?0x6f8943:0x36582c,light*detail(.679,1.427))
-          glossy(g,p,dir.multiplyScalar(len),len*detail(.389,.567),level,colour,roll)
+          glossy(g,p,dir.multiplyScalar(len),len*detail(.46,.668),level,colour,roll)
         }
       }
     }
