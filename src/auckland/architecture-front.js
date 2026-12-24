@@ -13,6 +13,7 @@ import {garageRow} from './architecture-garage-rows.js'
 import {drivewayEntry} from './architecture-driveways.js'
 import {courtyardEntry} from './architecture-courts.js'
 import {entryPositions} from './architecture-threshold.js'
+import {facadeModel} from './architecture-primary.js'
 import {localCharacter,characterPeriod,characterDetails} from './architecture-character.js'
 import {commercialUse} from './architecture-retail-use.js'
 import {publicShell} from './architecture-public-data.js'
@@ -114,7 +115,7 @@ export function dwelling(r){
 }
 
 export function housePeriod(region,m){
-  return period(m)
+  return period(facadeModel(m))
 }
 
 function bestWall(lines,near){
@@ -186,8 +187,9 @@ export function frontage(b,m,lines=undefined){
   const {cx,cz,nx,nz,w}=front
   const road=near?.road
   const kerb=near?{x:near.x+Math.sign(near.side)*road.tz*road.half,z:near.z-Math.sign(near.side)*road.tx*road.half}:null
-  const kind=period(m)
-  const treatment=characterDetails(m,kind)
+  const source=facadeModel(m)
+  const kind=period(source)
+  const treatment=characterDetails(source,kind)
   const shed=kind==='shed',villa=kind==='villa',bungalow=kind==='bungalow'
   const modern=kind==='modern'||kind==='terrace'
   let door=null,garage=null

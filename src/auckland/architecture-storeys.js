@@ -5,8 +5,17 @@ import {clamp} from './world-math.js'
 
 const minimum=2.262,standard=2.316
 
-export function houseStoreys(p,r,wall,principal,floor,drop){
+export function houseStoreys(p,r,wall,principal,floor,drop,source=r){
   const full=principal-floor
+  // A shallow fall across the old wall plate changes the available
+  // headroom at each wall. It does not add floors on the high side or
+  // remove an existing floor that still fits at the low side.
+  if(source!==r){
+    const plate=source[3]*.1
+    const prior=houseStoreys(p,source,plate,plate,floor,0)
+    const rows=Math.min(prior.rows,Math.max(1,Math.floor(full/minimum)))
+    return {...prior,rows,room:clamp(full/rows,minimum,4.442),plate,prior}
+  }
   const expected=p.old?3.327:p.modern?2.832:2.952
   const nominal=clamp(r[7],1,Math.max(1,Math.floor(principal/2.383)))
   const pitch=clamp(wall/r[7],2.486,expected+.32)
@@ -28,6 +37,12 @@ export function houseStoreys(p,r,wall,principal,floor,drop){
 }
 
 export function wingStoreys(stack,height,band){
+  if(stack.prior){
+    const before=wingStoreys(stack.prior,stack.plate,band)
+    const foot=band.foot+.122
+    const rows=Math.min(before.rows,Math.max(1,Math.floor((height-foot)/minimum)))
+    return {rows,level:clamp(before.level,foot,height-rows*minimum)}
+  }
   const {rows,room,nominal,level:floor,recovered,raised}=stack
   const above=height-band.mean-.211
   let count=clamp(Math.round(above/room),1,Math.max(rows,nominal)+1)

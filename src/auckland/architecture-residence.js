@@ -41,6 +41,7 @@ import {recoverRoof} from './architecture-recovery.js'
 import {shelter,soffit} from './architecture-overhang.js'
 import {partyLevel,domesticFittings} from './architecture-household.js'
 import {coordinatedPaint} from './architecture-home-colour.js'
+import {facadeModel} from './architecture-primary.js'
 import {datedDetails} from './architecture-history.js'
 
 const offwhite=0xf2efe6
@@ -55,6 +56,7 @@ const aluminium=[0x303333,0x242725,0x4f585d,0x747570,0x393c3b]
 const hardware=[0x576769,0xb6b9b2,0x7b8684,0xc3c3ba,0xa7ada7]
 
 export function finishes(m,period,roof,archive=false){
+  m=facadeModel(m)
   const old=period==='villa'||period==='bungalow'
   const modern=period==='modern'||period==='terrace'
   const shed=period==='shed',brick=period==='brick'
@@ -567,7 +569,8 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   let layout=full?frontage(b,m,lines):null
   const period=layout?.period||housePeriod(b.region,m)
   const baseFinish=finishes(m,period,roofColour)
-  const p=datedDetails(m,baseFinish)
+  const source=facadeModel(m)
+  const p=datedDetails(source,baseFinish)
   p.neighbours=layout?.neighbours
   joineryPalette(p)
   const tiers=under==null&&tierRecord(m,outline)
@@ -590,7 +593,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const g=front?b.ground(front.cx,front.cz)-low:0
   const desired=steps?.y??clamp(.327,g+.199,g+.782)
   const floor=p.shed?Math.min(g+.04,.119):Math.min(principal-1.916,desired)
-  const stack=houseStoreys(p,r,wallLevel,principal,floor,drop)
+  const stack=houseStoreys(p,r,wallLevel,principal,floor,drop,source===m?r:source.r)
   const {rows:groundFloors,room}=stack
   p.lowEaves=stack.recovered||stack.raised!==Infinity
   // A gable end can carry the full entry above its lower eaves. Keep
@@ -688,6 +691,12 @@ export function residence(b,m,outline,lines,low,under,roofColour){
       }
       const exposed=facade&&!street&&party==null&&!inset&&visibleReturn(b,e,p,layout)
       const plan=facade?openingPlan(b,e,p,layout,grade,level,height,rows,main,street,main?groundSteps:null,party,exposed,eaves):null
+      if(plan?.decks.length&&stack.prior){
+        // Move the balcony with the first floor. Preserve the railing
+        // and screen picked at the original floor height.
+        const prior=main?stack.prior:wingStoreys(stack.prior,stack.plate,band)
+        plan.originalDeckY=prior.level+(stack.plate-prior.level)/prior.rows
+      }
       foundation(b,p,band,l,r,bottom,grade,plan?.garage,main?steps:null,street,plan?.roller)
       wall(b,e,p,l,r,bottom,height,street,accent,plan?.cuts)
       if(!combined)shadeEave(b,p,e,foot,bottom,height,p.material==='siding'&&street&&!accent,grade)
@@ -721,7 +730,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   finishSpouting(b,water)
   if(shortEaves)eaveStops(b,sides,roofline,shortEaves,projection,p)
   if(voids?.length)for(const ring of voids)courtyard(b,ring,p,low,roofline)
-  if(r===m.r||r[13])chimney(b,m,lines,roofline.setback?.top??roofline,baseFinish)
+  if((r===m.r&&source.r[8])||r[13]?.length)chimney(b,m,lines,roofline.setback?.top??roofline,baseFinish)
   upperReturn(b,m,p,front,low,wallLevel,roofline)
 }
 

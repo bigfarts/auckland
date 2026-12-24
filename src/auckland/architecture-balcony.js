@@ -127,7 +127,7 @@ export function deck(b,p,x,y,w,plan){
   const d=1.164
   const salt=p.rowSalt??p.salt
   const tint=timber[salt%timber.length]
-  const seed=noise(x,y,p.id+37+(p.roomSalt||0))
+  const seed=noise(x,plan?.originalDeckY??y,p.id+37+(p.roomSalt||0))
   const glass=p.modern&&(p.rowDeck??seed)>.212
   const screenSide=!p.modern||seed<.435?0:p.salt%2?1:-1
   const line=p.modern?p.frame:p.trim

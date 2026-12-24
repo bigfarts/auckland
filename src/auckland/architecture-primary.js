@@ -20,6 +20,15 @@ export function monoRoofs(i,j){
   if(page)return decodePitches(page,true)
 }
 
+// A newly measured plane is not evidence about the wall material,
+// joinery or period. Keep the source survey for architectural decisions
+// on the small set of reclassified houses. Geometry uses the live row.
+const originalShells=new WeakMap()
+export function facadeModel(m){
+  const r=m.r[8]===3&&originalShells.get(m.r)
+  return r?{...m,r}:m
+}
+
 export function applyPrimaryRoofs(i,j,buildings){
   const records=primaryRoofs(i,j)
   const mono=monoRoofs(i,j)
@@ -27,7 +36,10 @@ export function applyPrimaryRoofs(i,j,buildings){
   for(const r of buildings){
     const q=records?.get(r[0])||mono?.get(r[0])
     if(!q||r[10]?.length||r[11]?.length||r[14]?.length||pitchStamp(r)!==q.stamp)continue
-    if(q.shape===3)r[8]=3
+    if(q.shape===3){
+      if(r[6]===1||r[6]===2)originalShells.set(r,r.slice())
+      r[8]=3
+    }
     r[3]=q.wall
     r[4]=q.peak
     r[9]??=''
