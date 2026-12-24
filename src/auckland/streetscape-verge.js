@@ -5,8 +5,10 @@ import {returnPaths} from './streetscape-turns.js'
 import {surveyedOffsets} from './streetscape-widths.js'
 import commercial from './streetscape-berm-offsets.js'
 import kerbWalks from './streetscape-kerb-walks.js'
+import bermPaths from './streetscape-berm-paths.js'
 
-const centres=new Map([...commercial,...kerbWalks,...surveyedOffsets])
+const widths=new Map(bermPaths.map(([side,,width])=>[side,width*.01]))
+const centres=new Map([...bermPaths,...commercial,...kerbWalks,...surveyedOffsets])
 export const sidePath=r=>(r.k===12||r.k===11||r.k===13)&&!(r.flags&6)
 export const vehicleAccess=r=>(r.k===21||r.k===9&&(!r.name||r.flags&8))&&!(r.flags&6)
 export const usableRoad=r=>r.k>=3&&r.k<=8&&!(r.flags&6)
@@ -16,6 +18,12 @@ export const usableRoad=r=>r.k>=3&&r.k<=8&&!(r.flags&6)
 export function footwayOffset(road,sign){
   const k=road.k??road[1],id=road.id??road[0]
   return k<5?1.27:(centres.get(id*sign)??223)*.01
+}
+
+// Concrete edges measured on either side of the centre. Unresolved
+// widths retain the existing scale of the near and distant masks.
+export function footwayWidth(road,sign,fallback=1.69){
+  return widths.get((road.id??road[0])*sign)||fallback
 }
 
 // Do not infer a circular footpath on the central island. Clockwise
@@ -56,7 +64,7 @@ export function vergeLanes(road){
       if(section){lines.push(...section.lines);continue}
       const offset=sign*(road.half+gap)
       lines.push({ax:road.ax+offset*ax,az:road.az+offset*az,
-        bx:road.bx+offset*bx,bz:road.bz+offset*bz,half:.845})
+        bx:road.bx+offset*bx,bz:road.bz+offset*bz,half:footwayWidth(road,sign)*.5})
     }
   }
   verges.set(road,lines)

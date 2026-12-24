@@ -59,7 +59,8 @@ import {druryMarkings} from './station-drury-markings.js'
 import {terracePaint} from './terrain-parking-paint.js'
 import {deck} from './airport-finish.js'
 import {hardstandTypes,apronFinish,courtFinish,thresholdFinish} from './streetscape-hardstand.js'
-import {accessPaths,footwaySides,footwayOffset,forecourts,forecourtBays} from './streetscape-access.js'
+import {footwaySides,footwayOffset,footwayWidth} from './streetscape-verge.js'
+import {accessPaths,forecourts,forecourtBays} from './streetscape-access.js'
 import {edenPaint,lanesAcross,markings,medianLine} from './streetscape-markings.js'
 import {edenRoad} from './streetscape-eden.js'
 import {westPaths} from './streetscape-west-road.js'
@@ -324,8 +325,8 @@ export function raster(b,size,groundHeight=null){
       if(edenRoad(item.id))stroke(g,item,w+5.412,PATH)
       const side=footwaySides(flags)
       if(side&&k>=3&&k<=8){
-        if(side&1)stroke(g,item,1.69,PATH,[],w*.5+footwayOffset(item,1))
-        if(side&2)stroke(g,item,1.69,PATH,[],-w*.5-footwayOffset(item,-1))
+        if(side&1)stroke(g,item,footwayWidth(item,1),PATH,[],w*.5+footwayOffset(item,1))
+        if(side&2)stroke(g,item,footwayWidth(item,-1),PATH,[],-w*.5-footwayOffset(item,-1))
       }
       if(k===9&&(!item.name||flags&8)){
         if(ngaohoAisle(item.id))mappedAccess(g,item,true)
@@ -420,6 +421,7 @@ export function raster(b,size,groundHeight=null){
     g.restore()
   }
   function lanes(){
+    const drawn=new Set()
     g.lineCap='butt'
     for(const a of items){
       const {k,w,lanes,flags}=a
@@ -436,7 +438,7 @@ export function raster(b,size,groundHeight=null){
       for(let j=1;j<count;j++){
         const mid=!single&&j===count*.5
         if(mid&&median>0)continue
-        if(mid&&k===5&&surveyedDivider(g,a,dividerWidth,WHITE))continue
+        if(mid&&k===5&&surveyedDivider(g,a,dividerWidth,WHITE,false,drawn))continue
         stroke(g,a,dividerWidth,WHITE,dividerDash,(j-count*.5)*pitch,mid?null:seam)
       }
       if(a.speed>65||k<=2){

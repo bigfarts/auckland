@@ -4,7 +4,7 @@ import {lanesAcross} from './streetscape-markings.js'
 import {driveFinish} from './streetscape-drive-finish.js'
 import {sealedPath} from './streetscape-path-finish.js'
 import {strokeWalk} from './streetscape-sections.js'
-import {footwaySides,footwayOffset} from './streetscape-access.js'
+import {footwaySides,footwayOffset,footwayWidth} from './streetscape-verge.js'
 import {unpackSheet} from './archive.js'
 import {parkingSurface,bayDividers} from './parking-surface.js'
 import {hardstandTypes} from './streetscape-hardstand.js'
@@ -81,8 +81,8 @@ export function roadPage(raw,n,integrated=false){
     if(k<=9||k===16){
       const side=footwaySides(flags)
       if(side&&k>=3&&k<=8){
-        if(side&1)line(path,.05,1.61,'#00d500',w*.5+footwayOffset(r,1),null,id)
-        if(side&2)line(path,.05,1.61,'#00d500',-w*.5-footwayOffset(r,-1),null,id)
+        if(side&1)line(path,.05,footwayWidth(r,1,1.61),'#00d500',w*.5+footwayOffset(r,1),null,id)
+        if(side&2)line(path,.05,footwayWidth(r,-1,1.61),'#00d500',-w*.5-footwayOffset(r,-1),null,id)
       }
       if(k===9)line(path,.05,w,'#007400')
       if(k<=5||k===6&&speed>60||k===16)roads.push(r)
@@ -129,6 +129,7 @@ export function roadPage(raw,n,integrated=false){
     g.clip('evenodd')
     centrePaint(g,s.x,s.z)
     g.lineCap='butt'
+    const drawn=new Set()
     for(const [id,k,size,lanes,flags,speed,name,path] of roads){
       if(flags&64)continue
       const w=size*.01
@@ -136,7 +137,7 @@ export function roadPage(raw,n,integrated=false){
       for(let j=1;j<count;j++){
         const centre=!single&&j*2===count
         if(centre&&k===5&&lanes===2&&surveyedDivider(g,
-          {id,k,w,lanes,flags,speed,p:path,x:s.x,z:s.z},.149,'#ffdf00',true))continue
+          {id,k,w,lanes,flags,speed,p:path,x:s.x,z:s.z},.149,'#ffdf00',true,drawn))continue
         if(centre&&median>.05){
           for(const side of [-1,1])line(path,.05,.141,'#ffde00',side*median)
         }else line(path,.05,.149,'#ffdf00',(j-.5*count)*pitch,centre?[3.22,6.83]:[2.55,5.21])

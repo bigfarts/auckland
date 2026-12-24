@@ -22,14 +22,15 @@ for(const [id,[runs,parts]] of gaps){
 }
 function draw(item,local){
   const lines=[]
-  let at
+  let at,first
   const g={
-    save(){},restore(){},setLineDash(w){assert.deepEqual(w,[])},beginPath(){},stroke(){},
+    save(){},restore(){},setLineDash(w){assert.deepEqual(w,[])},beginPath(){},stroke(){first??=lines.slice()},fill(){},closePath(){},
     moveTo(x,z){at=[x,z]},
     lineTo(x,z){lines.push([...at,x,z]);at=[x,z]}
   }
   assert(surveyedDivider(g,item,local?.149:.104,'white',local))
-  return lines.map(row=>row.map((v,k)=>v+(local?(k%2?item.z:item.x):0)))
+  // The first stroke contains only the surviving default dashes.
+  return first.map(row=>row.map((v,k)=>v+(local?(k%2?item.z:item.x):0)))
 }
 
 const prior=new Map()
@@ -69,7 +70,9 @@ for(const key of sheets){
       }
       vertices.push({...point,d:length})
     }
-    const open=d=>plan.gaps.some((a,i)=>i%2===0&&d*10>=a&&d*10<=plan.gaps[i+1])
+    const open=d=>[plan.gaps,plan.trace?.coverage||[]].some(r=>
+      r.some((a,i)=>i%2===0&&d*10>=a&&d*10<=r[i+1]))
+    assert.deepEqual(plan.gaps,gaps.get(id)[0])
     const at=d=>{
       const a=vertices.findLast(q=>q.d<=d-plan.start)
       return [a.x+a.tx*(d-plan.start-a.d),a.z+a.tz*(d-plan.start-a.d)]

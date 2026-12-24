@@ -1,25 +1,35 @@
+import {roadTrace,tracePaint} from './streetscape-traces.js'
 import gaps from './streetscape-centre-gap-data.js'
 import {laneStamp} from './architecture-plan-stamp.js'
 
 // Only the automatic 3 m centre dash is eligible. Junctions, hydrants,
 // directional dividers, turning pockets and measured strokes draw separately.
 export function centreSurvey(item){
-  const row=gaps.get(item.id)
-  if(!row)return
   const {x,z,p,k,w,lanes,flags,speed}=item
   if(k!==5||lanes!==2||speed>60||!(flags&128)||flags&95)return
+  const row=gaps.get(item.id),trace=roadTrace(item.id)
+  if(!row&&!trace)return
   const stamp=laneStamp([item.id,k,Math.round(w*100),lanes,flags&255,speed,null,p])
-  for(const [u,v,expected,start] of row[1]){
-    if(u===x&&v===z&&stamp===expected)return {start,gaps:row[0]}
+  const match=([u,v,expected])=>u===x&&v===z&&stamp===expected
+  const old=row?.[1].find(match)
+  const part=trace?.parts.find(match)
+  if(part)return {start:part[3],gaps:old?row[0]:[],trace}
+  if(old)return {start:old[3],gaps:row[0]}
+}
+
+function inside(runs,d){
+  let lo=0,hi=runs.length/2
+  while(lo<hi){
+    const m=(lo+hi)>>1
+    if(d<runs[2*m])hi=m
+    else if(d>runs[2*m+1])lo=m+1
+    else return true
   }
+  return false
 }
 
 function open(plan,d){
-  for(let i=0;i<plan.gaps.length;i+=2){
-    if(d*10<plan.gaps[i])return false
-    if(d*10<=plan.gaps[i+1])return true
-  }
-  return false
+  return inside(plan.gaps,d*10)||!!plan.trace&&inside(plan.trace.coverage,d*10)
 }
 
 // The lens at 6.5 m sits 5 m past the middle of a 3 m stroke.
@@ -30,7 +40,7 @@ export function openReflector(plan,d){
 // Centre decisions apply to whole strokes. Anchor the surviving dashes
 // to the full survey, even where two clipped copies begin in different
 // phases or a 3 m stroke turns at a vertex.
-export function surveyedDivider(g,item,width,colour,local=false){
+export function surveyedDivider(g,item,width,colour,local=false,drawn=null){
   const plan=centreSurvey(item)
   if(!plan)return false
   const {p}=item
@@ -58,6 +68,11 @@ export function surveyedDivider(g,item,width,colour,local=false){
     d=end
   }
   g.stroke()
+  // Neighbouring collars may both supply this way in the same clip.
+  if(plan.trace&&!drawn?.has(item.id)){
+    drawn?.add(item.id)
+    tracePaint(g,plan.trace,item,colour,local)
+  }
   g.restore()
   return true
 }

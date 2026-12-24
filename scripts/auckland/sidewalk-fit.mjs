@@ -10,13 +10,22 @@ import {streetFootway} from '../../src/auckland/streetscape-walkway.js'
 import {footwayOffset,vergeLanes} from '../../src/auckland/streetscape-verge.js'
 import {walkSection} from '../../src/auckland/streetscape-sections.js'
 import {returnPaths} from '../../src/auckland/streetscape-turns.js'
-import existing from '../../src/auckland/streetscape-berm-offsets.js'
+import commercial from '../../src/auckland/streetscape-berm-offsets.js'
+import kerbWalks from '../../src/auckland/streetscape-kerb-walks.js'
+import bermPaths from '../../src/auckland/streetscape-berm-paths.js'
+import {surveyedOffsets} from '../../src/auckland/streetscape-widths.js'
 import {trunkInPath} from '../../src/auckland/vegetation-measured.js'
 import {sealDistance} from '../../src/auckland/road-footprint.js'
 import {nearCut} from '../../src/auckland/streetscape-retaining.js'
 import {trackNear} from '../../src/auckland/streetscape-track-grade.js'
 import {nearSegment} from '../../src/auckland/world.js'
 
+// The second pass on concrete behind a planted berm has 15 cm imagery
+// and measured widths. It must not displace any existing surveyed side.
+const outer=process.argv.includes('--berm')
+const plan=process.argv.includes('--plan')
+const published=new Map(bermPaths)
+const existing=outer||plan?new Map([...commercial,...kerbWalks,...surveyedOffsets]):commercial
 const candidates=JSON.parse(readFileSync(process.argv[2],'utf8'))
 const {world}=district()
 const pages=new Set(Object.values(candidates).flatMap(a=>a.keys))
@@ -51,8 +60,9 @@ function neighbours(q,world,id,x,z,oldX,oldZ){
       const f=(e.half+base)/(e.half+live)
       const ax=e.ax+(l.ax-e.ax)*f,az=e.az+(l.az-e.az)*f
       const bx=e.bx+(l.bx-e.bx)*f,bz=e.bz+(l.bz-e.bz)*f
-      const a=nearSegment(oldX,oldZ,ax,az,bx,bz)<(l.half+.739)**2
-      const b=nearSegment(x,z,ax,az,bx,bz)<(l.half+.769)**2
+      const half=published.has(token)?.845:l.half
+      const a=nearSegment(oldX,oldZ,ax,az,bx,bz)<(half+.739)**2
+      const b=nearSegment(x,z,ax,az,bx,bz)<(half+(outer?q.width*.005-.115:.769))**2
       if(a||b)q.ends.set(token,(q.ends.get(token)||0)|(a?1:0)|(b?2:0))
     }
   }
@@ -63,7 +73,7 @@ function section(tile,r,sign,token,c){
   const p=r.r[7],a=Math.max(0,vertex-4),b=Math.min(p.length-2,vertex+2)
   const start=Math.hypot(p[vertex]-p[a],p[vertex+1]-p[a+1])
   const stop=Math.hypot(p[b]-p[vertex-2],p[b+1]-p[vertex-1])
-  const q=rows.get(token)||{token,name,k,target:c.target,metres:0,clear:0,samples:0,
+  const q=rows.get(token)||{token,name,k,target:c.target,width:c.width,metres:0,clear:0,samples:0,
     mapped:0,priorError:0,fitError:0,peak:0,links:new Map(),ends:new Map(),sheets:new Set(c.keys),collar:new Set()}
   rows.set(token,q)
   if(flags&95||k<5||k>7||!(flags&(sign>0?256:512)))q.skip='reserved'
@@ -71,10 +81,23 @@ function section(tile,r,sign,token,c){
   if(Math.min(start,stop)<.001){q.skip='corner';return}
   const xa=sign*(p[vertex+1]-p[a+1])/start,za=sign*(p[a]-p[vertex])/start
   const xb=sign*(p[b+1]-p[vertex-1])/stop,zb=sign*(p[vertex-2]-p[b])/stop
-  const n=Math.ceil(len/.813),w=len/n
+  const n=Math.ceil(len/(outer?.331:.813)),w=len/n
+  const offset=half+q.target
+  const dx=len*tx+(xb-xa)*offset,dz=len*tz+(zb-za)*offset
+  const chord=Math.max(.001,Math.hypot(dx,dz))
   for(let j=0;j<n;j++){
     const t=(j+.5)/n,u=ax+len*t*tx,v=az+len*t*tz
+    // A way can cross into a page where its tags or speed differ.
+    // Never extrapolate the signed correction onto unsampled geometry.
+    if((outer||plan)&&!c.keys.includes(Math.floor(u/1200)+'_'+Math.floor(v/1200)))q.skip='coverage'
     if(u<tile.x||u>=tile.x+1200||v<tile.z||v>=tile.z+1200)continue
+    // The shoulder, neighbour query and slope stencil may lie across
+    // a survey seam. Load them independently of other candidates.
+    if(outer||plan){
+      for(let i=Math.floor((u-24)/1200);i<=Math.floor((u+24)/1200);i++)
+        for(let j=Math.floor((v-24)/1200);j<=Math.floor((v+24)/1200);j++)
+          prepare(i+'_'+j)
+    }
     const nx=xa+(xb-xa)*t,nz=za+(zb-za)*t
     const kerbX=u+half*nx,kerbZ=v+half*nz
     const x=kerbX+q.target*nx,z=kerbZ+q.target*nz
@@ -109,6 +132,13 @@ function section(tile,r,sign,token,c){
     }
     const cross=(a,b)=>Math.abs(world.terrain(a+nx*.69,b+nz*.69)-world.terrain(a-nx*.69,b-nz*.69))/1.38
     const slope=cross(x,z)
+    if(outer){
+      // Measure across the actual walking chord, which can be oblique
+      // to the road. A shallow centre can sit beside a sharp grass bank.
+      const a=q.width*.004
+      const lip=t=>world.terrain(x+t*dz/chord,z-t*dx/chord)
+      if(Math.abs(lip(a)-lip(-a))>=.346*a){q.skip='bank';continue}
+    }
     if(slope>.182||slope>.106&&slope>cross(oldX,oldZ)+.055||
       Math.abs(world.terrain(kerbX,kerbZ)-y)>.21*q.target){q.skip='slope';continue}
     const rise=Math.abs(world.terrain(x+tx*.48,z+tz*.48)-world.terrain(x-tx*.48,z-tz*.48))
@@ -128,7 +158,7 @@ function section(tile,r,sign,token,c){
       const id=e.id
       const link=e.half+.845
       const a=nearSegment(oldX,oldZ,e.ax,e.az,e.bx,e.bz)<(link-.23)**2
-      const b=nearSegment(x,z,e.ax,e.az,e.bx,e.bz)<(link-.056)**2
+      const b=nearSegment(x,z,e.ax,e.az,e.bx,e.bz)<(outer?e.half+q.width*.005-.056:link-.056)**2
       if(a||b)q.links.set(id,(q.links.get(id)||0)|(a?1:0)|(b?2:0))
     }
     for(const p of [q.target,original]){
@@ -151,7 +181,7 @@ for(const key of Array.from(pages).sort()){
   const roads=[...world.segments(tile.x+600,tile.z+600,600)]
   for(const r of roads)for(const sign of [1,-1]){
     const token=sign*r.id,c=candidates[token]
-    if(c)section(tile,r,sign,token,c)
+    if(c&&(!(outer||plan)||c.keys.includes(key)))section(tile,r,sign,token,c)
   }
 }
 const approved=[],sheets=new Set(),control={ways:0,metres:0,before:0,after:0,worse:0}
@@ -163,7 +193,7 @@ for(const q of rows.values()){
     control.after+=q.fitError
     if(q.fitError>q.priorError)control.worse++
   }
-  if(q.mapped>.06*q.metres)q.skip??='survey'
+  if(q.mapped>(outer?0:.06*q.metres))q.skip??='survey'
   if(q.metres<Math.max(candidates[q.token].length*.955,31))q.skip??='coverage'
   if(q.clear<.82*q.metres)q.skip??='junction'
   if([...q.links.values()].includes(1))q.skip??='link'
@@ -179,14 +209,16 @@ const keys=Array.from(sheets).sort().filter(k=>existsSync(data('sheets/'+k)))
 const collar=Array.from(new Set(approved.flatMap(q=>[...q.collar]))).sort().filter(k=>existsSync(data('sheets/'+k)))
 console.log('Relief --keys='+keys.join(','))
 console.log('Placement sheets',collar.join(','))
-const lines=['// LINZ Auckland urban orthophotos. Produced by sidewalk_survey.py and sidewalk-fit.mjs.',
+const lines=[outer?'// LINZ Auckland urban orthophotos, 2024–25. Generated by berm_paths.py and sidewalk-fit.mjs.':
+  '// LINZ Auckland urban orthophotos. Produced by sidewalk_survey.py and sidewalk-fit.mjs.',
   '// Kerb to walk centre in centimetres. Positive left, negative right in OSM node order.',
+  ...(outer?['// The third field is the walking width in cm. Zero retains the standard width.']:[]),
   'export default [']
-const records=approved.map(q=>'['+q.token+','+Math.round(q.target*100)+']')
+const records=approved.map(q=>'['+q.token+','+Math.round(q.target*100)+(outer?','+(q.width===169?0:q.width):'')+']')
 for(let i=0;i<records.length;i+=7)lines.push('  '+records.slice(i,i+7).join(',')+(i+7<records.length?',':''))
-lines.push(']','export const kerbWalkSheets='+JSON.stringify(keys),'')
+lines.push(']',(outer?'export const bermSheets=':'export const kerbWalkSheets=')+JSON.stringify(keys),'')
 if(!approved.length)throw new Error('No verified sidewalks. Check the Auckland urban ortho60 cache.')
 mkdirSync(process.argv[3],{recursive:true})
-writeFileSync(join(process.argv[3],'streetscape-kerb-walks.js'),lines.join('\n'))
+if(!plan)writeFileSync(join(process.argv[3],outer?'streetscape-berm-paths.js':'streetscape-kerb-walks.js'),lines.join('\n'))
 if(process.argv[4])writeFileSync(process.argv[4],JSON.stringify({control,keys,collar,rows:[...rows.values()]},
   (k,v)=>v instanceof Map||v instanceof Set?Array.from(v):v))

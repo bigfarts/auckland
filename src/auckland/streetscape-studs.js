@@ -60,6 +60,8 @@ export function reflectors(b,h,paint,mask,res){
     const d=median+.169
     put(x+tz*d,z-tx*d,tx,tz,true)
   }
+  // Consecutive segments share the same validated polyline.
+  let checked,plan
   return function along(item,p,q){
     const {k,id,w,lanes,flags,speed,name}=item
     if(k>5||k<3||lanes<2||flags&80)return
@@ -91,7 +93,7 @@ export function reflectors(b,h,paint,mask,res){
     // The painted pattern starts with 3 metres of white, then 7 clear.
     // In a multi-lane direction only the approaching side has a lens.
     const step=k===3&&flags&128?10:20
-    const plan=k===5&&centreSurvey(item)
+    if(checked!==item){checked=item;plan=k===5&&centreSurvey(item)}
     const origin=6.5-(plan?.start??0)
     for(let u=origin+Math.max(0,Math.ceil((p.d-origin)/step))*step;u<q.d;u+=step){
       if(plan&&openReflector(plan,u))continue
