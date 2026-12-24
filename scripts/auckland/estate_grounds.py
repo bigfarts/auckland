@@ -51,6 +51,11 @@ def geometry(item, rows, feature):
     assert all(former.distance(sh.Point(origin + d[:2])) > .79 for d in page.get('d', []))
     assert former.distance(house) <= 24 and house.area > 35
 
+    date, gap = check_history(ident, feature, former)
+    return former, house, date, gap
+
+
+def check_history(ident, feature, former):
     fields = feature['attributes']
     assert fields['building_id'] == ident and not fields['name'] and fields['use_'] == 'Unknown'
     assert fields['capture_source_name'] == 'Auckland 0.075m Urban Aerial Photos (2017)'
@@ -61,7 +66,7 @@ def geometry(item, rows, feature):
     historic = sh.Polygon((np.asarray(ring) - [1756000, 5919600]) * [1, -1])
     gap = round(1000 * sh.hausdorff_distance(historic, former, densify=.25))
     assert historic.is_valid and gap <= 75
-    return former, house, date, gap
+    return date, gap
 
 
 def check_buildings(file, sites):
@@ -116,8 +121,8 @@ def crossings(key, old):
     return result
 
 
-def survey(folder, tile, old, house, paths):
-    a, b, c, d = old.union(house).bounds
+def samples(folder, tile, bounds):
+    a, b, c, d = bounds
     x, z = math.floor(a) - 2, math.floor(b) - 2
     w, h = math.ceil(c) - x + 3, math.ceil(d) - z + 3
     pair = []
@@ -132,8 +137,14 @@ def survey(folder, tile, old, house, paths):
             pair.append(data.data)
     heights = pair[1] - pair[0]
     v, u = np.indices(heights.shape)
+    return heights, x + u, z + v
+
+
+def survey(folder, tile, old, house, paths):
+    heights, u, v = samples(folder, tile, old.union(house).bounds)
+
     def inside(g):
-        return sh.contains_xy(g, x + u + .5, z + v + .5)
+        return sh.contains_xy(g, u + .5, v + .5)
 
     # An abutting terrace can occupy a sliver of the former garage.
     # Keep and test that roof, also accounting for its half-pixel edge.
@@ -143,7 +154,7 @@ def survey(folder, tile, old, house, paths):
     outline = inside(old)
     clear = outline & ~inside(house.buffer(.50))
     core = inside(old.buffer(-.49)) & clear
-    hold = core & ((x + u + 3 * (z + v)) % 5 == 0)
+    hold = core & ((u + 3 * v) % 5 == 0)
     guard = inside(old.buffer(.46)) & ~outline & ~inside(house.buffer(.50))
     assert outline.sum() >= 15 and clear.sum() >= .80 * outline.sum()
     assert hold.sum() >= 2 and (core & ~hold).sum() >= 5 and guard.any()
@@ -158,7 +169,7 @@ def survey(folder, tile, old, house, paths):
         # through path is also verified. Reject rows of elevated cells.
         peak = guard & (abs(heights) > .35)
         assert paths and edge <= 4000 and peak.sum() == 1 and guard.sum() >= 20
-        point = sh.Point(float(x + u[peak][0] + .5), float(z + v[peak][0] + .5))
+        point = sh.Point(float(u[peak][0] + .5), float(v[peak][0] + .5))
         assert old.distance(point) >= .40
     return [int(v) for v in (outline.sum(), (core & ~hold).sum(), hold.sum(), high, maximum,
                             edge, low, roof.sum(), clear.sum())]

@@ -1,4 +1,4 @@
-// node scripts/auckland/register-open-paving.mjs BASELINE WORK [--ground | --estate]
+// node scripts/auckland/register-open-paving.mjs BASELINE WORK [--ground | --estate | --streets]
 // BASELINE is the checkout immediately before the reviewed omissions.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
@@ -13,11 +13,13 @@ import {readRegistration} from '../../src/auckland/architecture-infill.js'
 import paving from './open-paving.json' with {type:'json'}
 import ground from './open-ground.json' with {type:'json'}
 import estate from './estate-grounds.json' with {type:'json'}
+import openings from './street-openings.json' with {type:'json'}
 
+const streets=process.argv[4]==='--streets'
 const estates=process.argv[4]==='--estate'
-const extended=process.argv[4]==='--ground'||estates
+const extended=process.argv[4]==='--ground'||estates||streets
 assert(!process.argv[4]||extended,'Unknown review')
-const records=estates?estate:extended?ground:paving
+const records=streets?openings:estates?estate:extended?ground:paving
 
 const base=resolve(process.argv[2]),work=resolve(process.argv[3])
 const source=async p=>import(pathToFileURL(p).href)
@@ -39,22 +41,33 @@ const read=(key,folder)=>{
 }
 const pages={},changes={},seen=new Set()
 let last,s,originals
-for(const [key,id,stamp,kind,way,digest,modified,error,,,inside,fit,test,halo,maximum,,area=7,edge,low,roof,building,clear,paths] of records){
+for(const row of records){
+  const [key,id,stamp,kind,way,digest,modified,error,,,inside,fit,test,halo,maximum,,area=7,edge,low,roof,building,clear,paths]=row
   if(key!==last){
     const raw=read(key,'sheets')
-    if(estates)originals=JSON.parse(raw.subarray(-raw.readUInt32LE(16))).b
+    if(estates||streets)originals=JSON.parse(raw.subarray(-raw.readUInt32LE(16))).b
     s=unpackSheet(raw,false,read(key,'roofs'))
     last=key
   }
   const r=s.b.find(q=>q[0]===id)
-  assert(id>0&&!seen.has(id)&&r&&laneFallback(r,kind)&&structureStamp(r)===stamp,'Changed building '+id)
+  const hip=streets&&row[16]===2
+  assert(id>0&&!seen.has(id)&&r&&structureStamp(r)===stamp,'Changed building '+id)
+  if(hip)assert.deepEqual(r.slice(3),[32,50,0,1,1,2])
+  else assert(laneFallback(r,kind),'Changed survey '+id)
   assert(!s.d?.some(([x,z])=>within(r[1],x,z,.1)))
   assert(modified>='2017-05-06'&&modified<'2025'&&error<=75)
-  assert(fit>=5&&test>=2&&fit+test<=inside&&halo>=14)
-  if(estates){
+  if(!streets)assert(fit>=5&&test>=2&&fit+test<=inside&&halo>=14)
+  if(streets||estates)assert.deepEqual(r,originals.find(q=>q[0]===id),'Earlier revision '+id)
+  if(streets){
+    const [ground,tall,count,flat,,form,peak,other,road,depth,coverage]=row.slice(11)
+    assert(inside>=10&&ground>=inside*.5&&tall<=inside*.21&&other<=Math.max(1,inside*.05))
+    assert(ground>=inside*.68||road===21&&count>=8&&peak<=100&&!other)
+    assert(count>=2&&flat>=count*.8&&peak<=2150&&r[8]===form)
+    assert(depth>=1750||kind===9&&(coverage>=750||depth>=1400&&ground===inside))
+    assert(s.r.some(q=>q[0]===way&&q[1]===road&&!(q[4]&14)&&laneStamp(q)===digest),'Changed street '+id)
+  }else if(estates){
     // For an estate the context fields identify a retained dwelling.
     const owner=s.b.find(q=>q[0]===way)
-    assert.deepEqual(r,originals.find(q=>q[0]===id),'Earlier revision '+id)
     assert(way!==id&&owner&&owner[6]===area&&structureStamp(owner)===digest,'Changed dwelling '+id)
     assert(building>0&&(way>0||way===-building)&&[1,2,3].includes(area))
     assert(inside>=15&&clear>=inside*.8&&low>=clear*.78&&halo>=roof*.89)
@@ -73,7 +86,8 @@ for(const [key,id,stamp,kind,way,digest,modified,error,,,inside,fit,test,halo,ma
   if(extended){
     assert(!surveyFacets[id]&&recoverRoof(r)===r&&surveyedEaves(s,r)===r,'Surveyed roof '+id)
     assert(!serviceRole(id)&&!hasEntry({id,s,r})&&!garages.has(id)&&!driveways.has(id),'Surveyed use '+id)
-    entry.push(area)
+    if(hip)entry.push(0,r.slice(3))
+    if(!streets)entry.push(area)
     if(estates&&paths.length)entry.push(paths)
   }
   seen.add(id)
@@ -87,14 +101,21 @@ writeFileSync(join(work,'edits.json'),JSON.stringify(changes))
 execFileSync(process.execPath,['scripts/auckland/architecture-registration.mjs','--baseline='+base,'--output='+work,
   '--changes='+join(work,'edits.json'),'--report='+join(work,'summary.json')])
 const report=JSON.parse(readFileSync(join(work,'summary.json')))
-assert.equal(report.registered,records.length)
+// Some small outbuildings have no historical mesh. Only the archive
+// matcher can identify these after testing every historical roof variant.
+const local=new Map()
+for(const [key,id] of report.walkOnly){
+  assert(streets&&pages[key]?.some(q=>q[0]===id&&q[2]===9))
+  local.set(key,(local.get(key)||0)+1)
+}
+assert.equal(report.registered+report.walkOnly.length,records.length)
 assert.equal(report.adjusted,records.length)
-for(const k of ['towers','overrides','reserved','walkOnly','skipped'])assert.equal(report[k].length,0)
+for(const k of ['towers','overrides','reserved','skipped'])assert.equal(report[k].length,0)
 const {registeredPages}=await source(join(work,'architecture-registration-data.js'))
 const ranges={}
 for(const [key,page] of Object.entries(registeredPages)){
   const spans=readRegistration(page)
-  assert.equal(spans.length,pages[key].length+2)
+  assert.equal(spans.length,pages[key].length+2-(local.get(key)||0))
   assert(spans.slice(2).every(q=>q[3]===null))
   if(extended){
     const [i,j]=key.split('_').map(Number),raw=read(key,'outlook')
@@ -107,9 +128,10 @@ for(const [key,page] of Object.entries(registeredPages)){
   ranges[key]=spans
 }
 const table=(name,rows)=>'export const '+name+'={\n'+Object.entries(rows).map(([k,v])=>'  '+JSON.stringify(k)+':'+JSON.stringify(v)+',\n').join('')+'}\n'
-const stem=estates?'estate':extended?'ground':'paving'
+const stem=streets?'street':estates?'estate':extended?'ground':'paving'
 const text='// Generated by scripts/auckland/register-open-paving.mjs.\n'+
   (extended?'// © OpenStreetMap contributors, LINZ and Auckland Council. See public/credits.txt.\n':'')+
   table(stem+'Plans',pages)+table(stem+'Ranges',ranges)
-writeFileSync('src/auckland/architecture-'+stem+'-data.js',text)
+const basename=streets?'street-openings':stem+'-data'
+writeFileSync('src/auckland/architecture-'+basename+'.js',text)
 console.log({plans:seen.size,registered:report.registered,pages:report.pages})

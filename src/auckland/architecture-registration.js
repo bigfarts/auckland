@@ -9,6 +9,7 @@ import {pavilionRanges} from './architecture-pavilion-plan.js'
 import {groundRanges} from './architecture-ground-data.js'
 import {plazaRanges} from './architecture-plaza-data.js'
 import {estateRanges} from './architecture-estate-data.js'
+import {streetRanges} from './architecture-street-openings.js'
 import {pavingRanges} from './architecture-paving-data.js'
 import {garageRanges} from './architecture-garage-row-data.js'
 import {laneRanges} from './architecture-lane-data.js'
@@ -51,7 +52,8 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const ground=applyRanges(groundRanges[i+'_'+j],i,j,p,n,size,sites,true)
   const plazas=applyRanges(plazaRanges[i+'_'+j],i,j,p,n,size,ground,true)
   const estates=applyRanges(estateRanges[i+'_'+j],i,j,p,n,size,plazas,true)
-  const bands=applyRanges(bandSpans[i+'_'+j],i,j,p,n,size,estates,true)
+  const openings=applyRanges(streetRanges[i+'_'+j],i,j,p,n,size,estates,true)
+  const bands=applyRanges(bandSpans[i+'_'+j],i,j,p,n,size,openings,true)
   const pavilions=applyRanges(pavilionRanges(i,j,bands),i,j,p,n,size,bands)
   return applyRanges(rowRanges[i+'_'+j],i,j,p,n,size,pavilions,true)
 }

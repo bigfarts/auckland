@@ -4,6 +4,7 @@ import {within} from './world-math.js'
 import {groundPlans} from './architecture-ground-data.js'
 import {plazaPlans,plazaUses} from './architecture-plaza-data.js'
 import {estatePlans} from './architecture-estate-data.js'
+import {streetPlans} from './architecture-street-openings.js'
 import {pavingPlans} from './architecture-paving-data.js'
 import {laneFallback,laneStamp,structureStamp} from './architecture-plan-stamp.js'
 
@@ -29,6 +30,7 @@ export function openGround(i,j,objects){
   open(objects,groundPlans[i+'_'+j])
   openPlazas(i,j,objects)
   clearEstates(i,j,objects)
+  open(objects,streetPlans[i+'_'+j])
 }
 
 // A former plan can now cross several parking spaces or an entire

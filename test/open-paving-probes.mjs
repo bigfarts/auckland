@@ -41,7 +41,7 @@ export function verifyRanges(raw,key,i,j,page,count){
 }
 
 // Follow the polyline around bends and choose its longest actual crossing.
-function course(s,r,road,minLength){
+function course(s,r,road,minLength,extra){
   const line=road[7],legs=[]
   let length=0
   for(let k=2;k<line.length;k+=2){
@@ -64,7 +64,7 @@ function course(s,r,road,minLength){
     }else open=null
   }
   const [from,to]=cuts.sort((a,b)=>(b[1]-b[0])-(a[1]-a[0]))[0]
-  assert(from>1.4&&to<length-1.4&&to-from>minLength)
+  assert(extra>=0&&from>extra&&to<length-extra&&to-from>minLength)
   return {at,from,to}
 }
 
@@ -75,8 +75,8 @@ export function walkingProbe(world,area){
     gardenSteps:new GardenSteps(),view:{camera:{position:eye}},ready:[],stats:{compile:0}
   })
   let probes=0,metres=0,maxStep=0
-  function walk(s,r,road,minLength=4.44){
-    const {at,from,to}=course(s,r,road,minLength)
+  function walk(s,r,road,minLength=4.44,extra=1.4){
+    const {at,from,to}=course(s,r,road,minLength,extra)
     area(...at((from+to)*.5),235)
     app.groups.clear()
     const {a,b,c,d}=pathBounds(r[1],.1,s.x,s.z)
@@ -96,8 +96,8 @@ export function walkingProbe(world,area){
     // Sample just beyond both old walls, at the centre and on either side.
     for(const side of [-.38,0,.38])for(const sign of [-1,1]){
       let prior=null
-      for(let d=0;d<=to-from+2.8;d+=.152){
-        const [x,z]=at(sign<0?to+1.4-d:from-1.4+d,side)
+      for(let d=0;d<=to-from+2*extra;d+=.152){
+        const [x,z]=at(sign<0?to+extra-d:from-extra+d,side)
         const [u,v]=toVilla(x,z),floor=app.floor(u,v,prior)
         if(prior!=null){
           assert(!app.blocked(u,v,prior),'Blocked lane '+[r[0],x,z])
