@@ -5,6 +5,8 @@ import {canopyCRC as positionCRC} from './canopy-changes.js'
 import {renewedPages} from './architecture-renewed-data.js'
 import {residualPages} from './architecture-residual-data.js'
 import {neighboursPages} from './architecture-neighbours-data.js'
+import {passagePages} from './architecture-passage-data.js'
+import {passageStamp} from './architecture-passage-stamp.js'
 import {applyFlatSheds} from './architecture-eaves.js'
 import {structureStamp} from './architecture-plan-stamp.js'
 import {shapeHash} from './architecture-clearance.js'
@@ -46,8 +48,13 @@ function page(source){
 }
 
 export function formerSites(i,j){
-  const data=page(renewedPages[i+'_'+j])
-  return data?data.slice(2).flatMap(group=>group[0]):[]
+  const key=i+'_'+j
+  const records=[]
+  for(const source of [renewedPages[key],passagePages[key]]){
+    const data=page(source)
+    if(data)for(let k=2;k<data.length;k++)records.push(...data[k][0])
+  }
+  return records
 }
 
 export function installSites(i,j,rows){
@@ -61,7 +68,13 @@ export function installSites(i,j,rows){
   applyFlatSheds(i,j,rows)
 }
 
-function replaceSites(rows,data){
+// Street replacements depend on the final nearby plans and mapped ways.
+// Check all members against this same snapshot before replacing any of them.
+export function installPassages(i,j,objects){
+  replaceSites(objects.b,page(passagePages[i+'_'+j]),objects)
+}
+
+function replaceSites(rows,data,objects){
   if(!data)return
   const source=new Map(rows.map(r=>[r[0],r]))
   const replacements=new Map()
@@ -71,6 +84,10 @@ function replaceSites(rows,data){
     if(!previous.length&&inventory(rows)!==stamp)continue
     if(previous.some(([id,,,,,stamp])=>originalStamp(source.get(id))!==stamp))continue
     if(houses.some(r=>source.has(r[0])))continue
+    if(objects){
+      const old=previous.map(([id])=>source.get(id))
+      if(passageStamp(objects,old,houses,stamp)!==stamp[2])continue
+    }
     for(const [id] of previous)replacements.set(id,[])
     const group=houses.map((r,index)=>{
       const q=r.slice(0,9)
@@ -110,6 +127,10 @@ export function renewOutlook(i,j,p,n,size,prior){
   return appendOutlook(page(neighboursPages[key]),p,n,size,fits)
 }
 
+export function passageOutlook(i,j,p,n,size,prior){
+  return appendOutlook(page(passagePages[i+'_'+j]),p,n,size,prior)
+}
+
 function appendOutlook(data,p,n,size,prior){
   if(!data||n!==data[0]||size!==data[1])return prior
   let rows
@@ -132,7 +153,7 @@ function appendOutlook(data,p,n,size,prior){
     rows??=prior?.slice()||[]
     for(let h=0;h<previous.length;h++){
       const [,,first,count]=previous[h]
-      const change={first,end:first+count,r:h===0?distant(houses[0]):null}
+      const change={first,end:first+count,r:h===0&&houses.length?distant(houses[0]):null}
       if(h===0&&houses.length>1)change.parts=houses.slice(1).map(distant)
       rows.push(change)
     }

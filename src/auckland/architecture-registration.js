@@ -2,7 +2,7 @@
 // walking sheet has a different outline, building class or fitted roof.
 // Register one exact span per building, regardless of how many of those
 // sources changed. Never discover a building from its new centre.
-import {renewOutlook} from './architecture-renewed.js'
+import {renewOutlook,passageOutlook} from './architecture-renewed.js'
 import {warehouseRanges} from './architecture-warehouse-data.js'
 import {rowRanges} from './architecture-row-pitch-data.js'
 import {bandSpans} from './architecture-band-index.js'
@@ -57,7 +57,8 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const bands=applyRanges(bandSpans[i+'_'+j],i,j,p,n,size,openings,true)
   const pavilions=applyRanges(pavilionRanges(i,j,bands),i,j,p,n,size,bands)
   const rows=applyRanges(rowRanges[i+'_'+j],i,j,p,n,size,pavilions,true)
-  return applyRanges(warehouseRanges[i+'_'+j],i,j,p,n,size,rows,true)
+  const warehouses=applyRanges(warehouseRanges[i+'_'+j],i,j,p,n,size,rows,true)
+  return passageOutlook(i,j,p,n,size,warehouses)
 }
 
 function applyRanges(page,i,j,p,n,size,prior,preserve=false){

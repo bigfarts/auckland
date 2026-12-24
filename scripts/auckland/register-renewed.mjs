@@ -1,12 +1,14 @@
 // Pair contemporary mapped geometry with checked historical AKV2 ranges.
-// See renewed-sites.md. Write only to --work. Never edit a shipped survey.
+// See renewed-sites.md and street-replacements.md. Write only to --work. Never edit a shipped survey.
 import {readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs'
 import {gunzipSync,gzipSync} from 'node:zlib'
+import {createHash} from 'node:crypto'
 import {spawnSync} from 'node:child_process'
 import {resolve,join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
 import {canopyCRC as positionCRC} from '../../src/auckland/canopy-changes.js'
+import {passageStamp} from '../../src/auckland/architecture-passage-stamp.js'
 import {inventory,originalStamp} from '../../src/auckland/architecture-renewed.js'
 
 const args=Object.fromEntries(process.argv.slice(2).map(a=>a.replace(/^--/,'').split('=')))
@@ -14,7 +16,13 @@ const baseline=resolve(args.baseline),work=resolve(args.work)
 const source=file=>import(pathToFileURL(join(baseline,'src',file+'.js')).href)
 const read=name=>JSON.parse(readFileSync(name,'utf8'))
 const {unpackSheet}=await source('auckland/archive')
+const passages=args.passages==='1'
 const {hasEntry}=await source('auckland/architecture-entrances')
+const {recoverRoof}=passages&&await source('auckland/architecture-recovery')
+const {serviceRole}=passages&&await source('auckland/architecture-service-plan')
+const {surveyFacets}=passages&&await source('auckland/architecture-roof-survey-data')
+const {default:driveways}=passages&&await source('auckland/architecture-driveway-data')
+const {default:garages}=passages&&await source('auckland/architecture-garage-data')
 const {solarPage}=await source('auckland/architecture-solar')
 const {surveyedEaves}=await source('auckland/architecture-eaves')
 const {infillPage,alignmentPage,readRegistration}=await source('auckland/architecture-infill')
@@ -37,8 +45,9 @@ const load=(dir,key)=>{
 const oldID=q=>q.old.map(r=>r[0])
 const evidence=q=>[q.key,oldID(q),q.new.map(r=>r[0]),q.delta.map(v=>Math.max(0,v)),q.scores,q.edge,q.heights,q.probes]
 const proposals=read(join(work,'proposals.json'))
-if(args.replacements!=='1')proposals.push(...read(join(work,'open-proposals.json')))
-const sample=args.discover==='1'?null:read(args.selection||'scripts/auckland/renewed-references.json')
+if(!passages&&args.replacements!=='1')proposals.push(...read(join(work,'open-proposals.json')))
+const sample=passages||args.discover==='1'?null:read(args.selection||'scripts/auckland/renewed-references.json')
+const reviewed=passages?read('scripts/auckland/street-replacements.json'):null
 const accepted=sample&&new Set(sample.map(q=>q[2][0]))
 const skipped={},ranges=join(work,'pack'),use={},valid=[]
 mkdirSync(ranges,{recursive:true})
@@ -49,10 +58,19 @@ for(const q of proposals){
   const [i,j]=key.split('_').map(Number)
   if(!sheet||sheet.i!==i||sheet.j!==j)sheet=unpackSheet(load('sheets',key),false,load('roofs',key))
   const s=sheet,protect=[]
+  if(passages){
+    const stamp=passageStamp(s,q.old,q.rows,q.guard)
+    assert.equal(typeof stamp,'number','Missing reviewed route '+key)
+    const proof=createHash('sha256').update(JSON.stringify([key,q.old,q.rows,q.delta,q.guard,stamp])).digest('hex')
+    assert.equal(proof,reviewed[valid.length]?.[13],'Changed site or context '+key)
+    q.guard.push(stamp)
+  }
   for(const o of q.old){
     const id=o[0]
     const r=s.b.find(r=>r[0]===id)
     if(!r||JSON.stringify(r)!==JSON.stringify(o.slice(0,9)))protect.push('stale')
+    else if(passages&&(recoverRoof(r)!==r||serviceRole(id)||surveyFacets[id]||
+        driveways.has(id)||garages.has(id)))protect.push('survey')
     else if(hasEntry({id,r,s}))protect.push('entry')
     else if(solarPage(s.x,s.z)?.has(id))protect.push('solar')
     else if(surveyedEaves(s,r)!==r)protect.push('eaves')
@@ -71,6 +89,7 @@ for(const q of proposals){
   valid.push(q)
   if(q.old.length)(use[key]??=[]).push(...oldID(q))
 }
+if(passages)assert.equal(valid.length,reviewed.length,'A surveyed passage changed')
 if(sample)assert.deepEqual(valid.map(evidence),sample,'Reviewed survey or registration changed')
 const previous=Object.values(use).flat(),incoming=valid.flatMap(q=>q.rows.map(r=>r[0]))
 assert.equal(new Set([...previous,...incoming]).size,previous.length+incoming.length)
@@ -132,7 +151,8 @@ for(const key of [...new Set(valid.map(q=>q.key))].sort()){
     const recent=gain>common*.5&&loss>common*.33&&q.old.some(r=>r[0]>0)&&
       (q.rows.length>1||q.rows.every(r=>r[7]>1))
     const group=[previous,q.rows.map(r=>appearance(s,r,recent))]
-    if(recent)group.push(1)
+    if(passages)group.push(+recent,q.guard)
+    else if(recent)group.push(1)
     page.push(group)
   }
   if(extra.length)page.push([[],extra,0,inventory(s.b),positionCRC(p.subarray(0,6*n))])
@@ -140,7 +160,8 @@ for(const key of [...new Set(valid.map(q=>q.key))].sort()){
   const compressed=JSON.stringify(gzipSync(json,{level:9}).toString('base64'))
   pages.push('  '+JSON.stringify(key)+':'+(compressed.length+8<json.length?compressed:json))
 }
-writeFileSync(join(work,'architecture-renewed-data.js'),
+const name=passages?'passage':'renewed'
+writeFileSync(join(work,'architecture-'+name+'-data.js'),
   '// Generated by scripts/auckland/register-renewed.mjs. Contains © OpenStreetMap contributors, ODbL 1.0.\n'+
-  'export const renewedPages={\n'+pages.join(',\n')+'\n}\n')
-writeFileSync(join(work,'renewed-references.json'),'[\n'+valid.map(q=>'  '+JSON.stringify(evidence(q))).join(',\n')+'\n]\n')
+  'export const '+name+'Pages={\n'+pages.join(',\n')+'\n}\n')
+if(!passages)writeFileSync(join(work,'renewed-references.json'),'[\n'+valid.map(q=>'  '+JSON.stringify(evidence(q))).join(',\n')+'\n]\n')
