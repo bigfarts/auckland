@@ -117,6 +117,33 @@ function trailingShoots({tips,clusters}){
   }
 }
 
+// The carrier bends after leaf positions have been generated. Seat
+// the shoots on their actual sections after any lifting or trailing.
+// Each terminal and cluster is emitted together by scaffoldTree. The
+// order of sprays follows flush, with every third one on the leader.
+function seatShoots({limbs,tips,clusters}){
+  const shaft=vec(),offset=vec()
+  let i=0
+  for(const limb of limbs){
+    if(!limb.terminal)continue
+    const {knuckle,p,reach}=tips[i],group=clusters[i++]
+    const bend=rounded(limb.path)?new T.CatmullRomCurve3(limb.path).getPoint(.75):null
+    limb.arc=bend
+    for(let j=1;j<group.length;j++){
+      const a=group[j],o=a.o,next=j%3===2
+      a.foldPhase=spreadPhase(o)
+      const from=next?p:knuckle,to=next?reach:p
+      shaft.subVectors(to,from)
+      const u=offset.subVectors(o,from).dot(shaft)/Math.max(1e-12,shaft.lengthSq())
+      const t=Math.max(0,Math.min(1,u))
+      if(!next&&bend){
+        if(t<.5)o.lerpVectors(from,bend,t*2)
+        else o.lerpVectors(bend,to,t*2-1)
+      }else o.lerpVectors(from,to,t)
+    }
+  }
+}
+
 function tree(name){
   const raised=name.startsWith('road-')
   const trailing=name==='road-trailing'
@@ -133,6 +160,7 @@ function tree(name){
   }
   skyAccess(model.shoots)
   if(model.cfg.atlas<2)walkingTips(model.clusters)
+  if(!model.cfg.atlas&&model.tips)seatShoots(model)
   return model
 }
 
@@ -172,6 +200,13 @@ function broadleaf(g,a,start,size,col,level){
   }
 }
 
+// Freeze the fold pattern when adjusting a shoot's attachment point.
+// A tiny shift near the boundary between patterns can change an
+// entire spray from two folds to three.
+function spreadPhase(o){
+  return 3.951*o.y+2.819*o.z-2.841*o.x
+}
+
 // A single large plane spray can disappear edge-on. On exposed
 // shoots, share its eight triangles across three different bearings,
 // retaining a connected fold through the centre of the first arm.
@@ -181,7 +216,7 @@ function spreadingTip(g,a,o,size,col){
     foldedSpray(g,o,u,v,size,size,col,0,1)
     return
   }
-  const phase=3.951*o.y+2.819*o.z-2.841*o.x
+  const phase=a.foldPhase??spreadPhase(o)
   const roll=Math.sin(phase)
   if(roll<-.638){
     foldedSpray(g,o,u,v,1.033*size,size,col,0,2)
@@ -307,7 +342,7 @@ function rounded(path){
 // Put the extra rings where a long unsupported stem would look rigid.
 // On leaf-bearing ends retain every point on the original arc so the
 // buds, side shoots and their winter silhouette stay connected.
-function fineTwig({path,r,phase,terminal},curved){
+function fineTwig({path,r,phase,terminal,arc}){
   const [a,b,c]=path
   const lower=r[0]*(terminal ? .842 : .953),mid=r[1]*(terminal ? .724 : .872)
   const end=r[2]*(terminal?1:.937)
@@ -324,8 +359,8 @@ function fineTwig({path,r,phase,terminal},curved){
   p.push(b)
   width.push(mid)
   if(!terminal)bend(b,c,mid,end,.265,phase+angle)
-  else if(curved){
-    p.push(new T.CatmullRomCurve3(path).getPoint(.75))
+  else if(arc){
+    p.push(arc)
     width.push(.5*(mid+end))
   }
   p.push(c)
@@ -456,7 +491,7 @@ export function crown(form,level,cache,profile){
     const sides=m.scar&&!level?15:level===0?[16,9,thin?4:5,cfg.vault&&radii[0]>.012?4:3][m.rank]:level===1?[8,5,3][m.rank]:m.rank?3:5
     // Preserve both bearing points when rounding a longer dormant shoot.
     // A tapered triangular section is enough on the finer last extension.
-    const curved=!level&&deciduous&&m.rank===3&&path.length===3&&rounded(path)
+    const curved=!level&&deciduous&&m.rank===3&&path.length===3&&(model.tips?!!m.arc:rounded(path))
     if(!level&&cfg.vault&&m.foliated&&m.rank===3&&path.length===3&&!curved&&radii[0]<=.012){
       elbow(bark,path[0],path[1],path[2],radii[0],m.c)
       if(m.laterals)sideShoots(bark,m,path)
@@ -464,7 +499,7 @@ export function crown(form,level,cache,profile){
     }
     const short=thin&&path.length===3&&path[0].distanceToSquared(path[2])<.148
     const detail=!level&&deciduous&&model.tips&&m.rank===3&&path.length===3
-    const branchRun=detail?fineTwig(m,curved):m
+    const branchRun=detail?fineTwig(m):m
     const steps=level===0?[3,3,short?1:2,!detail&&curved?2:1][m.rank]:1
     const wood=!level&&m.rank<3&&radii[0]>.018&&!m.scar
     const first=bark.count,stem=m.rank===1?leader:null
