@@ -1,5 +1,6 @@
 // The compact area list conflates car parks, courtyards and other paved
 // land. Reuse the sheet's exact vertices at every viewing distance.
+import {parkingCutouts} from './parking-cutouts.js'
 import survey,{sites} from './parking-data.js'
 import {surfaceAt} from './archive.js'
 import {parkingLip} from './terrain-parking.js'
@@ -59,7 +60,7 @@ export function parkingSurface(tile){
       if(areas[i]===2&&!bayGround(tile,tile.a[i][2]))areas[i]=1
     }
   }
-  const result={areas,aisles,sites:compounds}
+  const result={areas,aisles,sites:compounds,cuts:parkingCutouts(tile,areas)}
   cache.set(tile,result)
   return result
 }

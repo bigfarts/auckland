@@ -765,6 +765,8 @@ https://niwa.co.nz/coasts/summer-series-2010/summer-series-8-science-sand
 Car park surfaces and bay dividers
 © OpenStreetMap contributors, ODbL 1.0. The regional ways and multi-part areas use the same extract as the street sheets. Closed space outlines give the positions of long divider lines where the ground survey can support them. Divider width, wear and paving finish are visual estimates. The map does not imply public access, availability or permission to park.
 
+Grass above underground parking and planting within car parks. The aerial checks use the Auckland Council 2024–25 urban imagery credited above, at 60 cm for the planted islands and 7.5 cm for estimated lawn edges on sheets BA32_1000_3703 and BA32_1000_3806. Ground and surface checks use the 2024 Auckland LiDAR. © OpenStreetMap contributors, including the Geofabrik extract credited above. The converted database in src/auckland/parking-cutout-data.js and the reviewed records in scripts/auckland/parking-cutouts.json are available under ODbL 1.0.
+
 Overcast shade and white paint comparisons. KartaView contributors 17469 (Symonds Street and Great North Road) and 16579 (Karangahape Road), January and February 2019, CC BY-SA 4.0. Used as visual references only.
 https://kartaview.org/details/1338047/61
 https://kartaview.org/details/1337919/143

@@ -173,7 +173,7 @@ export function roadLayers(b,pad=2){
   for(const tile of region.near(cx,cz,radius+pad)){
     const {x,z}=tile
     const types=hardstandTypes(tile)
-    const {areas:parking,aisles,sites}=parkingSurface(tile)
+    const {areas:parking,aisles,sites,cuts}=parkingSurface(tile)
     for(const [,finish,p,holes] of sites){
       if(close(p,.1,x,z,radius+pad))areas.push({x,z,p,k:7,finish,holes,parking:1})
     }
@@ -184,7 +184,9 @@ export function roadLayers(b,pad=2){
         if(close(p,.1,x,z,radius))pools.push({k,p,x,z})
         continue
       }
-      areas.push({x,z,p,k,beach,finish:k===7?types[index]||0:0,parking:parking[index]||0})
+      const cut=cuts?.[index]
+      const finish=cut?.finish??(k===7?types[index]||0:0)
+      areas.push({x,z,p,k,beach,finish,holes:cut?.holes,parking:parking[index]||0})
     }
     for(let j=0;j<tile.r.length;j++){
       const r=tile.r[j]
@@ -275,6 +277,12 @@ export function raster(b,size,groundHeight=null){
     if(entry.holes?.length){
       for(const ring of entry.holes)polygon(g,ring,.1,x,z)
       g.fill('evenodd')
+      if(detail&&finish<0&&!parking){
+        g.save()
+        g.clip('evenodd')
+        courtFinish(g,b,x,z,p)
+        g.restore()
+      }
     }else{
       g.fill()
       if(detail&&finish<0)courtFinish(g,b,x,z,p)

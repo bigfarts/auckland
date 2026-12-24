@@ -7,6 +7,7 @@ import {sealedPath} from './streetscape-path-finish.js'
 import {strokeWalk} from './streetscape-sections.js'
 import {footwaySides,footwayOffset,footwayWidth} from './streetscape-verge.js'
 import {unpackSheet} from './archive.js'
+import {cutoutCover} from './parking-cutouts.js'
 import {parkingSurface,bayDividers} from './parking-surface.js'
 import {hardstandTypes} from './streetscape-hardstand.js'
 import {pakurangaApron} from './outlook-pakuranga.js'
@@ -18,7 +19,7 @@ import {druryMarkings} from './station-drury-markings.js'
 // including holes, shared roads, paths and cycleways on a metric apron.
 export function roadPage(raw,n,integrated=false){
   const s=unpackSheet(raw,integrated)
-  const {areas,aisles,sites}=parkingSurface(s)
+  const {areas,aisles,sites,cuts}=parkingSurface(s)
   if(!s.r.length&&!s.c.length&&!s.b.length&&!areas.length&&!sites.length)return null
   const canvas=new OffscreenCanvas(n,n)
   const g=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
@@ -68,7 +69,10 @@ export function roadPage(raw,n,integrated=false){
       g.beginPath()
       loop(p)
       g.fillStyle=finish[i]<0?'#00ba00':'#d70000'
-      g.fill()
+      if(cuts?.[i]){
+        for(const hole of cuts[i].holes)loop(hole)
+        g.fill('evenodd')
+      }else g.fill()
       if(areas[i]===2)bays.push({p,x:0,z:0})
     }
     bayDividers(g,bays,'#ffed00',.128)
@@ -181,6 +185,7 @@ export function roadPage(raw,n,integrated=false){
     const t=s.zone[i],height=s.cover[i]
     land[i]=height>14&&t!==1&&t!==2&&t!==7?2:cover[t]??8
   }
+  cutoutCover(s,cuts,land)
   const cell=new Uint16Array(n)
   for(let k=0;k<n;k++)cell[k]=Math.min(299,Math.max(0,Math.floor(((k+.5)/a-2)*.25)))
   // A single half-resolution contact texel covers four mask pixels.
