@@ -39,6 +39,7 @@ import {reviewed} from './architecture-clearance-data.js'
 import {applyGarageRows} from './architecture-garage-rows.js'
 import {applyReconciliation} from './architecture-reconcile.js'
 import {applyBands} from './architecture-band-plan.js'
+import {applyPavilions} from './architecture-pavilion-plan.js'
 import {installSites} from './architecture-renewed.js'
 import {openPaving,openGround} from './architecture-paving.js'
 import {applyPrimaryRoofs} from './architecture-primary.js'
@@ -280,6 +281,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   installSites(i,j,objects.b)
   openGround(i,j,objects)
   applyBands(i,j,objects.b)
+  applyPavilions(i,j,objects)
   if(i===1&&j===-1)objects.b=objects.b.flatMap(r=>r[0]===skyWorld?splitBledisloe(r):[r])
   let mesh=null
   if(gradeData?.length){

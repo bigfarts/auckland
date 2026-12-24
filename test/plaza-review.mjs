@@ -12,6 +12,7 @@ import {registeredBuildings} from '../src/auckland/architecture-registration.js'
 import {dwelling} from '../src/auckland/architecture-front.js'
 import {within,pathBounds} from '../src/auckland/world.js'
 import {unpackSheet} from '../src/auckland/archive.js'
+import {pavilionSurvey} from '../src/auckland/architecture-pavilion-plan.js'
 
 const {world,area,get}=district()
 const {walk,stats}=walkingProbe(world,area)
@@ -71,24 +72,30 @@ for(const [key,entries] of Object.entries(plazaPlans)){
   const [n,size,...spans]=plazaRanges[key],archive=read('outlook/'+key)
   const removed=spans.filter(q=>!q[3])
   ranges+=verifyRanges(archive,key,s.i,s.j,[n,size,...removed],entries.length-(key==='1_-1'?1:0))
-  // A mapped container is still an occupied structure. Do not convert a
-  // changed title, outline or survey, and preserve its measured roof.
+  // The first review preserves the original roof and classifies the
+  // container. A later measured plan can supersede that exact stage.
   for(const [id,stamp,sig,source,digest,name] of plazaUses[key]||[]){
     assert(!counted.has(id))
     counted.add(id)
     const originalRow=original.b.find(q=>q[0]===id)
     assert.equal(structureStamp(originalRow),stamp)
     assert.deepEqual(originalRow.slice(3,9),sig)
-    const title=read('roofs/'+key)
+    const planes=JSON.parse(read('roofs/'+key))[id]
+    const prior=[...originalRow,'',[],[],planes]
+    const a=s.a.filter(q=>surfaceStamp(q,source)===digest)
+    openGround(s.i,s.j,{a,b:[prior]})
+    assert.deepEqual(prior.slice(0,6),originalRow.slice(0,6))
+    assert.deepEqual(prior[12],planes)
+    assert.equal(prior[9],name)
     const r=s.b.find(q=>q[0]===id)
-    assert.deepEqual(r.slice(0,6),originalRow.slice(0,6))
-    assert.deepEqual(r[12],JSON.parse(title)[id])
+    const match=pavilionSurvey(r)
+    assert.deepEqual(r,match?.r||prior)
+    if(match)assert.deepEqual(match.original,prior.slice(2))
     assert(!dwelling(r)&&r[6]===4&&r[9]===name)
     assert.deepEqual(light.b.find(q=>q[0]===id).slice(0,10),r.slice(0,10))
     const {x,z}=pathBounds(r[1],.1,s.x,s.z)
     area(x,z,125)
     assert(world.blocked(x,z,.12))
-    const a=s.a.filter(q=>surfaceStamp(q,source)===digest)
     for(const change of [{9:'New tenant'},{5:99},{13:[1]},{11:[[1,2,3,4,5,6]]}]){
       const q=Object.assign(structuredClone(originalRow),change)
       openGround(s.i,s.j,{a,b:[q]})

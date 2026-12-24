@@ -778,6 +778,8 @@ Grass above underground parking and planting within car parks. The aerial checks
 
 Public squares and courtyards. Reviewed earlier event structures and building uses against NZ Building Outlines © LINZ, Auckland Council 2024–25 aerial imagery at 7.5 cm and the Auckland 2024 elevation survey credited above. The converted database in src/auckland/architecture-plaza-data.js and its reviewed records in scripts/auckland/plaza-review.json contain © OpenStreetMap contributors, ODbL 1.0. Additional photographic references appear in scripts/auckland/plaza-review.md.
 
+Measured public pavilions. The updated plans and model heights use the 2024 Auckland LiDAR and 2024–25 Auckland Council urban imagery at 7.5 cm credited above. The matching kiosk plan uses OpenStreetMap way 1089409204. The database in src/auckland/architecture-pavilion-data.js contains © OpenStreetMap contributors and is available under ODbL 1.0. Photographic references and uncertainties are recorded in scripts/auckland/pavilion-survey.md.
+
 Overcast shade and white paint comparisons. KartaView contributors 17469 (Symonds Street and Great North Road) and 16579 (Karangahape Road), January and February 2019, CC BY-SA 4.0. Used as visual references only.
 https://kartaview.org/details/1338047/61
 https://kartaview.org/details/1337919/143

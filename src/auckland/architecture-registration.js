@@ -4,6 +4,7 @@
 // sources changed. Never discover a building from its new centre.
 import {renewOutlook} from './architecture-renewed.js'
 import {bandSpans} from './architecture-band-data.js'
+import {pavilionRanges} from './architecture-pavilion-plan.js'
 import {groundRanges} from './architecture-ground-data.js'
 import {plazaRanges} from './architecture-plaza-data.js'
 import {estateRanges} from './architecture-estate-data.js'
@@ -49,7 +50,8 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const ground=applyRanges(groundRanges[i+'_'+j],i,j,p,n,size,sites,true)
   const plazas=applyRanges(plazaRanges[i+'_'+j],i,j,p,n,size,ground,true)
   const estates=applyRanges(estateRanges[i+'_'+j],i,j,p,n,size,plazas,true)
-  return applyRanges(bandSpans[i+'_'+j],i,j,p,n,size,estates,true)
+  const bands=applyRanges(bandSpans[i+'_'+j],i,j,p,n,size,estates,true)
+  return applyRanges(pavilionRanges(i,j,bands),i,j,p,n,size,bands)
 }
 
 function applyRanges(page,i,j,p,n,size,prior,preserve=false){

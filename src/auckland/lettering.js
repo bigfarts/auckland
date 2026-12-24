@@ -199,7 +199,32 @@ function wellesley(ctx,s,w,h){
   }
 }
 
+// Individually lit lettering mounted above an open counter. Mask the
+// small warm lamps to the capitals, leaving the sky visible between them.
+function marquee(ctx,s,w,h,colour,bg){
+  ctx.font='900 '+h*1.08+'px Arial, sans-serif'
+  ctx.textAlign='center'
+  ctx.textBaseline='middle'
+  ctx.lineJoin='round'
+  ctx.lineWidth=h*.065
+  ctx.strokeStyle='#7d271c'
+  ctx.strokeText(s,w*.5,h*.565,w*.98)
+  ctx.lineWidth=h*.028
+  ctx.strokeStyle=ctx.fillStyle=hex(bg)
+  ctx.strokeText(s,w*.5,h*.537,w*.98)
+  ctx.fillText(s,w*.5,h*.537,w*.98)
+  ctx.globalCompositeOperation='source-atop'
+  ctx.fillStyle=hex(colour)
+  ctx.beginPath()
+  for(let y=.19*h;y<.914*h;y+=.135*h)for(let x=.074*h;x<w;x+=.135*h){
+    ctx.moveTo(x+.033*h,y)
+    ctx.arc(x,y,.033*h,0,Math.PI*2)
+  }
+  ctx.fill()
+}
+
 function draw(ctx,s,w,h,colour,bg,mode){
+  if(mode==='marquee')return marquee(ctx,s,w,h,colour,bg)
   if(mode==='maunga')return maungaPanel(ctx,s,w,h)
   if(mode==='meter')return payFace(ctx,s,w,h)
   if(mode==='mural')return campusMural(ctx,s,w,h)
@@ -353,7 +378,7 @@ export function lettering(group,mat,labels,level,quality=0,plate=plateDensity(la
   const v=[],n=[],uv=[],indices=[],lights=[]
   for(const {label,copies,x:ox,y:oy,dx,dy} of board){
     const [s,,,,,,,col,bg,kind]=label
-    const flux=kind==='meter'&&s==='lcd'?102:kind==='backlit'?255:kind==='station'?Array.isArray(s)&&s[3]?255:254:signLight(s,kind)
+    const flux=kind==='meter'&&s==='lcd'?102:kind==='backlit'||kind==='marquee'?255:kind==='station'?Array.isArray(s)&&s[3]?255:254:signLight(s,kind)
     ctx.save()
     ctx.translate(ox,oy)
     draw(ctx,s,dx,dy,col,bg,kind)

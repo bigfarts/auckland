@@ -11,6 +11,7 @@ import {drawCrowns} from './architecture-roof-crowns.js'
 import {rooftop} from './architecture-rooftop.js'
 import {loggia,entries,crossGable} from './architecture-survey-arcade.js'
 import {surveyFrontage} from './architecture-survey-front.js'
+import {containerShell} from './architecture-container.js'
 
 function scheme(m,base,lines,profileData){
   const p=profileData??profile(m),r=m.r
@@ -212,6 +213,7 @@ export function surveyShell(b,m,outline,lines,base,p){
   // Retain the separate podium, entrance, public halls and apartment
   // floors where dedicated builders already resolve their vertical tiers.
   if(m.r[6]===3||p?.special||p?.hall)return false
+  if(m.r[6]===4&&containerShell(b,m,outline,lines,base))return true
   const roof=surveyRoof(m)
   if(!roof)return false
   const palette=scheme(m,base,lines,p),r=m.r

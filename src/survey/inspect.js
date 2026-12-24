@@ -1,6 +1,7 @@
 import {coordinateText} from '../auckland/coordinates.js'
 import {interior,nearby} from './geometry.js'
 import {layers,style} from './layers.js'
+import {pavilionPages} from '../auckland/architecture-pavilion-data.js'
 
 const el=id=>document.getElementById(id)
 const icon=i=>'<svg aria-hidden="true"><use href="#i-'+i+'"/></svg>'
@@ -8,6 +9,8 @@ const metric=(label,n,unit)=>'<div><dt>'+label+'</dt><dd>'+n+' <span>'+unit+'</s
 const number=n=>n.toLocaleString('en-NZ')
 const row=(name,value)=>'<div><dt>'+name+'</dt><dd>'+value+'</dd></div>'
 const source={osm:'OpenStreetMap',linz:'LINZ',inferred:'Inferred plan'}
+const pavilions=new Map()
+for(const page of Object.values(pavilionPages))for(const site of page.sites)pavilions.set(site.r[0],site)
 
 export function approach(x,z,building,road){
   const url=new URL('./',document.baseURI)
@@ -26,6 +29,9 @@ function observations(f,coords){
   const e=f.evidence
   const outline=style(layers.outline,e),laser=style(layers.laser,e)
   const date=e.year?' · '+e.year:''
+  const site=pavilions.get(f.id)
+  const measured=site?.stamp===e.stamp?site:undefined
+  const current=measured?(measured.way?'OpenStreetMap':'Aerial survey · 2024–25'):source[e.source]+date
   const density=e.state==='sparse'||!e.valid
   const readings=density?'The survey has too few readings to estimate a height.':
     number(e.high)+' of '+number(e.valid)+' readings reach at least 1.6 m above ground.'
@@ -37,12 +43,15 @@ function observations(f,coords){
   const reference=e.landmark?'<p>The 3D viewer adds landmark geometry to the mapped plan.</p>':''
   return section('Laser survey · 2024',laser,'<p>'+readings+'</p>'+
     '<dl class="rows">'+row('Median height',height)+row('Edge drops',e.pairs?e.edges+' of '+e.pairs+' pairs':'—')+'</dl>')+
-    section('Footprint',outline,'<dl class="rows">'+row('Plan source',source[e.source]+date)+
+    section('Footprint',outline,'<dl class="rows">'+row('Plan source',current)+
+      (measured?row('Compared with',source[e.source]+date):'')+
       (e.difference==null?'':row('Max. sampled gap',e.difference.toFixed(2)+' m'))+'</dl>')+
     '<section class="source"><h3>Model detail</h3><dl class="rows">'+
       row('Roof',style(layers.roof,e)[0])+row('KartaView',walls)+'</dl>'+reference+'</section>'+
     '<details><summary>Survey record'+icon('down')+'</summary><p>'+sourceNote+'</p><dl class="rows">'+
-      row('Building ID',f.id)+(e.modified?row('LINZ edit year',e.modified):'')+
+      row('Building ID',f.id)+
+      (measured?.way?row('OSM way','<a href="https://www.openstreetmap.org/way/'+measured.way+'">'+measured.way+'</a>'):'')+
+      (e.modified?row('LINZ edit year',e.modified):'')+
       (e.iou==null?'':row('Area overlap',e.iou.toFixed(4)+' / 1'))+
       row('Valid grid cells',e.total?number(e.valid)+' of '+number(e.total):'—')+
       '</dl><p class="coordinates">'+coords+'</p></details>'
