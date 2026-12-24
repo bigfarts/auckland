@@ -15,6 +15,9 @@ import {outlinePages} from '../src/auckland/architecture-reconcile-data.js'
 import {registeredPages} from '../src/auckland/architecture-registration-data.js'
 import {registeredBuildings,surveyBuildings} from '../src/auckland/architecture-registration.js'
 import {outlook} from '../src/auckland/outlook-build.js'
+import {district} from './district.mjs'
+import {District} from '../src/auckland/batch.js'
+import {homes} from '../src/auckland/homes.js'
 
 function read(name){
   const path='Auckland-data/'+name+'.js'
@@ -22,7 +25,7 @@ function read(name){
 }
 const all=process.argv.includes('--all')
 const checks=Object.keys(registeredPages)
-const keys=all?checks:['1_1','0_-15','-2_-7','0_-8','23_-5',...checks.filter((_,k)=>k%Math.ceil(checks.length/8)===0)]
+const keys=all?checks:['1_1','0_-15','-2_-7','0_-8','23_-5','-6_-12',...checks.filter((_,k)=>k%Math.ceil(checks.length/8)===0)]
 if(!all)keys.push(...checks.filter(k=>outlinePages[k]?.some(change=>change[3])))
 const skyline=JSON.parse(read('skyline')).skyline
 const tall=new Set()
@@ -42,6 +45,45 @@ function sameHeight(prior,next,s){
     if(!within(next[1],x-s.x,z-s.z,.1)||!within(prior[1],x-s.x,z-s.z,.1))continue
     assert(Math.abs(before(x,z)-after(x,z))<.001,'Ridge moved on '+prior[0])
     heightChecks++
+  }
+}
+
+// An old ring folded back to the very same point inside this house.
+// The 2024 1 m DSM/DEM on BA31_10000_0204 places all seven cell centres
+// of the loop 5.3–6.0 m above grade. Verify the measured pitch above
+// them in both indexed meshes, including the packed 1/32 m envelope.
+function checkRoof(s,r,city){
+  const {area,world}=district()
+  const {x,z}=pathBounds(r[1],.1,s.x,s.z)
+  area(x,z,510)
+  const ox=Math.floor(x/60)*60,oz=Math.floor(z/60)*60
+  const samples=[[-6122.5,-14123.5],[-6122.5,-14122.5],[-6121.5,-14122.5],[-6121.5,-14121.5],
+    [-6120.5,-14121.5],[-6120.5,-14120.5],[-6119.5,-14120.5]]
+  const height=openingHeight({r,s},edges(corners(r[1],s)))
+  function covers(x,z,p,i,ox,oz,scale){
+    const y=height(x,z)+r[2]*.1
+    for(let k=0;k<i.length;k+=3){
+      const a=i[k]*3,b=i[k+1]*3,c=i[k+2]*3
+      const dx=(x-ox)*scale-p[a],dz=(z-oz)*scale-p[a+2]
+      const u=p[b]-p[a],v=p[b+2]-p[a+2],s=p[c]-p[a],t=p[c+2]-p[a+2]
+      const det=u*t-v*s
+      if(Math.abs(det)<1e-7)continue
+      const f=(dx*t-dz*s)/det,g=(dz*u-dx*v)/det
+      if(f<-.00001||g<-.00001||f+g>1.00001)continue
+      const h=p[a+1]+f*(p[b+1]-p[a+1])+g*(p[c+1]-p[a+1])
+      if(Math.abs(h/scale-y)<.024)return true
+    }
+    return false
+  }
+  for(const [x,z] of samples){
+    assert(world.blocked(x,z,0,m=>m.id===r[0]))
+    assert(covers(x,z,city.position,city.index,s.x+600,s.z+600,32))
+  }
+  for(const level of [0,1,2]){
+    const block=new District(world,ox,oz,60,level,1)
+    homes(block)
+    const {parts}=block.finish()
+    for(const [x,z] of samples)assert(parts.some(({p,i})=>covers(x,z,p,i,ox,oz,1)))
   }
 }
 for(const key of new Set(keys)){
@@ -70,6 +112,11 @@ for(const key of new Set(keys)){
     if(profile){
       assert.deepEqual([r[3],r[4],r[6],r[7],r[8]],profile)
       assert(area(ring)>8&&r[4]>=r[3]&&r[7]>0)
+    }else if(id===3877452){
+      assert.deepEqual(old[1].slice(34,36),old[1].slice(42,44))
+      assert.deepEqual(ring,old[1].slice(0,34).concat(old[1].slice(42)))
+      assert(Math.abs(area(ring)-area(old[1])-4.825)<1e-6)
+      assert.deepEqual(r[12],survey[id])
     }else assert(area(ring)<area(old[1])&&area(ring)>.51*area(old[1]))
     if(parts){
       for(const [child,path,base,wall,peak,kind,count,form] of parts){
@@ -162,6 +209,7 @@ for(const key of new Set(keys)){
   assert(spans?.length,'No active historical spans on '+key)
   assert(!registeredBuildings(i,j,p,n,size+1))
   const {city}=outlook(raw,false)
+  if(key==='-6_-12')checkRoof(s,near.get(3877452),city)
   assert.equal(city.index.length%3,0)
   const seen=new Uint8Array(city.position.length/3)
   for(const q of city.index){
