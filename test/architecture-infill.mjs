@@ -11,6 +11,9 @@ import {Region,pathBounds,within} from '../src/auckland/world.js'
 import {corners,edges,openingHeight,houseWall} from '../src/auckland/roofs.js'
 import {structureStamp} from '../src/auckland/architecture-plan-stamp.js'
 import {infillPages} from '../src/auckland/architecture-infill-data.js'
+import {volumeSurvey} from '../src/auckland/architecture-band-plan.js'
+import {measuredHeight} from '../src/auckland/architecture-ridges.js'
+import {eaveDrop} from '../src/auckland/roofs.js'
 import {alignmentPages} from '../src/auckland/architecture-alignment-data.js'
 import {infillPage,alignmentPage} from '../src/auckland/architecture-infill.js'
 import {applyReconciliation} from '../src/auckland/architecture-reconcile.js'
@@ -114,7 +117,11 @@ for(let keyIndex=0;keyIndex<keys.length;keyIndex++){
     const m=pathBounds(ring,.1,sheet.x,sheet.z)
     assert([...region.houses(m.x,m.z,.01)].some(h=>h.id===id))
     const a=openingHeight({r:old,s:sheet},prior)
-    const b=openingHeight({r,s:sheet},after)
+    // Check the transferred historical planes before the later stepped
+    // survey is applied. roof-sections.mjs verifies the replacement itself.
+    const b=volumeSurvey(r)?
+      measuredHeight(r[12],corners(ring,sheet),houseWall(r,corners(ring,sheet),after),eaveDrop(r)):
+      openingHeight({r,s:sheet},after)
     let newArea=0
     const step=aligning ? .135 : .69
     for(let x=m.a+.4*step;x<m.c;x+=step)for(let z=m.b+.4*step;z<m.d;z+=step){

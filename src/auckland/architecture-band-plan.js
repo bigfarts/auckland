@@ -1,5 +1,6 @@
 // Geometry and wall observations are joined by survey ID and exact plan.
 // A sheet can acquire newer surveys independently of its skyline packet.
+import {sectionData} from './architecture-section-data.js'
 import {bandPages} from './architecture-band-index.js'
 import {streetCladding} from './architecture-street-cladding-data.js'
 import {structureStamp} from './architecture-plan-stamp.js'
@@ -7,9 +8,23 @@ import {structureStamp} from './architecture-plan-stamp.js'
 const rows=new Map()
 for(const data of Object.values(bandPages))for(const q of data.plans)rows.set(q.id,q)
 
+// Some calibrated sections add height changes along an existing wall.
+// Keep the original perimeter, address controls and garage approach.
+const volumes=new Map(sectionData.map(q=>[q.id,q]))
+export function volumeSurvey(r){
+  const q=volumes.get(r[0])
+  if(!q)return
+  const [floor,eaves,peak,type,count,style,planes]=q.source
+  if(r[2]===floor&&r[3]===eaves&&r[4]===peak&&r[6]===type&&r[7]===count&&r[8]===style&&
+     !r[10]?.length&&!r[11]?.length&&!r[13]?.length&&!r[14]?.length&&r[12]?.length===planes.length&&
+     planes.every((v,k)=>Math.abs(v-r[12][k])<.00001)&&structureStamp(r)===q.stamp)
+    return {...q,r,volumes:true}
+}
+
 export function bandSurvey(r){
   const q=rows.get(r[0])
-  if(q&&q.r[3]===r[3]&&q.r[4]===r[4]&&q.r[6]===r[6]&&q.r[7]===r[7]&&
+  if(!q)return volumeSurvey(r)
+  if(q.r[3]===r[3]&&q.r[4]===r[4]&&q.r[6]===r[6]&&q.r[7]===r[7]&&
      q.r[8]===r[8]&&!r[10]?.length&&!r[12]?.length&&!r[13]?.length&&structureStamp(r)===q.stamp)return q
 }
 

@@ -13,6 +13,7 @@ import {setbackRoof,setbackWall} from './architecture-setback-roof.js'
 import {measuredRow} from './architecture-row-pitch.js'
 import {drawFold} from './architecture-folds.js'
 import {bandSurvey} from './architecture-band-plan.js'
+import {wingRoof} from './architecture-wing-roof.js'
 import {bandResidence} from './architecture-band-front.js'
 import {tierRecord} from './architecture-tier-plan.js'
 import {tierRoof,closeTier,tierApproach} from './architecture-tier-roof.js'
@@ -585,6 +586,80 @@ function courtyard(b,ring,p,low,skin){
   }
 }
 
+// Continue the same wall cladding into an exposed roof junction. The
+// ends of a raking step have different heights above the lower sheet.
+function steppedReturn(b,p,low,a,d,left,right,width,trim){
+  const course=p.material==='siding'?gableCourse(p):null
+  const uv=([,y],u)=>{
+    const h=y-low
+    if(course)return [course.first+h/course.span,u/2.4]
+    if(p.material==='archBrick')return veneerUV(p,u,u,h,h).slice(0,2)
+    return [u,h]
+  }
+  const finish=p.material==='archBrick'?'homeBrick':p.material
+  b.face(finish,p.body,a,d,right,left,[...uv(a,0),...uv(d,width),...uv(right,width),...uv(left,0)],
+    [.59,.59,.91,.91])
+  if(b.level>=2||width<.12)return
+  // Back flashing turns up the wall and laps the sloping lower sheet.
+  const x=(d[0]-a[0])/width,z=(d[2]-a[2])/width
+  const at=([a,y,d],u,v)=>[a-z*u,y+.08+v,d+x*u]
+  const material=shade(trim,.844)
+  b.face('paint',material,at(a,.104,.015),at(d,.104,.015),at(d,.014,.046),at(a,.014,.046))
+  b.face('paint',material,at(a,.014,.036),at(d,.014,.036),at(d,.014,.132),at(a,.014,.132))
+}
+
+// Retain each registered wall as a single ground-floor run. The upper
+// floor can end above a garage or doorway partway along that same wall.
+function surveyedResidence(b,m,group,layout,p,lines,low){
+  const full=b.level<2,front=layout?.front
+  const roof=wingRoof(b,group,lines,p.roof,group.sections.material)
+  roof.join(b,p.body,(...args)=>steppedReturn(b,p,low,...args))
+  rooftopSolar(b,m,roof)
+  const steps=full&&layout?stepPlan(b.region,m,layout):null
+  const g=front?b.ground(front.cx,front.cz)-low:0
+  const floor=steps?.y??clamp(.327,g+.199,g+.782)
+  const course=full&&p.material==='siding'?gableCourse(p):null
+  const gradeAt=e=>(x,z)=>b.ground(e.cx+e.nz*x+e.nx*z,e.cz-e.nx*x+e.nz*z)-low
+  for(const e of lines){
+    const {w,cx,cz,nx,nz,pieces}=e
+    const heights=pieces.map(d=>edgeLevel(d,d.tier)-low)
+    const high=Math.min(...heights)
+    const main=e.x===front?.x&&e.z===front?.z
+    const street=main||front&&nx*front.nx+nz*front.nz>.677
+    const grade=gradeAt(e),band=terrainBand(grade,w,null,b.level)
+    const level=Math.min(high-1.916,Math.max(band.foot+.12,floor))
+    const bottom=Math.min(level-.209,high-.546)
+    const rows=group.sections.levels===2&&high-level>4.5?2:1
+    const party=main?null:partyLevel(e,p.neighbours)
+    b.at(cx,low,cz,e.yaw,()=>withSeed(hash(cx,cz,p.id),()=>{
+      const run=main&&layout.door&&!steps?{...layout,door:null}:layout
+      const plan=full?openingPlan(b,e,p,run,grade,level,high,rows,main,street,main?steps:null,party,true):null
+      foundation(b,p,band,-w*.5,w*.5,bottom,grade,plan,party==null?high:null)
+      wall(b,e,p,-w*.5,w*.5,bottom,high,street,false,plan?.cuts)
+      if(!plan)return
+      composition(b,e,p,plan,level,high,rows,street)
+      openings(b,e,p,run,plan,grade,high,street)
+      if(party==null)domesticFittings(b,e,p,run,plan,grade,high,street)
+    }))
+    for(const [k,d] of pieces.entries()){
+      const top=heights[k]
+      if(top-high>.001)b.at(d.cx,low,d.cz,d.yaw,()=>withSeed(hash(d.cx,d.cz,p.id),()=>{
+        const a=d.w*.5
+        if(top-high<.41){
+          b.face(p.material,p.body,[-a,high,0],[a,high,0],[a,top,0],[-a,top,0])
+          return
+        }
+        const grade=gradeAt(d)
+        const plan=full&&top-high>2&&d.w>=1.35?
+          openingPlan(b,d,p,null,grade,high,top,1,false,street,null,party,true):null
+        wall(b,d,p,-a,a,high,top,street,false,plan?.cuts)
+        if(plan)openings(b,d,p,null,plan,grade,top,street)
+      }))
+      fascia(b,d,low+top,d.tier,p.body,p.trim,false,false,p.material,null,street?p:null,null,course)
+    }
+  }
+}
+
 export function residence(b,m,outline,lines,low,under,roofColour){
   const s=m.s,r=surveyedEaves(s,recoverRoof(m.r))
   const full=b.level<2
@@ -596,6 +671,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   p.neighbours=layout?.neighbours
   joineryPalette(p)
   const bands=under==null&&bandSurvey(m.r)
+  if(bands?.volumes)return surveyedResidence(b,m,bands,layout||frontage(b,m,lines),p,lines,low)
   if(bands)return bandResidence(b,m,bands,layout||frontage(b,m,lines),p,outline,lines,low)
   const tiers=under==null&&tierRecord(m,outline)
   const cap=under==null&&!tiers?setbackRecord(m,outline):null

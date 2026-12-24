@@ -94,16 +94,30 @@ def fit(row, points):
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument('--wings',type=Path,help='Independent roof-only controls on existing plans')
     ap.add_argument('out',type=Path)
     ap.add_argument('las',type=Path,nargs='+')
     args = ap.parse_args()
     args.out.mkdir(parents=True,exist_ok=True)
-    rows = json.loads(Path(__file__).with_suffix('.json').read_text())
-    centre = np.array([-9157,-529])
+    rows = json.loads((args.wings or Path(__file__).with_suffix('.json')).read_text())
     samples = importlib.import_module('terrace-bands').samples
-    pts = np.concatenate([samples(f,centre,np.eye(2)) for f in args.las])
-    pts[:,:2] += centre
-    tests = {row['id']:fit(row,pts) for row in rows}
+    tests = {}
+    if args.wings:
+        # Each row may cross one or more supplied tiles. Keep one local
+        # cloud in memory and check every plane against first returns.
+        for row in rows:
+            centre = np.rint(row['base'][:2])
+            pieces = [samples(path,centre,np.eye(2),optional=True) for path in args.las]
+            if not any(len(p) for p in pieces):
+                raise ValueError(f"No survey tile intersects building {row['id']}")
+            cloud = np.concatenate(pieces)
+            cloud[:,:2] += centre
+            tests[row['id']] = fit(row,cloud)
+    else:
+        centre = np.array([-9157,-529])
+        pts = np.concatenate([samples(f,centre,np.eye(2)) for f in args.las])
+        pts[:,:2] += centre
+        tests = {row['id']:fit(row,pts) for row in rows}
     for name,o in [('frontage-checks',tests),('frontages',rows)]:
         (args.out/(name+'.json')).write_text(json.dumps(o,separators=(',',':'))+'\n')
 

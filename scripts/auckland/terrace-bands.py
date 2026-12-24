@@ -14,7 +14,7 @@ import shapely as sh
 from shapely.geometry.polygon import orient
 
 
-def samples(file, centre, axes):
+def samples(file, centre, axes, *, optional=False):
     result = []
     with laspy.open(file) as tile:
         for p in tile.chunk_iterator(250000):
@@ -25,6 +25,8 @@ def samples(file, centre, axes):
                     (xyz[near]-centre) @ axes.T, np.asarray(p.z)[near],
                     np.asarray(p.classification)[near], np.asarray(p.return_number)[near]]))
     if not result:
+        if optional:
+            return np.empty((0, 5))
         raise ValueError('Wrong point tile')
     return np.concatenate(result)
 
