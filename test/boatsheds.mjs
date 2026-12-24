@@ -8,10 +8,10 @@ import {pathBounds} from '../src/auckland/world.js'
 import {corners,edges} from '../src/auckland/roofs.js'
 import {civic} from '../src/auckland/architecture-civic.js'
 import {dwelling} from '../src/auckland/architecture-front.js'
-import {frontagePlan} from '../src/auckland/streetscape-access.js'
+import {forecourts,frontagePlan} from '../src/auckland/streetscape-access.js'
 import {registeredBuildings} from '../src/auckland/architecture-registration.js'
 import {boathouses} from '../src/auckland/coastal-boatshed-data.js'
-import {boatSurvey,shedSpans,privateSlips} from '../src/auckland/coastal-boatshed-plan.js'
+import {boatSurvey,shedSpans,privateSlips,shedApron} from '../src/auckland/coastal-boatshed-plan.js'
 import {at} from '../src/auckland/coastal-boatshed-roof.js'
 import {blocks,outlook} from '../src/auckland/outlook-build.js'
 
@@ -76,6 +76,7 @@ const planArea=ring=>ring.reduce((sum,[x,z],k)=>{
   const [u,v]=ring[(k+1)%ring.length]
   return sum+.5*(u*z-x*v)
 },0)
+const pavement=Array.from(forecourts(world,4980,-198,108))
 for(const [first,count,,raw] of boathouses){
   const id=raw[0],r=s.b.find(row=>row[0]===id),q=boatSurvey(r)
   assert.equal(q.raw[0],id)
@@ -94,6 +95,19 @@ for(const [first,count,,raw] of boathouses){
   const ring=corners(r[1],s),lines=edges(ring),area=planArea(ring)
   const street=lines[q.street],sea=lines[q.bay]
   assert(street.nx>.5&&sea.nx<-.5)
+  const forecourt=shedApron(world,m)
+  if(q.index===10)assert(!forecourt)
+  else{
+    assert(forecourt&&!forecourt.stalls.length,id)
+    assert.equal(forecourt.pads.length,lines.length===5?2:1)
+    for(const pad of forecourt.pads){
+      const [a,c,v,u]=pad.points
+      assert(pavement.some(q=>q.sealed&&JSON.stringify(q.points)===JSON.stringify(pad.points)))
+      for(const [x,z] of [u,v])assert(world.roadAt(x,z,3,r=>r.id===1208003096).d<.75)
+      assert(Math.abs(planArea([a,c,v,u]))>2)
+    }
+    assert(!shedApron(world,{...m,s:{...s,r:[]}}))
+  }
   const endpoints=[at(street,q.front,q.peak),at(sea,-q.back,q.peak)]
   for(const level of [0,1,2]){
     const b=new District(world,m.x-30,m.z-30,60,level,1)

@@ -17,8 +17,16 @@ function panel(b,e,l,r,y,h,d,colour,horizontal=false){
     horizontal?[s,u,s,v,t,v,t,u]:[u,s,v,s,v,t,u,t],[.69,.69,.97,.97])
 }
 
-function fittings(b,e,num,y,right){
-  const bar=(x,z,u,v,d,h,w,c)=>b.line(...at(e,x,z,d),...at(e,u,v,d),h,w,c)
+// A vertical beam has no horizontal tangent of its own. Use the face
+// orientation for jambs, meter boxes, handles and glazing bars.
+function trimAt(b,e){
+  return (x,z,u,v,d,h,w,c)=>{
+    if(x===u)b.at(e.cx,0,e.cz,e.yaw,()=>b.box(x,(v+z)*.5,d,h,Math.abs(v-z),w,c))
+    else b.line(...at(e,x,z,d),...at(e,u,v,d),h,w,c)
+  }
+}
+
+function fittings(b,e,num,y,right,bar){
   // The small divided opening is set high beside the street doors.
   if(num===12){
     const x=.27*e.w,h=y+1.64
@@ -26,13 +34,14 @@ function fittings(b,e,num,y,right){
       at(e,x+.56,h+.39,.021),at(e,x-.56,h+.39,.021))
     for(const a of [-.56,0,.56])bar(x+a,h-.43,x+a,h+.43,.068,a?.075:.056,.085,trim)
     for(const a of [-.39,0,.39])bar(x-.638,h+a,x+.638,h+a,.07,a?.083:.049,.098,trim)
-    if(!b.level)for(const a of [-.285,.285])bar(x+a,h-.39,x+a,h+.39,.037,.022,.023,trim)
+    if(!b.level)bar(x-.63,h-.449,x+.63,h-.449,.082,.041,.18,0xcac7bd)
   }
   if(![8,12,14,15].includes(num)||b.level>1)return
   const x=right+.31
   bar(x,y+1.32,x,y+1.82,.075,.41,.151,0xbfbcb3)
-  for(const h of [1.53,1.71])bar(x-.12,y+h,x+.12,y+h,.156,.074,.02,0x4e5151)
-  bar(x-.17,y,x-.17,y+.23,.094,.249,.201,shade)
+  bar(x,y+1.346,x,y+1.8,.157,.351,.022,0xe3e1da)
+  for(const h of [1.53,1.71])bar(x-.12,y+h,x+.12,y+h,.17,.074,.013,0x4e5151)
+  bar(x-.17,y,x-.17,y+.36,.094,.204,.201,shade)
   bar(x-.17,y+.18,x-.17,y+1.33,.041,.028,.032,metal)
 }
 
@@ -46,7 +55,7 @@ function gates(b,e,q,sea,y,body){
   const l=e.w*(pos-width*.5),r=e.w*(pos+width*.5)
   const head=Math.min(top-.147,y+(sea?2.71:2.174))
   const far=b.level===3,d=far?0:-.072
-  const bar=(x,z,u,v,depth,h,w,c)=>b.line(...at(e,x,z,depth),...at(e,u,v,depth),h,w,c)
+  const bar=trimAt(b,e)
   const sheet=(l,r,y,h)=>panel(b,e,l,r,y,h,0,body)
   sheet(-a,l,y,top)
   sheet(r,a,y,top)
@@ -86,7 +95,7 @@ function gates(b,e,q,sea,y,body){
       for(const u of [x-.44,x+.44])bar(u,y,u,head,.055,.096,.115,trim)
       bar(x-.475,head,x+.475,head,.065,.103,.128,trim)
     }
-    fittings(b,e,num,y,r)
+    fittings(b,e,num,y,r,bar)
   }
   const mid=(l+r)*.5
   if(roll){
@@ -97,7 +106,11 @@ function gates(b,e,q,sea,y,body){
     for(const x of [l,r]){
       const hand=x===l?1:-1
       for(const h of [y+.373,head-.391])bar(x,h,x+hand*.276,h,-.028,.042,.068,metal)
-      if(!b.level)bar(mid+hand*.087,y+.885,mid+hand*.087,y+1.039,d+.062,.028,.103,metal)
+      if(!b.level){
+        const a=mid+hand*.087
+        bar(a,y+.885,a,y+1.039,d+.076,.023,.024,metal)
+        for(const h of [.893,1.03])bar(a,y+h,a,y+h+.018,d+.04,.021,.08,metal)
+      }
     }
   }
   // Individual rivet heads are confined to the walking model.
@@ -108,17 +121,19 @@ function gates(b,e,q,sea,y,body){
 
 function below(b,street,sea,y,num){
   const x=sea.w*.5-.18,low=y-.222
-  const pile=(e,u,d)=>{
-    const a=at(e,u,-1.94,d),c=at(e,u,low,d)
+  const pile=c=>{
+    const a=[c[0],-1.94,c[2]]
     if(b.level>=2)b.line(...a,...c,.236,.24,timber)
     else b.pipe(a,c,.136,timber,'paint',.123,8,false)
   }
-  for(const u of [-x,0,x])pile(sea,u,-.187)
+  for(const u of [-x,0,x])pile(at(sea,u,low,-.187))
   if(b.level>=2)return
   for(const sign of [-1,1]){
     const u=sign*x
-    for(const d of [-3.8,-7.6])pile(sea,u,d)
-    b.line(...at(sea,u,low,-.178),...at(street,-sign*(street.w*.5-.183),low,-.173),.205,.215,timber)
+    const from=at(sea,u,low,-.178),to=at(street,-sign*(street.w*.5-.183),low,-.173)
+    const span=Math.hypot(to[0]-from[0],to[2]-from[2])
+    for(const d of [3.8,7.6])pile(from.map((v,i)=>v+(to[i]-v)*d/span))
+    b.line(...from,...to,.205,.215,timber)
   }
   b.line(...at(sea,-x,low,-.135),...at(sea,x,low,-.135),.204,.238,timber)
   if(num===6){
@@ -133,7 +148,7 @@ export function boatshed(b,m,lines){
   const num=q.index+1,street=lines[q.street],sea=lines[q.bay]
   // Street thresholds follow the path. The older and smaller shed at
   // the inside of the bend sits lower, with its entry set back inland.
-  const y=num===11?1.976:2.519
+  const y=q.floor
   const body=num===11?0xb7b6ad:num===15?0xc6c8bf:num===7?0xd5c5aa:cream
   for(const e of lines){
     const a=e.w*.5

@@ -31,6 +31,7 @@ import {garageAccess} from './architecture-access.js'
 import {retailWalk} from './architecture-walk.js'
 import {parkingFront} from './architecture-shop-aisle.js'
 import {courtApron} from './architecture-shop-rows.js'
+import {shedApron} from './coastal-boatshed-plan.js'
 import {shopReturns} from './streetscape-shop-gaps.js'
 import {passages} from './streetscape-passages.js'
 import {schoolBuilding} from './architecture-schools.js'
@@ -1156,6 +1157,10 @@ function apronPlan(region,m){
   if(m.id===-1091483656)return
   if(dismantled.has(m.id))return
   if(apronCache.has(m))return apronCache.get(m)
+  if(m.s.i===4&&m.s.j===-1){
+    const ramp=shedApron(region,m)
+    if(ramp){apronCache.set(m,ramp);return ramp}
+  }
   const mappedShop=!!commercialUse(m.r)
   const k=mappedShop?4:m.r[6]
   if(k===3&&m.r[10]?.length){

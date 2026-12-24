@@ -1,6 +1,7 @@
 // The observed group stands on piles. The class-1 source encodes its
 // roof footprint and raw terrain, including seabed beneath the shed.
 import {laneStamp,structureStamp} from './architecture-plan-stamp.js'
+import {corners} from './architecture-rings.js'
 import {boathouses} from './coastal-boatshed-data.js'
 import {gables} from './coastal-boatshed-roofs.js'
 
@@ -14,7 +15,8 @@ for(const [index,entry] of boathouses.entries()){
   const [,,,raw,stamp,way,street,bay]=entry
   const [eave,peak,front,back]=gables[index].map(v=>v*.01)
   const reversed=structureStamp([raw[0],reverse(raw[1]),raw[2]])
-  sites.set(raw[0],{index,raw,stamp,reversed,way,street,bay,eave,peak,front,back})
+  const floor=index===10?1.976:2.519
+  sites.set(raw[0],{index,floor,raw,stamp,reversed,way,street,bay,eave,peak,front,back})
 }
 
 // Two prior roof interventions reverse the ring and carry a residential
@@ -61,4 +63,27 @@ export function privateSlips(i,j,s){
   const group=s.b.filter(r=>sites.has(r[0]))
   if(group.length!==sites.size||new Set(group.map(r=>r[0])).size!==sites.size||!group.every(boatSurvey))return
   s.r=s.r.filter(r=>!tracks.has(r[0])||r[3]!==2||r[5]!==50||r[6]||laneStamp(r)!==tracks.get(r[0]))
+}
+
+// On the road side, sealed access runs from each street threshold
+// into the shared path. The smaller recessed shed is below path grade.
+// Use the actual nearest path point at each end of the curve.
+export function shedApron(region,m){
+  const q=boatSurvey(m.r)
+  if(!q||q.index===10||m.s.i!==4||m.s.j!==-1)return
+  const path=m.s.r.find(r=>r[0]===1208003096)
+  if(!path||laneStamp(path)!==25275126)return
+  const ring=corners(m.r[1],m.s),n=ring.length,pads=[]
+  const next=([x,z])=>{
+    const p=region.roadAt(x,z,5,r=>r.id===path[0])
+    if(!p||p.d<1.53||p.d>4.5)return
+    const step=1-.66/p.d
+    return [x+step*(p.x-x),z+step*(p.z-z)]
+  }
+  for(const edge of n===5?[q.street,n-1]:[q.street]){
+    const a=ring[edge],b=ring[(edge+1)%n],u=next(a),v=next(b)
+    if(!u||!v)return
+    pads.push({points:[a,b,v,u],sealed:true})
+  }
+  return {pads,stalls:[]}
 }
