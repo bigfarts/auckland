@@ -123,7 +123,7 @@ function windscreen(b){
   b.hit(0,0,6.387,.152)
 }
 
-function awning(b,c,w,covered=false){
+export function awning(b,c,w,covered=false){
   const top=covered?2.376:2.604,edge=2.127,outer=w*.5
   const tip=[0,top-.057,0]
   const finish=shade(c,.807)

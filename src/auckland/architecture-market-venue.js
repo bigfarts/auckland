@@ -2,9 +2,8 @@
 // The 2017 footprint remains the collision hull. Depth behind its open
 // terrace windows is visible through the doors but outside the walk area.
 import {facade} from './architecture-survey-wall.js'
-import {structureStamp} from './architecture-plan-stamp.js'
-import {pavilionSurvey} from './architecture-pavilion-plan.js'
-import {marketHost} from './architecture-pavilion-data.js'
+import {exactHost,coveredTerrace,terraceBearing,terracePoint} from './market-planters.js'
+import {marketTerrace} from './architecture-market-terrace.js'
 import {roof} from './roofs.js'
 
 const steel=0x343435,timber=0x936442,brass=0xb49862,shadow=0x282423
@@ -69,10 +68,25 @@ function cornice(w){
   }
 }
 
+// Overhanging leaves fall from a trough behind the header. Use the
+// evergreen quadrant of the existing foliage sheet and keep the middle
+// span open above the doors.
+function trails(w,l,r){
+  w.band(l,r,6.28,6.445,-.25,-.424,steel)
+  for(let i=0;i<21;i++){
+    const x=l+(r-l)*(i+.5)/21,angle=i*2.4
+    const width=.138+.071*Math.cos(angle),tip=5.997+.226*Math.sin(angle*3.8)
+    const at=(q,t)=>w.pos(x+q*width+t*.051*Math.cos(angle*1.73),6.346+(tip-6.346)*t,
+      -.2+q*.084*Math.sin(angle)+.053*t)
+    w.b.face('garden',0xfbf1e4,at(-1,0),at(-1,1),at(1,1),at(1,0),
+      [.003,.636,.003,.996,.495,.996,.495,.636],[.73,1,.89,.73])
+  }
+}
+
 function room(w,l,r){
   // A continuous interior gives oblique views across the mullions.
   // Keep the bar and lighting behind the building line.
-  const back=-4.97,depth=-3.33
+  const back=-4.97,depth=-3.33,a=l+2.64,c=r-2.1
   w.fill(l,r,sill,head,back,0x362822,'paint')
   for(const x of [l,r]){
     const side=[[x,sill,0],[x,sill,back],[x,head,back],[x,head,0]]
@@ -80,22 +94,42 @@ function room(w,l,r){
   }
   w.poly([[l,sill],[r,sill],[r,sill,back],[l,sill,back]],0x776555,0,'paint',[1,1,.47,.47])
   w.poly([[r,head],[l,head],[l,head,back],[r,head,back]],0x443831,0,'paint')
-  w.band(l+1.18,r-1.18,sill,4.47,depth,back,0x583b2b)
-  w.band(l+1,r-1,4.47,4.54,depth+.166,depth-.85,0xb48b65)
-  w.fill(l+1.27,r-1.27,4.87,5.76,back+.015,0x242827,'paint')
-  w.fill(l+1.23,r-1.23,5.77,5.806,back+.073,0xffc884,'archLantern')
-  if(!w.close)return
-  for(let x=l+1.53;x<r-1.23;x+=.653){
-    w.fill(x-.021,x+.021,sill,4.46,depth+.008,0x38271e,'paint')
-    w.fill(x-.019,x+.019,4.85,5.78,back+.027,timber,'paint')
+  w.band(a,c,sill,4.47,depth,back,0x583b2b)
+  w.band(a-.15,c+.15,4.47,4.54,depth+.166,depth-.85,0xb48b65)
+  // Restrained pools of reflected light across the counter and the
+  // wall behind it remain readable even under the extended canvas.
+  const n=w.close?34:8
+  const light=i=>.421+.195*Math.cos(i*.827)+.086*Math.sin(i*1.381)
+  for(let i=0;i<n;i++){
+    const x=a+i*(c-a)/n,y=a+(i+1)*(c-a)/n
+    const u=light(i*34/n),v=light((i+1)*34/n)
+    w.fill(x,y-.009,sill+.136,4.405,depth+.003,0x462e1f,'archLantern',[.102,.102,v,u])
+    w.fill(x,y-.016,4.61,5.76,back+.015,0x5a3722,'archLantern',[.087,.087,u,v])
   }
-  for(let i=0;i<7;i++){
-    const x=l+1.76+i*(r-l-3.52)/6,z=-2.84
+  w.fill(a-.15,c+.15,4.47,4.54,depth+.171,0x714724,'archLantern',[.35,.35,.81,.81])
+  w.fill(a,c,5.77,5.792,back+.073,0x895331,'archLantern')
+  if(!w.close)return
+  trails(w,l+3.93,l+6.84)
+  trails(w,r-7.09,r-4.49)
+  w.bar(a+.1,3.619,c-.1,3.619,depth+.139,.033,brass)
+  // A dark screen high to one side. No advertising or programme.
+  w.band(11.73,13.85,5.056,6.241,back+.212,back+.076,steel)
+  w.fill(11.76,13.82,5.096,6.201,back+.228,0x1f3452,'archLantern',[.1,.14,.68,.44])
+  w.fill(11.76,13.82,5.096,6.201,back+.233,0x253347,'balustrade')
+  for(let i=0;i<6;i++){
+    const x=a+.57+i*(c-a-1.14)/5,z=-2.84
     w.b.line(...w.pos(x,head,z),...w.pos(x,5.88,z),.017,.017,steel)
     w.b.pipe(w.pos(x,5.91,z),w.pos(x,5.75,z),.058,brass,'metal',.166,8,false)
     w.b.pipe(w.pos(x,5.77,z),w.pos(x,5.704,z),.147,0xffd691,'archLantern',.089,8)
-    const h=i%3===1?.35:.296
-    w.band(x-.14,x+.14,4.54,4.54+h,-3.62,-3.76,i%3?steel:brass)
+    if(i%2===0){
+      w.band(x-.22,x+.22,4.781,4.836,-3.61,-3.76,brass)
+      for(const d of [-.127,.127])w.bar(x+d,4.54,x+d,4.894,-3.67,.041,brass)
+      w.fill(x-.218,x+.218,4.794,4.814,-3.602,0xc4a867,'archLantern')
+      for(let j=0;j<5;j++){
+        const u=x-.168+j*.084
+        w.fill(u-.013,u+.013,4.709,4.915,-3.589,j%2?0x64402a:0x917044,'archLantern')
+      }
+    }
   }
 }
 
@@ -168,11 +202,10 @@ function returns(w,rear){
 // Two freestanding metal letters in a plain sans-serif construction.
 // Their scale and location on the timber rail are estimated.
 function marketLetters(b){
-  const a=19.35*Math.PI/180,c=Math.cos(a),s=Math.sin(a)
-  const x=1128.3+2.3*c-6.95*s,z=-1480.8+2.3*s+6.95*c
+  const [x,z]=terracePoint(2.3,6.95)
   const y=b.ground(x,z)+1.16
   const face=0xc2c4c1,edge=0x706f6e
-  b.at(x,y,z,Math.PI-a,()=>{
+  b.at(x,y,z,Math.PI-terraceBearing,()=>{
     b.box(0,.058,0,2.6,.116,.19,timber)
     for(const u of [-1.21,1.21])b.box(u,-.19,0,.085,.393,.085,steel)
     for(const u of [-.923,-.341])b.box(u,.558,0,.139,.887,.097,face,'metal')
@@ -196,8 +229,7 @@ function marketLetters(b){
 
 export function marketVenue(b,m,outline,lines,base){
   const {s,r}=m
-  if(r[0]!==marketHost.r[0]||structureStamp(r)!==marketHost.stamp||
-    r.length!==marketHost.r.length||r.slice(2).some((k,i)=>k!==marketHost.r[i+2]))return false
+  if(!exactHost(r))return false
   const p={base,body:0xd2cec2,material:'plaster'}
   if(b.level===3)b.mode=19
   roof(b,outline,[],lines,deck,deck,0,0x716d68,false)
@@ -212,9 +244,9 @@ export function marketVenue(b,m,outline,lines,base){
       frontage(w)
     }else returns(w,i===4)
   }
-  if(b.level<2){
-    const canopy=s.b.find(q=>q[0]===4034185)
-    if(canopy&&pavilionSurvey(canopy)?.awning)marketLetters(b)
+  if(b.level<2&&coveredTerrace(s)){
+    marketTerrace(b)
+    marketLetters(b)
   }
   return true
 }

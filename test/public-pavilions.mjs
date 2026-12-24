@@ -128,8 +128,8 @@ for(const [key,page] of Object.entries(pavilionPages)){
       if(site.awning)canopy(m,level,mesh)
     }
     // Leave the waterfront, pass beneath the cover and return through
-    // the next bay. No claim about legal access beyond mapped paving.
-    if(id===4034185)plaza.walk(s,old,{7:[22639,18070,22467,18561,22545,18588,22717,18098]},49)
+    // the clear eastern bay. No claim about legal access beyond mapped paving.
+    if(id===4034185)plaza.walk(s,old,{7:[22639,18070,22467,18561,22621,18615,22793,18125]},53)
     count++
   }
 }

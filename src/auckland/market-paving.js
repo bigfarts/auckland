@@ -28,7 +28,7 @@ export function marketOpening(sheet,records,i){
 }
 
 export function marketPaving(g,b){
-  const reach=b.size*.5+26
+  const reach=b.size*.5+28
   if(Math.abs(b.cx-x)>reach||Math.abs(b.cz-z)>reach||!marketSquare(b.region.at(x,z)))return
   g.save()
   g.transform(c,s,-s,c,x,z)
@@ -36,6 +36,10 @@ export function marketPaving(g,b){
   // surface all the way to the rear host, over the same terrain mesh.
   g.fillStyle=setts
   g.fillRect(-13.71,5.2,25.96,9.36)
+  // The hard surface also meets the east return and the short wing
+  // alongside the covered walkway. Tree cover obscures the other side.
+  g.fillRect(7.34,14.44,4.76,3.91)
+  g.fillRect(11.03,18.26,1.07,4.18)
   // Warm brick margins, west and harbour sides of the field.
   g.fillStyle='#00e81c'
   g.fillRect(-14,-18.5,28,6.07)

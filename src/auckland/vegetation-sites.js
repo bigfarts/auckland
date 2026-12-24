@@ -28,6 +28,7 @@ import {recoverStems} from './vegetation-recovery.js'
 import {gardenStems} from './vegetation-summits.js'
 import {slopeRoot,ledgeTrees} from './vegetation-escarpment.js'
 import {coastalSupport} from './vegetation-tidal.js'
+import {terracePalms} from './market-planters.js'
 import {civicTrees} from './vegetation-civic.js'
 import {onSharedStreet,streetGrates} from './vegetation-promenades.js'
 import {freyReturn,freyCanopy} from './vegetation-freyberg.js'
@@ -389,6 +390,7 @@ export function* resolvedTrees(site,pad=0,withPits=true){
   yield* cookCanopy(site,r)
   yield* plazaCanopy(site,r)
   yield* marketCanopy(site,r)
+  yield* terracePalms(site,r)
   yield* asbCanopy(site,r)
   yield* wharfCanopy(site,r)
   yield* stationPalms(site,r)

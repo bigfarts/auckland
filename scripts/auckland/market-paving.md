@@ -12,6 +12,8 @@ The first pale field starts at (−11, −11.5). Each measures about 4 × 4 m an
 
 Two grey strips cross the red margin on the harbour side. Between v = −18 and −12.5, the median red minus green drops from around 30 to less than 10 units near u = −6.9 and 8.1. The transition width suggests strips about 0.9 m wide.
 
+The inferred lawn also extended across the east return of the restaurant. In the [canopy frame](pavilion-survey.md), 7.5 ≤ u < 11.9 and 14.5 ≤ v < 18, only 0.3% of 2,737 pixels have green above red and more than ten above blue. Median RGB is (129, 134, 131). Most of this strip appears grey in the aerial, with a covered walkway to its east. The model extends the hard paving to the wing, including the narrow gap between the wing and walkway. Its finish is an estimate. The trees obscure the opposite return.
+
 ## Access
 
 The unmeasured parcel segment from (1112.7, −1472.1) to (1127.2, −1467.05) crosses the terrace at v ≈ 13.36, between the back posts and the glazing. The earlier inferred 1.73 m timber fence and seven collision boxes divided the covered space. Omit only this segment when the original area, canopy and adjoining building still agree with the survey. A revised endpoint or measured height restores the normal boundary treatment. The pavement uses the existing terrain surface and leaves ground heights unchanged.

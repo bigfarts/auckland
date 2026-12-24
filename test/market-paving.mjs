@@ -78,6 +78,10 @@ function probe(size,level){
     assert.match(paint(u-2.5,v),/^#1adc/)
     assert.match(paint(u,v+2.5),/^#1adc/)
   }
+  for(let v=14.5;v<22.38;v+=.1){
+    assert.match(paint(11.81,v),/^#1adc/)
+    if(v<18.22)assert.match(paint(7.52,v),/^#1adc/)
+  }
   for(let v=5.4;v<14.4;v+=.1)for(let u=-13.5;u<12;u+=.1){
     const tag=paint(u,v)
     assert(parseInt(tag.slice(1,3),16)<46&&parseInt(tag.slice(3,5),16)>=196)

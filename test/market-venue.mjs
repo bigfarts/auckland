@@ -53,7 +53,7 @@ function lettering(mesh){
   for(let i=0;i<a.length;i+=3){
     const x=a[i]+mesh.x-1128.3,z=a[i+2]+mesh.z+1480.8
     const u=x*c+z*d,v=z*c-x*d
-    if(v>9)continue
+    if(v>7.32||v<6.5||u<0||u>4.4||a[i+1]<4.43)continue
     assert(u>1&&u<3.6&&v>6.8&&v<7.1&&a[i+1]>4.43&&a[i+1]<5.6)
     points++
   }
@@ -65,10 +65,10 @@ for(const level of [0,1,2]){
   b.level=level
   assert(marketVenue(b,m,ring,lines,3.4))
   const mesh=b.finish()
-  assert(!mesh.solids.length)
+  assert.equal(mesh.solids.length,level<2?27:0)
   const triangles=mesh.parts.reduce((n,p)=>n+p.i.length/3,0)
   costs.push(triangles)
-  assert(triangles<[3200,950,245][level])
+  assert(triangles<[11500,4200,245][level])
   for(const q of mesh.parts){
     assert(q.p.every(Number.isFinite)&&q.u.every(Number.isFinite))
     assert(q.i.every(k=>k*3<q.p.length))
