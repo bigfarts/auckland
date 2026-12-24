@@ -20,6 +20,8 @@ import {surveyBuildings,registeredBuildings} from './architecture-registration.j
 import {pakurangaRanges} from './terrain-pakuranga-survey.js'
 import {pakurangaOutlook} from './outlook-pakuranga.js'
 import {inletOutlook} from './outlook-taurarua.js'
+import {monumentSheet} from './monument-sites.js'
+import {distantMonuments} from './streetscape-monuments.js'
 import {stationOutlook,stationSheet} from './outlook-stations.js'
 import {stationRanges} from './outlook-station-ranges.js'
 import {oldTerraces,attachedOutlook} from './architecture-attached-far.js'
@@ -365,7 +367,8 @@ function unpack(i,j,b){
   const n=v.getUint32(0,true),len=v.getUint32(4,true)
   if(b.byteLength!==8+n*16+len)throw Error('Invalid roof data')
   const stations=stationSheet(i,j)
-  if(!n&&!stations)return null
+  const sites=monumentSheet(i,j)
+  if(!n&&!stations&&!sites)return null
   const p=b.subarray(8)
   const s=new Int8Array(p.buffer,p.byteOffset,p.length)
   const prior=oldTerraces(i,j,p,n,len,oldEnvelopes(i,j,p,n))
@@ -378,7 +381,7 @@ function unpack(i,j,b){
   const flyover=j===5&&(i===8||i===9)
   const taurarua=i===3&&j===-1
   let extra
-  if(roofs||flyover||taurarua||stations){
+  if(roofs||flyover||taurarua||stations||sites){
     const delta=new Envelope()
     const sheet={x:1200*i,z:1200*j}
     if(roofs)for(const q of roofs){
@@ -396,6 +399,10 @@ function unpack(i,j,b){
     if(flyover){
       delta.mode=solid
       pakurangaOutlook(delta,i,j)
+    }
+    if(sites){
+      delta.mode=solid
+      distantMonuments(delta,sites)
     }
     extra=delta.finish()
   }

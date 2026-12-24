@@ -15,6 +15,7 @@ import {cathedralShell} from './architecture-cathedral-shell.js'
 // and beams are needed in the distance. All dimensions are regional metres.
 import {stadiumBarrier,stadiumGround,stadiumSignature} from './architecture-stadium.js'
 import {museumCrown} from './architecture-portico.js'
+import {monumentFloor,monumentBlocked} from './monument-sites.js'
 import {nearMemorial,museumCourt,memorialBarrier} from './architecture-memorial-plan.js'
 const tau=2*Math.PI
 function spine(b,x,z,base,angle,sides,series){
@@ -42,7 +43,7 @@ export function court(x,z,prior=null){
   if(x>=-226&&x<=-170&&z>=-3350&&z<=-3339)return wharfPlatform(x,z)
   if(x> -583&&x< -411&&z>1941&&z<2091)return stadiumGround(x,z)
   if(nearMemorial(x,z))return museumCourt(x,z)
-  return summitFloor(x,z)
+  return monumentFloor(x,z)??summitFloor(x,z)
 }
 export function blockedCourt(x,z,r=.25){
   if(nearMemorial(x,z))return memorialBarrier(x,z,r)
@@ -55,7 +56,7 @@ export function blockedCourt(x,z,r=.25){
   if(x>251&&x<330&&z> -1767&&z< -1714)return liftWheels(x,z,r)
   if(x>=-226&&x<=-170&&z>=-3350&&z<=-3339)return wharfRail(x,z,r)
   if(x> -652&&x< -342&&z>1870&&z<2170)return stadiumBarrier(x,z,r)
-  return summitWall(x,z,r)
+  return monumentBlocked(x,z,r)||summitWall(x,z,r)
 }
 function obelisk(b){
   // Coromandel stone meets a steeper steel cap. The 2024 point returns

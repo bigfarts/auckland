@@ -87,10 +87,10 @@ function trackWalls(batch,planes){
   const remaining=new Set(planes)
   const face=batch.face.bind(batch)
   batch.face=(name,tint,...args)=>{
-    if(name==='homeBrick'||name==='siding'){
+    if(name==='homeBrick'||name==='siding'||name==='plaster'){
       for(const panel of remaining){
         const {e,paint}=panel
-        if(name!==(paint.brick?'homeBrick':'siding'))continue
+        if(name!==(paint.brick?'homeBrick':paint.material))continue
         const got=rgb(tint),want=rgb(paint.body)
         // Physical bevel-back boards are varied by up to 4.4% in linear light.
         if(['r','g','b'].some(c=>Math.abs(got[c]-want[c])>want[c]*.045+.0002))continue
@@ -146,6 +146,7 @@ for(const [id,,i,j] of streetCladding){
     for(const {paint} of parts){
       planes.push({e,paint})
       const cover=paint.wallCourse
+      if(paint.material==='plaster')assert.equal(cover,0)
       if(!cover)continue
       total.measured++
       if(!paint.brick)assert.equal(boardCount(paint,3),Math.round(3/cover))

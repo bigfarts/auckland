@@ -11,7 +11,8 @@ function survey(raw){
   const bands=[]
   for(const [end,kind,body,mm] of spans){
     const brick=kind==='b'
-    const finish={body,brick,material:brick?'archBrick':'siding',wallCourse:mm*.001}
+    const material=brick?'archBrick':kind==='p'?'plaster':'siding'
+    const finish={body,brick,material,wallCourse:mm*.001}
     if(last<=500&&end>500)centre=finish
     const weight=(end-last)*.001
     red+=weight*(body>>16)

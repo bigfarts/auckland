@@ -44,6 +44,7 @@ import {reefFloor} from './coastal-reef-level.js'
 import {lowerKerb,lowerRoad,wellesleyAxis,firstPortal,lastPortal} from './terrain-wellesley-cut.js'
 import {princesParking} from './streetscape-princes.js'
 import {insideArcade} from './architecture-walk.js'
+import {memorialPlaces} from './memorial-places.js'
 import {atSavage,savageFloor} from './savage-plan.js'
 import {court,blockedCourt} from './architecture-signature.js'
 import {daylight} from './daylight.js'
@@ -749,6 +750,7 @@ export class Stream{
     if(Math.hypot(u-2875.487,v-4876.785)<55)return 'Maungakiekie'
     if(Math.hypot(u-2479.61,v-399.294)<22.5)return 'Auckland Cenotaph'
     if(u>2444&&u<2516&&v>367&&v<435&&court(u,v)!=null)return 'Auckland Museum'
+    for(const p of memorialPlaces)if(Math.abs(u-p.x)<14&&Math.hypot(u-p.x,v-p.z)<14)return p.name
     const h=this.view.camera.position.y+home.alt-1.67
     const over=this.world.bridges.at(u,v,this.world.terrain(u,v),h)
     if(over?.route.name)return over.route.name

@@ -1,0 +1,131 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {district} from './district.mjs'
+import {District} from '../src/auckland/batch.js'
+import {monumentSites,monumentPoint,monumentSheet} from '../src/auckland/monument-sites.js'
+import {streetMonuments} from '../src/auckland/streetscape-monuments.js'
+import {court,blockedCourt} from '../src/auckland/architecture-signature.js'
+import {groundAt} from '../src/auckland/streetscape-height.js'
+import {streetscape} from '../src/auckland/streetscape.js'
+import {outlook} from '../src/auckland/outlook-build.js'
+
+const {world,area}=district()
+const measured={
+  beacon:[1454.69,-1501.13,5.805],howick:[15777.72,4248.94,5.912],
+  manurewa:[12638.02,18460.03,4.648],clevedon:[25210.13,15865.05,5.274],
+  drury:[17530.35,27634.77,3.56],waiuku:[-2490.96,44212.36,5.635]
+}
+const counts=[0,0,0]
+let samples=0,packed=0
+function meshPoints(mesh){
+  const tris=[]
+  for(const {p,i,n,u} of mesh.parts){
+    assert(p.every(Number.isFinite)&&u.every(Number.isFinite))
+    assert.equal(n.length,p.length)
+    const v=j=>[p[3*j]+mesh.x,p[3*j+1],p[3*j+2]+mesh.z]
+    for(let k=0;k<i.length;k+=3){
+      const a=v(i[k]),b=v(i[k+1]),c=v(i[k+2])
+      const [x,y,z]=b.map((v,i)=>v-a[i]),[s,t,u]=c.map((v,i)=>v-a[i])
+      assert(Math.hypot(y*u-z*t,z*s-x*u,x*t-y*s)>1e-8,'collapsed triangle')
+      tris.push([a,b,c])
+    }
+  }
+  return tris
+}
+
+// Vertical ray through up-facing triangles. A collision on a walkable
+// tread must agree with the actual faces in all three walking meshes.
+function height(tris,x,z){
+  let h=-Infinity
+  for(const [a,b,c] of tris){
+    const u=b[0]-a[0],v=b[2]-a[2],p=c[0]-a[0],q=c[2]-a[2]
+    const det=u*q-v*p
+    if(det>=-1e-8)continue
+    const t=((x-a[0])*q-(z-a[2])*p)/det
+    const r=(u*(z-a[2])-v*(x-a[0]))/det
+    if(t>=0&&r>=0&&t+r<=1)h=Math.max(h,a[1]+t*(b[1]-a[1])+r*(c[1]-a[1]))
+  }
+  return h
+}
+assert.equal(monumentSites.length,Object.keys(measured).length)
+for(const m of monumentSites){
+  const {x,z,y,top,foot,kind,steps}=m
+  const [a,c,h]=measured[kind]
+  assert(Math.hypot(x-a,z-c)<.2&&Math.abs(h-top)<.19)
+  const i=Math.floor(x/1200),j=Math.floor(z/1200),gx=60*Math.floor(x/60),gz=60*Math.floor(z/60)
+  const point=(u,v)=>{
+    const [x,,z]=monumentPoint(m,u,0,v)
+    return [x,z]
+  }
+  assert(monumentSheet(i,j).includes(m))
+  assert(blockedCourt(x,z))
+  assert(blockedCourt(...point(foot+.12,0)))
+  assert(!blockedCourt(...point(foot+.31,0)))
+  if(m.tablet){
+    assert(blockedCourt(...point(m.tablet.u,m.tablet.v)))
+    assert(!blockedCourt(...point(-.25,-2.413)))
+  }
+  area(x,z,210)
+  assert(!world.blocked(x,z,.25),'conflicting building '+kind)
+  for(let k=0;k<20;k++){
+    const a=k*Math.PI*.1,p=point(Math.cos(a)*2.492,Math.sin(a)*2.492)
+    assert(!blockedCourt(...p)&&!world.blocked(...p,.24),'blocked perimeter '+kind)
+  }
+  for(let level=0;level<3;level++){
+    const b=new District(world,gx,gz,60,level,1)
+    streetMonuments(b)
+    const tris=meshPoints(b.finish())
+    assert(tris.length>50&&tris.length<5500)
+    counts[level]+=tris.length
+    assert(Math.abs(Math.max(...tris.flat().map(q=>q[1]))-y-top)<.001)
+    const other=new District(world,gx-60,gz,60,level,1)
+    streetMonuments(other)
+    assert.equal(other.finish().parts.length,0)
+    const w=m.apron??steps[0]?.[0]??foot
+    for(let j=0;j<16;j++){
+      const a=(j+.372)*Math.PI/8
+      for(let d=foot+.259;d<w*1.42;d+=.063){
+        const p=point(d*Math.cos(a),d*Math.sin(a))
+        if(blockedCourt(...p))continue
+        const f=court(...p)
+        if(f==null)continue
+        const h=height(tris,...p)
+        assert(Math.abs(h-f)<.015,'walk misses stone '+[kind,level,...p,h,f])
+        assert(groundAt(b,...p)+.132<f+.015,'terrain above tread '+kind)
+        samples++
+      }
+    }
+  }
+  const walking=new District(world,gx,gz,60,0,1)
+  streetscape(walking)
+  const built=walking.finish().parts
+  assert(built.some(({id,p})=>id==='ashlar'&&p.some((v,k)=>k%3===1&&Math.abs(v-y-top)<.001))||kind==='beacon')
+  if(kind==='beacon')assert(built.some(({id,p})=>id==='archBeacon'&&p.some((v,k)=>k%3===1&&Math.abs(v-y-top)<.001)))
+  const url=new URL('../Auckland-data/outlook/'+i+'_'+j+'.js',import.meta.url)
+  const bytes=gunzipSync(Buffer.from(readFileSync(url,'utf8').split('"')[3],'base64'))
+  const {city}=outlook(bytes,false)
+  const {owner,position,index}=city
+  const used=new Set(),points=[]
+  // Use indexed vertices after packing, as the draw call does.
+  for(const k of index){
+    if(used.has(k)||owner[2*k]!==gx/60||owner[2*k+1]!==gz/60)continue
+    const u=position[3*k]/32+i*1200+600,v=position[3*k+2]/32+j*1200+600,t=position[3*k+1]/32
+    if(Math.hypot(u-x,v-z)>.84||t<y+1.5||t>y+top+.022)continue
+    used.add(k)
+    points.push(t)
+  }
+  let bad=0
+  for(let n=0;n<index.length;n+=3){
+    const a=index[n],b=index[n+1],c=index[n+2]
+    if(!used.has(a)||!used.has(b)||!used.has(c))continue
+    const ab=[0,1,2].map(i=>position[b*3+i]-position[a*3+i])
+    const ac=[0,1,2].map(i=>position[c*3+i]-position[a*3+i])
+    if(ab[1]*ac[2]===ab[2]*ac[1]&&ab[0]*ac[2]===ab[2]*ac[0]&&ab[0]*ac[1]===ab[1]*ac[0])bad++
+  }
+  assert.equal(bad,0,kind+' has collapsed triangles in packed view')
+  assert(points.length>=32&&Math.abs(Math.max(...points)-y-top)<.021,kind+' lost in packed view')
+  packed+=points.length
+}
+assert(samples>2500)
+console.log('Street monuments',monumentSites.length,'triangles',counts,'floor probes',samples,'packed vertices checked',packed)

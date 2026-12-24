@@ -118,6 +118,12 @@ def measure(wall, source, photos, kind, box):
     rgb = reflectance(wall, source, photos, frames, colours)
     rgb = np.rint(rgb.clip(16, 242)).astype(int)
     body = int(rgb @ [65536, 256, 1])
+    # A smooth rendered wall has no courses. Branch shadows or a nearby
+    # window can otherwise imprint false horizontal lines.
+    if kind == 'p':
+        return body, 0
+    if kind not in ('b', 'w', 'g'):
+        raise ValueError(f'Unknown material code {kind}')
     pitch = [cycle(s, kind, scale) for s in samples]
     mm = 0
     if all(pitch) and np.ptp(pitch) <= .009:

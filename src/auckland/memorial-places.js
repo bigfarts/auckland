@@ -6,7 +6,13 @@ const sites=[
   ['Auckland Cenotaph','Cenotaph','Court of Honour · Auckland Domain',2479.61,399.294,
     [2472.55,379.3,-2.802,.154],['Cenotaph','War Memorial','Auckland War Memorial Museum Cenotaph']],
   ['Michael Joseph Savage Memorial','Savage Memorial','Takaparawhau · Ōrākei',6811.587,-1092.16,
-    [6804.948,-1054.613,-.175,.158],['Bastion Point','Takaparawhau','MJ Savage','Savage Memorial','Michael Joseph Savage Memorial Park']]
+    [6804.948,-1054.613,-.175,.158],['Bastion Point','Takaparawhau','MJ Savage','Savage Memorial','Michael Joseph Savage Memorial Park']],
+  ['First World War Memorial Beacon','Memorial Beacon','Quay Street · Auckland Central',1454.69,-1501.13,[1446.8,-1506.5,-2.168,0.124],['Quay Street War Memorial','Auckland Harbour Board Memorial','Quay Street Beacon']],
+  ['Howick and Pakuranga First World War Memorial','Stockade Hill Memorial','Stockade Hill · Howick',15777.72,4248.94,[15769,4251.9,-1.244,0.182],['Stockade Hill','Howick War Memorial','Howick Obelisk']],
+  ['Manurewa First World War Memorial','Manurewa Memorial','Great South Road · Manurewa',12638.02,18460.03,[12635.92,18466.1,-0.333,0.172],['Manurewa War Memorial']],
+  ['Clevedon War Memorial','Clevedon Memorial','Monument Road · Clevedon',25210.13,15865.05,[25211.5,15858.4,2.938,0.133],['Clevedon Monument']],
+  ['Drury-Runciman War Memorial','Drury Memorial','Drury Hall · Drury',17530.35,27634.77,[17529.3,27640.9,-0.17,0.05],['Drury Memorial','Drury War Memorial']],
+  ['Waiuku War Memorial','Waiuku Memorial','Queen Street · Waiuku',-2490.96,44212.36,[-2493.8,44205.3,-2.759,0.204],['Waiuku Cenotaph']]
 ]
 
 export const memorialPlaces=sites.map(([name,caption,sub,x,z,[u,v,yaw,pitch],synonyms])=>({

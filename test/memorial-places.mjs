@@ -61,7 +61,10 @@ if(process.argv.includes('--browser')){
     page.setDefaultTimeout(65000)
     await page.goto(url.href)
     await page.waitForSelector('#loading',{state:'detached'})
-    for(const [i,term] of ['One Tree Hill','Cenotaph','Savage Memorial'].entries()){
+    const searches=['One Tree Hill','Cenotaph','Savage Memorial','Quay Street Beacon',
+      'Howick War Memorial','Manurewa War Memorial','Clevedon Monument','Drury Memorial','Waiuku War Memorial']
+    assert.equal(searches.length,memorialPlaces.length)
+    for(const [i,term] of searches.entries()){
       const p=memorialPlaces[i]
       await page.locator('#openMini').click()
       await page.locator('#address').fill(term)

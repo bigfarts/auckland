@@ -3,6 +3,7 @@ import {signposts} from './streetscape-signs.js'
 import {utilities} from './streetscape-power.js'
 import {boundaries} from './streetscape-fronts.js'
 import {furniture} from './streetscape-furniture.js'
+import {streetMonuments} from './streetscape-monuments.js'
 import {bluestone} from './streetscape-albert.js'
 import {forkSigns} from './streetscape-gantries.js'
 import {underpasses} from './streetscape-underpasses.js'
@@ -25,6 +26,7 @@ export function streetscape(b){
   utilities(b,all)
   furniture(b,all)
   boundaries(b,all)
+  streetMonuments(b)
   bluestone(b)
   underpasses(b)
   forkSigns(b)
