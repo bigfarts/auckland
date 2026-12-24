@@ -448,7 +448,20 @@ The viewer combines those periods with surrounding roof pitches, chimney returns
 Repeated ridges on industrial roofs and glasshouses
 The ridge spacing, orientation and slope follow the 2024 Auckland Part 1 and Part 2 surface models and LINZ orthophotography cited above. The model retains earlier roof planes wherever the new fit fails to improve both typical and larger height errors. Glasshouse use comes from OpenStreetMap building and land use records or is inferred from repeated spans on agricultural sites. Glazing, vents, mullions and gutters are estimates.
 
-BRANZ Renovate guides to 1940s–1960s and 1970s housing, architectural reference.
+Auckland historical aerial surveys from Toitū Te Whenua Land Information New Zealand, SKYVUW and Auckland Council, CC BY 4.0.
+https://creativecommons.org/licenses/by/4.0/
+The outlines of present-day dwellings are compared with greyscale samples of seven earlier surveys. An eighth flight checks the matches. The resulting groups help estimate architectural details where the dates of construction and renovation are unknown.
+https://nz-imagery.s3.ap-southeast-2.amazonaws.com/auckland/auckland_sn139_1939-1940_0.4m/rgb/2193/collection.json
+https://nz-imagery.s3.ap-southeast-2.amazonaws.com/auckland/auckland_sn146_1940_0.24m/rgb/2193/collection.json
+https://nz-imagery.s3.ap-southeast-2.amazonaws.com/auckland/auckland_sn143_1940-1941_0.32m/rgb/2193/collection.json
+https://nz-imagery.s3.ap-southeast-2.amazonaws.com/auckland/auckland_sn147_1940-1949_0.32m/rgb/2193/collection.json
+https://nz-imagery.s3.ap-southeast-2.amazonaws.com/auckland/auckland_sn583_1950-1960_0.25m/rgb/2193/collection.json
+https://nz-imagery.s3.ap-southeast-2.amazonaws.com/auckland/auckland_sn3800_1975_0.75m/rgb/2193/collection.json
+https://nz-imagery.s3.ap-southeast-2.amazonaws.com/auckland/auckland_sn5308_1978-1979_0.75m/rgb/2193/collection.json
+https://nz-imagery.s3.ap-southeast-2.amazonaws.com/auckland/auckland_sn9938_2000_0.75m/rgb/2193/collection.json
+
+BRANZ Renovate guides to bungalows, 1940s–1960s and 1970s housing, architectural reference.
+https://www.branz.co.nz/design-build/publications/renovate-bungalows-pdf
 https://www2.eit.ac.nz/library/Documents/BK086_Renovate_1940-1960s.pdf
 https://www.branz.co.nz/design-build/publications/renovate-1970s-pdf
 

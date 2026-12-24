@@ -37,6 +37,7 @@ import {recoverRoof} from './architecture-recovery.js'
 import {shelter,soffit} from './architecture-overhang.js'
 import {partyLevel,domesticFittings} from './architecture-household.js'
 import {coordinatedPaint} from './architecture-home-colour.js'
+import {datedDetails} from './architecture-history.js'
 
 const offwhite=0xf2efe6
 const weatherboard=[0xe8e3d4,0xf0efe7,0xd9dfdf,0xc5ccc6,0xe2dccb,0xf4eee3,0x9faba7,0xc3b597,0x808e94,0xe5dfd4,0xd9d8d2]
@@ -537,7 +538,8 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const full=b.level<2
   let layout=full?frontage(b,m,lines):null
   const period=layout?.period||housePeriod(b.region,m)
-  const p=finishes(m,period,roofColour)
+  const baseFinish=finishes(m,period,roofColour)
+  const p=datedDetails(m,baseFinish)
   p.neighbours=layout?.neighbours
   joineryPalette(p)
   const wallLevel=houseWall(r,outline,lines),rise=housePeak(r,outline,lines)
@@ -691,7 +693,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   finishSpouting(b,water)
   if(shortEaves)eaveStops(b,sides,roofline,shortEaves,projection,p)
   if(voids?.length)for(const ring of voids)courtyard(b,ring,p,low,roofline)
-  if(r===m.r||r[13])chimney(b,m,lines,roofline,p)
+  if(r===m.r||r[13])chimney(b,m,lines,roofline,baseFinish)
   upperReturn(b,m,p,front,low,wallLevel)
 }
 
