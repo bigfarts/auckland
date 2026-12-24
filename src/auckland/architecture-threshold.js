@@ -181,8 +181,10 @@ export function entryPositions(world,m,lines,front,preferred,existing,period,nei
   const wall=recoverRoof(m.r)[3]*.1
   const step=site(world,m,front)
   const glazing=preferred?.inferred&&!bounds&&measuredSides(m)
-  const observed=glazing&&!existing&&m.r[6]===1&&measuredEntry(glazing,front)
-  if(observed&&!hasEntry(m)){
+  const observed=glazing&&m.r[6]===1&&measuredEntry(glazing,front)
+  // Retain explicit driveway and door fits. A photograph can locate a
+  // garage where only a provisional, unmapped opening was chosen.
+  if(observed&&(!existing||existing.inferred&&observed.garage)&&!hasEntry(m)){
     const fit=observedEntry(world,m,lines,front,preferred,period,neighbours,step,observed)
     if(fit)return fit
   }

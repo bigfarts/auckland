@@ -12,7 +12,7 @@ import {setbackRecord} from './architecture-setback-plan.js'
 import {setbackRoof,setbackWall} from './architecture-setback-roof.js'
 import {measuredRow} from './architecture-row-pitch.js'
 import {drawFold} from './architecture-folds.js'
-import {bandSurvey} from './architecture-band-plan.js'
+import {bandSurvey,surveyedProjection} from './architecture-band-plan.js'
 import {wingRoof} from './architecture-wing-roof.js'
 import {bandResidence} from './architecture-band-front.js'
 import {tierRecord} from './architecture-tier-plan.js'
@@ -739,7 +739,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   // behind the jambs instead of covering a recessed fanlight.
   const gableEntry=steps&&groundFloors===1&&principal-steps.y<2.326&&steps.room>principal-steps.y+.142
   const groundSteps=steps?{...steps,room:gableEntry?steps.room:Math.min(room,Math.max(steps.room,principal-steps.y))}:null
-  const projection=p.modern?.209:p.shed?.14:p.craft?.508:p.cottage?.453:p.old?.366:.392
+  const projection=surveyedProjection(r)??(p.modern?.209:p.shed?.14:p.craft?.508:p.cottage?.453:p.old?.366:.392)
   if(insetWalls&&roofline.style)joinReturns(wallLines,p.pavilion?.576:projection)
   if(tiers)closeTier(b,roofline,low,p,roofline.style?projection:.088)
   const course=full&&p.material==='siding'?gableCourse(p):null

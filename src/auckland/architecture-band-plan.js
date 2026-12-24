@@ -4,10 +4,33 @@ import {storeySurvey,applyStoreys} from './architecture-stepped-plan.js'
 import {sectionData} from './architecture-section-data.js'
 import {bandPages} from './architecture-band-index.js'
 import {streetCladding} from './architecture-street-cladding-data.js'
+import {ringPages} from './architecture-ring-data.js'
 import {structureStamp} from './architecture-plan-stamp.js'
 
 const rows=new Map()
 for(const data of Object.values(bandPages))for(const q of data.plans)rows.set(q.id,q)
+
+// A detached outer wall with one continuous pitch retains ordinary
+// doors, windows, collision and walking tiers. Each site stands alone.
+const outlines=new Map()
+for(const page of Object.values(ringPages))for(const q of page.plans)outlines.set(q.id,q)
+export function applyPerimeters(i,j,list){
+  const page=ringPages[i+'_'+j]
+  if(!page)return
+  for(const q of page.plans){
+    const k=list.findIndex(r=>r[0]===q.id)
+    if(k<0||structureStamp(list[k])!==q.before)continue
+    const fields=JSON.stringify(list[k].slice(2))
+    if(fields!==JSON.stringify(q.original)&&fields!==JSON.stringify(q.coarse))continue
+    list[k]=q.r.map(v=>Array.isArray(v)?v.slice():v)
+  }
+}
+export function surveyedProjection(r){
+  const q=outlines.get(r[0])
+  if(q&&r[3]===q.r[3]&&r[4]===q.r[4]&&r[6]===1&&r[7]===q.r[7]&&r[8]===q.r[8]&&
+     !r[10]?.length&&r[12]?.length===6&&q.r[12].every((n,k)=>n===r[12][k])&&
+     structureStamp(r)===q.stamp)return q.projection
+}
 
 // Some calibrated sections add height changes along an existing wall.
 // Keep the original perimeter, address controls and garage approach.
@@ -59,7 +82,7 @@ export function applyBands(i,j,list){
 // Keep the original photographic rectification controls unchanged. Their
 // wall endpoints in the new model are taken from the fitted outside ring.
 function registeredWalls(raw){
-  const q=rows.get(raw[0])
+  const q=rows.get(raw[0])??outlines.get(raw[0])
   if(!q||raw[1]!==q.before)return raw
   if(q.surface)return [q.id,q.stamp,...q.owner,q.surface]
   return [q.id,q.stamp,...q.owner,q.links.map(([i,...edge])=>edge.concat(raw[5][i].slice(4)))]

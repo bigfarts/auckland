@@ -1,7 +1,7 @@
 {
-  "bytes": 13422419,
+  "bytes": 13422421,
   "groups": 215,
-  "interior": 132541194,
+  "interior": 132541153,
   "landmarks": 83,
   "laser": {
     "edges": 94863,
@@ -11,12 +11,12 @@
     "volume": 540458
   },
   "outline": {
-    "close": 692429,
-    "different": 134,
+    "close": 692428,
+    "different": 135,
     "invalid": 3,
     "unknown": 36100
   },
-  "pairs": 26467049,
+  "pairs": 26467041,
   "plans": 728666,
   "readings": 710565,
   "roofs": {

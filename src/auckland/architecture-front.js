@@ -215,6 +215,7 @@ export function frontage(b,m,lines=undefined){
       if(zone&&Math.abs(zone)===structureStamp(m.r))side=Math.sign(zone)
       const span=w>=9.7&&noise(cx,cz,m.id+86)<.61?4.92:2.65
       garage=opening(front,side*(w*.5-span*.5-.42),span)
+      if(!drive&&!zone)garage.inferred=true
       t=-side*clamp(span*.5-w*.11+.59,0,(w-size)*.5-.35)
     }else if(!treatment.cottage&&w>5.56&&(!villa||noise(cx,cz,m.id+29)<.47)){
       t=side*Math.min(w*(bungalow?.26:.18),2.8)

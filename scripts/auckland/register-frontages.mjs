@@ -1,5 +1,5 @@
 // Register jointly surveyed houses against a read-only prior checkout.
-// See house-frontages.md for replay, inputs, units and data licensing.
+// See house-frontages.md and street-rings.md for replay and licensing.
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
@@ -20,6 +20,8 @@ const {housePeriod}=await before('architecture-front')
 const {finishes}=await before('architecture-residence')
 const {roofColour}=await before('homes')
 const inside=JSON.parse(readFileSync(join(work,'frontages.json')))
+const perimeter=inside.every(row=>row.ringOnly)
+assert(inside.length&&inside.every(row=>!!row.ringOnly===perimeter))
 const keys={},pages={},spans={},retire={},absent=[]
 for(const row of inside){
   const [x,z]=row.base
@@ -45,6 +47,78 @@ function peak(roof){
     if(m>=l&&m<=r&&n>=a&&n<=b)candidates.push([m,n])
   }
   return Math.max(...candidates.map(([u,w])=>Math.min(...planes.map(([h,x,z])=>h+u*x+w*z))))
+}
+
+// A single surveyed plane is an existing ridge record with the apex
+// beyond the high edge. Its anchor depends on the revised wall ring.
+function planeRecord(input,outline,r){
+  const {base:[x,z,c,s],roofs,projection}=input
+  assert.equal(roofs.length,1)
+  assert.equal(roofs[0][1].length,1)
+  const [h,a,b]=roofs[0][1][0],dx=a*c+b*s,dz=a*s-b*c
+  const theta=Math.atan2(dz,dx)+Math.PI/2
+  const axis=Math.round(theta*720/Math.PI),slope=cm(Math.hypot(dx,dz))
+  assert(slope>=4&&slope<=11&&projection>=.2&&projection<=.7&&outline.length===4)
+  const x0=Math.min(...outline.map(p=>p[0])),z0=Math.min(...outline.map(p=>p[1]))
+  const ux=Math.cos(axis*Math.PI/720),uz=Math.sin(axis*Math.PI/720)
+  const centre=outline.reduce(([u,w],[x,z])=>[u+(x-x0)/4,w+(z-z0)/4],[0,0])
+  const [X,Z]=centre
+  const top=r[4]*.1,goal=h+dx*(x0+X-x)+dz*(z0+Z-z)
+  const offset=deci((goal-top)*100/slope-X*uz+Z*ux)
+  const along=outline.map(([a,d])=>(a-x0)*ux+(d-z0)*uz)
+  for(const [a,d] of outline){
+    const down=offset*.1+(a-x0)*uz-(d-z0)*ux
+    const height=top+down*slope*.01
+    assert(down<-projection&&height>r[3]*.1)
+    assert(Math.abs(height-h-dx*(a-x)-dz*(d-z))<.025)
+  }
+  return [axis,slope,r[4]-r[3],Math.floor(10*(Math.min(...along)-1)),
+    Math.ceil(10*(Math.max(...along)+1)),offset]
+}
+
+// Retain aperture sizes and divider spacing. The metric observations
+// stay on the same physical stretch of street, including a return for
+// which the wall's original end lies beyond the new corner.
+function onRing(e,source){
+  const [a,b,c,d,bands,slots]=structuredClone(source)
+  const length=Math.hypot(c-a,d-b)
+  const along=((e.x*10-a)*(c-a)+(e.z*10-b)*(d-b))/length
+  assert(((c-a)*e.nz-(d-b)*e.nx)/length>.999)
+  assert(Math.abs((e.x*10-a)*(d-b)-(e.z*10-b)*(c-a))<16*length)
+  const shift=Math.round(-10*along)
+  for(const band of bands)if(band[0]!==1000){
+    band[0]=Math.round((length*.001*band[0]-along)*100/e.w)
+    assert(band[0]>0&&band[0]<1000)
+  }
+  const result=[...[e.x,e.z,e.u,e.v].map(deci),bands]
+  if(!slots)return result
+  const move=(data,...indices)=>{
+    for(const i of indices)if(data){
+      data[i]+=shift
+      assert(data[i]>=0&&data[i]<=cm(e.w))
+    }
+  }
+  const window=q=>{
+    move(q,0,1)
+    q[4]=q[4].map(u=>u+shift)
+    assert(q[0]>=17&&q[1]<=cm(e.w)-17)
+  }
+  const {entry,visible}=slots
+  for(const row of (Array.isArray(slots)?[slots]:[slots.upper,slots.ground]))
+    if(row)row.forEach(window)
+  if(entry){
+    entry.u+=shift
+    for(const q of [entry.garage,entry.canopy,entry.platform])move(q,0,1)
+    move(entry.sheet,2)
+    move(entry.spots,0)
+    if(entry.repeat)window(entry.repeat)
+  }
+  if(visible){
+    move(visible.extent,0,1)
+    move(visible.cap,0)
+    if(visible.repeat)window(visible.repeat)
+  }
+  return [...result,slots]
 }
 
 function trace(row,walls){
@@ -83,7 +157,10 @@ for(const [key,ids] of Object.entries(keys)){
     const old=s.b.find(r=>r[0]===id),small=coarse.b.find(r=>r[0]===id)
     assert(structureStamp(old)===before&&structureStamp(small)===before)
     assert(old[2]===deci(datum)&&old[6]===1&&!old[9]&&!old[10]?.length&&!old[11]?.length&&!old[14]?.length)
-    if(old[13]?.length){
+    if(perimeter){
+      assert.equal(old[12]?.length,6)
+      assert.equal(old[7],input.levels)
+    }else if(old[13]?.length){
       const [,u,w,a,b,rise]=old[13]
       assert.equal(old[13].length,6)
       assert.deepEqual(input.flue,[s.x+u/10,s.z+w/10,a/10,b/10,rise/10])
@@ -92,8 +169,13 @@ for(const [key,ids] of Object.entries(keys)){
     const ring=input.path.map(([u,w])=>[deci(x+c*u+v*w-s.x),deci(z+v*u-c*w-s.z)])
     const path=ring.slice().reverse().flat()
     const outline=corners(path,s),walls=edges(outline)
-    assert.equal(edge.length,walls.length)
+    if(!perimeter)assert.equal(edge.length,walls.length)
     const r=[id,path,old[2],deci(input.wall),deci(Math.max(...roofs.map(peak))),old[5],1,input.levels,2]
+    if(perimeter){
+      r.push('',[],[],planeRecord(input,outline,r))
+      // Keep any existing stack in sheet coordinates.
+      if(old[13]?.length)r.push(old[13])
+    }
     const m={id,r,s,...pathBounds(path,.1,s.x,s.z)}
     const archived=r.slice()
     withSeed(hash(m.x,m.z,id),()=>{
@@ -117,17 +199,18 @@ for(const [key,ids] of Object.entries(keys)){
       const wall=walls[i],prev=paint[5][j]
       const [a,b,c,d]=prev
       assert((c-a)*wall.nz-(d-b)*wall.nx>wall.w*7)
+      if(perimeter)return onRing(wall,prev)
       const swatch=structuredClone(prev[4])
       if(joint)swatch[0][4][0]=cm(joint)
       return [...[wall.x,wall.z,wall.u,wall.v].map(deci),swatch]
     })
     const sections={base,roofs,joints,portico,pipes,rear,trim,frame,rim:input.rim}
-    const traceRows=trace(input,walls)
+    const traceRows=perimeter?[]:trace(input,walls)
     const surfaces=new Set(input.walls.map(w=>w[0]))
     const extraFaces=traceRows.filter(([k,row])=>!surfaces.has(k)&&row.some(o=>o.windows.length)).length
     const photo=input.frames.concat(input.reverseFrames??[])
     const record={id,before,original:old.slice(2),coarse:small.slice(2),stamp:structureStamp(r),r,
-      edge,sections,surface,trace:traceRows,extraFaces,photo,
+      ...(perimeter?{projection:input.projection,surface}:{edge,sections,surface,trace:traceRows,extraFaces}),photo,
       owner:[Math.floor(m.x/60),Math.floor(m.z/60),archived[9][1]%59],archived}
     page.plans.push(record)
     assert.equal(structureStamp(originals.find(v=>v[0]===id)),before)
@@ -155,8 +238,10 @@ for(const [key,raw] of Object.entries(registeredPages)){
     delete plan.archived
   }
 }
-const header='// Generated by scripts/auckland/register-frontages.mjs. See house-frontages.md.\n'+
+const docs=perimeter?'street-rings':'house-frontages'
+const header='// Generated by scripts/auckland/register-frontages.mjs. See '+docs+'.md.\n'+
   '// KartaView contributor 40982 and Grab, CC BY-SA 4.0. See public/credits.txt.\n'
-writeFileSync(out,header+'export const bandPages='+JSON.stringify(pages)+'\n'+
-  'export const bandSpans='+JSON.stringify(spans)+'\n')
+const kind=perimeter?'ring':'band'
+writeFileSync(out,header+'export const '+kind+'Pages='+JSON.stringify(pages)+'\n'+
+  'export const '+kind+'Spans='+JSON.stringify(spans)+'\n')
 console.log(report)

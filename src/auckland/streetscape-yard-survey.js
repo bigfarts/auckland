@@ -76,12 +76,12 @@ const surveys=new Map([
     grass:[.514,10.71,.817]
   }],
   [3704262,{
-    stamp:1336154396,road:30860571,gate:[.61,-2.978],entry:5.62,bay:3.22,
+    stamp:3560670183,road:30860571,gate:[.61,-2.978],entry:[5.62,1.39],bay:[3.22,1.34],
     base:[-8970.1,-559.5,.996414887,-.084601264],
     // The shared lane on the left is clear. Store the photographed
     // sliding leaf behind the panel to preserve the newer opening.
     crossing:[.55,-2.56,.73,-8.77,3.238,concrete],
-    drives:[[1.42,-.108,1.42,-2.815,5.08,concrete],
+    drives:[[1.42,1.28,1.42,-2.815,5.08,concrete],
       [-2.525,-2.64,-3.04,20.92,1.172,concrete]],
     walls:[[-3.92,-3.064,-2.824,-3.035,'timber',1.543,0x39332d],
       [4.17,-2.932,12.37,-2.687,'timber',1.634,0x403c38],
@@ -140,7 +140,10 @@ export function surveyedYard(world,m,f){
   const [x,z,c,s]=base
   const xy=(u,w)=>[x+u*c+w*s,z+u*s-w*c]
   if(q.entry!=null){
-    const onWall=(p,u)=>p&&Math.hypot(p.x-x-c*u,p.z-z-s*u)<.091
+    const onWall=(p,at)=>{
+      const [u,w]=Array.isArray(at)?at:[at,0]
+      return p&&Math.hypot(p.x-x-c*u-s*w,p.z-z-s*u+c*w)<.091
+    }
     if(!f.door.observed||!onWall(f.door,q.entry)||q.bay!=null&&!onWall(f.garage,q.bay))return
   }
   if(q.clear&&world.blocked(...xy(...q.clear),.52))return

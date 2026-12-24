@@ -23,6 +23,38 @@ def surface(roofs, u, w):
     return np.max(heights, axis=0), np.argmax(heights, axis=0), facets
 
 
+def verify_perimeter(row, u, w, y, held):
+    """Check all four drip lines and the two visible wall strips."""
+    path = np.asarray(row['path'])
+    assert len(path) == 4 and len(row['roofs']) == len(row['roofs'][0][1]) == 1
+    h, a, b = row['roofs'][0][1][0]
+    near = ~held & (np.abs(y-h-a*u-b*w) < .12)
+    strips = {i: limits for i, *limits in row['vertical']}
+    assert any((i+1) % len(path) in strips for i in strips)
+    for i, (p, q) in enumerate(zip(path, np.roll(path, -1, axis=0))):
+        length = np.linalg.norm(q-p)
+        dx, dz = (q-p)/length
+        along = dx*(u-p[0])+dz*(w-p[1])
+        inward = dx*(w-p[1])-dz*(u-p[0])
+        # Use the outermost roof pulse in successive strips. Continue
+        # the fitted plane beyond its supplied box for this comparison.
+        hit = near & (inward > -1.5) & (inward < .5) & (along < length-.24)
+        depths = [np.max(-inward[hit & (along >= x) & (along < x+.95)], initial=-1)
+                  for x in np.arange(.24, length-.87, .95)]
+        keep = np.abs(np.asarray(depths)-row['projection']) < .18
+        print(row['id'], i, 'lip', np.median(depths).round(3), keep.sum(), '/', len(keep))
+        assert len(keep) >= 5 and keep.mean() > .78
+        if i in strips:
+            start, end, low, high = strips[i]
+            assert 0 <= start < end <= length and 0 < low < high < row['wall']
+            pulses = (~held & (along > start) & (along < end) & (y > low)
+                      & (y < high) & (np.abs(inward) < .6))
+            assert pulses.sum() >= 4 and np.ptp(along[pulses]) > .8
+            miss = np.median(np.abs(inward[pulses]))
+            print(row['id'], i, 'wall returns', pulses.sum(), 'median distance', miss.round(3))
+            assert miss < .15
+
+
 def fit(row, points):
     # The older garage must be clear at grade before the porch can
     # become walkable. Require the actual ground class in the old ring.
@@ -67,6 +99,8 @@ def fit(row, points):
             sol = least_squares(residual,p,loss='cauchy',f_scale=.034)
             if abs(M@(sol.x-p)).max()<.078:
                 planes[k] = sol.x.round(5).tolist()
+    if row.get("ringOnly"):
+        verify_perimeter(row, u, w, y, held)
     actual = surface(roofs,u,w)[0]
     footprint = Polygon(row['path'])
     assert footprint.is_valid

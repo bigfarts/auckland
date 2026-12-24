@@ -8,8 +8,10 @@ grade as the ordinary fences. The raised verandah has a level top in NZVD2016.
 
 An approach is active only for its recorded building, unchanged structure stamp,
 wall frame, entrance and mapped road. The two additional photographed
-thresholds also require the same door and garage locations. Vehicle
-aprons meet the first sealed edge on the observed bearing. Interior branches and footpaths share it without making
+thresholds also require the same door and garage locations. A [revised wall](street-rings.md)
+leaves the gate in the original parcel frame. The door and garage lie
+1.39 and 1.34 m inside that frame, respectively. The apron reaches the
+new threshold. Vehicle aprons meet the first sealed edge on the observed bearing. Interior branches and footpaths share it without making
 extra road cuts. Seven old parcel spans are shortened or replaced only when the
 matching approach is active and an unmeasured span has the recorded type, centre
 and vector. The remaining property boundaries keep their normal treatment.

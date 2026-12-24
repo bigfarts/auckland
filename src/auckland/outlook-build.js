@@ -4,12 +4,12 @@ import {savageMemorial,oldSavage} from './savage-memorial.js'
 // Triangulation and height intervals use the same NZTM rings as the
 // walking model. Vertex colours are packed sRGB. The two signed integers
 // identify the 60 m street block that takes ownership when it is ready.
-import {corners,edges,fascia,houseWall,housePeak,edgeLevel} from './roofs.js'
+import {corners,edges,fascia,houseWall,housePeak,edgeLevel,eaveCorners} from './roofs.js'
 import {setbackRecord} from './architecture-setback-plan.js'
 import {setbackRoof,setbackWall} from './architecture-setback-roof.js'
 import {measuredRow} from './architecture-row-pitch.js'
 import {drawFold} from './architecture-folds.js'
-import {bandSurvey} from './architecture-band-plan.js'
+import {bandSurvey,surveyedProjection} from './architecture-band-plan.js'
 import {bandRoof,closeBands} from './architecture-band-roof.js'
 import {tierRecord} from './architecture-tier-plan.js'
 import {tierRoof,closeTier} from './architecture-tier-roof.js'
@@ -288,10 +288,18 @@ function building(b,s,r){
   const tiers=domestic&&tierRecord(m,outline)
   const cap=domestic&&!tiers&&setbackRecord(m,outline)
   const bands=domestic&&bandSurvey(r)
+  // Skyline roofs have no separate soffit pass. Extend only the
+  // clipping polygon, keeping the measured pitch on the wall basis.
+  let cover=outline
+  const rim=domestic&&surveyedProjection(r)
+  if(rim){
+    eaveCorners(lines)
+    cover=lines.map(e=>[e.x+e.left[0]*rim,e.z+e.left[1]*rim])
+  }
   const height=folded?drawFold(b,m,outline,lines,folded,tint):
     bands?bandRoof(b,bands,s,outline,lines,tint):cap?setbackRoof(b,cap,outline,lines,base,shape,tint):
     tiers?tierRoof(b,tiers,outline,base,shape,tint):
-    hallRoof(b,m,outline,voids,lines,base+wall,summit,museum?0:shape,museum?0x777778:tint)
+    hallRoof(b,m,cover,voids,lines,base+wall,summit,museum?0:shape,museum?0x777778:tint,0,outline)
   finishNativeRoof(id,firstRoof,b.vertices,b.colour,b.uv)
   b.mode=solid
   if(bands)closeBands(b,height,p.body)

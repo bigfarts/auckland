@@ -40,7 +40,7 @@ import structures from './structures.json' with {type:'json'}
 import {reviewed} from './architecture-clearance-data.js'
 import {applyGarageRows} from './architecture-garage-rows.js'
 import {applyReconciliation} from './architecture-reconcile.js'
-import {applyBands} from './architecture-band-plan.js'
+import {applyBands,applyPerimeters} from './architecture-band-plan.js'
 import {applyPavilions} from './architecture-pavilion-plan.js'
 import {installSites,installPassages} from './architecture-renewed.js'
 import {openPaving,openGround} from './architecture-paving.js'
@@ -285,6 +285,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   installSites(i,j,objects.b)
   openGround(i,j,objects)
   applyBands(i,j,objects.b)
+  applyPerimeters(i,j,objects.b)
   applyPavilions(i,j,objects)
   privateSlips(i,j,objects)
   installPassages(i,j,objects)

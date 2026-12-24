@@ -5,6 +5,7 @@
 import {renewOutlook,passageOutlook} from './architecture-renewed.js'
 import {warehouseRanges} from './architecture-warehouse-data.js'
 import {rowRanges} from './architecture-row-pitch-data.js'
+import {ringSpans} from './architecture-ring-data.js'
 import {bandSpans} from './architecture-band-index.js'
 import {pavilionRanges} from './architecture-pavilion-plan.js'
 import {shedSpans} from './coastal-boatshed-plan.js'
@@ -56,7 +57,8 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const estates=applyRanges(estateRanges[i+'_'+j],i,j,p,n,size,plazas,true)
   const openings=applyRanges(streetRanges[i+'_'+j],i,j,p,n,size,estates,true)
   const bands=applyRanges(bandSpans[i+'_'+j],i,j,p,n,size,openings,true)
-  const pavilions=applyRanges(pavilionRanges(i,j,bands),i,j,p,n,size,bands)
+  const measured=applyRanges(ringSpans[i+'_'+j],i,j,p,n,size,bands,true)
+  const pavilions=applyRanges(pavilionRanges(i,j,measured),i,j,p,n,size,measured)
   const sheds=applyRanges(shedSpans(i,j,pavilions),i,j,p,n,size,pavilions)
   const rows=applyRanges(rowRanges[i+'_'+j],i,j,p,n,size,sheds,true)
   const warehouses=applyRanges(warehouseRanges[i+'_'+j],i,j,p,n,size,rows,true)

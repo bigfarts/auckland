@@ -144,7 +144,9 @@ for(const [id,road,route,kinds,ref] of probes){
   routes.push([id,way])
   if(id===3704262){
     assert(!surveyedYard(world,m,{...q.f,garage:null}))
-    routes.push([id,[start,...[[.57,-2.47],[3.19,-.59]].map(xy)]])
+    routes.push([id,[start,...[[.57,-2.47],[3.19,-.59],[3.22,.9]].map(xy)]])
+    // Round the corrected street corner inside the old roof outline.
+    routes.push([id,[start,...[[.57,-2.47],[.54,.47],[.52,3.17]].map(xy)]])
     routes.push([id,[start,...[[-2.08,-2.06],[-2.78,10.53],[-3.03,19.42]].map(xy)]])
   }
   if(id===-156254832326){

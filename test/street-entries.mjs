@@ -29,7 +29,7 @@ function* triangles(b,e,y){
     yield {name,l,r,a,c,d,h}
   }
 }
-const checks=[[3704262,-8965,-564,5.62,.02],[3728264,-9169,-504,4.6,.76]]
+const checks=[[3704262,-8965,-564,4.31,.02],[3728264,-9169,-504,4.6,.76]]
 for(const [id,x,z,u,y]of checks){
  area(x,z,180)
  const m=[...world.houses(x,z,42)].find(q=>q.id===id)
@@ -53,7 +53,12 @@ for(const [id,x,z,u,y]of checks){
  const s=stepPlan(world,m,f)
  const at=(t,z)=>[e.x+e.nz*t+e.nx*z,e.z-e.nx*t+e.nz*z]
  assert(near(s.y,y)&&near(s.x+e.w*.5,u)&&!s.canopy)
- assert(s.count>0&&s.rise>0&&s.rise<.2)
+ if(reading.garage){
+  const explicit=entryPositions(world,m,lines,e,candidate,garage,f.period,f.neighbours)
+  assert(!explicit.door?.observed)
+  assert(s.count===0&&s.rise===0)
+  assert(Math.abs(base+y-world.terrain(...at(u,s.depth+.18))-.161)<.105)
+ }else assert(s.count>0&&s.rise>0&&s.rise<.2)
  for(let n=0;n<=s.count;n++){
   const d=n?s.depth+s.run*(n-.5):s.depth*.5
   assert(near(stoopHeight(world,m,...at(u,d)),base+y-s.rise*n))
@@ -98,7 +103,7 @@ for(const [id,x,z,u,y]of checks){
   for(const rail of rails)assert(tr.some(t=>t.name==='paint'&&near((t.a+t.c)*.5,rail*.01)&&
     near(t.l,l*.01-.046)&&near(t.r,r*.01+.046)&&t.h<0))
   if(reading.canopy){
-   assert(tr.some(t=>near(t.l,4.82)&&near(t.r,6.49)&&near(t.a,2.39)&&near(t.c,2.85)&&near(t.d,.79)))
+   assert(tr.some(t=>near(t.l,3.51)&&near(t.r,5.18)&&near(t.a,2.39)&&near(t.c,2.85)&&near(t.d,.79)))
   }
   const returnWall=sides.find(q=>q.visible)
   if(returnWall){
@@ -116,26 +121,26 @@ for(const [id,x,z,u,y]of checks){
      near((t.c+t.a)*.5,y*.01+.121)&&near(t.r-t.l,.216)&&t.d>.17))
   }
   if(reading.sheet){
-   const panels=tr.filter(t=>t.name==='plaster'&&t.d>.25&&t.d<.392)
-   assert(panels.some(t=>near(t.r,5.68)&&near(t.a,2.85)&&near(t.c,3.641)))
-   assert(panels.some(t=>near(t.l,5.68)&&near(t.a,3.659)&&t.c>5.55))
+   const panels=tr.filter(t=>t.name==='plaster'&&near(t.d,.47))
+   assert(panels.some(t=>near(t.r,4.37)&&near(t.a,2.85)&&near(t.c,3.641)))
+   assert(panels.some(t=>near(t.l,4.37)&&near(t.a,3.659)&&t.c>5.55))
    if(!level){
-    for(const x of [1.44,1.66])assert(tr.some(t=>t.name==='archSign'&&
+    for(const x of [.13,.35])assert(tr.some(t=>t.name==='archSign'&&
       Math.abs(t.l-x)<.05&&Math.abs(t.a-2.19)<.055&&t.d>.16))
-    const [a,c]=at(1.55,.211)
+    const [a,c]=at(.24,.211)
     assert(b.canopyLights.some(([x,z,height])=>Math.hypot(x-a,z-c)<.01&&near(height-base,2.186)))
    }
   }
   if(reading.garage){
-   assert(near(garage.t+e.w*.5,3.22)&&near(garage.w,2.68)&&near(garage.y+garage.height,1.92))
-   const panels=tr.filter(t=>near(t.l,1.926)&&near(t.r,4.514)&&t.c-t.a>.4&&
+   assert(near(garage.t+e.w*.5,1.91)&&near(garage.w,2.68)&&near(garage.y+garage.height,1.92))
+   const panels=tr.filter(t=>near(t.l,.616)&&near(t.r,3.204)&&t.c-t.a>.4&&
      t.d>-.205&&t.h<-.19)
    assert(panels.length>=(level?2:8))
    assert(Math.abs(Math.min(...panels.map(t=>t.a))-garage.y)<.02)
    assert(Math.abs(Math.max(...panels.map(t=>t.c))-1.92)<.03)
    // Exclude the sloping concrete apron up to the 43 mm sill lip.
    assert(!tr.some(t=>['siding','homeBrick','plaster','housePane'].includes(t.name)&&
-     t.r>1.93&&t.l<4.51&&t.a<1.89&&t.c>garage.y+.055&&t.h>-.185&&t.d<.18))
+     t.r>.62&&t.l<3.20&&t.a<1.89&&t.c>garage.y+.055&&t.h>-.185&&t.d<.18))
   }
  }
 }
