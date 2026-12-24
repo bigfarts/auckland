@@ -91,19 +91,23 @@ export function elbow(g,base,knuckle,end,width,c,reach){
 function extension(g,base,knot,end,dir,width,length){
   const shaft=end.clone().sub(base)
   if(shaft.lengthSq()<.0001)return
-  const head=shaft.normalize()
-  const axis=move(head,dir,.72).normalize()
+  // Carry the stem frame along its own tangent through the last bend.
+  // A fixed frame would pinch the wood as a shoot turns into the light.
+  const head=knot?knot.clone().sub(base).normalize():shaft.normalize()
+  const middle=move(head,dir).normalize()
   const side=axisFor(head,base.z*4.37)
   let prior
   for(let j=knot?0:1;j<=2;j++){
     const a=j===2?end:j===1&&knot?knot:base
-    const r=width*(j===2?.768:j===1&&knot?.718:1)
+    const r=width*(j===2?.667:j===1&&knot?.817:1)
+    const tangent=j===2?dir:j&&knot?middle:head
+    side.addScaledVector(tangent,-side.dot(tangent)).normalize()
     const start=g.p.length/3
     for(let i=0;i<3;i++){
       const p=move(a,side,r)
-      const n=move(side,j===2?axis:head,j===2?.196:.056).normalize()
+      const n=move(side,tangent,j===2?.196:.056).normalize()
       g.vertex(p,n,j===2?bud:twig,i/3,j===2?-11:.318+j*.19,.843+.057*j)
-      side.applyAxisAngle(head,tau/3)
+      side.applyAxisAngle(tangent,tau/3)
     }
     if(prior!==undefined)for(let i=0;i<3;i++){
       const m=(i+1)%3
@@ -111,7 +115,7 @@ function extension(g,base,knot,end,dir,width,length){
     }
     prior=start
   }
-  const tip=g.vertex(move(end,axis,length),axis,bud,.5,-10.98,1)
+  const tip=g.vertex(move(end,dir,length),dir,bud,.5,-10.98,1)
   g.i.push(prior,prior+1,tip,prior+1,prior+2,tip,prior+2,prior,tip)
 }
 
@@ -176,15 +180,20 @@ export function winterTwigs(g,model,level,rings){
     // so each reduced shoot is continuous all the way to its bud.
     const lateral=jitterSeed(16747+model.cfg.seed),side=jitterSeed(6241+model.cfg.seed)
     const habit=jitterSeed(12898+model.cfg.seed)
-    for(const {p,reach,spray,outward,knuckle} of model.tips){
-      const span=radius*rnd(.0063,.0096)
-      const length=rnd(.018,.032)
+    for(const {p,reach,spray,knuckle} of model.tips){
+      // The carrier from scaffoldTree ends at a 4.1 mm radius. Keep
+      // its next internode close to that section, with a small swelling
+      // at the collar. A thick new leader makes the silhouette jagged.
+      const span=radius*rnd(.00414,.00506)
+      const length=rnd(.014,.024)
       // Opposite faces of a live shoot catch different amounts of
       // light. Guide each new leader around a small node, then lift it
       // towards the sky. The first internode already bears the leaves.
-      const shoulder=axisFor(outward,habit(0,tau))
-      const dir=move(spray.v,shoulder,habit(.126,.574))
-      dir.y+=habit(-.067,.634)
+      const growth=p.clone().sub(knuckle).normalize()
+      const leader=reach.clone().sub(p).normalize()
+      const shoulder=axisFor(growth,habit(0,tau))
+      const dir=move(leader,spray.v,.414).addScaledVector(shoulder,habit(.121,.516))
+      dir.y+=habit(-.057,.464)
       dir.normalize()
       const end=move(reach,dir,spray.r*rnd(.287,.561))
       const second=rnd()<.711,third=rnd()<.706
@@ -192,26 +201,26 @@ export function winterTwigs(g,model,level,rings){
         extension(g,p,reach,end,dir,span,length)
         const ring=rings.get(p)
         const start=node(knuckle,ring,p,lateral(.553,.947))
-        const direction=move(shoulder,outward,lateral(.437,1.214)).normalize()
+        const direction=move(shoulder,growth,lateral(.841,1.917)).normalize()
         const size=lateral(.241,.678)*spray.r
         const tip=move(start,direction,size)
         tip.y+=lateral(.041,.312)*size
         if(size>.233){
-          const knot=move(between(start,tip,.513),outward,size*.117)
+          const knot=move(between(start,tip,.513),growth,size*.081)
           knot.y-=size*.073
           elbow(g,start,knot,tip,span*1.268,twig)
         }else taper(g,start,tip,span*1.079,twig)
         if(second){
           const internode=node(knuckle,ring,p,lateral(.071,.487))
-          const v=shoulder.clone().applyAxisAngle(outward,2.3999)
-          v.addScaledVector(outward,lateral(.333,1.269)).normalize()
-          v.y+=lateral(.079,.416)
+          const v=shoulder.clone().applyAxisAngle(growth,2.3999)
+          v.addScaledVector(growth,lateral(.82,1.976)).normalize()
+          v.y+=lateral(.048,.288)
           const q=move(internode,v,lateral(.239,.571)*spray.r)
           if(ring){
-            const join=move(between(internode,q,.467),outward,side(.037,.121)*spray.r)
+            const join=move(between(internode,q,.467),growth,side(.027,.078)*spray.r)
             join.y-=spray.r*side(.028,.081)
             elbow(g,internode,join,q,span*1.326,twig)
-            const d=move(outward,direction,-.529).normalize()
+            const d=move(growth,direction,-.496).normalize()
             const tip=move(join,d,spray.r*side(.226,.454))
             tip.y+=spray.r*.111
             taper(g,join,tip,span*.918,twig)
@@ -224,7 +233,7 @@ export function winterTwigs(g,model,level,rings){
       }else{
         // The same leader, lower lateral and leaf-bearing internode
         // define the silhouette of the reduced dormant shoot.
-        const arm=move(shoulder,outward,.894).normalize()
+        const arm=move(shoulder,growth,1.341).normalize()
         arm.y+=.17
         const joint=between(knuckle,p,.402)
         const side=move(joint,arm,spray.r*(.439+.19*Math.sin(reach.x*6.7)))

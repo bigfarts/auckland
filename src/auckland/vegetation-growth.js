@@ -317,7 +317,7 @@ function fineTwig({path,r,phase,terminal},curved){
     if(span<=threshold)return
     const t=.477+.079*Math.cos(bearing*2.182)
     const turn=axisFor(to.clone().sub(from).normalize(),bearing)
-    p.push(move(between(from,to,t),turn,Math.min(.071,.09*span)))
+    p.push(move(between(from,to,t),turn,Math.min(.049,.051*span)))
     width.push(r0+(r1-r0)*Math.sqrt(t))
   }
   bend(a,b,lower,mid,terminal ? .336 : .265,phase)
