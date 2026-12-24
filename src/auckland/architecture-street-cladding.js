@@ -82,10 +82,22 @@ export function sideFinish(sides,e,base){
 // Keep an inferred entrance and its landing clear of the measured glass.
 // The same wall test applies again if a recorded entrance or garage was
 // fitted later. Those take priority over a conflicting window row.
-export function windowBlocksEntry(sides,e,t,width){
+export function windowBlocksEntry(sides,e,t,width=1.628){
   const windows=face(sides,e.x,e.z,e.u,e.v,.002)?.ground
   const x=t+e.w*.5,d=width*.5+.14
   return windows?.some(([l,r])=>l*.01<x+d&&r*.01>x-d)
+}
+
+// A step can clear the glass while a wider landing crosses the jamb.
+// Keep the full door span. A conflicting fixed door wins over this row.
+export function windowLanding(sides,e,x,l,r){
+  const slots=face(sides,e.x,e.z,e.u,e.v,.002)?.ground
+  if(slots&&!windowBlocksEntry(sides,e,x))for(const [a,b] of slots){
+    const left=a*.01-e.w*.5,right=b*.01-e.w*.5
+    if(left>x)r=Math.min(r,left-.14)
+    else l=Math.max(l,right+.14)
+  }
+  return [l,r]
 }
 
 // A trace describes a complete window row. If an updated roof, basement,
@@ -99,7 +111,10 @@ export function measuredWindows(p,e,floor,high,grade,detail,lower=false){
     const x=(left+right)*.005-e.w*.5,w=(right-left)*.01,d=w*.5+.176
     const bottom=sill*.01,top=Math.min(head*.01,high-.181)
     const ground=Math.max(grade(x-d,.148),grade(x,.127),grade(x+d,.148))
-    if(Math.abs(x)+w*.5>e.w*.5-.17||bottom<Math.max(floor+.255,ground+.669)||
+    // A surveyed low sill can sit just above the slab. The casing and
+    // drip must clear the base of the wall and the highest ground sample.
+    const limit=lower?Math.max(floor+.08,ground+.37):Math.max(floor+.255,ground+.669)
+    if(Math.abs(x)+w*.5>e.w*.5-.17||bottom<limit||
        top-bottom<.55||head*.01-top>.215||high-head*.01>1.12||rails.some(t=>t*.01>top-.12))return
     const panes=[0,...posts.map(t=>(t-left)/(right-left)),1]
     const win={x,y:(bottom+top)*.5,w,h:top-bottom,l:x-w*.5-.046,r:x+w*.5+.046,

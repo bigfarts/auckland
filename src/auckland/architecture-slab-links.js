@@ -1,0 +1,95 @@
+// A broad private pad and a narrower public crossing may have different
+// centre lines. Positions use the garage wall's normalised starting point,
+// metres along the wall, metres outward and the slab's half-width.
+// See scripts/auckland/laser-approaches.md for measured and inferred parts.
+import {structureStamp,laneStamp} from './architecture-plan-stamp.js'
+import {hasEntry} from './architecture-entrances.js'
+import {entryPositions} from './architecture-threshold.js'
+import {sealDistance} from './road-footprint.js'
+import {trunkInPath} from './vegetation-measured.js'
+
+const plans=new Map([
+  [-886342452,{
+    stamp:517196952,road:460290607,lane:2092126189,
+    front:0,door:-.96,garage:[0,6.13,4.78],
+    pad:[15.56,6.68,2.86],crossing:[17.55,6.14,12.92,1.48],link:[12.94,1.85],post:[15.6,8.04]
+  }],
+  [-1106729308,{
+    stamp:3583339694,road:460290613,lane:289306121,
+    front:5,door:-2.1,garage:[3,.52,4.52],
+    pad:[3.86,10.03,2.43],crossing:[3.87,9.54,16.18,2.36],link:[6.04,4.6],post:[7.13,9.74]
+  }],
+  [-1106771052,{
+    stamp:444559058,road:584509159,lane:2130348686,
+    front:13,door:1.23,garage:[1,-.43,4.03],
+    pad:[2.33,5.92,2.5],crossing:[1.64,5.47,12.28,2.09]
+  }]
+])
+
+function point(e,s,d){
+  return [e.x+s*e.nz+d*e.nx,e.z-s*e.nx+d*e.nz]
+}
+function opening(e,t,w){
+  return {t,w,x:e.cx+t*e.nz,z:e.cz-t*e.nx,nx:e.nx,nz:e.nz}
+}
+function slab(world,id,e,s,d,end,half,joined){
+  const [ax,az]=point(e,s,d)
+  const [bx,bz]=point(e,s,end)
+  if(!joined){
+    for(const t of [-half,0,half]){
+      const gap=sealDistance(world,bx+e.nz*t,bz-e.nx*t,3)
+      if(gap>-.06||gap< -1.55)return
+    }
+  }
+  if(trunkInPath(ax,az,bx,bz,half,world))return
+  for(let k=0;k<=end-d;k++){
+    if(world.blocked(ax+e.nx*k,az+e.nz*k,half,m=>m.id!==id))return
+  }
+  return {ax,az,bx,bz,half,drive:true,driveTone:1,fullPaving:true,joined,observed:true,slot:joined}
+}
+
+// A lane in the map, an explicit entrance or a failed grade check must
+// retain its existing geometry. Install the complete pair or neither.
+export function slabEntry(world,m,lines,f){
+  const p=plans.get(m.id)
+  if(!p||hasEntry(m)||p.stamp!==structureStamp(m.r)||m.r[6]!==1||!f.door||f.court||f.wing||f.units||
+    f.front!==lines[p.front]||f.near?.road.id!==p.road||laneStamp(f.near.road.r)!==p.lane)return
+  const [index,t,w]=p.garage,e=lines[index],front=f.front
+  if(!e||Math.abs(t)+w*.5+.21>e.w*.5)return
+  const {period,neighbours}=f
+  const preferred=opening(front,p.door,f.door.w)
+  const bay=opening(e,t,w)
+  const fit=entryPositions(world,m,lines,front,preferred,e===front?bay:null,period,neighbours)
+  if(fit.front!==front||!fit.door||Math.abs(fit.door.t-p.door)>.005)return
+  const wing=e===front?fit:entryPositions(world,m,lines,e,null,bay,period,neighbours)
+  if(wing.front!==e||!wing.garage||wing.garage.w!==w||Math.abs(wing.garage.t-t)>.005)return
+  const [s,end,half]=p.pad
+  const pad=slab(world,m.id,e,s,0,end,half,true)
+  const crossing=slab(world,m.id,e,...p.crossing,false)
+  if(!pad||!crossing||world.roadAt(pad.ax,pad.az,end,r=>r.k===21,true))return
+  const link=p.link&&point(e,...p.link)
+  if(link&&trunkInPath(fit.door.x,fit.door.z,...link,.57,world))return
+  if(wing!==fit)f.wing=wing
+  const post=p.post&&point(e,...p.post)
+  Object.assign(f,fit,{slab:{pad,crossing,link,post}})
+}
+
+// Only the public leg can cut a kerb. Keep the broader pad in all the
+// same paths used by terrain, planting, collisions and parked vehicles.
+export function slabLinks(q){
+  const {pad,crossing,link}=q.f.slab
+  const station=(x,z)=>(x-q.x)*q.tx+(z-q.z)*q.tz
+  const p=q.foot
+  q.drive={...crossing,t:station(crossing.ax,crossing.az)}
+  q.paths.push({...pad,t:station(pad.bx,pad.bz)})
+  if(!p)return
+  if(link){
+    const [bx,bz]=link
+    // The entrance walk joins the drive just past the last step.
+    p.ax=q.entry?.x??p.ax
+    p.az=q.entry?.z??p.az
+    Object.assign(p,{bx,bz,t:station(bx,bz),joined:true,slot:true})
+  }
+  p.driveTone=1
+  p.observed=true
+}

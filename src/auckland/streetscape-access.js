@@ -1,3 +1,4 @@
+import {slabLinks} from './architecture-slab-links.js'
 import {laneLinks} from './architecture-lane-aprons.js'
 import {directApron} from './architecture-garage-grade.js'
 // Reconcile building entrances and the footway at the road edge. These are
@@ -610,6 +611,7 @@ function sideDrive(world,edge,strip){
     const measured=spaceForDrive(world,edge,Math.sign(strip.t),strip.t)
     if(measured)return measured
   }
+  if(f.gardenFront)return
   return spaceForDrive(world,edge,sign)||(edge.lot&&spaceForDrive(world,edge,-sign))
 }
 function spaceForDrive(world,edge,sign,station){
@@ -805,7 +807,8 @@ function frontageAt(b,m,f,unit,lane=false){
   porchAccess(world,edge)
   if(lower)edge.foot.joined=true
   const strip=!past&&surveyedApron(world,edge)
-  if(!edge.observed){
+  if(f.slab)slabLinks(edge)
+  else if(!edge.observed){
     avoidStem(world,edge,edge.foot)
     avoidStem(world,edge,edge.drive)
     sharedApproach(world,edge)

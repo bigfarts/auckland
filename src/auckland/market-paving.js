@@ -12,7 +12,7 @@ const setts=settPaint(bearing,220)
 const tones=['#03c400','#05c400','#08c400','#07c400','#06c400']
 
 function marketSquare(sheet){
-  if(sheet?.i!==0||sheet.j!==-2)return false
+  if(sheet?.i!==0||sheet.j!==-2||!sheet.b||!sheet.a)return false
   const r=sheet.b.find(r=>r[0]===4034185)
   const site=r&&pavilionSurvey(r)
   return !!site?.awning&&sheet.a.some(a=>padStamp(a)===site.pad)&&

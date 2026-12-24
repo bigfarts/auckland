@@ -1,6 +1,7 @@
 // Correct an inferred bay only where a mapped private driveway ends at
 // one wall and the surface and aerial surveys agree. Never turn the
 // pedestrian entrance round to face the driveway on a return wing.
+import {slabEntry} from './architecture-slab-links.js'
 import bays from './architecture-driveway-data.js'
 import approaches from './architecture-entry-bays.js'
 import garageSides from './architecture-garage-data.js'
@@ -16,7 +17,11 @@ function opening(e,t,w){
 export function drivewayEntry(world,m,lines,f){
   const prior=bays.get(m.id)
   const record=prior||approaches.get(m.id)
-  if(!record||prior&&!f.garage||f.units||f.wing||f.court||f.service||hasEntry(m)||garageSides.has(m.id))return
+  if(!record){
+    if(m.id<0&&!garageSides.has(m.id))slabEntry(world,m,lines,f)
+    return
+  }
+  if(prior&&!f.garage||f.units||f.wing||f.court||f.service||hasEntry(m)||garageSides.has(m.id))return
   if(f.period!=='shed'&&!f.door)return
   // New, wider and moved apertures also require the original inference
   // to match. In particular, don't replace a subsequently surveyed bay.

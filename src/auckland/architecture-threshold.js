@@ -216,7 +216,7 @@ export function entryPositions(world,m,lines,front,preferred,existing,period,nei
   // into a projecting wing or a shed just beyond the top tread.
   const boxed=d=>world.blocked(d.x+d.nx*.722,d.z+d.nz*.722,.649)
   const glazing=preferred.inferred&&!bounds&&measuredSides(m)
-  const conflict=glazing&&first&&windowBlocksEntry(glazing,front,first.t,landingWidth)
+  const conflict=glazing&&first&&windowBlocksEntry(glazing,front,first.t)
   const retry=conflict||preferred.inferred&&first&&!hasEntry(m)&&boxed(first)
   if(first&&!retry&&first.head-first.y>=2.208)return {front,door:first,garage}
   let best=null,cost=Infinity
@@ -232,7 +232,7 @@ export function entryPositions(world,m,lines,front,preferred,existing,period,nei
     const n=clamp(Math.ceil((e.w-1.58)/.424),2,28)
     for(let j=0;j<=n;j++){
       const x=(j/n-.5)*(e.w-1.58),door=test(e,x,grade,blocked)
-      if(!door||glazing&&windowBlocksEntry(glazing,e,x,landingWidth))continue
+      if(!door||glazing&&windowBlocksEntry(glazing,e,x))continue
       const clearance=door.head-door.y
       if(clearance<(masked?1.933:1.978))continue
       if(retry&&own&&(Math.abs(x-preferred.t)>4.4||clearance<2.101||boxed(door)))continue

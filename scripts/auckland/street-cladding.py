@@ -227,6 +227,8 @@ def ground_windows(row, source, photos, frames, line, boxes):
     # The wall inferred under a roof overhang can have a different
     # origin and bearing to the archived outline. Project in metres,
     # retaining the opening width even when the archive includes a wing.
+    if line is None:
+        return verify_windows(row, source, photos, frames, boxes)
     observed = np.array(line, float).reshape(2, 2) * .1
     archive = np.array(row[6:10], float).reshape(2, 2) * .1
     axis = archive[1] - archive[0]

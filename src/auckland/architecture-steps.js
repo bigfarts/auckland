@@ -5,6 +5,7 @@ import {shade} from '../mesh.js'
 import {bridgeClearances} from './archive.js'
 import {clamp,noise} from './world.js'
 import {schoolBuilding} from './architecture-schools.js'
+import {measuredSides,windowLanding} from './architecture-street-cladding.js'
 import {porchLimits} from './architecture-opening-clearance.js'
 import {landingLimits} from './architecture-landing.js'
 import {frontage,dwelling} from './architecture-front.js'
@@ -194,6 +195,8 @@ function proposed(world,m,f,limit=Infinity,across=true){
     else l=Math.max(l,g.t+g.w*.5+.115)
   }
   if(f.neighbours)[l,r]=porchLimits(f,l,r)
+  const glazing=broad&&measuredSides(m)
+  if(glazing)[l,r]=windowLanding(glazing,e,x,l,r)
   const clearAt=setback(world,f)
   let available=Math.min(clearAt(x-.785),clearAt(x+.785),limit)
   const blocked=z=>world.blocked(door.x+e.nx*z,door.z+e.nz*z,.36,a=>a.id!==m.id)

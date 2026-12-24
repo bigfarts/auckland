@@ -12,7 +12,7 @@ import {courtWalls,courtPaving} from './architecture-entry-courts.js'
 import {axisGuide} from './streetscape-axis.js'
 import {trimGarden,hedgePost} from './streetscape-edges.js'
 import {picketBoard} from './streetscape-pickets.js'
-import {letterbox} from './streetscape-letterboxes.js'
+import {boxPlan,letterbox} from './streetscape-letterboxes.js'
 import {yardGate} from './streetscape-yard-gate.js'
 import {clamp,mix,noise,hash} from './world.js'
 import {dwelling,frontage} from './architecture-front.js'
@@ -83,6 +83,8 @@ function palette(b,e,f){
   }
   if(guide?.height)return {kind:'timber',h:guide.height,
     col:from(screens,key),key,legacy,steep,base}
+  // An open driveway or low measured hedge has no solid front screen.
+  if(f.f.slab)return {kind:'open',h:0,col:lead,key,legacy,steep,base}
   // Older sites with a substantial bank and space for a thick retaining
   // wall are the likeliest candidates for rough stonework.
   const width=guide?.length??f.f.front.w
@@ -540,6 +542,29 @@ export function frontSections(b,q,axis,lo,hi,span){
   return sections
 }
 
+// The clear strip beside the public crossing can start beyond the end of
+// the broader private slab. A circular clearance at that end would push
+// the box along the boundary, sometimes all the way to the next garden.
+function apronPost(b,q,style,paths,fixtures){
+  const [x,z]=q.f.slab.post
+  if(b.region.blocked(x,z,.34))return
+  for(const p of paths){
+    const u=x-p.ax,v=z-p.az,dx=p.bx-p.ax,dz=p.bz-p.az
+    const length=Math.hypot(dx,dz)
+    if(length<.01||Math.abs(u*dz-v*dx)>(p.half+.36)*length)continue
+    const t=(u*dx+v*dz)/length
+    if(t>-.62&&t<length+.62)return
+  }
+  const e=localEdge(b,x,z,-q.nz,q.nx)
+  const mount=boxPlan(0,e,q,style)
+  if(!mount)return
+  if(fixtures){
+    fixtures.push({kind:'letterbox',x:x-e.tz*mount.z,z:z+e.tx*mount.z,r:.361})
+    return
+  }
+  b.at(x,0,z,e.yaw,()=>letterbox(b,0,e,q,style,from(dark,style.key)))
+}
+
 function garden(b,q,peers,paths,all,out,fixtures,physical=false){
   const {x,z,nx,nz,rim,depth,m}=q
   if(m.id===4024200)return
@@ -554,6 +579,10 @@ function garden(b,q,peers,paths,all,out,fixtures,physical=false){
   if(!out&&!fixtures)gardenPath(b,q)
   if(unsuitable(b,X,Z,.17)||depth<rim+.515)return
   const style=palette(b,axis,q)
+  if(q.f.slab?.post&&style.kind==='open'){
+    if(!out&&(!b.level||fixtures))apronPost(b,q,style,paths,fixtures)
+    return
+  }
   const edge=extent(q,axis,peers,style)
   if(!edge)return
   if(out&&style.kind==='open')return

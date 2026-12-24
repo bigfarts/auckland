@@ -12,6 +12,7 @@ import {nativeRoofs} from './architecture-native.js'
 import {surveyTone} from './architecture-colour.js'
 import {appearanceFor} from './architecture-appearance.js'
 import {attachedHomes} from './architecture-attached-shell.js'
+import {terraceShade} from './architecture-terrace-shade.js'
 import {dwelling} from './architecture-front.js'
 import {commercialUse} from './architecture-retail-use.js'
 import {clamp,hash} from './world.js'
@@ -94,6 +95,7 @@ function building(b,m){
   // draw. Keep an improved roof tone from reseeding the door and trim.
   const original=colour!==fallback&&build===residence&&nativeRoofs[id]
   build(b,m,outline,lines,low,underside,original?fallback:colour)
+  if(kind===1&&b.level<2)terraceShade(b,m,lines,low)
 }
 export function homes(b){
   for(const m of b.region.houses(b.cx,b.cz,b.size*.5)){

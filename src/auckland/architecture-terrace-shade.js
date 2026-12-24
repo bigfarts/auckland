@@ -1,0 +1,39 @@
+// A louvred shade sits over an open patio. Treat the frame as a light
+// structure, separate from the house, with room to walk below the blades.
+import {structureStamp} from './architecture-plan-stamp.js'
+
+const shades=new Map([
+  // Structure, wall, along from/to, depth, top above datum, blade count
+  [-886342452,[517196952,4,9.94,15.77,3.08,2.59,29]]
+])
+
+export function terraceShade(b,m,lines,low){
+  const plan=shades.get(m.id)
+  if(!plan||plan[0]!==structureStamp(m.r))return
+  const [,index,a,c,d,h,n]=plan,e=lines[index]
+  if(!e||e.w<c)return
+  const w=c-a,x=e.x+e.nz*(a+c)*.5,z=e.z-e.nx*(a+c)*.5
+  const top=low+h,white=0xe6e6de,silver=0xbcbfba
+  b.at(x,top,z,e.yaw,()=>{
+    for(const side of [-1,1]){
+      const u=side*(w*.5-.095)
+      b.box(side*(w*.5-.043),-.081,d*.5,.086,.162,d,white,'paint')
+      const y=b.ground(x+e.nz*u+e.nx*(d-.094),z-e.nx*u+e.nz*(d-.094))-top
+      b.box(u,(y-.237)*.5,d-.094,.105,-y+.022,.105,white,'paint')
+      b.hit(u,d-.094,.109,.109)
+    }
+    for(const v of [.052,d-.053])b.box(0,-.083,v,w-.172,.166,.104,white,'paint')
+    if(b.level){
+      b.box(0,-.068,d*.5,w-.171,.05,d-.204,silver,'paint')
+      return
+    }
+    const step=(w-.172)/n
+    for(let j=0;j<n;j++){
+      const t=(j+.5-n*.5)*step
+      b.at(t,-.054,d*.5,0,()=>{
+        b.box(0,0,0,step*.887,.027,d-.202,silver,'metal')
+        b.box(-step*.399,.012,0,.016,.032,d-.202,white,'paint')
+      },0,-.294)
+    }
+  })
+}

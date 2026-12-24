@@ -10,6 +10,7 @@ import {corners,edges} from '../src/auckland/roofs.js'
 import {roofColour} from '../src/auckland/homes.js'
 import {finishes,residence} from '../src/auckland/architecture-residence.js'
 import {attachedHomes} from '../src/auckland/architecture-attached-shell.js'
+import {stepPlan} from '../src/auckland/architecture-steps.js'
 import {frontage} from '../src/auckland/architecture-front.js'
 import {measuredSides,sideFinish,measuredShell,measuredWindows,windowBlocksEntry} from '../src/auckland/architecture-street-cladding.js'
 import {observedFaces as streetCladding} from '../src/auckland/architecture-band-plan.js'
@@ -151,10 +152,16 @@ for(const [id,,i,j] of streetCladding){
       assert.equal(verify()?.length,slots.length)
       assert.equal(verify({...e,x:e.x+.1}),undefined)
       assert.equal(verify(e,1.5),undefined)
+      assert.equal(measuredWindows(p,e,slots[0][2]*.01-.04,2.82,()=>0,true,true),undefined)
       const centre=(slots[0][0]+slots[0][1])*.005-e.w*.5
       assert(windowBlocksEntry(walls,e,centre,1.1))
       assert(!windowBlocksEntry(walls,{...e,x:e.x+.1},centre,1.1))
-      if(layout?.door)assert(!windowBlocksEntry(walls,layout.front,layout.door.t,1.506))
+      if(layout?.door){
+        assert(!windowBlocksEntry(walls,layout.front,layout.door.t,1.628))
+        const steps=stepPlan(world,m,layout)
+        if(steps)assert(!windowBlocksEntry(walls,layout.front,(steps.l+steps.r)*.5,steps.r-steps.l-1e-5))
+      }
+      if(layout?.garage)assert(!windowBlocksEntry(walls,layout.front,layout.garage.t,layout.garage.w))
     }
     if(p.observedWindows?.windows){
       records.push([e,p.observedWindows.windows])
@@ -257,7 +264,7 @@ for(const page of pages){
   total.packed+=shell(outlook(raw).city)
 }
 console.log(total)
-assert(total.ground>=3)
+assert(total.ground>=6)
 assert(total.mixed&&total.split&&total.measured&&total.windows&&total.mullions&&total.rails)
 assert.equal(total.direct,total.faces-total.gables)
 assert.equal(total.packed,total.direct)
