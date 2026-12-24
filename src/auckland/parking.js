@@ -1,3 +1,4 @@
+import {shoulderConflict} from './streetscape-shoulder.js'
 // Street parking follows the actual sealed width, kerb side, garage
 // connections and signed restrictions. A candidate is keyed to survey
 // segment endpoints, never to worker, drawing distance or sheet order.
@@ -192,6 +193,7 @@ export function roadsideCars(b){
     if(!timed&&!candidate(e)||world.motorways?.ids.has(e.id))continue
     for(const p of timed?timedBays(e):slots(world,e)){
       if(Math.abs(p.x-b.cx)>near||Math.abs(p.z-b.cz)>near)continue
+      if(!p.timed&&shoulderConflict(p,halfLength(p.k)+.21))continue
       spots.set(p.uid,p)
     }
   }

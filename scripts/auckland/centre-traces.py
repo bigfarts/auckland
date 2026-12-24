@@ -135,13 +135,15 @@ def packet(clips, path, shapes, coverage):
         offset = round(distance[index[start]] * 1e6)
         data.extend(struct.pack("<hhII", x // 1200, z // 1200, h, offset))
     origin = np.rint((path.min(0) + path.max(0)) / 200).astype(int)
-    assert coverage and coverage[-1] < 65536
+    assert not coverage or coverage[-1] < 65536
     data.extend(struct.pack("<hhH", *origin, len(coverage)))
     data.extend(np.array(coverage, dtype="<u2").tobytes())
     for kind, q, *_ in shapes:
         local = q - origin * 2000
         assert np.max(abs(local)) < 32768
-        data.extend(struct.pack("<h", -4 if kind == "bar" else len(q)))
+        # Negative counts denote the secondary batch, whose drawing
+        # style depends on the layer (hatching or amber paint).
+        data.extend(struct.pack("<h", -len(q) if kind in ("bar", "amber") else len(q)))
         data.extend(local.astype("<i2").tobytes())
     return base64.b64encode(data).decode("ascii")
 

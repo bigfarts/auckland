@@ -1,3 +1,4 @@
+import {shoulderPaint} from './streetscape-shoulder.js'
 import {surveyedDivider} from './streetscape-centre-gaps.js'
 import {shoreCuts} from './shore-subdivide.js'
 import {outcrops} from './coastal-mesh.js'
@@ -421,13 +422,14 @@ export function raster(b,size,groundHeight=null){
     g.restore()
   }
   function lanes(){
-    const drawn=new Set()
+    const drawn=new Set(),sidePaint=new Set()
     g.lineCap='butt'
     for(const a of items){
       const {k,w,lanes,flags}=a
       if(k===1||region.motorways?.ids.has(a.id))continue
       if(k>6&&k!==16||k===6&&a.speed<61||flags&64)continue
       if(princeLane(a.id)||edenPaint(g,a))continue
+      if(k===4||k===5)shoulderPaint(g,a,sidePaint)
       const urban=flags&128
       const {pitch,count,median,single}=lanesAcross(w,lanes,flags,a.name)
       if(median>0){

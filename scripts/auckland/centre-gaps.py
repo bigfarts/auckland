@@ -40,24 +40,27 @@ def read(path):
     return base64.b64decode(path.read_bytes().split(b'"')[3])
 
 
-def roads():
+def roads(kinds=(5,), visit=None):
     raw = defaultdict(list)
     for i, page in enumerate(sorted((data / "sheets").glob("*.js"))):
         x, z = [int(a) * 1200 for a in page.stem.split("_")]
         b = gzip.decompress(read(page))
         count = struct.unpack_from("<I", b, 16)[0]
-        for r in json.loads(b[-count:])["r"]:
-            if r[1] == 5:
+        objects = json.loads(b[-count:])
+        if visit is not None:
+            visit(x, z, objects)
+        for r in objects["r"]:
+            if r[1] in kinds:
                 raw[r[0]].append([x, z, r])
         if i % 500 == 0:
             print("sheets", i, len(raw), flush=True)
     return raw
 
 
-def eligible(r):
+def eligible(r, kinds=(5,)):
     fid, k, w, lanes, flags, speed, name, path = r
     return (
-        k == 5
+        k in kinds
         and fid > 0
         and lanes == 2
         and 560 <= w <= 1430
@@ -69,10 +72,10 @@ def eligible(r):
     )
 
 
-def merge(clips):
+def merge(clips, kinds=(5,)):
     # Overlapping clips must form one directed chain with exact shared
     # vertices. Skip ambiguous crossings and incomplete sequences.
-    if not all(eligible(r) for x, z, r in clips):
+    if not all(eligible(r, kinds) for x, z, r in clips):
         return
     links = {}
     prev = {}
@@ -285,14 +288,14 @@ def strips(key):
         return list(zip(part.dataoffsets, part.databytecounts))
 
 
-def survey(way, gaps, margin=16.5):
-    mid, side, dist = frame(way, 0.15)
-    axis = np.arange(len(mid)) * 0.15 + 0.25
+def survey(way, gaps, margin=16.5, step=0.15, half=22):
+    mid, side, dist = frame(way, step)
+    axis = np.arange(len(mid)) * step + 0.25
     include = np.zeros(len(mid), bool)
     for a, b in gaps:
         include |= (axis >= a - margin) & (axis <= b + margin)
     sel = np.flatnonzero(include)
-    xy = mid[sel, None, :] + side[sel, None, :] * np.arange(-22, 23)[None, :, None] * 0.15
+    xy = mid[sel, None, :] + side[sel, None, :] * np.arange(-half, half + 1)[None, :, None] * 0.15
     x, z = xy[:, :, 0], xy[:, :, 1]
     sheets = (x // 480 + 1000 * ((z + 26400) // 720)).astype(int)
     for num in np.unique(sheets):

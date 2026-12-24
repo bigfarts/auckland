@@ -8,6 +8,13 @@ export function roadTrace(id){
   if(cache.has(id))return cache.get(id)
   const encoded=data[id]
   if(!encoded)return
+  const entry=decodeTrace(encoded)
+  if(cache.size>=128)cache.delete(cache.keys().next().value)
+  cache.set(id,entry)
+  return entry
+}
+
+export function decodeTrace(encoded){
   const s=atob(encoded)
   const words=new Int16Array(s.length/2)
   for(let i=0;i<words.length;i++)words[i]=s.charCodeAt(i*2)|(s.charCodeAt(i*2+1)<<8)
@@ -34,10 +41,7 @@ export function roadTrace(id){
     else bars.push(p)
     i=end
   }
-  const entry={parts,x,z,coverage,lines,bars}
-  if(cache.size>=128)cache.delete(cache.keys().next().value)
-  cache.set(id,entry)
-  return entry
+  return {parts,x,z,coverage,lines,bars}
 }
 
 export function tracePaint(g,trace,item,colour,local){

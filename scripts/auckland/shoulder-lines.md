@@ -1,0 +1,42 @@
+# Auckland shoulder and kerb measurements
+
+This pass follows 1,949 named two-way roads in the [Auckland Council 2024–25 urban orthophotos via LINZ](https://data.linz.govt.nz/layer/121752-auckland-0075m-urban-aerial-photos-2024-2025/), licensed under CC BY 4.0. Directed ways, class, width and eligibility come from the packed OpenStreetMap roads. The viewer already credits both sources. No photo tiles or online requests are added to the viewer.
+
+The sample includes 758.26 km of urban roads with two lanes and a speed tag up to 60 km/h. It covers ordinary class 5 ways at least 25 m long and class 4 ways at least 400 m long, with nominal widths from 7.38 to 14.30 m. Skip roundabouts, one-way roads, bridges, tunnels and ambiguous clip chains. Use the 15 cm overview at 30 cm stations to look across a 17.1 m strip.
+
+- **White lines** require a persistent narrow ridge over neutral asphalt on both sides. Follow the observed offset, allowing short worn patches. Keep gaps across turns and interruptions. Coloured fills, bicycle symbols and legal lane designations cannot be inferred from a white stripe alone.
+- **Amber marks** need repeated, locally bright yellow dashes with coherent spacing and lateral offset. Exclude inferred control approaches, bus cages and existing whole-way restrictions. A clipped trace needs three surviving dashes.
+- **Kerbs** require four parallel shoulder stripes with plausible spacing, independently visible kerbs on both sides in multiple 15 m bands and a consistent wider section. Only consider a full, single-sheet class 4 way with both inferred footpaths. Check the widened seal against buildings, separate walks, other roads, the original polygon topology and the eight-metre sheet collar. Taper into the former section at both ends. Preserve the directed path and lane count. Verify the lane and every affected 2 cm ring before applying the width and splices as one change. Stale edits leave the old road intact.
+
+The resulting 211,595-byte paint file covers 839 ways on 536 distinct street names, with 1,360 clip references. It holds 4,554 white sections totalling 169.55 km and 5,237 amber dashes totalling 5.10 km. Both projected and distant rendering use the same validated 5 cm points. Automatic kerb slots are checked across their full length against nearby strokes, leaving room to park outside a stripe where the space is sufficient. Timed and surveyed bays keep their existing logic. An empty road in a single photo does not imply a parking restriction.
+
+Only one width passes all the additional checks. Flat Bush School Road on way 132604887 has a median 13.65 m seal across 17 measured bands. Sixteen are within 0.52 m of the median. Its former 9.78 m width clipped a second shoulder stripe and placed the inferred footpaths inside the observed road. The fit keeps the existing centreline graph, which can be offset by about a metre. The contour remains a symmetric approximation and does not revise adjoining bridge decks, road grades or the traffic system.
+
+## Verification
+
+A separate native 7.5 cm check sampled one stroke midpoint per way, seeded at 44. Of 80 white sites, 79 had a strong narrow ridge within 19 cm. Of 70 amber sites, 69 had the expected colour and contrast within the same tolerance. One weak stripe and one partly obscured dash at a drain failed the check. The checks use the same survey at a different resolution and do not establish independent survey accuracy. Missing paint remains possible near tree cover, traffic, minor intersections, white concrete, weathered paint and outside the eligible ways.
+
+Use the Python packages in [the local line survey](centre-lines.md) plus Shapely 2. A cold cache needs about 1.2 GB of public TIFF ranges. Reuse the [collector cache](centre-traces.md) to avoid repeated requests. Omit `--fetch` for offline replay, or omit `--check` to regenerate both modules.
+
+```sh
+python3 scripts/auckland/shoulder-lines.py screens/collector-review --fetch --check
+python3 test/shoulder-lines.py
+node test/shoulder-lines.mjs
+node test/centre-traces.mjs
+node test/centre-gaps.mjs
+node test/parking-recesses.mjs
+node test/parking-cars.mjs
+node test/kerb-contact.mjs
+node test/footways.mjs
+node test/street-width-walks.mjs
+```
+
+## Street controls
+
+Coordinates are local NZTM offsets in metres, matching the browser. KartaView frames provide a street-level comparison. The more recent aerial controls the trace where paint differs.
+
+| Street | Local x, z | KartaView frame | Check |
+|---|---|---|---|
+| Flat Bush School Road | 14666.32, 13322.09 | 1300208493 | Four side stripes and space outside the outer pair |
+| Shelly Bay Road | 22656.40, 3411.37 | 372118441 | Single white shoulders and interruptions by side streets |
+| Selwyn Road | 16496.68, 4576.28 | 1318116113 | Yellow restrictions along part of the way with no new white edge stripe |

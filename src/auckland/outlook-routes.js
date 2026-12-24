@@ -1,3 +1,4 @@
+import {shoulderPaint} from './streetscape-shoulder.js'
 import {surveyedDivider} from './streetscape-centre-gaps.js'
 import {centrePaint} from './streetscape-centre.js'
 import {lanesAcross} from './streetscape-markings.js'
@@ -129,10 +130,11 @@ export function roadPage(raw,n,integrated=false){
     g.clip('evenodd')
     centrePaint(g,s.x,s.z)
     g.lineCap='butt'
-    const drawn=new Set()
+    const drawn=new Set(),shoulders=new Set()
     for(const [id,k,size,lanes,flags,speed,name,path] of roads){
       if(flags&64)continue
       const w=size*.01
+      if(k===4||k===5)shoulderPaint(g,{id,k,w,lanes,flags,speed,p:path,x:s.x,z:s.z},shoulders,true)
       const {count,pitch,median,single}=lanesAcross(w,lanes,flags,name,id)
       for(let j=1;j<count;j++){
         const centre=!single&&j*2===count
