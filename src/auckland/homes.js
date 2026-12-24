@@ -19,6 +19,7 @@ import {clamp,hash} from './world.js'
 import {commercial} from './architecture-commercial.js'
 import {localShopfronts} from './architecture-mall.js'
 import {sharedFurniture} from './architecture-public-furniture.js'
+import {courtRoofs} from './architecture-court-roofs.js'
 import {outdoorBasins} from './architecture-basins.js'
 import {edges,corners,roof} from './roofs.js'
 
@@ -95,6 +96,7 @@ function building(b,m){
   // draw. Keep an improved roof tone from reseeding the door and trim.
   const original=colour!==fallback&&build===residence&&nativeRoofs[id]
   build(b,m,outline,lines,low,underside,original?fallback:colour)
+  if(r[11]?.length)courtRoofs(b,m)
   if(kind===1&&b.level<2)terraceShade(b,m,lines,low)
 }
 export function homes(b){

@@ -30,11 +30,20 @@ export function surveyRoof(m){
   const {s}=m,[,vertices,indices,planes]=data
   // Plan coordinates use integer millimetres relative to the sheet.
   // Vertical coordinates are absolute centimetres in NZVD2016.
-  let g=0,tx=1,tz=0,span=0
+  let tx=1,tz=0,span=0
   for(let i=0,j=r[1].length-2;i<r[1].length;j=i,i+=2){
     const x=r[1][i]-r[1][j],z=r[1][i+1]-r[1][j+1],w=Math.hypot(x,z)
     if(w>span){tx=x/w;tz=z/w;span=w}
   }
+  const roof=surfaceFacets(s,vertices,indices,tx,tz,planes)
+  cache.set(r,roof)
+  return roof
+}
+
+// The same packed vertices can describe a separate roof over a light
+// well. Without extra recorded gradients, use the face normals directly.
+export function surfaceFacets(s,vertices,indices,tx,tz,planes){
+  let g=0
   const pts=[],keys=[],open=new Map(),steps=[],faces=[],seams=[]
   for(let i=0;i<vertices.length;i+=3){
     pts.push([s.x+vertices[i]*.001,vertices[i+2]*.01,s.z+vertices[i+1]*.001])
@@ -48,8 +57,8 @@ export function surveyRoof(m){
     const dz=((c[1]-a[1])*u-(b[1]-a[1])*w)/det
     // Preserve the measured sheet direction on each plane, including
     // narrow triangles where rounding a single vertex changes the normal.
-    if(planes[g+3]===i)g+=3
-    const gx=planes[g+1]*.0001,gz=planes[g+2]*.0001
+    if(planes?.[g+3]===i)g+=3
+    const gx=planes?planes[g+1]*.0001:dx,gz=planes?planes[g+2]*.0001:dz
     const f={a,b,c,dx,dz,det,gx,gz}
     faces.push(f)
     for(let j=0;j<3;j++){
@@ -105,9 +114,7 @@ export function surveyRoof(m){
       ...edge(e.x+a*e.nz,e.z-a*e.nx,e.x+b*e.nz,e.z-b*e.nx,y0,y1),a,b
     }))
   }
-  const roof={height,runs,faces,steps,seams,origin:pts[0],tx,tz}
-  cache.set(r,roof)
-  return roof
+  return {height,runs,faces,steps,seams,origin:pts[0],tx,tz,points:pts}
 }
 
 // Only upper walls between two roof faces belong to this pass.

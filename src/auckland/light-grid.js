@@ -1,5 +1,6 @@
 // Rasterise the survey to Albedo+opacity cells in WASM memory. Heights
 // are NZVD metres. Grid columns are x+z*n; the vertical stride is n*n.
+import {courtSurfaces} from './architecture-court-roofs.js'
 import {surveyRoof} from './architecture-roof-survey.js'
 import {appearanceFor} from './architecture-appearance.js'
 import {surveyTone} from './architecture-colour.js'
@@ -174,6 +175,18 @@ export function lightGrid(region,grid,options,wide,centre,day=46){
       continue
     }
     polygon(s.x,s.z,.1,[path,...holes],block(low,y))
+    // A measured canopy occupies one cell vertically, leaving the
+    // courtyard underneath open to side light and pedestrians.
+    if(holes.length)for(const court of courtSurfaces(m)??[]){
+      const paint=colour(court.colour,.91)
+      for(const {a,b,c,dx,dz} of court.roof.faces){
+        polygon(0,0,1,[[a[0],a[2],b[0],b[2],c[0],c[2]]],index=>{
+          const x=x0+(index%n+.5)*step,z=z0+(Math.floor(index/n)+.5)*step
+          const k=id(a[1]+(x-a[0])*dx+(z-a[2])*dz)
+          if(k>levels[index]&&k<h)grid[index+k*N]=paint
+        })
+      }
+    }
     for(const [rise,layer] of layers)polygon(s.x,s.z,.1,[layer],block(y,id(ground+rise*.1)))
   }
   for(const v of campusShelters){

@@ -19,6 +19,8 @@ import {serviceOutlook} from './architecture-service-far.js'
 import {recoverRoof} from './architecture-recovery.js'
 import {oldEnvelopes,correctedBlocks} from './architecture-recovery-far.js'
 import {obsoleteShapes,shapeHash} from './architecture-clearance.js'
+import {courts} from './architecture-court-roof-data.js'
+import {courtRoofs,packedCourtRoofs} from './architecture-court-roofs.js'
 import {oldFolds} from './architecture-fold-plan.js'
 import {surveyBuildings,registeredBuildings} from './architecture-registration.js'
 import {pakurangaRanges} from './terrain-pakuranga-survey.js'
@@ -302,6 +304,7 @@ function building(b,s,r){
     hallRoof(b,m,cover,voids,lines,base+wall,summit,museum?0:shape,museum?0x777778:tint,0,outline)
   finishNativeRoof(id,firstRoof,b.vertices,b.colour,b.uv)
   b.mode=solid
+  if(holes.length)courtRoofs(b,m)
   if(bands)closeBands(b,height,p.body)
   if(tiers)closeTier(b,height,base,p)
   if(height.nursery)return rooftop(b,m,lines,outline,voids,height,[],base,p,true)
@@ -389,6 +392,7 @@ function unpack(i,j,b){
   if(b.byteLength!==8+n*16+len)throw Error('Invalid roof data')
   const stations=stationSheet(i,j)
   const sites=monumentSheet(i,j)
+  const covers=courts[i+'_'+j]
   if(!n&&!stations&&!sites)return null
   const p=b.subarray(8)
   const s=new Int8Array(p.buffer,p.byteOffset,p.length)
@@ -408,7 +412,7 @@ function unpack(i,j,b){
   const flyover=j===5&&(i===8||i===9)
   const taurarua=i===3&&j===-1
   let extra
-  if(roofs||flyover||taurarua||stations||sites){
+  if(roofs||flyover||taurarua||stations||sites||covers){
     const delta=new Envelope()
     const sheet={x:1200*i,z:1200*j}
     if(roofs)for(const q of roofs){
@@ -430,6 +434,10 @@ function unpack(i,j,b){
     if(sites){
       delta.mode=solid
       distantMonuments(delta,sites)
+    }
+    if(covers){
+      delta.mode=solid
+      packedCourtRoofs(delta,covers,sheet,p,n,len,rows)
     }
     extra=delta.finish()
   }
