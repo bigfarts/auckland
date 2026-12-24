@@ -2,6 +2,7 @@
 // direct skyline and packed AKV2 pages. Each consumer decodes the sheet
 // it has loaded. The two representations have independent geometry stamps.
 import {interiorPages} from './architecture-interior-data.js'
+import {stepTones,stepPages} from './architecture-step-colour-data.js'
 import {tonePages} from './architecture-colour-data.js'
 import {structureStamp} from './architecture-plan-stamp.js'
 import {shapeHash} from './architecture-clearance.js'
@@ -76,21 +77,46 @@ export function surveyTone(r,s,skyline=false){
   if(q&&matches(r,q.plan,interiorPlan,skyline))return q.tone
 }
 
+// A changed setback can exchange the dark and light regions of a
+// stepped roof. Include its actual contour and both heights in the key.
+export function stepStamp(r){
+  let h=interiorPlan(r)
+  const add=v=>{h=Math.imul(h^v,16777619)}
+  add(r[3]);add(r[4]);add(r[8])
+  for(const [height,ring] of r[10]||[]){
+    add(height)
+    for(const v of ring)add(v)
+  }
+  return h>>>0
+}
+
+export function stepTone(r,h,colour){
+  const q=stepTones[r[0]]
+  if(q&&q[1]===colour&&r[10]?.length===1&&stepStamp(r)===q[0]){
+    if(!h)return q[2]
+    if(Math.abs(h*10-r[10][0][0])<.001)return q[3]
+  }
+  return colour
+}
+
 export function finishPackedTones(i,j,p,n,size,colour,replaced){
   const key=i+'_'+j
   apply(tonePages[key],p,n,size,colour,replaced,shapeHash)
   apply(interiorPages[key],p,n,size,colour,replaced,interiorShape)
+  const stepped=stepPages[key]
+  if(stepped)apply(stepped,p,n,size,colour,replaced,interiorShape,stepped[2])
 }
 
-function apply(page,p,n,size,colour,replaced,digest){
+function apply(page,p,n,size,colour,replaced,digest,spans){
   if(!page||n!==page[0]||size!==page[1])return
-  for(const {first,count,shape,tone} of records(page).values()){
+  for(const {first,count,shape,tone,prior} of spans||records(page).values()){
     const end=first+count
     if(end>n||replaced?.some(row=>row.first<end&&row.end>first))continue
     if(digest(p,n,first,count)!==shape)continue
     for(let k=first;k<end;k++){
       const j=k*4
       if((colour[j+3]&31)!==19)continue
+      if(prior!=null&&(colour[j]<<16|colour[j+1]<<8|colour[j+2])!==prior)continue
       colour[j]=tone>>16
       colour[j+1]=tone>>8&255
       colour[j+2]=tone

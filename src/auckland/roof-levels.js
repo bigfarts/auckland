@@ -1,6 +1,7 @@
 // A low commercial roof and an attached taller wing can look like a
 // single broad hip when sampled as one height range. Restore both levels
 // only on independently matched walking sheets and historical silhouettes.
+import {warehouseRanges} from './architecture-warehouse-data.js'
 import {roofPages as generated} from './roof-levels-data.js'
 import {pakurangaRoof} from './roof-pakuranga.js'
 import {shapeHash} from './architecture-clearance.js'
@@ -17,10 +18,16 @@ export function roofIdentity(r){
 }
 
 export function applyRoofLevels(i,j,buildings){
-  const page=roofPages[i+'_'+j]
-  if(!page)return
+  const key=i+'_'+j,page=roofPages[key],wings=warehouseRanges[key]
+  if(!page&&!wings)return
   const updates=new Map()
-  for(let k=2;k<page.length;k++)updates.set(page[k][0],page[k])
+  if(page)for(let k=2;k<page.length;k++)updates.set(page[k][0],page[k])
+  // Reuse the upper contours already registered on the skyline.
+  // The fifth range field identifies the unchanged walking record.
+  if(wings)for(let k=2;k<wings.length;k++){
+    const [,,,shape,source]=wings[k],id=shape[0]
+    if(!updates.has(id))updates.set(id,[id,source,null,0,0,0,shape])
+  }
   for(const r of buildings){
     const change=updates.get(r[0])
     if(!change||r[10]?.length||r[11]?.length||r[12]?.length||r[14]?.length||
@@ -54,10 +61,11 @@ export function coverTypes(sheet,r){
 
 export function splitLevel(sheet,row){
   if(!sheet||!row[10]?.length||row[8])return false
-  const page=roofPages[sheet.x/1200+'_'+sheet.z/1200]
-  return page?.some((entry,k)=>k>1&&entry[0]===row[0]&&entry[6]?.[3]===row[3]&&
-    entry[6][10].length===row[10].length&&
-    entry[6][10].every(([h],i)=>h===row[10][i][0]))
+  const key=sheet.x/1200+'_'+sheet.z/1200
+  const same=q=>q?.[0]===row[0]&&q[3]===row[3]&&q[10].length===row[10].length&&
+    q[10].every(([h],i)=>h===row[10][i][0])
+  return roofPages[key]?.some((entry,k)=>k>1&&same(entry[6]))||
+    warehouseRanges[key]?.some((entry,k)=>k>1&&same(entry[3]))
 }
 
 // The source worker appends all replacement spans in one batch. If a

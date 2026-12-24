@@ -1,6 +1,7 @@
 // A short, freestanding letterbox wall, concrete landing and flat steel
 // handrail. Work in the door's own elevation to preserve registration
 // across the housing, boundary, shadow and pedestrian passes.
+import {gateScreens} from './architecture-entry-gates.js'
 import {veneerUV} from './architecture-veneer.js'
 import {hash} from './world-math.js'
 
@@ -97,6 +98,7 @@ function planting(b,s,grade){
 export function entryMasonry(b,p,s,grade){
   if(b.level>1)return
   letterWall(b,p,s,grade)
+  if(s.court.gate)return gateScreens(b,s,grade)
   handrail(b,s)
   planting(b,s,grade)
 }

@@ -2,14 +2,13 @@
 // only test results. Geometry comes from the exact same unpacked archive.
 import {gunzipSync} from '../../vendor/three/fflate.module.js'
 import {structureStamp} from '../auckland/architecture-plan-stamp.js'
-import {registeredWalls} from '../auckland/architecture-band-plan.js'
-import {bandPages} from '../auckland/architecture-band-data.js'
-import {streetCladding} from '../auckland/architecture-street-cladding-data.js'
+import {observedFaces} from '../auckland/architecture-band-plan.js'
+import {bandPages} from '../auckland/architecture-band-index.js'
 
 const states=['sparse','low','mixed','volume','edges']
 const matches=['unknown','invalid','different','close']
 const shapes=['modelled','fitted','stepped']
-const wallTable=new Map(streetCladding.map(registeredWalls).map(([id,stamp,,,,rows])=>[id,{
+const wallTable=new Map(observedFaces.map(([id,stamp,,,,rows])=>[id,{
   stamp,walls:rows.length,windows:rows.reduce((n,a)=>n+(a[5]?.length||0),0)
 }]))
 for(const page of Object.values(bandPages))for(const plan of page.plans){

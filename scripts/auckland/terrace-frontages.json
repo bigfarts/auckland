@@ -1,0 +1,972 @@
+{
+  "ids": [
+    -827802897,
+    -1123767390,
+    -1123767389,
+    -1123767388,
+    -1123767387
+  ],
+  "sheet": "-8_-6",
+  "tile": "BA31_2832",
+  "sequence": 3315465,
+  "date": "2020-11-25",
+  "source": "https://kartaview.org/details/3315465/12",
+  "attribution": "KartaView contributor 40982 and Grab, CC BY-SA 4.0",
+  "terms": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "credit": "Numerical observations adapted from processed public KartaView photos. Auckland 2024 classified returns CL2_BA31_2024_1000_2832.laz, LINZ Auckland Part 1, OpenTopography doi 10.5069/G9HH6H8T, Regional Software Holdings Limited, CC BY 4.0. Preserve the project credits for OSM outlines and public surveys. No photographs or raw scans included.",
+  "origin": [
+    -8708.7,
+    -6757.4
+  ],
+  "forward": [
+    0.3836508744924009,
+    0.923478211167549
+  ],
+  "right": {
+    "planeV": 0.46,
+    "upperU": [
+      26.44,
+      28.69
+    ],
+    "upperY": [
+      26.3,
+      28.5
+    ],
+    "upperPostU": [
+      27.31,
+      28.12
+    ],
+    "upperRailY": 27.09,
+    "lowerU": [
+      26.43,
+      28.68
+    ],
+    "lowerHeadY": 25.49,
+    "lowerPostU": [
+      27.29,
+      28.12
+    ],
+    "frames": [
+      8,
+      10,
+      11,
+      12,
+      13
+    ],
+    "detail": "A tall rectangular surround on the muted olive end. A pale aluminium frame divides the upper glazing into three across and two high. The outside upper light tilts out. Lower divisions behind the dark timber fence are less certain."
+  },
+  "coordinates": "Metres. Viewer XZ = origin + U * forward + V * out. Increasing U runs left to right when facing the building from the street. Positive V faces the street. Y is absolute NZVD2016 height. Gable du is relative to the ridge centreU. The roof and wall groups cross the mapped party boundaries.",
+  "registration": [
+    2,
+    16
+  ],
+  "cameraFormat": "Each row gives photo ID, X, Z, absolute Y, yaw, pitch, roll, focal length, radial distortion and principal Y. The six local camera fits use visible ridge ends as controls. Use view() from scripts/auckland/street-cladding.py.",
+  "camera": {
+    "8": [
+      1200389249,
+      -8707.95054453,
+      -6656.02793159,
+      25.56469048,
+      -0.38321682,
+      0.11936156,
+      -0.08866152,
+      0.55417597,
+      0.00426385,
+      0.36288351
+    ],
+    "10": [
+      1200389301,
+      -8706.09005963,
+      -6669.67466314,
+      25.39672361,
+      -0.39488124,
+      0.1186977,
+      -0.10295563,
+      0.55417597,
+      0.00426385,
+      0.36288351
+    ],
+    "11": [
+      1200389329,
+      -8705.40287771,
+      -6676.75494218,
+      25.2592107,
+      -0.42589193,
+      0.1093684,
+      -0.09745197,
+      0.55417597,
+      0.00426385,
+      0.36288351
+    ],
+    "12": [
+      1200389361,
+      -8704.91653388,
+      -6684.17967098,
+      25.14179147,
+      -0.46818271,
+      0.11741327,
+      -0.10149152,
+      0.55417597,
+      0.00426385,
+      0.36288351
+    ],
+    "13": [
+      1200389397,
+      -8705.06166741,
+      -6691.05166116,
+      25.00180254,
+      -0.5186008,
+      0.12125478,
+      -0.0970117,
+      0.55417597,
+      0.00426385,
+      0.36288351
+    ],
+    "14": [
+      1200389429,
+      -8705.36917546,
+      -6697.5387754,
+      24.95349764,
+      -0.58152195,
+      0.13092999,
+      -0.11055806,
+      0.55417597,
+      0.00426385,
+      0.36288351
+    ]
+  },
+  "roofFit": "Class 6 first returns. Median unsigned vertical residuals 2 to 3 cm over the unoccluded planes. Edge ranges round the measured extents and include the drip. The ridge at each repeated gable continues over the lower central roof.",
+  "monoLeft": {
+    "U": [
+      1.86,
+      6.31
+    ],
+    "V": [
+      -11.68,
+      -0.2
+    ],
+    "interceptY": 28.2533,
+    "dYdU": 0.3617,
+    "extendedU": 1.16,
+    "extendedV": [
+      -7.6,
+      -3.86
+    ]
+  },
+  "monoRight": {
+    "U": [
+      24.93,
+      29.98
+    ],
+    "V": [
+      -12.27,
+      0.8
+    ],
+    "interceptY": 39.7517,
+    "dYdU": -0.3617,
+    "extendedU": 30.57,
+    "extendedV": [
+      -7.98,
+      -2.4
+    ]
+  },
+  "crossRoof": {
+    "U": [
+      6.31,
+      24.93
+    ],
+    "V": [
+      -11.4,
+      -0.25
+    ],
+    "streetY": [
+      28.9296,
+      -0.1326
+    ],
+    "rearY": [
+      30.4638,
+      0.132
+    ],
+    "ridgeV": -5.797,
+    "ridgeY": 29.698,
+    "profile": "Take the lower of the street and rear planes, each [interceptY,dYdV]. Above the three gables take the higher of that surface and ridgeY minus 0.569 times the absolute distance to the gable centreU. The roof lips vary along U.",
+    "streetLip": [
+      [
+        6.31,
+        7.84,
+        -1.03
+      ],
+      [
+        7.84,
+        20.71,
+        0.07
+      ],
+      [
+        20.71,
+        24.93,
+        -0.28
+      ]
+    ],
+    "rearLip": [
+      [
+        6.31,
+        7.84,
+        -11.17
+      ],
+      [
+        7.84,
+        21.25,
+        -11.44
+      ],
+      [
+        21.25,
+        24.93,
+        -12.1
+      ]
+    ]
+  },
+  "walls": {
+    "front": "Measured front planes and approximate breaks. Each row gives [minU,maxU,V]. The 0.65 m deep gable hoods and the right window surround project in front of the recorded glazing planes.",
+    "frontV": [
+      [
+        2.2,
+        6.13,
+        -0.55
+      ],
+      [
+        6.13,
+        7.87,
+        -1.11
+      ],
+      [
+        7.87,
+        21.25,
+        -0.62
+      ],
+      [
+        21.25,
+        25.08,
+        -0.5
+      ],
+      [
+        25.08,
+        29.71,
+        0.46
+      ]
+    ],
+    "rearV": [
+      [
+        2.2,
+        6.13,
+        -11.23
+      ],
+      [
+        6.13,
+        21.25,
+        -11.05
+      ],
+      [
+        21.25,
+        29.71,
+        -11.9
+      ]
+    ],
+    "leftEnd": {
+      "U": 2.2,
+      "projectU": 1.49,
+      "projectV": [
+        -7.36,
+        -3.91
+      ]
+    },
+    "rightEnd": {
+      "U": 29.71,
+      "projectU": 30.38,
+      "projectV": [
+        -7.8,
+        -2.51
+      ]
+    },
+    "grade": "Class 2 front paving lies around Y23.20 at the left end, 23.30 in the centre and 23.37 on the right. A lower Y22.95 line also follows part of the paving. Thresholds are behind low walls and gates. Use local ground clearance."
+  },
+  "visibility": "The street views show the full frontage and the higher-U end. Rear and lower-U end openings are unseen. Jamb and bar positions are approximate within 0.1 to 0.2 m, and more uncertain on recessed openings. Measurements are of the visible frame edges. Oblique views obscure some lateral reveals. Low courtyard fences hide the bottom of long glazed panels and doors.",
+  "gableProfile": {
+    "planeV": -0.62,
+    "hoodLipV": 0.06,
+    "hoodHalfWidth": 1.86,
+    "hoodFootY": 25.92,
+    "hood": "Pale side returns stand proud of a recessed, coloured weatherboard face. The darker connecting strip projects between hoods. The side cheeks cast shadows on the visible glazing.",
+    "upperDU": [
+      -0.86,
+      0.32
+    ],
+    "upperY": [
+      26.26,
+      28.37
+    ],
+    "upperRailY": 27.1,
+    "upperNote": "A strong cross rail on the terracotta bay. Both cream windows resolve a weaker matching line. Their right jamb is partly hidden by a projecting cheek.",
+    "lowerDU": [
+      -0.93,
+      0.3
+    ],
+    "lowerY": [
+      24.34,
+      25.53
+    ],
+    "lowerPostDU": -0.09,
+    "lowerNote": "One narrow lower light beside a broader pane. Its sill is near the top of the courtyard wall.",
+    "doorDU": [
+      1.31,
+      2.27
+    ],
+    "doorHeadY": 25.53,
+    "doorLeafHeadY": 25.24,
+    "entry": "A short dark overlight above each flush door. The neck of wall between window and door has a small fitting. The lowest section is obstructed.",
+    "course": 0.15,
+    "frames": [
+      10,
+      11,
+      12,
+      13,
+      14
+    ]
+  },
+  "panels": [
+    {
+      "centreU": 9.803,
+      "ridgeY": 29.996,
+      "cladding": "creamA",
+      "door": "leftDoor"
+    },
+    {
+      "centreU": 14.309,
+      "ridgeY": 30.002,
+      "cladding": "creamB",
+      "door": "middleDoor"
+    },
+    {
+      "centreU": 18.829,
+      "ridgeY": 29.989,
+      "cladding": "terracotta",
+      "door": "rightDoor"
+    }
+  ],
+  "left": {
+    "planeV": -0.55,
+    "upperU": [
+      3.44,
+      5.03
+    ],
+    "upperY": [
+      26.27,
+      28.39
+    ],
+    "upperPostU": 4.23,
+    "upperRailY": 27.1,
+    "lowerU": [
+      2.83,
+      5.01
+    ],
+    "lowerHeadY": 25.53,
+    "lowerPostU": [
+      3.55,
+      4.26
+    ],
+    "frames": [
+      10,
+      11,
+      12,
+      13,
+      14
+    ],
+    "detail": "Muted warm olive front with two small dark fittings under the rising rake. The tall lower glazing is partly hidden. The entry appears recessed into the dark section on the right. Its boundaries are indistinct."
+  },
+  "link": {
+    "planeV": -0.5,
+    "upperU": [
+      21.94,
+      22.99
+    ],
+    "upperY": [
+      26.62,
+      28.5
+    ],
+    "upperPostU": 22.57,
+    "frames": [
+      10,
+      11,
+      12,
+      13
+    ],
+    "detail": "Charcoal-brown upper panel between terracotta and the right end, with pale glazing below. The rising end blocks its right jamb. The lower opening pattern cannot be separated from the fence and adjoining corner.",
+    "approximateLower": {
+      "U": [
+        22.02,
+        23.54
+      ],
+      "Y": [
+        23.59,
+        25.48
+      ],
+      "join": 25.91,
+      "detail": "Visible light and dark divisions, frames 10 to 13. A post and a pillar cross the projected face. Position, size, frame, lower paint and sill are estimates. Excluded from observed opening counts."
+    }
+  },
+  "end": {
+    "frames": [
+      8,
+      10,
+      11
+    ],
+    "frontLower": {
+      "planeU": 29.71,
+      "V": [
+        -1.9,
+        -0.08
+      ],
+      "Y": [
+        24.36,
+        25.48
+      ],
+      "postV": -1
+    },
+    "centreUpper": {
+      "planeU": 30.38,
+      "V": [
+        -6.76,
+        -4.92
+      ],
+      "Y": [
+        26.03,
+        28.47
+      ],
+      "postV": -5.8
+    },
+    "rearUpper": {
+      "planeU": 29.71,
+      "V": [
+        -11.62,
+        -10.97
+      ],
+      "Y": [
+        27.08,
+        28.36
+      ],
+      "frames": [
+        8,
+        10
+      ]
+    },
+    "detail": "Charcoal side wall. A projecting dark brick bay has a visibly varied pale and dark brick mix in a repeat of about 82 mm. A street sign overlaps the lower corner of its large upper window. The other two smaller openings are visible in at least two images, with partial occlusion from a pole and fencing. No positive evidence of a window below the brick bay."
+  },
+  "courtyard": "Pale low masonry dividers and square pillars with narrow dark slots divide short front courts. Dark metal gates and horizontal timber screening overlap the entrances. The fence heights appear to be 1.0 to 1.25 m above paving.",
+  "swatchFormat": "Each observation holds a plane, a box [minU,maxU,minY,maxY] at constant V, or [minMinusV,maxMinusV,minY,maxY] at constant U on the end. Reproject at 100 samples per metre, with arange(min,max,.01) across and arange(maxY,minY,-.01) down. Frame rows give [photo index, median RGB, measured repeat in mm or zero]. Repeat estimates use the street-cladding.py cycle check. The approximate RGB uses a common pale masonry reference in direct sun or a shaded downpipe on the end. The late sun is warm and neither neutral nor paint codes are known.",
+  "white": {
+    "front": [
+      229,
+      212,
+      175
+    ],
+    "end": [
+      117,
+      112,
+      105
+    ]
+  },
+  "swatches": {
+    "left": {
+      "box": [
+        2.44,
+        3.19,
+        25.88,
+        28.38
+      ],
+      "frames": [
+        [
+          12,
+          [
+            138,
+            125,
+            90
+          ],
+          0
+        ],
+        [
+          13,
+          [
+            136,
+            124,
+            90
+          ],
+          0
+        ],
+        [
+          14,
+          [
+            135,
+            123,
+            89
+          ],
+          0
+        ]
+      ],
+      "V": -0.55,
+      "approxRGB": [
+        138,
+        136,
+        116
+      ]
+    },
+    "creamA": {
+      "box": [
+        8.36,
+        8.7,
+        26.04,
+        28.92
+      ],
+      "frames": [
+        [
+          12,
+          [
+            222,
+            200,
+            163
+          ],
+          151
+        ],
+        [
+          13,
+          [
+            220,
+            199,
+            162
+          ],
+          149
+        ],
+        [
+          14,
+          [
+            219,
+            199,
+            161
+          ],
+          149
+        ]
+      ],
+      "V": -0.62,
+      "approxRGB": [
+        224,
+        218,
+        209
+      ]
+    },
+    "creamB": {
+      "box": [
+        12.89,
+        13.11,
+        26.04,
+        28.92
+      ],
+      "frames": [
+        [
+          12,
+          [
+            223,
+            200,
+            162
+          ],
+          149
+        ],
+        [
+          13,
+          [
+            221,
+            199,
+            161
+          ],
+          148
+        ],
+        [
+          14,
+          [
+            220,
+            198,
+            161
+          ],
+          151
+        ]
+      ],
+      "V": -0.62,
+      "approxRGB": [
+        225,
+        218,
+        208
+      ]
+    },
+    "terracotta": {
+      "box": [
+        17.29,
+        17.59,
+        26.08,
+        28.91
+      ],
+      "frames": [
+        [
+          12,
+          [
+            182,
+            122,
+            79
+          ],
+          151
+        ],
+        [
+          13,
+          [
+            179,
+            120,
+            76
+          ],
+          149
+        ],
+        [
+          14,
+          [
+            175,
+            119,
+            75
+          ],
+          152
+        ]
+      ],
+      "V": -0.62,
+      "approxRGB": [
+        182,
+        131,
+        98
+      ]
+    },
+    "leftDoor": {
+      "box": [
+        11.26,
+        11.64,
+        24.47,
+        25.08
+      ],
+      "frames": [
+        [
+          12,
+          [
+            173,
+            154,
+            120
+          ],
+          0
+        ],
+        [
+          13,
+          [
+            170,
+            154,
+            121
+          ],
+          0
+        ],
+        [
+          14,
+          [
+            166,
+            153,
+            119
+          ],
+          0
+        ]
+      ],
+      "V": -0.62,
+      "approxRGB": [
+        173,
+        169,
+        155
+      ]
+    },
+    "middleDoor": {
+      "box": [
+        15.77,
+        16.17,
+        24.47,
+        25.09
+      ],
+      "frames": [
+        [
+          12,
+          [
+            170,
+            155,
+            119
+          ],
+          0
+        ],
+        [
+          13,
+          [
+            167,
+            154,
+            118
+          ],
+          0
+        ],
+        [
+          14,
+          [
+            163,
+            153,
+            119
+          ],
+          0
+        ]
+      ],
+      "V": -0.62,
+      "approxRGB": [
+        170,
+        169,
+        154
+      ]
+    },
+    "rightDoor": {
+      "box": [
+        20.37,
+        20.73,
+        24.82,
+        25.05
+      ],
+      "frames": [
+        [
+          12,
+          [
+            97,
+            88,
+            66
+          ],
+          0
+        ],
+        [
+          13,
+          [
+            91,
+            86,
+            66
+          ],
+          0
+        ],
+        [
+          14,
+          [
+            92,
+            86,
+            68
+          ],
+          0
+        ]
+      ],
+      "V": -0.62,
+      "approxRGB": [
+        94,
+        94,
+        85
+      ]
+    },
+    "upperpanel": {
+      "box": [
+        21.27,
+        21.66,
+        26.43,
+        28.64
+      ],
+      "frames": [
+        [
+          11,
+          [
+            89,
+            80,
+            61
+          ],
+          0
+        ],
+        [
+          12,
+          [
+            82,
+            74,
+            56
+          ],
+          0
+        ],
+        [
+          13,
+          [
+            80,
+            72,
+            54
+          ],
+          0
+        ]
+      ],
+      "V": -0.5,
+      "approxRGB": [
+        83,
+        81,
+        72
+      ]
+    },
+    "right": {
+      "box": [
+        25.25,
+        25.7,
+        26.19,
+        28.8
+      ],
+      "frames": [
+        [
+          11,
+          [
+            138,
+            125,
+            91
+          ],
+          0
+        ],
+        [
+          12,
+          [
+            133,
+            119,
+            82
+          ],
+          0
+        ],
+        [
+          13,
+          [
+            130,
+            116,
+            79
+          ],
+          0
+        ]
+      ],
+      "V": 0.46,
+      "approxRGB": [
+        135,
+        130,
+        106
+      ]
+    },
+    "sideBrick": {
+      "box": [
+        3.46,
+        4.76,
+        25.2,
+        28.45
+      ],
+      "frames": [
+        [
+          8,
+          [
+            46,
+            43,
+            40
+          ],
+          81
+        ],
+        [
+          10,
+          [
+            46,
+            42,
+            39
+          ],
+          82
+        ],
+        [
+          11,
+          [
+            43,
+            41,
+            38
+          ],
+          83
+        ]
+      ],
+      "U": 30.38,
+      "approxRGB": [
+        92,
+        87,
+        84
+      ]
+    },
+    "sideBoard": {
+      "box": [
+        8.63,
+        10.57,
+        26.11,
+        28.6
+      ],
+      "frames": [
+        [
+          8,
+          [
+            35,
+            35,
+            34
+          ],
+          0
+        ],
+        [
+          10,
+          [
+            37,
+            37,
+            36
+          ],
+          0
+        ]
+      ],
+      "U": 29.71,
+      "approxRGB": [
+        72,
+        75,
+        75
+      ]
+    }
+  },
+  "out": [
+    -0.923478211167549,
+    0.3836508744924009
+  ],
+  "ownership": "The two interior party lines at U12.30 and U16.82 are estimates. A contiguous set of addresses and front panels identify the five tenancies, not legal parcel boundaries. The two end thresholds and all entrance sills are estimates.",
+  "join": [
+    7.87,
+    12.3,
+    16.82,
+    21.25
+  ],
+  "endDoorU": [
+    7.19,
+    24.38
+  ],
+  "thresholdY": [
+    23.34,
+    23.42,
+    23.42,
+    23.42,
+    23.48
+  ],
+  "stamps": [
+    2279279593,
+    361977097,
+    3355550937,
+    559824903,
+    1575790099
+  ]
+}

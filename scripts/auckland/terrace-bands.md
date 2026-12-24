@@ -77,3 +77,51 @@ the associated source features. Adapted photographic observations and
 compiled façade measurements are credited to KartaView contributor 40982
 and Grab, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 The original pictures are not included.
+
+## Crossing gables
+
+[Te Rito Road](https://bigfarts.github.io/auckland/?here=-8717.337,-6736.486,-1.177,.137)
+has five addresses under three front gables, a connecting ridge and two
+sloping end roofs. [The measured wall positions](terrace-frontages.json)
+separate the wall planes from roof edges, projecting hoods and the two
+projecting end bays. Every outline still has its own source ID. The middle party
+lines are estimates constrained by entrances and address points. These
+are visual models, with no assertion of legal property boundaries.
+
+[KartaView sequence 3315465](https://kartaview.org/details/3315465/12),
+frames 8 and 10–14 from 25 November 2020, gives ten elevations and
+fourteen recorded openings. The three central thresholds are visible in
+part. Both end doors, all sill heights behind courtyard walls, the lower
+light in the right link, the unseen rear and left end are estimated.
+The atlas omits inferred openings. Colour references use the same
+source and licence as the other photographic data above. The
+[approaches](terrace-courts.md) follow the same entrance records.
+
+Use the [classified tile](https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA31_2024_1000_2832.laz)
+and the same BASE as above. Install the Python dependencies listed for
+the original terraces. These scripts are offline authoring tools.
+
+```sh
+python3 scripts/auckland/cross-roofs.py "$WORK/BA31_2832.laz" "$WORK/cross"
+node scripts/auckland/register-bands.mjs "$BASE" "$WORK/cross/cross-planes.json" "$WORK/cross" "$WORK/cross.js" --cross
+cmp "$WORK/cross.js" src/auckland/architecture-cross-data.js
+node test/architecture-cross.mjs "$WORK/cross/cross-checks.json" "$BASE"
+node test/terrace-courts.mjs --te
+```
+
+The fit used 4,692 first returns classified as building. Another 1,124
+returns were set aside in spatial patches before regression. The building
+locations, roof extents and arrangement had already been inspected. This
+checks surface reconstruction against the same flight, without establishing
+accuracy on different streets or at a later date. The published walking
+and packed meshes intersect all 1,124 test rays. Median absolute differences
+are 2.2 cm and 2.4 cm, respectively. The 90th percentiles are 6.0 cm and
+6.2 cm. At the 1,083 locations covered by both walking meshes, mean absolute
+height error changed from 20.8 cm to 3.6 cm.
+
+To form a roof, intersect the lower of the two long slopes with each
+paired transverse slope at its own valley. Split the metal panels and
+their flashings at that intersection. The same breakpoints appear on
+both sides of a party wall so the skyline's coordinate rounding leaves
+the joint closed. A separate guard checks the original plan, ground level,
+class and any earlier roof correction before installing the connected row.

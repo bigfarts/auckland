@@ -7,18 +7,57 @@ import {measuredSides,sideFinish} from './architecture-street-cladding.js'
 import {terrainBand} from './architecture-foundation.js'
 import {entryMasonry} from './architecture-entry-masonry.js'
 import {landing} from './architecture-steps.js'
+import {gableCourse} from './architecture-panelling.js'
 import {veneerUV} from './architecture-veneer.js'
 import {fascia,edgeLevel} from './roofs.js'
 
 const steel=0x343639
+// Run a single board pitch through the aperture cuts and up the rakes.
+// Clip each course to the strip so there is no sawtooth above the roof.
+function weatherboards(b,p,l,r,bottom,left,right,tone){
+  const pitch=p.wallCourse,low=Math.min(left,right),high=Math.max(left,right)
+  const at=h=>l+(r-l)*Math.max(0,Math.min(1,(h-left)/(right-left)))
+  for(let j=Math.floor(bottom/pitch);j*pitch<high;j++){
+    const a=j*pitch,d=Math.max(bottom,a),c=Math.min(high,a+pitch)
+    if(c-d<.0001)continue
+    const detail=h=>.029-(h-a)/pitch*.018
+    const row=(y,z)=>{
+      if(z-y<.0001)return
+      const i=left<right?at(y):l,k=left>right?at(y):r
+      const m=left<right?at(z):l,n=left>right?at(z):r
+      if(k-i<.0001)return
+      const P=[i,y,detail(y)],Q=[k,y,detail(y)],R=[n,z,detail(z)],S=[m,z,detail(z)]
+      const uy=(j+.17+.69*(y-a)/pitch)/21,uz=(j+.17+.69*(z-a)/pitch)/21
+      b.face('siding',tone,P,Q,R,n-m<.0001?null:S,
+        [uy,i/2.4,uy,k/2.4,uz,n/2.4,uz,m/2.4],[1,1,.836,.836])
+      if(y===a)b.face('paint',shade(tone,.55),[i,y,.004],[k,y,.004],Q,P)
+    }
+    if(low>d&&low<c){row(d,low);row(low,c)}
+    else row(d,c)
+  }
+}
+
 function strip(b,p,l,r,a,c,d,f,tone=p.body,z=0){
-  const material=b.level===2?'far':p.brick?'homeBrick':'batten'
+  if(p.lower&&Math.min(a,c)<p.lower.top){
+    const {top,body}=p.lower
+    const upper={...p,lower:null}
+    strip(b,upper,l,r,a,c,Math.min(d,top),Math.min(f,top),body,z)
+    if(Math.max(d,f)>top)strip(b,upper,l,r,top,top,d,f,tone,z)
+    return
+  }
+  const material=b.level===2?'far':p.brick?'homeBrick':p.material
   if(r-l<.0001||Math.max(d-a,f-c)<.0001)return
   const uv=p.brick?veneerUV(p,l,r,a,d):[l,a,r,c,r,f,l,d]
   if(p.brick&&(a!==c||d!==f)){
     const side=veneerUV(p,l,r,c,f)
     uv[3]=side[3]
     uv[5]=side[5]
+  }
+  if(!p.brick&&p.material==='siding'){
+    if(!b.level&&p.wallCourse&&z===0&&Math.abs(a-c)<.0001)
+      return weatherboards(b,p,l,r,a,d,f,tone)
+    const {first,span}=gableCourse(p)
+    uv.splice(0,8,first+a/span,l/2.4,first+c/span,r/2.4,first+f/span,r/2.4,first+d/span,l/2.4)
   }
   b.face(material,tone,[l,a,z],[r,c,z],[r,f,z],[l,d,z],uv)
 }
@@ -48,7 +87,7 @@ function elevation(b,p,l,r,foot,top,bends,cuts,tint){
 function sill(data,x,y){
   const [l,r,a,c,d,bar,rail]=data
   return {l:x+l*.01,r:x+r*.01,a:y+a*.01,c:y+c*.01,d:y+(d??c)*.01,
-    bar:bar==null?null:x+bar*.01,rail:rail==null?null:y+rail*.01}
+    bar:bar==null?null:Array.isArray(bar)?bar.map(b=>x+b*.01):x+bar*.01,rail:rail==null?null:y+rail*.01}
 }
 
 function landingBase(b,p,steps,grade){
@@ -93,8 +132,14 @@ function entry(b,p,o,s,x,y,Q,inside){
     b.box((l+r)*.5,base-.023,-z*.5,r-l,.046,-z+.018,0xa39d93)
   })
   if(o.post!=null&&b.level<2){
+    // The recessed wall meets an open corner. The decimetre ring can
+    // rotate a short return slightly off square, so wrap the inner edge
+    // with a continuous jamb, soffit and a sill under the steel post.
     const u=x+o.post*.01
-    b.box(u,(c+base)*.5,.004,.106,c-base+.053,.102,steel)
+    b.box(l+.022,(a+c)*.5,z+.017,.141,c-a+.045,.103,p.body)
+    b.box(l+.026,c-.03,z*.5,.143,.071,.047-z,p.body)
+    b.box(l+.047,base-.071,z*.5,.244,.168,.165-z,0x9e998c)
+    b.box(u,(c+base)*.5-.017,.004,.106,c-base+.087,.102,steel)
     b.box((u+r)*.5,c-.036,.004,r-u+.092,.076,.099,steel)
     if(!b.level)b.box((door[0]+door[1])*.5,c-.053,z*.54,.22,.044,.14,0xe7ddc2)
   }else if(b.level<2){
@@ -106,13 +151,49 @@ function entry(b,p,o,s,x,y,Q,inside){
   }
 }
 
-function details(b,p,e,row,layout,grade,base,cuts){
+// Features projecting from the cladding, not texture marks. In the deep
+// hoods, the weatherboard and glass remain on the measured setback.
+function surrounds(b,p,o,x,y,l,r,top){
+  if(o.hood){
+    const [half,low,d,side]=o.hood
+    const left=x-half*.01,right=x+half*.01,a=y+low*.01,depth=d*.01
+    const trim=0xdcd8ca,lip=.109
+    for(const dir of [-1,1]){
+      const u=dir<0?left:right,stop=top(u)-.075
+      const t=dir<0?l:r,w=Math.abs(u-t)
+      if(w>.015){
+        const j=Math.min(t,u),k=Math.max(t,u)
+        const height=Math.min(stop,top(t)-.075)
+        b.box((t+u)/2,(height+a)*.5,depth*.44,w,height-a,depth*.886,side,'plaster')
+        if(!b.level)for(let s=j+.049;s<k-.02;s+=.088)
+          b.box(s,(height+a)*.5,depth*.885,.007,height-a,.015,shade(side,.44))
+      }
+      b.box(u,(a+stop)*.5,depth*.5,lip,stop-a+.044,depth+.024,trim,'paint',.64)
+      b.line(u,stop,depth,x,top(x)-.074,depth,.14,.118,trim,'paint')
+      b.box(u,a+.028,depth*.5,lip+.019,.067,depth+.07,shade(trim,.79))
+    }
+    b.box(x,a-.049,depth*.5,half*.02+.09,.127,depth+.011,trim,'paint',.74)
+    if(!b.level){
+      const t=x+.974,h=y+24.944
+      b.box(t,h,.067,.127,.212,.135,0x69685f)
+      b.box(t,h,.137,.106,.165,.028,0xede6d0)
+    }
+  }
+  if(o.surround){
+    const [i,j,low,high,d]=o.surround
+    const left=x+i*.01,right=x+j*.01,a=y+low*.01,h=y+high*.01,z=d*.01
+    for(const u of [left,right])b.box(u,(a+h)*.5,z/2,.117,h-a,z,p.trim)
+    for(const v of [a,h])b.box((left+right)*.5,v,z/2,right-left+.117,.115,z,p.trim)
+  }
+}
+
+function details(b,p,e,row,layout,grade,base,cuts,top){
   for(const o of row){
     const x=o.x*.01,y=o.y*.01-base
     const Q=o.recess&&sill(o.recess.slice(0,4),x,y)
     const inside=[]
     if(Q){
-      Q.l=Math.max(Q.l,-e.w/2)
+      Q.l=o.post!=null?-e.w/2:Math.max(Q.l,-e.w/2)
       cuts.push(Q)
     }
     for(const data of o.windows){
@@ -133,6 +214,26 @@ function details(b,p,e,row,layout,grade,base,cuts){
       entry(b,p,o,steps,x,y,Q,inside)
       landingBase(b,p,steps,grade)
     }
+    if(!Q&&o.door){
+      const [l,r,a,h,d,body]=o.door
+      const door=[x+l*.01,x+r*.01,y+a*.01,y+h*.01,y+d*.01,body]
+      const cut={l:door[0],r:door[1],a:door[2],c:door[4],d:door[4]}
+      cuts.push(cut)
+      reveal(b,p,cut.l,cut.r,cut.a,cut.c,cut.c,-.094)
+      leaf(b,p,door,-.079)
+      landingBase(b,p,layout?.units?.find(q=>q.opening===o)?.steps,grade)
+    }
+    if(o.link){
+      // A pale lower light is visible below the upper cladding, with
+      // the gate obscuring its bottom. Keep its estimated divisions out
+      // of the surveyed window tally.
+      const [l,r,a,c,h,body]=o.link
+      const q={l:l*.01,r:r*.01,a:a*.01-base,c:c*.01-base,d:c*.01-base,bar:(l+r)*.005}
+      bandLight(b,{...p,trim:body},q)
+      cuts.push(q)
+      p.lower={top:h*.01-base,body}
+    }
+    if(o.hood||o.surround)surrounds(b,p,o,x,y,-e.w/2,e.w/2,top)
     if(o.divider){
       const [at,low,high]=o.divider,u=x+at*.01,h=(high-low)*.01,v=y+low*.01+h*.5
       b.box(u,v,.052,.164,h,.12,steel)
@@ -166,6 +267,8 @@ export function bandResidence(b,m,group,layout,p,outline,lines,base){
   const brick=observed?.[0].centre??p
   const trims={...p,...brick,material:'archBrick',brick:true,modern:true,trim:steel,
     period:'terrace',eraStyle:'recent',frame:0x2a2c2b,old:false,cottage:false,bungalow:false}
+  if(group.cross)Object.assign(trims,{material:'plaster',body:group.cross.unseen,brick:false,
+    frame:0xd7d5cb,trim:0xdfdbce,old:false})
   closeBands(b,roof,trims.body)
   const site=new Map(group.trace)
   // Side eaves only mitre into the same volume. The lower side of a
@@ -184,6 +287,7 @@ export function bandResidence(b,m,group,layout,p,outline,lines,base){
     if(wall)tones.set(e.tier,wall)
   }
   for(const [j,e] of lines.entries()){
+    if(e.bandFace===-1)continue
     const h=e.tier,{w,nx,nz,cx,cz}=e
     const tone=observed&&sideFinish(observed,e,trims)?.wall||tones.get(h)||trims
     const paint={...tone,roomSalt:p.salt+67*j}
@@ -196,7 +300,7 @@ export function bandResidence(b,m,group,layout,p,outline,lines,base){
     const next=site.get((j+1)%lines.length)?.[0]
     const cuts=[]
     b.at(cx,base,cz,e.yaw,()=>{
-      if(row)details(b,paint,e,row,layout,grade,base,cuts)
+      if(row)details(b,paint,e,row,layout,grade,base,cuts,top)
       else if(e.bandFace===2)rear(b,paint,e,high,Math.max(.135,grade(0,.16)+.102),cuts)
       // A deep entrance wraps the street corner and has a post in lieu of
       // the last section of brick. Remove the side return only up to its head.
@@ -205,8 +309,13 @@ export function bandResidence(b,m,group,layout,p,outline,lines,base){
         cuts.push({l:w*.5-d*.01,r:w*.5,a:y+a*.01,c:y+c*.01,d:y+c*.01})
       }
       elevation(b,paint,-w/2,w/2,foot,top,points,cuts)
+      if(group.cross&&cuts.length&&b.level<2){
+        // Recesses are opaque rooms. Stop thin rays around an aluminium
+        // frame from projecting its silhouette onto the opposite return.
+        rectangle(b,-w/2+.08,w/2-.08,foot+.08,high-.04,-.297,0x313131)
+      }
     })
     const over=h.spine ? .296:e.bandFace===0?.159:.103
-    if(b.level<2)fascia(b,e,h.peak+.12,h,paint.body,steel,true,false,'archBrick',over,paint)
+    if(b.level<2&&!group.cross)fascia(b,e,h.peak+.12,h,paint.body,steel,true,false,'archBrick',over,paint)
   }
 }

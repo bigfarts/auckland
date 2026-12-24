@@ -46,6 +46,8 @@ https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_AZ31_2024_1000_4936
 
 Lower roofs on projecting wings. The 1 m surface check uses the Auckland 2024 LiDAR and New Zealand Building Outlines from LINZ, and Auckland Council 2024–25 urban imagery resampled to 60 cm. Dense comparisons use the two point clouds cited above, tiles AZ31 4936, BA32 4333, 4335 and 4249, BB32 0531 and 0631. © OpenStreetMap contributors for mapped land use and building classes. The converted geometry in src/auckland/architecture-wing-data.js is available under ODbL 1.0. The type of room or shelter under the eaves remains uncertain. See scripts/auckland/roof-wing.md.
 
+Stepped commercial roofs. NZ Building Outlines from LINZ, the Auckland 2024 LiDAR surface and terrain models, the Auckland Council urban aerial imagery and the Auckland Part 1 point cloud tile BA31 3742 support the estimates in scripts/auckland/warehouse-steps.md. Building classes include © OpenStreetMap contributors. The converted geometry in src/auckland/architecture-warehouse-data.js is available under ODbL 1.0. Heights and roof outlines are fitted, and wall details remain approximate. Aerial colour contrasts between roof levels are estimated from the same urban imagery. See scripts/auckland/warehouse-tones.md for measurements in src/auckland/architecture-step-colour-data.js under ODbL 1.0.
+
 Palm groups are inferred from the shapes and heights of individual crowns, their shadows in aerial imagery and vegetation returns in selected tiles of both point clouds. The survey recovers some separate stems within merged crowns. Parking island palms were also reviewed in the original 7.5 cm imagery for fan-shaped and feather-shaped fronds. These observations do not identify exact species or cover every palm.
 
 Aerial imagery reference © Auckland Council, CC BY 4.0
@@ -158,6 +160,9 @@ https://kartaview.org/details/3592545/65
 Onekiritea door positions, window outlines and finishes adapted from sequence 3595337 above. KartaView contributor 40982 and Grab, 17 May 2020, CC BY-SA 4.0. The derived observations in scripts/auckland/terrace-openings.json, terrace-bays.json, the façade records in src/auckland/architecture-band-data.js and the approach observations in src/auckland/architecture-entry-courts.js share these terms. Roof and wall placement use the Auckland 2024 laser survey, Regional Software Holdings Limited, CC BY 4.0, and OpenStreetMap ways 827789815 and 827789818.
 https://kartaview.org/details/3595337/10
 https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA31_2024_1000_2735.laz
+Onekiritea verge and crossing observations in src/auckland/streetscape-pockets.js include KartaView 3595337 above. Te Rito Road frontage and gate observations in scripts/auckland/terrace-frontages.json, src/auckland/architecture-cross-data.js and architecture-entry-gates.js were adapted from KartaView 3315465, 25 November 2020. KartaView contributor 40982 and Grab, CC BY-SA 4.0. Numerical controls and derived façade data share that licence. Roof and wall placement uses the Auckland 2024 survey, Regional Software Holdings Limited, CC BY 4.0, and OpenStreetMap ways 827802897 and 1123767387–1123767390.
+https://kartaview.org/details/3315465/12
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA31_2024_1000_2832.laz
 https://kartaview.org/details/3595337/63
 https://kartaview.org/terms
 https://creativecommons.org/licenses/by-sa/4.0/

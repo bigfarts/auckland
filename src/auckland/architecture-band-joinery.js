@@ -50,13 +50,16 @@ function sloping(b,p,q){
 export function bandLight(b,p,q){
   const {l,r,a,c,d,bar}=q
   const x=(r+l)*.5,y=(a+c)*.5
+  const bars=bar==null?[]:Array.isArray(bar)?bar:[bar]
   const win={...q,x,y,w:r-l-.093,h:c-a-.087,compact:b.level>0,
-    panes:bar==null?[0,1]:[0,(bar-l-.046)/(r-l-.092),1],
+    panes:[0,...bars.map(u=>(u-l-.0465)/(r-l-.093)),1],
+    rails:q.rail!=null?[q.rail]:undefined,
     seed:noise(x,y,p.roomSalt)}
   const from=b.batches.get('housePane')?.u.length||0
   if(b.level===2){
     b.face('housePane',0x4b5859,[l,a,.012],[r,a,.012],[r,d,.012],[l,c,.012],[0,0,1,0,1,1,0,1])
-    if(bar!=null)rectangle(b,bar-.034,bar+.034,a,(c+d)*.5,.024,p.frame)
+    for(const t of bars)rectangle(b,t-.034,t+.034,a,(c+d)*.5,.024,p.frame)
+    if(q.rail!=null)rectangle(b,l,r,q.rail-.027,q.rail+.027,.026,p.frame)
   }else if(Math.abs(c-d)>.001)sloping(b,p,win)
   else recessedWindow(b,p,win)
   roomCoordinates(b,from,p,win)

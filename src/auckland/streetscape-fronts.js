@@ -7,6 +7,7 @@ import {followsStones} from './maungawhau-court-plan.js'
 import {originalSummitEdge} from './maungakiekie-road.js'
 import {shade,withSeed} from '../mesh.js'
 import {bin,cap} from '../joinery.js'
+import {gatePartition} from './architecture-entry-gates.js'
 import {courtWalls,courtPaving} from './architecture-entry-courts.js'
 import {axisGuide} from './streetscape-axis.js'
 import {trimGarden,hedgePost} from './streetscape-edges.js'
@@ -1161,6 +1162,7 @@ export function* propertySpans(b,all,paths,pad=0){
     // A parcel can pass through a ground-floor shop where the surveyed
     // outline follows the upper storey. Only remove the verified crossing,
     // and only if this is still the same unmeasured boundary.
+    if(p.k===2&&!p.height&&gatePartition(paths,key,p))continue
     const opening=p.k===2&&!p.height&&shopGaps.get(key)
     if(opening&&Math.round((p.bx-p.ax)*20)===opening[0]&&Math.round((p.bz-p.az)*20)===opening[1]){
       for(let i=2;i<opening.length;i+=2)gaps.cut(opening[i]*.01,opening[i+1]*.01)

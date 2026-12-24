@@ -1,3 +1,5 @@
+import {gatedCourt,gatePaving} from './architecture-entry-gates.js'
+
 // Ground observations for registered terrace elevations. The source is
 // KartaView 3595337 (2020-05-17), contributor 40982 and Grab, CC BY-SA 4.0,
 // with 2024 LINZ Auckland Part 1 point returns, BA31 2735. See
@@ -29,7 +31,8 @@ const courts=new Map([
 
 export function entryCourt(group,index,opening,s,grade,limit,lines){
   const record=courts.get(group.id)
-  if(!record||record[0]!==group.stamp)return
+  if(!record)return gatedCourt(group,s)
+  if(record[0]!==group.stamp)return
   const row=record[1].find(([edge,x,y])=>edge===index&&opening.x===x&&opening.y===y)
   if(!row||limit<1.8)return
   const [,,,u,v,head,bed,top]=row
@@ -66,6 +69,7 @@ export function entryCourt(group,index,opening,s,grade,limit,lines){
 // without assigning a garage, vehicle, driveway or new kerb cut.
 export function courtPaving(q,emit){
   const s=q.unit.steps
+  if(s.court.gate)return gatePaving(s.court.gate,emit)
   const {e,court:{wall,bed,recess}}=s,{foot}=q
   if(!foot)return
   const depth=(foot.bx-e.cx)*e.nx+(foot.bz-e.cz)*e.nz
@@ -90,12 +94,13 @@ export function courtPaving(q,emit){
 // stair and the route around its foot outside all shadow and planting cuts.
 export function courtWalls(b,s,out){
   const {e,court:{wall,bed}}=s
-  function span(a,c,z,y,kind){
+  function span(a,c,z,y,kind,v=z){
     const ax=e.cx+e.nz*a+e.nx*z,az=e.cz-e.nx*a+e.nz*z
-    const bx=e.cx+e.nz*c+e.nx*z,bz=e.cz-e.nx*c+e.nz*z
+    const bx=e.cx+e.nz*c+e.nx*v,bz=e.cz-e.nx*c+e.nz*v
     const x=(ax+bx)*.5,w=(az+bz)*.5
-    out.push({x,z:w,ax,az,bx,bz,length:c-a,kind,height:s.base+y-b.ground(x,w)-.132})
+    out.push({x,z:w,ax,az,bx,bz,length:Math.hypot(c-a,v-z),kind,height:s.base+y-b.ground(x,w)-.132})
   }
   span(wall.x-wall.width*.5,wall.x+wall.width*.5,wall.z-wall.depth*.5,wall.y,'brick')
   if(bed)span(bed.l,bed.r,bed.z-.068,bed.y,'wall')
+  if(s.court.gate)for(const r of s.court.gate.panels)span(r.x,r.u,r.z,r.y,'timber',r.v)
 }

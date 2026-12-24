@@ -8,6 +8,14 @@ To inspect the measurements, use the local axes and camera positions from [terra
 
 The table keys match the complete plan and the individual opening in centimetres. Shared dimensions are estimates where plants, parked cars or shadows obscure edges. Tread counts fit the registered door levels to the walking terrain. The front recesses use the measured plan boundary and the visible approach surface. The hidden floor beneath a parked vehicle is interpolated. Individual plants, hardware, rail sections, colours, slot dimensions and joints are illustrative. These observations do not establish address numbers, garage interiors, exact live vegetation or the current appearance of the properties.
 
+## Te Rito Road
+
+[Frontages and gates](https://kartaview.org/details/3315465/12) in sequence 3315465, frames 8 and 10–14, 25 November 2020. Contributor 40982 and Grab. The numerical controls adapted from these images in [architecture-entry-gates.js](../../src/auckland/architecture-entry-gates.js) are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The photographs are excluded.
+
+Use [terrace-frontages.json](terrace-frontages.json) for camera poses, roof breaks and wall planes. The 2024 point returns on tile BA31 2832 show five elevated clusters in the strip at V = 1.8 to 2.6 m. Inspect returns near U = 6.25, 10.67, 15.20, 19.66 and 24.71 m, with top levels rising from about 24.25 to 24.44 m NZVD2016. Pale cap positions in the native aerial and the repeated slotted walls in the oblique views corroborate these placements. The four short parcel lines mark low dark dividers. Match each by centre and direction before replacing the taller generic screen. Keep existing rear boundaries.
+
+The two end entrances, turn behind the last letterbox, thresholds, hidden planting, exact heights and panel spacing are estimates. The right-hand approach must go around the window projection. The photographs show parts of the dividers but do not establish gate operation or continuous barriers across the paths.
+
 ## Public paths
 
 [Terrace walks](../../src/auckland/streetscape-terrace-walks.js) adjusts interior nodes of the mapped paths while preserving the junctions. Te Rito Road has a separate path at V ≈ 4.82 m measured from (−8708.7, −6757.4), increasing U along (11.3, 27.2) normalised, with V perpendicular towards the street. The apparent second walk lies on the planted verge. Suppress the generated strip on that side only when the surveyed path and the original road still match the input nodes.
@@ -16,4 +24,4 @@ Use [Auckland urban aerial photos 2024–2025](https://data.linz.govt.nz/layer/1
 
 ## Checks
 
-Run `node test/architecture-bands.mjs` and `node test/terrace-courts.mjs`. The second test walks each approach from the public pavement in both directions and checks the measured wall locations and recesses. It also checks the Te Rito path and the absence of an overlapping strip. Use `node test/terrace-courts.mjs --te` after installing the Te Rito entrances to check driveway clearance at the three measured street trees.
+Run `node test/architecture-bands.mjs` and `node test/terrace-courts.mjs`. The second test walks each approach from the public pavement in both directions and checks the measured wall locations and recesses. It also checks the Te Rito path and the absence of an overlapping strip. The Te Rito probes cover all five entrances, the turn behind the final letterbox, eleven screen runs and driveway clearance at the three measured street trees.

@@ -1,6 +1,7 @@
 // Geometry and wall observations are joined by survey ID and exact plan.
 // A sheet can acquire newer surveys independently of its skyline packet.
-import {bandPages} from './architecture-band-data.js'
+import {bandPages} from './architecture-band-index.js'
+import {streetCladding} from './architecture-street-cladding-data.js'
 import {structureStamp} from './architecture-plan-stamp.js'
 
 const rows=new Map()
@@ -37,8 +38,13 @@ export function applyBands(i,j,list){
 
 // Keep the original photographic rectification controls unchanged. Their
 // wall endpoints in the new model are taken from the fitted outside ring.
-export function registeredWalls(raw){
+function registeredWalls(raw){
   const q=rows.get(raw[0])
   if(!q||raw[1]!==q.before)return raw
   return [q.id,q.stamp,...q.owner,q.links.map(([i,...edge])=>edge.concat(raw[5][i].slice(4)))]
 }
+
+// The original rectified swatch observations remain immutable. Additional
+// observations made after a plan re-fit refer to its new wall endpoints.
+export const observedFaces=streetCladding.map(registeredWalls)
+for(const q of rows.values())if(q.observed)observedFaces.push([q.id,q.stamp,...q.owner,q.observed])

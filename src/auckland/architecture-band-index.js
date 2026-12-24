@@ -1,0 +1,6 @@
+// This inventory retains each row's own fitted roof and archived span.
+// Only photographic observations on the matching registered wall enter it.
+import {bandPages as straight,bandSpans as spans} from './architecture-band-data.js'
+import {bandPages as crossing,bandSpans as crossSpans} from './architecture-cross-data.js'
+export const bandPages={...straight,...crossing}
+export const bandSpans={...spans,...crossSpans}

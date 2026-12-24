@@ -1,3 +1,4 @@
+import {stepTone} from './architecture-colour.js'
 import {nativeRoofs} from './architecture-native.js'
 import {hash,noise,within} from './world.js'
 import {frame} from './architecture-frame.js'
@@ -15,6 +16,7 @@ export function hallRoof(b,m,ring,holes,lines,wall,peak,style,colour,h=0,source=
     const sampled=foldedRoof(b,m,ring,lines,wall,peak,colour)
     if(sampled)return sampled
   }
+  if(!exposed&&m.r?.[10]?.length)colour=stepTone(m.r,h,colour)
   const old=b.mode
   const native=!h&&b.level<3?nativeRoofs[m.id]:null
   if(b.level===3&&exposed)b.mode=18

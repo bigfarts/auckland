@@ -20,6 +20,7 @@ import {crossingObservation,reading} from './streetscape-vehicle-survey.js'
 import {measuredApproach} from './streetscape-measured-approaches.js'
 import {measuredPedestrianGate} from './streetscape-foot-gates.js'
 import {sharedApproach} from './streetscape-shared-approach.js'
+import {gateAccess} from './architecture-entry-gates.js'
 import {courtyardPad} from './architecture-courts.js'
 import {frontage} from './architecture-front.js'
 import {stepPlan} from './architecture-steps.js'
@@ -779,6 +780,7 @@ function frontageAt(b,m,f,unit,lane=false){
   const lot=m.r[6]===9||edenFronts.has(m.id)?null:lotFront(world,x,z,tx,tz,nx,nz,path,depth,guess)
   const rim=lot?.d??guess
   const edge={m,f,unit,shared,road,x,z,tx,tz,nx,nz,path,rim,lot,depth,paths:[]}
+  if(unit?.steps?.court?.gate)return gateAccess(edge)
   if(lane)edge.lane=true
   if(f.door)edge.foot=connector(world,m,edge,f.door,false)
   const bay=f.garage||f.wing?.garage
