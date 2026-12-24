@@ -1,6 +1,6 @@
 # Reviewing open walking and parking surfaces
 
-A street sheet can still contain an outline traced in 2017 even where the 2024 survey found no raised surface. These corrections cover 43 individual fallback footprints in 34 sheets. They include 17 mapped route crossings and 26 hardstands or paved courts. The scene keeps neighbouring buildings and the original source sheets. An open yard in this reconstruction does not imply a public right of access.
+A street sheet can still contain an outline traced in 2017 even where the 2024 survey found no raised surface. The first review covered 43 individual fallback footprints in 34 sheets, including 17 mapped route crossings and 26 hardstands or paved courts. A [regional follow-up](#regional-follow-up) adds 50 footprints on 32 sheets. The scene keeps neighbouring buildings and the original source sheets. An open yard in this reconstruction does not imply a public right of access.
 
 ## Sources and selection
 
@@ -15,7 +15,7 @@ See `public/credits.txt` for attribution. Aerial imagery © Auckland Council, el
 
 ## Replay
 
-The viewer reads only `architecture-paving-data.js`. The source list `open-paving.json` stores one row per reviewed building in this order.
+The viewer reads `architecture-paving-data.js` for the first review. The source list `open-paving.json` stores one row per reviewed building in this order.
 
 - Sheet, LINZ ID, structure stamp and original class.
 - OSM way ID or zero for an area, then the lane or polygon stamp.
@@ -35,3 +35,27 @@ node scripts/auckland/register-open-paving.mjs "$BASELINE" "$work/spans"
 ```
 
 The register rebuilds the compact data after validating the baseline records. The street reader checks the exact class, plan, base, fallback fields and matching road or paved polygon after roof recovery. A changed street record is retained. The independent AKV2 reader skips a historical span only when the original page size and all its position bytes still match.
+
+## Regional follow-up
+
+The [second review](open-ground.json) rechecked the 2017 footprints using both parts of the [regional survey](street-surveys.md). It found 50 more unmeasured, unnamed plans on 32 sheets. Nine had a house default and 41 had an outbuilding default. Of these, 13 crossed a route, 16 lay within a mapped paved or parking area and 21 overlapped mapped park or sports grounds. The area code identifies the containing polygon. It cannot establish the material above underground parking or the exact extent of a field.
+
+The screen started with 19,518 low surface support records across the region. Only positive IDs with matching earlier LINZ plans could qualify. Missing cells, newer outlines, roofs, specific uses, direct addresses, altered plans, surveyed entries and uncertain areas stayed unchanged. The review excluded any site closer than 61 cm to a closed building way from the [December 2026 extract](renewed-sites.md). A missing OSM way by itself provides no evidence of clearance.
+
+The check compares every 1 m cell in the old plan and a 46 cm strip outside it. It requires complete terrain and surface coverage, at least 15 interior samples and a maximum absolute height of 35 cm in the plan and 71 cm in the strip. As a check against a locally blank surface, at least 14 nearby cell centres must be over 2.23 m above ground. The search band extends from 2.4 to 22 m to include the margins of playing fields. All 2,448 footprint samples passed. The highest absolute difference was 17.7 cm. The 378 control samples are a spatial subset of those cells.
+
+Visual review used the 7.5 cm imagery above. It retained evidence such as a sports line at Waitemata Rugby Football Club, a pedestrian apron at Elstree Avenue and a lane between cars at Aumoana Lane. Ambiguous yards, active construction and two routes blocked by adjoining footprints were excluded. The images establish conditions at capture, without establishing an exact removal date or the site's present state. The edits affect the building and collision layers. They leave the source imagery, gardens, ground heights and vehicles intact.
+
+The schema matches the first review, with two extra fields. The first gives the mapped area class (3, 4 or 7), or zero for a through route. The second gives the maximum absolute surface height in the outer strip, in millimetres. The viewer checks this group after the existing replacement plans have validated their original sheet inventories. All 50 historical mesh spans were unique and unclaimed. No raw aerial windows are included.
+
+For replay, use the [survey directory](street-surveys.md), closed ways from [building_ways.py](building_ways.py) and the checkout immediately before this second review as `BASELINE`. The Python command retrieves the LINZ plan metadata and temporary aerial crops, checks the geometry, elevation and building exclusions, and prints the observations for visual comparison. Only the register writes the compact `architecture-ground-data.js` table. Both reviews use the same local walking and panorama tests.
+
+```sh
+work=$(mktemp -d)
+python3 scripts/auckland/open_ground.py "$work/review" "$SURVEY" "$WAYS"
+node scripts/auckland/register-open-paving.mjs "$BASELINE" "$work/spans" --ground
+node test/open-paving.mjs
+node test/architecture-clearance.mjs
+node test/architecture-renewed.mjs
+node test/architecture-residual.mjs
+```

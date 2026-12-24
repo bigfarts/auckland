@@ -62,6 +62,18 @@ export function placeSymbols(ctx,places,project,w,h,scale,mini,{reserve,hits,pic
     ctx.arc(0,0,1,0,Math.PI*2)
     ctx.fill();ctx.stroke()
     ctx.fillStyle=mini?'#202f42':'#fff'
+    if(place.symbol==='lamp'){
+      ctx.fillRect(-.066,-.554,.132,1.034)
+      ctx.fillRect(-.401,-.271,.802,.102)
+      ctx.fillRect(-.252,.416,.504,.165)
+      for(let i=-1;i<2;i++){
+        ctx.beginPath()
+        ctx.arc(i*.416,i?-.107:-.455,.187,0,Math.PI*2)
+        ctx.fill()
+      }
+      ctx.restore()
+      continue
+    }
     if(place.memorial){
       ctx.beginPath()
       ctx.moveTo(-.23,.234);ctx.lineTo(-.151,-.437);ctx.lineTo(0,-.665)

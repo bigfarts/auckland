@@ -2,8 +2,10 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {district} from './district.mjs'
+import {decodeLamps,lampSelection,kind as lights} from '../src/auckland/night-lamps-data.js'
+import {home,toVilla,toRegion} from '../src/auckland/archive.js'
 import {District} from '../src/auckland/batch.js'
-import {monumentSites,monumentPoint,monumentSheet} from '../src/auckland/monument-sites.js'
+import {monumentSites,monumentPoint,monumentSheet,threeLamps,hangingLamps} from '../src/auckland/monument-sites.js'
 import {streetMonuments} from '../src/auckland/streetscape-monuments.js'
 import {court,blockedCourt} from '../src/auckland/architecture-signature.js'
 import {groundAt} from '../src/auckland/streetscape-height.js'
@@ -12,6 +14,7 @@ import {outlook} from '../src/auckland/outlook-build.js'
 
 const {world,area}=district()
 const measured={
+  lamps:[-503.947,-1032.046,10.93],
   beacon:[1454.69,-1501.13,5.805],howick:[15777.72,4248.94,5.912],
   manurewa:[12638.02,18460.03,4.648],clevedon:[25210.13,15865.05,5.274],
   drury:[17530.35,27634.77,3.56],waiuku:[-2490.96,44212.36,5.635]
@@ -69,7 +72,9 @@ for(const m of monumentSites){
   area(x,z,210)
   assert(!world.blocked(x,z,.25),'conflicting building '+kind)
   for(let k=0;k<20;k++){
-    const a=k*Math.PI*.1,p=point(Math.cos(a)*2.492,Math.sin(a)*2.492)
+    // The Ponsonby post is on a narrow footpath beside an awning.
+    const a=k*Math.PI*.1,r=Math.min(foot+1.255,2.492)
+    const p=point(Math.cos(a)*r,Math.sin(a)*r)
     assert(!blockedCourt(...p)&&!world.blocked(...p,.24),'blocked perimeter '+kind)
   }
   for(let level=0;level<3;level++){
@@ -100,8 +105,8 @@ for(const m of monumentSites){
   const walking=new District(world,gx,gz,60,0,1)
   streetscape(walking)
   const built=walking.finish().parts
-  assert(built.some(({id,p})=>id==='ashlar'&&p.some((v,k)=>k%3===1&&Math.abs(v-y-top)<.001))||kind==='beacon')
-  if(kind==='beacon')assert(built.some(({id,p})=>id==='archBeacon'&&p.some((v,k)=>k%3===1&&Math.abs(v-y-top)<.001)))
+  const finish=kind==='beacon'?'archBeacon':kind==='lamps'?'metal':'ashlar'
+  assert(built.some(({id,p})=>id===finish&&p.some((v,k)=>k%3===1&&Math.abs(v-y-top)<.001)))
   const url=new URL('../Auckland-data/outlook/'+i+'_'+j+'.js',import.meta.url)
   const bytes=gunzipSync(Buffer.from(readFileSync(url,'utf8').split('"')[3],'base64'))
   const {city}=outlook(bytes,false)
@@ -126,6 +131,24 @@ for(const m of monumentSites){
   assert.equal(bad,0,kind+' has collapsed triangles in packed view')
   assert(points.length>=32&&Math.abs(Math.max(...points)-y-top)<.021,kind+' lost in packed view')
   packed+=points.length
+}
+// Three separate emitters, each at its physical lens. The former
+// generic arterial head must disappear from the night survey.
+{
+  const m=threeLamps
+  const table=decodeLamps(gunzipSync(readFileSync(new URL('../public/assets/light/night-lamps.bin',import.meta.url))))
+  const [x,z]=toVilla(m.x,m.z)
+  const {entries}=lampSelection(table,null,{x,z},180,180,world.bridges)
+  const found=new Set()
+  for(let i=0;i<entries.length;i+=8){
+    const [u,v]=toRegion(entries[i],entries[i+2])
+    if(Math.hypot(u-m.x,v-m.z)>4)continue
+    assert.equal(entries[i+6],lights.lantern)
+    const index=hangingLamps.findIndex(([a,b])=>Math.hypot(a-u,b-v)<.01)
+    assert(index>=0&&Math.abs(entries[i+1]+home.alt-m.y-m.lens)<.01)
+    found.add(index)
+  }
+  assert.equal(found.size,3)
 }
 assert(samples>2500)
 console.log('Street monuments',monumentSites.length,'triangles',counts,'floor probes',samples,'packed vertices checked',packed)

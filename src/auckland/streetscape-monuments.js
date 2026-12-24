@@ -1,7 +1,7 @@
 // The same sections produce the packed skyline and the close-up solids.
 // The narrowest components are fitted to ground photographs. Rosters,
 // reliefs, dedications and figurative sculpture are deliberately omitted.
-import {monumentSites,monumentPoint,apronRise} from './monument-sites.js'
+import {monumentSites,monumentPoint,apronRise,hangingLamps} from './monument-sites.js'
 
 const pi=Math.PI,tau=pi*2
 const grey=0x979693,granite=0xbab9b4,cut=0xc8c7c1,shadow=0x777778
@@ -243,7 +243,80 @@ function clevedon(b,m){
     [5.254,.141,cut],[5.292,.094,granite],[m.top,.041,cut],[m.top,0,cream]],b.level?7:12)
 }
 
-const builders={beacon,howick,manurewa,clevedon,drury,waiuku}
+// Three Lamps, Ponsonby. The tall standard is centred between the three
+// opal lanterns. The ground views show
+// two levels of triangular stays with curled ends and a separate finial.
+function lamps(b,m){
+  const dark=0x282f30,cast=0x393f3e,lip=0x4d5551
+  const simple=b.level>1
+  section(b,m,[
+    [-.275,m.foot],[.183,m.foot,cast],[.263,.169,lip],[.724,.154,dark],
+    [.834,.119,cast],[.876,.129,lip],[.943,.097,dark],
+    [8.643,.079,cast],[8.687,.105,lip],[8.747,.079,dark],
+    [10.584,.076,cast],[10.641,.117,lip],[10.733,.09,dark],[10.796,.045,cast],
+    [10.868,.049,lip],[m.top,0,dark]
+  ],simple?6:12,'metal')
+  for(const [x,z,yaw] of hangingLamps){
+    const at=(d,h)=>[m.x+Math.sin(yaw)*d,m.y+h,m.z+Math.cos(yaw)*d]
+    const width=simple?.067:.037
+    const bar=(a,h,c,k,w=width)=>b.line(...at(a,h),...at(c,k),w,w,cast,'metal')
+    bar(0,9.697,1.179,9.819,simple?.083:.046)
+    bar(m.reach,9.978,m.reach,9.039)
+    bar(.049,10.443,.828,9.789)
+    if(!simple){
+      bar(.077,10.191,.631,9.735,.022)
+      bar(.091,9.674,.616,9.157,.026)
+      // Curves in the radial plane, in metres from the post.
+      const curl=(u,y,r,phase,sense=1)=>{
+        const n=b.level?6:12
+        let p=at(u+r*Math.sin(phase),y+r*Math.cos(phase))
+        for(let j=1;j<=n;j++){
+          const angle=phase+5.584*j/n*sense,w=r*(1-.721*j/n)
+          const q=at(u+w*Math.sin(angle),y+w*Math.cos(angle))
+          b.pipe(p,q,.013,cast,'metal',.013,4,false)
+          p=q
+        }
+      }
+      curl(.223,9.851,.131,pi,-1)
+      curl(.708,9.894,.124,pi,1)
+      curl(.868,9.697,.102,0)
+      curl(.436,9.569,.174,0,-1)
+      curl(.172,10.483,.094,pi*1.5)
+    }
+    const light={...m,x,z,c:Math.cos(yaw),s:Math.sin(yaw)}
+    const l=m.lens
+    section(b,light,[
+      [l-.281,.104],[l-.247,.116,dark],[l+.228,.208,0xc5c0ad,'archLantern'],
+      [l+.246,.246,cast],[l+.287,.244,dark],[l+.375,.168,cast],
+      [l+.431,.081,cast],[l+.487,.084,lip],[l+.511,0,dark]
+    ],6,'metal')
+    for(let i=0;i<6;i++){
+      const rim=k=>{
+        const phi=(2*k-1)*pi/6
+        return monumentPoint(light,.12*Math.sin(phi),l-.281,.12*Math.cos(phi))
+      }
+      b.face('metal',dark,[x,m.y+l-.281,z],rim(i+1),rim(i))
+    }
+    if(!simple){
+      for(let i=0;i<6;i++){
+        const phi=(2*i-1)*pi/6
+        const p=(r,y)=>monumentPoint(light,Math.sin(phi)*r,y,Math.cos(phi)*r)
+        b.line(...p(.129,l-.257),...p(.257,l+.261),.026,.03,dark,'metal')
+      }
+      // Narrow curved hanger between the hood and the iron drop.
+      let last=at(m.reach-.108,l+.387)
+      for(let i=0;i<=8;i++){
+        const a=i*pi/8
+        const next=at(m.reach-.108*Math.cos(a),l+.529+Math.sin(a)*.139)
+        b.pipe(last,next,.012,cast,'metal',.012,5,false)
+        last=next
+      }
+      b.pipe(last,at(m.reach+.108,l+.387),.012,cast,'metal',.012,5,false)
+    }
+  }
+}
+
+const builders={lamps,beacon,howick,manurewa,clevedon,drury,waiuku}
 function monument(b,m){
   if(m.steps.length)steps(b,m)
   builders[m.kind](b,m)

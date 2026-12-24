@@ -18,6 +18,7 @@ fields = ('name name:mi name:en alt_name historic tourism memorial artwork_type 
           'amenity height material start_date wikidata location indoor access building').split()
 covered = {'w188726506', 'w188726534', 'n1225171553', 'w958058632'}
 measured = {
+    'n630951303': 'three lamps',
     'n8886497250': 'beacon', 'n7286960255': 'howick', 'w809880082': 'manurewa',
     'n6313709579': 'clevedon', 'n7821482188': 'clevedon tablet',
     'n10129314308': 'drury', 'n7189931349': 'waiuku',

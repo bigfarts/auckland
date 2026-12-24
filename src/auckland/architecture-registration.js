@@ -3,6 +3,7 @@
 // Register one exact span per building, regardless of how many of those
 // sources changed. Never discover a building from its new centre.
 import {renewOutlook} from './architecture-renewed.js'
+import {groundRanges} from './architecture-ground-data.js'
 import {pavingRanges} from './architecture-paving-data.js'
 import {garageRanges} from './architecture-garage-row-data.js'
 import {laneRanges} from './architecture-lane-data.js'
@@ -41,10 +42,11 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const lanes=applyRanges(laneRanges[i+'_'+j],i,j,p,n,size,crowns)
   const garages=applyRanges(garageRanges[i+'_'+j],i,j,p,n,size,lanes)
   const paving=applyRanges(pavingRanges[i+'_'+j],i,j,p,n,size,garages)
-  return renewOutlook(i,j,p,n,size,paving)
+  const sites=renewOutlook(i,j,p,n,size,paving)
+  return applyRanges(groundRanges[i+'_'+j],i,j,p,n,size,sites,true)
 }
 
-function applyRanges(page,i,j,p,n,size,prior){
+function applyRanges(page,i,j,p,n,size,prior,preserve=false){
   if(!page||page[0]!==n||page[1]!==size)return prior
   let rows
   for(let k=2;k<page.length;k++){
@@ -52,7 +54,7 @@ function applyRanges(page,i,j,p,n,size,prior){
     if(first<0||!count||end>n||shapeHash(p,n,first,count)!==digest)continue
     const active=rows||prior
     const old=active?.find(q=>q.first<end&&q.end>first)
-    if(old&&(old.first!==first||old.end!==end||source&&old.r?.[0]!==source[0]))continue
+    if(old&&(preserve||old.first!==first||old.end!==end||source&&old.r?.[0]!==source[0]))continue
     rows??=prior?.slice()||[]
     // A prior roof correction on exactly this span is superseded by
     // the current source record. A removed shape contributes no faces.

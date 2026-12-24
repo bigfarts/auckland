@@ -2,6 +2,7 @@
 // recorded luminaires come from the survey. Only add infill columns where
 // an urban street has no local lighting or suitable distribution poles.
 import {clamp,hash,noise,mix} from './world.js'
+import {threeLamps} from './monument-sites.js'
 import {edenLights,edenRoad} from './streetscape-eden.js'
 import {graftonLamps,graftonRoute} from './architecture-grafton-plan.js'
 import {closest,support,junctions} from './streetscape-survey.js'
@@ -135,6 +136,10 @@ function lamps(b,all){
     if(!q)continue
     all.columns.push(q)
     if(!b.covers(p.x,p.z))continue
+    // OSM node 630951303 is also tagged as a street light. Retain
+    // the exclusion for infill, with the surveyed triple bracket rendered
+    // independently and the matched night lenses in night-lamps-data.
+    if(Math.abs(p.x-threeLamps.x)<.16&&Math.abs(p.z-threeLamps.z)<.34)continue
     const h=clamp(p.h||(q.road?q.road.k<=4?10:8:4),3.6,14)
     const highway=!p.h&&motorwayLamp(b,q)
     column(b,highway||{...q,h},!!q.road||!!highway)

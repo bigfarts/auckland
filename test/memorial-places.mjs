@@ -62,7 +62,7 @@ if(process.argv.includes('--browser')){
     await page.goto(url.href)
     await page.waitForSelector('#loading',{state:'detached'})
     const searches=['One Tree Hill','Cenotaph','Savage Memorial','Quay Street Beacon',
-      'Howick War Memorial','Manurewa War Memorial','Clevedon Monument','Drury Memorial','Waiuku War Memorial']
+      'Howick War Memorial','Manurewa War Memorial','Clevedon Monument','Drury Memorial','Waiuku War Memorial','Three Lamps']
     assert.equal(searches.length,memorialPlaces.length)
     for(const [i,term] of searches.entries()){
       const p=memorialPlaces[i]

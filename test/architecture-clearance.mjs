@@ -11,6 +11,7 @@ import {unpackSheet} from '../src/auckland/archive.js'
 import {outlook} from '../src/auckland/outlook-build.js'
 import {reviewed} from '../src/auckland/architecture-clearance-data.js'
 import {formerSites} from '../src/auckland/architecture-renewed.js'
+import {groundPlans} from '../src/auckland/architecture-ground-data.js'
 import {pavingPlans} from '../src/auckland/architecture-paving-data.js'
 import {lanePlans} from '../src/auckland/architecture-lane-data.js'
 import {crownPlans} from '../src/auckland/architecture-crown-data.js'
@@ -92,7 +93,7 @@ for(const [key,ids] of Object.entries(reviewed)){
   // replacement outline must keep its owner and pass the usual retention test.
   const prior=(outlinePages[key]||[]).filter(q=>q[2]===null)
   const trees=Object.entries(crownPlans[key]||{}).map(([id,[stamp]])=>[Number(id),stamp])
-  const nested=[...retiredPlans[key]||[],...accessPlans[key]||[],...lanePlans[key]||[],...pavingPlans[key]||[],...trees,...formerSites(i,j)]
+  const nested=[...retiredPlans[key]||[],...accessPlans[key]||[],...lanePlans[key]||[],...pavingPlans[key]||[],...groundPlans[key]||[],...trees,...formerSites(i,j)]
   const retired=new Map([...prior,...nested].map(q=>[q[0],q[1]]))
   assert.equal(retired.size,prior.length+nested.length,'Duplicate removal '+key)
   overlaps+=nested.length

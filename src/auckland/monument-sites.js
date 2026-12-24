@@ -2,7 +2,10 @@
 // notes in scripts/auckland/monuments.md. Y is the pavement datum in the
 // viewer, including the local curb correction. Radii are half-widths to
 // the flats, not circumradii. The terraces and collisions share this plan.
+export const threeLamps={kind:'lamps',x:-503.947,z:-1032.046,y:53.966,yaw:-.016,top:10.93,
+  steps:[],foot:.196,reach:1.097,lens:8.574}
 export const monumentSites=[
+  threeLamps,
   {kind:'beacon',x:1454.69,z:-1501.13,y:3.058,yaw:-.327,top:5.87,
     sides:8,steps:[[1.747,.157],[1.411,.311],[1.071,.465],[.728,.619]],foot:.463},
   {kind:'howick',x:15777.72,z:4248.94,y:78.965,yaw:.347,top:6.04,
@@ -28,7 +31,12 @@ for(const site of monumentSites){
 export const monumentSheet=(i,j)=>cells.get(key(i,j))
 export const monumentPoint=({x,y,z,c,s},u,h,v)=>[x+c*u+s*v,y+h,z-s*u+c*v]
 
-// All six footprints lie inside their own 1.2 km sheets. The single
+export const hangingLamps=[0,1,2].map(i=>{
+  const angle=threeLamps.yaw+i*2*Math.PI/3
+  return [threeLamps.x+threeLamps.reach*Math.sin(angle),threeLamps.z+threeLamps.reach*Math.cos(angle),angle]
+})
+
+// All footprints lie inside their own 1.2 km sheets. The single
 // lookup is independent of whether a detail worker has finished yet.
 function at(x,z){
   const sites=monumentSheet(Math.floor(x/1200),Math.floor(z/1200))

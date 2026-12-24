@@ -174,7 +174,7 @@ https://opendatacommons.org/licenses/odbl/1-0/
 
 Residential roof returns. Missing roof plans are estimates fitted to the 2024 Auckland LiDAR and 2024–25 Auckland Council urban aerial imagery sampled at 60 cm. NZ Addresses, NZ Building Outlines and NZ Primary Parcels © LINZ, CC BY 4.0. The OpenStreetMap building survey above excludes already mapped homes. See scripts/auckland/residual-homes.md for the comparison against withheld outlines.
 
-Open paths, lanes and parking. Selected unnamed 2017 building outlines were compared with the original 2024 ground and surface models, the 2024–25 Auckland Council urban imagery at 7.5 cm and OpenStreetMap crossings and paved areas. The affected outlines and visual observations are listed in scripts/auckland/open-paving.json. New Zealand Building Outlines © LINZ, CC BY 4.0.
+Open paths, lanes and parking. Selected unnamed 2017 building outlines were compared with the original 2024 ground and surface models, the 2024–25 Auckland Council urban imagery at 7.5 cm and OpenStreetMap crossings and paved areas. The original review is in scripts/auckland/open-paving.json. The follow-up review includes parks, sports grounds and the December building extract credited above. New Zealand Building Outlines © LINZ, CC BY 4.0. The converted records in scripts/auckland/open-ground.json and src/auckland/architecture-ground-data.js contain © OpenStreetMap contributors and are available under ODbL 1.0.
 https://services.arcgis.com/xdsHIIxuCWByZiCB/arcgis/rest/services/LINZ_NZ_Building_Outlines/FeatureServer/0
 
 Selected architectural and landscape references. The viewer uses original geometry.
@@ -206,6 +206,10 @@ https://www.tehuiatrain.co.nz/using-the-train/accessibility/
 https://www.bvn.com.au/project/asb-north-wharf/
 https://architecturenow.co.nz/articles/cedar-crucible-asb-waterfront-theatre/
 https://www.aucklandmuseum.com/your-museum/museum-lighting-schemes
+
+Ponsonby, Three Lamps. OSM node 630951303, Auckland 2024 LiDAR and Auckland Council aerial BA31_1000_3649. Ground photographs informed the hanging lanterns, bracket arrangement, proportions and finishes.
+https://commons.wikimedia.org/wiki/File:Three_Lamps_in_Ponsonby.jpg
+https://www.holidify.com/places/auckland/ponsonby-sightseeing-1255073.html
 
 QUAY STREET AND DISTRICT WAR MEMORIALS
 

@@ -17,6 +17,7 @@ import aprons from '../../src/auckland/architecture-lane-apron-data.js'
 import approaches from '../../src/auckland/architecture-entry-bays.js'
 import bays from '../../src/auckland/architecture-driveway-data.js'
 import {lanePlans} from '../../src/auckland/architecture-lane-data.js'
+import {groundPlans} from '../../src/auckland/architecture-ground-data.js'
 import {pavingPlans} from '../../src/auckland/architecture-paving-data.js'
 import {garagePlans} from '../../src/auckland/architecture-garage-row-data.js'
 import {fitLocalRoads} from '../../src/auckland/streetscape-road-fit.js'
@@ -32,7 +33,7 @@ for(const key of Object.keys(survey))delete survey[key]
 
 const registered=new Set([...aprons.values(),...bays.values(),...approaches.values()].map(r=>r[1]))
 for(const row of Object.values(lanePlans).flat())registered.add(row[4])
-for(const group of [pavingPlans,garagePlans])for(const row of Object.values(group).flat())registered.add(row[3])
+for(const group of [pavingPlans,groundPlans,garagePlans])for(const row of Object.values(group).flat())registered.add(row[3])
 
 function combine(rows){
   const lanes=[],rings=new Map()

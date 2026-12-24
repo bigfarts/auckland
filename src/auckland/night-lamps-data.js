@@ -5,6 +5,7 @@ import {lightpathLenses,underpassLights} from './night-lamps-lightpath.js'
 import {apronPosts,edgeLights,fieldGrades} from './night-lamps-airport.js'
 import {airportPoint,origin as airport} from './airport-plan.js'
 import {stationLights} from './station-lights.js'
+import {threeLamps,hangingLamps} from './monument-sites.js'
 import {bracketLights} from './night-lamps-oconnell.js'
 import {lampBase,standards,memorialFrame,memorialPoint} from './architecture-memorial-plan.js'
 import {graftonLamps,graftonUV,graftonXY} from './architecture-grafton-plan.js'
@@ -237,6 +238,10 @@ function landmarks(tiles,bridges,sailing){
     const lens=surveyed(x,z,y,4.2,Math.atan2(cx-x,cz-z),kind.lantern)
     lens[7]=.769+.197*lens[7]
     fixed.push(lens)
+  }
+  for(const [x,z,yaw] of hangingLamps){
+    const h=threeLamps.lens
+    fixed.push(surveyed(x,z,threeLamps.y+h,h,yaw,kind.lantern))
   }
   for(const [x,z,y,h,yaw] of bracketLights){
     const lamp=surveyed(x,z,y,h,yaw,kind.local)

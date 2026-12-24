@@ -12,10 +12,11 @@ const sites=[
   ['Manurewa First World War Memorial','Manurewa Memorial','Great South Road · Manurewa',12638.02,18460.03,[12635.92,18466.1,-0.333,0.172],['Manurewa War Memorial']],
   ['Clevedon War Memorial','Clevedon Memorial','Monument Road · Clevedon',25210.13,15865.05,[25211.5,15858.4,2.938,0.133],['Clevedon Monument']],
   ['Drury-Runciman War Memorial','Drury Memorial','Drury Hall · Drury',17530.35,27634.77,[17529.3,27640.9,-0.17,0.05],['Drury Memorial','Drury War Memorial']],
-  ['Waiuku War Memorial','Waiuku Memorial','Queen Street · Waiuku',-2490.96,44212.36,[-2493.8,44205.3,-2.759,0.204],['Waiuku Cenotaph']]
+  ['Waiuku War Memorial','Waiuku Memorial','Queen Street · Waiuku',-2490.96,44212.36,[-2493.8,44205.3,-2.759,0.204],['Waiuku Cenotaph']],
+  ['Three Lamps','Three Lamps','College Hill · Ponsonby',-503.947,-1032.046,[-505.05,-1018.5,-.0813,.31],['Ponsonby Three Lamps','Three Lamps Post'],'lamp']
 ]
 
-export const memorialPlaces=sites.map(([name,caption,sub,x,z,[u,v,yaw,pitch],synonyms])=>({
-  name,caption,sub,x,z,standing:[u,v],pose:[yaw,pitch],marker:true,memorial:true,
-  zoom:1.14,synonyms,aliases:[...synonyms,'memorial','monument'].join(' ')
+export const memorialPlaces=sites.map(([name,caption,sub,x,z,[u,v,yaw,pitch],synonyms,symbol])=>({
+  name,caption,sub,x,z,standing:[u,v],pose:[yaw,pitch],marker:true,memorial:true,symbol,
+  zoom:1.14,synonyms,aliases:[...synonyms,symbol?'landmark':'memorial','monument'].join(' ')
 }))

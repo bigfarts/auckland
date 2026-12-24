@@ -51,3 +51,17 @@ The stepped slabs, octagonal faces and elliptical-ended platform share their pla
 * [Clevedon](https://nzhistory.govt.nz/memorial/clevedon-war-memorial), [shaft and urn](https://commons.wikimedia.org/wiki/File:Clevedon_War_Memorial_from_N.jpg), [basalt plinth](https://commons.wikimedia.org/wiki/File:Clevedon_War_Memorial_from_NE.jpg).
 * [Drury-Runciman](https://nzhistory.govt.nz/memorial/drury-first-world-war-memorial), [corner columns and stone ball](https://commons.wikimedia.org/wiki/File:Drury-Runciman_War_Memorial_from_SE.jpg). A simple obelisk would miss the distinctive silhouette here.
 * [Waiuku](https://nzhistory.govt.nz/memorial/waiuku-first-world-war-memorial), [stepped base and shaft](https://commons.wikimedia.org/wiki/File:Waiuku_War_Memorial_from_W.jpg).
+
+## Ponsonby, Three Lamps
+
+The junction standard is a separate architectural light. [OSM node 630951303](https://www.openstreetmap.org/node/630951303) already contributes a street light at this point. Its generic outreach arm is suppressed, preserving local spacing for infill. The [ground view](https://commons.wikimedia.org/wiki/File:Three_Lamps_in_Ponsonby.jpg) and [close view of the brackets](https://www.holidify.com/places/auckland/ponsonby-sightseeing-1255073.html) show three suspended tapered lanterns, a high finial and curled stays. The model approximates the scrolls. No photographs are bundled.
+
+The 7.5 cm BA31_1000_3649 aerial resolves the footprint. In CL2_BA31_2024_1000_3649.laz use the ground within four metres of the mapped point (53.831 m) and isolate returns within two metres horizontally and 8 to 10 m above that datum. Four class 18 points form two pairs near (−504.89, −1032.61) and (−502.99, −1032.58) at 8.84–9.16 m above ground. A regular three-arm plan gives an arm radius of 1.90 / √3 m and a mast just south of their midpoint. The aerial and the low returns at the shaft agree with this solution. The third head, lens height and 10.93 m tip are inferred from that spacing and the photographed proportions. No isolated return is interpreted as a post elsewhere.
+
+```sh
+node scripts/auckland/night-lamps.mjs --cells=-1_-1
+node test/street-monuments.mjs
+node test/night-lamps.mjs
+```
+
+This removes the former generic arterial head from the packed table. Three permanent lantern sources share the positions used for the geometry.
