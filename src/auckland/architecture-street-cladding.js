@@ -67,16 +67,17 @@ export function measuredWindows(p,e,floor,high,grade,detail){
   const q=p.observedWindows
   if(!q||p.roomSalt!=null||p.old||p.cottage||!face([q],e.x,e.z,e.u,e.v,.002))return
   const result=[]
-  for(const [left,right,sill,head,...posts] of q.windows){
+  for(const [left,right,sill,head,posts,rails] of q.windows){
     const x=(left+right)*.005-e.w*.5,w=(right-left)*.01,d=w*.5+.176
     const bottom=sill*.01,top=Math.min(head*.01,high-.181)
     const ground=Math.max(grade(x-d,.148),grade(x,.127),grade(x+d,.148))
     if(Math.abs(x)+w*.5>e.w*.5-.17||bottom<Math.max(floor+.255,ground+.669)||
-       top-bottom<.55||head*.01-top>.215||high-head*.01>1.12)return
+       top-bottom<.55||head*.01-top>.215||high-head*.01>1.12||rails.some(t=>t*.01>top-.12))return
     const panes=[0,...posts.map(t=>(t-left)/(right-left)),1]
     const win={x,y:(bottom+top)*.5,w,h:top-bottom,l:x-w*.5-.046,r:x+w*.5+.046,
       a:bottom-.041,c:top+.043,base:floor,storey:high-floor,inset:true,compact:!detail,
       t:x,step:w+.39,seed:noise(e.cx+x,e.cz,p.id+371),panes}
+    if(rails.length)win.rails=rails.map(t=>t*.01)
     if(!detail&&p.material==='siding')win.fold={l:win.l-.076,r:win.r+.076,a:win.a,c:win.c+.065}
     result.push(win)
   }

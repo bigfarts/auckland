@@ -132,12 +132,15 @@ def measure(wall, source, photos, kind, box):
 
 
 def verify_windows(row, source, photos, frames, boxes):
-    """Check both views of the traced frame and each internal mullion."""
+    """Check both views of the traced frame and each internal bar."""
     if len(set(frames)) < 2 or not boxes:
         raise ValueError('Incomplete window observations')
     result = []
     last = -.12
-    for left, right, sill, head, posts in boxes:
+    for box in boxes:
+        left, right, sill, head, posts, rails = box if len(box) == 6 else [*box, []]
+        if min(np.diff([sill, *rails, head])) < .20:
+            raise ValueError('Horizontal bars cross or approach the frame')
         if left-last < .28 or head-sill < .55 or right-left < .48 or min(np.diff([left, *posts, right])) < .25:
             raise ValueError('Invalid or overlapping apertures')
         last = right
@@ -157,9 +160,10 @@ def verify_windows(row, source, photos, frames, boxes):
 
         for x in [left, right, *posts]:
             edge(grey, x-left)
-        for y in [sill, head]:
+        for y in [sill, head, *rails]:
             edge(grey.transpose(0, 2, 1), head-y)
-        result.append([round(100*v) for v in [left, right, sill, head, *posts]])
+        result.append([round(100*v) for v in (left, right, sill, head)] +
+                      [[round(100*v) for v in offsets] for offsets in (posts, rails)])
     return result
 
 

@@ -330,7 +330,9 @@ function framedLight(b,p,win,z){
   const divided=p.bungalow&&seed>.27||postwar&&p.salt%5===1&&seed>.482
   const rail=meeting!=null?Y(meeting):0
   const picture=ranch&&!sliding&&parts.length===4&&!win.transom
-  traceBars(win,parts,picture?null:meeting)
+  // The light mask stores one horizontal division. Keep the bottom
+  // measured rail in that mask and model every rail on the frame.
+  traceBars(win,parts,win.rails?(win.rails[0]-y)/h+.5:picture?null:meeting)
   glassFace(b,x,y,z,w+.02,h+.02,tint)
   // Narrow putty bead or dry glazing gasket behind the moving section.
   for(const t of parts){
@@ -342,6 +344,13 @@ function framedLight(b,p,win,z){
   if(!compact)for(const t of [0,1]){
     const v=Y(t)
     glazingBar(b,false,v,s,l,r,z,.051,frame,wood?putty:seal,t?-1:1)
+  }
+  if(win.rails){
+    for(const at of win.rails){
+      if(compact)front(b,l,r,at-s,at+s,z+.044,frame,[.748,.748,.976,.976])
+      else glazingBar(b,false,at,s,l,r,z,.057,frame,wood?putty:seal)
+    }
+    return
   }
   if(meeting){
     // On a ranch picture-window the upper lights pivot independently

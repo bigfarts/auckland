@@ -20,7 +20,7 @@ import {blocks,outlook} from '../src/auckland/outlook-build.js'
 
 const {world,area}=district()
 const pages=new Set()
-const total={homes:0,faces:0,gables:0,mixed:0,measured:0,direct:0,packed:0,windows:0,mullions:0}
+const total={homes:0,faces:0,gables:0,mixed:0,measured:0,direct:0,packed:0,windows:0,mullions:0,rails:0}
 function shell(city){
   let count=0
   // Replaced AKV2 rows can retain unused vertices. Only indexed quads
@@ -47,10 +47,10 @@ function shell(city){
 }
 
 // Locate the emitted glass and metal strips in wall coordinates. Both
-// walking levels should use the same centre, sill and internal post axes.
+// walking levels should use the same centre, sill and internal bar axes.
 function checkLights(batch,m,records){
   for(const [e,slots] of records){
-    function find(name,left,right,sill,head){
+    function find(name,left,right,sill,head,exact=false){
       const {p,i}=batch.batches.get(name)
       for(let k=0;k<i.length;k+=3){
         let l=Infinity,r=-Infinity,a=Infinity,c=-Infinity
@@ -64,17 +64,24 @@ function checkLights(batch,m,records){
           a=Math.min(a,y);c=Math.max(c,y)
         }
         if(Math.abs(l-left)<.001&&Math.abs(r-right)<.001&&
-           Math.abs(a-sill)<.06&&c>=head-.275&&c<=head+.06)return true
+           (exact?Math.abs(a-sill)<.001&&Math.abs(c-head)<.001:
+             Math.abs(a-sill)<.06&&c>=head-.275&&c<=head+.06))return true
       }
       return false
     }
-    for(const [l,r,a,c,...posts] of slots){
+    for(const [l,r,a,c,posts,rails] of slots){
       const low=a*.01,top=c*.01
       assert(find('housePane',l*.01-.01,r*.01+.01,low,top),`Glass ${m.id} at level ${batch.level}`)
       for(const x of posts){
         const t=x*.01
         assert([.023,.031].some(s=>find('paint',t-s,t+s,low,top)),`Mullion ${m.id} at ${t}`)
       }
+      for(const y of rails){
+        const t=y*.01
+        assert([.023,.031].some(s=>find('paint',l*.01-.046,r*.01+.046,t-s,t+s,true)),
+          `Rail ${m.id} at ${t} on level ${batch.level}`)
+      }
+      total.rails+=rails.length
       total.windows++
       total.mullions+=posts.length
     }
@@ -209,6 +216,6 @@ for(const page of pages){
   total.packed+=shell(outlook(raw).city)
 }
 console.log(total)
-assert(total.mixed&&total.measured&&total.windows&&total.mullions)
+assert(total.mixed&&total.measured&&total.windows&&total.mullions&&total.rails)
 assert.equal(total.direct,total.faces-total.gables)
 assert.equal(total.packed,total.direct)
