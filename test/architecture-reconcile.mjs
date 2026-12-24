@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {unpackSheet} from '../src/auckland/archive.js'
-import {Region,pathBounds,within} from '../src/auckland/world.js'
+import {Region,nearSegment,pathBounds,within} from '../src/auckland/world.js'
 import {corners,edges,openingHeight} from '../src/auckland/roofs.js'
 import {structureStamp} from '../src/auckland/architecture-plan-stamp.js'
 import {applyReconciliation} from '../src/auckland/architecture-reconcile.js'
@@ -117,6 +117,22 @@ for(const key of new Set(keys)){
       assert.deepEqual(ring,old[1].slice(0,34).concat(old[1].slice(42)))
       assert(Math.abs(area(ring)-area(old[1])-4.825)<1e-6)
       assert.deepEqual(r[12],survey[id])
+    }else if(old[6]===9&&area(ring)>area(old[1])){
+      // More samples of a surveyed curve can restore area lost to long
+      // chords. Keep every extremum, the flat roof and the same owner.
+      assert.equal(old.length,9)
+      assert.deepEqual(old.slice(6),[9,1,0])
+      assert.deepEqual(r.slice(2),old.slice(2))
+      assert.equal(r[3],r[4])
+      assert.deepEqual(pathBounds(ring),pathBounds(old[1]))
+      assert(ring.length>old[1].length&&area(ring)<area(old[1])*1.08)
+      for(const [a,b] of [[ring,old[1]],[old[1],ring]]){
+        const lines=edges(corners(b,s))
+        assert.equal(lines.length*2,b.length)
+        // A chord and the restored arc remain inside one walking margin.
+        for(const [x,z] of corners(a,s))
+          assert(lines.some(e=>nearSegment(x,z,e.x,e.z,e.u,e.v)<.22**2))
+      }
     }else assert(area(ring)<area(old[1])&&area(ring)>.51*area(old[1]))
     if(parts){
       for(const [child,path,base,wall,peak,kind,count,form] of parts){
