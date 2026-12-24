@@ -160,7 +160,7 @@ for(let keyIndex=0;keyIndex<keys.length;keyIndex++){
 }
 assert(schools>0&&houses>0&&refitted>0&&heights>100)
 if(aligning){
-  assert.deepEqual([pages,rotated,mapped,refitted],[36,28,11,3])
+  assert.deepEqual([pages,rotated,mapped,refitted],[37,28,12,3])
   assert(removed>100)
 }else if(all){
   assert.equal(pages,348)

@@ -1,8 +1,8 @@
-"""Verify the three approved shifts from raw 2024 points, entirely offline.
+"""Verify the approved shifts from raw 2024 points, entirely offline.
 
     python3 scripts/auckland/alignment-returns.py CACHE
 
-Read alignment-returns.md for the two public point clouds, metre DEM and
+Read alignment-returns.md for the public point clouds, metre DEM and
 the separate checks of surface steps, aerial alignment and clearance.
 """
 
@@ -20,7 +20,7 @@ import rasterio
 import shapely as sh
 
 cv2.setNumThreads(1)
-GRID = "AZ31_10000_0505"
+GRIDS = {4941: "AZ31_10000_0505", 4942: "AZ31_10000_0505", 5033: "AZ31_10000_0504"}
 
 
 def source(file):
@@ -155,14 +155,14 @@ def main(cache, root):
         row = int(np.floor((plan[:, 1].mean() + 26400) / 720))
         tile = (row % 50 + 1) * 100 + column % 50 + 1
         x0, z0 = column * 480, row * 720 - 26400
-        assert tile in (4941, 4942)
+        assert tile in GRIDS
         assert np.all(low >= [x0, z0]) and np.all(high <= [x0 + 480, z0 + 720])
         jobs[tile][fid] = low, high
         rings[fid] = plan
         expected[fid] = [east, south]
-    with rasterio.open(cache / (GRID + ".tiff")) as dem:
-        assert dem.crs.to_epsg() == 2193 and dem.res == (1.0, 1.0)
-        for tile, bounds in jobs.items():
+    for tile, bounds in jobs.items():
+        with rasterio.open(cache / (GRIDS[tile] + ".tiff")) as dem:
+            assert dem.crs.to_epsg() == 2193 and dem.res == (1.0, 1.0)
             path = cache / f"CL2_AZ31_2024_1000_{tile}.laz"
             if not path.exists():
                 path = cache / f"AZ31_{tile}.laz"
@@ -184,7 +184,7 @@ def main(cache, root):
                     "dm, minimum held-out gain",
                     round(result["worst_net"], 1),
                 )
-        assert not expected, expected
+    assert not expected, expected
 
 
 if __name__ == "__main__":

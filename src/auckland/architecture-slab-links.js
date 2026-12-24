@@ -9,6 +9,11 @@ import {sealDistance} from './road-footprint.js'
 import {trunkInPath} from './vegetation-measured.js'
 
 const plans=new Map([
+  [-1424563938,{
+    stamp:349147739,road:799082845,lane:1550516250,
+    front:19,door:-2.15,garage:[17,.06,4.82],
+    pad:[3.06,4.43,2.88],crossing:[3.08,4.05,10.62,1.56],link:[5.75,2.33],post:[6.54,5.51]
+  }],
   [-886342452,{
     stamp:517196952,road:460290607,lane:2092126189,
     front:0,door:-.96,garage:[0,6.13,4.78],

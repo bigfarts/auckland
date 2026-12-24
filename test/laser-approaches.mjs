@@ -18,6 +18,7 @@ const {world,area}=district()
 const samples=[
   // Building, garage sill, crossing at the title boundary, public width,
   // whether the garage occupies a different face from the main door
+  [-1424563938,-8445.53,-26541.10,-8442.03,-26543.15,3.12,true],
   [-886342452,-4184.25,-27687.55,-4188.8,-27682.8,2.96,false],
   [-1106729308,-4437.23,-27716.73,-4432.97,-27708.19,4.72,true],
   [-1106771052,-4389.76,-27621.22,-4393.33,-27625.41,4.18,true]
@@ -32,6 +33,7 @@ function postClear({x,z,r},p){
   return Math.hypot(Math.max(-.24-along,along-stop,0),Math.max(0,lateral-p.half))>r
 }
 const posts=new Map([
+  [-1424563938,[-8442.42,-26546.88]],
   [-886342452,[-4191.22,-27683.81]],
   [-1106729308,[-4429.94,-27709.43]],
   [-1106771052,[-4389.4,-27629.54]]
@@ -76,6 +78,9 @@ for(const [id,x,z,cx,cz,w,offset] of samples){
         assert(!world.blocked(x,z,p.half-.05,a=>a.id!==id))
         assert(!fences.some(e=>nearSegment(x,z,e.ax,e.az,e.bx,e.bz)<(p.half-.06)**2),'barrier '+id)
       }
+    }
+    if(id===-1424563938){
+      assert(hedgerows(b).some(p=>p.height===1.17))
     }
     if(id===-1106771052){
       assert(hedgerows(b).some(p=>p.height===1.22))
