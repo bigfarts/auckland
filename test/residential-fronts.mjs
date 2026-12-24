@@ -193,8 +193,20 @@ for(const [x,z] of probes.slice(0,full?probes.length:10)){
         assert(owner)
         const {door:d}=owner
         const dx=label[1]+b.ox-d.x,dz=label[3]+b.oz-d.z
-        assert(Math.abs(dx*d.nz-dz*d.nx)<1.24)
-        assert(Math.abs(dx*d.nx+dz*d.nz-.106)<.013)
+        const u=dx*d.nz-dz*d.nx,v=dx*d.nx+dz*d.nz
+        if(v>.4){
+          // Check the sign against the actual unit's landing, including
+          // the setback of a steel or timber post and its fixing block.
+          const s=owner.steps||stepPlan(world,m,f)
+          assert(s.canopy&&s.depth-v>.009&&s.depth-v<.043)
+          assert(d.t+u>s.l+.06&&d.t+u<s.r-.06)
+          assert(Math.abs(u)-label[5]*.5-.021>.547)
+          const y=label[2]-s.base-s.y
+          assert(y>1.248&&y<1.566)
+        }else{
+          assert(Math.abs(u)<1.24)
+          assert(Math.abs(v-.106)<.013)
+        }
         assert(label[5]>0&&label[6]>0)
         domesticSigns++
       }

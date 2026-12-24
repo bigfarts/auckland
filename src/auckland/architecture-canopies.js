@@ -3,7 +3,7 @@
 // of the building. All roof pieces use metre scale and close at the ends.
 import {clamp,shade} from '../mesh.js'
 import {spandrel,turned} from '../porch.js'
-import {wallBracket} from './architecture-entry-fixtures.js'
+import {wallBracket,porchPost} from './architecture-entry-fixtures.js'
 import {recess} from './architecture-recess.js'
 import {bead} from './architecture-panelling.js'
 
@@ -110,7 +110,10 @@ export function gallery(b,p,s){
       if(detail&&p.salt%3!==2&&rise>2.427){
         turned(b,u,base,z,p.frame)
         if(rise>2.654)b.box(u,base+2.61+(rise-2.61)*.5,z,.128,rise-2.61,.128,p.trim)
-      }else b.box(u,base+rise*.5,z,.128,rise,.128,p.trim)
+      }else{
+        b.box(u,base+rise*.5,z,.128,rise,.128,p.trim)
+        if(detail&&base===y)porchPost(s,u,z+.064,.128)
+      }
       b.box(u,base+.467,z,.163,.935,.163,p.trim)
       b.box(u,base+.864,z,.206,.083,.211,p.frame)
       b.box(u,top-.162,z,.197,.072,.201,p.frame)
@@ -231,7 +234,10 @@ export function leanVeranda(b,p,s){
   for(let i=0;i<posts.length;i++){
     const u=posts[i],h=frame-y
     if(detail&&turnedPost)turned(b,u,y,outer,p.trim)
-    else b.box(u,y+h*.5,outer,.114,h,.114,p.trim)
+    else{
+      b.box(u,y+h*.5,outer,.114,h,.114,p.trim)
+      if(detail)porchPost(s,u,outer+.057,.114)
+    }
     b.box(u,y+.467,outer,.152,.93,.151,p.trim)
     b.box(u,y+.938,outer,.188,.079,.194,rail)
     b.box(u,frame-.212,outer,.182,.056,.175,rail)

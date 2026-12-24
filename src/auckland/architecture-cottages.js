@@ -4,6 +4,7 @@
 import {clamp,shade} from '../mesh.js'
 import {bead} from './architecture-panelling.js'
 import {lamp} from './architecture-canopies.js'
+import {porchPost} from './architecture-entry-fixtures.js'
 import {recess} from './architecture-recess.js'
 
 const lacquer=[0x424d44,0x984c32,0x654536,0x295459,0x334652,0x754236]
@@ -106,6 +107,7 @@ export function cottagePorch(b,p,s,ceiling){
       const x0=Math.min(a,x+sign*.716)
       b.at(x0,y,0,0,()=>cheek(b,p,b0,d,h))
     }else b.box(a,y+h*.5,d-.122,.122,h,.116,p.trim)
+    if(!b.level)porchPost(s,a,d-.122+(b0>.244?.046:.058),b0>.244?.091:.122)
     if(!b.level&&d>1.12){
       b.at(a,y,(d-.122)*.5,sign*Math.PI*.5,()=>{
         const u=(d-.122)*.5

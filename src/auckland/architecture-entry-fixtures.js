@@ -87,16 +87,23 @@ function sconce(b,p,x,y,base,form){
   b.canopyLights.push([at.x,at.z,at.y,y-base,yaw,w,2])
 }
 
-function plate(b,p,x,y,width,number){
+function plate(b,p,x,y,width,number,post){
   const type=(p.salt>>1)%6
   const dark=type===0||type===3||type===5
   const trim=type===4?nickel:p.old&&type===2?brass:dark?p.old?0x304640:ink:ivory
   const letters=dark?ivory:ink
   const w=Math.min(width,.126+.079*number.length)
   const h=clamp(w*.544,.123,p.old?.161:.152)
-  const z=.097
-  recess(b,p.receiver,x,y,w+.013,h+.011,.079,.496)
-  bead(b,x-w*.5,x+w*.5,y-h*.5,y+h*.5,-.012,z,trim)
+  const z=post?post.face+.026:.097
+  if(post){
+    // A short fixing block and a closed back where the enamel plate
+    // overhangs the timber. No contact shadow on the wall behind it.
+    block(b,x,y,z-.03,.074,h*.72,.031,ink)
+    block(b,x,y,z-.009,w,h,.018,trim)
+  }else{
+    recess(b,p.receiver,x,y,w+.013,h+.011,.079,.496)
+    bead(b,x-w*.5,x+w*.5,y-h*.5,y+h*.5,-.012,z,trim)
+  }
   if(type===0||type===2){
     const d=w*.5-.008
     bead(b,x-d,x+d,y-h*.5+.008,y+h*.5-.008,z,z+.005,dark?ink:ivory)
@@ -128,6 +135,13 @@ function button(b,p,x,y){
 export function wallBracket(s,x,half,low,high=Infinity){
   s.brackets??=[]
   s.brackets.push({l:x-half,r:x+half,low,high})
+}
+
+// Register the actual front face of a solid, square post at eye level.
+// Turned shafts, open screens and knee braces are not fixing surfaces.
+export function porchPost(s,x,face,width){
+  s.posts??=[]
+  s.posts.push({x,face,width})
 }
 
 // Stay on the intended pier where possible. A horizontal shift clears a
@@ -166,10 +180,28 @@ function fitFixture(brackets,x,reach,want,other,shape){
   return best
 }
 
+function numberPlate(b,p,s,front,posts,board,number){
+  // Allow a small range of approach angles on either side of the
+  // normal. A deep porch hides more of the lettering than a shallow one.
+  const post=posts?.find(a=>Math.abs(a.x-board.x)<a.width*.5+board.width*.33+(a.face-.106)*.178)
+  if(post){
+    // Leave the walking line and the neighbouring unit clear, even for
+    // a narrow terrace, an off-centre entrance or a double-width bay.
+    const half=Math.min(Math.abs(post.x-s.x)-.549,front.front.w*.5-Math.abs(post.x)-.034)
+    const width=Math.min(board.width,half*2,post.width*3,.354)
+    if(width>.169&&width/number.length>.054){
+      plate(b,p,post.x,clamp(board.y,s.y+1.25,s.y+1.564),width,number,post)
+      return
+    }
+  }
+  plate(b,p,board.x,board.y,board.width,number)
+}
+
 // Keep a safe margin at corners and window architraves. A narrow terrace
 // often only has a bell, leaving the address on the front letter box.
-export function entryFurniture(b,p,front,s,hole,cuts=[],brackets){
+export function entryFurniture(b,p,front,s,hole,cuts=[],cover=s){
   if(b.level)return
+  const {brackets,posts}=cover
   const {x,y,room}=s
   const reach=hole?.high?.84:hole?p.old?.661:.626:p.old?.831:.692
   const spaces=[1,-1].map(side=>{
@@ -209,7 +241,7 @@ export function entryFurniture(b,p,front,s,hole,cuts=[],brackets){
       return {h:same?Math.min(h,lamp.y-.289):h,w,d:Math.min(q.width*.5,Math.max(.16,.074+.0395*n)),minY:y+1.176,halfHeight:.081}
     })
     const board=fit(.493)||fit(Math.max(.174,.048+.057*number.length))
-    if(board)plate(b,p,board.x,board.y,board.width,String(number))
+    if(board)numberPlate(b,p,s,front,posts,board,String(number))
   }
   if(hole)button(b,p,hole.r+.032,y+1.237+.027*((p.salt>>1)%4))
 }

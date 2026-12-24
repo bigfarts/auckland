@@ -14,7 +14,7 @@ import {groupedLight} from './architecture-casements.js'
 import {garageLeaf,serviceDoor} from './architecture-garages.js'
 import {entryDoor} from './architecture-entry-doors.js'
 import {matting} from './architecture-joinery-finish.js'
-import {entryFurniture} from './architecture-entry-fixtures.js'
+import {entryFurniture,porchPost} from './architecture-entry-fixtures.js'
 import {cottagePorch,cottageDoor} from './architecture-cottages.js'
 import {gallery,leanVeranda,bungalowPosts,verandaTrim,hood} from './architecture-canopies.js'
 
@@ -194,6 +194,7 @@ function porch(b,p,s,detail){
     last=a
     const wide=.114
     b.box(a,(head+y)*.5,depth-.124,wide,head-y,wide,p.trim)
+    if(detail)porchPost(s,a,depth-.124+wide*.5,wide)
     if(old){
       b.box(a,y+.395,depth-.124,wide*1.669,.794,wide*1.669,p.trim)
       b.box(a,y+.79,depth-.124,wide*1.832,.094,wide*1.832,p.trim)
@@ -265,7 +266,7 @@ export function entrance(b,p,front,s,grade,hole=null,cuts){
     if(!s.flush&&!suburbanHood(b,p,cover,false))hood(b,p,cover)
   }
   landing(b,p,s,grade)
-  entryFurniture(b,p,front,s,hole,cuts,cover.brackets)
+  entryFurniture(b,p,front,s,hole,cuts,cover)
 }
 
 export function garageOpening(garage,base,head){

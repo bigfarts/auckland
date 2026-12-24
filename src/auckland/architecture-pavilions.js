@@ -4,7 +4,7 @@
 import {shade} from '../mesh.js'
 import {noise} from './world.js'
 import {bead} from './architecture-panelling.js'
-import {wallBracket} from './architecture-entry-fixtures.js'
+import {wallBracket,porchPost} from './architecture-entry-fixtures.js'
 import {lamp} from './architecture-canopies.js'
 
 const shell=0xe5e2d6
@@ -126,6 +126,7 @@ export function pavilionHood(b,p,s,head){
       if(!b.level){
         b.box(u,y+.086,depth-.134,.134,.164,.146,0x999791)
         b.box(u+dir*.044,(y+cut)*.5,depth-.101,.036,cut-y,.074,pale)
+        porchPost(s,u,depth-.064,.115)
       }
     }
   }

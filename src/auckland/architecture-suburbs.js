@@ -5,7 +5,7 @@ import {shade} from '../mesh.js'
 import {noise,clamp} from './world.js'
 import {bead,facingPanel} from './architecture-panelling.js'
 import {recess} from './architecture-recess.js'
-import {wallBracket} from './architecture-entry-fixtures.js'
+import {wallBracket,porchPost} from './architecture-entry-fixtures.js'
 import {lamp} from './architecture-canopies.js'
 
 const enamel=[0xebe9d9,0xf2efe4,0xe7e6dc,0xe8eadf,0xf8f7f2]
@@ -210,6 +210,7 @@ function post(b,p,s,u,base,top,left){
   const width=modern?.129:craft?.147:.102
   b.box(u,base+H*.5,t,width,H,width,column)
   if(b.level)return
+  porchPost(s,u,t+width*.5,width)
   const leg=left?1:-1
   if(modern){
     wallBracket(s,u,.061,base)

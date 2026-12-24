@@ -44,14 +44,17 @@ function house(x,z,id){
   function depth(q,u,y,v=.813){
     return v-first(mesh.parts,point(q,u,v,y),new Vector3(-q.nx,0,-q.nz))
   }
-  return {b,f,mesh,point,depth,base:m.r[2]*.1,entry:m.r[2]*.1+stepPlan(world,m,f).y}
+  const steps=stepPlan(world,m,f)
+  return {b,f,mesh,point,depth,steps,base:m.r[2]*.1,entry:m.r[2]*.1+steps.y}
 }
 
-for(const [x,z,id,number,trim] of [
+let plaques=0,approaches=0
+for(const [x,z,id,number,trim,postSetback] of [
   [-208,672,3989408,'4',true],[-5281,-11532,3876268,'21',true],[13441,37884,4224596,'52',true],
-  [-6440,8054,3769170,'69',true],[22946,-8166,4261410,'33A']
+  [-6440,8054,3769170,'69',true,.064],[22946,-8166,4261410,'33A',false,.064],
+  [-10945.05,431.25,3715226,'16',false,.068]
 ]){
-  const {b,f,mesh,depth,entry}=house(x,z,id)
+  const {b,f,mesh,depth,entry,point,steps}=house(x,z,id)
   const q=f.door
   // The horizontal strip should run right into each casing. Check the
   // last few millimetres, and stay on the outside of the painted jamb.
@@ -63,9 +66,27 @@ for(const [x,z,id,number,trim] of [
   assert(board)
   const [,bx,by,bz,,width,height]=board
   const u=(bx+b.ox-q.x)*q.nz-(bz+b.oz-q.z)*q.nx
+  const v=(bx+b.ox-q.x)*q.nx+(bz+b.oz-q.z)*q.nz
+  const face=postSetback?steps.depth-postSetback+.026:.097
+  assert(Math.abs(v-face-.009)<.001)
   for(const off of [-.48,-.37,-.14,.03,.14,.37,.48])for(const h of [-.46,0,.46]){
-    const d=depth(q,u+off*width,by+h*height)
-    assert(d>.096&&d<.103,'Plate obscured '+id)
+    const d=depth(q,u+off*width,by+h*height,Math.max(.813,v+.4))
+    assert(d>face-.001&&d<face+.006,'Plate obscured '+id)
+    plaques++
+  }
+  if(postSetback){
+    // The fixing block meets solid post material behind its face. Its
+    // leading edge must stay outside the walking line of the doorway.
+    const post=depth(q,u,by,face-.024)
+    assert(post>=face-.046&&post<=face-.025)
+    assert(Math.abs(u)-width*.5-.021>.547)
+    for(const lateral of [-2.232,-1.1,0,1.1,2.232])for(const part of [-.4,-.2,0,.2,.4]){
+      const eye=point(q,lateral,6,entry+1.424)
+      const target=point(q,u+part*width,v,by)
+      const at=first(mesh.parts,eye,target.clone().sub(eye).normalize())
+      assert(at>eye.distanceTo(target)-.002,'Number hidden from approach '+id)
+      approaches++
+    }
   }
   const s=mesh.canopyLights.find(v=>v[6]===2)
   assert(s)
@@ -102,4 +123,4 @@ for(const [x,z,id,xOff,h,bay] of [
   assert(2.6-at(-.958,.17)>fold+.073)
   assert(2.6-at(-.958,.245)>fold+.004)
 }
-console.log({trim:8,plaques:105,lights:75,balcony:5,roof:3})
+console.log({trim:8,plaques,approaches,lights:90,balcony:5,roof:3})
