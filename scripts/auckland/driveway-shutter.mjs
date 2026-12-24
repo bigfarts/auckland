@@ -3,10 +3,10 @@
 // above it is visible. In particular a reduced plinth can hide a whole
 // row of panels. Ignore transparent contact shadows and stand outside
 // the cladding but behind any overhanging eaves.
-export function clearShutter(packet,m,g){
+function aperture(packet,m,g,levels){
   const {x,z,nx,nz}=g
   const base=m.r[2]*.1+g.y
-  const probes=[-.37,0,.37].flatMap(t=>[.135,.56,1.36,1.79].map(y=>({x:t*g.w,y,hit:-Infinity})))
+  const probes=[-.37,0,.37].flatMap(t=>levels.map(y=>({x:t*g.w,y,hit:-Infinity})))
   for(const {id,p,i} of packet.parts){
     if(id==='archRecess')continue
     const vertices=new Float32Array(p.length)
@@ -33,5 +33,15 @@ export function clearShutter(packet,m,g){
       }
     }
   }
-  return probes.every(q=>q.hit>-.288&&q.hit<-.078)
+  return probes
+}
+
+export function clearShutter(packet,m,g){
+  return aperture(packet,m,g,[.135,.56,1.36,1.79]).every(q=>q.hit>-.288&&q.hit<-.078)
+}
+
+// The pedestrian leaf is set back 63 mm. Sample below the upper
+// ventilation slots and either side of the handle and escutcheon.
+export function clearServiceDoor(packet,m,g){
+  return aperture(packet,m,g,[.21,.61,1.2,1.53]).every(q=>q.hit>-.076&&q.hit<-.032)
 }

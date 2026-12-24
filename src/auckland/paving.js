@@ -415,6 +415,15 @@ export function raster(b,size,groundHeight=null){
   }
   for(const {x,z,paths} of sections.values()){
     g.save()
+    const owner=region.at(x+600,z+600)
+    // Keep the walking-surface mask under the brick course, including
+    // its boundary. Plain terra firma here would sprout grass roots.
+    if(owner?.pavedCentres)for(const [u,v,r] of owner.pavedCentres){
+      g.beginPath()
+      g.arc(u,v,r,0,2*Math.PI)
+      g.fillStyle=PATH
+      g.fill()
+    }
     // A collar around each surface keeps the filter footprint continuous
     // at a section boundary. Each mapped carriageway still has one owner.
     g.beginPath();g.rect(x-.012,z-.012,1200.024,1200.024);g.clip()
@@ -425,7 +434,7 @@ export function raster(b,size,groundHeight=null){
     if(weather)weather(g)
     if(paint)lanes()
     centrePaint(g,x,z,b)
-    if(paint)recessMarks(g,region.at(x+600,z+600),WHITE,b)
+    if(paint)recessMarks(g,owner,WHITE,b)
     reservedPaint(g,b)
     if(paint){
       priorityLanes(g,b,items)

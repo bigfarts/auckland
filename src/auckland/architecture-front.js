@@ -10,6 +10,7 @@ import {structureStamp} from './architecture-plan-stamp.js'
 import {adjoiningShells} from './architecture-opening-clearance.js'
 import {newDevelopment} from './architecture-renewed.js'
 import {garageRow} from './architecture-garage-rows.js'
+import {yardOpening} from './architecture-yard-opening.js'
 import {gardenEntry} from './architecture-garden-entry.js'
 import {drivewayEntry} from './architecture-driveways.js'
 import {courtyardEntry} from './architecture-courts.js'
@@ -228,7 +229,8 @@ export function frontage(b,m,lines=undefined){
   if(a)addressRow(region,m,result,lines,addresses)
   drivewayEntry(region,m,lines,result)
   tracedEntries(region,m,result,lines)
-  if(result.garage)gardenEntry(region,m,result,lines)
+  if(result.garage&&m.r[6]===9)yardOpening(region,m,result,lines)
+  else if(result.garage)gardenEntry(region,m,result,lines)
   cache.set(m.id,result)
   return result
 }

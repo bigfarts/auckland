@@ -1,4 +1,5 @@
 import survey from './streetscape-road-fit-data.js'
+import turns from './streetscape-turn-data.js'
 import {laneStamp} from './architecture-plan-stamp.js'
 
 // A measured lane and its two kerbs are one edit. Several lanes can
@@ -15,6 +16,16 @@ export function fitLocalRoads(objects,i,j,plan=survey[i+'_'+j]){
     if((r[1]!==6&&r[1]!==7)||r[3]!==2||r[5]>60||laneStamp(r)!==expected)return false
     rows.push(r)
   }
+  if(!applyKerbs(objects,rings))return false
+  for(let i=0;i<rows.length;i++){
+    const [,,width,path]=roads[i]
+    rows[i][2]=width
+    if(path)rows[i][7]=path.slice()
+  }
+  return true
+}
+
+function applyKerbs(objects,rings){
   for(const [a,b,n,expected] of rings){
     const p=objects.c[a]?.[b]
     if(p?.length!==n)return false
@@ -26,10 +37,30 @@ export function fitLocalRoads(objects,i,j,plan=survey[i+'_'+j]){
     const p=objects.c[a][b]
     for(const [start,count,vertices] of changes)p.splice(2*start,2*count,...vertices)
   }
-  for(let i=0;i<rows.length;i++){
-    const [,,width,path]=roads[i]
-    rows[i][2]=width
-    if(path)rows[i][7]=path.slice()
+  return true
+}
+
+// Turning circles and nearby mapped walks are fitted together. Keep
+// vehicle routes, shared nodes and class/width metadata unchanged.
+export function fitTurnKerbs(objects,i,j,plan=turns[i+'_'+j]){
+  if(!plan)return false
+  const [roads,rings,markers,centres]=plan
+  for(const [x,z] of markers){
+    if(!objects.p?.some(p=>p[0]===8&&p[1]===x&&p[2]===z))return false
   }
+  const walks=[]
+  for(const [id,expected,changes] of roads){
+    const matches=objects.r.filter(r=>r[0]===id)
+    if(matches.length!==1||laneStamp(matches[0])!==expected)return false
+    if(changes){
+      if(matches[0][1]!==12)return false
+      walks.push([matches[0][7],changes])
+    }
+  }
+  if(!applyKerbs(objects,rings))return false
+  for(const [path,edits] of walks){
+    for(const [start,count,points] of edits)path.splice(2*start,2*count,...points)
+  }
+  if(centres.length)objects.pavedCentres=centres
   return true
 }

@@ -4,12 +4,13 @@ import {frontage} from './architecture-front.js'
 import {structureStamp,laneStamp} from './architecture-plan-stamp.js'
 import {vehicleAccess,usableRoad} from './streetscape-verge.js'
 import {trunkInPath} from './vegetation-measured.js'
+import yardDoors from './architecture-yard-doors.js'
 import approaches from './architecture-entry-bays.js'
 import aprons from './architecture-lane-apron-data.js'
 
 export function laneLinks(b,m,record=aprons.get(m.id)){
   if(!record){
-    if(!approaches.has(m.id))return
+    if(!approaches.has(m.id)&&!(m.r[6]===9&&yardDoors.get(m.id)?.[1]>=0))return
     const pad=frontage(b,m)?.approach
     if(pad)return [pad]
     return

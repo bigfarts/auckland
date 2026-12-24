@@ -74,9 +74,10 @@ function layout(b,j){
   const tile=w.at(x,z)
   const colour=tile?.colour[Math.floor((x-tile.x)/8)+Math.floor((z-tile.z)/8)*150]??0
   const red=(colour>>11)*8,green=(colour>>5&63)*4,blue=(colour&31)*8
-  const brick=radius>2.12&&red-green>=10&&red-blue>=13&&w.canopy(x,z)<1.08
+  const surface=tile?.pavedCentres?.find(([u,v])=>(u-x)**2+(v-z)**2<.45**2)
+  const brick=!!surface||radius>2.12&&red-green>=10&&red-blue>=13&&w.canopy(x,z)<1.08
   const planting=radius>5.75&&!brick?radius*.53:0
-  const island={x,z,radius,maximum,inner,entries,planting,brick}
+  const island={x,z,radius,maximum,inner,entries,planting,brick,surface}
   for(const n of visited)cache.set(n,island)
   return island
 }
@@ -95,9 +96,13 @@ export function roundaboutIslands(b,pad=0,nodes=junctions(b,pad+43)){
 // A low, warm-coloured paved centre instead of lawn where the colour
 // overview and a lack of canopy agree, e.g. Boston Road / Nugent Street.
 function pavers(b,a){
-  const {x,z}=a
-  const radius=Math.min(9,a.radius*.53)
-  const n=Math.ceil(radius*(b.level?3.28:6.32)),steps=Math.ceil(radius/(b.level?2.24:1.17))
+  // The routed loop describes wheel positions. A surveyed, fully paved
+  // centre follows its own kerb and has no second concrete truck apron.
+  const [x,z,kerb]=a.surface||[a.x,a.z,0]
+  const radius=kerb?kerb-.23:Math.min(9,a.radius*.53)
+  const n=kerb?32:Math.ceil(radius*(b.level?3.28:6.32))
+  const steps=Math.ceil(radius/(b.level?2.24:1.17))
+  const height=r=>kerb?.157+.037*(1-r/radius):.196
   const at=(i,r,h)=>{
     const t=i/n*Math.PI*2,u=x+r*Math.cos(t),v=z+r*Math.sin(t)
     return [u,b.ground(u,v)+h,v]
@@ -105,11 +110,16 @@ function pavers(b,a){
   for(let i=0;i<n;i++){
     for(let k=1;k<=steps;k++){
       const inner=(k-1)/steps*radius,outer=k/steps*radius
-      const points=[at(i,outer,.196),at(i,inner,.196)]
-      if(k>1)points.push(at(i+1,inner,.196))
-      points.push(at(i+1,outer,.196))
+      const points=[at(i,outer,height(outer)),at(i,inner,height(inner))]
+      if(k>1)points.push(at(i+1,inner,height(inner)))
+      points.push(at(i+1,outer,height(outer)))
       const uv=points.flatMap(p=>[(p[0]-x)*.492,(p[2]-z)*.492])
       b.face('brick',0xf8ebdb,points[0],points[1],points[2],points[3],uv)
+    }
+    if(kerb){
+      b.face('aggregate',0xf4f2eb,at(i,kerb-.076,.153),at(i,radius,.157),
+        at(i+1,radius,.157),at(i+1,kerb-.076,.153))
+      continue
     }
     b.face('aggregate',0xb5ab99,at(i,radius+.14,.189),at(i,radius,.2),
       at(i+1,radius,.2),at(i+1,radius+.14,.189))
@@ -174,7 +184,7 @@ export function ringSigns(ctx,draw){
   for(const a of islands){
     const {x,z,radius,entries}=a
     if(b.covers(x,z)){
-      apron(b,a)
+      if(!a.surface)apron(b,a)
       if(a.brick)pavers(b,a)
     }
     if(radius<1.67)continue
