@@ -9,6 +9,7 @@ import {surveyedEaves} from '../../src/auckland/architecture-eaves.js'
 import {packRoofs} from './packed-roofs.mjs'
 import {district} from '../../test/district.mjs'
 import {plants} from './canopy-records.mjs'
+import {outlookLayer} from './outlook-layer.mjs'
 import {landmark} from '../../src/auckland/architecture-landmarks.js'
 import {roofColour} from '../../src/auckland/homes.js'
 import {housePeriod,dwelling} from '../../src/auckland/architecture-front.js'
@@ -48,11 +49,10 @@ function town(s,world){
   const street=[],high=[]
   for(const r of s.b){
     const id=r[0]
-    if(id===3972670||id===-1041821932||id===3951925||id===3951926||r[1].length<6)continue
+    if(r[1].length<6)continue
     const m={...pathBounds(r[1],.1,s.x,s.z),id,s,r}
-    const k=r[6],mark=landmark(m.x,m.z,id)
-    const tall=mark||r[3]>220||r[10]?.some(p=>p[0]>220)
-    if(!tall&&(k===11||k===13||(m.c-m.a)*(m.d-m.b)<18))continue
+    const k=r[6],layer=outlookLayer(m)
+    if(layer!=='skyline'&&layer!=='town')continue
     const data=surveyedEaves(s,r).slice(0,15)
     // Preserve the geometric survey. Only the facade palette and roof
     // colour change, exactly as in the detailed house a visitor walks past.
@@ -74,7 +74,7 @@ function town(s,world){
       data[7]=1
       data[9]=[0x4a4a48,hash(m.x,m.z,id)>>>13&1023,7]
     }
-    if(tall)high.push(data)
+    if(layer==='skyline')high.push(data)
     else street.push(data)
   }
   return [street,high]

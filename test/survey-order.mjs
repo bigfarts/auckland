@@ -8,7 +8,7 @@ import {unpackSheet} from '../src/auckland/archive.js'
 import {Region} from '../src/auckland/world.js'
 
 const world=new Region()
-const sheets=['-1_-1','0_-1','-1_0','0_0','1_-1','-5_4']
+const sheets=['-1_-1','0_-1','-1_0','0_0','1_-1','-5_4','11_7','2_13','-2_3']
 for(const key of sheets){
   const file=new URL('../Auckland-data/sheets/'+key+'.js',import.meta.url)
   const raw=gunzipSync(Buffer.from(readFileSync(file,'utf8').split('"')[3],'base64'))
@@ -20,11 +20,14 @@ for(const key of sheets){
 }
 const property=(x,z,r,overlap)=>world.houses(x,z,r,overlap)
 const plants=(x,z,r)=>world.trees(x,z,r)
+// The reference must include even buildings whose centres or far walls
+// extend outside their survey sheet. Keep the normal row-major order.
+const ordered=Array.from(world.tiles.values()).sort((a,b)=>a.z-b.z||a.x-b.x)
 
 let queries=0,matches=0
 function check(find,x,z,r,overlap=false,nested=false){
   const expected=[]
-  for(const s of world.near(x,z,r+(overlap?156:0))){
+  for(const s of ordered){
     for(const m of find===plants?s.trees:s.houses){
       if(overlap?m.a>x+r||m.b>z+r||m.c<x-r||m.d<z-r:
         m.x<x-r||m.z<z-r||m.x>=x+r||m.z>=z+r)continue

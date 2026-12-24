@@ -174,8 +174,13 @@ export class Region{
     return s?s.cover[Math.floor((x-s.x)*.25)+300*Math.floor((z-s.z)*.25)]*.4:0
   }
   *houses(x,z,radius,overlap=false){
-    const range=radius+(overlap?156:0)
-    for(const s of this.near(x,z,range)){
+    // The indexed point belongs to the walking block on its right at
+    // an exact sheet boundary. Keep the original sheet in the search
+    // even when a revised outline has moved the centre across the seam.
+    // The full sheet audit checks 10 m and 1 m of centre spill. Physical
+    // outlines can reach 164 m east, 360 m west and 140 m north/south.
+    const west=overlap?164:10,east=overlap?360:10
+    for(const s of this.near(x+(east-west)*.5,z,radius+(east+west)*.5,radius+(overlap?140:1))){
       const list=s.houses??=buildings(s)
       const items=overlap&&radius<=1
         ?(s.lots??=lots(s)).get(Math.floor(x/32)*32768+Math.floor(z/32))||[]
