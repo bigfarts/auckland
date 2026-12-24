@@ -40,23 +40,29 @@ function possible(m,b){
  if(!f?.garage||!f.door||!f.near||f.cottage||f.pavilion||f.units||f.service||f.shutters||f.wing||f.court)return
  count('garage'+r[7])
  const e=f.front
- if(e.w<6.45||e.w>16.83||Math.abs(f.garage.t)<1.75||
-   world.roadAt(e.cx+2.4*e.nx,e.cz+2.4*e.nz,6,a=>a.k===21))return
+ if(world.roadAt(e.cx+2.4*e.nx,e.cz+2.4*e.nz,6,a=>a.k===21))return
  if(registeredFront(r)||surveyFacets[id]||nativeRoofs[id]||measuredSides(m)||appearanceFor(id)||landmark(x,z,id))return
  const q=frontagePlan(b,m)
- if(!ordinary(q)||q.f!==f)return
- count('front'+r[7])
+ if(!ordinary(q,.445)||q.f!==f)return
  const g=f.garage,d=f.door
- return {id,stamp:structureStamp(r),road:q.road.id,lane:laneStamp(q.road.r),r:r.slice(2,9),wall:[e.cx,e.cz,e.nx,e.nz,e.w],
+ const paired=e.w>=6.45&&e.w<=16.83&&Math.abs(g.t)>=1.75&&ordinary(q)
+ if(paired)count('front'+r[7])
+ // When a second bay cannot fit, assess only the existing strip and
+ // require a direct independent pedestrian path and a clear kerb.
+ const single=Math.hypot(g.x-q.drive.ax,g.z-q.drive.az)<=.041&&
+   Math.abs(q.drive.t-q.foot.t)>=q.drive.half+.55&&!(q.lot?.guide?.frontHint>>>8)&&
+   clear(m,q.foot)&&clear(m,q.drive)
+ if(!paired&&!single)return
+ return {id,paired,single,stamp:structureStamp(r),road:q.road.id,lane:laneStamp(q.road.r),r:r.slice(2,9),wall:[e.cx,e.cz,e.nx,e.nz,e.w],
    prior:[g.t,g.w,d.t],before:entry(q),period:f.period,lot:!!q.lot}
 }
-function ordinary(q){
+function ordinary(q,skew=.237){
  if(!q||q.shared||q.terraces||q.unit||q.observed||q.lane||q.f.court||q.f.units||q.f.service||q.f.shutters||q.f.wing)return
  const {road,drive:p,foot:f,depth,rim,lot}=q
  if(road.k<5||road.k>9||!(road.flags&128)||road.speed>60||!road.name||depth-rim<3.26||depth>22.2||
    !p||p.side||p.joined||p.observed||p.pad||p.landing||!f||f.joined||f.observed||
    lot?.guide?.apron||lot?.guide?.trace||crossingObservation(q)||footStation(q)!=null)return
- if(Math.abs(q.f.front.nx*q.tx+q.f.front.nz*q.tz)>.237)return
+ if(Math.abs(q.f.front.nx*q.tx+q.f.front.nz*q.tz)>skew)return
  return true
 }
 function entry(q){
@@ -73,7 +79,12 @@ function test(m,b,item){
    Math.hypot(item.wall[0]-e.cx,item.wall[1]-e.cz)>.01||
    Math.hypot(g.x-q.drive.ax,g.z-q.drive.az)>.041||Math.abs(q.drive.t-q.foot.t)<q.drive.half+.55)return
  count('pair')
- for(const p of [q.drive,q.foot]){
+ if(!clear(m,q.drive)||!clear(m,q.foot))return
+ count('clear'+m.r[7])
+ item.after=entry(q)
+ return true
+}
+function clear(m,p){
    const {ax,az,bx,bz,half}=p
    if(trunkInPath(ax,az,bx,bz,half+.035,world))return
    const len=Math.hypot(ax-bx,az-bz),n=Math.ceil(len/.73)
@@ -85,10 +96,7 @@ function test(m,b,item){
          Math.abs(world.terrain(x,z)-bottom-rise*u)>.375||
          world.roadAt(x,z,half+.3,vehicleAccess,true))return
    }
- }
- count('clear'+m.r[7])
- item.after=entry(q)
- return true
+   return true
 }
 for(const key of keys.sort().filter((k,i)=>!(i%(Number(stride)||1)))){
  if(key==='-7_-7'||!existsSync('Auckland-data/detail/'+key+'.js'))continue
@@ -103,14 +111,16 @@ for(const key of keys.sort().filter((k,i)=>!(i%(Number(stride)||1)))){
    if(item)proposed.set(m.id,item)
  }
  if(!proposed.size)continue
- for(const [id,item]of proposed)sides.set(id,-Math.sign(item.prior[0])*item.stamp)
+ for(const [id,item]of proposed)if(item.paired)sides.set(id,-Math.sign(item.prior[0])*item.stamp)
  const trial={...s,houses:undefined,houseMasks:undefined,lots:undefined}
  world.tiles.set(key,trial)
  b=new District(world,s.x,s.z,1200,0,1)
  const rows=[]
  for(const m of each()){
    const item=proposed.get(m.id)
-   if(item&&test(m,b,item))rows.push(item)
+   if(!item)continue
+   if(item.paired&&test(m,b,item))rows.push(item)
+   else if(item.single){count('single'+m.r[7]);rows.push(item)}
  }
  for(const [id]of proposed)sides.delete(id)
  if(rows.length)process.stdout.write(JSON.stringify([key,rows],(k,v)=>typeof v==='number'?Math.round(v*1000)/1000:v)+'\n')

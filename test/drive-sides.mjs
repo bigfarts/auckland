@@ -17,7 +17,11 @@ import {frontagePlan} from '../src/auckland/streetscape-access.js'
 const {world,get}=district()
 const pages=JSON.parse(readFileSync(new URL('./drive-side-pages.json',import.meta.url),'utf8'))
 const stats={garden:0,repositioned:0,fence:0,upper:0,mesh:0}
-const field=(s,unchanged)=>{
+function barriers(q){
+  const b=new District(world,q.x+q.nx*q.rim-10,q.z+q.nz*q.rim-10,20,0,1)
+  return boundaryRuns(b,4)
+}
+const field=(s,unchanged,baseline=false)=>{
   world.tiles.clear()
   world.tiles.set(s.i+'_'+s.j,s)
   const b=new District(world,s.x,s.z,1200,0,1)
@@ -26,7 +30,8 @@ const field=(s,unchanged)=>{
     if(!unchanged.has(m.id))continue
     const q=frontagePlan(b,m)
     assert(q?.foot&&!q.foot.joined&&q.f.door&&!hasEntry(m),m.id)
-    properties.set(m.id,{q,steps:stepPlan(world,m,q.f)})
+    const cut=baseline&&cuts(q.drive,barriers(q),.39)
+    properties.set(m.id,{q,steps:stepPlan(world,m,q.f),cut})
   }
   return properties
 }
@@ -57,11 +62,10 @@ function validate(old,current,id,record){
     assert(Math.abs(q.foot.t-q.drive.t)>q.drive.half+q.foot.half,'overlap')
   }
 
-  const b=new District(world,q.x+q.nx*q.rim-10,q.z+q.nz*q.rim-10,20,0,1)
-  const fence=boundaryRuns(b,4)
+  const fence=barriers(q)
   assert(!cuts(q.foot,fence,.41),'blocked walk')
   if(q.drive)assert(!cuts(q.drive,fence,q.drive.half-.19),'blocked drive')
-  if(cuts(a.drive,fence,.39))stats.fence++
+  if(!old.cut&&cuts(a.drive,fence,.39))stats.fence++
 
   for(const level of [0,1]){
     const view=new District(world,m.x-.01,m.z-.01,.02,level,1)
@@ -93,7 +97,7 @@ for(const [key,ids]of Object.entries(pages)){
     seen.add(id)
   }
   const sheet=get(key)
-  const before=field(sheet,active)
+  const before=field(sheet,active,true)
   for(const [id,record]of active)entries.set(id,record)
   const after=field({...sheet,houses:undefined,houseMasks:undefined,lots:undefined},active)
   for(const [id,record]of active){
@@ -103,4 +107,4 @@ for(const [key,ids]of Object.entries(pages)){
 }
 assert.equal(seen.size,entries.size)
 console.log(stats)
-assert(stats.garden>500&&stats.upper>20&&stats.repositioned&&stats.fence>0)
+assert(stats.garden>800&&stats.upper>60&&stats.repositioned&&stats.fence>360)

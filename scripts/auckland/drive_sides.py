@@ -1,4 +1,4 @@
-"""Contrast two possible access strips on the same street-facing wall.
+"""Contrast possible access strips on an existing street-facing wall.
 
 Use each source cell centre at most once per section. Hold a fifth of
 each grid outside the fit before evaluating paving or clearance.
@@ -83,7 +83,12 @@ def measure(origin, item, plan, photo, surface, ground, test=False):
     tall = (height > 0.83) & valid
     sheltered = (height > 2.1) & valid
     if test:
-        return [int((core & mineral).sum()), int(core.sum()), int((low & strip).sum()), int(strip.sum())]
+        return [
+            int((core & mineral).sum()),
+            int(core.sum()),
+            int((low & strip).sum()),
+            int((strip & valid).sum()),
+        ]
     return dict(
         pave=rate(mineral, core),
         inner=rate(mineral, near),
@@ -118,6 +123,8 @@ def walk(origin, plan, photo, surface, ground):
     i, j, along, across, _ = h
     core = (along > 1.18) & (along < run - 0.38) & (abs(across) < 0.54)
     if not core.any():
+        return
+    if not np.all((surface[j[core], i[core]] > -30) & (ground[j[core], i[core]] > -30)):
         return
     height = surface[j[core], i[core]] - ground[j[core], i[core]]
     return [round(float(mineral.mean()), 3), round(float(np.mean(height > 0.57)), 3)]
@@ -157,15 +164,20 @@ def main():
             page = []
             for item in rows:
                 count['rows'] += 1
-                a, b = [measure(origin, item, item[k], *data) for k in ['before', 'after']]
-                if not a or not b:
+                pair = 'after' in item
+                scenarios = ['before', 'after'] if pair else ['before']
+                a = measure(origin, item, item['before'], *data)
+                b = measure(origin, item, item['after'], *data) if pair else None
+                if not a or (pair and not b):
                     continue
                 count['coverage'] += 1
-                c, d = [walk(origin, item[k], *data) for k in ['before', 'after']]
-                if not c or not d:
+                c = walk(origin, item['before'], *data)
+                d = walk(origin, item['after'], *data) if pair else None
+                if not c or (pair and not d):
                     continue
+                count['paired' if pair else 'single'] += 1
                 item['checks'] = [a, b, c, d]
-                view = [measure(origin, item, item[k], *data, test=True) for k in ['before', 'after']]
+                view = [measure(origin, item, item[k], *data, test=True) for k in scenarios]
                 item['control'] = view
                 page.append(item)
             if page:
