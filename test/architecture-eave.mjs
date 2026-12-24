@@ -12,7 +12,7 @@ function read(key,kind){
   return gunzipSync(Buffer.from(readFileSync(path,'utf8').split('"')[3],'base64'))
 }
 const totals={roofs:0,strips:0,rolled:0,seams:0,extraTriangles:0}
-function check(r,s,level,skin,over,control=false){
+function check(r,s,level,skin,over,control=false,native=null){
   const outline=corners(r[1],s),walls=edges(outline)
   const colour=0x8d7263
   const mat=skin==='panTiles'?skin:'archIron'
@@ -70,8 +70,8 @@ function check(r,s,level,skin,over,control=false){
     }
     if(phase&&material==='paint'&&[a,d,c,f].some(p=>p&&p[1]>top+.012))raised++
   }}
-  const top=(r[3]+Math.max(...r[12].filter((v,k)=>k%5===2)))*.1
-  const h=roof(b,outline,[],walls,r[3]*.1,r[4]*.1,r[8],colour,true,skin,r[12],outline,eaveDrop(r))
+  const top=r[12]?(r[3]+Math.max(...r[12].filter((v,k)=>k%5===2)))*.1:r[4]*.1
+  const h=roof(b,outline,[],walls,r[3]*.1,r[4]*.1,r[8],colour,true,skin,r[12],outline,eaveDrop(r),native)
   phase=true
   function drawEdges(){
     for(const e of walls){
@@ -87,12 +87,13 @@ function check(r,s,level,skin,over,control=false){
     triangles=0
     drawEdges()
     assert(now>=triangles)
+    if(!r[12])assert.equal(now,triangles,'Plain apron replacement preserves the triangle count')
     totals.extraTriangles+=now-triangles
   }
   totals.roofs++
   if(control){
     assert.equal(Boolean(strips),level<2&&over>.16)
-    assert.equal(capped,level<2&&over>.16&&r[8]===2)
+    if(r[12])assert.equal(capped,level<2&&over>.16&&r[8]===2)
     assert.equal(seams,strips*2)
   }
 }
@@ -103,8 +104,22 @@ for(const skin of ['roof','panTiles'])for(const level of [0,1,2,3]){
       {x:321.17,z:-6199.87},level,skin,over,true)
   }
 }
+for(const skin of ['roof','panTiles'])for(const level of [0,1,2,3]){
+  for(const form of [1,2,3,4])for(const over of [.046,.392]){
+    const measured=skin==='panTiles'?[-331]:[191,1472]
+    for(const record of [null,measured])check(
+      [1,[0,0,0,80,160,80,160,0],0,30,46,0,1,1,form],
+      {x:311.19,z:-5599.77},level,skin,over,true,record)
+  }
+}
 for(const key of ['-1_-1','0_-4','3_-3','-3_1','2_6','11_4','6_10','-9_2']){
   const s=unpackSheet(read(key,'sheets'),false,read(key,'roofs'))
+  let regular=0
+  for(const r of s.b){
+    if(r[12]?.length||!r[8]||r[10]?.length||r[11]?.length||r[6]!==1)continue
+    check(r,s,regular%2,regular%4<2?'roof':'panTiles',[.209,.392,.508][regular%3])
+    if(++regular>=60&&!process.argv.includes('--all'))break
+  }
   let count=0
   for(const r of s.b){
     if(!r[12]?.length||!r[8]||r[10]?.length||r[11]?.length||r[6]!==1)continue

@@ -197,18 +197,10 @@ export function measuredHeight(data,outline,wall,drop=0){
   return height
 }
 
-// Carry the selected pitch straight through to the gutter. Reuse the
-// survey's projection and phase so corrugations and tile courses meet
-// across the wall. The metal return below this face stays in fascia().
-export function pitchedEave(b,e,a,d,h){
-  // Converging mitres on a narrow recessed return can pass one another.
-  // Leave these joints as folded metal instead of inverting roof UVs.
-  const dx=d.x-a.u,dz=d.z-a.v
-  if((d.v-a.v)*dx-(d.u-a.u)*dz<.0001||dz*(a.x-a.u)-dx*(a.z-a.v)<.0001)return false
-  const {wings,x0,z0,scale,material,native}=h.eaveCover
-  const x=(a.x+d.x)*.5,z=(a.z+d.z)*.5
+function surveyReturn(cover,e,x,z){
+  const {wings,scale,native}=cover
   const inner=plane(wings,x-.000001*e.nx,z-.000001*e.nz)
-  const f=inner[3]?inner:h.eaveCover.strips?.find(q=>onRim(q.c,q.d,x,z))?.f??inner
+  const f=inner[3]?inner:cover.strips?.find(q=>onRim(q.c,q.d,x,z))?.f??inner
   const mag=Math.hypot(f[0],f[1])
   if(mag<.05)return false
   const u=f[1]/mag,v=-f[0]/mag,stretch=Math.hypot(1,mag)
@@ -218,6 +210,23 @@ export function pitchedEave(b,e,a,d,h){
   // Begin the apron with the surveyed pitch normal at the wall and let
   // it ease into the actual return normal at the two outside vertices.
   const n=inner[3]?{x:-f[0]/stretch,y:1/stretch,z:-f[1]/stretch}:{x:0,y:1,z:0}
+  return {uv,n}
+}
+
+// Carry the selected pitch straight through to the gutter. Reuse the
+// survey's projection and phase so corrugations and tile courses meet
+// across the wall. The metal return below this face stays in fascia().
+export function pitchedEave(b,e,a,d,h){
+  // Converging mitres on a narrow recessed return can pass one another.
+  // Leave these joints as folded metal instead of inverting roof UVs.
+  const dx=d.x-a.u,dz=d.z-a.v
+  if((d.v-a.v)*dx-(d.u-a.u)*dz<.0001||dz*(a.x-a.u)-dx*(a.z-a.v)<.0001)return false
+  const cover=h.eaveCover
+  const {x0,z0,material,regular}=cover
+  const x=(a.x+d.x)*.5,z=(a.z+d.z)*.5
+  const frame=regular?regular(x-.000001*e.nx,z-.000001*e.nz):surveyReturn(cover,e,x,z)
+  if(!frame)return false
+  const {uv,n}=frame
   b.face(material,h.colour,[a.u,a.outer,a.v],[d.u,d.outer,d.v],
     [d.x,d.y,d.z],[a.x,a.y,a.z],[
       ...uv(a.u-x0,a.v-z0),...uv(d.u-x0,d.v-z0),

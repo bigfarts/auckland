@@ -237,6 +237,23 @@ export function roof(b,outline,voids,lines,wall,peak,style,colour,detail,skin='r
   if(b.level<3)eaveCorners(lines)
   if(style&&survey?.length>=6&&!inner.length)
     return measuredRoof(b,survey,outline,idx,wall,basis,colour,detail,skin,style,source,drop,native)
+  // The main triangles and the projecting cover share one projection
+  // per pitch. This also preserves a surveyed rib axis on a roof that
+  // has a measured finish but no recovered ridge set.
+  const projections=planes.map((_,face)=>{
+    const tx=face<2?c:-s,tz=face<2?s:c
+    const run=(face%2?-stretch:stretch)*(face<2?1:-1)
+    return native?nativeProjection(native,tx,tz,run):
+      (x,z)=>[(x*tx+z*tz)/scale,(z*tx-x*tz)*run/scale]
+  })
+  if(style&&b.level<2&&!inner.length&&pitch<span*.9&&(skin==='roof'||skin==='panTiles')){
+    height.eaveCover={x0:ox,z0:oz,material,regular(x,z){
+      let face=0
+      for(let k=1;k<planes.length;k++)if(value(planes[k],x,z)<value(planes[face],x,z))face=k
+      const f=planes[face]
+      return {uv:projections[face],n:{x:-f[0]*pitch/stretch,y:1/stretch,z:-f[1]*pitch/stretch}}
+    }}
+  }
   const trim=style&&b.level<3?flashing(colour,skin==='panTiles',1.049):null
   for(const triple of idx){
     const original=triple.map(i=>all[i])
@@ -244,14 +261,8 @@ export function roof(b,outline,voids,lines,wall,peak,style,colour,detail,skin='r
       let p=original
       for(let j=0;j<planes.length&&p.length>=3;j++)if(j!==face)p=clip(p,planes[face],planes[j])
       if(p.length<3)continue
-      const sign=face%2?-1:1
-      const project=native&&nativeProjection(native,face<2?c:-s,face<2?s:c,stretch*(face<2?sign:-sign))
-      const uv=([x,z])=>{
-        x-=ox;z-=oz
-        if(project)return project(x,z)
-        return face<2?[(x*c+z*s)/scale,(z*c-x*s)*stretch*sign/scale]:
-          [(z*c-x*s)/scale,(x*c+z*s)*stretch*sign/scale]
-      }
+      const project=projections[face]
+      const uv=([x,z])=>project(x-ox,z-oz)
       const point=([x,z])=>[x,height(x,z),z]
       if(trim){
         // Folded capping follows the exact ridge and hip segments, including
@@ -343,7 +354,7 @@ export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth
         b.face('paint',h.flashing,[a.u,a.outer+H,a.v],[d.u,d.outer+H,d.v],
           [d.x,d.y+H+.007,d.z],[a.x,a.y+H+.007,a.z],null,[.76,.76,1,1])
       }
-      if(pitched&&previous&&a.y>Math.max(previous.y,d.y)+.033)vergeCap(b,e,a,h)
+      if(pitched&&h.eaveCover.wings&&previous&&a.y>Math.max(previous.y,d.y)+.033)vergeCap(b,e,a,h)
       if(flat){
         b.face('paint',h.flashing,[a.x,a.y-.016,a.z],[a.x,a.y+H+.007,a.z],
           [d.x,d.y+H+.007,d.z],[d.x,d.y-.016,d.z],null,[.321,.79,.79,.321])
