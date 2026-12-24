@@ -20,7 +20,7 @@ the 10 cm plan grid. The original street alignment of the gate stays fixed.
   [front view](https://kartaview.org/details/3592545/119) from KartaView
   contributor 40982 and Grab on 17 November 2019. The adapted measurements
   are [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
-  The [photographic controls](street-cladding.md) use frames 113–120.
+  The [photographic controls](street-cladding.md) use frames 113–121.
   No photographs are included.
 
 ## Interpretation and checks

@@ -216,10 +216,13 @@ export function doorOpening(p,s){
   return {l:s.x-half,r:s.x+half,a:s.y-.008,c:s.y+(high?2.624:height+.059),high,height,casing:p.old?.106:.067}
 }
 
-function recessedDoor(b,p,x,y,hole,depth){
+function recessedDoor(b,p,x,y,hole,depth,reveal){
   const {l,r,a,c,high,height}=hole
-  const old=p.old,trim=old?p.trim:p.frame
-  const d=old?.248:p.modern?.334:.207
+  // The survey gives the distance to the door face. The leaf sits
+  // 166 mm in front of the origin used for the lining and threshold.
+  const old=p.old
+  const trim=(reveal?p.observedWindows?.trim:null)??(old?p.trim:p.frame)
+  const d=reveal?reveal*.01+.166:old?.248:p.modern?.334:.207
   const shadeSide=p.brick?p.body:p.modern?p.accent:p.trim
   // End at the casing so the two jambs never have coincident faces.
   const casingBack=.009
@@ -227,7 +230,7 @@ function recessedDoor(b,p,x,y,hole,depth){
   // A concealed stop closes the reveal behind the door and the fanlight.
   rectangle(b,'paint',x,(c+a)*.5,-d-.061,r-l+.078,c-a+.096,0x202328)
   if(p.cottage)cottageDoor(b,p,x,y,height,-d)
-  else entryDoor(b,p,x,y,-d,high?2.15:height,high,true,pick(paint))
+  else entryDoor(b,p,x,y,-d,high?2.15:height,high,true,pick(paint),reveal?trim:null)
   const w=hole.casing
   for(const u of [l-w*.5,r+w*.5]){
     bead(b,u-w*.5,u+w*.5,a,c+.069,casingBack,.081,trim)
@@ -287,7 +290,7 @@ export function entrance(b,p,front,s,grade,hole=null,cuts){
   const detail=b.level===0
   const height=s.leaf??clamp(room-.166,1.803,2.183)
   if(!hole)recess(b,p.receiver,x,y+height*.5,1.239,height+.181,.231,.419)
-  if(hole)recessedDoor(b,p,x,y,hole,depth)
+  if(hole)recessedDoor(b,p,x,y,hole,depth,s.observed?.reveal)
   else if(b.level===1&&p.period==='villa'&&height>=2.154)streetDoor(b,p,x,y,room)
   else if(detail&&p.old&&room>=2.835&&height>=2.15)entryDoor(b,p,x,y,.059,2.15,true,true,pick(paint))
   else panelDoor(b,p,x,y,height,detail)

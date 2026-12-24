@@ -16,7 +16,10 @@ function include(id,sequence,date,list){
 const sequences=read('street-cladding').sequences
 for(const {sequence,date,walls,entries=[],windowReturns=[]} of Object.values(sequences)){
   for(const w of walls)include(w[0],sequence,date,w[12])
-  for(const [id,,frames] of [...entries,...windowReturns])include(id,sequence,date,frames)
+  for(const [id,,frames,entry] of [...entries,...windowReturns]){
+    include(id,sequence,date,frames)
+    if(entry.reveal)include(id,sequence,date,entry.reveal[5])
+  }
 }
 for(const name of ['terrace-bays','terrace-openings']){
   const {id,sequence,date,panels}=read(name)

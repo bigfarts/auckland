@@ -227,18 +227,21 @@ function doorStop(b,h,frame){
   fold(face,section(.469,-.002,.165),iron,.864,.421)
 }
 
-export function entryDoor(b,p,x,y,z,h,tall,detail,choice){
+export function entryDoor(b,p,x,y,z,h,tall,detail,choice,revealTrim){
   const key=p.salt
   const style=(key>>2)%4
   const classic=tall&&p.period==='villa'&&key%7<3
   const timber=stain[(key>>4)%stain.length]
   const finish=p.modern?key%5?nickel:iron:p.old&&key%4?brass:nickel
   const modern=p.modern&&(style===1||key%7===2)
-  const body=classic?choice:modern?timber:p.modern?steel[key%steel.length]:
+  // A traced stop can be visible where the leaf is entirely shaded.
+  // Use a neutral painted estimate there, with no inferred glazing.
+  const obscured=revealTrim!=null
+  const body=obscured?0x393b3b:classic?choice:modern?timber:p.modern?steel[key%steel.length]:
     p.eraStyle==='country'||p.eraStyle==='ranch'&&key%3?p.stain:
     key%4===0?timber:key%5===0?p.trim:colour[(key>>3)%colour.length]
-  const post=p.modern?p.frame:p.trim
-  const surface=body===timber||body===p.stain?oak:p.modern?alloy:enamel
+  const post=revealTrim??(p.modern?p.frame:p.trim)
+  const surface=obscured?enamel:body===timber||body===p.stain?oak:p.modern?alloy:enamel
   b.at(x,y,z,0,()=>{
     const w=tall?.728:.558
     const c=tall?2.611:h+.062
@@ -251,8 +254,8 @@ export function entryDoor(b,p,x,y,z,h,tall,detail,choice){
     else skin(b,-.497,.497,.003,h+.021,.12,iron)
     if(detail)finishedFace(b,-.471,.471,.017,h,.166,body,surface,key)
     else skin(b,-.471,.471,.017,h,.166,body)
-    if(classic)original(b,p,body,h)
-    else{
+    if(!obscured&&classic)original(b,p,body,h)
+    else if(!obscured){
       if(tall)surround(b,p,h,body,post,detail)
       leaves(b,p,h,body,style,detail,.166,surface)
     }
@@ -262,6 +265,6 @@ export function entryDoor(b,p,x,y,z,h,tall,detail,choice){
     }
     const x=p.modern?.342:.396
     mortice(b,x,classic?.225:.173,finish,p.modern?3:p.old?key%3:1,detail)
-    if(!tall&&h>1.818&&screenChoice(p))screenDoor(b,p,h,detail)
+    if(!obscured&&!tall&&h>1.818&&screenChoice(p))screenDoor(b,p,h,detail)
   })
 }

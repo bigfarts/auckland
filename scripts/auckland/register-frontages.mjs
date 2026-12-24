@@ -6,6 +6,7 @@ import {execFileSync} from 'node:child_process'
 import {join,resolve} from 'node:path'
 import {gunzipSync} from 'node:zlib'
 import {pathToFileURL} from 'node:url'
+import {streetCladding as current} from '../../src/auckland/architecture-street-cladding-data.js'
 
 const [prior,work,out]=process.argv.slice(2).map(k=>resolve(k))
 const load=(root,name)=>import(pathToFileURL(join(root,name+'.js')).href)
@@ -193,7 +194,9 @@ for(const [key,ids] of Object.entries(keys)){
       ;(retire[key]??=[]).push([former,prior[1],null])
       absent.push([key,former])
     }
-    const paint=streetCladding.find(q=>q[0]===id)
+    // Perimeter records still carry the archived stamp, but their
+    // aperture measurements may have improved since the baseline.
+    const paint=(perimeter?current:streetCladding).find(q=>q[0]===id)
     assert.equal(before,paint[1])
     const surface=input.walls.map(([i,j,joint])=>{
       const wall=walls[i],prev=paint[5][j]

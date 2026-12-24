@@ -25,7 +25,7 @@ function* triangles(b,e,y){
       l=Math.min(l,x);r=Math.max(r,x);a=Math.min(a,level);c=Math.max(c,level)
       d=Math.min(d,z);h=Math.max(h,z)
     }
-    if(h<-.45||d>4||l<-.05||r>e.w+.05)continue
+    if(h<-.82||d>4||l<-.05||r>e.w+.05)continue
     yield {name,l,r,a,c,d,h}
   }
 }
@@ -72,19 +72,34 @@ for(const [id,x,z,u,y]of checks){
   // Verify the measured metal actually reaches the window profiles.
   const tint=sides.find(q=>q.entry===reading).trim
   const face=b.face.bind(b)
-  let frame=false
+  let frame=false,leaf=false,jamb=false
   b.face=(kind,colour,...args)=>{
    if(kind==='paint'&&colour===tint&&args.slice(0,4).every(a=>{
       const v=b.worldPoint(...a)
       return (v.x-e.x)*e.nx+(v.z-e.z)*e.nz<-.014
    }))frame=true
+   if(reading.reveal&&args.slice(0,4).every(a=>{
+     const v=b.worldPoint(...a),tx=v.x-e.x,tz=v.z-e.z
+     const cx=tx*e.nz-tz*e.nx-u
+     const depth=kind==='joinery'?.47:.52
+     return Math.abs(cx)<.56&&near(tx*e.nx+tz*e.nz,-depth)
+   })){
+     if(kind==='joinery'&&colour===0x393b3b&&args[4][0]<16)leaf=true
+     if(kind==='paint'&&colour===tint)jamb=true
+   }
    return face(kind,colour,...args)
   }
   withSeed(hash(m.x,m.z,m.id),()=>residence(b,m,outline,lines,base,null,roofColour(m.r[5])))
   assert(tint&&frame)
   const tr=[...triangles(b,e,base)]
+  const stop=reading.reveal?-.52:-.091
+  if(reading.reveal){
+   assert.equal(reading.reveal,47)
+   assert(leaf&&jamb,'Missing recessed neutral leaf or estimated pale stop')
+   assert(!tr.some(t=>t.name==='housePane'&&t.l<u+.42&&t.r>u-.42&&t.a<y+2.1&&t.h>-.5))
+  }
   assert(tr.some(t=>t.name==='paint'&&near(t.a,y)&&near(t.l,u-.558)&&near(t.r,u+.558)&&
-    near(t.d,-.091)&&near(t.h,t.d)&&t.c>y+1.85&&(!reading.head||Math.abs(t.c-2.73)<.01)))
+    near(t.d,stop)&&near(t.h,t.d)&&t.c>y+1.85&&(!reading.head||Math.abs(t.c-2.73)<.01)))
   assert(tr.some(t=>near(t.l,s.l+e.w*.5)&&near(t.r,s.r+e.w*.5)&&near(t.d,0)&&
     near(t.h,s.depth)&&Math.abs(t.c-y)<.01), 'Missing landing '+id)
   // The paired opening is an estimate. Check the mesh at the exposed

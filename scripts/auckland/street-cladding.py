@@ -380,6 +380,27 @@ def verify_entry(row, source, photos, frames, record):
     x = (a[0]+b[0]) * .5
     sill = record['sill']
     result = {'u': round(100*x), 'sill': round(100*sill)}
+    if 'reveal' in record:
+        # The inner stop is visible over the gate even where the leaf
+        # is in shadow. Check its darkening edge at the proposed depth.
+        u, back, wall, lo, hi, views = record['reveal']
+        if not (x+.28 <= u <= b[0] and abs(a[1]-wall) <= .18 and
+                .16 <= back-wall <= .76 and hi-lo >= .2 and len(set(views)) >= 3):
+            raise ValueError('Invalid entrance reveal')
+        read = strip_reader(row, source, photos, views)
+        read(back, [u-.14, u+.14, lo, hi], -1, minimum=15)
+        # Require enough parallax to distinguish this from trim mounted
+        # on the front wall. Project the same rays at that wall plane.
+        start, end, z = np.array(row[6:8])*.1, np.array(row[8:10])*.1, []
+        along = (end-start) / np.linalg.norm(end-start)
+        inward = np.array([along[1], -along[0]])
+        for i in views:
+            camera = np.array(source['frames'][str(i)][1:3]) - start
+            ray = (u-camera @ along) / (back-camera @ inward)
+            z.append(u-ray*(back-wall))
+        if np.ptp(z) < .2:
+            raise ValueError('Insufficient parallax for entrance reveal')
+        result['reveal'] = round(100*(back-wall))
     if 'head' in record:
         head = record['head']
         if head-sill < 1.88:
