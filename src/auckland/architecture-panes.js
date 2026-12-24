@@ -1,4 +1,5 @@
 import * as T from '../../vendor/three/three.module.js'
+import {paneInputs} from './pane-reflection.js'
 import {probeOrigin} from '../reflections.js'
 import {reflectedStreet} from '../materials.js'
 
@@ -21,7 +22,7 @@ export function paneMaterials(mat,shopStock){
   const glass=mat.housePane=new T.MeshLambertMaterial({vertexColors:true})
   glass.customProgramCacheKey=()=> 'Auckland domestic casements'
   glass.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,{reflectedStreet,probeOrigin,shopStock})
+    Object.assign(s.uniforms,{reflectedStreet,probeOrigin,shopStock,...paneInputs})
   }
   const rail=mat.balustrade=new T.MeshPhongMaterial({vertexColors:true,specular:0xabbab9,
     shininess:74,side:T.DoubleSide,transparent:true,opacity:.373,depthWrite:false})

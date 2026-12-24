@@ -1058,7 +1058,7 @@ export const melville=[
 ]
 
 export const urbanGlass=[
-  ...lambertTypes, Uniforms.housePaneFrag, Fragments.urbanGlass, Bindings.urbanGlassFrag,
+  ...lambertTypes, Uniforms.urbanGlassFrag, Fragments.urbanGlass, Bindings.urbanGlassFrag,
   Variables.surfaceFrag, ...viewAndOutput, ...glassDrops, LightFunctions.luminous,
   FacadesFunctions.lampPalette, FacadesFunctions.tenantRandom, FacadesFunctions.tenancy,
   FacadesFunctions.stockOrigin, FacadesFunctions.homeLayer, FacadesFunctions.roomSurfaces,
@@ -2451,7 +2451,7 @@ export const melvilleUltra=[
 ]
 
 export const urbanGlassUltra=[
-  ...lambertTypes, Uniforms.housePaneFrag, Fragments.urbanGlass, Bindings.urbanGlassFrag,
+  ...lambertTypes, Uniforms.urbanGlassFrag, Fragments.urbanGlass, Bindings.urbanGlassFrag,
   Variables.surfaceFrag, ...viewAndOutput, ...glassDrops, LightFunctions.luminous,
   FacadesFunctions.lampPalette, FacadesFunctions.tenantRandom, FacadesFunctions.tenancy,
   FacadesFunctions.stockOrigin, FacadesFunctions.homeLayer, FacadesFunctions.roomSurfaces,

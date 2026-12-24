@@ -1098,10 +1098,49 @@ fn windowPlate(ray: vec3f, outward: vec3f, toEye: vec3f, gloss: f32, minLevel: f
         let sky = min(exteriorSky(r, mip + 0.767f), vec3f(5.11f));
         environment = mix(environment, sky, vec3(openSky * fade * 0.895f));
     }
+    ${casement?windowMirror:''}
     return environment;
 }
 `
 }
+
+const windowMirror=`
+    // Match the plane in eye-relative metres. Undo normal quantization
+    // without undoing the optical distortion of the individual glass.
+    let n = scene.panePlane.xyz;
+    let eye = viewToWorldRotation() * toEye;
+    let incident = normalize(eye);
+    let exactRay = normalize(ray + (reflect(-incident, n) - reflect(-incident, outward)));
+    let d = max(0.13f, dot(exactRay, n));
+    let right = vec3f(-n.z, 0f, n.x);
+    let scale = scene.paneScale.xy / d;
+    let slope = vec2f(dot(exactRay, right), exactRay.y) / d;
+    var uv = slope * scene.paneScale.xy + scene.paneScale.zw;
+    let extent = vec2f(textureDimensions(paneCaptureMap, 0i));
+    let pixels = uv * extent;
+    let du = dpdx(pixels);
+    let dv = dpdy(pixels);
+    let separation = abs(dot(eye, n) - scene.panePlane.w);
+    let edge = 0.5f - max(abs(uv.x - 0.5f), abs(uv.y - 0.5f));
+    if (dot(n, outward) > 0.9998f && separation < 0.071f && edge > 0f) {
+        let lens = max(scale.x * extent.x, scale.y * extent.y) * max(0.00042f, gloss);
+        let level = log2(max(lens, 0.73f * sqrt(max(dot(du, du), dot(dv, dv)))));
+        // Between captures the virtual eye moves with the walker.
+        // Reproject by the axial distance of each hit. Sky points have
+        // zero disparity. Keep derivatives on the undistorted footprint
+        // so depth discontinuities do not blur the entire reflected edge.
+        let moved = scene.paneShift.xyz;
+        if (dot(moved, moved) > 0.0000001f) {
+            let z = textureLoad(paneDepth, vec2i(uv * extent), 0i);
+            let parallax = (moved.xy - slope * moved.z) * scene.paneScale.xy;
+            uv += parallax * ((1f - z) / scene.paneShift.w);
+        }
+        let sharp = textureSampleLevel(paneCaptureMap, paneCaptureSampler, uv, max(level, minLevel)).xyz;
+        let border = 0.5f - max(abs(uv.x - 0.5f), abs(uv.y - 0.5f));
+        let coverage = smoothstep(0f, 0.049f, border) * (1f - smoothstep(0.052f, 0.071f, separation));
+        environment = mix(environment, sharp, vec3(coverage));
+    }
+`
 
 export const casementView=plate(true)
 export const windowView=`

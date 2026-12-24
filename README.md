@@ -82,6 +82,8 @@ Press **H** and choose **Detail**. **High** keeps a full-resolution history as y
 
 **Ultra** keeps its full scene resolution, road paint and lighting sample counts while moving. It can run more slowly. At all three settings a stationary view combines multiple samples, and photo exports use their own full-resolution rendering path.
 
+On High and Ultra, [nearby windows](https://bigfarts.github.io/auckland/?here=-4452.6707,-13850.7848,1.845,.1062,39.4161,48&weather=broken&date=2027-02-11&hour=17:48) can reflect the street directly. One group of panes on the same wall shares a mirrored camera. Depth keeps nearby objects moving across the glass as you walk. Other panes, fast travel and Light use the neighbourhood reflection map. In large photos, foreground windows get a separate high-resolution view of the clouds behind you.
+
 ## How the world is built
 
 [Devonport](https://bigfarts.github.io/auckland/?here=4696,-3160,-2.49,-.389,27.1,56&weather=clear&date=2027-01-20&hour=13:18) and [Grey Lynn](https://bigfarts.github.io/auckland/?here=-231,723,1.106,-.254,75.55,54&weather=clear&date=2027-01-20&hour=13:18) show how the viewer handles a house with two roof levels. Where the surface survey supports a step and the entrances still fit, each wing has its own pitch and eaves. The street and skyline meshes use the same dividing line. This applies to 801 surveyed homes.

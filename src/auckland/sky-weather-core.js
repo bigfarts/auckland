@@ -234,11 +234,56 @@ export function createSky(view,quality){
     try{paintColumns(renderer,target,still?null:rolling,()=>draw(target,skyPass))}
     finally{inputs.detailedView.value=false}
   }
-  function photograph(width,height){
-    if(closed||!ready||releaseExposure||w.weatherMode.value<.5)return
-    const still={width,height}
+  // A low-resolution panorama keeps ordinary reflections inexpensive.
+  // On film a foreground window can span thousands of pixels and look
+  // in exactly the opposite direction to the main cloud window. Trace
+  // that part of the same sky once, with the same frozen wind and light.
+  function reflectedFocus(mirror,width,height){
+    if(!ready||closed||!releaseExposure||w.weatherMode.value<.5)return
+    const m=mirror.projectionMatrix.elements
+    const top=(1+m[9])/m[5],left=(m[8]-1)/m[0]
+    const bottom=Math.max(-.055,(m[9]-1)/m[5])
+    if(top<=bottom+.005)return
+    const h=height*(top-bottom)*m[5]*.5
+    const density=Math.min(.93,Math.sqrt(1780000/(width*h)))
+    const target=surface(Math.max(32,Math.round(width*density)),Math.max(16,Math.round(h*density)),
+      type,'Cloud detail in glass')
+    const restore=saveFocus()
+    function release(){
+      restore()
+      target.dispose()
+    }
+    try{
+      const forward=new T.Vector3(left,bottom,-1).applyQuaternion(mirror.quaternion)
+      const across=new T.Vector3(2/m[0],0,0).applyQuaternion(mirror.quaternion)
+      const rise=new T.Vector3(0,top-bottom,0).applyQuaternion(mirror.quaternion)
+      directionGrid.set(across.x,rise.x,forward.x,across.y,rise.y,forward.y,across.z,rise.z,forward.z)
+      windowMatrix.copy(directionGrid).invert()
+      inputs.turnAngles.value.setScalar(0)
+      inputs.turnOffset.value=0
+      inputs.detailedView.value=true
+      offscreen(()=>draw(target,skyPass))
+      inputs.skyFocus.value=target.texture
+      return release
+    }catch(error){
+      release()
+      throw error
+    }finally{inputs.detailedView.value=false}
+  }
+  function saveFocus(){
     const angles=inputs.turnAngles.value.clone(),offset=inputs.turnOffset.value
     const matrix=windowMatrix.clone(),grid=directionGrid.clone(),texture=inputs.skyFocus.value
+    return ()=>{
+      inputs.turnAngles.value.copy(angles)
+      inputs.turnOffset.value=offset
+      windowMatrix.copy(matrix)
+      directionGrid.copy(grid)
+      inputs.skyFocus.value=texture
+    }
+  }
+  function photograph(width,height){
+    if(closed||!ready||releaseExposure||w.weatherMode.value<.5)return
+    const still={width,height},restore=saveFocus()
     function release(){
       if(releaseExposure!==release)return
       releaseExposure=undefined
@@ -246,11 +291,7 @@ export function createSky(view,quality){
         w.sunOcclusion.value=deferredShade
         deferredShade=undefined
       }
-      inputs.turnAngles.value.copy(angles)
-      inputs.turnOffset.value=offset
-      windowMatrix.copy(matrix)
-      directionGrid.copy(grid)
-      inputs.skyFocus.value=texture
+      restore()
       still.target?.dispose()
     }
     releaseExposure=release
@@ -414,7 +455,7 @@ export function createSky(view,quality){
     w.cloudShadowBox.value.z=0
   }
   return {
-    update,photograph,dispose,sunOcclusion:()=>w.sunOcclusion.value,
+    update,photograph,reflectedFocus,dispose,sunOcclusion:()=>w.sunOcclusion.value,
     get ready(){return ready&&stamp>=0&&inputs.solarTable.value===1&&inputs.fibreTable.value===1&&
       inputs.stratusTable.value===1&&inputs.galaxyTable.value===1&&inputs.lunarTable.value===1&&Boolean(inputs.urbanLight.value)&&stars.ready}
   }

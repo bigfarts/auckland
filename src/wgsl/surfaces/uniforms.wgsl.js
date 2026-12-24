@@ -1628,7 +1628,7 @@ struct Scene {
 }
 `
 
-export const housePaneFrag=`
+const paneCommon=`
 struct Scene {
     @align(16) viewMatrix: mat4x4f,
     cameraPosition: vec3f,
@@ -1663,6 +1663,12 @@ struct Scene {
     solarDisc: vec3f,
     fineGrid: vec4f,
     wideGrid: vec4f,
+`
+export const urbanGlassFrag=paneCommon+'}\n'
+export const housePaneFrag=paneCommon+`
+    panePlane: vec4f,
+    paneScale: vec4f,
+    paneShift: vec4f,
 }
 `
 

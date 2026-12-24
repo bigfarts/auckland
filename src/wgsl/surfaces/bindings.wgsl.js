@@ -670,6 +670,9 @@ export const housePaneFrag=`
 @group(1) @binding(49) var worldSunSampler: sampler_comparison;
 @group(1) @binding(50) var cityLightMap: texture_3d<f32>;
 @group(1) @binding(51) var cityLightSampler: sampler;
+@group(1) @binding(52) var paneCaptureMap: texture_2d<f32>;
+@group(1) @binding(53) var paneCaptureSampler: sampler;
+@group(1) @binding(54) var paneDepth: texture_depth_2d;
 `
 
 export const balustradeBackFrag=`

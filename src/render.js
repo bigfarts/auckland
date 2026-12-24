@@ -1,5 +1,6 @@
 import * as T from '../vendor/three/three.module.js'
 import {FullScreenQuad} from '../vendor/three/Pass.js'
+import {windowCapture} from './auckland/pane-reflection.js'
 import {solarAperture} from './auckland/sun-glare.js'
 import {fallenLeavesVisible} from './auckland/canopy-calendar.js'
 import {Climate} from './auckland/climate.js'
@@ -333,8 +334,10 @@ export function rendererFor(canvas,quality,gpu){
       sun.position.copy(sun.target.position).addScaledVector(sunDir,340)
       renderer.shadowMap.needsUpdate=true
     }
+    windows.clear()
     updateProbe(p,altitude>42?79:quality===2?11:quality?16:25,film||!dt)
     view.reflectSea?.(sample,breeze,film)
+    windows.reflect(travelling,film,force,distanceSq)
     renderer.setRenderTarget(target)
     renderer.render(scene,camera)
     info.triangles=renderer.info.render.triangles
@@ -403,6 +406,7 @@ export function rendererFor(canvas,quality,gpu){
     }
   }
   const view={renderer,gpu,scene,camera,overview,weather,photo,draw,resize,prepareShadow,invalidate:()=>{valid=false},info,uniforms,samples,animate,meter}
+  const windows=windowCapture(view,quality)
   resize()
   let pendingPrograms
   function prime(materials){
@@ -470,6 +474,7 @@ export function rendererFor(canvas,quality,gpu){
     view.weatherDirty=true
   }
   view.resetEnvironment=()=>{
+    windows.reset()
     nextFace=0
     lastProbe.setScalar(1e8)
     scene.environment=null;reflectedStreet.value=empty
