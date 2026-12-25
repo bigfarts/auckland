@@ -3,6 +3,7 @@
 from collections import Counter
 from importlib import import_module
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 import sys
 import numpy as np
@@ -10,6 +11,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "auckland"))
 models = import_module("dormer-profiles")
 repeats = import_module("dormer-repeats")
+priority = import_module("dormer-priority")
 
 # A steep, symmetric parent roof, rotated away from the survey grid.
 t = 83 * np.pi / 720
@@ -86,7 +88,9 @@ with patch.object(repeats, "match", return_value=True):
     assert len(rows) == 1
     offset2 = np.array(rows[0][0][:2]) * 0.01 - np.array([12.7, 1.78]) @ rotate - offset
     assert np.linalg.norm(offset2) < 0.15
-    pair[models.clouds.groups(xy) == 4, 2] += 1200
+    keep = models.clouds.groups(xy) != 4
+    assert next(repeats.peers(record, pair[keep], fit[4], None))[0] == rows[0][0]
+    pair[~keep, 2] += 1200
     assert next(repeats.peers(record, pair, fit[4], None))[0] == rows[0][0]
 
 # Repeating texture everywhere and a plain uniform field must both
@@ -101,4 +105,35 @@ assert repeats.pixels(np.full_like(field, 105), *args) is None
 stripes = np.tile(field[:, :6, :], (1, 38, 1))
 at, away = repeats.pixels(stripes, *args)
 assert at - away < 0.01
-print("Twin-pitch controls, projected crests, repeated sections and negative cases passed.")
+# The coarse grid only ranks tiles. Two similar rises are stronger than
+# one. Missing coverage or a solitary spike is insufficient.
+flat = np.array([[0, 0], [18, 0], [18, 10], [0, 10]], dtype=float)
+roof = r.copy()
+roof[12] = [0, 90, 40, -1, 181, 50]
+grid_record = (np.zeros(2), flat, ("tile", "page", 0, 0, roof))
+zz, xx = np.mgrid[0.5:10, 0.5:18]
+base = models.clouds.roof(flat, 0, roof)[0](np.column_stack([xx.ravel(), zz.ravel()])).reshape(xx.shape)
+
+
+def score(raster):
+    src = SimpleNamespace(
+        width=18,
+        height=10,
+        bounds=SimpleNamespace(left=1756000, top=5919600),
+        read=lambda *args, **kwargs: np.ma.array(raster),
+    )
+    return priority.quality(grid_record, src)
+
+
+def raised(grid, x):
+    cover = np.where((zz >= 1.5) & (abs(xx - x) < 1.2) & (zz < 4.5), 6.6 - 0.86 * abs(xx - x), 0)
+    return np.maximum(grid, cover)
+
+
+spike = base.copy()
+spike[1, 5] += 1.65
+single = raised(base, 5.5)
+assert score(base) == score(spike) == 0
+assert score(np.ma.masked_all_like(base)) is None
+assert score(raised(single, 12.5)) > score(single) > 0
+print("Twin-pitch controls, tile ranking, repeated sections and negative cases passed.")

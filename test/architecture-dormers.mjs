@@ -129,5 +129,5 @@ for(const [key,rows] of Object.entries(dormerPages)){
   skyline(key,s,expected)
   total+=expected
 }
-assert(total>=26&&homesChecked>=15)
+assert(total>=36&&homesChecked>=20)
 console.log({homesChecked,projections:total,walks:3*homesChecked,switchError})

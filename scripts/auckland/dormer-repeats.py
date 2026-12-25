@@ -62,7 +62,8 @@ def shifts(v, y, train, peak, pitch):
     # later, when checking the two planes independently.
     offset = (peak - y[train]) / pitch
     votes = (v[train, None] + np.array([-1, 1]) * offset[:, None]).ravel()
-    hist, axis = np.histogram(votes, bins=np.arange(v.min() - 0.2, v.max() + 0.2, 0.03))
+    # Even the bin origin comes only from the training votes.
+    hist, axis = np.histogram(votes, bins=np.arange(votes.min() - 0.2, votes.max() + 0.2, 0.03))
     score = np.convolve(hist, np.ones(9), mode="same")
     for j in np.where((score >= 12) & (score == maximum_filter1d(score, 31)))[0]:
         centre = axis[j] + 0.015
