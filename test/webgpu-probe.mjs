@@ -123,7 +123,7 @@ fn main(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
 function penumbra(){
   const fragment=/* wgsl */`
 struct Sun {
-  solarDisc: vec3f,
+  solarDisc: vec4f,
 }
 @group(0) @binding(1) var<uniform> scene: Sun;
 @group(1) @binding(32) var directionalShadowMapTexture: texture_depth_2d;
@@ -140,8 +140,9 @@ ${filteredSun}
 @fragment
 fn main(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
   fragmentIn = Receiver(vec3f(0, 0, 4), pixel);
-  let uv = vec2f(pixel.x / 512.0, 0.5);
-  let v = filteredSun(vec2f(128), 1.0, -0.00882 / scene.solarDisc.y, vec4f(uv, 0.75, 1.0));
+  let uv = vec2f(pixel.x / 512.0, 0.5 + (pixel.y-0.5)/128.0);
+  let z = 0.75 + (uv.y-0.5) * scene.solarDisc.w;
+  let v = filteredSun(vec2f(128), 1.0, -0.00882 / scene.solarDisc.y, vec4f(uv, z, 1.0));
   return vec4f(v, v, v, 1.0);
 }
 `

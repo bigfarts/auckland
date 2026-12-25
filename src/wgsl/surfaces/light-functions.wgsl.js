@@ -241,6 +241,8 @@ fn contactSun(lo: vec2f, hi: vec2f, w: vec2f, z: f32) -> f32 {
 
 export const filteredSun=`
 fn filteredSun(size: vec2f, strength: f32, bias: f32, proj: vec4f) -> f32 {
+    // Orthographic shadow projection. Take derivatives before the early exits.
+    let receiver = cross(dpdx(proj.xyz), dpdy(proj.xyz));
     if (dot(fragmentIn.vViewPosition, fragmentIn.vViewPosition) > 576f) {
         return 1f;
     }
@@ -299,21 +301,25 @@ fn filteredSun(size: vec2f, strength: f32, bias: f32, proj: vec4f) -> f32 {
     }
     if (count < 0.001f) { return mix(1f, visible, strength); }
 
-    // Filter the distant layer only. The local contact test keeps a
-    // fence foot sharp even inside a dappled tree shadow.
+    // Resolve the close layer first to hold a fence foot sharp even
+    // inside the penumbra of a tree.
     let farZ = q.z - 1.55f / range;
     let through = contactSun(lo, hi, w, farZ);
     let open = 1f - (through - visible);
     if (open < 0.001f) { return mix(1f, visible, strength); }
     let metres = sum / count;
     let radius = angle * metres;
+    // At each disc sample compare against the projected receiver plane.
+    // A second comparison at the 1.55 m cut would treat a nearer roof as
+    // open sky where it crosses a tree shadow. Keep a bilinear footprint
+    // of allowance on steep surfaces, bounded at grazing incidence.
+    let slope = -receiver.xy * (sign(receiver.z) / max(abs(receiver.z), 1e-24f));
+    let filterZ = q.z - min(0.31f / range, dot(abs(slope), vec2f(0.85f) / size));
     var light = 0.0f;
     for (var i = 0i; i < 7i; i++) {
-        let uv = q.xy + vogelDiskSample(i, 7i, phi + 1.311f) * radius;
-        // Occlusion in front of the cut is already in 'open'. Moving
-        // the receiver back to the cut also avoids re-shadowing a sloped
-        // surface with itself when the solar cone spans several texels.
-        light += textureSampleCompareLevel(directionalShadowMapTexture, directionalShadowMapSampler, uv, farZ);
+        let offset = vogelDiskSample(i, 7i, phi + 1.311f) * radius;
+        let z = filterZ + clamp(dot(offset, slope), -1.25f/range, 0.53f/range);
+        light += textureSampleCompareLevel(directionalShadowMapTexture, directionalShadowMapSampler, q.xy + offset, z);
     }
     let soft = open * light * (1f / 7f);
     let resolved = mix(visible, soft, smoothstep(1.55f, 4.2f, metres));
