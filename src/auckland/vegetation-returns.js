@@ -1,3 +1,4 @@
+import {conductorPeak,conductorStems} from './vegetation-conductors.js'
 import {regionalSpread} from './vegetation-spread.js'
 import {regionalWhorls} from './vegetation-norfolk.js'
 import {parkPeaks} from './vegetation-park-fans.js'
@@ -73,7 +74,7 @@ for(const [x,z,h,dx=0,dz=0] of spikes.concat(parkPeaks,constructionPeaks)){
 export function falsePeak(t){
   return !t.tagged&&!t.reference&&!t.inferred&&
     (t.h>=9||t.x>=2492&&t.x<2560&&t.z>=6826&&t.z<6863)&&
-    heights.get(cell(t.x,t.z))===Math.round(t.h*5)
+    (heights.get(cell(t.x,t.z))===Math.round(t.h*5)||conductorPeak(t))
 }
 
 // An old regional buffer stores the resolved, sometimes shifted base
@@ -82,11 +83,13 @@ export function filterReturns(i,j,trees){
   regionalSpread(i,j,trees)
   regionalWhorls(i,j,trees)
   const exclusions=pages.get(tile(i,j))
-  if(!exclusions)return trees
+  const wire=conductorStems(i,j)
+  if(!exclusions&&!wire)return trees
   const {stem,spread,kind}=trees
   let write=0
   for(let k=0;k<stem.length;k+=4){
-    if(exclusions.some(([x,z,h])=>Math.abs(stem[k]-x)<.014&&
+    if(wire?.(stem[k],stem[k+2],stem[k+3],kind[k]))continue
+    if(exclusions?.some(([x,z,h])=>Math.abs(stem[k]-x)<.014&&
       Math.abs(stem[k+2]-z)<.014&&stem[k+3]===h))continue
     if(write!==k){
       stem.copyWithin(write,k,k+4)
