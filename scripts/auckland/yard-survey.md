@@ -321,6 +321,31 @@ clumps are estimates. `vegetation-photo-beds.mjs` checks both walking
 levels, including clearance of the transformed leaves and trunks
 against the fence and roof at all three mesh resolutions.
 
+### Splayed vehicle crossing
+
+[Approach the driveway](https://bigfarts.github.io/auckland/?here=14939.59467,13353.22978,-1.7789,.157)
+at 4100583 from the perpendicular street. Auckland Council aerial
+tile BB32_1000_0632 shows the crossing widening from about 4.63 m at
+the court to 7.13 m at the kerb. The optional seventh `crossing`
+field gives the half-width at the kerb in metres. The paving, verge
+clearance and dropped kerb follow the same transition. The 2024
+BB32_0632 scan gives median return intensities of 2,081 on the court,
+3,098 across the apron and 3,824 on the adjacent lawn. These differences
+support the surface boundaries. The concrete finish remains an estimate.
+
+Thirty-six vegetation returns beside the drive have a median height
+of 1.99 m. Eleven unclassified returns on the opposite edge stand
+8–39 cm over local ground. A low sleeper represents that edge. The
+material and the continuity of the edging are uncertain.
+
+Two low awnings at the rear have 131 and 62 building returns, with
+median vertical residuals of 3.5 and 2.6 cm. The same outlines contain
+61 and 17 ground returns respectively. Both remain open underneath.
+The five post positions are estimates. The Flat Bush walking check
+covers both awnings, the approach to the entrance and three tracks
+across the widening drive. It checks the posts for collision and
+samples all routes in both directions.
+
 ### Independent gates on shared walls
 
 The [first four gates](https://kartaview.org/details/3587601/13) on 4100603

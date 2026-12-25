@@ -13,17 +13,23 @@ import {attachedHomes} from '../src/auckland/architecture-attached-shell.js'
 import {frontage} from '../src/auckland/architecture-front.js'
 import {streetPaint} from '../src/auckland/architecture-home-colour.js'
 import {blocks,outlook} from '../src/auckland/outlook-build.js'
-import {fittedTints as wallTints} from '../src/auckland/architecture-band-plan.js'
+import {panelTints} from '../src/auckland/architecture-panel-tints-data.js'
+import {fittedTints} from '../src/auckland/architecture-band-plan.js'
 import {appearanceFor} from '../src/auckland/architecture-appearance.js'
 import {mappedWall} from '../src/auckland/architecture-house-wall.js'
 import {measuredSides,sampledTones,panelPaint,measuredShell} from '../src/auckland/architecture-street-cladding.js'
 
 const {world,area}=district(),pages=new Set()
+const wallTints=[...fittedTints,...panelTints]
 const ids=new Set(wallTints.map(t=>t[0]))
 assert.equal(ids.size,wallTints.length)
 const references=JSON.parse(readFileSync(new URL('../scripts/auckland/wall-tints.json',import.meta.url)))
 const controls=Object.values(references.sequences).flatMap(s=>s.walls)
-assert.deepEqual(new Set(controls.map(v=>v[0])),ids)
+const panels=JSON.parse(readFileSync(new URL('../scripts/auckland/panel-tints.json',import.meta.url)))
+const sources=JSON.parse(readFileSync(new URL('../scripts/auckland/street-cladding.json',import.meta.url))).sequences
+assert.deepEqual(new Set(controls.map(v=>v[0])),new Set(fittedTints.map(v=>v[0])))
+assert.deepEqual(new Set(panels.reviewed.map(v=>v[1])),new Set(panelTints.map(v=>v[0])))
+assert.equal(panels.reviewed.length,panelTints.length)
 const totals={homes:ids.size,meshes:0,direct:0,packed:0}
 function verify(city){
   const live=new Uint8Array(city.colour.length/4)
@@ -52,7 +58,22 @@ for(const [id,stamp,i,j,salt,kind,height,x,z,u,v,tone]of wallTints){
   area(cx,cz,178)
   const m=[...world.houses(cx,cz,84)].find(q=>q.id===id)
   assert(m,id)
-  assert(!mappedWall(m)&&!measuredSides(m)&&appearanceFor(id)?.wall==null)
+  const review=panels.reviewed.find(v=>v[1]===id)
+  const cladding=measuredSides(m)
+  assert(!mappedWall(m)&&(!cladding||review)&&appearanceFor(id)?.wall==null)
+  if(review){
+    assert.equal(stamp,review[3])
+    const cameras=panels.cameras[review[0]]
+    const frames=review.slice(4,7)
+    assert.equal(new Set(frames).size,3)
+    const shots=frames.map(f=>{
+      const p=cameras.shared.includes(f)?sources[review[0]].frames[f]:cameras.extra[f]
+      assert(p?.length===10&&p.every(Number.isFinite))
+      return p[0]
+    })
+    assert.equal(new Set(shots).size,3)
+    for(const p of cladding||[])assert.notDeepEqual([x,z,u,v],[p.x,p.z,p.u,p.v].map(v=>Math.round(v*10)))
+  }
   const samples=sampledTones(m)
   assert.equal(samples?.[0].tone,tone)
   const q=samples[0]
@@ -66,7 +87,7 @@ for(const [id,stamp,i,j,salt,kind,height,x,z,u,v,tone]of wallTints){
   const layout=frontage({region:world},m,lines),seed=hash(m.x,m.z,id),swatch=roofColour(m.r[5])
   const skin=withSeed(seed,()=>finishes(m,layout?.period,swatch))
   const record=controls.find(r=>r[0]===id)
-  const e=lines[record[5]]
+  const e=lines[review?.[2]??record[5]]
   assert.deepEqual([x,z,u,v],[e.x,e.z,e.u,e.v].map(x=>Math.round(x*10)))
   assert.equal(skin.salt%59,salt)
   assert.deepEqual(panelPaint(samples,e,skin),{...skin,body:tone,accent:tone})
@@ -102,7 +123,7 @@ for(const [id,stamp,i,j,salt,kind,height,x,z,u,v,tone]of wallTints){
     // Compare every position, normal, UV, index and material.
     samples[0]={...q,x:q.x+1}
     let old
-    try{old=mesh(level,record[1]===stamp?record[17]:skin.body)}finally{samples[0]=q}
+    try{old=mesh(level,review?.[7]??(record[1]===stamp?record[17]:skin.body))}finally{samples[0]=q}
     assert.equal(next.length,old.length)
     let changed=false
     for(let i=0;i<next.length;i++){
@@ -120,7 +141,7 @@ for(const [id,stamp,i,j,salt,kind,height,x,z,u,v,tone]of wallTints){
   const city=blocks([[m.s.i,m.s.j,[row]]])
   streetPaint(city)
   const n=verify(city)
-  assert.equal(n,id===4100454?2:1,String(id))
+  assert.equal(n,id===4100454?2:id===-157243307433?4:1,String(id))
   totals.direct+=n
   pages.add(m.s.i+'_'+m.s.j)
 }

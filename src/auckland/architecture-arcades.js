@@ -1,3 +1,4 @@
+import {courtShops} from './architecture-court-returns.js'
 import {clamp,hash,within} from './world.js'
 import {shade} from '../mesh.js'
 import {frontageTenants} from './architecture-shop-street.js'
@@ -169,6 +170,7 @@ export function arcades(b,m,lines,p,reserved=[]){
     if(title?.label?.detail==='building'&&!title.label.k&&(p.suite.upper||[...result.values()].some(a=>a.lobby?.door)))
       delete title.label
   }
+  courtShops(m,lines,result)
   return result
 }
 

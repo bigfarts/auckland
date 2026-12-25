@@ -6,6 +6,7 @@ import {elevatedPages} from './architecture-upper-data.js'
 import {steppedRows} from './architecture-stepped-plan.js'
 import {steppedFaces} from './architecture-wing-math.js'
 import {observedFaces,fittedTints} from './architecture-band-plan.js'
+import {panelTints} from './architecture-panel-tints-data.js'
 import {fittedPages} from './architecture-tint-volumes-data.js'
 
 const byHouse=new Map(),byCell=new Map()
@@ -67,8 +68,12 @@ for(const [id,stamp,i,j,salt,raw] of observedFaces){
 // A colour alone must not mark a measured opening or material. Keep
 // these rows out of measuredSides(), including its use in access plans.
 const tints=new Map()
-for(const [id,stamp,i,j,salt,kind,height,x,z,u,v,tone] of fittedTints){
-  if(byHouse.has(id))continue
+for(const [id,stamp,i,j,salt,kind,height,x,z,u,v,tone] of [...fittedTints,...panelTints]){
+  // A different wall on the same house may already have measured
+  // cladding. Never cover its openings or its graded colour bands.
+  const other=byHouse.get(id)
+  if(tints.has(id)||other&&(other.stamp!==stamp||other.display||
+     face(other.walls,x*.1,z*.1,u*.1,v*.1,.002)))continue
   const walls=[{x:x*.1,z:z*.1,u:u*.1,v:v*.1,tone}]
   tints.set(id,{stamp,i,j,kind,height,walls})
   const key=i*65536+j
@@ -76,6 +81,12 @@ for(const [id,stamp,i,j,salt,kind,height,x,z,u,v,tone] of fittedTints){
   const page=fittedPages[Math.floor(i/20)+'_'+Math.floor(j/20)]
   const plan=page?.plans.find(q=>q.id===id&&q.stamp===stamp)
   const parts=plan?steppedFaces(plan.sections,walls[0]).map(({x,z,u,v})=>({x,z,u,v,tone})):[]
+  for(const {ends:[x,z,u,v],tone} of Object.values(plan?.sections.capture.returns??{})){
+    const q={x:x*.1,z:z*.1,u:u*.1,v:v*.1,tone}
+    parts.push(q)
+    const split=steppedFaces(plan.sections,q)
+    if(split.length>1)for(const {x,z,u,v} of split)parts.push({x,z,u,v,tone})
+  }
   byCell.get(key).push({salt,walls,parts,tintOnly:true,
     x:Math.floor(i/20)*1200+600,z:Math.floor(j/20)*1200+600})
 }

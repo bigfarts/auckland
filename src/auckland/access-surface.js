@@ -300,7 +300,24 @@ export function accessFinish(g,path,close){
   const start=path.slab?-half:drive?-.172:-.235
   const stop=path.lawnStart??length+(path.slab?half:path.slot?.056:joined?half*.412:.16)
   if(path.courtLane)clipApron(g,path.courtLane,ax,az,tx,tz,half,start,stop)
-  g.fillRect(-half,start,2*half,stop-start)
+  // Join a surveyed gate and the wider mouth at the dropped kerb.
+  // Extend the paint through the seal at constant width. The ramp
+  // and its wear strips use the same pair of endpoints.
+  const mouth=path.kerbHalf??half
+  const run=path.kerbRun
+  if(run){
+    g.beginPath()
+    g.moveTo(-half,start)
+    g.lineTo(-half,0)
+    g.lineTo(-mouth,run)
+    g.lineTo(-mouth,stop)
+    g.lineTo(mouth,stop)
+    g.lineTo(mouth,run)
+    g.lineTo(half,0)
+    g.lineTo(half,start)
+    g.closePath()
+    g.fill()
+  }else g.fillRect(-half,start,2*half,stop-start)
   // Dark transverse slabs set in a pale path. Keep the underlying
   // clearance continuous through the narrow strips between stones.
   if(path.slabs){
@@ -350,7 +367,12 @@ export function accessFinish(g,path,close){
   g.beginPath()
   for(const sign of [-1,1]){
     const at=sign*(half-.021)
-    g.moveTo(at,start);g.lineTo(at,stop)
+    g.moveTo(at,start)
+    if(run){
+      g.lineTo(at,0)
+      g.lineTo(sign*(mouth-.021),run)
+    }
+    g.lineTo(sign*(mouth-.021),stop)
   }
   rule(9,.04)
   if(drive&&!deck){
@@ -377,7 +399,8 @@ export function accessFinish(g,path,close){
     for(let j=0;j<=end;j++){
       const s=j*pitch
       if(s>.05){
-        g.moveTo(-half,s);g.lineTo(half,s)
+        const extent=run?half+(mouth-half)*Math.min(1,s/run):half
+        g.moveTo(-extent,s);g.lineTo(extent,s)
       }
       if(across)for(let i=-columns;i<=columns;i++){
         const u=(i+(j%2)*.5)*across

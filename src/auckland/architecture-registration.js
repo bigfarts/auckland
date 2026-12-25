@@ -5,6 +5,7 @@
 import {renewOutlook,passageOutlook} from './architecture-renewed.js'
 import {siloDirect,siloRanges} from './architecture-silo-plan.js'
 import {tankRanges} from './architecture-tank-plan.js'
+import {facetPages} from './architecture-facet-data.js'
 import {fallRanges} from './architecture-fall-data.js'
 import {bayRanges} from './architecture-bay-data.js'
 import {warehouseRanges} from './architecture-warehouse-data.js'
@@ -106,7 +107,8 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const passages=passageOutlook(i,j,p,n,size,terraces)
   const bays=applyRanges(bayRanges[i+'_'+j],i,j,p,n,size,passages,true)
   const shallow=applyRanges(fallRanges[i+'_'+j],i,j,p,n,size,bays,true)
-  const silos=siloRanges(i,j,p,n,size,shallow)
+  const facets=applyRanges(facetPages[i+'_'+j],i,j,p,n,size,shallow,true)
+  const silos=siloRanges(i,j,p,n,size,facets)
   return i===0&&j===-2?applyRanges(daldySpan,i,j,p,n,size,silos,true):tankRanges(i,j,p,n,size,silos)
 }
 

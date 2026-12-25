@@ -1,3 +1,4 @@
+import {publicSteps} from './streetscape-public-steps.js'
 import {survey,junctions} from './streetscape-survey.js'
 import {signposts} from './streetscape-signs.js'
 import {utilities} from './streetscape-power.js'
@@ -40,6 +41,7 @@ export function streetscape(b){
     campusStreet(b)
     campusQuad(b)
     campusPaths(b)
+    publicSteps(b)
     campusLampPosts(b)
   }
   railways(b)

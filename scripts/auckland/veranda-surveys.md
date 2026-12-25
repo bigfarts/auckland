@@ -273,6 +273,29 @@ The projected top assemblies and flat shelter roofs are derived from
 the street views and 2024–25 aerial image. Their small sections do
 not have separate survey heights.
 
+## Upper windows beyond the palms
+
+[Look across the low roof](https://bigfarts.github.io/auckland/?here=14986.29741,13402.02712,.57991,.057)
+between the corner house and the row of four. At 4100583 the archived
+eaves were about 2.6 m above the datum. The 2024 BB32_0632 laser survey
+shows a second floor between two low pitches, with a main ridge near
+6.7 m. The upper wall stands 2.18 m inside the lower side wall.
+Sixteen building returns between the first two roof junctions give
+a median distance of 6.8 cm to this wall. A low sheet covers each rear
+corner, with open space below both. The ground checks are in the
+[yard survey](yard-survey.md).
+
+[Frame 19](https://kartaview.org/details/3587601/19) and
+[frame 20](https://kartaview.org/details/3587601/20) on 6 October 2020
+show two three-light windows on this wall. The measured widths are
+about 1.78 and 1.79 m and both heads are around 4.63 m above the
+datum. The pale board colour and approximate 165 mm spacing extend
+to the adjoining upper section in the same plane. The photographs
+do not resolve the entrance on the perpendicular street. Its door,
+the shutter facing the driveway, the remaining windows, brickwork,
+posts and drainage fittings are estimates. The map marks only the
+measured wall and its two windows.
+
 ## Coordinates and checks
 
 [Detached house registration](house-frontages.md) describes the local metre
@@ -280,7 +303,8 @@ frame, roof planes, wall numbering and the checks against the original
 archive. A `continuous` group lists pairs of wing and facet indices that share
 one plane. The fitter uses the exposed returns on all those parts. A
 `dormers` row contains its joint index, the left and right stations along that
-joint, sill and head heights, mullion station and rail height. The window cuts
+joint, sill and head heights, a mullion station or list of stations and
+a rail height. The window cuts
 both halves of a gable or the exposed room above a lower roof. The
 optional next field pairs a wall sample group and swatch index for
 weatherboarding this return. Set the last flag to true to record only the
@@ -289,6 +313,12 @@ gives the number of visible horizontal panels. A `brickReturn` pair
 selects the existing wall sample group and brick swatch for an adjoining
 face. The optional `reveal` on an estimated door gives the depth to its
 frame in metres. Neither records an additional measured wall.
+
+A `pipes` row lists the wall, distance along it, bend height and reach.
+An optional fifth value sets the connection height at the gutter above
+the same datum. An `outlets` row gives a joint, station along the
+joint and reach from the wall. These short drains follow the slopes
+above and below the joint.
 
 For a previously segmented skyline, `envelope` gives its original start,
 vertex count and digest. Registration checks that source span and attaches
@@ -330,7 +360,7 @@ under overcast light. Changes in paint since May 2021 remain unverified.
 A `windowChecks` row identifies the revised face, original survey edge
 and half-width of a broad divider. Zero checks the centre only. With
 `--photos`, replay the measured window groups at 4101327, 4100440,
-4100409, 4100188 and 4100585 directly on the original registered planes. The estimated
+4100409, 4100188, 4100585 and 4100583 directly on the registered planes. The estimated
 openings and fixed `sidelight` remain outside these checks. The latter
 records its outer jamb and sill and shares the door head. `faceFrames` selects an alternate pair for an edge.
 `returnChecks` gives the joint index, source edge and frames, divider
@@ -418,6 +448,68 @@ The packed skyline has a median of 2.8 cm and 90th percentile of
 7.0 cm. Lower returns remain in the sample. These checks apply to
 the measured roof planes, with no corresponding claim for the
 entrances or glass.
+
+At 4100583 all versions cover all 287 reserved roof returns. Median
+absolute error falls from 37.8 to 3.5 cm. The 90th percentile falls
+from 109.5 to 13.4 cm on the walking roof and 12.6 cm on the packed
+skyline. The 95th percentile increases from 137.4 to 187.2 cm on the
+walking roof and 186.5 cm on the packed skyline. These figures compare
+each laser return with the highest surface at the same plan position.
+Of the 18 walking errors above 24 cm, 17 lie in narrow strips where
+upper and lower eaves overlap. Thirteen returns are within 18 cm of
+a lower sheet. An angled laser pulse can reach under an overhang.
+The correct surface at these positions remains uncertain and all
+returns count in the comparisons.
+
+## Projected roof coverage
+
+This check projects upward-facing roof triangles into the horizontal
+plane. It combines overlapping eaves and wings once. Each of the three
+walking levels is checked against the union of the fitted sheets.
+Their symmetric differences are below 0.002 m² per plan. The packed
+skyline uses a 1/32 m grid and can share its owner cell with other
+houses. The test checks that the cell covers each roof within 23 mm.
+
+The first four columns after the ID are areas in m². The walls are
+the viewer's walking perimeter on its 10 cm grid. The common area
+is where the walking roof and the LINZ outline overlap. The fractions
+count how many 2024 class 6 first returns in each LINZ outline fall
+under the current projected roof. The last column counts first building
+returns covered beyond LINZ. This includes every edge pulse and vertical
+wall hit, even when the height differs. The check concerns horizontal
+coverage. Height checks reserve a separate interior sample.
+
+| ID | Walls | LINZ | Roof | Common | Returns covered inside LINZ | Extra returns |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4075727 | 121.000 | 179.168 | 181.123 | 164.882 | 1,514 / 1,535 | 127 |
+| 4075739 | 190.300 | 217.416 | 237.211 | 191.071 | 1,707 / 1,788 | 416 |
+| 4101327 | 184.870 | 218.368 | 261.868 | 215.552 | 4,007 / 4,009 | 804 |
+| 4100440 | 150.565 | 224.993 | 228.866 | 212.137 | 1,923 / 1,934 | 169 |
+| 4100409 | 161.260 | 214.174 | 202.094 | 193.814 | 1,881 / 1,903 | 72 |
+| 4100188 | 152.250 | 234.425 | 204.789 | 194.693 | 1,745 / 1,824 | 76 |
+| 4100585 | 157.805 | 157.123 | 194.503 | 154.739 | 1,387 / 1,391 | 359 |
+| 4100603 | 258.410 | 304.167 | 291.029 | 271.261 | 2,511 / 2,538 | 215 |
+| 4100607 | 257.460 | 287.312 | 290.143 | 265.172 | 2,567 / 2,579 | 216 |
+| 4100583 | 169.055 | 228.442 | 236.106 | 219.170 | 1,903 / 1,909 | 151 |
+
+At 4100583 the 2017 outline includes 60.004 m² beyond the current
+walls. Eaves cover 27.38 m² there, including the setback over the
+shutter. The two lower awnings cover a further 20.43 and 2.93 m².
+The remaining 9.27 m² contains 39 classified ground returns and six
+first building returns. About 0.62 m² of the walls extends beyond
+the outline. The difference between the two plan areas is therefore
+59.39 m². Both sheltered passages remain walkable. The driveway and
+its slab are outside the building perimeter. The eight roof sheets
+together cover 16.94 m² beyond the earlier outline, giving 89.32%
+intersection over union with LINZ.
+
+Use the [outline audit snapshot](outline-audit.md) for `SNAPSHOT`
+and the same four survey tiles as above.
+
+```sh
+node test/frontage-projection.mjs | python3 scripts/auckland/frontage-projection.py \
+  "$SNAPSHOT" "$LAS/BA32_4336.laz" "$LAS/BB32_0630.laz" "$LAS/BB32_0631.laz" "$LAS/BB32_0632.laz"
+```
 
 ## Sources
 

@@ -1010,7 +1010,8 @@ export function accessPaths(b,padMetres=0){
     }
     if(!links)continue
     for(const path of links){
-      if(nearSegment(b.cx,b.cz,path.ax,path.az,path.bx,path.bz)<(r*1.415+path.half)**2)paths.push(path)
+      const width=path.kerbHalf?Math.max(path.half,path.kerbHalf):path.half
+      if(nearSegment(b.cx,b.cz,path.ax,path.az,path.bx,path.bz)<(r*1.415+width)**2)paths.push(path)
     }
   }
   for(const s of b.region.near(b.cx,b.cz,r+172)){

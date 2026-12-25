@@ -294,7 +294,13 @@ for(const [key,ids] of Object.entries(keys)){
     // A later survey can add a wall to a sheet already registered from
     // this checkout. Accept the new swatch only on the original stamp.
     const paint=(perimeter?current:streetCladding).find(q=>q[0]===id)??current.find(q=>q[0]===id)
-    assert.equal(before,paint[1])
+    if(paint)assert.equal(before,paint[1])
+    else{
+      // The only visible wall can stand above a lower roof. Its
+      // paired observations belong to the joint, never the perimeter.
+      assert(!perimeter&&!input.walls.length&&input.returnChecks?.length)
+      assert(input.faces.every(o=>!o.windows.length))
+    }
     const surface=input.walls.map(([i,j,joint,panels])=>{
       const wall=walls[i],prev=paint[5][j]
       const [a,b,c,d]=prev
@@ -320,6 +326,14 @@ for(const [key,ids] of Object.entries(keys)){
     })
     const sections={base,roofs,joints,portico,pipes,rear,trim,frame,rim:input.rim,underlap:input.underlap,
       dormers:input.dormers,stack:input.stack,mast:input.mast,rakes:input.rakes,piers:input.piers,heads:input.heads}
+    if(input.outlets){
+      for(const [j,station,reach] of input.outlets){
+        const [,,a,b,c,d]=joints[j]
+        assert(input.dormers&&reach>.17&&reach<1.3&&station>.05&&station<Math.hypot(c-a,d-b)-.05)
+        assert(input.dormers.every(([index,l,r])=>index!==j||station<l-.09||station>r+.09))
+      }
+      sections.outlets=input.outlets
+    }
     if(input.shade){
       const [l,r,back,front,high,low,rise,count]=input.shade
       assert(input.dormers&&l<r&&back>front&&high>low&&low>=2&&rise>0&&rise<.45)
@@ -351,7 +365,9 @@ for(const [key,ids] of Object.entries(keys)){
     if(input.dormers)sections.dormers=input.dormers.map(row=>{
       const [j,l,r,a,b,x,y,swatch,partial]=row
       const [,,u,w,t,h]=joints[j]
-      assert(0<l&&l<x&&x<r&&r<Math.hypot(t-u,h-w)&&a<b)
+      const bars=Array.isArray(x)?x:[x]
+      assert(0<l&&bars.length&&bars.every((v,i)=>(i?bars[i-1]:l)<v&&v<r))
+      assert(r<Math.hypot(t-u,h-w)&&a<b)
       assert(y==null||a<y&&y<b)
       const verified=input.returnChecks?.find(q=>q.joint===j)
       if(verified){
@@ -361,6 +377,7 @@ for(const [key,ids] of Object.entries(keys)){
         assert(!swatch&&!partial&&body>0&&mm>=100&&mm<=225&&half>=0&&half<=.105)
         return [j,l,r,a,b,x,y,[body,mm],false,half]
       }
+      if(!paint)assert(!swatch&&partial)
       if(!swatch)return row
       const [source,k]=swatch
       const [,kind,body,mm]=paint[5][source][4][k]

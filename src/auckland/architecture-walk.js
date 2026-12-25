@@ -1,3 +1,4 @@
+import {courtArcade} from './architecture-court-flight.js'
 import {recessAt,backOfBay} from './parking-recesses.js'
 import {airportArcade} from './airport-walk.js'
 import {porticoArcade} from './architecture-public-walk.js'
@@ -172,9 +173,12 @@ export function retailWalk(m,world){
   if(plans.has(m))return plans.get(m)
   const covered=glazedWalk(m)
   if(covered){plans.set(m,covered);return covered}
-  const front=registeredFront(m.r)
+  const arcade=courtArcade(m)
+  const front=arcade||registeredFront(m.r)
   if(m.r[6]!==4&&!front?.inset&&m.id!==3968089&&!inset[m.id]&&!surveyedAwnings[m.id]&&!hallSites[m.id]?.inset&&!commercialUse(m.r))return empty
-  plans.set(m,plan(m,world,front))
+  const fitted=plan(m,world,front)
+  if(arcade&&fitted.lines)fitted.arcade=arcade
+  plans.set(m,fitted)
   return plans.get(m)
 }
 export function insideArcade(m,x,z,r,world){

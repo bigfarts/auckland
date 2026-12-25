@@ -1,6 +1,7 @@
 // Keep the original plan, cell, owner and vertical datum. A neighbouring
 // tower's levels, title or upper contours do not belong to this plan.
 import {identityPages as signedPages} from './architecture-identity-data.js'
+import {pedestrianPages} from './architecture-pedestrian-covers.js'
 import {openFramePages} from './architecture-open-frame-data.js'
 import {registerPodium} from './architecture-podium-additions.js'
 import {structureStamp} from './architecture-plan-stamp.js'
@@ -11,9 +12,9 @@ import {coveredWalk} from './architecture-covered-walk.js'
 import {coverSteps} from './architecture-retail-dimensions.js'
 import {corners} from './architecture-rings.js'
 
-function steppedDeck(id,path,stamp,i,j){
-  const q=coverSteps[id]
-  if(!q||q.stamp!==stamp)return
+function steppedDeck(id,path,stamp,i,j,split){
+  const q=split||coverSteps[id]
+  if(!q||!split&&q.stamp!==stamp)return
   const ring=corners(path,{x:i*1200,z:j*1200})
   const [x,z]=ring[q.edge],[u,v]=ring[(q.edge+1)%ring.length]
   const w=Math.hypot(u-x,v-z),nx=(z-v)/w,nz=(u-x)/w
@@ -24,6 +25,15 @@ function steppedDeck(id,path,stamp,i,j){
 // Open frames carry the same complete survey, stamp and signed AKV2
 // ownership as the enclosed buildings. Defer to a future page revision.
 const identityPages={...openFramePages,...signedPages}
+// Several footway roofs share a packed page with earlier corrections.
+// Keep every existing registration if a newer page supersedes this one.
+for(const [key,added] of Object.entries(pedestrianPages)){
+  const prior=identityPages[key]
+  if(!prior){identityPages[key]=added;continue}
+  if(prior.size&&added.size&&prior.size.some((n,k)=>n!==added.size[k]))continue
+  const sites=added.sites.filter(s=>!prior.sites.some(q=>q.source[0]===s.source[0]))
+  identityPages[key]={size:prior.size||added.size,sites:prior.sites.concat(sites)}
+}
 const buildings=new Map(),fronts=new Map(),hosts=new Map()
 for(const [key,page] of Object.entries(identityPages)){
   const [i,j]=key.split('_').map(Number)
@@ -38,8 +48,10 @@ for(const [key,page] of Object.entries(identityPages)){
       z=j*1200+(Math.min(...Z)+Math.max(...Z))*.05
     }
     const vault=site.vault&&coveredWalk(path,i*1200,j*1200,site.vault)
-    buildings.set(id,{...site,row,x,z,vault,step:steppedDeck(id,path,site.stamp,i,j)})
-    if(site.adjacent)fronts.set(site.adjacent[0],site)
+    buildings.set(id,{...site,row,x,z,vault,step:steppedDeck(id,path,site.stamp,i,j,site.split)})
+    // A single surveyed canopy can span several attached shop plans.
+    for(const [host,stamp] of site.fronts??(site.adjacent?[site.adjacent]:[]))
+      fronts.set(host,{stamp,source:site.source})
     if(site.addition)hosts.set(site.addition[0],site)
   }
 }
@@ -66,7 +78,7 @@ export function coveredAddition(r){
 // units. Keep the tenant text against the wall without another roof.
 export function coveredBays(m,e,units){
   const site=fronts.get(m.id)
-  if(!site||structureStamp(m.r)!==site.adjacent[1])return
+  if(!site||structureStamp(m.r)!==site.stamp)return
   const r=m.s.b.find(q=>q[0]===site.source[0])
   if(!r||!identitySite(r))return
   for(const u of units){

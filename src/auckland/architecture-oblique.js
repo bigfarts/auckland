@@ -136,6 +136,18 @@ function connections(b,p,face,o,windows){
     const {l,r}=windows[index]
     b.box((l+r)*.5,height,b.level===2?.024:-.062,r-l,.058,.092,p.frame)
   }
+  if(face.brow){
+    const [a,c,depth]=face.brow,w=-2*o
+    const {paint,body}=p.lower
+    // Continue the dark lower veneer across the top of the opening,
+    // under the weatherboards. The shallow return ends above the door.
+    const panel=(l,r)=>elevation(b,paint,l,r,a,()=>c,[],[],body)
+    b.at(0,0,depth,0,()=>panel(o,-o))
+    b.at(o,0,0,-Math.PI/2,()=>panel(0,depth))
+    b.at(-o,0,depth,Math.PI/2,()=>panel(0,depth))
+    b.box(0,c,depth*.5,w+.036,.034,depth+.089,p.trim,'metal')
+    b.box(0,a,depth*.5,w,.024,depth+.004,shade(body,.76))
+  }
   if(face.hood){
     const [l,r,h,depth]=face.hood,x=o+(l+r)*.5,w=r-l
     const z=depth*.58
@@ -200,7 +212,7 @@ export function observedWall(b,p,e,face,layout,main,steps,band,grade,bottom,high
     if(h>foot)b.box(x,(foot+h)*.5,.034,.084,h-foot,.059,paint.trim)
   }
   for(const q of windows)withSeed(hash(q.l,q.a,p.id),()=>bandLight(b,paint,q))
-  if(face.links||face.recess)connections(b,paint,face,o,windows)
+  if(face.links||face.recess||face.brow)connections(b,paint,face,o,windows)
   if(entrance){
     landingBase(b,paint,steps,grade)
     doorPanel(b,paint,leaf,face.door)

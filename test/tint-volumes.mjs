@@ -96,11 +96,18 @@ for(const [key,page] of Object.entries(fittedPages)){
       }
       const {parts}=b.finish()
       for(const part of parts)for(const data of [part.p,part.c,part.n,part.u])assert(data.every(Number.isFinite))
-      const panes=glass(parts,b,lines[q.panel],m.r[2]*.1)
-      for(const light of q.capture.lights){
-        assert(panes.some(row=>row.every((v,k)=>Math.abs(v-light[k])<.051)),
-          'Missing light '+[p.id,light,level])
-        windows++
+      for(const [i,face] of Object.entries({[q.panel]:q.capture,...q.capture.returns})){
+        const panes=glass(parts,b,lines[i],m.r[2]*.1)
+        for(const light of face.lights){
+          assert(panes.some(row=>row.every((v,k)=>Math.abs(v-light[k])<.051)),
+            'Missing light '+[p.id,i,light,level])
+          windows++
+        }
+        if(face.brow){
+          const [a,c]=face.brow
+          assert(a>=face.door.head+.08&&c<=face.estimated[0][2]-.2)
+          assert(panes.some(row=>Math.abs(row[3]-face.estimated[0][3])<.052))
+        }
       }
       const roof=parts.filter(q=>q.id==='archIron'||q.id==='panTiles')
       assert(roof.length)
@@ -135,7 +142,7 @@ for(const [key,page] of Object.entries(fittedPages)){
     }
   }
 }
-assert.equal(windows,24)
+assert.equal(windows,30)
 console.log({rays,walls,windows},summary(residual))
 if(process.argv[2]){
   for(const k of ['walk','direct','packed']){

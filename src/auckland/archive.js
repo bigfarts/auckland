@@ -38,6 +38,7 @@ import {atkinFootprint} from './architecture-atkin-plan.js'
 import {civicWing,stationRoof} from './station-plans.js'
 import {drurySite} from './station-drury-site.js'
 import structures from './structures.json' with {type:'json'}
+import {applyFacets} from './architecture-facet-plan.js'
 import {applySilos} from './architecture-silo-plan.js'
 import {applyTanks} from './architecture-tank-plan.js'
 import {reviewed} from './architecture-clearance-data.js'
@@ -255,6 +256,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   privateSlips(i,j,objects)
   installPassages(i,j,objects)
   openFields(i,j,objects)
+  applyFacets(i,j,objects.b)
   applySilos(i,j,objects.b)
   applyTanks(i,j,objects.b)
   if(i===1&&j===-2)applyAchilles(objects.b)

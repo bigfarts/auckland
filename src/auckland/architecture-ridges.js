@@ -1,3 +1,4 @@
+import {facetTag,facetWings} from './architecture-facet-planes.js'
 import {nativeProjection} from './architecture-native.js'
 import {eaveLimit} from './architecture-roof-limit.js'
 import {patches,replacementPitches,joinPatches} from './architecture-patches.js'
@@ -28,9 +29,10 @@ function plane(wings,x,z){
 function envelope(data,outline,drop){
   // [quarter-degree axis, (signed percent slope, peak above wall in dm,
   // ridge start, end and offset in dm) ...]. A negative slope switches axis.
-  const angle=data[0]*angleStep,c=Math.cos(angle),s=Math.sin(angle)
   let x0=Infinity,z0=Infinity
   for(const [x,z] of outline){x0=Math.min(x,x0);z0=Math.min(z,z0)}
+  if(data[0]===facetTag)return facetWings(data,x0,z0,drop)
+  const angle=data[0]*angleStep,c=Math.cos(angle),s=Math.sin(angle)
   const wings=[]
   const bank=[[0,0,-drop,0]]
   const apron=eaveLimit(data,outline)
@@ -264,7 +266,7 @@ export function measuredRoof(b,data,outline,idx,wall,basis,colour,detail,skin,st
   if(b.level<2&&(skin==='roof'||skin==='panTiles'))h.eaveCover={wings,x0,z0,scale,material,native}
   const caps=b.level<3,trim=caps?flashing(colour,skin==='panTiles',1.049):0
   const panels=patches(pieces,wings.bank.length)
-  for(const {p,f} of !caps&&replacementPitches.has(data)?joinPatches(panels):panels){
+  for(const {p,f} of !caps&&(data[0]===facetTag||replacementPitches.has(data))?joinPatches(panels):panels){
     const point=q=>[q[0],wall+value(f,q[0],q[1]),q[1]]
     const strip=h.eaveCover&&!f[3]&&clippedReturn(p,wings,outline)
     if(strip)(h.eaveCover.strips??=[]).push(strip)

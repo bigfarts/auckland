@@ -2,6 +2,8 @@
 // both runs in the registered door frame, including the climb and turn.
 import {shade} from '../mesh.js'
 import {landing} from './architecture-steps.js'
+import {level} from './architecture-wing-math.js'
+import {drainpipe} from './architecture-wing-fittings.js'
 import {bandLight,rectangle} from './architecture-band-joinery.js'
 
 function balusters(b,p,l,r,y,rail,cap){
@@ -264,6 +266,38 @@ function reflector(b,[u,w,h,radius,yaw],roof){
   })
 }
 
+// A break in the lower roof does not end an upper wall. Continue the
+// nearest measured board only across a common endpoint, equal eave and
+// unchanged direction. Do not transfer any openings to the next part.
+function continuousBoard({dormers,joints,roofs},index){
+  const [top,,x,z,u,w]=joints[index],dx=u-x,dz=w-z
+  for(const [j,,,,,,,board] of dormers){
+    if(!board||j===index)continue
+    const [other,,a,b,c,d]=joints[j],du=c-a,dw=d-b
+    if(!(x===c&&z===d||u===a&&w===b))continue
+    if(dx*du+dz*dw<=0||Math.abs(dx*dw-dz*du)>.001)continue
+    const point=x===c&&z===d?[x,z]:[u,w]
+    if(Math.abs(level(roofs[top][1],...point)-level(roofs[other][1],...point))<.02)return board
+  }
+}
+
+// At a setback the upper pipe terminates above the next roof. Use the
+// actual slope at both ends. Keep the last bend off the lower flashing.
+function outlet(b,p,section,index,t,w){
+  const [upper,lower,x,z,u,d]=section.joints[index]
+  const span=Math.hypot(u-x,d-z),dx=(u-x)/span,dz=(d-z)/span
+  for(const [j,station,reach] of section.outlets){
+    const a=station-t
+    if(j!==index||a<0||a>=w)continue
+    const X=x+dx*station,W=z+dz*station
+    const height=(k,r)=>level(section.roofs[k][1],X+dz*r,W-dx*r)
+    const low=height(lower,.105)+.217,high=height(upper,reach)-.096
+    if(low+.48>=high)continue
+    drainpipe(b,p.trim,a,low,high,high-.39,reach)
+    b.pipe([a,low+.021,.105],[a,height(lower,.282)+.074,.282],.05,p.trim,'paint',.051,7)
+  }
+}
+
 // The roof callback clips the two slopes at the ridge. Carry the cut
 // across that seam, creating the recessed sash only once. Offsets are
 // still relative to the start of the complete measured gable.
@@ -274,18 +308,24 @@ export function gableJoin(b,p,section,roof,base,elevation){
     const rows=section.dormers.filter(q=>q[0]===index)
     // A low garage can have a different finish from the upper room.
     // Carry the registered board and its course through every roof cut.
-    const board=rows[0]?.[7]??(rows[0]?.[8]&&section.dormers.find(q=>q[7])?.[7])
+    const board=rows[0]?.[7]??(rows[0]?.[8]?section.dormers.find(q=>q[7])?.[7]:
+      continuousBoard(section,index))
     const face=board?{...p,material:'siding',brick:false,body:board[0],
       wallCourse:board[1]*.001,aluminium:!section.timber}:p
     const top=u=>a+(c-a)*u/w,cut=[]
     const yaw=Math.atan2(U[2]-V[2],V[0]-U[0])
     b.at(U[0],base,U[2],yaw,()=>{
       for(const [,l,r,low,h,x,rail,,,half] of rows){
-        const q={l:l-t,r:r-t,a:low,c:h,d:h,bar:x-t,rail,overRoof:true}
+        const bar=Array.isArray(x)?x.map(u=>u-t):x-t
+        const q={l:l-t,r:r-t,a:low,c:h,d:h,bar,rail,overRoof:true}
         if(half)q.postHalf=half
         if(q.l<w&&q.r>0)cut.push(q)
-        if(q.bar>=0&&q.bar<w)bandLight(b,face,q)
+        // A single opening can span several roof cuts. Pick one
+        // station for the frame, even when it has multiple posts.
+        const at=Array.isArray(bar)?(q.l+q.r)*.5:bar
+        if(at>=0&&at<w)bandLight(b,face,q)
       }
+      if(section.outlets&&b.level<2)outlet(b,p,section,index,t,w)
       elevation(b,face,0,w,bottom,top,[],cut)
     })
   })

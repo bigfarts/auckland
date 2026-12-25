@@ -1,3 +1,5 @@
+import {plateTints,plateHousing} from './architecture-plate-finish.js'
+import {plateSurvey} from './architecture-plate-plan.js'
 import {within,clamp,hash} from './world.js'
 import {coverTypes} from './roof-levels.js'
 import {roofCowl} from './roof-cowl.js'
@@ -200,25 +202,35 @@ function cabinet(b,q,width,depth,height,seed,sealed=false){
 }
 
 function measured(b,m,ring,holes,skin,layers,low,p){
-  const units=m.r[13]
+  const units=m.r[13],plates=plateSurvey(m.r)
   const occupied=new Set()
-  if(!units||p.special||m.r[6]===10)return occupied
-  const covers=coverTypes(m.s,m.r)
-  const t=units[0]*Math.PI/720,c=Math.cos(t),s=Math.sin(t)
+  if(!units&&!plates||p.special||m.r[6]===10)return occupied
   const foot=ring.flat(),voids=holes.map(h=>h.flat())
-  for(let k=1;k+4<units.length;k+=5){
-    const x=m.s.x+units[k]*.1,z=m.s.z+units[k+1]*.1
-    const w=units[k+2]*.1,d=units[k+3]*.1,h=units[k+4]*.1
-    const q=patch(x,z,w,d,c,s,foot,voids,skin,layers,low)
-    if(!q)continue
-    const seed=hash(x,z,m.id)
-    if(h){
-      occupied.add(q.tier)
-      const cover=covers[(k-1)/5]
-      if(cover==='r'||cover==='t')roofCowl(b,q,w,h,cover==='t')
-      else cabinet(b,q,w,d,h,seed,cover==='w')
-    }else daylight(b,q,w,d,seed)
+  function install(group,covers,wall){
+    const tones=wall&&plateTints(m.r[0],wall,group)
+    const t=group[0]*Math.PI/720,c=Math.cos(t),s=Math.sin(t)
+    for(let k=1;k+4<group.length;k+=5){
+      const x=m.s.x+group[k]*.1,z=m.s.z+group[k+1]*.1
+      const w=group[k+2]*.1,d=group[k+3]*.1,h=group[k+4]*.1
+      const q=patch(x,z,w,d,c,s,foot,voids,skin,layers,low)
+      if(!q||wall&&Math.abs(q.center-low-wall*.1)>.015)continue
+      const seed=hash(x,z,m.id)
+      if(h){
+        occupied.add(q.tier)
+        if(wall){
+          plateHousing(b,q,w,d,h,tones?.[1+(k-1)/5])
+          continue
+        }
+        const cover=covers[(k-1)/5]
+        if(cover==='r'||cover==='t')roofCowl(b,q,w,h,cover==='t')
+        else cabinet(b,q,w,d,h,seed,cover==='w')
+      }else daylight(b,q,w,d,seed)
+    }
   }
+  if(units)install(units,coverTypes(m.s,m.r))
+  // A raised volume supplies no evidence for a window or fan pattern.
+  // Keep existing surveyed fittings and use a closed shell for additions.
+  if(plates)for(const [,wall,group] of plates)install(group,null,wall)
   return occupied
 }
 

@@ -34,8 +34,9 @@ assert.equal(references.size,photographs.length)
 for(const {id,pages} of additionalWalls)if(pages)references.add(id)
 for(const [id,stamp,,,,,,x,z,u,v] of wallTints){
   const direct=recordedWalls({id,stamp,evidence:{stamp}})
-  assert.deepEqual(direct.lines,[[x/10,z/10,u/10,v/10]])
-  assert.equal(direct.glass.length,({4100454:3,4100423:2,[-157243307433]:3})[id]??0)
+  assert.deepEqual(direct.lines[0],[x/10,z/10,u/10,v/10])
+  assert.equal(direct.lines.length,id===-157243307433?2:1)
+  assert.equal(direct.glass.length,({4100454:3,4100423:2,[-157243307433]:5})[id]??0)
   assert.equal(direct.photo.frames.length,2)
 }
 const visited=new Set()

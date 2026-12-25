@@ -165,7 +165,8 @@ def check_windows(row, photos, wings):
         assert colour == check['body'] and pitch == check['mm'], (colour, pitch)
         lights = [v for v in row['dormers'] if v[0] == index]
         assert len(lights) == len(check['posts'])
-        boxes = [[l, r, low, high, [x], [] if y is None else [y], half, []]
+        boxes = [[l, r, low, high, x if isinstance(x, list) else [x],
+                  [] if y is None else [y], half, []]
                  for (_, l, r, low, high, x, y), half in zip(lights, check['posts'])]
         samples.verify_windows(wall, sequence, [photos], frames, boxes, registered=True)
         print(row['id'], 'verified return', index, 'windows', len(lights), 'frames', frames)
@@ -223,8 +224,8 @@ def main():
             fronts = json.loads(args.wings.with_name('oblique-fronts.json').read_text())
             contours = {(v['id'],v['stamp']): v['walls'] for v in fronts}
         for row in rows:
-            if args.photos and (row.get('windowChecks') or row.get('paletteChecks') or
-                                any(o.get('viewPairs') for o in row.get('faces', []))):
+            if args.photos and (row.get('windowChecks') or row.get('returnChecks')
+                                or row.get('paletteChecks') or any(o.get('viewPairs') for o in row.get('faces', []))):
                 check_windows(row, args.photos, args.wings)
             if args.photos and row.get('boardSamples'):
                 import cv2

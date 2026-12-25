@@ -159,6 +159,16 @@ export function wingRoof(b,group,lines,colour,material='archIron'){
     porch={soffit:[A,B,C,D],extended,posts:posts.map(([x,z,w])=>[...point([x,z],h),w])}
   }
   const join=(b,paint,clad)=>{
+    // A parapet can stand above the sloping metal sheet. Keep suspended
+    // lintels open beneath. Only a screen reaching grade blocks a walker.
+    if(sections.parapets)for(const [x,z,u,w,a,h,d] of sections.parapets){
+      const A=point([x,z],(a+h)*.5),B=point([u,w],(a+h)*.5)
+      const col=group.coating??paint
+      b.line(...A,...B,h-a,d,col,near?'archBrick':'paint')
+      if(near)b.line(...point([x,z],h),...point([u,w],h),.037,d+.043,rim,'metal')
+      if(a<=0&&b.hit)b.hit((A[0]+B[0])*.5,(A[2]+B[2])*.5,Math.hypot(x-u,z-w),d,
+        Math.atan2(A[2]-B[2],B[0]-A[0]))
+    }
     for(const [index,[upper,lower,x,z,u,w,wall]] of joints.entries()){
       const A=[x,z],B=[u,w]
       const h=roofs[upper][1],l=roofs[lower][1]

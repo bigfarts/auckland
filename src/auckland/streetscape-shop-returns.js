@@ -1,6 +1,7 @@
 // Auckland 2024–25 aerials and 2024 surface heights. See retail-returns.md.
 // Service ground, independent of the current shop signs, stalls or rights of way.
 // Rings are in local metres and checked against the plans bounding each opening.
+import {courtFlight} from './architecture-court-flight.js'
 import {structureStamp} from './architecture-plan-stamp.js'
 import {pathBounds} from './world-math.js'
 
@@ -32,6 +33,12 @@ export function shopReturns(tile,key){
       return row&&structureStamp(row)===stamp
     }))continue
     parts.push({p,finish,...pathBounds(p)})
+  }
+  if(courtFlight(tile)){
+    // The open ground storey continues under the upper retail block.
+    const p=[683.26,136.26,718.75,133.28,718.8,135.56,722.07,135.38,
+      722.21,136.68,719.01,137.57,683.58,140.48]
+    parts.push({p,finish:-1,...pathBounds(p)})
   }
   return parts
 }

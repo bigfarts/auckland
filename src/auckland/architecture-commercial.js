@@ -1,7 +1,9 @@
+import {seatWall,flightReturn} from './architecture-court-returns.js'
 import {wallSeat} from './architecture-foundation.js'
 import {clamp,noise} from './world.js'
 import {surveyShell} from './architecture-survey-shell.js'
 import {drawCrowns} from './architecture-roof-crowns.js'
+import {plateEnvelope,plateRows} from './architecture-plate-plan.js'
 import {rooftop} from './architecture-rooftop.js'
 import {surveyedEaves} from './architecture-eaves.js'
 import {shade} from '../mesh.js'
@@ -210,7 +212,7 @@ export function commercial(b,m,outline,lines,low,under,colour){
   if(completedCampbell(r))return campbellHouse(b)
   if(m.id===4239815&&druryWorks(b,m,lines))return
   if(railFronts(b,m,low))return
-  const [,,,wallDm,topDm,,kind,n,shape,,levels=[],holes=[]]=surveyedEaves(s,r)
+  const [,,,wallDm,topDm,,kind,n,shape,,levels=[],holes=[]]=plateEnvelope(surveyedEaves(s,r))
   const walk=retailWalk(m,b.region)
   if(walk.cover)return
   const p=apartmentProfile(m,profile(m))
@@ -259,7 +261,7 @@ export function commercial(b,m,outline,lines,low,under,colour){
   const designed=!surveyed&&under==null&&(workshop(b,m,lines,low,height,p)||
     campus(b,m,lines,low,height,p)||parkingDeck(b,m,lines,low,height,p))
   const block=shoppingBlock(b,m,p)
-  const floors=floorCount(p,wall,n)
+  const floors=plateRows(r,floorCount(p,wall,n))
   const shifted=!surveyed&&under==null&&(block||b.level<2)&&walk.lines
   const street=block?.street||shifted||lines
   const active=!designed&&under==null&&!(p.special&&['post','ferry','town'].includes(p.special))
@@ -267,7 +269,7 @@ export function commercial(b,m,outline,lines,low,under,colour){
   if(!block&&fronts.size&&!p.special&&!p.suite)fitShopCanopies(m,street,fronts,surveyed)
   const crown=top-wall<.18
   const count=block?.count||(shifted?highStreet(fronts,wall,low,floors):1)
-  const storey=wall*count/floors
+  const storey=shifted&&walk.arcade?walk.arcade.soffit-low:wall*count/floors
   const plain=block&&p.height<21?10:p.podium
   if(!designed)for(let i=0;i<street.length;i++){
     if(kiwi&&kiwiHotelFace(i))continue
@@ -275,6 +277,7 @@ export function commercial(b,m,outline,lines,low,under,colour){
     if(cutting&&cuttingWall(b,cutting,e,height))continue
     if(m.id===3972652&&i===1){grandEntrance(b,outer,low+wall);continue}
     const foot=foundation(b,e,under,low),a=fronts.get(e)
+    if(!a&&seatWall(b,m,i,e,low+foot,low+wall))continue
     const measured=surveyed&&surveyed.get(e)
     if(measured){
       b.at(e.cx,low,e.cz,e.yaw,()=>surveyedShop(b,m,e,lines,a,p,low,foot,wall,colour,measured))
@@ -288,7 +291,10 @@ export function commercial(b,m,outline,lines,low,under,colour){
     }
     if(shifted){
       b.at(e.cx,low,e.cz,e.yaw,()=>{
-        if(a&&e.w>2.6)storeys(b,e,p,a,low,foot,storey)
+        if(a&&e.w>2.6){
+          storeys(b,e,p,a,low,foot,storey)
+          if(walk.arcade?.edge===i)flightReturn(b,e,a,foot,storey)
+        }
         else envelope(b,e,p,plain,low,foot,Math.max(.04,foot),storey,count,false)
       })
       // Corner intersections are computed on the actual exterior walls.

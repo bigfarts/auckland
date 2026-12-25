@@ -1,3 +1,4 @@
+import {plateEnvelope,plateRows} from './architecture-plate-plan.js'
 import {grandstand,missingStand,packedStand} from './architecture-grandstand.js'
 import {landmark} from './architecture-landmarks.js'
 import {airlinkShell} from './architecture-airlink.js'
@@ -229,7 +230,7 @@ function building(b,s,r){
   if(Array.isArray(r[9]))r=recoverRoof(r)
   if(r[6]===3)r=retailLevels(r)
   if(r[0]===3972549)r=replaceExcavation(r)
-  const [id,path,low,wallDm,topDm,swatch,k,n,shape,facade,levels=[],holes=[]]=r
+  const [id,path,low,wallDm,topDm,swatch,k,n,shape,facade,levels=[],holes=[]]=plateEnvelope(r)
   if(graftonGlass(id)){
     if(id===-429541501)graftonBridge(b)
     return
@@ -301,7 +302,7 @@ function building(b,s,r){
   const wall=folded?.inset?wallDm*.1:folded?folded.wall-base:museum?15.1:domestic?houseWall(r,outline,lines):podiumHeight(p,wallDm*.1)
   const pitch=p.storey||(k===6?5.8:p.residential?3.181:3.563)
   const floors=domestic?clamp(n,1,Math.max(1,Math.floor(wall/2.383))):
-    !p.storey&&n>0&&wall/n>2.52&&wall/n<4.7?n:Math.max(1,Math.round(wall/pitch))
+    plateRows(r,!p.storey&&n>0&&wall/n>2.52&&wall/n<4.7?n:Math.max(1,Math.round(wall/pitch)))
   const voids=holes.map(q=>corners(q,s)).filter(q=>q.length>=3)
   b.mode=top
   const firstRoof=b.vertices

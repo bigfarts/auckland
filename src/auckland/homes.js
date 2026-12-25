@@ -1,3 +1,4 @@
+import {courtCanopy} from './architecture-court-returns.js'
 import {grandstand} from './architecture-grandstand.js'
 import {previousCentre} from './architecture-placement.js'
 import {pick,withSeed} from '../mesh.js'
@@ -63,12 +64,13 @@ function shelter(b,m,outline,lines){
   const colour=roofColour(r[5]),skirt=0x505453
   const top=low+h
   roof(b,outline,[],lines,top,top+.06,0,colour,b.level<2)
+  const cantilever=awning&&courtCanopy(b,m,outline,top)
   const front=frontLine(b,m,lines)
   for(const e of lines){
     const {x,z,u,v,w}=e
     const d=bridgeClearances.has(r[0])?low:Math.min(low,b.ground(x,z))-.018
     const clear=b.region.motorways.obscures(x,z,d-.1,top-d,.52)
-    if(!clear)b.line(x,d,z,x,top,z,awning?.141:.076,awning?.141:.076,skirt)
+    if(!clear&&!cantilever)b.line(x,d,z,x,top,z,awning?.141:.076,awning?.141:.076,skirt)
     b.line(x,top-.068,z,u,top-.068,v,.169,.145,skirt)
     if(awning||e===front||b.level>1||w>14)continue
     b.face('screenGlass',0xfffffc,[x,low+.17,z],[u,low+.17,v],[u,top-.15,v],[x,top-.15,z])

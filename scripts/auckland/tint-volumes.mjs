@@ -72,6 +72,28 @@ for(const {id,stamp,sheet:key,path,edge,panel,contrast,...fit} of controls){
   const row={id,before:stamp,original:prev.slice(2),coarse:base.slice(2),
     stamp:structureStamp(r),r,owner,panel:ends(r),edge,sections:{...fit,levels:2},archived:ac}
   if(contrast)row.coating=exposure(tint[11],contrast)
+  // Only named contiguous faces carry this particular veneer round a
+  // corner. Compile their own surveyed positions for the skyline and map.
+  const lines=corners(r[1],sheet)
+  for(const [i,face] of Object.entries(fit.capture.returns??{})){
+    const n=Number(i)
+    assert(n!==panel&&n>=0&&n<lines.length)
+    const [x,z]=lines[n],[u,v]=lines[(n+1)%lines.length]
+    face.ends=[x,z,u,v].map(dm)
+    for(const [l,h] of face.lights)assert(l>0&&h>l&&h<Math.hypot(u-x,v-z))
+    const body=row.coating??tint[11]
+    face.finish={...fit.capture.finish,body}
+    face.tone=body
+    if(face.upper){
+      const {top,body:pale,wallCourse}=face.upper,weight=top/fit.wall
+      assert(weight>0&&weight<1)
+      face.finish={...fit.capture.finish,body:pale,wallCourse,material:'siding',brick:false,
+        lower:{top,body,paint:{...face.finish,modern:true}}}
+      face.tone=[16,8,0].reduce((sum,k)=>sum+(
+        Math.round((body>>k&255)*weight+(pale>>k&255)*(1-weight))<<k),0)
+      delete face.upper
+    }
+  }
   ;(keys[key]??=[]).push(id)
   ;(pages[key]??={plans:[]}).plans.push(row)
 }

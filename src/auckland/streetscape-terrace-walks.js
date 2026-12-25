@@ -6,6 +6,14 @@ function matches(r,kind,width,flags,nodes){
     nodes.every((v,n)=>v===r[7][n])
 }
 export function terraceWalks(roads,i,j){
+  // The opposite side of the corner continues past two rows of homes.
+  // Both overlapping copies share this bend and the surveyed inner edge.
+  if(i===-7&&(j===-7||j===-6)){
+    const walk=roads.find(r=>r[0]===1409918850)
+    const dz=j===-6?-24000:0
+    if(matches(walk,12,156,1184,[18563,24001+dz,18160,23817+dz,16870,23176+dz]))
+      walk[7].splice(4,0,18063,23782+dz,16886,23211+dz,16869,23196+dz)
+  }
   if(i===-7&&j===-7){
     // Onekiritea. The long diagonal originally cut across the last
     // doorsteps. Follow the parallel strip between the planted pockets.

@@ -7,7 +7,7 @@ export function coveredWalk(path,x0,z0,sections){
   const n=sections.some(s=>s[4])?12:1,stride=n+1
   const at=(i,axis)=>{
     const j=2*Math.floor(i)+axis,t=i%1
-    return .1*(t?path[j]*(1-t)+path[j+2]*t:path[j])
+    return .1*(t?path[j]*(1-t)+path[(j+2)%path.length]*t:path[j])
   }
   for(const [left,right,a,c,rise] of sections){
     const x=at(left,0),z=at(left,1),dx=at(right,0)-x,dz=at(right,1)-z

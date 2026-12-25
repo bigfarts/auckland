@@ -14,6 +14,7 @@ import {corners} from '../../src/auckland/architecture-rings.js'
 import {identityPages} from '../../src/auckland/architecture-identity-data.js'
 import {shopWalls} from '../../src/auckland/architecture-retail-dimensions.js'
 import {observedFaces,fittedTints} from '../../src/auckland/architecture-band-plan.js'
+import {panelTints} from '../../src/auckland/architecture-panel-tints-data.js'
 import {fittedPages} from '../../src/auckland/architecture-tint-volumes-data.js'
 import {bandPages as verandas} from '../../src/auckland/architecture-veranda-data.js'
 
@@ -77,10 +78,14 @@ for(const [key,site] of Object.entries(read('wall-tints').sequences)){
   for(const panel of site.walls){
     const [id,stamp,,,,,,x,z,u,v]=fittedTints.find(q=>q[0]===panel[0]),[a,b]=panel[12]
     const plan=fitted.get(id)
-    const lights=plan?.stamp===stamp?plan.sections.capture.lights:[]
-    const slots=lights.map(([l,r])=>[Math.round(l*100),Math.round(r*100)])
-    extras.push({id,stamp,segments:[[x/10,z/10,u/10,v/10,slots]]})
-    rows.push([id,stamp,sequence,date,a,b])
+    const face=plan?.stamp===stamp?plan.sections.capture:null
+    const slots=lights=>lights.map(([l,r])=>[Math.round(l*100),Math.round(r*100)])
+    const segments=[[x/10,z/10,u/10,v/10,slots(face?.lights??[])]]
+    for(const {ends,lights} of Object.values(face?.returns??{})){
+      if(lights.length)segments.push([...ends.map(v=>v/10),slots(lights)])
+    }
+    extras.push({id,stamp,segments})
+    rows.push([id,stamp,sequence,date,a,face?.endFrame??b])
   }
 }
 const datedShops=new Map([
@@ -145,7 +150,17 @@ for(const {plans} of Object.values(verandas))for(const {id,stamp,sections} of pl
     if(!partial)spans.get(index).push([l,r])
   }
   const segments=Array.from(spans,([index,lights])=>jointSpan(sections,index,lights))
-  if(segments.length)extras.push({id,stamp,segments})
+  if(segments.length){
+    extras.push({id,stamp,segments})
+    // An upper return may be the only observed elevation, entirely
+    // behind a lower roof. Keep the link on that wall alone.
+    if(!rows.some(q=>q[0]===id)){
+      const {sequence,returnChecks}=detachedHouses.get(id)
+      const frames=[...new Set(returnChecks.flatMap(q=>q.frames))].sort((a,b)=>a-b)
+      assert(frames.length>=2)
+      rows.push([id,stamp,sequence,sequences[sequence].date,frames[0],frames.at(-1)])
+    }
+  }
 }
 
 // Restrict marks on the survey map to faces seen in the paired photos.
@@ -202,6 +217,24 @@ for(const [key,{sites}] of Object.entries(identityPages))for(const {addition:r} 
   }
   assert(shopSources.has(id))
   extras.push({id,stamp:site.stamp,segments,pages:shopSources.get(id),opposite:true})
+}
+// A calibrated panel tint identifies one visible elevation. Preserve
+// previous frame links, including frames supporting an adjacent return.
+// A colour observation alone never adds windows or a doorway.
+for(const [raw,id,,stamp,a,b,held] of read('panel-tints').reviewed){
+  const sequence=Number(raw)
+  const q=panelTints.find(t=>t[0]===id&&t[1]===stamp)
+  const capture=Object.values(sequences).find(s=>s.sequence===sequence)
+  assert(q&&capture&&[a,b,held].every(Number.isInteger))
+  const [x,z,u,v]=q.slice(7,11)
+  extras.push({id,stamp,segments:[[x/10,z/10,u/10,v/10,[]]]})
+  let row=rows.find(t=>t[0]===id)
+  if(!row){
+    row=[id,stamp,sequence,capture.date]
+    rows.push(row)
+  }
+  assert.deepEqual(row.slice(1,4),[stamp,sequence,capture.date])
+  for(const frame of [a,b,held])if(!row.slice(4).includes(frame))row.push(frame)
 }
 rows.sort((a,b)=>a[0]-b[0])
 assert.equal(rows.length,new Set(rows.map(q=>q[0])).size)

@@ -1,3 +1,4 @@
+import {facetTag,shallowFacets} from './architecture-facet-planes.js'
 import {nativeRoofs} from './architecture-native.js'
 import {stackCover} from './architecture-stack-covers.js'
 import {continuousRoof} from './architecture-stack-survey.js'
@@ -879,7 +880,7 @@ function surveyedResidence(b,m,group,layout,p,lines,low){
     const bottom=Math.min(level-.209,high-.546)
     const rows=!steppedRow&&group.sections.levels===2&&high-level>4.5?2:1
     const party=main?null:partyLevel(e,p.neighbours)
-    const face=capture?.index===index?capture:survey?.faces[index]
+    const face=capture?.index===index?capture:capture?.returns?.[index]??survey?.faces[index]
     let fitted
     b.at(cx,low,cz,e.yaw,()=>withSeed(hash(cx,cz,p.id),()=>{
       if(face&&party==null){
@@ -932,7 +933,9 @@ function surveyedResidence(b,m,group,layout,p,lines,low){
 export function pitchCover(r,skin){
   const q=r[12]
   if(skin!=='panTiles'||!r[8]||!q||q.length<6||r[11]?.length||r[4]-r[3]<2)return skin
-  for(let k=1;k<q.length;k+=5)if(Math.abs(q[k])>=17)return skin
+  if(q[0]===facetTag){
+    if(!shallowFacets(q))return skin
+  }else for(let k=1;k<q.length;k+=5)if(Math.abs(q[k])>=17)return skin
   return nativeRoofs[r[0]]||appearanceFor(r[0],0)?.cover?skin:'roof'
 }
 

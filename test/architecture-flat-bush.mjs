@@ -550,3 +550,105 @@ assert(stats.walked>2200&&stats.rise<.204)
   console.log('Corner house to perpendicular street',stats.walked-before,'samples, max rise',stats.rise)
   assert(stats.walked-before>2230&&stats.rise<.204)
 }
+
+// The visible upper wall stands over a dark single-storey roof. The
+// street entrance is on a perpendicular elevation, hidden in both views.
+{
+  const {id,stamp,sections:{base:[x,z,c,s]}}=bandPages['12_11'].plans.find(p=>p.id===4100583)
+  const point=(u,w)=>[x+c*u+s*w,z+s*u-c*w]
+  const local=(a,b)=>[(a-x)*c+(b-z)*s,(a-x)*s-(b-z)*c]
+  area(x,z,169)
+  const m=[...world.houses(x,z,40)].find(p=>p.id===id)
+  const seen=recordedWalls({id,stamp,evidence:{stamp}})
+  assert.deepEqual(seen.photo.frames,[19,20])
+  assert.equal(seen.walls,1)
+  assert.equal(seen.glass.length,2)
+  const [sx,sz,ex,ez]=seen.lines[0]
+  assert(Math.abs(local(sx,sz)[0]-8.28)<.002&&Math.abs(local(ex,ez)[0]-8.28)<.002)
+  const yard=new District(world,x-26,z-26,52,0,1),q=frontagePlan(yard,m)
+  const drive=q.drive
+  assert(drive&&q.road.id===225879049&&sealDistance(world,drive.bx,drive.bz,2)<-.12)
+  assert.equal(q.paths.filter(p=>p.drive&&!p.deck).length,1)
+  assert.equal(q.paths.filter(p=>p.drive&&p.deck).length,2)
+  assert.equal(q.yard.walls.length,1)
+  assert(boundaryRuns(yard).some(p=>p.kind==='sleeper'&&p.height<.34&&p.length>6.5&&
+    Math.abs(local(p.bx,p.bz)[1]+6.38)<.02))
+  const {kerbs}=roadLayers(yard,3)
+  assert(kerbs.some(({x,z,rings})=>rings.some((path,j)=>
+    kerbOutline(yard,x,z,path,!!j,[drive],[]).events.some(v=>v.w>3.57&&v.w<3.76))))
+  for(const close of [true,false]){
+    const strokes=[]
+    let line=[]
+    const g={save(){},restore(){},transform(){},setLineDash(){},closePath(){},
+      beginPath(){line=[]},moveTo(...p){line.push(p)},lineTo(...p){line.push(p)},
+      bezierCurveTo(){},fill(){strokes.push(line)},stroke(){strokes.push(line)}}
+    accessFinish(g,drive,close)
+    for(const sign of [-1,1]){
+      assert(strokes[0].some(([u,d])=>u===sign*2.314&&d===0))
+      assert(strokes[0].some(([u,d])=>u===sign*3.565&&Math.abs(d-5.535)<.16))
+    }
+    if(close)assert(strokes.at(-1).some(([u,d])=>Math.abs(u)>2.78&&d>2&&d<3.1))
+  }
+  const before=stats.walked
+  for(const level of [0,1,2]){
+    const b=new District(world,m.x-.02,m.z-.02,.04,level,1)
+    const f=frontage(b,m)
+    assert(!f.garage&&!f.wing&&f.units.length===1&&f.units[0].opening.estimated)
+    const [u,w]=local(f.door.x,f.door.z)
+    assert(Math.abs(u-4.09)<.06&&Math.abs(w)<.055)
+    const drains=[]
+    const pipe=b.pipe.bind(b)
+    b.pipe=(p,q,r,...etc)=>{
+      if(r===.049)drains.push([p,q].map(v=>{
+        const h=b.worldPoint(...v)
+        return [...local(h.x,h.z),h.y-43.2]
+      }))
+      return pipe(p,q,r,...etc)
+    }
+    const {panels,data}=measure(b,local,43.2)
+    if(level<2){
+      assert.equal(drains.length,7)
+      // Each elbow reaches the underside of its own horizontal drip,
+      // clear of the roof above. Test both levels of the stepped hip.
+      const {roofs}=bandPages['12_11'].plans.find(p=>p.id===id).sections
+      for(const [i,k] of [0,2,1,3,3,4,5].entries()){
+        const [[a,,low],[u,w,h]]=drains[i],[[l,r],planes]=roofs[k]
+        assert(Math.abs(a-u)>.4&&Math.min(Math.abs(u-l),Math.abs(u-r))<.01)
+        const high=Math.min(...planes.map(([v,c,s])=>v+c*u+s*w))
+        assert(h>low&&Math.abs(h-high+.096)<.013)
+      }
+    }else assert.equal(drains.length,0)
+    const shutter=panels.filter(p=>p.kind==='paint'&&p.r-p.l>4.63&&p.h-p.a>2&&
+      Math.abs(p.near-1.343)<.11&&p.far-p.near<.15)
+    assert.equal(shutter.length,1)
+    const side=panels.filter(p=>p.l>8.02&&p.r<8.58&&p.h>3.59&&p.a<4.5)
+    const lights=side.filter(p=>p.kind==='housePane')
+    assert.equal(lights.length,2)
+    for(const [i,[a,b,c,d]] of seen.glass.entries()){
+      const l=local(a,b)[1],r=local(c,d)[1]
+      assert(lights.some(p=>Math.abs(p.near-l)<.046&&Math.abs(p.far-r)<.046))
+      for(const post of i?[10.303,10.905]:[3.702,4.295]){
+        const width=level===2?.068:.034
+        assert(side.some(p=>p.kind==='paint'&&Math.abs((p.near+p.far)*.5-post)<.002&&
+          p.h-p.a>.89&&Math.abs(p.far-p.near-width)<.002))
+      }
+    }
+    if(level<2)for(const w of [6.48,15.10]){
+      assert(side.some(p=>p.kind==='siding'&&p.near<w&&p.far>w&&p.col===0xdfd6d3))
+    }
+    if(level)continue
+    const routes=[]
+    for(const d of [-.24,0,.24]){
+      routes.push([[4.09+d,-.31],[4.53+d,-2.46],[6.4+d,-6.18],[6.44+d,-9.51]])
+      routes.push([[7.66+d*7,.84],[7.66+d*7,-2],[7.81+d*7,-6.19],[7.87+d*12,-12.38]])
+    }
+    routes.push([[1.34,-1.26],[9.99,-1.26],[11.277,-1.75],[11.64,8.72]])
+    routes.push([[11.806,8.65],[11.821,19.87],[8.51,19.87],[6.43,19.64]])
+    routes.push([[.62,16.73],[2.92,16.78],[2.92,19.29],[6.46,19.36]])
+    const objects=walk(yard,data,point,routes)
+    for(const [a,d] of [[7.862,20.907],[11.239,20.907],[-.18,18.58],[-.18,15.64],[1.963,18.58]])
+      assert(objects.some(p=>Math.hypot(...local(p.x,p.z).map((v,i)=>v-[a,d][i]))<.021))
+  }
+  console.log('Shared upper wall and splayed driveway',stats.walked-before,'samples, max rise',stats.rise)
+  assert(stats.walked-before>4900&&stats.rise<.204)
+}

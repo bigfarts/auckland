@@ -294,17 +294,21 @@ export function wingPiers(b,section,roof,base,paint,elevation){
   }
 }
 
+// Shared between a full-height run and a shorter one over a lower roof.
+export function drainpipe(b,tint,x,low,high,turn,reach){
+  b.pipe([x,low,.105],[x,turn,.105],.046,tint,'paint',.046,7)
+  b.pipe([x,turn-.009,.105],[x,high,reach],.049,tint,'paint',.049,7)
+  if(!b.level)for(let y=high-.52;y>low+.19;y-=2.22){
+    b.box(x,y,.052,.102,.054,.086,shade(tint,.62))
+    b.pipe([x,y-.021,.105],[x,y+.021,.105],.056,shade(tint,.78),'paint',.056,8)
+  }
+}
+
 export function downpipes(b,p,stations,j,w,top,grade){
   if(b.level===2)return
-  for(const [wall,offset,kick,reach] of stations){
+  for(const [wall,offset,kick,reach,lip] of stations){
     if(j!==wall)continue
-    const x=offset-w/2,low=grade(x,.13)-.13,high=top(x)-.18
-    const tint=p.trim,turn=kick??high-.225
-    b.pipe([x,low,.105],[x,turn,.105],.046,tint,'paint',.046,7)
-    b.pipe([x,turn-.009,.105],[x,high,reach??.235],.049,tint,'paint',.049,7)
-    if(!b.level)for(let y=high-.52;y>low+.19;y-=2.22){
-      b.box(x,y,.052,.102,.054,.086,shade(tint,.62))
-      b.pipe([x,y-.021,.105],[x,y+.021,.105],.056,shade(tint,.78),'paint',.056,8)
-    }
+    const x=offset-w/2,low=grade(x,.13)-.13,high=lip??top(x)-.18
+    drainpipe(b,p.trim,x,low,high,kick??high-.225,reach??.235)
   }
 }

@@ -70,6 +70,7 @@ export function identityShell(b,m,outline,lines){
   if(site.frame)return openFrame(b,site)
   outline??=corners(m.r[1],m.s)
   if(site.step){
+    if(site.posts)walkSupports(b,m,lines??edges(outline),site.posts,(x,z)=>identityTop(site,x,z),site.step.depth)
     stepCover(b,site,outline,site.step)
     coverDetails(b,m,site)
     return true

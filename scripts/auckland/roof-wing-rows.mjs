@@ -53,7 +53,10 @@ import {dormerPages} from '../../src/auckland/architecture-dormer-data.js'
 import {stackRecords} from '../../src/auckland/architecture-stack-survey.js'
 import {crossPitches} from '../../src/auckland/architecture-terrace-pitches.js'
 import {measuredRow} from '../../src/auckland/architecture-row-pitch.js'
-const opposed=process.argv.includes('--opposed')
+import {facetPages} from '../../src/auckland/architecture-facet-data.js'
+const facets=process.argv.includes('--facets')
+if(facets)for(const key of Object.keys(facetPages))delete facetPages[key]
+const opposed=facets||process.argv.includes('--opposed')
 const maxima=process.argv.includes('--maxima')
 const connected=opposed||maxima||process.argv.includes('--connected')
 const stepped=connected||process.argv.includes('--steps')
@@ -113,7 +116,8 @@ for(const key of keys){
   const hips=hipEnds(s.i,s.j),primary=primaryRoofs(s.i,s.j),mono=monoRoofs(s.i,s.j)
   for(const r of s.b){
     const [id,path,base,wall,peak,,kind,levels,form]=r
-    if(remaining&&bandSurvey(r))continue
+    // Legacy ridge solvers accept quarter-degree bearings only.
+    if(r[12]?.[0]===-32768||remaining&&bandSurvey(r))continue
     const row=connected&&attachedCandidate(r)
     if(connected&&(wall<23*levels||peak-wall<6||crossPitches[id]||stackRecords(s)?.has(id)))continue
     if(stepped&&!connected&&(peak<48||wall<21||path.length>40))continue

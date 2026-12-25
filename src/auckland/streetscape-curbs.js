@@ -76,7 +76,7 @@ function outline(b,x,z,path,hole,drives,cuts){
       const r=clamp(Math.abs(a-c)<.05?0:a/(a-c),0,1)
       const t=(p.ax+x*r-ax)*tx+(p.az+z*r-az)*tz
       if(t<-.126||t>len+.126)continue
-      events.push({d:d+t,w:Math.min(3.86,p.half/dot+.139),door:p.door})
+      events.push({d:d+t,w:Math.min(3.86,(p.kerbHalf??p.half)/dot+.139),door:p.door})
     }
     for(const p of cuts){
       const a=p.x-ax,c=p.z-az

@@ -1,0 +1,71 @@
+// Both calls use the real sheet decoder and walk/skyline builders. No
+// analytic height from the solver is used as a substitute for a ray.
+import assert from 'node:assert/strict'
+import {writeFileSync} from 'node:fs'
+import {district} from '../../test/district.mjs'
+import {District} from '../../src/auckland/batch.js'
+import {homes} from '../../src/auckland/homes.js'
+import {facetPages} from '../../src/auckland/architecture-facet-data.js'
+import {outlook} from '../../src/auckland/outlook-build.js'
+import {archived,owner} from './roof-halls-mesh.mjs'
+import {observations,rays} from './roof-compound-surface.mjs'
+
+const [check,report]=process.argv.slice(2)
+const data=observations(check)
+const after={...facetPages}
+const results={}
+const sum=a=>a.reduce((s,v)=>s+v,0)
+const mean=a=>sum(a)/a.length
+const rows=[]
+for(const version of ['prior','current']){
+  for(const key of Object.keys(facetPages))delete facetPages[key]
+  if(version==='current')Object.assign(facetPages,after)
+  const {world,get,area}=district()
+  for(const [key,page] of Object.entries(after)){
+    const valid=page.slice(2).filter(q=>data.has(q[3][0]))
+    if(!valid.length)continue
+    const s=get(key)
+    const city=outlook(archived(key).raw).city
+    for(const [,,,profile] of valid){
+      const id=profile[0],r=s.b.find(q=>q[0]===id)
+      if(version==='current')assert.deepEqual(r[12],profile[12])
+      const {x,z}=owner(s,r)
+      const pts=data.get(id)
+      area(x,z,165)
+      const walks=[0,1,2].map(level=>{
+        const b=new District(world,x-.01,z-.01,.02,level,1)
+        homes(b)
+        const ray=rays(pts,true)
+        for(const part of b.finish().parts)ray.mesh(part.p,part.i,b.ox-s.x,b.oz-s.z)
+        return ray.error()
+      })
+      const ray=rays(pts,true)
+      ray.mesh(city.position,city.index,600,600,1/32)
+      const all=[...walks,ray.error()]
+      for(const a of all)assert(a.every(Number.isFinite),'Uncovered survey return '+id)
+      const record=results[id]??={id,x,z,key,n:pts.length}
+      record[version]=all
+    }
+  }
+}
+function distribution(values){
+  const sorted=values.slice().sort((a,b)=>a-b)
+  return [mean(values),sorted[sorted.length>>1],sorted[Math.floor(sorted.length*.9)],sorted.filter(a=>a>.25).length]
+}
+const list=Object.values(results)
+for(const {id,x,z,key,n,prior,current} of list){
+  rows.push({key,id,x,z,n,before:prior.map(mean),after:current.map(mean)})
+}
+const totals=['walk','medium','coarse','sky'].map((label,i)=>{
+  const a=list.flatMap(f=>f.prior[i]),b=list.flatMap(f=>f.current[i])
+  const worse=rows.filter(q=>q.after[i]>q.before[i])
+  return {label,prior:distribution(a),current:distribution(b),
+    worsened:worse.length,large:worse.filter(q=>q.after[i]-q.before[i]>.05).map(q=>q.id),
+    positive:a.filter((y,k)=>b[k]+.25<y).length,negative:a.filter((y,k)=>y+.25<b[k]).length}
+})
+writeFileSync(report,JSON.stringify({rows,totals}))
+console.log(rows.length,'plans',sum(rows.map(r=>r.n)),'rays')
+for(const q of totals){
+  const show=v=>v.map(y=>+y.toFixed(4))
+  console.log(q.label,show(q.prior),show(q.current),q.worsened,q.large.length,q.positive,q.negative)
+}

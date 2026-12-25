@@ -1,7 +1,7 @@
 {
-  "bytes": 13420112,
+  "bytes": 13420101,
   "groups": 215,
-  "interior": 132521793,
+  "interior": 132521734,
   "landmarks": 88,
   "laser": {
     "edges": 94881,
@@ -11,17 +11,17 @@
     "volume": 540412
   },
   "outline": {
-    "close": 692075,
-    "different": 312,
+    "close": 692074,
+    "different": 313,
     "invalid": 3,
     "unknown": 36074
   },
-  "pairs": 26460877,
+  "pairs": 26460870,
   "plans": 728464,
   "readings": 710364,
   "roofs": {
-    "fitted": 458771,
-    "modelled": 258880,
+    "fitted": 458819,
+    "modelled": 258832,
     "stepped": 10813
   },
   "sheets": 4223,

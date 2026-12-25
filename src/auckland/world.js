@@ -1,3 +1,4 @@
+import {courtGrade} from './architecture-court-flight.js'
 import {atSavage,savageGrade,savageID,savageBlocked} from './savage-plan.js'
 import {nearGully,gullyGrade} from './terrain-gully.js'
 import {whitakerGrade} from './architecture-whitaker-plan.js'
@@ -147,6 +148,7 @@ export class Region{
     const baseHeight=s&&s.retaining!==null?retainedTerrain(this,s,x,z,grade):grade
     const full=s?.ledges?baseHeight+ledgeOffset(s.ledges,x,z):baseHeight
     const h=s?.trackIndex?approachGrade(this,x,z,full):full
+    if(s&&x> -490&&x< -479&&z> -19069&&z< -19056)return courtGrade(s,x,z,h)
     if(s&&atSavage(x,z))return savageGrade(x,z,h)
     if(nearBoardwalk(x,z))return beachGrade(x,z,h)
     if(nearGully(x,z))return gullyGrade(x,z,h)

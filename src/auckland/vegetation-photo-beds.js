@@ -14,6 +14,24 @@ import {bandSurvey} from './architecture-band-plan.js'
 // the same clump can be much longer along a fence than across it.
 // The seventh adjusts the foliage hue on one crown.
 const beds=new Map([
+  // KartaView, 40982 and Grab, 3595337 frames 24–28. BA31 2735 first
+  // returns resolve the low border, taller clumps and small verge tree.
+  [-157243307433,{yard:true,stations:[
+    ['camellia',-1.98,-12.34,2.506,1.07,.899],
+    ['shrub',-5.151,-8.519,1.255,.365],
+    ['shrub',-4.64,-8.415,1.386,.458],
+    ['shrub',-4.085,-8.461,1.681,.436],
+    ['shrub',-3.34,-8.464,1.482,.459],
+    ['shrub',-2.572,-8.492,1.298,.44],
+    ['shrub',-1.92,-8.487,1.571,.461],
+    ['shrub',-1.155,-8.503,1.827,.466],
+    ['shrub',-.498,-8.521,1.746,.439],
+    ['shrub',1.087,-7.843,.482,.214],
+    ['shrub',1.092,-7.327,.471,.239],
+    ['shrub',1.061,-6.769,.516,.233],
+    ['shrub',7.262,-7.824,1.364,.481],
+    ['shrub',7.554,-8.705,1.607,.437]
+  ]}],
   // White palings. Low clumps stand on the street side, leaving a gap
   // at the pedestrian gate. The last two larger masses are behind it.
   [4075709,{yard:true,stations:[

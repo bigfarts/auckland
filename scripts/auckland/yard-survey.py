@@ -534,6 +534,49 @@ def court(data):
         assert mask.sum() >= (28 if b < 0 else 4)
         assert abs(np.max(h[mask])-estimate) < .16
 
+    print('4100583')
+    row = next(q for q in rows if q['id'] == 4100583)
+    p = Sample(data, row['base'])
+    u, w, h = p.u, p.w, p.height
+    y = p.y - row['datum']
+    # A receding upper wall above the long side roof. Include both
+    # visible windows, but exclude returns from the unobserved extension.
+    _, _, wall, left, _, right = row['joints'][0]
+    face = ((w > left) & (w < right) & (abs(u-wall) < .41)
+            & (y > 3.54) & (y < 4.91) & (p.category == 6))
+    error = np.median(abs(u[face]-wall))
+    print('  upper wall', face.sum(), 'median offset', round(error, 3))
+    assert face.sum() >= 14 and error < .09
+    # Ground and sheet returns inside both outlines support an open
+    # passage. The scan does not resolve all the individual supports.
+    for k in [6, 7]:
+        (l, r, a, b), [(level, x, z)] = row['roofs'][k]
+        valid = (u > l+.08) & (u < r-.08) & (w > a+.08) & (w < b-.08)
+        sheet = valid & (p.category == 6) & (y > 1.93) & (y < 2.49)
+        under = valid & p.ground
+        err = np.median(abs(y[sheet]-level-u[sheet]*x-w[sheet]*z))
+        print('  awning', k, sheet.sum(), round(err, 3), 'ground', under.sum())
+        assert sheet.sum() > 55 and err < .05 and under.sum() > 12
+    # Check the contrast in the apron, adjacent lawn and paving under
+    # the eaves. Intensity alone cannot determine the surface material.
+    values = []
+    for name, l, r, a, b in [('inner', 4.3, 9.94, -5.75, -.46),
+                              ('apron', 5.12, 10.27, -11.21, -9.39),
+                              ('lawn', .95, 4.12, -11.42, -9.59)]:
+        valid = p.ground & (u > l) & (u < r) & (w > a) & (w < b)
+        values.append(np.median(p.intensity[valid]))
+        print(' ', name, valid.sum(), 'median intensity', round(values[-1]))
+        assert valid.sum() >= 45
+    assert min(np.diff(values)) > 510
+    hedge = ((u > 9.7) & (u < 12.42) & (w > -6.52) & (w < -5.27)
+             & np.isin(p.category, [3, 4, 5]))
+    edge = ((u > -.12) & (u < 5.35) & (w > -6.45) & (w < -6.07)
+            & (p.category == 1))
+    print('  hedge', hedge.sum(), 'median height', round(np.median(h[hedge]), 3))
+    print('  low edge', edge.sum(), 'height range', np.round([min(h[edge]), max(h[edge])], 3))
+    assert hedge.sum() >= 31 and 1.69 < np.median(h[hedge]) < 2.36
+    assert edge.sum() >= 8 and .11 < np.median(h[edge]) and np.max(h[edge]) < .47
+
 
 def main():
     parser = argparse.ArgumentParser()

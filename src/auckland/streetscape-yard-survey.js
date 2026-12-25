@@ -3,7 +3,7 @@
 // ring and datum are required before using the independent control frame.
 // See scripts/auckland/yard-survey.md for elevation and return evidence.
 import {bandSurvey} from './architecture-band-plan.js'
-import {structureStamp} from './architecture-plan-stamp.js'
+import {laneStamp,structureStamp} from './architecture-plan-stamp.js'
 import {sealDistance} from './road-footprint.js'
 
 const concrete=1,aggregate=2,tar=3
@@ -19,6 +19,25 @@ const framed={top:1.31,jamb:.084,clearance:.089,edge:0x292e2e,
 // supplies a heading toward the street, not an inferred kerb location.
 // Additional strips and fence runs share that frame and may turn corners.
 const surveys=new Map([
+  // The pedestrian and vehicle routes share one uninterrupted court.
+  // An L of flush dark palings stops beside the open approach. The
+  // public walk and the projection of the entrance must still agree.
+  [-157243307433,{
+    sheet:[-7,-7],stamp:1127854140,road:173394495,gate:[2.58,-9.57],
+    threshold:[2.58,-4.76],clear:[4,-7.73],
+    links:[[173394495,2617419283],[1409918850,1352393131],[1230448710,2770897871]],
+    crossing:[4.03,-9.61,4.03,-14.38,2.963,concrete],
+    drives:[[3.84,-4.84,3.84,-9.58,2.32,aggregate],
+      [6.571,-4.844,6.571,-6.617,.415,aggregate]],
+    // The low roof covers a return, with a separate passage outside its
+    // wall. Keep both clear, without projecting either into the street.
+    side:[[5.971,2.81,5.971,-4.81,.976,aggregate],
+      [7.557,3.82,7.557,-6.755,.498,aggregate]],
+    walk:[[2.58,-10.42,.526]],turf:true,
+    walls:[[-7.872,5.81,-5.799,-9.21,'timber',1.099,0x302c27,{flush:true}],
+      [-5.799,-9.21,.072,-9.331,'timber',1.077,0x302c27,{flush:true}]],
+    box:[1.018,-9.234,0x322d2b,.963,0,{tx:.90798865,tz:.418994763,flat:true}]
+  }],
   // A clipped, continuous street hedge runs past the low wing up to
   // the opening at the entry gable. The right end is under a tree.
   [4100454,{
@@ -104,6 +123,17 @@ const surveys=new Map([
     drives:[[10.52,2.01,10.52,.49,2.97,aggregate],[10.64,.55,10.64,-5.21,3.583,aggregate]],
     // Pavers beside the full-width court, one unobstructed walking line.
     walk:[[6.19,-.14,.85],[6.19,-5.51,.936,[7,.69,.49,.11]]]
+  }],
+  // The double-width entrance on the side street leads to a broad
+  // slab under both pitches. A low retaining edge ends by the crossing.
+  [4100583,{
+    sheet:[12,11],stamp:3045528759,road:225879049,gate:[7.81,-6.161],
+    crossing:[7.81,-6.161,7.862,-11.76,2.314,concrete,3.565],
+    drives:[[5.194,.12,5.194,-6.172,5.185,concrete],
+      [7.655,1.241,7.655,.111,2.877,concrete]],
+    walk:[[4.53,-2.46,.499],[6.401,-6.181,.499],[6.438,-9.514,.499]],turf:true,
+    walls:[[-1.281,-6.169,5.316,-6.379,'sleeper',.282,0x695b4c,{flush:true}]],
+    garden:[[10.34,-5.978,12.034,-5.789,2.219,.92]]
   }],
   // Front gate on the perpendicular street. The long side along
   // the avenue is fenced, with no access through its low windows.
@@ -380,6 +410,13 @@ export function surveyedYard(world,m,f){
     const [u,w]=Array.isArray(at)?at:[at,0]
     return p&&Math.hypot(p.x-x-c*u-s*w,p.z-z-s*u+c*w)<.091
   }
+  // A court can be visible without a clear view of the actual door.
+  // Require the existing entrance to line up. Never assign a new one.
+  if(q.threshold&&(f.garage||!onWall(f.door,q.threshold)))return
+  if(q.links&&q.links.some(([id,stamp])=>{
+    const r=m.s.r?.find(r=>r[0]===id)
+    return !r||laneStamp(r)!==stamp
+  }))return
   if(q.entry!=null){
     if(!f.door.observed||!onWall(f.door,q.entry)||q.bay!=null&&!onWall(f.garage,q.bay))return
   }
@@ -397,6 +434,11 @@ export function surveyedYard(world,m,f){
     observed:true,drive:true,joined:true,slot:true,fullPaving:true})
   const outer=run(q.crossing??q.clearance)
   if(!meetStreet(world,outer))return
+  if(q.crossing?.[6]){
+    outer.kerbHalf=q.crossing[6]
+    // meetStreet extends the path 54 cm into the road.
+    outer.kerbRun=Math.hypot(outer.bx-outer.ax,outer.bz-outer.az)-.54
+  }
   const road=world.roadAt(outer.bx,outer.bz,15,r=>r.id===q.road,true)?.road
   if(!road||!(road.flags&128)||road.flags&80)return
   outer.yard=m.id
