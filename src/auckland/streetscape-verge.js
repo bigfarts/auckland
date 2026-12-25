@@ -10,6 +10,13 @@ import {shoulderWalks} from './streetscape-shoulder-sections.js'
 
 const widths=new Map(bermPaths.map(([side,,width])=>[side,width*.01]))
 for(const [side,,width] of surveyedOffsets)if(width)widths.set(side,width*.01)
+// A caller can skip the usual inferred sidewalk beyond 3.92 m from
+// the kerb. Measured berms may extend past that distance. Include the
+// outer half-width and paths with individually surveyed bends.
+const extended=new Set([...bermPaths,...surveyedOffsets]
+  .filter(([,cm,width,points])=>points||cm+(width||169)*.5>392)
+  .map(([side])=>Math.abs(side)))
+export const extendedVerge=road=>extended.has(road.id)
 const centres=new Map([...bermPaths,...commercial,...kerbWalks,...surveyedOffsets])
 export const sidePath=r=>(r.k===12||r.k===11||r.k===13)&&!(r.flags&6)
 export const vehicleAccess=r=>(r.k===21||r.k===9&&(!r.name||r.flags&8))&&!(r.flags&6)

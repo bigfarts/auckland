@@ -38,7 +38,7 @@ import {groundStep,meshVertex,retainedHeight} from './streetscape-height.js'
 import {nearAlbert,across} from './streetscape-albert-levels.js'
 import {accessPaths,forecourts,forecourtBays} from './streetscape-access.js'
 import {marginQuads} from './access-surface.js'
-import {vergeLanes,footwayOffset} from './streetscape-verge.js'
+import {vergeLanes,footwayOffset,extendedVerge} from './streetscape-verge.js'
 import {restoredWalks} from './streetscape-walkway.js'
 import {bermSegments} from './streetscape-berms.js'
 import {clamp,nearSegment,within,pathBounds} from './world.js'
@@ -184,7 +184,7 @@ export class PlantingSite{
       }
       if(r.k<3||r.k>8||r.id===duplicate)continue
       if(r.flags&128&&d<(margin+half+9.68)**2)residential=true
-      if(r.flags&768&&d<(margin+half+3.92)**2)
+      if(r.flags&768&&(d<(margin+half+3.92)**2||extendedVerge(r)))
         for(const p of vergeLanes(r))if(pass(x,z,p)<(margin+p.half)**2)return false
     }
     // Front gardens can stop short of the walk centreline by a further
