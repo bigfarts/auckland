@@ -19,6 +19,12 @@ export function apartmentSite(site){
     const [u,v]=point(...q)
     return [Math.round((u-i*1200)*10),Math.round((v-j*1200)*10)]
   })
+  // A resurvey can retain the single original ID. It still has to
+  // match the entire prior record and there must be no other copy.
+  const same=site.retain&&units.length===1&&former.length===1&&units[0].id===former[0][0]
+  const collision=rows=>same?rows.filter(r=>r[0]===units[0].id).length!==1:
+    rows.some(r=>lookup.has(r[0]))
+  const lookup=new Map(units.map(u=>[u.id,u]))
   const aprons=[]
   for(const u of units){
     const {id,base,eave,peak,trace,tiers,walks,tone,levels}=u
@@ -40,14 +46,13 @@ export function apartmentSite(site){
   if(site.sky){
     site.replaceSky=rows=>{
       const [hash,id,signature]=site.sky
-      if(inventory(rows)!==hash||rows.some(r=>units.some(u=>u.id===r[0])))return
+      if(inventory(rows)!==hash||collision(rows))return
       const k=rows.findIndex(r=>r[0]===id)
       if(k<0||apartmentStamp(rows[k])!==signature)return
       rows.splice(k,1,...units.map(u=>JSON.parse(u.record)))
     }
   }else for(const [index,u] of units.entries())site.spans[2+index][3]=JSON.parse(u.record)
   site.point=point
-  const lookup=new Map(units.map(u=>[u.id,u]))
   site.unit=r=>{
     const u=r&&lookup.get(r[0])
     return u&&JSON.stringify(r)===u.record?u:undefined
@@ -55,7 +60,7 @@ export function apartmentSite(site){
   site.aprons=(sheet,sites)=>sheet.i===i&&sheet.j===j&&
     units.every(u=>sheet.b?.some(r=>site.unit(r)===u))?sites.concat(aprons):sites
   site.replace=({b,r,a})=>{
-    if(!r||inventory(b)!==stamp||b.some(row=>lookup.has(row[0])))return
+    if(!r||inventory(b)!==stamp||collision(b))return
     if(routes.some(([id,h])=>!r.some(q=>q[0]===id&&laneStamp(q)===h)))return
     if(site.surfaces?.some(([kind,h])=>!a?.some(q=>q[0]===kind&&apartmentStamp(q)===h)))return
     const slots=[]

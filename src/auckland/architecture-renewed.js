@@ -7,6 +7,7 @@ import {residualPages} from './architecture-residual-data.js'
 import {neighboursPages} from './architecture-neighbours-data.js'
 import {passagePages} from './architecture-passage-data.js'
 import {rebuiltPages} from './architecture-rebuilt-data.js'
+import {surveyAdditions} from './architecture-survey-additions.js'
 import {pitchStamp} from './architecture-hips.js'
 import {passageStamp,bindPassageStep,vicinityStamp} from './architecture-passage-stamp.js'
 import {applyFlatSheds} from './architecture-eaves.js'
@@ -99,8 +100,30 @@ export function installPassages(i,j,objects){
 // same redevelopment. Require every old member and all surrounding
 // plans, streets and addresses before changing any part of that site.
 export function installRebuilt(i,j,objects,hasRoof){
-  const page=rebuiltPages[i+'_'+j]
-  if(!page||!objects.r||!objects.d)return
+  if(!objects.r||!objects.d)return
+  rebuild(rebuiltPages[i+'_'+j],objects,hasRoof)
+}
+
+// These sites have no prior owner. Reserve all IDs in pending splits
+// before accepting a new address, then test the original streetscape.
+export function installAdditions(i,j,objects,groups=[]){
+  const page=surveyAdditions[i+'_'+j]
+  if(!page)return
+  const seen=new Set()
+  for(const [,group] of groups)for(const r of group)seen.add(r[0])
+  for(let k=2;k<page.length;k++){
+    const [old,houses]=page[k]
+    if(old.length)return
+    for(const r of houses){
+      if(seen.has(r[0]))return
+      seen.add(r[0])
+    }
+  }
+  rebuild(page,objects,false)
+}
+
+function rebuild(page,objects,hasRoof){
+  if(!page)return
   const rows=objects.b,updates=[]
   next:for(let k=2;k<page.length;k++){
     const [previous,houses,context]=page[k]
@@ -117,7 +140,7 @@ export function installRebuilt(i,j,objects,hasRoof){
     updates.push([old,houses])
   }
   // Preserve the slot of every unrelated building. Any additional
-  // houses follow all the original slots and own their mapped way IDs.
+  // houses follow all the original slots and keep their own IDs.
   for(const [old,houses] of updates)for(let k=0;k<houses.length;k++){
     const r=copyPlan(houses[k])
     developments.add(r)
@@ -127,7 +150,9 @@ export function installRebuilt(i,j,objects,hasRoof){
 }
 
 export function rebuiltOutlook(i,j,p,n,size,prior){
-  return appendOutlook(rebuiltPages[i+'_'+j],p,n,size,prior)
+  const key=i+'_'+j
+  const rebuilt=appendOutlook(rebuiltPages[key],p,n,size,prior)
+  return appendOutlook(surveyAdditions[key],p,n,size,rebuilt)
 }
 
 function replaceSites(rows,data,objects){
@@ -202,12 +227,13 @@ export function passageOutlook(i,j,p,n,size,prior){
 
 function appendOutlook(data,p,n,size,prior){
   if(!data||n!==data[0]||size!==data[1])return prior
-  let rows
+  let rows,positions
   next:for(let k=2;k<data.length;k++){
     const [previous,houses,,,checksum]=data[k]
     if(!previous.length){
       // No triangle is removed. Only append to the matching city page.
-      if(positionCRC(p.subarray(0,n*6))!==checksum)continue
+      positions??=positionCRC(p.subarray(0,n*6))
+      if(positions!==checksum)continue
       rows??=prior?.slice()||[]
       rows.push({first:n,end:n,r:distant(houses[0]),parts:houses.slice(1).map(distant)})
       continue

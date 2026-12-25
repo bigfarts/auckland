@@ -143,3 +143,109 @@ in each direction, checks the observed planted areas and samples the
 former slat fence line. In 2,866 simulated walk probes the largest step
 was 3.46 cm. These are synthetic test paths within the area, separate
 from actual mapped routes.
+
+## Spencer on Byron, 9 Byron Avenue
+
+### Shared controls, distinct registration
+
+The second building uses the same BA32 survey tile and licences above.
+The near, distant and inspection plans retain LINZ 3820210. The
+rectangular pool and court podium and the diamond tower belong to the
+same original plan. [OSM way 319666781](https://www.openstreetmap.org/way/319666781)
+identifies the tower, name and 22 levels.
+[Way 625074867](https://www.openstreetmap.org/way/625074867)
+extends around it. Both are © OpenStreetMap contributors under ODbL 1.0.
+The mapped tower centre is over 6 m from the centre of its surveyed
+walls. The old ground area was 2,132.4 m² and the fit is 2,083.8 m²,
+including 1,996.9 m² of the former plan. It clears every retained plan
+by at least 1.50 m. This change replaces a direct skyline row. There
+are no lower packed triangles to remove.
+
+The two flights give independent estimates from 1,867 and 1,885 single
+building returns at the slab edges. Their starting elevations are
+36.664 and 36.675 m, with 2.8972 and 2.8971 m spacing. The central
+balconies begin one storey below those at the corners. The lower wings
+end in sharp corners. Above the first high parapets, the slab edges
+turn across them at a median radius of 16.86 m. A transverse section
+through the window piers and the lower corner walls places the two
+planes at 14.98 and 14.10 m from the central axes. The upper glazing
+starts over a broader slab at 80.55 m. The roof finish is near 87.70 m,
+its parapet near 89.28 m, the plant roof at 91.3 m and its ridge around
+91.6 m. The inspection height excludes the narrow aerial seen in seven
+returns reaching 97.27 m. The model omits ambiguous projecting equipment
+beyond the recess. The 2024 aerial tile shows a recessed pair of six-fan
+banks, pool edges, tennis lines, paving and vehicle lanes. These are
+aligned to their respective roof levels to account for image lean.
+
+[Symonite](https://www.symonite.co.nz/project/spencer-on-byron/)
+and [UNEX](https://unex.co.nz/blog/2023/02/23/unexs-balustrade-transformation-in-the-extensive-remediation-of-the-spencer-on-byron-hotel/)
+project images show the reclad faces, paired openings, lower punched
+windows, projecting piers, balcony divisions, glass guards, upper
+apartments and recreational decks. The less visible returns use the same
+spacing. The south lobby, loading shutter, interior decoration, colours,
+net and fence details are estimates. The deck is private. The model
+retains the routes, addresses and recorded swimming and play areas. The
+west drive passes a sharp corner about 1.14 m from its centreline.
+Each approach is probed at the centre and both sides at 0.875 m offset
+with 0.189 m walk clearance. This checks travel through the lane and
+does not establish a full-width traffic envelope at the corner.
+
+### Replay and residuals
+
+The same replay above tests both sites. At Spencer the control sets
+sample the highest single building returns per half-metre cell inside
+the archived plan and the union of the two mapped outlines, each
+inset 0.63 m. Sampling is independent of the fitted wall positions.
+The optional test compares against the old direct skyline row and
+includes missed intersections as infinite error.
+
+|Domain|Controls|Old hits|New hits|Median absolute error, before → after|90th percentile, before → after|
+|---|---:|---:|---:|---:|---:|
+|Archived plan|7,464|7,464|7,370|0.434 → 0.072 m|3.624 → 2.871 m|
+|Mapped extent|7,256|6,866|7,174|0.428 → 0.071 m|3.742 → 2.905 m|
+
+The narrower corrected north edge and changed overhangs leave some
+former-plan samples uncovered. Fences, raised trims, plant, aerial
+equipment and shadowed balcony edges contribute to the remaining error.
+The counts describe vertical roof intersections on this 2024 survey.
+They do not establish the exact subdivision of every window or the
+current interior. No photographs or original survey tiles are included.
+
+### Approach and façade checks
+
+The south elevation is constrained by five raised returns centred
+roughly at 4.9, 12.8, 20.8, 28.9 and 35.2 m along the site coordinate
+axis. Their tops are at 31.18–31.22 m. Between them, 147 returns
+place the lower parapet at 29.38 m and 108 place the belt below at
+24.15 m. A second short projection, median elevation 23.24 m from
+22 samples, coincides with the terminus of way 1058445561. The
+four lower bays follow this spacing. Shutter type, doors and window
+divisions under the projections are estimates.
+
+Two low islands flanking this opening have 244 and 208 returns at
+median elevations 20.64 and 20.65 m, including multiple returns.
+The dark, round-ended areas in the aerial image and their height
+spread are represented as low hedges. The planter finish and species
+are illustrative. By the pool wing, the raised centre of the strip
+dividing the parking rows has 69 points with a 20.84 m median, with
+both ends appreciably lower. Its material and function are uncertain.
+Eleven spaces follow painted dividers or the centres of adjacent
+parked vehicles seen on the aerial tile. The recognisable groups
+are three west of the strip, two and three east of the strip and
+three beyond the court wall. The eastern divider edges at −2.75,
+−0.225, 2.32 and 4.75 m lie along the site axis. The long white lines
+centre near 40.84 m transversely. The gaps and the angled drop-off area
+stay unmarked. Car types, occupancy and wheel stops use the existing
+parking model.
+
+Four crowns absent in the stem inventory span the street approach.
+The fitted regions have 1,257, 197, 88 and 2,839 multiple vegetation
+returns in the upper 59.5 percent of the estimated height. Both
+flights contribute to each. Heights above NZVD2016 at the 98.7th
+percentile are 29.09, 26.35, 23.97 and 34.11 m. The roots are estimates
+inside the matching planting islands. The two broader crowns can
+include foliage from neighbouring stems. Species and seasonality
+are inferred. `node test/byron-verge.mjs --bake` verifies that the
+walking view and both original and refreshed skyline packets have
+one clear stem at each root. The optional Takapuna laser replay
+rechecks the wall bands, low planting, parking strip and crowns.

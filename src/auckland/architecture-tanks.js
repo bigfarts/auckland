@@ -12,13 +12,18 @@ const shade=(c,k)=>[16,8,0].reduce((q,s)=>q|(Math.round(((c>>s)&255)*k)<<s),0)
 // barrel down through the terrain, keeping a hard break at each roof.
 export function tankStructure(b,m){
   const fit=tankSurvey(m.r)
-  if(!fit)return false
+  return fit?tankBody(b,fit,m):false
+}
+
+// A paired service plan can survey each lid separately. Keep its
+// shared plan out of the single-vessel plant and fitting registers.
+export function tankBody(b,fit,m){
   const {x,z,r,base,lip,peak,power,family,tint}=fit
   const f=frame(b,[x,z,0],0)
   const concrete=family===1||family===3,small=r<3.6
   const n=f.far?(small?12:r<12?18:32):f.coarse?(small?20:36):small?24:r<12?40:64
-  const wall=concrete?(family===3?0xd4d1c4:0xb8b9ad):shade(tint,small?.93:.966)
-  const eight=m.id===3857361
+  const wall=fit.wall??(concrete?(family===3?0xd4d1c4:0xb8b9ad):shade(tint,small?.93:.966))
+  const eight=m?.id===3857361
   const mode=concrete?22:family===2?18:25
   const crest=shade(wall,.80),joint=shade(wall,.87)
   const foot=base-Math.max(.94,r*.21)
@@ -63,7 +68,7 @@ export function tankStructure(b,m){
           uv,null,[capNormal(a,d),capNormal(g,d),capNormal(g,e),capNormal(a,e)])
       }
       // Narrow radial seams follow the measured conical or domed cap.
-      if(power&&!small&&!f.far&&!f.coarse&&family!==2&&m.id!==3911893&&m.id!==3726169&&j%2===0){
+      if(power&&!small&&m&&!f.far&&!f.coarse&&family!==2&&m.id!==3911893&&m.id!==3726169&&j%2===0){
         f.line(point(a,cap(d)+.024,r*d),point(a,cap(e)+.024,r*e),.039,shade(tint,.862))
       }
     }
@@ -84,6 +89,7 @@ export function tankStructure(b,m){
       strip(lip-.21,lip-.145,wall,r+.076,r+.028)
     }
   }
+  if(!m)return true
   if(eight)octagon(f,fit,n)
   if(family===2)wiri(b,fit,m.id,f)
   tankWorks(b,m,fit)

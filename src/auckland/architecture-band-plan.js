@@ -2,6 +2,7 @@
 // A sheet can acquire newer surveys independently of its skyline packet.
 import {rememberFinish} from './architecture-placement.js'
 import {storeySurvey,applyStoreys} from './architecture-stepped-plan.js'
+import {foldedCourts} from './architecture-rebuilt-data.js'
 import {sectionData} from './architecture-section-data.js'
 import {bandPages} from './architecture-band-index.js'
 import {streetCladding} from './architecture-street-cladding-data.js'
@@ -51,7 +52,7 @@ export function surveyedProjection(r){
 
 // Some calibrated sections add height changes along an existing wall.
 // Keep the original perimeter, address controls and garage approach.
-const volumes=new Map(sectionData.map(q=>[q.id,q]))
+const volumes=new Map(sectionData.concat(foldedCourts).map(q=>[q.id,q]))
 export function volumeSurvey(r){
   const q=volumes.get(r[0])
   if(!q){

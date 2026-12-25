@@ -1,4 +1,5 @@
 import {domainPaint} from './streetscape-domain-apron.js'
+import {spencer} from './architecture-spencer-plan.js'
 import {sentinel} from './architecture-takapuna-plan.js'
 import {gardens} from './architecture-kowhai-plan.js'
 import {villagePaint} from './architecture-village-drive.js'
@@ -48,7 +49,7 @@ export function roadPage(raw,n,integrated=false){
   const {areas,aisles,sites:lots,cuts}=parkingSurface(s)
   const yards=landingAprons(s,tankYards(s,siloYards(s,lots)))
   const village=gardens.aprons(s,northbridge.aprons(s,loxley.aprons(s,domusAprons(s,yards))))
-  const lane=sentinel.aprons(s,village)
+  const lane=spencer.aprons(s,sentinel.aprons(s,village))
   const depots=depotAprons(mahunga,s,awateaAprons(s,nathanAprons(s,lane)))
   const sites=depotAprons(kawana,s,depotAprons(mill,s,depots))
   if(!s.r.length&&!s.c.length&&!s.b.length&&!areas.length&&!sites.length)return null

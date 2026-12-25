@@ -1,3 +1,4 @@
+import {spencer} from './architecture-spencer-plan.js'
 import {sentinel} from './architecture-takapuna-plan.js'
 import {gardens} from './architecture-kowhai-plan.js'
 // A historical page can contain the old mass even when the current
@@ -83,7 +84,10 @@ export function surveyBuildings(i,j,rows){
   applyIdentities(i,j,rows,true)
   lowerWings(i,j,rows,true)
   siloDirect(i,j,rows)
-  if(i===1&&j===-7)sentinel.replaceSky(rows)
+  if(i===1&&j===-7){
+    sentinel.replaceSky(rows)
+    spencer.replaceSky(rows)
+  }
   if(i===0&&j===-2)replaceDaldy(rows)
   return rows
 }

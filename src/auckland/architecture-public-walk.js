@@ -1,3 +1,4 @@
+import {clubFloor} from './architecture-ostend-plan.js'
 import {kowhaiFloor} from './architecture-kowhai-plan.js'
 import {verandaLevel} from './architecture-ridge-plan.js'
 import {platformFloor} from './architecture-bandstands-plan.js'
@@ -151,7 +152,7 @@ export function porticoArcade(id,x,z,r=.218){
   return v>a.back+r&&Math.abs(u)<2.238-r
 }
 export function publicFloor(x,z,world,h=null){
-  const platform=kowhaiFloor(x,z,world)??platformFloor(x,z,world)??verandaLevel(x,z,world)??hubFloor(x,z,world)
+  const platform=clubFloor(x,z,world)??kowhaiFloor(x,z,world)??platformFloor(x,z,world)??verandaLevel(x,z,world)??hubFloor(x,z,world)
   if(platform!=null)return platform
   if(nearMatthew(x,z)){
     const tread=matthewFloor(x,z)

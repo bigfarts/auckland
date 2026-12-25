@@ -5,6 +5,7 @@ import {Archive,cellOf,keyOf} from './archive.js'
 import {Region,clamp} from './world.js'
 import {coordinateQuery,coordinateText} from './coordinates.js'
 import {cartography,drawMap,nearestStreet} from './cartography.js'
+import {forEachStreet} from './streetscape-road-register.js'
 import {portName} from './ferry-ride.js'
 import {memorialPlaces} from './memorial-places.js'
 import {campusPlaces} from './campus-places.js'
@@ -91,7 +92,7 @@ function database(names,sim){
     all.push({name,sub,x,z,rank,key,full:key+' '+plain(sub)+type+aliases,...extra})
   }
   for(const [name,k,x,z,count] of names.areas)add(name,'Auckland',x,z,count>0?230:105,{area:true,count})
-  names.streets.forEach(([name,sub,x,z,count],id)=>add(name,sub||'Auckland',x,z,count>0?141:109,{street:true,id,count}))
+  forEachStreet(names,([name,sub,x,z,count],id)=>add(name,sub||'Auckland',x,z,count>0?141:109,{street:true,id,count}))
   const piers=ferryNetwork(sim).places
   const known=new Map([...landings,...piers].map(p=>[plain(p.name),p]))
   known.set('clock tower',campusPlaces[0])

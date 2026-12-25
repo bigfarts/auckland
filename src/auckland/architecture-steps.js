@@ -249,6 +249,7 @@ function proposed(world,m,f,limit=Infinity,across=true){
   return out
 }
 function plan(world,m,f){
+  if(f?.courtLanding)return f.courtLanding
   let p=proposed(world,m,f,f?.courtDepth)
   if(!p)return null
   let clip=landingLimits(world,m,p)
@@ -330,11 +331,13 @@ function landingHeight(layout,x,z){
   const {e,l,r,depth,base,width,count,run,rise,y}=layout
   const u=(x-e.cx)*e.nz-(z-e.cz)*e.nx
   const v=(x-e.cx)*e.nx+(z-e.cz)*e.nz
+  const heel=layout.heel
+  if(heel&&u>=heel.turn&&u<=r&&v>=-heel.behind&&v<0)return base+y
   const deck=layout.veranda
   if(deck&&u>=r-deck.extension&&u<=r&&v>=-deck.return&&v<0)return base+y
   if(v<-.015||v>depth+(layout.turn?0:count*run)+.023)return null
   if(v<=depth+.017&&u>=l&&u<=r)return base+y
-  const lateral=layout.turn?v-layout.originZ:u-layout.x
+  const lateral=layout.turn?v-layout.originZ:u-(heel?.mid??layout.x)
   const travel=layout.turn?(u-layout.originX)*layout.turn:v-depth
   if(!count||Math.abs(lateral)>width*.5+.009||travel<-.016||travel>count*run+.023)return null
   const step=clamp(Math.ceil(travel/run),1,count)
@@ -363,7 +366,37 @@ export function porchHeight(world,x,z){
   return height
 }
 
+function tubular(b,p){
+  return !b.level&&(p.eraStyle==='postwar'||p.eraStyle==='ranch'&&p.salt%3!==0)
+}
 export function landing(b,p,s,grade){
+  if(s.heel){
+    // The rear corner of the platform returns to the recessed wall.
+    const {mid,turn,behind}=s.heel
+    const width=s.r-turn,x=turn+width*.5
+    const bottom=Math.min(grade(turn,-behind),grade(s.r,-behind))-.12
+    b.box(x,(s.y+bottom)*.5-.03,-behind*.5,width-.03,s.y-bottom-.06,behind,
+      0x77756d,'plaster',.611)
+    b.box(x,s.y-.049,-behind*.5,width,.089,behind,0xafaca4)
+    // Continue the outside rail onto the exposed landing and
+    // seat both ends on top of the concrete.
+    const tube=tubular(b,p)
+    const u=mid+s.width*.5-(tube?.065:.052),a=-behind+.16,c=s.depth-(tube?.006:0)
+    const tint=tube?(p.salt%4?0x3b4141:p.trim):(p.modern?0x373b3b:p.trim)
+    const y=s.y+.939
+    if(tube){
+      b.pipe([u,s.y-.03,a],[u,y,a],.018,tint,'paint',.018,6)
+      b.box(u,s.y+.009,a,.074,.028,.071,tint)
+      b.pipe([u,y,a],[u,y,c],.026,tint,'paint',.026,8)
+      b.line(u,y-.611,a,u,y-.611,c,.021,.023,tint)
+      for(let i=1;i<5;i++)b.box(u,y-.305,a+(c-a)*i/5,.014,.611,.018,tint)
+    }else{
+      b.box(u,y-.5,a,.074,1.04,.076,tint)
+      b.box(u,y-.005,(a+c)*.5,.069,.074,c-a,tint)
+    }
+    b.hit(u,(a+c)*.5,.08,c-a)
+    return flight(b,p,{...s,x:mid},grade)
+  }
   if(!s.turn)return flight(b,p,s,grade)
   const {turn,originX:u,originZ:v,y,l,r,depth}=s
   const across=(a,z)=>grade(u+z*turn,v-a*turn)
@@ -495,7 +528,7 @@ function flight(b,p,s,grade){
     }
   }
   if(count<3||s.court||s.veranda||s.deckRail)return
-  if(!b.level&&(p.eraStyle==='postwar'||p.eraStyle==='ranch'&&p.salt%3!==0))return steelRails(b,p,s)
+  if(tubular(b,p))return steelRails(b,p,s)
   const trim=p.modern?0x373b3b:p.trim
   for(const side of [-1,1]){
     const at=x+side*(w*.5-.052),n=Math.ceil(count/5)

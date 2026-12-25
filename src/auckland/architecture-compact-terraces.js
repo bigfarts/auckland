@@ -1,4 +1,5 @@
 import {smallHomePages} from './architecture-small-homes.js'
+import {clubPages} from './architecture-ostend-plan.js'
 import {spanPages} from './architecture-span-data.js'
 import {occupiedPages} from './architecture-occupied-data.js'
 // © OpenStreetMap contributors (ODbL 1.0), LINZ and Auckland 2024
@@ -17,7 +18,7 @@ export const terracePages={
 }
 
 const pages={...terracePages}
-for(const data of [countedPages,occupiedPages,spanPages,smallHomePages])for(const [key,q] of Object.entries(data)){
+for(const data of [countedPages,occupiedPages,spanPages,smallHomePages,clubPages])for(const [key,q] of Object.entries(data)){
   const old=pages[key]
   if(!old)pages[key]=q
   else if(q.size[0]===old.size[0]&&q.size[1]===old.size[1])

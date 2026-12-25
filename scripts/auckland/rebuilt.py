@@ -88,7 +88,7 @@ def height_controls(surface, x, z, previous, active, after, check):
         yield "displaced", (wrong, score)
 
 
-def coverage(key, before, unshifted, after, shift, survey, index, block, runs=None):
+def coverage(key, before, unshifted, after, shift, survey, index, block, runs=None, pinned=False):
     # Read the same window from the surface and terrain, in local metres.
     i, j = map(int, key.split("_"))
     a, b, c, d = np.rint(sh.total_bounds([before, unshifted])).astype(int)
@@ -110,6 +110,11 @@ def coverage(key, before, unshifted, after, shift, survey, index, block, runs=No
             wing = sh.union_all([sh.Polygon(q * .1) for q in members])
             assert wing.geom_type == "Polygon"
             assert court_alignment(wing, tall, x, z, learn, route) == offset
+    elif pinned:
+        # Original laser returns fix these coordinates. Require the
+        # coarser grid search to agree to within one 10 cm shift step.
+        assert shift == [0, 0] and unshifted.equals(after)
+        assert np.hypot(*alignment(unshifted, tall, x, z, learn)) <= 1
     else:
         assert alignment(unshifted, tall, x, z, learn) == shift
 
@@ -173,6 +178,8 @@ def appearance(key, outline, group, xy, local, lean):
 
 
 def rebuild(site, ways, survey, index, checks, report):
+    if "fold" in site:
+        return folded_row(site, ways, survey, index, checks, report)
     key = site["sheet"]
     i, j = map(int, key.split("_"))
     delta = site["shift"]
@@ -292,14 +299,106 @@ def survey_rows(site, survey, index, checks, report):
     return rows
 
 
+def folded_row(site, ways, survey, index, checks, report):
+    # A single mapped shell indicates where to look. The measured eaves
+    # and enclosed walls are separate contours. The individual addresses
+    # do not inherit the parent way's identity.
+    f = site["fold"]
+    key = site["sheet"]
+    i, j = map(int, key.split("_"))
+    ((way, count),) = site["ways"]
+    outline = np.asarray(ways[way]) - [12000*i, 12000*j]
+    assert outline.ravel().tolist() == f["outline"]
+    outer = sh.Polygon(outline * .1)
+    ox, oz, c, s = f["frame"]
+    frame = np.array([[c, s], [s, -c]])
+    origin = np.array([ox-i*1200, oz-j*1200])
+    assert abs(c*c+s*s-1) < 1e-8
+    ends, front, back = f["plates"]
+    assert len(ends) == count+1 and len(front) == len(back) == len(f["plans"]) == count
+    lane = site["route"]
+    assert lane[1] == 21 and not lane[4] & 6
+    drive = sh.LineString(np.asarray(lane[7]).reshape(-1, 2) * .05)
+
+    caps, homes = [], []
+    for k, plan in enumerate(f["plans"]):
+        l, r = ends[k:k+2]
+        u, a, b = front[k]
+        v, d, e = back[k]
+        ring = [[l, a], [u, a], [u, b], [r, b], [r, e], [v, e], [v, d], [l, d]]
+        cap = sh.Polygon(ring)
+        p = polygon(plan)
+        # The decimetre plan can put a shared line a half-cell either
+        # side of the eave seam. The full roof must cover every wall.
+        local = sh.transform(p, lambda x: ((x-origin) @ frame.T).round(8))
+        assert cap.is_valid and p.is_valid and p.area > 60 and cap.buffer(.071).covers(local)
+        assert p.distance(drive) > lane[2]*.005 + 1.30
+        if homes:
+            assert p.intersection(homes[-1]).length > 7
+        homes.append(p)
+        caps.append(cap)
+    footprint = sh.union_all(homes)
+    roofline = sh.transform(sh.union_all(caps), lambda x: (origin + x @ frame).round(8))
+    assert footprint.geom_type == roofline.geom_type == "Polygon"
+    assert roofline.covers(footprint)
+    assert footprint.is_valid and roofline.is_valid and not footprint.interiors
+    assert abs(footprint.area - sum(p.area for p in homes)) < .00001
+    assert roofline.distance(drive) > lane[2]*.005 + .60
+    assert roofline.intersection(outer).area > .85 * roofline.union(outer).area
+    before = sh.union_all([polygon(r) for r in site["old"]])
+    assert before.intersection(drive).length > 18
+    for name, (a, b) in coverage(key, before, roofline, roofline, [0, 0], survey,
+                                  index, True, pinned=True):
+        report[name + "_before"] += a
+        report[name + "_after"] += b
+
+    u, w = ((sh.get_coordinates(footprint) - origin) @ frame.T).T
+    heights = np.minimum.reduce([a+b*u+d*w for a, b, d in f["planes"]])
+    low, high = round(heights.min()*10), round(heights.max()*10)
+    assert low >= 47 and high < 69
+    rows = []
+    tone = int.from_bytes(bytes(f["tone"]), "big")
+    for p, (fid, ring, n) in zip(homes, f["plans"]):
+        x, z = map(round, (p.centroid.x, p.centroid.y))
+        assert -fid == 640_000_000_000 + (i+128)*500_000_000 + (j+128)*1_500_000 + x*1200 + z
+        assert n == 1
+        params = dict(site, angle=bearing(p))
+        xy, dem, h, bucket = roof.readings(params, p, survey, index)
+        inside = sh.contains_xy(p.buffer(-.65), *xy.T)
+        learn, held = inside & (bucket < 4), inside & (bucket == 4)
+        assert learn.sum() >= 30 and held.sum() >= 10 and np.ptp(dem) < .45
+        assert np.min((h-dem)[inside]) > 5
+        # Retain a coarse descriptor for any reader without the folded
+        # surfaces. Validate both physical planes against the same grid.
+        _, _, _, _, form, pitch, err = roof.fit(params, p, 2, xy, dem, h, learn)
+        assert form == 3 and err[held].mean() < .16
+        u, w = ((xy - origin) @ frame.T).T
+        y = np.minimum.reduce([a+b*u+d*w for a, b, d in f["planes"]])
+        error = abs(y + f["datum"]*.1 - h)
+        assert error[learn].mean() < .025 and error[held].mean() < .025
+        _, hits, total = appearance(key, p, footprint, xy[inside], (h-dem)[inside], site["lean"])
+        assert hits >= .75 * total
+        report.update(edge=hits, attempts=total)
+        checks[fid] = np.column_stack([xy[held], h[held]]).round(4).tolist()
+        rows.append([fid, ring, f["datum"], low, high, tone, 2, 2, form, "", [], [], pitch])
+    report.update(old=len(site["old"]), homes=len(rows))
+    return rows
+
+
+
 def verify_history(sites, atlas):
     # Check against the pre-change active inventory and independent LINZ
     # join. No positive source ID or date transfers to a new OSM shape.
+    def records(name):
+        path = atlas / name
+        return path.open() if path.exists() else gzip.open(str(path) + ".gz", "rt")
+
     expected = {r[0]: (s["sheet"], r[1]) for s in sites for r in s["original"][0]}
     additions = {-way for s in sites for way, _ in s["ways"]}
     additions.update(fid for s in sites for fid, _, _ in s.get("adjoining", {}).get("plans", []))
+    additions.update(fid for s in sites for fid, _, _ in s.get("fold", {}).get("plans", []))
     counts = Counter()
-    with (atlas / "pages.jsonl").open() as rows:
+    with records("pages.jsonl") as rows:
         for key, page in map(json.loads, rows):
             for fid, stamp, *_ in page:
                 assert fid not in additions
@@ -308,7 +407,7 @@ def verify_history(sites, atlas):
                     counts[fid] += 1
     assert counts == Counter(expected.keys())
     sources = set()
-    with (atlas / "matched.jsonl").open() as data:
+    with records("matched.jsonl") as data:
         for fid, stamp, _, year, *fields in map(json.loads, data):
             if fid in expected:
                 assert stamp == expected[fid][1] and year == 2017

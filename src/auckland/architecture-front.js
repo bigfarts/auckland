@@ -17,6 +17,7 @@ import {yardOpening} from './architecture-yard-opening.js'
 import {gardenEntry} from './architecture-garden-entry.js'
 import {padOpening} from './architecture-pad-openings.js'
 import {drivewayEntry} from './architecture-driveways.js'
+import {courtStair} from './architecture-court-stair.js'
 import {courtyardEntry} from './architecture-courts.js'
 import {entryPositions} from './architecture-threshold.js'
 import {placement,placementEdge} from './architecture-placement.js'
@@ -187,8 +188,13 @@ function parkingRow(region,m,lines,record){
 // of the court. They are not surveyed door locations. Check the earlier
 // choice too, so a new entrance or garage observation takes precedence.
 // ID, plan, previous wall, court wall, speculative shutter, free cm,
-// optional count of homes along the court under a shared roof.
+// optional count of homes under one roof, optional shared lane.
 const courtDoors=[
+  [-709215321840,3612174853,8,0,1,0,0,1567833441],
+  [-709215330238,2645895807,0,0,0,0,0,1567833441],
+  [-709215339834,1988264825,6,2,0,0,0,1567833441],
+  [-709215348232,1022662025,5,0,0,0,0,1567833441],
+  [-709215357829,3570316437,3,0,1,0,0,1567833441],
   [-708699813603,4008747844,11,0,1,0,4],
   [-708699806428,3572204712,10,0,0,0,4],
   [-1452998574,1833436300,1,0,0,79],
@@ -213,6 +219,11 @@ function courtSide(region,m,lines,kind,neighbours,prior){
   if(fit.front!==front||!fit.door||fit.door.t!==0||fit.door.head-fit.door.y<2.21)return
   if(q[5])fit.courtDepth=q[5]*.01
   if(q[6])fit.courtCount=q[6]
+  if(q[7]){
+    const d=fit.door,lane=region.roadAt(d.x,d.z,6,r=>r.k===21&&r.id===q[7],true)
+    if(!lane||(lane.x-d.x)*d.nx+(lane.z-d.z)*d.nz<.98*lane.d)return
+    fit.courtLane=lane
+  }
   return fit
 }
 
@@ -282,6 +293,12 @@ export function frontage(b,m,lines=undefined){
   if(!court&&newDevelopment(m.r))fitted=courtSide(region,m,lines,kind,neighbours,fitted)||fitted
   const result={...fitted,...treatment,neighbours,near,kerb,period:kind,
     number:no?a.number:'',street:road?.name||a?.street||'',suburb:a?.suburb||''}
+  // A shared access can run behind homes numbered from another
+  // road. Use only the civic point enclosed by this exact plan.
+  if(fitted.courtLane&&a?.street&&within(m.r[1],a.x-m.s.x,a.z-m.s.z,.1)){
+    result.number=a.number
+    result.street=a.street
+  }
   if(a)addressRow(region,m,result,lines,addresses)
   drivewayEntry(region,m,lines,result)
   tracedEntries(region,m,result,lines)
@@ -290,6 +307,7 @@ export function frontage(b,m,lines=undefined){
   if(result.garage||m.r[6]===1)padOpening(region,m,result,lines)
   if(result.garage?.inferred&&!result.court&&!result.slab&&screenedPanel(m,result.front))
     result.garage=null
+  if(m.r[6]===1)courtStair(region,m,result,lines)
   cache.set(m.id,result)
   return result
 }

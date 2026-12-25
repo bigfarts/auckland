@@ -9,7 +9,7 @@ const bounds=[[0,[8250,11160,8780,11160,8780,11789,8250,11789]]]
 const features=[[4,352282275],[4,4293465423],[4,1851174180],[7,2231796470]]
 const cache=new WeakMap()
 function fits(s){
-  if(!s.b||!s.a||!s.r||vicinityStamp(s,bounds,.5)!==1041295836)return false
+  if(!s.b||!s.a||!s.r||vicinityStamp(s,bounds,.5)!==3531718988)return false
   let count=0
   for(const [kind,,p] of s.a){
     if(kind!==4&&kind!==7)continue

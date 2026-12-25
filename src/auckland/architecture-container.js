@@ -7,7 +7,7 @@ import {pavilionSurvey} from './architecture-pavilion-plan.js'
 
 const steel=0x393537,shadow=0x34272a,timber=0x996446,edge=0x81202b
 
-function flutes(w,l,r,low,high){
+export function flutes(w,l,r,low,high){
   if(!w.close)return w.fill(l,r,low,high)
   const n=Math.max(1,Math.round((r-l)/.275)),step=(r-l)/n
   const line=(a,c,h,k)=>w.poly([[a,low,h],[c,low,k],[c,high,k],[a,high,h]],w.p.body,0,

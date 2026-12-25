@@ -14,7 +14,7 @@ import {glazedCourt} from './architecture-glazed-court.js'
 import {drawFold} from './architecture-folds.js'
 import {hallRoof} from './architecture-podium.js'
 import {wingCover} from './architecture-lower-wings.js'
-import {upperFloors,towerSide,separated,podiumHeight} from './architecture-towerlines.js'
+import {upperFloors,towerSide,separated,podiumHeight,towerSoffit} from './architecture-towerlines.js'
 import {upperFront} from './architecture-lobby-retail.js'
 import {profile,bays,elevation} from './architecture-elevation.js'
 import {apartmentProfile} from './architecture-apartment-plan.js'
@@ -182,7 +182,9 @@ function envelope(b,e,p,form,low,foot,start,height,rows,crown){
 function stacked(b,m,low,wall,p,levels,colour){
   const layers=upperFloors(m.s,p,wall,levels)
   const cover=wingCover(m.r)
-  for(const {ring,walls,start,h,rows} of layers){
+  for(const layer of layers){
+    towerSoffit(b,layer,low)
+    const {ring,walls,start,h,rows}=layer
     for(const e of walls){
       const q=towerSide(p,e)
       b.at(e.cx,low,e.cz,e.yaw,()=>{

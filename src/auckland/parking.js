@@ -10,7 +10,8 @@ import {puhiParking} from './maungawhau-court-cars.js'
 import {waddonCars} from './streetscape-waddon-cars.js'
 import {nearSegment,hash,noise} from './world.js'
 import {accessPaths,vehicleAccess,forecourtBays} from './streetscape-access.js'
-import {isRestricted} from './streetscape-survey.js'
+import {isRestricted,stopPoint} from './streetscape-survey.js'
+import {busStop} from './streetscape-stops.js'
 import {streetNodes} from './intersection.js'
 import {edenRoad} from './streetscape-eden.js'
 import {sealDistance} from './road-footprint.js'
@@ -165,6 +166,23 @@ export function streetParking(b){
   waddonCars(b)
 }
 
+// Preserve the service-point exclusion even if a sign lies on the
+// opposite end of the bay. A fitted flag can move along the kerb by
+// 18.38 m plus 4.768 m. Include the same entry and exit clearance around
+// that position too. Check only otherwise occupied ordinary spaces.
+function boardingConflict(b,{x,z,dx,dz}){
+  const stops=b.region.transport
+  if(!stops)return false
+  for(const p of stops.stops(x,z,56)){
+    if(Math.abs((p.x-x)*dz-(p.z-z)*dx)>14)continue
+    const q=busStop(b,stopPoint(p))
+    if(!q||dx*q.tx+dz*q.tz<.935)continue
+    const u=q.kerbX-x,v=q.kerbZ-z,d=u*q.nx+v*q.nz,t=u*q.tx+v*q.tz
+    if(d>-.12&&d<3.06&&t> -9.5&&t<29.5)return true
+  }
+  return false
+}
+
 export function roadsideCars(b){
   const world=b.region
   const near=b.size/2+7
@@ -232,6 +250,7 @@ export function roadsideCars(b){
     const a=h(-1.427,0),c=h(1.427,0)
     const rate=(c-a)/2.854,bank=(h(0,.832)-h(0,-.832))/1.664
     if(Math.abs(rate)>.23||Math.abs(bank)>.113||Math.abs((a+c)*.5-y)>.063)continue
+    if(!p.timed&&boardingConflict(b,p))continue
     const yaw=Math.atan2(dx,dz)+(noise(uid,88,73)-.5)*.031
     b.cars.push([uid,k,x,Math.max(y-.042,(a+c)*.5)-.008,z,yaw,Math.atan(rate),bank])
   }

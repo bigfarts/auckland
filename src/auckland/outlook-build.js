@@ -1,3 +1,4 @@
+import {spencerTower} from './architecture-spencer.js'
 import {sentinelTower} from './architecture-sentinel.js'
 import {parkingBay,bayWall} from './architecture-open-bays.js'
 import {bayRoof} from './architecture-parking-cover.js'
@@ -58,6 +59,7 @@ import {rooftop} from './architecture-rooftop.js'
 import {portStructure} from './architecture-port.js'
 import {railFronts} from './architecture-porters.js'
 import {distantGarden} from './vegetation-glasshouse-distance.js'
+import {ostendClub} from './architecture-ostend.js'
 import {oldStages,oldTram,stageShell} from './architecture-bandstands-shell.js'
 import {bandSite} from './architecture-bandstands-plan.js'
 import {bandShell} from './vegetation-rotunda-plan.js'
@@ -75,7 +77,7 @@ import {signature} from './architecture-signature.js'
 import {profile,bays} from './architecture-elevation.js'
 import {apartmentProfile} from './architecture-apartment-plan.js'
 import {apartmentOutlook} from './architecture-apartment-far.js'
-import {upperFloors,towerSide,separated,podiumHeight} from './architecture-towerlines.js'
+import {upperFloors,towerSide,separated,podiumHeight,towerSoffit} from './architecture-towerlines.js'
 import {clamp,pathBounds} from './world.js'
 import {streetPaint} from './architecture-home-colour.js'
 import {boatshed} from './coastal-boatsheds.js'
@@ -264,6 +266,7 @@ function building(b,s,r){
   const tint=appearanceFor(id)?.roof??surveyTone(r,s,true)??swatch
   const m={...pathBounds(path,.1,s.x,s.z),id,r,s}
   b.cell(m.x,m.z)
+  if(ostendClub(b,r))return
   const platform=bandSite(r)
   if(platform)return stageShell(b,platform)
   if(stMatthew(b,r))return
@@ -271,7 +274,7 @@ function building(b,s,r){
   if(daldyOffice(b,r))return
   if(nathanResidences(b,r))return
   if(domusApartments(b,r))return
-  if(sentinelTower(b,r))return
+  if(sentinelTower(b,r)||spencerTower(b,r))return
   if(loxleyApartments(b,r))return
   if(northbridgeApartments(b,r)||gardenBuildings(b,r))return
   if(koAwatea(b,r))return
@@ -401,7 +404,9 @@ function building(b,s,r){
     if(skin.style)fascia(b,e,base+h,skin,p.body,p.trim,false)
   }
   const layers=!museum&&levels.length?upperFloors(s,p,wall,levels):[]
-  for(const {ring,walls,start,h,rows} of layers){
+  for(const layer of layers){
+    towerSoffit(b,layer,base)
+    const {ring,walls,start,h,rows}=layer
     for(const e of walls){
       const q=towerSide(p,e)
       b.wall(e,base,start,h,q,q.form,rows,start-.047)

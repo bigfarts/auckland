@@ -8,6 +8,7 @@ import {infieldPlans,infieldContext} from './architecture-infield-data.js'
 import {vicinityStamp} from './architecture-passage-stamp.js'
 import {restorePathCrowns} from './architecture-path-crowns.js'
 import {openVictoria} from './architecture-victoria.js'
+import {previousTerrace} from './architecture-compact-terraces.js'
 import {pitchPlans} from './architecture-pitch-data.js'
 import {routePlans} from './architecture-route-data.js'
 import {venuePlans} from './architecture-venue-data.js'
@@ -54,22 +55,32 @@ export function openFields(i,j,objects){
   openMapped(objects,commonsPlans[key],true)
   openMapped(objects,venuePlans[key],false)
   openMapped(objects,routePlans[key],false)
-  openMapped(objects,pitchPlans[key],false)
+  openMapped(objects,pitchPlans[key],false,key)
   if(i===0&&j===-2&&objects.r&&objects.d){
     replaceDaldy(objects.b,objects.r,objects.l)
     open(objects,daldyLinks)
   }
 }
 
-function openMapped(objects,page,checkedAddresses){
+function openMapped(objects,page,checkedAddresses,key){
   // Check each nearby address, plan and route before removing either
   // of two adjacent structures. Keep all address records for lookup.
   if(page&&objects.d&&objects.r){
+    // A refined witness outline changes two proofs at once. Recover
+    // the survey-time ring only for that exact signed replacement.
+    let contextRows=objects.b
+    if(key)for(const entry of page){
+      const k=objects.b.findIndex(r=>r[0]===entry[7])
+      const original=k>=0&&previousTerrace(key,objects.b[k])
+      if(!original)continue
+      if(contextRows===objects.b)contextRows=objects.b.slice()
+      contextRows[k]=original
+    }
     const checked=page.filter(([id,,,,,,,,,context])=>{
       const r=objects.b.find(q=>q[0]===id)
-      return r&&vicinityStamp(objects,[r],3)===context
+      return r&&vicinityStamp({...objects,b:contextRows},[r],3)===context
     })
-    open(objects,checked,checkedAddresses)
+    open(objects,checked,checkedAddresses,contextRows)
   }
 }
 
@@ -124,7 +135,7 @@ function openPlazas(i,j,objects){
   }
 }
 
-function open(objects,page,checkedAddresses=false){
+function open(objects,page,checkedAddresses=false,witnessRows=objects.b){
   if(!page)return
   for(const [id,stamp,kind,way,digest,source=7,signature,witness,proof] of page){
     const index=objects.b.findIndex(r=>r[0]===id)
@@ -137,7 +148,7 @@ function open(objects,page,checkedAddresses=false){
     if(!checkedAddresses&&objects.d?.some(([x,z])=>within(r[1],x,z,.1)))continue
     // An open field can be well away from the next standing roof.
     // Require the same separate building used to verify survey coverage.
-    if(witness&&!objects.b.some(q=>q[0]===witness&&structureStamp(q)===proof))continue
+    if(witness&&!witnessRows.some(q=>q[0]===witness&&structureStamp(q)===proof))continue
     const matched=way?objects.r?.some(q=>q[0]===way&&laneStamp(q)===digest):
       objects.a?.some(q=>surfaceStamp(q,source)===digest)
     if(matched)objects.b.splice(index,1)

@@ -11,14 +11,42 @@ import {regionalSpread,surveyedLean} from '../src/auckland/vegetation-spread.js'
 import {amendedCanopy} from '../src/auckland/canopy-changes.js'
 import {forest} from '../src/auckland/outlook-build.js'
 import {loadChanges,treePage} from '../scripts/auckland/canopy-tables.mjs'
-import {raster,safe} from '../scripts/auckland/vegetation-lean-profile.mjs'
+import {raster,safe,candidates} from '../scripts/auckland/vegetation-lean-profile.mjs'
+
+// The observed footprint is well to the other side of the registered
+// stem. A direct change or a simple cap around the origin overshoots.
+// Retain legal steps along the displacement and keep earlier legal
+// choices in their original order, separate from the fallback.
+const stemCase={h:12,dx:1.25,dz:0}
+for(const x of [-3.5,-2.5,-1.25]){
+  const [first,retry]=candidates(stemCase,{x,z:0},{x:0,z:0})
+  if(x===-3.5)assert.equal(first.length,0)
+  if(x===-2.5)assert.deepEqual(first,[[-.5,0],[-.75,0]])
+  if(x===-1.25)assert.equal(retry.length,0)
+  else assert(retry.some(([u,v])=>u<0&&v===0))
+  const seen=new Set()
+  for(const [u,v] of [...first,...retry]){
+    assert(Number.isInteger(4*u)&&Number.isInteger(4*v))
+    assert(Math.hypot(u,v)<=.1245*stemCase.h)
+    const change=Math.hypot(u-stemCase.dx,v-stemCase.dz)
+    assert(change>=.5&&change<=2)
+    seen.add(u+','+v)
+  }
+  assert.equal(seen.size,first.length+retry.length)
+}
+
+// At 12.8 m, rounding a diagonal shift to [1.25, 1] still exceeds
+// the limit by 7 mm. The inner [1, 1] alternative remains legal.
+const diagonal={h:12.8,dx:0,dz:0}
+const [inside]=candidates(diagonal,{x:2,z:2},{x:0,z:0})
+assert.deepEqual(inside,[[1,1]])
 
 const {area,world}=district(),changes=loadChanges(),pages=Object.keys(leanPages)
 const review=process.argv.indexOf('--controls')
 const output=review>0?openSync(process.argv[review+1],'w'):undefined
 const all=output!==undefined||process.argv.includes('--all')
 let total=0,walk=0,regional=0,adjust=0
-const sample=new Set(['9_10',pages[0],pages[45],pages[80],pages[130]])
+const sample=new Set(['9_10','-3_-6','8_2',pages[0],pages[45],pages[80],pages[130]])
 for(const id of pages.sort((a,b)=>{
   const [x,z]=a.split('_').map(Number),[u,v]=b.split('_').map(Number)
   return z-v||x-u
@@ -71,6 +99,7 @@ for(const id of pages.sort((a,b)=>{
       for(let k=0;k<26;k++)if(k!==4&&k!==6)assert.equal(b[k],a[k],label+' field '+k)
       assert.ok(Math.abs(next.dx-dx)+Math.abs(next.dz-dz)<.001,label+' lean')
       assert.ok(Math.hypot(dx,dz)<=next.h*.125,label+' stem')
+      assert.ok(Math.hypot(t.dx-dx,t.dz-dz)<=2.00001,label+' walking displacement')
       assert.ok(safe(site,next,a,b,form),label+' clearance')
       adjust=Math.max(adjust,Math.hypot(t.dx-dx,t.dz-dz)*1.08/t.h)
       if(level===0){
@@ -91,7 +120,7 @@ for(const id of pages.sort((a,b)=>{
   }
 }
 if(output!==undefined)closeSync(output)
-assert.equal(total,229)
+assert.equal(total,236)
 assert.equal(regional,total)
 assert.ok(walk>9&&(!all||walk===3*total))
 assert.ok(adjust<.2)

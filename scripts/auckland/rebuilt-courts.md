@@ -1,15 +1,15 @@
 # Shared pavement at rebuilt homes
 
-Thirty-one of the 78 [replacement sites](rebuilt.md) in this review had
+Thirty-two of the 79 [replacement sites](rebuilt.md) in this review had
 clearly identifiable shared drives, courts or entrance walks missing from
-the ground layer. They contain 121 mapped building ways and two inferred
-plans at Ayr Road. Some represent several dwellings. The 59 measured
-quadrilaterals cover 2,043 m² on 27 sheets, including about 1,987 m²
+the ground layer. They contain 121 mapped building ways and seven
+inferred plans at Ayr and Rogers Roads. Some represent several dwellings.
+The 69 measured quadrilaterals cover 2,175 m² on 28 sheets, about 2,077 m²
 outside existing approaches and mapped routes. Area is the union on
 each site, subtracting those routes at their modelled widths. It is an
 estimate of additional surface.
 
-At the time of measurement 21 modelled stair ends fell inside those
+At the time of measurement 26 modelled stair ends fell inside those
 surfaces. This count depends on inferred door positions and does not
 establish independent access to every dwelling. Current steps, footways,
 fences, gates, kerbs, driveways and vehicles keep their own placement and
@@ -47,18 +47,19 @@ estimates. Short grass or a parked vehicle can obscure the true material.
    registrations. Check the original 60 cm cells for low colour spread,
    sufficient brightness and green contamination. Require at least 90%
    neutral samples, no strong green, mean brightness at least 130 and a
-   90th percentile over 155. There were 5,661 distinct colour cells in the
+   90th percentile over 155. There were 6,029 distinct colour cells in the
    retained shapes. The same imagery was used to select and check them.
-3. The 1 m height checks count 2,040 of 2,042 cells within −28 to +42 cm
-   of the ground. The other two lie at opposite edges of the Orchard Street
+3. On the 31 sites using the 1 m surface raster alone, 2,040 of 2,042
+   cells lie within −28 to +42 cm of the terrain. The two remaining
+   cells lie at opposite edges of the Orchard Street
    drive, within 28 cm of the boundary and below 68 cm. The limit for such
    mixed cells is 4% per shape within 30 cm of the edge and below 75 cm.
    Reject adjacent ground cells differing by 30 cm or more.
-4. [Check](register-rebuilt-courts.mjs) 39,141 terrain samples including
+4. [Check](register-rebuilt-courts.mjs) 42,352 terrain samples including
    all sides and corners against active buildings, cut banks, grades,
    mapped zones, bridges and the actual kerb footprint. Trace each strip
    in both directions through live pedestrian collision and floor queries.
-   The accepted courses contain 14,628 samples with a maximum rise of
+   The accepted courses contain 16,230 samples with a maximum rise of
    15 cm between points. One walk at Don Oliver Lane uses the clear side
    of existing stair rails. The other checks follow the long centreline.
    A clear strip does not guarantee an unbroken walk to a public street.
@@ -74,6 +75,44 @@ successive rows of homes, overlapping the 2.87 m mapped driveway
 1424760524. They contribute 88 m² beyond the existing drive. The 299
 colour samples and 112 ground samples on these shoulders show no green
 or elevated areas. No additional crossing or route is implied.
+
+## The shared drive at 16 Rogers Road
+
+Ten quadrilaterals at the [five rebuilt homes](rebuilt.md#five-homes-facing-the-shared-drive-at-16-rogers-road)
+follow the pale pavement on both sides of way 1567833441. They add
+90.2 m² beyond the mapped 2.87 m lane. At the street end the 75 mm
+aerial shows a small green notch before the first entrance. The surface
+stops there and widens at the stair. The viewer test checks this gap
+and a continuous strip from all five modelled stairs to the lane. The
+image shows grass on the public berm at the photographed date. This
+pass leaves the existing OSM crossing and modelled street footpath in
+place. The latter runs about 1.9 m closer to the road than the visible
+path. Shade under the eaves and a vehicle limit confidence in the exact
+surface edges and finish.
+
+All 368 sampled colour cells at this site pass the same checks as the
+other sites. The 1 m surface raster has 50 elevated cells among the 135
+ground positions, including cells where a roof covers the pavement.
+The `pulses` entry uses the [2024 classified points](https://doi.org/10.5069/G9HH6H8T)
+from [tile BB32_1427](https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BB32_2024_1000_1427.laz)
+to check the ground separately. Every cell has a classified ground
+return within 72 cm, three within 98 cm, and a median height across
+the nearest three within 6 cm of the terrain. These observations
+verify the presence of ground under higher returns. They cannot
+determine the paving material or a right of passage.
+
+For each quadrilateral the stored values give the cell count, elevated
+count, number of ground returns inside, maximum first and third ground
+distances and maximum absolute median height error. The last three
+are rounded up to centimetres. Require at least three ground returns
+per square metre on average and limits of 80, 100 and 15 cm respectively.
+The check binds the measurements to the point cloud digest, local terrain
+and surface cells, sheet, owners and exact paving. The 31 other sites
+still use the surface raster limits above. To remeasure from the original
+tile install laspy with lazrs and append `--laz "$LAZ"` to the replay
+command below. Without this option, replay checks the stored observations
+against the current geometry and rasters.
+
 
 ## Replay
 

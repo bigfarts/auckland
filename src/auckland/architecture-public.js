@@ -4,7 +4,7 @@ import {corners,edges,fascia} from './roofs.js'
 import {bridgeClearances} from './archive.js'
 import {retailWalk} from './architecture-walk.js'
 import {landmark} from './architecture-landmarks.js'
-import {upperFloors} from './architecture-towerlines.js'
+import {upperFloors,towerSoffit} from './architecture-towerlines.js'
 import {hallRoof} from './architecture-podium.js'
 import {rooftop} from './architecture-rooftop.js'
 import {profile} from './architecture-elevation.js'
@@ -223,6 +223,7 @@ export function publicBuilding(b,m,outline,lines,low){
   }
   const layers=upperFloors(s,profileData,p.height,r[10]||[])
   for(const layer of layers){
+    towerSoffit(b,layer,low)
     for(const [i,e] of layer.walls.entries())high(b,m,p,e,low,layer,i)
     hallRoof(b,m,layer.ring,[],layer.walls,low+layer.h,low+layer.h,0,colour,layer.h)
   }

@@ -32,35 +32,58 @@ vertices on the sparsest model.
 
 Three fifths of the metre cells propose a correction using the difference
 in footprint centroids. Test a small neighbourhood of quarter-metre
-offsets with a maximum change of 2 m and a lean limit of 12.45% of
-height. Require better footprint and height agreement on the near and
-middle models. Allow a small tolerance on the distant model. A separate
-fifth of the cells screens for regressions. Use the final fifth only
-for reporting. Verify street, path, wall and roof clearances in all
-three block sizes. Retain the existing geometry if any check fails.
+offsets with a maximum walking change of 2 m and a lean limit of
+12.45% of height. Require better footprint and height agreement on
+the near and middle models. Allow a small tolerance on the distant
+model. A separate fifth of the cells screens for regressions. Use the
+final fifth only for reporting. Verify street, path, wall and roof
+clearances in all three block sizes. Retain the existing geometry if
+any check fails.
+
+An upper crown can favour the opposite side of the trunk even after
+limiting its lean. A proposed change can then exceed 2 m. If the
+original neighbourhood produced no passing score, try 0.75, 1.25,
+1.625 and 1.875 m along those oversized displacements. Quantize again
+on the same grid. Discard duplicates and changes over 2 m relative to
+either the walking stem or the original AKV2 offset. Those offsets
+sometimes differ because the walking model already fits local
+clearance. Apply the same tests to each alternative. Skip addresses
+already measured in [the roof survey](garage-roofs.md).
 
 ## Results
 
-The run matched 2,280 windows and accepted 229 isolated crowns on 165
-sheets. Of those, 142 were within 48 m of a named street, covering 137
-different names. On the reserved cells, the overlap is intersection
-over union. Height error is the mean absolute difference on occupied
-cells common to both footprints.
+Of 2,280 paired windows, 1,042 reached the fit. Twelve had shortened
+alternatives but no original candidate in range. Four of those passed.
+Another three passed after the original candidates failed. All 229
+previously selected records were preserved. This brings the total to
+236 isolated crowns on 168 sheets. Of those, 149 were within 48 m of
+a named street, covering 143 different names.
+
+On the reserved cells, the overlap is intersection over union. Height
+error is the mean absolute difference on occupied cells common to both
+footprints.
 
 | Walking mesh | Original overlap | Fitted overlap | Original height error | Fitted height error |
 |---|---:|---:|---:|---:|
-| Near | 0.643 | 0.694 | 1.64 m | 1.48 m |
-| Middle | 0.642 | 0.693 | 1.67 m | 1.54 m |
-| Distant | 0.630 | 0.677 | 1.79 m | 1.63 m |
+| Near | 0.642 | 0.693 | 1.64 m | 1.48 m |
+| Middle | 0.641 | 0.693 | 1.68 m | 1.54 m |
+| Distant | 0.628 | 0.675 | 1.79 m | 1.63 m |
+
+All seven additional crowns improved reserved overlap on each mesh.
+Their pooled near overlap rose from 0.601 to 0.662 and height error
+fell from 1.71 to 1.41 m. The greatest change to a walking obstacle
+in this group was 15.5 cm.
 
 Two checks used observations outside the fitting loop. Where the 60 cm
 orthophoto was available, the cells added to the near footprint were
-greener on average than those removed in 134 of 223 comparisons.
-This is a weak check because lawns, shadow and overhanging branches can
-all affect the colour. With classified high-vegetation first echoes
-from 14 available LAZ tiles, pooled overlap rose from 0.540 to 0.573
-and height error fell from 1.65 m to 1.50 m. Overlap improved for
-13 of those 14 trees. On BB32_1843 it fell from 0.385 to 0.374.
+greener on average than those removed in 140 of 230 comparisons,
+including six of the seven additions. This is a weak check because
+lawns, shadow and overhanging branches can all affect the colour.
+With classified high-vegetation first echoes from 14 available LAZ
+tiles, pooled overlap rose from 0.526 to 0.558 and height error fell
+from 1.65 m to 1.50 m. Overlap improved for 14 of 15 trees. On
+BB32_1843 it fell from 0.385 to 0.374. Only one addition had this
+control, on BB32_0632, where overlap rose from 0.394 to 0.412.
 ALTO, the elevation grids and the raw points share a LiDAR survey.
 These comparisons measure agreement with that survey. They cannot
 establish the actual inclination of the trunk or changes since capture.

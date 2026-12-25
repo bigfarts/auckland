@@ -1,12 +1,16 @@
 // The registered surface is an underlay. Missing context must reject a
 // whole development, while reordering the archived records must be harmless.
 import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {district} from './district.mjs'
 import {raw} from './terrace-rays.mjs'
 import {District} from '../src/auckland/batch.js'
 import {unpackSheet} from '../src/auckland/archive.js'
 import {sealDistance} from '../src/auckland/road-footprint.js'
+import {pathBounds} from '../src/auckland/world.js'
+import {frontage} from '../src/auckland/architecture-front.js'
+import {stepPlan} from '../src/auckland/architecture-steps.js'
 import {accessPaths} from '../src/auckland/streetscape-access.js'
 import {vergeLanes} from '../src/auckland/streetscape-verge.js'
 import {nearSegment,within} from '../src/auckland/world-math.js'
@@ -57,7 +61,7 @@ for(const [key,page] of Object.entries(pages)){
     }
   }
 }
-assert.deepEqual([checked,plans.length,houses,parts],[31,31,123,59])
+assert.deepEqual([checked,plans.length,houses,parts],[32,32,128,69])
 
 // At a join the entire gap must disappear while the original road,
 // private walk or sidewalk still supplies its own geometry and finish.
@@ -106,6 +110,48 @@ for(const id of [-1149286845,-708699813603,-708699806428]){
   const changed={...ayr,b:ayr.b.filter(r=>r[0]!==id)}
   assert(!rebuiltCourts(changed).some(q=>q.id===-1149286844),id)
 }
+
+// The five Rogers Road stair landings must reach the lane without
+// crossing lawn. Retain the observed notch before the first doorway.
+const rogers=get('10_15')
+const row=plans.find(q=>q.street==='Rogers Road')
+assert.deepEqual(plans.filter(q=>q.pulses),[row])
+const {pulses:{source,grid,checks,stamp:receipt}}=row
+const identity=JSON.stringify([row.sheet,row.owners,row.paving,source,grid,checks])
+assert.equal(createHash('sha256').update(identity).digest('hex'),receipt)
+assert.equal(checks.length,row.paving.length)
+const paving=rebuiltCourts(rogers).filter(q=>q.id===row.owners[0])
+assert.equal(paving.length,row.paving.length)
+const driveway=rogers.r.find(r=>r[0]===1567833441)
+assert.deepEqual(driveway.slice(1,3),[21,287])
+const covered=(x,z)=>paving.some(q=>within(q.p,x,z))
+const leg=driveway[7].map(t=>t*.05)
+assert.equal(leg.length,4)
+const movedLane=rogers.r.map(r=>r===driveway?[r[0],21,302,...r.slice(3)]:r)
+assert(!rebuiltCourts({...rogers,r:movedLane}).some(q=>q.id===row.owners[0]))
+for(const id of row.owners){
+  const absent={...rogers,b:rogers.b.filter(r=>r[0]!==id)}
+  assert(!rebuiltCourts(absent).some(q=>q.id===row.owners[0]))
+  const plan=rogers.b.find(r=>r[0]===id)
+  const {x,z}=pathBounds(plan[1],.1,rogers.x,rogers.z)
+  area(x,z,140)
+  const b=new District(world,x-.01,z-.01,.02,0,1)
+  const house=[...world.houses(x,z,.1)].find(m=>m.id===id)
+  const st=stepPlan(world,house,frontage(b,house))
+  const {cx,cz,nx,nz}=st.e,toe=st.depth+st.count*st.run
+  for(const shift of [-.25,0,.25]){
+    for(let i=0;i<29;i++){
+      const u=cx+nz*(st.x+shift)+nx*(toe+.1*i)-rogers.x
+      const v=cz-nx*(st.x+shift)+nz*(toe+.1*i)-rogers.z
+      const inLane=nearSegment(u,v,...leg)<1.435**2
+      if(!i)assert(!inLane)
+      assert(covered(u,v)||inLane,id)
+    }
+  }
+}
+const notch=(u,v)=>covered(731.75+.924795*u-.380465*v,1053-.380465*u-.924795*v)
+assert(notch(-44,23.05)&&!notch(-44,23.7))
+assert(notch(-41.4,24.3)&&!notch(-45.7,23.05))
 
 // The two Alexander Avenue registrations are independent. A change on
 // the first site must suppress both pieces there and preserve the second.

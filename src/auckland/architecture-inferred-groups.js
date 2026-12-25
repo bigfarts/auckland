@@ -5,10 +5,12 @@ import {pitchStamp} from './architecture-hips.js'
 import {structureStamp} from './architecture-plan-stamp.js'
 import {vicinityStamp} from './architecture-passage-stamp.js'
 import {inferredGroups} from './architecture-inferred-groups-data.js'
+import {installAdditions} from './architecture-renewed.js'
 
 export function resolveInferred(i,j,objects,hasRoof){
   const page=inferredGroups[i+'_'+j]
-  if(!page||!objects.r||!objects.d)return
+  if(!objects.r||!objects.d)return
+  if(!page)return installAdditions(i,j,objects)
   const plans=objects.b
   // Validate against the original inventory, including other candidate
   // groups on the sheet. Never hand a mutable survey row to the renderer.
@@ -31,6 +33,9 @@ export function resolveInferred(i,j,objects,hasRoof){
     })
     updates.push([plans.indexOf(r),near])
   }
+  // Both corrections use the same pre-edit surroundings. Append new
+  // sites before the sibling rows without disturbing the original slots.
+  installAdditions(i,j,objects,updates)
   for(const [slot,group] of updates){
     plans[slot]=group[0]
     for(let n=1;n<group.length;n++)plans.push(group[n])

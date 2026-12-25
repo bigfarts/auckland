@@ -1,3 +1,4 @@
+import {spencerTower} from './architecture-spencer.js'
 import {sentinelTower} from './architecture-sentinel.js'
 import {courtCanopy} from './architecture-court-returns.js'
 import {grandstand} from './architecture-grandstand.js'
@@ -109,7 +110,7 @@ function building(b,m){
   if(daldyOffice(b,r))return
   if(nathanResidences(b,r))return
   if(domusApartments(b,r))return
-  if(sentinelTower(b,r))return
+  if(sentinelTower(b,r)||spencerTower(b,r))return
   if(loxleyApartments(b,r))return
   if(northbridgeApartments(b,r)||gardenBuildings(b,r))return
   if(koAwatea(b,r))return

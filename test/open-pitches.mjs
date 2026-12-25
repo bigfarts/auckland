@@ -6,6 +6,7 @@ import {district} from './district.mjs'
 import {verifyRanges} from './open-paving-probes.mjs'
 import bowls from '../scripts/auckland/open-pitches.json' with {type:'json'}
 import tennis from '../scripts/auckland/tennis-pitches.json' with {type:'json'}
+import {previousTerrace} from '../src/auckland/architecture-compact-terraces.js'
 import {pitchPlans,pitchRanges} from '../src/auckland/architecture-pitch-data.js'
 import {openFields,surfaceStamp} from '../src/auckland/architecture-paving.js'
 import {structureStamp} from '../src/auckland/architecture-plan-stamp.js'
@@ -47,7 +48,7 @@ for(const [key,page] of Object.entries(pitchPlans)){
     assert.deepEqual(prior.slice(3),signature)
     assert.equal(structureStamp(prior),stamp)
     assert.equal(vicinityStamp(original,[prior],3),context)
-    assert(s.b.some(r=>r[0]===witness&&structureStamp(r)===proof))
+    assert(s.b.some(r=>r[0]===witness&&structureStamp(previousTerrace(key,r)??r)===proof))
     assert.deepEqual([witness,proof],record.witness)
     assert.deepEqual(s.d,original.d)
     assert(!s.d.some(([x,z])=>within(prior[1],x,z,.1)))

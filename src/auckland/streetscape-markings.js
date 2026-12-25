@@ -622,9 +622,10 @@ function busBay(g,q,w){
   const side=nx*tz-nz*tx
   // Width starts at the kerb face. The existing lead-in is already
   // inset over the channel. Keep separated cycleway islands independent.
-  const inset=.318,island=road.name==='Karangahape Road'
+  const [start=0,finish=15,inset=.318,span]=q.board?.paint??[]
+  const island=road.name==='Karangahape Road'
   const left=(island?-6.51:-road.half+inset)*side
-  const width=island?2.5:2.5-(inset-.044)
+  const width=span??(island?2.5:2.5-(inset-.044))
   const px=q.kerbX-nx*inset,pz=q.kerbZ-nz*inset
   const begin=kerbSpan(w,px,pz,tx,tz,7.5,-9)
   const end=kerbSpan(w,px,pz,tx,tz,7.5,30)
@@ -636,7 +637,7 @@ function busBay(g,q,w){
     const gap=sealDistance(w,px-tx*d,pz-tz*d,2.42)
     return gap<-.126&&gap>-2.176
   }
-  const head=begin<=0||full(0)?0:begin,tail=end>=15||full(15)?15:end
+  const head=begin<=start||full(start)?start:begin,tail=end>=finish||full(finish)?finish:end
   if(tail-head<8.38)return
   const mid=(head+tail)*.5
   g.save();orient(g,x,z,tx,tz)
@@ -659,8 +660,10 @@ function busBay(g,q,w){
   // Leave 300 mm on the channel side for the kerb to taper in,
   // and 200 mm beside the traffic stripe.
   const centre=(width*.5+.05)*side,label=width-.5
-  letters(g,'BUS',yellow,centre,mid-.801,label*.8,1.27)
-  letters(g,'STOP',yellow,centre,mid+.767,label,1.27)
+  if(q.board?.letters!==false){
+    letters(g,'BUS',yellow,centre,mid-.801,label*.8,1.27)
+    letters(g,'STOP',yellow,centre,mid+.767,label,1.27)
+  }
   g.restore()
 }
 

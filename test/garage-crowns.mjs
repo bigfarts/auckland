@@ -11,7 +11,7 @@ import {outlook} from '../src/auckland/outlook-build.js'
 import {touchesFurniture} from '../src/auckland/vegetation-furniture.js'
 import {sealDistance} from '../src/auckland/road-footprint.js'
 import {archived} from '../scripts/auckland/roof-halls-mesh.mjs'
-import {safe} from '../scripts/auckland/vegetation-lean-profile.mjs'
+import {safe,raster} from '../scripts/auckland/vegetation-lean-profile.mjs'
 
 const {area,world}=district(),pages=new Map()
 function regional(x,z){
@@ -40,7 +40,7 @@ function find(x,z,level){
   assert.equal(hits.length,1,'Unexpected base '+[x,z,level])
   return [site,hits[0]]
 }
-for(const [u,v,h,rx,rz,y,x,z] of roofCrowns){
+for(const [u,v,h,rx,rz,y,x,z,habit] of roofCrowns){
   const far=regional(x,z)
   assert(Math.abs(far.h-h)<=.126)
   assert(Math.hypot(far.dx+x-u,far.dz+z-v)<.061)
@@ -53,6 +53,22 @@ for(const [u,v,h,rx,rz,y,x,z] of roofCrowns){
     assert(Math.hypot(t.dx+x-u,t.dz+z-v)<.04)
     assert.equal(t.rx,rx)
     assert.equal(t.rz,rz)
+    assert.equal(t.form,habit)
+    if(habit==='broad'&&Math.hypot(u-x,v-z)>.16*h){
+      assert(t.raised)
+      const tree=fittedTree(site,t)
+      const [{form,data}]=treePacket([tree],2)
+      assert(safe(site,tree,data,data,form))
+      let sumX=0,sumZ=0,n=0
+      for(const [i,height] of raster(form,data,level).entries()){
+        if(height<=h*.405)continue
+        sumX+=i%33-16
+        sumZ+=Math.floor(i/33)-16
+        n++
+      }
+      const offset=Math.hypot(sumX/n+x-u,sumZ/n+z-v)
+      assert(offset<.8,'Missed upper crown '+[x,z,level,offset])
+    }
   }
 }
 

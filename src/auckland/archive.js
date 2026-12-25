@@ -1,3 +1,4 @@
+import {spencer} from './architecture-spencer-plan.js'
 import {sentinel} from './architecture-takapuna-plan.js'
 import {gardens} from './architecture-kowhai-plan.js'
 import {readLocal} from './local-survey.js'
@@ -14,6 +15,7 @@ import {bandstandApproach} from './architecture-bandstands-plan.js'
 import {terraceWalks} from './streetscape-terrace-walks.js'
 import {fitReservePaths} from './stokes-levels.js'
 import {taggedSides} from './streetscape-tags.js'
+import {registerRoadNames,registerGuideNames} from './streetscape-road-register.js'
 import {measuredWalks} from './streetscape-measured-walks.js'
 import {privateSlips} from './coastal-boatshed-plan.js'
 import {medianWalks} from './streetscape-medians.js'
@@ -168,7 +170,9 @@ export async function orthoPage(i,j,fine=false){
   return createImageBitmap(blob)
 }
 export async function readIndex(id){
-  return JSON.parse(text.decode(await payload(id)))
+  const data=JSON.parse(text.decode(await payload(id)))
+  if(id==='guide')registerGuideNames(data)
+  return data
 }
 // Supplemental roof planes stay compressed on disk and binary in worker
 // messages. Parse locally to avoid cloning tens of thousands of objects.
@@ -194,6 +198,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   const plants=raw.subarray(pos+225000,pos+225000+trees)
   if(pos+225000+trees+count!==raw.length||trees%9)throw Error('Incomplete survey sheet')
   const objects=JSON.parse(text.decode(raw.subarray(raw.length-count)))
+  registerRoadNames(objects,keyOf(i,j))
   objects.l=outdoorWalls(i,j,objects.l)
   laneRail(i,j,objects)
   addPoles(objects,distribution[keyOf(i,j)])
@@ -293,6 +298,9 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   addSlabs(i,j,objects)
   if(i===1&&j===-2)applyAchilles(objects.b)
   if(i===1&&j===-1)objects.b=objects.b.flatMap(r=>r[0]===skyWorld?splitBledisloe(r):[r])
+  // Verify the original school inventory before independent housing
+  // replacements on the same sheet.
+  if(i===10&&j===15)registerRewa(objects)
   installRebuilt(i,j,objects,!!roofData)
   resolveInferred(i,j,objects,!!roofData)
   retireInference(i,j,objects,!!roofData)
@@ -303,10 +311,10 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   }
   if(i===-1&&j===-5)replaceDepot(kawana,objects)
   if(i===-12&&j===-10)registerRiverhead(objects)
-  if(i===10&&j===15)registerRewa(objects)
   if(i===-1&&j===0)registerDomus(objects)
   if(i===1&&j===-7){
     sentinel.replace(objects)
+    spencer.replace(objects)
     // The adjacent pedestrian roofs need the full corrected host.
     applyPavilions(i,j,objects)
   }

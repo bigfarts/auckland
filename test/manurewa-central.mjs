@@ -23,7 +23,8 @@ const read=name=>gunzipSync(Buffer.from(readFileSync(
 const raw=read('sheets'),page=read('outlook')
 const original=()=>JSON.parse(raw.subarray(-raw.readUInt32LE(16)))
 for(const sheet of [s,unpackSheet(raw),unpackSheet(raw,true)]){
-  assert.equal(sheet.b.length,1988)
+  // The Rogers Road replacement adds one dwelling on this same sheet.
+  assert.equal(sheet.b.length,1989)
   assert.deepEqual(sheet.b.filter(rewaBlock),rewaBlocks.map(q=>q.row))
   for(const r of rewaBlocks)assert.equal(sheet.b.filter(row=>row[0]===r.id).length,1)
   for(const [id] of schoolSource)if(id>0)assert(!sheet.b.some(r=>r[0]===id))

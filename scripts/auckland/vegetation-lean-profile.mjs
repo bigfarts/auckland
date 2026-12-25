@@ -62,3 +62,36 @@ export function safe(site,t,before,a,form){
   }
   return roofOverlap(t,a,field,houses)<.0001
 }
+
+// Add the difference between observed and rendered centroids. Vary
+// the amount and sample a small neighbourhood on the 25 cm grid.
+export function candidates(t,m,prior){
+  const dx=m.x-prior.x,dz=m.z-prior.z
+  const cap=t.h*.1245
+  const shifts=new Set(),shorter=new Set()
+  function propose(x,z,output){
+    const limit=Math.max(1,Math.hypot(x,z)/cap)
+    let a=Math.round(x*4/limit),b=Math.round(z*4/limit)
+    if(Math.hypot(a,b)>cap*4){
+      if(Math.abs(a)>Math.abs(b))a-=Math.sign(a)
+      else b-=Math.sign(b)
+    }
+    const u=a*.25-t.dx,v=b*.25-t.dz,delta=Math.hypot(u,v)
+    if(delta>2){
+      // A crown can favour the opposite side of the trunk. Test a
+      // shorter part of the same move, on the same quarter-metre grid.
+      if(output===shifts)for(const step of [.75,1.25,1.625,1.875])
+        propose(t.dx+u*step/delta,t.dz+v*step/delta,shorter)
+    }else if(delta>=.5){
+      // Rounding both axes up on a diagonal can leave a small excess
+      // even after the one-cell correction above.
+      if(Math.hypot(a,b)<=cap*4)output.add([a,b].join(','))
+    }
+  }
+  for(const [s,u,v] of [[.68,0,0],[1,0,0],[1.25,0,0],[1,.4,0],[1,-.4,0],[1,0,.4],[1,0,-.4]])
+    propose(t.dx+dx*s+u,t.dz+dz*s+v,shifts)
+  // Give the original neighbourhood priority. Earlier accepted
+  // fits never compete with this second set of alternatives.
+  for(const s of shifts)shorter.delete(s)
+  return [shifts,shorter].map(set=>[...set].map(s=>s.split(',').map(n=>n*.25)))
+}

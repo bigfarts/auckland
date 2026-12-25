@@ -8,8 +8,8 @@ import {markings} from '../src/auckland/streetscape-markings.js'
 
 const {area,world}=district()
 const close=(a,b)=>assert(Math.abs(a-b)<1e-7,a+' differs from '+b)
-let boxes=0,trimmed=0,links=0
-for(const [x,z] of [[-426,-460],[-347,-257],[-306,-20],[-140,179],[417,-52],[3295,430]]){
+let boxes=0,trimmed=0,links=0,fitted=0
+for(const [x,z] of [[-426,-460],[-347,-257],[-306,-20],[-140,179],[417,-52],[3295,430],[14212,13481]]){
   area(x,z)
   const b=new District(world,Math.floor(x/120)*120,Math.floor(z/120)*120,120,0,1)
   const stack=[]
@@ -37,6 +37,11 @@ for(const [x,z] of [[-426,-460],[-347,-257],[-306,-20],[-140,179],[417,-52],[329
         close(dash[0],width+step);close(dash[last],width+step)
         for(let i=1;i<last;i++)close(dash[i],step)
         close(span,(last+1)*step)
+        if(x===14212&&Math.abs(h+.68)<1e-7){
+          close(t,14.17)
+          close(width,2.27)
+          fitted++
+        }
         box={h,t,start:h}
         boxes++
         if(span<14.99)trimmed++
@@ -57,4 +62,5 @@ for(const [x,z] of [[-426,-460],[-347,-257],[-306,-20],[-140,179],[417,-52],[329
   close(g.lineDashOffset,0)
 }
 assert(boxes>=4&&trimmed&&links)
+assert.equal(fitted,1)
 console.log('Bus stop paint',{boxes,trimmed,links})

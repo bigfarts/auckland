@@ -240,6 +240,8 @@ https://kartaview.org/details/3590517/137
 https://www.openstreetmap.org/way/44673207
 https://doi.org/10.5069/G9HH6H8T
 
+Flat Bush. Roof separations, additional homes and Hikuawa Road stop 6901 in scripts/auckland/inferred-groups.md and scripts/auckland/survey-additions.md use Auckland 2024 LiDAR BB32_0630 and BB32_0633 © Regional Software Holdings Limited, Woolpert, Ministry for the Environment and LINZ, Auckland Council 2024–25 urban aerials, NZ Addresses © LINZ and Auckland Transport GIS and GTFS, CC BY 4.0. Roads and original map outlines © OpenStreetMap contributors, ODbL 1.0. Individual wall and opening details are estimates.
+
 Flat Bush, Ballyholey Drive, 4100745. Hip, gable, two rear flanks, transparent patio cover and apron inferred from NZ Building Outlines © Toitū Te Whenua LINZ, Auckland 2024 LiDAR BB32_0630 from Regional Software Holdings Limited, Woolpert and LINZ, and Auckland Council 2024–25 urban aerial BB32_1000_0630, CC BY 4.0. Road alignment © OpenStreetMap contributors, ODbL 1.0. No street photography. Wall finish, windows, doors, bearing posts and paving finish remain estimates. See scripts/auckland/patio-pitch.md.
 
 The open garden shelter between Tuscany Way and Rhone Avenue, Te Atatū Peninsula. NZ Building Outlines © LINZ and Auckland 2024 LiDAR, tile BA31_3533, Regional Software Holdings Limited and LINZ, CC BY 4.0. Public footway © OpenStreetMap contributors, ODbL 1.0. KartaView contributor 40982 and Grab, sequence 3590517, frames 118–120 on 22 August 2020, CC BY-SA 4.0. Adapted observations appear in src/auckland/architecture-park-shelter-plan.js, src/auckland/architecture-park-shelter.js, the survey references and scripts/auckland/park-shelters.md. Rear trim, colours and planting are estimates. No photographs are distributed.
@@ -1266,6 +1268,11 @@ https://thesentinel.co.nz/
 
 Northcroft Street to Huron Street, Takapuna
 The two open shelters and planter locations interpret Auckland Council and RSHL 2024 laser survey and Auckland Council aerial imagery BA32_1000_2705, CC BY 4.0, and pedestrian area 625058995 © OpenStreetMap contributors, ODbL 1.0. The glass, supports, landscaping and finishes are estimates. See scripts/auckland/takapuna.md for evidence and replay.
+
+Spencer on Byron, 9 Byron Avenue, Takapuna
+Auckland 2024 laser survey BA32_1000_2705 © RSHL and Auckland Council, Auckland Council aerial imagery and NZ Building Outlines © Toitū Te Whenua LINZ, CC BY 4.0. Building ways 319666781 and 625074867, swimming, tennis and access geometry © OpenStreetMap contributors, ODbL 1.0. The tower and podium fit the survey. The lobby, interiors, colours and unseen openings are estimates. Project references by Symonite and UNEX.
+https://www.symonite.co.nz/project/spencer-on-byron/
+https://unex.co.nz/blog/2023/02/23/unexs-balustrade-transformation-in-the-extensive-remediation-of-the-spencer-on-byron-hotel/
 
 Kowhai Pavilion and Quail, Northcote
 Auckland 2024 laser survey BA32_1000_2802 © RSHL and Auckland Council and NZ Building Outlines © Toitū Te Whenua LINZ, CC BY 4.0. Building ways 1105388757 and 614927766, porches 1386946267, 1386950341 and 1386953324 and Garden Walk connections © OpenStreetMap contributors, ODbL 1.0. The 2021 pavilion interprets Klein’s description and Ricky Lam’s photographs of the roof, terraces and exposed timber interior. Quail’s windows are estimates. No source photographs are distributed. See scripts/auckland/kowhai.md.

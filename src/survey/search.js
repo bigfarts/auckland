@@ -1,4 +1,5 @@
 import {readIndex} from '../auckland/archive.js'
+import {forEachStreet} from '../auckland/streetscape-road-register.js'
 import {coordinateQuery,coordinateText} from '../auckland/coordinates.js'
 
 const forms={rd:'road',ave:'avenue',st:'street',dr:'drive',tce:'terrace',pl:'place',
@@ -16,7 +17,7 @@ export function directory(names,read=readIndex){
     list.push({type,name,sub,x,z,count,streetId:id,key,full})
   }
   for(const [name,,x,z,count] of names.areas)add('suburb',name,'Auckland',x,z,count)
-  names.streets.forEach(([name,sub,x,z,count],id)=>add('street',name,sub||'Auckland',x,z,count,id))
+  forEachStreet(names,([name,sub,x,z,count],id)=>add('street',name,sub||'Auckland',x,z,count,id))
   for(const [name,,x,z] of names.landmarks)add('place',name,'Place',x,z)
   function numbers(id){
     const i=id%128

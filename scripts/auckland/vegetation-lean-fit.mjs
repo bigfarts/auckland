@@ -1,9 +1,10 @@
 // Compare measured and rendered upper crowns. See vegetation-lean.md.
 import {readFileSync} from 'node:fs'
-import {raster,safe} from './vegetation-lean-profile.mjs'
+import {raster,safe,candidates} from './vegetation-lean-profile.mjs'
 import {district} from '../../test/district.mjs'
 import {District} from '../../src/auckland/batch.js'
 import {PlantingSite,resolvedTrees} from '../../src/auckland/vegetation-sites.js'
+import {roofLeans} from '../../src/auckland/vegetation-roof-crowns.js'
 import {originalTree} from '../../src/auckland/forest.js'
 import {treePacket} from '../../src/auckland/vegetation-packet.js'
 import {amendedCanopy} from '../../src/auckland/canopy-changes.js'
@@ -16,7 +17,10 @@ const sites=new Map()
 const siteKey=(x,z)=>Math.floor(x)*262144+Math.floor(z)
 for(let k=0;k<data.length;k+=stride){
   const x=data.readFloatLE(k),z=data.readFloatLE(k+4)
-  const id=Math.floor(x/1200)+'_'+Math.floor(z/1200),block=Math.floor(x/60)*60+','+Math.floor(z/60)*60
+  const i=Math.floor(x/1200),j=Math.floor(z/1200)
+  const id=i+'_'+j,block=Math.floor(x/60)*60+','+Math.floor(z/60)*60
+  // The overlapping roof crowns have their own measured offsets.
+  if(roofLeans[id]?.some(([u,v])=>x===1200*i+u/50&&z===1200*j+v/50))continue
   const page=sites.get(id)??new Map(),cells=page.get(block)??new Map()
   const addr=siteKey(x,z)
   if(cells.has(addr))throw Error('Ambiguous peak')
@@ -72,27 +76,6 @@ function score(form,a,t,m){
   return {x:x/n,z:z/n,logs}
 }
 
-// Add the difference between observed and rendered centroids. Vary
-// the amount and sample a small neighbourhood on the 25 cm grid.
-function candidates(t,m,prior){
-  const dx=m.x-prior.x,dz=m.z-prior.z
-  const cap=t.h*.1245
-  const shifts=new Set()
-  for(const [s,u,v] of [[.68,0,0],[1,0,0],[1.25,0,0],[1,.4,0],[1,-.4,0],[1,0,.4],[1,0,-.4]]){
-    const x=t.dx+dx*s+u,z=t.dz+dz*s+v
-    const limit=Math.max(1,Math.hypot(x,z)/cap)
-    let a=Math.round(x*4/limit),b=Math.round(z*4/limit)
-    if(Math.hypot(a,b)>cap*4){
-      if(Math.abs(a)>Math.abs(b))a-=Math.sign(a)
-      else b-=Math.sign(b)
-    }
-    const delta=Math.hypot(a*.25-t.dx,b*.25-t.dz)
-    if(delta>2||delta<.5)continue
-    shifts.add([a,b].join(','))
-  }
-  return [...shifts].map(s=>s.split(',').map(n=>n*.25))
-}
-
 function rank(before,after){
   let cost=0
   for(let lod=0;lod<3;lod++){
@@ -145,15 +128,21 @@ function fit(site,raw,m,match){
   tally('grid')
   const before=score(form,a,t,window)
   let best=Infinity,pick
-  const tests=candidates(t,window,before)
-  for(const [dx,dz] of tests){
-    const next=originalTree(site,{...raw,dx,dz}),[{data:b,form:label}]=treePacket([next],2)
-    if(form!==label||[0,2,8,10].some(k=>a[k]!==b[k])||Math.abs(next.dx-dx)>.001||Math.abs(next.dz-dz)>.001)continue
-    if(!safe(site,next,a,b,form))continue
-    const after=score(form,b,t,window),cost=rank(before.logs,after.logs)
-    if(cost===undefined||cost>=best)continue
-    best=cost
-    pick={x,z,k:t.key,form,old,dx,dz,before:before.logs,after:after.logs}
+  const [tests,shorter]=candidates(t,window,before)
+  // The gridded horizon offset can differ from the walking stem
+  // after clearance fitting. Keep new moves inside both limits.
+  for(const options of [tests,shorter]){
+    if(pick)break
+    for(const [dx,dz] of options){
+      if(options===shorter&&Math.hypot(dx-(old[3]-128)/12,dz-(old[4]-128)/12)>2)continue
+      const next=originalTree(site,{...raw,dx,dz}),[{data:b,form:label}]=treePacket([next],2)
+      if(form!==label||[0,2,8,10].some(k=>a[k]!==b[k])||Math.abs(next.dx-dx)>.001||Math.abs(next.dz-dz)>.001)continue
+      if(!safe(site,next,a,b,form))continue
+      const after=score(form,b,t,window),cost=rank(before.logs,after.logs)
+      if(cost===undefined||cost>=best)continue
+      best=cost
+      pick={x,z,k:t.key,form,old,dx,dz,before:before.logs,after:after.logs}
+    }
   }
   if(pick&&coarse(pick)){
     tally('picked')

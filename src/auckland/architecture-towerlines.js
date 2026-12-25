@@ -2,6 +2,7 @@
 // harbour view. Each horizontal plate follows a cross section of the 1 m
 // survey. Orthogonal planes are snapped to the measured podium orientation.
 // This also keeps cranes and lower buildings out of high-rise floor plans.
+import {ShapeUtils,Vector2} from '../../vendor/three/three.module.js'
 import {corners,edges} from './roofs.js'
 import {within} from './world.js'
 
@@ -188,6 +189,57 @@ function adjacentReturn(walls,h,p){
   return depth<1.245||h>34&&perimeter>94&&depth<2.171
 }
 
+// A pair of survey cuts often share a wall. A point on that wall can
+// be outside in the ray test, and collinear points can outvote all the
+// inboard corners. Repeating the glass from the podium to the setback
+// would leave two incompatible window grids on the same plane.
+function sharedWall(walls,lower){
+  let common=0
+  for(const e of walls)for(const q of lower){
+    if(e.nx*q.nx+e.nz*q.nz<.999999999)continue
+    const x=e.x-q.x,z=e.z-q.z
+    if(Math.abs(x*q.nx+z*q.nz)>.0001)continue
+    const a=x*q.nz-z*q.nx
+    common+=Math.max(0,Math.min(a+e.w,q.w)-Math.max(a,0))
+    if(common>=2.61)return true
+  }
+  return false
+}
+
+function onDeck(walls,lower){
+  if(!sharedWall(walls,lower.walls))return false
+  // Check every edge including long chords across concave setbacks.
+  // The two independently simplified 1 m contours may disagree by a
+  // fraction of a cell. Reject projecting wings and separate towers.
+  let span=0,over=0
+  for(const e of walls){
+    span+=e.w
+    const n=Math.ceil(e.w/.37)
+    for(let j=0;j<=n;j++){
+      const x=e.x+(e.u-e.x)*j/n,z=e.z+(e.v-e.z)*j/n
+      if(within(lower.path,x,z))continue
+      let nearest=Infinity
+      for(const q of lower.walls){
+        const dx=x-q.x,dz=z-q.z,t=Math.min(q.w,Math.max(0,dx*q.nz-dz*q.nx))
+        nearest=Math.min(nearest,(dx-t*q.nz)**2+(dz+t*q.nx)**2)
+      }
+      if(nearest>.81**2)return false
+      if(nearest>1e-8)over+=e.w/n*(j===0||j===n?.5:1)
+    }
+  }
+  return over<span*.42
+}
+
+// Close the small overhang where a simplified chord runs outside its
+// support. The gap to the roof is the same 47 mm as the wall return.
+export function towerSoffit(b,layer,base){
+  if(!layer.shared)return
+  const {ring,start}=layer
+  const triangles=ShapeUtils.triangulateShape(ring.map(([x,z])=>new Vector2(x,z)),[])
+  const points=ring.map(([x,z])=>[x,base+start-.047,z])
+  for(const [a,c,d] of triangles)b.face('paint',0x85837e,points[a],points[c],points[d])
+}
+
 // Several towers can share one podium. Each upper contour rests on the
 // tallest lower contour that encloses the majority of its vertices.
 export function upperFloors(s,p,wall,levels){
@@ -203,8 +255,13 @@ export function upperFloors(s,p,wall,levels){
       for(const q of ring)if(within(other.path,q[0],q[1]))count++
       if(count*2>=ring.length)start=other.h
     }
+    const prior=start
+    if(p.height>22&&!p.special)for(const lower of out){
+      if(lower.h<=start||lower.h>h-1.86||!onDeck(walls,lower))continue
+      start=lower.h
+    }
     const rows=Math.max(1,Math.round((h-start)/(p.storey||(p.residential?3.084:3.563))))
-    out.push({path:ring.flat(),ring,walls,start,h,rows})
+    out.push({path:ring.flat(),ring,walls,start,h,rows,shared:start>prior})
   }
   return out
 }

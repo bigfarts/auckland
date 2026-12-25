@@ -1,3 +1,4 @@
+import {spencer} from './architecture-spencer-plan.js'
 import {sentinel} from './architecture-takapuna-plan.js'
 import {gardens} from './architecture-kowhai-plan.js'
 import {officeCourt} from './architecture-landing-bays.js'
@@ -1256,7 +1257,7 @@ function apronPlan(region,m){
     if(site)return site.approach
   }
   if(m.s.i===1&&m.s.j===-7){
-    const tower=sentinel.unit(m.r)
+    const tower=sentinel.unit(m.r)||spencer.unit(m.r)
     if(tower)return tower.approach
   }
   if(k===7)return awateaApproach(m.r)

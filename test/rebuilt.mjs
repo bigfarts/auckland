@@ -21,10 +21,12 @@ const samples=process.argv[2]?JSON.parse(readFileSync(process.argv[2])):null
 const errors={shared:0,old:0,current:0,all:0,sum:0}
 const stats={sites:0,mapped:0,inferred:0,homes:0,before:0,after:0,crossings:0,open:0,packed:0,probes:0}
 const incoming=new Set(),checked=new Set()
-const inferred=new Set([-708699813603,-708699806428])
+const inferred=new Set([-708699813603,-708699806428,
+  -709215321840,-709215330238,-709215339834,-709215348232,-709215357829])
 // Both public paths and service lanes used to run into solid houses.
 // Check the portion actually occupied by each historical footprint.
 const restored=new Map([
+  [4173995,[1567833441]],[4173996,[1567833441]],
   [4040224,[1452998585]],
   [3728931,[1424760524]],
   [3748916,[1464575436,1464575437,1464575438]]
@@ -249,15 +251,15 @@ for(const [key,page] of Object.entries(rebuiltPages)){
     }
   }
 }
-assert.deepEqual([stats.sites,stats.mapped,stats.inferred,stats.homes],[78,104,55,287])
-assert.deepEqual([stats.before,stats.after],[237,377])
+assert.deepEqual([stats.sites,stats.mapped,stats.inferred,stats.homes],[79,106,57,292])
+assert.deepEqual([stats.before,stats.after],[242,382])
 assert(stats.packed>=14600&&stats.crossings>39000&&stats.probes>10800&&stats.open>6000)
-assert(clearWays===5&&clearMetres>32)
+assert(clearWays===7&&clearMetres>52)
 console.log({...stats,clearWays,clearMetres})
 if(samples){
   const {shared,all,old,current,sum}=errors
-  assert.equal(shared,2107)
-  assert.equal(all,3478)
+  assert.equal(shared,2148)
+  assert.equal(all,3537)
   assert(current<.45*old&&sum/all<.135)
   console.log({shared,all,before:old/shared,after:current/shared,total:sum/all})
 }

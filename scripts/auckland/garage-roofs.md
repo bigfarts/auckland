@@ -104,6 +104,14 @@ Do not add the two already present canopy peaks or the southern lobe
 of the large eastern crown as extra stems. The upper offset of the
 western tree is limited to clear the roof. Growth forms are estimates.
 
+Three broadleaves have measured crown offsets larger than 16% of
+height. Use the higher branching form there, with more room for lean.
+Intersecting the building and trunk limits still takes precedence.
+The centre of the rendered metre cells above 40.5% of tree height
+is within 0.71 m of each fitted centre at all three local resolutions.
+These tests measure placement relative to the fit. They do not verify
+the stem coordinates independently.
+
 On the tree above 3705725 a 2024 classified surface centred near
 (−6428.7, 3336.1) supports a westward lean. The stem stays at
 (−6427.5, 3335.5). The offset changes from (1.5, 0.5) to (−1.5, 0.25).

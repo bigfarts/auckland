@@ -17,7 +17,7 @@ const index=new WeakMap()
 // BusService points remain stable across survey-sheet evictions. A
 // point is shared by marking, furniture, and sign-clearance passes.
 const stopPoints=new WeakMap()
-function stopPoint(p){
+export function stopPoint(p){
   if(!stopPoints.has(p))stopPoints.set(p,{x:p.x,z:p.z,k:3,h:0,code:p.code,name:p.name,school:!!p.school,note:p.code+'|'+p.name})
   return stopPoints.get(p)
 }

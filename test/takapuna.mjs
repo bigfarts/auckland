@@ -6,6 +6,8 @@ import {district} from './district.mjs'
 import {districtHeights} from './district-heights.mjs'
 import {unpackSheet} from '../src/auckland/archive.js'
 import {registeredBuildings,surveyBuildings} from '../src/auckland/architecture-registration.js'
+import {spencerPlants} from '../src/auckland/architecture-spencer-front.js'
+import {spencer,first,rise} from '../src/auckland/architecture-spencer-plan.js'
 import {sentinel,deck,firstSlab,slabRise} from '../src/auckland/architecture-takapuna-plan.js'
 import {sentinelPlants} from '../src/auckland/architecture-sentinel-terrace.js'
 import {apartmentStamp} from '../src/auckland/architecture-apartment-site.js'
@@ -14,7 +16,7 @@ import {footprint} from '../src/survey/geometry.js'
 import {District} from '../src/auckland/batch.js'
 import {homes} from '../src/auckland/homes.js'
 import {outlook,blocks} from '../src/auckland/outlook-build.js'
-import {forecourts} from '../src/auckland/streetscape-access.js'
+import {forecourts,forecourtBays} from '../src/auckland/streetscape-access.js'
 import {falsePeak} from '../src/auckland/vegetation-returns.js'
 import {rays} from '../scripts/auckland/roof-compound-surface.mjs'
 import {packRoofs} from '../scripts/auckland/packed-roofs.mjs'
@@ -34,8 +36,9 @@ area(2040,-7342,252)
 
 function inspect(site){
   const {unit,former,spans,routes}=site
-  const old=r=>former.some(([id])=>r[0]===id)
+  const old=r=>former.some(([id])=>r[0]===id)&&!unit(r)
   const plans=s.b.filter(unit)
+  if(site.retain)assert.equal(s.b.filter(r=>r[0]===former[0][0]).length,1)
   assert.equal(plans.length,1)
   for(const [id,d,stamp] of former){
     const source=original.b.find(q=>q[0]===id)
@@ -187,3 +190,96 @@ for(let tier=0;tier<5;tier++){
   }
 }
 console.log({paths:paths.length,terracePlants:planted.length,totals})
+
+function checkByron(){
+  const m=inspect(spencer),[x,z]=spencer.axis
+  assert.equal(m.r[0],3820210)
+  assert.equal(m.r[7],22)
+  assert.equal(m.r[10].length,6)
+  const former=sky[2].find(r=>r[0]===m.r[0])
+  const prior=blocks([[1,-7,[former]]])
+  const controls=[[0,1,87.704],[-4,11.45,91.325],[-7,3,91.325],[-33,-6,29.359],[25,9,28.09],
+    [35,18,28.09],[-5.168,10.318,97.263],[12.784,23.86,31.272],[8.3,23.928,29.371],
+    [25,24.319,23.264],[-34.129,10.39,20.838]].map(([u,v,h])=>[...spencer.point(u,v),h])
+  const totals=[],paths=[]
+  // The narrow west driveway runs close to a projecting lower corner.
+  // Probe the route centre and both sides on all five access ways.
+  for(const q of world.segments(x,z,88)){
+    if(!spencer.routes.some(([id])=>q.id===id))continue
+    for(let j=0;j<q.len+.127;j+=.127)for(const d of [-.875,0,.875]){
+      const X=q.ax+q.tx*Math.min(j,q.len)-q.tz*d,Z=q.az+q.tz*Math.min(j,q.len)+q.tx*d
+      paths.push([X,Z])
+      assert(!world.blocked(X,Z,.189),'Blocked route '+q.id)
+    }
+  }
+  assert(paths.length>=4700)
+  const bays=[...forecourtBays(world,x,z,70)].filter(q=>q.id===m.id)
+  assert.equal(bays.length,11)
+  const corners=[]
+  for(const q of bays)for(const u of [-2.4,2.4])for(const v of [-1.17,1.17]){
+    const X=q.x+q.tx*u-q.tz*v,Z=q.z+q.tz*u+q.tx*v
+    corners.push([X,Z])
+    assert(!world.blocked(X,Z,.113))
+    for(const r of world.segments(X,Z,7)){
+      const t=Math.max(0,Math.min(r.len,(X-r.ax)*r.tx+(Z-r.az)*r.tz))
+      assert(Math.hypot(X-r.ax-t*r.tx,Z-r.az-t*r.tz)>r.half+.111)
+    }
+  }
+  const b=new District(world,x-68,z-68,136,0,2)
+  const plants=[]
+  spencerPlants(b,(b,p,y,form,h)=>{
+    plants.push(p)
+    assert(form==='hedge'&&y>b.ground(...p)+.132&&y+h>20.47&&y+h<20.86)
+  })
+  assert.equal(plants.length,44)
+  for(let tier=0;tier<5;tier++){
+    const mesh=[]
+    if(tier>=3){
+      const far=tier===3?blocks([[1,-7,[m.r]]]):whole
+      mesh.push([far.position,far.index,0,0])
+    }else{
+      const b=new District(world,m.x-.04,m.z-.04,.08,tier,2)
+      homes(b)
+      const probe=districtHeights([b])
+      for(const [X,Z] of paths){
+        const base=b.ground(X,Z)
+        probe(X,Z,(id,h)=>assert(h<base+.02||h>base+2.11))
+      }
+      const {parts,labels,solids}=b.finish()
+      assert(!labels.length&&solids.length===3)
+      for(const [u,v,w,d,a] of solids)for(const [X,Z] of paths.concat(corners)){
+        const dx=X-u,dz=Z-v,c=Math.cos(a),s=Math.sin(a)
+        assert(Math.abs(dx*c-dz*s)>w+.019||Math.abs(dx*s+dz*c)>d+.019)
+      }
+      for(const q of parts)mesh.push([q.p,q.i,b.ox,b.oz])
+      const p=parts.find(q=>q.id==='urbanGlass')
+      const steps=new Set()
+      let glass=0
+      for(let j=0;j<p.p.length;j+=12){
+        const y=p.p[j+1]
+        if(y<28.06)continue
+        assert.equal(Math.floor(p.u[j*2/3]/512),5)
+        const floor=Math.round((y-first-.152)/rise)
+        if(Math.abs(y-first-.152-floor*rise)<.00002)steps.add(floor)
+        glass++
+      }
+      assert.equal(steps.size,15)
+      assert.equal(glass,tier===2?500:616)
+      assert(parts.find(q=>q.id==='cityPool').i.length>=18)
+      if(tier<2)assert(parts.find(q=>q.id==='twine').i.length>144)
+    }
+    totals.push(mesh.reduce((n,[,index])=>n+index.length/3,0))
+    if(tier<4)assert(totals[tier]<[18400,17200,9500,5700][tier])
+    assert(checkHits(mesh,'checks',controls).every(q=>q<.034))
+    if(laser)for(const [j,bank] of laser.spencer.entries()){
+      const errors=checkHits(mesh,tier,bank)
+      const old=checkHits([[prior.position,prior.index,0,0]],'checks',bank)
+      assert(errors.filter(Number.isFinite).length>=(j?7160:7350))
+      const median=Math.floor(errors.length*.5),tail=Math.floor(errors.length*.90)
+      assert(errors[median]<.09&&errors[median]<old[median]*.23)
+      assert(errors[tail]<(j?2.99:3)&&errors[tail]<old[tail])
+    }
+  }
+  console.log({byronPaths:paths.length,totals})
+}
+checkByron()

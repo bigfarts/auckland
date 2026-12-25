@@ -1,0 +1,143 @@
+// node test/survey-additions.mjs [all-held-out-cells.json]
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {district} from './district.mjs'
+import {districtHeights} from './district-heights.mjs'
+import {raw} from './terrace-rays.mjs'
+import {District} from '../src/auckland/batch.js'
+import {unpackSheet} from '../src/auckland/archive.js'
+import {homes} from '../src/auckland/homes.js'
+import {frontage,dwelling} from '../src/auckland/architecture-front.js'
+import {frontagePlan} from '../src/auckland/streetscape-access.js'
+import {corners,edges,openingHeight} from '../src/auckland/roofs.js'
+import {outlook} from '../src/auckland/outlook-build.js'
+import {registeredBuildings} from '../src/auckland/architecture-registration.js'
+import {installAdditions,newDevelopment} from '../src/auckland/architecture-renewed.js'
+import {surveyAdditions} from '../src/auckland/architecture-survey-additions.js'
+import {pathBounds,within,nearSegment} from '../src/auckland/world.js'
+import controls from '../scripts/auckland/survey-additions.json' with {type:'json'}
+
+const {get,area,world}=district()
+const full=process.argv[2]?JSON.parse(readFileSync(process.argv[2])):null
+const stats={homes:0,checks:0,error:0,rays:0,max:0,labels:0,paths:0,steps:0}
+const checked=new Set(),addresses=new Set()
+
+function edgeDistance(p,u,v){
+  if(within(p,u,v,.1))return 0
+  let value=Infinity
+  for(let k=0,t=p.length-2;k<p.length;t=k,k+=2){
+    value=Math.min(value,nearSegment(u,v,p[t]*.1,p[t+1]*.1,p[k]*.1,p[k+1]*.1))
+  }
+  return Math.sqrt(value)
+}
+
+for(const [key,page] of Object.entries(surveyAdditions)){
+  const [i,j]=key.split('_').map(Number)
+  const sheet=raw('sheets',key),roof=raw('roofs',key)
+  delete surveyAdditions[key]
+  const old=unpackSheet(sheet,false,roof)
+  surveyAdditions[key]=page
+  const s=get(key),bare=unpackSheet(sheet,false)
+  const plans=page.slice(2).map(([,rows])=>rows[0])
+  const added=q=>plans.some(r=>r[0]===q[0])
+  assert.deepEqual(s.b.filter(q=>!added(q)).map(r=>r[0]),old.b.map(r=>r[0]))
+  assert.equal(s.b.length,old.b.length+plans.length)
+  const source=raw('outlook',key),at=16+14*source.readUInt32LE(8)
+  const n=source.readUInt32LE(at),size=source.readUInt32LE(at+4),p=source.subarray(at+8)
+  const appends=(len=size)=>registeredBuildings(i,j,p,n,len,null)?.filter(q=>q.first===n&&q.end===n&&q.r&&added(q.r))||[]
+  const spans=appends()
+  assert.equal(spans.length,plans.length)
+  assert.equal(appends(size+1).length,0)
+  p[n]^=1
+  assert.equal(appends().length,0)
+  p[n]^=1
+  const {trees,city}=outlook(source)
+  const indices=[]
+  for(const index of city.index)if(index>=n)indices.push(index-n)
+  const xyz=Array.from(city.position.subarray(3*n),v=>v/32)
+  const far=districtHeights([{ox:s.x+600,oz:s.z+600,batches:[['packed',{p:xyz,i:indices,n:[],u:[]}]]}])
+  for(const [id,ring] of plans){
+    assert(!checked.has(id))
+    checked.add(id)
+    const r=s.b.find(q=>q[0]===id)
+    assert(r&&dwelling(r)&&newDevelopment(r))
+    assert.deepEqual(bare.b.find(q=>q[0]===id),r)
+    const span=spans.find(q=>q.r[0]===id)
+    for(const field of [0,1,2,3,4,6,7,8,12])assert.deepEqual(span.r[field],r[field])
+    const stale={...old,b:old.b.slice(),d:[...old.d,[ring[0]*.1,ring[1]*.1,'changed']]}
+    installAdditions(i,j,stale)
+    assert(!stale.b.some(q=>q[0]===id))
+    const occupied={...old,b:old.b.slice()}
+    installAdditions(i,j,occupied,[[0,[r]]])
+    assert(!occupied.b.some(q=>q[0]===id))
+    const duplicate={...s,b:s.b.slice()}
+    installAdditions(i,j,duplicate)
+    assert.equal(duplicate.b.length,s.b.length)
+    const {x,z}=pathBounds(ring,.1,s.x,s.z)
+    area(x,z,220)
+    const m=[...world.houses(x,z,.1)].find(q=>q.id===id)
+    assert(m&&m.r===r)
+    for(const t of world.trees(x,z,31))assert(!within(ring,t.x-s.x,t.z-s.z,.1))
+    for(let k=0;k<trees?.stem?.length;k+=4)assert(!within(ring,trees.stem[k]-s.x,trees.stem[k+2]-s.z,.1))
+    const control=controls.find(q=>q.id===id)
+    const claims=s.d.filter(([u,v])=>edgeDistance(ring,u,v)<.50)
+    assert.equal(claims.length,1)
+    const a=claims[0]
+    assert(!addresses.has(a))
+    addresses.add(a)
+    assert.equal(Math.round(edgeDistance(ring,a[0],a[1])*100),control.guard[4])
+    const samples=full?full[id]:control.checks
+    if(full)assert.deepEqual(control.checks,control.checks.map((_,k)=>samples[Math.round(k*(samples.length-1)/4)]))
+    const surface=openingHeight(m,edges(corners(ring,s)))
+    const compare=(probe,tier)=>{
+      for(const [u,v,h] of samples){
+        const x=s.x+u,z=s.z+v
+        const expected=r[2]*.1+surface(x,z)
+        let delta=Infinity
+        probe(x,z,(_,y)=>delta=Math.min(delta,Math.abs(y-expected)))
+        assert(delta<.065,'Roof mismatch '+[id,tier,u,v,delta])
+        stats.max=Math.max(stats.max,delta)
+        stats.rays++
+        if(tier!==0)continue
+        assert(world.blocked(x,z,.05,q=>q.id===id))
+        assert(!world.blocked(x,z,.18,q=>q.id!==id))
+        stats.checks++
+        stats.error+=Math.abs(h-expected)
+      }
+    }
+    compare(far,3)
+    for(const level of [0,1,2]){
+      const b=new District(world,x-.01,z-.01,.02,level,1)
+      homes(b)
+      compare(districtHeights([b]),level)
+      if(level)continue
+      const f=frontage(b,m)
+      assert(f?.door&&f.period==='modern')
+      if(f.number){
+        assert.equal(f.number,a[2])
+        assert.equal(f.street,a[3])
+        stats.labels++
+      }
+      const {x:dx,z:dz,nx,nz}=f.door
+      assert(!world.blocked(dx+nx*.37,dz+nz*.37,.18),'Blocked threshold '+id)
+      const [px,pz]=world.spawn(s.x+a[0],s.z+a[1],true,a[3])
+      assert(!world.blocked(px,pz,.48),'Blocked spawn '+id)
+      const edge=frontagePlan(b,m)
+      assert(edge?.paths?.length)
+      for(const {ax,az,bx,bz} of edge.paths){
+        const steps=Math.max(1,Math.ceil(Math.hypot(ax-bx,az-bz)*8))
+        for(let k=0;k<=steps;k++){
+          const t=k/steps
+          assert(!world.blocked(ax+(bx-ax)*t,az+(bz-az)*t,.18,q=>q.id!==id),'Path through another home '+id)
+          stats.steps++
+        }
+        stats.paths++
+      }
+    }
+    stats.homes++
+  }
+}
+assert.equal(stats.homes,controls.length)
+assert.equal(stats.labels,stats.homes)
+assert(stats.error/stats.checks<.28)
+console.log({...stats,error:stats.error/stats.checks})

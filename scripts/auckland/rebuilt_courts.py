@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from hashlib import sha256
 from pathlib import Path
 import subprocess
 from collections import Counter
@@ -36,12 +37,84 @@ def exclusions(s):
     return reserved, routes
 
 
-def inspect(s, row, survey):
+def grid_stamp(row, dem, height):
+    digest = sha256()
+    for ring in np.asarray(row["paving"]).reshape(-1, 4, 2) * 0.1:
+        u, v = cells(ring, 1)
+        data = np.column_stack((u, v, dem[v, u], height[v, u]))
+        digest.update(data.astype("<f8").tobytes())
+    return digest.hexdigest()
+
+
+def pulse_stamp(row, source, grid, checks):
+    values = [row["sheet"], row["owners"], row["paving"], source, grid, checks]
+    return sha256(json.dumps(values, separators=(",", ":")).encode()).hexdigest()
+
+
+def ground_check(row, path, dem, height):
+    """Recompute registered ground support from classified returns, even under eaves."""
+    import laspy
+    from shapely import contains_xy
+
+    i, j = map(int, row["sheet"].split("_"))
+    rings = np.asarray(row["paving"]).reshape(-1, 4, 2) * 0.1
+    a, b = rings.min(axis=(0, 1)) - 1
+    c, d = rings.max(axis=(0, 1)) + 1
+    raw = []
+    with laspy.open(path, laz_backend=laspy.LazBackend.Lazrs) as cloud:
+        for p in cloud.chunk_iterator(250000):
+            x = np.asarray(p.x) - (1756000 + 1200 * i)
+            z = (5919600 - 1200 * j) - np.asarray(p.y)
+            keep = (p.classification == 2) & (x >= a) & (x <= c) & (z >= b) & (z <= d)
+            if keep.any():
+                raw.append(np.column_stack([x[keep], z[keep], np.asarray(p.z)[keep]]))
+    assert raw, "No local ground returns"
+    x, z, y = np.concatenate(raw).T
+    checks = []
+    for ring in rings:
+        u, v = cells(ring, 1)
+        first = third = error = 0
+        for m, n in zip(u, v):
+            distance = np.hypot(x - m - 0.5, z - n - 0.5)
+            near = np.argsort(distance, kind="stable")[:3]
+            first = max(first, distance[near[0]])
+            third = max(third, distance[near[2]])
+            error = max(error, abs(np.median(y[near]) - dem[n, m]))
+        hits = int(contains_xy(Polygon(ring), x, z).sum())
+        limits = [int(np.ceil(t * 100)) for t in [first, third, error]]
+        checks.append([len(u), int((height[v, u] > 0.42).sum()), hits, *limits])
+    digest = sha256()
+    with path.open("rb") as f:
+        for part in iter(lambda: f.read(1048576), b""):
+            digest.update(part)
+    source = digest.hexdigest()
+    grid = grid_stamp(row, dem, height)
+    return dict(source=source, grid=grid, checks=checks, stamp=pulse_stamp(row, source, grid, checks))
+
+
+def pulse_checks(row, dem, height, path):
+    # A stored check only applies to the same ground cells and owners.
+    # Supplying the LAZ independently verifies the original observations.
+    if "pulses" not in row:
+        return
+    registered = row["pulses"]
+    checks = registered["checks"]
+    assert len(checks) == len(row["paving"])
+    assert len(bytes.fromhex(registered["source"])) == 32
+    assert registered["grid"] == grid_stamp(row, dem, height)
+    assert registered["stamp"] == pulse_stamp(row, registered["source"], registered["grid"], checks)
+    if path:
+        assert registered == ground_check(row, path, dem, height), row["street"]
+    return checks
+
+
+def inspect(s, row, survey, laz=None):
     label = row["street"] + " " + str(s["ids"][0])
     assert row["sheet"] == s["key"] and row["owners"] == s["ids"], label
     assert not any(observed for _, _, _, observed, _ in s["entries"]), label
     image = photo(s["key"])
     dem, height = heights(s["key"], survey)
+    pulses = pulse_checks(row, dem, height, laz)
     reserved, routes = exclusions(s)
     cells60 = set()
     cells100 = set()
@@ -75,9 +148,15 @@ def inspect(s, row, survey):
         # A 1 m cell can straddle the pavement and an adjacent porch. Allow
         # limited mixed returns only at the very edge of a long strip.
         raised = above > 0.42
-        assert above.max() <= 0.75 and raised.mean() <= 0.04, note
-        for a, b in zip(x[raised], z[raised]):
-            assert shape.boundary.distance(Point(a + 0.5, b + 0.5)) <= 0.30, note
+        if pulses is None:
+            assert above.max() <= 0.75 and raised.mean() <= 0.04, note
+            for a, b in zip(x[raised], z[raised]):
+                assert shape.boundary.distance(Point(a + 0.5, b + 0.5)) <= 0.30, note
+        else:
+            count, high, hits, first, third, error = pulses[j]
+            assert count == len(x) and high == raised.sum(), note
+            assert hits >= 3 * shape.area, note
+            assert 0 < first <= 80 and first <= third <= 100 and 0 <= error <= 15, note
         # Cross-slope and local grade are checked again in the live terrain.
         for dx, dz in [(0, 1), (1, 0)]:
             mask = np.isin(x + dx + (z + dz) * 1200, x + z * 1200)
@@ -104,6 +183,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("survey", type=Path)
     cli.add_argument("cache", type=Path)
+    cli.add_argument("--laz", type=Path, help="Recheck raw ground returns in BB32_1427")
     cli.add_argument("--reuse", action="store_true")
     cli.add_argument("--check", action="store_true")
     args = cli.parse_args()
@@ -124,7 +204,7 @@ def main():
     with (args.cache / "measurements.jsonl").open("w") as report:
         for row in json.loads(selected.read_text()):
             first = row["owners"][0]
-            result = inspect(sites.pop(first), row, args.survey)
+            result = inspect(sites.pop(first), row, args.survey, args.laz)
             stats.update(result)
             print(json.dumps({"id": first, **result}), file=report)
     print(dict(stats))

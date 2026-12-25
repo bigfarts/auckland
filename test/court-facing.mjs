@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import {district} from './district.mjs'
 import {walking} from '../scripts/auckland/inner-step-walk.mjs'
 import {District} from '../src/auckland/batch.js'
+import {bandSurvey} from '../src/auckland/architecture-band-plan.js'
 import {frontage} from '../src/auckland/architecture-front.js'
 import {frontagePlan} from '../src/auckland/streetscape-access.js'
 import {stepPlan} from '../src/auckland/architecture-steps.js'
@@ -14,10 +15,10 @@ import {homes} from '../src/auckland/homes.js'
 
 const {area,world,get}=district(),walk=walking(world)
 let portals=0,triangles=0,probes=0,worst=0
-function checkPanes(b,d,threshold,owner){
+function checkPanes(b,d,threshold,owner,twoStoreys=false){
   const privacy=2*(1+(hash(0,1.47,owner+364)&1023)+3*1024+8192)
   homes(b)
-  let seen=0
+  let seen=0,upper=0
   for(const {id,p,u,i} of b.finish().parts){
     if(id!=='housePane')continue
     for(let k=0;k<i.length;k+=3){
@@ -31,17 +32,20 @@ function checkPanes(b,d,threshold,owner){
       if((Math.floor(u[2*i[k]])&65534)===privacy&&v.every(a=>Math.abs(a[0])<.48))continue
       seen++
       if(v.some(q=>Math.abs(q[2])>.28))continue
+      if(v.every(q=>q[1]>2.75)&&v.some(q=>q[1]>4.2))upper++
       assert(v.every(a=>a[0]<-.55)||v.every(a=>a[0]>.55)||
         v.every(a=>a[1]<0)||v.every(a=>a[1]>1.94),'Room glass crosses door')
     }
   }
   assert(seen>0)
+  if(twoStoreys)assert(upper>=2,'No upper room light at '+owner)
   triangles+=seen
 }
 for(const [key,way,ids] of [
   ['-8_0',1424760524,[-1424760513,-1424760514,-1424760515,-1424760516,
     -1424760517,-1424760519,-1424760520,-1424760521]],
-  ['9_5',1452998584,[-1452998574]]
+  ['9_5',1452998584,[-1452998574]],
+  ['10_15',1567833441,[-709215321840,-709215330238,-709215339834,-709215348232,-709215357829]]
 ]){
   const s=get(key)
   for(const id of ids){
@@ -54,6 +58,17 @@ for(const [key,way,ids] of [
     assert(d&&q&&!f.garage&&!d.observed&&!q.turn&&q.room>2.2)
     assert(!frontagePlan(b,m)?.paths?.length)
     const lane=world.roadAt(d.x,d.z,12,r=>r.id===way,true)
+    if(way===1567833441){
+      assert.equal(f.courtLane?.road.id,way)
+      assert.equal(f.street,'Rogers Road')
+      assert.equal(f.number,'16'+'ABCDE'[ids.indexOf(id)])
+      assert(bandSurvey(r)?.volumes)
+      for(const edit of [q=>q[1][3]++,q=>q[2]++,q=>q[4]++,q=>q[12][1]++]){
+        const altered=structuredClone(r)
+        edit(altered)
+        assert(!bandSurvey(altered),'Changed sources must lose the surveyed roof')
+      }
+    }
     const distance=lane.d-lane.road.half
     assert((lane.x-d.x)*d.nx+(lane.z-d.z)*d.nz>lane.d*.98)
     assert(q.depth+q.count*q.run<distance-.21)
@@ -62,7 +77,7 @@ for(const [key,way,ids] of [
     assert(!result.blocked&&result.worst<.2,'Obstructed doorstep '+id)
     probes+=result.probes
     worst=Math.max(worst,result.worst)
-    checkPanes(b,d,q.base+q.y,id)
+    checkPanes(b,d,q.base+q.y,id,way===1567833441)
     portals++
   }
 }
@@ -107,5 +122,9 @@ for(const m of rows){
     portals++
   }
 }
-assert.equal(portals,17)
+// Both retired wall lines used to occupy this drive. Check through
+// the full length in each direction, from Rogers Road to its head.
+area(12698,19035,165)
+route([12672.8,19054.1],[12719.65,19035.4])
+assert.equal(portals,22)
 console.log({portals,probes,worst,triangles})

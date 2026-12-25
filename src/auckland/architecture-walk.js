@@ -1,4 +1,5 @@
 import {kowhaiOpen} from './architecture-kowhai-plan.js'
+import {clubOpening,betweenTanks} from './architecture-ostend-plan.js'
 import {villageAccess} from './architecture-span-plan.js'
 import {ridgeSite,porchPass} from './architecture-ridge-plan.js'
 import {bandSite} from './architecture-bandstands-plan.js'
@@ -187,7 +188,8 @@ export function retailWalk(m,world){
   return plans.get(m)
 }
 export function insideArcade(m,x,z,r,world){
-  if(m.r[6]===7&&(kowhaiOpen(m,x,z,r)||villageAccess(m,x,z,r)))return true
+  if(m.r[6]===7&&(kowhaiOpen(m,x,z,r)||villageAccess(m,x,z,r)||clubOpening(m.r,x,z,r)))return true
+  if(m.r[6]===6&&betweenTanks(m.r,x,z,r))return true
   const covered=ridgeSite(m.r)
   if(covered)return porchPass(covered,x,z,r)
   // Hopper columns and braces have their own collisions. The bin is

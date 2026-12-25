@@ -8,6 +8,7 @@ import {packRoofs} from './packed-roofs.mjs'
 import {previous} from './roof-spans.mjs'
 import {unpackSheet} from '../../src/auckland/archive.js'
 import {inferredGroups} from '../../src/auckland/architecture-inferred-groups-data.js'
+import {surveyAdditions} from '../../src/auckland/architecture-survey-additions.js'
 import {shapeHash} from '../../src/auckland/architecture-clearance.js'
 import {pathBounds,hash} from '../../src/auckland/world.js'
 import {vicinityStamp} from '../../src/auckland/architecture-passage-stamp.js'
@@ -28,7 +29,9 @@ const table={},ids=new Set(),arrays={}
 const read=(type,key)=>gunzipSync(Buffer.from(readFileSync(
   new URL('../../Auckland-data/'+type+'/'+key+'.js',import.meta.url),'ascii'
 ).split('"')[3],'base64'))
+// Both sets of fits sign the same pre-edit inventory.
 for(const key of Object.keys(inferredGroups))delete inferredGroups[key]
+for(const key of Object.keys(surveyAdditions))delete surveyAdditions[key]
 
 // Match archived() and contiguous() in architecture-registration.mjs.
 function palette(s,r){

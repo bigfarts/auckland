@@ -24,6 +24,19 @@ northcroft = [
 ]
 
 
+byron = [
+    [2024.85, -7295.85], [2042.85, -7291.9], [2046.6, -7286.35], [2044.65, -7277.5],
+    [2042.4, -7267.3], [2039.55, -7265.55], [2036.7, -7263.85], [2018.7, -7267.75],
+    [2014.95, -7273.3], [2016.25, -7277.95], [2019.15, -7292.35],
+]
+parking = [
+    [2054.1, -7321.9], [2062.45, -7308.15], [2059.5, -7306.4], [2056.95, -7304.9],
+    [2065.85, -7290.3], [2055.45, -7284.0], [2044.65, -7277.5], [2046.6, -7286.35],
+    [2042.85, -7291.9], [2024.85, -7295.85], [2019.15, -7292.35], [2016.25, -7277.95],
+    [2006.2, -7279.95], [2004.55, -7278.95], [1985.55, -7267.5], [1979.7, -7277.1],
+]
+
+
 def survey(path):
     import laspy
     rows = []
@@ -49,8 +62,8 @@ def survey(path):
     return np.vstack(rows)
 
 
-def check(site, domain):
-    code = f"""import {{{site} as s}} from './src/auckland/architecture-takapuna-plan.js'
+def check(site, domain, plan="takapuna"):
+    code = f"""import {{{site} as s}} from './src/auckland/architecture-{plan}-plan.js'
     console.log(JSON.stringify([s.former.map(q=>q[0]),s.units.map(u=>u.trace.map(p=>s.point(...p)))]))"""
     ids, rings = json.loads(subprocess.check_output(['node', '--input-type=module', '-e', code]))
     old = original('1_-7', [1200, -8400])
@@ -126,6 +139,76 @@ def first(data):
     return [controls(data[roof, :3], tower), controls(data[estate, :3], terrace)]
 
 
+def frontage(u, v, h, kind, flight, n):
+    # Two projections above the service route and two clipped beds
+    # either side. The five raised panels interrupt the low parapet.
+    valid = (kind != 7) & (kind != 18)
+    front = valid & (v > 23) & (v < 24.67) & (u > 2.5) & (u < 36.6)
+    tall = front & (h > 30.91) & (h < 31.51)
+    for x in (4.85, 12.76, 20.8, 28.9, 35.2):
+        q = tall & (abs(u-x) < 1.6)
+        print('high panel', int(q.sum()), np.quantile(u[q], [.05, .95]).round(2), round(np.median(h[q]), 2))
+        assert q.sum() > 16 and abs(np.median(h[q])-31.2) < .133
+    for lo, hi, x0, x1, count, target in [(28.96, 29.78, 5.9, 34.1, 109, 29.37),
+            (23.7, 24.49, 5, 36, 98, 24.15), (23, 23.51, 22, 27, 15, 23.25)]:
+        q = front & (h > lo) & (h < hi) & (u > x0) & (u < x1)
+        print('horizontal', int(q.sum()), np.quantile(h[q], [.1, .5, .9]).round(3))
+        assert q.sum() >= count and abs(np.median(h[q])-target) < .129
+    for l, r in [(15, 22), (28, 35)]:
+        q = valid & (u > l) & (u < r) & (v > 23.4) & (v < 27.8) & (h > 20.07) & (h < 21.38)
+        print('island', int(q.sum()), np.quantile(h[q], [.1, .5, .9]).round(3))
+        assert q.sum() >= 194 and abs(np.median(h[q])-20.626) < .111
+    q = valid & (u > -34.55) & (u < -33.623) & (v > 9.2) & (v < 14.48) & (h > 19.68)
+    print('centre strip', int(q.sum()), np.quantile(h[q], [.1, .5, .9]).round(3))
+    assert q.sum() >= 60 and abs(np.median(h[q])-20.838) < .063
+    foliage = (kind >= 3) & (kind <= 5) & (n > 1)
+    for l, t, r, d, peak in [(-42, 29, -28, 44, 29.30), (-23, 34, -15.5, 40, 26.37),
+            (11, 34, 19.8, 40.1, 24.04), (28, 26, 46.5, 45, 34.13)]:
+        q = foliage & (u > l) & (u < r) & (v > t) & (v < d) & (h > 19.3+(peak-19.3)*.405)
+        print('branches', int(q.sum()), np.quantile(h[q], [.5, .987]).round(2),
+              np.quantile(u[q], [.01, .99]).round(2), np.quantile(v[q], [.01, .99]).round(2))
+        assert q.sum() > 80 and len(np.unique(flight[q])) == 2
+        assert abs(np.quantile(h[q], .987)-peak) < .27
+
+
+def second(data):
+    x, z, h, kind, flight, n = data.T
+    u, v = local(data, [2020.6, -7291.85], -31.92)
+    tower = sh.Polygon(byron)
+    domain = sh.union_all([tower, sh.Polygon(parking)])
+    check('spencer', domain, 'spencer')
+    limit = (u > -45) & (u < 38) & (v > -10) & (v < 34)
+    building = limit & (kind == 6) & (n == 1)
+    wall = building & (h > 31) & (h < 80)
+    for strip in np.unique(flight[wall]):
+        ix = np.rint((h-36.66)/2.897)
+        a = wall & (flight == strip) & (ix >= 0) & (abs(h-36.66-ix*2.897) < .157)
+        rise, first = np.polyfit(ix[a], h[a], 1)
+        print(int(strip), 'slab edges', int(a.sum()), 'pitch/base', round(rise, 4), round(first, 4))
+        assert abs(rise-2.89749) < .004 and abs(first-36.658) < .04
+    # Fold the four diagonal wings onto a single elevation.
+    east, south = u+3.776, v-11.984
+    nx, nz = abs(east-south)/np.sqrt(2), abs(east+south)/np.sqrt(2)
+    along, out = np.minimum(nx, nz), np.maximum(nx, nz)
+    for lo, hi, r in [(3.93, 6.153, 15.023), (7, 13.08, 14.067)]:
+        a = wall & (along > lo) & (along < hi) & (h < 38) & (abs(out-r) < .826)
+        print('pier', a.sum(), np.quantile(out[a], [.1, .5, .9]).round(3))
+        assert a.sum() >= 27 and abs(np.median(out[a])-r) < .092
+    for lo, hi in [(36, 39), (42, 75)]:
+        a = wall & (h > lo) & (h < hi) & (abs(abs(east)-abs(south)) > 18 if lo < 40 else along > 10.95)
+        radial = np.maximum(abs(east[a]), abs(south[a]))
+        print('corner', int(a.sum()), np.quantile(radial, [.05, .5, .95]).round(2))
+    for l, t, r, d in [(19, -6, 35, 22), (-37.7, -2.9, -26, 1), (-12, 4, 4, 19)]:
+        a = building & (u > l) & (u < r) & (v > t) & (v < d)
+        print('height', int(a.sum()), np.quantile(h[a], [.01, .5, .99]).round(2))
+    mast = limit & (h > 94) & (kind == 6)
+    print('aerial', int(mast.sum()), h[mast].max(), np.median(u[mast]), np.median(v[mast]))
+    assert mast.sum() >= 5 and np.ptp(u[mast]) < .861 and np.ptp(v[mast]) < .86
+    frontage(u, v, h, kind, flight, n)
+    original_site = original('1_-7', [1200, -8400])[3820210]
+    return [controls(data[building, :3], original_site), controls(data[building, :3], domain)]
+
+
 if __name__ == '__main__':
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('las', type=Path)
@@ -133,4 +216,4 @@ if __name__ == '__main__':
     args = parser.parse_args()
     points = survey(args.las)
     promenade(points)
-    args.output.write_text(json.dumps({'sentinel': first(points)}))
+    args.output.write_text(json.dumps({'sentinel': first(points), 'spencer': second(points)}))

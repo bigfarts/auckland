@@ -431,8 +431,13 @@ export function raster(b,size,groundHeight=null){
       g.fillStyle=STONE
       // Continuous boarding and alighting apron. The shelter can step
       // back from the front door to avoid a crossing or a driveway.
-      g.fillRect(-9.15,-.2,10.316,2.245)
-      g.fillRect(-1.718,-.2,2.884,Math.max(2.83,p.offset+1.012))
+      if(p.board?.pad){
+        const [head,tail,depth]=p.board.pad
+        g.fillRect(-tail,-.2,tail-head,depth+.2)
+      }else{
+        g.fillRect(-9.15,-.2,10.316,2.245)
+        g.fillRect(-1.718,-.2,2.884,Math.max(2.83,p.offset+1.012))
+      }
       if(p.shelter)g.fillRect(-p.along-2.03,-.2,4.06,p.depth+(p.compact?.804:1.189))
       g.restore()
     }

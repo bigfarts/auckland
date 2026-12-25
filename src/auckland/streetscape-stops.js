@@ -3,6 +3,7 @@
 // using the service direction to resolve paired and divided streets.
 // TDM Public Transport — Bus Infrastructure ``8.3–8.5. Keep the first
 // metre behind the kerb free of the pole AND the flag.
+import {laneStamp} from './architecture-plan-stamp.js'
 import {clamp,nearSegment,noise} from './world.js'
 import {insideArcade} from './architecture-walk.js'
 import {signalColumns} from './traffic-lights.js'
@@ -199,6 +200,23 @@ function shelter(ctx,q,p,all){
   }
 }
 
+// Surveyed post centres and bay limits in the direction opposite travel.
+// The AT service coordinate retains ownership. See survey-additions.md.
+const boards=new Map([
+  [6901,{at:[14209.9,13494.4],road:475162961,lane:2823829573,
+    pole:[14212.74,13481.36],pad:[-.74,9.50,3.11],paint:[-.68,14.17,.38,2.27],letters:false}]
+])
+
+function fittedBoard(p,q){
+  const board=boards.get(p.code)
+  if(!board||p.school||p.k!==3||q.road.id!==board.road||
+    Math.abs(p.x-board.at[0])>.051||Math.abs(p.z-board.at[1])>.051||
+    laneStamp(q.road.r)!==board.lane)return
+  const x=board.pole[0]-q.x,z=board.pole[1]-q.z
+  const ds=x*q.tx+z*q.tz,d=x*q.nx+z*q.nz
+  if(Math.abs(ds)<=15&&d>=1.218&&d<=4.21)return {ds,d,board}
+}
+
 function search(b,p){
   const w=b.region
   const [ref,name='']=p.note.split('|')
@@ -208,10 +226,18 @@ function search(b,p){
   const local={region:w,cx:p.x,cz:p.z,size:0}
   const all=survey(local,32)
   const {nx,nz,tx,tz}=q
-  const head=headPosition(p,q,all)
+  const candidate=fittedBoard(p,q)
+  const fit=candidate&&!closest(all.points,...candidate.board.pole,9,a=>a.k===27)?candidate:null
+  const head=fit?.ds??headPosition(p,q,all)
   const centre={x:q.x+tx*head,z:q.z+tz*head}
   const ctx=context(b,centre,q,all)
   let best,min=Infinity
+  if(fit){
+    const {board,d}=fit,[x,z]=board.pole
+    const a=post(ctx,x,z)
+    if(a&&!a.plinth)return {...q,...a,ref,name,service,school:p.school,offset:d,
+      kerbX:centre.x,kerbZ:centre.z,board}
+  }
   for(const {ds,d,cost} of shifts){
     if(cost>=min)break
     const kerbX=q.x+tx*(head+ds),kerbZ=q.z+tz*(head+ds)
@@ -227,7 +253,7 @@ function search(b,p){
   // School-only stops are supplied separately from the ordinary GTFS
   // roster. A rural pickup point does not imply a painted bus bay.
   if(p.school)best.marked=all.posts.some(a=>dist(a,best)<11.18**2&&a.boards.some(booking))
-  return best.plinth?best:Object.assign(best,shelter(ctx,best,p,all))
+  return best.plinth||fit?best:Object.assign(best,shelter(ctx,best,p,all))
 }
 
 export function busStop(b,p){

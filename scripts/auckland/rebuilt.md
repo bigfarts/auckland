@@ -73,6 +73,25 @@ On changed cells held out of the shift fit, disagreements decrease from 42 to 10
 
 The four regularly spaced address points on each roof suggest four dwellings. Entrance positions, steps and finishes are estimates. The viewer keeps each roof intact and omits projecting dividers at inferred boundaries. `node test/court-facing.mjs` checks all eight entrances, room glazing, stair extents and two-way walking clearance to the street. Passing the clearance test does not verify paving or public access.
 
+## Five homes facing the shared drive at 16 Rogers Road
+
+Two 2017 footprints and two inferred fragments occupied this site in Manurewa. Two of those shapes blocked 19.44 m of the mapped service lane, way 1567833441. The registration checks the exact lane and the surrounding inventory. The new eaves leave at least 60 cm beyond its modelled width. The walls leave at least 1.3 m.
+
+One building way, 1087098257, gives a rough outline. The laser and 75 mm aerial record a row about 40 m long with alternating recesses, four narrow seams across the roof, and a change in pitch near the back. The five registered plans each enclose one address point, 16A through 16E. These are synthetic identifiers. The seams fall within 23 cm of the proposed divisions after correcting the image for lean. Interior boundaries, wall finishes, windows and steps remain estimates. The model places a door on each recessed wall facing the lane. A ground photograph would be needed to confirm the openings. The colour estimate for the whole metal roof uses the median RGB of two less reflective patches on the rear sheet (192, 134, 123). Glare washes out much of the shallow front pitch.
+
+On changed cells withheld from the fit the footprint disagreements fall from 45 to 10 at 2.21 m, 43 to 12 at 1.60 m and 48 to 7 at 4.45 m. The 4.45 m check favours the registration over all four 2 m shifts. Of 202 exposed eave samples, 168 have contrast on the 60 cm image.
+
+A [point check](rebuilt-court.py) separately refits the two pitches and checks the original returns in withheld square metres. Of 244 lower building returns along the front, 234 fall within 22 cm of the modelled wall. Ground returns inside the changed plans fall from 1,622 to 281. At a 2 m inset they fall from 279 to zero. Ground under the edges means the exact wall positions are uncertain. At 1,317 held roof returns, median absolute error is 12 mm and the 90th percentile is 31 mm. On the rear 157, median error falls from 396 mm extrapolating the shallow pitch to 14 mm with the steeper fold. These are checks against the same acquisition used for tracing.
+
+For the optional point check use NumPy, Shapely 2, Pillow and laspy with lazrs. Supply [tile BB32_1427](https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BB32_2024_1000_1427.laz) from the [Auckland 2024 classified cloud](https://doi.org/10.5069/G9HH6H8T) via OpenTopography, Woolpert, Regional Software Holdings Limited, Ministry for the Environment and Toitū Te Whenua LINZ. Use tile BB32_1000_1427 of the [Auckland Council 2024–25 urban aerials](https://data.linz.govt.nz/layer/121752-auckland-0075m-urban-aerial-photos-2024-2025/) via LINZ. Both are available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The aerial input can be the original WebP-compressed TIFF or a directory of the four byte ranges listed in the script, each named `BB32_1000_1427-<offset>.webp`.
+
+```sh
+python3 scripts/auckland/rebuilt-court.py "$LAZ" "$ORTHO"
+node test/court-facing.mjs
+node test/manurewa-central.mjs
+```
+
+
 ## Replay
 
 Use Node.js, Python with NumPy, Rasterio, Pillow and Shapely 2.1 or later. The same Geofabrik extract and building way format as the [residential review](renewed-sites.md) apply. Run from the repository root. The viewer uses the committed data directly.
