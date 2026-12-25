@@ -45,9 +45,16 @@ import gardens from '../../src/auckland/architecture-garden-data.js'
 import omitted from '../../src/auckland/architecture-unserved-data.js'
 import garages from '../../src/auckland/architecture-garage-data.js'
 
-const stepped=process.argv.includes('--steps')
-const remaining=stepped&&process.argv.includes('--remaining')
-const graded=remaining&&process.argv.includes('--graded')
+import projected from '../../src/auckland/architecture-projected-data.js'
+import {connectedPages} from '../../src/auckland/architecture-connected-data.js'
+import {dormerPages} from '../../src/auckland/architecture-dormer-data.js'
+import {stackRecords} from '../../src/auckland/architecture-stack-survey.js'
+import {crossPitches} from '../../src/auckland/architecture-terrace-pitches.js'
+import {measuredRow} from '../../src/auckland/architecture-row-pitch.js'
+const connected=process.argv.includes('--connected')
+const stepped=connected||process.argv.includes('--steps')
+const remaining=connected||stepped&&process.argv.includes('--remaining')
+const graded=connected||remaining&&process.argv.includes('--graded')
 const stacked=stepped&&process.argv.includes('--stacks')
 const compounds=process.argv.includes('--compound')
 // A single measured colour can follow the same complete wall. Keep
@@ -58,7 +65,8 @@ function reservedFace(m){
     q.bands.length!==1||q.bands[0].upper))
 }
 const houses=stepped||compounds
-if(remaining)for(const k of Object.keys(gradedPages))delete gradedPages[k]
+for(const key of Object.keys(connectedPages))delete connectedPages[key]
+if(remaining&&!connected)for(const k of Object.keys(gradedPages))delete gradedPages[k]
 if(remaining&&!graded)for(const k of Object.keys(asymmetricPages))delete asymmetricPages[k]
 if(!stepped)for(const k of Object.keys(compoundPages))delete compoundPages[k]
 if(!houses)for(const k of Object.keys(wingPages))delete wingPages[k]
@@ -70,6 +78,10 @@ for(const name of ['empty','bad']){
   for(const [,[id]] of rows)reserved.add(id)
 }
 if(graded)for(const id of widths.keys())reserved.add(id)
+if(connected){
+  for(const page of Object.values(dormerPages))for(const [id] of page)reserved.add(id)
+  for(const id of projected.keys())reserved.add(id)
+}
 if(remaining)for(const table of [driveways,gardens,omitted,garages])
   for(const id of table.keys())reserved.add(id)
 const data=new URL('../../Auckland-data/',import.meta.url)
@@ -96,21 +108,23 @@ for(const key of keys){
   for(const r of s.b){
     const [id,path,base,wall,peak,,kind,levels,form]=r
     if(remaining&&bandSurvey(r))continue
-    if(stepped&&(peak<48||wall<21||path.length>40))continue
+    const row=connected&&attachedCandidate(r)
+    if(connected&&(wall<23*levels||peak-wall<6||crossPitches[id]||stackRecords(s)?.has(id)))continue
+    if(stepped&&!connected&&(peak<48||wall<21||path.length>40))continue
     if(compounds&&(wall<24*levels||peak-wall<7||path.length>48))continue
-    if(houses&&(kind!==1&&kind!==2||nativeRoofs[id]||
+    if(houses&&(kind!==1&&kind!==2&&!row||nativeRoofs[id]||
        hasEntry({id})||dripMask({s,r,id})))continue
-    if(id<=0||kind===9&&r[12]?.length||kind!==9&&!dwelling(r)||r[9]||!r[5]||
-       levels<1||levels>2||wall<20||wall>69||peak<32||peak>107||
-       form!==1&&form!==2&&(!stepped||form!==0)||path.length<(houses?8:12)||path.length>58||
+    if(id<=0||kind===9&&r[12]?.length||kind!==9&&!row&&!dwelling(r)||r[9]||!r[5]||
+       levels<1||levels>(connected?3:2)||wall<20||wall>(connected?110:69)||peak<32||peak>(connected?141:107)||
+       form!==1&&form!==2&&(!stepped||connected||form!==0)||path.length<(houses?8:12)||path.length>58||
        r[10]?.length||r[11]?.length||r[14]?.length)continue
     if(remaining?r[13]?.length&&r[13].length!==6:stacked?r[13]?.length!==6:!!r[13]?.length)continue
     if(surveyFacets[id]||bridgeClearances.has(id)||terrace({id})||recoverRoof(r)!==r||
        flat?.has(id)||reserved.has(id)||corrected.has(id)||hips?.has(id)||mono?.has(id)||primary?.has(id)||
        approaches.has(id)||serviceRole(id)||publicShell(r)||garageRow(r)||ridgeProfiles.has(id)||
-       stationRoof(id)||attachedCandidate(r))continue
+       stationRoof(id)||!connected&&attachedCandidate(r))continue
     const p=corners(path,s),m={s,r,id}
-    if(p.length<(houses?4:6)||tierRecord(m,p)||setbackRecord(m,p)||surveyedEaves(s,r)!==r||
+    if(connected&&measuredRow(m)||p.length<(houses?4:6)||tierRecord(m,p)||setbackRecord(m,p)||surveyedEaves(s,r)!==r||
        solar?.has(id)||crownProfiles(r)||reservedFace(m)||surveyTone(r,s)!=null||roofHistory(m)||
        appearanceFor(id))continue
     const lines=edges(p)

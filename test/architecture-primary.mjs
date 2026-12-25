@@ -1,4 +1,4 @@
-// node test/architecture-primary.mjs [--all] [--mesh] [--mono | --flare | --compound]
+// node test/architecture-primary.mjs [--all] [--mesh] [--mono | --flare | --compound | --connected]
 // Every changed street and skyline must share the normalized footprint,
 // pitch, heights and owner. Simulate stale on-disk records independently.
 import assert from 'node:assert/strict'
@@ -10,6 +10,7 @@ import {pathBounds,hash} from '../src/auckland/world.js'
 import {withSeed} from '../src/mesh.js'
 import {unpackSheet} from '../src/auckland/archive.js'
 import {dripMask} from '../src/auckland/architecture-dripline.js'
+import {connectedPages} from '../src/auckland/architecture-connected-data.js'
 import {compoundPages} from '../src/auckland/architecture-compound-data.js'
 import {flarePages} from '../src/auckland/architecture-flare-data.js'
 import {profilePages} from '../src/auckland/architecture-profile-data.js'
@@ -19,7 +20,7 @@ import {commercial} from '../src/auckland/architecture-commercial.js'
 import {profile} from '../src/auckland/architecture-elevation.js'
 import {floorCount} from '../src/auckland/architecture-mall.js'
 import {monoPages} from '../src/auckland/architecture-mono-data.js'
-import {primaryRoofs,monoRoofs,applyPrimaryRoofs} from '../src/auckland/architecture-primary.js'
+import {primaryRoofs,monoRoofs,applyPrimaryRoofs,facadeModel} from '../src/auckland/architecture-primary.js'
 import {mainPitch} from '../src/auckland/architecture-evidence.js'
 import {pitchStamp,decodePitches} from '../src/auckland/architecture-hips.js'
 import {oldEnvelopes} from '../src/auckland/architecture-recovery-far.js'
@@ -34,7 +35,8 @@ const all=mesh||process.argv.includes('--all')
 const mono=process.argv.includes('--mono')
 const flare=process.argv.includes('--flare')
 const compound=process.argv.includes('--compound')
-const pages=Object.keys(compound?compoundPages:flare?flarePages:mono?{...monoPages,...workshopPages}:{...primaryPages,...profilePages,...flarePages,...compoundPages})
+const connected=process.argv.includes('--connected')
+const pages=Object.keys(connected?connectedPages:compound?compoundPages:flare?flarePages:mono?{...monoPages,...workshopPages}:{...primaryPages,...profilePages,...flarePages,...compoundPages,...connectedPages})
 const sample=pages.filter((_,i)=>all||!(i%Math.max(1,Math.floor(pages.length/16))))
 const live=district()
 const stats={pages:0,houses:0,newRidges:0,triangles:0,openings:0,meshes:0,faces:0}
@@ -92,7 +94,7 @@ function surface(r,s,previous,record,city,n,used){
       assert(q.every(Number.isFinite))
       assert(Math.abs(level(q[0],q[2])-q[1])<.001,'pitch planes '+r[0])
     }
-    if(compound){
+    if(compound||connected){
       // A triangle across a valley may have valid endpoints but a raised centre.
       const centre=(u,v,w)=>{
         const x=(u[0]+v[0]+w[0])/3,z=(u[2]+v[2]+w[2])/3
@@ -127,8 +129,8 @@ function surface(r,s,previous,record,city,n,used){
     const f=frontage({region:world},house)
     const stair=stepPlan(world,house,f)
     const entry=q=>q&&[q.x,q.y,q.z,q.w,q.nx,q.nz]
-    return [entry(f.door),entry(f.garage||f.wing?.garage),...(compound?[f.period]:[]),
-            stair&&[stair.count,stair.run,stair.rise,stair.turn,stair.depth,stair.y]]
+    return [entry(f.door),entry(f.garage||f.wing?.garage),...(compound||connected?[f.period]:[]),
+            stair&&[stair.count,stair.run,stair.rise,stair.turn,stair.depth,stair.y,...(connected?[stair.width,stair.l,stair.r,stair.canopy]:[])]]
   }
   assert.deepEqual(access(m),access({...m,r:previous}),'access '+m.id)
   const f=!workshop&&frontage({region:world},m)
@@ -145,7 +147,22 @@ function surface(r,s,previous,record,city,n,used){
     withSeed(hash(m.x,m.z,m.id),()=>build(b,m,shape,lines,r[2]*.1,null,r[5]))
     let count=0
     const missing=new Set(mono?shape:[])
-    for(const block of b.finish().parts){
+    const {parts}=b.finish()
+    if(connected&&r[13]?.length){
+      const [,i,j,,,rise]=r[13]
+      const x=s.x+.1*i,z=s.z+.1*j,y=r[2]*.1+level(x,z)
+      let cap=false,boot=false
+      for(const {p}of parts)for(let k=0;k<p.length;k+=3){
+        const dx=p[k]+b.ox-x,dz=p[k+2]+b.oz-z
+        if(Math.abs(dx)>.56||Math.abs(dz)>.56)continue
+        const h=p[k+1]-y
+        if(Math.abs(h-rise*.1)<.023)cap=true
+        if(Math.hypot(dx,dz)<.001&&Math.abs(h-.027)<.001)boot=true
+      }
+      assert(cap,'missing measured shaft '+[r[0],detail])
+      if(detail<2)assert(boot,'missing flashing '+[r[0],detail])
+    }
+    for(const block of parts){
       for(const attrs of [block.p,block.n,block.u,block.c])assert(attrs.every(Number.isFinite))
       assert(block.i.every(k=>k<block.p.length/3))
       if(missing.size&&(block.id==='archIron'||block.id==='panTiles')){
@@ -169,7 +186,7 @@ for(const key of sample){
   const livePage=live.get(key),byId=new Map(livePage.b.map(r=>[r[0],r]))
   const page=mono?monoRoofs(i,j):primaryRoofs(i,j),saved=primaryPages[key]
   const refined=profilePages[key],outer=flarePages[key]
-  const groups=compoundPages[key]
+  const groups=compoundPages[key],additions=connectedPages[key]
   const slopes=monoPages[key],shops=workshopPages[key]
   let before
   try{
@@ -177,6 +194,7 @@ for(const key of sample){
       delete monoPages[key]
       delete workshopPages[key]
     }else{
+      delete connectedPages[key]
       delete compoundPages[key]
       delete flarePages[key]
       delete profilePages[key]
@@ -186,6 +204,7 @@ for(const key of sample){
   }finally{
     if(slopes)monoPages[key]=slopes
     if(shops)workshopPages[key]=shops
+    if(additions)connectedPages[key]=additions
     if(groups)compoundPages[key]=groups
     if(outer)flarePages[key]=outer
     if(saved)primaryPages[key]=saved
@@ -193,7 +212,8 @@ for(const key of sample){
   }
   const low=outer&&decodePitches(outer,true)
   const wings=groups&&decodePitches(groups,true)
-  if(!mono)assert.equal(page.size,(wings?.size??0)+(saved?.length??0)+(refined?decodePitches(refined,true).size:0)+(low?.size??0))
+  const additionsHere=additions&&decodePitches(additions,true)
+  if(!mono)assert.equal(page.size,(additionsHere?.size??0)+(wings?.size??0)+(saved?.length??0)+(refined?decodePitches(refined,true).size:0)+(low?.size??0))
   const prior=new Map(before.b.map(r=>[r[0],r]))
   const raw=source(key,'outlook'),start=16+14*raw.readUInt32LE(8)
   const n=raw.readUInt32LE(start),p=raw.subarray(start+8)
@@ -206,7 +226,7 @@ for(const key of sample){
   }
   let first=true
   for(const [id,q] of page){
-    if((compound&&!wings.has(id))||(flare&&!low.has(id)))continue
+    if((connected&&!additionsHere.has(id))||(compound&&!wings.has(id))||(flare&&!low.has(id)))continue
     assert(!ids.has(id))
     ids.add(id)
     const r=byId.get(id),old=prior.get(id),span=historic.get(id)
@@ -216,6 +236,13 @@ for(const key of sample){
     assert.deepEqual(r[1],old[1])
     for(const k of [2,3,4,6,7,8,12])assert.deepEqual(r[k],span.r[k])
     assert.deepEqual([r[3],r[4],r[12]],[q.wall,q.peak,q.pitch])
+    if(q.connected){
+      assert.deepEqual(facadeModel({r}).r,old,'changed facade source '+id)
+      assert.deepEqual(r[13],old[13],'relocated fitting '+id)
+      assert.equal(dripMask({s:livePage,id,r:old}),0,'registered eave replaced '+id)
+      const tops=q.pitch.filter((v,k)=>k%5===2)
+      assert.equal(q.wall+Math.max(...tops),q.peak)
+    }
     if(compound){
       assert.deepEqual(r.slice(1,9),old.slice(1,9))
       assert(r[6]===1||r[6]===2)
