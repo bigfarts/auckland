@@ -66,9 +66,9 @@ fn lawnCycle(day: f32) -> vec2f {
 
 export const cutPigment=`
 fn cutPigment(heat: f32, green: f32, cured: f32) -> vec3f {
-    var leaf = mix(vec3f(0.154f, 0.262f, 0.076f), vec3f(0.086f, 0.322f, 0.101f), vec3(green));
+    var leaf = mix(vec3f(0.154f, 0.262f, 0.076f), vec3f(0.086f, 0.322f, 0.129f), vec3(green));
     leaf *= mix(vec3f(1f, 1.019f, 1.037f), vec3f(1.043f, 0.973f, 0.987f), vec3(heat));
-    return leaf * mix(vec3f(1f), vec3f(1.389f, 1.035f, 1.026f), vec3(cured));
+    return leaf * mix(vec3f(1f), vec3f(1.317f, 1.042f, 1.051f), vec3(cured));
 }
 `
 
@@ -909,7 +909,24 @@ fn vergeEye() -> vec2f {
 }
 `
 
-export const turfSurface=`
+export const lawnColour=`
+fn lawnColour(grass: vec3f, heat: f32, cured: f32, water: f32, trampled: f32,
+        lawnTone: f32, turfWeight: f32) -> vec3f {
+    // Avoid adding the straw in the scan, the growth field and the
+    // orthophoto three times. Keep its fine luminance texture. Bring
+    // colour towards the local mix of dry tips and green blades.
+    let senescent = clamp(0.28f + 0.59f * heat + 0.27f * cured - 0.41f * water, 0f, 1f);
+    let summerTone = mix(-0.215f, -0.024f, senescent);
+    let observed = mix(summerTone, lawnTone - 0.042f - 0.058f * (1f - heat), 0.84f * turfWeight);
+    let tissue = vec3f(1f + 1.92f * observed, 1f, 0.497f + 0.47f * observed);
+    let weights = vec3f(0.2126f, 0.7152f, 0.0722f);
+    let intensity = dot(grass, weights) / dot(tissue, weights);
+    let support = (0.408f + 0.321f * turfWeight) * (1f - 0.59f * trampled);
+    return mix(grass, tissue * intensity, vec3(support));
+}
+`
+
+export const turfSurface=`${lawnColour}
 fn turfSurface(p: vec2f, tint: vec3f, exposed: f32, mown: bool) -> vec3f {
     let deep = flecks(p * 0.133f);
     let cut = mat2x2f(vec2f(0.848f, -0.529f), vec2f(0.529f, 0.848f)) * p;
@@ -925,6 +942,8 @@ fn turfSurface(p: vec2f, tint: vec3f, exposed: f32, mown: bool) -> vec3f {
     var sand = 0f;
     var hay = 0f;
     var fresh = 0f;
+    var lawnTone = 0f;
+    var turfWeight = 0f;
     if (scene.photoArea.z > 0f) {
         let st = ((p - scene.photoArea.xy) / vec2(1200f) - vec2(0.5f)) * scene.photoArea.z + vec2(0.5f);
         let lod = clamp(log2(max(1f, 0.0018f / max(0.00005f, 1f - scene.photoArea.z))), 0f, 1.35f);
@@ -941,6 +960,12 @@ fn turfSurface(p: vec2f, tint: vec3f, exposed: f32, mown: bool) -> vec3f {
         let rg = (nearRGB.x - nearRGB.y) / max(0.053f, nearRGB.x + nearRGB.y);
         let lit = smoothstep(0.033f, 0.097f, nearRGB.y) * (1f - smoothstep(0.339f, 0.57f, nearRGB.y));
         let grassTone = lit * smoothstep(0.173f, 0.494f, 1f - nearRGB.z / max(0.071f, nearRGB.y));
+        // The summer survey records broad differences in mowing,
+        // irrigation and exposure. Read chromaticity across each plot
+        // without baking the photographed light or a passing cloud.
+        let evidence = grassTone * (1f - smoothstep(0.135f, 0.281f, rg));
+        lawnTone = clamp(rg, -0.246f, 0.144f);
+        turfWeight = evidence * smoothstep(0.172f, 0.513f, ochre);
         hay = grassTone * smoothstep(-0.111f, 0.082f, rg);
         fresh = grassTone * (1f - smoothstep(-0.257f, -0.064f, rg));
         moist = mix(moist, greenShare, green * 0.847f);
@@ -1009,7 +1034,7 @@ fn turfSurface(p: vec2f, tint: vec3f, exposed: f32, mown: bool) -> vec3f {
         // green layer under the tips consistent with the upright leaves.
         let bleached = hay * (0.144f + 0.856f * season.x);
         pigment *= mix(vec3f(1.021f, 0.957f, 0.944f), vec3f(1.109f, 0.938f, 0.927f), vec3(tillers));
-        pigment *= mix(vec3f(1f), vec3f(1.36f, 0.919f, 0.811f), vec3(bleached));
+        pigment *= mix(vec3f(1f), vec3f(1.173f, 1.034f, 0.978f), vec3(bleached));
         pigment *= mix(vec3f(1f), vec3f(0.843f, 0.917f, 0.861f), vec3(fresh));
     } else {
         pigment = mix(vec3f(0.166f, 0.281f, 0.064f), vec3f(0.086f, 0.257f, 0.061f), vec3(green2));
@@ -1028,7 +1053,7 @@ fn turfSurface(p: vec2f, tint: vec3f, exposed: f32, mown: bool) -> vec3f {
         // Allow the smaller shoots to break up the edge of dry patches.
         let litter = 0.44f * thatch + 0.42f * (1f - tillers) + 0.31f * cured + 0.22f * apronDust;
         let sparse = smoothstep(0.486f, 1.08f, litter + 0.099f * (leaf - 0.738f));
-        grass *= mix(vec3f(1f), vec3f(1.057f, 0.764f, 0.674f), vec3(sparse));
+        grass *= mix(vec3f(1f), vec3f(1.027f, 0.903f, 0.861f), vec3(sparse));
     }
     grass *= 0.631f + 0.431f * leaf;
     grass *= 0.745f + 0.285f * exposed;
@@ -1138,7 +1163,9 @@ fn turfSurface(p: vec2f, tint: vec3f, exposed: f32, mown: bool) -> vec3f {
         grass += vec3f(0.104f, -0.609f, 0.071f) * root;
         // Worn shoulders expose a broken fringe of lighter cuttings.
         let fringe = margin * smoothstep(0.413f, 1.18f, runnel + 0.289f * loose + 0.264f * cured);
-        grass *= vec3(1f) + vec3f(0.367f, 0.128f, 0.063f) * (fringe * (1f - 0.557f * water));
+        grass *= vec3(1f) + vec3f(0.205f, 0.141f, 0.108f) * (fringe * (1f - 0.557f * water));
+
+        grass = lawnColour(grass, season.x, cured, water, trampled, lawnTone, turfWeight);
     }
     landRoughness = 0.986f;
     return grass;

@@ -100,9 +100,22 @@ function records(s){
   cells.set(s,rows)
   return rows
 }
-export function* courts(w,x,z,r=0){
+// Fixtures are surveyed relative to a single revision of the host.
+// A corrected bearing or bank invalidates the registration.
+export function greenAttachment(q,table){
+  const site=table[q.id]
+  if(!site||q.kind!==BOWLS)return
+  const [x,z,l,w,turn,records]=site
+  if(Math.round(q.x*40)===x&&Math.round(q.z*40)===z&&Math.round(q.length*100)===l&&
+    Math.round(q.width*100)===w&&Math.round(Math.atan2(q.tz,q.tx)*32768/Math.PI)===turn)return records
+}
+
+export function* courts(w,x,z,r=0,paving=false){
   for(const s of w.near(x,z,r+margin))for(const p of records(s)){
-    if(Math.abs(p.x-x)<=r+p.radius&&Math.abs(p.z-z)<=r+p.radius&&usable(w,p))yield p
+    // A painted surround may project beyond a green. Only the paint
+    // pass needs the existing full survey margin for these rectangles.
+    const reach=r+(paving&&p.ink?margin:p.radius)
+    if(Math.abs(p.x-x)<=reach&&Math.abs(p.z-z)<=reach&&usable(w,p))yield p
   }
 }
 export function courtAt(w,x,z,pad=.3){

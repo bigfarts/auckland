@@ -77,6 +77,7 @@ import {druryMarkings} from './station-drury-markings.js'
 import {terracePaint} from './terrain-parking-paint.js'
 import {deck} from './airport-finish.js'
 import {hardstandTypes,apronFinish,courtFinish,thresholdFinish} from './streetscape-hardstand.js'
+import {gravelBeds} from './streetscape-side-beds.js'
 import {turnPaint} from './streetscape-turn-paint.js'
 import {footwaySides,footwayOffset,footwayWidth} from './streetscape-verge.js'
 import {accessPaths,forecourts,forecourtBays} from './streetscape-access.js'
@@ -320,6 +321,7 @@ export function raster(b,size,groundHeight=null){
   parkingStripes(g,b,bays,pad)
   const court=courtNear(b,pad)
   if(court)courtPaint(g,court)
+  gravelBeds(g,b,pad,GRIT)
   ridgePaving(g,b)
   riverGround(g,b,pad)
   rewaGround(g,b,pad)

@@ -5,7 +5,7 @@ import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
 import {unpackSheet} from '../src/auckland/archive.js'
 import {bermProfiles} from '../src/auckland/streetscape-berm-survey.js'
-import {fitTurnKerbs} from '../src/auckland/streetscape-road-fit.js'
+import {fitTurnKerbs,fitLaneKerbs} from '../src/auckland/streetscape-road-fit.js'
 import {forest} from '../src/auckland/outlook-build.js'
 import {sealDistance} from '../src/auckland/road-footprint.js'
 import {correctedTrees,PlantingSite} from '../src/auckland/vegetation-sites.js'
@@ -50,6 +50,7 @@ for(const [key,plan] of Object.entries(bermProfiles)){
   assert(fitTurnKerbs(q,i,j))
   assert(!fitTurnKerbs(q,i,j))
   assert.equal(q.bermWay,id)
+  fitLaneKerbs(q,i,j)
   assert.equal(q.r.find(row=>row[0]===id)[2],width)
   assert.deepEqual(shared(q.r),shared(r))
   assert.deepEqual(q.p,p)

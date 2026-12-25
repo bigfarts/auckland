@@ -16,6 +16,8 @@ import {kawana} from '../src/auckland/architecture-kawana-plan.js'
 import {roofIdentity} from '../src/auckland/roof-levels.js'
 import {formerNathan,nathanID} from '../src/auckland/architecture-nathan-plan.js'
 import {domusFormer,domusPlan} from '../src/auckland/architecture-domus-plan.js'
+import {northbridge} from '../src/auckland/architecture-northbridge-plan.js'
+import {apartmentStamp} from '../src/auckland/architecture-apartment-site.js'
 import {formerSites,originalStamp} from '../src/auckland/architecture-renewed.js'
 import {groundPlans} from '../src/auckland/architecture-ground-data.js'
 import {plazaPlans} from '../src/auckland/architecture-plaza-data.js'
@@ -136,6 +138,14 @@ for(const [key,ids] of Object.entries(reviewed)){
       const r=original.find(q=>q[0]===id)
       assert.equal(originalStamp(r),stamp)
       nested.push([id,structureStamp(r)])
+    }
+  }
+  if(key==='0_-6'){
+    for(const u of northbridge.units)assert.equal(live.b.filter(q=>northbridge.unit(q)===u).length,1)
+    for(const [id,d,stamp] of northbridge.former){
+      const source=original.find(q=>q[0]===id)
+      assert.equal(apartmentStamp(source),stamp,'Different Akoranga source '+id)
+      nested.push([id,d])
     }
   }
   if(key==='-1_0'){

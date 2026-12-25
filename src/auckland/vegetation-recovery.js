@@ -10,6 +10,7 @@ import {absentSummits} from './vegetation-summits.js'
 import {returnedRows,returnedSpan} from './vegetation-inferred-plans.js'
 import {shapeHash} from './architecture-clearance.js'
 import {bermProfiles} from './streetscape-berm-survey.js'
+import {laneProfiles} from './streetscape-lane-survey.js'
 import {parkFans} from './vegetation-park-fans.js'
 
 // Where a measured centre covers a footway, put the stem on the verge
@@ -50,13 +51,13 @@ for(const t of parkFans){
 
 // A restored verge has room for a tree only after its lane,
 // side path and both kerb rings have passed registration.
-for(const [tile,[roads,,,,{span,stems}]] of Object.entries(bermProfiles)){
+for(const [tile,[roads,,,,{span,stems}]] of [...Object.entries(bermProfiles),...Object.entries(laneProfiles)]){
   const [i,j]=tile.split('_').map(Number)
   const index=page(i,j)
   if(!pages.has(index))pages.set(index,[])
-  for(const [x,z,y,h,r,kind] of stems){
+  for(const [x,z,y,h,r,kind,form,dx=0,dz=0] of stems){
     const key=hash(x,z,77671)
-    pages.get(index).push({x,z,y,h,rx:r,rz:r,kind,dx:0,dz:0,key,light:9+key%3,
+    pages.get(index).push({x,z,y,h,rx:r,rz:r,kind,form,dx,dz,key,light:9+key%3,
       recovered:true,direct:true,tagged:true,measuredTop:y+h,bermWay:roads[0][0],span})
   }
 }
@@ -95,7 +96,7 @@ export function recoverStems(b,pad,trees){
     if(!entries)continue
     for(const t of entries)if(t.x>=b.cx-r&&t.x<b.cx+r&&t.z>=b.cz-r&&t.z<b.cz+r&&
       (!t.inferredPlan||tile.retiredInference===t.inferredPlan)&&
-      (!t.bermWay||tile.bermWay===t.bermWay)&&
+      (!t.bermWay||tile.bermWay===t.bermWay||tile.bermWays?.includes(t.bermWay))&&
       (!t.pathID||tile.pathCrowns?.includes(t.pathID)))trees.push(t)
   }
 }

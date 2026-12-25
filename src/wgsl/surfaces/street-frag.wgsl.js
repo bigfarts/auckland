@@ -130,10 +130,35 @@ ${Shading.distanceFade}
 }
 `
 
+export const plasterRelief=`
+// Estimated relief of the painted aggregate. Recover the surface
+// gradient in metres from the filtered colour and screen derivatives.
+// Limit isolated marks and never infer a steep ridge from a dark stain.
+fn plasterRelief(n: vec3f, dx: vec3f, dy: vec3f, ramp: vec2f, amount: f32) -> vec3f {
+    let a = cross(dy, n);
+    let b = cross(n, dx);
+    let det = dot(dx, a);
+    let gradient = (ramp.x * a + ramp.y * b) * (0.0065f * sign(det) / max(abs(det), 1e-10f));
+    let weight = amount * inverseSqrt(1f + 6.25f * dot(gradient, gradient));
+    return normalize(n - weight * gradient);
+}
+`
+
 export const plaster=`
+${plasterRelief}
 @fragment
-fn main(stageData: FragmentInput) -> @location(0) vec4f {
+fn main(incoming: FragmentInput) -> @location(0) vec4f {
+    var stageData = incoming;
+    let wall = 1f - smoothstep(0.15f, 0.65f, abs(dot(normalize(incoming.vNormal), scene.viewMatrix[1].xyz)));
+    // Avoid repeating identical patches of float marks every two metres.
+    // Two orthogonal waves keep local grain scale within ten percent.
+    let q = incoming.vMapUv;
+    let bend = vec2f(dot(q, vec2f(0.87f, -1.38f)), dot(q, vec2f(1.38f, 0.87f)));
+    stageData.vMapUv += 0.061f * wall * sin(bend);
 ${Shading.surfaceColourRock}
+    let scan = dot(sampledDiffuseColor.xyz, vec3f(0.2126f, 0.7152f, 0.0722f));
+    normal = plasterRelief(normal, dpdx(-fragmentIn.vViewPosition), dpdy(-fragmentIn.vViewPosition),
+        vec2f(dpdx(scan), dpdy(scan)), wall);
 ${Shading.safeNormal}
 ${Shading.directionalSun}
     RE_Direct_Lambert(directLight, geometryNormal, material, &reflectedLight);
@@ -142,6 +167,7 @@ ${Shading.localIrradiance}
 ${Shading.distanceFade}
     let outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;
     fragmentColor = vec4f(outgoingLight, 1f);
+    normal = nonPerturbedNormal;
 ${Shading.lightCurvature}
     fragmentColor = linearToOutputTexel(fragmentColor);
     return fragmentColor;
@@ -183,7 +209,30 @@ ${Shading.distanceFade}
 }
 `
 
+export const boardHorizon=`
+// A bevel-back board leans out into the light. At height t the next
+// board projects t * lip over it, one remaining fraction of a course up.
+// Integrate both cosine-weighted sky and sun visibility across the pixel.
+fn boardHorizon(t: f32, span: f32, sine: f32, sunY: f32, facing: f32) -> vec2f {
+    let cosine = sqrt(1f - sine * sine);
+    let width = max(0.002f, span);
+    let ends = vec2f(t) + vec2f(-0.5f, 0.5f) * width;
+    let phase = fract(ends);
+    let cycle = floor(ends);
+    // Integral of the Lambert response up to the exposed bottom edge.
+    let along = phase - cosine * cosine;
+    let h = sine * cosine;
+    let extent = cycle * (sine - cosine) + sqrt(along * along + h * h);
+    let sky = 0.5f * (1f - (extent.y - extent.x) / width);
+    // Height at which a ray first strikes the lower edge above.
+    let lit = 1f - clamp(sine * sunY / max(0.0001f, facing), 0f, 1f);
+    let area = cycle * lit + min(phase, vec2f(lit));
+    return clamp(vec2f(sky, (area.y - area.x) / width), vec2f(0f), vec2f(1f));
+}
+`
+
 export const siding=`
+${boardHorizon}
 @fragment
 fn main(stageData: FragmentInput) -> @location(0) vec4f {
     var fragmentColor: vec4f;
@@ -191,7 +240,14 @@ ${Shading.clearcoat}
     var diffuseColor = vec4f(scene.diffuse, scene.opacity);
     var reflectedLight: ReflectedLight;
     let totalEmissiveRadiance = scene.emissive;
-    let sampledDiffuseColor = textureSample(mapMap, mapSampler, fragmentIn.vMapUv);
+    let raw = 21f * fragmentIn.vMapUv.x;
+    let sampleWidth = 21f * fwidth(fragmentIn.vMapUv.x);
+    let reduced = fragmentIn.vMapUv.x < -32f;
+    // Reduced walls already model the joint. Sample the same clear
+    // interval between scanned grooves as the individual timber faces.
+    let shift = select(0f, (0.199f - 0.279f * fract(raw)) / 21f, reduced);
+    let offset = vec2f(shift, 0f);
+    let sampledDiffuseColor = textureSample(mapMap, mapSampler, fragmentIn.vMapUv + offset);
     diffuseColor *= sampledDiffuseColor;
     diffuseColor *= fragmentIn.vColor;
 ${paintAxis}
@@ -218,12 +274,16 @@ ${paintAxis}
     tbn[0] *= faceDirection;
     tbn[1] *= faceDirection;
     let nonPerturbedNormal = normal;
-    var mapN = textureSample(normalMapTexture, normalMapSampler, fragmentIn.vNormalMapUv).xyz * 2f - vec3(1f);
+    var mapN = textureSample(normalMapTexture, normalMapSampler, fragmentIn.vNormalMapUv + offset).xyz * 2f - vec3(1f);
     mapN = vec3f(mapN.xy * scene.normalScale + vec2f(bristle * 0.098f, 0f), mapN.z);
     normal = normalize(tbn * mapN);
     let course = 21f * (128f + fragmentIn.vMapUv.x);
-    let sampleWidth = fwidth(course);
-    if (fragmentIn.vMapUv.x < -32f) {
+    let vertical = scene.viewMatrix[1].xyz;
+    let rise = dot(nonPerturbedNormal, vertical);
+    let pitch = footprint.y / max(0.00001f, sampleWidth);
+    let bevel = reduced && fragmentIn.vMapUv.x <= -65f;
+    let paint = clamp(dot(diffuseColor.xyz, vec3f(0.2126f, 0.7152f, 0.0722f)), 0f, 0.9f);
+    if (reduced) {
         let cove = fragmentIn.vMapUv.x > -65f;
         let aa = clamp(0.54f * sampleWidth, 0.002f, 0.489f);
         let detail = 1f - smoothstep(0.243f, 0.762f, sampleWidth);
@@ -234,10 +294,11 @@ ${paintAxis}
         let board = fract(floor(course) * 0.381966f);
         let roll = 0.968f + 0.065f * board;
         let slope = select(0.169f, 0.035f, cove);
-        let pigment = roll * (1f - slope * lift) * (1f - recess * select(0.614f, 0.681f, cove));
+        // The actual sky term now supplies most of the shading below
+        // a bevel. Keep a narrow contact mark and the deeper cove.
+        let pigment = roll * (1f - slope * lift) * (1f - recess * select(0.24f, 0.681f, cove));
         diffuseColor = vec4f(diffuseColor.xyz * mix(select(0.867f, 0.904f, cove), pigment, detail),
             diffuseColor.w);
-        let vertical = scene.viewMatrix[1].xyz;
         var normalChoice: f32;
         if (cove) {
             normalChoice = 0.326f * recess;
@@ -251,9 +312,39 @@ ${Shading.safeNormalLawn}
 ${Shading.eyeDirection}
 ${Shading.dotNVmsBlock}
 ${Shading.directionalSun}
+    // The street mesh uses 18–19 mm steps. Only recognise the slope
+    // when the tangent scale and encoded clear face agree with that lip.
+    let actual = 0.721f * pitch * rise * inverseSqrt(max(0.25f, 1f - rise * rise));
+    let board = !reduced && actual > 0.014f && actual < 0.023f && rise < 0.30f;
+    var exposed = 1f;
+    var sun = 1f;
+    var fill = 0f;
+    if (board || bevel) {
+        let span = select(sampleWidth / 0.721f, sampleWidth, bevel);
+        let detail = 1f - smoothstep(0.11f, 0.48f, span);
+        let t = select(clamp((fract(raw) - 0.199f) / 0.721f, 0f, 1f), fract(raw), bevel);
+        let sine = select(rise, 0.0185f * inverseSqrt(max(0.0064f, pitch * pitch + 0.00034225f)), bevel);
+        let sunY = dot(directLight.direction, vertical);
+        let incident = dot(nonPerturbedNormal, directLight.direction);
+        let facing = select(incident, incident * sqrt(1f - sine * sine) + sine * sunY, bevel);
+        let visibility = boardHorizon(t, span, sine, sunY, facing);
+        sun = mix(1f, visibility.y, detail);
+        // The underside sees roughly half wall and half surroundings.
+        // It returns diffuse light into the hidden part of the sky.
+        // Sunlight reaching the underside via the wall bounces twice.
+        fill = 0.5f * (1f - visibility.x) * paint * detail;
+        // Replace the linear course gradient baked into the vertex
+        // colours on the sky term. Preserve eave and skirt attenuation.
+        let baked = 1f - select(0.194f, 0.169f, bevel) * t;
+        exposed = mix(1f, visibility.x / baked, detail);
+    }
     RE_Direct_Physical(directLight, geometryNormal, geometryViewDir, material, &reflectedLight);
 ${Shading.physicalSky}
 ${Shading.localIrradianceRoad}
+    reflectedLight.directDiffuse *= sun + (1f - sun) * fill * paint;
+    reflectedLight.directSpecular *= sun;
+    reflectedLight.indirectDiffuse *= exposed + fill;
+    reflectedLight.indirectSpecular *= exposed;
 ${Shading.distanceFade}
 ${Shading.standardFinish}
     fragmentColor = vec4f(outgoingLight, 1f);

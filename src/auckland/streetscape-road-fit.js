@@ -4,6 +4,7 @@ import bars from './streetscape-corner-bars.js'
 import corners from './streetscape-corner-data.js'
 import {registerCornerWalks} from './streetscape-sections.js'
 import {bermProfiles} from './streetscape-berm-survey.js'
+import {laneProfiles} from './streetscape-lane-survey.js'
 import turns from './streetscape-turn-data.js'
 import {shoulders,shoulderWalks} from './streetscape-shoulder-sections.js'
 import {laneStamp} from './architecture-plan-stamp.js'
@@ -133,9 +134,24 @@ export function fitTurnKerbs(objects,i,j,plan=turns[i+'_'+j]??bermProfiles[i+'_'
   if(berm){
     lane[2]=berm.width
     for(const [start,count,points] of berm.inserts)lane[7].splice(2*start,2*count,...points)
-    objects.bermWay=lane[0]
+    if(objects.bermWay==null)objects.bermWay=lane[0]
+    else (objects.bermWays??=[]).push(lane[0])
+    // New survey points always take precedence over a fitted post.
+    if(berm.lamps&&objects.p)for(const lamp of berm.lamps){
+      const [,x,z]=lamp
+      if(!objects.p.some(([k,u,v])=>(k===4||k===15||k===16)&&Math.hypot(u-x,v-z)<32))
+        objects.p.push(lamp.slice())
+    }
+    if(berm.bars)objects.cornerBars=(objects.cornerBars??[]).concat(berm.bars)
   }
   return true
+}
+
+// A clipped lane may share the page with a separate measured turning
+// area or an earlier berm profile. Validate only its own way and seal.
+// Its caller keeps existing registrations even on a stale clip.
+export function fitLaneKerbs(objects,i,j,plan=laneProfiles[i+'_'+j]){
+  return !!plan&&fitTurnKerbs(objects,i,j,plan)
 }
 
 // A corner involves two roads and a shared seal ring. Commit the
@@ -151,7 +167,7 @@ export function fitCornerKerbs(objects,i,j,plan=corners[i+'_'+j]){
   }
   if(!applyKerbs(objects,rings))return false
   const paint=bars[i+'_'+j]
-  if(paint)objects.cornerBars=paint
+  if(paint)objects.cornerBars=objects.cornerBars?objects.cornerBars.concat(paint):paint
   // An independent mapped footway can supply the bend itself. Verify
   // its geometry alongside the roads without adding a second arc.
   for(const [k,[id,,walks]] of roads.entries())if(walks)registerCornerWalks(id,rows[k][7],walks)

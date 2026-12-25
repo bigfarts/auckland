@@ -24,6 +24,7 @@ import {tankYards} from './architecture-tank-yards.js'
 import {nathanAprons} from './architecture-nathan-grounds.js'
 import {domusAprons} from './architecture-domus-grounds.js'
 import {loxley} from './architecture-loxley-plan.js'
+import {northbridge} from './architecture-northbridge-plan.js'
 import {awateaAprons} from './architecture-awatea-plan.js'
 import {landingAprons} from './architecture-te-tiki-plan.js'
 import {depotAprons} from './architecture-depot-plan.js'
@@ -43,7 +44,7 @@ export function roadPage(raw,n,integrated=false){
   const s=unpackSheet(raw,integrated)
   const {areas,aisles,sites:lots,cuts}=parkingSurface(s)
   const yards=landingAprons(s,tankYards(s,siloYards(s,lots)))
-  const lane=loxley.aprons(s,domusAprons(s,yards))
+  const lane=northbridge.aprons(s,loxley.aprons(s,domusAprons(s,yards)))
   const depots=depotAprons(mahunga,s,awateaAprons(s,nathanAprons(s,lane)))
   const sites=depotAprons(kawana,s,depotAprons(mill,s,depots))
   if(!s.r.length&&!s.c.length&&!s.b.length&&!areas.length&&!sites.length)return null

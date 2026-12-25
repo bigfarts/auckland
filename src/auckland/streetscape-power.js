@@ -84,6 +84,51 @@ function luminaire(b,h,reach,col,fastened=false,bend){
   lightHead(b,h,reach+.226,col,reach>2.05)
 }
 
+// Pendant luminaires use the measured projection to the middle of the
+// lens. Their twin curved braces and round side plaque face along the
+// lane. Keep the lens in the same pass as the night-light survey.
+function pendant(b,p){
+  const {x,z,h,fixture:{nx,nz,reach,colour}}=p
+  const tall=h+.068,tip=h+.558
+  const distant=b.level===2,sides=distant?4:b.level?6:10
+  const mat=distant?b.batches.has('far')?'far':'paint':'metal'
+  b.at(x,groundAt(b,x,z)+.132,z,Math.atan2(-nx,-nz),()=>{
+    const stem=(bottom,top,r,u=r,c=colour,at=0)=>
+      b.pipe([0,bottom,at],[0,top,at],r,c,mat,u,sides,false)
+    stem(-.23,tall,.098,.065)
+    if(!distant){
+      stem(-.12,1.406,.139,.117)
+      for(const [height,r] of [[.081,.158],[.153,.148],[1.31,.128],[1.386,.142],[1.647,.119]])
+        stem(height-.024,height+.024,r)
+      stem(1.409,1.633,.115,.086)
+    }
+    function arch(a,l,u,t,d,sag){
+      let last=[0,l,a]
+      const n=distant?3:b.level?5:11
+      for(let i=1;i<=n;i++){
+        const f=i/n,at=a+(u-a)*f
+        const rise=f*f*(3-2*f)
+        const next=[0,l+(t-l)*rise-sag*4*f*(1-f),at]
+        b.pipe(last,next,d,colour,mat,d,sides,false)
+        last=next
+      }
+    }
+    arch(-.758*reach,h-.092,reach,tip,.026,.19)
+    if(!distant){
+      arch(-.81*reach,h-.866,.592*reach,h+.374,.023,.443)
+      b.pipe([-.022,h-.45,-.414],[.022,h-.45,-.414],.321,0x797d54,mat,.321,b.level?10:24)
+    }
+    stem(h+.291,tip+.019,.031,.026,colour,reach)
+    stem(h+.049,h+.36,.239,.066,colour,reach)
+    stem(h+.033,h+.073,.253,.231,colour,reach)
+    if(!distant){
+      stem(h+.009,h+.049,.132,.151,0xb2baba,reach)
+      b.box(0,h+.008,reach,.183,.016,.178,0xd5d9ce)
+      b.hit(0,0,.245,.245)
+    }
+  })
+}
+
 function column(b,p,street=true){
   const {x,z,nx,nz,h}=p
   const reach=p.reach??(h>=10?2.926:h>=8?1.85:h>=6?.927:0)
@@ -152,6 +197,10 @@ function lamps(b,all){
     // independently and the matched night lenses in night-lamps-data.
     if(Math.abs(p.x-threeLamps.x)<.16&&Math.abs(p.z-threeLamps.z)<.34)continue
     const h=clamp(p.h||(q.road?q.road.k<=4?10:8:4),3.6,14)
+    if(p.fixture?.pendant){
+      pendant(b,{...q,h,fixture:p.fixture})
+      continue
+    }
     const highway=!p.h&&motorwayLamp(b,q)
     column(b,highway||{...q,h,reach:p.fixture?.reach,bend:p.fixture?.bend},!!q.road||!!highway)
   }

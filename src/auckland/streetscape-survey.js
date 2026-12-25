@@ -1,5 +1,6 @@
 import {coveredMonument} from './monument-sites.js'
 import {savageLine} from './savage-plan.js'
+import {northbridgeFrontage} from './architecture-northbridge-grounds.js'
 // The AT inventory stores a record per board. OSM has separate rows for
 // fixtures. Group once per survey sheet, keeping the measured coordinates
 // for ownership even when a verge adjustment puts a post in the next block.
@@ -56,10 +57,11 @@ function cellMap(sheet){
     if(fixture)point.fixture=fixture
     cell(x,z).points.push(point)
   }
-  for(const [k,h,spec,path,sags] of sheet.l){
+  const frontage=sheet.i===0&&sheet.j===-6?northbridgeFrontage(sheet):null
+  for(const [k,h,spec,path,sags] of frontage?.lines||sheet.l){
     if(k!==4&&k!==5&&k!==6&&k!==7&&k!==8&&k!==10&&k!==14&&k!==15)continue
     if(savageLine(sheet,path))continue
-    const record=fenceRecord(k,path,ox,oz)
+    const record=frontage?.tint.get(path)??fenceRecord(k,path,ox,oz)
     for(let i=2;i<path.length;i+=2){
       const ax=ox+path[i-2]/10,az=oz+path[i-1]/10
       const bx=ox+path[i]/10,bz=oz+path[i+1]/10

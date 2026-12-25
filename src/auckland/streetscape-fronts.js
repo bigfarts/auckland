@@ -18,6 +18,7 @@ import {picketBoard} from './streetscape-pickets.js'
 import {panelGap,omitPanel} from './streetscape-panel-gaps.js'
 import {boxPlan,letterbox} from './streetscape-letterboxes.js'
 import {wingRoof} from './architecture-wing-roof.js'
+import {sideBed} from './streetscape-side-beds.js'
 import {yardPartition} from './streetscape-yard-survey.js'
 import {yardGate} from './streetscape-yard-gate.js'
 import {clamp,mix,noise,hash} from './world.js'
@@ -246,6 +247,24 @@ function slats(b,a,c,y,v,s,grade,kind,col,h){
     sawnTie(b,m,(y+v)*.5+low,p,w,Math.hypot(c-a,v-y),d,
       Math.atan2(v-y,c-a)-Math.PI*.5,color,s.key+Math.round(low*841),false,kind==='slat'||kind==='picket')
   }
+  // Short, square lattice above a run of close-boarded palings. The
+  // openings are real, with the top rail at the measured fence height.
+  const grid=s.boards?.lattice
+  if(kind==='timber'&&grid){
+    const [rise,pitch,strip]=grid
+    const low=h-rise,top=h-.031
+    bar(h-.004,.052,.106,0,shade(col,1.041))
+    const rows=Math.max(2,Math.round((top-low)/pitch))
+    for(let j=1;j<rows;j++)bar(low+(top-low)*j/rows,strip,.022,.019,col)
+    const count=Math.max(2,Math.round(span/(b.level?pitch*2:pitch)))
+    for(let j=1;j<count;j++){
+      const t=j/count
+      const x=mix(a,c,t),level=mix(y,v,t)+(low+top)*.5
+      b.box(x,level,-.004,b.level?strip*1.47:strip,top-low+.008,.024,
+        shade(col,.824+.114*noise(x,j,s.key)),'paint')
+    }
+    h=low
+  }
   if(kind==='slat'){
     const {boards}=s,flush=boards?.flush
     const n=b.level?5:boards?Math.max(1,Math.round((h-.077)/boards.pitch)):Math.ceil(h/.117)
@@ -368,7 +387,7 @@ function fence(b,e,lo,hi,s,join=false){
     return gardenWall(b,e,lo,hi,s,join,s.fieldstone?fieldstone:basalt)
   const size=kind==='picket'?.122:kind==='steel'||kind==='glass'?.069:kind==='sleeper'?.186:.112
   const grade=e.ground
-  const n=Math.max(1,Math.ceil((hi-lo)/(kind==='palisade'?2.821:2.147)))
+  const n=s.boards?.bays??Math.max(1,Math.ceil((hi-lo)/(kind==='palisade'?2.821:2.147)))
   const timberPost=kind==='slat'||kind==='timber'||kind==='sleeper'
   // Share each terrain sample between the post and its two panels.
   let a=lo,y=grade(lo)
@@ -719,6 +738,8 @@ function settledGarden(b,q,out,fixtures,physical){
 }
 
 function garden(b,q,peers,paths,all,out,fixtures,physical=false,inspect){
+  const side=sideBed(q.m)
+  if(side?.walls.length)settledGarden(b,{...q,yard:side},out,fixtures,physical)
   if(q.yard)return settledGarden(b,q,out,fixtures,physical)
   const {x,z,nx,nz,rim,depth,m}=q
   if(m.id===4024200)return

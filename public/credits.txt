@@ -234,6 +234,13 @@ https://kartaview.org/details/3590517/137
 https://www.openstreetmap.org/way/44673207
 https://doi.org/10.5069/G9HH6H8T
 
+The suspended lamp geometry, street-side hedge, feather palm, paling screen, kerb and gravel in src/auckland/streetscape-lane-survey.js, src/auckland/streetscape-side-beds.js, src/auckland/streetscape-power.js and corresponding lane tests use 2024 Auckland LiDAR, tile BA31_3533, Regional Software Holdings Limited and LINZ, CC BY 4.0, with adaptations of KartaView contributor 40982 and Grab, sequence 3590517, frames 281–287, 22 August 2020, CC BY-SA 4.0. Fitting notes in scripts/auckland/berm-profiles.md.
+
+Vin Santo Lane. The road alignment, measured seal and walking links in src/auckland/streetscape-lane-survey.js are derived from © OpenStreetMap contributors under ODbL 1.0 and Auckland 2024 LiDAR, tile BA31_3533, Regional Software Holdings Limited and LINZ, CC BY 4.0. Adapted tree, sign and road paint observations in that file, scripts/auckland/lane-profiles.py and test/lane-profiles.mjs use KartaView contributor 40982 and Grab, sequence 3590517, frames 281–287 on 22 August 2020, CC BY-SA 4.0. No photographs are distributed.
+https://www.openstreetmap.org/way/88605589
+https://doi.org/10.5069/G9HH6H8T
+https://creativecommons.org/licenses/by-sa/4.0/
+
 Two exposed house elevations near Vin Santo Lane, Te Atatū Peninsula. KartaView contributor 40982 and Grab, sequence 3590517, frames 281–285 on 22 August 2020. The adapted observations in scripts/auckland/covered-rows.json, scripts/auckland/street-cladding.json, their generated modules and scripts/auckland/covered-rows.md use CC BY-SA 4.0. No photographs are distributed. The 2024 Auckland classified LiDAR, tile BA31_3533, is from Regional Software Holdings Limited and LINZ, CC BY 4.0. NZ Building Outlines © LINZ, CC BY 4.0.
 https://creativecommons.org/licenses/by-sa/4.0/
 https://doi.org/10.5069/G9HH6H8T
@@ -1239,6 +1246,11 @@ The building uses OpenStreetMap way 1226630109 v2 © OpenStreetMap contributors 
 https://peddlethorp.co.nz/projects/the-foundation-precinct/
 https://kalmar.co.nz/project/the-foundation-the-nathan-residences/
 https://www.thefoundationvillage.co.nz/journal/prime-minister-opens-the-foundation-in-historic-parnell-precinct
+
+Northbridge apartments, Akoranga Drive, Northcote
+Auckland 2024 laser survey BA32_1000_2802 © RSHL and Auckland Council, Auckland Council aerial imagery and NZ Building Outlines © Toitū Te Whenua LINZ, CC BY 4.0. Endeavour, Fernlea, Gardenia and Hauraki derive from OpenStreetMap ways 832516648, 1088754398, 1088754399 and 1088754400, with paths and boundary lines © OpenStreetMap contributors, ODbL 1.0. Architectural and landscape interpretation from Klein and Watts & Hughes project descriptions and photographs. No images reproduced. See scripts/auckland/northbridge.md.
+https://www.klein.co.nz/projects/northbridge-gardenia-hauraki-fernlea-and-endeavour-apartments
+https://www.whconstruction.co.nz/northbridge-retirement-village-stage-3
 
 The Loxley, 32–34 Tennyson Avenue, Takapuna
 Auckland 2024 laser survey BA32_1000_2805 © RSHL and Auckland Council, Auckland Council aerial imagery and NZ Building Outlines © Toitū Te Whenua LINZ, CC BY 4.0. The two connected wings derive from OpenStreetMap way 1066063480 © OpenStreetMap contributors, ODbL 1.0, and the later roof survey. Architectural interpretation from Phillips Associates, Cadzow Design and completed exterior photographs published by UNEX. No images are reproduced. See scripts/auckland/loxley.md for measurements and limitations.

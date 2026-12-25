@@ -7,7 +7,7 @@ interpretation as solid buildings is contradicted by independent checks.
 
 | LINZ plan | 2024 high / valid cells | Stepped edge pairs | Level pitch samples within 20 cm | Nearby elevated control |
 |---|---:|---:|---:|---:|
-| 3666112 Hobsonville | 344 / 3,189 | 19 / 199 | 2,228 / 2,228 | 366 / 366 |
+| 3666112 Hobsonville | 344 / 3,189 | 19 / 199 | 2,151 / 2,151 | 366 / 366 |
 | 3947954 Kohimarama | 189 / 2,916 | 48 / 199 | 2,014 / 2,059 | 342 / 342 |
 
 The controls are the two retained clubhouses. Their interiors stand at
@@ -48,8 +48,17 @@ tones and a texture flag. The four reviewed boundaries use LINZ 7.5 cm
 native imagery on BA31_1000_2732 and BA32_1000_3718. Follow the visible
 inner banks and the shade lines where the exposed edge disappears.
 Keep a small inset at the shadowed ends. The conservative footprints
-cover 79.3% and 82.6% of the two old plans. The remaining perimeter,
+cover 78.8% and 82.6% of the two old plans. The remaining perimeter,
 terrace and shelter strips are outside the turf layer.
+
+At Hobsonville the east green's clubhouse end has a second, greener
+strip behind the bank. The original trace followed the bright paving
+2.30 m beyond it. With the far edge fixed, all 96 transects spread
+across 34 m now encounter a transition from the turf colour within
+25 cm of the expected boundary. At one metre beyond the bank the
+median RGB is 101, 131, 105 versus 140, 158, 140 on the playing area.
+This check uses the same aerial. The site's measured shade roofs have
+their own world coordinates, unchanged by the bank revision.
 
 At 60 transects per side the native replay counts a colour jump above
 42 within 41 cm either side of the search centre, about four centimetres

@@ -78,8 +78,9 @@ for(const [index,{sheet:key,old,ways,original,count}] of sites.entries()){
   const access=new Set([...approachRecords(paths[key]),...approachRecords(lawns[key],true),
     ...approachRecords(drives[key])].map(q=>q.id))
   const current=[],earlier=[],members=[]
-  assert(old.length>=2&&ways.length>=old.length)
-  assert(old.some(([id])=>id>0)&&old.some(([id])=>id< -1e11))
+  assert(old.length>=(sites[index].block?1:2)&&ways.length>=old.length)
+  assert(old.some(([id])=>id>0))
+  if(!sites[index].block)assert(old.some(([id])=>id< -1e11))
   for(const [id,path] of old){
     assert(!ids.has(id)&&(id>0||id< -1e11))
     ids.add(id)

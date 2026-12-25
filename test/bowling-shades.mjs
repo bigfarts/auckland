@@ -15,14 +15,14 @@ import {shadePeaks,falsePeak} from '../src/auckland/vegetation-returns.js'
 import {forest} from '../src/auckland/outlook-build.js'
 
 const {world,area}=district()
-const stats={clubs:0,roofs:0,posts:0,triangles:[0,0,0],removed:0}
+const stats={hosts:0,roofs:0,posts:0,triangles:[0,0,0],removed:0}
 const footprints=[],pins=[]
 const roads=r=>!(r.flags&6)&&(r.k<=17||r.k===21)
 const local=(r,x,z)=>[(x-r.x)*Math.cos(r.angle)-(z-r.z)*Math.sin(r.angle),
   (x-r.x)*Math.sin(r.angle)+(z-r.z)*Math.cos(r.angle)]
 
 function exercise(q,plan,level){
-  const [cx,cz,,,width,eave,rise]=plan
+  const [cx,cz,,,width,eave,rise,form]=plan
   const x=cx*.01,z=cz*.01
   const b=new District(world,x-.5,z-.5,1,level,1)
   const active=[...courtKits(b,true)].filter(k=>k.cover)
@@ -49,16 +49,28 @@ function exercise(q,plan,level){
       stats.posts++
     }
   }
-  let high=0
+  let high=0,sheet=0
   for(const {p,n,i} of b.batches.values()){
     assert(p.every(Number.isFinite))
     stats.triangles[level]+=i.length/3
     for(let j=0;j<p.length;j+=3){
       high=Math.max(high,p[j+1])
+      if(form===2){
+        // The complete panel must follow the measured fall, even if
+        // parts of the apron have a slightly different ground slope.
+        const [u,v]=local(r,b.ox+p[j],b.oz+p[j+2])
+        if(Math.abs(Math.abs(u)-r.l)<1e-5&&Math.abs(Math.abs(v)-r.w)<1e-5&&
+          Math.abs(p[j+1]-(eave+(v>0?rise:0))*.01)<1e-5)sheet++
+      }
       assert(Math.abs(Math.hypot(n[j],n[j+1],n[j+2])-1)<1e-5)
     }
   }
   assert(Math.abs(high-(eave+rise)*.01)<.08)
+  if(form===2)assert.equal(sheet,4)
+  if(r.l>4){
+    assert(r.feet.length>=10)
+    for(let i=1;i<r.feet.length;i++)assert(r.feet[i][0]-r.feet[i-1][0]<4)
+  }
   if(!level)footprints.push(r)
 }
 
@@ -67,7 +79,7 @@ for(const [id,[tx,tz,,,,plans]] of Object.entries(greenRoofs)){
   area(x,z,170)
   const q=[...courts(world,x,z)].find(t=>t.id===+id)
   assert(q)
-  stats.clubs++
+  stats.hosts++
   const lines=survey(new District(world,x-36,z-36,72,0,1),12).lines
   for(const plan of plans){
     for(const level of [0,1,2])exercise(q,plan,level)
@@ -120,8 +132,8 @@ for(const [ix,iz,h] of shadePeaks){
   for(let k=0;k<stem.length;k+=4)assert(!match(stem[k],stem[k+2],stem[k+3]))
   stats.removed++
 }
-assert.equal(stats.clubs,7)
-assert.equal(stats.roofs,29)
-assert.equal(stats.posts,62)
+assert.equal(stats.hosts,10)
+assert.equal(stats.roofs,51)
+assert.equal(stats.posts,119)
 assert.equal(stats.removed,12)
 console.log(stats)

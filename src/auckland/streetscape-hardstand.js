@@ -4,6 +4,7 @@ import {campbell,campbellSteps,stepPoint} from './architecture-campbell-plan.js'
 import {nathanCourt} from './architecture-nathan-grounds.js'
 import {domusCourt} from './architecture-domus-grounds.js'
 import {loxley} from './architecture-loxley-plan.js'
+import {northbridge} from './architecture-northbridge-plan.js'
 import {retailEntrances} from './architecture-lobby-entry.js'
 import {courts} from './streetscape-shop-courts.js'
 import entrances from './streetscape-shop-data.js'
@@ -149,7 +150,7 @@ const elevated=new Map([
 ])
 export function upperApproach(world,m){
   if(m.id===campbell.id)return entranceCourt
-  const current=nathanCourt(m.r)||domusCourt(m.r)||loxley.unit(m.r)?.approach
+  const current=nathanCourt(m.r)||domusCourt(m.r)||loxley.unit(m.r)?.approach||northbridge.unit(m.r)?.approach
   if(current)return current
   const ring=elevated.get(m.id)
   if(!ring)return

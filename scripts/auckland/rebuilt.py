@@ -47,7 +47,28 @@ def alignment(current, h, x, z, learn):
     return [round(dx * 10), round(dz * 10)]
 
 
-def coverage(key, before, unshifted, after, shift, survey, index):
+def height_controls(surface, x, z, previous, active, after, check):
+    # An unsupported strip can be a fence or the return of a lower roof.
+    # Recheck the outer plan at two additional height thresholds on the
+    # held cells. At 4.45 m a two-storey outline must also beat the same
+    # development shifted two metres along each cardinal direction.
+    for name, limit in (("lower", 1.60), ("upper", 4.45)):
+        high = surface >= limit
+        changed = (previous != active) & check
+        old = int(np.sum(changed & (previous != high)))
+        new = int(np.sum(changed & (active != high)))
+        assert old > new
+        yield name, (old, new)
+    high = surface >= 4.45
+    score = int(np.sum(check & (active != high)))
+    for dx, dz in ((-2, 0), (2, 0), (0, -2), (0, 2)):
+        moved = sh.contains_xy(after, x-dx, z-dz)
+        wrong = int(np.sum(check & (moved != high)))
+        assert score < wrong
+        yield "displaced", (wrong, score)
+
+
+def coverage(key, before, unshifted, after, shift, survey, index, block):
     # Read the same window from the surface and terrain, in local metres.
     i, j = map(int, key.split("_"))
     a, b, c, d = np.rint(sh.total_bounds([before, unshifted])).astype(int)
@@ -82,6 +103,8 @@ def coverage(key, before, unshifted, after, shift, survey, index):
         new = int(np.sum(changed & (active != tall)))
         assert old > ratio * new
         yield label, (old, new)
+    if block:
+        yield from height_controls(layers[1] - layers[0], x, z, previous, active, after, ~learn)
 
 
 def bearing(p):
@@ -133,13 +156,16 @@ def rebuild(site, ways, survey, index, checks, report):
     unshifted = sh.union_all([sh.Polygon(q * .1) for q in original])
     plans = [sh.Polygon((q + delta) * .1) for q in original]
     after = sh.union_all(plans)
-    assert len(plans) >= len(old) >= 2
+    block = bool(site.get("block"))
+    assert len(plans) >= len(old) >= (1 if block else 2)
+    assert any(row[0] > 0 for row in site["old"])
+    assert all(count >= 1 for _, count in site["ways"])
     assert all(p.is_valid and p.area >= 37 for p in plans)
     assert abs(after.area - sum(q.area for q in plans)) < 1e-5
     for k, q in enumerate(plans):
         for p in plans[:k]:
             assert p.distance(q) >= .85 or p.intersection(q).length >= 3.2
-    for name, (a, b) in coverage(key, before, unshifted, after, delta, survey, index):
+    for name, (a, b) in coverage(key, before, unshifted, after, delta, survey, index, block):
         report[name + "_before"] += a
         report[name + "_after"] += b
     rows = []

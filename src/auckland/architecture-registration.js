@@ -29,6 +29,7 @@ import {grahamSpan} from './architecture-party-plan.js'
 import {nathanSpans} from './architecture-nathan-plan.js'
 import {domusSpans} from './architecture-domus-plan.js'
 import {loxley} from './architecture-loxley-plan.js'
+import {northbridge} from './architecture-northbridge-plan.js'
 import {slabOutlook} from './architecture-slab-additions.js'
 import {mill} from './architecture-mahunga-mill-plan.js'
 import {mahunga} from './architecture-mahunga-plan.js'
@@ -160,6 +161,7 @@ export function registeredBuildings(i,j,p,n,size,prior){
     if(i===10&&j===15)return applyRanges(schoolSpans,i,j,p,n,size,groups,true,true)
     if(i===-1&&j===0)return applyRanges(domusSpans,i,j,p,n,size,groups,true,true)
     if(i===1&&j===-6)return applyRanges(loxley.spans,i,j,p,n,size,groups,true,true)
+    if(i===0&&j===-6)return applyRanges(northbridge.spans,i,j,p,n,size,groups,true,true)
     return groups
   }
   const full=applyRanges(nathanSpans,i,j,p,n,size,rest,true)

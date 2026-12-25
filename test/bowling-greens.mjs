@@ -4,7 +4,8 @@ import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
 import greens from '../src/auckland/streetscape-green-survey.js'
 import others from '../src/auckland/streetscape-court-survey.js'
-import {BOWLS,courts,courtPosition,courtAt,crossesCourt,onCourt} from '../src/auckland/streetscape-courts.js'
+import {greenAprons} from '../src/auckland/streetscape-green-aprons.js'
+import {BOWLS,courts,courtPosition,courtAt,crossesCourt,onCourt,greenAttachment} from '../src/auckland/streetscape-courts.js'
 import {sportPaving} from '../src/auckland/streetscape-court-paint.js'
 import {sportsGrounds,courtKits} from '../src/auckland/streetscape-court-kit.js'
 import {groundAt} from '../src/auckland/streetscape-height.js'
@@ -17,7 +18,7 @@ for(const text of Object.values(others)){
   for(let i=0;i<bytes.length;i+=18)registered.add(bytes.readUInt32LE(i))
 }
 
-const stats={sheets:0,pitches:0,area:0,mottled:0,banks:0,boundarySamples:0,mesh:[0,0,0],low:0,high:0}
+const stats={sheets:0,pitches:0,area:0,mottled:0,banks:0,aprons:0,probes:0,boundarySamples:0,mesh:[0,0,0],low:0,high:0}
 function painted(q,b,sides){
   // Use the normal painting order. A streamed block receives the
   // complete shape in its own transform, even near a sheet boundary.
@@ -33,6 +34,8 @@ function painted(q,b,sides){
     stroke(){assert(!active)}
   }
   sportPaving(brush,b,2)
+  for(const [x,z,l,w,ink] of greenAprons[q.id]?.[5]||[])
+    assert.deepEqual(calls.shift(),[ink,x*.01,z*.01,l*.01,w*.01])
   assert.deepEqual(calls.shift(),[q.ink,-q.left,-q.back,q.length,q.width])
   for(const side of sides){
     const [ink,x,z,l,w]=calls.shift()
@@ -41,6 +44,38 @@ function painted(q,b,sides){
     assert.deepEqual([x,z],[side===0?q.right-.4:-q.left,side===1?q.front-.4:-q.back])
   }
   assert.equal(calls.length,0)
+}
+
+function apron(q,sides){
+  const pieces=greenAttachment(q,greenAprons)
+  assert.equal(pieces,greenAprons[q.id]?.[5])
+  if(!pieces)return
+  for(const change of [{x:q.x+.03},{width:q.width+.01},{tx:-q.tx,tz:-q.tz},{kind:1}])
+    assert.equal(greenAttachment({...q,...change},greenAprons),undefined)
+  const hosts=[...courts(world,q.x,q.z,60)]
+  const road=r=>!(r.flags&6)&&(r.k<=17||r.k===21)
+  for(const [u,v,l,w,ink] of pieces){
+    stats.aprons++
+    assert(l>0&&w>0)
+    if(ink.startsWith('#'))assert(['#00e808','#00e810','#00e81c'].includes(ink))
+    else{
+      const [r,g,b]=ink.match(/\d+/g).map(Number)
+      assert(r>=10&&r<=27&&g>=190&&g<=211&&b>=242&&b<=252)
+    }
+    for(const a of [u,u+l])for(const c of [v,v+w]){
+      const [x,z]=courtPosition(q,.01*a,.01*c)
+      assert(Math.max(Math.abs(q.x-x),Math.abs(q.z-z))<33)
+      // An apron corner may be outside the pitch query radius.
+      assert([...courts(world,x,z,0,true)].includes(q))
+      painted(q,new District(world,x-.5,z-.5,1,0,1),sides)
+    }
+    for(let a=u;a<=u+l;a+=14)for(let c=v;c<=v+w;c+=14){
+      const [x,z]=courtPosition(q,.01*a,.01*c)
+      assert(!world.blocked(x,z,.05)&&!world.roadAt(x,z,.05,road))
+      assert(!hosts.some(t=>onCourt(t,x,z,-.02)))
+      stats.probes++
+    }
+  }
 }
 
 function banks(q,level){
@@ -96,6 +131,7 @@ for(const [code,text] of Object.entries(greens)){
     assert(control.grade<=.196)
     const sides=[0,1,2,3].filter(n=>q.rim>>(n*2)&3)
     stats.banks+=sides.length
+    apron(q,sides)
     for(const u of [-1,0,1])for(const v of [-1,0,1]){
       const [a,c]=courtPosition(q,u*q.left,v*q.back)
       assert(courtAt(world,a,c,.01))
@@ -118,4 +154,6 @@ assert.equal(stats.sheets,52)
 assert.equal(stats.pitches,69)
 assert.equal(stats.mottled,23)
 assert.equal(stats.banks,246)
-assert(stats.pigments>50&&Math.abs(stats.area-81867)<5)
+assert.equal(stats.aprons,19)
+assert(stats.probes>48000)
+assert(stats.pigments>50&&Math.abs(stats.area-81784)<5)

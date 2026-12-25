@@ -25,7 +25,7 @@ import {reefSheets} from './shore-relation-index.js'
 import {footwayGroup,footwayPacket,gradeFootways} from './terrain-footways.js'
 import {schoolGrade} from './school-levels.js'
 import {nativeGrid,onSlope,elevations} from './contours.js'
-import {fitLocalRoads,fitTurnKerbs,fitShoulderSections,fitCornerKerbs,fitSharedKerbs} from './streetscape-road-fit.js'
+import {fitLocalRoads,fitTurnKerbs,fitLaneKerbs,fitShoulderSections,fitCornerKerbs,fitSharedKerbs} from './streetscape-road-fit.js'
 import {fitShoulders} from './streetscape-shoulder-archive.js'
 import {fitRecesses} from './parking-recesses.js'
 import {restoreWestTerrace} from './streetscape-west-road.js'
@@ -71,6 +71,7 @@ import {registerRiverhead} from './architecture-riverhead-plan.js'
 import {registerRewa} from './architecture-rewa-plan.js'
 import {registerDomus} from './architecture-domus-plan.js'
 import {loxley} from './architecture-loxley-plan.js'
+import {northbridge} from './architecture-northbridge-plan.js'
 import {kawana} from './architecture-kawana-plan.js'
 import {customsGrade,customsHeight} from './terrain-customs.js'
 import {installSites,installPassages,installRebuilt} from './architecture-renewed.js'
@@ -221,6 +222,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   fitShoulders(objects,i,j)
   fitLocalRoads(objects,i,j)
   fitTurnKerbs(objects,i,j)
+  fitLaneKerbs(objects,i,j)
   fitShoulderSections(objects,i,j)
   fitCornerKerbs(objects,i,j)
   fitSharedKerbs(objects,i,j)
@@ -300,6 +302,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   if(i===10&&j===15)registerRewa(objects)
   if(i===-1&&j===0)registerDomus(objects)
   if(i===1&&j===-6)loxley.replace(objects)
+  if(i===0&&j===-6)northbridge.replace(objects)
   let mesh=null
   if(gradeData?.length){
     if(gradeData instanceof Int16Array)mesh=gradeData

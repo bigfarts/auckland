@@ -148,6 +148,8 @@ for(const [key,page] of Object.entries(rebuiltPages)){
       unmoved({...old,b:[...old.b,houses[index]]})
       const box=pathBounds(original[index][1],.1)
       unmoved({...old,b:old.b.slice(),d:[...old.d,[box.x,box.z,'7','New street']]})
+      const x=Math.round(box.x*20),z=Math.round(box.z*20)
+      unmoved({...old,b:old.b.slice(),r:[...old.r,[1,11,160,0,0,0,'',[x,z,x+40,z]]]})
       area(s.x+box.x,s.z+box.z,90)
       for(let x=box.a+.1;x<box.c;x+=1.2)for(let z=box.b+.3;z<box.d;z+=1.2){
         const px=s.x+x-s.x,pz=s.z+z-s.z
@@ -217,14 +219,14 @@ for(const [key,page] of Object.entries(rebuiltPages)){
     }
   }
 }
-assert.deepEqual([stats.sites,stats.mapped,stats.inferred,stats.homes],[9,14,10,47])
-assert.deepEqual([stats.before,stats.after],[35,55])
-assert(stats.packed>=1600&&stats.crossings>3800&&stats.probes>1350&&stats.open>600)
+assert.deepEqual([stats.sites,stats.mapped,stats.inferred,stats.homes],[75,99,50,271])
+assert.deepEqual([stats.before,stats.after],[220,355])
+assert(stats.packed>=14600&&stats.crossings>39000&&stats.probes>10800&&stats.open>6000)
 console.log(stats)
 if(samples){
   const {shared,all,old,current,sum}=errors
-  assert.equal(shared,283)
-  assert.equal(all,438)
-  assert(current<.55*old&&sum/all<.155)
+  assert.equal(shared,1981)
+  assert.equal(all,3297)
+  assert(current<.45*old&&sum/all<.135)
   console.log({shared,all,before:old/shared,after:current/shared,total:sum/all})
 }

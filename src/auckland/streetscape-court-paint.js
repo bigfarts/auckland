@@ -1,7 +1,8 @@
 // Dimensions follow World Netball rule 1, ITF rules of tennis rule 1,
 // FIBA rule 2, and FIVB section 1. The measured frame takes precedence
 // where school, youth and half-court dimensions differ.
-import {courts,TENNIS,NETBALL,BASKET,VOLLEY,SINGLE,playingSize} from './streetscape-courts.js'
+import {greenAprons} from './streetscape-green-aprons.js'
+import {courts,greenAttachment,TENNIS,NETBALL,BASKET,VOLLEY,SINGLE,playingSize} from './streetscape-courts.js'
 
 const pi=Math.PI
 function style(colour,ink=0){
@@ -101,18 +102,23 @@ function bowlingGreen(g,q){
 }
 
 export function sportPaving(g,b,pad){
-  const list=[...courts(b.region,b.cx,b.cz,b.size*.5+pad)]
+  const list=[...courts(b.region,b.cx,b.cz,b.size*.5+pad,true)]
   if(!list.length)return
   // Adjacent run-offs may meet. Paint every margin before any white
   // lines, or the last polygon will erase the neighbouring doubles box.
   g.save()
   g.setLineDash([])
   for(let pass=0;pass<2;pass++)for(const q of list){
-    if(!pass&&q.ink)continue
+    const apron=!pass&&q.ink&&greenAttachment(q,greenAprons)
+    if(!pass&&q.ink&&!apron)continue
     g.save()
     g.transform(q.tx,q.tz,-q.tz,q.tx,q.x,q.z)
     if(q.ink){
-      bowlingGreen(g,q)
+      if(pass)bowlingGreen(g,q)
+      else for(const [x,z,l,w,mask] of apron){
+        g.fillStyle=mask
+        g.fillRect(x*.01,z*.01,l*.01,w*.01)
+      }
       g.restore()
       continue
     }

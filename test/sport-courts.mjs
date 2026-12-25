@@ -50,6 +50,7 @@ const brush={
   fillRect(a,c,w,h){
     coords(a,c,w,h)
     assert(w>0&&h>0)
+    if(['#00e808','#00e810','#00e81c'].includes(this.fillStyle))return // measured apron
     if(!/^rgb\(11,208,\d+\)$/.test(this.fillStyle)){
       const [r,g,b]=this.fillStyle.match(/\d+/g).map(Number)
       assert(r>=10&&r<=45&&g>=190&&g<=211&&b>=242&&b<=252)

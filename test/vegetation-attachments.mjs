@@ -3,6 +3,7 @@
 // Check each smaller arm meets both. A geometric connection can still
 // leave a hole when the cutout texture is clear at the joint.
 import assert from 'node:assert/strict'
+import {finishSources} from './wgsl-finish.mjs'
 import {readFileSync} from 'node:fs'
 import {inflateSync} from 'node:zlib'
 import {Vector3} from '../vendor/three/three.module.js'
@@ -10,9 +11,9 @@ import {plant} from '../src/auckland/vegetation-flora.js'
 import {crown} from '../src/auckland/vegetation-growth.js'
 import {seasonalShoots} from '../src/auckland/vegetation-phenology.js'
 
-// The atlas is non-interlaced RGBA8. Only the alpha lane is needed,
+// The atlas is non-interlaced RGBA8. Decode one channel at a time,
 // including the PNG row predictors. The viewer loads the image Y up.
-function opacity(name){
+function channel(name,lane=3){
   const file=readFileSync(new URL('../public/assets/'+name+'.png',import.meta.url))
   assert.deepEqual([...file.subarray(24,29)],[8,6,0,0,0])
   const w=file.readUInt32BE(16),h=file.readUInt32BE(20),parts=[]
@@ -30,7 +31,7 @@ function opacity(name){
       const dl=Math.abs(t-c),dt=Math.abs(l-c),dc=Math.abs(l+t-2*c)
       const paeth=dl<=dt&&dl<=dc?l:dt<=dc?t:c
       const add=filter===0?0:filter===1?l:filter===2?t:filter===3?(l+t)>>1:paeth
-      a[i]=bytes[src+3]+add
+      a[i]=bytes[src+lane]+add
     }
   }
   // Sample just the required points in each lower resolution. The GPU
@@ -50,7 +51,7 @@ function opacity(name){
   return (u,v,level=0)=>sample(u,v,level)/255
 }
 
-const alpha=opacity('plane')
+const alpha=channel('plane')
 // When a spray spans roughly 20 pixels its root should still overlap
 // the carrier. The middle tier creases through the stem, the last
 // tier joins by the midpoint of its unsplit lower edge.
@@ -100,7 +101,7 @@ assert.equal(connected,arms,'lateral rooted in a transparent texel')
 // A clipped hedge has six-vertex sheltered shoots behind its outer
 // nine-vertex folds. Middle shrubs use six vertices, distant ones
 // four. Check the actual joint on every template.
-const garden=opacity('garden')
+const garden=channel('garden')
 let joints=0
 for(const form of ['hedge','topiary','shrub','sideShrub','scrub','flowers']){
   for(const level of [0,1,2]){
@@ -211,3 +212,59 @@ for(let i=0;i<103;i++){
   if(!joins.some(p=>p.distanceTo(a)<.01))joins.push(a)
 }
 assert(joins.length>=85,'twig anchors collapsed to a few star joints')
+
+// At walking distance a folded photo can turn into a long streak.
+// Check the close pass at full strength, with no stems, true blades or
+// neighbouring plants to hide holes. Compare opaque coverage over a
+// complete half turn. The shadow pass remains independent of the eye.
+const green=channel('garden',1)
+const bush=finishSources('Auckland vegetation bush core')
+assert.equal(bush.length,2)
+for(const {fragment:f} of bush){
+  assert.match(f,/fragmentIn.vMapUv \* vec2f\(1.5f, 1f\)/)
+  assert.match(f,/smoothstep\(2.5f, 5.2f, spread \/ max\(area,/)
+  assert.match(f,/cover \* \(0.087f \+ photo.y\) > 0.087f \* photo.w/)
+  assert.match(f,/smoothstep\(72f, 212f, range2\)/)
+}
+function profile(form){
+  const {index,attributes:{position:p,uv}}=plant(form,0).at(-1)[0]
+  let old=0,kept=0,oblique=0,hidden=0
+  for(let view=0;view<12;view++){
+    const cs=Math.cos(view*Math.PI/12),sn=Math.sin(view*Math.PI/12)
+    const X=i=>72+10*(p.getX(i)*cs+p.getZ(i)*sn),Y=i=>12+10*p.getY(i)
+    const image=new Uint8Array(144*128)
+    for(let j=0;j<index.count;j+=3){
+      const a=index.getX(j),b=index.getX(j+1),c=index.getX(j+2)
+      const x=X(a),y=Y(a),dx=X(b)-x,dy=Y(b)-y,sx=X(c)-x,sy=Y(c)-y
+      const det=dx*sy-dy*sx
+      if(Math.abs(det)<1e-6)continue
+      const u=uv.getX(a),v=uv.getY(a),du=uv.getX(b)-u,dv=uv.getY(b)-v
+      const su=uv.getX(c)-u,sv=uv.getY(c)-v
+      // Compute the two UV gradients for this projected triangle.
+      const ux=1.5*(du*sy-su*dy)/det,uy=1.5*(su*dx-du*sx)/det
+      const vx=(dv*sy-sv*dy)/det,vy=(sv*dx-dv*sx)/det
+      const stretch=(ux*ux+uy*uy+vx*vx+vy*vy)/Math.abs(ux*vy-uy*vx)
+      const t=Math.min(1,Math.max(0,(stretch-2.5)/2.7))
+      const cover=t*t*(3-2*t)
+      for(let row=Math.ceil(Math.min(y,Y(b),Y(c)));row<=Math.max(y,Y(b),Y(c));row++)
+        for(let col=Math.ceil(Math.min(x,X(b),X(c)));col<=Math.max(x,X(b),X(c));col++){
+          const s=((col-x)*sy-(row-y)*sx)/det,r=((row-y)*dx-(col-x)*dy)/det
+          if(s<0||r<0||s+r>1)continue
+          const U=u+s*du+r*su,V=v+s*dv+r*sv,alpha=garden(U,V)
+          if(alpha<.491)continue
+          const i=row*144+col
+          image[i]|=1
+          if(!cover){image[i]|=2;continue}
+          const g=green(U,V),linear=g<=.04045?g/12.92:((g+.055)/1.055)**2.4
+          if(cover*(.087+linear)>.087*alpha)hidden++
+          else image[i]|=2
+          oblique++
+        }
+    }
+    for(const n of image){if(n)old++;if(n&2)kept++}
+  }
+  assert(kept>.97*old,form+' exposed a hole')
+  assert(hidden>.2*oblique&&hidden<.45*oblique,form+' lost partial cutout')
+  return {old,kept,oblique,hidden}
+}
+console.log('Close silhouettes',profile('shrub'),profile('hedge'))

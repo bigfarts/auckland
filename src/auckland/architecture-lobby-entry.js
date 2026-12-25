@@ -4,6 +4,7 @@ import {edges,corners} from './roofs.js'
 import {retailWalk} from './architecture-walk.js'
 import {profile} from './architecture-elevation.js'
 import {apartmentProfile} from './architecture-apartment-plan.js'
+import {surveyedApartment} from './architecture-apartment-survey.js'
 import {arcades} from './architecture-arcades.js'
 import {hallEntrances} from './architecture-hall-plan.js'
 import {hallSites} from './architecture-hall-data.js'
@@ -16,6 +17,7 @@ import {hash} from './world.js'
 function lobbySite(world,m){
   const k=m.r[6]
   if(k!==3&&k!==4&&k!==5)return
+  if(surveyedApartment(m.r,m.s))return
   const p=apartmentProfile(m,profile(m))
   if(!p.suite)return
   return publicSite(world,m,p)

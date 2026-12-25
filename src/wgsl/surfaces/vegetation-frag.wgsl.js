@@ -2154,7 +2154,14 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
     var fragmentColor: vec4f;
     fragmentIn = stageData;
     var diffuseColor = vec4f(scene.diffuse, scene.opacity);
-    if (dot(fragmentIn.vViewPosition, fragmentIn.vViewPosition) < 0.574f) {
+    // garden.png is 1536 by 1024. Measure in texels to avoid a bias
+    // between vertical and horizontal shoots. Take both gradients while
+    // the whole fragment quad is still active.
+    let atlas = fragmentIn.vMapUv * vec2f(1.5f, 1f);
+    let dx = dpdx(atlas);
+    let dy = dpdy(atlas);
+    let range2 = dot(fragmentIn.vViewPosition, fragmentIn.vViewPosition);
+    if (range2 < 0.574f) {
         let reach = smoothstep(0.614f, 0.756f, length(fragmentIn.vViewPosition));
         let noise = fract(52.982918f * fract(dot(floor(fragmentIn.position.xy), vec2f(0.06711056f, 0.00583715f)))
             + fragmentIn.foliagePhase);
@@ -2175,6 +2182,24 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
     let totalEmissiveRadiance = scene.emissive;
     if (fragmentIn.leafUV.x >= 0f) {
         var photo = textureSampleBias(mapMap, mapSampler, fragmentIn.vMapUv, -0.701f);
+        // At grazing angles a folded cluster projects to a streak over
+        // many unrelated leaves. Its squared gradient sum divided by area
+        // is q + 1/q for a q:1 stretch. Reveal the actual blades and deeper
+        // folds gradually from 2:1 to 5:1. Leave distant coverage alone.
+        if (range2 < 212f) {
+            let area = abs(dx.x * dy.y - dx.y * dy.x);
+            let spread = dot(dx, dx) + dot(dy, dy);
+            if (spread > 2.5f * area) {
+                let sliver = smoothstep(2.5f, 5.2f, spread / max(area, 1e-14f));
+                // Break up the bright smears first. The calibrated green
+                // channel and the cutout retain fine, shaded branch joins
+                // without a moving screen-space pattern over clear sky.
+                let cover = sliver * (1f - smoothstep(72f, 212f, range2));
+                if (cover * (0.087f + photo.y) > 0.087f * photo.w) {
+                    discard;
+                }
+            }
+        }
         let green = smoothstep(-0.062f, 0.057f, photo.y - max(photo.x, photo.z) + 0.021f);
         let pigment = vec3f(0.846f * photo.x + 0.091f * photo.y, 0.917f * photo.y, 0.907f * photo.z
             + 0.139f * photo.y);

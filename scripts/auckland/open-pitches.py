@@ -63,6 +63,20 @@ def native_boundary(native, f):
     return (jumps.max(axis=2) > 42).sum(axis=1)
 
 
+def check_club_bank(native, f, colour):
+    # At the clubhouse end the paving is a second, stronger transition.
+    # Check the inner one across the width and keep the darker adjoining
+    # strip out of the pitch. All offsets are relative to the host frame.
+    t = np.linspace(-17, 17, 96)[:, None]
+    d = np.arange(-48, 40) * .025
+    rgb = pixels(native, world(f, f[2]*.5 + d, t))
+    changed = distance(rgb - colour) > 50
+    first = d[changed.argmax(axis=1)]
+    assert changed.any(axis=1).all() and np.max(abs(first - .1)) <= .25
+    outside = pixels(native, world(f, f[2]*.5 + 1, t))
+    assert np.array_equal(np.median(outside, axis=(0, 1)), [101, 131, 105])
+
+
 def verify(row, results, root, files, native):
     fid, key = row["id"], row["key"]
     host, record, laser, match = results[fid]
@@ -93,6 +107,8 @@ def verify(row, results, root, files, native):
         assert np.array_equal(np.median(rgb, axis=(0, 1)), colour)
         gap = np.percentile(distance(rgb - colour), 80)
         assert gap < 12 and bool(mottled) == (gap > 7)
+        if way == row.get("clubBank"):
+            check_club_bank(native, f, colour)
         sides = native_boundary(native, f)
         assert min(sides) >= 35
         print(way, "within 20 cm of terrain", low.sum(), "/", len(h), "edges", sides, "RGB", colour)

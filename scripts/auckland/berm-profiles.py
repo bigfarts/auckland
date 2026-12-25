@@ -187,7 +187,7 @@ def path_strip(cloud, first, walk):
     assert np.median(new) < .156 and np.median(new) < .49*np.median(old)
 
 
-def camera(berm, photos):
+def camera(berm, photos, clicks=None):
     import cv2
     from importlib import import_module
     cv2.setNumThreads(1)
@@ -196,7 +196,7 @@ def camera(berm, photos):
     assert source['date'] == '2020-08-22'
     # Pixel centres on the lower trunks in the public processed frames.
     # Same-day corroboration only. The scan supplies the metric controls.
-    clicks = {
+    clicks = clicks or {
         2: {130: [1058,1933], 131: [644,2127]},
         3: {134: [1973,1783], 135: [1879,1831], 136: [1666,1881], 137: [1298,1980]},
         4: {136: [2013,1806], 137: [1794,1831], 138: [1567,1871], 139: [1333,1912]},

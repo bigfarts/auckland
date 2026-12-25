@@ -1,4 +1,5 @@
 import {standPlan,standPeak} from '../auckland/architecture-grandstand-plan.js'
+import {surveyedApartment} from '../auckland/architecture-apartment-survey.js'
 import {placement} from '../auckland/architecture-placement.js'
 import {ridgeSite} from '../auckland/architecture-ridge-plan.js'
 import {corners} from '../auckland/architecture-rings.js'
@@ -53,10 +54,11 @@ export function footprint(r,s){
   // shed the original terrain datum may be under water.
   const id=r[0],shed=boatSurvey(r),store=storagePlan(r),section=volumeSurvey(r),shop=shopSection(r)
   const stand=r[6]===11&&standPlan(r,s)
+  const apartment=surveyedApartment(r,s)
   const base=shed?.floor??shop?.base??r[2]*.1
   // The original highest point remains in the archive for registration.
   // The atlas reports the crest of the roof that is actually drawn.
-  const lower=stand?standPeak(stand):shed?shed.peak-base:store?Math.max(...store.h):section?.stepped?sectionPeak(section.sections.roofs):
+  const lower=apartment?r[3]*.1:stand?standPeak(stand):shed?shed.peak-base:store?Math.max(...store.h):section?.stepped?sectionPeak(section.sections.roofs):
     section?.sections.peakHeight??shop?.crest??baySurvey(s,r)?.peak??recoverRoof(r)[4]*.1
   // In a stepped plan the principal outline can be a low podium.
   // Each upper ring carries its own height above the same base.
@@ -66,7 +68,8 @@ export function footprint(r,s){
   }
   const moved=placement(r)
   const offset=moved&&{dx:moved.dx,dz:moved.dz}
-  return {id,kind:r[6],offset,stamp:structureStamp(r),name:landmark(null,null,id)?.name??((stand||ridgeSite(r))&&r[9]||undefined),owner:s.i+'_'+s.j,
+  const name=landmark(null,null,id)?.name??apartment??((stand||ridgeSite(r))&&r[9]||undefined)
+  return {id,kind:r[6],offset,stamp:structureStamp(r),name,owner:s.i+'_'+s.j,
     ...pathBounds(path),path,holes,area:Math.max(0,area(path)-holes.reduce((n,q)=>n+area(q),0)),
     height,base,lower:height>lower+.04?lower:undefined}
 }

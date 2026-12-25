@@ -36,6 +36,7 @@ import {plantingBed} from './vegetation-soil.js'
 import {freightYard,marketCourt} from './vegetation-quay.js'
 import {inPlaza} from './streetscape-plaza-layout.js'
 import {pavedApron} from './quay-profile.js'
+import {sideBed} from './streetscape-side-beds.js'
 import {frontagePlan} from './streetscape-access.js'
 import {windowBeds} from './vegetation-windows.js'
 import {isAttached} from './architecture-attached.js'
@@ -224,7 +225,7 @@ function cornerBed(site,m,lot){
 function frontRows(site,m,record=registeredElevation(m.r)){
   if(!record?.garden)return false
   const [x,z,c,s]=record.origin??record.base
-  for(const [u,w,v,d,h,width] of record.garden){
+  for(const [u,w,v,d,h,width,hue] of record.garden){
     const ax=x+u*c+w*s,az=z+u*s-w*c
     const dx=(v-u)*c+(d-w)*s,dz=(v-u)*s-(d-w)*c
     const span=Math.hypot(dx,dz),yaw=Math.atan2(-dz,dx)
@@ -232,7 +233,7 @@ function frontRows(site,m,record=registeredElevation(m.r)){
     for(let j=0;j<n;j++){
       const t=(j+.5)/n
       place(site,'hedge',ax+t*dx,az+t*dz,h,width*.5,
-        {yaw,span:span/n*.707,face:next(),wall:width*.62,light:7.2})
+        {yaw,hue,span:span/n*.707,face:next(),wall:width*.62,light:7.2})
     }
   }
   return true
@@ -243,6 +244,8 @@ function housing(site){
   const surveyed=site.screens?.length??0
   for(const m of world.houses(b.cx,b.cz,b.size*.5+34)){
     if(noGarden.has(m.id)||m.r[6]!==1&&m.r[6]!==2||schoolBuilding(m,world)||isAttached(world,m))continue
+    const side=sideBed(m)
+    if(side)frontRows(site,m,side)
     if(registeredBed(site,m,place)||frontRows(site,m))continue
     const lot=frontagePlan(b,m)
     if(lot?.yard?.garden&&frontRows(site,m,lot.yard))continue
