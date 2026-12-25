@@ -179,10 +179,15 @@ export class Stream{
     this.travel=0
     this.workers=meshers
     for(let j=0;j<meshers.length;j++)meshers[j]=this.startWorker(j,meshers[j])
-    this.channels=[...this.workers]
     this.insert=s=>{for(const w of this.channels)this.sendSheet(w,s)}
     for(const s of archive.tiles.values())this.insert(s)
     archive.listeners.add(this.insert)
+  }
+  // Meshers can restart, and a failed light worker is terminated. Never
+  // copy a fresh survey page for a channel that no longer consumes it.
+  get channels(){
+    const light=this.light?.worker
+    return light?[...this.workers,light]:this.workers
   }
   prime(x,z,ridge){
     this.first={x,z,ridge}
@@ -230,7 +235,6 @@ export class Stream{
     this.toRegion=toRegion
     this.finishMaps=prepareStreetMaps(view.renderer,mat)
     if(this.light.worker){
-      this.channels.push(this.light.worker)
       for(const s of archive.tiles.values())this.sendSheet(this.light.worker,s)
     }
   }
@@ -276,7 +280,7 @@ export class Stream{
         e.preventDefault()
         worker.terminate()
         const next=this.startWorker(index)
-        this.workers[index]=this.channels[index]=next
+        this.workers[index]=next
         for(const s of this.archive.tiles.values())this.sendSheet(next,s)
         if(worker.job){
           next.job=worker.job
@@ -733,7 +737,7 @@ export class Stream{
     if(rail!==undefined)return rail
     if(stokesBlocked(u,v,h))return true
     if(boardLevel(u,v,h)!=null)return false
-    if(wallBlocked(u,v,h)||universityBlocked(u,v,.22,h)||publicBlocked(u,v,.22,h))return true
+    if(wallBlocked(u,v,h)||universityBlocked(u,v,.22,h)||publicBlocked(u,v,.22,h,this.world))return true
     const academic=universityFloor(u,v,h)
     if(academic!=null&&campusPass(u,v,h))return h!=null&&Math.abs(academic-h)>1.21
     const ground=academic??walkFloor(u,v)??silverdaleFloor(u,v,h)??depotFloor(u,v,h)??stairFloor(u,v,h)??court(u,v,h)??Math.max(this.world.terrain(u,v),reefFloor(u,v))

@@ -28,6 +28,10 @@ const south=[...world.tiles]
 area(-4495,-27384,167)
 for(const [key,sheet] of south)world.tiles.set(key,sheet)
 for(const m of world.houses(-4495,-27384,140))houses.set(m.id,m)
+const east=[...world.tiles]
+area(-13903,-310,184)
+for(const [key,sheet] of east)world.tiles.set(key,sheet)
+for(const m of world.houses(-13903,-310,165))houses.set(m.id,m)
 const walk=walking(world)
 const gap=(x,z,p)=>Math.sqrt(nearSegment(x,z,p.ax,p.az,p.bx,p.bz))
 let splays=0,branches=0,flares=0,tapers=0,maxRise=0,sampled=0,panels=0,arms=0,wide=0,ramps=0
@@ -98,6 +102,15 @@ for(const [id,p] of aprons){
   const pad=f.slab.pad
   assert(gap(g.x,g.z,pad)<pad.half-g.w*.5+.01)
   assert(gap(d.ax,d.az,pad)<pad.half)
+  if(id===-698191055328){
+    // The parallel 8C walk touches the concrete bay up to the public
+    // path. An earlier narrow apron left a conspicuous strip of grass.
+    for(let i=0;i<=20;i++){
+      const t=.08+i*.045
+      const x=pad.ax+t*(pad.bx-pad.ax),z=pad.az+t*(pad.bz-pad.az)
+      assert(gap(x,z,foot)<pad.half+foot.half-.08)
+    }
+  }
   for(const t of [-d.half,0,d.half]){
     const s=sealDistance(world,d.bx+t*g.nz,d.bz-t*g.nx,3)
     assert(s<-.06&&s> -1.55)
@@ -244,10 +257,10 @@ for(const [id,p] of aprons){
   assert(!replay({...m,r:[id,ring,...m.r.slice(2)]}))
   assert(!replay(m,{near:{road:{...f.near.road,id:-1}}}))
 }
-assert.equal(aprons.length,81)
-assert.equal(flares,37)
-assert.equal(wide,8)
-assert.equal(ramps,27)
+assert.equal(aprons.length,88)
+assert.equal(flares,44)
+assert.equal(wide,15)
+assert.equal(ramps,48)
 assert.equal(tapers,2)
 assert.equal(splays,2)
 assert.equal(branches,1)

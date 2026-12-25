@@ -20,6 +20,18 @@ const framed={top:1.31,jamb:.084,clearance:.089,edge:0x292e2e,
 // supplies a heading toward the street, not an inferred kerb location.
 // Additional strips and fence runs share that frame and may turn corners.
 const surveys=new Map([
+  // The rear court has its own crossing beside the drive of the
+  // street-facing house. Retain the measured bend and the open turn.
+  [-698191194445,{
+    sheet:[-12,-1],stamp:4261241756,road:636497176,links:[[636497176,353561604],[1222358145,86077114]],
+    base:[-13838,-346,.7094477439,-.7047580427],
+    threshold:[20.23,-10.72],wing:[15.485,-9.395],gate:[-13.58,-9.93],
+    crossing:[-13.52,-9.92,-20.3,-9.92,1.503,concrete,1.92],
+    drives:[[-13.59,-9.91,4.3,-9.91,1.501,concrete],[4.11,-9.91,11.61,-10.45,1.54,concrete],
+      [17.371,-10.54,14.226,-15.68,5.08,concrete]],
+    side:[[19.81,-11.43,19.02,-12.72,1.496,concrete]],
+    walk:[[19.11,-12.55,.518]],turf:true,garden:[]
+  }],
   // A short pad and a narrow walk. The strip beside the house
   // and the grass at the detached rear garage remain unpaved.
   [-708715254521,{

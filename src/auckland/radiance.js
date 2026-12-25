@@ -47,16 +47,21 @@ export class Radiance{
     }
     worker.onerror=e=>this.fail(e.message)
     this.setup=fetchAsset(asset('light/diffuse.wasm')).then(async response=>{
+      if(!this.worker)return
       if(!response.ok)throw Error('Missing diffuse transport module')
-      const module=await WebAssembly.compile(await response.arrayBuffer())
+      const bytes=await response.arrayBuffer()
+      if(!this.worker)return
+      const module=await WebAssembly.compile(bytes)
+      if(!this.worker)return
       const angles=skySamples(sky,first,last)
       worker.postMessage({task:'setup',module,angles,options:this.options,
         bridges:archive.bridges,freeways:archive.freeways},[angles.buffer])
     }).catch(e=>this.fail(e))
   }
   fail(e){
+    if(!this.worker)return
     console.warn('Using hemisphere illumination',e)
-    this.worker?.terminate()
+    this.worker.terminate()
     this.worker=null
     this.stats.error=String(e)
     this.active?.done?.()

@@ -95,7 +95,7 @@ function checkLip(b,survey){
 }
 
 
-function checkProfile(b,survey,bands){
+function checkProfile(b,survey,{bands,sharedSlope}){
   const {base:[ox,oz,c,d],joints,roofs}=survey.sections
   const high=bands[0].walls,low=bands.slice(1).flatMap(q=>q.walls)
   const inside=(rows,x,v)=>rows.some(([l,t,r,z])=>l<=x&&x<=r&&t<=v&&v<=z)
@@ -129,13 +129,65 @@ function checkProfile(b,survey,bands){
       assert(inside(high,a-dx,-h+dz)&&inside(low,a+dx,-h-dz),'Unsupported joint '+survey.id)
       const height=k=>Math.min(...roofs[k][1].map(([y,p,q])=>y+p*a+q*h))
       const top=height(upper),foot=height(lower)
-      assert(top>foot+.60)
+      // A lower hip can share one complete slope with the gable.
+      // Its closing wall grows from a point at the common ridge.
+      if(sharedSlope){
+        const at=k=>Math.min(...roofs[k][1].map(([y,p,q])=>y+p*x+q*z))
+        assert(Math.abs(at(upper)-at(lower))<.001)
+        assert(top-foot>(t<.5?.2:1))
+      }else assert(top>foot+.60)
       const side=z===w,probe=projection(side)
-      for(const y of [foot+.19,top-.18]){
+      const margin=sharedSlope?Math.min(.18,(top-foot)*.32):.18
+      for(const y of [foot+margin,top-margin]){
         let delta=Infinity
         probe(side?a:h,y,(_,depth)=>delta=Math.min(delta,Math.abs(depth-(side?h:a))))
         assert(delta<.16,'Open step '+[survey.id,b.level,a,h,y,delta])
       }
+    }
+  }
+}
+
+// The light inner sheet is independent of the main roof height field.
+// It should appear above open ground at every level, with posts only
+// beside the measured outer edge. Keep the passage between them clear.
+function screenProbes(m,screen){
+  const {base:[ox,oz,c,d],lightRoof:q}=storeySurvey(m.r).sections
+  const [back,to,l,r]=screen.edge
+  const sign=Math.sign(to-back),[a,s,t]=q.plane
+  const point=(u,v)=>[ox+c*u-d*v,oz+d*u+c*v]
+  assert.equal(q.turn,sign)
+  assert.deepEqual(q.ends,sign>0?[l,r]:[-r,-l])
+  assert.deepEqual(q.bars,screen.bars)
+  assert(q.plane.every(Number.isFinite)&&t<0)
+  const probes=[]
+  for(let i=1;i<=7;i++){
+    const v=l+(r-l)*(i-.5)/7
+    for(const part of [.26,.51,.84]){
+      const u=back+(to-back)*part
+      const [x,z]=point(u,v)
+      const h=m.r[2]*.1+a+sign*(v*s+u*t)
+      assert(!world.blocked(x,z,.18)&&h>world.terrain(x,z)+1.92)
+      probes.push([x,z,h])
+    }
+  }
+  const walk=walking(world)
+  for(const offset of [-.31,.31]){
+    const u=(back+to)*.5+offset
+    const q=walk((_,v)=>point(u,l+.48+v),r-l-.96)
+    assert(!q.blocked&&q.worst<.205,'Screen obstruction '+[m.id,q.blocked,q.worst])
+  }
+  const posts=screen.seats.map(v=>point(to-sign*.077,v))
+  return (probe,tier,b)=>{
+    for(const [x,z,h] of probes){
+      let delta=Infinity
+      probe(x,z,(name,y)=>{
+        if(tier>=2||name==='winterGlass')delta=Math.min(delta,Math.abs(h-y))
+      })
+      assert(delta<.03,'Missing patio '+[m.id,tier,x,z,delta])
+      stats.rays++
+    }
+    if(tier<2)for(const [x,z] of posts){
+      assert(b.obstacles.some(([u,v,w,d])=>Math.hypot(x-u,z-v)<.002&&w<.06&&d<.06))
     }
   }
 }
@@ -208,7 +260,8 @@ for(const [key,page] of Object.entries(surveyAdditions)){
       if(control.pulseProfile){
         const {roofs,joints,levels}=survey.sections
         const {bands}=control.pulseProfile
-        assert.equal(levels,2)
+        assert.equal(levels,r[7])
+        assert.equal(levels,control.pulseProfile.sharedSlope||bands.length===1?1:2)
         let index=0,high
         for(const b of bands){
           for(const [l,t,r,z] of b.drips)for(let j=0;j<(b.ridges?.length??1);j++){
@@ -218,8 +271,18 @@ for(const [key,page] of Object.entries(surveyAdditions)){
           }
           high??=index
         }
+        const eave=control.pulseProfile.eave
+        if(eave){
+          const {drip:[l,t,x,z],parent:[k,i,j]}=eave
+          const [box,planes]=roofs[index++]
+          assert.deepEqual(box,[l,x,-z,-t])
+          assert.deepEqual(planes[0],roofs[k][1][i])
+          assert.equal(planes[1][1],roofs[k][1][j][1])
+          assert(roofs[k][1][j][0]>planes[1][0]+.3)
+        }
         assert.equal(roofs.length,index)
-        assert(joints.length&&joints.every(([a,b])=>a<high&&b>=high&&b<index))
+        assert.equal(Boolean(joints.length),bands.length>1)
+        assert(joints.every(([a,b])=>a<high&&b>=high&&b<index))
       }else if(control.pulsePlan){
         const {ridges,divide,drips,source}=control.pulsePlan
         const {roofs,joints,levels}=survey.sections
@@ -258,7 +321,24 @@ for(const [key,page] of Object.entries(surveyAdditions)){
     const surface=openingHeight(m,edges(corners(ring,s)))
     const traced=control.pulseProfile?{drips:control.pulseProfile.bands.flatMap(b=>b.drips)}:
       control.pulsePlan??control.pulseHips??(control.lowerWing?.drips&&control.lowerWing)
+    const eave=control.pulseProfile?.eave
+    if(eave)traced.drips.push(eave.drip)
     const drip=traced?coverProbes(m,traced):[]
+    if(eave){
+      // Directly sample the extended gable above the garage, including
+      // its shallow pitch at both sides. Keep the court open at grade.
+      const {base:[ox,oz,c,d],roofs}=storeySurvey(r).sections
+      const {drip:[l,,end,b]}=eave
+      const [,faces]=roofs.at(-1)
+      for(let i=1;i<26;i++){
+        const u=l+(end-l)*i/26,v=b-.25
+        const x=ox+c*u-d*v,z=oz+d*u+c*v
+        const h=Math.min(...faces.map(([h,a,g])=>h+a*u-g*v))
+        assert(h>2.6&&h<5)
+        assert(!world.blocked(x,z,.15,q=>q.id===id))
+        drip.push([x,z,h+r[2]*.1])
+      }
+    }
     if(control.lowerWing?.drips){
       const survey=storeySurvey(r)
       const {upper,drips}=control.lowerWing
@@ -306,7 +386,10 @@ for(const [key,page] of Object.entries(surveyAdditions)){
       const u=c*(x-ox)+d*(z-oz),w=d*(x-ox)-c*(z-oz)
       return joints.some(([,,a,b,e,f])=>nearSegment(u,w,a,b,e,f)<.023**2)
     }
-    const compare=(probe,tier)=>{
+    const patio=control.pulseProfile?.screen
+    const screen=patio?screenProbes(m,patio):null
+    const compare=(probe,tier,b)=>{
+      screen?.(probe,tier,b)
       for(const [x,z,expected] of drip){
         let delta=Infinity
         probe(x,z,(_,y)=>delta=Math.min(delta,Math.abs(y-expected)))
@@ -339,8 +422,8 @@ for(const [key,page] of Object.entries(surveyAdditions)){
       const lip=control.lowerWing?.drips&&level<2?checkLip(b,storeySurvey(r)):null
       homes(b)
       lip?.()
-      if(control.pulseProfile)checkProfile(b,storeySurvey(r),control.pulseProfile.bands)
-      compare(districtHeights([b]),level)
+      if(control.pulseProfile)checkProfile(b,storeySurvey(r),control.pulseProfile)
+      compare(districtHeights([b]),level,b)
       if(level)continue
       const f=frontage(b,m)
       assert(f?.door)

@@ -717,6 +717,139 @@ shift of 28 cm west and 18 cm south per metre above grade for the
 60 cm roof tone sample. This offset only affects the sampled colour.
 Windows, doors, cladding and precise room boundaries remain estimates.
 
+### Swanson single-storey houses and a shared drive
+
+Use the Auckland Part 1 laser survey, flight line 2527 in
+[BA31_3721](https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA31_2024_1000_3721.laz)
+and [BA31_3722](https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA31_2024_1000_3722.laz),
+and 75 mm Auckland Council urban photographs BA31_1000_3721 and
+BA31_1000_3722. The same CC BY 4.0 credits apply. Check 8D, 8C, 8A,
+6E and 6C Crows Road and 2, 4 and 6 Patrick Rice Drive. All eight
+separate plans are outside the existing inventory. The nearest outline
+in the LINZ snapshot is 3.40 m away. Preserve the plans at 8B and 6B.
+The roof at 6D is visible in the photograph, but its classified returns
+leave part of one plane over 4 m from support. Hold back that site.
+
+The single-storey case of `pulseProfile` uses one continuous wall plan.
+Fit its common pitch and up to five intersecting ridge lines to first
+class 6 returns between 2.05 and 5.95 m above the local datum. A ridge
+may run beyond a drip at a gable. At 8A and 6E the high gable ends
+at the lower hip. A single ridge fit loses this step. Tie the lower
+ridge to the pitch and intercept of the adjoining slope and measure
+its offset on the rear returns. Fit the opposite pitch independently
+of the gable position. The joint opens from zero to about 1.4 and
+1.3 m respectively. Check the actual closing wall at three positions
+as well as the measured slopes on both sides.
+
+Inspect both adjacent laser crops
+where a section crosses the tile join. Require the return hull over
+85% of each projected roof and a roof echo within 1.85 m of every
+1 m cell centre at least 65 cm inside the wall plan. These eight
+hulls cover 91.0–99.2%. The estimated walls cover 1,285 m² after
+quantisation. The traced roofs cover 1,752 m² including overhangs and
+open returns. Use the roof edges to estimate the local offset of the
+photo as on Kuku Avenue. For colour sampling the estimated shift per
+metre of height ranges from 17 to 31 cm west and 2 cm north to 7 cm
+south on Crows and the first two Patrick Rice roofs. At the angled rear
+house the shift is about 27 cm west and 7 cm north.
+
+The same reserved-cell rule as on Kuku yields 1,548 check points with
+a 4.74 cm mean absolute height difference. On all 5,922 first class 6
+returns over 65 cm inside the walls, including the training points,
+the difference is 4.49 cm. There are no first terrain echoes in the
+cores 2 m inside the plans. Check that the four roof representations
+cover the open returns and that the addresses, nearby trees and
+walking approaches survive registration.
+
+For seven direct driveways, use the concrete margins and flares in
+the same photographs. The street mouth widths range from 5.98 to
+6.54 m. Preserve the open front of each lot and the kerb and path
+junctions. Fitted link positions, gate absence, thresholds and opening
+widths remain estimates. Check with `test/connected-aprons.mjs`.
+
+Number 6 Patrick Rice Drive uses the concrete arm visible beside number 4.
+Its straight portion is about 3.0 m wide. Keep the turn into a broader
+court, leaving the ground returns beneath the recessed entrance clear.
+The primary street belongs to the signed address and vehicle crossing.
+Check the original entry wall and address position, road and footpath
+signatures, seal transition, shutter and entry before connecting them.
+The garage, pedestrian aperture, precise wall insets, materials and the
+shape of the paving under parked vehicles remain estimates. The walking
+test covers six routes in both directions from the crossing to the
+two openings, including the bend, threshold and actual kerb geometry.
+
+At number 6 the drive-side `eave` is a lower gable over the shutter.
+The return reaches V 6.62 m, adding 7.80 m² outside the main drip.
+Continue the left pitch from the adjoining roof. Use 18 first class 6
+echoes on the projection to fit the opposite intercept. It is 98 cm
+below the upper pitch. Ten echoes in the withheld grid cells show a
+mean absolute difference of 5.94 cm. A few unclassified first echoes
+agree with the continuation at the narrow gutter. Check their position
+against the fit and keep them out of the regression. The inner limit
+of the flashing and the precise eave thickness are inferred. Check all
+four roof meshes across the outer run and keep the approach open below.
+The aerial cannot establish the paint or brick colours under the gable.
+
+### Open patio roofs at Swanson
+
+Use the same flight line, aerials, frame and local projection as for
+the main pitches. A visible grid or broad translucent sheet can hide
+paving and other structures. Match first building returns and later
+returns with the same GPS time inside the same source strip. Require
+at least 1.8 m vertical separation, up to 1.45 m horizontal separation,
+a later return within 82 cm of the house datum and a broad distribution
+of these pairs. Reject noise. Fit only first building returns. Reserve
+one in four square metre cells as for the main roof.
+
+| Site | Fit echoes | Check echoes | Check MAE in cm | Pulse pairs |
+| --- | ---: | ---: | ---: | ---: |
+| 8C Crows Road | 138 | 68 | 3.32 | 168 |
+| 6E Crows Road | 169 | 38 | 2.21 | 91 |
+| 6C Crows Road | 52 | 22 | 2.88 | 60 |
+| 2 Patrick Rice Drive | 76 | 33 | 3.16 | 106 |
+| 6 Patrick Rice Drive | 135 | 42 | 5.54 | 142 |
+
+The five fitted screens cover about 113 m², of which 103 m² are
+outside the roof drips. They do not extend the room walls. For
+a corner that lacks classified building returns, also require an
+echo within 9 cm of the fitted plane paired with a low echo. It
+can corroborate the span but does not influence the fit. Check
+the transverse bars in the aerial where visible. The measured
+intervals lie between 64 and 90 cm. The number of bars at partly
+hidden edges, exact finish, transmission, intermediate posts and
+flashing details remain estimates. Preserve the openings underneath.
+The detached grid behind 8A is outside the attached-cover survey.
+
+Check the five screens at 21 positions on each of four meshes.
+Also check the two close meshes for post collisions and walk ten
+runs in both directions. The registration stores derived dimensions
+only. The source survey and imagery credits above apply.
+
+### Swanson rooftop arrays
+
+The same 75 mm photographs show pale frame lines and darker modules
+on the street pitches of 8A Crows Road and 2 Patrick Rice Drive.
+In the measured roof frame, use U parallel to the first base vector
+and V opposite W. Reproject onto the fitted pitch plus the standard
+13.2 cm mounting height with the offsets above. Trace the boundaries
+of the bright bands and check the spacing on both axes. Measurements
+are horizontal metres to the nearest few pixels.
+
+| Site | U interval | V interval | Columns | Rows |
+| --- | --- | --- | ---: | ---: |
+| 8A Crows Road | 0.76 to 4.27 | −7.91 to −0.49 | 2 | 7 |
+| 2 Patrick Rice Drive | 2.09 to 3.73 | −7.20 to −0.11 | 1 | 7 |
+
+Seven transverse intervals measure about 1.06 m and 1.01 m respectively.
+At 8A the stronger central join lies at U 2.51 m. Treat the weaker
+longitudinal bands halfway along each module as internal divisions.
+Module construction and standoff are inferred. The rectangular frames
+cover about 37.7 m² in plan. Keep each on one pitch, with at least
+28 cm margin to the measured drips, including the parts beyond the
+estimated exterior wall. A changed plan, roof or equipment survey
+invalidates the placement. No photograph or laser returns are needed
+at runtime. The original solar catalogue remains independently guarded.
+
 ## Reproduction
 
 From the project root with the [elevation cache](inferred-groups.md#reproduction)
@@ -724,7 +857,8 @@ and viewer data present, run the following to re-fit and check the plans.
 The short test needs no external files and samples five points per house.
 For the full check install `laspy[lazrs]` and SciPy in addition to the
 grid fitter dependencies. Place `BB32_1324.laz`, `BB32_0630.laz`
-and `BB32_0632.laz` plus `AZ31_4941.laz` in the directory named by the last argument. The support file contains
+`BB32_0632.laz`, `AZ31_4941.laz`, `BA31_3721.laz` and `BA31_3722.laz` in the
+directory named by the last argument. The support file contains
 derived test coordinates. Keep it local.
 
 ```sh
@@ -740,6 +874,10 @@ python3 scripts/auckland/survey-support.py 12_11 screens/survey25/laser/BB32_063
 node test/survey-additions.mjs "$WORK/check.json" "$WORK/ako-support.json"
 python3 scripts/auckland/survey-support.py -4_-23 screens/survey25/laser/AZ31_4941.laz "$WORK/fit.json" "$WORK/kuku-support.json"
 node test/survey-additions.mjs "$WORK/check.json" "$WORK/kuku-support.json"
+python3 scripts/auckland/survey-support.py -12_-1 screens/survey25/laser/BA31_3721.laz "$WORK/fit.json" "$WORK/swanson-support.json" screens/survey25/laser/BA31_3722.laz
+node test/survey-additions.mjs "$WORK/check.json" "$WORK/swanson-support.json"
+node test/turning-court.mjs
+node test/architecture-solar.mjs
 node test/inferred-groups.mjs
 node test/connected-aprons.mjs
 node test/ako-walk.mjs

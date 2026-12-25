@@ -145,7 +145,8 @@ function clippedReturn(p,wings,outline){
   for(let i=0;i<4;i++){
     const a=p[i],b=p[(i+1)%4],c=p[(i+2)%4],d=p[(i+3)%4]
     const dx=b[0]-a[0],dz=b[1]-a[1],span=Math.hypot(dx,dz)
-    if(span<2.6)continue
+    if(span<1.3)continue
+    const short=span<2.6
     const ratio=(dx*(c[0]-d[0])+dz*(c[1]-d[1]))/(span*span)
     if(ratio<.78||ratio>1.22)continue
     const sign=facing(a,b,c)>0?1:-1
@@ -156,10 +157,14 @@ function clippedReturn(p,wings,outline){
     const mag=Math.hypot(f[0],f[1])
     if(mag<.16||mag>.62||Math.abs(gap(a))+Math.abs(gap(b))>.0001)continue
     const lo=Math.min(gap(c),gap(d)),hi=Math.max(gap(c),gap(d))
-    if(lo<.58*hi||lo<.016||hi>.36||hi>mag*Math.min(1.02,span*.269))continue
+    if(lo<.58*hi||lo<.016||hi>.36||hi>mag*(short?Math.min(.78,span*.49):Math.min(1.02,span*.269)))continue
+    // A compact level return can expose the side of the apron as well
+    // as its end. Require an actual second boundary and a shared pitch.
+    if(short&&![[a,d],[b,c]].some(([p,r])=>outline.some((q,j)=>
+      onRim(q,outline[(j+1)%outline.length],(p[0]+r[0])*.5,(p[1]+r[1])*.5))))continue
     // The other long edge must be on the actual wall, not a valley.
     const x=(c[0]+d[0])*.5,z=(c[1]+d[1])*.5
-    if(outline.some((q,j)=>onRim(q,outline[(j+1)%outline.length],x,z)))return {f,a,b,c,d}
+    if(outline.some((q,j)=>onRim(q,outline[(j+1)%outline.length],x,z)))return {f,a,b,c,d,short}
   }
 }
 
@@ -211,7 +216,8 @@ export function measuredHeight(data,outline,wall,drop=0){
 function surveyReturn(cover,e,x,z){
   const {wings,scale,native}=cover
   const inner=plane(wings,x-.000001*e.nx,z-.000001*e.nz)
-  const f=inner[3]?inner:cover.strips?.find(q=>onRim(q.c,q.d,x,z))?.f??inner
+  const f=inner[3]?inner:cover.strips?.find(q=>onRim(q.c,q.d,x,z)||
+    q.short&&(onRim(q.a,q.d,x,z)||onRim(q.b,q.c,x,z)))?.f??inner
   const mag=Math.hypot(f[0],f[1])
   if(mag<.05)return false
   const u=f[1]/mag,v=-f[0]/mag,stretch=Math.hypot(1,mag)
@@ -273,7 +279,9 @@ export function measuredRoof(b,data,outline,idx,wall,basis,colour,detail,skin,st
     const axis=strip?strip.f:f
     const mag=Math.hypot(axis[0],axis[1]),stretch=Math.hypot(1,mag)
     const u=mag?axis[1]/mag:basis.c,v=mag?-axis[0]/mag:basis.s
-    const pitch=strip?{x:-axis[0]/stretch,y:1/stretch,z:-axis[1]/stretch}:null
+    // The short strip meets a second apron. Use the level sheet normal
+    // at both of its edges and keep the measured texture phase throughout.
+    const pitch=strip&&!strip.short?{x:-axis[0]/stretch,y:1/stretch,z:-axis[1]/stretch}:null
     // The long-range pack stores a direction per plane. Its metre UVs
     // can be projected from the survey coordinates in the shader.
     const direction=b.level===3?[u,v]:null

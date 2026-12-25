@@ -79,8 +79,8 @@ function checkLights(batch,m,records){
     }
     if(m.id===4100186&&Math.abs(e.x-14806.3)<.001){
       // The exposed light replaces a guessed full-height slider.
-      // Check the actual sill and the 18 cm clearance at the eave.
-      assert(find('housePane',1.86,4.37,3.73,4.729,true))
+      // The measured two-tier roof clears the complete head.
+      assert(find('housePane',1.86,4.37,3.73,4.90,true))
       assert(!find('housePane',1.131,4.304,2.605,4.689))
     }
     if(m.id===4100351||m.id===4100198){

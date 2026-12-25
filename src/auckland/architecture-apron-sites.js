@@ -56,6 +56,47 @@ const hikuawa=[
 const registered=(road,lane,entries)=>entries.map(([id,p])=>[id,{road,lane,...p}])
 export const aprons=[
   ...hikuawa,
+  // Concrete throats and kerb flares on both sides of the laser
+  // tile join in Swanson. Interior door and shutter fits are estimates.
+  ...registered(908526103,1668597988,[
+    [-698191040940,{
+      stamp:2658073218,prior:[1,127],front:1,door:-2.53,garage:[1,.91,4.62],
+      open:true,pad:[4.63,9.22,2.67],crossing:[4.11,9.06,14.55,2.37],
+      mouth:[4.05,3.22],link:[1.04,3.93],turn:[2.41,3.93]
+    }],
+    [-698191055328,{
+      stamp:2403119149,prior:[1,-126],front:1,door:-2.43,garage:[1,.94,4.62],
+      open:true,pad:[4.43,9.04,2.95],crossing:[4.56,8.91,14.29,2.45],
+      mouth:[4.61,3.27],link:[1.08,9.94]
+    }],
+    [-698191082906,{
+      stamp:1107767850,prior:[1,51,-465,265],front:1,door:-.40,garage:[1,3.46,2.74],
+      open:true,pad:[9.83,7.91,1.74],crossing:[9.81,7.78,13.06,2.16],
+      mouth:[9.8,3.03],link:[5.99,8.88]
+    }],
+    [-698191097294,{
+      stamp:1576383933,prior:[1,-229],front:1,door:-.62,garage:[1,3.38,2.76],
+      open:true,pad:[9.76,7.94,1.93],crossing:[9.73,7.8,13.06,2.17],
+      mouth:[9.69,3.03],link:[5.74,8.95]
+    }],
+    [-698191126070,{
+      stamp:1162076441,prior:[1,167,-338,492],front:1,door:-1.19,garage:[1,3.18,4.37],
+      open:true,pad:[9.3,6.46,2.63],crossing:[9.53,6.28,11.51,2.18],
+      mouth:[9.51,3.11],link:[5.12,3.42],turn:[7.08,3.42]
+    }]
+  ]),
+  ...registered(636497176,353561604,[
+    [-698191159642,{
+      stamp:111266209,prior:[2,-117],front:2,door:2.03,garage:[4,.02,4.6],
+      open:true,pad:[3.04,6.19,2.61],crossing:[3.04,6.02,11.34,2.43],
+      mouth:[3.03,3.07],link:[-1.12,2.87],turn:[.99,2.87]
+    }],
+    [-698191175255,{
+      stamp:3585598271,prior:[0,128,-115,265],front:0,door:1.57,garage:[2,.24,4.53],
+      open:true,pad:[3.08,8.26,2.54],crossing:[3.39,8.12,13.04,2.31],
+      mouth:[3.43,2.99],link:[-1.33,3.96],turn:[1.1,3.96]
+    }]
+  ]),
   // Kuku Avenue, Red Beach. AZ31_1000_4941, measured private paving,
   // public flares and entry turns. Door and shutter sizes are estimates.
   ...registered(584509158,863069515,[

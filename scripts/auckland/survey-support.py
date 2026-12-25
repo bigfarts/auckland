@@ -58,8 +58,15 @@ def support(sheet, laser, fit):
 
 
 if __name__ == "__main__":
-    _, key, path, fitted, destination = sys.argv
-    checks = support(key, path, json.loads(Path(fitted).read_text()))
+    _, key, path, fitted, destination, *adjacent = sys.argv
+    fit = json.loads(Path(fitted).read_text())
+    paths = [path, *adjacent]
+    assert len({Path(p).resolve() for p in paths}) == len(paths)
+    checks = support(key, path, fit)
+    for extra in adjacent:
+        for fid, samples in support(key, extra, fit).items():
+            checks[fid]["pulses"].extend(samples["pulses"])
+            checks[fid]["ground"] += samples["ground"]
     print("Roofs", len(checks), "building returns", sum(len(r["pulses"]) for r in checks.values()),
           "minimum", min(len(r["pulses"]) for r in checks.values()),
           "ground inside core", [(k, q["ground"]) for k, q in checks.items() if q["ground"]])

@@ -166,3 +166,11 @@ and vertical field of view in degrees, in the order used by the viewer.
   [12348.20856, 14948.13491, 0.50172, 0.04303, 54.48757, 48.0]
 ]
 ```
+
+## Short eaves below a higher ridge
+
+The [two gables above a stepped wing](street-cladding.md#paired-gables-above-a-recessed-wing) terminate at different heights. Interpolating the two corner mitres had moved each barge crest sideways from its ridge, leaving 18–21 cm of bare metal. For a measured roof, use only the end of a drawn ridge within 1 mm of the pitch junction. Require a nearly perpendicular exit, a level continuation along the ridge and enough roof under both shoulders of the 232 mm tile. The rise under each shoulder at the wall and outer end must match the apron slope within 9 mm. Retain all clearance checks on windows, lintels, gutters and narrow openings.
+
+The short level panel beside the lower gable carries the same roofing to the two exposed edges. For panels 1.3–2.6 m long, accept only a shallow clip beside a supported pitch, with both an end wall and a side wall. Keep the material, rib direction and phase from that pitch on the flat sheet. Its own level normal meets both aprons.
+
+In the 11,558-roof sweep in `node test/architecture-ridge-stops.mjs --all`, the check found 1,336 further metal stops and 573 further concrete tile sockets. The count of regular end triangles stayed at 1,776. In the 6,496-roof sweep in `node test/architecture-eave.mjs --all`, 224 additional apron strips passed both checks against the adjoining surface. These tests vary surface and distance across real plans. The sweeps measure continuity in the model. The type of ridge cap on each real house remains uncertain.

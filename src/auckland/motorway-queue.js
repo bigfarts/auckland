@@ -7,6 +7,10 @@ import {travel,timeAt} from './motorway-jobs.js'
 const closingSpeed=(l,t)=>l.v0+t*(2*l.dd+3*l.jerk*t)
 const space=6.72
 const reach=64
+// At the Shelly Beach exit the two centrelines are still just 1.23 m
+// apart 66 m from the abutment. At 50 m they clear both mirrors and
+// the rear overhang even as a driver turns onto the diverging lane.
+const fork=lane=>lane.length-50
 export class MotorwayQueue{
   constructor(point){
     this.point=point
@@ -56,7 +60,7 @@ export class MotorwayQueue{
     for(const car of this.holds.values()){
       const {job,s}=car
       const l=job.lane
-      this.index(job.exit&&s>l.length-66?job.exit:l,s,car)
+      this.index(job.exit&&s>fork(l)?job.exit:l,s,car)
       // During a lane change the vehicle occupies part of both lanes.
       if(l.road.choices.length>l.road.lanes.length){
         const lateral=a=>!a.fromLane?a.ix:
@@ -72,6 +76,27 @@ export class MotorwayQueue{
       }
     }
   }
+  // A delayed driver may enter the path of an on-time car, especially
+  // while changing lanes beyond a stop. Observe the adjacent traffic in
+  // the affected roads before advancing the delayed drivers.
+  observe(id,job,t,s){
+    const l=job.lane
+    if(this.holds.has(id)||!l.road.choices.some(q=>this.leaders.has(q)))return
+    const key=job.exit&&s>fork(l)?job.exit:l
+    if(!this.observed)this.observed=new Map()
+    for(const p of l.road.choices){
+      if(!this.leaders.has(p)||p!==l&&!p.fromLane&&!l.fromLane)continue
+      if(p!==l){
+        const lateral=(q,d)=>!q.fromLane?q.ix:
+          mix(q.ix,q.toLane.ix,clamp((d-q.length*.5)/q.blend+.5,0,1))
+        const closing=d=>Math.abs(lateral(p,d)-lateral(l,d))
+        if(Math.min(closing(s),closing(s+21))>.65)continue
+      }
+      const k=p===l?key:p
+      if(!this.observed.has(k))this.observed.set(k,[])
+      this.observed.get(k).push([s,closingSpeed(l,t)])
+    }
+  }
   ahead(job,s,id,speed){
     let near=reach+1,limit=1.16
     const gap=(d,extra,v)=>{
@@ -83,12 +108,16 @@ export class MotorwayQueue{
       near=Math.min(near,d)
     }
     for(let q=job,d=-s;q&&d<Math.min(near,reach);q=q.next){
-      const diverge=q.lane.length-66
+      const diverge=fork(q.lane)
       for(let i=0;i<=(q.exit?1:0);i++){
         const k=i?q.exit:q.lane
         const walker=this.stops.get(k)
         const relevant=t=>!q.exit||(i?t>diverge:t<=diverge)
         if(walker&&relevant(walker.s))gap(walker.s+d,4.72,0)
+        const passing=this.observed?.get(k)
+        if(passing)for(const [at,v] of passing){
+          if(at+d>.046&&relevant(at))gap(at+d,space,v)
+        }
         const leaders=this.leaders.get(k)
         if(leaders)for(const [at,owner,v] of leaders){
           if(owner!==id&&at+d>.046&&relevant(at))gap(at+d,space,v)
@@ -123,6 +152,7 @@ export class MotorwayQueue{
       const d2=visit(id,car.job,car.t,car.s,car.speed)
       if(car.delay<.001||d2>(range+94)**2)this.holds.delete(id)
     }
+    this.observed=null
   }
   accept(id,job,t,s,visit){
     if(this.existing?.has(id))return
@@ -132,7 +162,7 @@ export class MotorwayQueue{
       if(rate<.999){
         const back=Math.min(t,this.dt*(1-rate))
         let time=t-back
-        const stop=this.stops.get(job.exit&&s>job.lane.length-66?job.exit:job.lane)
+        const stop=this.stops.get(job.exit&&s>fork(job.lane)?job.exit:job.lane)
         if(stop&&s>=stop.s-4.72&&s<stop.s+2.49)time=Math.min(time,timeAt(job.lane,Math.max(0,stop.s-4.72)))
         const target=travel(job.lane,time)
         this.holds.set(id,{id,job,t:time,s:target,delay:t-time,speed:v*rate})

@@ -3,6 +3,7 @@
 // Units in the output are decimetres relative to the 1,200 m sheet.
 import {isHockeyShed} from '../../src/auckland/architecture-hockey-shed-plan.js'
 import {isHockeyCentre} from '../../src/auckland/architecture-hockey-centre-plan.js'
+import {isLloyd} from '../../src/auckland/architecture-lloyd-plan.js'
 import {readFileSync,existsSync,readdirSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {byron,byronOffice} from '../../src/auckland/architecture-byron-plan.js'
@@ -72,7 +73,7 @@ for(const file of readdirSync(new URL('sheets/',source)).sort()){
     const bin=siloSurvey(raw)
     const loader=key==='1_-2'&&(loaderSite.unit(raw)||annexSite.unit(raw))
     const span=spanSite(raw)
-    const centre=isHockeyCentre(raw)
+    const centre=isHockeyCentre(raw)||isLloyd(raw)
     const stepped=!!(centre||key==='2_-2'&&cargoOffice(raw)||span?.courts||span?.garden||span?.village||loader?.open||loader?.through||bin?.mate||bin?.neck||stand||lowerDeck(raw)||cover?.step||bays?.step||bandSurvey(r)||shopSection(raw)||r[10]?.length||tierRecord({r,s},path)||setbackRecord({r,s},path))
     const named=!!(centre||office||landmark(path[0]?.[0],path[0]?.[1],id)||stand&&raw[9])
     const folded=rowSections[key]&&measuredRow({id,r,s,...pathBounds(r[1],.1,s.x,s.z)})

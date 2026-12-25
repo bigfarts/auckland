@@ -6,8 +6,9 @@ import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 
 const scope='https://example.test/auckland/'
-const events={},timers=[],calls=[]
-const self={registration:{scope},addEventListener:(key,f)=>{events[key]=f}}
+const events={},timers=[],calls=[],lifecycle=[]
+const self={registration:{scope},addEventListener:(key,f)=>{events[key]=f},
+  async skipWaiting(){lifecycle.push('skip')},clients:{async claim(){lifecycle.push('claim')}}}
 const setTimeout=(f,ms)=>ms>=30000?timers.push(f):setImmediate(f)
 let policy,variant,age,error,version='one',status=200,date,redirected,broken,encoded,abort
 async function fetch(r){
@@ -36,6 +37,13 @@ async function fetch(r){
 }
 runInNewContext(readFileSync(new URL('../source-worker.js',import.meta.url),'utf8'),
   {self,fetch,setTimeout,Headers,Response})
+for(const name of ['install','activate']){
+  let task
+  events[name]({waitUntil(p){task=p}})
+  assert.ok(task)
+  await task
+}
+assert.deepEqual(lifecycle,['skip','claim'])
 const main='src/main.js',mod='src/auckland/world.js',worker='src/auckland/build-worker.js'
 function get(clientId,path,opts={},resultingClientId=''){
   const request={url:scope+path,headers:new Headers(),signal:new AbortController().signal,method:'GET',
@@ -62,6 +70,16 @@ for(const r of twins){
   assert.equal(await r.text(),'one')
 }
 assert.equal(count(doc),1)
+// Shader and backend sources still participate in concurrent sharing
+// and body retries. A later request uses the ordinary HTTP cache.
+for(const path of ['src/wgsl/index.js','src/webgpu/programs.js?test=1']){
+  broken=true
+  const script=()=>read('page',path,{destination:'script'})
+  assert.deepEqual(await Promise.all([script(),script()]),['one','one'])
+  assert.equal(count(path),2)
+  assert.equal(await script(),'one')
+  assert.equal(count(path),3)
+}
 version='two'
 for(const id of ['','other'])assert.equal(await read(id,mod),'two')
 for(const options of [{cache:'reload'},{cache:'no-store'},{credentials:'omit'},{integrity:'other'},
@@ -147,11 +165,15 @@ const common=mod+'?visit'
 assert.equal(await read('visit',common,{destination:'script'}),'four')
 const block=new Uint8Array(2*1024*1024)
 version=block
+await get('visit','src/wgsl/material.js',{destination:'script'})
+await get('visit','src/webgpu/backend.js',{destination:'script'})
 for(let i=0;i<10;i++)await get('visit',mod+'?window='+i,{destination:'script'})
 for(let i=0;i<4;i++)await get('mesher',mod+'?worker='+i)
 assert.equal(await read('mesher',common),'four')
 assert.equal(count(common),1)
 await get('mesher',mod+'?worker=4')
+await get('visit',mod+'?worker=4',{destination:'script'})
+assert.equal(count(mod+'?worker=4'),1)
 const spill=mod+'?worker=5'
 const overflow=await Promise.all([get('visit',spill),get('mesher',spill)])
 for(const reply of overflow)assert.equal((await reply.arrayBuffer()).byteLength,block.byteLength)

@@ -3,6 +3,8 @@
 // sealed cut ends only where a drawn ridge reaches a gable.
 import assert from 'node:assert/strict'
 import {district} from './district.mjs'
+import {tierRoof,closeTier} from '../src/auckland/architecture-tier-roof.js'
+import {tierRecord} from '../src/auckland/architecture-tier-plan.js'
 import {rakeBoards} from '../src/auckland/architecture-gables.js'
 import {fold,vergeCap} from '../src/auckland/architecture-crimp.js'
 import {corners,edges,roof,fascia,edgeLevel,eaveDrop,housePeak,houseWall} from '../src/auckland/roofs.js'
@@ -112,6 +114,49 @@ for(const [p,q] of [[.31,-.72],[-.4,.53],[1.17,-1.22]]){
 }
 
 const {get}=district()
+
+// The surveyed inner gable is below the main ridge. Each of the two
+// smaller ridges must reach its own barge without spanning the valley.
+function pairedGables(level,skin,erase=false){
+  const s=get('12_11'),r=s.b.find(q=>q[0]===4100186)
+  const ring=corners(r[1],s),profile=tierRecord({s,r},ring)
+  const caps=[],sheet=[],apron=[]
+  let phase=false
+  const b={level,line(){},face(mat,tone,a,d,c,f,uv,ao,n){
+    if(phase&&mat==='paint'&&!f)caps.push([a,d,c])
+    if(mat!==(skin==='roof'?'archIron':skin))return
+    const points=[a,d,c,f].filter(Boolean)
+    if(!phase)sheet.push(...points.map((p,i)=>[p,uv.slice(2*i,2*i+2)]))
+    else if(n&&Math.abs(c[1]-5.2)+Math.abs(f[1]-5.2)<1e-5)apron.push([c,f,uv])
+  }}
+  const h=tierRoof(b,profile,ring,0,r[8],r[5],skin),front=h.head.lower
+  if(erase)for(const q of [front,h.head.upper])q.h.eaveCover.crests=[]
+  phase=true
+  closeTier(b,h,0,{body:0xa5a5a5,trim:0,material:'plaster'},.209)
+  for(const e of front.lines)fascia(b,e,edgeLevel(e,front.h),front.h,0,0,true,false,'plaster',.209)
+  const count=level||erase?0:skin==='roof'?1:5
+  assert.equal(caps.length,2*count)
+  for(const [e,over,ridge] of [[h.head.upper.wall,.18,7.165],[front.lines[1],.209,6.675]]){
+    const ends=caps.filter(tri=>tri.every(([x,,z])=>Math.abs((x-e.x)*e.nx+(z-e.z)*e.nz-over-.009)<1e-6))
+    assert.equal(ends.length,count)
+    if(count){
+      const peak=Math.max(...ends.flat().map(p=>p[1]))
+      assert(Math.abs(peak-ridge-(skin==='roof'?.055:.105))<1e-5)
+    }
+  }
+  // Both edges of the short return meet its actual sheet coordinates.
+  assert.equal(apron.length,level<2?2:0)
+  for(const [c,f,uv] of apron){
+    for(const [p,t] of [[c,uv.slice(4,6)],[f,uv.slice(6,8)]]){
+      assert(sheet.some(([q,s])=>dist(p,q)<1e-5&&dist(t,s)<1e-5))
+    }
+  }
+}
+for(const skin of ['roof','panTiles']){
+  for(const level of [0,1,2])pairedGables(level,skin)
+  pairedGables(0,skin,true)
+}
+
 for(const key of ['-7_5','-3_2','3_-22','9_5','-1_-1','6_10','-9_2','11_4','-6_-24','12_10']){
   const s=get(key)
   let count=0

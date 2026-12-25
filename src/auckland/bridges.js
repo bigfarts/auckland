@@ -1,3 +1,4 @@
+import {oldLloydRamp} from './architecture-lloyd-plan.js'
 import {tihiPlants} from './maungawhau-garden.js'
 import {tihiWay} from './maungawhau-survey.js'
 import {deckLanes,deckInk,deckInfills} from './terrain-lanes.js'
@@ -49,7 +50,9 @@ export class Bridges{
     this.pakuranga=new Map()
     this.cells=new Map()
     this.owners=new Map()
-    for(const [id,k,width,lanes,flags,speed,name,p] of lightpathLines(lines)){
+    for(const row of lightpathLines(lines)){
+      if(fit&&oldLloydRamp(row))continue
+      const [id,k,width,lanes,flags,speed,name,p]=row
       if(k===1||motorways?.ids.has(id))continue
       // Maungawhau has one continuous measured rim with stepped flights.
       if(fit&&tihiWay(id))continue

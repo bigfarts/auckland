@@ -1,4 +1,4 @@
-// node test/architecture-tiers.mjs [--all | --wings]
+// node test/architecture-tiers.mjs [--all | --wings] [--gable-returns <samples.json>]
 // The two planes need a common, closed step. Check every vertex in the
 // worker mesh against that plane, not just the bounding box elevations.
 import assert from 'node:assert/strict'
@@ -11,6 +11,7 @@ import {withSeed} from '../src/mesh.js'
 import {wingPages} from '../src/auckland/architecture-wing-data.js'
 import {splitPages} from '../src/auckland/architecture-split-data.js'
 import {tiers} from '../src/auckland/architecture-tier-data.js'
+import {tierFacets} from '../src/auckland/architecture-tier-facets.js'
 import {tierRows,tierRecord} from '../src/auckland/architecture-tier-plan.js'
 import {stepPlan} from '../src/auckland/architecture-steps.js'
 import {tierRoof,closeTier,tierApproach} from '../src/auckland/architecture-tier-roof.js'
@@ -19,15 +20,18 @@ import {roofColour} from '../src/auckland/homes.js'
 import {residence} from '../src/auckland/architecture-residence.js'
 import {corners,edges,openingHeight} from '../src/auckland/roofs.js'
 import {oldEnvelopes} from '../src/auckland/architecture-recovery-far.js'
-import {outlook} from '../src/auckland/outlook-build.js'
+import {registeredBuildings} from '../src/auckland/architecture-registration.js'
+import {bandSurvey} from '../src/auckland/architecture-band-plan.js'
+import {blocks,outlook} from '../src/auckland/outlook-build.js'
 
 const {area,world,get}=district()
 const wings=process.argv.includes('--wings')
-const keys=wings?Object.keys(wingPages):[...new Set([...Object.keys(tiers),...Object.keys(splitPages),...Object.keys(wingPages)])]
+const sample=wings?Object.keys(wingPages):[...new Set([...Object.keys(tiers),...Object.keys(splitPages),...Object.keys(wingPages)])]
+const keys=wings?sample:[...new Set([...sample,...Object.keys(tierFacets)])]
 const all=wings||process.argv.includes('--all')
-const span=Math.max(1,Math.ceil(keys.length/13))
+const span=Math.max(1,Math.ceil(sample.length/13))
 const counts=[0,0,0]
-let retained=0,unpacked=0,panels=0,joins=0,sw=0,ch=0,links=0
+let gables=0,superseded=0,retained=0,unpacked=0,panels=0,joins=0,sw=0,ch=0,links=0
 const area2=(a,b,c)=>(b[0]-a[0])*(c[2]-a[2])-(b[2]-a[2])*(c[0]-a[0])
 const near=(a,b)=>Math.abs(a-b)<1e-5
 function mesh(m,outline,row){
@@ -44,10 +48,11 @@ function mesh(m,outline,row){
   for(const face of faces){
     const x=face.reduce((s,p)=>s+p[0],0)/face.length
     const z=face.reduce((s,p)=>s+p[2],0)/face.length
-    const wing=roof.distance(x,z)>0?roof.upper:roof.lower
+    const wing=roof.distance(x,z)<0?roof.lower:
+      roof.joint?.distance(x,z)<0?roof.head.lower:roof.upper
     for(const [x,h,z] of face){
       assert(near(h,wing.h(x,z)),'Bad vertex at '+id)
-      if(Math.abs(roof.distance(x,z))>.001)
+      if(Math.abs(roof.distance(x,z))>.001&&(!roof.joint||Math.abs(roof.joint.distance(x,z))>.001))
         assert(near(h-base,sample(x,z)),'Opening clearance at '+id)
     }
     for(let k=2;k<face.length;k++){
@@ -59,14 +64,36 @@ function mesh(m,outline,row){
   assert(Math.abs(coverage-target)<.001,'Missing or doubled roof surface '+id)
   assert(joints.length&&joints.length<12,'Missing or fragmented seam '+id)
   const seam=roof.upper.wall
-  let width=0
+  let width=0,exposed=0
+  const start=roof.head?.upper.wall
+  let end=start
   for(const [a,b,c,d] of joints){
+    if(start&&Math.abs(roof.joint.distance(a[0],a[2]))<.001){
+      assert(near(a[0],end.x)&&near(a[2],end.z),'Broken gable return '+id)
+      for(const [lo,hi] of [[a,d],[b,c]]){
+        const [x,y,z]=lo
+        assert(near(x,hi[0])&&near(z,hi[2])&&near(y,roof.head.lower.h(x,z)))
+        assert(near(hi[1],roof.upper.h(x,z))&&hi[1]>=y-1e-5)
+      }
+      exposed+=Math.hypot(a[0]-b[0],a[2]-b[2])
+      end={x:b[0],z:b[2]}
+      continue
+    }
     for(const [lo,hi] of [[a,d],[b,c]]){
       const [x,y,z]=lo
       assert(near(x,hi[0])&&near(z,hi[2])&&near(y,roof.lower.h(x,z))&&near(hi[1],roof.upper.h(x,z)))
       assert(hi[1]-y>.72,'Submerged seam '+id)
     }
     width+=Math.hypot(a[0]-b[0],a[2]-b[2])
+  }
+  if(start){
+    assert(exposed>3&&exposed<start.w)
+    // The two roofs coincide all the way from the end of the vertical
+    // return to the corner, so the rest of the seam needs no infill.
+    for(let j=0;j<=20;j++){
+      const x=end.x+(start.u-end.x)*j/20,z=end.z+(start.v-end.z)*j/20
+      assert(near(roof.upper.h(x,z),roof.head.lower.h(x,z)))
+    }
   }
   assert(near(width,seam.w),'Seam length '+id)
   joins+=joints.length
@@ -88,7 +115,8 @@ function mesh(m,outline,row){
 for(let t=0;t<keys.length;t++){
   const k=Number(keys[t]),i=(k>>8)-128,j=(k&255)-128
   const page=i+'_'+j
-  if(!all&&t%span&&page!=='3_-3'&&page!=='6_10')continue
+  const ordinary=all||t<sample.length&&(t%span===0||page==='3_-3'||page==='6_10')
+  if(!ordinary&&!tierFacets[k])continue
   const s=get(page),rows=tierRows(i,j)
   const raw=gunzipSync(Buffer.from(readFileSync('Auckland-data/outlook/'+page+'.js','utf8').split('"')[3],'base64'))
   const offset=16+14*raw.readUInt32LE(8)
@@ -104,13 +132,35 @@ for(let t=0;t<keys.length;t++){
   const ids=new Set(wingPages[k]?.map(row=>row[0]))
   if(wings)for(const id of ids)assert(rows.has(id)&&rows.get(id).original!=null)
   for(const row of rows.values()){
-    if(wings&&!ids.has(row.id))continue
+    if(wings&&!ids.has(row.id)||!ordinary&&!row.gable)continue
     if(ids.has(row.id)){
       assert(row.id>0&&page!=='-7_-7'&&[1,2,9].includes(row.kind))
       assert(row.a%256===0||row.b%256===0)
     }
-    const id=row.id,r=current.get(id)
-    assert(r,'Missing survey '+id)
+    const id=row.id,active=current.get(id),q=prior.find(v=>v.r[0]===id)
+    assert(active,'Missing survey '+id)
+    // When a signed facade replaces an earlier split, test both. The
+    // previous tier still has to close against its original perimeter.
+    const replacement=bandSurvey(active)
+    if(replacement){
+      superseded++
+      assert(q&&!tierRecord({s,r:active},corners(active[1],s)),'Stale tier on registered wall '+id)
+      // The active roof and walls must appear together, still indexed,
+      // in the same order as a fresh pack of the replacement alone.
+      const size=raw.readUInt32LE(offset+4)
+      const applied=registeredBuildings(i,j,raw.subarray(offset+8),n,size,prior)
+      const fit=applied.find(v=>v.first===q.first&&v.end===q.end)
+      assert.equal(bandSurvey(fit.r),replacement)
+      const direct=blocks([[i,j,[fit.r]]])
+      const centre=[s.x+600,0,s.z+600]
+      const points=Int16Array.from(direct.position,(v,k)=>Math.round((v-centre[k%3])*32))
+      const starts=[]
+      for(let l=n;l+points.length/3<=used.length;l++)
+        if(points.every((v,k)=>city.position[3*l+k]===v))starts.push(l)
+      assert.equal(starts.length,1,'Missing or repeated replacement '+id)
+      assert(direct.index.length>0&&direct.index.every(v=>used[starts[0]+v]))
+    }
+    const r=replacement?q.r:active
     const m={...pathBounds(r[1],.1,s.x,s.z),id,s,r}
     const outline=corners(r[1],s)
     assert.equal(tierRecord(m,outline),row)
@@ -118,7 +168,6 @@ for(let t=0;t<keys.length;t++){
     changed[0]=[outline[0][0]+.2,outline[0][1]]
     assert(!tierRecord(m,changed),'Stale anchor '+id)
     const skin=mesh(m,outline,row)
-    const q=prior.find(v=>v.r[0]===id)
     if(row.original!=null){
       assert(q,'Unregistered split '+id)
       assert.equal(tierRecord({r:q.r,s},outline),row)
@@ -149,10 +198,53 @@ for(let t=0;t<keys.length;t++){
       if(!used[k]||city.colour[k*4+3]!==18)continue
       if(at(k,a)&&at(k+3,c)){matched=true;break}
     }
-    assert(matched,'Missing split level in skyline '+id)
+    assert.equal(matched,!replacement,'Unexpected split level in skyline '+id)
+    if(id===4100186){
+      assert(row.gable)
+      const file=process.argv.indexOf('--gable-returns')
+      if(file!==-1){
+        const points=JSON.parse(readFileSync(process.argv[file+1],'utf8'))
+        const prior=openingHeight({...m,s:{...s,tierRecords:new Map()}},edges(outline))
+        const mean=a=>a.reduce((s,x)=>s+x,0)/a.length
+        const old=points.map(([x,z,h])=>Math.abs(prior(x,z)-h))
+        const now=points.map(([x,z,h])=>Math.abs(skin(x,z)-r[2]*.1-h)).sort((a,b)=>a-b)
+        assert.equal(now.length,331)
+        console.log('Gable check',now.length,'mean',mean(old),mean(now),'median',now[165],
+          'within 10 cm',now.filter(x=>x<=.1).length)
+        assert(mean(now)<.2&&mean(now)<mean(old)*.5&&now[165]<.04)
+      }
+      const points=new Set()
+      for(let k=n;k<used.length;k++)if(used[k]&&city.colour[4*k+3]===147){
+        points.add(city.position.subarray(3*k,3*k+3).join(','))
+      }
+      // Check a ridge on each of the three roof parts at the skyline
+      // distance. Check both measured openings below the street eave.
+      const f=edges(outline)[0]
+      const local=(u,d)=>[f.x+u*f.nz-d*f.nx,f.z-u*f.nx-d*f.nz]
+      for(const [u,d,y] of [[1.87,0,5.20],[4.36,0,5.37],[9.26,-.67,6.67],
+        [8.20,.23,7.16],[6.5,6.2,7.96],[1.95,13.78,3.85],[8.34,16.53,2.65]]){
+        const [x,z]=local(u,d)
+        assert(Math.abs(skin(x,z)-r[2]*.1-y)<.024)
+      }
+      for(const [u,d,y] of [[9.26,-1.74,6.675],[8.2,-.27,7.165],[1.95,13.46,3.85]]){
+        const [x,z]=local(u,d)
+        const a=(x-s.x-600)*32,b=(z-s.z-600)*32,c=(r[2]*.1+y)*32
+        assert([...points].some(t=>{
+          const [x,y,z]=t.split(',').map(Number)
+          return Math.abs(x-a)<2&&Math.abs(z-b)<3&&Math.abs(y-c)<1
+        }),'Missing skyline ridge '+u)
+      }
+    }
     area(m.x,m.z,126)
     const source=frontage({region:world},m,edges(outline))
     const landing=stepPlan(world,m,source)
+    if(row.gable){
+      gables++
+      const prior={...m,s:{...s,tierRecords:new Map()}}
+      const entry=frontage({region:world},prior,edges(outline))
+      for(const field of ['door','garage','service'])assert.deepEqual(source[field],entry[field])
+      assert.deepEqual(landing,stepPlan(world,prior,entry))
+    }
     const {layout:f,steps,joined}=tierApproach(source,landing,skin.sides)
     if(row.original!=null)assert.equal(f,source,'New split at entrance '+id)
     if(f!==source){
@@ -188,7 +280,8 @@ for(let t=0;t<keys.length;t++){
     retained++
   }
 }
+if(!wings)assert.equal(gables,Object.values(tierFacets).flat().length)
 assert(retained>0)
 if(wings)assert.equal(retained,Object.values(wingPages).flat().length)
 else assert(sw&&ch)
-console.log({retained,unpacked,joins,panels,links,counts})
+console.log({retained,superseded,gables,unpacked,joins,panels,links,counts})

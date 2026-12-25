@@ -14,24 +14,35 @@ from survey_wing import contacts
 
 
 @lru_cache(maxsize=1)
-def strip_block(path, sheet, x, z):
+def strip_block(path, sheet, x, z, timing=False):
     # Neighbouring addresses share a crop. This keeps the raw download
     # outside the project data without unpacking the whole LAZ per house.
-    return crop(path, {"sheet": sheet}, sh.box(x-175, z-175, x+175, z+175))
+    return crop(path, {"sheet": sheet}, sh.box(x-175, z-175, x+175, z+175), timing)
 
 
-def hips(source, uv, y, limits_y=(5.5, 9.6)):
+def hips(source, uv, y, limits_y=(5.5, 9.6), max_ridges=4, continuation=None):
     seed = np.asarray(source["ridges"])
     n = len(seed)
-    assert 1 <= n <= 4 and seed.shape == (n, 5)
+    assert 1 <= n <= max_ridges and seed.shape == (n, 5)
     signs = seed[:, 0].astype(int)
     assert set(signs) <= {-1, 1}
     initial = np.r_[source.get("pitch", .395), seed[:, 1:].ravel()]
     limits = np.r_[.195, np.tile([.69, .85, .85, .52], n)]
 
+    def unpack(p):
+        slope = p[0]
+        peaks = p[1:].reshape(n, 4).copy()
+        if continuation:
+            # One plane goes all the way from the high gable to the
+            # rear hip. Keep that slope and intercept exactly shared.
+            side, (axis, slope, h, _, _, offset) = continuation
+            assert axis == signs[0] and side in (-1, 1)
+            peaks[0, 0] = h - slope * side * (peaks[0, 3] - offset)
+        return slope, peaks
+
     def residual(p):
-        peaks = p[1:].reshape(n, 4)
-        top = surfaces(uv, peaks, signs, p[0]).max(axis=0)
+        slope, peaks = unpack(p)
+        top = surfaces(uv, peaks, signs, slope).max(axis=0)
         # A short hip can resolve almost to a point. Prevent a reversed
         # ridge or an unconstrained endpoint in the shared valley.
         runs = np.maximum(0, peaks[:, 1] - peaks[:, 2] + .18)
@@ -40,8 +51,7 @@ def hips(source, uv, y, limits_y=(5.5, 9.6)):
     fit = least_squares(residual, initial, bounds=(initial - limits, initial + limits),
                         loss="soft_l1", f_scale=.074)
     assert fit.success
-    slope = fit.x[0]
-    crests = fit.x[1:].reshape(n, 4)
+    slope, crests = unpack(fit.x)
     planes = []
     for (h, a, b, k), sign in zip(crests, signs):
         assert b - a > .09 and limits_y[0] < h < limits_y[1]

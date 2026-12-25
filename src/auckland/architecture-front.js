@@ -18,6 +18,7 @@ import {gardenEntry} from './architecture-garden-entry.js'
 import {padOpening} from './architecture-pad-openings.js'
 import {drivewayEntry} from './architecture-driveways.js'
 import {laneEntry} from './architecture-lane-entries.js'
+import {surveyedYard} from './streetscape-yard-survey.js'
 import {courtStair} from './architecture-court-stair.js'
 import {courtyardEntry} from './architecture-courts.js'
 import {entryPositions} from './architecture-threshold.js'
@@ -191,6 +192,9 @@ function parkingRow(region,m,lines,record){
 // ID, plan, previous wall, court wall, speculative shutter, free cm,
 // optional count of homes under one roof, optional shared lane.
 const courtDoors=[
+  // Bent access. Vehicle wall, offset, clear width and the signed
+  // address position in sheet decimetres. The yard owns the crossing.
+  [-698191194445,4261241756,13,7,0,0,0,0,[5,0,4.71,5776,8446]],
   [-709215321840,3612174853,8,0,1,0,0,1567833441],
   [-709215330238,2645895807,0,0,0,0,0,1567833441],
   [-709215339834,1988264825,6,2,0,0,0,1567833441],
@@ -208,7 +212,7 @@ const courtDoors=[
   [-1424760514,1216317240,3,1,0,0],
   [-1424760513,3263256898,0,1,0,0]
 ]
-function courtSide(region,m,lines,kind,neighbours,prior){
+function courtSide(region,m,lines,kind,neighbours,prior,address){
   const q=courtDoors.find(row=>row[0]===m.id)
   if(!q||q[1]!==structureStamp(m.r)||lines[q[2]]!==prior.front||
     !prior.door||prior.door.observed||!!prior.garage!==!!q[4]||
@@ -224,6 +228,23 @@ function courtSide(region,m,lines,kind,neighbours,prior){
     const d=fit.door,lane=region.roadAt(d.x,d.z,6,r=>r.k===21&&r.id===q[7],true)
     if(!lane||(lane.x-d.x)*d.nx+(lane.z-d.z)*d.nz<.98*lane.d)return
     fit.courtLane=lane
+  }
+  if(q[8]){
+    // A service court may turn twice on the way to the actual named
+    // street. Require both ends of the drive before changing either
+    // opening. Do not increase the normal road search radius.
+    const [j,t,w,x,z]=q[8],e=lines[j]
+    if(!e||e===front||!address||Math.round((address.x-m.s.x)*10)!==x||
+      Math.round((address.z-m.s.z)*10)!==z||Math.abs(t)+w*.5+.25>e.w*.5)return
+    const wing=entryPositions(region,m,lines,e,null,opening(e,t,w),kind,neighbours)
+    if(wing.front!==e||!wing.garage||wing.garage.w!==w||Math.abs(wing.garage.t-t)>.005)return
+    const court=surveyedYard(region,m,{...fit,wing})
+    if(!court?.drive||court.road.name!==address.street)return
+    const near=region.roadAt(court.x,court.z,9,r=>r.r===court.road.r,true)
+    if(!near)return
+    wing.driveway=near.road.id
+    fit.wing=wing
+    fit.courtDrive={near,kerb:{x:court.x,z:court.z}}
   }
   return fit
 }
@@ -291,7 +312,7 @@ export function frontage(b,m,lines=undefined){
   const neighbours=shed?null:adjoiningShells(region,m,m.r[2]*.1)
   const court=m.r[6]===1&&(m.id>0||m.id< -1e11)&&courtyardEntry(region,m,lines,front,near,door,kind,neighbours)
   let fitted=court||entryPositions(region,m,lines,front,door,garage,kind,neighbours)
-  if(!court&&newDevelopment(m.r))fitted=courtSide(region,m,lines,kind,neighbours,fitted)||fitted
+  if(!court&&newDevelopment(m.r))fitted=courtSide(region,m,lines,kind,neighbours,fitted,a)||fitted
   const result={...fitted,...treatment,neighbours,near,kerb,period:kind,
     number:no?a.number:'',street:road?.name||a?.street||'',suburb:a?.suburb||''}
   // A shared access can run behind homes numbered from another
@@ -300,6 +321,7 @@ export function frontage(b,m,lines=undefined){
     result.number=a.number
     result.street=a.street
   }
+  if(fitted.courtDrive)Object.assign(result,fitted.courtDrive,{number:a.number,street:a.street})
   if(a)addressRow(region,m,result,lines,addresses)
   drivewayEntry(region,m,lines,result)
   tracedEntries(region,m,result,lines)

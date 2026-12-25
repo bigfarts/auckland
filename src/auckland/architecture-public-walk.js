@@ -1,3 +1,4 @@
+import {lloydFloor,lloydBlocked} from './architecture-lloyd-plan.js'
 import {byronFloor} from './architecture-byron-plan.js'
 import {clubFloor} from './architecture-ostend-plan.js'
 import {kowhaiFloor} from './architecture-kowhai-plan.js'
@@ -153,6 +154,8 @@ export function porticoArcade(id,x,z,r=.218){
   return v>a.back+r&&Math.abs(u)<2.238-r
 }
 export function publicFloor(x,z,world,h=null){
+  const stadium=lloydFloor(x,z,world,h)
+  if(stadium!=null)return stadium
   const platform=byronFloor(x,z,world)??clubFloor(x,z,world)??kowhaiFloor(x,z,world)??platformFloor(x,z,world)??verandaLevel(x,z,world)??hubFloor(x,z,world)
   if(platform!=null)return platform
   if(nearMatthew(x,z)){
@@ -232,7 +235,8 @@ export function publicFloor(x,z,world,h=null){
   if(Math.abs(u)>a.width+index*.074)return null
   return stepLevel(index)
 }
-export function publicBlocked(x,z,r=.218,h=null){
+export function publicBlocked(x,z,r=.218,h=null,world=null){
+  if(lloydBlocked(x,z,r,h,world))return true
   if(nearMatthew(x,z)&&matthewBlocked(x,z,r))return true
   if(atSavage(x,z))return savageBlocked(x,z,r)
   if(nearBaths(x,z)&&bathBlocked(x,z,r,h))return true

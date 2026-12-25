@@ -279,8 +279,11 @@ export function pitchStations(e,h,header){
 // At an asymmetric gable the two mitres extend the verge by different
 // amounts. Interpolating their offsets can move the peak sideways. Meet
 // the outer board on the axis of a ridge already cut at this wall.
-function gableStop(e,h,over,a,cuts,i){
-  if(Math.abs(h.peak-a.y)>.001)return a
+function gableStop(e,h,over,a,cuts,i,level){
+  // A measured secondary gable can sit below the main hip. Require a
+  // level crest and matching shoulders on its actual pair of pitches.
+  const survey=h.eaveCover.wings
+  if(!survey&&Math.abs(h.peak-a.y)>.001)return a
   for(const {p,tx,tz} of h.eaveCover.crests){
     if(Math.abs(p[0]-a.x)+Math.abs(p[1]-a.y)+Math.abs(p[2]-a.z)>.001)continue
     const facing=tx*e.nx+tz*e.nz
@@ -295,6 +298,20 @@ function gableStop(e,h,over,a,cuts,i){
     // cut, including where a narrow return doubles back on itself.
     if(a.y<=Math.max(l.y,r.y,l.outer,r.outer)+.033||
        (l.v-v)*tx-(l.u-u)*tz<.122||(r.u-u)*tz-(r.v-v)*tx<.122)continue
+    if(survey){
+      // Leave short caps below the mesh cutoff and shallow gutter
+      // runs untouched. Check support for the widest tile at both ends.
+      if(level&&span<.238||facing<.966||shift>.18||Math.abs(a.outer-a.y)>.08||
+         a.y-Math.max(l.y,r.y)<.126)continue
+      const seat=(q,t)=>{
+        const w=(q.v-v)*tx-(q.u-u)*tz
+        const dh=(q.outer-a.y)*t/w
+        if(dh>-.014||dh<-.104)return false
+        return Math.abs(h(u-tz*t,v+tx*t)-a.y-dh)<.009&&
+          Math.abs(h(a.x-tz*t,a.z+tx*t)-a.y-dh)<.009
+      }
+      if(!seat(l,.116)||!seat(r,-.116))continue
+    }
     return {...a,u,v,outer:a.y}
   }
   return a
@@ -317,9 +334,9 @@ export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth
       bottom+=alpha*(slim-bottom)
     }
     point.bottom=bottom
-    if(pitched&&h.style===2&&h.eaveCover.regular&&h.eaveCover.crests&&
+    if(pitched&&h.eaveCover.crests&&!h.sideAt&&(h.eaveCover.wings||h.style===2&&h.eaveCover.regular)&&
        !header&&!heads?.length&&i>0&&i+1<split.length){
-      return gableStop(e,h,over,point,split,i)
+      return gableStop(e,h,over,point,split,i,b.level)
     }
     return point
   }

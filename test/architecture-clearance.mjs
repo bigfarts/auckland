@@ -30,6 +30,7 @@ import {venuePlans} from '../src/auckland/architecture-venue-data.js'
 import {commonsPlans} from '../src/auckland/architecture-commons-data.js'
 import {infieldPlans} from '../src/auckland/architecture-infield-data.js'
 import {victoriaPlans} from '../src/auckland/architecture-victoria.js'
+import {formerGate} from '../src/auckland/architecture-lloyd-gate.js'
 import {pitchPlans} from '../src/auckland/architecture-pitch-data.js'
 import {fieldPlans} from '../src/auckland/architecture-field-data.js'
 import {routePlans} from '../src/auckland/architecture-route-data.js'
@@ -120,6 +121,7 @@ for(const [key,ids] of Object.entries(reviewed)){
   const nested=[...retiredPlans[key]||[],...accessPlans[key]||[],...lanePlans[key]||[],...pavingPlans[key]||[],...groundPlans[key]||[],...plazaPlans[key]||[],
     ...estatePlans[key]||[],...streetPlans[key]||[],...routePlans[key]||[],...victoriaPlans[key]||[],...fieldPlans[key]||[],...infieldPlans[key]||[],
     ...pitchPlans[key]||[],...commonsPlans[key]||[],...venuePlans[key]||[],...pathCrownPlans[key]||[],...trees,...formerSites(i,j)]
+  if(key==='11_4')nested.push([formerGate[0],structureStamp(formerGate)])
   if(retiredInferences[key])nested.push(retiredInferences[key])
   if(key==='11_16'){
     for(const [id] of feedmill.original)assert(siloSurvey(live.b.find(q=>q[0]===id)))

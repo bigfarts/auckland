@@ -1,3 +1,4 @@
+import {lloydID,isLloyd} from './architecture-lloyd-plan.js'
 import {hockeyCentreID,isHockeyCentre,centreApproach} from './architecture-hockey-centre-plan.js'
 import {byronEntry} from './architecture-byron-plan.js'
 import {kowhaiOpen} from './architecture-kowhai-plan.js'
@@ -194,6 +195,7 @@ export function retailWalk(m,world){
   return plans.get(m)
 }
 export function insideArcade(m,x,z,r,world){
+  if(m.id===lloydID&&isLloyd(m.r))return true
   if(m.id===hockeyCentreID&&isHockeyCentre(m.r))return centreApproach(x,z,r)
   if(m.id===3920717&&loaderSite.unit(m.r)?.open)return true
   if(m.id===3920703&&straddleStation(m.r))return straddlePass(x,z,r)

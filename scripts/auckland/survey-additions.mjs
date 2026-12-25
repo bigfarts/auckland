@@ -56,8 +56,30 @@ function record(s,r,local,pulseHips,lowerWing,pulsePlan,pulseProfile){
     if(pulseProfile){
       const {bands}=pulseProfile
       const count=band=>band.drips.length*(band.ridges?.length??1)
-      assert.equal(sections.roofs.length,bands.reduce((n,b)=>n+count(b),0))
-      assert(sections.levels===r[7]&&sections.joints.length)
+      const screen=pulseProfile.screen,shade=sections.lightRoof
+      assert.equal(Boolean(screen),Boolean(shade))
+      if(screen){
+        const [a,b,l,r]=screen.edge,t=Math.sign(b-a)
+        assert.equal(shade.turn,t)
+        assert.equal(shade.to,b*t)
+        assert.deepEqual(shade.from,[a*t])
+        assert.deepEqual(shade.ends,t>0?[l,r]:[-r,-l])
+        assert.deepEqual(shade.bars,screen.bars)
+        assert(shade.plane[2]<0&&shade.plane.every(Number.isFinite))
+      }
+      const wings=bands.reduce((n,b)=>n+count(b),0)
+      assert.equal(sections.roofs.length,wings+(pulseProfile.eave?1:0))
+      if(pulseProfile.eave){
+        const {drip:[l,t,r,b],parent:[k,side]}=pulseProfile.eave
+        const [box,planes]=sections.roofs[wings]
+        assert(k<wings&&planes.length===2)
+        assert.deepEqual(box,[l,r,-b,-t])
+        assert.deepEqual(planes[0],sections.roofs[k][1][side])
+        assert(sections.underlap.some(([a,b])=>a===k&&b===wings))
+      }
+      assert.equal(sections.levels,r[7])
+      assert.equal(Boolean(sections.joints.length),bands.length>1)
+      assert.equal(sections.levels===1,Boolean(pulseProfile.sharedSlope)||bands.length===1)
       for(const [a,b] of sections.joints)assert(a<count(bands[0])&&b>=count(bands[0])&&valid(a)&&valid(b))
       assert(edge.every(q=>Array.isArray(q)?q.length>1&&q.every(valid):valid(q)))
     }else if(pulsePlan){

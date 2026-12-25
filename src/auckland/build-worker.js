@@ -3,7 +3,7 @@ import {stokesWalk} from './stokes-boardwalk.js'
 import {Transport} from './transport.js'
 import {District} from './batch.js'
 import {Region} from './world.js'
-import {unpackSheet,keyOf} from './archive.js'
+import {workerSheet,keyOf} from './archive.js'
 import {boundaryContact,boundaryShelter} from './boundary-light.js'
 import {rootContact} from './root-contact.js'
 import {paving,raster} from './paving.js'
@@ -30,7 +30,7 @@ self.onmessage=({data})=>{
       return
     }
     if(task==='insert'){
-      const s=unpackSheet(data.raw,true,data.roofData,data.gradeData)
+      const s=workerSheet(data)
       if(data.pasture)s.pasture=data.pasture
       if(data.parcels)s.parcels=data.parcels
       if(data.reefs)s.reefs=data.reefs

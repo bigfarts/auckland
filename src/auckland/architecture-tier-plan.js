@@ -6,6 +6,7 @@ import {wingPages} from './architecture-wing-data.js'
 import {splitPages} from './architecture-split-data.js'
 import {pitchStamp} from './architecture-hips.js'
 import {tiers} from './architecture-tier-data.js'
+import {tierFacets} from './architecture-tier-facets.js'
 import {measuredHeight} from './architecture-ridges.js'
 
 // Keep the original roof survey and the historical skyline independently
@@ -28,7 +29,8 @@ export function tierRows(i,j){
   const page=(i+128)*256+j+128
   const source=tiers[page]
   const extra=splitPages[page],wings=wingPages[page]
-  if(!source&&!extra&&!wings)return
+  const facets=tierFacets[page]
+  if(!source&&!extra&&!wings&&!facets)return
   if(cache.has(page))return cache.get(page)
   const raw=source?atob(source):''
   let k=0,code=0
@@ -60,6 +62,7 @@ export function tierRows(i,j){
     const q=splitProfile(data)
     if(!rows.has(q.id))rows.set(q.id,q)
   }
+  if(facets)for(const q of facets)if(!rows.has(q.id))rows.set(q.id,q)
   if(cache.size>=16)cache.delete(cache.keys().next().value)
   cache.set(page,rows)
   return rows
@@ -116,8 +119,12 @@ export function divideRoof(row,outline){
 }
 
 export function tierHeight(row,outline){
-  const {distance}=divideRoof(row,outline)
+  const {high:plan,distance}=divideRoof(row,outline)
   const sample=p=>p.survey?measuredHeight(p.survey,outline,p.wall):()=>p.wall
   const high=sample(row.high),low=sample(row.low)
+  if(row.gable){
+    const joint=divideRoof(row.gable,plan),front=sample(row.gable)
+    return (x,z)=>distance(x,z)<0?low(x,z):joint.distance(x,z)<0?front(x,z):high(x,z)
+  }
   return (x,z)=>distance(x,z)>=0?high(x,z):low(x,z)
 }

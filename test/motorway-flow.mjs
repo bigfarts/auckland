@@ -53,6 +53,7 @@ for(const j of flow.journeys){
     }
   }
   assert.equal(d,j.length)
+  assert(j.entry>=0&&j.leave<=j.length&&j.leave-j.entry>3.2)
   km+=d/1000
 }
 for(const l of flow.lanes)for(let i=0;i<=12;i++){
@@ -148,7 +149,11 @@ assert(matches>=arrivals,'Traffic disconnected at Shelly Beach Road')
 console.log('Vehicles observed crossing ramp seam',matches)
 // Stopping for a pedestrian must not stop a different lane or block
 // the traveller above or below the road.
-for(const s of [855,48]){
+// Exercise the opening of the clip-on as well as the lane-change
+// recovery below. After the crossing clears, a delayed driver can now
+// meet a car from a different time slot on the adjacent through lane.
+const crossings=all?[855,85,74,68,66,61,57,54,52,51,50,49,48,46,45,44,40,34,23,10]:[855,54,48]
+for(const s of crossings){
   const r=14.216,[a,b]=bridgePoint(s,r)
   flow.seek(a,b,168)
   const y=level(s,r)

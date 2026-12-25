@@ -3,6 +3,7 @@
 // equipment survey invalidates the previous placement.
 import {structureStamp} from './architecture-plan-stamp.js'
 import {arrays} from './architecture-solar-data.js'
+import {storeySurvey} from './architecture-stepped-plan.js'
 import {splitArrays} from './architecture-inferred-groups-data.js'
 import {arrayPlan,supportPlane,solarPoint,solarCorners,mount} from './architecture-solar-plan.js'
 import {pathBounds} from './world-math.js'
@@ -18,13 +19,31 @@ export function solarStamp(r){
   return h>>>0
 }
 
+// Independently traced 75 mm Auckland Council orthophotos, CC BY 4.0.
+// See survey-additions.md. Each rectangle uses the surveyed roof axes,
+// with dimensions in horizontal metres and V increasing opposite W.
+// owner, solarStamp, pitchFrame, then [U, V, width, depth, cols, rows,
+// long axis along U, relative height of roof at centre].
+const measured={
+  '-12_-1':[
+    [-698191082906,1236675754,3270366439,[[2.515,-4.20,3.51,7.42,2,7,true,3.922]]],
+    [-698191159642,2077764667,1059918746,[[2.91,-3.655,1.64,7.09,1,7,true,3.621]]]
+  ]
+}
+function pitchFrame({base,roofs}){
+  let h=2166136261
+  for(const c of JSON.stringify([base,roofs]))h=Math.imul(h^c.charCodeAt(0),16777619)
+  return h>>>0
+}
+
 const cache=new Map()
 export function solarPage(x,z,source){
   const key=x/1200+'_'+z/1200
   if(!source&&cache.has(key))return cache.get(key)
   const encoded=source||arrays[key]
-  if(!encoded)return
-  const page=new Map(),data=atob(encoded),fits=splitArrays[key]
+  const profiles=!source&&measured[key]
+  if(!encoded&&!profiles)return
+  const page=new Map(),data=atob(encoded||''),fits=splitArrays[key]
   let k=0,id=0
   const byte=()=>data.charCodeAt(k++)
   const word=()=>byte()|byte()<<8
@@ -55,6 +74,9 @@ export function solarPage(x,z,source){
     page.set(owner,record)
   }
   if(!source){
+    if(profiles)for(const [id,stamp,frame,local] of profiles){
+      if(!page.has(id))page.set(id,{stamp,frame,local})
+    }
     if(cache.size>=24)cache.delete(cache.keys().next().value)
     cache.set(key,page)
   }
@@ -65,6 +87,17 @@ export function roofArrays(page,r){
   const q=page?.get(r[0])
   if(!q||r[10]?.length||r[11]?.length)return
   const stamp=solarStamp(r)
+  if(q.local){
+    // Wall coordinates can stay the same after a re-fit. Require the
+    // exact roof sections too, including the actual measured overhang.
+    if(q.stamp!==stamp)return
+    const sections=storeySurvey(r)?.sections
+    if(!sections||pitchFrame(sections)!==q.frame)return
+    const [x,z,c,s]=sections.base
+    return q.panels??=q.local.map(([u,v,w,d,cols,rows,longU,rise])=>({
+      x:x+u*c-v*s,z:z+u*s+v*c,c,s,w,d,cols,rows,longU,rise
+    }))
+  }
   if(q.stamp===stamp)return q.panels
   const fit=q.revised
   if(fit&&fit.from===q.stamp&&fit.to===stamp)return fit.panels

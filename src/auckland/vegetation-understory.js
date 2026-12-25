@@ -1,3 +1,4 @@
+import {southHedge,coveredShrub} from './architecture-lloyd-gate.js'
 import {stageIDs,cornwall,domain} from './architecture-bandstands-plan.js'
 import {rewaPlayingSurface} from './architecture-rewa-ground.js'
 import {monumentBlocked} from './monument-sites.js'
@@ -125,10 +126,11 @@ function mapped(site){
   // Survey sheets overlap, but each block lies wholly in one sheet.
   const s=world.at(b.cx,b.cz)
   if(!s)return
-  for(const [kind,height,,path] of s.l){
+  for(const line of s.l){
+    const [kind,height,,path]=line
     if(kind!==7&&kind!==13)continue
     if(savageLine(s,path))continue
-    const hedge=kind===7
+    const hedge=kind===7,trim=hedge&&southHedge(s,line)
     const random=jitterSeed(hash(s.x+.1*path[0],s.z+.1*path[1],kind))
     const h=height?clamp(height*.1,.41,4.69):random(1.06,1.949)
     for(let i=2;i<path.length;i+=2){
@@ -141,6 +143,16 @@ function mapped(site){
       const yaw=Math.atan2(-dz,dx),next=hedge&&hedgeFaces(hash(ax,az,kind))
       for(let j=0;j<n;j++){
         const face=hedge&&next()
+        const fixed=trim&&trim(j)
+        if(fixed){
+          const [x,z,crest,r,span]=fixed
+          if(b.covers(x,z)){
+            const h=crest-site.elevation(x,z)-.055,n=b.crowns.length
+            if(h>2.57&&h<3.8)place(site,'hedge',x,z,h,r,{yaw,face,span,wall:.693,margin:.714})
+            if(b.crowns.length>n)coveredShrub(b,x,z)
+          }
+          continue
+        }
         const f=(j+.5)/n,x=ax+dx*f,z=az+dz*f
         if(!b.covers(x,z))continue
         const u=noise(x,z,141)

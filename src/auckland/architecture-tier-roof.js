@@ -57,12 +57,31 @@ export function tierRoof(b,row,outline,base,style,tint,skin='roof'){
     for(const e of lines)e.tier=h
     return {h,lines,wall}
   }
-  const upper=wing(high,row.high),lower=wing(low,row.low)
+  const joint=row.gable&&divideRoof(row.gable,high)
+  const upper=wing(joint?.high??high,row.high),lower=wing(low,row.low)
   // The lower barge ends at the face of the high wall. The upper
   // barge instead wraps the corner like any other outside eave.
   if(b.level<3){
     lower.lines[0].left=abut(lower.lines[0],lower.wall)
     lower.lines.at(-1).right=abut(lower.lines.at(-1),lower.wall)
+  }
+  if(joint){
+    // A gable can project ahead of the higher roof and share its
+    // returning pitch. Both intersections use the same wall basis.
+    const front=wing(joint.low,row.gable)
+    const at=upper.lines.findIndex(e=>e.x===high.at(-1)[0]&&e.z===high.at(-1)[1])
+    const back=upper.lines[at],side=upper.lines.slice(at+1)
+    const core={...upper,lines:side.concat(upper.lines.slice(0,at)),wall:back}
+    const head={upper,lower:front,shared:row.gable}
+    if(b.level<3){
+      front.lines[0].left=abut(front.lines[0],front.wall)
+      front.lines.at(-1).right=abut(front.lines.at(-1),front.wall)
+      // The two right-hand roof edges meet without a change of height.
+      upper.lines[0].left=front.lines.at(-1).right
+    }
+    const sides=side.concat(front.lines,upper.lines.slice(0,at),lower.lines)
+    const height=(x,z)=>(distance(x,z)<0?lower:joint.distance(x,z)<0?front:upper).h(x,z)
+    return Object.assign(height,upper.h,{sides,distance,upper:core,lower,head,joint})
   }
   const height=(x,z)=>(distance(x,z)>=0?upper:lower).h(x,z)
   const sides=upper.lines.concat(lower.lines)
@@ -72,7 +91,11 @@ export function tierRoof(b,row,outline,base,style,tint,skin='roof'){
 // The upper wall starts at the actual lower pitch, not its bounding box.
 // Include bends on both edges so neither a hip nor a valley leaves a hole.
 export function closeTier(b,tier,base,p,over){
-  const {upper,lower}=tier
+  if(tier.head){
+    const {body,wallCourse}=tier.head.shared
+    closeTier(b,tier.head,base,{...p,body,wallCourse,brick:false,material:'siding'},Math.min(over??.18,.18))
+  }
+  const {upper,lower,shared}=tier
   const e=upper.wall
   const cuts=upper.h.bends?.(e)||[0,1]
   for(const t of lower.h.bends?.(e)??[]){
@@ -96,24 +119,34 @@ export function closeTier(b,tier,base,p,over){
       down:[u,lower.h(u,v)+.026,v],turn:[x+e.nx*.031,y+.037,z+e.nz*.031],
       cover:[x+e.nx*.031,y+.167,z+e.nz*.031]}
   }
-  let a=station(0)
+  let a=station(0),stop=1
   for(let i=1;i<cuts.length;i++){
     const c=station(cuts[i])
+    if(shared){
+      // This seam narrows to zero. Stop the projecting barge before
+      // its underside intersects the continuous lower sheet.
+      const l=a.hi[1]-a.lo[1],r=c.hi[1]-c.lo[1]
+      if(l<.001&&r<.001)break
+      if(l>.25&&r<=.25)stop=cuts[i-1]+(.25-l)/(r-l)*(cuts[i]-cuts[i-1])
+    }
     if(local){
       b.face(lining,p.body,a.lo,c.lo,c.mid,a.mid,[...a.lu,...c.lu,...c.mu,...a.mu],[.724,.724,.954,.954])
       b.face(lining,p.body,a.mid,c.mid,c.hi,a.hi,[...a.mu,...c.mu,...c.hu,...a.hu],[.954,.954,.548,.548])
-      b.face('paint',sheet,a.turn,c.turn,c.cover,a.cover,null,[.452,.452,.81,.81])
+      if(!shared||cuts[i]<=stop)b.face('paint',sheet,a.turn,c.turn,c.cover,a.cover,null,[.452,.452,.81,.81])
       b.face('paint',sheet,a.down,c.down,c.turn,a.turn,null,[.875,.875,.579,.579])
     }else b.face(lining,p.body,a.lo,c.lo,c.hi,a.hi,null,[.723,.723,.761,.761])
     a=c
   }
   if(local&&!p.brick){
     // Vertical boxed corners cover the ends of the weatherboards.
-    for(const t of [.052/e.w,1-.052/e.w]){
+    for(const t of shared?[.052/e.w]:[.052/e.w,1-.052/e.w]){
       const edge=station(t)
       const x=edge.lo[0]+e.nx*.029,z=edge.lo[2]+e.nz*.029
       b.line(x,edge.lo[1]+.124,z,x,edge.hi[1]-.16,z,.095,.088,p.trim)
     }
   }
-  if(trim)fascia(b,e,upper.h.peak,upper.h,p.body,p.trim,true,!upper.h.style,lining,over)
+  if(trim){
+    const end=stop===1?e:{...e,u:e.x+(e.u-e.x)*stop,v:e.z+(e.v-e.z)*stop,w:e.w*stop,right:[e.nx,e.nz]}
+    fascia(b,end,upper.h.peak,upper.h,p.body,p.trim,true,!upper.h.style,lining,over)
+  }
 }

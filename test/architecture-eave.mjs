@@ -27,7 +27,11 @@ function check(r,s,level,skin,over,control=false,native=null){
     const z=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
     return (x*n.x+y*n.y+z*n.z)/Math.hypot(x,y,z)
   }
-  const b={level,line(){},face(material,tone,a,d,c,f,uv,ao,normals){
+  const b={level,line(x,y,z,u,v,w){
+    // A short rake that cannot take a mitre uses District.line. It
+    // emits six faces, even though no explicit fascia quad is added.
+    if(phase&&Math.hypot(x-u,y-v,z-w)>=.001)triangles+=12
+  },face(material,tone,a,d,c,f,uv,ao,normals){
     if(phase)triangles+=f?2:1
     if(material===mat){
       assert.equal(tone,colour)

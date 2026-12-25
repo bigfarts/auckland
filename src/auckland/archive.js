@@ -1,3 +1,5 @@
+import {openLloydGate} from './architecture-lloyd-gate.js'
+import {registerLloyd} from './architecture-lloyd-plan.js'
 import {registerHockeyCentre} from './architecture-hockey-centre-plan.js'
 import {spencer} from './architecture-spencer-plan.js'
 import {sentinel} from './architecture-takapuna-plan.js'
@@ -192,11 +194,23 @@ const roofSurvey=true
 const gradeSurvey=true
 const metreSurvey=true
 export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,footways=null){
+  return readSheet(raw,integrated,roofData,gradeData,footways,true)
+}
+// Only the main thread forwards survey packets. Workers consume both
+// JSON payloads once, then retain just the binary grids and plant records.
+export function workerSheet({raw,roofData=null,gradeData=null}){
+  return readSheet(raw,true,roofData,gradeData,null,false)
+}
+function readSheet(raw,integrated,roofData,gradeData,footways,keepSource){
   const hd=new DataView(raw.buffer,raw.byteOffset,20)
   if(hd.getUint32(0)!==0x414b4c32)throw Error('Unknown Auckland sheet format')
   const i=hd.getInt32(4,true),j=hd.getInt32(8,true)
   const trees=hd.getUint32(12,true),count=hd.getUint32(16,true)
-  const heights=new Int16Array(raw.buffer,raw.byteOffset+20,301*301)
+  const samples=301*301,pos=20+2*samples,end=pos+225000+trees
+  if(end+count!==raw.length||trees%9)throw Error('Incomplete survey sheet')
+  const objects=JSON.parse(text.decode(raw.subarray(end)))
+  if(!keepSource)raw=new Uint8Array(raw.buffer.slice(raw.byteOffset,raw.byteOffset+end))
+  const heights=new Int16Array(raw.buffer,raw.byteOffset+20,samples)
   // Invert both finite differences. In-place Int16 arithmetic intentionally
   // wraps as it did when the neighbouring elevation differences were stored.
   if(!integrated)for(let y=0;y<=300;y++){
@@ -204,12 +218,9 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
     for(let x=1;x<=300;x++)heights[row+x]+=heights[row+x-1]
     if(y)for(let x=0;x<=300;x++)heights[row+x]+=heights[row-301+x]
   }
-  const pos=20+heights.byteLength
   const zone=raw.subarray(pos,pos+90000),cover=raw.subarray(pos+90000,pos+180000)
   const colour=new Uint16Array(raw.buffer,raw.byteOffset+pos+180000,22500)
-  const plants=raw.subarray(pos+225000,pos+225000+trees)
-  if(pos+225000+trees+count!==raw.length||trees%9)throw Error('Incomplete survey sheet')
-  const objects=JSON.parse(text.decode(raw.subarray(raw.length-count)))
+  const plants=raw.subarray(pos+225000,end)
   registerRoadNames(objects,keyOf(i,j))
   objects.l=outdoorWalls(i,j,objects.l)
   laneRail(i,j,objects)
@@ -342,6 +353,10 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   }
   if(i===-1&&j===-5)replaceDepot(kawana,objects)
   if(i===-12&&j===-10)registerRiverhead(objects)
+  if(i===11&&j===4){
+    registerLloyd(objects,!!roofData)
+    openLloydGate(objects)
+  }
   if(i===-4&&j===-11)registerHockeyCentre(objects,!!roofData)
   if(i===-1&&j===0)registerDomus(objects)
   if(i===1&&j===-7){
@@ -367,6 +382,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   if(i===1&&j===-1&&!(gradeData instanceof Int16Array))deckApron(objects,mesh,i,j)
   if(i===1&&j===-2&&!(gradeData instanceof Int16Array))customsGrade(objects,mesh)
   if(nativeGrid(mesh))gradeData=mesh
+  if(!keepSource)roofData=null
   return {i,j,x:i*SPAN,z:j*SPAN,mesh,gradeData,roofData,heights,zone,cover,colour,plants,...objects}
 }
 export class Archive{

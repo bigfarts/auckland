@@ -11,7 +11,7 @@ import {surveyTone} from './architecture-colour.js'
 import {canopyCell} from './canopy-light.js'
 import {boundaryGrid} from './boundary-light.js'
 import {District} from './batch.js'
-import {bridgeClearances,keyOf,unpackSheet} from './archive.js'
+import {bridgeClearances,keyOf,workerSheet} from './archive.js'
 import {airportVolumes} from './airport-grid.js'
 import {landingVolumes} from './ferry-volumes.js'
 import {byronVolumes} from './architecture-byron-light.js'
@@ -48,7 +48,7 @@ export class LightSheets extends Map{
   get(id){
     const value=super.get(id)
     if(value?.task!=='insert')return value
-    const sheet=unpackSheet(value.raw,true,value.roofData,value.gradeData)
+    const sheet=workerSheet(value)
     this.set(id,sheet)
     return sheet
   }

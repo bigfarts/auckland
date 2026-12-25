@@ -1,3 +1,5 @@
+import {gateSpans} from './architecture-lloyd-gate.js'
+import {lloydSpans} from './architecture-lloyd-plan.js'
 import {hockeySpans} from './architecture-hockey-centre-plan.js'
 import {spencer} from './architecture-spencer-plan.js'
 import {sentinel} from './architecture-takapuna-plan.js'
@@ -190,6 +192,10 @@ export function registeredBuildings(i,j,p,n,size,prior){
       return school===groups?groups:applyRanges(playgroundSpans,i,j,p,n,size,school,true,true)
     }
     if(i===10&&j===15)return applyRanges(schoolSpans,i,j,p,n,size,groups,true,true)
+    if(i===11&&j===4){
+      const pavilion=applyRanges(lloydSpans,i,j,p,n,size,groups,true,true)
+      return applyRanges(gateSpans,i,j,p,n,size,pavilion,true,true)
+    }
     if(i===-4&&j===-11)return applyRanges(hockeySpans,i,j,p,n,size,groups,true,true)
     if(i===-1&&j===0)return applyRanges(domusSpans,i,j,p,n,size,groups,true,true)
     if(i===1&&j===-7)return applyRanges(sentinel.spans,i,j,p,n,size,groups,true,true)

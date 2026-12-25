@@ -22,6 +22,7 @@ import {surveyedEaves} from '../src/auckland/architecture-eaves.js'
 import {recoverRoof} from '../src/auckland/architecture-recovery.js'
 import {hipEnds} from '../src/auckland/architecture-hips.js'
 import {arrays} from '../src/auckland/architecture-solar-data.js'
+import {storeySurvey} from '../src/auckland/architecture-stepped-plan.js'
 import {solarPage,roofArrays,packedArrays,rooftopSolar} from '../src/auckland/architecture-solar.js'
 import {arrayPlan,mount,solarPoint,solarCorners,supportPlane} from '../src/auckland/architecture-solar-plan.js'
 import {corners,edges,openingHeight} from '../src/auckland/roofs.js'
@@ -42,8 +43,11 @@ import {roofFixtures} from '../src/auckland/outlook-roof-fixtures.js'
 const everyMesh=process.argv.includes('--mesh')
 const all=everyMesh||process.argv.includes('--all')
 const world=district()
-const keys=Object.keys(arrays)
-const probes=all?keys:keys.filter((k,i)=>!(i%31)||k==='-7_-6'||k==='0_-10'||k==='10_14'||splitArrays[k])
+const measured=new Map([
+  [-698191082906,[2,7,3.51,7.42]],[-698191159642,[1,7,1.64,7.09]]
+])
+const keys=[...new Set([...Object.keys(arrays),'-12_-1'])]
+const probes=all?keys:keys.filter((k,i)=>!(i%31)||k==='-12_-1'||k==='-7_-6'||k==='0_-10'||k==='10_14'||splitArrays[k])
 const stats={pages:0,homes:0,works:0,ventChecks:0,arrays:0,oldPlant:0,infill:0,hip:0,eaves:0,triangles:[0,0,0],
   worstBlock:[0,0,0],maxError:0,area:0,assembled:0}
 const ownerBudget=new Map()
@@ -56,12 +60,23 @@ function verifyRow(q,height,s,r,lines,prior=false){
   const h=supportPlane(q,height)
   assert(h&&Math.abs(h.y-r[2]*.1-q.rise)<.092)
   const columns=Math.ceil(q.w/.23),rows=Math.ceil(q.d/.23)
+  const profile=measured.has(r[0])&&storeySurvey(r).sections
   for(let i=0;i<=columns;i++)for(let j=0;j<=rows;j++){
     const [x,y,z]=solarPoint(q,h,q.w*(i/columns-.5),q.d*(j/rows-.5))
     assert(Math.abs(y-mount-height(x,z))<.0361,'Row spans more than one roof pitch')
     if(i&&i<columns&&j&&j<rows)continue
-    assert(within(r[1],x-s.x,z-s.z,.1))
-    assert(lines.every(e=>nearSegment(x,z,e.x,e.z,e.u,e.v)>.111**2))
+    if(profile){
+      // The two observed frames project beyond their walls. Require
+      // an uninterrupted roof and a margin inside the real drips.
+      const {base:[ox,oz,c,a],roofs}=profile
+      const u=(x-ox)*c+(z-oz)*a,w=(x-ox)*a-(z-oz)*c
+      for(const dx of [-.28,0,.28])for(const dz of [-.28,0,.28]){
+        assert(roofs.some(([[l,r,b,t]])=>u+dx>=l&&u+dx<=r&&w+dz>=b&&w+dz<=t))
+      }
+    }else{
+      assert(within(r[1],x-s.x,z-s.z,.1))
+      assert(lines.every(e=>nearSegment(x,z,e.x,e.z,e.u,e.v)>.111**2))
+    }
   }
   const plant=r[13]
   for(let k=1;k+4<(plant?.length||0);k+=5){
@@ -226,9 +241,24 @@ for(const key of probes){
     if(!page.has(r[0]))continue
     const rows=roofArrays(page,r)
     assert(rows,'Changed record '+r[0])
-    const altered=r.slice()
-    altered[5]=0x888888
-    assert.equal(roofArrays(page,altered),rows)
+    const record=page.get(r[0])
+    if(record.local){
+      const [{cols,rows:n,w,d}]=rows
+      assert.equal(rows.length,1)
+      assert.deepEqual([cols,n,w,d],measured.get(r[0]))
+      assert(!roofArrays(page,r.slice())) // Unbound copy, missing roof
+      const stale=new Map([[r[0],{...record,frame:record.frame+1}]])
+      assert(!roofArrays(stale,r))
+      const tone=r[5]
+      try{
+        r[5]=0x888888
+        assert.equal(roofArrays(page,r),rows)
+      }finally{r[5]=tone}
+    }else{
+      const altered=r.slice()
+      altered[5]=0x888888
+      assert.equal(roofArrays(page,altered),rows)
+    }
     for(const feature of [1,12,13,14]){
       const changed=r.slice()
       changed[feature]=[...(r[feature]||[]),1]
@@ -258,7 +288,8 @@ for(const key of probes){
     if(m.id< -1e11)stats.infill++
     if(hips?.has(m.id))stats.hip++
     if(fitted!==recovered)stats.eaves++
-    if(everyMesh||works||!checked&&stats.pages%9===0||fitted!==recovered||splitArrays[key]?.[m.id]||m.id===-157245031578)assembled(m,rows)
+    if(record.local||everyMesh||works||!checked&&stats.pages%9===0||fitted!==recovered||splitArrays[key]?.[m.id]||m.id===-157245031578)assembled(m,rows)
+    if(record.local)measured.delete(m.id)
     if(works)stats.works++
     else stats.homes++
     checked++
@@ -267,6 +298,7 @@ for(const key of probes){
   medium(key,s,expected)
   stats.pages++
 }
+assert.equal(measured.size,0)
 assert(stats.pages>10&&stats.homes>10&&stats.arrays>=stats.homes)
 if(everyMesh)assert.equal(stats.assembled,(stats.homes+stats.works)*3)
 if(all)assert(stats.homes>800&&stats.works>45&&stats.ventChecks&&stats.arrays>1800&&stats.infill&&stats.hip&&stats.oldPlant)

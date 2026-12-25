@@ -10,7 +10,7 @@ import shapely as sh
 from scipy.optimize import least_squares
 
 
-def crop(path, site, polygon):
+def crop(path, site, polygon, timing=False):
     i, j = map(int, site["sheet"].split("_"))
     west, north = 1756000 + i * 1200, 5919600 - j * 1200
     bounds = polygon.buffer(1.6)
@@ -20,8 +20,11 @@ def crop(path, site, polygon):
             x, z = np.asarray(cloud.x) - west, north - np.asarray(cloud.y)
             k = sh.contains_xy(bounds, x, z)
             if k.any():
-                rows.append(np.column_stack([x[k], z[k], cloud.z[k], cloud.classification[k],
-                                             cloud.point_source_id[k], cloud.return_number[k]]))
+                fields = [x[k], z[k], cloud.z[k], cloud.classification[k],
+                          cloud.point_source_id[k], cloud.return_number[k]]
+                if timing:
+                    fields.append(cloud.gps_time[k])
+                rows.append(np.column_stack(fields))
     return np.concatenate(rows)
 
 

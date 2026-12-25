@@ -30,7 +30,7 @@ async function source(request,view){
       // A broken transfer while reading a shared body gets the same
       // bounded retry as a failure before the response headers.
       if(response.status===200&&view&&view===current&&reusable(response))
-        return await snapshot(view,response)
+        return await snapshot(view,response,request.url)
       if(!transient.has(response.status)||i===3||request.signal.aborted)return view?{response}:response
       const after=response.headers.get('Retry-After')
       seconds=Number(after)||(Date.parse(after)-Date.now())*.001||0
@@ -48,7 +48,7 @@ async function source(request,view){
 // gets its own client ID, and a worker without an identified parent
 // keeps the normal HTTP path. Never write code to persistent storage.
 // The window and workers import just over 2,000 distinct sources
-// (about 31.4 MiB decoded). Once a budget is full, let new requests
+// (about 32 MiB decoded). Once a budget is full, let new requests
 // proceed normally. Keep the existing snapshots for the later workers.
 const lifetime=30,moduleLimit=2304,entryLimit=18*1024*1024,groupLimit=32*1024*1024
 let current
@@ -85,7 +85,7 @@ function reusable(response){
      /(?:^|,)\s*(?:private|no-store|no-cache)\b/i.test(rules))return false
   return !headers.has('Vary')||/^accept-encoding$/i.test(headers.get('Vary'))
 }
-async function snapshot(view,response){
+async function snapshot(view,response,url){
   const bytes=await response.arrayBuffer()
   const headers=new Headers(response.headers)
   // Fetch already decoded the HTTP transfer. Preserve the original MIME
@@ -93,9 +93,11 @@ async function snapshot(view,response){
   headers.delete('Content-Encoding')
   headers.delete('Content-Length')
   if(bytes.byteLength>=entryLimit)release(view)
-  // Concurrent requests may share a successful in-flight read even
-  // when its result no longer fits in the document's snapshot budget.
-  if(view!==current||view.bytes+bytes.byteLength>groupLimit)return {bytes,headers,temporary:true}
+  // Keep body retries and concurrent sharing for the renderer. Only the
+  // window imports those sources, so its own module map suffices once
+  // the transfer completes. Leave the budget for later worker imports.
+  const renderer=url.startsWith(root+'src/wgsl/')||url.startsWith(root+'src/webgpu/')
+  if(renderer||view!==current||view.bytes+bytes.byteLength>groupLimit)return {bytes,headers,temporary:true}
   view.bytes+=bytes.byteLength
   return {bytes,headers}
 }

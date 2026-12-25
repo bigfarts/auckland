@@ -70,13 +70,15 @@ try{
     paths.length=inks.length=0
     if(size)raster(new District(world,13350-size/2,5800-size/2,size,level,1),96)
     else roadPage(bytes,128,!!level)
-    assert.deepEqual(inks,size?[deck.old,deck.concrete,deck.concrete,'rgb(29,204,236)']:
-      ['#00ba00','#00cf00','#00cf00'])
+    assert.deepEqual(inks,size?[deck.old,deck.old,deck.concrete,deck.concrete,'rgb(29,204,236)']:
+      ['#00ba00','#00ba00','#00cf00','#00cf00'])
     footprints??=paths.slice()
-    assert.deepEqual(paths,footprints.slice(0,size?4:3))
+    assert.deepEqual(paths,footprints.slice(0,size?5:4))
   }
 }finally{globalThis.OffscreenCanvas=saved}
-const [blue,landing,green,training]=footprints
+const [blue,concourse,landing,green,training]=footprints
+assert(within(concourse,0,32)&&within(concourse,0,60))
+assert(!within(concourse,0,29)&&!within(concourse,0,62)&&!within(concourse,25,46))
 for(let u=-16;u<=16;u+=.25){
   assert(within(blue,u,-30.314)&&within(blue,u,-34.55))
   assert(within(green,u,30.207)&&within(green,u,33.35))

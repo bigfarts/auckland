@@ -3,7 +3,9 @@
 // bar on either side of a step continues up the side of that step.
 export function patioScreen(b,q,point,datum){
   const {ends,from,to,plane:[a,c,d],bars:[start,pitch,n],seats,metal,glass}=q
-  const high=(u,w,h=0)=>point([u,w],a+c*u+d*w+h)
+  // Rotate the whole frame by a quarter turn for side patios.
+  // Always preserve the handedness, including at the opposing eave.
+  const high=(u,w,h=0)=>point(q.turn?[q.turn*w,-q.turn*u]:[u,w],a+c*u+d*w+h)
   const full=b.level<2
   for(const [i,w] of from.entries()){
     const l=ends[i],r=ends[i+1]

@@ -1,3 +1,4 @@
+import {lloydSite} from './architecture-lloyd-plan.js'
 // Lloyd Elsmore hockey. The two sides share a continuous surveyed
 // footpath. Check both neighbourhoods and all six current team covers.
 import {dugoutPlan} from './architecture-dugout-plan.js'
@@ -11,8 +12,8 @@ const east=[[0,[1956,9505,2175,9839,2075,9905,1855,9571]]]
 const west=[[0,[604,10392,824,10726,573,10891,353,10556]]]
 const checked=new WeakMap()
 function ready(s){
-  if(!s.b||!s.r||!s.a||vicinityStamp(s,east,.25)!==1453841036||
-    vicinityStamp(s,west,.25)!==2170747731)return false
+  if(!s.b||!s.r||!s.a||vicinityStamp(s,east,.25)!==1306327969||
+    vicinityStamp(s,west,.25)!==2146287834)return false
   let count=0
   for(const r of s.b)if(dugoutPlan(r))count++
   return count===6&&s.a.some(([k,,p])=>k===4&&structureStamp([0,p,0])===110273205)
@@ -57,6 +58,13 @@ export function teamPaving(g,ink,b,pad=0,s=null){
     g.transform(c,d,-d,c,x-(s?.x??0),z-(s?.z??0))
     if(row===eastPitch){
       fill(blue,ink.old)
+      // The spectator concourse between the two turfs. Trace the
+      // ends beside the west bank and the planted entrance ramp.
+      if(lloydSite(s??b.region.at(13350,5800))){
+        fill([-26.3,30.45,25.8,30.45,36.2,34.81,27.33,38.65,24.83,42.87,24.78,49.5,
+          27.38,53.2,37.61,54.74,37.63,58.59,24.6,59.29,24.7,61.3,-26.11,61.3,
+          -25.7,58.93,-23.83,58.67,-23.93,33.25,-26.29,32.5],ink.old)
+      }
       fill(landing,ink.concrete)
     }else{
       fill(green,ink.concrete)

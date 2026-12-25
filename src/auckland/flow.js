@@ -192,6 +192,29 @@ export function linkGraph(map){
   return links
 }
 
+// Some motorway graph endpoints continue through the middle of a city
+// junction. End the motorway trip at the last managed cross-section.
+// Interior legs, including the short links across a seam, remain continuous.
+function terminal(map,job,enter){
+  let gap=0
+  while(job){
+    const {route,sign}=job.lane.road
+    if(!route)break
+    if(route.endAt>route.startAt){
+      const first=enter===(sign>0)
+      const i=first?route.startAt:route.endAt
+      if(i!==(first?0:route.count-1)){
+        const d=map.station(route.first+i).len
+        gap+=first?d:route.length-d
+      }
+      break
+    }
+    gap+=job.lane.length
+    job=enter?job.next:job.prev
+  }
+  return gap
+}
+
 export class Flow{
   constructor(map,payload=map.journeys){
     this.map=map
@@ -199,6 +222,10 @@ export class Flow{
     const lanes=this.lanes=Array.from(this.links.values()).flatMap(r=>r.lanes)
     const {signature}=timetable(this.links,lanes)
     this.journeys=install(lanes,signature,payload)
+    for(const journey of this.journeys){
+      journey.entry=terminal(map,journey.first,true)
+      journey.leave=journey.length-terminal(map,journey.last,false)
+    }
     this.queue=new MotorwayQueue(pointOnLane)
     const clip=this.links.get(-4).lanes[0]
     for(const job of clip.jobs)if(job?.next?.lane.shelly){
@@ -245,10 +272,12 @@ export class Flow{
       const p=pointOnLane(job,s)
       const d2=(p.x-this.x)**2+(p.z-this.z)**2
       if(d2>radius)return d2
-      const approach=Math.min(job.s0+s,job.journey.length-job.s0-s)
+      const approach=Math.min(job.s0+s-job.journey.entry,job.journey.leave-job.s0-s)
       if(approach>=1.6)visit(uid,p,job,s,d2,approach,speed)
       return d2
     }
+    if(this.queue.holds.size&&this.queue.dt>0)
+      departures(this.active,clock,(uid,job,t,s)=>this.queue.observe(uid,job,t,s))
     this.queue.update(emit,this.range)
     departures(this.active,clock,(uid,job,t,s)=>this.queue.accept(uid,job,t,s,emit))
   }

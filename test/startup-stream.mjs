@@ -28,7 +28,7 @@ function snapshot(quality,x,z,initial,retry){
     traffic:{plan:noop},marina:{seek:noop},skyline:noop,trains:{prime:noop},harbour:noop,paint:noop
   })
   s.workers=Array.from({length:quality?2:1},(_,i)=>s.startWorker(i,new Worker()))
-  s.channels=[...s.workers]
+  assert.deepEqual(s.channels,s.workers)
   s.plan(x,z)
   assert.equal(s.workers[0].jobs[0].task,'detail')
   if(retry){
