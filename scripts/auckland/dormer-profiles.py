@@ -6,6 +6,7 @@ from collections import Counter
 from importlib import import_module
 import json
 import numpy as np
+from scipy.ndimage import maximum_filter1d
 from scipy.optimize import least_squares
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import connected_components
@@ -24,6 +25,63 @@ def clusters(xy, hot):
     n, groups = connected_components(graph, directed=False)
     for k in np.where(np.bincount(groups, minlength=n) >= 16)[0]:
         yield index[groups == k]
+
+
+def high_bins(intercept):
+    # Sweep a known fall through each across-slope section.
+    # Opposing faces generate two compact peaks in intercept space.
+    start = intercept.min()
+    bins = np.round((intercept - start) / 0.05).astype(int)
+    hist = np.convolve(np.bincount(bins), np.ones(5), mode="full")[2:-2]
+    idx = np.where((hist >= 7) & (hist == maximum_filter1d(hist, 11)))[0]
+    if not len(idx):
+        return np.empty(0)
+    return np.array(
+        [np.mean(group) * 0.05 + start for group in np.split(idx, np.where(np.diff(idx) > 1)[0] + 1)]
+    )
+
+
+def projected(u, v, y, positive, crest, grade):
+    # A sparse scan line can split a genuine ridge in plan. Search for
+    # a pair of opposing gradients in cross section before applying the
+    # same plane and lower-roof requirements to the original 3D samples.
+    (index,) = np.nonzero(positive)
+    if len(index) < 16:
+        return
+    across, up, heights = v[index], u[index], y[index]
+    choices = []
+    for slope in [0.46, 0.58, 0.71, 0.83, 0.95, 1.07, 1.18]:
+        left = high_bins(heights - slope * across)
+        right = high_bins(heights + slope * across)
+        if not len(left) or not len(right):
+            continue
+        ridge = (left[:, None] + right[None, :]) * 0.5
+        centres = (right[None, :] - left[:, None]) * (0.5 / slope)
+        mask = (
+            (ridge > crest - 2.18)
+            & (ridge < crest - 0.08)
+            & (centres > across.min() + 0.32)
+            & (centres < across.max() - 0.32)
+        )
+        for x, peak in zip(centres[mask], ridge[mask]):
+            t = across - x
+            delta = np.abs(heights - peak + slope * np.abs(t))
+            good = (delta < 0.144) & (np.abs(t) < 2.17) & (up > (peak - crest) / grade - 5.3)
+            a, b = (good & (t < -0.038)).sum(), (good & (t > 0.038)).sum()
+            if min(a, b) < 7 or a + b < 16:
+                continue
+            if np.ptp(up[good]) < 0.83 or np.ptp(t[good]) < 0.92:
+                continue
+            if np.ptp(up[good]) > 4.8:
+                continue
+            score = a + b + min(a, b) * 1.74 - np.sum(delta[good]) * 2.2
+            choices.append((score, x, index[good]))
+    seen = []
+    for _, x, q in sorted(choices, key=lambda m: -m[0]):
+        if any(abs(x - x0) < 1.67 for x0 in seen):
+            continue
+        seen.append(x)
+        yield q
 
 
 def boundary(value, mask, lower):
@@ -60,7 +118,7 @@ def boundary_fit(u, t, h, y, levels, train, a, w):
     return round(float(front[i]), 2), round(float(half[j]), 2)
 
 
-def section(xy, y, h, groups, frame, height, outline, counts):
+def section(xy, y, h, groups, frame, height, outline, counts, alternate):
     normal, k, grade, crest = frame
     along = np.array([-normal[1], normal[0]])
     u, v = xy @ normal - k, xy @ along
@@ -71,7 +129,8 @@ def section(xy, y, h, groups, frame, height, outline, counts):
     positive = train & valid & (residual > 0.4) & (residual < 3.5) & (y < crest + 0.14)
 
     candidates = []
-    for q in clusters(xy, positive):
+    seeds = projected(u, v, y, positive, crest, grade) if alternate else clusters(xy, positive)
+    for q in seeds:
         if np.ptp(v[q]) < 0.92 or np.ptp(v[q]) > 4.7 or np.ptp(u[q]) < 0.82 or np.ptp(u[q]) > 4.8:
             counts["extent"] += 1
             continue
@@ -271,12 +330,17 @@ def trial(record, cloud, counts):
     if outline.is_empty:
         return
     picks = []
-    for frame in directions:
-        for q in section(xy, y, h, groups, frame, height, outline, counts):
-            if any(q[1].distance(q0[1]) < 0.43 for q0 in picks):
-                counts["collision"] += 1
-                continue
-            picks.append(q)
+    for alternate in (False, True):
+        if picks:
+            break
+        for frame in directions:
+            for q in section(xy, y, h, groups, frame, height, outline, counts, alternate):
+                if any(q[1].distance(q0[1]) < 0.43 for q0 in picks):
+                    counts["collision"] += 1
+                    continue
+                picks.append(q)
+                if alternate:
+                    counts["by section"] += 1
     if picks:
         return [tile, key, r[0], stamp, [p[0] for p in picks], [p[2:] for p in picks]]
 

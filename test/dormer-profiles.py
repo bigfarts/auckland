@@ -3,11 +3,13 @@
 from collections import Counter
 from importlib import import_module
 from pathlib import Path
+from unittest.mock import patch
 import sys
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "auckland"))
 models = import_module("dormer-profiles")
+repeats = import_module("dormer-repeats")
 
 # A steep, symmetric parent roof, rotated away from the survey grid.
 t = 83 * np.pi / 720
@@ -61,4 +63,42 @@ assert candidate(np.where(box, 5.4 + 0.43 * up, 0)) is None  # tilted array
 assert candidate(np.where(box & (across < 0.35) & (up < 0.69), 6.28, 0)) is None  # stack
 assert candidate(np.where(box, 6.35 - 0.93 * across + 0.23 * up, 0)) is None  # rising ridge
 assert candidate(np.where(box & (local[:, 0] < 6.7), gabled, 0)) is None  # one face
-print("Twin-pitch control, blind partition and negative cases passed.")
+# A scan gap separates the two predicted slopes. A projected search can
+# recover the crest while the normal guard still tests both its flanks.
+keep = across > 0.29
+cloud = np.rint(np.column_stack((xy, np.maximum(parent, gabled) + noise)) * 1000).astype(np.uint16)
+counts = Counter()
+recovered = models.trial(record, cloud[keep], counts)
+assert recovered and counts["by section"] == 1
+assert abs(recovered[4][0][4] - 660) <= 3
+
+# A measured neighbour is useful only with both actual falls and a
+# matching independent aerial pattern. Check both requirements separately.
+second = np.abs(local[:, 0] - 12.7)
+repeat = np.where((up >= 0) & (up <= 2.54) & (second <= 1.19), 6.6 - 0.86 * second, 0)
+two = np.maximum.reduce([parent, gabled, repeat]) + noise
+pair = np.rint(np.column_stack((xy, two)) * 1000).astype(np.uint16)
+with patch.object(repeats, "match", return_value=None):
+    assert not list(repeats.peers(record, pair, fit[4], None))
+with patch.object(repeats, "match", return_value=True):
+    assert not list(repeats.peers(record, cloud, fit[4], None))
+    rows = list(repeats.peers(record, pair, fit[4], None))
+    assert len(rows) == 1
+    offset2 = np.array(rows[0][0][:2]) * 0.01 - np.array([12.7, 1.78]) @ rotate - offset
+    assert np.linalg.norm(offset2) < 0.15
+    pair[models.clouds.groups(xy) == 4, 2] += 1200
+    assert next(repeats.peers(record, pair, fit[4], None))[0] == rows[0][0]
+
+# Repeating texture everywhere and a plain uniform field must both
+# provide insufficient evidence even when the two centres look alike.
+field = rng.uniform(45, 205, (112, 228, 3))
+field[:, 114:] = field[:, :114]
+a, b = np.array([34.0, 54.0]), np.array([148.0, 54.0])
+args = (a, b, np.array([1.0, 0]), np.array([0.0, 1]), 1.15, 2.42)
+at, away = repeats.pixels(field, *args)
+assert at > 0.99 and away < 0.5
+assert repeats.pixels(np.full_like(field, 105), *args) is None
+stripes = np.tile(field[:, :6, :], (1, 38, 1))
+at, away = repeats.pixels(stripes, *args)
+assert at - away < 0.01
+print("Twin-pitch controls, projected crests, repeated sections and negative cases passed.")
