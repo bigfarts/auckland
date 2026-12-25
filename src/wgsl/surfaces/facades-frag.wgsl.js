@@ -1901,8 +1901,9 @@ ${Shading.distanceFade}
         // bedroom. Both varyings follow the wall, one in bays, one in
         // local metres. Their gradient ratio cancels perspective.
         if (furnished) {
+            let minPitch = select(0.138f, 0.052f, institution);
             pitch2 = clamp(gradPane / max(vec2f(0.00001f), footprint),
-                vec2f(0.138f, 0.167f), vec2f(1.536f, 0.548f));
+                vec2f(minPitch, 0.167f), vec2f(1.536f, 0.548f));
         }
         var ray = travel * pitch2;
         var back = 1f;
@@ -1942,8 +1943,10 @@ ${Shading.distanceFade}
             // on both sides even for a half-width light on a return wall.
             frontage = max(1.08f, 3.17f * pitch2.x);
         }
-        if (hall) {
-            frontage = max(frontage, 9.5f * pitch2.x);
+        if (institution) {
+            // Long school ribbons reach across most of one room. A
+            // narrow classroom window may look into either half of it.
+            frontage = max(1.08f, select(6.86f, 9.5f, hall) * pitch2.x);
         }
         let halfWidth = frontage * 0.5f;
         var depth: f32;
@@ -1954,12 +1957,17 @@ ${Shading.distanceFade}
         }
         if (hall) {
             depth = 8.6f + 4.3f * tenant;
+        } else if (classroom) {
+            depth = 5.23f + 1.19f * tenant;
         }
         var roomChoice: f32;
         if (retail) {
             roomChoice = pane.x - halfWidth;
         } else if (apartment) {
             roomChoice = point.x - 0.5f;
+        } else if (institution) {
+            let side = select(-0.5f, 0.5f, salt - 2f * floor(salt * 0.5f) > 0.5f);
+            roomChoice = point.x - 0.5f + side * (frontage - 1f);
         } else {
             let paneValue = pane.x + (salt - floor(salt / 2f) * 2f);
             roomChoice = paneValue - floor(paneValue / 2f) * 2f - 1f;

@@ -10,7 +10,8 @@ export function roomUV(seed,width,height,p){
   // Negative tags are local to forms 2 and 3. Reserve one bank for
   // teaching rooms and the other for assembly halls and churches.
   const salt=seed&511
-  const tag=p?.kind===8||p?.hall?-513-salt:p?.teaching?-1-salt:salt
+  // The windows of one open hall share the same lighting schedule.
+  const tag=p?.kind===8||p?.hall?-513-((p.hallSalt??p.salt??salt)&511):p?.teaching?-1-salt:salt
   const x=(wide?2:3)*512+.5,y=tag*128+(wide?.535:.515)
   const u=Math.min(wide?.468:.347,width*.157)
   const v=Math.min(wide?.253:.384,height*.151)

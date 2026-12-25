@@ -5,7 +5,7 @@ import {clamp,hash} from './world.js'
 import {edges,roof,fascia} from './roofs.js'
 import {schoolTitle} from './architecture-schools.js'
 import {accessFaces} from './architecture-access.js'
-import {elevation} from './architecture-elevation.js'
+import {roomUV} from './architecture-survey-wall.js'
 import {field,line,courtyard} from './architecture-shop-parts.js'
 import {recess} from './architecture-recess.js'
 import {ledge,rib} from './architecture-trims.js'
@@ -41,7 +41,7 @@ export function campusPalette(m,p){
   const finish={brick:'archBrick',metal:'batten',wood:'siding',concrete:'plaster',stone:'rock'}[data?.finish]
   const skin=finish??material
   return {name,body:data?.wall??body,material:skin,accent,trim,frame,old,brick:skin==='archBrick',
-    metal:skin==='batten',hall,infant,balmoral,id}
+    metal:skin==='batten',hall,infant,balmoral,id,teaching:!hall,hallSalt:hash(m.x,m.z,m.id)}
 }
 
 function cladding(b,w,y,head,p){
@@ -67,6 +67,14 @@ function sash(b,x,y,w,h,frame,detail){
     }
   },-.276)
 }
+// Share the same measured-depth classroom or hall behind both the
+// feature strip and its access door. Their real framing supplies all
+// the mullions, including the narrow opening leaves and fanlights.
+function campusGlass(b,l,y,r,h,z,p,seed,tint){
+  if(h<=y||r<=l)return
+  b.face('urbanGlass',tint,[l,y,z],[r,y,z],[r,h,z],[l,h,z],
+    roomUV(seed,r-l,h-y,p),[.66,.66,.973,.973])
+}
 function schoolPane(b,l,r,a,h,p,seed,front,large=false){
   const w=r-l,height=h-a
   if(w<.59||height<.51)return
@@ -76,7 +84,7 @@ function schoolPane(b,l,r,a,h,p,seed,front,large=false){
   const split=h-Math.min(.507,height*.283)
   const detail=!b.level&&front
   line(b,(l+r)*.5,(a+h)*.5,.037,w+.154,height+.145,dark)
-  elevation(b,l,a,r,h,.051,24,seed&1023,dark,1,n)
+  campusGlass(b,l,a,r,h,.051,p,seed,dark)
   if(b.level===2)return
   const width=p.old?.065:.051
   for(let k=0;k<=n;k++){
@@ -100,7 +108,7 @@ function entrance(b,x,y,w,head,p,seed){
   line(b,x,y+h*.5,.046,w+.163,h+.149,charcoal)
   line(b,x,y+h*.5,.061,w+.087,h+.086,colour)
   const sill=y+(p.old?.783:p.infant?.459:.29)
-  elevation(b,l+.085,sill,r-.085,y+h-.096,.082,16,seed&1023,deep,1,double?2:1)
+  campusGlass(b,l+.085,sill,r-.085,y+h-.096,.082,p,seed,deep)
   if(double)line(b,x,y+h*.5,.115,.111,h,colour)
   line(b,x,y+.099,.11,w,.132,ash)
   line(b,x,y+1.152,.116,w-.146,.024,eggshell)

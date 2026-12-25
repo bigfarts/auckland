@@ -234,7 +234,7 @@ fn roomSurfaces(origin: vec2f, slope: vec2f, extent: vec3f, stop: f32, vertical:
             // The board occupies a single wall. Scale it in metres so
             // the clock remains round in narrow or angled openings.
             plan = 16f;
-            let onSide = tenant < 0.327f;
+            let onSide = tenant < 0.468f;
             let visible = side == onSide && (!side || hit.x * flip > 0f);
             let span = select(extent.x, 0.5f * extent.z, side);
             x = 2.56f * flip * across * span / extent.y + 0.17f * offset;
