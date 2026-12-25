@@ -193,7 +193,7 @@ export function terraceLinks(g,b,paths){
 
 export function finishFor(path){
   const {ax,az,bx,bz,drive,side,deck,half}=path
-  const anchor=path.entryPath||path
+  const anchor=path.entryPath||path.priorPad||path
   // Units in one terraced block share the same installed finish.
   const seed=path.row?hash(path.row,317,39):hash(Math.round(anchor.ax*10),Math.round(anchor.az*10),39)
   const length=Math.hypot(bx-ax,bz-az)
@@ -269,7 +269,8 @@ export function accessFinish(g,path,close){
   if(!(length>.056))return
   const tx=(bx-ax)/length,tz=(bz-az)/length
   const green=drive?219:255,blue=finishes[kind]
-  const colour=wear=>'rgb('+wear+','+green+','+blue+')'
+  const ink=path.padInk||0
+  const colour=wear=>'rgb('+Math.round(ink+wear*(1-ink/44))+','+green+','+blue+')'
   g.save()
   // The surveyed private slab can be wider near the house. Clip the
   // jointed finish to both measured ends, including after a rotation.
@@ -317,7 +318,7 @@ export function accessFinish(g,path,close){
     const span=path.grassCentre?Math.min(path.grassCentre[1],length-.413)-from:Math.max(.8,length-4.51)
     const width=path.grassCentre?.[2]??Math.min(.915,2*half-1.62)
     g.fillStyle='#002000'
-    if(span>0)g.fillRect(-width*.5,from,width,span)
+    if(span>0)g.fillRect((path.grassCentre?.[3]??0)-width*.5,from,width,span)
     g.fillStyle=colour(0)
   }
   if(!close){g.restore();return}
@@ -339,7 +340,7 @@ export function accessFinish(g,path,close){
   if(drive&&!deck){
     g.beginPath()
     for(const sign of [-1,1]){
-      const u=(path.wheel||0)+sign*Math.min(half-.211,.765)
+      const u=(path.wheel??path.grassCentre?.[3]??0)+sign*Math.min(half-.211,.765)
       g.moveTo(u,start)
       g.bezierCurveTo(u-.067,length*.38,u+.08,length*.77,u,stop)
     }

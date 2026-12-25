@@ -16,7 +16,12 @@ export function hedgerows(b,pad=0){
     for(const a of b.region.segments(x,z,p.length*.5+6))
       if(a.flags&768&&usableRoad(a))for(const s of vergeLanes(a))gaps.avoid(s,s.half+depth*.5)
     cuts??=accessPaths(b,pad+16)
-    for(const a of cuts)gaps.avoid(a,a.half+depth*.47+.212)
+    for(const a of cuts){
+      gaps.avoid(a,a.half+depth*.47+.212)
+      // A revised opening can shorten an existing hedge. Do not
+      // extend a coarse parcel estimate into newly exposed lawn.
+      if(a.priorPad)gaps.avoid(a.priorPad,a.priorPad.half+depth*.47+.212)
+    }
     for(const [l,h] of gaps.result()){
       if(h-l<1.515)continue
       const half=Math.min(.286,depth*.327)

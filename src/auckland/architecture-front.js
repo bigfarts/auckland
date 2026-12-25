@@ -12,6 +12,7 @@ import {newDevelopment} from './architecture-renewed.js'
 import {garageRow} from './architecture-garage-rows.js'
 import {yardOpening} from './architecture-yard-opening.js'
 import {gardenEntry} from './architecture-garden-entry.js'
+import {padOpening} from './architecture-pad-openings.js'
 import {drivewayEntry} from './architecture-driveways.js'
 import {courtyardEntry} from './architecture-courts.js'
 import {entryPositions} from './architecture-threshold.js'
@@ -241,6 +242,7 @@ export function frontage(b,m,lines=undefined){
   tracedEntries(region,m,result,lines)
   if(result.garage&&m.r[6]===9)yardOpening(region,m,result,lines)
   else if(result.garage)gardenEntry(region,m,result,lines)
+  if(result.garage)padOpening(region,m,result,lines)
   cache.set(m.id,result)
   return result
 }

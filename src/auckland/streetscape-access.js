@@ -881,7 +881,21 @@ function frontageAt(b,m,f,unit,lane=false){
   if(!past)measuredPedestrianGate(world,edge)
   if(edge.foot)edge.paths.push(edge.foot)
   if(!past&&!unit&&edge.foot&&m.r[6]===1)measuredWalk(world,edge,blockedCrossing)
-  if(edge.drive)edge.paths.push(edge.drive)
+  const p=edge.drive
+  if(bay?.padFinish&&p&&!p.side&&!p.joined&&!p.observed&&!p.driveTone&&!p.fullPaving&&
+     !p.grassCentre&&!edge.observed&&!edge.shared&&!edge.lane&&Math.hypot(p.ax-bay.x,p.az-bay.z)<.045){
+    const {opening,light,tracks}=bay.padFinish
+    // Use this original line only for repeatable surface variation
+    // and the existing planting setback. No old path enters the plan.
+    p.priorPad=connector(world,m,edge,opening,true)
+    reachKerb(world,{...edge,drive:p.priorPad})
+    p.driveTone=light<0?3:1
+    // Match the neutral range of mapped driveways, reserving the
+    // upper red channel for joints and road surfaces.
+    p.padInk=light<0?0:clamp(Math.round((187-light)*.3),0,22)
+    if(tracks)p.grassCentre=tracks.map(v=>v*.01)
+  }
+  if(p)edge.paths.push(p)
   return edge
 }
 

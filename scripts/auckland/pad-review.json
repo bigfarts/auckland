@@ -1,0 +1,495 @@
+[
+  {
+    "id": 2546240,
+    "key": "-10_-6",
+    "stamp": 3811111672,
+    "source": "BA31_1000_2726",
+    "edge": [
+      2.5,
+      -0.9,
+      1.6
+    ],
+    "check": [
+      4.5,
+      -0.8,
+      1.6
+    ],
+    "note": "The narrow slab passes the parked vehicle and meets a pair of wheel ramps.",
+    "paving": [
+      1.45,
+      4.05
+    ],
+    "light": 191
+  },
+  {
+    "id": 3698287,
+    "key": "-8_1",
+    "stamp": 2146879039,
+    "source": "BA31_1000_3933",
+    "edge": [
+      2.5,
+      -1.5,
+      1.5
+    ],
+    "check": [
+      4.5,
+      -1.6,
+      1.6
+    ],
+    "note": "A narrow break in the hedge leads into the concrete run.",
+    "paving": [
+      2.47,
+      6.24
+    ],
+    "light": 215
+  },
+  {
+    "id": 3718834,
+    "key": "-8_6",
+    "stamp": 1753567293,
+    "source": "BA31_1000_4832",
+    "edge": [
+      2.5,
+      -0.4,
+      2.3
+    ],
+    "check": null,
+    "note": "A strip of dark paving lies against the right garden. Foliage obscures the outer left edge.",
+    "paving": [
+      1.5,
+      4.45
+    ],
+    "light": 97,
+    "sealed": true
+  },
+  {
+    "id": 3744299,
+    "key": "-8_-1",
+    "stamp": 2651257532,
+    "source": "BA31_1000_3632",
+    "edge": [
+      2.5,
+      -1.6,
+      1.5
+    ],
+    "check": [
+      4.5,
+      -1.7,
+      1.5
+    ],
+    "note": "Straight paved strip centred under the end wall between grass shoulders.",
+    "paving": [
+      1.44,
+      6.66
+    ],
+    "light": 145
+  },
+  {
+    "id": 3784847,
+    "key": "0_-9",
+    "stamp": 2488627722,
+    "source": "BA32_1000_2301",
+    "edge": [
+      2.5,
+      -2.1,
+      1.3
+    ],
+    "check": [
+      4.5,
+      -2.1,
+      1.2
+    ],
+    "note": "A parked vehicle sits between the narrow grass margins leading to a short roof return.",
+    "paving": [
+      4.1,
+      7.71
+    ],
+    "light": 169
+  },
+  {
+    "id": 3814846,
+    "key": "0_-9",
+    "stamp": 2360639170,
+    "source": "BA32_1000_2301",
+    "edge": [
+      2.5,
+      -3.3,
+      0.6
+    ],
+    "check": [
+      4.5,
+      -3.2,
+      0.6
+    ],
+    "note": "The dark paved run continues between planting and the right boundary hedge.",
+    "paving": [
+      3.7,
+      7.8
+    ],
+    "light": 147
+  },
+  {
+    "id": 3870318,
+    "key": "0_-21",
+    "stamp": 721091034,
+    "source": "BA32_1000_0202",
+    "edge": [
+      1.3,
+      -4.4,
+      0.4
+    ],
+    "check": [
+      5.7,
+      -4.4,
+      1.0
+    ],
+    "note": "A broad jointed pad occupies the left of the approach beside a contrasting red landing.",
+    "paving": [
+      1.3,
+      7.1
+    ],
+    "light": 181
+  },
+  {
+    "id": 3968384,
+    "key": "3_4",
+    "stamp": 1652151394,
+    "source": "BA32_1000_4510",
+    "edge": [
+      2.5,
+      -1.7,
+      1.1
+    ],
+    "check": [
+      4.5,
+      -1.5,
+      1.4
+    ],
+    "note": "Wheel tracks run under one parked vehicle beside the garden path.",
+    "paving": [
+      5.38,
+      9.35
+    ],
+    "light": 170,
+    "grass": [
+      5.42,
+      9.31,
+      0.56,
+      0.48
+    ]
+  },
+  {
+    "id": 3984038,
+    "key": "4_3",
+    "stamp": 686731745,
+    "source": "BA32_1000_4312",
+    "edge": [
+      2.5,
+      -1.9,
+      0.8
+    ],
+    "check": [
+      4.5,
+      -2.1,
+      0.9
+    ],
+    "note": "One track meets the light extension. The neighbouring apron branches left.",
+    "paving": [
+      1.3,
+      6.6
+    ],
+    "light": 126
+  },
+  {
+    "id": 4017649,
+    "key": "-2_3",
+    "stamp": 3862237665,
+    "source": "BA31_1000_4446",
+    "edge": [
+      2.5,
+      -1.4,
+      1.8
+    ],
+    "check": [
+      4.5,
+      -1.5,
+      1.5
+    ],
+    "note": "Clear verge cut and central joint between garden shoulders.",
+    "paving": [
+      1.37,
+      5.71
+    ],
+    "light": 128
+  },
+  {
+    "id": 4029989,
+    "key": "-2_3",
+    "stamp": 1949398743,
+    "source": "BA31_1000_4348",
+    "edge": [
+      1.55,
+      -2.3,
+      0.7
+    ],
+    "check": [
+      4.5,
+      -2.3,
+      0.8
+    ],
+    "note": "The cross path interrupts the narrow paved drive close to the wall.",
+    "paving": [
+      3.1,
+      6.1
+    ],
+    "light": 171
+  },
+  {
+    "id": 4031489,
+    "key": "-2_3",
+    "stamp": 935331688,
+    "source": "BA31_1000_4346",
+    "edge": [
+      2.5,
+      -0.5,
+      2.3
+    ],
+    "check": [
+      4.5,
+      -0.4,
+      2.6
+    ],
+    "note": "One parked vehicle and the opening between boundary screens line up to the right.",
+    "paving": [
+      5.67,
+      8
+    ],
+    "light": 143
+  },
+  {
+    "id": 4123001,
+    "key": "3_9",
+    "stamp": 566731336,
+    "source": "BB32_1000_0309",
+    "edge": [
+      2.5,
+      -1.1,
+      1.1
+    ],
+    "check": [
+      4.5,
+      -1,
+      1.2
+    ],
+    "note": "A narrow pair of concrete tracks with a grass centre meets a single gate.",
+    "paving": [
+      1.54,
+      5
+    ],
+    "light": 205,
+    "grass": [
+      1.35,
+      5.15,
+      0.53,
+      0.15
+    ]
+  },
+  {
+    "id": 4128993,
+    "key": "10_13",
+    "stamp": 78513850,
+    "source": "BB32_1000_1026",
+    "edge": [
+      2.5,
+      -1.6,
+      0.7
+    ],
+    "check": [
+      4.5,
+      -1.5,
+      0.7
+    ],
+    "note": "A single parked vehicle and straight concrete strip sit between the two lawns.",
+    "paving": [
+      4.8,
+      7.65
+    ],
+    "light": 157
+  },
+  {
+    "id": 4135108,
+    "key": "12_5",
+    "stamp": 441420099,
+    "source": "BA32_1000_4631",
+    "edge": [
+      2.5,
+      -4.1,
+      0.6
+    ],
+    "check": [
+      4.5,
+      -3.9,
+      0.7
+    ],
+    "note": "Both sides of the wide concrete approach extend to the dark roof edge.",
+    "paving": [
+      1.35,
+      6.66
+    ],
+    "light": 204
+  },
+  {
+    "id": 4139152,
+    "key": "7_10",
+    "stamp": 687478976,
+    "source": "BB32_1000_0519",
+    "edge": [
+      2.5,
+      -1.1,
+      1.8
+    ],
+    "check": [
+      4.5,
+      -0.9,
+      1.8
+    ],
+    "note": "A narrow pale slab reaches the gate crossing between gardens.",
+    "paving": [
+      1.78,
+      5.28
+    ],
+    "light": 203
+  },
+  {
+    "id": 4180945,
+    "key": "11_14",
+    "stamp": 4099737389,
+    "source": "BB32_1000_1229",
+    "edge": [
+      2.5,
+      -1.65,
+      3.9
+    ],
+    "check": [
+      4.5,
+      -1.7,
+      3.9
+    ],
+    "note": "A pale double pad is flanked by garden strips and a small raised shoulder.",
+    "paving": [
+      1.3,
+      6.1
+    ],
+    "light": 222
+  },
+  {
+    "id": 4194088,
+    "key": "11_15",
+    "stamp": 1457045520,
+    "source": "BB32_1000_1330",
+    "edge": [
+      2.5,
+      -0.85,
+      1.8
+    ],
+    "check": [
+      4.5,
+      -0.8,
+      1.85
+    ],
+    "note": "The single strip meets the right of the red roof, with uninterrupted lawn on the left.",
+    "paving": [
+      1.3,
+      6.6
+    ],
+    "light": 198
+  },
+  {
+    "id": 4202875,
+    "key": "14_19",
+    "stamp": 2085116541,
+    "source": "BB32_1000_2036",
+    "edge": [
+      2.5,
+      -0.3,
+      2.15
+    ],
+    "check": [
+      4.5,
+      -0.55,
+      2.2
+    ],
+    "note": "A narrow dark paved strip reaches the wall to the right of an intersecting walk.",
+    "paving": [
+      1.6,
+      7.3
+    ],
+    "light": 161
+  },
+  {
+    "id": 4238289,
+    "key": "12_20",
+    "stamp": 2162087696,
+    "source": "BB32_1000_2231",
+    "edge": [
+      2.5,
+      -3.1,
+      1.4
+    ],
+    "check": [
+      4.5,
+      -3.3,
+      1.5
+    ],
+    "note": "The double concrete strip runs beside separate stepping stones on the left.",
+    "paving": [
+      1.38,
+      5.25
+    ],
+    "light": 193
+  },
+  {
+    "id": 4238993,
+    "key": "12_20",
+    "stamp": 3119899770,
+    "source": "BB32_1000_2231",
+    "edge": [
+      2.5,
+      -3.1,
+      1.6
+    ],
+    "check": [
+      4.5,
+      -3.2,
+      1.6
+    ],
+    "note": "The pad and clipped hedge opening align left of the previous centre.",
+    "paving": [
+      1.37,
+      5.28
+    ],
+    "light": 169
+  },
+  {
+    "id": 4241447,
+    "key": "12_19",
+    "stamp": 87749331,
+    "source": "BB32_1000_2032",
+    "edge": [
+      2.5,
+      -1,
+      4.5
+    ],
+    "check": [
+      4.5,
+      -0.6,
+      4.5
+    ],
+    "note": "Wide hardstand with a parked vehicle near the right edge and a second vehicle on the adjacent lawn.",
+    "paving": [
+      5.7,
+      8.38
+    ],
+    "light": 192
+  }
+]
