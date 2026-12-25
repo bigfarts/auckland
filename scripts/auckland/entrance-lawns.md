@@ -1,6 +1,6 @@
 # Grass in front of the house
 
-The default walk planner reserves a clear route between a front stair and a public footway. Some routes cross uninterrupted lawn. Aerial imagery and surface heights support ending the paving at the foot of the existing stair at 1,009 houses on 272 survey sheets. Their walking lines total 9.22 km. The door, stair, collision, pedestrian opening, planting clearances, driveway and garage positions stay in place. This change only shortens the painted surface and omits its inferred border.
+The default walk planner reserves a clear route between a front stair and a public footway. Some routes cross uninterrupted lawn. Aerial imagery and surface heights support ending the paving at the foot of the existing stair at 1,009 houses on 272 survey sheets. Their walking lines total 9.22 km. The door, stair, collision, pedestrian opening, planting clearances, driveway and garage positions stay in place. The paint ends at the foot of the stair. Omit both the artificial edging and the regular row of low plants and soil rings that would otherwise follow the missing path. Keep independent beds and surveyed hedges.
 
 The result describes the observed strip. A separate entrance could be under a tree or around a side wall. Imagery alone cannot establish a crossing right, the location of a hidden door, individual stepping stones or changes since the flight. The model retains the inferred gate.
 
@@ -22,6 +22,7 @@ node scripts/auckland/register-lawns.mjs lawns.jsonl "$file" > first.jsonl
 node test/entrance-lawns.mjs --filter > conflicts.jsonl
 node scripts/auckland/register-lawns.mjs lawns.jsonl "$file" conflicts.jsonl > admitted.jsonl
 node test/entrance-lawns.mjs
+node test/entrance-lawn-borders.mjs
 node test/entrance-walks.mjs
 node test/side-gardens.mjs
 ```

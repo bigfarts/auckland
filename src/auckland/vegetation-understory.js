@@ -258,7 +258,9 @@ function housing(site){
     // A low border follows the path to the gate, with occasional taller
     // specimens at its outer corner, never across an entrance or stair.
     const path=lot.foot||lot.drive
-    if(!path||random()<.451)continue
+    // A confirmed lawn reserves a clear walking line only. Do not
+    // give that invisible line a row of plants and soil rings.
+    if(!path||path.lawnStart!=null||random()<.451)continue
     const dx=path.bx-path.ax,dz=path.bz-path.az,len=Math.hypot(dx,dz)
     const gap=(path.half+.53)*(random()<.5?-1:1)
     const plant=random()<.47?'flax':old?'iris':'sedge'
