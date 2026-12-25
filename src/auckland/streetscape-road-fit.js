@@ -1,4 +1,6 @@
 import survey from './streetscape-road-fit-data.js'
+import corners from './streetscape-corner-data.js'
+import {registerCornerWalks} from './streetscape-sections.js'
 import turns from './streetscape-turn-data.js'
 import {shoulders,shoulderWalks} from './streetscape-shoulder-sections.js'
 import {laneStamp} from './architecture-plan-stamp.js'
@@ -87,5 +89,30 @@ export function fitTurnKerbs(objects,i,j,plan=turns[i+'_'+j]){
     for(const [start,count,points] of edits)path.splice(2*start,2*count,...points)
   }
   if(centres.length)objects.pavedCentres=centres
+  return true
+}
+
+// A corner involves two roads and a shared seal ring. Commit the
+// footway bends only if both arms and all tangent points still match.
+export function fitCornerKerbs(objects,i,j,plan=corners[i+'_'+j]){
+  if(!plan)return false
+  const [roads,rings,blades=[]]=plan
+  const rows=[]
+  for(const [id,expected] of roads){
+    const matches=objects.r.filter(r=>r[0]===id)
+    if(matches.length!==1||laneStamp(matches[0])!==expected)return false
+    rows.push(matches[0])
+  }
+  if(!applyKerbs(objects,rings))return false
+  // An independent mapped footway can supply the bend itself. Verify
+  // its geometry alongside the roads without adding a second arc.
+  for(const [k,[id,,walks]] of roads.entries())if(walks)registerCornerWalks(id,rows[k][7],walks)
+  // Some name boards have the junction node as their inventory site.
+  // Move a complete matching pair to its observed support on the berm.
+  for(const [x,z,u,v,names] of blades){
+    const pair=objects.s.filter(r=>r[0]===x&&r[1]===z)
+    if(pair.length!==names.length||!names.every(name=>pair.some(r=>r[2]==='G-SNB'&&r[3]===name)))continue
+    for(const r of pair){r[0]=u;r[1]=v}
+  }
   return true
 }

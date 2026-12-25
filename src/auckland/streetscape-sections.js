@@ -98,6 +98,23 @@ registerBank(-834188893,574904080,[-7334.5,-6943.95],[ // Bomb Point Drive, BA31
   [-7257.75,-6917.6,20.31],[-7249.1,-6914.4],[-7231.8,-6904.1,0,2.89]
 ])
 
+// Each offset is valid only on its verified clip of the way. Store
+// these joins against the decoded coordinate array, never a global ID.
+// A long street may have another surveyed return at the far end.
+const corners=new WeakMap()
+export function registerCornerWalks(id,p,walks){
+  const sides={}
+  for(const row of walks){
+    const side=Math.sign(row[0])
+    if(!sides[side]){
+      const base=plans.get(side*id)||{rows:new Map()}
+      sides[side]={...base,half:row[2]*.005,returns:[]}
+    }
+    sides[side].returns.push(row)
+  }
+  corners.set(p,sides)
+}
+
 // Follow the same offset bisector as a continuous tagged sidewalk.
 // Distances of the first and last joins use the endpoint nearest that
 // end of the retained piece, measured along the original road section.
@@ -156,6 +173,19 @@ function match(plan,p,x,z,d){
     }
     const part={lines,cuts}
     if(plan.points||measured)part.adjusted=true
+    // Trim the straight walk to the tangent. The arc is stored on one
+    // arm only and ends at the identical point on the other arm.
+    if(plan.returns&&lines.length&&!cuts.length){
+      for(const [vertex,start,,path] of plan.returns){
+        if(Math.abs(vertex)!==i)continue
+        const u=x+path[0]*.05,v=z+path[1]*.05
+        if(start){lines[0].ax=u;lines[0].az=v}
+        else{lines[0].bx=u;lines[0].bz=v}
+        for(let k=2;k<path.length;k+=2)
+          add(x+path[k-2]*.05,z+path[k-1]*.05,x+path[k]*.05,z+path[k+1]*.05)
+        part.adjusted=true
+      }
+    }
     result.set(i,plan.ridge?highWalk(plan.ridge,part,a,c):part)
     a=c
   }
@@ -163,11 +193,12 @@ function match(plan,p,x,z,d){
   return result
 }
 export function walkLines(id,p,x,z,d){
-  const plan=plans.get(d<0?-id:id)
+  const side=d<0?-1:1
+  const plan=corners.get(p)?.[side]||plans.get(side*id)
   return plan&&match(plan,p,x,z,d)
 }
 export function walkSection(road,side,gap){
-  const plan=plans.get(side*road.id)
+  const plan=corners.get(road.r?.[7])?.[side]||plans.get(side*road.id)
   if(!plan||!road.r?.[7])return
   const p=road.r[7],j=road.vertex
   const x=road.bx-p[j]*.05,z=road.bz-p[j+1]*.05
