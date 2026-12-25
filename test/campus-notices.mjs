@@ -41,6 +41,12 @@ try{
       assert.equal(board[0].role,role)
       assert(board.slice(1,9).every(Number.isFinite))
       assert(labels.some(r=>r[9]==='shop'&&r[0].length>2))
+      const c=Math.cos(board[4]),s=Math.sin(board[4])
+      for(const [x,z,w,d] of b.obstacles){
+        if(w!==.07||d!==.07)continue
+        const a=x-b.ox-board[1],v=z-b.oz-board[3],depth=a*s+v*c
+        if(depth>.08&&depth<2)assert(Math.abs(a*c-v*s)>.7,'Post obstructs notices at '+id)
+      }
       posters.add(board[0].seed)
       const group=new Group()
       lettering(group,{},boards,0)

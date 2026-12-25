@@ -36,7 +36,8 @@ function publicDoor(world,e,u,sign){
 }
 
 export function campusNotices(b,e,u,x,y,sign,seed){
-  if(b.level||!sign?.role||!publicDoor(b.region,e,u,sign))return
+  if(!sign?.role||!publicDoor(b.region,e,u,sign))return
+  if(b.level)return x
   // Anodised case, folded rain cap, two hinges and the latch. Papers
   // share one small non-emissive face on the block's lettering atlas.
   b.box(x,y,.091,.932,.612,.109,0x777974,'metal',.594)
@@ -45,4 +46,5 @@ export function campusNotices(b,e,u,x,y,sign,seed){
   b.label({role:sign.role,seed},x,y,.151,.872,.542,0xe6e5de,0x525653,'notice')
   for(const h of [-.171,.172])line(b,x-.455,y+h,.15,.021,.075,0xa7a8a0)
   b.box(x+.454,y-.067,.152,.021,.046,.023,0x444944,'metal')
+  return x
 }

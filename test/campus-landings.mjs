@@ -14,6 +14,7 @@ import {groundAt} from '../src/auckland/streetscape-height.js'
 
 const {world,get,area}=district()
 const controls=[['-10_0',3715432],['-12_-2',2666007],['-5_-11',3821501],['-1_2',3965464]]
+const ways=new Map([[3715432,599024459],[3821501,1482960978]])
 const A=new Vector3(),B=new Vector3(),C=new Vector3(),hit=new Vector3()
 const stairs=new GardenSteps(),mat={plantQuality:2},field=mulchCover(mat)
 let samples=0,panels=0,largest=0,low=Infinity
@@ -31,6 +32,45 @@ for(const [tile,id] of controls){
     const slab=strips[0]
     assert(door.half>1)
     assert(Math.hypot(door.x-slab.x,door.z-slab.z)<.02,'Porch protects the wrong bay')
+  }
+  stairs.rebuild([packet])
+  if(ways.has(id)){
+    const link=strips.find(p=>p.via===ways.get(id))
+    assert(link,'Missing mapped approach at '+id)
+    const {x,z,tx,tz,half,steps:[run]}=link
+    assert(run>.15&&run<1.6)
+    for(const side of [-1,-.5,0,.5,1]){
+      const a=x+half*side*tz,c=z-half*side*tx
+      const target=world.roadAt(a+run*tx,c+run*tz,1,r=>r.id===link.via)
+      assert(target&&target.d<target.road.half,'Incomplete contact with mapped seal')
+      let before
+      for(let k=-1;k<=16;k++){
+        const d=k*run/16
+        const y=stairs.at(a+tx*d,c+tz*d)
+        assert(Number.isFinite(y))
+        if(k>=0)assert(Math.abs(y-before)<.047,'Step between concrete and link')
+        before=y
+      }
+    }
+  }
+  if(id===3965464){
+    // The uphill side of the west-facing door was below grade. Check
+    // the level sill and both drops to the sloping surface beneath it.
+    const q=profiles.find(p=>!p.lip&&p.steps[0]===.384&&p.x< -470&&p.z<2993&&p.half>1)
+    assert(q)
+    const {x,z,tx,tz,half,steps:[,top]}=q
+    assert(profiles.some(p=>p.steps[0]===.651&&p.x===x&&p.z===z))
+    for(let i=-8;i<=8;i++){
+      const s=half*i/8
+      let prev=top
+      for(const d of [.355,.417,.601,.687,.897]){
+        const X=x+tx*d+tz*s,Z=z+tz*d-tx*s
+        const y=Math.max(stairs.at(X,Z),groundAt(b,X,Z)+.132)
+        if(d<.38)assert(Math.abs(top-y)<.0001,'Buried entry sill')
+        assert(Math.abs(prev-y)<.202,'Oversized uphill tread')
+        prev=y
+      }
+    }
   }
   mat[packet.parts[0].id]={userData:{}}
   const mesh=meshFrom(packet.parts[0],mat,packet)

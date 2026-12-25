@@ -3,25 +3,53 @@
 // Store the actual top with the same profiles as a fitted garage apron.
 import {groundAt} from './streetscape-height.js'
 
-function register(b,x,z,w,d,y,rear,lip){
+function register(b,x,z,w,d,y,rear,lip,via){
   if(b.level)return
   const at=b.worldPoint(x,y,z),e=b.m.elements
-  ;(b.gardenSteps??=[]).push({x:at.x,z:at.z,tx:e[8],tz:e[10],half:w*.5,steps:[d,at.y],rear,lip})
+  const panel={x:at.x,z:at.z,tx:e[8],tz:e[10],half:w*.5,steps:[d,at.y]}
+  if(lip){panel.rear=rear;panel.lip=lip}
+  if(via)panel.via=via
+  ;(b.gardenSteps??=[]).push(panel)
 }
 
-export function doorLanding(b,x,y,w,grade){
-  const width=w+.23,top=y+.056
-  // Continue the toe below local grade. The old 76 mm step could
-  // leave an air gap even on flat ground.
-  const l=x-width*.5,r=x+width*.5
-  let low=Infinity
-  for(const u of [l,x,(l+x)*.5,(r+x)*.5,r]){
-    low=Math.min(low,grade(u,-.024),grade(u,.168),grade(u,.36))
+// Keep the threshold level, including on a crossfall. A second tread
+// can support its low side where a lone riser would be too high.
+export function doorSeat(b,x,w,grade,head){
+  const width=w+.23,half=width*.5,base=grade(x,.362)+.169
+  if(b.level===2)return {y:base}
+  let low=Infinity,high=-Infinity
+  for(const u of [x-half,x-half*.5,x,x+half*.5,x+half])for(const z of [-.024,.168,.36]){
+    const h=grade(u,z)
+    low=Math.min(low,h)
+    high=Math.max(high,h)
   }
+  const y=Math.max(base,high+.146)
+  if(y-base>.163||head-y<1.901)return {y:base,low}
+  if(y+.056-low<.331)return {y,low}
+  const outer=half+.243
+  let bed=low
+  for(const u of [x-outer,x-half*.5,x,x+half*.5,x+outer])for(const z of [.083,.354,.627]){
+    const at=b.worldPoint(u,0,z)
+    if(b.region.blocked(at.x,at.z,.035))return {y:base,low}
+    bed=Math.min(bed,grade(u,z))
+  }
+  // Include the first footfall just beyond the rim. At a change in
+  // crossfall it can sit lower than either end of the slab.
+  for(let i=-8;i<=8;i++)bed=Math.min(bed,grade(x+outer*i/8,.647))
+  for(let j=0;j<=4;j++)bed=Math.min(bed,grade(x-outer-.019,.157*j),grade(x+outer+.019,.157*j))
+  if(y+.056-bed>.532)return {y:base,low}
+  return {y,low,bed,tread:(y+.056+bed+.132)*.5}
+}
+export function doorLanding(b,x,w,seat){
+  const width=w+.23,{y,low,bed,tread}=seat,top=y+.056
   const base=Math.min(top-.086,low+.046)
   b.box(x,(top+base)*.5,.168,width,top-base,.384,0xb4b4aa)
-  // Do not create an abrupt new step on a steep, unresolved bank.
-  if(top-low<.331)register(b,x,-.024,width,.384,top)
+  if(tread!=null){
+    const bottom=bed+.064
+    b.box(x,(tread+bottom)*.5,.3015,width+.486,tread-bottom,.651,0xa8a9a0,'plaster',.609)
+    register(b,x,-.024,width+.486,.651,tread)
+  }
+  if(top-low<.331||tread!=null)register(b,x,-.024,width,.384,top)
 }
 
 const concrete=0xaaa9a0
@@ -70,10 +98,72 @@ function fit(b,e,x,w,depth,grade,fine){
   return {grid,rows,n,dx,dz}
 }
 
+// Link only a short gap directly opposite the sheltered door. Either
+// the campus path crosses in front of the landing or its surveyed end
+// cap points at this door. A driveway running past does not qualify.
+function connection(world,e,door,start){
+  const {nx,nz}=e
+  const x=e.cx+nz*door.x+nx*start,z=e.cz-nx*door.x+nz*start
+  const path=world.roadAt(x,z,1.54,r=>(r.k===11||r.k===12||r.k===21)&&!(r.flags&6)&&(r.flags>>10&3)!==2)
+  if(!path||path.d-path.road.half<.091)return
+  const {road,t}=path
+  const dot=nx*road.tx+nz*road.tz
+  const u=(path.x-x)*nz-(path.z-z)*nx,d=(path.x-x)*nx+(path.z-z)*nz
+  if(d<=road.half)return
+  const half=Math.min(.831,door.width*.5+.174)
+  if(road.k!==21&&Math.abs(dot)<.096&&Math.min(t,road.len-t)>half+.276){
+    // Allow the full width of the lip to meet a slightly oblique edge.
+    const cross=Math.sqrt(1-dot*dot)
+    const reach=(path.d-road.half+half*Math.abs(dot))/cross+.088
+    return {x:door.x,half,reach,via:road.id}
+  }
+  const terminal=t===0&&road.vertex===2&&dot>.94||
+    t===road.len&&road.vertex===road.r[7].length-2&&dot<-.94
+  if(!terminal||Math.abs(u)>.535)return
+  const span=Math.min(half,road.half*.782)
+  if(span<.531)return
+  const reach=d-Math.sqrt(road.half*road.half-span*span)+.103
+  return {x:door.x+u,half:span,reach,via:road.id}
+}
+
+function link(b,e,door,row,grade){
+  const start=row[0][2],world=b.region
+  const hit=connection(world,e,door,start)
+  if(!hit||hit.reach<.168||hit.reach>1.585)return
+  const {x,half,reach,via}=hit
+  if(x-half<row[0][0]+.066||x+half>row.at(-1)[0]-.066)return
+  const end=start+reach,at=b.worldPoint(x,0,start+reach*.5)
+  if(world.blocked(at.x,at.z,Math.max(half,reach*.5)+.107))return
+  if(world.roadAt(at.x,at.z,half,r=>r.k<=9&&!(r.flags&6)))return
+  for(const t of world.trees(at.x,at.z,2)){
+    if(Math.hypot(at.x-t.x,at.z-t.z)<Math.hypot(half,reach*.5)+.213)return
+  }
+  const a=[],c=[],n=4
+  for(let i=0;i<=n;i++){
+    const u=x+half*(2*i/n-1)
+    const k=row.findIndex(q=>q[0]>=u)
+    const [l,h]=row[k-1],[r,y]=row[k]
+    const back=h+(y-h)*(u-l)/(r-l),front=grade(u,end)+.151
+    if(Math.abs(front-back)>.28*reach+.028)return
+    const middle=(back+front)*.5-grade(u,(start+end)*.5)
+    if(middle<.147||middle>.273)return
+    a.push([u,back,start])
+    c.push([u,front,end])
+  }
+  for(let i=0;i<n;i++){
+    b.face('plaster',concrete,c[i],c[i+1],a[i+1],a[i])
+    skirt(b,c[i],c[i+1])
+  }
+  skirt(b,a[0],c[0])
+  skirt(b,c[n],a[n])
+  const y=a[0][1]
+  register(b,x,start,half*2,reach,y,a.map(q=>q[1]-y),c.map(q=>q[1]-y),via)
+}
+
 // Follow the actual supporting terrain triangles across the walk. The
 // former level slab used only three grades, leaving its longest corners
 // buried on one side and well above the approach on the other.
-export function coveredWalk(b,e,x,width,depth,grade){
+export function coveredWalk(b,e,x,width,depth,grade,anchor){
   const w=width+.044
   const plan=fit(b,e,x,w,depth,grade,false)||fit(b,e,x,w,depth,grade,true)
   if(!plan)return
@@ -95,4 +185,5 @@ export function coveredWalk(b,e,x,width,depth,grade){
     skirt(b,a[0],c[0])
     skirt(b,c[n],a[n])
   }
+  link(b,e,anchor,grid[rows],grade)
 }
