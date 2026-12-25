@@ -2,6 +2,8 @@
 // opening and plan again before changing a purely inferred shutter.
 import doors from './architecture-yard-doors.js'
 import storage from './architecture-storage-data.js'
+import grades from './architecture-yard-grade-data.js'
+import widths from './architecture-width-data.js'
 import {measuredSides} from './architecture-street-cladding.js'
 import {garageLinks} from './architecture-turnout-data.js'
 import approaches from './architecture-entry-bays.js'
@@ -78,25 +80,61 @@ export function laneOverlap(world,g,way,stamp){
   return false
 }
 
+// This estimate is valid only while the original approach is
+// obstructed or on the surveyed grade. Preserve any later private
+// lane or recorded garage, including those on the other three walls.
+function unavailable(world,m,g,lines,record){
+  if(widths.has(m.id)||lines.length!==4||m.r[7]!==1)return false
+  for(const e of lines){
+    if(world.roadAt(e.cx+1.73*e.nx,e.cz+1.73*e.nz,4.93,vehicleAccess,true))return false
+  }
+  const {x,z,nx,nz,w}=g
+  if(world.roadAt(x+nx*2.15,z+nz*2.15,2.37,r=>r.k>=3&&r.k<=9&&!(r.flags&6)))return false
+  const [,,owner,stamp]=record
+  if(owner){
+    for(const n of world.houses(x+nx*2.4,z+nz*2.4,4.5,true)){
+      if(n.id!==owner)continue
+      return n.r[6]===1&&n.r[3]>=25&&!n.r[9]&&!n.r[10]?.length&&!n.r[11]?.length&&
+        structureStamp(n.r)===stamp&&obstructed(world,m.id,g)
+    }
+    return false
+  }
+  if(Math.abs(stamp)!==1)return false
+  const offset=Math.max(0,w*.5-1),y=m.r[2]*.1+g.y-.105
+  for(let j=-3;j<=3;j++){
+    const u=offset*j/3,a=x+nx*4.1+nz*u,c=z+nz*4.1-nx*u
+    const h=world.terrain(a,c)
+    if((y-(world.motorways?.cut(a,c,h)??h))*stamp<.88)return false
+  }
+  return true
+}
+
 const lane=(world,g)=>world.roadAt(g.x+g.nx*1.73,g.z+g.nz*1.73,4.93,vehicleAccess,true)
 export function yardOpening(world,m,f,lines){
   const previous=doors.get(m.id)
-  const record=previous??storage.get(m.id)
+  const prior=previous??storage.get(m.id)
+  const record=prior??grades.get(m.id)
   if(!record||m.id<=0||m.r[6]!==9||m.r[9]||m.r[10]?.length||m.r[11]?.length||m.r[13]?.length||
     f.period!=='shed'||!f.garage||f.service||f.door||f.shutters||f.wing||
     f.approach||hasEntry(m)||serviceRole(m.id)||approaches.has(m.id)||aprons.has(m.id)||
     drives.has(m.id)||yardStamp(m,f)!==record[0]||lane(world,f.garage))return
   if(!previous&&(measuredSides(m)||garageLinks.has(m.id)))return
+  if(!prior&&!unavailable(world,m,f.garage,lines,record))return
   const [,index,way,stamp]=record
   if(index<0){
     if(index===-2&&!obstructed(world,m.id,f.garage))return
-    const {service}=entryPositions(world,m,lines,f.front,null,null,'shed',null)
-    if(!service||world.blocked(service.x+1.14*service.nx,service.z+1.14*service.nz,.41))return
+    const alternative=!prior&&!way
+    const front=alternative?lines[record[4]]:f.front
+    if(!front||alternative&&front===f.front)return
+    const {service}=entryPositions(world,m,lines,front,null,null,'shed',null)
+    if(!service||alternative&&Math.abs(service.t)>.04||
+      world.blocked(service.x+1.14*service.nx,service.z+1.14*service.nz,.41))return
     if(index===-3){
       const pair=storagePair(world,m,service)
-      if(!pair||Math.abs(pair.t)+pair.w*.5+.23>f.front.w*.5)return
+      if(!pair||Math.abs(pair.t)+pair.w*.5+.23>front.w*.5)return
       f.service=pair
     }else f.service=service
+    f.front=front
     f.garage=null
     return
   }
