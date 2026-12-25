@@ -9,6 +9,7 @@ const cache=new WeakMap()
 function named(name){
   return typeof name==='string'&&teaching.test(name)&&!other.test(name)
 }
+export {named as schoolName}
 
 function infer(m,region){
   const title=m.r[9]

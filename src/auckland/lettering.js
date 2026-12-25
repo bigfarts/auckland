@@ -7,6 +7,7 @@ import {stationFace,lightStationSigns} from './station-signs.js'
 import {payFace} from './streetscape-meter-face.js'
 import {maungaPanel} from './maungawhau-panel.js'
 import {shopFace} from './architecture-signs.js'
+import {noticeFace} from './architecture-notice-face.js'
 import {illuminateLabels,signLight} from './architecture-light.js'
 const hex=c=>'#'+c.toString(16).padStart(6,'0')
 const round=(ctx,x,y,w,h,r,fill,stroke,line)=>{
@@ -224,6 +225,7 @@ function marquee(ctx,s,w,h,colour,bg){
 }
 
 function draw(ctx,s,w,h,colour,bg,mode){
+  if(mode==='notice')return noticeFace(ctx,s,w,h)
   if(mode==='marquee')return marquee(ctx,s,w,h,colour,bg)
   if(mode==='maunga')return maungaPanel(ctx,s,w,h)
   if(mode==='meter')return payFace(ctx,s,w,h)
@@ -340,7 +342,7 @@ export function lettering(group,mat,labels,level,quality=0,plate=plateDensity(la
     const w=label[5],h=label[6]
     const traffic=label[9]==='traffic'||label[9]==='station'
     const meter=label[9]==='meter'
-    const density=label[9]==='slab'?430:meter?618:label[9]==='maunga'?[396,142,71][level]:traffic?[284,132,61][level]:
+    const density=label[9]==='notice'?314:label[9]==='slab'?430:meter?618:label[9]==='maunga'?[396,142,71][level]:traffic?[284,132,61][level]:
       label[9]==='exit'||label[9]==='plate'||label[9]==='fork'?[114,82,41][level]:[198,134,75][level]
     const boosted=plate>density&&smallPlate(label)
     const ppm=Math.min(boosted?plate:density,(label[9]==='mural'?634:1450)/w)

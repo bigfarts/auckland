@@ -36,8 +36,11 @@ export class GardenSteps{
         if(t<-.00001||t>p.steps[0]+.00001||Math.abs(side)>p.half+.00001)continue
         const n=p.lip.length-1,at=(side/p.half+1)*.5*n
         const i=Math.max(0,Math.min(n-1,Math.floor(at))),d=t/p.steps[0]
-        const a=p.lip[i],c=p.lip[i+1]
-        h=Math.max(h,p.steps[1]+a*d+(c-a)*Math.max(0,at-i+d-1))
+        const a=p.lip[i],c=p.lip[i+1],right=Math.max(0,at-i+d-1)
+        // Garage sills are level. A covered footway can also have a
+        // crossfall along its rear edge. Match the same diagonal.
+        const back=p.rear?p.rear[i]*Math.max(0,1-d-(at-i))+p.rear[i+1]*(at-i-right):0
+        h=Math.max(h,p.steps[1]+a*d+(c-a)*right+back)
         continue
       }
       if(t<-.013||t>p.steps.at(-2)+.013)continue

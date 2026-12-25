@@ -6,6 +6,8 @@ import {edges,roof,fascia} from './roofs.js'
 import {schoolTitle} from './architecture-schools.js'
 import {accessFaces} from './architecture-access.js'
 import {roomUV} from './architecture-survey-wall.js'
+import {coveredWalk,doorLanding} from './architecture-campus-landing.js'
+import {campusSign,campusNotices} from './architecture-campus-notices.js'
 import {field,line,courtyard} from './architecture-shop-parts.js'
 import {recess} from './architecture-recess.js'
 import {ledge,rib} from './architecture-trims.js'
@@ -99,7 +101,7 @@ function schoolPane(b,l,r,a,h,p,seed,front,large=false){
   if(p.old||large)line(b,(l+r)*.5,a+height*.396,.099,w,.054,p.frame)
   if(!b.level)ledge(b,l-.081,r+.081,a-.07,.079,.166,p.frame)
 }
-function entrance(b,x,y,w,head,p,seed){
+function entrance(b,x,y,w,head,p,seed,grade){
   const h=Math.min(head-y-.067,2.236)
   if(h<1.82||w<.79)return
   const colour=p.balmoral?eggshell:p.accent
@@ -113,25 +115,13 @@ function entrance(b,x,y,w,head,p,seed){
   line(b,x,y+.099,.11,w,.132,ash)
   line(b,x,y+1.152,.116,w-.146,.024,eggshell)
   const u=double?x-.086:r-.117
-  b.box(x,y+.018,.168,w+.23,.076,.384,ash)
+  doorLanding(b,x,y,w,grade)
   if(b.level)return
   b.box(u,y+.999,.151,.05,.206,.106,steel)
   b.box(u-.049,y+1,.219,.147,.041,.047,ash,'metal')
   b.box(x,y+h-.015,.116,w+.169,.099,.133,p.frame)
   b.box(x,y+.064,.237,w+.09,.027,.193,steel)
   if(head-y-h>.248)schoolPane(b,l,r,y+h+.093,head,p,seed,false)
-}
-function notices(b,x,y,w,p,seed){
-  if(b.level||w<.416)return
-  const wide=Math.min(.965,w-.033)
-  b.box(x,y,.099,wide,.664,.113,p.accent)
-  for(let k=0;k<3;k++){
-    const u=x+wide*(k-1)*.288
-    const base=y+(k-1)*.037
-    const paper=(seed+k)%4===1?0xdcbb62:white
-    line(b,u,base,.16,wide*.254,.468,paper)
-    for(let i=0;i<6;i++)line(b,u,base+.149-i*.056,.173,wide*(i%3?.177:.128),i?.009:.023,i?steel:deep)
-  }
 }
 function featureBay(b,l,r,low,top,p,seed,front){
   // Folded Colorsteel piers frame the full-height upper classroom windows
@@ -154,7 +144,7 @@ function featureBay(b,l,r,low,top,p,seed,front){
   ledge(b,l,r,h+.136,.234,.214,p.trim)
   ledge(b,l,r,y-.067,.198,.198,p.trim)
 }
-function canopy(b,e,left,right,y,grade,p,seed,name){
+function canopy(b,e,left,right,y,grade,p,seed,name,doors){
   const width=right-left,x=(left+right)*.5
   const depth=width<5.013?1.013:p.balmoral?1.741:1.483+(seed%4)*.12
   const colour=p.balmoral?charcoal:p.accent
@@ -163,15 +153,18 @@ function canopy(b,e,left,right,y,grade,p,seed,name){
   b.box(x,y+.036,depth*.487,width,.146,depth,shade(p.trim,.839),'paint',.734)
   b.box(x,y+.042,depth,width+.056,.234,.159,colour)
   const footL=grade(left,depth),footR=grade(right,depth)
-  if(Math.abs(footL-footR)<.366){
-    const floor=Math.max(footL,footR,grade(x,depth*.5))+.156
-    b.box(x,floor-.221,depth*.506,width+.044,.457,depth+.158,0xaaa9a0,'plaster',.591)
-    if(!b.level)for(let i=left+1.51;i<right-.07;i+=1.51)
-      b.box(i,floor+.009,depth*.53,.019,.013,depth,steel)
-  }
+  if(Math.abs(footL-footR)<.366)coveredWalk(b,e,x,width,depth,grade)
   const posts=Math.max(1,Math.round(width/4.687))
   for(let i=0;i<=posts;i++){
-    const u=left+.189+(width-.378)*i/posts
+    let u=left+.189+(width-.378)*i/posts
+    // Keep posts and their footings out of each parallel door approach.
+    for(const door of doors){
+      const pad=door.width*.5+.233
+      if(Math.abs(u-door.x)>=pad)continue
+      const a=door.x-pad,c=door.x+pad
+      u=(a>left+.072&&(c>right-.072||u<=door.x))?a:c
+    }
+    if(u>right-.072||u<left+.072||doors.some(d=>Math.abs(u-d.x)<d.width*.5+.209))continue
     if(reach(u,depth-.128))continue
     const floor=grade(u,depth-.128)+.056
     if(y<floor+.97)continue
@@ -208,9 +201,10 @@ function classroom(b,m,e,top,p,front,main,grade,foot,seed,sign){
   const porch=front&&w>3.37
   const middle=Math.floor(n*.5)
   const fullFront=verge&&Math.abs(grade(l)-grade(r))<.8
-  const label=main&&sign
+  const label=main&&sign?.title
   const first=main?middle:seed%n
-  let head=0
+  const doors=[]
+  let head=0,anchor
   if(b.level<2){
     const tone=p.brick?p.body:p.trim
     ledge(b,l,r,top-.184,.126,.169,tone)
@@ -256,12 +250,16 @@ function classroom(b,m,e,top,p,front,main,grade,foot,seed,sign){
         const u=start+doorWidth*.5,ground=grade(u,.362)+.169
         const doorway=Math.min(c-.206,ground+2.566)
         if(doorway-ground>1.88){
-          if(b.level<2)entrance(b,u,ground,doorWidth,doorway,p,key)
+          if(b.level<2)entrance(b,u,ground,doorWidth,doorway,p,key,grade)
           else line(b,u,ground+1.046,.031,doorWidth,2.091,p.accent)
-          if(onFront||!head)head=Math.max(ground+2.239,doorway+.143)
+          if(!anchor||Math.abs(k-first)<Math.abs(anchor.k-first)){
+            head=Math.max(ground+2.239,doorway+.143)
+            anchor={x:u,k}
+          }
+          doors.push({x:u,width:doorWidth})
           start+=doorWidth+.264
           if(onFront&&end-start>3.718){
-            notices(b,start+.49,ground+1.439,.978,p,key)
+            campusNotices(b,e,u,start+.49,ground+1.439,sign,key)
             start+=1.23
           }
         }
@@ -277,9 +275,11 @@ function classroom(b,m,e,top,p,front,main,grade,foot,seed,sign){
   }
   if(porch&&head>0&&b.level<2){
     const half=fullFront?Math.min(17.294,r-.117):Math.min(r-.159,span*.471,2.776)
-    const x=fullFront?0:clamp(l+(first+.5)*span,l+half+.088,r-half-.088)
+    // A door occupies the left end of a bay. Centring a short cover
+    // on the bay instead can shelter a window and miss the entrance.
+    const x=clamp(anchor.x,l+half+.088,r-half-.088)
     const y=Math.min(top-.133,head)
-    if(y-grade(x)>2.217)canopy(b,e,x-half,x+half,y,grade,p,seed,label)
+    if(y-grade(x)>2.217)canopy(b,e,x-half,x+half,y,grade,p,seed,label,doors)
   }else if(label&&b.level<2&&w>4.25&&rise>3.672){
     const width=clamp(label.length*.19,1.838,w-.664)
     b.box(0,top-.561,.159,width,.469,.171,p.accent)
@@ -291,7 +291,7 @@ function block(b,m,lines,base,skin,p,showName=true,annex=false){
   const sites=accessFaces(b,m,outer,true)
   const front=sites.find(a=>a.e.w>=4)
   const sign=showName&&(!annex||front?.visible&&front.normal<23&&front.e.w>7.71)
-  const title=sign&&p.name&&p.name.length<54?p.name:null
+  const title=sign&&b.level<2&&campusSign(b.region,m,p,front,annex)
   for(const e of lines){
     const {w,nx,nz,cx,cz}=e
     const grade=(u,d=0)=>b.ground(cx+nz*u+nx*d,cz-nx*u+nz*d)
