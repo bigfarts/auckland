@@ -7,13 +7,15 @@ import {homes} from '../src/auckland/homes.js'
 import {pathBounds} from '../src/auckland/world.js'
 import {schoolTitle} from '../src/auckland/architecture-schools.js'
 import {surveyFacets} from '../src/auckland/architecture-roof-survey-data.js'
+import {campusCoverage} from './campus-coverage.mjs'
 
 const controls=new Map([
   [3715432,['-10_0',5]],[2666007,['-12_-2',25]],[3914905,['-7_-43',12]],
   [3821501,['-5_-11',19]],[3965464,['-1_2',191]],[5217310,['-17_-54',28]]
 ])
 const {world,get,area,keys}=district()
-const all=process.argv.includes('--all')
+const coverage=process.argv.includes('--contacts')?campusCoverage():null
+const all=!!coverage||process.argv.includes('--all')
 const tiles=all?keys.sort((a,b)=>{
   const [i,j]=a.split('_'),[x,z]=b.split('_')
   return i-x||j-z
@@ -55,6 +57,7 @@ for(const tile of tiles){
       assert.equal(controls.get(id)[1],id===3821501?hall:teaching)
     }
     if(!teaching&&!hall)continue
+    coverage?.visit(b,id)
     if(hall)assert.equal(tags.size,1,'Open hall has independent office lighting at '+id)
     stats.buildings++
     if(kind<3)stats.domestic++
@@ -68,3 +71,4 @@ if(all){
   assert(stats.teaching>126000&&stats.hall>1100)
 }
 console.log(stats)
+coverage?.report()
