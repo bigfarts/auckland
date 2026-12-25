@@ -39,7 +39,28 @@ function cap(w,a,b,y,left,right){
   else w.poly([[a,y],[b,y],[b,right],[a,left]])
 }
 
-function outer(b,p,roof,e,coords){
+// Three light-framed covers over the paved approaches. Their top is
+// distinct from the roof of the taller bay. Exact glazing is inferred.
+function hood(w,l,r,start,top,measurement){
+  const [d,h]=measurement,y=w.p.base+h
+  const width=r-l,margin=width*.228
+  for(let i=0;i<4;i++){
+    const a=start+(top-start)*i/4,c=start+(top-start)*(i+1)/4
+    w.fill(l,l+margin,a,c)
+    w.fill(r-margin,r,a,c)
+    w.window(l+margin,r-margin,a,i?a+2.38:y-.41,{sill:a+(i?.77:.22),top:c,
+      sash:bronze,trim:biscuit,seed:w.p.salt+i,room:true})
+  }
+  w.band(l,r,y-.115,y+.09,d,d-.122,ivory)
+  w.band(l,l+.127,y-.115,y+.09,d-.122,0,ivory)
+  w.band(r-.127,r,y-.115,y+.09,d-.122,0,ivory)
+  w.band(l+.127,r-.127,y-.068,y-.016,d-.123,0,0x495358)
+  if(w.b.level<2)for(const a of [l+width/3,r-width/3]){
+    w.band(a-.024,a+.024,y-.076,y+.023,d-.123,0,bronze)
+  }
+}
+
+function outer(b,p,roof,e,coords,cover){
   const {base}=p,w=facade(b,e,p)
   for(const g of wallSpans(roof,e,base+p.height)){
     const {l,r,low}=g
@@ -54,7 +75,8 @@ function outer(b,p,roof,e,coords){
       b.ground(side.x,side.z),b.ground(side.u,side.v),b.ground(side.cx,side.cz))-.46)
     const start=Math.min(floor,low-.049)
     w.fill(l,r,foot,start,0,0x9b9082,'plaster',[.31,.31,.88,.88])
-    if(low<base+6)w.fill(l,r,start,low,0,biscuit)
+    if(cover)hood(w,l,r,start,low,cover)
+    else if(low<base+6)w.fill(l,r,start,low,0,biscuit)
     else front(b,side,p,start,low,Math.round((low-start)/3.1))
     for(const {a,b:c,y0,y1} of g.parts){
       cap(w,a,c,low,y0,y1)
@@ -74,7 +96,7 @@ export function courtWings(b,m,site,lines){
   Object.assign(p.suite,{wall:ivory,surround:ivory,accent:ivory,
     metal:bronze,clad:biscuit,rail:0x80746a,rails:0xcebeaa,step:3.97,
     style:'gallery',industrial:false,courtyard:true})
-  for(const e of lines)outer(b,p,roof,e,coords)
+  for(const [i,e] of lines.entries())outer(b,p,roof,e,coords,site.hoods[i])
   // Facing the low roofs, keep the upper rooms instead of sealing a
   // setback with a single opaque wall right up to the eaves.
   const step=e=>{

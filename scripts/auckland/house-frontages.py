@@ -225,6 +225,35 @@ def check_slats(samples, wall, sequence, photos, frames, boxes, slats):
         print(wall[0], 'verified slats', mm, 'mm', len(light[4])+1, 'panes', frames)
 
 
+def check_segment(samples, wall, sequence, photos, frames, light, spring, rise):
+    """Check the observed curve separately from the rectangular sash below."""
+    left, right, _, head = light[:4]
+    half = (right-left)*.5
+    assert half > .4 and .12 < rise < half and .06 < spring < .62
+    radius = (half*half + rise*rise)/(2*rise)
+    offsets = np.arange(-8, 9)*.01
+    # Exclude the two corner joins. Sample the first dark trim line by
+    # tracing the outside of a circular segment over the transom.
+    x = np.linspace(-.84, .84, 9)*half
+    curve = head + spring + rise - radius + np.sqrt(radius*radius - x*x)
+    box = [left, right, head, head + spring + rise + .15]
+    plane = samples.plane(wall, box, 100)
+    cols = np.rint(100*(x+half)).astype(int)
+    rows = np.rint(100*(box[-1]-curve[:,None]-offsets[None,:])).astype(int)
+    aligned = []
+    for frame in frames:
+        rgb = samples.view(sequence['frames'][str(frame)], plane, [photos])
+        y = rgb @ [.299, .587, .114]
+        strips = np.stack([np.median(y[:,j-3:j+4], axis=1) for j in cols])
+        intercept = np.arange(len(cols))[:,None]
+        edge = strips[intercept,rows-2]-strips[intercept,rows+2]
+        peak = np.argmax(edge, axis=1)
+        assert np.min(edge[np.arange(len(cols)),peak]) > 18
+        assert np.median(abs(offsets[peak])) <= .054
+        aligned.append(offsets[peak])
+    assert np.max(np.ptp(aligned,axis=0)) <= .113
+
+
 def check_windows(row, photos, wings):
     """Check the photographed outer frame and its internal divisions."""
     samples = importlib.import_module('street-cladding')
@@ -252,7 +281,8 @@ def check_windows(row, photos, wings):
     def segment(a, b, edge, frames, white='shade'):
         x, z, c, s = row['base']
         points = [[10*(x+c*u+s*w), 10*(z+s*u-c*w)] for u, w in [a, b]]
-        assert set(frames) <= set(row['frames'])
+        assert (set(frames) <= set(row['frames']) or
+                set(frames) <= set(row.get('reverseFrames', [])))
         return [row['id'], row['stamp'], 0, 0, 0, edge, *points[0], *points[1],
                 10*row['datum'], 0, frames, white]
 
@@ -318,6 +348,8 @@ def check_windows(row, photos, wings):
             light = [l-start, r-start, low, high, [x-start for x in bars], rails]
             samples.verify_windows(wall, sequence, [photos], frames, [light],
                                    registered=True, visible=True, jamb_channels=channels)
+            if panel.get('segment') and panel['segment'][0] == i:
+                check_segment(samples, wall, sequence, photos, frames, light, *panel['segment'][1:])
             if panel.get('slats'):
                 check_slats(samples, wall, sequence, photos, frames, [light], [panel['slats'][i]])
             print(row['id'], 'verified bay', round(l-start, 2), 'frames', frames)

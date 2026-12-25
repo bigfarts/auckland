@@ -2,6 +2,7 @@ import {verandaLevel} from './architecture-ridge-plan.js'
 import {platformFloor} from './architecture-bandstands-plan.js'
 import {atSavage,savageFloor,savageBlocked} from './savage-plan.js'
 import {nearMatthew,matthewBlocked,matthewFloor} from './architecture-matthew-plan.js'
+import {hubFloor} from './architecture-public-hub-plan.js'
 import {schoolFloor,schoolPortico} from './school-levels.js'
 import {lorne,inLorne,lorneFloor,lorneBlocked,lorneAccess} from './architecture-public-lorne.js'
 import {campbell,nearCampbell,campbellStepFloor,campbellStepBlocked,campbellAccess,campbellFloor,campbellBlocked} from './architecture-campbell-plan.js'
@@ -149,7 +150,7 @@ export function porticoArcade(id,x,z,r=.218){
   return v>a.back+r&&Math.abs(u)<2.238-r
 }
 export function publicFloor(x,z,world,h=null){
-  const platform=platformFloor(x,z,world)??verandaLevel(x,z,world)
+  const platform=platformFloor(x,z,world)??verandaLevel(x,z,world)??hubFloor(x,z,world)
   if(platform!=null)return platform
   if(nearMatthew(x,z)){
     const tread=matthewFloor(x,z)

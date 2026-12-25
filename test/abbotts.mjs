@@ -13,6 +13,7 @@ import {spanPages} from '../src/auckland/architecture-span-data.js'
 import {spanSite} from '../src/auckland/architecture-span.js'
 import {surfaceFacets} from '../src/auckland/architecture-roof-survey.js'
 import {corners,edges} from '../src/auckland/roofs.js'
+import {rays} from '../scripts/auckland/roof-compound-surface.mjs'
 import {homes} from '../src/auckland/homes.js'
 
 const read=name=>gunzipSync(Buffer.from(readFileSync(new URL('../Auckland-data/'+name+'.js',import.meta.url),'utf8').split('"')[3],'base64'))
@@ -97,11 +98,22 @@ for(const [key,page] of Object.entries(spanPages)){
       assert(within(source[1],x-s.x,z-s.z,.1))
       assert(!world.blocked(x,z,.29,q=>q.id===id))
     }
+    const covered=[[73.23,44.55,2.83],[131.18,43.44,2.86],[199.7,44.91,3.82]]
+    for(const [u,v] of covered){
+      const [x,z]=pt(u,v)
+      assert(within(source[1],x-s.x,z-s.z,.1))
+      assert(!world.blocked(x,z,.29,q=>q.id===id))
+      assert(world.blocked(...pt(u,v+1.2),.29,q=>q.id===id))
+    }
     for(let level=0;level<=2;level++){
       const b=new District(world,m.x-.01,m.z-.01,.02,level,2)
       homes(b)
       const packet=b.finish()
       assert(packet.parts.length&&packet.parts.every(q=>q.p.every(Number.isFinite)))
+      const beam=rays(covered.map(([u,v])=>pt(u,v)),'levels')
+      for(const q of packet.parts)beam.mesh(q.p,q.i,b.ox,b.oz)
+      const cover=beam.error()
+      for(const [i,[,,h]] of covered.entries())assert(Math.abs(cover[i]-r[2]*.1-h)<.09)
       const glass=packet.parts.find(q=>q.id==='urbanGlass')
       assert(glass&&glass.p.length>=220*12)
       const covers=packet.parts.filter(q=>q.id==='panTiles'||q.id==='archDeck')

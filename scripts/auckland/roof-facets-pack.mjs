@@ -26,15 +26,19 @@ import {observations,rays} from './roof-compound-surface.mjs'
 import {packRoofs} from './packed-roofs.mjs'
 import {previous} from './roof-spans.mjs'
 import {cellFaces} from '../../src/auckland/architecture-cell-facets-data.js'
-import {cellSource} from './roof-cell-table.mjs'
+import {extraFaces} from '../../src/auckland/architecture-extra-facets.js'
+import {markEntryPitch} from '../../src/auckland/architecture-entry-facets.js'
+import {encodeFaces,cellSource} from './roof-cell-table.mjs'
 import {stackRecords} from '../../src/auckland/architecture-stack-survey.js'
 import {roofJunctions} from '../../src/auckland/architecture-stack-ridges.js'
 import {stackSites} from '../../src/auckland/architecture-stack-covers.js'
 
 const [proposals,check,code,report]=process.argv.slice(2)
-const cells=process.argv.includes('--cells')
+const entries=process.argv.includes('--entries')
+const cells=entries||process.argv.includes('--cells')
 const heldRoofs=new Set([...Object.values(roofJunctions).flat(),...stackSites].map(q=>q[0]))
-for(const key of Object.keys(cellFaces))delete cellFaces[key]
+if(!entries)for(const key of Object.keys(cellFaces))delete cellFaces[key]
+for(const key of Object.keys(extraFaces))delete extraFaces[key]
 const checks=observations(check)
 const controls=new Map(JSON.parse(readFileSync(new URL('roof-facets.json',import.meta.url))).controls
   .map(([key,id,,[base,w,h],[kind,n,style],ring])=>[id,{key,r:[id,ring,base,w,h,0,kind,n,style]}]))
@@ -200,7 +204,7 @@ for(const [key,items] of Object.entries(Object.groupBy(input,line=>line[0]))){
     // The eave is a datum, not a surveyed first-floor elevation. Shift
     // all plane offsets in the opposite direction to retain the original
     // entrance where possible. Check the clipped perimeter after shifting.
-    if(cells&&why?.startsWith('entry-')&&r[3]!==w&&r[3]<h-2){
+    if(!entries&&cells&&why?.startsWith('entry-')&&r[3]!==w&&r[3]<h-2){
       const shifted=pitch.slice()
       const amount=(w-r[3])*100
       shifted[1]+=amount
@@ -218,6 +222,11 @@ for(const [key,items] of Object.entries(Object.groupBy(input,line=>line[0]))){
         if(!why)next=fresh
       }
     }
+    if(entries){
+      if(!why?.startsWith('entry-')){reject(id,'not-entry');continue}
+      markEntryPitch(next[12])
+      why=access(m,next)
+    }
     if(why){reject(id,why);continue}
     if(r[13]?.length){
       const lines=edges(corners(r[1],s))
@@ -231,7 +240,8 @@ for(const [key,items] of Object.entries(Object.groupBy(input,line=>line[0]))){
     prepared.push({m,data,base,far,next,record,review})
   }
   if(page.length<3)continue
-  facetPages[key]=[...(facetPages[key]||page.slice(0,2)),...page.slice(2)]
+  if(entries)extraFaces[key]=encodeFaces(page)
+  else facetPages[key]=[...(facetPages[key]||page.slice(0,2)),...page.slice(2)]
   const actual=previous(i,j,p,n,size)
   applyFacets(i,j,prepared.map(q=>q.m.r),page)
   const city=outlook(raw).city
@@ -253,6 +263,6 @@ for(const [key,items] of Object.entries(Object.groupBy(input,line=>line[0]))){
 let output='// Measured planes in NZTM. Generated with scripts/auckland/roof-facets-pack.mjs\nexport const facetPages={\n'
 for(const [key,page] of Object.entries(final))output+='  '+JSON.stringify(key)+':'+JSON.stringify(page)+',\n'
 output+='}\n'
-writeFileSync(code,cells?cellSource(final):output)
+writeFileSync(code,entries?cellSource(final,'entries','entryFaces'):cells?cellSource(final):output)
 writeFileSync(report,JSON.stringify({chosen,skipped,counts}))
 console.log(chosen.length,counts)

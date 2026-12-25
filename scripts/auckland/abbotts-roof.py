@@ -44,10 +44,15 @@ def pair(a, b, sign):
             if not p.intersects(q):
                 continue
             overlap = sh.intersection(p, q, grid_size=precision)
+            if overlap.geom_type == 'GeometryCollection':
+                overlap = sh.union_all([v for v in sh.get_parts(overlap) if v.area > 1e-9])
             if overlap.area < 1e-9:
                 continue
             du, dv, h = (left-right)*sign
-            if abs(du)+abs(dv) < 1e-9:
+            # Nearly parallel pitches can intersect kilometres from
+            # the site. A 2 km clipping polygon cannot span that case.
+            # Both site frames lie within 500 m of their local origin.
+            if abs(du)+abs(dv) < 1e-9 or abs(h) > 500*(abs(du)+abs(dv)):
                 parts.append((overlap, left if h >= 0 else right))
                 continue
             clip = half(du, dv, h)
@@ -130,9 +135,22 @@ def plates(outline):
 def sections(r):
     # The archived square corner extends over a clear triangular forecourt.
     ring = r[1].copy()
+    # Three approaches. The outer lines represent the low overhead
+    # cover. Move the walls to the first full-height return behind it.
+    ring[100:104] = [8122, 3784, 8155, 3794]
+    ring[128:132] = [8685, 3932, 8713, 3940]
+    ring[156:160] = [9338, 4135, 9370, 4144]
     ring[14:16] = [10482, 4284, 10340, 4362]
     outline = sh.Polygon((np.asarray(ring).reshape(-1, 2)*.1-origin) @ axes)
     parts = plates(outline)
+    vertices, faces = pack(parts, outline, axes, origin, 34.5)
+    return dict(kind=3, levels=4, wall=125, peak=170, outline=ring,
+                courts=dict(vertices=vertices, faces=faces, origin=origin.tolist(),
+                            axis=axes[:, 0].tolist(),
+                            hoods={'27': [1.74, 3.82], '41': [1.25, 2.86], '55': [1.32, 2.83]}))
+
+
+def pack(parts, outline, axes, origin, base):
     # Node every intersection before triangulation. Both sides of each step
     # use the same horizontal vertices, including junctions with a ridge.
     lines = sh.union_all([p.boundary for p, c in parts], grid_size=precision)
@@ -143,11 +161,17 @@ def sections(r):
         q = region.representative_point()
         if region.area < .00001 or not outline.contains(q):
             continue
-        fit = next(c for p, c in parts if p.covers(q))
+        fit = next((c for p, c in parts if p.covers(q)), None)
+        if fit is None:
+            # Parallel clipping operations can leave a strip at grid
+            # precision. Require both a tiny area and a sub-grid width.
+            if region.area > .0001 or not region.buffer(-2*precision).is_empty:
+                raise ValueError('Uncovered roof region')
+            continue
         for face in sh.get_parts(sh.constrained_delaunay_triangles(region)):
             uv = np.asarray(face.exterior.coords[:3])
             xz = np.rint((uv @ axes.T+origin)*1000).astype(int)
-            y = np.rint((uv @ fit[:2]+fit[2]+34.5)*100).astype(int)
+            y = np.rint((uv @ fit[:2]+fit[2]+base)*100).astype(int)
             xy = xz[1:]-xz[0]
             cross = xy[0, 0]*xy[1, 1]-xy[0, 1]*xy[1, 0]
             if not cross:
@@ -158,6 +182,4 @@ def sections(r):
                 ids.append(heights.setdefault(key, len(heights)))
             faces.extend(ids if cross < 0 else ids[::-1])
     vertices = [n for p in heights for n in p]
-    return dict(kind=3, levels=4, wall=125, peak=170, outline=ring,
-                courts=dict(vertices=vertices, faces=faces, origin=origin.tolist(),
-                            axis=axes[:, 0].tolist()))
+    return vertices, faces

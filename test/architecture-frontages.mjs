@@ -7,6 +7,7 @@ import {corners,edges,openingHeight} from '../src/auckland/roofs.js'
 import {registeredBuildings} from '../src/auckland/architecture-registration.js'
 import {bandSurvey,applyBands} from '../src/auckland/architecture-band-plan.js'
 import {bandPages as detached,bandSpans as originalSpans} from '../src/auckland/architecture-frontage-data.js'
+import {bandPages as covered,bandSpans as coveredSpans} from '../src/auckland/architecture-covered-row-data.js'
 import {bandPages as veranda,bandSpans as verandaSpans} from '../src/auckland/architecture-veranda-data.js'
 import {outlook,blocks} from '../src/auckland/outlook-build.js'
 import {District} from '../src/auckland/batch.js'
@@ -16,9 +17,9 @@ import {frontage} from '../src/auckland/architecture-front.js'
 const checks=process.argv[2]?JSON.parse(readFileSync(process.argv[2])):[]
 const {world,area}=district()
 const metrics={walls:0,windows:0,estimatedDoors:0,doors:0,probes:0}
-const example=['house-frontages','veranda-surveys'].flatMap(name=>
+const example=['house-frontages','veranda-surveys','covered-rows'].flatMap(name=>
   JSON.parse(readFileSync(new URL('../scripts/auckland/'+name+'.json',import.meta.url))))
-const bandPages={...detached,...veranda},bandSpans={...originalSpans,...verandaSpans}
+const bandPages={...detached,...veranda,...covered},bandSpans={...originalSpans,...verandaSpans,...coveredSpans}
 const address=new Set()
 const errors={old:[],walk:[],direct:[],packed:[],shared:[]}
 
@@ -166,10 +167,10 @@ for(const [key,page] of Object.entries(bandPages)){
   }
 }
 assert.deepEqual(new Set(example.map(q=>q.id)),address)
-assert.equal(metrics.walls,28)
-assert.equal(metrics.windows,47)
-assert.equal(metrics.doors,23)
-assert.equal(metrics.estimatedDoors,23)
+assert.equal(metrics.walls,35)
+assert.equal(metrics.windows,54)
+assert.equal(metrics.doors,27)
+assert.equal(metrics.estimatedDoors,27)
 console.log('Surveyed house groups',metrics)
 for(const [source,v] of Object.entries(errors))if(v.length){
   const hits=v.filter(Number.isFinite).sort((a,b)=>a-b),at=f=>hits[Math.floor(hits.length*f)]

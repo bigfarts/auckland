@@ -1,4 +1,5 @@
 import {stageIDs,cornwall,domain} from './architecture-bandstands-plan.js'
+import {rewaPlayingSurface} from './architecture-rewa-ground.js'
 import {monumentBlocked} from './monument-sites.js'
 import {savageLine,savageID} from './savage-plan.js'
 // Low planting complements the measured crowns. Low points can be absent
@@ -29,6 +30,7 @@ import {riparian} from './vegetation-riparian.js'
 import {flaxBank} from './vegetation-junction.js'
 import {embankment,roadsideCanopy,reserveScrub,woodedBank} from './vegetation-banks.js'
 import {trackSides} from './vegetation-tracks.js'
+import {openRoot} from './vegetation-bank-shrubs.js'
 import {woodlandAt,volcanic} from './vegetation-woodland.js'
 import {plantingBed} from './vegetation-soil.js'
 import {freightYard,marketCourt} from './vegetation-quay.js'
@@ -470,9 +472,11 @@ function banks(site,islands){
       // The isolated low returns on this lawn are display carriages,
       // stonework and iron railings. Keep their mown margins open.
       if(x>1576&&x<1615&&z> -734&&z< -715&&monumentBlocked(x,z,1.29+1.68*r))continue
+      if(x>12606&&x<12726&&z>18312&&z<18424&&rewaPlayingSurface(world,x,z))continue
       // Keep incidental return estimates out of the established plants
       // already resolved for a garden. Wild banks still grow together.
       const placed=place(site,form,x,z,h,r,{light,margin:deep?r*.65:r*.91,exclusive:!deep})
+      if(placed&&!deep&&form==='shrub')openRoot(site,b.crowns.at(-1),x,z)
       if(!placed||!deep||!b.quality)continue
       const extra=cut?3:rnd()<.624?1:2
       for(let j=0;j<extra;j++){

@@ -62,7 +62,7 @@ function stepCover(b,site,outline,cover){
 }
 
 export function identityShell(b,m,outline,lines){
-  if((m.r[6]===5||m.r[6]===3)&&spanShell(b,m,outline,lines))return true
+  if((m.r[6]===5||m.r[6]===3||m.r[6]===7)&&spanShell(b,m,outline,lines))return true
   if(m.r[6]===5&&podiumAddition(m.r)){
     podiumShell(b,m,outline,lines)
     return true

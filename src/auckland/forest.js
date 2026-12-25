@@ -28,6 +28,7 @@ import {tallTreeHeight} from './vegetation-habits.js'
 import {trunkSize,fittedGirth} from './vegetation-species.js'
 import {understory,perchedAstelia,frontGardens} from './vegetation-understory.js'
 import {summitPlanting} from './maungakiekie-planting.js'
+import {lowGrowth} from './vegetation-bank-shrubs.js'
 import {PlantingSite,resolvedTrees} from './vegetation-sites.js'
 
 function highMast(b,t,y){
@@ -156,6 +157,7 @@ export function treesIn(b,pack=false){
   siteGardens(site)
   frontGardens(site)
   lightpathVerge(b)
+  lowGrowth(site)
   const jets=fountains(site)
   if(pack){
     const contacts=plantContacts(site,b.crowns)

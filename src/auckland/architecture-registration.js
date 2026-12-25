@@ -10,6 +10,7 @@ import {ridgeSpans} from './architecture-ridge-plan.js'
 import {inferredGroups} from './architecture-inferred-groups-data.js'
 import {tankRanges} from './architecture-tank-plan.js'
 import {facetPages} from './architecture-facet-data.js'
+import {extraFacetPage} from './architecture-extra-facets.js'
 import {cellFacetPage} from './architecture-cell-facets.js'
 import {fallRanges} from './architecture-fall-data.js'
 import {bayRanges} from './architecture-bay-data.js'
@@ -29,6 +30,7 @@ import {nathanSpans} from './architecture-nathan-plan.js'
 import {slabOutlook} from './architecture-slab-additions.js'
 import {mill} from './architecture-mahunga-mill-plan.js'
 import {mahunga} from './architecture-mahunga-plan.js'
+import {schoolSpans} from './architecture-rewa-plan.js'
 import {kawana} from './architecture-kawana-plan.js'
 import {storageRanges} from './coastal-storage-data.js'
 import {shedSpans} from './coastal-boatshed-plan.js'
@@ -55,6 +57,7 @@ import {retiredRanges} from './architecture-overlap-data.js'
 import {registeredPages} from './architecture-registration-data.js'
 import {shapeHash} from './architecture-clearance.js'
 import {applyInstitution} from './architecture-institution-use.js'
+import {applyPublicRoofs,publicRoofSpans} from './architecture-public-roofs.js'
 import {applyReconciliation} from './architecture-reconcile.js'
 import {infillPage,alignmentPage,offsetPage,readRegistration} from './architecture-infill.js'
 
@@ -68,6 +71,7 @@ export function surveyBuildings(i,j,rows){
   }
   restorePathCrowns(i+'_'+j,rows)
   applyInstitution(i,j,rows)
+  applyPublicRoofs(i,j,rows)
   applyReconciliation(i,j,rows,true)
   applyIdentities(i,j,rows,true)
   lowerWings(i,j,rows,true)
@@ -118,7 +122,8 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const storage=applyRanges(storageRanges[i+'_'+j],i,j,p,n,size,carports,true)
   const rows=applyRanges(rowRanges[i+'_'+j],i,j,p,n,size,storage,true)
   const warehouses=applyRanges(warehouseRanges[i+'_'+j],i,j,p,n,size,rows,true)
-  const shops=applyRanges(shopSpans[i+'_'+j],i,j,p,n,size,warehouses,true)
+  const civic=applyRanges(publicRoofSpans[i+'_'+j],i,j,p,n,size,warehouses,true)
+  const shops=applyRanges(shopSpans[i+'_'+j],i,j,p,n,size,civic,true)
   const links=applyRanges(airlinkRanges(i,j),i,j,p,n,size,shops,true)
   const signed=applyRanges(identityRanges(i,j),i,j,p,n,size,links,true)
   const identities=coveredOutlook(i,j,p,n,signed)
@@ -128,7 +133,8 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const shallow=applyRanges(fallRanges[i+'_'+j],i,j,p,n,size,bays,true)
   const facets=applyRanges(facetPages[i+'_'+j],i,j,p,n,size,shallow,true)
   const cells=applyRanges(cellFacetPage(i,j),i,j,p,n,size,facets,true)
-  const silos=siloRanges(i,j,p,n,size,cells)
+  const extra=applyRanges(extraFacetPage(i,j),i,j,p,n,size,cells,true)
+  const silos=siloRanges(i,j,p,n,size,extra)
   const rest=i===0&&j===-2?applyRanges(daldySpan,i,j,p,n,size,silos,true):tankRanges(i,j,p,n,size,silos)
   if(i!==2||j!==0){
     const front=i===0&&j===-1?applyRanges(grahamSpan,i,j,p,n,size,rest,true):rest
@@ -141,6 +147,7 @@ export function registeredBuildings(i,j,p,n,size,prior){
       return applyRanges(mill.spans,i,j,p,n,size,neighbour,true,true)
     }
     if(i===-1&&j===-5)return applyRanges(kawana.spans,i,j,p,n,size,groups,true,true)
+    if(i===10&&j===15)return applyRanges(schoolSpans,i,j,p,n,size,groups,true,true)
     return groups
   }
   const full=applyRanges(nathanSpans,i,j,p,n,size,rest,true)

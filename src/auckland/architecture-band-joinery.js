@@ -47,6 +47,48 @@ function sloping(b,p,q){
   }
 }
 
+
+// The lower sash and the segment above the transom share a room and a
+// single aperture size. Each curved strip retains fractional UVs so the
+// room at dusk remains continuous over the whole fanlight.
+function fanlightArc(b,p,win,from){
+  const {l,r,a,c,segment:[,spring,rise]}=win
+  const half=(r-l)*.5,radius=(half*half+rise*rise)/(2*rise),peak=c+spring+rise
+  const total=peak-a,start=(c-a)/total
+  const v=b.batches.get('housePane')?.u
+  if(v)for(let k=from+1;k<v.length;k+=2)v[k]*=start
+  const count=[16,10,6][b.level],z=b.level===2?.012:-.064
+  const arc=t=>peak-radius+Math.sqrt(Math.max(0,radius*radius-half*half*(2*t-1)**2))
+  for(let i=0;i<count;i++){
+    const t=i/count,u=(i+1)/count
+    const x=l+(r-l)*t,y=arc(t),s=l+(r-l)*u,h=arc(u)
+    const A=[x,y,0],B=[s,h,0],C=[x,y,z],D=[s,h,z]
+    b.face('housePane',0x4b5859,[x,c,z],[s,c,z],D,C,
+      [t,start,u,start,u,(h-a)/total,t,(y-a)/total])
+    b.face(p.material,p.body,A,B,[s,peak+.018,0],[x,peak+.018,0],
+      [x,y,s,h,s,peak+.018,x,peak+.018])
+    if(b.level<2)b.face('paint',p.frame,C,D,B,A,null,[.36,.36,.79,.79])
+    b.line(x,y-.029,z+.018,s,h-.029,z+.018,.064,.062,p.frame)
+  }
+  for(const x of [l+.026,r-.026])b.box(x,c+spring*.5,z+.027,.062,spring+.029,.089,p.frame)
+  b.box(win.x,c,z+.024,r-l,.051,.078,p.frame)
+}
+
+// Shallow relief in the plaster above a rectangular ground-floor sash.
+export function relievingArch(b,p,q,[,gap,rise]){
+  if(b.level===2)return
+  const {l,r,c}=q
+  const n=b.level?8:16,low=c+gap,tone=shade(p.body,.79)
+  const height=t=>low+rise*(1-(2*t-1)**2)
+  for(let i=0;i<n;i++){
+    const x=l+(r-l)*i/n,s=l+(r-l)*(i+1)/n
+    const a=height(i/n),h=height((i+1)/n)
+    b.face('plaster',shade(p.body,.95),[x,c,.013],[s,c,.013],[s,h,.013],[x,a,.013])
+    b.line(x,a,.028,s,h,.028,.026,.066,tone)
+  }
+  for(const x of [l,r])b.box(x,c+gap*.5,.022,.022,gap,.053,tone)
+}
+
 export function bandLight(b,p,q){
   const {l,r,a,c,d,bar}=q
   const x=(r+l)*.5,y=(a+c)*.5
@@ -68,6 +110,7 @@ export function bandLight(b,p,q){
     }
   }else if(Math.abs(c-d)>.001)sloping(b,p,win)
   else recessedWindow(b,p,win)
+  if(win.segment)fanlightArc(b,p,win,from)
   roomCoordinates(b,from,p,win)
 }
 

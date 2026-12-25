@@ -119,7 +119,8 @@ self.addEventListener('fetch',event=>{
   const r=event.request
   if(r.method!=='GET'||!r.url.startsWith(root)||r.mode==='navigate'||r.headers.has('Range'))return
   const path=r.url.slice(root.length).split('?')[0]
-  if(!/^(?:src|vendor\/three)\/[\w./-]+\.(?:js|json)$/.test(path))return
+  if(!/^(?:src|vendor\/three)\/[\w./-]+\.(?:js|json)$/.test(path)&&
+     !/^survey-data\/-?\d+_-?\d+\.bin$/.test(path))return
   const view=viewer(event,path)
   event.respondWith(view?shared(view,r):source(r))
 })

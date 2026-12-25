@@ -11,7 +11,7 @@ const low=[.68,.69,1,.98]
 
 export function scoriaGate(b,m){
   const {depth:d,top,shear:s,eave,wing}=m
-  const tones=wing?red:grey
+  const tones=wing?red:grey,small=m.smallRubble
   const at=(u,h,v)=>monumentPoint(m,u-s*v,h,v)
   // Keep one metric projection across adjacent spandrel and pier
   // panels. Wrap the inside of each vault by cumulative arc length.
@@ -42,14 +42,19 @@ export function scoriaGate(b,m){
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
   // Broad, interlocking faces against a continuous mortar bed. Keep
   // the ridge shallow, with shaded undercuts at the bottom of each rock.
-  function rock(u,h,v,w,r,sign,angle=0,coping=false){
+  function rock(u,h,v,w,r,sign,angle=0,coping=false,clip=null){
     const c=Math.cos(angle),q=Math.sin(angle)
     const point=(x,y,t)=>{
       const local=x*w*c-y*r*q,high=x*w*q+y*r*c
-      return coping?[u+local,h+t,v+high]:[u+local,Math.min(h+high,top-.026),v+sign*t]
+      if(coping)return [u+local,h+t,v+high]
+      // The dressed edges of the smaller arch return almost flush to
+      // the pier. Keep its facing stones inside the jambs and coping.
+      if(clip)return [Math.max(clip[0]-.008,Math.min(clip[1]+.008,u+local)),
+        Math.min(h+high,clip[2]-.009),v+sign*t]
+      return [u+local,Math.min(h+high,top-.026),v+sign*t]
     }
     const tint=tones[Math.floor(random()*tones.length)]
-    const relief=.064+random()*(wing?.066:.079)
+    const relief=(.064+random()*(wing?.066:.079))*(small?.422:1)
     const left=point(-.68+random()*.29,random()*.44-.17,relief)
     const right=point(.383+random()*.326,random()*.48-.211,relief*(.611+random()*.506))
     const corner=(x,y)=>point(x*(.84+random()*.312),y*(.843+random()*.312),-.006)
@@ -63,16 +68,18 @@ export function scoriaGate(b,m){
   }
   function rubble(l,r,y,inside,sign){
     for(let base=.013;base<y-.07;){
-      const dy=(wing?.321:.355)*(sign<0?1.423:1)*(.727+random()*.58)
+      const dy=(small?.245:wing?.321:.355)*(sign<0?1.423:1)*(.727+random()*.58)
       const h=base+dy/2
       for(let a=l;a<r-.072;){
-        const span=(wing?.556:.431)*(sign<0?1.258:1)*(.629+random()*.793)
+        const span=(small?.307:wing?.556:.431)*(sign<0?1.258:1)*(.629+random()*.793)
         const w=r-a-span<.157?r-a:span,x=a+w/2
         // Undulate adjacent courses together. On the deep piers of
         // the single arch the joints turn almost fully across a row.
-        const t=h+(.073*Math.sin(x*4.66+h)+dy*(random()-.5)*.37)*(wing?.89:1.38)
+        const t=h+(.073*Math.sin(x*4.66+h)+dy*(random()-.5)*.37)*(small?.663:wing?.89:1.38)
         if(t>=inside(x)){
-          rock(x,t,sign*d,w*.68,dy*.711,sign,(random()-.5)*(wing?.881:1.88))
+          if(small){
+            if(t<y-.036)rock(x,t,sign*d,w*.578,dy*.603,sign,random()-.5,false,[l,r,y])
+          }else rock(x,t,sign*d,w*.68,dy*.711,sign,(random()-.5)*(wing?.881:1.88))
         }
         a+=w
       }
@@ -132,6 +139,7 @@ export function scoriaGate(b,m){
     panel(w+.022,h+.025,v+.149,shade)
     panel(w,h,v+.156,tint)
   }
+  if(m.tablet)return stoneTablet(...m.tablet)
   if(wing){
     stoneTablet(0,4.394,d,.474,.426,0x898378)
     for(const [a,v] of m.bollards){

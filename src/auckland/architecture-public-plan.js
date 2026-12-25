@@ -1,6 +1,7 @@
 import {clamp,hash,within} from './world.js'
 import {mainPitch} from './architecture-evidence.js'
 import {planArea} from './architecture-epochs.js'
+import {publicRoofPlan} from './architecture-public-roofs.js'
 import {publicShell} from './architecture-public-data.js'
 
 // Choose a threshold on a real wall. A mapped door takes precedence over
@@ -141,7 +142,7 @@ export function publicPlan(b,m,lines,walk){
   const count=lofty&&height<8.77?1:Math.max(1,Math.round(height/(lofty?5.797:4.08)))
   const rows=clamp(r[7]>0&&height/r[7]>3.14?r[7]:count,1,4)
   const style={id,use,seed,name,other,old,sloped,tall,height,size,rows,material,body,trim,accent:ink,
-    walk,...variants[id]}
+    walk,...variants[id],...publicRoofPlan(r)}
   style.door=threshold(b,m,lines,source,style)
   return style
 }

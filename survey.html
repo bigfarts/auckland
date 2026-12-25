@@ -120,8 +120,22 @@
 </dialog>
 <noscript>This map needs JavaScript.</noscript>
 <script type="module">
+  await import('./src/source-connection.js').then(m=>m.prepareModules()).catch(()=>{})
   import('./src/survey/main.js').catch(error=>{
     console.error(error)
+    // An import that failed during download stays failed in this document.
+    // One reload preserves the selected building and releases that module map.
+    if(error instanceof TypeError&&location.protocol!=='file:'){
+      try{
+        const key='auckland.atlas.lastRetry'
+        if(Date.now()-Number(sessionStorage.getItem(key))>60000){
+          sessionStorage.setItem(key,String(Date.now()))
+          document.getElementById('place').textContent='Connection interrupted. Retrying…'
+          setTimeout(()=>location.reload(),1100)
+          return
+        }
+      }catch{}
+    }
     document.getElementById('place').textContent='Could not load the map'
     const retry=document.getElementById('retry')
     retry.hidden=false

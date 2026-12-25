@@ -3,7 +3,8 @@
 import {wingFittings,downpipes,wingPiers,dressedEntry} from './architecture-wing-fittings.js'
 import {shade} from '../mesh.js'
 import {bandRoof,closeBands} from './architecture-band-roof.js'
-import {rectangle,reveal,bandLight,leaf} from './architecture-band-joinery.js'
+import {rowPorch} from './architecture-row-porch.js'
+import {rectangle,reveal,bandLight,leaf,relievingArch} from './architecture-band-joinery.js'
 import {measuredSides,sideFinish} from './architecture-street-cladding.js'
 import {terrainBand} from './architecture-foundation.js'
 import {entryMasonry} from './architecture-entry-masonry.js'
@@ -221,10 +222,16 @@ function details(b,p,e,row,layout,grade,base,cuts,top){
       }
       if(Q&&q.a>=Q.a&&q.d<=Q.d)inside.push(q)
       else{
-        cuts.push(q)
+        if(o.segment?.[0]===i){
+          q.segment=o.segment
+          q.vented=[]
+          const h=q.c+o.segment[1]+o.segment[2]+.018
+          cuts.push({...q,c:h,d:h})
+        }else cuts.push(q)
         const finish=p.lower?.paint&&q.c<=p.lower.top+.011?p.lower.paint:p
         bandLight(b,finish,q)
         if(o.fanlights?.[i])fanlight(b,p,q,o.fanlights[i])
+        if(o.relieving?.[0]===i)relievingArch(b,p,q,o.relieving)
         if(o.arch?.[0]===i)archedTrim(b,p,q,o.arch)
       }
     }
@@ -319,6 +326,7 @@ export function bandResidence(b,m,group,layout,p,outline,lines,base){
   if(section?.dormers)gableJoin(b,trims,section,roof,base,elevation)
   else closeBands(b,roof,trims.body)
   if(roof.carport)openGable(b,m,trims,roof,section,base,elevation)
+  if(section?.arcade)rowPorch(b,section,base,trims)
   if(section?.piers)wingPiers(b,section,roof,base,trims,elevation)
   const site=new Map(group.trace)
   // Side eaves only mitre into the same volume. The lower side of a

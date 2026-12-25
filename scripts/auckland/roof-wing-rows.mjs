@@ -54,7 +54,9 @@ import {stackRecords} from '../../src/auckland/architecture-stack-survey.js'
 import {crossPitches} from '../../src/auckland/architecture-terrace-pitches.js'
 import {measuredRow} from '../../src/auckland/architecture-row-pitch.js'
 import {facetPages} from '../../src/auckland/architecture-facet-data.js'
+import {extraFaces} from '../../src/auckland/architecture-extra-facets.js'
 import {cellFaces} from '../../src/auckland/architecture-cell-facets-data.js'
+for(const key of Object.keys(extraFaces))delete extraFaces[key]
 for(const key of Object.keys(cellFaces))delete cellFaces[key]
 const facets=process.argv.includes('--facets')
 if(facets)for(const key of Object.keys(facetPages))delete facetPages[key]

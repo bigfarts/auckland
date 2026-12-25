@@ -36,12 +36,39 @@ function caps(b,a,d,width,trim,terminal){
   const extend=Math.min(.087,.017/length)
   for(let k=0;k<count;k++){
     const last=terminal&&k+1===count
-    const u=end(k/count,.089),rim=last&&terminal.rim
+    // On a short extension beyond the wall, the last segment runs
+    // straight into the exposed stop. Weld its joints to the preceding
+    // ring so the face of the return stays in the measured fascia plane.
+    const neck=k&&!terminal
+    const u=end(k/count,k&&terminal?.108:.089),rim=last&&terminal.rim
     let v=rim?capPoints.map(([l,h])=>stop(d,rim,l*.108,.006+h*.108,-.002)):
-      end((k+1)/count+(last?0:extend),.108)
-    for(let j=0;j+1<u.length;j++){
+      end((k+1)/count+(terminal?0:extend),.108)
+    // The neck sits under the previous socket. Merge the two short
+    // facets on either side of that buried end. Keep all six facets at
+    // the bell, including the portions that turn down into the tiles.
+    if(neck){
+      const m=capPoints[1][2]
+      for(const i of [0,4]){
+        const l=capPoints[i][2],r=capPoints[i+2][2]
+        b.face('paint',trim,u[i],v[i],v[i+1],u[i+2],null,[l*.657,l,m,r*.657])
+        b.face('paint',trim,u[i+2],v[i+1],v[i+2],null,null,[r*.657,m,r])
+      }
+    }
+    for(let j=neck?2:0;j<(neck?4:6);j++){
       const l=capPoints[j][2],r=capPoints[j+1][2]
       b.face('paint',trim,u[j],v[j],v[j+1],u[j+1],null,[l*.657,l,r,r*.657])
+    }
+    // The two side returns drop below the bedding. Cover just the
+    // exposed arch between the shoulders, including the first open
+    // end of short hips seen nearly along their length. An overlap
+    // alone leaves sky visible between the unequal radii.
+    if(!k&&!terminal){
+      b.face('paint',trim,u[3],u[4],u[5],u[1],null,[.59,.52,.32,.32])
+      b.face('paint',trim,u[3],u[1],u[2],null,null,[.59,.32,.52])
+    }
+    if(!terminal){
+      b.face('paint',trim,v[3],v[2],v[1],v[5],null,[.72,.68,.39,.39])
+      b.face('paint',trim,v[3],v[5],v[4],null,null,[.72,.39,.68])
     }
     if(rim){
       // Return the moulded edge to a smaller closed end face.
@@ -55,8 +82,8 @@ function caps(b,a,d,width,trim,terminal){
       b.face('paint',trim,v[0],v[j+1],v[j],null,null,[.39,.72,.72])
   }
 }
-const capPoints=[[.82,-.623,.33],[1,.081,.69],[.638,.789,.95],
-  [0,1,1.03],[-.638,.789,.95],[-1,.081,.69],[-.82,-.623,.33]]
+const capPoints=[[.82,-.623,.33],[1,-.093,.64],[.729,.684,.926],
+  [0,1,1.03],[-.729,.684,.926],[-1,-.093,.64],[-.82,-.623,.33]]
 
 // A valley gutter sits below two rising sheets. Its visible waterway is
 // considerably narrower than the folded cap above a convex ridge.

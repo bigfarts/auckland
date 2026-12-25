@@ -1505,7 +1505,44 @@ ${Shading.standardFinish}
 }
 `
 
+export const panProjection=`
+// Project an overlapping tile into the pitch plane. One unit in the
+// calculation is one course. The map has eight courses in each axis.
+// Integrate the inverse projection over a pixel so a passing lip cannot
+// suddenly take the whole sample.
+fn panProjection(uv: vec2f, span: vec2f, down: f32, cosine: f32) -> f32 {
+    // tbn[1] is scaled by 273 mm / local course length. Keep the
+    // existing height even when the survey gives a different repeat.
+    let range = (1f - smoothstep(0.21f, 0.62f, span.y))
+        * (1f - smoothstep(0.12f, 0.43f, span.x));
+    let advance = min(0.245f, (14.5f / 273f) * max(0f, down) / max(0.1f, cosine)) * range;
+    if (advance <= 0f) { return 0f; }
+    let xy = uv * 8f;
+    // The original course offsets from tileRelief, in 1/64 steps.
+    var seats = array<f32, 8>(1f, -2f, -1f, 1f, 2f, 1f, 0f, -1f);
+    let column = u32(i32(floor(xy.x + 0.5f)) & 7);
+    let joint = smoothstep(0.415f, 0.585f, fract(xy.x + 0.5f));
+    let seat = mix(seats[(column + 7u) & 7u], seats[column], joint) / 64f;
+    // The moulded roll lifts the leading edge at one side of the tile.
+    // Regularise the crossover between adjacent tiles at a grazing angle.
+    let roll = 1f - smoothstep(0f, 0.136f, abs(fract(xy.x) - 0.145f));
+    let lip = (9.5f * roll - 1.292f) / 14.5f;
+    let shift = advance * (0.5f - lip);
+    // In projection the nose widens by advance, and the sloping top
+    // shortens by exactly that much. Both endpoints remain locked.
+    let width = 0.047f + advance;
+    let footprint = max(0.001f, span.y);
+    let ends = fract(xy.y) + seat + shift + vec2f(-0.5f, 0.5f) * footprint;
+    let t = fract(ends);
+    let rest = vec2f(1f) - t;
+    let area = floor(ends) + select(vec2f(1f) - rest * rest / (1f - width), t * t / width, t < vec2f(width));
+    let lift = 0.5f * (area.y - area.x) / footprint;
+    return (shift - advance * lift) * 0.125f;
+}
+`
+
 export const panTiles=`
+${panProjection}
 @fragment
 fn main(stageData: FragmentInput) -> @location(0) vec4f {
     var fragmentColor: vec4f;
@@ -1513,7 +1550,18 @@ ${Shading.clearcoat}
     var diffuseColor = vec4f(scene.diffuse, scene.opacity);
     var reflectedLight: ReflectedLight;
     let totalEmissiveRadiance = scene.emissive;
-    let sampledDiffuseColor = textureSample(mapMap, mapSampler, fragmentIn.vMapUv);
+    let faceDirection = select(-1f, 1f, fragmentIn.frontFacing);
+    var normal = normalize(fragmentIn.vNormal);
+    normal *= faceDirection;
+    var tbn = getTangentFrame(-fragmentIn.vViewPosition, normal, fragmentIn.vNormalMapUv);
+    tbn[0] *= faceDirection;
+    tbn[1] *= faceDirection;
+    let nonPerturbedNormal = normal;
+    let eye = normalize(fragmentIn.vViewPosition);
+    let parallax = panProjection(fragmentIn.vMapUv, 8f * fwidth(fragmentIn.vMapUv),
+        -dot(eye, tbn[1]), dot(eye, normal));
+    let offset = vec2f(0f, parallax);
+    let sampledDiffuseColor = textureSample(mapMap, mapSampler, fragmentIn.vMapUv + offset);
     diffuseColor *= sampledDiffuseColor;
     let heightM = scene.cameraPosition.y - (viewToWorldRotation() * fragmentIn.vViewPosition).y;
     let roofFinishResult = roofFinish(fragmentIn.vColor.xyz, heightM, fragmentIn.pitchCoords.xy, fragmentIn.pitchCoords.zw,
@@ -1524,14 +1572,7 @@ ${Shading.clearcoat}
     let roughnessFactor = clamp(scene.roughness - 0.206f * scene.wetness
         + 0.07f * (0.82f - sampledDiffuseColor.x), 0.48f, 0.94f);
     let metalnessFactor = scene.metalness;
-    let faceDirection = select(-1f, 1f, fragmentIn.frontFacing);
-    var normal = normalize(fragmentIn.vNormal);
-    normal *= faceDirection;
-    var tbn = getTangentFrame(-fragmentIn.vViewPosition, normal, fragmentIn.vNormalMapUv);
-    tbn[0] *= faceDirection;
-    tbn[1] *= faceDirection;
-    let nonPerturbedNormal = normal;
-    var mapN = textureSample(normalMapTexture, normalMapSampler, fragmentIn.vNormalMapUv).xyz * 2f - vec3(1f);
+    var mapN = textureSample(normalMapTexture, normalMapSampler, fragmentIn.vNormalMapUv + offset).xyz * 2f - vec3(1f);
     mapN = vec3f(mapN.xy * scene.normalScale, mapN.z);
     normal = normalize(tbn * mapN);
 ${Shading.surfaceProperties}

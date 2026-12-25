@@ -17,12 +17,13 @@ import {within} from '../../src/auckland/world-math.js'
 import {groundAt} from '../../src/auckland/streetscape-height.js'
 import {parkingSurface} from '../../src/auckland/parking-surface.js'
 import {lotLines} from '../../src/auckland/streetscape-lot-lines.js'
-import {houseSurfaceStamp,houseCourts} from '../../src/auckland/streetscape-house-courts.js'
+import {houseSurfaceStamp,houseCourts,innerCourts} from '../../src/auckland/streetscape-house-courts.js'
 import {walking} from './inner-step-walk.mjs'
 
 const {world,area,get}=district()
 const walk=walking(world)
-const [input,report,output,declined]=process.argv.slice(2)
+const [input,report,output,declined,option]=process.argv.slice(2)
+const links=option==='--links'
 const stats={},entries=[],pages={},rejections=[],seen=new Map()
 
 function inspect(row){
@@ -46,13 +47,15 @@ function inspect(row){
   const point=(u,v)=>[e.cx+e.nz*(u+st.x)+e.nx*v,e.cz-e.nx*(u+st.x)+e.nz*v]
   const along=(x,z)=>(x-e.cx)*e.nz-(z-e.cz)*e.nx-st.x
   const r=along(E,F),l=along(G,H)
-  if(r<.61||l>-.61||!within(quad,...point(0,toe)))return 'alignment'
+  if(!within(quad,...point(0,toe))||!links&&(r<.61||l>-.61))return 'alignment'
+  if(links&&(!way||!within(quad,...point(-.44,toe))||!within(quad,...point(.44,toe))))return 'toe'
   // An adjacent roll-up opening is independent of this survey. Do not
   // pave a slice of it, nor infer a vehicle route from a foot connection.
   const g=f.garage
   if(g&&audit.start<0){
     const left=g.t-st.x-g.w*.5,right=left+g.w
-    if(left<r&&right>l&&(left<l-.12||right>r+.12||audit.kind===12))return 'partial'
+    const low=links?along(A,B):l,high=links?along(C,D):r
+    if(left<high&&right>low&&(left<low-.12||right>high+.12||audit.kind===12))return 'partial'
   }
   // Convex clipping for a trapezoid. Reject anything intersecting the
   // widened strip even when its own centre is outside the slab.
@@ -82,6 +85,7 @@ function inspect(row){
     return false
   }
   const other=seen.get(key)||[]
+  if(links&&innerCourts(s).some(t=>t.id===id||overlap(t.p,1)))return 'existing'
   if(houseCourts(s).some(t=>t.id===id||overlap(t.p,1))||other.some(q=>overlap(q)))return 'prior'
   for(const [k,,path] of s.a)if(k!==1&&k!==2&&overlap(path))return 'land'
   for(const [,,path] of parkingSurface(s).sites)if(overlap(path))return 'parking'
@@ -106,12 +110,13 @@ function inspect(row){
   }
   // Check the full abutment, including ends, against the exact
   // archived polyline. Short cut-offs, bends and other ways fail.
-  const N=Math.ceil(Math.hypot(G-E,H-F)/.28)
+  const span=Math.max(Math.hypot(G-E,H-F),links?Math.hypot(C-A,D-B):0)
+  const N=Math.ceil(span/.28)
   for(let i=0;i<=N;i++){
     const X=G+(E-G)*i/N,Z=H+(F-H)*i/N
     if(way){
       const hit=world.roadAt(X,Z,.01,a=>a.r===street[0])
-      if(!hit||hit.d>hit.road.half-.079||hit.d<hit.road.half-.41)return 'abutment'
+      if(!hit||hit.d>hit.road.half-.079||hit.d<hit.road.half-(links ? .69 : .41))return 'abutment'
     }
     const ax=A+(C-A)*i/N,az=B+(D-B)*i/N
     if(trunkInPath(ax,az,X,Z,.36,world))return 'stem'
@@ -129,11 +134,15 @@ function inspect(row){
   // Trace the walking line from the last tread to the outer edge.
   // An unconnected patio ends strictly within the measured ground.
   const limit=((G-e.cx)*e.nx+(H-e.cz)*e.nz)*r-((E-e.cx)*e.nx+(F-e.cz)*e.nz)*l
-  const end=limit/(r-l),count=Math.ceil((end-toe)/.14)
+  // A short walk can approach at an angle. Its centre stays on
+  // the steps to the final tread, then meets the centre of the join.
+  const end=links?((G+E-2*e.cx)*e.nx+(H+F-2*e.cz)*e.nz)*.5:limit/(r-l)
+  const count=Math.ceil((end-toe)/.14)
+  const course=links?(u,v)=>point(u+(r+l)*.5*Math.max(0,v-toe)/(end-toe),v):point
   let last=stoopHeight(world,m,...point(0,toe-.06))
   if(last==null||count<7||st.count&&Math.abs(st.rise)>.214)return 'step'
   for(let i=1;i<=count;i++){
-    const [x,z]=point(0,toe+(end-toe)*i/count)
+    const [x,z]=course(0,toe+(end-toe)*i/count)
     const h=groundAt(b,x,z)+.132
     if(world.blocked(x,z,.33)||Math.abs(h-last)>.214)return 'walk'
     last=h
@@ -141,7 +150,7 @@ function inspect(row){
   for(const t of correctedTrees(b))if(spot(t.x,t.z,.36))return 'crown'
   for(const w of boundaryRuns(b,3))if(cut(w.ax,w.az,w.bx,w.bz,.273))return 'fence'
   for(const a of frontageFixtures(b,3))if(spot(a.x,a.z,a.r+.19))return 'post'
-  const test=walk(point,end-(way ? .03 : .22))
+  const test=walk(course,end-(way ? .03 : .22))
   if(test.blocked||!Number.isFinite(test.worst)||test.worst>.204)return 'clearance'
   audit.probes=test.probes
   audit.rise=+test.worst.toFixed(4)
@@ -164,6 +173,9 @@ const rows=readFileSync(input,'utf8').split('\n').filter(Boolean).map(JSON.parse
 // 15 cm image controls. Retain the planter, split surface and
 // narrow planted strip even if a different candidate later qualifies.
 const owners=new Set([3782103,3815459,4194492])
+// In the 15 cm control the last tread would face a narrow strip
+// beside a vehicle and trampoline. The pavement edge is unresolved.
+if(links)owners.add(4220590)
 for(const row of rows){
   if(owners.has(row[1]))continue
   const result=inspect(row)
@@ -177,7 +189,7 @@ audit(report,entries)
 audit(declined,rejections)
 const lines=Object.entries(pages).map(([key,data])=>"  '"+key+"':'"+Buffer.concat(data).toString('base64')+"'")
 writeFileSync(output,`// Auckland Council aerials, 2024 Auckland LiDAR, LINZ and OpenStreetMap.
-// Derived under ODbL 1.0. See scripts/auckland/inner-steps.md.
+// Derived under ODbL 1.0. See scripts/auckland/${links?'step-links':'inner-steps'}.md.
 export default {
 ${lines.join(',\n')}
 }

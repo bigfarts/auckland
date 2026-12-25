@@ -2,6 +2,7 @@ import {parkingBay,parkingCells} from './architecture-open-bays.js'
 import {eden,remuera,mary,birkenhead,teAtatu,panmure,fireCourt as fire} from './architecture-public-walk.js'
 import {parkArches} from './monument-sites.js'
 import {marketPaving} from './market-paving.js'
+import {hub,activeHub} from './architecture-public-hub-plan.js'
 import {paintApproaches} from './architecture-public-approaches.js'
 import {balmoralFrame} from './streetscape-control-survey.js'
 import {serviceCells,serviceRole} from './architecture-service-plan.js'
@@ -112,6 +113,13 @@ export function paintPublic(g,b){
   }
   if(b.level<2)ancillaryPaving(g,b)
   if(b.level<2||b.quality>0)paintApproaches(g,b)
+  if(near(b,hub,14)&&activeHub(b.region)){
+    // Former bowling club. The brighter, rising concrete strip runs
+    // along both sets of doors, ending at the north stairs.
+    local(g,hub)
+    concrete(g,-8.382,-10.233,2.362,20.097,1,8)
+    g.restore()
+  }
   if(near(b,balmoralFrame,61)){
     local(g,balmoralFrame)
     // Paved median refuges between the divided Balmoral Road arms.

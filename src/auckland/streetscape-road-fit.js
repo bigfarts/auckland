@@ -3,6 +3,7 @@ import survey from './streetscape-road-fit-data.js'
 import bars from './streetscape-corner-bars.js'
 import corners from './streetscape-corner-data.js'
 import {registerCornerWalks} from './streetscape-sections.js'
+import {bermProfiles} from './streetscape-berm-survey.js'
 import turns from './streetscape-turn-data.js'
 import {shoulders,shoulderWalks} from './streetscape-shoulder-sections.js'
 import {laneStamp} from './architecture-plan-stamp.js'
@@ -105,10 +106,13 @@ function applyKerbs(objects,rings){
 }
 
 // Turning circles and nearby mapped walks are fitted together. Keep
-// vehicle routes, shared nodes and class/width metadata unchanged.
-export function fitTurnKerbs(objects,i,j,plan=turns[i+'_'+j]){
+// vehicle routes and shared nodes unchanged. A paired berm survey can
+// additionally register the lane width and its restored street trees.
+export function fitTurnKerbs(objects,i,j,plan=turns[i+'_'+j]??bermProfiles[i+'_'+j]){
   if(!plan)return false
-  const [roads,rings,markers,centres]=plan
+  const [roads,rings,markers,centres,berm]=plan
+  const lane=berm&&objects.r.find(r=>r[0]===roads[0][0])
+  if(berm&&(!lane||lane[1]!==7||lane[3]!==2||lane[5]>60))return false
   for(const [x,z] of markers){
     if(!objects.p?.some(p=>p[0]===8&&p[1]===x&&p[2]===z))return false
   }
@@ -126,6 +130,11 @@ export function fitTurnKerbs(objects,i,j,plan=turns[i+'_'+j]){
     for(const [start,count,points] of edits)path.splice(2*start,2*count,...points)
   }
   if(centres.length)objects.pavedCentres=centres
+  if(berm){
+    lane[2]=berm.width
+    for(const [start,count,points] of berm.inserts)lane[7].splice(2*start,2*count,...points)
+    objects.bermWay=lane[0]
+  }
   return true
 }
 

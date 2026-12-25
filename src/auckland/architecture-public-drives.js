@@ -2,6 +2,7 @@
 // begins at the group of doorways and extends approximately 1.1 m into
 // its adjoining road polygon. Width is the half-span at the crossing.
 const crossings=[
+  [3675177,-22386.25,14260.7,-22384.4,14247.96,2.65],
   [3710196,-10994.1,11648.85,-10990.72,11634.116,3.892],
   [3870490,-6939.85,-9034.45,-6953.557,-9042.537,5.98],
   [3831229,-2939.281,-5120.373,-2936.487,-5135.143,7.824],

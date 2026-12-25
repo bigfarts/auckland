@@ -367,16 +367,28 @@ export function bridgeMeshes(b){
       for(const y of [top,parapet?.86:.693]){
         b.pipe(pt(rail.a,r,y),pt(rail.b,r,y),.036,0x979996,'metal',.036,6)
       }
-      const n=Math.ceil(rail.d/(parapet?2.57:1.72))
-      for(let j=0;j<n+(rail.finish?1:0);j++){
+      // Normal sections borrow the next panel's first post. At the end
+      // of a pedestrian way, the approach may have no guard at all.
+      // Use the last picket as the terminal support. A connected ramp
+      // can own a post at the actual joint, even in another block.
+      const walk=k>=11&&k<=14,terminal=walk&&segment.end&&!rail.finish
+      const foot=walk?-.023:base
+      let span=rail.d
+      if(terminal){
+        const a=pt(rail.a,r),c=pt(rail.b,r)
+        span=Math.max(span,Math.hypot(c[0]-a[0],c[1]-a[1],c[2]-a[2]))
+      }
+      const n=Math.ceil(span/(parapet?2.57:1.72))
+      for(let j=0;j<n+(rail.finish||terminal?1:0);j++){
         const {a,b:end}=rail
-        const f=j/n
+        const f=(j===n&&terminal?j-1/9:j)/n
         const post={x:mix(a.x,end.x,f),z:mix(a.z,end.z,f),y:mix(a.y,end.y,f),nx:mix(a.nx,end.nx,f),nz:mix(a.nz,end.nz,f)}
-        b.line(...pt(post,r,base),...pt(post,r,top),.063,.063,0xb3b5b0,'metal')
+        b.line(...pt(post,r,foot),...pt(post,r,top),.063,.063,0xb3b5b0,'metal')
         if(!b.level&&!parapet&&j<n)for(let l=1;l<9;l++){
+          if(terminal&&j===n-1&&l===8)continue
           const t=(j+l/9)/n
           const v={x:mix(a.x,end.x,t),z:mix(a.z,end.z,t),y:mix(a.y,end.y,t),nx:mix(a.nx,end.nx,t),nz:mix(a.nz,end.nz,t)}
-          b.pipe(pt(v,r,base),pt(v,r,.694),.013,0x939691,'iron',.013,4,false)
+          b.pipe(pt(v,r,foot),pt(v,r,.694),.013,0x939691,'iron',.013,4,false)
         }
       }
     }

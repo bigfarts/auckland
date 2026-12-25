@@ -1,5 +1,6 @@
 // A surface in the private front garden does not imply a driveway,
 // parking space, kerb crossing or any change to an existing entrance.
+import links from './streetscape-step-link-data.js'
 import interior from './streetscape-inner-court-data.js'
 import pages from './streetscape-house-court-data.js'
 import {laneStamp,structureStamp} from './architecture-plan-stamp.js'
@@ -43,13 +44,17 @@ function courts(s){
   if(!all){
     const key=s.i+'_'+s.j
     const front=decode(s,pages[key],false),inner=decode(s,interior[key],true)
-    all={front,inner,list:!front.length?inner:inner.length?front.concat(inner):front}
+    const paths=decode(s,links[key],false)
+    let list=!front.length?inner:inner.length?front.concat(inner):front
+    if(paths.length)list=list.length?list.concat(paths):paths
+    all={front,inner,paths,list}
     cache.set(s,all)
   }
   return all
 }
 export const houseCourts=s=>courts(s).front
 export const innerCourts=s=>courts(s).inner
+export const stepLinks=s=>courts(s).paths
 
 // A few inferred border plants would stand in the new concrete. Query
 // this block only, leaving canopy returns and root locations untouched.

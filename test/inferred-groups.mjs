@@ -76,9 +76,17 @@ const dense=new Map([
   [-177281575177,7],
   [-178290221482,16],[-176277282197,6],[-176279604623,6],[-177278401260,11],
   [-151256772430,16],
+  [-176291353281,27],[-178291362012,10],[-178291275236,10],[-178291324223,10],
+  [-180292435563,5],[-173308887019,7],[-160210612061,6],[-177277308262,7],
   [-175297669941,16],[-176278306426,11],[-177278678725,9],[-177279089926,9],
   [-177278979138,8],[-176278505162,7],[-177278814150,7],[-185282354551,8],
-  [-185282318161,8]
+  [-185282318161,8],
+  [-148240979020,6],[-148240857276,7],[-156245460511,9],[-176276403785,6],
+  [-176279226562,6],[-177276726250,6],[-177276954207,6],[-177278811289,6],
+  [-177279615334,5],[-177293347200,6],[-177293561393,9],[-175299740421,5],
+  [-178290989110,5],[-177303298130,8],[-176281536727,7],
+  [-156244886347,7],[-148241281523,7],[-148240657404,8],[-147237420742,5],
+  [-143222570641,9],[-152251098496,9],[-152251003421,9]
 ])
 // Each of these original single-roof outlines returned to an interior
 // vertex. Keep all mapped addresses within the continuous replacement.
@@ -86,6 +94,9 @@ const pinched=new Map([
   [-153242992459,2],[-150241134739,0],[-143243392569,1],
   [-162213119155,1],[-158203545150,1],[-166274672439,1]
 ])
+// Every interior check cell at these compact groups was also inside
+// the old contour. None may leave the before/after comparison.
+const compact=new Map([[-156245460511,78],[-176276403785,85]])
 function repeated(path){
   const vertices=new Set()
   for(let k=0;k<path.length;k+=2)vertices.add(path[k]+','+path[k+1])
@@ -117,6 +128,12 @@ for(const [key,page] of Object.entries(inferredGroups)){
     assert.equal(s.b[slot][0],id)
     assert.notDeepEqual(s.b[slot][1],r[1])
     stats.former++
+    // Six terraces on a bend. Keep the quarter-degree pitch axes and
+    // transverse crest counts matched to their respective roof groups.
+    if(id===-176291353281){
+      assert.deepEqual(rows.map(q=>[q[12][0],(q[12].length-6)/5]),
+        [[150,1],[150,2],[162,4],[156,2],[138,3],[94,6]])
+    }
     const small=pinched.has(id)
     const index=small?pinched:dense
     if(small){
@@ -248,7 +265,11 @@ for(const [key,page] of Object.entries(inferredGroups)){
     }
     // A large improvement on one street must not hide a regression on another.
     if(start){
-      assert(errors.shared-start.shared>=(small?8:100))
+      const shared=errors.shared-start.shared
+      if(compact.has(id)){
+        assert.equal(shared,compact.get(id))
+        assert.equal(shared,errors.all-start.all)
+      }else assert(shared>=(small?8:100))
       assert(errors.current-start.current<errors.old-start.old,'Higher roof error '+id)
       assert(errors.sum-start.sum<.45*(errors.all-start.all),'Poor fit '+id)
     }
@@ -256,13 +277,13 @@ for(const [key,page] of Object.entries(inferredGroups)){
 }
 assert.equal(dense.size,0)
 assert.equal(pinched.size,0)
-assert.equal(stats.crests,30)
-assert.equal(stats.former,106)
-assert.equal(stats.homes,770)
-assert(stats.open>25000&&stats.crossings>59000&&stats.probes>51000)
+assert.equal(stats.crests,48)
+assert.equal(stats.former,136)
+assert.equal(stats.homes,970)
+assert(stats.open>29000&&stats.crossings>75000&&stats.probes>62000)
 console.log(stats)
 if(samples){
   const {shared,all,current,old,sum}=errors
   console.log({shared,all,before:old/shared,after:current/shared,total:sum/all})
-  assert(shared>19900&&current<.6*old&&sum/all<.30)
+  assert(shared>24000&&current<.6*old&&sum/all<.30)
 }

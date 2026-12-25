@@ -19,6 +19,7 @@ import {koAwatea} from './architecture-awatea.js'
 import {landingWarehouse} from './architecture-te-tiki.js'
 import {mahungaMill} from './architecture-mahunga-mill.js'
 import {mahungaWarehouse} from './architecture-mahunga.js'
+import {rewaClassrooms} from './architecture-rewa.js'
 import {kawanaSheds} from './architecture-kawana.js'
 import {stMatthew} from './architecture-matthew.js'
 import {atkinCorner} from './architecture-atkin.js'
@@ -106,6 +107,7 @@ function building(b,m){
   if(landingWarehouse(b,r))return
   if(mahungaWarehouse(b,r)||mahungaMill(b,r))return
   if(kawanaSheds(b,r))return
+  if(rewaClassrooms(b,r))return
   if(pembridgeHouse(b,id)||waikohanga(b,id)||atkinCorner(b,id))return
   const outline=corners(path,s)
   if(outline.length<3)return

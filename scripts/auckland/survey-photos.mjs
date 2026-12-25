@@ -50,7 +50,7 @@ for(const [i,id] of row.ids.entries()){
     [11,12]
   include(id,row.sequence,row.date,frames)
 }
-const detachedHouses=new Map([...read('house-frontages'),...read('veranda-surveys')].map(o=>[o.id,o]))
+const detachedHouses=new Map([...read('house-frontages'),...read('veranda-surveys'),...read('covered-rows')].map(o=>[o.id,o]))
 for(const {id,frames,reverseFrames,sequence} of detachedHouses.values()){
   const {date}=sequences[sequence]
   include(id,sequence,date,frames)

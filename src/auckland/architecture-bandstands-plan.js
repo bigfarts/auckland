@@ -1,3 +1,4 @@
+import {library,libraryFloor,libraryVolumes} from './architecture-albany-plan.js'
 import {tram,tramApproach,shelterFloor,shelterVolumes} from './architecture-tram-plan.js'
 // Measured outdoor stages. The first bay (+v) contains the entrance.
 // All roof and deck levels in metres NZVD2016, all radii to flat sides.
@@ -40,6 +41,7 @@ const sites=[domain,zoo,cornwall,stage]
 const plans=new Map(sites.map(s=>[s.id,s]))
 plans.set(pergola.id,pergola)
 plans.set(tram.id,tram)
+plans.set(library.id,library)
 export const stageIDs=[...plans.keys()]
 
 export function bandSite(r){
@@ -149,7 +151,7 @@ export function platformFloor(x,z,world){
     if(s.court&&Math.hypot(u,v)<=s.court)
       return courtHeight(s,u,v,world.terrain(x,z))
   }
-  return pergolaFloor(x,z,world)??shelterFloor(x,z,world)
+  return pergolaFloor(x,z,world)??shelterFloor(x,z,world)??libraryFloor(x,z,world)
 }
 
 // Indirect-light occluders keep open air under each canopy.
@@ -176,7 +178,7 @@ export const stageVolumes=sites.map(s=>{
   return [s.id,s.axis,parts]
 })
 
-stageVolumes.push(pergolaVolumes,shelterVolumes)
+stageVolumes.push(pergolaVolumes,shelterVolumes,libraryVolumes)
 
 export function stageHeight(u,v){return 27.415+.15725*u-.09748*v}
 

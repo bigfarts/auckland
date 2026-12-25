@@ -1,3 +1,4 @@
+import {villageWings} from './architecture-village.js'
 import {spanSite} from './architecture-span-plan.js'
 import {courtWings} from './architecture-court-wings.js'
 import {civicGarden} from './architecture-civic-garden.js'
@@ -106,6 +107,7 @@ function atrium(b,arc,s,top){
 
 export function spanShell(b,m,outline,lines){
   const {r,s}=m,site=spanSite(r)
+  if(site?.village)return villageWings(b,m,site.village,lines??edges(outline??corners(r[1],s)))
   if(site?.courts)return courtWings(b,m,site.courts,lines??edges(outline??corners(r[1],s)))
   if(site?.garden)return civicGarden(b,m,site.garden,outline??corners(r[1],s))
   if(!site?.arc)return false

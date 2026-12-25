@@ -51,7 +51,20 @@ ground-floor layout remain uncertain.
 The south-east diagonal releases 67.115 m² from a square corner over
 an open area. The removed portion contains 102 ground returns and
 one high building hit on the three fitting lines, then 93 ground
-returns and one high building hit on line 2392. The old plan stays
+returns and one high building hit on line 2392.
+
+Three further projections facing the approaches are light-framed
+covers. The Auckland 2024–25 7.5 cm image BA32_1000_4315 shows dark
+centres, pale borders and parking or pavement in front of them.
+The first high returns are set back 1.2–1.7 m. Move the walls back
+to those eave lines and keep the covers at heights of 2.83, 2.86
+and 3.82 m above base. This releases 14.52 m² under the covers.
+The glazing, frame details and exact positions of the lights behind
+them are inferred. No entrance is mapped here, and the wall remains
+solid. The survey suggests the true glazing could be another 0.2–0.7 m
+inside the high eave.
+
+The old plan stays
 available through `previousTerrace`. Replacement requires the matching
 source fields and checked archived vertex range. The signed mesh has
 437 triangles and 108 perimeter edges. Intersections are noded before
@@ -70,7 +83,7 @@ python3 scripts/auckland/abbotts.py /path/to/surveys /path/to/BA32_4315.laz
 ```
 
 Measure the highest actual mesh intersection at least 65 cm inside
-the revised plan. Both comparisons include the low rear roofs and
+the revised walls. Both comparisons include the low rear roofs and
 retain all test points. The second comparison takes all single
 building returns from the reserved flight line, including wall and
 parapet strikes. The DSM incorporates the same flight. These checks
@@ -79,13 +92,20 @@ the exact appearance of each flat.
 
 | Controls | Walking MAE, m | Block MAE, m | Packed MAE, m |
 | --- | --- | --- | --- |
-| 7,434 DSM cells | 3.043 → 0.247 | 3.043 → 0.247 | 3.052 → 0.248 |
-| 56,180 points on line 2392 | 3.390 → 0.527 | 3.390 → 0.526 | 3.401 → 0.526 |
+| 7,425 DSM cells | 3.037 → 0.242 | 3.037 → 0.242 | 3.046 → 0.243 |
+| 56,066 points on line 2392 | 3.381 → 0.518 | 3.381 → 0.517 | 3.391 → 0.517 |
 
 Revised walking median error is 7.3 cm on the DSM and 8.8 cm on
-reserved returns. The 95th percentiles are 0.658 m and 3.08 m.
+reserved returns. The 95th percentiles are 0.651 m and 2.92 m.
 Walking and packed heights agree within 9.2 cm for 99% of laser
 probes. Two grid rays and 30 laser points differ by more than 15 cm
 between those meshes. All are within 13 mm horizontally of a vertical
 step, where AKV2 rounding to 1/32 m can switch a ray between decks
 up to 9.5 m apart. No walking-to-block difference exceeds 15 cm.
+
+Check the three covers separately at least 15 cm inside the released
+areas. There are 21 ground points on the fitting lines and 25 on
+line 2392. Four high class 6 returns on the fitting lines and five
+on line 2392 fall within 35 cm of the revised outline. For the 44
+single building returns on line 2392 the median walking error is
+5.5 cm, the 90th percentile is 33 cm and the mean is 41 cm.

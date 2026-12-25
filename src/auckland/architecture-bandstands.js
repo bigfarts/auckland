@@ -1,3 +1,5 @@
+import {library} from './architecture-albany-plan.js'
+import {memorialLibrary} from './architecture-albany.js'
 import {tram} from './architecture-tram-plan.js'
 import {tramShelter} from './architecture-tram.js'
 // Public performance shelters. The sets of risers and the footprints of
@@ -432,6 +434,7 @@ export function parkStage(b,r){
   const [x,z,a]=s.axis
   b.at(x,0,z,-a,()=>{
     if(s===tram)return tramShelter(b,r)
+    if(s===library)return memorialLibrary(b)
     if(s===pergola)return coveredWalk(b)
     if(s===stage)return pavilion(b)
     if(s.court)terrace(b,s,s===domain?3.41:8.78)

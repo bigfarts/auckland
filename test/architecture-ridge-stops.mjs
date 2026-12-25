@@ -76,9 +76,9 @@ for(const level of [0,1,2])for(const skin of ['roof','panTiles']){
 // coplanar stop flickers, a square cut across the ridge crosses it.
 for(const tile of [false,true])for(const level of [0,1]){
   const h=Object.assign(x=>4-.31*Math.abs(x),{style:2,eaveCover:{},flashing:1})
-  let ends=0
+  let ends=0,verge=false
   const b={level,face(mat,tone,a,d,c,f){
-    if(f)return
+    if(!verge||f)return
     for(const [x,,z] of [a,d,c]){
       const depth=(z-.4-.087*x)/Math.hypot(1,.087)
       assert(Math.abs(depth-.009)<1e-7)
@@ -86,6 +86,9 @@ for(const tile of [false,true])for(const level of [0,1]){
     ends++
   }}
   fold(b,[0,4,-2],[0,4,0],tile,1,h)
+  // Tile sockets along the ridge have their own internal closures.
+  // Measure the cut end added by the verge extension in isolation.
+  verge=true
   vergeCap(b,{x:0,z:0,y:4,u:0,v:.4,outer:4},
     {u:-1,v:.313,outer:3.69},{u:1,v:.487,outer:3.69},h)
   assert.equal(ends,tile&&!level?5:1)
@@ -132,9 +135,10 @@ for(const key of ['-7_5','-3_2','3_-22','9_5','-1_-1','6_10','-9_2','11_4','-6_-
         assert(Math.hypot(...normal(a,d,c))>1e-7,'Degenerate stop')
         stats[!level&&skin==='panTiles'?'sockets':'metal']++
         stats[r[12]?.length?'measured':'plain']++
-      }else if(f&&ao){
-        // Span across one slope. Omit narrower centre beads and
-        // valley gutters, and the rounded tile sockets.
+      }else if(f&&ao&&ao[0]===ao[1]&&ao[2]===ao[3]){
+        // Folded strips have constant shading along each edge.
+        // The tapered, overlapping sockets do not. Omit narrower
+        // centre beads and valley gutters as well.
         const width=Math.hypot(a[0]-f[0],a[2]-f[2])
         if(width>.08&&width<.12)lips.push(ao[0]<ao[3]?[a,d]:[f,c])
       }

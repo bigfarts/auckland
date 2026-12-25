@@ -24,7 +24,10 @@ import gardens from '../../src/auckland/streetscape-side-gardens.js'
 import crossings from '../../src/auckland/streetscape-vehicle-data.js'
 import walks from '../../src/auckland/streetscape-entrance-data.js'
 import lawns from '../../src/auckland/streetscape-entrance-lawns.js'
+import {innerCourts,houseCourts} from '../../src/auckland/streetscape-house-courts.js'
+import {driveFinish} from '../../src/auckland/streetscape-drive-finish.js'
 
+const links=process.argv[2]==='--links'
 const {get,world}=district()
 const reserved=new Set()
 for(const {sites} of Object.values(smallHomePages))for(const {source} of sites)reserved.add(source[0])
@@ -54,6 +57,21 @@ function find(block,m){
   if(toe>4.55||w<3.53||w>32||Math.min(x-s.x,z-s.z,s.x+1200-x,s.z+1200-z)<28||
     world.zone(ax,az)!==16||world.blocked(ax+nx*.8,az+nz*.8,.52))return
   const row=[id,structureStamp(r),x-s.x,z-s.z,nx,nz,t,w,toe,st.width]
+  if(links){
+    // Keep the original, unclamped end of each nearby chord. The
+    // nearest point alone cannot describe a rounded end or corner.
+    if(innerCourts(s).some(q=>q.id===id)||houseCourts(s).some(q=>q.id===id))return
+    const hit=world.roadAt(ax+nx*.98,az+nz*.98,8.5,r=>lane(r)||walk(r))
+    if(!hit)return
+    const {road:a,x:px,z:pz}=hit
+    const d=Math.hypot(px-ax,pz-az),gap=d-a.half
+    if(!(gap>.68&&gap<9.45&&a.id>0&&a.id<=0xffffffff)||
+       (px-ax)*nx+(pz-az)*nz<.09*d||(a.flags>>10&3)===2||
+       driveFinish(a.id,a.k,a.flags,false)?.centre)return
+    const path=[]
+    for(let i=0;i<a.r[7].length;i+=2)path.push(a.r[7][i]*.05,a.r[7][i+1]*.05)
+    return [...row,[a.id,laneStamp(a.r),a.k,a.half,px-s.x,pz-s.z,path]]
+  }
   const hit=world.roadAt(ax+nx*.55,az+nz*.55,9.5,r=>lane(r)||walk(r))
   if(hit){
     const {road:a,x:px,z:pz}=hit

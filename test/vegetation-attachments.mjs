@@ -156,3 +156,58 @@ const cover=[0,1,2].map(crest)
 assert(cover.every(x=>x>.87),'thin hedge crest')
 assert(Math.max(...cover)-Math.min(...cover)<.08,'visible hedge height changed on approach')
 console.log({connected,arms,pairs,joints,cover})
+
+// A distance card has transparent corners. Check actual visible reach
+// 65% up the shrub, independent of the conservative walking envelope.
+// Use 15-degree radial bins, in units of the surveyed horizontal radius.
+function shoulder(level){
+  const {index,attributes:{position:p,uv}}=plant('shrub',level).at(-1)[0]
+  const extent=new Float32Array(24),size=[7,13,19][level]
+  for(let i=0;i<index.count;i+=3){
+    const a=index.getX(i),b=index.getX(i+1),c=index.getX(i+2)
+    if(.097*Math.max(p.getY(a),p.getY(b),p.getY(c))<.65)continue
+    for(let j=0;j<=size;j++)for(let k=0;k<=size-j;k++){
+      const s=j/size,t=k/size,r=1-s-t
+      if(.097*(r*p.getY(a)+s*p.getY(b)+t*p.getY(c))<.65)continue
+      const u=r*uv.getX(a)+s*uv.getX(b)+t*uv.getX(c)
+      const v=r*uv.getY(a)+s*uv.getY(b)+t*uv.getY(c)
+      if(garden(u,v)<=.489)continue
+      const x=r*p.getX(a)+s*p.getX(b)+t*p.getX(c)
+      const z=r*p.getZ(a)+s*p.getZ(b)+t*p.getZ(c)
+      const bin=Math.floor(Math.atan2(x,z)*12/Math.PI+12)%24
+      extent[bin]=Math.max(extent[bin],.201*Math.hypot(x,z))
+    }
+  }
+  const mean=extent.reduce((n,w)=>n+w,0)/extent.length
+  const spread=Math.sqrt(extent.reduce((n,w)=>n+(w-mean)**2,0)/extent.length)/mean
+  return {mean,spread}
+}
+const shoulders=[0,1,2].map(shoulder)
+assert(shoulders[0].mean>.81&&shoulders[0].mean<.91,'narrow or oversized shrub shoulders')
+assert(shoulders[0].spread>.10&&shoulders[0].spread<.19,'uniform or disconnected shrub forks')
+assert(Math.abs(shoulders[1].mean-shoulders[0].mean)<.05&&shoulders[2].mean>.65,'lost shrub shoulder at distance')
+console.log('Visible shrub shoulders',shoulders)
+
+// The ordinary shrub retains 12 two-segment leaders and one physical
+// twig per outer spray. Each three-sided ring repeats its first vertex.
+const shrub=plant('shrub',0)
+const wood=shrub[0][0].attributes.position,shoot=shrub[1][0].attributes.shootRoot
+function ring(i){
+  const p=new Vector3()
+  for(let j=i;j<i+3;j++)p.add(new Vector3().fromBufferAttribute(wood,j))
+  return p.multiplyScalar(1/3)
+}
+const leaders=Array.from({length:12},(_,i)=>[ring(16*i+8),ring(16*i+12)])
+const joins=[]
+assert.equal(wood.count,8*(24+103))
+for(let i=0;i<103;i++){
+  const a=ring(192+8*i),b=ring(196+8*i)
+  const o=new Vector3().fromBufferAttribute(shoot,9*(38+i))
+  assert(b.distanceTo(o)<.001,'detached shrub spray')
+  assert(leaders.some(([u,v])=>{
+    const t=v.clone().sub(u).dot(a.clone().sub(u))/u.distanceToSquared(v)
+    return t>=0&&t<=1&&u.clone().lerp(v,t).distanceTo(a)<.003
+  }),'unsupported outer twig')
+  if(!joins.some(p=>p.distanceTo(a)<.01))joins.push(a)
+}
+assert(joins.length>=85,'twig anchors collapsed to a few star joints')

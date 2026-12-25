@@ -345,6 +345,9 @@ function hedgeFacing({p,n},i){
 
 export function shrub(g,photos,form,level,roots,shoots){
   const trim=form==='hedge',flower=form==='flowers',scrub=form==='scrub'
+  // Ordinary multi-stem shrubs also branch along their leaders. Avoid
+  // radiating every outer twig from just twelve points inside the crown.
+  const branching=trim||form==='shrub'
   // Repeatedly pruning only the driveway face leaves a rounded mass
   // over the garden. Bend the lower stems back to the surveyed root.
   const offset=form==='sideShrub'?6.49:0
@@ -370,7 +373,7 @@ export function shrub(g,photos,form,level,roots,shoots){
       elbow.y+=.539
     }
     const top=polar(a,(1-t)*1.512+.369,1.837+t*(trim?6.794:5.486))
-    if(trim)stems.push([elbow,top])
+    if(!level&&branching)stems.push([elbow,top])
     core.push(top)
     if(!level){
       twig(g,offset?forks[j%3]:foot,elbow,offset?.082:.129)
@@ -414,17 +417,34 @@ export function shrub(g,photos,form,level,roots,shoots){
     }else{
       const f=(j+.516)/count,a=turn*j+rnd(-.113,.151)
       const m=Math.sqrt(Math.max(.01,1-Math.pow((f-.386)*1.61,2)))
-      end=polar(a,R*m*rnd(.793,1.042),1.302+f*8.713+rnd(-.173,.181)+f*f*crownLift)
+      let reach=R*m*rnd(.793,1.042)
+      let y=1.302+f*8.713+rnd(-.173,.181)+f*f*crownLift,azimuth=a
+      if(form==='shrub'){
+        // The measured upper shoulders stay broad, with groups of outer
+        // shoots at different heights. Let lower leaders spread further
+        // while the upright forks rise inside the same clearance envelope.
+        const arm=Math.sin(4*a-1.7*f),leader=.623*Math.cos(3*a+.46*f)+.377*arm
+        const band=4*f*(1-f)
+        reach*=1+band*(.153+.173*leader)-.159*(1-leader)*(1-f)
+        y+=band*(.593-.586*leader)
+        // A coarser photograph covers several sprays. Lift its visible
+        // middle, keeping lower shoots down and the tips on the same crest.
+        if(level){
+          reach*=1+.101*level*band
+          y+=.94*level*band*clamp((f-.21)*4.5,0,1)
+        }else azimuth-=.143*arm
+      }
+      end=polar(azimuth,reach,y)
       v=polar(a+rnd(-.587,.584),1.079-.564*f,
         .174+1.023*f+rnd(-.284,.182)).normalize()
     }
     const u=axisFor(v,rnd(-1.52,1.524))
     const tip=move(end,v,-r*.959)
     const shade=.482+.0534*Math.min(10.17,end.y),bias=rnd(.759,1.123)
-    if(!level&&trim){
-      hedgeSetback(tip,v,r)
+    if(!level&&branching){
+      if(trim)hedgeSetback(tip,v,r)
       const base=hedgeFork(stems,tip,fork)
-      twig(g,base,tip,fork(.023,.038))
+      twig(g,base,tip,trim?fork(.023,.038):fork(.027,.044))
     }else if(!level){
       let base=core[0]
       for(const point of core)if(tip.distanceToSquared(point)<tip.distanceToSquared(base))base=point
@@ -454,8 +474,10 @@ export function shrub(g,photos,form,level,roots,shoots){
     }
     // Turn the outer corners of broad distant sprays back inside the
     // rounded crown. Their shoulders must also clear the side gate.
-    const shoulder=level===2&&!scrub?Math.max(0,photos.p[i+1]-5.96):0
-    const limit=scrub?6.71:6.281-shoulder*(.35+.135*shoulder)
+    const broad=level&&form==='shrub'
+    const y=broad?Math.min(10.12,photos.p[i+1]):photos.p[i+1]
+    const shoulder=broad||level===2&&!scrub?Math.max(0,y-5.96):0
+    const limit=scrub?6.71:(broad?6.107:6.281)-shoulder*(.35+.135*shoulder)
     const scale=Math.max(1,Math.hypot(photos.p[i],photos.p[i+2])/limit)
     photos.p[i]/=scale
     photos.p[i+2]/=scale

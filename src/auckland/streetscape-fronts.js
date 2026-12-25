@@ -157,7 +157,7 @@ function fieldstone(b,a,c,bottom,top,k){
   // Broad field stones rather than the smaller dressed garden blocks.
   basalt(b,a,c,bottom,top,k,1.424)
 }
-function basalt(b,a,c,bottom,top,k,scale=1){
+function basalt(b,a,c,bottom,top,k,scale=1,stone){
   const high=top-bottom,span=c-a
   const rows=Math.max(2,Math.round(high/(.209*scale))),cols=Math.max(1,Math.round(span/(.311*scale)))
   const cells=[]
@@ -194,13 +194,14 @@ function basalt(b,a,c,bottom,top,k,scale=1){
     const {seed,x,y}=p
     const depth=.126+.023*noise(seed,53)
     const dx=.073*(noise(seed,16)-.5),dy=.093*(noise(seed,17)-.5)
-    const col=shade(from(rock,seed),.492+.208*noise(seed,182))
+    const col=shade(stone?.fill??from(rock,seed),.492+.208*noise(seed,182))
+    const joint=stone?.joint??.044
     const uv=(a,c)=>[a*.987+(seed&63)*.093,c*.994+(seed>>6&127)*.112]
     const outer=[],inner=[]
     for(const [i,[u,v]] of outline.entries()){
       const slope=dx*(u-x)+dy*(v-y)
       const taper=.111+.082*noise(seed,i,46)
-      outer.push([mix(u,x,.044),mix(v,y,.044),.1139])
+      outer.push([mix(u,x,joint),mix(v,y,joint),.1139])
       inner.push([mix(u,x,taper),mix(v,y,taper),depth+slope])
     }
     const face=(u,v,w,t)=>b.face('basaltWall',col,u,v,w,t,

@@ -11,6 +11,7 @@ import {landingLimits} from './architecture-landing.js'
 import {frontage,dwelling} from './architecture-front.js'
 import {footing} from './architecture-recess.js'
 import {vergeDepth} from './streetscape-verge.js'
+import {entranceModel} from './architecture-entry-facets.js'
 import {recoverRoof} from './architecture-recovery.js'
 
 const eligible=m=>dwelling(m.r)&&
@@ -308,7 +309,7 @@ export function stepPlan(world,m,layout){
       const primary=f.units.find(unit=>unit.door===f.door)
       plans.set(m,primary.steps)
       additionalPlans.set(m,f.units.filter(q=>q!==primary).map(q=>q.steps))
-    }else plans.set(m,plan(world,m,f))
+    }else plans.set(m,plan(world,entranceModel(m),f))
   }
   return plans.get(m)
 }

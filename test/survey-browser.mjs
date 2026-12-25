@@ -8,10 +8,19 @@ import {chromium} from 'playwright-core'
 const root=new URL('../',import.meta.url)
 const types={html:'text/html',css:'text/css',svg:'image/svg+xml',js:'text/javascript',
   json:'application/json',bin:'application/octet-stream'}
+const outages=new Map(process.env.ATLAS_URL?[]:[
+  ['/src/survey/main.js',1],['/src/survey/inspect.js',2],['/survey-data/0_-1.bin',1]
+])
 const server=createServer(async (req,res)=>{
   try{
     const path=new URL(req.url,'http://localhost').pathname
-    if(!/^\/(?:survey\.html|(?:src|vendor|Auckland-data|survey-data)\/[\w/.-]+)$/.test(path))throw Error()
+    if(!/^\/(?:survey\.html|source-worker\.js|(?:src|vendor|Auckland-data|survey-data)\/[\w/.-]+)$/.test(path))throw Error()
+    const remaining=outages.get(path)
+    if(remaining){
+      outages.set(path,remaining-1)
+      res.writeHead(503,{'Cache-Control':'no-store'}).end()
+      return
+    }
     const file=new URL('.'+path,root)
     if(!file.href.startsWith(root.href))throw Error()
     const payload=await readFile(file)
@@ -55,6 +64,10 @@ try{
       await ready()
       await capture(phone?'phone':'desktop')
       console.log(phone?'Phone':'Desktop',await summary.textContent(),await map.getAttribute('data-buildings'),'footprints')
+      if(!process.env.ATLAS_URL){
+        assert([...outages.values()].every(n=>n===0))
+        assert.equal(await page.evaluate(()=>performance.getEntriesByType('navigation')[0].type),'navigate')
+      }
       assert.equal(await summary.textContent(),'5 Victoria Road')
       assert.ok(+(await map.getAttribute('data-buildings'))>10)
       assert.ok(assets.some(t=>t.includes('Auckland-data/detail/')))

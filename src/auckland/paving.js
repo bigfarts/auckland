@@ -1,4 +1,5 @@
 import {bankPaint} from './architecture-landing-office.js'
+import {rewaGround} from './architecture-rewa-ground.js'
 import {millPaint} from './architecture-mahunga-mill-yard.js'
 import {oxideApproach} from './architecture-pergola.js'
 import {laneStamp} from './architecture-plan-stamp.js'
@@ -318,6 +319,7 @@ export function raster(b,size,groundHeight=null){
   const court=courtNear(b,pad)
   if(court)courtPaint(g,court)
   ridgePaving(g,b)
+  rewaGround(g,b,pad)
   sportPaving(g,b,pad)
   if(b.level<2)stationBed(g,b,PATH)
   trackMask(g,b)

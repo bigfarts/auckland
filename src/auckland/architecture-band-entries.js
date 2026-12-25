@@ -31,7 +31,7 @@ export function tracedEntries(world,m,layout,lines){
       if(width<w||!Number.isFinite(y))return
       // The gap in the railing can be offset by several metres from
       // the doorway. Use the actual stair axis for all ground tests.
-      const depth=deck?.depth??(opening.post!=null?.697:.882)
+      const depth=deck?.depth??opening.porchDepth??(opening.post!=null?.697:.882)
       const at=deck?l+deck.stair[0]:t
       const ax=cx+nz*at,az=cz-nx*at
       let limit=3.74

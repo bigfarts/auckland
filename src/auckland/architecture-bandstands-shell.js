@@ -1,3 +1,4 @@
+import {library,profile} from './architecture-albany-plan.js'
 import {tram,gable,cover} from './architecture-tram-plan.js'
 // Signed historical roof pages. A mismatched or already-claimed range
 // must retain its own envelope, without adding a second one above it.
@@ -7,6 +8,7 @@ import {shapeHash} from './architecture-clearance.js'
 import {domain,zoo,cornwall,stage,portals,fanPoint,stageHeight,bandRing} from './architecture-bandstands-plan.js'
 
 const spans={
+  '-4_-13':[77131,101391,72267,160,2878214057,library],
   '1_0':[71313,93993,58498,305,1240478350,domain],
   '-3_0':[118354,156414,112257,102,516909746,zoo],
   '2_3':[62472,81594,20535,110,1724849105,cornwall],
@@ -48,6 +50,7 @@ function vineTunnel(b){
 export function stageShell(b,s,packed=false){
   if(s===pergola)return vineTunnel(b)
   if(s===tram)return shelterShell(b)
+  if(s===library)return libraryShell(b)
   if(s===cornwall&&packed)vineTunnel(b)
   const [x,z]=s.axis
   b.cell(x,z)
@@ -136,4 +139,30 @@ function shelterShell(b){
     const p=v+1.25
     face(iron,[-2.94,cover(p),p],[2.94,cover(p),p],[2.94,cover(v),v],[-2.94,cover(v),v],25)
   }
+}
+
+function libraryShell(b){
+  const {half:a,rear,front,axis,gate}=library
+  b.cell(axis[0],axis[1])
+  const {box,face,line}=frame(b,axis,0)
+  const white=0xd1cfc0,brown=0x4a3231,tile=0x615149
+  box(0,21.473,(rear+front)/2,2*a,4.15,front-rear,white)
+  box(0,22.522,4.733,2.712,3.02,1.764,brown)
+  box(0,23.14,5.642,1.443,2.016,.063,0x342828)
+  for(let j=0;j<2;j++){
+    const [v,h]=profile[j],[w,t]=profile[j+1]
+    face(tile,[-a,t,w],[a,t,w],[a,h,v],[-a,h,v])
+    const s=j?1:-1
+    const wing=[[0,27.165,2.62],[0,27.165,5.98],[s*1.617,25.541,5.98],[s*1.617,25.541,4.36]]
+    if(s<0)wing.reverse()
+    face(tile,...wing)
+    const end=[[s*a,25.57,rear],[s*a,25.57,front],[s*a,27.986,1.889]]
+    if(s>0)end.reverse()
+    face(white,...end)
+    box(s*1.253,21.691,gate,.753,2.753,.878,0x6d6355)
+    for(let i=0;i<3;i++)box(s*(1.76+.804*i),23.65,3.876,.119,1.78,.061,brown)
+    line([0,27.165,5.98],[s*1.617,25.541,5.98],.139,brown)
+  }
+  face(brown,[-1.617,25.541,5.98],[1.617,25.541,5.98],[0,27.165,5.98])
+  box(0,24.08,gate,1.804,.386,.878,0x6d6355)
 }

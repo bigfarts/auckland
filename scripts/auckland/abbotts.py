@@ -61,7 +61,8 @@ with laspy.open(sys.argv[2], laz_backend=laspy.LazBackend.Lazrs) as src:
                       np.asarray(block.point_source_id)[near]]))
 rows = np.vstack(parts)
 x, z, y, cl, n, line = rows.T
-trim = sh.contains_xy(old.difference(new), x, z)
+released = old.difference(new)
+trim = sh.contains_xy(released, x, z) & (x > 1000)
 hold = line == 2392
 for label, mask in [('fit', trim & ~hold), ('reserved', trim & hold)]:
     assert sum(mask & (cl == 2)) > 85
@@ -77,6 +78,18 @@ left, top, right, bottom = map(int, new.bounds)
 grid = np.mgrid[left:right+1, top:bottom+1].reshape(2, -1).T
 pts = grid[sh.contains_xy(core, *(grid+.5).T)]
 probes = sample(site['key'], pts) + laser.tolist()
+count = len(probes)
+covers = released.intersection(sh.box(780, 335, 970, 420))
+under = sh.contains_xy(covers.buffer(-.15), x, z)
+for label, mask in [('fit', under & ~hold), ('reserved', under & hold)]:
+    print('Approaches', label, sum(mask & (cl == 2)), 'ground', sum(mask & (cl == 6)), 'building')
+    assert sum(mask & (cl == 2)) > 5
+    high = mask & (cl == 6) & (y > 40.45)
+    assert np.all(sh.distance(new, sh.points(x[high], z[high])) < .35)
+    print('Upper eave returns', sum(high))
+hoods = hold & (cl == 6) & (n == 1) & under
+print('Approaches', covers.area, 'm² of pavement,', sum(hoods), 'controls')
+probes.extend(np.column_stack((x[hoods]-.5, z[hoods]-.5, np.rint(y[hoods]*1000))).tolist())
 
 
 def compare(before):
@@ -102,7 +115,7 @@ assert not former['excluded'] and not revised['excluded']
 surface = np.array([q[2] for q in probes], dtype=float)[:, None]*.001
 a, b = (np.array(row['levels'], dtype=float)*.001 for row in (former, revised))
 assert np.all(np.isfinite(a)) and np.all(np.isfinite(b))
-for label, region in [('DSM', slice(len(pts))), ('Laser 2392', slice(len(pts), None))]:
+for label, region in [('DSM', slice(len(pts))), ('Laser 2392', slice(len(pts), count))]:
     earlier, now = np.abs(a-surface)[region], np.abs(b-surface)[region]
     print(label, len(now), 'MAE street, block, packed', np.round(earlier.mean(0), 3),
           'to', np.round(now.mean(0), 3), 'p50,95', np.round(np.percentile(now, [50, 95], axis=0), 3))
@@ -114,7 +127,13 @@ for label, region in [('DSM', slice(len(pts))), ('Laser 2392', slice(len(pts), N
 
 # Adjacent points on two different levels can be many metres apart
 # vertically. The packed stream rounds horizontal coordinates to 1/32 m.
+print('Approach MAE street, block, packed', np.abs(b-surface)[count:].mean(0))
+hood_error = np.abs(b-surface)[count:]
+print('Hood median, p90', np.percentile(hood_error, [50, 90], axis=0))
+assert np.max(hood_error.mean(0)) < .6
+assert np.max(np.percentile(hood_error, 90, axis=0)) < .5
 shift = np.abs(b[:, 0] - b[:, 2]) > .15
+assert not shift[count:].any()
 points = sh.points(np.asarray([p[:2] for p in probes])[shift]+.5)
 gap = sh.distance(sh.MultiLineString(site['steps']), points)
 print('Packed roof steps', int(sum(shift[:len(pts)])), int(sum(shift[len(pts):])),

@@ -143,10 +143,13 @@ export function gardenWall(b,e,lo,hi,s,join,scoria){
   const rail=screen?.height||s.rail||0,plain=s.boards?.plain
   const pier=screen?.pier??(stone?.293:brick?.23:block?.278:.273)
   const id=stone?'aggregate':brick?'homeBrick':block?'archBlock':'plaster'
-  const w=stone?.226:brick?.211:block?.191:.197
-  const paint=stone?shade(col,.761):col
+  const depth=stone&&s.boards?.thickness
+  const w=depth||(stone?.226:brick?.211:block?.191:.197)
+  // Mortar belongs to the bed behind each stone. At block scale
+  // retain the average face colour when the relief is omitted.
+  const paint=stone?(!b.level&&s.boards?.mortar)||shade(col,.761):col
   const brickCap=brick&&!screen&&key%4!==1
-  const cope=plain?.026:brickCap?.075:stone?.061:.053
+  const cope=depth?.064:plain?.026:brickCap?.075:stone?.061:.053
   const trim=brick||block?key%2?0xbdb3a4:0xd4c9b5:stone?shade(col,1.139):shade(col,.952)
   const ground=e.ground
   const span=hi-lo
@@ -192,7 +195,19 @@ export function gardenWall(b,e,lo,hi,s,join,scoria){
       b.face(id,paint,[a,lower,z],[c,lower,z],[c,top,z],[a,top,z],[u,j,v,j,v,t,u,t],ao)
       b.face(id,paint,[c,lower,-z],[a,lower,-z],[a,top,-z],[c,top,-z],[v,j,u,j,u,t,v,t],ao)
     }
-    if(!b.level&&stone)scoria(b,a,c,lower,top,key+Math.floor(m*2))
+    if(!b.level&&stone){
+      const seed=key+Math.floor(m*2)
+      if(depth){
+        // A freestanding pier is exposed on all sides. The relief
+        // generator assumes a 226 mm core centred on its local Z axis.
+        const skin=(x,d,yaw,span,k)=>b.at(x,0,d,yaw,()=>
+          scoria(b,-span*.5,span*.5,lower,top,seed+k,1,s.boards))
+        skin(m,z-.113,0,len,0)
+        skin(m,.113-z,Math.PI,len,41)
+        skin(a+.113,0,-Math.PI*.5,w,82)
+        skin(c-.113,0,Math.PI*.5,w,123)
+      }else scoria(b,a,c,lower,top,seed)
+    }
     if((plain||stone)&&!rail){
       // Stone walls use only end piers. The short returns close the
       // risers where the level of the coping changes along a slope.

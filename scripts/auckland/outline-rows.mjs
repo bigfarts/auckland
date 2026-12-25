@@ -24,6 +24,7 @@ import {ridgeSite} from '../../src/auckland/architecture-ridge-plan.js'
 import {siloSurvey} from '../../src/auckland/architecture-silo-plan.js'
 import {tankSurvey} from '../../src/auckland/architecture-tank-plan.js'
 import {landingPlan} from '../../src/auckland/architecture-te-tiki-plan.js'
+import {rewaBlock} from '../../src/auckland/architecture-rewa-plan.js'
 import {kawana} from '../../src/auckland/architecture-kawana-plan.js'
 import {mill} from '../../src/auckland/architecture-mahunga-mill-plan.js'
 import {mahunga} from '../../src/auckland/architecture-mahunga-plan.js'
@@ -56,12 +57,12 @@ for(const file of readdirSync(new URL('sheets/',source)).sort()){
     const peak=stand?Math.round(10*standPeak(stand)):cargo?Math.round(10*(cargo.h+.069))-raw[2]:r[4]
     const bin=siloSurvey(raw)
     const span=spanSite(raw)
-    const stepped=!!(span?.courts||span?.garden||bin?.mate||bin?.neck||stand||lowerDeck(raw)||cover?.step||bays?.step||bandSurvey(r)||shopSection(raw)||r[10]?.length||tierRecord({r,s},path)||setbackRecord({r,s},path))
+    const stepped=!!(span?.courts||span?.garden||span?.village||bin?.mate||bin?.neck||stand||lowerDeck(raw)||cover?.step||bays?.step||bandSurvey(r)||shopSection(raw)||r[10]?.length||tierRecord({r,s},path)||setbackRecord({r,s},path))
     const named=!!(landmark(path[0]?.[0],path[0]?.[1],id)||stand&&raw[9])
     const folded=rowSections[key]&&measuredRow({id,r,s,...pathBounds(r[1],.1,s.x,s.z)})
     const link=r[6]===11&&airlink(raw)
     const fitted=cargo||ridgeSite(raw)||bandSite(raw)||span||id===-329287762&&mahunga.unit(raw)||id===4076293&&mill.unit(raw)||
-      key==='-1_-5'&&kawana.unit(raw)||bin||tankSurvey(raw)||r[12]?.length||bays||folded||pavilionSurvey(raw)?.awning||boatSurvey(raw)||storagePlan(raw)||link&&!link.partial||
+      key==='10_15'&&rewaBlock(raw)||key==='-1_-5'&&kawana.unit(raw)||bin||tankSurvey(raw)||r[12]?.length||bays||folded||pavilionSurvey(raw)?.awning||boatSurvey(raw)||storagePlan(raw)||link&&!link.partial||
       cover?.slope||cover?.vault
     const shape=stepped?2:fitted?1:0
     page.push([id,structureStamp(raw),r[6],r[2],r[3],peak,shape,+named,ring(path),holes])

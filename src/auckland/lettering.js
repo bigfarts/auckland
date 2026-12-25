@@ -256,7 +256,9 @@ function draw(ctx,s,w,h,colour,bg,mode){
     return legend(ctx,col,s,w*.5,h*.5,h*.866,w*.956,400)
   }
   if(mode==='vinyl')return legend(ctx,col,s,w*.5,h*.5,h*.762,w*.946)
-  if(mode==='slab'){
+  // Share the face style but retain the horizontal slab projection
+  // only for stonework that actually lies flat.
+  if(mode==='slab'||mode==='serif'){
     ctx.font='600 '+h*.873+'px Georgia, serif'
     ctx.textAlign='center'
     ctx.textBaseline='middle'
@@ -361,7 +363,7 @@ export function lettering(group,mat,labels,level,quality=0,plate=plateDensity(la
     const w=label[5],h=label[6]
     const traffic=label[9]==='traffic'||label[9]==='station'
     const meter=label[9]==='meter'
-    const density=label[9]==='notice'?314:label[9]==='slab'||label[9]==='arched'?430:meter?618:label[9]==='maunga'?[396,142,71][level]:traffic?[284,132,61][level]:
+    const density=label[9]==='notice'?314:label[9]==='slab'||label[9]==='serif'||label[9]==='arched'?430:meter?618:label[9]==='maunga'?[396,142,71][level]:traffic?[284,132,61][level]:
       label[9]==='exit'||label[9]==='plate'||label[9]==='fork'?[114,82,41][level]:[198,134,75][level]
     const boosted=plate>density&&smallPlate(label)
     const ppm=Math.min(boosted?plate:density,(label[9]==='mural'?634:1450)/w)

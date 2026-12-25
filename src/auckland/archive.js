@@ -6,6 +6,7 @@ import {laneRail} from './terrain-service-ridges.js'
 // file where fetch() of a sibling binary is ordinarily blocked. All payloads
 // are inert compressed data. Only the sheet IDs come from the visitor.
 import {fitSurveyLandings} from './vegetation-landings-fit.js'
+import {applyLibrary} from './architecture-albany-plan.js'
 import {pergolaApproach} from './architecture-pergola-plan.js'
 import {bandstandApproach} from './architecture-bandstands-plan.js'
 import {terraceWalks} from './streetscape-terrace-walks.js'
@@ -42,6 +43,7 @@ import {civicWing,stationRoof} from './station-plans.js'
 import {drurySite} from './station-drury-site.js'
 import structures from './structures.json' with {type:'json'}
 import {applyFacets} from './architecture-facet-plan.js'
+import {extraFacetPage} from './architecture-extra-facets.js'
 import {cellFacetPage} from './architecture-cell-facets.js'
 import {applySilos} from './architecture-silo-plan.js'
 import {retireInference} from './architecture-inferred-review.js'
@@ -65,6 +67,7 @@ import {addSlabs} from './architecture-slab-additions.js'
 import {replaceDepot} from './architecture-depot-plan.js'
 import {registerMill} from './architecture-mahunga-mill-plan.js'
 import {mahunga} from './architecture-mahunga-plan.js'
+import {registerRewa} from './architecture-rewa-plan.js'
 import {kawana} from './architecture-kawana-plan.js'
 import {customsGrade,customsHeight} from './terrain-customs.js'
 import {installSites,installPassages} from './architecture-renewed.js'
@@ -76,6 +79,7 @@ import {activePakuranga,formerPakuranga,reevesLinks} from './terrain-pakuranga-s
 import {applyRoofLevels} from './roof-levels.js'
 import {applyOutbuilding} from './architecture-service-use.js'
 import {applyInstitution} from './architecture-institution-use.js'
+import {applyPublicRoofs} from './architecture-public-roofs.js'
 import {skyWorld,splitBledisloe} from './architecture-bledisloe-plan.js'
 import {gunzipSync} from '../../vendor/three/fflate.module.js'
 
@@ -196,6 +200,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   terraceWalks(objects.r,i,j)
   if(i===1&&j===0)bandstandApproach(objects)
   if(i===2&&j===3)pergolaApproach(objects)
+  if(i===-4&&j===-13)applyLibrary(objects)
   if(i===-9&&j===1)libraryLane(objects)
   if(i===14&&j===23)drurySite(objects)
   if((i===1||i===2)&&j===-1){
@@ -249,6 +254,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   applyRoofLevels(i,j,objects.b)
   for(const r of objects.b)applyOutbuilding(r)
   applyInstitution(i,j,objects.b)
+  applyPublicRoofs(i,j,objects.b)
   applyReconciliation(i,j,objects.b,false,objects.r)
   applyGarageRows(i,j,objects.b,objects.r)
   applyHipEnds(i,j,objects.b)
@@ -269,6 +275,8 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   applyFacets(i,j,objects.b)
   const cells=cellFacetPage(i,j)
   if(cells)applyFacets(i,j,objects.b,cells)
+  const extra=extraFacetPage(i,j)
+  if(extra)applyFacets(i,j,objects.b,extra)
   applySilos(i,j,objects.b)
   applyTanks(i,j,objects.b)
   if(i===0&&j===-1)grahamFront(objects)
@@ -284,6 +292,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
     registerMill(objects)
   }
   if(i===-1&&j===-5)replaceDepot(kawana,objects)
+  if(i===10&&j===15)registerRewa(objects)
   let mesh=null
   if(gradeData?.length){
     if(gradeData instanceof Int16Array)mesh=gradeData

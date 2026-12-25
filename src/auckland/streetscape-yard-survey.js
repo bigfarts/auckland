@@ -7,6 +7,7 @@ import {laneStamp,structureStamp} from './architecture-plan-stamp.js'
 import {sealDistance} from './road-footprint.js'
 
 const concrete=1,aggregate=2,tar=3
+const rockPier={plain:true,thickness:.457,fill:0x50493f,mortar:0xc2b8a3,joint:.094}
 // About thirteen horizontal courses over the screen, with flush
 // uprights. The angled white fence has level, pointed pickets.
 const louvres={pitch:.092,open:.257,flush:true}
@@ -254,6 +255,28 @@ const surveys=new Map([
       [9.636,19.674,13.513,19.605,'timber',1.228,0x998d75],
       [-.765,-9.89,14.249,-10.293,'timber',1.648,0x9f947e,{flush:true}]],
     garden:[[9.86,20.16,13.765,20.024,1.393,.778]]
+  }],
+  // The four doors open onto the same covered walk. Paired street
+  // views and the 2024 crest returns locate the open stone passages.
+  // The footpath is a separate mapped way. No dropped kerb here.
+  [3744017,{
+    sheet:[-8,-2],stamp:3115657200,road:44673207,gate:[5.016,-2.024],
+    clearance:[5.016,-2.024,5.016,-11,.47],walkTone:tar,walkway:1221420185,
+    approaches:[[[5.05,.78],5.016,-2.024,-4.29],
+      [[7.972,1.888],7.842,-1.993,-4.27],
+      [[16.964,1.898],16.977,-1.965,-4.248],
+      [[19.936,.786],19.862,-1.918,-4.242]],
+    walls:[[3.775,-2.052,4.366,-2.04,'basalt',.806,0x726a5c,rockPier],
+      [5.674,-2.016,7.131,-1.985,'basalt',.802,0x726a5c,rockPier],
+      [8.555,-1.978,9.012,-1.979,'basalt',.78,0x746957,rockPier],
+      [12.182,-1.982,12.652,-1.98,'basalt',.788,0x716859,rockPier],
+      [15.888,-1.973,16.332,-1.969,'basalt',.821,0x716859,rockPier],
+      [17.626,-1.954,19.176,-1.93,'basalt',.835,0x726a5c,rockPier],
+      [20.524,-1.91,21.021,-1.892,'basalt',.817,0x726a5c,rockPier]],
+    garden:[[-.619,-2.277,3.712,-2.209,.94,.785],
+      [9.611,-.906,11.724,-.977,1.014,.693],
+      [17.832,-1.074,19.055,-.989,1.557,.942],
+      [20.928,-1.326,23.235,-1.078,1.108,1.018]]
   }],
   // On the paired rows the pale end returns project beyond the
   // long grey walls. The hedge ends at each break in the paving.
@@ -562,7 +585,7 @@ export function surveyedYard(world,m,f){
     let {x:ax,z:az}=door
     for(const [u,w,half,slabs] of walk){
       const [bx,bz]=xy(u,w)
-      const path={ax,az,bx,bz,half,driveTone:concrete,observed:true,joined:true}
+      const path={ax,az,bx,bz,half,driveTone:q.walkTone??concrete,observed:true,joined:true}
       if(q.turf)path.maskOnly=true
       if(slabs)path.slabs=slabs
       paths.push(path)
@@ -574,12 +597,19 @@ export function surveyedYard(world,m,f){
   const gates=[]
   if(q.approaches)for(const [i,[,u,w,to,span,hinge,turns=[]]] of q.approaches.entries()){
     const half=.47
-    link(f.units[i].door,[...turns,[u,w],[u,to]].map(([v,d])=>[v,d,half]))
+    let end=[u,to]
+    if(q.walkway&&m.s.bermWay===q.road){
+      const walk=world.roadAt(...xy(...end),.85,r=>r.id===q.walkway&&r.k===12,true)
+      if(!walk)return
+      end=[(walk.x-x)*c+(walk.z-z)*s,(walk.x-x)*s-(walk.z-z)*c]
+    }
+    link(f.units[i].door,[...turns,[u,w],end].map(([v,d])=>[v,d,half]))
     if(i){
       const opening=run([u,w,u,w-9,half])
       if(!meetStreet(world,opening))return
       paths.push({...opening,drive:false,maskOnly:true})
     }
+    if(hinge==null)continue
     gates.push({...segment(u-span*.5,w,u+span*.5,w),crest:m.r[2]*.1+q.gateSpec.top,kind:'wall',
       col:q.gateSpec.wall,panel:{...q.gateSpec,hinge}})
   }

@@ -4,6 +4,7 @@ import {approachReader} from './streetscape-observations.js'
 import sheets from './streetscape-entrance-data.js'
 import lawns from './streetscape-entrance-lawns.js'
 import joins from './streetscape-entrance-joins.js'
+import {walkEnd} from './streetscape-walk-ends.js'
 import {crossingStamp} from './streetscape-vehicle-survey.js'
 import {trunkInPath} from './vegetation-measured.js'
 import {vehicleAccess,usableRoad} from './streetscape-verge.js'
@@ -67,7 +68,11 @@ export function walkReading(q){
 
 export function measuredWalk(w,q,blocked){
   const pick=walkReading(q)
-  if(!pick)return
+  if(!pick){
+    const end=walkEnd(w,q,walkSignature)
+    if(end)q.foot.walkEnd=end
+    return
+  }
   if(!pick.lawn)return fitWalk(w,q,pick.code,blocked)
   const stop=lawnStart(q)
   if(stop!==undefined)q.foot.lawnStart=stop

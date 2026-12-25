@@ -31,3 +31,15 @@ export function spanPlants(b,pot){
     if(before<b.crowns.length)b.crowns[before].bank=true
   }
 }
+
+export function villageAccess(m,x,z,r){
+  const port=spanSite(m.r)?.village?.port
+  if(!port)return false
+  const {o,axis:[c,t],posts}=port
+  const a=x-m.s.x-o[0],b=z-m.s.z-o[1]
+  const u=a*c+b*t,v=b*c-a*t
+  // The main foyer is behind the narrow glazed link. A walker can
+  // approach it from either side without clipping a square pier.
+  if(v>1.29-r||v< -13.2||u<-.45||u>11.2)return false
+  return !posts.some(([l,h])=>Math.max(Math.abs(u-l),Math.abs(v-h))<.416+r)
+}

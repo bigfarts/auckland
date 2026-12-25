@@ -21,6 +21,14 @@ export const constructionPeaks=[
 ]
 
 const spikes=[
+  // Manurewa Central, BB32_1000_1327. Each short registered peak sits
+  // on a classroom, a covered walk or one of the fabric shades. See
+  // the individual checks and retained trees in manurewa-central.md.
+  [12688,18326,17],[12674,18332,18],[12684,18341,18],[12653,18354,17],
+  [12616,18356,20],[12649,18357,17],[12645,18359,17],[12635,18363,17],
+  [12612,18364,30],[12630,18372,28],[12636,18373,24],[12644,18373,12],
+  [12617,18375,18],[12662,18376,18],[12657,18380,28],[12665,18380,18],
+  [12659,18383,28],[12667,18396,28],
   // 18 Kawana Street east parapet. No class 3–5 returns within one metre.
   [-576,-5440,55],
   // The Ko Awatea 2 parapet. All 126 elevated building returns within
@@ -78,7 +86,8 @@ for(const [x,z,h,dx=0,dz=0] of spikes.concat(parkPeaks,constructionPeaks)){
 
 export function falsePeak(t){
   return !t.tagged&&!t.reference&&!t.inferred&&
-    (t.h>=9||t.x>=2492&&t.x<2560&&t.z>=6826&&t.z<6863)&&
+    (t.h>=9||t.x>=12612&&t.x<12689&&t.z>=18326&&t.z<18397||
+      t.x>=2492&&t.x<2560&&t.z>=6826&&t.z<6863)&&
     (heights.get(cell(t.x,t.z))===Math.round(t.h*5)||conductorPeak(t))
 }
 

@@ -294,9 +294,14 @@ def resolve(site, source, index, controls):
             assert levels == 1 and kind == 1
             fit_result = fit_arrays(site, poly, xy, dem, h, learn)
         else:
-            fit_result = fit(site, poly, levels, xy, dem, h, learn,
-                             site.get("gables", {}).get(str(slot)),
-                             site.get("cross", {}).get(str(slot)))
+            # Terraces can follow a curved street. Their corners remain
+            # in the common tracing frame. Measure ridges within each
+            # roof's own rotated axes, keeping the group origin.
+            turn = site.get("turn", {}).get(str(slot), 0)
+            frame = dict(site, angle=site["angle"] + turn)
+            fit_result = fit(frame, poly, levels, xy, dem, h, learn,
+                              site.get("gables", {}).get(str(slot)),
+                              site.get("cross", {}).get(str(slot)))
         assert fit_result is not None, fid
         _, bottom, wall, peak, form, pitch, error = fit_result
         photo_points = xy[inner] + np.clip((h - dem)[inner, None], 0, 10) * site["lean"]

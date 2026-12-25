@@ -8,6 +8,8 @@ import {surveyCrowns} from './vegetation-classified.js'
 import {hash} from './world.js'
 import {absentSummits} from './vegetation-summits.js'
 import {returnedRows,returnedSpan} from './vegetation-inferred-plans.js'
+import {shapeHash} from './architecture-clearance.js'
+import {bermProfiles} from './streetscape-berm-survey.js'
 import {parkFans} from './vegetation-park-fans.js'
 
 // Where a measured centre covers a footway, put the stem on the verge
@@ -46,6 +48,19 @@ for(const t of parkFans){
   pages.get(index).push(t)
 }
 
+// A restored verge has room for a tree only after its lane,
+// side path and both kerb rings have passed registration.
+for(const [tile,[roads,,,,{span,stems}]] of Object.entries(bermProfiles)){
+  const [i,j]=tile.split('_').map(Number)
+  const index=page(i,j)
+  if(!pages.has(index))pages.set(index,[])
+  for(const [x,z,y,h,r,kind] of stems){
+    const key=hash(x,z,77671)
+    pages.get(index).push({x,z,y,h,rx:r,rz:r,kind,dx:0,dz:0,key,light:9+key%3,
+      recovered:true,direct:true,tagged:true,measuredTop:y+h,bermWay:roads[0][0],span})
+  }
+}
+
 // Cross sections of connected, low-branching crowns, registered against
 // the removed plan. Fit after existing stems and never move onto paving.
 for(const [inferredPlan,yaw,rows] of returnedRows)for(const [x,z,y,h,rx,rz,light,dx=0,dz=0] of rows){
@@ -80,6 +95,7 @@ export function recoverStems(b,pad,trees){
     if(!entries)continue
     for(const t of entries)if(t.x>=b.cx-r&&t.x<b.cx+r&&t.z>=b.cz-r&&t.z<b.cz+r&&
       (!t.inferredPlan||tile.retiredInference===t.inferredPlan)&&
+      (!t.bermWay||tile.bermWay===t.bermWay)&&
       (!t.pathID||tile.pathCrowns?.includes(t.pathID)))trees.push(t)
   }
 }
@@ -98,6 +114,16 @@ export function missingCanopies(i,j,count,view,original=view){
       // A palm along the south walk shares a packed base with the
       // broadleaf it replaces. A rebaked sheet will carry kind 7.
       if(t.kind!==4||view.getUint8(o+11)===7)return false
+    }
+    if(t.bermWay){
+      // The distant page lacks road vectors. Require the adjacent
+      // survey block in the original unmodified skyline instead.
+      const [n,bytes,first,num,digest]=t.span
+      const start=16+original.getUint32(8,true)*14
+      if(original.byteLength<start+8+16*n+bytes||original.getUint32(start,true)!==n||
+         original.getUint32(start+4,true)!==bytes)return false
+      const p=new Uint8Array(original.buffer,original.byteOffset+start+8,n*6)
+      return shapeHash(p,n,first,num)===digest
     }
     if(t.inferredPlan)return released??=returnedSpan(i,j,t.inferredPlan,original)
     return !t.pathID||pathCrownSpan(i,j,t.pathID,original.getUint32(8,true),original)

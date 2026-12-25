@@ -309,7 +309,8 @@ export function accessFinish(g,path,close){
   g.transform(tz,-tx,tx,tz,ax,az)
   g.fillStyle=colour(0)
   const start=path.slab?-half:drive?-.172:-.235
-  const stop=path.lawnStart??length+(path.slab?half:path.slot?.056:joined?half*.412:.16)
+  const extension=path.slab?half:path.slot?.056:joined?half*.412:path.walkEnd??.16
+  const stop=path.lawnStart??length+extension
   if(path.courtLane)clipApron(g,path.courtLane,ax,az,tx,tz,half,start,stop)
   // Join a surveyed gate and the wider mouth at the dropped kerb.
   // Extend the paint through the seal at constant width. The ramp

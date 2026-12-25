@@ -12,13 +12,17 @@ import {outlook} from '../../src/auckland/outlook-build.js'
 import {archived,owner} from './roof-halls-mesh.mjs'
 import {observations,rays} from './roof-compound-surface.mjs'
 
+import {extraFaces} from '../../src/auckland/architecture-extra-facets.js'
 import {cellFaces} from '../../src/auckland/architecture-cell-facets-data.js'
 import {readCellFaces} from '../../src/auckland/architecture-cell-facets.js'
 
 const [check,report,mode,source]=process.argv.slice(2)
-const cells=mode==='--cells'
-const packed=cells&&source?(await import(pathToFileURL(resolve(source)).href)).cellFaces:{...cellFaces}
-for(const key of Object.keys(cellFaces))delete cellFaces[key]
+const entries=mode==='--entries'
+const cells=mode==='--cells'||entries
+const target=entries?extraFaces:cellFaces
+const packed=cells&&source?(await import(pathToFileURL(resolve(source)).href))[entries?'entryFaces':'cellFaces']:{...target}
+for(const key of Object.keys(extraFaces))delete extraFaces[key]
+if(!entries)for(const key of Object.keys(cellFaces))delete cellFaces[key]
 const data=observations(check)
 const after=cells?Object.fromEntries(Object.entries(packed).map(([k,v])=>[k,readCellFaces(v)])):{...facetPages}
 const results={}
@@ -29,7 +33,7 @@ const rows=[]
 for(const version of ['prior','current']){
   if(!cells)for(const key of Object.keys(facetPages))delete facetPages[key]
   if(version==='current'){
-    if(cells)Object.assign(cellFaces,packed)
+    if(cells)Object.assign(target,packed)
     else Object.assign(facetPages,after)
   }
   const {world,get,area}=district()

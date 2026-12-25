@@ -20,6 +20,7 @@ import {drivewayEntry} from './architecture-driveways.js'
 import {courtyardEntry} from './architecture-courts.js'
 import {entryPositions} from './architecture-threshold.js'
 import {placement,placementEdge} from './architecture-placement.js'
+import {entranceModel} from './architecture-entry-facets.js'
 import {facadeModel} from './architecture-primary.js'
 import {localCharacter,characterPeriod,characterDetails} from './architecture-character.js'
 import {commercialUse} from './architecture-retail-use.js'
@@ -185,6 +186,7 @@ export function frontage(b,m,lines=undefined){
   let cache=layouts.get(b)
   if(!cache)layouts.set(b,cache=new Map())
   if(cache.has(m.id))return cache.get(m.id)
+  m=entranceModel(m)
   lines??=edges(corners(m.r[1],m.s))
   if(!lines.length)return null
   const region=b.region

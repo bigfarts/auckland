@@ -28,7 +28,7 @@ function dispatch(path,opts={}){
   return response
 }
 for(const path of ['index.html','public/assets/a.jpg','Auckland-data/transport.js','../src/app.js',
-  'https://elsewhere.test/auckland/src/main.js','src/map.css','src/scene.wasm','source-worker.js'])
+  'https://elsewhere.test/auckland/src/main.js','survey-data/coverage.json','survey-data/x_y.bin','survey-data/1_2.bin.txt','src/map.css','src/scene.wasm','source-worker.js'])
   assert.equal(dispatch(path),undefined)
 for(const options of [{method:'POST'},{mode:'navigate'},{headers:new Headers({Range:'bytes=0-3'})}])
   assert.equal(dispatch('src/app.js',options),undefined)
@@ -55,4 +55,7 @@ assert(results.every(r=>r.ok))
 assert.equal(peak,24)
 assert.equal(active,0)
 assert.equal(attempts.length,166)
+queue=[503,200]
+assert.equal((await dispatch('survey-data/-2_0.bin')).status,200)
+assert.equal(attempts.length,168)
 console.log('Module retries, URL scope, bounded queue and fallback responses passed')

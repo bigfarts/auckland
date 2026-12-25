@@ -11,6 +11,8 @@ import {profile} from './architecture-elevation.js'
 import {publicPlan} from './architecture-public-plan.js'
 import {publicShell} from './architecture-public-data.js'
 import {bays,notice,skin} from './architecture-public-bays.js'
+import {hubStair,hubWall} from './architecture-public-hub.js'
+import {supplyTank} from './architecture-fire-tank.js'
 import {applianceFront} from './architecture-public-station.js'
 import {stationEnvelope} from './architecture-public-station-roofs.js'
 import {field,sill,entry} from './architecture-public-foyer.js'
@@ -113,6 +115,7 @@ function frontage(b,m,p,e,low,i,roofHeight){
   let y=main?grade(p.door.t):clamp(0,bottom,Math.max(bottom,peak))
   const foot=Math.min(-.355,bottom-.434,y-.277)
   const bounds={left:l,right:r,base:foot,head:h,z:.007}
+  if(p.hub)return hubWall(b,p,e,i,foot,grade)
   if(p.branch==='remuera')return remueraSide(b,e,p,i,foot,h,low,bounds,grade)
   if(p.branch==='devonport'&&p.door)return devonportWall(b,m,e,p,i,foot,grade)
   if(p.branch==='birkenhead')return birkenheadWall(b,m,e,p,i,foot,grade)
@@ -197,6 +200,8 @@ export function publicBuilding(b,m,outline,lines,low){
   if(p.branch==='waitakere'&&lines.length===18)return waitakereLibrary(b,m,p,lines,outline)
   if(p.branch==='teatatu'&&lines.length===12)return peninsula(b,m,p,lines,low)
   if(id===3989897&&lines.length===12)return greyLynnStation(b,m,p,lines,low)
+  if(p.hub)hubStair(b)
+  if(p.fireTank)supplyTank(b)
   if(p.use==='station'&&stationEnvelope(b,m,p,lines,low,frontage))return true
   const holes=r[11]?.map(path=>corners(path,s))||[]
   const profileData=profile(m)

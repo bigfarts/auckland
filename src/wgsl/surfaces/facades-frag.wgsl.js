@@ -292,8 +292,29 @@ fn ribSlope(phase: f32, span: f32) -> f32 {
 }
 `
 
+export const corrugateAxis=`
+// Recover transverse slope only on resolved standard corrugations.
+// One 4.65 m scan has 61 waves. Integrating its native tangent slopes
+// gives 18.83 mm of relief. A common NZ profile is 17.5 mm deep.
+// getTangentFrame gives its two axes a shared scale, so the tile
+// aspect and normalScale otherwise reduce this to about 8.9 mm.
+fn corrugateAxis(tangent: vec3f, axis: vec3f, scale: f32, wave: vec2f, across: vec2f,
+                 span: f32, eye: f32, cosine: f32) -> vec3f {
+    let pitch = abs(dot(across, wave)) / max(1e-10f, dot(wave, wave));
+    let metric = 1f - smoothstep(0.002f, 0.006f, abs(pitch - 4.65f/61f));
+    // Retain the existing mip response for small waves or a view
+    // across the sheet low enough that one crest hides another.
+    let slope = abs(eye) / max(0.0001f, cosine);
+    let visible = (1f - smoothstep(0.7f, 1.25f, slope))
+        * (1f - smoothstep(0.09f, 0.32f, span));
+    let depth = 17.5f / 18.83f / max(scale, 0.01f);
+    return mix(tangent, axis * depth, metric * visible);
+}
+`
+
 export const archIron=`
 ${ribSlope}
+${corrugateAxis}
 @fragment
 fn main(stageData: FragmentInput) -> @location(0) vec4f {
     var fragmentColor: vec4f;
@@ -310,7 +331,8 @@ ${Shading.clearcoat}
     // The scan contains 61 cycles. Its U includes the measured spacing
     // when available. Anchor sheet edges and fasteners to actual crests.
     let phase = fragmentIn.vNormalMapUv.x * 61f;
-    let span = max(0.0001f, fwidth(phase));
+    let wave = vec2f(dpdx(phase), dpdy(phase));
+    let span = max(0.0001f, abs(wave.x) + abs(wave.y));
     let wide = ribMM > 0f;
     // The scan normal crosses zero 0.0217 cycles after the nominal
     // crest. A folded profile has its own analytic crest at phase zero.
@@ -339,6 +361,14 @@ ${Shading.clearcoat}
     tbn[1] *= faceDirection;
     let nonPerturbedNormal = normal;
     var mapN = textureSample(normalMapTexture, normalMapSampler, fragmentIn.vNormalMapUv).xyz * 2f - vec3(1f);
+    let viewDX = dpdx(fragmentIn.vViewPosition);
+    let viewDY = dpdy(fragmentIn.vViewPosition);
+    if (!wide && span < 0.32f) {
+        let across = tbn[0] * inverseSqrt(max(1e-8f, dot(tbn[0], tbn[0])));
+        let delta = vec2f(dot(viewDX, across), dot(viewDY, across));
+        tbn[0] = corrugateAxis(tbn[0], across, scene.normalScale.x, wave, delta, span,
+            dot(fragmentIn.vViewPosition, across), dot(fragmentIn.vViewPosition, normal));
+    }
     mapN = vec3f(mapN.xy * scene.normalScale, mapN.z);
     normal = normalize(tbn * mapN);
     if (folded) {
