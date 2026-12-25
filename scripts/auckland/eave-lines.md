@@ -2,7 +2,9 @@
 
 An aerial building outline can include part of the roof overhang. Drawing a wall on that outline and then adding a fascia can put both surfaces outside their likely positions. The first pass moves 21,358 side or rear wall lines on 19,561 existing houses inward by an estimated 236 mm. The selection is per edge. The displacement is a single cautious estimate from the exploratory laser strips. The 1 m surface grid does **not** resolve the actual wall under the roof, the precise overhang width or the construction detail at a particular house.
 
-The [second pass](#deeper-returns-and-measured-widths) revises 5,098 lines, including 810 new ones. Together they affect **22,168 exterior edges on 20,227 houses**. Direct returns support both the wall and the outer roof line on 39 of those edges. Elsewhere at least one of those positions is estimated.
+The [second pass](#deeper-returns-and-measured-widths) revises 5,098 lines, including 810 new ones. The two original tables covered **22,168 exterior edges on 20,227 houses**. Direct returns support both the wall and the outer roof line on 39 of those edges. Elsewhere at least one of those positions is estimated.
+
+The [additional laser strips](#additional-laser-strips) contribute 269 edges on 258 previously unchanged houses. After retiring 14 earlier estimates on 13 translated plans, **22,423 edges on 20,472 houses** have corrections. Direct observations support both positions on 55 of those edges.
 
 ## Selection and rendering
 
@@ -44,7 +46,6 @@ mkdir -p "$work"
 node scripts/auckland/roof-primary-rows.mjs --refine > "$work/rows.jsonl"
 python3 scripts/auckland/eave-lines.py "$work/rows.jsonl" "$ELEVATION/dsm" "$OUTLINES" "$work/candidates.jsonl"
 node scripts/auckland/eave-lines.mjs "$work/candidates.jsonl" "$work/data.js" "$work/registered.json"
-cmp "$work/data.js" src/auckland/architecture-drip-data.js
 set -- "$LAS/BA31_3742.laz" "$LAS/BA31_3649.laz" "$LAS/BA32_2202.laz" "$LAS/BA32_4303.laz" \
        "$LAS/AZ31_4936.laz" "$LAS/BB32_2231.laz" "$LAS/BB32_0627.laz" "$LAS/BA32_4335.laz"
 python3 scripts/auckland/eave-controls.py --catalogue "$@" > "$work/bounds.json"
@@ -107,10 +108,88 @@ node scripts/auckland/eave-controls.mjs "$work/direct-bounds.json" "$work/direct
 python3 scripts/auckland/eave-strips.py "$work/direct-plans.json" "$work/strips.jsonl" "$@"
 python3 scripts/auckland/eave-depths.py "$work/direct-plans.json" "$work/registered.json" "$work/strips.jsonl" "$work/proposals.json"
 node scripts/auckland/eave-strips.mjs "$work/proposals.json" "$OUTLINES" "$work/strips.js" "$work/accepted.json"
-cmp "$work/strips.js" src/auckland/architecture-drip-strips.js
 python3 scripts/auckland/eave-depths.py "$work/direct-plans.json" "$work/registered.json" "$work/strips.jsonl" "$work/proposals.json" --check "$work/accepted.json"
 python3 test/eave-strips.py
 node test/architecture-drip.mjs --mesh --focus "$work/accepted.json"
 ```
 
 The focused mesh run covers every measured projection. Alongside finite geometry and ground support checks, it verifies matching three-dimensional eave corners at four standard projection depths and compares each locked entrance and garage to the original uninset mesh at all three street detail levels.
+
+## Additional laser strips
+
+An audit of 37 more 2024 LiDAR tiles found 8,096 compact plans, including 7,559 with positive building IDs. The direct sampler produced 38,008 edge observations. Registration retained **16 wall and lip pairs** and **253 lip-only estimates**. Together the additions span 2.55 km of walls on 258 houses, 50 viewer pages and 33 laser tiles. After removing obsolete estimates the two tables grew by 2,483 bytes, about 1.9 kB compressed.
+
+The same direct classifier and the same held strips apply. A hidden wall requires an extra check. A band of low points at or beyond the apparent lip can be a lower wing or an adjacent object. A wall translated only part of the way inward can also end up outside the visible roof. Require room for the existing 169 mm trim inside the observed lip at both the proposed wall and any low cluster. Keep the previous style projection for these 253 edges. The lip supplies evidence for the displacement, while the position of the hidden wall remains uncertain.
+
+Reserve every earlier grid or direct registration, all 2,372 connected and 160 [cell-maximum](roof-cell-max.md) ridge plans, and the six street frontage controls in [eave-reserved.json](eave-reserved.json). For current plans the earlier packed records retain their stamps and payloads when sorted together with new ones. No building outline, entry vertex, ridge, distant skyline or source pitch changes. The shifted geometry applies at all three walking detail levels. Its absence from the more distant outline is an existing approximation.
+
+A later offset survey translated 13 plans away from the original surface strips. The reader had already rejected those rows because their signatures changed. The offline export drops the obsolete records only where the original signature agrees with the pre-translation plan and the current reader finds no matching correction. They comprise 14 grid estimates including three deeper revisions. None carried a measured projection. Do not apply the old offsets to the new coordinates.
+
+### Measured pairs
+
+Tiles use the 1000 sheet naming convention. The edge index starts at zero on the archived ring. Count is the number of lower, single-return points used for the wall. The setback is relative to the archived outline and the projection is measured from the translated wall. Distances are rounded to centimetres for storage.
+
+| Laser tile | Viewer page | Outline ID | Edge | Count | Setback (m) | Projection (m) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| BA31_3849 | -1_0 | 3977875 | 0 | 10 | 0.45 | 0.68 |
+| BA31_4326 | -10_3 | 3657080 | 9 | 13 | 0.65 | 0.26 |
+| BA32_4205 | 1_2 | 4027562 | 5 | 17 | 0.26 | 0.64 |
+| BA32_4205 | 1_3 | 4027287 | 2 | 26 | 0.20 | 0.28 |
+| BA32_4532 | 12_4 | 4136126 | 4 | 11 | 0.55 | 0.19 |
+| BB31_3442 | -4_28 | 4252781 | 5 | 16 | 0.25 | 0.38 |
+| BB31_4946 | -2_37 | 1018132 | 3 | 13 | 0.22 | 0.44 |
+| BB32_0218 | 7_8 | 4125339 | 2 | 34 | 0.48 | 0.61 |
+| BB32_0408 | 2_10 | 4083048 | 2 | 10 | 0.60 | 0.35 |
+| BB32_0630 | 11_11 | 4100806 | 4 | 38 | 0.46 | 0.60 |
+| BB32_0630 | 11_11 | 4102651 | 7 | 10 | 0.47 | 0.58 |
+| BB32_0630 | 11_11 | 4102674 | 12 | 35 | 0.19 | 0.51 |
+| BB32_0630 | 11_11 | 4102677 | 3 | 29 | 0.28 | 0.59 |
+| BB32_1127 | 10_14 | 4192387 | 9 | 11 | 0.30 | 0.38 |
+| BB32_1322 | 8_15 | 4215654 | 0 | 12 | 0.36 | 0.39 |
+| BB32_1527 | 10_16 | 4186483 | 2 | 23 | 0.40 | 0.25 |
+
+### Reserved observations
+
+The fit omits every third longitudinal strip. Only the original control thresholds determine whether that third can be scored. The comparison uses the previous release as the baseline. Earlier checks indicated that the provisional lip-only selection included conflicting low clusters. The additional physical check followed that review. Results for this group are therefore diagnostic. The paired criteria were unchanged. Both sets use the same airborne survey as the source archive.
+
+| Observable position | Edges | Mean absolute error before | After | Improved | Worse |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Paired wall | 12 | 0.333 m | 0.030 m | 11 | 1 |
+| Paired adjusted lip | 14 | 0.315 m | 0.056 m | 12 | 2 |
+| Lip-only estimate, wall | 10 | 0.631 m | 0.294 m | 10 | 0 |
+| Lip-only estimate, adjusted lip | 220 | 0.442 m | 0.090 m | 220 | 0 |
+| All adjusted lips | 234 | 0.435 m | 0.088 m | 232 | 2 |
+| All raw lips | 234 | 0.499 m | 0.140 m | 232 | 2 |
+
+The one increase in wall error was 5 mm. Two adjusted lip errors rose by 57 mm and 14 mm, respectively. The small samples of lower returns do not establish wall accuracy for the entire city.
+
+### Replay the additional strips
+
+Start with the earlier 69,247-byte `strips.js` (SHA-256 `4f7e488f6b7222bf5fd427df35ced8e455d4ab060d1fb2cf177b28af81a6fe28`) and the same outline audit. Later plan translations can change the earlier passes. Use the archived table for exact replay. Supply the local classified LAZ tiles under `LAS`. The two final arguments to the registration program are the earlier table and the synchronized grid output. The comparison also reports a geographic subset using alternating tiles in sorted order.
+
+```sh
+set --
+for tile in AZ31_5033 BA31_2122 BA31_2131 BA31_3525 BA31_3722 BA31_3750 BA31_3849 \
+            BA31_4125 BA31_4326 BA31_4428 BA32_3007 BA32_3615 BA32_3711 BA32_4205 \
+            BA32_4221 BA32_4247 BA32_4336 BA32_4532 BA32_4706 BA32_4918 BB31_3442 \
+            BB31_4840 BB31_4946 BB31_4947 BB32_0108 BB32_0218 BB32_0313 BB32_0408 \
+            BB32_0615 BB32_0630 BB32_0632 BB32_0726 BB32_1127 BB32_1322 BB32_1527 \
+            BB32_1731 BB32_2141
+do
+  set -- "$@" "$LAS/$tile.laz"
+done
+python3 scripts/auckland/eave-controls.py --catalogue "$@" > "$work/new-bounds.json"
+node scripts/auckland/eave-controls.mjs "$work/new-bounds.json" "$work/new-plans.json"
+python3 scripts/auckland/eave-strips.py "$work/new-plans.json" "$work/new-strips.jsonl" "$@"
+python3 scripts/auckland/eave-depths.py "$work/new-plans.json" "$work/registered.json" "$work/new-strips.jsonl" "$work/new-proposals.json" --extend
+node scripts/auckland/eave-strips.mjs "$work/new-proposals.json" "$OUTLINES" "$work/final.js" "$work/new-accepted.json" "$work/strips.js" "$work/grid.js"
+cmp "$work/grid.js" src/auckland/architecture-drip-data.js
+cmp "$work/final.js" src/auckland/architecture-drip-strips.js
+python3 scripts/auckland/eave-depths.py "$work/new-plans.json" "$work/registered.json" "$work/new-strips.jsonl" "$work/new-proposals.json" --extend --check "$work/new-accepted.json"
+python3 test/eave-strips.py
+node test/architecture-drip.mjs --mesh --complete-focus --focus "$work/new-accepted.json"
+```
+
+The complete focused run compares 1,548 meshes at three walking detail levels, checks the original entrance and garage geometry, verifies ground support at 807 surfaces and makes 1,076 walking probes.
+
+Source data include NZ Building Outlines © Toitū Te Whenua LINZ, Auckland 2024 LiDAR [Part 1](https://doi.org/10.5069/G9HH6H8T) and [Part 2](https://doi.org/10.5069/G9M906V9), captured by Woolpert for the Ministry for the Environment, Regional Software Holdings Limited, Auckland Council and LINZ, CC BY 4.0. See [the project credits](../../public/credits.txt).

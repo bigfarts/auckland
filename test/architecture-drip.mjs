@@ -44,8 +44,18 @@ const all=process.argv.includes('--all'),mesh=process.argv.includes('--mesh')
 const focus=process.argv.indexOf('--focus')
 const targeted=focus<0?null:JSON.parse(readFileSync(process.argv[focus+1]))
 const measured=targeted?.filter(q=>q[5])
-const examples=new Set(measured?.map(q=>q[1]))
-const pages=[...new Set(measured?measured.map(q=>q[0]):[...Object.keys(dripPages),...Object.keys(dripStrips)])]
+// By default focus on explicitly measured projections. Supplementary
+// runs can request every selected face, including lip-only estimates.
+const complete=process.argv.includes('--complete-focus')
+if(complete)assert(targeted,'--complete-focus needs --focus registrations.json')
+const selected=complete?targeted:measured
+const examples=new Set(selected?.map(q=>q[1]))
+const selectedFaces=new Map()
+if(complete)for(const [key,id,j,,depth,cover] of selected){
+  if(!selectedFaces.has(id))selectedFaces.set(id,[])
+  selectedFaces.get(id).push({key,j,depth,cover})
+}
+const pages=[...new Set(selected?selected.map(q=>q[0]):[...Object.keys(dripPages),...Object.keys(dripStrips)])]
 const stats={pages:0,plans:0,lines:0,meshes:0,thresholds:0,garages:0,walk:0,footings:0,pipes:0,measured:0}
 const {area,get,world}=district()
 const same=(a,b)=>a.x===b.x&&a.z===b.z&&a.u===b.u&&a.v===b.v
@@ -128,6 +138,12 @@ function compare(m,lines,mask){
     assert.equal(dripMask({...m,r:changed}),0)
   }
   const active=plan.sides,detail=dripRecord(m).detail
+  if(complete)for(const q of selectedFaces.get(id)){
+    assert.equal(s.i+'_'+s.j,q.key)
+    assert(mask&1<<q.j,'registered wall '+id+' '+q.j)
+    assert(Math.abs(detail[q.j].depth-q.depth)<1e-7)
+    assert(Math.abs((detail[q.j].cover??0)-(q.cover??0))<1e-7)
+  }
   const first=lines.findIndex((_,i)=>mask&1<<i)
   assert.equal(serviceFree(lines,{front:lines[first]},1<<first),0)
   for(const e of [f.front,f.wing?.front])if(e)assert(active.some(q=>same(e,q)))
@@ -240,4 +256,8 @@ for(const [i,key] of pages.entries()){
 assert(stats.plans&&stats.lines>=stats.plans&&stats.walk===4*stats.lines)
 if(mesh)assert(stats.pipes&&stats.footings===3*stats.lines)
 if(measured)assert.equal(stats.measured,measured.length)
+if(complete){
+  assert.equal(stats.plans,examples.size)
+  assert.equal(stats.lines,targeted.length)
+}
 console.log(stats)

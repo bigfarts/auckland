@@ -4,11 +4,17 @@ import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
 import {join} from 'node:path'
+import {pathToFileURL} from 'node:url'
 import {district} from '../../test/district.mjs'
 import {pathBounds,within} from '../../src/auckland/world.js'
 import {dripStrips} from '../../src/auckland/architecture-drip-strips.js'
 import {dripRecord,innerWalls,serviceFree,joinReturns,dripInset} from '../../src/auckland/architecture-dripline.js'
-import {pitchStamp} from '../../src/auckland/architecture-hips.js'
+import {placement} from '../../src/auckland/architecture-placement.js'
+import {offsetPage} from '../../src/auckland/architecture-infill.js'
+import {cellPages} from '../../src/auckland/architecture-cell-data.js'
+import {connectedPages} from '../../src/auckland/architecture-connected-data.js'
+import {dripPages} from '../../src/auckland/architecture-drip-data.js'
+import {pitchStamp,decodePitches} from '../../src/auckland/architecture-hips.js'
 import {frontage} from '../../src/auckland/architecture-front.js'
 import {schoolBuilding} from '../../src/auckland/architecture-schools.js'
 import {shelter} from '../../src/auckland/architecture-overhang.js'
@@ -19,10 +25,56 @@ import {recoverRoof} from '../../src/auckland/architecture-recovery.js'
 import {corners,edges,eaveCorners} from '../../src/auckland/roofs.js'
 import {clearance,verify,protectedPlan} from './eave-site.mjs'
 
-const [file,outlines,output,report]=process.argv.slice(2)
+// Copy each earlier record byte for byte except for its delta-coded
+// ID. A new ID can sort between two old ones on the same survey page.
+function priorRecords(source,details){
+  const data=Buffer.from(source,'base64'),rows=[]
+  let k=0,id=0
+  function read(){
+    let n=0,b,shift=0
+    do{
+      b=data.readUInt8(k++)
+      n|=(b&127)<<shift
+      shift+=7
+    }while(b&128)
+    return n
+  }
+  while(k<data.length){
+    id+=read()
+    const start=k
+    k+=4
+    const mask=read()
+    if(details)for(let j=0;j<20;j++)if(mask&1<<j){
+      if(data.readUInt8(k++)&128)k++
+    }
+    rows.push({id,payload:data.subarray(start,k)})
+  }
+  assert.equal(k,data.length)
+  return rows
+}
+
+// The optional prior table extends an earlier direct pass. A final
+// argument requests a synchronized export of the grid table as well.
+const [file,outlines,output,report,prior,gridOutput]=process.argv.slice(2)
 const reserved=new Set()
 for(const name of ['bad','empty']){
   for(const [,[id]] of JSON.parse(readFileSync(join(outlines,name+'.json'))))reserved.add(id)
+}
+const baseline=new Map()
+const previous=prior?{...(await import(pathToFileURL(prior))).dripStrips}:{}
+if(prior){
+  assert(Object.keys(previous).length)
+  for(const [key,source] of Object.entries(previous)){
+    const rows=priorRecords(source,true)
+    assert.equal(pack(rows),source)
+    baseline.set(key,rows)
+    for(const {id} of rows)reserved.add(id)
+  }
+  for(const data of Object.values(dripPages))for(const {id} of priorRecords(data,false))reserved.add(id)
+  for(const pages of [connectedPages,cellPages])for(const source of Object.values(pages)){
+    for(const id of decodePitches(source,true).keys())reserved.add(id)
+  }
+  for(const id of JSON.parse(readFileSync(new URL('./eave-reserved.json',import.meta.url))))reserved.add(id)
 }
 const groups=new Map()
 for(const [key,id,j,stamp,kind,depth,cover] of JSON.parse(readFileSync(file))){
@@ -33,6 +85,7 @@ for(const [key,id,j,stamp,kind,depth,cover] of JSON.parse(readFileSync(file))){
   page.get(id).push({j,stamp,kind,depth,cover:cover??undefined})
 }
 for(const k in dripStrips)delete dripStrips[k]
+Object.assign(dripStrips,previous)
 const {world,area,get}=district()
 const stats={pages:0,plans:0,newPlans:0,newEdges:0,grid:0,lip:0,pair:0,width:0},log=[]
 
@@ -64,9 +117,10 @@ function pack(rows){
     bytes.push(n)
   }
   let previous=0
-  for(const {id,stamp,detail} of rows.sort((a,b)=>a.id-b.id)){
+  for(const {id,stamp,detail,payload} of rows.sort((a,b)=>a.id-b.id)){
     uint(id-previous)
     previous=id
+    if(payload){bytes.push(...payload);continue}
     for(let i=0;i<32;i+=8)bytes.push(stamp>>i&255)
     const mask=detail.reduce((n,q,j)=>q?n|1<<j:n,0)
     uint(mask)
@@ -131,7 +185,7 @@ for(const [key,page] of groups){
   }
   if(!entries.length)continue
   stats.pages++
-  dripStrips[key]=pack(entries)
+  dripStrips[key]=pack(entries.concat(baseline.get(key)||[]))
   const clone={...s}
   for(const {id,mask,detail} of entries){
     const observed=dripRecord({s:clone,id,r:atlas.get(id)})
@@ -143,6 +197,40 @@ for(const [key,page] of groups){
   }
   if(stats.pages%100===0)console.error(stats.pages,stats.plans)
 }
+if(gridOutput){
+  // A newer measured translation invalidates height strips in the old
+  // frame. Only prune when we can match the earlier plan exactly and the
+  // street reader already ignores it. Never move an old setback with it.
+  assert(prior)
+  const retired=new Set()
+  for(const key of new Set([...Object.keys(dripPages),...Object.keys(dripStrips)])){
+    const offsets=offsetPage(...key.split('_').map(Number))
+    if(!offsets)continue
+    let atlas
+    for(const page of [dripPages,dripStrips]){
+      if(!page[key])continue
+      const records=priorRecords(page[key],page===dripStrips)
+      const keep=records.filter(({id,payload})=>{
+        if(!offsets.byId.has(id))return true
+        const s=get(key)
+        atlas??=new Map(s.b.map(r=>[r[0],r]))
+        const r=atlas.get(id),moved=r&&placement(r)
+        if(!moved||pitchStamp(r)===payload.readUInt32LE())return true
+        assert.equal(pitchStamp(moved.r),payload.readUInt32LE())
+        assert(!dripRecord({s,r,id}))
+        retired.add(id)
+        return false
+      })
+      if(!keep.length)delete page[key]
+      else if(keep.length!==records.length)page[key]=pack(keep)
+    }
+  }
+  console.log('Retired estimates on translated plans',retired.size)
+  const grid=['// Estimated wall returns from 2024 surface transitions. See eave-lines.md.',
+    'export const dripPages={',...Object.keys(dripPages).sort().map(k=>'  "'+k+'":"'+dripPages[k]+'",'),'}',''].join('\n')
+  writeFileSync(gridOutput,grid)
+}
+
 const js=['// Inward surface transitions and classified laser strips. See eave-lines.md.',
   'export const dripStrips={',...Object.keys(dripStrips).sort().map(k=>'  "'+k+'":"'+dripStrips[k]+'",'),'}',''].join('\n')
 console.log({...stats,bytes:js.length,gzip:gzipSync(js).length})

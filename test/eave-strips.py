@@ -36,6 +36,15 @@ assert depths.direct([lip, None], 0.209, 0.236)[0] == "width"
 assert not depths.direct([None, wall], 0.209, 0.236)
 assert not depths.direct([lip, [-0.12, *wall[1:]]], 0.209, 0.236)
 
+# A lower return beyond the high line may belong to a different
+# projection. Require room for the trim both at the proposed face and
+# at any low cluster, even if the wall observation is too sparse to fit.
+assert depths.credible_projection([[-0.2], None], 0.4)
+assert depths.credible_projection([[-0.2], [-0.38]], 0.4)
+assert not depths.credible_projection([[-0.2], [-0.31]], 0.4)
+assert not depths.credible_projection([[-0.2], [0.23]], 0.4)
+assert not depths.credible_projection([[-0.28], None], 0.4)
+
 # Alter every return in the reserved third. Re-fitting must give the
 # original result even though the validation observations have moved.
 n = max(5, int(np.ceil((width - 1.04) / 0.88)))

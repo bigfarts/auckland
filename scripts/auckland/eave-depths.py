@@ -72,7 +72,18 @@ def direct(fit, over, prior):
         return "lip", side, None
 
 
-def select(index, primary, readings):
+def credible_projection(fit, depth):
+    # Even if the wall classifier found too few points for a measurement,
+    # a low cluster outside the apparent lip can be a lower roof or
+    # projecting room. Avoid translating this wall. The proposed face
+    # itself also needs room for the existing trim reserve under the lip.
+    lip, wall = fit
+    if not lip or lip[0] + depth < 0.169:
+        return False
+    return not wall or wall[0] <= lip[0] - 0.169
+
+
+def select(index, primary, readings, extend=False):
     proposals = {}
     offsets = {}
     for key, fid, j, *p in primary:
@@ -84,6 +95,8 @@ def select(index, primary, readings):
     for tile, fid, j, stamp, over, fit, *_ in readings:
         result = direct(fit, over, offsets.get((fid, j), 0))
         if result:
+            if extend and result[0] == "lip" and not credible_projection(fit, result[1]):
+                continue
             proposals[fid, j] = [keys[fid], fid, j, stamp, *result]
     return sorted(proposals.values())
 
@@ -154,13 +167,21 @@ if __name__ == "__main__":
     for k in ("plans", "primary", "observations", "proposals"):
         parser.add_argument(k, type=Path)
     parser.add_argument("--check", type=Path)
+    parser.add_argument("--extend", action="store_true",
+                        help="Evaluate new tiles independently of the earlier grid estimates")
     args = parser.parse_args()
     readings = list(map(json.loads, args.observations.open()))
     if args.check:
+        if args.extend:
+            # Report a consistent geographic subset alongside all pages.
+            proof = set(sorted(json.loads(args.plans.read_text()))[1::2])
         inspect(readings, json.loads(args.check.read_text()))
     else:
         result = select(
-            json.loads(args.plans.read_text()), json.loads(args.primary.read_text()), readings
+            json.loads(args.plans.read_text()),
+            [] if args.extend else json.loads(args.primary.read_text()),
+            readings,
+            args.extend,
         )
         print(Counter(row[4] for row in result))
         args.proposals.write_text(json.dumps(result, separators=(",", ":")))
