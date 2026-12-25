@@ -56,7 +56,9 @@ function priorRecords(source,details){
 
 // The optional prior table extends an earlier direct pass. A final
 // argument requests a synchronized export of the grid table as well.
-const [file,outlines,output,report,prior,gridOutput]=process.argv.slice(2)
+const refine=process.argv.includes('--refine')
+const [file,outlines,output,report,prior,gridOutput]=process.argv.slice(2).filter(q=>q!=='--refine')
+if(refine)assert(prior&&gridOutput,'refinement requires the earlier strip table and a grid check')
 const reserved=new Set()
 for(const name of ['bad','empty']){
   for(const [,[id]] of JSON.parse(readFileSync(join(outlines,name+'.json'))))reserved.add(id)
@@ -71,7 +73,9 @@ if(prior){
     baseline.set(key,rows)
     for(const {id} of rows)reserved.add(id)
   }
-  for(const data of Object.values(dripPages))for(const {id} of priorRecords(data,false))reserved.add(id)
+  // Only plans without earlier direct returns may be refined. Retain
+  // their existing grid lines in the fit and test the entire ring.
+  if(!refine)for(const data of Object.values(dripPages))for(const {id} of priorRecords(data,false))reserved.add(id)
   for(const pages of [connectedPages,cellPages,opposedPages])for(const source of Object.values(pages)){
     for(const id of decodePitches(source,true).keys())reserved.add(id)
   }
@@ -156,6 +160,7 @@ for(const [key,page] of groups){
     let mask=old
     for(const q of rows){
       const bit=1<<q.j
+      if(refine&&(old&bit)&&q.kind==='lip'&&q.depth<=dripInset+.071)continue
       if(q.j>=lines.length||q.stamp!==stamp&&!(q.kind==='grid'&&old&bit))continue
       if(serviceFree(lines,f,bit)!==bit||!clearance(world,m,lines,q.j))continue
       detail[q.j]=q

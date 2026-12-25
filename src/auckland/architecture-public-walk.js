@@ -1,3 +1,4 @@
+import {kowhaiFloor} from './architecture-kowhai-plan.js'
 import {verandaLevel} from './architecture-ridge-plan.js'
 import {platformFloor} from './architecture-bandstands-plan.js'
 import {atSavage,savageFloor,savageBlocked} from './savage-plan.js'
@@ -150,7 +151,7 @@ export function porticoArcade(id,x,z,r=.218){
   return v>a.back+r&&Math.abs(u)<2.238-r
 }
 export function publicFloor(x,z,world,h=null){
-  const platform=platformFloor(x,z,world)??verandaLevel(x,z,world)??hubFloor(x,z,world)
+  const platform=kowhaiFloor(x,z,world)??platformFloor(x,z,world)??verandaLevel(x,z,world)??hubFloor(x,z,world)
   if(platform!=null)return platform
   if(nearMatthew(x,z)){
     const tread=matthewFloor(x,z)

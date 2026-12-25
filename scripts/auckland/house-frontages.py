@@ -117,6 +117,8 @@ def fit(row, points, perimeter=None):
     sub = points[np.sum((points[:,:2]-[x,z])**2, axis=1) < 30**2]
     u, w = ((sub[:,:2]-[x,z]) @ A).T
     y = sub[:,2]-row['datum']
+    if row.get('patio'):
+        importlib.import_module('patio-echoes').verify(row, sub, u, w, y)
     # Open shade roofs can be too light for the building-only class.
     # Confirm broad support in the exposed area, including unclassified
     # first returns. Keep low returns in those classes in the denominator.
@@ -328,6 +330,39 @@ def check_windows(row, photos, wings):
               for i in frames]
         assert all(mm) and np.ptp(mm) <= .009 and 5*round(200*np.median(mm)) == q['mm']
 
+    for fixture in row.get('service', []):
+        if 'box' not in fixture:
+            continue
+        i, frames = fixture['face'], fixture['frames']
+        wall = segment(row['path'][i], row['path'][(i+1) % len(row['path'])], i, frames)
+        x, width, bottom, top, depth = fixture['box']
+        seam = fixture['seam']
+        assert len(set(frames)) >= 2
+        # On a narrow domestic service cabinet, the upper slot and the
+        # joint between the two panels cast shadows across the whole front.
+        for frame in frames:
+            def strip(t, below, above, half, offset):
+                wall[11] = -offset
+                field = samples.plane(wall, [x-half,x+half,t-below,t+above], 150)
+                patch = samples.view(sequence['frames'][str(frame)], field, [photos])
+                return np.median(patch.mean(axis=2), axis=1)
+            slot = strip(top, .113, -.021, width*.26, depth)
+            split = strip(top, .61, -.468, width*.26, depth)
+            base = strip(bottom, .075, .075, width*.26, depth)
+            join = strip(seam, .065, .065, .31, .024)
+            assert min(np.ptp(slot), np.ptp(split)) > 39
+            assert np.ptp(base) > 20 and np.ptp(join) > 29
+    # The wing is only visible through one gap in nearby foliage.
+    # Two disjoint patches in that frame can establish a repeat,
+    # never a verified colour or complete aperture.
+    for face, frame, pitch, fields in row.get('siding', []):
+        a, b = row['path'][face], row['path'][(face+1) % len(row['path'])]
+        wall = segment(a, b, face, [frame])
+        assert len(fields) >= 2 and fields[0][1] < fields[1][0]
+        mm = [samples.cycle(samples.view(sequence['frames'][str(frame)],
+                            samples.plane(wall, box, 100), [photos]), 'w', 100)
+              for box in fields]
+        assert all(mm) and np.ptp(mm) <= .009 and 5*round(200*np.median(mm)) == pitch
     # A new lower wing can hide the old wall. Require its own sampled
     # surface at the new plan, even when an upper plane has similar paint.
     for field in row.get('fieldChecks', []):
@@ -433,7 +468,8 @@ def main():
                     rgb = np.median(image[y:v,x:u,::-1],axis=(0,1))
                     assert np.max(abs(rgb-[r,g,b])) <= 1
             centre = np.rint(row['base'][:2])
-            pieces = [samples(path,centre,np.eye(2),optional=True) for path in args.las]
+            pieces = [samples(path,centre,np.eye(2),optional=True,pulses=bool(row.get('patio')))
+                      for path in args.las]
             if not any(len(p) for p in pieces):
                 raise ValueError(f"No survey tile intersects building {row['id']}")
             cloud = np.concatenate(pieces)

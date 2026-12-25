@@ -23,7 +23,7 @@ export function apartmentSite(site){
   for(const u of units){
     const {id,base,eave,peak,trace,tiers,walks,tone,levels}=u
     const h=Math.round(base*10),height=y=>Math.round(y*10)-h
-    u.record=JSON.stringify([id,ring(trace),h,height(eave),height(peak),tone,3,levels,0,
+    u.record=JSON.stringify([id,ring(trace),h,height(eave),height(peak),tone,u.kind??3,levels,0,
       u.parent?'':u.name??name,tiers.map(([y,r])=>[height(y),ring(r)]),[]])
     const pads=walks.map(path=>{
       aprons.push([id,-1,ring([...path,path[0]]),[]])

@@ -1,3 +1,4 @@
+import {gardens} from './architecture-kowhai-plan.js'
 // A historical page can contain the old mass even when the current
 // walking sheet has a different outline, building class or fitted roof.
 // Register one exact span per building, regardless of how many of those
@@ -161,7 +162,10 @@ export function registeredBuildings(i,j,p,n,size,prior){
     if(i===10&&j===15)return applyRanges(schoolSpans,i,j,p,n,size,groups,true,true)
     if(i===-1&&j===0)return applyRanges(domusSpans,i,j,p,n,size,groups,true,true)
     if(i===1&&j===-6)return applyRanges(loxley.spans,i,j,p,n,size,groups,true,true)
-    if(i===0&&j===-6)return applyRanges(northbridge.spans,i,j,p,n,size,groups,true,true)
+    if(i===0&&j===-6){
+      const village=applyRanges(northbridge.spans,i,j,p,n,size,groups,true,true)
+      return village===groups?groups:applyRanges(gardens.spans,i,j,p,n,size,village,true,true)
+    }
     return groups
   }
   const full=applyRanges(nathanSpans,i,j,p,n,size,rest,true)

@@ -49,6 +49,23 @@ for(const p of plans){
   assert.deepEqual(finish.map(o=>o.centre.material),left?['batten']:['batten','batten'])
   assert.deepEqual(finish.map(o=>Math.round(1000*o.centre.wallCourse)),left?[110]:[110,115])
   const line=edges(corners(m.r[1],m.s))
+  // Check actual emitted vertices. A dark upper slot, seal and lower
+  // lid must stay on the measured directed wall and clear the nearest
+  // window when the rounded plan changes.
+  const service=p.sections.elevation.faces[0].service
+  const [station,width,base,head,depth]=service.box
+  const paint=data.parts.find(q=>q.id==='paint').p
+  const vertex=(along,y,out)=>{
+    const e=line[0]
+    const x=e.x+e.nz*along+e.nx*out-yard.ox,z=e.z-e.nx*along+e.nz*out-yard.oz
+    const h=p.r[2]*.1+y
+    for(let i=0;i<paint.length;i+=3)
+      if(Math.abs(paint[i]-x)<.002&&Math.abs(paint[i+1]-h)<.002&&Math.abs(paint[i+2]-z)<.002)return true
+    return false
+  }
+  assert(vertex(station-width*.5+.021,head-.083,depth+.005))
+  assert(vertex(station-width*.5+.015,head-.552,depth+.017))
+  assert(vertex(station-width*.5+.006,base+.011,depth))
   const q=frontagePlan(yard,m),f=q.f
   assert(f.door&&!f.garage&&!f.wing&&!f.units)
   const stairs=stepPlan(world,m,f)
@@ -96,3 +113,57 @@ for(const p of plans){
 console.log('Surveyed side walls',stats)
 assert.equal(stats.routes,12)
 assert(stats.rise<.19&&stats.clearance>2.26&&Number.isFinite(stats.clearance))
+
+// A later canopy shades a private split-level deck. The wall lies
+// behind it. The upper openings are estimates from a single angle.
+const deck=plans.find(p=>p.sections.patio)
+assert.equal(deck.id,3744333)
+const [x,z,c,s]=deck.sections.base,datum=deck.r[2]*.1
+const point=(u,w)=>[x+c*u+s*w,z+s*u-c*w]
+const at=(u,w)=>toVilla(...point(u,w))
+const marked=data.gardenSteps.filter(q=>q.elevated)
+assert.equal(marked.length,2)
+const metrics={routes:0,samples:0,rise:0}
+for(const [a,b] of [[[9.1,4.13],[13.81,4.13]],[[9.1,4.81],[13.81,4.81]],
+                    [[11.97,4.16],[11.97,7.68]],[[13.37,4.16],[13.37,7.68]]]){
+  for(const [start,end] of [[a,b],[b,a]]){
+    let prior,last
+    for(let i=0;i<=180;i++){
+      const [U,W]=start.map((q,j)=>q+(end[j]-q)*i/180)
+      const [g,h]=point(U,W),[u,w]=toVilla(g,h)
+      const level=app.floor(u,w,prior)
+      const floor=app.gardenSteps.elevatedAt(g,h)
+      assert(Math.abs(level+home.alt-floor)<.003)
+      if(U<10.09)assert(Math.abs(floor-datum-1.662)<.003)
+      if(U>11.42)assert(Math.abs(floor-datum-2.554)<.003)
+      app.obstacles.set(Math.floor(g/12)*65536+Math.floor(h/12),obstacles)
+      if(last){
+        camera.position.set(last[0],prior+1.67,last[1])
+        assert(!app.blocked(u,w,prior),'Blocked on fitted deck '+[U,W])
+        metrics.rise=Math.max(metrics.rise,Math.abs(level-prior))
+      }
+      metrics.samples++
+      prior=level
+      last=[u,w]
+    }
+    metrics.routes++
+  }
+}
+assert(metrics.rise>.175&&metrics.rise<.18)
+const h=datum+2.554-home.alt
+const [u,w]=at(13.76,4.12)
+camera.position.set(u,h+1.67,w)
+assert(app.blocked(...at(14.297,4.12),h),'Privacy screen')
+assert(app.blocked(...at(10.1,6.14),h),'Wall behind patio')
+assert(app.blocked(...at(13.76,2.81),h),'Missing drop to grade')
+assert(app.blocked(u,w,world.terrain(...point(13.76,4.12))-home.alt),'Climb onto raised deck')
+// Unrelated garden steps, even if just as tall, do not relax the
+// ordinary ground rule or persist after the registered group unloads.
+const unrelated=marked.map(q=>({...q,elevated:false}))
+app.gardenSteps.rebuild([{gardenSteps:unrelated}])
+assert(app.blocked(u,w,h))
+assert(!Number.isFinite(app.gardenSteps.elevatedAt(...point(13.76,4.12))))
+app.gardenSteps.rebuild([{gardenSteps:unrelated.concat(marked)}])
+assert(!app.blocked(u,w,h))
+assert(app.blocked(...at(14.297,4.12),h))
+console.log('Surveyed private deck',metrics)

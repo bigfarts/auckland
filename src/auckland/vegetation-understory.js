@@ -478,7 +478,11 @@ function banks(site,islands){
       if(x>12606&&x<12726&&z>18312&&z<18424&&rewaPlayingSurface(world,x,z))continue
       // Keep incidental return estimates out of the established plants
       // already resolved for a garden. Wild banks still grow together.
-      const placed=place(site,form,x,z,h,r,{light,margin:deep?r*.65:r*.91,exclusive:!deep})
+      // A low return in a residential cell can seed plants several
+      // metres from its sample. Respect the same measured pavement at
+      // the actual root as the garden planner does.
+      const seed=zone===16?gardenPlant:place
+      const placed=seed(site,form,x,z,h,r,{light,margin:deep?r*.65:r*.91,exclusive:!deep})
       if(placed&&!deep&&form==='shrub')openRoot(site,b.crowns.at(-1),x,z)
       if(!placed||!deep||!b.quality)continue
       const extra=cut?3:rnd()<.624?1:2
@@ -486,7 +490,7 @@ function banks(site,islands){
         const a=rnd(0,6.283),d=r*rnd(.68,1.286)
         const type=rnd()<.67?'sedge':cut||form==='scrub'?'flax':'scrub'
         const nh=rnd(.327,.948)
-        place(site,type,x+Math.cos(a)*d,z+Math.sin(a)*d,nh,nh*shape[type],{light:light+.313})
+        seed(site,type,x+Math.cos(a)*d,z+Math.sin(a)*d,nh,nh*shape[type],{light:light+.313})
       }
     }
   }

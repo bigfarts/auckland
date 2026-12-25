@@ -6,6 +6,7 @@ export class GardenSteps{
   rebuild(groups){
     const cells=this.cells
     cells.clear()
+    this.elevated=false
     for(const g of groups){
       if(!g.gardenSteps)continue
       for(const p of g.gardenSteps){
@@ -17,15 +18,20 @@ export class GardenSteps{
             const k=i*65536+j
             if(!cells.has(k))cells.set(k,[])
             cells.get(k).push(p)
+            if(p.elevated)this.elevated=true
           }
       }
     }
   }
-  at(x,z,schoolGrade=null){
+  elevatedAt(x,z){
+    return this.elevated?this.at(x,z,null,true):-Infinity
+  }
+  at(x,z,schoolGrade=null,elevated=false){
     const cell=this.cells.get(Math.floor(x/12)*65536+Math.floor(z/12))
     let h=-Infinity
     if(!cell)return h
     for(const p of cell){
+      if(elevated&&!p.elevated)continue
       const u=x-p.x,v=z-p.z
       const side=u*p.tz-v*p.tx
       if(schoolGrade!=null){

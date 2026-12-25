@@ -3,7 +3,7 @@
 // in metres above the building datum.
 import {shade} from '../mesh.js'
 import {veneerUV} from './architecture-veneer.js'
-import {lining} from './architecture-panelling.js'
+import {bead,lining} from './architecture-panelling.js'
 import {roomCoordinates} from './architecture-rooms.js'
 import {knots} from './architecture-wing-math.js'
 import {rectangle,reveal,leaf} from './architecture-band-joinery.js'
@@ -295,12 +295,50 @@ export function wingPiers(b,section,roof,base,paint,elevation){
 }
 
 // Shared between a full-height run and a shorter one over a lower roof.
-export function drainpipe(b,tint,x,low,high,turn,reach){
+export function drainpipe(b,tint,x,low,high,turn,reach,end=x){
   b.pipe([x,low,.105],[x,turn,.105],.046,tint,'paint',.046,7)
-  b.pipe([x,turn-.009,.105],[x,high,reach],.049,tint,'paint',.049,7)
+  b.pipe([x,turn-.009,.105],[end,high,reach],.049,tint,'paint',.049,7)
   if(!b.level)for(let y=high-.52;y>low+.19;y-=2.22){
     b.box(x,y,.052,.102,.054,.086,shade(tint,.62))
     b.pipe([x,y-.021,.105],[x,y+.021,.105],.056,shade(tint,.78),'paint',.056,8)
+  }
+}
+
+// Visible service cabinets and pipes use the measured station on the
+// directed wall. Their clearances are checked against both the surveyed
+// openings and the less certain sashes before the plan is registered.
+export function wallService(b,p,service,o,grade){
+  if(b.level===2)return
+  const {box,drain,seam,sconces}=service
+  const finish=shade(p.trim,.933)
+  bead(b,o+.028,-o-.028,seam-.016,seam+.016,.004,.036,shade(finish,.75))
+  bead(b,o+.028,-o-.028,seam+.001,seam+.015,.024,.044,finish)
+  if(drain){
+    const [at,kick,reach,h,turn=0]=drain
+    drainpipe(b,finish,o+at,grade(o+at,.11)-.12,h,kick,reach,o+at+turn)
+  }
+  if(box){
+    const [at,width,a,h,d]=box
+    const x=o+at,l=x-width*.5,r=x+width*.5,y=h-.538
+    const body=shade(finish,.892)
+    bead(b,l,r,a,h,.004,d-.021,body)
+    bead(b,l+.006,r-.006,a+.011,y-.017,d-.022,d,finish)
+    bead(b,l+.006,r-.006,y+.014,h-.008,d-.022,d,finish)
+    bead(b,l-.004,r+.004,h-.014,h+.007,.013,d+.019,finish)
+    if(!b.level){
+      bead(b,l+.015,r-.013,y-.014,y+.003,d-.023,d+.017,shade(body,.426))
+      bead(b,l+.021,r-.024,h-.083,h-.058,d,d+.005,0x555753)
+      for(const dy of [.038,.059,.08])bead(b,l+.031,r-.032,y+dy,y+dy+.009,d,d+.005,shade(body,.71))
+      bead(b,r-.047,r-.023,y+.143,y+.176,d,d+.014,0x777875)
+    }
+  }
+  if(sconces){
+    const [l,r,y]=sconces
+    for(const at of [l,r]){
+      const x=o+at
+      bead(b,x-.063,x+.063,y-.042,y+.042,0,.093,0x565550)
+      if(!b.level)bead(b,x-.056,x+.056,y-.046,y-.034,.019,.089,0xd6d5ca)
+    }
   }
 }
 

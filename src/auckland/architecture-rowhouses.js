@@ -95,9 +95,14 @@ export function addressRow(world,m,f,lines,addresses){
   // only if every door and any existing vehicle entrance fit as a group.
   if(site?.homes&&parallel&&!observed&&fitRow(world,m,f,lines,site.homes,'parcel'))return
   if(e.w<8.3)return
-  if(!observed&&!parallel)return
+  // A reviewed shared approach may run into the site at right angles
+  // to the address street. Require its complete regular row and leave
+  // measured entrances and garages untouched.
+  const court=f.courtCount&&!f.garage&&!observed&&f.street===road.name
+  if(!observed&&!parallel&&!court)return
   const reach=.51*Math.hypot(m.c-m.a,m.d-m.b)
-  const numbered=parallel&&positions(m,f,addresses(world,m.x,m.z,reach))
+  const numbered=(parallel||court)&&positions(m,f,addresses(world,m.x,m.z,reach))
+  if(court&&numbered?.length!==f.courtCount)return
   if(numbered||observed)fitRow(world,m,f,lines,numbered||observed,numbered?'address':'recorded')
 }
 

@@ -48,8 +48,9 @@ tones and a texture flag. The four reviewed boundaries use LINZ 7.5 cm
 native imagery on BA31_1000_2732 and BA32_1000_3718. Follow the visible
 inner banks and the shade lines where the exposed edge disappears.
 Keep a small inset at the shadowed ends. The conservative footprints
-cover 78.8% and 82.6% of the two old plans. The remaining perimeter,
-terrace and shelter strips are outside the turf layer.
+cover 78.8% and 82.6% of the two old plans. These interior controls
+stay fixed when surveying additional edges. The outer banks at
+Kohimarama have a separate point cloud measurement below.
 
 At Hobsonville the east green's clubhouse end has a second, greener
 strip behind the bank. The original trace followed the bright paving
@@ -71,8 +72,75 @@ lightest surface. The blue difference at Hobsonville clips by two
 channel values. The more mottled finish follows the same RGB spread
 threshold as other [bowling greens](bowling-greens.md).
 
+### Kohimarama bank survey
+
+The 1 m occupancy test above uses conservative inner rectangles.
+The single side at the west green's central walkway and both northern
+sides passed that test at the edge of the shelter shadows. The laser
+elevations show more playing surface beyond them.
+
+Use [Auckland Part 1 2024](https://doi.org/10.5069/G9HH6H8T)
+[tile BA32 3718](https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3718.laz)
+from the Ministry for the Environment, Regional Software Holdings
+Limited and Toitū Te Whenua LINZ. Survey by Woolpert, distributed via
+OpenTopography, CC BY 4.0. In NZTM2000 and NZVD2016, scan the central
+32 m of each side outward with the original image bearing fixed.
+Use the median of single class 1–3 returns two to five metres inside
+to establish the level. Locate the first sustained nine-centimetre rise
+in a 20 cm median. The adjacent high side is 14.6–23.1 cm above the
+green across the eight edges and two flight strips.
+
+`laserBanks` holds signed centimetres from each image side to the new
+outer face, in the same +u, +v, −u, −v order as the bank tones. The
+16 cm board straddles the step. Flight 2195 supplies the offsets.
+Compared to strip 2494, the median absolute difference at the middle
+of the packed boards falls from 63 cm to 2.6 cm. The largest remaining
+difference is 6.7 cm. This measures repeatability within a survey.
+Both strips contributed to the initial investigation and to the raster.
+It cannot establish absolute accuracy or resolve the actual board width.
+
+Within the sampled added bands, one of 4,447 single returns in classes
+1–6 exceeds the local level by 30 cm. None is classified as a building.
+The expanded west green has nine 1 m surface cells over 1.5 m out of
+1,169 and 1,102 within 20 cm of terrain. On the east green the counts
+are zero and 1,166 out of 1,168. In the west the raw cloud has isolated
+clusters of elevated returns of uncertain origin. Keep
+the original interior evidence for the building disposition. The
+expanded bank frames cover 92.2% of the Kohimarama outline and retain
+the surveyed turf colours and texture classes. The 60 cm photo,
+OSM overlap, grade and walking clearance tests run on the new frames.
+
+### Height above the adjoining walk
+
+Along the same profiles the upper five-percent cutoff within 20 cm of
+each inferred step estimates the bank top. These samples include both
+the cap and adjoining path. They cannot isolate the rail itself. The
+337 and 443 usable returns at the west green give 3.472 m and 3.500 m
+NZVD2016. The 355 and 379 at the east green give 3.489 m and 3.492 m.
+Require 300 returns per strip and no more than 4 cm disagreement. Use
+the mean of the two cutoffs, rounded to centimetres. Both sites resolve
+to 349 cm. `capCm` is bound to the current pitch pose in the packed
+module.
+
+The terrain already rises at the banks. Placing another full 23 cm on
+that grade counted some of the rise twice. Set each measured section
+to the surveyed top where possible. Where it would vanish into the
+ground, leave nine centimetres above the higher local grade at each
+cross section. Use both the close and coarse terrain samples so the
+mesh stays fixed across detail changes. The extra three centimetres
+account for interpolated grades between sections. The highest local
+lift above the estimate is about 8 cm. Translate these heights onto
+the playing surface. This adds the same 132 mm offset as the parcel
+mesh and other court fixtures. The mesh test measures this offset from
+`landMesh`, then follows the actual triangle edges at 5 cm spacing in
+each level and checks at least 6 cm of visible bank and at least 4 cm
+of embedded contact.
+
+### Commands
+
 Use the dependencies and 23 December 2026 PBF of the bowling greens
-replay plus tifffile and requests for the native block cache.
+replay plus tifffile and requests for the native block cache. Install
+laspy with lazrs and set `TILE` to the LAZ above for the bank check.
 `BASE` points to a complete copy before the correction. `WORK` is a
 scratch directory. Use an existing cache or allow up to 8 MB of public
 LINZ range requests with `--download 8000000`. No photographs are shipped.
@@ -83,6 +151,7 @@ node scripts/auckland/register-open-pitches.mjs "$BASE" "$WORK"
 cmp "$WORK/architecture-pitch-data.js" src/auckland/architecture-pitch-data.js
 python scripts/auckland/bowling_greens.py "$PBF" "$SURVEY" --output "$WORK/greens.js"
 cmp "$WORK/greens.js" src/auckland/streetscape-green-survey.js
+python scripts/auckland/bowling_banks.py "$TILE"
 node test/open-pitches.mjs
 node test/bowling-greens.mjs
 ```

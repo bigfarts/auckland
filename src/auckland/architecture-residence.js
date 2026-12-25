@@ -37,7 +37,7 @@ import {windowFrame,entrance,roller,projectingBay,doorOpening,garageOpening,gara
 import {coveredSills,clearOpening,wallBlocked} from './architecture-opening-clearance.js'
 import {cappedFitting} from './architecture-entry-fixtures.js'
 import {displayWall} from './architecture-display.js'
-import {windowRuns} from './architecture-openings.js'
+import {patternEdge,windowRuns} from './architecture-openings.js'
 import {bead,boardCount,cutWall,frieze,trimBetween,gableCourse,boardOffset,battenWidth,sidingSpan,sidingOrigin} from './architecture-panelling.js'
 import {veneerUV} from './architecture-veneer.js'
 import {measuredSides,sampledTones,panelPaint,panelFinish,sideFinish,setbackFinish,measuredWindows,intervalWindows,windowBlocksEntry} from './architecture-street-cladding.js'
@@ -388,12 +388,12 @@ function wall(b,e,p,l,r,bottom,high,street,accent,cuts,raked=false){
   // above the windows, with only the metal flashing over the parapet.
   if(b.level===2||w<.48||p.brick&&p.observedWindows?.panel)return
   const trim=material==='archBrick'?0x9b8270:p.trim
-  if(!p.brick||p.modern)bead(b,l-.017,l+.085,bottom,high,0,.0875,trim,.721,p.shed?null:'stile')
+  if(!p.joinLeft&&(!p.brick||p.modern))bead(b,l-.017,l+.085,bottom,high,0,.0875,trim,.721,p.shed?null:'stile')
   // Physical weatherboards stand 27–34 mm proud. The next wall's
   // corner trim extends just 17 mm onto this face and may start higher
   // on a slope. Cap the exposed sawn ends with the other boxing board.
   // Step behind the next trim where two units share a straight run.
-  if(boarded)bead(b,r-.085,r+.017,bottom,high,0,.081,trim,.721,p.shed?null:'stile')
+  if(boarded&&!p.joinRight)bead(b,r-.085,r+.017,bottom,high,0,.081,trim,.721,p.shed?null:'stile')
   if(!p.shed){
     const skirt=(a,c)=>{
       if(c-a>.008)bead(b,a,c,bottom-.046,bottom+.088,0,.107,shade(trim,.807),.834)
@@ -476,7 +476,7 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
   if(p.shed||e.w<1.235||storey<1.53)return fitDoor(result,p,high,eaves,detail)
   const old=p.old
   let bay=false
-  const reference=e.surveyEdge?.seedEdge??e.seedEdge??e.surveyEdge??e
+  const reference=patternEdge(e)
   const service=noise(reference.cx,reference.cz,p.id+197)
   const front=layout?.front
   const toward=front?e.nz*front.nx-e.nx*front.nz:0
@@ -763,6 +763,13 @@ function rowElevation(b,p,layout,grade,under,low,high,rows,skin,eaves){
     const bottom=Math.min(level-.209,high-.546)
     const salt=(p.salt+(i%2)*93+Math.floor(i/2)*8)&1023
     const q={...p,receiver:null,salt,roomSalt:(i+1)*2741,rowDeck,rowSalt:p.salt}
+    // The signed court rows have continuous street walls beneath a
+    // single roof. Postal points locate homes but do not establish
+    // architectural returns at their estimated boundaries.
+    if(layout.courtCount===layout.units.length){
+      q.joinLeft=i>0
+      q.joinRight=i+1<layout.units.length
+    }
     b.at(mid,0,0,0,()=>withSeed(hash(e.cx,e.cz,p.id),()=>{
       if(eaves)eaves.offset=mid
       const plan=openingPlan(b,e,q,f,field,level,high,rows,true,true,s,null,false,eaves)
@@ -773,7 +780,7 @@ function rowElevation(b,p,layout,grade,under,low,high,rows,skin,eaves){
       periodWindows(b,q,e,plan,level,high)
       cornice(b,q,e,skin,low,high,plan)
       openings(b,e,q,f,plan,field,high,true)
-      if(i&&q.modern){
+      if(i&&q.modern&&!q.joinLeft){
         const h=high-bottom
         b.box(l,bottom+h*.5,.078,.151,h,.186,q.frame,'paint',.637)
         if(!b.level)b.box(l+.003,bottom+h*.5,.173,.031,h,.017,shade(q.frame,.434))
@@ -1085,7 +1092,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     const wingFace=wing&&wing.x===e.x&&wing.z===e.z
     const eaves=full&&!inset&&!combined&&(main||wingFace)?
       {e:rim,skin,over:depth,low,high:height,water,header,cuts:pitchStations(rim,skin,header),offset:0}:null
-    const reference=e.surveyEdge?.seedEdge??e.seedEdge??e.surveyEdge??e
+    const reference=patternEdge(e)
     const accent=!corner&&!local?.wall&&!p.mappedWall&&p.modern&&!main&&w>=1.14&&noise(reference.cx,reference.cz,p.id+403)<.413
     b.at(cx,low,cz,e.yaw,()=>withSeed(hash(reference.cx,reference.cz,p.id),()=>{
       const l=-w*.5,r=w*.5,bottom=Math.min(level-.209,height-.546)

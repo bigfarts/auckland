@@ -30,6 +30,8 @@ import {boatSurvey} from './coastal-boatshed-plan.js'
 import {registeredElevation,screenedPanel} from './architecture-band-plan.js'
 import {tracedEntries} from './architecture-band-entries.js'
 import {addressRow} from './architecture-rowhouses.js'
+import {hasEntry} from './architecture-entrances.js'
+import {measuredSides,sampledTones} from './architecture-street-cladding.js'
 
 const indices=new WeakMap()
 export function *addresses(region,x,z,r){
@@ -180,6 +182,40 @@ function parkingRow(region,m,lines,record){
   return {front,garage,shutters,drive,near,door:null,period:'shed',street:near.road.name,number:'',suburb:''}
 }
 
+// A rear row alongside the same access can be closer to a different
+// named street. These inferred entrances face the open, surveyed side
+// of the court. They are not surveyed door locations. Check the earlier
+// choice too, so a new entrance or garage observation takes precedence.
+// ID, plan, previous wall, court wall, speculative shutter, free cm,
+// optional count of homes along the court under a shared roof.
+const courtDoors=[
+  [-708699813603,4008747844,11,0,1,0,4],
+  [-708699806428,3572204712,10,0,0,0,4],
+  [-1452998574,1833436300,1,0,0,79],
+  [-1424760521,2504596633,1,3,0,0],
+  [-1424760520,258471204,1,3,0,0],
+  [-1424760519,3218154695,1,3,0,0],
+  [-1424760517,1045724650,1,3,0,0],
+  [-1424760516,3130195910,1,3,0,0],
+  [-1424760515,3249528806,0,1,1,0],
+  [-1424760514,1216317240,3,1,0,0],
+  [-1424760513,3263256898,0,1,0,0]
+]
+function courtSide(region,m,lines,kind,neighbours,prior){
+  const q=courtDoors.find(row=>row[0]===m.id)
+  if(!q||q[1]!==structureStamp(m.r)||lines[q[2]]!==prior.front||
+    !prior.door||prior.door.observed||!!prior.garage!==!!q[4]||
+    prior.garage&&!prior.garage.inferred||hasEntry(m)||measuredSides(m)||sampledTones(m))return
+  const front=lines[q[3]]
+  if(!front||front.w<2.87)return
+  const door={...opening(front,0,1.075),inferred:true}
+  const fit=entryPositions(region,m,lines,front,door,null,kind,neighbours)
+  if(fit.front!==front||!fit.door||fit.door.t!==0||fit.door.head-fit.door.y<2.21)return
+  if(q[5])fit.courtDepth=q[5]*.01
+  if(q[6])fit.courtCount=q[6]
+  return fit
+}
+
 const layouts=new WeakMap()
 export function frontage(b,m,lines=undefined){
   if(ridgeSite(m.r)||bandSite(m.r)||boatSurvey(m.r)||storagePlan(m.r))return null
@@ -242,7 +278,8 @@ export function frontage(b,m,lines=undefined){
   const no=a&&(a.street===road?.name||!road)&&Math.hypot(a.x-m.x,a.z-m.z)<Math.hypot(m.c-m.a,m.d-m.b)*.5+11
   const neighbours=shed?null:adjoiningShells(region,m,m.r[2]*.1)
   const court=m.r[6]===1&&(m.id>0||m.id< -1e11)&&courtyardEntry(region,m,lines,front,near,door,kind,neighbours)
-  const fitted=court||entryPositions(region,m,lines,front,door,garage,kind,neighbours)
+  let fitted=court||entryPositions(region,m,lines,front,door,garage,kind,neighbours)
+  if(!court&&newDevelopment(m.r))fitted=courtSide(region,m,lines,kind,neighbours,fitted)||fitted
   const result={...fitted,...treatment,neighbours,near,kerb,period:kind,
     number:no?a.number:'',street:road?.name||a?.street||'',suburb:a?.suburb||''}
   if(a)addressRow(region,m,result,lines,addresses)

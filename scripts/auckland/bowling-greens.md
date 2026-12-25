@@ -1,7 +1,7 @@
 # Outdoor bowling greens
 
 This supplement measures 69 uncovered greens on 52 survey sheets. Their
-packed footprints occupy 81,784 m². Every record retains a pitch way ID,
+packed footprints occupy 82,082 m². Every record retains a pitch way ID,
 the measured rectangle, a surface colour, a coarse texture class, and
 four separate decisions about modelling a perimeter. It shares the
 court ground mask, planting clearance and driveway checks. It contributes
@@ -91,7 +91,7 @@ Grain is continuous in scene coordinates through all worker boundaries.
 
 The ground beyond some banks at Hobsonville and Kohimarama also carries
 a distinct finish. The [traces](bowling-aprons.json) describe 19 strips
-covering about 985 m² in the same 2024–25 LINZ aerials as the
+covering about 910 m² in the same 2024–25 LINZ aerials as the
 [open pitches](open-pitches.md). Each row lists the side in the order
 used above, two endpoints along the other local axis, two outward
 offsets from the traced bank in centimetres, and a colour group.
@@ -101,12 +101,12 @@ qualifies if at least one third of the sampled width matches the specified
 colour group. Require at least 60 stations, 16% of the length, evidence
 in all three thirds, and no unsupported span over 8.1 m. These are
 same-image checks. A row of shelters can hide much of a path. On the
-eastern green at Kohimarama, for example, just 69 of 353 stations
-support the northern green lip and 94 support the adjoining red path.
+eastern green at Kohimarama, for example, just 78 of 360 stations
+support the northern green lip and 101 support the adjoining red path.
 Continuity under those structures is inferred from repeated visible
-segments. Leave gaps where an outer boundary cannot be located. On the
-northern sides at Kohimarama the bank may be as much as 1.5 m beyond
-the conservative surface trace due to shadows across the ends.
+segments. Leave gaps where an outer boundary cannot be located. The
+Kohimarama offsets refer to the [measured bank](open-pitches.md)
+in the point cloud after correcting the shadow boundaries.
 
 Green strips use the median exposed colour with the regular turf palette.
 The pale, grey and reddish paths use the existing hard-surface materials.
@@ -114,7 +114,7 @@ Substrate, hidden portions, individual joints and repairs are uncertain.
 These rectangles only change the paint and require the exact registered
 green pose. They occupy the existing 33 m court query margin and precede
 the playing surface, public road and mapped access passes. The test
-samples 52,620 locations at 14 cm intervals against nearby courts, active
+samples 48,950 locations at 14 cm intervals against nearby courts, active
 walls and roads. No terrain, collision or planting changes are made by
 the apron paint.
 

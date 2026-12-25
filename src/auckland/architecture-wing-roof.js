@@ -1,6 +1,7 @@
 // Keep the materials and mesh builder out of the two-dimensional atlas.
 import {nearSegment} from './world-math.js'
 import {shade} from '../mesh.js'
+import {patioDeck} from './architecture-patio.js'
 import {veneerUV} from './architecture-veneer.js'
 import {appearanceFor} from './architecture-appearance.js'
 import {at,eps,facets,gablePanel,knots,level,plane,wallSegments} from './architecture-wing-math.js'
@@ -195,6 +196,7 @@ export function wingRoof(b,group,lines,colour,material='archIron'){
     porch={soffit:[A,B,C,D],extended,posts:posts.map(([x,z,w])=>[...point([x,z],h),w])}
   }
   const join=(b,paint,clad)=>{
+    if(sections.patio&&b.at)patioDeck(b,sections,datum)
     // A parapet can stand above the sloping metal sheet. Keep suspended
     // lintels open beneath. Only a screen reaching grade blocks a walker.
     if(sections.parapets)for(const [x,z,u,w,a,h,d] of sections.parapets){

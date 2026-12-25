@@ -53,6 +53,26 @@ python3 scripts/auckland/rebuilt-search.py "$AUDIT" "$WORK" "$WORK/groups.jsonl"
 
 Each proposal contains the sheet, former IDs, directly connected ways and adjacent candidates. The optional check verifies that all 66 reviewed groups can be recovered from this search. Candidate discovery is separate from the signed registration below.
 
+## Homes beside mapped access
+
+At 93 Reeves Road, 88 Sylvan Crescent and 348 Swanson Road, three old envelopes crossed five mapped service lanes or footpaths. Each site includes one old LINZ footprint and one inferred roof. The three sites together replace those six shapes with 14 OSM ways. The revised shapes contain 14 address points, including all 12 covered before. The access sites are separate from the regional discovery run above.
+
+The same tests on changed cells give 94 disagreements before and 15 after at 2.21 m. At 1.60 m the counts are 93 and 16. At 4.45 m they are 98 and 11. Across 69 shared test cells mean roof-height error decreases from 0.205 to 0.064 m. A normal one-fifth holdout left only ten shared cells at the small Swanson pair. Refitting its roof on three fifths left 20 shared test cells. The other sites retain the original split. Optical contrast supports 318 of 363 samples along the exposed edges.
+
+The two disconnected rows at Reeves are fitted separately. A single translation would occupy a mapped footpath. Each row uses a rigid translation on a 10 cm grid, considering only placements that clear the complete width of that path by more than 60 cm. Registration checks the exact route. The narrowest side gap at Sylvan is 81 cm between two OSM polygons. The check preserves that specific gap and both passage centrelines. Actual eave overhangs and title boundaries may differ.
+
+Here the earlier street-facing entrance model put some steps directly against another home or into a fenced rear garden. Nine modelled doors instead face the surveyed shared access. Only the source footprint, wall choice and available clearance are constrained. Door position within that wall, glazing and finish are inferred. The mapped access does not establish paving across the entire setback. The check in `node test/court-facing.mjs` walks the paths in both directions with the normal obstacles, checks both Sylvan side gaps and checks the generated glass against the door openings.
+
+## Two continuous roofs at 5 Ayr Road
+
+This development shares a single registration with the six mapped ways at number 3. Number 5 has no current way in the source extract. The two synthetic IDs identify inferred outlines, each corresponding to one continuous roof, with no individual cadastral boundaries or invented unit suffixes. Four earlier shapes at number 5 (two LINZ and two infill) enclosed five of the eight address points. The revised pair encloses all eight. Both halves of the court must pass the original plan, nearby inventory, address and route guards together.
+
+The surface and aerial image show two approximately 25.8 m runs with a level change of 50 cm, repeated recesses along the rear, and a continuous wall on the court side. The outlines in `adjoining.plans` were traced by hand against those sources. A common 10 cm eastward shift fits the survey grid. Each roof has one fitted plane with a 7% slope. Of 509 surface cells in the new outlines, 508 exceed 2.21 m above terrain. Optical contrast supports 188 of 210 exposed edge samples.
+
+On changed cells held out of the shift fit, disagreements decrease from 42 to 10 at both 1.60 and 2.21 m, and from 45 to 7 at 4.45 m. The revised position beats four independent 2 m translations at 4.45 m. Mean absolute height errors for the 37 and 42 held interior cells on the two planes are 0.024 and 0.116 m. These checks use the same survey as the hand tracing.
+
+The four regularly spaced address points on each roof suggest four dwellings. Entrance positions, steps and finishes are estimates. The viewer keeps each roof intact and omits projecting dividers at inferred boundaries. `node test/court-facing.mjs` checks all eight entrances, room glazing, stair extents and two-way walking clearance to the street. Passing the clearance test does not verify paving or public access.
+
 ## Replay
 
 Use Node.js, Python with NumPy, Rasterio, Pillow and Shapely 2.1 or later. The same Geofabrik extract and building way format as the [residential review](renewed-sites.md) apply. Run from the repository root. The viewer uses the committed data directly.

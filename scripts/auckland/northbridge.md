@@ -3,16 +3,23 @@
 Endeavour and Fernlea form a three-storey pair. Gardenia and Hauraki
 form a five-storey return. Older house and outbuilding outlines run
 into the new buildings and leave a large part of their ground area open.
-The thirteen former records cover 2,137.6 m². Their common area with
+The fourteen former records cover 2,186.7 m². Their common area with
 the new 2,713.5 m² ground plan is 1,245.4 m². The nearest retained
-outline is 1.53 m away.
+outline is 13.05 m away.
+
+One former plan, 3868745, occupied 49.03 m² next to the northern
+façade. There are 359 ground points, no classified building points
+and one class 18 noise return among 447 returns within that plan.
+The 1 m surface and elevation grids differ by a median 7 mm and a
+maximum 1.70 m over its 48 cell centres. The higher returns cluster
+in low planting. The archived 5 m house would stand over this garden.
 
 ## Sources and interpretation
 
 * [Klein](https://www.klein.co.nz/projects/northbridge-gardenia-hauraki-fernlea-and-endeavour-apartments)
   gives the development stages, arrangement, elevations, materials and
-  planting. Endeavour and Fernlea opened in 2020, Gardenia and Hauraki
-  in 2022. The public photographs show white walls, dark upper suites,
+  planting. Endeavour and Fernlea were completed in 2020, Gardenia and
+  Hauraki in 2022. Ricky Lam’s photographs show white walls, upper suites,
   red-brown screens, paired windows and balconies, a mixed wall and
   railing boundary and garden-facing glazed shafts.
   [Watts & Hughes](https://www.whconstruction.co.nz/northbridge-retirement-village-stage-3)
@@ -27,7 +34,7 @@ outline is 1.53 m away.
   via LINZ and OpenTopography [Part 1](https://doi.org/10.5069/G9HH6H8T)
   and [Part 2](https://doi.org/10.5069/G9M906V9). Checked against
   Auckland Council 7.5 cm [aerial imagery](https://nz-imagery.s3.ap-southeast-2.amazonaws.com/auckland/auckland_2024_0.075m/rgb/2193/BA32_1000_2802.json).
-  The twelve old positive IDs match NZ Building Outlines source 1014,
+  The thirteen old positive IDs match NZ Building Outlines source 1014,
   2017 capture. NZ Building Outlines © Toitū Te Whenua LINZ.
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 * [Endeavour](https://www.openstreetmap.org/way/832516648),
@@ -78,10 +85,10 @@ hits is 73 mm. Between 399 and 418 comparisons miss or differ by
 more than 0.3 m. These are in-sample roof checks. They cannot measure
 horizontal accuracy or confirm individual window dimensions.
 
-The JavaScript checks change each of the thirteen former rows,
-including inference −164245067651, the eighteen mapped routes and
+The JavaScript checks change each of the fourteen former rows,
+including inference −164245067651, the twenty mapped routes and
 the packed jumps in turn. A mismatch retains the old group in that
-stream. Controls also cover the 13 pavement joins, 14,982 route
+stream. Controls also cover the 13 pavement joins, 16,569 route
 positions, 909 approach positions, five pier and screen barriers,
 259 small plantings and 10 roof probes at three walking levels and
 in the distant mesh. Inspector checks use the active evidence packets,

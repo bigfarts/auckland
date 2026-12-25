@@ -7,11 +7,14 @@
 import {greenShades,shadeFrame} from './streetscape-green-shades.js'
 import {groundAt} from './streetscape-height.js'
 import {basket} from './streetscape-plaza.js'
-import {courts,courtPosition,playingSize,TENNIS,NETBALL,BASKET,VOLLEY,SINGLE,BOWLS} from './streetscape-courts.js'
+import {greenCaps} from './streetscape-green-survey.js'
+import {courts,courtPosition,greenAttachment,playingSize,TENNIS,NETBALL,BASKET,VOLLEY,SINGLE,BOWLS} from './streetscape-courts.js'
 
 const white=0xd4d6cf,steel=0x8d9692,black=0x263737
 const road=r=>!(r.flags&6)&&(r.k<=14||r.k===16||r.k===17||r.k===21)
-const plate=(b,q,u,v)=>groundAt(b,...courtPosition(q,u,v))+.132
+// landMesh keeps the playing surface on the raised parcel plane.
+const plateLift=.132
+const plate=(b,q,u,v)=>groundAt(b,...courtPosition(q,u,v))+plateLift
 
 function clear(b,q,u,v,r=.19){
   const [x,z]=courtPosition(q,u,v)
@@ -62,7 +65,7 @@ function endPlan(b,q,side){
   const [x,z]=courtPosition(q,u,0)
   if(!clear(b,q,u,0,.328)||!clear(b,q,l*side,0,.161))return
   if(basketball)for(const v of [-.889,0,.889])if(!clear(b,q,(l-1.175)*side,v,.192))return
-  const base=groundAt(b,x,z)+.132
+  const base=groundAt(b,x,z)+plateLift
   if(Math.abs(base-plate(b,q,l*side,0))>.278)return
   const [ax,az]=courtPosition(q,l*side,0)
   // Two school courts can meet end to end. If the two supports coincide,
@@ -183,6 +186,10 @@ function courtNet(b,kit){
 // The Ditch / The Bank. The 23 cm step is traversable on foot.
 function greenBanks(b,q){
   const corners=[[1,-1],[1,1],[-1,1],[-1,-1]]
+  const cap=greenAttachment(q,greenCaps)
+  // Terrain and fixtures can advance independently. Both grades
+  // constrain a surveyed cap so it stays fixed during that transition.
+  const other=cap==null?null:Object.assign(Object.create(b),{level:b.level?0:1})
   const side=i=>q.rim>>(2*(i&3))&3
   const colours=[0,0x404d47,0x8d9085,0x255f62]
   const tops=[0,0x717970,0xbab9ae,0x408281]
@@ -190,13 +197,22 @@ function greenBanks(b,q){
     const tone=side(i)
     if(!tone)continue
     const [ax,az]=corners[i],[bx,bz]=corners[(i+1)&3]
-    const n=Math.ceil((i%2?q.length:q.width)/(b.level?4:1.94))
+    const n=Math.ceil((i%2?q.length:q.width)/(cap!=null?4/3:b.level?4:1.94))
     const section=t=>{
       const u=ax+(bx-ax)*t,v=az+(bz-az)*t
       const at=d=>courtPosition(q,u*(q.left-d),v*(q.back-d))
       const [x,z]=at(.16),[X,Z]=at(0)
       const h=groundAt(b,(x+X)*.5,(z+Z)*.5)
-      return [[x,h-.12,z],[x,h+.23,z],[X,h+.23,Z],[X,h-.12,Z]]
+      let base=h-.12,top=h+.23
+      if(other){
+        // The terrain may already carry some of the rise. Allow
+        // for interpolation across the section and both edges.
+        const a=groundAt(other,(x+X)*.5,(z+Z)*.5)
+        base=Math.min(h,a)-.12
+        const high=Math.max(h,a,groundAt(b,x,z),groundAt(b,X,Z),groundAt(other,x,z),groundAt(other,X,Z))
+        top=plateLift+Math.max(cap*.01,high+.09)
+      }
+      return [[x,base,z],[x,top,z],[X,top,Z],[X,base,Z]]
     }
     let a=section(0)
     if(!side(i-1))b.face('paint',colours[tone],...a)

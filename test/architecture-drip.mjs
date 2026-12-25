@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {Ray,Vector3} from '../vendor/three/three.core.js'
 import {insideArcade} from '../src/auckland/architecture-walk.js'
+import {windowRuns} from '../src/auckland/architecture-openings.js'
 import {wallBlocked} from '../src/auckland/architecture-opening-clearance.js'
 import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
@@ -56,7 +57,7 @@ if(complete)for(const [key,id,j,,depth,cover] of selected){
   selectedFaces.get(id).push({key,j,depth,cover})
 }
 const pages=[...new Set(selected?selected.map(q=>q[0]):[...Object.keys(dripPages),...Object.keys(dripStrips)])]
-const stats={pages:0,plans:0,lines:0,meshes:0,thresholds:0,garages:0,walk:0,footings:0,pipes:0,measured:0}
+const stats={pages:0,plans:0,lines:0,meshes:0,thresholds:0,garages:0,walk:0,footings:0,pipes:0,measured:0,priorGrid:0}
 const {area,get,world}=district()
 const same=(a,b)=>a.x===b.x&&a.z===b.z&&a.u===b.u&&a.v===b.v
 
@@ -138,6 +139,22 @@ function compare(m,lines,mask){
     assert.equal(dripMask({...m,r:changed}),0)
   }
   const active=plan.sides,detail=dripRecord(m).detail
+  if(complete){
+    // An earlier grid estimate can coexist with a new observation
+    // elsewhere on the same house. Check the old mask independently.
+    const key=s.i+'_'+s.j,strip=dripStrips[key]
+    let grid
+    try{
+      delete dripStrips[key]
+      grid=dripMask({...m,s:{...s}})
+    }finally{if(strip)dripStrips[key]=strip}
+    const requested=selectedFaces.get(id).reduce((bits,q)=>bits|1<<q.j,0)
+    assert.equal(mask,grid|requested,'active edges '+id)
+    for(const [j] of lines.entries())if((grid&~requested)&1<<j){
+      assert.equal(detail[j],undefined,'unexpected revision '+id+' '+j)
+      stats.priorGrid++
+    }
+  }
   if(complete)for(const q of selectedFaces.get(id)){
     assert.equal(s.i+'_'+s.j,q.key)
     assert(mask&1<<q.j,'registered wall '+id+' '+q.j)
@@ -186,6 +203,17 @@ function compare(m,lines,mask){
     assert(Math.abs(distance+(moved?depth:0))<.0001)
     if(!moved)continue
     stats.lines++
+    // Shrinking a return can change the usable width. All other
+    // window choices should match the same span at the original wall.
+    const runs=wall=>windowRuns(id,'modern',wall,null,null,false)
+    const source={...a,w:e.w}
+    assert.deepEqual(runs({...e,surveyEdge:a}),runs(source),'room pattern '+id)
+    if(complete){
+      const origin={...a,cx:a.cx+2.3,cz:a.cz-1.2}
+      assert.deepEqual(runs({...e,surveyEdge:{...a,seedEdge:origin}}),runs({...origin,w:e.w}))
+      for(const band of runs({...e,surveyEdge:a}))for(const win of band.windows)
+        assert(Math.abs(win.t)+win.w*.5<e.w*.5,'opening at corner '+id)
+    }
     assert(within(r[1],e.cx-s.x,e.cz-s.z,.1))
     for(const t of [0,.25,.5,.75,1,...skin.bends(e)]){
       const x=e.x+t*(e.u-e.x),z=e.z+t*(e.v-e.z)
@@ -258,6 +286,6 @@ if(mesh)assert(stats.pipes&&stats.footings===3*stats.lines)
 if(measured)assert.equal(stats.measured,measured.length)
 if(complete){
   assert.equal(stats.plans,examples.size)
-  assert.equal(stats.lines,targeted.length)
+  assert.equal(stats.lines,targeted.length+stats.priorGrid)
 }
 console.log(stats)

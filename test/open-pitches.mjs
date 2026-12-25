@@ -70,7 +70,12 @@ for(const [key,page] of Object.entries(pitchPlans)){
     for(const [way,x,z,length,width] of record.greens){
       area(x,z,140)
       const q=[...courts(world,x,z)].find(q=>q.id===way)
-      assert(q&&q.kind===BOWLS&&Math.abs(q.length-length)<.006&&Math.abs(q.width-width)<.006)
+      const [pos,front,neg,back]=record.laserBanks?.[way]||[0,0,0,0]
+      assert(q&&q.kind===BOWLS)
+      assert(Math.abs(q.length-length-(pos+neg)*.01)<.006)
+      assert(Math.abs(q.width-width-(front+back)*.01)<.006)
+      const [u0,v0]=courtPosition(q,(neg-pos)*.005,(back-front)*.005)
+      assert(Math.hypot(u0-x,v0-z)<.019)
       stats.greens++
       const b=new District(world,x-28,z-28,56,0,1)
       const crossing=({ax,az,bx,bz})=>{

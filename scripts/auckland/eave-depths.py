@@ -83,7 +83,36 @@ def credible_projection(fit, depth):
     return not wall or wall[0] <= lip[0] - 0.169
 
 
-def select(index, primary, readings, extend=False):
+def guarded_strip(fit, over):
+    """Fresh strips only. Keep narrow trim clear of sparse near-face hits."""
+    lip, wall = fit
+    # A weak leading plane can be the side of a bay or a covered
+    # porch. Hold the old plan when multiple surfaces are plausible.
+    if wall and wall[2] >= 6 and wall[3] >= 0.64 and wall[7] < 0.5:
+        return
+    q = direct(fit, over, 0)
+    if q:
+        if q[0] != "lip":
+            return q
+        if not credible_projection(fit, q[1]) or (wall and wall[0] + q[1] > 0.169):
+            return
+        return q
+    if not lip or not wall:
+        return
+    # Wider eaves need two long, sharp lines. Neither a single pitched
+    # return nor the outline supplies the position of the wall below it.
+    if lip[2] >= 0.085 or lip[3] >= 0.127 or lip[4] < 4.95 or lip[5] < 0.875 or lip[6] < 5 or lip[7] >= 0.146:
+        return
+    if (wall[1] > 0.041 or wall[2] < 12 or wall[3] < 1.38 or wall[4] < 3 or wall[5] < 3 or
+            wall[6] < 4 or wall[8] > 0.06):
+        return
+    side = -wall[0]
+    cover = lip[0] + side
+    if 0.18 <= side <= 0.90 and 0.176 < cover < 0.91:
+        return "pair", round(side, 2), round(cover, 2)
+
+
+def select(index, primary, readings, extend=False, refine=False):
     proposals = {}
     offsets = {}
     for key, fid, j, *p in primary:
@@ -93,7 +122,7 @@ def select(index, primary, readings, extend=False):
             proposals[fid, j] = [key, fid, j, 0, "grid", depth, None]
     keys = {q["id"]: q["key"] for rows in index.values() for q in rows}
     for tile, fid, j, stamp, over, fit, *_ in readings:
-        result = direct(fit, over, offsets.get((fid, j), 0))
+        result = guarded_strip(fit, over) if refine else direct(fit, over, offsets.get((fid, j), 0))
         if result:
             if extend and result[0] == "lip" and not credible_projection(fit, result[1]):
                 continue
@@ -169,7 +198,11 @@ if __name__ == "__main__":
     parser.add_argument("--check", type=Path)
     parser.add_argument("--extend", action="store_true",
                         help="Evaluate new tiles independently of the earlier grid estimates")
+    parser.add_argument("--refine", action="store_true",
+                        help="Check wide eaves and reject ambiguous lower strips in a new collection")
     args = parser.parse_args()
+    if args.refine:
+        args.extend = True
     readings = list(map(json.loads, args.observations.open()))
     if args.check:
         if args.extend:
@@ -182,6 +215,7 @@ if __name__ == "__main__":
             [] if args.extend else json.loads(args.primary.read_text()),
             readings,
             args.extend,
+            args.refine,
         )
         print(Counter(row[4] for row in result))
         args.proposals.write_text(json.dumps(result, separators=(",", ":")))

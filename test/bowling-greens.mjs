@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict'
 import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
-import greens from '../src/auckland/streetscape-green-survey.js'
+import {landMesh} from '../src/auckland/ground.js'
+import greens,{greenCaps} from '../src/auckland/streetscape-green-survey.js'
 import others from '../src/auckland/streetscape-court-survey.js'
 import {greenAprons} from '../src/auckland/streetscape-green-aprons.js'
 import {BOWLS,courts,courtPosition,courtAt,crossesCourt,onCourt,greenAttachment} from '../src/auckland/streetscape-courts.js'
@@ -78,6 +79,54 @@ function apron(q,sides){
   }
 }
 
+// The road bed and the playing surface have different levels.
+function raisedPlane(){
+  const packet={width:2,mask:new Uint8Array(16),pad:0,n:2,heights:[0,1,2,3],
+    slopes:new Int16Array(8),tint:new Uint16Array(4),step:1}
+  const mesh=landMesh(packet,{x:0,z:0,size:1,level:0},{ortho:{at(){return {}}},plantQuality:0})
+  const {position,raised}=mesh.geometry.attributes
+  const first=raised.array.indexOf(1)
+  assert.equal(first,4)
+  return position.getY(first)-position.getY(0)
+}
+const plateLift=raisedPlane()
+const surveyed=new Map()
+function checkCap(q,b,cap,p,i){
+  const y=cap*.01+plateLift
+  if(!b.level){
+    assert(!surveyed.has(q.id))
+    surveyed.set(q.id,[p,i])
+    for(const change of [{z:q.z+.03},{length:q.length-.01},{tx:-q.tx,tz:-q.tz}])
+      assert.equal(greenAttachment({...q,...change},greenCaps),undefined)
+  }else assert.deepEqual([p,i],surveyed.get(q.id),'surveyed bank changes with detail')
+
+  // Sample actual top faces and embedded feet every five centimetres
+  // along their indexed edges. Identical vertices across the three
+  // builds also cover crossovers between fine and coarse terrain.
+  const vertex=j=>[p[j*3]+b.ox,p[j*3+1],p[j*3+2]+b.oz]
+  let tops=0,feet=0
+  for(let j=0;j<i.length;j+=3){
+    const triangle=[vertex(i[j]),vertex(i[j+1]),vertex(i[j+2])]
+    const upper=triangle.every(v=>v[1]>=y-.001)
+    if(upper)tops++
+    for(let k=0;k<3;k++){
+      const a=triangle[k],c=triangle[(k+1)%3]
+      if(!upper){
+        if(a[1]>=y-.001||c[1]>=y-.001)continue
+        feet++
+      }
+      const count=Math.ceil(Math.hypot(a[0]-c[0],a[2]-c[2])/.05)
+      for(let u=0;u<=count;u++){
+        const [x,h,z]=a.map((v,axis)=>v+(c[axis]-v)*u/count)
+        const gap=h-groundAt(b,x,z)-plateLift
+        if(upper)assert(gap>=.06&&h>=y-.001&&h<y+.09)
+        else assert(gap<=-.04)
+      }
+    }
+  }
+  assert(tops>180&&feet===tops)
+}
+
 function banks(q,level){
   // Isolate this centre so other pitches cannot account for any
   // triangles. The half-open worker bounds own each bank just once.
@@ -91,13 +140,16 @@ function banks(q,level){
   assert.deepEqual([...b.batches.keys()],['paint'])
   const {p,n,i}=b.batches.get('paint')
   assert(i.length>0&&i.length<2100&&p.every(Number.isFinite))
+  const cap=greenAttachment(q,greenCaps)
+  if(cap!=null)checkCap(q,b,cap,p,i)
   stats.mesh[level]+=i.length/3
   for(let j=0;j<p.length;j+=3){
     const x=p[j]+b.ox,z=p[j+2]+b.oz,h=p[j+1]-groundAt(b,x,z)
     assert(onCourt(q,x,z,.001)&&!onCourt(q,x,z,-.17))
     assert(Math.abs(Math.hypot(n[j],n[j+1],n[j+2])-1)<1e-5)
     stats.low=Math.min(stats.low,h);stats.high=Math.max(stats.high,h)
-    assert(h<-.035&&h>-.22||h>.13&&h<.33,[q.id,level,h].join(' '))
+    const above=cap==null?h:h-plateLift
+    assert(h<-.035&&h>-.22||above>(cap==null?.13:.06)&&above<.33,[q.id,level,h].join(' '))
   }
 }
 
@@ -155,5 +207,7 @@ assert.equal(stats.pitches,69)
 assert.equal(stats.mottled,23)
 assert.equal(stats.banks,246)
 assert.equal(stats.aprons,19)
+assert.equal(surveyed.size,2)
+assert.equal(surveyed.size,Object.keys(greenCaps).length)
 assert(stats.probes>48000)
-assert(stats.pigments>50&&Math.abs(stats.area-81784)<5)
+assert(stats.pigments>50&&Math.abs(stats.area-82082)<5)

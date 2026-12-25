@@ -282,7 +282,7 @@ as the upper limit.
 | Survey ID | Fully checked openings | Cladding | Held-out roof probes | Median / p95 |
 | --- | --- | --- | ---: | ---: |
 | 3743973 | Two short offset lights in 283, 284 and 285 | 110 mm vertical repeat, 284–285 | 1,012 | 1.5 / 6.9 cm |
-| 3744333 | Three lights and a return window in 283 and 284 | 110 and 115 mm vertical repeats, 283–284 | 1,098 | 1.5 / 11.2 cm |
+| 3744333 | Three lights and a return window in 283 and 284 | 110 and 115 mm vertical repeats, 283–284 | 1,014 | 1.5 / 10.8 cm |
 
 The survey links each measured light to its directed wall. A left
 return with a partly hidden jamb and a right return behind the palm
@@ -291,11 +291,26 @@ On the right, horizontal blinds are visible in the nearer two windows
 and the first return. The 43 and 44 mm pitches are estimates from the
 central glass, where neither a tree nor a glazing stop crosses the
 stripes. They lack the full-aperture checks used for measured slats.
-The lower door-sized openings behind fencing remain unresolved.
+The tops and sides of two lower glazed openings behind fencing are
+visible. Their sills, functions and surrounding fittings remain
+estimates. They receive glazing with no public route through them.
+
+Two separate strips in frame 283 show horizontal boards on the
+left projecting room at about 155 mm. The corresponding return
+around the right courtyard shows 155 mm and 150 mm. Much of this
+angle is lost behind trees in 282 and outside the field of view in
+284. Only the repeat is used. The pale paint on those returns and
+the finish of unobserved walls are estimates from the measured
+neighbouring panels. Three additional partly visible openings on
+the right return remain estimates, excluded from the verified count.
+Frames 283 and 284 also locate a projecting cabinet and a drainpipe
+on each house. The replay checks contrast at the two cabinet slots,
+horizontal divisions, lower edges and the adjacent wall joints.
+The pipe bends, lamp sizes, colours and hardware are approximate.
 
 The projected roof and slab unions cover 255.85 and 272.65 m². Every
 wall vertex lies within them. The corresponding enclosed areas are
-199.93 and 216.28 m² before rounding the plan to decimetres. The
+199.93 and 198.75 m² before rounding the plan to decimetres. The
 older 2017 NZ Building Outlines rings from LINZ cover 264.84 and
 335.85 m². Their intersections with the modelled roofs measure
 210.18 and 264.30 m². The largest differences include lower open
@@ -304,11 +319,41 @@ at the rear of the second house. The wall rings do not assert
 enclosure on those uncertain portions. Unseen materials, joinery,
 supports and railings are approximate or omitted.
 
+### Distinguishing a canopy from an enclosed room
+
+At 3744333 a low, nearly level 2024 roof covers an outdoor flight
+between two decks. The wall retreats to the tall return seen in
+frame 283 in 2020. This removes 17.53 m² from the enclosed plan.
+The low roof and the full 272.65 m² projected roof area remain in
+the walking and distant models. The older view does not establish
+the age, material or light transmission of the present cover.
+
+For this check, keep GPS time, scanner channel and point source
+identifier when reading the LAZ file. In each roof rectangle,
+remove a 22.5 cm rim, then test class 6 returns within 12 cm of
+the recorded surface. Look for a later echo from the same laser
+shot, inside the same rectangle and at least 70 cm below the sheet.
+Count each shot once. The candidate has 62 matching shots among
+436 surface returns. The neighbouring enclosed wing has three
+among 316. The paired echoes include 28 on the deck plane. The
+returns support two levels at +1.662 and +2.554 m relative to 17.8 m
+NZVD2016. The fitted stair follows the rising band between them.
+The individual tread count, soffit, post sections and screen finish
+are estimates. The outer screen and closed house remain obstacles.
+
+These echo tests are candidate checks. They can respond to an eave,
+tree canopy, balcony or partial overlap with another sheet. The
+separate landing heights, screen, neighbouring solid wing and
+photographed return are required to interpret this example.
+
 `test/side-survey.mjs` checks the side openings in the inspector,
 prevents an inferred entrance on those walls and walks both approaches
 in both directions with lateral offsets. Its 12 tracks have 3,558
 floor samples, maximum rise 12.8 cm and minimum clearance 2.35 m below
-the measured ledges.
+the measured ledges. An additional eight tracks across the private
+platforms test 1,448 floor positions with a maximum step of 17.84 cm.
+The tests also check grade transitions, the screen, the wall under
+the roof and the previous behaviour of unrelated garden steps.
 
 ## Replay
 

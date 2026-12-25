@@ -1,3 +1,4 @@
+import {gardens} from './architecture-kowhai-plan.js'
 import {villagePaint} from './architecture-village-drive.js'
 import {bankPaint} from './architecture-landing-office.js'
 import {riverGround} from './architecture-riverhead-ground.js'
@@ -44,7 +45,7 @@ export function roadPage(raw,n,integrated=false){
   const s=unpackSheet(raw,integrated)
   const {areas,aisles,sites:lots,cuts}=parkingSurface(s)
   const yards=landingAprons(s,tankYards(s,siloYards(s,lots)))
-  const lane=northbridge.aprons(s,loxley.aprons(s,domusAprons(s,yards)))
+  const lane=gardens.aprons(s,northbridge.aprons(s,loxley.aprons(s,domusAprons(s,yards))))
   const depots=depotAprons(mahunga,s,awateaAprons(s,nathanAprons(s,lane)))
   const sites=depotAprons(kawana,s,depotAprons(mill,s,depots))
   if(!s.r.length&&!s.c.length&&!s.b.length&&!areas.length&&!sites.length)return null

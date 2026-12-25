@@ -29,6 +29,7 @@ import {nathanID,formerNathan} from '../../src/auckland/architecture-nathan-plan
 import {domusID,domusFormer} from '../../src/auckland/architecture-domus-plan.js'
 import {loxley} from '../../src/auckland/architecture-loxley-plan.js'
 import {northbridge} from '../../src/auckland/architecture-northbridge-plan.js'
+import {gardens} from '../../src/auckland/architecture-kowhai-plan.js'
 import {formerPakuranga,activePakuranga} from '../../src/auckland/terrain-pakuranga-survey.js'
 import structures from '../../src/auckland/structures.json' with {type:'json'}
 
@@ -63,7 +64,7 @@ for(const [key,ids] of Object.entries(JSON.parse(readFileSync(0,'utf8')))){
     if(active.has(nathanID)&&formerNathan.some(r=>r[0]===id))why.push('redevelopment')
     if(active.has(domusID)&&domusFormer.some(r=>r[0]===id))why.push('redevelopment')
     if(loxley.units.every(u=>active.has(u.id))&&loxley.former.some(r=>r[0]===id))why.push('redevelopment')
-    if(northbridge.units.every(u=>active.has(u.id))&&northbridge.former.some(r=>r[0]===id))why.push('redevelopment')
+    for(const site of [northbridge,gardens])if(site.units.every(u=>active.has(u.id))&&site.former.some(r=>r[0]===id))why.push('redevelopment')
     for(const [name,table] of Object.entries(causes)){
       if(table[key]?.some(r=>r[0]===id))why.push(name)
     }

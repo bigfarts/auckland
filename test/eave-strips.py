@@ -45,6 +45,19 @@ assert not depths.credible_projection([[-0.2], [-0.31]], 0.4)
 assert not depths.credible_projection([[-0.2], [0.23]], 0.4)
 assert not depths.credible_projection([[-0.28], None], 0.4)
 
+# Both usable planes must be present for a wide projection. Unlike a
+# roof inferred from a ring, there is no reason to keep a nominal lip
+# when a direct observation supports the wall and roof together.
+wide_lip = [-0.091, -0.146, 0.037, 0.08, 10, 1, 6, 0.03]
+wide_wall = [-0.817, 0.027, 17, 1.96, 5.1, 4, 5, 0.72, 0.018]
+assert depths.guarded_strip((wide_lip, wide_wall), 0.366) == ("pair", 0.82, 0.73)
+assert not depths.guarded_strip((wide_lip, [-1.03, *wide_wall[1:]]), 0.366)
+assert not depths.guarded_strip((wide_lip, [*wide_wall[:7], 0.38, 0.03]), 0.366)
+assert depths.guarded_strip((wide_lip, [*wide_wall[:3], 0.44, *wide_wall[4:]]), 0.366) == ("lip", 0.4, None)
+assert not depths.guarded_strip(([*wide_lip[:2], 0.174, *wide_lip[3:]], wide_wall), 0.366)
+assert not depths.guarded_strip(([0.074, *wide_lip[1:]], [-0.112, 0.045, 5, 0.71, 4, 3, 2, 0.9, 0.04]), 0.392)
+assert depths.guarded_strip((wide_lip, None), 0.366) == ("lip", 0.4, None)
+
 # Alter every return in the reserved third. Re-fitting must give the
 # original result even though the validation observations have moved.
 n = max(5, int(np.ceil((width - 1.04) / 0.88)))

@@ -17,12 +17,19 @@ function clearParts(w,door,garage){
   return parts
 }
 
+// The surveyed wall may move under its eave, or the entire dwelling
+// may be realigned. Keep its room pattern anchored to the original
+// edge. Dimensions and clearance still use the current usable wall.
+export function patternEdge(e){
+  return e.surveyEdge?.seedEdge??e.seedEdge??e.surveyEdge??e
+}
+
 export function windowRuns(id,period,e,door,garage,street=true,cottage=false,pavilion=false){
   const villa=period==='villa',bungalow=period==='bungalow'
   const terrace=period==='terrace',modern=period==='modern'||terrace
   const parts=clearParts(e.w,door,garage)
   const result=[]
-  const centre=e.seedEdge??e.surveyEdge?.seedEdge??e
+  const centre=patternEdge(e)
   const choice=noise(centre.cx,centre.cz,id+519)
   // Keep modes consistent across the same room stack. An entrance divides
   // the ground storey into a smaller service side and a larger living bay.

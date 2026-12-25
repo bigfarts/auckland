@@ -1,5 +1,6 @@
 // A surface in the private front garden does not imply a driveway,
 // parking space, kerb crossing or any change to an existing entrance.
+import {rebuiltSurfaces} from './streetscape-rebuilt-courts.js'
 import aprons from './streetscape-shared-apron-data.js'
 import links from './streetscape-step-link-data.js'
 import interior from './streetscape-inner-court-data.js'
@@ -69,7 +70,9 @@ function courts(s){
     if(paths.length)list=list.length?list.concat(paths):paths
     const common=decode(s,aprons[key],false,true)
     if(common.length)list=list.length?list.concat(common):common
-    all={front,inner,paths,common,list}
+    const rebuilt=rebuiltSurfaces(s,key)||empty
+    if(rebuilt.length)list=list.length?list.concat(rebuilt):rebuilt
+    all={front,inner,paths,common,rebuilt,list}
     cache.set(s,all)
   }
   return all
@@ -77,6 +80,7 @@ function courts(s){
 export const houseCourts=s=>courts(s).front
 export const innerCourts=s=>courts(s).inner
 export const stepLinks=s=>courts(s).paths
+export const rebuiltCourts=s=>courts(s).rebuilt
 export const sharedAprons=s=>courts(s).common
 
 // A few inferred border plants would stand in the new concrete. Query

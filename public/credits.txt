@@ -241,7 +241,7 @@ https://www.openstreetmap.org/way/88605589
 https://doi.org/10.5069/G9HH6H8T
 https://creativecommons.org/licenses/by-sa/4.0/
 
-Two exposed house elevations near Vin Santo Lane, Te Atatū Peninsula. KartaView contributor 40982 and Grab, sequence 3590517, frames 281–285 on 22 August 2020. The adapted observations in scripts/auckland/covered-rows.json, scripts/auckland/street-cladding.json, their generated modules and scripts/auckland/covered-rows.md use CC BY-SA 4.0. No photographs are distributed. The 2024 Auckland classified LiDAR, tile BA31_3533, is from Regional Software Holdings Limited and LINZ, CC BY 4.0. NZ Building Outlines © LINZ, CC BY 4.0.
+Two exposed house elevations, service fittings and patio screens near Vin Santo Lane, Te Atatū Peninsula. KartaView contributor 40982 and Grab, sequence 3590517, frames 281–285 on 22 August 2020. The adapted observations in scripts/auckland/covered-rows.json, scripts/auckland/street-cladding.json, their generated modules and scripts/auckland/covered-rows.md use CC BY-SA 4.0. No photographs are distributed. The 2024 Auckland classified LiDAR, tile BA31_3533, is from Regional Software Holdings Limited and LINZ, CC BY 4.0. NZ Building Outlines © LINZ, CC BY 4.0.
 https://creativecommons.org/licenses/by-sa/4.0/
 https://doi.org/10.5069/G9HH6H8T
 
@@ -1246,6 +1246,10 @@ The building uses OpenStreetMap way 1226630109 v2 © OpenStreetMap contributors 
 https://peddlethorp.co.nz/projects/the-foundation-precinct/
 https://kalmar.co.nz/project/the-foundation-the-nathan-residences/
 https://www.thefoundationvillage.co.nz/journal/prime-minister-opens-the-foundation-in-historic-parnell-precinct
+
+Kowhai Pavilion and Quail, Northcote
+Auckland 2024 laser survey BA32_1000_2802 © RSHL and Auckland Council and NZ Building Outlines © Toitū Te Whenua LINZ, CC BY 4.0. Building ways 1105388757 and 614927766, porches 1386946267, 1386950341 and 1386953324 and Garden Walk connections © OpenStreetMap contributors, ODbL 1.0. The 2021 pavilion interprets Klein’s description and Ricky Lam’s photographs of the roof, terraces and exposed timber interior. Quail’s windows are estimates. No source photographs are distributed. See scripts/auckland/kowhai.md.
+https://www.klein.co.nz/projects/northbridge-kowhai-pavilion
 
 Northbridge apartments, Akoranga Drive, Northcote
 Auckland 2024 laser survey BA32_1000_2802 © RSHL and Auckland Council, Auckland Council aerial imagery and NZ Building Outlines © Toitū Te Whenua LINZ, CC BY 4.0. Endeavour, Fernlea, Gardenia and Hauraki derive from OpenStreetMap ways 832516648, 1088754398, 1088754399 and 1088754400, with paths and boundary lines © OpenStreetMap contributors, ODbL 1.0. Architectural and landscape interpretation from Klein and Watts & Hughes project descriptions and photographs. No images reproduced. See scripts/auckland/northbridge.md.

@@ -37,12 +37,12 @@ for(const [id,d,stamp] of former){
   assert.equal(apartmentStamp(source),stamp)
 }
 for(const sheet of [s,unpackSheet(raw),unpackSheet(raw,true),unpackSheet(raw,false,roof)]){
-  assert.equal(sheet.b.length,593)
+  assert.equal(sheet.b.length,591)
   assert.deepEqual(sheet.b.filter(unit),plans)
   assert(!sheet.b.some(old))
   assert.deepEqual(sheet.d,original.d)
   assert.deepEqual(sheet.l.filter(q=>q[0]===4),original.l.filter(q=>q[0]===4))
-  for(const id of [3868747,3868285,3883006,3882988,3881975])assert.equal(sheet.b.filter(r=>r[0]===id).length,1)
+  for(const id of [3868747,3868285,3883006,3882988,3883401])assert.equal(sheet.b.filter(r=>r[0]===id).length,1)
 }
 for(const edit of [
   ...former.map(([id])=>s=>s.b.find(r=>r[0]===id)[7]++),
@@ -94,6 +94,11 @@ const buildings=[...world.houses(707,-6389,125)].filter(m=>present(m.r))
 assert.equal(buildings.length,4)
 const D=new District(world,584,-6502,240,0,2)
 const fences=boundaryRuns(D)
+for(const u of [12.4,14.4,16.4,18.1])for(const v of [-93,-91,-89]){
+  const [x,z]=main.point([u,v])
+  assert(!world.blocked(x,z,.22))
+  assert(!fences.some(q=>nearSegment(x,z,q.ax,q.az,q.bx,q.bz)<.218**2))
+}
 const {lines}=survey(D)
 const fence=lines.filter(q=>q.k===4&&q.h>=1.7&&q.record&&(q.spec==='bars'||q.spec==='wall'))
 const edits=northbridgeFrontage(s)
@@ -135,7 +140,7 @@ for(const e of world.segments(707,-6389,124)){
   }
 }
 assert.equal(new Set(segments.map(e=>e.id)).size,routes.length)
-assert(walkway.length>=14900)
+assert(walkway.length>=16500)
 const pads=[...forecourts(world,707,-6389,122)].filter(p=>units.some(u=>p.entrance===u.id))
 const far=northbridge.aprons(s,[])
 assert.equal(pads.length,13)

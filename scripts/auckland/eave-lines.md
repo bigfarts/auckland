@@ -4,7 +4,9 @@ An aerial building outline can include part of the roof overhang. Drawing a wall
 
 The [second pass](#deeper-returns-and-measured-widths) revises 5,098 lines, including 810 new ones. The two original tables covered **22,168 exterior edges on 20,227 houses**. Direct returns support both the wall and the outer roof line on 39 of those edges. Elsewhere at least one of those positions is estimated.
 
-The [additional laser strips](#additional-laser-strips) contribute 269 edges on 258 previously unchanged houses. After retiring 14 earlier estimates on 13 translated plans, **22,423 edges on 20,472 houses** have corrections. Direct observations support both positions on 55 of those edges.
+The [additional laser strips](#additional-laser-strips) contribute 269 edges on 258 previously unchanged houses. After retiring 14 earlier estimates on 13 translated plans, that pass covered **22,423 edges on 20,472 houses**. Direct observations supported both positions on 55 of those edges.
+
+A [further comparison](#direct-measurements-on-65-more-tiles) now covers **23,114 active sides on 21,081 houses** across 1,637 sheets. Four previous signatures have since changed or disappeared. The reader ignores them. Of 121 observed projection widths, 111 measure both surfaces and ten retain a previously estimated wall position.
 
 ## Selection and rendering
 
@@ -191,5 +193,67 @@ node test/architecture-drip.mjs --mesh --complete-focus --focus "$work/new-accep
 ```
 
 The complete focused run compares 1,548 meshes at three walking detail levels, checks the original entrance and garage geometry, verifies ground support at 807 surfaces and makes 1,076 walking probes.
+
+## Direct measurements on 65 more tiles
+
+The 2024 laser runs cover 13,400 candidate rings on 65 additional tiles. Of these, 12,900 have positive survey IDs. The first group comprises 50 distinct point clouds. The final 15 tiles were held aside geographically. Each is a dense tile in a different 6.75 km grid square. Their wall and roof samples did not enter the choice of limits. These checks use the same survey and are not independent ground truth.
+
+The registration reuses 151 plans with grid estimates, extends to 613 more houses and preserves earlier direct measurements. A lower cluster that fills less than half the sampled lower returns can indicate more than one wall or a covered opening. Skip a fit of that kind when the cluster contains at least six points spanning 64 cm in height. Keep a second clearance check at 169 mm outside any estimated face. Where the previous grid already moved that side, ignore changes of up to 71 mm unless there is a direct wall and lip pair.
+
+Both surfaces have to be unusually clear to move a face more than 69 cm or to model a projection wider than 70.6 cm. A new wide fit needs at least twelve returns across 3 m, with 1.38 m of vertical range and no more than 41 mm median absolute deviation. Require at least five reliably covered stations at the outer edge. Test the whole translated ring against its ground, original roof and neighbours, including old grid sides on the same plan.
+
+The table adds 696 sides and revises 119 prior displacements. In 56 cases both surfaces are observed. The other 759 changes estimate the inset from the upper edge. A roof edge constrains the projection. It cannot identify the positions of windows or establish the visible finish.
+
+| Reserved samples | Edges | Mean absolute error before | After | Closer | Further |
+|---|---:|---:|---:|---:|---:|
+| All tiles, density-adjusted roof edge | 710 | 389 mm | 80 mm | 701 | 9 |
+| All tiles, raw outer return | 710 | 451 mm | 127 mm | 706 | 4 |
+| All tiles, lower return | 64 | 448 mm | 98 mm | 64 | 0 |
+| Lower return when both positions are observed | 45 | 393 mm | 27 mm | 45 | 0 |
+| Lower return when only the lip is observed | 19 | 577 mm | 268 mm | 19 | 0 |
+| Separate 15 tiles, density-adjusted roof edge | 351 | 392 mm | 81 mm | 347 | 4 |
+| Separate 15 tiles, raw outer return | 351 | 455 mm | 130 mm | 349 | 2 |
+| Separate 15 tiles, lower return | 22 | 454 mm | 78 mm | 22 | 0 |
+
+The same one-in-three station holdout and error definitions apply as above. Only 64 of 815 changes have a clear lower return in the withheld sections. The 15-tile rows are a subset of the total. Areas without returns, recent redevelopment and photo-registered façades retain their earlier positions.
+
+### Replay the 65 tiles
+
+Use local classified files under `LAS` with names such as `BA31_0438.laz`. Use the outline audit for these plans and the earlier strip table from commit `77c81dc3`. The last 15 names in this command are the geographic check. To reproduce just those rows, repeat the catalogue, control and strip commands with only the last 15 names, then run the final Python check with those controls and the full accepted list.
+
+```sh
+git show 77c81dc3:src/auckland/architecture-drip-strips.js > "$work/earlier.mjs"
+set --
+for tile in AZ31_4735 BA31_0438 BA31_1149 BA31_1741 BA31_2142 \
+            BA31_3350 BA31_3531 BA31_3533 BA31_3845 BA31_3921 \
+            BA31_3946 BA31_3949 BA31_4032 BA31_4128 BA31_4141 \
+            BA31_4148 BA31_4343 BA31_4533 BA31_4536 BA31_4645 \
+            BA31_4646 BA32_3111 BA32_3602 BA32_3703 BA32_3805 \
+            BA32_4015 BA32_4215 BA32_4308 BA32_4315 BA32_4330 \
+            BA32_4627 BA32_4727 BA32_4732 BA32_4837 BA32_4907 \
+            BA32_4937 BA32_5036 BA32_5037 BB31_0704 BB32_0415 \
+            BB32_0417 BB32_0721 BB32_0802 BB32_0829 BB32_1843 \
+            BB32_2036 BB32_2446 BB32_2546 BB32_4024 BB32_4532 \
+            BA31_3433 BA31_3648 BA31_4237 BA31_4628 BA31_4737 \
+            BA32_2402 BB32_0230 BB32_0311 BB32_0515 BB32_0609 \
+            BB32_1321 BB32_1430 BB32_1621 BB32_1938 BB32_4025
+do
+  set -- "$@" "$LAS/$tile.laz"
+done
+python3 scripts/auckland/eave-controls.py --catalogue "$@" > "$work/clouds.json"
+node scripts/auckland/eave-controls.mjs "$work/clouds.json" "$work/sites.json"
+python3 scripts/auckland/eave-strips.py "$work/sites.json" "$work/samples.jsonl" "$@"
+python3 scripts/auckland/eave-depths.py "$work/sites.json" - "$work/samples.jsonl" "$work/fits.json" --refine
+node scripts/auckland/eave-strips.mjs "$work/fits.json" "$OUTLINES" "$work/revised.js" \
+  "$work/accepted.json" "$work/earlier.mjs" "$work/grid.js" --refine
+cmp "$work/grid.js" src/auckland/architecture-drip-data.js
+cmp "$work/revised.js" src/auckland/architecture-drip-strips.js
+python3 scripts/auckland/eave-depths.py "$work/sites.json" - "$work/samples.jsonl" "$work/fits.json" --refine --check "$work/accepted.json"
+python3 test/eave-strips.py
+node test/architecture-drip.mjs --mesh --complete-focus --focus "$work/accepted.json"
+node test/architecture-drip.mjs --all
+```
+
+The focused walk checks all 764 plans, including 52 additional unchanged grid sides. It compares 4,584 meshes across three levels of detail. It checks 3,468 walking positions, 2,601 foundation contacts, 764 entrance thresholds and 135 garages. The changes add 7,676 bytes to the source table. No run-time fetch or rebuild is needed.
 
 Source data include NZ Building Outlines © Toitū Te Whenua LINZ, Auckland 2024 LiDAR [Part 1](https://doi.org/10.5069/G9HH6H8T) and [Part 2](https://doi.org/10.5069/G9M906V9), captured by Woolpert for the Ministry for the Environment, Regional Software Holdings Limited, Auckland Council and LINZ, CC BY 4.0. See [the project credits](../../public/credits.txt).

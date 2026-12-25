@@ -1,3 +1,4 @@
+import {gardens} from './architecture-kowhai-plan.js'
 import {officeCourt} from './architecture-landing-bays.js'
 import {measuredWalk} from './streetscape-entrance-walks.js'
 import {measuredDrives} from './streetscape-multiple-drives.js'
@@ -1245,6 +1246,10 @@ function apronPlan(region,m){
   }
   const mappedShop=!!commercialUse(m.r)
   const k=mappedShop?4:m.r[6]
+  if(m.s.i===0&&m.s.j===-6){
+    const site=gardens.unit(m.r)
+    if(site)return site.approach
+  }
   if(k===7)return awateaApproach(m.r)
   if(k===6&&(m.s.i===3&&m.s.j===8||m.s.i===-1&&m.s.j===-5)){
     const site=m.s.i===3?(m.id===4076293?mill:mahunga):kawana

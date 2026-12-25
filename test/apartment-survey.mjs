@@ -14,7 +14,7 @@ const cases=[
   ['1_-6',2002,-6877,[[-1066063480,'The Loxley',14.8,12,15.8],
     [-311066063480,'The Loxley (south wing)',11.8,12.1,15.4]]],
   ['0_-6',707,-6389,[[-832516648,'Endeavour',24.8,10.1,11.6],
-    [-1088754398,'Fernlea',24.8,10.2,11.1],[-1088754399,'Gardenia',24.8,16.5,18.1],
+    [-1088754398,'Fernlea',24.8,10.2,11.1],[-614927766,'Quail',24.8,5.3,8],[-1088754399,'Gardenia',24.8,16.5,18.1],
     [-1088754400,'Hauraki',24.8,16.5,17.2]]]
 ]
 let n=0
@@ -34,7 +34,7 @@ for(const [key,x,z,sites] of cases){
     assert.equal(q?.stamp,f.stamp)
     assert.equal(q.source,derived?'inferred':'osm')
     assert.equal(q.roof,'stepped')
-    assert(q.valid>300)
+    assert(q.valid>(id===-614927766?180:300))
     // Dedicated ground plans already carry the measured paths and steps.
     assert.deepEqual(lobbyEntries(world,m),[])
     assert.deepEqual(retailEntrances(world,m),[])

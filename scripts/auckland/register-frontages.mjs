@@ -627,7 +627,9 @@ for(const [key,ids] of Object.entries(keys)){
         const [q]=units
         const source=input.faces.find(o=>o.face===index)
         assert(units.length===1&&!q.door&&!q.garage&&!source.start&&!source.reverse)
-        assert(q.windows.length||q.secondary?.length)
+        const siding=input.siding?.find(([i])=>i===index)
+        assert(q.windows.length||q.secondary?.length||siding&&q.blank)
+        if(q.blank)assert(!q.windows.length&&!q.secondary&&siding)
         const measured=input.walls.findIndex(([face])=>index===face)
         const target={},wall=walls[index]
         if(q.windows.length){
@@ -644,15 +646,45 @@ for(const [key,ids] of Object.entries(keys)){
         }else{
           // A corner screen conceals part of this return. Keep its
           // repeated finish and openings out of the measured count.
-          assert(!q.windows.length&&q.secondary?.length)
+          assert(!q.windows.length&&(q.secondary?.length||q.blank))
           const [,,body,mm]=surface[0][4][0]
           target.finish={material:'batten',body,brick:false,wallCourse:mm*.001}
+          if(siding){
+            const [,frame,pitch,patches]=siding
+            assert(input.frames.includes(frame)&&pitch>=100&&pitch<=225&&patches.length>=2)
+            target.finish={material:'siding',body,brick:false,wallCourse:pitch*.001}
+          }
         }
         for(const [a,b,y,h] of q.windows.concat(q.secondary??[])){
           const l=(a+q.x)*.01,r=(b+q.x)*.01
           assert(l>-.5*wall.w+.08&&r<.5*wall.w-.08&&r-l>.4&&y<h)
         }
         faces[index]=target
+      }
+      for(const {face,frames,box,drain,seam,sconces} of input.service??[]){
+        const target=faces[face],span=walls[face].w
+        assert(target&&!target.service&&frames.length>=2&&frames.every(i=>input.frames.includes(i)))
+        const trace=traceRows.find(([i])=>i===face)[1][0]
+        for(const [left,right,low,high] of trace.windows.concat(trace.secondary??[])){
+          const a=left*.01,d=right*.01
+          assert(low*.01>seam+.043||high*.01<seam-.043)
+          if(box)assert(high*.01<box[2]||low*.01>box[3]||a>box[0]+box[1]/2+.08||d<box[0]-box[1]/2-.08)
+          if(drain)assert(drain[0]+.083<a||drain[0]-.083>d)
+          if(sconces){
+            const [l,r,y]=sconces
+            for(const x of [l,r])assert(y+.083<low*.01||y-.083>high*.01||x+.095<a||x-.095>d)
+          }
+        }
+        if(box){
+          const [x,w,l,h,z]=box
+          assert(x>w/2&&x<span-w/2&&w>.22&&w<.56&&h-l>.68&&h-l<1.2&&z>.1&&z<.23)
+        }
+        if(drain){
+          const [x,k,d,h,turn=0]=drain
+          assert(x>.14&&x<span-.14&&k<h&&h<input.wall&&d>.076&&d<.56&&Math.abs(turn)<1)
+        }
+        if(sconces)assert(sconces[0]>.2&&sconces[1]<span-.2&&sconces[2]>1.5)
+        target.service={box,drain,seam,sconces}
       }
       assert(input.walls.every(([index])=>faces[index]))
       const ledges={}
@@ -671,7 +703,33 @@ for(const [key,ids] of Object.entries(keys)){
       sections.ledges=ledges
       sections.levels=input.levels
       sections.material='archIron'
-      sections.elevation={finish:{trim,frame,modern:true,rowDeck:1},faces}
+      const finish={trim,frame,modern:true,rowDeck:1}
+      if(input.siding){
+        // A single view can support the board pitch on the returns,
+        // never a surveyed paint transfer to the unseen walls.
+        for(const [index] of input.siding)assert(faces[index]?.finish.material==='siding')
+        const [,,body]=surface[0][4][0]
+        const pitch=input.siding[0][2]
+        Object.assign(finish,{material:'siding',brick:false,body,wallCourse:pitch*.001})
+      }
+      if(input.patio){
+        const {cover,compare,deck,screen}=input.patio
+        assert(!edge.includes(cover)&&edge.includes(compare))
+        const [[l,r,a,d],planes]=roofs[cover]
+        assert(planes.length===1&&deck.length===10&&screen>.8&&screen<1.4)
+        const [left,toe,crown,right,front,corner,rear,low,top,n]=deck
+        assert(left<toe&&l<crown&&crown<right&&right<=r&&a<=front&&front<corner&&corner<rear&&rear<=d)
+        assert(Number.isInteger(n)&&n>1&&n<14&&low<top&&(top-low)/n<.19)
+        assert((crown-toe)/n>.21&&(crown-toe)/n<.39)
+        assert(level(planes,right,front)>top+2.31&&level(planes,right,rear)>top+2.31)
+        const at=input.path.findIndex(([u,w])=>u===left&&w===corner)
+        assert(at>=0)
+        const [p,q]=[1,2].map(t=>input.path[(at+t)%input.path.length])
+        const inner=p[0]
+        assert(p[1]===corner&&q[0]===inner&&q[1]===rear&&toe<inner&&inner<crown)
+        sections.patio={cover,deck,screen,inner}
+      }
+      sections.elevation={finish,faces}
     }
     const surfaces=new Set(input.walls.map(w=>w[0]))
     const extraFaces=traceRows.filter(([k,row])=>!surfaces.has(k)&&row.some(o=>o.windows.length)).length

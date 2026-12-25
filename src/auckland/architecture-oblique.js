@@ -4,6 +4,7 @@
 // wall vertex, with all sill heights relative to the site datum.
 import {shade,withSeed} from '../mesh.js'
 import {hash} from './world-math.js'
+import {wallService} from './architecture-wing-fittings.js'
 import {bandLight,rectangle,reveal} from './architecture-band-joinery.js'
 import {elevation,landingBase,tracedLight} from './architecture-band-front.js'
 import {foundation} from './architecture-foundation.js'
@@ -215,6 +216,7 @@ export function observedWall(b,p,e,face,layout,main,steps,band,grade,bottom,high
     if(h>foot)b.box(x,(foot+h)*.5,.034,.084,h-foot,.059,paint.trim)
   }
   for(const q of windows)withSeed(hash(q.l,q.a,p.id),()=>bandLight(b,paint,q))
+  if(face.service)wallService(b,paint,face.service,o,grade)
   if(face.links||face.recess||face.brow)connections(b,paint,face,o,windows)
   if(entrance){
     landingBase(b,paint,steps,grade)

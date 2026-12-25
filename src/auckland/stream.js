@@ -740,7 +740,14 @@ export class Stream{
     if(crossing)return false
     const pier=this.marina.floor?.(u,v,h)
     if(pier!=null&&ground<=pier+.16)return h!=null&&Math.abs(pier-h)>1.21
-    if(prior!==null&&Math.abs(Math.max(ground,publicFloor(u,v,this.world,h)??porchHeight(this.world,u,v)??-Infinity)-home.alt-prior)>1.21)return true
+    if(prior!==null){
+      // Verified decks can stand well above the terrain. Compare the
+      // move to their actual tread. Preserve the ordinary grade guard
+      // outside their measured extent, including walking off a drop.
+      const step=this.gardenSteps?.elevatedAt?.(u,v)??-Infinity
+      const walk=publicFloor(u,v,this.world,h)??porchHeight(this.world,u,v)??-Infinity
+      if(Math.abs(Math.max(ground,walk,step)-home.alt-prior)>1.21)return true
+    }
     const cell=this.obstacles.get(Math.floor(u/12)*65536+Math.floor(v/12))
     if(cell)for(const o of cell){
       const clearance=(x,z)=>{

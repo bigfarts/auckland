@@ -14,19 +14,21 @@ import shapely as sh
 from shapely.geometry.polygon import orient
 
 
-def samples(file, centre, axes, *, optional=False):
+def samples(file, centre, axes, *, optional=False, pulses=False):
     result = []
     with laspy.open(file) as tile:
         for p in tile.chunk_iterator(250000):
             xyz = np.column_stack([np.asarray(p.x) - 1756000, 5919600 - np.asarray(p.y)])
             near = np.sum((xyz-centre)**2, axis=1) < 130**2
             if near.any():
+                extra = [np.asarray(a)[near] for a in (
+                    p.gps_time, p.scanner_channel, p.point_source_id)] if pulses else []
                 result.append(np.column_stack([
                     (xyz[near]-centre) @ axes.T, np.asarray(p.z)[near],
-                    np.asarray(p.classification)[near], np.asarray(p.return_number)[near]]))
+                    np.asarray(p.classification)[near], np.asarray(p.return_number)[near], *extra]))
     if not result:
         if optional:
-            return np.empty((0, 5))
+            return np.empty((0, 8 if pulses else 5))
         raise ValueError('Wrong point tile')
     return np.concatenate(result)
 

@@ -21,12 +21,23 @@ const samples=process.argv[2]?JSON.parse(readFileSync(process.argv[2])):null
 const errors={shared:0,old:0,current:0,all:0,sum:0}
 const stats={sites:0,mapped:0,inferred:0,homes:0,before:0,after:0,crossings:0,open:0,packed:0,probes:0}
 const incoming=new Set(),checked=new Set()
+const inferred=new Set([-708699813603,-708699806428])
+// Both public paths and service lanes used to run into solid houses.
+// Check the portion actually occupied by each historical footprint.
+const restored=new Map([
+  [4040224,[1452998585]],
+  [3728931,[1424760524]],
+  [3748916,[1464575436,1464575437,1464575438]]
+])
+let clearWays=0,clearMetres=0
 for(const page of Object.values(rebuiltPages))for(const [,rows] of page.slice(2)){
   for(const r of rows){
-    assert(r[0]<0&&r[0]> -1e11&&!incoming.has(r[0]))
+    assert(r[0]<0&&!incoming.has(r[0]))
+    if(r[0]<=-1e11)assert(inferred.delete(r[0]))
     incoming.add(r[0])
   }
 }
+assert.equal(inferred.size,0)
 function access(x,z){
   const b=new District(world,x-60,z-60,120,0,1)
   for(const m of world.houses(x,z,48)){
@@ -151,6 +162,25 @@ for(const [key,page] of Object.entries(rebuiltPages)){
       const x=Math.round(box.x*20),z=Math.round(box.z*20)
       unmoved({...old,b:old.b.slice(),r:[...old.r,[1,11,160,0,0,0,'',[x,z,x+40,z]]]})
       area(s.x+box.x,s.z+box.z,90)
+      for(const way of restored.get(id)||[]){
+        const lane=s.r.find(r=>r[0]===way)
+        let length=0
+        const q=lane[7]
+        for(let t=2;t<q.length;t+=2){
+          const x=q[t-2]*.05,z=q[t-1]*.05
+          const dx=q[t]*.05-x,dz=q[t+1]*.05-z
+          const distance=Math.hypot(dx,dz),count=Math.ceil(distance/.125)
+          for(let k=0;k<count;k++){
+            const u=x+dx*(k+.5)/count,v=z+dz*(k+.5)/count
+            if(!contains(original[index],u,v))continue
+            assert(!world.blocked(s.x+u,s.z+v,lane[2]*.005))
+            length+=distance/count
+          }
+        }
+        assert(length>2)
+        clearWays++
+        clearMetres+=length
+      }
       for(let x=box.a+.1;x<box.c;x+=1.2)for(let z=box.b+.3;z<box.d;z+=1.2){
         const px=s.x+x-s.x,pz=s.z+z-s.z
         if(!contains(original[index],px,pz)||active.some(q=>contains(q,px,pz)))continue
@@ -219,14 +249,15 @@ for(const [key,page] of Object.entries(rebuiltPages)){
     }
   }
 }
-assert.deepEqual([stats.sites,stats.mapped,stats.inferred,stats.homes],[75,99,50,271])
-assert.deepEqual([stats.before,stats.after],[220,355])
+assert.deepEqual([stats.sites,stats.mapped,stats.inferred,stats.homes],[78,104,55,287])
+assert.deepEqual([stats.before,stats.after],[237,377])
 assert(stats.packed>=14600&&stats.crossings>39000&&stats.probes>10800&&stats.open>6000)
-console.log(stats)
+assert(clearWays===5&&clearMetres>32)
+console.log({...stats,clearWays,clearMetres})
 if(samples){
   const {shared,all,old,current,sum}=errors
-  assert.equal(shared,1981)
-  assert.equal(all,3297)
+  assert.equal(shared,2107)
+  assert.equal(all,3478)
   assert(current<.45*old&&sum/all<.135)
   console.log({shared,all,before:old/shared,after:current/shared,total:sum/all})
 }

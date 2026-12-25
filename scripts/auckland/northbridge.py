@@ -44,20 +44,25 @@ ways = {
 }
 
 
-def dates(path, roof):
+def check_flight(path, roof, garden):
     import laspy
     seen = {}
+    counts = np.zeros(256, dtype=int)
     with laspy.open(path, laz_backend=laspy.LazBackend.Lazrs) as src:
         assert src.header.global_encoding.gps_time_type == 1
         for q in src.chunk_iterator(300000):
-            mask = (np.asarray(q.classification) == 6) & (np.asarray(q.number_of_returns) == 1)
-            x = np.asarray(q.x)[mask]-1756000
-            z = 5919600-np.asarray(q.y)[mask]
-            group = sh.contains_xy(roof, x, z)
-            flights = np.asarray(q.point_source_id)[mask][group]
-            time = np.asarray(q.gps_time)[mask][group]
+            classes = np.asarray(q.classification)
+            mask = (classes == 6) & (np.asarray(q.number_of_returns) == 1)
+            x = np.asarray(q.x)-1756000
+            z = 5919600-np.asarray(q.y)
+            counts += np.bincount(classes[sh.contains_xy(garden, x, z)], minlength=256)
+            group = mask & sh.contains_xy(roof, x, z)
+            flights = np.asarray(q.point_source_id)[group]
+            time = np.asarray(q.gps_time)[group]
             for n in np.unique(flights):
                 seen[n] = min(seen.get(n, np.inf), float(time[flights == n].min()))
+    print('3868745 ground, building, total', counts[2], counts[6], counts.sum())
+    assert counts[2] > 350 and counts[6] == 0
     epoch = datetime(1980, 1, 6, tzinfo=timezone.utc)
     for n, t in seen.items():
         when = epoch+timedelta(seconds=t+1e9-18)
@@ -80,9 +85,9 @@ def main():
         print(way, 'single returns', int(sh.contains_xy(shape, *laser[:, :2].T).sum()))
         samples.extend(controls(laser, shape))
     cover = sh.union_all(roofs)
-    if args.las.suffix != '.npz':
-        dates(args.las, cover)
     old = original('0_-6', [0, -7200])
+    if args.las.suffix != '.npz':
+        check_flight(args.las, cover, old[3868745])
     code = """import {northbridge as s} from './src/auckland/architecture-northbridge-plan.js'
     console.log(JSON.stringify([s.former.map(q=>q[0]),s.units.map(u=>u.outline.map(u.coords.point))]))"""
     ids, rings = json.loads(subprocess.check_output(['node', '--input-type=module', '-e', code]))

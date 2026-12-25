@@ -1,3 +1,4 @@
+import {gardens} from './architecture-kowhai-plan.js'
 // These elevations have their own door and approach plans. Use the
 // same complete signed record for the inspector and the lobby planner.
 import {domusPlan} from './architecture-domus-plan.js'
@@ -12,7 +13,7 @@ export function surveyedApartment(r,s){
     return
   }
   if(s.j!==-6)return
-  if(s.i===0&&northbridge.unit(r))return r[9]
+  if(s.i===0&&(northbridge.unit(r)||gardens.unit(r)))return r[9]
   if(s.i===1){
     const unit=loxley.unit(r)
     if(!unit)return

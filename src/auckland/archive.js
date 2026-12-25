@@ -1,3 +1,4 @@
+import {gardens} from './architecture-kowhai-plan.js'
 import {readLocal} from './local-survey.js'
 import {hosted,published} from './published.js'
 import {northcoteID} from './monument-sites.js'
@@ -302,7 +303,10 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   if(i===10&&j===15)registerRewa(objects)
   if(i===-1&&j===0)registerDomus(objects)
   if(i===1&&j===-6)loxley.replace(objects)
-  if(i===0&&j===-6)northbridge.replace(objects)
+  if(i===0&&j===-6){
+    northbridge.replace(objects)
+    gardens.replace(objects)
+  }
   let mesh=null
   if(gradeData?.length){
     if(gradeData instanceof Int16Array)mesh=gradeData

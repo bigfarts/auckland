@@ -47,6 +47,26 @@ def alignment(current, h, x, z, learn):
     return [round(dx * 10), round(dz * 10)]
 
 
+def court_alignment(current, h, x, z, learn, route):
+    # Separate blocks along a mapped walk can have different source offsets.
+    # Fit each connected row without constraining the other to its shift.
+    # Preserve the full public width and the wall sampling margin.
+    from shapely.affinity import translate
+    assert route[1] == 12 and not route[4] & 6
+    path = sh.LineString(np.asarray(route[7]).reshape(-1, 2) * .05)
+    sh.prepare(current)
+    scores = []
+    for i in range(-24, 25):
+        for j in range(-24, 25):
+            dx, dz = i * .1, j * .1
+            if translate(current, dx, dz).distance(path) < .605 + route[2] * .005:
+                continue
+            inside = sh.contains_xy(current, x - dx, z - dz)
+            scores.append((int(np.sum((inside != h) & learn)) + .75 * np.hypot(dx, dz), i, j))
+    _, i, j = min(scores)
+    return [i, j]
+
+
 def height_controls(surface, x, z, previous, active, after, check):
     # An unsupported strip can be a fence or the return of a lower roof.
     # Recheck the outer plan at two additional height thresholds on the
@@ -68,7 +88,7 @@ def height_controls(surface, x, z, previous, active, after, check):
         yield "displaced", (wrong, score)
 
 
-def coverage(key, before, unshifted, after, shift, survey, index, block):
+def coverage(key, before, unshifted, after, shift, survey, index, block, runs=None):
     # Read the same window from the surface and terrain, in local metres.
     i, j = map(int, key.split("_"))
     a, b, c, d = np.rint(sh.total_bounds([before, unshifted])).astype(int)
@@ -85,7 +105,13 @@ def coverage(key, before, unshifted, after, shift, survey, index, block):
     learn = (x + 3 * z) % 5 < 4
     x, z = x + .5, z + .5
     tall = layers[1] - layers[0] >= 2.21
-    assert alignment(unshifted, tall, x, z, learn) == shift
+    if runs:
+        for members, route, offset in runs:
+            wing = sh.union_all([sh.Polygon(q * .1) for q in members])
+            assert wing.geom_type == "Polygon"
+            assert court_alignment(wing, tall, x, z, learn, route) == offset
+    else:
+        assert alignment(unshifted, tall, x, z, learn) == shift
 
     def mask(p, inset=0):
         return sh.contains_xy(p.buffer(-inset) if inset else p, x, z)
@@ -154,18 +180,36 @@ def rebuild(site, ways, survey, index, checks, report):
     original = [np.asarray(ways[k]) - [i * 12000, j * 12000] for k, _ in site["ways"]]
     before = sh.union_all(old)
     unshifted = sh.union_all([sh.Polygon(q * .1) for q in original])
-    plans = [sh.Polygon((q + delta) * .1) for q in original]
+    wings = []
+    if "runs" in site:
+        runs = site["runs"]
+        assert site["access"] and len(runs) == len(delta) and all(n > 0 for n in runs)
+        assert sum(runs) == len(original) and site["route"]
+        offsets = np.repeat(delta, runs, axis=0)
+        start = 0
+        for count, offset in zip(runs, delta):
+            wings.append((original[start:start+count], site["route"], offset))
+            start += count
+    else:
+        offsets = [delta] * len(original)
+    plans = [sh.Polygon((q + d) * .1) for q, d in zip(original, offsets)]
     after = sh.union_all(plans)
-    block = bool(site.get("block"))
+    block = bool(site.get("block") or site.get("access"))
     assert len(plans) >= len(old) >= (1 if block else 2)
     assert any(row[0] > 0 for row in site["old"])
     assert all(count >= 1 for _, count in site["ways"])
     assert all(p.is_valid and p.area >= 37 for p in plans)
     assert abs(after.area - sum(q.area for q in plans)) < 1e-5
     for k, q in enumerate(plans):
-        for p in plans[:k]:
-            assert p.distance(q) >= .85 or p.intersection(q).length >= 3.2
-    for name, (a, b) in coverage(key, before, unshifted, after, delta, survey, index, block):
+        for j, p in enumerate(plans[:k]):
+            # Preserve a measured sub-metre side passage in the signed
+            # access review. Never round the two plans to a party wall.
+            pair = [site["ways"][i][0] for i in (j, k)]
+            if pair == site.get("narrow"):
+                assert .81 <= p.distance(q) < .85 and site["access"]
+            else:
+                assert p.distance(q) >= .85 or p.intersection(q).length >= 3.2
+    for name, (a, b) in coverage(key, before, unshifted, after, delta, survey, index, block, wings):
         report[name + "_before"] += a
         report[name + "_after"] += b
     rows = []
@@ -174,7 +218,10 @@ def rebuild(site, ways, survey, index, checks, report):
         params = dict(site, angle=bearing(p))
         xy, dem, h, bucket = roof.readings(params, p, survey, index)
         inside = sh.contains_xy(p.buffer(-.65), *xy.T)
-        learn, held = inside & (bucket < 4), inside & (bucket == 4)
+        # The small pair across the drive has little overlap with the
+        # previous shells. Reserve two fifths to retain a comparable test.
+        cut = 3 if site.get("access") and after.area < 150 else 4
+        learn, held = inside & (bucket < cut), inside & (bucket >= cut)
         local = h - dem
         assert learn.sum() >= 15 and held.sum() >= 4 and np.ptp(dem[inside]) <= 2.02
         assert np.mean(local >= 2.08) >= .936 and np.mean(local[inside] >= 2.08) >= .963
@@ -198,11 +245,59 @@ def rebuild(site, ways, survey, index, checks, report):
     return rows
 
 
+def survey_rows(site, survey, index, checks, report):
+    # A neighbouring development can lack current ways. Bind the whole
+    # clearance to a single guarded site while keeping each physical roof
+    # distinct from any per-address subdivision of its frontage.
+    record = site["adjoining"]
+    key = site["sheet"]
+    i, j = map(int, key.split("_"))
+    delta = record["shift"]
+    before = sh.union_all([polygon(r) for r in record["old"]])
+    shapes = record["plans"]
+    source = sh.union_all([polygon(r) for r in shapes])
+    plans = [sh.Polygon((np.asarray(raw).reshape(-1, 2) + delta) * .1)
+             for _, raw, _ in shapes]
+    after = sh.union_all(plans)
+    assert all(p.is_valid and p.area > 150 for p in plans)
+    assert abs(sum(p.area for p in plans) - after.area) < 1e-5
+    assert len(plans) == 2 and plans[0].intersection(plans[1]).length > 8
+    for name, (a, b) in coverage(key, before, source, after, delta, survey, index, True):
+        report[name + "_before"] += a
+        report[name + "_after"] += b
+
+    rows = []
+    for p, (fid, _, count) in zip(plans, shapes):
+        # Same sheet-local namespace as the inferred housing inventory.
+        x, z = map(round, (p.centroid.x, p.centroid.y))
+        assert -fid == 640_000_000_000 + (i+128)*500_000_000 + (j+128)*1_500_000 + x*1200 + z
+        assert count == 4
+        params = dict(site, angle=bearing(p))
+        xy, dem, h, bucket = roof.readings(params, p, survey, index)
+        inside = sh.contains_xy(p.buffer(-.75), *xy.T)
+        learn, held = inside & (bucket < 4), inside & (bucket == 4)
+        local = h - dem
+        assert learn.sum() > 130 and held.sum() >= 35 and np.ptp(dem[inside]) < 2
+        assert np.mean(local >= 2.21) >= .99 and np.min(local[inside]) > 7.5
+        _, base, wall, peak, form, pitch, errors = roof.fit(params, p, 3, xy, dem, h, learn)
+        assert form == 3 and pitch[1] == 7 and 80 <= wall <= 90
+        assert errors[learn].mean() < .16 and errors[held].mean() < .14
+        tone, a, b = appearance(key, p, after, xy[inside], local[inside], site["lean"])
+        assert a >= .8 * b
+        report.update(edge=a, attempts=b)
+        checks[fid] = np.column_stack([xy[held], h[held]]).round(4).tolist()
+        ring = np.rint(np.array(p.exterior.coords[:-1]) * 10).astype(int).ravel().tolist()
+        rows.append([fid, ring, base, wall, peak, tone, 2, 3, form, "", [], [], pitch])
+    report.update(old=len(record["old"]), homes=len(rows))
+    return rows
+
+
 def verify_history(sites, atlas):
     # Check against the pre-change active inventory and independent LINZ
     # join. No positive source ID or date transfers to a new OSM shape.
     expected = {r[0]: (s["sheet"], r[1]) for s in sites for r in s["original"][0]}
     additions = {-way for s in sites for way, _ in s["ways"]}
+    additions.update(fid for s in sites for fid, _, _ in s.get("adjoining", {}).get("plans", []))
     counts = Counter()
     with (atlas / "pages.jsonl").open() as rows:
         for key, page in map(json.loads, rows):
@@ -231,6 +326,9 @@ def main(source, survey, target, validation, atlas=None):
     checks = {}
     report = Counter()
     groups = [rebuild(s, ways, survey, index, checks, report) for s in sites]
+    for site, rows in zip(sites, groups):
+        if "adjoining" in site:
+            rows.extend(survey_rows(site, survey, index, checks, report))
     target.write_text(json.dumps(groups))
     validation.write_text(json.dumps(checks))
     print(report)

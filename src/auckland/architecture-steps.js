@@ -249,7 +249,7 @@ function proposed(world,m,f,limit=Infinity,across=true){
   return out
 }
 function plan(world,m,f){
-  let p=proposed(world,m,f)
+  let p=proposed(world,m,f,f?.courtDepth)
   if(!p)return null
   let clip=landingLimits(world,m,p)
   if(!clip)return p
