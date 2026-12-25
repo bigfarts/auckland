@@ -2,6 +2,7 @@
 // Inspect the shared clipped plant in its own frame. Frontage and
 // school tests exercise these same axes after the row is installed.
 import assert from 'node:assert/strict'
+import {Vector3} from '../vendor/three/three.module.js'
 import {plant} from '../src/auckland/vegetation-flora.js'
 import {tipMatrices,tipPattern} from '../src/auckland/vegetation-growth.js'
 
@@ -27,6 +28,20 @@ for(let level=0;level<3;level++){
   const cost=parts.reduce((n,[g])=>n+g.index.count/3,0)
   assert.ok(cost<=[2430,280,48][level])
   triangles.push(cost)
+  // A spray spans several leaves on the clipped surface. Give some
+  // weight to the surface normal without flattening every fold.
+  const {position,normal}=parts.at(-1)[0].attributes
+  let facing=0,sides=0,sky=0,top=0
+  for(let i=0;i<position.count;i++){
+    const x=Math.abs(position.getX(i)),y=position.getY(i),z=Math.abs(position.getZ(i))
+    const n=new Vector3().fromBufferAttribute(normal,i)
+    assert(Math.abs(n.length()-1)<.01,'invalid clipped spray normal')
+    if(y>=9.4){sky+=Math.abs(n.y);top++}
+    if(y<1||y>8.3||Math.max(x,z)<3.44)continue
+    facing+=Math.abs(x>z?n.x:n.z)
+    sides++
+  }
+  assert(facing/sides>.50&&facing/sides<.92&&sky/top>.34,'spray shading lost the hedge profile')
   envelope(point=>{
     for(const [g] of parts){
       const p=g.attributes.position
@@ -35,12 +50,38 @@ for(let level=0;level<3;level++){
   })
 }
 
+// Weight linear reflectance by blade area so a tiny stem or extra
+// folds cannot bias the result. The garden atlas averages about .09
+// before the spray tint. Keep a little brighter terminal growth.
+function leafResponse({index,attributes:{position:p,color:c,uv}}){
+  const a=new Vector3(),b=new Vector3(),d=new Vector3()
+  let sum=0,area=0,fresh=0
+  for(let i=0;i<index.count;i+=3){
+    const start=index.getX(i)
+    if(uv.getX(start)<0)continue
+    a.fromBufferAttribute(p,start)
+    b.fromBufferAttribute(p,index.getX(i+1)).sub(a)
+    d.fromBufferAttribute(p,index.getX(i+2)).sub(a)
+    const weight=b.cross(d).length()
+    for(let j=i;j<i+3;j++){
+      const k=index.getX(j)
+      const y=.2126*c.getX(k)+.7152*c.getY(k)+.0722*c.getZ(k)
+      area+=weight
+      sum+=weight*y
+      if(y>.113)fresh+=weight
+    }
+  }
+  assert(sum/area>.06&&sum/area<.108,'large brightness shift on approach')
+  assert(fresh/area>.015&&fresh/area<.18,'unexpected area of pale new growth')
+}
+
 // Check actual leaves as they emerge from the photographic fans. The
 // longest tips can reach past the projected width of their parent.
 const {matrices:m,count,atlas}=tipMatrices('hedge',cache)
 assert.ok(count<=145)
 for(const [compact,near] of [[true,false],[false,false],[false,true]])envelope(point=>{
-  const p=tipPattern(atlas,compact,near).attributes.position
+  const g=tipPattern(atlas,compact,near),p=g.attributes.position
+  leafResponse(g)
   for(let k=0;k<count*16;k+=16)for(let j=0;j<p.count;j++){
     const x=p.getX(j),y=p.getY(j),z=p.getZ(j)
     point(x*m[k]+y*m[k+4]+z*m[k+8]+m[k+12],

@@ -43,7 +43,7 @@ function leaf(g,socket,o,d,width,c,angle,fall,wave,compact,near){
     const facing=cross(across,tangent)
     const size=width*1.838*Math.sqrt(t*(1-t))*(.86+.319*t)
     const first=g.p.length/3
-    const light=.623+.437*Math.sqrt(t)
+    const light=.598+.433*Math.sqrt(t)
     // The folded blade starts at the twig. Only its base moves back
     // along the missing petiole, leaving the leaf tip in register.
     if(!i||i===n)g.vertex(!i&&compact?socket:p,facing,c,.5,t,light)
@@ -53,7 +53,8 @@ function leaf(g,socket,o,d,width,c,angle,fall,wave,compact,near){
       const ripple=wave*Math.sin(t*13.17+x*2.51)
       const pt=move(p,across,size*x*(1+.078*ripple))
       pt.addScaledVector(facing,-size*Math.abs(x)*(.172+.093*ripple))
-      g.vertex(pt,move(facing,across,x*(.72+.37*ripple)).normalize(),c,x+.5,t,light)
+      const bend=x*(.998+.447*ripple)
+      g.vertex(pt,move(facing,across,bend).normalize(),c,x+.5,t,light*(1+.17*x*ripple))
     }
     if(!reduced&&i)for(let j=0;j<sides;j++){
       if(i===1)g.i.push(previous,first+j+1,first+j)
@@ -101,9 +102,14 @@ export function gardenTip(compact=false,near=false){
     const tangent=dir.normalize()
     const petiole=move(origin,tangent,.027)
     if(!compact)wood(origin,move(petiole,tangent,.012),.0041,branch,true)
-    const col=seq++%7===0?0x769044:sun>.892?0x72893d:seq%3?0x4d6e3c:0x536536
+    // Limit the pale flush to new growth. Full light on the last
+    // internode does not turn every mature leaf yellow. Retain the
+    // deeper green of the parent spray as individual blades resolve.
+    const fresh=sun>.939
+    const col=fresh?0x607b3c:seq%7===0?0x53693a:seq%3?0x456338:0x455a31
+    seq++
     leaf(g,origin,petiole,tangent.multiplyScalar(reach),span,
-      tint(col,rnd(.73,1.211)*(.628+.47*sun)),t+rnd(-.64,.647),
+      tint(col,rnd(.731,1.14)*(.662+.387*sun)),t+rnd(-.64,.647),
       rnd(-.125,.149),rnd(-.886,.967),compact,near)
   }
   for(let j=0;j<8;j++){
@@ -323,6 +329,20 @@ function hedgeClip(p,i){
   p[i+1]=y<0?-soften(-y,.95,.65):soften(y,crest-.53*clamp((r-2.46)*.527,0,1)**2,.38)
 }
 
+// A distant cutout spans many overlapping leaves. Bend its shading
+// normals toward the surface they cover so the entire photograph
+// does not flash in unison. Keep the two sides of the fold opposed.
+function hedgeFacing({p,n},i){
+  const x=p[i]/4,y=(p[i+1]-4.34)/5.24,z=p[i+2]/4
+  const a=x*x*x,b=y*y*y,c=z*z*z
+  const d=(a*n[i]+b*n[i+1]+c*n[i+2])*1.87/(.104+a*a+b*b+c*c)
+  const u=n[i]+a*d,v=n[i+1]+b*d,w=n[i+2]+c*d
+  const scale=127/Math.hypot(u,v,w)
+  n[i]=Math.round(scale*u)
+  n[i+1]=Math.round(scale*v)
+  n[i+2]=Math.round(scale*w)
+}
+
 export function shrub(g,photos,form,level,roots,shoots){
   const trim=form==='hedge',flower=form==='flowers',scrub=form==='scrub'
   // Repeatedly pruning only the driveway face leaves a rounded mass
@@ -427,7 +447,11 @@ export function shrub(g,photos,form,level,roots,shoots){
   // Do not let the reduced-detail sprays, which span several small
   // shoots, extend into a path that was clear at walking distance.
   for(let i=0;i<photos.p.length;i+=3){
-    if(trim){hedgeClip(photos.p,i);continue}
+    if(trim){
+      hedgeClip(photos.p,i)
+      hedgeFacing(photos,i)
+      continue
+    }
     // Turn the outer corners of broad distant sprays back inside the
     // rounded crown. Their shoulders must also clear the side gate.
     const shoulder=level===2&&!scrub?Math.max(0,photos.p[i+1]-5.96):0
