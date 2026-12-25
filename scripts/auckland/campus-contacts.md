@@ -14,6 +14,8 @@ The [covered walk](../../src/auckland/architecture-campus-landing.js) follows th
 
 A short connection needs an existing path across the frontage or a mapped path or driveway ending towards the entrance. The fitted strip reaches just inside the seal across its full width. The grade, surrounding buildings, tree stems and adjacent roads can veto the fit. The strip is a reconstruction from the two endpoints. The data does not show whether missing pavement actually exists in the gap.
 
+Some mapped bridges and outdoor stairs run into a covered school walk. Near ground level the camera follows the higher of the mapped pedestrian deck and the actual campus concrete. A short transition preserves the paving grade at the edge when a deck ends below ground. This only uses loaded school surfaces. Road decks and separate elevated spans keep their own floors.
+
 The [turf index](../../src/auckland/vegetation-mulch.js) uses the worker's walking profiles to exclude grass under the concrete and taper the last blade fans towards the edge. This also covers modeled stairs and garage aprons. The independently streamed ground keeps its original surface mask. Disposal of the owning geometry removes the matching footprint.
 
 ## Signage
@@ -26,6 +28,7 @@ Run these tests from the project root.
 
 * `node test/campus-landings.mjs` sends rays through concrete triangles at Pomaria Road School, Massey High School, the Zea Buccat Gymnasium and Balmoral School. It checks the approach to ways 599024459 and 1482960978, the uphill threshold, camera surfaces and turf cover.
 * `node test/campus-thresholds.mjs` checks seven further entrances including Richmond Road School, Green Bay Primary, Shelly Park School, McAuley High and Auckland Grammar. It measures top clearance, matches tread triangles to the walking profiles, checks the post and wall positions and repeats a real slope with obstructions.
+* `node test/campus-bridges.mjs` checks pedestrian deck contacts at 15 campus buildings. The test samples points clear of building footprints, checks the higher of overlapping surfaces and verifies that nearby domestic profiles stay separate.
 * `node test/vegetation-steps.mjs` checks disposal, late arrival, overlapping chunks and wind clearance at both plant quality settings.
 * `node test/campus-notices.mjs` checks the three print variants, their material and unlit atlas faces, post positions and suppressed signs.
 * `node --single-threaded test/campus-glazing.mjs --contacts` runs the general campus inventory and the [contact checks](../../test/campus-coverage.mjs) together. The inventory uses the existing glazing prefilter and excludes the separately measured roof-facet inventory.
@@ -45,5 +48,7 @@ Each registered sill is sampled at 55 points. The replay counts a conflict when 
 | Either condition | 626 | 77 |
 
 Of the 491 newly registered sills, 11 still meet a higher walking surface. The replay cannot check omitted or unregistered thresholds, and samples can miss local extremes between probes. The direct ray comparisons check a smaller selection of actual mesh triangles.
+
+The pedestrian bridge comparison sampled 11,371 contacts on 19 ways. Before the change 6,157 samples placed the camera floor more than 8 mm below the concrete, by up to 351 mm. The repeated test found none. This checks height at the meeting surfaces. A step off an elevated deck onto a lower path can still have a large drop.
 
 The replay counted 1,110 name faces and 155 notice cases, including 12 junior patterns and 5 hall patterns. All 155 had a clear space directly in front of the notice at canopy-post depth. Before these controls, the equivalent sample contained 3,325 name faces and 4,455 generic noticeboards.

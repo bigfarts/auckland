@@ -11,7 +11,7 @@ export class GardenSteps{
       for(const p of g.gardenSteps){
         const {x,z,tx,tz,half,steps}=p,d=steps.at(-2)
         const a=x+tx*d,c=z+tz*d
-        const margin=half+.11
+        const margin=half+(p.campus?.88:.11)
         for(let i=Math.floor((Math.min(x,a)-margin)/12);i<=Math.floor((Math.max(x,a)+margin)/12);i++)
           for(let j=Math.floor((Math.min(z,c)-margin)/12);j<=Math.floor((Math.max(z,c)+margin)/12);j++){
             const k=i*65536+j
@@ -21,13 +21,22 @@ export class GardenSteps{
       }
     }
   }
-  at(x,z){
+  at(x,z,schoolGrade=null){
     const cell=this.cells.get(Math.floor(x/12)*65536+Math.floor(z/12))
     let h=-Infinity
     if(!cell)return h
     for(const p of cell){
       const u=x-p.x,v=z-p.z
       const side=u*p.tz-v*p.tx
+      if(schoolGrade!=null){
+        if(!p.campus)continue
+        const along=u*p.tx+v*p.tz
+        const gap=Math.hypot(Math.max(0,Math.abs(side)-p.half),Math.max(0,-along,along-p.steps[0]))
+        // The end of a mapped deck can sit below the paving grade.
+        // Keep that grade at the rim, fading back to deck height just
+        // beyond it so a low bridge does not add a second riser.
+        if(gap<.86)h=Math.max(h,schoolGrade-.66*Math.max(0,gap-.055))
+      }
       if(Math.abs(side)>p.half+.009)continue
       const t=u*p.tx+v*p.tz
       if(p.lip){

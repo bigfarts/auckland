@@ -7,7 +7,7 @@ import {campusStair} from './architecture-campus-steps.js'
 function register(b,x,z,w,d,y,rear,lip,via){
   if(b.level)return
   const at=b.worldPoint(x,y,z),e=b.m.elements
-  const panel={x:at.x,z:at.z,tx:e[8],tz:e[10],half:w*.5,steps:[d,at.y]}
+  const panel={x:at.x,z:at.z,tx:e[8],tz:e[10],half:w*.5,steps:[d,at.y],campus:true}
   if(lip){panel.rear=rear;panel.lip=lip}
   if(via)panel.via=via
   ;(b.gardenSteps??=[]).push(panel)

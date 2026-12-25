@@ -651,6 +651,12 @@ export class Stream{
       return ground+(side<lowerKerb(s,-1)||side>lowerKerb(s,1)?.132:0)-home.alt
     }
     const bed=deck?ground:vergeFloor(this.world,u,v,ground)
+    // Short mapped footbridges and steps run into covered school
+    // walkways. At grade the higher surface carries the walker.
+    if(deck&&(deck.route.k===12||deck.route.k===14)&&deck.height<ground+.48&&!deck.walk){
+      const walk=this.gardenSteps.at(u,v,ground+.132)
+      return Math.max(deck.height+.052,walk)-home.alt
+    }
     if(!deck&&p){
       const rise=mergeRise(this.world,u,v,p)
       if(rise!=null)return bed+rise-home.alt
