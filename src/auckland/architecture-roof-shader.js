@@ -34,7 +34,9 @@ function roofRegistration(page){
   return {roofClusters:{value:data.length/12},roofVents:{value:data.length?new Float32Array(data):empty}}
 }
 export function roofUniforms(page){
-  return {...roofRegistration(page),roofPage:page?.photoArea??{value:new T.Vector3()},roofSurvey:page?.aerialImage??{value:null}}
+  return {flightPlan:page?.flightPlan??{value:null},
+    flightArea:page?.flightArea??{value:new T.Vector4(0,0,0,0)},flightPhoto:page?.flightPhoto??{value:null},
+    ...roofRegistration(page),roofPage:page?.photoArea??{value:new T.Vector3()},roofSurvey:page?.aerialImage??{value:null}}
 }
 
 // Share the existing imagery. Cap the material cache at one instance

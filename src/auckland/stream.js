@@ -492,6 +492,7 @@ export class Stream{
       for(const worker of this.channels)worker.postMessage({task:'free',key})
   }
   async populate(x,z,progress){
+    this.horizon.ortho.flight.abandon()
     const serial=++this.serial
     // The near survey and berths determine the walkable floor. The
     // separate horizon jobs can fill in the hills at the same time.
@@ -565,6 +566,7 @@ export class Stream{
       }).finally(()=>{if(this.serial===serial)this.loading=false})
     }
     this.apply(3)
+    this.horizon.ortho.flight.step(x,z,this.view.camera,height,this.loading||this.travel>1,this.world)
     const skyline=this.horizon.change||this.light.changed||this.paintChanged
     this.paintChanged=false
     this.light.changed=false

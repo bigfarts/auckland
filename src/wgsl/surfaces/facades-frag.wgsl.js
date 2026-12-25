@@ -294,11 +294,12 @@ ${Shading.clearcoat}
         diffuseColor = vec4f(diffuseColor.xyz / (vec3f(1f) + 0.72f * resolved * ridgeTint), diffuseColor.w);
     }
     let atRoof = vec2f(panelX, fragmentIn.pitchCoords.w);
-    let roofFinishResult = roofFinish(fragmentIn.vColor.xyz, fragmentIn.pitchCoords.xy, atRoof,
+    let heightM = scene.cameraPosition.y - (viewToWorldRotation() * fragmentIn.vViewPosition).y;
+    let roofFinishResult = roofFinish(fragmentIn.vColor.xyz, heightM, fragmentIn.pitchCoords.xy, atRoof,
         false, wide);
-    diffuseColor = vec4f(diffuseColor.xyz * roofFinishResult, diffuseColor.w);
-    let roughnessFactor = scene.roughness;
-    let metalnessFactor = scene.metalness;
+    diffuseColor = vec4f(diffuseColor.xyz * roofFinishResult.rgb, diffuseColor.w);
+    let roughnessFactor = mix(scene.roughness, 0.877, roofFinishResult.a);
+    let metalnessFactor = scene.metalness * (1.0 - roofFinishResult.a);
     let faceDirection = select(-1f, 1f, fragmentIn.frontFacing);
     var normal = normalize(fragmentIn.vNormal);
     normal *= faceDirection;
@@ -342,7 +343,7 @@ ${Shading.distanceFade}
     let unblocked = smoothstep(0.031f, 0.812f, inputLux / max(0.000001f, expected));
     let enamelGlintResult = enamelGlint(nRoof, eyeRoof, fragmentIn.vColor.xyz, atRoof, max(crest, crimp), 1f,
         unblocked, 0.87f);
-    outgoingLight += enamelGlintResult * (0.608f + 0.392f * scene.twilightResponse);
+    outgoingLight += enamelGlintResult * (1.0 - 0.85*roofFinishResult.a) * (0.608f + 0.392f * scene.twilightResponse);
     fragmentColor = vec4f(outgoingLight, 1f);
     fragmentColor.w = 0.4375f;
     fragmentColor = linearToOutputTexel(fragmentColor);

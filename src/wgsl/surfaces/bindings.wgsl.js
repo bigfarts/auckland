@@ -628,6 +628,10 @@ export const panTilesFrag=`
 @group(0) @binding(1) var<uniform> scene: Scene;
 @group(1) @binding(32) var roofSurveyMap: texture_2d<f32>;
 @group(1) @binding(33) var roofSurveySampler: sampler;
+@group(1) @binding(52) var flightPhoto: texture_2d<f32>;
+@group(1) @binding(53) var flightSampler: sampler;
+@group(1) @binding(54) var flightPlan: texture_2d<f32>;
+@group(1) @binding(55) var flightPlanSampler: sampler;
 @group(1) @binding(34) var weatherSkyMap: texture_2d<f32>;
 @group(1) @binding(35) var weatherSkySampler: sampler;
 @group(1) @binding(36) var mapMap: texture_2d<f32>;

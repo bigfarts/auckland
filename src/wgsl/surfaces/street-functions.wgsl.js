@@ -547,7 +547,84 @@ fn roofPosition(p: vec2f) -> vec2f {
 `
 
 export const roofFinish=`
-fn roofFinish(base: vec3f, place: vec2f, q: vec2f, tiles: bool, wide: bool) -> vec3f {
+// The 75 mm flight augments the 600 mm regional colour. Compare it
+// against its own low frequencies to keep large-scale illumination,
+// sky reflections and moving shadows in the current lighting model.
+// RGB is a reflectance ratio. A is roughness evidence on bare sheet.
+fn flightDetail(heightM: f32, p: vec2f, q: vec2f, paint: vec3f, coarse: vec3f, tiles: bool) -> vec4f {
+    let du = dpdx(p);
+    let dv = dpdy(p);
+    let px = fwidth(q);
+    let groundUV = (p - scene.flightArea.xy) * scene.flightArea.zw;
+    let edge = min(groundUV, vec2f(1.0) - groundUV);
+    let size = max(length(du), length(dv));
+    if (min(edge.x, edge.y) <= 0.0 || size >= 1.22) { return vec4f(1, 1, 1, 0); }
+    let entry = textureSampleLevel(flightPlan, flightPlanSampler, groundUV, 0.0);
+    if (entry.a <= 0.015) { return vec4f(1, 1, 1, 0); }
+    // Orthophotos are ground-registered. A taller roof appears displaced.
+    // Use the same vector over a whole building, scaled by actual height.
+    let plan = entry.xyz / entry.a;
+    let h = heightM - plan.z;
+    let delta = plan.xy * h;
+    let safe = (1.0 - smoothstep(11.0, 17.0, h)) * (1.0 - smoothstep(2.5, 4.0, length(delta)));
+    let uv = groundUV + delta * scene.flightArea.zw;
+    let fringe = min(uv, vec2f(1.0) - uv);
+    let valid = min(fringe.x, fringe.y);
+    let coverage = entry.a * safe * smoothstep(0.0, 0.065, valid) * (1.0 - smoothstep(0.17, 1.22, size));
+    let chip = textureSampleGrad(flightPhoto, flightSampler, uv, du*scene.flightArea.zw, dv*scene.flightArea.zw);
+    let field = textureSampleLevel(flightPhoto, flightSampler, uv, 3.0);
+    let region = textureSampleLevel(flightPhoto, flightSampler, uv, 4.65);
+    let y = vec3f(0.225, 0.68, 0.095);
+    let light = dot(chip.rgb, y);
+    let normal = dot(field.rgb, y);
+    let broad = dot(region.rgb, y);
+    let base = dot(paint, y);
+    let green = dot(chip.rgb, vec3f(-0.71, 1.34, -0.63)) / (light + 0.04);
+    let roof = 1.0 - smoothstep(0.045, 0.24, green);
+    let blank = smoothstep(0.024, 0.11, light) * smoothstep(0.019, 0.069, normal);
+    let strength = coverage * smoothstep(0.945, 1.0, min(chip.a, field.a)) * roof * blank;
+
+    let local = clamp((light + 0.026) / (normal + 0.026), 0.29, 1.88);
+    let wash = clamp((normal + 0.04) / (broad + 0.04), 0.47, 1.47);
+    let fine = 1.0 + (local - 1.0) * select(0.82, 0.62, tiles);
+    let neutral = (chip.rgb + vec3f(0.04)) * ((normal + 0.04)/(light + 0.04));
+    let stain = clamp(neutral / (field.rgb + vec3f(0.04)), vec3f(0.46), vec3f(1.72));
+    // Correct the remaining hue and mid-scale lightness *once*. Avoid
+    // applying the same contrast at both 600 mm and 75 mm. Compare the
+    // photographed reflectance against the paint already on that house.
+    let shade = (normal + 0.07) / (base*1.18 + 0.085);
+    let neutralPaint = (paint + vec3f(0.046)) / (base + 0.046);
+    let fieldTint = (field.rgb + vec3f(0.026)) / (normal + 0.026);
+    let exposure = smoothstep(0.18, 0.535, shade) * (1.0 - smoothstep(2.2, 4.22, shade));
+    let supported = exposure * (1.0 - smoothstep(0.85, 0.993, normal));
+    let residual = clamp(fieldTint / neutralPaint, vec3f(0.284), vec3f(2.37));
+    let colourShift = mix(vec3f(1), residual, supported * 0.96);
+    let lit = clamp(sqrt(max(shade, 0.11)), 0.538, 1.314);
+    let brightness = mix(1.0, lit, 0.912 * exposure);
+    let finish = brightness * colourShift;
+    // A slope facing the survey camera and the slope opposite receive
+    // different light. Keep a live sun response on both.
+    let narrow = fine * (1.0 + 0.23 * (wash - 1.0));
+    var ratio = finish * narrow * mix(vec3f(1), stain, 0.88);
+    var wear = 0.0;
+    if (!tiles) {
+        // Local warm, dark flecks on a much less saturated panel. A solid
+        // red roof should keep its paint even on the less sunlit side.
+        let warm = (chip.r-chip.g) / (light + 0.05);
+        let average = (region.r-region.g) / (broad + 0.05);
+        let shifted = smoothstep(0.16, 0.74, warm - max(0.0, average*0.74));
+        let oxide = smoothstep(0.22, 0.86, warm) * shifted * smoothstep(-0.036, 0.018, chip.g - chip.b);
+        let weathered = oxide * (1.0 - smoothstep(0.96, 1.21, local)) * smoothstep(0.081, 0.31, base);
+        let tracks = sheetNoise(q * vec2f(7.7, 0.511)) * (1.0 - smoothstep(0.037, 0.14, px.x));
+        wear = clamp(weathered * (0.82 + tracks*0.48), 0.0, 1.0);
+        ratio = mix(ratio, max(ratio * vec3f(1.024, 0.739, 0.483), vec3f(0.12)), wear);
+    }
+    let blend = mix(0.68, 0.934, exposure);
+    let old = mix(vec3f(1), coarse, blend);
+    return vec4f(mix(vec3f(1), clamp(ratio, vec3f(0.112), vec3f(2.64)) / max(vec3f(0.16), old), strength), wear * strength);
+}
+
+fn roofFinish(base: vec3f, heightM: f32, place: vec2f, q: vec2f, tiles: bool, wide: bool) -> vec4f {
     var adjustedBase_2 = base;
     let p = roofPosition(place);
     let px = clamp(fwidth(q), vec2(0.0003f), vec2(16f));
@@ -591,7 +668,9 @@ fn roofFinish(base: vec3f, place: vec2f, q: vec2f, tiles: bool, wide: bool) -> v
     let film = aerialRoof(p, adjustedBase_2, distanceM);
     let variationWeight = 1.0 - 0.8*film.a;
     adjustedBase_2 = max(vec3f(0.009), mix(vec3f(luma), adjustedBase_2, 1.149 - 0.149*film.a));
-    return adjustedBase_2 * reflectance * age * mix(vec3f(1), variation, variationWeight) * film.rgb;
+    let local = flightDetail(heightM, p, q, base, film.rgb, tiles);
+    let colour = adjustedBase_2 * reflectance * age * mix(vec3f(1), variation, variationWeight) * film.rgb;
+    return vec4f(colour * local.rgb, local.a);
 }
 `
 

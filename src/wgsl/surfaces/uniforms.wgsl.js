@@ -1597,6 +1597,7 @@ struct Scene {
     roofPage: vec3f,
     roofClusters: i32,
     roofVents: array<vec4f, 12>,
+    flightArea: vec4f,
     sceneGrade: vec3f,
     nightLevel: f32,
     weatherMode: f32,

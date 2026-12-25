@@ -1,4 +1,5 @@
 import * as T from '../../vendor/three/three.module.js'
+import {FlightDetail} from './flight-detail.js'
 import {orthoPage,cellOf,keyOf,SPAN} from './archive.js'
 
 // Both the cadastral ground and the outer DEM sample the same 1.2 km
@@ -7,6 +8,7 @@ import {orthoPage,cellOf,keyOf,SPAN} from './archive.js'
 export class OrthoPages{
   constructor(archive,quality,changed,opts){
     this.archive=archive
+    this.flight=new FlightDetail(quality,opts,changed)
     this.reach=opts.get('aerial')==='0'?0:[1330,2370,3180][quality]
     this.anisotropy=quality?8:4
     this.pool=quality?4:2
@@ -28,7 +30,7 @@ export class OrthoPages{
     const id=keyOf(i,j)
     if(!this.pages.has(id))this.pages.set(id,{
       i,j,stage:0,fine:false,
-      uniforms:{aerialImage:{value:null},streetImage:{value:null},streetRadius:{value:0},photoArea:{value:new T.Vector3(i*SPAN,j*SPAN,0)}}
+      uniforms:{...this.flight.uniforms,aerialImage:{value:null},streetImage:{value:null},streetRadius:{value:0},photoArea:{value:new T.Vector3(i*SPAN,j*SPAN,0)}}
     })
     return this.pages.get(id)
   }

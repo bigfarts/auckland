@@ -126,6 +126,8 @@ The viewer also checks for buildings inferred from tree crowns. Where the aerial
 
 For [residential roof colours](scripts/auckland/architecture-colour.md), the viewer uses finer aerial samples where a second measurement deep inside the outline agrees. The same colour is used on the street, in reflected light and in distant views. The survey captures shadows and glare as well as the paint itself.
 
+After you stop, High and Ultra can [load the 7.5 cm aerial detail](scripts/auckland/flight-detail.md) for roofs near you from the public LINZ imagery host. [Compare the panels on this Onehunga roof](https://bigfarts.github.io/auckland/?q=2&here=5092.15,7926.13,-0.6516,-0.845,38.24,51). The request identifies the image sheet covering the area you are viewing and usually transfers about 1–3 MB per new window. Add `&native=0` to this link to skip these requests. The file viewer, Light preset and Save Data mode skip them by default. The base survey still works without them.
+
 Mapped rooftop solar arrays use OpenStreetMap footprints. The viewer omits unsupported portions and estimates panel divisions where module counts are unavailable. It also checks for tree crowns, cables and cranes that can appear as upper floors in a height survey.
 
 Where photographs can be matched to a surveyed wall, [façade measurements](scripts/auckland/gallery/apertures/README.md) place window bays and entrances. The model checks the outline and falls back to the general window layout if the building has changed.

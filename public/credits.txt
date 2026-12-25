@@ -58,6 +58,7 @@ Stepped commercial roofs. NZ Building Outlines from LINZ, the Auckland 2024 LiDA
 Palm groups are inferred from the shapes and heights of individual crowns, their shadows in aerial imagery and vegetation returns in selected tiles of both point clouds. The survey recovers some separate stems within merged crowns. Parking island palms were also reviewed in the original 7.5 cm imagery for fan-shaped and feather-shaped fronds. These observations do not identify exact species or cover every palm.
 
 Aerial imagery reference © Auckland Council, CC BY 4.0
+The optional near-roof view also reads original 7.5 cm image blocks for local colour, wear and alignment. It adjusts their apparent displacement over the height model and limits their influence near roof edges and in shade.
 Auckland 7.5 cm Urban Aerial Photos (2024–2025), produced by Aerial Surveys and sourced via LINZ. Downsampled for the ground, vegetation, roof colours and urban context. Survey measurements inform shorelines, moored vessels, road surfaces and building details.
 https://data.linz.govt.nz/layer/121752-auckland-0075m-urban-aerial-photos-2024-2025/
 https://nz-imagery.s3.ap-southeast-2.amazonaws.com/auckland/auckland_2024_0.075m/rgb/2193/collection.json

@@ -1350,9 +1350,10 @@ ${Shading.clearcoat}
     let totalEmissiveRadiance = scene.emissive;
     let sampledDiffuseColor = textureSample(mapMap, mapSampler, fragmentIn.vMapUv);
     diffuseColor *= sampledDiffuseColor;
-    let roofFinishResult = roofFinish(fragmentIn.vColor.xyz, fragmentIn.pitchCoords.xy, fragmentIn.pitchCoords.zw,
+    let heightM = scene.cameraPosition.y - (viewToWorldRotation() * fragmentIn.vViewPosition).y;
+    let roofFinishResult = roofFinish(fragmentIn.vColor.xyz, heightM, fragmentIn.pitchCoords.xy, fragmentIn.pitchCoords.zw,
         true, false);
-    diffuseColor = vec4f(diffuseColor.xyz * roofFinishResult, diffuseColor.w);
+    diffuseColor = vec4f(diffuseColor.xyz * roofFinishResult.rgb, diffuseColor.w);
     // Rain on a mineral finish still catches the sun. Keep recessed
     // parts of each interlock rougher than the broad crown.
     let roughnessFactor = clamp(scene.roughness - 0.206f * scene.wetness

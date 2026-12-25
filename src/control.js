@@ -327,6 +327,7 @@ export function controls(view,quality,initial){
     try{
       await new Promise(resolve=>requestAnimationFrame(resolve))
       task.signal.throwIfAborted()
+      await region.horizon.ortho.flight.forCapture(task.signal)
       const file=await view.photo({progress,edge,...options,exr:hdr,signal:task.signal})
       task.signal.throwIfAborted()
       const name=$('street').textContent.replace(/[\\/:]/g,'–')
