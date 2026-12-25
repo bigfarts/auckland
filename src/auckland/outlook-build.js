@@ -83,6 +83,7 @@ import {waikohanga} from './architecture-waikohanga.js'
 import {achillesHouse} from './architecture-achilles.js'
 import {daldyOffice} from './architecture-daldy.js'
 import {nathanResidences} from './architecture-nathan.js'
+import {koAwatea} from './architecture-awatea.js'
 import {wellesleyPlan} from './architecture-lower-wings.js'
 import {wellesleyCentre} from './architecture-wellesley.js'
 import {wingFront} from './architecture-wing-front.js'
@@ -245,6 +246,7 @@ function building(b,s,r){
   if(achillesHouse(b,m))return
   if(daldyOffice(b,r))return
   if(nathanResidences(b,r))return
+  if(koAwatea(b,r))return
   if(wellesleyPlan(r))return wellesleyCentre(b,m)
   if(k===11&&grandstand(b,m))return
   if(k===11&&airlinkShell(b,r,corners(path,s)))return

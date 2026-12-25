@@ -1,6 +1,7 @@
 // Surveyed parking courts and the smaller concrete pours beside shops
 // and loading areas. Geometry stays in the same public ground atlas.
 import {campbell,campbellSteps,stepPoint} from './architecture-campbell-plan.js'
+import {nathanCourt} from './architecture-nathan-grounds.js'
 import {retailEntrances} from './architecture-lobby-entry.js'
 import {courts} from './streetscape-shop-courts.js'
 import entrances from './streetscape-shop-data.js'
@@ -146,6 +147,8 @@ const elevated=new Map([
 ])
 export function upperApproach(world,m){
   if(m.id===campbell.id)return entranceCourt
+  const current=nathanCourt(m.r)
+  if(current)return current
   const ring=elevated.get(m.id)
   if(!ring)return
   const door=retailEntrances(world,m)[0]

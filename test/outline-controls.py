@@ -43,6 +43,15 @@ same,filled,bad = match.measure([(shape,esri),(shape,sh.Polygon(outer)),(shape,N
 assert same == [19000,19000,0,0,10000]
 assert filled[:3]==[19000,21000,2000] and filled[3]>100
 assert bad == [-1]*5
+crossed = sh.Polygon([[0,0],[2,2],[2,0],[0,2]])
+assert match.measure([(shape,crossed)]) == [bad]
+for broken in (crossed, None):
+    try:
+        match.measure([(broken,esri)], [[12345]])
+    except ValueError as error:
+        assert 'Invalid viewer outline 12345' in str(error)
+    else:
+        raise AssertionError('A viewer fault was classified as a source fault')
 row = [10,11,2,2017,2026]
 assert report.compare(row+same)=='close'
 assert report.compare(row+filled)=='different'

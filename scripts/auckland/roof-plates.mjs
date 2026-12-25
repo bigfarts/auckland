@@ -24,6 +24,9 @@ if(process.argv[2]==='--before'){
   const {plateSites}=await import('../../src/auckland/architecture-plate-data.js')
   const {measureSheet}=await import('./mesh-heights.mjs')
   for(const key in plateSites)delete plateSites[key]
+  // Optional initial plate table isolates only the laser refinement.
+  if(process.argv[4])Object.assign(plateSites,
+    JSON.parse(readFileSync(process.argv[4],'utf8').split('export const plateSites=')[1]))
   const atlas=district(),pages=new Map()
   for(const line of readFileSync(process.argv[3],'utf8').trim().split('\n')){
     const row=JSON.parse(line)

@@ -21,7 +21,7 @@ const data=readFileSync('Auckland-data/skyline.js','utf8').split('"')[3]
 const {skyline}=JSON.parse(gunzipSync(Buffer.from(data,'base64')))
 const atlas=district()
 const all=process.argv.includes('--all')
-const test=new Set([3919481,3922720,-993375822,-1089409215,3962605,3919918])
+const test=new Set([3919481,3922720,-993375822,-1089409215,3962605,3919918,3972748,3972970])
 const unmatched=new Set(Object.keys(plateSites).map(Number))
 const stats={plans:0,tiers:0,boxes:0,checks:0,surfaces:0}
 
@@ -140,6 +140,13 @@ function probes(r,s){
     assert(level<(skin?old[tier-1].h:r[3]*.1)-1)
     assert.equal(Math.round(level*10),wall)
     const y=a[2]*.1+level,add=units(boxes)
+    if(id===3972748||id===3972970){
+      assert.equal(add.length,2)
+      assert(add[0].h-add[1].h>=1.35)
+      const tones=plateTints(id,wall,boxes)
+      assert.equal(tones[1],id===3972748?13354949:14079187)
+      assert.equal(tones[2],id===3972748?0:tones[1])
+    }
     const ring=skin?skin.path:r[1].map((v,k)=>v*.1+(k%2?s.z:s.x))
     const hits=(x,z)=>within(ring,x+s.x,z+s.z)&&within(r[1],x,z,.1)&&
       !r[11]?.some(hole=>within(hole,x,z,.1))

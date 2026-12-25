@@ -102,6 +102,16 @@ one home or the check frame favours the prior colour.
   Te Rito has no approved neutral for this pass. Some images predate
   the present buildings.
 
+## Revised gable survey
+
+The `reviewed` row for 3946887 still names edge 2 of the original
+perimeter and the same three colour frames. The [new survey](veranda-surveys.md#twin-dormers-and-open-carport)
+identifies this as a gable over an open carport. Only a registration
+with the original stamp, source endpoints and compatible direction
+can transfer that sample. Both walking meshes and the packed skyline
+apply it to the raised panel alone. The edge check and fitted poses
+for the other walls stay unchanged.
+
 ## Checks and limits
 
 On the initial 321 cameras, 961 nearby footprint observations produced

@@ -578,8 +578,34 @@ def court(data):
     assert edge.sum() >= 8 and .11 < np.median(h[edge]) and np.max(h[edge]) < .47
 
 
+def carport(data, row):
+    # Return to the origin used by the neighbouring picket survey.
+    q = Sample(data, row['base'])
+    u, w = q.u + 21.5, q.w + 5.6
+    y = q.y - row['datum']
+    print(row['id'])
+    apron = q.ground & (w > -13.16) & (w < -10.67)
+    drive = q.intensity[apron & (u > 14.31) & (u < 17.97)]
+    grass = q.intensity[apron & (((u > 12.85) & (u < 13.88)) | ((u > 18.42) & (u < 19.21)))]
+    print('  apron and grass pulse medians', np.median(drive), np.median(grass))
+    assert len(drive) > 75 and len(grass) > 26 and np.median(drive) < .65*np.median(grass)
+    band = (w > -8.33) & (w < -7.67) & (abs(y-2.918) < .067)
+    ends = np.sort(u[band & (u > 19.09) & (u < 27.87)])
+    before, after = ends[ends < 21.87], ends[ends > 21.87]
+    print('  wall pulses and ends beside the box', len(ends), np.round([before[-1], after[0]], 3))
+    assert len(ends) >= 20 and before[-1] < 21.58 and after[0] > 22.24
+    trees = np.isin(q.category, [3, 4, 5])
+    for a, b, r, top in [(20.292, -6.931, 1.13, 3.48), (26.941, -6.624, 1.24, 3.80),
+                         (23.873, -6.419, 1.68, 3.36), (27.11, -4.119, 1.5, 2.96)]:
+        h = q.height[trees & ((u-a)**2 + (w-b)**2 < r*r) & (y < 6.23)]
+        crown = np.quantile(h, .94)
+        print('  bed', a, b, 'sample and high crown', len(h), round(crown, 3))
+        assert len(h) > 31 and abs(crown-top) < .55
+
+
 def villa(data):
     plans = json.loads(Path(__file__).with_name('veranda-surveys.json').read_text())
+    carport(data, next(p for p in plans if p['id'] == 3946887))
     row = next(p for p in plans if p['id'] == 3946886)
     q = Sample(data, row['base'])
     q.w += 7.14  # Restore the origin used for photo measurements.

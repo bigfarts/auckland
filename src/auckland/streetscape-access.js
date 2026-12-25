@@ -1,4 +1,5 @@
 import {measuredWalk} from './streetscape-entrance-walks.js'
+import {measuredLawnLink} from './streetscape-lawn-links.js'
 import {slabLinks} from './architecture-slab-links.js'
 import {laneLinks} from './architecture-lane-aprons.js'
 import {directApron} from './architecture-garage-grade.js'
@@ -46,6 +47,7 @@ import {hasEntry,recordedRow} from './architecture-entrances.js'
 import {attachedLinks,lobbyCandidate,lobbyLinks,terraceWalks} from './streetscape-attached.js'
 import {fireStationDrives,stationDrive} from './architecture-public-drives.js'
 import {shopAprons,customerAprons,hallAccess,hallAprons,upperApproach} from './streetscape-hardstand.js'
+import {awateaApproach} from './architecture-awatea-plan.js'
 import {commercialUse} from './architecture-retail-use.js'
 import {serviceRole} from './architecture-service-plan.js'
 import {facilityPaths} from './architecture-service-path.js'
@@ -885,6 +887,7 @@ function frontageAt(b,m,f,unit,lane=false){
   if(!past)measuredPedestrianGate(world,edge)
   if(edge.foot)edge.paths.push(edge.foot)
   if(!past&&!unit&&edge.foot&&m.r[6]===1)measuredWalk(world,edge,blockedCrossing)
+  if(edge.foot?.lawnStart)measuredLawnLink(world,edge,blockedCrossing)
   const p=edge.drive
   if(bay?.padFinish&&p&&!p.side&&!p.joined&&!p.observed&&!p.driveTone&&!p.fullPaving&&
      !p.grassCentre&&!edge.observed&&!edge.shared&&!edge.lane&&Math.hypot(p.ax-bay.x,p.az-bay.z)<.045){
@@ -1227,6 +1230,7 @@ function apronPlan(region,m){
   }
   const mappedShop=!!commercialUse(m.r)
   const k=mappedShop?4:m.r[6]
+  if(k===7)return awateaApproach(m.r)
   if(k===3&&m.r[10]?.length){
     const upper=upperApproach(region,m)
     if(upper){apronCache.set(m,upper);return upper}

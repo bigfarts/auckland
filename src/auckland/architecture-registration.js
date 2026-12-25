@@ -6,6 +6,7 @@ import {renewOutlook,passageOutlook} from './architecture-renewed.js'
 import {siloDirect,siloRanges} from './architecture-silo-plan.js'
 import {tankRanges} from './architecture-tank-plan.js'
 import {facetPages} from './architecture-facet-data.js'
+import {cellFacetPage} from './architecture-cell-facets.js'
 import {fallRanges} from './architecture-fall-data.js'
 import {bayRanges} from './architecture-bay-data.js'
 import {warehouseRanges} from './architecture-warehouse-data.js'
@@ -20,6 +21,7 @@ import {applyIdentities,identityRanges,coveredOutlook} from './architecture-iden
 import {lowerWings} from './architecture-lower-wings.js'
 import {daldySpan,replaceDaldy} from './architecture-daldy-plan.js'
 import {nathanSpans} from './architecture-nathan-plan.js'
+import {slabOutlook} from './architecture-slab-additions.js'
 import {storageRanges} from './coastal-storage-data.js'
 import {shedSpans} from './coastal-boatshed-plan.js'
 import {groundRanges} from './architecture-ground-data.js'
@@ -109,9 +111,10 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const bays=applyRanges(bayRanges[i+'_'+j],i,j,p,n,size,passages,true)
   const shallow=applyRanges(fallRanges[i+'_'+j],i,j,p,n,size,bays,true)
   const facets=applyRanges(facetPages[i+'_'+j],i,j,p,n,size,shallow,true)
-  const silos=siloRanges(i,j,p,n,size,facets)
+  const cells=applyRanges(cellFacetPage(i,j),i,j,p,n,size,facets,true)
+  const silos=siloRanges(i,j,p,n,size,cells)
   const rest=i===0&&j===-2?applyRanges(daldySpan,i,j,p,n,size,silos,true):tankRanges(i,j,p,n,size,silos)
-  if(i!==2||j!==0)return rest
+  if(i!==2||j!==0)return slabOutlook(i,j,p,n,size,rest)
   const full=applyRanges(nathanSpans,i,j,p,n,size,rest,true)
   return full?.length===(rest?.length??0)+nathanSpans.length-2?full:rest
 }

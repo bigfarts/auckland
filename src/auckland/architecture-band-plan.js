@@ -6,6 +6,7 @@ import {bandPages} from './architecture-band-index.js'
 import {streetCladding} from './architecture-street-cladding-data.js'
 import {ringPages} from './architecture-ring-data.js'
 import {fittedPages} from './architecture-tint-volumes-data.js'
+import {panelTints} from './architecture-panel-tints-data.js'
 import {wallTints} from './architecture-wall-tints-data.js'
 import {structureStamp} from './architecture-plan-stamp.js'
 
@@ -122,6 +123,15 @@ export const fittedTints=wallTints.map(raw=>{
   const q=fitted.get(raw[0])
   if(!q||q.before!==raw[1])return raw
   return [q.id,q.stamp,...q.owner,q.r[6],q.r[3],...q.panel,q.coating??raw[11]]
+})
+
+// A covered approach moves the old sample from a solid wall to
+// the corresponding suspended gable. Keep both original endpoints
+// so a later change to the tint survey invalidates this transfer.
+export const fittedPanels=panelTints.map(raw=>{
+  const q=rows.get(raw[0]),cover=q?.sections.carport
+  if(!cover||raw[1]!==q.before||cover.from.some((v,j)=>raw[7+j]!==v))return raw
+  return [q.id,q.stamp,...q.owner,q.r[6],q.r[3],...cover.panel,raw[11]]
 })
 
 // Additional observations made after a plan re-fit refer to its new

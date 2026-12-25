@@ -16,7 +16,7 @@ import {sectionData} from '../../src/auckland/architecture-section-data.js'
 import {corners} from '../../src/auckland/architecture-rings.js'
 import {identityPages} from '../../src/auckland/architecture-identity-data.js'
 import {shopWalls} from '../../src/auckland/architecture-retail-dimensions.js'
-import {observedFaces,fittedTints} from '../../src/auckland/architecture-band-plan.js'
+import {observedFaces,fittedTints,fittedPanels} from '../../src/auckland/architecture-band-plan.js'
 import {panelTints} from '../../src/auckland/architecture-panel-tints-data.js'
 import {fittedPages} from '../../src/auckland/architecture-tint-volumes-data.js'
 import {bandPages as verandas} from '../../src/auckland/architecture-veranda-data.js'
@@ -227,17 +227,18 @@ for(const [key,{sites}] of Object.entries(identityPages))for(const {addition:r} 
 const panels=read('panel-tints')
 for(const [raw,id,,stamp,a,b,held] of panels.reviewed){
   const sequence=Number(raw)
-  const q=panelTints.find(t=>t[0]===id&&t[1]===stamp)
+  const signed=panelTints.find(t=>t[0]===id&&t[1]===stamp)
+  const q=fittedPanels.find(t=>t[0]===id)
   const capture=Object.values(sequences).find(s=>s.sequence===sequence)
-  assert(q&&capture&&[a,b,held].every(Number.isInteger))
+  assert(signed&&q&&capture&&[a,b,held].every(Number.isInteger))
   const [x,z,u,v]=q.slice(7,11)
-  extras.push({id,stamp,segments:[[x/10,z/10,u/10,v/10,[]]]})
+  extras.push({id,stamp:q[1],segments:[[x/10,z/10,u/10,v/10,[]]]})
   let row=rows.find(t=>t[0]===id)
   if(!row){
-    row=[id,stamp,sequence,capture.date]
+    row=[id,q[1],sequence,capture.date]
     rows.push(row)
   }
-  assert.deepEqual(row.slice(1,4),[stamp,sequence,capture.date])
+  assert.deepEqual(row.slice(1,4),[q[1],sequence,capture.date])
   for(const frame of [a,b,held])if(!row.slice(4).includes(frame))row.push(frame)
 }
 // Only the horizontal spans with two visible jambs belong on the map.

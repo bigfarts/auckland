@@ -13,6 +13,7 @@ import {waikohanga} from './architecture-waikohanga.js'
 import {achillesHouse} from './architecture-achilles.js'
 import {daldyOffice} from './architecture-daldy.js'
 import {nathanResidences} from './architecture-nathan.js'
+import {koAwatea} from './architecture-awatea.js'
 import {stMatthew} from './architecture-matthew.js'
 import {atkinCorner} from './architecture-atkin.js'
 import {hallParking} from './university-hall-forecourt.js'
@@ -93,6 +94,7 @@ function building(b,m){
   if(achillesHouse(b,m))return
   if(daldyOffice(b,r))return
   if(nathanResidences(b,r))return
+  if(koAwatea(b,r))return
   if(pembridgeHouse(b,id)||waikohanga(b,id)||atkinCorner(b,id))return
   const outline=corners(path,s)
   if(outline.length<3)return

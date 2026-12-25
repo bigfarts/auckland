@@ -400,6 +400,40 @@ height 85 cm. Its outline, the paint, letterbox and step rises are
 approximate. The walking test follows both directions over the
 crossing and around the right angle to the door at each close level.
 
+## Carport approach
+
+At 3946887 the street view in [frame 210](https://kartaview.org/details/3315569/210)
+shows a broad opening in line with the carport and a second break in
+the masonry at the light letterbox. [Frame 211](https://kartaview.org/details/3315569/211)
+confirms a second palm and the end of the wall. The earlier pickets
+stop to the left of the drive. These measurements adapt the
+4 December 2020 photographs by KartaView contributor 40982 and Grab,
+CC BY-SA 4.0. [The dormer controls](veranda-surveys.md#twin-dormers-and-open-carport)
+describe how the survey fits the house.
+
+The carport floor is about 5.4 m wide. A darker band continues across
+the pavement and narrows to about 4.2 m between street trees. Ground
+returns in the 2024 BA32_4301 survey have median intensity
+1,638 over the apron and 3,052 on the adjacent verge. Colours,
+paving joints and the short return to the entry are approximate.
+The ground inside the porch rises to meet the landing.
+
+In the frame used by `yard-survey.py --villa`, 26 returns support
+a wall crest about 2.92 m above the house datum. The last and first
+hits beside the letterbox are 1.425 m apart. The closer photograph
+constrains the gap to an estimated 0.85 m. Gate hardware and the
+surface of the passage behind it remain unresolved. The walking test
+checks both openings, the two edges of the concrete floor and the
+turn into the approach in both directions.
+
+The two palm forms and two larger shrubs follow the crowns in the
+7.5 cm Auckland Council orthophoto and the street views. The four
+survey patches contain 113 to 184 vegetation returns apiece.
+Their 94th percentile heights above local grade are 3.27, 3.47,
+3.24 and 2.92 m. The full crown heights include projecting leaves.
+The species, trunk centres and small shrubs at the wall end are
+estimates. The two street trees stand outside the approach.
+
 ## Replay
 
 Use classified LAZ tiles for each area with laspy, lazrs, NumPy and SciPy to
@@ -409,6 +443,7 @@ repeat the support checks. The Node test needs only the local viewer assets.
 python3 scripts/auckland/yard-survey.py "$LAS/BA31_3631.laz" "$LAS/BA31_3632.laz"
 python3 scripts/auckland/yard-survey.py --villa "$LAS/BA32_4301.laz"
 node test/architecture-kensington.mjs
+node test/architecture-carport.mjs
 python3 scripts/auckland/yard-survey.py --selwyn "$LAS/BA32_4335.laz" "$LAS/BA32_4336.laz"
 node test/yard-survey.mjs
 node test/yard-howick.mjs

@@ -39,6 +39,7 @@ import {civicWing,stationRoof} from './station-plans.js'
 import {drurySite} from './station-drury-site.js'
 import structures from './structures.json' with {type:'json'}
 import {applyFacets} from './architecture-facet-plan.js'
+import {cellFacetPage} from './architecture-cell-facets.js'
 import {applySilos} from './architecture-silo-plan.js'
 import {applyTanks} from './architecture-tank-plan.js'
 import {reviewed} from './architecture-clearance-data.js'
@@ -53,6 +54,7 @@ import {lowerWings} from './architecture-lower-wings.js'
 import {compactTerraces} from './architecture-compact-terraces.js'
 import {deckApron} from './architecture-lower-deck-plan.js'
 import {replaceNathan} from './architecture-nathan-plan.js'
+import {addSlabs} from './architecture-slab-additions.js'
 import {customsGrade,customsHeight} from './terrain-customs.js'
 import {installSites,installPassages} from './architecture-renewed.js'
 import {openPaving,openGround,openFields} from './architecture-paving.js'
@@ -259,9 +261,12 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   installPassages(i,j,objects)
   openFields(i,j,objects)
   applyFacets(i,j,objects.b)
+  const cells=cellFacetPage(i,j)
+  if(cells)applyFacets(i,j,objects.b,cells)
   applySilos(i,j,objects.b)
   applyTanks(i,j,objects.b)
   if(i===2&&j===0)replaceNathan(objects)
+  addSlabs(i,j,objects)
   if(i===1&&j===-2)applyAchilles(objects.b)
   if(i===1&&j===-1)objects.b=objects.b.flatMap(r=>r[0]===skyWorld?splitBledisloe(r):[r])
   let mesh=null

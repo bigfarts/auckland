@@ -7,6 +7,7 @@ import {join,resolve} from 'node:path'
 import {gunzipSync} from 'node:zlib'
 import {pathToFileURL} from 'node:url'
 import {level,plane,wallSegments} from '../../src/auckland/architecture-wing-math.js'
+import {panelTints} from '../../src/auckland/architecture-panel-tints-data.js'
 import {streetCladding as current} from '../../src/auckland/architecture-street-cladding-data.js'
 
 const [prior,work,out]=process.argv.slice(2).map(k=>resolve(k))
@@ -355,6 +356,36 @@ for(const [key,ids] of Object.entries(keys)){
       assert(Number.isInteger(count)&&count>0&&count<100)
       sections.shade=input.shade
     }
+    if(input.carport){
+      // A formerly enclosed frontage can be the trim above a clear
+      // vehicle approach. Preserve the signed gable colour at its
+      // revised span. No material is transferred to the wall behind.
+      const {wing,source,span:[a,b,g,d],mm,head,posts,jamb,returnDepth}=input.carport
+      const sample=panelTints.find(q=>q[0]===id&&q[1]===before)
+      const prior=edges(corners(old[1],s))[source]
+      const from=sample.slice(7,11)
+      assert.deepEqual([prior.x,prior.z,prior.u,prior.v].map(deci),from)
+      const at=(u,w)=>[deci(x+c*u+v*w),deci(z+v*u-c*w)]
+      const panel=[...at(a,b),...at(g,d)]
+      const length=Math.hypot(panel[2]-panel[0],panel[3]-panel[1])
+      const [[l,h,A,D],planes]=roofs[wing]
+      assert(l<a&&a<g&&g<h&&A<b&&b===d&&b<D&&input.timber)
+      assert([a,g].every(u=>level(planes,u,b)>head+.19))
+      assert(posts.length>=4&&posts.every(([u,w,t])=>l<u&&u<h&&A<w&&w<D&&t>.06&&t<.27))
+      assert(jamb.every(u=>u>.07&&u<1)&&g-a-jamb[0]-jamb[1]>2.38)
+      assert(mm>=105&&mm<=225&&returnDepth>.19&&returnDepth<1)
+      assert((panel[2]-panel[0])*prior.nz-(panel[3]-panel[1])*prior.nx>.994*length)
+      for(const i of [0,2])assert(Math.hypot(from[i]-panel[i],from[i+1]-panel[i+1])<9)
+      sections.carport={wing,from,panel,head,mm,posts,jamb,returnDepth}
+      if(input.carport.porch){
+        const [index,left,right,w,rear,first,last,rail,beam]=input.carport.porch
+        const [[x,z,i,j],sheets]=roofs[index]
+        assert(index!==wing&&sheets.length===2&&x<left&&right<z&&i<w&&w<rear&&rear<=j)
+        assert(left+.18<first&&first+.84<last&&last+.18<right&&rear-w>.713&&rail>0&&beam>rail+.654)
+        assert([left,right].every(u=>level(sheets,u,w)>beam+.148))
+        sections.carport.porch=input.carport.porch
+      }
+    }
     if(portico?.framing){
       const [drop,beam,width]=portico.framing
       assert(input.timber&&drop>.052&&drop<.215&&beam>drop&&beam<.36&&width>.121&&width<.245)
@@ -397,9 +428,9 @@ for(const [key,ids] of Object.entries(keys)){
     if(veranda||input.timber){
       // The detached facade is still a single-storey house. The open
       // veranda is supported by posts, not a second enclosed wing.
-      assert(!perimeter&&input.levels===1&&paint[5][0][4][0][1]==='w')
+      assert(!perimeter&&input.levels===1&&(paint?.[5][0][4][0][1]==='w'||sections.carport))
       sections.timber=true
-      archived[9]=[surface[0][4][0][2],archived[9][1],veranda?11:12]
+      archived[9]=[surface[0]?.[4][0][2]??archived[9][0],archived[9][1],veranda?11:12]
     }
     if(input.dormers)sections.dormers=input.dormers.map(row=>{
       const [j,l,r,a,b,x,y,swatch,partial]=row
@@ -413,6 +444,14 @@ for(const [key,ids] of Object.entries(keys)){
         const place=input.dormers.filter(v=>v[0]===j).indexOf(row)
         const {body,mm,posts}=verified
         const half=posts[place]
+        if(verified.peaked){
+          const [rise,side]=verified.peaked
+          assert(!swatch&&body>0&&half===0&&bars.length===2&&y==null)
+          assert(rise>.2&&rise<1.25&&Math.abs(side)<=1&&l>.09&&r-l>.94&&a>0&&b-a>.3)
+          const pitch=mm||sections.carport?.mm
+          assert(pitch>=100&&pitch<=225)
+          return [j,l,r,a,b,x,y,[body,pitch],!!verified.partial,0,verified.peaked]
+        }
         assert(!swatch&&!partial&&body>0&&mm>=100&&mm<=225&&half>=0&&half<=.105)
         return [j,l,r,a,b,x,y,[body,mm],false,half]
       }

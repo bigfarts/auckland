@@ -5,8 +5,7 @@ import {structureStamp} from './architecture-plan-stamp.js'
 import {elevatedPages} from './architecture-upper-data.js'
 import {steppedRows} from './architecture-stepped-plan.js'
 import {steppedFaces} from './architecture-wing-math.js'
-import {observedFaces,fittedTints} from './architecture-band-plan.js'
-import {panelTints} from './architecture-panel-tints-data.js'
+import {observedFaces,fittedTints,fittedPanels} from './architecture-band-plan.js'
 import {fittedPages} from './architecture-tint-volumes-data.js'
 
 const byHouse=new Map(),byCell=new Map()
@@ -68,7 +67,7 @@ for(const [id,stamp,i,j,salt,raw] of observedFaces){
 // A colour alone must not mark a measured opening or material. Keep
 // these rows out of measuredSides(), including its use in access plans.
 const tints=new Map()
-for(const [id,stamp,i,j,salt,kind,height,x,z,u,v,tone] of [...fittedTints,...panelTints]){
+for(const [id,stamp,i,j,salt,kind,height,x,z,u,v,tone] of [...fittedTints,...fittedPanels]){
   // A different wall on the same house may already have measured
   // cladding. Never cover its openings or its graded colour bands.
   const other=byHouse.get(id)

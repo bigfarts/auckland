@@ -8,7 +8,7 @@ export const layers={
   }},
   outline:{title:'LINZ outlines',key:e=>e.agreement,items:{
     close:['Close match',...mint],different:['Outline differs',...apricot],
-    invalid:['Invalid outline',...rose],unknown:['No comparison',...ash]
+    invalid:['Invalid source',...rose],unknown:['No comparison',...ash]
   }},
   roof:{title:'Roof geometry',key:e=>e.roof,items:{
     stepped:['Stepped levels',...mint],fitted:['Fitted slopes',...sky],modelled:['Modelled form',...ash]

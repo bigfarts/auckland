@@ -201,7 +201,7 @@ export function finishFor(path){
   // Cast concrete, exposed river aggregate, brick, charcoal or asphalt.
   // Prefer the measured tone. Where full-width uninterrupted paving
   // is visible in the ortho, keep the crossing solid through the garden.
-  const kind=path.driveTone?(path.driveTone===3?4:path.driveTone-1):
+  const kind=path.oxide?2:path.driveTone?(path.driveTone===3?4:path.driveTone-1):
     path.patio?(age<.524?1:0):deck?0:drive?(age<.465?0:age<.725?1:age<.805?2:age<.902?3:4):
     (age<.622?0:age<.783?1:age<.934?2:3)
   const strips=!!path.grassCentre||!!(!path.fullPaving&&side&&drive&&length>8.3&&half>1.17&&noise(seed,4,27)<.228)

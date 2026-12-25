@@ -71,7 +71,8 @@ function observations(f,coords,layer){
     shift?'The shape is unchanged. The overlap compares the adjusted position with the original LINZ outline.':
     e.agreement==='close'?'The model follows the linked LINZ outline.':
     e.agreement==='different'?'The model differs from the linked LINZ outline.':
-    e.agreement==='invalid'?'An outline could not be measured.':'No comparable LINZ outline is linked.'
+    e.agreement==='invalid'?'The model has a valid footprint. The linked LINZ outline could not be measured, so no gap or overlap is shown.':
+    'No comparable LINZ outline is linked.'
   const walls=e.walls?number(e.walls)+' '+(e.walls===1?'wall':'walls')+' · '+number(e.windows)+' '+(e.windows===1?'window':'windows'):'No wall records'
   const reference=e.landmark?'<p>The 3D viewer adds landmark geometry to the mapped plan.</p>':''
   return section('Laser survey · 2024',laser,'<p>'+readings+'</p>'+
@@ -81,11 +82,13 @@ function observations(f,coords,layer){
       (measured?row('Compared with',source[e.source]+date):'')+
       (moved?row('Adjusted by',moved):'')+
       (e.difference==null?'':row('Max. sampled gap',e.difference.toFixed(2)+' m'))+'</dl>'+
+      (e.agreement==='invalid'?'<p>'+sourceNote+'</p>':'')+
       (moved?'<p>Laser roof edges and aerial photos support a shift of the whole building.'+
         (layer==='outline'?' The dashed line shows its previous position.':'')+'</p>':''))+
     '<section class="source"><h3>Model detail</h3><dl class="rows">'+
       row('Roof',style(layers.roof,e)[0])+row('Photo evidence',walls)+'</dl>'+streetPhotos(f,layer)+reference+'</section>'+
-    '<details><summary>Survey record'+icon('down')+'</summary><p>'+sourceNote+'</p><dl class="rows">'+
+    '<details><summary>Survey record'+icon('down')+'</summary>'+
+      (e.agreement==='invalid'?'':'<p>'+sourceNote+'</p>')+'<dl class="rows">'+
       row('Building ID',f.id)+
       (addition?row('Adjoins LINZ building',addition.host):'')+
       (measured?.way?row('OSM way','<a href="https://www.openstreetmap.org/way/'+measured.way+'">'+measured.way+'</a>'):'')+

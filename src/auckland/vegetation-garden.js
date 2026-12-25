@@ -6,7 +6,9 @@ import {species} from './vegetation-species.js'
 import {albanGarden,albanPoint} from './streetscape-alban.js'
 import {completedCampbell} from './architecture-campbell-mass.js'
 import {nearCampbell} from './architecture-campbell-plan.js'
-import {albanBox,campbellBoxes,empireBoxes,graftonBeds,ficklingBeds} from './vegetation-entry-boxes.js'
+import {pot,albanBox,campbellBoxes,empireBoxes,graftonBeds,ficklingBeds} from './vegetation-entry-boxes.js'
+import {nathanPlants} from './architecture-nathan-grounds.js'
+import {awateaPlants} from './architecture-awatea-grounds.js'
 import {pembridgeBoxes} from './vegetation-pembridge.js'
 
 const frontage=-1.84545
@@ -55,6 +57,8 @@ export function gardenAccents(site,place){
   empireBoxes(b)
   graftonBeds(b)
   ficklingBeds(b)
+  nathanPlants(b,pot)
+  awateaPlants(b,pot)
   pembridgeBoxes(b)
   if(nearCampbell(b.cx,b.cz,b.size*.5))for(const m of b.region.houses(1381,-411,33))if(completedCampbell(m.r)){
     campbellBoxes(b)

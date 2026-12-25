@@ -169,6 +169,23 @@ const surveys=new Map([
     // Pavers beside the full-width court, one unobstructed walking line.
     walk:[[6.19,-.14,.85],[6.19,-5.51,.936,[7,.69,.49,.11]]]
   }],
+  // Asphalt over the verge narrows at a pair of street trees. The
+  // wider concrete floor continues under an open-ended carport.
+  [3946887,{
+    sheet:[0,3],kind:2,stamp:2997692574,road:7634080,gate:[-5.311,-14.116],
+    threshold:[.533,-4.434],
+    crossing:[-5.299,-14.123,-5.385,-20.062,2.103,tar,2.125],
+    drives:[[-4.87,-4.568,-4.87,-11.556,2.697,concrete],
+      [-4.945,-11.519,-4.945,-14.165,2.683,tar]],
+    side:[[-2.218,-6.817,.825,-6.817,.731,concrete],
+      [.249,-4.537,.249,-6.071,1.285,concrete]],
+    walk:[[.181,-6.679,.501],[-4.21,-6.723,.523],[-5.022,-14.235,.591]],turf:true,
+    walls:[[-8.85,-14.15,-7.683,-14.128,'picket',1.081,0xe8e6df,{level:true,pitch:.113}],
+      [-7.683,-14.128,-7.687,-11.475,'picket',1.246,0xe8e6df,{level:true,pitch:.113}],
+      [-2.236,-13.721,-.036,-13.689,'basalt',1.167,0x494849,{plain:true}],
+      [.816,-13.678,6.315,-13.605,'basalt',1.03,0x494849,{plain:true}]],
+    box:[-.343,-13.781,0xe9e6db,.935,1.138,{tx:.95733752,tz:.28897209,flat:true}]
+  }],
   // A side door opens onto a veranda behind the crossing. The open
   // stair returns to the street across the asphalt below it.
   [3946886,{
@@ -574,6 +591,7 @@ export function surveyedYard(world,m,f){
 // unmeasured status and the matched yard before replacing any part of a
 // divider. Keep the rear span where the observed frontage ends.
 const replaced=new Map([
+  [29402227589,[3946887,9,-33,-.86,.86]],
   [25837068562,[3946886,146,-494,-12.89,1.17]],
   [28311708547,[3946886,29,9,-.769,.769]],
   [4974008871307,[4100188,6,-25,-.66,.66]],

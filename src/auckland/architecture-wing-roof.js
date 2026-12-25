@@ -3,7 +3,7 @@ import {nearSegment} from './world-math.js'
 import {shade} from '../mesh.js'
 import {veneerUV} from './architecture-veneer.js'
 import {appearanceFor} from './architecture-appearance.js'
-import {at,eps,facets,knots,level,plane,wallSegments} from './architecture-wing-math.js'
+import {at,eps,facets,gablePanel,knots,level,plane,wallSegments} from './architecture-wing-math.js'
 export {sectionPeak} from './architecture-wing-math.js'
 
 function panelGap(ring,u,w){
@@ -155,7 +155,12 @@ export function wingRoof(b,group,lines,colour,material='archIron'){
       frames[edge[i]]
     e.bandFace=sections.rear.includes(i)?2:1
   }
-  let porch
+  let porch,carport
+  if(sections.carport){
+    carport=gablePanel(sections.carport)
+    carport.tier=frames[sections.carport.wing]
+    sides.push(carport)
+  }
   if(portico){
     const {side,soffit:h,posts}=portico,n=lines.length
     const left=lines[side],front=lines[(side+3)%n]
@@ -252,5 +257,5 @@ export function wingRoof(b,group,lines,colour,material='archIron'){
       b.box(x,(y+ground)*.5,z,width,y-ground+.025,width,sections.post??sections.trim,'paint',.62)
     }
   }
-  return Object.assign(roof,{sides,join,porch})
+  return Object.assign(roof,{sides,join,porch,carport})
 }

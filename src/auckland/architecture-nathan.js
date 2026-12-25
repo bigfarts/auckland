@@ -3,6 +3,7 @@
 import {frame} from './architecture-frame.js'
 import {facade} from './architecture-survey-wall.js'
 import {axis,point,plinth,attic,casings,deck,cap,screen,nathanPlan} from './architecture-nathan-plan.js'
+import {nathanBeds} from './architecture-nathan-grounds.js'
 
 const stone=0xe0d9ca,limestone=0xeee8db,bronze=0x665950,metal=0x313337,lead=0x535252
 const foundation=59.14,first=67.04,second=70.62,top=77.78
@@ -64,7 +65,7 @@ function row(w,k,level,units){
     const entry=street&&(k===4&&x>24&&x<30||k===1&&x>5&&x<11)
     const vehicle=street&&k===5&&x>19&&x<26
     const balcony=!street&&width>2.9
-    const y=vehicle?60.45:entry?k===1?63.43:63.25:street?63.59:a+(balcony?.116:.34)
+    const y=vehicle?60.45:entry?k===1?63.473:63.41:street?63.59:a+(balcony?.116:.34)
     const head=street?66.56:h-(level===2?1.09:.58)
     const seed=w.p.salt+j+level*19
     w.window(l,r,a,head,{sill:y,top:h,room:true,alcove:vehicle,door:entry,
@@ -75,7 +76,7 @@ function row(w,k,level,units){
       guard(w,l,r,y,.015,level<=2)
     }
     if(entry&&!w.far){
-      w.band(l-.07,r+.07,y-.054,y,.044,-1,lead)
+      w.band(l-.07,r+.07,y-.164,y,.044,-1,lead)
       w.band(l-.15,r+.15,head-.09,head+.042,.156,-.168,bronze)
     }
     if(!street&&!w.far)w.band(l-.083,r+.083,head+.018,head+.067,.091,-.03,level===4?metal:limestone,false)
@@ -125,6 +126,7 @@ function roof(f,path,y,colour){
 export function nathanResidences(b,r){
   if(!nathanPlan(r))return false
   const f=frame(b,axis,0)
+  nathanBeds(b)
   for(let k=0;k<6;k++)facadeRows(b,k)
   roof(f,plinth,deck,0xb6b6af)
   roof(f,attic,cap,0x535b5e)

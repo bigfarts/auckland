@@ -112,6 +112,15 @@ export function facets(roofs,emit,returns){
   seams(faces,emit)
 }
 
+// A gable above an open carport shares an exact directed segment in
+// both skyline and walking geometry. Its opening has no wall at grade.
+export function gablePanel({panel,head}){
+  const [x,z,u,v]=panel.map(n=>n*.1)
+  const w=Math.hypot(x-u,z-v)
+  return {x,z,u,v,w,nx:(z-v)/w,nz:(u-x)/w,cx:(x+u)*.5,cz:(z+v)*.5,
+    yaw:Math.atan2(z-v,u-x),suspended:head}
+}
+
 // The highest intersection may be well away from a corner of the plan.
 export function sectionPeak(roofs){
   let peak=-Infinity

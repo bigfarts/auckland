@@ -63,10 +63,17 @@ def source(rings):
     return sh.MultiPolygon([sh.Polygon(r) for r in exterior])
 
 
-def measure(pairs):
+def measure(pairs, ids=None):
     a, b = (np.asarray(items, dtype=object) for items in zip(*pairs))
     area, other = sh.area(a), sh.area(b)
-    valid = sh.is_valid(a) & sh.is_valid(b) & (area > 0) & (other > 0)
+    # This comparison reports invalid source geometry. A broken walking
+    # plan is a separate error and must never be published as a LINZ fault.
+    errors = np.flatnonzero(~sh.is_valid(a) | ~(area > 0))
+    if errors.size:
+        i = int(errors[0])
+        fid = ids[i][0] if ids is not None else i
+        raise ValueError(f'Invalid viewer outline {fid} ({sh.is_valid_reason(a[i])})')
+    valid = sh.is_valid(b) & (other > 0)
     out = np.full((len(a), 5), -1, dtype=np.int64)
     a, b, area, other = (v[valid] for v in (a, b, area, other))
     common = sh.area(sh.intersection(a, b))
@@ -108,7 +115,7 @@ def match(args):
                             year(attrs.get('capture_source_to')), year(attrs.get('last_modified'))])
                 pairs.append((viewer(entry), original))
             if pairs:
-                for key, result in zip(ids, measure(pairs)):
+                for key, result in zip(ids, measure(pairs, ids)):
                     if result[0] < 0:
                         counts['invalid'] += 1
                     else:

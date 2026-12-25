@@ -14,13 +14,14 @@ import {frontage} from '../src/auckland/architecture-front.js'
 import {streetPaint} from '../src/auckland/architecture-home-colour.js'
 import {blocks,outlook} from '../src/auckland/outlook-build.js'
 import {panelTints} from '../src/auckland/architecture-panel-tints-data.js'
-import {fittedTints} from '../src/auckland/architecture-band-plan.js'
+import {gablePanel} from '../src/auckland/architecture-wing-math.js'
+import {bandSurvey,fittedTints,fittedPanels} from '../src/auckland/architecture-band-plan.js'
 import {appearanceFor} from '../src/auckland/architecture-appearance.js'
 import {mappedWall} from '../src/auckland/architecture-house-wall.js'
 import {measuredSides,sampledTones,panelPaint,measuredShell} from '../src/auckland/architecture-street-cladding.js'
 
 const {world,area}=district(),pages=new Set()
-const wallTints=[...fittedTints,...panelTints]
+const wallTints=[...fittedTints,...fittedPanels]
 const ids=new Set(wallTints.map(t=>t[0]))
 assert.equal(ids.size,wallTints.length)
 const references=JSON.parse(readFileSync(new URL('../scripts/auckland/wall-tints.json',import.meta.url)))
@@ -59,10 +60,17 @@ for(const [id,stamp,i,j,salt,kind,height,x,z,u,v,tone]of wallTints){
   const m=[...world.houses(cx,cz,84)].find(q=>q.id===id)
   assert(m,id)
   const review=panels.reviewed.find(v=>v[1]===id)
+  const survey=bandSurvey(m.r),cover=survey?.sections.carport
   const cladding=measuredSides(m)
   assert(!mappedWall(m)&&(!cladding||review)&&appearanceFor(id)?.wall==null)
   if(review){
-    assert.equal(stamp,review[3])
+    assert.equal(cover?survey.before:stamp,review[3])
+    if(cover){
+      const raw=panelTints.find(row=>row[0]===id)
+      assert.equal(survey.stamp,stamp)
+      assert.deepEqual(cover.from,raw.slice(7,11))
+      assert.equal(tone,raw[11])
+    }
     const cameras=panels.cameras[review[0]]
     const frames=review.slice(4,7)
     assert.equal(new Set(frames).size,3)
@@ -87,7 +95,7 @@ for(const [id,stamp,i,j,salt,kind,height,x,z,u,v,tone]of wallTints){
   const layout=frontage({region:world},m,lines),seed=hash(m.x,m.z,id),swatch=roofColour(m.r[5])
   const skin=withSeed(seed,()=>finishes(m,layout?.period,swatch))
   const record=controls.find(r=>r[0]===id)
-  const e=lines[review?.[2]??record[5]]
+  const e=cover?gablePanel(cover):lines[review?.[2]??record[5]]
   assert.deepEqual([x,z,u,v],[e.x,e.z,e.u,e.v].map(x=>Math.round(x*10)))
   assert.equal(skin.salt%59,salt)
   assert.deepEqual(panelPaint(samples,e,skin),{...skin,body:tone,accent:tone})
@@ -123,7 +131,7 @@ for(const [id,stamp,i,j,salt,kind,height,x,z,u,v,tone]of wallTints){
     // Compare every position, normal, UV, index and material.
     samples[0]={...q,x:q.x+1}
     let old
-    try{old=mesh(level,review?.[7]??(record[1]===stamp?record[17]:skin.body))}finally{samples[0]=q}
+    try{old=mesh(level,cover?skin.body:review?.[7]??(record[1]===stamp?record[17]:skin.body))}finally{samples[0]=q}
     assert.equal(next.length,old.length)
     let changed=false
     for(let i=0;i<next.length;i++){

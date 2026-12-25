@@ -339,6 +339,43 @@ short service loop at the centre. Its path beyond the attachment is unknown.
 An empty `dormers` list allows timber gable fittings with no observed
 upper return windows.
 
+## Twin dormers and open carport
+
+At 3946887 [approach the dormers from the left](https://bigfarts.github.io/auckland/?here=81.19332,3915.52969,-.89562,-.16674)
+or [walk under the gable](https://bigfarts.github.io/auckland/?here=90.21952,3916.87542,-.29041,-.00366).
+The earlier envelope joined the house and the parking bay along one
+wall. First returns in BA32_4301 separate the main roof, rear lean-to,
+both dormers, the independent carport, a smaller porch and a short
+link. The last two are partly hidden beneath the other sheets. A lower
+opening 5.16 m across runs between two board-clad piers. The porch
+behind it has board sides roughly 1 m above local ground. Its opening
+is offset to the left of the entrance.
+
+[Frame 207](https://kartaview.org/details/3315569/207) and
+[frame 208](https://kartaview.org/details/3315569/208) resolve the
+near sash. The opening spans 1.978 m. Its shoulders rise 0.41 m
+above the sill and the peak adds 0.476 m. The check samples a 6 cm
+contrast step normal to the sill, two pitched heads, two mullions and
+both jambs. In both rectified views each edge must lie within 7 cm and
+the two signed responses must agree within 5 cm. These tolerances are
+in the fitted plane. Absolute position remains less certain. The far
+sash uses frames 208 and [209](https://kartaview.org/details/3315569/209).
+The roof hides a jamb there. The renderer estimates the span while
+the inspector counts only the complete opening. The angle of the
+projecting leaves is approximate.
+
+The four resected cameras are local to this roof. Each dormer has a
+separate board colour. Its narrow return does not resolve a repeat
+reliably, so the timber profile uses the 155 mm pitch measured on
+the larger gable in frames 209 and [210](https://kartaview.org/details/3315569/210).
+The earlier colour sample in `panel-tints.json` maps to that raised
+face alone. The join checks the former plan, both endpoints and
+direction, then signs the replacement wall in the walking and packed
+models. The inspector links the three wall segments to the original
+dated views. Lower lights, doorway, post depths, the back of the
+carport and hidden finishes remain estimates. See the
+[approach and wall controls](yard-survey.md#carport-approach).
+
 ## Coordinates and checks
 
 [Detached house registration](house-frontages.md) describes the local metre
@@ -431,6 +468,8 @@ node scripts/auckland/survey-photos.mjs --check
 node test/architecture-frontages.mjs "$WORK/frontage-checks.json" "$PRIOR"
 node test/architecture-veranda.mjs
 node test/architecture-kensington.mjs
+node test/architecture-carport.mjs
+node test/wall-tints.mjs
 node test/architecture-flat-bush.mjs
 node test/architecture-row-houses.mjs
 node test/yard-survey.mjs
@@ -511,6 +550,13 @@ falls from 163.0 to 5.4 cm, the 95th percentile from 219.9 to 6.3 cm.
 The corresponding packed errors are 2.0, 5.4 and 6.8 cm. Lower returns
 under the overlapping eaves remain in the comparison.
 
+At 3946887 all four model versions cover the same 487 interior
+returns held out from the plane fitting. Median absolute height error
+falls from 15.1 to 2.8 cm. The 90th percentile falls from 99.8 to
+7.7 cm and the 95th from 134.9 to 14.7 cm. The packed skyline gives
+2.9, 8.0 and 11.8 cm respectively. The check uses the flight that
+constrained the roof layout and includes low returns under the eaves.
+
 ## Projected roof coverage
 
 This check projects upward-facing roof triangles into the horizontal
@@ -542,6 +588,18 @@ coverage. Height checks reserve a separate interior sample.
 | 4100607 | 257.460 | 287.312 | 290.143 | 265.172 | 2,567 / 2,579 | 216 |
 | 4100583 | 169.055 | 228.442 | 236.106 | 219.170 | 1,903 / 1,909 | 151 |
 | 3946886 | 120.845 | 169.353 | 165.381 | 157.102 | 2,950 / 2,972 | 161 |
+| 3946887 | 138.210 | 220.489 | 217.341 | 200.751 | 3,597 / 3,639 | 293 |
+
+At 3946887, 82.279 m² separates the LINZ area and enclosed walls.
+The main and rear sheets cover another 18.914 and 0.465 m² inside
+LINZ. The open carport adds 39.427 m², the porch 3.017 m² and the
+connecting sheet 1.639 m². The dormers lie over the main sheet.
+About 0.92 m² of wall plan extends beyond the old outline.
+The remaining 19.738 m² of LINZ outside the roof contains 207 ground
+and 42 first building returns. The fit extends 16.590 m² beyond LINZ.
+Roof intersection over union is 84.68%. Some residual edge mismatch
+is unresolved. The packed roof leaves 0.169 m² of the projected
+walking roof beyond its edge.
 
 At 3946886 the main sheet covers 33.027 m² inside LINZ beyond the
 walking perimeter. The two rear sheets add 3.307 and 0.031 m² there.

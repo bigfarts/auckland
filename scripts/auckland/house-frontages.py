@@ -6,6 +6,7 @@ the limits of same-flight checks. No point clouds go in the viewer.
 import argparse
 import importlib
 import json
+import math
 from pathlib import Path
 
 import numpy as np
@@ -140,6 +141,41 @@ def fit(row, points, perimeter=None):
     return np.column_stack([xx,zz,y[check]+row['datum'],actual[check]+row['datum']]).round(5).tolist()
 
 
+def check_peak(samples, wall, sequence, photos, frames, entry, check):
+    """Check the slopes of a dormer sash together with its sill and bars."""
+    _, left, right, sill, shoulder, bars, rail = entry
+    rise, swing = check['peaked']
+    assert rise > .15 and abs(swing) <= 1 and rail is None and len(set(frames)) >= 2
+    u, v, x, z = wall[6:10]
+    span = math.hypot(x-u, z-v)*.1-1e-6
+    mid, high = .5*(left+right), shoulder+rise
+    top = high+.334
+    image = samples.plane(wall, [0, span, sill-.24, top], 128)
+    edges = [(left, sill, right, sill), (left, shoulder, mid, high), (mid, high, right, shoulder)]
+    edges.extend((t, sill, t, high-.17) for t in bars)
+    # A hidden outer jamb precludes counting a complete opening.
+    if not check.get('partial'):
+        edges.extend([(left, sill, left, shoulder), (right, sill, right, shoulder)])
+    along, offset = np.mgrid[.115:.89:.012, -.11:.118:.01]
+    for x, y, a, b in edges:
+        # Trace a 6 cm contrast step perpendicular to each member.
+        length = math.hypot(a-x, b-y)
+        px = (x+(a-x)*along+(b-y)*offset/length)*128
+        py = (top-y-(b-y)*along+(a-x)*offset/length)*128
+        observations = []
+        for f in frames:
+            field = samples.view(sequence['frames'][str(f)], image, photos)
+            strip = samples.cv2.remap(field, px.astype('f4'), py.astype('f4'), samples.cv2.INTER_LINEAR)
+            grey = strip @ [.299, .587, .114]
+            d = np.median(grey[:, :-6]-grey[:, 6:], axis=0)
+            shift = np.arange(len(d))-8
+            k = int(np.argmax(abs(d)*np.exp(-.5*(shift/5.2)**2)))
+            assert abs(d[k]) >= 8 and abs(shift[k]) <= 7, (wall[0], f, x, y)
+            observations.append([shift[k], np.sign(d[k])])
+        drift, polarity = np.ptp(observations, axis=0)
+        assert drift <= 5 and not polarity, (wall[0], x, y, observations)
+
+
 def check_windows(row, photos, wings):
     """Check the photographed outer frame and its internal divisions."""
     samples = importlib.import_module('street-cladding')
@@ -150,6 +186,16 @@ def check_windows(row, photos, wings):
     # checks independently of the earlier wall colour measurements.
     if row.get('cameraFit'):
         views = row['cameraFit']
+        extra = set(views)-survey['frames'].keys()
+        if extra:
+            # Some originally reviewed panel views predate the window
+            # survey. Resolve the exact original capture before resection.
+            tints = json.loads(wings.with_name('panel-tints.json').read_text())
+            key = str(row['sequence'])
+            ref, = (q for q in tints['reviewed'] if q[0] == key and q[1] == row['id'])
+            assert ref[3] == row['stamp'] and set(map(int, extra)) <= set(ref[4:7])
+            cameras = tints['cameras'][key]['extra']
+            survey = {**survey, 'frames': {**survey['frames'], **{k: cameras[k] for k in extra}}}
         assert set(map(int, views)) <= set(row['frames'])
         survey = {**survey, 'localCameras': {str(row['id']): [row['stamp'], views]}}
     sequence = samples.local_cameras(survey, row['id'], row['stamp'])
@@ -161,6 +207,16 @@ def check_windows(row, photos, wings):
         return [row['id'], row['stamp'], 0, 0, 0, edge, *points[0], *points[1],
                 10*row['datum'], 0, frames, white]
 
+    if row.get('carport'):
+        q = row['carport']
+        frames, span = q['frames'], q['span']
+        assert len(set(frames)) >= 2
+        wall = segment(span[:2], span[2:], q['source'], frames)
+        points = samples.plane(wall, q['boards'], 100)
+        mm = [samples.cycle(samples.view(sequence['frames'][str(i)], points, [photos]), 'g', 100)
+              for i in frames]
+        assert all(mm) and np.ptp(mm) <= .009 and 5*round(200*np.median(mm)) == q['mm']
+
     # An upper wall over a low wing starts inside the footprint. Use that
     # exact segment for both the boards and the lights that punctuate it.
     for check in row.get('returnChecks', []):
@@ -171,6 +227,11 @@ def check_windows(row, photos, wings):
         assert colour == check['body'] and pitch == check['mm'], (colour, pitch)
         lights = [v for v in row['dormers'] if v[0] == index]
         assert len(lights) == len(check['posts'])
+        if check.get('peaked'):
+            light, = lights
+            check_peak(samples, wall, sequence, [photos], frames, light, check)
+            print(row['id'], 'verified sloping sash', index, 'partial', bool(check.get('partial')))
+            continue
         boxes = [[l, r, low, high, x if isinstance(x, list) else [x],
                   [] if y is None else [y], half, []]
                  for (_, l, r, low, high, x, y), half in zip(lights, check['posts'])]

@@ -21,6 +21,9 @@ export const constructionPeaks=[
 ]
 
 const spikes=[
+  // The Ko Awatea 2 parapet. All 126 elevated building returns within
+  // a metre sit above 20.29 m and on the roof in the aerial.
+  [8096,11915,64],
   // Both apparent crowns coincide with the continuous scoria roof
   // of the Onehunga park gate. See the sections in monuments.md.
   [2493,6826,22],[2492,6831,24],

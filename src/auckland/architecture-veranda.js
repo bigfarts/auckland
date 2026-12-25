@@ -1,6 +1,7 @@
 // A measured door may face a covered deck with a separate stair. Keep
 // both runs in the registered door frame, including the climb and turn.
 import {shade} from '../mesh.js'
+import {pitchedLight} from './architecture-gable-frames.js'
 import {landing} from './architecture-steps.js'
 import {level,plane} from './architecture-wing-math.js'
 import {drainpipe} from './architecture-wing-fittings.js'
@@ -398,10 +399,20 @@ export function gableJoin(b,p,section,roof,base,elevation){
     const top=u=>a+(c-a)*u/w,cut=[]
     const yaw=Math.atan2(U[2]-V[2],V[0]-U[0])
     b.at(U[0],base,U[2],yaw,()=>{
-      for(const [,l,r,low,h,x,rail,,,half] of rows){
+      for(const [,l,r,low,h,x,rail,,,half,peak] of rows){
         const bar=Array.isArray(x)?x.map(u=>u-t):x-t
         const q={l:l-t,r:r-t,a:low,c:h,d:h,bar,rail,overRoof:true}
         if(half)q.postHalf=half
+        if(peak){
+          // A ridge can split this joint into several narrow panels.
+          // Cut the two slopes wherever they overlap and draw the sash
+          // once, on the fragment containing its measured centre.
+          const mid=(q.l+q.r)*.5,high=h+peak[0]
+          if(q.l<w&&mid>0)cut.push({...q,r:mid,d:high})
+          if(mid<w&&q.r>0)cut.push({...q,l:mid,c:high})
+          if(mid>=0&&mid<w)pitchedLight(b,face,{...q,peak})
+          continue
+        }
         if(q.l<w&&q.r>0)cut.push(q)
         // A single opening can span several roof cuts. Pick one
         // station for the frame, even when it has multiple posts.

@@ -25,14 +25,23 @@ import {archived,owner} from './roof-halls-mesh.mjs'
 import {observations,rays} from './roof-compound-surface.mjs'
 import {packRoofs} from './packed-roofs.mjs'
 import {previous} from './roof-spans.mjs'
+import {cellFaces} from '../../src/auckland/architecture-cell-facets-data.js'
+import {cellSource} from './roof-cell-table.mjs'
+import {stackRecords} from '../../src/auckland/architecture-stack-survey.js'
+import {roofJunctions} from '../../src/auckland/architecture-stack-ridges.js'
+import {stackSites} from '../../src/auckland/architecture-stack-covers.js'
 
 const [proposals,check,code,report]=process.argv.slice(2)
+const cells=process.argv.includes('--cells')
+const heldRoofs=new Set([...Object.values(roofJunctions).flat(),...stackSites].map(q=>q[0]))
+for(const key of Object.keys(cellFaces))delete cellFaces[key]
 const checks=observations(check)
 const controls=new Map(JSON.parse(readFileSync(new URL('roof-facets.json',import.meta.url))).controls
   .map(([key,id,,[base,w,h],[kind,n,style],ring])=>[id,{key,r:[id,ring,base,w,h,0,kind,n,style]}]))
 const input=readFileSync(proposals,'utf8').trim().split('\n').map(q=>JSON.parse(q))
 const {world,area,get}=district()
-for(const key of Object.keys(facetPages))delete facetPages[key]
+if(!cells)for(const key of Object.keys(facetPages))delete facetPages[key]
+const known=new Set(Object.values(facetPages).flatMap(p=>p.slice(2).map(q=>q[3][0])))
 const chosen=[],skipped=[]
 const counts={}
 const reject=(id,why,...extra)=>{
@@ -158,6 +167,8 @@ for(const [key,items] of Object.entries(Object.groupBy(input,line=>line[0]))){
   const prepared=[]
   const page=[n,size]
   for(const [,id,source,tile,profile] of items){
+    if(cells&&(heldRoofs.has(id)||stackRecords(s)?.has(id))){reject(id,'survey');continue}
+    if(known.has(id)){reject(id,'direct');continue}
     const r=s.b.find(r=>r[0]===id),data=checks.get(id)
     const control=source===null&&controls.get(id)
     if(source===null&&(!control||control.key!==key||tile!=='survey'))throw Error('Unknown survey control '+id)
@@ -169,9 +180,13 @@ for(const [key,items] of Object.entries(Object.groupBy(input,line=>line[0]))){
     const m=owner(s,r)
     if(landmark(m.x,m.z,id)){reject(id,'landmark');continue}
     const [w,h,k,levels,style,pitch]=profile
-    const next=r.slice()
-    const update=[id,r[1],r[2],w,h,r[5],k,levels,style,'',[],[],pitch]
-    applyFacets(i,j,[next],[n,size,[0,0,0,update,pitchStamp(r)]])
+    const recalc=(wall,heights)=>{
+      const row=r.slice()
+      const update=[id,r[1],r[2],wall,h,r[5],k,levels,style,'',[],[],heights]
+      applyFacets(i,j,[row],[n,size,[0,0,0,update,pitchStamp(r)]])
+      return row
+    }
+    let next=recalc(w,pitch)
     if(!review&&(!dwelling(r)||!dwelling(next)||r[6]!==k||r[7]!==levels)){
       reject(id,'use')
       continue
@@ -181,7 +196,28 @@ for(const [key,items] of Object.entries(Object.groupBy(input,line=>line[0]))){
     const at=fallback.get(id)??locate(packRoofs(i,j,[before]),p,n)??locate(packRoofs(i,j,[r]),p,n)
     if(!at){reject(id,used.some(a=>a.r?.[0]===id)?'occupied':'range',r[12]?.length??0);continue}
     if(used.some(t=>at[0]<t.end&&at[0]+at[1]>t.first)){reject(id,'owned');continue}
-    const why=review?null:access(m,next)
+    let why=review?null:access(m,next)
+    // The eave is a datum, not a surveyed first-floor elevation. Shift
+    // all plane offsets in the opposite direction to retain the original
+    // entrance where possible. Check the clipped perimeter after shifting.
+    if(cells&&why?.startsWith('entry-')&&r[3]!==w&&r[3]<h-2){
+      const shifted=pitch.slice()
+      const amount=(w-r[3])*100
+      shifted[1]+=amount
+      for(let j=5;j<3+shifted[2]*3;j+=3)shifted[j]+=amount*10
+      const fresh=recalc(r[3],shifted)
+      const lines=edges(corners(r[1],s))
+      const a=openingHeight({...m,r:next},lines),b=openingHeight({...m,r:fresh},lines)
+      let diff=0
+      for(const e of lines)for(const t of [0,.25,.5,.75,1,...a.bends(e),...b.bends(e)]){
+        const x=e.x+(e.u-e.x)*t,z=e.z+(e.v-e.z)*t
+        diff=Math.max(diff,Math.abs(a(x,z)-b(x,z)))
+      }
+      if(diff<=.29){
+        why=access(m,fresh)
+        if(!why)next=fresh
+      }
+    }
     if(why){reject(id,why);continue}
     if(r[13]?.length){
       const lines=edges(corners(r[1],s))
@@ -195,9 +231,9 @@ for(const [key,items] of Object.entries(Object.groupBy(input,line=>line[0]))){
     prepared.push({m,data,base,far,next,record,review})
   }
   if(page.length<3)continue
-  facetPages[key]=page
+  facetPages[key]=[...(facetPages[key]||page.slice(0,2)),...page.slice(2)]
   const actual=previous(i,j,p,n,size)
-  applyFacets(i,j,prepared.map(q=>q.m.r))
+  applyFacets(i,j,prepared.map(q=>q.m.r),page)
   const city=outlook(raw).city
   const rows=[n,size]
   for(const {m,data,base,far,next,record,review} of prepared){
@@ -217,6 +253,6 @@ for(const [key,items] of Object.entries(Object.groupBy(input,line=>line[0]))){
 let output='// Measured planes in NZTM. Generated with scripts/auckland/roof-facets-pack.mjs\nexport const facetPages={\n'
 for(const [key,page] of Object.entries(final))output+='  '+JSON.stringify(key)+':'+JSON.stringify(page)+',\n'
 output+='}\n'
-writeFileSync(code,output)
+writeFileSync(code,cells?cellSource(final):output)
 writeFileSync(report,JSON.stringify({chosen,skipped,counts}))
 console.log(chosen.length,counts)

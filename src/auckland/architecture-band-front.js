@@ -9,6 +9,7 @@ import {terrainBand} from './architecture-foundation.js'
 import {entryMasonry} from './architecture-entry-masonry.js'
 import {landing} from './architecture-steps.js'
 import {glazedEntry,fanlight,gableJoin,turnLanding,archedTrim} from './architecture-veranda.js'
+import {openGable} from './architecture-gable-frames.js'
 import {gableCourse} from './architecture-panelling.js'
 import {veneerUV} from './architecture-veneer.js'
 import {fascia,edgeLevel} from './roofs.js'
@@ -310,8 +311,10 @@ export function bandResidence(b,m,group,layout,p,outline,lines,base){
     material:brick.material,period:'modern',eraStyle:'recent',old:false})
   const deck=section?.timber&&layout?.units?.find(q=>q.steps?.veranda)?.steps
   if(section?.timber)Object.assign(trims,{timber:true,modern:false,old:true,period:'bevel',eraStyle:'country'})
+  if(section?.carport)Object.assign(trims,{brick:false,material:'siding',wallCourse:section.carport.mm*.001})
   if(section?.dormers)gableJoin(b,trims,section,roof,base,elevation)
   else closeBands(b,roof,trims.body)
+  if(roof.carport)openGable(b,m,trims,roof,section,base,elevation)
   if(section?.piers)wingPiers(b,section,roof,base,trims,elevation)
   const site=new Map(group.trace)
   // Side eaves only mitre into the same volume. The lower side of a
@@ -399,6 +402,16 @@ export function bandResidence(b,m,group,layout,p,outline,lines,base){
           start=stop
         }
       }else elevation(b,paint,l,r,foot,top,points,cuts)
+      if(section?.timber&&paint.material==='siding'&&b.level<2&&!e.suspendStart){
+        // A mitre at grade still opens into a slit higher up where
+        // projecting board noses meet. A single corner box covers both
+        // returns, stopping at the lower of their two soffits.
+        const previous=lines[(j+lines.length-1)%lines.length]
+        if(previous?.tier&&!previous.suspendEnd&&previous.nz*nx-previous.nx*nz>.91){
+          const height=Math.min(top(l),previous.tier(e.x,e.z)-base)-.045
+          if(height>foot+.182)b.box(l+.042,(foot+height)*.5,-.038,.16,height-foot,.159,paint.trim)
+        }
+      }
       if(section)downpipes(b,paint,section.pipes,j,w,top,grade)
       if(group.cross&&cuts.length&&b.level<2){
         // Recesses are opaque rooms. Stop thin rays around an aluminium
