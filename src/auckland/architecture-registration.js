@@ -9,6 +9,7 @@ import {baySpans} from './architecture-open-bays-data.js'
 import {renewOutlook,passageOutlook,rebuiltOutlook} from './architecture-renewed.js'
 import {siloDirect,siloRanges} from './architecture-silo-plan.js'
 import {loaderSite} from './architecture-loader-plan.js'
+import {annexSite} from './architecture-annex-plan.js'
 import {inferenceRanges} from './architecture-inferred-data.js'
 import {ridgeSpans} from './architecture-ridge-plan.js'
 import {inferredGroups} from './architecture-inferred-groups-data.js'
@@ -158,7 +159,10 @@ export function registeredBuildings(i,j,p,n,size,prior){
     const reviewed=applyRanges(inferenceRanges[i+'_'+j],i,j,p,n,size,slabs,true)
     const rebuilt=rebuiltOutlook(i,j,p,n,size,reviewed)
     const groups=applyRanges(inferredGroups[i+'_'+j],i,j,p,n,size,rebuilt,true)
-    if(i===1&&j===-2)return applyRanges(loaderSite.spans,i,j,p,n,size,groups,true,true)
+    if(i===1&&j===-2){
+      const loader=applyRanges(loaderSite.spans,i,j,p,n,size,groups,true,true)
+      return loader===groups?groups:applyRanges(annexSite.spans,i,j,p,n,size,loader,true,true)
+    }
     if(i===-2&&j===0)return applyRanges(ridgeSpans,i,j,p,n,size,groups,true)
     if(i===3&&j===8){
       const neighbour=applyRanges(mahunga.spans,i,j,p,n,size,groups,true,true)

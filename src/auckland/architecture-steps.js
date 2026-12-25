@@ -248,6 +248,23 @@ function proposed(world,m,f,limit=Infinity,across=true){
   }
   return out
 }
+// A raised patio beside the landing can continue below a living-room
+// window. Keep its own surface height and reserve only its actual area.
+// The photographed edge and the flight may share a side, never overlap.
+function sideTerrace(world,m,f,p){
+  const [a,b,d,h,tint]=p.observed.terrace
+  const {e,base}=p,l=a*.01-e.w*.5,r=b*.01-e.w*.5,depth=d*.01,y=h*.01
+  if(p.turn||l<p.r&&r>p.l||l< -e.w*.5||r>e.w*.5||r-l<.5)return
+  const clear=setback(world,f)
+  if(Math.min(clear(l),clear(r))<=depth||
+    landingLimits(world,m,{e,base,x:(l+r)*.5,l,r,depth,y,width:r-l,count:0,run:0}))return
+  for(let i=0;i<=6;i++)for(let j=0;j<=5;j++){
+    const u=l+(r-l)*i/6,v=depth*j/5
+    const ground=world.terrain(e.cx+e.nz*u+e.nx*v,e.cz-e.nx*u+e.nz*v)
+    if(ground+.132>base+y-.014||ground<base+y-1.12)return
+  }
+  p.terrace={l,r,depth,y,tint}
+}
 function plan(world,m,f){
   if(f?.courtLanding)return f.courtLanding
   let p=proposed(world,m,f,f?.courtDepth)
@@ -310,7 +327,11 @@ export function stepPlan(world,m,layout){
       const primary=f.units.find(unit=>unit.door===f.door)
       plans.set(m,primary.steps)
       additionalPlans.set(m,f.units.filter(q=>q!==primary).map(q=>q.steps))
-    }else plans.set(m,plan(world,entranceModel(m),f))
+    }else{
+      const p=plan(world,entranceModel(m),f)
+      if(p?.observed?.terrace)sideTerrace(world,m,f,p)
+      plans.set(m,p)
+    }
   }
   return plans.get(m)
 }
@@ -333,6 +354,8 @@ function landingHeight(layout,x,z){
   const v=(x-e.cx)*e.nx+(z-e.cz)*e.nz
   const heel=layout.heel
   if(heel&&u>=heel.turn&&u<=r&&v>=-heel.behind&&v<0)return base+y
+  const patio=layout.terrace
+  if(patio&&u>=patio.l&&u<=patio.r&&v>=0&&v<=patio.depth)return base+patio.y
   const deck=layout.veranda
   if(deck&&u>=r-deck.extension&&u<=r&&v>=-deck.return&&v<0)return base+y
   if(v<-.015||v>depth+(layout.turn?0:count*run)+.023)return null
@@ -369,7 +392,25 @@ export function porchHeight(world,x,z){
 function tubular(b,p){
   return !b.level&&(p.eraStyle==='postwar'||p.eraStyle==='ranch'&&p.salt%3!==0)
 }
+function terraceFloor(b,{l,r,depth,y,tint},grade){
+  const low=Math.min(grade(l,0),grade(r,0),grade(l,depth),grade(r,depth))-.097
+  const mid=(l+r)*.5,w=r-l
+  // Keep the weather edge above the inset boards. Downhill this
+  // reveals the shadow under the coping without a floating corner.
+  const height=y-low-.074,reveal=shade(tint,.054)
+  b.box(mid,y-.073-height*.5,depth*.5,w-.207,height,depth-.206,reveal,'paint',.54)
+  b.box(mid,y-.037,depth*.5,w,.074,depth,tint,'paint',.669)
+  b.box(mid,y-.118,depth*.5,w-.042,.102,depth-.042,shade(tint,.448),'paint',.58)
+  for(let v=.253;v<height+.074;v+=.114){
+    const sun=.227+.171*clamp(1-v/height,0,1)
+    b.box(mid,y-v,depth*.5,w-.157,.092,depth-.156,shade(tint,sun),'paint',.697)
+  }
+  if(b.level)return
+  const n=Math.round(depth/.134)
+  for(let k=1;k<n;k++)b.box(mid,y,k*depth/n,w-.026,.005,.007,shade(tint,.539))
+}
 export function landing(b,p,s,grade){
+  if(s.terrace)terraceFloor(b,s.terrace,grade)
   if(s.heel){
     // The rear corner of the platform returns to the recessed wall.
     const {mid,turn,behind}=s.heel

@@ -3,13 +3,17 @@
 import {deck} from './airport-finish.js'
 import {laneStamp} from './architecture-plan-stamp.js'
 import {loaderSite} from './architecture-loader-plan.js'
+import {annexSite} from './architecture-annex-plan.js'
+import {terminalAccess,entryPaint} from './quay-terminal-entry.js'
 import {siloSurvey} from './architecture-silo-plan.js'
 
 export function sealedCircuit(s,r){
   if(r[0]===975107557)return s.i===11&&s.j===16&&laneStamp(r)===1195359697&&
     s.b.some(q=>q[0]===-1348139784&&siloSurvey(q))
   const stamp=r[0]===809867663?2185982740:r[0]===884266729?264173517:0
-  return !!stamp&&s.i===1&&s.j===-2&&laneStamp(r)===stamp&&s.b.some(q=>q[0]===3920717&&loaderSite.unit(q))
+  if(!stamp||s.i!==1||s.j!==-2||!s.b.some(q=>q[0]===3920717&&loaderSite.unit(q)))return false
+  const h=laneStamp(r)
+  return h===stamp||r[0]===809867663&&h===4057562647&&s.b.some(q=>q[0]===-165253725987&&annexSite.unit(q))
 }
 
 // The gate, lane and paint coordinates share the terminal's laser axes.
@@ -48,9 +52,18 @@ export function cementCircuit(g,b,tile){
   g.closePath()
   g.fillStyle=tile?'#d70000':deck.tar
   g.fill()
+  // The dome and the turning lane share one continuous apron. Extend
+  // inside the gold line where the older ground polygon cuts the bend.
+  g.beginPath()
+  g.moveTo(-29,-16)
+  for(let j=4;j<inner.length-4;j+=2)g.lineTo(inner[j]*1.04,inner[j+1]*1.04)
+  g.closePath()
+  g.fill()
+  const annex=s.b.some(q=>q[0]===-165253725987&&annexSite.unit(q))
+  if(annex)g.fillRect(5.14,-59.83,29.59,53.22)
   if(tile||b.level===2){g.restore();return}
   const amber=deck.roadAmber,white=deck.roadWhite
-  for(const edge of [outer,inner]){
+  for(const edge of [annex?outer.slice(0,-6):outer,inner]){
     mark(edge.slice(0,4),.135,amber)
     mark(edge.slice(4),.122,amber)
   }
@@ -64,6 +77,12 @@ export function cementCircuit(g,b,tile){
   mark([-34.95,-12.44,-33.35,-8.04],.119,white)
   mark([-31.37,13.47,-29.49,17.37],.27,white)
   mark([-31.37,13.47,-31.2,15.35,-30.25,14.89,-31.37,13.47],.19,white)
-  mark([8.61,-37.82,13.47,-29.45,16.67,-31.39],.12,white)
+  if(annex){
+    mark([8.15,-38.84,23.76,-15.57,20.31,-13.37],.133,white)
+    mark([11.4,-40.94,26.99,-17.67],.126,white)
+    mark([7.57,-29.34,12.73,-32.12],.13,white)
+    mark([8.15,-38.84,11.4,-40.94],.13,white)
+    if(terminalAccess(s))entryPaint(g,mark)
+  }else mark([8.61,-37.82,13.47,-29.45,16.67,-31.39],.12,white)
   g.restore()
 }

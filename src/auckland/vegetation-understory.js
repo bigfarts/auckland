@@ -249,6 +249,9 @@ function housing(site){
     if(registeredBed(site,m,place)||frontRows(site,m))continue
     const lot=frontagePlan(b,m)
     if(lot?.yard?.garden&&frontRows(site,m,lot.yard))continue
+    // The registered lawn and approach are open in the aerial and
+    // laser survey. Preserve measured planting above, omit estimates.
+    if(lot?.f?.slab?.open)continue
     returns.push([m,lot])
     if(!lot)continue
     const {x,z,tx,tz,nx,nz,rim,depth,f}=lot

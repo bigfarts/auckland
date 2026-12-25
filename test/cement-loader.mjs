@@ -1,6 +1,7 @@
 // Optional held-out and platform controls from cement-terminal.py.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
 import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
 import {homes} from '../src/auckland/homes.js'
@@ -20,7 +21,11 @@ const old=[
   [3920717,[10835,11033,10962,11078,10938,11148,10810,11103],35,110,110,11383728,1,4,0]
 ]
 const rows=s.b.filter(r=>loaderSite.unit(r))
-const roads=[809867663,884266729].map(id=>s.r.find(q=>q[0]===id))
+// The annex registration subsequently corrects the east bend. Exercise
+// the earlier loader match against both complete source routes.
+const sheet=gunzipSync(Buffer.from(readFileSync('Auckland-data/sheets/1_-2.js','utf8').split('"')[3],'base64'))
+const source=JSON.parse(sheet.subarray(-sheet.readUInt32LE(16)))
+const roads=[809867663,884266729].map(id=>source.r.find(q=>q[0]===id))
 assert.equal(rows.length,2)
 const active=structuredClone({b:old,r:roads})
 correctLoader(active)

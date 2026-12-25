@@ -1,5 +1,6 @@
 // Fitted hockey and football surfaces in the 2024–25 orthophotos.
-// Way, centre, long axis, half-dimensions, quarter stripe (0 for soccer),
+// Way, centre, long axis, half-dimensions, quarter stripe or
+// negative centre radius on short pitches (0 for full football),
 // four inside margins, then the two measured mask colours. Metres.
 // See scripts/auckland/field-turfs.md for the colour and line checks.
 export const fieldTurfs=[
@@ -26,6 +27,8 @@ export const fieldTurfs=[
   [999818137,-3660.5582,-12474.4349,0.15178804,0.98841307,45.688,27.847,22.85,[3.6,3.8,2.8,2.6],[21,200,237],[24,202,236]],
   [999818138,-3712.1598,-12337.1679,0.14951538,0.9887594,45.496,27.482,22.753,[3.85,4,3.8,3.65],[21,200,237],[22,202,236]],
   [999818139,-3621.2106,-12332.4363,0.14834022,0.98893639,45.66,27.654,22.788,[5.4,5.45,3.1,4.65],[19,193,239],[19,194,239]],
+  [997824537,-2866.2073,172.1465,-0.70966819,-0.70453606,23.937,15.947,-2,[1.95,1.95,2.3,2.1],[19,202,236],[19,202,236]],
+  [997824538,-2829.6602,208.4437,-0.7097145,-0.70448941,23.947,15.951,-2,[1.95,1.95,2.3,2.1],[19,202,236],[19,202,237]],
 ]
 
 const pi=Math.PI
@@ -89,12 +92,17 @@ function paint(g,[,x,z,c,s,l,w,q,[left,right,top,bottom],body,rim]){
   g.lineJoin='miter'
   g.setLineDash([])
   g.strokeStyle='rgb(44,202,238)'
-  g.lineWidth=q?.078:.11
+  g.lineWidth=q>0?.078:.11
   g.beginPath()
   g.rect(-l,-w,2*l,2*w)
   stroke(g,0,-w,0,w)
-  if(q)hockey(g,l,w,q)
-  else football(g,l,w)
+  if(q>0)hockey(g,l,w,q)
+  else if(q<0){
+    // On the short games each end has a single continuous semicircle.
+    arc(g,0,0,-q)
+    arc(g,-l,0,7,-pi*.5,pi*.5)
+    arc(g,l,0,7,pi*.5,pi*1.5)
+  }else football(g,l,w)
   g.stroke()
   g.restore()
 }

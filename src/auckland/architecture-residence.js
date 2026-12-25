@@ -4,14 +4,14 @@ import {facetTag,shallowFacets} from './architecture-facet-planes.js'
 import {nativeRoofs} from './architecture-native.js'
 import {stackCover} from './architecture-stack-covers.js'
 import {continuousRoof} from './architecture-stack-survey.js'
-import {fitLeaf} from './architecture-lintels.js'
+import {fitLeaf,rimPoint} from './architecture-lintels.js'
 import {appearanceFor} from './architecture-appearance.js'
 import {mappedWall} from './architecture-house-wall.js'
 import {surveyTone} from './architecture-colour.js'
 import {V,pick,rand,rgb,shade,withSeed} from '../mesh.js'
 import {shadeEave,recess} from './architecture-recess.js'
 import {clamp,noise,hash,within,nearSegment} from './world.js'
-import {corners,edges,eaveCorners,ridge,roof,fascia,pitchStations,houseWall,housePeak,edgeLevel,eaveDrop} from './roofs.js'
+import {corners,edges,eaveCorners,ridge,roof,fascia,pitchStations,houseWall,housePeak,edgeLevel,eaveDrop,openingHeight} from './roofs.js'
 import {spoutPlan,outlet,finishSpouting} from './architecture-spouting.js'
 import {setbackRecord} from './architecture-setback-plan.js'
 import {setbackRoof,setbackWall} from './architecture-setback-roof.js'
@@ -31,7 +31,7 @@ import {frontage,housePeriod} from './architecture-front.js'
 import {characterDetails} from './architecture-character.js'
 import {stepPlan} from './architecture-steps.js'
 import {houseStoreys,wingStoreys} from './architecture-storeys.js'
-import {terrainBand,foundation} from './architecture-foundation.js'
+import {terrainBand,foundation,baseTrim,finishBaseTrims} from './architecture-foundation.js'
 import {bays,elevation} from './architecture-elevation.js'
 import {upperFloors} from './architecture-towerlines.js'
 import {windowFrame,entrance,roller,projectingBay,doorOpening,garageOpening,garageApron} from './architecture-joinery.js'
@@ -395,18 +395,7 @@ function wall(b,e,p,l,r,bottom,high,street,accent,cuts,raked=false){
   // on a slope. Cap the exposed sawn ends with the other boxing board.
   // Step behind the next trim where two units share a straight run.
   if(boarded&&!p.joinRight)bead(b,r-.085,r+.017,bottom,high,0,.081,trim,.721,p.shed?null:'stile')
-  if(!p.shed){
-    const skirt=(a,c)=>{
-      if(c-a>.008)bead(b,a,c,bottom-.046,bottom+.088,0,.107,shade(trim,.807),.834)
-    }
-    let begin=l-.031
-    if(cuts)for(const q of cuts){
-      if(q.a>=bottom+.092)continue
-      skirt(begin,q.l)
-      begin=q.r
-    }
-    skirt(begin,r+.031)
-  }
+  if(p.baseTrims)baseTrim(b,p,l,r,bottom,material,trim,cuts)
   if(b.level===0&&!raked){
     trimBetween(cuts,l,r,high-.255,high,.116,(a,c)=>{
       if(material==='siding')frieze(b,a,c,high,colour,p.trim)
@@ -569,7 +558,7 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
       // Reserve the same clear entrance below the span. Suppressing a
       // balcony over bare ground must not generate a new porch and posts.
       if(projection&&result.steps)result.steps.covered=true
-      const outdoor=projection&&!p.clearApron&&!lowReturns(b,p.clearSpans,x,y,spanDeck)
+      const outdoor=projection&&!door?.observed?.canopy&&!p.clearApron&&!lowReturns(b,p.clearSpans,x,y,spanDeck)
       if(outdoor)decks.push({x,y,width:spanDeck})
       for(const [k,q] of centres.entries()){
         let {t:u,w:span,seed}=q
@@ -800,6 +789,34 @@ function reducedWall(b,p,l,r,bottom,high,rows,accent){
   elevation(b,l,bottom,r,high,0,form,p.salt+1024*count,accent?p.accent:p.shellTone??p.body,rows,baysWide)
 }
 
+// A low garage can have the same plan boundary as the house. Its eave
+// may be clear, yet the roof rises into the underside of a projecting
+// soffit. Check the fitted surface at the lip and partway back toward
+// the wall. The openings below still use the shared wall height.
+export function eaveContact(world,id,e,skin,over,base){
+  const pitched=!!skin.style
+  const reveal=pitched?.198:.147
+  const {cx,cz,w}=e
+  const steps=Math.max(4,Math.min(32,Math.ceil(w/.51)))
+  for(const h of world.houses(cx,cz,.5*w+over,true)){
+    const r=h.r
+    if(h.id===id||!r[12]?.length||r[11]?.length||r[6]===11||r[6]===13||
+        (r[2]+r[4])*.1<base-.146-reveal-.08)continue
+    let roof
+    for(let i=0;i<steps;i++){
+      const edge=rimPoint(e,skin,over,(i+.5)/steps,pitched)
+      for(const t of [1,.5]){
+        const x=edge.x+(edge.u-edge.x)*t,z=edge.z+(edge.v-edge.z)*t
+        if(x<h.a||x>h.c||z<h.b||z>h.d||!within(r[1],x-h.s.x,z-h.s.z,.1))continue
+        roof??=openingHeight(h,edges(corners(r[1],h.s)))
+        const soffit=edge.y+(edge.outer-edge.y)*t-reveal
+        if(r[2]*.1+roof(x,z)>=soffit-.08)return true
+      }
+    }
+  }
+  return false
+}
+
 // Where a wall meets a neighbour we shorten the overhang. The two
 // fascia ends then share a wall corner but their outer edges can be
 // half a metre apart. Close the exposed end of the longer soffit on
@@ -981,6 +998,13 @@ export function pitchCover(r,skin){
 }
 
 export function residence(b,m,outline,lines,low,under,roofColour){
+  const baseTrims=b.level<2?[]:null
+  const result=drawResidence(b,m,outline,lines,low,under,roofColour,baseTrims)
+  finishBaseTrims(b,baseTrims)
+  return result
+}
+
+function drawResidence(b,m,outline,lines,low,under,roofColour,baseTrims){
   const parking=parkingBay(m)
   if(parking){
     bayRoof(b,parking)
@@ -993,7 +1017,10 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const baseFinish=finishes(m,period,roofColour)
   const source=facadeModel(m)
   const p=datedDetails(source,baseFinish,m)
-  if(full)p.clearSpans=clearSpans(m)
+  if(full){
+    p.clearSpans=clearSpans(m)
+    if(!p.shed)p.baseTrims=baseTrims
+  }
   const origin=placement(m.r)
   if(origin)for(const e of lines)e.seedEdge=placementEdge(origin,e)
   p.neighbours=layout?.neighbours
@@ -1092,7 +1119,9 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     const header=main&&!inset&&skin.style&&gableEntry&&layout.door&&steps.room<2.461?
       {x:layout.door.t,top:low+steps.y+Math.min(2.211,steps.room-.017),
         half:layout.door.w*.5+.067}:null
-    const depth=party!=null&&party>=height-.226?.046:over
+    const crowded=party!=null&&(party>=height-.226||
+      over>.046&&eaveContact(b.region,m.id,rim,skin,over,low+height))
+    const depth=crowded?.046:over
     const wing=layout?.wing?.front
     const wingFace=wing&&wing.x===e.x&&wing.z===e.z
     const eaves=full&&!inset&&!combined&&(main||wingFace)?

@@ -1093,11 +1093,53 @@ const sprayReflectance=`
         let highlight = clamp(2.17f * (photo.y * fragmentIn.vColor.y - 0.117f), 0f, 0.226f);
         diffuseColor *= vec4f(photo.xyz * (1f - highlight), photo.w);`
 
+// Project the GGX return of an individually resolved blade onto the
+// upper hemisphere. The cap follows the reflected ray as the blade
+// bends. A broader tail sees sky in proportion to the upward-facing area.
+// The normal-incidence scale and both widths follow the existing direct
+// lobe. See test/vegetation-film.mjs for the numerical integral.
+const leafFilm=`
+fn leafCap(cosine: f32, up: f32, eyeUp: f32, wet: f32) -> f32 {
+    let c = clamp(cosine, 0f, 1f);
+    let edge = 1f - c;
+    let energy = 0.0316f + 0.0017f * wet
+        + edge * edge * edge * (0.108f + 0.070f * wet + edge * (0.060f - 0.008f * wet));
+    let axis = up + (0.77f + (2.4f + 0.5f * wet) * edge) * (c * up - eyeUp);
+    let cap = mix(smoothstep(-1f, 1f, axis), 0.5f + 0.5f * up, 0.134f - 0.052f * wet);
+    return energy * cap;
+}
+`
+
+// Read the open sky fraction from the same two irradiance samples.
+// The moment's fourth channel counts sky rays over the full sphere.
+const leafIrradiance=`
+    var openSky = 1f;
+    if (scene.fineGrid.w > 0f) {
+        var gridWeight: f32;
+        let beam = localIrradiance(normal, &gridWeight);
+        reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse,
+            material.diffuseColor * beam.xyz, gridWeight);
+        openSky = mix(1f, min(1f, 2f * beam.w), gridWeight);
+    }
+    let liveDay = select(1f, smoothstep(0.013f, 0.274f, scene.sunVector.y), scene.weatherMode > 0.5f);
+    let closeSky = liveDay * (1f - smoothstep(6f, 14f, length(fragmentIn.vViewPosition)))
+        * step(0f, fragmentIn.leafUV.x);
+`
+const skyFilm=`
+        let viewCosine = dot(geometryViewDir, normal);
+        let eyeUp = dot(geometryViewDir, scene.viewMatrix[1].xyz);
+        let returnLight = leafCap(viewCosine, n.y, eyeUp, scene.leafWetness);
+        // The bent shading normal can look through the blade along a
+        // silhouette. Fade out through that narrow, invalid range.
+        let film = returnLight * openSky * closeSky * smoothstep(-0.11f, 0.032f, viewCosine);
+        let skyAbove = hemisphereLight.skyColor * vec3f(0.911f, 0.962f, 1.043f) * 0.31830987f;
+        outgoingLight = mix(outgoingLight, skyAbove, film);`
+
 // Use the same extinction for the folded sprays and the resolved
 // leaves. The direct beam follows the moving sun, while diffuse fill
 // and wet sky reflections depend on how much sky the shoot can see.
 // Retain some diffuse light under the canopy for multiple scattering.
-const crownLight=spectrum=>`
+const crownLight=(spectrum,resolved=false)=>`
     var outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;
     if (fragmentIn.leafUV.x >= 0f || fragmentIn.leafUV.x < -2.99f) {
         let n = viewToWorldRotation() * normal;
@@ -1112,7 +1154,7 @@ const crownLight=spectrum=>`
             let sky = smoothstep(0.05f, 0.84f, mirror) * skylight;
             let edge = incidence * incidence;
             ambient += scene.canopyFill * vec3f(0.76f, 0.873f, 1f) * (0.004f + 0.022f * edge * edge) * sky
-                * scene.leafWetness;
+                * scene.leafWetness${resolved?' * (1f - closeSky)':''};
         }
         if (fragmentIn.leafUV.x >= 0f) {
             let daylight = smoothstep(0.013f, 0.274f, scene.sunBearing.y);
@@ -1137,6 +1179,7 @@ const crownLight=spectrum=>`
                     roof = mix(roof, open, (1f - smoothstep(0.461f, 0.5f, cover)) * rangeWeight);
                 }
             }
+${resolved?'            openSky = min(openSky, 1f - path.z);':''}
             let thick = mix(1f, path.x, rangeWeight);
             let openBeam = exp(-thick);
             let age = smoothstep(4.61f, 10.62f, fragmentIn.leafLayer.w);
@@ -1162,10 +1205,12 @@ const crownLight=spectrum=>`
         // Mix a neutral sky return into green blades. Limit the change
         // by available green and leave senescent or woody tissue alone.
         let excess = max(0f, min(1.3f * (outgoingLight.g - outgoingLight.r), outgoingLight.g - outgoingLight.b));
-        outgoingLight += vec3f(0.096f, -0.054f, 0.243f) * excess;
+        outgoingLight += vec3f(0.096f, -0.054f, 0.243f) * excess;${resolved?skyFilm:''}
     }`
-const planeLight=crownLight('vec3f(1.037f, 1.067f, 0.483f)')
-const broadleafLight=crownLight('vec3f(0.775f, 0.923f, 0.539f)')
+const planeSpectrum='vec3f(1.037f, 1.067f, 0.483f)'
+const evergreenSpectrum='vec3f(0.775f, 0.923f, 0.539f)'
+const planeLight=crownLight(planeSpectrum)
+const broadleafLight=crownLight(evergreenSpectrum)
 
 export const treePlane1=`
 @fragment
@@ -2226,6 +2271,7 @@ ${Shading.finishColour}
 `
 
 export const treeBlade=`
+${leafFilm}
 @fragment
 fn main(stageData: FragmentInput) -> @location(0) vec4f {
     var fragmentColor: vec4f;
@@ -2312,8 +2358,8 @@ ${Shading.eyeDirection}
 ${Shading.directionalSunTreeBush}
     RE_Direct_Lambert(directLight, geometryNormal, geometryViewDir, material, &reflectedLight);
 ${Shading.diffuseSky}
-${Shading.localIrradiance}
-${broadleafLight}
+${leafIrradiance}
+${crownLight(evergreenSpectrum,true)}
     let amber = grazingDaylight();
     if (amber > 0.001f) {
         let rotation = viewToWorldRotation();
@@ -2407,6 +2453,7 @@ ${Shading.finishColour}
 `
 
 export const treeLamina=`
+${leafFilm}
 @fragment
 fn main(stageData: FragmentInput) -> @location(0) vec4f {
     var fragmentColor: vec4f;
@@ -2453,8 +2500,8 @@ ${Shading.eyeDirection}
 ${Shading.directionalSunTreeBush}
     RE_Direct_Lambert(directLight, geometryNormal, geometryViewDir, material, &reflectedLight);
 ${Shading.diffuseSky}
-${Shading.localIrradiance}
-${planeLight}
+${leafIrradiance}
+${crownLight(planeSpectrum,true)}
     let amber = grazingDaylight();
     if (amber > 0.001f) {
         let rotation = viewToWorldRotation();
@@ -2820,6 +2867,7 @@ ${Shading.localIrradiance}
 `
 
 export const treeBladeNoRelief=`
+${leafFilm}
 @fragment
 fn main(stageData: FragmentInput) -> @location(0) vec4f {
     var fragmentColor: vec4f;
@@ -2906,8 +2954,8 @@ ${Shading.eyeDirection}
 ${Shading.directionalSunTreeBush}
     RE_Direct_Lambert(directLight, geometryNormal, geometryViewDir, material, &reflectedLight);
 ${Shading.diffuseSky}
-${Shading.localIrradiance}
-${broadleafLight}
+${leafIrradiance}
+${crownLight(evergreenSpectrum,true)}
     let amber = grazingDaylight();
     if (amber > 0.001f) {
         let rotation = viewToWorldRotation();
@@ -2960,6 +3008,7 @@ ${broadleafLight}
 `
 
 export const treeLaminaNoRelief=`
+${leafFilm}
 @fragment
 fn main(stageData: FragmentInput) -> @location(0) vec4f {
     var fragmentColor: vec4f;
@@ -3018,8 +3067,8 @@ ${Shading.eyeDirection}
 ${Shading.directionalSunTreeBush}
     RE_Direct_Lambert(directLight, geometryNormal, geometryViewDir, material, &reflectedLight);
 ${Shading.diffuseSky}
-${Shading.localIrradiance}
-${planeLight}
+${leafIrradiance}
+${crownLight(planeSpectrum,true)}
     let amber = grazingDaylight();
     if (amber > 0.001f) {
         let rotation = viewToWorldRotation();

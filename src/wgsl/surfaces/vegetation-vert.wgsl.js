@@ -1,6 +1,6 @@
 import {pollardPose} from './vegetation-pollard.wgsl.js'
 import {forkProfile,lowerFork} from './vegetation-fork.wgsl.js'
-import {treeNormal} from './vegetation-functions.wgsl.js'
+import {treeNormal,leafReceiver} from './vegetation-functions.wgsl.js'
 import * as Projection from './projection.wgsl.js'
 
 export const garden=`
@@ -775,6 +775,17 @@ ${Projection.clipSpace}
 }
 `
 
+// Garden programs have the same orthographic sun map. Its depth
+// increases away from the light. Use that axis without a new uniform.
+// Mark only the unencoded green blades. Seasonal flower coordinates
+// and the woody supports keep their original shadow projection.
+const gardenShadow=`
+    let shadowMap = scene.directionalShadowMatrix[0];
+    let depthAxis = vec3f(shadowMap[0].z, shadowMap[1].z, shadowMap[2].z);
+    let toLight = -depthAxis * inverseSqrt(max(dot(depthAxis, depthAxis), 1e-18f));
+    let blade = vertexIn.uv.x >= 0f && vertexIn.color.g > max(vertexIn.color.r, vertexIn.color.b);
+${leafReceiver('toLight','blade')}`
+
 export const canopyTreeFlax0=`
 @vertex
 fn main(vertexIn: VertexInput) -> VertexOutput {
@@ -955,7 +966,7 @@ fn main(vertexIn: VertexInput) -> VertexOutput {
     worldPosition = scene.modelMatrix * worldPosition;
     worldPosition = vec4f(worldPosition.xyz + windShift, worldPosition.w);
     vertexOut.vWorldPosition = worldPosition.xyz;
-${Projection.sunProjection}
+${gardenShadow}
 ${Projection.clipSpace}
 }
 `
@@ -1258,7 +1269,7 @@ fn main(vertexIn: VertexInput) -> VertexOutput {
     worldPosition = scene.modelMatrix * worldPosition;
     worldPosition = vec4f(worldPosition.xyz + windShift, worldPosition.w);
     vertexOut.vWorldPosition = worldPosition.xyz;
-${Projection.sunProjection}
+${gardenShadow}
 ${Projection.clipSpace}
 }
 `

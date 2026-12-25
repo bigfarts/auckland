@@ -26,7 +26,10 @@ import {dwelling,frontage} from './architecture-front.js'
 import {accessPaths,frontagePlan,vehicleAccess,usableRoad,vergeLanes} from './streetscape-access.js'
 import {fenceKind,fenceTint,fenceHeight} from './streetscape-fence-record.js'
 import {mappedPanel,stockSpan,palisade} from './streetscape-stock-fence.js'
+import {hockeyStop} from './streetscape-hockey-stops.js'
 import {meshFence,meshSpan} from './streetscape-mesh-fence.js'
+import {annexSite} from './architecture-annex-plan.js'
+import {terminalGate} from './streetscape-terminal-gate.js'
 import {wellesleyEdge} from './terrain-wellesley-cut.js'
 import {clockLocal,nearPrinces} from './streetscape-princes.js'
 import {unsuitable,survey} from './streetscape-survey.js'
@@ -1035,8 +1038,8 @@ function upperParapet(b,line,x,z){
   return false
 }
 
-function mapped(b,all,paths){
-  for(const line of all.lines){
+function mapped(b,all,paths,lines=all.lines){
+  for(const line of lines){
     const {ax,az,tx,tz,length,k,spec,h}=line
     if(k===5&&spec==='Albert Barracks Wall')continue
     if(k===8&&puhiRail(line)||k===4&&followsStones(line))continue
@@ -1094,7 +1097,7 @@ function mapped(b,all,paths){
       const key=hash(ax,az,887)
       const mesh=(k===4||kind==='net')&&motorway!=='concrete'?
         meshFence(b.region,x,z,tx,tz,kind==='net'?'wire_mesh':spec,h):null
-      const height=clamp(fenceHeight(k,h,kind,line.record,mesh),.34,3.874)
+      const height=line.stop?.height??clamp(fenceHeight(k,h,kind,line.record,mesh),.34,3.874)
       trimTraffic(b,e,gap,height,k===4||k===5,true)
       const col=fenceTint(line.record)||(kind==='basalt'?from(rock,key):
         kind==='timber'||kind==='sleeper'||kind==='slat'||stock?from(timber,key):
@@ -1106,6 +1109,7 @@ function mapped(b,all,paths){
           if(Math.max(Math.abs(l-m),Math.abs(r-m))>.289*(c-a)+.23)continue
           if(bank){bankWall(b,e,a,c);continue}
           if(taura)bayRail(b,e,a,c,taura==='guard')
+          else if(line.stop)hockeyStop(b,e,a,c,line,length*(i+.5)/n,half)
           else if(mesh)meshSpan(b,e,a,c,height,mesh.sport)
           else if(stock){
             if(c-a<.357)continue
@@ -1287,6 +1291,11 @@ function timberBay(b,l,r,y,v,h,t,col,seed,post,capped,screen=false){
 
 function lotFence(b,p,l,r){
   const {x,z,tx,tz}=p
+  if(p.wire){
+    const e=localEdge(b,x,z,tx,tz)
+    b.at(x,0,z,e.yaw,()=>meshSpan(b,e,l,r,2.18,false))
+    return
+  }
   const hashKey=hash(p.ax,p.az,638)
   const col=p.screen&&p.coping?paleFinish(p.coping,hashKey):
     from(p.screen?screens:palingColours,hashKey)
@@ -1404,6 +1413,12 @@ export function* propertySpans(b,all,paths,pad=0){
       const sx=x+tx*m,sz=z+tz*m
       if(b.region.blocked(sx,sz,.272)||nearCut(b.region,sx,sz,.653))continue
       if(p.clear)yield* clearSpans(p,l,r)
+      // Short industrial return between Eastport and the loader. Keep
+      // its posts and blocking line but continue the adjoining mesh.
+      else if(key===764806116949&&p.k===2&&!p.height&&
+        Math.round(p.ax*20)===45561&&Math.round(p.az*20)===-25822&&
+        Math.round(p.bx*20)===45611&&Math.round(p.bz*20)===-25805&&
+        b.region.at(x,z)?.b.some(q=>q[0]===-165253605588&&annexSite.unit(q)))yield {p:{...p,wire:true},l,r}
       else yield {p,l,r}
     }
   }
@@ -1616,6 +1631,7 @@ export function boundaryRuns(b,pad=15){
     garden(b,q,peers,paths,all,out,null,true)
   }
   function side({p,l,r}){
+    if(p.wire)return
     const {x,z,tx,tz}=p
     const ax=x+tx*l,az=z+tz*l,bx=x+tx*r,bz=z+tz*r
     const ay=b.ground(ax,az),by=b.ground(bx,bz)
@@ -1629,7 +1645,11 @@ export function boundaryRuns(b,pad=15){
 }
 
 export function boundaries(b,all){
-  if(b.level===2&&!b.batches.has('far')&&!b.batches.has('paint'))return
+  if(b.level===2&&!b.batches.has('far')&&!b.batches.has('paint')){
+    // Empty park cells still need their share of the high ball stops.
+    if(all.lines.some(l=>l.stop))mapped(b,all,accessPaths(b,15),all.lines.filter(l=>l.stop))
+    return
+  }
   clinic(b)
   albanFront(b)
   displayLip(b)
@@ -1639,6 +1659,7 @@ export function boundaries(b,all){
   const peers=frontPeers(b)
   for(const q of peers)if(b.covers(q.x+q.nx*q.rim,q.z+q.nz*q.rim))garden(b,q,peers,paths,all)
   mapped(b,all,paths)
+  terminalGate(b)
   for(const {p,l,r} of secondaryScreens(b,all,paths,0,peers))lotFence(b,p,l,r)
   for(const {p,l,r} of propertySpans(b,all,paths))lotFence(b,p,l,r)
 }

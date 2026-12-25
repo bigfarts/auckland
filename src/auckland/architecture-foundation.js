@@ -186,6 +186,76 @@ function bank(b,p,edge,top,grade,plan,head){
     close(r,runs[i+1],depth,0)
   }
 }
+
+/** The two visible ends of a wall are not always adjacent in the footprint.
+ * A doorway can interrupt a run, stepped units meet at different heights,
+ * and the distance mesh may omit a return. Collect the strips that were
+ * actually drawn, including short sides on the other side of an opening.
+ */
+export function baseTrim(b,p,l,r,y,material,trim,cuts){
+  const masonry=material==='archBrick'||material==='archBlock'||material==='plaster'
+  const depth=masonry?.042:.093
+  const colour=masonry?material==='archBrick'?0xaea396:shade(trim,.748):shade(trim,.863)
+  const add=(a,c)=>{
+    if(c-a<.018)return
+    const left=b.worldPoint(a,y,0),right=b.worldPoint(c,y,0)
+    const w=c-a,nx=(left.z-right.z)/w,nz=(right.x-left.x)/w
+    p.baseTrims.push({left,right,w,nx,nz,depth,colour,masonry})
+  }
+  let start=l
+  if(cuts)for(const q of cuts){
+    if(q.a>=y+.092||q.r<=start)continue
+    add(start,Math.min(q.l,r))
+    start=Math.max(start,q.r)
+  }
+  add(start,r)
+}
+
+// Intersect the exposed faces in plan. Give both sides one common
+// mitre, even where another finish stands further out from the wall.
+// A very acute notch or a tiny reveal is safer with closed ends.
+function mitre(a,c){
+  const dot=a.nx*c.nx+a.nz*c.nz
+  if(dot<-.48)return
+  const sin=a.nz*c.nx-a.nx*c.nz
+  let u=0,v=0
+  if(Math.abs(sin)<.01){
+    if(a.depth!==c.depth)return
+  }else{
+    u=(c.depth-dot*a.depth)/sin
+    v=(a.depth-dot*c.depth)/sin
+    if(Math.abs(u)>.199||Math.abs(v)>.199||u<-.44*a.w||v<-.44*c.w)return
+  }
+  const x=a.right.x+a.nx*a.depth+a.nz*u
+  const z=a.right.z+a.nz*a.depth-a.nx*u
+  c.start=a.end=[x,z]
+}
+
+export function finishBaseTrims(b,trims){
+  if(!trims?.length)return
+  for(const a of trims)for(const c of trims){
+    if(a===c||c.start||Math.abs(a.right.y-c.left.y)>.0001)continue
+    if(Math.abs(a.right.x-c.left.x)+Math.abs(a.right.z-c.left.z)>.0001)continue
+    mitre(a,c)
+    break
+  }
+  for(const {left:l,right:r,nx,nz,depth:d,colour,masonry,start,end} of trims){
+    // Give the cap a small fall away from the wall. Carry the rough
+    // concrete through masonry bases and retain painted timber on boards.
+    const low=l.y-.046,top=l.y+.088,lip=top-.012
+    const [x,z]=start??[l.x+nx*d,l.z+nz*d]
+    const [u,v]=end??[r.x+nx*d,r.z+nz*d]
+    const a=[x,low,z],c=[u,low,v],f=[u,lip,v],h=[x,lip,z]
+    const k=[l.x,low,l.z],m=[r.x,low,r.z],n=[r.x,top,r.z],q=[l.x,top,l.z]
+    const id=masonry?'plaster':'paint'
+    b.face(id,colour,a,c,f,h,null,[.527,.527,.925,.925])
+    b.face(id,colour,h,f,n,q,null,[1,1,.674,.674])
+    b.face(id,colour,k,m,c,a,null,[.335,.335,.585,.585])
+    if(!start)b.face(id,colour,k,a,h,q,null,[.365,.513,.826,.494])
+    if(!end)b.face(id,colour,c,m,n,f,null,[.513,.365,.494,.826])
+  }
+}
+
 export function foundation(b,p,band,l,r,top,grade,plan,head){
   const {foot,edge,low}=band
   const garage=plan?.garage,opening=plan?.roller

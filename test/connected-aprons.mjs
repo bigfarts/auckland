@@ -3,6 +3,9 @@
 // All positions stay in registered metres, independent of camera distance.
 import assert from 'node:assert/strict'
 import {district} from './district.mjs'
+import {groundAt} from '../src/auckland/streetscape-height.js'
+import {districtHeights} from './district-heights.mjs'
+import {stepPlan,stoopHeight} from '../src/auckland/architecture-steps.js'
 import {District} from '../src/auckland/batch.js'
 import {homes} from '../src/auckland/homes.js'
 import {corners,edges} from '../src/auckland/roofs.js'
@@ -32,6 +35,46 @@ function trace(a,c,x,z,id){
   sampled+=r.probes
 }
 
+function additions(home,m,q,p){
+  const {f}=q,e=f.front
+  const steps=stepPlan(world,m,f)
+  const point=(u,d)=>[e.x+e.nz*u+e.nx*d,e.z-e.nx*u+e.nz*d]
+  const ray=districtHeights([home])
+  const test=(u,d,h)=>{
+    const [x,z]=point(u,d),hits=[]
+    ray(x,z,(_,y)=>hits.push(y-steps.base))
+    assert(hits.some(a=>Math.abs(a-h)<.008),[m.id,u,d,h,...hits].join(' '))
+    return [x,z]
+  }
+  assert(!q.yard.walls.length)
+  if(p.shelter){
+    const [a,b,d,,h]=p.shelter.map(v=>v*.01)
+    for(const u of [a+.18,b-.18])for(const v of [.35,d-.12])test(u,v,h)
+    ray(...point(b+.55,.75),(_,h)=>assert(h-steps.base<.79||h-steps.base>5,'Old balcony'))
+  }
+  if(p.terrace){
+    assert(steps.terrace)
+    assert(q.paths.some(r=>r.maskOnly&&r.observed&&r.joined))
+    const [a,b,d,h]=p.terrace.map(v=>v*.01)
+    // Maintain separate lateral runs for the leaf, stairs and deck.
+    assert(b<steps.l+e.w*.5&&b+.25<f.door.t+(e.w-f.door.w)*.5)
+    assert(h<=steps.y&&steps.y-h<.2)
+    let min=Infinity
+    for(let i=0;i<=40;i++)for(let j=0;j<=32;j++){
+      const g=groundAt(home,...point(a+(b-a)*i/40,d*j/32))
+      min=Math.min(min,steps.base+h-g)
+    }
+    assert(min>.142,'Terrace ground interference '+min)
+    for(const u of [a+.12,(a+b)*.5,b-.12])for(const v of [.16,d*.5,d-.12]){
+      const [x,z]=test(u,v,h)
+      assert(Math.abs(stoopHeight(world,m,x,z)-steps.base-h)<.004)
+    }
+    if(!home.level){
+      trace(...point(f.door.t+e.w*.5,.38),...point(a+.45,.38),m.id)
+      trace(...point(a+.45,.38),...point(b-.45,d-.18),m.id)
+    }
+  }
+}
 for(const [id,p] of aprons){
   const m=houses.get(id)
   assert(m)
@@ -94,6 +137,7 @@ for(const [id,p] of aprons){
   for(const level of [0,1]){
     const home=new District(world,m.x-.02,m.z-.02,.04,level,1)
     homes(home)
+    if(p.shelter||p.terrace)additions(home,m,q,p)
     const pack=home.finish()
     assert(clearShutter(pack,m,g),'Shutter '+[id,level])
     assert(pack.parts.every(a=>a.p.every(Number.isFinite)))
@@ -103,7 +147,12 @@ for(const [id,p] of aprons){
   trace(g.x,g.z,d.ax,d.az,id)
   trace(d.ax,d.az,d.bx,d.bz,id)
   trace(door.x,door.z,foot.bx,foot.bz,id)
-  if(foot.joined)trace(foot.bx,foot.bz,d.ax,d.az,id)
+  if(p.turn){
+    const [x,z]=f.slab.turn
+    assert(q.paths.some(a=>a.ax===foot.bx&&a.az===foot.bz&&a.bx===x&&a.bz===z&&a.observed))
+    trace(foot.bx,foot.bz,x,z,id)
+    trace(x,z,d.ax,d.az,id)
+  }else if(foot.joined)trace(foot.bx,foot.bz,d.ax,d.az,id)
   if(f.wing)arms++
 
   // A stale outline, relabelled way or a verified opening takes priority.
@@ -114,7 +163,7 @@ for(const [id,p] of aprons){
     assert.equal(f.street,f.slab.prior.road.name)
     assert.notEqual(f.street,f.near.road.name)
   }
-  const provisional=()=>({...f,near:f.slab.prior??f.near,front:sides[index],door:{...door,t:station*.01},
+  const provisional=()=>({...f,near:f.slab.prior??f.near,front:sides[index],door:{...door,t:station*.01,observed:undefined},
     garage:bay==null?null:{t:bay*.01,w:width*.01,inferred:true},wing:undefined,slab:undefined})
   function replay(model,patch){
     const candidate={...provisional(),...patch}
@@ -128,7 +177,7 @@ for(const [id,p] of aprons){
   assert(!replay({...m,r:[id,ring,...m.r.slice(2)]}))
   assert(!replay(m,{near:{road:{...f.near.road,id:-1}}}))
 }
-assert.equal(aprons.length,50)
-assert.equal(flares,6)
+assert.equal(aprons.length,52)
+assert.equal(flares,8)
 assert.equal(tapers,1)
 console.log({homes:aprons.length,panels,arms,flares,tapers,sampled,maxRise})

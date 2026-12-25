@@ -47,10 +47,10 @@ async function source(request,view){
 // Share public source only during one document's startup. A reload
 // gets its own client ID, and a worker without an identified parent
 // keeps the normal HTTP path. Never write code to persistent storage.
-// The complete startup graph is about 27.3 MiB after HTTP decoding.
-// Keep the guard on a single oversized response, allowing the window's
-// imports to survive until the two street workers load their modules.
-const lifetime=30,entryLimit=18*1024*1024,groupLimit=32*1024*1024
+// The window and workers import just over 2,000 distinct sources
+// (about 31.4 MiB decoded). Once a budget is full, let new requests
+// proceed normally. Keep the existing snapshots for the later workers.
+const lifetime=30,moduleLimit=2304,entryLimit=18*1024*1024,groupLimit=32*1024*1024
 let current
 function release(view){
   if(view!==current)return
@@ -67,7 +67,7 @@ function viewer(event,path){
   }
   const view=current
   if(!view||!view.ids.has(id))return
-  if(Date.now()>=view.until||view.modules.size>=2000)return release(view)
+  if(Date.now()>=view.until)return release(view)
   if(next&&r.destination==='worker')view.ids.add(next)
   if(r.mode!=='cors'||r.credentials!=='same-origin'||r.cache!=='default'||r.integrity||
      !['script','worker','json'].includes(r.destination))return
@@ -92,12 +92,16 @@ async function snapshot(view,response){
   // type, including JSON modules, and let the browser set the length.
   headers.delete('Content-Encoding')
   headers.delete('Content-Length')
+  if(bytes.byteLength>=entryLimit)release(view)
+  // Concurrent requests may share a successful in-flight read even
+  // when its result no longer fits in the document's snapshot budget.
+  if(view!==current||view.bytes+bytes.byteLength>groupLimit)return {bytes,headers,temporary:true}
   view.bytes+=bytes.byteLength
-  if(bytes.byteLength>=entryLimit||view.bytes>groupLimit)release(view)
   return {bytes,headers}
 }
 async function shared(view,r){
   const prior=view.modules.get(r.url)
+  if(!prior&&view.modules.size>=moduleLimit)return source(r)
   const pending=prior||source(r,view)
   if(!prior)view.modules.set(r.url,pending)
   let entry
@@ -112,6 +116,7 @@ async function shared(view,r){
     if(view.modules.get(r.url)===pending)view.modules.delete(r.url)
     return prior?source(r):entry.response
   }
+  if(entry.temporary&&view.modules.get(r.url)===pending)view.modules.delete(r.url)
   return new Response(entry.bytes,{headers:entry.headers})
 }
 

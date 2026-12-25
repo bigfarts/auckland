@@ -2,6 +2,7 @@
 // Both distance requests validate their own archived source. Neither
 // depends on the other having finished or even been requested.
 import {partyGables} from './architecture-party-gables.js'
+import {linkedSteps} from './architecture-linked-steps.js'
 import {gradedPages} from './architecture-graded-data.js'
 import {asymmetricPages} from './architecture-asymmetric-data.js'
 import {elevatedPages} from './architecture-upper-data.js'
@@ -96,9 +97,14 @@ export function storeySurvey(r){
 
 export function storeyRows(i,j){
   const page=steppedRows(i,j),rows=partyGables(i,j)
-  if(!page)return rows
-  if(rows)for(const [id,q] of rows)if(!page.has(id))page.set(id,q)
-  return page
+  if(rows&&page)for(const [id,q] of rows)if(!page.has(id))page.set(id,q)
+  const review=linkedSteps[i+'_'+j]
+  if(!review)return page??rows
+  // The general surface survey takes precedence if it acquires a
+  // building previously seen only from the street and point cloud.
+  const combined=page??new Map(rows)
+  for(const q of review)if(!combined.has(q.id))combined.set(q.id,q)
+  return combined
 }
 
 export function applyStoreys(i,j,buildings){

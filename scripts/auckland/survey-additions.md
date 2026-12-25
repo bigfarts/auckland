@@ -373,6 +373,46 @@ peak at zero offset with correlations of 0.994 and 0.992. Keep the
 first three registrations as originally fitted. The aerial does not
 resolve the exact positions of windows, doors or lower patio fittings.
 
+### Repehina Road front paths and cover
+
+The same aerial shows two open gardens and concrete aprons under the
+right-hand returns. Use the narrower ends of the crossings at the
+footpath, and register the angled flares independently at the mapped
+kerb. The near edges are 3.38 m and 3.18 m across, widening to 6.08 and
+5.52 m. The drive extends slightly under the road surface to meet the
+existing street geometry. The first concrete path turns along the house
+in front of the entrance. Keep that turn clear of the treads. The door
+locations and 4.50 m and 2.71 m shutter widths are estimates consistent
+with the pads and available wall widths. The photos do not establish
+the door, shutter or timber colours.
+
+Check the entrance surfaces directly in the laser tile. Use the first
+edge of each wall plan, with U along the edge from the first corner,
+D outward and H above the house base. At the first house the region
+U −0.18 to 2.95 m and D 0 to 2.1 m has 30 returns between H 2.80 and
+3.16 m, median 3.015 m, and 20 ground returns. Keep a projecting
+cover over the left bay only. There is no reliable evidence for the
+previous railing, sliding doors or full-width projection.
+
+At the second house the reddish surface beside the entrance spans
+roughly U 0 to 4.2 m. In the exposed strip from D 1.6 to 3.21 m,
+40 returns lie between H 0.055 and 0.173 m, median 0.104 m. Immediately
+beyond the edge the grass falls to roughly H −0.5 m. Use a flat
+landing at H 0.30 m to clear the interpolated ground and verge by at
+least 3 cm. That raises the observed median by about 20 cm. Both levels
+are checked over 1,353 samples including the edge at the wall. At
+U 4.20 the landing stops 26 mm shy of the approach stairs and more
+than 28 cm short of the door leaf. Elevation is 27 mm below the sill.
+The portion against the house, retaining finish, weather edge and
+horizontal board divisions are inferred. The physical step index and both walking
+meshes use the same top surface. Omit the landing if the wall, setback,
+ground clearance or entry plan changes enough to cause a conflict.
+
+The two approaches add four shutter checks and 1,602 walking positions
+including both sides of the flare, the stair return and the terrace.
+The largest rise recorded on these two approaches is 0.132 m. The
+52-home set in `test/connected-aprons.mjs` covers 20,074 positions.
+
 ## 65 Heybridge Street, Manurewa
 
 The building beside garage 4235585 is present in the photography but
@@ -429,6 +469,7 @@ cmp "$WORK/new.js" src/auckland/architecture-survey-additions.js
 python3 scripts/auckland/survey-support.py 11_11 screens/survey25/laser/BB32_0630.laz "$WORK/fit.json" "$WORK/support.json"
 node test/survey-additions.mjs "$WORK/check.json" "$WORK/support.json"
 node test/inferred-groups.mjs
+node test/connected-aprons.mjs
 node test/boarding-approach.mjs
 node test/bus-markings.mjs
 node test/bus-stops.mjs

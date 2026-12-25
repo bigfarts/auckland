@@ -173,13 +173,27 @@ def warm_jamb(reference, source, photos, frames, x, sill, head):
 
 
 def verify_windows(row, source, photos, frames, boxes, registered=False, visible=False,
-                   jamb=None, jamb_channels=None, narrow=False):
+                   jamb=None, jamb_channels=None, narrow=False, edge_views=None):
     """Check both views of the traced frame and each internal bar."""
     if len(set(frames)) < 2 or not boxes:
         raise ValueError('Incomplete window observations')
     if jamb_channels is not None and (not registered or not visible or len(boxes) != 1
                                           or len(jamb_channels) != 2 or jamb is not None):
         raise ValueError('Invalid coloured jamb controls')
+    # A pole can mask opposite jambs in successive frames. In that case
+    # require one unobscured view and independent confirmation of every
+    # edge, including the same contrast direction. Order is left, right,
+    # posts, sill, rails, head. No single-view or inferred bars.
+    if edge_views is not None:
+        if (not registered or visible or len(boxes) != 1 or len(boxes[0]) != 6
+                or len(set(frames)) < 3 or len(frames) != len(set(frames))
+                or len(edge_views) != 4+len(boxes[0][4])+len(boxes[0][5])
+                or not set.intersection(*map(set, edge_views))
+                or any(len(set(v)) < 2 or len(v) != len(set(v)) or not set(v) <= set(frames)
+                       for v in edge_views)
+                or any(sum(f in v for v in edge_views) < 2 for f in frames)):
+            raise ValueError('Incomplete paired edge coverage')
+        masks = iter([[frames.index(f) for f in v] for v in edge_views])
     result = []
     last = -.12
     for box in boxes:
@@ -237,6 +251,8 @@ def verify_windows(row, source, photos, frames, boxes, registered=False, visible
             # sustained edge to reject reflections and curtains.
             offsets = np.arange(-7, 8)
             q = 10 + round(100*x) + offsets
+            if edge_views is not None:
+                strip = strip[next(masks)]
             a = strip[:, 20:-20, :]
             delta = np.median(a[:, :, q+2] - a[:, :, q-2], axis=1)
             score = abs(delta)
@@ -245,7 +261,7 @@ def verify_windows(row, source, photos, frames, boxes, registered=False, visible
                 raise ValueError(f'Unconfirmed frame on {row[0]}, edge {row[5]}')
 
             strength = delta[np.arange(len(k)), k]
-            if visible and np.ptp(np.sign(strength)):
+            if (visible or edge_views is not None) and np.ptp(np.sign(strength)):
                 raise ValueError('Inconsistent edge polarity on a proposed repeat')
             return q[k], strength
 
@@ -307,11 +323,13 @@ def verify_windows(row, source, photos, frames, boxes, registered=False, visible
     return result
 
 
-def ground_windows(row, source, photos, frames, line, boxes):
+def ground_windows(row, source, photos, frames, line, boxes, edge_views=None):
     # The wall inferred under a roof overhang can have a different
     # origin and bearing to the archived outline. Project in metres,
     # retaining the opening width even when the archive includes a wing.
     if line is None:
+        if edge_views is not None:
+            raise ValueError('Occluded frames require a measured ground plane')
         return verify_windows(row, source, photos, frames, boxes)
     archive = np.array(row[6:10], float).reshape(2, 2) * .1
     axis = archive[1] - archive[0]
@@ -332,7 +350,8 @@ def ground_windows(row, source, photos, frames, line, boxes):
         key = str(f)
         if key in source.get('windowCameras', {}):
             cameras[key] = [cameras[key][0], *source['windowCameras'][key]]
-    slots = verify_windows(controls, {'frames': cameras}, photos, frames, boxes, True)
+    slots = verify_windows(controls, {'frames': cameras}, photos, frames, boxes, True,
+                           edge_views=edge_views)
     start = np.dot(observed.mean(axis=0)-archive[0], axis) - span_length*.5
     raw = round(start*100)
     # Up to ten centimetres of uncertainty at the end of the fitted

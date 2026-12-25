@@ -191,7 +191,10 @@ for(const [id,,i,j,,raw] of streetCladding){
       const verify=(line=e,grade=0)=>measuredWindows(p,line,.3,high,()=>grade,true,true)
       assert.equal(verify()?.length,slots.length)
       assert.equal(verify({...e,x:e.x+.1}),undefined)
-      assert.equal(verify(e,1.5),undefined)
+      // A high sash can still clear the uphill grade at 1.5 m.
+      // Check the actual sill clearance as well as the lower controls.
+      if(slots[0][2]*.01<1.87)assert.equal(verify(e,1.5),undefined)
+      assert.equal(verify(e,slots[0][2]*.01-.36),undefined)
       assert.equal(measuredWindows(p,e,slots[0][2]*.01-.04,high,()=>0,true,true),undefined)
       const centre=(slots[0][0]+slots[0][1])*.005-e.w*.5
       assert(windowBlocksEntry(walls,e,centre,1.1))
@@ -383,7 +386,7 @@ for(const page of pages){
   total.packed+=shell(outlook(raw).city)
 }
 console.log(total)
-assert(total.ground>=9)
+assert(total.ground>=14)
 assert(total.estimated>=16)
 assert(total.mixed&&total.split&&total.measured&&total.windows&&total.mullions&&total.rails)
 assert.equal(total.direct,total.faces-total.gables)

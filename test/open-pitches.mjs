@@ -29,7 +29,8 @@ import {sportPaving} from '../src/auckland/streetscape-court-paint.js'
 import {survey} from '../src/auckland/streetscape-survey.js'
 import {correctedTrees} from '../src/auckland/vegetation-sites.js'
 
-const review=[...bowls,...tennis]
+import hockey from '../scripts/auckland/hockey-pitches.json' with {type:'json'}
+const review=[...bowls,...tennis,...hockey]
 const {get,area,world}=district()
 const read=key=>gunzipSync(Buffer.from(readFileSync(new URL('../Auckland-data/'+key+'.js',import.meta.url),'utf8').split('"')[3],'base64'))
 const seen=new Set(),stats={spans:0,greens:0,before:0,open:0,light:0,tennis:0,nets:0}
@@ -74,6 +75,24 @@ for(const [key,page] of Object.entries(pitchPlans)){
     assert(kept((o,r)=>o.d=[...o.d,[r[1][0]*.1-1,r[1][1]*.1,'New address']]))
     assert(kept(o=>o.r=null))
 
+    if(record.laser){
+      const p=prior[1]
+      const x=s.x+p[0]*.1,z=s.z+p[1]*.1
+      area(x,z,130)
+      const restored=Object.assign(Object.create(world),{tiles:new Map(world.tiles)})
+      restored.tiles.set(key,{...s,b:[...s.b,prior],houses:null,houseMasks:null,lots:null})
+      let reopened=0
+      for(let u=-8;u<=8;u+=.4)for(let v=-8;v<=8;v+=.4){
+        if(!within(p,x+u-s.x,z+v-s.z,.1))continue
+        assert(restored.blocked(x+u,z+v,.06))
+        assert(!world.blocked(x+u,z+v,.06))
+        reopened++
+      }
+      assert(reopened>172)
+      stats.before+=reopened
+      stats.open+=reopened
+      continue
+    }
     const points=record.greens||record.courts.map(c=>[c.way,...c.frame])
     for(const [way,x,z,length,width] of points){
       area(x,z,140)

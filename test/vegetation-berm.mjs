@@ -5,6 +5,8 @@ import assert from 'node:assert/strict'
 import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
 import {PlantingSite,correctedTrees} from '../src/auckland/vegetation-sites.js'
+import {pulseCrowns} from '../src/auckland/vegetation-verge-pulses.js'
+import {pulseCandidate} from '../src/auckland/vegetation-berm.js'
 import {smallCrowns} from '../src/auckland/vegetation-berm-data.js'
 import {treeForm} from '../src/auckland/vegetation-packet.js'
 import {fittedTree} from '../src/auckland/forest.js'
@@ -18,21 +20,26 @@ const sample=new Set(['-4_-1','-4_0','6_2','12_11','10_17','14_10'])
 let sheets=0,points=0,accepted=0,avenue=0
 const types=new Set()
 
-for(const [id,value] of Object.entries(smallCrowns)){
-  const data=Buffer.from(value,'base64')
+for(const id of new Set([...Object.keys(smallCrowns),...Object.keys(pulseCrowns)])){
+  const data=Buffer.from(smallCrowns[id]??'','base64')
   assert.equal(data.length%6,0)
-  points+=data.length/6
+  points+=data.length/6+(pulseCrowns[id]?.length??0)
   if(!all&&!sample.has(id))continue
   const s=sheet(id)
   const cells=new Map()
   sheets++
-  for(let i=0;i<data.length;i+=6){
-    const x=s.ox+data.readUInt16LE(i)*.1
-    const z=s.oz+data.readUInt16LE(i+2)*.1
+  function record(x,z,h){
     assert(x>=s.ox&&x<s.ox+1200&&z>=s.oz&&z<s.oz+1200)
     const u=Math.floor(x/60),v=Math.floor(z/60),key=u*8192+v
     if(!cells.has(key))cells.set(key,{x:60*u,z:60*v,records:new Map()})
-    cells.get(key).records.set(hash(x,z,73671),[x,z,data[i+4]*.05])
+    cells.get(key).records.set(hash(x,z,73671),[x,z,h])
+  }
+  for(let i=0;i<data.length;i+=6){
+    record(s.ox+data.readUInt16LE(i)*.1,s.oz+data.readUInt16LE(i+2)*.1,data[i+4]*.05)
+  }
+  for(const row of pulseCrowns[id]??[]){
+    const {x,z,h}=pulseCandidate({x:s.ox,z:s.oz},row)
+    record(x,z,h)
   }
   const used=new Set()
   for(const {x,z,records} of cells.values()){

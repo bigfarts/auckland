@@ -62,6 +62,7 @@ import {applyPavilions} from './architecture-pavilion-plan.js'
 import {applyAirlinks} from './architecture-airlink-plan.js'
 import {applyAchilles} from './architecture-achilles-plan.js'
 import {correctLoader} from './architecture-loader-plan.js'
+import {correctAnnex} from './architecture-annex-plan.js'
 import {applyIdentities} from './architecture-identity.js'
 import {lowerWings} from './architecture-lower-wings.js'
 import {compactTerraces} from './architecture-compact-terraces.js'
@@ -309,7 +310,10 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   installRebuilt(i,j,objects,!!roofData)
   resolveInferred(i,j,objects,!!roofData)
   retireInference(i,j,objects,!!roofData)
-  if(i===1&&j===-2)correctLoader(objects)
+  if(i===1&&j===-2){
+    correctLoader(objects)
+    correctAnnex(objects)
+  }
   if(i===-2&&j===0)registerRidges(objects.b,!!roofData)
   if(i===3&&j===8){
     replaceDepot(mahunga,objects)

@@ -116,7 +116,7 @@ def read(I, m, rim):
 
 
 def profiles(marks):
-    for p in marks:
+    for index, p in enumerate(marks):
         group = "sides"
         if len(p) == 4:
             a, b, c, d = p
@@ -128,7 +128,7 @@ def profiles(marks):
                 s = np.array([length / 2])
             else:
                 s = np.arange(0.3, length - 0.3, 0.18)
-                if length < 46:
+                if index >= 5 and length < 46:
                     group = "inner"
             x = a + s * dx
             z = b + s * dz

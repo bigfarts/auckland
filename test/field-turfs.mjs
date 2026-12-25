@@ -61,7 +61,7 @@ for(const fragment of ['family > 10.15f && family < 10.54f',
   'vec3f(y + cg - co, y - cg, y + cg + co)'])assert(groundTexture.includes(fragment))
 const {world,area}=district()
 const seen=new Set()
-let clear=0,marks=0,m2=0,football=0,blends=0,peak=0
+let clear=0,marks=0,m2=0,football=0,short=0,blends=0,peak=0
 for(const model of fields){
   const {row,fills,ink,width}=model
   const [id,x,z,c,s,l,w,q,[left,right,top,bottom],body,rim]=row
@@ -70,9 +70,10 @@ for(const model of fields){
   assert(Math.hypot(l+Math.max(left,right),w+Math.max(top,bottom))<68)
   assert.deepEqual(fills,[[rim,-l-left,-w-top,2*l+left+right,2*w+top+bottom],[body,-l,-w,2*l,2*w]])
   assert.deepEqual(decode(ink),[223,223,223])
-  assert.equal(width,q?.078:.11)
-  assert.equal(model.marks.length,q?51:24)
+  assert.equal(width,q>0?.078:.11)
+  assert.equal(model.marks.length,q>0?51:q<0?8:24)
   if(!q)football++
+  if(q<0)short++
   marks+=model.marks.length
   m2+=(2*l+left+right)*(2*w+top+bottom)
   // A filtered pixel can cover the backing, centre and line at once.
@@ -109,7 +110,8 @@ for(const model of fields){
   assert(!far.layers.length)
 }
 assert(!seen.has(1059995099)) // Elevated deck
-assert.equal(seen.size,23)
+assert.equal(seen.size,25)
+assert.equal(short,2)
 assert.equal(football,4)
 assert(peak<=9)
-console.log({hockey:seen.size-football,football,marks,m2:Math.round(m2),clear,blends,peak})
+console.log({hockey:seen.size-football-short,football,short,marks,m2:Math.round(m2),clear,blends,peak})

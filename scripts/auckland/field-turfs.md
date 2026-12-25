@@ -1,6 +1,6 @@
 # Surveyed hockey and football fields
 
-The 19 hockey pitches and four football pitches cover about 14.21 ha
+The 19 hockey, four football and two short pitches total about 14.59 ha
 including their outer strips. They share the existing ground pass, in
 both the moving patch and the surrounding tiles. The paint creates no
 new mesh, collision surface, navigation impediment or worker texture.
@@ -22,6 +22,13 @@ the [Ashley Park pair](ashley-fields.md) measured separately. One more
 way, 1059995099 near Shore Road, has an unmistakable hockey layout.
 Its surface stands over 1.2 m above the bare earth in 4,796 of 4,860
 samples. A ground mask would put it at the wrong level.
+
+A second inspection of the continuous turf at Seddon Fields picked
+up two smaller football pitches beside the two full-sized games.
+Ways 997824537 and 997824538 are 1,564 m² each, below the initial
+search limit. Their complete outlines have measured 7 m end arcs and
+2 m centre circles. Both frames fit independently. Overlap their
+narrow margins where the photograph shows one continuous surface.
 
 For each candidate, centre a frame on the polygon centroid and orient
 it to the longer side of the minimum rectangle. Viewer coordinates are
@@ -79,9 +86,9 @@ uses the withheld sections, the rest are checks on the source image.
 
 | Mark | Matched / probes | Offset matches / probes |
 | --- | ---: | ---: |
-| Long lines | 11,248 / 11,371 | 498 / 22,742 |
+| Long lines | 11,652 / 11,779 | 544 / 23,558 |
 | Inner straight lines | 5,072 / 5,076 | 78 / 10,152 |
-| Arcs | 11,581 / 11,700 | 292 / 23,400 |
+| Arcs | 12,202 / 12,322 | 295 / 24,644 |
 | Short dashes | 708 / 722 | 6 / 1,444 |
 
 Way 999818137 has the largest residuals. Only 26 of its 38 dashes
@@ -90,10 +97,10 @@ image. The renderer keeps the common arc model. There is no separate
 observation there establishing whether the apparent distortion is in
 the pitch or the photograph.
 
-The independent 2024 elevation grid has full coverage of the 114,591
+The independent 2024 elevation grid has full coverage of the 117,351
 interior probes. 166 stand more than 1.2 m above ground. Separately,
 the Node check found no blocking structure, mapped road or other sport
-court at 116,811 interior points.
+court at 119,725 interior points.
 
 Two cached 2024 laser tiles independently test paint position.
 Compare first ground returns within 9 cm of the main lines or inner
@@ -105,20 +112,37 @@ higher at centre. BA31_3845 only covers part of way 128952745 with
 93 and 112 returns and a 24.22% gain. These two checks cannot
 establish that every smaller marking persists today.
 
+## Two false tree peaks at Seddon
+
+The high peak matches the white floodlight bank in the native
+orthophoto and the 21 elevated returns 20.95–21.18 m above datum.
+There are no returns between 8 and 19 m above datum within 2.8 m
+of the peak. The low peak lies on a portable goal. The image shows
+the two long rails, shaded ground beneath and adjacent white stripes.
+The 128 returns at 7.01–7.68 m match the rear and front of that goal.
+The laser classifier labels some of these hits as vegetation.
+Matching the surveyed position and measured height protects adjacent
+trees. A new observation or tagged tree takes precedence.
+
+Use `python3 scripts/auckland/field-peaks.py "$LAS" "$NATIVE"` with
+BA31_3744.laz and the original 7.5 cm photo cache. The script checks
+the heights and bright, nearly neutral pixels around both locations.
+`node test/vegetation-lifts.mjs` checks the walking and packed stems.
+
 ## Filtering
 
 R encodes luma, G the blue–red difference and B the remaining green
 difference. B235–240 fits between ordinary courts and bowling
 surfaces. Back the entire rectangle first, then paint the body and
 then the white strokes. This keeps mixed samples on the same affine
-decode and the same surface roughness. The CPU check covers 12,903
+decode and the same surface roughness. The CPU check covers 14,025
 mixtures of these three colours. Before 8-bit rounding the decoded
 colour equals the linear interpolation of decoded endpoints. One
 rounded mask write differs by at most nine units in any channel.
 
 Before grain, lighting and tone mapping the decoded centre colours
-give a mean absolute RGB error of 5.72 units across 79,799 held
-samples. The outer strips give 12.64 across 73,925, including shadow
+give a mean absolute RGB error of 5.71 units across 81,959 held
+samples. The outer strips give 12.74 across 76,181, including shadow
 from stands. These numbers compare to a single exposure.
 
 Aerial © Auckland Council and Toitū Te Whenua LINZ. LiDAR © Auckland

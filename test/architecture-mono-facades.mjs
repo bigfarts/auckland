@@ -7,6 +7,7 @@ import {hash,pathBounds,clamp} from '../src/auckland/world.js'
 import {roofColour} from '../src/auckland/homes.js'
 import {corners,edges,edgeLevel,eaveDrop} from '../src/auckland/roofs.js'
 import {clearances} from '../src/auckland/architecture-balcony-sites.js'
+import {stripClearances} from '../src/auckland/architecture-balcony-strips.js'
 import {monoPages} from '../src/auckland/architecture-mono-data.js'
 import {facadeModel,monoRoofs} from '../src/auckland/architecture-primary.js'
 import {frontage,housePeriod} from '../src/auckland/architecture-front.js'
@@ -68,10 +69,16 @@ for(const [key,data] of Object.entries(monoPages)){
     for(const detail of [0,1]){
       // The ground survey is registered to the revised height. Compare
       // the roof change in isolation, then exercise the combined result.
-      const evidence=clearances.get(id)
-      clearances.delete(id)
-      const before=mesh(original,detail),fitted=mesh(m,detail)
-      if(evidence)clearances.set(id,evidence)
+      // A short landing can have its own narrow-strip measurement.
+      // Each survey belongs to the fitted shape, including its height.
+      const table=clearances.has(id)?clearances:stripClearances
+      const evidence=table.get(id)
+      table.delete(id)
+      let before,fitted
+      try{
+        before=mesh(original,detail)
+        fitted=mesh(m,detail)
+      }finally{if(evidence)table.set(id,evidence)}
       const after=evidence?mesh(m,detail):fitted
       assert(after.rail<=fitted.rail,'ground survey added balcony glass '+id)
       const {layout,lines,b}=after

@@ -238,6 +238,21 @@ fn writeVertex() {
 }
 `
 
+// A blade is a two-sided receiver. A signed normal offset on the far
+// face samples behind the blade itself. Bias toward the light, keeping
+// the same texel and increasing the allowance smoothly for sloping faces.
+// Keep the original offset on petioles and stems.
+export const leafReceiver=(axis,blade)=>`
+    let shadowWorldNormal = transformNormalByInverseViewMatrix(transformedNormal, scene.viewMatrix);
+    let incidence = dot(shadowWorldNormal, ${axis});
+    let allowance = 1.5f * max(0f, 1f - incidence * incidence);
+    let offset = select(shadowWorldNormal, ${axis} * allowance, ${blade});
+    let shadowWorldPosition = worldPosition
+        + vec4f(offset * scene.directionalLightShadows[0].shadowNormalBias, 0f);
+    vertexOut.vDirectionalShadowCoord = scene.directionalShadowMatrix[0] * shadowWorldPosition;`
+
+const leafProjection=leafReceiver('scene.sunBearing','vertexIn.uv.x >= 0f')
+
 export const writeVertexTreePlane0=`
 fn writeVertex() {
     var seasonalTint = vec3f(1f);
@@ -332,10 +347,7 @@ ${pollardPose}
     worldPosition = scene.modelMatrix * worldPosition;
     worldPosition = vec4f(worldPosition.xyz + windShift, worldPosition.w);
     vertexOut.vWorldPosition = worldPosition.xyz;
-    let shadowWorldNormal = transformNormalByInverseViewMatrix(transformedNormal, scene.viewMatrix);
-    let shadowWorldPosition = worldPosition
-        + vec4f((shadowWorldNormal * scene.directionalLightShadows[0].shadowNormalBias), 0f);
-    vertexOut.vDirectionalShadowCoord = scene.directionalShadowMatrix[0] * shadowWorldPosition;
+${leafProjection}
 }
 `
 
@@ -577,10 +589,7 @@ ${treeNormal}
     worldPosition = scene.modelMatrix * worldPosition;
     worldPosition = vec4f(worldPosition.xyz + windShift, worldPosition.w);
     vertexOut.vWorldPosition = worldPosition.xyz;
-    let shadowWorldNormal = transformNormalByInverseViewMatrix(transformedNormal, scene.viewMatrix);
-    let shadowWorldPosition = worldPosition
-        + vec4f((shadowWorldNormal * scene.directionalLightShadows[0].shadowNormalBias), 0f);
-    vertexOut.vDirectionalShadowCoord = scene.directionalShadowMatrix[0] * shadowWorldPosition;
+${leafProjection}
 }
 `
 
@@ -731,10 +740,7 @@ ${pollardPose}
     worldPosition = scene.modelMatrix * worldPosition;
     worldPosition = vec4f(worldPosition.xyz + windShift, worldPosition.w);
     vertexOut.vWorldPosition = worldPosition.xyz;
-    let shadowWorldNormal = transformNormalByInverseViewMatrix(transformedNormal, scene.viewMatrix);
-    let shadowWorldPosition = worldPosition
-        + vec4f((shadowWorldNormal * scene.directionalLightShadows[0].shadowNormalBias), 0f);
-    vertexOut.vDirectionalShadowCoord = scene.directionalShadowMatrix[0] * shadowWorldPosition;
+${leafProjection}
 }
 `
 
@@ -874,10 +880,7 @@ ${treeNormal}
     worldPosition = scene.modelMatrix * worldPosition;
     worldPosition = vec4f(worldPosition.xyz + windShift, worldPosition.w);
     vertexOut.vWorldPosition = worldPosition.xyz;
-    let shadowWorldNormal = transformNormalByInverseViewMatrix(transformedNormal, scene.viewMatrix);
-    let shadowWorldPosition = worldPosition
-        + vec4f((shadowWorldNormal * scene.directionalLightShadows[0].shadowNormalBias), 0f);
-    vertexOut.vDirectionalShadowCoord = scene.directionalShadowMatrix[0] * shadowWorldPosition;
+${leafProjection}
 }
 `
 
@@ -1023,10 +1026,7 @@ ${shootNormal}
     worldPosition = scene.modelMatrix * worldPosition;
     worldPosition = vec4f(worldPosition.xyz + windShift, worldPosition.w);
     vertexOut.vWorldPosition = worldPosition.xyz;
-    let shadowWorldNormal = transformNormalByInverseViewMatrix(transformedNormal, scene.viewMatrix);
-    let shadowWorldPosition = worldPosition
-        + vec4f((shadowWorldNormal * scene.directionalLightShadows[0].shadowNormalBias), 0f);
-    vertexOut.vDirectionalShadowCoord = scene.directionalShadowMatrix[0] * shadowWorldPosition;
+${leafProjection}
 }
 `
 
@@ -1185,10 +1185,7 @@ ${pollardPose}
     worldPosition = scene.modelMatrix * worldPosition;
     worldPosition = vec4f(worldPosition.xyz + windShift, worldPosition.w);
     vertexOut.vWorldPosition = worldPosition.xyz;
-    let shadowWorldNormal = transformNormalByInverseViewMatrix(transformedNormal, scene.viewMatrix);
-    let shadowWorldPosition = worldPosition
-        + vec4f((shadowWorldNormal * scene.directionalLightShadows[0].shadowNormalBias), 0f);
-    vertexOut.vDirectionalShadowCoord = scene.directionalShadowMatrix[0] * shadowWorldPosition;
+${leafProjection}
 }
 `
 
@@ -1381,10 +1378,7 @@ ${pollardPose}
     worldPosition = scene.modelMatrix * worldPosition;
     worldPosition = vec4f(worldPosition.xyz + windShift, worldPosition.w);
     vertexOut.vWorldPosition = worldPosition.xyz;
-    let shadowWorldNormal = transformNormalByInverseViewMatrix(transformedNormal, scene.viewMatrix);
-    let shadowWorldPosition = worldPosition
-        + vec4f((shadowWorldNormal * scene.directionalLightShadows[0].shadowNormalBias), 0f);
-    vertexOut.vDirectionalShadowCoord = scene.directionalShadowMatrix[0] * shadowWorldPosition;
+${leafProjection}
 }
 `
 

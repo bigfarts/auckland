@@ -23,12 +23,16 @@ export const constructionPeaks=[
 // The individual registered LiDAR peaks on bowling shelters. Match
 // position and original fifth-metre height in both walking and AKV2.
 export const shadePeaks=[
+  // Seddon Fields goal rail. See field-turfs.md.
+  [-2920,191,11],
   [1640,4151,12],[3458,2777,12],[2898,9955,12],[2882,9958,12],
   [11379,347,14],[11387,346,12],[11372,348,12],[11400,331,11],[11389,308,11],
   [10930,27301,10],[10935,27308,10],[16371,23294,12]
 ]
 
 const spikes=[
+  // Floodlight bank at Seddon Fields. See field-turfs.md.
+  [-2884,152,81],
   // Ashley Park. The two 19.8 m peaks are the five-lamp banks.
   // No vegetation returns in the crown bands. See field-banks.md.
   [-917,-18583,99],[-922,-18662,99],

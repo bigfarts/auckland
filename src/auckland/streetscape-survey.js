@@ -5,6 +5,7 @@ import {northbridgeFrontage} from './architecture-northbridge-grounds.js'
 // fixtures. Group once per survey sheet, keeping the measured coordinates
 // for ownership even when a verge adjustment puts a post in the next block.
 import {fenceRecord} from './streetscape-fence-record.js'
+import {hockeyRuns} from './streetscape-hockey-stops.js'
 import {loadingFence} from './architecture-loader-plan.js'
 import {streetNodes} from './intersection.js'
 import {usableRoad} from './streetscape-access.js'
@@ -59,10 +60,12 @@ function cellMap(sheet){
     cell(x,z).points.push(point)
   }
   const frontage=sheet.i===0&&sheet.j===-6?northbridgeFrontage(sheet):null
-  for(const [k,h,spec,path,sags] of frontage?.lines||sheet.l){
+  const runs=hockeyRuns(sheet)
+  for(const [k,h,spec,source,sags] of frontage?.lines||sheet.l){
+    const pitch=runs?.get(source),path=pitch?.path||source
     if(k!==4&&k!==5&&k!==6&&k!==7&&k!==8&&k!==10&&k!==14&&k!==15)continue
     if(savageLine(sheet,path))continue
-    let record=frontage?.tint.get(path)??fenceRecord(k,path,ox,oz)
+    let record=frontage?.tint.get(source)??fenceRecord(k,source,ox,oz)
     if(!record&&k===4&&!h&&!spec&&sheet.i===1&&sheet.j===-2)record=loadingFence(sheet,path)
     for(let i=2;i<path.length;i+=2){
       const ax=ox+path[i-2]/10,az=oz+path[i-1]/10
@@ -71,6 +74,11 @@ function cellMap(sheet){
       const length=Math.hypot(dx,dz)
       if(length<.05)continue
       const segment={k,h:h/10,spec,record,ax,az,bx,bz,length,tx:dx/length,tz:dz/length}
+      if(pitch){
+        segment.spec='wire_mesh'
+        segment.stop=pitch.ends.get(i)
+        segment.h=segment.stop?.height??1.08
+      }
       if(sags)segment.sags=sags
       const minX=Math.max(ox,Math.min(ax,bx)),maxX=Math.min(ox+1200-.001,Math.max(ax,bx))
       const minZ=Math.max(oz,Math.min(az,bz)),maxZ=Math.min(oz+1200-.001,Math.max(az,bz))

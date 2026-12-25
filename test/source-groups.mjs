@@ -139,9 +139,8 @@ version=new Uint8Array(18*1024*1024)
 assert.equal((await (await get('current',mod+'?large')).arrayBuffer()).byteLength,version.byteLength)
 version='four'
 assert.equal(await read('current',race),'four')
-// A cold street launch has about 20 MB of decoded window modules and
-// another 8 MB imported by the workers. The first shared module must
-// survive both graphs, and be released if they exceed the total budget.
+// The first shared module must survive both startup graphs, even
+// if the next module would exceed the total byte budget.
 await read('visit',main)
 await read('visit',worker,{},'mesher')
 const common=mod+'?visit'
@@ -152,8 +151,30 @@ for(let i=0;i<10;i++)await get('visit',mod+'?window='+i,{destination:'script'})
 for(let i=0;i<4;i++)await get('mesher',mod+'?worker='+i)
 assert.equal(await read('mesher',common),'four')
 assert.equal(count(common),1)
-for(let i=4;i<6;i++)await get('mesher',mod+'?worker='+i)
+await get('mesher',mod+'?worker=4')
+const spill=mod+'?worker=5'
+const overflow=await Promise.all([get('visit',spill),get('mesher',spill)])
+for(const reply of overflow)assert.equal((await reply.arrayBuffer()).byteLength,block.byteLength)
+assert.equal(count(spill),1)
 version='five'
-assert.equal(await read('mesher',common),'five')
-assert.equal(count(common),2)
+assert.equal(await read('mesher',spill),'five')
+assert.equal(count(spill),2)
+assert.equal(await read('mesher',common),'four')
+assert.equal(count(common),1)
+
+// A second worker can arrive after thousands of small imports.
+// Bound retained entries without evicting the common window graph.
+await read('another',main)
+await read('another',worker,{},'outlook')
+const early=mod+'?early',late=mod+'?late'
+await read('another',early)
+for(let i=0;i<2400;i++)await read('outlook',mod+'?leaf='+i)
+assert.equal(await read('another',late),'five')
+version='six'
+assert.equal(await read('outlook',late),'six')
+assert.equal(await read('outlook',early),'five')
+assert.equal(count(early),1)
+assert.equal(count(late),2)
+await read('fresh',main)
+assert.equal(await read('fresh',early),'six')
 console.log('Native window and worker source sharing, reload and response isolation passed')

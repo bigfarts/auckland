@@ -148,8 +148,12 @@ export function slabEntry(world,m,lines,f){
   const extension=p.extension&&slab(world,m.id,e,...p.extension,true)
   if(p.extension&&!extension)return
   if(p.platform)fit.door.observed={platform:p.platform}
+  if(p.shelter)fit.door.observed={canopy:p.shelter}
+  if(p.terrace)fit.door.observed={terrace:p.terrace,sheltered:true}
   const link=p.link&&point(e,...p.link)
   if(link&&trunkInPath(fit.door.x,fit.door.z,...link,.57,world))return
+  const turn=p.turn&&point(e,...p.turn)
+  if(turn&&(!link||trunkInPath(...link,...turn,.57,world)))return
   // A named corner lot may open onto the other street. Keep the civic
   // address, but align the kerb, footway and boundary to the confirmed
   // crossing. Both signed roads must still exist and face the approach.
@@ -169,7 +173,7 @@ export function slabEntry(world,m,lines,f){
     f.wing=wing
   }
   const post=p.post&&point(e,...p.post)
-  Object.assign(f,fit,{slab:{pad,crossing,link,post,extension,prior}})
+  Object.assign(f,fit,{slab:{pad,crossing,link,post,extension,prior,turn,open:p.open}})
 }
 
 // Only the public leg can cut a kerb. Keep the broader pad in all the
@@ -181,6 +185,15 @@ export function slabLinks(q){
   q.drive={...crossing,t:station(crossing.ax,crossing.az)}
   q.paths.push({...pad,t:station(pad.bx,pad.bz)})
   if(extension)q.paths.push({...extension,t:station(extension.bx,extension.bz)})
+  if(q.f.slab.open)q.yard={walls:[]}
+  // Leave the planted strip clear of measured platforms even in a
+  // worker which has not yet built the house mesh.
+  const terrace=q.f.door.observed?.terrace
+  if(terrace){
+    const [l,r,depth]=terrace,e=q.f.front,u=(l+r)*.005
+    const [ax,az]=point(e,u,0),[bx,bz]=point(e,u,depth*.01)
+    q.paths.push({ax,az,bx,bz,half:(r-l)*.005,joined:true,drive:false,maskOnly:true,observed:true})
+  }
   if(!p)return
   if(link){
     const [bx,bz]=link
@@ -191,4 +204,10 @@ export function slabLinks(q){
   }
   p.driveTone=1
   p.observed=true
+  if(q.f.slab.turn){
+    const [bx,bz]=q.f.slab.turn
+    // A short return follows the front of the house after the
+    // stair, keeping the grass triangle beside a wide apron.
+    q.paths.push({...p,ax:p.bx,az:p.bz,bx,bz,t:station(bx,bz)})
+  }
 }

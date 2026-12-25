@@ -148,6 +148,76 @@ movements and barrier specifications are unknown.
 Run `node test/terminal-yard.mjs` for both survey reload modes, three
 walking resolutions, crossing counts and unchanged fence alignments.
 
+## East gate
+
+The same native imagery shows the second pair of crossings, stencilled
+numbers, remnants of the old loading rectangle, a scuffed white arrow,
+pedestrian link and the raised lamp on the east side. Compare OSM
+[gate 7571805986](https://www.openstreetmap.org/node/7571805986) and
+[crossing 10725097126](https://www.openstreetmap.org/node/10725097126).
+Twenty above-ground returns between heights 4.2 and 5.1 m follow the
+gate at z ≈ −60 m. A second cluster reaches 5.06 m by the pole base.
+The model uses a retracted gate, estimated 9 m mast from the shadow,
+approximate light output, cabinet shape and post finish. It makes no
+claim about hours of operation or permission to enter the port.
+
+The gate, crossing, warehouse and four paths must still match. The
+access attributes and position of each path remain intact. Run
+`node test/terminal-entry.mjs` for the 21 outer stripe marks, shared
+light lens, collision volumes and 1,560 checks across the private
+footpaths and service road. The earlier 20 stripes remain in place.
+
+## Edge warehouses
+
+Two infill IDs on sheet 1_-2 were previously treated as houses. Both
+keep their IDs and 3.3 m datums, with the same address records. These
+are inferred IDs, not building identifier claims. The signed neighbours,
+loading pair, original paths and both roof records must still match.
+The skyline requires the original paired loader spans and both original
+warehouse spans. The inspector records both profiles as fitted.
+
+* −165253605588 shares the back wall of Eastport Service Centre. The
+  [mapped warehouse](https://www.openstreetmap.org/way/531457272)
+  extends to the southern eave. The lower portion has its own shallow
+  pitch. A plane over 1,014 returns falls 56 mm per metre to the south.
+  There are 93 low returns under its eave. Set the wall 1.24 m back.
+  The ground outline shares two exact vertices with 3920719.
+* −165253725987 adjoins [Shed 1](https://www.openstreetmap.org/way/23907249).
+  A horizontal cylinder fits 2,757 returns with radius 11.88 m. Its
+  centreline drifts 11 mm south to north per metre towards Shed 1.
+  The crest is at elevation 13.55 m. The closed ground plan has a
+  2.27 m recess at the west end with 121 low returns below the lip.
+  The two narrow returns continue to the outer arch.
+* The route on 809867663 used to pass through the barrel roof. The
+  7.5 cm native photograph, columns 9–11 and rows 15–16 of the same
+  BA32 tile, shows an open movement aisle, marked boxes and crossings.
+  Move four vertices to eight points on the observed bend, preserving
+  the gate, far side, lane width, direction and access attributes.
+  Keep the short unmeasured boundary by Eastport as a mesh return in
+  place of a timber panel. The rail finish, joinery, shutter size and
+  number, membrane details, exact wall offsets, paint and traffic
+  alignment within the aisle are estimates. No business signs or
+  additional rights of access are inferred.
+
+The repeat fit omits the same fifth of 2 m cells as the dome check.
+Median / P95 residuals on those cells are 14 / 50 mm vertically and
+20 / 65 mm radially. The vertical mesh test includes 193 observations
+on the west roof and 535 on the arch, excluding its steepest edge.
+The source skyline covered only 191 and 410 respectively, with median
+errors of 101 and 179 mm on those hits. Every new tier covers all 728.
+The revised skyline medians are 13 and 27 mm. The walking medians
+are 14 and 23 mm. These are checks within one laser campaign. The
+tests also cover 2,915 aisle samples, both clear recesses, stale rows,
+the effect of either loader or annex span changing, both roof survey
+loading modes and 216 daylight columns.
+
+```sh
+python3 scripts/auckland/terminal-sheds.py "$LAZ" "$WORK/sheds.json"
+node test/terminal-annex.mjs "$WORK/sheds.json"
+node test/cement-loader.mjs
+node test/terminal-yard.mjs
+```
+
 NZ Building Outlines © Toitū Te Whenua LINZ, Auckland Council photography
 by Aerial Surveys, and the Auckland laser survey by Woolpert supplied
 through LINZ by Regional Software Holdings Ltd and Auckland Council

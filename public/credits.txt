@@ -60,6 +60,9 @@ Auckland Council and Toitū Te Whenua Land Information New Zealand (LINZ), 2025.
 https://doi.org/10.5069/G9M906V9
 https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland2/CL2_BA32_2024_1000_4446.laz
 
+Young trees on grass berms
+The supplementary records in vegetation-verge-pulses.js use the Auckland 2024 Part 1 and Part 2 point clouds above and Auckland Council 2024–25 urban aerials via LINZ, CC BY 4.0. Classified returns locate separate crowns and estimate heights and spread. The 60 cm aerial checks colour. A separate path test checks root clearance. Root positions, plant forms and branches are estimates. Road geometry © OpenStreetMap contributors, ODbL 1.0. Source tiles and fitting notes appear in scripts/auckland/pulse-verges.md.
+
 The upper-storey check compares additional home profiles against building returns in eight tiles from the two Auckland 2024 surveys above. Distances and the accepted upper rings are derived from the accompanying 1 m surface models.
 https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BB32_2024_1000_0631.laz
 https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BB32_2024_1000_0531.laz
@@ -841,6 +844,8 @@ https://cdn.ymaws.com/concretenz.org.nz/resource/resmgr/docs/conf/2015/s6_p4.pdf
 https://shotcrete.org/wp-content/uploads/2020/05/2017Win_International-Davis.pdf#page=1
 https://www.openstreetmap.org/way/817442014
 The service shed and open loading structure, NZ Building Outlines 3920715 and 3920717, use the same 2024 laser and aerial surveys. OpenStreetMap ways 809867663 and 884266729 establish the two truck routes. Secondary steelwork, pipework, finishes and access equipment are estimates. Derived records in src/auckland/architecture-loader-plan.js are offered under ODbL 1.0.
+The two adjoining warehouse roofs and the east turning aisle use the same Auckland surveys. OpenStreetMap ways 531457272 and 23907249 identify the neighbouring warehouses. The offset wall positions and shutter details are estimates. Profiles in src/auckland/architecture-annex-plan.js are offered under ODbL 1.0.
+The retracted east gate, walkway markings and loading bay traces are based on OpenStreetMap contributors' nodes 7571805986 and 10725097126 and those same photos and laser profiles. The mast height, cabinet and fixture details are estimated.
 
 MainFeeds grain bins and mill transfer gallery
 Six closed bins and the recessed mill wall use the Auckland 2024 Woolpert laser survey, tile BB32 1221, NZ Building Outlines and Auckland Council's 2024–25 urban aerial photography via LINZ, CC BY 4.0. The industrial use and six individual grain silo polygons come from OpenStreetMap contributors. Derived records in src/auckland/architecture-grain-data.js are offered under ODbL 1.0. Steel details and finishes are estimates. See scripts/auckland/grain-bins.md for methods, tests and limitations.
