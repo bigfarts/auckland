@@ -34,7 +34,8 @@ async function launch(){
     ])
     if(hosted()){
       release=await reserveDevice()
-      prepareSurvey(new URLSearchParams(location.search))
+      const packets=import('./auckland/packet-reader.js').catch(()=>null)
+      prepareSurvey(new URLSearchParams(location.search),packets)
     }
     await import('./main.js')
   }catch(error){

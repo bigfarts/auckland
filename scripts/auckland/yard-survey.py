@@ -481,6 +481,41 @@ def court(data):
     dish = (np.hypot(u-x, w-z) < radius) & (y > level) & (y < level+radius)
     print('  dish', dish.sum(), 'isolated high points')
     assert dish.sum() >= 2
+    # The pitch of the transverse pattern comes from the aerial.
+    # Check the dark and light strips independently on laser intensity.
+    paving = p.ground & (u > .56) & (u < 13.1) & (w > -7.44) & (w < -3.29)
+    stripe = u % 2.542
+    print('  paving', paving.sum(), 'height deciles',
+          np.quantile(y[paving], [.1, .5, .9]).round(3))
+    assert paving.sum() > 360 and abs(np.median(y[paving])+.16) < .032
+    dark = paving & (stripe > .12) & (stripe < .585)
+    pale = paving & (stripe > .827) & (stripe < 1.22)
+    for mask in [dark, pale]:
+        print('  strip', mask.sum(), 'median intensity', round(np.median(p.intensity[mask])))
+    # The first dark strip is largely outside the sample box.
+    for i in range(1, 5):
+        bay = (u // 2.542 == i)
+        assert min((dark & bay).sum(), (pale & bay).sum()) >= 6
+        assert np.median(p.intensity[dark & bay]) + 690 < np.median(p.intensity[pale & bay])
+    # The small low roof beside the four crowns is missing from the
+    # mapped buildings. Include 6 cm around its estimated outline.
+    within = (u >= 11.371) & (u <= 13.602) & (w >= -8.837) & (w <= -6.316)
+    residual = np.abs(y - (2.66927 - .05634*u + .0192*w))
+    good = within & (residual < .06)
+    q90 = np.quantile(residual[good], .9)
+    print('  garden roof', good.sum(), '90th percentile residual', round(q90, 3))
+    assert good.sum() >= 37 and q90 < .043
+    # Check the heights of the taller crowns and the tapered planting
+    # along the fence. Multiple returns can be part of the same plant.
+    plants = [(2.874, -9.284, 3.83), (5.286, -9.377, 3.72), (8.061, -9.392, 3.676),
+              (10.819, -9.522, 3.493), (11.77, 11.48, 2.638), (13.361, 17.259, 2.215),
+              (13.28, 18.342, 2.041)]
+    for a, b, estimate in plants:
+        r = 1.19 if b < 0 else (.51 if b > 16 else .79)
+        mask = (np.hypot(u-a, w-b) < r) & (h > 1.2) & np.isin(p.category, [4, 5])
+        print('  crown', a, b, mask.sum(), 'top', round(np.max(h[mask]), 3))
+        assert mask.sum() >= (28 if b < 0 else 4)
+        assert abs(np.max(h[mask])-estimate) < .16
 
 
 def main():

@@ -15,6 +15,7 @@ import {pavilionRanges} from './architecture-pavilion-plan.js'
 import {airlinkRanges} from './architecture-airlink-plan.js'
 import {applyIdentities,identityRanges,coveredOutlook} from './architecture-identity.js'
 import {lowerWings} from './architecture-lower-wings.js'
+import {daldySpan,replaceDaldy} from './architecture-daldy-plan.js'
 import {storageRanges} from './coastal-storage-data.js'
 import {shedSpans} from './coastal-boatshed-plan.js'
 import {groundRanges} from './architecture-ground-data.js'
@@ -53,6 +54,7 @@ export function surveyBuildings(i,j,rows){
   applyIdentities(i,j,rows,true)
   lowerWings(i,j,rows,true)
   siloDirect(i,j,rows)
+  if(i===0&&j===-2)replaceDaldy(rows)
   return rows
 }
 
@@ -97,7 +99,8 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const passages=passageOutlook(i,j,p,n,size,terraces)
   const bays=applyRanges(bayRanges[i+'_'+j],i,j,p,n,size,passages,true)
   const shallow=applyRanges(fallRanges[i+'_'+j],i,j,p,n,size,bays,true)
-  return siloRanges(i,j,p,n,size,shallow)
+  const silos=siloRanges(i,j,p,n,size,shallow)
+  return i===0&&j===-2?applyRanges(daldySpan,i,j,p,n,size,silos,true):silos
 }
 
 function applyRanges(page,i,j,p,n,size,prior,preserve=false){

@@ -214,7 +214,7 @@ The garage, entrance and planting at building 4100409 use frames 23–24 from se
 https://kartaview.org/details/3587601/24
 The projecting gable, upper windows, garage, hedge and side rail at building 4100188 use frames 35–37 from sequence 3587601, KartaView contributor 40982 and Grab, 6 October 2020, CC BY-SA 4.0. The roof and approach also use the 2024 BB32_0631 laser survey and Auckland Council aerial tile BB32_1000_0631, CC BY 4.0. The sheltered leaf, partly obscured openings and hedge extents are estimates.
 https://kartaview.org/details/3587601/36
-The brick and board walls, upper lights, curved shelter, roof dish and fence at building 4100585 use frames 17–22 of sequence 3587601, KartaView contributor 40982 and Grab, 6 October 2020. The adapted observations in scripts/auckland/street-cladding.json, veranda-surveys.json, the generated frontage records and streetscape-yard-survey.js are shared under CC BY-SA 4.0. Laser controls from the 2024 BB32_0632 survey and Auckland Council 2024–25 aerial tile BB32_1000_0632 are CC BY 4.0. The entrance, garage, screened glazing and fittings are estimates. No photographs are distributed.
+The brick and board walls, upper lights, curved shelter, roof dish and fence at building 4100585 use frames 17–22 of sequence 3587601, KartaView contributor 40982 and Grab, 6 October 2020. The adapted observations in scripts/auckland/street-cladding.json, veranda-surveys.json, the generated frontage records and streetscape-yard-survey.js are shared under CC BY-SA 4.0. Laser controls from the 2024 BB32_0632 survey and Auckland Council 2024–25 aerial tile BB32_1000_0632 are CC BY 4.0. The same laser and aerial surveys locate the paving, small roof and palm crowns. The entrance, garage, screened glazing, fittings, enclosure walls and plant species are estimates. No photographs are distributed.
 https://kartaview.org/details/3587601/20
 https://kartaview.org/details/3587601/55
 https://kartaview.org/details/3315569/207
@@ -1055,6 +1055,15 @@ Kohimarama intertidal ledge
 The raised stone platform uses classified ground returns from the Auckland 2024 LiDAR survey (Part 1, Woolpert via OpenTopography and LINZ, CC BY 4.0). Residual heights are interpolated at one-third metre intervals over the existing one-metre terrain. Small-scale variations in LINZ aerial lightness inform the joint shading. The tide, surface texture and fine fissures are simulated.
 https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3619.laz
 https://nz-imagery.s3.ap-southeast-2.amazonaws.com/auckland/auckland_2024_0.075m/rgb/2193/BA32_1000_3619.tiff
+
+30 Daldy Street, Wynyard Quarter
+OpenStreetMap contributors, way 293128269 v6 and nodes 13412646044–13412646047 and 10209317662, supply the office outline, entrances and loading dock after completion in 2025. Ways 1091817341 and 1505420779 also cross two obsolete plans. The Auckland 2024 survey records construction. The 2026 exterior photographs and development sources inform a stepped upper floor, copper-look cladding, brick portals and glazed atrium. Heights, screen positions and detailing are estimates. No photographs are redistributed.
+https://www.30daldy.co.nz/
+https://www.kfi.co.nz/30-daldy-street
+https://media.one.nz/new-auckland-support-office-daldy-street
+https://acx-engineering.co.nz/30-daldy-st/
+https://agile-eng.co.nz/project/30-daldy-st-development/
+https://www.realestate.co.nz/42649621/commercial/lease/30-daldy-street-auckland-central
 
 Customs Street East, SO/ Auckland
 The western wing follows LINZ outline 3972874 and classified returns in the Auckland 2024 LiDAR survey, Part 1 (Woolpert via OpenTopography and LINZ, CC BY 4.0). Two fitted roof runs span a lower terrace beside the main 16-storey hotel. The visible row counts, glazing, terrace edges and materials are estimates. The site association uses OpenStreetMap contributors, way 154089905.

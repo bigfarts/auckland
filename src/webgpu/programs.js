@@ -378,7 +378,7 @@ export function programs(gl,device,textures,fail,stats,record){
       p.offsets[k]=part.offset
     }
     pass.setBindGroup(0,p.uniforms,p.offsets,0,p.offsets.length)
-    pass.setBindGroup(1,sampled)
+    if(sampled)pass.setBindGroup(1,sampled)
   }
   function upload(){
     if(cursor)device.queue.writeBuffer(uniforms,0,staging,0,cursor)

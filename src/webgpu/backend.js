@@ -121,12 +121,26 @@ function configure(gl,device,canvas,hdr,flags){
     const frame=current??=targets.start(recording,0)
     const pass=frame.pass
     if(!targets.extent(frame,enabled.has(gl.SCISSOR_TEST)))return
-    const pipelineKey=frame.format+'|'+frame.depth+'|'+mode+'|'+key()+'|'+(g.indexFormat||'')+'|'+g.key
-    let pipeline=p.pipelines.get(pipelineKey)
-    if(!pipeline)pipeline=shaders.pipeline(p,descriptor(mode,g,frame),pipelineKey)
-    pass.setPipeline(pipeline)
+    // Adjacent pieces of one material can share a complete pipeline
+    // and texture group within this pass. Vertex buffers and dynamic
+    // uniform offsets still follow each individual draw.
+    const state=key()
+    if(frame.program!==p||frame.mode!==mode||frame.state!==state||
+       frame.geometry!==g.key||frame.indexFormat!==g.indexFormat){
+      const pipelineKey=frame.format+'|'+frame.depth+'|'+mode+'|'+state+'|'+(g.indexFormat||'')+'|'+g.key
+      let pipeline=p.pipelines.get(pipelineKey)
+      if(!pipeline)pipeline=shaders.pipeline(p,descriptor(mode,g,frame),pipelineKey)
+      if(frame.pipeline!==pipeline){
+        pass.setPipeline(pipeline)
+        frame.pipeline=pipeline
+        frame.sampled=null
+      }
+      frame.program=p;frame.mode=mode;frame.state=state
+      frame.geometry=g.key;frame.indexFormat=g.indexFormat
+    }
     mesh.bind(pass,g,!!type)
-    shaders.bind(pass,p,read)
+    shaders.bind(pass,p,read===frame.sampled?null:read)
+    frame.sampled=read
     if(type)pass.drawIndexed(count,instances,offset/stride[type],0,0)
     else pass.draw(count,instances,offset,0)
     stats.draws++

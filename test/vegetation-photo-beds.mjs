@@ -168,3 +168,50 @@ console.log('Registered low plants',groups.map(group=>group.length))
   assert.deepEqual(near,group(1))
   console.log('Trees beside a covered entry',near.length)
 }
+
+// The palm crowns may span two yards. Their trunks and lower leaves
+// must clear the timber and the small roof at the end of the court.
+{
+  area(14960,13380,196)
+  const m=[...world.houses(14960,13380,30)].find(q=>q.id===4100585)
+  const [x,z,c,s]=bandSurvey(m.r).sections.base
+  function group(level){
+    const b=new District(world,14910,13338,80,level,1)
+    treesIn(b)
+    const site=new PlantingSite(b),observed=[]
+    for(const t of b.crowns){
+      const a=t.x+b.ox,d=t.z+b.oz
+      const u=(a-x)*c+(d-z)*s,w=(a-x)*s-(d-z)*c
+      if(u<-.5||u>14.2||w< -10.2||w>19.1||!t.hue)continue
+      observed.push(t)
+      assert(Math.abs(site.elevation(a,d)-t.y)<.001&&!site.paved(a,d))
+      const axes=new Float32Array(16)
+      treeAxes(axes,0,t,t.form)
+      for(const tier of [0,1,2]){
+        let top=0,edge=100,margin=100
+        for(const [g] of plant(t.form,tier,models)){
+          const p=g.attributes.position
+          for(let i=0;i<p.count;i++){
+            const A=p.getX(i),B=p.getY(i),D=p.getZ(i)
+            const dx=axes[0]*A+axes[4]*B+axes[8]*D,dz=axes[2]*A+axes[6]*B+axes[10]*D
+            const station=u+dx*c+dz*s,inward=w+dx*s-dz*c,h=B*axes[5]
+            top=Math.max(top,h)
+            if(h<1.78)edge=Math.min(edge,inward+9.89+.02684*(station+.765))
+            if(t.y+h-43.2<1.92)margin=Math.min(margin,
+              Math.max(11.431-station,station-13.542,-8.777-inward,inward+6.376))
+            assert(!world.blocked(a+dx,d+dz,.01),'Crown enters the house')
+          }
+        }
+        assert(edge>.43&&margin>.43,'Lower leaves reach the fence or enclosure')
+        if(t.form==='nikauYoung')assert(top>3.35&&top<3.85)
+      }
+    }
+    assert.equal(observed.filter(t=>t.form==='nikauYoung').length,4)
+    assert.equal(observed.filter(t=>t.form==='camellia').length,1)
+    assert.equal(observed.filter(t=>t.form==='shrub').length,2)
+    return keys(observed)
+  }
+  const near=group(0)
+  assert.deepEqual(near,group(1))
+  console.log('Courtyard and frontage plants',near.length)
+}

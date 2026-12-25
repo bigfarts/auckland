@@ -68,6 +68,30 @@ function pack(f,source,bytes,start,end,step,dest) {
   }
 }
 
+// The common street format has one normal and one half-float colour per
+// vertex. Copy both input triplets into the same row while it is hot.
+// Use the original bits, including -128 normals and the half-float sign.
+function district(v,bytes,start,end) {
+  if(v.stride!==12||v.fields.length!==2)return false
+  const [n,c]=v.fields
+  if(n.format!=='snorm8x4'||n.size!==3||n.stride!==3||n.offset||n.divisor||
+     c.format!=='float16x4'||c.size!==3||c.stride!==6||c.offset||c.divisor)return false
+  const normals=v.sources[n.source].data
+  const colours=new Uint16Array(v.sources[c.source].data.buffer)
+  const half=new Uint16Array(bytes.buffer)
+  for(let i=3*start,j=0,k=2;i<3*end;i+=3,j+=12,k+=6){
+    bytes[j]=normals[i]
+    bytes[j+1]=normals[i+1]
+    bytes[j+2]=normals[i+2]
+    bytes[j+3]=127
+    half[k]=colours[i]
+    half[k+1]=colours[i+1]
+    half[k+2]=colours[i+2]
+    half[k+3]=0x3c00
+  }
+  return true
+}
+
 function grouping(fields,limit,maxStride) {
   const groups=[]
   for(const f of fields) {
@@ -179,33 +203,44 @@ export function buffers(gl,device,flush,fail) {
     const capacity=Math.max(4,align(size))
     if(capacity>(limits.maxBufferSize||268435456)||size<0)throw Error('invalid buffer size '+size)
     writable(v)
+    let initial
     if(!v.gpu||v.capacity!==capacity) {
       if(v.gpu)v.gpu.destroy()
       // COPY_DST | INDEX | VERTEX. A native array can have multiple VAOs.
-      v.gpu=device.createBuffer({size:capacity,usage:0x38})
+      // Write large, new static views directly into their initial mapping.
+      // Small buffers and all later updates keep their queue write ranges.
+      const map=capacity>=65536&&v.sources.every(src=>src.usage===35044)
+      v.gpu=device.createBuffer({size:capacity,usage:0x38,mappedAtCreation:map})
+      if(map)initial=v.gpu.getMappedRange?.()
       v.capacity=capacity
       lo=0;hi=s.size;v.lo=0;v.hi=Infinity
     }
-    if(v.fields) {
-      begin=v.lo
-      end=Math.min(end,v.hi)
-      if(end>begin) {
-        const bytes=new Uint8Array((end-begin)*v.stride)
-        let dest=0
-        for(const f of v.fields) {
-          pack(f,v.sources[f.source],bytes,begin,end,v.stride,dest)
-          dest+=align(f.width)
+    try{
+      if(v.fields) {
+        begin=v.lo
+        end=Math.min(end,v.hi)
+        if(end>begin) {
+          const bytes=new Uint8Array(initial||(end-begin)*v.stride)
+          if(!district(v,bytes,begin,end)) {
+            let dest=0
+            for(const f of v.fields) {
+              pack(f,v.sources[f.source],bytes,begin,end,v.stride,dest)
+              dest+=align(f.width)
+            }
+          }
+          if(!initial)device.queue.writeBuffer(v.gpu,begin*v.stride,bytes)
         }
-        device.queue.writeBuffer(v.gpu,begin*v.stride,bytes)
+      } else if(v.index8) {
+        const shorts=new Uint16Array(initial||capacity/2)
+        for(let i=0;i<s.size;i++)shorts[i]=s.data[i]===255?65535:s.data[i]
+        if(!initial)device.queue.writeBuffer(v.gpu,0,shorts)
+      } else if(initial) {
+        new Uint8Array(initial).set(s.data)
+      } else if(hi>lo) {
+        lo-=lo%4
+        device.queue.writeBuffer(v.gpu,lo,s.data,lo,align(hi)-lo)
       }
-    } else if(v.index8) {
-      const shorts=new Uint16Array(capacity/2)
-      for(let i=0;i<s.size;i++)shorts[i]=s.data[i]===255?65535:s.data[i]
-      device.queue.writeBuffer(v.gpu,0,shorts)
-    } else if(hi>lo) {
-      lo-=lo%4
-      device.queue.writeBuffer(v.gpu,lo,s.data,lo,align(hi)-lo)
-    }
+    }finally{if(initial)v.gpu.unmap()}
     v.lo=Infinity;v.hi=0
   }
   function generic(location) {

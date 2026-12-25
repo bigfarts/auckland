@@ -100,6 +100,10 @@ const api=await backend(canvas,opts,quality)
 assert.equal(api.hdr,quality>0&&output==='hdr')
 const view=rendererFor(canvas,quality,api)
 assert.equal(api.context,view.renderer.getContext())
+const gl=api.context
+assert.equal(view.renderer.capabilities.maxTextures,gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS))
+assert.equal(gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS),16)
+assert.equal(gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS),16)
 assert.equal(api.context.drawingBufferWidth,979)
 assert.equal(api.context.drawingBufferHeight,468)
 assert.deepEqual(contexts,['webgpu'])
@@ -125,6 +129,12 @@ assert.deepEqual(contexts,['webgpu'])
 console.log({quality,output,contexts,passes,records,computes,dispatches,submits,uploads,clears,stats:api.stats})
 assert.ok(api.stats.frames>=2)
 assert.equal(api.stats.warm.used,1)
+for(const {program} of view.renderer.info.programs){
+  for(const stage of program.stages??[]){
+    assert.ok(stage.textures.length<=16)
+    assert.ok(stage.textures.filter(t=>t.sampler!=null).length<=16)
+  }
+}
 finish.dispose()
 assert.deepEqual(api.stats.errors,[])
 assert.deepEqual(api.stats.unknown,[])

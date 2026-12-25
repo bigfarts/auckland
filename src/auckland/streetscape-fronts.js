@@ -15,6 +15,7 @@ import {clearSpans,trimCurve} from './streetscape-open.js'
 import {trimGarden,hedgePost} from './streetscape-edges.js'
 import {picketBoard} from './streetscape-pickets.js'
 import {boxPlan,letterbox} from './streetscape-letterboxes.js'
+import {wingRoof} from './architecture-wing-roof.js'
 import {yardPartition} from './streetscape-yard-survey.js'
 import {yardGate} from './streetscape-yard-gate.js'
 import {clamp,mix,noise,hash} from './world.js'
@@ -471,7 +472,7 @@ function rangeCuts(b,e,paths,all,gaps,footways=true,reach=15,poleGap=.53){
     if(usableRoad(r)||vehicleAccess(r)||[10,11,12,13,14,17].includes(r.k))
       gaps.avoid(r,r.half+(usableRoad(r)?.844:.194))
   }
-  for(const p of paths)gaps.avoid(p,p.half+.187)
+  for(const p of paths)if(!p.enclosed)gaps.avoid(p,p.half+.187)
   for(const p of all.points)if([3,4,15,16,22,23,24,29,45].includes(p.k)&&Math.abs(e.normal(p.x,p.z))<.56){
     const t=e.distance(p.x,p.z)
     gaps.cut(t-.464,t+.464)
@@ -602,12 +603,42 @@ function verandahRail(b,e,len,top,col,key){
   b.hit(len*.5,0,len,.105)
 }
 
+// A small standalone enclosure absent from the mapped footprints.
+// Reuse the roof projection and the house's registered ground datum.
+// Only the upper plane and rim are visible from above.
+function gardenShed(b,q,out){
+  const {base,shed:[box,plane,col,paint]}=q.yard
+  const [ox,oz,c,s]=base,[l,r,a,d]=box
+  const at=(u,w)=>[ox+c*u+s*w,oz+s*u-c*w]
+  const inset=.081
+  const corners=[[l+inset,a+inset],[r-inset,a+inset],[r-inset,d-inset],[l+inset,d-inset]]
+    .map(([u,w])=>at(u,w))
+  const points=corners.map(([x,z])=>[x,b.ground(x,z),z])
+  const {r:record}=q.m
+  const sections={base,roofs:[[box,[plane]]],joints:[]}
+  const roof=wingRoof(out?null:b,{sections,r:record},[],col)
+  const floor=Math.min(...points.map(p=>p[1]))-.138
+  for(const [i,[x,y,z]] of points.entries()){
+    const [u,v,w]=points[(i+1)%4],length=Math.hypot(u-x,w-z)
+    const top=roof(x,z)-.061,end=roof(u,w)-.061
+    if(out){
+      out.push({x:(x+u)*.5,z:(z+w)*.5,ax:x,az:z,bx:u,bz:w,length,kind:'shed',height:(top+end-y-v)*.5})
+      continue
+    }
+    b.face(b.level<2?'batten':'far',paint,[x,floor,z],[u,floor,w],[u,end,w],[x,top,z],
+      [0,0,length,0,length,end-floor,0,top-floor],[.67,.67,.87,.87])
+    if(!b.level)b.box(x,(top+floor)*.5,z,.064,top-floor,.064,col,'metal')
+  }
+  if(!out)b.hit(...at((l+r)*.5,(a+d)*.5),r-l-2*inset,d-a-2*inset,Math.atan2(-s,c))
+}
+
 function settledGarden(b,q,out,fixtures,physical){
   const {walls,box,swing}=q.yard
   if(fixtures){
     if(box)fixtures.push({kind:'letterbox',x:box[0],z:box[1],r:.354})
     return
   }
+  if(q.yard.shed)gardenShed(b,q,out)
   for(const {ax,az,bx,bz,kind,height,col,boards} of walls){
     const length=Math.hypot(bx-ax,bz-az)
     const x=(ax+bx)*.5,z=(az+bz)*.5
@@ -1285,7 +1316,7 @@ export function* propertySpans(b,all,paths,pad=0){
       for(let i=2;i<opening.length;i+=2)gaps.cut(opening[i]*.01,opening[i+1]*.01)
     }
     if(length>21||b.level<2)rangeCuts(b,e,paths,all,gaps)
-    else for(const a of paths)gaps.avoid(a,a.half+.181)
+    else for(const a of paths)if(!a.enclosed)gaps.avoid(a,a.half+.181)
     for(const line of all.lines)if(line.k>=4&&line.k<=8)gaps.avoid(line,line.k===7?.994:.523)
     trimTraffic(b,e,gaps,p.height||1.875,false)
     for(const [l,r] of gaps.result()){

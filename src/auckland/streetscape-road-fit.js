@@ -1,3 +1,4 @@
+import corridors from './streetscape-shared-kerbs.js'
 import survey from './streetscape-road-fit-data.js'
 import bars from './streetscape-corner-bars.js'
 import corners from './streetscape-corner-data.js'
@@ -50,6 +51,41 @@ export function fitShoulderSections(objects,i,j,plan=shoulders[i+'_'+j]){
   // add two more sidewalks across each of its narrow one-way arms.
   for(const arm of arms)arm[4]=(arm[4]&~768)|(shoulderWalks[arm[0]]?256:0)
   r[2]=width
+  return true
+}
+
+// The wider nominal road beyond a junction can win the nearest-edge
+// query even after the frontage has passed the end of that road.
+// Retry only on the same, verified street and with an interior projection.
+const continuations=new WeakMap()
+export function kerbContinuation(world,road,front){
+  const target=continuations.get(road.r)
+  if(!target)return
+  const near=world.roadAt(front.cx,front.cz,35,q=>q.r===target,true)
+  if(near&&near.t>0&&near.t<near.road.len&&
+    Math.abs(near.road.tx*road.tx+near.road.tz*road.tz)>.98)return near
+}
+
+// Measured arterial between separately mapped walks. Retain the graph
+// junctions and curb returns. Validate both paths and every joining arm
+// before moving the inner chords or changing the nominal lane spacing.
+export function fitSharedKerbs(objects,i,j,plan=corridors[i+'_'+j]){
+  if(!plan)return false
+  const [way,key,width,path,others,rings]=plan
+  const road=objects.r.filter(r=>r[0]===way)
+  if(road.length!==1)return false
+  const r=road[0]
+  if(laneStamp(r)!==key||r[1]!==4||r[3]!==4||r[5]!==50)return false
+  const joins=[]
+  for(const [id,stamp] of others){
+    const rows=objects.r.filter(q=>q[0]===id)
+    if(rows.length!==1||laneStamp(rows[0])!==stamp)return false
+    if(r[6]&&rows[0][1]===4&&rows[0][6]===r[6])joins.push(rows[0])
+  }
+  if(!applyKerbs(objects,rings))return false
+  for(const row of joins)continuations.set(row,r)
+  r[2]=width
+  r[7]=path.slice()
   return true
 }
 

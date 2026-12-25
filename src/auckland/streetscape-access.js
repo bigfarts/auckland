@@ -12,6 +12,7 @@ import {widthWalk} from './streetscape-widths.js'
 import {walkSection} from './streetscape-sections.js'
 import {vehicleAccess,usableRoad,vergeDepth,vergeLanes,footwayOffset} from './streetscape-verge.js'
 import {sealDistance} from './road-footprint.js'
+import {kerbContinuation} from './streetscape-road-fit.js'
 import {turningFront} from './streetscape-turns.js'
 export {vehicleAccess,usableRoad,vergeDepth,footwaySides,footwayOffset,vergeLanes} from './streetscape-verge.js'
 import {edenAccess,edenFronts} from './streetscape-eden.js'
@@ -771,6 +772,8 @@ function frontageAt(b,m,f,unit,lane=false){
   let x=ax+tx*a+nx*half,z=az+tz*a+nz*half,path
   const past=a< -5.36||a>road.len+5.36
   if(past){
+    const near=!unit&&!lane&&kerbContinuation(world,road,front)
+    if(near)return frontageAt(b,m,{...f,near},unit)
     const frame=turningFront(road,front)
     if(!frame||Math.abs(sealDistance(world,frame.x,frame.z,1))>.582)return
     ;({tx,tz,nx,nz,depth,x,z,path}=frame)

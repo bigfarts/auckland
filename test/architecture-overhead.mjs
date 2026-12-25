@@ -13,6 +13,7 @@ import {applyOverhead,tierStamp} from '../src/auckland/architecture-overhead.js'
 import {overheadPlans,overheadRanges} from '../src/auckland/architecture-overhead-data.js'
 import {blocks,outlook} from '../src/auckland/outlook-build.js'
 import {unpackSheet} from '../src/auckland/archive.js'
+import {daldyPlan} from '../src/auckland/architecture-daldy-plan.js'
 
 const all=process.argv.includes('--all')
 const read=name=>{
@@ -49,7 +50,15 @@ for(const [key,entries] of Object.entries(overheadPlans)){
     seen.add(id)
     const old=original.find(r=>r[0]===id)
     assert.equal(tierStamp(old),digest)
-    const fresh=sheet.b.find(r=>r[0]===id)
+    let fresh=sheet.b.find(r=>r[0]===id)
+    // Check the intermediate removal of both crane contours even after
+    // the six old site plans give way to the complete office.
+    const superseded=id===3955092&&sheet.b.some(daldyPlan)
+    if(superseded){
+      assert(!fresh)
+      fresh=structuredClone(old)
+      applyOverhead(i,j,[fresh],false)
+    }
     assert(fresh,'Missing walking owner '+id)
     const keep=old[10].filter((_,k)=>!(mask&(1<<k)))
     removed+=old[10].length-keep.length
@@ -99,7 +108,7 @@ for(const [key,entries] of Object.entries(overheadPlans)){
     valid(next.position,next.index)
     oldFaces+=prev.index.length/3
     newFaces+=next.index.length/3
-    if(all||examples.has(id))walk.push([id,key,fresh])
+    if(!superseded&&(all||examples.has(id)))walk.push([id,key,fresh])
   }
   if(ranges.length&&(all||entries.some(([id])=>examples.has(id)))){
     const city=outlook(page).city

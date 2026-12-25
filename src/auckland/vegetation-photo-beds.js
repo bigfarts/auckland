@@ -75,6 +75,18 @@ const beds=new Map([
     ['camellia',3.867,.033,4.10,1.066,.907,[1.02,1.04,1.02]],
     ['camellia',14.117,1.255,3.18,.96,.798,[.94,.96,1.01]]
   ]}],
+  // BB32_0632 and the 7.5 cm vertical image. Four raised palm
+  // crowns overlap the boundary while their trunks stand inside the lot.
+  // The form is estimated from the radial spread of the fronds.
+  [4100585,{yard:true,stations:[
+    ['nikauYoung',2.874,-9.284,3.83,1.22,1.21,[1.05,1.04,.936]],
+    ['nikauYoung',5.286,-9.377,3.72,1.363,1.32,[.969,.978,.91]],
+    ['nikauYoung',8.061,-9.392,3.676,1.19,1.16,[1.037,1.028,.884]],
+    ['nikauYoung',10.819,-9.522,3.493,1.28,1.205,[1.131,1.083,.926]],
+    ['camellia',11.77,11.48,2.638,.69,.69,[1.07,1.076,.918]],
+    ['shrub',13.361,17.259,2.215,.703,.657,[.982,1.017,.936]],
+    ['shrub',13.28,18.342,2.041,.668,.531,[.971,.967,.924]]
+  ]}],
   [4075727,{stamp:1518231096,stations:[
     ['shrub',3.84,-2.24,.774,.428],
     ['shrub',3.76,-2.94,.833,.493],
@@ -103,14 +115,17 @@ export function registeredBed(site,m,place){
   const [ox,oz,tx,tz]=base
   for(const [form,u,w,height,span,r=span,hue=row.hue] of row.stations){
     const x=ox+tx*u+tz*w,z=oz+tz*u-tx*w
-    const margin=r*(form==='shrub'?1.27:1.11)
+    // The leaves of a raised crown can project over a low fence.
+    // Test the shaft at rail height and the full crown at the wall.
+    const spread=r*(form==='shrub'?1.27:1.11)
+    const margin=form==='nikauYoung'&&height>3.42?.284*r:spread
     if(!site.vacant(x,z,margin))continue
     const yaw=span===r?undefined:Math.atan2(-tz,tx)
     if(span>r){
       const d=(span-r)*1.27
       if(!site.clear(x+d*tx,z+d*tz,margin)||!site.clear(x-d*tx,z-d*tz,margin))continue
     }
-    place(site,form,x,z,height,r,{span,yaw,bed:true,hue,margin,wall:margin+.073,spread:margin,light:7.62})
+    place(site,form,x,z,height,r,{span,yaw,bed:true,hue,margin,wall:spread+.073,spread:margin,light:7.62})
   }
   // A separate measured hedge may cross the same front lawn.
   return !yard?.garden

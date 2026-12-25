@@ -24,6 +24,7 @@ export async function procedural({T,load,city,quality,renderer,view,mat,compile,
   Object.assign(window,{innerWidth:canvas.width,innerHeight:canvas.height,devicePixelRatio:1})
   const sink={...renderer,shadowMap:{},setSize(){},setRenderTarget(){},render(){},compile(){},
     getActiveCubeFace:()=>0,getActiveMipmapLevel:()=>0,
+    MAX_COMBINED_TEXTURE_IMAGE_UNITS:35661,getParameter:id=>id===35661?32:undefined,
     capabilities:{maxTextureSize:8192},getDrawingBufferSize:v=>v.set(canvas.width,canvas.height)}
   const gpu={context:sink,createRenderer:()=>sink,hdr:true,stats:{},async read(){}}
   function flat(id,m,screen=false){

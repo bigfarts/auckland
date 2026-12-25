@@ -11,6 +11,7 @@ import {venuePlans} from './architecture-venue-data.js'
 import {commonsPlans} from './architecture-commons-data.js'
 import {fieldPlans} from './architecture-field-data.js'
 import {streetPlans} from './architecture-street-openings.js'
+import {daldyLinks,replaceDaldy} from './architecture-daldy-plan.js'
 import {pavingPlans} from './architecture-paving-data.js'
 import {laneFallback,laneStamp,structureStamp} from './architecture-plan-stamp.js'
 
@@ -48,6 +49,10 @@ export function openFields(i,j,objects){
   openInfields(objects,key)
   openMapped(objects,commonsPlans[key],true)
   openMapped(objects,venuePlans[key],false)
+  if(i===0&&j===-2&&objects.r&&objects.d){
+    replaceDaldy(objects.b,objects.r,objects.l)
+    open(objects,daldyLinks)
+  }
 }
 
 function openMapped(objects,page,checkedAddresses){

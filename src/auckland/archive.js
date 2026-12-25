@@ -21,7 +21,7 @@ import {reefSheets} from './shore-relation-index.js'
 import {footwayGroup,footwayPacket,gradeFootways} from './terrain-footways.js'
 import {schoolGrade} from './school-levels.js'
 import {nativeGrid,onSlope,elevations} from './contours.js'
-import {fitLocalRoads,fitTurnKerbs,fitShoulderSections,fitCornerKerbs} from './streetscape-road-fit.js'
+import {fitLocalRoads,fitTurnKerbs,fitShoulderSections,fitCornerKerbs,fitSharedKerbs} from './streetscape-road-fit.js'
 import {fitShoulders} from './streetscape-shoulder-archive.js'
 import {fitRecesses} from './parking-recesses.js'
 import {restoreWestTerrace} from './streetscape-west-road.js'
@@ -203,6 +203,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   fitTurnKerbs(objects,i,j)
   fitShoulderSections(objects,i,j)
   fitCornerKerbs(objects,i,j)
+  fitSharedKerbs(objects,i,j)
   // Includes several high, flat survey returns which came from road
   // structures. The assembled road deck takes precedence over the infill.
   const pakuranga=activePakuranga(i,j,objects.r)

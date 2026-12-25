@@ -27,9 +27,11 @@ async function surveyText(response,arm){
 // Only the source viewer on Pages has a separate survey host. Wait for
 // its small coverage index before opening at most two larger requests.
 // A slow or unavailable host gets no speculative retry or extra fan-out.
-let opening
-export function prepareSurvey(opts){
-  if(!hosted()||opening||navigator.connection?.saveData)return
+let opening,packets
+export function prepareSurvey(opts,optional){
+  if(!hosted()||opening)return
+  packets=optional
+  if(navigator.connection?.saveData)return
   const controller=new AbortController()
   const group=opening={controller,pending:new Map(),started:false}
   const stop=()=>{
@@ -71,7 +73,19 @@ async function attempt(path,index,signal){
   signal?.addEventListener('abort',abort)
   arm()
   try{
-    const response=await fetch(source+path+'.js',{signal:controller.signal,
+    // Pages alone opts into the compact copies. The coverage request
+    // normally gives their small reader time to arrive. Never wait on
+    // an optional module for a slow connection or a subsequent retry.
+    let packed
+    if(!index&&packets&&/^(guide|freeways|iron)$/.test(path)){
+      let limit
+      try{
+        const mod=await Promise.race([packets,new Promise(done=>{limit=setTimeout(done,225)})])
+        packed=mod?.packet(path)
+      }finally{clearTimeout(limit)}
+      controller.signal.throwIfAborted()
+    }
+    const response=await fetch(source+(packed?.file||path+'.js'),{signal:controller.signal,
       cache:index?'reload':'default',credentials:'omit',referrerPolicy:'no-referrer'})
     if(!response.ok){
       response.body?.cancel().catch(()=>{})
@@ -83,6 +97,7 @@ async function attempt(path,index,signal){
       throw error
     }
     arm()
+    if(packed)return await packed.read(response,arm,controller.signal)
     const data=(await surveyText(response,arm)).trim()
     if(!data.startsWith(prefix)||!data.endsWith('");'))throw Error('Invalid Auckland data for '+path)
     return data.slice(prefix.length,-3)

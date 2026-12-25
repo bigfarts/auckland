@@ -295,7 +295,31 @@ sheets yield sparse returns. Two laser hits near the dish are above
 the reflector centre. The cameras supply the shape information.
 The test `architecture-flat-bush.mjs` places the door and garage
 beside the crossing, verifies all three levels of detail, and samples
-2,718 points over the entrance and garage routes in both directions.
+3,172 points over the entrance, garage and courtyard routes in both
+directions.
+
+Further inside the same fence, 396 ground returns describe a low
+paved surface between W −7.44 and −3.29. Its median elevation is
+0.162 m below the house datum. The 2024–25 vertical image shows five
+dark and light bands spaced about 2.54 m apart. Folding the laser
+observations at that pitch gives median intensities of 1,414 and
+2,800 in the dark and light strips. The contrast holds across the
+four well-sampled repeats. The exact colour and paving material remain
+uncertain. Each pad ends inside the timber. The path clearance around
+its ends does not create a second gate.
+
+A small 2.11 × 2.40 m light roof beside the fence has 41 returns
+within 6 cm of the fitted plane and plan limits. The 90th percentile
+vertical residual on this selection is 3.6 cm. Its enclosed walls,
+finish and 8 cm eave are estimates. The model reserves the footprint
+as a solid and adds no invented door. Four distinct radial crowns
+stand along the inside of the fence. The highest classified foliage
+in each cluster is 3.82, 3.68, 3.73 and 3.47 m above local ground.
+Another three clusters beside the garage and approach reach 2.56,
+2.22 and 2.10 m. Species, trunk positions and continuity between
+clumps are estimates. `vegetation-photo-beds.mjs` checks both walking
+levels, including clearance of the transformed leaves and trunks
+against the fence and roof at all three mesh resolutions.
 
 ## Replay
 

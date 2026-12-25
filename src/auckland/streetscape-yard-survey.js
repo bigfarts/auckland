@@ -104,10 +104,19 @@ const surveys=new Map([
       [5.946,16.91,5.96,18.12,5.19,aggregate],
       [6.446,18.126,6.45,19.726,4.177,aggregate]],
     walk:[[7.17,15.98,.526],[6.731,19.49,.526],[7.89,22.074,.527]],turf:true,
-    walls:[[-.765,-9.89,-.583,13.39,'timber',1.547,0x998d75],
-      [-.583,13.39,-.551,16.76,'timber',1.263,0x998d75],
-      [-.551,16.76,2.773,19.667,'timber',1.184,0x998d75],
-      [9.636,19.674,13.513,19.605,'timber',1.228,0x998d75]],
+    // 41 coplanar returns on the low enclosure beside the palms.
+    shed:[[11.431,13.542,-8.777,-6.376],[2.66927,-.05634,.0192],0xdad8c9,0xb9b7ad],
+    // A strip of pale concrete alternates with darker aggregate in
+    // five courses. These garden paths do not make another crossing.
+    patio:[[.207,-5.64,12.93,-5.64,2.462,concrete,[5,2.542,.704,-.201]],
+      [.287,-2.932,4.259,-2.932,.335,concrete],
+      [4.027,-1.774,8.002,-1.774,1.485,aggregate],
+      [7.92,-1.397,12.971,-1.397,1.789,aggregate]],
+    walls:[[-.583,13.39,-.765,-9.89,'timber',1.547,0x998d75,{flush:true}],
+      [-.551,16.76,-.583,13.39,'timber',1.263,0x998d75,{flush:true}],
+      [2.773,19.667,-.551,16.76,'timber',1.184,0x998d75,{flush:true}],
+      [9.636,19.674,13.513,19.605,'timber',1.228,0x998d75],
+      [-.765,-9.89,14.249,-10.293,'timber',1.648,0x9f947e,{flush:true}]],
     garden:[[9.86,20.16,13.765,20.024,1.393,.778]]
   }],
   [4101327,{
@@ -325,6 +334,9 @@ export function surveyedYard(world,m,f){
   const paths=[outer]
   for(const row of q.drives||[])paths.push({...run(row),deck:true,landing:row[6]})
   for(const row of q.side||[])paths.push({...run(row),drive:false})
+  // A rectangular pad terminates inside the fence. Rounded access
+  // buffers at its ends must not punch another opening in the parcel.
+  for(const row of q.patio||[])paths.push({...run(row),drive:false,enclosed:true,slabs:row[6]})
   let foot=q.clearance&&outer
   if(q.walk){
     let {x:ax,z:az}=f.door
@@ -345,9 +357,15 @@ export function surveyedYard(world,m,f){
   const depth=rim+(f.door.x-X)*nx+(f.door.z-Z)*nz
   for(const p of paths)p.t=(p.bz-Z)*nx-(p.bx-X)*nz
   const walls=(q.walls||[]).map(([a,h,d,k,kind,height,col,boards])=>({...segment(a,h,d,k),kind,height,col,boards}))
+  // A later mapped building supersedes the detached garden enclosure.
+  let shed=q.shed
+  if(shed){
+    const [[a,d,h,k]]=shed
+    if(world.blocked(...xy((a+d)*.5,(h+k)*.5),Math.hypot(d-a,k-h)*.5))shed=null
+  }
   const box=q.box&&[...xy(q.box[0],q.box[1]),...q.box.slice(2)]
   return {m,f,drive:outer.drive?outer:null,foot,paths,road,x:X-nx*rim,z:Z-nz*rim,tx:-nz,tz:nx,nx,nz,
-    path:0,rim,depth,yard:{walls,box,swing:q.swing,base,garden:q.garden}}
+    path:0,rim,depth,yard:{walls,box,shed,swing:q.swing,base,garden:q.garden}}
 }
 
 // Existing parcel centres are in 25 mm units. Recheck both endpoints,

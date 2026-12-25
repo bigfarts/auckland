@@ -52,6 +52,7 @@ export function frames(gl,device,layer,textures,submit,stop,fail,hdr=false){
   let draw=null,depth=null,screen=null
   let sky=[0,0,0,0],distance=1
   const bounds=[0,0,1,1],crop=[0,0,1,1]
+  let viewport=0
   const base={label:'viewer'}
   const hooks={
     bindFramebuffer(target,id){
@@ -87,8 +88,8 @@ export function frames(gl,device,layer,textures,submit,stop,fail,hdr=false){
       fb.get(draw).z=handle?{buffer:handle}:null
     },
     deleteFramebuffer(id){if(draw===id){stop();draw=null}fb.delete(id)},
-    viewport(x,y,w,h){bounds[0]=x;bounds[1]=y;bounds[2]=w;bounds[3]=h},
-    scissor(x,y,w,h){crop[0]=x;crop[1]=y;crop[2]=w;crop[3]=h},
+    viewport(x,y,w,h){viewport++;bounds[0]=x;bounds[1]=y;bounds[2]=w;bounds[3]=h},
+    scissor(x,y,w,h){viewport++;crop[0]=x;crop[1]=y;crop[2]=w;crop[3]=h},
     clearColor(r,g,b,a){sky=[r,g,b,a]},
     clearDepth(value){distance=value}
   }
@@ -136,6 +137,9 @@ export function frames(gl,device,layer,textures,submit,stop,fail,hdr=false){
     return {pass,width,height,format:c?.format,depth:d?.format}
   }
   function extent(frame,cropped){
+    // Viewport and scissor belong to this render pass. A zero-sized
+    // viewport must keep rejecting draws until the bounds change.
+    if(frame.viewport===viewport&&frame.cropped===cropped)return true
     let [x,y,w,h]=bounds
     const {pass,width,height}=frame
     x=Math.max(0,x);y=Math.max(0,y)
@@ -147,6 +151,8 @@ export function frames(gl,device,layer,textures,submit,stop,fail,hdr=false){
       const l=Math.max(0,crop[0]),a=Math.max(0,crop[1])
       pass.setScissorRect(l,a,Math.max(0,Math.min(width,crop[0]+crop[2])-l),Math.max(0,Math.min(height,crop[1]+crop[3])-a))
     }
+    frame.viewport=viewport
+    frame.cropped=cropped
     return true
   }
   function release(){

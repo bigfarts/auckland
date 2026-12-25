@@ -23,6 +23,10 @@ export function rendererFor(canvas,quality,gpu){
   // with our WebGPU command encoder. Never request a browser GL context.
   if(!gpu?.context)throw Error('Missing WebGPU scene driver')
   const renderer=new T.WebGLRenderer({canvas,context:gpu.context,antialias:false,alpha:false})
+  // Three numbers all sampled uniforms of a linked program together.
+  // Its cursor needs both stages' slots. WebGPU validates each stage's
+  // real limit independently via the visibility of each binding.
+  renderer.capabilities.maxTextures=gpu.context.getParameter(gpu.context.MAX_COMBINED_TEXTURE_IMAGE_UNITS)
   gpu.renderer=renderer
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(63,1,.072,19700)
   // The world root stays at the origin. Rebuilding its identity matrix

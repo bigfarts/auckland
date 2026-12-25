@@ -1,3 +1,4 @@
+import {priorityLanes} from './priority.js'
 import {shoulderPaint} from './streetscape-shoulder.js'
 import {surveyedDivider} from './streetscape-centre-gaps.js'
 import {centrePaint} from './streetscape-centre.js'
@@ -142,7 +143,11 @@ export function roadPage(raw,n,integrated=false){
     for(const [id,k,size,lanes,flags,speed,name,path] of roads){
       if(flags&64)continue
       const w=size*.01
-      if(k===4||k===5)shoulderPaint(g,{id,k,w,lanes,flags,speed,p:path,x:s.x,z:s.z},shoulders,true)
+      if(k===4||k===5){
+        const item={id,k,w,lanes,flags,speed,p:path,x:s.x,z:s.z}
+        if(priorityLanes(g,item))continue
+        shoulderPaint(g,item,shoulders,true)
+      }
       const {count,pitch,median,single}=lanesAcross(w,lanes,flags,name,id)
       for(let j=1;j<count;j++){
         const centre=!single&&j*2===count

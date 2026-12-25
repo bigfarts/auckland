@@ -78,6 +78,7 @@ import {graftonGlass} from './architecture-grafton-plan.js'
 import {pembridgeHouse} from './architecture-pembridge.js'
 import {waikohanga} from './architecture-waikohanga.js'
 import {achillesHouse} from './architecture-achilles.js'
+import {daldyOffice} from './architecture-daldy.js'
 import {stMatthew} from './architecture-matthew.js'
 import {atkinCorner} from './architecture-atkin.js'
 import {fickling,oldFickling} from './architecture-link-fickling.js'
@@ -235,6 +236,7 @@ function building(b,s,r){
   b.cell(m.x,m.z)
   if(stMatthew(b,r))return
   if(achillesHouse(b,m))return
+  if(daldyOffice(b,r))return
   if(k===11&&grandstand(b,m))return
   if(k===11&&airlinkShell(b,r,corners(path,s)))return
   if(k>2&&k!==9&&identityShell(b,m))return

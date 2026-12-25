@@ -448,6 +448,18 @@ assert(stats.walked>2200&&stats.rise<.204)
   assert.equal(seen.glass.length,3)
   const yard=new District(world,x-26,z-26,52,0,1),q=frontagePlan(yard,m)
   assert(q.drive&&q.road.id===225879049&&sealDistance(world,q.drive.bx,q.drive.bz,2)<-.12)
+  assert(q.yard.shed)
+  const terrace=q.paths.filter(p=>p.enclosed)
+  assert.equal(terrace.length,4)
+  assert.deepEqual(terrace.find(p=>p.slabs).slabs,[5,2.542,.704,-.201])
+  assert(terrace.every(p=>!p.drive))
+  const screens=boundaryRuns(yard)
+  assert.equal(screens.filter(p=>p.kind==='shed').length,4)
+  // Neither the dark paving nor its end clearances cut a second gate.
+  assert(screens.some(p=>p.kind==='timber'&&local(p.ax,p.az)[1]< -9.6&&
+    local(p.bx,p.bz)[1]< -9.6&&p.length>14.8))
+  assert(screens.some(p=>p.kind==='timber'&&Math.abs(local(p.ax,p.az)[0]-14.4)<.1&&
+    local(p.bx,p.bz)[1]< -10&&Math.hypot(p.bx-p.ax,p.bz-p.az)>14.8))
   const {kerbs}=roadLayers(yard,3)
   assert(kerbs.some(({x,z,rings})=>rings.some((path,j)=>
     kerbOutline(yard,x,z,path,!!j,[q.drive],[]).events.some(v=>v.w>q.drive.half))))
@@ -514,7 +526,26 @@ assert(stats.walked>2200&&stats.rise<.204)
       routes.push([[7.18+d,14.34],[7.2+d,15.89],[6.73+d,19.5],[7.89+d,22.07]])
       routes.push([[3+6*d,13.64],[3+6*d,16.3],[6.22+6*d,19.59],[8.7+6*d,24.68]])
     }
-    walk(yard,data,point,routes)
+    routes.push([[1.39,-6.808],[10.95,-6.808],[10.95,-7.791]])
+    const roof=[]
+    const faceOf=yard.face.bind(yard)
+    yard.face=(kind,colour,...vertices)=>{
+      if(kind==='archIron'&&colour===q.yard.shed[2])roof.push(...vertices.slice(0,3))
+      return faceOf(kind,colour,...vertices)
+    }
+    const objects=walk(yard,data,point,routes)
+    assert.equal(roof.length,6)
+    for(const [x,y,z] of roof){
+      const [u,w]=local(x,z)
+      assert(Math.abs(y-43.2-(2.66927-.05634*u+.0192*w))<.001)
+    }
+    assert(objects.some(p=>Math.abs(local(p.x,p.z)[0]-12.487)<.003&&
+      Math.abs(p.w-.9745)<.004&&Math.abs(p.d-1.1195)<.004))
+    for(const [u,w] of [[12.493,-7.56],[13.3,-6.72],[6.26,-10.08]]){
+      const [x,z]=point(u,w),[X,Z]=toVilla(x,z)
+      app.obstacles.set(Math.floor(x/12)*65536+Math.floor(z/12),objects)
+      assert(app.blocked(X,Z,app.floor(X,Z)),'Open garden wall or shed')
+    }
   }
   console.log('Corner house to perpendicular street',stats.walked-before,'samples, max rise',stats.rise)
   assert(stats.walked-before>2230&&stats.rise<.204)

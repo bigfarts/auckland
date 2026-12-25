@@ -35,6 +35,43 @@ function anchors(source){
   return records
 }
 
+// A stepped building ends with walls then a flat top. The next plan
+// starts with its roof then walls. Those two roofs can be one run of
+// material 19, even in a single owner cell with identical paint. Split
+// only a complete flat cap that tiles the preceding closed upper ring.
+// Use the original integer grid so all comparisons (including twice
+// the projected area) are exact.
+function afterCap(first,end,material,short){
+  if(first<12||material[first-1]>>5!==6||short(first-1,2)!==short(first,2))return first
+  const y=short(first,2)
+  const key=k=>short(k,0)+65536*short(k,4)
+  const cross=(a,b)=>short(a,0)*short(b,4)-short(a,4)*short(b,0)
+  const corners=new Set()
+  let area=0
+  for(let a=first-4;a>=0;a-=4){
+    const c=material[a]
+    if(c>>5!==4||material[a+1]!==c+32||material[a+2]!==c+96||material[a+3]!==c+64||
+      short(a+2,2)!==y||short(a+3,2)!==y||key(a+2)!==key(a+1)||key(a+3)!==key(a)||
+      a+4<first&&key(a+1)!==key(a+4)||corners.has(key(a)))return first
+    area+=cross(a,a+1)
+    corners.add(key(a))
+    if(key(a)!==key(first-3))continue
+    const next=first+3*(corners.size-2)
+    if(corners.size<3||!area||next>end)return first
+    let sum=0
+    for(let v=first;v<next;v++){
+      if(short(v,2)!==y||short(v,6)!==short(first-1,6)||!corners.has(key(v)))return first
+      if((v-first)%3===2)sum+=Math.abs(cross(v-2,v-1)+cross(v-1,v)+cross(v,v-2))
+    }
+    if(sum!==Math.abs(area))return first
+    // Both ends must retain their own block owner. Skip the replacement
+    // entirely if the cap consumes the run or the suffix is ambiguous.
+    for(let v=next;v<end;v++)if(short(v,6)!==short(end,6))return end
+    return next
+  }
+  return first
+}
+
 export function oldEnvelopes(i,j,p,n,hips=hipEnds(i,j),primary=primaryRoofs(i,j),stepped=tierRows(i,j),upper=setbackRows(i,j),mono=monoRoofs(i,j),split=storeyRows(i,j)){
   const page=sites[i+'_'+j]
   const fitted=returns(i,j)
@@ -65,6 +102,9 @@ export function oldEnvelopes(i,j,p,n,hips=hipEnds(i,j),primary=primaryRoofs(i,j)
     first=k-1
     while(first&&material[first-1]===code)first--
     if(code===roof&&(k-first)%3)continue
+    const prior=first
+    if(code===roof)first=afterCap(first,k,material,short)
+    if(first===k)continue
     const ring=[]
     let end=k,body,form
     let closed=false
@@ -85,6 +125,10 @@ export function oldEnvelopes(i,j,p,n,hips=hipEnds(i,j),primary=primaryRoofs(i,j)
     const box=pathBounds(ring,.1,i*1200,j*1200)
     const salt=(commercial?hash(box.x,box.z,q.id)>>>13:hash(box.x,box.z,q.id+91))&1023
     if((salt%59)+1!==short(k,12))continue
+    // Earlier digests included the preceding cap. Keep verifying all
+    // covered positions while permitting a freshly generated exact span.
+    const stale=()=>shapeHash(p,n,first,end-first)!==q.packed&&
+      (first===prior||shapeHash(p,n,prior,end-prior)!==q.packed)
     let r
     if(q.pitch||q.sections){
       // The generator passes the surveyed ring itself to find a span.
@@ -92,7 +136,7 @@ export function oldEnvelopes(i,j,p,n,hips=hipEnds(i,j),primary=primaryRoofs(i,j)
       if(code!==(q.implicit?roof:roof+128))continue
       if(q.ring){
         if(q.ring.length!==ring.length||q.ring.some((v,t)=>v!==ring[t]))continue
-      }else if(shapeHash(p,n,first,end-first)!==q.packed)continue
+      }else if(stale())continue
       // Nonresidential walls use the same profile as the street building.
       const facade=commercial?'':[body,salt,form]
       r=[q.id,ring,q.base,q.wall,q.peak,tint(first),q.kind,q.n,q.shape,facade,[],[],q.pitch]
@@ -102,7 +146,7 @@ export function oldEnvelopes(i,j,p,n,hips=hipEnds(i,j),primary=primaryRoofs(i,j)
       const outline=[]
       for(let t=0;t<ring.length;t+=2)outline.push([.1*ring[t],.1*ring[t+1]])
       if(tierStamp(outline,{x:0,z:0})!==q.stamp)continue
-      if(q.packed!=null&&shapeHash(p,n,first,end-first)!==q.packed)continue
+      if(q.packed!=null&&stale())continue
       r=[q.id,ring,q.base,Math.round(q.low.wall*10),Math.round(q.high.peak*10),tint(first),q.kind??1,q.n,q.shape,[body,salt,form]]
       if(q.packed!=null){
         if(q.ring)bindSetback(r,q)

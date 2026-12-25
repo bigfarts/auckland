@@ -66,7 +66,7 @@ import {hardstandTypes,apronFinish,courtFinish,thresholdFinish} from './streetsc
 import {turnPaint} from './streetscape-turn-paint.js'
 import {footwaySides,footwayOffset,footwayWidth} from './streetscape-verge.js'
 import {accessPaths,forecourts,forecourtBays} from './streetscape-access.js'
-import {edenPaint,lanesAcross,markings,medianLine} from './streetscape-markings.js'
+import {edenPaint,lanesAcross,markings,medianLine,roadLetters} from './streetscape-markings.js'
 import {edenRoad} from './streetscape-eden.js'
 import {westPaths} from './streetscape-west-road.js'
 import {plazaPaint,courtSurface} from './streetscape-plaza-layout.js'
@@ -440,7 +440,6 @@ export function raster(b,size,groundHeight=null){
     if(paint)recessMarks(g,owner,WHITE,b)
     reservedPaint(g,b)
     if(paint){
-      priorityLanes(g,b,items)
       paint.paint(g)
       princesPaint(g,b)
       crossingSurface(g,b,true)
@@ -455,7 +454,10 @@ export function raster(b,size,groundHeight=null){
       if(k===1||region.motorways?.ids.has(a.id))continue
       if(k>6&&k!==16||k===6&&a.speed<61||flags&64)continue
       if(princeLane(a.id)||edenPaint(g,a))continue
-      if(k===4||k===5)shoulderPaint(g,a,sidePaint)
+      if(k===4||k===5){
+        if(priorityLanes(g,a,roadLetters))continue
+        shoulderPaint(g,a,sidePaint)
+      }
       const urban=flags&128
       const {pitch,count,median,single}=lanesAcross(w,lanes,flags,a.name)
       if(median>0){

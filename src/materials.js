@@ -8,7 +8,8 @@ import {daylight} from './skylight.js'
 // Estimated solar position 23:57:46 UTC, 27 October 2026 (photo GPS time).
 // 65.8° elevation, bearing 4.2° clockwise from true north.
 export const sunDir=V(.19126,.91201,-.36285).normalize()
-export const asset=name=>window.localAssets?.[name]||new URL((import.meta.env?.BASE_URL||'./public/')+'assets/'+name,document.baseURI).href
+const publicFile=path=>new URL((import.meta.env?.BASE_URL||'./public/')+path,document.baseURI).href
+export const asset=name=>window.localAssets?.[name]||publicFile('assets/'+name)
 
 export function pattern(w,h,paint){
   const canvas=document.createElement('canvas')
@@ -43,8 +44,15 @@ function foliage(map,plane){
 export async function materials(scene,quality,progress,relief=true){
   const loader=new T.TextureLoader(),mat={}
   let n=0
-  async function image(file,normal=false){
-    const url=asset(file)
+  // The embedded viewer retains the original PNGs. Use the same logical
+  // name for the size limit on both routes, including the plane atlas.
+  function atlas(id){
+    const png=id+'.png'
+    if(window.localAssets)return image(png)
+    // A stale or partial publication can still have the original texture.
+    return image(png,false,publicFile('atlas/'+id+'.webp')).catch(()=>image(png))
+  }
+  async function image(file,normal=false,url=asset(file)){
     let t
     if(quality&&typeof createImageBitmap==='function'){
       try{
@@ -98,8 +106,7 @@ export async function materials(scene,quality,progress,relief=true){
   const scans=[
     ['road',4.65,[.297,.304,.277],.526],['path',2.8,[1.66,2.28,3.08],.35],
     ['aggregate',2.45,[1,1.22,1.5],.42],['earth',1.7,[.85,.85,.9],.6],
-    ['lawn',2.1,[.453,.934,.539],.72],['grass',2.1,[1.255,2.4,2.88],.65],
-    ['bark',2.4,[1.93,2.22,2.29],.72]
+    ['lawn',2.1,[.453,.934,.539],.72],['bark',2.4,[1.93,2.22,2.29],.72]
   ]
   await Promise.all([
     ...[['siding','white_planks_clean'],['roof','corrugated_iron_03']].map(async([key,name])=>{
@@ -141,13 +148,13 @@ export async function materials(scene,quality,progress,relief=true){
       map.userData.steps=quality===1?9:15
       mat[id+'Relief']=map
     }),
-    ...(quality?[image('lamina.png').then(t=>{
+    ...(quality?[atlas('lamina').then(t=>{
       t.anisotropy=4
       t.wrapS=t.wrapT=T.ClampToEdgeWrapping
       mat.lamina=t
     })]:[]),
     ...['plane','garden'].map(async id=>{
-      const t=await image(id+'.png')
+      const t=await atlas(id)
       t.anisotropy=2
       t.wrapS=t.wrapT=T.ClampToEdgeWrapping
       mat[id]=foliage(t,id==='plane')

@@ -1,3 +1,4 @@
+import {priorityStop,prioritySurvey} from './priority.js'
 import {observedYield,observedRamp} from './streetscape-turn-paint.js'
 import {observedPointers} from './streetscape-pointers.js'
 import {controlCentre} from './streetscape-control-line.js'
@@ -151,6 +152,7 @@ function ring(g,pts){
   for(let i=1;i<pts.length;i++)g.lineTo(...pts[i])
   g.closePath()
 }
+export {letters as roadLetters}
 function letters(g,msg,col,x,y,w,h){
   g.save()
   g.translate(x,y)
@@ -612,6 +614,7 @@ function crossing(g,p,w){
 }
 
 function busBay(g,q,w){
+  if(priorityStop(q))return
   if(q.road.half<3.71||q.road.flags&80||q.road.k===9||q.school&&!q.marked)return
   const {road,tx,tz,nx,nz}=q
   const a=(q.x-road.ax)*road.tx+(q.z-road.az)*road.tz
@@ -682,7 +685,7 @@ function priorityLanes(g,b,posts,stops,nodes,arms){
     const q=verge(b,p)
     if(!q||q.road.flags&80)continue
     const {road,tx,tz}=q
-    if(edenRoad(road.id)||road.lanes<(road.flags&1?2:3)||road.speed>70)continue
+    if(prioritySurvey(road.r)||edenRoad(road.id)||road.lanes<(road.flags&1?2:3)||road.speed>70)continue
     const t=(q.x-road.ax)*road.tx+(q.z-road.az)*road.tz
     const u=road.ax+road.tx*t,v=road.az+road.tz*t
     const message=plate.code==='RG 35'?'BUS':plate.note.includes('T2')?'T2':'T3'
