@@ -1,4 +1,5 @@
 import {nativeRoofs} from './architecture-native.js'
+import {stackCover} from './architecture-stack-covers.js'
 import {continuousRoof} from './architecture-stack-survey.js'
 import {fitLeaf} from './architecture-lintels.js'
 import {appearanceFor} from './architecture-appearance.js'
@@ -213,6 +214,17 @@ function steelFlue(b,h,salt){
   b.disc(0,h,0,.074,0x7c837f,'metal',sides)
 }
 
+// Resolve only the silhouette visible from above. A narrow return with
+// no recognisable crossbars receives no aerial head or invented pot.
+function mast(b,x,y,z,h,angle){
+  b.at(x,y,z,-(angle??0)*Math.PI/180,()=>{
+    b.pipe([0,0,0],[0,h,0],.037,0x858986,'metal',.024,6)
+    if(angle==null||b.level)return
+    b.box(0,h-.089,0,1.62,.034,.033,0x787d7b,'metal')
+    for(let j=0;j<7;j++)b.box(.254*(j-3),h-.065,0,.021,.022,.803-.064*j,0x7c807d,'metal')
+  })
+}
+
 function chimney(b,m,lines,skin,p,dormers){
   const measured=m.r[13]
   if(!skin.style||p.shed||p.modern&&!measured)return
@@ -232,24 +244,29 @@ function chimney(b,m,lines,skin,p,dormers){
     const side=skin.distance(x,z)
     if(Math.abs(side)<.879||!measured&&side<0)return
   }
+  const cover=stackCover(m,x,z)
+  const kind=cover?.kind
+  if(kind==='clear')return
   const base=skin(x,z)
   const rise=measured?measured[5]*.1:Math.min(skin.peak+1.087-base,1.733)
   const bottom=base-.794,top=base+rise
   const h=top-bottom
   const brick=seed<.495,colour=brick?0x99563f:0xbab5a2
-  const flue=p.modern||!p.old&&!p.brick&&seed>.38
+  const pin=kind==='pin'||kind==='aerial'
+  const flue=kind?kind==='flue':p.modern||!p.old&&!p.brick&&seed>.38
   if(b.level===2){
-    const w=flue?.272:.843,d=flue?.272:.651
-    b.at(x,bottom,z,Math.atan2(-s,c),()=>b.box(0,h*.5,0,w,h,d,flue?0x727977:colour,'paint',.548))
+    const w=pin?.081:flue?.272:.843,d=pin?.081:flue?.272:.651
+    b.at(x,bottom,z,Math.atan2(-s,c),()=>b.box(0,h*.5,0,w,h,d,pin||flue?0x727977:colour,'paint',.548))
     return
   }
+  if(pin)return mast(b,x,bottom,z,h,cover.angle)
   const salt=p.salt??(hash(x,z,p.id)&1023)
   boot(b,skin,x,z,c,s,flue)
   b.at(x,bottom,z,Math.atan2(-s,c),()=>{
     if(flue)return steelFlue(b,h,salt)
     // The sampled height includes the terminal. Set the crown below
     // it, preserving enough clear masonry above the high-side apron.
-    const pots=seed<.293?2:1
+    const pots=kind==='twin'||!kind&&seed<.293?2:1
     const clay=Math.min(.213+(salt%17)*.01,rise*.251)
     const crown=measured?h-clay:h
     const shaft=crown-.177
@@ -258,7 +275,7 @@ function chimney(b,m,lines,skin,p,dormers){
     b.box(0,shaft*.5,0,.843,shaft,.651,casing,brick?'homeBrick':'plaster',.29)
     stackHead(b,crown,casing,brick,salt)
     for(let j=0;j<pots;j++)clayPot(b,.352*(j-(pots-1)*.5),crown,clay,salt+j)
-    if(seed<.17&&b.level===0){
+    if(!kind&&seed<.17&&b.level===0){
       for(const dy of [.391,.629])b.box(.467,crown-dy,.016,.106,.043,.077,0x5a5c58)
       b.pipe([.503,crown-.714,.016],[.503,h+1.92,.016],.018,0x838b8b,'metal',.014,5,false)
       b.box(.503,h+1.81,0,.029,.037,1.817,0x767c7c)

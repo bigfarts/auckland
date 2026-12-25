@@ -4,6 +4,7 @@
 // its older, quantised counterpart have exactly the same elevation.
 import {nearSegment,noise,pathBounds,within} from './world.js'
 import {dwelling,housePeriod} from './architecture-front.js'
+import {stackCover} from './architecture-stack-covers.js'
 import {attachedCandidate} from './architecture-attached.js'
 import {landmark} from './architecture-landmarks.js'
 import {terrace} from './architecture-terraces.js'
@@ -41,11 +42,14 @@ function candidates(sheet){
         }
         if(edge)continue
         const period=housePeriod(null,m),seed=noise(m.x,m.z,m.id+82)
-        const flue=period==='modern'||period==='terrace'||
+        const kind=stackCover(m,sheet.x+u*.1,sheet.z+v*.1)?.kind
+        if(kind==='clear')continue
+        const pin=kind==='pin'||kind==='aerial'
+        const flue=kind?kind==='flue':period==='modern'||period==='terrace'||
           seed>.38&&period!=='villa'&&period!=='bungalow'&&period!=='brick'
-        paint=flue?0x727977:seed<.495?0x99563f:0xbab5a2
-        w=flue?.272:.843
-        d=flue?.272:.651
+        paint=pin||flue?0x727977:seed<.495?0x99563f:0xbab5a2
+        w=pin?.081:flue?.272:.843
+        d=pin?.081:flue?.272:.651
       }else if(w*d>=7.7||h>=2.24)continue // Already part of the main envelope.
       const key=code(i,j)
       let height=r[4]

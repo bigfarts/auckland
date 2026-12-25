@@ -3,7 +3,8 @@
 // or not it looks like masonry, and never apply a check to another roof.
 import {clearRoofs} from './architecture-stack-data.js'
 import {extraRoofs} from './architecture-stack-extra.js'
-import {pitchStamp} from './architecture-hips.js'
+import {stackStamp} from './architecture-stack-covers.js'
+export {stackStamp}
 
 const sheets=new WeakMap()
 export function stackRecords(s){
@@ -20,13 +21,6 @@ export function stackRecords(s){
   }
   sheets.set(s,page)
   return page
-}
-
-export function stackStamp(m,x,z){
-  let h=pitchStamp(m.r)
-  for(const v of [m.id,Math.round((x-m.s.x)*100),Math.round((z-m.s.z)*100)])
-    h=Math.imul(h^v,16777619)
-  return h>>>0
 }
 
 export function continuousRoof(m,x,z){
