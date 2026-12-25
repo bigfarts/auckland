@@ -1,7 +1,7 @@
 // The street side alternates white panel pairs and sliding glass behind
 // red-brown louvres. The lift cores on the other side have full-height
 // translucent glazing. Reference photographs and limits in northbridge.md.
-import {facade,roomUV} from './architecture-survey-wall.js'
+import {facade,apartmentUV} from './architecture-survey-wall.js'
 
 const pale=0xd8d8d3,black=0x33373c,iron=0x272a2d,glass=0x9ab5be,red=0x86483c
 const lit=0x363f44
@@ -19,7 +19,7 @@ function glassDoor(w,l,r,y,h,sill,head,seed,depth,count){
     return
   }
   w.window(l,r,y,head,{sill,top:h,depth,insert(a,d,g,t,z){
-    const uv=roomUV(seed,d-a,t-g,w.p)
+    const uv=apartmentUV(seed,d-a,t-g,count)
     w.b.face('urbanGlass',lit,w.pos(a,g,z),w.pos(d,g,z),w.pos(d,t,z),w.pos(a,t,z),
       uv,[.656,.656,.917,.917])
     if(w.b.level===2)return

@@ -2,8 +2,8 @@
 
 On 38 shared drives, residential land remained green where the aerial
 shows continuous hard surface beside an existing mapped alignment.
-There are 43 measured strips by 121 building plans on 30 sheets. They
-cover 1,101 m², including about 929 m² beyond existing approach and
+There are 44 measured strips by 121 building plans on 30 sheets. They
+cover 1,182 m², including about 992 m² beyond existing approach and
 route widths. Several plans can share one site.
 
 The [review list](drive-courts.json) gives way IDs by sheet. A positive
@@ -38,10 +38,16 @@ terrain without adding a vehicle route, parking space or kerb cut.
    strip. On each side, try outer offsets of 2.30–3.55 m from the centre
    in 25 cm increments. Split on shadows, green, other strong colour or
    surface returns beyond −15 to +21.9 cm of laser ground. Leave over 3 m
-   before a turn or endpoint. Require 9 m of continuous, mostly bright
+   before a turn or endpoint for the full-width section. Require 9 m
+   of continuous, mostly bright
    neutral paving, plane grade at most 14% and cross-slope below 7.3%.
    Keep the run with the greatest additional area. A failed held-out
    check vetoes it. No second attempt uses those cells.
+   At 16 ends an additional wedge reaches toward the mapped drive on
+   clear, low ground, with at least two edge observations outside it.
+   The inner edge stops at least 1.5 m short of the segment endpoint.
+   The exact taper is an estimate. Intersect each control joint with
+   the actual edges, including the two slanted ends.
 3. Check the full central lane for dividers or a material change and
    recheck the rounded polygon. At Patons Road, way 1012638118, a raised
    band in the source trace rules out extending the adjacent strip.
@@ -51,19 +57,24 @@ terrain without adding a vehicle route, parking space or kerb cut.
    [replacement terraces](rebuilt-courts.md). Require roof-height returns
    above 1.97 m on at least 80% of the grid centres in every adjacent
    dwelling plan. Require at least 6 m² and 56% newly covered surface after
-   subtracting existing approaches.
-4. Inspect the surviving 48 sides against the aerial and
+   subtracting existing approaches. A drive with homes on only one side
+   can bind both shoulders if they face each other over at least 8 m and
+   both pass the physical checks. This includes the lane serving 2 Cawley
+   Street and 193 Main Highway.
+4. Inspect the surviving 49 sides against the aerial and
    [trace both directions](register-rebuilt-courts.mjs) through the
    viewer's actual floor and obstacle queries. Reject four with local
-   grades above 20% and one with an uncertain material boundary at
-   Admiralty Rise. The 43 retained shapes passed 22,162 terrain probes
-   and 13,226 walking samples with at most 1.52 cm vertical change
+   grades above 20% on the initial rectangular grid and one with an
+   uncertain material boundary at Admiralty Rise. A different sampling
+   direction on the tapered grid would miss the grade limit at Boundary
+   Road, so the initial rejection stands. The 44 retained shapes passed
+   32,729 terrain probes and 14,512 walking samples with at most 1.52 cm vertical change
    between successive walking points. This tests the visible part of
    each strip. It does not verify access beyond the strip.
-5. Of 3,063 aerial and 1,093 laser centres inside the final polygons,
-   608 and 227 were withheld during fitting respectively. Of those, 596
-   aerial cells were both bright and neutral. The other 12 were neutral
-   and a little darker. All 227 laser cells were within the ground limits.
+5. Of 3,287 aerial and 1,176 laser centres inside the final polygons,
+   654 and 241 were withheld during fitting respectively. Of those, 640
+   aerial cells were both bright and neutral. The other 14 were neutral
+   and a little darker. All 241 laser cells were within the ground limits.
    These are spatial checks on the same acquisitions used in selection.
    Partial tree cover, standing vehicles and uncertain grades still
    leave many drives unmeasured.

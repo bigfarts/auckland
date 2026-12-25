@@ -1,3 +1,4 @@
+import {sentinel} from './architecture-takapuna-plan.js'
 import {gardens} from './architecture-kowhai-plan.js'
 // A historical page can contain the old mass even when the current
 // walking sheet has a different outline, building class or fitted roof.
@@ -82,6 +83,7 @@ export function surveyBuildings(i,j,rows){
   applyIdentities(i,j,rows,true)
   lowerWings(i,j,rows,true)
   siloDirect(i,j,rows)
+  if(i===1&&j===-7)sentinel.replaceSky(rows)
   if(i===0&&j===-2)replaceDaldy(rows)
   return rows
 }
@@ -161,6 +163,7 @@ export function registeredBuildings(i,j,p,n,size,prior){
     }
     if(i===10&&j===15)return applyRanges(schoolSpans,i,j,p,n,size,groups,true,true)
     if(i===-1&&j===0)return applyRanges(domusSpans,i,j,p,n,size,groups,true,true)
+    if(i===1&&j===-7)return applyRanges(sentinel.spans,i,j,p,n,size,groups,true,true)
     if(i===1&&j===-6)return applyRanges(loxley.spans,i,j,p,n,size,groups,true,true)
     if(i===0&&j===-6){
       const village=applyRanges(northbridge.spans,i,j,p,n,size,groups,true,true)

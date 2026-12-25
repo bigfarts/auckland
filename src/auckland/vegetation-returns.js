@@ -29,6 +29,11 @@ export const shadePeaks=[
 ]
 
 const spikes=[
+  // Northcroft Street, 1_-7. The eight apparent ground roots fall
+  // inside the parking structure, including a pool coping and pergola.
+  // See takapuna.md for the actual raised beds over the garage.
+  [2035,-7455,42],[2037,-7447,55],[2009,-7434,74],[2022,-7434,64],
+  [2042,-7434,237],[2030,-7429,52],[2009,-7423,58],[2012,-7415,74],
   // Manurewa Central, BB32_1000_1327. Each short registered peak sits
   // on a classroom, a covered walk or one of the fabric shades. See
   // the individual checks and retained trees in manurewa-central.md.
@@ -96,7 +101,8 @@ for(const [x,z,h,dx=0,dz=0] of spikes.concat(parkPeaks,constructionPeaks,shadePe
 export function falsePeak(t){
   if(t.tagged||t.reference||t.inferred)return false
   if(t.h>=1.99&&t.h<2.81&&roofs.get(cell(t.x,t.z))===Math.round(t.h*5))return true
-  return (t.h>=9||t.x>=12612&&t.x<12689&&t.z>=18326&&t.z<18397||
+  return (t.h>=9||t.x>=2035&&t.x<2036&&t.z>=-7455&&t.z< -7454||
+      t.x>=12612&&t.x<12689&&t.z>=18326&&t.z<18397||
       t.x>=2492&&t.x<2560&&t.z>=6826&&t.z<6863)&&
     (heights.get(cell(t.x,t.z))===Math.round(t.h*5)||conductorPeak(t))
 }

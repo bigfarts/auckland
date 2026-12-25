@@ -1,7 +1,7 @@
 // Tennyson Avenue. Two independent ground plans joined only above
 // the court. All vertical coordinates in this file are NZVD2016.
 import {frame} from './architecture-frame.js'
-import {facade,roomUV} from './architecture-survey-wall.js'
+import {facade,roomUV,apartmentUV} from './architecture-survey-wall.js'
 import {loxley} from './architecture-loxley-plan.js'
 import {loxleyRoof} from './architecture-loxley-roof.js'
 import {loxleyGarden} from './architecture-loxley-grounds.js'
@@ -29,7 +29,7 @@ function guard(w,l,r,y,offset=.027){
 
 // Full-height sliders set behind a framed loggia. Rooms stay at the
 // glass plane. Inset jambs, soffits and the guard take the full depth.
-function light(w,l,r,y,h,seed,depth=.148,n=3,bottom=.107,head=2.66){
+function light(w,l,r,y,h,seed,depth=.148,n=3,bottom=.107,head=2.66,parking=false){
   const sill=y+bottom,top=Math.min(h-.061,y+head)
   if(w.far&&depth<.28){
     w.fill(l,r,y,sill)
@@ -40,7 +40,7 @@ function light(w,l,r,y,h,seed,depth=.148,n=3,bottom=.107,head=2.66){
   w.window(l,r,y,top,{sill,top:h,depth,insert(a,c,g,t,z){
     if(w.far)return w.fill(a,c,g,t,z,0x373b3d,'paint')
     w.b.face('urbanGlass',0x303237,w.pos(a,g,z),w.pos(c,g,z),w.pos(c,t,z),w.pos(a,t,z),
-      roomUV(seed,c-a,t-g,w.p),[.69,.69,.921,.921])
+      parking?roomUV(seed,c-a,t-g,w.p):apartmentUV(seed,c-a,t-g,n),[.69,.69,.921,.921])
     for(let i=0;i<=n;i++){
       const u=a+(c-a)*i/n
       w.fill(Math.max(a,u-.041),Math.min(c,u+.041),g,t,z+.043,iron,'paint')
@@ -174,7 +174,7 @@ function parking(b,f,u){
       // A shorter opening with its own guard is visible beyond the
       // parking aperture in the downhill view from Tennyson Avenue.
       w.fill(0,2.94,base,u.base)
-      light(w,2.94,6.17,base,u.base,29,.394,3,11.91-base,14.38-base)
+      light(w,2.94,6.17,base,u.base,29,.394,3,11.91-base,14.38-base,true)
       w.fill(6.17,W,base,u.base)
       guard(w,2.94,6.17,11.87)
     }else if(u.parent||i!==2&&i!==5)w.fill(0,W,base,u.base)

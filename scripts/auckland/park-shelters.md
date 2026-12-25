@@ -71,6 +71,54 @@ These errors describe the sloping sheet only.
   Heights use the 2024 evidence. The tuft was taller in the 2020
   photos. Exact plant identities and individual roots are inferred.
 
+## Check other roofs for repeating gaps
+
+Use local Auckland 2024 classified point clouds with NumPy, SciPy and
+laspy with lazrs. The audit accepts one or more original LAZ files,
+retains GPS times only in memory, and prints one JSON line per tile.
+It does not edit the viewer or fetch data.
+
+```sh
+python3 scripts/auckland/shelter-pulses.py --self-test
+python3 scripts/auckland/shelter-pulses.py /path/to/BA31_3533.laz
+```
+
+1. Match consecutive echoes of one beam by exact GPS time, channel
+   and source. Require a building return and another 1.7 to 4.7 m
+   beneath. Group nearby level areas on a 0.4 m grid. Discard sparse,
+   narrow and inconsistent lower planes.
+2. A ground-only return can pass between two members. Project its
+   position upward, using the gradient of a nearby split beam from
+   the same source and channel at a similar time. Restrict this
+   comparison to the neighbourhood of the paired hits.
+3. On the source with the most balanced samples, find the transverse
+   spatial frequency where the difference between upper and ground
+   patterns is strongest. Test exactly that pitch, normal and phase on
+   every other usable source. Each must show opposite patterns and a
+   consistent contrast. The cells and height selection use all the
+   scans. Only the repeat is checked on separate sources.
+4. Each `swaths` row gives split and clear counts, each pattern's
+   amplitude, phase difference in degrees, projected contrast and
+   contrast divided by the estimated spread of the mean difference.
+   Neighbouring returns are correlated. The last quantity ranks
+   candidates and does not assign a probability to any observation.
+
+An eight-tile check used BA31_2735, BA31_2832, BA31_3533, BA31_3631,
+BA31_3632, BA32_3007, BB32_0630 and BB32_0632. It yielded 230 level
+patches, 104 with enough returns on separate sources, and five with
+a repeat. The first return at the Te Atatū shelter had a fitted pitch
+of 0.584 m, against the earlier 0.588 m measurement on the registered
+axes. The projected gaps differ in phase from the upper pattern by
+174° and 177°. The full-tile replay uses consecutive returns and a
+padded cell grid. Its selected neighbourhood around this structure
+is 21.6 m² with 168 of 196 lower echoes aligned near 22.081 m.
+This is a second extraction of the same laser survey.
+
+A repeated pattern can also occur beneath glazing. Independently
+check an aerial or street view, side returns and the ground before
+suggesting a profile change. The audit makes no inference about
+whether a person can pass underneath.
+
 ## Checks
 
 Run `node test/park-shelters.mjs` for the ring and public path guards,

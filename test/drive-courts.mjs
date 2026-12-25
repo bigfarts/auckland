@@ -16,7 +16,7 @@ import pages from '../src/auckland/streetscape-drive-court-data.js'
 const manifest=JSON.parse(readFileSync(new URL('../scripts/auckland/drive-courts.json',import.meta.url)))
 const {area,world,get}=district()
 const owners=new Set()
-let ways=0,parts=0,seams=0,worst=0
+let ways=0,parts=0,seams=0,worst=0,tapers=0
 function probe(){
   return {
     save(){},restore(){},closePath(){},setLineDash(){},
@@ -48,6 +48,12 @@ for(const [key,page] of Object.entries(pages)){
     for(const [j,q] of active.entries()){
       const {p}=q,x=q.x+s.x,z=q.z+s.z
       assert.deepEqual(p,quads[j].map(v=>v*.1))
+      assert(q.joints.lines.every(Number.isFinite))
+      const dx=p[2]-p[0],dz=p[3]-p[1],length=Math.hypot(dx,dz)
+      for(const i of [0,2]){
+        const k=6-i,shift=((p[k]-p[i])*dx+(p[k+1]-p[i+1])*dz)/length
+        if(Math.abs(shift)>.2)tapers++
+      }
       assert.equal(tone,'rgb(41,219,'+(q.chip?18:8)+')')
       area(x,z,174)
       const b=new District(world,x-30,z-30,60,0,1)
@@ -60,7 +66,7 @@ for(const [key,page] of Object.entries(pages)){
       for(const [a,b,c,d] of hit[1]){
         const error=Math.sqrt(Math.min(...joints.map(line=>
           Math.min(nearSegment(a,b,...line),nearSegment(c,d,...line)))))
-        assert(error<.075,way+' joint error '+error)
+        assert(error<.001,way+' joint error '+error)
         worst=Math.max(worst,error)
         seams++
       }
@@ -85,7 +91,7 @@ for(const [key,page] of Object.entries(pages)){
     ways++
   }
 }
-assert.deepEqual([ways,parts,owners.size,Object.keys(pages).length],[38,43,121,30])
+assert.deepEqual([ways,parts,owners.size,Object.keys(pages).length,tapers],[38,44,121,30,16])
 // This neighbouring lane has a prominent divider in the centre of the
 // source trace. Leave the measured terrace sites to their own layer.
 for(const [key,way] of [['12_3',1012638118],['-8_0',1424760524]]){
@@ -93,4 +99,7 @@ for(const [key,way] of [['12_3',1012638118],['-8_0',1424760524]]){
   assert(s.r.some(r=>r[0]===way))
   assert(!driveCourts(s).some(q=>q.way===way))
 }
-console.log({ways,parts,plans:owners.size,seams,worst})
+const paired=driveCourts(get('4_4')).filter(q=>q.way===303402019)
+assert.equal(paired.length,2)
+assert.equal(paired[0].id,paired[1].id)
+console.log({ways,parts,plans:owners.size,tapers,seams,worst})

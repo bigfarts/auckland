@@ -5,5 +5,6 @@ import {bandPages as crossing,bandSpans as crossSpans} from './architecture-cros
 import {bandPages as detached,bandSpans as detachedSpans} from './architecture-frontage-data.js'
 import {bandPages as verandas,bandSpans as verandaSpans} from './architecture-veranda-data.js'
 import {bandPages as covered,bandSpans as coveredSpans} from './architecture-covered-row-data.js'
-export const bandPages={...straight,...crossing,...detached,...verandas,...covered}
-export const bandSpans={...spans,...crossSpans,...detachedSpans,...verandaSpans,...coveredSpans}
+import {bandPages as patio,bandSpans as patioSpans} from './architecture-patio-pitch.js'
+export const bandPages={...straight,...crossing,...detached,...verandas,...covered,...patio}
+export const bandSpans={...spans,...crossSpans,...detachedSpans,...verandaSpans,...coveredSpans,...patioSpans}

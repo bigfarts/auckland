@@ -568,7 +568,7 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
       // Reserve the same clear entrance below the span. Suppressing a
       // balcony over bare ground must not generate a new porch and posts.
       if(projection&&result.steps)result.steps.covered=true
-      const outdoor=projection&&!lowReturns(b,p.clearSpans,x,y,spanDeck)
+      const outdoor=projection&&!p.clearApron&&!lowReturns(b,p.clearSpans,x,y,spanDeck)
       if(outdoor)decks.push({x,y,width:spanDeck})
       for(const [k,q] of centres.entries()){
         let {t:u,w:span,seed}=q
@@ -897,6 +897,7 @@ function surveyedResidence(b,m,group,layout,p,lines,low){
     const p=ledges?{...house,ledges}:observed&&sideFinish(observed,e,house)?.wall||house
     const coat=samples?panelPaint(samples,e,p):p
     const {w,cx,cz,nx,nz,pieces}=e
+    const clear=group.sections.clearAprons?.includes(index)
     const heights=pieces.map(d=>edgeLevel(d,d.tier)-low)
     const eave=Math.min(...heights)
     const main=e.x===front?.x&&e.z===front?.z
@@ -924,7 +925,8 @@ function surveyedResidence(b,m,group,layout,p,lines,low){
         if(fitted)return
       }
       const run=main&&layout.door&&!steps?{...layout,door:null}:layout
-      const plan=full?openingPlan(b,e,p,run,grade,level,high,rows,main,street,main?steps:null,party,true):null
+      const layoutWall=clear?{...p,clearApron:true}:p
+      const plan=full?openingPlan(b,e,layoutWall,run,grade,level,high,rows,main,street,main?steps:null,party,true):null
       foundation(b,p,band,-w*.5,w*.5,bottom,grade,plan,party==null?high:null)
       wall(b,e,coat,-w*.5,w*.5,bottom,high,street,false,plan?.cuts)
       if(!plan)return

@@ -1,6 +1,6 @@
 // Retain only the evidence matched to this exact prior envelope. Street
 // and AKV2 pages are independent requests and each validates its own data.
-import {placement} from './architecture-placement.js'
+import {appearanceOrigin} from './architecture-placement.js'
 import {cellPages} from './architecture-cell-data.js'
 import {opposedPages} from './architecture-opposed-data.js'
 import {connectedPages} from './architecture-connected-data.js'
@@ -45,7 +45,7 @@ export function monoRoofs(i,j){
 // on reclassified or remeasured houses. Geometry uses the live row.
 const originalShells=new WeakMap()
 export function facadeModel(m){
-  const record=placement(m.r)
+  const record=appearanceOrigin(m.r)
   if(record)return {...m,...record.bounds,r:record.r}
   const r=originalShells.get(m.r)
   return r?{...m,r}:m

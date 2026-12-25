@@ -1,3 +1,5 @@
+import {domainPaint} from './streetscape-domain-apron.js'
+import {sentinel} from './architecture-takapuna-plan.js'
 import {gardens} from './architecture-kowhai-plan.js'
 import {villagePaint} from './architecture-village-drive.js'
 import {bankPaint} from './architecture-landing-office.js'
@@ -45,7 +47,8 @@ export function roadPage(raw,n,integrated=false){
   const s=unpackSheet(raw,integrated)
   const {areas,aisles,sites:lots,cuts}=parkingSurface(s)
   const yards=landingAprons(s,tankYards(s,siloYards(s,lots)))
-  const lane=gardens.aprons(s,northbridge.aprons(s,loxley.aprons(s,domusAprons(s,yards))))
+  const village=gardens.aprons(s,northbridge.aprons(s,loxley.aprons(s,domusAprons(s,yards))))
+  const lane=sentinel.aprons(s,village)
   const depots=depotAprons(mahunga,s,awateaAprons(s,nathanAprons(s,lane)))
   const sites=depotAprons(kawana,s,depotAprons(mill,s,depots))
   if(!s.r.length&&!s.c.length&&!s.b.length&&!areas.length&&!sites.length)return null
@@ -107,6 +110,7 @@ export function roadPage(raw,n,integrated=false){
     }
     bayDividers(g,bays,'#ffed00',.128)
   }
+  if(s.i===21&&s.j===-6)domainPaint(g,{roadWhite:'#ffed00',tar:'#d70000'},null,0,s)
   courtPaint(g,s,true)
   ridgePaving(g,s,true)
   const roads=[],pavedPaths=[]

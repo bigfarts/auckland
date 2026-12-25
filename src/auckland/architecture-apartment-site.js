@@ -34,8 +34,18 @@ export function apartmentSite(site){
     })
     u.approach={pads,stalls:[]}
   }
-  site.spans=[...counts,...former.map(row=>[...row.at(-1),null])]
-  for(const [index,u] of units.entries())site.spans[2+index][3]=JSON.parse(u.record)
+  // A tall block already has a direct skyline row. In that case only
+  // the displaced low buildings have packed triangles to retire.
+  site.spans=[...counts,...former.filter(row=>row.at(-1)).map(row=>[...row.at(-1),null])]
+  if(site.sky){
+    site.replaceSky=rows=>{
+      const [hash,id,signature]=site.sky
+      if(inventory(rows)!==hash||rows.some(r=>units.some(u=>u.id===r[0])))return
+      const k=rows.findIndex(r=>r[0]===id)
+      if(k<0||apartmentStamp(rows[k])!==signature)return
+      rows.splice(k,1,...units.map(u=>JSON.parse(u.record)))
+    }
+  }else for(const [index,u] of units.entries())site.spans[2+index][3]=JSON.parse(u.record)
   site.point=point
   const lookup=new Map(units.map(u=>[u.id,u]))
   site.unit=r=>{
@@ -44,9 +54,10 @@ export function apartmentSite(site){
   }
   site.aprons=(sheet,sites)=>sheet.i===i&&sheet.j===j&&
     units.every(u=>sheet.b?.some(r=>site.unit(r)===u))?sites.concat(aprons):sites
-  site.replace=({b,r})=>{
+  site.replace=({b,r,a})=>{
     if(!r||inventory(b)!==stamp||b.some(row=>lookup.has(row[0])))return
     if(routes.some(([id,h])=>!r.some(q=>q[0]===id&&laneStamp(q)===h)))return
+    if(site.surfaces?.some(([kind,h])=>!a?.some(q=>q[0]===kind&&apartmentStamp(q)===h)))return
     const slots=[]
     for(const [id,d,...digests] of former){
       const k=b.findIndex(row=>row[0]===id),row=b[k]

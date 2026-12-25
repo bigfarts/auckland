@@ -1,3 +1,4 @@
+import {sentinelTower} from './architecture-sentinel.js'
 import {parkingBay,bayWall} from './architecture-open-bays.js'
 import {bayRoof} from './architecture-parking-cover.js'
 import {supportedEnvelope,packedSupports} from './architecture-support.js'
@@ -270,6 +271,7 @@ function building(b,s,r){
   if(daldyOffice(b,r))return
   if(nathanResidences(b,r))return
   if(domusApartments(b,r))return
+  if(sentinelTower(b,r))return
   if(loxleyApartments(b,r))return
   if(northbridgeApartments(b,r)||gardenBuildings(b,r))return
   if(koAwatea(b,r))return

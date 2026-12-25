@@ -20,6 +20,19 @@ const framed={top:1.31,jamb:.084,clearance:.089,edge:0x292e2e,
 // supplies a heading toward the street, not an inferred kerb location.
 // Additional strips and fence runs share that frame and may turn corners.
 const surveys=new Map([
+  // Direct returns reach the patio floor under the transparent banks.
+  // The vehicle and pedestrian approaches share a single open apron.
+  [4100745,{
+    sheet:[11,11],stamp:3915019879,road:282597417,links:[[282597417,3533251036]],
+    threshold:[-.911,-17.216],wing:[3.199,-15.749],gate:[2.68,-20.64],
+    crossing:[2.71,-20.61,2.71,-26.33,2.849,concrete,3.691],
+    drives:[[3.22,-15.739,3.22,-20.612,3.092,aggregate]],
+    side:[[-.517,-17.211,-.517,-19.94,.653,aggregate],
+      [6.654,2.23,6.654,-20.611,.514,aggregate]],
+    walk:[[-.74,-18.94,.465],[.33,-19.51,.465]],turf:true,
+    patio:[[-6.17,1.639,6.159,1.639,3.457,aggregate],
+      [-1.495,-2.705,1.488,-2.705,.907,aggregate]]
+  }],
   // The pedestrian and vehicle routes share one uninterrupted court.
   // An L of flush dark palings stops beside the open approach. The
   // public walk and the projection of the entrance must still agree.
@@ -596,6 +609,7 @@ export function surveyedYard(world,m,f){
   // A court can be visible without a clear view of the actual door.
   // Require the existing entrance to line up. Never assign a new one.
   if(q.threshold&&(!onWall(f.door,q.threshold)||(q.bay?!onWall(f.garage,q.bay):f.garage)))return
+  if(q.wing&&!onWall(f.wing?.garage,q.wing))return
   if(q.links&&q.links.some(([id,stamp])=>{
     const r=m.s.r?.find(r=>r[0]===id)
     return !r||laneStamp(r)!==stamp

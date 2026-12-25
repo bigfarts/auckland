@@ -1,5 +1,6 @@
 // Geometry and wall observations are joined by survey ID and exact plan.
 // A sheet can acquire newer surveys independently of its skyline packet.
+import {rememberFinish} from './architecture-placement.js'
 import {storeySurvey,applyStoreys} from './architecture-stepped-plan.js'
 import {sectionData} from './architecture-section-data.js'
 import {bandPages} from './architecture-band-index.js'
@@ -102,7 +103,9 @@ export function applyBands(i,j,list){
   for(const q of page.plans){
     const r=q.r.slice()
     r[1]=r[1].slice()
-    list[source.get(q.id)]=r
+    const k=source.get(q.id)
+    if(q.retainFinish)rememberFinish(i,j,r,list[k])
+    list[k]=r
   }
   const retired=page.drop.map(([id])=>source.get(id)).sort((a,b)=>b-a)
   for(const at of retired)list.splice(at,1)

@@ -4,6 +4,7 @@
 // https://www.fivb.com/wp-content/uploads/2025/01/FIVB-Volleyball_Rules2025_2028-EN-v05.pdf
 // https://assets.fiba.basketball/image/upload/documents-corporate-fiba-official-rules-2024-v10a.pdf
 // School combination goals: https://www.stratasports.co.nz/product/primary-reversible-basketball-netball-tower/
+import {enclosureParts,buildEnclosure} from './streetscape-court-wire.js'
 import {greenShades,shadeFrame} from './streetscape-green-shades.js'
 import {groundAt} from './streetscape-height.js'
 import {basket} from './streetscape-plaza.js'
@@ -87,6 +88,7 @@ function endPlan(b,q,side){
 
 export function* courtKits(b,withBanks=false){
   for(const q of courts(b.region,b.cx,b.cz,b.size*.5+1.8)){
+    if(withBanks&&q.kind&TENNIS)yield* enclosureParts(b,q)
     if(q.kind&PAINT_ONLY)continue
     if(q.kind&(BASKET|NETBALL)){
       for(const side of q.kind&SINGLE?[1]:[-1,1]){
@@ -230,6 +232,7 @@ function greenBanks(b,q){
 
 export function sportsGrounds(b){
   for(const kit of courtKits(b,true)){
+    if(kit.enclosure){buildEnclosure(b,kit.enclosure,plateLift);continue}
     if(kit.cover){shadeFrame(b,kit.cover,plateLift);continue}
     if(kit.bank){greenBanks(b,kit.q);continue}
     if(kit.net){courtNet(b,kit);continue}

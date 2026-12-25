@@ -1,3 +1,4 @@
+import {sentinel} from './architecture-takapuna-plan.js'
 import {gardens} from './architecture-kowhai-plan.js'
 import {readLocal} from './local-survey.js'
 import {hosted,published} from './published.js'
@@ -302,6 +303,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   if(i===-12&&j===-10)registerRiverhead(objects)
   if(i===10&&j===15)registerRewa(objects)
   if(i===-1&&j===0)registerDomus(objects)
+  if(i===1&&j===-7)sentinel.replace(objects)
   if(i===1&&j===-6)loxley.replace(objects)
   if(i===0&&j===-6){
     northbridge.replace(objects)

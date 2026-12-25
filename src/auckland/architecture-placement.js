@@ -17,7 +17,20 @@ export function rememberPlacement(i,j,r,next){
   plans.set(r,{x,z,bounds,r:r.slice(),path:next,dx,dz,walls})
 }
 
+// A measured split or recess can move the centre without being a
+// translation. Recover the palette and its seed, never the original
+// perimeter for collision, translated observations or wall stations.
+export function rememberFinish(i,j,r,prior){
+  const bounds=pathBounds(prior[1],.1,i*1200,j*1200)
+  plans.set(r,{bounds,r:prior.slice(),path:r[1],finishOnly:true})
+}
+
 export function placement(r){
+  const q=appearanceOrigin(r)
+  if(!q?.finishOnly)return q
+}
+
+export function appearanceOrigin(r){
   const q=plans.get(r)
   if(q&&r[1]===q.path)return q
 }
@@ -37,7 +50,7 @@ export function translatedSource(r,s){
 }
 
 export function previousCentre(m){
-  return placement(m.r)?.bounds??m
+  return appearanceOrigin(m.r)?.bounds??m
 }
 
 // Use the original U and V at exactly the same precision as an unmodified

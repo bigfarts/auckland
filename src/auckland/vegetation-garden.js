@@ -13,6 +13,7 @@ import {domusPlants} from './architecture-domus-grounds.js'
 import {loxleyPlants} from './architecture-loxley-grounds.js'
 import {northbridgePlants} from './architecture-northbridge-grounds.js'
 import {kowhaiPlants} from './architecture-kowhai-grounds.js'
+import {sentinelPlants} from './architecture-sentinel-terrace.js'
 import {spanPlants} from './architecture-span-plan.js'
 import {awateaPlants} from './architecture-awatea-grounds.js'
 import {ridgeBeds} from './architecture-ridge-gardens.js'
@@ -70,6 +71,7 @@ export function gardenAccents(site,place){
   loxleyPlants(b,pot)
   northbridgePlants(b,pot)
   kowhaiPlants(b,pot)
+  sentinelPlants(b,pot)
   spanPlants(b,pot)
   awateaPlants(b,pot)
   kawanaPlants(b,pot)

@@ -175,6 +175,45 @@ def fit(span, image, dem, above):
             * 10
         ).astype(int)
 
+        # Some shoulders narrow visible distances beyond the broad
+        # slab. Lengthen only the inner edge. Require fresh ground in
+        # the wedge and corroborating boundary cells outside it.
+        for direction, station in [(-1, first), (1, last)]:
+            near_end = first if direction < 0 else length - last
+            limit = min((edge - 1.18) * 3.44, near_end - 1.52)
+            along = (t - station) * direction
+            ahead = (u - station) * direction
+            for reach in np.arange(5.5, 1.29, -0.2):
+                if reach > limit:
+                    continue
+                lip = edge - (edge - 1.18) * along / reach + 0.15
+                rim = edge - (edge - 1.18) * ahead / reach + 0.15
+                recent = (along >= 0) & (along < reach + 0.2)
+                grid = (ahead >= 0) & (ahead < reach + 0.2)
+                optical = recent & (a > -0.35) & (a < lip)
+                laser = grid & (w > -0.35) & (w < rim)
+                fresh = optical & (a > 1.435)
+                if (fresh & train).sum() < 2 or (laser & survey & (w > 1.435)).sum() < 1:
+                    continue
+                if not ok[optical & train].all() or not low[laser & survey].all():
+                    continue
+                if bright[optical & train].mean() < 0.85:
+                    continue
+                boundary = recent & (a >= lip) & (a < edge + 0.7)
+                bank = grid & (w >= rim) & (w < edge + 0.7)
+                evidence = (boundary & train & ~ok).sum() + (bank & survey & ~low).sum()
+                if evidence < 2 or not (fresh & ~train).any():
+                    break
+                if not ok[optical | (recent & (abs(a) < 1.435))].all():
+                    break
+                if not low[laser | (grid & (abs(w) < 1.435))].all():
+                    break
+                # Right-hand shoulders place their inner edge first.
+                corner = (3 if sign > 0 else 0) if direction < 0 else (2 if sign > 0 else 1)
+                point = np.array([station + direction * reach, sign * 1.18]) @ axes + origin
+                ring[corner] = np.rint(point * 10)
+                break
+
         def inside_ring(X, Z, res):
             cols, rows = cells(ring * 0.1, res)
             mask = np.isin(X + 2000 * Z, cols + 2000 * rows)
@@ -239,8 +278,20 @@ def clear(site, ring, above):
             if ident <= -100000000000 or not roof(rings[ident], above):
                 return
             owners.append(ident)
-    if owners:
-        return owners, {"area": shape.area, "additional": fresh}
+    return owners, {"area": shape.area, "additional": fresh}
+
+
+def paired(a, b):
+    # A drive can have a residence on only one side. Register both
+    # shoulders together if they face each other for at least 8 m.
+    p = np.reshape(a, (4, 2)) * 0.1
+    d = p[1] - p[0]
+    axis = d / np.linalg.norm(d)
+    left = p @ axis
+    right = (np.reshape(b, (4, 2)) * 0.1) @ axis
+    return (
+        min(left[1], left[2], right[1], right[2]) - max(left[0], left[3], right[0], right[3]) >= 8
+    )
 
 
 def measure(args, selected):
@@ -305,15 +356,21 @@ def main():
             prior = key
         owners = set()
         paving = []
-        for side, quad in measured[key][way].items():
-            result = clear(site, quad, above)
-            if result:
-                ids, areas = result
-                tally.update(areas)
-                tally.update(scores[key, side])
-                owners.update(ids)
-                paving.append(quad)
-                included[key].append(side)
+        shapes = measured[key][way]
+        cleared = {side: clear(site, quad, above) for side, quad in shapes.items()}
+        for side, result in cleared.items():
+            if not result:
+                continue
+            ids, areas = result
+            if not ids and not (
+                cleared.get(-side) and cleared[-side][0] and paired(shapes[side], shapes[-side])
+            ):
+                continue
+            tally.update(areas)
+            tally.update(scores[key, side])
+            owners.update(ids)
+            paving.append(shapes[side])
+            included[key].append(side)
         if paving:
             sites.append(
                 dict(sheet=key, street=str(way), way=way, owners=sorted(owners), paving=paving)

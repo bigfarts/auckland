@@ -1,3 +1,4 @@
+import {sentinel} from './architecture-takapuna-plan.js'
 import {gardens} from './architecture-kowhai-plan.js'
 // These elevations have their own door and approach plans. Use the
 // same complete signed record for the inspector and the lobby planner.
@@ -12,6 +13,7 @@ export function surveyedApartment(r,s){
     if(s.i===-1&&domusPlan(r)||s.i===2&&nathanPlan(r))return r[9]
     return
   }
+  if(s.i===1&&s.j===-7&&sentinel.unit(r))return r[9]
   if(s.j!==-6)return
   if(s.i===0&&(northbridge.unit(r)||gardens.unit(r)))return r[9]
   if(s.i===1){

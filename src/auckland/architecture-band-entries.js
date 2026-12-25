@@ -5,8 +5,36 @@ import {bandSurvey} from './architecture-band-plan.js'
 import {entryCourt} from './architecture-entry-courts.js'
 import {stairRun} from './architecture-steps.js'
 
+import {entryPositions} from './architecture-threshold.js'
+import {hasEntry} from './architecture-entrances.js'
+import {laneStamp} from './architecture-plan-stamp.js'
+
+// A measured approach can distinguish a projecting lobby from a wider
+// garage bay. The doors themselves remain estimates. Keep surveyed
+// thresholds and check both fits before moving either opening.
+function separateBay(world,m,lines,f,{lane,door,bay}){
+  const road=f.near?.road
+  if(!f.door||f.units||f.wing||f.court||f.service||f.slab||f.approach||
+     f.garage&&!f.garage.inferred||hasEntry(m)||road?.id!==lane[0]||!lane.includes(laneStamp(road.r),1))return
+  function fit([i,t,w],vehicle){
+    const e=lines[i]
+    if(!e||Math.abs(t)+w*.5+.224>e.w*.5)return
+    const {nx,nz}=e,x=e.cx+t*nz,z=e.cz-t*nx
+    const at={x,z,nx,nz,t,w,inferred:true}
+    const run=entryPositions(world,m,lines,e,vehicle?null:at,vehicle?at:null,f.period,f.neighbours)
+    const q=vehicle?run.garage:run.door
+    if(q&&e===run.front&&Math.abs(q.t-t)<.005&&q.w===w)return run
+  }
+  const main=fit(door,false),wing=fit(bay,true)
+  if(!main||!wing)return
+  wing.driveway=road.id
+  Object.assign(f,main,{wing})
+}
+
 export function tracedEntries(world,m,layout,lines){
   const group=bandSurvey(m.r)
+  const approach=group?.sections?.approach
+  if(approach)return separateBay(world,m,lines,layout,approach)
   if(!group?.trace?.length)return
   if(group.volumes){
     // The photograph rules out an entrance on the side wall. On a

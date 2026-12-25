@@ -50,14 +50,30 @@ function jointRun(r,p){
     const dx=line[i]*.05-x,dz=line[i+1]*.05-z
     const length=Math.hypot(dx,dz)
     if(length<.002)continue
-    const u=(p[0]+p[6])*.5-x,v=(p[1]+p[7])*.5-z
-    const a=(p[2]+p[4])*.5-x,b=(p[3]+p[5])*.5-z
-    const start=(dx*u+dz*v)/length,end=(dx*a+dz*b)/length
-    if(start>3&&end<length-3&&end-start>8.8&&
-      Math.abs(dx*v-dz*u)<length*2.5&&Math.abs(dx*b-dz*a)<length*2.5){
-      const phase=pitch*.516-prior-start
-      return {pitch,first:phase-Math.floor(phase/pitch)*pitch,length:end-start,
-        chip:driveBlue(way,r[4],false,finish)===18,
+    const project=j=>((p[j]-x)*dx+(p[j+1]-z)*dz)/length
+    const t=[project(0),project(2),project(4),project(6)]
+    const first=Math.min(t[0],t[3]),last=Math.max(t[1],t[2])
+    const inner=Math.max(t[0],t[3]),outer=Math.min(t[1],t[2])
+    if(first>1.4&&last<length-1.4&&inner>3&&outer<length-3&&outer-inner>8.8&&
+      [0,2,4,6].every(j=>Math.abs(dx*(p[j+1]-z)-dz*(p[j]-x))<length*3.7)){
+      // Intersect each existing transverse joint with both edges,
+      // including the slanted ends of a narrowing shoulder.
+      const lines=[]
+      const cut=(a,b,u)=>{
+        const v=(u-t[a])/(t[b]-t[a])
+        lines.push(p[2*a]*(1-v)+p[2*b]*v,p[2*a+1]*(1-v)+p[2*b+1]*v)
+      }
+      const phase=pitch*.516-prior-first
+      const offset=phase-Math.floor(phase/pitch)*pitch
+      for(let u=first+offset;u<last;u+=pitch){
+        if(u<t[0])cut(3,0,u)
+        else if(u>t[1])cut(1,2,u)
+        else cut(0,1,u)
+        if(u<t[3])cut(0,3,u)
+        else if(u>t[2])cut(2,1,u)
+        else cut(3,2,u)
+      }
+      return {lines,chip:driveBlue(way,r[4],false,finish)===18,
         mask:finish?.mask??'#00db00',far:finish?.far??'#008900'}
     }
     prior+=length

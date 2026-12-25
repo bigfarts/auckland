@@ -2,6 +2,22 @@ import {shade} from '../mesh.js'
 import {clamp} from './world.js'
 import {elevationUV} from './architecture-elevation.js'
 
+// Form 5 uses apartment curtains, furnishings and evening lights.
+// Its meeting rail is at x=.5. Keep it behind a measured mullion,
+// or just beside the clear opening in a single light.
+export function apartmentUV(seed,width,height,lights){
+  let salt=seed*97&511
+  // A larger key would add two synthetic side rails. Keep the
+  // actual pane divisions in the geometric frame.
+  while(salt*.618034%1>.57)salt++
+  const n=Math.max(1,lights),left=Math.ceil(n*.5)
+  const step=Math.min(width*.284/n,.433/left)
+  const x=5*512+.5+(n===1?.019:0)
+  const l=x-step*(n-left),r=x+step*left
+  const y=salt*128+.4545,v=Math.min(.368,height*.137)
+  return [l,y-v,r,y-v,r,y+v,l,y+v]
+}
+
 // The reveal, sash and meeting rail are modelled in metres. Sample
 // only the clear opening inside a furnished bay. Preserve its scale
 // on narrow or short lights instead of shrinking the room to fit.

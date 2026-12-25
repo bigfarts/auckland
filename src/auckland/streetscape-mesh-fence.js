@@ -23,19 +23,22 @@ export function meshFence(w,x,z,tx,tz,spec,height){
 export function meshSpan(b,e,a,c,h,sport){
   const distance=c-a
   if(distance<.179)return
-  const n=Math.ceil(distance/(sport?3.32:2.91))
+  const n=e.posts?e.posts.length-1:Math.ceil(distance/(sport?3.32:2.91))
   const steel=sport?0x24493e:0x777e7b
   const mesh=sport?0x1c4437:0x505950
   const grade=e.ground
   const id=b.level===2?'far':'metal'
   let u=a,y=grade(u)
   for(let i=0;i<=n;i++){
-    const v=a+distance*i/n,top=grade(v)
-    if(!b.level){
-      b.pipe([v,top-.132,0],[v,top+h+.074,0],.037,steel,id,.037,7)
-      b.pipe([v,top+h+.064,0],[v,top+h+.093,0],.046,steel,id,.04,7)
-      b.box(v,top+.014,0,.134,.116,.134,0x7f8178,'kerb')
-    }else b.box(v,top+h*.5,0,.07,h+.108,.07,steel,id)
+    const v=e.posts?e.posts[i]:a+distance*i/n,top=grade(v)
+    // Surveyed returns can meet the uprights of a perpendicular span.
+    if(!e.sharedEnds||i>0&&i<n){
+      if(!b.level){
+        b.pipe([v,top-.132,0],[v,top+h+.074,0],.037,steel,id,.037,7)
+        b.pipe([v,top+h+.064,0],[v,top+h+.093,0],.046,steel,id,.04,7)
+        b.box(v,top+.014,0,.134,.116,.134,0x7f8178,'kerb')
+      }else b.box(v,top+h*.5,0,.07,h+.108,.07,steel,id)
+    }
     if(i){
       const rail=sport?.043:.035
       if(b.level===2)b.face('far',steel,[u,y+h-.044,0],[v,top+h-.044,0],[v,top+h+.017,0],[u,y+h+.017,0])

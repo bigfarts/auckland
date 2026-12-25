@@ -1,3 +1,4 @@
+import {sentinel} from './architecture-takapuna-plan.js'
 import {gardens} from './architecture-kowhai-plan.js'
 import {officeCourt} from './architecture-landing-bays.js'
 import {measuredWalk} from './streetscape-entrance-walks.js'
@@ -1249,6 +1250,10 @@ function apronPlan(region,m){
   if(m.s.i===0&&m.s.j===-6){
     const site=gardens.unit(m.r)
     if(site)return site.approach
+  }
+  if(m.s.i===1&&m.s.j===-7){
+    const tower=sentinel.unit(m.r)
+    if(tower)return tower.approach
   }
   if(k===7)return awateaApproach(m.r)
   if(k===6&&(m.s.i===3&&m.s.j===8||m.s.i===-1&&m.s.j===-5)){

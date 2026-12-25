@@ -6,7 +6,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "auckland"))
-from drive_courts import fit, roof
+from drive_courts import fit, paired, roof
 
 image = np.full((140, 140, 3), 186, "u1")
 terrain = np.full((80, 80), 32.0)
@@ -42,3 +42,9 @@ ring = [22, 35, 22, 25, 31, 25, 31, 35]
 assert not roof(ring, heights)
 assert not roof(ring, terrain + 9999)
 assert roof(ring, heights + 4)
+
+# Pair only neighbouring sides in the same direction, away from a
+# staggered return or a separate length of the same mapped drive.
+q = [20, 40, 320, 40, 310, 20, 0, 20]
+assert paired(q, [60, -20, 220, -20, 210, -40, 70, -40])
+assert not paired(q, [260, -20, 450, -20, 430, -40, 290, -40])

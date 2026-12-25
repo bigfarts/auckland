@@ -1,3 +1,4 @@
+import {sentinel} from '../../src/auckland/architecture-takapuna-plan.js'
 // Explain absences in the same archived data used for outline-rows.mjs.
 // A table hit alone does not prove a removal. Check pre- and post-state
 // for each candidate. Leave unrelated or unrecorded IDs unexplained.
@@ -64,7 +65,7 @@ for(const [key,ids] of Object.entries(JSON.parse(readFileSync(0,'utf8')))){
     if(active.has(nathanID)&&formerNathan.some(r=>r[0]===id))why.push('redevelopment')
     if(active.has(domusID)&&domusFormer.some(r=>r[0]===id))why.push('redevelopment')
     if(loxley.units.every(u=>active.has(u.id))&&loxley.former.some(r=>r[0]===id))why.push('redevelopment')
-    for(const site of [northbridge,gardens])if(site.units.every(u=>active.has(u.id))&&site.former.some(r=>r[0]===id))why.push('redevelopment')
+    for(const site of [northbridge,gardens,sentinel])if(site.units.every(u=>active.has(u.id))&&site.former.some(r=>r[0]===id))why.push('redevelopment')
     for(const [name,table] of Object.entries(causes)){
       if(table[key]?.some(r=>r[0]===id))why.push(name)
     }

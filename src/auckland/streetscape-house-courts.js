@@ -109,11 +109,10 @@ function seams(g,p,x,z,chip,joints){
   g.lineCap='butt'
   g.beginPath()
   if(joints){
-    const {first,pitch,length}=joints
-    for(let t=first;t<length;t+=pitch){
-      const v=t/length,u=1-v
-      g.moveTo(x+p[0]*u+p[2]*v,z+p[1]*u+p[3]*v)
-      g.lineTo(x+p[6]*u+p[4]*v,z+p[7]*u+p[5]*v)
+    const line=joints.lines
+    for(let i=0;i<line.length;i+=4){
+      g.moveTo(x+line[i],z+line[i+1])
+      g.lineTo(x+line[i+2],z+line[i+3])
     }
   }else for(const [a,b,c,d] of [[0,2,6,4],[0,6,2,4]]){
     const span=Math.hypot(p[b]-p[a],p[b+1]-p[a+1])

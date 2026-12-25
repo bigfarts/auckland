@@ -1,3 +1,4 @@
+import {sentinel} from '../src/auckland/architecture-takapuna-plan.js'
 // node test/architecture-clearance.mjs
 // Read the immutable sources behind each reviewed omission. Verify that
 // nearby records remain untouched and no skipped vertices are sampled.
@@ -146,6 +147,14 @@ for(const [key,ids] of Object.entries(reviewed)){
     for(const [id,d,stamp] of site.former){
       const source=original.find(q=>q[0]===id)
       assert.equal(apartmentStamp(source),stamp,'Different Akoranga source '+id)
+      nested.push([id,d])
+    }
+  }
+  if(key==='1_-7'){
+    assert.equal(live.b.filter(sentinel.unit).length,1)
+    for(const [id,d,stamp] of sentinel.former){
+      const source=original.find(q=>q[0]===id)
+      assert.equal(apartmentStamp(source),stamp,'Different Northcroft source '+id)
       nested.push([id,d])
     }
   }

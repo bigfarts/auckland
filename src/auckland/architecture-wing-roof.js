@@ -1,6 +1,7 @@
 // Keep the materials and mesh builder out of the two-dimensional atlas.
 import {nearSegment} from './world-math.js'
 import {shade} from '../mesh.js'
+import {patioScreen} from './architecture-patio-screen.js'
 import {patioDeck} from './architecture-patio.js'
 import {veneerUV} from './architecture-veneer.js'
 import {appearanceFor} from './architecture-appearance.js'
@@ -134,6 +135,7 @@ export function wingRoof(b,group,lines,colour,material='archIron'){
     }
   },returns)
 
+  if(sections.lightRoof)patioScreen(b,sections.lightRoof,point,datum)
   const sides=group.volumes?[]:lines.slice()
   for(const [i,e] of lines.entries()){
     if(group.volumes){

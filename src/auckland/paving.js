@@ -1,3 +1,4 @@
+import {domainPaint} from './streetscape-domain-apron.js'
 import {villagePaint,villageRules} from './architecture-village-drive.js'
 import {bankPaint} from './architecture-landing-office.js'
 import {riverGround} from './architecture-riverhead-ground.js'
@@ -326,6 +327,7 @@ export function raster(b,size,groundHeight=null){
   ridgePaving(g,b)
   riverGround(g,b,pad)
   rewaGround(g,b,pad)
+  domainPaint(g,deck,b,pad)
   sportPaving(g,b,pad)
   if(b.level<2)stationBed(g,b,PATH)
   trackMask(g,b)

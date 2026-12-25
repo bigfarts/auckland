@@ -9,7 +9,7 @@ their metadata in the source sheets.
 
 | Plan | Modified | High cells | Nearby elevated cells | Within 20 cm of grade in tennis boxes | Surface overlap with plan |
 |---|---:|---:|---:|---:|---:|
-| 4264928 Ostend Domain | 2019 | 1 / 1283 | 326 / 327 | 521 / 521 | 95.7% |
+| 4264928 Ostend Domain | 2019 | 1 / 1283 | 326 / 327 | 521 / 521 | 95.8% |
 | 4184721 Karaka | 2024 | 0 / 519 | 68 / 68 | 255 / 255 | 94.1% |
 | 4067809 Howick | 2019 | 34 / 420 | 190 / 190 | 260 / 261 | 94.6% |
 | 3856763 Milford | 2019 | 35 / 413 | 234 / 234 | 250 / 251 | 96.2% |
@@ -37,7 +37,9 @@ clockwise from east. Margins use 32 cm units on +u, +v, −u, −v.
 Approximate the larger run-off by a rectangle following the visible
 edges. Some sides are partly hidden under tree canopies. The last table
 column measures the share of the old outline inside the pad including
-these margins.
+these margins. The two interior margins at Ostend each extend one
+extra 32 cm step under the neighbouring pad to close a narrow grass
+seam. See [enclosures](tennis-wire.md) for the perimeter evidence.
 
 * Register service strokes, singles and doubles sidelines and baselines
   from LINZ Auckland 2024–25 7.5 cm imagery on BA33 2905, BB32 2927

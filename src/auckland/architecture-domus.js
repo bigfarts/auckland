@@ -2,7 +2,7 @@
 // residential storey and two separate street-level entrances.
 import {ShapeUtils,Vector2} from '../../vendor/three/three.core.js'
 import {frame} from './architecture-frame.js'
-import {facade,roomUV} from './architecture-survey-wall.js'
+import {facade,apartmentUV} from './architecture-survey-wall.js'
 import {domusAxes,domusPlan,domusPoint,domusDeck,domusUpper,domusStreet,domusPost,domusLouvre} from './architecture-domus-plan.js'
 import {domusRoof} from './architecture-domus-roof.js'
 
@@ -27,7 +27,7 @@ function suite(w,l,r,floor,top,seed,lights=3,balcony=false,high=false){
     return
   }
   w.window(l,r,floor,head,{sill,top,depth:balcony?.273:.193,insert(a,d,y,h,z){
-    const uv=roomUV(seed,d-a,h-y,w.p)
+    const uv=apartmentUV(seed,d-a,h-y,lights)
     w.b.face('urbanGlass',0x30373b,w.pos(a,y,z),w.pos(d,y,z),w.pos(d,h,z),w.pos(a,h,z),
       uv,[.71,.71,.905,.905])
     const J=w.b.level===2?.068:.051
