@@ -14,12 +14,12 @@ import {nearSegment} from '../src/auckland/world.js'
 
 const {world,area}=district()
 area(14355,13231,180)
-const root=new District(world,14327,13204,60,0,1)
+const root=new District(world,14327,13204,80,0,1)
 const homes=new Map([...world.houses(14355,13231,80)].map(m=>[m.id,m]))
 const expected=[],control=[]
 const solid=[...boundaryRuns(root,6),...frontageFences(root,6)]
 const stats={homes:0,runs:0,plants:0,gap:Infinity}
-for(const [id,u] of [[4102685,3.66],[4102686,1.28],[4102694,3.81],[4102688,3.44],[4102687,1.91]]){
+for(const [id,u] of [[4102685,3.66],[4102686,1.28],[4102694,3.81],[4102688,3.44],[4102687,1.91],[4100081,2.91]]){
   const m=homes.get(id),q=frontagePlan(root,m)
   const {base,garden}=q.yard
   const [x,z,c,s]=base
@@ -51,8 +51,10 @@ for(const [id,u] of [[4102685,3.66],[4102686,1.28],[4102694,3.81],[4102688,3.44]
     stats.runs++
   }
   // The front fence pass and the parcel pass must both leave the
-  // garden clear from the doorway to the sidewalk.
-  for(let t=.31;t<q.f.front.w-.42;t+=.28)for(let d=.41;d<length;d+=.28){
+  // garden clear from the doorway to the sidewalk. A hedge can stop
+  // at a real side return or continue past a narrow entry wing.
+  const last=Math.max(q.f.front.w-.61,...garden.map(span=>span[2]))
+  for(let t=.31;t<last-.19;t+=.28)for(let d=.41;d<length;d+=.28){
     const [ax,az]=xy(t,-d)
     assert(!solid.some(p=>nearSegment(ax,az,p.ax,p.az,p.bx,p.bz)<.19**2),'Obstructing fence '+id)
   }
@@ -101,8 +103,8 @@ function collect(b,inspect=false){
 const keys=collect(root,true)
 stats.plants=keys.length
 assert.equal(new Set(keys).size,expected.length)
-assert.deepEqual(collect(new District(world,root.ox,root.oz,60,1,1)),keys)
-const split=[14340,14360].flatMap(x=>collect(new District(world,x,13220,20,0,1)))
+assert.deepEqual(collect(new District(world,root.ox,root.oz,root.size,1,1)),keys)
+const split=[14340,14360,14380].flatMap(x=>[13220,13240].flatMap(z=>collect(new District(world,x,z,20,0,1))))
 assert.deepEqual(split.sort(),keys)
 assert(stats.gap>.514)
 console.log('Door-side hedges',stats)

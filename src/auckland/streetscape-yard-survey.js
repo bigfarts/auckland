@@ -17,6 +17,13 @@ const pales={pitch:.117,level:true,head:0}
 const surveys=new Map([
   // Clipped hedge spans and heights in the registered entry frame.
   // The unpaved continuation reserves the same route to the kerb.
+  [4100081,{
+    sheet:[11,11],stamp:704824398,road:318180314,gate:[2.91,-2.5],entry:3.56,
+    base:[14383.4,13236.7,.97732314,.21175335],
+    clearance:[2.91,-1.84,2.91,-11,.466],walk:[[2.91,-1.84,.466],[2.91,-4.835,.466]],
+    garden:[[-1.195,-2.24,.563,-2.20,2.109,1.205],[.587,-2.22,2.186,-2.445,2.137,1.27],
+      [3.635,-2.468,5.44,-2.351,1.978,1.339]]
+  }],
   [4102685,{
     sheet:[11,11],stamp:1105306794,road:318180314,gate:[3.66,-1.28],entry:3.66,
     base:[14369,13234.5,.96546764,.26052301],
@@ -269,6 +276,7 @@ export function surveyedYard(world,m,f){
 // unmeasured status and the matched yard before replacing any part of a
 // divider. Keep the rear span where the observed frontage ends.
 const replaced=new Map([
+  [4826822350004,[4100081,136,34,-3.51,3.51]],
   [4822258947119,[4102685,136,33,-3.5,3.5]],
   [4819977245676,[4102686,136,34,-3.51,3.51]],
   [4817695544233,[4102694,136,33,-3.5,3.5]],

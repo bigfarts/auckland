@@ -235,7 +235,7 @@ function innerDoor(b,p,s,hole){
   const body=p.claddingBands?.find(q=>q.end>=.5+x/s.e.w)?.paint.body??p.body
   lining(b,l,r,a,c,-d-.08,.001,body,'plaster',body,p)
   rectangle(b,'paint',x,(a+c)*.5,-d-.061,r-l+.05,c-a+.04,0x232724)
-  entryDoor(b,p,x,y,-d,height,false,true,null,trim,s.observed.screened?trim:null)
+  entryDoor(b,p,x,y,-d,height,false,true,null,trim,s.observed.screened?trim:null,r-l)
   const z=-d+.116,glass=width?width*.01:r-l-.20
   // Extend the jamb to the soffit and frame the transom with a narrow
   // gasket. Its visible edges sit a little behind the face of the leaf.

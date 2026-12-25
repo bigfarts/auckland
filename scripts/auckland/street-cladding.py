@@ -397,7 +397,7 @@ def recessed_light(row, source, photos, frames, record):
     frame, stop, low, high = record['fanlight']
     if (frame not in set(frames + row[12]) or inset != other or 'head' not in record or
             any(k in record for k in ('garage', 'reveal', 'canopy', 'platform')) or
-            not (1.02 <= right-left <= 1.18 and left+.14 <= stop <= right-.10 and
+            not (.92 <= right-left <= 1.18 and left+.14 <= stop <= right-.10 and
                  .12 <= high-low <= .25)):
         raise ValueError('Incomplete fanlight registration')
     pose = source['frames'][str(frame)]
@@ -477,7 +477,8 @@ def verify_entry(row, source, photos, frames, record):
 
     a, b = record['jambs']
     jambs(a, b, *record['strip'])
-    if not 1.02 <= b[0]-a[0] <= 1.82:
+    minimum = .92 if 'fanlight' in record else 1.02
+    if not minimum <= b[0]-a[0] <= 1.82:
         raise ValueError('Implausible door span')
     x = (a[0]+b[0]) * .5
     sill = record['sill']

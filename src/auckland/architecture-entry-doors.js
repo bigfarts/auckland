@@ -215,19 +215,19 @@ function original(b,p,tone,h){
 
 // The closing stop is proud of the leaf. Fold the outer jamb, the
 // narrow stop face and the weather seal through both head mitres.
-function doorStop(b,h,frame){
+function doorStop(b,h,frame,half){
   const section=(w,top,z)=>[[-w,0,z],[-w,h+top,z],[w,h+top,z],[w,0,z]]
   const fold=(a,c,col,outer,inner)=>{
     for(let i=0;i<3;i++)b.face('paint',col,a[i],c[i],c[i+1],a[i+1],null,
       [outer,inner,inner,outer])
   }
-  const rim=section(.494,.026,.182),face=section(.479,.009,.19)
-  fold(section(.501,.031,.116),rim,frame,.483,.892)
+  const rim=section(half+.023,.026,.182),face=section(half+.008,.009,.19)
+  fold(section(half+.030,.031,.116),rim,frame,.483,.892)
   fold(rim,face,frame,.873,.972)
-  fold(face,section(.469,-.002,.165),iron,.864,.421)
+  fold(face,section(half-.002,-.002,.165),iron,.864,.421)
 }
 
-export function entryDoor(b,p,x,y,z,h,tall,detail,choice,revealTrim,leafTone){
+export function entryDoor(b,p,x,y,z,h,tall,detail,choice,revealTrim,leafTone,span){
   const key=p.salt
   const style=(key>>2)%4
   const classic=tall&&p.period==='villa'&&key%7<3
@@ -237,6 +237,9 @@ export function entryDoor(b,p,x,y,z,h,tall,detail,choice,revealTrim,leafTone){
   // A traced stop can be visible where the leaf is entirely shaded.
   // Use a neutral painted estimate there, with no inferred glazing.
   const obscured=revealTrim!=null
+  // A narrow surveyed recess still needs a stop, seal and a mortice
+  // clear of its outer edge. Move the hardware with the leaf edge.
+  const half=obscured&&span?Math.min(.471,span*.5-.046):.471
   const body=obscured?leafTone??0x393b3b:classic?choice:modern?timber:p.modern?steel[key%steel.length]:
     p.eraStyle==='country'||p.eraStyle==='ranch'&&key%3?p.stain:
     key%4===0?timber:key%5===0?p.trim:colour[(key>>3)%colour.length]
@@ -250,20 +253,20 @@ export function entryDoor(b,p,x,y,z,h,tall,detail,choice,revealTrim,leafTone){
     if(z<0&&!tall) b.face('paint',post,[-w,0,.116],[w,0,.116],[w,c,.116],[-w,c,.116],
       null,[.69,.69,.973,.973])
     else bead(b,-w,w,0,c,-.074,.116,post)
-    if(detail)doorStop(b,h,post)
-    else skin(b,-.497,.497,.003,h+.021,.12,iron)
-    if(detail)finishedFace(b,-.471,.471,.017,h,.166,body,surface,key)
-    else skin(b,-.471,.471,.017,h,.166,body)
+    if(detail)doorStop(b,h,post,half)
+    else skin(b,-half-.026,half+.026,.003,h+.021,.12,iron)
+    if(detail)finishedFace(b,-half,half,.017,h,.166,body,surface,key)
+    else skin(b,-half,half,.017,h,.166,body)
     if(!obscured&&classic)original(b,p,body,h)
     else if(!obscured){
       if(tall)surround(b,p,h,body,post,detail)
       leaves(b,p,h,body,style,detail,.166,surface)
     }
     if(detail){
-      bead(b,-.468,.468,.015,.059,.166,.191,shade(body,.74))
-      if(key%3===1)skin(b,-.45,.45,.053,.061,.194,nickel)
+      bead(b,-half+.003,half-.003,.015,.059,.166,.191,shade(body,.74))
+      if(key%3===1)skin(b,-half+.021,half-.021,.053,.061,.194,nickel)
     }
-    const x=p.modern?.342:.396
+    const x=half-(p.modern?.129:.075)
     mortice(b,x,classic?.225:.173,finish,p.modern?3:p.old?key%3:1,detail)
     if(!obscured&&!tall&&h>1.818&&screenChoice(p))screenDoor(b,p,h,detail)
   })
