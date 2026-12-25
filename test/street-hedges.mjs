@@ -19,7 +19,7 @@ const homes=new Map([...world.houses(14355,13231,80)].map(m=>[m.id,m]))
 const expected=[],control=[]
 const solid=[...boundaryRuns(root,6),...frontageFences(root,6)]
 const stats={homes:0,runs:0,plants:0,gap:Infinity}
-for(const [id,u] of [[4102685,3.66],[4102686,1.28],[4102694,3.81],[4102688,3.44]]){
+for(const [id,u] of [[4102685,3.66],[4102686,1.28],[4102694,3.81],[4102688,3.44],[4102687,1.91]]){
   const m=homes.get(id),q=frontagePlan(root,m)
   const {base,garden}=q.yard
   const [x,z,c,s]=base
@@ -32,10 +32,14 @@ for(const [id,u] of [[4102685,3.66],[4102686,1.28],[4102694,3.81],[4102688,3.44]
   const r=structuredClone(m.r)
   r[1][0]++
   assert(!surveyedYard(world,{...m,r},q.f))
-  const walk=q.paths.find(p=>!p.maskOnly)
-  assert(walk&&!walk.drive&&walk.joined&&walk.observed)
-  assert(Math.hypot(walk.ax-door.x,walk.az-door.z)<.003)
-  assert(Math.hypot(walk.bx-walk.ax,walk.bz-walk.az)>3)
+  let previous=door
+  for(const walk of q.paths.filter(p=>!p.maskOnly)){
+    assert(!walk.drive&&walk.joined&&walk.observed)
+    assert(Math.hypot(walk.ax-previous.x,walk.az-previous.z)<.003)
+    previous={x:walk.bx,z:walk.bz}
+  }
+  const length=Math.hypot(previous.x-door.x,previous.z-door.z)
+  assert(length>3)
   for(const [a,d,b,e,h,w] of garden){
     const n=Math.ceil(Math.hypot(b-a,e-d)/Math.min(.71,w))
     for(let i=0;i<n;i++){
@@ -48,7 +52,7 @@ for(const [id,u] of [[4102685,3.66],[4102686,1.28],[4102694,3.81],[4102688,3.44]
   }
   // The front fence pass and the parcel pass must both leave the
   // garden clear from the doorway to the sidewalk.
-  for(let t=.31;t<q.f.front.w-.42;t+=.28)for(let d=.41;d<Math.hypot(walk.ax-walk.bx,walk.az-walk.bz);d+=.28){
+  for(let t=.31;t<q.f.front.w-.42;t+=.28)for(let d=.41;d<length;d+=.28){
     const [ax,az]=xy(t,-d)
     assert(!solid.some(p=>nearSegment(ax,az,p.ax,p.az,p.bx,p.bz)<.19**2),'Obstructing fence '+id)
   }

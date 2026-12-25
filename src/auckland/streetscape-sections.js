@@ -7,6 +7,7 @@ import widthJoins from './streetscape-width-joins.js'
 import source from './streetscape-section-data.js'
 import {surveyedOffsets} from './streetscape-widths.js'
 import {sectionKey} from './streetscape-section-key.js'
+import {shoulderWalks} from './streetscape-shoulder-sections.js'
 
 // Only the joins on the remeasured streets are rebuilt. Their compact
 // stream uses the same format, restarting the delta-coded IDs at zero.
@@ -31,6 +32,11 @@ while(at<data.length){
   at+=n
 }
 registerHighWalks(plans)
+for(const [way,edge] of Object.entries(shoulderWalks)){
+  const plan=plans.get(+way)||{rows:new Map()}
+  plan.shoulder=edge
+  plans.set(+way,plan)
+}
 for(const [side,,width,stations] of surveyedOffsets)if(stations){
   const points=new Map(stations.map(([x,z,u,v])=>[sectionKey(x,z),[u,v]]))
   plans.set(side,{points,half:width*.005,rows:new Map()})
@@ -109,7 +115,13 @@ function match(plan,p,x,z,d){
     const fix=plan.points?.get(sectionKey(u,v))
     return {x:u,z:v,sx:fix?.[0]??u+tz*f,sz:fix?.[1]??v-tx*f}
   }
+  // A recorded corner can extend past the beginning of a two-way
+  // centreline to a crossing on a splitter. Keep it on the same
+  // segment as the tagged walk. Rejoin mapped paths at the far end.
   let a=node(0)
+  const edge=plan.shoulder
+  const measured=edge&&Math.abs(edge.x-a.x)+Math.abs(edge.z-a.z)<.001&&
+    Math.abs(Math.abs(d)*100-edge.width*.5-edge.gap)<.001
   for(let i=2;i<p.length;i+=2){
     const c=node(i)
     const parts=rows.get(sectionKey(c.x,c.z))
@@ -117,7 +129,12 @@ function match(plan,p,x,z,d){
     const add=(ax,az,bx,bz,join=false)=>{
       if(Math.abs(ax-bx)+Math.abs(az-bz)>.006)lines.push({ax,az,bx,bz,half:plan.half??.845,join})
     }
-    if(!parts||c.x===a.x&&c.z===a.z){
+    if(measured){
+      const path=edge.parts[i/2-1]
+      if(path){
+        for(let n=2;n<path.length;n+=2)add(path[n-2],path[n-1],path[n],path[n+1])
+      }else cuts.push({lo:0,hi:Math.hypot(c.x-a.x,c.z-a.z)})
+    }else if(!parts||c.x===a.x&&c.z===a.z){
       add(a.sx,a.sz,c.sx,c.sz)
     }else{
       const length=Math.hypot(c.x-a.x,c.z-a.z)
@@ -138,7 +155,7 @@ function match(plan,p,x,z,d){
       if(last<length)add(px(last),pz(last),c.sx,c.sz)
     }
     const part={lines,cuts}
-    if(plan.points)part.adjusted=true
+    if(plan.points||measured)part.adjusted=true
     result.set(i,plan.ridge?highWalk(plan.ridge,part,a,c):part)
     a=c
   }

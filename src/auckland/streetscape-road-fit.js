@@ -1,5 +1,6 @@
 import survey from './streetscape-road-fit-data.js'
 import turns from './streetscape-turn-data.js'
+import {shoulders,shoulderWalks} from './streetscape-shoulder-sections.js'
 import {laneStamp} from './architecture-plan-stamp.js'
 
 // A measured lane and its two kerbs are one edit. Several lanes can
@@ -22,6 +23,30 @@ export function fitLocalRoads(objects,i,j,plan=survey[i+'_'+j]){
     rows[i][2]=width
     if(path)rows[i][7]=path.slice()
   }
+  return true
+}
+
+// Clipped arterial corridors can share a ring with earlier surveys.
+// Validate the post-fit ring and tagged sidewalk before replaying. Each
+// page keeps its 8 m collar, and traffic uses the original road nodes.
+export function fitShoulderSections(objects,i,j,plan=shoulders[i+'_'+j]){
+  if(!plan)return false
+  const [id,stamp,width,rings,splits=[]]=plan
+  const rows=objects.r.filter(r=>r[0]===id)
+  if(rows.length!==1)return false
+  const r=rows[0]
+  if(r[1]!==4||r[3]!==2||r[5]>60||laneStamp(r)!==stamp)return false
+  const arms=[]
+  for(const [way,expected] of splits){
+    const hits=objects.r.filter(r=>r[0]===way)
+    if(hits.length!==1||laneStamp(hits[0])!==expected)return false
+    arms.push(hits[0])
+  }
+  if(!applyKerbs(objects,rings))return false
+  // The surveyed return follows the outside of the splitter. Do not
+  // add two more sidewalks across each of its narrow one-way arms.
+  for(const arm of arms)arm[4]=(arm[4]&~768)|(shoulderWalks[arm[0]]?256:0)
+  r[2]=width
   return true
 }
 

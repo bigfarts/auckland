@@ -432,6 +432,39 @@ def recessed_light(row, source, photos, frames, record):
     return [round(100*q) for q in (right-left, depth, bottom, top)]
 
 
+def screened_entry(row, source, photos, frames, record, upper):
+    """An opening can be behind a hedge even when its hood is visible."""
+    frame, inset, left, right, low, high = record['screened']
+    x = (left+right)*.5
+    y = record['sill']
+    l, r, d, a, c = record['canopy']
+    if (frame not in frames or set(record) != {'screened', 'sill', 'canopy'} or
+            not (l < x-.54 and x+.54 < r and .31 < d < 1.33 and high+.19 < a < c) or
+            not (.46 <= right-left <= .78 and .12 <= high-low <= .24 and 1.90 <= low-y <= 2.15) or
+            not any(abs((slot[0]+slot[1])*.005-x) < .12 for slot in upper or [])):
+        raise ValueError('Incomplete screened entry')
+    # The paired canopy edges and the fully registered upper window
+    # select a bay, then a single view shows all four edges of the light.
+    strip = strip_reader(row, source, photos, frames)
+    for level in (a, c):
+        strip(inset-d, [x-.44, x+.44, level-.14, level+.14], -1, True, 15)
+    box = [left-.12, right+.12, low-.12, high+.12]
+    patch = plane([*row[:11], inset], box, 100)
+    grey = view(source['frames'][str(frame)], patch, photos) @ [.299, .587, .114]
+    for line, width in ((grey, right-left), (grey.T, high-low)):
+        # Both opposite strips must darken towards the centre.
+        core = line[15:-15]
+        score = np.median(core[:, 4:]-core[:, :-4], axis=0)
+        far = round(width*100)+10
+        if -min(score[7:14]) < 20 or max(score[far-3:far+4]) < 20:
+            raise ValueError('Unconfirmed top light')
+    # The outer jambs, sill, recess and the hidden leaf are estimates.
+    return {'u': round(100*x), 'sill': round(100*y), 'head': round(100*high)+9,
+            'screened': True, 'fanlight': [105, 12, round(100*low), round(100*high),
+                                           round(100*(right-left))],
+            'canopy': [round(100*v) for v in (l, r, d, a, c)]}
+
+
 def verify_entry(row, source, photos, frames, record):
     """The two edges of a dark entrance can lie on different returns."""
     strip = strip_reader(row, source, photos, frames)
@@ -775,8 +808,11 @@ def compile_walls(data, photos):
                 if lower:
                     slots['ground'] = ground_windows(row, source, photos, *lower)
                 if entry:
-                    slots['entry'] = verify_entry(row, source, photos, *entry)
                     frames, record = entry
+                    if 'screened' in record:
+                        slots['entry'] = screened_entry(row, source, photos, frames, record, slots.get('upper'))
+                    else:
+                        slots['entry'] = verify_entry(row, source, photos, *entry)
                     if 'repeat' in record:
                         slots['entry']['repeat'] = estimated_repeat(row, source, photos, frames,
                                                                     record['repeat'], slots)

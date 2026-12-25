@@ -48,9 +48,10 @@ const checks=[
  [4102685,3.66,.24,1.07,2.75,.48,2.27,2.44],
  [4102686,1.28,.09,1.05,2.49,.49,2.06,2.20],
  [4102694,3.81,.05,1.04,2.55,.60,2.04,2.20],
- [4102688,3.44,.08,1.07,2.49,.50,2.09,2.23]
+ [4102688,3.44,.08,1.07,2.49,.50,2.09,2.23],
+ [4102687,1.60,.08,1.05,2.30,.12,2.05,2.21,.51]
 ]
-for(const [id,u,y,w,head,back,low,high] of checks){
+for(const [id,u,y,w,head,back,low,high,glass=w-.2] of checks){
  const m=homes.get(id)
  const base=m.r[2]*.1,outline=corners(m.r[1],m.s),lines=edges(outline)
  const f=frontage(block,m,lines)
@@ -79,9 +80,23 @@ for(const [id,u,y,w,head,back,low,high] of checks){
  assert(near(stoopHeight(world,m,...at(u,s.depth*.5)),base+y))
  const q=frontagePlan(block,m)
  assert(q.foot&&!q.drive)
- assert(Math.hypot(door.x-q.foot.ax,door.z-q.foot.az)<.002)
+ const way=[[q.foot.bx,q.foot.bz]]
+ if(reading.screened){
+  const turn=at(1.91,1.14)
+  const [x,z]=turn
+  assert(Math.hypot(q.foot.ax-x,q.foot.az-z)<.002)
+  way.push(turn)
+  // The narrower bay actually owns the entrance. A drive or mapped
+  // entrance on the wider wall still prevents switching wings.
+  assert(e.w<2.4&&lines[1].w>3.9)
+  const wide=lines[1]
+  const attempt=(preferred,bay)=>entryPositions(world,m,lines,wide,preferred,bay,f.period,f.neighbours)
+  assert.equal(attempt(candidate,null).door?.observed,reading)
+  assert(!attempt({...candidate,inferred:false},null).door?.observed)
+  assert(!attempt(candidate,bay).door?.observed)
+ }else assert(Math.hypot(door.x-q.foot.ax,door.z-q.foot.az)<.002)
  // The path starts at the wall. Stop a walking radius in front of it.
- routes.push([id,[[q.foot.bx,q.foot.bz],at(u,.365)]])
+ routes.push([id,[...way,at(u,.365)]])
  for(const level of [0,1]){
   const b=new District(world,m.x-30,m.z-30,60,level,1)
   withSeed(hash(m.x,m.z,m.id),()=>residence(b,m,outline,lines,base,null,roofColour(m.r[5])))
@@ -90,9 +105,11 @@ for(const [id,u,y,w,head,back,low,high] of checks){
   assert(tr.some(t=>t.name==='paint'&&near(t.c,head)&&near(t.a,head)&&
     near(t.l,u-half)&&near(t.r,u+half)&&t.d< -back&&t.h>=0),'Reveal '+id)
   assert(tr.some(t=>t.name==='housePane'&&near(t.c,high)&&near(t.a,low)&&
-    near(t.l,u-half+.10)&&near(t.r,u+half-.10)&&near(t.h,-back+.004)),'Transom '+id)
+    near(t.l,u-glass*.5)&&near(t.r,u+glass*.5)&&near(t.h,-back+.004)),'Transom '+id)
   assert(tr.some(t=>t.name==='joinery'&&near(t.h,-back)&&near(t.c,low-.064)&&
     t.r>u+.4&&t.l<u-.4),'Recessed leaf '+id)
+  if(reading.screened)assert(tr.some(t=>near(t.h,.56)&&near(t.a,2.59)&&near(t.c,2.74)&&
+    near(t.l,.32)&&near(t.r,2.35)),'Measured hood '+id)
   if(!level)solid.push(...b.finish().solids)
   stats.portals++
  }
@@ -122,5 +139,5 @@ for(const [id,way] of routes)for(const path of [way,way.slice().reverse()]){
   }
  }
 }
-assert(stats.walk>1100&&stats.rise<.21)
+assert(stats.walk>1330&&stats.rise<.21)
 console.log('Observed door recesses',stats)

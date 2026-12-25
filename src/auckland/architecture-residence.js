@@ -386,8 +386,13 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
       const lower=j===0&&(entry?.repeat?entry===door?.observed:ground)
       const conflict=lower&&((door&&windowBlocksEntry([p.observedWindows],e,door.t,Math.max(door.w,1.628)))||
         (garage&&windowBlocksEntry([p.observedWindows],e,garage.t,garage.w)))
+      // A sloping roof can carry the end wall above the occupied rooms.
+      // Use the archived eave if the matched entrance canopy clears the
+      // lower room. Leave every aperture and ground clearance guard on.
+      const split=entry?.canopy&&entry===door?.observed&&(bottom+door.head)*.5
+      const level=j===1&&rows===2&&split&&split<y&&split>=entry.canopy[4]*.01
       const row=(j===1&&rows===2||lower&&!conflict)&&
-        measuredWindows(p,e,y,y+storey,grade,detail,j===0,door?.observed)
+        measuredWindows(p,e,level?split:y,level?door.head:y+storey,grade,detail,j===0,door?.observed)
       if(row){
         for(const win of row){
           windows.push(win)

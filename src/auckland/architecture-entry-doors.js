@@ -227,7 +227,7 @@ function doorStop(b,h,frame){
   fold(face,section(.469,-.002,.165),iron,.864,.421)
 }
 
-export function entryDoor(b,p,x,y,z,h,tall,detail,choice,revealTrim){
+export function entryDoor(b,p,x,y,z,h,tall,detail,choice,revealTrim,leafTone){
   const key=p.salt
   const style=(key>>2)%4
   const classic=tall&&p.period==='villa'&&key%7<3
@@ -237,7 +237,7 @@ export function entryDoor(b,p,x,y,z,h,tall,detail,choice,revealTrim){
   // A traced stop can be visible where the leaf is entirely shaded.
   // Use a neutral painted estimate there, with no inferred glazing.
   const obscured=revealTrim!=null
-  const body=obscured?0x393b3b:classic?choice:modern?timber:p.modern?steel[key%steel.length]:
+  const body=obscured?leafTone??0x393b3b:classic?choice:modern?timber:p.modern?steel[key%steel.length]:
     p.eraStyle==='country'||p.eraStyle==='ranch'&&key%3?p.stain:
     key%4===0?timber:key%5===0?p.trim:colour[(key>>3)%colour.length]
   const post=revealTrim??(p.modern?p.frame:p.trim)

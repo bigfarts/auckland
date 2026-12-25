@@ -229,21 +229,21 @@ export function doorOpening(p,s){
 // the adjoining bay and upper storey are clad in another material.
 function innerDoor(b,p,s,hole){
   const {x,y}=s,{l,r,a,c,height,fanlight}=hole
-  const [,depth,low,high]=fanlight
+  const [,depth,low,high,width]=fanlight
   const d=depth*.01+.166,lo=low*.01,hi=high*.01
   const trim=p.observedWindows?.trim??0xaaa99f
   const body=p.claddingBands?.find(q=>q.end>=.5+x/s.e.w)?.paint.body??p.body
   lining(b,l,r,a,c,-d-.08,.001,body,'plaster',body,p)
   rectangle(b,'paint',x,(a+c)*.5,-d-.061,r-l+.05,c-a+.04,0x232724)
-  entryDoor(b,p,x,y,-d,height,false,true,null,trim)
-  const z=-d+.116
+  entryDoor(b,p,x,y,-d,height,false,true,null,trim,s.observed.screened?trim:null)
+  const z=-d+.116,glass=width?width*.01:r-l-.20
   // Extend the jamb to the soffit and frame the transom with a narrow
   // gasket. Its visible edges sit a little behind the face of the leaf.
   rectangle(b,'paint',x,(lo+c)*.5,z,r-l,c-lo+.013,body,.66)
   bead(b,l+.029,r-.029,lo-.056,hi+.046,z+.003,z+.048,trim)
-  rectangle(b,'paint',x,(lo+hi)*.5,z+.05,r-l-.17,hi-lo+.027,0x232728)
+  rectangle(b,'paint',x,(lo+hi)*.5,z+.05,glass+.03,hi-lo+.027,0x232728)
   const start=b.batches.get('housePane')?.u.length||0
-  rectangle(b,'housePane',x,(lo+hi)*.5,z+.054,r-l-.20,hi-lo,0x687478)
+  rectangle(b,'housePane',x,(lo+hi)*.5,z+.054,glass,hi-lo,0x687478)
   roomCoordinates(b,start,p,{x,y:lo,obscure:true})
   b.box(x,y+.018,-d*.452,r-l+.016,.053,d+.097,0x787c77,'metal')
 }
@@ -346,7 +346,7 @@ export function entrance(b,p,front,s,grade,hole=null,cuts){
       const [left,right,d,low,high]=canopy
       const u=(left+right)*.005-s.e.w*.5
       const width=(right-left)*.01,a=.01*low,c=.01*high,reach=.01*d
-      const trim=p.trim
+      const trim=s.observed.screened?p.frame:p.trim
       b.box(u,(a+c)*.5,reach*.5,width,c-a,reach,trim)
       b.box(u,c-.03,reach*.5,width+.06,.067,reach+.045,shade(trim,.754))
       if(s.observed.sheet)entrySheet(b,p,s,cuts)

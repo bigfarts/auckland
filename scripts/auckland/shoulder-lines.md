@@ -44,3 +44,15 @@ Coordinates are local NZTM offsets in metres, matching the browser. KartaView fr
 | Flat Bush School Road | 14666.32, 13322.09 | 1300208493 | Four side stripes and space outside the outer pair |
 | Shelly Bay Road | 22656.40, 3411.37 | 372118441 | Single white shoulders and interruptions by side streets |
 | Selwyn Road | 16496.68, 4576.28 | 1318116113 | Yellow restrictions along part of the way with no new white edge stripe |
+
+## A clipped shoulder and its frontage
+
+The 252 m continuation west of the previously surveyed Flat Bush School Road section falls below the 400 m arterial cut-off. Both sheet clips of OSM way `318180314` include its western end. A single painted and paved section now crosses the `11_11` and `12_11` boundary. The independent supplement in `streetscape-shoulder-sections.js` uses the 2024–25 Auckland Council urban orthophotos via LINZ credited above, sheets BB32 1000 0630 and 0631, and the existing OpenStreetMap crossings.
+
+The 15 cm overview shows paired side stripes and a consistent 13.5–13.7 m seal on the open eastern segment. Use 13.60 m throughout, keeping the original lane nodes. Sample the merged way with the normal 30 cm station spacing in `shoulder-lines.py`. Its white line fitter picks up twelve clear runs totalling 504 m. Package them once with both updated clip signatures. The survey omits faded lengths and does not infer cycle symbols or parking rules. In each packed sheet, after the earlier kerb fits, use `shoulder_kerbs.widen` on the clipped way with the new width. Trim the resulting seal to the existing 8 m collar before recording the 2 cm ring differences. Omit redundant removals of coincident vertices outside the new shoulder. Each page verifies all affected roads and rings before applying its edits.
+
+Follow the imaged footpath from crossing 1395413034 around the Brookview Drive corner to crossing 1446202890. A planted strip separates the path from the seal. The path centre sits approximately 2.98 m from the kerb on the main frontage. The mapped detached sidewalk continues east of the second crossing. Follow that path alone beyond the crossing, and suppress the inferred paths through the splitter. The near and distant masks and concrete joints share the same chords.
+
+For the four controls in `test/shoulder-sections.mjs`, start at local (14355.40, 13231.00), follow unit vector (0.96761727, 0.25242190) and measure perpendicular towards the road. Pick the kerb and the centre of the visible concrete strip in clear lengths. The mean absolute offsets from this same imagery fall from about 1.9 m to below 0.2 m for the kerb and from 3.5 m to about 0.15 m for the path. This is a local fit check. Shadows obscure the exact path edge, and the road axis still drifts by about 0.6 m at the eastern intersections.
+
+Run `node test/shoulder-sections.mjs` and `node test/shoulder-lines.mjs` to check replay, both clips, crossing continuity and paint containment. Reload the viewer to refresh the distant road textures for `11_11` and `12_11`.

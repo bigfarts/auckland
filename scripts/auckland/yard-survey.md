@@ -1,7 +1,7 @@
 # Yards and openings on Toru, Titoki, Selwyn and Flat Bush School Road
 
 [Walk to the side garage](https://bigfarts.github.io/auckland/?here=-9091,-526,-.3174,.1825)
-or inspect the [registered house frames](house-frontages.md). Controls for sixteen
+or inspect the [registered house frames](house-frontages.md). Controls for seventeen
 yards are stored in `src/auckland/streetscape-yard-survey.js`. U runs along the
 first wall and W inward, both in metres. Relative heights use the same local
 grade as the ordinary fences. The raised verandah has a level top in NZVD2016.
@@ -147,7 +147,7 @@ LINZ Auckland 2024 LiDAR tile BB32_0630 constrains the more recent extent,
 height and pedestrian openings. No photos are included.
 
 Each `garden` row uses the start U, W, end U, W, approximate height above
-grade and depth, all in metres. The four registered entrances and the
+grade and depth, all in metres. The registered entrances and the
 archived parcel line endpoints must still agree before the inferred
 timber spans can be removed. The path width and paving are estimates.
 Only the narrow strip between the threshold and the public sidewalk is
@@ -158,9 +158,10 @@ paved. Foot access to the kerb stays clear.
 | 4102685 | 120 elevated returns support the tall pair. The two 80th-percentile heights are 1.86 and 1.76 m. |
 | 4102686 | 95 elevated returns indicate a lower pair at about 1.30 and 1.37 m. |
 | 4102694 | 96 returns place the tops of the three supported spans near 1.05, 0.91 and 1.07 m. |
-| 4102688 | Only eight elevated returns remain in the short eastern span. Ground returns now extend across the earlier planting on the left. |
+| 4102687 | 116 elevated returns give hedge tops near 1.96 and 1.87 m. A one-metre opening in the hedge lies 31 cm to one side of the sheltered entry axis. |
+| 4102688 | Thirteen elevated returns remain in the short eastern span. Ground returns now extend across the earlier planting on the left. |
 
-The four sampled passage centres have 108 ground returns and zero elevated
+The five sampled passage centres have 137 ground returns and zero elevated
 returns between 0.42 and 2.23 m. Lower shoots, plants in shadow and exact
 species cannot be identified from those returns. The solver checks the
 actual footprint stamp, door location, road link and garage status.

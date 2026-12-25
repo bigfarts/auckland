@@ -1,11 +1,12 @@
 import data from './streetscape-shoulder-data.js'
+import {strokes} from './streetscape-shoulder-sections.js'
 import {laneStamp} from './architecture-plan-stamp.js'
 import {decodeTrace} from './streetscape-traces.js'
 
 const cache=new Map()
 export function shoulderPlan({id,k,w,lanes,flags,speed,p,x,z}){
   if(k!==4&&k!==5||lanes!==2||speed>60||!(flags&128)||flags&95)return
-  const encoded=data[id]
+  const encoded=data[id]??strokes[id]
   if(!encoded)return
   let plan=cache.get(id)
   if(!plan){
@@ -52,7 +53,7 @@ export function shoulderPaint(g,item,drawn,local=false){
 // dashes beside the slot rule out parking on that side independently.
 export function shoulderConflict({road,x,z,dx,dz},reach){
   const {id,k,lanes,flags,speed,half,r,vertex}=road
-  if(!data[id]||!r)return false
+  if(!r||!data[id]&&!strokes[id])return false
   const p=r[7]
   const ox=Math.round(road.bx-p[vertex]*.05),oz=Math.round(road.bz-p[vertex+1]*.05)
   const plan=shoulderPlan({id,k,lanes,flags,speed,w:half*2,p,x:ox,z:oz})

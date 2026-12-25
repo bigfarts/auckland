@@ -6,6 +6,7 @@ import {surveyedOffsets} from './streetscape-widths.js'
 import commercial from './streetscape-berm-offsets.js'
 import kerbWalks from './streetscape-kerb-walks.js'
 import bermPaths from './streetscape-berm-paths.js'
+import {shoulderWalks} from './streetscape-shoulder-sections.js'
 
 const widths=new Map(bermPaths.map(([side,,width])=>[side,width*.01]))
 for(const [side,,width] of surveyedOffsets)if(width)widths.set(side,width*.01)
@@ -18,7 +19,11 @@ export const usableRoad=r=>r.k>=3&&r.k<=8&&!(r.flags&6)
 // the surveyed kerb offset to the same OSM side in every renderer.
 export function footwayOffset(road,sign){
   const k=road.k??road[1],id=road.id??road[0]
-  return k<5?1.27:(centres.get(id*sign)??223)*.01
+  if(k>=5)return (centres.get(id*sign)??223)*.01
+  const bank=shoulderWalks[id*sign]
+  if(!bank||(road.flags??road[4])!==bank.flags)return 1.27
+  const width=road[2]??Math.round(road.w!=null?road.w*100:road.half*200)
+  return bank.width===width?bank.gap*.01:1.27
 }
 
 // Concrete edges measured on either side of the centre. Unresolved

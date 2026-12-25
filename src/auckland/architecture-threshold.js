@@ -194,6 +194,19 @@ export function entryPositions(world,m,lines,front,preferred,existing,period,nei
     const fit=observedEntry(world,m,lines,front,preferred,period,neighbours,step,observed)
     if(fit)return fit
   }
+  // A short forward wing may carry the entrance while the wider bay
+  // facing the same street carries only glass. Keep any drive, mapped
+  // entry and primary-wall observation ahead of this estimate.
+  if(!observed&&glazing&&!existing&&m.r[6]===1&&!hasEntry(m)){
+    for(const e of lines){
+      if(e===front||e.w<2.14||e.nx*front.nx+e.nz*front.nz<.96||
+         Math.hypot(e.cx-front.cx,e.cz-front.cz)>9)continue
+      const reading=measuredEntry(glazing,e)
+      if(!reading?.screened)continue
+      const fit=observedEntry(world,m,lines,e,preferred,period,neighbours,site(world,m,e),reading)
+      if(fit)return fit
+    }
+  }
   const occupied=entryConflicts(neighbours,front)
   const garage=garageFit(existing,front,step,wall,occupied)
   if(period==='shed'){
