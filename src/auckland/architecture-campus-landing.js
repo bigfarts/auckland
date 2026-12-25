@@ -47,9 +47,13 @@ export function fitThreshold(b,door,grade,walk){
   const floor=walk?walkHigh(walk,x,(width+.23)*.5):-Infinity
   if(!seat.steep&&floor<=seat.y+.052)return seat
   // The walk can rise higher than the terrain on its uphill side.
-  // A shorter flight still improves the old grade if a return or
-  // the available headroom prevents the extra lift for the walk.
-  return campusStair(b,x,width,grade,head,Math.max(seat.y,floor-.042))||
+  const rise=Math.max(seat.y,floor-.042)
+  const first=campusStair(b,x,width,grade,head,rise)
+  if(first)return first
+  // In a tight space retry with a shorter going and a smaller upstand.
+  // Count the walk as support only within its edges, away from the lip.
+  const support=walk?(u,v)=>walkHeight(walk,u,v):null
+  return campusStair(b,x,width,grade,head,Math.max(seat.y,floor-.052),true,support)||
     (seat.steep&&floor>seat.y+.042&&campusStair(b,x,width,grade,head,seat.y))||seat
 }
 
@@ -188,6 +192,15 @@ export function planWalk(b,e,x,width,depth,grade){
   const w=width+.044
   return fit(b,e,x,w,depth,grade,false)||fit(b,e,x,w,depth,grade,true)
 }
+function panelHeight(A,B,C,D,f,t){
+  return A+(B-A)*f+(C-A)*t+(A+D-B-C)*Math.max(0,f+t-1)
+}
+function walkHeight({grid,rows,n,dx,dz},x,z){
+  const a=x-grid[0][0][0],c=z-grid[0][0][2]
+  if(a<.074||a>n*dx-.074||c<0||c>rows*dz-.074)return -Infinity
+  const i=Math.floor(a/dx),j=Math.floor(c/dz),lo=grid[j],hi=grid[j+1]
+  return panelHeight(lo[i][1],lo[i+1][1],hi[i][1],hi[i+1][1],a/dx-i,c/dz-j)
+}
 // Find the highest point of a rectangular door slab over the walkway.
 // A peak can sit at the crossing of a slab edge and a mesh diagonal.
 function walkHigh({grid,rows,n,dx,dz},x,half){
@@ -200,7 +213,7 @@ function walkHigh({grid,rows,n,dx,dz},x,half){
       const u=a[i][0],l=Math.max(0,(x-half-u)/dx),r=Math.min(1,(x+half-u)/dx)
       if(l>=r)continue
       const A=a[i][1],B=a[i+1][1],C=c[i][1],D=c[i+1][1]
-      const height=(f,t)=>A+(B-A)*f+(C-A)*t+(A+D-B-C)*Math.max(0,f+t-1)
+      const height=(f,t)=>panelHeight(A,B,C,D,f,t)
       high=Math.max(high,height(l,0),height(r,0),height(l,front),height(r,front))
       if(l+front>=1)high=Math.max(high,height(l,1-l))
       if(r+front>=1)high=Math.max(high,height(r,1-r))

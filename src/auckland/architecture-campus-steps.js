@@ -2,7 +2,7 @@ import {groundAt} from './streetscape-height.js'
 
 // Only for a generated door whose high corner meets the walk or soil,
 // or whose low edge cannot be reached by the usual single tread.
-export function campusStair(b,x,w,grade,head,floor){
+export function campusStair(b,x,w,grade,head,floor,compact=false,walk){
   const half=(w+.23)*.5
   const m=b.m.elements
   const X=(u,v)=>b.ox+m[12]+m[0]*u+m[8]*v
@@ -16,9 +16,9 @@ export function campusStair(b,x,w,grade,head,floor){
   }
   const base=grade(x,.362)+.169
   // The concrete finishes 56 mm above the door datum. Allow a further
-  // 32 mm over both ground surfaces including the 132 mm paving offset.
-  const y=Math.max(floor,high+.108)
-  if(y>base+.397||y+1.901>head)return
+  // 32 mm over the 132 mm paving offset or 19 mm in a tight fit.
+  const y=Math.max(floor,high+(compact?.095:.108))
+  if(y>base+.397||y+(compact?1.89:1.901)>head)return
   const top=y+.056,extra=[]
   let blocked=false,bed=Infinity
   // A return parallel to the side of the flight can close off the
@@ -41,7 +41,9 @@ export function campusStair(b,x,w,grade,head,floor){
     for(let k=0;k<=n;k++){
       const u=a+(p-a)*k/n,v=c+(q-c)*k/n
       const elevation=grade(u,v)
-      low=Math.min(low,elevation)
+      bed=Math.min(bed,elevation)
+      const footing=walk?Math.max(elevation,walk(u,v)-.132):elevation
+      low=Math.min(low,footing)
       const x=X(u,Math.max(v,.057)),z=Z(u,Math.max(v,.057))
       if(b.region.blocked(x,z,.043)||
         lower&&elevation+.21<h&&b.region.roadAt(x,z,.049,t=>(t.k<=14||t.k===21)&&!(t.flags&6))){
@@ -61,7 +63,6 @@ export function campusStair(b,x,w,grade,head,floor){
     const f=edge(l-.022,d+.02,r+.022,d+.02,Math.ceil((r-l)/.074),h,i>0)
     if(blocked)return
     const low=Math.min(a,c,f)
-    bed=Math.min(bed,low)
     extra.push({l,r,d,h})
     if(h-low<.33){
       for(const t of b.region.trees(X(x,.65),Z(x,.65),3)){
@@ -72,7 +73,7 @@ export function campusStair(b,x,w,grade,head,floor){
       return {y,low:bed,extra}
     }
     if(i===4)return
-    if(i===0||h-f>.323)d+=.266
+    if(i===0||h-f>.323)d+=compact?.241:.266
     if(h-a>.323)l=extend(l,-1,d)
     if(h-c>.323)r=extend(r,1,d)
   }

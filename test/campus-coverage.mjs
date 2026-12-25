@@ -45,6 +45,11 @@ export function campusCoverage(){
   }
   function sill(b,id,q){
     const {x,z,tx,tz,half,steps:[len,y]}=q
+    for(const [a,c,w,d] of b.obstacles){
+      if(w!==.07||d!==.07)continue
+      const u=a-x,v=c-z,depth=u*tx+v*tz
+      if(depth>-.087&&depth<len+.087)assert(Math.abs(u*tz-v*tx)>half+.087,'Post on tread at '+id)
+    }
     const step=len>.5
     if(step)stats.risers++
     else stats.level++

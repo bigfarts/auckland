@@ -3,12 +3,14 @@
 import assert from 'node:assert/strict'
 import {Ray,Vector3} from '../vendor/three/three.core.js'
 import {district} from './district.mjs'
+import {home,toVilla} from '../src/auckland/archive.js'
 import {District} from '../src/auckland/batch.js'
 import {homes} from '../src/auckland/homes.js'
 import {pathBounds} from '../src/auckland/world.js'
 import {groundAt} from '../src/auckland/streetscape-height.js'
 import {GardenSteps} from '../src/auckland/streetscape-stair-index.js'
 import {campusStair} from '../src/auckland/architecture-campus-steps.js'
+import {Stream} from '../src/auckland/stream.js'
 
 const controls=[
   // Original rear centre, number of surfaces and nearby mapped way.
@@ -18,11 +20,21 @@ const controls=[
   ['7_8',4087513,8572.8041,9915.3225,4],
   ['-10_-4',3699782,-11308.8054,-3899.5235,2],
   ['1_1',3924920,1590.2022,1823.4123,1],
-  ['12_7',4079204,14635.9851,8792.4132,2]
+  ['12_7',4079204,14635.9851,8792.4132,2],
+  // Tighter fits against a return, a steep hillside, a walkway and
+  // a low lintel. The old trial would reject all four flights.
+  ['-19_-23',5200946,-22324.8662,-26886.0788,2],
+  ['-10_9',3709881,-11051.3678,11495.1583,4],
+  ['-1_-10',3797433,-374.705,-11559.6812,5],
+  ['11_31',4224781,13741.1164,37951.1182,2]
 ]
 const {world,area,get}=district(),stairs=new GardenSteps()
 const A=new Vector3(),B=new Vector3(),C=new Vector3(),hit=new Vector3()
-let surfaces=0,samples=0,triangles=0,clearance=Infinity
+const eye={}
+const app=Object.assign(Object.create(Stream.prototype),{
+  world,view:{camera:{position:eye}},marina:{},traffic:{used:false},trains:{},gardenSteps:stairs,groups:new Map()
+})
+let surfaces=0,samples=0,triangles=0,clearance=Infinity,footfalls=0
 for(const [tile,id,x,z,n,way] of controls){
   const s=get(tile),r=s.b.find(q=>q[0]===id),m=pathBounds(r[1],.1,s.x,s.z)
   area(m.x,m.z,135)
@@ -81,6 +93,27 @@ for(const [tile,id,x,z,n,way] of controls){
   }
   assert.equal(rays.length,0,'Missing concrete at '+id)
 
+  // Walk toward the door from just beyond the canopy, using both the
+  // collision volumes and the floor selected by the camera controller.
+  const solids=packet.solids.map(([x,z,w,d,a])=>({x,z,w,d,c:Math.cos(a),s:Math.sin(a)}))
+  app.obstacles={get:()=>solids}
+  for(const side of [-.271,0,.271]){
+    let prior=null
+    for(let j=0;j<=30;j++){
+      const run=2.188-.064*j,X=top.x+tx*run+tz*side,Z=top.z+tz*run-tx*side
+      const [u,v]=toVilla(X,Z),h=app.floor(u,v,prior)
+      if(prior!=null){
+        assert(!app.blocked(u,v,prior),'Blocked approach at '+id)
+        assert(Math.abs(h-prior)<.218,'Abrupt camera step at '+id)
+      }
+      assert(h+home.alt>=stairs.at(X,Z)-.001,'Camera below tread at '+id)
+      eye.x=u
+      eye.z=v
+      prior=h
+      footfalls++
+    }
+  }
+
   if(id!==4129697)continue
   // Repeat one real crossfall with an obstructed head or approach.
   const X=top.x+tx*.024,Z=top.z+tz*.024
@@ -96,4 +129,4 @@ for(const [tile,id,x,z,n,way] of controls){
     b.region=world
   })
 }
-console.log({surfaces,samples,triangles,clearance})
+console.log({surfaces,samples,triangles,clearance,footfalls})

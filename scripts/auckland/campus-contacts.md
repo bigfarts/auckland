@@ -8,7 +8,7 @@ A short canopy follows the door bay. Its supports leave the jambs and narrow not
 
 The threshold keeps the original centre and doorway width. Its elevation depends on the uphill end, the available headroom and the actual triangles of the sloping walk. The walk can cross a corner of the sill even when the terrain clears it. The fit checks the points where the edges of the sill cross the diagonals of the paving panels.
 
-When a level slab or a single downhill tread cannot reach the ground, a [short flight](../../src/auckland/architecture-campus-steps.js) can step down to the exposed edges. Each of up to four additional treads uses a 190 mm rise. The sides can extend independently in response to the measured slope. A tight return can shorten the covered end of a step. The fit checks nearby walls, paths, trees, available height and the first ground contact beyond the rim. Severe slopes, tight corners or a low lintel can still leave a partly buried doorway or an unregistered step. The data does not survey these individual flights.
+When a level slab or a single downhill tread cannot reach the ground, a [short flight](../../src/auckland/architecture-campus-steps.js) can step down to the exposed edges. Each of up to four additional treads uses a 190 mm rise. A tight fit can shorten the going from 266 to 241 mm. The walk only counts as support where a landing is well inside its measured panel edges. The sides can extend independently in response to the measured slope. A tight return can shorten the covered end of a step. The fit checks nearby walls, paths, trees, available height and the first ground contact beyond the rim. Severe slopes, tight corners or a low lintel can still leave a partly buried doorway or an unregistered step. The data does not survey these individual flights.
 
 The [covered walk](../../src/auckland/architecture-campus-landing.js) follows the terrain beneath the canopy. The surface and its walking profile share panel endpoints and triangle diagonals, including a possible crossfall at both ends. The solver samples the panel corners and edge midpoints and can subdivide again at a grade break. The maximum step and terrain checks in the replay are sampled fit checks in the viewer. These estimates are unsuitable for accessibility or construction assessments.
 
@@ -27,7 +27,7 @@ A campus name often occurs on many related buildings. Repeated signs now require
 Run these tests from the project root.
 
 * `node test/campus-landings.mjs` sends rays through concrete triangles at Pomaria Road School, Massey High School, the Zea Buccat Gymnasium and Balmoral School. It checks the approach to ways 599024459 and 1482960978, the uphill threshold, camera surfaces and turf cover.
-* `node test/campus-thresholds.mjs` checks seven further entrances including Richmond Road School, Green Bay Primary, Shelly Park School, McAuley High and Auckland Grammar. It measures top clearance, matches tread triangles to the walking profiles, checks the post and wall positions and repeats a real slope with obstructions.
+* `node test/campus-thresholds.mjs` checks eleven further entrances including Richmond Road School, Green Bay Primary, Shelly Park School, McAuley High and Auckland Grammar. It measures top clearance, matches tread triangles to the walking profiles, checks the post and wall positions and repeats a real slope with obstructions. It walks the camera towards each door on three tracks.
 * `node test/campus-bridges.mjs` checks pedestrian deck contacts at 15 campus buildings. The test samples points clear of building footprints, checks the higher of overlapping surfaces and verifies that nearby domestic profiles stay separate.
 * `node test/vegetation-steps.mjs` checks disposal, late arrival, overlapping chunks and wind clearance at both plant quality settings.
 * `node test/campus-notices.mjs` checks the three print variants, their material and unlit atlas faces, post positions and suppressed signs.
@@ -37,17 +37,17 @@ Run these tests from the project root.
 
 At street detail the 4,223 pages contained 6,318 modeled campus buildings in the glazing sample. Of these, 5,829 received 10,477 covered walks and 162 received 169 short links. The contacts replay sampled the walking surface at 1,839,825 points across the panel strips. The lowest sampled point was about 4.9 mm below supporting ground. The greatest upstand was about 204 mm. Each link reached the mapped surface by at least 82 mm at the tested points.
 
-The street replay now has 22,339 registered thresholds and 3,809 extra downhill treads. The largest sampled drop over a tread edge remains about 209 mm. The comparison matched each original threshold by building, rear centre, width and orientation. All 21,848 retained their position. Of these, 1,439 rose and none became more deeply covered at the sampled points. Another 491 gained walking profiles.
+The street replay now has 22,353 registered thresholds and 3,863 extra downhill treads. The largest sampled drop over a tread edge remains about 209 mm. The comparison matched each original threshold by building, rear centre, width and orientation. All 21,848 retained their position. Of these, 1,454 rose and none became more deeply covered at the sampled points. Another 505 gained walking profiles.
 
 Each registered sill is sampled at 55 points. The replay counts a conflict when the supporting terrain including the paving offset, or another walking surface, rises more than 10 mm above the sill. The counts overlap because the same sill can meet both the ground and the covered walk.
 
 | Sampled condition | Before | After |
 | --- | ---: | ---: |
-| Terrain above the sill | 244 | 49 |
-| Other walking surface above the sill | 506 | 45 |
-| Either condition | 626 | 77 |
+| Terrain above the sill | 244 | 39 |
+| Other walking surface above the sill | 506 | 32 |
+| Either condition | 626 | 59 |
 
-Of the 491 newly registered sills, 11 still meet a higher walking surface. The replay cannot check omitted or unregistered thresholds, and samples can miss local extremes between probes. The direct ray comparisons check a smaller selection of actual mesh triangles.
+Of the 505 newly registered sills, seven still meet a higher walking surface. The replay cannot check omitted or unregistered thresholds, and samples can miss local extremes between probes. The direct ray comparisons check a smaller selection of actual mesh triangles.
 
 The pedestrian bridge comparison sampled 11,371 contacts on 19 ways. Before the change 6,157 samples placed the camera floor more than 8 mm below the concrete, by up to 351 mm. The repeated test found none. This checks height at the meeting surfaces. A step off an elevated deck onto a lower path can still have a large drop.
 

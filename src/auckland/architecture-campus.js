@@ -322,6 +322,10 @@ function classroom(b,m,e,top,p,front,main,grade,foot,seed,sign,stairs){
     if(seat.extra){
       door.steps=seat.extra.at(-1)
       stairs.push({e,...door.steps})
+    }else if(b.level<2&&doorway-y>=1.887){
+      // A support on a return can also intersect a flat door slab.
+      const tread=seat.tread!=null,half=width*.5+(tread?.358:.115)
+      stairs.push({e,l:x-half,r:x+half,d:tread?.627:.36})
     }
   }
   if(cover)return ()=>canopy(b,e,cover,Math.min(top-.133,head),grade,p,label,doors,anchor,windows,stairs)
