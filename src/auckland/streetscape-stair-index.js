@@ -49,7 +49,9 @@ export class GardenSteps{
         // Garage sills are level. A covered footway can also have a
         // crossfall along its rear edge. Match the same diagonal.
         const back=p.rear?p.rear[i]*Math.max(0,1-d-(at-i))+p.rear[i+1]*(at-i-right):0
-        h=Math.max(h,p.steps[1]+a*d+(c-a)*right+back)
+        // A convex drive has one extra cross-section halfway out.
+        const rise=p.crown?p.crown*2*Math.min(d,1-d):0
+        h=Math.max(h,p.steps[1]+a*d+(c-a)*right+back+rise)
         continue
       }
       if(t<-.013||t>p.steps.at(-2)+.013)continue

@@ -3,6 +3,7 @@ import {recess,footing} from './architecture-recess.js'
 import {sash,veranda} from '../villa.js'
 import {clamp} from './world.js'
 import {landing} from './architecture-steps.js'
+import {groundAt} from './streetscape-height.js'
 import {apronReach} from './architecture-garage-grade.js'
 import {bead,lining} from './architecture-panelling.js'
 import {bayWindow} from './architecture-bays.js'
@@ -462,6 +463,42 @@ export function roller(b,p,g,base,head,grade,hole=null){
   if(!b.level||hole)garageApron(b,x,base,w,offset,grade)
 }
 
+// A straight apron can cut through a convex driveway. Treat the two
+// ends as fixed. Split the original triangles at half run only when
+// the terrain mesh is actually coming through the pour. Raising a whole
+// section preserves the transverse fall, including the diagonals.
+function apronCrown(b,at,e,half,lip,rear,span){
+  if(!b.region.at?.(at.x,at.z)?.mesh)return 0
+  // Keep the garage grade limit (420 mm over a full run), and change
+  // the gradient on either side by at most nine percentage points.
+  const n=lip.length-1,nx=e[8],nz=e[10]
+  let cap=.058
+  for(const h of lip)cap=Math.min(cap,(.42-Math.abs(h))*.5)
+  // On an odd panel count the centre line crosses a diagonal. Keep
+  // both halves draining in their original direction.
+  const back=lip[Math.floor(n/2)],front=lip[Math.ceil(n/2)]
+  if(back<0)cap=Math.min(cap,(-back-.006)*.5)
+  if(front>0)cap=Math.min(cap,(front-.006)*.5)
+  if(cap<.002)return 0
+  let crown=0
+  for(const d of [.1,.3,.5,.7,.9]){
+    const v=rear+span*d
+    for(let j=1;j<12;j++){
+      const u=half*(j/6-1),s=j*n/12,i=Math.floor(s)
+      const x=at.x+nx*v+nz*u,z=at.z+nz*v-nx*u
+      const top=at.y+d*lip[i]+(lip[i+1]-lip[i])*Math.max(0,s-i+d-1)
+      // Confirm only possible intrusions against the actual mesh. A
+      // coarse triangle at a worker boundary can clear the slab.
+      if(b.ground(x,z)+.132<=top)continue
+      const bed=groundAt(b,x,z)+.132
+      if(bed<=top)continue
+      crown=Math.max(crown,(bed-top+.004)/(2*Math.min(d,1-d)))
+      if(crown>=cap)return cap
+    }
+  }
+  return crown
+}
+
 // Blend the level door threshold into the driveway crossfall.
 export function garageApron(b,x,base,w,offset,grade,bank=false){
   const n=bank?Math.ceil(w/.58):b.level?2:Math.max(3,Math.ceil(w/.816))
@@ -490,8 +527,15 @@ export function garageApron(b,x,base,w,offset,grade,bank=false){
     y+=lift
     for(let i=0;i<=n;i++)lip[i]-=lift
   }
-  if(toe>0)(b.gardenSteps??=[]).push({x:at.x+e[8]*rear,z:at.z+e[10]*rear,
-    tx:e[8],tz:e[10],half,steps:[span,at.y+lift],lip})
+  at.y+=lift
+  const crown=!bank&&rear<0&&toe>=1.09?apronCrown(b,at,e,half,lip,rear,span):0
+  if(toe>0){
+    const slab={x:at.x+e[8]*rear,z:at.z+e[10]*rear,
+      tx:e[8],tz:e[10],half,steps:[span,at.y],lip}
+    if(crown)slab.crown=crown
+    b.gardenSteps??=[]
+    b.gardenSteps.push(slab)
+  }
   // The ramp is a single pour. Interpolate the crossfall between
   // stations and carry the same two-metre surface over each diagonal.
   // The slight rotation prevents a row of evenly spaced marks.
@@ -500,15 +544,35 @@ export function garageApron(b,x,base,w,offset,grade,bank=false){
     const l=Math.max(i-1,0),r=Math.min(i+1,n)
     const slope=(lip[l]-lip[r])/((r-l)*step),fall=-lip[i]/span
     return {u:(at.x%2)*.5+i*step*du,v:(at.z%2)*.5+i*step*dv,
-      front:V(slope,1,fall).normalize(),back:V(0,1,fall).normalize()}
+      front:V(slope,1,fall+2*crown/span).normalize(),back:V(0,1,fall-2*crown/span).normalize(),
+      mid:crown?V(slope*.5,1,fall).normalize():null}
   }
   let s=station(0)
   for(let i=0;i<n;i++){
     const l=x+(w+.121)*(i/n-.5),r=l+(w+.121)/n
     const a=lip[i]+y,c=lip[i+1]+y,t=station(i+1)
-    b.face('plaster',bank?0x898984:0x99988f,[l,a,toe],[r,c,toe],[r,y,rear],[l,y,rear],
-      [s.u,s.v,t.u,t.v,t.u-span*dv,t.v+span*du,s.u-span*dv,s.v+span*du],
-      [.918,.918,.711,.711],[s.front,t.front,t.back,s.back])
+    const col=bank?0x898984:0x99988f
+    const u=s.u-span*dv,v=s.v+span*du,h=t.u-span*dv,k=t.v+span*du
+    if(!crown){
+      b.face('plaster',col,[l,a,toe],[r,c,toe],[r,y,rear],[l,y,rear],
+        [s.u,s.v,t.u,t.v,h,k,u,v],[.918,.918,.711,.711],[s.front,t.front,t.back,s.back])
+    }else{
+      // The original diagonal crosses the section halfway across the
+      // panel, at the height of its left side. Keep that point so the
+      // rise away from the sill is uniform across the entire opening.
+      const z=rear+span*.5
+      const L=[l,(a+y)*.5+crown,z],R=[r,(c+y)*.5+crown,z],D=[(l+r)*.5,L[1],z]
+      const lu=(s.u+u)*.5,lv=(s.v+v)*.5,ru=(t.u+h)*.5,rv=(t.v+k)*.5
+      const mu=(lu+ru)*.5,mv=(lv+rv)*.5,normal=s.mid.clone().add(t.mid).normalize()
+      b.face('plaster',col,[l,a,toe],[r,c,toe],R,D,
+        [s.u,s.v,t.u,t.v,ru,rv,mu,mv],[.918,.918,.8145,.8145],[s.front,t.front,t.mid,normal])
+      b.face('plaster',col,[l,a,toe],D,L,null,
+        [s.u,s.v,mu,mv,lu,lv],[.918,.8145,.8145],[s.front,normal,s.mid])
+      b.face('plaster',col,L,D,[r,y,rear],[l,y,rear],
+        [lu,lv,mu,mv,h,k,u,v],[.8145,.8145,.711,.711],[s.mid,normal,t.back,s.back])
+      b.face('plaster',col,D,R,[r,y,rear],null,
+        [mu,mv,ru,rv,h,k],[.8145,.8145,.711],[normal,t.mid,t.back])
+    }
     s=t
     if(i===0||i===n-1){
       const u=i===0?l:r,g=i===0?a:c
@@ -516,6 +580,11 @@ export function garageApron(b,x,base,w,offset,grade,bank=false){
       // Paint is single-sided. Wind each cheek out toward its verge.
       if(i===0)b.face('paint',0x75726a,[u,low,rear],[u,low,toe],[u,g,toe],[u,y,rear],null,[.318,.411,.953,.883])
       else b.face('paint',0x75726a,[u,low,toe],[u,low,rear],[u,y,rear],[u,g,toe],null,[.411,.318,.883,.953])
+      if(crown){
+        const mid=[u,(g+y)*.5+crown,rear+span*.5]
+        if(i===0)b.face('paint',0x75726a,[u,y,rear],[u,g,toe],mid,null,null,[.883,.953,.918])
+        else b.face('paint',0x75726a,[u,g,toe],[u,y,rear],mid,null,null,[.953,.883,.918])
+      }
     }
   }
 }
