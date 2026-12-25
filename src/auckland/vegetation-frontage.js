@@ -89,8 +89,9 @@ function alignment(world,row){
 // Test three stations along the planting envelope so a crossing wall
 // or clipped return cannot pass through its end. Surveyed hedges take
 // precedence over this secondary inference.
-function overlaps(obstacles,x,z,tx,tz,span,depth){
-  for(const e of obstacles){
+function overlaps(obstacles,x,z,tx,tz,span,depth,count=obstacles.length){
+  for(let k=0;k<count;k++){
+    const e=obstacles[k]
     const m=depth+(e.k===7||e.kind==='hedge'?.755:e.k===6?.288:.19)
     if(nearSegment(x,z,e.ax,e.az,e.bx,e.bz)>(span+m)**2)continue
     if(!span)return true
@@ -120,7 +121,7 @@ const colours=[
 
 export function frontageHedges(site,place){
   const {block:b,world}=site
-  let walls,obstacles
+  let walls,obstacles,fixed
   const band=b.size*.5+1.78
   for(const s of world.near(b.cx,b.cz,band+25.4))for(const row of roadsideHedges(s)){
     const {x,z,tx,tz,length,height,natural,depth}=row
@@ -128,7 +129,7 @@ export function frontageHedges(site,place){
        Math.abs(z-b.cz)>band+Math.abs(tz)*length*.5)continue
     const frame=alignment(world,row)
     if(!frame)continue
-    const {cx,cz,rz}=frame
+    let {cx,cz,rz}=frame
     // The colour and surface survey uses samples 44.3 cm apart.
     // Require a broad strip (four samples), or a separately measured
     // low laser shelf, before fitting the garden side of the foliage.
@@ -137,7 +138,20 @@ export function frontageHedges(site,place){
     const inner=!row.edge&&(row.laser||depth>=1.8)&&room>=0
     if(!walls){
       walls=(site.lotWalls??=gardenWalls(b,world)).walls
+      fixed=walls.length
       obstacles=walls.concat(survey(b,4).lines.filter(e=>e.k>=4&&e.k<=8))
+    }
+    // A setback can put a hedge wholly behind the observed strip.
+    // Restore its axis where the midpoint clears the pavement and
+    // fixed walls. At this length the midpoint is in the path queries
+    // of both cells. Do not use plants owned by just one of them.
+    if(room<-.25&&length<=12){
+      const X=x-tz*row.shift,Z=z+tx*row.shift
+      const radius=Math.max(1,depth*.5)+.08
+      if(site.clear(X,Z,radius)&&!overlaps(walls,X,Z,tx,tz,0,radius,fixed)&&
+         !nearFixture(site,X,Z,radius)){
+        cx=X;cz=Z
+      }
     }
     const key=hash(x,z,68319),rnd=jitterSeed(key)
     const hue=colours[key%colours.length],light=rnd(6.08,8.54)
