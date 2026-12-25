@@ -13,7 +13,7 @@ export const layers={
   roof:{title:'Roof geometry',key:e=>e.roof,items:{
     stepped:['Stepped levels',...mint],fitted:['Fitted slopes',...sky],modelled:['Modelled form',...ash]
   }},
-  street:{title:'KartaView walls',key:e=>e.walls?'observed':'none',items:{
+  street:{title:'Photographed walls',key:e=>e.walls?'observed':'none',items:{
     observed:['Walls from photos',...mint],none:['No recorded walls',...ash]
   }}
 }

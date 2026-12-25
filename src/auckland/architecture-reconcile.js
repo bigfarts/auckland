@@ -23,7 +23,7 @@ function origin(p){
 // The measured ridge endpoints and offsets use the lower corner of the
 // footprint as origin. Moving that corner must not slide a surviving roof
 // across the remaining walls. The signed slope selects the ridge axis.
-function rebase(r,p){
+export function rebase(r,p){
   const prior=recoverRoof(r)
   if(!prior[12]?.length)return
   const [x,z]=origin(r[1]),[a,b]=origin(p)

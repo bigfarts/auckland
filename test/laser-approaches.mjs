@@ -19,7 +19,7 @@ const samples=[
   // Building, garage sill, crossing at the title boundary, public width,
   // whether the garage occupies a different face from the main door
   [-1424563938,-8445.53,-26541.10,-8442.03,-26543.15,3.12,true],
-  [-886342452,-4184.25,-27687.55,-4188.8,-27682.8,2.96,false],
+  [-886342452,-4182.883,-27685.758,-4188.8,-27682.8,2.96,true],
   [-1106729308,-4437.23,-27716.73,-4432.97,-27708.19,4.72,true],
   [-1106771052,-4389.76,-27621.22,-4393.33,-27625.41,4.18,true]
 ]

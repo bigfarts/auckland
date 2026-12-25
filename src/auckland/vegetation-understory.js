@@ -14,6 +14,7 @@ import {industrialBeds} from './vegetation-industrial.js'
 import {alongAvenue} from './vegetation-measured.js'
 import {species} from './vegetation-species.js'
 import {clearGarden} from './streetscape-open.js'
+import {registeredElevation} from './architecture-band-plan.js'
 import {propertyHedges,touchesLotFence,hedgeFaces} from './vegetation-hedgerows.js'
 import {frontageHedges} from './vegetation-frontage.js'
 import {gardenClumps} from './vegetation-clumps.js'
@@ -193,11 +194,33 @@ function cornerBed(site,m,lot){
   }
 }
 
+// Use surveyed planter lines where the returns describe the front lawn.
+// The seed selects shoots within each hedge only. Existing paving, house
+// and path clearances still decide which individual plants can fit.
+function frontRows(site,m){
+  const record=registeredElevation(m.r)
+  if(!record?.garden)return false
+  const [x,z,c,s]=record.origin
+  for(const [u,w,v,d,h,width] of record.garden){
+    const ax=x+u*c+w*s,az=z+u*s-w*c
+    const dx=(v-u)*c+(d-w)*s,dz=(v-u)*s-(d-w)*c
+    const span=Math.hypot(dx,dz),yaw=Math.atan2(-dz,dx)
+    const next=hedgeFaces(hash(ax,az,m.id)),n=Math.ceil(span/Math.min(.71,width))
+    for(let j=0;j<n;j++){
+      const t=(j+.5)/n
+      place(site,'hedge',ax+t*dx,az+t*dz,h,width*.5,
+        {yaw,span:span/n*.707,face:next(),wall:width*.62,light:7.2})
+    }
+  }
+  return true
+}
+
 function housing(site){
   const {block:b,world}=site,returns=[]
   const surveyed=site.screens?.length??0
   for(const m of world.houses(b.cx,b.cz,b.size*.5+34)){
     if(noGarden.has(m.id)||m.r[6]!==1&&m.r[6]!==2||schoolBuilding(m,world)||isAttached(world,m))continue
+    if(frontRows(site,m))continue
     const lot=frontagePlan(b,m)
     returns.push([m,lot])
     if(!lot)continue

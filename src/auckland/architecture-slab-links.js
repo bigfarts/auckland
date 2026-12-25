@@ -15,9 +15,10 @@ const plans=new Map([
     pad:[3.06,4.43,2.88],crossing:[3.08,4.05,10.62,1.56],link:[5.75,2.33],post:[6.54,5.51]
   }],
   [-886342452,{
-    stamp:517196952,road:460290607,lane:2092126189,
-    front:0,door:-.96,garage:[0,6.13,4.78],
-    pad:[15.56,6.68,2.86],crossing:[17.55,6.14,12.92,1.48],link:[12.94,1.85],post:[15.6,8.04]
+    stamp:159503219,road:460290607,lane:2092126189,
+    front:2,door:-2.02,garage:[4,.157,4.92],
+    pad:[3.7,6.93,2.92],crossing:[4.17,6.61,13.39,1.48],link:[1.1,2.22],post:[2.32,8.51],
+    extension:[-.25,1.76,6.86,1.13],platform:[6,253,141]
   }],
   [-1106729308,{
     stamp:3583339694,road:460290613,lane:289306121,
@@ -72,21 +73,28 @@ export function slabEntry(world,m,lines,f){
   const pad=slab(world,m.id,e,s,0,end,half,true)
   const crossing=slab(world,m.id,e,...p.crossing,false)
   if(!pad||!crossing||world.roadAt(pad.ax,pad.az,end,r=>r.k===21,true))return
+  // A wider L-shaped apron can extend under the entry path. Only the
+  // surveyed crossing connects to the kerb, so this leaves the grass
+  // strip either side of the public leg unbroken.
+  const extension=p.extension&&slab(world,m.id,e,...p.extension,true)
+  if(p.extension&&!extension)return
+  if(p.platform)fit.door.observed={platform:p.platform}
   const link=p.link&&point(e,...p.link)
   if(link&&trunkInPath(fit.door.x,fit.door.z,...link,.57,world))return
   if(wing!==fit)f.wing=wing
   const post=p.post&&point(e,...p.post)
-  Object.assign(f,fit,{slab:{pad,crossing,link,post}})
+  Object.assign(f,fit,{slab:{pad,crossing,link,post,extension}})
 }
 
 // Only the public leg can cut a kerb. Keep the broader pad in all the
 // same paths used by terrain, planting, collisions and parked vehicles.
 export function slabLinks(q){
-  const {pad,crossing,link}=q.f.slab
+  const {pad,crossing,link,extension}=q.f.slab
   const station=(x,z)=>(x-q.x)*q.tx+(z-q.z)*q.tz
   const p=q.foot
   q.drive={...crossing,t:station(crossing.ax,crossing.az)}
   q.paths.push({...pad,t:station(pad.bx,pad.bz)})
+  if(extension)q.paths.push({...extension,t:station(extension.bx,extension.bz)})
   if(!p)return
   if(link){
     const [bx,bz]=link

@@ -1,6 +1,6 @@
 # Red Beach roof sections
 
-These profiles use the same [translated outlines and laser tiles](alignment-returns.md) as the [driveway checks](laser-approaches.md). No street photograph verified the vertical finishes or window arrangement. Each roof is a set of surveyed slopes in metres. U follows the selected outer edge in the normalised outline, W goes inward, and heights are relative to the archived building datum. First take the lower of the competing planes within each rectangular section. Where multiple sections overlap, keep their upper envelope. Side junctions close the steps between storeys.
+These profiles use the same [translated outlines and laser tiles](alignment-returns.md) as the [driveway checks](laser-approaches.md). The [angled photo registration](oblique-fronts.md) adds a measured street elevation on the first building. Each roof is a set of surveyed slopes in metres. U follows the selected outer edge in the normalised outline, W goes inward, and heights are relative to the archived building datum. First take the lower of the competing planes within each rectangular section. Where multiple sections overlap, keep their upper envelope. Side junctions close the steps between storeys.
 
 | OSM way | Basis edge | Datum | Shape supported by 2024 elevations and 2024–25 imagery |
 |---|---|---|---|
@@ -14,9 +14,9 @@ Data © Regional Software Holdings Ltd, Auckland Council and Toitū Te Whenua La
 
 ## How the renderer uses the evidence
 
-The [control file](roof-sections.json) includes fitted rectangles and plane estimates, normalised wall coordinates, the section indices reaching each edge and directed joints. Joint coordinates run so that the normal `(dw, -du)` points toward the lower cover. A continuous wall retains its original garage and entry coordinates. Changes in eave height affect only the wall above that course. The method clips away hidden pitches, splits shared edges before skyline quantisation and carries the same exposed slopes through to the roof heights used to fit openings. A change to the source outline, ground level, roof, type or storey count invalidates the section record.
+The [control file](roof-sections.json) includes fitted rectangles and plane estimates, normalised wall coordinates, the section indices reaching each edge and directed joints. Joint coordinates run so that the normal `(dw, -du)` points toward the lower cover. The angled survey can update a continuous wall and its garage and entry coordinates. Changes in eave height affect only the wall above that course. The method clips away hidden pitches, splits shared edges before skyline quantisation and carries the same exposed slopes through to the roof heights used to fit openings. A change to the source outline, ground level, roof, type or storey count invalidates the section record.
 
-The regular tiling pattern at Couldrey and the long ridges on the other two roofs suggest tile and sheet respectively. These materials and the visible colours remain interpretations. The render includes estimated doors and windows. The lower slab and threshold locations use the separate [driveway survey](laser-approaches.md).
+The regular tiling pattern at Couldrey and the long ridges on the other two roofs suggest tile and sheet respectively. These materials and the visible colours remain interpretations. Doors and windows outside the photographed walls remain estimates. The lower slab and threshold locations use the separate [driveway survey](laser-approaches.md).
 
 ## Reproduction
 
@@ -42,4 +42,4 @@ Pass an optional project root with the source from commit `33d3d070` after the c
 | Sectioned direct skyline | 1.6 cm | 9.2 cm | 10.5 cm | 782 |
 | Packed skyline | 1.7 cm | 9.3 cm | 10.5 cm | 781 |
 
-The first house has a 95th percentile error of 1.55 m. The aggregate conceals that tail. No adjustment is made to the wall perimeter to improve this score. All three houses were selected for this comparison. Results do not estimate accuracy across the suburb.
+The first house has a 95th percentile error of 1.55 m. The aggregate conceals that tail. The revised front wall follows the two photographed views. The roof fit uses the original coordinates. All three houses were selected for this comparison. Results do not estimate accuracy across the suburb.

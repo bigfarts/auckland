@@ -45,6 +45,12 @@ export function volumeSurvey(r){
     return {...q,r,volumes:true}
 }
 
+// A successful photo registration takes precedence over an age estimate.
+// Check IDs cheaply before examining the small number of matching plans.
+export function registeredElevation(r){
+  if(volumes.has(r[0]))return volumeSurvey(r)?.sections.elevation
+}
+
 export function bandSurvey(r){
   const q=rows.get(r[0])
   if(!q)return volumeSurvey(r)

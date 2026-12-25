@@ -10,6 +10,7 @@ import {pathBounds} from '../../src/auckland/world.js'
 import {rowSections} from '../../src/auckland/architecture-row-pitch-data.js'
 import {boatSurvey} from '../../src/auckland/coastal-boatshed-plan.js'
 import {pavilionSurvey} from '../../src/auckland/architecture-pavilion-plan.js'
+import {shopSection} from '../../src/auckland/architecture-shop-sections.js'
 import {bandSurvey} from '../../src/auckland/architecture-band-plan.js'
 import {structureStamp} from '../../src/auckland/architecture-plan-stamp.js'
 import {recoverRoof} from '../../src/auckland/architecture-recovery.js'
@@ -33,7 +34,7 @@ for(const file of readdirSync(new URL('sheets/',source)).sort()){
     const r=recoverRoof(raw),id=r[0]
     const path=corners(r[1],s)
     const holes=r[11]?.map(q=>ring(corners(q,s)))
-    const stepped=!!(bandSurvey(r)||r[10]?.length||tierRecord({r,s},path)||setbackRecord({r,s},path))
+    const stepped=!!(bandSurvey(r)||shopSection(raw)||r[10]?.length||tierRecord({r,s},path)||setbackRecord({r,s},path))
     const named=!!landmark(path[0]?.[0],path[0]?.[1],id)
     const folded=rowSections[key]&&measuredRow({id,r,s,...pathBounds(r[1],.1,s.x,s.z)})
     const shape=stepped?2:r[12]?.length||folded||pavilionSurvey(raw)?.awning||boatSurvey(raw)?1:0

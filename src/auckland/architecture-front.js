@@ -20,6 +20,7 @@ import {localCharacter,characterPeriod,characterDetails} from './architecture-ch
 import {commercialUse} from './architecture-retail-use.js'
 import {publicShell} from './architecture-public-data.js'
 import {boatSurvey} from './coastal-boatshed-plan.js'
+import {registeredElevation} from './architecture-band-plan.js'
 import {tracedEntries} from './architecture-band-entries.js'
 import {addressRow} from './architecture-rowhouses.js'
 
@@ -62,6 +63,8 @@ const ramp=(value,a,b)=>clamp((value-a)/(b-a),0,1)
 function period(m){
   const [, , ,wall,peak,,kind,n,style]=m.r
   if(kind===9)return 'shed'
+  const surveyed=registeredElevation(m.r)
+  if(surveyed)return surveyed.period
   if(newDevelopment(m.r))return kind===2?'terrace':'modern'
   if(n>3||wall>92||style===0&&wall>51)return 'modern'
   const r=noise(m.x,m.z,m.id+261),tile=noise(m.x,m.z,m.id+629)

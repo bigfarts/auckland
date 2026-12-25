@@ -10,7 +10,7 @@ The opening [4K view](https://bigfarts.github.io/auckland/?q=2&here=-458,-3346,-
 
 Open the [building atlas](https://bigfarts.github.io/auckland/survey.html), search for an address, then select a building. Compare the footprint with the aerial photograph, toggle the coloured outlines with the eye and use **Open in 3D** to visit. **Share** saves the selection and map position.
 
-The atlas shows two different checks. A close match to LINZ means the model follows the recorded outline. Even a perfect match can describe an older building. The 2024 height map helps identify changes, trees and neighbouring roofs. Most windows, doors and wall finishes are inferred. The atlas identifies the small subset with street-level observations. [Measurements and limits](scripts/auckland/outline-audit.md) · [Coverage counts](survey-data/coverage.json).
+The atlas shows two different checks. A close match to LINZ means the model follows the recorded outline. Even a perfect match can describe an older building. The 2024 height map helps identify changes, trees and neighbouring roofs. Most windows, doors and wall finishes are inferred. The atlas highlights the individual walls with photographic evidence. [Inspect a measured frontage in Red Beach](https://bigfarts.github.io/auckland/survey.html?here=-4184,-27694&id=-886342452&layer=street&scale=11) or [see how the photos were aligned](scripts/auckland/oblique-fronts.md). [Measurements and limits](scripts/auckland/outline-audit.md) · [Coverage counts](survey-data/coverage.json).
 
 ## Memorial walks
 

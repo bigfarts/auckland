@@ -70,7 +70,7 @@ function strip(b,p,l,r,a,c,d,f,tone=p.body,z=0){
 // Partition the real elevation only at jambs, ridge changes and colour
 // joins. This leaves actual openings and continuous brick courses around
 // windows with unequal heads. y is relative to the surveyed datum.
-function elevation(b,p,l,r,foot,top,bends,cuts,tint){
+export function elevation(b,p,l,r,foot,top,bends,cuts,tint){
   const path=[l,r,...bends]
   for(const q of cuts)path.push(q.l,q.r)
   const points=[...new Set(path)].sort((x,y)=>x-y)
@@ -95,7 +95,7 @@ function sill(data,x,y){
     bar:bar==null?null:Array.isArray(bar)?bar.map(b=>x+b*.01):x+bar*.01,rail:rail==null?null:y+rail*.01}
 }
 
-function landingBase(b,p,steps,grade){
+export function landingBase(b,p,steps,grade){
   if(!steps)return
   const {l,r,x,y,depth}=steps
   const bottom=Math.min(grade(l,0),grade(l,depth),grade(r,0),grade(r,depth),y-.128)-.254

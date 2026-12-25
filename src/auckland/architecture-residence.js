@@ -14,6 +14,7 @@ import {setbackRoof,setbackWall} from './architecture-setback-roof.js'
 import {measuredRow} from './architecture-row-pitch.js'
 import {drawFold} from './architecture-folds.js'
 import {bandSurvey,surveyedProjection} from './architecture-band-plan.js'
+import {observedWall} from './architecture-oblique.js'
 import {steppedWalls} from './architecture-stepped-wall.js'
 import {wingRoof} from './architecture-wing-roof.js'
 import {bandResidence} from './architecture-band-front.js'
@@ -637,17 +638,19 @@ function steppedReturn(b,p,low,a,d,left,right,width,trim){
 // Retain each registered wall as a single ground-floor run. The upper
 // floor can end above a garage or doorway partway along that same wall.
 function surveyedResidence(b,m,group,layout,p,lines,low){
-  const full=b.level<2,front=layout?.front
+  const full=b.level<2,front=layout?.front,survey=group.sections.elevation
+  if(survey)p={...p,...survey.finish,skin:group.sections.material,roomSalt:m.id}
   const roof=wingRoof(b,group,lines,p.roof,group.sections.material??(p.skin==='roof'?'archIron':p.skin))
   if(!group.stepped)roof.join(b,p.body,(...args)=>steppedReturn(b,p,low,...args))
   rooftopSolar(b,m,roof)
-  const steps=full&&layout?stepPlan(b.region,m,layout):null
+  const steps=(full||survey)&&layout?stepPlan(b.region,m,layout):null
   const g=front?b.ground(front.cx,front.cz)-low:0
   const floor=steps?.y??clamp(.327,g+.199,g+.782)
   if(group.stepped)steppedWalls(b,p,low,roof,front,floor)
   const course=full&&p.material==='siding'?gableCourse(p):null
   const gradeAt=e=>(x,z)=>b.ground(e.cx+e.nz*x+e.nx*z,e.cz-e.nx*x+e.nz*z)-low
-  for(const e of lines){
+  for(let index=0;index<lines.length;index++){
+    const e=lines[index]
     const {w,cx,cz,nx,nz,pieces}=e
     const heights=pieces.map(d=>edgeLevel(d,d.tier)-low)
     const high=Math.min(...heights)
@@ -658,7 +661,13 @@ function surveyedResidence(b,m,group,layout,p,lines,low){
     const bottom=Math.min(level-.209,high-.546)
     const rows=group.sections.levels===2&&high-level>4.5?2:1
     const party=main?null:partyLevel(e,p.neighbours)
+    const face=survey?.faces[index]
+    let fitted
     b.at(cx,low,cz,e.yaw,()=>withSeed(hash(cx,cz,p.id),()=>{
+      if(face&&party==null){
+        fitted=observedWall(b,p,e,face,layout,main,main?steps:null,band,grade,bottom,high,low)
+        if(fitted)return
+      }
       const run=main&&layout.door&&!steps?{...layout,door:null}:layout
       const plan=full?openingPlan(b,e,p,run,grade,level,high,rows,main,street,main?steps:null,party,true):null
       foundation(b,p,band,-w*.5,w*.5,bottom,grade,plan,party==null?high:null)
@@ -668,6 +677,7 @@ function surveyedResidence(b,m,group,layout,p,lines,low){
       openings(b,e,p,run,plan,grade,high,street)
       if(party==null)domesticFittings(b,e,p,run,plan,grade,high,street)
     }))
+    if(fitted)continue
     for(const [k,d] of pieces.entries()){
       const top=heights[k]
       if(top-high>.001)b.at(d.cx,low,d.cz,d.yaw,()=>withSeed(hash(d.cx,d.cz,p.id),()=>{

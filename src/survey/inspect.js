@@ -27,7 +27,14 @@ function section(title,[label,,colour],children){
 }
 
 function streetPhotos(f,layer){
-  const source=recordedWalls(f)?.photo
+  const record=recordedWalls(f)
+  if(record?.pages){
+    const refs=record.pages.map(([title,url])=>'<a href="'+url+
+      '" target="_blank" rel="noopener noreferrer">'+title+'</a>')
+    return '<div class="source-photos"><span>Angled views</span>'+refs.join('')+'</div>'+
+      '<p>Two photos from across the street locate the front walls and windows. Both links open the neighbouring listing. The rear and paint colours are estimates.</p>'
+  }
+  const source=record?.photo
   if(!source)return ''
   const {sequence,date,frames}=source
   const links=frames.map(n=>'<a href="https://kartaview.org/details/'+sequence+'/'+n+
@@ -61,7 +68,7 @@ function observations(f,coords,layer){
       (measured?row('Compared with',source[e.source]+date):'')+
       (e.difference==null?'':row('Max. sampled gap',e.difference.toFixed(2)+' m'))+'</dl>')+
     '<section class="source"><h3>Model detail</h3><dl class="rows">'+
-      row('Roof',style(layers.roof,e)[0])+row('KartaView',walls)+'</dl>'+streetPhotos(f,layer)+reference+'</section>'+
+      row('Roof',style(layers.roof,e)[0])+row('Photo evidence',walls)+'</dl>'+streetPhotos(f,layer)+reference+'</section>'+
     '<details><summary>Survey record'+icon('down')+'</summary><p>'+sourceNote+'</p><dl class="rows">'+
       row('Building ID',f.id)+
       (measured?.way?row('OSM way','<a href="https://www.openstreetmap.org/way/'+measured.way+'">'+measured.way+'</a>'):'')+

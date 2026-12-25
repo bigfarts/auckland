@@ -11,12 +11,13 @@ import {Region,pathBounds,within} from '../src/auckland/world.js'
 import {corners,edges,openingHeight,houseWall} from '../src/auckland/roofs.js'
 import {structureStamp} from '../src/auckland/architecture-plan-stamp.js'
 import {infillPages} from '../src/auckland/architecture-infill-data.js'
+import {sectionData} from '../src/auckland/architecture-section-data.js'
 import {volumeSurvey} from '../src/auckland/architecture-band-plan.js'
 import {measuredHeight} from '../src/auckland/architecture-ridges.js'
 import {eaveDrop} from '../src/auckland/roofs.js'
 import {alignmentPages} from '../src/auckland/architecture-alignment-data.js'
 import {infillPage,alignmentPage} from '../src/auckland/architecture-infill.js'
-import {applyReconciliation} from '../src/auckland/architecture-reconcile.js'
+import {applyReconciliation,rebase} from '../src/auckland/architecture-reconcile.js'
 import {registeredBuildings} from '../src/auckland/architecture-registration.js'
 import {blocks,outlook} from '../src/auckland/outlook-build.js'
 
@@ -58,7 +59,7 @@ for(let keyIndex=0;keyIndex<keys.length;keyIndex++){
     assert(k<city.position.length/3)
     if(k<n)used[k]=1
   }
-  for(const [first,count,,old,ring,stamp,fit] of entries){
+  for(const [first,count,,old,aligned,stamp,fit] of entries){
     const id=old[0],before=source.get(id),r=near.get(id)
     assert(id<0&&!seen.has(id))
     seen.add(id)
@@ -66,30 +67,48 @@ for(let keyIndex=0;keyIndex<keys.length;keyIndex++){
     assert.deepEqual(before[1],old[1])
     const moved=aligning&&id> -1e11
     if(aligning){
-      assert.equal(ring.length,old[1].length)
+      assert.equal(aligned.length,old[1].length)
       assert(!infillPage(i,j)?.byId.has(id))
       assert.equal(r[9]||'',before[9]||'')
       if(moved){
         mapped++
-        const step=ring.slice(0,2).map((v,k)=>v-old[1][k])
+        const step=aligned.slice(0,2).map((v,k)=>v-old[1][k])
         assert(Math.hypot(...step)>9&&Math.hypot(...step)<31)
-        assert(ring.every((v,k)=>v-old[1][k]===step[k%2]))
-        assert.equal(area(ring),area(old[1]))
+        assert(aligned.every((v,k)=>v-old[1][k]===step[k%2]))
+        assert.equal(area(aligned),area(old[1]))
       }else{
         rotated++
-        assert.equal(ring.length,8)
+        assert.equal(aligned.length,8)
         const angle=q=>Math.atan2(q[3]-q[1],q[2]-q[0])
-        assert(Math.abs(Math.sin(angle(ring)-angle(old[1])))>.029)
+        assert(Math.abs(Math.sin(angle(aligned)-angle(old[1])))>.029)
       }
     }else assert(id< -1e11&&before[1].every(value=>value%10===5))
     assert(!before[10]?.length&&!before[11]?.length)
     assert.deepEqual(before.slice(2,9),r.slice(2,9))
+    // Compare the historical translation separately from the subsequent
+    // measured frontage. Use the final contour in every collision probe.
+    const contour=sectionData.find(q=>q.id===id)?.contour
+    const ring=contour?.path??aligned
+    const priorPlan=structuredClone(old)
+    if(contour){
+      if(fit)priorPlan[12]=fit.slice()
+      else rebase(priorPlan,aligned)
+      priorPlan[1]=aligned
+      assert.equal(structureStamp(priorPlan),contour.prior)
+      assert.deepEqual(priorPlan[12],contour.planes)
+      assert.deepEqual(volumeSurvey(r).contour,contour)
+      rebase(priorPlan,ring)
+      assert.deepEqual(priorPlan[12],r[12])
+    }
     assert.deepEqual(r[1],ring)
     assert.deepEqual(old[12],roof[id])
     const ratio=area(ring)/area(old[1])
     assert(aligning?ratio>.67&&ratio<1.57:ratio>1.06&&ratio<2.36)
     const after=edges(corners(ring,sheet)),prior=edges(corners(old[1],sheet))
-    if(moved)assert.equal(after.length,prior.length)
+    if(moved){
+      assert.equal(edges(corners(aligned,sheet)).length,prior.length)
+      assert(after.length>=4&&after.every(e=>e.w>.25))
+    }
     else assert(after.length>=4&&after.every(e=>e.w>=1.35))
     for(let k=0;!moved&&k<after.length;k++){
       const a=after[k],b=after[(k+1)%after.length]
@@ -107,11 +126,11 @@ for(let keyIndex=0;keyIndex<keys.length;keyIndex++){
     if(fit){
       if(moved){
         const survey=replacements.find(q=>q.id===id)
-        assert(survey&&survey.stamp===structureStamp(r))
+        assert(survey&&survey.stamp===(contour?.prior??structureStamp(r)))
         assert.deepEqual(old[12],survey.prior)
         assert.deepEqual(fit,survey.ridges)
       }else assert.equal(peak(old[12]),peak(fit))
-      assert.deepEqual(fit,r[12])
+      assert.deepEqual(fit,contour?.planes??r[12])
       refitted++
     }
     const m=pathBounds(ring,.1,sheet.x,sheet.z)

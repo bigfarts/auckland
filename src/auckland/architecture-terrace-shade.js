@@ -4,7 +4,7 @@ import {structureStamp} from './architecture-plan-stamp.js'
 
 const shades=new Map([
   // Structure, wall, along from/to, depth, top above datum, blade count
-  [-886342452,[517196952,4,9.94,15.77,3.08,2.59,29]]
+  [-886342452,[159503219,6,9.94,15.77,3.08,2.59,29]]
 ])
 
 export function terraceShade(b,m,lines,low){

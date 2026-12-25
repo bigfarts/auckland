@@ -5,6 +5,11 @@ import {gunzipSync} from '../../vendor/three/fflate.module.js'
 import {infillPages} from './architecture-infill-data.js'
 import {alignmentPages} from './architecture-alignment-data.js'
 import {structureStamp} from './architecture-plan-stamp.js'
+import {sectionData} from './architecture-section-data.js'
+
+// The photo survey refines a handful of translated rings. Apply it in
+// the same place for the pedestrian surface, collisions and skyline.
+const contours=new Map(sectionData.filter(q=>q.contour).map(q=>[q.id,q.contour]))
 
 export function readRegistration(data){
   if(typeof data!=='string')return data
@@ -55,5 +60,11 @@ export function applyInfill(i,j,rows,rebase){
       if(!refit)rebase(r,path)
     }
     r[1]=path.slice()
+    const measure=contours.get(r[0])
+    if(measure&&structureStamp(r)===measure.prior&&measure.planes.length===r[12]?.length&&
+       r[12].every((n,k)=>Math.abs(n-measure.planes[k])<.00001)){
+      rebase(r,measure.path)
+      r[1]=measure.path.slice()
+    }
   }
 }

@@ -11,10 +11,11 @@ The map uses the walking viewer's decoded exterior rings and internal courtyards
 * **Height detected** meets the interior test alone. **Mixed readings** cover 22% to under 80%. **Little height** means under 22%. Fewer than 15 cell centres or less than 90% coverage leaves the plan unassessed. A tree can obscure a demolition, an attached home can hide the edge and a building crossing a raster boundary can lack samples. These categories never trigger a demolition in the viewer.
 * **LINZ outlines** links polygons by building ID to the [NZ Building Outlines](https://data.linz.govt.nz/layer/101290-nz-building-outlines/) layer. The year is the end of the source survey period. Overlap is the area of intersection divided by the area of union, including recesses and holes. The maximum sampled gap is the bidirectional discrete Hausdorff distance in NZTM metres. The comparison starts at polygon vertices and adds quarter-edge samples when the initial gap exceeds 19 cm or the overlap with either outline is under 98%. A close match requires at least 0.95 overlap and at most 30 cm gap after rounding to 0.0001 and 1 cm respectively. A malformed source polygon is listed separately. The comparison checks fidelity to the published plan. It cannot verify today's exterior walls. Eaves, image parallax and survey dates can produce visible offsets.
 * **Roof treatment** distinguishes stepped model geometry and fitted roof planes from simpler forms. The 2024 elevations also inform the model, so the laser test is a consistency check. It does not supply independent precision for every house.
-* **Street observations** count specific [KartaView controls](street-cladding.md). A measured material on one wall leaves other walls unverified. Missing measurements are common. Door colours, windows, trim, landscaping and interior detail can still be estimates.
+* **Street observations** include [KartaView controls](street-cladding.md) and [paired angled views](oblique-fronts.md). A measured material on one wall leaves other walls unverified. Missing measurements are common. Door colours, windows, trim, landscaping and interior detail can still be estimates.
 
 When you select a building on the street layer, the dated frame links lead
-to KartaView. Opening the atlas itself fetches no street imagery. The
+to KartaView. Links marked **Angled views** lead to the source listing pages.
+Opening the atlas itself fetches no street imagery. The
 thick green lines follow the specific walls matched to photos. White
 segments mark the plan position of observed windows. Several storeys
 can coincide in plan. A painted wall or gable can appear without any

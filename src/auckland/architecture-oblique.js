@@ -1,0 +1,139 @@
+// An independently observed street elevation on a surveyed roof. Keep
+// apertures continuous over roof intervals. Only recorded faces replace
+// the usual window layout. Coordinates run rightwards from the first
+// wall vertex, with all sill heights relative to the site datum.
+import {shade,withSeed} from '../mesh.js'
+import {hash} from './world-math.js'
+import {bandLight,rectangle,reveal} from './architecture-band-joinery.js'
+import {elevation,landingBase} from './architecture-band-front.js'
+import {foundation} from './architecture-foundation.js'
+import {roomCoordinates} from './architecture-rooms.js'
+import {garageOpening,roller} from './architecture-joinery.js'
+
+function doorPanel(b,p,q,door){
+  const {l,r,a,c}=q,x=(l+r)*.5,y=(a+c)*.5,h=c-a
+  const {panel,paint}=door,z=-.145
+  const left=x-panel*.5,right=x+panel*.5
+  reveal(b,p,l,r,a,c,c,z-.093)
+  rectangle(b,l,r,a,c,z-.081,0x252627)
+  rectangle(b,left+.009,right-.009,a+.023,c-.028,z,paint,'paint',[.72,.72,.84,.81])
+  const start=b.batches.get('housePane')?.u.length||0
+  for(const [k,u] of [[l,left],[right,r]]){
+    if(u-k<.108)continue
+    b.face('housePane',0x566069,[k,a+.055,z-.016],[u,a+.055,z-.016],[u,c-.028,z-.016],
+      [k,c-.028,z-.016],[0,0,1,0,1,1,0,1])
+  }
+  roomCoordinates(b,start,p,{x,y,obscure:true})
+  for(const k of [l+.032,left-.021,right+.021,r-.032])b.box(k,y,z,.064,h,.124,p.frame)
+  b.box(x,c-.024,z,r-l,.052,.119,p.frame)
+  b.box(x,a+.026,z+.016,r-l,.053,.177,shade(p.trim,.72),'metal')
+  if(b.level===2)return
+  for(const k of [l-.036,r+.036])b.box(k,y,.032,.082,h+.11,.1,p.trim)
+  b.box(x,c+.036,.032,r-l,.082,.103,p.trim)
+  if(b.level)return
+  // Weather strip, drip edge and lightly profiled painted front panel.
+  for(let k=1;k<5;k++)b.box(left+panel*k/5,y,z+.001,.005,h-.078,.006,shade(paint,.55))
+  for(const k of [l+.074,left-.061,right+.061,r-.074])b.box(k,y,z-.014,.018,h-.056,.023,0x2e3433)
+  b.box(x,c+.092,.057,r-l+.192,.026,.188,shade(p.trim,.8),'metal')
+  b.box(x,a+.051,z+.012,panel-.058,.046,.031,0x8d8d86,'metal')
+  const k=right-.085
+  b.box(k,a+1.05,z+.014,.052,.216,.026,0x6d706d,'metal')
+  for(const t of [.813,1.156])b.box(k,a+t,z+.046,.025,.025,.09,0xb4b6b6,'metal')
+  b.pipe([k,a+.792,z+.088],[k,a+1.179,z+.088],.017,0xb3b5b4,'metal',.017,9)
+}
+
+// The ridge and both pitches are physical, with rake and underside
+// faces. A continuous floor and the post obstacles share the stair plan.
+function gableHood(b,p,origin,steps,hood){
+  const {centre,width,depth,rise,peak,posts:[left,right,d]}=hood
+  const x=origin+centre,half=width*.5,eaves=peak-rise
+  const tail=depth-.101,bottom=eaves-.139,topRoof=peak-.119
+  const tint=shade(p.roof,1.034),rim=shade(p.roof,.786)
+  const L=x-half,R=x+half,span=Math.hypot(half,rise)
+  for(const k of [-1,1]){
+    const u=x+half*k
+    const near=[u,eaves,depth],far=[u,eaves,-.018],a=[x,peak,-.018],c=[x,peak,depth]
+    // Convert actual distance along the slope into repeating tile UVs.
+    const A=k<0?[near,c,a,far]:[c,near,far,a]
+    b.face(p.skin,tint,...A,[0,0,span,0,span,depth,0,depth])
+    const end=topRoof-rise
+    b.line(x,peak-.063,depth,u,eaves-.063,depth,.11,.138,rim,'paint')
+    b.line(x,topRoof-.032,depth+.024,u,end-.032,depth+.024,.087,.078,p.trim,'paint')
+    b.box(u,eaves-.073,depth*.5,.092,.127,depth+.101,rim)
+    if(!b.level){
+      b.box(u+k*.049,eaves-.079,depth*.5,.101,.099,depth+.102,rim,'metal')
+      b.line(x,peak-.015,depth+.054,u,eaves-.015,depth+.054,.049,.041,shade(tint,1.21),'metal')
+    }
+  }
+  b.line(x,peak+.024,-.014,x,peak+.024,depth+.05,.111,.087,tint,'paint')
+  b.face('plaster',p.body,[L,bottom,tail],[R,bottom,tail],[x,topRoof,tail],null,null,[.68,.68,.74])
+  b.box(x,bottom-.02,tail*.5,width-.116,.051,tail,p.trim,'paint',.64)
+  b.box(x,bottom-.053,d,width-.18,.105,.142,p.trim,'paint',.85)
+  for(const k of [origin+left,origin+right]){
+    const h=bottom-steps.y
+    b.box(k,steps.y+h*.5,d,.127,h,.127,p.trim)
+    b.hit(k,d,.134,.134)
+    if(!b.level){
+      b.box(k,bottom-.136,d,.158,.084,.159,p.trim)
+      b.box(k,steps.y+.036,d,.142,.072,.143,0x969794,'metal')
+    }
+  }
+  if(!b.level)b.box(x,bottom-.054,d*.51,.193,.033,.193,0xd1d2cb)
+}
+
+function lights(data,o){
+  return data.map(([x,u,a,c,n,rail])=>{
+    const l=x+o,r=u+o
+    return {l,r,a,c,d:c,bar:Array.from({length:n-1},(_,j)=>l+(r-l)*(j+1)/n),rail}
+  })
+}
+
+// Eaves can change abruptly over one span of wall. Intersect each
+// aperture with all affected pieces, then fit a single continuous frame.
+export function observedWall(b,p,e,face,layout,main,steps,band,grade,bottom,high,low){
+  const o=-e.w*.5,windows=lights(face.lights,o)
+  const paint={...p,...face.finish}
+  const entrance=main&&steps&&face.door
+  const wing=layout?.wing
+  const bay=main?layout.garage:wing?.front.x===e.x&&wing.front.z===e.z?wing.garage:null
+  if(!!face.door!==!!entrance||!!face.garage!==!!bay)return false
+  const cuts=windows.slice()
+  const garage=bay&&{...bay,...face.garage}
+  const base=garage?.y??0
+  const hole=garage&&garageOpening(garage,base,high)
+  if(garage){
+    if(!hole)return false
+    hole.d=hole.c
+    cuts.push(hole)
+  }
+  let leaf
+  if(entrance){
+    const {width,head}=face.door
+    if(steps.y+.1>=head||steps.x-width*.5<o+.083||steps.x+width*.5>-o-.083)return false
+    leaf={l:steps.x-width*.5,r:steps.x+width*.5,a:steps.y,c:head,d:head}
+    cuts.push(leaf)
+  }
+  const foot=hole?Math.min(bottom,hole.a):bottom
+  foundation(b,paint,band,o,-o,foot,grade,{steps,windows,roller:hole,garage},high)
+  const station=d=>(d.x-e.x)*e.nz-(d.z-e.z)*e.nx+o
+  for(const d of e.pieces){
+    const a=station(d),r=a+d.w
+    const bends=d.tier.bends(d).map(t=>a+t*d.w)
+    const top=u=>d.tier(d.x+(u-a)*d.nz,d.z-(u-a)*d.nx)-low
+    const local=cuts.filter(q=>q.l<r&&q.r>a)
+    elevation(b,paint,a,r,foot,top,bends,local,paint.body)
+  }
+  for(const x of [o+.041,-o-.041]){
+    if(e.w<.46)continue
+    const h=(x<0?e.pieces[0]:e.pieces.at(-1)).tier(e.cx+e.nz*x,e.cz-e.nx*x)-low-.1
+    if(h>foot)b.box(x,(foot+h)*.5,.034,.084,h-foot,.059,paint.trim)
+  }
+  for(const q of windows)withSeed(hash(q.l,q.a,p.id),()=>bandLight(b,paint,q))
+  if(entrance){
+    landingBase(b,paint,steps,grade)
+    doorPanel(b,paint,leaf,face.door)
+    if(face.porch)gableHood(b,paint,o,steps,face.porch)
+  }
+  if(garage)roller(b,paint,garage,base,high,grade,hole)
+  return true
+}

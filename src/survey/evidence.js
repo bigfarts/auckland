@@ -5,7 +5,7 @@ import {corners} from '../auckland/architecture-rings.js'
 import {structureStamp} from '../auckland/architecture-plan-stamp.js'
 import {observedFaces} from '../auckland/architecture-band-plan.js'
 import {bandPages} from '../auckland/architecture-band-index.js'
-import {photographs} from './photos.js'
+import {photographs,additionalWalls} from './photos.js'
 const states=['sparse','low','mixed','volume','edges']
 const matches=['unknown','invalid','different','close']
 const shapes=['modelled','fitted','stepped']
@@ -44,6 +44,11 @@ for(const [key,page] of Object.entries(bandPages))for(const plan of page.plans){
       elevation(observation,x,z,u,v,o.windows,o.x*.01+Math.hypot(u-x,v-z)*.5)
     }
   }
+}
+for(const {id,stamp,segments,pages} of additionalWalls){
+  const q={stamp,walls:segments.length,lines:[],glass:[],pages}
+  for(const span of segments)elevation(q,...span)
+  wallTable.set(id,q)
 }
 for(const [id,stamp,sequence,date,...frames] of photographs){
   const q=wallTable.get(id)

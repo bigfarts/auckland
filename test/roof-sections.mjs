@@ -108,7 +108,8 @@ for(const group of sectionData){
   }
   for(const [X,Z,measured,estimate] of checks[id]||[]){
     if(old)errors.prior.push(Math.abs(old(X,Z)-measured))
-    for(const sample of walking)assert(Math.abs(sample(X,Z)-estimate)<.003)
+    for(const sample of walking)assert(Math.abs(sample(X,Z)-estimate)<.003,
+      'Return '+[id,X,Z,measured,estimate,sample(X,Z)])
     errors.walking.push(Math.abs(walking[0](X,Z)-measured))
     errors.direct.push(Math.abs(height(direct,X,Z)-measured))
     errors.packed.push(Math.abs(height(packed,X,Z)-measured))
