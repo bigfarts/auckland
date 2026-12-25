@@ -9,6 +9,8 @@ import {unpackSheet} from '../src/auckland/archive.js'
 import {sealDistance} from '../src/auckland/road-footprint.js'
 import {measuredWalks} from '../src/auckland/streetscape-measured-walks.js'
 import {fitLocalRoads,fitShoulderSections,fitCornerKerbs} from '../src/auckland/streetscape-road-fit.js'
+import {streetAxes} from '../src/auckland/streetscape-axes.js'
+import {fitSurveyRuns} from '../src/auckland/streetscape-path-fit.js'
 import survey from '../src/auckland/streetscape-road-fit-data.js'
 import {accessPaths} from '../src/auckland/streetscape-access.js'
 import {roadLayers} from '../src/auckland/paving.js'
@@ -45,9 +47,14 @@ for(const [key,[roads,rings]] of Object.entries(survey)){
   // every coordinate with the distant and walking pages.
   fitShoulderSections(applied,i,j)
   fitCornerKerbs({...applied,s:structuredClone(original.s)},i,j)
+  // Later registered junctions replace the fixed-offset arcs with
+  // measured corners. Exercise the original width on the original
+  // arcs, then compare the combined survey with both current sheets.
+  const prior=streetAxes[key]&&structuredClone(applied)
+  if(prior)assert(fitSurveyRuns(applied,streetAxes[key]),key)
   const s=get(key)
   world.tiles.clear()
-  world.tiles.set(key,s)
+  world.tiles.set(key,prior?{...s,...prior,segments:null}:s)
   // The worker receives integrated heights. Distant road pages can
   // build from the raw sheet alone. Both must use identical polygons.
   const distant=unpackSheet(raw)

@@ -337,6 +337,63 @@ def verify_windows(row, source, photos, frames, boxes, registered=False, visible
     return result
 
 
+def upper_runs(row, source, photos, frames, record):
+    """Use intersecting camera pairs when a nearby wall hides successive bays."""
+    units = []
+    runs = record['runs']
+    # A single run supports an eave-shadowed head only where at
+    # least two independent pane spans show the upper frame.
+    partial = len(runs) == 1
+    if (not runs or (partial and 'double' in record)
+            or set().union(*(set(v) for v, _, _ in runs)) != set(frames)
+            or not set.intersection(*(set(v) for v, _, _ in runs))):
+        raise ValueError('Incomplete coverage of upper bays')
+    width = math.dist(row[6:8], row[8:10])*.1
+    last = -.1
+    for views, depth, box in runs:
+        if (len(box) != (8 if partial else 6)
+                or partial and (box[6] or len(set(box[7])) < 2)
+                or box[0]-last < .28 or box[1] > width-.17
+                or len(depth) != 2 or max(map(abs, depth)) > 1.6):
+            raise ValueError('Invalid upper bay')
+        last = box[1]
+        slot, = verify_windows([*row[:11], depth], source, photos, views, [box],
+                               registered=True, visible=True)
+        units.append(slot)
+    if 'double' not in record:
+        return units, None
+    # A second opening repeats the neighbouring single light. Verify
+    # its exposed jamb, head and sill in both views. The far jamb is
+    # masked even in the clearer view, so neither pane is counted.
+    x, bottom, top, frame = record['double']
+    l, r, a, c, posts, rails = box
+    u, end = x+r-l, x+2*(r-l)
+    if (posts or rails or not .62 <= r-l <= 1.25 or x < r+.28 or end > width-.17
+            or frame not in views or max(abs(a-bottom), abs(c-top)) > .05):
+        raise ValueError('No adjacent control for a paired light')
+    read = strip_reader(row, source, photos, views)
+    read(depth, [x-.14, x+.14, bottom+.15, top-.16], -1, minimum=16)
+    for y, sign in [(bottom, -1), (top, 1)]:
+        read(depth, [x+.02, x+.13, y-.14, y+.14], sign, True, 10)
+
+    def contrast(box, axis):
+        points = plane([*row[:11], depth], box, 100)
+        image = view(source['frames'][str(frame)], points, photos) @ [.299, .587, .114]
+        strip = np.median(image, axis=axis)
+        return strip[4:]-strip[:-4]
+
+    # Check the illuminated side of the post and the continuation
+    # of both horizontal members on either side of the post.
+    if max(contrast([u-.14, u+.14, bottom+.16, top-.16], 0)[6:19]) < 16:
+        raise ValueError('Unconfirmed centre post')
+    for lo, hi in [(x+.15, u-.13), (u+.17, end-.31)]:
+        for y, sign in [(bottom, -1), (top, 1)]:
+            if max(sign*contrast([lo, hi, y-.14, y+.14], 1)[6:19]) < 14:
+                raise ValueError('Incomplete second light')
+    estimate = [round(100*v) for v in (x, end, bottom, top)]+[[round(100*u)], []]
+    return units, estimate
+
+
 def aligned_windows(row, source, photos, upper, frames, line, boxes):
     # A hedge hides part of the lower sill. A second pair of views sees
     # the end, and must also reproduce the original upper opening.
@@ -708,6 +765,37 @@ def shaded_windows(row, source, photos, frames, record, slots):
                       [round(100*x), round(100*v), sill, round(100*h), [], [round(100*rail)]]]}
 
 
+def clipped_shutter(row, source, photos, frames, record):
+    """An adjoining building cuts across the shutter at a different place in each view."""
+    left, right, inset, low, high, head = record['garage']
+    ends = record['visibleEnds']
+    width = math.dist(row[6:8], row[8:10])*.1
+    # The far jamb is unseen. Accept only a dark double-width run
+    # where its longest verified extent leaves little room before
+    # the end pier. Do not snap to the nearer building's vertical edge.
+    if (len(ends) != len(frames) or np.ptp(ends) < .72 or min(ends)-left < 2.4
+            or abs(max(ends)-right) > .06 or not .22 <= width-right <= .55
+            or not 4 <= right-left <= 5.4 or not .21 <= high-low <= .55
+            or not high < head < high+.15):
+        raise ValueError('Uncertain shutter extent')
+    a, b = record['jambs']
+    lo, hi = record['strip']
+    if (a[1] != b[1] or b[0] >= left-.55 or not .74 <= b[0]-a[0] <= .96
+            or not lo < hi < record['head'] or hi-lo < .20):
+        raise ValueError('Incomplete adjacent leaf')
+    strip = strip_reader(row, source, photos, frames)
+    for (x, d), sign in [(a, -1), (b, 1)]:
+        strip(d, [x-.14, x+.14, lo, hi], sign, minimum=23)
+    strip(inset, [left-.14, left+.14, low, high], -1, minimum=20)
+    strip(inset, [left+.20, min(ends)-.23, head-.14, head+.14], -1, True, 32)
+    for f, u in zip(frames, ends):
+        points = plane([*row[:11], inset], [left+.18, u+.1, low, high], 100)
+        grey = view(source['frames'][str(f)], points, photos) @ [.299, .587, .114]
+        across = np.median(grey, axis=0)
+        if max(across[:-16]) > 32 or min(across[-5:])-max(across[:-16]) < 18:
+            raise ValueError('Discontinuous shutter before obstruction')
+
+
 def verify_entry(row, source, photos, frames, record):
     """The two edges of a dark entrance can lie on different returns."""
     strip = strip_reader(row, source, photos, frames)
@@ -721,7 +809,11 @@ def verify_entry(row, source, photos, frames, record):
     a, b = record['jambs']
     jambs(a, b, *record['strip'])
     minimum = .92 if 'fanlight' in record else 1.02
-    if not minimum <= b[0]-a[0] <= 1.82:
+    if 'visibleEnds' in record:
+        # The leaf itself can be traced even when the side light
+        # beside it is masked by the projecting wall.
+        clipped_shutter(row, source, photos, frames, record)
+    elif not minimum <= b[0]-a[0] <= 1.82:
         raise ValueError('Implausible door span')
     x = (a[0]+b[0]) * .5
     sill = record['sill']
@@ -791,8 +883,9 @@ def verify_entry(row, source, photos, frames, record):
         left, right, inset, low, high, head = record['garage']
         if right-left < 2.3 or left-.85 < x < right+.85:
             raise ValueError('Invalid garage or overlapping doorway')
-        jambs((left, inset), (right, inset), low, high)
-        strip(inset, [left+.23, right-.30, head-.14, head+.14], 1, True)
+        if 'visibleEnds' not in record:
+            jambs((left, inset), (right, inset), low, high)
+            strip(inset, [left+.23, right-.30, head-.14, head+.14], 1, True)
         # The comparison strip stays on the wall, even when the shutter
         # lies back from it. Check exposure against that original plane.
         samples = plane([*row[:11], inset], record['finish'], 100)
@@ -868,6 +961,17 @@ def verify_return(row, source, photos, frames, record):
             raise ValueError('Overlapping or off-wall side opening')
         last = r
         used.update(views)
+        if 'picture' in record:
+            # Only the outside panes have transoms. Check each one
+            # independently along with both jambs, posts, sill and head.
+            if other or len(record['upper']) != 1 or 'repeat' in record or 'below' in record:
+                raise ValueError('Conflicting picture window observations')
+            y = record['picture']['sideRail']
+            for pane in (0, 2):
+                unit, = verify_windows(reference, source, photos, views,
+                                       [[*box, 0, [], [y, pane]]], registered=True, visible=True)
+            units.append([*unit, 0, round(y*100)])
+            continue
         if not other:
             units.extend(verify_windows(reference, source, photos, views, [box]))
             continue
@@ -882,6 +986,50 @@ def verify_return(row, source, photos, frames, record):
             verify_windows(reference, source, photos, group, [[x, z, a, c, [], []]], jamb=j)
         units.append([round(100*v) for v in box[:4]]+[[], []])
     part = {'extent': [round(100*v) for v in (left, right)]}
+    if 'picture' in record:
+        # Cars, reflections and a foreground pole obscure the lower
+        # jambs and sill. Only carry the width and mullions down if the
+        # same two posts, the head and a low crossbar can be located.
+        sill, rail, head, side = record['picture']['below']
+        (box, views), = record['upper']
+        l, r, a, c, posts, _ = box
+        if (not set(side).intersection(views) or len(set(side+views)) < 3
+                or not 0 < sill <= rail-.20 or not rail+.76 < head < a-.36):
+            raise ValueError('Incomplete lower picture window')
+        used.update(side)
+        read = strip_reader(row, source, photos, views)
+        for u in posts:
+            read(depth, [u-.14, u+.14, rail+.33, head-.27], -1, minimum=16)
+        for group in [views, side]:
+            strip_reader(row, source, photos, group)(
+                depth, [l+.15, r-.17, head-.14, head+.14], -1, True)
+        strip_reader(row, source, photos, side)(
+            depth, [l+.15, r-.17, rail-.14, rail+.14], -1, True)
+        part['repeat'] = [*units[0][:2], round(100*sill), round(100*head),
+                          units[0][4], [round(100*rail)]]
+    if 'below' in record:
+        # A gate conceals the lower sill. Transfer the upper sash size
+        # only when both jambs, both post edges and the exposed head
+        # repeat in the same views. Keep the estimate out of the atlas.
+        head, half = record['below']
+        if 'repeat' in record or len(units) != 1 or used != set(frames):
+            raise ValueError('Missing upper control for a lower repeat')
+        l, r, a, c, posts, rails = record['upper'][0][0]
+        if (rails or len(posts) != 1 or not .04 <= half <= .08
+                or not 1.82 < head < a-.36 or head-(c-a) < .45):
+            raise ValueError('Invalid lower repeat')
+        read = strip_reader(row, source, photos, frames)
+        for u, sign in [(l, -1), (r, 1)]:
+            read(depth, [u-.14, u+.14, head-.53, head-.13], sign, minimum=14)
+        for lo, hi in [(a+.16, c-.16), (head-.53, head-.13)]:
+            for sign in (-1, 1):
+                u = posts[0]+half*sign
+                read(depth, [u-.14, u+.14, lo, hi], sign, minimum=14)
+        read(depth, [l+.25, r-.25, head-.14, head+.14], -1, True, 22)
+        units[0].append(round(100*half))
+        low = units[0].copy()
+        low[2:4] = [round(100*(head-(c-a))), round(100*head)]
+        part['repeat'] = low
     if 'repeat' in record:
         # A fence masks the sill. Retain the upper width and height as
         # estimates only after checking the exposed head and right jamb.
@@ -1296,14 +1444,19 @@ def compile_walls(data, photos):
             if marks[-1][0] != 1000:
                 raise ValueError('Incomplete panel')
             windows = traced.pop((row[0], row[5]), None)
-            slots = verify_windows(row, source, photos, *windows) if windows else None
+            companion = paired.pop((row[0], row[5]), None)
+            if windows and isinstance(windows[1], dict):
+                if companion:
+                    raise ValueError('Duplicate companion')
+                slots, companion = upper_runs(row, source, photos, *windows)
+            else:
+                slots = verify_windows(row, source, photos, *windows) if windows else None
             lower = ground.pop((row[0], row[5]), None)
             entry = doors.pop((row[0], row[5]), None)
             tint = colours.pop((row[0], row[5]), None)
             partial = sides.pop((row[0], row[5]), None)
             if partial and (lower or entry or windows):
                 raise ValueError('Side observation overlaps a complete wall')
-            companion = paired.pop((row[0], row[5]), None)
             if partial and companion:
                 raise ValueError('Companion on a partially observed wall')
             if lower or entry or tint or partial or companion:

@@ -102,6 +102,15 @@ Toka Lane. Number 20 has two vehicles side by side in the aerial.
 Its existing building outline remains unchanged. Number 26 has a
 single-width approach with the pedestrian turn beside the bay.
 
+Two private pads have oblique edges, at numbers 18 and 24. Each
+`splay` lists the paved boundary in the same local axes as its pad.
+The last two points touch the garage. The wider clearance envelope
+keeps planting and obstacles off this polygon. Check both opposed
+throat corners and the full overlap between private slab and crossing
+in the approach test. The smaller change of width at number 20 needs
+a simple taper. Number 18 has a short transverse branch from the car
+pad into the private entrance path, which then continues to Toka Lane.
+
 The concrete runs, returns and flared ends are measured estimates.
 The rounded kerb lips, surface colour and joints, openings, individual
 thresholds and exact door positions are inferred. Vegetation and
@@ -113,3 +122,32 @@ Run `node test/connected-aprons.mjs` to verify both opening meshes,
 the kerb lips, path clearance and route back to the front door.
 `node test/architecture-landing-cover.mjs` checks the stepped
 roof geometry above the new entry positions.
+
+## Low garden plots
+
+The 75 mm aerial shows a pale, low rectangular bed beside the path
+to number 18. It also shows a narrow raised row at number 24 and
+green strips on both sides of the number 26 approach. The same
+signed garage wall and driveway used to align each approach supply
+the planting origin. A changed layout leaves these stations inactive.
+
+The 24 stations in `src/auckland/vegetation-photo-beds.js` are
+estimated clump centres and extents, not a botanical inventory.
+The warm sedge and rounded evergreen shapes approximate texture,
+spread and relief. No species or individual flower is identified.
+The aerial confines the observation to green or straw-coloured
+ground cover. It excludes the white path edges, vehicle shadows
+and isolated taller objects of uncertain type.
+
+Within the 2024 AZ31_4941 point survey above, estimate local grade
+from the median of the 14 nearest class 2 points. Keep class 1,
+3, 4 or 5 samples between 8 cm and 2 m above grade within 56 cm
+of each station. Compare the highest elevation in this mask with
+the assembled plant. The target elevations in `test/registered-plots.mjs`
+record those tops in NZVD2016, rounded to centimetres. Close centres
+share samples. Heights are fitted to those returns and the terrain
+surface. A match does not prove that each shoot has been located.
+
+Run `node test/registered-plots.mjs` to check root contacts, canopy tops,
+stale records, both seasonal plateaus and clearance around the walk
+and private crossing across all plant mesh levels.

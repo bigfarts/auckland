@@ -5,6 +5,8 @@ import {gunzipSync} from 'node:zlib'
 import {district} from './district.mjs'
 import {unpackSheet,toVilla} from '../src/auckland/archive.js'
 import {District} from '../src/auckland/batch.js'
+import {vergeLanes} from '../src/auckland/streetscape-verge.js'
+import {cartography,nearestStreet} from '../src/auckland/cartography.js'
 import {Stream} from '../src/auckland/stream.js'
 import {pathSurveys} from '../src/auckland/streetscape-measured-paths.js'
 import {fitSurveyRuns,fitGuideRuns} from '../src/auckland/streetscape-path-fit.js'
@@ -135,6 +137,89 @@ function shared(s,id,ids){
   for(const p of drives)assert(sealDistance(world,p.bx,p.bz)<.2)
   const homes=[...world.houses(x,z,r)].filter(m=>frontagePlan(block,m)?.paths?.length)
   assert(homes.length>=53)
+}
+{
+  const key='15_18',s=get(key),te=460139113,twin=460139116,paka=460139110,papa=629450344
+  const x=19015,z=22077,r=174,ids=[te,twin,paka,papa]
+  area(x,z,r+65)
+  shared(s,te,[paka,twin])
+  shared(s,twin,[paka,papa,460139109,460139117,634041279])
+  assert.deepEqual(row(s,paka),row(originals.get(key),paka))
+  // Keep the eastern clip and the neighbouring sheet coincident.
+  assert.deepEqual(row(s,twin)[7].slice(-8),row(originals.get(key),twin)[7].slice(-8))
+  const mapped=cartography(guide)
+  for(const [x,z,a,b] of [[19089,22026,20881,20884],[19016,22018,29866,20884]]){
+    for(const slot of [a,b]){
+      const p=guide.roads[slot][1]
+      assert(p.some((v,i)=>!(i&1)&&v===x&&p[i+1]===z))
+    }
+  }
+  // Opposed gutter controls on the narrower arm, both wider approaches
+  // and the curve. Check the axis, each seal edge and the map label.
+  for(const [id,x,z,span] of [
+    [twin,18888.13,22063.20,6],[twin,18903.35,22058.22,6.10],
+    [twin,18965.32,22032.13,8.05],[twin,18980.54,22027.18,7.95],
+    [twin,19049.94,22020.62,8],[twin,19103.35,22028.53,8],
+    [te,19025,22133.33,8],[te,19058.80,22121.01,8.05],
+    [te,19072.76,22104.80,7.95],[te,19083.67,22062.82,7.90]
+  ]){
+    const hit=world.roadAt(x,z,.25,q=>q.id===id,true)
+    assert(hit,'missed measured centre '+[id,x,z])
+    const {tx,tz,name}=hit.road
+    for(const d of [span/2,-span/2]){
+      const edge=sealDistance(world,x+tz*d,z-tx*d)
+      assert(Math.abs(edge)<.25,'misaligned kerb '+[x,z,d,edge])
+    }
+    assert.equal(nearestStreet(mapped,x,z,2)?.name,name)
+  }
+  const prior=district().world
+  prior.tiles.set(key,originals.get(key))
+  // Bound the comparison by the measured reach on each arm.
+  const inside=(x,z)=>x>=18866&&x<=19136&&z>=21990&&z<=22180
+  let overlaps=0,walks=0
+  for(const q of prior.segments(x,z,200)){
+    if(!ids.includes(q.id))continue
+    for(const {ax,az,bx,bz} of vergeLanes(q)){
+      const n=Math.ceil(Math.hypot(bx-ax,bz-az)/.2)
+      for(let i=0;i<=n;i++){
+        const u=ax+(bx-ax)*i/n,v=az+(bz-az)*i/n
+        if(inside(u,v)&&sealDistance(prior,u,v)<0)overlaps++
+      }
+    }
+  }
+  for(const q of world.segments(x,z,200)){
+    if(!ids.includes(q.id))continue
+    traverse(q.ax,q.az,q.bx,q.bz,(u,v)=>{
+      if(!inside(u,v))return false
+      assert(sealDistance(world,u,v)<-1.9)
+      return true
+    })
+    for(const {ax,az,bx,bz,half} of vergeLanes(q)){
+      traverse(ax,az,bx,bz,(u,v)=>{
+        if(!inside(u,v))return false
+        assert(sealDistance(world,u,v)>half+.38,'walk overlaps seal '+[u,v])
+        assert(!trunkInPath(u,v,u,v,.42,world))
+        walks++
+        return true
+      })
+    }
+  }
+  assert(overlaps>=400&&walks>6500)
+  total.overlap+=overlaps
+  const b=new District(world,x-r,z-r,2*r,0,1)
+  const homes=[...world.houses(x,z,r)].filter(m=>frontagePlan(b,m)?.paths?.length)
+  assert(homes.length>=57)
+  const drives=accessPaths(b,6).filter(p=>p.drive&&!p.joined&&Math.hypot(p.bx-x,p.bz-z)<r&&
+    world.roadAt(p.bx,p.bz,12,q=>[te,twin].includes(q.id),true))
+  assert(drives.length>=10)
+  for(const p of drives)assert(sealDistance(world,p.bx,p.bz)<.2)
+  const west=drives.filter(p=>p.bx<18926&&p.bz<22070)
+  assert(west.length>=3)
+  for(const p of west)assert(sealDistance(world,p.bx,p.bz)<-.10)
+  const home=[...world.houses(18967,21886,15)].find(m=>m.id===-179293466166)
+  const garage=frontagePlan(b,home).drive
+  assert(garage?.fullPaving&&garage.half===1.56)
+  assert(Math.hypot(garage.bx-18990.75,garage.bz-21884.22)<.02)
 }
 assert(total.step<.137)
 console.log('Street axes',total)

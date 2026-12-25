@@ -4,7 +4,16 @@ import {laneStamp} from './architecture-plan-stamp.js'
 import {applyKerbs} from './streetscape-road-fit.js'
 import {registerWalkProfile} from './streetscape-sections.js'
 
-export function fitSurveyRuns(objects,{ways,rings=[],blades=[],crossings=[],ramps=[]}){
+// One road can include different real widths without any change
+// in lane count. Keep its nominal width for routing. At the signed
+// segments the pedestrian floor follows the registered seal instead.
+const sealRanges=new WeakMap()
+export function variableSeal(road){
+  const range=sealRanges.get(road.r)
+  return !!range&&road.vertex>=range[0]*2&&road.vertex<=range[1]*2
+}
+
+export function fitSurveyRuns(objects,{ways,rings=[],blades=[],crossings=[],ramps=[],cornerBars=[]}){
   if(!objects?.r||rings.length&&!objects.c)return false
   const jobs=[]
   for(const [id,stamp,name,change] of ways){
@@ -20,10 +29,11 @@ export function fitSurveyRuns(objects,{ways,rings=[],blades=[],crossings=[],ramp
     if(change)jobs.push([matches[0],change])
   }
   if(!applyKerbs(objects,rings))return false
-  for(const [r,{width,flags,edits,walks}] of jobs){
+  for(const [r,{width,flags,edits,walks,seal}] of jobs){
     if(width!=null)r[2]=width
     if(flags!=null)r[4]=flags
     if(edits)for(const [at,n,p] of edits)r[7].splice(at*2,n*2,...p)
+    if(seal&&rings.length)sealRanges.set(r,seal)
     if(walks)registerWalkProfile(r[0],r[7],walks)
   }
   // Name boards, inventory notes and crossing markers have separate
@@ -43,12 +53,15 @@ export function fitSurveyRuns(objects,{ways,rings=[],blades=[],crossings=[],ramp
     slot[0][1]=u
     slot[0][2]=w
   }
+  if(cornerBars.length)objects.cornerBars=(objects.cornerBars??[]).concat(cornerBars)
   // A paired drop and continuous concrete return establish a crossing,
   // even when the original footway layer has no separate point there.
   // Retain newer markings, signals and any previously mapped position.
-  if(objects.p)for(const [x,z] of ramps){
-    if(!objects.p.some(p=>p[0]===2&&Math.hypot(x-p[1],z-p[2])<40))
+  if(objects.p)for(const [x,z,pair] of ramps){
+    if(!objects.p.some(p=>p[0]===2&&Math.hypot(x-p[1],z-p[2])<40)){
       objects.p.push([2,x,z,0,'unmarked'])
+      if(pair)(objects.pairedRamps??=[]).push(pair)
+    }
   }
   return true
 }

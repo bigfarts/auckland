@@ -156,7 +156,7 @@ for(const site of turfLights){
     }
   }
 }
-assert.equal(replay.length,35)
+assert.equal(replay.length,39)
 assert(new Set(turfLights.map(r=>r.way)).size===8)
 assert(totals.every(n=>n<6100)&&Math.max(...byBlock.values())<1280)
 if(process.argv.includes('--model'))console.log(JSON.stringify(replay))

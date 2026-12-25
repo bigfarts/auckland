@@ -21,6 +21,14 @@ async function launch(){
       import('./materials.js').then(m=>{
         if(!failed)discard=m.prepareMaterials(opts)
       }).catch(()=>{}) // A failed static dependency is reported by entry.
+      // Let one of the two street graphs overlap the main import. Waiting
+      // for workers.js keeps the entry ahead in the shared source queue.
+      // A failure or a navigation can arrive even before this import.
+      const opening=new AbortController()
+      const stop=()=>opening.abort()
+      window.addEventListener('walk-load-failure',stop,{signal:opening.signal})
+      window.addEventListener('pagehide',stop,{signal:opening.signal})
+      import('./auckland/workers.js').then(m=>m.prepareMesher(opening)).catch(stop)
     }
     await entry
   }catch(error){

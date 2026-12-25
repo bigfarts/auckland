@@ -30,7 +30,7 @@ for(const [key,sheet] of south)world.tiles.set(key,sheet)
 for(const m of world.houses(-4495,-27384,140))houses.set(m.id,m)
 const walk=walking(world)
 const gap=(x,z,p)=>Math.sqrt(nearSegment(x,z,p.ax,p.az,p.bx,p.bz))
-let flares=0,tapers=0,maxRise=0,sampled=0,panels=0,arms=0,wide=0,ramps=0
+let splays=0,branches=0,flares=0,tapers=0,maxRise=0,sampled=0,panels=0,arms=0,wide=0,ramps=0
 function trace(a,c,x,z,id){
   const len=Math.hypot(a-x,c-z)
   if(len<.45)return
@@ -132,6 +132,28 @@ for(const [id,p] of aprons){
       assert(s<-.06&&s> -1.55)
       trace(d.ax+sign*d.half*.8*z,d.az-sign*d.half*.8*x,d.bx+t*.8*z,d.bz-t*.8*x,id)
     }
+    if(p.splay){
+      splays++
+      const points=[]
+      accessFinish({...ctx,clip(){},fillRect(){},quadraticCurveTo(x,z){
+        points.push([(x-e.x)*e.nz-(z-e.z)*e.nx,(x-e.x)*e.nx+(z-e.z)*e.nz])
+      }},pad,false)
+      assert.equal(points.length,p.splay.length-2)
+      for(const [i,[s,d]] of points.entries()){
+        assert(Math.hypot(s-p.splay[i][0],d-p.splay[i][1])<.001)
+      }
+      // The complete throat must overlap the paved area, even on
+      // a diagonal. Probe stations across the measured opening.
+      for(let i=-16;i<=16;i++){
+        const u=d.ax+z*d.half*i/16,v=d.az-x*d.half*i/16
+        let inside=false
+        for(let j=0,k=pad.slab.length-1;j<pad.slab.length;k=j++){
+          const [a,b]=pad.slab[j],[c,h]=pad.slab[k]
+          if((b>v)!==(h>v)&&u<a+(c-a)*(v-b)/(h-b))inside=!inside
+        }
+        assert(inside,'Private apron gap '+[id,i])
+      }
+    }
     if(p.taper){
       tapers++
       const slab=q.paths.find(path=>path.slab)
@@ -160,7 +182,14 @@ for(const [id,p] of aprons){
   trace(g.x,g.z,d.ax,d.az,id)
   trace(d.ax,d.az,d.bx,d.bz,id)
   trace(door.x,door.z,foot.bx,foot.bz,id)
-  if(p.turn){
+  if(p.branch){
+    branches++
+    const {ax,az,bx,bz}=f.slab.branch
+    assert(q.paths.some(a=>a.ax===ax&&a.az===az&&a.bx===bx&&a.bz===bz&&a.observed))
+    assert(gap(ax,az,foot)<.025&&gap(bx,bz,pad)<pad.half)
+    trace(ax,az,bx,bz,id)
+    trace(bx,bz,d.ax,d.az,id)
+  }else if(p.turn){
     const [x,z]=f.slab.turn
     assert(q.paths.some(a=>a.ax===foot.bx&&a.az===foot.bz&&a.bx===x&&a.bz===z&&a.observed))
     trace(foot.bx,foot.bz,x,z,id)
@@ -219,5 +248,7 @@ assert.equal(aprons.length,81)
 assert.equal(flares,37)
 assert.equal(wide,8)
 assert.equal(ramps,27)
-assert.equal(tapers,1)
-console.log({homes:aprons.length,panels,arms,flares,tapers,wide,ramps,sampled,maxRise})
+assert.equal(tapers,2)
+assert.equal(splays,2)
+assert.equal(branches,1)
+console.log({homes:aprons.length,panels,arms,flares,tapers,splays,branches,wide,ramps,sampled,maxRise})

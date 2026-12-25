@@ -1,6 +1,8 @@
 // Exercise actual placements with each client footprint. A replacement
 // tree or stale road must take precedence over a supplementary measurement.
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {clearWalk} from '../scripts/auckland/pulse-clearance.mjs'
 import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
 import {bermRoot,pulseCandidate} from '../src/auckland/vegetation-berm.js'
@@ -14,15 +16,22 @@ import {vergeDepth} from '../src/auckland/streetscape-verge.js'
 import {walking} from '../scripts/auckland/inner-step-walk.mjs'
 import {nearSegment} from '../src/auckland/world.js'
 
+const reference=process.argv.find(s=>s.startsWith('--prior='))?.slice(8)
+const prior=reference?JSON.parse(readFileSync(reference,'utf8').split('export const pulseCrowns=')[1]):{}
+for(const [id,rows] of Object.entries(prior)){
+  assert.deepEqual(pulseCrowns[id].slice(0,rows.length),rows,'Changed earlier registration '+id)
+}
 const {world,get,sheet}=district()
 const walk=walking(world)
 let trees=0,maxShift=0,maxGrade=0,minRoad=Infinity,minWalk=Infinity,walked=0,rise=0
 const roads=new Set()
 let minEntrance=Infinity,minDrive=Infinity
 for(const [id,rows] of Object.entries(pulseCrowns)){
+  const skip=prior[id]?.length??0
+  if(skip===rows.length)continue
   sheet(id)
   const tile=get(id)
-  for(const row of rows){
+  for(const row of rows.slice(skip)){
     const t=pulseCandidate(tile,row),{x,z,h,key}=t
     const a=60*Math.floor(x/60),b=60*Math.floor(z/60)
     const label=id+' '+x+' '+z
@@ -78,6 +87,11 @@ for(const [id,rows] of Object.entries(pulseCrowns)){
     assert(road>.52&&gap>1.04,label)
     minRoad=Math.min(minRoad,road)
     minWalk=Math.min(minWalk,gap)
+    if(reference){
+      assert(clearWalk(site,q,cx+nx*path,cz+nz*path,nx,nz),label+' crosses walking height')
+      assert(site.clearOfWalls(x,z,t.r+.43),label+' too close to a building')
+      assert(gap>=1.09&&road>=.55,label+' too close to a road or path')
+    }
     if(process.argv.includes('--walk')){
       const result=walk((_,d)=>[cx+nx*path+r.tx*(d-1.69),cz+nz*path+r.tz*(d-1.69)],2.99)
       assert(!result.blocked&&result.worst<.212,label)

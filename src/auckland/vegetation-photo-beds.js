@@ -127,6 +127,39 @@ const beds=new Map([
     ['camellia',3.867,.033,4.10,1.066,.907,[1.02,1.04,1.02]],
     ['camellia',14.117,1.255,3.18,.96,.798,[.94,.96,1.01]]
   ]}],
+  // Kuku Avenue. Paired 2024 classed returns and vertical imagery.
+  // Coordinates refer to the signed private apron. The two pale clumps
+  // have low relief. Greater isolated returns in the middle are excluded.
+  [-702157867390,{yard:true,hue:[1.28,.975,.636],stations:[
+    ['sedge',6.44,-2.94,.14,.36],
+    ['sedge',6.52,-3.62,.15,.37],
+    ['sedge',7.28,-3.31,.24,.41],
+    ['sedge',7.78,-2.84,.27,.36],
+    ['sedge',6.61,-5.51,.17,.32],
+    ['sedge',6.39,-6.27,.215,.41],
+    ['sedge',7.22,-5.94,.17,.38]
+  ]}],
+  [-702157851838,{yard:true,hue:[.89,.933,.87],stations:[
+    ['shrub',8.58,-8.19,.61,.373],
+    ['shrub',9.22,-8.30,.63,.371],
+    ['shrub',9.86,-8.28,.7,.361],
+    ['shrub',10.5,-8.15,.73,.36],
+    ['shrub',11.14,-8.13,.77,.402],
+    ['shrub',11.78,-8.11,.94,.426]
+  ]}],
+  [-702157850655,{yard:true,hue:[.98,.964,.927],stations:[
+    ['shrub',4.53,-2.28,.66,.369],
+    ['shrub',4.48,-2.97,.47,.432],
+    ['shrub',4.57,-3.66,.41,.373],
+    ['shrub',4.48,-4.40,1.08,.521],
+    ['shrub',4.61,-5.14,.96,.43],
+    ['shrub',4.34,-5.81,.54,.294],
+    ['shrub',4.29,-6.29,.59,.213],
+    ['shrub',-1.53,-2.31,.36,.339],
+    ['shrub',-1.39,-3.35,.46,.386],
+    ['shrub',-1.46,-4.03,.48,.419],
+    ['shrub',-1.52,-6.42,.48,.348]
+  ]}],
   // BB32_0632. The two raised clumps each sit between neighbouring
   // hardstands. Both require the complete garage and path registration.
   // Scale the rounded template to mesh tops near Y 51.11 and 50.14 m.

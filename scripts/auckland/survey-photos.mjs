@@ -34,7 +34,12 @@ function include(id,sequence,date,list){
   photos.set(id,row)
 }
 const sequences=read('street-cladding').sequences
+const keepPairs=new Set()
 for(const {sequence,date,walls,entries=[],windowReturns=[],displays=[],setbackWindows=[],windows=[],groundWindows=[],windowIntervals=[]} of Object.values(sequences)){
+  // A shared middle frame ties two independent measurements. Preserve
+  // all their references instead of just the ends of the camera pass.
+  for(const [id,,,record] of windowReturns)if(record.below||record.picture)keepPairs.add(id)
+  for(const [id,,,record] of windows)if(record.runs)keepPairs.add(id)
   for(const w of walls)include(w[0],sequence,date,w[12])
   for(const [id,,frames,entry] of [...entries,...windowReturns,...displays]){
     include(id,sequence,date,frames)
@@ -66,6 +71,7 @@ const rows=observedFaces.map(([id,stamp])=>{
   const frames=[...p.frames].sort((a,b)=>a-b)
   // Record the frame numbers at both ends of the pass, including a
   // reverse view when it resolves an obscured elevation.
+  if(keepPairs.has(id))return [id,stamp,p.sequence,p.date,...frames]
   let start=frames[0],end=frames.at(-1)
   if(end-start===1)end=start
   const detached=detachedHouses.get(id)
@@ -364,6 +370,11 @@ for(const [id,sequence,date,frames] of [[3744717,3590517,'2020-08-22',[118,119,1
   const spans=[[...pt(-p,p),...pt(-p,-p)],[...pt(-p,-p),...pt(p,-p)]]
   const note='The photos show two open sides with a lattice arch above each. The laser survey locates the roof and the slatted pergola. Roof height excludes the finial. The rear trim is estimated.'
   extras.push({id,stamp,segments:[],canopy:{spans,sequence,date,frames,note}})
+}
+// Neighbouring tint and wall surveys can add earlier frames later.
+for(const row of rows)if(keepPairs.has(row[0])){
+  const frames=row.splice(4)
+  row.push(...frames.sort((a,b)=>a-b))
 }
 rows.sort((a,b)=>a[0]-b[0])
 assert.equal(rows.length,new Set(rows.map(q=>q[0])).size)

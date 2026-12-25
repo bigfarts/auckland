@@ -46,3 +46,33 @@ for column, veto in [(0, 0), (2, 0.7), (9, 23), (11, 0), (12, 0.4), (13, 0), (14
     high[column] = veto
     assert not accepted(row[0], high, 'survey', valid, True)
 print('Cap support, return and grid vetoes passed')
+
+# Replaying a strip extension only adds a direct observation. Never let
+# a previously unseen grid site slip in, or erase a recorded fitting.
+from tempfile import TemporaryDirectory
+import json
+from stack_more import pack
+
+
+def proof(fid, plant=0, tile='survey', stamp=543212):
+    site = [fid, plant, 17.5, 32.5, 1, 0, 17, 3.1, stamp, 0]
+    return ('-2_1', site, grid, tile, valid if tile else None, True, True, True)
+
+
+with TemporaryDirectory() as root:
+    parent, dest, report = [Path(root) / f for f in ('earlier.js', 'new.js', 'proof.json')]
+    parent.write_text('export const extraRoofs={"-2_1":[[-155000000110,81792]]}\n')
+    pack([proof(-155000000110), proof(row[0]), proof(-155000000112, tile=None)],
+         dest, report, parent)
+    assert json.loads(dest.read_text().split('export const extraRoofs=')[1]) == {
+        '-2_1': [[row[0], 543212], [-155000000110, 81792]]}
+    assert [r[1][0] for r in json.loads(report.read_text())] == [row[0]]
+    saved = dest.read_bytes()
+    try:
+        pack([proof(row[0]), proof(-155000000113, plant=13)], dest, previous=parent)
+    except ValueError as error:
+        assert 'Existing fixture' in str(error)
+    else:
+        raise AssertionError('A known stack was suppressed')
+    assert dest.read_bytes() == saved
+print('Cumulative surface checks preserve previous signatures and halt on positive controls')

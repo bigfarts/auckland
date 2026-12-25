@@ -54,9 +54,35 @@ def crown_control(cloud):
     print("Returns below the lamp banks, 18-25 m NZVD2016", result)
 
 
-def replay(laser):
+def shadows(rows, path):
+    # Back-project the three-lens bars to visible pavement behind them.
+    native = scan.source.Native(path, download=0)
+    # Narrow swath along the shadow direction, starting at the optical
+    # bar centre. Sample on the original native grid, not an overview.
+    u, v = np.mgrid[0:3, 3:11] * 0.075
+    estimates = []
+    for site in rows:
+        if site["way"] != 999818138 or np.cos(site["yaw"]) >= 0:
+            continue
+        x, z = site["x"], site["z"]
+        reach = site["banks"][0][3]
+        s, c = np.sin(site["yaw"]), np.cos(site["yaw"])
+        points = np.stack([x + s * (reach - v) - c * u, z + c * (reach - v) + s * u], axis=-1)
+        rgb = scan.checks.pixels(native, points)
+        assert np.all(np.isfinite(rgb))
+        shade = rgb.mean(axis=-1) < 144
+        assert shade.any()
+        estimates.append(float(np.median(v[shade])) + 0.0375)
+    assert len(estimates) == 4
+    print("TigerTurf 2 shadow strips behind the bars, m", np.round(estimates, 3))
+    assert max(abs(t - 0.53) for t in estimates) < 0.2
+
+
+def replay(laser, native):
     root = Path(__file__).resolve().parents[2]
     rows = json.loads(check_output(["node", "test/turf-lights.mjs", "--model"], cwd=root))
+    if native is not None:
+        shadows(rows, native)
     total = []
     for tile, ids in pages.items():
         sites = [r for r in rows if r["way"] in ids]
@@ -82,7 +108,7 @@ def replay(laser):
             round(abs(tests[:, 3]).max(), 3),
         )
     a = np.array(total)
-    assert len(a) == len(rows) == 35
+    assert len(a) == len(rows) == 39
     assert abs(a[:, 3]).max() < 0.04 and a[:, 2].min() >= 7
     assert (a[:, 1] / a[:, 0]).min() >= 0.80
     print(int(a[:, 1].sum()), "of", int(a[:, 0].sum()), "returns within 41 cm of the bank envelopes")
@@ -91,4 +117,6 @@ def replay(laser):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("laser", type=Path, help="Folder with the three public LAZ tiles")
-    replay(parser.parse_args().laser)
+    parser.add_argument("--native", type=Path, help="Optional local cache of LINZ orthophoto blocks")
+    args = parser.parse_args()
+    replay(args.laser, args.native)

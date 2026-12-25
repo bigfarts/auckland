@@ -36,6 +36,7 @@ import {GardenSteps,rampTiles,rampFloor} from './streetscape-stair-index.js'
 import {nearAlbert,across,along,stairFloor,wallBlocked} from './streetscape-albert-levels.js'
 import {recessAt} from './parking-recesses.js'
 import {sealDistance} from './road-footprint.js'
+import {variableSeal} from './streetscape-path-fit.js'
 import {inPuhiCourt,puhiRise} from './maungawhau-court-plan.js'
 import {vergeFloor} from './terrain-walk.js'
 import {inCrater} from './maungawhau-level.js'
@@ -138,7 +139,12 @@ function prepareStreetMaps(renderer,m){
 export function startMeshers(quality){
   const workers=[]
   for(let i=0;i<(quality?2:1);i++){
-    const worker=new SurveyWorker()
+    let worker
+    try{worker=new SurveyWorker()}
+    catch(error){
+      for(const prior of workers)prior?.terminate()
+      throw error
+    }
     worker.onerror=e=>{
       e.preventDefault()
       worker.terminate()
@@ -694,7 +700,8 @@ export class Stream{
     // Only drop at the edge of an actual road carriageway.
     const drive=p?.road.k===9&&(!p.road.name||p.road.flags&8||privateAisle(p.road.id)||p.road.id===522446274)
     let lane=p&&p.d<p.road.half
-    if(!deck&&p&&(drive||!lane&&p.road.k>=3&&(p.d<p.road.half+2.7||recessAt(this.world,u,v))))
+    if(!deck&&p&&(drive||lane&&variableSeal(p.road)||
+      !lane&&p.road.k>=3&&(p.d<p.road.half+2.7||recessAt(this.world,u,v))))
       lane=sealDistance(this.world,u,v,.48)<0
     return (deck?deck.height+.052:p&&(lane||princesParking(u,v,0))?bed+tableLift(this.world,u,v):
       Math.max(bed+.132,reefFloor(u,v),porchHeight(this.world,u,v)??-Infinity,this.gardenSteps.at(u,v)))-home.alt

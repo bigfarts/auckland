@@ -1670,6 +1670,9 @@ export const housePaneFrag=paneCommon+`
     panePlane: vec4f,
     paneScale: vec4f,
     paneShift: vec4f,
+    sidePlane: vec4f,
+    sideScale: vec4f,
+    sideShift: vec4f,
 }
 `
 

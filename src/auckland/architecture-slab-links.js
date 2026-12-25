@@ -141,6 +141,14 @@ export function slabEntry(world,m,lines,f){
   // Both halves must independently reach the seal and clear the walk.
   const second=p.second&&slab(world,m.id,e,...p.second[0],false,p.second[1])
   if(p.second&&!second)return
+  if(p.splay){
+    // The diagonal join can put opposite corners of the throat at
+    // different setbacks. All traced vertices must remain inside the
+    // surveyed clearance. The last two are the garage-side corners.
+    if(!p.mouth||p.taper||p.splay.length<4||
+      p.splay.some(([u,v])=>Math.abs(u-s)>half||v<-.12||v>end))return
+    pad.slab=p.splay.map(([u,v])=>point(e,u,v))
+  }
   if(p.taper){
     // Clip the private pad to the lawn boundary on a diagonal drive.
     // Its narrow end must overlap both corners of the vehicle throat.
@@ -158,6 +166,20 @@ export function slabEntry(world,m,lines,f){
   if(p.terrace)fit.door.observed={terrace:p.terrace,sheltered:true}
   const link=p.link&&point(e,...p.link)
   if(link&&trunkInPath(fit.door.x,fit.door.z,...link,.57,world))return
+  let branch
+  if(p.branch){
+    // A drive may join the private path before it reaches the street.
+    // Keep one continuous door path and add only the transverse link.
+    if(!link||p.turn)return
+    const {x,z}=fit.door
+    const dx=link[0]-x,dz=link[1]-z
+    const [bx,bz]=point(e,...p.branch)
+    const t=((bx-x)*dx+(bz-z)*dz)/(dx*dx+dz*dz)
+    if(!(t>0&&t<1))return
+    const ax=x+t*dx,az=z+t*dz
+    if(trunkInPath(ax,az,bx,bz,.57,world))return
+    branch={ax,az,bx,bz}
+  }
   const turn=p.turn&&point(e,...p.turn)
   if(turn&&(!link||trunkInPath(...link,...turn,.57,world)))return
   // A named corner lot may open onto the other street. Keep the civic
@@ -185,7 +207,7 @@ export function slabEntry(world,m,lines,f){
     f.wing=wing
   }
   const post=p.post&&point(e,...p.post)
-  Object.assign(f,fit,{slab:{pad,crossing,second,link,post,extension,prior,turn,open:p.open,edge:p.edge}})
+  Object.assign(f,fit,{slab:{pad,crossing,second,link,post,extension,prior,turn,branch,open:p.open,edge:p.edge}})
 }
 
 // Keep the yard and planting controls in the garage frame even
@@ -216,7 +238,12 @@ export function slabLinks(q){
   q.paths.push({...pad,t:station(pad.bx,pad.bz)})
   if(extension)q.paths.push({...extension,t:station(extension.bx,extension.bz)})
   if(q.f.slab.edge)q.yard=apronEdge(q.f,q.f.slab.edge)
-  else if(q.f.slab.open)q.yard={walls:[]}
+  else if(q.f.slab.open){
+    // A surveyed open garden has no fence, but its plants are still
+    // measured along the garage face rather than the public street.
+    const e=q.f.wing?.front??q.f.front
+    q.yard={walls:[],base:[e.x,e.z,e.nz,-e.nx]}
+  }
   // Leave the planted strip clear of measured platforms even in a
   // worker which has not yet built the house mesh.
   const terrace=q.f.door.observed?.terrace
@@ -235,6 +262,10 @@ export function slabLinks(q){
   }
   p.driveTone=1
   p.observed=true
+  if(q.f.slab.branch){
+    const a=q.f.slab.branch
+    q.paths.push({...p,...a,t:station(a.bx,a.bz)})
+  }
   if(q.f.slab.turn){
     const [bx,bz]=q.f.slab.turn
     // A short return follows the front of the house after the

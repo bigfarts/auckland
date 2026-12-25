@@ -44,6 +44,15 @@ export function registerHockeyCentre(objects,detailed){
   if(!path||!turn||laneStamp(path)!==2161555901||laneStamp(turn)!==1636309313)return
   path[7].splice(20,0,22787,16757,22785,16676,22788,16625,22786,16595,22776,16514)
   turn[7].splice(12,0,22723,18179,22863,18216,22974,18264,23028,18255)
+  // The practice pitch lights also constrain this path. Keep both
+  // junctions and steer around the surveyed bases. Only the south
+  // corner (21254,18380) is replaced. All other nodes survive.
+  // See scripts/auckland/turf-lights.md for the cross-sections.
+  turn[7].splice(8,2,21175,17713,21184,17758,21187,17773,21184,17794,
+    21170,17838,21172,17866,21182,17930,21203,18028,21252,18263,
+    21271,18360,21282,18376,21286,18397,21413,18381,22510,18210,22614,18194)
+  turn[7].splice(4,0,21021,16828,21035,16937,21046,16977)
+  turn[7].splice(2,0,22260,16101,22226,16107,22157,16123)
   objects.b[q]=JSON.parse(signed)
   objects.b.splice(k,1)
   return true

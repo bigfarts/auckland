@@ -166,8 +166,8 @@ for(const [j,points] of [...levels,packed].entries()){
 }
 
 // Recreate the neighbouring ground furniture as well as the building.
-// Overlay the archived routes on the current ones, retaining every
-// original node, both junctions and the full 1.56 m walking width.
+// Keep the junctions and full 1.56 m walking width. One non-junction
+// bend intersecting a floodlight moves toward the practice pitch.
 const ground=new District(world,m.x-72,m.z-72,144,0,1)
 streetscape(ground)
 viewer.groups.set('street',ground.finish())
@@ -180,13 +180,19 @@ for(const id of route){
   const lane=lanes(s,id),source=lanes(before,id)
   assert.deepEqual(lane,lanes(coarse,id))
   assert.deepEqual(lane.slice(0,7),source.slice(0,7))
+  const retained=source[7].slice()
+  if(id===1228324236){
+    assert.deepEqual(retained.splice(8,2),[21254,18380])
+    assert(!before.r.some(q=>q!==source&&q[7].some((n,i)=>!(i%2)&&n===21254&&q[7][i+1]===18380)))
+    assert.deepEqual(lane[7].slice(36,44),[21252,18263,21271,18360,21282,18376,21286,18397])
+  }
   let next=0
   for(let j=0;j<lane[7].length;j+=2){
     const x=lane[7][j],z=lane[7][j+1]
-    if(x===source[7][next]&&z===source[7][next+1])next+=2
+    if(x===retained[next]&&z===retained[next+1])next+=2
     else assert(id!==1228324235)
   }
-  assert.equal(next,source[7].length)
+  assert.equal(next,retained.length)
 }
 const seen=new Set()
 for(const r of world.segments(m.x,m.z,76)){
@@ -197,7 +203,7 @@ for(const r of world.segments(m.x,m.z,76)){
   assert.equal(r.half,.78)
   for(const [x,z] of [[r.ax,r.az],[r.bx,r.bz]]){
     const [a,t]=uv(x,z)
-    if(a<-37||a>60||t<-58||t>-29)continue
+    if(r.id!==1228324236&&(a<-37||a>60||t<-58||t>-29))continue
     for(let k=0;k<48;k++){
       const angle=k*Math.PI/24
       assert(!blocked(x+r.half*Math.cos(angle),z+r.half*Math.sin(angle)),[r.id,a,t,k].join())
@@ -209,7 +215,7 @@ for(const r of world.segments(m.x,m.z,76)){
     for(const d of [-r.half,-.6,-.4,-.2,0,.2,.4,.6,r.half]){
       const x=r.ax+r.tx*w-r.tz*d,z=r.az+r.tz*w+r.tx*d
       const [a,t]=uv(x,z)
-      if(a<-37||a>60||t<-58||t>-29)continue
+      if(r.id!==1228324236&&(a<-37||a>60||t<-58||t>-29))continue
       assert(!blocked(x,z,d===0?prior:null),[r.id,a,t,d].join())
       if(d===0)prior=viewer.floor(...toVilla(x,z).slice(0,2),prior)
       samples++

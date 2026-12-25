@@ -77,6 +77,23 @@ function checkLights(batch,m,records){
       }
       return false
     }
+    if(m.id===4100186&&Math.abs(e.x-14806.3)<.001){
+      // The exposed light replaces a guessed full-height slider.
+      // Check the actual sill and the 18 cm clearance at the eave.
+      assert(find('housePane',1.86,4.37,3.73,4.729,true))
+      assert(!find('housePane',1.131,4.304,2.605,4.689))
+    }
+    if(m.id===4100351||m.id===4100198){
+      // Both floors share the registered run. No default picture
+      // window or second opening may straddle its brick shoulders.
+      const [l,r]=slots[0],{p,i}=batch.batches.get('housePane')
+      for(const j of i){
+        const x=p[j*3]+batch.ox-e.x,z=p[j*3+2]+batch.oz-e.z
+        const d=x*e.nx+z*e.nz,u=x*e.nz-z*e.nx
+        if(d>=0||d<-.21||u<.12||u>e.w-.12)continue
+        assert(u>=l*.01-.02&&u<=r*.01+.02)
+      }
+    }
     if(m.id===3747001){
       // The two elevations of glass use the same interval. Verify
       // the side stays solid under the blind at both walking levels.
@@ -314,7 +331,44 @@ for(const [id,,i,j,,raw] of streetCladding){
       }
       records.push([e,units,estimate])
     }else if(p.observedWindows?.windows){
-      const {windows,companion}=p.observedWindows
+      const {windows,companion,visible}=p.observedWindows
+      if(id===4100186&&lines.indexOf(e)===0){
+        assert.deepEqual(windows,[[187,436,374,489,[259,363],[]]])
+        assert.equal(p.wallCourse,.145)
+        assert(Math.hypot(layout.door.x-14797.456,layout.door.z-13369.616)<.01)
+      }
+      if(id===4100350){
+        assert.deepEqual(windows,[[28,145,343,468,[88],[407]],[246,344,360,475,[],[]]])
+        assert.deepEqual(companion,[483,679,364,478,[581],[]])
+        assert.equal(trim,0xa79f8c)
+        planes.push({e,trim,bar:{along:true,at:.88,cross:1.25}})
+        planes.push({e,trim,bar:{along:true,at:5.81,cross:1.14}})
+      }
+      if(visible?.repeat&&windows[0]?.[7]){
+        const lower=visible.repeat,line=raw.find(([x,z])=>x===Math.round(10*e.x)&&z===Math.round(10*e.z))
+        assert.equal(m.id,4100351)
+        assert(Math.hypot(layout.door.x-14868.224,layout.door.z-13353.356)<.01)
+        assert.equal(trim,0xa4a8ab)
+        planes.push({e,trim,bar:{along:true,at:2.5,cross:1.28}})
+        planes.push({e,trim,bar:{at:m.r[2]*.1+.70,cross:2.12}})
+        assert.deepEqual(photoSegment(line)[4],windows)
+        assert(!p.observedWindows.ground&&!windowBlocksEntry(walls,e,0,e.w))
+        assert.deepEqual(windows,[[167,379,349,477,[250,328],[],0,382]])
+        assert.deepEqual(lower,[167,379,42,192,[250,328],[70]])
+        assert.equal(measuredWindows(p,e,.327,2.79,()=>.08,true,true),undefined)
+        records.push([e,[lower],lower])
+      }
+      if(visible?.repeat?.[6]){
+        const lower=visible.repeat,line=raw.find(([x,z])=>x===Math.round(10*e.x)&&z===Math.round(10*e.z))
+        assert.equal(m.id,4100198)
+        assert(Math.hypot(layout.door.x-14847.5,layout.door.z-13389.25)<.01)
+        assert.deepEqual(photoSegment(line)[4],windows)
+        assert(!p.observedWindows.ground&&!windowBlocksEntry(walls,e,0,e.w))
+        assert.equal(lower[6],6)
+        assert.deepEqual(lower,[...windows[0].slice(0,2),92,209,...windows[0].slice(4)])
+        assert.equal(measuredWindows(p,e,.08,2.61,()=>.78,true,true),undefined)
+        records.push([e,[lower],lower])
+      }
       const units=companion?[...windows,companion]:windows
       records.push([e,units,companion])
       const verify=(paint=p,line=e,high=5.2,ground=0)=>measuredWindows(paint,line,2.5,high,()=>ground,true)

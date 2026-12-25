@@ -96,7 +96,7 @@ Press **H** and choose **Detail**. **High** keeps a full-resolution history as y
 
 **Ultra** keeps its full scene resolution, road paint and lighting sample counts while moving. It can run more slowly. At all three settings a stationary view combines multiple samples, and photo exports use their own full-resolution rendering path.
 
-On High and Ultra, [nearby windows](https://bigfarts.github.io/auckland/?here=-4452.6707,-13850.7848,1.845,.1062,39.4161,48&weather=broken&date=2027-02-11&hour=17:48) can reflect the street directly. One group of panes on the same wall shares a mirrored camera. Depth keeps nearby objects moving across the glass as you walk. Other panes, fast travel and Light use the neighbourhood reflection map. In large photos, foreground windows get a separate high-resolution view of the clouds behind you.
+On High and Ultra, [nearby windows](https://bigfarts.github.io/auckland/?here=-4452.6707,-13850.7848,1.845,.1062,39.4161,48&weather=broken&date=2027-02-11&hour=17:48) can reflect the street directly. Panes on the same wall share a mirrored camera. Depth keeps nearby objects moving across the glass as you walk. When you stop on Ultra or take a photo on either setting, a second camera can capture windows around a corner or on a recessed wall. Both perspectives stay fixed across the tiles of a high-resolution photo. Smaller panes, fast travel and Light use the neighbourhood reflection map.
 
 ## How the world is built
 

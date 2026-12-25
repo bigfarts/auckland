@@ -91,8 +91,11 @@ def readings(spots, tiles):
             yield int(row[0]), (path.stem, q)
 
 
-def survey(spots, raster, clouds):
-    for key, rows, scores in scan(spots, raster, lambda r: needed(r, clouds)):
+def survey(spots, raster, clouds, laser_only=False):
+    def select(row):
+        return (not laser_only or row[0] in clouds) and needed(row, clouds)
+
+    for key, rows, scores in scan(spots, raster, select):
         eligible, fit, passed = classify(rows, scores)
         for i, r in enumerate(rows):
             fid = int(r[0])
@@ -109,9 +112,16 @@ def accepted(fid, scores, tile, q, passed):
         return 'grid'
 
 
-def pack(rows, output, audit=None):
+def pack(rows, output, audit=None, previous=None):
     prior = existing()
     used, counts, pages, additions = set(), Counter(), {}, []
+    if previous:
+        pages = json.loads(previous.read_text().split('export const extraRoofs=', 1)[1])
+        for group in pages.values():
+            for fid, stamp in group:
+                if fid in prior or not fid or abs(fid) >= 2**53:
+                    raise ValueError(f'Invalid prior site {fid}')
+                prior.add(fid)
     for key, row, scores, tile, q, eligible, fit, passed in rows:
         fid, stamp = int(row[0]), int(row[8])
         control = bool(row[1])
@@ -119,6 +129,8 @@ def pack(rows, output, audit=None):
             counts['mapped_fixtures' if control else 'mapped_sites'] += 1
         if q is not None:
             counts['laser_fixtures' if control else 'laser_sites'] += 1
+        if previous and not tile:
+            continue
         source = accepted(fid, scores, tile, q, passed)
         if not source:
             continue
@@ -137,7 +149,7 @@ def pack(rows, output, audit=None):
         additions.append([key, row, tile, q, scores])
     pages = {key: sorted(group) for key, group in sorted(pages.items())}
     print(len(used), 'sites on', len(pages), 'sheets', dict(counts))
-    if not pages:
+    if not used:
         raise ValueError('No supported exclusions')
     if audit:
         audit.write_text(json.dumps(additions, separators=(',', ':')) + '\n')
@@ -153,10 +165,12 @@ if __name__ == '__main__':
     parser.add_argument('output', type=Path)
     parser.add_argument('tiles', type=Path, nargs='+')
     parser.add_argument('--audit', type=Path)
+    parser.add_argument('--previous', type=Path,
+                        help='Retain the previous supplement and only add new laser observations')
     args = parser.parse_args()
     clouds = {}
     for fid, record in readings(args.spots, args.tiles):
         if fid in clouds:
             raise ValueError(f'Duplicate point-cloud coverage at {fid}')
         clouds[fid] = record
-    pack(survey(args.spots, args.survey, clouds), args.output, args.audit)
+    pack(survey(args.spots, args.survey, clouds, bool(args.previous)), args.output, args.audit, args.previous)

@@ -15,7 +15,7 @@ import {noSidewalk,separateSidewalk} from './streetscape-tags.js'
 import {lowerLane} from './terrain-service-ridges.js'
 import {streetFootway,walkingPoint} from './streetscape-walkway.js'
 import {widthWalk} from './streetscape-widths.js'
-import {walkSection} from './streetscape-sections.js'
+import {walkProfile,walkSection} from './streetscape-sections.js'
 import {vehicleAccess,usableRoad,vergeDepth,vergeLanes,footwayOffset} from './streetscape-verge.js'
 import {sealDistance} from './road-footprint.js'
 import {kerbContinuation} from './streetscape-road-fit.js'
@@ -523,7 +523,13 @@ function reachKerb(world,q){
   if(!p||p.joined||p.observed||q.observed||q.shared||q.unit||q.f.court||!(r.flags&128))return
   const {ax,az,bx,bz,half}=p
   const at=(bx-r.ax)*r.tx+(bz-r.az)*r.tz
-  if(at>half+.36&&at<r.len-half-.36)return
+  if(at>half+.36&&at<r.len-half-.36){
+    // A signed footway may follow a narrower stretch of the same road.
+    // Check its surveyed seal even away from a bend. An empty profile
+    // can indicate a gap or a separately mapped path. Leave it intact.
+    const side=q.nx*r.tz-q.nz*r.tx>0?1:-1
+    if(!walkProfile(r,side)?.profile?.get(r.vertex)?.length)return
+  }
   const dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz)
   if(len<1.09)return
   const tx=dx/len,tz=dz/len

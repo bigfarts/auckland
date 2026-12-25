@@ -677,6 +677,9 @@ export const housePaneFrag=`
 @group(1) @binding(52) var paneCaptureMap: texture_2d<f32>;
 @group(1) @binding(53) var paneCaptureSampler: sampler;
 @group(1) @binding(54) var paneDepth: texture_depth_2d;
+@group(1) @binding(55) var sideCaptureMap: texture_2d<f32>;
+@group(1) @binding(56) var sideCaptureSampler: sampler;
+@group(1) @binding(57) var sideDepth: texture_depth_2d;
 `
 
 export const balustradeBackFrag=`

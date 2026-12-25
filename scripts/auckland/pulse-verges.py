@@ -16,7 +16,31 @@ from scipy.sparse.csgraph import connected_components
 from replacement_sites import photo
 
 
-def read_points(path):
+def search_band(path, survey):
+    # A candidate must have a corroborating metre sample no more than
+    # 2.91 m away. Work in the street band, including enough surrounding
+    # returns for the full 5.8 m component and its next 0.866 m link.
+    from importlib import import_module
+    import cv2
+    from loading_surfaces import heights
+    from sample import extents, tag, SPAN
+
+    x, z, w, d = extents(path.stem.replace("_", "_1000_"))
+    road, _ = import_module("vegetation-stems").road_mask(x, z, w, d)
+    possible = np.zeros_like(road)
+    for i in range(x//SPAN, (x+w-1)//SPAN + 1):
+        for j in range(z//SPAN, (z+d-1)//SPAN + 1):
+            _, height = heights(tag((i, j)), survey)
+            a, b = i*SPAN-x, j*SPAN-z
+            u, v, s, t = max(a, 0), max(b, 0), min(a+SPAN, w), min(b+SPAN, d)
+            h = height[v-b:t-b, u-a:s-a]
+            possible[v:t, u:s] = (h >= 1.49) & (h <= 5.74)
+    core = road & cv2.dilate(possible, np.ones((7, 7), "u1"))
+    margin = cv2.dilate(core, np.ones((17, 17), "u1"))
+    return x, z, core, margin
+
+
+def read_points(path, band=None):
     # Store the seven contributing classes at mm precision. A compact
     # integer table keeps the working set bounded on denser flight lines.
     chunks = []
@@ -25,6 +49,11 @@ def read_points(path):
             c = np.asarray(rows.classification)
             echo = np.asarray(rows.return_number)
             valid = (c == 2) | ((echo == 1) & (c != 7) & (c != 18))
+            if band is not None:
+                x, z, _, margin = band
+                i = np.asarray(rows.x).astype('i4') - (1756000+x)
+                j = np.floor((5919600-z)-np.asarray(rows.y)).astype('i4')
+                valid &= margin[j.clip(0, 719), i.clip(0, 479)] != 0
             samples = np.column_stack([
                 np.asarray(rows.x)[valid] - 1756000,
                 5919600 - np.asarray(rows.y)[valid],
@@ -146,9 +175,14 @@ def green_patch(x, z, radius):
         return [green.mean(), ratio, ex.mean()]
 
 
-def collect(path):
+def collect(path, survey=None):
     rows = []
-    data = read_points(path)
+    band = None if survey is None else search_band(path, survey)
+    if band is not None and not np.any(band[2]):
+        return []
+    data = read_points(path, band)
+    if not len(data):
+        return []
     minimum = data[:, :2].min(axis=0) * .001
     maximum = data[:, :2].max(axis=0) * .001
     for i, j, points in blocks(data):
@@ -158,20 +192,55 @@ def collect(path):
                 continue
             if min(x - minimum[0], z - minimum[1], maximum[0] - x, maximum[1] - z) < 6:
                 continue
+            if band is not None and not band[2][int(z-band[1]), int(x-band[0])]:
+                continue
             swatch = green_patch(x, z, row[4])
             if swatch:
                 rows.append(np.round(row + swatch, 3).tolist())
     return sorted(rows)
 
 
+def confirm(survey, rows):
+    # Photograph and point tests are independent of this metre grid check.
+    # The surface model comes from the same flight as the raw point cloud.
+    from loading_surfaces import heights
+
+    out = []
+    for key in sorted({(int(x//1200), int(z//1200)) for x, z, *_ in rows}):
+        i, j = key
+        ground, relief = heights(f"{i}_{j}", survey)
+        for row in rows:
+            x, z, y, h, radius = row[:5]
+            if (int(x//1200), int(z//1200)) != key:
+                continue
+            u, v = x - 1200*i, z - 1200*j
+            if min(u, 1200-u, v, 1200-v) < 4:
+                continue
+            px, pz = int(u), int(v)
+            base = float(ground[pz, px])
+            if abs(base-y) > .236:
+                continue
+            b, a = np.mgrid[pz-3:pz+4, px-3:px+4]
+            d = np.hypot(a+.5-u, b+.5-v)
+            values = relief[b, a][d < radius+.31]
+            top = float(values.max())
+            support = int(np.sum(values > h*.48))
+            if support >= 2 and abs(top-h) <= .636:
+                out.append(row + [round(base, 3), round(top, 3), support])
+    return sorted(out)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
     parser.add_argument('tiles', nargs='+', type=Path)
+    parser.add_argument('--survey', type=Path)
     args = parser.parse_args()
     selected = {}
     for path in sorted(args.tiles, key=lambda p: p.name):
         assert path.name not in selected
-        selected[path.name] = collect(path)
+        selected[path.name] = collect(path, args.survey)
+        if args.survey:
+            selected[path.name] = confirm(args.survey, selected[path.name])
         print(path.name, len(selected[path.name]), flush=True)
     args.output.write_text(json.dumps(selected, separators=(',', ':')))

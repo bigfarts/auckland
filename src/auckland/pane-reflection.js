@@ -1,14 +1,18 @@
 import * as T from '../../vendor/three/three.module.js'
 import {reflectedLamps} from './night-lamps-common.js'
 
-// Only the main view reads the capture. The cube, sea, and the second
-// side of the street all retain the inexpensive street-probe response.
+// Only the main view reads these captures. Every reflected view sees
+// the same filtered street probe, with both exact projections disabled.
 const blank=new T.DataTexture(new Uint8Array(4),1,1)
 blank.needsUpdate=true
 const paneCapture={value:blank},panePlane={value:new T.Vector4(0,0,0,0)}
 const paneScale={value:new T.Vector4(0,0,0,0)}
 const paneDepth={value:null},paneShift={value:new T.Vector4(0,0,0,0)}
-export const paneInputs={paneCapture,panePlane,paneScale,paneDepth,paneShift}
+const sideCapture={value:blank},sidePlane={value:new T.Vector4(0,0,0,0)}
+const sideScale={value:new T.Vector4(0,0,0,0)}
+const sideDepth={value:null},sideShift={value:new T.Vector4(0,0,0,0)}
+export const paneInputs={paneCapture,panePlane,paneScale,paneDepth,paneShift,
+  sideCapture,sidePlane,sideScale,sideDepth,sideShift}
 
 // Clip the triangle in eye-relative metres before allocating pixels.
 // A transom just above the frame can otherwise double the needed height.
@@ -27,7 +31,7 @@ function clip(vertices,axis){
 // Some houses across a road have a large projected area even when a
 // nearer roof hides every window. Test the visible centres of the largest
 // clipped panes against actual opaque pitched roofs. This runs when a
-// view settles, never on the walking path or per photograph tile.
+// view settles, never while walking or between photograph tiles.
 function visiblePane(roofs,eye){
   const ray=new T.Ray(),local=new T.Ray(),target=new T.Vector3()
   const a=target.clone(),b=a.clone(),c=a.clone(),p=a.clone()
@@ -73,7 +77,7 @@ const normalReturn=reflectedFraction(1,1)
 // Evaluate the actual glass triangles. Their local coordinates retain the
 // wall direction more accurately than the packed signed-byte normals. This
 // also handles transoms, clipped panes and nonrectangular fanlights.
-export function dominantWindow(scene,material,camera,limit=18,near=limit,minimum=0,prior=null){
+export function dominantWindow(scene,material,camera,limit=18,near=limit,minimum=0,prior=null,second=0){
   if(!material?.visible)return
   const eye=camera.position,groups=[],roofs=[]
   const forward=camera.getWorldDirection(new T.Vector3())
@@ -86,7 +90,7 @@ export function dominantWindow(scene,material,camera,limit=18,near=limit,minimum
   const corner=[a,b,c],bounds=new T.Sphere()
   scene.traverseVisible(node=>{
     if(!node.isMesh||node.isInstancedMesh||!node.layers.test(camera.layers))return
-    if(limit>near&&node.userData.paneOccluder&&node.material.visible){
+    if((limit>near||second)&&node.userData.paneOccluder&&node.material.visible){
       const g=node.geometry
       if(!g.boundingSphere)g.computeBoundingSphere()
       node.updateWorldMatrix(true,false)
@@ -140,7 +144,7 @@ export function dominantWindow(scene,material,camera,limit=18,near=limit,minimum
         plane.l=Math.min(plane.l,x);plane.r=Math.max(plane.r,x)
         plane.b=Math.min(plane.b,p.y);plane.t=Math.max(plane.t,p.y)
       }
-      if(limit>near){
+      if(limit>near||second){
         const point=new T.Vector3()
         for(const p of polygon)point.add(p)
         point.multiplyScalar(1/polygon.length)
@@ -163,18 +167,29 @@ export function dominantWindow(scene,material,camera,limit=18,near=limit,minimum
   }
   // Only consider a far wall if its glass fills a significant part
   // of the lens. This favours broad, visible rows across a narrow street.
-  if(limit<=near)return groups.reduce((best,g)=>!best||g.score>best.score?g:best,undefined)
+  if(limit<=near&&!second)return groups.reduce((best,g)=>!best||g.score>best.score?g:best,undefined)
   const eligible=groups.filter(g=>g.local||g.weight>=minimum)
   if(!eligible.length)return
   eligible.sort((a,b)=>b.score-a.score)
-  if(!roofs.length)return eligible[0]
-  const visible=visiblePane(roofs,eye)
-  // Cap work in a deeply obstructed street. Other walls keep the
-  // existing filtered street probe without a second scene draw.
+  if(!roofs.length&&!second)return eligible[0]
+  const visible=roofs.length?visiblePane(roofs,eye):()=>true
+  let primary
+  // Keep the existing cap on occlusion queries. Spend a second draw
+  // only on a broad return at a different depth or angle. Small seams
+  // between neighbouring sashes do not justify a second perspective.
   for(let i=0;i<Math.min(3,eligible.length);i++){
     const g=eligible[i]
-    if(visible(g))return g
+    if(!primary){
+      if(!visible(g))continue
+      if(!second)return g
+      primary=g
+    }else if(g.weight>=second&&g.score>=primary.score*.09&&
+      (g.n.dot(primary.n)<.99975||Math.abs(g.d-primary.d)>.19)&&visible(g)){
+      primary.side=g
+      break
+    }
   }
+  return primary
 }
 
 // The virtual eye looks straight out of the facade through an asymmetric
@@ -197,27 +212,80 @@ export function frameWindow(mirror,eye,plane,projection){
 
 export function windowCapture(view,quality){
   const {renderer,scene,camera,weather,info}=view
-  const mirror=new T.PerspectiveCamera(65,1,.1,camera.far)
-  mirror.layers.enable(reflectedLamps)
-  const width=quality===2?1408:768,height=quality===2?970:528
-  const surface=new T.WebGLRenderTarget(width,height,{
-    depthTexture:new T.DepthTexture(width,height,T.UnsignedIntType),
-    type:info.hdr?T.HalfFloatType:T.UnsignedByteType,depthBuffer:true,
-    generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter
-  })
-  surface.texture.name='Auckland street through nearby glazing'
   const shift=new T.Vector3(),grade=new T.Vector3()
-  const eye=new T.Vector3(),look=new T.Quaternion(),scale=new T.Vector4()
+  const eye=new T.Vector3(),look=new T.Quaternion()
+  function slot(capture,depth,plane,projection,offset,width,height){
+    return {capture,depth,plane,projection,offset,width,height,scale:new T.Vector4()}
+  }
+  const front=slot(paneCapture,paneDepth,panePlane,paneScale,paneShift,
+    quality===2?1408:768,quality===2?970:528)
+  const side=slot(sideCapture,sideDepth,sidePlane,sideScale,sideShift,960,672)
   let filmActive=false,shortRange=false
   let plane,stamp=-Infinity,revision=-1,mode=-1,fov=0,aspect=0
-  info.windowPasses=0
+  info.windowPasses=info.sidePasses=0
   function clear(){
-    paneCapture.value=blank
-    paneDepth.value=null
-    panePlane.value.set(0,0,0,0)
-    info.windowCoverage=0
+    for(const q of [front,side]){
+      q.capture.value=blank
+      q.depth.value=null
+      q.plane.value.set(0,0,0,0)
+    }
+    info.windowCoverage=info.sideCoverage=0
   }
   function reset(){stamp=-Infinity;plane=null;shortRange=false;clear()}
+  function expose(slot,group,film){
+    const {width,height,scale}=slot
+    if(!slot.surface){
+      slot.mirror=new T.PerspectiveCamera(65,1,.1,camera.far)
+      slot.mirror.layers.enable(reflectedLamps)
+      slot.surface=new T.WebGLRenderTarget(width,height,{
+        depthTexture:new T.DepthTexture(width,height,T.UnsignedIntType),
+        type:info.hdr?T.HalfFloatType:T.UnsignedByteType,depthBuffer:true,
+        generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter
+      })
+      slot.surface.texture.name=slot===side?'Auckland street through side glazing':'Auckland street through nearby glazing'
+    }
+    const {mirror,surface}=slot
+    frameWindow(mirror,eye,group,scale)
+    // Reuse the display target for small windows. A large foreground
+    // pane gets a denser capture for the duration of a tiled still.
+    const detailed=film&&film.width*film.height>3e6&&group.weight>.027
+    if(detailed){
+      const ratio=(group.r-group.l)/(group.t-group.b)
+      const pixels=slot===side?1920000:3840000
+      const w=Math.round(Math.min(3072,Math.max(1088,Math.sqrt(pixels*ratio)))/32)*32
+      surface.setSize(w,Math.min(2496,Math.round(pixels/w/32)*32))
+    }else surface.setSize(width,height)
+    const previous=renderer.getRenderTarget(),shadow=renderer.shadowMap.needsUpdate
+    const restoreSky=detailed&&view.sky?.reflectedFocus?.(mirror,surface.width,surface.height)
+    const gain=scene.children.find(o=>o.renderOrder===100)?.material?.uniforms?.mirrorGain?.value
+    try{
+      // The sky arrives exposed. Like the water mirror, the glass
+      // expects scene-linear light before the final night grading.
+      if(gain&&weather.nightLevel.value>0){
+        grade.setScalar(1).lerp(weather.sceneGrade.value,weather.nightLevel.value)
+        gain.setScalar(1).divide(grade)
+      }
+      renderer.shadowMap.needsUpdate=false
+      renderer.setRenderTarget(surface)
+      renderer.render(scene,mirror)
+      info.windowPasses++
+      if(slot===side)info.sidePasses++
+    }finally{
+      gain?.setScalar(1)
+      renderer.setRenderTarget(previous)
+      renderer.shadowMap.needsUpdate=shadow
+      if(restoreSky)restoreSky()
+    }
+  }
+  function bind(slot,group){
+    const {n,d}=group
+    const change=n.dot(shift)
+    slot.plane.value.set(n.x,n.y,n.z,d+change)
+    slot.offset.value.set(shift.z*n.x-shift.x*n.z,shift.y,-change,slot.mirror.near)
+    slot.depth.value=slot.surface.depthTexture
+    slot.projection.value.copy(slot.scale)
+    slot.capture.value=slot.surface.texture
+  }
   function reflect(travelling,film,force,step2){
     if(!quality||view.region?.flyHeight>24||travelling&&step2>.017)return
     const age=performance.now()-stamp
@@ -234,7 +302,7 @@ export function windowCapture(view,quality){
     if(refresh&&(!travelling||age>(quality===2?119:161))){
       const now=performance.now()
       // Preserve the walk's original query radius. Recheck a settled
-      // or photographic view once, then reuse its single reflection. A
+      // or photographic view once, then reuse the projections. A
       // narrow field of view brings more distant panes into focus.
       const near=quality===2?19:15
       const half=Math.tan(camera.getEffectiveFOV()*Math.PI/360)
@@ -247,7 +315,8 @@ export function windowCapture(view,quality){
       const prior=plane&&!film&&!switching&&!force&&movement<1&&rotation<.017&&
         fov===camera.fov&&aspect===camera.aspect?
         {n:plane.n,d:plane.d+plane.n.dot(shift.subVectors(camera.position,eye)),floor}:null
-      plane=dominantWindow(scene,view.region?.mat?.housePane,camera,range,near,quality===2?.0055:.009,prior)
+      const second=shortRange?0:film?.0055:quality===2?.009:0
+      plane=dominantWindow(scene,view.region?.mat?.housePane,camera,range,near,quality===2?.0055:.009,prior,second)
       stamp=now
       eye.copy(camera.position);look.copy(camera.quaternion)
       fov=camera.fov;aspect=camera.aspect
@@ -256,46 +325,19 @@ export function windowCapture(view,quality){
         plane=null
         return
       }
-      frameWindow(mirror,eye,plane,scale)
-      // Reuse the display target for small windows. A large foreground
-      // pane gets a denser capture for the duration of a tiled still.
-      const detailed=film&&film.width*film.height>3e6&&plane.weight>.027
-      if(detailed){
-        const ratio=(plane.r-plane.l)/(plane.t-plane.b)
-        const w=Math.round(Math.min(3072,Math.max(1088,Math.sqrt(3840000*ratio)))/32)*32
-        surface.setSize(w,Math.min(2496,Math.round(3840000/w/32)*32))
-      }else surface.setSize(width,height)
-      const previous=renderer.getRenderTarget(),shadow=renderer.shadowMap.needsUpdate
-      const restoreSky=detailed&&view.sky?.reflectedFocus?.(mirror,surface.width,surface.height)
-      const gain=scene.children.find(o=>o.renderOrder===100)?.material?.uniforms?.mirrorGain?.value
-      try{
-        // The sky arrives exposed. Like the water mirror, the glass
-        // expects scene-linear light before the final night grading.
-        if(gain&&weather.nightLevel.value>0){
-          grade.setScalar(1).lerp(weather.sceneGrade.value,weather.nightLevel.value)
-          gain.setScalar(1).divide(grade)
-        }
-        renderer.shadowMap.needsUpdate=false
-        renderer.setRenderTarget(surface)
-        renderer.render(scene,mirror)
-        info.windowPasses++
-      }finally{
-        gain?.setScalar(1)
-        renderer.setRenderTarget(previous)
-        renderer.shadowMap.needsUpdate=shadow
-        if(restoreSky)restoreSky()
-      }
+      // Publish both only after the last render. Never sample a target
+      // while writing it or reflect another freshly rendered window.
+      expose(front,plane,film)
+      if(plane.side)expose(side,plane.side,film)
     }else if(!film&&(movement>.25||rotation>.052||changed))return
     if(!plane)return
-    const {n,d}=plane
     shift.subVectors(camera.position,eye)
-    const change=n.dot(shift)
-    panePlane.value.set(n.x,n.y,n.z,d+change)
-    paneShift.value.set(shift.z*n.x-shift.x*n.z,shift.y,-change,mirror.near)
-    paneDepth.value=surface.depthTexture
-    paneScale.value.copy(scale)
-    paneCapture.value=surface.texture
+    bind(front,plane)
     info.windowCoverage=plane.weight
+    if(plane.side){
+      bind(side,plane.side)
+      info.sideCoverage=plane.side.weight
+    }
   }
   return {clear,reset,reflect}
 }

@@ -21,16 +21,42 @@ Trace both edges in the clear sections of the finer aerial, omitting parked vehi
 
 As a check, sample the original line from station 132 m through 320.5 m in 0.5 m increments. For each station, project onto AT object 9135, then measure that point against both the old and new centrelines. Median separation drops from 1.70 m to 0.20 m. This measures agreement with a reference line. Absolute survey accuracy remains unknown.
 
+## Te Aparangi Crescent and Twin Parks Rise
+
+Use sheet `15_18` and the fine blocks of BB32_1000_1840 and 1841. The two recorded ways 460139113 and 460139116 share a painted junction at viewer metres (19089.05, 22026.30). The source axis of the crescent missed the actual gutter midpoint by about five metres near (19083.67, 22062.82). The displacement increases through the bend, so a rigid translation would have moved the other end off Pakaraka Drive.
+
+Retain both Pakaraka junction nodes on 460139110. On Papaview Road 629450344 move the node shared with Twin Parks to (19016.45, 22018.05), then rejoin its existing approach. Retain the eastern clip of Twin Parks at the boundary with sheet `16_18`. On the western arm between Okawa Avenue and Pakaraka, the surveyed asphalt and gutters span about 6.05 m. Beyond Pakaraka the corresponding width is near 7.96 m. The continuous way keeps its nominal width for route lookup. The rendered edges follow the measured seal and the walks turn onto each adjacent street. Apply the existing clearance and grade checks to a private drive ending short of a measured kerb even when that crossing occurs in the middle of a long straight. Keep the same door, drive direction and surveyed gates.
+
+For a position check against AT, sample every half metre from the start of the previous crescent through station 191.5 m, and from the start of the western Twin Parks clip through 289.5 m. Use the nearest point on each named AT line as above. AT objects 36891, 38845, 38838, 38846 and 38847 give median offsets of 1.49 m and 0.95 m for the two old axes, 0.58 m and 0.43 m for the revisions. AT 27368 confirms the Papaview connection within a metre.
+
+The same orthophoto offers a separate consistency check between fit stations. Centre a 3.1 m strip on each intermediate station and measure opposing colour gradients into the gutters. Allow 0.30 m each side for the channel. Exclude weak or asymmetric responses where the width differs by more than 0.22 m from the corresponding observed section. Across 21 accepted strips on the crescent and 28 on Twin Parks, median distance to the edge midpoint drops from 3.28 and 1.46 m to 0.04 and 0.06 m. These values measure internal agreement in the image. They cannot establish centimetre accuracy on the ground.
+
+The regression tests check both sides of each of the four joins, original and assembled kerbs, guide names, unchanged eastern clip and the existing Papaview court. Within the measured approaches they also exercise floor height, walking clearance and approach contact with the seal. Inferred private paving and structures remain estimates. Crossings at the next streets beyond the measured reach have not been surveyed here.
+
+### Twin Parks priority markings and ramps
+
+Use the same Auckland Council and LINZ images at the four junctions. The last nine metres of the Papaview Road stripe use the 15 cm overview of BB32_1000_1840. Fit each Give Way bar along the bright transverse strip, stopping clear of the channel and tying its other end to the observed white centre stripe. The five bars span about 4.8 to 6.7 m. Trace the triangular outlines separately, using the midpoint of the short edge and the opposite apex. Check those points on the convex hull of the bright pixels at 155, 182 and 210 on the darkest of the three 8-bit colour channels.
+
+Trace only the visible white continuations. Check for bright pixels every five centimetres within a transverse band of ±14 cm. All 24 short dashes were individually visible, including the first one by the tight northwest return at Pakaraka Drive. There the narrow white stripe ran beside the concrete channel. Separate the two edges before tracing the kerb. The resulting curve lies up to 0.74 m west of the earlier fit. Keep the existing recorded line towards the southwest T and join it to the bar. The white widths and triangle borders use the existing marking profiles. No parking restrictions or amber sequences were inferred.
+
+Pair each visible tactile apron with the one across the road, projecting the pads onto the actual kerb returns. These five unmarked crossings can be substantially wider than the route graph, especially at the flared T. Keep subsequent crossing surveys in preference to an inferred point. Both the nearby and distant marking passes require the same centreline and seal checks.
+
+A signed `seal` range identifies the first and last corrected segments, counted from one. Within the range the pedestrian floor also tests the real seal when the traffic width extends onto the verge. Key the range to the accepted source row, since another clip can share its road ID. This retains the traffic graph and the independently surveyed floor of the ramps. The regression test checks both sides of all five crossings, the physical tactile meshes, stale registrations and the unchanged eastern clip.
+
+
 ## Verification
 
 The road vector and driveway anchors use 5 cm local coordinates. Both edges of the seal and the island use 2 cm local coordinates. The guide uses integer world metres. Every changed group carries checks of its source paths and complete affected rings. Later mismatches leave the existing geometry untouched. The terrain and tree commands below rebuild only the named survey sheets while retaining adjoining records.
 
 ```sh
-cells=-2_-14
+cells=-2_-14,15_18
 node scripts/auckland/terrain-footways.mjs --keys="$cells"
 node scripts/auckland/canopy-changes.mjs --cells="$cells"
 node scripts/auckland/night-lamps.mjs --cells="$cells"
 node test/street-axes.mjs
+node test/street-priority.mjs
+node test/local-roads.mjs
+node test/road-profiles.mjs
 node test/vegetation-outlook.mjs
 node test/night-lamps.mjs
 ```

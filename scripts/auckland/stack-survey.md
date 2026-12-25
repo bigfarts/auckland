@@ -193,8 +193,48 @@ version of the survey.
 node scripts/auckland/stack-sites.mjs "$OUTLINES" --mapped >"$work/mapped.jsonl"
 python3 scripts/auckland/stack_more.py "$work/mapped.jsonl" "$SURVEY" \
   "$work/extra.js" "$CLOUD"/*.laz --audit "$work/extra.json"
-cmp "$work/extra.js" src/auckland/architecture-stack-extra.js
+git show d1eda7c3:src/auckland/architecture-stack-extra.js > "$work/earlier.js"
+cmp "$work/extra.js" "$work/earlier.js"
 python3 test/stack-survey.py
 python3 test/stack-probes.py
 node test/stack-survey.mjs --mesh
+```
+
+## Extending the checks with the 91 roof-edge tiles
+
+Use the same [91 laser tiles](eave-lines.md#reproduce-the-91-tiles)
+and registration as the wall and gutter survey. The supplemental pass
+only considers a proposed masonry stack if the original renderer can
+build one there. A roof that gained a fitted pitch can retain the flat
+source shell used for its façade. Six proposed sites in the initial
+screen already had no stack for that reason. All six are omitted.
+
+Of 2,980 candidate stacks in the strips, 2,869 yielded a cap and a ring
+of sufficient density to test. Of 4,840 recorded fittings, 4,783 had
+enough samples. Eleven of those controls would have passed the cap test
+alone. All eleven failed the joint test with the surface and colour
+grids. The generator stops if any recorded fitting passes.
+
+The 476 accepted points include 184 previously registered ones. The
+additional 292 suppress inferred stacks on 82 map sheets, including
+182 attached aerials. Five use signed OSM feature IDs. The cap tests at
+the additional sites use 3,435 supporting first building returns out of
+3,500 returns in the cap across 71 laser tiles. The 95th percentile of
+the maximum height above the local fitted surface is 16.3 cm. These
+observations support continuity under the proposed shaft. Small vents,
+thin aerials or a fitting elsewhere on a roof may remain unresolved.
+
+To reproduce this increment, use the outline audit, raster cache and
+source archive at `d1eda7c3`. Run the 91-tile shell loop from the linked
+survey to set the positional parameters. Use the current scripts.
+
+```sh
+git show d1eda7c3:src/auckland/architecture-stack-extra.js > "$work/earlier.js"
+node scripts/auckland/stack-sites.mjs "$OUTLINES" --mapped > "$work/proposals.jsonl"
+python3 scripts/auckland/stack_more.py "$work/proposals.jsonl" "$SURVEY" \
+  "$work/extra.js" "$@" --previous "$work/earlier.js" --audit "$work/check.json"
+cmp "$work/extra.js" src/auckland/architecture-stack-extra.js
+python3 test/stack-survey.py
+python3 test/stack-probes.py
+node test/stack-survey.mjs --all --mesh
 ```

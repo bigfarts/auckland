@@ -26,7 +26,7 @@ import {landmark} from '../../src/auckland/architecture-landmarks.js'
 import {appearanceFor} from '../../src/auckland/architecture-appearance.js'
 import {registeredFront} from '../../src/auckland/architecture-survey-plan.js'
 import approaches from '../../src/auckland/architecture-entry-bays.js'
-import {primaryRoofs,monoRoofs} from '../../src/auckland/architecture-primary.js'
+import {primaryRoofs,monoRoofs,facadeModel} from '../../src/auckland/architecture-primary.js'
 import {previousCentre} from '../../src/auckland/architecture-placement.js'
 
 const {get,keys,world}=district()
@@ -70,7 +70,9 @@ function location(s,r,reserved){
   const centre=previousCentre(m)
   const seed=noise(centre.x,centre.z,id+82),period=housePeriod(null,m)
   const old=period==='villa'||period==='bungalow'
-  if(!measured&&(plant||period==='modern'||period==='terrace'||period==='shed'||
+  // The walking renderer never invents a stack on a formerly flat
+  // shell, even when a later fit recovers a pitched roof above it.
+  if(!measured&&(!facadeModel(m).r[8]||plant||period==='modern'||period==='terrace'||period==='shed'||
      seed>(old?.486:period==='brick'?.286:.221)))return
   const lines=edges(outline)
   if(lines.length!==outline.length)return

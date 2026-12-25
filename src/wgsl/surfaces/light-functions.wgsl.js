@@ -1192,20 +1192,25 @@ fn windowPlate(${residential?'clearPane: bool, ':''}ray: vec3f, outward: vec3f, 
 const windowMirror=`
     // Match the plane in eye-relative metres. Undo normal quantization
     // without undoing the optical distortion of the individual glass.
-    let n = scene.panePlane.xyz;
     let eye = viewToWorldRotation() * toEye;
+    let other = dot(scene.sidePlane.xyz, outward) > 0.9998f &&
+        abs(dot(scene.sidePlane.xyz, eye) - scene.sidePlane.w) < 0.071f;
+    let plane = select(scene.panePlane, scene.sidePlane, other);
+    let projection = select(scene.paneScale, scene.sideScale, other);
+    let motion = select(scene.paneShift, scene.sideShift, other);
+    let n = plane.xyz;
     let incident = normalize(eye);
     let exactRay = normalize(ray + (reflect(-incident, n) - reflect(-incident, outward)));
     let d = max(0.13f, dot(exactRay, n));
     let right = vec3f(-n.z, 0f, n.x);
-    let scale = scene.paneScale.xy / d;
+    let scale = projection.xy / d;
     let slope = vec2f(dot(exactRay, right), exactRay.y) / d;
-    var uv = slope * scene.paneScale.xy + scene.paneScale.zw;
-    let extent = vec2f(textureDimensions(paneCaptureMap, 0i));
+    var uv = slope * projection.xy + projection.zw;
+    let extent = vec2f(select(textureDimensions(paneCaptureMap, 0i), textureDimensions(sideCaptureMap, 0i), other));
     let pixels = uv * extent;
     let du = dpdx(pixels);
     let dv = dpdy(pixels);
-    let separation = abs(dot(eye, n) - scene.panePlane.w);
+    let separation = abs(dot(eye, n) - plane.w);
     let edge = 0.5f - max(abs(uv.x - 0.5f), abs(uv.y - 0.5f));
     if (dot(n, outward) > 0.9998f && separation < 0.071f && edge > 0f) {
         let lens = max(scale.x * extent.x, scale.y * extent.y) * max(0.00042f, gloss);
@@ -1214,13 +1219,17 @@ const windowMirror=`
         // Reproject by the axial distance of each hit. Sky points have
         // zero disparity. Keep derivatives on the undistorted footprint
         // so depth discontinuities do not blur the entire reflected edge.
-        let moved = scene.paneShift.xyz;
+        let moved = motion.xyz;
         if (dot(moved, moved) > 0.0000001f) {
-            let z = textureLoad(paneDepth, vec2i(uv * extent), 0i);
-            let parallax = (moved.xy - slope * moved.z) * scene.paneScale.xy;
-            uv += parallax * ((1f - z) / scene.paneShift.w);
+            var z: f32;
+            if (other) { z = textureLoad(sideDepth, vec2i(uv * extent), 0i); }
+            else { z = textureLoad(paneDepth, vec2i(uv * extent), 0i); }
+            let parallax = (moved.xy - slope * moved.z) * projection.xy;
+            uv += parallax * ((1f - z) / motion.w);
         }
-        let sharp = textureSampleLevel(paneCaptureMap, paneCaptureSampler, uv, max(level, minLevel)).xyz;
+        var sharp: vec3f;
+        if (other) { sharp = textureSampleLevel(sideCaptureMap, sideCaptureSampler, uv, max(level, minLevel)).xyz; }
+        else { sharp = textureSampleLevel(paneCaptureMap, paneCaptureSampler, uv, max(level, minLevel)).xyz; }
         let border = 0.5f - max(abs(uv.x - 0.5f), abs(uv.y - 0.5f));
         let coverage = smoothstep(0f, 0.049f, border) * (1f - smoothstep(0.052f, 0.071f, separation));
         environment = mix(environment, sharp, vec3(coverage));

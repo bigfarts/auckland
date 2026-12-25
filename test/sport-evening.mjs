@@ -50,8 +50,8 @@ async function stream(groups){
       for(const lights of groups)region.groups.set(lights,{canopyLights:lights,group:{visible:true}})
       for(let i=0;i<2;i++){
         lamps.update()
-        assert.equal(info.lampShops,79)
-        assert.equal(info.lampCores,lampCores+332)
+        assert.equal(info.lampShops,83)
+        assert.equal(info.lampCores,lampCores+344)
         assert.equal(info.lampPools,lampPools)
       }
       for(const {group} of region.groups.values())group.visible=false
@@ -114,7 +114,7 @@ function coverage(pools){
   for(const [id,...frame] of fields){
     const [centre,min,,median,peak]=grid(pools,...frame)
     assert(centre>.7&&median>.6&&peak<1.95,[id,centre,median,peak])
-    if(id===295585327)assert(min>.45, min)
+    if(id===295585327||id===999818138)assert(min>.45, min)
   }
   // Two lit grass pitches and one unlit southern neighbour.
   for(const [x,z] of [[8507,-64],[8439,-83]]){
@@ -185,10 +185,10 @@ for(const level of [0,1,2]){
   }
   const rows=blocks.flat(),heads=rows.filter(r=>r[6]===13),pools=rows.filter(r=>r[6]!==13)
   assert.equal(new Set(rows.map(q=>[q[6],...q.slice(0,3)].map(v=>v.toFixed(3)).join(','))).size,rows.length)
-  assert.equal(blocks.length,56)
-  assert.equal(pools.length,79)
+  assert.equal(blocks.length,58)
+  assert.equal(pools.length,83)
   assert.equal(pools.filter(r=>r[6]===14).length,8)
-  assert.equal(heads.length,332)
+  assert.equal(heads.length,344)
   for(const [x,z] of [...trainingLights,...fieldLights]){
     assert(pools.some(q=>Math.hypot(q[0]-x,q[1]-z)<2&&q[6]===12))
   }
@@ -202,7 +202,7 @@ for(const level of [0,1,2]){
       doubled++
     }
   }
-  assert.equal(pools.length-doubled/2,74)
+  assert.equal(pools.length-doubled/2,78)
   const lenses=[]
   packet(shopLights(blocks,lenses),pools)
   packet(lenses,heads)
@@ -219,4 +219,4 @@ for(const level of [0,1,2]){
     previous=signature
   }
 }
-console.log('74 supports, 79 pools and 332 optical faces in 56 blocks at all three levels')
+console.log('78 supports, 83 pools and 344 optical faces in 58 blocks at all three levels')

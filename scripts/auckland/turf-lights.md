@@ -1,7 +1,7 @@
 # Sports lighting
 
 The 2024 [LINZ laser survey](field-frames.md#replay) resolves
-35 additional shafts supporting 40 outward or inward banks. The
+39 additional shafts supporting 44 outward or inward banks. The
 measurements cover the six hockey turfs at Rosedale and Lloyd Elsmore
 and two grass fields at Madills Farm. All heights use NZVD2016. The
 building atlas and the road and field outlines stay unchanged.
@@ -74,6 +74,34 @@ test checks the decoded main and worker paths and walks the centre
 and two side lines every 25 cm, including the junctions. All 1,773
 samples clear the current street obstacles.
 
+### Access at TigerTurf 2
+
+On 999818138 the laser resolves three-head crossbars at each corner
+and along the side facing the road. Two more stand on the main
+[clubhouse](hockey-centre.md). The club overview shows the placement
+of the four road-side bars above the footpath. The 7.5 cm BA31 1000
+2043 aerial shows shadows behind the bar centres. Check for dark
+samples with a mean RGB value below 144 in a three-pixel strip along
+the shadow, from 0.225 to 0.825 m outboard. The four median offsets
+are about 0.49, 0.68, 0.53 and 0.56 m. This is a check on the scale
+of the bracket. The precise bolts and shaft centres are unresolved.
+
+Use a shared 0.53 m bracket here, moving two earlier inferred
+shaft centres behind their registered lamps. On the opposite
+sideline the visible shadow at the north end suggests a shorter
+bracket of about 0.40 m. Apply that estimate to both end lamps.
+One shadow merges with the building shade. Do not assume that
+the two new brackets establish the exact base locations.
+
+OSM 1228324236 retains its original 1.56 m width, both junctions and
+all nodes except the intermediate bend at (21254, 18380) in sheet
+units. The path goes around the bases and keeps the existing turns
+at the stairs. At the north end the path already crossed the narrow
+grass margin. Its centreline shifts outward up to half a metre on
+that approach. The lane is inferred. The main and worker registrations
+are signed together with the original stand. Walking checks cover
+41,263 positions on the approaches and 3,744 around turns.
+
 ## Replay
 
 Place `BA31_2043.laz`, `BA32_4528.laz` and `BA32_3718.laz` from
@@ -84,8 +112,12 @@ The checks read the local sources without downloading new material.
 node test/turf-lights.mjs
 node test/vegetation-lifts.mjs
 node test/team-areas.mjs
+node test/hockey-centre.mjs
 python3 scripts/auckland/turf-lights.py "$LAS"
 ```
+
+To replay the optional shadow measurements, add
+`--native "$NATIVE"` with the [cached orthophoto blocks](open-pitches.md).
 
 The Python check collects returns over 11 m above local grade
 within 3.55 m of each registered shaft, without filtering by
@@ -96,15 +128,15 @@ registration and cannot independently establish centimetre accuracy.
 
 | Survey | Shafts | High returns | Within 41 cm |
 |---|---:|---:|---:|
-| BA31_2043 | 15 | 761 | 754 |
+| BA31_2043 | 19 | 877 | 870 |
 | BA32_4528 | 14 | 407 | 403 |
 | BA32_3718 | 6 | 296 | 296 |
 
 The street test checks one owner and one obstacle per shaft,
-three levels of detail, obsolete pitch signatures and all 246
+three levels of detail, obsolete pitch signatures and all 312
 nearby walking samples. The minimum support centre to path edge
-clearance is 29.4 cm. Each 36.8 cm square base fits within a
-26.1 cm radius. The 35 new supports add 5,082 triangles at the
+clearance is 34.4 cm. Each 36.8 cm square base fits within a
+26.1 cm radius. The 39 new supports add 5,562 triangles at the
 highest detail, with at most 724 in a 60 m block.
 
 ## Evening use
@@ -122,15 +154,15 @@ node test/night-lamps.mjs
 ```
 
 The worker attaches the light to the same guarded geometry that
-produces its support. The 35 shafts here, five [club and service
+produces its support. The 39 shafts here, five [club and service
 masts](hockey-centre.md), 29 [field masts](field-banks.md),
 [Ostend clubhouse mast](ostend-club.md) and four
 [tennis masts](tennis-wire.md) share the existing instanced light
 passes. Each direction gets one projected footprint, including on
 the broadcast towers with several lamp tiers. The individually
 resolved optical faces join the existing lens buffer after the
-road lights and before the moving boats. This keeps all 74 shafts
-to 79 pools and 332 lens entries citywide, with at most 40 entries
+road lights and before the moving boats. This keeps all 78 shafts
+to 83 pools and 344 lens entries citywide, with at most 40 entries
 in one 60 m block. Both passes fade out before the worker block
 can leave the normal walking range.
 
@@ -144,7 +176,8 @@ A planar check of this approximate model samples every metre across
 the six synthetic fields, two lighted grass pitches and a neighbouring
 unlit pitch. At the blue Lloyd Elsmore pitch, the minimum relative
 response before albedo and obstructions increases from zero to 0.56
-after restoring the two missing surveyed towers. The unlit grass
+after restoring the two missing surveyed towers. The minimum
+at TigerTurf 2 likewise rises from zero to 0.66. The unlit grass
 control has zero response at the centre and under 0.06 at the edge.
 
 The terrain pass preserves the moon shadow in the ordinary image.

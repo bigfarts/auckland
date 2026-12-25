@@ -75,8 +75,10 @@ The end stairs intrude into the two straight paths as originally
 mapped. Infer short bends on ways 1228324234 and 1228324236 from
 the paved margins, measured stair extents and adjoining fences.
 The native pixels confirm paving. They provide no marked centreline.
-Retain every original node including both junctions, the adjoining
-1228324235 and all three 1.56 m widths. The walking test probes the
+Retain both junctions, the adjoining 1228324235 and all three
+1.56 m widths. Preserve all nodes except the non-junction corner
+beside a [surveyed floodlight](turf-lights.md#access-at-tigerturf-2).
+The walking test probes the
 nine lateral offsets out to both edges, radial samples around bends
 and junctions, and three traversals up the public stair. It also
 checks the piers, walls and stairs that should remain solid. The

@@ -4,7 +4,7 @@ import {hockeyCentreID,hockeyAxis,isHockeyCentre} from './architecture-hockey-ce
 import {shedCourt} from './architecture-hockey-shed-plan.js'
 import {laneStamp} from './architecture-plan-stamp.js'
 
-const stamps=[2076351788,638680709,3047163195]
+const stamps=[2076351788,638680709,1289327171]
 const checked=new WeakMap()
 function active(s){
   if(s?.i!==-4||s.j!==-11)return false

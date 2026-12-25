@@ -53,6 +53,7 @@ export const aliases={
   numbersMap:'numbers',
   outlet:'target',
   paneCaptureMap:'paneCapture',
+  sideCaptureMap:'sideCapture',
   pathAggregateMap:'pathAggregate',
   rainFleetMap:'rainFleet',
   reflectedStreetMap:'reflectedStreet',

@@ -34,6 +34,10 @@ let packet,cache
 const observed=new Map([[3728302,1],[3957460,10],[-156254832326,9],[-156254765136,6],[-886342452,6],[-886342453,7],[-1106772409,3],[-886342454,2],[-1106772411,3],[3977988,4],[3967222,6],[4032728,2],[4075709,3],[4075724,6],[-944458570,26]])
 for(const [id,n] of [[3746505,1],[3746514,2],[3747001,2],[4075714,3],[4075722,1],[4100141,4],
                       [4100157,3],[4100222,2],[4100425,1],[4102683,2],[4102684,3],[3746509,2],[-176278670816,2]])observed.set(id,n)
+observed.set(4100186,2)
+observed.set(4100198,2)
+observed.set(4100350,2)
+observed.set(4100351,1)
 observed.set(3965681,2)
 observed.set(3965685,7)
 observed.set(3744017,7)
@@ -118,6 +122,14 @@ for(const key of selection.sort((a,b)=>group(a).localeCompare(group(b)))){
     if(q.walls){
       const f={id:q.id,stamp:q.stamp,evidence:q}
       const record=recordedWalls(f)
+      if(q.id===4100186)assert.deepEqual(record.photo.frames,[35,36,38,39])
+      if(q.id===4100198)assert.deepEqual(record.photo.frames,[31,32,33,34])
+      if(q.id===4100351)assert.deepEqual(record.photo.frames,[31,32,33])
+      if(q.id===4100350){
+        assert.deepEqual(record.photo.frames,[30,31,32,33,34])
+        const widths=record.glass.map(([x,z,u,v])=>Math.round(100*Math.hypot(x-u,z-v)))
+        assert.deepEqual(widths,[117,98])
+      }
       if(q.id===4075709){
         assert.deepEqual(record.lines,[[16847.63,4492.83,16838.88,4499.67]])
         for(const [x,z,u,v] of record.glass){

@@ -20,7 +20,11 @@ export function observedYield(world,edge){
 // A crossing point is on the route graph. Its two tactile aprons are
 // at the intersections of the tagged footway and the curved kerbs.
 export function observedRamp(world,x,z){
-  for(const {ramps} of measured(world.at(x,z))){
+  const sheet=world.at(x,z),plans=measured(sheet)
+  // The two aprons may sit well beyond the nominal half width on
+  // a flared return. Only use pairs accepted with this street survey.
+  const sites=sheet?.pairedRamps?plans.concat({ramps:sheet.pairedRamps}):plans
+  for(const {ramps} of sites){
     for(const [a,c,u,v] of ramps){
       const cx=(a+u)*.5,cz=(c+v)*.5
       if((cx-x)**2+(cz-z)**2>1.2**2)continue

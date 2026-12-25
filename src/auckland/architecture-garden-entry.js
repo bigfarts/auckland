@@ -6,7 +6,9 @@ import closed from './architecture-closed-drives.js'
 import widths from './architecture-width-data.js'
 import projections from './architecture-projected-data.js'
 import unserved from './architecture-unserved-data.js'
-import {measuredSides} from './architecture-street-cladding.js'
+import blocked from './architecture-blocked-shutters.js'
+import {registeredFront} from './architecture-survey-plan.js'
+import {measuredSides,sampledTones} from './architecture-street-cladding.js'
 import {vehicleAccess} from './streetscape-verge.js'
 import bays from './architecture-driveway-data.js'
 import approaches from './architecture-entry-bays.js'
@@ -66,12 +68,14 @@ function closedCrossing(world,m,f,record){
 
 export function gardenEntry(world,m,f,lines){
   const prior=entries.get(m.id)
-  const record=prior??unserved.get(m.id)??driveSurvey(m)?.garden??closed.get(m.id)
+  const record=prior??unserved.get(m.id)??driveSurvey(m)?.garden??closed.get(m.id)??blocked.get(m.id)
   if(!record||!f.garage||!f.door||prior&&!f.near||f.wing||f.units||f.court||f.shutters||f.service||
     f.approach||hasEntry(m)||bays.has(m.id)||approaches.has(m.id)||garageSides.has(m.id)||
     aprons.has(m.id)||record[0]!==gardenStamp(m,f))return
   if(record===closed.get(m.id))return closedCrossing(world,m,f,record)
   const {front:e,garage:g,door:d}=f
+  if(record===blocked.get(m.id)&&(d.observed||g.observed||sampledTones(m)||registeredFront(m.r)||
+    widths.has(m.id)||projections.has(m.id)||driveSurvey(m)))return
   if(world.roadAt(e.cx+2.4*e.nx,e.cz+2.4*e.nz,6,a=>a.k===21))return
   if(!prior&&!stillUnserved(world,m,f,record))return
   // Keep the same doorway and pedestrian path, without inventing

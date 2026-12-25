@@ -19,9 +19,9 @@ position, species and branching remain estimates.
 * Road checks use © OpenStreetMap contributors, ODbL 1.0.
   See [credits](../../public/credits.txt).
 
-## Reproduction
+## Reproducing the initial table
 
-Use the project Python environment with NumPy, SciPy, Rasterio,
+Use the project Python environment with NumPy, SciPy, Rasterio, OpenCV,
 Shapely, Pillow and `laspy[lazrs]`. From the root of the repository
 put the public point tiles in a local folder named by `WORK`. The
 intermediate file is only for offline checks.
@@ -90,7 +90,6 @@ python3 scripts/auckland/pulse-verges.py "$WORK/peaks.json" \
   "$WORK/BB32_2036.laz" \
   "$WORK/BB32_2231.laz"
 node scripts/auckland/pulse-verges.mjs "$WORK/peaks.json" "$WORK/plants.js"
-cmp "$WORK/plants.js" src/auckland/vegetation-verge-pulses.js
 node test/pulse-verges.mjs --walk
 node test/vegetation-berm.mjs
 node test/connected-aprons.mjs
@@ -121,7 +120,7 @@ as the other short crowns. A shift of more than 60 cm, a changed road
 registration or a ground discrepancy over 23 cm cancels the placement.
 Trees remain subject to the ordinary size and distance cutoffs.
 
-## Coverage
+## Initial coverage
 
 The number of accepted trees follows each source tile in parentheses.
 
@@ -168,3 +167,80 @@ Walking and offset block requests agree on all 35 roots. The largest
 shift from the measured centre is 0.52 m. Closest trunk distances are
 0.86 m to the road and 1.11 m to the footpath centre. The walk test
 checks 2,030 positions in both directions along the path by each stem.
+
+## Further residential streets
+
+This pass reuses the same data products on 82 additional laser tiles.
+It supplements the previous registrations. The road and building records
+constrain eligibility and available space for each new trunk. An observation
+can represent several touching plants. Neither flight identifies the
+species, trunk centre or exact state of pruning.
+
+For this pass, reserve the earlier table in the resolver before testing
+new candidates. Also compare each point cluster with the paired 1 m
+survey used in `street-surveys.py`. The grids and point cloud share a
+flight. Their agreement checks registration and reduces sensitivity to
+sparse spikes. The terrain at the centre must agree with the fitted
+ground plane within 23.6 cm. At least two surface cells must rise above
+48% of the measured top. Require the highest cell in the crown plus
+31 cm of horizontal allowance to agree with the point-cloud height
+within 63.6 cm. The preliminary street search retains an 8 m border for
+connected-component, annulus and ground tests.
+
+Require 22 points in the high part of the crown, 53% raised vegetation
+among the first returns inside the radius and a ratio of at least 0.57
+between the two horizontal standard deviations. Require green in at
+least 61.5% of the aerial sample. Preserve the original bounds on
+lightness and contrast. No existing canopy is removed for failing any
+of these checks.
+
+At the proposed root, check the widest private drive opening and its
+approach, entrances, the current road and the route of the footpath.
+Reject the fit where the measured radius plus 43 cm could reach a
+mapped building footprint. Before accepting the candidate, project
+the near mesh vertices onto the central 72 cm of the path for 3 m
+along its tangent. Reserve approximately 2 m above the raised surface.
+Test the pedestrian motion again with the registered trees active.
+
+The 233 new trees occupy 140 road segments on 130 named streets across
+56 archive sheets. Their high cores include 20,368 classified first
+returns. The largest root shift is 60 cm or less. The nearest root is
+at least 55 cm from the road and 137 cm from the centre of the
+footpath. The pedestrian test checks 13,514 positions in both
+directions, with a largest sampled rise below 20 mm.
+
+Use the earlier table with the verified road signatures at revision
+`d1eda7c3`. Point SURVEY to the paired terrain grids and
+SECOND to a directory containing only the following LAZ tiles. Counts
+in parentheses are accepted registrations.
+
+AZ31_4836 (25), AZ31_4843 (0), AZ32_4911 (0), BA31_0450 (0), BA31_1250 (0),
+BA31_1746 (1), BA31_2043 (0), BA31_2222 (1), BA31_2312 (21), BA31_2339 (3),
+BA31_2446 (0), BA31_2839 (0), BA31_3030 (1), BA31_3424 (1), BA31_3432 (1),
+BA31_3650 (1), BA31_3744 (6), BA31_3746 (16), BA31_3748 (9), BA31_3749 (5),
+BA31_4026 (0), BA31_4131 (0), BA31_4247 (1), BA31_4346 (7), BA31_4347 (7),
+BA31_4349 (4), BA31_4436 (3), BA31_4442 (2), BA31_4629 (0), BA31_4637 (4),
+BA31_4641 (4), BA32_0303 (0), BA32_0304 (0), BA32_1401 (0), BA32_2302 (1),
+BA32_2401 (1), BA32_2750 (0), BA32_2802 (0), BA32_2805 (2), BA32_3505 (0),
+BA32_3506 (0), BA32_3515 (0), BA32_3605 (0), BA32_3606 (0), BA32_3716 (5),
+BA32_3718 (1), BA32_4113 (12), BA32_4201 (2), BA32_4208 (6), BA32_4245 (2),
+BA32_4314 (1), BA32_4331 (0), BA32_4332 (0), BA32_4404 (7), BA32_4509 (4),
+BA32_4534 (0), BA32_4615 (0), BA32_4630 (0), BA32_4709 (8), BA33_2905 (0),
+BB31_0327 (0), BB32_0130 (5), BB32_0331 (4), BB32_0432 (15), BB32_0517 (1),
+BB32_0610 (2), BB32_0720 (3), BB32_0729 (11), BB32_1032 (3), BB32_1221 (0),
+BB32_1324 (3), BB32_1420 (3), BB32_1421 (1), BB32_1426 (0), BB32_1427 (4),
+BB32_1520 (0), BB32_1521 (2), BB32_1530 (0), BB32_1622 (1), BB32_1734 (0),
+BB32_2235 (0), BB32_2927 (0).
+
+```sh
+git show d1eda7c3:src/auckland/vegetation-verge-pulses.js > "$WORK/plants.js"
+python3 scripts/auckland/pulse-verges.py --survey "$SURVEY" "$WORK/second.json" "$SECOND"/*.laz
+node scripts/auckland/pulse-verges.mjs "$WORK/second.json" "$WORK/merged.js" --prior="$WORK/plants.js"
+cmp "$WORK/merged.js" src/auckland/vegetation-verge-pulses.js
+node test/pulse-verges.mjs --walk --prior="$WORK/plants.js"
+node test/pulse-verges.mjs
+```
+
+The additional rows use the existing models, distance thresholds and
+seasonal behaviour. Refresh the canopy and seasonal records for affected
+archive sheets when changing registrations.

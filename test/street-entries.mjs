@@ -6,7 +6,14 @@ import {District} from '../src/auckland/batch.js'
 import {hash} from '../src/auckland/world.js'
 import {withSeed} from '../src/mesh.js'
 import {corners,edges} from '../src/auckland/roofs.js'
-import {roofColour} from '../src/auckland/homes.js'
+import {Stream} from '../src/auckland/stream.js'
+import {toVilla} from '../src/auckland/archive.js'
+import {GardenSteps} from '../src/auckland/streetscape-stair-index.js'
+import {treesIn} from '../src/auckland/forest.js'
+import {streetParking} from '../src/auckland/parking.js'
+import {streetscape} from '../src/auckland/streetscape.js'
+import {frontagePlan} from '../src/auckland/streetscape-access.js'
+import {homes,roofColour} from '../src/auckland/homes.js'
 import {residence} from '../src/auckland/architecture-residence.js'
 import {stepPlan,stoopHeight} from '../src/auckland/architecture-steps.js'
 import {frontage} from '../src/auckland/architecture-front.js'
@@ -29,7 +36,56 @@ function* triangles(b,e,y){
     yield {name,l,r,a,c,d,h}
   }
 }
-const checks=[[3704262,-8965,-564,4.31,.02],[3728264,-9169,-504,4.6,.76]]
+// Walk the new approach from the public path to the door and from
+// the road to the shutter. Include the real fence and street trees.
+function checkApproaches(m,e,door,garage){
+ const plan=frontagePlan({region:world},m)
+ assert.equal(plan.paths.length,2)
+ const eye={x:0,z:0},app=Object.assign(Object.create(Stream.prototype),{
+  world,groups:new Map(),marina:{},traffic:{used:false},trains:{},obstacles:new Map(),
+  gardenSteps:new GardenSteps(),view:{camera:{position:eye}},ready:[],stats:{compile:0}
+ })
+ const routes=[]
+ for(const path of plan.paths){
+  const target=path.drive?garage:door
+  assert(near(path.ax,target.x)&&near(path.az,target.z))
+  assert(path.half>=target.w*.5&&Math.hypot(path.bx-path.ax,path.bz-path.az)>5.7)
+  for(const offset of [-.12,0,.12]){
+   const route=[]
+   for(let k=0;k<=114;k++){
+    const t=k/114,x=path.ax*(1-t)+path.bx*t+offset*e.nz,z=path.az*(1-t)+path.bz*t-offset*e.nx
+    if(Math.hypot(x-path.ax,z-path.az)<=.3)continue
+    const i=Math.floor(x/60),j=Math.floor(z/60),key=i+'_'+j
+    if(!app.groups.has(key)){
+     const b=new District(world,i*60,j*60,60,0,1)
+     homes(b)
+     streetscape(b)
+     streetParking(b)
+     treesIn(b,true)
+     app.groups.set(key,{solids:b.obstacles,gardenSteps:b.gardenSteps})
+    }
+    route.push(toVilla(x,z))
+   }
+   routes.push(route,route.slice().reverse())
+  }
+ }
+ app.reindex=true
+ app.apply(1)
+ for(const route of routes){
+  let prior
+  for(const [u,v] of route){
+   const y=app.floor(u,v,prior)
+   if(prior!=null){
+    assert(!app.blocked(u,v,prior))
+    assert(Math.abs(y-prior)<.19)
+   }
+   prior=y
+   eye.x=u
+   eye.z=v
+  }
+ }
+}
+const checks=[[3704262,-8965,-564,4.31,.02],[3728264,-9169,-504,4.6,.76],[4100350,14850,13350,1,.01]]
 for(const [id,x,z,u,y]of checks){
  area(x,z,180)
  const m=[...world.houses(x,z,42)].find(q=>q.id===id)
@@ -90,8 +146,20 @@ for(const [id,x,z,u,y]of checks){
    return face(kind,colour,...args)
   }
   withSeed(hash(m.x,m.z,m.id),()=>residence(b,m,outline,lines,base,null,roofColour(m.r[5])))
-  assert(tint&&frame)
   const tr=[...triangles(b,e,base)]
+  if(id===4100350){
+   // A broad shutter on the right replaces the old narrow one on
+   // the left. The right jamb is bounded rather than directly seen.
+   assert(near(garage.t+e.w*.5,4.385)&&near(garage.w,4.33)&&near(garage.y+garage.height,2.14))
+   if(!level)checkApproaches(m,e,door,garage)
+   assert(tr.some(t=>t.name==='joinery'&&near(t.l,.529)&&near(t.r,1.471)&&t.a<.03&&near(t.c,1.861)))
+   assert(tr.some(t=>near(t.l,2.266)&&near(t.r,6.504)&&t.d>-.205&&t.h<-.19&&t.c>2.11))
+   assert(!tr.some(t=>['siding','homeBrick','plaster','housePane'].includes(t.name)&&
+     t.r>2.23&&t.l<6.54&&t.a<2.11&&t.c>garage.y+.055&&t.h>-.185&&t.d<.18&&
+     !(t.name==='plaster'&&t.h>1&&t.c<garage.y+.07)))
+   continue
+  }
+  assert(tint&&frame)
   const stop=reading.reveal?-.52:-.091
   if(reading.reveal){
    assert.equal(reading.reveal,47)

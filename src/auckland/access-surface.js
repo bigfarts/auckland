@@ -287,7 +287,7 @@ export function accessFinish(g,path,close){
       g.fill()
     }
     g.beginPath()
-    const [a,b,c,d]=path.slab
+    const profile=path.slab,n=profile.length
     const corner=(p,q,r)=>{
       // Keep the step connection square. Ease the two outer corners
       // inside the surveyed outline where the narrower walk joins.
@@ -299,10 +299,9 @@ export function accessFinish(g,path,close){
       g.lineTo(...to(p))
       g.quadraticCurveTo(...q,...to(r))
     }
-    g.moveTo(...d)
-    corner(d,a,b)
-    corner(a,b,c)
-    g.lineTo(...c)
+    g.moveTo(...profile[n-1])
+    for(let i=0;i<n-2;i++)corner(profile[(i+n-1)%n],profile[i],profile[i+1])
+    g.lineTo(...profile[n-2])
     g.closePath()
     g.clip()
   }
