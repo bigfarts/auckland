@@ -7,7 +7,9 @@ import {District} from '../src/auckland/batch.js'
 import {homes} from '../src/auckland/homes.js'
 import {corners,edges,ridge} from '../src/auckland/roofs.js'
 import {noise,pathBounds} from '../src/auckland/world.js'
+import {previousCentre} from '../src/auckland/architecture-placement.js'
 import {clearRoofs} from '../src/auckland/architecture-stack-data.js'
+import {extraRoofs} from '../src/auckland/architecture-stack-extra.js'
 import {stackRecords,continuousRoof} from '../src/auckland/architecture-stack-survey.js'
 import {solarPage,roofArrays} from '../src/auckland/architecture-solar.js'
 import {measuredSides} from '../src/auckland/architecture-street-cladding.js'
@@ -19,8 +21,10 @@ const {get,world}=district()
 const everyMesh=process.argv.includes('--mesh')
 const all=everyMesh||process.argv.includes('--all')
 const stats={sheets:0,sites:0,aerials:0,fixtures:0,meshed:0,trianglesSaved:[0,0,0]}
+const saved=[0,0,0]
 const ids=new Set()
-const keys=Object.keys(clearRoofs)
+const keys=Object.keys({...clearRoofs,...extraRoofs})
+let added=0,attachments=0,negative=0
 assert(!keys.includes('-7_-7'))
 const step=Math.max(1,Math.round(keys.length/31))
 
@@ -47,7 +51,7 @@ function draw(m,x,z,level){
   return {stacks,aerials,triangles,solids,labels}
 }
 
-function checkMesh(m,x,z,tv){
+function checkMesh(m,x,z,tv,extension){
   const page=stackRecords(m.s),stamp=page.get(m.id)
   for(let level=0;level<3;level++){
     page.delete(m.id)
@@ -62,6 +66,7 @@ function checkMesh(m,x,z,tv){
     assert.deepEqual(after.labels,before.labels)
     assert(before.triangles>after.triangles&&after.triangles>0)
     stats.trianglesSaved[level]+=before.triangles-after.triangles
+    if(extension)saved[level]+=before.triangles-after.triangles
   }
   stats.meshed++
 }
@@ -69,7 +74,8 @@ function checkMesh(m,x,z,tv){
 for(const [i,key]of keys.entries()){
   if(!all&&i%step)continue
   const s=get(key),page=stackRecords(s),panels=solarPage(s.x,s.z)
-  assert(page?.size&&page.size===atob(clearRoofs[key]).length/8)
+  const extra=extraRoofs[key]??[]
+  assert(page?.size&&page.size===atob(clearRoofs[key]??'').length/8+extra.length)
   world.tiles.clear()
   world.tiles.set(key,s)
   stats.sheets++
@@ -88,7 +94,8 @@ for(const [i,key]of keys.entries()){
     assert.notEqual(world.zone(m.x,m.z),10)
     assert(!measuredSides(m)&&!roofArrays(panels,r))
     assert(!tierRecord(m,shape)&&!setbackRecord(m,shape)&&!bandSurvey(r))
-    const seed=noise(m.x,m.z,id+82)
+    const centre=previousCentre(m)
+    const seed=noise(centre.x,centre.z,id+82)
     const {c,s:sin,xmin,xmax,zmin,zmax}=ridge(shape,lines,r[8])
     const u=xmin+(xmax-xmin)*(seed<.348?.334:.683)
     const v=zmin+(zmax-zmin)*((id&2)?.362:.63)
@@ -103,7 +110,18 @@ for(const [i,key]of keys.entries()){
       q[k]=value
       assert(!continuousRoof({...m,r:q},x,z))
     }
-    if(everyMesh||!seen&&!(i%step))checkMesh(m,x,z,seed<.17)
+    const extension=extra.some(([fid])=>fid===id)
+    if(extension){
+      added++
+      if(seed<.17)attachments++
+      if(id<0){
+        negative++
+        const altered=r.slice()
+        altered[0]=id-4294967296
+        assert(!continuousRoof({...m,id:altered[0],r:altered},x,z))
+      }
+    }
+    if(everyMesh||!seen&&!(i%step)||extension)checkMesh(m,x,z,seed<.17,extension)
     stats.sites++
     if(seed<.17)stats.aerials++
     seen++
@@ -111,5 +129,9 @@ for(const [i,key]of keys.entries()){
   assert.equal(seen,page.size,key)
 }
 assert(stats.fixtures&&stats.meshed&&stats.aerials<stats.sites)
-if(all)assert.deepEqual([stats.sites,stats.aerials],[2500,1521])
-console.log(stats)
+if(all){
+  assert.deepEqual([stats.sites-added,stats.aerials-attachments],[2500,1521])
+  assert.equal(added,Object.values(extraRoofs).flat().length)
+  assert(negative>0&&added>negative)
+}
+console.log(stats,{added,attachments,negative,saved})

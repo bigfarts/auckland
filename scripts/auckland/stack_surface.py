@@ -76,11 +76,13 @@ def score(rows, image, surface):
                             bright, contrast, leafy, ncheck, test, nrgb, verify))
 
 
-def scan(spots, survey):
+def scan(spots, survey, keep=None):
     names = tiles(survey)
     for key, rows in map(json.loads, spots.open()):
         if key not in names:
             continue
+        if keep:
+            rows = [r for r in rows if keep(r)]
         batch = np.array(rows)
         if batch.ndim < 2:
             continue

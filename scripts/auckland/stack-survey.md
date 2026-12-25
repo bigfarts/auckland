@@ -81,6 +81,8 @@ to the centimetre. Changing a signature disables that exclusion.
 
 ## Reproduce
 
+Use the survey state at commit `7a923c8a` for an exact replay of this first review. Subsequent changes to plans and registrations can affect which roofs are eligible.
+
 Run from the repository root with Node and the project dependencies.
 Use Python with NumPy, Rasterio, Pillow, Shapely 2 and OpenCV. Set
 `SURVEY` to the [street rasters](street-surveys.md) and `OUTLINES` to
@@ -114,4 +116,85 @@ For example, `CL2_BA31_2024_1000_3649.laz` corresponds to BA31 3649.
 ```sh
 python3 scripts/auckland/stack_points.py "$work/sites.jsonl" \
   "$work/dense.jsonl" "$CLOUD"/*.laz --audit "$work/pass.json"
+```
+
+## Signed plans and additional laser coverage
+
+The [supplement](stack_more.py) omits 318 more inferred stacks and
+204 associated TV aerials on 185 sheets. This includes 196 signed
+OpenStreetMap plans, with the original ID preserved even when it needs
+more than 32 bits. A shifted plan uses its previous centre for the
+random draw and its active footprint for the proposed stack location.
+The signature checks the active roof and position. The existing 2,500
+exclusions remain separate. No fixture observation, roof geometry or
+atlas entry changes. Replaying the three distances on all 2,818 plans
+checks the original shaft centres, attached aerials and unchanged
+collision and label data. The additional 318 exclusions remove 73,574
+near, 36,014 middle-distance and 3,816 far street triangles.
+
+**Original grid method.** Apply the four tests above to negative IDs.
+Of 1,064 eligible proposals, 219 passed the initial tests and 192 also
+passed both sets of reserved pixels. None of 430 comparable recorded
+fixtures passed. Where a point cloud covers the proposed position,
+require the direct check below. Three grid successes were withheld and
+nine were verified by both methods. This leaves 180 grid-only additions.
+
+**Direct observations.** The modelled cap is 96 by 75 cm. Fit a plane
+using the same classified ring and second fit as the original dense
+comparison. Require a median absolute residual under 9 cm on the retained
+ring points. Keep slopes below 0.70 and support within 35 cm of the
+modelled roof elevation. Require at least five first returns classified
+as building within the cap and within 16 cm of the plane. At least two
+must be in the smaller 77 by 58 cm inset, with returns on both sides
+of each axis across the cap. Reject any non-ground, non-noise return
+23 cm or more above the plane under the cap, or 30 cm or more within a
+radius of 84 cm. Lower echoes through the roof cannot supply support.
+
+Direct returns replace the grid-centre and middle-brightness requirements.
+Keep the same height, colour variation, foliage and reserved-cell vetoes
+on both grids. Twenty-eight of the additional dense sites were outside
+the middle brightness range. The aerial alone is weak evidence on
+these roofs. The photos, DSM and classified cloud have overlapping
+sources, so the comparison measures consistency on surveyed roofs.
+
+| LAZ checks | Proposed | Recorded fixtures | Direct and grid tests passed | Of these already covered | New |
+|---|---:|---:|---:|---:|---:|
+| Previous 20 tiles | 777 | 1,236 | 115 | 46 | 69 |
+| 46 other tiles | 678 | 1,050 | 102 | 33 | 69 |
+
+These counts include sites with both enough ring points and at least
+three returns under the cap. The previous 20 tiles were kept aside while
+choosing the new tests. Two recorded fixtures there and one in the other
+group passed the direct test alone. All three failed the grid checks.
+The 138 new dense sites have 1,533 total cap returns and 1,508 supporting
+first returns. The 95th percentile of the maximum excess by cap was
+16.2 cm. A small fitting, a later alteration or a stack elsewhere on the
+building can still be missed.
+
+### Repeat the supplement
+
+Use the same inputs as above, including both 2024 Auckland LiDAR products
+via LINZ and the existing aerial archive. Supply the previous 20 LAZ files
+and these additional 1:1,000 tiles in `CLOUD`. Five had no sites
+sufficiently far inside the tile. Omitting them has no effect on this
+version of the survey.
+
+| Sheet | Additional tiles |
+| --- | --- |
+| AY30 | 4850 |
+| AZ31 | 0110, 4936, 4941, 5033 |
+| BA31 | 2734, 2735, 2832, 3119, 3250, 3350, 3525, 3631, 3722, 4326, 4931 |
+| BA32 | 3007, 3504, 3604, 3615, 3711, 3806, 4218, 4221, 4248, 4249, 4336, 4406, 4407, 4435, 4918 |
+| BB31 | 3442, 4840, 4945, 4946, 4947 |
+| BB32 | 0313, 0408, 0615, 0631, 0726, 1327, 1527, 2231, 2637 |
+| BB33 | 0903 |
+
+```sh
+node scripts/auckland/stack-sites.mjs "$OUTLINES" --mapped >"$work/mapped.jsonl"
+python3 scripts/auckland/stack_more.py "$work/mapped.jsonl" "$SURVEY" \
+  "$work/extra.js" "$CLOUD"/*.laz --audit "$work/extra.json"
+cmp "$work/extra.js" src/auckland/architecture-stack-extra.js
+python3 test/stack-survey.py
+python3 test/stack-probes.py
+node test/stack-survey.mjs --mesh
 ```

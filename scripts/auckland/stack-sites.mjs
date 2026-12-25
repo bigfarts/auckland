@@ -27,8 +27,10 @@ import {appearanceFor} from '../../src/auckland/architecture-appearance.js'
 import {registeredFront} from '../../src/auckland/architecture-survey-plan.js'
 import approaches from '../../src/auckland/architecture-entry-bays.js'
 import {primaryRoofs,monoRoofs} from '../../src/auckland/architecture-primary.js'
+import {previousCentre} from '../../src/auckland/architecture-placement.js'
 
 const {get,keys,world}=district()
+const mapped=process.argv.includes('--mapped')
 const omit=new Set()
 if(!process.argv[2])throw Error('Pass the outline audit directory containing bad.json and empty.json')
 for(const name of ['bad','empty']){
@@ -44,7 +46,7 @@ function location(s,r,reserved){
   const plant=r[13]
   if(plant?.length)count('plant')
   if(r[14]?.length)count('recovery')
-  if(id<=0||kind!==1||n<1||n>2||wall<23||wall>79||peak>110||peak-wall<4||
+  if(!id||id<0&&!mapped||kind!==1||n<1||n>2||wall<23||wall>79||peak>110||peak-wall<4||
      ![1,2].includes(style)||r[10]?.length||r[11]?.length||r[14]?.length||r[9]||
      path.length<8||path.length>58||omit.has(id))return
   const m={s,r,id,...pathBounds(path,.1,s.x,s.z)}
@@ -60,7 +62,8 @@ function location(s,r,reserved){
   if(tierRecord(m,outline)||setbackRecord(m,outline))return
   count('ordinary')
   const measured=plant?.length===6
-  const seed=noise(m.x,m.z,id+82),period=housePeriod(null,m)
+  const centre=previousCentre(m)
+  const seed=noise(centre.x,centre.z,id+82),period=housePeriod(null,m)
   const old=period==='villa'||period==='bungalow'
   if(!measured&&(plant||period==='modern'||period==='terrace'||period==='shed'||
      seed>(old?.486:period==='brick'?.286:.221)))return

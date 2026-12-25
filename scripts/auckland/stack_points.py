@@ -21,7 +21,7 @@ def plans(rows):
                 yield (ident, 1756000+origin[0]+x, 5919600-origin[1]-z, c, s, h, height)
 
 
-def checks(path, candidates):
+def windows(path, candidates):
     with laspy.open(path, laz_backend=laspy.LazBackend.Lazrs) as src:
         x, t, _ = src.header.mins
         r, b, _ = src.header.maxs
@@ -40,12 +40,18 @@ def checks(path, candidates):
             if not select.any():
                 continue
             table.append(np.column_stack([owner[select], xy[select],
-                                         np.asarray(part.z)[use][select], codes[use][select]]))
+                                         np.asarray(part.z)[use][select], codes[use][select],
+                                         np.asarray(part.return_number)[use][select]]))
         if not table:
             return
     cloud = np.vstack(table)
-    for i, (ident, x, z, c, s, h, control) in enumerate(fitted):
-        _, px, pz, y, codes = cloud[cloud[:, 0] == i].T
+    for i, row in enumerate(fitted):
+        yield row, cloud[cloud[:, 0] == i, 1:]
+
+
+def checks(path, candidates):
+    for (ident, x, z, c, s, h, control), points in windows(path, candidates):
+        px, pz, y, codes, _ = points.T
         a, b = px-x, z-pz
         d = np.hypot(a, b)
         inside = (abs(a*c+b*s) <= .48) & (abs(b*c-a*s) <= .375)
