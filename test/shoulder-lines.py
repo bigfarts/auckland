@@ -6,7 +6,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts/auckland"))
-from shoulder_fit import measure
+from shoulder_fit import continuous, measure
 from shoulder_kerbs import estimate
 
 
@@ -15,6 +15,20 @@ def profile():
     p[:] = [102, 106, 112]
     return p
 
+
+# A clipped way and an aligned median split do not, on their own,
+# create crossing roads. Reject wrong-way forks or any transverse arm.
+stem = ("Road", 0, -100, 0)
+through = ("Road", 0, 100, 6)
+outward = ("Road", 1, 100, 23)
+inward = ("Road", -1, 100, -20)
+assert continuous([stem, through])
+assert continuous([stem, inward, outward])
+assert not continuous([stem, ("Other", 0, 100, 6)])
+assert not continuous([stem, ("Road", 0, 0, 100)])
+assert not continuous([stem, inward, ("Road", -1, 100, 20)])
+assert not continuous([stem, inward, outward, through])
+assert not continuous([stem, outward])
 
 p = profile()
 assert not list(measure(p))

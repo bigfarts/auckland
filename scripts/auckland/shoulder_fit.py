@@ -7,6 +7,22 @@ import numpy as np
 from scipy.ndimage import gaussian_filter1d
 
 
+def continuous(rays):
+    """Accept only a through road or an aligned split around a median."""
+    if len(rays) not in (2, 3) or len({r[0] for r in rays}) != 1:
+        return False
+    legs = sorted(rays, key=lambda r: r[1])
+    # A two-way stem must lead to another two-way or a complementary
+    # pair of one-way legs. Check direction as well as centreline angle.
+    if [r[1] for r in legs] not in ([0, 0], [-1, 0, 1]):
+        return False
+    _, _, x, z = legs.pop(len(legs) // 2)
+    length = np.hypot(x, z)
+    return length > 0 and all(
+        x * u + z * v < -0.95 * length * np.hypot(u, v) for _, _, u, v in legs
+    )
+
+
 @dataclass
 class Line:
     start: int

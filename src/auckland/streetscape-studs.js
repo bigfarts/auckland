@@ -57,8 +57,8 @@ export function reflectors(b,h,paint,mask,res){
     marker(b,h,x,z,tx,tz,blue,face)
     done.push({x,z})
   }
-  for(const {x,z,tx,tz,median} of paint.markers||[]){
-    const d=median+.169
+  for(const {x,z,tx,tz,median,stud=.169} of paint.markers||[]){
+    const d=median+stud
     put(x+tz*d,z-tx*d,tx,tz,true)
   }
   // Consecutive segments share the same validated polyline.

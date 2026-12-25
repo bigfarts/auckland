@@ -28,7 +28,7 @@ function render(item,local,drawn=new Set()){
   return paths
 }
 
-const controls=new Set([132604887,28462659,151179090])
+const controls=new Set([132604887,28462659,28462419,151179090])
 let count=0,clips=0,white=0,amber=0,verified=0
 for(const [id,encoded] of Object.entries(data)){
   const t=decodeTrace(encoded)
@@ -71,6 +71,23 @@ for(const id of controls){
     assert.deepEqual(render(item,false,drawn),first?expected:[])
     assert.deepEqual(render(item,false,drawn),[])
     verified++
+  }
+}
+
+// The undivided road before this median carries six more observed
+// kerb dashes. No new line should run through the split itself.
+{
+  const s=unpackSheet(bytes('14_3'))
+  const region={at:()=>s}
+  const t=decodeTrace(data[28462419])
+  const bars=t.bars.filter(p=>t.x+.05*p[0]>16900)
+  assert.equal(bars.length,6)
+  assert.equal(t.parts.length,2)
+  for(const p of bars)for(let i=0;i<=8;i++){
+    const x=t.x+.05*(p[0]+(p[2]-p[0])*i/8)
+    const z=t.z+.05*(p[1]+(p[3]-p[1])*i/8)
+    const edge=sealDistance(region,x,z)
+    assert(edge>-.48&&edge<-.36)
   }
 }
 

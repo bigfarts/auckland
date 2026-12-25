@@ -7,7 +7,7 @@ from argparse import ArgumentParser
 import gzip
 import json
 import struct
-from collections import Counter
+from collections import Counter, defaultdict
 from functools import lru_cache
 from importlib.util import spec_from_file_location, module_from_spec
 from pathlib import Path
@@ -17,9 +17,10 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter1d
 from scipy.spatial import cKDTree
+from shapely.geometry import LineString, Point
 
-from shoulder_fit import measure
-from shoulder_kerbs import estimate, widen
+from shoulder_fit import continuous, measure
+from shoulder_kerbs import estimate, sealed, widen
 
 spec = spec_from_file_location(
     "centre_traces", Path(__file__).with_name("centre-traces.py")
@@ -34,12 +35,38 @@ step = 0.3
 half = 57
 
 
+@lru_cache(maxsize=4)
+def surface(i, j):
+    page = survey.data / "sheets" / f"{i}_{j}.js"
+    if not page.exists():
+        return []
+    b = gzip.decompress(survey.read(page))
+    page = json.loads(b[-struct.unpack_from("<I", b, 16)[0]:])
+    return [sealed(p) for p in page["c"]]
+
+
+def kerbside(points):
+    # Check the 2 cm polygon, including median noses and tapers. Both
+    # ends and the middle of the dash must stay close to the actual edge.
+    i, j = np.floor(points.mean(0) / 1200).astype(int)
+    a, b = points - [i * 1200, j * 1200]
+    dash = LineString([a, b])
+    for part in surface(i, j):
+        if part.contains(dash):
+            kerb = part.boundary
+            return dash.distance(kerb) >= 0.10 and all(
+                Point(p).distance(kerb) <= 0.82 for p in (a, (a + b) / 2, b)
+            )
+    return False
+
+
 class Reserved:
     """Avoid the existing amber approaches, crossings and bus cages."""
 
     def __init__(self):
         self.stops = set()
         self.junctions = set()
+        self.ends = defaultdict(set)
 
     def visit(self, x, z, page):
         for k, u, v, *_ in page["p"]:
@@ -47,12 +74,29 @@ class Reserved:
                 self.stops.add((x + u * 0.1, z + v * 0.1))
             if k in (1, 2, 21):
                 self.junctions.add((x + u * 0.1, z + v * 0.1))
-        for _, kind, _, _, flags, _, _, p in page["r"]:
-            if kind <= 8 and not flags & 6 and len(p) >= 4:
-                self.junctions.add((x + p[0] * 0.05, z + p[1] * 0.05))
-                self.junctions.add((x + p[-2] * 0.05, z + p[-1] * 0.05))
+        for _, kind, _, _, flags, speed, name, p in page["r"]:
+            if kind > 8 or flags & 6 or len(p) < 4:
+                continue
+            for i, j, sign in [(0, 2, 1), (-2, -4, -1)]:
+                at = (x + p[i] * 0.05, z + p[i + 1] * 0.05)
+                if kind not in kinds or not name or flags & 94 or speed > 60:
+                    self.junctions.add(at)
+                    continue
+                flow = 0 if not flags & 1 else -sign if flags & 8192 else sign
+                self.ends[at].add((name, flow, p[j] - p[i], p[j + 1] - p[i + 1]))
 
     def build(self):
+        # A clip boundary or the start of a central island can split a
+        # named street without any crossing or intersecting road. Preserve
+        # the full reserve for every other end, bus stop or marked crossing.
+        through = set()
+        for at, rays in self.ends.items():
+            if continuous(rays):
+                through.add(at)
+            else:
+                self.junctions.add(at)
+        self.ends.clear()
+        self.through = cKDTree(list(through)) if through else None
         self.trees = [
             (cKDTree(list(group)), radius)
             for group, radius in ((self.stops, 35), (self.junctions, 20))
@@ -61,13 +105,15 @@ class Reserved:
         self.stops.clear()
         self.junctions.clear()
 
-    def clear(self, points):
+    def clear(self, points, kerb):
+        xy = points * 0.05
+        centre = xy.mean(0)
         for tree, radius in self.trees:
-            if (
-                tree.query(points.mean(0) * 0.05, distance_upper_bound=radius)[0]
-                < radius
-            ):
+            if tree.query(centre, distance_upper_bound=radius)[0] < radius:
                 return False
+        if self.through is not None:
+            if self.through.query(centre, distance_upper_bound=20)[0] < 20:
+                return kerb and kerbside(xy)
         return True
 
 
@@ -171,7 +217,7 @@ def markings(path, r, lines, reserved):
             continue
         if line.kind == "white":
             yield line.kind, q
-        elif reserved.clear(q):
+        elif reserved.clear(q, np.min(offsets) >= half - 0.75):
             amber.append((line, q))
     # A guard near a crossing may have removed most of a short train.
     # Omit leftover individual marks after clipping to the live kerb.

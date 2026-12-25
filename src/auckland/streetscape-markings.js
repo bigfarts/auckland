@@ -1,4 +1,5 @@
 import {observedYield,observedRamp} from './streetscape-turn-paint.js'
+import {observedPointers} from './streetscape-pointers.js'
 import {controlCentre} from './streetscape-control-line.js'
 // World-space road paint. Use the same directed approaches as the traffic
 // graph. Positive local y is back up the approach and x < 0 is the near lane.
@@ -721,13 +722,14 @@ function hydrants(b,points){
   const {x,z}=edenHydrant
   if(Math.abs(x-b.cx)<b.size*.5+8&&Math.abs(z-b.cz)<b.size*.5+8)
     add(b.region.roadAt(x,z,6,r=>edenRoad(r.id),true),-1)
+  observedPointers(b,items)
   return items
 }
 
-function hydrant(g,{x,z,tx,tz,median}){
+function hydrant(g,{x,z,tx,tz,median,inset=.185,tip=.741}){
   g.save();orient(g,x+tz*median,z-tx*median,tx,tz)
   g.beginPath()
-  ring(g,[[-.185,-.225],[-.185,.225],[-.741,0]])
+  ring(g,[[-inset,-.225],[-inset,.225],[-tip,0]])
   g.fillStyle=yellow
   g.fill()
   g.restore()
