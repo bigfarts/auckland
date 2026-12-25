@@ -121,7 +121,7 @@ const colours=[
 export function frontageHedges(site,place){
   const {block:b,world}=site
   let walls,obstacles
-  const band=b.size*.5+1.38
+  const band=b.size*.5+1.78
   for(const s of world.near(b.cx,b.cz,band+25.4))for(const row of roadsideHedges(s)){
     const {x,z,tx,tz,length,height,natural,depth}=row
     if(Math.abs(x-b.cx)>band+Math.abs(tx)*length*.5||
@@ -129,6 +129,12 @@ export function frontageHedges(site,place){
     const frame=alignment(world,row)
     if(!frame)continue
     const {cx,cz,rz}=frame
+    // The colour and surface survey uses samples 44.3 cm apart.
+    // Require a broad strip (four samples), or a separately measured
+    // low laser shelf, before fitting the garden side of the foliage.
+    const side=(cz-z)*tx-(cx-x)*tz
+    const room=depth*.5+Math.sign(side)*row.shift-Math.abs(side)
+    const inner=!row.edge&&(row.laser||depth>=1.8)&&room>=0
     if(!walls){
       walls=(site.lotWalls??=gardenWalls(b,world)).walls
       obstacles=walls.concat(survey(b,4).lines.filter(e=>e.k>=4&&e.k<=8))
@@ -156,17 +162,25 @@ export function frontageHedges(site,place){
     for(let i=0;i<n;i++){
       const face=natural?undefined:next()
       const t=(i+.5)*step-length*.5
-      const X=cx+tx*t,Z=cz+tz*t
+      let X=cx+tx*t,Z=cz+tz*t
       if(Math.abs(X-b.cx)>band||Math.abs(Z-b.cz)>band)continue
       const u=jitterSeed(key+i*7541)
       let span=step*(row.laser?u(.572,.598):tall?u(.688,.745):u(.602,.647)),r=rz*u(.959,1.031)
       // The clipped templates have square corners. The open shrubs
       // have a measured radial bound, including the outer leaf tips.
       let extent,margin
-      for(let pass=0;pass<=(row.clipped?1:0);pass++){
-        // Clip the ends back from gates and posts. Keep both the
-        // original root and the full clearance of the reduced crown.
-        if(pass){span*=.816;r*=.688}
+      for(let pass=0;pass<=(row.clipped||inner?1:0);pass++){
+        if(pass&&inner){
+          // When a wall or pavement prevents full depth, keep the
+          // same station and height. Leave at least half a pitch on
+          // each side. Move at most one station of the source grid
+          // towards the inner shoulder, with the same clearance tests.
+          span*=natural?.87:.92
+          r*=natural?.8:.688
+          const radius=natural?(tall?.947:1.107)*Math.max(span,r):r*1.107
+          const d=Math.sign(side)*clamp(room-radius,0,.4)
+          X-=tz*d;Z+=tx*d
+        }else if(pass){span*=.816;r*=.688}
         extent=natural?(tall?.947:1.107)*Math.max(span,r):1.107*Math.hypot(span,r)
         margin=extent+.067
         if(site.vacant(X,Z,Math.max(r,span))&&
