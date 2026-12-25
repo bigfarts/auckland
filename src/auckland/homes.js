@@ -2,6 +2,7 @@ import {previousCentre} from './architecture-placement.js'
 import {pick,withSeed} from '../mesh.js'
 import {bridgeClearances} from './archive.js'
 import {airlinkShell} from './architecture-airlink.js'
+import {galleryJoints} from './architecture-airlink-joints.js'
 import {retractableShell} from './architecture-retractable.js'
 import {graftonGlass} from './architecture-grafton-plan.js'
 import {pembridgeHouse} from './architecture-pembridge.js'
@@ -107,7 +108,9 @@ export function homes(b){
     // The Anzac entrance equipment room shares the residence's signature.
     if(m.id===3972670||m.id===-1041821932||m.id===3920959)continue
     const centre=previousCentre(m)
+    const joints=galleryJoints(b,m)
     withSeed(hash(centre.x,centre.z,m.id),()=>building(b,m))
+    joints?.()
   }
   localShopfronts(b)
   sharedFurniture(b)
