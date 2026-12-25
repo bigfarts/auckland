@@ -351,3 +351,79 @@ through LINZ by Regional Software Holdings Ltd and Auckland Council
 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 © OpenStreetMap contributors. Derived records are offered under
 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+
+## Shed 1 and the engineering workshop
+
+One NZ Building Outline (3920705) covers several heights. The 2024
+survey shows eight ridges, a side lean-to, an overhead courtyard cover
+and a short canopy over seven loading positions. Four earlier horizontal
+contours cut through the gables. Retain the plan at grade and its hole.
+Fit roof spans together, splitting each step where the adjacent slopes
+cross. The edge coordinates follow the LINZ ring to within 6 cm after
+decimetre rounding. The spot under the court cover is clear in the
+model. No through route is inferred.
+
+* Use BA32 tiles 3505, 3506, 3605 and 3606 of the 2024 survey and
+  the corresponding 7.5 cm Auckland urban photographs credited above.
+  The imagery checks use parts of columns 10–12 and 0–1, rows 16–18
+  on the north tiles and row 0 on the south tiles. The survey origin
+  is NZTM (1758311.114, 5920855.021). Rotate the easting towards
+  south by 20 degrees less the arctangent of 0.017.
+* © OpenStreetMap contributors, New Zealand extract, 23 December 2026.
+  [Shed 1](https://www.openstreetmap.org/way/23907249),
+  [Engineering Workshop](https://www.openstreetmap.org/way/531457290)
+  and the [four-storey wing](https://www.openstreetmap.org/way/1050249809)
+  distinguish the uses and heights. Loading dock nodes 9992028116
+  and 9992033217–3222 give references O–U and positions along the
+  south wall. The shutter dimensions, closed state, colour, lettering,
+  edge trim, east upper translucent band and support details are estimates.
+  The port's [March 2023 meeting notes](https://www.poal.co.nz/sites/default/files/2024-09/CRG%20Minutes%20March%202023.pdf#page=4)
+  provide historical context. The visual model implies no public access.
+* Two [SmartShelters project photographs](https://smartshelters.co.nz/articles/smartshelters-nz-turnkey-solutions-for-straddle-carriers)
+  published in 2020 relate the wing to the adjacent shelter and the
+  dome. They show the blue WORKSHOP lettering, tall paired apertures
+  and nearby roller doors. The end of the office has two upper rows
+  of glazing, a blue panel and a low window strip. Recess the closed
+  loading leaves behind the front frame. Glazing elsewhere, including
+  the long parking-facing band, is estimated from the apparent changes
+  of material and gaps in laser returns. The repeated window divisions,
+  seam spacing and paint tones are approximate. No photos are included.
+* Each of the ten signed plant locations meets a panel in a regular
+  four-by-eleven rooflight array. All 23–27 class-6 hits within
+  1.8 × 1.6 m at each location are within 9 cm of the continuous pitch.
+  Render flush sheets there. Place raised vents separately only where
+  a raised group of points and aerial feature agree. Fitting shapes and
+  service runs are approximate.
+* Keep the archive and its original stamps intact. Check the full
+  1_-2 outline with and without the auxiliary roof packet and replace
+  the independent packed range only on an exact signature. The atlas
+  reports the principal eave and highest fitted ridge. The same profile
+  supplies the walking and distant meshes and the daylight grid.
+
+Use the four CL2_BA32_2024_1000_NNNN.laz files together in one
+directory. The Python replay uses laspy with lazrs, NumPy and SciPy.
+
+```sh
+python3 scripts/auckland/port-workshop.py "$LAZ_DIR" "$WORK/workshop.json"
+node test/port-workshop.mjs "$WORK/workshop.json"
+```
+
+Repeat the fits while withholding one fifth of 2 m cells. Compare 12,758
+class-6 returns in those cells with all four rendered tiers. The original
+packed mesh covered 12,717, with median absolute vertical difference
+2.979 m and P95 of 4.446 m. All four new tiers cover the full set with
+medians under 0.019 m and P95 under 0.067 m. These are checks on the same
+survey epoch, including equipment on the smaller service roofs. The
+laser's high return tail on the rear western span reaches 0.226 m at
+P90 before adding its service line.
+
+The geometry test also checks the canopy and courtyard soffit, compares
+18,184 light columns at both spacings, samples 8,922 positions in both
+directions along the adjoining private routes and checks 700 clear
+positions within the courtyard. Additional horizontal rays verify the
+paired shutter recesses and their centre pier. All three walking tiers
+must retain textured cladding, the concrete plinth and glazing.
+The compact skyline uses 364 triangles.
+NZ Building Outlines, laser and aerial data retain the CC BY 4.0
+attribution above. Derived map records in architecture-port-workshop.js
+and architecture-port-workshop-plan.js are offered under ODbL 1.0.

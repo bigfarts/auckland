@@ -1,3 +1,4 @@
+import {hockeyPanels} from './streetscape-hockey-paths.js'
 import {coveredMonument} from './monument-sites.js'
 import {savageLine} from './savage-plan.js'
 import {northbridgeFrontage} from './architecture-northbridge-grounds.js'
@@ -67,6 +68,7 @@ function cellMap(sheet){
     if(savageLine(sheet,path))continue
     let record=frontage?.tint.get(source)??fenceRecord(k,source,ox,oz)
     if(!record&&k===4&&!h&&!spec&&sheet.i===1&&sheet.j===-2)record=loadingFence(sheet,path)
+    const panel=runs&&!pitch&&!record&&k===4&&!h&&!spec&&hockeyPanels(sheet,path)
     for(let i=2;i<path.length;i+=2){
       const ax=ox+path[i-2]/10,az=oz+path[i-1]/10
       const bx=ox+path[i]/10,bz=oz+path[i+1]/10
@@ -78,6 +80,9 @@ function cellMap(sheet){
         segment.spec='wire_mesh'
         segment.stop=pitch.ends.get(i)
         segment.h=segment.stop?.height??1.08
+      }else if(panel&&i>panel[1]*2&&i<=panel[2]*2){
+        segment.spec='wire_mesh'
+        segment.h=panel[3]
       }
       if(sags)segment.sags=sags
       const minX=Math.max(ox,Math.min(ax,bx)),maxX=Math.min(ox+1200-.001,Math.max(ax,bx))

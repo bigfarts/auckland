@@ -196,6 +196,6 @@ for(const path of routes)for(const route of [path,path.slice().reverse()]){
     }
   }
 }
-assert(app.blocked(...toVilla(...xy(6.98,-1))))
+assert(app.blocked(...toVilla(...xy(6.98,-1)).slice(0,2)))
 assert(maxRise<.211)
 console.log('Corner yard and covered passage',{points,maxRise,rays})

@@ -182,9 +182,9 @@ for(const route of walks)for(const line of [route,route.slice().reverse()]){
 }
 for(const z of [-47,-39,-25,-19])for(const x of [-61.01,-49.26]){
   const [u,v]=point(x,z)
-  assert(!eastportPass(u,v)&&walker.blocked(...toVilla(u,v)))
+  assert(!eastportPass(u,v)&&walker.blocked(...toVilla(u,v).slice(0,2)))
 }
-for(const [x,z] of bearings)assert(walker.blocked(...toVilla(x,z)))
+for(const [x,z] of bearings)assert(walker.blocked(...toVilla(x,z).slice(0,2)))
 for(const quality of [0,1]){
   const n=59,h=62,N=n*n,g=new Uint32Array(N*h)
   const options={n,h,spacing:quality?.68:1,ratio:6,below:22,quality}

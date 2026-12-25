@@ -23,6 +23,10 @@ import {blocks,outlook} from '../src/auckland/outlook-build.js'
 
 const {world,area}=district()
 const pages=new Set()
+const controls=JSON.parse(readFileSync(new URL('../scripts/auckland/street-cladding.json',import.meta.url)))
+const pale=new Set(Object.values(controls.sequences).flatMap(s=>
+  (s.paleSashes??[]).map(([id,k])=>id+'_'+k)))
+assert(pale.size>=7)
 let extra=0
 const total={homes:0,faces:0,gables:0,mixed:0,split:0,measured:0,direct:0,packed:0,windows:0,estimated:0,mullions:0,rails:0,ground:0}
 function shell(city){
@@ -112,6 +116,19 @@ function trackWalls(batch,planes){
     if(name==='paint')for(const panel of remaining){
       if(panel.trim!==tint)continue
       const {e}=panel
+      // A pale surround cannot substitute for a correctly coloured
+      // mullion or rail. Check a bar within each measured opening.
+      if(panel.bar){
+        if(!args[3])continue
+        const {along,at,cross}=panel.bar
+        const points=args.slice(0,4).map(t=>batch.worldPoint(...t))
+        const u=points.map(pt=>(pt.x-e.x)*e.nz-(pt.z-e.z)*e.nx)
+        const v=points.map(pt=>pt.y)
+        const [axis,span]=along?[u,v]:[v,u]
+        const width=Math.max(...axis)-Math.min(...axis)
+        if(Math.abs((Math.min(...axis)+Math.max(...axis))*.5-at)>.001||
+            width<.029||width>.22||Math.max(...span)-Math.min(...span)<cross*.78)continue
+      }
       if(args.slice(0,4).every(point=>{
         const pt=batch.worldPoint(...point),x=pt.x-e.cx,z=pt.z-e.cz
         const d=x*e.nx+z*e.nz
@@ -172,6 +189,19 @@ for(const [id,,i,j,,raw] of streetCladding){
     const p=q.wall
     const trim=p.observedWindows?.trim
     if(trim!=null)planes.push({e,trim})
+    if(pale.delete(id+'_'+lines.indexOf(e))){
+      assert(Number.isInteger(trim)&&[16,8,0].every(shift=>((trim>>shift)&255)>=150))
+      const {windows,ground}=p.observedWindows
+      const checked=[...(windows??[]),...(ground??[])]
+      assert(checked.length)
+      for(const [l,r,a,c,posts,rails] of checked){
+        const along=posts.length>0
+        const at=along?posts[0]*.01:m.r[2]*.1+rails[0]*.01
+        const cross=(along?c-a:r-l)*.01
+        assert(Number.isFinite(at))
+        planes.push({e,trim,bar:{along,at,cross}})
+      }
+    }
     const entry=p.observedWindows?.entry
     if(entry?.shaded){
       const {box,slots}=entry.shaded
@@ -393,6 +423,7 @@ for(const page of pages){
   const raw=gunzipSync(Buffer.from(readFileSync(file,'utf8').split('"')[3],'base64'))
   total.packed+=shell(outlook(raw).city)
 }
+assert.equal(pale.size,0)
 console.log(total)
 assert(total.ground>=16)
 assert(total.estimated>=16)

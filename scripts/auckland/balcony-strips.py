@@ -13,6 +13,7 @@ import laspy
 import numpy as np
 
 laser = import_module('balcony-returns')
+rays = import_module('balcony-rays')
 
 
 def bounds(file):
@@ -36,7 +37,7 @@ def proposals(source):
                         yield [sheet, fid, stamp, base, wall, roof, kind, levels, slab]
 
 
-def strip_test(row, points, stats):
+def strip_test(row, points, stats, pending=None):
     _, _, _, base, wall, crest, _, _, slab = row
     _, _, y, _, _, width = slab
     s, d, h = points.T
@@ -59,6 +60,10 @@ def strip_test(row, points, stats):
         if score:
             reason = 'level'
     stats[reason] += 1
+    # Keep the roof and occupancy checks. Attempt the oblique fit only
+    # where a straight vertical strip could not establish the clearance.
+    if score is None and pending is not None:
+        pending.append((row, int(top.sum())))
     return score
 
 
@@ -117,6 +122,7 @@ def main():
     p.add_argument('dest', type=Path)
     p.add_argument('tiles', nargs='+', type=Path)
     p.add_argument('--proposals', type=Path)
+    p.add_argument('--rays', action='store_true', help='Also test nearby split-return directions')
     args = p.parse_args()
     files = sorted(args.tiles, key=lambda q:q.name)
     if len({f.name for f in files}) != len(files):
@@ -127,14 +133,17 @@ def main():
     rows = list(proposals(args.proposals))
     accepted, seen, stats = [], set(), Counter()
     for file in files:
+        pending = [] if args.rays else None
         for row, points in laser.read(file, rows, lambda r, p: p):
             key = row[1], *row[-1]
             if key in seen:
                 raise ValueError('Duplicate points for ' + str(key))
             seen.add(key)
-            score = strip_test(row, points, stats)
+            score = strip_test(row, points, stats, pending)
             if score:
                 accepted.append([row, score])
+        if pending:
+            accepted.extend(rays.survey(file, pending, stats))
     accepted.sort(key=lambda r:(r[0][0], r[0][1], r[0][-1]))
     args.dest.write_text(json.dumps(accepted))
     print(stats, len(seen), 'probes')

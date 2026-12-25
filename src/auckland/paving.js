@@ -1,3 +1,4 @@
+import {hockeyPaths} from './streetscape-hockey-paths.js'
 import {teamPaving} from './streetscape-team-areas.js'
 import {domainPaint} from './streetscape-domain-apron.js'
 import {villagePaint,villageRules} from './architecture-village-drive.js'
@@ -332,6 +333,7 @@ export function raster(b,size,groundHeight=null){
   rewaGround(g,b,pad)
   domainPaint(g,deck,b,pad)
   teamPaving(g,deck,b,pad)
+  hockeyPaths(g,deck.concrete,b,pad)
   sportPaving(g,b,pad)
   if(b.level<2)stationBed(g,b,PATH)
   trackMask(g,b)

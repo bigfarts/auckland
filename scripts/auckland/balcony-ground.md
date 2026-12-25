@@ -197,6 +197,59 @@ in place. The point records now cover 273 spans on 237 houses.
 Across grid and point records the full mesh test checks 653 exclusions
 on 607 houses and retains 375 unrelated spans.
 
+### Tracing first echoes at the actual slab height
+
+Laser pulses can cross a cantilever diagonally. An echo hitting the ground
+beside an apparent slab may have passed through its centre. This check
+revisits the unresolved outer strips after all prior roof and occupancy
+tests. It uses the same LINZ Auckland 2024 tiles and signed landing planes.
+
+* Pair first and last echoes of a split pulse by GPS time. Require the
+  same flight, scanner channel, scan angle and return count, and more
+  than 1.8 m of vertical separation. Keep pairs within 42 m of the site.
+* For each class 2 ground first echo, recover the direction from up to
+  12 nearby pairs on the same strip and scanner channel, within 40 ms
+  and 130 scan units (0.78 degrees). Require at least five neighbours.
+  Reject disagreement above 25 mm per vertical metre at the 82nd
+  percentile. Test the prediction independently by hiding each of up to
+  40 nearby split pulses in turn. At least 16 must be predictable and
+  their 90th percentile direction error must be at most 25 mm/m.
+* Project upward from the ground to the centre of the physical slab,
+  84 mm below the landing. Count intersections 25–92.5 cm from the
+  wall, keeping 20 cm end margins. The low echo itself can lie outside
+  this band, including under an eave. Its height must be within 1.05 m
+  of the building base and at least 1.5 m below the landing.
+* Require ten rays, 2.1 per metre of frontage, and at least three beyond
+  65 cm. Require 68% coverage across the width, gaps at most 92.5 cm
+  including each end, and no more than 65 cm between ground heights.
+  Discard the two extreme outward slopes. The remaining slopes must
+  differ by at least 90 mm/m. Two scan directions can share a flight.
+* Preserve a possible deck, rail or canopy wherever **any** echo,
+  including a later return, lies between 1.17 m below and 1.68 m above
+  the landing at 35–137 cm outward. Exclude noise classes 7 and 18 and
+  keep 11 cm clear at each end.
+
+Across ten sheets, 391 rays and 932 backing roof echoes rule out 18
+more projections on 11 buildings. The 719 held-out direction checks
+have a 90th percentile error at most 15 mm/m on each span. These checks
+share some neighbours. They test local direction interpolation.
+They cannot independently verify the openings.
+
+The point records now cover 291 spans on 244 buildings. Replaying all
+671 grid and point exclusions over 614 buildings at three levels of
+detail keeps 367 unrelated projections. Walking solids and labels stay
+unchanged. As with the vertical tests, this rejects only the generated
+solid projection at the recorded plane. A shifted wall or a smaller
+platform can still be present.
+
+An approach registered to a shared lane takes priority. The loader
+already guards such an approach against an earlier balcony record. The
+packing step also reserves those entrances in the opposite order. On
+sheet −6_2, 35 low and 201 high returns at 3704802 would otherwise
+qualify its projection, move the inferred door to the wrong wall and
+remove the signed approach. Keep the unresolved projection here until
+the opening and approach can be tested together.
+
 ### Reproduce the point check
 
 The list below identifies the original 1:1000 tiles. Store them in a
@@ -227,8 +280,9 @@ BB33  0903
 work=$(mktemp -d)
 python3 -B scripts/auckland/balcony-strips.py "$work/extent.json" "$CLOUDS"/*.laz
 node scripts/auckland/balcony-sites.mjs 1 0 "$work/extent.json" > "$work/replay.jsonl"
-python3 -B scripts/auckland/balcony-strips.py "$work/matches.json" "$CLOUDS"/*.laz --proposals "$work/replay.jsonl"
+python3 -B scripts/auckland/balcony-strips.py "$work/matches.json" "$CLOUDS"/*.laz --proposals "$work/replay.jsonl" --rays
 node scripts/auckland/pack-balconies.mjs "$work/matches.json" --strips --check
 python3 -B test/balcony-strips.py
+python3 -B test/balcony-rays.py
 node test/balcony-ground.mjs --all
 ```

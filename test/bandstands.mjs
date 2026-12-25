@@ -138,7 +138,7 @@ for(const s of [domain,zoo,cornwall,stage]){
     s===cornwall?[[0,s.post],[-s.post,0]]:[[0,-s.post],[s.post,0],[s.stair.half+.13,s.rim+.46]]){
     const eye=toVilla(...pt(0,0))
     position.x=eye[0];position.z=eye[1]
-    assert(walker.blocked(...toVilla(...pt(u,v))),'Missing collision '+[s.id,u,v])
+    assert(walker.blocked(...toVilla(...pt(u,v)).slice(0,2)),'Missing collision '+[s.id,u,v])
   }
   assert(rise<.204,'Step height '+[s.id,rise,...control])
   // Compare to the upper grass/paving triangles, including the coarse

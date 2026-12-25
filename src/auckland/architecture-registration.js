@@ -9,6 +9,7 @@ import {baySpans} from './architecture-open-bays-data.js'
 import {renewOutlook,passageOutlook,rebuiltOutlook} from './architecture-renewed.js'
 import {siloDirect,siloRanges} from './architecture-silo-plan.js'
 import {loaderSite} from './architecture-loader-plan.js'
+import {workshopSpans} from './architecture-port-workshop-plan.js'
 import {annexSite} from './architecture-annex-plan.js'
 import {eastportSky} from './architecture-eastport-plan.js'
 import {inferenceRanges} from './architecture-inferred-data.js'
@@ -57,6 +58,7 @@ import {fieldRanges} from './architecture-field-data.js'
 import {terraceRanges} from './architecture-compact-terraces.js'
 import {streetRanges} from './architecture-street-openings.js'
 import {pavingRanges} from './architecture-paving-data.js'
+import {garageReturnRanges} from './architecture-garage-returns.js'
 import {garageRanges} from './architecture-garage-row-data.js'
 import {laneRanges} from './architecture-lane-data.js'
 import {pathCrownRanges} from './architecture-path-crown-data.js'
@@ -109,7 +111,8 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const paths=applyRanges(pathCrownRanges[i+'_'+j],i,j,p,n,size,crowns,true)
   const lanes=applyRanges(laneRanges[i+'_'+j],i,j,p,n,size,paths)
   const garages=applyRanges(garageRanges[i+'_'+j],i,j,p,n,size,lanes)
-  const paving=applyRanges(pavingRanges[i+'_'+j],i,j,p,n,size,garages)
+  const returns=applyRanges(garageReturnRanges[i+'_'+j],i,j,p,n,size,garages)
+  const paving=applyRanges(pavingRanges[i+'_'+j],i,j,p,n,size,returns)
   const sites=renewOutlook(i,j,p,n,size,paving)
   const ground=applyRanges(groundRanges[i+'_'+j],i,j,p,n,size,sites,true)
   const plazas=applyRanges(plazaRanges[i+'_'+j],i,j,p,n,size,ground,true)
@@ -163,7 +166,8 @@ export function registeredBuildings(i,j,p,n,size,prior){
     const groups=applyRanges(inferredGroups[i+'_'+j],i,j,p,n,size,rebuilt,true)
     if(i===1&&j===-2){
       const loader=applyRanges(loaderSite.spans,i,j,p,n,size,groups,true,true)
-      return loader===groups?groups:applyRanges(annexSite.spans,i,j,p,n,size,loader,true,true)
+      const annex=loader===groups?groups:applyRanges(annexSite.spans,i,j,p,n,size,loader,true,true)
+      return applyRanges(workshopSpans,i,j,p,n,size,annex,true)
     }
     if(i===-2&&j===0)return applyRanges(ridgeSpans,i,j,p,n,size,groups,true)
     if(i===3&&j===8){

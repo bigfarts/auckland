@@ -156,7 +156,7 @@ for(const r of sites){
   }
   assert.equal(verandaLevel(...ridgePoint(s,c,1),{at:()=>({b:[]})}),undefined)
   for(const p of [[c,s.front],[s.left+.39,s.edge],[s.right-.39,s.edge]])
-    assert(walker.blocked(...toVilla(...ridgePoint(s,...p))))
+    assert(walker.blocked(...toVilla(...ridgePoint(s,...p)).slice(0,2)))
 }
 console.log('MOTAT',steps,'walk samples, largest step',maximum)
 assert(maximum<.221)

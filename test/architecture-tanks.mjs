@@ -8,6 +8,7 @@ import {homes} from '../src/auckland/homes.js'
 import {unpackSheet} from '../src/auckland/archive.js'
 import {insideArcade} from '../src/auckland/architecture-walk.js'
 import {footprint} from '../src/survey/geometry.js'
+import {hockeyTanks,originalTank} from '../src/auckland/architecture-hockey-tanks.js'
 import {tankPages} from '../src/auckland/architecture-tank-data.js'
 import {tankSurvey,tankRanges,applyTanks} from '../src/auckland/architecture-tank-plan.js'
 import {outlook} from '../src/auckland/outlook-build.js'
@@ -114,9 +115,14 @@ for(const [key,page] of pages){
   const far=unpackSheet(gunzipSync(Buffer.from(readFileSync('Auckland-data/sheets/'+key+'.js','utf8').split('"')[3],'base64')))
   const city=active&&outlook(raw,false).city
   const spans=previous(i,j,p,n,size)
-  assert.equal(prior.b.length,s.b.length)
+  // The laser pass can add only the two independently surveyed
+  // rear tanks. Require the previous plan for every changed neighbour.
+  const added=key==='-4_-11'?hockeyTanks.filter(r=>!r[1]).map(r=>r[0]):[]
+  assert.equal(prior.b.length+added.length,s.b.length)
+  assert.deepEqual(s.b.slice(prior.b.length).map(r=>r[0]),added)
   const ids=new Set(rows.map(row=>row[0]))
-  for(let k=0;k<prior.b.length;k++)if(!ids.has(prior.b[k][0]))assert.deepEqual(prior.b[k],s.b[k])
+  for(let k=0;k<prior.b.length;k++)if(!ids.has(prior.b[k][0]))
+    assert.deepEqual(prior.b[k],originalTank(s.b[k])??s.b[k])
   for(const row of rows){
     const id=row[0],r=s.b.find(q=>q[0]===id),q=prior.b.find(t=>t[0]===id)
     const fit=tankSurvey(r)

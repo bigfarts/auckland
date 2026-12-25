@@ -150,8 +150,8 @@ for(let j=8;j<lane[7].length;j+=2)
 walk(centre)
 assert(rise<.142)
 for(const v of [-1,1]){
-  assert(walker.blocked(...toVilla(...pt(11.22,v*.864))))
-  assert(walker.blocked(...toVilla(...pt(0,v*3.21))))
+  assert(walker.blocked(...toVilla(...pt(11.22,v*.864)).slice(0,2)))
+  assert(walker.blocked(...toVilla(...pt(0,v*3.21)).slice(0,2)))
 }
 
 // The signed historical page did not contain the small shelter.

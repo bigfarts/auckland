@@ -1,12 +1,14 @@
 // Flat domestic garages beside a shared street or court can fall below
 // the minimum roof-height test because the land rises behind them.
 // Use the surveyed road-side apron as datum, retaining the outline.
+import {alignGarages} from './architecture-garage-returns.js'
 import {garagePlans} from './architecture-garage-row-data.js'
 import {structureStamp,laneStamp} from './architecture-plan-stamp.js'
 
 const rows=new WeakMap()
 
 export function applyGarageRows(i,j,buildings,roads){
+  alignGarages(i,j,buildings,roads)
   const page=garagePlans[i+'_'+j]
   if(!page)return
   for(const [id,stamp,old,way,lane,face,count,base,height,tone,body,leaf,drive] of page){

@@ -32,6 +32,7 @@ export function tankBody(b,fit,m,stays=0){
   const foot=base-Math.max(.94,r*.21)
   const grain=concrete?2:1
   const repeats=Math.round(turn*r/grain)
+  const cover=!f.coarse&&fit.cover
   const folds=power===2?(f.far||f.coarse?3:6):1
   const cap=d=>peak-(peak-lip)*(power===2?d*d:d)
   const capNormal=(a,d)=>{
@@ -59,7 +60,7 @@ export function tankBody(b,fit,m,stays=0){
       strip(base+.31,base+.365,crest,r+.036,r+.031)
     }
     if(eight)continue
-    for(let h=folds;h>0;h--){
+    if(!cover)for(let h=folds;h>0;h--){
       const d=h/folds,e=(h-1)/folds
       if(f.far)f.face(tint,point(a,cap(d),r*d),point(g,cap(d),r*d),
         point(g,cap(e),r*e),e?point(a,cap(e),r*e):null,concrete&&!power?22:25)
@@ -79,8 +80,13 @@ export function tankBody(b,fit,m,stays=0){
     if(f.far)continue
     const rim=small?.034:concrete?.104:.073
     strip(lip-rim*1.4,lip+.018,crest,r+rim*.64,r+rim*.96)
-    strip(lip+.018,lip+.017,wall,r+rim*.96,r)
+    strip(lip+.018,lip+.017,wall,r+rim*.96,cover?r-.071:r)
     if(f.coarse||lined)continue
+    if(cover){
+      const y=lip-(lip-base)*.52
+      strip(y-.018,y+.023,joint,r+.014,r+.002)
+      continue
+    }
     const steps=family===3?1:small?3:Math.max(1,Math.round((lip-base)/(concrete?3.12:2.29)))
     for(let k=1;k<steps;k++){
       const y=base+(lip-base)*k/steps
@@ -93,6 +99,7 @@ export function tankBody(b,fit,m,stays=0){
       strip(lip-.21,lip-.145,wall,r+.076,r+.028)
     }
   }
+  if(cover)mouldedCap(b,fit,cap)
   if(!m)return true
   if(eight)octagon(f,fit,n)
   if(family===2)wiri(b,fit,m.id,f)
@@ -108,4 +115,44 @@ export function tankBody(b,fit,m,stays=0){
     }
   }
   return true
+}
+
+// Twelve radial creases are visible between the small pale bosses.
+// Emboss the existing lid instead of laying radial boxes across it.
+// The rim, crest and profile remain tied to the surveyed dome.
+function mouldedCap(b,fit,cap){
+  const {x,z,r,tint,lip,peak,cover:[access,phase,...pips]}=fit
+  const phaseAngles=[0,.044,turn/24,turn/12-.044]
+  const spoke=j=>{
+    const i=j%4,a=phase+Math.floor(j/4)*turn/12+phaseAngles[i]
+    const c=Math.cos(a),s=Math.sin(a)
+    const tangent=i===1?-.21:i===3?.21:0
+    const at=d=>{
+      const h=d===1?0:.023*Math.min(1,d*2.4)
+      const p=[x+c*d*r,cap(d)-(i?0:h),z+s*d*r]
+      const radial=2*(peak-lip)*d/r
+      const roll=d?tangent:0,m=Math.hypot(1,radial,roll)
+      const n={x:(c*radial-s*roll)/m,y:1/m,z:(s*radial+c*roll)/m}
+      return {p,n,uv:[c*d*r,s*d*r],ao:i||!d?1:.77}
+    }
+    return [0,.25,.5,.75,1].map(at)
+  }
+  let a=spoke(0)
+  for(let j=1;j<=48;j++){
+    const next=spoke(j)
+    for(let k=1;k<=4;k++){
+      const q=[a[k],a[k-1],...(k===1?[]:[next[k-1]]),next[k]]
+      b.face('metal',tint,q[0].p,q[1].p,q[2].p,q[3]?.p,q.flatMap(v=>v.uv),q.map(v=>v.ao),q.map(v=>v.n))
+    }
+    a=next
+  }
+  // Approximate the small fittings by low tapered bosses. Each is
+  // sunk into the sloped lid. Keep its top below the observed crest.
+  const boss=(angle,d,w,h,col,n)=>{
+    const foot=cap(d/r)
+    const at=y=>[x+d*Math.cos(angle),y,z+d*Math.sin(angle)]
+    b.pipe(at(foot-w*.61),at(foot+h),w,col,'paint',w*.87,n)
+  }
+  boss(access,1.36,.255,.137,shade(tint,.774),10)
+  for(const a of pips)boss(a,1.252,.093,.088,0xe6efef,6)
 }

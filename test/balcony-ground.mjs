@@ -8,6 +8,7 @@ import {clearances} from '../src/auckland/architecture-balcony-sites.js'
 import {stripClearances} from '../src/auckland/architecture-balcony-strips.js'
 import {measuredSides} from '../src/auckland/architecture-street-cladding.js'
 import {hasEntry} from '../src/auckland/architecture-entrances.js'
+import laneEntries from '../src/auckland/architecture-lane-entry-data.js'
 import {bandSurvey} from '../src/auckland/architecture-band-plan.js'
 import {balconySpan,clearSpans} from '../src/auckland/architecture-balcony-survey.js'
 
@@ -39,6 +40,7 @@ function draw(m,level){
 }
 
 for(const id of stripClearances.keys())assert(!clearances.has(id))
+for(const id of laneEntries.keys())assert(!clearances.has(id)&&!stripClearances.has(id),'signed lane entry '+id)
 const entries=[...clearances,...stripClearances].sort(([,a],[,b])=>a[0]-b[0]||a[1]-b[1])
 let previous
 for(const [index,[id,row]] of entries.entries()){

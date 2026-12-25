@@ -1,6 +1,7 @@
 // One closed vessel per active plan. Keep original rings on small tanks
 // where a 1 m cell cannot resolve an offset. Larger moves use the whole
 // circumference and the source diameter, independent of roof brightness.
+import {hockeyTanks,installHockeyTanks} from './architecture-hockey-tanks.js'
 import {tankPages} from './architecture-tank-data.js'
 import {pitchStamp} from './architecture-hips.js'
 import {shapeHash} from './architecture-clearance.js'
@@ -18,12 +19,12 @@ export function tankRecord(row,old){
   return next
 }
 
-function remember(i,j,row){
+function remember(i,j,row,index=byID){
   const [id,,base,,u,v,r,lip,peak,kind,tint]=row
   const far=tankRecord(row)
   const fit={x:i*1200+u*.01,z:j*1200+v*.01,r:r*.01,lip:lip*.01,peak:peak*.01,base:base*.1,
     power:kind&3,family:(kind>>2)&3,tint,row,far,skyStamp:pitchStamp(far)}
-  byID.set(id,fit)
+  index.set(id,fit)
   return fit
 }
 for(const key of Object.keys(tankPages)){
@@ -31,7 +32,16 @@ for(const key of Object.keys(tankPages)){
   for(const row of tankPages[key][2])remember(i,j,row)
 }
 
+const measured=new Map()
+for(const row of hockeyTanks){
+  const fit=remember(-4,-11,row,measured)
+  fit.cover=row[11].map(angle=>(angle+81.26944)*Math.PI/180)
+}
+export function serviceTanks(s){return installHockeyTanks(s,measured)}
+
 export function tankSurvey(r){
+  const revised=measured.get(r?.[0])
+  if(revised&&r.length===9&&r[5]===revised.tint&&pitchStamp(r)===revised.skyStamp)return revised
   const q=byID.get(r?.[0])
   if(!q||r.length>10||r[5]!==q.tint||r[9]!==q.far[9])return
   const stamp=pitchStamp(r)

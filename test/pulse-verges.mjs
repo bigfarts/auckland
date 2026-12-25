@@ -12,11 +12,13 @@ import {touchesFurniture} from '../src/auckland/vegetation-furniture.js'
 import {sealDistance} from '../src/auckland/road-footprint.js'
 import {vergeDepth} from '../src/auckland/streetscape-verge.js'
 import {walking} from '../scripts/auckland/inner-step-walk.mjs'
+import {nearSegment} from '../src/auckland/world.js'
 
 const {world,get,sheet}=district()
 const walk=walking(world)
 let trees=0,maxShift=0,maxGrade=0,minRoad=Infinity,minWalk=Infinity,walked=0,rise=0
 const roads=new Set()
+let minEntrance=Infinity,minDrive=Infinity
 for(const [id,rows] of Object.entries(pulseCrowns)){
   sheet(id)
   const tile=get(id)
@@ -44,6 +46,19 @@ for(const [id,rows] of Object.entries(pulseCrowns)){
     }
     assert(site.clear(q.x,q.z,.48,.96)&&!site.paved(q.x,q.z),label)
     assert(!touchesFurniture(site,q.x,q.z,.707))
+    // Keep the gate and driveway clear at their widest point. Extend the
+    // splayed kerb width back to the house for this conservative check.
+    for(const p of site.paths){
+      const d=Math.sqrt(nearSegment(q.x,q.z,p.ax,p.az,p.bx,p.bz))
+      const free=d-Math.max(p.half,p.kerbHalf??0)
+      if(p.drive){
+        assert(free>.20,label+' crosses a driveway flare')
+        minDrive=Math.min(minDrive,free)
+      }else{
+        assert(free>.48,label+' crosses an entrance')
+        minEntrance=Math.min(minEntrance,free)
+      }
+    }
     assert(bermRoot(site,t))
     assert(!bermRoot(site,{...t,stamp:t.stamp+1}))
     assert(!bermRoot(site,{...t,datum:t.datum+1}))
@@ -74,4 +89,4 @@ for(const [id,rows] of Object.entries(pulseCrowns)){
   }
 }
 assert(trees>0)
-console.log({trees,roads:roads.size,maxShift,maxGrade,minRoad,minWalk,walked,rise})
+console.log({trees,roads:roads.size,maxShift,maxGrade,minRoad,minWalk,minEntrance,minDrive,walked,rise})

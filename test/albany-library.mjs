@@ -170,7 +170,7 @@ for(const d of [-.313,-.13,0,.13,.313])walk([[d,19.221],[d,4.33]])
 walk([[7,7.632],[5,-2.36],[-4.711,-2.5],[-5.019,6.747],[.252,7.739]])
 assert(rise<.187,'Largest step '+rise)
 for(const [u,v] of [[0,3.83],[2.521,2.12],[-.942,5.554],[.809,6.278],[1.33,17.133],[-1.33,17.131],[2.226,16.97]])
-  assert(walker.blocked(...toVilla(...pt(u,v))),'Missing collision '+[u,v])
+  assert(walker.blocked(...toVilla(...pt(u,v)).slice(0,2)),'Missing collision '+[u,v])
 
 const file=new URL('../Auckland-data/outlook/-4_-13.js',import.meta.url)
 const raw=gunzipSync(Buffer.from(readFileSync(file,'utf8').split('"')[3],'base64'))

@@ -81,7 +81,7 @@ for(const across of [false,true])for(const offset of [-.22,0,.22]){
     samples++
   }
 }
-for(const [x,z] of ground)assert(walker.blocked(...toVilla(x,z)))
+for(const [x,z] of ground)assert(walker.blocked(...toVilla(x,z).slice(0,2)))
 for(const quality of [0,1]){
   const n=63,h=52,N=n*n,g=new Uint32Array(N*h)
   const options={n,h,spacing:quality?.68:1,ratio:6,below:23,quality}

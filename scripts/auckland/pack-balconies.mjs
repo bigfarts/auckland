@@ -11,6 +11,7 @@ import {clearances} from '../../src/auckland/architecture-balcony-sites.js'
 import {stripClearances} from '../../src/auckland/architecture-balcony-strips.js'
 import {measuredSides} from '../../src/auckland/architecture-street-cladding.js'
 import {hasEntry} from '../../src/auckland/architecture-entrances.js'
+import laneEntries from '../../src/auckland/architecture-lane-entry-data.js'
 import {balconyStamp,balconyPlan,balconySpan,clearSpans} from '../../src/auckland/architecture-balcony-survey.js'
 
 const strips=process.argv.includes('--strips')
@@ -43,6 +44,9 @@ for(const [[key,id,stamp,base,wall,peak,kind,levels,view],score] of data){
   const r=s.b.find(q=>q[0]===id)
   assert(r&&r[2]===base)
   const m={id,s,r,...pathBounds(r[1],.1,s.x,s.z)}
+  // The lane-entry fitter itself yields to an earlier balcony exclusion.
+  // Do not invalidate a registered entrance when refreshing a roof.
+  if(laneEntries.has(id))continue
   if(strips&&(clearances.has(id)||hasEntry(m)||measuredSides(m)))continue
   assert.equal(balconyStamp(m),stamp,'changed roof or registration '+id)
   const code=balconyPlan(s.i,s.j,stamp,wall,peak,kind,levels)
@@ -52,7 +56,11 @@ for(const [[key,id,stamp,base,wall,peak,kind,levels,view],score] of data){
   table.delete(id)
   if(strips){
     assert(score[3]>=14)
-    if(score.length===7){
+    if(score.length===10){
+      const [n,span,min,,max,gap,outer,slope,count,error]=score
+      assert(n>=Math.max(10,2.1*view[5])&&span>=Math.floor(view[5]*680)&&max<=-150)
+      assert(max-min<=67&&gap<=925&&outer>=3&&slope>=90&&count>=16&&error<=25)
+    }else if(score.length===7){
       assert(score[0]>=Math.max(8,2*view[5])&&score[1]>=view[5]*72&&score[4]<-145)
       assert(score[4]-score[2]<=55&&score[5]>=Math.max(6,1.5*view[5])&&score[6]<=76)
     }else assert(score.length===5&&score[0]>=13&&score[1]>=view[5]*70&&score[4]<-88)

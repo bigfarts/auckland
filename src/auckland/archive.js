@@ -53,7 +53,7 @@ import {cellFacetPage,garageFacetPage,pairedFacetPage} from './architecture-cell
 import {applySilos} from './architecture-silo-plan.js'
 import {retireInference} from './architecture-inferred-review.js'
 import {resolveInferred} from './architecture-inferred-groups.js'
-import {applyTanks} from './architecture-tank-plan.js'
+import {applyTanks,serviceTanks} from './architecture-tank-plan.js'
 import {reviewed} from './architecture-clearance-data.js'
 import {applyGarageRows} from './architecture-garage-rows.js'
 import {applyReconciliation} from './architecture-reconcile.js'
@@ -299,6 +299,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   if(paired)applyFacets(i,j,objects.b,paired)
   applySilos(i,j,objects.b,objects)
   applyTanks(i,j,objects.b)
+  if(i===-4&&j===-11)serviceTanks(objects)
   if(i===0&&j===-1)grahamFront(objects)
   if(i===2&&j===0)replaceNathan(objects)
   addSlabs(i,j,objects)

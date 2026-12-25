@@ -1,5 +1,6 @@
 // node test/roof-projection.mjs
 import assert from 'node:assert/strict'
+import {ironStrips} from './iron-strips.mjs'
 import {tileRelief} from '../src/auckland/architecture-tile-relief.js'
 import {corrugateAxis} from '../src/wgsl/surfaces/facades-frag.wgsl.js'
 import {panProjection} from '../src/wgsl/surfaces/street-frag.wgsl.js'
@@ -30,13 +31,31 @@ const views=[
   [310,1.23,.5,.011],[342,3.5,.145,.15],[326,5.25,.5,.20],
   [326,10,.5,.05],[326,2,.5,.70]
 ]
-const count=256,panRows=views.length*8
+const count=256,panRows=views.length*8,ironRows=32
 const source=`
 ${panProjection}
 ${corrugateAxis}
 @group(0) @binding(0) var<storage, read_write> samples: array<f32>;
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) id: vec3u) {
+  if (id.y >= ${panRows+3}u) {
+    let k = id.y - ${panRows+3}u;
+    let index = k / 5u;
+    let angle = -1.3f + 2.6f * f32(index) / ${ironRows-1}f;
+    let altitude = 0.012f + 0.86f * f32(index / 2u) / ${ironRows/2-1}f;
+    let light = vec2f(select(1f, -1f, index % 2u != 0u), altitude);
+    let p = (f32(id.x) + 0.5f) / ${count}f;
+    let wave = vec2f(0.01f, 0f);
+    let w = ironWeight(wave, wave * (4.65f / 61f), 0.01f, angle);
+    let shift = ironRay(p + 0.0217f, vec2f(angle, 3.5f), w);
+    let step = k % 5u;
+    let side = select(1f, -1f, index % 2u == 0u);
+    let theta = 1.5707963268f * f32(index / 2u) / ${ironRows/2-1}f;
+    let transfer = ironExchange(p, vec2f(side * sin(theta), cos(theta)));
+    let result = array<f32, 5>(shift.x, shift.y, ironShade(p, light, 0.01f), transfer.x, transfer.y);
+    samples[id.y * ${count}u + id.x] = result[step];
+    return;
+  }
   if (id.y >= ${panRows}u) {
     // Sweep pixel width, transverse eye angle and physical scale in turn.
     let t = f32(id.x) / ${count - 1}f;
@@ -46,7 +65,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let pitch = 4.65f / 61f + select(0f, 0.01f * t, k == 2u);
     let dir = vec3f(-0.6f, 0.8f, 0f);
     let wave = span * vec2f(0.3f, -0.7f);
-    let axis = corrugateAxis(dir * (2.7f/4.65f), dir, 0.81f, wave, -pitch * wave, span, angle, 1f);
+    let w = ironWeight(wave, -pitch * wave, span, angle);
+    let axis = corrugateAxis(dir * (2.7f/4.65f), dir, 0.81f, w);
     samples[id.y * ${count}u + id.x] = 18.83f * 0.81f * dot(axis, dir);
     return;
   }
@@ -81,7 +101,7 @@ async function run({source,count,rows}){
     return Array.from(new Float32Array(read.getMappedRange()))
   }finally{device.destroy()}
 }
-const args={source,count,rows:panRows+3}
+const args={source,count,rows:panRows+3+ironRows*5}
 const result=globalThis.navigator?.gpu?await run(args):
   await (await import('./webgpu-probe.mjs')).probe('',run,args)
 
@@ -121,4 +141,63 @@ for(let i=0;i<3;i++){
   }
 }
 console.log({rays:panRows*count,worstMm:error,maxStretch:peak,ironSamples:count*3,
-  crestMm:result[panRows*count],fadedMm:result.at(-1)})
+  crestMm:result[panRows*count],fadedMm:result[(panRows+3)*count-1]})
+
+// Check the actual WebGPU ray solver in metres. Independently bisect
+// the sightline against the two harmonics of the scanned cross-section.
+// Then march through one full repeat toward the source of the light.
+const pitch=4.65/61,tau=2*Math.PI
+const profile=x=>.009038*Math.cos(tau*x)-.000288*Math.cos(3*tau*x)
+const smooth=t=>(t=Math.max(0,Math.min(1,t)),t*t*(3-2*t))
+let drift=0,cross=0,peakScale=0,sunError=0,blocked=0,open=0
+const strips=ironStrips(count)
+let energyError=0,viewError=0,bounceError=0,bounceTotal=0
+for(let j=0;j<ironRows;j++){
+  const angle=-1.3+2.6*j/(ironRows-1),weight=1-smooth((Math.abs(angle)-.7)/.55)
+  const altitude=.012+.86*Math.floor(j/2)/(ironRows/2-1)
+  const first=(panRows+3+5*j)*count
+  const sunTilt=Math.PI/2*Math.floor(j/2)/(ironRows/2-1)
+  const sunUp=Math.cos(sunTilt),east=(j%2===0?-1:1)*Math.sin(sunTilt)
+  const {received,covered,bounce}=strips(east,sunUp)
+  energyError=Math.max(energyError,Math.abs(sunUp-received))
+  const sign=j%2===0?1:-1
+  for(let i=0;i<count;i++){
+    const pos=(i+.5)/count
+    let l=-.12,r=.12
+    for(let k=0;k<38;k++){
+      const mid=.5*(l+r)
+      if(pitch*mid<angle*weight*profile(pos+mid))l=mid
+      else r=mid
+    }
+    const off=.5*(l+r)
+    const dx=result[first+i],dy=result[first+count+i]
+    cross=Math.max(cross,1000*Math.abs(dx-off*pitch))
+    drift=Math.max(drift,1000*Math.abs(dy-3.5*weight*profile(pos+off)))
+    const scale=1+(result[first+(i+1)%count]-dx)*count/pitch
+    assert(scale>.603&&scale<2.6,'Reversed or discontinuous corrugation')
+    peakScale=Math.max(peakScale,scale)
+    const fraction=result[first+3*count+i],second=result[first+4*count+i]
+    assert(fraction>=0&&fraction<.2&&second>=0&&second<=fraction+.005)
+    const loss=Math.abs(second-bounce[i])
+    viewError=Math.max(viewError,Math.abs(fraction-covered[i]))
+    bounceError=Math.max(bounceError,loss)
+    bounceTotal+=loss
+    let above=0
+    for(let k=1;k<=2048;k++){
+      const t=k/2048
+      above=Math.max(above,profile(pos+sign*t)-profile(pos)-altitude*t*pitch)
+    }
+    const value=result[first+2*count+i]
+    const expected=1-smooth(above/(2*(.00021+.025*.01)))
+    sunError=Math.max(sunError,Math.abs(value-expected))
+    if(expected===0)blocked++
+    if(expected===1)open++
+  }
+}
+console.log({sections:ironRows*count,worstCrossMm:cross,worstAlongMm:drift,peakScale,blocked,open,sunError})
+const bounceMean=bounceTotal/(ironRows*count)
+console.log({energyError,viewError,bounceError,bounceMean})
+assert(energyError<.004&&viewError<.005)
+assert(bounceMean<.004&&bounceError<.022)
+assert(cross<.030&&drift<.071,'Cross-section disagrees with ray intersection')
+assert(sunError<.002&&blocked>400&&open>1200,'Metal self-shadow disagrees with ray march')

@@ -140,8 +140,10 @@ for(const [key,[n,len,[first,count,,shape]]] of Object.entries(publicRoofSpans))
     }
   }
   if(fire){
-    assert(walker.blocked(...toVilla(-22378.696,14262.388)))
     for(const side of [-1,-.55,0,.55,1])walk([[2.36+side,-17.6],[1.48+side,-5.67]])
+    // Solid obstacles compare destination clearance with the previous
+    // eye position. Start the probe on the actual apron walk.
+    assert(walker.blocked(...toVilla(-22378.696,14262.388).slice(0,2)))
   }else{
     const masks=[]
     const g={save(){},restore(){},transform(){},fillRect(...rect){masks.push(rect)}}
@@ -158,7 +160,7 @@ for(const [key,[n,len,[first,count,,shape]]] of Object.entries(publicRoofSpans))
       walk([[-5.41,v],[1.736,v],[1.736,-10.358]])
       assert(Math.abs(hubFloor(...at(1.719,v),world)-36.002)<.00001)
     }
-    for(const u of [-1.9,-.12,1.42])assert(walker.blocked(...toVilla(...at(u,hub.outer))))
+    for(const u of [-1.9,-.12,1.42])assert(walker.blocked(...toVilla(...at(u,hub.outer)).slice(0,2)))
     walk([[-8.352,-9.84],[-8.352,8.93]])
   }
   assert(rise<.188,'Step '+rise)

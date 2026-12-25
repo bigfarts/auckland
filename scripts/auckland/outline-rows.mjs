@@ -25,6 +25,7 @@ import {ridgeSite} from '../../src/auckland/architecture-ridge-plan.js'
 import {siloSurvey} from '../../src/auckland/architecture-silo-plan.js'
 import {loaderSite} from '../../src/auckland/architecture-loader-plan.js'
 import {annexSite} from '../../src/auckland/architecture-annex-plan.js'
+import {workshop,workshopHost} from '../../src/auckland/architecture-port-workshop-plan.js'
 import {tankSurvey} from '../../src/auckland/architecture-tank-plan.js'
 import {landingPlan} from '../../src/auckland/architecture-te-tiki-plan.js'
 import {riverheadBlock,riverShade} from '../../src/auckland/architecture-riverhead-plan.js'
@@ -59,7 +60,9 @@ for(const file of readdirSync(new URL('sheets/',source)).sort()){
     const stand=r[6]===11&&standPlan(raw,s)
     const cargo=landingPlan(raw)
     const office=key==='1_-7'&&byronOffice(raw)
-    const peak=office?Math.round(10*byron.peak)-raw[2]:stand?Math.round(10*standPeak(stand)):cargo?Math.round(10*(cargo.h+.069))-raw[2]:r[4]
+    const shed=key==='1_-2'&&workshopHost(raw)
+    const wall=shed?Math.round(10*workshop.eave)-raw[2]:r[3]
+    const peak=shed?Math.round(10*workshop.peak)-raw[2]:office?Math.round(10*byron.peak)-raw[2]:stand?Math.round(10*standPeak(stand)):cargo?Math.round(10*(cargo.h+.069))-raw[2]:r[4]
     const bin=siloSurvey(raw)
     const loader=key==='1_-2'&&(loaderSite.unit(raw)||annexSite.unit(raw))
     const span=spanSite(raw)
@@ -71,7 +74,7 @@ for(const file of readdirSync(new URL('sheets/',source)).sort()){
       key==='-12_-10'&&(riverheadBlock(raw)||riverShade(raw))||key==='10_15'&&rewaBlock(raw)||key==='-1_-5'&&kawana.unit(raw)||bin||tankSurvey(raw)||r[12]?.length||bays||folded||pavilionSurvey(raw)?.awning||boatSurvey(raw)||storagePlan(raw)||link&&!link.partial||
       cover?.slope||cover?.vault
     const shape=stepped?2:fitted?1:0
-    page.push([id,structureStamp(raw),r[6],r[2],r[3],peak,shape,+named,ring(path),holes])
+    page.push([id,structureStamp(raw),r[6],r[2],wall,peak,shape,+named,ring(path),holes])
     counts.outlines++
     if(named)counts.named++
     if(shape===1)counts.planes++

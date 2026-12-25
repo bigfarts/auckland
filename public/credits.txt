@@ -849,6 +849,12 @@ The retracted east gate, walkway markings and loading bay traces are based on Op
 The freestanding vessel next to Shed 1 uses Auckland 2024 LiDAR BA32_3505 and the same urban aerial survey, CC BY 4.0. Its support spacing, hopper, pipes and equipment finish are estimates. The port minutes provide adjacent site context only.
 https://www.poal.co.nz/sites/default/files/2024-09/CRG%20Minutes%20March%202023.pdf#page=4
 
+Shed 1 and the engineering workshop
+NZ Building Outlines 3920705, Auckland 2024 LiDAR BA32_3505, 3506, 3605 and 3606 and the same urban aerial survey, CC BY 4.0. © OpenStreetMap contributors, ways 23907249, 531457290 and 1050249809, loading dock nodes 9992028116 and 9992033217–3222. Derived records in src/auckland/architecture-port-workshop.js and architecture-port-workshop-plan.js are offered under ODbL 1.0. The canopy, eight ridges, rooflights and higher fittings follow the survey. Shutter and cladding details are estimates. See scripts/auckland/cement-terminal.md.
+
+SmartShelters' Auckland installation photos, published 24 March 2020, inform the adjoining workshop entrances, lettering, panel colours and window bands. No photographs or brand graphics are included.
+https://smartshelters.co.nz/articles/smartshelters-nz-turnkey-solutions-for-straddle-carriers
+
 Golden Bay Cement, Eastport Service Centre
 The 2024 Auckland laser and aerial surveys cited above provide the roof, wall and housing measurements. OpenStreetMap contributors' ways 531457272 and 1153134849–51 identify the warehouse and its three private loading passages. Derived records in src/auckland/architecture-eastport-plan.js are offered under ODbL 1.0. The following engineering accounts inform the enclosure and equipment types. The interior finishes, lighting and stowed equipment are approximate.
 OpenStreetMap loading dock nodes 10725097545–547 supply the three lane numbers. The raised island and fascia profiles use the same laser survey. Plate styling, joints and the finish of the closed fourth bay are estimates.

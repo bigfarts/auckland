@@ -147,8 +147,8 @@ function portico(b){
   for(let i=1;i<=a.stairs;i++){
     assert.equal(publicFloor(...at(.8,stepEdge(i)-a.going*.5)),stepLevel(i))
   }
-  assert(stream.blocked(...toVilla(...at(a.columns,-.157))))
-  assert(stream.blocked(...toVilla(...at(.15,a.back-.16))))
+  assert(stream.blocked(...toVilla(...at(a.columns,-.157)).slice(0,2)))
+  assert(stream.blocked(...toVilla(...at(.15,a.back-.16)).slice(0,2)))
   assert.equal(publicFloor(...at(5,1)),null)
 }
 for(const [id,x,z,use] of cases){

@@ -1,4 +1,5 @@
 import {fishMarket} from './architecture-fish.js'
+import {portWorkshop} from './architecture-port-workshop.js'
 import {hamer} from './architecture-hamer.js'
 import {karanga} from './architecture-karanga.js'
 import {tankPark,teNukuao} from './architecture-tank-park.js'
@@ -24,6 +25,7 @@ export function portStructure(b,m,y){
   if((id===3920715||id===3920717)&&terminalStructure(b,m))return true
   if((id===-165253605588||id===-165253725987)&&terminalAnnex(b,m))return true
   if(id===3920719&&eastport(b,m.r))return true
+  if(id===3920705&&portWorkshop(b,m.r))return true
   if(siloStructure(b,m)||tankStructure(b,m))return true
   // Earlier skyline archives included the Fergusson crane feet as tall
   // apartment towers. The pier machinery owns those four footprints.

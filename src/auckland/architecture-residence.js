@@ -1076,7 +1076,8 @@ function drawResidence(b,m,outline,lines,low,under,roofColour,baseTrims){
   // behind the jambs instead of covering a recessed fanlight.
   const gableEntry=steps&&groundFloors===1&&principal-steps.y<2.326&&steps.room>principal-steps.y+.142
   const groundSteps=steps?{...steps,room:gableEntry?steps.room:Math.min(room,Math.max(steps.room,principal-steps.y))}:null
-  const projection=surveyedProjection(r)??(form.modern?.209:form.shed?.14:form.craft?.508:form.cottage?.453:form.old?.366:.392)
+  const surveyedRim=surveyedProjection(r)
+  const projection=surveyedRim??(form.modern?.209:form.shed?.14:form.craft?.508:form.cottage?.453:form.old?.366:.392)
   if(insetWalls&&roofline.style)joinReturns(wallLines,p.pavilion?.576:projection)
   if(tiers)closeTier(b,roofline,low,p,roofline.style?projection:.088)
   const finish=gableFinish(p,low)
@@ -1245,7 +1246,7 @@ function drawResidence(b,m,outline,lines,low,under,roofColour,baseTrims){
     const laps=panel?accentCourse:face.course
     if(depth<over)(shortEaves??=new Set()).add(j)
     const first=water?.runs.length
-    fascia(b,rim,low+height,skin,tone,p.trim,full||!p.shed,!skin.style,lining,depth,street?gable:null,header,laps,water,eaves)
+    fascia(b,rim,low+height,skin,tone,p.trim,full||!p.shed||surveyedRim!=null,!skin.style,lining,depth,street?gable:null,header,laps,water,eaves)
     if(water&&service!==undefined&&!inset&&party==null)
       outlet(b,e,p,grade,low,water,first,service,visible)
   }

@@ -173,7 +173,7 @@ def warm_jamb(reference, source, photos, frames, x, sill, head):
 
 
 def verify_windows(row, source, photos, frames, boxes, registered=False, visible=False,
-                   jamb=None, jamb_channels=None, narrow=False, edge_views=None):
+                   jamb=None, jamb_channels=None, narrow=False, edge_views=None, sill_pane=None):
     """Check both views of the traced frame and each internal bar."""
     if len(set(frames)) < 2 or not boxes:
         raise ValueError('Incomplete window observations')
@@ -293,7 +293,21 @@ def verify_windows(row, source, photos, frames, boxes, registered=False, visible
             if min(b-a) < 7 or max(da*db) >= 0:
                 raise ValueError('The two sides of a post do not agree')
         vertical = grey.transpose(0, 2, 1)
-        for y in [sill, *rails]:
+        if sill_pane is None:
+            edge(vertical, head-sill)
+        else:
+            # A continuous sill can be exposed below only one outer
+            # pane. Require the paired, vertically repeated bays below.
+            if not (registered and visible and len(posts) == 2 and not rails and sill_pane in (0, 2)):
+                raise ValueError('Invalid partial sill')
+            x, z = [left, *posts, right][sill_pane:sill_pane+2]
+            if z-x < max(.45, .20*(right-left)):
+                raise ValueError('Insufficient sill length')
+            start = round(100*(x-left))
+            _, trend = edge(vertical[:, start:round(100*(z-left))+20], head-sill)
+            if min(trend) < 24:
+                raise ValueError('Weak sill above foreground')
+        for y in rails:
             edge(vertical, head-y)
         if side:
             height, span = side
@@ -321,6 +335,27 @@ def verify_windows(row, source, photos, frames, boxes, registered=False, visible
         result.append([round(100*v) for v in (left, right, sill, head)] +
                       [[round(100*v) for v in offsets] for offsets in (posts, rails)])
     return result
+
+
+def aligned_windows(row, source, photos, upper, frames, line, boxes):
+    # A hedge hides part of the lower sill. A second pair of views sees
+    # the end, and must also reproduce the original upper opening.
+    if (not upper or set(line) != {'aligned', 'sill'} or len(boxes) != 1
+            or len(upper[1]) != 1 or len(set(frames)) != 2
+            or len(set(frames) & set(upper[0])) != 1):
+        raise ValueError('Missing upper controls for aligned windows')
+    inset, along = line['aligned']
+    if abs(inset) > 1.6 or abs(along) > 1.6:
+        raise ValueError('Invalid glazing registration')
+    plane_row = [*row[:11], line['aligned']]
+    high, = verify_windows(plane_row, source, photos, frames, upper[1], visible=True)
+    low, = verify_windows(plane_row, source, photos, frames, boxes, registered=True,
+                          visible=True, sill_pane=line['sill'])
+    if (len(high[4]) != 2 or high[5] or high[2] < low[3]+30
+            or max(abs(a-b) for a, b in zip(high[:2]+high[4], low[:2]+low[4])) > 6
+            or abs((high[3]-high[2])-(low[3]-low[2])) > 12):
+        raise ValueError('Unconfirmed common mullions')
+    return [low]
 
 
 def ground_windows(row, source, photos, frames, line, boxes, edge_views=None):
@@ -434,6 +469,63 @@ def window_trim(row, source, photos, frames, samples):
         raise ValueError('Inconsistent joinery across members')
     colour = np.median(values, axis=0).clip(16, 242)
     return int(np.rint(colour) @ [65536, 256, 1])
+
+
+def pale_sash(row, source, photos, samples, windows, lower, interval):
+    """Check two light frame members against a third, all on one measured opening."""
+    frames, boxes = (row[12], interval[1]) if interval else windows
+    if len(boxes) != 1 or len(set(frames)) < 2 or len(boxes[0]) > 6:
+        raise ValueError('Incomplete sash observations')
+    openings = [(row, frames, boxes[0])] * 3
+    if windows and lower:
+        # Both floors use one finish. Check the lower member in the
+        # same pair of views used for that opening.
+        low, views = row, lower[0]
+        if isinstance(lower[1], dict) and 'aligned' in lower[1]:
+            low = [*row[:11], lower[1]['aligned']]
+        elif views != frames or lower[1] is not None:
+            raise ValueError('Incompatible frame observations across floors')
+        unit, = lower[2]
+        openings.append((low, views, unit))
+    if len(samples) != len(openings):
+        raise ValueError('Missing independent frame check')
+    members = set()
+    values = []
+    for (panel, frames, box), (direction, lo, hi) in zip(openings, samples):
+        l, r, a, h, posts, *rest = box
+        rails = rest[0] if rest else []
+        # The sign selects a glass-side control, 11 cm away. Omit the
+        # corners and match every sample to a different physical member.
+        vertical = abs(direction) == 1
+        bars = [l, *posts, r] if vertical else [a, *rails, h]
+        mid = (lo + hi) * .5
+        axis = min(bars, key=lambda t: abs(t-mid))
+        shift = math.copysign(.11, direction)
+        if (abs(direction) not in (1, 2) or not .029 <= hi-lo <= .051
+                or abs(axis-mid) > .071 or (a, vertical, axis) in members
+                or not bars[0] < lo+shift < hi+shift < bars[-1]):
+            raise ValueError('Invalid sash member')
+        members.add((a, vertical, axis))
+
+        def read(delta):
+            x, z = round(lo+delta, 4), round(hi+delta, 4)
+            strip = [x, z, a+.13, h-.13] if vertical else [l+.13, r-.13, x, z]
+            points = plane(panel, [round(t, 4) for t in strip], 100)
+            return np.stack([np.median(view(source['frames'][str(f)], points, photos),
+                                       axis=(0, 1)) for f in frames])
+
+        colours = read(0)
+        contrast = (colours - read(shift)) @ [.299, .587, .114]
+        if np.min(contrast) < 14 or np.ptp(colours, axis=0).max() > 12:
+            raise ValueError('Unconfirmed pale frame or glass contrast')
+        values.append(reflectance(row, source, photos, frames, colours))
+
+    first, second, *checks = values
+    tone = .5 * (first + second)
+    if (np.min(tone) < 150 or np.max(abs(first-second)) > 36
+            or np.max(abs(tone-checks)) > 32):
+        raise ValueError('Inconsistent pale joinery')
+    return int(np.rint(tone.clip(16, 242)) @ [65536, 256, 1])
 
 
 def strip_reader(row, source, photos, frames):
@@ -1083,6 +1175,10 @@ def compile_walls(data, photos):
         colours = {(fid, k): (frames, boxes) for fid, k, frames, boxes in trims}
         if len(colours) != len(trims):
             raise ValueError('Duplicate window trim observations')
+        sashes = source.get('paleSashes', [])
+        pale = {(fid, k): samples for fid, k, *samples in sashes}
+        if len(pale) != len(sashes) or pale.keys() & colours.keys():
+            raise ValueError('Duplicate sash observations')
         returns = source.get('windowReturns', [])
         sides = {(fid, k): (frames, record) for fid, k, frames, record in returns}
         if len(sides) != len(returns):
@@ -1144,7 +1240,9 @@ def compile_walls(data, photos):
                     slots['companion'] = companion
                 if tint:
                     slots['trim'] = window_trim(row, source, photos, *tint)
-                if lower:
+                if lower and isinstance(lower[1], dict) and 'aligned' in lower[1]:
+                    slots['ground'] = aligned_windows(row, source, photos, windows, *lower)
+                elif lower:
                     slots['ground'] = ground_windows(row, source, photos, *lower)
                 if entry:
                     frames, record = entry
@@ -1190,8 +1288,17 @@ def compile_walls(data, photos):
                 if slots or marks[0][1] == 'g':
                     raise ValueError('Window interval overlaps other observations')
                 slots = window_interval(row, source, photos, *interval)
+            samples = pale.pop((row[0], row[5]), None)
+            if samples is not None:
+                if not (windows or interval) or partial or companion or entry:
+                    raise ValueError('Sash outside measured openings')
+                if windows and not lower:
+                    slots = {'upper': slots}
+                if 'shutter' in slots:
+                    raise ValueError('Conflicting shutter finish')
+                slots['trim'] = pale_sash(row, source, photos, samples, windows, lower, interval)
             entries.setdefault(key, []).append((row[6:10], marks, slots))
-        if paired or traced or ground or doors or colours or sides or fronts or setbacks or intervals:
+        if pale or paired or traced or ground or doors or colours or sides or fronts or setbacks or intervals:
             raise ValueError('Opening without a measured wall')
     return entries
 

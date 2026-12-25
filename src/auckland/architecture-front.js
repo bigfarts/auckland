@@ -33,7 +33,7 @@ import {registeredElevation,screenedPanel} from './architecture-band-plan.js'
 import {tracedEntries} from './architecture-band-entries.js'
 import {addressRow} from './architecture-rowhouses.js'
 import {hasEntry} from './architecture-entrances.js'
-import {measuredSides,sampledTones} from './architecture-street-cladding.js'
+import {measuredSides,sampledTones,windowBlocksEntry} from './architecture-street-cladding.js'
 
 const indices=new WeakMap()
 export function *addresses(region,x,z,r){
@@ -306,8 +306,16 @@ export function frontage(b,m,lines=undefined){
   if(result.garage&&m.r[6]===9)yardOpening(region,m,result,lines)
   else if(result.garage)gardenEntry(region,m,result,lines)
   if(result.garage||m.r[6]===1)padOpening(region,m,result,lines)
-  if(result.garage?.inferred&&!result.court&&!result.slab&&screenedPanel(m,result.front))
-    result.garage=null
+  if(result.garage?.inferred&&!result.court&&!result.slab){
+    // A stamped ground-floor light rules out an inferred door and
+    // apron at the same opening. Preserve every measured access.
+    const {front,garage}=result
+    const sides=measuredSides(m)
+    if(sides&&windowBlocksEntry(sides,front,garage.t,garage.w)){
+      result.garage=null
+      result.gardenFront=true
+    }else if(screenedPanel(m,front))result.garage=null
+  }
   if(m.r[6]===1)courtStair(region,m,result,lines)
   laneEntry(region,m,result,lines,a)
   cache.set(m.id,result)

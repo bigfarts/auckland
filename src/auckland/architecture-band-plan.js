@@ -1,5 +1,6 @@
 // Geometry and wall observations are joined by survey ID and exact plan.
 // A sheet can acquire newer surveys independently of its skyline packet.
+import {garageProjection} from './architecture-garage-returns.js'
 import {rememberFinish} from './architecture-placement.js'
 import {storeySurvey,applyStoreys} from './architecture-stepped-plan.js'
 import {foldedCourts} from './architecture-rebuilt-data.js'
@@ -44,6 +45,7 @@ export function screenedPanel(m,e){
     volumeSurvey(m.r)
 }
 export function surveyedProjection(r){
+  if(r[6]===9)return garageProjection(r)
   const q=outlines.get(r[0])
   if(q&&r[3]===q.r[3]&&r[4]===q.r[4]&&r[6]===1&&r[7]===q.r[7]&&r[8]===q.r[8]&&
      !r[10]?.length&&r[12]?.length===6&&q.r[12].every((n,k)=>n===r[12][k])&&

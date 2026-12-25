@@ -30,34 +30,64 @@ intermediate file is only for offline checks.
 WORK=screens/check-verges
 mkdir -p "$WORK"
 python3 scripts/auckland/pulse-verges.py "$WORK/peaks.json" \
+  "$WORK/AZ31_1736.laz" \
   "$WORK/AZ31_4936.laz" \
   "$WORK/AZ31_4941.laz" \
+  "$WORK/AZ31_4942.laz" \
   "$WORK/AZ31_5033.laz" \
   "$WORK/BA31_2734.laz" \
   "$WORK/BA31_2735.laz" \
   "$WORK/BA31_2832.laz" \
   "$WORK/BA31_3232.laz" \
+  "$WORK/BA31_3250.laz" \
+  "$WORK/BA31_3525.laz" \
   "$WORK/BA31_3533.laz" \
+  "$WORK/BA31_3548.laz" \
   "$WORK/BA31_3631.laz" \
   "$WORK/BA31_3632.laz" \
   "$WORK/BA31_3649.laz" \
+  "$WORK/BA31_3722.laz" \
+  "$WORK/BA31_3742.laz" \
   "$WORK/BA31_3750.laz" \
+  "$WORK/BA31_3849.laz" \
   "$WORK/BA31_3921.laz" \
+  "$WORK/BA31_4125.laz" \
+  "$WORK/BA31_4128.laz" \
   "$WORK/BA31_4237.laz" \
   "$WORK/BA31_4238.laz" \
+  "$WORK/BA31_4343.laz" \
+  "$WORK/BA31_4428.laz" \
   "$WORK/BA31_4536.laz" \
+  "$WORK/BA31_4646.laz" \
   "$WORK/BA32_2202.laz" \
+  "$WORK/BA32_2705.laz" \
   "$WORK/BA32_4218.laz" \
+  "$WORK/BA32_4221.laz" \
+  "$WORK/BA32_4248.laz" \
+  "$WORK/BA32_4249.laz" \
+  "$WORK/BA32_4330.laz" \
   "$WORK/BA32_4335.laz" \
   "$WORK/BA32_4336.laz" \
+  "$WORK/BA32_4510.laz" \
+  "$WORK/BA32_4532.laz" \
+  "$WORK/BA32_4610.laz" \
   "$WORK/BA32_4706.laz" \
+  "$WORK/BB31_3442.laz" \
+  "$WORK/BB31_4945.laz" \
+  "$WORK/BB31_4947.laz" \
+  "$WORK/BB32_0408.laz" \
   "$WORK/BB32_0531.laz" \
+  "$WORK/BB32_0615.laz" \
+  "$WORK/BB32_0625.laz" \
+  "$WORK/BB32_0627.laz" \
   "$WORK/BB32_0630.laz" \
   "$WORK/BB32_0631.laz" \
   "$WORK/BB32_0632.laz" \
   "$WORK/BB32_0633.laz" \
   "$WORK/BB32_0829.laz" \
+  "$WORK/BB32_1127.laz" \
   "$WORK/BB32_1527.laz" \
+  "$WORK/BB32_2036.laz" \
   "$WORK/BB32_2231.laz"
 node scripts/auckland/pulse-verges.mjs "$WORK/peaks.json" "$WORK/plants.js"
 cmp "$WORK/plants.js" src/auckland/vegetation-verge-pulses.js
@@ -95,22 +125,32 @@ Trees remain subject to the ordinary size and distance cutoffs.
 
 The number of accepted trees follows each source tile in parentheses.
 
-AZ31_4936 (16), AZ31_4941 (5), AZ31_5033 (14), BA31_2734 (6),
-BA31_2735 (4), BA31_2832 (0), BA31_3232 (0), BA31_3533 (2),
-BA31_3631 (0), BA31_3632 (0), BA31_3649 (3), BA31_3750 (8),
-BA31_3921 (0), BA31_4237 (2), BA31_4238 (1), BA31_4536 (7),
-BA32_2202 (0), BA32_4218 (24), BA32_4335 (0), BA32_4336 (0),
-BA32_4706 (10), BB32_0531 (12), BB32_0630 (35), BB32_0631 (32),
-BB32_0632 (9), BB32_0633 (4), BB32_0829 (0), BB32_1527 (1),
-BB32_2231 (4).
+AZ31_1736 (0), AZ31_4936 (16), AZ31_4941 (5), AZ31_4942 (7),
+AZ31_5033 (14), BA31_2734 (6), BA31_2735 (4), BA31_2832 (0),
+BA31_3232 (0), BA31_3250 (5), BA31_3525 (0), BA31_3533 (2),
+BA31_3548 (7), BA31_3631 (0), BA31_3632 (0), BA31_3649 (3),
+BA31_3722 (6), BA31_3742 (9), BA31_3750 (8), BA31_3849 (32),
+BA31_3921 (0), BA31_4125 (1), BA31_4128 (0), BA31_4237 (2),
+BA31_4238 (1), BA31_4343 (15), BA31_4428 (4), BA31_4536 (7),
+BA31_4646 (0), BA32_2202 (0), BA32_2705 (2), BA32_4218 (24),
+BA32_4221 (11), BA32_4248 (3), BA32_4249 (9), BA32_4330 (5),
+BA32_4335 (0), BA32_4336 (0), BA32_4510 (3), BA32_4532 (0),
+BA32_4610 (4), BA32_4706 (10), BB31_3442 (18), BB31_4945 (1),
+BB31_4947 (3), BB32_0408 (2), BB32_0531 (12), BB32_0615 (3),
+BB32_0625 (0), BB32_0627 (3), BB32_0630 (35), BB32_0631 (32),
+BB32_0632 (9), BB32_0633 (4), BB32_0829 (0), BB32_1127 (0),
+BB32_1527 (1), BB32_2036 (0), BB32_2231 (4).
 
-Of 1,384 isolated laser and aerial candidates, 515 fall within
-the roadside test strip. 236 coincide with previously resolved trees.
-The final set adds 199 trees on 113 road segments. Their high cores
-contain 13,520 classified first returns in total. The walk check samples
-11,542 positions, with a maximum rise of 0.014 m. These tests cover
-the footpath around each accepted tree. They do not establish an exact
-stem diameter or eliminate uncertainty in the public right of way.
+Of 2,879 isolated laser and aerial candidates, 923 fall within
+the roadside test strip. 463 coincide with previously resolved trees.
+The final set adds 352 trees on 193 road segments. Their high cores
+contain 23,845 classified first returns in total. The walk check samples
+20,416 positions, with a maximum rise of 0.024 m. These tests cover
+the footpath around each accepted tree. Measured from each fitted
+trunk centre, the nearest planned pedestrian approach edge is at least
+88 cm away. The nearest driveway edge is at least 23 cm away even
+when extending the widest mouth back to the house. These distances
+do not establish exact stem diameters or public boundaries.
 
 ## Flat Bush
 

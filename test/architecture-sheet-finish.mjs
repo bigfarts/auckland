@@ -4,7 +4,10 @@ import {finishSources} from './wgsl-finish.mjs'
 
 for(const {fragment} of finishSources('NZ long-run')){
   assert.match(fragment,/phase = fragmentIn\.vNormalMapUv\.x \* 61f/)
-  assert.match(fragment,/crestPhase = select\(phase - 0\.0217f, phase, folded\)/)
+  assert.match(fragment,/crestPhase = select\(phase \+ shift\.x \* \(61f \/ 4\.65f\) - 0\.0217f, phase, folded\)/)
+  assert.match(fragment,/let atRoof = vec2f\(panelX, fragmentIn\.pitchCoords\.w \+ shift\.y\)/)
+  assert.match(fragment,/textureSample\(mapMap, mapSampler, fragmentIn\.vMapUv \+ offset\)/)
+  assert.match(fragment,/normalMapSampler, fragmentIn\.vNormalMapUv \+ offset\)/)
   assert.match(fragment,/panelX = crestPhase \* select\(0\.762f \/ 10f, 0\.762f \/ 4f, wide\)/)
   assert.match(fragment,/sheetJoin\(q\.x \/ spacing \+ 0\.041f, 0\.082f/)
   assert.match(fragment,/let mixedSlope = foldSlope \/ mix\(sqrt\(1f \+ 1\.45f \* 1\.45f\), 1f, coverage\)/)

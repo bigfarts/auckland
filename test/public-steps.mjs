@@ -87,7 +87,7 @@ walk(775440809,routes)
 for(const [t,v,from]of [[2,-2.272,-1.8],[2,-4.993,-4.49],[2,.432,-.03]]){
   const [u,w]=toVilla(...pt(t,from))
   eye.x=u;eye.z=w
-  assert(app.blocked(...toVilla(...pt(t,v))))
+  assert(app.blocked(...toVilla(...pt(t,v)).slice(0,2)))
 }
 for(const size of [60,120]){
   const b=block(x,z,size)
@@ -156,7 +156,7 @@ for(const [key,rows] of Object.entries(profiles))for(const [id,stamp,start,run,n
     for(const side of [-1,1])if(hand&(side<0?1:2)){
       const [u,w]=toVilla(...pt(l*.5,0))
       eye.x=u;eye.z=w
-      assert(app.blocked(...toVilla(...pt(l*.5,side*(way[2]*.005-.087)))),id)
+      assert(app.blocked(...toVilla(...pt(l*.5,side*(way[2]*.005-.087))).slice(0,2)),id)
     }
   }
 }

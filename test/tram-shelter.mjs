@@ -156,11 +156,11 @@ for(const d of [-.87,-.28,0,.28,.87])walk([[d,4.61],[d,.75]])
 for(const s of [-1,1]){
   for(const d of [-.145,0,.145])walk([[5.65*s,4.36],[5.65*s,1.653+d],[5.142*s,1.653+d]])
   for(const [u,v] of [[1.743,2.388],[3.204,1.22],[4.572,1.63]])
-    assert(walker.blocked(...toVilla(...pt(s*u,v))))
+    assert(walker.blocked(...toVilla(...pt(s*u,v)).slice(0,2)))
 }
 assert(rise<.164,'Largest step '+rise)
-for(const wall of walls)for(const [u,v] of wall)assert(walker.blocked(...toVilla(...pt(u,v))))
-assert(walker.blocked(...toVilla(...pt(0,.057))))
+for(const wall of walls)for(const [u,v] of wall)assert(walker.blocked(...toVilla(...pt(u,v)).slice(0,2)))
+assert(walker.blocked(...toVilla(...pt(0,.057)).slice(0,2)))
 
 // Keep the independent Domain range on the same historical page.
 const file=new URL('../Auckland-data/outlook/1_0.js',import.meta.url)

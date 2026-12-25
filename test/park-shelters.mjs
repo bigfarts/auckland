@@ -133,7 +133,7 @@ for(const delta of [-.15,0,.15]){
   for(const u of [0,7.46,12.32])walk([[u+delta,1.68],[u+delta,-1.68]])
 }
 assert(rise<.17)
-for(const [u,v] of [...posts,...s.beds])assert(walker.blocked(...toVilla(...pt(u,v))),'Post or foliage '+[u,v])
+for(const [u,v] of [...posts,...s.beds])assert(walker.blocked(...toVilla(...pt(u,v)).slice(0,2)),'Post or foliage '+[u,v])
 
 const {i,j}=m.s
 const file=new URL('../Auckland-data/outlook/'+i+'_'+j+'.js',import.meta.url)

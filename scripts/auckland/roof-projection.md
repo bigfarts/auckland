@@ -77,6 +77,49 @@ Higher variation indicates stronger crest highlights and shading.
 | Buttle Street (3953724), grazing | 201.1 → 201.4 | 24.1 → 24.1 |
 | Derrimore Heights (4142982) | 106.5 → 106.4 | 16.7 → 31.5 |
 
+## Corrugation viewed from an angle
+
+The measured tangent wave above gives first and third cosine coefficients
+of about 9.04 mm and −0.29 mm after scaling to a 17.5 mm depth. For angle
+`a` around a period, use `9.038 cos(a) − 0.288 cos(3a)` mm. At a matched
+physical repeat, intersect the view ray with this profile using two Newton
+steps. Move the scanned pigment, tangent normals, fasteners and overlaps
+together. The original shift of 0.0217 periods locates the crest. When the
+projected transverse slope approaches self-occlusion the correction fades
+back to the original filtered material. Along each groove, cap the eye
+slope at four to limit unstable displacements close to the skyline.
+
+The next wave can block direct sunlight. Measure the height between
+the light tangent and the current point and smooth the shadow boundary
+over the pixel. One diffuse reflection from the opposite side also
+replaces part of the sky visible inside the trough. The shader uses
+four harmonics for this angular response. To reproduce the coefficients,
+divide one period into 1,024 parallel strips. For a strip with surface
+slope `m`, let its upward unit normal be proportional to `(−m, 1)`.
+Between strips separated by distance `r`, integrate the product of their
+two positive incidence cosines times the emitting strip's length divided
+by `2r`. Reject occluded pairs by tracking the largest rise divided by
+horizontal run seen so far in either direction. Project the visible
+fractions onto cosine harmonics. Repeat with the incoming normal and
+tangential components to obtain the two scattering curves. Limit the
+tangential response at 1.85 times the normal component and fade it as
+the opposite bank enters shade. The test implements an independent
+discrete integral at a different resolution.
+
+The [WebGPU comparison](../../test/roof-projection.mjs) covers 8,192
+positions and angles. Against a bisected ray, peak discrepancies were
+0.009 mm across and 0.037 mm along the sheet. A 2,048-step shadow
+reference differed by less than 0.00001 in visibility. The average
+absolute difference in reflected sunlight against the
+[strip integration](../../test/iron-strips.mjs) was 0.0012 of unit
+incident light. These figures check the numerical approximation of
+a standard section. Individual sheet depths, paint and corrugation
+damage cannot be resolved from the aerial photos.
+
+This is a local material effect. It keeps the building's silhouette,
+walkable geometry and the separate wide folded sheets unchanged. No
+additional images, samplers or shadow maps are needed.
+
 ## Hip and ridge sockets
 
 The detailed concrete shell overlaps its neighbour by 17 mm but has

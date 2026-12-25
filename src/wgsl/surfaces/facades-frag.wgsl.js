@@ -298,17 +298,86 @@ export const corrugateAxis=`
 // gives 18.83 mm of relief. A common NZ profile is 17.5 mm deep.
 // getTangentFrame gives its two axes a shared scale, so the tile
 // aspect and normalScale otherwise reduce this to about 8.9 mm.
-fn corrugateAxis(tangent: vec3f, axis: vec3f, scale: f32, wave: vec2f, across: vec2f,
-                 span: f32, eye: f32, cosine: f32) -> vec3f {
+// Integrating the mean slope of the 61-wave scan gives 9.039 mm at
+// its first harmonic and -0.288 mm at the third, after normalising
+// peak-to-trough depth to 17.5 mm. Use cos(3a) = 4c^3 - 3c to recover
+// height from the phase relative to the measured crest.
+fn ironHeight(c: f32) -> f32 {
+    return c * (0.009902f - 0.001152f * c * c);
+}
+fn ironRay(phase: f32, look: vec2f, weight: f32) -> vec2f {
+    if (weight <= 0f) { return vec2f(0f); }
+    let pitch = 4.65f / 61f;
+    let origin = fract(phase - 0.0217f);
+    let ratio = weight * look.x / pitch;
+    // Intersect the camera ray with the periodic sheet. The transverse
+    // fade keeps the mapping monotone before one crest occludes another.
+    var delta = 0f;
+    for (var k = 0; k < 2; k++) {
+        let angle = 6.2831853f * (origin + delta);
+        let c = cos(angle);
+        let slope = -6.2831853f * sin(angle) * (0.009902f - 0.003456f * c * c);
+        delta -= (delta - ratio * ironHeight(c)) / (1f - ratio * slope);
+    }
+    // Near the skyline limit the displacement along the ridge valleys.
+    let drift = clamp(look.y, -4f, 4f);
+    let rise = ironHeight(cos(6.2831853f * (origin + delta)));
+    return vec2f(look.x, drift) * (weight * rise);
+}
+// The nearest high point seen from the Sun bounds the shadow from
+// every later wave. Find where the light is tangent to the rising face,
+// then intersect that line with the actual surface under this pixel.
+fn ironShade(phase: f32, sun: vec2f, span: f32) -> f32 {
+    let pitch = 4.65f / 61f;
+    let altitude = sun.y / max(0.00001f, abs(sun.x));
+    if (altitude <= 0f) { return 0f; }
+    if (altitude >= 0.8163f) { return 1f; }
+    let rise = altitude * pitch;
+    let slope = rise / 6.2831853f;
+    // If s is minus sine of the angle, h' is proportional to
+    // s*(0.006446 + 0.003456*s^2) on the face meeting the crest.
+    var s = min(1f, slope / 0.006446f);
+    for (var k = 0; k < 3; k++) {
+        let u = s * s * 0.003456f;
+        s -= (s * (0.006446f + u) - slope) / (0.006446f + 3f * u);
+    }
+    let origin = fract(phase * sign(sun.x));
+    let reach = fract(-asin(min(1f, s)) / 6.2831853f - origin);
+    let crest = ironHeight(sqrt(max(0f, 1f - s * s)));
+    let blocker = crest - ironHeight(cos(6.2831853f * origin)) - reach * rise;
+    // Smooth the edge over a pixel and the angular width of the Sun.
+    let edge = 0.00021f + 0.025f * span;
+    return 1f - smoothstep(0f, 2f * edge, blocker);
+}
+// Diffuse exchange across a trough. The first four harmonics of the
+// measured section approximate the fraction of sky replaced by metal,
+// and the fraction of sunlight returned by the opposite bank. Limit
+// the low-angle component once the next crest shades that bank.
+fn ironExchange(phase: f32, light: vec2f) -> vec2f {
+    let angle = fract(phase) * 6.2831853f;
+    let c = cos(angle);
+    let s = sin(angle);
+    let c2 = 2f * c * c - 1f;
+    let t = 2f * c * s;
+    let waves = vec4f(c, c2, 2f * c * c2 - c, 2f * c2 * c2 - 1f);
+    let sideways = vec4f(s, t, 2f * c * t - s, 2f * c2 * t);
+    let covered = 0.108837f + dot(waves, vec4f(-0.064245f, -0.054353f, 0.004789f, 0.004369f));
+    let high = 0.0935f + dot(waves, vec4f(-0.0551f, -0.0478f, 0.0053f, 0.0039f));
+    let side = dot(sideways, vec4f(-0.0656f, 0.0139f, 0.0060f, 0.0022f));
+    let lift = max(0f, light.y);
+    let across = clamp(light.x, -1.85f * lift, 1.85f * lift);
+    let low = smoothstep(0f, 0.245f, lift / max(0.001f, abs(light.x)));
+    return max(vec2f(0f), vec2f(covered, low * (lift * high + across * side)));
+}
+fn ironWeight(wave: vec2f, across: vec2f, span: f32, slope: f32) -> f32 {
     let pitch = abs(dot(across, wave)) / max(1e-10f, dot(wave, wave));
     let metric = 1f - smoothstep(0.002f, 0.006f, abs(pitch - 4.65f/61f));
-    // Retain the existing mip response for small waves or a view
-    // across the sheet low enough that one crest hides another.
-    let slope = abs(eye) / max(0.0001f, cosine);
-    let visible = (1f - smoothstep(0.7f, 1.25f, slope))
+    return metric * (1f - smoothstep(0.7f, 1.25f, abs(slope)))
         * (1f - smoothstep(0.09f, 0.32f, span));
+}
+fn corrugateAxis(tangent: vec3f, axis: vec3f, scale: f32, weight: f32) -> vec3f {
     let depth = 17.5f / 18.83f / max(scale, 0.01f);
-    return mix(tangent, axis * depth, metric * visible);
+    return mix(tangent, axis * depth, weight);
 }
 `
 
@@ -322,8 +391,6 @@ ${Shading.clearcoat}
     var diffuseColor = vec4f(scene.diffuse, scene.opacity);
     var reflectedLight: ReflectedLight;
     let totalEmissiveRadiance = scene.emissive;
-    let sampledDiffuseColor = textureSample(mapMap, mapSampler, fragmentIn.vMapUv);
-    diffuseColor *= sampledDiffuseColor;
     // Use a nominal NZ five-rib cross-section only when the optical
     // spacing agrees to within 5%. Four repeats make one sheet cover.
     let ribMM = fragmentIn.vColor.w;
@@ -334,9 +401,35 @@ ${Shading.clearcoat}
     let wave = vec2f(dpdx(phase), dpdy(phase));
     let span = max(0.0001f, abs(wave.x) + abs(wave.y));
     let wide = ribMM > 0f;
+    let faceDirection = select(-1f, 1f, fragmentIn.frontFacing);
+    var normal = normalize(fragmentIn.vNormal);
+    normal *= faceDirection;
+    var tbn = getTangentFrame(-fragmentIn.vViewPosition, normal, fragmentIn.vNormalMapUv);
+    tbn[0] *= faceDirection;
+    tbn[1] *= faceDirection;
+    let nonPerturbedNormal = normal;
+    let viewDX = dpdx(fragmentIn.vViewPosition);
+    let viewDY = dpdy(fragmentIn.vViewPosition);
+    var weight = 0f;
+    var shift = vec2f(0f);
+    var axis = vec3f(0f);
+    if (!wide && span < 0.32f) {
+        let across = tbn[0] * inverseSqrt(max(1e-8f, dot(tbn[0], tbn[0])));
+        let delta = vec2f(dot(viewDX, across), dot(viewDY, across));
+        let along = tbn[1] * inverseSqrt(max(1e-8f, dot(tbn[1], tbn[1])));
+        let eye = fragmentIn.vViewPosition;
+        let look = vec2f(dot(eye, across), dot(eye, along)) / max(0.0001f, dot(eye, normal));
+        weight = ironWeight(wave, delta, span, look.x);
+        axis = across;
+        shift = ironRay(phase, look, weight);
+        tbn[0] = corrugateAxis(tbn[0], across, scene.normalScale.x, weight);
+    }
+    let offset = shift / vec2f(4.65f, 2.7f);
+    let sampledDiffuseColor = textureSample(mapMap, mapSampler, fragmentIn.vMapUv + offset);
+    diffuseColor *= sampledDiffuseColor;
     // The scan normal crosses zero 0.0217 cycles after the nominal
     // crest. A folded profile has its own analytic crest at phase zero.
-    let crestPhase = select(phase - 0.0217f, phase, folded);
+    let crestPhase = select(phase + shift.x * (61f / 4.65f) - 0.0217f, phase, folded);
     let panelX = crestPhase * select(0.762f / 10f, 0.762f / 4f, wide);
     if (folded) {
         // Reduce the corrugated scan's first colour harmonic on a flat
@@ -346,29 +439,14 @@ ${Shading.clearcoat}
         let resolved = 1f - smoothstep(0f, 1.08f, span);
         diffuseColor = vec4f(diffuseColor.xyz / (vec3f(1f) + 0.72f * resolved * ridgeTint), diffuseColor.w);
     }
-    let atRoof = vec2f(panelX, fragmentIn.pitchCoords.w);
+    let atRoof = vec2f(panelX, fragmentIn.pitchCoords.w + shift.y);
     let heightM = scene.cameraPosition.y - (viewToWorldRotation() * fragmentIn.vViewPosition).y;
     let roofFinishResult = roofFinish(fragmentIn.vColor.xyz, heightM, fragmentIn.pitchCoords.xy, atRoof,
         false, wide);
     diffuseColor = vec4f(diffuseColor.xyz * roofFinishResult.rgb, diffuseColor.w);
     let roughnessFactor = mix(scene.roughness, 0.877, roofFinishResult.a);
     let metalnessFactor = scene.metalness * (1.0 - roofFinishResult.a);
-    let faceDirection = select(-1f, 1f, fragmentIn.frontFacing);
-    var normal = normalize(fragmentIn.vNormal);
-    normal *= faceDirection;
-    var tbn = getTangentFrame(-fragmentIn.vViewPosition, normal, fragmentIn.vNormalMapUv);
-    tbn[0] *= faceDirection;
-    tbn[1] *= faceDirection;
-    let nonPerturbedNormal = normal;
-    var mapN = textureSample(normalMapTexture, normalMapSampler, fragmentIn.vNormalMapUv).xyz * 2f - vec3(1f);
-    let viewDX = dpdx(fragmentIn.vViewPosition);
-    let viewDY = dpdy(fragmentIn.vViewPosition);
-    if (!wide && span < 0.32f) {
-        let across = tbn[0] * inverseSqrt(max(1e-8f, dot(tbn[0], tbn[0])));
-        let delta = vec2f(dot(viewDX, across), dot(viewDY, across));
-        tbn[0] = corrugateAxis(tbn[0], across, scene.normalScale.x, wave, delta, span,
-            dot(fragmentIn.vViewPosition, across), dot(fragmentIn.vViewPosition, normal));
-    }
+    var mapN = textureSample(normalMapTexture, normalMapSampler, fragmentIn.vNormalMapUv + offset).xyz * 2f - vec3(1f);
     mapN = vec3f(mapN.xy * scene.normalScale, mapN.z);
     normal = normalize(tbn * mapN);
     if (folded) {
@@ -387,9 +465,25 @@ ${Shading.safeNormalLawn}
 ${Shading.eyeDirection}
 ${Shading.dotNVmsBlock}
 ${Shading.directionalSun}
+    let incoming = directLight.color;
+    var exchange = vec2f(0f);
+    if (weight > 0f) {
+        let sun = vec2f(dot(directLight.direction, axis), dot(directLight.direction, nonPerturbedNormal));
+        exchange = weight * ironExchange(crestPhase, sun);
+        directLight.color *= mix(1f, ironShade(crestPhase, sun, span), weight);
+    }
     RE_Direct_Physical(directLight, geometryNormal, geometryViewDir, material, &reflectedLight);
 ${Shading.physicalSky}
 ${Shading.localIrradianceRoad}
+    if (exchange.x > 0f) {
+        // At this scale the adjacent paint sees most of the same sky
+        // and the same district shadows. Bounce sunlight once, losing
+        // the non-reflected portion at each encounter with the enamel.
+        let rho = clamp(material.diffuseContribution * (vec3f(1f) - material.specularColor),
+                        vec3f(0f), vec3f(0.93f));
+        reflectedLight.indirectDiffuse *= vec3f(1f) - exchange.x * (vec3f(1f) - 0.85f * rho);
+        reflectedLight.indirectDiffuse += incoming * exchange.y * rho * BRDF_Lambert(rho);
+    }
 ${Shading.distanceFade}
     let totalDiffuse = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
     let totalSpecular = reflectedLight.directSpecular + reflectedLight.indirectSpecular;
