@@ -1,6 +1,7 @@
 // Rasterise the survey to Albedo+opacity cells in WASM memory. Heights
 // are NZVD metres. Grid columns are x+z*n; the vertical stride is n*n.
 import {courtSurfaces} from './architecture-court-roofs.js'
+import {airlink} from './architecture-airlink-plan.js'
 import {surveyRoof} from './architecture-roof-survey.js'
 import {appearanceFor} from './architecture-appearance.js'
 import {surveyTone} from './architecture-colour.js'
@@ -151,6 +152,11 @@ export function lightGrid(region,grid,options,wide,centre,day=46){
       }
     }
     const volumes=airportVolumes(fid)??landingVolumes(fid)??campusVolumes(fid)
+    const link=kind===11&&airlink(r)
+    if(link){
+      polygon(s.x,s.z,.1,[path],block(id(link.soffit),id(link.top)))
+      continue
+    }
     if(volumes){
       for(const v of volumes){
         if(v.east<x0||v.south<z0||v.x>x0+span||v.z>z0+span)continue

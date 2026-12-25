@@ -9,6 +9,7 @@ import {rowRanges} from './architecture-row-pitch-data.js'
 import {ringSpans} from './architecture-ring-data.js'
 import {bandSpans} from './architecture-band-index.js'
 import {pavilionRanges} from './architecture-pavilion-plan.js'
+import {airlinkRanges} from './architecture-airlink-plan.js'
 import {shedSpans} from './coastal-boatshed-plan.js'
 import {groundRanges} from './architecture-ground-data.js'
 import {plazaRanges} from './architecture-plaza-data.js'
@@ -65,7 +66,8 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const rows=applyRanges(rowRanges[i+'_'+j],i,j,p,n,size,sheds,true)
   const warehouses=applyRanges(warehouseRanges[i+'_'+j],i,j,p,n,size,rows,true)
   const shops=applyRanges(shopSpans[i+'_'+j],i,j,p,n,size,warehouses,true)
-  return passageOutlook(i,j,p,n,size,shops)
+  const links=applyRanges(airlinkRanges(i,j),i,j,p,n,size,shops,true)
+  return passageOutlook(i,j,p,n,size,links)
 }
 
 function applyRanges(page,i,j,p,n,size,prior,preserve=false){

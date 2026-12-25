@@ -1,5 +1,5 @@
 {
-  "bytes": 13423537,
+  "bytes": 13423540,
   "groups": 215,
   "interior": 132540981,
   "landmarks": 83,
@@ -20,8 +20,8 @@
   "plans": 728666,
   "readings": 710565,
   "roofs": {
-    "fitted": 458222,
-    "modelled": 259671,
+    "fitted": 458227,
+    "modelled": 259666,
     "stepped": 10773
   },
   "sheets": 4223,

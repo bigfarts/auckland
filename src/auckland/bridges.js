@@ -35,6 +35,7 @@ import {upperBridge} from './architecture-waikohanga-plan.js'
 import {flatsBridge} from './architecture-waikohanga.js'
 import {officeBridge} from './architecture-link-office-plan.js'
 import {officeDeck} from './architecture-link-bridge.js'
+import {fitGallery,galleryAt} from './architecture-airlink-plan.js'
 const hash=(i,j)=>i*32768+j
 const tile=(x,z)=>hash(Math.floor(x/60),Math.floor(z/60))
 
@@ -114,6 +115,7 @@ export class Bridges{
         pembridgeLink(route,points)
         upperBridge(route,points)
         officeBridge(route,points)
+        fitGallery(route,points)
         if(route.grafton)this.grafton=true
         if(id===291855485)cookBridge(route,points)
         if(symondsWay(id))route.symonds=true
@@ -193,6 +195,11 @@ export class Bridges{
       const {a,b,tx,tz,d,route}=s
       if(preferred&&route.id!==preferred.id&&!(route.name&&route.name===preferred.name&&route.k<10))continue
       if(route.symonds||route.gully||route.estuary||route.pakuranga)continue
+      if(route.gallery){
+        const deck=galleryAt(s,x,z,ground,prior,ceiling)
+        if(deck)return deck
+        continue
+      }
       if(route.wellesley||route.taurarua){
         const deck=route.taurarua?tauraruaAt(s,x,z,prior,margin):footbridgeAt(s,x,z,prior,margin)
         if(deck&&(!interval||deck.height>=ground&&deck.height<=ceiling)&&(!best||!best.walk||prior==null&&deck.height>best.height||
@@ -257,7 +264,7 @@ export function bridgeMeshes(b){
   if(list)for(const segment of list){
     const {a,b:end,d,x,z,route}=segment
     const {k,half,lanes,flags,ramp}=route
-    if(route.grafton)continue
+    if(route.grafton||route.gallery)continue
     if(route.entry&&(entranceDeck(b,segment)||flatsBridge(b,segment)||officeDeck(b,segment)))continue
     if(route.graftonLink){graftonApron(b,segment);continue}
     if(route.id===8371382){karangahape(b,segment);continue}

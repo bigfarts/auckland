@@ -1,4 +1,5 @@
 import {landmark} from './architecture-landmarks.js'
+import {airlinkShell} from './architecture-airlink.js'
 import {domainCourt,summitBase} from './memorial-outlook.js'
 import {savageMemorial,oldSavage} from './savage-memorial.js'
 // Triangulation and height intervals use the same NZTM rings as the
@@ -225,6 +226,7 @@ function building(b,s,r){
   const tint=appearanceFor(id)?.roof??surveyTone(r,s,true)??swatch
   const m={...pathBounds(path,.1,s.x,s.z),id,r,s}
   b.cell(m.x,m.z)
+  if(k===11&&airlinkShell(b,r,corners(path,s)))return
   if(savageMemorial(b,id)||pembridgeHouse(b,id)||waikohanga(b,id)||atkinCorner(b,id)||fickling(b,id))return
   if(completedCampbell(r))return campbellOutlook(b)
   const under=bridgeClearances.get(id)

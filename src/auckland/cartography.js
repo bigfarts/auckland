@@ -1,4 +1,5 @@
 import {clamp,pathBounds} from './world.js'
+import {airlink} from './architecture-airlink-plan.js'
 import {atPort,portChart} from './quay-profile.js'
 import {railwayLines} from './rail-map.js'
 import {memorialPlaces} from './memorial-places.js'
@@ -407,7 +408,7 @@ export function drawMap(canvas,map,options){
     ctx.fill()
     ctx.beginPath()
     for(const m of world.houses(x,z,size,true)){
-      if(m.r[6]===11||m.r[6]===13||m.d<z-rz||m.b>z+rz||m.a>x+rx||m.c<x-rx)continue
+      if(m.r[6]===11&&!airlink(m.r)||m.r[6]===13||m.d<z-rz||m.b>z+rz||m.a>x+rx||m.c<x-rx)continue
       line(ctx,m.r[1],true,m.s.x,m.s.z,.1)
       for(const cutout of m.r[11]||[])line(ctx,cutout,true,m.s.x,m.s.z,.1)
     }

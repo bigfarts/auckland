@@ -30,7 +30,7 @@ export function seats(owners){
     joints.set(k,{s,p,sign})
   }
   for(const list of owners.values())for(const s of list){
-    if(s.route.pakuranga||s.route.taurarua)continue
+    if(s.route.pakuranga||s.route.taurarua||s.route.gallery)continue
     if(s.start)end(s,s.a,-1)
     if(s.end)end(s,s.b,1)
   }
