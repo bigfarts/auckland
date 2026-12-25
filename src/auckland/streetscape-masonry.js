@@ -85,12 +85,13 @@ function headers(b,a,c,y,col,key){
 function ironwork(b,a,c,y,h,s){
   const len=c-a
   if(len<.079)return
-  const col=iron[s.key%iron.length]
+  const panel=s.boards?.screen
+  const col=panel?.colour??iron[s.key%iron.length]
   const traditional=s.legacy&&(s.key&8)
   const top=y+h-.03
   const cross=traditional?top-.102:top
   const low=y+.067
-  const n=Math.max(1,Math.round(len/.121))
+  const n=Math.max(1,Math.round(len/(panel?.pitch??.121)))
   b.box((a+c)*.5,low,0,len,.026,.038,col,'metal')
   b.box((a+c)*.5,cross,0,len,.041,.043,col,'metal')
   if(traditional&&!b.level)b.box((a+c)*.5,cross-.088,0,len,.019,.036,col,'metal')
@@ -212,7 +213,7 @@ export function gardenWall(b,e,lo,hi,s,join,scoria){
         b.box(m,(l+lower)*.5,0,len,l-lower,w+.021,shade(col,.824),'plaster',.429)
       }
     }
-    if(screen)screenPanel(b,l,r,shoulder,rail,0,screen)
+    if(screen&&!screen.bars)screenPanel(b,l,r,shoulder,rail,0,screen)
     else if(rail)ironwork(b,l-.006,r+.006,shoulder,rail,s)
   }
   for(let i=0;i<=n;i++){

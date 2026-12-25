@@ -13,12 +13,14 @@ import {frontage} from '../src/auckland/architecture-front.js'
 import {stepPlan} from '../src/auckland/architecture-steps.js'
 import {wingRoof} from '../src/auckland/architecture-wing-roof.js'
 import {applyStoreys,storeySurvey} from '../src/auckland/architecture-stepped-plan.js'
+import {straightPages} from '../src/auckland/architecture-straight-roof-data.js'
+import {linkedPages} from '../src/auckland/architecture-link-roof-data.js'
 import {partyPages} from '../src/auckland/architecture-party-data.js'
 import {oldEnvelopes} from '../src/auckland/architecture-recovery-far.js'
 import {outlook,blocks} from '../src/auckland/outlook-build.js'
 
 const {get,area,world}=district()
-const totals={rows:0,homes:0,meshes:0,stacks:0,transitions:0}
+const totals={rows:0,sections:0,meshes:0,stacks:0,transitions:0,links:0,straight:0}
 const key=v=>v.map(Math.fround).join(',')
 const face=points=>points.map(key).sort().join('|')
 
@@ -46,6 +48,24 @@ function walking(m,plan,expected,roof){
       }
     }
     assert.equal(missing.size,0,'missing measured roof '+id+' level '+level)
+    const {sections}=storeySurvey(r)
+    if(level<2&&sections.splits&&!sections.storeys){
+      const panes=parts.filter(a=>a.id==='housePane')
+      for(const e of roof.sides){
+        const {index}=e.tier
+        const grade=r[2]*.1+sections.grade[index]
+        let count=0
+        for(const {p} of panes)for(let k=0;k<p.length;k+=3){
+          const dx=p[k]+b.ox-e.cx,dz=p[k+2]+b.oz-e.cz
+          const t=dx*e.nz-dz*e.nx
+          if(Math.abs(t)>e.w*.5-.1||Math.abs(dx*e.nx+dz*e.nz)>.36)continue
+          const head=e.tier(e.cx+e.nz*t,e.cz-e.nx*t)
+          assert(p[k+1]<head,'window above roof '+id)
+          if(p[k+1]>grade+3.28)count++
+        }
+        assert(count,'upper windows '+id+' part '+index+' level '+level)
+      }
+    }
     if(r[13]?.length){
       const [,u,v,,,h]=r[13],a=s.x+u*.1,c=s.z+v*.1,y=roof(a,c)
       let cap=false,flashing=0
@@ -90,15 +110,42 @@ function check(m,group){
   const expected=joints.reduce((sum,[,,x,z,u,v])=>sum+Math.hypot(x-u,z-v)*.5,0)
   assert(Math.abs(span-expected)<.001,'step closure '+id)
   totals.transitions+=joints.length/2
-  for(const e of lines){
-    assert.equal(e.pieces.length,1)
-    const h=e.pieces[0].tier
-    for(const t of [.043,.5,.914]){
-      const x=e.x+t*(e.u-e.x),z=e.z+t*(e.v-e.z)
-      assert(Math.abs(h(x,z)-roof(x,z))<.001)
-      assert(h(x,z)-world.terrain(x,z)>3.84)
-      assert(h(x,z)-r[2]*.1-grade[h.index]>4.44)
+  const {storeys,splits}=group.sections
+  if(storeys){
+    assert(storeys.every((count,k)=>count===2-k%2))
+    totals.links+=storeys.filter(n=>n===1).length
+  }
+  if(splits&&!storeys){
+    assert.equal(lines.length,4)
+    const sides=Object.keys(splits).map(Number)
+    assert.equal(sides.length,2)
+    assert.equal(sides[1]-sides[0],2)
+    const a=splits[sides[0]],b=splits[sides[1]].slice().reverse()
+    for(const [j,[l,r,k]] of a.entries()){
+      const [p,q,m]=b[j]
+      assert(Math.abs(l+q-1)<1e-5&&Math.abs(r+p-1)<1e-5)
+      assert.equal(k,m)
     }
+    totals.straight+=grade.length
+  }
+  assert.equal(group.edge.length,lines.length)
+  for(const [i,line] of lines.entries()){
+    const parts=line.pieces
+    assert.equal(parts.length,splits?.[i]?grade.length:1)
+    assert(Math.abs(parts.reduce((w,e)=>w+e.w,0)-line.w)<1e-6)
+    let u=line.x,v=line.z
+    for(const e of parts){
+      assert(e.w>0&&Math.hypot(e.x-u,e.z-v)<1e-6)
+      u=e.u;v=e.v
+      const h=e.tier,low=storeys?.[h.index]===1
+      for(const t of [.043,.5,.914]){
+        const x=e.x+t*(e.u-e.x),z=e.z+t*(e.v-e.z)
+        assert(Math.abs(h(x,z)-roof(x,z))<.001)
+        assert(h(x,z)-world.terrain(x,z)>(low?2.04:3.84))
+        assert(h(x,z)-r[2]*.1-grade[h.index]>(low?2.11:4.44))
+      }
+    }
+    assert(Math.hypot(line.u-u,line.v-v)<1e-6)
   }
   if(r[13]?.length){
     const [,u,v]=r[13],x=s.x+u*.1,z=s.z+v*.1
@@ -116,7 +163,7 @@ function check(m,group){
   walking(m,plan,surface,roof)
 }
 
-for(const [key,records] of Object.entries(partyPages)){
+for(const table of [partyPages,linkedPages,straightPages])for(const [key,records] of Object.entries(table)){
   const s=get(key),{i,j}=s
   const raw=gunzipSync(Buffer.from(readFileSync('Auckland-data/outlook/'+key+'.js','utf8').split('"')[3],'base64'))
   const off=16+14*raw.readUInt32LE(8),n=raw.readUInt32LE(off),p=raw.subarray(off+8)
@@ -155,8 +202,8 @@ for(const [key,records] of Object.entries(partyPages)){
     applyStoreys(i,j,stale)
     assert(!stale.some(storeySurvey))
     totals.rows++
-    totals.homes+=plates.length
+    totals.sections+=plates.length
   }
 }
-assert(totals.homes&&totals.stacks)
+assert(totals.sections&&totals.stacks&&totals.links&&totals.straight)
 console.log(totals)

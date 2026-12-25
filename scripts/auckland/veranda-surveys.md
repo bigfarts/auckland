@@ -158,6 +158,33 @@ Vehicles hide the sill and the right return is obscured. The door
 position, jamb, glazing extent and hardware are estimates. Count
 only the broad upper window in the atlas.
 
+## Open entrance under a projecting gable
+
+[Frames 35–37](https://kartaview.org/details/3587601/36) of sequence
+3587601 show [4100188](https://bigfarts.github.io/auckland/?here=14817.136,13359.879,3.117,0.131).
+They correspond to processed photos 1300208273, 1300208281 and 1300208293.
+The left wing sits 2.08 m inside the archived front edge. The garage
+returns to 3.60 m. Two brick piers with front edges about 1.73 m inside
+the outline support the boarded gable. Their widths are estimates.
+The visible walls suggest roughly 125 mm brick courses and 150 mm siding.
+Three upper windows resolve in paired views. Each has an off-centre
+upright about 11 cm wide. The pale blind on the right stops about 4.30 m
+above the 41.30 m datum. The lower glazing, obscured leaf, hardware,
+left edge and sill of the garage, shutter depth and panel count remain
+estimates. The [approach](yard-survey.md) runs around a low hedge.
+
+The five roofs overlap in plan. Counting that overlap only once gives
+204.79 m². Of this, about 52.60 m² covers the open entrance and eaves
+outside the 152.19 m² wall polygon. The earlier decimetre outline covers
+235.43 m². It includes 40.57 m² outside the fitted roofs and misses
+9.93 m² of their projection. The former area contains 192 ground
+returns and only 16 first building returns above 2.66 m relative to
+datum. The latter contains 71 such high returns. These are counts
+from BB32_0631, including points under projecting edges. The roof over
+the left edge of the entrance gable relies on just 12 supporting
+points. Hidden side walls and the rear extension remain approximate.
+These areas describe horizontal projections.
+
 ## Coordinates and checks
 
 [Detached house registration](house-frontages.md) describes the local metre
@@ -214,8 +241,8 @@ under overcast light. Changes in paint since May 2021 remain unverified.
 
 A `windowChecks` row identifies the revised face, original survey edge
 and half-width of a broad divider. Zero checks the centre only. With
-`--photos`, replay the measured garage groups at 4101327, 4100440 and
-4100409 directly on the original registered planes. The estimated
+`--photos`, replay the measured window groups at 4101327, 4100440,
+4100409 and 4100188 directly on the original registered planes. The estimated
 openings and fixed `sidelight` remain outside these checks. The latter
 records its outer jamb and sill and shares the door head. Each optional
 `cover` value selects a roof finish for the corresponding wing.
@@ -276,6 +303,12 @@ At 4100409 all roofs cover all 277 reserved returns. The median and
 90th percentile errors are 17.5 and 158.7 cm for the earlier skyline,
 2.7 and 6.6 cm for the walking roof, 2.7 and 6.5 cm for the packed
 skyline. These checks use the same flight as the plan measurements.
+
+At 4100188 all roofs cover all 244 reserved returns. Median and
+90th percentile absolute errors are 12.7 and 149.3 cm for the prior
+skyline, 3.5 and 7.9 cm for the walking roof and 3.3 and 8.0 cm in
+the packed skyline. Four errors still exceed 15 cm. Three lie at the
+junction with a lower wing. This checks the fit within a single flight.
 
 ## Sources
 

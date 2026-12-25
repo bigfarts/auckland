@@ -3,6 +3,7 @@
 // Register one exact span per building, regardless of how many of those
 // sources changed. Never discover a building from its new centre.
 import {renewOutlook,passageOutlook} from './architecture-renewed.js'
+import {fallRanges} from './architecture-fall-data.js'
 import {bayRanges} from './architecture-bay-data.js'
 import {warehouseRanges} from './architecture-warehouse-data.js'
 import {shopSpans} from './architecture-shop-sections.js'
@@ -18,6 +19,7 @@ import {plazaRanges} from './architecture-plaza-data.js'
 import {estateRanges} from './architecture-estate-data.js'
 import {infieldRanges} from './architecture-infield-data.js'
 import {victoriaRanges} from './architecture-victoria.js'
+import {commonsRanges} from './architecture-commons-data.js'
 import {fieldRanges} from './architecture-field-data.js'
 import {terraceRanges} from './architecture-compact-terraces.js'
 import {streetRanges} from './architecture-street-openings.js'
@@ -72,7 +74,8 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const group=infieldRanges[i+'_'+j]
   const edited=applyRanges(group,i,j,p,n,size,fields,true)
   const complete=group&&edited?.length!==(fields?.length??0)+group.length-2?fields:edited
-  const bands=applyRanges(bandSpans[i+'_'+j],i,j,p,n,size,complete,true)
+  const commons=applyRanges(commonsRanges[i+'_'+j],i,j,p,n,size,complete,true)
+  const bands=applyRanges(bandSpans[i+'_'+j],i,j,p,n,size,commons,true)
   const measured=applyRanges(ringSpans[i+'_'+j],i,j,p,n,size,bands,true)
   const pavilions=applyRanges(pavilionRanges(i,j,measured),i,j,p,n,size,measured)
   const sheds=applyRanges(shedSpans(i,j,pavilions),i,j,p,n,size,pavilions)
@@ -84,7 +87,8 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const identities=coveredOutlook(i,j,p,n,signed)
   const terraces=applyRanges(terraceRanges(i,j),i,j,p,n,size,identities,true)
   const passages=passageOutlook(i,j,p,n,size,terraces)
-  return applyRanges(bayRanges[i+'_'+j],i,j,p,n,size,passages,true)
+  const bays=applyRanges(bayRanges[i+'_'+j],i,j,p,n,size,passages,true)
+  return applyRanges(fallRanges[i+'_'+j],i,j,p,n,size,bays,true)
 }
 
 function applyRanges(page,i,j,p,n,size,prior,preserve=false){

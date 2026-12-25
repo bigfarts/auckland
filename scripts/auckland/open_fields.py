@@ -58,7 +58,28 @@ def context(key, page, p):
         return [0, *max(pads)[1:]]
 
 
-def candidates(folder, observations, clusters=False):
+def kerb(key, page, p):
+    # The through centreline may only clip the corner of an obsolete
+    # footprint on the planting strip between a cycleway and a road.
+    roads, paths = [], []
+    for q in page['r']:
+        if q[4] & 14 or len(q[7]) < 4 or q[1] not in (4, 5, 6, 11):
+            continue
+        line = sh.LineString(xy(key, q[7], .05))
+        if q[1] == 11:
+            if 1.4 < line.distance(p) < 3 and line.intersection(p.buffer(4)).length > 9:
+                paths.append(line)
+        elif line.intersection(p).length >= 4 and not line.intersects(p.buffer(-.5)):
+            half = q[2] * .005
+            if p.intersection(line.buffer(half)).area > p.area * .20:
+                roads.append((q, line))
+    if len(roads) == len(paths) == 1:
+        q, line = roads[0]
+        digest = signature([q[1], q[2], q[4], len(q[7]), *q[7]])
+        return [q[0], digest, 0], line.buffer(q[2]*.005)
+
+
+def candidates(folder, observations, clusters=False, commons=False):
     active = defaultdict(list)
     for key, r, a, m in json.loads((folder / 'empty.json').read_bytes()):
         if observations is not None and r[0] not in observations:
@@ -67,14 +88,15 @@ def candidates(folder, observations, clusters=False):
             continue
         if not m or m[2:4] != [1014, 2017] or m[4] > 2024 or m[-2] > 8 or m[-1] < 9690:
             continue
-        if a[2] == a[3] and a[3] >= 15 and not a[4]:
-            active[key].append(r)
+        if a[2] == a[3] and a[3] >= 15:
+            if not a[4] or commons and a[4] <= .04 * a[3]:
+                active[key].append((r, a[4]))
     for key, rows in active.items():
         page = sheet(key)
         buildings = {q[0]: q for q in page['b']}
         origin = np.asarray(key.split('_'), int) * 1200
         addresses = sh.STRtree([sh.Point(origin + d[:2]) for d in page.get('d', [])])
-        for r in rows:
+        for r, raised in rows:
             q = buildings.get(r[0])
             if not q or q[3:] not in ([30, 30, 0, 9, 1, 0], [32, 50, 0, 1, 1, 1]):
                 continue
@@ -86,21 +108,30 @@ def candidates(folder, observations, clusters=False):
             x, z = origin
             if not sh.box(x+3, z+3, x+1197, z+1197).covers(p):
                 continue
-            if not clusters and len(addresses.query(p, predicate='dwithin', distance=1.25)):
+            if not clusters and not commons and len(addresses.query(p, predicate='dwithin', distance=1.25)):
                 continue
-            use = context(key, page, p)
+            if raised:
+                edge = kerb(key, page, p)
+                if not edge:
+                    continue
+                use = edge[0]
+            else:
+                use = context(key, page, p)
             if use and (not clusters or use[2] in (3, 4)):
                 yield [key, *r[:3], *use[:2]], p, use[2]
 
 
-def check_neighbours(plans, sites, clusters=False):
+def check_neighbours(plans, sites, clusters=False, connected=False):
     # Check adjoining pages too. A centroid or address alone cannot rule out
     # another building extending into a former footprint.
     index = sh.STRtree([p.buffer(1.25) for row, p, area in sites])
     occupied = set()
     by_key = {row[0]: [] for row, p, area in sites}
     expected = {row[1]: row for row, p, area in sites}
-    cohort = {row[1]: row[5] for row, p, area in sites} if clusters else {}
+    # The connected survey can include the kerb, path and grass in
+    # the same row. Every member still has to pass all other checks.
+    group = 0 if connected else 5
+    cohort = {row[1]: row[group] for row, p, area in sites} if clusters else {}
     for key, rows in map(json.loads, plans.open()):
         if not rows:
             continue
@@ -118,7 +149,7 @@ def check_neighbours(plans, sites, clusters=False):
         for j, k in index.query(sh.box(a+x, b+z, c+x, d+z)).T:
             q = rows[j]
             row, plan, _ = sites[k]
-            if q[0] == row[1] or cohort.get(q[0]) == row[5]:
+            if q[0] == row[1] or cohort.get(q[0]) == row[group]:
                 continue
             if plan.distance(sh.Polygon(xy(key, q[8]))) <= (.60 if clusters else 1.25):
                 occupied.add(k)
@@ -167,7 +198,7 @@ def history(snapshot, sites):
     return data
 
 
-def measurements(key, p, rows, dem, dsm, reach=60):
+def measurements(key, p, rows, dem, dsm, reach=60, lane=None):
     pad = reach + 7
     x0, z0, x1, z1 = p.bounds
     x, z = math.floor(x0)-pad, math.floor(z0)-pad
@@ -194,8 +225,19 @@ def measurements(key, p, rows, dem, dsm, reach=60):
         return
     if ground[full].min() < .2 or np.percentile(np.hypot(*np.gradient(ground))[outer], 99) > .35:
         return
-    if above[full].max() > .35 or above[outer].max() > .49 or (top-ground)[full].min() < -.31:
+    if (top-ground)[full].min() < -.31:
         return
+    if lane is None:
+        if above[full].max() > .35 or above[outer].max() > .49:
+            return
+    else:
+        # Allow sparse planted returns only outside the traffic lane.
+        # At least 92% of the plan and all inset checks stay within 10 cm.
+        carriageway = full & mask(lane)
+        if (above[outer].max() > 1.8 or above[hold].max() > .10 or
+                (above[full] > .10).mean() > .08 or carriageway.sum() < 10 or
+                above[carriageway].max() > .35):
+            return
     # Flatness might be bad data. Independently check a real standing
     # neighbour linked to this site by an uninterrupted survey strip.
     candidates = []
@@ -239,15 +281,62 @@ def turf(p, rgb, x, z, left, top):
         return [int(green.sum()), len(g), round(np.ptp(light)), round(light.std())]
 
 
+def mapped_uses(pbf, sites, reviewed):
+    """Cross-check the reviewed uses against the December OSM snapshot."""
+    import osmium
+    from pyproj import Transformer
+
+    def select(kind, ids):
+        return osmium.FileProcessor(pbf, kind).with_filter(osmium.filter.IdFilter(ids))
+
+    requested = {r[1]: r[23] for r in reviewed}
+    wanted = set(requested.values())
+    ways = {}
+    for w in select(osmium.osm.WAY, wanted):
+        ways[w.id] = (w.version, w.timestamp.strftime('%Y-%m-%d'), dict(w.tags), [n.ref for n in w.nodes])
+    assert set(ways) == wanted
+    needed = {i for *_, nodes in ways.values() for i in nodes}
+    coords = {n.id: (n.location.lon, n.location.lat) for n in select(osmium.osm.NODE, needed)}
+    tr = Transformer.from_crs(4326, 2193, always_xy=True)
+    uses = {}
+    for row, p, area in sites:
+        ident, route = row[1], row[4]
+        way = requested[ident]
+        version, date, tags, nodes = ways[way]
+        lon, lat = zip(*(coords[n] for n in nodes))
+        x, y = tr.transform(lon, lat)
+        ring = np.column_stack((np.asarray(x)-1756000, 5919600-np.asarray(y))).round(2)
+        if route:
+            use = tags['highway']
+            assert route == way and use in ('service', 'cycleway', 'tertiary')
+            margin = use == 'tertiary'
+            clip = p if margin else p.buffer(-.5)
+            measure = round(100 * sh.LineString(ring).intersection(clip).length)
+            assert measure >= 400 if margin else measure > 200
+        else:
+            q = sh.Polygon(ring)
+            assert nodes[0] == nodes[-1] and q.is_valid and q.contains(p.centroid)
+            use = tags.get('leisure') or tags.get('landuse') or tags.get('amenity')
+            assert use in {3: ('park', 'grass'), 4: ('pitch',), 7: ('parking',)}[area]
+            measure = round(10000 * q.intersection(p).area / p.area)
+            assert measure >= 9600
+        uses[ident] = [way, version, date, use, measure]
+    return uses
+
+
 def audit(args):
     file = OBSERVATIONS.with_name('open-infields.json') if args.clusters else OBSERVATIONS
-    labels = None if args.candidates else {r[1]: r[15] for r in json.loads(file.read_bytes())}
-    sites = list(candidates(args.atlas, labels, args.clusters))
+    if args.commons:
+        file = OBSERVATIONS.with_name('open-commons.json')
+    reviewed = None if args.candidates else json.loads(file.read_bytes())
+    labels = None if reviewed is None else {r[1]: r[15] for r in reviewed}
+    sites = list(candidates(args.atlas, labels, args.clusters, bool(args.commons)))
     if args.clusters:
         already = {r[1] for r in json.loads(OBSERVATIONS.read_bytes())}
         sites = [q for q in sites if q[0][1] not in already]
-    sites, pages = check_neighbours(args.atlas/'pages.jsonl', sites, args.clusters)
+    sites, pages = check_neighbours(args.atlas/'pages.jsonl', sites, args.clusters or bool(args.commons), bool(args.commons))
     sites = mapped_structures(args.ways, sites)
+    uses = mapped_uses(args.commons, sites, reviewed) if args.commons and reviewed else {}
     dates = history(args.snapshot, sites)
     grid = tiles(args.survey)
     result = []
@@ -256,10 +345,15 @@ def audit(args):
         if ident not in dates:
             continue
         tile = grid[key]
+        margin = kerb(key, sheet(key), p) if args.commons and row[4] else None
+        lane = margin[1] if margin and margin[0][0] == row[4] else None
         with rio.open(args.survey/'dem'/tile) as dem, rio.open(args.survey/'dsm'/tile) as dsm:
             assert dem.transform == dsm.transform and dem.res == (1, 1) and dsm.crs.to_epsg() == 2193
-            scan = measurements(key, p, pages[key], dem, dsm, 120 if args.clusters else 60)
+            reach = 130 if args.commons else 120 if args.clusters else 60
+            scan = measurements(key, p, pages[key], dem, dsm, reach, lane)
         if not scan or args.clusters and scan[1][0] > 75:
+            continue
+        if args.commons and lane is None and scan[1][0] > 100:
             continue
         rgb = photo(key)
         if rgb is None:
@@ -280,7 +374,7 @@ def audit(args):
             if not test:
                 continue
             controls += test
-        result.append([*row, *dates[ident], tile[:-5], digest, *inside, label, area, *controls])
+        result.append([*row, *dates[ident], tile[:-5], digest, *inside, label, area, *controls, *uses.get(ident, [])])
     if args.clusters:
         groups = defaultdict(list)
         for row in result:
@@ -299,5 +393,7 @@ if __name__ == '__main__':
     for name in ('atlas', 'snapshot', 'survey', 'ways'):
         parser.add_argument(name, type=Path)
     parser.add_argument('--candidates', type=Path)
-    parser.add_argument('--clusters', action='store_true')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--clusters', action='store_true')
+    mode.add_argument('--commons', type=Path, metavar='NZ_OSM_PBF')
     audit(parser.parse_args())

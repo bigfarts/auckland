@@ -4,7 +4,7 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {isDeepStrictEqual} from 'node:util'
 import {district} from '../../test/district.mjs'
-import {corners,edges} from '../../src/auckland/roofs.js'
+import {corners,edges,edgeLevel} from '../../src/auckland/roofs.js'
 import {nearSegment,pathBounds,within} from '../../src/auckland/world.js'
 import {frontage} from '../../src/auckland/architecture-front.js'
 import {stepPlan} from '../../src/auckland/architecture-steps.js'
@@ -14,13 +14,18 @@ import {bindStep} from '../../src/auckland/architecture-stepped-plan.js'
 import {bandSurvey} from '../../src/auckland/architecture-band-plan.js'
 import {wingRoof} from '../../src/auckland/architecture-wing-roof.js'
 import {partyGables} from '../../src/auckland/architecture-party-gables.js'
+import {straightPages} from '../../src/auckland/architecture-straight-roof-data.js'
+import {linkedPages} from '../../src/auckland/architecture-link-roof-data.js'
 import {partyPages} from '../../src/auckland/architecture-party-data.js'
 import {shapeHash} from '../../src/auckland/architecture-clearance.js'
 import {oldEnvelopes} from '../../src/auckland/architecture-recovery-far.js'
 import {previous} from './roof-spans.mjs'
 import {roofComparison} from './roof-compound-surface.mjs'
 
-for(const key of Object.keys(partyPages))delete partyPages[key]
+const linked=process.argv.includes('--linked'),straight=process.argv.includes('--straight')
+for(const key of Object.keys(straightPages))delete straightPages[key]
+if(!straight)for(const key of Object.keys(linkedPages))delete linkedPages[key]
+if(!straight&&!linked)for(const key of Object.keys(partyPages))delete partyPages[key]
 const {get,world,area}=district()
 const pages=new Map(),points=new Map(),units=new Map()
 for(const line of readFileSync(0,'utf8').trim().split('\n')){
@@ -65,12 +70,22 @@ function check(m,copy,group){
       joints.some(([,,a,b,c,d])=>nearSegment(x-ox,oz-z,a,b,c,d)<.04))return 'stack'
   }
   const roof=wingRoof({level:3,face(){}},group,lines,r[5])
-  for(const e of lines){
-    const tier=e.pieces[0].tier
+  if(straight){
+    const [front,,door,garage,service,steps]=after
+    if(!steps||service)return 'entry'
+    const datum=r[2]*.1,partition=(steps[0]+r[3]*.1)*.5
+    // A single ground floor still carries the original approach.
+    // Do not let the lowest eave push the partition into its head.
+    if(door&&partition-steps[0]<2.25||garage&&partition-garage[2]<2.05)return 'lintel'
+    for(const e of lines[front].pieces)if(edgeLevel(e,e.tier)-datum<partition+1.62)return 'head'
+  }
+  for(const line of lines)for(const e of line.pieces){
+    const tier=e.tier
+    const minimum=group.sections.storeys?.[tier.index]===1?2.05:3.85
     for(let k=0;k<=10;k++){
       const x=e.x+(e.u-e.x)*k*.1,z=e.z+(e.v-e.z)*k*.1
       const head=tier(x,z)-world.terrain(x,z)
-      if(!(head>=3.85&&head<=9.4&&roof(x,z)>=tier(x,z)-.001))return 'grade'
+      if(!(head>=minimum&&head<=9.4&&roof(x,z)>=tier(x,z)-.001))return 'grade'
     }
   }
 }
@@ -78,7 +93,7 @@ function check(m,copy,group){
 const total=[0,0,0,0,0]
 const results=['// Staggered rows from NZ Building Outlines and Auckland 2024 DSM/DEM.',
   '// See scripts/auckland/roof-party.md. Preserve original plans at all levels.',
-  'export const partyPages={']
+  straight?'export const straightPages={':linked?'export const linkedPages={':'export const partyPages={']
 const skip=(id,why)=>console.error('Skip',id,why)
 for(const [key,records] of pages){
   const s=get(key),{i,j}=s
@@ -125,7 +140,8 @@ for(const [key,records] of pages){
 }
 results.push('}','')
 console.log('Held',total[0],total.slice(1).map(q=>q/total[0]))
-const output='src/auckland/architecture-party-data.js'
+const data=straight?'straight-roof':linked?'link-roof':'party'
+const output='src/auckland/architecture-'+data+'-data.js'
 if(process.argv.includes('--check')){
   if(results.join('\n')!==readFileSync(output,'utf8'))throw Error('Staggered roofs differ')
 }else writeFileSync(output,results.join('\n'))

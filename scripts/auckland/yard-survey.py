@@ -13,7 +13,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 
-def read(files, bounds):
+def read(files, bounds, pulses=False):
     west, east, north, south = bounds
     records = []
     for path in files:
@@ -23,10 +23,14 @@ def read(files, bounds):
                 z = 5919600 - np.asarray(block.y)
                 use = (x > west) & (x < east) & (z > north) & (z < south)
                 if use.any():
-                    records.append(np.column_stack([
+                    fields = [
                         x[use], z[use], np.asarray(block.z)[use],
                         np.asarray(block.classification)[use], np.asarray(block.intensity)[use]
-                    ]))
+                    ]
+                    if pulses:
+                        fields.extend([np.asarray(block.return_number)[use],
+                                       np.asarray(block.number_of_returns)[use]])
+                    records.append(np.column_stack(fields))
     if not records:
         raise ValueError('No observations in the control area')
     return np.concatenate(records)
@@ -37,7 +41,9 @@ class Sample:
         x, z, c, s = frame
         near = points[np.sum((points[:, :2]-[x, z])**2, axis=1) < 34**2]
         self.u, self.w = ((near[:, :2]-[x, z]) @ [[c, s], [s, -c]]).T
-        self.y, self.category, self.intensity = near[:, 2:].T
+        self.y, self.category, self.intensity = near[:, 2:5].T
+        if near.shape[1] == 7:
+            self.order, self.echoes = near[:, 5:7].T
         self.ground = self.category == 2
         xy = near[:, :2]
         if self.ground.sum() < 500:
@@ -372,6 +378,28 @@ def hips(data):
         print('  shrubs', l, hits.sum(), '90th percentile height', round(crest, 2))
         assert hits.sum() >= 28 and 1.92 < crest < 2.85
 
+    # This very short, high patch was labelled as a building. A nearby
+    # tile roof in the same flight is a control for single vs split pulses.
+    h = p.y - row['datum']
+    upper = ((u > 9.53) & (u < 11.55) & (w > -1) & (w < .08) & (h > 2.56) & (h < 3.53))
+    tiled = ((u > 1.35) & (u < 5.37) & (w > 1.75) & (w < 4.31) & (h > 5.06) & (h < 7.6))
+    vegetation = ((p.category >= 3) & (p.category <= 5) & (u > 9.55) & (u < 11.74) &
+                  (w > -1.14) & (w < .26) & (h > .24) & (h < 3.58))
+    for label, region in [('high patch', upper), ('tiled roof', tiled)]:
+        first = region & (p.order == 1)
+        multi = first & (p.echoes > 1)
+        later = region & (p.order > 1)
+        print(' ', label, first.sum(), 'first,', multi.sum(), 'multiple,', later.sum(),
+              'later returns, median intensity', np.median(p.intensity[first]))
+        if region is upper:
+            assert first.sum() >= 11 and multi.sum() >= 4 and later.sum() >= 4
+        else:
+            assert first.sum() >= 76 and not multi.any() and not later.any()
+    top = np.quantile(p.height[upper & (p.order == 1)], [.5, .9])
+    print('  possible ornamental', vegetation.sum(), 'vegetation returns, top', np.round(top, 2))
+    assert vegetation.sum() >= 7 and 3.22 < top[0] < top[1] < 3.59
+    assert np.median(p.intensity[upper & (p.order == 1)]) > 2*np.median(p.intensity[tiled])
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -385,7 +413,7 @@ def main():
     if args.hedges:
         return hedges(args.hedges, args.las)
     if args.hips:
-        return hips(read(args.las, (14886, 14963, 13316, 13443)))
+        return hips(read(args.las, (14886, 14963, 13316, 13443), pulses=True))
     if len(args.las) != 2:
         parser.error('Two LiDAR tiles are required for this survey')
     if args.paired:

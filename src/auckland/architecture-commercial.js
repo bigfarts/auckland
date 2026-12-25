@@ -217,8 +217,8 @@ export function commercial(b,m,outline,lines,low,under,colour){
   }
   const cutting=cuttingRoof(m)
   const folded=under==null&&!cutting&&measuredRow(m)
-  const wall=folded?folded.wall-low:cutting?cutting.wall-low:podiumHeight(p,wallDm*.1)
-  const top=folded?folded.peak-low:cutting?cutting.top-low:wall+(topDm-wallDm)*.1
+  const wall=folded?.inset?wallDm*.1:folded?folded.wall-low:cutting?cutting.wall-low:podiumHeight(p,wallDm*.1)
+  const top=folded?.inset?wall:folded?folded.peak-low:cutting?cutting.top-low:wall+(topDm-wallDm)*.1
   if(under==null&&kind===7&&schoolWings(b,m,outline,lines,low,p,colour))return
   if(station(b,m,p,outline,lines,low)){
     signature(b,p,low,[],true)

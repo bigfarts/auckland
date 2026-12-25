@@ -223,8 +223,8 @@ function measured(b,m,ring,holes,skin,layers,low,p){
 
 // The survey locates the top of the slab. Fit the parapet on its inner
 // side, with a coping, continuous flashings and a shaded membrane at the toe.
-function coping(b,lines,y,p){
-  if(b.level===3||lines.length>235)return
+function coping(b,lines,y,p,sheet=null){
+  if(b.level===3&&!sheet||lines.length>235)return
   const tall=p.height>19.36
   const width=tall?.253:.176
   const rise=tall?.472:.275
@@ -243,13 +243,34 @@ function coping(b,lines,y,p){
     const prev=lines[(i+lines.length-1)%lines.length],next=lines[(i+1)%lines.length]
     const a=offset(prev,e,e.x,e.z,-width),d=offset(e,next,e.u,e.v,-width)
     const l=offset(prev,e,e.x,e.z,lip),r=offset(e,next,e.u,e.v,lip)
-    b.face('paint',fill,a,tier(a,rise),tier(d,rise),d,null,[.24,.737,.737,.24])
+    if(!sheet)b.face('paint',fill,a,tier(a,rise),tier(d,rise),d,null,[.24,.737,.737,.24])
     b.face('paint',metal,tier(l,rise),tier(r,rise),tier(d,rise),tier(a,rise))
     b.face('paint',fill,tier(l,-.03),tier(r,-.03),tier(r,rise),tier(l,rise),null,[.548,.548,.845,.845])
-    if(b.level===2&&e.w<4.1)continue
-    const left=offset(prev,e,e.x,e.z,-width-.145),right=offset(e,next,e.u,e.v,-width-.145)
-    b.face('paint',0x4d5355,tier(a,.098),tier(d,.098),tier(right,.031),tier(left,.031),
-      null,[.296,.296,.967,.967])
+    if(sheet){
+      // Split the liner and flashing at the actual crossing of the
+      // ridge with each inside edge. A straight connection across a
+      // valley would bridge air or run through the raised sheet.
+      const left=offset(prev,e,e.x,e.z,-width-.145),right=offset(e,next,e.u,e.v,-width-.145)
+      const cuts=(a,b)=>sheet.bends({x:a[0],z:a[2],u:b[0],v:b[2]})
+      const stations=[...cuts(a,d),...cuts(left,right)].sort((a,b)=>a-b)
+      const at=(a,b,t,h=0)=>{
+        const x=a[0]+(b[0]-a[0])*t,z=a[2]+(b[2]-a[2])*t
+        return [x,sheet(x,z)+h,z]
+      }
+      for(let k=1;k<stations.length;k++){
+        const t=stations[k-1],u=stations[k]
+        if(u-t<.0001)continue
+        const l=at(a,d,t),r=at(a,d,u)
+        b.face('paint',fill,l,tier(l,rise),tier(r,rise),r,null,[.24,.737,.737,.24])
+        if(b.level<2)b.face('paint',0x4d5355,at(a,d,t,.044),at(a,d,u,.044),
+          at(left,right,u,.013),at(left,right,t,.013),null,[.296,.296,.967,.967])
+      }
+    }else{
+      if(b.level===2&&e.w<4.1)continue
+      const left=offset(prev,e,e.x,e.z,-width-.145),right=offset(e,next,e.u,e.v,-width-.145)
+      b.face('paint',0x4d5355,tier(a,.098),tier(d,.098),tier(right,.031),tier(left,.031),
+        null,[.296,.296,.967,.967])
+    }
     if(b.level===0){
       const A=tier(l,rise+.024),D=tier(r,rise+.024)
       b.line(...A,...D,.051,.074,metal)
@@ -258,6 +279,9 @@ function coping(b,lines,y,p){
 }
 
 export function rooftop(b,m,lines,ring,holes,skin,layers,low,p,custom=false){
+  // The new roof descends behind the original, level shop parapet.
+  // Surveyed plant, solar, parking and tiers have already been reserved.
+  if(skin.inset)return coping(b,lines,low+m.r[3]*.1,p,skin)
   const park=terrace(m)
   if(park)podium(b,m,lines,ring,holes,layers,low,skin.wall)
   if(!custom&&!p.special&&b.level<3){

@@ -246,6 +246,16 @@ crowns. Plant count, species and hue are estimates. Leave space at
 the neighbouring property boundary and retain the public verge tree.
 The entrance and side glazing are inferred above the parked vehicle.
 
+The small patch beneath the right eave likely represents a taller
+ornamental plant. Although classified as a building, 5 of 13 first
+returns there produced multiple echoes. None of the 90 first returns
+on the adjacent garage roof did. Median intensity was 2836 vs 977.
+Nine nearby returns are classified as vegetation. The native aerial
+suggests a darker, warmer crown. The model uses a compact tree form
+with a top near the 3.36–3.45 m median and 90th percentile heights.
+Its stem, species, silhouette and colour remain estimates. The spread
+leaves the driveway clear.
+
 ## Replay
 
 Use classified LAZ tiles for each area with laspy, lazrs, NumPy and SciPy to

@@ -8,6 +8,8 @@ import {within,pathBounds} from '../src/auckland/world.js'
 import {registeredBuildings} from '../src/auckland/architecture-registration.js'
 import {infieldPlans,infieldRanges} from '../src/auckland/architecture-infield-data.js'
 import clusters from '../scripts/auckland/open-infields.json' with {type:'json'}
+import {commonsPlans,commonsRanges} from '../src/auckland/architecture-commons-data.js'
+import commons from '../scripts/auckland/open-commons.json' with {type:'json'}
 import {fieldPlans,fieldRanges} from '../src/auckland/architecture-field-data.js'
 import {laneFallback,laneStamp,structureStamp} from '../src/auckland/architecture-plan-stamp.js'
 import {openFields,surfaceStamp} from '../src/auckland/architecture-paving.js'
@@ -132,7 +134,10 @@ function batchGuards(s,raw,group){
   // passage changes and the active road geometry intact.
   const order=new Map(raw.b.map((r,i)=>[r[0],i]))
   const rank=r=>order.get(r[0])??raw.b.length
-  const prior=[...s.b,...source].sort((a,b)=>rank(a)-rank(b))
+  // Reconstruct the inventory before both reviews. Later removals can
+  // also lie inside the original group's signed rectangle.
+  const later=new Set(commonsPlans[s.i+'_'+s.j]?.map(q=>q[0]))
+  const prior=[...s.b,...source,...raw.b.filter(r=>later.has(r[0]))].sort((a,b)=>rank(a)-rank(b))
   const test=(edit=()=>{},expect=ids.size)=>{
     const bag={b:structuredClone(prior),d:structuredClone(s.d),r:s.r,a:s.a}
     edit(bag)
@@ -206,3 +211,73 @@ assert.equal(spans,data.length+clusters.length)
 assert.equal(seen.size,spans)
 assert(interior-beforeCount>4700&&fieldProbes>13000&&fieldMetres>320&&fieldSteps<.04)
 console.log({historic,fieldProbes,fieldMetres,fieldSteps,cells:interior-beforeCount})
+
+// Individually signed open spaces. A new address, entrance or measured
+// neighbour invalidates only the site it affects.
+let recovered=0,commonsArea=0,walks=0,run=0,climb=0,addressCount=0
+for(const [key,page] of Object.entries(commonsPlans)){
+  const s=get(key),raw=read('sheets/'+key)
+  const original=JSON.parse(raw.subarray(-raw.readUInt32LE(16)))
+  assert.deepEqual(s.d,original.d)
+  const added=original.b.filter(r=>page.some(q=>q[0]===r[0]))
+  const order=new Map(original.b.map((r,i)=>[r[0],i]))
+  const rank=r=>order.get(r[0])??original.b.length
+  const prior=[...s.b,...added].sort((a,b)=>rank(a)-rank(b))
+  for(const [id,stamp,kind,way,digest,use,,owner,proof] of page){
+    const r=original.b.find(q=>q[0]===id),row=commons.find(q=>q[1]===id)
+    assert(id>0&&!seen.has(id)&&laneFallback(r,kind)&&structureStamp(r)===stamp)
+    seen.add(id)
+    assert.deepEqual(row.slice(0,6),[key,id,stamp,kind,way,digest])
+    assert(row[7]<=75&&row[10]>=15&&row[12]>=2&&row[14]<=row[17]&&row[17]<=(row[26]==='tertiary'?1800:100))
+    assert(row[13]>=row[20]*.9&&row[21]<=13000&&row[22]<=row[14])
+    assert(row[16]===use&&row[18]===owner&&row[19]===proof)
+    assert(way?row[23]===way&&['service','cycleway','tertiary'].includes(row[26])&&row[27]>200:row[27]>=9600)
+    const witness=s.b.find(q=>q[0]===owner)
+    assert(witness&&structureStamp(witness)===proof)
+    const route=way&&s.r.find(q=>q[0]===way&&laneStamp(q)===digest)
+    assert(way?route:s.a.some(a=>surfaceStamp(a,use)===digest))
+    const [u,v]=r[1]
+    const guard=(edit=()=>{},expect=true)=>{
+      const q=structuredClone(r),b={b:prior.map(t=>t===r?q:t),a:s.a,d:s.d.slice(),r:s.r}
+      edit(b,q)
+      openFields(s.i,s.j,b)
+      assert.equal(b.b.includes(q),expect,'Changed site '+id)
+    }
+    guard(undefined,false)
+    guard(b=>b.b=b.b.filter(t=>t!==witness))
+    guard(b=>b[way?'r':'a']=[])
+    guard(b=>b.b.push([-1,r[1],r[2],32,50,0,1,1,1]))
+    guard(b=>b.d.push([u*.1,v*.1,'1','Control']))
+    guard(b=>b.r=[...b.r,[1,7,600,1,0,30,'Control',[u*2,v*2,u*2+100,v*2]]])
+    guard((b,q)=>q[1][0]++)
+    guard((b,q)=>q[4]++)
+    guard((b,q)=>q.push('Surveyed'))
+    const box=pathBounds(r[1],.1,s.x,s.z)
+    area(box.x,box.z,220)
+    assert(!s.b.some(q=>q[0]===id))
+    addressCount+=s.d.filter(([x,z])=>within(r[1],x,z,.1)).length
+    for(let x=box.a+.36;x<box.c;x+=.72)for(let z=box.b+.36;z<box.d;z+=.72){
+      if(!within(r[1],x-s.x,z-s.z,.1))continue
+      assert(!world.blocked(x,z,.19),'Obstructed interior '+id)
+      commonsArea++
+    }
+    surroundings(s,r,box)
+    const chord=box.c-box.a>box.d-box.b?
+      [box.a-2,box.z,box.c+2,box.z]:[box.x,box.b-2,box.x,box.d+2]
+    const line=route||[0,12,160,1,0,0,'',chord.map((v,j)=>Math.round(20*(v-(j%2?s.z:s.x))))]
+    const probe=walkingProbe(world,area)
+    probe.walk(s,r,line,.72,.15)
+    const t=probe.stats()
+    walks+=t.probes
+    run+=t.metres
+    climb=Math.max(climb,t.maxStep)
+  }
+  recovered+=verifyRanges(read('outlook/'+key),key,s.i,s.j,commonsRanges[key],page.length)
+}
+assert.equal(recovered,commons.length)
+assert.equal(addressCount,2)
+assert(commonsArea>=4200&&walks>8800&&run>219&&climb<.04)
+// The blue object beside the athletics track is still visible. Low
+// returns inside an old plan do not establish that the site is clear.
+assert(get('4_5').b.some(r=>r[0]===3994810))
+console.log({recovered,commonsArea,walks,run,climb,addressCount})

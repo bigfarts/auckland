@@ -117,7 +117,16 @@ export function wingRoof(b,group,lines,colour,material='archIron'){
   const sides=group.volumes?[]:lines.slice()
   for(const [i,e] of lines.entries()){
     if(group.volumes){
-      e.pieces=wallSegments(e,edge[i],roofs,local,frames,datum,returns)
+      const run=sections.splits?.[i]
+      if(run){
+        // The same wall continues below different roofs. Split the upper
+        // wall at the two ends of each link, never the ground entrance.
+        const a=[e.x,e.z],d=[e.u,e.v]
+        e.pieces=run.map(([l,r,k])=>{
+          const [x,z]=at(a,d,l),[u,v]=at(a,d,r)
+          return {...e,x,z,u,v,cx:(x+u)*.5,cz:(z+v)*.5,w:e.w*(r-l),tier:frames[k]}
+        })
+      }else e.pieces=wallSegments(e,edge[i],roofs,local,frames,datum,returns)
       sides.push(...e.pieces)
       continue
     }

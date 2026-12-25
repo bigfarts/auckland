@@ -10,8 +10,9 @@ import {bandSurvey} from './architecture-band-plan.js'
 // These forms stand in for
 // mounded foliage and arching straps. The species are not identified.
 // Each station records form, along, inward, height and spread radius.
-// The optional last field is spread across a narrow strip, where
+// The optional sixth field is spread across a narrow strip, where
 // the same clump can be much longer along a fence than across it.
+// The seventh adjusts the foliage hue on one crown.
 const beds=new Map([
   // White palings. Low clumps stand on the street side, leaving a gap
   // at the pedestrian gate. The last two larger masses are behind it.
@@ -55,6 +56,10 @@ const beds=new Map([
   // BB32_1000_0632 support two distinct pale yellow-green groups. Keep
   // the original verge tree and the neighbouring drive clear.
   [4100409,{yard:true,hue:[1.47,1.17,.88],stations:[
+    // Compact ornamental crown in the strip under the upper eave.
+    // The nursery form is an estimate. The top and the warmer hue
+    // come from the cloud and the native orthophoto respectively.
+    ['camellia',10.536,-.161,3.76,.959,.482,[1.34,.82,1.12]],
     ['shrub',-.22,-4.075,1.79,.568],
     ['shrub',-.04,-3.298,2.012,.533],
     ['shrub',.038,-2.481,2.186,.511],
@@ -88,7 +93,7 @@ export function registeredBed(site,m,place){
     plan?.stamp===row.stamp&&plan.sections.base
   if(!base)return false
   const [ox,oz,tx,tz]=base
-  for(const [form,u,w,height,span,r=span] of row.stations){
+  for(const [form,u,w,height,span,r=span,hue=row.hue] of row.stations){
     const x=ox+tx*u+tz*w,z=oz+tz*u-tx*w
     const margin=r*(form==='shrub'?1.27:1.11)
     if(!site.vacant(x,z,margin))continue
@@ -97,7 +102,7 @@ export function registeredBed(site,m,place){
       const d=(span-r)*1.27
       if(!site.clear(x+d*tx,z+d*tz,margin)||!site.clear(x-d*tx,z-d*tz,margin))continue
     }
-    place(site,form,x,z,height,r,{span,yaw,bed:true,hue:row.hue,margin,wall:margin+.073,spread:margin,light:7.62})
+    place(site,form,x,z,height,r,{span,yaw,bed:true,hue,margin,wall:margin+.073,spread:margin,light:7.62})
   }
   return true
 }

@@ -346,7 +346,7 @@ def record(row, g, d, stats):
     return best[1]
 
 
-def run(opts):
+def run(opts, measure=record):
     pages = catalogue(opts.surveys / "dsm")
     bare = catalogue(opts.surveys / "dem")
     stats = Counter()
@@ -365,7 +365,7 @@ def run(opts):
             result = []
             for row in rows:
                 stats["count"] += 1
-                fit = record(row, grid, ground, stats)
+                fit = measure(row, grid, ground, stats)
                 if fit is None:
                     continue
                 stats["guard"] += 1

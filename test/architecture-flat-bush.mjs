@@ -19,6 +19,7 @@ import {kerbOutline} from '../src/auckland/streetscape-curbs.js'
 import {roadLayers} from '../src/auckland/paving.js'
 import {correctedTrees} from '../src/auckland/vegetation-sites.js'
 import {treePacket} from '../src/auckland/vegetation-packet.js'
+import {treesIn} from '../src/auckland/forest.js'
 import {plant} from '../src/auckland/vegetation-flora.js'
 import {trunkInPath} from '../src/auckland/vegetation-measured.js'
 import {Stream} from '../src/auckland/stream.js'
@@ -347,4 +348,78 @@ assert(stats.walked>2200&&stats.rise<.204)
   }
   console.log('Entrance beside a recessed garage',stats.walked-before,'samples, max rise',stats.rise)
   assert(stats.walked-before>2050&&stats.rise<.204)
+}
+
+// Three upper lights, all visible in two views. The pedestrian approach
+// bends behind a clipped hedge before reaching the public pavement.
+{
+  const {id,stamp,sections:{base:[x,z,c,s]}}=bandPages['12_11'].plans.find(p=>p.id===4100188)
+  const point=(u,w)=>[x+c*u+s*w,z+s*u-c*w]
+  const local=(a,b)=>[(a-x)*c+(b-z)*s,(a-x)*s-(b-z)*c]
+  area(x,z,196)
+  const m=[...world.houses(x,z,40)].find(p=>p.id===id)
+  const seen=recordedWalls({id,stamp,evidence:{stamp}})
+  assert.deepEqual(seen.photo.frames,[37,35])
+  assert.equal(seen.walls,3)
+  assert.equal(seen.glass.length,3)
+  const yard=new District(world,x-26,z-26,52,0,1),q=frontagePlan(yard,m)
+  assert(q.drive&&q.road.id===132604887&&sealDistance(world,q.drive.bx,q.drive.bz,2)<-.12)
+  assert.equal(q.paths.filter(p=>p.drive&&!p.deck).length,1)
+  assert.equal(q.paths.filter(p=>p.deck).length,2)
+  const {kerbs}=roadLayers(yard,3)
+  assert(kerbs.some(({x,z,rings})=>rings.some((path,j)=>
+    kerbOutline(yard,x,z,path,!!j,[q.drive],[]).events.some(v=>v.w>q.drive.half))))
+  const edge=boundaryRuns(yard).filter(p=>{
+    const [u,w]=local(p.ax,p.az),[v,d]=local(p.bx,p.bz)
+    return Math.max(Math.abs(u),Math.abs(v))<.24&&Math.min(w,d)<6.27&&Math.max(w,d)>-1.3
+  })
+  assert.deepEqual(edge.map(p=>p.kind).sort(),['brick','timber'])
+  const before=stats.walked
+  for(const level of [0,1,2]){
+    const b=new District(world,m.x-.02,m.z-.02,.04,level,1)
+    const f=frontage(b,m)
+    assert(!f.garage&&!f.wing&&f.units.length===1&&f.units[0].opening.estimated)
+    const [u,w]=local(f.door.x,f.door.z)
+    assert(Math.abs(u-6.51)<.06&&Math.abs(w-3.60)<.06)
+    const {panels,data}=measure(b,local,41.3)
+    const face=(kind,u,h,w)=>panels.filter(p=>p.kind===kind&&p.l<=u&&p.r>=u&&p.a<=h&&p.h>=h&&
+      Math.abs(p.near-w)<.167&&Math.abs(p.far-w)<.167)
+    const shutters=panels.filter(p=>p.kind==='paint'&&p.r-p.l>4.5&&p.h-p.a>2&&
+      p.near<4.25&&p.far-p.near<.15)
+    assert.equal(shutters.length,1)
+    const shutter=shutters[0]
+    assert(Math.abs(shutter.l-8.12)<.067&&Math.abs(shutter.r-12.92)<.067&&
+      Math.abs(shutter.h-2.535)<.01&&Math.abs(shutter.near-3.76)<.09)
+    for(const [at,d] of [[3.03,2.08],[11.54,3.60]]){
+      assert(face('paint',at,4.46,d).some(p=>Math.abs(p.r-p.l-.112)<.002))
+      for(const dx of [-.25,.27])assert.equal(face('housePane',at+dx,4.46,d).length,1)
+    }
+    const panes=panels.filter(p=>p.kind==='housePane'&&p.a<4.46&&p.h>4.46&&
+      p.near<5.36&&p.far>3.25&&Math.abs(p.l-1.2)<.16)
+    assert.equal(panes.length,1)
+    assert(panels.some(p=>p.kind==='paint'&&Math.abs(p.l-1.2)<.16&&
+      Math.abs(p.far-p.near-.112)<.003&&Math.abs((p.far+p.near)*.5-4.57)<.065&&p.a<4.46&&p.h>4.46))
+    if(level<2){
+      assert(face('siding',3.28,3.07,2.08).length)
+      assert(face('siding',6.35,5.64,1.776).length)
+      assert(face('homeBrick',12.77,3.18,3.6).length)
+      const block=new District(world,14760,13320,120,level,1)
+      treesIn(block)
+      const hedge=block.crowns.filter(t=>{
+        const [v,d]=local(t.x+block.ox,t.z+block.oz)
+        return t.form==='hedge'&&v>0&&v<7.51&&d> -2.61&&d<0
+      })
+      assert.equal(hedge.length,18)
+    }
+    if(level)continue
+    const routes=[]
+    for(const d of [-.24,0,.24]){
+      routes.push([[6.53+d,3.24],[6.54+d,1.21],[8.31+d,-.31],[8.43+d,-4.07]])
+      routes.push([[10.5+7*d,3.27],[10.49+7*d,-3.11],[10.54+7*d,-7.68]])
+    }
+    const objects=walk(yard,data,point,routes)
+    for(const u of [5.386,7.438])assert(objects.some(p=>Math.abs(local(p.x,p.z)[0]-u)<.024))
+  }
+  console.log('Path beneath a projecting gable',stats.walked-before,'samples, max rise',stats.rise)
+  assert(stats.walked-before>2230&&stats.rise<.204)
 }

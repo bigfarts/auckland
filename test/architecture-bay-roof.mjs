@@ -9,14 +9,19 @@ import {corners,edges} from '../src/auckland/roofs.js'
 import {outlook} from '../src/auckland/outlook-build.js'
 import {shapeHash} from '../src/auckland/architecture-clearance.js'
 import {measuredRow} from '../src/auckland/architecture-row-pitch.js'
+import {rooftop} from '../src/auckland/architecture-rooftop.js'
+import {profile as elevation} from '../src/auckland/architecture-elevation.js'
 import {drawFold} from '../src/auckland/architecture-folds.js'
-import {bayRanges} from '../src/auckland/architecture-bay-data.js'
+import {fallRanges} from '../src/auckland/architecture-fall-data.js'
+import {bayRanges as hallRanges} from '../src/auckland/architecture-bay-data.js'
 import {baySurvey} from '../src/auckland/architecture-bay-roof.js'
 import {previous} from '../scripts/auckland/roof-spans.mjs'
 import {observations} from '../scripts/auckland/roof-compound-surface.mjs'
 import {archived,owner,street,distant,packed,indices,fittings} from '../scripts/auckland/roof-halls-mesh.mjs'
 
-const [held,out,laser]=process.argv.slice(2)
+const shallow=process.argv.includes('--falls')
+const bayRanges=shallow?fallRanges:hallRanges
+const [held,out,laser]=process.argv.slice(2).filter(q=>q!=='--falls')
 const grid=held&&observations(held)
 const cloud=laser&&observations(laser)
 const {get,area,world}=district()
@@ -51,6 +56,24 @@ function strips(m,h,plan){
       }
     }
   }
+}
+
+// Inspect the inside of the existing parapet separately. The new edge
+// must follow the plane at intermediate stations as well as both ends.
+function liner(m,h,plate){
+  const ring=corners(m.r[1],m.s),lines=edges(ring)
+  let walls=0
+  const b={level:3,face(material,tint,a,b,c,d){
+    if(a[0]!==b[0]||a[2]!==b[2])return
+    walls++
+    assert(b[1]>plate&&c[1]>plate&&b[1]>a[1]&&c[1]>d[1])
+    for(const t of [0,.25,.5,.75,1]){
+      const x=a[0]+(d[0]-a[0])*t,z=a[2]+(d[2]-a[2])*t
+      assert(Math.abs(h(x,z)-a[1]-(d[1]-a[1])*t)<.0003)
+    }
+  }}
+  rooftop(b,m,lines,ring,[],h,[],m.r[2]*.1,elevation(m))
+  assert(walls>=lines.length)
 }
 
 function linked(city,start,position){
@@ -108,6 +131,24 @@ for(const [key,page] of Object.entries(bayRanges)){
     assert.equal(h.peak,d.peak)
     assert.equal(h.wall,d.wall)
     strips(m,h,plan)
+    if(shallow){
+      assert(r[6]>=4&&r[6]<=8&&r[8]<=2&&r[4]-r[3]<=19&&!r[13]?.length)
+      assert(h.inset===(!r[8]&&(r[6]===4||r[6]===5)))
+      assert(profile.length===5||profile.length===8)
+      const levels=[]
+      for(let i=2;i<profile.length;i+=3){
+        const run=profile[i+2]-profile[i-1]
+        assert(Math.abs(profile[i+1]-profile[i])<=run*.14)
+        levels.push(profile[i],profile[i+1])
+      }
+      assert(Math.max(...levels)-Math.min(...levels)>=28)
+      assert.equal(h.returns,undefined)
+      if(h.inset){
+        const plate=(r[2]+r[3])*.1
+        assert(h.wall>=plate-.471&&h.peak<=plate+.211)
+        liner(m,h,plate)
+      }
+    }
     for(const [index,value] of [[0,id+1],[1,r[1].map((v,i)=>v+Number(i===0))],
       [2,r[2]+1],[3,r[3]+1],[4,r[4]+1],[6,1],[7,r[7]+1],[8,r[8]+1],[9,'updated'],
       [10,[[1]]],[11,[[1]]],[12,[1]],[13,[1,2,3]],[14,[1]]]){
@@ -156,7 +197,8 @@ for(const [key,page] of Object.entries(bayRanges)){
   }
 }
 console.log('Measured roof sections',all.size,'on',Object.keys(bayRanges).length,'sheets',stats)
-assert(all.size>0&&stats.joints>0&&stats.fittings>0)
+if(shallow)assert(all.size>0&&stats.profiles>=all.size&&!stats.joints&&!stats.fittings)
+else assert(all.size>0&&stats.joints>0&&stats.fittings>0)
 if(grid){
   assert.equal(results.length,grid.size)
   if(cloud)assert.equal(results.filter(q=>q.points).length,cloud.size)

@@ -66,6 +66,18 @@ const surveys=new Map([
     clearance:[3.44,0,3.44,-11,.513],walk:[[3.44,-4.153,.496]],
     garden:[[5.53,-1.652,6.135,-1.61,1.874,1.173]]
   }],
+  [4100188,{
+    sheet:[12,11],stamp:1266123517,road:132604887,gate:[10.49,-3.12],
+    crossing:[10.49,-3.02,10.54,-7.52,3.075,concrete],
+    drives:[[6.722,3.63,6.722,-.948,1.004,aggregate],[10.29,3.63,10.29,-3.131,2.67,aggregate]],
+    // Both openings use the same broad court. Turn away from the entrance
+    // pier before reaching the clipped hedge along the public footpath.
+    walk:[[6.54,1.29,.519],[8.32,-.279,.531],[8.43,-4.074,.527]],turf:true,
+    walls:[[.097,-1.47,.087,.56,'brick',1.556,0xaa9a83,
+      {screen:{height:1.15,pitch:.117,pier:.326,colour:0x332e2b,stops:[],bars:true}}],
+      [.083,.669,.055,6.32,'timber',1.747,0x50443d]],
+    garden:[[.092,-2.402,7.399,-2.389,1.214,.795],[.528,-.37,5.39,-.425,1.786,1.244]]
+  }],
   [4100409,{
     sheet:[12,11],stamp:3904324821,road:225879049,gate:[3.42,-5.27],
     crossing:[3.43,-5.04,3.52,-8.97,2.82,concrete],
@@ -326,6 +338,7 @@ export function surveyedYard(world,m,f){
 // unmeasured status and the matched yard before replacing any part of a
 // divider. Keep the rear span where the observed frontage ends.
 const replaced=new Map([
+  [4974008871307,[4100188,6,-25,-.66,.66]],
   [4826822350004,[4100081,136,34,-3.51,3.51]],
   [4824540648561,[4100085,136,33,-3.5,3.5]],
   [4822258947119,[4102685,136,33,-3.5,3.5]],

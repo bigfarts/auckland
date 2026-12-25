@@ -79,32 +79,48 @@ console.log('Registered low plants',groups.map(group=>group.length))
   function group(level){
     const b=new District(world,14880,13320,60,level,1)
     treesIn(b)
-    const site=new PlantingSite(b),left=[],right=[]
+    const site=new PlantingSite(b),left=[],right=[],ornamental=[]
     for(const t of b.crowns){
-      if(t.form!=='shrub'||!t.hue)continue
+      if(!t.hue)continue
       const a=t.x+b.ox,d=t.z+b.oz
       const u=(a-x)*c+(d-z)*s,w=(a-x)*s-(d-z)*c
-      if(u< -1||u>13.4||w< -5||w>-.3)continue
+      if(u< -1||u>13.4||w< -5||w>0)continue
       assert(Math.abs(site.elevation(a,d)-t.y)<.001&&!site.paved(a,d))
-      assert(t.h>1.71&&t.h<2.4&&t.hue[0]>t.hue[1]&&t.hue[1]>t.hue[2])
+      const small=t.form==='camellia'
+      if(small){
+        assert(u>10&&u<11&&w>-.52&&t.hue[1]<t.hue[2])
+        ornamental.push(t)
+      }else{
+        assert.equal(t.form,'shrub')
+        assert(t.h>1.71&&t.h<2.4&&t.hue[0]>t.hue[1]&&t.hue[1]>t.hue[2])
+        ;(u<1?left:right).push(t)
+      }
       const axes=new Float32Array(16)
       treeAxes(axes,0,t,t.form)
-      for(const [g] of meshes.get('shrub')){
-        const p=g.attributes.position
-        for(let i=0;i<p.count;i++){
-          const A=p.getX(i),B=p.getY(i),D=p.getZ(i)
-          const dx=axes[0]*A+axes[4]*B+axes[8]*D,dz=axes[2]*A+axes[6]*B+axes[10]*D
-          const station=u+dx*c+dz*s
-          assert(station<.821||station>11.16,'Leaves crossing the garage approach')
+      for(const level of [0,1,2]){
+        let top=0
+        for(const [g] of plant(t.form,level,models)){
+          const p=g.attributes.position
+          for(let i=0;i<p.count;i++){
+            const A=p.getX(i),B=p.getY(i),D=p.getZ(i)
+            const dx=axes[0]*A+axes[4]*B+axes[8]*D,dz=axes[2]*A+axes[6]*B+axes[10]*D
+            const station=u+dx*c+dz*s
+            if(small){
+              top=Math.max(top,B*axes[5])
+              assert(!world.blocked(a+dx,d+dz,.01),'Crown inside the wall')
+              assert(station>9.09&&w+dx*s-dz*c>-.755,'Crown over the drive')
+            }else assert(station<.821||station>11.16,'Leaves crossing the garage approach')
+          }
         }
+        if(small)assert(top>3.20&&top<3.59)
       }
-      ;(u<1?left:right).push(t)
     }
+    assert.equal(ornamental.length,1)
     assert.equal(left.length,4)
     assert.equal(right.length,3)
-    return keys([...left,...right])
+    return keys([...left,...right,...ornamental])
   }
   const near=group(0)
   assert.deepEqual(near,group(1))
-  console.log('Shrubs beside a recessed garage',near.length)
+  console.log('Plants beside a recessed garage',near.length)
 }

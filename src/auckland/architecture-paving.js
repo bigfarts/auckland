@@ -7,6 +7,7 @@ import {estatePlans} from './architecture-estate-data.js'
 import {infieldPlans,infieldContext} from './architecture-infield-data.js'
 import {vicinityStamp} from './architecture-passage-stamp.js'
 import {openVictoria} from './architecture-victoria.js'
+import {commonsPlans} from './architecture-commons-data.js'
 import {fieldPlans} from './architecture-field-data.js'
 import {streetPlans} from './architecture-street-openings.js'
 import {pavingPlans} from './architecture-paving-data.js'
@@ -43,6 +44,20 @@ export function openFields(i,j,objects){
   const key=i+'_'+j
   open(objects,fieldPlans[key])
   if(i===1&&j===-1)openVictoria(objects)
+  openInfields(objects,key)
+  // Check each nearby address, plan and route before removing either
+  // of two adjacent structures. Keep all address records for lookup.
+  const page=commonsPlans[key]
+  if(page&&objects.d&&objects.r){
+    const checked=page.filter(([id,,,,,,,,,context])=>{
+      const r=objects.b.find(q=>q[0]===id)
+      return r&&vicinityStamp(objects,[r],3)===context
+    })
+    open(objects,checked,true)
+  }
+}
+
+function openInfields(objects,key){
   // Old address points can outlive an entire row. Require every plan
   // and the exact surrounding addresses, walls and routes as one group.
   // Keep the addresses for lookup and abandon a changed group intact.
@@ -93,7 +108,7 @@ function openPlazas(i,j,objects){
   }
 }
 
-function open(objects,page){
+function open(objects,page,checkedAddresses=false){
   if(!page)return
   for(const [id,stamp,kind,way,digest,source=7,signature,witness,proof] of page){
     const index=objects.b.findIndex(r=>r[0]===id)
@@ -103,7 +118,7 @@ function open(objects,page){
       if(r.length!==9||r[6]!==kind||!signature.every((v,k)=>r[k+3]===v))continue
     }else if(!laneFallback(r,kind))continue
     if(structureStamp(r)!==stamp)continue
-    if(objects.d?.some(([x,z])=>within(r[1],x,z,.1)))continue
+    if(!checkedAddresses&&objects.d?.some(([x,z])=>within(r[1],x,z,.1)))continue
     // An open field can be well away from the next standing roof.
     // Require the same separate building used to verify survey coverage.
     if(witness&&!objects.b.some(q=>q[0]===witness&&structureStamp(q)===proof))continue

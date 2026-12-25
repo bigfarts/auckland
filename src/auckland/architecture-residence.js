@@ -849,7 +849,9 @@ function surveyedResidence(b,m,group,layout,p,lines,low){
   const steps=(full||survey)&&layout?stepPlan(b.region,m,layout):null
   const g=front?b.ground(front.cx,front.cz)-low:0
   const floor=steps?.y??clamp(.327,g+.199,g+.782)
-  if(group.stepped)steppedWalls(b,p,low,roof,front,floor,layout?.near?.road)
+  // The upper returns between adjoining homes and the low links are
+  // party walls. Do not infer street windows in them.
+  if(group.stepped)steppedWalls(b,p,low,roof,group.sections.storeys?null:front,floor,layout?.near?.road)
   const house=p,observed=group.stepped&&measuredSides(m)
   const course=full&&p.material==='siding'?gableCourse(p):null
   const gradeAt=e=>(x,z)=>b.ground(e.cx+e.nz*x+e.nx*z,e.cz-e.nx*x+e.nz*z)-low
@@ -858,7 +860,7 @@ function surveyedResidence(b,m,group,layout,p,lines,low){
     const p=observed&&sideFinish(observed,e,house)?.wall||house
     const {w,cx,cz,nx,nz,pieces}=e
     const heights=pieces.map(d=>edgeLevel(d,d.tier)-low)
-    const high=Math.min(...heights)
+    const eave=Math.min(...heights)
     const main=e.x===front?.x&&e.z===front?.z
     const street=main||front&&nx*front.nx+nz*front.nz>.677
     const grade=gradeAt(e),band=terrainBand(grade,w,null,b.level)
@@ -866,9 +868,14 @@ function surveyedResidence(b,m,group,layout,p,lines,low){
     // slope. Keep the actual entrance at its own measured landing.
     const datum=group.sections.grade?.[group.edge[index]]
     const local=main||datum==null?floor:datum+.327
-    const level=Math.min(high-1.916,Math.max(band.foot+.12,local))
+    const level=Math.min(eave-1.916,Math.max(band.foot+.12,local))
+    // A long unbroken wall can shelter multiple two-storey sections.
+    // Keep the existing lower floor and openings continuous. Lay out
+    // the upstairs rooms independently under each measured eave.
+    const steppedRow=group.sections.splits&&!group.sections.storeys
+    const high=steppedRow?Math.min(eave-1.62,(level+m.r[3]*.1)*.5):eave
     const bottom=Math.min(level-.209,high-.546)
-    const rows=group.sections.levels===2&&high-level>4.5?2:1
+    const rows=!steppedRow&&group.sections.levels===2&&high-level>4.5?2:1
     const party=main?null:partyLevel(e,p.neighbours)
     const face=survey?.faces[index]
     let fitted
@@ -901,8 +908,9 @@ function surveyedResidence(b,m,group,layout,p,lines,low){
         // room visible where a short recessed light, casing and sill
         // fit between the projecting trim and the measured top eave.
         const room=group.stepped&&street&&party==null&&p===house&&d.w>=2&&top-level>4.5
-        const plan=full&&top-high>(room?1.61:2)&&d.w>=1.35?
-          openingPlan(b,d,p,null,grade,high,top,1,false,street,null,party,true):null
+        const upstairs=steppedRow?Math.max(high,(top+group.sections.grade[d.tier.index]+.327)*.5):high
+        const plan=full&&top-upstairs>(room||steppedRow?1.61:2)&&d.w>=1.35?
+          openingPlan(b,d,p,null,grade,upstairs,top,1,false,street,null,party,true):null
         wall(b,d,p,-a,a,high,top,street,false,plan?.cuts)
         if(plan){
           openings(b,d,p,null,plan,grade,top,street)

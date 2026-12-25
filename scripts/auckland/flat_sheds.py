@@ -12,35 +12,64 @@ import shapely as sh
 from replacement_sites import tiles, polygon, photo
 
 
-def assess(r, key, g, t):
+def steep(r):
+    # Detached angular footprints only. Skip measured profiles and retain
+    # the previous selection for rectangular gables.
+    original = len(r[1]) == 8 and r[8] == 2
+    return (
+        8 <= len(r[1]) <= 28
+        and r[8] in (2, 3)
+        and r[4] - r[3] >= (13 if r[8] == 2 else 9)
+        and (original or r[0] > 0)
+    )
+
+
+def assess(r, key, g, t, replay):
     _, ring, base, h, peak, colour, kind, levels, style = r[:9]
     if (
         kind != 9
         or levels != 1
-        or style != 2
-        or peak - h < 13
-        or len(ring) != 8
+        or not steep(r)
         or h < 20
         or h > 36
         or peak > 61
     ):
         return 'other'
     p = polygon(r)
-    if not p.is_valid or not 11 < p.area < 127 or p.area / p.minimum_rotated_rectangle.area < 0.933:
+    rectangular = len(ring) == 8
+    extended = style == 3 or not rectangular
+    if not p.is_valid or not 11 < p.area < 127:
+        return 'shape'
+    if p.area / p.minimum_rotated_rectangle.area < (0.933 if rectangular else 0.62):
         return 'shape'
     a, b, c, d = p.bounds
     if min(a, b, 1200 - c, 1200 - d) < 1:
         return 'edge'
     xy = np.array(ring).reshape(-1, 2) * 0.1
     spans = np.linalg.norm(xy - np.roll(xy, -1, axis=0), axis=1)
-    if min(spans) < 2.51 or not 4.16 <= max(spans) <= 18.3:
+    if min(spans) < (2.51 if rectangular else 0.29) or not 4.16 <= max(spans) <= 18.3:
         return 'short'
+    if not rectangular:
+        # Exclude tank-like footprints, including polygonal circles.
+        if 4 * np.pi * p.area / p.length**2 > 0.82:
+            return 'round'
+        box = np.asarray(p.minimum_rotated_rectangle.exterior.coords)
+        if np.min(np.linalg.norm(np.diff(box, axis=0), axis=1)) < 2.51:
+            return 'narrow'
     x, z = np.meshgrid(
         np.arange(math.floor(a), math.ceil(c)) + 0.5, np.arange(math.floor(b), math.ceil(d)) + 0.5
     )
     mask = sh.contains_xy(p.buffer(-0.29), x, z)
     x, z = x[mask], z[mask]
-    check = ((x.astype(int) * 3 + z.astype(int)) % 5) == 0
+    group = (x.astype(int) * 3 + z.astype(int)) % 5
+    if extended:
+        # Reserve group 4 for reporting only, never for selection.
+        hold = group == 4
+        if hold.sum() < 2:
+            return 'small'
+        u, v = x[hold].astype(int), z[hold].astype(int)
+        x, z, group = x[~hold], z[~hold], group[~hold]
+    check = group == 0
     if check.sum() < 2 or (~check).sum() < 7:
         return 'small'
     i, j = [int(a) for a in key.split('_')]
@@ -71,6 +100,8 @@ def assess(r, key, g, t):
     residual = np.abs(y - level * 0.1)
     if np.percentile(residual[train], 85) > 0.264 or np.mean(residual[train]) > 0.188:
         return 'scatter'
+    if extended and residual.max() > 0.30:
+        return 'outlier'
     shade = photo(key)
     if shade is None:
         return 'image gap'
@@ -80,11 +111,13 @@ def assess(r, key, g, t):
     trees = ((green > red + 5) & (green > blue + 8)) | ((green > red - 2) & (green > blue + 24))
     if trees.mean() > 0.067 or np.percentile(green, 84) - np.percentile(green, 16) > 61:
         return 'vegetation'
+    if extended and np.median(green) < 74:
+        return 'obscured'
     # The controls participate in final verification, never coefficient fitting.
     samples = [
         [int(u), int(v), round(float(w) * 1000)] for u, v, w in zip(x[check], z[check], surface[check])
     ]
-    return dict(
+    result = dict(
         id=r[0],
         key=key,
         r=r[:9],
@@ -94,6 +127,17 @@ def assess(r, key, g, t):
         tilt=round(float(np.hypot(*vector[:2])) * 1000),
         residual=round(float(np.mean(residual[train])) * 1000),
     )
+
+    if extended and replay:
+        # Only open the unused samples for a frozen review list.
+        window = rio.windows.Window(u.min() + left, v.min() + top, np.ptp(u) + 1, np.ptp(v) + 1)
+        values = t.read(1, window=window)[v - v.min(), u - u.min()]
+        if not np.isfinite(values).all() or values.min() < -12:
+            raise ValueError(f'Incomplete comparison for {key} {r[0]}')
+        result['held'] = [
+            [int(col), int(row), round(float(y) * 1000)] for col, row, y in zip(u, v, values)
+        ]
+    return result
 
 
 def source(key):
@@ -127,8 +171,7 @@ def run(work, survey, discover):
             if len(r) == 9
             and r[6] == 9
             and r[7] == 1
-            and r[8] == 2
-            and r[4] - r[3] >= 13
+            and steep(r)
             and (discover or r[0] in selected[key])
         ]
         if not rows:
@@ -145,7 +188,7 @@ def run(work, survey, discover):
             if len(addresses.query(polygon(row).buffer(0.73), predicate='intersects')):
                 stats['address'] += 1
                 continue
-            q = assess(row, key, g, t)
+            q = assess(row, key, g, t, not discover)
             if isinstance(q, str):
                 stats[q] += 1
             else:

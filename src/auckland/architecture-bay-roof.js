@@ -2,11 +2,18 @@
 // Each bay has its own pair of eaves. A continuous join shares one
 // height, a discontinuity needs a vertical face between the two.
 import {bayRanges} from './architecture-bay-data.js'
+import {fallRanges} from './architecture-fall-data.js'
 import {pitchStamp} from './architecture-hips.js'
 
 export function baySurvey(s,r){
   if(!s||r[6]<3||r[6]>8)return
-  const page=bayRanges[(s.x/1200)+'_'+(s.z/1200)]
+  const key=(s.x/1200)+'_'+(s.z/1200)
+  const bay=sectionAt(bayRanges[key],r)
+  if(bay)return bay
+  if(r[6]>=4&&r[8]<=2&&r[4]-r[3]<=19&&!r[13]?.length)return sectionAt(fallRanges[key],r,true)
+}
+
+function sectionAt(page,r,shallow=false){
   if(!page)return
   for(let k=2;k<page.length;k++){
     const [,,,source,stamp,section]=page[k]
@@ -14,15 +21,23 @@ export function baySurvey(s,r){
     if(r[10]?.length||r[11]?.length||r[12]?.length||r[14]?.length||
       (r[9]||'')!==(source[9]||'')||pitchStamp(r)!==stamp)return
     if(section.length<5||section.length%3!==2||!section.every(Number.isInteger))return
-    let wall=r[3]*10,peak=0,step=false
+    if(shallow&&(section.length>8||section[0]<0||section[0]>628319||
+      section.length===5&&section[4]-section[1]<450))return
+    // The existing low parapet is above the sheet on retail fronts.
+    // Keep the actual shop wall datum independent of the lower roof toe.
+    const inset=shallow&&!r[8]&&(r[6]===4||r[6]===5)
+    let toe=Infinity,peak=0,step=false
     for(let j=2;j<section.length;j+=3){
       const run=section[j+2]-section[j-1]
-      if(run<295||Math.abs(section[j]-section[j+1])>.61*run)return
-      wall=Math.min(wall,section[j],section[j+1])
+      if(run<295||Math.abs(section[j]-section[j+1])>(shallow?.14:.61)*run)return
+      toe=Math.min(toe,section[j],section[j+1])
       peak=Math.max(peak,section[j],section[j+1])
       if(j>2&&section[j]!==section[j-2])step=true
     }
-    if(wall>=264&&peak>wall)return {wall:wall*.01,peak:peak*.01,step,section}
+    const wall=Math.min(toe,r[3]*10)
+    if(shallow&&(step||peak-toe<28||wall<r[3]*10-130||peak>r[4]*10+100))return
+    if(inset&&(peak>r[3]*10+21||wall<r[3]*10-47))return
+    if(wall>=264&&peak>wall)return {wall:wall*.01,peak:peak*.01,step,section,inset}
   }
 }
 
@@ -82,5 +97,5 @@ export function bayProfile(m){
     }
   }
   return Object.assign(h,{u,v,point,bends,top,creases,crest,wall,peak,rise:peak-wall,
-    nx,nz,folded:true,style:2,skin:'roof'})
+    nx,nz,folded:true,style:result.inset?0:2,skin:'roof',inset:result.inset})
 }

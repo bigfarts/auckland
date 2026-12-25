@@ -288,7 +288,7 @@ function building(b,s,r){
     }
   }
   const folded=under==null&&measuredRow(m,true)
-  const wall=folded?folded.wall-base:museum?15.1:domestic?houseWall(r,outline,lines):podiumHeight(p,wallDm*.1)
+  const wall=folded?.inset?wallDm*.1:folded?folded.wall-base:museum?15.1:domestic?houseWall(r,outline,lines):podiumHeight(p,wallDm*.1)
   const pitch=p.storey||(k===6?5.8:p.residential?3.181:3.563)
   const floors=domestic?clamp(n,1,Math.max(1,Math.floor(wall/2.383))):
     !p.storey&&n>0&&wall/n>2.52&&wall/n<4.7?n:Math.max(1,Math.round(wall/pitch))
@@ -325,7 +325,8 @@ function building(b,s,r){
     const surface=e.tier??height
     const eave=domestic?edgeLevel(e,surface)-base:surface.wallAt?surface.wallAt(e)-base:wall
     const grade=bands?.sections?.grade?.[surface.index]
-    const rows=grade!=null?n:domestic&&(bands||tiers||eave>wallDm*.1+1.37)?Math.max(1,Math.round(eave/3.098)):floors
+    const rows=grade!=null?(bands.sections.storeys?.[surface.index]??n):
+      domestic&&(bands||tiers||eave>wallDm*.1+1.37)?Math.max(1,Math.round(eave/3.098)):floors
     if(e.suspended!=null)b.wall(e,base,e.suspended,eave,p,p.podium,
       Math.max(1,Math.round((eave-e.suspended)/3.098)),e.suspended)
     else b.wall(e,base,grade??0,eave,p,p.podium,rows,under==null?-6.86:.039)

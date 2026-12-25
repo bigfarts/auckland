@@ -29,7 +29,8 @@ import {serviceRole} from '../../src/auckland/architecture-service-plan.js'
 import {garageRow} from '../../src/auckland/architecture-garage-rows.js'
 import {publicShell} from '../../src/auckland/architecture-public-data.js'
 import {stationRoof} from '../../src/auckland/station-plans.js'
-import {bayRanges} from '../../src/auckland/architecture-bay-data.js'
+import {fallRanges} from '../../src/auckland/architecture-fall-data.js'
+import {bayRanges as hallRanges} from '../../src/auckland/architecture-bay-data.js'
 import {ridgeProfiles} from '../../src/auckland/architecture-fold-plan.js'
 import {landmark} from '../../src/auckland/architecture-landmarks.js'
 import {pathBounds} from '../../src/auckland/world.js'
@@ -48,6 +49,8 @@ const raw=(part,key)=>{
 }
 // Replaying the pass after publishing the atlas must recognise just
 // these previously modelled records. Keep all other surveys active.
+const shallow=process.argv.includes('--falls')
+const bayRanges=shallow?fallRanges:hallRanges
 const installed=new Set()
 for(const [key,page] of Object.entries(bayRanges)){
   for(const [,,,r] of page.slice(2))installed.add(r[0])
@@ -68,11 +71,12 @@ for(const packet of readdirSync(atlas).filter(name=>name.endsWith('.bin')).sort(
       if(![3,4,5,6,7,8].includes(kind)||id<=0||!r[5]||wall<27||wall>220||peak<wall||
          n<1||n>7||path.length>80||!([0,1,2].includes(form))||
          r[10]?.length||r[11]?.length||r[12]?.length||r[14]?.length)continue
+      if(shallow&&(kind<4||peak-wall>19||r[13]?.length||!form&&peak!==wall))continue
       const q=get(r)
       if(!q||q.roof!=='modelled'&&!installed.has(id)||q.walls||q.landmark||q.agreement!=='close'||
          q.state!=='volume'&&q.state!=='edges')continue
       const f=footprint(r,s)
-      if(f.area<115||f.area>45000)continue
+      if(shallow?f.area<86||f.area>3500:f.area<115||f.area>45000)continue
       if(reserve.has(id)||identitySite(r)||claimed.has(id)||bridgeClearances.has(id)||surveyFacets[id]||
          nativeRoofs[id]||stationRoof(id)||serviceRole(id)||commercialUse(r)||solar?.has(id)||
          publicShell(r)||garageRow(r)||attachedCandidate(r)||dwelling(r)||ridgeProfiles.has(id)||
