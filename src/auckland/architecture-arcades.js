@@ -147,7 +147,10 @@ export function arcades(b,m,lines,p,reserved=[]){
     const score=Math.min(23,e.w)+(a.street?8:0)+(signed?-10:0)
     if(!centre.label&&score>best){best=score;title=centre}
   }
-  if(title&&p.title&&!labels.some(l=>l.name.toLowerCase()===p.title.toLowerCase())){
+  // A block name identifies the whole property. Don't turn it into a
+  // trading name on an unclaimed bay. Real customers were paired above.
+  const block=(p.kind===4||p.kind===5)&&!p.suite&&/\b(?:buildings?|towers?|apartments?|residences?)\s*$/i.test(p.title)
+  if(title&&p.title&&!block&&!labels.some(l=>l.name.toLowerCase()===p.title.toLowerCase())){
     title.label={name:p.title,detail:'building'}
   }
   if(title&&p.suite)title.primary=true
