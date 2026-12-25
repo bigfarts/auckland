@@ -4,6 +4,7 @@
 import {treeAxes,treeForm} from './vegetation-packet.js'
 import {trunkSize} from './vegetation-species.js'
 import {profiles} from './vegetation-profiles.js'
+import {roofOverlap} from './vegetation-roofs.js'
 import {crownLimits} from './vegetation-limits.js'
 
 const cache=new Map()
@@ -126,6 +127,73 @@ function fit(t,cuts,axes,data){
   }
 }
 
+// Try the nearest opening in either direction first. Large turns
+// change the shade pattern even when the crown span stays the same.
+const roofTurns=[0,7.5,-7.5,15,-15,22.5,-22.5,30,-30,45,-45,60,-60,90,-90,120,-120,150,-150,180]
+  .map(angle=>[Math.cos(angle*Math.PI/180),Math.sin(angle*Math.PI/180)])
+
+// The nearby wall can be lower than the roof above it. Rotate forks
+// inside the already fitted ellipse before shortening any branch span.
+// Keep the stem, lean, apex, species and previously resolved clearances.
+function underRoof(t,form,cuts,houses){
+  if(!houses?.length)return t
+  const data=envelope(form),base=new Float32Array(12)
+  treeAxes(base,0,t,form)
+  let possible=false
+  for(const edge of houses){
+    const r=edge.house.r
+    edge.low=0
+    edge.high=Math.min(23,Math.floor(((r[2]+r[4])*.1+.175-t.y)*2/base[5]))
+    // A single supporting plane cannot reject a compound outline.
+    if(r[1].length>8){possible=true;continue}
+    measure(edge,base,data)
+    if(edge.over>.085)possible=true
+  }
+  if(!possible)return t
+  let cost=roofOverlap(t,base,data,houses),winner
+  // Ignore shallow contact on the scale of the survey and leaf tips.
+  if(cost<.068)return t
+  const {nx,nz}=houses
+  const area=Math.abs(base[0]*base[10]-base[2]*base[8])/(.259*.259*t.rx*t.rz)
+  const minimum=Math.min(1,Math.max(.786,.749/area))
+  for(const c of cuts){
+    measure(c,base,data)
+    c.prior=Math.max(.032,c.over+.002)
+  }
+  for(const scale of [1,.91,minimum]){
+    const penalty=3*(1-scale)**2
+    if(penalty>=cost||scale<minimum)continue
+    next:for(const [c,s] of roofTurns){
+      if(c===1&&scale===1)continue
+      const price=penalty+.15*(1-c)
+      if(price>=cost)break
+      const m=rotate(base,c,s)
+      if(scale<1){
+        // Contract in the local frame. No other directional radius
+        // of the fitted ellipse can grow as the crown is shortened.
+        const u=nx*m[0]+nz*m[2],v=nx*m[8]+nz*m[10]
+        const d=(1-scale)/(u*u+v*v)
+        for(const l of [0,2]){
+          const k=d*(u*m[l]+v*m[l+8])
+          m[l]-=u*k
+          m[l+8]-=v*k
+        }
+      }
+      const trial=roofOverlap(t,m,data,houses,cost-price)+price
+      if(trial>=cost)continue
+      for(const c of cuts){
+        measure(c,m,data)
+        if(c.over>c.prior)continue next
+      }
+      cost=trial
+      winner=m
+      if(cost===price)break
+    }
+    if(cost<=.001||scale===minimum)break
+  }
+  return winner?{...t,fittedAxes:winner}:t
+}
+
 export function fitCrown(site,t,local=false){
   if(t.wet||t.deck||t.pit!==undefined&&!t.street||t.h<1.19||t.fittedAxes)return t
   // The six measured pollard forms already lift the scaffold over
@@ -140,10 +208,12 @@ export function fitCrown(site,t,local=false){
   const lean=t.h*.097/.124*(t.bankLean??(t.beside?.128:.16))
   const offset=Math.hypot(t.dx,t.dz)
   if(trunk&&offset>lean)t={...t,dx:t.dx*lean/offset,dz:t.dz*lean/offset}
-  const cuts=crownLimits(site,local?{...t,x:t.x+site.block.ox,z:t.z+site.block.oz}:t)
-  if(!cuts.length)return t
+  const houses=!local&&trunk&&t.yaw===undefined&&!t.reference&&!t.trim&&!t.bank&&!t.street&&
+    !t.grove&&!t.inferred&&!t.whorlProfile&&!t.avenue?[]:null
+  const cuts=crownLimits(site,local?{...t,x:t.x+site.block.ox,z:t.z+site.block.oz}:t,houses)
+  if(!cuts.length&&!houses?.length)return t
   const choice=choose(t,form,cuts)
-  if(!choice)return t
+  if(!choice)return underRoof(t,form,cuts,houses)
   const {axes,data,high}=choice
   fit(t,cuts,axes,data)
   const shift=Math.hypot(axes[4],axes[6]),limit=(t.bankLean??.16)*axes[5]
@@ -151,5 +221,6 @@ export function fitCrown(site,t,local=false){
     axes[4]*=limit/shift
     axes[6]*=limit/shift
   }
-  return {...t,fittedAxes:axes,dx:axes[4]/.124,dz:axes[6]/.124,raised:t.raised||high}
+  const result={...t,fittedAxes:axes,dx:axes[4]/.124,dz:axes[6]/.124,raised:t.raised||high}
+  return underRoof(result,treeForm(result),cuts,houses)
 }

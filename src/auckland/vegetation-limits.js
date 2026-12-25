@@ -8,11 +8,11 @@ import {restoredWalks} from './streetscape-walkway.js'
 import {stationLimits} from './vegetation-platforms.js'
 import {approachClearance} from './architecture-entry-span.js'
 
-function wallFace(t,house,reach,add){
+function wallFace(t,house,reach,add,houses){
   const {x,z}=t,{a,b,c,d,r,s}=house
   if(r[6]===11||r[6]===13||x+reach<a||z+reach<b||x-reach>c||z-reach>d)return
   const top=(r[2]+r[3])*.1
-  if(top<t.y+.2)return
+  if(top<t.y+.2&&(!houses||(r[2]+r[4])*.1<t.y+.2))return
   const p=r[1],u=(x-s.x)*10,v=(z-s.z)*10
   let nearest=reach*reach*100,nx,nz
   for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
@@ -26,10 +26,12 @@ function wallFace(t,house,reach,add){
   const d0=Math.sqrt(nearest)
   // On the inner-city shared streets the survey footprint omits the
   // projecting shop cornices, beads and balcony edges facing the trees.
-  add(nx/d0,nz/d0,d0*.1-(t.street?.312:.063),0,top+.175,false)
+  if(top>=t.y+.2)add(nx/d0,nz/d0,d0*.1-(t.street?.312:.063),0,top+.175,false)
+  if(houses&&(r[6]===1||r[6]===2||r[6]===9)&&!r[11]?.length)
+    houses.push({x:nx/d0,z:nz/d0,room:d0*.1,house})
 }
 
-export function crownLimits(site,t){
+export function crownLimits(site,t,houses){
   const {world}=site,{x,z,y,h}=t
   const reach=Math.max(t.rx,t.rz)*1.532+Math.hypot(t.dx,t.dz)*1.41+.18
   const unit=.097*h
@@ -72,7 +74,7 @@ export function crownLimits(site,t){
     }
   }
 
-  for(const house of site.houses)wallFace(t,house,reach,add)
+  for(const house of site.houses)wallFace(t,house,reach,add,houses)
   stationLimits(t,reach,add)
   for(const r of world.segments(x,z,reach+6)){
     if(r.flags&4||r.k===1||r.k===2||r.k>14&&r.k!==21)continue
