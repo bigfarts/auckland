@@ -41,6 +41,8 @@ import {composition,surround} from './architecture-arrangement.js'
 import {joineryPalette,periodWindows} from './architecture-suburbs.js'
 import {barge,rafters} from './architecture-gables.js'
 import {rooftopSolar} from './architecture-solar.js'
+import {raisedEnds} from './architecture-dormers.js'
+import {nearDormer} from './architecture-dormer-plan.js'
 import {deck} from './architecture-balcony.js'
 import {recessedWindow} from './architecture-casements.js'
 import {roomCoordinates} from './architecture-rooms.js'
@@ -133,7 +135,7 @@ function boot(b,skin,x,z,c,s,w,d){
   const centre=at(0,0)
   for(let k=0;k<4;k++)b.face('paint',0x535b5c,edge[k],edge[(k+1)%4],centre,null,null,[.932,.932,.428])
 }
-function chimney(b,m,lines,skin,p){
+function chimney(b,m,lines,skin,p,dormers){
   const measured=m.r[13]
   if(!skin.style||p.shed||p.modern&&!measured)return
   const centre=previousCentre(m),seed=noise(centre.x,centre.z,m.id+82)
@@ -147,7 +149,7 @@ function chimney(b,m,lines,skin,p){
   const x=measured?m.s.x+measured[1]*.1:u*c-v*s,z=measured?m.s.z+measured[2]*.1:u*s+v*c
   if(!within(m.r[1],x-m.s.x,z-m.s.z,.1)||lines.some(e=>nearSegment(x,z,e.x,e.z,e.u,e.v)<.94)||
      m.r[11]?.some(path=>within(path,x-m.s.x,z-m.s.z,.1)))return
-  if(!measured&&!skin.distance&&continuousRoof(m,x,z))return
+  if(!measured&&(nearDormer(dormers,x,z)||!skin.distance&&continuousRoof(m,x,z)))return
   if(skin.distance){
     const side=skin.distance(x,z)
     if(Math.abs(side)<.879||!measured&&side<0)return
@@ -809,6 +811,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     roofline.eaveCover.outline=rimPlan
   }
   rooftopSolar(b,m,roofline)
+  const dormers=raisedEnds(b,m,p,roofline)
   if(!tiers&&!cap&&under==null&&classroomWing(b,m,lines,low,roofline))return upperReturn(b,m,p,layout?.front,low,wallLevel)
   let steps=full&&layout?stepPlan(b.region,m,layout):null
   const sides=roofline.sides??wallLines
@@ -973,7 +976,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   finishSpouting(b,water)
   if(shortEaves)eaveStops(b,sides,roofline,shortEaves,projection,p)
   if(voids?.length)for(const ring of voids)courtyard(b,ring,p,low,roofline)
-  if(!folded&&((r===m.r&&source.r[8])||r[13]?.length))chimney(b,m,lines,roofline.setback?.top??roofline,baseFinish)
+  if(!folded&&((r===m.r&&source.r[8])||r[13]?.length))chimney(b,m,lines,roofline.setback?.top??roofline,baseFinish,dormers)
   upperReturn(b,m,p,front,low,wallLevel,roofline)
 }
 

@@ -8,6 +8,7 @@ import {attachedCandidate} from './architecture-attached.js'
 import {landmark} from './architecture-landmarks.js'
 import {terrace} from './architecture-terraces.js'
 import {coverTypes,splitLevel} from './roof-levels.js'
+import {dormerWall} from './architecture-dormer-plan.js'
 import {solarCorners,supportPlane} from './architecture-solar-plan.js'
 
 const code=(i,j)=>i*65536+j
@@ -58,7 +59,7 @@ function candidates(sheet){
       })
     }
   }
-  for(const q of sheet.solar||[]){
+  for(const units of [sheet.solar,sheet.dormers])for(const q of units||[]){
     const key=code(q.i,q.j)
     if(!byCell.has(key))byCell.set(key,{faces:[],objects:[]})
     byCell.get(key).objects.push(q)
@@ -68,7 +69,7 @@ function candidates(sheet){
 
 // Packed positions are in 1/32 metres relative to the centre of a page.
 // Test only pitched or flat roof triangles whose owning block matches the source.
-function support(indices,p,faces,x,z){
+function support(indices,p,faces,x,z,hit){
   let y=-Infinity
   for(const k of faces){
     const i=indices[k]*3,j=indices[k+1]*3,l=indices[k+2]*3
@@ -80,7 +81,9 @@ function support(indices,p,faces,x,z){
     const u=((x-ax)*(cz-az)-(z-az)*(cx-ax))/det
     const v=((z-az)*(bx-ax)-(x-ax)*(bz-az))/det
     if(u<0||v<0||u+v>1)continue
-    y=Math.max(y,p[i+1]*(1-u-v)+u*p[j+1]+v*p[l+1])
+    const h=p[i+1]*(1-u-v)+u*p[j+1]+v*p[l+1]
+    if(hit&&h>y)hit.vertex=indices[k]
+    y=Math.max(y,h)
   }
   return y
 }
@@ -96,11 +99,42 @@ export function roofFixtures(sheet,city){
   }
   const pos=[],owners=[],rgb=[],idx=[]
   for(const {faces,objects} of byCell.values())for(const obj of objects){
-    if(obj.panel){
+    if(obj.panel||obj.dormer){
       // Use the final packed roof, including any registered replacement.
       // A high or missing corner can indicate an outdated survey page.
       const localX=x=>(x-sheet.x-600)*32,localZ=z=>(z-sheet.z-600)*32
       const surface=(x,z)=>support(indices,p,faces,localX(x),localZ(z))/32
+      if(obj.dormer){
+        const q=obj.dormer
+        const wall=dormerWall(q,surface)
+        if(!wall)continue
+        // Sample the actual packed parent tint. Sink the lower edge by
+        // the quantisation allowance so light cannot show below it.
+        const hit={}
+        const base=support(indices,p,faces,localX(wall.x),localZ(wall.z),hit)/32
+        const t=4*hit.vertex,m=pos.length/3
+        const emit=([x,z],y,cap=false)=>{
+          pos.push(Math.round(localX(x)),Math.round(y*32),Math.round(localZ(z)))
+          owners.push(obj.i,obj.j)
+          if(cap)rgb.push(colour[t],colour[t+1],colour[t+2],18)
+          else rgb.push(151,149,141,18)
+        }
+        const [left,a,tip,b,right]=wall.ring,front=[wall.x,wall.z]
+        const valley=[a,tip,b].map(point=>surface(...point)-.03125)
+        emit(left,base-.095)
+        emit(right,base-.095)
+        emit(left,q.eave)
+        emit(right,q.eave)
+        emit(front,q.peak)
+        emit(a,valley[0])
+        emit(b,valley[2])
+        idx.push(m,m+1,m+3,m,m+3,m+2,m+2,m+3,m+4,m,m+2,m+5,m+1,m+6,m+3)
+        const heights=[q.eave,...valley,q.eave,q.peak]
+        for(const [k,point] of [...q.ring,[q.x,q.z]].entries())emit(point,heights[k],true)
+        const n=m+7
+        idx.push(n+5,n+2,n+1,n+5,n+1,n,n+5,n+4,n+3,n+5,n+3,n+2)
+        continue
+      }
       const h=supportPlane(obj.panel,surface,.065)
       if(!h||Math.abs(h.y-obj.due)>.138)continue
       const m=pos.length/3
