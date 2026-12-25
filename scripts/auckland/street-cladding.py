@@ -432,6 +432,30 @@ def recessed_light(row, source, photos, frames, record):
     return [round(100*q) for q in (right-left, depth, bottom, top)]
 
 
+def sheltered_entry(row, source, photos, frames, record, upper):
+    """A pitched canopy over an entrance obscured below the lintel."""
+    l, r, front, back, bottom, lip, top = record['hood']
+    x = (l+r)*.5
+    y = record['sill']
+    width = math.hypot(row[8]-row[6], row[9]-row[7])*.1
+    if (set(record) != {'hood', 'sill'} or not (0 < l < r < width and 1.3 < r-l < 2.8)
+            or not (.38 < back-front < 1.45 and .09 < lip-bottom < .28 and .12 < top-lip < .55)
+            or not (2.15 < bottom-y < 2.68 and 0 <= y < .65)
+            or not any(abs((s[0]+s[1])*.005-x) < .33 and s[1]-s[0] < 120 and s[2]*.01 > top+.16
+                       for s in upper or [])):
+        raise ValueError('Incomplete pitched entrance canopy')
+    # Follow the light and dark edges of the projecting lip and the
+    # high, wall-side flashing at their own depths, in both views.
+    strip = strip_reader(row, source, photos, frames)
+    for level, sign in ((bottom, 1), (lip, -1)):
+        strip(front, [x-.54, x+.02, level-.14, level+.14], sign, True, 15)
+    strip(back, [x-.37, x+.20, top-.14, top+.14], -1, True, 30)
+    strip(back, [r-.14, r+.14, top-.18, top-.08], 1, False, 20)
+    # This locates the shelter, not a measured leaf or a transom.
+    return {'u': round(100*x), 'sill': round(100*y), 'pitched': round(100*lip),
+            'canopy': [round(100*v) for v in (l, r, back-front, bottom, top)]}
+
+
 def screened_entry(row, source, photos, frames, record, upper):
     """An opening can be behind a hedge even when its hood is visible."""
     frame, inset, left, right, low, high = record['screened']
@@ -810,7 +834,9 @@ def compile_walls(data, photos):
                     slots['ground'] = ground_windows(row, source, photos, *lower)
                 if entry:
                     frames, record = entry
-                    if 'screened' in record:
+                    if 'hood' in record:
+                        slots['entry'] = sheltered_entry(row, source, photos, frames, record, slots.get('upper'))
+                    elif 'screened' in record:
                         slots['entry'] = screened_entry(row, source, photos, frames, record, slots.get('upper'))
                     else:
                         slots['entry'] = verify_entry(row, source, photos, *entry)

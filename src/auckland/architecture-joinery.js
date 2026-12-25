@@ -248,7 +248,7 @@ function innerDoor(b,p,s,hole){
   b.box(x,y+.018,-d*.452,r-l+.016,.053,d+.097,0x787c77,'metal')
 }
 
-function recessedDoor(b,p,x,y,hole,depth,reveal){
+function recessedDoor(b,p,x,y,hole,depth,reveal,hidden){
   const {l,r,a,c,high,height}=hole
   // The survey gives the distance to the door face. The leaf sits
   // 166 mm in front of the origin used for the lining and threshold.
@@ -262,7 +262,7 @@ function recessedDoor(b,p,x,y,hole,depth,reveal){
   // A concealed stop closes the reveal behind the door and the fanlight.
   rectangle(b,'paint',x,(c+a)*.5,-d-.061,r-l+.078,c-a+.096,0x202328)
   if(p.cottage)cottageDoor(b,p,x,y,height,-d)
-  else entryDoor(b,p,x,y,-d,high?2.15:height,high,true,pick(paint),reveal?trim:null)
+  else entryDoor(b,p,x,y,-d,high?2.15:height,high,true,pick(paint),reveal||hidden?trim:null)
   const w=hole.casing
   for(const u of [l-w*.5,r+w*.5]){
     bead(b,u-w*.5,u+w*.5,a,c+.069,casingBack,.081,trim)
@@ -316,6 +316,26 @@ function entrySheet(b,p,s,cuts){
     b.face('paint',shade(tint,.607),[a,lo,z],[c,lo,z],[c,hi,z],[a,hi,z])
 }
 
+// Two views of a projecting canopy can show the rolled lip and high
+// flashing separately even when the hedge obscures the entire doorway.
+function pitchedHood(b,s,canopy){
+  const [left,right,d,low,high]=canopy
+  const l=left*.01-s.e.w*.5,r=right*.01-s.e.w*.5,h=d*.01
+  const a=low*.01,c=high*.01,lip=s.observed.pitched*.01,base=c-lip+a
+  const metal=0x313538,soffit=0x414347
+  b.face('metal',metal,[l,lip,h],[r,lip,h],[r,c,0],[l,c,0])
+  b.face('paint',soffit,[l,base,0],[r,base,0],[r,a,h],[l,a,h])
+  b.face('paint',metal,[l,base,0],[l,a,h],[l,lip,h],[l,c,0])
+  b.face('paint',metal,[r,a,h],[r,base,0],[r,c,0],[r,lip,h])
+  b.face('paint',metal,[l,a,h],[r,a,h],[r,lip,h],[l,lip,h])
+  const x=(l+r)*.5
+  b.box(x,lip-.019,h+.008,r-l+.038,.052,.045,shade(metal,.706),'metal')
+  if(b.level===0){
+    b.box(x,c+.022,.019,r-l+.022,.054,.032,metal,'metal')
+    b.box(x,a+.019,h+.009,r-l+.018,.039,.022,soffit,'metal')
+  }
+}
+
 export function entrance(b,p,front,s,grade,hole=null,cuts){
   if(!s)return
   const {x,y,l,r,depth,canopy,room}=s
@@ -323,7 +343,7 @@ export function entrance(b,p,front,s,grade,hole=null,cuts){
   const height=s.leaf??clamp(room-.166,1.803,2.183)
   if(!hole)recess(b,p.receiver,x,y+height*.5,1.239,height+.181,.231,.419)
   if(hole?.fanlight)innerDoor(b,p,s,hole)
-  else if(hole)recessedDoor(b,p,x,y,hole,depth,s.observed?.reveal)
+  else if(hole)recessedDoor(b,p,x,y,hole,depth,s.observed?.reveal,s.observed?.pitched)
   else if(b.level===1&&p.period==='villa'&&height>=2.154)streetDoor(b,p,x,y,room)
   else if(detail&&p.old&&room>=2.835&&height>=2.15)entryDoor(b,p,x,y,.059,2.15,true,true,pick(paint))
   else panelDoor(b,p,x,y,height,detail)
@@ -340,7 +360,8 @@ export function entrance(b,p,front,s,grade,hole=null,cuts){
     if(gap>.152)b.box(center,y-gap*.5-.021,depth*.479,r-l-.076,gap,depth*.921,0x68665e,'plaster',.453)
     footing(b,grade,l+.022,r-.022,depth-.028,.265,.432)
     const canopy=s.observed?.canopy
-    if(canopy){
+    if(canopy&&s.observed.pitched)pitchedHood(b,s,canopy)
+    else if(canopy){
       // Three views and elevated returns put this flat fascia over
       // the entrance. No invented posts across the shutter aperture.
       const [left,right,d,low,high]=canopy

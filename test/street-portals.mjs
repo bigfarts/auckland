@@ -46,6 +46,7 @@ const stats={portals:0,walk:0,rise:0}
 const homes=new Map([...world.houses(14355,13231,80)].map(m=>[m.id,m]))
 const checks=[
  [4100081,3.56,.32,.94,2.75,.51,2.33,2.48,undefined,[2.91,1.84]],
+ [4100085,.91,.24],
  [4102685,3.66,.24,1.07,2.75,.48,2.27,2.44],
  [4102686,1.28,.09,1.05,2.49,.49,2.06,2.20],
  [4102694,3.81,.05,1.04,2.55,.60,2.04,2.20],
@@ -104,14 +105,26 @@ for(const [id,u,y,w,head,back,low,high,glass=w-.2,bend] of checks){
   const b=new District(world,m.x-30,m.z-30,60,level,1)
   withSeed(hash(m.x,m.z,m.id),()=>residence(b,m,outline,lines,base,null,roofColour(m.r[5])))
   const tr=[...triangles(b,e,base)]
-  const half=w*.5
-  assert(tr.some(t=>t.name==='paint'&&near(t.c,head)&&near(t.a,head)&&
-    near(t.l,u-half)&&near(t.r,u+half)&&t.d< -back&&t.h>=0),'Reveal '+id)
-  assert(tr.some(t=>t.name==='housePane'&&near(t.c,high)&&near(t.a,low)&&
-    near(t.l,u-glass*.5)&&near(t.r,u+glass*.5)&&near(t.h,-back+.004)),'Transom '+id)
-  const leaf=Math.min(.471,half-.046)
-  assert(tr.some(t=>t.name==='joinery'&&near(t.h,-back)&&near(t.c,low-.064)&&
-    near(t.r,u+leaf)&&near(t.l,u-leaf)),'Recessed leaf '+id)
+  if(reading.pitched){
+   // The canopy is measured. Neither the shaded door face nor a top
+   // light is visible below it, so no extra pane should appear there.
+   assert(!w&&!reading.fanlight&&!reading.head)
+   const hood=tr.filter(t=>near(t.l,.08)&&near(t.r,1.74)&&near(t.h,.88))
+   assert(hood.some(t=>t.name==='metal'&&near(t.a,2.68)&&near(t.c,3)&&near(t.d,0)))
+   assert(hood.some(t=>near(t.a,2.47)&&near(t.c,2.79)&&near(t.d,0)))
+   assert(hood.some(t=>near(t.a,2.47)&&near(t.c,2.68)&&near(t.d,.88)))
+   assert(tr.some(t=>t.name==='joinery'&&near((t.l+t.r)*.5,u)&&t.c<2.47&&t.c>2.1&&t.h<0))
+   assert(!tr.some(t=>t.name==='housePane'&&t.c<2.68&&t.r>u-.45&&t.l<u+.45))
+  }else{
+   const half=w*.5
+   assert(tr.some(t=>t.name==='paint'&&near(t.c,head)&&near(t.a,head)&&
+     near(t.l,u-half)&&near(t.r,u+half)&&t.d< -back&&t.h>=0),'Reveal '+id)
+   assert(tr.some(t=>t.name==='housePane'&&near(t.c,high)&&near(t.a,low)&&
+     near(t.l,u-glass*.5)&&near(t.r,u+glass*.5)&&near(t.h,-back+.004)),'Transom '+id)
+   const leaf=Math.min(.471,half-.046)
+   assert(tr.some(t=>t.name==='joinery'&&near(t.h,-back)&&near(t.c,low-.064)&&
+     near(t.r,u+leaf)&&near(t.l,u-leaf)),'Recessed leaf '+id)
+  }
   if(reading.screened)assert(tr.some(t=>near(t.h,.56)&&near(t.a,2.59)&&near(t.c,2.74)&&
     near(t.l,.32)&&near(t.r,2.35)),'Measured hood '+id)
   if(!level)solid.push(...b.finish().solids)
@@ -143,5 +156,5 @@ for(const [id,way] of routes)for(const path of [way,way.slice().reverse()]){
   }
  }
 }
-assert(stats.walk>1330&&stats.rise<.21)
+assert(stats.walk>1950&&stats.rise<.21)
 console.log('Observed door recesses',stats)

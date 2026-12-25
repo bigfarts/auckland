@@ -19,7 +19,7 @@ const homes=new Map([...world.houses(14355,13231,80)].map(m=>[m.id,m]))
 const expected=[],control=[]
 const solid=[...boundaryRuns(root,6),...frontageFences(root,6)]
 const stats={homes:0,runs:0,plants:0,gap:Infinity}
-for(const [id,u] of [[4102685,3.66],[4102686,1.28],[4102694,3.81],[4102688,3.44],[4102687,1.91],[4100081,2.91]]){
+for(const [id,u] of [[4102685,3.66],[4102686,1.28],[4102694,3.81],[4102688,3.44],[4102687,1.91],[4100081,2.91],[4100085,.94]]){
   const m=homes.get(id),q=frontagePlan(root,m)
   const {base,garden}=q.yard
   const [x,z,c,s]=base

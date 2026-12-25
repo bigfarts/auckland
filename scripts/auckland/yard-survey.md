@@ -1,7 +1,7 @@
 # Yards and openings on Toru, Titoki, Selwyn and Flat Bush School Road
 
 [Walk to the side garage](https://bigfarts.github.io/auckland/?here=-9091,-526,-.3174,.1825)
-or inspect the [registered house frames](house-frontages.md). Controls for seventeen
+or inspect the [registered house frames](house-frontages.md). Controls for nineteen
 yards are stored in `src/auckland/streetscape-yard-survey.js`. U runs along the
 first wall and W inward, both in metres. Relative heights use the same local
 grade as the ordinary fences. The raised verandah has a level top in NZVD2016.
@@ -140,7 +140,7 @@ individual branch directions are unresolved.
 
 ## Flat Bush School Road
 
-KartaView contributor 40982 and Grab, [sequence 3587601, frames 83–88](https://kartaview.org/details/3587601/85),
+KartaView contributor 40982 and Grab, [sequence 3587601, frames 81–88](https://kartaview.org/details/3587601/85),
 6 October 2020, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 These views tie clipped planting to the [observed doorways](street-cladding.md).
 LINZ Auckland 2024 LiDAR tile BB32_0630 constrains the more recent extent,
@@ -155,13 +155,15 @@ paved. Foot access to the kerb stays clear.
 
 | Record | Evidence from the 2024 point cloud |
 | --- | --- |
+| 4100081 | 109 elevated returns put the three tops near 2.10, 2.30 and 2.02 m. The path turns 65 cm to one side of the recess to clear the hedge. |
+| 4100085 | 134 elevated returns support three spans near 2.18, 1.88 and 2.01 m. The opening aligns with the centre of the sloping canopy visible in the photos. |
 | 4102685 | 120 elevated returns support the tall pair. The two 80th-percentile heights are 1.86 and 1.76 m. |
 | 4102686 | 95 elevated returns indicate a lower pair at about 1.30 and 1.37 m. |
 | 4102694 | 96 returns place the tops of the three supported spans near 1.05, 0.91 and 1.07 m. |
 | 4102687 | 116 elevated returns give hedge tops near 1.96 and 1.87 m. A one-metre opening in the hedge lies 31 cm to one side of the sheltered entry axis. |
 | 4102688 | Thirteen elevated returns remain in the short eastern span. Ground returns now extend across the earlier planting on the left. |
 
-The five sampled passage centres have 137 ground returns and zero elevated
+The seven sampled passage centres have 186 ground returns and zero elevated
 returns between 0.42 and 2.23 m. Lower shoots, plants in shadow and exact
 species cannot be identified from those returns. The solver checks the
 actual footprint stamp, door location, road link and garage status.
