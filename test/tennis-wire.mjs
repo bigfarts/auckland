@@ -23,19 +23,20 @@ function collision(b,x,z,r){
   })
 }
 
-function standing(b,c,x,z,rise,height,mast){
+function standing(b,c,x,z,rise,height,head=null){
   // Check the actual near/far post mesh against both terrain levels.
   const vertices=b.batches.get(b.level===2?'far':'metal').p
   let lo=Infinity,hi=-Infinity
   for(let j=0;j<vertices.length;j+=3){
-    if(Math.hypot(vertices[j]+b.ox-x,vertices[j+2]+b.oz-z)>(mast?.33:.075))continue
-    lo=Math.min(lo,vertices[j+1])
-    hi=Math.max(hi,vertices[j+1])
+    const u=vertices[j]+b.ox,v=vertices[j+2]+b.oz
+    if(Math.hypot(u-x,v-z)<(head?.164:.075))lo=Math.min(lo,vertices[j+1])
+    const [tx,tz]=head??[x,z]
+    if(Math.hypot(u-tx,v-tz)<(head?.46:.075))hi=Math.max(hi,vertices[j+1])
   }
   const base=Math.min(groundAt(b,x,z),groundAt(c,x,z))+.132
-  const cap=(mast?rise+.132:Math.min(base,rise+.132))+height
+  const cap=(head?rise+.132:Math.min(base,rise+.132))+height
   assert(lo<=base-.04&&lo>base-.96)
-  assert(hi>=cap&&hi<cap+(mast?.26:.1))
+  assert(hi>=cap&&hi<cap+(head?.29:.1))
   assert(collision(b,x,z,.06))
 }
 
@@ -83,6 +84,24 @@ for(const [i,site] of courtWire.entries()){
     assert.equal([...enclosureParts(b,group[0])].length,0)
     for(let j=-34;j<=34;j++)assert(group.some(p=>onCourt(p,...at(j*.5,0))))
   }
+  function gate(b,axis,d,low,high){
+    const width=high-low
+    assert(width>=95&&width<=210)
+    for(const off of width>200?[-51,51]:[0])for(let j=-12;j<=12;j++){
+      const t=(low+high)*.005+off*.01,a=.01*d+.15*j
+      const [u,v]=axis?at(t,a):at(a,t)
+      assert(!world.blocked(u,v,.3)&&!collision(b,u,v,.3))
+      if(!j){
+        for(const batch of b.batches.values()){
+          for(let k=0;k<batch.p.length;k+=3){
+            if(Math.hypot(batch.p[k]+b.ox-u,batch.p[k+2]+b.oz-v)<.35)
+              assert(batch.p[k+1]-groundAt(b,u,v)-.132>2)
+          }
+        }
+      }
+      totals.walk++
+    }
+  }
   for(const b of blocks){
     const kits=[...courtKits(b,true)]
     assert.equal(kits.filter(k=>k.enclosure).length,rails.length+masts.length)
@@ -99,7 +118,7 @@ for(const [i,site] of courtWire.entries()){
       assert(collision(segment,x,z,.04))
     }
     const pairs=new Map(),supports=new Set(),ends=[]
-    for(const [axis,d,h,row,shared] of rails){
+    for(const [axis,d,h,row,shared,head] of rails){
       const local=t=>axis?[t*.01,d*.01]:[d*.01,t*.01]
       const low=row[0],high=row.at(-1)
       owned(...at(...local((low+high)/2)))
@@ -110,37 +129,31 @@ for(const [i,site] of courtWire.entries()){
       }
       for(const t of row){
         const [u,v]=local(t),key=String([u,v])
-        if(shared&&(t===low||t===high)){ends.push(key);continue}
+        if(t===low&&(shared&1)||t===high&&(shared&2)){ends.push(key);continue}
         assert(!supports.has(key))
         supports.add(key)
-        standing(b,other,...at(u,v),plane(u,v),h*.01,false)
+        standing(b,other,...at(u,v),plane(u,v),h*.01)
         if(!b.level)totals.posts++
       }
       const key=String([axis,d])
-      if(pairs.has(key)){
-        const a=pairs.get(key)
-        assert(low-a>=95&&low-a<=110)
-        for(let j=-12;j<=12;j++){
-          const [u,v]=local((a+low)*.5)
-          const [x,z]=at(u+(axis?0:j*.15),v+(axis?j*.15:0))
-          assert(!world.blocked(x,z,.30)&&!collision(b,x,z,.30))
-          totals.walk++
-        }
-      }
-      pairs.set(key,high)
+      if(head!=null){
+        ends.push(String(local(head)))
+        gate(b,axis,d,high,head)
+      }else if(pairs.has(key))gate(b,axis,d,pairs.get(key),low)
+      if(head==null)pairs.set(key,high)
     }
     assert(ends.every(key=>supports.has(key)))
-    for(const [a,c,h] of masts){
-      const u=a*.01,v=c*.01
+    for(const [j,[a,c,h]] of masts.entries()){
+      const [u,v]=site.feet[j].map(q=>q*.01)
       const [x,z]=at(u,v)
       if(!b.level)check(x,z)
       owned(x,z)
-      standing(b,other,x,z,plane(u,v),h*.01,true)
+      standing(b,other,x,z,plane(a*.01,c*.01),h*.01,at(a*.01,c*.01))
     }
   }
   totals.sites++
   totals.wires+=rails.length
   totals.masts+=masts.length
 }
-assert.deepEqual(totals,{sites:2,wires:9,posts:70,masts:4,walk:225})
+assert.deepEqual(totals,{sites:2,wires:10,posts:72,masts:4,walk:450})
 console.log(totals)

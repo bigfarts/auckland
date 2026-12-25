@@ -104,3 +104,42 @@ mesh with a median error of 0.203 m counting misses as infinite.
 P90 is 3.68 m. The largest residuals are on the planted strips, rear
 edge, glass canopies and small equipment. Plants use a separate renderer.
 These figures do not validate every window or small fitting.
+
+## The Northcroft–Huron pedestrian court
+
+[Way 625058995](https://www.openstreetmap.org/way/625058995) maps the
+eastern connection as a lit concrete pedestrian area. Two previously
+inferred solid houses –165243322648 and –165243298821 in this space
+keep their identities but now have open-sided glazed roofs. The
+Northcroft outline had a front garden, slat fence and drive assignment.
+These clear automatically when it becomes a shelter. The neighbouring
+walls, larger trees and fencing along the east service alley remain.
+
+The two 2024 strips yield 273 and 266 ground points respectively inside
+the 7.3 × 13.8 m rectangles. Both flight lines see through each roof.
+There are 510 and 601 overhead returns and no non-noise returns between
+18.0 and 20.4 m within either rectangle. The aerial resolves the six
+longitudinal rails over each walk. Their median elevations range from
+21.94 m at the centre to 22.10 m at the sides. A continuous central
+strip at 21.42–21.45 m and three raised arms at about 22.4 m line up
+with the aerial. The number and positions of the thin supporting
+columns are inferred from those arms. Their below-roof details, glass
+tint, box finishes, shrub types and hedge density are estimates.
+
+The three square planted structures between the shelters each have
+190–256 elevated returns. Median clipped tops vary from 18.64 to
+18.69 m. See the promenade check in takapuna.py for the intervals.
+Run the following in addition to the tower checks.
+
+```sh
+node test/public-pavilions.mjs
+node test/northcroft.mjs
+```
+
+The first checks all four glazed corners of both roofs in the walking
+and packed meshes, as well as the earlier pavilions in the city centre.
+The second follows three test courses totalling 217.53 m over the court
+in each direction, checks the observed planted areas and samples the
+former slat fence line. In 2,866 simulated walk probes the largest step
+was 3.46 cm. These are synthetic test paths within the area, separate
+from actual mapped routes.

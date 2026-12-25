@@ -14,10 +14,31 @@ and the single registered centre at Karaka. Take the first pitch's
 bearing as +u and rotate 90 degrees towards +z to get +v. Positions
 in [the review](tennis-wire.json) are centimetres. Each run contains
 the varying axis (1 for u), fixed coordinate, estimated height, post
-stations and optionally a shared corner flag. A gap between runs is
-intentional. The three narrow openings measure 101, 105 and 98 cm
-between uprights. Leave them open for walking. Gate furniture, gate
-state and legal access cannot be determined from the overhead views.
+stations, an optional shared corner flag and an optional station
+for the far end of a header. Openings between uprights measure
+101, 106 and 208 cm at Ostend and 105 and 98 cm at Karaka. Leave
+them open for walking. The upper frame has an estimated 2.14 m
+clearance at Ostend. Moving leaves, latch details, actual gate
+state and legal access are outside the scope of this model.
+
+The [Ostend Domain gallery](https://www.yheke.co.nz/waiheke-reserves-clubs/ostend-domain-and-clubhouse/)
+by Jordan Eichler shows dark posts, mesh and a denser screen over the
++v side. It also resolves two gates that post shadows alone miss.
+Use the [west entry](https://www.yheke.co.nz/wp-content/uploads/2025/01/Ostend-Domain-Tennis-2-1200x900.webp)
+as a visual check on the opening beside the paved landing.
+
+* Trace horizontal post coordinates in the 1200 px
+  [far corner](https://www.yheke.co.nz/wp-content/uploads/2025/01/Ostend-Domain-Tennis-3-1200x900.webp)
+  and [island](https://www.yheke.co.nz/wp-content/uploads/2025/01/Ostend-Domain-Tennis-1200x900.webp)
+  views. Fit a linear fractional transform from centimetres along
+  a straight row to photo columns on six or more other posts.
+  On the −v side, the corner gate projects to 545.5 and 559.2,
+  compared with the observed 544 and 557. The double gate on +v
+  projects to 725.2 and 797.4, compared with 715 and 786. The
+  systematic offset there indicates roughly 30 cm uncertainty in
+  placement. Both projected widths agree within two pixels.
+  These are manual alignment checks using the same views used to
+  locate the gates. No photographs are distributed.
 
 * Fit a plane in the central 20 × 28 m or 20 × 10 m from class 2
   returns. Residuals of ground medians within 52 cm of each proposed
@@ -33,14 +54,14 @@ state and legal access cannot be determined from the overhead views.
   for tracing and pixel size. Limit contrast to −3 through +22 in
   mean 8-bit RGB and take the strongest mean. Repeat midway through
   each bay. A station qualifies above one and at least one unit over
-  the median mid-bay value. Require a majority on each run.
-* Counting shared corners in each relevant run, 42 of 52 Ostend and
+  the median mid-bay value. Require a majority on each straight side, pooling segments split by gates.
+* Counting shared corners in each relevant run, 45 of 53 Ostend and
   22 of 22 Karaka samples qualify. These are agreement checks on the
   registration image. Several weaker posts on the +v Ostend run and
   the shared corners are interpolated. The +u and −v straight
   shadows at Ostend project about 2.9 m and 2.0 m beyond the fence.
   At Karaka the transverse projection is about 1.3 m. Model a 2.7 m
-  mesh based on this scale. Height, hardware and green finish are
+  mesh based on this scale. Height, hardware and finishes are
   approximate. Thin wires do not give a reliable laser top.
 * Four separated high clusters on the Ostend perimeter contain 8,
   9, 8 and 10 returns within 85 cm horizontally and 9–11 m above the
@@ -53,8 +74,12 @@ state and legal access cannot be determined from the overhead views.
   0.03 radians. The darkest 0.75 m wide patches in the 11–16 m terminal
   intervals lie at 13.50, 14.30, 14.45 and 14.60 m from the masts.
   This agrees within 1 m with the projected lengths of the 10.32–10.46 m
-  crowns. Approximate the compact fittings with two unlit heads and a
-  crossbar. Exact lamp type, aim and switching times are unknown.
+  crowns. Trace the four separate feet in the 7.5 cm aerial and
+  check local shadow contrast there. Respectively 42, 43, 64 and
+  54 units of mean RGB separate the shaft area and shoulders. The
+  shafts and heads are offset by 38–81 cm in plan. Approximate each
+  compact fitting with an unlit panel and arm. Exact lamp count in
+  each assembly, type, aim and switching times are unknown.
 
 ## Replay
 
@@ -76,8 +101,8 @@ node test/sport-courts.mjs --all
 
 The exact centres, bearings, dimensions, uses and run-off margins of
 every contributing frame must match. Each fixture belongs to one
-nearest court and one mesh chunk. Test all 70 posts, four masts and
-225 opening probes at three detail levels, with clearance checks for
+nearest court and one mesh chunk. Test all 72 posts, four masts and
+450 opening probes at three detail levels, with clearance checks for
 mapped fences, trees, roads and paths. The two canopy and night lamp
 pages are unchanged under the pitch replay checks.
 

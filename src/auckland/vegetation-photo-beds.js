@@ -14,6 +14,9 @@ import {bandSurvey} from './architecture-band-plan.js'
 // the same clump can be much longer along a fence than across it.
 // The seventh adjusts the foliage hue on one crown.
 const beds=new Map([
+  // 2024 BB32_0630. Multiple split returns at the front corner, with
+  // clear lawn beyond. No evidence for a row across the open façade.
+  [4100745,{yard:true,stations:[['shrub',-6.061,-18.691,1.32,.439]]}],
   // KartaView, 40982 and Grab, 3595337 frames 24–28. BA31 2735 first
   // returns resolve the low border, taller clumps and small verge tree.
   [-157243307433,{yard:true,stations:[

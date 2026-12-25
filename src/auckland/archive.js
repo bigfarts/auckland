@@ -46,7 +46,7 @@ import {drurySite} from './station-drury-site.js'
 import structures from './structures.json' with {type:'json'}
 import {applyFacets} from './architecture-facet-plan.js'
 import {extraFacetPage} from './architecture-extra-facets.js'
-import {cellFacetPage} from './architecture-cell-facets.js'
+import {cellFacetPage,garageFacetPage} from './architecture-cell-facets.js'
 import {applySilos} from './architecture-silo-plan.js'
 import {retireInference} from './architecture-inferred-review.js'
 import {resolveInferred} from './architecture-inferred-groups.js'
@@ -284,6 +284,8 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   if(cells)applyFacets(i,j,objects.b,cells)
   const extra=extraFacetPage(i,j)
   if(extra)applyFacets(i,j,objects.b,extra)
+  const low=garageFacetPage(i,j,!!roofData)
+  if(low)applyFacets(i,j,objects.b,low)
   applySilos(i,j,objects.b)
   applyTanks(i,j,objects.b)
   if(i===0&&j===-1)grahamFront(objects)
@@ -303,7 +305,11 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   if(i===-12&&j===-10)registerRiverhead(objects)
   if(i===10&&j===15)registerRewa(objects)
   if(i===-1&&j===0)registerDomus(objects)
-  if(i===1&&j===-7)sentinel.replace(objects)
+  if(i===1&&j===-7){
+    sentinel.replace(objects)
+    // The adjacent pedestrian roofs need the full corrected host.
+    applyPavilions(i,j,objects)
+  }
   if(i===1&&j===-6)loxley.replace(objects)
   if(i===0&&j===-6){
     northbridge.replace(objects)

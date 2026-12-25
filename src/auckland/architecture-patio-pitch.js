@@ -19,6 +19,9 @@ const sections={
     [[-6.58,-1.39,-3.78,-1.53],[rear,[5.7943,.4654,0]]]
   ],
   joints:[[0,2,6.1,-3.61,1.477,-3.597],[0,3,-1.507,-3.612,-6,-3.61]],
+  // A vertical cluster offset from the end of the garage wall. The
+  // downpipe and its turn under the measured eave are interpretations.
+  pipes:[[2,5.716,4.972,.546,5.372]],
   underlap:[],cover:{2:'archIron',3:'archIron'},
   // Back edge of each bank, including the recessed centre, followed
   // by the outer beam and the framing seen beneath the tilted sheet.

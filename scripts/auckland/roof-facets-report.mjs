@@ -13,16 +13,23 @@ import {archived,owner} from './roof-halls-mesh.mjs'
 import {observations,rays} from './roof-compound-surface.mjs'
 
 import {extraFaces} from '../../src/auckland/architecture-extra-facets.js'
+import {shedFaces} from '../../src/auckland/architecture-garage-roof-data.js'
 import {cellFaces} from '../../src/auckland/architecture-cell-facets-data.js'
 import {readCellFaces} from '../../src/auckland/architecture-cell-facets.js'
 
 const [check,report,mode,source]=process.argv.slice(2)
 const entries=mode==='--entries'
-const cells=mode==='--cells'||entries
-const target=entries?extraFaces:cellFaces
-const packed=cells&&source?(await import(pathToFileURL(resolve(source)).href))[entries?'entryFaces':'cellFaces']:{...target}
-for(const key of Object.keys(extraFaces))delete extraFaces[key]
-if(!entries)for(const key of Object.keys(cellFaces))delete cellFaces[key]
+const garages=mode==='--garages'
+const cells=mode==='--cells'||entries||garages
+const target=garages?shedFaces:entries?extraFaces:cellFaces
+const field=garages?'shedFaces':entries?'entryFaces':'cellFaces'
+const packed=cells&&source?(await import(pathToFileURL(resolve(source)).href))[field]:{...target}
+if(garages){
+  for(const key of Object.keys(shedFaces))delete shedFaces[key]
+}else{
+  for(const key of Object.keys(extraFaces))delete extraFaces[key]
+  if(!entries)for(const key of Object.keys(cellFaces))delete cellFaces[key]
+}
 const data=observations(check)
 const after=cells?Object.fromEntries(Object.entries(packed).map(([k,v])=>[k,readCellFaces(v)])):{...facetPages}
 const results={}
@@ -75,6 +82,7 @@ function distribution(values){
   return [mean(values),sorted[sorted.length>>1],sorted[Math.floor(sorted.length*.9)],sorted.filter(a=>a>.25).length]
 }
 const list=Object.values(results)
+if(garages)assert.equal(list.length,data.size,'Unregistered garage observations')
 for(const {id,x,z,key,n,prior,current} of list){
   if(cells){
     // Compare like for like. Missing old skyline triangles cannot drop a

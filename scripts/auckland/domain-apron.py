@@ -35,7 +35,7 @@ def cloud(laser):
         for block in data.chunk_iterator(100_000):
             u = (np.asarray(block.x)-1756000-origin[0])/.075
             v = (5919600-np.asarray(block.y)-origin[1])/.075
-            take = (u >= -130) & (u < 650) & (v >= 0) & (v < 930)
+            take = (u >= -130) & (u < 960) & (v >= 0) & (v < 930)
             if np.any(take):
                 groups.append(np.column_stack([u[take], v[take], np.asarray(block.z)[take],
                                                np.asarray(block.classification)[take]]))
@@ -74,7 +74,9 @@ def check_surfaces(polygons, laser, pixel):
         print(index, round(patch.area*.075**2, 1), "m²", len(rgb), "pixels, median",
               np.rint(median).astype(int), int(use.sum()), "returns, ground", round(float(fraction), 3))
         assert fraction > (.70 if index == 2 else .85)
-    lot, entrance, island, threshold, *_ = medians
+    lot, entrance, island, *edges, threshold, _, _ = medians
+    assert np.max(abs(np.asarray(edges)-[[111, 116, 107], [125, 125, 108],
+                                         [66, 75, 77], [108, 110, 104]])) < 3
     assert np.max(abs(lot-[127, 136, 131])) < 3
     assert entrance[1]-lot[1] > 20 and threshold[1]-lot[1] > 30 and island[1] > 220
 

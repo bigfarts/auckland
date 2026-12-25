@@ -25,6 +25,9 @@ const surveys=new Map([
   [4100745,{
     sheet:[11,11],stamp:3915019879,road:282597417,links:[[282597417,3533251036]],
     threshold:[-.911,-17.216],wing:[3.199,-15.749],gate:[2.68,-20.64],
+    // A small rectangular object is visible by the apron. Its use
+    // as a letterbox, finish and slot position remain inferred.
+    box:[-.367,-20.857,0x777368,null,0,{tx:.97070771,tz:.24026347,flat:true,slot:39.543}],
     crossing:[2.71,-20.61,2.71,-26.33,2.849,concrete,3.691],
     drives:[[3.22,-15.739,3.22,-20.612,3.092,aggregate]],
     side:[[-.517,-17.211,-.517,-19.94,.653,aggregate],
@@ -739,7 +742,20 @@ const replaced=new Map([
   [-3055969914044,[3728274,504,-148,-.603,14]]
 ])
 
+// A height sampled for one long side can be shared by many clipped
+// spans. Keep the live parcel, bearing and stored height as guards.
+// Match only observed open intervals on the registered shared lane.
+const sideOpenings=new Map([
+  [-2162583008636,[3704152,156,-324,117,-9,9]],
+  [-2161836422428,[3704152,155,-322,98,-9,9]],
+  [-2159227565984,[3704152,156,-322,98,-9,4.03]]
+])
+
 export function yardPartition(paths,key,p,gaps){
+  const cut=sideOpenings.get(key)
+  if(cut&&p.k===3&&Math.round(p.height*80)===cut[3]&&
+    Math.round((p.bx-p.ax)*20)===cut[1]&&Math.round((p.bz-p.az)*20)===cut[2]&&
+    paths.some(path=>path.backLane===cut[0]))gaps.cut(cut[4],cut[5])
   const a=replaced.get(key)
   if(a&&p.k===2&&!p.height&&Math.round((p.bx-p.ax)*20)===a[1]&&Math.round((p.bz-p.az)*20)===a[2]&&
     paths.some(row=>row.yard===a[0]))gaps.cut(a[3],a[4])

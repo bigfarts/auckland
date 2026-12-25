@@ -68,6 +68,30 @@ def local(data, xz, angle):
     return ((data[:, :2]-xz) @ np.array([[c, -s], [s, c]])).T
 
 
+def promenade(data):
+    x, z, h, kind, flight, _ = data.T
+    u, v = local(data, [2044.345, -7416.968], -30.96)
+    valid = (kind != 18) & (kind != 7)
+    for l, t, r, d in [(21.34, -9.824, 28.69, 3.94), (18.54, -41.02, 25.85, -27.233)]:
+        m = valid & (u > l) & (u < r) & (v > t) & (v < d)
+        ground = m & (kind == 2)
+        roof = m & (h > 20.8)
+        print('pedestrian roof', int(m.sum()), 'ground', int(ground.sum()), 'overhead', int(roof.sum()))
+        assert ground.sum() > 250 and roof.sum() >= 500 and len(np.unique(flight[ground])) == 2
+        assert not np.any(m & (h > 18) & (h < 20.4))
+        for axis in np.linspace(l, r, 6):
+            a = roof & (np.abs(u-axis) < .164)
+            assert a.sum() > 16
+            print('rail', round(axis, 3), round(float(np.median(h[a])), 3), int(a.sum()))
+        centre = roof & (np.abs(u-(l+r)*.5) < .39)
+        print('centre channel', np.quantile(h[centre], [.15, .85]).round(3))
+    for l, t, r, d in [(22, 6, 28, 13), (21, -22, 26.6, -15), (18.5, -49.1, 25.5, -42.7)]:
+        bed = valid & (u > l) & (u < r) & (v > t) & (v < d) & (h > 17.872) & (h < 19)
+        print('planted bed', int(bed.sum()), np.quantile(u[bed], [.03, .97]).round(3),
+              np.quantile(v[bed], [.03, .97]).round(3), np.quantile(h[bed], [.5, .97]).round(3))
+        assert bed.sum() > 180 and 18.5 < np.median(h[bed]) < 18.8
+
+
 def first(data):
     x, z, h, kind, flight, n = data.T
     u, v = local(data, [2044.345, -7416.968], -30.96)
@@ -108,4 +132,5 @@ if __name__ == '__main__':
     parser.add_argument('output', type=Path)
     args = parser.parse_args()
     points = survey(args.las)
+    promenade(points)
     args.output.write_text(json.dumps({'sentinel': first(points)}))

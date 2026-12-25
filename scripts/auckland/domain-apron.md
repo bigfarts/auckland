@@ -26,6 +26,18 @@ ground inside the lot and 98.6% in the worn entrance. Occasional cars,
 fixtures and the island account for some high returns. Bay allocation,
 legal use and parked cars are outside this trace.
 
+The fence and the painted sport rectangles have different bearings
+and bounds. Four paved strips bridge the 20–55 cm between them.
+Use the [enclosure registration](tennis-wire.md) and the ground
+photographs of the gate thresholds. Leave 6 cm extra at the
+supports and underlap the sport paint slightly. Retain grass on the
+field side. The four traced strips have 88–97% ground returns and
+median RGB (111,116,107), (125,125,108), (66,75,77) and (108,110,104)
+in −v, +u, +v, −u order. Shadow from the denser screen darkens
+the +v observation. Use one asphalt finish around the perimeter
+without baking that shadow. The pale strip on +u may also include
+a narrow kerb, which these returns do not resolve.
+
 ## Replay
 
 Use the same dependencies, laser file and native cache as the

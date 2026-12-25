@@ -4,6 +4,7 @@ import {pathCrownPlans} from './architecture-path-crown-data.js'
 import {pathCrownSpan} from './architecture-path-crowns.js'
 import {canopyRows} from './architecture-crown-data.js'
 import {crowns} from './architecture-crowns.js'
+import {roofCrowns} from './vegetation-roof-crowns.js'
 import {surveyCrowns} from './vegetation-classified.js'
 import {hash} from './world.js'
 import {absentSummits} from './vegetation-summits.js'
@@ -75,18 +76,18 @@ for(const [inferredPlan,yaw,rows] of returnedRows)for(const [x,z,y,h,rx,rz,light
 // Additional inferred cores carry the checked root coordinates only if
 // the crown centre lies over a path. Retain the measured tip in both LODs.
 const alongPaths=Object.values(pathCrownPlans).flatMap(page=>page.map(q=>[...q[7],q[0]]))
-for(const rows of [crowns,canopyRows,surveyCrowns,forked,alongPaths])for(const [u,v,h,rx,rz,y,bx,bz,pathID] of rows){
+for(const rows of [crowns,canopyRows,surveyCrowns,forked,alongPaths,roofCrowns])for(const [u,v,h,rx,rz,y,bx,bz,pathID] of rows){
   const [x,z,g]=bases.get(u+','+v)??[bx??u,bz??v,y]
   const index=page(Math.floor(x/1200),Math.floor(z/1200))
   if(!pages.has(index))pages.set(index,[])
   const key=hash(u,v,77671)
-  const form=rows===forked?'rock':h<6.853?'verge':key%5===1?'lime':'plane'
+  const form=rows===roofCrowns?h<6.5?'ti':'broad':rows===forked?'rock':h<6.853?'verge':key%5===1?'lime':'plane'
   // For short, merged crowns keep the long direction of the measured
   // ellipse but limit the spread represented by one trunk.
   const scale=Math.min(1,1.08*h/Math.max(rx,rz))
   const tilt=bx!==undefined?1:Math.min(1,h*.101/Math.max(.01,Math.hypot(x-u,z-v)))
-  pages.get(index).push({x,z,y:g,h,rx:rx*scale,rz:rz*scale,form,kind:rows===forked?2:1,
-    dx:(u-x)*tilt,dz:(v-z)*tilt,key,light:8+key%4,pathID,recovered:true,classified:rows===surveyCrowns})
+  pages.get(index).push({x,z,y:g,h,rx:rx*scale,rz:rz*scale,form,kind:rows===roofCrowns?h<6.5?5:2:rows===forked?2:1,
+    dx:(u-x)*tilt,dz:(v-z)*tilt,key,light:8+key%4,pathID,recovered:true,classified:rows===surveyCrowns||rows===roofCrowns})
 }
 
 export function recoverStems(b,pad,trees){

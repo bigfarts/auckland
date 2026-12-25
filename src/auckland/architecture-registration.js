@@ -13,7 +13,7 @@ import {inferredGroups} from './architecture-inferred-groups-data.js'
 import {tankRanges} from './architecture-tank-plan.js'
 import {facetPages} from './architecture-facet-data.js'
 import {extraFacetPage} from './architecture-extra-facets.js'
-import {cellFacetPage} from './architecture-cell-facets.js'
+import {cellFacetPage,garageFacetPage} from './architecture-cell-facets.js'
 import {fallRanges} from './architecture-fall-data.js'
 import {bayRanges} from './architecture-bay-data.js'
 import {warehouseRanges} from './architecture-warehouse-data.js'
@@ -143,7 +143,8 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const facets=applyRanges(facetPages[i+'_'+j],i,j,p,n,size,shallow,true)
   const cells=applyRanges(cellFacetPage(i,j),i,j,p,n,size,facets,true)
   const extra=applyRanges(extraFacetPage(i,j),i,j,p,n,size,cells,true)
-  const silos=siloRanges(i,j,p,n,size,extra)
+  const garageRoofs=applyRanges(garageFacetPage(i,j),i,j,p,n,size,extra,true)
+  const silos=siloRanges(i,j,p,n,size,garageRoofs)
   const rest=i===0&&j===-2?applyRanges(daldySpan,i,j,p,n,size,silos,true):tankRanges(i,j,p,n,size,silos)
   if(i!==2||j!==0){
     const front=i===0&&j===-1?applyRanges(grahamSpan,i,j,p,n,size,rest,true):rest

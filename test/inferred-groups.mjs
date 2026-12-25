@@ -86,7 +86,8 @@ const dense=new Map([
   [-177279615334,5],[-177293347200,6],[-177293561393,9],[-175299740421,5],
   [-178290989110,5],[-177303298130,8],[-176281536727,7],
   [-156244886347,7],[-148241281523,7],[-148240657404,8],[-147237420742,5],
-  [-143222570641,9],[-152251098496,9],[-152251003421,9]
+  [-143222570641,9],[-152251098496,9],[-152251003421,9],
+  [-175279470472,9],[-175279522311,4]
 ])
 // Each of these original single-roof outlines returned to an interior
 // vertex. Keep all mapped addresses within the continuous replacement.
@@ -278,8 +279,8 @@ for(const [key,page] of Object.entries(inferredGroups)){
 assert.equal(dense.size,0)
 assert.equal(pinched.size,0)
 assert.equal(stats.crests,48)
-assert.equal(stats.former,136)
-assert.equal(stats.homes,970)
+assert.equal(stats.former,138)
+assert.equal(stats.homes,983)
 assert(stats.open>29000&&stats.crossings>75000&&stats.probes>62000)
 console.log(stats)
 if(samples){

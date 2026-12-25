@@ -10,6 +10,23 @@ export const marketHost={
     34,44,85,7896701,4,1,1]
 }
 export const pavilionPages={
+  // The transparent roofs on the pedestrian area beside the Sentinel
+  // are independent of the building and have a different edge pitch.
+  '1_-7':{size:[118895,155991],sites:[{
+    way:625058995,pad:3849148039,host:[-238804933,3834379437],neighbour:[3789294,3391740385],
+    span:[117380,111,3833519263],
+    before:1195376696,original:[175,37,45,7901582,1,1,1,'',[],[],[-80,15,10,42,54,86]],
+    stamp:3577505435,
+    r:[-165243322648,[8576,9636,8647,9754,8710,9717,8639,9599],176,39,45,0x87a399,11,1,0,'',[],[]],
+    awning:{glazed:true,metal:0x828c8b,bays:2}
+  },{
+    way:625058995,pad:3849148039,host:[-238804933,3834379437],neighbour:[3789294,3391740385],
+    span:[117682,126,920357697],
+    before:3508551753,original:[176,37,45,8361108,1,1,2,'',[],[],[231,28,8,43,111,-18,29,7,21,124,25]],
+    stamp:232970967,
+    r:[-165243298821,[8391,9383,8462,9501,8525,9464,8454,9346],176,39,45,0x87a399,11,1,0,'',[],[]],
+    awning:{glazed:true,metal:0x828c8b,bays:2}
+  }]},
   '0_-1':{size:[89236,118104],sites:[{
     way:1089409204,pad:534257493,prior:true,span:[76904,166,4113201428],
     before:2589987168,original:[208,29,38,12226176,4,1,2,kiosk,[],[],[170,-20,11,-31,-25,72]],

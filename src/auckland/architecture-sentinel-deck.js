@@ -53,7 +53,7 @@ function side(b,p,q,count,head,entry,parking=false){
   }
 }
 
-function awning(b,f,x,z,u,v,height){
+function awning(b,f,x,z,u,v,height,bays){
   const horizontal=u-x>v-z
   const width=horizontal?u-x:v-z
   const pos=(i,c,y)=>horizontal?[x+i,y,c?v:z]:[c?x:u,y,z+i]
@@ -73,7 +73,16 @@ function awning(b,f,x,z,u,v,height){
   for(let j=0;j<=n;j++){
     const i=width*j/n
     f.line(pos(i,false,height-.097),pos(i,true,height-.097),.168,frame,.086)
-    if(j%4===2)f.line(pos(i,false,height-.084),pos(i,true,height-1.012),.098,steel)
+  }
+  // Land each brace on a pier between windows. The wider front
+  // canopy carries around the corner beyond the end of its wall.
+  const length=horizontal?east-x:width
+  for(let j=0;j<=bays;j++){
+    const i=Math.max(.283,Math.min(length-.283,length*j/bays))
+    const outside=pos(i,horizontal,height-.093)
+    const foot=pos(i,!horizontal,height-1.012)
+    f.line(outside,foot,.098,steel)
+    f.box(foot[0],foot[1]-.139,foot[2],horizontal?.203:.113,.278,horizontal?.113:.203,frame)
   }
 }
 
@@ -135,10 +144,10 @@ export function sentinelDeck(b,f){
     const w=towerWall(b,sentinel,a,c,cement,frame)
     w.fill(0,w.e.w,13,a[0]===west||a[0]===11.937?deck:top)
   }
-  awning(b,f,-19.38,front,19.21,19.228,21.322)
-  awning(b,f,east,-13.892,19.21,front,21.322)
-  awning(b,f,11.937,-37.8,15.367,-13.892,21.232)
-  awning(b,f,10.442,rear,13.074,-39.02,21.132)
+  awning(b,f,-19.38,front,19.21,19.228,21.322,6)
+  awning(b,f,east,-13.892,19.21,front,21.322,5)
+  awning(b,f,11.937,-37.8,15.367,-13.892,21.232,4)
+  awning(b,f,10.442,rear,13.074,-39.02,21.132,2)
   awning(b,f,west,14.586,-19.38,19.228,21.262)
   awning(b,f,-24.41,-55.922,10.442,rear,21.239)
   terrace(b,f)

@@ -1,4 +1,5 @@
 import {facetTag} from './architecture-facet-planes.js'
+import {shedBaseStamps,shedFaces} from './architecture-garage-roof-data.js'
 import {cellFaces} from './architecture-cell-facets-data.js'
 
 // Street tiles and the horizon stream independently. Decode one 1,200 m
@@ -50,4 +51,20 @@ export function readCellFaces(text){
 
 export function cellFacetPage(i,j){
   return readCellFaces(cellFaces[i+'_'+j])
+}
+
+// Most garages have the same source ring at every distance. If a street
+// sheet carries supplemental pitch data, require its exact signature there
+// and the original unpitched signature when reading the plain base sheet.
+export function garageFacetPage(i,j,supplement=true){
+  const key=i+'_'+j
+  const page=readCellFaces(shedFaces[key])
+  if(page&&!supplement){
+    const stamps=shedBaseStamps[key]
+    if(stamps)for(let k=2;k<page.length;k++){
+      const row=page[k]
+      row[4]=stamps[row[3][0]]??row[4]
+    }
+  }
+  return page
 }

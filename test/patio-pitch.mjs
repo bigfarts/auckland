@@ -3,6 +3,7 @@
 // their vertical profile across the district and the packed skyline.
 import assert from 'node:assert/strict'
 import {district} from './district.mjs'
+import {treesIn} from '../src/auckland/forest.js'
 import {raw,skyline,height} from './terrace-rays.mjs'
 import {outlook,blocks} from '../src/auckland/outlook-build.js'
 import {applyBands,bandSurvey} from '../src/auckland/architecture-band-plan.js'
@@ -113,6 +114,26 @@ for(const level of [0,1,2]){
   assert.equal(data.solids.length,4)
   for(const [u,w] of [[-4.55,.5],[.2,-2.55],[3.13,.9]])assert(!world.blocked(...pt(u,w),.21))
   for(const [u,w] of [[-3,-2.6],[.2,-4],[2.6,-2.65]])assert(world.blocked(...pt(u,w),.21))
+  // Measure the actual pipe bend in the house frame. Both ends touch
+  // the garage jamb and its gutter at the two near distances.
+  const metal=parts.find(p=>p.id==='paint').p
+  for(const [w,y] of [[-15.839,4.972],[-16.281,5.372]]){
+    let count=0
+    for(let i=0;i<metal.length;i+=3){
+      const [u,v]=local(metal[i]+b.ox,metal[i+2]+b.oz)
+      if(Math.hypot(u-5.878,v-w,metal[i+1]-floor-y)<.061)count++
+    }
+    assert(count>=7,'Missing pipe or detached outlet')
+  }
+  const trees=new District(world,x-32,z-38,68,level,1)
+  treesIn(trees)
+  const clump=trees.crowns.filter(t=>{
+    const [u,w]=local(t.x+trees.ox,t.z+trees.oz)
+    return Math.abs(u+6.061)<.06&&Math.abs(w+18.691)<.06
+  })
+  assert.equal(clump.length,1)
+  assert.equal(clump[0].form,'shrub')
+  near(clump[0].rx,.439)
   if(!level)walk(data)
 }
 
@@ -125,6 +146,10 @@ function walk(data){
   boundaries(yard,survey(yard,32))
   const boundary=yard.finish()
   app.gardenSteps.rebuild([data,boundary])
+  const marked=row=>row[0]?.type==='house'&&row[0].msg===q.f.number
+  assert(q.f.number&&data.labels.some(row=>row[0]===q.f.number)&&boundary.labels.some(marked))
+  const [a,d]=pt(-.367,-20.857)
+  assert(boundary.solids.some(([x,z])=>Math.hypot(x-a,z-d)<.04))
   const objects=[...data.solids,...boundary.solids].map(([x,z,w,d,a])=>({x,z,w,d,s:Math.sin(a),c:Math.cos(a)}))
   const routes=[]
   for(const d of [-.19,0,.19]){

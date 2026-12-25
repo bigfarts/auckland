@@ -40,6 +40,29 @@ lightweight roof over a clear floor with a deeper recess at its centre.
   are available. The earlier small chimney lacks a matching raised
   cluster at its registered position.
 
+## Exterior fittings
+
+The corner to the left of the gable has a compact cluster centred at
+U −6.06, W −18.69. Twelve echoes include several split pulses and
+vegetation classes 3 and 4. The highest lies 1.33 m above datum.
+The shrub shape is inferred. There is no broad planting strip along
+the front of the house.
+
+At the left edge of the vehicle approach, both flight strips 2195 and
+2196 include high outliers near U −0.32, W −20.85. Three class 18
+echoes range from 0.48 to 0.65 m above datum. A small rectangular
+object and an offset shadow are also visible in the aerial. The
+model represents this as a freestanding letterbox. Its exact function,
+finish and fittings remain unknown. The number uses the existing
+address reference.
+
+Three returns in front of the right garage jamb lie at U 5.82–5.88
+between 1.36 and 3.84 m above datum. A narrow downpipe in front of that
+wall reaches the gutter. The fixture type, colour and top bend are
+inferred. One isolated echo above the entry cannot confirm a projecting
+awning. Neither it nor the entrance roof of a neighbouring house is
+used to infer a canopy here.
+
 ## Coverage and checks
 
 The [LINZ outline](https://data.linz.govt.nz/layer/101290-nz-building-outlines/)

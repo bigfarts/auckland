@@ -1,6 +1,7 @@
 // Close and distant instances share the same 2 cm stem coordinates.
 // Match the original footprint before shrinking it. This also prevents
 // narrowing an already corrected regional page a second time.
+import {roofLeans} from './vegetation-roof-crowns.js'
 import {leanPages} from './vegetation-lean-data.js'
 import {habitPages} from './vegetation-habit-data.js'
 import {altoPages} from './vegetation-alto-data.js'
@@ -29,6 +30,11 @@ function page(i,j){
     lean=new Map()
     for(let n=0;n<bytes.length;n+=12)
       lean.set(view.getUint32(n,true),bytes.subarray(n+4,n+12))
+  }
+  if(roofLeans[id])for(const [u,v,...bytes] of roofLeans[id]){
+    lean??=new Map()
+    const cell=u*65536+v
+    if(!lean.has(cell))lean.set(cell,bytes)
   }
   const cells={lean,spread:unpack(altoPages[id],unpack(spreadPages[id])),habit:unpack(habitPages[id])}
   if(seen.size>=64)seen.delete(seen.keys().next().value)

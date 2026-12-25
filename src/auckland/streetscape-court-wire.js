@@ -34,7 +34,8 @@ export function* enclosureParts(b,q){
   const grade=(u,v)=>y*.01+du*u+dv*v
   const clear=(x,z)=>!b.region.roadAt(x,z,.19,route)&&!b.region.blocked(x,z,.19)
   const yaw=Math.atan2(-tz,tx)
-  for(const [along,normal,height,row,sharedEnds] of site.rails){
+  const [steel,mesh,screen]=site.finish||[]
+  for(const [along,normal,height,row,sharedEnds,header] of site.rails){
     const d=normal*.01
     const pos=t=>along?courtPosition(at,t,d):courtPosition(at,d,t)
     const a=row[0]*.01,c=row.at(-1)*.01
@@ -45,11 +46,14 @@ export function* enclosureParts(b,q){
     if(!safe)continue
     const [x,z]=pos(0)
     yield {q,enclosure:{x,z,yaw:along?yaw:yaw-Math.PI/2,height:height*.01,sharedEnds,
+      steel,mesh,screen:normal===screen,header:header==null?null:header*.01,
       posts:row.map(v=>v*.01),pos,base:t=>along?grade(t,d):grade(d,t)}}
   }
-  for(const [a,c,h] of site.masts){
-    const u=a*.01,v=c*.01,[x,z]=courtPosition(at,u,v)
-    if(owns(x,z)&&clear(x,z))yield {q,enclosure:{x,z,yaw:v<0?yaw:yaw+Math.PI,head:grade(u,v)+h*.01}}
+  for(const [i,[a,c,h]] of site.masts.entries()){
+    const [u,v]=site.feet[i].map(q=>q*.01)
+    const [x,z]=courtPosition(at,u,v),[p,t]=courtPosition(at,a*.01,c*.01)
+    if(owns(x,z)&&clear(x,z))yield {q,enclosure:{x,z,yaw:Math.atan2(p-x,t-z),
+      head:grade(a*.01,c*.01)+h*.01,reach:Math.hypot(p-x,t-z),steel}}
   }
 }
 
@@ -60,30 +64,43 @@ export function buildEnclosure(b,r,lift){
   const support=(x,z)=>Math.min(groundAt(b,x,z),groundAt(other,x,z))
   const {x,z,yaw,posts}=r
   b.at(x,lift,z,yaw,()=>{
-    if(posts){
-      const ground=t=>Math.min(r.base(t),support(...r.pos(t)))
-      meshSpan(b,{ground,posts,sharedEnds:r.sharedEnds},posts[0],posts.at(-1),r.height,true)
-    }else floodlight(b,support(x,z),r.head)
+    if(!posts){floodlight(b,support(x,z),r);return}
+    const ground=t=>Math.min(r.base(t),support(...r.pos(t)))
+    meshSpan(b,{...r,ground},posts[0],posts.at(-1),r.height,true)
+    // The photographed frames continue over the gate. Keep the opening
+    // free below the lintel and leave the moving leaves unmodelled.
+    if(r.header!=null){
+      const a=posts.at(-1),c=r.header,y=ground(a),top=ground(c),h=r.height
+      b.line(a,y+h,0,c,top+h,0,.043,.043,r.steel,b.level===2?'far':'metal')
+      if(b.level<2){
+        b.line(a,y+2.144,0,c,top+2.144,0,.042,.042,r.steel,'metal')
+        b.face('twine',r.mesh,[a,y+2.144,0],[c,top+2.144,0],[c,top+h,0],[a,y+h,0],
+          [a,34.144,c,34.144,c,32+h,a,32+h])
+      }
+    }
   })
 }
 
-// The observed envelope supports a small crossbar. Aim the unlit
-// fittings into the pitch. Switching times and lamp type are unknown.
-function floodlight(b,y,h){
-  const zinc=0x929995,steel=0x515958,id=b.level===2?'far':'metal'
-  b.pipe([0,y-.22,0],[0,h-.29,0],.118,zinc,id,.067,b.level?6:9)
-  b.box(0,h-.29,0,1.07,.061,.076,steel,id)
+// The shaft foot and the off-axis head are separate observations.
+// Keep the lamps unlit. Switching times and photometry are unknown.
+function floodlight(b,y,{head:h,reach,steel}){
+  const id=b.level===2?'far':'metal',zinc=0x919994
+  b.pipe([0,y-.22,0],[0,h-.276,0],.112,steel,id,.067,b.level?6:9)
+  b.box(0,h-.282,(reach-.529)*.5,.075,.083,reach+.65,steel,id)
   if(!b.level){
-    b.pipe([0,y-.11,0],[0,y+.52,0],.146,steel,id,.126,9)
-    b.box(0,y+.05,0,.394,.178,.394,0x848479,'kerb')
+    b.pipe([0,y-.11,0],[0,y+.43,0],.135,steel,id,.114,9)
+    b.box(0,y+.05,0,.523,.178,.523,0xa2a49d,'kerb')
   }
-  for(const side of [-1,1]){
-    const a=side*.284
-    b.box(a,h-.177,0,.066,.222,.081,steel,id)
-    b.at(a,h-.074,.03,0,()=>{
-      b.box(0,0,0,.472,.39,.21,steel,id)
-      if(b.level<2)b.box(0,0,.105,.411,.335,.027,0xc2c6c6,'paint')
-    },.61)
-  }
-  b.hit(0,0,.284,.284)
+  b.box(0,h-.168,reach,.088,.238,.086,steel,id)
+  b.at(0,h,reach,0,()=>{
+    b.box(0,0,0,.735,.552,.154,zinc,id)
+    if(b.level===2)return
+    b.box(0,0,.075,.69,.507,.044,steel,id)
+    b.box(0,0,.1,.633,.456,.016,0xbfc3bc,'paint')
+    if(!b.level)for(const d of [-1,1]){
+      b.box(.376*d,0,-.057,.034,.39,.177,zinc,id)
+      b.box(.364*d,.144,-.143,.068,.049,.154,steel,id)
+    }
+  },1.23)
+  b.hit(0,0,.274,.274)
 }

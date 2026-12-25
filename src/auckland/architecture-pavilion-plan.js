@@ -19,7 +19,8 @@ export function pavilionSurvey(r){
 function source(r,site){
   if(!r||r[0]!==site.r[0]||structureStamp(r)!==site.before)return false
   // A coarse sheet can be unpacked without the separate roof payload.
-  const fields=r.length===10&&site.original[10]?.length?site.original.slice(0,8):site.original
+  const coarse=site.awning?.glazed?r.length===9:r.length===10
+  const fields=coarse&&site.original[10]?.length?site.original.slice(0,r.length-2):site.original
   return same(r.slice(2),fields)
 }
 
@@ -29,9 +30,11 @@ function placement(objects,site){
     if(r[0]===site.r[0])continue
     const p=pathBounds(r[1],.1)
     if(p.a>=bounds.c+1||p.b>=bounds.d+1||p.c<=bounds.a-1||p.d<=bounds.b-1)continue
-    if(r[0]!==site.host?.[0]||structureStamp(r)!==site.host[1])return false
+    const match=r[0]===site.neighbour?.[0]?site.neighbour:site.host
+    if(r[0]!==match?.[0]||structureStamp(r)!==match[1])return false
   }
   if(site.host&&!objects.b.some(r=>r[0]===site.host[0]&&structureStamp(r)===site.host[1]))return false
+  if(site.neighbour&&!objects.b.some(r=>r[0]===site.neighbour[0]&&structureStamp(r)===site.neighbour[1]))return false
   return !objects.d?.some(([x,z])=>within(site.r[1],x,z,.1))
 }
 

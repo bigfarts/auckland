@@ -1,5 +1,6 @@
 // Rectangular garden sheds and single garages. Check the original
 // opening and plan again before changing a purely inferred shutter.
+import {backLaneBay} from './streetscape-back-lanes.js'
 import doors from './architecture-yard-doors.js'
 import storage from './architecture-storage-data.js'
 import grades from './architecture-yard-grade-data.js'
@@ -114,11 +115,30 @@ export function yardOpening(world,m,f,lines){
   const previous=doors.get(m.id)
   const prior=previous??storage.get(m.id)
   const record=prior??grades.get(m.id)
-  if(!record||m.id<=0||m.r[6]!==9||m.r[9]||m.r[10]?.length||m.r[11]?.length||m.r[13]?.length||
+  const apron=!record&&backLaneBay(world,m)
+  if(!record&&!apron)return
+  if(m.id<=0||m.r[6]!==9||m.r[9]||m.r[10]?.length||m.r[11]?.length||m.r[13]?.length||
     f.period!=='shed'||!f.garage||f.service||f.door||f.shutters||f.wing||
     f.approach||hasEntry(m)||serviceRole(m.id)||approaches.has(m.id)||aprons.has(m.id)||
-    drives.has(m.id)||yardStamp(m,f)!==record[0]||lane(world,f.garage))return
+    drives.has(m.id)||(record&&yardStamp(m,f)!==record[0])||lane(world,f.garage))return
   if(!previous&&(measuredSides(m)||garageLinks.has(m.id)))return
+  if(apron){
+    // The open end of an unmapped lane can be on a different wall
+    // from the public street. Keep an inferred bay size and fit its
+    // threshold against the actual slope on the receiving wall.
+    const {ax,az,bx,bz,half}=apron
+    const length=Math.hypot(bx-ax,bz-az)
+    const e=lines.find(e=>Math.hypot(e.cx-ax,e.cz-az)<.08&&
+      e.nx*(bx-ax)+e.nz*(bz-az)>length*.998)
+    if(!e||e===f.front||widths.has(m.id)||f.garage.observed)return
+    const w=Math.min(f.garage.w,half*2-.1,e.w-.45)
+    const bay={x:e.cx,z:e.cz,nx:e.nx,nz:e.nz,t:0,w}
+    const {garage:g}=entryPositions(world,m,lines,e,null,bay,'shed',null)
+    if(!g||g.w<2.28||Math.abs(g.t)>.1)return
+    f.front=e
+    f.garage=g
+    return
+  }
   if(!prior&&!unavailable(world,m,f.garage,lines,record))return
   const [,index,way,stamp]=record
   if(index<0){

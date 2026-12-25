@@ -21,6 +21,7 @@ import {bandSurvey,surveyedProjection} from './architecture-band-plan.js'
 import {observedWall,observedReturn} from './architecture-oblique.js'
 import {steppedWalls} from './architecture-stepped-wall.js'
 import {wingRoof} from './architecture-wing-roof.js'
+import {downpipes} from './architecture-wing-fittings.js'
 import {bandResidence} from './architecture-band-front.js'
 import {tierRecord} from './architecture-tier-plan.js'
 import {tierRoof,closeTier,tierApproach} from './architecture-tier-roof.js'
@@ -933,6 +934,8 @@ function surveyedResidence(b,m,group,layout,p,lines,low){
       composition(b,e,p,plan,level,high,rows,street)
       openings(b,e,p,run,plan,grade,high,street)
       if(party==null)domesticFittings(b,e,p,run,plan,grade,high,street)
+      const pipes=group.sections.pipes
+      if(pipes&&party==null)downpipes(b,p,pipes,index,w,t=>roof(cx+nz*t,cz-nx*t)-low,grade)
     }))
     if(fitted)continue
     for(const [k,d] of pieces.entries()){

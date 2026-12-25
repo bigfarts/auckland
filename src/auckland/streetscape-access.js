@@ -27,6 +27,7 @@ import {placement} from './architecture-placement.js'
 import {lotFront} from './streetscape-lot-lines.js'
 import {trunkInPath} from './vegetation-measured.js'
 import {crossingObservation,reading} from './streetscape-vehicle-survey.js'
+import {backLanes} from './streetscape-back-lanes.js'
 import {surveyedYard} from './streetscape-yard-survey.js'
 import {measuredApproach} from './streetscape-measured-approaches.js'
 import {measuredPedestrianGate} from './streetscape-foot-gates.js'
@@ -1031,6 +1032,9 @@ export function accessPaths(b,padMetres=0){
     }
   }
   for(const s of b.region.near(b.cx,b.cz,r+172)){
+    for(const p of backLanes(b.region,s)){
+      if(nearSegment(b.cx,b.cz,p.ax,p.az,p.bx,p.bz)<(r*1.415+p.half)**2)paths.push(p)
+    }
     if(s.i===0&&s.j===12)landingCuts(s,b.cx,b.cz,r,paths)
     if(s.i===3&&s.j===8)depotCuts(mahunga,s,b.cx,b.cz,r,paths)
     for(const m of longFronts(s)){

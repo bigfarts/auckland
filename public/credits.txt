@@ -77,6 +77,12 @@ Small occupied homes. NZ Building Outlines, NZ Addresses and NZ Primary Parcels 
 
 Heights and intersections of adjoining house roofs. NZ Building Outlines © LINZ, the 2024 Auckland surface and terrain models, both Auckland point clouds and Auckland Council 2024–25 urban aerial imagery, CC BY 4.0. Building classes © OpenStreetMap contributors. Derived measurements in src/auckland/architecture-connected-data.js, src/auckland/architecture-cell-data.js and src/auckland/architecture-opposed-data.js are available under ODbL 1.0. See scripts/auckland/roof-connected.md, scripts/auckland/roof-cell-max.md and scripts/auckland/roof-opposed.md for the source tiles, sampling checks and limitations.
 
+Low outbuilding roofs and overhanging crowns
+The 1,045 profiles use NZ Building Outlines, the two 2024 terrain, surface and point surveys above, 2024–25 Auckland Council aerial imagery, the Auckland North 2016–18 and South 2016–17 surface models and the earlier northern point survey. CC BY 4.0. Building context © OpenStreetMap contributors. See scripts/auckland/garage-roofs.md for checks and exclusions. Copyright in the underlying dataset from which this work has been derived is owned by Auckland Council.
+https://portal.opentopography.org/datasetMetadata?otCollectionID=OT.072020.2193.2
+https://data.linz.govt.nz/layer/105089-auckland-north-lidar-1m-dsm-2016-2018/
+https://data.linz.govt.nz/layer/104382-auckland-south-lidar-1m-dsm-2016-2017/
+
 Upper-floor projections. The Auckland 2024 surface and terrain grids rule out some inferred balconies over open ground. The checks use NZ Building Outlines © LINZ, OpenStreetMap contributors and the Auckland laser surveys credited above. The positions of the remaining windows are estimates unless separately documented.
 
 Measured roof planes on 127 homes with retained entrance geometry. NZ Building Outlines © LINZ, Auckland 2024 terrain and surface grids © Regional Software Holdings Limited and Auckland Council 2024–25 urban imagery, CC BY 4.0. Building classifications and context © OpenStreetMap contributors. The derived table src/auckland/architecture-entry-facets-data.js is available under ODbL 1.0. See scripts/auckland/roof-entry-facets.md for controls and limits.
@@ -1257,6 +1263,9 @@ The Sentinel, 3 Northcroft Street, Takapuna
 Auckland 2024 laser survey BA32_1000_2705 © RSHL and Auckland Council, Auckland Council aerial imagery and NZ Building Outlines © Toitū Te Whenua LINZ, CC BY 4.0. Ways 238804933 and 298972806, pool and route geometry © OpenStreetMap contributors, ODbL 1.0. The tower, crown and raised terrace interpret those observations, The Sentinel, Walker, PERI and Omega Construction project references. Openings, interiors, finishes and planting are estimates. No photographs are distributed. See scripts/auckland/takapuna.md for links, measurements and limits.
 https://walker.co.nz/projects/sentinel-apartment-tower
 https://thesentinel.co.nz/
+
+Northcroft Street to Huron Street, Takapuna
+The two open shelters and planter locations interpret Auckland Council and RSHL 2024 laser survey and Auckland Council aerial imagery BA32_1000_2705, CC BY 4.0, and pedestrian area 625058995 © OpenStreetMap contributors, ODbL 1.0. The glass, supports, landscaping and finishes are estimates. See scripts/auckland/takapuna.md for evidence and replay.
 
 Kowhai Pavilion and Quail, Northcote
 Auckland 2024 laser survey BA32_1000_2802 © RSHL and Auckland Council and NZ Building Outlines © Toitū Te Whenua LINZ, CC BY 4.0. Building ways 1105388757 and 614927766, porches 1386946267, 1386950341 and 1386953324 and Garden Walk connections © OpenStreetMap contributors, ODbL 1.0. The 2021 pavilion interprets Klein’s description and Ricky Lam’s photographs of the roof, terraces and exposed timber interior. Quail’s windows are estimates. No source photographs are distributed. See scripts/auckland/kowhai.md.

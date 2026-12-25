@@ -5,6 +5,7 @@ import {utilities} from './streetscape-power.js'
 import {pocketPlanting} from './streetscape-pockets.js'
 import {boundaries} from './streetscape-fronts.js'
 import {furniture} from './streetscape-furniture.js'
+import {domainArt} from './streetscape-domain-art.js'
 import {streetMonuments} from './streetscape-monuments.js'
 import {bluestone} from './streetscape-albert.js'
 import {forkSigns} from './streetscape-gantries.js'
@@ -31,6 +32,7 @@ export function streetscape(b){
   boundaries(b,all)
   if(!b.level)pocketPlanting(b)
   streetMonuments(b)
+  domainArt(b)
   bluestone(b)
   underpasses(b)
   forkSigns(b)

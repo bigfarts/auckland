@@ -10,7 +10,8 @@ import {deck} from '../src/auckland/airport-finish.js'
 import {raster} from '../src/auckland/paving.js'
 import {roadPage} from '../src/auckland/outlook-routes.js'
 import {correctedTrees} from '../src/auckland/vegetation-sites.js'
-import {courts,onCourt} from '../src/auckland/streetscape-courts.js'
+import {courtWire} from '../src/auckland/streetscape-wire-data.js'
+import {courts,onCourt,courtPosition} from '../src/auckland/streetscape-courts.js'
 
 const key='21_-6',x=26035.2,z=-6086.4
 const {area,get,world}=district(),s=get(key)
@@ -75,17 +76,40 @@ try{
     assert.equal(patches[0][0],size?deck.tar:'#d70000')
     assert.equal(patches[1][0],size?'rgb(8,200,243)':'#00cf00')
     assert.equal(patches[2][0],size?'rgb(8,211,243)':'#00cf00')
-    for(const [q] of patches.slice(3))assert.equal(q,size?deck.concrete:'#00cf00')
+    assert.equal(patches.length,10)
+    for(const [q] of patches.slice(3,7))assert.equal(q,size?deck.tar:'#d70000')
+    for(const [q] of patches.slice(7))assert.equal(q,size?deck.concrete:'#00cf00')
   }
 }finally{globalThis.OffscreenCanvas=saved}
 
-const [[tar,entry,island,walk,porch],rules]=reference
+const [[tar,entry,island,,,,,walk,porch],rules]=reference
 for(const p of [[141,277],[222,363],[35,201],[95,591],[112,653],[315,703],[367,777],[296,761]])
   assert(within(tar,...p),p.join(','))
 for(const p of [[-49,648],[20,680],[146,46],[253,120],[453,333],[487,717],[457,902]])
   assert(!within(tar,...p),p.join(','))
 assert(within(entry,179,762)&&within(island,285,760)&&within(walk,370,407)&&within(porch,258,171))
 const pitches=[...courts(world,x+43,z+38,24)]
+// Sample every run between the recorded supports including gates.
+// Require a hard surface inside the fence without painting the field.
+const surround=reference[0].slice(3,7)
+const site=courtWire.find(s=>s.hosts.some(h=>h[0]===89384659))
+const group=site.hosts.map(([id])=>pitches.find(q=>q.id===id))
+const frame={...group[0],x:(group[0].x+group[1].x)/2,z:(group[0].z+group[1].z)/2}
+const painted=(u,v)=>{
+  const [a,c]=courtPosition(frame,u,v)
+  return surround.some(row=>within(row,(a-x)/.075,(c-z)/.075))
+}
+for(const [axis,d,,,,end] of site.rails){
+  const stations=site.rails.filter(r=>r[0]===axis&&r[1]===d).flatMap(r=>r[3])
+  const low=Math.min(...stations),high=Math.max(...stations,end??-Infinity)
+  for(let i=0;i<=100;i++){
+    const t=(low+(high-low)*i/100)*.01
+    const check=amount=>axis?painted(t,d*.01+amount):painted(d*.01+amount,t)
+    assert(check(0)&&check(-Math.sign(d)*.612))
+    assert(!check(Math.sign(d)*.18))
+  }
+}
+assert(!painted(0,0))
 const trees=[...correctedTrees(new District(world,x-10,z,80,0,1))]
 for(const t of trees)assert(!within(tar,(t.x-x)/.075,(t.z-z)/.075))
 for(const [a,b,c,d] of rules)for(let i=0;i<=16;i++){

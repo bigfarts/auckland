@@ -38,8 +38,17 @@ const apron=[9,108,100,58,123,70,141,61,178,49,396,364,406,354,
   -53,189,-32,167,-7,159,4,139]
 const entry=[73,730,102,722,129,724,175,736,199,737,220,743,243,776,237,805,
   216,804,182,787,151,774,104,764,72,745]
-const island=[228,762,231,750,241,740,257,732,278,731,298,737,310,744,318,754,
+export const domainIsland=[228,762,231,750,241,740,257,732,278,731,298,737,310,744,318,754,
   321,765,314,777,296,785,274,785,256,780,240,776,232,771]
+// The registered sport rectangles cover the painted area. Continue
+// paving across the remaining 20–55 cm to the measured fence lines.
+// Keep the centre clear of these strips on the low-resolution atlas.
+const edge=[
+  [569.5,194.4,933.8,519.1,916.9,520.1,570.5,211.3],
+  [933.8,519.1,621,869.9,620.1,853,916.9,520.1],
+  [621,869.9,256.8,545.2,273.7,544.2,620.1,853],
+  [256.8,545.2,569.5,194.4,570.5,211.3,273.7,544.2]
+]
 const walk=[359,407,380,385,394,386,403,383,370,424]
 const porch=[242,169,266,153,281,176,257,192]
 const edging=[272,186,276,183,400,360,395,365]
@@ -66,7 +75,7 @@ export function domainPaint(g,ink,b,pad=0,s=null){
     if(!domainCourt(s))return
   }else{
     const r=b.size*.5+pad
-    if(Math.abs(b.cx-26055)>r+27||Math.abs(b.cz+6051)>r+33||
+    if(Math.abs(b.cx-26067)>r+39||Math.abs(b.cz+6052)>r+33||
       !domainCourt(b.region.at(26055,-6051)))return
   }
   g.save()
@@ -83,7 +92,8 @@ export function domainPaint(g,ink,b,pad=0,s=null){
   // R8 uses the measured paving palette at the worn entrance and
   // the pale island. Keep the standard paving class in the atlas.
   fill(entry,s?'#00cf00':'rgb(8,200,243)')
-  fill(island,s?'#00cf00':'rgb(8,211,243)')
+  fill(domainIsland,s?'#00cf00':'rgb(8,211,243)')
+  for(const q of edge)fill(q,ink.tar)
   for(const q of [walk,porch,edging])fill(q,s?'#00cf00':ink.concrete)
   g.setLineDash([])
   g.lineCap='butt'

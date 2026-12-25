@@ -62,6 +62,18 @@ function canopy(m,level,mesh){
   const b=new District(world,mesh.x,mesh.z,60,level,1)
   assert(retractableShell(b,m))
   const detail=b.finish()
+  if(q.glazed){
+    const arms=detail.solids.filter(p=>p[2]<.12&&p[3]<.12)
+    assert.equal(arms.length,3)
+    assert.equal(detail.solids.length-arms.length,m.id===-165243322648?2:1)
+    for(const solid of detail.solids){
+      assert(mesh.solids.some(a=>a.every((v,i)=>v===solid[i])))
+    }
+    const glass=detail.parts.find(p=>p.id==='screenGlass')
+    positions(glass.p,glass.i,ring,mesh.x,mesh.z,1,22.03,22.16)
+    assert(detail.parts.reduce((n,p)=>n+p.i.length/3,0)<[690,650,380][level])
+    return
+  }
   assert.equal(detail.solids.length,2*(q.bays+1))
   for(const solid of detail.solids){
     assert(mesh.solids.some(a=>a.every((v,i)=>v===solid[i])))
@@ -95,12 +107,15 @@ for(const [key,page] of Object.entries(pavilionPages)){
     p[first]^=1
     assert(!lookup(),'Changed span must survive')
     p[first]^=1
-    assert.equal(pavilionRanges(s.i,s.j,[{first,end:first+len,r}]).length,2)
+    const ranges=pavilionRanges(s.i,s.j,[{first,end:first+len,r}])
+    assert(!ranges.slice(2).some(q=>q[0]===first))
+    if(page.sites.length===1)assert.equal(ranges.length,2)
     const old=[id,original.find(q=>q[0]===id)[1],...site.original]
     function attempt(change={},extra=[],a=s.a){
       const q=Object.assign(structuredClone(old),change)
       const objects={b:[q,...extra],a,d:s.d}
       if(site.host)objects.b.push(s.b.find(q=>q[0]===site.host[0]))
+      if(site.neighbour)objects.b.push(s.b.find(q=>q[0]===site.neighbour[0]))
       applyPavilions(s.i,s.j,objects)
       return objects.b[0]
     }

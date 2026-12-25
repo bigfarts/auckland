@@ -3,15 +3,10 @@
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {isDeepStrictEqual as same} from 'node:util'
+import {archivedSpans,locate,roofChecks} from './roof-facet-mesh.mjs'
 import {district} from '../../test/district.mjs'
-import {withSeed} from '../../src/mesh.js'
-import {District} from '../../src/auckland/batch.js'
-import {homes,roofColour} from '../../src/auckland/homes.js'
-import {hash} from '../../src/auckland/world.js'
-import {shapeHash} from '../../src/auckland/architecture-clearance.js'
 import {landmark} from '../../src/auckland/architecture-landmarks.js'
-import {housePeriod,frontage,dwelling} from '../../src/auckland/architecture-front.js'
-import {finishes} from '../../src/auckland/architecture-residence.js'
+import {frontage,dwelling} from '../../src/auckland/architecture-front.js'
 import {attachedPlan} from '../../src/auckland/architecture-attached.js'
 import {shelter} from '../../src/auckland/architecture-overhang.js'
 import {stepPlan} from '../../src/auckland/architecture-steps.js'
@@ -19,10 +14,9 @@ import {pitchStamp} from '../../src/auckland/architecture-hips.js'
 import {corners,edges,openingHeight} from '../../src/auckland/roofs.js'
 import {facetPages} from '../../src/auckland/architecture-facet-data.js'
 import {applyFacets} from '../../src/auckland/architecture-facet-plan.js'
-import {oldEnvelopes} from '../../src/auckland/architecture-recovery-far.js'
 import {outlook} from '../../src/auckland/outlook-build.js'
 import {archived,owner} from './roof-halls-mesh.mjs'
-import {observations,rays} from './roof-compound-surface.mjs'
+import {observations} from './roof-compound-surface.mjs'
 import {packRoofs} from './packed-roofs.mjs'
 import {previous} from './roof-spans.mjs'
 import {cellFaces} from '../../src/auckland/architecture-cell-facets-data.js'
@@ -44,6 +38,7 @@ const controls=new Map(JSON.parse(readFileSync(new URL('roof-facets.json',import
   .map(([key,id,,[base,w,h],[kind,n,style],ring])=>[id,{key,r:[id,ring,base,w,h,0,kind,n,style]}]))
 const input=readFileSync(proposals,'utf8').trim().split('\n').map(q=>JSON.parse(q))
 const {world,area,get}=district()
+const {palette,walk,sky}=roofChecks(world)
 if(!cells)for(const key of Object.keys(facetPages))delete facetPages[key]
 const known=new Set(Object.values(facetPages).flatMap(p=>p.slice(2).map(q=>q[3][0])))
 const chosen=[],skipped=[]
@@ -52,23 +47,6 @@ const reject=(id,why,...extra)=>{
   skipped.push([id,why,...extra])
   counts[why]=(counts[why]||0)+1
 }
-
-function locate(block,p,n){
-  const count=block.readUInt32LE(0)
-  if(!count)return
-  const coords=block.subarray(8)
-  let start=-1
-  outer:for(let k=0;k+count<=n;k++){
-    if(p[k]!==coords[0]||p[k+n]!==coords[count])continue
-    for(let a=0;a<6;a++){
-      if(!p.subarray(k+a*n,k+a*n+count).equals(coords.subarray(a*count,(a+1)*count)))continue outer
-    }
-    if(start!==-1)throw Error('Ambiguous skyline sequence')
-    start=k
-  }
-  if(start>=0)return [start,count,shapeHash(p,n,start,count)]
-}
-
 
 function layout(m){
   if(attachedPlan(world,m))return
@@ -113,37 +91,6 @@ function access(m,next){
   }
 }
 
-function palette(m){
-  const {r,x,z,id}=m
-  const far=r.slice()
-  withSeed(hash(x,z,id),()=>{
-    far[5]=roofColour(r[5])
-    if((r[6]===9||dwelling(r))&&!landmark(x,z,id)){
-      const p=finishes(m,housePeriod(world,m),far[5],true)
-      far[9]=[p.body,p.salt,p.shed?10:p.period==='villa'?11:p.brick?15:p.bungalow?13:12]
-    }
-  })
-  return far
-}
-function score(ray,data){
-  const levels=ray.error()
-  const err=data.map((q,k)=>Math.abs(levels[k]-q[2])).sort((a,b)=>a-b)
-  return [err.reduce((a,b)=>a+b,0)/err.length,err[err.length>>1],err[Math.floor(err.length*.9)],Math.max(...levels)]
-}
-function walk(m,data,level=0){
-  const {s,x,z}=m
-  const b=new District(world,x-.01,z-.01,.02,level,1)
-  homes(b)
-  const ray=rays(data,'levels')
-  for(const part of b.finish().parts)ray.mesh(part.p,part.i,b.ox-s.x,b.oz-s.z)
-  return score(ray,data)
-}
-function sky(city,data){
-  const ray=rays(data,'levels')
-  ray.mesh(city.position,city.index,600,600,1/32)
-  return score(ray,data)
-}
-
 const final={}
 for(const [key,items] of Object.entries(Object.groupBy(input,line=>line[0]))){
   const s=get(key),{i,j}=s,{n,size,p,raw}=archived(key)
@@ -157,17 +104,7 @@ for(const [key,items] of Object.entries(Object.groupBy(input,line=>line[0]))){
     candidates.set(id,{id,key:ring[0]*32768+ring[1],ring,base:r[2],wall,peak,kind,n:levels,
       shape,pitch,connected:true,implicit:!r[12]?.length})
   }
-  const fallback=new Map()
-  // Some AKV2 cells predate the insertion of primary ridge surveys.
-  // Require the same signed ring, grade, wall salt and page in both cases.
-  for(const second of [false,true]){
-    if(second)for(const q of candidates.values())q.implicit=!q.implicit
-    for(const {first,end,r} of oldEnvelopes(i,j,p,n,undefined,candidates)||[]){
-      if(!r?.[12]||r[12]!==candidates.get(r[0])?.pitch)continue
-      assert(!fallback.has(r[0]),'Duplicate registered skyline '+r[0])
-      fallback.set(r[0],[first,end-first,shapeHash(p,n,first,end-first)])
-    }
-  }
+  const fallback=archivedSpans(i,j,p,n,candidates)
   const prepared=[]
   const page=[n,size]
   for(const [,id,source,tile,profile] of items){

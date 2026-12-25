@@ -24,15 +24,15 @@ export function meshSpan(b,e,a,c,h,sport){
   const distance=c-a
   if(distance<.179)return
   const n=e.posts?e.posts.length-1:Math.ceil(distance/(sport?3.32:2.91))
-  const steel=sport?0x24493e:0x777e7b
-  const mesh=sport?0x1c4437:0x505950
+  const steel=e.steel??(sport?0x24493e:0x777e7b)
+  const mesh=e.mesh??(sport?0x1c4437:0x505950)
   const grade=e.ground
   const id=b.level===2?'far':'metal'
   let u=a,y=grade(u)
   for(let i=0;i<=n;i++){
     const v=e.posts?e.posts[i]:a+distance*i/n,top=grade(v)
     // Surveyed returns can meet the uprights of a perpendicular span.
-    if(!e.sharedEnds||i>0&&i<n){
+    if(!(i===0&&(e.sharedEnds&1)||i===n&&(e.sharedEnds&2))){
       if(!b.level){
         b.pipe([v,top-.132,0],[v,top+h+.074,0],.037,steel,id,.037,7)
         b.pipe([v,top+h+.064,0],[v,top+h+.093,0],.046,steel,id,.04,7)
@@ -48,6 +48,11 @@ export function meshSpan(b,e,a,c,h,sport){
         if(sport&&!b.level)b.line(u,y+h*.48,0,v,top+h*.48,0,.015,.015,steel,id)
         b.face('twine',mesh,[u,y+.079,0],[v,top+.079,0],[v,top+h,0],[u,y+h,0],
           [u,32,v,32,v,32+h,u,32+h])
+        // Closely woven cloth over the wire on a reviewed windward
+        // face. Use the same analytic cord material for both layers.
+        if(e.screen)b.face('twine',mesh,[u,y+.124,.01],[v,top+.124,.01],
+          [v,top+h-.025,.01],[u,y+h-.025,.01],
+          [u*4,1,v*4,1,v*4,1+h*4,u*4,1+h*4])
       }
     }
     u=v;y=top
