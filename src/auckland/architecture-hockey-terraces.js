@@ -1,4 +1,5 @@
 import {hockeyAxis,hockeyPoint} from './architecture-hockey-centre-plan.js'
+import {thresholds} from './architecture-hockey-apron.js'
 import {groundAt} from './streetscape-height.js'
 
 const stone=0xb8b9b5,soffit=0xa0a19c,edge=0x444a4c,rail=0xd2d5d4,iron=0x757e80
@@ -24,8 +25,29 @@ function guard(b,f,a,q,h=1.15){
   for(let i=0;i<=n;i++)f.line(pos(i/n,-.039),pos(i/n,h),.043,rail)
 }
 
-// Permanent banks only. Use the stadium seats on individually stepped
-// risers. Leave the openings between groups clear of the shader aisles.
+// The fourth seat back nearly meets the upper sill from across the
+// pitch. Concrete steps fill the spaces beside the blocks, with a
+// narrower return at each of the two through-roof floodlight masts.
+function aisles(f){
+  const start=-53.276,end=-49.974
+  for(const [l,r] of [[-15.92,-14.44],[-2.36,-1.314],[8.04,10.72],[17.84,20.31],
+    [28.61,30.78],[36.23,37.417],[48.32,49.77]]){
+    if(f.coarse){
+      f.face(stone,[l,terrace,start],[l,deck,end],[r,deck,end],[r,terrace,start])
+      continue
+    }
+    const n=12
+    for(let i=0;i<n;i++){
+      const y=terrace+(deck-terrace)*i/n,h=y+(deck-terrace)/n
+      const v=start+(end-start)*i/n,w=v+(end-start)/n
+      f.face(soffit,[l,y,v],[l,h,v],[r,h,v],[r,y,v])
+      f.face(stone,[l,h,v],[l,h,w],[r,h,w],[r,h,v])
+    }
+  }
+  f.face(stone,[-15.92,terrace,start],[-15.92,terrace,end],[-15.92,deck,end])
+  f.face(stone,[49.77,terrace,start],[49.77,deck,end],[49.77,terrace,end])
+}
+
 function seats(b,f,bays,v,dir,base,n,depth,rise){
   const next=(j,q=0)=>v+dir*(j+q)*depth
   for(const [a,c] of bays){
@@ -33,8 +55,8 @@ function seats(b,f,bays,v,dir,base,n,depth,rise){
     const l=dir>0?a:c,r=dir>0?c:a
     const back=next(n)
     if(f.far){
-      f.face(0x82898a,[l,base+.59,v],[l,base+n*rise+.59,back],
-        [r,base+n*rise+.59,back],[r,base+.59,v])
+      f.face(0x82898a,[l,base+.59,v],[l,base+(n-1)*rise+.756,back],
+        [r,base+(n-1)*rise+.756,back],[r,base+.59,v])
       continue
     }
     for(let j=0;j<n;j++){
@@ -61,8 +83,8 @@ function seats(b,f,bays,v,dir,base,n,depth,rise){
   }
 }
 
-// The public stair beside the village green is the only one here
-// with a single walking level from street grade to the entry doors.
+// The entrance stair rises to the upper doors. The remaining flights
+// in this direction carry spectators only.
 function stair(b,f,start,end,v,width,y,n,entry=false,startHeight=null){
   const [x,z]=hockeyPoint(start,v)
   const grade=startHeight??(f.far?y-.17*n:groundAt(b,x,z)+.132)
@@ -88,6 +110,31 @@ function stair(b,f,start,end,v,width,y,n,entry=false,startHeight=null){
   ;(b.gardenSteps??=[]).push({x,z,tx:Math.cos(axis),tz:Math.sin(axis),half,elevated:true,steps})
 }
 
+// The walk between pitches crosses two short flights in front of
+// the building. Follow each tread with the same walking index as
+// the upper stair. The guard is on the far side of the mapped route.
+function plaza(b,f){
+  if(f.coarse)return
+  const left=-35.66,right=-33.025,u=(left+right)*.5,half=(right-left)*.5
+  for(const [v,w,a,d,n] of thresholds){
+    const t=(w-v)/n,[x,z]=hockeyPoint(u,v),steps=[]
+    for(let i=0;i<n;i++){
+      const height=a+(i+1)*(d-a)/n+.025
+      f.box(u,height-.692,v+(i+.5)*t,2*half,.692,t+.001,stone,stone)
+      steps.push((i+1)*t,height)
+    }
+    ;(b.gardenSteps??=[]).push({x,z,tx:-Math.sin(axis),tz:Math.cos(axis),half,elevated:true,steps})
+    guard(b,f,[right,a,v],[right,d,w],1.041)
+    solid(b,right,(v+w)*.5,.062,w-v)
+  }
+  // Retaining edges back the apron below the two outside landings.
+  for(const [v,y,end] of [[-49.91,32.93,-20.02],[-38.346,34.09,-28.43]]){
+    f.box((right+end)*.5,y-1.443,v,end-right,1.443,.179,stone)
+    guard(b,f,[right,y,v],[end,y,v],1.184)
+    solid(b,(right+end)*.5,v,end-right,.179)
+  }
+}
+
 export function terraces(b,f){
   // 34.45 m apron facing Cello 1. The walking path runs beneath
   // it, so the exposed ends of the plate and soffit matter here.
@@ -110,10 +157,11 @@ export function terraces(b,f){
     stair(b,f,d,e,v,w,terrace,7,false,base)
   }
   const east=[[-14.44,-2.36],[-.54,8.04],[10.72,17.84],
-    [20.31,28.61],[30.78,36.68],[38.46,48.32]]
-  seats(b,f,east,-53.17,1,terrace,4,.837,.375)
-  f.box(16.86,34.46,-49.088,63.51,1.797,1.79,stone)
-  f.box(16.86,36.251,-49.088,63.51,.469,1.79,stone)
+    [20.31,28.61],[30.78,36.23],[38.46,48.32]]
+  seats(b,f,east,-53.17,1,terrace,4,.837,.495)
+  aisles(f)
+  f.box(16.925,34.43,-49.088,65.69,1.827,1.79,stone,stone,true)
+  f.box(16.925,36.251,-49.088,65.69,.469,1.79,stone)
   for(const x of [-1.07,37.65]){
     f.line([x,31.42,-52.01],[x,41.39,-52.01],.324,rail)
     solid(b,x,-52.01,.34,.34)
@@ -130,8 +178,11 @@ export function terraces(b,f){
   stair(b,f,46.05,40.985,-33.81,1.83,deck,16)
   // Plain and glass balustrades return around the open end.
   f.box(-21.083,deck-.361,-42.36,2.734,.361,14.67,soffit,stone,true)
-  guard(b,f,[-22.45,deck,-49.691],[-22.45,deck,-39.8])
-  guard(b,f,[-22.45,deck,-37.39],[-22.45,deck,-32.45])
-  stair(b,f,-28.43,-22.45,-38.595,2.41,deck,19,true)
-  if(!f.coarse)for(const w of [-39.8,-37.39])guard(b,f,[-22.45,deck,w],[-19.8,deck,w])
+  const v=-36.97,half=1.378
+  guard(b,f,[-22.45,deck,-49.691],[-22.45,deck,v-half])
+  guard(b,f,[-22.45,deck,v+half],[-22.45,deck,-32.45])
+  stair(b,f,-28.43,-23.964,v,2*half,deck,15,true,34.09)
+  f.box(-23.207,deck-.264,v,1.514,.264,2*half,stone,stone,true)
+  if(!f.coarse)for(const w of [v-half,v+half])guard(b,f,[-23.964,deck,w],[-19.8,deck,w])
+  plaza(b,f)
 }

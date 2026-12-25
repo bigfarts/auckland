@@ -1,5 +1,7 @@
 // node test/hockey-centre.mjs
 import {lettering} from '../src/auckland/lettering.js'
+import {hockeyApron,hockeyGrade,thresholds} from '../src/auckland/architecture-hockey-apron.js'
+import {groundAt} from '../src/auckland/streetscape-height.js'
 import {hockeyRoof} from '../src/auckland/architecture-hockey-canopy.js'
 import {hockeyMasts} from '../src/auckland/streetscape-hockey-masts.js'
 import {beforeHockeyCentre} from './hockey-source.mjs'
@@ -127,7 +129,7 @@ function model(level,old){
     assert(solids.length>=28)
     greeting(b)
     if(!level){
-      assert.equal(gardenSteps.length,1)
+      assert.equal(gardenSteps.length,3)
       viewer.groups.set('centre',{solids,gardenSteps})
     }
   }
@@ -215,7 +217,7 @@ for(const r of world.segments(m.x,m.z,76)){
   }
 }
 assert(samples>13000&&turns>1000)
-for(const v of [-39.41,-38.595,-37.78]){
+for(const v of [-37.96,-36.97,-35.96]){
   let prior=null
   for(let i=0;i<=93;i++){
     const [x,z]=pos(-29.45+i*.1,v)
@@ -226,12 +228,86 @@ for(const v of [-39.41,-38.595,-37.78]){
   }
   assert(Math.abs(prior+home.alt-36.72)<.03)
 }
-for(const q of [[-22,-39.8],[-25,-37.39],[-20,-38.595],[5,-43],[-21.1,-52.65],
+for(const q of [[-22,-38.348],[-25,-35.592],[-20,-36.97],[5,-43],[-21.1,-52.65],
   [40,-51.08],[-24.25,-54.2],[56,-54.07],[24,-32.65],[43.1,-33.8]]){
   assert(blocked(...pos(...q)),q.join())
 }
 for(const q of [[-24,-42],[-21.4,-41.13],[0,-54.15],[13,-52.89],[40,-52.12],[51.87,-38.2]]){
   assert(!blocked(...pos(...q)),q.join())
+}
+
+// Walk up and down the two short flights, including the end of each
+// landing. The full route radius between them is exercised above.
+for(const u of [-35.35,-34.33,-33.41])for(const dir of [-1,1]){
+  let prior=null
+  for(let i=0;i<=320;i++){
+    const v=dir>0?-51.9+i*.05:-35.9-i*.05
+    const [x,z]=pos(u,v)
+    const y=viewer.floor(...toVilla(x,z).slice(0,2),prior)
+    assert(!blocked(x,z,prior),[u,v,y].join())
+    assert(prior===null||Math.abs(prior-y)<.29,[u,v,prior,y].join())
+    if(Math.abs(v+51)<.01)assert(Math.abs(y+home.alt-31.91)<.086,[u,v,y+home.alt].join())
+    if(Math.abs(v+44)<.01)assert(Math.abs(y+home.alt-32.93)<.04,[u,v,y+home.alt].join())
+    if(Math.abs(v+37)<.01)assert(Math.abs(y+home.alt-34.09)<.04,[u,v,y+home.alt].join())
+    prior=y
+  }
+}
+
+function stone(s){
+  const q={paths:[],turf:[],save(){},restore(){},closePath(){},
+    transform(c,d,e,f,x,z){this.x=x+(s?.x??0);this.z=z+(s?.z??0)},
+    beginPath(){this.loop=[]},moveTo(x,y){this.loop.push(x,y)},lineTo(x,y){this.loop.push(x,y)},
+    fill(){assert.equal(this.fillStyle,'concrete');this.paths.push(this.loop)},
+    fillRect(...a){this.turf.push([this.fillStyle,...a])}}
+  hockeyApron(q,'concrete',ground,0,s)
+  return q
+}
+const lane=stone(null)
+assert.equal(lane.paths.length,1)
+assert.deepEqual(stone(s).paths,lane.paths)
+assert.deepEqual(stone(coarse).paths,lane.paths)
+assert.equal(stone(s).turf.length,0)
+assert.deepEqual(lane.turf,[['rgb(23,201,237)',-67.41,-43.19,31.86,3.03]])
+assert(Math.abs(stone(s).x-X)<1e-6&&Math.abs(lane.z-Z)<1e-6)
+const mismatch={i:s.i,j:s.j,b:s.b,r:structuredClone(s.r)}
+lanes(mismatch,1228324235)[7][2]++
+assert(!stone(mismatch).paths.length)
+for(const site of [mismatch,{...s,b:[changed]}]){
+  assert.equal(hockeyGrade(site,...pos(-26,-47),31.56),31.56)
+}
+for(const [u,v] of [[-38.5,-44],[-23,-30],[-12,-35],[-33,-52.5]]){
+  assert.equal(hockeyGrade(s,...pos(u,v),32.8),32.8)
+}
+const stairs=viewer.groups.get('centre').gardenSteps
+assert.equal(stairs[0].steps.length,32)
+for(const [j,[left,right,low,high,n]] of thresholds.entries()){
+  const {steps}=stairs[j+1]
+  assert.equal(steps.length,n*2)
+  assert(Math.abs(steps[1]-low)<.22&&Math.abs(steps.at(-1)-high)<.03)
+  assert(Math.abs(steps.at(-2)-(right-left))<1e-6)
+}
+
+// Probe the same 1 m and 2 m triangle grids as the rendered paving.
+// Both the raised surface and the unraised ground must be below the
+// treads, without an open seam under the two lower flights.
+let contacts=0
+for(const level of [0,1]){
+  const b=new District(world,m.x-60,m.z-60,120,level,1)
+  for(const [j,{x,z,tx,tz,half,steps}] of stairs.entries()){
+    let start=0
+    for(let i=0;i<steps.length;i+=2){
+      for(const side of [-1,-.95,-.85,-.6,-.2,0,.2,.6,.85,.95,1]){
+        for(const fraction of [.001,.05,.25,.5,.85,.95,.999]){
+          const t=start+(steps[i]-start)*fraction
+          const px=x+t*tx+side*half*tz,pz=z+t*tz-side*half*tx
+          const depth=steps[i+1]-groundAt(b,px,pz)
+          assert(depth>.136&&(!j||depth<.68),[level,j,side,t,depth].join())
+          contacts++
+        }
+      }
+      start=steps[i]
+    }
+  }
 }
 
 if(process.argv.includes('--surfaces')){
@@ -244,5 +320,5 @@ if(process.argv.includes('--surfaces')){
     if(i>=117425&&i<117467)packedBefore.push(xyz(i))
   }
   assert(packedBefore.length>farBefore.index.length&&packedBefore.length%3===0)
-  console.log(JSON.stringify({axis:hockeyAxis,edge:hockeyEdge,mastSites,walk:levels[0],packed,walkBefore,packedBefore}))
-}else console.log({key,faces,mastCost,samples,turns})
+  console.log(JSON.stringify({axis:hockeyAxis,edge:hockeyEdge,mastSites,stairs,walk:levels[0],packed,walkBefore,packedBefore}))
+}else console.log({key,faces,mastCost,samples,turns,contacts})

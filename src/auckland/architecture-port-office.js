@@ -1,7 +1,7 @@
 import {frame} from './architecture-frame.js'
 import {joinedGables} from './architecture-joined-gables.js'
 import {cargo,cargoOffice} from './architecture-port-office-plan.js'
-import {windows,shopPanels} from './architecture-port-cladding.js'
+import {windows,shopPanels,door} from './architecture-port-cladding.js'
 
 const {hall,centre,front,back,steep,hip,leanTo,stair}=cargo
 const dark=0x42494a,zinc=0x9fa39f,steel=0x6e7576,light=0xc9c9c4
@@ -84,20 +84,6 @@ function porch(f,l,r,z,s,h,d,g){
     f.line([x,h-g-.637,z],p(x,.124,true),.062,steel)
   }
 }
-function door(f,x,z,nx,nz,base){
-  const p=(u,h,d)=>[x+nz*u+nx*d,base+h,z-nx*u+nz*d]
-  const leaf=(w,a,h,d,tone)=>f.face(tone,p(-w,a,d),p(w,a,d),p(w,h,d),p(-w,h,d),25)
-  leaf(.611,0,2.281,.069,dark)
-  leaf(.533,.04,2.17,.082,0x878f8c)
-  if(f.far)return
-  leaf(.38,1.066,1.946,.094,dark)
-  f.glass(0x405565,25,1,1,p(-.334,1.12,.105),p(.334,1.12,.105),
-    p(.334,1.885,.105),p(-.334,1.885,.105),19)
-  f.line(p(-.629,2.233,.128),p(.629,2.233,.128),.107,zinc,.186)
-  for(const n of sides)f.line(p(n*.584,0,.093),p(n*.584,2.219,.093),.065,zinc,.117)
-  if(!f.coarse)f.line(p(.418,.93,.155),p(.418,1.119,.155),.052,dark)
-}
-
 // A shallow metal cover extends over the narrow service strip. Both
 // equipment pairs are lower than the adjacent roofs, at different levels.
 function services(b,f){

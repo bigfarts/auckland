@@ -4,6 +4,7 @@ import {frame} from './architecture-frame.js'
 import {facade} from './architecture-survey-wall.js'
 import {ostendService} from './architecture-ostend-store.js'
 import {clubAxis,isClub,ostendStore,veranda} from './architecture-ostend-plan.js'
+import {sportBank} from './night-lamps-sport.js'
 import {groundAt} from './streetscape-height.js'
 
 const [x,z,angle]=clubAxis,c=Math.cos(angle),s=Math.sin(angle)
@@ -189,17 +190,21 @@ function postSection(f,u,v,y,h,r,t,colour){
   }
 }
 
-function floodlight(f,hit){
+function floodlight(b,f,hit){
+  const heads=[]
   const u=22.94,v=-6.11,metal=0x51595c
   hit(u,v,.408,.408)
   f.box(u,1.837,v,.413,.322,.406,0x8b8c84)
   postSection(f,u,v,2.139,18.882,.117,.068,metal)
   f.box(u,18.872,v,2.62,.077,.109,metal,metal,true)
   for(const a of [u-1.07,u,u+1.07]){
+    const [x,z]=point(a,v-.193)
+    heads.push({x,z,y:18.865})
     f.box(a,18.932,v,.632,.175,.737,0x434949,metal,true)
     f.face(0xc0c3b9,[a-.292,18.975,v-.496],[a+.292,18.975,v-.496],
       [a+.292,18.773,v+.11],[a-.292,18.773,v+.11])
   }
+  sportBank(b,1.837,Math.PI-angle,heads)
 }
 
 export function ostendClub(b,r){
@@ -213,6 +218,6 @@ export function ostendClub(b,r){
   clubhouse(b,f)
   sheets(b,f,r[5])
   boardsAndSteps(b,f,hit)
-  floodlight(f,hit)
+  floodlight(b,f,hit)
   return true
 }

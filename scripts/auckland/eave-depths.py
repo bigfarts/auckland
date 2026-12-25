@@ -112,7 +112,24 @@ def guarded_strip(fit, over):
         return "pair", round(side, 2), round(cover, 2)
 
 
-def select(index, primary, readings, extend=False, refine=False):
+def measured_projection(fit, over):
+    """Use a stable outer line even when the wall under it is hidden."""
+    q = guarded_strip(fit, over)
+    if not q or q[0] != "lip":
+        return q
+    lip, _ = fit
+    if lip[2] > 0.094 or lip[3] > 0.134 or lip[5] < 0.86:
+        return q
+    # Keep the conservative wall translation. Width plus the signed
+    # wall position gives the observed edge in the original plan frame.
+    depth = q[1]
+    width = round(depth + lip[0], 2)
+    if width < 0.18 or width > 0.70:
+        return q
+    return "lip", depth, width
+
+
+def select(index, primary, readings, extend=False, refine=False, project=False):
     proposals = {}
     offsets = {}
     for key, fid, j, *p in primary:
@@ -122,7 +139,12 @@ def select(index, primary, readings, extend=False, refine=False):
             proposals[fid, j] = [key, fid, j, 0, "grid", depth, None]
     keys = {q["id"]: q["key"] for rows in index.values() for q in rows}
     for tile, fid, j, stamp, over, fit, *_ in readings:
-        result = guarded_strip(fit, over) if refine else direct(fit, over, offsets.get((fid, j), 0))
+        if project:
+            result = measured_projection(fit, over)
+        elif refine:
+            result = guarded_strip(fit, over)
+        else:
+            result = direct(fit, over, offsets.get((fid, j), 0))
         if result:
             if extend and result[0] == "lip" and not credible_projection(fit, result[1]):
                 continue
@@ -200,7 +222,11 @@ if __name__ == "__main__":
                         help="Evaluate new tiles independently of the earlier grid estimates")
     parser.add_argument("--refine", action="store_true",
                         help="Check wide eaves and reject ambiguous lower strips in a new collection")
+    parser.add_argument("--project", action="store_true",
+                        help="Refine new strips and place consistent lips at their measured projection")
     args = parser.parse_args()
+    if args.project:
+        args.refine = True
     if args.refine:
         args.extend = True
     readings = list(map(json.loads, args.observations.open()))
@@ -216,6 +242,7 @@ if __name__ == "__main__":
             readings,
             args.extend,
             args.refine,
+            args.project,
         )
         print(Counter(row[4] for row in result))
         args.proposals.write_text(json.dumps(result, separators=(",", ":")))

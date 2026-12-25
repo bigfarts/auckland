@@ -48,6 +48,10 @@ function inspect([cellX,cellZ,code,dx=0,dz=0],present){
 // The first three heights decode to 19.75 m in the distant tree buffer.
 for(const row of [[-917,-18583,99],[-922,-18662,99],[-850,-18667,99],[-888,-18676,20],[-2884,152,81],[-2920,191,11]])inspect(row,false)
 
+// Lloyd Elsmore. A real broad crown reaches a third bank.
+for(const row of [[13333,5838,77,60,-60],[13351,5866,77]])inspect(row,false)
+inspect([13298,5901,77],true)
+
 // Retain the actual shrub by the south-east boundary.
 inspect([-773,-18573,22],true)
 
@@ -55,4 +59,4 @@ assert.equal(constructionPeaks.length,24)
 for(const row of constructionPeaks)inspect(row,false)
 // Two mature conifers and the lower tree by the construction site.
 for(const row of [[3140,4613,166],[3190,4590,211],[-1136,-1295,78,-8,-86]])inspect(row,true)
-console.log('24 construction and 6 sports returns excluded, 4 retained crowns checked at both viewing ranges')
+console.log('24 construction and 8 sports returns excluded, 5 retained crowns checked at both viewing ranges')

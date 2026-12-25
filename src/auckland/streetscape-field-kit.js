@@ -1,6 +1,8 @@
 // Confirmed upright pairs and light banks. Auckland 2024 survey and
 // 2024–25 imagery, see scripts/auckland/field-frames.md for controls.
-import {hockeyMasts} from './streetscape-hockey-masts.js'
+import {turfMasts} from './streetscape-turf-lights.js'
+import {hockeyMasts,serviceMast} from './streetscape-hockey-masts.js'
+import {sportBank} from './night-lamps-sport.js'
 import {groundAt} from './streetscape-height.js'
 
 // OSM way, ends [east,south,bar elevation,optional lower bar], tip
@@ -106,6 +108,7 @@ export function fieldBank(b,[x,z,X,Z,h,d,yaw,count=3,finish=1,grade]){
   b.hit(x,z,.398,.398)
   b.line(x,h-.233,z,X,h-.233,Z,.089,.081,pole,id)
   const housing=finish===0?0xb4b6b2:0x434c50
+  const heads=[]
   b.at(X,0,Z,yaw,()=>{
     function row(n,height){
       const span=(n-1)*d
@@ -113,6 +116,7 @@ export function fieldBank(b,[x,z,X,Z,h,d,yaw,count=3,finish=1,grade]){
       for(let i=0;i<n;i++){
         const u=i*d-span*.5
         b.at(u,height-.127,0,0,()=>{
+          heads.push(b.worldPoint(0,-.107,0))
           const w=finish===2?1.07:.721
           b.box(0,0,0,w,.14,.69,housing,id)
           if(b.level<2)b.box(0,-.082,0,w-.086,.039,.618,0xbbbeb9,'paint')
@@ -125,10 +129,13 @@ export function fieldBank(b,[x,z,X,Z,h,d,yaw,count=3,finish=1,grade]){
       row(2,h-.837)
     }else row(count,h)
   })
+  sportBank(b,y,yaw,heads)
 }
 
 export function fieldEquipment(b){
   hockeyMasts(b)
+  serviceMast(b)
+  turfMasts(b)
   for(const [,a,c,top,sleeve] of fieldFrames){
     if(b.covers(a[0],a[1]))frame(b,a,c[0],c[1],top,sleeve)
     if(b.covers(c[0],c[1]))frame(b,c,a[0],a[1],top,sleeve)

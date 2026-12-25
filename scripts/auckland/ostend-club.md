@@ -44,8 +44,8 @@ from [2024 classified returns](https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_A
   club and service wing interiors closed. The elevated cluster by the
   field has 24 points with median height 19.096 m. Its label is
   vegetation, but the [field photograph](https://www.yheke.co.nz/wp-content/uploads/2025/01/Ostend-Domain-Main-1200x900.webp)
-  and two closer views show the mast and three lamps. No lighting
-  schedule is inferred.
+  and two closer views show the mast and three lamps. The
+  [evening model](turf-lights.md#evening-use) estimates operating hours.
 
 ## Photographic controls
 

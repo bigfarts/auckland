@@ -1,3 +1,4 @@
+import {hockeyApron} from './architecture-hockey-apron.js'
 import {hockeyPaths} from './streetscape-hockey-paths.js'
 import {teamPaving} from './streetscape-team-areas.js'
 import {domainPaint} from './streetscape-domain-apron.js'
@@ -27,6 +28,7 @@ import {courtPaint} from './architecture-party-court.js'
 import {deckWalk} from './architecture-lower-deck-plan.js'
 import {siloYards} from './architecture-silo-yards.js'
 import {sealedCircuit,cementCircuit} from './quay-terminal-paint.js'
+import {workshopPaint} from './quay-workshop-paint.js'
 import {tankYards} from './architecture-tank-yards.js'
 import {nathanAprons} from './architecture-nathan-grounds.js'
 import {domusAprons} from './architecture-domus-grounds.js'
@@ -117,6 +119,7 @@ export function roadPage(raw,n,integrated=false){
   if(s.i===21&&s.j===-6)domainPaint(g,{roadWhite:'#ffed00',tar:'#d70000'},null,0,s)
   if(s.i===11&&s.j===4)teamPaving(g,{old:'#00ba00',concrete:'#00cf00'},null,0,s)
   if(s.j===-11&&(s.i===-3||s.i===-4))hockeyPaths(g,'#00cf00',null,0,s)
+  if(s.j===-11&&s.i===-4)hockeyApron(g,'#00cf00',null,0,s)
   courtPaint(g,s,true)
   ridgePaving(g,s,true)
   const roads=[],pavedPaths=[]
@@ -149,6 +152,7 @@ export function roadPage(raw,n,integrated=false){
   if(s.j===5&&(s.i===8||s.i===9))pakurangaApron(g,s)
   if(s.i===-12&&s.j===-10)riverGround(g,null,0,s)
   if(s.i===10&&s.j===15)rewaGround(g,null,0,s)
+  if(s.i===2&&s.j===-2)workshopPaint(g,null,s)
   if(s.i===5&&s.j===3)villagePaint(g,{roadWhite:'#ffed00',roadAmber:'#ffda00',tar:'#d70000'},null,0,s)
   if(s.i===1&&s.j===12)bankPaint(g,{roadWhite:'#ffed00',roadAmber:'#ffda00',tar:'#d70000'},null,0,s)
   if(s.i===3&&s.j===8)millPaint(g,{roadWhite:'#ffed00',roadAmber:'#ffda00',tar:'#d70000'},null,0,s)

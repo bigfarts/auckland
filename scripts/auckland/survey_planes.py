@@ -20,13 +20,13 @@ def strip_block(path, sheet, x, z):
     return crop(path, {"sheet": sheet}, sh.box(x-175, z-175, x+175, z+175))
 
 
-def hips(source, uv, y):
+def hips(source, uv, y, limits_y=(5.5, 9.6)):
     seed = np.asarray(source["ridges"])
     n = len(seed)
     assert 1 <= n <= 4 and seed.shape == (n, 5)
     signs = seed[:, 0].astype(int)
     assert set(signs) <= {-1, 1}
-    initial = np.r_[.395, seed[:, 1:].ravel()]
+    initial = np.r_[source.get("pitch", .395), seed[:, 1:].ravel()]
     limits = np.r_[.195, np.tile([.69, .85, .85, .52], n)]
 
     def residual(p):
@@ -44,7 +44,7 @@ def hips(source, uv, y):
     crests = fit.x[1:].reshape(n, 4)
     planes = []
     for (h, a, b, k), sign in zip(crests, signs):
-        assert b - a > .09 and 5.5 < h < 9.6
+        assert b - a > .09 and limits_y[0] < h < limits_y[1]
         face = np.array([[h-slope*a, slope, 0], [h+slope*b, -slope, 0],
                          [h-slope*k, 0, slope], [h+slope*k, 0, -slope]])
         if sign < 0:

@@ -12,6 +12,7 @@ import {bluestone} from './streetscape-albert.js'
 import {forkSigns} from './streetscape-gantries.js'
 import {underpasses} from './streetscape-underpasses.js'
 import {siloPlaza} from './streetscape-plaza.js'
+import {workshopBarrier} from './quay-workshop-paint.js'
 import {ballStops} from './streetscape-ball-stops.js'
 import {hockeyGoals} from './streetscape-hockey.js'
 import {fieldEquipment} from './streetscape-field-kit.js'
@@ -41,6 +42,7 @@ export function streetscape(b){
   underpasses(b)
   forkSigns(b)
   siloPlaza(b)
+  workshopBarrier(b)
   sportsGrounds(b)
   fieldEquipment(b)
   ballStops(b)

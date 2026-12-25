@@ -78,8 +78,9 @@ as a visual check on the opening beside the paved landing.
   check local shadow contrast there. Respectively 42, 43, 64 and
   54 units of mean RGB separate the shaft area and shoulders. The
   shafts and heads are offset by 38–81 cm in plan. Approximate each
-  compact fitting with an unlit panel and arm. Exact lamp count in
-  each assembly, type, aim and switching times are unknown.
+  compact fitting with a panel and arm. Exact lamp count in
+  each assembly, type, aim and switching times are unknown. See
+  the [evening model](turf-lights.md#evening-use).
 
 ## Replay
 

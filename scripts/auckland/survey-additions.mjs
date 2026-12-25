@@ -39,7 +39,7 @@ function distance(r,x,z){
   return Math.sqrt(min)
 }
 
-function record(s,r,local,pulseHips,lowerWing,pulsePlan){
+function record(s,r,local,pulseHips,lowerWing,pulsePlan,pulseProfile){
   const id=r[0],m={...pathBounds(r[1],.1,s.x,s.z),id,s,r}
   assert(dwelling(r)&&[6,11,16,21].includes(r[12]?.length)&&!r[10]?.length&&!r[11]?.length)
   let palette
@@ -53,7 +53,14 @@ function record(s,r,local,pulseHips,lowerWing,pulsePlan){
     const {sections,edge}=r[15]
     assert.equal(edge.length,r[1].length/2)
     const valid=n=>Number.isInteger(n)&&sections.roofs[n]
-    if(pulsePlan){
+    if(pulseProfile){
+      const {bands}=pulseProfile
+      const count=band=>band.drips.length*(band.ridges?.length??1)
+      assert.equal(sections.roofs.length,bands.reduce((n,b)=>n+count(b),0))
+      assert(sections.levels===r[7]&&sections.joints.length)
+      for(const [a,b] of sections.joints)assert(a<count(bands[0])&&b>=count(bands[0])&&valid(a)&&valid(b))
+      assert(edge.every(q=>Array.isArray(q)?q.length>1&&q.every(valid):valid(q)))
+    }else if(pulsePlan){
       const count=pulsePlan.ridges?.length??1
       assert.equal(sections.roofs.length,count*pulsePlan.drips.length)
       assert.equal(sections.levels,r[7])
@@ -84,7 +91,7 @@ for(const key of new Set(sources.map(q=>q.sheet))){
   const crc=positionCRC(raw.subarray(base+8,base+8+n*6))
   const page=[n,length]
   const occupied=new Set(),plans=s.b.slice()
-  for(const {sheet,id,guard,period,lean,projection,pulseHips,lowerWing,pulsePlan} of sources){
+  for(const {sheet,id,guard,period,lean,projection,pulseHips,lowerWing,pulsePlan,pulseProfile} of sources){
     if(sheet!==key)continue
     const [r]=fit[id]
     assert.equal(r[0],id)
@@ -92,7 +99,7 @@ for(const key of new Set(sources.map(q=>q.sheet))){
     assert(!ids.has(id)&&Number.isSafeInteger(id)&&id< -1e11)
     ids.add(id)
     const local=period==='local'
-    const q=record(s,r,local,pulseHips,lowerWing,pulsePlan)
+    const q=record(s,r,local,pulseHips,lowerWing,pulsePlan,pulseProfile)
     const stamp=vicinityStamp(s,[q],3)
     assert.equal(stamp,vicinityStamp(bare,[q],3))
     const address=s.d.filter(([x,z])=>distance(q,x,z)<.5)

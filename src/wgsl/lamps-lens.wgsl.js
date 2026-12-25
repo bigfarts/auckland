@@ -10,6 +10,7 @@ fn lensDensity(a: f32, b: f32) -> f32 {
 
 fn lampLimit(kind: f32) -> f32 {
   if kind == REFLECTED_STRIP { return 0.0; }
+  if kind == SPORT_LENS { return 254.0; }
   if kind == AVIATION { return 14600.0; }
   if kind == LINEAR { return 814.0; }
   if kind == FLOOD || (kind >= CRANE && kind <= SHIP) { return max(u.lampRange.y, PORT_REACH); }
@@ -21,6 +22,7 @@ fn lensRadius(in: Fixture) -> f32 {
   if kind == BRIDGE { return 0.167; }
   if kind == LANTERN { return 0.195; }
   if kind == FLOOD { return 0.343; }
+  if kind == SPORT_LENS { return 0.321; }
   if kind == LINEAR { return 0.16; }
   if kind == CRANE { return 0.248; }
   if kind == SERVICE { return 0.144; }
@@ -36,6 +38,10 @@ fn luminousIntensity(direction: vec4f, fromCamera: vec3f, distanceM: f32) -> f32
   let below = fromCamera.y;
   let kind = direction.z;
   let face = -dot(fromCamera.xz, direction.xy);
+  if kind == SPORT_LENS {
+    let aperture = smoothstep(0.021, 0.414, below*0.934 + face*0.357);
+    return aperture*(0.247 + 0.559*smoothstep(-0.386, 0.643, face));
+  }
   // Nearby beacon meshes resolve the actual fittings. Transition only
   // their subpixel images into a soft optical spot.
   if kind == WHITE_EDGE || kind == BLUE_EDGE {
@@ -281,6 +287,19 @@ fn panel(in: Glare, uv: vec2f, width: vec2f) -> vec4f {
 // facing cowl intersect the world ray with the plane of the diffuser.
 fn resolvedLens(in: Glare, uv: vec2f, stop: f32, dd: f32) -> f32 {
   let kind = in.lens.z;
+  if kind == SPORT_LENS {
+    // The tilted diffuser lies on a real face, not a camera-facing
+    // circle. Resolve it in the bank frame where it spans pixels.
+    let ray = transpose(worldToView()) * lampRay(uv);
+    let q = in.centre.xyz - u.cameraPosition;
+    let n = vec3f(-in.lens.x*0.357, 0.934, -in.lens.y*0.357);
+    let t = dot(q,n)/max(0.00002, dot(ray,n));
+    let v = ray*t-q;
+    let p = vec2f(dot(v.xz, vec2f(in.lens.y, -in.lens.x)), dot(v.xz, in.lens.xy)/0.934);
+    let edge = 0.32 - max(abs(p.x), abs(p.y));
+    let soft = max(0.001, in.lens.w*(1.5*u.lampLens.y/u.lampSize.y));
+    return 9.87*smoothstep(-soft, soft, edge)*smoothstep(-0.107, -0.001, stop-t);
+  }
   if kind < LANTERN || (kind >= LINEAR && kind < PORT_SIDE && kind != WARNING) {
     let ray = transpose(worldToView()) * lampRay(uv);
     let q = in.centre.xyz - u.cameraPosition;

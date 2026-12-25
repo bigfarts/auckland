@@ -257,3 +257,90 @@ node test/architecture-drip.mjs --all
 The focused walk checks all 764 plans, including 52 additional unchanged grid sides. It compares 4,584 meshes across three levels of detail. It checks 3,468 walking positions, 2,601 foundation contacts, 764 entrance thresholds and 135 garages. The changes add 7,676 bytes to the source table. No run-time fetch or rebuild is needed.
 
 Source data include NZ Building Outlines © Toitū Te Whenua LINZ, Auckland 2024 LiDAR [Part 1](https://doi.org/10.5069/G9HH6H8T) and [Part 2](https://doi.org/10.5069/G9M906V9), captured by Woolpert for the Ministry for the Environment, Regional Software Holdings Limited, Auckland Council and LINZ, CC BY 4.0. See [the project credits](../../public/credits.txt).
+
+## Separate the roof edge from the wall on 91 more laser tiles
+
+Auckland Council and Toitū Te Whenua LINZ, Auckland 2024 classified LiDAR
+via OpenTopography, [Part 1](https://portal.opentopography.org/datasetMetadata?otCollectionID=OT.042025.2193.1)
+and [Part 2](https://portal.opentopography.org/datasetMetadata?otCollectionID=OT.062025.2193.2),
+CC BY 4.0. The viewer contains the derived offsets only.
+
+The earlier method could locate the outer edge accurately and still draw
+a generic fascia in the wrong place. On new strips, retain the existing
+conservative setback for a hidden wall. Where the lip has a median
+absolute deviation at most 94 mm, agreement between halves within 134 mm
+and at least 86% coverage, compute the width from the signed lip and wall
+positions. Use centimetres, with an 18–70 cm range for this estimate.
+The two-line fit for visible walls retains its separate checks. Reserve
+plans with a projected garage or a registered lane entry. Either fitting
+can depend on the original plan even if the selected edge is at the rear.
+
+The scan considered 25,370 plans on 91 tiles. After the access, geometry
+and evidence checks, 84 tiles contributed changes. These cover 10.35 km
+of edges on 1,083 houses across 103 viewer sheets. There are 872 houses
+new to the setback table. The 1,149 edges include 147 revisions of
+grid estimates and 1,002 new edges. Both wall and lip are observed on
+106 edges. A further 855 have an explicit width from a supported lip and
+an estimated wall. The last 188 retain the standard projection on a
+recessed wall. Existing direct fits and the grid file are unchanged.
+
+| Withheld observations | Edges | Mean absolute error before | After | Closer | Further |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Density-adjusted roof edge | 999 | 397 mm | 58 mm | 986 | 13 |
+| Unadjusted outer return | 999 | 461 mm | 87 mm | 990 | 9 |
+| Lower return, all usable walls | 115 | 427 mm | 92 mm | 111 | 4 |
+| Lower return, both lines observed | 85 | 379 mm | 23 mm | 83 | 2 |
+| Lower return, only the lip observed | 30 | 561 mm | 285 mm | 28 | 2 |
+
+As above, every third section is withheld. The checks share the same
+flight and classification. These are selected edges with useful echoes.
+The wall under a wide overhang can be hidden. Treat its location as an
+estimate even when the outer edge fits to within centimetres. A roof
+return gives no evidence about the arrangement of windows.
+
+### Reproduce the 91 tiles
+
+Use the preceding outline audit, with the exterior plan and strip table
+from `f0bdc42e` as input. Use the new scripts and the same abbreviated
+filenames in `LAS`. For example, `BA32_4245.laz` corresponds to
+`CL2_BA32_2024_1000_4245.laz` in the second collection.
+
+```sh
+git show f0bdc42e:src/auckland/architecture-drip-strips.js > "$work/earlier.mjs"
+set --
+for tile in AZ31_4836 AZ31_4843 AZ32_4911 BA31_0450 BA31_1250 BA31_1746 \
+            BA31_2043 BA31_2222 BA31_2312 BA31_2339 BA31_2446 BA31_2839 \
+            BA31_3030 BA31_3232 BA31_3424 BA31_3432 BA31_3650 BA31_3744 \
+            BA31_3746 BA31_3748 BA31_3749 BA31_4026 BA31_4131 BA31_4247 \
+            BA31_4346 BA31_4347 BA31_4349 BA31_4436 BA31_4442 BA31_4629 \
+            BA31_4637 BA31_4641 BA32_0303 BA32_0304 BA32_1401 BA32_2302 \
+            BA32_2401 BA32_2705 BA32_2750 BA32_2802 BA32_2805 BA32_3505 \
+            BA32_3506 BA32_3515 BA32_3605 BA32_3606 BA32_3716 BA32_3718 \
+            BA32_4113 BA32_4201 BA32_4208 BA32_4245 BA32_4314 BA32_4331 \
+            BA32_4332 BA32_4404 BA32_4509 BA32_4510 BA32_4528 BA32_4530 \
+            BA32_4534 BA32_4610 BA32_4615 BA32_4630 BA32_4709 BA33_2905 \
+            BB31_0327 BB32_0130 BB32_0331 BB32_0432 BB32_0517 BB32_0610 \
+            BB32_0625 BB32_0633 BB32_0720 BB32_0729 BB32_1032 BB32_1221 \
+            BB32_1324 BB32_1420 BB32_1421 BB32_1426 BB32_1427 BB32_1520 \
+            BB32_1521 BB32_1530 BB32_1622 BB32_1734 BB32_1940 BB32_2235 \
+            BB32_2927
+do
+  set -- "$@" "$LAS/$tile.laz"
+done
+python3 scripts/auckland/eave-controls.py --catalogue "$@" > "$work/clouds.json"
+node scripts/auckland/eave-controls.mjs "$work/clouds.json" "$work/sites.json"
+python3 scripts/auckland/eave-strips.py "$work/sites.json" "$work/samples.jsonl" "$@"
+python3 scripts/auckland/eave-depths.py "$work/sites.json" - "$work/samples.jsonl" "$work/fits.json" --project
+node scripts/auckland/eave-strips.mjs "$work/fits.json" "$OUTLINES" "$work/revised.js" \
+  "$work/accepted.json" "$work/earlier.mjs" "$work/grid.js" --refine
+cmp "$work/grid.js" src/auckland/architecture-drip-data.js
+cmp "$work/revised.js" src/auckland/architecture-drip-strips.js
+python3 scripts/auckland/eave-depths.py "$work/sites.json" - "$work/samples.jsonl" "$work/fits.json" --project --check "$work/accepted.json"
+python3 test/eave-strips.py
+node test/architecture-drip.mjs --mesh --complete-focus --focus "$work/accepted.json"
+node test/architecture-drip.mjs --all
+```
+
+The focused test compares the complete door and garage meshes at three
+detail levels. It also checks the original room pattern on translated
+plans, all foundations, projecting lips and collision points.

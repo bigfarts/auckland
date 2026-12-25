@@ -890,7 +890,9 @@ function surveyedResidence(b,m,group,layout,p,lines,low){
   const full=b.level<2,front=layout?.front,survey=group.sections.elevation
   if(survey)p={...p,...survey.finish,skin:group.sections.material,roomSalt:m.id}
   const capture=group.sections.capture
-  const roof=wingRoof(b,group,lines,p.roof,group.sections.material??(p.skin==='roof'?'archIron':p.skin))
+  const entry=(full||survey||capture)&&layout?stepPlan(b.region,m,layout):null
+  const skin=group.sections.material??(p.skin==='roof'?'archIron':p.skin)
+  const roof=wingRoof(b,group,lines,p.roof,skin,group.stepped&&full?entry:null)
   if(!group.stepped)roof.join(b,p.body,(...args)=>steppedReturn(b,p,low,survey?.returns,...args))
   else if(m.r[13]?.length){
     // The shaft and its rise were measured. Seat the original flashing
@@ -900,7 +902,9 @@ function surveyedResidence(b,m,group,layout,p,lines,low){
     chimney(b,m,lines,roof,p)
   }
   rooftopSolar(b,m,roof)
-  const steps=(full||survey||capture)&&layout?stepPlan(b.region,m,layout):null
+  // The measured drip can already shelter the landing. Preserve the
+  // shared walking plan and omit only a conflicting inferred hood.
+  const steps=roof.sheltered?{...entry,covered:true,canopy:false}:entry
   const g=front?b.ground(front.cx,front.cz)-low:0
   const floor=steps?.y??clamp(.327,g+.199,g+.782)
   // The upper returns between adjoining homes and the low links are
@@ -1110,7 +1114,9 @@ function drawResidence(b,m,outline,lines,low,under,roofColour,baseTrims){
     const {foot}=band
     const {rows,level}=main?stack:wingStoreys(stack,height,band)
     const facade=full&&(b.level===0||street||!!corner)
-    const parapet=profiles?.coping&&!skin.style
+    // A registered level coping also encloses a shallow measured
+    // fall. That roof drains inside the parapet, without eave trim.
+    const parapet=profiles?.coping
     const extended=parapet&&corner?.brick&&facade
     if(local?.display&&!inset&&!combined&&!upper&&(!full||main&&steps?.flights)){
       b.at(e.x,low,e.z,e.yaw,()=>displayWall(b,e,p,local.display,steps?.flights,grade,foot,height))

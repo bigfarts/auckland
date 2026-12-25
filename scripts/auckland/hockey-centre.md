@@ -100,7 +100,48 @@ respectively at U −1.07, 37.65, −17.22 and 17.34 m. Their top
 elevations are 57.881, 57.761, 52.028 and 51.761 m. Heights on the
 larger masts split into two banks, each with three rows in the photo.
 The housing dimensions, pitch, lower anchors and individual head
-counts are visual estimates. No illumination state is inferred.
+counts are visual estimates. See the
+[outer fields and evening model](turf-lights.md) for the separate
+lighting approximation.
 The lamps are exterior fixtures in the normal street-detail tiers.
 The skyline and atlas use the structural roof height. Outer pitch
 lights near the junctions are excluded from this check.
+
+## Village Green and public flights
+
+The aerial shows a broad pale forecourt, a darker green strip and
+two short flights along the path linking the pitches. The architect's
+photo shows where the higher external stair starts above the central
+forecourt. Trace these edges in the TigerTurf 2 frame. Use the
+existing concrete finish on both render paths. A 30 × 2.5 m interior
+sample of the green strip has median RGB 110/139/125, corresponding
+to mask 23/201/237 in the [pitch palette](field-turfs.md). The
+adjacent greens keep their existing finish.
+
+Laser samples in the three landing windows have medians 31.884 m
+(9 returns), 32.919 m (314) and 34.104 m (95). Fit those levels
+locally, blending back to the original terrain over 1.2–1.9 m.
+Turn the public entrance flight onto the higher landing with centre
+V −36.97 m. Visible stair and rail returns near the first two metres
+constrain its position and rake. The remainder passes beneath the
+roof. The exact tread count and door hardware are estimates. Index
+each of the three flights for walking and compare the index with
+ray hits on its actual mesh.
+
+| Flight | Laser samples | Within 15 cm | Median error | Maximum error |
+| --- | ---: | ---: | ---: | ---: |
+| Upper entrance | 32 | 29 | 5.0 cm | 1.523 m |
+| Blue side | 42 | 34 | 6.9 cm | 0.770 m |
+| Green side | 48 | 45 | 5.0 cm | 1.084 m |
+
+These are same-survey checks in fixed height bands. They retain outliers,
+including possible rail hits. The earlier upper stair at V −38.595 m
+covered 11 of the 32 upper returns. None fell within 15 cm.
+The test also samples 4,466 points over the 1 m and 2 m ground grids
+to check for buried treads and gaps beneath the two lower flights.
+
+The Cello 1 seat blocks use four rows, matching the architect's side
+view. Seat backs nearly reach the lounge sill in that photograph.
+Use the observed terrace and upper deck elevations to distribute the
+four rows between them. The intervening aisles and riser dimensions
+are visual reconstructions in the sheltered area.

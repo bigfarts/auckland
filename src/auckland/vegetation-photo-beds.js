@@ -127,6 +127,15 @@ const beds=new Map([
     ['camellia',3.867,.033,4.10,1.066,.907,[1.02,1.04,1.02]],
     ['camellia',14.117,1.255,3.18,.96,.798,[.94,.96,1.01]]
   ]}],
+  // BB32_0632. The two raised clumps each sit between neighbouring
+  // hardstands. Both require the complete garage and path registration.
+  // Scale the rounded template to mesh tops near Y 51.11 and 50.14 m.
+  [-710209554078,{yard:true,stations:[
+    ['camellia',12.11,-4.11,3.88,1.29,1.14,[.935,1.015,.96]]
+  ]}],
+  [-710209572082,{yard:true,stations:[
+    ['camellia',9.30,-4.18,2.89,.71,.71,[1.04,.99,.92]]
+  ]}],
   // BB32_0632 and the 7.5 cm vertical image. Four raised palm
   // crowns overlap the boundary while their trunks stand inside the lot.
   // The form is estimated from the radial spread of the fronds.

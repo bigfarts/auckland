@@ -5,7 +5,7 @@ Seven playing fields show two opposing sets of uprights in both the
 Use the actual crossbar centres and elevations, with the observed
 spacing between goals. Tip heights come from shadows. There is no
 evidence here for a match-day state. Leave the grass, field markings,
-pads, nets, signs and lighting schedules alone.
+pads, nets and signs alone.
 
 | OpenStreetMap way | Location | Goal separation, m | Estimated upright height, m |
 |---|---|---:|---:|
@@ -63,7 +63,7 @@ three lamp housings in each bank. Locate the feet where the
 oblique pole images and shadows meet. Keep the existing third
 [clubhouse pole](ostend-club.md) and the lower
 [tennis lighting](tennis-wire.md) distinct. The exact lamp angles
-and pole widths are estimates. The lights stay unlit.
+and pole widths are estimates. See the [evening model](turf-lights.md#evening-use).
 
 ## Replay
 

@@ -82,7 +82,7 @@ export function shopPanels(b,f,plan){
 
 // Roll-up leaves are set behind the face, with a real head, reveals
 // and steel channels on the jambs. No equipment enters the through lane.
-function shutter(b,plan,x,z,u,v,top,doors,offset){
+export function shutter(b,plan,x,z,u,v,top,doors,offset){
   along(b,plan,x,z,u,v,(w,grade)=>{
     const pitch=w/doors
     for(let j=0;j<doors;j++){
@@ -117,6 +117,21 @@ function shutter(b,plan,x,z,u,v,top,doors,offset){
       }
     }
   })
+}
+
+export function door(f,x,z,nx,nz,base){
+  const dark=0x42494a,zinc=0x9fa39f
+  const p=(u,h,d)=>[x+nz*u+nx*d,base+h,z-nx*u+nz*d]
+  const leaf=(w,a,h,d,tone)=>f.face(tone,p(-w,a,d),p(w,a,d),p(w,h,d),p(-w,h,d),25)
+  leaf(.611,0,2.281,.069,dark)
+  leaf(.533,.04,2.17,.082,0x878f8c)
+  if(f.far)return
+  leaf(.38,1.066,1.946,.094,dark)
+  f.glass(0x405565,25,1,1,p(-.334,1.12,.105),p(.334,1.12,.105),
+    p(.334,1.885,.105),p(-.334,1.885,.105),19)
+  f.line(p(-.629,2.233,.128),p(.629,2.233,.128),.107,zinc,.186)
+  for(const n of sides)f.line(p(n*.584,0,.093),p(n*.584,2.219,.093),.065,zinc,.117)
+  if(!f.coarse)f.line(p(.418,.93,.155),p(.418,1.119,.155),.052,dark)
 }
 
 export function windows(f,x,z,u,v,y,h,count){

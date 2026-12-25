@@ -537,3 +537,156 @@ walking tiers and 356 in the skyline.
 The same NZ Building Outlines, laser and aerial credits apply under
 CC BY 4.0. Derived records in architecture-port-office-plan.js are
 offered under ODbL 1.0. © OpenStreetMap contributors.
+
+## Straddle Station
+
+[NZ Building Outlines 3920703 and OSM way 531457293](https://www.openstreetmap.org/way/531457293)
+refer to the same narrow high structure. Preserve the tagged name and
+four levels. Interpret these as the four observed external landings
+on the industrial structure. The original housing model enclosed the
+vehicle entrance and placed residential floors across the bay.
+
+Use the same local axes as Shed 1 and the Auckland 2024 LiDAR tile
+BA32_3506. The Auckland urban aerial tile BA32_1000_3506, row 18,
+column 2, shows the three longitudinal rooflights, the outside stairs,
+the lower return and two compact units. The active record requires
+the whole archived row unmodified. The packed mesh requires the exact
+position hash of vertices 22–43 on the 986-vertex page and matching
+index count. The neighbouring office has a separate signature.
+
+* Across three walls, 639 returns between 3.22 and 17.04 m have
+  median offsets of 37–45 mm per face. The adopted western wall is
+  179.625 m along the local axis. The side walls run from that plane
+  to 191.901 m. The south shield continues outside with 97 supporting
+  points on a tapered face. Its top line is a conservative allowance
+  above the outermost recorded hits.
+* Only two returns cross the high open end inside its posts. Another
+  89 occur below 3 m inside the bay, as far in as about 4 m from
+  its eastern roof edge. Keep a continuous apron to the rear wall.
+  Model three closed sides, an open elevated entrance, the south
+  screen and a second low cover on its exterior. Keep the private
+  service routes unchanged. No public access is implied.
+* Four bands align at 5.56, 8.12, 10.72 and 13.33 m NZVD2016. Return
+  runs on the outside stairs trace two descending lines separated
+  by approximately 5.2 m. Hardware, treads, lower run, bracing, finish
+  and industrial lights are estimated. The little cover is mostly
+  unclassified in the laser, so require a separate stable plane and
+  the corresponding aerial trace. No generated house signs remain.
+
+```sh
+python3 scripts/auckland/straddle-station.py "$LAZ_DIR/CL2_BA32_2024_1000_3506.laz" "$WORK/straddle.json"
+node test/straddle-station.mjs "$WORK/straddle.json"
+```
+
+Reserve a fixed fifth of half-metre cells before replaying the
+fits. On the high roof the former packed block has a median absolute
+height error of 0.111 m and P95 of 0.314 m across 174 hits. Revised
+medians are below 0.016 m and P95 below 0.053 m in every mesh.
+On the 15 low cover samples, medians are below 0.015 m and P95
+below 0.100 m. These controls are from the same survey epoch.
+The test also samples the actual roof clearance, 6,344 walk positions
+and 1,107 light columns over the bay, screen and cover. Geometry
+counts are 2,778, 1,648 and 1,432 triangles on the walking tiers
+and 218 in the skyline. CC BY 4.0 credits above apply to the LINZ
+outline, elevation and aerial evidence. The derived record in
+architecture-straddle-plan.js is available under ODbL 1.0.
+© OpenStreetMap contributors.
+
+## Centra Forklifts warehouse
+
+* NZ Building Outlines 3920707 combined a gable and a low part of the
+  east service row in one six-corner plan. [OpenStreetMap way 23907260](https://www.openstreetmap.org/way/23907260) identifies the warehouse.
+  The [operator](https://centrafork.co.nz/contact/) lists a port branch.
+  Neither source establishes a sign. Retain the label in metadata.
+* Use the Shed 1 axes, Auckland 2024 LiDAR tile BA32_3506 and the
+  Auckland 2024–25 urban aerial BA32_1000_3506, 7.5 cm, zero-based
+  columns 1 and 2 of rows 17 and 18. The gable has a single ridge,
+  an absolute crest near 11.62 m and a slope of 0.2684. Three brighter
+  marks on the northern pitch have no separate raised plane. One thin
+  shadow and four high outliers suggest a small aerial, excluded from
+  the roof fit. Its type and dimensions are estimates.
+* At the gable ends, 94 and 101 vertical returns have median absolute
+  offsets of 53 and 43 mm. The two long walls are less certain. Estimate
+  their insets from the hardstand edges and the narrow pitched covers
+  below the main roof. Ground points under those two covers and one
+  west awning number 86, 76 and 34. Leave these paths open. Doors,
+  glazing, shutter, framing and finishes are inferred from industrial
+  use and cover positions. No public route through the building is
+  inferred.
+* The three much lower east planes match one tan and two white
+  rectangles in the aerial. Use class 6 for the tan roof, class 1 for
+  both white roofs. Their centres have only one, one and zero ground
+  returns. Perimeter returns suggest closed structures with varying
+  overhang. The exact uses, wall lines and doorway positions are
+  unknown. The warehouse plan records only its own wall outline. The
+  three service volumes are yard equipment on that record, with their
+  own light occlusion, obstructions and distant geometry.
+
+```sh
+python3 scripts/auckland/port-forklifts.py "$LAZ_DIR/CL2_BA32_2024_1000_3506.laz" "$WORK/forklifts.json"
+node test/port-forklifts.mjs "$WORK/forklifts.json"
+```
+
+Reserve one fifth of half-metre cells when replaying the fits. Of 78
+roof samples on the east, the original packed mesh reached just 31
+and had a median absolute height error of 4.57 m on those. All four
+revised meshes cover all 78, with medians under 15 mm and P95 under
+45 mm. Across 482 samples on the high roof, the median falls from 95
+to at most 17 mm and P95 from 215 to at most 47 mm. Ten west cover
+samples outside the high eave have medians below 15 mm. All controls
+are from the same survey. The walker checks 13,496 positions, including
+the private mapped lanes. The two light grids check 3,277 columns.
+Triangle counts are 2,296, 1,778, 1,338 and 192. The CC BY 4.0
+credits above apply. The derived record in architecture-forklifts-plan.js
+is available under ODbL 1.0. © OpenStreetMap contributors.
+
+## Workshop apron
+
+Auckland 2024–25 urban aerial BA32_1000_3506 supplies the dark seal,
+the lighter southern concrete fan, pedestrian links, zebra bars and
+bay hatching. Rectify zero-based 512 px blocks in rows 16 through 18,
+columns 0 through 2, plus column 3 in row 17. The trace uses 12 units
+per metre starting at (90, −85) on the same survey axes as Shed 1.
+A shared canvas transform carries the paint to the real ground. The
+two lower resolution surfaces omit paint, while retaining the slab
+and seal boundaries. No new roads, access classes, parked equipment
+or pedestrian routes are generated.
+
+Require all three current port office, warehouse and station records,
+the 19 parking polygons, the western zebra and ways 809867661,
+1153134760, 1153134859, 1153134861, 1153134862 and 806396613. The two
+approach diamonds and two bright crossings are distinct from the worn
+bars to the west. Pedestrian stencils use the gate figure and observed
+orientations. Keep the last diagonal stencil back from the Shed 1
+wall. The paint geometry passes 960 clearance probes against the walls,
+steps and service equipment. Wear, stencil
+details and line segments obscured by parked vehicles are estimates.
+
+The short southern crossing faces a low service room. Its northern
+stripe ends 2.15 m before the wall. Faint lines in shadow turn west
+on this landing. Immediately east, the yellow band in the orthophoto
+agrees with a raised run in the 2024 laser survey. The optional
+port-forklifts.py replay finds 50 returns between 2.72 and 3.38 m
+NZVD2016 over 11.92 m in strip 2242. The centre line slopes −0.0168
+on the local axes. The upper 26 returns fit heights from 3.11 to
+3.14 m, about 0.8 m above grade. A tapered barrier represents this
+edge. Its cross section, seams and paint finish are estimates. Test
+the route from the east doors around the short end of the barrier,
+walk the crossing in three positions and check both sides of the run.
+The yard remains private.
+
+```sh
+node test/port-markings.mjs "$WORK/workshop.json"
+python3 scripts/auckland/workshop-paint.py "$RGB_DIR/BA32_1000_3506.tiff" "$WORK/workshop.json"
+```
+
+The optional replay checks projection against the same source aerial,
+not a separate survey. All 16 bright crossing bars are lighter than
+the gaps on both sides. The 14 walking symbols have positive median
+green excess. Sample the longer line segments roughly every 25 cm.
+Within 15 cm of the projected centre line, 2,114 of 2,252 white
+samples exceed their flanks by 15 levels and 1,401 of 1,690 amber
+samples have an increase of over eight in red minus blue. The CC BY
+4.0 aerial credits above apply. The derived record in
+quay-workshop-paint.js is available under ODbL 1.0.
+© OpenStreetMap contributors.

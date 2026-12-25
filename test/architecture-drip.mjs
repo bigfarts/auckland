@@ -206,10 +206,13 @@ function compare(m,lines,mask){
     // Shrinking a return can change the usable width. All other
     // window choices should match the same span at the original wall.
     const runs=wall=>windowRuns(id,'modern',wall,null,null,false)
-    const source={...a,w:e.w}
+    // The original coordinates of translated plans are already on
+    // the edge. Build an independent reference without nested seeds.
+    const {cx,cz}=a.seedEdge??a
+    const source={cx,cz,w:e.w}
     assert.deepEqual(runs({...e,surveyEdge:a}),runs(source),'room pattern '+id)
     if(complete){
-      const origin={...a,cx:a.cx+2.3,cz:a.cz-1.2}
+      const origin={cx:a.cx+2.3,cz:a.cz-1.2}
       assert.deepEqual(runs({...e,surveyEdge:{...a,seedEdge:origin}}),runs({...origin,w:e.w}))
       for(const band of runs({...e,surveyEdge:a}))for(const win of band.windows)
         assert(Math.abs(win.t)+win.w*.5<e.w*.5,'opening at corner '+id)

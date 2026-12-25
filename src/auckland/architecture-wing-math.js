@@ -20,6 +20,29 @@ function clip(p,inside){
   return out
 }
 
+// Compare a proposed door hood against the same clipped roof faces
+// that are rendered. A corner or a valley can cross the folded edge
+// even if the eave at the door centre is high enough.
+export function landingCover(base,step,thickness){
+  if(!step||step.observed||step.flush||step.covered)return
+  const [ox,oz,c,s]=base,{e:{cx,cz,nx,nz},y,l,r,depth,room}=step
+  const u=c*(cx-ox)+s*(cz-oz),w=s*(cx-ox)-c*(cz-oz)
+  const a=c*nz-s*nx,b=c*nx+s*nz
+  const along=([x,z])=>(x-u)*a+(z-w)*b
+  const out=([x,z])=>(x-u)*b-(z-w)*a
+  // End folds span 20 cm, with a front lip beyond the landing.
+  const limit=y+Math.min(room,3.36)+thickness+.048
+  const bounds=[p=>out(p)-.012,p=>depth+.298-out(p),p=>along(p)-l+.204,p=>r+.204-along(p)]
+  return (poly,f)=>{
+    if(!poly.some(p=>plane(f,...p)<=limit))return false
+    for(const inside of bounds){
+      poly=clip(poly,inside)
+      if(!poly.length)return false
+    }
+    return poly.some(p=>plane(f,...p)<=limit)
+  }
+}
+
 // Cut the wall and the folded metal cap at the same stations. Testing
 // just the end heights loses a ridge that passes through an opening.
 export function knots(planes,A,B){

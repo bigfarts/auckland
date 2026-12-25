@@ -19,13 +19,18 @@ import {roadLayers} from '../src/auckland/paving.js'
 import {sealDistance} from '../src/auckland/road-footprint.js'
 import {clearShutter} from '../scripts/auckland/driveway-shutter.mjs'
 import {walking} from '../scripts/auckland/inner-step-walk.mjs'
+import {probeRamps} from './apron-kerb.mjs'
 
 const {world,area}=district()
 area(14600,13678,980)
 const houses=new Map([...world.houses(14600,13678,915)].map(m=>[m.id,m]))
+const south=[...world.tiles]
+area(-4495,-27384,167)
+for(const [key,sheet] of south)world.tiles.set(key,sheet)
+for(const m of world.houses(-4495,-27384,140))houses.set(m.id,m)
 const walk=walking(world)
 const gap=(x,z,p)=>Math.sqrt(nearSegment(x,z,p.ax,p.az,p.bx,p.bz))
-let flares=0,tapers=0,maxRise=0,sampled=0,panels=0,arms=0
+let flares=0,tapers=0,maxRise=0,sampled=0,panels=0,arms=0,wide=0,ramps=0
 function trace(a,c,x,z,id){
   const len=Math.hypot(a-x,c-z)
   if(len<.45)return
@@ -88,7 +93,8 @@ for(const [id,p] of aprons){
   assert(f.front.x===sides[p.front].x&&f.front.z===sides[p.front].z)
   assert(Math.abs(door.t-p.door)<.006)
   assert(Math.abs(g.t-p.garage[1])<.006&&g.w===p.garage[2])
-  assert.equal(q.paths.filter(r=>r.drive&&!r.joined).length,1)
+  const cuts=q.paths.filter(r=>r.drive&&!r.joined)
+  assert.equal(cuts.length,p.second?2:1)
   const pad=f.slab.pad
   assert(gap(g.x,g.z,pad)<pad.half-g.w*.5+.01)
   assert(gap(d.ax,d.az,pad)<pad.half)
@@ -104,7 +110,14 @@ for(const [id,p] of aprons){
     const heel=(d.bx-e.x)*e.nz-(d.bz-e.z)*e.nx
     assert(Math.abs(heel-p.mouth[0])<.001)
     assert.equal(d.kerbHalf,p.mouth[1])
-    assert(d.kerbHalf>d.half+1&&d.kerbRun<length)
+    assert(d.kerbHalf>d.half+.19&&d.kerbRun<length)
+    if(d.kerbHalf<=d.half+1){
+      // Test the actual kerb lip across the full range of flares,
+      // including the narrower single-bay approach on a bend.
+      const b=new District(world,m.x-30,m.z-30,60,0,1)
+      ramps+=probeRamps(b,cuts,cuts)
+      wide++
+    }
     const {kerbs}=roadLayers(b,3)
     assert(kerbs.some(({x,z,rings})=>rings.some((path,j)=>
       kerbOutline(b,x,z,path,!!j,[d],[]).events.some(v=>v.w>d.kerbHalf))),'Kerb '+id)
@@ -157,6 +170,25 @@ for(const [id,p] of aprons){
 
   // A stale outline, relabelled way or a verified opening takes priority.
   const [index,station,bay,width]=p.prior
+  if(p.crossStreet){
+    assert.equal(f.near.road.id,p.road)
+    assert.equal(f.street,f.near.road.name)
+    assert.equal(f.wing.driveway,p.crossStreet[0])
+    assert(Math.abs(g.nx*door.nx+g.nz*door.nz)<.08)
+    assert(world.roadAt(d.bx,d.bz,1,r=>r.id===p.crossStreet[0]))
+    assert((foot.bx-door.x)*door.nx+(foot.bz-door.z)*door.nz>2&&Math.hypot(foot.bx-d.bx,foot.bz-d.bz)>9)
+  }
+  if(p.second){
+    const mate=cuts.find(c=>c!==d)
+    assert(mate?.kerbRun>0&&mate.kerbHalf>mate.half)
+    for(const end of ['a','b']){
+      const s=end==='a'?'half':'kerbHalf'
+      const span=Math.hypot(mate[end+'x']-d[end+'x'],mate[end+'z']-d[end+'z'])
+      const overlap=mate[s]+d[s]-span
+      assert(overlap>.013&&overlap<.15,'Adjoining widths '+overlap)
+    }
+    trace(mate.ax,mate.az,mate.bx,mate.bz,id)
+  }
   if(p.side){
     assert.equal(f.near.road.id,p.side[0])
     assert.equal(f.slab.prior.road.id,p.road)
@@ -165,19 +197,27 @@ for(const [id,p] of aprons){
   }
   const provisional=()=>({...f,near:f.slab.prior??f.near,front:sides[index],door:{...door,t:station*.01,observed:undefined},
     garage:bay==null?null:{t:bay*.01,w:width*.01,inferred:true},wing:undefined,slab:undefined})
-  function replay(model,patch){
+  function replay(model,patch,region=world){
     const candidate={...provisional(),...patch}
-    slabEntry(world,model,sides,candidate)
+    slabEntry(region,model,sides,candidate)
     return !!candidate.slab
   }
   assert(replay(m))
+  if(p.crossStreet){
+    const stale=Object.create(world)
+    stale.roadAt=(x,z,d,accept,centre)=>world.roadAt(x,z,d,
+      r=>r.id!==p.crossStreet[0]&&accept(r),centre)
+    assert(!replay(m,{},stale))
+  }
   assert(!replay(m,{door:{...door,t:station*.01,observed:{}}}))
   const ring=m.r[1].slice()
   ring[0]++
   assert(!replay({...m,r:[id,ring,...m.r.slice(2)]}))
   assert(!replay(m,{near:{road:{...f.near.road,id:-1}}}))
 }
-assert.equal(aprons.length,73)
-assert.equal(flares,29)
+assert.equal(aprons.length,81)
+assert.equal(flares,37)
+assert.equal(wide,8)
+assert.equal(ramps,27)
 assert.equal(tapers,1)
-console.log({homes:aprons.length,panels,arms,flares,tapers,sampled,maxRise})
+console.log({homes:aprons.length,panels,arms,flares,tapers,wide,ramps,sampled,maxRise})

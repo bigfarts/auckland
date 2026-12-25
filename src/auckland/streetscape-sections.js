@@ -115,6 +115,23 @@ export function registerCornerWalks(id,p,walks){
   corners.set(p,sides)
 }
 
+// Store each corrected sidewalk against this decoded sheet only.
+// An empty station range leaves an unpaved berm or a mapped path.
+// Untouched segments still use their existing tagged walk and joins.
+export function registerWalkProfile(id,p,walks){
+  const sides=corners.get(p)||{}
+  for(const [side,width,gap,first,paths] of walks){
+    const base=sides[side]||plans.get(side*id)||{rows:new Map()}
+    const profile=base.profile||new Map()
+    paths.forEach((path,i)=>profile.set((first+i)*2,path))
+    sides[side]={...base,profile,half:width*.005,gap:gap*.01}
+  }
+  corners.set(p,sides)
+}
+export function walkProfile(r,side){
+  return corners.get(r.p??r.r?.[7]??r[7])?.[side]
+}
+
 // Scope gaps to this exact signed clip of the road. Both pavement
 // rasters and the walking and planting tests use the section index.
 export function registerWalkGaps(id,p,[side,...ends]){
@@ -155,7 +172,12 @@ function match(plan,p,x,z,d){
     const add=(ax,az,bx,bz,join=false)=>{
       if(Math.abs(ax-bx)+Math.abs(az-bz)>.006)lines.push({ax,az,bx,bz,half:plan.half??.845,join})
     }
-    if(plan.gaps?.has(i/2)){
+    const profile=plan.profile?.get(i)
+    if(profile){
+      for(let k=2;k<profile.length;k+=2)add(x+profile[k-2]*.05,z+profile[k-1]*.05,
+        x+profile[k]*.05,z+profile[k+1]*.05)
+      if(!profile.length)cuts.push({lo:0,hi:Math.hypot(c.x-a.x,c.z-a.z)})
+    }else if(plan.gaps?.has(i/2)){
       cuts.push({lo:0,hi:Math.hypot(c.x-a.x,c.z-a.z)})
     }else if(measured){
       const path=edge.parts[i/2-1]
@@ -183,7 +205,7 @@ function match(plan,p,x,z,d){
       if(last<length)add(px(last),pz(last),c.sx,c.sz)
     }
     const part={lines,cuts}
-    if(plan.points||measured)part.adjusted=true
+    if(plan.points||measured||profile)part.adjusted=true
     // Trim the straight walk to the tangent. The arc is stored on one
     // arm only and ends at the identical point on the other arm.
     if(plan.returns&&lines.length&&!cuts.length){

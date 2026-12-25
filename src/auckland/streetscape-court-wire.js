@@ -3,6 +3,7 @@
 import {courtWire} from './streetscape-wire-data.js'
 import {courts,courtPosition} from './streetscape-courts.js'
 import {meshSpan} from './streetscape-mesh-fence.js'
+import {sportBank} from './night-lamps-sport.js'
 import {groundAt} from './streetscape-height.js'
 
 const sites=new Map(courtWire.flatMap(s=>s.hosts.map(([id])=>[id,s])))
@@ -82,8 +83,7 @@ export function buildEnclosure(b,r,lift){
 }
 
 // The shaft foot and the off-axis head are separate observations.
-// Keep the lamps unlit. Switching times and photometry are unknown.
-function floodlight(b,y,{head:h,reach,steel}){
+function floodlight(b,y,{head:h,reach,steel,yaw}){
   const id=b.level===2?'far':'metal',zinc=0x919994
   b.pipe([0,y-.22,0],[0,h-.276,0],.112,steel,id,.067,b.level?6:9)
   b.box(0,h-.282,(reach-.529)*.5,.075,.083,reach+.65,steel,id)
@@ -93,6 +93,7 @@ function floodlight(b,y,{head:h,reach,steel}){
   }
   b.box(0,h-.168,reach,.088,.238,.086,steel,id)
   b.at(0,h,reach,0,()=>{
+    sportBank(b,y,yaw,[b.worldPoint(0,0,.113)])
     b.box(0,0,0,.735,.552,.154,zinc,id)
     if(b.level===2)return
     b.box(0,0,.075,.69,.507,.044,steel,id)

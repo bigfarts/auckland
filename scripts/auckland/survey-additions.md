@@ -580,8 +580,7 @@ BB32_1000_0633 in the same local frame. The two long sides have
 20 legible individual driveway crossings. These serve 3, 5, the odd
 numbers from 9 to 21 and 25 on Golden Avenue, and the even numbers
 from 4 to 22 on Ako Road. Keep the mapped drive at 7 Golden Avenue.
-The shared paving and parked vehicles at the Te Kura Road corner
-need a separate check.
+The paired aprons below cover the remaining three houses.
 
 For each crossing, use the two grass edges to locate the drive at the
 footpath, then follow the concrete splays separately to the kerb.
@@ -640,6 +639,84 @@ and the adjoining streets intact. The path test follows the complete
 residential loop and park walk in both directions, including the
 turns, driveways and every join between the strips.
 
+### Paired concrete aprons on Te Kura Road
+
+Continue in the same tracing frame on BB32_1000_0632. Let U increase
+towards Ako Road and V towards Te Kura Road. Near the kerb, the
+11.1 m opening at 25 Te Kura Road extends from U −35.05 to −23.97.
+Keep the parking strip and garage approach together. Their positions
+diverge on the way back to the house. The adjoining pair at 27 Te Kura
+and 26 Ako spans about 13.2 m from U −7.65 to +5.50, with an estimated
+division near U −0.2. Each crossing must independently reach the
+existing seal. Keep the pedestrian entrance of 26 Ako on Ako Road
+and put its garage on the perpendicular wall facing Te Kura Road.
+
+Trace the fence shadow on the same verticals, including the diagonal
+returns at 25 Golden and 26 Ako. Use the repeated elevated echoes
+near V 99.4 to set a height of about 1.2 m and bays of about 2.35 m
+along the west side. Near U −20.22 an opening interrupts the line
+at V 99.31. The two eastern pedestrian openings are estimates from
+the path positions at (−8.01, 99.49) and (14.91, 90.72). Model the
+compact elevated group near (15.14, 91.93) as a possible letterbox.
+The shadow and six returns around Y 48.02–48.25 m support a small
+object beside the approach. Its purpose, materials and dimensions,
+the fence finish, gate motion and exact door and shutter sizes remain
+estimates. Keep vehicle routes open.
+
+Check BB32_0632 within 1.7 m of (−16.2, 98.5) and (0.2, 98.5).
+The raised groups between the paved areas include 86 and 81 returns
+from the two strips in the first case, 38 and 33 in the second.
+Of those points 107 and 15 respectively are class 5. The narrower
+strip also has unclassified echoes and overlaps a fence shadow.
+Fit a modest rounded crown to each grass island. Use Y 51.11 m and
+50.14 m as top controls. Actual stem, spread and evergreen habit
+are estimates. The paired apron test checks the gates against their
+walks and both seasonal plateaus against the complete leaf envelope,
+including the close mesh and both walking levels.
+
+### Stepped detached houses on Kuku Avenue
+
+Four further addresses at 18, 22, 24 and 26 Kuku Avenue in Red Beach
+have completed roofs on the 2024 Auckland Part 1 point survey
+[AZ31_4941](https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_AZ31_2024_1000_4941.laz)
+and Auckland Council 75 mm urban aerial AZ31_1000_4941. The survey and
+licences above apply. The neighbouring plan at number 20 is unchanged.
+
+The `pulseProfile` controls separate the drip outlines, the estimated
+occupied walls and the contact where a low roof meets an upper room.
+Use the local axes and origins of each source row, with positive V
+towards the south at zero rotation. Estimate the axes from the common
+directions of local roof gradients. Trace the edges in the first returns
+and check each elevation change in the vertical photograph. Use the
+lines of low wall echoes and the limits of the ground echoes on each side
+to estimate the footprint. The occupied polygons cover about 423 m²
+and the combined projection of all roofs covers 606 m². Behind the
+projecting upper rooms the precise entry recesses remain uncertain.
+No first ground echo falls over 62 cm inside a wall.
+
+Use class 6 first echoes on flight line 2244. The high tier starts at
+4.68 m above the local datum. Fit each lower surface separately from
+its exposed portion between 2.05 and 4.52 m above that datum. Reserve
+all echoes in cells where the local east metre index plus three times
+the south index is a multiple of four. Use a robust fit for the common
+pitch and the ridge heights, extents and offsets on each hip group.
+An east gable on 22 and 24 accompanies a low plane falling about 7 cm
+per metre. The corner at 18 has a short lower hip and 26 has two
+distinct low projections. Split the vertical return wherever a different
+upper or lower pitch becomes visible. Extend the lower sheet underneath
+the higher roof to meet that return.
+
+The initial shape selection used the whole survey. The final fit excludes
+the reserved cells, which test height consistency within that same strip.
+The 649 reserved returns at least 65 cm inside the footprint and 5 cm
+from tier edges differ by 1.9 cm on average from the realised surface.
+All 2,695 class 6 first echoes at this wall inset, including those beside
+a height change or on vertical surfaces, differ by 6.8 cm on average.
+Compare the high eaves against the aerial with an approximate image
+shift of 28 cm west and 18 cm south per metre above grade for the
+60 cm roof tone sample. This offset only affects the sampled colour.
+Windows, doors, cladding and precise room boundaries remain estimates.
+
 ## Reproduction
 
 From the project root with the [elevation cache](inferred-groups.md#reproduction)
@@ -647,7 +724,7 @@ and viewer data present, run the following to re-fit and check the plans.
 The short test needs no external files and samples five points per house.
 For the full check install `laspy[lazrs]` and SciPy in addition to the
 grid fitter dependencies. Place `BB32_1324.laz`, `BB32_0630.laz`
-and `BB32_0632.laz` in the directory named by the last argument. The support file contains
+and `BB32_0632.laz` plus `AZ31_4941.laz` in the directory named by the last argument. The support file contains
 derived test coordinates. Keep it local.
 
 ```sh
@@ -661,9 +738,12 @@ python3 scripts/auckland/survey-support.py 11_11 screens/survey25/laser/BB32_063
 node test/survey-additions.mjs "$WORK/check.json" "$WORK/support.json"
 python3 scripts/auckland/survey-support.py 12_11 screens/survey25/laser/BB32_0632.laz "$WORK/fit.json" "$WORK/ako-support.json"
 node test/survey-additions.mjs "$WORK/check.json" "$WORK/ako-support.json"
+python3 scripts/auckland/survey-support.py -4_-23 screens/survey25/laser/AZ31_4941.laz "$WORK/fit.json" "$WORK/kuku-support.json"
+node test/survey-additions.mjs "$WORK/check.json" "$WORK/kuku-support.json"
 node test/inferred-groups.mjs
 node test/connected-aprons.mjs
 node test/ako-walk.mjs
+node test/paired-fans.mjs
 node test/boarding-approach.mjs
 node test/bus-markings.mjs
 node test/bus-stops.mjs

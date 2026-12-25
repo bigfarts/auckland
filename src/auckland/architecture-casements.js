@@ -212,6 +212,11 @@ export function groupedLight(b,p,win){
   return true
 }
 
+function timberFrame(p){
+  return p.eraStyle==='colonial'||p.eraStyle==='postwar'||p.eraStyle==='country'||
+    p.bungalow||p.eraStyle!=='ranch'&&!p.modern&&p.salt%3===0
+}
+
 // A continuous folded section carries the glass back from the outside
 // face to the same depth as a full-detail window. Taper the lining onto
 // the putty bevel. The inside and outside share all four corners, with
@@ -227,7 +232,16 @@ function sideLight(b,p,win,z,old){
   const L=x-w*.5,R=x+w*.5,A=y-h*.5,C=y+h*.5
   const left=l-breadth,right=r+breadth
   const bottom=[l,a,face],top=[l,c,face],foot=[r,a,face],head=[r,c,face]
-  const low=[L,A,z],high=[L,C,z],base=[R,A,z],peak=[R,C,z]
+  // Run the lining to a mitred bead, then bed it on the exact aperture.
+  // Its 10 mm splay lies outside the light, including on measured panes.
+  const bedding=old||timberFrame(p)?putty:seal
+  const g=.01,d=z+.015
+  const low=[L-g,A-g,d],high=[L-g,C+g,d],base=[R+g,A-g,d],peak=[R+g,C+g,d]
+  const bl=[L,A,z],tl=[L,C,z],br=[R,A,z],tr=[R,C,z]
+  b.face('paint',bedding,low,bl,tl,high,null,[.858,.469,.361,.739])
+  b.face('paint',bedding,br,base,peak,tr,null,[.469,.858,.739,.361])
+  b.face('paint',bedding,tl,tr,peak,high,null,[.375,.375,.609,.609])
+  b.face('paint',bedding,low,base,br,bl,null,[.926,.926,.539,.539])
   // Splayed returns and a darker underside beneath the head flashing.
   b.face('paint',inner,bottom,low,high,top,null,[.851,.425,.269,.748])
   b.face('paint',inner,base,foot,head,peak,null,[.425,.851,.748,.269])
@@ -245,10 +259,14 @@ function sideLight(b,p,win,z,old){
   b.face('paint',tone,bottom,S,T,foot,null,[.779,.981,.981,.779])
   b.face('paint',tone,P,Q,T,S,null,[.68,.68,.968,.968])
   b.face('paint',tone,l0,r0,Q,P,null,[.348,.348,.692,.692])
-  b.face('paint',tone,l0,P,S,bottom)
-  b.face('paint',tone,foot,T,Q,r0)
+  // The top and cheek of each horn meet at a sharp arris. A twisted
+  // quad lit both surfaces as one and split each end differently.
+  b.face('paint',tone,l0,P,S)
+  b.face('paint',tone,l0,S,bottom)
+  b.face('paint',tone,r0,foot,T)
+  b.face('paint',tone,r0,T,Q)
   recess(b,p.receiver,x,a-.06,right-left,.046,nose+.088,.562)
-  framedLight(b,p,win,z)
+  framedLight(b,p,win,z,bedding)
 }
 
 // A closed aluminium sash sits proud of the fixed lights. Fold a single
@@ -295,29 +313,32 @@ function closedLight(b,p,win,parts,s,meeting,open,z){
 // separate painted return. A flat strip behind the mullion could show
 // daylight under its edges at walking distance. At the perimeter, meet
 // the dark backing directly on the side with no glass.
-function glazingBar(b,vertical,at,s,lo,hi,z,d,frame,bedding,outer=0){
+function glazingBar(b,vertical,at,s,lo,hi,z,d,frame,bedding,outer=0,slim=false){
   const point=vertical?(x,y,v)=>[at+x,y,z+v]:(x,y,v)=>[y,at-x,z+v]
   const web=(u,v,x,y,col,tones)=>b.face('paint',col,
     point(u,lo,v),point(x,lo,y),point(x,hi,y),point(u,hi,v),null,tones)
+  // On side and rear lights one fold per edge reaches from glass to
+  // painted face. Keep a separate straight cheek on the deeper sections.
+  const root=slim?0:.001,shoulder=slim?d:.014
   if(outer<0)web(-s,-.011,-s,d,frame,[.374,.786,.881,.487])
   else{
-    web(-s-.008,.001,-s,.014,bedding,[.452,.921,.848,.388])
-    web(-s,.014,-s,d,frame,[.553,.821,.876,.561])
+    web(-s-.008,root,-s,shoulder,bedding,[.452,.921,.848,.388])
+    if(!slim)web(-s,.014,-s,d,frame,[.553,.821,.876,.561])
   }
   web(-s,d,s,d,frame,vertical?[.69,.69,.973,.973]:[.973,.69,.69,.973])
   if(outer>0)web(s,d,s,-.011,frame,[.786,.374,.487,.881])
   else{
-    web(s,d,s,.014,frame,[.821,.553,.561,.876])
-    web(s,.014,s+.008,.001,bedding,[.921,.452,.388,.848])
+    if(!slim)web(s,d,s,.014,frame,[.821,.553,.561,.876])
+    web(s,shoulder,s+.008,root,bedding,[.921,.452,.388,.848])
   }
 }
 
-function framedLight(b,p,win,z){
+function framedLight(b,p,win,z,sideBedding=null){
   const {x,y,w,h,seed,sliding,l,r,a,c}=win
   const tint=shade(pick(glass),.914+seed*.222)
   const colonial=p.eraStyle==='colonial',postwar=p.eraStyle==='postwar'
   const ranch=p.eraStyle==='ranch'
-  const wood=colonial||postwar||p.eraStyle==='country'||p.bungalow||!ranch&&!p.modern&&p.salt%3===0
+  const wood=timberFrame(p)
   const frame=p.bungalow&&p.salt%3===0?white:p.frame
   const compact=win.compact
   const sash=compact&&(p.cottage||p.period==='villa')
@@ -342,7 +363,9 @@ function framedLight(b,p,win,z){
     const u=X(t),post=t>0&&t<1
     const half=post&&win.postHalf||s
     if(compact){
-      if(post)front(b,u-half,u+half,a,c,z+.029,frame,[.872,.942,.874,.794])
+      if(!post)continue
+      if(sideBedding!=null)glazingBar(b,true,u,half,a,c,z,.029,frame,sideBedding,0,true)
+      else front(b,u-half,u+half,a,c,z+.029,frame,[.872,.942,.874,.794])
     }else glazingBar(b,true,u,half,Y(0),Y(1),z,.038,frame,wood?putty:seal,t===0?-1:t===1?1:0)
   }
   if(!compact)for(const t of [0,1]){
@@ -358,12 +381,20 @@ function framedLight(b,p,win,z){
         tint,frame,[parts[k],(low-Y(0))/h,parts[k+1],1],.127)
     }
   }
+  function crossbar(at,left,right){
+    if(!compact)return glazingBar(b,false,at,s,left,right,z,.057,frame,wood?putty:seal)
+    if(sideBedding==null)return front(b,left,right,at-s,at+s,z+.044,frame,[.748,.748,.976,.976])
+    glazingBar(b,false,at,s,left,right,z,.044,frame,sideBedding,0,true)
+    // A partial transom ends on the centre of the post. Close its proud
+    // end there without extending the division into the fixed pane.
+    if(left>l)b.face('paint',frame,[left,at-s,z+.044],[left,at+s,z+.044],
+      [left,at+s+.008,z],[left,at-s-.008,z])
+    if(right<r)b.face('paint',frame,[right,at-s,z+.044],[right,at-s-.008,z],
+      [right,at+s+.008,z],[right,at+s,z+.044])
+  }
   if(win.rails){
     const spans=win.railPanes?.map(k=>[X(parts[k]),X(parts[k+1])])??[[l,r]]
-    for(const at of win.rails)for(const [left,right] of spans){
-      if(compact)front(b,left,right,at-s,at+s,z+.044,frame,[.748,.748,.976,.976])
-      else glazingBar(b,false,at,s,left,right,z,.057,frame,wood?putty:seal)
-    }
+    for(const at of win.rails)for(const [left,right] of spans)crossbar(at,left,right)
     return
   }
   if(win.vented)return
@@ -371,12 +402,7 @@ function framedLight(b,p,win,z){
     // On a ranch picture-window the upper lights pivot independently
     // at both ends. Leave the large fixed pane in the centre unbroken.
     const spans=picture?[[l,X(parts[1])],[X(parts[2]),r]]:[[l,r]]
-    for(const [left,right] of spans){
-      if(compact){
-        if(!b.level)front(b,left,right,rail-s-.008,rail+s+.008,z+.013,wood?putty:seal)
-        front(b,left,right,rail-s,rail+s,z+.044,frame,[.748,.748,.976,.976])
-      }else glazingBar(b,false,rail,s,left,right,z,.057,frame,wood?putty:seal)
-    }
+    for(const [left,right] of spans)crossbar(rail,left,right)
     // A measured rail belongs to the two side lights only. Exclude
     // any extra divisions inferred from the broad style of the house.
     if(win.sideRail)return

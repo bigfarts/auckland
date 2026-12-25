@@ -43,7 +43,9 @@ const boostXMP=metadata('hdrgm:BaseRenditionIsHDR="False" hdrgm:GainMapMin="0" '
   'hdrgm:GainMapMax="2" hdrgm:Gamma="1" hdrgm:OffsetSDR="0.015625" hdrgm:OffsetHDR="0.015625" '+
   'hdrgm:HDRCapacityMin="0" hdrgm:HDRCapacityMax="2"')
 function baseXMP(size){
-  const row=(type,attrs='')=>'<rdf:li rdf:parseType="Resource"><Container:Item Item:Mime="image/jpeg" '+
+  // Some XMP readers treat a slash in the nested attribute as the
+  // end of the tag. XML decodes this character reference to image/jpeg.
+  const row=(type,attrs='')=>'<rdf:li rdf:parseType="Resource"><Container:Item Item:Mime="image&#47;jpeg" '+
     'Item:Semantic="'+type+'"'+attrs+'/></rdf:li>'
   return metadata('xmlns:Container="http://ns.google.com/photos/1.0/container/" '+
     'xmlns:Item="http://ns.google.com/photos/1.0/container/item/"',

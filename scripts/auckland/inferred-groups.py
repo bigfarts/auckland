@@ -359,8 +359,10 @@ def resolve(site, source, index, controls, laser=None):
         learn = inner & (bucket < 4)
         checked = inner & (bucket == 4)
         fid = site["id"] - slot * 1_000_000_000_000
-        if "pulseHips" in site or "pulsePlan" in site:
-            if "pulsePlan" in site:
+        if "pulseHips" in site or "pulsePlan" in site or "pulseProfile" in site:
+            if "pulseProfile" in site:
+                from survey_profile import solve
+            elif "pulsePlan" in site:
                 from survey_planes import solve
                 assert levels == 2
             else:

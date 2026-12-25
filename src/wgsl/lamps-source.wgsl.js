@@ -46,6 +46,9 @@ const REFLECTOR = 39.0;
 const RAIL_GUIDE = 40.0;
 const LOW_RAIL = 41.0;
 const REFLECTED_STRIP = 42.0;
+const SPORT = 43.0;
+const SPORT_LENS = 44.0;
+const PAIRED_SPORT = 45.0;
 const PORT_REACH = 4760.0;
 `
 
@@ -105,6 +108,12 @@ fn lampColour(in: Fixture) -> vec3f {
   if kind == BLUE_EDGE { return vec3f(0.041, 0.196, 1); }
   if kind == APRON { return vec3f(0.918, 0.968, 1); }
   if kind == REFLECTED_STRIP { return vec3f(1, 0.833, 0.491); }
+  // An illustrative evening session. The normal dusk fade still
+  // controls activation. No overnight sports lighting.
+  if kind == SPORT || kind == PAIRED_SPORT || kind == SPORT_LENS {
+    let session = smoothstep(15.5, 16.5, u.localHours)*(1.0 - smoothstep(21.5, 22.0, u.localHours));
+    return vec3f(0.928, 0.965, 1)*salt*session;
+  }
   ${entry ? entryColours.trim() : ''}
   if kind == CANOPY {
     let h = (u.localHours + 12.0) % 24.0 - 12.0;

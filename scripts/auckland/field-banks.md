@@ -5,7 +5,7 @@ on nine laser tiles, including lights at Ashley Park Reserve, Seddon
 Fields, Gribblehirst, Parrs Park and Tao-waka / Williams Park. The
 sources are the same Auckland 2024 classified point cloud and
 [7.5 cm 2024–25 Auckland orthophotos](https://data.linz.govt.nz/layer/121752-auckland-0075m-urban-aerial-photos-2024-2025/).
-No source images are published. The fixtures remain unlit.
+No source images are published. See the [evening model](turf-lights.md#evening-use).
 
 ## Estimation
 

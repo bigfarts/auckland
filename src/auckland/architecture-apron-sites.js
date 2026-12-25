@@ -56,6 +56,36 @@ const hikuawa=[
 const registered=(road,lane,entries)=>entries.map(([id,p])=>[id,{road,lane,...p}])
 export const aprons=[
   ...hikuawa,
+  // Kuku Avenue, Red Beach. AZ31_1000_4941, measured private paving,
+  // public flares and entry turns. Door and shutter sizes are estimates.
+  ...registered(584509158,863069515,[
+    [-702157867390,{
+      stamp:1891679939,prior:[8,111],front:1,door:-2.51,garage:[9,-.65,4.8],
+      side:[725707432,1234389610],open:true,
+      pad:[3.08,7.03,2.53],crossing:[3.32,6.87,11.77,2.17],
+      mouth:[3.21,2.70],link:[9.12,6.61],turn:[5.16,6.61]
+    }],
+    [-1530482227,{
+      stamp:1961934539,prior:[1,117],front:1,door:-2.18,garage:[13,.29,4.39],
+      open:true,pad:[3.73,5.58,2.89],crossing:[4.07,5.39,9.52,2.32],
+      mouth:[4.02,3.10],link:[6.7,3.33],turn:[5.96,3.33]
+    }],
+    [-702157856623,{
+      stamp:1320728384,prior:[5,124,-133,265],front:7,door:0,garage:[5,-.1,4.8],
+      open:true,pad:[2.98,7.34,2.48],crossing:[3.08,7.1,13.24,2.37],
+      mouth:[3.12,3.08],link:[7.18,3.92],turn:[5.04,3.92]
+    }],
+    [-702157851838,{
+      stamp:3721305715,prior:[5,110],front:7,door:0,garage:[5,-.1,4.8],
+      open:true,pad:[3.03,9.79,2.64],crossing:[5.06,9.43,15.57,2.25],
+      mouth:[8.25,3.04],link:[7.12,3.93],turn:[5.08,3.93]
+    }],
+    [-702157850655,{
+      stamp:3827316331,prior:[4,0],front:6,door:0,garage:[4,0,2.68],
+      open:true,pad:[1.96,6.78,1.4],crossing:[1.96,6.5,12.7,1.32],
+      mouth:[1.83,1.98],link:[5.34,1.01],turn:[3.11,1.01]
+    }]
+  ]),
   ...registered(729397082,2295520655,[
     [-709709402840,{
       stamp:3990892791,prior:[0,0],front:0,door:1.27,garage:[2,0,2.52],
@@ -343,7 +373,10 @@ export const aprons=[
     [-710209537275,{
       stamp:3540906784,prior:[10,120],front:0,door:-1.66,garage:[10,-0.32,4.77],
       pad:[3.35,6.28,3.21],crossing:[2.6,5.92,11.95,1.88],mouth:[2.61,3.4],
-      extension:[8.22,3.01,5.31,2.08],link:[5.99,4.7],open:true
+      extension:[8.22,3.01,5.31,2.08],link:[5.99,4.7],
+      edge:{kind:'steel',height:1.16,col:0x363536,runs:[
+        [14.81,4.94,18.19,1.69,2],[18.19,1.69,18.23,-9.51,5]
+      ]}
     }],
   ]),
   ...registered(541165354,3080948165,[
@@ -397,5 +430,37 @@ export const aprons=[
       pad:[2.005,7.31,3.755],crossing:[2.41,6.95,12.61,1.76],mouth:[2.23,3.31],
       extension:[7.06,4.54,6.84,1.47],link:[5.73,5.07],open:true
     }],
+  ]),
+  // Broad crossings beside the park. The two eastern aprons meet
+  // along the dropped kerb. Keep the corner entrance on its own road.
+  ...registered(541165356,861413590,[
+    [-710209554078,{
+      stamp:1474396748,prior:[0,-120,150,265],front:2,door:-.98,garage:[0,-.12,4.9],
+      pad:[3.19,5.91,2.96],crossing:[1.49,5.57,13.11,2.75],mouth:[1.57,2.96],
+      second:[[-3.395,5.57,13.11,2.20],[-3.94,2.63]],
+      edge:{kind:'timber',height:1.21,col:0x79756b,swing:[1,2],runs:[
+        [-1.39,5.18,.29,5.07,1],[5.97,4.91,7.47,4.96,1],[8.92,4.99,10.93,5.03,1]
+      ]}
+    }],
+    [-710209572082,{
+      stamp:2277786370,prior:[2,111,-191,265],front:2,door:-2.57,garage:[2,.75,4.8],
+      pad:[4.08,5.84,4.30],crossing:[5.79,6.97,13.23,3.02],mouth:[5.17,3.8],
+      extension:[-2.60,1.37,5.65,2.44],
+      edge:{kind:'steel',height:1.17,col:0x352e29,swing:[0,1],runs:[
+        [-6.34,5.02,.33,5.07,3],[1.77,5.09,2.66,5.10,1]
+      ]}
+    }]
+  ]),
+  ...registered(541165354,3080948165,[
+    [-710209588885,{
+      stamp:3878220752,prior:[3,-280],front:3,door:-2.97,garage:[0,-.38,4.60],
+      crossStreet:[541165356,861413590],
+      pad:[2.76,6.06,2.84],crossing:[.81,7.06,13.35,2.42],mouth:[1.27,2.90],
+      extension:[7.4,1.68,5.24,2],
+      edge:{kind:'steel',height:1.16,col:0x353534,swing:[2,3],box:[13.9,-2.11,48.09],runs:[
+        [4.66,5.30,9.56,5.34,2],[9.56,5.34,13.57,1.50,2],
+        [13.57,1.50,13.68,-2.59,2],[13.69,-4.05,13.85,-14.89,5]
+      ]}
+    }]
   ]),
 ]

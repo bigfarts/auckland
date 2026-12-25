@@ -36,7 +36,7 @@ const panels=[
 ]
 
 const cache=new WeakMap()
-function active(s){
+export function hockeySurround(s){
   if(s?.j!==-11||s.i!==-4&&s.i!==-3||!s.a)return false
   if(cache.has(s))return cache.get(s)
   const stamps=new Set()
@@ -50,7 +50,7 @@ function active(s){
 }
 
 export function hockeyPanels(s,path){
-  if(!active(s))return
+  if(!hockeySurround(s))return
   const offset=s.i===-3?12000:0
   return panels.find(([q])=>q.length===path.length&&
     q.every((v,i)=>v===path[i]+(i%2?0:offset)))
@@ -61,14 +61,14 @@ export function hockeyPanels(s,path){
 // both passes so the lower resolution route mask leaves the turf alone.
 export function hockeyPaths(g,tone,b,pad=0,s=null){
   if(s){
-    if(!active(s))return
+    if(!hockeySurround(s))return
   }else{
     const r=b.size*.5+pad
     if(Math.abs(b.cx+3677)>r+106||Math.abs(b.cz+12400)>r+136)return
   }
   for(const {pitch,loop} of surrounds){
     const [,x,z,c,d,l,w,,[left,right,top,bottom]]=pitch
-    if(s?s.i===-3&&pitch!==surrounds[3].pitch:!active(b.region.at(x,z)))continue
+    if(s?s.i===-3&&pitch!==surrounds[3].pitch:!hockeySurround(b.region.at(x,z)))continue
     g.save()
     g.transform(c,d,-d,c,x-(s?.x??0),z-(s?.z??0))
     g.fillStyle=tone

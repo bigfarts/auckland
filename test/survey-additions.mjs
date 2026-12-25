@@ -94,6 +94,52 @@ function checkLip(b,survey){
   }
 }
 
+
+function checkProfile(b,survey,bands){
+  const {base:[ox,oz,c,d],joints,roofs}=survey.sections
+  const high=bands[0].walls,low=bands.slice(1).flatMap(q=>q.walls)
+  const inside=(rows,x,v)=>rows.some(([l,t,r,z])=>l<=x&&x<=r&&t<=v&&v<=z)
+  // Cast horizontal rays into the built geometry in each local
+  // direction. Vertical probes alone miss a reflected step wall.
+  const probes=new Map()
+  function projection(side){
+    if(probes.has(side))return probes.get(side)
+    const batches=new Map()
+    for(const [key,g] of b.batches){
+      const p=Array(g.p.length)
+      for(let i=0;i<p.length;i+=3){
+        const a=b.ox+g.p[i]-ox,h=b.oz+g.p[i+2]-oz
+        const x=c*a+d*h,z=d*a-c*h
+        p[i]=side?x:z
+        p[i+1]=side?z:x
+        p[i+2]=g.p[i+1]-survey.r[2]*.1
+      }
+      batches.set(key,{...g,p})
+    }
+    const sample=districtHeights([{batches,ox:0,oz:0}])
+    probes.set(side,sample)
+    return sample
+  }
+  for(const [upper,lower,x,z,u,w] of joints){
+    const length=Math.hypot(u-x,w-z)
+    assert(length>0&&(u===x||w===z))
+    const dx=(w-z)/length*.012,dz=(x-u)/length*.012
+    for(const t of [.13,.53,.91]){
+      const a=x+(u-x)*t,h=z+(w-z)*t
+      assert(inside(high,a-dx,-h+dz)&&inside(low,a+dx,-h-dz),'Unsupported joint '+survey.id)
+      const height=k=>Math.min(...roofs[k][1].map(([y,p,q])=>y+p*a+q*h))
+      const top=height(upper),foot=height(lower)
+      assert(top>foot+.60)
+      const side=z===w,probe=projection(side)
+      for(const y of [foot+.19,top-.18]){
+        let delta=Infinity
+        probe(side?a:h,y,(_,depth)=>delta=Math.min(delta,Math.abs(depth-(side?h:a))))
+        assert(delta<.16,'Open step '+[survey.id,b.level,a,h,y,delta])
+      }
+    }
+  }
+}
+
 for(const [key,page] of Object.entries(surveyAdditions)){
   const [i,j]=key.split('_').map(Number)
   const sheet=raw('sheets',key),roof=raw('roofs',key)
@@ -153,13 +199,28 @@ for(const [key,page] of Object.entries(surveyAdditions)){
     assert.equal(Math.round(edgeDistance(ring,a[0],a[1])*100),control.guard[4])
     const samples=full?full[id]:control.checks
     if(full)assert.deepEqual(control.checks,control.checks.map((_,k)=>samples[Math.round(k*(samples.length-1)/4)]))
-    if(control.lowerWing||control.pulseHips||control.pulsePlan){
+    if(control.lowerWing||control.pulseHips||control.pulsePlan||control.pulseProfile){
       const survey=storeySurvey(r)
       assert(survey?.stepped)
       assert.deepEqual(storeySurvey(span.r)?.sections,survey.sections)
       assert.deepEqual(storeySurvey(bare.b.find(q=>q[0]===id))?.sections,survey.sections)
       assert.equal(survey.edge.length,ring.length/2)
-      if(control.pulsePlan){
+      if(control.pulseProfile){
+        const {roofs,joints,levels}=survey.sections
+        const {bands}=control.pulseProfile
+        assert.equal(levels,2)
+        let index=0,high
+        for(const b of bands){
+          for(const [l,t,r,z] of b.drips)for(let j=0;j<(b.ridges?.length??1);j++){
+            assert.deepEqual(roofs[index][0],[l,r,-z,-t])
+            assert.equal(roofs[index][1].length,b.plane?1:4)
+            index++
+          }
+          high??=index
+        }
+        assert.equal(roofs.length,index)
+        assert(joints.length&&joints.every(([a,b])=>a<high&&b>=high&&b<index))
+      }else if(control.pulsePlan){
         const {ridges,divide,drips,source}=control.pulsePlan
         const {roofs,joints,levels}=survey.sections
         assert.notEqual(source[1],source[2])
@@ -195,7 +256,8 @@ for(const [key,page] of Object.entries(surveyAdditions)){
       if(control.lowerWing)assert(samples.some(q=>q[2]-r[2]*.1>5.12)&&samples.some(q=>q[2]-r[2]*.1<4.54))
     }
     const surface=openingHeight(m,edges(corners(ring,s)))
-    const traced=control.pulsePlan??control.pulseHips??(control.lowerWing?.drips&&control.lowerWing)
+    const traced=control.pulseProfile?{drips:control.pulseProfile.bands.flatMap(b=>b.drips)}:
+      control.pulsePlan??control.pulseHips??(control.lowerWing?.drips&&control.lowerWing)
     const drip=traced?coverProbes(m,traced):[]
     if(control.lowerWing?.drips){
       const survey=storeySurvey(r)
@@ -207,9 +269,9 @@ for(const [key,page] of Object.entries(surveyAdditions)){
       }
       assert(drip.some(([,,h])=>h-r[2]*.1<4)&&drip.some(([,,h])=>h-r[2]*.1>5))
     }
-    if(control.pulseHips||control.pulsePlan){
+    if(control.pulseHips||control.pulsePlan||control.pulseProfile){
       const errors=samples.map(([u,v,h])=>Math.abs(h-r[2]*.1-surface(s.x+u,s.z+v)))
-      assert(errors.reduce((t,v)=>t+v,0)/samples.length<(full&&control.pulsePlan ? .09 : .12))
+      assert(errors.reduce((t,v)=>t+v,0)/samples.length<(full&&(control.pulsePlan||control.pulseProfile) ? .09 : .12))
     }
     if(control.ridgeSegments){
       const axes=control.ridgeSegments.map(q=>q[0])
@@ -230,7 +292,7 @@ for(const [key,page] of Object.entries(surveyAdditions)){
         assert(within(ring,u,v,.1))
         error+=Math.abs(h-r[2]*.1-surface(s.x+u,s.z+v))
       }
-      assert(error/pulses.length<(control.pulseHips ? .10 : control.ridgeSegments ? .16 : .34),'Roof height error '+id)
+      assert(error/pulses.length<(control.pulseHips||control.pulseProfile ? .10 : control.ridgeSegments ? .16 : .34),'Roof height error '+id)
       laser.points+=pulses.length
       laser.error+=error
       laser.count++
@@ -277,6 +339,7 @@ for(const [key,page] of Object.entries(surveyAdditions)){
       const lip=control.lowerWing?.drips&&level<2?checkLip(b,storeySurvey(r)):null
       homes(b)
       lip?.()
+      if(control.pulseProfile)checkProfile(b,storeySurvey(r),control.pulseProfile.bands)
       compare(districtHeights([b]),level)
       if(level)continue
       const f=frontage(b,m)

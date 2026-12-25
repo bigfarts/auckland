@@ -79,19 +79,19 @@ function lounge(f){
   }
   // Recessed entrance on the green. Return the red steel fascia
   // onto the upper glazing, with a dark framed pair of doors below.
-  f.box(-18.61,deck-.078,-39.296,2.79,2.773,4.367,claret)
-  f.glass(0x354448,0,2,1,[-20.014,deck,-39.68],[-20.014,deck,-37.53],
-    [-20.014,39.07,-37.53],[-20.014,39.07,-39.68])
+  f.box(-18.61,deck-.078,-37.508,2.79,3.053,4.19,claret)
+  f.glass(0x354448,0,2,1,[-20.014,deck,-38.05],[-20.014,deck,-35.89],
+    [-20.014,39.07,-35.89],[-20.014,39.07,-38.05])
   if(!f.coarse){
-    for(const v of [-39.69,-38.605,-37.52])f.box(-20.04,deck,v,.108,2.365,.071,graphite)
-    for(const v of [-38.717,-38.495])f.box(-20.132,deck+.943,v,.056,.463,.029,aluminium)
+    for(const v of [-38.059,-36.97,-35.881])f.box(-20.04,deck,v,.108,2.365,.071,graphite)
+    for(const v of [-37.082,-36.858])f.box(-20.132,deck+.943,v,.056,.463,.029,aluminium)
   }
 }
 
 function supports(b,f){
   // Raking outside legs at the short ends. The bases and the
   // ordinary columns are the ground obstacles, not the roof edge.
-  for(const [u,v,x,w]of [[-22.04,-50.65,-24.82,-51.73],[-25.18,-35.55,-27.55,-34.12],
+  for(const [u,v,x,w]of [[-22.04,-50.65,-24.82,-51.73],[-25.18,-34.71,-27.55,-34.12],
     [51.94,-50.42,55.33,-52.79],[47.89,-35.26,50.32,-33.31]]){
     f.line([u,31.03,v],[x,hockeyRoof(x,w)-.799,w],.336,graphite)
     const foot=u+(x-u)*.26,outer=v+(w-v)*.26

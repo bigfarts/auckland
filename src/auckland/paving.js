@@ -1,3 +1,4 @@
+import {hockeyApron} from './architecture-hockey-apron.js'
 import {hockeyPaths} from './streetscape-hockey-paths.js'
 import {teamPaving} from './streetscape-team-areas.js'
 import {domainPaint} from './streetscape-domain-apron.js'
@@ -33,6 +34,7 @@ import {pakurangaSeal} from './terrain-pakuranga.js'
 import {atPort,apronVertex,paintApron,openChannel,sealedAsphalt} from './quay-profile.js'
 import {yardAisle,yardBays} from './quay-yard-paint.js'
 import {sealedCircuit,cementCircuit} from './quay-terminal-paint.js'
+import {workshopPaint} from './quay-workshop-paint.js'
 import {meshVertex,groundStep,groundAt} from './streetscape-height.js'
 import {retain,cutSampler} from './streetscape-cut.js'
 import {naturalCover} from './vegetation-floor.js'
@@ -334,6 +336,7 @@ export function raster(b,size,groundHeight=null){
   domainPaint(g,deck,b,pad)
   teamPaving(g,deck,b,pad)
   hockeyPaths(g,deck.concrete,b,pad)
+  hockeyApron(g,deck.concrete,b,pad)
   sportPaving(g,b,pad)
   if(b.level<2)stationBed(g,b,PATH)
   trackMask(g,b)
@@ -553,6 +556,7 @@ export function raster(b,size,groundHeight=null){
   if(port){
     cementCircuit(g,b)
     yardBays(g,b)
+    workshopPaint(g,b)
     openChannel(g)
   }
   const pixels=g.getImageData(0,0,size,size).data

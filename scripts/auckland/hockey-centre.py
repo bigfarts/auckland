@@ -33,6 +33,50 @@ def section(u, v, y, take):
     return fit.x
 
 
+def verify_stairs(data, u, v, y):
+    upper = (u > -28.43) & (u < -23.964) & (abs(v + 36.97) < 1.302) & (y > 34.09) & (y < 36.72)
+    lower = (u > -35.6) & (u < -33.2)
+    middle = lower & (v > -50.02) & (v < -48.16) & (y > 31.83) & (y < 33.16)
+    west = lower & (v > -40.14) & (v < -38.10) & (y > 32.85) & (y < 34.31)
+    # Compare every hit in the fixed band to its indexed tread. Include
+    # the rail returns. The first provisional stair went across the bank
+    # before the uncovered strip of low returns located its western side.
+    previous = upper & (abs(v + 38.595) < 1.205)
+    step = 33.36 + np.ceil((u[previous] + 28.43) / (28.43 - 22.45) * 19) * (36.72 - 33.36) / 19
+    print("prior estimate", int(previous.sum()), score(abs(step - y[previous])))
+    points = []
+    for mask, h, x in zip((upper, middle, west), data["stairs"], (u + 28.43, v + 50.02, v + 40.14)):
+        t = np.reshape(h["steps"], (-1, 2))
+        pred = t[np.searchsorted(t[:, 0], x[mask]), 1]
+        err = abs(pred - y[mask])
+        print("stairs", score(err), "maximum", round(float(max(err)), 3))
+        assert len(err) >= 30 and np.median(err) < 0.09 and np.mean(err < 0.15) > 0.7
+        prev = 0
+        for end, level in t:
+            along = (prev + end) * 0.5
+            for across in (-0.81, 0, 0.81):
+                points.append(
+                    (
+                        h["x"] + h["tx"] * along + h["tz"] * across,
+                        h["z"] + h["tz"] * along - h["tx"] * across,
+                        level,
+                    )
+                )
+            prev = end
+    faces = np.reshape(data["walk"], (-1, 3, 3))
+    use = (np.ptp(faces[:, :, 1], axis=1) < 0.003) & (faces[:, 0, 1] < 36.73) & (faces[:, 0, 1] > 32)
+    closest = surface.rendered(faces[use], [0, 0, 0], *np.asarray(points).T)[1]
+    assert np.max(closest) < 0.001
+    for l, r, d, e, level in [
+        (-35.6, -34.2, -50.8, -50.1, 31.91),
+        (-35.1, -30.15, -47.6, -40.3, 32.93),
+        (-35.2, -29.1, -37.71, -35.75, 34.09),
+    ]:
+        take = (u > l) & (u < r) & (v > d) & (v < e) & (y < 35.2)
+        print("plaza", int(take.sum()), np.quantile(y[take], [0.1, 0.5, 0.9]).round(3))
+        assert take.sum() >= 8 and abs(np.median(y[take]) - level) < 0.04
+
+
 def check(args):
     data = json.loads(check_output(["node", "test/hockey-centre.mjs", "--surfaces"]))
     axis = data["axis"]
@@ -45,6 +89,7 @@ def check(args):
     x, z, y, k = scan.cloud(args.laser / "BA31_2043.laz", [sh.Point(at(12.7, -42.9)).buffer(52)])
     u = (x - X) * c + (z - Z) * s
     v = (z - Z) * c - (x - X) * s
+    verify_stairs(data, u, v, y)
     for a, b, top in data["mastSites"]:
         inside = (abs(u - a) < 2) & (abs(v - b) < 0.98) & (y > 44.7)
         assert inside.sum() >= 25 and abs(y[inside].max() - top) < 0.11
@@ -114,6 +159,12 @@ def check(args):
             else:
                 assert np.mean(test < 0.15) < 0.1
     native = photo.source.Native(args.native, download=False)
+    strip = import_module("field-turfs")
+    U, V = np.mgrid[-66:-36:0.08, -43.1:-40.6:0.08]
+    rgb = photo.pixels(native, at(U, V))
+    q = np.median(rgb.reshape(-1, 3), axis=0)
+    print("green strip", q, strip.ink(q))
+    assert list(strip.ink(q)) == [23, 201, 237]
     for a, b, d, e in [
         (-23, -9, -49, -36),
         (9, 29, -51, -35),

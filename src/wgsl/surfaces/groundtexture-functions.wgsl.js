@@ -168,6 +168,8 @@ fn stripeCorrection(uv: vec2f, du: vec2f, dv: vec2f, blue: f32, softness: f32) -
     return trust * (filled - roadInk(blue, softness));
 }
 
+var<private> syntheticTurf: bool;
+
 fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
     let groundDx = dpdx(xz);
     let groundDy = dpdy(xz);
@@ -558,6 +560,7 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
             var paving = 0f;
             var rgb: vec3f;
             if (field) {
+                syntheticTurf = true;
                 // B235–240. Encode luma and two opponent colours.
                 // The transform is affine so filtered blue, red, green
                 // and white all interpolate without crossing a palette.

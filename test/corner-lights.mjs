@@ -14,6 +14,8 @@ import {frontage} from '../src/auckland/architecture-front.js'
 import {stepPlan,stoopHeight} from '../src/auckland/architecture-steps.js'
 import {residence} from '../src/auckland/architecture-residence.js'
 import {cornerRows,cornerFace,cornerEntry} from '../src/auckland/architecture-corner-rows.js'
+import {entranceModel} from '../src/auckland/architecture-entry-facets.js'
+import {sampledTones} from '../src/auckland/architecture-street-cladding.js'
 import {cornerOpenings} from '../src/auckland/architecture-corner-lights.js'
 import {withSeed} from '../src/mesh.js'
 import {hash} from '../src/auckland/world.js'
@@ -145,6 +147,19 @@ for(const id of [3746487,3746508]){
     r[index]=value
     assert(!cornerRows({...m,r}))
   }
+  if(id===3746508){
+    // The new shallow roof must keep both the earlier entrance survey
+    // and the photographed wall tone. A changed plane loses the fit.
+    const source=entranceModel(m)
+    assert.notEqual(source.r,m.r)
+    assert.equal(cornerRows(source),profile)
+    assert.equal(sampledTones(m)?.[0].tone,9732189)
+    const r=m.r.slice()
+    r[12]=m.r[12].slice()
+    r[12][3]++
+    assert(!cornerRows({...m,r}))
+    assert(!sampledTones({...m,r}))
+  }
   approach(m)
   const outline=corners(m.r[1],m.s),lines=edges(outline)
   for(const level of [0,1,2]){
@@ -166,6 +181,19 @@ for(const id of [3746487,3746508]){
       lights(b,m,e,coat.observedWindows)
       bond(b,m,e)
       if(coat.observedWindows.recess)soffit(b,m,e,coat.observedWindows.recess)
+    }
+    if(profile.coping){
+      // Every roof vertex stays on the fitted plane below the coping.
+      const {p}=b.batches.get('archIron')
+      const x0=Math.min(...outline.map(q=>q[0])),z0=Math.min(...outline.map(q=>q[1]))
+      let lo=Infinity,hi=-Infinity
+      for(let k=0;k<p.length;k+=3){
+        const x=p[k]+b.ox-x0,z=p[k+2]+b.oz-z0,h=p[k+1]-m.r[2]*.1
+        assert(Math.abs(h-(6.5818-.0487*x-.0182*z))<.001)
+        lo=Math.min(lo,h)
+        hi=Math.max(hi,h)
+      }
+      assert(hi-lo>.61&&hi<profile.coping-.19)
     }
     let top=-Infinity
     for(const part of b.finish().parts){

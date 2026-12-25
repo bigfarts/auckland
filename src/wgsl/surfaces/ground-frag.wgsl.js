@@ -726,6 +726,11 @@ ${Shading.safeNormalLawn}
 ${Shading.eyeDirection}
 ${Shading.dotNVmsBlock}
 ${Shading.directionalSun}
+    // A sports beam estimates the albedo from the existing scene.
+    // Split off the directional occlusion when the cool moon is up,
+    // preserving the actual moon shadow in the base RGB.
+    let lunarTurf = syntheticTurf && scene.solarFlux.z > 1.08f * scene.solarFlux.x && shadowFactor < 1f;
+    if (lunarTurf) { directLight.color = directionalLight.color; }
     RE_Direct_Physical(directLight, geometryNormal, geometryViewDir, material, &reflectedLight);
 ${Shading.physicalSky}
 ${Shading.localIrradianceRoad}
@@ -733,6 +738,13 @@ ${Shading.distanceFade}
     let totalDiffuse = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
     let totalSpecular = reflectedLight.directSpecular + reflectedLight.indirectSpecular;
     var outgoingLight = totalDiffuse + totalSpecular + totalEmissiveRadiance;
+    var occlusion = 0f;
+    if (lunarTurf) {
+        let lost = (reflectedLight.directDiffuse + reflectedLight.directSpecular) * (1f - shadowFactor);
+        let luma = vec3f(0.213f, 0.715f, 0.072f);
+        occlusion = dot(lost, luma) / max(0.0001f, dot(outgoingLight, luma));
+        outgoingLight -= lost;
+    }
     outgoingLight = max(vec3f(0f), outgoingLight - reflectedLight.indirectDiffuse * max(0.763f * stemShade,
             0.928f * shelter));
     let range = length(fragmentIn.vViewPosition);
@@ -768,6 +780,10 @@ ${Shading.distanceFade}
     } else {
         if (max(hardstand, constructed) > 0.5f) {
             fragmentColor.w = 0.375f;
+            // Stay in the existing slab class, including in RGBA8.
+            if (lunarTurf) {
+                fragmentColor.w = 96f / 255f + clamp(occlusion, 0f, 0.78f) / 68f;
+            }
         }
     }
     fragmentColor = linearToOutputTexel(fragmentColor);
@@ -826,6 +842,11 @@ ${Shading.safeNormalLawn}
 ${Shading.eyeDirection}
 ${Shading.dotNVmsBlock}
 ${Shading.directionalSun}
+    // A sports beam estimates the albedo from the existing scene.
+    // Split off the directional occlusion when the cool moon is up,
+    // preserving the actual moon shadow in the base RGB.
+    let lunarTurf = syntheticTurf && scene.solarFlux.z > 1.08f * scene.solarFlux.x && shadowFactor < 1f;
+    if (lunarTurf) { directLight.color = directionalLight.color; }
     RE_Direct_Physical(directLight, geometryNormal, geometryViewDir, material, &reflectedLight);
 ${Shading.physicalSky}
 ${Shading.localIrradianceRoad}
@@ -833,6 +854,13 @@ ${Shading.distanceFade}
     let totalDiffuse = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
     let totalSpecular = reflectedLight.directSpecular + reflectedLight.indirectSpecular;
     var outgoingLight = totalDiffuse + totalSpecular + totalEmissiveRadiance;
+    var occlusion = 0f;
+    if (lunarTurf) {
+        let lost = (reflectedLight.directDiffuse + reflectedLight.directSpecular) * (1f - shadowFactor);
+        let luma = vec3f(0.213f, 0.715f, 0.072f);
+        occlusion = dot(lost, luma) / max(0.0001f, dot(outgoingLight, luma));
+        outgoingLight -= lost;
+    }
     outgoingLight = max(vec3f(0f), outgoingLight - reflectedLight.indirectDiffuse * max(0.763f * stemShade,
             0.928f * shelter));
     let range = length(fragmentIn.vViewPosition);
@@ -869,6 +897,10 @@ ${Shading.distanceFade}
     } else {
         if (max(hardstand, constructed) > 0.5f) {
             fragmentColor.w = 0.375f;
+            // Stay in the existing slab class, including in RGBA8.
+            if (lunarTurf) {
+                fragmentColor.w = 96f / 255f + clamp(occlusion, 0f, 0.78f) / 68f;
+            }
         }
     }
     fragmentColor = linearToOutputTexel(fragmentColor);

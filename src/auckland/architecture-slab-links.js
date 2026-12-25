@@ -112,7 +112,9 @@ export function slabEntry(world,m,lines,f){
     const [old,door,garage,width]=p.prior
     if(lines[old]!==f.front||Math.round(f.door.t*100)!==door||f.door.observed||
       measuredSides(m)||registeredElevation(m.r)||!front||!e||
-      e.nx*front.nx+e.nz*front.nz<.99||!!f.garage!==(garage!=null))return
+      !!f.garage!==(garage!=null))return
+    const dot=e.nx*front.nx+e.nz*front.nz
+    if(p.crossStreet?Math.abs(dot)>.08||front!==f.front||p.side:dot<.99)return
     if(f.garage&&(!f.garage.inferred||Math.round(f.garage.t*100)!==garage||
       Math.round(f.garage.w*100)!==width))return
   }else if(front!==f.front){
@@ -135,6 +137,10 @@ export function slabEntry(world,m,lines,f){
   const pad=slab(world,m.id,e,s,0,end,half,true)
   const crossing=slab(world,m.id,e,...p.crossing,false,p.mouth)
   if(!pad||!crossing||world.roadAt(pad.ax,pad.az,end,r=>r.k===21,true))return
+  // A second crossing can meet the same street along a broad apron.
+  // Both halves must independently reach the seal and clear the walk.
+  const second=p.second&&slab(world,m.id,e,...p.second[0],false,p.second[1])
+  if(p.second&&!second)return
   if(p.taper){
     // Clip the private pad to the lawn boundary on a diagonal drive.
     // Its narrow end must overlap both corners of the vehicle throat.
@@ -158,34 +164,59 @@ export function slabEntry(world,m,lines,f){
   // address, but align the kerb, footway and boundary to the confirmed
   // crossing. Both signed roads must still exist and face the approach.
   const prior=p.side?f.near:null
-  if(prior){
-    const [id,stamp]=p.side
+  if(prior||p.crossStreet){
+    const [id,stamp]=p.side??p.crossStreet
     const near=world.roadAt(e.cx,e.cz,23,r=>r.id===id&&laneStamp(r.r)===stamp,true)
     if(!near||(near.x-e.cx)*e.nx+(near.z-e.cz)*e.nz<near.road.half+1.5||
       Math.abs(near.road.tx*e.nx+near.road.tz*e.nz)>.295)return
-    const {road,x,z,side}=near
-    const d=Math.sign(side)*road.half
-    f.kerb={x:x+d*road.tz,z:z-d*road.tx}
-    f.near=near
+    if(prior){
+      const {road,x,z,side}=near
+      const d=Math.sign(side)*road.half
+      f.kerb={x:x+d*road.tz,z:z-d*road.tx}
+      f.near=near
+    }else{
+      // With a perpendicular garage retain the entrance, name and
+      // kerb of the original frontage. Only the car uses this road.
+      if(id===p.road||!world.roadAt(crossing.bx,crossing.bz,1,r=>r.r===near.road.r))return
+    }
   }
   if(wing!==fit){
-    if(p.prior)wing.driveway=f.near.road.id
+    if(p.prior)wing.driveway=p.crossStreet?.[0]??f.near.road.id
     f.wing=wing
   }
   const post=p.post&&point(e,...p.post)
-  Object.assign(f,fit,{slab:{pad,crossing,link,post,extension,prior,turn,open:p.open}})
+  Object.assign(f,fit,{slab:{pad,crossing,second,link,post,extension,prior,turn,open:p.open,edge:p.edge}})
+}
+
+// Keep the yard and planting controls in the garage frame even
+// when the pedestrian walk and letterbox face another street.
+function apronEdge(f,profile){
+  const e=f.wing?.front??f.front
+  const {kind,col,height,runs,swing}=profile
+  const walls=runs.map(([a,c,x,z,bays])=>{
+    const [ax,az]=point(e,a,c),[bx,bz]=point(e,x,z)
+    return {ax,az,bx,bz,kind,col,height,boards:{bays}}
+  })
+  let box
+  if(profile.box){
+    const [t,d,slot]=profile.box
+    box=[...point(e,t,d),col,null,0,{tx:f.front.nz,tz:-f.front.nx,flat:true,slot}]
+  }
+  return {walls,swing,box,base:[e.x,e.z,e.nz,-e.nx]}
 }
 
 // Only the public leg can cut a kerb. Keep the broader pad in all the
 // same paths used by terrain, planting, collisions and parked vehicles.
 export function slabLinks(q){
-  const {pad,crossing,link,extension}=q.f.slab
+  const {pad,crossing,second,link,extension}=q.f.slab
   const station=(x,z)=>(x-q.x)*q.tx+(z-q.z)*q.tz
   const p=q.foot
   q.drive={...crossing,t:station(crossing.ax,crossing.az)}
+  if(second)q.paths.push({...second,t:station(second.ax,second.az)})
   q.paths.push({...pad,t:station(pad.bx,pad.bz)})
   if(extension)q.paths.push({...extension,t:station(extension.bx,extension.bz)})
-  if(q.f.slab.open)q.yard={walls:[]}
+  if(q.f.slab.edge)q.yard=apronEdge(q.f,q.f.slab.edge)
+  else if(q.f.slab.open)q.yard={walls:[]}
   // Leave the planted strip clear of measured platforms even in a
   // worker which has not yet built the house mesh.
   const terrace=q.f.door.observed?.terrace

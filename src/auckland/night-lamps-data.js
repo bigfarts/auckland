@@ -40,7 +40,7 @@ export const kind={
   porch:18, sconce:19, boarding:20, crane:21, service:22, warning:23, ship:24,
   strip:25, saloon:26, covered:27,
   portSide:28, starboard:29, masthead:30, stern:31, shelter:32,
-  whiteEdge:33, blueEdge:34, apron:35, bronze:36, opal:37, riser:38, reflector:39, railGuide:40, lowRail:41, reflectedStrip:42
+  whiteEdge:33, blueEdge:34, apron:35, bronze:36, opal:37, riser:38, reflector:39, railGuide:40, lowRail:41, reflectedStrip:42, sport:43, sportLens:44, pairedSport:45
 }
 const factor=Math.PI/128
 function head(x,y,z,h,a,type){
@@ -176,14 +176,15 @@ export function ferryLayout(model){
 // Revisit these records only after a survey group enters or leaves the
 // stream. The emitting mesh belongs to the canopy itself.
 const canopyKinds=[kind.canopy,kind.porch,kind.sconce,kind.strip,kind.covered,kind.shelter,
-  kind.bronze,kind.opal,kind.riser,kind.reflector,kind.railGuide,kind.lowRail]
-export function shopLights(groups){
+  kind.bronze,kind.opal,kind.riser,kind.reflector,kind.railGuide,kind.lowRail,kind.sport,kind.sportLens,kind.pairedSport]
+export function shopLights(groups,lenses){
   const lights=[]
   for(const list of groups)for(const [x,z,y,h,yaw,power=1,entry] of list){
     const type=canopyKinds[entry]??kind.canopy
     const p=surveyed(x,z,y,h,yaw,type)
     p[7]=power
-    lights.push(...p)
+    if(type===kind.sportLens)lenses?.push(...p)
+    else lights.push(...p)
   }
   return new Float32Array(lights)
 }

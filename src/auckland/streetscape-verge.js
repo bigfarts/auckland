@@ -1,6 +1,6 @@
 // Shared geometry for road-tagged and separately surveyed footpaths.
 import {streetFootway,walkingOffset} from './streetscape-walkway.js'
-import {walkSection,surveyedPortion} from './streetscape-sections.js'
+import {walkSection,surveyedPortion,walkProfile} from './streetscape-sections.js'
 import {returnPaths} from './streetscape-turns.js'
 import {surveyedOffsets} from './streetscape-widths.js'
 import commercial from './streetscape-berm-offsets.js'
@@ -16,7 +16,7 @@ for(const [side,,width] of surveyedOffsets)if(width)widths.set(side,width*.01)
 const extended=new Set([...bermPaths,...surveyedOffsets]
   .filter(([,cm,width,points])=>points||cm+(width||169)*.5>392)
   .map(([side])=>Math.abs(side)))
-export const extendedVerge=road=>extended.has(road.id)
+export const extendedVerge=road=>extended.has(road.id)||!!(walkProfile(road,1)?.profile||walkProfile(road,-1)?.profile)
 const centres=new Map([...bermPaths,...commercial,...kerbWalks,...surveyedOffsets])
 export const sidePath=r=>(r.k===12||r.k===11||r.k===13)&&!(r.flags&6)
 export const vehicleAccess=r=>(r.k===21||r.k===9&&(!r.name||r.flags&8))&&!(r.flags&6)
@@ -26,7 +26,7 @@ export const usableRoad=r=>r.k>=3&&r.k<=8&&!(r.flags&6)
 // the surveyed kerb offset to the same OSM side in every renderer.
 export function footwayOffset(road,sign){
   const k=road.k??road[1],id=road.id??road[0]
-  if(k>=5)return (centres.get(id*sign)??223)*.01
+  if(k>=5)return walkProfile(road,sign)?.gap??(centres.get(id*sign)??223)*.01
   const bank=shoulderWalks[id*sign]
   if(!bank||(road.flags??road[4])!==bank.flags)return 1.27
   const width=road[2]??Math.round(road.w!=null?road.w*100:road.half*200)
@@ -36,6 +36,8 @@ export function footwayOffset(road,sign){
 // Concrete edges measured on either side of the centre. Unresolved
 // widths retain the existing scale of the near and distant masks.
 export function footwayWidth(road,sign,fallback=1.69){
+  const fit=walkProfile(road,sign)
+  if(fit?.profile)return fit.half*2
   return widths.get((road.id??road[0])*sign)||fallback
 }
 
@@ -84,13 +86,32 @@ export function vergeLanes(road){
   return lines
 }
 
+// A registered sidewalk can sit several metres farther out than the
+// default offset on a divided street. Intersect a normal through this
+// entrance with the actual signed walk, keeping the stairs and their
+// rails on the property side. Reject a transverse corner or cul-de-sac.
+function pathDepth(x,z,road,sign,gap){
+  if(!walkProfile(road,sign)?.profile?.has(road.vertex))return gap
+  const {tx,tz}=road
+  for(const {ax,az,bx,bz,half} of walkSection(road,sign,gap).lines){
+    const u=bx-ax,v=bz-az,along=u*tx+v*tz
+    if(Math.abs(along)<Math.hypot(u,v)*.84)continue
+    const t=((x-ax)*tx+(z-az)*tz)/along
+    if(t<0||t>1)continue
+    const d=sign*((ax+t*u-x)*tz-(az+t*v-z)*tx)
+    if(d>.38&&d<8.57)return d+Math.max(0,half-.845)
+  }
+  return gap
+}
+
 export function vergeDepth(region,x,z,road,sign){
   // x,z lie on the road edge. Use the actual, parallel footway where
   // available, otherwise derive the footpath centre from the side flags.
   const nx=sign*road.tz,nz=-sign*road.tx
   const gap=footwayOffset(road,sign)
   const t=(x-road.ax)*road.tx+(z-road.az)*road.tz
-  const tagged=footwaySides(road.flags)&(sign<0?2:1)&&!surveyedPortion(road,sign,t,gap)?gap:0
+  const tagged=footwaySides(road.flags)&(sign<0?2:1)&&!surveyedPortion(road,sign,t,gap)?
+    pathDepth(x,z,road,sign,gap):0
   // Broad plane-tree berms often separate the kerb from the walking
   // surface by over six metres. A distant return of a private path
   // or the approach to a corner is not a public street frontage.

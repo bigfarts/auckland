@@ -108,7 +108,8 @@ function projectors(view,quality,drops){
   }
   const roadBuffer=instanceWriter(roadBatch),shopBuffer=instanceWriter([shops])
   const ferryLights=ferryOptics(quality,u.lampRange.value.y)
-  let stationary=0,canopyCount=0
+  let stationary=0,canopyCount=0,refreshLenses=false
+  let canopyLenses=new Float32Array(0)
   let vehicles,windows
   if(quality){
     const moving=batch('night-lamps/vehicle',vehicleShape(),u,quality===2?4:3,T.BackSide)
@@ -143,7 +144,10 @@ function projectors(view,quality,drops){
     }
     if(!changed&&canopyGroups.length===next)return
     canopyGroups.length=next
-    const entries=shopLights(canopyGroups)
+    const lenses=[]
+    const entries=shopLights(canopyGroups,lenses)
+    canopyLenses=new Float32Array(lenses)
+    refreshLenses=true
     drops.canopies(entries)
     canopyCount=entries.length/8
     view.info.lampShops=canopyCount
@@ -171,15 +175,21 @@ function projectors(view,quality,drops){
     if(beams)beams.geometry.instanceCount=selected.beams
     pools.geometry.instanceCount=selected.pools
     stationary=selected.cores
+    refreshLenses=true
     view.info.lampPools=selected.pools
   }
   function ferries(sim,eye){
     const {cabin,running}=ferryLights(sim?.active,eye)
     if(cabin.size)shopBuffer(cabin.data,canopyCount*8,cabin.size)
-    if(running.size)roadBuffer(running.data,stationary*8,running.size)
+    // Keep the streamed optical faces behind the selected road lenses
+    // and ahead of the dynamic boats. The pool prefix remains untouched.
+    if(refreshLenses&&canopyLenses.length)roadBuffer(canopyLenses,stationary*8)
+    refreshLenses=false
+    const fixed=stationary+canopyLenses.length/8
+    if(running.size)roadBuffer(running.data,fixed*8,running.size)
     shops.geometry.instanceCount=canopyCount+cabin.size/8
     shops.visible=shops.geometry.instanceCount>0
-    cores.geometry.instanceCount=stationary+running.size/8
+    cores.geometry.instanceCount=fixed+running.size/8
     if(mirror)mirror.geometry.instanceCount=cores.geometry.instanceCount
     view.info.lampFerries=(cabin.size+running.size)/8
     view.info.lampCores=cores.geometry.instanceCount

@@ -12,6 +12,8 @@ import {siloDirect,siloRanges} from './architecture-silo-plan.js'
 import {loaderSite} from './architecture-loader-plan.js'
 import {workshopSpans} from './architecture-port-workshop-plan.js'
 import {cargoSpans} from './architecture-port-office-plan.js'
+import {stationSpans} from './architecture-straddle-plan.js'
+import {forkSpans} from './architecture-forklifts-plan.js'
 import {annexSite} from './architecture-annex-plan.js'
 import {eastportSky} from './architecture-eastport-plan.js'
 import {inferenceRanges} from './architecture-inferred-data.js'
@@ -172,7 +174,11 @@ export function registeredBuildings(i,j,p,n,size,prior){
       const annex=loader===groups?groups:applyRanges(annexSite.spans,i,j,p,n,size,loader,true,true)
       return applyRanges(workshopSpans,i,j,p,n,size,annex,true)
     }
-    if(i===2&&j===-2)return applyRanges(cargoSpans,i,j,p,n,size,groups,true)
+    if(i===2&&j===-2){
+      const cargo=applyRanges(cargoSpans,i,j,p,n,size,groups,true)
+      const station=applyRanges(stationSpans,i,j,p,n,size,cargo,true)
+      return applyRanges(forkSpans,i,j,p,n,size,station,true)
+    }
     if(i===-2&&j===0)return applyRanges(ridgeSpans,i,j,p,n,size,groups,true)
     if(i===3&&j===8){
       const neighbour=applyRanges(mahunga.spans,i,j,p,n,size,groups,true,true)

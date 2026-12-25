@@ -58,6 +58,14 @@ assert not depths.guarded_strip(([*wide_lip[:2], 0.174, *wide_lip[3:]], wide_wal
 assert not depths.guarded_strip(([0.074, *wide_lip[1:]], [-0.112, 0.045, 5, 0.71, 4, 3, 2, 0.9, 0.04]), 0.392)
 assert depths.guarded_strip((wide_lip, None), 0.366) == ("lip", 0.4, None)
 
+# A supported upper line can determine width without moving the hidden
+# wall any farther. A noisy outer line retains the protected estimate.
+assert depths.measured_projection((wide_lip, None), 0.366) == ("lip", 0.4, 0.31)
+assert depths.measured_projection((wide_lip, wide_wall), 0.366) == ("pair", 0.82, 0.73)
+assert depths.measured_projection(([*wide_lip[:2], 0.116, *wide_lip[3:]], None), 0.366) == ("lip", 0.4, None)
+assert not depths.measured_projection((wide_lip, [*wide_wall[:7], 0.38, 0.03]), 0.366)
+assert not depths.measured_projection(([-0.259, *wide_lip[1:]], None), 0.366)
+
 # Alter every return in the reserved third. Re-fitting must give the
 # original result even though the validation observations have moved.
 n = max(5, int(np.ceil((width - 1.04) / 0.88)))

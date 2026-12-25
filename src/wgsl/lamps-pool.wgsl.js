@@ -16,11 +16,29 @@ fn roadLED(kind: f32) -> bool {
 
 // Offset and semi-axes of the footprint, in mounting heights. The
 // geometry and the angular attenuation must share the same profile.
+fn sportPool(kind: f32) -> bool {
+  return entryPass && (kind == SPORT || kind == PAIRED_SPORT);
+}
+
+// The paired grass-field banks throw across a longer diagonal. Low
+// poles need a wider beam to cover the same 55 m synthetic field.
+fn wideBeam(kind: f32, h: f32) -> f32 {
+  if kind == PAIRED_SPORT { return 1.0; }
+  return smoothstep(12.5, 14.0, h)*(1.0 - smoothstep(15.0, 17.2, h));
+}
+
 fn footprint(kind: f32, h: f32) -> vec3f {
   if roadLED(kind) { return vec3f(0.391, 1.576, 3.071); }
   if kind == BRIDGE { return vec3f(0.743, 1.76, 2.453); }
   if kind == TUNNEL { return vec3f(0, 1.361, 0.874); }
   if kind == MAST { return vec3f(0, 2.19, 2.453); }
+  if sportPool(kind) {
+    // Sports luminaires aim well forward of the support. Narrow
+    // the broadcast tiers so the lobe ends within the far sideline.
+    let normal = vec3f(1.19, 1.31, 1.797)*clamp(18.0/h, 0.781, 1.211);
+    let width = select(vec3f(1.34, 1.46, 1.87), vec3f(1.69, 1.946, 2.55), kind == PAIRED_SPORT);
+    return mix(normal, width*clamp(18.0/h, 0.78, 1.29), wideBeam(kind, h));
+  }
   if kind == LINEAR { return vec3f(0, 1.547, 2.197); }
   if kind == REFLECTED_STRIP { return vec3f(0, 1.65, 1.834); }
   if kind == CANOPY { return vec3f(0, 1.039, 1.46); }
@@ -59,7 +77,11 @@ fn main(in: Fixture) -> Pool {
   let d = length(fixture.xyz - u.cameraPosition);
   let kind = direction.z;
   let dock = kind == MAST || kind == CRANE || kind == SHIP;
-  let reach = select(u.lampRange.x, max(u.lampRange.x, PORT_REACH), dock);
+  var reach = select(u.lampRange.x, max(u.lampRange.x, PORT_REACH), dock);
+  if sportPool(kind) {
+    if u.localHours <= 15.5 || u.localHours >= 22.0 { return out; }
+    reach = 241.0;
+  }
   if d > reach || (kind == TUNNEL && (u.cameraPosition.y > fixture.y + 1.7 || d > 267.0)) { return out; }
   let h = fixture.w;
   out.emitter = fixture;
@@ -282,6 +304,7 @@ fn deckReturn(s: Receiver, drop: f32, mast: bool) -> vec3f {
 fn opticalGain(kind: f32, h: f32) -> f32 {
   if kind == BRIDGE { return 0.727; }
   if kind == MAST { return 0.987; }
+  if sportPool(kind) { return 1.07; }
   if kind == TUNNEL { return 0.345; }
   if kind == LANTERN { return 0.438; }
   if kind == PATH { return 0.665; }
@@ -389,6 +412,7 @@ fn main(in: Pool) -> @location(0) vec4f {
   if roadBounce && street && aim.w > 0.0 { top = -0.424*h; }
   if kind == CRANE && h > 24.0 { top = -0.462*h; }
   var limit2 = select(6.52, 13.29, roadLED(kind));
+  if sportPool(kind) { limit2 = 16.81; }
   if entryPass {
     if kind == PORCH { top = -0.339; }
     if kind == SCONCE { top = -1.519; }
@@ -452,6 +476,16 @@ fn main(in: Pool) -> @location(0) vec4f {
   if roadLED(kind) { downward = smoothstep(0.193, 0.474, light.y); }
   if kind == LINEAR { downward = smoothstep(0.079, 0.69, light.y); }
   if kind == STATION { downward = smoothstep(0.206, 0.727, light.y); }
+  if sportPool(kind) {
+    let forward = smoothstep(-0.113, 0.456, dot(radius, aim.xy));
+    let regular = smoothstep(0.239, 0.431, light.y)/(0.27 + 0.73*light.y);
+    // Finite asymmetric throw. Counter horizontal foreshortening
+    // towards midfield, then roll off before the edge of the volume.
+    let c = max(0.26, light.y);
+    let wide = smoothstep(0.19, 0.305, light.y)*(1.0 - smoothstep(12.96, 16.81, dot(radius,radius)));
+    let profile = 0.708/(c*c*(0.29 + 0.71*c)*(1.0 + 2.28*(1.0 - light.y)));
+    downward = forward*mix(regular, wide*profile, wideBeam(kind,h));
+  }
   var vertical = 1.0 - smoothstep(1.225, 1.51, drop*scale);
   if kind == BRIDGE { vertical = 1.0 - smoothstep(1.131, 1.207, drop*scale); }
   let beam = cut*downward*vertical;
@@ -469,7 +503,14 @@ fn main(in: Pool) -> @location(0) vec4f {
   let road = 1.0 - step(0.014, abs(film.a - 0.3125));
   let slab = 1.0 - step(0.014, abs(film.a - 0.375));
   let sealed = max(road, slab*0.75);
-  let reflectance = surfaceColour(base, luma, sealed, normal.y, kind, h);
+  var reflectance = surfaceColour(base, luma, sealed, normal.y, kind, h);
+  if sportPool(kind) && slab > 0.5 {
+    // Undo only the moon shadow carried by this synthetic surface.
+    // A plain slab retains 0.375 (96/255 in the low-precision pass).
+    let loss = clamp((film.a - 96.0/255.0)*68.0, 0.0, 0.78);
+    let neutral = base/(1.0-loss);
+    reflectance = surfaceColour(neutral, dot(neutral, lumaWeights), sealed, normal.y, kind, h);
+  }
   let wet = u.wetness*sealed;
   var shadow = lampVisibility(viewP, -v, normal);
   ${count ? 'shadow = contactOcclusion(in.projector, v, select(normal, -normal, leaf && nl < 0.0), abs(nl), h, aim.xy, shadow);' : ''}

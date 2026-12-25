@@ -29,14 +29,7 @@ export function entryPaint(g,mark){
     g.fillStyle='#25e9ff'
     if(turn)g.fillRect(-.677,-.825,1.354,1.65)
     else g.fillRect(-.825,-.677,1.65,1.354)
-    g.fillStyle=white
-    g.beginPath()
-    g.arc(.389,-.063,.126,0,2*Math.PI)
-    g.fill()
-    mark([.24,-.043,-.107,.056,-.399,.288],.116,white)
-    mark([-.107,.056,-.217,-.128,-.431,-.166],.089,white)
-    mark([.064,-.01,.058,-.234,.237,-.315],.086,white)
-    mark([.106,.009,-.031,.235,.023,.36],.082,white)
+    walkingFigure(g,white,mark)
     g.restore()
   }
   mark([1.93,-60.62,2.12,-58.09,4.76,-57.82],.14,white)
@@ -62,4 +55,15 @@ export function entryPaint(g,mark){
   mark([7.56,-49.31,7.35,-50.07,7.69,-50.97],.162,'#05ecff')
   mark([7.96,-51.56,8.41,-52.28,8.74,-52.54],.14,'#07edff')
   mark([9.98,-54.3,10.67,-53.34,10.41,-54.71],.345,'#0af0ff')
+}
+
+export function walkingFigure(g,white,mark){
+  g.fillStyle=white
+  g.beginPath()
+  g.arc(.389,-.063,.126,0,2*Math.PI)
+  g.fill()
+  mark([.24,-.043,-.107,.056,-.399,.288],.116,white)
+  mark([-.107,.056,-.217,-.128,-.431,-.166],.089,white)
+  mark([.064,-.01,.058,-.234,.237,-.315],.086,white)
+  mark([.106,.009,-.031,.235,.023,.36],.082,white)
 }

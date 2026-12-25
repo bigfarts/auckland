@@ -31,6 +31,9 @@ export const shadePeaks=[
 ]
 
 const spikes=[
+  // Two narrow Lloyd Elsmore lamp banks. No upper tree canopy.
+  // The southwest head shares a real crown. See turf-lights.md.
+  [13333,5838,77,60,-60],[13351,5866,77],
   // Floodlight bank at Seddon Fields. See field-turfs.md.
   [-2884,152,81],
   // Ashley Park. The two 19.8 m peaks are the five-lamp banks.

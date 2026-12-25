@@ -32,6 +32,7 @@ import {siloSurvey} from './architecture-silo-plan.js'
 import {loaderSite} from './architecture-loader-plan.js'
 import {annexSite} from './architecture-annex-plan.js'
 import {eastportHost,eastportPass} from './architecture-eastport-plan.js'
+import {straddlePass,straddleStation} from './architecture-straddle-plan.js'
 import {underCloud} from './architecture-cloud.js'
 import {ferryAccess} from './architecture-berths.js'
 import {kioskWall,kiosks} from './quay-plaza.js'
@@ -195,6 +196,7 @@ export function retailWalk(m,world){
 export function insideArcade(m,x,z,r,world){
   if(m.id===hockeyCentreID&&isHockeyCentre(m.r))return centreApproach(x,z,r)
   if(m.id===3920717&&loaderSite.unit(m.r)?.open)return true
+  if(m.id===3920703&&straddleStation(m.r))return straddlePass(x,z,r)
   if(m.id===3920719&&eastportHost(m.r)||m.id===-165253605588&&annexSite.unit(m.r)?.through)
     return eastportPass(x,z,r)
   if(m.id===3788511&&byronEntry(m,x,z,r))return true

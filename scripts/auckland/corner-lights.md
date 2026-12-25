@@ -66,9 +66,14 @@ brickwork ranges from 6.57 to 6.74 m above the building datum (10th to
 90th percentile of 34 high building returns). In coordinates along edge
 9 and inward from its start, the strip uses stations 0–7 m, depths
 −1.7–2 m and heights over 6.56 m. The coping uses a single 6.68 m height.
-The low roof behind it remains a flat approximation to a shallow fall
-of roughly 5 cm per metre. The background atlas retains the earlier
-roof level and the independently measured wall colours.
+The [extended roof survey](roof-extended.md) resolves a shallow fall
+behind it. Relative to the lower X and Z bounds of the ring, the plane
+is 6.5818 − 0.0487 X − 0.0182 Z metres above datum. It ranges from
+5.863 to 6.484 m over the plan. The roof stays inside the coping, with
+no projecting eaves. The original entrance survey and the exact new
+plane both match this profile. A further change in the pitch, height
+or outline requires another check. The measured brick colour retains
+the entrance survey's wall datum.
 
 The geometry test checks the actual emitted glass at both walking
 levels, including the estimated apertures, and rejects surplus openings
@@ -79,6 +84,6 @@ the wall into the gable or parapet, retaining its mortar phase.
 The test also builds the street, trees and parked
 cars, then walks three parallel lines in both directions across each
 approach. Across 588 samples, the largest change in walking height was
-13.3 cm. The final mesh comparison on both houses combined gave 8,981,
+13.3 cm. The mesh comparison on both houses combined gave 9,208,
 2,147 and 612 triangles at the three levels, previously 8,924, 2,251
 and 592. Bounds include the full houses.

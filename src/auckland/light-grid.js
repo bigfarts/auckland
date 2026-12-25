@@ -22,6 +22,8 @@ import {loaderSite,terminalTop} from './architecture-loader-plan.js'
 import {workshop,workshopHeight,workshopHost} from './architecture-port-workshop-plan.js'
 import {maintenancePlan,maintenanceColumn} from './architecture-maintenance-plan.js'
 import {cargoOffice,cargoHeight} from './architecture-port-office-plan.js'
+import {station,straddleStation} from './architecture-straddle-plan.js'
+import {forklifts,forkHost} from './architecture-forklifts-plan.js'
 import {annexSite,annexTop} from './architecture-annex-plan.js'
 import {portBin,binHeight,binRoom} from './architecture-terminal-bin-plan.js'
 import {eastportHost,eastportPass,eastportTop} from './architecture-eastport-plan.js'
@@ -172,6 +174,38 @@ export function lightGrid(region,grid,options,wide,centre,day=46){
         block(id(low),id(high))(index)
         if(top!=null)block(id(top),id(top))(index)
       })
+      continue
+    }
+    if(fid===3920703&&straddleStation(r)){
+      const active=(outline,paint)=>polygon(0,0,1,[outline],index=>{
+        const x=x0+(index%n+.5)*step,z=z0+(Math.floor(index/n)+.5)*step
+        const [u,v]=station.local(x,z)
+        paint(index,u,v)
+      })
+      const {left,right,top,end,point,height,lean}=station
+      const width=Math.max(.28,step*.5)
+      const wall=index=>block(0,id(17.36))(index)
+      // Keep a full light cell for each thin wall and leave the mouth
+      // and the passage below the lower return open to exterior light.
+      const rect=(x,z,u,v)=>[...point(x,z),...point(u,z),...point(u,v),...point(x,v)]
+      for(const side of [top,end])polygon(0,0,1,[rect(left,side-width,right,side+width)],wall)
+      polygon(0,0,1,[rect(left-width,top,left+width,end)],wall)
+      active(rect(left,top,right,end),(i,u,v)=>block(id(height(u,v)-.143),id(height(u,v)))(i))
+      active(rect(right,end-width,station.tip,end+width),(i,u)=>block(0,id(station.shield(u)))(i))
+      active(station.cover,(i,u,v)=>block(id(lean(u,v)-.098),id(lean(u,v)))(i))
+      continue
+    }
+    if(fid===3920707&&forkHost(r)){
+      const {l,r:edge,a,d,rect,local,height,low:outbuildings,covers}=forklifts
+      const paint=(roof,base,surface)=>polygon(0,0,1,[rect(...roof)],index=>{
+        const x=x0+(index%n+.5)*step,z=z0+(Math.floor(index/n)+.5)*step
+        const [u,v]=local(x,z),y=surface(u,v)
+        const solid=base&&u>=base[0]&&u<=base[2]&&v>=base[1]&&v<=base[3]
+        block(solid?0:id(y-.116),id(y))(index)
+      })
+      paint(forklifts.edge,[l,a,edge,d],height)
+      for(const part of outbuildings)paint(part.edge,part.base,part.h)
+      for(const part of covers)paint(part.edge,null,part.h)
       continue
     }
     if(fid===3920709&&cargoOffice(r)){

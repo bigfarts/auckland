@@ -58,10 +58,22 @@ function visiblePane(roofs,eye){
   return group=>group.sight.sort((a,b)=>b.weight-a.weight).slice(0,5).some(visible)
 }
 
+// Use the same unpolarised dielectric response as paneReflectance,
+// with a nominal 2.2 layers. The distance is the normal component of
+// the sight line. Leave both terms unnormalised to cancel the range.
+// Bound the advantage of a grazing sliver over a broad frontal pane.
+function reflectedFraction(d,range2){
+  const k=Math.sqrt(1.31*range2+d*d)
+  const a=(d-k)/(d+k),b=(2.31*d-k)/(2.31*d+k)
+  const f=.5*(a*a+b*b)
+  return Math.min(.29,2.2*f/(1+1.2*f))
+}
+const normalReturn=reflectedFraction(1,1)
+
 // Evaluate the actual glass triangles. Their local coordinates retain the
 // wall direction more accurately than the packed signed-byte normals. This
 // also handles transoms, clipped panes and nonrectangular fanlights.
-export function dominantWindow(scene,material,camera,limit=18,near=limit,minimum=0){
+export function dominantWindow(scene,material,camera,limit=18,near=limit,minimum=0,prior=null){
   if(!material?.visible)return
   const eye=camera.position,groups=[],roofs=[]
   const forward=camera.getWorldDirection(new T.Vector3())
@@ -119,7 +131,7 @@ export function dominantWindow(scene,material,camera,limit=18,near=limit,minimum
       const weight=Math.abs(twiceArea)/(8*hx*hy)
       let plane=groups.find(g=>g.n.dot(normal)>.99998&&Math.abs(g.d+g.n.dot(a))<.054)
       if(!plane){
-        plane={n:normal.clone(),d:distance,weight:0,l:Infinity,r:-Infinity,t:-Infinity,b:Infinity}
+        plane={n:normal.clone(),d:distance,weight:0,score:0,l:Infinity,r:-Infinity,t:-Infinity,b:Infinity}
         groups.push(plane)
       }
       // The reflected camera's right vector is up cross -n.
@@ -137,14 +149,24 @@ export function dominantWindow(scene,material,camera,limit=18,near=limit,minimum
       }
       if(range<=near*near)plane.local=true
       plane.weight+=weight
+      plane.score+=weight*reflectedFraction(distance,range)
     }
   })
+  // Keep true screen area for capture thresholds and target sizing.
+  // Thin panes are often partly hidden by a reveal. Ease in their angle
+  // advantage only once they clear the same area as a distant window.
+  for(const g of groups){
+    const held=prior&&g.weight>=prior.floor&&g.n.dot(prior.n)>.99998&&Math.abs(g.d-prior.d)<.054
+    const gain=held?1.12:1
+    const fraction=minimum?Math.max(0,Math.min(1,g.weight*gain/minimum-1)):1
+    g.score=gain*(g.weight*normalReturn*(1-fraction)+g.score*fraction)
+  }
   // Only consider a far wall if its glass fills a significant part
   // of the lens. This favours broad, visible rows across a narrow street.
-  if(limit<=near)return groups.reduce((best,g)=>!best||g.weight>best.weight?g:best,undefined)
+  if(limit<=near)return groups.reduce((best,g)=>!best||g.score>best.score?g:best,undefined)
   const eligible=groups.filter(g=>g.local||g.weight>=minimum)
   if(!eligible.length)return
-  eligible.sort((a,b)=>b.weight-a.weight)
+  eligible.sort((a,b)=>b.score-a.score)
   if(!roofs.length)return eligible[0]
   const visible=visiblePane(roofs,eye)
   // Cap work in a deeply obstructed street. Other walls keep the
@@ -219,12 +241,18 @@ export function windowCapture(view,quality){
       const reach=quality===2?Math.min(64,14/half):Math.min(46,10.8/half)
       shortRange=!!travelling
       const range=shortRange?near:Math.max(near,reach)
-      plane=dominantWindow(scene,view.region?.mat?.housePane,camera,range,near,quality===2?.0055:.009)
+      // Resolve near ties consistently during a walk. Match the old plane
+      // at the new eye position. A jump or a still starts a fresh choice.
+      const floor=quality===2?.0028:.0057
+      const prior=plane&&!film&&!switching&&!force&&movement<1&&rotation<.017&&
+        fov===camera.fov&&aspect===camera.aspect?
+        {n:plane.n,d:plane.d+plane.n.dot(shift.subVectors(camera.position,eye)),floor}:null
+      plane=dominantWindow(scene,view.region?.mat?.housePane,camera,range,near,quality===2?.0055:.009,prior)
       stamp=now
       eye.copy(camera.position);look.copy(camera.quaternion)
       fov=camera.fov;aspect=camera.aspect
       revision=weather.clockRevision.value;mode=weather.weatherMode.value
-      if(!plane||plane.weight<(quality===2?.0028:.0057)){
+      if(!plane||plane.weight<floor){
         plane=null
         return
       }

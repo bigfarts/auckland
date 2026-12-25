@@ -1,6 +1,7 @@
 // Each measurement belongs to one oriented exterior wall. An address or a
 // parallel edge cannot carry that observation around a corner or to a wing.
 import {noise} from './world-math.js'
+import {entranceModel} from './architecture-entry-facets.js'
 import {structureStamp} from './architecture-plan-stamp.js'
 import {elevatedPages} from './architecture-upper-data.js'
 import {steppedRows} from './architecture-stepped-plan.js'
@@ -109,7 +110,10 @@ for(const raw of [...fittedTints,...fittedPanels]){
 
 export function sampledTones(m){
   const q=tints.get(m.id)
-  if(q&&q.kind===m.r[6]&&q.height===m.r[3]&&q.i===Math.floor(m.x/60)&&q.j===Math.floor(m.z/60)&&
+  // An entry-preserving roof fit retains the original facade survey.
+  // Check the live footprint and use only its registered source height.
+  if(q&&q.kind===m.r[6]&&(q.height===m.r[3]||q.height===entranceModel(m).r[3])&&
+     q.i===Math.floor(m.x/60)&&q.j===Math.floor(m.z/60)&&
      structureStamp(m.r)===q.stamp)return q.walls
 }
 

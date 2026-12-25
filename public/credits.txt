@@ -364,6 +364,10 @@ https://doi.org/10.5069/G9HH6H8T
 
 Red Beach stepped roofs. Measurements from the 2024 Auckland Part 1 LiDAR, tiles AZ31_4941 and AZ31_4942, Regional Software Holdings Limited, CC BY 4.0, and Auckland Council 7.5 cm urban aerials, 2024–25. Original outlines from © OpenStreetMap contributors, ways 886342452, 1106729308, 1106771052, 886342454 and 1106772411. The plan controls and their derived records in scripts/auckland/roof-sections.json and src/auckland/architecture-section-data.js are available under ODbL 1.0. See scripts/auckland/roof-sections.md for methods and assumptions.
 
+Red Beach street measurements around Kuku Avenue and Toka Lane combine the same 2024 laser and aerial surveys with Auckland Transport Road Centrelines and Toitū Te Whenua LINZ NZ Addresses Roads, CC BY 4.0. Five Kuku Avenue approaches use concrete edges and vehicle clearances in the same imagery, with estimated openings. Street paths, footpaths, ramps and signs adapt the OpenStreetMap graph credited above. See scripts/auckland/road-profiles.md for the source checks and remaining estimates.
+
+Kuku Avenue house plans and stepped roof sections at four previously empty addresses in Red Beach use the Auckland 2024 Part 1 LiDAR tile AZ31_4941 from Regional Software Holdings Limited and Auckland Council 7.5 cm urban aerials AZ31_1000_4941 via Toitū Te Whenua LINZ, CC BY 4.0. The estimates and measurements in scripts/auckland/survey-additions.json and src/auckland/architecture-survey-additions.js are documented in scripts/auckland/survey-additions.md.
+
 Onekiritea door positions, window outlines and finishes adapted from sequence 3595337 above. KartaView contributor 40982 and Grab, 17 May 2020, CC BY-SA 4.0. The derived observations in scripts/auckland/terrace-openings.json, terrace-bays.json, the façade records in src/auckland/architecture-band-data.js and the approach observations in src/auckland/architecture-entry-courts.js share these terms. Roof and wall placement use the Auckland 2024 laser survey, Regional Software Holdings Limited, CC BY 4.0, and OpenStreetMap ways 827789815 and 827789818.
 https://kartaview.org/details/3595337/10
 https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA31_2024_1000_2735.laz
@@ -862,6 +866,16 @@ Multi Cargo Office
 NZ Building Outlines 3920709, Auckland 2024 LiDAR BA32_3506 and Auckland 2024–25 urban aerial BA32_1000_3506, CC BY 4.0. © OpenStreetMap contributors, way 23907254 and routes 1153134760, 1153134859 and 1153134862. Derived records in src/auckland/architecture-port-office-plan.js are offered under ODbL 1.0. Wall lines under the western overhangs, treads, doors, glass and finishes are estimates. Port of Auckland sources identify the building and subsequent office move.
 https://www.poal.co.nz/sites/default/files/2024-10/Helicopter%20operations.pdf#page=3
 https://www.poal.co.nz/news-media/operations-update-25
+
+Straddle Station
+NZ Building Outlines 3920703, Auckland 2024 LiDAR BA32_3506 and the same Auckland urban aerial BA32_1000_3506, CC BY 4.0. © OpenStreetMap contributors, way 531457293. The measured roof pitch, stair levels, covered apron and exterior wind screen replace a residential interpretation of the tagged four levels. Finishes, supports and light fittings are approximate. The derived record in src/auckland/architecture-straddle-plan.js is available under ODbL 1.0.
+
+Centra Forklifts port warehouse
+NZ Building Outlines 3920707, Auckland 2024 LiDAR BA32_3506 and Auckland 2024–25 urban aerial BA32_1000_3506, CC BY 4.0. © OpenStreetMap contributors, way 23907260. The derived record in src/auckland/architecture-forklifts-plan.js is available under ODbL 1.0. Service roofs and three lower covers use separate planes. Recessed wall lines, doors, glazing, hardware and colours are estimates. The operator lists a port branch.
+https://centrafork.co.nz/contact/
+
+Workshop lane markings
+The same 2024–25 aerial supplies the surface transition, service bays, crossing bars, green walking marks and lane edges beside the port office. The yellow barrier also follows Auckland 2024 LiDAR BA32_3506. © OpenStreetMap contributors, access lanes and parking geometry. The derived record in src/auckland/quay-workshop-paint.js is available under ODbL 1.0. Wear, hidden portions, barrier profile and individual stencils are approximate. The marked links are inside a private yard.
 
 Golden Bay Cement, Eastport Service Centre
 The 2024 Auckland laser and aerial surveys cited above provide the roof, wall and housing measurements. OpenStreetMap contributors' ways 531457272 and 1153134849–51 identify the warehouse and its three private loading passages. Derived records in src/auckland/architecture-eastport-plan.js are offered under ODbL 1.0. The following engineering accounts inform the enclosure and equipment types. The interior finishes, lighting and stowed equipment are approximate.

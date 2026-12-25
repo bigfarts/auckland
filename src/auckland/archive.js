@@ -10,7 +10,7 @@ import {laneRail} from './terrain-service-ridges.js'
 // file where fetch() of a sibling binary is ordinarily blocked. All payloads
 // are inert compressed data. Only the sheet IDs come from the visitor.
 import {fitSurveyLandings} from './vegetation-landings-fit.js'
-import {fitMeasuredPaths} from './streetscape-measured-paths.js'
+import {fitMeasuredPaths,fitMeasuredGuide} from './streetscape-measured-paths.js'
 import {applyLibrary} from './architecture-albany-plan.js'
 import {pergolaApproach} from './architecture-pergola-plan.js'
 import {bandstandApproach} from './architecture-bandstands-plan.js'
@@ -65,6 +65,8 @@ import {applyAirlinks} from './architecture-airlink-plan.js'
 import {applyAchilles} from './architecture-achilles-plan.js'
 import {applyMaintenance} from './architecture-maintenance-plan.js'
 import {applyCargoOffice} from './architecture-port-office-plan.js'
+import {applyStation} from './architecture-straddle-plan.js'
+import {applyForklifts} from './architecture-forklifts-plan.js'
 import {correctLoader} from './architecture-loader-plan.js'
 import {correctAnnex} from './architecture-annex-plan.js'
 import {applyIdentities} from './architecture-identity.js'
@@ -178,7 +180,10 @@ export async function orthoPage(i,j,fine=false){
 }
 export async function readIndex(id){
   const data=JSON.parse(text.decode(await payload(id)))
-  if(id==='guide')registerGuideNames(data)
+  if(id==='guide'){
+    registerGuideNames(data)
+    fitMeasuredGuide(data)
+  }
   return data
 }
 // Supplemental roof planes stay compressed on disk and binary in worker
@@ -311,7 +316,11 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   addSlabs(i,j,objects)
   if(i===1&&j===-2)applyAchilles(objects.b)
   if(i===2&&j===-1)applyMaintenance(objects.b)
-  if(i===2&&j===-2)applyCargoOffice(objects.b)
+  if(i===2&&j===-2){
+    applyCargoOffice(objects.b)
+    applyStation(objects.b)
+    applyForklifts(objects.b)
+  }
   if(i===1&&j===-1)objects.b=objects.b.flatMap(r=>r[0]===skyWorld?splitBledisloe(r):[r])
   // Verify the original school inventory before independent housing
   // replacements on the same sheet.
@@ -321,7 +330,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   retireInference(i,j,objects,!!roofData)
   // Retain the original mapped paths when validating the neighbouring
   // house plans. The separately checked walk then fits between them.
-  fitMeasuredPaths(objects.r,i,j)
+  fitMeasuredPaths(objects.r,i,j,objects)
   if(i===1&&j===-2){
     correctLoader(objects)
     correctAnnex(objects)

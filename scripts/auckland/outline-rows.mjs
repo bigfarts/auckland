@@ -1,6 +1,7 @@
 // Export exterior and inner rings exactly as supplied to the walking
 // builders, after archive updates, untangling and terrain registration.
 // Units in the output are decimetres relative to the 1,200 m sheet.
+import {isHockeyShed} from '../../src/auckland/architecture-hockey-shed-plan.js'
 import {isHockeyCentre} from '../../src/auckland/architecture-hockey-centre-plan.js'
 import {readFileSync,existsSync,readdirSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
@@ -29,6 +30,8 @@ import {annexSite} from '../../src/auckland/architecture-annex-plan.js'
 import {workshop,workshopHost} from '../../src/auckland/architecture-port-workshop-plan.js'
 import {maintenancePlan} from '../../src/auckland/architecture-maintenance-plan.js'
 import {cargoOffice} from '../../src/auckland/architecture-port-office-plan.js'
+import {straddleStation} from '../../src/auckland/architecture-straddle-plan.js'
+import {forkHost} from '../../src/auckland/architecture-forklifts-plan.js'
 import {tankSurvey} from '../../src/auckland/architecture-tank-plan.js'
 import {landingPlan} from '../../src/auckland/architecture-te-tiki-plan.js'
 import {riverheadBlock,riverShade} from '../../src/auckland/architecture-riverhead-plan.js'
@@ -74,9 +77,9 @@ for(const file of readdirSync(new URL('sheets/',source)).sort()){
     const named=!!(centre||office||landmark(path[0]?.[0],path[0]?.[1],id)||stand&&raw[9])
     const folded=rowSections[key]&&measuredRow({id,r,s,...pathBounds(r[1],.1,s.x,s.z)})
     const link=r[6]===11&&airlink(raw)
-    const fitted=cargo||ridgeSite(raw)||bandSite(raw)||span||loader||id===-329287762&&mahunga.unit(raw)||id===4076293&&mill.unit(raw)||
+    const fitted=isHockeyShed(raw)||cargo||ridgeSite(raw)||bandSite(raw)||span||loader||id===-329287762&&mahunga.unit(raw)||id===4076293&&mill.unit(raw)||
       key==='-12_-10'&&(riverheadBlock(raw)||riverShade(raw))||key==='10_15'&&rewaBlock(raw)||key==='-1_-5'&&kawana.unit(raw)||bin||tankSurvey(raw)||r[12]?.length||bays||folded||pavilionSurvey(raw)?.awning||boatSurvey(raw)||storagePlan(raw)||link&&!link.partial||
-      cover?.slope||cover?.vault||id===-1050249811&&maintenancePlan(raw)
+      cover?.slope||cover?.vault||id===-1050249811&&maintenancePlan(raw)||id===3920703&&straddleStation(raw)||id===3920707&&forkHost(raw)
     const shape=stepped?2:fitted?1:0
     page.push([id,structureStamp(raw),r[6],r[2],wall,peak,shape,+named,ring(path),holes])
     counts.outlines++

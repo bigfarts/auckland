@@ -36,6 +36,15 @@ Use about 2.4 m between posts, as observed in the repeated shadows.
 The number and section of the boards, the 1.08 m side rail height,
 net weave, wire tension and colours are estimates. Omit advertising.
 
+At the south end of TigerTurf 2 the original mapped terminal
+post crossed the later registered stand. The 68 local returns
+give a median U of 50.77 m. Keep that vertical plane and shorten
+the free end to V = −31.02 m, close to the opposite +31.08 m
+margin. The new centre is 0.35 m clear of the canopy in plan.
+The aerial is obscured by the overhang here, so the terminal
+offset is an inferred fit. The 7 m height, adjacent post count
+and end-plane mesh remain consistent across all three levels.
+
 The raw signed lines remain unchanged in the archive. The worker
 recognises full unqualified paths, including both local origins at the
 sheet seam. It moves joined corners together and keeps existing openings

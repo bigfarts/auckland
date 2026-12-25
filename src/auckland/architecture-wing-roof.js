@@ -5,7 +5,7 @@ import {patioScreen} from './architecture-patio-screen.js'
 import {patioDeck} from './architecture-patio.js'
 import {veneerUV} from './architecture-veneer.js'
 import {appearanceFor} from './architecture-appearance.js'
-import {at,eps,facets,gablePanel,knots,level,plane,wallSegments} from './architecture-wing-math.js'
+import {at,eps,facets,gablePanel,knots,landingCover,level,plane,wallSegments} from './architecture-wing-math.js'
 export {sectionPeak} from './architecture-wing-math.js'
 
 function panelGap(ring,u,w){
@@ -80,7 +80,7 @@ function wingStack(b,control,point,roof,datum){
   for(const t of [-.42,0,.31])rod([x+t,z-.28,y],[x+t,z+.28,y],.009)
 }
 
-export function wingRoof(b,group,lines,colour,material='archIron'){
+export function wingRoof(b,group,lines,colour,material='archIron',landing=null){
   const {sections,edge}=group
   const {base:[ox,oz,c,s],roofs,joints,portico}=sections
   const datum=group.r[2]*.1
@@ -136,7 +136,9 @@ export function wingRoof(b,group,lines,colour,material='archIron'){
       b.line(...gutter(A),...gutter(B),.105,.086,rim,'paint')
     }
   }
+  const coverEntry=landingCover(sections.base,landing,thickness)
   facets(roofs,(P,f,index,split)=>{
+    if(coverEntry&&!roof.sheltered&&coverEntry(P,f))roof.sheltered=true
     const [box,planes,ring,exterior]=roofs[index]
     const [l,r,a,d]=box??[]
     if(ring)split=true

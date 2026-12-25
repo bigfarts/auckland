@@ -19,7 +19,10 @@ const plans=new Map([
        recess:[404,536,36,244,61],spandrel:[85,304,217,277,0xcbcecc],
        shutters:[[0,0,52,59],[1,0,52,59]]}
     ]}],
-  [3746508,{stamp:4048880634,page:[-7,-6],height:61,ridge:61,style:0,coping:6.68,faces:[
+  [3746508,{stamp:4048880634,page:[-7,-6],height:61,ridge:61,style:0,coping:6.68,
+    // The second survey registers the shallow fall behind the level
+    // coping. Keep the original for entrance and facade registration.
+    fall:{height:58,ridge:65,style:1,planes:[-32768,684,1,-487,-182,7818,1]},faces:[
       {line:[-74624,-71582,-74729,-71621],extent:[460,1120],
        windows:[[498,543,305,439,[],[373]],[900,1029,393,438,[],[]]],ground:[]},
       {line:[-74739,-71591,-74747,-71594],body:0xb19769,windows:[],ground:[]},
@@ -39,10 +42,11 @@ const plans=new Map([
 export function cornerRows(m){
   const r=m.r,site=plans.get(m.id)
   if(!site||m.s?.i!==site.page[0]||m.s.j!==site.page[1]||r[9]||
-     r[0]!==m.id||r[3]!==site.height||r[4]!==site.ridge||
-     r[6]!==2||r[7]!==2||r[8]!==site.style||r[10]?.length||r[11]?.length||
+     r[0]!==m.id||r[6]!==2||r[7]!==2||r[10]?.length||r[11]?.length||
      r[13]?.length||r[14]?.length||structureStamp(r)!==site.stamp)return
-  const fit=r[12]||[],planes=site.planes||[]
+  const form=site.fall&&r[8]===site.fall.style?site.fall:site
+  if(r[3]!==form.height||r[4]!==form.ridge||r[8]!==form.style)return
+  const fit=r[12]||[],planes=form.planes||[]
   if(fit.length===planes.length&&planes.every((v,i)=>v===fit[i]))return site
 }
 

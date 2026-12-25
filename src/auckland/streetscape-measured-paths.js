@@ -5,7 +5,22 @@
 import {laneStamp} from './architecture-plan-stamp.js'
 import {registerWalkGaps} from './streetscape-sections.js'
 
+import {fitSurveyRuns,fitGuideRuns} from './streetscape-path-fit.js'
+import {surveyedRuns} from './streetscape-path-geometry.js'
+import {streetAxes} from './streetscape-axes.js'
+
 export const pathSurveys={
+  ...surveyedRuns,
+  ...streetAxes,
+  // Lloyd Elsmore Park. The two paths run beside the floodlights.
+  // LINZ BA32 1000 4528, see scripts/auckland/turf-lights.md.
+  '11_4':{
+    ways:[
+      [1182155692,3641102890,''],
+      [1182155694,1862489833,'',{edits:[[1,0,[2217,20131,2882,21144]]]}],
+      [1182155695,158890472,'',{edits:[[1,1,[2704,19874,3154,20559]]]}]
+    ]
+  },
   '12_11':[
     [1395882275,1493521380,{width:178}],
     [1363518355,1400651087,{width:176,bends:[
@@ -30,12 +45,17 @@ export const pathSurveys={
   ]
 }
 
+export function fitMeasuredGuide(data){
+  fitGuideRuns(data,pathSurveys)
+}
+
 // A separately mapped path can cover a verge for part of a street.
 // Verify all source runs and their connections before fitting any.
 // Only add points between existing nodes, in descending index order.
-export function fitMeasuredPaths(roads,i,j){
+export function fitMeasuredPaths(roads,i,j,objects){
   const plan=pathSurveys[i+'_'+j]
   if(!plan)return false
+  if(plan.ways)return fitSurveyRuns(objects,plan)
   const jobs=[]
   for(const [id,stamp,change] of plan){
     const rows=roads.filter(r=>r[0]===id)

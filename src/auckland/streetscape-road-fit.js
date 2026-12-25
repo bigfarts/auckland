@@ -91,7 +91,7 @@ export function fitSharedKerbs(objects,i,j,plan=corridors[i+'_'+j]){
   return true
 }
 
-function applyKerbs(objects,rings){
+export function applyKerbs(objects,rings){
   for(const [a,b,n,expected] of rings){
     const p=objects.c[a]?.[b]
     if(p?.length!==n)return false

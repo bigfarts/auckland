@@ -9,6 +9,8 @@ import {district} from '../../test/district.mjs'
 import {pathBounds,within} from '../../src/auckland/world.js'
 import {dripStrips} from '../../src/auckland/architecture-drip-strips.js'
 import {dripRecord,innerWalls,serviceFree,joinReturns,dripInset} from '../../src/auckland/architecture-dripline.js'
+import projectedPads from '../../src/auckland/architecture-projected-data.js'
+import laneEntries from '../../src/auckland/architecture-lane-entry-data.js'
 import {placement} from '../../src/auckland/architecture-placement.js'
 import {offsetPage} from '../../src/auckland/architecture-infill.js'
 import {cellPages} from '../../src/auckland/architecture-cell-data.js'
@@ -73,6 +75,10 @@ if(prior){
     baseline.set(key,rows)
     for(const {id} of rows)reserved.add(id)
   }
+  // These entrances require the original ring. A new strip record
+  // would suppress an existing garage or lane entrance even if the
+  // offset affects only the back of the house.
+  for(const bank of [projectedPads,laneEntries])for(const id of bank.keys())reserved.add(id)
   // Only plans without earlier direct returns may be refined. Retain
   // their existing grid lines in the fit and test the entire ring.
   if(!refine)for(const data of Object.values(dripPages))for(const {id} of priorRecords(data,false))reserved.add(id)
