@@ -48,13 +48,15 @@ function cellMap(sheet){
     }
     posts.get(key).boards.push({code,note})
   }
-  for(const [k,u,v,h,note] of sheet.p){
+  for(const [k,u,v,h,note,fixture] of sheet.p){
     if(k===11)continue
     const x=ox+u/10,z=oz+v/10
     if(k===4&&harbourLamp(x,z))continue
-    cell(x,z).points.push({x,z,k,h:h/10,note})
+    const point={x,z,k,h:h/10,note}
+    if(fixture)point.fixture=fixture
+    cell(x,z).points.push(point)
   }
-  for(const [k,h,spec,path] of sheet.l){
+  for(const [k,h,spec,path,sags] of sheet.l){
     if(k!==4&&k!==5&&k!==6&&k!==7&&k!==8&&k!==10&&k!==14&&k!==15)continue
     if(savageLine(sheet,path))continue
     const record=fenceRecord(k,path,ox,oz)
@@ -65,6 +67,7 @@ function cellMap(sheet){
       const length=Math.hypot(dx,dz)
       if(length<.05)continue
       const segment={k,h:h/10,spec,record,ax,az,bx,bz,length,tx:dx/length,tz:dz/length}
+      if(sags)segment.sags=sags
       const minX=Math.max(ox,Math.min(ax,bx)),maxX=Math.min(ox+1200-.001,Math.max(ax,bx))
       const minZ=Math.max(oz,Math.min(az,bz)),maxZ=Math.min(oz+1200-.001,Math.max(az,bz))
       for(let a=Math.floor(minX/stride);a<=Math.floor(maxX/stride);a++)

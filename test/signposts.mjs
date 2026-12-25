@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
 import {nearSegment} from '../src/auckland/world.js'
+import {columnSite} from '../src/auckland/streetscape-columns.js'
 import {signalColumns} from '../src/auckland/traffic-lights.js'
 import {sealDistance} from '../src/auckland/road-footprint.js'
 import {vergeLanes,usableRoad,vehicleAccess} from '../src/auckland/streetscape-access.js'
@@ -141,9 +142,17 @@ function check(b,p,all){
   if(island)stats.islands++
   if(names.length)stats.names++
   if(names.length>1)stats.stacks++
+  let lightStandard
   if(signal){
     stats.onSignals++
     if(faces.some(q=>q.y-q.h*.5-p.y<4.106||signal.arm&&q.y+q.h*.5-p.y>4.765))issue('signalOverlap',p)
+  }else if(!p.hits&&faces.length===1&&faces[0].type==='warn'){
+    lightStandard=all.points.find(q=>{
+      if(q.k!==4||!q.fixture?.panel)return false
+      const site=columnSite(b,q)
+      return site&&d2(p,site)<.008**2&&Math.abs(faces[0].y-p.y-q.fixture.panel[3])<.008
+    })
+    if(!lightStandard)issue('unsupported',p)
   }else if(!p.hits||!p.feet.length)issue('unsupported',p)
   if(!signal&&p.feet.some(q=>q.y>(island?base:triangulated(b,q.x,q.z)+.132)+.014))issue('floating',p)
   const site=all.signs?.find(a=>d2(a,p)<.0001)
@@ -204,7 +213,7 @@ function check(b,p,all){
       if(vergeLanes(near.road).some(a=>nearSegment(x,z,a.ax,a.az,a.bx,a.bz)<.449**2))issue('vergePath',p)
     }
     if(all.lines.some(r=>r.k>=4&&r.k<=8&&nearSegment(x,z,r.ax,r.az,r.bx,r.bz)<(r.k===7?.5:.193)**2))issue('fence',p)
-    if(all.points.some(q=>[3,4,15,16,21,22,23].includes(q.k)&&d2(q,p)<.57**2))issue('fixture',p)
+    if(all.points.some(q=>q!==lightStandard&&[3,4,15,16,21,22,23].includes(q.k)&&d2(q,p)<.57**2))issue('fixture',p)
   }
   checkNeighbours(p)
 }
@@ -245,7 +254,7 @@ if(full){
     [-11613,-12705],[-10824,-17149],[-11912,6092],[-11687,-1430],[-11860,-8154],[-12359,-16228],[-11983,-49466],
     [-13907,-917],[-1041,6011],[-4241,-28511],[-9373,-22881],[1155,-249],[12524,18644],
     [16103,25612],[17771,26573],[19675,32383],[1291,795],[4095,3673],[5511,5778],
-    [-273,-41],[-228,-157],[-181,-81],[-76,-115],[39,-161],[15895,4261],[-706,467]]){
+    [-273,-41],[-228,-157],[-181,-81],[-76,-115],[39,-161],[15895,4261],[16907,4419],[-706,467]]){
     const todo=[]
     area(x,z)
     for(const i of [-60,0,60])for(const j of [-60,0,60])enqueue(todo,x+i,z+j)

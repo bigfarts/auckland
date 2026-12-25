@@ -17,7 +17,7 @@ const staged=input?JSON.parse(readFileSync(input,'utf8')):null
 const fitting=process.argv.includes('--profiles')
 const data=fitting?profiles:staged||distribution
 const all=process.argv.includes('--all'),dense=process.argv.includes('--dense')||!all
-const keys=all?Object.keys(data):fitting?['13_3','18_2','-1_5','-1_6','0_-10','0_3','0_-9'].filter(k=>profiles[k]):['-1_2','-1_-1','-2_0','-2_-7','13_3','3_10','-10_1','8_-1']
+const keys=all?Object.keys(data):fitting?['13_3','18_2','-1_5','-1_6','0_-10','0_3','0_-9'].filter(k=>profiles[k]):['-1_2','-1_-1','-2_0','-2_-7','13_3','14_3','3_10','-10_1','8_-1']
 const metrics={contacts:0,samples:0,wires:0,headers:0,brackets:0,maxError:0}
 const errors={}
 function issue(kind,x,z){
@@ -50,6 +50,7 @@ class Pole extends District{
 
 function contacts(b,e,a,c,profile){
   const net=new Map()
+  let pieces=0
   function end(point){
     const id=point.map(x=>x.toFixed(5)).join('_')
     if(net.has(id))net.delete(id)
@@ -59,6 +60,7 @@ function contacts(b,e,a,c,profile){
     level:0,covers(){return true},
     pipe(a,c){
       end(a);end(c)
+      pieces++
       if(!dense)return
       const span=Math.hypot(a[0]-c[0],a[2]-c[2]),n=Math.ceil(span/.883)
       for(let i=0;i<=n;i++){
@@ -75,8 +77,11 @@ function contacts(b,e,a,c,profile){
   const hardware=new Pole(b)
   utilityPost(hardware,a,false)
   utilityPost(hardware,c,false)
-  const expected=a.single?8:profile.lowWire?18:16
+  const top=a.fixture?.gap||c.fixture?.gap?3:4
+  const expected=2*(top+(a.single?0:profile.lowWire?5:4))
   if(net.size!==expected)issue('continuity',a.x,a.z)
+  const steps=2*pieces/expected
+  if(!Number.isInteger(steps)||profile.sag/steps**2>.015001)issue('curvature',a.x,a.z)
   for(const [x,y,z] of net.values()){
     const error=Math.min(...hardware.ends.map(([u,h,v])=>Math.hypot(x-u,y-h,z-v)))
     if(!(error<.00001))issue('socket',x,z)

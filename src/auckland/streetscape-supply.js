@@ -1,5 +1,6 @@
 import profiles from './streetscape-arm-data.js'
 import heights from './streetscape-pole-heights.js'
+import {bracketSurvey} from './streetscape-brackets.js'
 
 // Compact decimetre records, read once when this sheet is opened. Extra
 // lines carry a separate tag so we can apply stricter checks to inferred
@@ -14,6 +15,7 @@ function bytesOf(record){
 // must clear a kerb or driveway. Only add supports to unmapped corridors
 // with repeated transverse returns in the raw point cloud.
 export function fitCrossarms(sheet,key){
+  bracketSurvey(sheet,key,overhead)
   const record=profiles[key]
   if(!record)return
   const bytes=bytesOf(record)

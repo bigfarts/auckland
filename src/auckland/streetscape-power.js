@@ -12,7 +12,8 @@ import {motorwayLamp} from './streetscape-motorway-edge.js'
 import {columnSite,infillSite} from './streetscape-columns.js'
 import {sealDistance} from './road-footprint.js'
 import {overhead,localArm,measuredTop} from './streetscape-supply.js'
-import {pin,conductor,sockets,railOffset,clampHeight,streetSpan,streetWires} from './streetscape-conductors.js'
+import {pin,conductor,armPins,lowerGap,messenger,tie,streetSpan,streetWires} from './streetscape-conductors.js'
+import {sideSpan,crossSpan} from './streetscape-brackets.js'
 
 const steel=0x868e8e,band=0x555e5f,wire=0x292829,iron=0x444a48,wood=0x82786a
 const beamCol=[0xb5b1a6,0xa7a79e,0x99978d,0xb8b7af]
@@ -48,15 +49,15 @@ function lightHead(b,y,z,col,large){
   b.pipe([0,y+.067,z-l*.264],[0,y+.119,z-l*.264],.047,0x506271,'paint',.043,7)
 }
 
-function elbow(h,reach){
-  const radius=reach>2.05?1.114:Math.min(.527,reach*.36)
+function elbow(h,reach,bend){
+  const radius=bend??(reach>2.05?1.114:Math.min(.527,reach*.36))
   const angle=reach>2.05?.217:.119
   const offset=radius*(1-Math.sin(angle))
   const top=h-radius*Math.cos(angle)-(reach-offset)*Math.tan(angle)
   return {top,radius,sweep:Math.PI*.5-angle}
 }
 
-function luminaire(b,h,reach,col,fastened=false){
+function luminaire(b,h,reach,col,fastened=false,bend){
   const sides=b.level?4:8
   const beam=(l,y,r,v,d=.041,s=d)=>b.pipe([0,y,l],[0,v,r],d,col,'metal',s,sides,false)
   if(fastened){
@@ -67,7 +68,7 @@ function luminaire(b,h,reach,col,fastened=false){
       b.box(0,h-.96,.119,.106,.655,.045,band,'metal')
     }
   }else if(reach>.08){
-    const {radius,top,sweep}=elbow(h,reach)
+    const {radius,top,sweep}=elbow(h,reach,bend)
     let last=[0,top]
     const steps=b.level?3:7
     for(let i=1;i<=steps;i++){
@@ -101,7 +102,7 @@ function column(b,p,street=true){
       b.face(mat,col,[-w,h,l+.391],[w,h,l+.391],[w,h,l-.391],[-w,h,l-.391])
       return
     }
-    const top=reach>.08?elbow(h,reach).top:h
+    const top=reach>.08?elbow(h,reach,p.bend).top:h
     b.pipe([0,-.23,0],[0,top,0],r,col,'metal',.053,s,false)
     if(!b.level){
       b.pipe([0,-.067,0],[0,.204,0],r*1.24,band,'metal',r*1.09,s)
@@ -112,7 +113,7 @@ function column(b,p,street=true){
       b.box(0,1.99,r*.874,.066,.136,.007,0xd3d3c7)
       for(let j=0;j<4;j++)b.box(0,1.951+j*.019,r*.93,.046,.011,.008,iron)
     }
-    luminaire(b,h,reach,col)
+    luminaire(b,h,reach,col,false,p.bend)
     // Deck posts do not obstruct walking directly below the structure.
     if(p.deck==null)b.hit(0,0,r*2,r*2)
   })
@@ -142,7 +143,7 @@ function lamps(b,all){
     if(Math.abs(p.x-threeLamps.x)<.16&&Math.abs(p.z-threeLamps.z)<.34)continue
     const h=clamp(p.h||(q.road?q.road.k<=4?10:8:4),3.6,14)
     const highway=!p.h&&motorwayLamp(b,q)
-    column(b,highway||{...q,h},!!q.road||!!highway)
+    column(b,highway||{...q,h,reach:p.fixture?.reach,bend:p.fixture?.bend},!!q.road||!!highway)
   }
   function avoid(x,z){
     if(closest(all.signs||all.posts,x,z,1.652)||closest(added,x,z,12.882))return true
@@ -207,7 +208,7 @@ export function supportData(b,x,z){
   const {x:u,z:v}=site
   let nx=site.nx,nz=site.nz,major=false,longest=0,secondary=false
   for(const e of lines){
-    if(!link(e))continue
+    if(!link(e)||e.spec===sideSpan||e.spec===crossSpan)continue
     if(Math.abs(e.ax-x)+Math.abs(e.az-z)>.028&&Math.abs(e.bx-x)+Math.abs(e.bz-z)>.028)continue
     major||=e.k===14
     secondary||=e.spec===overhead
@@ -217,13 +218,18 @@ export function supportData(b,x,z){
     if(rank<=longest)continue
     nx=e.tz;nz=-e.tx;longest=rank
   }
-  secondary=secondary&&!tower&&!major
-  const min=p.note===overhead?8.46:tower?16:6.8
+  const fixture=p.fixture
+  if(fixture?.arm){
+    const length=Math.hypot(...fixture.arm)
+    nx=fixture.arm[0]/length;nz=fixture.arm[1]/length
+  }
+  secondary=(secondary||!!fixture)&&!tower&&!major
+  const min=fixture?6.3:p.note===overhead?8.46:tower?16:6.8
   const peak=(!p.h||p.note===localArm)&&!tower&&!major&&!secondary&&measuredTop(b.region,p,site)
   const fit=peak?.links?peak:null
   const h=clamp(p.h||peak?.h||(tower?31.5:major?12.53:8.72+noise(u,v,781)*.916),min,tower?68:17)
   const s={x:u,z:v,y:b.ground(u,v)+.132,nx,nz,tower,h,road:site.road?site:null,major,
-    secondary:secondary||!!fit,fit,single:!!fit?.single}
+    secondary:secondary||!!fit,fit,fixture,single:!!(fixture?.eye||fit?.single)}
   return tower?towerFoundation(b,s):s
 }
 
@@ -280,6 +286,40 @@ function concretePost(b,foot,h,col,material){
   panel(-1,1,start,h)
 }
 
+// Distant measured lines still end on their outer pins. Keep those
+// connections in the pole batch without introducing a new material.
+function rod(b,a,c,r,t){
+  const far=b.level===2
+  b.pipe(a,c,r,iron,far?'paint':'metal',t,far?3:5,false)
+}
+
+// Lightweight brackets on the opposite verge have a short crossarm
+// facing the road crossing. The through wires fasten below that arm.
+function sidePost(b,s,foot,material,count){
+  const h=s.h,y=h-.222
+  const col=s.fixture.box?0x706558:0x999389
+  // Two observed painted bases. Split at the colour change and keep
+  // the original taper so no extra shell intersects the main shaft.
+  const coat=b.level===2?0:s.fixture.coat
+  const radius=coat?.125-.042*(coat-foot)/(h-foot):.125
+  if(coat)b.pipe([0,foot,0],[0,coat,0],.125,0xcac7bb,material,radius,count,false)
+  b.pipe([0,coat||foot,0],[0,h,0],radius,col,material,.083,count,b.level<2)
+  b.box(0,y,0,1.364,.096,.078,0x635948)
+  const pins=armPins(s,0)
+  for(let i=0;i<pins.length;i++){
+    if(b.level===2&&i!==0&&i!==pins.length-1)continue
+    const offset=pins[i],end=tie(s,i)
+    rod(b,[offset,y+.039,0],[offset,y+.241,0],.044,.035)
+    rod(b,[0,end[1],end[2]],end,.023,.024)
+  }
+  if(b.level===2)return
+  b.box(0,h-s.fixture.eye,.081,.242,.204,.036,band,'metal')
+  if(s.fixture.box)b.box(0,h-2.262,.125,.172,.348,.118,0x3a3933,'metal')
+  if(b.level)return
+  for(const sign of [-1,1])b.line(0,y-.627,.063,.426*sign,y,.063,.026,.024,steel,'metal')
+  b.pipe([.102,-.08,0],[.089,h-.218,0],.012,band,'metal',.012,5,false)
+}
+
 export function utilityPost(b,s,light){
   const {x,y,z,nx,nz,h,road}=s
   const col=beamCol[hash(x,z,113)%beamCol.length]
@@ -288,17 +328,24 @@ export function utilityPost(b,s,light){
   const pole=b.level===0?'kerb':'paint'
   b.at(x,y,z,Math.atan2(-nz,nx),()=>{
     const foot=Math.min(-.326,groundAt(b,x,z)-y-.129)
-    if(s.secondary)concretePost(b,foot,h,col,pole)
+    if(s.fixture?.eye){
+      sidePost(b,s,foot,pole,count)
+      b.hit(0,0,.25,.25)
+      return
+    }
+    if(s.fixture)b.pipe([0,foot,0],[0,h,0],.149,0x786f63,pole,.102,count,b.level<2)
+    else if(s.secondary)concretePost(b,foot,h,col,pole)
     else b.pipe([0,foot,0],[0,h,0],.155,col,pole,.09,count,b.level<2)
     const arm=h-.222
     b.box(0,arm,0,2.394,.125,.098,wood)
-    if(lower)b.box(0,arm-railOffset,0,2.421,.115,.114,0x766f60)
+    if(lower)b.box(0,arm-lowerGap(s),0,2.421,.115,.114,0x766f60)
     b.hit(0,0,.302,.302)
-    if(b.level===2)return
+    if(b.level===2&&!s.fixture)return
     for(let row=0;row<=(lower?1:0);row++){
-      const y=arm-row*railOffset
-      for(const a of sockets){
-        b.pipe([a,y+.057,0],[a,y+.241,0],.044,iron,'metal',.038,5,false)
+      const y=arm-row*lowerGap(s)
+      for(const a of armPins(s,row)){
+        if(b.level===2&&Math.abs(a)<1)continue
+        rod(b,[a,y+.057,0],[a,y+.241,0],.044,.038)
         if(!b.level)for(let i=0;i<3;i++)b.pipe([a,y+.108+i*.044,0],[a,y+.131+i*.044,0],
           .067,0x545348,'paint',.059,6,false)
       }
@@ -310,15 +357,23 @@ export function utilityPost(b,s,light){
         }
       }
     }
-    if(!s.single)b.box(0,h-2.016,.097,.194,.113,.102,iron,'metal')
-    if(lower)b.box(0,h+clampHeight,.136,.138,.082,.068,band,'metal')
+    if(s.fixture?.stub){
+      const y=h-s.fixture.stub
+      b.box(0,y-.119,0,.096,.091,1.36,wood)
+      for(const d of armPins(s,3))if(b.level!==2||Math.abs(d)>.5)
+        rod(b,[0,y-.095,d],[0,y+.019,d],.04,.037)
+    }
+    if(b.level===2)return
+    if(!s.single)b.box(0,h+messenger(s),.097,.194,.113,.102,iron,'metal')
+    if(lower)b.box(0,h+messenger(s),.136,.138,.082,.068,band,'metal')
     if(!b.level){
       for(const sign of [-1,1]){
         b.line(.03*sign,arm-.856,.075,.882*sign,arm,.075,.035,.033,steel,'metal')
         b.box(0,arm-.728,sign*.097,.203,.076,.039,iron,'metal')
         for(let j=0;j<5;j++)b.box(0,h-1.65+j*.218,sign*.089,.041,.024,.014,0x43413e)
       }
-      if(s.secondary)b.box(0,1.683,0,.317-.187/h,.102,.253-.133/h,0xd9a139)
+      if(s.fixture)b.pipe([0,-.106,0],[0,1.284,0],.151,0xd4d0c3,'paint',.146,8,false)
+      else if(s.secondary)b.box(0,1.683,0,.317-.187/h,.102,.253-.133/h,0xd9a139)
       else b.pipe([0,1.637,0],[0,1.739,0],.147,0xd9a139,'paint',.146,8,false)
       const front=s.secondary?.128-.104/h:.136
       b.box(0,2.51,front,.077,.163,.012,0x373831)
@@ -328,9 +383,10 @@ export function utilityPost(b,s,light){
     }
   })
   if(light&&road){
-    const mount=lower?(s.fit?.lamp?-1.988:-2.276):(s.single?.726:-1.07)
+    const lamp=s.fixture?.lamp
+    const mount=lamp?-lamp[0]:lower?(s.fit?.lamp?-1.988:-2.276):(s.single?.726:-1.07)
     b.at(x,y,z,Math.atan2(-road.nx,-road.nz),()=>
-      luminaire(b,h+mount,s.single?2.22:1.786,steel,true))
+      luminaire(b,h+mount,lamp?.[1]??(s.single?2.22:1.786),steel,true))
   }
 }
 
@@ -375,12 +431,13 @@ function tower(b,s){
 }
 
 function cables(b,e,a,c){
-  if(e.spec===overhead||e.spec===localArm||a.fit?.links.has(c.fit)){
-    const profile=streetSpan(b,a,c)
+  const measured=e.spec===sideSpan||e.spec===crossSpan
+  if(measured||e.spec===overhead||e.spec===localArm||a.fit?.links.has(c.fit)){
+    const profile=streetSpan(b,a,c,e)
     if(profile)return streetWires(b,a,c,profile)
     // An existing mapped span still has its original upper circuit if
     // the lower arm would no longer have clearance on a revised road.
-    if(e.spec===overhead||e.spec===localArm)return
+    if(measured||e.spec===overhead||e.spec===localArm)return
   }
   const major=e.k===14
   const span=Math.hypot(c.x-a.x,c.z-a.z)
@@ -453,7 +510,7 @@ export function utilities(b,all){
     all.columns.push(s)
     if(s.tower)tower(b,s)
     else{
-      const light=b.level<2&&s.road&&(s.road.attached||s.fit?.lamp||
+      const light=b.level<2&&s.road&&(s.fixture?!!s.fixture.lamp:s.road.attached||s.fit?.lamp||
         !s.single&&s.road.light&&s.road.road.flags&128&&noise(p.x,p.z,14)<.65&&
         !closest(all.points,p.x,p.z,21,sideLamp))
       utilityPost(b,s,light)

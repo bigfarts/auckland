@@ -315,6 +315,16 @@ export function signSite(ctx,p,q,items,blades){
       }
     }
   }
+  // The board inventory and lamp survey have different origins.
+  // Reuse a measured attachment only on an exact source-panel match.
+  if(!blades.length&&items.length===1&&marker==='warn')for(const a of ctx.all.points){
+    const panel=a.fixture?.panel
+    if(!panel||p.x!==panel[0]||p.z!==panel[1]||p.boards[0]?.code!==panel[2])continue
+    const site=columnSite(ctx.b,a)
+    if(!site||distance(site,a.x,a.z)>.55**2||invalid(ctx.used,site.x,site.z))continue
+    if(faces.some(t=>sealDistance(w,site.x+t.x,site.z+t.z,.85)<clearance))continue
+    best={x:site.x,z:site.z,mount:{arm:true,height:panel[3]}}
+  }
   if(!items.length&&blades.length&&min>.873){
     const mounted=signalMount(ctx,p,blades)
     if(mounted&&(!ctx.source||distance(ctx.source,mounted.x,mounted.z)<2**2)&&

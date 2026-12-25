@@ -190,7 +190,9 @@ function resolve(b,p,avoid){
     if(!clear(b,ctx,streets,p,x,z,pole&&!attached?.434:.891,relax?.693:.911,avoid))return
     return {x,z,nx,nz,road:street,attached,light:!pole||sealDistance(w,x,z,1)>.89}
   }
-  const initial=acceptable(p.x,p.z)
+  // Keep an independently observed shaft at its actual site when
+  // it passes the fallback footway test. All other clearances still apply.
+  const initial=acceptable(p.x,p.z,!!p.fixture)
   if(initial)return initial
   if(!guide)return
   const along=near||lane

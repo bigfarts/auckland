@@ -237,7 +237,8 @@ function renderSite(b,q,site){
   const {x,z,walk,items,blades,mount}=site
   const chevron=items[0]?.face.type==='chevron'
   const control=items.some(a=>['give','rotary','stop'].includes(a.face.type))
-  const bottom=walk?2.508:chevron?1.036:q.road.flags&128?2.015:1.52
+  const bottom=mount?.height?mount.height-items[0].h*.5:
+    walk?2.508:chevron?1.036:q.road.flags&128?2.015:1.52
   if(chevron&&items[0].w>1&&items.length===1&&!blades.length){
     const {angle,w,h,face}=items[0]
     chevronBoard(b,x,z,angle,w,h,bottom,face)

@@ -40,6 +40,12 @@ export function clearShutter(packet,m,g){
   return aperture(packet,m,g,[.135,.56,1.36,1.79]).every(q=>q.hit>-.288&&q.hit<-.078)
 }
 
+// Once a false vehicle opening is reclaimed, probe the low wall
+// across the previous shutter. A missing panel has no visible hit.
+export function closedBay(packet,m,g){
+  return aperture(packet,m,g,[.33,.52]).every(q=>q.hit>-.078)
+}
+
 // The pedestrian leaf is set back 63 mm. Sample below the upper
 // ventilation slots and either side of the handle and escutcheon.
 export function clearServiceDoor(packet,m,g){

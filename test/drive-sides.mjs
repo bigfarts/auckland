@@ -12,7 +12,8 @@ import {hasEntry} from '../src/auckland/architecture-entrances.js'
 import {gardenStamp,gardenEntry} from '../src/auckland/architecture-garden-entry.js'
 import entries from '../src/auckland/architecture-garden-data.js'
 import {boundaryRuns} from '../src/auckland/streetscape-fronts.js'
-import {frontagePlan} from '../src/auckland/streetscape-access.js'
+import {frontagePlan,blockedCrossing} from '../src/auckland/streetscape-access.js'
+import {measuredWalk} from '../src/auckland/streetscape-entrance-walks.js'
 
 const {world,get}=district()
 const pages=JSON.parse(readFileSync(new URL('./drive-side-pages.json',import.meta.url),'utf8'))
@@ -49,7 +50,12 @@ function validate(old,current,id,record){
   assert(a.drive&&a.f.garage&&steps&&steps.room>1.95,'initial')
   assert.equal(gardenStamp(m,a.f),record[0],'stamp')
   assert.equal(q.road.id,a.road.id,'road')
-  assert.deepEqual(q.foot,a.foot,'path')
+  // The walk surveys were registered after the drive correction.
+  // Apply their finishes to a copy of the original walk and require
+  // every path field to agree, including the registered finish.
+  const expected={...q,foot:{...a.foot},paths:[]}
+  measuredWalk(world,expected,blockedCrossing)
+  assert.deepEqual(q.foot,expected.foot,'path')
   assert.deepEqual(q.f.door,a.f.door,'threshold')
   for(const k of ['x','y','l','r','width','depth','canopy','count','run','rise','turn','flush'])
     assert.equal(steps[k],old.steps[k],'stairs '+k)
