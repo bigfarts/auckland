@@ -5,7 +5,7 @@ import {fitLeaf} from './architecture-lintels.js'
 import {appearanceFor} from './architecture-appearance.js'
 import {mappedWall} from './architecture-house-wall.js'
 import {surveyTone} from './architecture-colour.js'
-import {V,pick,rand,shade,withSeed} from '../mesh.js'
+import {V,pick,rand,rgb,shade,withSeed} from '../mesh.js'
 import {shadeEave,recess} from './architecture-recess.js'
 import {clamp,noise,hash,within,nearSegment} from './world.js'
 import {corners,edges,eaveCorners,ridge,roof,fascia,pitchStations,houseWall,housePeak,edgeLevel,eaveDrop} from './roofs.js'
@@ -157,9 +157,9 @@ function shaftCase(b,h,colour,brick,salt){
   const batch=b.batch('homeBrick'),first=batch.u.length
   b.box(0,h*.5,0,.843,h,.651,colour,'homeBrick',.29)
   const lot={salt:6+(salt%10)}
-  const u=(salt%19)*.038
+  const u=(salt%43)*.24+.028,v=((salt>>3)%29)*.172+.008
   for(const [k,l,r] of [[0,0,.843],[1,1.494,2.337],[2,.843,1.494],[3,2.337,2.988]]){
-    const uv=veneerUV(lot,l+u,r+u,.008-h,.008)
+    const uv=veneerUV(lot,l+u,r+u,v-h,v)
     for(let j=0;j<8;j++)batch.u[first+8*k+j]=uv[j]
   }
 }
@@ -169,18 +169,23 @@ function shaftCase(b,h,colour,brick,salt){
 function stackHead(b,h,colour,brick,salt){
   const ring=(w,d,y)=>[[-w,y,d],[w,y,d],[w,y,-d],[-w,y,-d]]
   const bed=[0x776f65,0x8b8273,0x706b60,0x826f60][salt&3]
-  let prev=ring(.417,.321,h-.243)
+  // Stagger successive courses. Offset both coordinates by whole
+  // units of the bond so different stacks do not repeat a scorch.
+  const lot={salt:6+salt%10},u=(salt%43)*.24+.028,v=((salt>>3)%29)*.172
+  let prev=ring(.424,.328,h-.243)
   function course(w,d,y,tint,low,high){
     const edge=ring(w,d,y)
     for(let k=0;k<4;k++){
       const j=(k+1)%4
       const fired=brick&&tint===colour
-      const uv=fired?veneerUV({salt:6+salt%10},0,k%2?2*d:2*w,-.087,-.002):null
+      const start=u+[0,2*w,2*(w+d),4*w+2*d][k]
+      const bottom=v+(y<h-.11?.001:.087)
+      const uv=fired?veneerUV(lot,start,start+(k%2?2*d:2*w),bottom,bottom+.084):null
       b.face(fired?'homeBrick':'plaster',tint,prev[k],prev[j],edge[j],edge[k],uv,[low,low,high,high])
     }
     prev=edge
   }
-  course(.449,.353,h-.209,colour,.39,.76)
+  course(.449,.353,h-.209,colour,.33,.52)
   course(.449,.353,h-.126,colour,.74,.52)
   if(!b.level)course(.476,.372,h-.104,0x595147,.42,.78)
   course(.476,.372,b.level?h:h-.032,brick&&salt%3?colour:bed,.82,.95)
@@ -188,9 +193,13 @@ function stackHead(b,h,colour,brick,salt){
   b.face('plaster',bed,...prev,null,[.78,.69,.74,.81])
 }
 
+const clayRing=Array.from({length:21},(_,i)=>{
+  const a=i*Math.PI/10
+  return [Math.cos(a),-Math.sin(a)]
+})
 function clayPot(b,x,y,rise,salt){
   const clay=[0x824c38,0x905340,0x734638,0x875740,0x835341][(salt>>2)%5]
-  const sides=b.level?8:10
+  const sides=b.level?8:20
   const lip=y+rise
   const r=.131+(salt%6)*.003
   if(b.level){
@@ -199,32 +208,40 @@ function clayPot(b,x,y,rise,salt){
     b.disc(x,lip,0,r,0x49322b,'paint',sides)
     return
   }
-  // Fired clay with a shadowed base, rolled rim and open dark throat.
-  const loop=(width,h)=>Array.from({length:sides},(_,k)=>{
-    const a=k*2*Math.PI/sides
-    return [x+width*Math.cos(a),h,-width*Math.sin(a)]
+  // Share the two vertices at each seam between adjacent sectors.
+  // Darkening follows the inner edge of the lip with a few short
+  // soot streaks and an uneven upper edge below the surveyed tip.
+  const g=b.batch('plaster'),point=V(),n=V(),tile=b.mat.plaster.userData.tile||1
+  const band=clayRing.map((_,k)=>{
+    const phase=salt*.833
+    const a=k*Math.PI/10
+    return .46+.27*Math.sin(3*a+phase)+.14*Math.cos(5*a-phase)+.125*Math.cos(7*a+phase)
   })
-  // Use a continuous normal along each tapered or rolled surface.
-  // The junctions between them retain their individual edges.
-  let last=r*1.09
-  let prev=loop(last,y-.011)
-  function edge(width,h,tone,lo,hi){
-    const next=loop(width,h)
-    const sy=last-width,dr=(h-prev[0][1])/width
-    const ns=next.map(([u,,z])=>V((u-x)*dr,sy,z*dr).normalize())
-    for(let k=0;k<sides;k++){
-      const j=(k+1)%sides
-      b.face('plaster',tone,prev[k],prev[j],next[j],next[k],null,[lo,lo,hi,hi],[ns[k],ns[j],ns[j],ns[k]])
+  let last=r*1.09,base=y-.011,wear=0,weather=0
+  function edge(width,h,tone,lo,hi,chip,soot){
+    const tint=rgb(tone),first=g.p.length/3
+    for(let k=0;k<=sides;k++){
+      const [c,s]=clayRing[k],f=band[k]
+      const u=(salt%11)*.223+2*Math.PI*r*k/(sides*tile)
+      n.set(c*(h-base),last-width,s*(h-base)).normalize()
+      point.set(x+last*c,base-wear*f,last*s)
+      b.vert(g,point,n,tint,u,(base-y)/tile,lo*(1-weather*f))
+      point.set(x+width*c,h-chip*f,width*s)
+      b.vert(g,point,n,tint,u,(h-y)/tile,hi*(1-soot*f))
+      const i=first+2*k
+      if(k)g.i.push(i-2,i,i+1,i-2,i+1,i-1)
     }
     last=width
-    prev=next
+    base=h
+    wear=chip
+    weather=soot
   }
-  edge(r*.81,lip-.068,clay,.31,.72)
-  edge(r*.985,lip-.051,clay,.42,.88)
-  edge(r,lip-.01,clay,.87,.61)
-  edge(r*.705,lip,0x684435,.81,.33)
-  edge(r*.703,lip-.054,0x3d312c,.48,.15)
-  b.disc(x,lip-.054,0,r*.703,0x211d1b,'paint',sides)
+  edge(r*.81,lip-.068,clay,.35,.83,.0017,.33)
+  edge(r*.985,lip-.051,clay,.38,.84,.0024,.31)
+  edge(r,lip-.01,clay,.96,.76,.0036,.49)
+  edge(r*.705,lip,0x5e3b2e,.77,.28,.0052,.61)
+  edge(r*.703,lip-.054,0x30251f,.38,.11,0,.62)
+  b.disc(x,lip-.054,0,r*.732,0x211d1b,'paint',12)
 }
 
 function steelFlue(b,h,salt){
