@@ -58,6 +58,7 @@ import {ferryBuilding} from './ferry-architecture.js'
 import {universityBuilding} from './university.js'
 import {glenfield} from './architecture-glenfield.js'
 import {stationRoof,civicWing} from './station-plans.js'
+import {memorialWing} from './architecture-memorial-fountains.js'
 import {signature} from './architecture-signature.js'
 import {profile,bays} from './architecture-elevation.js'
 import {apartmentProfile} from './architecture-apartment-plan.js'
@@ -312,6 +313,7 @@ function building(b,s,r){
   if(height.nursery)return rooftop(b,m,lines,outline,voids,height,[],base,p,true)
   const forms=[height.sides??lines,...voids.map(q=>edges(q.reverse()))]
   for(const ring of forms)for(const e of ring){
+    if(museum&&memorialWing(b,e))continue
     const surface=e.tier??height
     const eave=domestic?edgeLevel(e,surface)-base:wall
     const rows=domestic&&(bands||tiers||eave>wallDm*.1+1.37)?Math.max(1,Math.round(eave/3.098)):floors

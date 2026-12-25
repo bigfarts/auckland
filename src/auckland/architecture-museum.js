@@ -2,6 +2,7 @@ import {roof} from './roofs.js'
 import {elevation} from './architecture-elevation.js'
 import {signature} from './architecture-signature.js'
 import {portico} from './architecture-portico.js'
+import {memorialWing} from './architecture-memorial-fountains.js'
 import {memorialFrame} from './architecture-memorial-plan.js'
 import {memorialPaving} from './architecture-memorial-paving.js'
 import {cenotaph,pool} from './architecture-memorial.js'
@@ -163,6 +164,7 @@ export function museum(b,m,outline,lines,base){
   roof(b,outline,[],lines,base+15.003,base+15.003,0,roofing,b.level<2)
   for(const e of lines){
     if(e.cz<437.8&&Math.abs(e.cx-portico.x)<15.441)continue
+    if(memorialWing(b,e))continue
     b.at(e.cx,base,e.cz,e.yaw,()=>wing(b,e,base))
   }
   b.at(...memorialFrame,()=>memorialPaving(b))

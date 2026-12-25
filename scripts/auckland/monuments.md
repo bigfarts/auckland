@@ -205,3 +205,36 @@ The packed update checks the former resolved x, z, height, bearing and
 form before changing any row. A future canopy bake already contains
 the new forms. Run `node test/vegetation-norfolk.mjs` to compare the
 regional page with the walking instances, including all three trees.
+
+## Auckland War Memorial Museum campaign fountains
+
+Two blind end walls of LINZ building 4015017 face the drives above the Domain.
+[Sheet 22, 1924](https://artsandculture.google.com/asset/auckland-war-memorial-museum-building-sheet-22-exterior-details-portion-of-east-facade/zwG6yPTu-IJ3Pg)
+shows the east Gallipoli bay in elevation and section. The Museum's
+[early exterior view](https://artsandculture.google.com/asset/auckland-war-memorial-museum-exterior/ZQFcAPAQ-K-A9g)
+shows the Palestine bay on the west. These two sources control the individual
+place names, dates and proportions of the inscription fields, urns and outlets.
+The lettering, incised ornament and water appearance are approximations.
+The model makes no assumption about live operation. No photo is distributed.
+
+OSM relations 18046578 and 18046579 identify the basins. LINZ Auckland 2024
+7.5 cm imagery BA32_1000_3806 and point cloud BA32 3806 locate the wall offsets,
+clipped corners and arc. From the original wall midpoint, move along the edge
+by +0.432 m west or −0.127 m east to the centre of the recessed panel. The
+main piers are about 0.36 m forward of the panel. For a check on levels,
+transform returns to the local frame in `architecture-memorial-wings.js`.
+Keep v ≥ 0.6 m and heights 76.85–77.8 m NZVD2016. Bin by
+`max(|u|,v,(|u|+v)/√2)`. For the rim instead use a radial band with v > 0.7 m
+and heights 78–78.53 m. Medians include mixed hits around the step edges.
+
+| Band (m) | West median (n) | East median (n) | Model (m) |
+|---|---:|---:|---:|
+| 3.25–5.10 | 77.473 (226) | 77.462 (285) | 77.466 |
+| 5.43–5.63 | 77.362 (36) | 77.377 (41) | 77.331 |
+| 5.87–6.01 | 77.218 (32) | 77.192 (42) | 77.187 |
+| Rim 1.61–2.04 | 78.256 (14) | 78.276 (17) | 78.286–78.327 |
+
+`node test/museum-fountains.mjs` checks the four sections, the rounded barriers,
+walk clearance under all three mesh spacings and both wing owners in the actual
+packed skyline. `node test/museum-court.mjs` includes the adjacent routes and
+street objects. Both wings stream with the Museum at cell (41,8).

@@ -4,11 +4,13 @@
 // NZVD2016, with a small allowance above the walking surface.
 // Auckland 2024 LiDAR BA32 3806 and LINZ 7.5 cm BA32_1000_3806.
 // See scripts/auckland/measure_memorial.py for the measured sections.
+import {wingFloor,wingGrade,wingBarrier} from './architecture-memorial-wings.js'
 const x0=2479.082,z0=434.7,s=.015,c=-Math.sqrt(1-s*s)
 export const memorialFrame=[x0,0,z0,Math.atan2(s,c)]
 export const memorialPoint=(u,v)=>[x0+u*c+v*s,z0+v*c-u*s]
 export const memorialLocal=(x,z)=>[(x-x0)*c-(z-z0)*s,(x-x0)*s+(z-z0)*c]
-export const nearMemorial=(x,z)=>x>2434&&x<2525&&z>363&&z<437
+export const nearMemorial=(x,z)=>z>363&&z<459&&(z<437?x>2434&&x<2525:
+  x>2427&&x<2437||x>2520&&x<2530)
 export const monumentV=35.41
 const lerp=(a,b,t)=>a+(b-a)*t
 const clamp=t=>Math.max(0,Math.min(1,t))
@@ -84,6 +86,7 @@ function distance(p,u,v){
   return Math.max(p.l-u,u-p.r,lerp(p.a,p.aa,t)-v,v-lerp(p.b,p.bb,t))
 }
 export function museumCourt(x,z){
+  if(z>=437)return wingFloor(x,z)
   const [u,v]=memorialLocal(x,z)
   for(const p of panels)if(distance(p,u,v)<=1e-7)return p.y(u,v)
   return null
@@ -91,6 +94,7 @@ export function museumCourt(x,z){
 // A smoothed 1–2 m ground mesh would otherwise pierce the foot of
 // each riser and fill the change of direction between the side ramps.
 export function memorialGrade(x,z,h){
+  if(z>=437)return wingGrade(x,z,h)
   const [u,v]=memorialLocal(x,z)
   if(Math.abs(u)>44.5||v< -1.5||v>70.8)return h
   let height=h
@@ -112,6 +116,7 @@ function wallHit(u,v,ax,az,bx,bz,r){
   return (u-ax-x*t)**2+(v-az-z*t)**2<r*r
 }
 export function memorialBarrier(x,z,r=.23){
+  if(z>=437)return wingBarrier(x,z,r)
   const [a,v]=memorialLocal(x,z),u=Math.abs(a)
   if(u>44||v<0||v>70)return false
   const box=(x,z,w,d)=>Math.abs(u-x)<w+r&&Math.abs(v-z)<d+r
