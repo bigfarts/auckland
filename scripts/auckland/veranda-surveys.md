@@ -68,6 +68,13 @@ A palm conceals the left garage stop. A fence conceals the thresholds.
 The reconstructed shutter width, door width, sill levels, hardware,
 material colours and garden openings are approximate.
 
+The pale covering in all three lights over the garage has one lower
+edge at approximately 4.08 m above the datum. The two rectified views
+(79 and 80) show the same brightness step, leaving about 22% of the
+glass clear at the bottom. A white roller blind approximates this
+appearance at capture time. Its material and present position are unknown.
+The other windows keep their generated furnishings.
+
 The 2024 returns define two front lines at W 0.56 and 0.16 m and a
 separate rear wing. Both long sides retreat about 0.25 m to the left
 between the front and back corners. Above the covered entrance two
@@ -97,7 +104,11 @@ the entry wall. Depth on this face increases toward the street.
 
 In `railPanes`, each window lists which lights carry a horizontal rail,
 numbered from zero at the left jamb. A window without this constraint
-uses the full rail width if its record gives a rail height.
+uses the full rail width if its record gives a rail height. The optional
+`whiteBlinds` array gives the hem height above the same datum as each
+window. A null or missing value records no observation. The renderer
+quantises the covered part to 1/32 of the clear glass height for both
+interior light and exterior glare. Rain and reflections remain on the glass.
 
 A list in `edge` selects the roof envelopes touching a single wall.
 Registration rejects a discontinuous eave across that wall. A fourth

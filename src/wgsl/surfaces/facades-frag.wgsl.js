@@ -439,8 +439,11 @@ ${Shading.distanceFade}
     } else {
         keyM = floor(1024f * fract(dot(fragmentIn.vColor.xyz, vec3f(53.474f, 147.592f, 69.557f))));
     }
-    let openSash = fragmentIn.roomData.y >= 16f;
-    let floorResult = floor(fragmentIn.roomData.y + 0.5f);
+    let roomBits = floor(fragmentIn.roomData.y + 0.5f);
+    let rollerCode = floor(roomBits / 32f);
+    let measuredShade = rollerCode > 0f;
+    let floorResult = roomBits - rollerCode * 32f;
+    let openSash = floorResult >= 16f;
     let typeM = floorResult - floor(floorResult / 16f) * 16f;
     let doorM = typeM - floor(typeM / 8f) * 8f >= 4f;
     let obscureM = typeM >= 8f;
@@ -510,7 +513,7 @@ ${Shading.distanceFade}
     let NdotL = dot(outM, scene.sunVector);
     let condition = (sashM || typeM == 2f) && !doorM && opening.x > 0.82f && opening.y > 0.83f;
     let oldNet = condition && dye > 0.893f;
-    let vertical = metalM && doorM && dye > 0.663f && dye <= 0.904f;
+    let vertical = !measuredShade && metalM && doorM && dye > 0.663f && dye <= 0.904f;
     let dyeValue = dye < 0.271f;
     var condition2 = dyeValue;
     if (!dyeValue) {
@@ -518,8 +521,8 @@ ${Shading.distanceFade}
         let condition3 = oldNetValue && (!doorM || metalM);
         condition2 = condition3 && dye > 0.904f;
     }
-    let venetian = condition2;
-    let roller = dye < 0.394f && !venetian;
+    let venetian = condition2 && !measuredShade;
+    let roller = measuredShade || (dye < 0.394f && !venetian);
     var choice: f32;
     if (venetian) {
         choice = 0.078f;
@@ -620,13 +623,15 @@ ${Shading.distanceFade}
             translucency = 0.748f;
         } else {
             if (roller) {
-                let draw = (cloth.y - (0.448f - 0.876f * seed)) * opening.y;
-                uncovered.w = 0.448f - 0.876f * seed;
+                let edge = select(0.448f - 0.876f * seed, 0.5f - (rollerCode - 1f) / 32f, measuredShade);
+                let draw = (cloth.y - edge) * opening.y;
+                uncovered.w = edge;
                 fabric = smoothstep(-pix, pix, draw);
                 let hem = 1f - smoothstep(0.007f, 0.008f + pix, abs(draw - 0.012f));
                 let stitch = 1f - smoothstep(0.001f, 0.002f + pix, abs(draw - 0.031f));
                 fold = 0.896f - 0.352f * hem - 0.169f * stitch * fine;
-                linen *= select(1.15f, 0.786f, weave < 0.27f);
+                linen = select(linen * select(1.15f, 0.786f, weave < 0.27f),
+                    vec3f(0.631f, 0.635f, 0.608f), measuredShade);
                 translucency = 0.969f;
             } else {
                 if (oldNet) {
@@ -947,7 +952,7 @@ ${Shading.distanceFade}
         outgoingLight *= 0.501f + 0.499f * smoothstep(-0.016f, 0.033f, 0.5f - max(abs(st.x), abs(st.y)));
     }
     var opacityResult = diffuseColor.w;
-    glassRain(&outgoingLight, &opacityResult, normal, fragmentIn.vViewPosition, step(fragmentIn.roomData.y, 15f));
+    glassRain(&outgoingLight, &opacityResult, normal, fragmentIn.vViewPosition, select(1f, 0f, openSash));
     diffuseColor.w = opacityResult;
     fragmentColor = vec4f(outgoingLight, 1f);
     fragmentColor = linearToOutputTexel(fragmentColor);

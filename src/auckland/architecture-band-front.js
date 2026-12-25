@@ -208,6 +208,12 @@ function details(b,p,e,row,layout,grade,base,cuts,top){
       const q=sill(data,x,y)
       if(o.tilt?.[i])q.vented=o.tilt[i]
       if(o.railPanes?.[i])q.railPanes=o.railPanes[i]
+      if(o.whiteBlinds?.[i]!=null){
+        // Measure from the head of the clear glass to the hem, allowing
+        // for the top and bottom stops on the detailed sash.
+        const trim=b.level===2?0:.034
+        q.roller=(q.c-trim-y-o.whiteBlinds[i])/(q.c-q.a-2*trim)
+      }
       if(Q&&q.a>=Q.a&&q.d<=Q.d)inside.push(q)
       else{
         cuts.push(q)

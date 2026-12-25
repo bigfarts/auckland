@@ -161,6 +161,11 @@ function trace(row,walls){
       assert(!reverse&&unit?.[6]!=null&&panes.length&&new Set(panes).size===panes.length)
       assert(panes.every(k=>Number.isInteger(k)&&k>=0&&k<=unit[5].length))
     }
+    if(o.whiteBlinds){
+      assert(o.whiteBlinds.length<=windows.length)
+      for(const [i,h] of o.whiteBlinds.entries())if(h!=null)
+        assert(h>=windows[i][2]&&h<=windows[i][3])
+    }
     if(inferred)o.secondary=inferred.map(light)
     if(door){
       o.door=[...horizontal(door),...door.slice(2,5).map(cm),door[5]]

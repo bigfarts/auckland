@@ -75,6 +75,20 @@ for(const level of [0,1,2]){
   }
   homes(b)
   const data=b.finish()
+  // One three-light casement has a continuous pale blind. Verify the
+  // hem from the final glass vertices at all three walking distances.
+  const pane=data.parts.find(p=>p.id==='housePane')
+  const hems=[]
+  for(let i=0;i+7<pane.u.length;i+=8){
+    const code=Math.floor(pane.u[i]/2)-1,blind=code>>15
+    if(blind<=0)continue
+    assert.equal(code%32768>>10,3)
+    assert.equal(pane.u[i]+1,pane.u[i+2])
+    const j=i*1.5,h=pane.p[j+10]-pane.p[j+1]
+    hems.push(pane.p[j+10]-34.9-h*(blind-1)/32)
+  }
+  assert.equal(hems.length,1)
+  assert(Math.abs(hems[0]-4.08)<.035,'Blind hem at '+hems[0])
   const shutters=panels.filter(p=>p.kind==='paint'&&p.r-p.l>4&&p.h-p.a>2&&p.near<1&&p.far-p.near<.15)
   assert.equal(shutters.length,1,'Missing or repeated shutter')
   const shutter=shutters[0]

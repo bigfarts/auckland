@@ -76,6 +76,9 @@ materials.housePane.onBeforeCompile(shader)
 assert.equal(shader.uniforms.shopStock,shared)
 for(const {fragment} of finishSources('Auckland domestic casements')){
   assert.equal(fragment.match(/var shopStockMap: texture_2d<f32>/g)?.length,1)
+  assert.match(fragment,/let floorResult = roomBits - rollerCode \* 32f/)
+  assert.match(fragment,/let roller = measuredShade \|\|/)
+  assert.match(fragment,/glassRain\(.*select\(1f, 0f, openSash\)\)/)
   // Keep night and privacy diffusion, and filter at the actual projected
   // footprint on clear glass. The fade distance belongs to the opening.
   assert.match(fragment,/let haze = select\(scene\.nightLevel, 1f, obscureM\)/)
@@ -102,7 +105,7 @@ for(const {fragment} of finishSources('Auckland bays and shopfronts')){
   }
   assert.equal(fragment.match(/var shopStockMap: texture_2d<f32>/g)?.length,1)
   assert.match(fragment,/let surfaces = roomSurfaces\(/)
-  assert.match(fragment,/let rear = fittings\(stock, backUV\)/)
+  assert.match(fragment,/(?:let|var) rear = fittings\(stock, backUV\)/)
 }
 
 // Trace image copies into the real stock canvas at both texture sizes.
@@ -191,6 +194,34 @@ for(const [style,w,seed,compact,bar,rail] of [
   }]})
   assert.equal(emit.length,8)
   assert.equal(emit[3],(u[0]/2-1)%1024)
+}
+
+// A measured blind changes the direct lamp only below its hem. Preserve
+// the room key, full aperture and shape at both extremes of closure.
+let tenant
+for(const roller of [null,0,.78,1]){
+  const cell=new District(null,0,0,60,0,1)
+  cell.face('housePane',0xffffff,[0,1,0],[2,1,0],[2,3,0],[0,3,0],[0,0,1,0,1,1,0,1])
+  roomCoordinates(cell,0,{id:p.id,modern:true},{x:1,y:2,roller})
+  const {u,p:xyz}=cell.finish().parts.find(t=>t.id==='housePane')
+  const code=u[0]/2-1,steps=Math.round(32*roller)
+  tenant??=code
+  assert.equal(code%32768,tenant)
+  assert.equal(tenant>>10,3)
+  assert.equal(code>>15,roller==null?0:1+steps)
+  assert.equal(u[0]+1,u[2])
+  assert.equal(u[1]+1,u[7])
+  const emit=roomApertures({children:[{
+    name:'Auckland housePane',geometry:{attributes:{position:{array:xyz},uv:{array:u}}},
+    matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]}
+  }]})
+  if(roller===1)assert.equal(emit.length,0)
+  else{
+    assert.equal(emit.length,8)
+    assert.equal(emit[3],tenant%1024)
+    assert.equal(emit[1],2-steps/32)
+    assert.equal(emit[7],1-steps/32)
+  }
 }
 
 console.log({memory,image,encoded:file.length})

@@ -26,8 +26,13 @@ export function roomCoordinates(b,from,m,win){
     // A raised sash looks into the very same room. Preserve its key
     // and encode the unglazed portion in the next aperture type bit.
     const gap=u[i+1]===-2
+    // Above the sash bit, zero keeps the generated furnishing. A positive
+    // code gives a white roller blind in 1/32 steps. Full-width endpoints
+    // remain exact integers even when a second sheet tilts above them.
+    const blind=win.roller!=null&&u[i]===0&&u[i+2]===1?
+      1+Math.round(32*Math.max(0,Math.min(1,win.roller))):0
     for(let j=i;j<i+8;j+=2){
-      u[j]+=room+(gap?32768:0)
+      u[j]+=room+(gap?32768:0)+65536*blind
       u[j+1]+=tag+(gap?2:0)
     }
   }
