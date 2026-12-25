@@ -1,7 +1,7 @@
 """Fit wall, eave and rooftop levels to surveyed outlines and 2024 returns."""
 from vectors import *
 from infill import footprints,occupancy,gaps
-from building_identity import BuildingIndex
+from building_identity import BuildingIndex, plan_kind
 import numpy as np
 
 roofIds={'flat':0,'hipped':1,'hip':1,'gabled':2,'gable':2,'skillion':3,'pyramidal':1,
@@ -104,7 +104,7 @@ def footprint_info(v,ground,surface,rgb,zones,other_mask):
         if not kind:
             kind=(9 if area<48 else 6 if zone in (2,17) or area>970 and zone in (0,6,14,15) else
                   7 if zone in (10,4) and area>180 else 4 if zone==1 else 3 if area>780 else 1)
-        if area<32 and kind not in (8,11):kind=9
+        kind=plan_kind(kind,floors,area)
         inside=cv2.erode(m,erode,borderType=cv2.BORDER_CONSTANT,borderValue=0) if area>22 else m
         if not np.any(inside):inside=m
         yy,xx=np.nonzero(inside)

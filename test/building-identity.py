@@ -5,10 +5,20 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts/auckland'))
-from building_identity import BuildingIndex
+from building_identity import BuildingIndex, plan_kind
 
 
 class IdentityTest(unittest.TestCase):
+    def test_compact_house(self):
+        for kind in (1, 2):
+            self.assertEqual(plan_kind(kind, 2, 29.19), kind)
+            self.assertEqual(plan_kind(kind, 3, 31.63), kind)
+            self.assertEqual(plan_kind(kind, 1, 31.63), 9)
+            self.assertEqual(plan_kind(kind, 2, 7.8), 9)
+            self.assertEqual(plan_kind(kind, 0, 32), kind)
+        self.assertEqual(plan_kind(9, 2, 31.63), 9)
+        self.assertEqual(plan_kind(11, 0, 10), 11)
+
     def setUp(self):
         self.canopy = [(0, 0), (20, 0), (20, 20), (16, 20), (16, 4), (0, 4), (0, 0)]
         self.office = [(1, 5), (15, 5), (15, 20), (1, 20), (1, 5)]

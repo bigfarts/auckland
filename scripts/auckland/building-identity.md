@@ -58,3 +58,21 @@ The 2024 cloud constrains the levels below. The test uses points between 1 and 1
 * East, 139.68 m². Of 952 points, 870 are class 6. Their 10th and 90th percentiles are 16.524 and 17.610 m. The main slab is at 16.6 m. A 58.56 m² raised area contains 420 class 6 returns with a median of 17.476 m, modelled at 17.6 m. The step boundary is approximate.
 
 Openings, slab edges, use of interior space and glazing are estimates. No occupant or business is assigned. The new plans only register when the host and neighbour match and the expected gaps are clear. `node test/podium-additions.mjs` checks street and skyline geometry, clearance of the ground, collisions and the shared face. The point check above also validates the joints and tests intersection areas against the complete active page using Shapely 2. It requires this checkout and Node.
+
+## Compact terrace houses
+
+The same-plan check also finds individual two-storey homes recoded as sheds. The archive used a 32 m² cutoff before rounding the outlines to decimetres. At rebuild time, an explicitly matched house or terrace with two or three floors and at least 24 m² now keeps its use. This rule never adds a floor to an untagged plan.
+
+Five existing plans on page `-9_5` pass additional checks. Each is a `building=terrace` with `building:levels=2` in the OSM extract, matches the source way at over 0.97 intersection over union and has one LINZ address inside. Each shares at least 7 m of wall with another home to within 15 cm. The 2024 DSM and DEM at cell centres 44 cm or more inside the archived plan give the following measurements.
+
+| Address | OSM way | Samples | Median height above ground | Profile error before → after |
+|---|---:|---:|---:|---:|
+| 102D Rosier Road | 1153641151 | 20 | 6.72 m | 0.675 → 0.187 m |
+| 24 Morihana Close | 1153641166 | 23 | 6.52 m | 0.110 → 0.110 m |
+| 13 Morihana Close | 1153641168 | 22 | 7.34 m | 0.140 → 0.140 m |
+| 5 Morihana Close | 1153641172 | 23 | 7.04 m | 0.096 → 0.096 m |
+| 23 Morihana Close | 1153641178 | 20 | 7.52 m | 0.561 → 0.109 m |
+
+At the three intermediate sites the existing pitch descriptors already place the roof correctly. Raising the original 5.2 m wall datum while reducing relative ridge rise keeps the same roof surface. At 102D a level top at 76.4 m approximates the shallow, irregular roof. At 23 a single plane slopes 21% across the short dimension, subject to edge mixing next to the taller adjoining plan. The figures are mean absolute errors against the same 108 DSM cells used for interpretation. They describe fit at those cells only. Entry positions, wall finishes and interior divisions are estimates. Nearby 86 Morihana Close stays unresolved because tree returns obscure the transition to a taller neighbour.
+
+Use `node test/compact-terraces.mjs` to check the registered skyline, walking and overview rows, individual addresses, accessible approaches, upper glazing and preservation of the three fitted surfaces. Run `python3 scripts/auckland/compact-terraces.py ways.gz ELEVATION` with the same way extract as above and `BA31_10000_0503.tiff` in each elevation folder to replay the table. The five active plans retain their original IDs, rings and grades. One roof moves from modelled to fitted.

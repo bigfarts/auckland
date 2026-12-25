@@ -16,6 +16,7 @@ import {groundRanges} from './architecture-ground-data.js'
 import {plazaRanges} from './architecture-plaza-data.js'
 import {estateRanges} from './architecture-estate-data.js'
 import {fieldRanges} from './architecture-field-data.js'
+import {terraceRanges} from './architecture-compact-terraces.js'
 import {streetRanges} from './architecture-street-openings.js'
 import {pavingRanges} from './architecture-paving-data.js'
 import {garageRanges} from './architecture-garage-row-data.js'
@@ -72,7 +73,8 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const shops=applyRanges(shopSpans[i+'_'+j],i,j,p,n,size,warehouses,true)
   const links=applyRanges(airlinkRanges(i,j),i,j,p,n,size,shops,true)
   const identities=applyRanges(identityRanges(i,j),i,j,p,n,size,links,true)
-  return passageOutlook(i,j,p,n,size,identities)
+  const terraces=applyRanges(terraceRanges(i,j),i,j,p,n,size,identities,true)
+  return passageOutlook(i,j,p,n,size,terraces)
 }
 
 function applyRanges(page,i,j,p,n,size,prior,preserve=false){

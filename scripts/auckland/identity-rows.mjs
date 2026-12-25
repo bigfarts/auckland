@@ -5,6 +5,7 @@ import {unpackSheet} from '../../src/auckland/archive.js'
 import {structureStamp} from '../../src/auckland/architecture-plan-stamp.js'
 import {identitySite} from '../../src/auckland/architecture-identity.js'
 import {podiumAddition} from '../../src/auckland/architecture-podium-additions.js'
+import {previousTerrace} from '../../src/auckland/architecture-compact-terraces.js'
 const before=process.argv.includes('--before')
 const source=new URL('../../Auckland-data/',import.meta.url)
 function read(layer,sheet){
@@ -19,7 +20,7 @@ for(const file of readdirSync(new URL('sheets/',source)).sort()){
   const page=[]
   for(const raw of s.b){
     if(before&&podiumAddition(raw))continue
-    const r=before?identitySite(raw)?.source??raw:raw
+    const r=before?previousTerrace(key,raw)??identitySite(raw)?.source??raw:raw
     const id=r[0]
     page.push([...r.slice(0,9),r[9]||'',r[10]?.length||0,r[11]?.length?r[11]:null,r[12]?.length||0,structureStamp(r)])
     counts.outlines++

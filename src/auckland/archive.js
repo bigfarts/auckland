@@ -45,6 +45,7 @@ import {applyBands,applyPerimeters} from './architecture-band-plan.js'
 import {applyPavilions} from './architecture-pavilion-plan.js'
 import {applyAirlinks} from './architecture-airlink-plan.js'
 import {applyIdentities} from './architecture-identity.js'
+import {compactTerraces} from './architecture-compact-terraces.js'
 import {customsGrade,customsHeight} from './terrain-customs.js'
 import {installSites,installPassages} from './architecture-renewed.js'
 import {openPaving,openGround,openFields} from './architecture-paving.js'
@@ -244,6 +245,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   applyPavilions(i,j,objects)
   applyAirlinks(i,j,objects.b)
   applyIdentities(i,j,objects.b)
+  compactTerraces(i,j,objects.b,!roofData)
   privateSlips(i,j,objects)
   installPassages(i,j,objects)
   openFields(i,j,objects)

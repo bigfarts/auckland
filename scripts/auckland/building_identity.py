@@ -3,6 +3,15 @@
 import shapely as shp
 
 
+def plan_kind(kind, floors, area):
+    """Retain an explicit two- or three-storey home in a small envelope."""
+    if area >= 32 or kind in (8, 11):
+        return kind
+    if area >= 24 and kind in (1, 2) and floors in (2, 3):
+        return kind
+    return 9
+
+
 class BuildingIndex:
     """Index one Vector's OSM polygons in the same coordinate system as LINZ."""
 
