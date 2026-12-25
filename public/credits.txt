@@ -369,6 +369,19 @@ https://artsandculture.google.com/asset/auckland-war-memorial-museum-exterior/ZQ
 Motuihe Trust, heritage walk, historical context for the two naval displays
 https://www.motuihe.org.nz/media/5426/heritage-walk-pamphlet.pdf
 
+ST MATTHEW-IN-THE-CITY, HOBSON STREET
+
+The church profile and approaches use Auckland Council and LINZ Auckland 2024 Part 1 LiDAR, BA32 3603, and the published LINZ building outline. Heritage New Zealand and Manatū Taonga describe the fabric. Exterior references include Radosław Botev (CC BY 3.0 Poland) and Paora (CC0) on Wikimedia Commons. Measurements and further views are documented in scripts/auckland/st-matthew.md. No photographs or artwork are embedded.
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3603.laz
+https://www.heritage.org.nz/list-details/99/St-Matthew-s-in-the-City-Church-Anglican
+https://nzhistory.govt.nz/memorial/st-matthew-city-memorial
+https://commons.wikimedia.org/wiki/File:St_Matthew%27s,_Auckland_(1).jpg
+https://commons.wikimedia.org/wiki/File:St_Matthew%27s,_Auckland_(6).jpg
+https://creativecommons.org/licenses/by/3.0/pl/
+https://commons.wikimedia.org/wiki/File:St_Matthews,_Auckland_PA01.jpg
+https://commons.wikimedia.org/wiki/File:St_Matthews,_Auckland_PA02.jpg
+https://commons.wikimedia.org/wiki/File:St_Matthews,_Auckland_PA17.jpg
+
 STREET, LANDMARK AND TUNNEL LIGHTING
 
 OpenStreetMap pole locations are supplemented by estimated street and motorway lighting layouts. Fixture types, intensity, colours, occupancy and operating times are simulated. The lighting model does not represent a live utility or building inventory.

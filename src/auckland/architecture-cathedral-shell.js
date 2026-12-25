@@ -21,14 +21,27 @@ const white=0xeae5d9,cream=0xefe7d5,stone=0xc3bcae,baseStone=0x8e8a80
 const slate=0x585c62,blue=0x313e4c,masonry=0x9b5c42,oak=0xb19473
 const zinc=0x788287,glass=0x354b59,green=0x718478
 
+// Use the offset metric band of the cut stone material for coursed walls.
+// Feed it local plan coordinates. Y is the actual bed elevation, including
+// when a gable triangle starts several metres above the adjoining wall.
+export function courseUV(a,d,e,f){
+  const dx=d[0]-a[0],dz=d[2]-a[2],span=Math.hypot(dx,dz)
+  const u=768+(dx*a[0]+dz*a[2])/span
+  return [u,a[1],u+span,d[1],u+span,e[1],u,f[1]]
+}
+
 // Both the walking worker and the horizon packer support face() and line().
 // Express the whole structure in one measured local frame, with no dependency
 // on a camera, a front entrance heuristic or the loaded neighbourhood.
-function frame(b,key,y,detail){
-  const [ox,oz,angle]=churchSite[key]
+export function churchFrame(b,key,y,detail){
+  const [ox,oz,angle]=Array.isArray(key)?key:churchSite[key]
   const c=Math.cos(angle),s=Math.sin(angle)
   const place=([u,h,v])=>[ox+c*u-s*v,y+h,oz+s*u+c*v]
   const batch=(colour,a,d,e,f,id='plaster',uv=null,dim=null)=>{
+    if(id==='limestone'){
+      if(b.level<3)uv=courseUV(a,d,e,f)
+      id='ashlar'
+    }
     b.face(id,colour,place(a),place(d),place(e),f?place(f):null,uv,dim)
   }
   const brace=(a,d,w,col)=>b.line(...place(a),...place(d),w,w,col)
@@ -158,7 +171,7 @@ function mary(out){
   cross(1.741,38.514,11.939,.714,baseStone,true)
 }
 export function cathedralShell(b,key,y,detail=false){
-  const local=frame(b,key,y,detail)
+  const local=churchFrame(b,key,y,detail)
   if(key==='patrick')patrick(local)
   if(key==='trinity')trinity(local)
   if(key==='mary')mary(local)

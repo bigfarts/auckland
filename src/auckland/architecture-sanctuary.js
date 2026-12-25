@@ -14,17 +14,26 @@ function panel(b,x,y,z,w,h,colour){
 
 // Two arcs tangent to the jambs. Each course is a solid trapezoid so the
 // lancets don't produce alpha-test edges at pedestrian viewing distance.
-function pointed(b,x,base,z,w,h,tint,steps=7,head=null){
+function pointed(b,x,base,z,w,h,tint,steps=7,head=null,clear=false){
   const d=w*.5,rise=head??Math.min(h*.564,d*1.519)
   const spring=base+h-rise
   const radius=(rise*rise+d*d)/(2*d)
   let u=d,y=spring
-  panel(b,x,base,z,w,spring-base,tint)
+  // Faint reflected light continues through the spring line into the
+  // pointed head. The 256 m UV band selects neutral cathedral glass.
+  const light=(l,r,a,c)=>{
+    const pane=256+9*(x%3),v=12*(a-base),t=12*(c-base)
+    b.face('cathedralGlass',tint,[x-l,a,z],[x+l,a,z],[x+r,c,z],[x-r,c,z],
+      [pane-8*l,v,pane+8*l,v,pane+8*r,t,pane-8*r,t])
+  }
+  if(clear)light(d,d,base,spring)
+  else panel(b,x,base,z,w,spring-base,tint)
   for(let k=1;k<=steps;k++){
     const a=rise*k/steps
     const next=spring+a
     const v=k===steps?.0001:d+Math.sqrt(Math.max(0,radius*radius-a*a))-radius
-    b.face('paint',tint,[x-u,y,z],[x+u,y,z],[x+v,next,z],[x-v,next,z])
+    if(clear)light(u,v,y,next)
+    else b.face('paint',tint,[x-u,y,z],[x+u,y,z],[x+v,next,z],[x-v,next,z])
     y=next;u=v
   }
 }
@@ -40,7 +49,7 @@ function quatrefoil(b,x,y,z,width,tint){
     }
   }
 }
-export function lancet(b,x,y,z,w,h,n=1,trim=stone,rich=false){
+export function lancet(b,x,y,z,w,h,n=1,trim=stone,rich=false,clear=false){
   const a=shade(trim,.348),glass=0x374447
   const steps=b.level===2?4:8
   pointed(b,x,y-.072,z,w+.179,h+.189,a,steps)
@@ -51,11 +60,11 @@ export function lancet(b,x,y,z,w,h,n=1,trim=stone,rich=false){
     const centre=x+span*(j+.5-n*.5)
     const height=head-(Math.abs(j-(n-1)*.5)*span*.207)
     const inner=span*(n===1?.935:.824)
-    pointed(b,centre,y+.143,z+.034,inner,height,glass,steps)
+    pointed(b,centre,y+.143,z+.034,inner,height,glass,steps,null,clear&&b.level<2)
     if(b.level!==0)continue
     const body=height-Math.min(inner*.823,height*.612)
     const l=centre-inner*.494,r=centre+inner*.494,low=y+.155
-    b.face('cathedralGlass',0x38454a,[l,low,z+.041],[r,low,z+.041],
+    if(!clear)b.face('cathedralGlass',0x38454a,[l,low,z+.041],[r,low,z+.041],
       [r,low+body,z+.041],[l,low+body,z+.041],[0,0,inner,0,inner,body,0,body])
     for(let k=1;k<=4;k++){
       const bar=y+.143+body*k/4.031

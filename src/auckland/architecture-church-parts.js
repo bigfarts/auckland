@@ -44,8 +44,8 @@ function ring(b,x,y,z,w,h,offset,width,lip,body){
     }
   }
 }
-export function gothic(b,x,y,z,w,h,n,colour=warm,rich=false){
-  lancet(b,x,y,z,w,h,n,colour,rich)
+export function gothic(b,x,y,z,w,h,n,colour=warm,rich=false,clear=false){
+  lancet(b,x,y,z,w,h,n,colour,rich,clear)
   if(b.level===2)return
   const size=w>3?.121:.073
   ring(b,x,y,z+.067,w,h,0,size,.047,colour)

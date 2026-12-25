@@ -1,4 +1,5 @@
 import {atSavage,savageFloor,savageBlocked} from './savage-plan.js'
+import {nearMatthew,matthewBlocked,matthewFloor} from './architecture-matthew-plan.js'
 import {schoolFloor,schoolPortico} from './school-levels.js'
 import {lorne,inLorne,lorneFloor,lorneBlocked,lorneAccess} from './architecture-public-lorne.js'
 import {campbell,nearCampbell,campbellStepFloor,campbellStepBlocked,campbellAccess,campbellFloor,campbellBlocked} from './architecture-campbell-plan.js'
@@ -146,6 +147,10 @@ export function porticoArcade(id,x,z,r=.218){
   return v>a.back+r&&Math.abs(u)<2.238-r
 }
 export function publicFloor(x,z,world,h=null){
+  if(nearMatthew(x,z)){
+    const tread=matthewFloor(x,z)
+    if(tread!=null)return tread
+  }
   if(atSavage(x,z))return savageFloor(x,z)
   const approach=schoolFloor(x,z,h)
   if(approach!=null)return approach
@@ -220,6 +225,7 @@ export function publicFloor(x,z,world,h=null){
   return stepLevel(index)
 }
 export function publicBlocked(x,z,r=.218,h=null){
+  if(nearMatthew(x,z)&&matthewBlocked(x,z,r))return true
   if(atSavage(x,z))return savageBlocked(x,z,r)
   if(nearBaths(x,z)&&bathBlocked(x,z,r,h))return true
   if(nearVisitorWC(x,z)&&visitorBlocked(x,z,r))return true
