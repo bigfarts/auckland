@@ -1,3 +1,5 @@
+import {bandSite} from './architecture-bandstands-plan.js'
+import {underBay} from './architecture-open-bays.js'
 import {courtArcade} from './architecture-court-flight.js'
 import {recessAt,backOfBay} from './parking-recesses.js'
 import {airportArcade} from './airport-walk.js'
@@ -196,9 +198,9 @@ export function insideArcade(m,x,z,r,world){
   // The Silverdale café sits below an upper car park. Its two levels
   // use the terrain's height-aware retaining and passage checks.
   if(m.id===-1091483656)return true
-  if(m.id===rotundaID||hallSide(m.id)||walkSide(m.id))return true
+  if(bandSite(m.r)||m.id===rotundaID||hallSide(m.id)||walkSide(m.id))return true
   if(airportArcade(m.id,x,z,r))return true
-  if(porticoArcade(m.id,x,z,r))return true
+  if(porticoArcade(m.id,x,z,r)||underBay(m,x,z,r))return true
   if(ferryArcade(m.id,x,z,r))return true
   if(universityArcade(m.id,x,z,r))return true
   if(m.id===4033606||m.id===4033608)return !kioskWall(kiosks[m.id===4033606?0:1],x,z,r)

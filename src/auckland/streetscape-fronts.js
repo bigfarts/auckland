@@ -330,9 +330,36 @@ function distantFence(b,lo,hi,grade,kind,h,col){
   }
 }
 
+// Three-dimensional open rails retain their sightlines even at block
+// distance. The rail heads follow a single measured level, with each
+// post extended separately to the slope below it.
+function trellis(b,e,lo,hi,{boards,col,key}){
+  const {top,spacing,rails,depth}=boards
+  const count=Math.max(1,Math.round((hi-lo)/spacing))
+  const beam=(x,y,z,w,h,d,angle,tint,seed,post)=>{
+    if(!b.level)sawnTie(b,x,y,z,w,h,d,angle,tint,seed,post)
+    else b.box(x,y,z,angle?h:w,angle?w:h,d,tint,'paint')
+  }
+  const width=.119
+  for(let i=0;i<=count;i++){
+    const x=mix(lo,hi,i/count),low=e.ground(x)-.151
+    beam(x,(low+top)/2,0,width,top-low,width,0,shade(col,.81),key+43*i,true)
+  }
+  for(const [i,drop] of rails.entries()){
+    const y=top-drop,z=width/2+.016
+    beam((lo+hi)/2,y,z,depth,hi-lo+.072,.041,-Math.PI/2,col,key+631*i,false)
+    if(!b.level)for(let j=0;j<=count;j++){
+      const x=mix(lo,hi,j/count)
+      b.pipe([x,y,z+.019],[x,y,z+.024],.008,0x433f3a,'metal',.008,5)
+    }
+  }
+  if(b.level<2)b.hit((lo+hi)/2,0,hi-lo,width)
+}
+
 function fence(b,e,lo,hi,s,join=false){
   const {kind,h,col}=s
   if(kind==='open'||hi-lo<.357)return
+  if(kind==='trellis')return trellis(b,e,lo,hi,s)
   if(b.level===2)return distantFence(b,lo,hi,e.ground,kind,h,col)
   if(kind==='basalt'||kind==='wall'||kind==='brick'||kind==='block')
     return gardenWall(b,e,lo,hi,s,join,s.fieldstone?fieldstone:basalt)

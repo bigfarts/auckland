@@ -376,6 +376,65 @@ dated views. Lower lights, doorway, post depths, the back of the
 carport and hidden finishes remain estimates. See the
 [approach and wall controls](yard-survey.md#carport-approach).
 
+## Stepped gables and side garage
+
+[View the house from the street](https://bigfarts.github.io/auckland/?here=98.66,3928.41,-.75,.119)
+or [approach the entrance](https://bigfarts.github.io/auckland/?here=103.15,3919.55,-.85,.055).
+The LINZ source imagery for 3946889 and the small structure at 3946888
+dates from 2017. By December 2020 there was a tall, stepped roof and
+a garage projecting towards the street. The 2024 BA32_4301 survey
+and 2024–25 Auckland Council aerial show the larger rear roof crossing
+the former outbuilding. Its remaining ground is open to the sky.
+
+The survey uses six overlapping roof sheets. The tall right pitch
+continues across the two hips and front gable. The lower garage gable
+has a separate pitch. A lower return and a small upper projection
+cover the left side. Two upper walls begin above the garage. Their
+windows span 2.534 and 2.028 m, with three and two lights respectively.
+[Frames 211 and 212](https://kartaview.org/details/3315569/211)
+show the left return. [Frame 212](https://kartaview.org/details/3315569/212)
+and [frame 213](https://kartaview.org/details/3315569/213)
+show the upper front and a separate 2.612 m wide three-light window
+on the lower gable. The three planes give repeat pitches of 155, 155
+and 160 mm. The lower boards have an independent trim reference.
+All three complete frames pass the same signed contrast test on both
+jambs, the head, sill and each vertical division. The check counts a
+whole opening once, regardless of the number of panes.
+
+In these same frame pairs the eight lights show lowered Venetian
+blinds. The upper front and return repeat about every 46 mm. The
+lower front gives 47 mm. To replay these values, `house-frontages.py`
+rectifies the glass on each registered wall at 160 pixels per metre.
+It splits each light into three vertical strips, subtracts slow changes
+in brightness and checks for a shared vertical repeat between 24 and
+64 mm. The peak must remain visible in both the top and bottom
+45 cm samples across both frames of every light. Strong disagreement
+between strips or frames rejects the blind. The quoted pitches round
+the median to millimetres. Tilt, reflectance, tape and the amount of
+diffuse light through the slats are estimates. This records the
+appearance on 4 December 2020 only.
+
+The camera fit uses the visible ridges, roof corners and frames in
+the 2020 sequence. [Frame 210](https://kartaview.org/details/3315569/210)
+adds an oblique reference for the roof fit. The local camera records
+apply only to this footprint. Position, depth and colour still depend
+on the chosen wall planes and camera model. Posts, plants
+and parked vehicles obscure parts of the approach. The door, lower
+threshold, three partial upper side lights, unseen rear windows,
+folded metal colours, trim widths and parts of the drain lines are
+estimates. The inspector counts only the three complete openings.
+See the [drive and trellis controls](yard-survey.md#side-garage-and-open-rails).
+
+The former outbuilding crosses the new roof and the garden.
+Within its ring inset by 15 cm, 57 of 58 high first building
+returns match the new roof within 15 cm. The check allows 25 cm
+around the dripline and requires wall area underneath. In the
+unroofed core, 137 of 143 returns are classified ground. Narrow
+fence and shrub returns persist by the edge. Replaying the two
+plans requires the original coordinates, heights, class, colour and
+stamps. The skyline additionally requires both original byte ranges
+and shape checksums. Changing either source leaves the pair alone.
+
 ## Coordinates and checks
 
 [Detached house registration](house-frontages.md) describes the local metre
@@ -448,6 +507,12 @@ half-widths in metres and a swatch on the upper wall. The `boards`
 rectangle uses distances along the joint followed by its lower and
 upper heights above the datum. Each optional
 `cover` value selects a roof finish for the corresponding wing.
+`fieldChecks` measures the finish on a newly exposed wall with its
+own registered opening. It uses the same rectangular sampling method
+as the upper returns. A positive `corners` width places junction covers
+between the two folded caps. `rakeMetal` matches the rake to the roof
+rim. A signed `clear.overbuilt` record includes the original attributes
+of a superseded outline. Its `span` identifies the original skyline range.
 
 ## Replay
 
@@ -469,6 +534,7 @@ node test/architecture-frontages.mjs "$WORK/frontage-checks.json" "$PRIOR"
 node test/architecture-veranda.mjs
 node test/architecture-kensington.mjs
 node test/architecture-carport.mjs
+node test/architecture-rebuilt.mjs
 node test/wall-tints.mjs
 node test/architecture-flat-bush.mjs
 node test/architecture-row-houses.mjs
@@ -557,6 +623,17 @@ falls from 15.1 to 2.8 cm. The 90th percentile falls from 99.8 to
 2.9, 8.0 and 11.8 cm respectively. The check uses the flight that
 constrained the roof layout and includes low returns under the eaves.
 
+At 3946889, the prior walking roof covers 417 of 515 interior
+checks with a median absolute error of 20.3 cm and 90th percentile
+of 44.0 cm. On the same 417 checks the revised mesh gives 1.5 cm
+and 5.3 cm. All three revised models cover all 515 checks. Walking
+and direct skyline errors across the full set have a median of
+1.5 cm and 90th percentile of 5.1 cm. The packed version gives
+1.6 and 5.2 cm. The 95th percentile walking error is still 21.8 cm.
+The mean is 12.2 cm because some first returns hit side walls and
+lower roofs several metres below an overhang. All remain in the
+figures. Height checks use the same flight as roof interpretation.
+
 ## Projected roof coverage
 
 This check projects upward-facing roof triangles into the horizontal
@@ -589,6 +666,15 @@ coverage. Height checks reserve a separate interior sample.
 | 4100583 | 169.055 | 228.442 | 236.106 | 219.170 | 1,903 / 1,909 | 151 |
 | 3946886 | 120.845 | 169.353 | 165.381 | 157.102 | 2,950 / 2,972 | 161 |
 | 3946887 | 138.210 | 220.489 | 217.341 | 200.751 | 3,597 / 3,639 | 293 |
+| 3946889 | 148.025 | 154.176 | 177.151 | 107.111 | 2,033 / 2,070 | 1,255 |
+
+The roof at 3946889 overlaps only 47.77% of the combined roof and
+older LINZ area. The earlier outline extends 47.065 m² outside the
+measured roof, across ground that includes the current driveway.
+There are 738 classified ground returns there. Conversely, the revised
+roof adds 70.040 m² outside the 2017 outline, supported by 1,255
+first building returns. This is a large plan change. The plan area
+in the inspector represents the walls, excluding the overhangs.
 
 At 3946887, 82.279 m² separates the LINZ area and enclosed walls.
 The main and rear sheets cover another 18.914 and 0.465 m² inside

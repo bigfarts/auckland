@@ -1,3 +1,4 @@
+import {stageIDs,cornwall,domain} from './architecture-bandstands-plan.js'
 import {monumentBlocked} from './monument-sites.js'
 import {savageLine,savageID} from './savage-plan.js'
 // Low planting complements the measured crowns. Low points can be absent
@@ -48,7 +49,7 @@ import {roundaboutIslands} from './streetscape-islands.js'
 
 // Monuments and temporary sheds at Orams Marine can carry a default
 // residential kind. They have no front gardens, hedges or flower beds.
-const noGarden=new Set([savageID,3973018,3969914,4014975,4014979,4015862,4015864,-166256927287,
+const noGarden=new Set([...stageIDs,savageID,3973018,3969914,4014975,4014979,4015862,4015864,-166256927287,
   3955093,3955052,3955053,3955074,3955075,-766847904,3955033,3955034,3954674,
   3955087,3955088,3955089,3954652,3955030,3954591,3954592,-1221674363,3686981,3687315,-931360678,-159264474136])
 const noBeds=new Set([4,7,8,11,12,14,15,17])
@@ -62,6 +63,11 @@ const noRoad=r=>!(r.flags&6)&&(r.k===1||r.k===2)
 function place(site,form,x,z,h,r,options={}){
   const {block:b,world}=site
   if(options.grove&&alongAvenue(x,z))return
+  // Do not seed inferred flax through the measured aggregate plazas.
+  for(const s of [cornwall,domain]){
+    const [u,v]=s.axis
+    if(Math.abs(x-u)<17&&Math.abs(z-v)<17&&Math.hypot(x-u,z-v)<s.court+r)return
+  }
   if(!b.covers(x,z)||pavedApron(x,z)||freightYard(x,z)||inPlaza(x,z)||marketCourt(x,z))return
   if(site.screens)for(const s of site.screens){
     const dx=x-s.x,dz=z-s.z

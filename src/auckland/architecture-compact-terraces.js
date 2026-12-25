@@ -1,5 +1,7 @@
 // © OpenStreetMap contributors (ODbL 1.0), LINZ and Auckland 2024
 // elevation data (CC BY 4.0). See scripts/auckland/building-identity.md.
+import {countedPages,countedPlan} from './architecture-counted-floors.js'
+
 // The archive's 32 m² shed rule also caught individual terrace homes.
 export const terracePages={
   '-9_5':{size:[209486,277626],sites:[
@@ -11,23 +13,16 @@ export const terracePages={
   ]}
 }
 
-function dwelling(site,tone){
-  const {source,wall,peak,roof,fitted}=site
-  const [id,ring,base]=source
-  const r=[id,ring,base,wall,peak,tone,2,2,roof]
-  if(fitted)r.push('',[],[],fitted)
-  else if(source[12]){
-    // The measured pitch, ridge and extent are already correct. Rebase
-    // the existing plane on its eave instead of the old shed wall cap.
-    const plane=source[12].slice()
-    plane[2]-=wall-source[3]
-    r.push('',[],[],plane)
-  }
-  return r
+const pages={...terracePages}
+for(const [key,q] of Object.entries(countedPages)){
+  const old=pages[key]
+  if(!old)pages[key]=q
+  else if(q.size[0]===old.size[0]&&q.size[1]===old.size[1])
+    pages[key]={size:q.size,sites:[...old.sites,...q.sites]}
 }
 
 export function compactTerraces(i,j,rows,coarse=false){
-  const page=terracePages[i+'_'+j]
+  const page=pages[i+'_'+j]
   if(!page)return
   for(const site of page.sites){
     const {source}=site
@@ -36,20 +31,20 @@ export function compactTerraces(i,j,rows,coarse=false){
     const r=rows[k],n=r.length
     // Overview sheets lack the optional roof layer.
     if(n!==source.length&&!(coarse&&n===9))continue
-    if(JSON.stringify(r)===JSON.stringify(source.slice(0,n)))rows[k]=dwelling(site,r[5])
+    if(JSON.stringify(r)===JSON.stringify(source.slice(0,n)))rows[k]=countedPlan(site)
   }
 }
 
 export function previousTerrace(key,r){
-  const site=terracePages[key]?.sites.find(q=>q.source[0]===r[0])
-  if(site&&JSON.stringify(r)===JSON.stringify(dwelling(site,site.source[5])))return site.source
+  const site=pages[key]?.sites.find(q=>q.source[0]===r[0])
+  if(site&&JSON.stringify(r)===JSON.stringify(countedPlan(site)))return site.source
 }
 
 export function terraceRanges(i,j){
-  const page=terracePages[i+'_'+j]
+  const page=pages[i+'_'+j]
   if(!page)return
   return [...page.size,...page.sites.map(site=>{
     const [first,n,digest,tone]=site.span
-    return [first,n,digest,dwelling(site,tone)]
+    return [first,n,digest,countedPlan(site,tone)]
   })]
 }

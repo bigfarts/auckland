@@ -212,6 +212,7 @@ function details(b,p,e,row,layout,grade,base,cuts,top){
       if(o.postHalf&&i<o.windows.length)q.postHalf=o.postHalf
       if(o.tilt?.[i])q.vented=o.tilt[i]
       if(o.railPanes?.[i])q.railPanes=o.railPanes[i]
+      if(o.slats?.[i])q.slats=o.slats[i]
       if(o.whiteBlinds?.[i]!=null){
         // Measure from the head of the clear glass to the hem, allowing
         // for the top and bottom stops on the detailed sash.
@@ -286,7 +287,7 @@ function details(b,p,e,row,layout,grade,base,cuts,top){
 // doorway, projecting balcony or window row on a neighbouring elevation.
 function rear(b,p,e,high,start,cuts){
   if(e.w<2.3||high-start<2.15)return
-  const n=Math.max(1,Math.round(e.w/4.59)),rows=p.timber?1:Math.max(1,Math.round((high-start)/2.92))
+  const n=Math.max(1,Math.round(e.w/4.59)),rows=p.timber&&!p.upperStorey?1:Math.max(1,Math.round((high-start)/2.92))
   const span=(high-start)/rows
   const width=Math.min(1.716,e.w/n-.864)
   for(let j=0;j<n;j++)for(let k=0;k<rows;k++){
@@ -310,7 +311,10 @@ export function bandResidence(b,m,group,layout,p,outline,lines,base){
   if(section)Object.assign(trims,brick,{trim:section.trim,frame:section.frame,brick:brick.brick,
     material:brick.material,period:'modern',eraStyle:'recent',old:false})
   const deck=section?.timber&&layout?.units?.find(q=>q.steps?.veranda)?.steps
-  if(section?.timber)Object.assign(trims,{timber:true,modern:false,old:true,period:'bevel',eraStyle:'country'})
+  if(section?.timber){
+    if(m.r[7]===1)Object.assign(trims,{timber:true,modern:false,old:true,period:'bevel',eraStyle:'country'})
+    else Object.assign(trims,{timber:true,upperStorey:true,modern:true,old:false})
+  }
   if(section?.carport)Object.assign(trims,{brick:false,material:'siding',wallCourse:section.carport.mm*.001})
   if(section?.dormers)gableJoin(b,trims,section,roof,base,elevation)
   else closeBands(b,roof,trims.body)

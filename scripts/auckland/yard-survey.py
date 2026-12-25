@@ -603,8 +603,36 @@ def carport(data, row):
         assert len(h) > 31 and abs(crown-top) < .55
 
 
+def rebuild(data, row):
+    # Distinguish the flared crossing from its grass shoulders and
+    # verify that the side shutter has an unobstructed approach.
+    q = Sample(data, row['base'])
+    u, w, h = q.u, q.w, q.height
+    print(row['id'])
+    band = q.ground & (w > -9.6) & (w < -7.52)
+    centre = q.intensity[band & (u > .18) & (u < 2.77)]
+    lawns = q.intensity[band & (((u > -3) & (u < -1.1)) | ((u > 4.1) & (u < 7.26)))]
+    print('  seal and grass pulse medians', np.median(centre), np.median(lawns))
+    assert len(centre) > 70 and len(lawns) > 115 and np.median(centre) < .62*np.median(lawns)
+    q.section((-.25, -5.34), (2.66, -5.34), .394, .62, 0, 2.72, 0)
+    q.section((5.05, -.52), (5.05, 3.362), .396, .61, 0, 2.72, 0)
+    q.section((13.302, -5.289), (13.198, -.99), .246, .78, 1.362, 1.83, 17)
+    q.section((13.198, -.99), (13.132, 19.735), .229, 1.67, 1.97, 2.43, 100)
+    high = (u > 3.13) & (u < 13.35) & (w > -5.688) & (w < -4.54) & (h > .7)
+    shrubs = high & np.isin(q.category, [3, 4, 5])
+    centre = shrubs & (u > 3.7) & (u < 8.18)
+    end = shrubs & (u > 11.74)
+    clear = shrubs & (u > 8.4) & (u < 11.54)
+    crest = np.quantile(h[centre], .85)
+    print('  plant returns near rails', centre.sum(), clear.sum(), end.sum(),
+          '85th percentile height', round(crest, 3))
+    assert centre.sum() >= 27 and end.sum() >= 4 and clear.sum() <= 5
+    assert 1.51 < crest < 2.23
+
+
 def villa(data):
     plans = json.loads(Path(__file__).with_name('veranda-surveys.json').read_text())
+    rebuild(data, next(p for p in plans if p['id'] == 3946889))
     carport(data, next(p for p in plans if p['id'] == 3946887))
     row = next(p for p in plans if p['id'] == 3946886)
     q = Sample(data, row['base'])
@@ -643,7 +671,7 @@ def main():
     if args.hedges:
         return hedges(args.hedges, args.las)
     if args.villa:
-        return villa(read(args.las, (43, 120, 3868, 3934)))
+        return villa(read(args.las, (43, 128, 3868, 3934)))
     if args.court:
         return court(read(args.las, (14919, 15000, 13342, 13421)))
     if args.portico:

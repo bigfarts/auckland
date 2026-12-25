@@ -56,10 +56,47 @@ def verify_perimeter(row, u, w, y, held):
             assert miss < .15
 
 
+def verify_rebuild(row, points):
+    """The former footprint is part of the new house and part open ground."""
+    clear = row['clear']
+    pad = Polygon(clear['ring']).buffer(-.15)
+    q = points[contains_xy(pad, points[:, 0], points[:, 1])]
+    x, z, c, s = row['base']
+    u, w = ((q[:, :2]-[x, z]) @ [[c, s], [s, -c]]).T
+    y = q[:, 2]-row['datum']
+    # Include the drip edge and the uncertainty of the registered corners
+    # when separating the newly roofed area from the surviving courtyard.
+    roofs = [([l-.25, r+.25, a-.25, d+.25], planes)
+             for (l,r,a,d), planes in row['roofs']]
+    top = surface(roofs, u, w)[0]
+    covered = np.isfinite(top)
+    grade = (q[:, 3]==2) & ~covered
+    ground = np.median(y[grade])
+    assert grade.sum() > 150
+    # The boundary itself can support a narrow fence. On removing 20 cm
+    # from the former edge no independent overhead surface may remain.
+    open_pad = ~covered & contains_xy(pad.buffer(-.2), q[:, 0], q[:, 1])
+    assert len(y[open_pad]) > 100 and y[open_pad].max() < ground + 1.65
+    core = ~covered & contains_xy(pad.buffer(-.48), q[:, 0], q[:, 1])
+    assert core.sum() > 110 and (grade & core).sum() > .85*core.sum()
+    assert np.quantile(y[core], .98)-ground < .31
+    high = (q[:, 3]==6) & (q[:, 4]==1) & (y>ground+4.4)
+    assert high.sum() >= 32 and covered[high].all()
+    agree = np.abs(top[high]-y[high]) < .15
+    assert agree.mean() > .85
+    # Verify there is physical plan overlap as well as an overhang.
+    wall = Polygon(row['path'])
+    assert contains_xy(wall, u[high], w[high]).sum() >= 15
+    print('rebuilt site', clear['id'], 'upper', agree.sum(), 'of', high.sum(),
+          'ground', (grade & core).sum(), 'of', core.sum())
+
+
 def fit(row, points, perimeter=None):
     # The older garage must be clear at grade before the porch can
     # become walkable. Require the actual ground class in the old ring.
-    if row.get('clear'):
+    if row.get('clear', {}).get('overbuilt'):
+        verify_rebuild(row, points)
+    elif row.get('clear'):
         pad = Polygon(row['clear']['ring']).buffer(-.15)
         q = points[contains_xy(pad,points[:,0],points[:,1])]
         ground = q[q[:,3]==2,2]
@@ -176,6 +213,59 @@ def check_peak(samples, wall, sequence, photos, frames, entry, check):
         assert drift <= 5 and not polarity, (wall[0], x, y, observations)
 
 
+def slat_pitch(images, box, scale=160):
+    """Estimate the vertical repeat of a fully lowered horizontal blind."""
+    from scipy.ndimage import gaussian_filter1d
+
+    left, right, low, high, bars = box[:5]
+    if high-low < .75 or len(images) < 2:
+        return None
+    spectrum = np.fft.rfftfreq(2048, 1/scale)
+    search = np.flatnonzero((spectrum >= 1000/64) & (spectrum <= 1000/24))
+    pitch, scores = [], []
+    for x, end in zip([left]+bars, bars+[right]):
+        # Sample the central glass between the two glazing stops. Reject
+        # drapes, tree branches and leadlight, which lose phase across it.
+        margin = min(.13, .21*(end-x))
+        start, stop = np.rint((np.array([x+margin, end-margin])-left)*scale).astype(int)
+        if stop-start < .17*scale:
+            return None
+        for image in images:
+            tones = image[:, start:stop] @ [.299, .587, .114]
+            stripes = np.stack([np.median(q, axis=1) for q in np.array_split(tones, 3, axis=1)], axis=1)
+            # A repeating pattern must survive in both the top and bottom
+            # of every pane. One narrow strip cannot establish closure.
+            for edge in (stripes, stripes[::-1]):
+                sample = edge[round(.094*scale):round(.546*scale)]
+                signal = sample - gaussian_filter1d(sample, 4.2, axis=0)
+                weight = np.hanning(len(signal))[:, None]
+                modes = np.fft.rfft(weight*signal, n=2048, axis=0)[search]
+                strength = np.abs(np.mean(modes, axis=1))
+                peak = np.argmax(strength)
+                amp = strength[peak] * 2/weight.sum()
+                energy = np.mean(np.sqrt(2*np.sum(weight*signal**2, axis=0)/weight.sum()))
+                score = amp/max(energy, 1e-6)
+                if amp < 2 or score < .50:
+                    return None
+                scores.append(score)
+                pitch.append(1000/spectrum[search[peak]])
+    if np.median(scores) < .8 or np.ptp(pitch) > 4:
+        return None
+    return round(float(np.median(pitch)))
+
+
+def check_slats(samples, wall, sequence, photos, frames, boxes, slats):
+    assert len(boxes) == len(slats) and len(set(frames)) >= 2
+    for light, expected in zip(boxes, slats):
+        if expected is None:
+            continue
+        points = samples.plane(wall, light[:4], 160)
+        images = [samples.view(sequence['frames'][str(f)], points, [photos]) for f in frames]
+        mm = slat_pitch(images, light)
+        assert mm == expected, (wall[0], light, mm, expected)
+        print(wall[0], 'verified slats', mm, 'mm', len(light[4])+1, 'panes', frames)
+
+
 def check_windows(row, photos, wings):
     """Check the photographed outer frame and its internal divisions."""
     samples = importlib.import_module('street-cladding')
@@ -217,6 +307,14 @@ def check_windows(row, photos, wings):
               for i in frames]
         assert all(mm) and np.ptp(mm) <= .009 and 5*round(200*np.median(mm)) == q['mm']
 
+    # A new lower wing can hide the old wall. Require its own sampled
+    # surface at the new plan, even when an upper plane has similar paint.
+    for field in row.get('fieldChecks', []):
+        f = field['face']
+        a, b = row['path'][f], row['path'][(f+1) % len(row['path'])]
+        wall = segment(a, b, field['edge'], field['frames'], field['white'])
+        tint = samples.measure(wall, sequence, [photos], 'w', field['boards'])
+        assert tint == (field['body'], field['mm']), tint
     # An upper wall over a low wing starts inside the footprint. Use that
     # exact segment for both the boards and the lights that punctuate it.
     for check in row.get('returnChecks', []):
@@ -235,7 +333,10 @@ def check_windows(row, photos, wings):
         boxes = [[l, r, low, high, x if isinstance(x, list) else [x],
                   [] if y is None else [y], half, []]
                  for (_, l, r, low, high, x, y), half in zip(lights, check['posts'])]
-        samples.verify_windows(wall, sequence, [photos], frames, boxes, registered=True)
+        samples.verify_windows(wall, sequence, [photos], frames, boxes,
+                               registered=True, visible=bool(check.get('visible')))
+        if check.get('slats'):
+            check_slats(samples, wall, sequence, photos, frames, boxes, check['slats'])
         print(row['id'], 'verified return', index, 'windows', len(lights), 'frames', frames)
     for frames, box, expected in row.get('paletteChecks', []):
         wall = segment(row['path'][0], row['path'][1], 0, frames)
@@ -250,12 +351,16 @@ def check_windows(row, photos, wings):
         assert len(checks) == len(panel['windows']) and not panel.get('reverse')
         f, start = panel['face'], panel.get('start', 0)
         a, b = row['path'][f], row['path'][(f+1) % len(row['path'])]
-        for box, (frames, channels) in zip(panel['windows'], checks):
+        if panel.get('slats'):
+            assert len(panel['slats']) == len(checks)
+        for i, (box, (frames, channels)) in enumerate(zip(panel['windows'], checks)):
             wall = segment(a, b, f, frames)
             l, r, low, high, bars, rails = box
             light = [l-start, r-start, low, high, [x-start for x in bars], rails]
             samples.verify_windows(wall, sequence, [photos], frames, [light],
                                    registered=True, visible=True, jamb_channels=channels)
+            if panel.get('slats'):
+                check_slats(samples, wall, sequence, photos, frames, [light], [panel['slats'][i]])
             print(row['id'], 'verified bay', round(l-start, 2), 'frames', frames)
     for face, edge, half in row['windowChecks']:
         panel, = (o for o in row['faces'] if o['face'] == face)

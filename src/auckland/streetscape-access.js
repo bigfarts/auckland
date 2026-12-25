@@ -1,4 +1,5 @@
 import {measuredWalk} from './streetscape-entrance-walks.js'
+import {measuredDrives} from './streetscape-multiple-drives.js'
 import {measuredLawnLink} from './streetscape-lawn-links.js'
 import {slabLinks} from './architecture-slab-links.js'
 import {laneLinks} from './architecture-lane-aprons.js'
@@ -48,6 +49,9 @@ import {attachedLinks,lobbyCandidate,lobbyLinks,terraceWalks} from './streetscap
 import {fireStationDrives,stationDrive} from './architecture-public-drives.js'
 import {shopAprons,customerAprons,hallAccess,hallAprons,upperApproach} from './streetscape-hardstand.js'
 import {awateaApproach} from './architecture-awatea-plan.js'
+import {landingPlan,landingCourt,landingCuts} from './architecture-te-tiki-plan.js'
+import {depotCuts,depotCourt} from './architecture-depot-plan.js'
+import {mahunga} from './architecture-mahunga-plan.js'
 import {commercialUse} from './architecture-retail-use.js'
 import {serviceRole} from './architecture-service-plan.js'
 import {facilityPaths} from './architecture-service-path.js'
@@ -886,8 +890,11 @@ function frontageAt(b,m,f,unit,lane=false){
   reachKerb(world,edge)
   if(!past)measuredPedestrianGate(world,edge)
   if(edge.foot)edge.paths.push(edge.foot)
-  if(!past&&!unit&&edge.foot&&m.r[6]===1)measuredWalk(world,edge,blockedCrossing)
-  if(edge.foot?.lawnStart)measuredLawnLink(world,edge,blockedCrossing)
+  if(!past&&!unit&&edge.foot&&m.r[6]===1){
+    measuredDrives(world,edge,blockedCrossing,gateStation)
+    measuredWalk(world,edge,blockedCrossing)
+    if(edge.foot.lawnStart)measuredLawnLink(world,edge,blockedCrossing)
+  }
   const p=edge.drive
   if(bay?.padFinish&&p&&!p.side&&!p.joined&&!p.observed&&!p.driveTone&&!p.fullPaving&&
      !p.grassCentre&&!edge.observed&&!edge.shared&&!edge.lane&&Math.hypot(p.ax-bay.x,p.az-bay.z)<.045){
@@ -1018,6 +1025,8 @@ export function accessPaths(b,padMetres=0){
     }
   }
   for(const s of b.region.near(b.cx,b.cz,r+172)){
+    if(s.i===0&&s.j===12)landingCuts(s,b.cx,b.cz,r,paths)
+    if(s.i===3&&s.j===8)depotCuts(mahunga,s,b.cx,b.cz,r,paths)
     for(const m of longFronts(s)){
       if(m.a>b.cx+r+31||m.c<b.cx-r-31||m.b>b.cz+r+31||m.d<b.cz-r-31)continue
       const faces=attachedCandidate(m.r)&&attachedPlan(b.region,m)
@@ -1231,6 +1240,22 @@ function apronPlan(region,m){
   const mappedShop=!!commercialUse(m.r)
   const k=mappedShop?4:m.r[6]
   if(k===7)return awateaApproach(m.r)
+  if(k===6&&m.s.i===3&&m.s.j===8){
+    const unit=mahunga.unit(m.r)
+    if(unit){
+      const item=depotCourt(mahunga,unit,region,clearBay)
+      apronCache.set(m,item)
+      return item
+    }
+  }
+  if(k===6&&m.s.i===0&&m.s.j===12){
+    const site=landingPlan(m.r)
+    if(site){
+      const item=landingCourt(region,site,clearBay)
+      apronCache.set(m,item)
+      return item
+    }
+  }
   if(k===3&&m.r[10]?.length){
     const upper=upperApproach(region,m)
     if(upper){apronCache.set(m,upper);return upper}

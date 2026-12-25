@@ -1,5 +1,6 @@
 // The walking survey has IDs. A panorama has only a 60 m owner cell,
 // a tenant code and the endpoints of each oriented exterior wall.
+import {countedHome} from './architecture-counted-floors.js'
 import {houseWalls} from './architecture-house-wall-data.js'
 import {structureStamp} from './architecture-plan-stamp.js'
 
@@ -17,6 +18,8 @@ export function mappedWall(m){
   const q=houses.get(m.id)
   if(q&&m.r[6]===q.kind&&Math.floor(m.x/60)===q.i&&Math.floor(m.z/60)===q.j&&
      structureStamp(m.r)===q.stamp)return q
+  const home=countedHome(m.r)
+  if(home?.tone!=null)return home
 }
 
 export function mappedPanel(city,k,salt){

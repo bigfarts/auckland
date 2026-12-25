@@ -6,9 +6,11 @@ import {inventory} from './architecture-renewed.js'
 import {laneStamp} from './architecture-plan-stamp.js'
 import {canopyCRC as positionCRC} from './canopy-changes.js'
 import {awatea} from './architecture-awatea-plan.js'
+import {landing} from './architecture-te-tiki-plan.js'
 
 function site(i,j){
   if(i===6&&j===9)return awatea
+  if(i===0&&j===12)return landing
 }
 
 export function addSlabs(i,j,{b,r}){

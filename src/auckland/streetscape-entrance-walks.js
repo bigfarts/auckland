@@ -59,10 +59,15 @@ function safe(w,q,p,blocked){
   return Math.abs(prev-h)<.146*len+.102
 }
 
-export function measuredWalk(w,q,blocked){
+export function walkReading(q){
   if(!q.foot)return
   const pick=observation(q.m)
-  if(!pick||pick.stamp!==walkSignature(q))return
+  if(pick&&pick.stamp===walkSignature(q))return pick
+}
+
+export function measuredWalk(w,q,blocked){
+  const pick=walkReading(q)
+  if(!pick)return
   if(!pick.lawn)return fitWalk(w,q,pick.code,blocked)
   const stop=lawnStart(q)
   if(stop!==undefined)q.foot.lawnStart=stop

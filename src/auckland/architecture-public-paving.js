@@ -1,3 +1,4 @@
+import {parkingBay,parkingCells} from './architecture-open-bays.js'
 import {eden,remuera,mary,birkenhead,teAtatu,panmure,fireCourt as fire} from './architecture-public-walk.js'
 import {parkArches} from './monument-sites.js'
 import {marketPaving} from './market-paving.js'
@@ -58,9 +59,19 @@ function ancillaryPaving(g,b){
   const radius=b.size*.5+31
   for(let i=Math.floor((b.cx-radius)/300);i<=Math.floor((b.cx+radius)/300);i++)
     for(let j=Math.floor((b.cz-radius)/300);j<=Math.floor((b.cz+radius)/300);j++){
-      if(!serviceCells.has(i*4096+j))continue
+      if(!serviceCells.has(i*4096+j)&&!parkingCells.has(i*4096+j))continue
       for(const m of b.region.houses(b.cx,b.cz,radius)){
         const {id,r,s}=m
+        const bay=parkingBay(m)
+        if(bay){
+          g.fillStyle='#04c400'
+          g.beginPath()
+          g.moveTo(...bay.ring[0])
+          for(let k=1;k<4;k++)g.lineTo(...bay.ring[k])
+          g.closePath()
+          g.fill()
+          continue
+        }
         if(r[6]!==9)continue
         const kind=serviceRole(id)
         if(kind==='toilets'){facilityApron(g,m,b);continue}

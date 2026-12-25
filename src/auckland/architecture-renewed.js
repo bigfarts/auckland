@@ -47,10 +47,22 @@ function page(source){
   return cache.get(source)
 }
 
+// These replaced lots have their surviving dwellings in the base
+// sheet already. Only retire the old pair, together. The two plan
+// signatures, named street, neighbours and addresses gate the walk.
+// Both unoccupied source spans must also match in the packed page.
+const formerCourts={
+  '2_-6':[199327,261681,[
+    [[3902377,3649964417,97535,66,1870958065,2786128520],
+     [3902379,3188691351,97601,107,2257299276,1180572992]],
+    [],false,[816877008,2698126077,4162469063]
+  ]]
+}
+
 export function formerSites(i,j){
   const key=i+'_'+j
   const records=[]
-  for(const source of [renewedPages[key],passagePages[key]]){
+  for(const source of [renewedPages[key],passagePages[key],formerCourts[key]]){
     const data=page(source)
     if(data)for(let k=2;k<data.length;k++)records.push(...data[k][0])
   }
@@ -71,7 +83,9 @@ export function installSites(i,j,rows){
 // Street replacements depend on the final nearby plans and mapped ways.
 // Check all members against this same snapshot before replacing any of them.
 export function installPassages(i,j,objects){
-  replaceSites(objects.b,page(passagePages[i+'_'+j]),objects)
+  const key=i+'_'+j
+  replaceSites(objects.b,page(passagePages[key]),objects)
+  replaceSites(objects.b,formerCourts[key],objects)
 }
 
 function replaceSites(rows,data,objects){
@@ -135,7 +149,9 @@ export function renewOutlook(i,j,p,n,size,prior){
 }
 
 export function passageOutlook(i,j,p,n,size,prior){
-  return appendOutlook(page(passagePages[i+'_'+j]),p,n,size,prior)
+  const key=i+'_'+j
+  const current=appendOutlook(page(passagePages[key]),p,n,size,prior)
+  return appendOutlook(formerCourts[key],p,n,size,current)
 }
 
 function appendOutlook(data,p,n,size,prior){

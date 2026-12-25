@@ -40,7 +40,7 @@ for(const [key,page] of Object.entries(bandPages)){
     for(const other of [changed,{...old,end:old.end+1},{...old,parts:[old.r]}])
       assert.equal(active(other),other)
   }
-  const direct=blocks([[i,j,bandSpans[key].slice(2).map(span=>span[3])]])
+  const direct=blocks([[i,j,bandSpans[key].slice(2).map(span=>span[3]).filter(Boolean)]])
   const priorRoofs=[],walk=[],archive=[],live=[]
   for(const p of page.plans){
     const [ox,oz,c,s]=p.sections.base
@@ -133,7 +133,8 @@ for(const [key,page] of Object.entries(bandPages)){
   const original=page.plans.map(p=>[p.id,source.find(q=>q[0]===p.id)[1],...p.original])
   for(const [id] of page.drop){
     original.push(source.find(q=>q[0]===id))
-    assert(![...world.houses(-9093,-552,30)].some(q=>q.id===id))
+    const {ring}=example.find(q=>q.clear?.id===id).clear
+    assert(![...world.houses(...ring[0],30)].some(q=>q.id===id))
   }
   const intact=structuredClone(original)
   applyBands(i,j,intact)
@@ -165,10 +166,10 @@ for(const [key,page] of Object.entries(bandPages)){
   }
 }
 assert.deepEqual(new Set(example.map(q=>q.id)),address)
-assert.equal(metrics.walls,27)
-assert.equal(metrics.windows,46)
-assert.equal(metrics.doors,22)
-assert.equal(metrics.estimatedDoors,22)
+assert.equal(metrics.walls,28)
+assert.equal(metrics.windows,47)
+assert.equal(metrics.doors,23)
+assert.equal(metrics.estimatedDoors,23)
 console.log('Surveyed house groups',metrics)
 for(const [source,v] of Object.entries(errors))if(v.length){
   const hits=v.filter(Number.isFinite).sort((a,b)=>a-b),at=f=>hits[Math.floor(hits.length*f)]

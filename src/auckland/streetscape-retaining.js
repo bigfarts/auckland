@@ -1,3 +1,4 @@
+import {apronBanks} from './terrain-apron-banks.js'
 import {victoriaBanks,victoriaApron} from './station-victoria-grade.js'
 import {serviceBanks} from './terrain-service-ridges.js'
 import {wellesleyBanks,wellesleyEdge,wellesleyGrade} from './terrain-wellesley-cut.js'
@@ -142,6 +143,7 @@ export function retainingIndex(world,s){
     const {a,b}=e
     const range=e.upperWalk?5.113:e.west?7.32:e.spec==='ramp'?5.55:e.spec==='abutment'?4.7:radius
     if(e.upperWalk)index.walkRadius=range
+    if(e.apron)index.apronWalk=true
     for(let i=Math.floor((Math.min(a.x,b.x)-range)/20);i<=Math.floor((Math.max(a.x,b.x)+range)/20);i++){
       for(let j=Math.floor((Math.min(a.z,b.z)-range)/20);j<=Math.floor((Math.max(a.z,b.z)+range)/20);j++){
         const key=i*32768+j
@@ -151,6 +153,7 @@ export function retainingIndex(world,s){
     }
   }
   if(s.i===-2&&s.j===-7||s.i===-3&&s.j===-9||s.i===2&&s.j===-4)serviceBanks(s,put,(x,z)=>sealDistance(world,x,z,4))
+  if(s.i===-2&&s.j===-7)apronBanks(s,put)
   installMotorwayBanks(world.motorways,s,put)
   if(s.i===0&&s.j===0)junctionBank(world.motorways,s,put)
   if(s.i===-1&&s.j===2)clinicBanks(put)
@@ -214,6 +217,13 @@ export function shelf(e,t,upper,original,d=0){
       const w=mix(ease((radius-d)/2.37),ease((1.21-d)/.89),ease(along/2))
       return mix(original,mix(a.hi,b.hi,t),w)
     }
+  }
+  if(e.apron){
+    // Taper sooner on the high side. The stair on the upper lawn
+    // already has measured ground under both sides of its threshold.
+    const fade=upper?ease((.481-d)/.366):ease((1.14-d)/.81)
+    const w=mix(a.strength,b.strength,t)*fade
+    return mix(original,upper?mix(a.hi,b.hi,t):mix(a.lo,b.lo,t),w)
   }
   const ramp=e.spec==='ramp'
   if(e.upperWalk){

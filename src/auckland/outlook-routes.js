@@ -11,11 +11,15 @@ import {footwaySides,footwayOffset,footwayWidth} from './streetscape-verge.js'
 import {unpackSheet} from './archive.js'
 import {cutoutCover} from './parking-cutouts.js'
 import {loadingPaint} from './streetscape-loading.js'
+import {courtPaint} from './architecture-party-court.js'
 import {deckWalk} from './architecture-lower-deck-plan.js'
 import {siloYards} from './architecture-silo-yards.js'
 import {tankYards} from './architecture-tank-yards.js'
 import {nathanAprons} from './architecture-nathan-grounds.js'
 import {awateaAprons} from './architecture-awatea-plan.js'
+import {landingAprons} from './architecture-te-tiki-plan.js'
+import {depotAprons} from './architecture-depot-plan.js'
+import {mahunga} from './architecture-mahunga-plan.js'
 import {parkingSurface,bayDividers} from './parking-surface.js'
 import {hardstandTypes} from './streetscape-hardstand.js'
 import {pakurangaApron} from './outlook-pakuranga.js'
@@ -28,7 +32,8 @@ import {druryMarkings} from './station-drury-markings.js'
 export function roadPage(raw,n,integrated=false){
   const s=unpackSheet(raw,integrated)
   const {areas,aisles,sites:lots,cuts}=parkingSurface(s)
-  const sites=awateaAprons(s,nathanAprons(s,tankYards(s,siloYards(s,lots))))
+  const yards=landingAprons(s,tankYards(s,siloYards(s,lots)))
+  const sites=depotAprons(mahunga,s,awateaAprons(s,nathanAprons(s,yards)))
   if(!s.r.length&&!s.c.length&&!s.b.length&&!areas.length&&!sites.length)return null
   const canvas=new OffscreenCanvas(n,n)
   const g=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
@@ -88,6 +93,7 @@ export function roadPage(raw,n,integrated=false){
     }
     bayDividers(g,bays,'#ffed00',.128)
   }
+  courtPaint(g,s,true)
   const roads=[],pavedPaths=[]
   for(let i=0;i<s.r.length;i++){
     const r=s.r[i]

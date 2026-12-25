@@ -1,6 +1,7 @@
 // Only inconclusive, generated bays qualify. Leave a subsequently
 // mapped drive, measured opening or changed plan in control.
 import entries from './architecture-garden-data.js'
+import {driveSurvey} from './streetscape-multiple-drive-data.js'
 import unserved from './architecture-unserved-data.js'
 import {measuredSides} from './architecture-street-cladding.js'
 import {vehicleAccess} from './streetscape-verge.js'
@@ -43,7 +44,7 @@ function stillUnserved(world,m,f,record){
 }
 
 export function gardenEntry(world,m,f,lines){
-  const prior=entries.get(m.id),record=prior??unserved.get(m.id)
+  const prior=entries.get(m.id),record=prior??unserved.get(m.id)??driveSurvey(m)?.garden
   if(!record||!f.garage||!f.door||prior&&!f.near||f.wing||f.units||f.court||f.shutters||f.service||
     f.approach||hasEntry(m)||bays.has(m.id)||approaches.has(m.id)||garageSides.has(m.id)||
     aprons.has(m.id)||record[0]!==gardenStamp(m,f))return

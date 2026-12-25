@@ -169,6 +169,24 @@ const surveys=new Map([
     // Pavers beside the full-width court, one unobstructed walking line.
     walk:[[6.19,-.14,.85],[6.19,-5.51,.936,[7,.69,.49,.11]]]
   }],
+  // The drive turns across the court into a side-facing shutter. The
+  // lower wall and raised trellis separate the lawn from the approach.
+  [3946889,{
+    sheet:[0,3],kind:2,stamp:2874831831,road:7634080,gate:[1.472,-5.532],
+    threshold:[5.128,4.442],clear:[1.423,-3.225],
+    crossing:[1.472,-5.541,1.517,-10.145,1.523,tar,2.441],
+    drives:[[1.031,-2.679,1.031,-5.591,2.027,concrete],
+      [1.107,4.492,1.107,-2.72,1.89,concrete],
+      [4.502,4.486,4.502,-2.353,1.687,concrete]],
+    side:[[.664,14.036,.664,4.418,1.76,concrete]],
+    walk:[[5.131,2.28,.578],[1.201,2.28,.616],[1.47,-5.579,.63]],turf:true,
+    walls:[[3.114,-5.51,13.295,-5.343,'trellis',1.72,0xb79d73,
+      {top:55.827,spacing:2.039,rails:[.084,.749,1.397],depth:.078}],
+      [3.195,-5.32,3.194,-2.937,'wall',.421,0x948b81,{plain:true}],
+      [13.302,-5.289,13.198,-.99,'timber',1.362,0x947a59,{flush:true}],
+      [13.198,-.99,13.132,19.735,'timber',1.886,0x947a59,{flush:true}]],
+    box:[2.829,-5.389,0xdad6ce,.763,0,{tx:.95890876,tz:.28371463,flat:true,slot:54.87}]
+  }],
   // Asphalt over the verge narrows at a pair of street trees. The
   // wider concrete floor continues under an open-ended carport.
   [3946887,{
@@ -456,7 +474,7 @@ const surveys=new Map([
 // Do not use a nearby continuation or an arbitrary road centreline.
 // Walk along the photographed apron to the first signed seal transition,
 // allowing for a cropped cul-de-sac and the revised kerb on later sheets.
-function meetStreet(world,drive){
+export function meetStreet(world,drive){
   const {ax,az,bx,bz}=drive,dx=bx-ax,dz=bz-az
   const span=Math.hypot(dx,dz),ux=dx/span,uz=dz/span
   let along=0
@@ -591,6 +609,7 @@ export function surveyedYard(world,m,f){
 // unmeasured status and the matched yard before replacing any part of a
 // divider. Keep the rear span where the observed frontage ends.
 const replaced=new Map([
+  [37379794115,[3946889,28,9,-.74,.74]],
   [29402227589,[3946887,9,-33,-.86,.86]],
   [25837068562,[3946886,146,-494,-12.89,1.17]],
   [28311708547,[3946886,29,9,-.769,.769]],

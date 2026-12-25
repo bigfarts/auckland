@@ -1,5 +1,6 @@
 // One deterministic entrance layout for the house, drive, letterbox and garden.
 // All coordinates returned here are in regional metres, including across sheets.
+import {bandSite} from './architecture-bandstands-plan.js'
 import {corners,edges} from './roofs.js'
 import {clamp,noise,within} from './world.js'
 import {evidence} from './architecture-evidence.js'
@@ -8,6 +9,7 @@ import {localStock} from './architecture-stock.js'
 import garageSides from './architecture-garage-data.js'
 import {structureStamp} from './architecture-plan-stamp.js'
 import {adjoiningShells} from './architecture-opening-clearance.js'
+import {countedHome} from './architecture-counted-floors.js'
 import {newDevelopment} from './architecture-renewed.js'
 import {garageRow} from './architecture-garage-rows.js'
 import {yardOpening} from './architecture-yard-opening.js'
@@ -68,6 +70,8 @@ function period(m){
   if(kind===9)return 'shed'
   const surveyed=registeredElevation(m.r)
   if(surveyed)return surveyed.period
+  const home=countedHome(m.r)
+  if(home)return home.period
   if(newDevelopment(m.r))return kind===2?'terrace':'modern'
   if(n>3||wall>92||style===0&&wall>51)return 'modern'
   const r=noise(m.x,m.z,m.id+261),tile=noise(m.x,m.z,m.id+629)
@@ -118,7 +122,7 @@ function period(m){
 // the additional survey levels describe a large or named civic building.
 export function dwelling(r){
   if(r[6]!==1&&r[6]!==2)return false
-  if(publicShell(r)||commercialUse(r)||boatSurvey(r))return false
+  if(bandSite(r)||publicShell(r)||commercialUse(r)||boatSurvey(r))return false
   if(!r[10]?.length)return true
   if(typeof r[9]==='string'&&/school|hall|offices?|church|temple|hotel|lodge|gallery|centre|apartments|college|club|museum|health|hospital/i.test(r[9]))return false
   return r[3]<=110&&r[10].every(level=>level[0]<=165)
@@ -176,7 +180,7 @@ function parkingRow(region,m,lines,record){
 
 const layouts=new WeakMap()
 export function frontage(b,m,lines=undefined){
-  if(boatSurvey(m.r)||storagePlan(m.r))return null
+  if(bandSite(m.r)||boatSurvey(m.r)||storagePlan(m.r))return null
   let cache=layouts.get(b)
   if(!cache)layouts.set(b,cache=new Map())
   if(cache.has(m.id))return cache.get(m.id)
@@ -213,7 +217,7 @@ export function frontage(b,m,lines=undefined){
     const size=villa?1.24:1.075
     const drive=w>5.75&&!villa&&!bungalow?region.roadAt(cx+nx*2.4,cz+nz*2.4,6,r=>r.k===21):null
     let side=drive?Math.sign((drive.x-cx)*nz-(drive.z-cz)*nx)||1:noise(seed.cx,seed.cz,m.id+6)<.5?-1:1
-    const hasGarage=!villa&&!bungalow&&w>5.75&&m.r[3]>=25&&
+    const hasGarage=!villa&&!bungalow&&w>5.75&&m.r[3]>=25&&!countedHome(m.r)&&
       noise(seed.cx,seed.cz,m.id+3)<(drive?.87:modern?.53:kind==='brick'?.23:.08)
     let t=0
     if(hasGarage){

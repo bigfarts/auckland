@@ -2,6 +2,7 @@
 // which detail level of a building is visible to the camera. Compile
 // local survey rectangles and curved plans into light-grid footprints
 // once. Repeated survey IDs can have different axes on adjoining wings.
+import {stageVolumes} from './architecture-bandstands-plan.js'
 import {houseVolumes} from './university-house-plan.js'
 import {libraryVolumes} from './university-library-plan.js'
 import {glennVolumes} from './university-glenn-plan.js'
@@ -37,6 +38,7 @@ include(glennVolumes)
 include(scienceVolumes)
 include(clockVolumes)
 include(rotundaVolumes)
+include(stageVolumes)
 include(publicVolumes)
 
 // Keep the gap between the two Symonds Street covers. Their edges are

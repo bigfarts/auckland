@@ -5,6 +5,7 @@ import {clamp,hash,noise,mix} from './world.js'
 import {threeLamps} from './monument-sites.js'
 import {edenLights,edenRoad} from './streetscape-eden.js'
 import {graftonLamps,graftonRoute} from './architecture-grafton-plan.js'
+import {courtNear} from './architecture-party-court.js'
 import {nathanPlan} from './architecture-nathan-plan.js'
 import {closest,support,junctions} from './streetscape-survey.js'
 import {usableRoad,vehicleAccess} from './streetscape-access.js'
@@ -132,6 +133,14 @@ function lamps(b,all){
   const {region:w}=b
   const measured=all.points.filter(sideLamp),utilityPoles=all.points.filter(utility)
   const added=[]
+  // A curved mast beside the angled office. The shaft, mounting height
+  // and overhang are resolved independently in the BA32 3602 cloud.
+  if(courtNear(b,20)&&!closest(measured,861.11,-1079.56,2.17)){
+    const q={x:861.11,z:-1079.56,nx:.985,nz:.173,h:9.39,reach:2.39,bend:.89}
+    added.push(q)
+    all.columns.push(q)
+    if(b.covers(q.x,q.z))column(b,q)
+  }
   for(const p of measured){
     if(bridgeLantern(p))continue
     const q=columnSite(b,p)

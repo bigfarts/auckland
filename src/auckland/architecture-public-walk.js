@@ -1,3 +1,4 @@
+import {platformFloor} from './architecture-bandstands-plan.js'
 import {atSavage,savageFloor,savageBlocked} from './savage-plan.js'
 import {nearMatthew,matthewBlocked,matthewFloor} from './architecture-matthew-plan.js'
 import {schoolFloor,schoolPortico} from './school-levels.js'
@@ -147,6 +148,8 @@ export function porticoArcade(id,x,z,r=.218){
   return v>a.back+r&&Math.abs(u)<2.238-r
 }
 export function publicFloor(x,z,world,h=null){
+  const platform=platformFloor(x,z,world)
+  if(platform!=null)return platform
   if(nearMatthew(x,z)){
     const tread=matthewFloor(x,z)
     if(tread!=null)return tread

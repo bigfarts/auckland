@@ -2,8 +2,11 @@
 // walking sheet has a different outline, building class or fitted roof.
 // Register one exact span per building, regardless of how many of those
 // sources changed. Never discover a building from its new centre.
+import {baySpans} from './architecture-open-bays-data.js'
 import {renewOutlook,passageOutlook} from './architecture-renewed.js'
 import {siloDirect,siloRanges} from './architecture-silo-plan.js'
+import {inferenceRanges} from './architecture-inferred-data.js'
+import {inferredGroups} from './architecture-inferred-groups-data.js'
 import {tankRanges} from './architecture-tank-plan.js'
 import {facetPages} from './architecture-facet-data.js'
 import {cellFacetPage} from './architecture-cell-facets.js'
@@ -20,8 +23,10 @@ import {airlinkRanges} from './architecture-airlink-plan.js'
 import {applyIdentities,identityRanges,coveredOutlook} from './architecture-identity.js'
 import {lowerWings} from './architecture-lower-wings.js'
 import {daldySpan,replaceDaldy} from './architecture-daldy-plan.js'
+import {grahamSpan} from './architecture-party-plan.js'
 import {nathanSpans} from './architecture-nathan-plan.js'
 import {slabOutlook} from './architecture-slab-additions.js'
+import {mahunga} from './architecture-mahunga-plan.js'
 import {storageRanges} from './coastal-storage-data.js'
 import {shedSpans} from './coastal-boatshed-plan.js'
 import {groundRanges} from './architecture-ground-data.js'
@@ -94,12 +99,18 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const complete=group&&edited?.length!==(fields?.length??0)+group.length-2?fields:edited
   const commons=applyRanges(commonsRanges[i+'_'+j],i,j,p,n,size,complete,true)
   const venues=applyRanges(venueRanges[i+'_'+j],i,j,p,n,size,commons,true)
-  const bands=applyRanges(bandSpans[i+'_'+j],i,j,p,n,size,venues,true)
+  // A roof that occupies a former outbuilding's ground and the removal
+  // of that outbuilding must travel together. An earlier edit or stale
+  // byte range invalidates the same connected group as on the walk.
+  const sheet=bandSpans[i+'_'+j]
+  const joined=sheet?.some(row=>row[3]===null)
+  const bands=applyRanges(sheet,i,j,p,n,size,venues,true,joined)
   const rings=applyRanges(ringSpans[i+'_'+j],i,j,p,n,size,bands,true)
   const measured=applyRanges(fittedSpans[i+'_'+j],i,j,p,n,size,rings,true)
   const pavilions=applyRanges(pavilionRanges(i,j,measured),i,j,p,n,size,measured)
   const sheds=applyRanges(shedSpans(i,j,pavilions),i,j,p,n,size,pavilions)
-  const storage=applyRanges(storageRanges[i+'_'+j],i,j,p,n,size,sheds,true)
+  const carports=applyRanges(baySpans[i+'_'+j],i,j,p,n,size,sheds,true)
+  const storage=applyRanges(storageRanges[i+'_'+j],i,j,p,n,size,carports,true)
   const rows=applyRanges(rowRanges[i+'_'+j],i,j,p,n,size,storage,true)
   const warehouses=applyRanges(warehouseRanges[i+'_'+j],i,j,p,n,size,rows,true)
   const shops=applyRanges(shopSpans[i+'_'+j],i,j,p,n,size,warehouses,true)
@@ -114,14 +125,21 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const cells=applyRanges(cellFacetPage(i,j),i,j,p,n,size,facets,true)
   const silos=siloRanges(i,j,p,n,size,cells)
   const rest=i===0&&j===-2?applyRanges(daldySpan,i,j,p,n,size,silos,true):tankRanges(i,j,p,n,size,silos)
-  if(i!==2||j!==0)return slabOutlook(i,j,p,n,size,rest)
+  if(i!==2||j!==0){
+    const front=i===0&&j===-1?applyRanges(grahamSpan,i,j,p,n,size,rest,true):rest
+    const slabs=slabOutlook(i,j,p,n,size,front)
+    const reviewed=applyRanges(inferenceRanges[i+'_'+j],i,j,p,n,size,slabs,true)
+    const groups=applyRanges(inferredGroups[i+'_'+j],i,j,p,n,size,reviewed,true)
+    if(i===3&&j===8)return applyRanges(mahunga.spans,i,j,p,n,size,groups,true,true)
+    return groups
+  }
   const full=applyRanges(nathanSpans,i,j,p,n,size,rest,true)
   return full?.length===(rest?.length??0)+nathanSpans.length-2?full:rest
 }
 
-function applyRanges(page,i,j,p,n,size,prior,preserve=false){
+function applyRanges(page,i,j,p,n,size,prior,preserve=false,together=false){
   if(!page||page[0]!==n||page[1]!==size)return prior
-  let rows
+  let rows,applied=0
   for(let k=2;k<page.length;k++){
     const [first,count,digest,source]=page[k],end=first+count
     if(first<0||!count||end>n||shapeHash(p,n,first,count)!==digest)continue
@@ -137,10 +155,14 @@ function applyRanges(page,i,j,p,n,size,prior,preserve=false){
     // A prior roof correction on exactly this span is superseded by
     // the current source record. A removed shape contributes no faces.
     const edited=source?surveyBuildings(i,j,[source.slice()]):null
+    // A former single packed span can own multiple detached houses.
+    if(page[k][4]?.length&&page===inferredGroups[i+'_'+j])for(const other of page[k][4])edited.push(other.slice())
     const record={first,end,r:edited?.[0]??null}
     if(edited?.length>1)record.parts=edited.slice(1)
     if(old)rows[rows.indexOf(old)]=record
     else rows.push(record)
+    if(together)applied++
   }
+  if(together&&applied!==page.length-2)return prior
   return rows?rows.sort((a,b)=>a.first-b.first):prior
 }

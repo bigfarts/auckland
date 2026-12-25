@@ -1,3 +1,5 @@
+import {parkingBay,bayWall} from './architecture-open-bays.js'
+import {bayRoof} from './architecture-parking-cover.js'
 import {supportedEnvelope,packedSupports} from './architecture-support.js'
 import {packedPlantChecks} from './architecture-plant-check.js'
 import {plateEnvelope,plateRows} from './architecture-plate-plan.js'
@@ -55,6 +57,8 @@ import {rooftop} from './architecture-rooftop.js'
 import {portStructure} from './architecture-port.js'
 import {railFronts} from './architecture-porters.js'
 import {distantGarden} from './vegetation-glasshouse-distance.js'
+import {oldStages,stageShell} from './architecture-bandstands-shell.js'
+import {bandSite} from './architecture-bandstands-plan.js'
 import {bandShell} from './vegetation-rotunda-plan.js'
 import {missingStems,appendStems} from './vegetation-pit-fill.js'
 import {amendedCanopy} from './canopy-changes.js'
@@ -82,8 +86,11 @@ import {pembridgeHouse} from './architecture-pembridge.js'
 import {waikohanga} from './architecture-waikohanga.js'
 import {achillesHouse} from './architecture-achilles.js'
 import {daldyOffice} from './architecture-daldy.js'
+import {partyFront} from './architecture-party.js'
 import {nathanResidences} from './architecture-nathan.js'
 import {koAwatea} from './architecture-awatea.js'
+import {landingWarehouse} from './architecture-te-tiki.js'
+import {mahungaWarehouse} from './architecture-mahunga.js'
 import {wellesleyPlan} from './architecture-lower-wings.js'
 import {wellesleyCentre} from './architecture-wellesley.js'
 import {wingFront} from './architecture-wing-front.js'
@@ -234,6 +241,11 @@ function building(b,s,r){
   if(Array.isArray(r[9]))r=recoverRoof(r)
   if(r[6]===3)r=retailLevels(r)
   if(r[0]===3972549)r=replaceExcavation(r)
+  if(r[0]===3919001){
+    const owner=pathBounds(r[1],.1,s.x,s.z)
+    b.cell(owner.x,owner.z)
+    r=partyFront(b,r)
+  }
   const [id,path,low,wallDm,topDm,swatch,k,n,shape,facade,levels=[],holes=[]]=supportedEnvelope(plateEnvelope(r))
   if(graftonGlass(id)){
     if(id===-429541501)graftonBridge(b)
@@ -242,11 +254,15 @@ function building(b,s,r){
   const tint=appearanceFor(id)?.roof??surveyTone(r,s,true)??swatch
   const m={...pathBounds(path,.1,s.x,s.z),id,r,s}
   b.cell(m.x,m.z)
+  const platform=bandSite(r)
+  if(platform)return stageShell(b,platform)
   if(stMatthew(b,r))return
   if(achillesHouse(b,m))return
   if(daldyOffice(b,r))return
   if(nathanResidences(b,r))return
   if(koAwatea(b,r))return
+  if(landingWarehouse(b,r))return
+  if(mahungaWarehouse(b,r))return
   if(wellesleyPlan(r))return wellesleyCentre(b,m)
   if(k===11&&grandstand(b,m))return
   if(k===11&&airlinkShell(b,r,corners(path,s)))return
@@ -304,6 +320,11 @@ function building(b,s,r){
       return
     }
   }
+  const parking=parkingBay(m)
+  if(parking){
+    bayRoof(b,parking)
+    if(!parking.core)return
+  }
   const folded=under==null&&measuredRow(m,true)
   const wall=folded?.inset?wallDm*.1:folded?folded.wall-base:museum?15.1:domestic?houseWall(r,outline,lines):podiumHeight(p,wallDm*.1)
   const pitch=p.storey||(k===6?5.8:p.residential?3.181:3.563)
@@ -318,8 +339,9 @@ function building(b,s,r){
   const bands=domestic&&bandSurvey(r)
   // Skyline roofs have no separate soffit pass. Extend only the
   // clipping polygon, keeping the measured pitch on the wall basis.
-  let cover=outline
-  const rim=domestic&&surveyedProjection(r)
+  let cover=parking?.core??outline
+  const facing=parking?edges(cover):lines
+  const rim=!parking&&domestic&&surveyedProjection(r)
   if(rim){
     eaveCorners(lines)
     cover=lines.map(e=>[e.x+e.left[0]*rim,e.z+e.left[1]*rim])
@@ -328,7 +350,7 @@ function building(b,s,r){
   const height=folded?drawFold(b,m,court?.ring??outline,court?.lines??lines,folded,tint):
     bands?bandRoof(b,bands,s,outline,lines,tint):cap?setbackRoof(b,cap,outline,lines,base,shape,tint):
     tiers?tierRoof(b,tiers,outline,base,shape,tint):
-    hallRoof(b,m,cover,voids,lines,base+wall,summit,museum?0:shape,museum?0x777778:tint,0,outline)
+    hallRoof(b,m,cover,voids,facing,base+wall,summit,museum?0:shape,museum?0x777778:tint,0,outline)
   finishNativeRoof(id,firstRoof,b.vertices,b.colour,b.uv)
   b.mode=solid
   if(court)return glazedCourt(b,m,court,height)
@@ -336,7 +358,7 @@ function building(b,s,r){
   if(bands)closeBands(b,height,p.body)
   if(tiers)closeTier(b,height,base,p)
   if(height.nursery)return rooftop(b,m,lines,outline,voids,height,[],base,p,true)
-  const forms=[height.sides??lines,...voids.map(q=>edges(q.reverse()))]
+  const forms=[height.sides??facing,...voids.map(q=>edges(q.reverse()))]
   for(const ring of forms)for(const e of ring){
     if(museum&&memorialWing(b,e))continue
     const surface=e.tier??height
@@ -350,6 +372,7 @@ function building(b,s,r){
       domestic&&(bands||tiers||eave>wallDm*.1+1.37)?Math.max(1,Math.round(eave/3.098)):floors
     if(e.suspended!=null)b.wall(e,base,e.suspended,eave,p,p.podium,
       Math.max(1,Math.round((eave-e.suspended)/3.098)),e.suspended)
+    else if(bayWall(parking,e))b.wall(e,base,0,eave,p,solid,1,-6.86)
     else b.wall(e,base,grade??0,eave,p,p.podium,rows,under==null?-6.86:.039)
     if(surface.style)fascia(b,e,base+eave,surface,p.body,p.trim,false)
   }
@@ -435,7 +458,8 @@ function unpack(i,j,b){
   const halls=oldHalls(i,j,p,n,len,oldRoofLevels(i,j,p,n,len,prior))
   const sheds=serviceOutlook(i,j,p,n,len,oldOutbuilding(i,j,p,n,len,halls))
   const priorRoofs=oldFolds(i,j,p,n,len,oldFickling(i,j,p,n,len,sheds))
-  const roofs=registeredBuildings(i,j,p,n,len,oldSavage(i,j,p,n,len,priorRoofs))
+  const registered=registeredBuildings(i,j,p,n,len,oldSavage(i,j,p,n,len,priorRoofs))
+  const roofs=oldStages(i,j,p,n,len,registered)
   const priorShapes=pakurangaRanges(i,j,p,n,len,obsoleteShapes(i,j,p,n,len,roofs),shapeHash)
   let rows=stationRanges(i,j,p,n,len,priorShapes)
   // Original Northcote shelter box. Verify the full position stream
@@ -452,6 +476,7 @@ function unpack(i,j,b){
     const delta=new Envelope()
     const sheet={x:1200*i,z:1200*j}
     if(roofs)for(const q of roofs){
+      if(q.platform)stageShell(delta,q.platform)
       if(q.r)building(delta,sheet,q.r)
       if(q.parts)for(const part of q.parts)building(delta,sheet,part)
     }

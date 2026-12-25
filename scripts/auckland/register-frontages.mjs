@@ -143,6 +143,11 @@ function boardColour(tone,samples,frames){
   },0)
 }
 
+function checkBlind(pitch,frames,row){
+  assert(Number.isInteger(pitch)&&pitch>=24&&pitch<=63)
+  assert(new Set(frames).size>=2&&frames.every(f=>row.frames.includes(f)))
+}
+
 function trace(row,walls,paint){
   const groups=new Map()
   for(const {face,windows,inferred,door,garage,start=0,reverse,estimated,viewPairs,...extra} of row.faces){
@@ -176,6 +181,10 @@ function trace(row,walls,paint){
       const unit=o.windows[i]
       assert(!reverse&&unit?.[6]!=null&&panes.length&&new Set(panes).size===panes.length)
       assert(panes.every(k=>Number.isInteger(k)&&k>=0&&k<=unit[5].length))
+    }
+    if(o.slats){
+      assert(o.slats.length===windows.length&&viewPairs&&!o.whiteBlinds&&!o.arch)
+      for(const [i,mm] of o.slats.entries())if(mm!=null)checkBlind(mm,viewPairs[i][0],row)
     }
     if(o.whiteBlinds){
       assert(o.whiteBlinds.length<=windows.length)
@@ -259,7 +268,7 @@ for(const [key,ids] of Object.entries(keys)){
     const {base,roofs,edge,portico,joints,pipes,rear,trim,frame,stamp:before,datum}=input
     const old=s.b.find(r=>r[0]===id),small=coarse.b.find(r=>r[0]===id)
     assert(structureStamp(old)===before&&structureStamp(small)===before)
-    const house=old[6]===1||input.timber&&old[6]===2&&old[7]===1
+    const house=old[6]===1||input.timber&&old[6]===2&&old[7]===input.levels&&input.levels<=2
     assert(old[2]===deci(datum)&&house&&!old[9]&&!old[10]?.length&&!old[11]?.length&&!old[14]?.length)
     if(perimeter){
       assert.equal(old[12]?.length,6)
@@ -299,11 +308,16 @@ for(const [key,ids] of Object.entries(keys)){
       const {id:former,stamp:digest,ring}=input.clear
       const prior=s.b.find(r=>r[0]===former)
       assert(prior&&structureStamp(prior)===digest)
-      assert(prior[6]===9&&prior.length===9&&!prior[5])
+      assert(prior[6]===9&&prior.length===9)
+      if(input.clear.overbuilt){
+        // A replacement may occupy part of a former garage. Its former
+        // height and roof colour must still agree with the source survey.
+        assert.deepEqual(prior.slice(2),input.clear.overbuilt)
+      }else assert(!prior[5])
       assert.deepEqual(corners(prior[1],s).flat().map(deci),ring.flat().map(deci))
       page.drop.push([former,digest,prior.slice(2)])
       ;(retire[key]??=[]).push([former,prior[1],null])
-      absent.push([key,former])
+      if(!input.clear.span)absent.push([key,former])
     }
     // Perimeter records still carry the archived stamp, but their
     // aperture measurements may have improved since the baseline.
@@ -320,6 +334,17 @@ for(const [key,ids] of Object.entries(keys)){
     const surface=input.walls.map(([i,j,joint,panels])=>{
       const wall=walls[i],prev=paint[5][j]
       const [a,b,c,d]=prev
+      const field=input.fieldChecks?.find(q=>q.face===i)
+      if(field){
+        // Keep the capture registration on the original structure, but
+        // store the new plane's own measured colour, pitch and endpoints.
+        const alignment=((c-a)*wall.nz-(d-b)*wall.nx)/Math.hypot(c-a,d-b)
+        assert(!perimeter&&input.timber&&!joint&&!panels&&alignment>.95)
+        assert(field.body>0&&field.mm>=100&&field.mm<=225&&prev[4][0][1]==='w')
+        assert(input.faces.some(q=>q.face===i&&q.viewPairs?.some(([frames])=>
+          frames.length>=2&&frames.every(k=>field.frames.includes(k)))))
+        return [...[wall.x,wall.z,wall.u,wall.v].map(deci),[[1000,'w',field.body,field.mm]]]
+      }
       assert((c-a)*wall.nz-(d-b)*wall.nx>wall.w*7)
       if(perimeter)return onRing(wall,prev)
       // A skew roof outline can collapse several straight wall returns
@@ -342,6 +367,14 @@ for(const [key,ids] of Object.entries(keys)){
     })
     const sections={base,roofs,joints,portico,pipes,rear,trim,frame,rim:input.rim,underlap:input.underlap,
       dormers:input.dormers,stack:input.stack,mast:input.mast,rakes:input.rakes,piers:input.piers,heads:input.heads}
+    if(input.corners){
+      assert(input.timber&&input.dormers&&joints.length&&input.corners>=.102&&input.corners<=.191)
+      sections.corners=input.corners
+    }
+    if(input.rakeMetal){
+      assert(input.rakes?.length&&input.rim&&input.timber)
+      sections.rakeMetal=true
+    }
     if(input.outlets){
       for(const [j,station,reach] of input.outlets){
         const [,,a,b,c,d]=joints[j]
@@ -426,9 +459,11 @@ for(const [key,ids] of Object.entries(keys)){
     }
     const veranda=input.faces?.some(o=>o.veranda)
     if(veranda||input.timber){
-      // The detached facade is still a single-storey house. The open
-      // veranda is supported by posts, not a second enclosed wing.
-      assert(!perimeter&&input.levels===1&&(paint?.[5][0][4][0][1]==='w'||sections.carport))
+      // An open veranda does not imply an upper floor. Require a separate
+      // registered timber face above the lower cap for two-storey timber.
+      const storeys=input.levels===1||(!veranda&&input.levels===2&&old[7]===2&&
+        input.returnChecks?.length&&input.fieldChecks?.length)
+      assert(!perimeter&&storeys&&(paint?.[5][0][4][0][1]==='w'||sections.carport))
       sections.timber=true
       archived[9]=[surface[0]?.[4][0][2]??archived[9][0],archived[9][1],veranda?11:12]
     }
@@ -444,6 +479,10 @@ for(const [key,ids] of Object.entries(keys)){
         const place=input.dormers.filter(v=>v[0]===j).indexOf(row)
         const {body,mm,posts}=verified
         const half=posts[place]
+        if(verified.slats){
+          assert(!verified.peaked&&!verified.partial&&verified.slats.length===posts.length)
+          if(verified.slats[place]!=null)checkBlind(verified.slats[place],verified.frames,input)
+        }
         if(verified.peaked){
           const [rise,side]=verified.peaked
           assert(!swatch&&body>0&&half===0&&bars.length===2&&y==null)
@@ -453,7 +492,9 @@ for(const [key,ids] of Object.entries(keys)){
           return [j,l,r,a,b,x,y,[body,pitch],!!verified.partial,0,verified.peaked]
         }
         assert(!swatch&&!partial&&body>0&&mm>=100&&mm<=225&&half>=0&&half<=.105)
-        return [j,l,r,a,b,x,y,[body,mm],false,half]
+        const light=[j,l,r,a,b,x,y,[body,mm],false,half]
+        if(verified.slats?.[place]!=null)light.push(null,verified.slats[place])
+        return light
       }
       if(!paint)assert(!swatch&&partial)
       if(!swatch)return row
@@ -482,7 +523,7 @@ execFileSync(process.execPath,['scripts/auckland/architecture-registration.mjs',
   '--baseline='+prior,'--changes='+join(work,'retire.json'),'--roof='+join(work,'prior.json'),
   '--output='+work,'--report='+join(work,'claims.json')])
 const report=JSON.parse(readFileSync(join(work,'claims.json')))
-assert.equal(report.registered,inside.length)
+assert.equal(report.registered,inside.length+inside.filter(row=>row.clear?.span).length)
 assert.deepEqual(report.walkOnly,absent)
 for(const k of ['towers','reserved','skipped'])assert(!report[k].length)
 const expected=inside.filter(row=>row.envelope)
@@ -492,6 +533,14 @@ const {registeredPages}=await load(work,'architecture-registration-data')
 for(const [key,blob] of Object.entries(registeredPages)){
   const page=spans[key]=typeof blob==='string'?JSON.parse(gunzipSync(Buffer.from(blob,'base64'))):blob
   for(const span of page.slice(2)){
+    if(span[3]===null){
+      // A former structure can also have its own AKV2 triangles.
+      // Bind the exact range and digest to its replacement survey.
+      const source=inside.find(o=>o.clear?.span?.[0]===span[0]&&keys[key].includes(o.id))
+      assert(source?.clear?.overbuilt)
+      assert.deepEqual(span.slice(0,3),source.clear.span)
+      continue
+    }
     const plan=pages[key].plans.find(q=>q.id===span[3][0])
     assert(plan?.archived)
     // A prior low eave may already replace the original AKV2 span.

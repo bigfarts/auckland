@@ -10,7 +10,8 @@ import {railDecks,railSamples} from '../scripts/auckland/architecture-rail-decks
 import {unpackSheet} from '../src/auckland/archive.js'
 import {outlook} from '../src/auckland/outlook-build.js'
 import {reviewed} from '../src/auckland/architecture-clearance-data.js'
-import {formerSites} from '../src/auckland/architecture-renewed.js'
+import {formerNathan,nathanID} from '../src/auckland/architecture-nathan-plan.js'
+import {formerSites,originalStamp} from '../src/auckland/architecture-renewed.js'
 import {groundPlans} from '../src/auckland/architecture-ground-data.js'
 import {plazaPlans} from '../src/auckland/architecture-plaza-data.js'
 import {estatePlans} from '../src/auckland/architecture-estate-data.js'
@@ -23,6 +24,7 @@ import {streetPlans} from '../src/auckland/architecture-street-openings.js'
 import {pavingPlans} from '../src/auckland/architecture-paving-data.js'
 import {lanePlans} from '../src/auckland/architecture-lane-data.js'
 import {pathCrownPlans} from '../src/auckland/architecture-path-crown-data.js'
+import {retiredInferences} from '../src/auckland/architecture-inferred-data.js'
 import {crownPlans} from '../src/auckland/architecture-crown-data.js'
 import {accessPlans} from '../src/auckland/architecture-access-data.js'
 import {retiredPlans} from '../src/auckland/architecture-overlap-data.js'
@@ -105,6 +107,15 @@ for(const [key,ids] of Object.entries(reviewed)){
   const nested=[...retiredPlans[key]||[],...accessPlans[key]||[],...lanePlans[key]||[],...pavingPlans[key]||[],...groundPlans[key]||[],...plazaPlans[key]||[],
     ...estatePlans[key]||[],...streetPlans[key]||[],...victoriaPlans[key]||[],...fieldPlans[key]||[],...infieldPlans[key]||[],
     ...commonsPlans[key]||[],...venuePlans[key]||[],...pathCrownPlans[key]||[],...trees,...formerSites(i,j)]
+  if(retiredInferences[key])nested.push(retiredInferences[key])
+  if(key==='2_0'){
+    assert(records.has(nathanID))
+    for(const [id,stamp] of formerNathan){
+      const r=original.find(q=>q[0]===id)
+      assert.equal(originalStamp(r),stamp)
+      nested.push([id,structureStamp(r)])
+    }
+  }
   const retired=new Map([...prior,...nested].map(q=>[q[0],q[1]]))
   assert.equal(retired.size,prior.length+nested.length,'Duplicate removal '+key)
   overlaps+=nested.length

@@ -30,6 +30,7 @@ import {slopeRoot,ledgeTrees} from './vegetation-escarpment.js'
 import {coastalSupport} from './vegetation-tidal.js'
 import {terracePalms} from './market-planters.js'
 import {civicTrees} from './vegetation-civic.js'
+import {courtTrees} from './architecture-party-court.js'
 import {onSharedStreet,streetGrates} from './vegetation-promenades.js'
 import {freyReturn,freyCanopy} from './vegetation-freyberg.js'
 import {kiwiCanopy} from './vegetation-kiwi.js'
@@ -385,6 +386,7 @@ export function* resolvedTrees(site,pad=0,withPits=true){
   yield* civicTrees(site,r)
   yield* drurySaplings(site,r)
   yield* streetGrates(site,r)
+  yield* courtTrees(site,r)
   yield* freyCanopy(site,r)
   yield* kiwiCanopy(site,r)
   yield* cookCanopy(site,r)

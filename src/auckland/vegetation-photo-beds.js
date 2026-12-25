@@ -129,6 +129,17 @@ const beds=new Map([
     ['shrub',13.361,17.259,2.215,.703,.657,[.982,1.017,.936]],
     ['shrub',13.28,18.342,2.041,.668,.531,[.971,.967,.924]]
   ]}],
+  // Newer shrubs climb the lower part of the street rails unevenly.
+  // Retain the long open spans visible beside the vehicle approach.
+  [3946889,{yard:true,stations:[
+    ['shrub',3.997,-4.827,1.39,.424,.311],
+    ['shrub',4.677,-4.838,1.774,.597,.342],
+    ['shrub',5.536,-4.887,1.471,.504,.32],
+    ['shrub',6.223,-4.799,1.622,.536,.346],
+    ['shrub',7.21,-4.755,1.827,.483,.351],
+    ['shrub',7.873,-4.817,1.384,.446,.307],
+    ['shrub',12.367,-4.583,1.135,.444,.329]
+  ]}],
   // BA32_4301 and KartaView 3315569 frames 210–211. An irregular
   // bed of palms and rounded shrubs behind the low stone wall.
   [3946887,{yard:true,stations:[

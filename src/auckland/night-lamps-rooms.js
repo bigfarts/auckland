@@ -43,7 +43,11 @@ export function roomApertures(group){
       const code=Math.floor(.5*u[i])-1,j=i*1.5,id=code%32768
       // The lit blind belongs to the pane shader. Project a direct lamp
       // only through the part of the opening below its recorded hem.
-      const roller=Math.floor(code/32768),clear=roller?1-(roller-1)/32:1
+      // Higher codes are lowered slats. The shader scatters light on
+      // their back, with no unshaded area for a separate lamp beam.
+      const roller=Math.floor(code/32768)
+      if(roller>33)continue
+      const clear=roller?1-(roller-1)/32:1
       // Small privacy lights in a single front door share a lamp and
       // are already illuminated by the adjacent porch and wall fittings.
       if(id>=8192||clear<=0)continue

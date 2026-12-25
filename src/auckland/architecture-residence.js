@@ -1,3 +1,5 @@
+import {parkingBay,bayWall} from './architecture-open-bays.js'
+import {bayRoof} from './architecture-parking-cover.js'
 import {facetTag,shallowFacets} from './architecture-facet-planes.js'
 import {nativeRoofs} from './architecture-native.js'
 import {stackCover} from './architecture-stack-covers.js'
@@ -947,6 +949,11 @@ export function pitchCover(r,skin){
 }
 
 export function residence(b,m,outline,lines,low,under,roofColour){
+  const parking=parkingBay(m)
+  if(parking){
+    bayRoof(b,parking)
+    if(!parking.core)return
+  }
   const s=m.s,r=surveyedEaves(s,recoverRoof(m.r))
   const full=b.level<2
   let layout=full?frontage(b,m,lines):null
@@ -967,8 +974,11 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const wallLevel=folded?folded.wall-low:cap?.low.wall??houseWall(r,outline,lines),rise=housePeak(r,outline,lines)
   const voids=tiers?null:(r[11]||[]).map(q=>corners(q,s))
   const drop=tiers||cap||folded?0:eaveDrop(r)
-  const insetWalls=under==null&&!tiers&&!cap&&!folded&&r===m.r&&wallReturn(m,b.region,lines,layout)
-  const rimPlan=insetWalls?.outline??outline,wallLines=insetWalls?.sides??lines
+  const insetWalls=!parking&&under==null&&!tiers&&!cap&&!folded&&r===m.r&&wallReturn(m,b.region,lines,layout)
+  // Clip the surveyed pitches to the enclosed rooms. Preserve the
+  // original ridge reference and full entry wall on the occupied side.
+  const rimPlan=parking?.core??insetWalls?.outline??outline
+  const wallLines=parking?edges(rimPlan):insetWalls?.sides??lines
   const site=insetWalls&&{id:m.id,path:insetWalls.path}
   if(site)for(let i=0;i<wallLines.length;i++){
     const e=wallLines[i],prior=lines[i]
@@ -979,7 +989,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     cap?setbackRoof(b,cap,outline,lines,low,r[8],p.roof,p.skin):
     tiers?tierRoof(b,tiers,outline,low,r[8],p.roof,p.skin):
     roof(b,rimPlan,voids,wallLines,low+wallLevel,low+rise,r[8],p.roof,full,pitchCover(r,p.skin),r[12],
-      outline,drop,nativeRoofs[m.id],insetWalls?lines:null)
+      outline,drop,nativeRoofs[m.id],insetWalls||parking?lines:null)
   if(roofline.eaveCover&&!tiers&&!cap&&!folded){
     roofline.eaveCover.owner=m.id
     roofline.eaveCover.outline=rimPlan
@@ -1009,7 +1019,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   if(insetWalls&&roofline.style)joinReturns(wallLines,p.pavilion?.576:projection)
   if(tiers)closeTier(b,roofline,low,p,roofline.style?projection:.088)
   const finish=gableFinish(p,low)
-  const overhang=tiers||cap||folded?null:layout&&shelter(m,b.region,lines,layout)
+  const overhang=tiers||cap||folded||parking?null:layout&&shelter(m,b.region,lines,layout)
   if(overhang)soffit(b,p,overhang,roofline.wall)
   let shortEaves
   const water=spoutPlan(p,b.level)
@@ -1056,6 +1066,13 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     const accent=!corner&&!local?.wall&&!p.mappedWall&&p.modern&&!main&&w>=1.14&&noise(reference.cx,reference.cz,p.id+403)<.413
     b.at(cx,low,cz,e.yaw,()=>withSeed(hash(reference.cx,reference.cz,p.id),()=>{
       const l=-w*.5,r=w*.5,bottom=Math.min(level-.209,height-.546)
+      if(bayWall(parking,rim)){
+        // The return is behind the low roof. No evidence for an
+        // additional door, window or shutter on the new wall.
+        foundation(b,p,band,l,r,bottom,grade,null)
+        wall(b,e,coat,l,r,bottom,height,false,false)
+        return
+      }
       if(upper){
         const n=Math.max(1,Math.round((height-principal)/room))
         const plan=openingPlan(b,e,p,layout,grade,principal,height,n,false,true,null)

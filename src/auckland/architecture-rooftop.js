@@ -1,3 +1,4 @@
+import {surveyedDeck} from './architecture-counted-floors.js'
 import {supportedTier} from './architecture-support.js'
 import {checkedPlant} from './architecture-plant-check.js'
 import {plateTints,plateHousing,plateInlay} from './architecture-plate-finish.js'
@@ -333,7 +334,7 @@ export function rooftop(b,m,lines,ring,holes,skin,layers,low,p,custom=false){
   }
   if(b.level<3&&!layers.length&&skin.style&&!park&&!skin.nursery)rooftopSolar(b,m,skin)
   const occupied=park?new Set():measured(b,m,ring,holes,skin,layers,low,p)
-  if(custom||park&&!layers.length)return
+  if(custom||park&&!layers.length||layers.length&&surveyedDeck(m.r))return
   if(!layers.length&&!occupied.has(0)&&!skin.style)serviceRoof(b,lines,ring,skin.wall,p,holes)
   for(const {h,ring,walls} of layers){
     if(h>=p.height-.12&&!occupied.has(h)&&!openDeck(park,h,ring))serviceRoof(b,walls,ring,low+h,p)

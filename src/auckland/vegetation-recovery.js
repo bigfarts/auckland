@@ -7,6 +7,7 @@ import {crowns} from './architecture-crowns.js'
 import {surveyCrowns} from './vegetation-classified.js'
 import {hash} from './world.js'
 import {absentSummits} from './vegetation-summits.js'
+import {returnedRows,returnedSpan} from './vegetation-inferred-plans.js'
 import {parkFans} from './vegetation-park-fans.js'
 
 // Where a measured centre covers a footway, put the stem on the verge
@@ -45,6 +46,16 @@ for(const t of parkFans){
   pages.get(index).push(t)
 }
 
+// Cross sections of connected, low-branching crowns, registered against
+// the removed plan. Fit after existing stems and never move onto paving.
+for(const [inferredPlan,yaw,rows] of returnedRows)for(const [x,z,y,h,rx,rz,light,dx=0,dz=0] of rows){
+  const index=page(Math.floor(x/1200),Math.floor(z/1200)),key=hash(x,z,77671)
+  if(!pages.has(index))pages.set(index,[])
+  const form=h>9||key%4===1?'bush':'thicket'
+  pages.get(index).push({x,z,y,h,rx,rz,light,key,form,yaw,branchAngle:key*.00421,
+    dx,dz,kind:2,grove:true,infill:true,inferred:true,recovered:true,inferredPlan})
+}
+
 // Additional inferred cores carry the checked root coordinates only if
 // the crown centre lies over a path. Retain the measured tip in both LODs.
 const alongPaths=Object.values(pathCrownPlans).flatMap(page=>page.map(q=>[...q[7],q[0]]))
@@ -68,6 +79,7 @@ export function recoverStems(b,pad,trees){
     const entries=pages.get(page(tile.x/1200,tile.z/1200))
     if(!entries)continue
     for(const t of entries)if(t.x>=b.cx-r&&t.x<b.cx+r&&t.z>=b.cz-r&&t.z<b.cz+r&&
+      (!t.inferredPlan||tile.retiredInference===t.inferredPlan)&&
       (!t.pathID||tile.pathCrowns?.includes(t.pathID)))trees.push(t)
   }
 }
@@ -78,6 +90,7 @@ export function missingCanopies(i,j,count,view,original=view){
   const entries=pages.get(page(i,j))
   const secondary=absentSummits(i,j,count,view)
   if(!entries)return secondary
+  let released
   const recovered=entries.filter(t=>{
     const x=Math.round((t.x-1200*i+24)*50),z=Math.round((t.z-1200*j+24)*50)
     for(let k=0,o=16;k<count;k++,o+=14){
@@ -86,6 +99,7 @@ export function missingCanopies(i,j,count,view,original=view){
       // broadleaf it replaces. A rebaked sheet will carry kind 7.
       if(t.kind!==4||view.getUint8(o+11)===7)return false
     }
+    if(t.inferredPlan)return released??=returnedSpan(i,j,t.inferredPlan,original)
     return !t.pathID||pathCrownSpan(i,j,t.pathID,original.getUint32(8,true),original)
   })
   if(secondary?.length)recovered.push(...secondary)
@@ -94,12 +108,12 @@ export function missingCanopies(i,j,count,view,original=view){
 
 export function appendCanopies(trees,count,entries){
   let k=count*4
-  for(const {x,z,y,h,rx,rz,dx,dz,light,key,kind=1} of entries){
+  for(const {x,z,y,h,rx,rz,dx,dz,light,key,yaw,grove,kind=1} of entries){
     const seed=Math.floor(x*9.371)*37+Math.floor(z*7.373)*11
-    const angle=(key*.00421%(Math.PI*2))*128/Math.PI
+    const angle=((yaw??key*.00421)%(Math.PI*2))*128/Math.PI
     trees.stem.set([x,y,z,Math.round(h*4)*.25],k)
     trees.spread.set([Math.round(rx*10),Math.round(rz*10),128+Math.round(dx*12),128+Math.round(dz*12)],k)
-    trees.kind.set([kind===4?7:kind,light,Math.round(angle),seed],k)
+    trees.kind.set([kind===4?7:kind,light|(grove?16:0),Math.round(angle),seed],k)
     k+=4
   }
 }

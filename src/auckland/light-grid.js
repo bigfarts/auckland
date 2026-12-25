@@ -1,5 +1,6 @@
 // Rasterise the survey to Albedo+opacity cells in WASM memory. Heights
 // are NZVD metres. Grid columns are x+z*n; the vertical stride is n*n.
+import {parkingBay} from './architecture-open-bays.js'
 import {courtSurfaces} from './architecture-court-roofs.js'
 import {airlink} from './architecture-airlink-plan.js'
 import {identitySite,identityTop} from './architecture-identity.js'
@@ -190,6 +191,17 @@ export function lightGrid(region,grid,options,wide,centre,day=46){
           for(let k=l;k<=last;k++)grid[index+k*N]=k===high?paint:building
         })
       }
+      continue
+    }
+    const bay=parkingBay(m)
+    if(bay){
+      if(bay.wall)polygon(0,0,1,[bay.wall],block(low,y))
+      const paint=colour(bay.tint,.91)
+      polygon(0,0,1,[bay.ring.flat()],index=>{
+        const x=x0+(index%n+.5)*step,z=z0+(Math.floor(index/n)+.5)*step
+        const k=id(bay.top(x,z))
+        if(k>levels[index]&&k<h)grid[index+k*N]=paint
+      })
       continue
     }
     polygon(s.x,s.z,.1,[path,...holes],block(low,y))

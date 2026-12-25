@@ -58,6 +58,7 @@ import {berms} from './streetscape-berms.js'
 import {oxideFinish,terraceDetails} from './streetscape-terrace.js'
 import {parkingBeds,parkingOutline} from './vegetation-parking-beds.js'
 import {loadingPaint} from './streetscape-loading.js'
+import {courtPaint,courtNear} from './architecture-party-court.js'
 import {deckPaving} from './architecture-lower-deck-plan.js'
 import {siloYards} from './architecture-silo-yards.js'
 import {tankYards} from './architecture-tank-yards.js'
@@ -302,6 +303,8 @@ export function raster(b,size,groundHeight=null){
   // so their entrances and dropped kerbs always take precedence.
   terracePaint(g,b,sealedAsphalt,PASTURE)
   parkingStripes(g,b,bays,pad)
+  const court=courtNear(b,pad)
+  if(court)courtPaint(g,court)
   sportPaving(g,b,pad)
   if(b.level<2)stationBed(g,b,PATH)
   trackMask(g,b)

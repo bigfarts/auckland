@@ -13,6 +13,7 @@ import {publicShell} from './architecture-public-data.js'
 import {landmark} from './architecture-landmarks.js'
 import {hallSites} from './architecture-hall-data.js'
 import {hallLayout} from './architecture-hall-plan.js'
+import {partyPlan} from './architecture-party-plan.js'
 import {localHall} from './architecture-hall-front.js'
 
 const shoppingBlocks=new WeakMap()
@@ -73,7 +74,12 @@ function plan(b,m,p){
 }
 export function shoppingBlock(b,m,p){
   if(!large(m))return null
-  if(!shoppingBlocks.has(m))shoppingBlocks.set(m,plan(b,m,p))
+  if(!shoppingBlocks.has(m)){
+    // A separately modelled frontage already owns its lower windows.
+    // Stream only the remaining tenancies with the ordinary street units.
+    const rear=m.id===3919001&&partyPlan(m.r)
+    shoppingBlocks.set(m,plan(b,rear?{...m,r:rear}:m,p))
+  }
   return shoppingBlocks.get(m)
 }
 export function localShopfronts(b){

@@ -1,3 +1,4 @@
+import {nearCut} from './streetscape-retaining.js'
 import {groundAt} from './streetscape-height.js'
 
 // A motorway may sit in a cutting several metres below the survey.
@@ -7,9 +8,11 @@ import {groundAt} from './streetscape-height.js'
 const probes=new WeakMap()
 export function vergeFloor(world,x,z,raw){
   const list=world.motorways?.near(x,z)
-  if(!list?.length)return raw
-  let near=false
-  for(const {a,b,d,tx,tz,street} of list){
+  // Narrow private driveways can also have a vertical edge. Include
+  // the whole 1.14 m shelf plus a 1 m mesh cell diagonal on either side.
+  let near=world.at?.(x,z)?.retaining?.apronWalk&&nearCut(world,x,z,2.61)?.e.apron
+  if(!near&&!list?.length)return raw
+  for(const {a,b,d,tx,tz,street} of list||[]){
     if(street)continue
     const u=x-a.x,v=z-a.z,along=u*tx+v*tz
     if(along< -8||along>d+8)continue
@@ -29,7 +32,7 @@ export function vergeFloor(world,x,z,raw){
     probe={region:world,cx,cz,sheet,level:0,
       ground(x,z){
         const base=world.terrain(x,z)
-        return world.motorways.cut(x,z,base)
+        return world.motorways?.cut(x,z,base)??base
       }}
     probes.set(world,probe)
   }

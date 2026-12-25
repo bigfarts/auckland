@@ -434,6 +434,35 @@ Their 94th percentile heights above local grade are 3.27, 3.47,
 The species, trunk centres and small shrubs at the wall end are
 estimates. The two street trees stand outside the approach.
 
+## Side garage and open rails
+
+At 3946889 [frame 212](https://kartaview.org/details/3315569/212)
+and [frame 213](https://kartaview.org/details/3315569/213)
+show three widely spaced timber rails. The gap between the first
+two posts is about 2 m. The rail head runs level just below the tops
+of the posts. The later posts continue the same interval to the
+end visible in [frame 214](https://kartaview.org/details/3315569/214).
+A solid timber screen turns up the right side. The 2024 laser survey
+supports the short return with 31 elevated points and the longer
+side with 147. Their median offsets are 11 cm.
+
+The public crossing is dark and fans out at the kerb. Median laser
+intensities are 1,637 across the throat and 4,022 on the grass either
+side. The entry narrows to about 3 m, opens into the pale concrete
+court and turns towards the garage on the right. No elevated returns
+block either the entrance or the approach to the shutter in the checked
+bands. The lower wall, mailbox, surface changes, post spacing and
+kerb corners remain approximate. The stepping and paving test checks
+the pedestrian route both ways, along with approaches to the side
+passage and the garage.
+
+The plants are taller in the 2024 survey than in the 2020 street
+views. The BA32_4301 check finds 37 raised vegetation returns near
+the first part of the rail, none in the open middle span and 5 at
+the right end. The model estimates species and individual shrubs
+from these groups. The [roof controls](veranda-surveys.md#stepped-gables-and-side-garage)
+explain the change in footprint.
+
 ## Replay
 
 Use classified LAZ tiles for each area with laspy, lazrs, NumPy and SciPy to
@@ -444,6 +473,7 @@ python3 scripts/auckland/yard-survey.py "$LAS/BA31_3631.laz" "$LAS/BA31_3632.laz
 python3 scripts/auckland/yard-survey.py --villa "$LAS/BA32_4301.laz"
 node test/architecture-kensington.mjs
 node test/architecture-carport.mjs
+node test/architecture-rebuilt.mjs
 python3 scripts/auckland/yard-survey.py --selwyn "$LAS/BA32_4335.laz" "$LAS/BA32_4336.laz"
 node test/yard-survey.mjs
 node test/yard-howick.mjs

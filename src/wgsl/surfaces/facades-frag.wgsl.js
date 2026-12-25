@@ -472,7 +472,8 @@ ${Shading.distanceFade}
     }
     let roomBits = floor(fragmentIn.roomData.y + 0.5f);
     let rollerCode = floor(roomBits / 32f);
-    let measuredShade = rollerCode > 0f;
+    let measuredSlats = rollerCode > 33f;
+    let measuredShade = rollerCode > 0f && !measuredSlats;
     let floorResult = roomBits - rollerCode * 32f;
     let openSash = floorResult >= 16f;
     let typeM = floorResult - floor(floorResult / 16f) * 16f;
@@ -552,7 +553,7 @@ ${Shading.distanceFade}
         let condition3 = oldNetValue && (!doorM || metalM);
         condition2 = condition3 && dye > 0.904f;
     }
-    let venetian = condition2 && !measuredShade;
+    let venetian = measuredSlats || (condition2 && !measuredShade);
     let roller = measuredShade || (dye < 0.394f && !venetian);
     var choice: f32;
     if (venetian) {
@@ -606,19 +607,34 @@ ${Shading.distanceFade}
         } else {
             pitchM = select(0.0508f, 0.0381f, weave < 0.613f);
         }
-        let rho = fract((height - 0.5f * opening.y) / pitchM);
-        let soft = smoothstep(0.16f, 0.918f, aa.y * opening.y / pitchM);
-        let edge = (0.516f - seed * 0.963f) * opening.y;
-        let tilt = 0.47f + 0.319f * weave;
+        if (measuredSlats) {
+            pitchM = (rollerCode - 10f) * 0.001f;
+        }
+        let edge = select(0.516f - seed * 0.963f, -0.5f, measuredSlats) * opening.y;
+        let tilt = select(0.47f + 0.319f * weave, 0.952f, measuredSlats);
         let coverage = clamp(1.11f * abs(tilt - ray.y * sqrt(1f - tilt * tilt)), 0.113f, 1f);
         uncovered.w = edge / opening.y;
         through = clamp(1f - 1.11f * abs(tilt + sunRay.y * sqrt(1f - tilt * tilt)), 0.034f, 0.86f);
-        let slat = mix(1f - smoothstep(coverage * 0.5f - 0.055f, coverage * 0.5f + 0.055f, abs(rho - 0.5f)),
-            coverage, soft);
+        // Integrate the visible slat and its brightness ramp over one
+        // pixel, including the wrap to a neighbouring slat. The mean
+        // stays fixed as the gap closes at an oblique viewing angle.
+        let spanY = max(0.066f, aa.y * opening.y / pitchM);
+        let centre = (height - 0.5f * opening.y) / pitchM;
+        let ends = vec2f(centre) + vec2f(-0.5f, 0.5f) * spanY;
+        let cycles = floor(ends);
+        let stop = clamp(ends - cycles - vec2f((1f - coverage) * 0.5f), vec2f(0f), vec2f(coverage));
+        let area = (cycles.y - cycles.x) * coverage + stop.y - stop.x;
+        let ramp = stop * (stop - vec2f(coverage));
+        let soft = smoothstep(0.65f, 1.17f, spanY);
+        let slat = mix(clamp(area / spanY, 0f, 1f), coverage, soft);
         let blind = smoothstep(edge - pix, edge + pix, height);
         let foot = 1f - smoothstep(0.009f, 0.012f + pix, abs(height - edge));
-        fold = mix(0.512f + 0.483f * rho, 0.753f, soft);
+        let slope = (ramp.y - ramp.x) / max(area, 0.004f);
+        fold = 0.753f + select(0.242f, 0.419f, measuredSlats) * slope * (1f - soft);
         linen = mix(vec3f(0.131f, 0.115f, 0.091f), vec3f(0.204f, 0.209f, 0.201f), vec3(weave));
+        if (measuredSlats) {
+            linen = vec3f(0.443f, 0.457f, 0.449f);
+        }
         // Ladder tape crosses the spaces between the slats. Its projected
         // width remains subpixel on the other side of a broad street.
         let halfTape = 0.004f + 0.009f * weave;
@@ -628,7 +644,7 @@ ${Shading.distanceFade}
             min(1f, 2f * halfTape / tapeFoot));
         fabric = max(foot, blind * mix(slat, 1f, tape));
         fold = mix(fold, 0.588f, foot) * (1f - 0.462f * tape);
-        translucency = 0.872f;
+        translucency = select(0.872f, 0.968f, measuredSlats);
     } else {
         if (vertical) {
             var runChoice: f32;
@@ -957,7 +973,8 @@ ${Shading.distanceFade}
         finishM *= furnishing;
         var roomLight = finishM * fill * (0.81f + 0.17f * dye);
         let diffuser = (linen * 5.16f + vec3(0.396f)) * ((0.178f + pool * 0.336f) * fold);
-        roomLight = mix(roomLight, diffuser, vec3(fabric * translucency));
+        let transmitted = diffuser * select(1f, 0.236f, measuredSlats);
+        roomLight = mix(roomLight, transmitted, vec3(fabric * translucency));
         roomLight = mix(roomLight, vec3f(0.262f, 0.253f, 0.227f), vec3(0.837f * scrim));
         let bulb = light * (1f - 0.937f * fabric) * (1f - 0.702f * scrim) * select(3.09f, 3.52f, dye > 0.718f);
         if (obscureM) {
@@ -1169,6 +1186,13 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
     let totalEmissiveRadiance = scene.emissive;
     diffuseColor *= fragmentIn.vColor;
     var p = fragmentIn.metric * 0.615f;
+    // Metric U carries a distinct negative offset on stamped steel
+    // with scalloped laps. The rectangular and banded slates retain
+    // their surveyed dimensions on the same material.
+    let scalloped = p.x < -128f;
+    if (scalloped) {
+        p.x += 256f;
+    }
     let banded = p.x > 128f;
     if (banded) {
         p.x -= 256f;
@@ -1189,6 +1213,24 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
     }
     let line = smoothstep(0.061f - aa.y, 0.061f + aa.y, fract(uv.y));
     diffuseColor = vec4f(tone * (0.693f + 0.307f * paint.x * paint.y) * (0.786f + 0.214f * line), diffuseColor.w);
+    if (scalloped) {
+        let courses = p / vec2f(0.174f, 0.119f);
+        let course = floor(courses.y);
+        let across = courses.x + fract(course * 0.5f);
+        let side = abs(fract(across) - 0.5f);
+        // Curved lower edge of this course over the preceding one.
+        // Fold the narrow side lap into it without a rectangular grid.
+        let roundLip = 0.614f * (1f - sqrt(max(0.002f, 1f - 3.992f * side * side)));
+        let lap = fract(courses.y) - roundLip;
+        let width = max(aa.x * 2.37f, aa.y * 4.59f);
+        let reveal = 1f - smoothstep(0.23f, 0.85f, width);
+        let join = min(abs(lap), length(vec2f(0.5f - side, min(0f, lap))));
+        let groove = 1f - smoothstep(0.009f, 0.05f + width, join);
+        let rim = 1f - smoothstep(0.017f, 0.066f + width, abs(lap - 0.083f));
+        let fold = 0.084f * (1f - 4f * side * side);
+        let press = 0.984f + reveal * (fold + 0.241f * rim - 0.461f * groove);
+        diffuseColor = vec4f((scene.diffuse * fragmentIn.vColor.xyz) * press, diffuseColor.w);
+    }
     let specularStrength = 1f;
     let faceDirection = select(-1f, 1f, fragmentIn.frontFacing);
 ${Shading.basis}

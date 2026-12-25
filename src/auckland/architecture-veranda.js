@@ -246,8 +246,10 @@ function rake(b,p,section,base,[k,u,w,a,d,tip,tie,loop]){
     if(b.level===2)return
     for(const i of [0,1]){
       const a=Math.min(at(one,i),at(two,i))
-      b.line(i*width,a-.078,.028,t*width,h-.078,.028,.139,.081,p.trim)
-      if(!b.level)b.line(i*width,a-.012,.057,t*width,h-.012,.057,.022,.063,p.frame)
+      const trim=section.rakeMetal?section.rim:p.trim
+      const fold=section.rakeMetal?shade(section.rim,1.126):p.frame
+      b.line(i*width,a-.078,.028,t*width,h-.078,.028,.139,.081,trim)
+      if(!b.level)b.line(i*width,a-.012,.057,t*width,h-.012,.057,.022,.063,fold)
     }
   })
 }
@@ -382,6 +384,27 @@ function outlet(b,p,section,index,t,w){
   }
 }
 
+// A mitred cover board closes the exposed ends of two stepped siding
+// panels. The joints use survey metres while the adjoining outside wall
+// is rounded to a decimetre. Keep both ends on the local folded roofs.
+function coverBoards(b,p,section,base){
+  const {base:[x,z,c,s],joints,roofs,corners:width}=section
+  const done=new Set()
+  b.at(x,base,z,Math.atan2(-s,c),()=>{
+    for(const [upper,lower,u,w,a,d] of joints){
+      for(const [i,k] of [[u,w],[a,d]]){
+        const key=i+','+k
+        if(done.has(key))continue
+        const low=level(roofs[lower][1],i,k)-.106
+        const high=level(roofs[upper][1],i,k)-.063
+        if(high-low<.315)continue
+        done.add(key)
+        b.box(i,(low+high)/2,-k,width,high-low,width,p.trim)
+      }
+    }
+  })
+}
+
 // The roof callback clips the two slopes at the ridge. Carry the cut
 // across that seam, creating the recessed sash only once. Offsets are
 // still relative to the start of the complete measured gable.
@@ -399,9 +422,9 @@ export function gableJoin(b,p,section,roof,base,elevation){
     const top=u=>a+(c-a)*u/w,cut=[]
     const yaw=Math.atan2(U[2]-V[2],V[0]-U[0])
     b.at(U[0],base,U[2],yaw,()=>{
-      for(const [,l,r,low,h,x,rail,,,half,peak] of rows){
+      for(const [,l,r,low,h,x,rail,,,half,peak,slats] of rows){
         const bar=Array.isArray(x)?x.map(u=>u-t):x-t
-        const q={l:l-t,r:r-t,a:low,c:h,d:h,bar,rail,overRoof:true}
+        const q={l:l-t,r:r-t,a:low,c:h,d:h,bar,rail,overRoof:true,slats}
         if(half)q.postHalf=half
         if(peak){
           // A ridge can split this joint into several narrow panels.
@@ -424,6 +447,7 @@ export function gableJoin(b,p,section,roof,base,elevation){
     })
   })
   const {stack,mast,base:[x,z,c,s]}=section
+  if(section.corners&&b.level<2)coverBoards(b,p,section,base)
   for(const row of section.rakes??[])rake(b,p,section,base,row)
   const height=(a,v)=>roof(x+c*a+s*v,z+s*a-c*v)-base
   if(section.shade||section.reflector||section.roofLights)b.at(x,base,z,Math.atan2(-s,c),()=>{

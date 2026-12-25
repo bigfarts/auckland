@@ -1,3 +1,4 @@
+import {parkStage} from './architecture-bandstands.js'
 import {northcoteID} from './monument-sites.js'
 import {savageMemorial} from './savage-memorial.js'
 import {newLynn} from './streetscape-lynn-station.js'
@@ -38,6 +39,7 @@ export function civic(b,m,outline,lines,base){
   if(savageMemorial(b,m.id)||fickling(b,m.id))return true
   if(stationRoof(m.id))return true
   if(winterGarden(b,m))return true
+  if(parkStage(b,m.r))return true
   if(m.id===rotundaID){bandstand(b);return true}
   if(newLynn(b,m))return true
   if(portStructure(b,m,base))return true

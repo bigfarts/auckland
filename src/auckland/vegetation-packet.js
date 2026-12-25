@@ -31,7 +31,7 @@ export function treeAxes(data,k,t,form){
   data[k+4]=t.dx*.124;data[k+5]=h;data[k+6]=t.dz*.124
   data[k+8]=(t.yaw===undefined?x:z)*s
   data[k+10]=z*c
-  if(t.branchAngle&&form.startsWith('vault')){
+  if(t.branchAngle&&(t.inferredPlan||form.startsWith('vault'))){
     // Rotate the scaffold inside the measured ellipse. Rotating the
     // ellipse itself would push wider crowns off the planting line.
     const c=Math.cos(t.branchAngle),s=Math.sin(t.branchAngle)
@@ -107,7 +107,9 @@ function place(data,k,t,form,quality){
   const garden=gardenForms.has(form)
   const measured=t.h>=tallTreeHeight&&!garden&&!t.hue&&!t.wet
   const tone=measured?clamp(t.light-9,-5,4):0
-  const pigment=measured?.029+.66*(tint-.029):tint
+  // Adjacent sections of a measured crown share more of their leaf colour.
+  // Keep the light sample and branch variation independent of this cue.
+  const pigment=t.inferredPlan?.029+.4*(tint-.029):measured?.029+.66*(tint-.029):tint
   light*=1+.007*tone
   let red=(.793+pigment)*(1+.022*tone),green=1
   let blue=(1.013-.618*pigment)*(1-.013*tone)

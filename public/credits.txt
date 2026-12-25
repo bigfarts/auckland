@@ -235,6 +235,11 @@ https://kartaview.org/details/3315569/207
 https://kartaview.org/details/3315569/209
 https://kartaview.org/details/3315569/210
 https://kartaview.org/details/3315569/211
+The stepped house and side garage at 3946889 use KartaView contributor 40982 and Grab, sequence 3315569, frames 210–214, 4 December 2020. The adapted facade, yard and planting observations in veranda-surveys.json and the corresponding generated records are CC BY-SA 4.0. Three complete windows and their lowered Venetian blind pitches are measured. Slat angles, partial side lights, the entrance and rear details are estimates. The roof and former outbuilding at 3946888 use LINZ building outlines, Regional Software Holdings Limited Auckland 2024 Part 1 tile BA32_4301 and Auckland Council 2024–25 aerial BA32_1000_4301, CC BY 4.0. No photographs are distributed.
+https://kartaview.org/details/3315569/211
+https://kartaview.org/details/3315569/212
+https://kartaview.org/details/3315569/213
+https://kartaview.org/details/3315569/214
 The two upper windows and horizontal boards above the side roof at 4100583 use frames 19–20 of sequence 3587601, KartaView contributor 40982 and Grab, 6 October 2020. Adapted measurements in scripts/auckland/street-cladding.json, veranda-surveys.json and their generated frontage records are CC BY-SA 4.0. The roof planes, awnings, driveway, apron and hedge use the 2024 laser survey BB32_0632 and Auckland Council 2024–25 aerial tile BB32_1000_0632 under CC BY 4.0. The entrance, garage door, other lights, pipes, supports and paving material are estimates. No photographs are distributed.
 https://kartaview.org/details/3587601/19
 The two rows of four homes at 4100603 and 4100607 use sequence 3587601, frames 10–19, by KartaView contributor 40982 and Grab, 6 October 2020. Adapted measurements in scripts/auckland/street-cladding.json, veranda-surveys.json, their generated records and streetscape-yard-survey.js are CC BY-SA 4.0. The BB32_0632 laser survey from 2024 and Auckland Council 2024–25 aerial tile BB32_1000_0632 are CC BY 4.0. Lower openings, the screened upper bays, entrance fittings and post dimensions are estimates. The two rows of hedges, walls and gate openings combine the 2020 images with the newer overhead surveys. The paving, hinges and gate movement are estimates. No photographs are distributed.
@@ -735,6 +740,14 @@ https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_BUILT_S_GLOBE_R2023A/c
 The Auckland layer reprojects and smooths five 100 m built-up surface grids from 1975 through 2020 to estimate neighbourhood development periods. Individual building ages are unknown.
 The viewer combines those periods with surrounding roof pitches, chimney returns, wall heights and footprint proportions from the LINZ surveys. A second fit of the elevation data estimates gables and hips where trees obscure the eaves.
 
+Graham Street party walls and parking court
+NZ Building Outlines © LINZ. Auckland 2024 LiDAR and 2024–25 7.5 cm urban imagery via LINZ and OpenTopography, CC BY 4.0. Streets, parking and building alignments © OpenStreetMap contributors. Derived plan data offered under ODbL 1.0. See scripts/auckland/party-front.md for survey files and assumptions.
+Factual observations of exterior and window details from OneRoof and Colliers photographs
+https://www.oneroof.co.nz/property/auckland/auckland-central/part-level-2-21-graham-street/unhBi
+https://www.oneroof.co.nz/property/auckland/auckland-central/21-graham-street/G3H7P
+https://www.oneroof.co.nz/news/central-auckland-asset-with-potential-46364
+https://www.colliers.co.nz/en-nz/real-estate-news/central-city-auckland-asset-with-potential
+
 Parking terraces on steep sites
 The outline atlas shows the Vero Centre tower outline. The lower Fort Street deck is a separate surveyed extension of that building. See scripts/auckland/lower-decks.md. NZ Building Outlines © LINZ, Auckland 2024 LiDAR and 2024–25 urban imagery via LINZ and OpenTopography, CC BY 4.0. Street and access alignments © OpenStreetMap contributors. The derived plan data are offered under ODbL 1.0.
 Paora, Vero Centre Auckland PA01, 13 December 2025, CC0
@@ -897,6 +910,21 @@ https://www.marinelink.com/news/delivered-fullers-korara419663
 https://www.nzherald.co.nz/business/companies/construction/auckland-ferry-suspensions-raise-fresh-fears-around-housing-development/DVVH3TRUXFAIZCPYHVGSKOAAKU/
 https://www.exploregroup.co.nz/auckland/rotoroa-island-man-o-war-combo/
 https://www.tourismwaiheke.co.nz/ferry-information/ferry/fullers360-waiheke-reserve/
+
+Open park stages
+Roof and deck measurements use the Auckland 2024 laser survey, tiles BA32_3805, BA31_3845, BA32_4308 and BB32_2036, and Auckland 2024–25 urban imagery. Woolpert, Regional Software Holdings Ltd, Ministry for the Environment, Auckland Council and LINZ, CC BY 4.0. The photographs guided materials and detailing. Individual fittings, colours and access dimensions are estimates.
+https://doi.org/10.5069/G9HH6H8T
+https://data.linz.govt.nz/layer/121752-auckland-0075m-urban-aerial-photos-2024-2025/
+Pukekawa, Auckland Domain. Heritage New Zealand Pouhere Taonga and Resene, covering the Auckland Council restoration.
+https://www.heritage.org.nz/list-details/2615/2615
+https://www.resene.com.au/blackwhitemag/10-banding-together.htm
+Western Springs. Auckland Zoo, 100 Years, 100 Stories, pages 100–101, including photographs before renewal.
+https://shop.aucklandzoo.co.nz/products/auckland-zoo-100-years-100-stories
+Cornwall Park Trust and Wikimedia Commons photographs of the Band Rotunda.
+https://cornwallpark.co.nz/history/war-and-hospitals-in-cornwall-park
+https://commons.wikimedia.org/wiki/Category:Band_Rotunda,_Cornwall_Park
+Papakura Central Park. Auckland Public Art, Cumulus Pavilion by Sara Hughes. Only the supporting structure, clear canopy, stage and approaches are modelled.
+https://www.aucklandpublicart.com/artworks/3435
 
 Albert Park Bandstand
 The shape and height of the roof were estimated from tile BA32_1000_3604. The model uses the construction history from Heritage New Zealand Pouhere Taonga, List No. 538. Cast ironwork, colours, floor height, stair arrangement and detailing are approximations. Photographs served as visual references only.
@@ -1148,6 +1176,12 @@ Ko Awatea 2 at Middlemore Hospital
 OpenStreetMap way 832770578 v2 © OpenStreetMap contributors (ODbL), Auckland 2024 laser survey BB32_1000_0417 and Auckland 2024–25 7.5 cm imagery credited above. Leighs Construction records the project date, use and levels. The front and approach interpret photographs published by Insite Facades. No photographs or logos included. The planting, interiors and unseen returns are estimates. See scripts/auckland/ko-awatea.md for survey checks.
 https://www.leighs.co.nz/projects/counties-manukau-district-health-board/ko-awatea-2,-middlemore-hospital
 https://www.insitefacades.co.nz/projects/middlemore-hospital-ko-awatea-building/
+
+13 Mahunga Drive, Māngere Bridge
+The 2024 Auckland laser survey (BB32_1000_0108) © RSHL and Auckland Council, 2024–25 aerial imagery © Auckland Council, NZ Addresses and NZ Building Outlines © LINZ, via LINZ under CC BY 4.0. Mapped identity and approaches © OpenStreetMap contributors, way 329287762 and adjacent ways, ODbL 1.0. The derived site record is in src/auckland/architecture-mahunga-plan.js. Statesman Projects' 13 Mahunga Drive photographs and construction notes informed the office glazing, finishes and loading canopy. No photographs, signs or graphics are distributed. See scripts/auckland/mahunga.md for controls and limitations.
+
+Te Tiki Road warehouses, Māngere
+The two additions combine © OpenStreetMap contributors (ways 1319189608 and 1078679588, ODbL 1.0), the 2024 Auckland survey and surface model from RSHL and Auckland Council, Auckland Council's 2024–25 aerial imagery and LINZ NZ Addresses. The NZ layers are licensed under CC BY 4.0. The OSM-derived site records in src/auckland/architecture-te-tiki-plan.js are available under ODbL 1.0. ACO New Zealand's office move notice and contact page support occupancy at 35 Te Tiki Road. The cladding, entries and concealed details are estimates. See scripts/auckland/te-tiki.md for dates, controls and limitations.
 
 Wellesley Centre, 118 Nelson Street, 7 Warimu Place and 9 Gore Street
 The models combine LINZ Building Outlines, the Auckland 2024 DSM and DEM tile BA32_10000_0401 and classified returns in BA32_1000_3604 (survey cited above). © OpenStreetMap contributors for mapped use, shop names, the Wellesley Centre canopy and pavement alignment. Ways 130501842, 1009844598, 1444393597, 1444393598, 291058273, 291058291 and 154089917. The OSM-derived plan data in src/auckland/architecture-lower-wings.js is available under ODbL 1.0. Street photographs and a shop plan informed the contextual interpretation, elevation and canopy design. No images or plans are redistributed. Current occupancy, room layouts and exact heights remain uncertain. See scripts/auckland/lower-wings.md.
@@ -1477,6 +1511,9 @@ Detached garages, storage sheds and carports
 Building use follows matching OpenStreetMap outlines from the New Zealand Geofabrik extract. Roof shape, alignment and the visible approach follow the building, elevation, aerial and street surveys credited above. Posts, door hardware and finishes are estimates informed by New Zealand building examples. Ambiguous footprints and possible residential conversions retain their previous treatment.
 https://www.versatile.co.nz/buildings/carports/
 https://www.idealbuildings.co.nz/buildings/carport/
+
+Open parking on Seabreeze Road, Chivalry Road, Blenheim Street and Valdale Road
+The adapted measurements use ways 1355936950, 1409704469, 1421081936 and 1545056661 and adjacent driveways © OpenStreetMap contributors, ODbL 1.0. Building outlines © LINZ, Auckland Part 1 LiDAR © Regional Software Holdings Limited and urban aerial imagery © Auckland Council via LINZ, CC BY 4.0. The supporting posts and finishes are approximate. Measurements, sources and limits in scripts/auckland/open-bays.md.
 
 Grafton Road and Kāri Street entrance bridges
 The four entrances combine OpenStreetMap alignments (ways 1087118430–31,

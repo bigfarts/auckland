@@ -4,6 +4,7 @@
 import occupancy from './parking-occupancy.js'
 import {parkingSurface} from './parking-surface.js'
 import {bayPose,bayCar} from './parking-bay.js'
+import {courtNear,courtBays} from './architecture-party-court.js'
 import {druryParked} from './station-drury-cars.js'
 
 const cache=new WeakMap()
@@ -59,6 +60,13 @@ export function* occupiedSpaces(b){
 }
 export function parkingCars(b){
   for(const pose of occupiedSpaces(b)){
+    const car=bayCar(b,pose)
+    if(car)b.cars.push(car)
+  }
+  const court=courtNear(b)
+  if(court)for(const [p,code] of courtBays){
+    const pose=bayPose(court,p,code)
+    if(!b.covers(pose.x,pose.z))continue
     const car=bayCar(b,pose)
     if(car)b.cars.push(car)
   }

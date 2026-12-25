@@ -1,0 +1,74 @@
+// Signed historical roof pages. A mismatched or already-claimed range
+// must retain its own envelope, without adding a second one above it.
+import {frame} from './architecture-frame.js'
+import {shapeHash} from './architecture-clearance.js'
+import {domain,zoo,cornwall,stage,portals,fanPoint,stageHeight,bandRing} from './architecture-bandstands-plan.js'
+
+const spans={
+  '1_0':[71313,93993,58498,305,1240478350,domain],
+  '-3_0':[118354,156414,112257,102,516909746,zoo],
+  '2_3':[62472,81594,20535,110,1724849105,cornwall],
+  '14_19':[190165,249315,185697,65,4136534195,stage]
+}
+
+export function oldStages(i,j,p,n,len,rows){
+  const page=spans[i+'_'+j]
+  if(page?.[0]!==n||page[1]!==len)return rows
+  const [,,first,count,hash,platform]=page,end=first+count
+  if(hash!==shapeHash(p,n,first,count)||rows?.some(q=>q.first<end&&q.end>first))return rows
+  return [...(rows??[]),{first,end,platform}].sort((a,b)=>a.first-b.first)
+}
+
+export function stageShell(b,s){
+  const [x,z]=s.axis
+  b.cell(x,z)
+  const {face,line,box}=frame(b,s.axis,0)
+  if(s===stage){
+    const {left:l,right:r,front:v,back:a}=s
+    box((l+r)/2,s.deck-1.12,(a+v)/2,r-l,1.12,v-a,0x817b76)
+    for(const [u,t,U,T,p,q,P,Q] of portals){
+      const left=[U,stageHeight(U,T)+.391,T],right=[P,stageHeight(P,Q)+.391,Q]
+      line([u,20.81,t],left,.277,0x506177)
+      line([p,20.81,q],right,.277,0x506177)
+      line(left,right,.285,0x506177)
+    }
+    for(let i=0;i<8;i++){
+      const a=fanPoint(i,10),c=fanPoint(i,0)
+      face(0x939897,a,fanPoint(i+1,10),fanPoint(i+1,0),c,25)
+      line(a,c,.147,0xbcb8b3)
+    }
+    return
+  }
+  const wood=s===zoo,iron=s===domain
+  const beam=iron?0xd2cdbd:wood?0xcfc9bb:0x1c493e
+  const roof=iron?s.roof.filter((_,i)=>i%3===0||i===16):s.roof
+  const layers=iron?[[.14,71.69],[.534,71.932],[.624,72.361],[.531,72.776],[.105,73.099]]:
+    wood?[[.713,15.421],[.713,15.883],[.782,15.986],[.143,16.412],[.063,16.637]]:
+    [[.578,97.89],[.103,98.433]]
+  const strip=(j,r,h)=>{
+    const ring=bandRing(s,r)
+    return [ring[j],ring[(j+1)%8]].map(([u,v])=>[u,h,v])
+  }
+  const y=s.deck,[eaves,h]=s.roof[0]
+  for(let j=0;j<8;j++){
+    const span=(r,h,t,k,col,mode=18)=>{
+      const [a,c]=strip(j,r,h),[u,v]=strip(j,t,k)
+      face(col,a,c,v,u,mode)
+    }
+    const [p,q]=strip(j,s.rim,y)
+    span(s.rim,y-2.41,s.rim,y,s.base)
+    face(s.base,p,q,[0,y,0])
+    const [bottom]=strip(j,s.post,y),[head]=strip(j,s.post,s.soffit)
+    line(bottom,head,wood?.28:.176,beam)
+    if(s===cornwall?!(j%2):j)
+      span(s.post,y+.25,s.post,y+.84,iron?0x2c3834:beam)
+    span(s.post,s.soffit,eaves,h-.14,wood?0x685440:beam)
+    span(eaves,h-.14,eaves,h,0x635849)
+    for(const row of [roof,layers])for(let k=1;k<row.length;k++){
+      span(...row[k-1],...row[k],row===roof||wood?s.colour:0x898683,25)
+    }
+    const [r,t]=layers.at(-1)
+    face(0x7b7c78,...strip(j,r,t),[0,t,0])
+  }
+  if(s===cornwall)line([0,98.344,0],[0,98.868,0],.092,0x545862)
+}
