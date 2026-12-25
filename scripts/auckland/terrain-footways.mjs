@@ -14,6 +14,7 @@ import {gunzipSync,gzipSync} from 'node:zlib'
 import {district} from '../../test/district.mjs'
 import {unpackSheet} from '../../src/auckland/archive.js'
 import {fitSide} from './terrain-crossfall.mjs'
+import {fitObservedLanes} from './walk-observations.mjs'
 import {laneStamp} from '../../src/auckland/architecture-plan-stamp.js'
 import {footwayOffset} from '../../src/auckland/streetscape-verge.js'
 import {datum,edge} from '../../src/auckland/contours.js'
@@ -85,6 +86,7 @@ for(const key of targets.sort()){
   const count={}
   const changes=fitSide(world,s,count)
   kerbReturn(s,changes)
+  fitObservedLanes(world,s,changes)
   totals.stations+=count.tested
   if(!changes.length)continue
   const packed=[]
