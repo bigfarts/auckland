@@ -6,7 +6,8 @@ import {hash} from './world.js'
 // and narrow stem shadows, then checked at native resolution. The
 // tags describe frond arrangement, not a taxonomic identification.
 // Each record is an existing one-metre cell x,z and its stored height
-// byte (units of 20 cm). Never replace or relocate a measured stem.
+// byte (units of 20 cm). Optional spread radii are in metres, fitted
+// to upper returns where the grid merges multiple low plants.
 export const islandPalms=[
   // BA31_1000_0350
   [-425,-24581,64,'fan'],
@@ -34,6 +35,9 @@ export const islandPalms=[
   [2365,-651,39,'fan'],
   // BA32_1000_4320
   [9224,4303,34,'plume'],
+  // BA32_1000_4336. Pruned feather palm behind the stepped screen.
+  // KartaView 3644289, frames 121–122, contributor 40982 and Grab.
+  [16877,4463,20,'palm',1.88,1.59],
   // BA32_1000_4344
   [21025,4205,64,'fan'],
   // BA32_1000_4345
@@ -122,10 +126,21 @@ export const islandPalms=[
 ]
 
 const tags=new Map(islandPalms.map(t=>[t[0]*262144+t[1],t]))
-export function islandPalm(t){
-  if(t.grove||t.h<4.6||t.h>16.41)return
+function palmRow(t){
+  if(t.grove||t.h<4||t.h>16.41)return
   const row=tags.get((t.x-.5)*262144+t.z-.5)
-  if(row&&row[2]===Math.round(t.h*5))return row[3]
+  if(row&&row[2]===Math.round(t.h*5))return row
+}
+
+export function islandPalm(t){
+  return palmRow(t)?.[3]
+}
+
+export function islandCrown(t){
+  const row=palmRow(t)
+  if(!row)return
+  const [,,,form,rx=t.rx,rz=t.rz]=row
+  return {...t,kind:4,form,rx,rz,tagged:true}
 }
 
 // Waddon Place. Fit the shafts to the 2024 airborne laser returns

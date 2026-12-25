@@ -94,7 +94,52 @@ class Sample:
         assert medians[1] > max(medians[0], medians[2])*1.21
 
 
+def selwyn_walk(data):
+    # The residential side of way 28462419. Near the junction, kerb
+    # extensions and a sealed forecourt obscure the lawn contrast, so
+    # use only the long, almost straight part of the street.
+    xy = data[data[:, 3] == 2]
+    road = np.array([[16917.65, 4421.15], [16846.75, 4472.4], [16813.5, 4496.35]])
+    samples, offset = [], 0
+    for a, b in zip(road[:-1], road[1:]):
+        length = np.linalg.norm(b-a)
+        tx, tz = (b-a) / length
+        t, d = ((xy[:, :2]-a) @ [[tx, tz], [tz, -tx]]).T
+        inside = (t >= 0) & (t < length)
+        samples.append(np.c_[t[inside]+offset, d[inside]-4.86, xy[inside, 4]])
+        offset += length
+    along, lateral, strength = np.concatenate(samples).T
+    fits = []
+    for start in range(0, 116, 3):
+        local = (along >= start) & (along < start+3) & (lateral > 1.88) & (lateral < 4.95)
+        if local.sum() < 32:
+            continue
+        values = []
+        for centre in np.arange(2., 4.91, .1):
+            section = strength[local][abs(lateral[local]-centre) < .095]
+            values.append(np.median(section) if len(section) >= 2 else 0)
+        if sum(v > 2900 for v in values[:10]) < 5:
+            continue
+        lo = next((k for k in range(15, 4, -1) if values[k] > 2900), None)
+        hi = next((k for k in range(17, 30) if values[k] > 2800), None)
+        if lo is None or hi is None:
+            continue
+        width = (hi-lo-1)*.1
+        if 1.05 < width < 1.8:
+            fits.append([2 + (hi+lo)*.05, width])
+    assert len(fits) >= 17
+    centre, width = np.median(fits, axis=0)
+    print('  paired transects', len(fits), 'centre, width', round(centre, 2), round(width, 2))
+    assert abs(centre-3.60) < .07 and abs(width-1.3) < .11
+    for d in [2.23, 3.60]:
+        values = strength[(along < 115) & (abs(lateral-d) < .56)]
+        grass = (values > 3000).sum()
+        print('  high intensity ground', d, grass, 'of', len(values))
+        assert len(values) > 750 and (grass/len(values) > .65 if d == 2.23 else grass/len(values) < .025)
+
+
 def selwyn(data):
+    selwyn_walk(data)
     print('4075709')
     p = Sample(data, (16848.5, 4490.4, -.78823398, .61537565))
     p.section((-2.51, -5.89), (14.285, -6.263), .24, 1.06, 1.614, 1.85, 25)
@@ -120,6 +165,27 @@ def selwyn(data):
     print('  drive, lawn median intensities', areas)
     assert areas[0] < .61*areas[1]
 
+    u, w = p.u, p.w
+    live = np.isin(p.category, [3, 4, 5])
+    yard = live & (u > 1.5) & (u < 6.2) & (w > -6.7) & (w < -3.4) & (p.height > 2.12)
+    print('  feather palm', yard.sum(), 'upper returns, height', round(np.quantile(p.height[yard], .98), 2))
+    assert yard.sum() >= 78 and 4.17 < np.quantile(p.height[yard], .98) < 4.7
+    tree = live & (u > 1.5) & (u < 13.5) & (w > -15.4) & (w < -7.4) & (p.height > 2.12)
+    # Position the fork by its low returns. A high-return centroid
+    # alone would place the root on the asphalt beside a parked car.
+    x = 16883.5-.82676794*u+.56254313*w
+    z = 4465.5+.56254313*u+.82676794*w
+    low = live & (np.hypot(x-16872.29, z-4461.81) < 1.02) & (p.height > .3) & (p.height < 1.75)
+    base = p.ground & (np.hypot(x-16872.29, z-4461.81) < 1.5)
+    tip = np.quantile(p.y[tree], .995) - np.median(p.y[base])
+    extent = np.quantile(np.c_[x[tree], z[tree]], [.01, .99], axis=0)
+    radii, centre = (extent[1]-extent[0])*.5, extent.mean(axis=0)
+    print('  low fork', low.sum(), 'crown', tree.sum(), 'height', round(tip, 2),
+          'centre', centre.round(2), 'radii', radii.round(2))
+    assert low.sum() >= 8 and tree.sum() > 370 and base.sum() >= 20
+    assert abs(tip-7.82) < .12 and max(abs(radii-[4.49, 3.35])) < .22
+    assert max(abs(centre-[16871.11, 4460.06])) < .17
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -127,7 +193,7 @@ def main():
     parser.add_argument('--selwyn', action='store_true', help='Use Howick tiles BA32_4335 and BA32_4336')
     args = parser.parse_args()
     if args.selwyn:
-        return selwyn(read(args.las, (16780, 16912, 4430, 4543)))
+        return selwyn(read(args.las, (16780, 16930, 4410, 4543)))
     data = read(args.las, (-9254, -8940, -590, -465))
     controls = Path(__file__).with_name('house-frontages.json')
     registered = {r['id']: r['base'] for r in json.loads(controls.read_text())}

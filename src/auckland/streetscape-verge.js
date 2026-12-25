@@ -8,6 +8,7 @@ import kerbWalks from './streetscape-kerb-walks.js'
 import bermPaths from './streetscape-berm-paths.js'
 
 const widths=new Map(bermPaths.map(([side,,width])=>[side,width*.01]))
+for(const [side,,width] of surveyedOffsets)if(width)widths.set(side,width*.01)
 const centres=new Map([...bermPaths,...commercial,...kerbWalks,...surveyedOffsets])
 export const sidePath=r=>(r.k===12||r.k===11||r.k===13)&&!(r.flags&6)
 export const vehicleAccess=r=>(r.k===21||r.k===9&&(!r.name||r.flags&8))&&!(r.flags&6)

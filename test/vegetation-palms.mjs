@@ -73,7 +73,7 @@ console.log(planted,'palms after clearance,',owned,'at source position,',peaks,'
 // measurement. It shares the site's key, height and clearance solver.
 let islands=0
 const mapped=new Set()
-for(const [i,j,height,form] of islandPalms){
+for(const [i,j,height,form,rx,rz] of islandPalms){
   const x=i+.5,z=j+.5
   assert.equal(seasonalFamily(form),0)
   assert.equal(islandPalm({x,z,h:(height+1)*.2}),undefined)
@@ -81,12 +81,13 @@ for(const [i,j,height,form] of islandPalms){
   area(x,z,134)
   const b=new District(world,Math.floor(x/60)*60,Math.floor(z/60)*60,60,0,1)
   const original=[...world.trees(x,z,.3)].find(t=>t.x===x&&t.z===z)
-  assert(original&&!mapped.has(original.key),'parking crown at '+[x,z])
+  assert(original&&!mapped.has(original.key),'reviewed crown at '+[x,z])
   mapped.add(original.key)
   assert.equal(islandPalm(original),form)
   const parent=[...candidates(b)].find(t=>t.key===original.key)
   assert.equal(parent.form,form)
   assert.equal(parent.kind,4)
+  assert.deepEqual([parent.rx,parent.rz],[rx??original.rx,rz??original.rz])
   const plant=[...correctedTrees(b)].find(t=>t.key===parent.key)
   if(!plant)continue
   assert.equal(plant.h,original.h)
@@ -109,7 +110,7 @@ for(const [i,j,height,form] of islandPalms){
   islands++
 }
 assert(islands>islandPalms.length*.9)
-console.log(islands,'parking island palms after clearance')
+console.log(islands,'reviewed palm crowns after clearance')
 
 // At planted traffic islands the stem can legitimately fall within
 // the old road half-width. Compare both the walk and the skyline

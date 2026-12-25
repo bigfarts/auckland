@@ -105,7 +105,7 @@ const surveys=new Map([
     sheet:[14,3],stamp:1275035434,road:28462419,gate:[8.18,-6.13],
     base:[16848.5,4490.4,-.78823398,.61537565],
     crossing:[15.913,5.49,15.36,-12.04,1.202,concrete],
-    walk:[[9.83,-.86,.554],[8.12,-2.27,.552],[8.188,-8.94,.554]],
+    walk:[[9.83,-.86,.554],[8.12,-2.27,.552],[8.188,-7.49,.554]],
     swing:[0,1,{curve:-.134,rails:5,sill:.363,col:0xeeeae3}],
     walls:[[-2.51,-5.89,7.52,-6.115,'timber',1.614,0xeae8df],
       [8.84,-6.144,14.285,-6.263,'timber',1.629,0xeae8df]]
@@ -116,7 +116,7 @@ const surveys=new Map([
     // The front wall spans the whole corner. Vehicle access is from
     // the adjoining road. Keep the pedestrian gate off the kerb cuts.
     clearance:[4.978,-3.132,4.995,-12.1,.548],
-    walk:[[3.56,-1.19,.556],[4.978,-2.642,.556],[4.978,-6.32,.556]],
+    walk:[[3.56,-1.19,.556],[4.978,-2.642,.556],[4.978,-6.78,.556]],
     swing:[0,1,{curve:.091,rails:6,sill:.465,col:0xefe9d5}],
     walls:[[-2.317,-5.1,4.243,-5.12,'wall',1.947,0xe7dec8],
       [5.715,-5.125,14.113,-5.15,'wall',1.979,0xe7dec8]]

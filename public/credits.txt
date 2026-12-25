@@ -187,7 +187,7 @@ https://kartaview.org/details/3644289/114
 https://kartaview.org/details/3644289/125
 https://creativecommons.org/licenses/by-sa/4.0/
 
-Selwyn Road fences, gates, entrance paths and garden outlines. KartaView contributor 40982 and Grab, sequence 3644289, frames 108–110, 114–116, 119–122 and 130–131, 23 May 2021. Derived observations in src/auckland/streetscape-yard-survey.js and src/auckland/vegetation-photo-beds.js are shared under CC BY-SA 4.0. The 2024 Auckland LiDAR survey by Regional Software Holdings Limited, CC BY 4.0, tiles BA32_4335 and BA32_4336, supplies positions and relative heights. See scripts/auckland/yard-survey.md and scripts/auckland/vegetation-photo-beds.md for methods and limits. No photographs are distributed.
+Selwyn Road fences, gates, entrance paths, garden outlines and tree forms. KartaView contributor 40982 and Grab, sequence 3644289, frames 108–110, 114–116, 119–122 and 130–131, 23 May 2021. Derived observations in src/auckland/streetscape-yard-survey.js, src/auckland/vegetation-photo-beds.js, src/auckland/vegetation-island-palms.js and src/auckland/vegetation-recovery.js are shared under CC BY-SA 4.0. The 2024 Auckland LiDAR survey by Regional Software Holdings Limited, CC BY 4.0, tiles BA32_4335 and BA32_4336, supplies positions and relative heights. See scripts/auckland/yard-survey.md and scripts/auckland/vegetation-photo-beds.md for methods and limits. No photographs are distributed.
 https://kartaview.org/details/3644289/109
 https://kartaview.org/details/3644289/115
 https://kartaview.org/details/3644289/122

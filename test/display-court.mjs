@@ -13,7 +13,8 @@ import {GardenSteps} from '../src/auckland/streetscape-stair-index.js'
 import {frontagePlan,forecourts} from '../src/auckland/streetscape-access.js'
 import {boundaryRuns} from '../src/auckland/streetscape-fronts.js'
 import {displayCourt,displayLip} from '../src/auckland/streetscape-display-court.js'
-import {footwayOffset,vergeLanes} from '../src/auckland/streetscape-verge.js'
+import {strokeWalk} from '../src/auckland/streetscape-sections.js'
+import {footwayOffset,footwayWidth,vergeLanes} from '../src/auckland/streetscape-verge.js'
 import {trunkInPath} from '../src/auckland/vegetation-measured.js'
 import {onPad} from '../scripts/auckland/shop_sites.mjs'
 
@@ -54,7 +55,7 @@ for(const level of [0,1,2]){
 
 const lanes=[]
 assert.equal(footwayOffset({k:5,id:road},-1),1.02)
-assert.equal(footwayOffset({k:5,id:road},1),2.23)
+assert.equal(footwayOffset({k:5,id:road},1),3.6)
 for(const r of world.segments(16840,4459,180)){
   if(r.id!==road||!world.at((r.ax+r.bx)*.5,(r.az+r.bz)*.5).r.includes(r.r))continue
   for(const l of vergeLanes(r))if((l.ax-r.ax)*r.tz-(l.az-r.az)*r.tx<0)lanes.push(l)
@@ -82,6 +83,52 @@ for(const t of [7.27,11.8]){
   for(let d=4.16;d>.28;d-=.055)line.push(at(t,d))
   courses.push(line)
 }
+
+// The other side stays straight across the approach to the splitter,
+// crosses both drives and continues around the cream wall. Probe the
+// same centres as the paint mask, on either side of the sheet boundary.
+const walk=[],adjacent=[]
+for(const r of world.segments(16840,4459,180)){
+  if(!world.at((r.ax+r.bx)*.5,(r.az+r.bz)*.5).r.includes(r.r))continue
+  const measured=[1123799094,665247306,road].includes(r.id)
+  if(!measured&&r.id!==1123799093&&r.id!==665246233)continue
+  for(const l of vergeLanes(r)){
+    if(!measured){adjacent.push(l);continue}
+    if((l.ax-r.ax)*r.tz-(l.az-r.az)*r.tx<=0)continue
+    assert.equal(l.half,.65)
+    assert.equal(footwayWidth(r,1),1.3)
+    const paint=[],ink={moveTo:(x,z)=>paint.push([x,z]),lineTo:(x,z)=>paint.at(-1).push(x,z)}
+    const p=r.r[7],i=r.vertex
+    assert(strokeWalk(ink,r.id,p,r.bx-p[i]*.05,r.bz-p[i+1]*.05,r.half+footwayOffset(r,1)))
+    assert(paint.some(([a,c,d,e])=>Math.hypot(a-l.ax,c-l.az,d-l.bx,e-l.bz)<.001))
+    walk.push(l)
+  }
+}
+walk.sort((a,b)=>b.ax-a.ax)
+assert.equal(walk.length,9)
+const meets=(x,z)=>adjacent.some(p=>Math.min(Math.hypot(x-p.ax,z-p.az),Math.hypot(x-p.bx,z-p.bz))<.01)
+assert(meets(walk[0].ax,walk[0].az)&&meets(walk.at(-1).bx,walk.at(-1).bz))
+const series=[[],[],[]]
+let residential=0,slope=0,prior
+for(const {ax,az,bx,bz,half} of walk){
+  if(prior)assert(Math.hypot(prior[0]-ax,prior[1]-az)<.001)
+  prior=[bx,bz]
+  const len=Math.hypot(ax-bx,az-bz),n=Math.ceil(len/.108)
+  const dx=(bz-az)/len,dz=(ax-bx)/len
+  for(let j=0;j<=n;j++){
+    const x=ax+(bx-ax)*j/n,z=az+(bz-az)*j/n
+    const rise=Math.abs(world.terrain(x+dx*.54,z+dz*.54)-world.terrain(x-dx*.54,z-dz*.54))/1.08
+    slope=Math.max(slope,rise)
+    assert(!trunkInPath(x,z,x,z,half-.03,world))
+    for(let k=0;k<3;k++){
+      const d=(k-1)*.24
+      series[k].push([x+d*dx,z+d*dz])
+    }
+  }
+  residential+=len
+}
+assert(residential>197&&residential<198&&slope<.205)
+courses.push(...series)
 
 const eye={x:0,z:0}
 const app=Object.assign(Object.create(Stream.prototype),{
@@ -111,5 +158,5 @@ for(const line of courses)for(const pass of [line,line.slice().reverse()]){
     eye.x=u;eye.z=v;last=floor
   }
 }
-assert(worst<.215&&steps>=2290)
-console.log('Display court',{metres,samples,steps,worst,crossfall})
+assert(worst<.215&&steps>=13290)
+console.log('Display court',{metres,residential,samples,steps,worst,crossfall,slope})

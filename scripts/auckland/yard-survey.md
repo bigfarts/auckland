@@ -107,6 +107,37 @@ The [plant stations](vegetation-photo-beds.md) share the active garden
 frame. Changing the footprint, development sheet or approach road disables
 both the layout and its associated planting.
 
+### Footpath and tree placement
+
+The residential side of [way 28462419](https://www.openstreetmap.org/way/28462419)
+uses the darker, low return-intensity strip between two lawn edges.
+In the first 115 m, 702 of 970 ground returns within 56 cm of the former
+line have intensity above 3000. Only 7 of 872 ground returns pass that
+local grass threshold on the revised line. Nineteen 3 m transects with
+both edges visible give a median centre 3.60 m from the model kerb and a
+median width of 1.30 m. The [splitter](https://www.openstreetmap.org/way/665247306)
+continues into [the adjoining way](https://www.openstreetmap.org/way/1123799094).
+The footpath stays straight beside it. At the opposite end, around the
+cream wall, the concrete widens into a sealed apron. The walking centre
+there is interpolated across this wider band and joined to the next path.
+Both photographed gate approaches reach the new path. The outside of the
+white fence has room for longer clumps along the wall than across it.
+
+At the [stepped screen](https://bigfarts.github.io/auckland/?here=16855.676,4464.038,-1.4375,.10),
+[frames 121 and 122](https://kartaview.org/details/3644289/122) separate the
+palm behind the wall from the low fork in the grass berm. The former
+footpath passed through the fork. Eleven low returns near the fork fix
+the trunk group to within about a metre, and 393 returns above 2.12 m
+outline the crown. Its centre is about 2.1 m roadward of the base.
+Subtracting the local ground median from the 99.5th percentile of the
+upper returns gives a height of about 7.8 m. The 1st and 99th percentiles in plan give east and south radii of
+4.46 and 3.35 m. The shared low-fork form approximates the scaffold and
+is trimmed for traffic and pedestrians. The palm retains its original
+4 m grid peak. The 89 upper returns around it support a pruned crown
+about 4 m across, smaller than the spread including the low garden bed.
+The two forms approximate growth habit. Species, exact bark and
+individual branch directions are unresolved.
+
 ## Replay
 
 Use both classified LAZ tiles for each area with laspy, lazrs, NumPy and SciPy to
@@ -118,6 +149,8 @@ python3 scripts/auckland/yard-survey.py --selwyn "$LAS/BA32_4335.laz" "$LAS/BA32
 node test/yard-survey.mjs
 node test/yard-howick.mjs
 node test/yard-gates.mjs
+node test/display-court.mjs
+node test/vegetation-palms.mjs
 ```
 
 The Node test checks the actual road polygon, kerb drops, ground finishes,

@@ -5,6 +5,7 @@
 import {registerHighWalks,highWalk} from './terrain-service-ridges.js'
 import widthJoins from './streetscape-width-joins.js'
 import source from './streetscape-section-data.js'
+import {surveyedOffsets} from './streetscape-widths.js'
 import {sectionKey} from './streetscape-section-key.js'
 
 // Only the joins on the remeasured streets are rebuilt. Their compact
@@ -30,6 +31,10 @@ while(at<data.length){
   at+=n
 }
 registerHighWalks(plans)
+for(const [side,,width,stations] of surveyedOffsets)if(stations){
+  const points=new Map(stations.map(([x,z,u,v])=>[sectionKey(x,z),[u,v]]))
+  plans.set(side,{points,half:width*.005,rows:new Map()})
+}
 function end(){
   const t=read()*.1
   const dx=(data.charCodeAt(at++)-128)*.1,dz=(data.charCodeAt(at++)-128)*.1
@@ -99,7 +104,10 @@ function match(plan,p,x,z,d){
     const tx=p[b]-p[a],tz=p[b+1]-p[a+1]
     const f=d/Math.max(.001,Math.hypot(tx,tz))
     const u=x+p[i]*.05,v=z+p[i+1]*.05
-    return {x:u,z:v,sx:u+tz*f,sz:v-tx*f}
+    // Match the same source node even across sheet cuts. A revised
+    // road can still fall back to its normal offset at any new nodes.
+    const fix=plan.points?.get(sectionKey(u,v))
+    return {x:u,z:v,sx:fix?.[0]??u+tz*f,sz:fix?.[1]??v-tx*f}
   }
   let a=node(0)
   for(let i=2;i<p.length;i+=2){
@@ -107,7 +115,7 @@ function match(plan,p,x,z,d){
     const parts=rows.get(sectionKey(c.x,c.z))
     const lines=[],cuts=[]
     const add=(ax,az,bx,bz,join=false)=>{
-      if(Math.abs(ax-bx)+Math.abs(az-bz)>.006)lines.push({ax,az,bx,bz,half:.845,join})
+      if(Math.abs(ax-bx)+Math.abs(az-bz)>.006)lines.push({ax,az,bx,bz,half:plan.half??.845,join})
     }
     if(!parts||c.x===a.x&&c.z===a.z){
       add(a.sx,a.sz,c.sx,c.sz)
@@ -130,6 +138,7 @@ function match(plan,p,x,z,d){
       if(last<length)add(px(last),pz(last),c.sx,c.sz)
     }
     const part={lines,cuts}
+    if(plan.points)part.adjusted=true
     result.set(i,plan.ridge?highWalk(plan.ridge,part,a,c):part)
     a=c
   }

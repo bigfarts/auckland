@@ -308,7 +308,7 @@ export function surfaceDetails(b,items,mask,res,paint,height,wide=false){
       }
       for(const [offset,width,sections] of paths){
         const part=sections?.get(cur.vertex)
-        if(part&&(part.cuts.length||part.ridge)){
+        if(part&&(part.cuts.length||part.ridge||part.adjusted)){
           for(const p of part.lines){
             const start=prev.d+(p.ax-prev.x)*tx+(p.az-prev.z)*tz
             pour(p.ax,p.az,p.bx,p.bz,start,pitch,p.half*2,item.id)

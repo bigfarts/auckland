@@ -12,6 +12,12 @@ import {survey} from '../src/auckland/streetscape-survey.js'
 import {sealDistance} from '../src/auckland/road-footprint.js'
 import {kerbOutline} from '../src/auckland/streetscape-curbs.js'
 import {roadLayers} from '../src/auckland/paving.js'
+import {treePacket} from '../src/auckland/vegetation-packet.js'
+import {plant} from '../src/auckland/vegetation-flora.js'
+import {crown} from '../src/auckland/vegetation-growth.js'
+import {profiles} from '../src/auckland/vegetation-profiles.js'
+import {nearSegment} from '../src/auckland/world.js'
+import {vergeLanes} from '../src/auckland/streetscape-verge.js'
 import {treesIn} from '../src/auckland/forest.js'
 import {trunkInPath} from '../src/auckland/vegetation-measured.js'
 import {PlantingSite} from '../src/auckland/vegetation-sites.js'
@@ -32,6 +38,30 @@ const app=Object.assign(Object.create(Stream.prototype),{
 })
 const match=(lines,p)=>lines.some(t=>Math.hypot(t.ax-p.ax,t.az-p.az,t.bx-p.bx,t.bz-p.bz)<.01)
 const routes=[],solids=[],stairs=[],stats={plants:0,walked:0,rise:0}
+const lanes=[...world.segments(b.cx,b.cz,150)].filter(r=>r.id===28462419)
+  .flatMap(r=>vergeLanes(r)).filter((v,i,all)=>all.findIndex(t=>t.ax===v.ax&&t.az===v.az)===i)
+const gap=(x,z,p)=>Math.sqrt(nearSegment(x,z,p.ax,p.az,p.bx,p.bz))
+const models=new Map(),meshes=new Map()
+function clearance(t,x,z,plan){
+  const [{form,data:m}]=treePacket([t],1)
+  if(!meshes.has(form))meshes.set(form,[0,1,2].flatMap(level=>
+    t.recovered?crown(form,level,models,profiles[form]):plant(form,level,models)))
+  const paving=[...lanes,...plan.paths.filter(p=>!p.maskOnly)]
+  let space=Infinity
+  for(const [g] of meshes.get(form)){
+    const v=g.attributes.position
+    for(let j=0;j<v.count;j++){
+      const u=v.getX(j),h=v.getY(j),w=v.getZ(j)
+      const a=x+m[0]*u+m[4]*h+m[8]*w,c=z+m[2]*u+m[6]*h+m[10]*w
+      const height=m[5]*h+m[13]-t.y-.132
+      if(height<-.035||height>2.23)continue
+      for(const p of paving)space=Math.min(space,gap(a,c,p)-p.half)
+      if(height<1.61)for(const p of plan.yard.walls)assert(gap(a,c,p)>.18)
+    }
+  }
+  assert(space>.045,'Low branches on the footpath or drive '+[form,x,z,space])
+}
+
 const sites=[4075709,4075712,4075750]
 for(const id of sites){
   const m=[...world.houses(b.cx,b.cz,80)].find(m=>m.id===id)
@@ -60,6 +90,10 @@ for(const id of sites){
     routes.push([id,[[edge.bx,edge.bz],[edge.ax,edge.az]]])
   }
   for(const path of walk)assert.equal(!!path.maskOnly,id===4075750,'Grass or paving change')
+  if(id!==4075750){
+    const end=walk.at(-1)
+    assert(lanes.some(p=>gap(end.bx,end.bz,p)<.04),'Gate path misses the concrete centre')
+  }
   const way=walk.map(p=>[p.bx,p.bz])
   const step=walk[0],d=Math.hypot(step.bx-step.ax,step.bz-step.az)
   way.unshift([step.ax+.37*(step.bx-step.ax)/d,step.az+.37*(step.bz-step.az)/d])
@@ -76,13 +110,29 @@ for(const id of sites){
     const block=new District(world,m.x-24,m.z-24,48,tier,1)
     treesIn(block)
     const site=new PlantingSite(block)
-    let count=0
+    let count=0,palms=0,forks=0
     for(const t of block.crowns){
       const x=t.x+block.ox,z=t.z+block.oz
       const u=tx*(x-ox)+tz*(z-oz),w=tz*(x-ox)-tx*(z-oz)
+      if(id===4075750&&Math.hypot(x-16877.5,z-4463.5)<.36){
+        assert.equal(t.form,'palm')
+        assert.equal(t.h,4)
+        if(!tier)clearance(t,x,z,q)
+        palms++
+        continue
+      }
+      if(id===4075750&&Math.hypot(x-16872.29,z-4461.81)<1.35){
+        assert(t.recovered&&t.form==='rock'&&t.h===7.82)
+        assert(Math.hypot(x-16872.29,z-4461.81)<.01)
+        assert(site.clear(x,z,.7)&&!site.paved(x,z)&&sealDistance(world,x,z,3)>1.3)
+        if(!tier)clearance(t,x,z,q)
+        forks++
+        continue
+      }
       if(u<0||u>14||w> -3.5||w< -7.1||!t.form)continue
       assert.equal(t.form,id===4075750?'lily':'shrub')
-      const r=t.rx*(t.form==='shrub'?1.27:1.11)
+      if(t.rx!==t.rz&&!tier)clearance(t,x,z,q)
+      const r=t.rz*(t.form==='shrub'?1.27:1.11)
       assert(site.clear(x,z,r,r+.073)&&!touchesLotFence(site,x,z,r))
       assert(Math.abs(t.y-site.elevation(x,z))<.001)
       if(!tier)keys.add(t.key)
@@ -90,6 +140,7 @@ for(const id of sites){
       count++
     }
     assert.equal(count,id===4075750?6:id===4075712?8:13)
+    if(id===4075750)assert(palms===1&&forks===1)
   }
   stats.plants+=keys.size
 }

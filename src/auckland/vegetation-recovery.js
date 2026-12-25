@@ -27,22 +27,29 @@ const bases=new Map([
   ['-2855.48,1887.58',[-2855.051,1887.549,17.14]],
   ['-16437.59,-9268.06',[-16437.59,-9267.03,31.65]]
 ])
+// A low fork and a separate high, roadward crown share one root.
+// 2024 classified returns, BA32_4336. KartaView 3644289 frames 121–122
+// resolve the apparent ground gap as a grass berm. 'rock' describes the
+// low, spreading scaffold rather than a species identification.
+const forked=[
+  [16871.11,4460.06,7.82,4.49,3.35,17.3,16872.29,4461.81]
+]
 const page=(i,j)=>i*1024+j
 const pages=new Map()
 
 // Additional inferred cores carry the checked root coordinates only if
 // the crown centre lies over a path. Retain the measured tip in both LODs.
-for(const rows of [crowns,canopyRows,surveyCrowns])for(const [u,v,h,rx,rz,y,bx,bz] of rows){
+for(const rows of [crowns,canopyRows,surveyCrowns,forked])for(const [u,v,h,rx,rz,y,bx,bz] of rows){
   const [x,z,g]=bases.get(u+','+v)??[bx??u,bz??v,y]
   const index=page(Math.floor(x/1200),Math.floor(z/1200))
   if(!pages.has(index))pages.set(index,[])
   const key=hash(u,v,77671)
-  const form=h<6.853?'verge':key%5===1?'lime':'plane'
+  const form=rows===forked?'rock':h<6.853?'verge':key%5===1?'lime':'plane'
   // For short, merged crowns keep the long direction of the measured
   // ellipse but limit the spread represented by one trunk.
   const scale=Math.min(1,1.08*h/Math.max(rx,rz))
   const tilt=bx!==undefined?1:Math.min(1,h*.101/Math.max(.01,Math.hypot(x-u,z-v)))
-  pages.get(index).push({x,z,y:g,h,rx:rx*scale,rz:rz*scale,form,kind:1,
+  pages.get(index).push({x,z,y:g,h,rx:rx*scale,rz:rz*scale,form,kind:rows===forked?2:1,
     dx:(u-x)*tilt,dz:(v-z)*tilt,key,light:8+key%4,recovered:true,classified:rows===surveyCrowns})
 }
 

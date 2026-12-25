@@ -10,21 +10,23 @@ import {bandSurvey} from './architecture-band-plan.js'
 // These forms stand in for
 // mounded foliage and arching straps. The species are not identified.
 // Each station records form, along, inward, height and spread radius.
+// The optional last field is spread across a narrow strip, where
+// the same clump can be much longer along a fence than across it.
 const beds=new Map([
   // White palings. Low clumps stand on the street side, leaving a gap
   // at the pedestrian gate. The last two larger masses are behind it.
   [4075709,{yard:true,stations:[
-    ['shrub',.044,-6.637,.832,.381],
-    ['shrub',.943,-6.756,.958,.443],
-    ['shrub',2.783,-6.661,.745,.32],
-    ['shrub',5.324,-6.937,1.069,.455],
-    ['shrub',6.11,-6.975,1.148,.528],
-    ['shrub',6.919,-6.784,.757,.337],
-    ['shrub',9.238,-6.836,.688,.316],
-    ['shrub',10.495,-6.822,.662,.321],
-    ['shrub',11.91,-6.927,.753,.371],
-    ['shrub',12.786,-6.996,.885,.431],
-    ['shrub',13.548,-6.989,.924,.413],
+    ['shrub',.044,-6.322,.832,.381,.135],
+    ['shrub',.943,-6.350,.958,.443,.141],
+    ['shrub',2.783,-6.407,.745,.320,.152],
+    ['shrub',5.324,-6.486,1.069,.455,.167],
+    ['shrub',6.110,-6.510,1.148,.528,.172],
+    ['shrub',6.919,-6.535,.757,.337,.177],
+    ['shrub',9.238,-6.607,.688,.316,.190],
+    ['shrub',10.495,-6.646,.662,.321,.198],
+    ['shrub',11.910,-6.690,.753,.371,.206],
+    ['shrub',12.786,-6.717,.885,.431,.212],
+    ['shrub',13.548,-6.741,.924,.413,.216],
     ['shrub',10.081,-4.286,1.858,.892],
     ['shrub',12.499,-4.178,3.494,1.252]
   ]}],
@@ -73,11 +75,16 @@ export function registeredBed(site,m,place){
     plan?.stamp===row.stamp&&plan.sections.base
   if(!base)return false
   const [ox,oz,tx,tz]=base
-  for(const [form,u,w,height,r] of row.stations){
+  for(const [form,u,w,height,span,r=span] of row.stations){
     const x=ox+tx*u+tz*w,z=oz+tz*u-tx*w
     const margin=r*(form==='shrub'?1.27:1.11)
     if(!site.vacant(x,z,margin))continue
-    place(site,form,x,z,height,r,{bed:true,margin,wall:margin+.073,spread:margin,light:7.62})
+    const yaw=span===r?undefined:Math.atan2(-tz,tx)
+    if(span>r){
+      const d=(span-r)*1.27
+      if(!site.clear(x+d*tx,z+d*tz,margin)||!site.clear(x-d*tx,z-d*tz,margin))continue
+    }
+    place(site,form,x,z,height,r,{span,yaw,bed:true,margin,wall:margin+.073,spread:margin,light:7.62})
   }
   return true
 }

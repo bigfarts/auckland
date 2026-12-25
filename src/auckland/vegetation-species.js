@@ -1,7 +1,7 @@
 import {summitCrowns} from './maungakiekie-planting.js'
 import {streetGirth} from './vegetation-habits.js'
 import {whorledConifer} from './vegetation-norfolk.js'
-import {islandPalm} from './vegetation-island-palms.js'
+import {islandCrown} from './vegetation-island-palms.js'
 import {palmPeak,registeredPalms} from './vegetation-palms.js'
 import {streetTree,mappedAvenue} from './vegetation-avenues.js'
 import {mangroveInfills,wetlandAt,MANGROVE} from './vegetation-wetlands.js'
@@ -95,8 +95,8 @@ export function* candidates(b,pad=0){
     let form=labelMap(s).cells.get(cell)
     if(!form&&palmPeak(t))continue
     if(!form){
-      const island=islandPalm(t)
-      if(island){yield {...t,kind:4,form:island,tagged:true};continue}
+      const island=islandCrown(t)
+      if(island){yield island;continue}
       const conifer=whorledConifer(t)
       if(conifer){yield conifer;continue}
     }
