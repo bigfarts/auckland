@@ -93,6 +93,19 @@ Multiple camera views separate clumps beside a wall from the wall itself.
   the vegetation. Thirteen returns continue across the previously inferred
   driveway. The model keeps this stretch closed. The shrubs behind the wall
   approximate the high foliage. Individual climbing stems are unresolved.
+- At [4075739](https://bigfarts.github.io/auckland/?here=16884.1282,4452.0868,-2.2917,.097)
+  a dark timber screen runs below the street gable. [Frames 123–125](https://kartaview.org/details/3644289/124)
+  show the building under alteration. The [adjusted house](veranda-surveys.md)
+  and the court use the same local axes and 2024 laser survey. At the
+  change of grade, 14 and 15 returns follow the two front stretches and
+  four more follow the short return towards the neighbour. The middle
+  2.98 m of the opening has no elevated returns between 45 cm and 2.12 m
+  above the ground. The ends of the opening are approximate. Points marked
+  as high noise are excluded. Median ground intensities in the vehicle
+  crossing, court and narrow paved strip are 2009, 2164 and 1969. On the
+  adjoining grass they are 4579, 3989 and 3973. The model uses one crossing
+  for both the shutter and door. The pedestrian route bends over the
+  paving and meets the footpath through that opening.
 - At 4075750, [frames 120–122](https://kartaview.org/details/3644289/122)
   show a flush grey screen with a step around U 6 m. The front has 61 returns
   with a 7.6 cm median offset and the return along the side has 22 with a

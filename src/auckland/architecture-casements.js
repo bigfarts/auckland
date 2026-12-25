@@ -334,7 +334,8 @@ function framedLight(b,p,win,z){
   const picture=(ranch||!!win.sideRail)&&!sliding&&parts.length===4&&!win.transom
   // The light mask stores one horizontal division. Keep the bottom
   // measured rail in that mask and model every rail on the frame.
-  traceBars(win,parts,win.rails?(win.rails[0]-y)/h+.5:picture?null:meeting)
+  // A partial rail leaves the neighbouring fixed light uninterrupted.
+  traceBars(win,parts,win.railPanes?null:win.rails?(win.rails[0]-y)/h+.5:picture?null:meeting)
   glassFace(b,x,y,z,w+.02,h+.02,tint)
   // Narrow putty bead or dry glazing gasket behind the moving section.
   for(const t of parts){
@@ -358,9 +359,10 @@ function framedLight(b,p,win,z){
     }
   }
   if(win.rails){
-    for(const at of win.rails){
-      if(compact)front(b,l,r,at-s,at+s,z+.044,frame,[.748,.748,.976,.976])
-      else glazingBar(b,false,at,s,l,r,z,.057,frame,wood?putty:seal)
+    const spans=win.railPanes?.map(k=>[X(parts[k]),X(parts[k+1])])??[[l,r]]
+    for(const at of win.rails)for(const [left,right] of spans){
+      if(compact)front(b,left,right,at-s,at+s,z+.044,frame,[.748,.748,.976,.976])
+      else glazingBar(b,false,at,s,left,right,z,.057,frame,wood?putty:seal)
     }
     return
   }

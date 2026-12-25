@@ -172,6 +172,19 @@ const surveys=new Map([
     walls:[[-2.317,-5.1,4.243,-5.12,'wall',1.947,0xe7dec8],
       [5.715,-5.125,14.113,-5.15,'wall',1.979,0xe7dec8]]
   }],
+  [4075739,{
+    sheet:[14,3],stamp:527730611,road:28462419,gate:[15.996,-2.786],
+    crossing:[15.79,-2.53,16.47,-9.82,1.598,concrete],
+    // Keep the open concrete turn in front of the recessed wing.
+    // The narrower strip beneath the gable meets the lawn on the left.
+    drives:[[14.41,4.19,14.41,-2.53,3.04,concrete],
+      [9.474,1.2,9.474,-2.53,1.896,concrete],
+      [4.868,1.2,4.868,-.477,2.71,aggregate]],
+    walk:[[13.08,-.49,.55],[15.68,-2.15,.55],[15.96,-4.39,.56]],turf:true,
+    walls:[[.23,-3.111,7.08,-2.98,'timber',1.666,0x675646],
+      [7.08,-2.98,13.713,-2.841,'timber',1.454,0x675646],
+      [18.28,-2.744,19.165,-2.562,'timber',1.423,0x675646]]
+  }],
   [4075750,{
     sheet:[14,3],stamp:917269335,road:28462419,gate:[11.956,-5.58],
     base:[16883.5,4465.5,-.82676794,.56254313],

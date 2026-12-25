@@ -152,6 +152,24 @@ def selwyn(data):
     p = Sample(data, (16811.4, 4515.5, -.83617677, .54846003))
     p.section((-2.317, -5.1), (14.113, -5.15), .273, 1.61, 1.98, 2.45, 55)
     p.section((11.43, -5.14), (13.86, -5.15), .31, 1.51, 2.02, 2.39, 6)
+    print('4075739')
+    p = Sample(data, (16901.2, 4449.2, -.82378339, .5669047))
+    p.section((1.77, -3.08), (7.08, -2.98), .16, 1.28, 1.666, 1.91, 13)
+    p.section((7.08, -2.98), (13.713, -2.841), .16, 1.19, 1.454, 1.77, 14)
+    p.section((18.28, -2.744), (19.165, -2.562), .16, .97, 1.423, 1.85, 4)
+    p.section((14.33, -2.817), (17.31, -2.733), .79, .45, None, 2.12, 0)
+    # Compare the road crossing to its grass shoulders, then the wider
+    # concrete turn and the narrow paving under the front windows.
+    for a, b, left, right, lo, hi in [
+        (14.69, 17.5, 11.4, 13.94, -7.15, -5.17),
+        (7.95, 13.7, 2.19, 6.88, -2.39, -.94),
+        (2.2, 7.5, 2.4, 6.9, -.35, 1.02),
+    ]:
+        hard = p.ground & (p.u > a) & (p.u < b) & (p.w > lo) & (p.w < hi)
+        turf = p.ground & (p.u > left) & (p.u < right) & (p.w > min(lo, -2.39)) & (p.w < min(hi, -.94))
+        values = [round(float(np.median(p.intensity[j]))) for j in (hard, turf)]
+        print('  paving, lawn', int(hard.sum()), int(turf.sum()), 'median intensity', values)
+        assert min(hard.sum(), turf.sum()) >= 28 and values[0] < .69*values[1]
     print('4075750')
     p = Sample(data, (16883.5, 4465.5, -.82676794, .56254313))
     p.section((-4.627, -5.982), (11.965, -5.58), .24, 1.12, 1.55, 1.73, 45)

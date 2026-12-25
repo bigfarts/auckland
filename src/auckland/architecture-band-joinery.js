@@ -59,7 +59,12 @@ export function bandLight(b,p,q){
   if(b.level===2){
     b.face('housePane',0x4b5859,[l,a,.012],[r,a,.012],[r,d,.012],[l,c,.012],[0,0,1,0,1,1,0,1])
     for(const t of bars)rectangle(b,t-.034,t+.034,a,(c+d)*.5,.024,p.frame)
-    if(q.rail!=null)rectangle(b,l,r,q.rail-.027,q.rail+.027,.026,p.frame)
+    if(q.rail!=null){
+      const cuts=[l,...bars,r]
+      if(q.railPanes)for(const k of q.railPanes)
+        rectangle(b,cuts[k],cuts[k+1],q.rail-.027,q.rail+.027,.026,p.frame)
+      else rectangle(b,l,r,q.rail-.027,q.rail+.027,.026,p.frame)
+    }
   }else if(Math.abs(c-d)>.001)sloping(b,p,win)
   else recessedWindow(b,p,win)
   roomCoordinates(b,from,p,win)

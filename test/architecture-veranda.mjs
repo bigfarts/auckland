@@ -16,6 +16,7 @@ import {recordedWalls} from '../src/survey/evidence.js'
 const {world,area}=district()
 const count={elevations:0,probes:0,hits:0,rise:0}
 for(const {plans} of Object.values(bandPages))for(const plan of plans){
+  if(!plan.trace.some(([,rows])=>rows.some(o=>o.veranda)))continue
   const {id,stamp,sections:{base:[ox,oz,c,s]}}=plan
   area(ox,oz,194)
   const m=[...world.houses(ox,oz,48)].find(q=>q.id===id)
@@ -137,3 +138,59 @@ for(const {plans} of Object.values(bandPages))for(const plan of plans){
 }
 assert(count.rise<=.19&&count.probes>3600&&count.hits>200)
 console.log('Measured veranda',count)
+
+// The low street gable has a partial rail. Inspect triangles emitted on
+// each side of the first post, including the medium and far walking pass.
+const gable=bandPages['14_3'].plans.find(q=>q.id===4075739)
+const {id,stamp,sections:{base:[ox,oz,c,s]}}=gable
+area(ox,oz,190)
+const house=[...world.houses(ox,oz,48)].find(q=>q.id===id)
+const wall=recordedWalls({id,stamp,evidence:{stamp}})
+assert.equal(wall.walls,1)
+assert.equal(wall.glass.length,2)
+assert.deepEqual(wall.photo.frames,[125,123])
+const local=(x,z)=>[(x-ox)*c+(z-oz)*s,(x-ox)*s-(z-oz)*c]
+const site=(u,w)=>[ox+u*c+w*s,oz+u*s-w*c]
+for(const [i,[x,z,a,b]] of wall.glass.entries()){
+  const [l,d]=local(x,z),[r,h]=local(a,b)
+  assert(Math.abs(l-[5.30,9.13][i])<.053&&Math.abs(r-[7.46,11.19][i])<.053)
+  assert(Math.max(Math.abs(d-1.19),Math.abs(h-1.19))<.053)
+}
+const rails={passes:0,probes:0,rise:0}
+for(const level of [0,1,2]){
+  const b=new District(world,house.x-.02,house.z-.02,.04,level,1)
+  const {door}=frontage(b,house)
+  const [u,d]=local(door.x,door.z)
+  assert(Math.abs(u-13.05)<.06&&Math.abs(d-4.15)<.06)
+  homes(b)
+  const q=b.finish().parts.find(q=>q.id==='paint')
+  const at=k=>[...local(b.ox+q.p[k*3],b.oz+q.p[k*3+2]),q.p[k*3+1]-16.7]
+  let short=0,garage=0
+  for(let i=0;i<q.i.length;i+=3){
+    const T=[at(q.i[i]),at(q.i[i+1]),at(q.i[i+2])]
+    const left=Math.min(...T.map(t=>t[0])),right=Math.max(...T.map(t=>t[0]))
+    if(T.every(([x,z,y])=>x>5.1&&x<7.6&&Math.abs(z-1.19)<.18&&Math.abs(y-2.07)<.044)&&right-left>.6){
+      assert(Math.abs(left-5.3)<.073&&Math.abs(right-6.23)<.047)
+      short++
+    }
+    if(T.every(([x,z,y])=>Math.abs(z-4.33)<.065&&y>.31&&y<2.54)&&
+       Math.abs(left-14.31)<.052&&Math.abs(right-16.78)<.052)garage++
+  }
+  assert(short>=2&&garage>=2,'Front rail or lean-to shutter missing at '+level)
+  rails.passes++
+}
+for(const [target,spread] of [[13.07,.32],[15.58,.76]]){
+  for(const offset of [-spread,0,spread]){
+    let last
+    for(let i=0;i<=250;i++){
+      const [x,z]=site(target+offset,-2.42+i*.025)
+      const y=stoopHeight(world,house,x,z)??world.terrain(x,z)
+      assert(!world.blocked(x,z,.189))
+      rails.rise=Math.max(rails.rise,Math.abs((last??y)-y))
+      last=y
+      rails.probes++
+    }
+  }
+}
+assert(rails.rise<.188)
+console.log('Recessed wing and partial rail',rails)

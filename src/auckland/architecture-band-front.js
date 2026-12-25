@@ -207,6 +207,7 @@ function details(b,p,e,row,layout,grade,base,cuts,top){
     for(const [i,data] of lights.entries()){
       const q=sill(data,x,y)
       if(o.tilt?.[i])q.vented=o.tilt[i]
+      if(o.railPanes?.[i])q.railPanes=o.railPanes[i]
       if(Q&&q.a>=Q.a&&q.d<=Q.d)inside.push(q)
       else{
         cuts.push(q)

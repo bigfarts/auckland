@@ -144,6 +144,40 @@ for(const id of sites){
   }
   stats.plants+=keys.size
 }
+// A single gateway serves the pedestrian entry and garage in this yard.
+// Follow the dogleg onto the court, then along both sides of the bay.
+{
+  const id=4075739,house=[...world.houses(b.cx,b.cz,80)].find(m=>m.id===id)
+  const q=frontagePlan(b,house)
+  assert(q.yard&&q.road.id===28462419)
+  const [x,z,c,s]=q.yard.base
+  const xy=(u,w)=>[x+u*c+w*s,z+u*s-w*c]
+  const changed=structuredClone(house.r)
+  changed[1][0]++
+  assert(!surveyedYard(world,{...house,r:changed},q.f))
+  assert.equal(q.yard.walls.length,3)
+  assert(!q.yard.swing)
+  for(const wall of q.yard.walls)assert(match(walls,wall)&&match(dry,wall))
+  const [edge,wing,turn,strip,start,bend,walk]=q.paths
+  for(const p of q.paths)assert(p.observed&&paths.includes(p))
+  for(const p of [wing,turn,strip])assert(p.drive&&p.deck&&!p.maskOnly)
+  assert(wing.half>3&&turn.half>1.8&&strip.half>2.68)
+  assert(q.drive===edge&&sealDistance(world,edge.bx,edge.bz,2)<-.12)
+  assert(kerbs.some(({x,z,rings})=>rings.some((path,j)=>
+    kerbOutline(b,x,z,path,!!j,[edge],[]).events.some(v=>v.w>edge.half))))
+  assert([start,bend,walk].every(p=>p.maskOnly))
+  assert(!trunkInPath(edge.ax,edge.az,edge.bx,edge.bz,edge.half,world))
+  assert(lanes.some(p=>gap(walk.bx,walk.bz,p)<p.half))
+  const body=new District(world,house.x-.02,house.z-.02,.04,0,1)
+  homes(body)
+  const built=body.finish()
+  stairs.push(built)
+  solids.push(...built.solids)
+  for(const d of [-.316,0,.316]){
+    routes.push([id,[xy(13.08+d,3.76),xy(13.08+d,-.49),xy(15.68+d,-2.15),xy(15.96+d,-4.39)]])
+    routes.push([id,[xy(15.58+2*d,3.76),xy(15.79+2*d,-2.53),xy(16.34+2*d,-8.41)]])
+  }
+}
 boundaries(b,survey(b,32))
 const data=b.finish()
 app.gardenSteps.rebuild([data,...stairs])
