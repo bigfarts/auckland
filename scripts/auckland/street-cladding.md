@@ -1,10 +1,12 @@
 # Photographic observations of exterior walls
 
-The Flat Bush School Road survey covers 37 houses. It records 53 walls and three garage gables. Twenty-one walls have separate bands of horizontal siding and either brick or smooth render. Two more have smooth rendered lower walls with horizontal boards upstairs. Paired views of 21 walls resolve 25 upper windows, 25 vertical mullions and seven horizontal rails. Three lower windows show four vertical mullions and two horizontal rails. Two of the walls have traces for both floors. The roof, footprint, doors and remaining windows retain their own sources. There is no adjustment for a street name, district or camera position.
+The Flat Bush School Road survey covers 37 houses. It records 53 walls and three garage gables. Twenty-one walls have separate bands of horizontal siding and either brick or smooth render. Four more have smooth rendered lower walls with horizontal boards upstairs, including one where the render only covers the entrance bay. Paired views of 21 walls resolve 25 upper windows, 25 vertical mullions and seven horizontal rails. Three lower windows show four vertical mullions and two horizontal rails. Two of the walls have traces for both floors. The roof, footprint and remaining windows retain their own sources. There is no adjustment for a street name, district or camera position.
 
 On two brick walls the shade makes the glass and masonry nearly equal in brightness. Blue reflections and the warm return of the brick still separate the jamb from the masonry. A lamp obscures the right side of one window in view 74, so only 73 and 75 contribute to that elevation. Its sampling plane is 2.12 m inside the archived edge. The joinery follows the registered edge in the viewer. This leaves uncertainty in its distance from the street. On five walls, paired samples of the frames replace the estimated dark finish with lighter metal. Narrow trim can pick up colour from the glass.
 
 A projecting party wall partly covers two narrow lights in the 6 October 2020 photos. Each left jamb, sill and head can be traced twice. Only one image of each house shows the right jamb. The two visible spans measure about 52 and 53 cm. These companion windows are estimates. They appear on both walking meshes and are excluded from the inventory of fully measured windows.
+
+At four townhouse entrances on Flat Bush School Road, paired views in frames 83–88 show both sides of the pedestrian recess and its lintel. The openings span about 1.04–1.07 m. Two of them occupy space previously assigned to a provisional garage door. The visible edge of each narrow top light in a clearer view suggests a recessed leaf about 0.48–0.60 m behind the wall. Its depth assumes a 10 cm frame margin. Hedges obscure the foot of the door, so the leaf finish and threshold height are estimates. These lights are excluded from the count of fully measured windows. The 2024 LiDAR tile BB32_0630 supports the ground levels. Distances are relative to the archived edges and the absolute wall positions remain approximate.
 
 The Kensington Avenue survey adds six weatherboard faces across four homes, including two faces of the same villa. Four repeats were resolved in the shadowed views. Obscured walls retain their previous finish.
 
@@ -85,6 +87,8 @@ The `windowReturns` records supply the owner, edge and frames, a projection inse
 
 The optional `checks` records contain the building ID, edge index, material, a separate photo index and the original generated wall colour before individual measurements. The additional frame can contribute to camera registration and visual review. Its pixels do not contribute to the fitted colour. An audit compares the two palettes against the same white-balanced sample in that frame. Foreground occlusion remains possible. This is a check of colour inputs, independent of the renderer and its lighting.
 
+The optional `fanlight` array gives one clearer frame index, the projected left edge of the inner top light and its lower and upper heights in metres on the plane of the outer jambs. A valid record requires both outer jambs and lintel in paired views, then the three inner transitions at the appropriate polarity and at least 15 levels in the clearer view. The replay intersects the ray through the inner edge with a plane 10 cm from the left jamb. It corrects both heights for the estimated depth. The output gives opening width, estimated depth and corrected heights in centimetres. The solver can remove an overlapping inferred garage only when no mapped driveway is present and the new landing fits.
+
 ## Local replay
 
 Use Python 3 with NumPy and OpenCV, and a local cache of public processed photos, named by numeric photo ID. The existing [reference helper](reference.py) can obtain the specified frames from KartaView where they remain public. Inspect the metadata and source licence before acquiring new views.
@@ -93,6 +97,7 @@ Use Python 3 with NumPy and OpenCV, and a local cache of public processed photos
 python3 scripts/auckland/street-cladding.py /path/to/cache --check --audit
 node test/street-cladding.mjs
 node test/street-entries.mjs
+node test/street-portals.mjs
 ```
 
 Omit `--check` to write the reviewed measurements. JPEG decoder rounding can shift median channel values slightly. The test checks the paint and material emitted on each measured wall at both walking levels. It exercises changed outlines, window apertures crossing material boundaries, measured board and brick heights, the actual measured glass, mullion and rail positions at both walking levels, the reduced wall mesh and both skyline encodings.

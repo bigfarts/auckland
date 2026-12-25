@@ -158,6 +158,8 @@ function observedEntry(world,m,lines,e,preferred,period,neighbours,step,reading)
   if(fit.front!==e||!fit.door||Math.abs(fit.door.t-x)>.005||fit.door.head-y<2.1||
      Math.abs(fit.door.y-y)>.38)return
   if(reading.canopy&&fit.door.head<reading.canopy[4]*.01+.12)return
+  if(reading.fanlight&&(Math.abs(x)+reading.fanlight[0]*.005+.12>origin||
+     fit.door.head<reading.head*.01+.08))return
   const {nx,nz}=e
   if(world.blocked(door.x+nx*.79,door.z+nz*.79,.585)||
      trunkInPath(door.x+nx*.21,door.z+nz*.21,door.x+nx*1.15,door.z+nz*1.15,.493,world))return
@@ -183,9 +185,12 @@ export function entryPositions(world,m,lines,front,preferred,existing,period,nei
   const step=site(world,m,front)
   const glazing=preferred?.inferred&&!bounds&&measuredSides(m)
   const observed=glazing&&m.r[6]===1&&measuredEntry(glazing,front)
-  // Retain explicit driveway and door fits. A photograph can locate a
-  // garage where only a provisional, unmapped opening was chosen.
-  if(observed&&(!existing||existing.inferred&&observed.garage)&&!hasEntry(m)){
+  // A confirmed pedestrian opening can also rule out a speculative
+  // shutter across it. Preserve mapped drives, entries and distinct bays.
+  const overlap=observed?.fanlight&&existing?.inferred&&
+    Math.abs(existing.t+front.w*.5-observed.u*.01)<existing.w*.5+observed.fanlight[0]*.005&&
+    !world.roadAt(existing.x+front.nx*2.4,existing.z+front.nz*2.4,6,r=>r.k===21,true)
+  if(observed&&(!existing||existing.inferred&&(observed.garage||overlap))&&!hasEntry(m)){
     const fit=observedEntry(world,m,lines,front,preferred,period,neighbours,step,observed)
     if(fit)return fit
   }

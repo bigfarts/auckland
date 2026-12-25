@@ -13,6 +13,7 @@ import {suburbanHood} from './architecture-suburbs.js'
 import {groupedLight} from './architecture-casements.js'
 import {garageLeaf,serviceDoor} from './architecture-garages.js'
 import {entryDoor} from './architecture-entry-doors.js'
+import {roomCoordinates} from './architecture-rooms.js'
 import {matting} from './architecture-joinery-finish.js'
 import {entryFurniture,porchPost} from './architecture-entry-fixtures.js'
 import {cottagePorch,cottageDoor} from './architecture-cottages.js'
@@ -210,10 +211,41 @@ function porch(b,p,s,detail){
 }
 
 export function doorOpening(p,s){
+  const fanlight=s.observed?.fanlight
+  if(fanlight&&!p.old&&!p.cottage){
+    const half=fanlight[0]*.005,c=s.observed.head*.01
+    const height=fanlight[2]*.01-s.y-.064
+    if(height>=1.83&&c<s.y+s.room+.08&&height<=s.leaf+.01)
+      return {l:s.x-half,r:s.x+half,a:s.y-.008,c,high:false,height,casing:0,fanlight}
+  }
   const high=p.old&&!p.cottage&&s.room>=2.835&&(s.shelter??s.room)>=2.739
   const half=high?.736:.557
   const height=s.leaf??clamp(s.room-.166,1.803,2.183)
   return {l:s.x-half,r:s.x+half,a:s.y-.008,c:s.y+(high?2.624:height+.059),high,height,casing:p.old?.106:.067}
+}
+
+// Plain rendered opening with the frame, narrow top light and leaf
+// at the back of the recess. Use the measured pier finish even where
+// the adjoining bay and upper storey are clad in another material.
+function innerDoor(b,p,s,hole){
+  const {x,y}=s,{l,r,a,c,height,fanlight}=hole
+  const [,depth,low,high]=fanlight
+  const d=depth*.01+.166,lo=low*.01,hi=high*.01
+  const trim=p.observedWindows?.trim??0xaaa99f
+  const body=p.claddingBands?.find(q=>q.end>=.5+x/s.e.w)?.paint.body??p.body
+  lining(b,l,r,a,c,-d-.08,.001,body,'plaster',body,p)
+  rectangle(b,'paint',x,(a+c)*.5,-d-.061,r-l+.05,c-a+.04,0x232724)
+  entryDoor(b,p,x,y,-d,height,false,true,null,trim)
+  const z=-d+.116
+  // Extend the jamb to the soffit and frame the transom with a narrow
+  // gasket. Its visible edges sit a little behind the face of the leaf.
+  rectangle(b,'paint',x,(lo+c)*.5,z,r-l,c-lo+.013,body,.66)
+  bead(b,l+.029,r-.029,lo-.056,hi+.046,z+.003,z+.048,trim)
+  rectangle(b,'paint',x,(lo+hi)*.5,z+.05,r-l-.17,hi-lo+.027,0x232728)
+  const start=b.batches.get('housePane')?.u.length||0
+  rectangle(b,'housePane',x,(lo+hi)*.5,z+.054,r-l-.20,hi-lo,0x687478)
+  roomCoordinates(b,start,p,{x,y:lo,obscure:true})
+  b.box(x,y+.018,-d*.452,r-l+.016,.053,d+.097,0x787c77,'metal')
 }
 
 function recessedDoor(b,p,x,y,hole,depth,reveal){
@@ -290,7 +322,8 @@ export function entrance(b,p,front,s,grade,hole=null,cuts){
   const detail=b.level===0
   const height=s.leaf??clamp(room-.166,1.803,2.183)
   if(!hole)recess(b,p.receiver,x,y+height*.5,1.239,height+.181,.231,.419)
-  if(hole)recessedDoor(b,p,x,y,hole,depth,s.observed?.reveal)
+  if(hole?.fanlight)innerDoor(b,p,s,hole)
+  else if(hole)recessedDoor(b,p,x,y,hole,depth,s.observed?.reveal)
   else if(b.level===1&&p.period==='villa'&&height>=2.154)streetDoor(b,p,x,y,room)
   else if(detail&&p.old&&room>=2.835&&height>=2.15)entryDoor(b,p,x,y,.059,2.15,true,true,pick(paint))
   else panelDoor(b,p,x,y,height,detail)
@@ -318,7 +351,7 @@ export function entrance(b,p,front,s,grade,hole=null,cuts){
       b.box(u,c-.03,reach*.5,width+.06,.067,reach+.045,shade(trim,.754))
       if(s.observed.sheet)entrySheet(b,p,s,cuts)
       if(detail)b.box(u,a+.072,reach*.5,width+.025,.024,reach+.017,shade(trim,.655))
-    }else if(!s.flush&&!s.observed?.platform&&!suburbanHood(b,p,cover,false))hood(b,p,cover)
+    }else if(!hole?.fanlight&&!s.flush&&!s.observed?.platform&&!suburbanHood(b,p,cover,false))hood(b,p,cover)
   }
   landing(b,p,s,grade)
   entryFurniture(b,p,front,s,hole,cuts,cover)

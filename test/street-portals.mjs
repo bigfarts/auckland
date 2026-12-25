@@ -1,0 +1,126 @@
+// Paired recess jambs, estimated inner top lights and approaches to the seal.
+import assert from 'node:assert/strict'
+import {entryPositions} from '../src/auckland/architecture-threshold.js'
+import {district} from './district.mjs'
+import {District} from '../src/auckland/batch.js'
+import {hash} from '../src/auckland/world.js'
+import {withSeed} from '../src/mesh.js'
+import {corners,edges} from '../src/auckland/roofs.js'
+import {roofColour} from '../src/auckland/homes.js'
+import {residence} from '../src/auckland/architecture-residence.js'
+import {stepPlan,stoopHeight} from '../src/auckland/architecture-steps.js'
+import {frontage} from '../src/auckland/architecture-front.js'
+import {measuredEntry,measuredSides} from '../src/auckland/architecture-street-cladding.js'
+import {frontagePlan} from '../src/auckland/streetscape-access.js'
+import {survey} from '../src/auckland/streetscape-survey.js'
+import {boundaries} from '../src/auckland/streetscape-fronts.js'
+import {Stream} from '../src/auckland/stream.js'
+import {toVilla} from '../src/auckland/archive.js'
+import {GardenSteps} from '../src/auckland/streetscape-stair-index.js'
+const {world,area}=district()
+const near=(a,b)=>Math.abs(a-b)<.001
+// Inspect the emitted triangles in metres along and out from the
+// registered facade, independent of the worker's district origin.
+function* triangles(b,e,y){
+  for(const [name,{p,i}] of b.batches)for(let k=0;k<i.length;k+=3){
+    let l=Infinity,r=-Infinity,a=Infinity,c=-Infinity,d=Infinity,h=-Infinity
+    for(let j=k;j<k+3;j++){
+      const n=i[j]*3
+      const u=p[n]+b.ox-e.x,w=p[n+2]+b.oz-e.z,level=p[n+1]-y
+      const x=u*e.nz-w*e.nx,z=u*e.nx+w*e.nz
+      l=Math.min(l,x);r=Math.max(r,x);a=Math.min(a,level);c=Math.max(c,level)
+      d=Math.min(d,z);h=Math.max(h,z)
+    }
+    if(h<-.82||d>4||l<-.05||r>e.w+.05)continue
+    yield {name,l,r,a,c,d,h}
+  }
+}
+const camera={position:{}}
+const app=Object.assign(Object.create(Stream.prototype),{
+ world,marina:{},traffic:{used:false},trains:{},obstacles:new Map(),groups:new Map(),
+ gardenSteps:new GardenSteps(),view:{camera}
+})
+area(14355,13231,170)
+const block=new District(world,14315,13203,80,0,1),routes=[],solid=[]
+const stats={portals:0,walk:0,rise:0}
+const homes=new Map([...world.houses(14355,13231,80)].map(m=>[m.id,m]))
+const checks=[
+ [4102685,3.66,.24,1.07,2.75,.48,2.27,2.44],
+ [4102686,1.28,.09,1.05,2.49,.49,2.06,2.20],
+ [4102694,3.81,.05,1.04,2.55,.60,2.04,2.20],
+ [4102688,3.44,.08,1.07,2.49,.50,2.09,2.23]
+]
+for(const [id,u,y,w,head,back,low,high] of checks){
+ const m=homes.get(id)
+ const base=m.r[2]*.1,outline=corners(m.r[1],m.s),lines=edges(outline)
+ const f=frontage(block,m,lines)
+ const {door,garage,front:e}=f
+ const reading=measuredEntry(measuredSides(m),e)
+ assert(reading&&door.observed===reading)
+ assert(near(door.t+e.w*.5,u)&&near(door.y,y))
+ assert(!garage)
+ assert.equal(measuredEntry(measuredSides(m),{...e,z:e.z+.1}),undefined)
+ const candidate={...door,observed:undefined,inferred:true}
+ const solve=(region,home,bay)=>entryPositions(region,home,lines,e,candidate,bay,f.period,f.neighbours)
+ const other={...m,r:structuredClone(m.r)}
+ other.r[1][0]++
+ assert(!solve(world,other).door?.observed)
+ const bank=Object.create(world)
+ bank.terrain=()=>base+1.27
+ assert(!solve(bank,m).door?.observed)
+ const bay={...candidate,w:2.65}
+ assert(!solve(world,m,{...bay,inferred:false}).door?.observed)
+ const drive=Object.create(world)
+ drive.roadAt=(x,z,d,filter)=>filter?.({k:21})?{road:{k:21},x,z,d:.1}:null
+ assert(!solve(drive,m,bay).door?.observed)
+ const s=stepPlan(world,m,f)
+ const at=(t,z)=>[e.x+e.nz*t+e.nx*z,e.z-e.nx*t+e.nz*z]
+ assert(near(s.y,y)&&near(s.x+e.w*.5,u)&&!s.canopy)
+ assert(near(stoopHeight(world,m,...at(u,s.depth*.5)),base+y))
+ const q=frontagePlan(block,m)
+ assert(q.foot&&!q.drive)
+ assert(Math.hypot(door.x-q.foot.ax,door.z-q.foot.az)<.002)
+ // The path starts at the wall. Stop a walking radius in front of it.
+ routes.push([id,[[q.foot.bx,q.foot.bz],at(u,.365)]])
+ for(const level of [0,1]){
+  const b=new District(world,m.x-30,m.z-30,60,level,1)
+  withSeed(hash(m.x,m.z,m.id),()=>residence(b,m,outline,lines,base,null,roofColour(m.r[5])))
+  const tr=[...triangles(b,e,base)]
+  const half=w*.5
+  assert(tr.some(t=>t.name==='paint'&&near(t.c,head)&&near(t.a,head)&&
+    near(t.l,u-half)&&near(t.r,u+half)&&t.d< -back&&t.h>=0),'Reveal '+id)
+  assert(tr.some(t=>t.name==='housePane'&&near(t.c,high)&&near(t.a,low)&&
+    near(t.l,u-half+.10)&&near(t.r,u+half-.10)&&near(t.h,-back+.004)),'Transom '+id)
+  assert(tr.some(t=>t.name==='joinery'&&near(t.h,-back)&&near(t.c,low-.064)&&
+    t.r>u+.4&&t.l<u-.4),'Recessed leaf '+id)
+  if(!level)solid.push(...b.finish().solids)
+  stats.portals++
+ }
+}
+boundaries(block,survey(block,31))
+const data=block.finish()
+app.gardenSteps.rebuild([data])
+solid.push(...data.solids)
+const solids=solid.map(([x,z,w,d,a])=>({x,z,w,d,s:Math.sin(a),c:Math.cos(a)}))
+for(const [id,way] of routes)for(const path of [way,way.slice().reverse()]){
+ let prior=null
+ for(let k=1;k<path.length;k++){
+  const [ax,az]=path[k-1],[bx,bz]=path[k]
+  const n=Math.ceil(Math.hypot(ax-bx,az-bz)/.05)
+  for(let i=0;i<=n;i++){
+   const x=ax+(bx-ax)*i/n,z=az+(bz-az)*i/n
+   const [a,c]=toVilla(x,z),y=app.floor(a,c,prior)
+   app.obstacles.set(Math.floor(x/12)*65536+Math.floor(z/12),solids)
+   if(prior!=null){
+    stats.rise=Math.max(stats.rise,Math.abs(y-prior))
+    assert(!app.blocked(a,c,prior),'Blocked '+[id,x,z])
+   }
+   camera.position.x=a
+   camera.position.z=c
+   prior=y
+   stats.walk++
+  }
+ }
+}
+assert(stats.walk>1100&&stats.rise<.21)
+console.log('Observed door recesses',stats)

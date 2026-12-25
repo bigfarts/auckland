@@ -391,6 +391,47 @@ def strip_reader(row, source, photos, frames):
     return strip
 
 
+def recessed_light(row, source, photos, frames, record):
+    """Check the visible part of an inner transom behind a paired door recess."""
+    (left, inset), (right, other) = record['jambs']
+    frame, stop, low, high = record['fanlight']
+    if (frame not in set(frames + row[12]) or inset != other or 'head' not in record or
+            any(k in record for k in ('garage', 'reveal', 'canopy', 'platform')) or
+            not (1.02 <= right-left <= 1.18 and left+.14 <= stop <= right-.10 and
+                 .12 <= high-low <= .25)):
+        raise ValueError('Incomplete fanlight registration')
+    pose = source['frames'][str(frame)]
+    box = [stop-.14, right+.13, low-.18, high+.18]
+    patch = plane([*row[:11], inset], box, 100)
+    grey = view(pose, patch, photos) @ [.299, .587, .114]
+    h, r = round((high-low)*100), 14+round((right-stop)*100)
+    # A vertical dark stop and two opposite transitions. Follow the
+    # visible gap only. The outer jamb hides most of the lower leaf.
+    span = grey[23:18+h-3]
+    edge = np.median(span[:, :-4]-span[:, 4:], axis=0)
+    light = np.median(grey[:, 18:r-2], axis=1)
+    delta = light[4:]-light[:-4]
+    if min(max(edge[9:16]), -min(delta[13:20]), max(delta[13+h:20+h])) < 15:
+        raise ValueError('Unconfirmed fanlight edge')
+
+    # Trace the projected left edge back to a nominal 100 mm frame.
+    # This single-view estimate is separate from the measured apertures.
+    origin = np.array(row[6:8])*.1
+    along = np.array(row[8:10])*.1-origin
+    along /= np.linalg.norm(along)
+    camera = np.array(pose[1:3])-origin
+    run = camera @ along-stop
+    distance = camera @ [-along[1], along[0]]+inset
+    if min(run, distance) < 5:
+        raise ValueError('Insufficient angle for the recess')
+    depth = distance*(stop-left-.10)/run
+    bottom, top = [y+(y+row[10]*.1-pose[3])*depth/distance for y in (low, high)]
+    if not (.30 <= depth <= .76 and 1.90 <= bottom-record['sill'] <= 2.16 and
+            .12 <= record['head']-top <= .55):
+        raise ValueError('Inconsistent recess depth')
+    return [round(100*q) for q in (right-left, depth, bottom, top)]
+
+
 def verify_entry(row, source, photos, frames, record):
     """The two edges of a dark entrance can lie on different returns."""
     strip = strip_reader(row, source, photos, frames)
@@ -435,6 +476,8 @@ def verify_entry(row, source, photos, frames, record):
             raise ValueError('Insufficient entry height')
         strip(b[1], [x-.42, x+.42, head-.14, head+.14], -1, True)
         result['head'] = round(100*head)
+    if 'fanlight' in record:
+        result['fanlight'] = recessed_light(row, source, photos, frames, record)
     if 'platform' in record:
         l, r, depth = record['platform']
         if not (0 < l < x-.75 and r > x+.75 and .63 <= depth <= 4):

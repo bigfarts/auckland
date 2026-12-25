@@ -240,10 +240,14 @@ for(const [id,,i,j,,raw] of streetCladding){
         assert(Math.abs((uv[5]-uv[1])*cover-3*.086)<1e-9)
       }
     }
-    for(const {paint,upper} of parts){
+    for(const [index,{end,upper}] of parts.entries()){
       if(!upper)continue
       total.split++
-      const opening={l:-.48,r:.76,a:upper.line-.24,c:upper.line+.72}
+      // A horizontal split can end at a vertical change of cladding.
+      // Centre the aperture on this band and verify the others as well.
+      const start=index?parts[index-1].end:0
+      const centre=(start+end)*2-2,half=Math.min(.62,(end-start)*.83)
+      const opening={l:centre-half,r:centre+half,a:upper.line-.24,c:upper.line+.72}
       let area=0,flashing=0
       const b={level:1,face(name,col,A,B,C,D,uv){
         const xs=[A[0],B[0],C[0],D[0]],ys=[A[1],B[1],C[1],D[1]]
@@ -251,14 +255,19 @@ for(const [id,,i,j,,raw] of streetCladding){
         assert(r<=opening.l||l>=opening.r||c<=opening.a||a>=opening.c)
         if(name==='paint'){flashing++;return}
         assert(l<r&&a<c)
-        assert((col===paint.body&&c<=upper.line)||(col===upper.paint.body&&a>=upper.line))
-        if(name==='batten'&&upper.paint.wallCourse)
-          assert(Math.abs((uv[2]-uv[0])*upper.paint.wallCourse/.135-(r-l))<1e-6)
+        const pos=parts.findIndex(q=>q.end*4-2>=r-1e-7)
+        assert(pos>=0&&(!pos||l>=parts[pos-1].end*4-2-1e-7))
+        const {paint,upper:top}=parts[pos]
+        assert(!top||c<=top.line||a>=top.line)
+        const active=top&&a>=top.line?top.paint:paint
+        assert.equal(col,active.body)
+        if(name==='batten'&&active.wallCourse)
+          assert(Math.abs((uv[2]-uv[0])*active.wallCourse/.135-(r-l))<1e-6)
         area+=(r-l)*(c-a)
       }}
       cutWall(b,e,p,-2,2,0,6,false,false,[opening],true)
       assert(flashing>0)
-      assert(Math.abs(area-(24-1.24*.96))<1e-6)
+      assert(Math.abs(area-(24-2*half*.96))<1e-6)
     }
     if(parts.length>1){
       total.mixed++
