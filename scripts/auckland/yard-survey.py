@@ -258,6 +258,26 @@ def paired(data):
             assert np.median(a) < .74*np.median(b)
         else:
             assert abs(np.median(a)-np.median(b)) < .25*np.median(a)
+    # A low palm absent from the gridded crowns. Use the narrow band
+    # beneath the foliage to locate its stem independently of the fronds.
+    shaft = ((abs(u+.32) < .34) & (abs(w+1.94) < .30) & (p.category == 4)
+             & (p.height >= 1.2) & (p.height <= 2.3))
+    assert shaft.sum() >= 5
+    a, b = np.median(np.column_stack((u[shaft], w[shaft])), axis=0)
+    x, z, c, s = row['base']
+    assert np.hypot(x+c*a+s*b-14410.41, z+s*a-c*b-13273.77) < .03
+    radius = np.hypot(u-a, w-b)
+    foliage = (radius < 3.12) & (p.category == 5) & (p.height > 2.56)
+    assert foliage.sum() >= 190
+    crest = p.height[foliage].max()
+    spread = np.quantile(radius[foliage], .85)
+    print('  palm', int(shaft.sum()), 'stem and', int(foliage.sum()), 'crown returns,',
+          round(crest, 3), 'm peak,', round(spread, 3), 'm radius')
+    assert abs(crest-5.6) < .12 and abs(spread-2.06) < .08
+    court = (u > 6.8) & (u < 13.64) & (w > -3.82) & (w < -.28)
+    greenery = (p.category >= 3) & (p.category <= 5) & (p.height > .62)
+    print('  courtyard', p.ground[court].sum(), 'ground,', greenery[court].sum(), 'vegetation')
+    assert p.ground[court].sum() > 230 and not greenery[court].any()
     # Use the returns on the vertical planes as an independent check of
     # the two offset fronts and the slight rotation of the side returns.
     y = p.y - row['datum']

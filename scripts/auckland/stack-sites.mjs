@@ -31,6 +31,10 @@ import {previousCentre} from '../../src/auckland/architecture-placement.js'
 
 const {get,keys,world}=district()
 const mapped=process.argv.includes('--mapped')
+const summits=process.argv.includes('--summits')
+const {flightSlope}=summits?await import('../../src/auckland/flight-slope.js'):{}
+const {stackSites}=summits?await import('../../src/auckland/architecture-stack-covers.js'):{}
+const seen=new Set(stackSites?.map(row=>row[0]))
 const omit=new Set()
 if(!process.argv[2])throw Error('Pass the outline audit directory containing bad.json and empty.json')
 for(const name of ['bad','empty']){
@@ -46,6 +50,7 @@ function location(s,r,reserved){
   const plant=r[13]
   if(plant?.length)count('plant')
   if(r[14]?.length)count('recovery')
+  if(summits&&(plant?.length!==6||plant[3]!==9||plant[4]!==7))return
   if(!id||id<0&&!mapped||kind!==1||n<1||n>2||wall<23||wall>79||peak>110||peak-wall<4||
      ![1,2].includes(style)||r[10]?.length||r[11]?.length||r[14]?.length||r[9]||
      path.length<8||path.length>58||omit.has(id))return
@@ -79,7 +84,13 @@ function location(s,r,reserved){
   count(measured?'control':'inferred')
   if(!measured&&seed<.17)count('aerial')
   const y=base*.1+openingHeight(m,lines)(x,z)
-  return [id,measured?plant[5]:0,x-s.x,z-s.z,c,v,y,edge,stackStamp(m,x,z),seed<.17?1:0]
+  const row=[id,measured?plant[5]:0,x-s.x,z-s.z,c,v,y,edge,stackStamp(m,x,z),seed<.17?1:0]
+  if(summits){
+    if(seen.has(id))return
+    const [dx,dz,confidence]=flightSlope(m.x,m.z)??[0,0,0]
+    row.push(base*.1,dx,dz,confidence)
+  }
+  return row
 }
 
 for(const key of keys.sort()){

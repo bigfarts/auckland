@@ -1,6 +1,7 @@
 // Auckland Council 2024–25 urban aerials and 2024 surface heights via LINZ.
 // See scripts/auckland/stack-covers.md. Each row is ID, source sheet,
 // signed roof/position, visible outline and optional boom axis in degrees.
+import {roofJunctions} from './architecture-stack-ridges.js'
 import {pitchStamp} from './architecture-hips.js'
 
 export const stackSites=[
@@ -119,6 +120,20 @@ export const stackSites=[
 const observed=new Map(stackSites.map(([id,i,j,stamp,kind,angle])=>
   [id,{x:i*1200,z:j*1200,stamp,kind,angle}]))
 
+const clear={kind:'clear'}
+const pages=new WeakMap()
+
+function bareJunction(m,x,z){
+  const {s,r,id}=m
+  if(!r[13]||r[13].length!==6||r[6]!==1||r[9])return
+  if(!pages.has(s)){
+    const entries=roofJunctions[s.x/1200+'_'+s.z/1200]
+    pages.set(s,entries?new Map(entries):null)
+  }
+  const stamp=pages.get(s)?.get(id)
+  if(stamp!==undefined&&stackStamp(m,x,z)===stamp)return clear
+}
+
 export function stackStamp(m,x,z){
   let h=pitchStamp(m.r)
   for(const v of [m.id,Math.round((x-m.s.x)*100),Math.round((z-m.s.z)*100)])
@@ -129,7 +144,9 @@ export function stackStamp(m,x,z){
 // The skyline receives {x,z,b} without sheet indices. Never reuse an
 // observation for another owner, stepped survey or shifted projection.
 export function stackCover(m,x,z){
-  const q=observed.get(m.id)
-  if(q&&m.s.x===q.x&&m.s.z===q.z&&m.r[0]===m.id&&
-     !m.r[10]?.length&&!m.r[11]?.length&&!m.r[14]?.length&&stackStamp(m,x,z)===q.stamp)return q
+  const {r,s,id}=m
+  if(r[0]!==id||r[10]?.length||r[11]?.length||r[14]?.length)return
+  const q=observed.get(id)
+  if(!q)return bareJunction(m,x,z)
+  if(s.x===q.x&&s.z===q.z&&stackStamp(m,x,z)===q.stamp)return q
 }

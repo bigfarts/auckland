@@ -190,6 +190,18 @@ closed. The model parks it behind the right panel to keep the way open.
 The direction of travel, post spacing and hardware are estimates.
 The original sight lines do not resolve a separate pedestrian gate.
 
+Frames 79 and 80 show a feather palm on the left, just beyond the gate.
+Five 2024 returns at 1.2–2.3 m above grade locate the probable stem.
+Its height is 5.64 m from 224 upper returns. Use the 85th percentile
+radius, 2.06 m, to allow for individual fronds extending beyond the
+template radius. The template orientation is estimated. Compare its
+vertices against the airborne points at 1/256 turn intervals, rejecting
+orientations that enter either house at any walking level. The right
+court behind the fence has 286 ground returns and no vegetation returns
+more than 62 cm high. The 2024 orthophoto overview of BB32_1000_0630
+and BB32_1000_0631 also shows paving. Do not copy the earlier shrubs or
+nearby street tree into that surface.
+
 Outside the gate both strips across the crossing have median intensity
 below two thirds of the adjoining lawn. Inside, the intensity difference
 between the left and right parts is less than 17%. The reconstruction

@@ -16,6 +16,9 @@ import {survey} from '../src/auckland/streetscape-survey.js'
 import {sealDistance} from '../src/auckland/road-footprint.js'
 import {kerbOutline} from '../src/auckland/streetscape-curbs.js'
 import {roadLayers} from '../src/auckland/paving.js'
+import {correctedTrees} from '../src/auckland/vegetation-sites.js'
+import {treePacket} from '../src/auckland/vegetation-packet.js'
+import {plant} from '../src/auckland/vegetation-flora.js'
 import {trunkInPath} from '../src/auckland/vegetation-measured.js'
 import {Stream} from '../src/auckland/stream.js'
 import {toVilla} from '../src/auckland/archive.js'
@@ -53,8 +56,37 @@ const app=Object.assign(Object.create(Stream.prototype),{
   world,marina:{},traffic:{used:false},trains:{},obstacles:new Map(),groups:new Map(),
   gardenSteps:new GardenSteps(),view:{camera}
 })
+// Retain the one palm actually supported by both views and the laser.
+function checkPalm(level){
+  const [a,b]=location(-.306,-1.98)
+  const span=level===2?120:60
+  const block=new District(world,Math.floor(a/span)*span,Math.floor(b/span)*span,span,level,1)
+  const crowns=[...correctedTrees(block)].filter(t=>Math.hypot(t.x-a,t.z-b)<1.6)
+  assert.equal(crowns.length,1)
+  const palm=crowns[0]
+  assert(Math.hypot(palm.x-a,palm.z-b)<.036&&Math.abs(palm.y-world.terrain(a,b))<.035)
+  assert.equal(palm.palmSource,3)
+  const [{form,data:q}]=treePacket(crowns,2)
+  assert.equal(form,'palm')
+  let peak=0
+  for(const [geometry] of plant(form,level)){
+    const p=geometry.attributes.position
+    for(let i=0;i<p.count;i++){
+      const dx=p.getX(i),h=p.getY(i),dz=p.getZ(i)
+      const x=q[12]+q[0]*dx+q[4]*h+q[8]*dz,z=q[14]+q[2]*dx+q[6]*h+q[10]*dz
+      assert(!world.blocked(x,z,.075),'Palm frond inside neighbouring house')
+      const [u,w]=local(x,z)
+      assert(!(h*q[5]<2.2&&w<.5&&u>1.67),'Shaft in garage approach')
+      peak=Math.max(peak,q[13]+h*q[5]-palm.y)
+    }
+    geometry.dispose()
+  }
+  assert(Math.abs(peak-5.64)<.165)
+}
+
 const stats={levels:0,walked:0,rise:0}
 for(const level of [0,1,2]){
+  checkPalm(level)
   const b=new District(world,m.x-.02,m.z-.02,.04,level,1)
   const f=frontage(b,m)
   assert(!f.garage&&!f.wing&&f.units.length===1)
